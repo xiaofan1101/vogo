@@ -25,6 +25,8 @@ type AdminUserColumns struct {
 	TenantId                string //
 	Username                string // 用户名
 	Password                string // 密码
+	LocalLoginEnabled       string // 本地密码登录开关；目录账号默认关闭，不允许普通资料编辑修改
+	IdentitySourceId        string // 后台账号身份源；0 为本地账号；会员账号不使用该字段
 	RealName                string // 真实姓名
 	Avatar                  string // 头像
 	Email                   string // 邮箱
@@ -46,9 +48,7 @@ type AdminUserColumns struct {
 	DeletedAt               string //
 	MustChangePassword      string // 是否要求用户下次登录后先修改密码
 	LockedUntil             string // 登录锁定截止时间；为空或早于当前时间表示未锁定，手动解除时间同时作为失败计数重置点
-	DeleteBatchId           string // 当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑
-	LocalLoginEnabled       string // 本地密码登录开关；目录账号默认关闭，不允许普通资料编辑修改
-	IdentitySourceId        string // 后台账号身份源；0 为本地账号；会员账号不使用该字段
+	DeleteBatchId           string // 当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示活动记录或独立解绑
 }
 
 // adminUserColumns holds the columns for the table admin_user.
@@ -57,6 +57,8 @@ var adminUserColumns = AdminUserColumns{
 	TenantId:                "tenant_id",
 	Username:                "username",
 	Password:                "password",
+	LocalLoginEnabled:       "local_login_enabled",
+	IdentitySourceId:        "identity_source_id",
 	RealName:                "real_name",
 	Avatar:                  "avatar",
 	Email:                   "email",
@@ -79,8 +81,6 @@ var adminUserColumns = AdminUserColumns{
 	MustChangePassword:      "must_change_password",
 	LockedUntil:             "locked_until",
 	DeleteBatchId:           "delete_batch_id",
-	LocalLoginEnabled:       "local_login_enabled",
-	IdentitySourceId:        "identity_source_id",
 }
 
 // NewAdminUserDao creates and returns a new DAO object for table data access.

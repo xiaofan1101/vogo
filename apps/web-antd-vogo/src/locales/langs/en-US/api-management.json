@@ -94,7 +94,6 @@
   "job": "Allowed job",
   "selectJob": "Select an allowed job",
   "jobScopeHelp": "Only this job can be triggered. Leaving this empty grants no job access.",
-  "legacyNotice": "Credentials are now managed in API management. Replace legacy credentials with unified tokens and register and enable the API before calling it.",
   "openManagement": "Open API management",
   "registrationRequired": "Register and enable APIs in API management first.",
   "disabledAPI": "API disabled",

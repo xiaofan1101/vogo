@@ -24,7 +24,6 @@
   "ConfigCenter": "配置中心",
   "ConfigCenterConfig": "配置管理",
   "ConfigCenterRelease": "发布管理",
-  "ConfigCenterAccess": "接入管理",
   "JobCenter": "任务中心",
   "JobCenterOverview": "任务概览",
   "JobCenterJobs": "任务管理",
@@ -117,8 +116,6 @@
   "ConfigCenterReleaseReview": "审批发布",
   "ConfigCenterReleaseRollback": "回滚配置",
   "ConfigCenterGrayRelease": "管理灰度发布",
-  "ConfigCenterAccessList": "查看接入密钥",
-  "ConfigCenterAccessManage": "管理接入密钥",
   "ConfigCenterInstanceList": "查看客户端实例",
   "AttachmentList": "查看文件",
   "AttachmentUpload": "上传文件",
@@ -218,7 +215,6 @@
   "JobCenterJobDelete": "删除任务",
   "JobCenterJobStatus": "启停任务",
   "JobCenterJobTrigger": "触发任务",
-  "JobCenterJobCredential": "管理 API 触发凭证",
   "JobCenterJobScript": "管理脚本任务",
   "JobCenterConfigurationList": "查看 Task Agent 配置",
   "JobCenterConfigurationManage": "管理 Task Agent 配置",
@@ -334,5 +330,6 @@
   "NotificationDeliveryCenter": "投递记录",
   "IdentitySourceManagement": "身份源管理",
   "MemberAuth": "登陆配置",
-  "PlatformMemberOAuthApps": "登陆应用"
+  "PlatformMemberOAuthApps": "登陆应用",
+  "ConfigCenterInstances": "客户端实例"
 }

@@ -16,7 +16,6 @@
   "restoreImpact": "将恢复 {records} 条数据及 {related} 条关联。恢复时会再次检查权限、依赖和唯一键冲突。",
   "purgeImpact": "将永久删除 {records} 条数据及 {related} 条所属关联，此操作不可撤销。",
   "success": "操作成功",
-  "legacyRelations": "历史记录缺少关联删除批次，无法保证完整恢复，请从备份恢复或重新配置",
   "resource": "数据类型",
   "fields": {
     "name": "名称",
@@ -94,7 +93,6 @@
     "config-center:namespace": "命名空间",
     "config-center:link": "共享命名空间关联",
     "config-center:item": "配置项",
-    "config-center:access": "配置接入密钥",
     "agent-manager:environment": "运行环境",
     "agent-manager:configuration": "Agent 配置",
     "agent-manager:node": "Agent 节点",
@@ -138,7 +136,8 @@
   "restoreAgentNotice": "恢复后的环境和配置保持停用，可信执行授权需要重新确认，旧凭证不会复活。",
   "restoreJobNotice": "任务恢复后保持停用，API 触发入口保持关闭，需要重新配置；不会补跑历史执行。",
   "restoreDraftNotice": "只恢复工作区中的配置并更新草稿版本，不会发布配置。",
-  "legacyParent": "历史记录缺少原父记录 ID，无法确认恢复归属，请从备份恢复或重新配置",
   "open": "已删除数据",
-  "back": "返回正常数据"
+  "back": "返回正常数据",
+  "missingDeletionBatch": "记录的删除批次不完整，无法安全恢复。",
+  "missingParentSnapshot": "记录缺少原父记录快照，无法安全恢复。"
 }

@@ -236,7 +236,7 @@ func isOperationLogModuleEnabled(ctx context.Context, module string) bool {
 	if module == "deleted-data" || module == "notification-center" {
 		return true
 	}
-	value := service.Config().RuntimeString(ctx, "sys.log.module", "", "auth,user,role,menu,dept,post,dict,config,config-center,job-center,agent-manager,attachment,cron,notice,member,cms")
+	value := service.Config().RuntimeString(ctx, "sys.log.module", "auth,user,role,menu,dept,post,dict,config,config-center,job-center,agent-manager,attachment,cron,notice,member,cms")
 	for _, item := range strings.Split(value, ",") {
 		if strings.TrimSpace(item) == module {
 			return true

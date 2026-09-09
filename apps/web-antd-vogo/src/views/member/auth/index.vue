@@ -48,14 +48,14 @@ const can = (suffix: string) =>
   ]);
 const smsCan = (suffix: string) => hasAccessByCodes([`member:sms-login:${suffix}`]);
 const apps = ref<MemberProviderConfig[]>([]);
-  const busy = ref(false);
-  const grantOpen = ref(false);
-  const open = ref(false);
-  const rows = ref<MemberProviderConfig[]>([]);
-const templates = ref<{ label: string; value: string; }[]>([]);
-  const tenants = ref<{ label: string; value: string; }[]>([]);
+const busy = ref(false);
+const grantOpen = ref(false);
+const open = ref(false);
+const rows = ref<MemberProviderConfig[]>([]);
+const templates = ref<{ label: string; value: string }[]>([]);
+const tenants = ref<{ label: string; value: string }[]>([]);
 const appGrant = reactive({ appId: '', tenantId: '', enabled: true });
-  const form = ref<MemberProviderSave>({});
+const form = ref<MemberProviderSave>({});
 const sms = ref<MemberSMSConfig>();
 const prefixes = ref('+86');
 const providers = [
@@ -68,27 +68,21 @@ const providers = [
   'google',
   'apple',
 ];
-const columns = computed(() =>
-  ['provider', 'mode', 'status', 'callbackUrl', 'scenes', 'migrationUntil', 'action'].map(
-    (key) => ({
-      key,
-      dataIndex: key,
-      width: (
-        {
-          provider: 180,
-          mode: 140,
-          status: 90,
-          callbackUrl: 320,
-          scenes: 220,
-          migrationUntil: 180,
-          action: 180,
-        } as Record<string, number>
-      )[key],
-      ellipsis: key === 'callbackUrl',
-      title: t(key),
-    }),
-  ),
-);
+const columns = computed(() => [
+  { key: 'provider', dataIndex: 'provider', title: t('provider'), width: 180 },
+  { key: 'mode', dataIndex: 'mode', title: t('mode'), width: 140 },
+  {
+    key: 'callbackUrl',
+    dataIndex: 'callbackUrl',
+    title: t('callbackUrl'),
+    width: 320,
+    ellipsis: true,
+  },
+  { key: 'scenes', dataIndex: 'scenes', title: t('scenes'), width: 220 },
+  { key: 'migrationUntil', dataIndex: 'migrationUntil', title: t('migrationUntil'), width: 180 },
+  { key: 'status', title: t('status'), width: 90 },
+  { key: 'action', title: t('action'), width: 180 },
+]);
 const applicableApps = computed(() =>
   apps.value
     .filter((a) => a.provider === form.value.provider)
@@ -207,19 +201,31 @@ onMounted(() => {
         <a-popover :title="t('setupHelp')" trigger="click" placement="bottomRight">
           <template #content>
             <div class="auth-help">
-              <p>{{ t(platform ? 'platformPurpose' : 'tenantPurpose') }}</p>
+              <p>
+                {{ t(platform ? 'platformPurpose' : 'tenantPurpose') }}
+              </p>
               <ol>
-                <li>{{ t('setupPrepare') }}</li>
-                <li>{{ t('setupCallback') }}</li>
-                <li>{{ t(platform ? 'setupGrant' : 'setupEnable') }}</li>
+                <li>
+                  {{ t('setupPrepare') }}
+                </li>
+                <li>
+                  {{ t('setupCallback') }}
+                </li>
+                <li>
+                  {{ t(platform ? 'setupGrant' : 'setupEnable') }}
+                </li>
               </ol>
             </div>
           </template>
-          <a-button type="link" size="small">{{ t('setupHelp') }}</a-button>
+          <a-button type="link" size="small">
+            {{ t('setupHelp') }}
+          </a-button>
         </a-popover>
       </template>
       <div v-if="can('manage')" class="auth-toolbar">
-        <a-button type="primary" @click="edit()">{{ t('add') }}</a-button>
+        <a-button type="primary" @click="edit()">
+          {{ t('add') }}
+        </a-button>
       </div>
       <a-table
         :data-source="rows"
@@ -230,36 +236,35 @@ onMounted(() => {
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'provider'">
-{{ t(record.provider) }}
-            <div>{{ record.name }}</div>
+            {{ t(record.provider) }}
+            <div>
+              {{ record.name }}
+            </div>
             <a-tag v-if="!record.primary">
-{{
-              t(record.migrationUntil ? 'migration' : 'draft')
-            }}
-</a-tag>
-</template>
-          <template v-else-if="column.key === 'mode'">{{ t(record.mode) }}</template>
+              {{ t(record.migrationUntil ? 'migration' : 'draft') }}
+            </a-tag>
+          </template>
+          <template v-else-if="column.key === 'mode'">
+            {{ t(record.mode) }}
+          </template>
           <template v-else-if="column.key === 'status'">
-<a-tag :color="record.status === 1 ? 'green' : 'default'">
-{{
-              t(record.status === 1 ? 'enabled' : 'disabled')
-            }}
-</a-tag>
-</template>
+            <a-tag :color="record.status === 1 ? 'green' : 'default'">
+              {{ t(record.status === 1 ? 'enabled' : 'disabled') }}
+            </a-tag>
+          </template>
           <template v-else-if="column.key === 'scenes'">
-{{
-            record.scenes.map((s: string) => t(s)).join(' / ')
-          }}
-</template>
+            {{ record.scenes.map((s: string) => t(s)).join(' / ') }}
+          </template>
           <template v-else-if="column.key === 'action'">
-<a-space>
-<a-button v-if="can('manage')" @click="edit(record)">{{ t('edit') }}</a-button><a-button v-if="platform && can('grant')" @click="grants(record)">
-{{
-                t('grant')
-              }}
-</a-button>
-</a-space>
-</template>
+            <a-space>
+              <a-button v-if="can('manage')" @click="edit(record)">
+                {{ t('edit') }}
+              </a-button>
+              <a-button v-if="platform && can('grant')" @click="grants(record)">
+                {{ t('grant') }}
+              </a-button>
+            </a-space>
+          </template>
         </template>
       </a-table>
     </a-card>
@@ -273,12 +278,20 @@ onMounted(() => {
                   t('smsExpiryHint', { minutes: sms.codeExpireMinutes, attempts: sms.maxAttempts })
                 }}
               </li>
-              <li>{{ t('smsRetryHint', { seconds: sms.resendIntervalSeconds }) }}</li>
-              <li>{{ t('smsLogHint') }}</li>
-              <li>{{ t('smsSaveHint') }}</li>
+              <li>
+                {{ t('smsRetryHint', { seconds: sms.resendIntervalSeconds }) }}
+              </li>
+              <li>
+                {{ t('smsLogHint') }}
+              </li>
+              <li>
+                {{ t('smsSaveHint') }}
+              </li>
             </ul>
           </template>
-          <a-button type="link" size="small">{{ t('smsHelp') }}</a-button>
+          <a-button type="link" size="small">
+            {{ t('smsHelp') }}
+          </a-button>
         </a-popover>
       </template>
       <a-form layout="vertical" :disabled="!smsCan('manage')" class="sms-form">
@@ -296,7 +309,9 @@ onMounted(() => {
             <a-select v-if="templates.length" v-model:value="sms.templateId" :options="templates" />
             <a-input v-else v-model:value="sms.templateId" :placeholder="t('templateId')" />
           </a-form-item>
-          <a-form-item :label="t('prefixes')"><a-input v-model:value="prefixes" /></a-form-item>
+          <a-form-item :label="t('prefixes')">
+            <a-input v-model:value="prefixes" />
+          </a-form-item>
         </div>
         <div class="sms-limits">
           <a-form-item :label="t('codeExpireMinutes')" :tooltip="t('codeExpireMinutesHint')">
@@ -334,7 +349,9 @@ onMounted(() => {
           </a-form-item>
         </div>
         <div v-if="smsCan('manage')" class="sms-actions">
-          <a-button type="primary" :loading="busy" @click="saveSMS">{{ t('save') }}</a-button>
+          <a-button type="primary" :loading="busy" @click="saveSMS">
+            {{ t('save') }}
+          </a-button>
         </div>
       </a-form>
     </a-card>
@@ -346,12 +363,18 @@ onMounted(() => {
     >
       <template #extra>
         <div class="health-actions">
-          <span v-if="!hasHealthIssues" class="health-ok">{{ t('healthOk') }}</span>
+          <span v-if="!hasHealthIssues" class="health-ok">
+            {{ t('healthOk') }}
+          </span>
           <a-popover :title="t('healthHelp')" trigger="click" placement="bottomRight">
             <template #content>
-<p class="auth-help">{{ t('revokeHint') }}</p>
-</template>
-            <a-button type="link" size="small">{{ t('healthHelp') }}</a-button>
+              <p class="auth-help">
+                {{ t('revokeHint') }}
+              </p>
+            </template>
+            <a-button type="link" size="small">
+              {{ t('healthHelp') }}
+            </a-button>
           </a-popover>
         </div>
       </template>
@@ -366,8 +389,12 @@ onMounted(() => {
           {{ t('failedRevocations') }} ({{ health.failedRevocations.length }})
         </p>
         <div v-for="task in health.failedRevocations" :key="task.id" class="revoke-task">
-          <span>{{ task.id }} · {{ t('attempts') }}: {{ task.attempts }} · {{ task.errorCode }}</span>
-          <a-button v-if="can('manage')" @click="retryRevoke(task.id)">{{ t('retry') }}</a-button>
+          <span>
+            {{ task.id }} · {{ t('attempts') }}: {{ task.attempts }} · {{ task.errorCode }}
+          </span>
+          <a-button v-if="can('manage')" @click="retryRevoke(task.id)">
+            {{ t('retry') }}
+          </a-button>
         </div>
       </div>
     </a-card>
@@ -392,124 +419,126 @@ onMounted(() => {
                 ? t('alipayHint')
                 : undefined
           "
-          >
-<a-select
+        >
+          <a-select
             v-model:value="form.provider"
             :disabled="!!form.id"
             :options="providers.map((value) => ({ value, label: t(value) }))"
-        />
-</a-form-item>
+          />
+        </a-form-item>
         <a-form-item v-if="platform" :label="t('name')">
-<a-input v-model:value="form.name" :maxlength="100" />
-</a-form-item>
+          <a-input v-model:value="form.name" :maxlength="100" />
+        </a-form-item>
         <a-form-item v-if="!platform" :label="t('mode')">
-<a-select
+          <a-select
             v-model:value="form.mode"
             :disabled="!!form.id"
             :options="['custom', 'platform'].map((value) => ({ value, label: t(value) }))"
-        />
-</a-form-item>
+          />
+        </a-form-item>
         <a-form-item v-if="!platform && form.mode === 'platform'" :label="t('platformApp')">
-<a-select
+          <a-select
             v-model:value="form.platformAppId"
             :options="applicableApps"
             :disabled="!!form.id"
-        />
-</a-form-item>
+          />
+        </a-form-item>
         <template v-else>
           <a-form-item label="Client ID / App ID" :tooltip="t('identityHint')">
-<a-input v-model:value="form.clientId" :disabled="!!form.id" autocomplete="off" />
-</a-form-item>
+            <a-input v-model:value="form.clientId" :disabled="!!form.id" autocomplete="off" />
+          </a-form-item>
           <a-form-item
             v-if="form.provider !== 'alipay' && form.provider !== 'apple'"
             label="Client Secret / App Secret"
             :tooltip="t('secretHint')"
             :extra="form.id ? t('keepSecretHint') : undefined"
-            >
-<a-input-password v-model:value="form.clientSecret" autocomplete="new-password" />
-</a-form-item>
+          >
+            <a-input-password v-model:value="form.clientSecret" autocomplete="new-password" />
+          </a-form-item>
           <template v-if="form.provider === 'apple'">
-<a-form-item :label="t('primaryAppId')">
-<a-input v-model:value="form.primaryAppId" :disabled="!!form.id" />
-</a-form-item><a-form-item label="Team ID">
-<a-input v-model:value="form.teamId" :disabled="!!form.id" />
-</a-form-item><a-form-item label="Key ID"><a-input v-model:value="form.keyId" /></a-form-item>
-</template>
+            <a-form-item :label="t('primaryAppId')">
+              <a-input v-model:value="form.primaryAppId" :disabled="!!form.id" />
+            </a-form-item>
+            <a-form-item label="Team ID">
+              <a-input v-model:value="form.teamId" :disabled="!!form.id" />
+            </a-form-item>
+            <a-form-item label="Key ID">
+              <a-input v-model:value="form.keyId" />
+            </a-form-item>
+          </template>
           <a-form-item
             v-if="form.provider === 'apple' || form.provider === 'alipay'"
             :label="t('privateKey')"
             :tooltip="t('secretHint')"
             :extra="form.id ? t('keepSecretHint') : undefined"
-            >
-<a-textarea v-model:value="form.privateKey" :rows="4" spellcheck="false" />
-</a-form-item>
+          >
+            <a-textarea v-model:value="form.privateKey" :rows="4" spellcheck="false" />
+          </a-form-item>
           <template v-if="form.provider === 'alipay'">
-<a-form-item :label="t('publicKey')">
-<a-textarea
-                v-model:value="form.publicKey"
-                :rows="4"
-                spellcheck="false"
-/>
-</a-form-item><a-form-item :label="t('subjectType')">
-<a-select
+            <a-form-item :label="t('publicKey')">
+              <a-textarea v-model:value="form.publicKey" :rows="4" spellcheck="false" />
+            </a-form-item>
+            <a-form-item :label="t('subjectType')">
+              <a-select
                 v-model:value="form.subjectType"
                 :disabled="!!form.id"
                 :options="[
                   { value: 'open_id', label: 'open_id' },
                   { value: 'user_id', label: 'user_id' },
                 ]"
-/>
-</a-form-item>
-</template>
+              />
+            </a-form-item>
+          </template>
         </template>
         <a-form-item :label="t('status')">
-<a-select
+          <a-select
             v-model:value="form.status"
             :disabled="!!form.id && !can(platform ? 'disable' : 'switch')"
             :options="[
               { value: 1, label: t('enabled') },
               { value: 2, label: t('disabled') },
             ]"
-        />
-</a-form-item>
+          />
+        </a-form-item>
         <template v-if="!platform">
-<a-form-item :label="t('allowRegistration')">
-<a-switch v-model:checked="form.allowRegistration" />
-</a-form-item><a-form-item v-if="!form.primary" :label="t('migrationDays')">
-<a-input-number v-model:value="form.migrationDays" :min="1" :max="30" />
-</a-form-item>
-</template>
+          <a-form-item :label="t('allowRegistration')">
+            <a-switch v-model:checked="form.allowRegistration" />
+          </a-form-item>
+          <a-form-item v-if="!form.primary" :label="t('migrationDays')">
+            <a-input-number v-model:value="form.migrationDays" :min="1" :max="30" />
+          </a-form-item>
+        </template>
         <a-form-item v-if="form.callbackUrl" :label="t('callbackUrl')">
-<a-input :value="form.callbackUrl" readonly />
-</a-form-item>
+          <a-input :value="form.callbackUrl" readonly />
+        </a-form-item>
         <a-form-item v-if="form.eventUrl" :label="t('eventUrl')">
-<a-input :value="form.eventUrl" readonly />
-</a-form-item>
-        <a-button type="primary" :loading="busy" @click="save">{{ t('save') }}</a-button>
+          <a-input :value="form.eventUrl" readonly />
+        </a-form-item>
+        <a-button type="primary" :loading="busy" @click="save">
+          {{ t('save') }}
+        </a-button>
       </a-form>
     </a-drawer>
     <a-modal v-model:open="grantOpen" :title="t('grant')" :confirm-loading="busy" @ok="saveGrant">
       <a-alert :message="t('grantHint')" type="info" class="mb-4" />
       <a-form layout="vertical">
-<a-form-item :label="t('tenant')">
-<a-select
+        <a-form-item :label="t('tenant')">
+          <a-select
             v-if="tenants.length"
             v-model:value="appGrant.tenantId"
             :options="tenants"
             show-search
             option-filter-prop="label"
-/><a-input
-            v-else
-            v-model:value="appGrant.tenantId"
-/>
-</a-form-item><a-form-item :label="t('grantEnabled')">
-<a-switch v-model:checked="appGrant.enabled" />
-</a-form-item>
-</a-form>
+          />
+          <a-input v-else v-model:value="appGrant.tenantId" />
+        </a-form-item>
+        <a-form-item :label="t('grantEnabled')">
+          <a-switch v-model:checked="appGrant.enabled" />
+        </a-form-item>
+      </a-form>
     </a-modal>
   </div>
 </template>
-
 <style scoped>
 .member-auth-page {
   display: flex;

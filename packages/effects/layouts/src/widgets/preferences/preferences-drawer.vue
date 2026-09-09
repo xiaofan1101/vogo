@@ -174,7 +174,7 @@ const {
   isSideMode,
   isSideNav,
 } = usePreferences();
-const { copy } = useClipboard({ legacy: true });
+const { copy } = useClipboard();
 
 const [Drawer] = useVbenDrawer();
 

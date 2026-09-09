@@ -16,7 +16,6 @@
   "restoreImpact": "Restore {records} records and {related} related records. Permissions, dependencies and unique keys will be checked again.",
   "purgeImpact": "Permanently delete {records} records and {related} owned relationships. This cannot be undone.",
   "success": "Operation completed",
-  "legacyRelations": "This historical record has no deletion batch. Restore it from a complete backup or configure it again.",
   "resource": "Record type",
   "fields": {
     "name": "Name",
@@ -95,7 +94,6 @@
     "config-center:namespace": "Config namespace",
     "config-center:link": "Config namespace link",
     "config-center:item": "Config item",
-    "config-center:access": "Config access key",
     "agent-manager:environment": "Agent runtime environment",
     "agent-manager:configuration": "Agent configuration",
     "agent-manager:node": "Agent node",
@@ -138,7 +136,8 @@
   "restoreAgentNotice": "Restored environments and configurations stay disabled. Trusted execution requires review; old credentials are not reactivated.",
   "restoreJobNotice": "Restored jobs stay disabled with API triggering off. Reconfigure before enabling; past executions are not replayed.",
   "restoreDraftNotice": "Restores the workspace item and advances its draft version without publishing.",
-  "legacyParent": "The original parent ID is missing. Restore from a backup or reconfigure the association.",
   "open": "Deleted data",
-  "back": "Back to active data"
+  "back": "Back to active data",
+  "missingDeletionBatch": "The deletion batch is incomplete. This record cannot be safely restored.",
+  "missingParentSnapshot": "The parent snapshot is missing. This record cannot be safely restored."
 }

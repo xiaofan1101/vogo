@@ -13,8 +13,10 @@ const [Form, formApi] = useVbenForm({
       component: 'Input',
       defaultValue: 'hidden value',
       dependencies: {
-        show: false,
-        // 随意一个字段改变时，都会触发
+        resolve() {
+          const show = false;
+          return { show };
+        },
         triggerFields: ['field1Switch'],
       },
       fieldName: 'hiddenField',
@@ -47,10 +49,12 @@ const [Form, formApi] = useVbenForm({
     {
       component: 'Input',
       dependencies: {
-        if(values) {
-          return !!values.field1Switch;
+        async resolve({ values }) {
+          const whenIf = await (() => {
+            return !!values.field1Switch;
+          })();
+          return { if: whenIf };
         },
-        // 只有指定的字段改变时，才会触发
         triggerFields: ['field1Switch'],
       },
       // 字段名
@@ -61,8 +65,11 @@ const [Form, formApi] = useVbenForm({
     {
       component: 'Input',
       dependencies: {
-        show(values) {
-          return !!values.field2Switch;
+        async resolve({ values }) {
+          const show = await (() => {
+            return !!values.field2Switch;
+          })();
+          return { show };
         },
         triggerFields: ['field2Switch'],
       },
@@ -72,8 +79,11 @@ const [Form, formApi] = useVbenForm({
     {
       component: 'Input',
       dependencies: {
-        disabled(values) {
-          return !!values.field3Switch;
+        async resolve({ values }) {
+          const disabled = await (() => {
+            return !!values.field3Switch;
+          })();
+          return { disabled };
         },
         triggerFields: ['field3Switch'],
       },
@@ -83,8 +93,11 @@ const [Form, formApi] = useVbenForm({
     {
       component: 'Input',
       dependencies: {
-        required(values) {
-          return !!values.field4Switch;
+        async resolve({ values }) {
+          const required = await (() => {
+            return !!values.field4Switch;
+          })();
+          return { required };
         },
         triggerFields: ['field4Switch'],
       },
@@ -94,11 +107,14 @@ const [Form, formApi] = useVbenForm({
     {
       component: 'Input',
       dependencies: {
-        rules(values) {
-          if (values.field1 === '123') {
-            return 'required';
-          }
-          return null;
+        async resolve({ values }) {
+          const rules = await (() => {
+            if (values.field1 === '123') {
+              return 'required';
+            }
+            return null;
+          })();
+          return { rules };
         },
         triggerFields: ['field1'],
       },
@@ -126,26 +142,29 @@ const [Form, formApi] = useVbenForm({
         showSearch: true,
       },
       dependencies: {
-        componentProps(values) {
-          if (values.field2 === '123') {
-            return {
-              options: [
-                {
-                  label: '选项1',
-                  value: '1',
-                },
-                {
-                  label: '选项2',
-                  value: '2',
-                },
-                {
-                  label: '选项3',
-                  value: '3',
-                },
-              ],
-            };
-          }
-          return {};
+        async resolve({ values }) {
+          const componentProps = await (() => {
+            if (values.field2 === '123') {
+              return {
+                options: [
+                  {
+                    label: '选项1',
+                    value: '1',
+                  },
+                  {
+                    label: '选项2',
+                    value: '2',
+                  },
+                  {
+                    label: '选项3',
+                    value: '3',
+                  },
+                ],
+              };
+            }
+            return {};
+          })();
+          return { componentProps };
         },
         triggerFields: ['field2'],
       },
@@ -179,10 +198,11 @@ const [SyncForm] = useVbenForm({
         disabled: true,
       },
       dependencies: {
-        trigger(values, form) {
+        async resolve({ values, actions: form }) {
           form.setFieldValue('field2', values.field1);
+
+          return {};
         },
-        // 只有指定的字段改变时，才会触发
         triggerFields: ['field1'],
       },
       // 字段名

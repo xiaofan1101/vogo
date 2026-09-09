@@ -74,21 +74,24 @@ const schema: VbenFormSchema<ArrayFormValues>[] = [
   {
     component: 'Textarea',
     dependencies: {
-      componentProps: (values) => {
-        const planName = values.planName;
-        return {
-          disabled: !planName,
-          placeholder: planName ? `${planName} 的补充说明` : '请先填写方案名称',
-          rows: 2,
-        };
-      },
-      required: (values) => {
-        return String(values.planName ?? '').includes('值班');
-      },
-      rules: (values) => {
-        return String(values.planName ?? '').includes('值班')
-          ? z.string().min(2, '请输入至少 2 个字')
-          : z.string().optional();
+      async resolve({ values }) {
+        const componentProps = await (() => {
+          const planName = values.planName;
+          return {
+            disabled: !planName,
+            placeholder: planName ? `${planName} 的补充说明` : '请先填写方案名称',
+            rows: 2,
+          };
+        })();
+        const required = await (() => {
+          return String(values.planName ?? '').includes('值班');
+        })();
+        const rules = await (() => {
+          return String(values.planName ?? '').includes('值班')
+            ? z.string().min(2, '请输入至少 2 个字')
+            : z.string().optional();
+        })();
+        return { componentProps, required, rules };
       },
       triggerFields: ['planName'],
     },
@@ -136,10 +139,13 @@ const schema: VbenFormSchema<ArrayFormValues>[] = [
       {
         component: 'Input',
         dependencies: {
-          componentProps: (_values, _form, _api, ctx) => ({
-            disabled: ctx?.row?.role === 'viewer',
-            placeholder: ctx?.row?.role === 'viewer' ? '观察员无需电话' : '请输入电话',
-          }),
+          async resolve({ schema: ctx }) {
+            const componentProps = await {
+              disabled: ctx?.row?.role === 'viewer',
+              placeholder: ctx?.row?.role === 'viewer' ? '观察员无需电话' : '请输入电话',
+            };
+            return { componentProps };
+          },
           triggerFields: ['role'],
         },
         fieldName: 'phone',

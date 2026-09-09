@@ -51,17 +51,19 @@ function search() {
   void load();
 }
 watch(() => [props.deptId, props.sourceId], search, { immediate: true });
-const columns = computed(() =>
-  ['displayName', 'sourceName', 'primaryDept', 'employmentStatus', 'account', 'action'].map(
-    (key) => ({
-      title: t(key),
-      key,
-      dataIndex: key,
-      width: key === 'primaryDept' ? 200 : 150,
-      ...(key === 'action' ? { fixed: 'right' as const, width: 190 } : {}),
-    }),
-  ),
-);
+const columns = computed(() => [
+  { key: 'displayName', dataIndex: 'displayName', title: t('displayName'), width: 150 },
+  { key: 'sourceName', dataIndex: 'sourceName', title: t('sourceName'), width: 150 },
+  { key: 'primaryDept', dataIndex: 'primaryDept', title: t('primaryDept'), width: 200 },
+  {
+    key: 'employmentStatus',
+    dataIndex: 'employmentStatus',
+    title: t('employmentStatus'),
+    width: 150,
+  },
+  { key: 'account', dataIndex: 'account', title: t('account'), width: 150 },
+  { key: 'action', dataIndex: 'action', title: t('action'), width: 190, fixed: 'right' as const },
+]);
 const primaryDept = ref('0');
 const primaryOpen = ref(false);
 const saving = ref(false);
@@ -146,8 +148,12 @@ async function saveAssociation() {
         allow-clear
         @search="search"
       />
-      <a-checkbox v-model:checked="pending" @change="search">{{ t('pendingOnly') }}</a-checkbox>
-      <a-button @click="load">{{ $t('identity.refresh') }}</a-button>
+      <a-checkbox v-model:checked="pending" @change="search">
+        {{ t('pendingOnly') }}
+      </a-checkbox>
+      <a-button @click="load">
+        {{ $t('identity.refresh') }}
+      </a-button>
     </div>
     <a-table
       :data-source="rows"
@@ -168,7 +174,8 @@ async function saveAssociation() {
           <span>{{
             record.departments.find((d: { deptId: string }) => d.deptId === record.primaryDeptId)
               ?.deptName || '—'
-          }}</span><a-tag class="ml-2" :color="record.primaryMode === 'pending' ? 'orange' : 'default'">
+          }}</span>
+          <a-tag class="ml-2" :color="record.primaryMode === 'pending' ? 'orange' : 'default'">
             {{ t(`modes.${record.primaryMode}`) }}
           </a-tag>
         </template>
@@ -181,7 +188,8 @@ async function saveAssociation() {
         <a-space v-else-if="column.key === 'action' && canManage">
           <a-button type="link" size="small" @click="editPrimary(record)">
             {{ t('setPrimary') }}
-</a-button><a-button type="link" size="small" @click="associate(record)">
+          </a-button>
+          <a-button type="link" size="small" @click="associate(record)">
             {{ t('associate') }}
           </a-button>
         </a-space>
@@ -189,6 +197,7 @@ async function saveAssociation() {
       <template #expandedRowRender="{ record }">
         <a-table
           :data-source="record.departments"
+          :scroll="{ x: 'max-content' }"
           :row-key="
             (d: { identityId: string; externalDeptId: string }) =>
               `${d.identityId}:${d.externalDeptId}`
@@ -196,10 +205,10 @@ async function saveAssociation() {
           size="small"
           :pagination="false"
           :columns="[
-            { title: t('membershipSource'), dataIndex: 'sourceName' },
-            { title: t('department'), dataIndex: 'deptName' },
-            { title: t('externalId'), dataIndex: 'externalDeptId' },
-            { title: t('membershipState'), dataIndex: 'status' },
+            { title: t('membershipSource'), dataIndex: 'sourceName', width: 180 },
+            { title: t('department'), dataIndex: 'deptName', width: 200 },
+            { title: t('externalId'), dataIndex: 'externalDeptId', width: 200 },
+            { title: t('membershipState'), dataIndex: 'status', width: 100 },
           ]"
         >
           <template #bodyCell="{ column, record: membership }">
@@ -219,7 +228,9 @@ async function saveAssociation() {
       :confirm-loading="saving"
       @ok="savePrimary"
     >
-      <p class="mb-4 text-muted-foreground">{{ t('primaryHelp') }}</p>
+      <p class="mb-4 text-muted-foreground">
+        {{ t('primaryHelp') }}
+      </p>
       <a-select
         v-model:value="primaryDept"
         class="w-full"
@@ -233,7 +244,9 @@ async function saveAssociation() {
       :ok-button-props="{ disabled: !target }"
       @ok="saveAssociation"
     >
-      <p class="mb-4">{{ t('associateHelp') }}</p>
+      <p class="mb-4">
+        {{ t('associateHelp') }}
+      </p>
       <p class="mb-3 text-muted-foreground">
         {{ selected?.displayName }} · {{ selected?.sourceName }}
       </p>

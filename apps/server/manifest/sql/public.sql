@@ -256,17 +256,6 @@ CREATE TABLE public.tenant_package (
     monthly_price_cents bigint DEFAULT 0 NOT NULL,
     CONSTRAINT tenant_package_pkey PRIMARY KEY (id)
 );
--- public.config_access_key_locator
-CREATE TABLE public.config_access_key_locator (
-    key_id character varying(64) NOT NULL,
-    tenant_id character varying(32) NOT NULL,
-    app_id bigint NOT NULL,
-    environment_id bigint NOT NULL,
-    status smallint DEFAULT 1 NOT NULL,
-    created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now(),
-    CONSTRAINT config_access_key_locator_pkey PRIMARY KEY (key_id)
-);
 -- public.agent_identity_locator
 CREATE TABLE public.agent_identity_locator (
     token_id character varying(64) NOT NULL,
@@ -280,17 +269,6 @@ CREATE TABLE public.agent_identity_locator (
     CONSTRAINT agent_identity_locator_pkey PRIMARY KEY (token_id),
     CONSTRAINT chk_agent_identity_locator_type CHECK (agent_type IN ('task')),
     CONSTRAINT chk_agent_identity_locator_status CHECK (status IN ('active', 'disabled', 'revoked'))
-);
--- public.job_trigger_identity_locator
-CREATE TABLE public.job_trigger_identity_locator (
-    token_id character varying(64) NOT NULL,
-    tenant_id character varying(32) NOT NULL,
-    job_id bigint NOT NULL,
-    status character varying(16) DEFAULT 'active'::character varying NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT job_trigger_identity_locator_pkey PRIMARY KEY (token_id),
-    CONSTRAINT chk_job_trigger_identity_locator_status CHECK (status IN ('active', 'revoked'))
 );
 -- public.tenant_package_sync_record
 CREATE TABLE public.tenant_package_sync_record (
@@ -446,11 +424,8 @@ CREATE INDEX idx_tenant_order_status ON public.tenant_order USING btree (status)
 CREATE INDEX idx_tenant_order_tenant ON public.tenant_order USING btree (tenant_id);
 -- public.tenant_package indexes
 CREATE UNIQUE INDEX uk_tenant_package_code ON public.tenant_package USING btree (code) WHERE (deleted_at IS NULL);
--- public.config_access_key_locator indexes
-CREATE INDEX idx_config_access_key_locator_tenant ON public.config_access_key_locator USING btree (tenant_id, app_id, environment_id);
 -- public.job identity locator indexes
 CREATE INDEX idx_agent_identity_locator_tenant ON public.agent_identity_locator USING btree (tenant_id, runtime_environment_id, node_id);
-CREATE INDEX idx_job_trigger_identity_locator_tenant ON public.job_trigger_identity_locator USING btree (tenant_id, job_id);
 -- public.tenant_package_sync_record indexes
 CREATE INDEX idx_tenant_package_sync_created ON public.tenant_package_sync_record USING btree (created_at);
 CREATE INDEX idx_tenant_package_sync_package ON public.tenant_package_sync_record USING btree (package_id);
@@ -510,9 +485,7 @@ COMMENT ON COLUMN public.tenant_invoice.file_url IS '电子发票文件地址';
 COMMENT ON TABLE public.tenant_order IS '租户订单表';
 COMMENT ON COLUMN public.tenant_order.status IS '状态: 1待支付 2已支付 3已关闭';
 COMMENT ON TABLE public.tenant_package IS '租户套餐表';
-COMMENT ON TABLE public.config_access_key_locator IS '配置中心接入密钥租户定位索引，不保存密钥或配置内容';
 COMMENT ON TABLE public.agent_identity_locator IS '通用 Agent Bearer token 租户与运行环境定位索引，仅保存公开 token_id 与路由字段，不保存密钥';
-COMMENT ON TABLE public.job_trigger_identity_locator IS '任务 API 触发 token 租户定位索引，仅保存公开 token_id 与路由字段，不保存密钥';
 COMMENT ON COLUMN public.tenant_package.max_users IS '最大用户数，0=不限';
 COMMENT ON COLUMN public.tenant_package.max_storage IS '最大存储空间(MB)，0=不限';
 COMMENT ON COLUMN public.tenant_package.menu_ids IS '可用菜单ID列表';
@@ -914,7 +887,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.open_api_access_locator TO vogo_a
 -- END OPEN API MANAGEMENT
 
 -- BEGIN MEMBER AUTHENTICATION
--- Member social login: platform objects, explicit additive migration.
+-- Member social login: current platform objects.
 CREATE TABLE public.platform_member_oauth_app (
 id bigint PRIMARY KEY,
 provider varchar(24) NOT NULL CHECK(provider IN ('wechat_open','wechat_mp','qq','douyin','alipay','github','google','apple')),

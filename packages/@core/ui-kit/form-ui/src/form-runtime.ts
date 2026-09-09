@@ -1,6 +1,6 @@
 import type { FieldValidationInvalidator } from './form-runtime-field';
 import type {
-  FormActions,
+  FormContextApi,
   FormFieldName,
   FormFieldValue,
   FormResetOptions,
@@ -38,7 +38,7 @@ function normalizeFieldMetaError(meta: unknown) {
 
 export function useFormRuntime<TValues extends FormValues>(
   defaultValues: TValues,
-): FormActions<TValues> {
+): FormContextApi<TValues> {
   const rawForm = useForm({
     defaultValues,
     onSubmit: () => {},
@@ -215,7 +215,7 @@ export function useFormRuntime<TValues extends FormValues>(
     await rawForm.handleSubmit();
   }
 
-  const actions: FormActions<TValues> = {
+  const actions: FormContextApi<TValues> = {
     clearValidation,
     get errors() {
       return errors.value;
@@ -251,7 +251,6 @@ export function useFormRuntime<TValues extends FormValues>(
       await rawForm.removeFieldValue(fieldName as never, index);
     },
     reset,
-    resetForm: reset,
     setFieldError,
     async setFieldValue(fieldName, value, shouldValidate) {
       rawForm.setFieldValue(fieldName as never, value as never, {
@@ -274,7 +273,6 @@ export function useFormRuntime<TValues extends FormValues>(
       }
     },
     submit,
-    submitForm: submit,
     useSelector(selector) {
       return computed(() => selector(runtimeState.value));
     },

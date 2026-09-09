@@ -154,9 +154,6 @@ var deletedDataResources = map[string]deletedDataResource{
 	"config-center:item": {table: "config_item", fields: []string{"key", "value_type"}, query: dao.ConfigItem.Ctx, mutationFields: []string{"value", "is_secret", "status"}, clearAudit: func(ctx context.Context) any {
 		return do.ConfigItem{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
 	}},
-	"config-center:access": {table: "config_access_key", fields: []string{"key_id", "name"}, query: dao.ConfigAccessKey.Ctx, restoreReason: "credential", purgeReason: "credential", clearAudit: func(ctx context.Context) any {
-		return do.ConfigAccessKey{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
-	}},
 	"agent-manager:environment": {table: "agent_runtime_environment", fields: []string{"code", "name"}, query: dao.AgentRuntimeEnvironment.Ctx, batch: true, allScope: true, clearAudit: func(ctx context.Context) any {
 		return do.AgentRuntimeEnvironment{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL"), DeleteBatchId: gdb.Raw("NULL"), Status: "disabled"}
 	}},
@@ -176,7 +173,7 @@ var deletedDataResources = map[string]deletedDataResource{
 		return do.AgentEnrollmentTicket{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
 	}},
 	"job-center:job": {table: "job_definition", fields: []string{"code", "name"}, query: dao.JobDefinition.Ctx, batch: true, userColumn: "created_by", deptColumn: "dept_id", clearAudit: func(ctx context.Context) any {
-		return do.JobDefinition{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL"), DeleteBatchId: gdb.Raw("NULL"), Status: "disabled", ApiTriggerEnabled: false, ApiTokenId: "", ApiTokenHash: ""}
+		return do.JobDefinition{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL"), DeleteBatchId: gdb.Raw("NULL"), Status: "disabled", ApiTriggerEnabled: false}
 	}},
 	"job-center:dependency": {table: "job_dependency", fields: []string{"condition"}, query: dao.JobDependency.Ctx, seedCode: "job-center:job:list", clearAudit: func(ctx context.Context) any {
 		return do.JobDependency{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL"), DeleteBatchId: gdb.Raw("NULL")}

@@ -154,7 +154,7 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 		if err != nil {
 			return gerror.Wrap(err, "生成 RefreshToken 失败")
 		}
-		singleSessionOnly := Config().RuntimeBoolForTenantTx(ctx, tx, user.TenantId, "auth.singleSessionOnly", "", false)
+		singleSessionOnly := Config().RuntimeBoolForTenantTx(ctx, tx, user.TenantId, "auth.singleSessionOnly", false)
 
 		roleCodes, err := roleCodesForIdsTx(ctx, tx, user.TenantId, roleIds)
 		if err != nil {
@@ -306,7 +306,7 @@ func (s *sAuth) RefreshToken(ctx context.Context, refreshTokenStr string) (strin
 }
 
 func (s *sAuth) generateAccessToken(ctx context.Context, tx gdb.TX, userId int64, tenantId, username string, roleIds []int64, sessionId string, sessionVersion int64, validUntil *gtime.Time) (string, error) {
-	minutes := Config().RuntimeIntForTenantTx(ctx, tx, tenantId, "auth.accessTokenExpireMinutes", "", 120)
+	minutes := Config().RuntimeIntForTenantTx(ctx, tx, tenantId, "auth.accessTokenExpireMinutes", 120)
 	if minutes <= 0 {
 		minutes = 120
 	}
@@ -318,7 +318,7 @@ func (s *sAuth) generateAccessToken(ctx context.Context, tx gdb.TX, userId int64
 }
 
 func (s *sAuth) generateRefreshToken(ctx context.Context, tx gdb.TX, userId int64, tenantId, sessionId string, sessionVersion int64, validUntil *gtime.Time) (string, int, error) {
-	days := Config().RuntimeIntForTenantTx(ctx, tx, tenantId, "auth.refreshTokenExpireDays", "", 7)
+	days := Config().RuntimeIntForTenantTx(ctx, tx, tenantId, "auth.refreshTokenExpireDays", 7)
 	if days <= 0 {
 		days = 7
 	}

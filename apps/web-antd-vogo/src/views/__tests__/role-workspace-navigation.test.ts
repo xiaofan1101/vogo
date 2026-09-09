@@ -45,7 +45,7 @@ beforeEach(() => {
     menus: [],
     fields: [],
     departments: [],
-    apis: null,
+    apis: [],
   });
 });
 afterEach(() => {
@@ -231,7 +231,7 @@ describe('role edit drawer', () => {
 });
 
 describe('role workspace with no registered API', () => {
-  it('renders an empty API tab and allows switching pages after a legacy null response', async () => {
+  it('renders an empty API tab and allows switching pages with an empty API catalog', async () => {
     const { host, router, errors, button } = await mountWorkspace();
     expect(errors).toEqual([]);
     button(roleLabels.api, '.workspace-tabs button').click();

@@ -189,7 +189,6 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 	if err := validateFieldPermissionCodes(req.FieldPermissions); err != nil {
 		return err
 	}
-	req.FieldPermissions = fieldpolicy.NormalizeCodes(req.FieldPermissions)
 
 	if err := ensureRoleDataScopeAssignable(ctx, req.DataScope, req.DeptIds); err != nil {
 		return err

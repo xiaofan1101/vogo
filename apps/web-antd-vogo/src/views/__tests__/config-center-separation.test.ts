@@ -95,13 +95,13 @@ describe('config menu separation', () => {
     const configCenterApi = readSource('../../api/config-center/index.ts');
     const configCenterConfigPage = readSource('../config-center/config/index.vue');
     const configCenterReleasePage = readSource('../config-center/releases/index.vue');
-    const configCenterAccessPage = readSource('../config-center/access/index.vue');
+    const configCenterInstancesPage = readSource('../config-center/instances/index.vue');
     const clientApi = readSource('../../../../../apps/server/api/api/config/v1/config.go');
 
     expect(configCenterRoute).toContain("title: 'navigation.ConfigCenter'");
     expect(configCenterRoute).toContain("path: '/config-center/config'");
     expect(configCenterRoute).toContain("path: '/config-center/releases'");
-    expect(configCenterRoute).toContain("path: '/config-center/access'");
+    expect(configCenterRoute).toContain("path: '/config-center/instances'");
     expect(configCenterApi).toContain("const base = '/admin/config-center'");
     expect(configCenterConfigPage).toContain('ConfigCenterConfig');
     expect(configCenterConfigPage).toContain("'config-center.config.linkSharedNamespace'");
@@ -109,10 +109,8 @@ describe('config menu separation', () => {
     expect(configCenterConfigPage).not.toContain(':image="null"');
     expect(configCenterReleasePage).toContain('ConfigCenterRelease');
     expect(configCenterReleasePage).toContain("'config-center.releases.approveAndPublish'");
-    expect(configCenterAccessPage).toContain('ConfigCenterAccess');
-    expect(configCenterAccessPage).toContain("'api-management.legacyNotice'");
-    expect(configCenterAccessPage).toContain('/api-management/tokens');
-    expect(configCenterAccessPage).not.toContain('createConfigAccessKeyApi');
+    expect(configCenterInstancesPage).toContain('ConfigCenterInstances');
+    expect(configCenterInstancesPage).toContain('getConfigInstancesApi');
     expect(clientApi).toContain('/configs/{appId}/{cluster}/{namespace}');
     expect(clientApi).toContain('/configfiles/{format}/{appId}/{cluster}/{namespace}');
     expect(clientApi).toContain('/notifications/v2');

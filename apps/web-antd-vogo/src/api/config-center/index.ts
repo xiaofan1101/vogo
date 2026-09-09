@@ -156,23 +156,6 @@ export namespace ConfigCenterApi {
     valueType: string;
   }
 
-  export interface AccessKey extends AuditInfo {
-    apiRoleId: string;
-    apiRoleName: string;
-    appCode: string;
-    appId: string;
-    appName: string;
-    environmentCode: string;
-    environmentId: string;
-    expiresAt: string;
-    id: string;
-    keyId: string;
-    lastUsedAt: string;
-    name: string;
-    namespaceScopes: string[];
-    status: number;
-  }
-
   export interface Instance {
     appCode: string;
     appId: string;
@@ -381,34 +364,9 @@ export function stopGrayReleaseApi(releaseId: string) {
   return requestClient.post(`${base}/releases/gray/stop`, { releaseId });
 }
 
-export function getConfigAccessKeysApi(params: Record<string, any>) {
-  return requestClient.get<{ items: ConfigCenterApi.AccessKey[] }>(`${base}/access-keys`, {
-    params,
-  });
-}
-
-export function createConfigAccessKeyApi(data: Record<string, any>) {
-  return requestClient.post<{ item: ConfigCenterApi.AccessKey; token: string }>(
-    `${base}/access-keys/create`,
-    data,
-  );
-}
-
-export function setConfigAccessKeyStatusApi(ids: string[], status: number) {
-  return requestClient.post(`${base}/access-keys/status`, { ids, status });
-}
-
-export function deleteConfigAccessKeyApi(ids: string[]) {
-  return requestClient.post(`${base}/access-keys/delete`, { ids });
-}
-
 export function getConfigInstancesApi(params: Record<string, any>) {
   return requestClient.get<ConfigCenterApi.PageResult<ConfigCenterApi.Instance>>(
     `${base}/instances`,
     { params },
   );
-}
-
-export function bindConfigAccessKeyRoleApi(id: string, apiRoleId: string) {
-  return requestClient.post(`${base}/access-keys/bind-role`, { id, apiRoleId });
 }

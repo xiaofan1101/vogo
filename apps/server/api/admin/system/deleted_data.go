@@ -16,7 +16,7 @@ type DeletedDataItem struct {
 	Values               map[string]string `json:"values"`
 	DeletedAt            string            `json:"deletedAt"`
 	DeletedBy            string            `json:"deletedBy"`
-	RestoreBlockedReason string            `json:"restoreBlockedReason" dc:"legacyRelations 表示历史记录缺少关联删除批次"`
+	RestoreBlockedReason string            `json:"restoreBlockedReason" dc:"missingDeletionBatch 表示记录缺少关联删除批次"`
 	PurgeBlockedReason   string            `json:"purgeBlockedReason" dc:"不能永久删除的业务原因码"`
 }
 

@@ -153,7 +153,6 @@ func TestTenantRestoreRewriterRewritesStrongTenantReferences(t *testing.T) {
 		"config_item":              json.RawMessage(`[{"id":46,"tenant_id":"tenant_a","namespace_id":44}]`),
 		"config_release":           json.RawMessage(`[{"id":47,"tenant_id":"tenant_a","namespace_id":44,"base_release_id":null}]`),
 		"config_release_message":   json.RawMessage(`[{"id":48,"tenant_id":"tenant_a","app_id":41,"environment_id":42,"cluster_id":43,"namespace_id":44,"release_id":47}]`),
-		"config_access_key":        json.RawMessage(`[{"id":49,"tenant_id":"tenant_a","app_id":41,"environment_id":42}]`),
 		"config_instance":          json.RawMessage(`[{"id":50,"tenant_id":"tenant_a","app_id":41,"environment_id":42}]`),
 	}
 
@@ -193,7 +192,6 @@ func TestTenantRestoreRewriterRewritesStrongTenantReferences(t *testing.T) {
 	assertRef("config_namespace_link", 0, "source_namespace_id", "config_namespace", 0)
 	assertRef("config_item", 0, "namespace_id", "config_namespace", 0)
 	assertRef("config_release_message", 0, "release_id", "config_release", 0)
-	assertRef("config_access_key", 0, "environment_id", "config_environment", 0)
 	assertRef("config_instance", 0, "app_id", "config_app", 0)
 }
 
@@ -329,7 +327,6 @@ func TestTenantRestoreRewriterInvalidatesClonedJobCredentials(t *testing.T) {
 		}}),
 		"job_definition": mustRestoreRowsJSON(t, []map[string]any{{
 			"id": 13, "tenant_id": "tenant_a", "api_trigger_enabled": true,
-			"api_token_id": "cccccccccccccccccccccccc", "api_token_hash": strings.Repeat("d", 64),
 		}}),
 	}
 	rewritten, err := rewriter.rewriteTableSet(tables, tenantScopedTableNames())
@@ -342,7 +339,7 @@ func TestTenantRestoreRewriterInvalidatesClonedJobCredentials(t *testing.T) {
 		t.Fatalf("restored Agent credential was not invalidated into a reissuable pending row: %#v", agent)
 	}
 	job := decodeTestRestoreRows(t, rewritten["job_definition"])[0]
-	if job["api_trigger_enabled"] != false || job["api_token_id"] != "" || job["api_token_hash"] != "" {
+	if job["api_trigger_enabled"] != false {
 		t.Fatalf("restored job API credential was not disabled and cleared: %#v", job)
 	}
 }

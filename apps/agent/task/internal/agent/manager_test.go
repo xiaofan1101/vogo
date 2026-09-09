@@ -375,23 +375,24 @@ func TestCompletionIsNormalizedBeforeDurableDelivery(t *testing.T) {
 	}
 }
 
-func TestCompletionReplayNormalizesLegacyDurableEntry(t *testing.T) {
+func TestCompletionReplayPreservesStoredRequest(t *testing.T) {
 	api := newFakeAPI(protocol.TaskSpec{})
 	manager, err := NewManager(testOptions(t, api, executor.NewEmptyRegistry()))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = manager.completionOutbox.Enqueue(protocol.CompleteRequest{
-		AttemptID: "legacy", LeaseToken: "1", Status: protocol.StatusSucceeded,
-		Output: "old\x00" + string([]byte{0xff}),
-	}); err != nil {
+	request := normalizeCompletion(protocol.CompleteRequest{
+		AttemptID: "current", LeaseToken: "1", Status: protocol.StatusSucceeded,
+		Output: "output\x00" + string([]byte{0xff}),
+	})
+	if _, err = manager.completionOutbox.Enqueue(request); err != nil {
 		t.Fatal(err)
 	}
 	manager.replayCompletions(context.Background())
 	api.mu.Lock()
 	defer api.mu.Unlock()
-	if api.completeCalls != 1 || strings.ContainsRune(api.lastComplete.Output, '\x00') || !utf8.ValidString(api.lastComplete.Output) {
-		t.Fatalf("legacy completion replay was not normalized: calls=%d output=%q", api.completeCalls, api.lastComplete.Output)
+	if api.completeCalls != 1 || api.lastComplete != request {
+		t.Fatalf("stored completion changed during replay: calls=%d", api.completeCalls)
 	}
 }
 

@@ -931,7 +931,7 @@ func (s *sMember) PortalChangePassword(ctx context.Context, input *model.MemberP
 }
 
 func memberTenantLocation(ctx context.Context, tenantId string) *time.Location {
-	name := strings.TrimSpace(Config().RuntimeStringForTenant(ctx, tenantId, "system.timezone", "", ""))
+	name := strings.TrimSpace(Config().RuntimeStringForTenant(ctx, tenantId, "system.timezone", ""))
 	if name != "" {
 		if location, err := time.LoadLocation(name); err == nil {
 			return location
@@ -947,7 +947,7 @@ func (s *sMember) PortalCheckin(ctx context.Context, auth model.MemberPortalAuth
 	location := memberTenantLocation(ctx, auth.TenantId)
 	now := time.Now().In(location)
 	date := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, location)
-	reward := int64(Config().RuntimeIntForTenant(ctx, auth.TenantId, "member.checkinPoints", "", 1))
+	reward := int64(Config().RuntimeIntForTenant(ctx, auth.TenantId, "member.checkinPoints", 1))
 	if reward < 0 {
 		reward = 0
 	}

@@ -293,7 +293,7 @@ describe('business deleted-data view', () => {
           values: {},
           deletedAt: '',
           deletedBy: '',
-          restoreBlockedReason: 'legacyRelations',
+          restoreBlockedReason: 'missingDeletionBatch',
         },
       ],
       total: 1,
@@ -304,7 +304,7 @@ describe('business deleted-data view', () => {
       (button) => button.textContent === 'deleted-data.restore',
     )!;
     expect(restore.disabled).toBe(true);
-    expect(restore.title).toBe('deleted-data.legacyRelations');
+    expect(restore.title).toBe('deleted-data.missingDeletionBatch');
     restore.click();
     await flushPromises();
     expect(api.preview).not.toHaveBeenCalled();

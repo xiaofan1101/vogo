@@ -233,63 +233,53 @@ func (s *sConfig) runtimeValueForTenantTx(ctx context.Context, tx gdb.TX, tenant
 	return row.Value, row.Id > 0, nil
 }
 
-func (s *sConfig) RuntimeString(ctx context.Context, key, cfgKey, fallback string) string {
-	return s.RuntimeStringForTenant(ctx, tenantIdFromContext(ctx), key, cfgKey, fallback)
+func (s *sConfig) RuntimeString(ctx context.Context, key, fallback string) string {
+	return s.RuntimeStringForTenant(ctx, tenantIdFromContext(ctx), key, fallback)
 }
 
-func (s *sConfig) RuntimeStringForTenant(ctx context.Context, tenantId, key, cfgKey, fallback string) string {
-	value, err := s.RuntimeStringForTenantStrict(ctx, tenantId, key, cfgKey, fallback)
+func (s *sConfig) RuntimeStringForTenant(ctx context.Context, tenantId, key, fallback string) string {
+	value, err := s.RuntimeStringForTenantStrict(ctx, tenantId, key, fallback)
 	if err == nil {
 		return value
 	}
 	if err != nil {
 		g.Log().Warningf(ctx, "读取系统配置失败 key=%s error=%s", key, safelog.DiagnosticError(err))
 	}
-	return runtimeConfigFallback(ctx, cfgKey, fallback)
+	return fallback
 }
 
-func (s *sConfig) RuntimeStringStrict(ctx context.Context, key, cfgKey, fallback string) (string, error) {
-	return s.RuntimeStringForTenantStrict(ctx, tenantIdFromContext(ctx), key, cfgKey, fallback)
+func (s *sConfig) RuntimeStringStrict(ctx context.Context, key, fallback string) (string, error) {
+	return s.RuntimeStringForTenantStrict(ctx, tenantIdFromContext(ctx), key, fallback)
 }
 
-func (s *sConfig) RuntimeStringForTenantStrict(ctx context.Context, tenantId, key, cfgKey, fallback string) (string, error) {
+func (s *sConfig) RuntimeStringForTenantStrict(ctx context.Context, tenantId, key, fallback string) (string, error) {
 	if value, ok, err := s.runtimeValueForTenant(ctx, tenantId, key); err != nil {
 		return "", err
 	} else if ok {
 		return value, nil
 	}
-	return runtimeConfigFallback(ctx, cfgKey, fallback), nil
+	return fallback, nil
 }
 
-func runtimeConfigFallback(ctx context.Context, cfgKey, fallback string) string {
-	if cfgKey != "" {
-		return g.Cfg().MustGet(ctx, cfgKey, fallback).String()
-	}
-	return fallback
-}
-
-func (s *sConfig) RuntimeStringForTenantTx(ctx context.Context, tx gdb.TX, tenantId, key, cfgKey, fallback string) string {
+func (s *sConfig) RuntimeStringForTenantTx(ctx context.Context, tx gdb.TX, tenantId, key, fallback string) string {
 	if value, ok, err := s.runtimeValueForTenantTx(ctx, tx, tenantId, key); err == nil && ok {
 		return value
 	} else if err != nil {
 		g.Log().Warningf(ctx, "读取系统配置失败 key=%s error=%s", key, safelog.DiagnosticError(err))
 	}
-	if cfgKey != "" {
-		return g.Cfg().MustGet(ctx, cfgKey, fallback).String()
-	}
 	return fallback
 }
 
-func (s *sConfig) RuntimeBool(ctx context.Context, key, cfgKey string, fallback bool) bool {
-	return s.RuntimeBoolForTenant(ctx, tenantIdFromContext(ctx), key, cfgKey, fallback)
+func (s *sConfig) RuntimeBool(ctx context.Context, key string, fallback bool) bool {
+	return s.RuntimeBoolForTenant(ctx, tenantIdFromContext(ctx), key, fallback)
 }
 
-func (s *sConfig) RuntimeBoolForTenant(ctx context.Context, tenantId, key, cfgKey string, fallback bool) bool {
-	return parseRuntimeBool(s.RuntimeStringForTenant(ctx, tenantId, key, cfgKey, strconv.FormatBool(fallback)), fallback)
+func (s *sConfig) RuntimeBoolForTenant(ctx context.Context, tenantId, key string, fallback bool) bool {
+	return parseRuntimeBool(s.RuntimeStringForTenant(ctx, tenantId, key, strconv.FormatBool(fallback)), fallback)
 }
 
-func (s *sConfig) RuntimeBoolStrict(ctx context.Context, key, cfgKey string, fallback bool) (bool, error) {
-	value, err := s.RuntimeStringStrict(ctx, key, cfgKey, strconv.FormatBool(fallback))
+func (s *sConfig) RuntimeBoolStrict(ctx context.Context, key string, fallback bool) (bool, error) {
+	value, err := s.RuntimeStringStrict(ctx, key, strconv.FormatBool(fallback))
 	if err != nil {
 		return false, err
 	}
@@ -308,36 +298,36 @@ func parseRuntimeBool(value string, fallback bool) bool {
 	}
 }
 
-func (s *sConfig) RuntimeBoolForTenantTx(ctx context.Context, tx gdb.TX, tenantId, key, cfgKey string, fallback bool) bool {
-	return parseRuntimeBool(s.RuntimeStringForTenantTx(ctx, tx, tenantId, key, cfgKey, strconv.FormatBool(fallback)), fallback)
+func (s *sConfig) RuntimeBoolForTenantTx(ctx context.Context, tx gdb.TX, tenantId, key string, fallback bool) bool {
+	return parseRuntimeBool(s.RuntimeStringForTenantTx(ctx, tx, tenantId, key, strconv.FormatBool(fallback)), fallback)
 }
 
-func (s *sConfig) RuntimeInt(ctx context.Context, key, cfgKey string, fallback int) int {
-	return s.RuntimeIntForTenant(ctx, tenantIdFromContext(ctx), key, cfgKey, fallback)
+func (s *sConfig) RuntimeInt(ctx context.Context, key string, fallback int) int {
+	return s.RuntimeIntForTenant(ctx, tenantIdFromContext(ctx), key, fallback)
 }
 
-func (s *sConfig) RuntimeIntForTenant(ctx context.Context, tenantId, key, cfgKey string, fallback int) int {
-	value := strings.TrimSpace(s.RuntimeStringForTenant(ctx, tenantId, key, cfgKey, strconv.Itoa(fallback)))
+func (s *sConfig) RuntimeIntForTenant(ctx context.Context, tenantId, key string, fallback int) int {
+	value := strings.TrimSpace(s.RuntimeStringForTenant(ctx, tenantId, key, strconv.Itoa(fallback)))
 	if parsed, err := strconv.Atoi(value); err == nil {
 		return parsed
 	}
 	return fallback
 }
 
-func (s *sConfig) RuntimeIntForTenantTx(ctx context.Context, tx gdb.TX, tenantId, key, cfgKey string, fallback int) int {
-	value := strings.TrimSpace(s.RuntimeStringForTenantTx(ctx, tx, tenantId, key, cfgKey, strconv.Itoa(fallback)))
+func (s *sConfig) RuntimeIntForTenantTx(ctx context.Context, tx gdb.TX, tenantId, key string, fallback int) int {
+	value := strings.TrimSpace(s.RuntimeStringForTenantTx(ctx, tx, tenantId, key, strconv.Itoa(fallback)))
 	if parsed, err := strconv.Atoi(value); err == nil {
 		return parsed
 	}
 	return fallback
 }
 
-func (s *sConfig) RuntimeInt64(ctx context.Context, key, cfgKey string, fallback int64) int64 {
-	return s.RuntimeInt64ForTenant(ctx, tenantIdFromContext(ctx), key, cfgKey, fallback)
+func (s *sConfig) RuntimeInt64(ctx context.Context, key string, fallback int64) int64 {
+	return s.RuntimeInt64ForTenant(ctx, tenantIdFromContext(ctx), key, fallback)
 }
 
-func (s *sConfig) RuntimeInt64ForTenant(ctx context.Context, tenantId, key, cfgKey string, fallback int64) int64 {
-	value := strings.TrimSpace(s.RuntimeStringForTenant(ctx, tenantId, key, cfgKey, strconv.FormatInt(fallback, 10)))
+func (s *sConfig) RuntimeInt64ForTenant(ctx context.Context, tenantId, key string, fallback int64) int64 {
+	value := strings.TrimSpace(s.RuntimeStringForTenant(ctx, tenantId, key, strconv.FormatInt(fallback, 10)))
 	if parsed, err := strconv.ParseInt(value, 10, 64); err == nil {
 		return parsed
 	}
@@ -352,7 +342,7 @@ func (s *sConfig) ApplyRuntime(ctx context.Context) error {
 }
 
 func (s *sConfig) applySystemTimezone(ctx context.Context) error {
-	name := strings.TrimSpace(s.RuntimeString(ctx, "system.timezone", "", "Asia/Shanghai"))
+	name := strings.TrimSpace(s.RuntimeString(ctx, "system.timezone", "Asia/Shanghai"))
 	if name == "" {
 		return nil
 	}

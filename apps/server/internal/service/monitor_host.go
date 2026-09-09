@@ -44,7 +44,7 @@ func monitorAvailability(messages []string) (bool, string) {
 
 func collectMonitorHostSnapshot(ctx context.Context, includeDependencies bool) monitorHostSnapshot {
 	hostname, _ := os.Hostname()
-	instanceId := strings.TrimSpace(Config().RuntimeStringForTenant(ctx, "default", "monitor.instanceId", "", hostname))
+	instanceId := strings.TrimSpace(Config().RuntimeStringForTenant(ctx, "default", "monitor.instanceId", hostname))
 	if instanceId == "" {
 		instanceId = "vogo"
 	}

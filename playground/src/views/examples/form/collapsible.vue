@@ -158,24 +158,24 @@ const [BaseForm, baseFormApi] = useVbenForm({
       label: '参数配置',
       formItemClass: 'col-span-8 items-baseline col-start-1',
       dependencies: {
-        triggerFields: ['qat'],
-        componentProps(values) {
-          return {
-            params: values.qat
-              ? [
-                  {
-                    key: 'calib_steps',
-                    description: `校准步数；校准的数据集大小 = 校准步数 * 训练的batch_size`,
-                    option: {
-                      min: 1,
+        async resolve({ values, controller }) {
+          const componentProps = await (() => {
+            return {
+              params: values.qat
+                ? [
+                    {
+                      key: 'calib_steps',
+                      description: `校准步数；校准的数据集大小 = 校准步数 * 训练的batch_size`,
+                      option: {
+                        min: 1,
+                      },
                     },
-                  },
-                  ...paramsSchema,
-                ]
-              : paramsSchema,
-          };
-        },
-        trigger(values, __, controller) {
+                    ...paramsSchema,
+                  ]
+                : paramsSchema,
+            };
+          })();
+
           // 访问 form 内 VbenCollapsibleParams 的实例
           const paramsRef = controller.getFieldComponentRef<typeof VbenCollapsibleParams>('params');
           if (values.qat) {
@@ -194,15 +194,18 @@ const [BaseForm, baseFormApi] = useVbenForm({
               calib_steps: null,
             });
           }
+
+          const rules = await (() => {
+            if (values.qat) {
+              return paramsValidator.extend({
+                calib_steps: getNumberValidator('calib_steps', [1]),
+              });
+            }
+            return paramsValidator;
+          })();
+          return { componentProps, rules };
         },
-        rules(values) {
-          if (values.qat) {
-            return paramsValidator.extend({
-              calib_steps: getNumberValidator('calib_steps', [1]),
-            });
-          }
-          return paramsValidator;
-        },
+        triggerFields: ['qat'],
       },
       rules: paramsValidator,
       defaultValue: {

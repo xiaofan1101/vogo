@@ -3,7 +3,6 @@ package fieldpolicy
 import (
 	"context"
 	"encoding/json"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -103,56 +102,17 @@ func TestRoleWorkspaceAndAuditLabelsRespectSourceFields(t *testing.T) {
 	}
 }
 
-func TestLegacyArrayFieldRestrictionsRemainEffective(t *testing.T) {
-	for _, codes := range [][]string{
-		{"system:dept..leader:hidden"},
-		{"system:dept.leader:editable", "system:dept..leader:hidden"},
-		{"system:dept..leader:hidden", "system:dept.leader:editable"},
-	} {
-		if err := Validate(codes); err != nil {
-			t.Fatal(err)
-		}
-		p := New(codes)
-		if p.CanView("system:dept", "leader") || p.CanEdit("system:dept", "leader") {
-			t.Fatalf("legacy hidden restriction lost: %v", codes)
-		}
-		result, err := Redact(p, Catalog.Routes["GET /admin/dept/list"], []any{map[string]any{"id": "42", "leader": "private"}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		raw, _ := json.Marshal(result)
-		if strings.Contains(string(raw), "private") || !strings.Contains(string(raw), "42") {
-			t.Fatal(string(raw))
+func TestFieldCodesRejectRetiredArrayProjections(t *testing.T) {
+	for _, code := range []string{"system:dept..leader:hidden", "system:dept.items.leader:hidden", "system:user..phone:hidden"} {
+		if Validate([]string{code}) == nil {
+			t.Fatalf("retired field code accepted: %s", code)
 		}
 	}
-	p := New([]string{"system:dept..leader:readonly", "system:dept.leader:editable"})
-	if !p.CanView("system:dept", "leader") || p.CanEdit("system:dept", "leader") {
-		t.Fatal("legacy readonly restriction lost")
+	if err := Validate([]string{"system:dept.leader:hidden"}); err != nil {
+		t.Fatal(err)
 	}
-	if Validate([]string{"system:user..phone:hidden"}) == nil {
-		t.Fatal("accepted an unregistered alias")
-	}
-}
-
-func TestNormalizeLegacyFieldCodesPreservesPatchSemantics(t *testing.T) {
-	if NormalizeCodes(nil) != nil {
-		t.Fatal("omitted permissions became an explicit reset")
-	}
-	if got := NormalizeCodes([]string{}); got == nil || len(got) != 0 {
-		t.Fatal("explicit reset became omitted")
-	}
-	for legacy, canonical := range Catalog.FieldAliases {
-		for _, mode := range []string{"hidden", "readonly"} {
-			got := NormalizeCodes([]string{canonical + ":editable", legacy + ":" + mode})
-			if !slices.Equal(got, []string{canonical + ":" + mode}) {
-				t.Fatalf("restriction lost for %s: %v", legacy, got)
-			}
-			if err := Validate(got); err != nil {
-				t.Fatalf("normalized restriction cannot be saved: %s: %v", legacy, err)
-			}
-		}
-	}
-	if Validate(NormalizeCodes([]string{"malformed", "unknown.field:hidden"})) == nil {
-		t.Fatal("normalization silently discarded invalid codes")
+	p := New([]string{"system:dept.leader:hidden"})
+	if p.CanView("system:dept", "leader") || p.CanEdit("system:dept", "leader") {
+		t.Fatal("current field restriction ignored")
 	}
 }

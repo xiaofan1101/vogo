@@ -20,5 +20,5 @@ type AdminUserDataScope struct {
 	CreatedAt     *gtime.Time //
 	DeletedBy     any         // 执行删除的后台用户 ID
 	DeletedAt     *gtime.Time // 软删除时间；NULL 表示有效关联
-	DeleteBatchId any         // 当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑
+	DeleteBatchId any         // 当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示活动记录或独立解绑
 }

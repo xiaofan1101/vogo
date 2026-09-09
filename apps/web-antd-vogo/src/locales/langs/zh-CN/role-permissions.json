@@ -129,11 +129,7 @@
   "before": "原设置",
   "after": "新设置",
   "revert": "撤销",
-  "legacyCredential": "待绑定角色（旧接入方式）",
   "boundRole": "绑定角色",
-  "selectAPIRole": "请选择有效角色",
-  "bindingHelp": "需同时具备接入管理和角色编辑权限。新令牌必须绑定角色；已有令牌绑定后不能退回旧接入方式。",
-  "bindRole": "绑定角色",
   "descriptions": {
     "basic": "维护角色资料和有效期。",
     "features": "左侧按菜单层级选择页面，右侧配置当前页面的入口与操作权限。",

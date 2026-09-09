@@ -31,7 +31,7 @@ func Monitor() *sMonitor { return monitorService }
 
 func (s *sMonitor) GetServerInfo(ctx context.Context) (*model.ServerInfoOutput, error) {
 	tenantId := tenantIdFromContext(ctx)
-	threshold := Config().RuntimeInt(ctx, "monitor.slowRequestThresholdMs", "", 1000)
+	threshold := Config().RuntimeInt(ctx, "monitor.slowRequestThresholdMs", 1000)
 	if threshold < 1 {
 		threshold = 1000
 	}

@@ -23,6 +23,7 @@ type AdminDeptDao struct {
 type AdminDeptColumns struct {
 	Id               string //
 	TenantId         string //
+	IdentitySourceId string // 组织同步来源；0 为手工部门，来源部门禁止手工修改组织归属
 	Pid              string // 父级ID
 	Level            string // 层级深度
 	TreePath         string // 关系路径
@@ -39,14 +40,14 @@ type AdminDeptColumns struct {
 	CreatedAt        string //
 	UpdatedAt        string //
 	DeletedAt        string //
-	DeleteBatchId    string // 当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑
-	IdentitySourceId string // 组织同步来源；0 为手工部门，来源部门禁止手工修改组织归属
+	DeleteBatchId    string // 当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示活动记录或独立解绑
 }
 
 // adminDeptColumns holds the columns for the table admin_dept.
 var adminDeptColumns = AdminDeptColumns{
 	Id:               "id",
 	TenantId:         "tenant_id",
+	IdentitySourceId: "identity_source_id",
 	Pid:              "pid",
 	Level:            "level",
 	TreePath:         "tree_path",
@@ -64,7 +65,6 @@ var adminDeptColumns = AdminDeptColumns{
 	UpdatedAt:        "updated_at",
 	DeletedAt:        "deleted_at",
 	DeleteBatchId:    "delete_batch_id",
-	IdentitySourceId: "identity_source_id",
 }
 
 // NewAdminDeptDao creates and returns a new DAO object for table data access.

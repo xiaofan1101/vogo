@@ -17,7 +17,7 @@ TABLES = {
  'system:user':'admin_user','system:role':'admin_role','system:menu':'admin_menu','system:dept':'admin_dept','system:post':'admin_post','system:notice':'admin_notice','system:dict-type':'sys_dict_type','system:dict-data':'sys_dict_data','system:config':'sys_config','system:app-config':'app_config','system:attachment':'sys_attachment','system:export-task':'sys_export_task','system:cron':'sys_cron','system:cron-log':'sys_cron_log',
  'member:tenant-member':'tenant_member','member:group':'tenant_member_group','member:menu':'tenant_member_menu','member:level':'tenant_member_level','member:notice':'tenant_member_notice','member:login-log':'tenant_member_login_log','member:points-log':'tenant_member_points_log','member:balance-log':'tenant_member_balance_log','member:checkin':'tenant_member_checkin',
  'cms:article':'cms_article','cms:doc':'cms_article','cms:category':'cms_category','cms:doc-category':'cms_category','cms:block':'cms_block','cms:page':'cms_page',
- 'config-center:app':'config_app','config-center:environment':'config_environment','config-center:cluster':'config_cluster','config-center:namespace':'config_namespace','config-center:link':'config_namespace_link','config-center:item':'config_item','config-center:release':'config_release','config-center:access':'config_access_key','config-center:instance':'config_instance',
+ 'config-center:app':'config_app','config-center:environment':'config_environment','config-center:cluster':'config_cluster','config-center:namespace':'config_namespace','config-center:link':'config_namespace_link','config-center:item':'config_item','config-center:release':'config_release','config-center:instance':'config_instance',
  'agent-manager:environment':'agent_runtime_environment','agent-manager:configuration':'agent_configuration','agent-manager:enrollment':'agent_enrollment_ticket','agent-manager:node':'agent_node','agent-manager:ca':'agent_certificate_authority','agent-manager:certificate':'agent_node_certificate','agent-manager:diagnostic':'agent_diagnostic_sample',
  'job-center:job':'job_definition','job-center:execution':'job_execution','job-center:shard':'job_execution_shard','job-center:attempt':'job_execution_attempt','job-center:log':'job_log_chunk','job-center:alert':'job_alert_rule','job-center:alert-event':'job_alert_event',
  'monitor:oper-log':'sys_log','monitor:login-log':'sys_login_log','monitor:server':'monitor_host_sample','monitor:request':'monitor_request_bucket','monitor:alert-rule':'monitor_alert_rule','monitor:alert-incident':'monitor_alert_incident','monitor:alert-delivery':'monitor_alert_delivery',
@@ -25,7 +25,7 @@ TABLES = {
  'tenant':'tenant','tenant:backup':'tenant_backup_record','tenant:contract':'tenant_contract','tenant:invoice':'tenant_invoice','tenant:order':'tenant_order','tenant:package':'tenant_package','tenant:payment':'tenant_payment','tenant:reconcile':'tenant_payment_reconcile','tenant:refund':'tenant_refund','tenant:renew-record':'tenant_renewal_record','tenant:quota':'tenant_quota','tenant:subscription':'tenant_subscription','tenant:package-sync':'tenant_package_sync_record',
 }
 ASSOCIATIONS = {'admin_role_menu':'system:role','admin_role_dept':'system:role','admin_user_role':'system:user','admin_user_data_scope':'system:user','tenant_member_group_menu':'member:group','job_dependency':'job-center:job','admin_notice_recipient':'system:notice','tenant_member_notice_recipient':'member:notice'}
-INTERNAL = {'platform_member_oauth_app','platform_member_oauth_app_tenant','platform_member_oauth_grant','tenant_member_oauth_provider','tenant_member_identity','tenant_member_oauth_flow','tenant_member_identity_event','tenant_member_oauth_revoke_task','tenant_member_qr_session','tenant_member_phone_identity','tenant_member_sms_config','tenant_member_sms_challenge','tenant_member_sms_budget','tenant_member_operation_grant','admin_identity_source','admin_external_identity','admin_identity_org_unit','admin_identity_mapping','admin_identity_role_grant','admin_identity_sync_run','admin_identity_sync_item','admin_identity_ticket','flow_definition','flow_version','flow_definition_role','flow_instance','flow_task','flow_event','flow_delegation','flow_runtime','notification_channel','notification_message_template','notification_delivery','open_api_access_locator','open_api_group','open_api_registration','open_api_token','cron_distributed_lock','server_node_lease','config_access_key_locator','agent_identity_locator','job_trigger_identity_locator','tenant_schema_version','auth_session_version','sys_attachment_delete_queue','config_release_message'}
+INTERNAL = {'admin_employee','admin_employee_department','platform_member_oauth_app','platform_member_oauth_app_tenant','platform_member_oauth_grant','tenant_member_oauth_provider','tenant_member_identity','tenant_member_oauth_flow','tenant_member_identity_event','tenant_member_oauth_revoke_task','tenant_member_qr_session','tenant_member_phone_identity','tenant_member_sms_config','tenant_member_sms_challenge','tenant_member_sms_budget','tenant_member_operation_grant','admin_identity_source','admin_external_identity','admin_identity_org_unit','admin_identity_mapping','admin_identity_role_grant','admin_identity_sync_run','admin_identity_sync_item','admin_identity_ticket','flow_definition','flow_version','flow_definition_role','flow_instance','flow_task','flow_event','flow_delegation','flow_runtime','notification_channel','notification_message_template','notification_delivery','open_api_access_locator','open_api_group','open_api_registration','open_api_token','cron_distributed_lock','server_node_lease','agent_identity_locator','tenant_schema_version','auth_session_version','sys_attachment_delete_queue','config_release_message'}
 READONLY_TABLES = {'sys_cron_log','sys_log','sys_login_log','platform_audit_log','monitor_host_sample','monitor_request_bucket','monitor_alert_delivery','tenant_member_login_log','tenant_member_points_log','tenant_member_balance_log','tenant_member_checkin','config_release','config_instance','agent_diagnostic_sample','job_execution','job_execution_shard','job_execution_attempt','job_log_chunk','job_alert_event','tenant_package_sync_record','tenant_payment','tenant_payment_reconcile','sms_send_log','tenant_renewal_record'}
 # Route owners that differ from their operation permission family.
 OVERRIDES = {
@@ -40,7 +40,7 @@ OVERRIDES = {
  '/admin/export-task':'system:export-task','/admin/cms/doc/category':'cms:doc-category','/admin/monitor/alerts':'monitor:alert-incident',
 }
 # These are dedicated authority/protocol tools, not ordinary data fields.
-EXCLUDED_PREFIXES = ['/admin/member/oauth/','/admin/member/sms-login/','/admin/identity-source/','/admin/flow-center/','/admin/notification-center/','/admin/open-api/','/admin/role/workspace','/admin/role/permissions','/admin/role/scope-preview','/admin/role/field-permission','/admin/role/api-role-options','/admin/role/menu-ids','/admin/platform/backup/download','/admin/platform/backup/export','/admin/platform/backup/restore','/admin/auth/','/admin/user/info','/admin/user/change-password','/admin/user/preferences','/admin/menu/all','/admin/deleted-data/','/admin/system/migration','/admin/migration/','/admin/queue/','/admin/storage/','/admin/monitor/overview','/admin/monitor/server','/admin/online/','/admin/dashboard/']
+EXCLUDED_PREFIXES = ['/admin/member/oauth/','/admin/member/sms-login/','/admin/identity-source/','/admin/flow-center/','/admin/notification-center/','/admin/open-api/','/admin/role/workspace','/admin/role/permissions','/admin/role/scope-preview','/admin/role/field-permission','/admin/role/menu-ids','/admin/platform/backup/download','/admin/platform/backup/export','/admin/platform/backup/restore','/admin/auth/','/admin/user/info','/admin/user/change-password','/admin/user/preferences','/admin/menu/all','/admin/deleted-data/','/admin/system/migration','/admin/migration/','/admin/queue/','/admin/storage/','/admin/monitor/overview','/admin/monitor/server','/admin/online/','/admin/dashboard/']
 EXCLUDED_PREFIXES += ['/admin/platform/agent-manager/gateway-certificate','/admin/platform/commerce/payment/config','/admin/platform/commerce/payment/channel-list','/admin/monitor/alert-rules/test-channel']
 STRUCTURAL = {'id','ids','tenantId','page','pageSize','total','items','item','children','records','record','detail','data','success','message','resource','resources','targetTenantId','revision','version','catalogVersion','expectedVersion','expectedDraftVersion','draftVersion','keepSecret','secretSettingsMode','secretSettings','activation','arch','os','validityMinutes','replace','reset','removeMissing','deleteBatchId','deleteParentId','isBuiltin','isPlatformSuperAdmin','hasChildren','parentId','pid','treePath','level','enabledActions','searchableFields','effectiveStatus','validityState'}
 AUTHORITY = {'identitySourceId','localLoginEnabled','fieldPermissions','apiPermissions','menuIds','roleIds','deptScopeIds','deptIds','dataScope','apiRoleId','apiRoleName','mustChangePassword','lockedUntil','isLocked'}
@@ -49,7 +49,7 @@ AUDIT = {'createdAt','updatedAt','deletedAt','createdBy','updatedBy','deletedBy'
 # Transport parameters are not business field writes/queries.
 CONTROL = {'filters','keyword','query','search','sortBy','sortOrder','orderBy','order','limit','offset','cursor','format','strategy','force','action','mode','nameLike','targetEnvironmentId','sourceNamespaceId','file','confirm','requestId','operation','waitSeconds'}
 COLUMN_ALIAS = {'enabled':'status','environmentId':'runtime_environment_id','avatarAttachmentId':'avatar_attachment_id','triggerType':'schedule_type','until':'silenced_until','draining':'status'}
-LEGACY = {('system:user','email'):'hidden',('system:user','phone'):'hidden'}
+FIELD_DEFAULTS = {('system:user','email'):'hidden',('system:user','phone'):'hidden'}
 SENSITIVE = {'email','phone','realName','birthday','balance','points','address','registerIp','ip','clientIp','userAgent','requestBody','responseBody','content','payload','handlerParams','configurations','snapshot','diff','beforeData','afterData'}
 
 def snake(s): return re.sub(r'(?<!^)(?=[A-Z])','_',s).lower()
@@ -121,7 +121,6 @@ RESOURCE_LABELS = {
  'config-center:link': ('共享命名空间关联', 'Shared namespace links'),
  'config-center:item': ('配置项', 'Configuration items'),
  'config-center:release': ('配置发布', 'Configuration releases'),
- 'config-center:access': ('配置接入凭证', 'Configuration credentials'),
  'config-center:instance': ('配置客户端', 'Configuration clients'),
  'agent-manager:environment': ('运行环境', 'Runtime environments'),
  'agent-manager:configuration': ('Agent 配置', 'Agent settings'),
@@ -154,7 +153,7 @@ for code, names in RESOURCE_LABELS.items():
  RESOURCES[code]['name'], RESOURCES[code]['nameEn'] = names
 for code in ('system:notice','sms:template','sms:variable','sms:log'):
  RESOURCES[code]['module']='notification-center'
-ROUTES={}; EXCLUSIONS={}; FIELD_ALIASES={}
+ROUTES={}; EXCLUSIONS={}
 
 def add_field(resource,key,output=False,writable=False):
  info=RESOURCES[resource]; cols=TABLEINFO[info['table']]['columns']; col=snake(key)
@@ -168,11 +167,11 @@ def add_field(resource,key,output=False,writable=False):
  if key in STRUCTURAL:fixed='structure'
  if key in AUTHORITY:fixed='authority'
  if any(part in SECRET for part in key.split('.')) or re.search(r'(?:Hash|Ciphertext|PrivateKey)$',key):fixed='credential'
- field=info['fields'].setdefault(key,{'code':key,'name':LABELS.get(snake(key.split('.')[-1])) or cols.get(col,{}).get('name','').split('；')[0].split('，')[0] or english(key),'nameEn':english(key),'column':col,'columnPath':column_path,'group':'audit' if key in AUDIT else 'fixed' if fixed else 'business','sensitive':any(part in SENSITIVE for part in key.split('.')),'defaultMode':LEGACY.get((resource,key),'readonly'),'allowedModes':[] if fixed else ['hidden','readonly'],'fixedReason':fixed,'output':False,'writable':False})
+ field=info['fields'].setdefault(key,{'code':key,'name':LABELS.get(snake(key.split('.')[-1])) or cols.get(col,{}).get('name','').split('；')[0].split('，')[0] or english(key),'nameEn':english(key),'column':col,'columnPath':column_path,'group':'audit' if key in AUDIT else 'fixed' if fixed else 'business','sensitive':any(part in SENSITIVE for part in key.split('.')),'defaultMode':FIELD_DEFAULTS.get((resource,key),'readonly'),'allowedModes':[] if fixed else ['hidden','readonly'],'fixedReason':fixed,'output':False,'writable':False})
  field['output'] |= output
  if writable and not fixed and not info['readOnly']:
-  field['writable']=True;field['allowedModes']=['hidden','readonly','editable'];field['defaultMode']=LEGACY.get((resource,key),'editable')
- # Historic user/member defaults must remain editable even with dedicated actions.
+  field['writable']=True;field['allowedModes']=['hidden','readonly','editable'];field['defaultMode']=FIELD_DEFAULTS.get((resource,key),'editable')
+ # Contact and financial fields keep their explicit business defaults.
  if resource=='member:tenant-member' and key in {'phone','email','realName','birthday','balance','points','remark'}:field.update(defaultMode='editable',allowedModes=['hidden','readonly','editable'],writable=True)
  return resource+'.'+key
 
@@ -201,12 +200,10 @@ for path, methods in SPEC['paths'].items():
   for prop,spec in walk(schema):
    if prop.split('.')[-1].removesuffix('[]') in STRUCTURAL:continue
    parts=[part.removesuffix('[]') for part in prop.split('.') if part.removesuffix('[]') not in STRUCTURAL]
-   legacy_field='.'.join(parts)
    # A root array is transport structure, not an empty business-field segment.
    field='.'.join(part for part in parts if part)
    if not field or field in STRUCTURAL or field in CONTROL:continue
    outputs[prop]=add_field(owner,field,output=True)
-   if legacy_field != field and field not in AUTHORITY:FIELD_ALIASES[owner+'.'+legacy_field]=owner+'.'+field
   inputs={};queries={}
   for prop,spec in request.items():
    if prop in STRUCTURAL or prop in CONTROL:continue
@@ -223,7 +220,7 @@ for path, methods in SPEC['paths'].items():
 FILTER_OWNERS = {
  'user':'system:user','role':'system:role','menu':'system:menu','dept':'system:dept','post':'system:post','notice':'system:notice','dictType':'system:dict-type','dictData':'system:dict-data','config':'system:config','appConfig':'system:app-config','attachment':'system:attachment','cron':'system:cron','cronLog':'system:cron-log',
  'member':'member:tenant-member','memberGroup':'member:group','memberMenu':'member:menu','memberLevel':'member:level','memberNotice':'member:notice','memberCheckin':'member:checkin','memberPointsLog':'member:points-log','memberBalanceLog':'member:balance-log','memberLoginLog':'member:login-log',
- 'cmsArticle':'cms:article','cmsCategory':'cms:category','cmsBlock':'cms:block','cmsPage':'cms:page','configApp':'config-center:app','configEnvironment':'config-center:environment','configCluster':'config-center:cluster','configNamespace':'config-center:namespace','configLink':'config-center:link','configItem':'config-center:item','configRelease':'config-center:release','configAccess':'config-center:access','configInstance':'config-center:instance',
+ 'cmsArticle':'cms:article','cmsCategory':'cms:category','cmsBlock':'cms:block','cmsPage':'cms:page','configApp':'config-center:app','configEnvironment':'config-center:environment','configCluster':'config-center:cluster','configNamespace':'config-center:namespace','configLink':'config-center:link','configItem':'config-center:item','configRelease':'config-center:release','configInstance':'config-center:instance',
  'taskEnvironment':'agent-manager:environment','taskConfiguration':'agent-manager:configuration','taskNode':'agent-manager:node','taskCA':'agent-manager:ca','taskEnrollment':'agent-manager:enrollment','taskCertificate':'agent-manager:certificate','taskDiagnostic':'agent-manager:diagnostic','job':'job-center:job','jobExecution':'job-center:execution','jobAlert':'job-center:alert','jobAlertEvent':'job-center:alert-event',
  'monitorAlert':'monitor:alert-rule','monitorIncident':'monitor:alert-incident','smsTemplate':'sms:template','smsVariable':'sms:variable','smsLog':'sms:log','tenant':'tenant','tenantPackage':'tenant:package','tenantBackup':'tenant:backup','tenantOrder':'tenant:order','tenantPayment':'tenant:payment','tenantRefund':'tenant:refund','tenantInvoice':'tenant:invoice','tenantContract':'tenant:contract','gen':'dev:gen','audit':'platform:audit',
 }
@@ -352,7 +349,7 @@ EXCLUSIONS.pop(route, None)
 ROUTES[route] = {'resource': 'sms:template', 'inputs': {}, 'queries': {}, 'outputs': {'items[].name': 'sms:template.name', 'items[].content': 'sms:template.content', 'items[].variables': 'sms:template.content'}, 'recordKey': '', 'operation': 'list'}
 # An immutable coverage inventory also accounts for internal and relationship columns.
 inventory=[{'table':name,'owner':next((code for code,table in TABLES.items() if table==name),ASSOCIATIONS.get(name,'')),'classification':'internal' if name in INTERNAL else 'association' if name in ASSOCIATIONS else 'resource','columns':list(info['columns'])} for name,info in sorted(TABLEINFO.items())]
-result={'version':1,'resources':list(RESOURCES.values()),'routes':ROUTES,'exclusions':EXCLUSIONS,'inventory':inventory,'filterOwners':FILTER_OWNERS,'fieldAliases':FIELD_ALIASES}
+result={'version':1,'resources':list(RESOURCES.values()),'routes':ROUTES,'exclusions':EXCLUSIONS,'inventory':inventory,'filterOwners':FILTER_OWNERS}
 encoded=json.dumps(result,ensure_ascii=False,sort_keys=True,indent=2)+'\n'
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--check',action='store_true',help='fail if the committed field contract is stale')

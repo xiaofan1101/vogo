@@ -157,7 +157,6 @@ func TestTenantScopedTablesIncludeFeatureTables(t *testing.T) {
 			"config_item",
 			"config_release",
 			"config_release_message",
-			"config_access_key",
 			"config_instance",
 			"agent_runtime_environment",
 			"agent_configuration",

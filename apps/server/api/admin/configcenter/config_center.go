@@ -480,64 +480,6 @@ type StopGrayReq struct {
 
 type StopGrayRes = EmptyRes
 
-type AccessKeyItem struct {
-	APIRoleName string `json:"apiRoleName"`
-	APIRoleId   int64  `json:"apiRoleId,string"`
-	AuditInfo
-	Id              int64    `json:"id,string"`
-	AppId           int64    `json:"appId,string"`
-	AppCode         string   `json:"appCode"`
-	AppName         string   `json:"appName"`
-	EnvironmentId   int64    `json:"environmentId,string"`
-	EnvironmentCode string   `json:"environmentCode"`
-	KeyId           string   `json:"keyId"`
-	Name            string   `json:"name"`
-	NamespaceScopes []string `json:"namespaceScopes"`
-	Status          int      `json:"status"`
-	ExpiresAt       string   `json:"expiresAt"`
-	LastUsedAt      string   `json:"lastUsedAt"`
-}
-
-type AccessKeyListReq struct {
-	g.Meta        `path:"/access-keys" method:"get" tags:"配置中心" summary:"接入令牌列表"`
-	AppId         int64 `json:"appId"`
-	EnvironmentId int64 `json:"environmentId"`
-}
-
-type AccessKeyListRes struct {
-	Items []AccessKeyItem `json:"items"`
-}
-
-type AccessKeyCreateReq struct {
-	APIRoleId       int64 `json:"apiRoleId" v:"required|min:1"`
-	g.Meta          `path:"/access-keys/create" method:"post" tags:"配置中心" summary:"创建接入令牌"`
-	AppId           int64    `json:"appId" v:"required#应用 ID 不能为空"`
-	EnvironmentId   int64    `json:"environmentId" v:"required#环境 ID 不能为空"`
-	Name            string   `json:"name" v:"required#令牌名称不能为空"`
-	NamespaceScopes []string `json:"namespaceScopes"`
-	ExpiresAt       string   `json:"expiresAt"`
-}
-
-type AccessKeyCreateRes struct {
-	Item  AccessKeyItem `json:"item"`
-	Token string        `json:"token"`
-}
-
-type AccessKeyStatusReq struct {
-	g.Meta `path:"/access-keys/status" method:"post" tags:"配置中心" summary:"修改接入令牌状态"`
-	Ids    []int64 `json:"ids" v:"required#请选择接入令牌"`
-	Status int     `json:"status" v:"in:1,2#令牌状态无效"`
-}
-
-type AccessKeyStatusRes = EmptyRes
-
-type AccessKeyDeleteReq struct {
-	g.Meta `path:"/access-keys/delete" method:"post" tags:"配置中心" summary:"删除接入令牌"`
-	Ids    []int64 `json:"ids" v:"required#请选择接入令牌"`
-}
-
-type AccessKeyDeleteRes = EmptyRes
-
 type InstanceItem struct {
 	Id              int64             `json:"id,string"`
 	AppId           int64             `json:"appId,string"`
@@ -566,10 +508,3 @@ type InstanceListRes struct {
 	Items []InstanceItem `json:"items"`
 	Total int            `json:"total"`
 }
-
-type AccessKeyBindRoleReq struct {
-	g.Meta    `path:"/access-keys/bind-role" method:"post" tags:"配置中心" summary:"绑定接入令牌的角色，绑定后不允许退回旧接入方式"`
-	Id        int64 `json:"id" v:"required|min:1"`
-	APIRoleId int64 `json:"apiRoleId" v:"required|min:1"`
-}
-type AccessKeyBindRoleRes = EmptyRes

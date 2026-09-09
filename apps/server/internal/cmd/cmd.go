@@ -290,7 +290,6 @@ var (
 							group.Bind(admin.Role.FieldPermissionCatalog)
 							group.Bind(admin.Role.Workspace)
 							group.Bind(admin.Role.ScopePreview)
-							group.Bind(admin.Role.APIRoleOptions)
 							group.Bind(admin.Role.SavePermissions)
 						})
 						// 字典管理
@@ -356,11 +355,6 @@ var (
 							group.Bind(admin.ConfigCenter.Review)
 							group.Bind(admin.ConfigCenter.Rollback)
 							group.Bind(admin.ConfigCenter.StopGray)
-							group.Bind(admin.ConfigCenter.AccessKeyList)
-							group.Bind(admin.ConfigCenter.AccessKeyCreate)
-							group.Bind(admin.ConfigCenter.AccessKeyBindRole)
-							group.Bind(admin.ConfigCenter.AccessKeyStatus)
-							group.Bind(admin.ConfigCenter.AccessKeyDelete)
 							group.Bind(admin.ConfigCenter.InstanceList)
 						})
 						// 导出任务
@@ -424,7 +418,6 @@ var (
 							group.Bind(admin.JobCenter.JobDelete)
 							group.Bind(admin.JobCenter.JobStatus)
 							group.Bind(admin.JobCenter.JobTrigger)
-							group.Bind(admin.JobCenter.JobAPICredential)
 							group.Bind(admin.JobCenter.ExecutionList)
 							group.Bind(admin.JobCenter.ExecutionDetail)
 							group.Bind(admin.JobCenter.ExecutionCancel)

@@ -2,7 +2,7 @@ import type { ZodType } from 'zod';
 
 import type { ComputedRef } from 'vue';
 
-import type { ExtendedFormApi, FormActions, VbenFormProps } from './types';
+import type { ExtendedFormApi, FormContextApi, VbenFormProps } from './types';
 
 import { computed, toRaw, unref, useSlots } from 'vue';
 
@@ -19,7 +19,7 @@ type ExtendFormProps = VbenFormProps & {
 };
 
 export const [injectFormProps, provideFormProps] =
-  createContext<[ComputedRef<ExtendFormProps> | ExtendFormProps, FormActions]>('VbenFormProps');
+  createContext<[ComputedRef<ExtendFormProps> | ExtendFormProps, FormContextApi]>('VbenFormProps');
 
 export const [injectComponentRefMap, provideComponentRefMap] =
   createContext<Map<string, unknown>>('ComponentRefMap');

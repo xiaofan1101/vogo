@@ -2,7 +2,7 @@ import type { ComponentPublicInstance } from 'vue';
 
 import type {
   BaseFormComponentType,
-  FormActions,
+  FormContextApi,
   FormFieldName,
   FormFieldValue,
   FormResetOptions,
@@ -25,11 +25,9 @@ import {
   StateHandler,
 } from '@vben-core/shared/utils';
 
-import { warnDeprecatedOnce } from './deprecation';
 import { resolveFieldNamePath } from './field-name';
 import { decodeFormValues, encodeFormValues } from './form-codec';
 import { updateFormSchemaList } from './form-render/schema';
-import { formatFormValues } from './form-value-transform';
 
 type FormApiProps<
   TFormValues extends FormValues,
@@ -110,7 +108,7 @@ export class FormApi<
   TSubmitValues extends FormValues = TFormValues,
 > {
   // private api: Pick<VbenFormProps, 'handleReset' | 'handleSubmit'>;
-  public form = {} as FormActions<TFormValues>;
+  public form = {} as FormContextApi<TFormValues>;
   isMounted = false;
 
   public state: FormApiProps<TFormValues, T, P, TSubmitValues> | null = null;
@@ -125,11 +123,6 @@ export class FormApi<
 
   // 最后一次点击提交时的表单值
   private latestSubmissionValues: null | Partial<TSubmitValues> = null;
-
-  private legacyTransformWarningState: null | Pick<
-    FormApiProps<TFormValues, T, P, TSubmitValues>,
-    'arrayToStringFields' | 'codec' | 'fieldMappingTime' | 'schema'
-  > = null;
 
   private prevState: FormApiProps<TFormValues, T, P, TSubmitValues> | null = null;
 
@@ -159,30 +152,13 @@ export class FormApi<
     form.clearValidation(fieldNames);
   }
 
-  formatValues(rawValues: Readonly<TFormValues>): TSubmitValues;
-  /** @deprecated Declare the submit type on `useVbenForm` instead. */
-  formatValues<TResult extends FormValues>(rawValues: Readonly<FormValues>): TResult;
-  formatValues(rawValues: Readonly<FormValues>): FormValues {
-    this.warnLegacyValueTransforms();
-    if (this.state?.codec) {
-      return encodeFormValues(
-        this.state.codec,
-        cloneDeep(toRaw(rawValues)) as Readonly<TFormValues>,
-      );
-    }
-    return formatFormValues(
-      toRaw(rawValues),
-      this.state?.schema ?? [],
-      this.state?.fieldMappingTime,
-      this.state?.arrayToStringFields,
-    );
+  formatValues(rawValues: Readonly<TFormValues>): TSubmitValues {
+    const values = cloneDeep(toRaw(rawValues));
+    return this.state?.codec
+      ? encodeFormValues(this.state.codec, values)
+      : (values as unknown as TSubmitValues);
   }
 
-  /**
-   * 获取字段组件实例
-   * @param fieldName 字段名
-   * @returns 组件实例
-   */
   getFieldComponentRef<T = ComponentPublicInstance>(fieldName: string): T | undefined {
     let target = this.componentRefMap.has(fieldName)
       ? (this.componentRefMap.get(fieldName) as ComponentPublicInstance)
@@ -227,30 +203,21 @@ export class FormApi<
     return this.latestSubmissionValues || {};
   }
 
-  async getRawValues(): Promise<TFormValues>;
-  /** @deprecated Declare the form value type on `useVbenForm` instead. */
-  async getRawValues<TResult extends FormValues>(): Promise<TResult>;
-  async getRawValues(): Promise<FormValues> {
+  async getRawValues(): Promise<TFormValues> {
     const form = await this.getForm();
-    return cloneDeep(toRaw(form.values ?? {}));
+    return cloneDeep(toRaw(form.values));
   }
 
   getState() {
     return this.state;
   }
 
-  async getValues(): Promise<TSubmitValues>;
-  /** @deprecated Declare the submit type on `useVbenForm` instead. */
-  async getValues<TResult extends FormValues>(): Promise<TResult>;
-  async getValues(): Promise<FormValues> {
+  async getValues(): Promise<TSubmitValues> {
     const form = await this.getForm();
-    return this.formatValues(toRaw(form.values ?? {}));
+    return this.formatValues(toRaw(form.values));
   }
 
-  async getValueSnapshot(): Promise<FormValueSnapshot<TFormValues, TSubmitValues>>;
-  /** @deprecated Declare form and submit value types on `useVbenForm`. */
-  async getValueSnapshot<TResult extends FormValues>(): Promise<FormValueSnapshot<TResult>>;
-  async getValueSnapshot(): Promise<FormValueSnapshot> {
+  async getValueSnapshot(): Promise<FormValueSnapshot<TFormValues, TSubmitValues>> {
     const rawValues = await this.getRawValues();
     return {
       rawValues,
@@ -303,7 +270,7 @@ export class FormApi<
     return proxy;
   }
 
-  mount(formActions: FormActions<TFormValues>, componentRefMap?: Map<string, unknown>) {
+  mount(formActions: FormContextApi<TFormValues>, componentRefMap?: Map<string, unknown>) {
     if (!this.isMounted) {
       this.form = formActions;
       this.stateHandler.setConditionTrue();
@@ -350,24 +317,6 @@ export class FormApi<
   async reset(state?: FormResetState<TFormValues>, opts?: FormResetOptions) {
     const form = await this.getForm();
     return form.reset(state, opts);
-  }
-
-  /** @deprecated Use `reset` instead. */
-  async resetForm(state?: FormResetState<TFormValues>, opts?: FormResetOptions) {
-    warnDeprecatedOnce(
-      'form-api-reset-form',
-      '[Vben Form] `formApi.resetForm()` is deprecated. Use `formApi.reset()` instead.',
-    );
-    return this.reset(state, opts);
-  }
-
-  /** @deprecated Use `clearValidation` instead. */
-  async resetValidate() {
-    warnDeprecatedOnce(
-      'form-api-reset-validate',
-      '[Vben Form] `formApi.resetValidate()` is deprecated. Use `formApi.clearValidation()` instead.',
-    );
-    return this.clearValidation();
   }
 
   /**
@@ -513,15 +462,6 @@ export class FormApi<
     return this.submitValues();
   }
 
-  /** @deprecated Use `submit` instead. */
-  async submitForm(e?: Event) {
-    warnDeprecatedOnce(
-      'form-api-submit-form',
-      '[Vben Form] `formApi.submitForm()` is deprecated. Use `formApi.submit()` instead.',
-    );
-    return this.submit(e);
-  }
-
   unmount() {
     this.form?.reset?.();
     // this.state = null;
@@ -560,15 +500,6 @@ export class FormApi<
     const { valid } = await this.validate();
     if (!valid) return;
     return this.submitValues();
-  }
-
-  /** @deprecated Use `validateAndSubmit` instead. */
-  async validateAndSubmitForm() {
-    warnDeprecatedOnce(
-      'form-api-validate-and-submit-form',
-      '[Vben Form] `formApi.validateAndSubmitForm()` is deprecated. Use `formApi.validateAndSubmit()` instead.',
-    );
-    return this.validateAndSubmit();
   }
 
   async validateField(fieldName: FormFieldName<TFormValues>) {
@@ -612,66 +543,6 @@ export class FormApi<
           undefined as FormFieldValue<TFormValues, string>,
         );
       }
-    }
-  }
-
-  private warnLegacyValueTransforms() {
-    const warningState = {
-      arrayToStringFields: this.state?.arrayToStringFields,
-      codec: this.state?.codec,
-      fieldMappingTime: this.state?.fieldMappingTime,
-      schema: this.state?.schema ?? [],
-    };
-    const previousState = this.legacyTransformWarningState;
-    if (
-      previousState &&
-      previousState.arrayToStringFields === warningState.arrayToStringFields &&
-      previousState.codec === warningState.codec &&
-      previousState.fieldMappingTime === warningState.fieldMappingTime &&
-      previousState.schema === warningState.schema
-    ) {
-      return;
-    }
-    this.legacyTransformWarningState = warningState;
-
-    const hasValueFormat = (items: FormApiSchema<TFormValues, T, P>[]): boolean => {
-      return items.some((schema) => {
-        if (schema.valueFormat) {
-          return true;
-        }
-        const children = 'children' in schema ? schema.children : undefined;
-        return Array.isArray(children) && hasValueFormat(children);
-      });
-    };
-    const usesValueFormat = hasValueFormat(warningState.schema);
-    const usesFieldMappingTime = (warningState.fieldMappingTime?.length ?? 0) > 0;
-    const usesArrayToStringFields = (warningState.arrayToStringFields?.length ?? 0) > 0;
-    const usesLegacyTransform = usesValueFormat || usesFieldMappingTime || usesArrayToStringFields;
-
-    if (warningState.codec && usesLegacyTransform) {
-      warnDeprecatedOnce(
-        'form-codec-legacy-transform-conflict',
-        '[Vben Form] The form `codec` takes precedence over deprecated `valueFormat`, `fieldMappingTime`, and `arrayToStringFields` options.',
-      );
-      return;
-    }
-    if (usesValueFormat) {
-      warnDeprecatedOnce(
-        'form-schema-value-format',
-        '[Vben Form] `schema.valueFormat` is deprecated. Use the form-level `codec` instead.',
-      );
-    }
-    if (usesFieldMappingTime) {
-      warnDeprecatedOnce(
-        'form-field-mapping-time',
-        '[Vben Form] `fieldMappingTime` is deprecated. Use the form-level `codec` instead.',
-      );
-    }
-    if (usesArrayToStringFields) {
-      warnDeprecatedOnce(
-        'form-array-to-string-fields',
-        '[Vben Form] `arrayToStringFields` is deprecated. Use the form-level `codec` instead.',
-      );
     }
   }
 }

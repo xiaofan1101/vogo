@@ -532,7 +532,7 @@ func (m *Manager) replayCompletions(ctx context.Context) {
 		return
 	}
 	for _, entry := range entries {
-		request := normalizeCompletion(entry.Request)
+		request := entry.Request
 		requestCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		err = m.options.API.Complete(requestCtx, request)
 		cancel()

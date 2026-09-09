@@ -136,10 +136,9 @@ const refTimezone = useTemplateRef('refTimezone');
 const refNotification = useTemplateRef('refNotification');
 
 const TimezoneIcon = createIconifyIcon('fluent-mdl2:world-clock');
-const [openPopover, hoverWatcher] = useHoverToggle(
-  [refTrigger, refContent],
-  () => props.hoverDelay,
-);
+const [openPopover, hoverWatcher] = useHoverToggle([refTrigger, refContent], {
+  leaveDelay: () => props.hoverDelay,
+});
 
 watch(
   () => props.trigger === 'hover' || props.trigger === 'both',

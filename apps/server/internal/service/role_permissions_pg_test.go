@@ -17,7 +17,6 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
-	"github.com/gogf/gf/v2/os/gtime"
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
@@ -28,29 +27,22 @@ import (
 	"vogo/utility"
 )
 
-func TestRoleWorkspaceCanonicalizesLegacyFieldGrantsPostgres(t *testing.T) {
+func TestRoleWorkspaceRejectsRetiredFieldGrantsPostgres(t *testing.T) {
 	withDeletedDataFixture(t, func(ctx context.Context, tx gdb.TX, f deletedDataFixture) error {
-		legacy := []string{"system:dept..leader:hidden", "system:dept.leader:editable"}
-		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{Id: f.role, TenantId: consts.DefaultTenantId}).Data(do.AdminRole{FieldPermissions: gjson.New(legacy)}).Update(); err != nil {
-			return err
-		}
 		workspace, err := Role().PermissionWorkspace(ctx, f.role)
 		if err != nil {
 			return err
 		}
-		if !slices.Equal(workspace.Snapshot.Role.FieldPermissions, []string{"system:dept.leader:hidden"}) {
-			return fmt.Errorf("workspace lost the restrictive legacy grant: %v", workspace.Snapshot.Role.FieldPermissions)
-		}
-		input := &model.RoleEditInput{Id: f.role, Name: workspace.Snapshot.Role.Name, Code: workspace.Snapshot.Role.Code, Status: 1, DataScope: DataScopeSelf, FieldPermissions: legacy, Version: workspace.Snapshot.Version, CatalogVersion: workspace.CatalogVersion}
-		if err := Role().Edit(ctx, input); err != nil {
-			return err
+		input := &model.RoleEditInput{Id: f.role, Name: workspace.Snapshot.Role.Name, Code: workspace.Snapshot.Role.Code, Status: 1, DataScope: DataScopeSelf, FieldPermissions: []string{"system:dept..leader:hidden"}, Version: workspace.Snapshot.Version, CatalogVersion: workspace.CatalogVersion}
+		if Role().Edit(ctx, input) == nil {
+			return errors.New("retired grant accepted")
 		}
 		stored, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{Id: f.role, TenantId: consts.DefaultTenantId}).Fields("field_permissions").Value()
 		if err != nil {
 			return err
 		}
-		if !slices.Equal(stored.Strings(), []string{"system:dept.leader:hidden"}) {
-			return fmt.Errorf("legacy grant was not saved canonically: %v", stored.Strings())
+		if !slices.Equal(stored.Strings(), workspace.Snapshot.Role.FieldPermissions) {
+			return errors.New("rejected grant changed permissions")
 		}
 		return nil
 	})
@@ -99,44 +91,6 @@ func TestRoleWorkspaceAtomicSaveAndStaleVersionPostgres(t *testing.T) {
 		input.CatalogVersion = "stale catalog"
 		if err := Role().Edit(ctx, input); gerror.Code(err).Code() != consts.CodePermissionConflict {
 			return errors.New("stale catalog accepted")
-		}
-		return nil
-	})
-}
-func TestOpenAPIRoleRevocationTenantExpiryAndLegacyPostgres(t *testing.T) {
-	withDeletedDataFixture(t, func(ctx context.Context, tx gdb.TX, f deletedDataFixture) error {
-		update := func(values do.AdminRole) error {
-			_, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{Id: f.role, TenantId: consts.DefaultTenantId}).Data(values).Update()
-			return err
-		}
-		if err := update(do.AdminRole{ApiPermissions: gjson.New([]string{OpenAPIConfigRead})}); err != nil {
-			return err
-		}
-		if err := CheckOpenAPIRoleTx(ctx, tx, consts.DefaultTenantId, f.role, OpenAPIConfigRead); err != nil {
-			return err
-		}
-		for _, check := range []struct {
-			tenant string
-			role   int64
-			code   string
-		}{{"another-tenant", f.role, OpenAPIConfigRead}, {consts.DefaultTenantId, f.role, OpenAPIJobTrigger}, {consts.DefaultTenantId, utility.GenID(), OpenAPIConfigRead}} {
-			if CheckOpenAPIRoleTx(ctx, tx, check.tenant, check.role, check.code) == nil {
-				return errors.New("API role boundary failed")
-			}
-		}
-		for _, change := range []do.AdminRole{{Status: 0}, {Status: 1, ValidUntil: gtime.NewFromTime(time.Now().Add(-time.Hour))}, {ValidUntil: gtime.NewFromTime(time.Now().Add(time.Hour)), ApiPermissions: gjson.New([]string{})}} {
-			if err := update(change); err != nil {
-				return err
-			}
-			if CheckOpenAPIRoleTx(ctx, tx, consts.DefaultTenantId, f.role, OpenAPIConfigRead) == nil {
-				return errors.New("revoked API permission still works")
-			}
-		}
-		if CheckOpenAPIRoleTx(ctx, tx, consts.DefaultTenantId, 0, OpenAPIConfigRead) != nil {
-			return errors.New("legacy credential changed without binding")
-		}
-		if EnsureOpenAPIRoleBindingTx(ctx, tx, consts.DefaultTenantId, 0) == nil {
-			return errors.New("new legacy binding allowed")
 		}
 		return nil
 	})

@@ -6,7 +6,7 @@ import { requestClient } from '#/api/request';
 export namespace MemberApi {
   export interface CheckinListParams extends ListDateParams {
     memberId?: string;
-    /** Legacy business-date filters; createdFrom/createdTo filter the actual check-in time. */
+    /** Business-date filters; createdFrom/createdTo filter the actual check-in time. */
     beginDate?: string;
     endDate?: string;
   }

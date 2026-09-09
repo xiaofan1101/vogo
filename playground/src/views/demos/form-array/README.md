@@ -1,6 +1,6 @@
 # Form Array 数组字段用法
 
-这个 demo 展示 `form-ui` 的数组字段 schema 写法。业务侧推荐使用 `type: 'array' + children` 描述数组结构，不需要直接指定 `component: 'VbenFormFieldArray'`。
+这个 demo 展示 `form-ui` 的数组字段 schema 写法。业务侧使用 `type: 'array' + children` 描述数组结构，不需要直接指定 `component: 'VbenFormFieldArray'`。
 
 示例页面：
 
@@ -298,27 +298,3 @@ flowchart TD
 ## 小屏幕展示
 
 `form-field-array` 在大屏下按表格式 grid 展示，在小屏下每行转为纵向堆叠，并显示每个 child 的 label。业务侧通常不需要额外处理移动端布局。
-
-## 兼容旧写法
-
-旧写法仍可用：
-
-```ts
-{
-  component: 'VbenFormFieldArray',
-  fieldName: 'contacts',
-  componentProps: {
-    schema: [...],
-  },
-}
-```
-
-新代码推荐：
-
-```ts
-{
-  type: 'array',
-  fieldName: 'contacts',
-  children: [...],
-}
-```

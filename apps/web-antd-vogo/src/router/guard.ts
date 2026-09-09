@@ -8,7 +8,6 @@ import { startProgress, stopProgress } from '@vben/utils';
 import { getAccessCodesApi } from '#/api/core/auth';
 import { accessRoutes, coreRouteNames } from '#/router/routes';
 import { useAuthStore } from '#/store';
-import { notificationLegacyRedirect } from '#/utils/notification-center-route';
 
 import { generateAccess } from './access';
 import { canOpenPage, resolveAccessibleHomePath, resolveLoginRedirect } from './login-landing';
@@ -52,9 +51,6 @@ function setupCommonGuard(router: Router) {
  */
 function setupAccessGuard(router: Router) {
   router.beforeEach(async (to, from) => {
-    const legacy = notificationLegacyRedirect(to);
-    if (legacy) return legacy; // Target still passes the normal authentication and menu checks.
-
     const accessStore = useAccessStore();
     const userStore = useUserStore();
     const authStore = useAuthStore();

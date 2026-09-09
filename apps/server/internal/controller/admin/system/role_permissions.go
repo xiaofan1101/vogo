@@ -71,15 +71,3 @@ func (c *cRole) ScopePreview(ctx context.Context, req *v1.RoleScopePreviewReq) (
 	}
 	return res, nil
 }
-
-func (c *cRole) APIRoleOptions(ctx context.Context, req *v1.APIRoleOptionsReq) (*v1.APIRoleOptionsRes, error) {
-	items, err := service.Role().APIRoleOptions(ctx)
-	if err != nil {
-		return nil, err
-	}
-	output := &v1.APIRoleOptionsRes{Items: []v1.APIRoleOption{}}
-	for _, item := range items {
-		output.Items = append(output.Items, v1.APIRoleOption{Id: item.Id, Name: item.Name, APIPermissions: item.APIPermissions})
-	}
-	return output, nil
-}

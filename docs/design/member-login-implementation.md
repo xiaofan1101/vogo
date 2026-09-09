@@ -17,12 +17,12 @@
 
 会员网站位于 `apps/portal`，新增 `MemberAuthPanel.vue`、浏览器证明和场景选择模块。后台入口为“会员管理 → 登陆配置”和“登陆应用”，原会员登录日志菜单简化为“登陆日志”。公共应用管理只允许平台权限，普通租户不能通过分配菜单或伪造请求获得访问。
 
-| 页面 | 管理者与用途 |
-| --- | --- |
+| 页面     | 管理者与用途                                                                                                                                               |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 登陆配置 | 有相应权限的租户管理员决定当前会员网站开放哪些登录方式、是否允许首次建号；选择已获授权的公共应用或填写租户自有应用凭据，并配置短信验证码通道、模板与限额。 |
-| 登陆应用 | 有平台权限的管理员维护可供多个租户共用的第三方应用，包括 App ID、密钥、启停状态和租户授权范围；这里不直接决定某个租户网站是否显示登录入口。 |
+| 登陆应用 | 有平台权限的管理员维护可供多个租户共用的第三方应用，包括 App ID、密钥、启停状态和租户授权范围；这里不直接决定某个租户网站是否显示登录入口。                |
 
-例如：平台在“登陆应用”建立微信公共应用并授权租户 A；租户 A 在“登陆配置”选择该应用并启用，网站才会出现相应入口。租户自有应用直接在“登陆配置”中维护，不需要进入平台公共应用列表。已有环境的菜单名称可应用[名称增量](../../apps/server/manifest/sql/migrations/20260909_member_login_menu_titles.sql)，仅更新 default 的三个内置旧标题，不覆盖自定义标题，也不改变角色、权限码和路径。
+例如：平台在“登陆应用”建立微信公共应用并授权租户 A；租户 A 在“登陆配置”选择该应用并启用，网站才会出现相应入口。租户自有应用直接在“登陆配置”中维护，不需要进入平台公共应用列表。菜单名称与权限以当前初始化 SQL 为准。
 
 两页的接入步骤通过标题旁的“接入说明”按需查看；QQ、支付宝的接入限制只在配置对应平台时显示。短信有效期、验证次数、重发间隔和发送限额分列排列，保存按钮独占一行。“验证码规则”随表单数值更新，调整后需保存生效；字段帮助说明允许范围。授权检查正常时仅显示“暂无待处理事项”，失联凭据告警与失败任务仍直接展示，处理细节可点击“处理说明”查看。
 
@@ -30,16 +30,16 @@
 
 实际 API 均以 `/api/v1` 开头；完整参数见[生成接口契约](../generated/admin-api-contract.md)。
 
-| 接口组 | 实际路径及行为 |
-| --- | --- |
-| 会员登录 | `GET /member/auth/options`；`POST /member/oauth/start`、`/oauth/complete`、`/oauth/register/confirm` |
-| 中央授权 | `GET /member/oauth/entry`、`/oauth/callback/{provider}/{appRef}`、`/oauth/resume`；Apple 回调为 `POST /member/oauth/callback/apple/{appRef}`；支付宝 JSAPI 为 `POST /member/oauth/jsapi/code` |
-| 短信 | `POST /member/sms/send`、`/sms/verify`、`/sms/register/confirm` |
-| 账号安全 | `GET /member/security`；`POST /member/security/reauth/password`、`/identities/bind/confirm`、`/identities/unbind`、`/phone/bind`、`/phone/change`、`/phone/unbind`、`/password/set`、`/logout` |
+| 接口组       | 实际路径及行为                                                                                                                                                                                                |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 会员登录     | `GET /member/auth/options`；`POST /member/oauth/start`、`/oauth/complete`、`/oauth/register/confirm`                                                                                                          |
+| 中央授权     | `GET /member/oauth/entry`、`/oauth/callback/{provider}/{appRef}`、`/oauth/resume`；Apple 回调为 `POST /member/oauth/callback/apple/{appRef}`；支付宝 JSAPI 为 `POST /member/oauth/jsapi/code`                 |
+| 短信         | `POST /member/sms/send`、`/sms/verify`、`/sms/register/confirm`                                                                                                                                               |
+| 账号安全     | `GET /member/security`；`POST /member/security/reauth/password`、`/identities/bind/confirm`、`/identities/unbind`、`/phone/bind`、`/phone/change`、`/phone/unbind`、`/password/set`、`/logout`                |
 | 支付宝二维码 | `POST /member/qr/start`、`/qr/mobile/start`、`/qr/approve`、`/qr/complete`、`/qr/register/confirm`、`/qr/cancel`；`GET /member/qr/scan`、`/qr/confirm`、`/qr/status`。查询证明使用 `X-Member-QR-Proof` 请求头 |
-| 供应商通知 | `POST /member/oauth/events/{apple或alipay}/{appRef}/{scope}`；scope 为 `platform` 或对应租户 ID；管理配置返回准确通知 URL |
-| 租户配置 | `GET /admin/member/oauth/providers`、`/oauth/platform/available`、`/sms-login/config`、`/oauth/health`；`POST /admin/member/oauth/providers/save`、`/sms-login/config/save`、`/oauth/revoke/retry` |
-| 平台配置 | `GET /admin/member/oauth/platform/apps`；`POST /admin/member/oauth/platform/apps/save`、`/oauth/platform/grant` |
+| 供应商通知   | `POST /member/oauth/events/{apple或alipay}/{appRef}/{scope}`；scope 为 `platform` 或对应租户 ID；管理配置返回准确通知 URL                                                                                     |
+| 租户配置     | `GET /admin/member/oauth/providers`、`/oauth/platform/available`、`/sms-login/config`、`/oauth/health`；`POST /admin/member/oauth/providers/save`、`/sms-login/config/save`、`/oauth/revoke/retry`            |
+| 平台配置     | `GET /admin/member/oauth/platform/apps`；`POST /admin/member/oauth/platform/apps/save`、`/oauth/platform/grant`                                                                                               |
 
 以上路径表中逗号后的短路径与所在接口组保持同一个前缀。会员敏感操作要求会员 Token 与原站 Origin；HTML 回调和签名通知使用各自协议校验，不是普通公开 CRUD。首次注册固定提交 `termsVersion=member-v1`；绑定第三方还需原会话的操作许可和发起浏览器 verifier。
 
@@ -47,8 +47,8 @@
 
 ## 部署和配置
 
-1. 部署前备份并审阅[租户增量](../../apps/server/manifest/sql/migrations/20260908_member_auth.sql)、[平台增量](../../apps/server/manifest/sql/migrations/20260908_member_auth_public.sql)和[验证码规则增量](../../apps/server/manifest/sql/migrations/20260909_member_sms_rules.sql)。本轮已应用到本地 `vogo.shared` 和专用测试库；没有操作生产环境。验证码规则增量给旧配置补充原默认值，并将错误次数数据库约束扩展到 10 次；可重复应用。初始化 SQL 不包含删除 schema、删除表或清空表。
-2. 在 `apps/server` 下先运行 `go run ./hack/member-auth-migrate -schema shared` 检查目标（含 `sms_rules_ready`），再使用 `-apply` 应用全部三份增量；每个已有 `tenant_*` 独立 schema 分别运行同样流程。工具只允许固定合法 schema、要求会员表已存在，并设置锁等待和语句超时。不能把初始化脚本重复导入已使用数据库。部署时同步更新后台前端与后端，旧客户端提交短信配置时须补齐新增的三个规则字段。
+1. 新环境按顺序执行当前 `public.sql`、`shared.sql`。初始化 SQL 不删除 schema、表或清空数据；数据库清理由操作者自行处理。
+2. 后台前端和后端使用同一当前契约；短信配置必须提交有效期、验证次数和重发间隔。不提供旧结构升级工具或缺失字段默认补齐。
 3. 所有实例设置同一个 `VOGO_MEMBER_LOGIN_ORIGIN`，例如 `https://login.example.com`，必须是无路径、查询和 fragment 的 HTTPS Origin。反向代理保留真实 Host；只向应用转发经过网关认可的站点 Host，不允许外部任意覆盖。租户 `domain` 登记实际会员网站域名；未知域名拒绝认证，不回退 default。
 4. 配置 `VOGO_JOB_CENTER_AES_KEY`、`VOGO_JOB_CENTER_AES_KEY_ID`，沿用现有加密密钥环；轮换时保留 `VOGO_JOB_CENTER_AES_PREVIOUS_KEYS`，直到认证配置、身份、撤销任务及需要恢复的备份都不再依赖旧密文。会员认证用途使用不同关联数据。未验证验证码和在途 Redis 定位证明可能随根密钥更换失效，应重新发起。
 5. 单独配置强随机的 `VOGO_MEMBER_IDENTITY_HASH_KEY`，32–128 字节，各实例一致。这是登录手机号和 Apple 授权检索摘要的稳定密钥，不跟随加密根密钥轮换。更换它需要离线重建所有相关摘要及唯一性验证，目前没有在线轮换工具；丢失后不能通过旧摘要找回身份。
@@ -65,7 +65,7 @@
 - 成功或过期后清空挑战敏感材料；挑战、二维码、操作许可、短信预算过期超过 24 小时后每批最多清理 100 条，审计保留 180 天，已完成撤销任务保留 30 天。上游账号删除摘要作为拒绝复用标记保留，失败撤销任务保留加密凭据供重试。
 - Google/Apple 密钥从固定官方地址读取；供应商 HTTP 超时 15 秒、响应上限 1 MiB，不跟随非预期重定向。外部 HTTP 和短信投递在已提交状态之后执行。
 - 同租户认证短事务采用 PostgreSQL advisory lock 统一锁顺序。可防止扫码、绑定、短信和配置切换竞态，但会串行化该租户认证状态写入；上线前按峰值做吞吐验证。跨租户仍独立，上游共享 Apple 授权另外按授权范围加锁。
-- 当前 GoFrame 2.10 的带 schema INSERT 元数据转换存在引号裁剪问题。会员认证只为固定三张公共表预热真实字段元数据别名，仍通过 ORM/DAO 执行并绑定同一事务；专用 PostgreSQL 测试覆盖该路径。框架升级时复核是否可移除此兼容处理。
+- 当前 GoFrame 2.10 的带 schema INSERT 元数据转换存在引号裁剪问题。会员认证只为固定三张公共表预热真实字段元数据别名，仍通过 ORM/DAO 执行并绑定同一事务；专用 PostgreSQL 测试覆盖该路径。此处理针对当前框架缺陷，不接收旧版数据或接口。
 - Apple 撤销任务保留原授权匹配的客户端凭据快照。重试适用于网络、供应商暂时故障和解密密钥恢复；应用签名私钥被供应商撤销时需人工核对失败任务的签名材料，不能假定更新配置自动改写历史任务。
 - 本次主动补充的是防重放、明确建号、来源撤销、最后入口保护、稳定手机号摘要、共享授权引用、删除/恢复边界和有限留存。这些涉及权限、持久化状态及删除流程，属于需重点复核的安全逻辑；不新增会员权益或管理员权限。
 

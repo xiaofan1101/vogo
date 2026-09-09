@@ -229,3 +229,29 @@ describe('generateAccessible - redirect normalization', () => {
     expect(findByName(result, 'Custom')?.redirect).toBe('/custom/keep');
   });
 });
+
+describe('generateAccessible - current layout contract', () => {
+  it('preserves a parent page component when registering under the root layout', async () => {
+    const component = () => Promise.resolve({ default: {} });
+    const root = { name: 'Root', path: '/', children: [] as RouteRecordRaw[] };
+    const router = {
+      addRoute: () => {},
+      getRoutes: () => [root],
+      removeRoute: () => {},
+    } as any;
+    await generateAccessible('frontend', {
+      router,
+      routes: [
+        {
+          name: 'Projects',
+          path: '/projects',
+          component,
+          meta: { title: 'Projects' },
+          children: [{ name: 'Project', path: ':id', component, meta: { title: 'Project' } }],
+        },
+      ],
+    });
+    expect(root.children[0]?.component).toBe(component);
+    expect(root.children[0]?.children?.[0]?.component).toBe(component);
+  });
+});

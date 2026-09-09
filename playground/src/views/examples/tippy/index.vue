@@ -209,10 +209,13 @@ const [Form] = useVbenForm({
       },
       defaultValue: tippyProps.hideOnClick?.toString(),
       dependencies: {
-        componentProps(_, formAction) {
-          return {
-            disabled: !formAction.values.trigger.includes('click'),
-          };
+        async resolve({ actions: formAction }) {
+          const componentProps = await (() => {
+            return {
+              disabled: !formAction.values.trigger.includes('click'),
+            };
+          })();
+          return { componentProps };
         },
         triggerFields: ['trigger'],
       },

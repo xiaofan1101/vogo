@@ -360,7 +360,7 @@ func TestCancellingAttemptsCannotRenewLease(t *testing.T) {
 func TestScriptExecutionTrustBoundaryIsRecheckedAtEveryStateTransition(t *testing.T) {
 	job := readJobCenterServiceSource(t, "admin_job.go")
 	statusStart := strings.Index(job, "func (s *Service) JobStatus")
-	credentialStart := strings.Index(job, "func (s *Service) JobAPICredential")
+	credentialStart := len(job)
 	if statusStart < 0 || credentialStart <= statusStart {
 		t.Fatal("JobStatus implementation boundaries are missing")
 	}
@@ -384,7 +384,7 @@ func TestScriptExecutionTrustBoundaryIsRecheckedAtEveryStateTransition(t *testin
 
 func TestScriptPermissionProtectsEveryUserInitiatedExecutionAndSecretRead(t *testing.T) {
 	job := readJobCenterServiceSource(t, "admin_job.go")
-	for _, name := range []string{"JobDetail", "JobAPICredential"} {
+	for _, name := range []string{"JobDetail"} {
 		start := strings.Index(job, "func (s *Service) "+name)
 		if start < 0 {
 			t.Fatalf("%s implementation is missing", name)
@@ -420,19 +420,7 @@ func TestScriptPermissionProtectsEveryUserInitiatedExecutionAndSecretRead(t *tes
 			t.Fatalf("manual trigger must recheck script permission under the locked job row: missing %q", expected)
 		}
 	}
-	credentialStart := strings.Index(job, "func (s *Service) JobAPICredential")
-	if credentialStart < 0 {
-		t.Fatal("JobAPICredential implementation is missing")
-	}
-	credential := job[credentialStart:]
-	for _, expected := range []string{
-		`LockUpdate().Scan(&current)`,
-		`ensureScriptJobPermission(txCtx, current.HandlerType)`,
-	} {
-		if !strings.Contains(credential, expected) {
-			t.Fatalf("API credential rotation must recheck the locked task: missing %q", expected)
-		}
-	}
+
 }
 
 func TestReadOnlyAlertListCannotRevealReceiverSecrets(t *testing.T) {
@@ -557,7 +545,7 @@ func TestDestructiveAdminActionsFenceConcurrentClaimsAndTriggers(t *testing.T) {
 
 func TestPublicJobCredentialsRequireAnEnabledTenant(t *testing.T) {
 	agent := readJobCenterServiceSource(t, "agent.go")
-	for _, name := range []string{"AuthenticateAgent", "AuthenticateTrigger"} {
+	for _, name := range []string{"AuthenticateAgent"} {
 		start := strings.Index(agent, "func (s *Service) "+name)
 		if start < 0 {
 			t.Fatalf("%s implementation is missing", name)

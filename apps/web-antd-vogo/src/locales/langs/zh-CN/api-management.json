@@ -94,7 +94,6 @@
   "job": "允许触发的任务",
   "selectJob": "选择允许执行的任务",
   "jobScopeHelp": "仅允许执行指定任务，留空则没有任务执行权限。",
-  "legacyNotice": "接入凭证已统一到 API 管理。原有专用 Token 需替换为统一 Token；接口注册并启用后才可调用。",
   "openManagement": "前往 API 管理",
   "registrationRequired": "请先在 API 管理中注册并启用接口。",
   "disabledAPI": "接口已停用",

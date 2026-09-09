@@ -449,15 +449,15 @@ func (s *sTenant) PublicConfig(ctx context.Context, req *model.TenantPublicConfi
 
 func (s *sTenant) applyPublicSystemConfig(ctx context.Context, result *model.TenantPublicConfigOutput) error {
 	return s.WithTenantContext(ctx, result.TenantId, func(ctx context.Context, tx gdb.TX) error {
-		siteName := strings.TrimSpace(Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, "site.name", "", result.SystemName))
+		siteName := strings.TrimSpace(Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, "site.name", result.SystemName))
 		if siteName != "" {
 			result.SystemName = siteName
 		}
-		result.AdminEntryEnabled = Config().RuntimeBoolForTenantTx(ctx, tx, result.TenantId, "site.adminEntryEnabled", "", true)
-		result.DefaultHomePath = Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, "tenant.defaultHomePath", "", "/analytics")
-		result.RememberAccountEnabled = Config().RuntimeBoolForTenantTx(ctx, tx, result.TenantId, "auth.rememberAccountEnabled", "", true)
-		result.MaintenanceEnabled = Config().RuntimeBoolForTenantTx(ctx, tx, result.TenantId, "system.maintenance.enabled", "", false)
-		result.MaintenanceMessage = Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, "system.maintenance.message", "", "系统维护中，请稍后再试")
+		result.AdminEntryEnabled = Config().RuntimeBoolForTenantTx(ctx, tx, result.TenantId, "site.adminEntryEnabled", true)
+		result.DefaultHomePath = Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, "tenant.defaultHomePath", "/analytics")
+		result.RememberAccountEnabled = Config().RuntimeBoolForTenantTx(ctx, tx, result.TenantId, "auth.rememberAccountEnabled", true)
+		result.MaintenanceEnabled = Config().RuntimeBoolForTenantTx(ctx, tx, result.TenantId, "system.maintenance.enabled", false)
+		result.MaintenanceMessage = Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, "system.maintenance.message", "系统维护中，请稍后再试")
 		return nil
 	})
 }
@@ -593,7 +593,7 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 	hashedPwdBytes, _ := bcrypt.GenerateFromPassword([]byte(adminPassword), bcrypt.DefaultCost)
 	hashedPwd := string(hashedPwdBytes)
 	adminId := utility.GenID()
-	forcePasswordChange := Config().RuntimeBool(ctx, "security.password.forceChangeOnReset", "", true)
+	forcePasswordChange := Config().RuntimeBool(ctx, "security.password.forceChangeOnReset", true)
 
 	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		_, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Data(do.Tenant{

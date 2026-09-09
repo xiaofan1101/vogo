@@ -232,10 +232,6 @@ var tenantRestoreReferenceColumns = map[string]map[string]string{
 		"namespace_id":   "config_namespace",
 		"release_id":     "config_release",
 	},
-	"config_access_key": {
-		"app_id":         "config_app",
-		"environment_id": "config_environment",
-	},
 	"config_instance": {
 		"app_id":         "config_app",
 		"environment_id": "config_environment",
@@ -391,11 +387,7 @@ func tenantBackupStorageDriver(ctx context.Context) string {
 }
 
 func tenantBackupStorageConfig(ctx context.Context, driver, key, fallback string) string {
-	value := strings.TrimSpace(g.Cfg().MustGet(ctx, "tenant.backup."+driver+"."+key, "").String())
-	if value != "" {
-		return value
-	}
-	return strings.TrimSpace(g.Cfg().MustGet(ctx, "upload."+driver+"."+key, fallback).String())
+	return strings.TrimSpace(g.Cfg().MustGet(ctx, "tenant.backup."+driver+"."+key, fallback).String())
 }
 
 func (s *sTenantBackup) List(ctx context.Context, req *model.TenantBackupListInput) (*model.TenantBackupListOutput, error) {
@@ -1312,8 +1304,6 @@ func (r *tenantRestoreRewriter) rewriteReferences(table string, rows []map[strin
 		}
 		if table == "job_definition" {
 			row["api_trigger_enabled"] = false
-			row["api_token_id"] = ""
-			row["api_token_hash"] = ""
 			row["status"] = "disabled"
 			row["next_trigger_at"] = nil
 		}

@@ -40,37 +40,6 @@
     "updatedAt": "更新时间",
     "value": "值"
   },
-  "access": {
-    "allNamespaces": "全部命名空间",
-    "applicationEnvironment": "应用与环境",
-    "clientInstances": "客户端实例",
-    "copyToken": "复制令牌",
-    "createAccessToken": "创建接入令牌",
-    "createToken": "创建令牌",
-    "deleteConfirm": "删除后使用“{name}”的客户端将立即无法读取配置。",
-    "deleteToken": "删除令牌",
-    "expiresAt": "有效期",
-    "expiresAtPlaceholder": "不选择表示永久有效",
-    "instanceTotal": "共 {total} 个实例",
-    "lastHeartbeat": "最后心跳",
-    "lastUsedAt": "最后使用",
-    "namespaceScope": "命名空间范围",
-    "namespaceScopePlaceholder": "不选择表示全部命名空间",
-    "neverExpires": "永久有效",
-    "neverUsed": "尚未使用",
-    "savedToken": "我已保存",
-    "searchPlaceholder": "IP、Key ID 或命名空间",
-    "selectApplicationEnvironment": "请先选择应用和环境",
-    "tokenCopied": "令牌已复制",
-    "tokenCreated": "接入令牌已创建",
-    "tokenDeleted": "令牌已删除",
-    "tokenDisabled": "令牌已停用",
-    "tokenEnabled": "令牌已启用",
-    "tokenName": "令牌名称",
-    "tokenNamePlaceholder": "例如 production-api",
-    "tokenOnce": "令牌只显示这一次，关闭后无法再次查看。",
-    "tokens": "接入令牌"
-  },
   "config": {
     "addFirstConfig": "添加第一条配置",
     "allConfigs": "全部配置（{total}）",
@@ -243,5 +212,10 @@
       "rollback": "回滚"
     },
     "version": "版本"
+  },
+  "instances": {
+    "instanceTotal": "共 {total} 个实例",
+    "lastHeartbeat": "最后心跳",
+    "searchPlaceholder": "IP、Key ID 或命名空间"
   }
 }

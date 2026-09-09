@@ -47,7 +47,7 @@ func memberFinishSMSTx(ctx context.Context, tx gdb.TX, c entity.TenantMemberSmsC
 
 func memberContactConflictTx(ctx context.Context, tx gdb.TX, tenant, phone string, exclude int64) error {
 	aliases := []string{phone, strings.TrimPrefix(phone, "+")}
-	// Legacy domestic contact values were stored without a calling code. A conflict requires existing-account proof.
+	// Contact forms accept domestic and international notation. Require account proof for either representation.
 	if strings.HasPrefix(phone, "+86") {
 		aliases = append(aliases, strings.TrimPrefix(phone, "+86"))
 	}

@@ -17,6 +17,8 @@ type AdminUser struct {
 	TenantId                any         //
 	Username                any         // 用户名
 	Password                any         // 密码
+	LocalLoginEnabled       any         // 本地密码登录开关；目录账号默认关闭，不允许普通资料编辑修改
+	IdentitySourceId        any         // 后台账号身份源；0 为本地账号；会员账号不使用该字段
 	RealName                any         // 真实姓名
 	Avatar                  any         // 头像
 	Email                   any         // 邮箱
@@ -38,7 +40,5 @@ type AdminUser struct {
 	DeletedAt               *gtime.Time //
 	MustChangePassword      any         // 是否要求用户下次登录后先修改密码
 	LockedUntil             *gtime.Time // 登录锁定截止时间；为空或早于当前时间表示未锁定，手动解除时间同时作为失败计数重置点
-	DeleteBatchId           any         // 当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑
-	LocalLoginEnabled       any         // 本地密码登录开关；目录账号默认关闭，不允许普通资料编辑修改
-	IdentitySourceId        any         // 后台账号身份源；0 为本地账号；会员账号不使用该字段
+	DeleteBatchId           any         // 当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示活动记录或独立解绑
 }

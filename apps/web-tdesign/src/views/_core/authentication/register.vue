@@ -43,14 +43,17 @@ const formSchema = computed((): VbenFormSchema[] => {
         placeholder: $t('authentication.confirmPassword'),
       },
       dependencies: {
-        rules(values) {
-          const { password } = values;
-          return z
-            .string({ error: $t('authentication.passwordTip') })
-            .min(1, { message: $t('authentication.passwordTip') })
-            .refine((value) => value === password, {
-              message: $t('authentication.confirmPasswordTip'),
-            });
+        async resolve({ values }) {
+          const rules = await (() => {
+            const { password } = values;
+            return z
+              .string({ error: $t('authentication.passwordTip') })
+              .min(1, { message: $t('authentication.passwordTip') })
+              .refine((value) => value === password, {
+                message: $t('authentication.confirmPasswordTip'),
+              });
+          })();
+          return { rules };
         },
         triggerFields: ['password'],
       },

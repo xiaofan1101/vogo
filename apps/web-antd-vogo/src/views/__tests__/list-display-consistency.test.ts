@@ -188,7 +188,6 @@ describe('list display consistency', () => {
       'views/cms/category/index.vue': ['columns'],
       'views/cms/docs/index.vue': ['categoryColumns', 'documentColumns'],
       'views/cms/page/index.vue': ['columns'],
-      'views/config-center/access/index.vue': ['keyColumns'],
       'views/config-center/config/index.vue': ['appColumns', 'itemColumns'],
       'views/member/group/index.vue': ['columns'],
       'views/member/level/index.vue': ['columns'],

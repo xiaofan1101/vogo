@@ -31,11 +31,11 @@ const (
 
 func passwordPolicyFromContext(ctx context.Context) passwordPolicy {
 	return passwordPolicy{
-		MinLength:        Config().RuntimeInt(ctx, "security.password.minLength", "", 10),
-		RequireUppercase: Config().RuntimeBool(ctx, "security.password.requireUppercase", "", true),
-		RequireLowercase: Config().RuntimeBool(ctx, "security.password.requireLowercase", "", true),
-		RequireNumber:    Config().RuntimeBool(ctx, "security.password.requireNumber", "", true),
-		RequireSpecial:   Config().RuntimeBool(ctx, "security.password.requireSpecial", "", true),
+		MinLength:        Config().RuntimeInt(ctx, "security.password.minLength", 10),
+		RequireUppercase: Config().RuntimeBool(ctx, "security.password.requireUppercase", true),
+		RequireLowercase: Config().RuntimeBool(ctx, "security.password.requireLowercase", true),
+		RequireNumber:    Config().RuntimeBool(ctx, "security.password.requireNumber", true),
+		RequireSpecial:   Config().RuntimeBool(ctx, "security.password.requireSpecial", true),
 	}
 }
 
@@ -147,7 +147,7 @@ func newFieldPermissionSet(values []string) fieldPermissionSet {
 		}
 	}
 	set := make(fieldPermissionSet, len(trimmed))
-	for _, value := range fieldpolicy.NormalizeCodes(trimmed) {
+	for _, value := range trimmed {
 		set[value] = struct{}{}
 	}
 	return set

@@ -23,7 +23,6 @@ func TestAdminJobCenterMetaPaths(t *testing.T) {
 		{JobDeleteReq{}, "/jobs/delete", "post"},
 		{JobStatusReq{}, "/jobs/status", "post"},
 		{JobTriggerReq{}, "/jobs/trigger", "post"},
-		{JobAPICredentialReq{}, "/jobs/api-credential", "post"},
 		{ExecutionListReq{}, "/executions", "get"},
 		{ExecutionDetailReq{}, "/executions/detail", "get"},
 		{ExecutionCancelReq{}, "/executions/cancel", "post"},

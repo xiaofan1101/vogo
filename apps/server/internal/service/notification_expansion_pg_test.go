@@ -176,6 +176,10 @@ func TestNotificationMessageTemplatePermissionsAndPersistencePostgres(t *testing
 		if err := setTenantScopeTx(ctx, tx, consts.DefaultTenantId, "shared"); err != nil {
 			return err
 		}
+		// Run the isolation assertion as the application role, even when fixtures use the schema owner.
+		if _, err := tx.Exec("SET LOCAL ROLE vogo_app"); err != nil {
+			return err
+		}
 		count, err := dao.NotificationMessageTemplate.Ctx(ctx).TX(tx).Where("id", f.user).Count()
 		if err != nil {
 			return err

@@ -31,7 +31,6 @@ describe('table batch operation consistency', () => {
       'views/cms/category/index.vue',
       'views/cms/docs/index.vue',
       'views/cms/page/index.vue',
-      'views/config-center/access/index.vue',
       'views/config-center/config/index.vue',
       'views/dev/gen/index.vue',
       'views/dev/gen/modules/history-list.vue',

@@ -98,7 +98,9 @@ func TestDeletedAttachmentConcurrentRestorePurgeAndWorkerAcknowledgementPostgres
 		t.Fatal(err)
 	}
 	if active {
-		if err := Attachment().Delete(ctx, []int64{id}); err != nil {
+		if err := Tenant().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+			return Attachment().Delete(ctx, []int64{id})
+		}); err != nil {
 			t.Fatal(err)
 		}
 		if err := DeletedData().Purge(ctx, input); err != nil {
@@ -171,7 +173,9 @@ func TestDeletedAttachmentRetainsObjectAndPurgesOnlyAfterCleanupPostgres(t *test
 		if _, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Data(do.SysAttachmentDeleteQueue{Id: queueID, TenantId: consts.DefaultTenantId, AttachmentId: id, Driver: "local", Path: path, Url: raw, Status: attachmentQueueStatusDone}).Insert(); err != nil {
 			return err
 		}
-		if err := Attachment().Delete(ctx, []int64{id}); err != nil {
+		if err := Tenant().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+			return Attachment().Delete(ctx, []int64{id})
+		}); err != nil {
 			return err
 		}
 		if _, err := os.Stat(path); err != nil {
@@ -181,7 +185,9 @@ func TestDeletedAttachmentRetainsObjectAndPurgesOnlyAfterCleanupPostgres(t *test
 		if err := DeletedData().Restore(ctx, input); err != nil {
 			return err
 		}
-		if err := Attachment().Delete(ctx, []int64{id}); err != nil {
+		if err := Tenant().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+			return Attachment().Delete(ctx, []int64{id})
+		}); err != nil {
 			return err
 		}
 		preview, err := DeletedData().Preview(ctx, input, "purge")

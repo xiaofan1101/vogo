@@ -96,49 +96,6 @@ func (s *Service) AuthenticateAgent(ctx context.Context, bearer string) (jobmode
 	return identity, err
 }
 
-func (s *Service) AuthenticateTrigger(ctx context.Context, bearer string) (jobmodel.TriggerIdentity, error) {
-	var identity jobmodel.TriggerIdentity
-	tokenID, err := ParseCredentialID(bearer, TriggerTokenPrefix)
-	if err != nil {
-		return identity, credentialError("任务触发凭证无效")
-	}
-	var locator struct {
-		TenantId string `json:"tenant_id"`
-		JobId    int64  `json:"job_id"`
-		Status   string `json:"status"`
-	}
-	if err = s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
-		return optionalScanError(dbmodel.PublicTX(txCtx, tx, dao.JobTriggerIdentityLocator).
-			Fields("tenant_id,job_id,status").Where(do.JobTriggerIdentityLocator{TokenId: tokenID}).Scan(&locator))
-	}); err != nil {
-		return identity, err
-	}
-	if locator.TenantId == "" || locator.JobId <= 0 || locator.Status != "active" {
-		return identity, credentialError("任务触发凭证无效")
-	}
-	if err = ensureActiveTenant(ctx, locator.TenantId); err != nil {
-		return identity, err
-	}
-	err = s.withTenant(ctx, locator.TenantId, func(txCtx context.Context, tx gdb.TX) error {
-		var job entity.JobDefinition
-		if scanErr := optionalScanError(tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).
-			Where(do.JobDefinition{Id: locator.JobId, TenantId: locator.TenantId, ApiTokenId: tokenID}).
-			Scan(&job)); scanErr != nil {
-			return scanErr
-		}
-		if job.Id == 0 || job.Status != jobmodel.StatusEnabled || !job.ApiTriggerEnabled ||
-			!VerifyCredential(bearer, job.ApiTokenHash) {
-			return credentialError("任务触发凭证无效")
-		}
-		if err := coreService.CheckOpenAPIRoleTx(txCtx, tx, locator.TenantId, job.ApiRoleId, coreService.OpenAPIJobTrigger); err != nil {
-			return err
-		}
-		identity = jobmodel.TriggerIdentity{TenantId: locator.TenantId, JobId: job.Id, Status: job.Status, TokenId: tokenID}
-		return nil
-	})
-	return identity, err
-}
-
 func (s *Service) AgentRegister(ctx context.Context, identity jobmodel.AgentIdentity, input jobmodel.AgentRegisterInput) (*jobmodel.AgentRegisterOutput, error) {
 	if err := validateAgentRequest(identity, input.AgentId, input.Environment); err != nil {
 		return nil, err
@@ -574,7 +531,7 @@ func (s *Service) AgentCommandAck(ctx context.Context, identity jobmodel.AgentId
 }
 
 func (s *Service) TriggerAPI(ctx context.Context, identity jobmodel.TriggerIdentity, requestID string, params map[string]any) (*jobmodel.JobTriggerOutput, error) {
-	if identity.TenantId == "" || identity.JobId <= 0 || identity.Status != jobmodel.StatusEnabled {
+	if identity.ManagedAccess == nil || identity.TenantId == "" || identity.JobId <= 0 || identity.Status != jobmodel.StatusEnabled {
 		return nil, credentialError("任务触发身份无效")
 	}
 	if params == nil {
@@ -586,26 +543,18 @@ func (s *Service) TriggerAPI(ctx context.Context, identity jobmodel.TriggerIdent
 	var output *jobmodel.JobTriggerOutput
 	err := s.withTenant(ctx, identity.TenantId, func(txCtx context.Context, tx gdb.TX) error {
 		var job entity.JobDefinition
-		if err := tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).Fields("id,api_role_id,api_trigger_enabled,api_token_id,status").Where(do.JobDefinition{Id: identity.JobId, TenantId: identity.TenantId}).LockUpdate().Scan(&job); err != nil {
+		if err := tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).Fields("id,api_trigger_enabled,status").Where(do.JobDefinition{Id: identity.JobId, TenantId: identity.TenantId}).LockUpdate().Scan(&job); err != nil {
 			return err
 		}
 
-		if identity.ManagedAccess != nil {
-			access, err := coreService.RefreshManagedOpenAPIAccessTx(txCtx, tx, *identity.ManagedAccess, coreService.OpenAPIJobTrigger)
-			if err != nil {
-				return err
-			}
-			if access.JobId != job.Id || job.Status != jobmodel.StatusEnabled {
-				return credentialError("任务已停用或授权范围已变化")
-			}
-		} else {
-			if job.Id == 0 || identity.TokenId == "" || job.ApiTokenId != identity.TokenId || !job.ApiTriggerEnabled || job.Status != jobmodel.StatusEnabled {
-				return credentialError("任务触发凭证已撤销或失效")
-			}
-			if err := coreService.CheckOpenAPIRoleTx(txCtx, tx, identity.TenantId, job.ApiRoleId, coreService.OpenAPIJobTrigger); err != nil {
-				return err
-			}
+		access, err := coreService.RefreshManagedOpenAPIAccessTx(txCtx, tx, *identity.ManagedAccess, coreService.OpenAPIJobTrigger)
+		if err != nil {
+			return err
 		}
+		if access.TenantId != identity.TenantId || access.JobId != job.Id || !job.ApiTriggerEnabled || job.Status != jobmodel.StatusEnabled {
+			return credentialError("任务已停用或授权范围已变化")
+		}
+
 		var triggerErr error
 		output, triggerErr = s.triggerJobTx(txCtx, tx, identity.TenantId, identity.JobId, "api", strings.TrimSpace(requestID), params, 0, 0, nil, true)
 		return triggerErr

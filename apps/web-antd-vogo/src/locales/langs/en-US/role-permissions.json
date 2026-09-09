@@ -129,11 +129,7 @@
   "before": "Before",
   "after": "After",
   "revert": "Revert",
-  "legacyCredential": "Unbound legacy credential",
   "boundRole": "Bound role",
-  "selectAPIRole": "Select an active role",
-  "bindingHelp": "Requires credential management and role editing. New credentials require a role; bound credentials cannot revert to legacy mode.",
-  "bindRole": "Bind role",
   "descriptions": {
     "basic": "Manage role details and validity.",
     "features": "Select a page in the menu hierarchy, then configure its access and actions on the right.",

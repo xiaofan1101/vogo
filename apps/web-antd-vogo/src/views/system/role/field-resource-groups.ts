@@ -60,7 +60,6 @@ const resourceGroups = [
       'config-center:link',
       'config-center:item',
       'config-center:release',
-      'config-center:access',
       'config-center:instance',
     ],
   ],

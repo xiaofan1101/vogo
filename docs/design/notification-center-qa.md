@@ -1,3 +1,5 @@
+> 本文记录历史验收结果。当前初始化与接口以 [通知中心设计](notification-center.md) 为准；历史升级工具和地址重定向已删除，不能按旧流程部署。
+
 # 通知中心验收记录
 
 日期：2026-09-08。API 管理已先提交为 `6eb291310`，本记录对应其后的通知中心改动。
@@ -34,20 +36,7 @@
 
 ## 主要命令
 
-```sh
-pnpm -F @vben/web-antd-vogo run typecheck
-pnpm exec vitest run apps/web-antd-vogo/src
-pnpm -F @vben/web-antd-vogo run build
-python3 apps/server/hack/field_catalog.py --check
-cd apps/server
-go test ./...
-go run ./hack/permission-regression test ./internal/service -run '^TestNotification' -count=1 -v
-go run ./hack/permission-regression test -json ./internal/notification ./api/admin/system ./internal/service -run '^TestSMTPDeliveryOutcomes$|^TestNoticeDeliveryChannels|^TestNoticeReadBatch|^TestNotification' -count=1
-go run ./hack/notification-migrate -schema shared -check
-# 确认目标并应用本通知迁移；独立 schema 需逐一按实际名称执行
-go run ./hack/notification-migrate -schema shared
-VOGO_VERIFY_PACKED_FRONTEND=1 go test ./internal/packed -run TestEmbeddedAdminFrontend
-```
+新环境使用当前初始化 SQL；不执行历史升级命令。
 
 ## 验收范围说明
 
@@ -80,15 +69,9 @@ VOGO_VERIFY_PACKED_FRONTEND=1 go test ./internal/packed -run TestEmbeddedAdminFr
 
 主要新增命令：
 
-```sh
-cd apps/server
-go run ./hack/notification-migrate -schema shared -check
-go run ./hack/notification-migrate -schema shared -expand
-go run ./hack/permission-regression test -json ./internal/notification ./api/admin/system ./internal/service -run '^TestBot|^TestSMTPDeliveryOutcomes$|^TestNoticeDeliveryChannels|^TestNoticeReadBatch|^TestNotification' -count=1
-```
+新环境使用当前初始化 SQL；不执行历史升级命令。
 
 按用户要求，本轮没有接入真实 SMTP、短信或机器人供应商，也没有发送外部消息。正式接入时仍需验证真实凭证、网络、平台限流与供应商回执。主动补充的共享目标去重、加密且固定的发送目标快照、机器人 URL 审计脱敏和登录会话权限同步用于防止重复发送、目标被配置变更重定向、凭证泄露与旧权限残留；启用真实渠道前需复核目标群的可见范围。
-
 
 ## 通知公告、短信归并验收（2026-09-08）
 
@@ -99,7 +82,7 @@ go run ./hack/permission-regression test -json ./internal/notification ./api/adm
 - 本地只读检查确认只有 default 租户、扩展表已存在，启用外部渠道和待发送队列均为 0。新的前端静态资源已打包并通过 `TestEmbeddedAdminFrontend`，本地二进制构建成功。
 - **当前运行环境尚未应用归并迁移。** 自动审批拒绝了停止本地服务、持久化迁移当前 default 租户菜单/授权及替换二进制的步骤，理由为缺少明确的当前库迁移批准及数据库备份/回滚保障。操作未执行，旧服务和数据库不变；归并后的真实浏览器菜单、旧地址跳转、页面操作仍需在批准、备份并执行迁移后验收。此前八渠道扩展的真实页面验收记录仍有效，不代表本次归并已在运行环境验收。
 
-主动补充的兼容逻辑：旧地址重定向、仅补所需祖先授权、同批次恢复关联迁移及套餐稳定名称匹配，用于保留旧入口和权限、防止重复菜单及恢复后空白页。涉及授权与数据迁移，上线前须复核角色/套餐差异并备份；没有新增业务数据表或重复实现原短信/公告功能。
+历史菜单迁移、地址重定向及授权转换已在全新开发清理中删除。
 
 迁移补充回归：无删除批次的历史授权保持 SQL `NULL`，不会写成批次 `0`；原创建时间为空时也可迁移，防止旧数据恢复语义改变或迁移中断。
 

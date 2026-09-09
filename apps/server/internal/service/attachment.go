@@ -738,7 +738,7 @@ func (s *sAttachment) loadAttachmentSignTargetsTx(ctx context.Context, tx gdb.TX
 			locatorByAttachment[queueItem.AttachmentId] = queueItem.Url
 		}
 	}
-	expires, err := attachmentConfigInt64Tx(ctx, tx, tenantId, "upload.signUrlExpireSeconds", "upload.signUrlExpireSeconds", 300)
+	expires, err := attachmentConfigInt64Tx(ctx, tx, tenantId, "upload.signUrlExpireSeconds", 300)
 	if err != nil {
 		return nil, err
 	}
@@ -831,7 +831,7 @@ func positiveUniqueAttachmentIDs(ids []int64) []int64 {
 }
 
 func attachmentDriver(ctx context.Context) (attachmentStorageDriver, error) {
-	driverValue, err := Config().RuntimeStringStrict(ctx, "upload.driver", "upload.driver", "local")
+	driverValue, err := Config().RuntimeStringStrict(ctx, "upload.driver", "local")
 	if err != nil {
 		return nil, err
 	}
@@ -850,28 +850,25 @@ func attachmentDriver(ctx context.Context) (attachmentStorageDriver, error) {
 
 func uploadConfigString(ctx context.Context, driver, key, fallback string) (string, error) {
 	configKey := "upload." + driver + "." + key
-	return Config().RuntimeStringStrict(ctx, configKey, configKey, fallback)
+	return Config().RuntimeStringStrict(ctx, configKey, fallback)
 }
 
 func uploadConfigStringTx(ctx context.Context, tx gdb.TX, tenantId, driver, key, fallback string) (string, error) {
 	configKey := "upload." + driver + "." + key
-	return attachmentConfigStringTx(ctx, tx, tenantId, configKey, configKey, fallback)
+	return attachmentConfigStringTx(ctx, tx, tenantId, configKey, fallback)
 }
 
-func attachmentConfigStringTx(ctx context.Context, tx gdb.TX, tenantId, key, cfgKey, fallback string) (string, error) {
+func attachmentConfigStringTx(ctx context.Context, tx gdb.TX, tenantId, key, fallback string) (string, error) {
 	if value, ok, err := Config().runtimeValueForTenantTx(ctx, tx, tenantId, key); err != nil {
 		return "", err
 	} else if ok {
 		return value, nil
 	}
-	if cfgKey != "" {
-		return g.Cfg().MustGet(ctx, cfgKey, fallback).String(), nil
-	}
 	return fallback, nil
 }
 
-func attachmentConfigInt64Tx(ctx context.Context, tx gdb.TX, tenantId, key, cfgKey string, fallback int64) (int64, error) {
-	value, err := attachmentConfigStringTx(ctx, tx, tenantId, key, cfgKey, strconv.FormatInt(fallback, 10))
+func attachmentConfigInt64Tx(ctx context.Context, tx gdb.TX, tenantId, key string, fallback int64) (int64, error) {
+	value, err := attachmentConfigStringTx(ctx, tx, tenantId, key, strconv.FormatInt(fallback, 10))
 	if err != nil {
 		return 0, err
 	}
@@ -882,8 +879,8 @@ func attachmentConfigInt64Tx(ctx context.Context, tx gdb.TX, tenantId, key, cfgK
 	return parsed, nil
 }
 
-func attachmentRuntimeInt64Strict(ctx context.Context, key, cfgKey string, fallback int64) (int64, error) {
-	value, err := Config().RuntimeStringStrict(ctx, key, cfgKey, strconv.FormatInt(fallback, 10))
+func attachmentRuntimeInt64Strict(ctx context.Context, key string, fallback int64) (int64, error) {
+	value, err := Config().RuntimeStringStrict(ctx, key, strconv.FormatInt(fallback, 10))
 	if err != nil {
 		return 0, err
 	}
@@ -898,7 +895,7 @@ func (localAttachmentStorage) Plan(ctx context.Context, tenantId string, attachm
 	if err := validateAttachmentTenantSegment(tenantId); err != nil {
 		return nil, attachmentObjectLocator{}, err
 	}
-	maxSizeMb, err := attachmentRuntimeInt64Strict(ctx, "upload.maxSizeMb", "upload.maxSizeMb", 100)
+	maxSizeMb, err := attachmentRuntimeInt64Strict(ctx, "upload.maxSizeMb", 100)
 	if err != nil {
 		return nil, attachmentObjectLocator{}, err
 	}
@@ -917,7 +914,7 @@ func (localAttachmentStorage) Plan(ctx context.Context, tenantId string, attachm
 		}
 	}
 
-	uploadRoot, err := Config().RuntimeStringStrict(ctx, "upload.localPath", "upload.localPath", "./resource/upload")
+	uploadRoot, err := Config().RuntimeStringStrict(ctx, "upload.localPath", "./resource/upload")
 	if err != nil {
 		return nil, attachmentObjectLocator{}, err
 	}
@@ -1156,7 +1153,7 @@ func planRemoteUploadObject(ctx context.Context, tenantId string, attachmentId i
 	if err := validateAttachmentTenantSegment(tenantId); err != nil {
 		return nil, err
 	}
-	maxSizeMb, err := attachmentRuntimeInt64Strict(ctx, "upload.maxSizeMb", "upload.maxSizeMb", 100)
+	maxSizeMb, err := attachmentRuntimeInt64Strict(ctx, "upload.maxSizeMb", 100)
 	if err != nil {
 		return nil, err
 	}
@@ -1705,7 +1702,7 @@ func validateRemoteDeleteTarget(endpoint, bucket, key string) error {
 }
 
 func uploadAllowedExtensionsStrict(ctx context.Context) ([]string, error) {
-	configured, err := Config().RuntimeStringStrict(ctx, "upload.allowedExt", "upload.allowedExt", ".jpg,.jpeg,.png,.gif,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip")
+	configured, err := Config().RuntimeStringStrict(ctx, "upload.allowedExt", ".jpg,.jpeg,.png,.gif,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip")
 	if err != nil {
 		return nil, err
 	}

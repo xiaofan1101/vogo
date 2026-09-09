@@ -10,8 +10,7 @@ import (
 )
 
 const (
-	AgentTokenPrefix   = "vja_"
-	TriggerTokenPrefix = "vjt_"
+	AgentTokenPrefix = "vja_"
 )
 
 type Credential struct {
@@ -21,7 +20,7 @@ type Credential struct {
 }
 
 func GenerateCredential(prefix string) (Credential, error) {
-	if prefix != AgentTokenPrefix && prefix != TriggerTokenPrefix {
+	if prefix != AgentTokenPrefix {
 		return Credential{}, inputError("不支持的凭证类型")
 	}
 	idBytes := make([]byte, 12)
@@ -40,7 +39,7 @@ func GenerateCredential(prefix string) (Credential, error) {
 
 func ParseCredentialID(token, prefix string) (string, error) {
 	token = strings.TrimSpace(token)
-	if prefix != AgentTokenPrefix && prefix != TriggerTokenPrefix {
+	if prefix != AgentTokenPrefix {
 		return "", credentialError("不支持的凭证类型")
 	}
 	if !strings.HasPrefix(token, prefix) {

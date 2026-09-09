@@ -92,8 +92,6 @@ const [Grid, gridApi] = useVbenVxeGrid({
     actionCodes: ['view'],
     // 行数据中的唯一标识字段
     keyField: 'id',
-    // 持久化配置（简写模式，使用内置 localStorage）
-    // persist: 'viewed_rows',
     persist: {
       key: 'viewed-rows',
       type: 'indexedDB',

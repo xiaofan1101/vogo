@@ -376,7 +376,7 @@ func TestDeletedDataRejectsForeignTenantAndActiveRowsPostgres(t *testing.T) {
 	})
 }
 
-func TestDeletedDataLegacyBatchAndIndependentChildrenPostgres(t *testing.T) {
+func TestDeletedDataMissingBatchAndIndependentChildrenPostgres(t *testing.T) {
 	withDeletedDataFixture(t, func(ctx context.Context, tx gdb.TX, f deletedDataFixture) error {
 		deptID, postID := utility.GenID(), utility.GenID()
 		if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{Id: deptID, TenantId: consts.DefaultTenantId, Name: "删除依赖部门", Status: 1}).Insert(); err != nil {
@@ -410,11 +410,11 @@ func TestDeletedDataLegacyBatchAndIndependentChildrenPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if len(list.Items) != 1 || list.Items[0].RestoreBlockedReason != "legacyRelations" {
-			return errors.New("legacy restore limitation missing from list")
+		if len(list.Items) != 1 || list.Items[0].RestoreBlockedReason != "missingDeletionBatch" {
+			return errors.New("incomplete restore metadata missing from list")
 		}
 		if err := DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:user", Ids: []int64{f.user}}); err == nil {
-			return errors.New("restored a legacy user without a complete binding batch")
+			return errors.New("restored a user with missing deletion metadata without a complete binding batch")
 		}
 		return nil
 	})

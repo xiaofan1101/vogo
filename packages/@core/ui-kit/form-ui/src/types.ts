@@ -165,8 +165,6 @@ export interface FormContextApi<TValues extends FormValues = FormValues> {
   pushFieldValue: (fieldName: string, value: any) => void;
   removeFieldValue: (fieldName: string, index: number) => Promise<void>;
   reset: (state?: FormResetState<TValues>, options?: FormResetOptions) => Promise<void>;
-  /** @deprecated Use `reset` instead. */
-  resetForm: (state?: FormResetState<TValues>, options?: FormResetOptions) => Promise<void>;
   setFieldError: (fieldName: string, error?: string) => void;
   setFieldValue: <TFieldName extends FormFieldName<TValues>>(
     fieldName: TFieldName,
@@ -175,8 +173,6 @@ export interface FormContextApi<TValues extends FormValues = FormValues> {
   ) => Promise<void>;
   setValues: (values: Partial<TValues>, shouldValidate?: boolean) => Promise<void>;
   submit: () => Promise<void>;
-  /** @deprecated Use `submit` instead. */
-  submitForm: () => Promise<void>;
   useFieldError: (fieldName: string) => Readonly<Ref<string | undefined>>;
   useFieldValue: <TFieldName extends FormFieldName<TValues>>(
     fieldName: TFieldName,
@@ -190,9 +186,6 @@ export interface FormContextApi<TValues extends FormValues = FormValues> {
   validateField: (fieldName: string) => Promise<FormValidationResult>;
   readonly values: TValues;
 }
-
-/** @deprecated Use `FormContextApi` instead. */
-export type FormActions<TValues extends FormValues = FormValues> = FormContextApi<TValues>;
 
 type ReservedFormSlotName =
   | 'default'
@@ -325,30 +318,6 @@ export type FormSchemaRuleType =
   | (Record<never, never> & string)
   | ZodType;
 
-type FormItemDependenciesCondition<
-  TValues extends FormValues,
-  TResult = boolean | PromiseLike<boolean>,
-> = (
-  value: Partial<TValues>,
-  actions: FormActions<TValues>,
-  controller: ExtendedFormApi<TValues>, // 在 dependencies 里提供访问extendApi的能力
-  ctx?: FormSchemaContext<TValues>,
-) => TResult;
-
-type FormItemDependenciesConditionWithRules<TValues extends FormValues> = (
-  value: Partial<TValues>,
-  actions: FormActions<TValues>,
-  controller: ExtendedFormApi<TValues>, // 在 dependencies 里提供访问extendApi的能力
-  ctx?: FormSchemaContext<TValues>,
-) => FormSchemaRuleType | PromiseLike<FormSchemaRuleType>;
-
-type FormItemDependenciesConditionWithProps<TValues extends FormValues> = (
-  value: Partial<TValues>,
-  actions: FormActions<TValues>,
-  controller: ExtendedFormApi<TValues>, // 在 dependencies 里提供访问extendApi的能力
-  ctx?: FormSchemaContext<TValues>,
-) => MaybeComponentProps | PromiseLike<MaybeComponentProps>;
-
 interface FormItemDependenciesBase {
   /**
    * 触发字段
@@ -357,7 +326,7 @@ interface FormItemDependenciesBase {
 }
 
 export interface FormDependenciesResolveContext<TValues extends FormValues = FormValues> {
-  actions: FormActions<TValues>;
+  actions: FormContextApi<TValues>;
   controller: ExtendedFormApi<TValues>;
   schema: FormSchemaContext<TValues>;
   values: Readonly<TValues>;
@@ -374,73 +343,16 @@ export interface FormDependenciesResolvedState {
   show?: boolean;
 }
 
-export interface FormItemDependenciesLegacy<
+export interface FormItemDependencies<
   TValues extends FormValues = FormValues,
 > extends FormItemDependenciesBase {
-  /**
-   * 组件参数
-   * @returns 组件参数
-   * @deprecated Use `dependencies.resolve` instead.
-   */
-  componentProps?: FormItemDependenciesConditionWithProps<TValues>;
-  /**
-   * 是否禁用
-   * @returns 是否禁用
-   * @deprecated Use `dependencies.resolve` instead.
-   */
-  disabled?: boolean | FormItemDependenciesCondition<TValues>;
-  /**
-   * 是否渲染（删除dom）
-   * @returns 是否渲染
-   * @deprecated Use `dependencies.resolve` instead.
-   */
-  if?: boolean | FormItemDependenciesCondition<TValues>;
-  /**
-   * 是否必填
-   * @returns 是否必填
-   * @deprecated Use `dependencies.resolve` instead.
-   */
-  required?: FormItemDependenciesCondition<TValues>;
-  resolve?: never;
-  /**
-   * 字段规则
-   * @deprecated Use `dependencies.resolve` instead.
-   */
-  rules?: FormItemDependenciesConditionWithRules<TValues>;
-  /**
-   * 是否隐藏(Css)
-   * @returns 是否隐藏
-   * @deprecated Use `dependencies.resolve` instead.
-   */
-  show?: boolean | FormItemDependenciesCondition<TValues>;
-  /**
-   * 任意触发都会执行
-   * @deprecated Use `dependencies.resolve` instead.
-   */
-  trigger?: FormItemDependenciesCondition<TValues, void>;
-}
-
-export interface FormItemDependenciesResolve<
-  TValues extends FormValues = FormValues,
-> extends FormItemDependenciesBase {
-  componentProps?: never;
-  disabled?: never;
-  if?: never;
-  required?: never;
   resolve: (
     context: FormDependenciesResolveContext<TValues>,
   ) =>
     | FormDependenciesResolvedState
     | PromiseLike<FormDependenciesResolvedState | undefined>
     | undefined;
-  rules?: never;
-  show?: never;
-  trigger?: never;
 }
-
-export type FormItemDependencies<TValues extends FormValues = FormValues> =
-  | FormItemDependenciesLegacy<TValues>
-  | FormItemDependenciesResolve<TValues>;
 
 type ComponentProps<TValues extends FormValues = FormValues> =
   | ((ctx: FormSchemaContext<TValues>) => MaybeComponentProps)
@@ -448,7 +360,7 @@ type ComponentProps<TValues extends FormValues = FormValues> =
 
 export interface FormCommonConfig<TValues extends FormValues = FormValues> {
   /**
-   * 是否启用 change 事件兼容回退。
+   * 是否通过 change 事件接收组件值。
    * 仅当组件不发送 update:*、只发送 change 时启用。
    * @default false
    */
@@ -533,21 +445,6 @@ type MappedComponentProps<P, TValues extends FormValues = FormValues> =
   | ((ctx: FormSchemaContext<TValues>) => P & Record<string, any>)
   | (P & Record<string, any>);
 
-/**
- * 格式化 `getValues()` 输出中的当前字段值。
- * - 返回 `undefined`：保留当前字段已被移除的状态，通常配合 `setValue(key, nextValue)`
- *   把一个字段拆分写入到其他字段，例如 `startTime` / `endTime`
- * - 返回其他值：会将当前字段恢复/写回为该返回值
- * - `setValue` 回调签名为 `(key, nextValue) => void`
- * @deprecated Use the form-level `codec` instead.
- */
-export type FormValueFormat<TValues extends FormValues = FormValues> = (
-  value: any,
-  setValue: (fieldName: string, value: any) => void,
-  values: TValues,
-  ctx?: FormSchemaContext<TValues>,
-) => any;
-
 interface FormSchemaBody<TValues extends FormValues = FormValues> extends Omit<
   FormCommonConfig<TValues>,
   'componentProps'
@@ -572,13 +469,6 @@ interface FormSchemaBody<TValues extends FormValues = FormValues> extends Omit<
   rules?: FormSchemaRuleType;
   /** 后缀 */
   suffix?: CustomRenderType;
-  /**
-   * 获取表单值时格式化当前字段。
-   * - 返回值不为 `undefined` 时，会回写到当前 fieldName
-   * - 返回值为 `undefined` 时，可通过 setValue 写入一个或多个目标字段
-   * @deprecated Use the form-level `codec` instead.
-   */
-  valueFormat?: FormValueFormat<TValues>;
 }
 
 type FormSchemaDiscriminated<
@@ -613,10 +503,8 @@ type FormArraySchema<
   >;
   /** 数组子字段定义 */
   children: FormSchema<T, P, TValues>[];
-  /** 兼容显式指定内置数组编辑器 */
-  component?: Component | T;
-  /** 兼容通过 componentProps 传递数组编辑器参数 */
-  componentProps?: ComponentProps<TValues>;
+  component?: never;
+  componentProps?: never;
   /** 数组字段标记 */
   type: 'array';
 } & FormSchemaBody<TValues>;
@@ -672,23 +560,6 @@ export type HandleResetFn<TSubmitValues extends FormValues = FormValues> = (
   values: TSubmitValues,
 ) => Promise<void> | void;
 
-/** @deprecated Use the form-level `codec` instead. */
-export type FieldMappingTimeItem = [
-  string,
-  [string, string],
-  (((value: any, fieldName: string) => any) | [string, string] | null | string)?,
-];
-
-/** @deprecated Use the form-level `codec` instead. */
-export type FieldMappingTime = FieldMappingTimeItem[];
-
-/** @deprecated Use the form-level `codec` instead. */
-export type ArrayToStringFields = Array<
-  | [string[], string?] // 嵌套数组格式，可选分隔符
-  | string // 单个字段，使用默认分隔符
-  | string[] // 简单数组格式，最后一个元素可以是分隔符
->;
-
 export interface FormFieldProps<
   T extends BaseFormComponentType = BaseFormComponentType,
   TValues extends FormValues = FormValues,
@@ -704,11 +575,6 @@ export interface FormRenderProps<
   P extends Record<string, any> = Record<never, never>,
   TValues extends FormValues = FormValues,
 > {
-  /**
-   * 表单字段数组映射字符串配置 默认使用","
-   * @deprecated Use the form-level `codec` instead.
-   */
-  arrayToStringFields?: ArrayToStringFields;
   /**
    * 是否折叠，在showCollapseButton=true下生效
    * true:折叠 false:展开
@@ -741,14 +607,9 @@ export interface FormRenderProps<
    */
   componentMap: Record<BaseFormComponentType, Component>;
   /**
-   * 表单字段映射到时间格式
-   * @deprecated Use the form-level `codec` instead.
-   */
-  fieldMappingTime?: FieldMappingTime;
-  /**
    * 表单实例
    */
-  form?: FormActions<TValues>;
+  form?: FormContextApi<TValues>;
   /**
    * 表单项布局
    */
@@ -802,11 +663,6 @@ export interface VbenFormProps<
    * 表单操作区域class
    */
   actionWrapperClass?: ClassType;
-  /**
-   * 表单字段数组映射字符串配置 默认使用","
-   * @deprecated Use the form-level `codec` instead.
-   */
-  arrayToStringFields?: ArrayToStringFields;
 
   /**
    * submitOnChange改变时防抖时间 | 默认300ms
@@ -814,11 +670,6 @@ export interface VbenFormProps<
   changeDebouncedTime?: number;
   /** 表单组件值与提交值之间的双向编解码器。 */
   codec?: FormCodec<TValues, TSubmitValues>;
-  /**
-   * 表单字段映射
-   * @deprecated Use the form-level `codec` instead.
-   */
-  fieldMappingTime?: FieldMappingTime;
   /**
    * 表单收起展开状态变化回调
    */
@@ -890,16 +741,14 @@ export interface VbenFormAdapterOptions<T extends BaseFormComponentType = BaseFo
   config?: {
     baseModelPropName?: string;
     /**
-     * 是否启用 change 事件兼容回退。
-     * 仅用于只发送 change 的兼容组件。
+     * 是否通过 change 事件接收组件值。
+     * 仅用于只发送 change 的组件。
      * @default false
      */
     changeEventFallback?: boolean;
     emptyStateValue?: null | undefined;
     modelPropNameMap?: Partial<Record<T, string>>;
   };
-  /** @deprecated Use `rules` instead. */
-  defineRules?: Partial<Record<string, FormRuleValidator>>;
   rules?: Partial<Record<string, FormRuleValidator>>;
 }
 

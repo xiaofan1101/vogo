@@ -105,8 +105,6 @@ func fieldRecordModel(ctx context.Context, tx gdb.TX, resource string) *gdb.Mode
 		query = dao.ConfigItem.Ctx(ctx).TX(tx)
 	case "config-center:release":
 		query = dao.ConfigRelease.Ctx(ctx).TX(tx)
-	case "config-center:access":
-		query = dao.ConfigAccessKey.Ctx(ctx).TX(tx)
 	case "config-center:instance":
 		query = dao.ConfigInstance.Ctx(ctx).TX(tx)
 	case "agent-manager:environment":

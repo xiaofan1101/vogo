@@ -9,7 +9,6 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { setupVbenForm } from '../src/config';
-import { resetDeprecationWarnings } from '../src/deprecation';
 import { useVbenForm } from '../src/use-vben-form';
 
 const wrappers: VueWrapper[] = [];
@@ -319,7 +318,7 @@ describe('useVbenForm integration', () => {
     expect(fieldSlotProps.dependencyDisabled?.componentProps.disabled).toBe(true);
   });
 
-  it('supports a field-level change event fallback for legacy components', async () => {
+  it('supports components that emit only change events', async () => {
     const [Form, formApi] = useVbenForm({
       schema: [
         {
@@ -341,43 +340,14 @@ describe('useVbenForm integration', () => {
     expect(await formApi.getValues()).toEqual({ name: 'fallback' });
   });
 
-  it('warns once for legacy dependency callbacks', async () => {
-    resetDeprecationWarnings();
-    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const [Form] = useVbenForm({
-      schema: [
-        {
-          component: TestInput,
-          dependencies: {
-            show: true,
-            triggerFields: ['toggle'],
-          },
-          fieldName: 'first',
-        },
-        {
-          component: TestInput,
-          dependencies: {
-            disabled: false,
-            triggerFields: ['toggle'],
-          },
-          fieldName: 'second',
-        },
-      ],
-    });
-    const wrapper = mount(Form);
-    wrappers.push(wrapper);
-    await flushPromises();
-
-    expect(warning).toHaveBeenCalledOnce();
-    expect(warning).toHaveBeenCalledWith(
-      '[Vben Form] Legacy dependency callbacks are deprecated. Use `dependencies.resolve(context)` instead.',
-    );
-  });
-
   it('binds fields, renders accessible errors, and submits valid values', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     const handleSubmit = vi.fn();
     const [Form, formApi] = useVbenForm({
+      codec: {
+        encode: (values) => ({ ...values, name: String(values.name ?? '').trim() }),
+        decode: (values) => ({ ...values }),
+      },
       handleSubmit,
       schema: [
         {
@@ -385,7 +355,6 @@ describe('useVbenForm integration', () => {
           fieldName: 'name',
           label: 'Name',
           rules: z.string().min(1, 'Name is required'),
-          valueFormat: (value) => value.trim(),
         },
         {
           component: TestInput,
@@ -455,7 +424,10 @@ describe('useVbenForm integration', () => {
         {
           component: TestInput,
           dependencies: {
-            if: dependency,
+            async resolve({ values }) {
+              const whenIf = await dependency(values);
+              return { if: whenIf };
+            },
             triggerFields: ['toggle'],
           },
           fieldName: 'details',
@@ -549,8 +521,8 @@ describe('useVbenForm integration', () => {
         {
           component: TestInput,
           dependencies: {
-            required(values) {
-              return values.toggle === true;
+            resolve({ values }) {
+              return { required: values.toggle === true };
             },
             triggerFields: ['toggle'],
           },
@@ -587,8 +559,11 @@ describe('useVbenForm integration', () => {
         {
           component: TestInput,
           dependencies: {
-            rules(values) {
-              return values.toggle === true ? z.string().min(1, 'Details is required') : null;
+            async resolve({ values }) {
+              const rules = await (() => {
+                return values.toggle === true ? z.string().min(1, 'Details is required') : null;
+              })();
+              return { rules };
             },
             triggerFields: ['toggle'],
           },
@@ -625,14 +600,17 @@ describe('useVbenForm integration', () => {
         {
           component: TestInput,
           dependencies: {
-            rules(values) {
-              if (values.mode === 'required') {
-                return requiredRules.promise;
-              }
-              if (values.mode === 'optional') {
-                return optionalRules.promise;
-              }
-              return null;
+            async resolve({ values }) {
+              const rules = await (() => {
+                if (values.mode === 'required') {
+                  return requiredRules.promise;
+                }
+                if (values.mode === 'optional') {
+                  return optionalRules.promise;
+                }
+                return null;
+              })();
+              return { rules };
             },
             triggerFields: ['mode'],
           },
@@ -822,6 +800,10 @@ describe('useVbenForm integration', () => {
     const handleSubmit = vi.fn();
     const handleValuesChange = vi.fn();
     const [Form, formApi] = useVbenForm({
+      codec: {
+        encode: (values) => ({ ...values, name: String(values.name ?? '').trim() }),
+        decode: (values) => ({ ...values }),
+      },
       changeDebouncedTime: 0,
       handleSubmit,
       handleValuesChange,
@@ -831,7 +813,6 @@ describe('useVbenForm integration', () => {
           fieldName: 'name',
           label: 'Name',
           rules: z.string().min(1, 'Name is required'),
-          valueFormat: (value) => value.trim(),
         },
       ],
       submitOnChange: true,
@@ -968,13 +949,21 @@ describe('useVbenForm integration', () => {
   it('does not expose raw values through native form submit events', async () => {
     const onSubmit = vi.fn();
     const [Form, formApi] = useVbenForm({
+      codec: {
+        encode: (values) => ({
+          ...values,
+          name: String(values.name ?? '')
+            .trim()
+            .toUpperCase(),
+        }),
+        decode: (values) => ({ ...values }),
+      },
       schema: [
         {
           component: TestInput,
           defaultValue: '',
           fieldName: 'name',
           rules: 'required',
-          valueFormat: (value) => value.trim().toUpperCase(),
         },
       ],
     });
@@ -1112,15 +1101,25 @@ describe('useVbenForm integration', () => {
     });
   });
 
-  it('applies valueFormat consistently across value APIs', async () => {
+  it('applies the codec consistently across value APIs', async () => {
     const handleSubmit = vi.fn();
     const [Form, formApi] = useVbenForm({
+      codec: {
+        encode: (values) => ({
+          ...values,
+          name: values.name
+            ? String(values.name ?? '')
+                .trim()
+                .toUpperCase()
+            : '',
+        }),
+        decode: (values) => ({ ...values }),
+      },
       handleSubmit,
       schema: [
         {
           component: TestInput,
           fieldName: 'name',
-          valueFormat: (value) => (value ? value.trim().toUpperCase() : ''),
         },
       ],
     });

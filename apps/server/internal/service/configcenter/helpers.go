@@ -1,10 +1,7 @@
 package configcenter
 
 import (
-	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
-	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"sort"
@@ -165,49 +162,6 @@ func diffConfigCenterSnapshots(oldSnapshot, newSnapshot configCenterSnapshot) []
 	return diff
 }
 
-func newConfigCenterAccessToken() (token, keyID, hash string, err error) {
-	keyBytes := make([]byte, 9)
-	secretBytes := make([]byte, 32)
-	if _, err = rand.Read(keyBytes); err != nil {
-		return "", "", "", err
-	}
-	if _, err = rand.Read(secretBytes); err != nil {
-		return "", "", "", err
-	}
-	keyID = base64.RawURLEncoding.EncodeToString(keyBytes)
-	secret := base64.RawURLEncoding.EncodeToString(secretBytes)
-	token = accessTokenPrefix + keyID + "." + secret
-	return token, keyID, hashConfigCenterAccessToken(token), nil
-}
-
-func parseConfigCenterAccessToken(token string) (string, error) {
-	if !strings.HasPrefix(token, accessTokenPrefix) {
-		return "", newConfigCenterInvalidTokenError()
-	}
-	parts := strings.Split(strings.TrimPrefix(token, accessTokenPrefix), ".")
-	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
-		return "", newConfigCenterInvalidTokenError()
-	}
-	return parts[0], nil
-}
-
 func newConfigCenterInvalidTokenError() error {
 	return gerror.NewCode(gcode.New(consts.CodeInvalidToken, "", nil), "无效的配置中心接入令牌")
-}
-
-func hashConfigCenterAccessToken(token string) string {
-	sum := sha256.Sum256([]byte(token))
-	return hex.EncodeToString(sum[:])
-}
-
-func verifyConfigCenterAccessToken(token, expectedHash string) bool {
-	actual, err := hex.DecodeString(hashConfigCenterAccessToken(token))
-	if err != nil {
-		return false
-	}
-	expected, err := hex.DecodeString(expectedHash)
-	if err != nil || len(actual) != len(expected) {
-		return false
-	}
-	return subtle.ConstantTimeCompare(actual, expected) == 1
 }

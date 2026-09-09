@@ -28,7 +28,7 @@ type AdminRoleMenuColumns struct {
 	CreatedAt     string //
 	DeletedBy     string // 执行删除的后台用户 ID
 	DeletedAt     string // 软删除时间；NULL 表示有效关联
-	DeleteBatchId string // 当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑
+	DeleteBatchId string // 当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示活动记录或独立解绑
 }
 
 // adminRoleMenuColumns holds the columns for the table admin_role_menu.

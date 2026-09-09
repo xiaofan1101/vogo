@@ -94,8 +94,12 @@ onMounted(async () => {
     <a-form layout="vertical" :disabled="disabled">
       <a-form-item :label="t('mode')">
         <a-radio-group v-model:value="organization.mode" @change="modeChanged($event.target.value)">
-          <a-radio-button value="independent">{{ t('independent') }}</a-radio-button>
-          <a-radio-button value="mapped">{{ t('mapped') }}</a-radio-button>
+          <a-radio-button value="independent">
+            {{ t('independent') }}
+          </a-radio-button>
+          <a-radio-button value="mapped">
+            {{ t('mapped') }}
+          </a-radio-button>
         </a-radio-group>
       </a-form-item>
       <p class="mb-5 text-muted-foreground">
@@ -195,14 +199,15 @@ onMounted(async () => {
         <a-table
           v-if="units.length"
           :data-source="units"
+          :scroll="{ x: 'max-content' }"
           row-key="externalId"
           size="small"
           :pagination="{ pageSize: 10 }"
           class="mt-4"
           :columns="[
-            { title: t('externalId'), dataIndex: 'externalId' },
-            { title: t('localDept'), dataIndex: 'deptId' },
-            { title: $t('identity.status'), dataIndex: 'status' },
+            { title: t('externalId'), dataIndex: 'externalId', width: 240 },
+            { title: t('localDept'), dataIndex: 'deptId', width: 200 },
+            { title: $t('identity.status'), dataIndex: 'status', width: 100 },
           ]"
         >
           <template #bodyCell="{ column, record }">
@@ -211,7 +216,8 @@ onMounted(async () => {
               :color="record.status === 'unresolved' ? 'orange' : 'default'"
             >
               {{ $t(`identity.employees.states.${record.status}`) }}
-</a-tag><span v-else-if="column.dataIndex === 'deptId'">{{
+            </a-tag>
+            <span v-else-if="column.dataIndex === 'deptId'">{{
               flatten(departments).find((d) => d.id === record.deptId)?.name || '—'
             }}</span>
           </template>

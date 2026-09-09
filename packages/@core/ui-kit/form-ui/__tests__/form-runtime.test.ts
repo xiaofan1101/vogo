@@ -1,4 +1,4 @@
-import type { FormActions } from '../src/types';
+import type { FormContextApi } from '../src/types';
 
 import { flushPromises, mount } from '@vue/test-utils';
 import { defineComponent, h, nextTick, watch } from 'vue';
@@ -13,7 +13,7 @@ function mountRuntime(
   defaultValues: Record<string, any>,
   validator?: (input: { value: any }) => Promise<string | undefined>,
 ) {
-  let form: FormActions | undefined;
+  let form: FormContextApi | undefined;
   const RuntimeHarness = defineComponent({
     setup() {
       const runtime = useFormRuntime(defaultValues);

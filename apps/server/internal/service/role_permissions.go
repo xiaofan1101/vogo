@@ -56,7 +56,9 @@ func loadRolePermissionSnapshotTx(ctx context.Context, tx gdb.TX, tenantID strin
 	if output.Role.Id == 0 {
 		return nil, gerror.NewCode(gcode.CodeNotFound, "角色不存在或无权访问")
 	}
-	output.Role.FieldPermissions = fieldpolicy.NormalizeCodes(output.Role.FieldPermissions)
+	if err := fieldpolicy.Validate(output.Role.FieldPermissions); err != nil {
+		return nil, err
+	}
 	if output.Role.FieldPermissions == nil {
 		output.Role.FieldPermissions = []string{}
 	}
@@ -107,8 +109,6 @@ var roleReadActions = map[string]bool{
 	"cms:doc:list":                             true,
 	"cms:page:deleted:list":                    true,
 	"cms:page:list":                            true,
-	"config-center:access:deleted:list":        true,
-	"config-center:access:list":                true,
 	"config-center:app:deleted:list":           true,
 	"config-center:app:list":                   true,
 	"config-center:cluster:deleted:list":       true,
@@ -349,14 +349,6 @@ func recordRolePermissionAuditTx(ctx context.Context, tx gdb.TX, before, after *
 	}
 	_, err = dao.SysLog.Ctx(ctx).TX(tx).Data(do.SysLog{Id: utility.GenID(), TenantId: bizctx.TenantID(ctx), UserId: bizctx.UserID(ctx), Username: bizctx.Current(ctx).Username, Title: "角色权限变更", Method: "POST", Url: "/admin/role/permissions", RequestBody: string(data), Status: 1}).Insert()
 	return err
-}
-
-func (s *sRole) APIRoleOptions(ctx context.Context) ([]model.APIRoleOption, error) {
-	output := []model.APIRoleOption{}
-	err := Tenant().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
-		return dao.AdminRole.Ctx(ctx).TX(tx).Fields("id,name,api_permissions").Where(do.AdminRole{TenantId: bizctx.TenantID(ctx), Status: 1}).Where("(valid_from IS NULL OR valid_from <= NOW()) AND (valid_until IS NULL OR valid_until >= NOW())").Order("sort,id").Limit(1000).Scan(&output)
-	})
-	return output, err
 }
 
 func validateWorkspaceGrants(catalog *model.RolePermissionWorkspace, before *model.RolePermissionSnapshot, input *model.RoleEditInput) error {

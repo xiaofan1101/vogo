@@ -63,7 +63,6 @@ type Contract struct {
 	Routes       map[string]Route  `json:"routes"`
 	Exclusions   map[string]string `json:"exclusions"`
 	FilterOwners map[string]string `json:"filterOwners"`
-	FieldAliases map[string]string `json:"fieldAliases"`
 }
 
 var Catalog = func() Contract {
@@ -85,13 +84,7 @@ var resources, fields = func() (map[string]Resource, map[string]Field) {
 }()
 
 func ResourceFor(code string) (Resource, bool) { r, ok := resources[code]; return r, ok }
-func canonicalFieldRef(ref string) string {
-	if canonical := Catalog.FieldAliases[ref]; canonical != "" {
-		return canonical
-	}
-	return ref
-}
-func FieldFor(ref string) (Field, bool) { f, ok := fields[canonicalFieldRef(ref)]; return f, ok }
+func FieldFor(ref string) (Field, bool)        { f, ok := fields[ref]; return f, ok }
 func DefaultMode(resource, field string) string {
 	if f, ok := FieldFor(resource + "." + field); ok {
 		return f.DefaultMode
@@ -123,30 +116,6 @@ func Validate(codes []string) error {
 
 type Policy map[string]string
 
-// NormalizeCodes folds registered legacy array projections into their business
-// fields. Explicit restrictions win over less restrictive aliases in any order.
-// Keep unknown codes for validation instead of silently discarding them.
-func NormalizeCodes(codes []string) []string {
-	if codes == nil {
-		return nil
-	}
-	result := make([]string, 0, len(codes))
-	for _, code := range codes {
-		if code != "*" && strings.LastIndexByte(code, ':') < 0 {
-			result = append(result, code)
-		}
-	}
-	for ref, mode := range New(codes) {
-		if ref == "*" {
-			result = append(result, ref)
-		} else {
-			result = append(result, ref+":"+mode)
-		}
-	}
-	slices.Sort(result)
-	return result
-}
-
 func New(codes []string) Policy {
 	p := Policy{}
 	for _, code := range codes {
@@ -158,7 +127,7 @@ func New(codes []string) Policy {
 		if at < 0 {
 			continue
 		}
-		ref, mode := canonicalFieldRef(code[:at]), code[at+1:]
+		ref, mode := code[:at], code[at+1:]
 		old := p[ref]
 		if old == "hidden" || old == "readonly" && mode == "editable" {
 			continue
@@ -171,7 +140,7 @@ func (p Policy) Mode(resource, field string) string {
 	if p["*"] == "editable" {
 		return "editable"
 	}
-	if mode := p[canonicalFieldRef(resource+"."+field)]; mode != "" {
+	if mode := p[resource+"."+field]; mode != "" {
 		return mode
 	}
 	return DefaultMode(resource, field)
@@ -180,7 +149,6 @@ func (p Policy) CanView(resource, field string) bool {
 	return p.canView(resource+"."+field, map[string]bool{})
 }
 func (p Policy) canView(ref string, visiting map[string]bool) bool {
-	ref = canonicalFieldRef(ref)
 	if p["*"] == "editable" {
 		return true
 	}

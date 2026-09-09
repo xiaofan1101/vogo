@@ -45,7 +45,7 @@ func TestSystemTimezoneUsesOnlyTheRuntimeConfigKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := serviceMethodBody(t, string(source), "applySystemTimezone")
-	if !strings.Contains(body, `RuntimeString(ctx, "system.timezone", "", "Asia/Shanghai")`) {
+	if !strings.Contains(body, `RuntimeString(ctx, "system.timezone", "Asia/Shanghai")`) {
 		t.Fatal("system timezone must use the formal runtime configuration key")
 	}
 	if strings.Contains(body, "database.default.timezone") {

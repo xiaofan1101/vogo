@@ -17,9 +17,7 @@ func TestInitSQLMatchesCurrentRuntimeSchema(t *testing.T) {
 
 		requiredPublic := []string{
 			"CREATE SCHEMA IF NOT EXISTS public",
-			"CREATE TABLE public.config_access_key_locator",
 			"CREATE TABLE public.agent_identity_locator",
-			"CREATE TABLE public.job_trigger_identity_locator",
 			"CREATE TABLE public.tenant",
 			"CREATE TABLE public.tenant_package",
 			"CREATE TABLE public.tenant_schema_version",
@@ -53,7 +51,6 @@ func TestInitSQLMatchesCurrentRuntimeSchema(t *testing.T) {
 			"CREATE TABLE shared.config_item",
 			"CREATE TABLE shared.config_release",
 			"CREATE TABLE shared.config_release_message",
-			"CREATE TABLE shared.config_access_key",
 			"CREATE TABLE shared.config_instance",
 			"CREATE TABLE shared.agent_runtime_environment",
 			"CREATE TABLE shared.agent_configuration",
@@ -105,14 +102,13 @@ func TestInitSQLMatchesCurrentRuntimeSchema(t *testing.T) {
 			"'system:storage:list'",
 			"'config-center:app:list'",
 			"'config-center:release:publish'",
-			"'config-center:access:manage'",
 			"'job-center:job:list'",
 			"'job-center:execution:retry'",
 			"(1300, 'default', 0, 1, '0/', 'ConfigCenter', '配置中心', '/config-center'",
 			"(1400, 'default', 0, 1, '0/', 'JobCenter', '任务中心', '/task-center'",
 			"#/views/config-center/config/index.vue",
 			"#/views/config-center/releases/index.vue",
-			"#/views/config-center/access/index.vue",
+			"#/views/config-center/instances/index.vue",
 			"#/views/task-center/overview/index.vue",
 			"#/views/task-center/jobs/index.vue",
 			"#/views/agent-manager/environments/index.vue",
@@ -215,7 +211,6 @@ func TestInitSQLMatchesCurrentRuntimeSchema(t *testing.T) {
 			"config_item",
 			"config_release",
 			"config_release_message",
-			"config_access_key",
 			"config_instance",
 			"agent_runtime_environment",
 			"agent_configuration",
@@ -250,23 +245,6 @@ func TestInitSQLDoesNotDestroyExistingDatabaseObjects(t *testing.T) {
 			for _, destructive := range []string{"DROP SCHEMA", "DROP TABLE", "TRUNCATE"} {
 				t.Assert(strings.Contains(sql, destructive), false)
 			}
-		}
-	})
-}
-
-func TestConfigAccessKeyLocatorContainsRoutingDataOnly(t *testing.T) {
-	gtest.C(t, func(t *gtest.T) {
-		publicSQL := readInitSQL(t, "../../manifest/sql/public.sql")
-		re := regexp.MustCompile(`(?is)CREATE TABLE public\.config_access_key_locator\s*\((.*?)\);`)
-		match := re.FindStringSubmatch(publicSQL)
-		t.Assert(len(match), 2)
-
-		definition := strings.ToLower(match[1])
-		for _, column := range []string{"key_id", "tenant_id", "app_id", "environment_id", "status"} {
-			t.Assert(strings.Contains(definition, column), true)
-		}
-		for _, forbidden := range []string{"secret", "hash", "value", "snapshot", "config_content"} {
-			t.Assert(strings.Contains(definition, forbidden), false)
 		}
 	})
 }
@@ -471,7 +449,7 @@ func assertNoDuplicateSeedKey(t *gtest.T, block initInsertBlock, keyColumns []st
 	}
 }
 
-func TestCurrentInitSQLAndExplicitRoleMigrationAreSeparate(t *testing.T) {
+func TestSQLContainsOnlyCurrentInitialization(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		var sqlFiles []string
 		err := filepath.WalkDir("../..", func(path string, d os.DirEntry, err error) error {
@@ -486,17 +464,6 @@ func TestCurrentInitSQLAndExplicitRoleMigrationAreSeparate(t *testing.T) {
 		})
 		t.AssertNil(err)
 		t.Assert(sqlFiles, []string{
-			"../../manifest/sql/migrations/20260907_role_api_permissions.sql",
-			"../../manifest/sql/migrations/20260908_export_task_menu_title.sql",
-			"../../manifest/sql/migrations/20260908_flow_center.sql",
-			"../../manifest/sql/migrations/20260908_member_auth.sql",
-			"../../manifest/sql/migrations/20260908_member_auth_public.sql",
-			"../../manifest/sql/migrations/20260908_monitor_dashboard_menu_title.sql",
-			"../../manifest/sql/migrations/20260908_notification_center.sql",
-			"../../manifest/sql/migrations/20260908_notification_channels_expand.sql",
-			"../../manifest/sql/migrations/20260908_open_api_management.sql",
-			"../../manifest/sql/migrations/20260909_member_login_menu_titles.sql",
-			"../../manifest/sql/migrations/20260909_member_sms_rules.sql",
 			"../../manifest/sql/public.sql",
 			"../../manifest/sql/shared.sql",
 		})

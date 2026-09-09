@@ -94,7 +94,7 @@ export function getFilterDateRange(
     : undefined;
 }
 
-/** Legacy log APIs use <=; PostgreSQL's microsecond precision includes the full end second. */
+/** Inclusive log APIs use <=; PostgreSQL's microsecond precision includes the full end second. */
 export function getInclusiveFilterRange(
   range: [string, string] | undefined,
 ): [string, string] | undefined {

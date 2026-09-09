@@ -24,7 +24,6 @@
   "ConfigCenter": "Configuration Center",
   "ConfigCenterConfig": "Configuration",
   "ConfigCenterRelease": "Releases",
-  "ConfigCenterAccess": "Access Management",
   "JobCenter": "Task Center",
   "JobCenterOverview": "Task Overview",
   "JobCenterJobs": "Tasks",
@@ -117,8 +116,6 @@
   "ConfigCenterReleaseReview": "Review Releases",
   "ConfigCenterReleaseRollback": "Roll Back Configuration",
   "ConfigCenterGrayRelease": "Manage Canary Releases",
-  "ConfigCenterAccessList": "View Access Keys",
-  "ConfigCenterAccessManage": "Manage Access Keys",
   "ConfigCenterInstanceList": "View Client Instances",
   "AttachmentList": "View Files",
   "AttachmentUpload": "Upload Files",
@@ -218,7 +215,6 @@
   "JobCenterJobDelete": "Delete Task",
   "JobCenterJobStatus": "Enable or Disable Tasks",
   "JobCenterJobTrigger": "Trigger Task",
-  "JobCenterJobCredential": "Manage API Trigger Credentials",
   "JobCenterJobScript": "Manage Script Tasks",
   "JobCenterConfigurationList": "View Task Agent Configuration",
   "JobCenterConfigurationManage": "Manage Task Agent Configuration",
@@ -334,5 +330,6 @@
   "NotificationDeliveryCenter": "Delivery history",
   "IdentitySourceManagement": "Identity sources",
   "MemberAuth": "Login Configuration",
-  "PlatformMemberOAuthApps": "Login Apps"
+  "PlatformMemberOAuthApps": "Login Apps",
+  "ConfigCenterInstances": "Client Instances"
 }

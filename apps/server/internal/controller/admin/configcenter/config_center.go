@@ -318,35 +318,6 @@ func (c *cConfigCenter) StopGray(ctx context.Context, req *v1.StopGrayReq) (*v1.
 	return &v1.StopGrayRes{}, err
 }
 
-func (c *cConfigCenter) AccessKeyList(ctx context.Context, req *v1.AccessKeyListReq) (*v1.AccessKeyListRes, error) {
-	data, err := configService.ConfigCenter().AccessKeyList(ctx, req.AppId, req.EnvironmentId)
-	if err != nil {
-		return nil, err
-	}
-	return &v1.AccessKeyListRes{Items: toAccessKeyItems(data)}, nil
-}
-
-func (c *cConfigCenter) AccessKeyCreate(ctx context.Context, req *v1.AccessKeyCreateReq) (*v1.AccessKeyCreateRes, error) {
-	item, token, err := configService.ConfigCenter().AccessKeyCreate(ctx, model.ConfigCenterAccessKeyCreateInput{
-		AppId: req.AppId, EnvironmentId: req.EnvironmentId, Name: req.Name, APIRoleId: req.APIRoleId,
-		NamespaceScopes: req.NamespaceScopes, ExpiresAt: req.ExpiresAt,
-	})
-	if err != nil {
-		return nil, err
-	}
-	return &v1.AccessKeyCreateRes{Item: toAccessKeyItems([]model.ConfigCenterAccessKeyItem{item})[0], Token: token}, nil
-}
-
-func (c *cConfigCenter) AccessKeyStatus(ctx context.Context, req *v1.AccessKeyStatusReq) (*v1.AccessKeyStatusRes, error) {
-	err := configService.ConfigCenter().AccessKeySetStatus(ctx, req.Ids, req.Status)
-	return &v1.AccessKeyStatusRes{}, err
-}
-
-func (c *cConfigCenter) AccessKeyDelete(ctx context.Context, req *v1.AccessKeyDeleteReq) (*v1.AccessKeyDeleteRes, error) {
-	err := configService.ConfigCenter().AccessKeyDelete(ctx, req.Ids)
-	return &v1.AccessKeyDeleteRes{}, err
-}
-
 func (c *cConfigCenter) InstanceList(ctx context.Context, req *v1.InstanceListReq) (*v1.InstanceListRes, error) {
 	data, err := configService.ConfigCenter().InstanceList(ctx, model.ConfigCenterInstanceListInput{
 		ConfigCenterPageInput: model.ConfigCenterPageInput{Page: req.Page, PageSize: req.PageSize},
@@ -392,25 +363,4 @@ func toReleaseItems(data []model.ConfigCenterReleaseItem) []v1.ReleaseItem {
 		})
 	}
 	return items
-}
-
-func toAccessKeyItems(data []model.ConfigCenterAccessKeyItem) []v1.AccessKeyItem {
-	items := make([]v1.AccessKeyItem, 0, len(data))
-	for _, item := range data {
-		items = append(items, v1.AccessKeyItem{
-			AuditInfo: commonController.MapAuditInfo(item.AuditInfo),
-			Id:        item.Id, AppId: item.AppId, AppCode: item.AppCode, AppName: item.AppName,
-			EnvironmentId: item.EnvironmentId, EnvironmentCode: item.EnvironmentCode,
-			KeyId: item.KeyId, Name: item.Name, NamespaceScopes: item.NamespaceScopes, APIRoleId: item.APIRoleId, APIRoleName: item.APIRoleName,
-			Status: item.Status, ExpiresAt: item.ExpiresAt, LastUsedAt: item.LastUsedAt,
-		})
-	}
-	return items
-}
-
-func (c *cConfigCenter) AccessKeyBindRole(ctx context.Context, req *v1.AccessKeyBindRoleReq) (*v1.AccessKeyBindRoleRes, error) {
-	if err := configService.ConfigCenter().AccessKeyBindRole(ctx, req.Id, req.APIRoleId); err != nil {
-		return nil, err
-	}
-	return &v1.AccessKeyBindRoleRes{}, nil
 }

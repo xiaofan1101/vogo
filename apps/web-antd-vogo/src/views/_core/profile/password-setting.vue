@@ -52,14 +52,17 @@ const formSchema = computed((): VbenFormSchema[] => {
         placeholder: $t('core.profile.confirmPasswordPlaceholder'),
       },
       dependencies: {
-        rules(values) {
-          const { newPassword } = values;
-          return z
-            .string({ error: $t('core.profile.confirmPasswordPlaceholder') })
-            .min(1, { message: $t('core.profile.confirmPasswordPlaceholder') })
-            .refine((value) => value === newPassword, {
-              message: $t('core.profile.passwordMismatch'),
-            });
+        async resolve({ values }) {
+          const rules = await (() => {
+            const { newPassword } = values;
+            return z
+              .string({ error: $t('core.profile.confirmPasswordPlaceholder') })
+              .min(1, { message: $t('core.profile.confirmPasswordPlaceholder') })
+              .refine((value) => value === newPassword, {
+                message: $t('core.profile.passwordMismatch'),
+              });
+          })();
+          return { rules };
         },
         triggerFields: ['newPassword'],
       },

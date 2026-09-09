@@ -25,13 +25,6 @@ func init() {
 	})
 }
 
-func revokeDeletedJobTriggerTx(ctx context.Context, tx gdb.TX, tenantID string, jobID int64, tokenID string) error {
-	// Explicit public schema; avoid the qualified-table struct conversion bug
-	// in GoFrame 2.10 while retaining the same transaction and tenant boundary.
-	_, err := tx.Ctx(ctx).Exec(`UPDATE public.job_trigger_identity_locator SET status='revoked',updated_at=now() WHERE tenant_id=$1 AND job_id=$2 AND token_id=$3`, tenantID, jobID, tokenID)
-	return err
-}
-
 func restoreJobDefinitionTx(ctx context.Context, tx gdb.TX, record gdb.Record) error {
 	var row entity.JobDefinition
 	err := dao.JobDefinition.Ctx(ctx).TX(tx).Unscoped().Where(do.JobDefinition{TenantId: tenantIdFromContext(ctx), Id: record["id"].Int64()}).

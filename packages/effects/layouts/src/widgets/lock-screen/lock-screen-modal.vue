@@ -27,7 +27,7 @@ const emit = defineEmits<{
   submit: [Recordable<any>];
 }>();
 
-const [Form, { resetForm, validate, getValues, getFieldComponentRef }] = useVbenForm(
+const [Form, { reset, validate, getValues, getFieldComponentRef }] = useVbenForm(
   reactive({
     commonConfig: {
       hideLabel: true,
@@ -55,7 +55,7 @@ const [Modal] = useVbenModal({
   },
   onOpenChange(isOpen) {
     if (isOpen) {
-      resetForm();
+      reset();
     }
   },
   onOpened() {

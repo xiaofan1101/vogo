@@ -32,5 +32,5 @@ type AdminRole struct {
 	UpdatedAt        *gtime.Time //
 	DeletedAt        *gtime.Time //
 	IsBuiltin        any         // 是否系统内置角色
-	DeleteBatchId    any         // 当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑
+	DeleteBatchId    any         // 当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示活动记录或独立解绑
 }

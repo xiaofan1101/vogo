@@ -77,29 +77,6 @@ func TestConfigCenterSnapshotMerge(t *testing.T) {
 	}
 }
 
-func TestConfigCenterAccessTokenRoundTrip(t *testing.T) {
-	token, keyID, hash, err := newConfigCenterAccessToken()
-	if err != nil {
-		t.Fatal(err)
-	}
-	parsedKeyID, err := parseConfigCenterAccessToken(token)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if parsedKeyID != keyID {
-		t.Fatalf("parsed key id = %q, want %q", parsedKeyID, keyID)
-	}
-	if !verifyConfigCenterAccessToken(token, hash) {
-		t.Fatal("generated token should verify")
-	}
-	if verifyConfigCenterAccessToken(token+"x", hash) {
-		t.Fatal("modified token must not verify")
-	}
-	if _, err = parseConfigCenterAccessToken("invalid"); gerror.Code(err).Code() != consts.CodeInvalidToken {
-		t.Fatalf("invalid access token must use the client-safe invalid-token code, got %v", err)
-	}
-}
-
 func TestConfigCenterSnapshotDiffMasksSecretsAndSortsKeys(t *testing.T) {
 	oldSnapshot := configCenterSnapshot{
 		"z-secret": {Value: "old", ValueType: "secret", Secret: true},

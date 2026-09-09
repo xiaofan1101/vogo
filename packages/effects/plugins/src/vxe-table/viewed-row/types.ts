@@ -74,11 +74,10 @@ export interface ViewedRowOptions<T = any> {
   viewedKeys?: Array<number | string> | Ref<Array<number | string>>;
   /**
    * 持久化配置
-   * - 传 string：使用内置 localStorage，值为 storage key（向后兼容）
-   * - 传 object：高级配置
+   * - 通过对象选择存储类型并配置参数
    * - 不传：不持久化（等同于 memory）
    */
-  persist?: string | ViewedRowPersistOptions;
+  persist?: ViewedRowPersistOptions;
   rowClassName?: VxeTablePropTypes.RowClassName<T>;
   rowStyle?: VxeTablePropTypes.RowStyle<T>;
 }

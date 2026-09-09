@@ -21,12 +21,12 @@ const [Form, formApi] = useVbenForm({
       rules: 'required',
     },
     {
-      component: 'VbenFormFieldArray',
+      type: 'array',
       fieldName: 'members',
       label: '项目成员',
       // 初始化为空数组，供数组编辑器使用
       defaultValue: [],
-      componentProps: {
+      arrayProps: {
         min: 1,
         max: 5,
         createRow: () => ({
@@ -36,48 +36,48 @@ const [Form, formApi] = useVbenForm({
           joinDate: null,
           active: true,
         }),
-        // 每一列就是一个子字段，复用 vbenForm 的所有编辑组件
-        schema: [
-          {
-            component: 'Input',
-            fieldName: 'name',
-            label: '姓名',
-            rules: 'required',
-            componentProps: { placeholder: '请输入姓名' },
-          },
-          {
-            component: 'InputNumber',
-            fieldName: 'age',
-            label: '年龄',
-            componentProps: { min: 0, max: 150 },
-          },
-          {
-            component: 'Select',
-            fieldName: 'role',
-            label: '角色',
-            rules: 'selectRequired',
-            componentProps: {
-              placeholder: '请选择',
-              options: [
-                { label: '前端', value: 'fe' },
-                { label: '后端', value: 'be' },
-                { label: '测试', value: 'qa' },
-                { label: '产品', value: 'pm' },
-              ],
-            },
-          },
-          {
-            component: 'DatePicker',
-            fieldName: 'joinDate',
-            label: '入职日期',
-          },
-          {
-            component: 'Switch',
-            fieldName: 'active',
-            label: '在职',
-          },
-        ],
       },
+      // 每一列就是一个子字段，复用 vbenForm 的所有编辑组件
+      children: [
+        {
+          component: 'Input',
+          fieldName: 'name',
+          label: '姓名',
+          rules: 'required',
+          componentProps: { placeholder: '请输入姓名' },
+        },
+        {
+          component: 'InputNumber',
+          fieldName: 'age',
+          label: '年龄',
+          componentProps: { min: 0, max: 150 },
+        },
+        {
+          component: 'Select',
+          fieldName: 'role',
+          label: '角色',
+          rules: 'selectRequired',
+          componentProps: {
+            placeholder: '请选择',
+            options: [
+              { label: '前端', value: 'fe' },
+              { label: '后端', value: 'be' },
+              { label: '测试', value: 'qa' },
+              { label: '产品', value: 'pm' },
+            ],
+          },
+        },
+        {
+          component: 'DatePicker',
+          fieldName: 'joinDate',
+          label: '入职日期',
+        },
+        {
+          component: 'Switch',
+          fieldName: 'active',
+          label: '在职',
+        },
+      ],
     },
   ],
 });

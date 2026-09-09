@@ -3,7 +3,7 @@ package jobcenter
 import "testing"
 
 func TestCredentialRoundTripAndHashVerification(t *testing.T) {
-	for _, prefix := range []string{AgentTokenPrefix, TriggerTokenPrefix} {
+	for _, prefix := range []string{AgentTokenPrefix} {
 		credential, err := GenerateCredential(prefix)
 		if err != nil {
 			t.Fatal(err)
@@ -34,7 +34,7 @@ func TestParseCredentialRejectsWrongPrefixAndMalformedValues(t *testing.T) {
 			t.Fatalf("expected malformed token error for %q", token)
 		}
 	}
-	if _, err := ParseCredentialID(credential.Token, TriggerTokenPrefix); err == nil {
+	if _, err := ParseCredentialID(credential.Token, "vjt_"); err == nil {
 		t.Fatal("expected wrong-prefix error")
 	}
 }

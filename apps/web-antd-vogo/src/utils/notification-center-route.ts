@@ -1,21 +1,4 @@
-import type { RouteLocationNormalized } from 'vue-router';
-
 import type { RouteRecordStringComponent } from '@vben/types';
-
-const legacyPaths: Record<string, string> = {
-  '/system/notice': '/notification-center/publish',
-  '/sms': '/notification-center/templates/sms',
-  '/sms/template': '/notification-center/templates/sms',
-  '/sms/variable': '/notification-center/templates/variables',
-  '/sms/log': '/notification-center/deliveries/sms',
-};
-
-export function notificationLegacyRedirect(
-  to: Pick<RouteLocationNormalized, 'hash' | 'path' | 'query'>,
-) {
-  const path = legacyPaths[to.path];
-  return path ? { path, query: to.query, hash: to.hash, replace: true } : undefined;
-}
 
 export function withNotificationCenterLanding(
   routes: RouteRecordStringComponent[],

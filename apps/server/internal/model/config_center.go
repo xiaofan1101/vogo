@@ -286,33 +286,6 @@ type ConfigCenterRollbackInput struct {
 	Comment   string
 }
 
-type ConfigCenterAccessKeyItem struct {
-	APIRoleName string
-	APIRoleId   int64
-	AuditInfo
-	Id              int64
-	AppId           int64
-	AppCode         string
-	AppName         string
-	EnvironmentId   int64
-	EnvironmentCode string
-	KeyId           string
-	Name            string
-	NamespaceScopes []string
-	Status          int
-	ExpiresAt       string
-	LastUsedAt      string
-}
-
-type ConfigCenterAccessKeyCreateInput struct {
-	APIRoleId       int64
-	AppId           int64
-	EnvironmentId   int64
-	Name            string
-	NamespaceScopes []string
-	ExpiresAt       string
-}
-
 type ConfigCenterInstanceListInput struct {
 	ConfigCenterPageInput
 	AppId         int64
@@ -342,7 +315,6 @@ type ConfigCenterInstanceListOutput struct {
 
 type ConfigCenterClientIdentity struct {
 	ManagedAccess *OpenAPIAccess
-	APIRoleId     int64
 	TenantId      string
 	AppId         int64
 	AppCode       string

@@ -27,7 +27,6 @@ const fields: Record<string, string[]> = {
   'config-center:namespace': ['name', 'format'],
   'config-center:link': ['namespace_name'],
   'config-center:item': ['key', 'value_type'],
-  'config-center:access': ['key_id', 'name'],
   'agent-manager:environment': ['code', 'name'],
   'agent-manager:configuration': ['agent_type', 'route_strategy'],
   'agent-manager:node': ['agent_id', 'name', 'agent_type'],

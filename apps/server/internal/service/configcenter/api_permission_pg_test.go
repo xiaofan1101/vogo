@@ -35,7 +35,7 @@ func TestConfigClientEnforcesFreshRoleAndCredentialScopesPostgres(t *testing.T) 
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId})
 	rollback := errors.New("rollback API client fixtures")
 	err = coreservice.Tenant().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
-		role, app, environment, cluster, namespace, release, key := utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID()
+		role, app, environment, cluster, namespace, release, key, group, registration := utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID()
 		code := fmt.Sprintf("permission-%d", app)
 		for _, fixture := range []struct {
 			table string
@@ -47,13 +47,15 @@ func TestConfigClientEnforcesFreshRoleAndCredentialScopesPostgres(t *testing.T) 
 			{dao.ConfigCluster.Table(), do.ConfigCluster{Id: cluster, TenantId: consts.DefaultTenantId, EnvironmentId: environment, Code: "default", Name: "test", Status: 1}},
 			{dao.ConfigNamespace.Table(), do.ConfigNamespace{Id: namespace, TenantId: consts.DefaultTenantId, AppId: app, ClusterId: cluster, Name: "application", Format: "properties", CurrentReleaseId: release, Status: 1}},
 			{dao.ConfigRelease.Table(), do.ConfigRelease{Id: release, TenantId: consts.DefaultTenantId, NamespaceId: namespace, ReleaseKey: code, Version: 1, Title: "test", Checksum: "test", Status: "published", Snapshot: gjson.New(configCenterSnapshot{"key": {Value: "value", ValueType: "string"}})}},
-			{dao.ConfigAccessKey.Table(), do.ConfigAccessKey{Id: key, TenantId: consts.DefaultTenantId, AppId: app, EnvironmentId: environment, KeyId: code, Name: "test", SecretHash: "unusable-test-hash", ApiRoleId: role, Status: 1, NamespaceScopes: gjson.New([]string{"application"})}},
+			{dao.OpenApiGroup.Table(), do.OpenApiGroup{Id: group, TenantId: consts.DefaultTenantId, Code: code, Name: "API test", Status: 1}},
+			{dao.OpenApiRegistration.Table(), do.OpenApiRegistration{Id: registration, TenantId: consts.DefaultTenantId, Code: coreservice.OpenAPIConfigRead, Name: "Read", GroupId: group, Status: 1, AuthMode: "token", PublicKey: code}},
+			{dao.OpenApiToken.Table(), do.OpenApiToken{Id: key, TenantId: consts.DefaultTenantId, TokenKey: code, Name: "test", SecretHash: "unusable-test-hash", RoleId: role, Status: 1, ConfigAppId: app, ConfigEnvironmentId: environment, NamespaceScopes: gjson.New([]string{"application"})}},
 		} {
 			if _, err := tx.Model(fixture.table).Ctx(ctx).Data(fixture.data).Insert(); err != nil {
 				return err
 			}
 		}
-		identity := model.ConfigCenterClientIdentity{TenantId: consts.DefaultTenantId, AppId: app, AppCode: code, EnvironmentId: environment, KeyId: code, Scopes: []string{"*"}}
+		identity := model.ConfigCenterClientIdentity{TenantId: consts.DefaultTenantId, AppId: app, AppCode: code, EnvironmentId: environment, KeyId: code, Scopes: []string{"*"}, ManagedAccess: &model.OpenAPIAccess{TenantId: consts.DefaultTenantId, TokenId: key, Key: code, Code: coreservice.OpenAPIConfigRead}}
 		input := model.ConfigCenterClientConfigInput{AppCode: code, Namespace: "application"}
 		result, err := ConfigCenter().ClientConfig(ctx, identity, input)
 		if err != nil {
@@ -70,13 +72,13 @@ func TestConfigClientEnforcesFreshRoleAndCredentialScopesPostgres(t *testing.T) 
 			return errors.New("read permission granted subscriptions")
 		}
 		input.PermissionCode = ""
-		if _, err := dao.ConfigAccessKey.Ctx(ctx).TX(tx).Where("id", key).Data(do.ConfigAccessKey{NamespaceScopes: gjson.New([]string{"another"})}).Update(); err != nil {
+		if _, err := dao.OpenApiToken.Ctx(ctx).TX(tx).Where("id", key).Data(do.OpenApiToken{NamespaceScopes: gjson.New([]string{"another"})}).Update(); err != nil {
 			return err
 		}
 		if _, err := ConfigCenter().ClientConfig(ctx, identity, input); err == nil {
 			return errors.New("cached namespace scope bypassed current credential")
 		}
-		if _, err := dao.ConfigAccessKey.Ctx(ctx).TX(tx).Where("id", key).Data(do.ConfigAccessKey{NamespaceScopes: gjson.New([]string{"application"})}).Update(); err != nil {
+		if _, err := dao.OpenApiToken.Ctx(ctx).TX(tx).Where("id", key).Data(do.OpenApiToken{NamespaceScopes: gjson.New([]string{"application"})}).Update(); err != nil {
 			return err
 		}
 		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Where("id", role).Data(do.AdminRole{ApiPermissions: gjson.New([]string{})}).Update(); err != nil {
@@ -85,21 +87,22 @@ func TestConfigClientEnforcesFreshRoleAndCredentialScopesPostgres(t *testing.T) 
 		if _, err := ConfigCenter().ClientConfig(ctx, identity, input); err == nil {
 			return errors.New("cached identity survived role revocation")
 		}
-		if _, err := dao.ConfigAccessKey.Ctx(ctx).TX(tx).Where("id", key).Data(do.ConfigAccessKey{ApiRoleId: 0}).Update(); err != nil {
-			return err
-		}
-		if _, err := ConfigCenter().ClientConfig(ctx, identity, input); err != nil {
-			return fmt.Errorf("legacy fixture compatibility: %w", err)
-		}
-		if _, err := dao.ConfigAccessKey.Ctx(ctx).TX(tx).Where("id", key).Data(do.ConfigAccessKey{Status: 0}).Update(); err != nil {
+		if _, err := dao.OpenApiToken.Ctx(ctx).TX(tx).Where("id", key).Data(do.OpenApiToken{Status: 2}).Update(); err != nil {
 			return err
 		}
 		if _, err := ConfigCenter().ClientConfig(ctx, identity, input); err == nil {
-			return errors.New("revoked legacy credential still works")
+			return errors.New("revoked unified token still works")
 		}
 		return rollback
 	})
 	if !errors.Is(err, rollback) {
 		t.Fatal(err)
+	}
+}
+
+func TestConfigClientRejectsUnmanagedIdentity(t *testing.T) {
+	identity := model.ConfigCenterClientIdentity{TenantId: consts.DefaultTenantId, KeyId: "retired-key", AppId: 1, EnvironmentId: 2}
+	if _, err := ConfigCenter().refreshClientPermissionTx(context.Background(), nil, identity, coreservice.OpenAPIConfigRead); err == nil {
+		t.Fatal("unmanaged identity bypassed API registration")
 	}
 }

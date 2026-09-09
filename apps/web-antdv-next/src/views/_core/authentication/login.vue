@@ -50,11 +50,9 @@ const formSchema = computed((): VbenFormSchema[] => {
         placeholder: $t('authentication.usernameTip'),
       },
       dependencies: {
-        trigger(values, form) {
+        async resolve({ values, actions: form }) {
           if (values.selectAccount) {
-            const findUser = MOCK_USER_OPTIONS.find(
-              (item) => item.value === values.selectAccount,
-            );
+            const findUser = MOCK_USER_OPTIONS.find((item) => item.value === values.selectAccount);
             if (findUser) {
               form.setValues({
                 password: '123456',
@@ -62,6 +60,8 @@ const formSchema = computed((): VbenFormSchema[] => {
               });
             }
           }
+
+          return {};
         },
         triggerFields: ['selectAccount'],
       },

@@ -36,10 +36,10 @@ describe('formApi', () => {
   it('should mount form actions', async () => {
     const formActions: any = {
       meta: {},
-      resetForm: vi.fn(),
+      reset: vi.fn(),
       setFieldValue: vi.fn(),
       setValues: vi.fn(),
-      submitForm: vi.fn(),
+      submit: vi.fn(),
       validate: vi.fn(),
       values: { name: 'test' },
     };
@@ -75,18 +75,16 @@ describe('formApi', () => {
     expect(setFieldError).toHaveBeenCalledWith('password', 'Invalid password');
   });
 
-  it('should format schema values when getting values', async () => {
+  it('should encode nested date ranges without mutating form values', async () => {
     formApi.setState({
-      schema: [
-        {
-          component: 'range-picker',
-          fieldName: 'filters.range',
-          valueFormat: (value, setValue) => {
-            setValue('filters.startTime', value?.[0]);
-            setValue('filters.endTime', value?.[1]);
-          },
-        },
-      ],
+      codec: {
+        encode: (values) => ({
+          filters: { startTime: values.filters.range[0], endTime: values.filters.range[1] },
+        }),
+        decode: (values) => ({
+          filters: { range: [values.filters.startTime, values.filters.endTime] },
+        }),
+      },
     });
 
     const formActions: any = {
@@ -243,54 +241,20 @@ describe('formApi', () => {
     await expect(codecFormApi.getValues()).rejects.toBeInstanceOf(FormCodecError);
   });
 
-  it('should scan deprecated schema transforms once for unchanged state', async () => {
-    const getChildren = vi.fn(() => []);
-    const schema = {
-      component: 'text',
-      fieldName: 'name',
-      get children() {
-        return getChildren();
-      },
-    } as any;
-    const codecFormApi = new FormApi({
-      codec: {
-        decode: (values) => values,
-        encode: (values) => values,
-      },
-      schema: [schema],
-    });
-    const formActions: any = {
-      meta: {},
-      values: { name: 'Ada' },
-    };
-
-    await codecFormApi.mount(formActions, new Map());
-    expect(getChildren).toHaveBeenCalledTimes(1);
-
-    await codecFormApi.getValues();
-    await codecFormApi.getValues();
-
-    expect(getChildren).toHaveBeenCalledTimes(1);
-  });
-
-  it('should format child schema values inside array fields', async () => {
+  it('should encode array rows without mutating form values', async () => {
     formApi.setState({
-      schema: [
-        {
-          children: [
-            {
-              component: 'text',
-              fieldName: 'name',
-              valueFormat: (value: any, setValue: any, _values: any, ctx: any) => {
-                setValue('normalizedName', value?.trim());
-                setValue('$root.firstRow', ctx?.rowIndex);
-              },
-            },
-          ],
-          fieldName: 'contacts',
-          type: 'array',
-        } as any,
-      ],
+      codec: {
+        encode: (values) => ({
+          contacts: values.contacts.map((row: { name: string }) => ({
+            normalizedName: row.name.trim(),
+          })),
+        }),
+        decode: (values) => ({
+          contacts: values.contacts.map((row: { normalizedName: string }) => ({
+            name: row.normalizedName,
+          })),
+        }),
+      },
     });
 
     const formActions: any = {
@@ -305,8 +269,8 @@ describe('formApi', () => {
     const values = await formApi.getValues();
     expect(values).toEqual({
       contacts: [{ normalizedName: 'Ada' }, { normalizedName: 'Grace' }],
-      firstRow: 1,
     });
+    expect(formActions.values.contacts).toEqual([{ name: ' Ada ' }, { name: ' Grace ' }]);
   });
 
   it('should set field value', async () => {
@@ -540,7 +504,7 @@ describe('formApi', () => {
   it('should clear component refs on unmount before mounting again', async () => {
     const formActions: any = {
       meta: {},
-      resetForm: vi.fn(),
+      reset: vi.fn(),
       values: { name: 'test' },
     };
     const staleMap = new Map<string, unknown>([

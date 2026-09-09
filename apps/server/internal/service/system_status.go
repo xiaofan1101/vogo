@@ -65,7 +65,7 @@ func (s *sSystemStatus) Storage(ctx context.Context) (*model.SystemStorageOutput
 		Where(do.SysAttachment{TenantId: tenantId}).
 		Scan(&row)
 	return &model.SystemStorageOutput{
-		Driver:    Config().RuntimeString(ctx, "upload.driver", "upload.driver", "local"),
+		Driver:    Config().RuntimeString(ctx, "upload.driver", "local"),
 		FileCount: row.FileCount,
 		TotalSize: row.TotalSize,
 	}, nil

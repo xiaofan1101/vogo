@@ -38,8 +38,8 @@ func restoreAgentConfigurationTx(ctx context.Context, tx gdb.TX, record gdb.Reco
 	if _, err := parseStoredSecretSettings(settings); err != nil {
 		return adminInputError("原密钥配置无效")
 	}
-	// Legacy independently deleted configurations may still have issued
-	// tickets. Restoration must not make those credentials usable again.
+	// Revoke any outstanding tickets before restoring a configuration so
+	// restoration cannot reactivate previously issued enrollment credentials.
 	if _, err := dao.AgentEnrollmentTicket.Ctx(ctx).TX(tx).
 		Where(do.AgentEnrollmentTicket{TenantId: tenantIDFromContext(ctx), ConfigurationId: row.Id, Status: "issued"}).
 		Data(do.AgentEnrollmentTicket{Status: "revoked", UpdatedBy: userIDFromContext(ctx)}).Update(); err != nil {

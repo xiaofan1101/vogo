@@ -38,15 +38,15 @@ func TestTransactionRollsBackAllWritesOnCallbackError(t *testing.T) {
 	ctx := context.Background()
 	tokenID := "rollback_" + time.Now().UTC().Format("150405000000000")
 	cleanup := func() {
-		_, _ = g.DB().Exec(ctx, "DELETE FROM public.job_trigger_identity_locator WHERE token_id=$1", tokenID)
+		_, _ = g.DB().Exec(ctx, "DELETE FROM public.open_api_access_locator WHERE key_id=$1", tokenID)
 	}
 	cleanup()
 	t.Cleanup(cleanup)
 
 	sentinel := errors.New("force rollback")
 	err := (&Service{}).transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
-		if _, insertErr := tx.ExecContext(txCtx, `INSERT INTO public.job_trigger_identity_locator
-			(token_id,tenant_id,job_id,status) VALUES($1,'default',1,'active')`, tokenID); insertErr != nil {
+		if _, insertErr := tx.ExecContext(txCtx, `INSERT INTO public.open_api_access_locator
+			(key_id,tenant_id,record_id,kind) VALUES($1,'default',1,'token')`, tokenID); insertErr != nil {
 			return insertErr
 		}
 		return sentinel
@@ -54,7 +54,7 @@ func TestTransactionRollsBackAllWritesOnCallbackError(t *testing.T) {
 	if !errors.Is(err, sentinel) {
 		t.Fatalf("transaction error = %v, want sentinel", err)
 	}
-	count, err := g.DB().GetCount(ctx, "SELECT COUNT(*) FROM public.job_trigger_identity_locator WHERE token_id=$1", tokenID)
+	count, err := g.DB().GetCount(ctx, "SELECT COUNT(*) FROM public.open_api_access_locator WHERE key_id=$1", tokenID)
 	if err != nil {
 		t.Fatal(err)
 	}

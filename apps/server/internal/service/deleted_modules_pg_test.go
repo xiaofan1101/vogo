@@ -193,10 +193,7 @@ func TestDeletedJobRestorationRevokesAPIAndPreservesDependencyPostgres(t *testin
 			if err != nil {
 				return err
 			}
-			if _, err := dao.JobDefinition.Ctx(ctx).TX(tx).Data(do.JobDefinition{Id: id, TenantId: consts.DefaultTenantId, RuntimeEnvironmentId: env, Code: fmt.Sprintf("restore-job-%d", id), Name: "Restore job", HandlerType: "http", HandlerParams: gjson.New(params), Status: "enabled", ApiTriggerEnabled: true, ApiTokenId: fmt.Sprintf("old-test-token-%d", id), ApiTokenHash: "old-test-hash", NextTriggerAt: gtime.Now(), CreatedBy: actor}).Insert(); err != nil {
-				return err
-			}
-			if _, err := dao.JobTriggerIdentityLocator.Ctx(ctx).TX(tx).Data(do.JobTriggerIdentityLocator{TokenId: fmt.Sprintf("old-test-token-%d", id), TenantId: consts.DefaultTenantId, JobId: id, Status: "active"}).Insert(); err != nil {
+			if _, err := dao.JobDefinition.Ctx(ctx).TX(tx).Data(do.JobDefinition{Id: id, TenantId: consts.DefaultTenantId, RuntimeEnvironmentId: env, Code: fmt.Sprintf("restore-job-%d", id), Name: "Restore job", HandlerType: "http", HandlerParams: gjson.New(params), Status: "enabled", ApiTriggerEnabled: true, NextTriggerAt: gtime.Now(), CreatedBy: actor}).Insert(); err != nil {
 				return err
 			}
 		}
@@ -209,11 +206,11 @@ func TestDeletedJobRestorationRevokesAPIAndPreservesDependencyPostgres(t *testin
 		if err := core.DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "job-center:job", Ids: []int64{child}}); err != nil {
 			return err
 		}
-		row, err := dao.JobDefinition.Ctx(ctx).TX(tx).Where(do.JobDefinition{TenantId: consts.DefaultTenantId, Id: child}).Fields("status,api_trigger_enabled,api_token_id,api_token_hash,next_trigger_at,version").One()
+		row, err := dao.JobDefinition.Ctx(ctx).TX(tx).Where(do.JobDefinition{TenantId: consts.DefaultTenantId, Id: child}).Fields("status,api_trigger_enabled,next_trigger_at,version").One()
 		if err != nil {
 			return err
 		}
-		if row["status"].String() != "disabled" || row["api_trigger_enabled"].Bool() || row["api_token_id"].String() != "" || row["api_token_hash"].String() != "" || !row["next_trigger_at"].IsNil() || row["version"].Int64() != 2 {
+		if row["status"].String() != "disabled" || row["api_trigger_enabled"].Bool() || !row["next_trigger_at"].IsNil() || row["version"].Int64() != 2 {
 			return errors.New("job restoration revived execution or API credentials")
 		}
 		count, err := dao.JobDependency.Ctx(ctx).TX(tx).Where(do.JobDependency{TenantId: consts.DefaultTenantId, Id: dependency, Status: "enabled"}).Count()
@@ -223,13 +220,7 @@ func TestDeletedJobRestorationRevokesAPIAndPreservesDependencyPostgres(t *testin
 		if count != 1 {
 			return errors.New("original dependency identity/status was lost")
 		}
-		locator, err := dao.JobTriggerIdentityLocator.Ctx(ctx).TX(tx).Where(do.JobTriggerIdentityLocator{TenantId: consts.DefaultTenantId, JobId: child}).Fields("status").One()
-		if err != nil {
-			return err
-		}
-		if locator["status"].String() != "revoked" {
-			return errors.New("job deletion failed to revoke the authoritative trigger locator")
-		}
+
 		return nil
 	})
 }

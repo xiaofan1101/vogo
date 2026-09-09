@@ -237,13 +237,13 @@ func TestMergeFieldPermissionsAppliesEachRoleDefaultBeforeChoosingStrictest(t *t
 	}
 }
 
-func TestMergeFieldPermissionsPreservesLegacyArrayRestrictions(t *testing.T) {
+func TestMergeFieldPermissionsPreservesCurrentRestrictions(t *testing.T) {
 	permissions := mergeFieldPermissionSets([][]string{
 		{"system:dept.leader:editable"},
-		{"system:dept..leader:hidden"},
+		{"system:dept.leader:hidden"},
 	})
 	if permissions.CanView("system:dept", "leader") || permissions.CanEdit("system:dept", "leader") {
-		t.Fatal("merging roles lost a legacy array restriction")
+		t.Fatal("merging roles lost a field restriction")
 	}
 }
 

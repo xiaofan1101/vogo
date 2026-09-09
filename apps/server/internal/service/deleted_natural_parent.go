@@ -10,7 +10,7 @@ import (
 	"vogo/internal/model/do"
 )
 
-// These two legacy business relations use strings in active rows. A deletion
+// These two natural-key business relations use strings in active rows. A deletion
 // snapshot preserves identity while allowing a new parent to reuse that name.
 func softDeleteNaturalChildTx(ctx context.Context, tx gdb.TX, table string, id int64) error {
 	var child, parent *gdb.Model

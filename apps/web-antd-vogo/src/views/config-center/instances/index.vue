@@ -1,0 +1,169 @@
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+
+import { IconifyIcon } from '@vben/icons';
+
+import dayjs from 'dayjs';
+
+import {
+  type ConfigCenterApi,
+  getConfigAppsApi,
+  getConfigEnvironmentsApi,
+  getConfigInstancesApi,
+} from '#/api/config-center';
+import BusinessDataView from '#/components/business-data-view.vue';
+import ListPageToolbar from '#/components/list-page-toolbar.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
+import { $t } from '#/locales';
+
+defineOptions({ name: 'ConfigCenterInstances' });
+const loading = ref(false);
+const apps = ref<ConfigCenterApi.App[]>([]);
+const environments = ref<ConfigCenterApi.Environment[]>([]);
+const instances = ref<ConfigCenterApi.Instance[]>([]);
+const instanceTotal = ref(0);
+const filters = reactive({
+  appId: undefined as string | undefined,
+  environmentId: undefined as string | undefined,
+});
+const instanceFilters = reactive({ keyword: '', page: 1, pageSize: 20 });
+const instanceColumns = computed(() => [
+  { dataIndex: 'appCode', title: $t('config-center.common.application'), width: 150 },
+  { dataIndex: 'environmentCode', title: $t('config-center.common.environment'), width: 80 },
+  { dataIndex: 'clusterName', title: $t('config-center.common.cluster'), width: 110 },
+  { dataIndex: 'dataCenter', title: $t('config-center.common.dataCenter'), width: 130 },
+  { dataIndex: 'namespaceName', title: $t('config-center.common.namespace'), width: 150 },
+  { dataIndex: 'clientIp', title: $t('config-center.common.clientIp'), width: 140 },
+  { dataIndex: 'labels', title: $t('config-center.common.labels'), width: 240 },
+  { dataIndex: 'releaseKey', ellipsis: true, title: 'Release Key', width: 210 },
+  { dataIndex: 'lastSeenAt', title: $t('config-center.instances.lastHeartbeat'), width: 175 },
+]);
+async function loadInstances() {
+  loading.value = true;
+  try {
+    const data = await getConfigInstancesApi({ ...filters, ...instanceFilters });
+    instances.value = data.items;
+    instanceTotal.value = data.total;
+  } finally {
+    loading.value = false;
+  }
+}
+watch(
+  () => filters.appId,
+  async () => {
+    filters.environmentId = undefined;
+    environments.value = filters.appId ? (await getConfigEnvironmentsApi(filters.appId)).items : [];
+    instanceFilters.page = 1;
+    await loadInstances();
+  },
+);
+watch(
+  () => filters.environmentId,
+  () => {
+    instanceFilters.page = 1;
+    loadInstances();
+  },
+);
+function instanceTableChange(pagination: { current: number; pageSize: number }) {
+  instanceFilters.page = pagination.current;
+  instanceFilters.pageSize = pagination.pageSize;
+  loadInstances();
+}
+function isOnline(lastSeenAt: string) {
+  return lastSeenAt ? dayjs().diff(dayjs(lastSeenAt), 'minute') < 5 : false;
+}
+onMounted(async () => {
+  apps.value = (await getConfigAppsApi({ page: 1, pageSize: 200 })).items;
+  await loadInstances();
+});
+useFieldAccess('config-center:instance');
+</script>
+
+<template>
+  <BusinessDataView
+    :title="$t('navigation.ConfigCenterInstances')"
+    resource="config-center:instance"
+  >
+    <div class="px-5 py-4">
+      <ListPageToolbar class="mb-4">
+        <template #search>
+          <div class="flex flex-wrap items-center gap-3">
+            <a-select
+              v-model:value="filters.appId"
+              allow-clear
+              class="w-60"
+              :placeholder="$t('config-center.common.allApplications')"
+              :options="
+                apps.map((item) => ({ label: `${item.name} · ${item.appId}`, value: item.id }))
+              "
+            />
+            <a-select
+              v-model:value="filters.environmentId"
+              allow-clear
+              class="w-36"
+              :placeholder="$t('config-center.common.allEnvironments')"
+              :options="environments.map((item) => ({ label: item.code, value: item.id }))"
+            />
+            <a-input-search
+              v-model:value="instanceFilters.keyword"
+              style="width: 256px; max-width: 100%"
+              :placeholder="$t('config-center.instances.searchPlaceholder')"
+              @search="
+                instanceFilters.page = 1;
+                loadInstances();
+              "
+            />
+          </div>
+        </template>
+        <template #actions>
+          <a-button @click="loadInstances">
+            <IconifyIcon icon="lucide:refresh-cw" />
+          </a-button>
+        </template>
+      </ListPageToolbar>
+      <a-table
+        :columns="instanceColumns"
+        :data-source="instances"
+        :loading="loading"
+        :pagination="{
+          current: instanceFilters.page,
+          pageSize: instanceFilters.pageSize,
+          showSizeChanger: true,
+          showTotal: (value: number) =>
+            $t('config-center.instances.instanceTotal', { total: value }),
+          total: instanceTotal,
+        }"
+        row-key="id"
+        size="small"
+        :scroll="{ x: 1200 }"
+        @change="instanceTableChange"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.dataIndex === 'appCode'">
+            <span class="font-mono">
+              {{ record.appCode }}
+            </span>
+          </template>
+          <template v-else-if="column.dataIndex === 'dataCenter'">
+            {{ record.dataCenter || $t('config-center.common.default') }}
+          </template>
+          <template v-else-if="column.dataIndex === 'clientIp'">
+            <a-badge :status="isOnline(record.lastSeenAt) ? 'success' : 'default'" />
+            <span class="font-mono ml-2">
+              {{ record.clientIp || '-' }}
+            </span>
+          </template>
+          <template v-else-if="column.dataIndex === 'labels'">
+            <a-tag v-for="(value, key) in record.labels" :key="key"> {{ key }}={{ value }} </a-tag>
+            <span v-if="Object.keys(record.labels).length === 0">-</span>
+          </template>
+          <template v-else-if="column.dataIndex === 'releaseKey'">
+            <span class="font-mono">
+              {{ record.releaseKey }}
+            </span>
+          </template>
+        </template>
+      </a-table>
+    </div>
+  </BusinessDataView>
+</template>

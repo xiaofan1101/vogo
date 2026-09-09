@@ -11,9 +11,7 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -22,76 +20,11 @@ import (
 	"vogo/utility"
 )
 
-type configCenterKeyLocator struct {
-	TenantId      string `json:"tenant_id"`
-	AppId         int64  `json:"app_id"`
-	EnvironmentId int64  `json:"environment_id"`
-	Status        int    `json:"status"`
-	TenantStatus  int    `json:"tenant_status"`
-}
-
 type configCenterClientCluster struct {
 	Id     int64  `json:"id"`
 	Code   string `json:"code"`
 	AppId  string `json:"app_id"`
 	Format string `json:"format"`
-}
-
-func (s *Service) AuthenticateClient(ctx context.Context, token string) (model.ConfigCenterClientIdentity, error) {
-	var identity model.ConfigCenterClientIdentity
-	keyID, err := parseConfigCenterAccessToken(strings.TrimSpace(token))
-	if err != nil {
-		return identity, configCenterPermissionError(err.Error())
-	}
-	var locator configCenterKeyLocator
-	err = g.DB().Ctx(ctx).Model("public.config_access_key_locator").As("l").
-		InnerJoin("public.tenant t", "t.id=l.tenant_id AND t.deleted_at IS NULL").
-		Where("l.key_id", keyID).
-		Fields("l.tenant_id,l.app_id,l.environment_id,l.status,t.status AS tenant_status").Scan(&locator)
-	if err != nil && !isConfigCenterNoRows(err) {
-		return identity, err
-	}
-	if locator.TenantId == "" || locator.Status != 1 || locator.TenantStatus == consts.TenantStatusDisabled {
-		return identity, configCenterPermissionError("配置中心接入令牌无效或已停用")
-	}
-	err = coreservice.Tenant().WithTenantContext(ctx, locator.TenantId, func(ctx context.Context, tx gdb.TX) error {
-		var key entity.ConfigAccessKey
-		if queryErr := dao.ConfigAccessKey.Ctx(ctx).TX(tx).
-			Where(do.ConfigAccessKey{TenantId: locator.TenantId, KeyId: keyID, AppId: locator.AppId, EnvironmentId: locator.EnvironmentId, Status: 1}).
-			Scan(&key); queryErr != nil && !isConfigCenterNoRows(queryErr) {
-			return queryErr
-		}
-		if key.Id == 0 || !verifyConfigCenterAccessToken(token, key.SecretHash) {
-			return configCenterPermissionError("配置中心接入令牌无效或已停用")
-		}
-		if key.ExpiresAt != nil && !key.ExpiresAt.After(gtime.Now()) {
-			return configCenterPermissionError("配置中心接入令牌已过期")
-		}
-		var app struct {
-			AppCode string `json:"app_code"`
-		}
-		if queryErr := dao.ConfigEnvironment.Ctx(ctx).TX(tx).As("e").
-			InnerJoin("config_app a", "a.id=e.app_id AND a.tenant_id=e.tenant_id AND a.deleted_at IS NULL").
-			Where("e.tenant_id", locator.TenantId).Where("e.id", locator.EnvironmentId).Where("e.app_id", locator.AppId).
-			Where("e.status", 1).Where("a.status", 1).Fields("a.app_id AS app_code").Scan(&app); queryErr != nil && !isConfigCenterNoRows(queryErr) {
-			return queryErr
-		}
-		if app.AppCode == "" {
-			return configCenterPermissionError("令牌绑定的应用或环境已停用")
-		}
-		scopes := make([]string, 0)
-		if key.NamespaceScopes != nil && !key.NamespaceScopes.IsNil() {
-			_ = key.NamespaceScopes.Scan(&scopes)
-		}
-		identity = model.ConfigCenterClientIdentity{
-			TenantId: locator.TenantId, AppId: locator.AppId, AppCode: app.AppCode,
-			EnvironmentId: locator.EnvironmentId, KeyId: keyID, Scopes: scopes, APIRoleId: key.ApiRoleId,
-		}
-		_, queryErr := dao.ConfigAccessKey.Ctx(ctx).TX(tx).Where(do.ConfigAccessKey{TenantId: locator.TenantId, Id: key.Id}).
-			Data(do.ConfigAccessKey{LastUsedAt: gtime.Now()}).Update()
-		return queryErr
-	})
-	return identity, err
 }
 
 func (s *Service) ClientConfig(ctx context.Context, identity model.ConfigCenterClientIdentity, in model.ConfigCenterClientConfigInput) (*model.ConfigCenterClientConfigOutput, error) {

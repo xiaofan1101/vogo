@@ -55,14 +55,6 @@ type TaskAgentConfigurationSaveInput struct {
 	Settings         map[string]any
 }
 
-type CredentialOutput struct {
-	Id        int64
-	TokenId   string
-	Token     string
-	CreatedAt string
-	ExpiresAt string
-}
-
 type OverviewOutput struct {
 	JobCount              int
 	EnabledJobCount       int
@@ -84,8 +76,6 @@ type JobListInput struct {
 }
 
 type JobItem struct {
-	APIRoleId   int64
-	APIRoleName string
 	model.AuditInfo
 	Id                int64
 	EnvironmentId     int64

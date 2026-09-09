@@ -26,7 +26,7 @@ async function flush() {
   }
 }
 beforeEach(() => {
-  mocks.get.mockReset().mockResolvedValue({ items: null, total: 0 });
+  mocks.get.mockReset().mockResolvedValue({ items: [], total: 0 });
 });
 afterEach(() => {
   cleanup.splice(0).forEach((close) => close());
@@ -35,7 +35,7 @@ afterEach(() => {
 
 describe('empty API management pages', () => {
   it.each(['groups', 'apis', 'tokens'] as const)(
-    'keeps the %s page and creation drawer usable when an older server returns null items',
+    'keeps the %s page and creation drawer usable with the current empty array response',
     async (mode) => {
       mocks.route.path = `/api-management/${mode}`;
       const errors: unknown[] = [];

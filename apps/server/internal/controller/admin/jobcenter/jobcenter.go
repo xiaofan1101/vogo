@@ -94,7 +94,7 @@ func (c *cJobCenter) JobList(ctx context.Context, req *v1.JobListReq) (*v1.JobLi
 		items = append(items, v1.JobItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, EnvironmentId: item.EnvironmentId, EnvironmentName: item.EnvironmentName, Code: item.Code, Name: item.Name,
 			TriggerType: item.ScheduleType, CronExpression: item.CronExpression, Timezone: item.Timezone, IntervalSeconds: item.IntervalSeconds,
 			HandlerType: item.HandlerType, RouteStrategy: item.RouteStrategy, BlockStrategy: item.BlockStrategy,
-			APIRoleId: item.APIRoleId, APIRoleName: item.APIRoleName, ApiTriggerEnabled: item.ApiTriggerEnabled, Status: item.Status, NextTriggerAt: item.NextTriggerAt, LastTriggeredAt: item.LastTriggeredAt})
+			ApiTriggerEnabled: item.ApiTriggerEnabled, Status: item.Status, NextTriggerAt: item.NextTriggerAt, LastTriggeredAt: item.LastTriggeredAt})
 	}
 	return &v1.JobListRes{Items: items, Total: data.Total}, nil
 }
@@ -150,14 +150,6 @@ func (c *cJobCenter) JobTrigger(ctx context.Context, req *v1.JobTriggerReq) (*v1
 		return nil, err
 	}
 	return &v1.JobTriggerRes{ExecutionId: data.ExecutionId}, nil
-}
-
-func (c *cJobCenter) JobAPICredential(ctx context.Context, req *v1.JobAPICredentialReq) (*v1.JobAPICredentialRes, error) {
-	data, err := jobcenterService.JobCenter().JobAPICredential(ctx, req.Id, req.APIRoleId)
-	if err != nil {
-		return nil, err
-	}
-	return &v1.JobAPICredentialRes{TokenId: data.TokenId, Token: data.Token, CreatedAt: data.CreatedAt}, nil
 }
 
 func (c *cJobCenter) ExecutionList(ctx context.Context, req *v1.ExecutionListReq) (*v1.ExecutionListRes, error) {

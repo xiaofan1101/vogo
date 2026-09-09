@@ -2,10 +2,7 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 
 import { describe, expect, it } from 'vitest';
 
-import {
-  notificationLegacyRedirect,
-  withNotificationCenterLanding,
-} from '../../utils/notification-center-route';
+import { withNotificationCenterLanding } from '../../utils/notification-center-route';
 
 function notificationMenu(paths: string[], redirect?: string) {
   return {
@@ -58,26 +55,6 @@ describe('notification center directory landing', () => {
     expect(root?.children?.[0]?.redirect).toBe('/notification-center/templates/sms');
   });
 
-  it('redirects old bookmarks with filters intact and leaves unrelated routes alone', () => {
-    expect(
-      notificationLegacyRedirect({
-        path: '/sms/template',
-        query: { deleted: 'true' },
-        hash: '#preview',
-      }),
-    ).toEqual({
-      path: '/notification-center/templates/sms',
-      query: { deleted: 'true' },
-      hash: '#preview',
-      replace: true,
-    });
-    expect(notificationLegacyRedirect({ path: '/system/notice', query: {}, hash: '' })?.path).toBe(
-      '/notification-center/publish',
-    );
-    expect(
-      notificationLegacyRedirect({ path: '/system/user', query: {}, hash: '' }),
-    ).toBeUndefined();
-  });
   it('opens the inbox instead of rendering an empty directory', async () => {
     expect(await visitCenter(['deliveries', 'inbox', 'channels'])).toBe(
       '/notification-center/inbox',

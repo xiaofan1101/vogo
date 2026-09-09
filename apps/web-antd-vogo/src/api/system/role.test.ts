@@ -21,9 +21,9 @@ beforeEach(() => {
 });
 describe('role workspace transport', () => {
   it.each(['menuIds', 'menus', 'departments', 'fields', 'apis'])(
-    'normalizes an empty legacy %s catalog',
+    'preserves the current empty %s catalog',
     async (key) => {
-      mocks.get.mockResolvedValue({ ...workspace, [key]: null });
+      mocks.get.mockResolvedValue({ ...workspace, [key]: [] });
       expect(await getRoleWorkspaceApi(workspace.role.id)).toEqual(workspace);
       expect(mocks.get).toHaveBeenCalledWith('/admin/role/workspace', {
         params: { id: workspace.role.id },

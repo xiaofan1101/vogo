@@ -412,7 +412,7 @@ func (s *sExportTask) processClaimed(ctx context.Context, task entity.SysExportT
 		return err
 	}
 	envelope.FieldRefs = artifact.Download.fieldRefs
-	retentionDays := Config().RuntimeIntForTenant(workerCtx, task.TenantId, "export.retentionDays", "", 7)
+	retentionDays := Config().RuntimeIntForTenant(workerCtx, task.TenantId, "export.retentionDays", 7)
 	if retentionDays < 1 {
 		retentionDays = 1
 	}
@@ -677,9 +677,9 @@ func cleanupOperationsRetentionCron(ctx context.Context) error {
 	for _, scope := range scopes {
 		if err := Tenant().WithTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
 			var (
-				telemetryRetentionDays = Config().RuntimeIntForTenantTx(ctx, tx, scope.Id, "monitor.telemetryRetentionDays", "", 30)
-				queueRetentionDays     = Config().RuntimeIntForTenantTx(ctx, tx, scope.Id, "audit.queue.retentionDays", "", 30)
-				instanceRetentionDays  = Config().RuntimeIntForTenantTx(ctx, tx, scope.Id, "audit.configInstance.retentionDays", "", 7)
+				telemetryRetentionDays = Config().RuntimeIntForTenantTx(ctx, tx, scope.Id, "monitor.telemetryRetentionDays", 30)
+				queueRetentionDays     = Config().RuntimeIntForTenantTx(ctx, tx, scope.Id, "audit.queue.retentionDays", 30)
+				instanceRetentionDays  = Config().RuntimeIntForTenantTx(ctx, tx, scope.Id, "audit.configInstance.retentionDays", 7)
 			)
 			if telemetryRetentionDays < 1 {
 				telemetryRetentionDays = 30
@@ -708,11 +708,11 @@ func cleanupOperationsRetentionCron(ctx context.Context) error {
 			return err
 		}
 	}
-	globalRetentionDays := Config().RuntimeIntForTenant(ctx, "default", "monitor.telemetryRetentionDays", "", 30)
+	globalRetentionDays := Config().RuntimeIntForTenant(ctx, "default", "monitor.telemetryRetentionDays", 30)
 	if globalRetentionDays < 1 {
 		globalRetentionDays = 30
 	}
-	packageSyncRetentionDays := Config().RuntimeIntForTenant(ctx, "default", "audit.packageSync.retentionDays", "", 365)
+	packageSyncRetentionDays := Config().RuntimeIntForTenant(ctx, "default", "audit.packageSync.retentionDays", 365)
 	if packageSyncRetentionDays < 1 {
 		packageSyncRetentionDays = 365
 	}

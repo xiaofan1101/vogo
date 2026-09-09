@@ -6,7 +6,6 @@ export type { FormCodecPhase } from './form-codec';
 export type {
   BaseFormComponentType,
   ExtendedFormApi,
-  FormActions,
   FormCodec,
   FormContextApi,
   FormLayout,

@@ -23,7 +23,7 @@ func (s *sAuth) recordFailureLockTx(
 	username string,
 	userId int64,
 ) error {
-	maxAttempts := Config().RuntimeIntForTenantTx(ctx, tx, tenantId, "security.login.maxFailedAttempts", "", 5)
+	maxAttempts := Config().RuntimeIntForTenantTx(ctx, tx, tenantId, "security.login.maxFailedAttempts", 5)
 	if maxAttempts <= 0 {
 		return nil
 	}
@@ -43,7 +43,7 @@ func (s *sAuth) recordFailureLockTx(
 		return nil
 	}
 
-	lockMinutes := Config().RuntimeIntForTenantTx(ctx, tx, tenantId, "security.login.lockMinutes", "", 30)
+	lockMinutes := Config().RuntimeIntForTenantTx(ctx, tx, tenantId, "security.login.lockMinutes", 30)
 	if lockMinutes <= 0 {
 		lockMinutes = 30
 	}

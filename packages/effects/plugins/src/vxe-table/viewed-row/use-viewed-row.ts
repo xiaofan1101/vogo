@@ -113,15 +113,8 @@ function createIndexedDBAdapter(
 /**
  * 根据 persist 配置创建存储适配器
  */
-function createStorageAdapter(
-  persist?: string | ViewedRowPersistOptions,
-): null | ViewedRowStorageAdapter {
+function createStorageAdapter(persist?: ViewedRowPersistOptions): null | ViewedRowStorageAdapter {
   if (!persist) return null;
-
-  // 简写模式：string → localStorage
-  if (typeof persist === 'string') {
-    return createWebStorageAdapter('localStorage', persist);
-  }
 
   switch (persist.type) {
     case 'custom': {
@@ -167,11 +160,7 @@ function enforceMaxSize(set: Set<number | string>, maxSize: number): void {
 
 export function useViewedRow<T = any>(options: ViewedRowOptions<T> & { keyField: string }) {
   // ========== 解析持久化配置 ==========
-  const persistOpts: null | ViewedRowPersistOptions = options.persist
-    ? typeof options.persist === 'string'
-      ? { key: options.persist, type: 'localStorage' }
-      : options.persist
-    : null;
+  const persistOpts = options.persist;
 
   const adapter = createStorageAdapter(options.persist);
   const maxSize = persistOpts?.maxSize ?? 100;

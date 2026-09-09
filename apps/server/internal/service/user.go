@@ -161,7 +161,7 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *model.UserI
 		RealName:           user.RealName,
 		Avatar:             user.Avatar,
 		Roles:              roleCodes,
-		HomePath:           Config().RuntimeString(ctx, "tenant.defaultHomePath", "", "/analytics"),
+		HomePath:           Config().RuntimeString(ctx, "tenant.defaultHomePath", "/analytics"),
 		Desc:               "",
 		MustChangePassword: user.MustChangePassword,
 	}, nil
@@ -686,7 +686,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 				if err := ensureLocalCredentialTx(ctx, tx, tenantId, req.Id); err != nil {
 					return err
 				}
-				mustChangePassword := Config().RuntimeBoolForTenantTx(ctx, tx, tenantId, "security.password.forceChangeOnReset", "", true)
+				mustChangePassword := Config().RuntimeBoolForTenantTx(ctx, tx, tenantId, "security.password.forceChangeOnReset", true)
 				if _, err = dao.AdminUser.Ctx(ctx).TX(tx).
 					Where(do.AdminUser{Id: req.Id, TenantId: tenantId}).
 					Data(do.AdminUser{Password: passwordHash, MustChangePassword: mustChangePassword}).
@@ -715,7 +715,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			); err != nil {
 				return err
 			}
-			mustChangePassword := Config().RuntimeBoolForTenantTx(ctx, tx, tenantId, "security.password.forceChangeOnReset", "", true)
+			mustChangePassword := Config().RuntimeBoolForTenantTx(ctx, tx, tenantId, "security.password.forceChangeOnReset", true)
 			if _, err = dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{
 				Id:                 targetUserId,
 				TenantId:           tenantId,
@@ -1226,7 +1226,7 @@ func (s *sUser) ResetPassword(ctx context.Context, id int64, password string) er
 			Where(do.AdminUser{Id: id, TenantId: tenantId}).
 			Data(do.AdminUser{
 				Password:           hash,
-				MustChangePassword: Config().RuntimeBoolForTenantTx(ctx, tx, tenantId, "security.password.forceChangeOnReset", "", true),
+				MustChangePassword: Config().RuntimeBoolForTenantTx(ctx, tx, tenantId, "security.password.forceChangeOnReset", true),
 				UpdatedBy:          userId,
 			}).
 			Update()

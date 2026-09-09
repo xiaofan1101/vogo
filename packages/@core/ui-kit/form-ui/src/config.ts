@@ -15,7 +15,6 @@ import {
 import { globalShareState } from '@vben-core/shared/global-state';
 
 import VbenFormFieldArray from './components/form-field-array.vue';
-import { warnDeprecatedOnce } from './deprecation';
 import { registerFormRules } from './rule-registry';
 
 const DEFAULT_MODEL_PROP_NAME = 'modelValue';
@@ -55,7 +54,7 @@ function replaceRecord<T extends object>(target: T, source: T) {
 export function setupVbenForm<T extends BaseFormComponentType = BaseFormComponentType>(
   options: VbenFormAdapterOptions<T>,
 ) {
-  const { config, defineRules, rules } = options;
+  const { config, rules } = options;
 
   const { changeEventFallback = false, emptyStateValue } = (config || {}) as FormCommonConfig;
 
@@ -64,13 +63,6 @@ export function setupVbenForm<T extends BaseFormComponentType = BaseFormComponen
     emptyStateValue,
   });
 
-  if (defineRules) {
-    warnDeprecatedOnce(
-      'setup-vben-form-define-rules',
-      '[Vben Form] `setupVbenForm({ defineRules })` is deprecated. Use `setupVbenForm({ rules })` instead.',
-    );
-    registerFormRules(defineRules);
-  }
   if (rules) {
     registerFormRules(rules);
   }

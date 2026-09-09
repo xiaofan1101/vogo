@@ -26,7 +26,7 @@ In this release, starting a Vben application or Playground development server pr
 
 It uses [TanStack Form](https://tanstack.com/form/latest/docs/framework/vue/overview) internally for state and validation lifecycles, with [Zod 4](https://zod.dev/v4) schemas. Application code should continue using `useVbenForm`, `FormApi`, and the adapter layer instead of depending on the raw TanStack instance.
 
-Read the [Zod 4 and TanStack Form migration guide](/en/guide/in-depth/zod-v4-form-migration) before upgrading an existing project.
+Read the [current form API guide](/en/guide/in-depth/form-current-api) for the supported contract.
 
 > If some details are not obvious from the docs, check the live demos as well.
 
@@ -94,8 +94,11 @@ function useVbenForm<TValues extends FormValues = FormValues>(
 }
 
 export { useVbenForm, z };
-export type VbenFormSchema<TValues extends FormValues = FormValues> =
-  FormSchema<ComponentType, Record<never, never>, TValues>;
+export type VbenFormSchema<TValues extends FormValues = FormValues> = FormSchema<
+  ComponentType,
+  Record<never, never>,
+  TValues
+>;
 export type VbenFormProps<TValues extends FormValues = FormValues> = FormProps<
   ComponentType,
   Record<never, never>,
@@ -139,10 +142,7 @@ import {
   Upload,
 } from 'antdv-next';
 
-const withDefaultPlaceholder = <T extends Component>(
-  component: T,
-  type: 'input' | 'select',
-) => {
+const withDefaultPlaceholder = <T extends Component>(component: T, type: 'input' | 'select') => {
   return (props: any, { attrs, slots }: Omit<SetupContext, 'expose'>) => {
     const placeholder = props?.placeholder || $t(`ui.placeholder.${type}`);
     return h(component, { ...props, ...attrs, placeholder }, slots);
@@ -261,9 +261,7 @@ async function fillForm() {
     <template #email="{ componentField, field, formApi, values }">
       <!-- field.state.value and componentField.modelValue are strings -->
       <input v-bind="componentField" :data-email="values.email" />
-      <button type="button" @click="formApi.clearValidation('email')">
-        Clear
-      </button>
+      <button type="button" @click="formApi.clearValidation('email')">Clear</button>
     </template>
     <template #default="{ formApi, shapes, values }">
       <button type="button" @click="formApi.submit()">
@@ -317,7 +315,7 @@ const [Form, formApi] = useVbenForm({
 
 <DemoPreview dir="demos/vben-form/value-format" />
 
-`schema.valueFormat`, `fieldMappingTime`, and `arrayToStringFields` remain runtime-compatible but are deprecated. When a codec is configured it takes precedence and deprecated transforms are ignored.
+Without a codec, getValues returns an independent copy of raw values.
 
 ## Performance Benchmarks
 
@@ -346,20 +344,18 @@ Use benchmark results to compare relative changes on the same machine and runtim
 - `useVbenForm` returns `[Form, formApi]`
 - `useVbenForm<TFormValues, TSubmitValues>` keeps component values and submission values distinct
 - prefer `reset`, `submit`, `validateAndSubmit`, and `clearValidation`
-- `resetForm`, `submitForm`, `validateAndSubmitForm`, and `resetValidate` remain deprecated aliases that warn once in development
 - `clearValidation` invalidates in-flight async results before clearing errors
 - `formApi.getFieldComponentRef()` and `formApi.getFocusedField()` are available in current versions
-- `handleValuesChange(values, fieldsChanged)` receives readonly `TFormValues` before codec or legacy formatting
+- `handleValuesChange(values, fieldsChanged)` receives readonly `TFormValues` before codec encoding
 - its third `getFormattedValues` argument formats lazily, so raw-only change handlers avoid clone and transform work
 - `getRawValues()` returns only an independent raw snapshot, `getValues()` returns only the formatted payload, and `getValueSnapshot()` returns both
 - `handleSubmit(values, rawValues)` receives the formatted payload and its corresponding raw snapshot
-- `fieldMappingTime`, `arrayToStringFields`, and `schema.valueFormat` are deprecated compatibility options
 - `codec.encode` defines the `getValues()` payload and `codec.decode` powers complete `setSubmitValues()` fills
 - `formApi.form` exposes the mounted `FormContextApi`; do not destructure or cache it before `<Form />` mounts
 - prefer `formApi.form.useFieldValue`, `useFieldValues`, and `useFieldError` for fine-grained subscriptions; use `useValues` only when the whole form is required
-- `useSelector` remains the compatibility selector for combined `{ values, errors, meta }` state
-- legacy `setupVbenForm({ defineRules })` still works, warns once in development, and is silent in production; use `rules` for new code
-- prefer `dependencies: { triggerFields, resolve(context) }` for one atomic dynamic-state patch; legacy dependency callbacks remain supported but are deprecated and warn once in development
+- `useSelector` combines public state for combined `{ values, errors, meta }` state
+- register rules through `setupVbenForm({ rules })`
+- prefer `dependencies: { triggerFields, resolve(context) }` for one atomic dynamic-state patch
 - top-level `componentProps`, `help`, and `renderComponentContent` functions receive `FormSchemaContext`; value-dependent rendering belongs in `dependencies.resolve`
 - use `formFieldProps.validateOn` with `blur` and/or `change`; submit always validates, and `asyncDebounceMs` debounces async validators
 - use `changeEventFallback: true` only for components that emit `change` without an `update:*` event

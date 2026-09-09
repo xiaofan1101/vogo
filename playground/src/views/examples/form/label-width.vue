@@ -120,8 +120,11 @@ const [BaseForm, formApi] = useVbenForm({
         placeholder: '切换上方开关后，auto 宽度会重新计算',
       },
       dependencies: {
-        if(values) {
-          return !!values.showExtra;
+        async resolve({ values }) {
+          const whenIf = await (() => {
+            return !!values.showExtra;
+          })();
+          return { if: whenIf };
         },
         triggerFields: ['showExtra'],
       },

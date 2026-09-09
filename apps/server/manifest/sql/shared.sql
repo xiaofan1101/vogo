@@ -644,28 +644,6 @@ CREATE TABLE shared.config_release_message (
     created_at timestamp with time zone DEFAULT now(),
     CONSTRAINT config_release_message_pkey PRIMARY KEY (id)
 );
--- shared.config_access_key
-CREATE TABLE shared.config_access_key (
-    id bigint NOT NULL,
-    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
-    app_id bigint NOT NULL,
-    environment_id bigint NOT NULL,
-    key_id character varying(64) NOT NULL,
-    name character varying(128) NOT NULL,
-    secret_hash character varying(64) NOT NULL,
-    namespace_scopes jsonb DEFAULT '[]'::jsonb NOT NULL,
-    api_role_id bigint DEFAULT 0 NOT NULL CHECK (api_role_id >= 0),
-    status smallint DEFAULT 1 NOT NULL,
-    expires_at timestamp with time zone,
-    last_used_at timestamp with time zone,
-    created_by bigint,
-    updated_by bigint,
-    deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now(),
-    deleted_at timestamp with time zone,
-    CONSTRAINT config_access_key_pkey PRIMARY KEY (id)
-);
 -- shared.config_instance
 CREATE TABLE shared.config_instance (
     id bigint NOT NULL,
@@ -902,7 +880,7 @@ CREATE TABLE shared.tenant_member (
     username character varying(100) NOT NULL,
     phone character varying(32) DEFAULT ''::character varying NOT NULL,
     email character varying(160) DEFAULT ''::character varying NOT NULL,
-    password character varying(255) NOT NULL,
+    password character varying(255),
     nickname character varying(100) DEFAULT ''::character varying NOT NULL,
     real_name character varying(100) DEFAULT ''::character varying NOT NULL,
     gender smallint DEFAULT 0 NOT NULL,
@@ -923,13 +901,15 @@ CREATE TABLE shared.tenant_member (
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     avatar_attachment_id bigint,
+    local_login_enabled boolean NOT NULL DEFAULT true,
     CONSTRAINT tenant_member_pkey PRIMARY KEY (id),
     CONSTRAINT chk_tenant_member_user_id_format CHECK (user_id ~ '^[a-z0-9]{10}$' AND user_id ~ '[a-z]' AND user_id ~ '[0-9]'),
     CONSTRAINT chk_tenant_member_balance_nonnegative CHECK (balance >= 0),
     CONSTRAINT chk_tenant_member_points_nonnegative CHECK (points >= 0),
     CONSTRAINT chk_tenant_member_gender CHECK (gender IN (0, 1, 2)),
     CONSTRAINT chk_tenant_member_status CHECK (status IN (1, 2)),
-    CONSTRAINT chk_tenant_member_avatar CHECK (avatar_attachment_id IS NULL OR avatar_attachment_id >= 0)
+    CONSTRAINT chk_tenant_member_avatar CHECK (avatar_attachment_id IS NULL OR avatar_attachment_id >= 0),
+    CONSTRAINT chk_tenant_member_local_credential CHECK(NOT local_login_enabled OR (password IS NOT NULL AND length(password)>0))
 );
 -- shared.tenant_member_level
 CREATE TABLE shared.tenant_member_level (
@@ -1382,9 +1362,6 @@ CREATE TABLE shared.job_definition (
     shard_count integer DEFAULT 1 NOT NULL,
     max_concurrency integer DEFAULT 1 NOT NULL,
     api_trigger_enabled boolean DEFAULT false NOT NULL,
-    api_token_id character varying(64) DEFAULT ''::character varying NOT NULL,
-    api_token_hash character varying(64) DEFAULT ''::character varying NOT NULL,
-    api_role_id bigint DEFAULT 0 NOT NULL CHECK (api_role_id >= 0),
     status character varying(16) DEFAULT 'disabled'::character varying NOT NULL,
     version bigint DEFAULT 1 NOT NULL,
     last_triggered_at timestamp with time zone,
@@ -1632,7 +1609,6 @@ CREATE INDEX idx_agent_diagnostic_sample_node_time ON shared.agent_diagnostic_sa
 CREATE INDEX idx_agent_diagnostic_sample_environment_time ON shared.agent_diagnostic_sample USING btree (tenant_id, runtime_environment_id, collected_at DESC);
 -- shared.job_definition indexes
 CREATE UNIQUE INDEX uk_job_definition_code ON shared.job_definition USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
-CREATE UNIQUE INDEX uk_job_definition_api_token ON shared.job_definition USING btree (tenant_id, api_token_id) WHERE (api_token_id <> '' AND deleted_at IS NULL);
 CREATE INDEX idx_job_definition_due ON shared.job_definition USING btree (tenant_id, status, next_trigger_at) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_job_definition_environment ON shared.job_definition USING btree (tenant_id, runtime_environment_id) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_job_definition_dept ON shared.job_definition USING btree (tenant_id, dept_id) WHERE (deleted_at IS NULL);
@@ -1798,9 +1774,6 @@ CREATE UNIQUE INDEX uk_config_release_key ON shared.config_release USING btree (
 CREATE UNIQUE INDEX uk_config_release_version ON shared.config_release USING btree (tenant_id, namespace_id, version);
 -- shared.config_release_message indexes
 CREATE INDEX idx_config_release_message_scope ON shared.config_release_message USING btree (tenant_id, app_id, environment_id, cluster_id, id);
--- shared.config_access_key indexes
-CREATE INDEX idx_config_access_key_app ON shared.config_access_key USING btree (tenant_id, app_id, environment_id);
-CREATE UNIQUE INDEX uk_config_access_key_id ON shared.config_access_key USING btree (tenant_id, key_id) WHERE (deleted_at IS NULL);
 -- shared.config_instance indexes
 CREATE INDEX idx_config_instance_seen ON shared.config_instance USING btree (tenant_id, last_seen_at DESC);
 CREATE UNIQUE INDEX uk_config_instance_client ON shared.config_instance USING btree (tenant_id, app_id, environment_id, cluster_name, data_center, namespace_name, key_id, client_ip);
@@ -1998,9 +1971,6 @@ ALTER TABLE shared.config_release FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.config_release_message ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_config_release_message ON shared.config_release_message USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.config_release_message FORCE ROW LEVEL SECURITY;
-ALTER TABLE shared.config_access_key ENABLE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation_config_access_key ON shared.config_access_key USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
-ALTER TABLE shared.config_access_key FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.config_instance ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_config_instance ON shared.config_instance USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.config_instance FORCE ROW LEVEL SECURITY;
@@ -2090,7 +2060,6 @@ COMMENT ON TABLE shared.agent_certificate_authority IS '运行环境 mTLS CA；�
 COMMENT ON TABLE shared.agent_node_certificate IS '由环境 CA 签发的 Agent 节点证书';
 COMMENT ON TABLE shared.agent_diagnostic_sample IS 'Agent 性能与运行诊断时序样本';
 COMMENT ON TABLE shared.job_definition IS '任务定义；调度类型与触发来源分离';
-COMMENT ON COLUMN shared.job_definition.api_token_hash IS 'API 触发 Bearer token 的 SHA-256 哈希，不保存明文凭证';
 COMMENT ON TABLE shared.job_dependency IS '任务父子依赖边';
 COMMENT ON TABLE shared.job_execution IS '任务执行实例';
 COMMENT ON TABLE shared.job_execution_shard IS '任务执行分片';
@@ -2136,8 +2105,6 @@ COMMENT ON COLUMN shared.admin_role.is_builtin IS '是否系统内置角色';
 COMMENT ON COLUMN shared.admin_role.data_scope IS '数据范围(1全部 2本部门 3部门及下级 4仅本人)';
 COMMENT ON COLUMN shared.admin_role.field_permissions IS '字段权限码数组';
 COMMENT ON COLUMN shared.admin_role.api_permissions IS '显式开放 API 许可；不含后台菜单权限，不支持通配';
-COMMENT ON COLUMN shared.config_access_key.api_role_id IS '同租户权限引用；角色失效或失联拒绝调用；0 仅用于迁移前旧凭证兼容';
-COMMENT ON COLUMN shared.job_definition.api_role_id IS '同租户 API 权限角色引用；失效或失联拒绝调用；0 仅用于迁移前旧凭证兼容';
 COMMENT ON COLUMN shared.admin_role.valid_from IS '角色生效时间';
 COMMENT ON COLUMN shared.admin_role.valid_until IS '角色失效时间';
 COMMENT ON TABLE shared.admin_role_menu IS '角色菜单关联表';
@@ -2198,7 +2165,6 @@ COMMENT ON COLUMN shared.config_release.release_type IS '发布类型: normal/gr
 COMMENT ON COLUMN shared.config_release.source_draft_version IS '创建发布时的草稿版本，用于避免回滚覆盖后续编辑';
 COMMENT ON COLUMN shared.config_release.status IS '状态: pending/published/rejected/stopped';
 COMMENT ON TABLE shared.config_release_message IS '客户端长轮询发布通知消息';
-COMMENT ON TABLE shared.config_access_key IS '租户应用客户端接入密钥';
 COMMENT ON TABLE shared.config_instance IS '配置客户端实例与版本上报';
 COMMENT ON COLUMN shared.config_instance.data_center IS '客户端请求的数据中心标识';
 COMMENT ON TABLE shared.sys_cron IS '定时任务表';
@@ -2315,7 +2281,7 @@ VALUES
   (1300, 'default', 0, 1, '0/', 'ConfigCenter', '配置中心', '/config-center', '', 'lucide:radio-tower', 1, '', '/config-center/config', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1301, 'default', 1300, 2, '0/1300/', 'ConfigCenterConfig', '配置管理', '/config-center/config', '#/views/config-center/config/index.vue', 'lucide:sliders-horizontal', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1302, 'default', 1300, 2, '0/1300/', 'ConfigCenterRelease', '发布管理', '/config-center/releases', '#/views/config-center/releases/index.vue', 'lucide:history', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1303, 'default', 1300, 2, '0/1300/', 'ConfigCenterAccess', '接入管理', '/config-center/access', '#/views/config-center/access/index.vue', 'lucide:key-round', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1303, 'default', 1300, 2, '0/1300/', 'ConfigCenterInstances', '客户端实例', '/config-center/instances', '#/views/config-center/instances/index.vue', 'lucide:key-round', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1400, 'default', 0, 1, '0/', 'JobCenter', '任务中心', '/task-center', '', 'lucide:workflow', 1, '', '/task-center/overview', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1401, 'default', 1400, 2, '0/1400/', 'JobCenterOverview', '任务概览', '/task-center/overview', '#/views/task-center/overview/index.vue', 'lucide:gauge', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1402, 'default', 1400, 2, '0/1400/', 'JobCenterJobs', '任务管理', '/task-center/jobs', '#/views/task-center/jobs/index.vue', 'lucide:list-checks', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2426,8 +2392,6 @@ VALUES
   (13112, 'default', 1302, 3, '0/1300/1302/', 'ConfigCenterReleaseReview', '审批发布', '', '', '', 3, 'config-center:release:review', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (13113, 'default', 1302, 3, '0/1300/1302/', 'ConfigCenterReleaseRollback', '回滚配置', '', '', '', 3, 'config-center:release:rollback', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (13114, 'default', 1302, 3, '0/1300/1302/', 'ConfigCenterGrayRelease', '管理灰度发布', '', '', '', 3, 'config-center:release:gray', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (13120, 'default', 1303, 3, '0/1300/1303/', 'ConfigCenterAccessList', '查看接入密钥', '', '', '', 3, 'config-center:access:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (13121, 'default', 1303, 3, '0/1300/1303/', 'ConfigCenterAccessManage', '管理接入密钥', '', '', '', 3, 'config-center:access:manage', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (13122, 'default', 1303, 3, '0/1300/1303/', 'ConfigCenterInstanceList', '查看客户端实例', '', '', '', 3, 'config-center:instance:list', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2080, 'default', 208, 3, '0/200/208/', 'AttachmentList', '查看文件', '', '', '', 3, 'system:attachment:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2081, 'default', 208, 3, '0/200/208/', 'AttachmentUpload', '上传文件', '', '', '', 3, 'system:attachment:upload', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2524,7 +2488,6 @@ VALUES
   (14023, 'default', 1402, 3, '0/1400/1402/', 'JobCenterJobDelete', '删除任务', '', '', '', 3, 'job-center:job:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (14024, 'default', 1402, 3, '0/1400/1402/', 'JobCenterJobStatus', '启停任务', '', '', '', 3, 'job-center:job:status', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (14025, 'default', 1402, 3, '0/1400/1402/', 'JobCenterJobTrigger', '触发任务', '', '', '', 3, 'job-center:job:trigger', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (14026, 'default', 1402, 3, '0/1400/1402/', 'JobCenterJobCredential', '管理 API 触发凭证', '', '', '', 3, 'job-center:job:credential', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (14027, 'default', 1402, 3, '0/1400/1402/', 'JobCenterJobScript', '管理脚本任务', '', '', '', 3, 'job-center:job:script', '', FALSE, FALSE, 1, 7, '允许在可信运行环境的 Task Agent 中运行命令与脚本，属于高风险权限', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (14030, 'default', 1403, 3, '0/1400/1403/', 'JobCenterConfigurationList', '查看 Task Agent 配置', '', '', '', 3, 'job-center:configuration:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (14031, 'default', 1403, 3, '0/1400/1403/', 'JobCenterConfigurationManage', '管理 Task Agent 配置', '', '', '', 3, 'job-center:configuration:manage', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2603,22 +2566,22 @@ VALUES
   (1, 'default', '超级管理员', 'superadmin', TRUE, 1, '["*"]', NULL, NULL, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2, 'default', '管理员', 'admin', TRUE, 1, '["system:user.email:editable"]', NULL, NULL, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3, 'default', '普通用户', 'user', FALSE, 4, '[]', NULL, NULL, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
-COMMENT ON COLUMN shared.admin_user_role.delete_batch_id IS '当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑';
+COMMENT ON COLUMN shared.admin_user_role.delete_batch_id IS '当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示活动记录或独立解绑';
 COMMENT ON COLUMN shared.admin_user_role.deleted_at IS '软删除时间；NULL 表示有效关联';
 COMMENT ON COLUMN shared.admin_user_role.deleted_by IS '执行删除的后台用户 ID';
-COMMENT ON COLUMN shared.admin_user_data_scope.delete_batch_id IS '当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑';
+COMMENT ON COLUMN shared.admin_user_data_scope.delete_batch_id IS '当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示活动记录或独立解绑';
 COMMENT ON COLUMN shared.admin_user_data_scope.deleted_at IS '软删除时间；NULL 表示有效关联';
 COMMENT ON COLUMN shared.admin_user_data_scope.deleted_by IS '执行删除的后台用户 ID';
-COMMENT ON COLUMN shared.admin_role_menu.delete_batch_id IS '当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑';
+COMMENT ON COLUMN shared.admin_role_menu.delete_batch_id IS '当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示活动记录或独立解绑';
 COMMENT ON COLUMN shared.admin_role_menu.deleted_at IS '软删除时间；NULL 表示有效关联';
 COMMENT ON COLUMN shared.admin_role_menu.deleted_by IS '执行删除的后台用户 ID';
-COMMENT ON COLUMN shared.admin_role_dept.delete_batch_id IS '当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑';
+COMMENT ON COLUMN shared.admin_role_dept.delete_batch_id IS '当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示活动记录或独立解绑';
 COMMENT ON COLUMN shared.admin_role_dept.deleted_at IS '软删除时间；NULL 表示有效关联';
 COMMENT ON COLUMN shared.admin_role_dept.deleted_by IS '执行删除的后台用户 ID';
-COMMENT ON COLUMN shared.admin_user.delete_batch_id IS '当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑';
-COMMENT ON COLUMN shared.admin_role.delete_batch_id IS '当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑';
-COMMENT ON COLUMN shared.admin_menu.delete_batch_id IS '当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑';
-COMMENT ON COLUMN shared.admin_dept.delete_batch_id IS '当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑';
+COMMENT ON COLUMN shared.admin_user.delete_batch_id IS '当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示活动记录或独立解绑';
+COMMENT ON COLUMN shared.admin_role.delete_batch_id IS '当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示活动记录或独立解绑';
+COMMENT ON COLUMN shared.admin_menu.delete_batch_id IS '当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示活动记录或独立解绑';
+COMMENT ON COLUMN shared.admin_dept.delete_batch_id IS '当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示活动记录或独立解绑';
 
 -- seed: shared.admin_role_menu
 INSERT INTO shared.admin_role_menu (id, tenant_id, role_id, menu_id, created_at)
@@ -2813,8 +2776,6 @@ VALUES
   (16022, 'default', 1, 13112, NOW()),
   (16023, 'default', 1, 13113, NOW()),
   (16024, 'default', 1, 13114, NOW()),
-  (16030, 'default', 1, 13120, NOW()),
-  (16031, 'default', 1, 13121, NOW()),
   (16032, 'default', 1, 13122, NOW()),
   (17000, 'default', 1, 1400, NOW()),
   (17001, 'default', 1, 1401, NOW()),
@@ -2829,7 +2790,6 @@ VALUES
   (17023, 'default', 1, 14023, NOW()),
   (17024, 'default', 1, 14024, NOW()),
   (17025, 'default', 1, 14025, NOW()),
-  (17026, 'default', 1, 14026, NOW()),
   (17027, 'default', 1, 14027, NOW()),
   (17030, 'default', 1, 14030, NOW()),
   (17031, 'default', 1, 14031, NOW()),
@@ -2945,7 +2905,6 @@ WITH resources(prefix, seed_code, label, base_id) AS (
   ('cms:doc','cms:doc:list','文档',823514137649860),
   ('cms:doc-category','cms:doc:list','文档分类',823103640653210),
   ('cms:page','cms:page:list','页面',823035880180980),
-  ('config-center:access','config-center:access:list','配置接入密钥',823919809078240),
   ('config-center:app','config-center:app:list','配置应用',823059313252810),
   ('config-center:cluster','config-center:app:list','配置集群',823009808498730),
   ('config-center:environment','config-center:app:list','配置环境',823085232218700),
@@ -3287,13 +3246,8 @@ COMMENT ON COLUMN shared.admin_identity_ticket.payload IS 'SAML 已验证身份�
 
 
 -- BEGIN MEMBER AUTHENTICATION
--- Member authentication: explicit additive migration for one reviewed tenant schema.
-ALTER TABLE shared.tenant_member ADD COLUMN IF NOT EXISTS local_login_enabled boolean NOT NULL DEFAULT true;
-ALTER TABLE shared.tenant_member ALTER COLUMN password DROP NOT NULL;
+-- Member authentication: current tenant schema.
 COMMENT ON COLUMN shared.tenant_member.local_login_enabled IS '仅允许已设置本地密码的会员通过密码登录；第三方与短信新会员默认关闭';
-DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conname='chk_tenant_member_local_credential' AND conrelid='shared.tenant_member'::regclass) THEN
-ALTER TABLE shared.tenant_member ADD CONSTRAINT chk_tenant_member_local_credential CHECK(NOT local_login_enabled OR (password IS NOT NULL AND length(password)>0));
-END IF; END $$;
 
 CREATE TABLE shared.tenant_member_oauth_provider (
 id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL,
@@ -3785,7 +3739,7 @@ INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at) SEL
 -- END NOTIFICATION CENTER
 
 -- BEGIN FLOW CENTER
--- Additive migration, run explicitly per reviewed schema. No startup DDL.
+-- Current tenant schema initialization. No startup DDL.
 CREATE TABLE shared.flow_definition (
     id bigint PRIMARY KEY,
     tenant_id varchar(32) NOT NULL,
@@ -3809,7 +3763,7 @@ COMMENT ON COLUMN shared.flow_definition.created_by IS '同租户身份或历史
 COMMENT ON COLUMN shared.flow_definition.updated_by IS '同租户身份或历史快照引用；配置写入时校验，历史允许原对象失联';
 ALTER TABLE shared.flow_definition ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.flow_definition FORCE ROW LEVEL SECURITY;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='shared' AND policyname='tenant_isolation_flow_definition') THEN CREATE POLICY tenant_isolation_flow_definition ON shared.flow_definition USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true)); END IF; END $$;
+CREATE POLICY tenant_isolation_flow_definition ON shared.flow_definition USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true));
 GRANT SELECT,INSERT,UPDATE,DELETE ON shared.flow_definition TO vogo_app;
 CREATE TABLE shared.flow_version (
     id bigint PRIMARY KEY,
@@ -3828,7 +3782,7 @@ COMMENT ON COLUMN shared.flow_version.definition_id IS '同租户强关系，写
 COMMENT ON COLUMN shared.flow_version.created_by IS '同租户身份或历史快照引用；配置写入时校验，历史允许原对象失联';
 ALTER TABLE shared.flow_version ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.flow_version FORCE ROW LEVEL SECURITY;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='shared' AND policyname='tenant_isolation_flow_version') THEN CREATE POLICY tenant_isolation_flow_version ON shared.flow_version USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true)); END IF; END $$;
+CREATE POLICY tenant_isolation_flow_version ON shared.flow_version USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true));
 GRANT SELECT,INSERT,UPDATE,DELETE ON shared.flow_version TO vogo_app;
 CREATE TABLE shared.flow_definition_role (
     id bigint PRIMARY KEY,
@@ -3842,7 +3796,7 @@ COMMENT ON COLUMN shared.flow_definition_role.definition_id IS '同租户强关�
 COMMENT ON COLUMN shared.flow_definition_role.role_id IS '同租户身份或历史快照引用；配置写入时校验，历史允许原对象失联';
 ALTER TABLE shared.flow_definition_role ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.flow_definition_role FORCE ROW LEVEL SECURITY;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='shared' AND policyname='tenant_isolation_flow_definition_role') THEN CREATE POLICY tenant_isolation_flow_definition_role ON shared.flow_definition_role USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true)); END IF; END $$;
+CREATE POLICY tenant_isolation_flow_definition_role ON shared.flow_definition_role USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true));
 GRANT SELECT,INSERT,UPDATE,DELETE ON shared.flow_definition_role TO vogo_app;
 CREATE TABLE shared.flow_instance (
     id bigint PRIMARY KEY,
@@ -3880,7 +3834,7 @@ COMMENT ON COLUMN shared.flow_instance.initiator_id IS '同租户身份或历史
 COMMENT ON COLUMN shared.flow_instance.dept_id IS '同租户身份或历史快照引用；配置写入时校验，历史允许原对象失联';
 ALTER TABLE shared.flow_instance ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.flow_instance FORCE ROW LEVEL SECURITY;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='shared' AND policyname='tenant_isolation_flow_instance') THEN CREATE POLICY tenant_isolation_flow_instance ON shared.flow_instance USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true)); END IF; END $$;
+CREATE POLICY tenant_isolation_flow_instance ON shared.flow_instance USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true));
 GRANT SELECT,INSERT,UPDATE,DELETE ON shared.flow_instance TO vogo_app;
 CREATE TABLE shared.flow_task (
     id bigint PRIMARY KEY,
@@ -3906,7 +3860,7 @@ COMMENT ON COLUMN shared.flow_task.assignee_id IS '同租户身份或历史快�
 COMMENT ON COLUMN shared.flow_task.original_user_id IS '同租户身份或历史快照引用；配置写入时校验，历史允许原对象失联';
 ALTER TABLE shared.flow_task ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.flow_task FORCE ROW LEVEL SECURITY;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='shared' AND policyname='tenant_isolation_flow_task') THEN CREATE POLICY tenant_isolation_flow_task ON shared.flow_task USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true)); END IF; END $$;
+CREATE POLICY tenant_isolation_flow_task ON shared.flow_task USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true));
 GRANT SELECT,INSERT,UPDATE,DELETE ON shared.flow_task TO vogo_app;
 CREATE TABLE shared.flow_event (
     id bigint PRIMARY KEY,
@@ -3928,7 +3882,7 @@ COMMENT ON COLUMN shared.flow_event.task_id IS '同租户身份或历史快照�
 COMMENT ON COLUMN shared.flow_event.actor_id IS '同租户身份或历史快照引用；配置写入时校验，历史允许原对象失联';
 ALTER TABLE shared.flow_event ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.flow_event FORCE ROW LEVEL SECURITY;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='shared' AND policyname='tenant_isolation_flow_event') THEN CREATE POLICY tenant_isolation_flow_event ON shared.flow_event USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true)); END IF; END $$;
+CREATE POLICY tenant_isolation_flow_event ON shared.flow_event USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true));
 GRANT SELECT,INSERT,UPDATE,DELETE ON shared.flow_event TO vogo_app;
 CREATE TABLE shared.flow_delegation (
     id bigint PRIMARY KEY,
@@ -3949,7 +3903,7 @@ COMMENT ON COLUMN shared.flow_delegation.user_id IS '同租户身份或历史快
 COMMENT ON COLUMN shared.flow_delegation.delegate_id IS '同租户身份或历史快照引用；配置写入时校验，历史允许原对象失联';
 ALTER TABLE shared.flow_delegation ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.flow_delegation FORCE ROW LEVEL SECURITY;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='shared' AND policyname='tenant_isolation_flow_delegation') THEN CREATE POLICY tenant_isolation_flow_delegation ON shared.flow_delegation USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true)); END IF; END $$;
+CREATE POLICY tenant_isolation_flow_delegation ON shared.flow_delegation USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true));
 GRANT SELECT,INSERT,UPDATE,DELETE ON shared.flow_delegation TO vogo_app;
 CREATE TABLE shared.flow_runtime (
     id bigint PRIMARY KEY,
@@ -3969,7 +3923,7 @@ COMMENT ON TABLE shared.flow_runtime IS '流程中心；关系及保留规则见
 COMMENT ON COLUMN shared.flow_runtime.updated_by IS '同租户身份或历史快照引用；配置写入时校验，历史允许原对象失联';
 ALTER TABLE shared.flow_runtime ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.flow_runtime FORCE ROW LEVEL SECURITY;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='shared' AND policyname='tenant_isolation_flow_runtime') THEN CREATE POLICY tenant_isolation_flow_runtime ON shared.flow_runtime USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true)); END IF; END $$;
+CREATE POLICY tenant_isolation_flow_runtime ON shared.flow_runtime USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true));
 GRANT SELECT,INSERT,UPDATE,DELETE ON shared.flow_runtime TO vogo_app;
 CREATE INDEX IF NOT EXISTS flow_definition_list_idx ON shared.flow_definition(tenant_id,updated_at DESC,id DESC);
 CREATE INDEX IF NOT EXISTS flow_instance_list_idx ON shared.flow_instance(tenant_id,created_at DESC,id DESC);

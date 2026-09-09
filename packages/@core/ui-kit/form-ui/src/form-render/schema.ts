@@ -1,11 +1,9 @@
 import type {
   BaseFormComponentType,
-  FormActions,
   FormCommonConfig,
   FormDependenciesResolveContext,
   FormFieldProps,
   FormItemDependencies,
-  FormItemDependenciesLegacy,
   FormSchema,
   FormSchemaContext,
   MaybeComponentProps,
@@ -112,15 +110,6 @@ function wrapRenderComponentContent(
   return () => render(baseContext);
 }
 
-function wrapDependencyFn<T>(handler: T, baseContext: FormSchemaContext): T {
-  if (!isFunction(handler)) {
-    return handler;
-  }
-
-  return ((values: Partial<Record<string, any>>, actions: FormActions, controller: any) =>
-    handler(values, actions, controller, createSchemaContext(baseContext, values))) as T;
-}
-
 function scopeDependencies(
   dependencies: FormItemDependencies | undefined,
   baseContext: FormSchemaContext,
@@ -136,58 +125,23 @@ function scopeDependencies(
 
   const triggerFields =
     dependencies.triggerFields?.map((fieldName) => scopeRowFieldName(rowPath, fieldName)) ?? [];
-  if (isFunction(dependencies.resolve)) {
-    const resolve = dependencies.resolve;
-    return {
-      resolve(context: FormDependenciesResolveContext) {
-        return resolve({
-          ...context,
-          schema: createSchemaContext(baseContext, context.values as Partial<Record<string, any>>),
-        });
-      },
-      triggerFields,
-    };
-  }
-
-  const legacyDependencies = dependencies as FormItemDependenciesLegacy;
-
   return {
-    ...legacyDependencies,
-    componentProps: wrapDependencyFn(legacyDependencies.componentProps, baseContext),
-    disabled: wrapDependencyFn(legacyDependencies.disabled, baseContext),
-    if: wrapDependencyFn(legacyDependencies.if, baseContext),
-    required: wrapDependencyFn(legacyDependencies.required, baseContext),
-    rules: wrapDependencyFn(legacyDependencies.rules, baseContext),
-    show: wrapDependencyFn(legacyDependencies.show, baseContext),
-    trigger: wrapDependencyFn(legacyDependencies.trigger, baseContext),
+    resolve(context: FormDependenciesResolveContext) {
+      return dependencies.resolve({
+        ...context,
+        schema: createSchemaContext(baseContext, context.values as Partial<Record<string, any>>),
+      });
+    },
     triggerFields,
   };
 }
 
 function createArrayComponentProps(schema: AnyFormSchema, options: CreateFormFieldSchemaOptions) {
-  const componentProps = schema.componentProps;
-  const arrayProps = 'arrayProps' in schema ? schema.arrayProps : undefined;
-  const children = getFormArraySchemaChildren(schema);
-  const commonConfig = options.commonConfig;
-  const globalCommonConfig = options.globalCommonConfig;
-  const schemaProps = children.length > 0 ? { schema: children } : {};
-
-  if (isFunction(componentProps)) {
-    return () => ({
-      ...arrayProps,
-      ...componentProps({ fieldName: schema.fieldName }),
-      commonConfig,
-      globalCommonConfig,
-      ...schemaProps,
-    });
-  }
-
   return {
-    ...arrayProps,
-    ...componentProps,
-    commonConfig,
-    globalCommonConfig,
-    ...schemaProps,
+    ...('arrayProps' in schema ? schema.arrayProps : undefined),
+    commonConfig: options.commonConfig,
+    globalCommonConfig: options.globalCommonConfig,
+    schema: getFormArraySchemaChildren(schema),
   };
 }
 
@@ -206,7 +160,7 @@ function createArrayFieldSchema(schema: AnyFormSchema, options: CreateFormFieldS
 
 interface FormArraySchemaLike {
   children?: unknown;
-  componentProps?: unknown;
+  fieldName?: string;
 }
 
 interface UpdatableFormSchemaLike extends FormArraySchemaLike {
@@ -224,19 +178,6 @@ function setSchemaChildren<TSchema extends UpdatableFormSchemaLike>(
     } as TSchema;
   }
 
-  if (
-    !isFunction(schema.componentProps) &&
-    schema.componentProps &&
-    Array.isArray((schema.componentProps as Record<string, any>).schema)
-  ) {
-    return {
-      ...schema,
-      componentProps: {
-        ...(schema.componentProps as Record<string, any>),
-        schema: children,
-      },
-    } as TSchema;
-  }
   return schema;
 }
 
@@ -247,24 +188,11 @@ export function getFormArraySchemaChildren<TSchema = FormSchema>(
     return schema.children as TSchema[];
   }
 
-  const componentProps = schema.componentProps;
-  if (
-    !isFunction(componentProps) &&
-    componentProps &&
-    Array.isArray((componentProps as Record<string, any>).schema)
-  ) {
-    return (componentProps as Record<string, any>).schema as TSchema[];
-  }
-
   return [];
 }
 
 export function isFormArraySchema(schema: Partial<AnyFormSchema>) {
-  return (
-    ('type' in schema && schema.type === 'array') ||
-    schema.component === 'VbenFormFieldArray' ||
-    getFormArraySchemaChildren(schema).length > 0
-  );
+  return 'type' in schema && schema.type === 'array';
 }
 
 export function resolveArrayChildFieldName(rowPath: string, fieldName: string) {

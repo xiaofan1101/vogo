@@ -2,7 +2,7 @@
 import type { ZodType } from 'zod';
 
 import type {
-  FormActions,
+  FormContextApi,
   FormFieldProps,
   FormRuleContext,
   FormRuntimeField,
@@ -83,7 +83,7 @@ const shouldApplyInvalidStyle = computed(() => {
 });
 const collapseOpen = ref(!defaultCollapsed);
 
-function getFormApi(): FormActions {
+function getFormApi(): FormContextApi {
   if (!formApi) {
     throw new Error('Form api is required in <FormField />');
   }

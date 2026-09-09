@@ -40,37 +40,6 @@
     "updatedAt": "Updated at",
     "value": "Value"
   },
-  "access": {
-    "allNamespaces": "All namespaces",
-    "applicationEnvironment": "Application and environment",
-    "clientInstances": "Client instances",
-    "copyToken": "Copy token",
-    "createAccessToken": "Create access token",
-    "createToken": "Create token",
-    "deleteConfirm": "Clients using “{name}” will immediately lose access to configuration after deletion.",
-    "deleteToken": "Delete token",
-    "expiresAt": "Expiration",
-    "expiresAtPlaceholder": "Leave blank for no expiration",
-    "instanceTotal": "{total} instances",
-    "lastHeartbeat": "Last heartbeat",
-    "lastUsedAt": "Last used",
-    "namespaceScope": "Namespace scope",
-    "namespaceScopePlaceholder": "Leave blank for all namespaces",
-    "neverExpires": "Never expires",
-    "neverUsed": "Never used",
-    "savedToken": "I have saved it",
-    "searchPlaceholder": "IP, Key ID, or namespace",
-    "selectApplicationEnvironment": "Select an application and environment first",
-    "tokenCopied": "Token copied",
-    "tokenCreated": "Access token created",
-    "tokenDeleted": "Token deleted",
-    "tokenDisabled": "Token disabled",
-    "tokenEnabled": "Token enabled",
-    "tokenName": "Token name",
-    "tokenNamePlaceholder": "For example, production-api",
-    "tokenOnce": "This token is shown only once and cannot be viewed again after closing.",
-    "tokens": "Access tokens"
-  },
   "config": {
     "addFirstConfig": "Add the first configuration",
     "allConfigs": "All configurations ({total})",
@@ -243,5 +212,10 @@
       "rollback": "Rollback"
     },
     "version": "Version"
+  },
+  "instances": {
+    "instanceTotal": "{total} instances",
+    "lastHeartbeat": "Last heartbeat",
+    "searchPlaceholder": "IP, Key ID, or namespace"
   }
 }

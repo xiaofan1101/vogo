@@ -1,7 +1,6 @@
 import type {
   BaseFormComponentType,
   ExtendedFormApi,
-  FormActions,
   FormContextApi,
   FormFieldOptions,
   FormItemDependencies,
@@ -31,36 +30,31 @@ interface AccountSubmitValues {
 }
 
 describe('form public types', () => {
-  it('keeps the compatibility alias and stable method signatures', () => {
-    expectTypeOf<FormActions>().toEqualTypeOf<FormContextApi>();
-    expectTypeOf<FormActions['setFieldValue']>().parameter(0).toMatchTypeOf<string>();
-    expectTypeOf<FormActions['validate']>().returns.resolves.toEqualTypeOf<FormValidationResult>();
-    expectTypeOf<Parameters<FormActions['validate']>>().toEqualTypeOf<[]>();
-    expectTypeOf<Parameters<FormActions['validateField']>>().toEqualTypeOf<[fieldName: string]>();
+  it('exposes the current context method signatures', () => {
+    expectTypeOf<FormContextApi['setFieldValue']>().parameter(0).toMatchTypeOf<string>();
+    expectTypeOf<
+      FormContextApi['validate']
+    >().returns.resolves.toEqualTypeOf<FormValidationResult>();
+    expectTypeOf<Parameters<FormContextApi['validate']>>().toEqualTypeOf<[]>();
+    expectTypeOf<Parameters<FormContextApi['validateField']>>().toEqualTypeOf<
+      [fieldName: string]
+    >();
   });
 
-  it('accepts both new and deprecated rule registration options', () => {
+  it('accepts the rules registration option', () => {
     expectTypeOf<VbenFormAdapterOptions>().toMatchTypeOf<{
-      defineRules?: Record<string, unknown>;
       rules?: Record<string, unknown>;
     }>();
   });
 
-  it('supports resolve and legacy dependency contracts', () => {
+  it('types dependency resolution context', () => {
     const resolveDependencies: FormItemDependencies<AccountFormValues> = {
       resolve({ actions, controller, schema, values }) {
         expectTypeOf(values).toEqualTypeOf<Readonly<AccountFormValues>>();
-        expectTypeOf(actions).toEqualTypeOf<FormActions<AccountFormValues>>();
+        expectTypeOf(actions).toEqualTypeOf<FormContextApi<AccountFormValues>>();
         expectTypeOf(controller).toEqualTypeOf<ExtendedFormApi<AccountFormValues>>();
         expectTypeOf(schema.fieldName).toEqualTypeOf<string | undefined>();
         return { disabled: !values.email, rules: null };
-      },
-      triggerFields: ['email'],
-    };
-    const legacyDependencies: FormItemDependencies<AccountFormValues> = {
-      show(values) {
-        expectTypeOf(values).toEqualTypeOf<Partial<AccountFormValues>>();
-        return Boolean(values.email);
       },
       triggerFields: ['email'],
     };
@@ -70,7 +64,6 @@ describe('form public types', () => {
     };
 
     expectTypeOf(resolveDependencies).toMatchTypeOf<FormItemDependencies<AccountFormValues>>();
-    expectTypeOf(legacyDependencies).toMatchTypeOf<FormItemDependencies<AccountFormValues>>();
     expectTypeOf(fieldOptions).toMatchTypeOf<FormFieldOptions>();
   });
 

@@ -51,9 +51,3 @@ type RolePermissionDept struct {
 	Name       string `json:"name"`
 	Assignable bool   `json:"assignable"`
 }
-
-type APIRoleOption struct {
-	Id             int64
-	Name           string
-	APIPermissions []string
-}

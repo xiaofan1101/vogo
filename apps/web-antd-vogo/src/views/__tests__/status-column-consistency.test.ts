@@ -29,7 +29,6 @@ describe('status column consistency', () => {
       'views/cms/category/index.vue': 1,
       'views/cms/docs/index.vue': 1,
       'views/cms/page/index.vue': 1,
-      'views/config-center/access/index.vue': 1,
       'views/config-center/config/index.vue': 2,
       'views/member/group/index.vue': 1,
       'views/member/level/index.vue': 1,

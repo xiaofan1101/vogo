@@ -5,7 +5,7 @@ on:
   push:
     branches:
       - main
-      - "releases/*"
+      - 'releases/*'
 
 permissions:
   contents: read
@@ -47,7 +47,7 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_DB: vogo_ci
+          POSTGRES_DB: vogo_deleted_test_ci
           POSTGRES_PASSWORD: postgres
           POSTGRES_USER: postgres
         options: >-
@@ -76,8 +76,8 @@ jobs:
       - name: Test PostgreSQL integration
         working-directory: apps/server
         env:
-          VOGO_PG_INTEGRATION_DSN: postgres://postgres:postgres@127.0.0.1:5432/vogo_ci?sslmode=disable
-          VOGO_PG_INTEGRATION_RESET: "1"
+          VOGO_PG_INTEGRATION_DSN: postgres://postgres:postgres@127.0.0.1:5432/vogo_deleted_test_ci?sslmode=disable
+          VOGO_PG_INTEGRATION_RESET: '1'
         run: VOGO_RUN_DB_TESTS=1 go test -p=1 ./internal/integration ./internal/service ./internal/service/agentmanager ./internal/service/jobcenter ./internal/service/configcenter -count=1
 
       - name: Check field permission contract

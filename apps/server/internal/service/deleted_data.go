@@ -197,7 +197,7 @@ func (s *sDeletedData) List(ctx context.Context, input *model.DeletedDataListInp
 			}
 			item.RestoreBlockedReason = resource.restoreReason
 			if (resource.table == "sys_dict_data" || resource.table == "cms_block") && row["delete_parent_id"].Int64() <= 0 {
-				item.RestoreBlockedReason = "legacyParent"
+				item.RestoreBlockedReason = "missingParentSnapshot"
 			}
 			item.PurgeBlockedReason = resource.purgeReason
 			if resource.table == "sys_attachment" {
@@ -210,7 +210,7 @@ func (s *sDeletedData) List(ctx context.Context, input *model.DeletedDataListInp
 				}
 			}
 			if resource.batch && row["delete_batch_id"].Int64() <= 0 {
-				item.RestoreBlockedReason = "legacyRelations"
+				item.RestoreBlockedReason = "missingDeletionBatch"
 			}
 			for _, field := range resource.fields {
 				item.Values[field] = row[field].String()
@@ -617,7 +617,7 @@ func validateDeletedDataReferences(ctx context.Context, tx gdb.TX, table string,
 		m := tx.Model(relation.ChildTable).Unscoped().Where("tenant_id", bizctx.TenantID(ctx)).Where(relation.ChildColumn, value).Fields("id").Limit(1).LockUpdate()
 		if relation.TextReference {
 			// Deleted children with a snapshot are checked by the ID relation.
-			// Legacy rows still conservatively retain the original name.
+			// Incomplete snapshots cannot release the natural-key reference.
 			m = m.Where("deleted_at IS NULL OR delete_parent_id IS NULL")
 		}
 		if activeOnly && relation.ChildSoftDelete {

@@ -482,9 +482,9 @@ func TestPostgresSeedsProtectedRoleIdentities(t *testing.T) {
 	if superMenuCount == 0 {
 		t.Fatal("expected a non-empty platform superadmin menu baseline")
 	}
-	// New management modules require an explicit grant for ordinary roles. Keep
-	// the original admin baseline intact without automatically granting these.
-	const superOnlyMenus = "1800,1801,1802,1803,1900,1901,1902,2000,2001,2002,2003,2004,2005,2006,18010,18011,18012,18020,18021,18030,18031,19010,19011,19012,19020,19021,20010,20011,20020,20030,20031,20040,20041,20042,20050,20060,20061"
+	// New management modules require an explicit grant for ordinary roles. The admin baseline
+	// contains only its explicitly assigned current menus.
+	const superOnlyMenus = "1800,1801,1802,1803,1901,1902,1903,1904,2000,2001,2002,2003,2004,2005,2006,2200,2300,2301,18010,18011,18012,18020,18021,18030,18031,19010,19011,19012,19020,19021,19040,19041,20010,20011,20020,20030,20031,20040,20041,20042,20050,20060,20061,22001,22002,22003,22004,22005,22006,23010,23011,23012,23013,23014,23015,23016,23017,23018,23019"
 	var actualSuperOnlyMenus string
 	if err := db.QueryRow(`
 		SELECT COALESCE(string_agg(super.menu_id::text, ',' ORDER BY super.menu_id), '')

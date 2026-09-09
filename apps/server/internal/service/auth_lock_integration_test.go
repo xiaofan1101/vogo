@@ -74,7 +74,7 @@ func TestAdminLoginLockLifecyclePostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	maxAttempts := Config().RuntimeIntForTenant(ctx, tenantID, "security.login.maxFailedAttempts", "", 5)
+	maxAttempts := Config().RuntimeIntForTenant(ctx, tenantID, "security.login.maxFailedAttempts", 5)
 	if maxAttempts < 2 {
 		t.Fatalf("integration test requires security.login.maxFailedAttempts >= 2, got %d", maxAttempts)
 	}

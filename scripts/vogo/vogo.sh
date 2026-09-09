@@ -138,10 +138,6 @@ discover_agent_modules() {
     fi
   done < <(find "$REPO_ROOT/apps/agent" -mindepth 2 -maxdepth 4 -type f -name go.mod -print 2>/dev/null | sort)
 
-  # Compatibility for the original single-module layout during migration.
-  if [[ -f "$REPO_ROOT/apps/agent/go.mod" ]]; then
-    printf '%s\n' "$REPO_ROOT/apps/agent"
-  fi
 }
 
 agent_component_name() {

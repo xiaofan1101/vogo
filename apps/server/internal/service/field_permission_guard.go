@@ -12,7 +12,7 @@ import (
 )
 
 // PrepareFieldParams checks actual submitted changes and restores omitted,
-// restricted values before legacy full-record DTOs are bound. The record read
+// restricted values before full-record DTOs are bound. The record read
 // shares the request's tenant transaction; no values are returned to the client.
 func PrepareFieldParams(ctx context.Context, route fieldpolicy.Route, params map[string]any) (map[string]any, error) {
 	policy, _, ok := fieldpolicy.Current(ctx)

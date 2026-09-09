@@ -452,7 +452,7 @@ func cleanExpiredLogs(ctx context.Context) error {
 }
 
 func retentionCutoffTx(ctx context.Context, tx gdb.TX, tenantId, key string, fallbackDays int) time.Time {
-	days := Config().RuntimeIntForTenantTx(ctx, tx, tenantId, key, "", fallbackDays)
+	days := Config().RuntimeIntForTenantTx(ctx, tx, tenantId, key, fallbackDays)
 	if days <= 0 {
 		days = fallbackDays
 	}

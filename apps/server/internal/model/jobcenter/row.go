@@ -42,8 +42,6 @@ type JobDefinitionRow struct {
 	ShardCount           int
 	MaxConcurrency       int
 	ApiTriggerEnabled    bool
-	ApiTokenId           string
-	ApiTokenHash         string
 	Status               string
 	Version              int64
 }

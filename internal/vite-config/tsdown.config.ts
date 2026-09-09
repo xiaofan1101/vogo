@@ -10,8 +10,7 @@ const loadingAssets = ['default-loading-antd.html', 'default-loading.html'];
 export default defineConfig({
   clean: true,
   deps: {
-    neverBundle: ['@vben/node-utils'],
-    skipNodeModulesBundle: true,
+    neverBundle: true,
   },
   dts: {
     resolver: 'tsc',
@@ -28,10 +27,7 @@ export default defineConfig({
       await mkdir(outDir, { recursive: true });
 
       for (const file of loadingAssets) {
-        await cp(
-          join(rootDir, 'src/plugins/inject-app-loading', file),
-          join(outDir, file),
-        );
+        await cp(join(rootDir, 'src/plugins/inject-app-loading', file), join(outDir, file));
       }
     },
   },

@@ -78,15 +78,3 @@ type RoleScopePreviewRes struct {
 	ProposedDeptIds []string `json:"proposedDeptIds"`
 	SelfIncluded    bool     `json:"selfIncluded"`
 }
-
-type APIRoleOptionsReq struct {
-	g.Meta `path:"/api-role-options" method:"get" tags:"角色管理" summary:"接入凭证可绑定的本租户有效角色"`
-}
-type APIRoleOption struct {
-	Id             int64    `json:"id,string"`
-	Name           string   `json:"name"`
-	APIPermissions []string `json:"apiPermissions"`
-}
-type APIRoleOptionsRes struct {
-	Items []APIRoleOption `json:"items"`
-}

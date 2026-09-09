@@ -14,6 +14,7 @@ type AdminDept struct {
 	g.Meta           `orm:"table:admin_dept, do:true"`
 	Id               any         //
 	TenantId         any         //
+	IdentitySourceId any         // 组织同步来源；0 为手工部门，来源部门禁止手工修改组织归属
 	Pid              any         // 父级ID
 	Level            any         // 层级深度
 	TreePath         any         // 关系路径
@@ -30,6 +31,5 @@ type AdminDept struct {
 	CreatedAt        *gtime.Time //
 	UpdatedAt        *gtime.Time //
 	DeletedAt        *gtime.Time //
-	DeleteBatchId    any         // 当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑
-	IdentitySourceId any         // 组织同步来源；0 为手工部门，来源部门禁止手工修改组织归属
+	DeleteBatchId    any         // 当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示活动记录或独立解绑
 }

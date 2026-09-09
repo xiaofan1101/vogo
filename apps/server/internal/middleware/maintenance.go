@@ -18,7 +18,7 @@ func MaintenanceGuard(r *ghttp.Request) {
 		r.Middleware.Next()
 		return
 	}
-	enabled, err := service.Config().RuntimeBoolStrict(r.GetCtx(), "system.maintenance.enabled", "", false)
+	enabled, err := service.Config().RuntimeBoolStrict(r.GetCtx(), "system.maintenance.enabled", false)
 	if err != nil {
 		g.Log().Errorf(r.GetCtx(), "读取系统维护配置失败 key=system.maintenance.enabled error=%s", safelog.DiagnosticError(err))
 		r.SetError(gerror.NewCode(gcode.New(consts.CodeDbError, "", nil), "系统配置暂时不可用，请稍后重试"))
@@ -28,7 +28,7 @@ func MaintenanceGuard(r *ghttp.Request) {
 		r.Middleware.Next()
 		return
 	}
-	messageValue, err := service.Config().RuntimeStringStrict(r.GetCtx(), "system.maintenance.message", "", "系统维护中，请稍后再试")
+	messageValue, err := service.Config().RuntimeStringStrict(r.GetCtx(), "system.maintenance.message", "系统维护中，请稍后再试")
 	if err != nil {
 		g.Log().Errorf(r.GetCtx(), "读取系统维护配置失败 key=system.maintenance.message error=%s", safelog.DiagnosticError(err))
 		messageValue = "系统维护中，请稍后再试"

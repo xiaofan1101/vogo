@@ -1,6 +1,6 @@
 <script lang="ts" setup>
-import { computed, onMounted, reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 
 import { useAccess } from '@vben/access';
 import { IconifyIcon } from '@vben/icons';
@@ -44,6 +44,7 @@ import UserEdit from './edit.vue';
 
 defineOptions({ name: 'UserManagement' });
 const { hasAccessByCodes } = useAccess();
+const { ready: fieldsReady } = useFieldAccess('system:user');
 const deptOptions = ref<{ label: string; value: string }[]>([]);
 const postOptions = ref<{ label: string; value: string }[]>([]);
 const roleOptions = ref<{ label: string; value: string }[]>([]);
@@ -103,6 +104,7 @@ const extraFilterFields = computed<ListFilterField[]>(
 const datePickerPresets = computed(() => createDatePickerPresets());
 const userStore = useUserStore();
 const router = useRouter();
+const route = useRoute();
 const loading = ref(false);
 const dataSource = ref<UserApi.Item[]>([]);
 const editOpen = ref(false);
@@ -189,7 +191,10 @@ function handleDataViewChange() {
   void loadData();
 }
 
+let listRequest = 0;
 async function loadData() {
+  if (!fieldsReady.value) return;
+  const request = ++listRequest;
   loading.value = true;
   try {
     const data = await getUserListApi({
@@ -200,11 +205,12 @@ async function loadData() {
       status: searchForm.status,
       username: searchForm.username || undefined,
     });
+    if (request !== listRequest) return;
     searchableFields.value = data.searchableFields ?? [];
     dataSource.value = data.items;
     pagination.total = data.total;
   } finally {
-    loading.value = false;
+    if (request === listRequest) loading.value = false;
   }
 }
 
@@ -220,13 +226,24 @@ function handleSearch() {
   loadData();
 }
 
-function handleReset() {
+function resetSearchFilters() {
+  clearBatchSelection();
   resetListFilters(extraFilters);
   searchForm.username = '';
   searchForm.realName = '';
   searchForm.status = undefined;
   pagination.current = 1;
-  loadData();
+}
+
+async function handleReset() {
+  resetSearchFilters();
+  if (route.query.userId !== undefined) {
+    const query = { ...route.query };
+    delete query.userId;
+    await router.replace({ query });
+  } else {
+    await loadData();
+  }
 }
 
 function handleAdd() {
@@ -359,9 +376,20 @@ function handleSuccess() {
   loadData();
 }
 
-onMounted(() => {
-  loadData();
-});
+let loadedRouteAccount: null | string | undefined = null;
+function loadRouteAccount() {
+  // Apply the target after field permissions load so hidden-filter cleanup cannot remove it.
+  if (route.name !== 'UserManagement' || !fieldsReady.value) return;
+  const userId = typeof route.query.userId === 'string' ? route.query.userId : undefined;
+  if (loadedRouteAccount === userId) return;
+  loadedRouteAccount = userId;
+  resetSearchFilters();
+  if (userId) extraFilters['filter.id'] = userId;
+  editOpen.value = false;
+  void loadData();
+}
+watch(() => [route.name, route.query.userId, fieldsReady.value], loadRouteAccount);
+onMounted(loadRouteAccount);
 
 function flattenDepartments(
   items: DeptApi.Item[],
@@ -401,8 +429,6 @@ async function loadSearchOptions() {
   await Promise.allSettled(requests);
 }
 onMounted(loadSearchOptions);
-
-useFieldAccess('system:user');
 </script>
 
 <template>
@@ -499,6 +525,9 @@ useFieldAccess('system:user');
       </div>
     </template>
     <div class="px-5 pb-5">
+      <a-tag v-if="extraFilters['filter.id']" class="mb-3" color="blue">
+        {{ $t('listFilter.fields.id') }}: {{ extraFilters['filter.id'] }}
+      </a-tag>
       <a-table
         :scroll="{ x: 'max-content' }"
         :columns="columns"

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { RouterLink } from 'vue-router';
 
 import { useAccess } from '@vben/access';
 
@@ -17,6 +18,7 @@ const props = defineProps<{ deptId?: string; sourceId?: string }>();
 const t = (key: string) => $t(`identity.employees.${key}`);
 const { hasAccessByCodes } = useAccess();
 const canView = computed(() => hasAccessByCodes(['system:identity-source:list']));
+const canViewAccounts = computed(() => hasAccessByCodes(['system:user:list']));
 const busy = ref(false);
 const canManage = ref(false);
 const keyword = ref('');
@@ -39,7 +41,7 @@ async function load() {
       pending: pending.value,
     });
     if (seq !== request) return;
-    rows.value = data.items;
+    rows.value = data.items.map((item) => ({ ...item, userIds: [...new Set(item.userIds)] }));
     total.value = data.total;
     canManage.value = data.canManage;
   } finally {
@@ -61,7 +63,7 @@ const columns = computed(() => [
     title: t('employmentStatus'),
     width: 150,
   },
-  { key: 'account', dataIndex: 'account', title: t('account'), width: 150 },
+  { key: 'account', dataIndex: 'account', title: t('account'), width: 200 },
   { key: 'action', dataIndex: 'action', title: t('action'), width: 190, fixed: 'right' as const },
 ]);
 const primaryDept = ref('0');
@@ -183,7 +185,19 @@ async function saveAssociation() {
           {{ t(`states.${record.employmentStatus}`) }}
         </a-tag>
         <template v-else-if="column.key === 'account'">
-          {{ record.userIds.length ? t('opened') : t('notOpened') }}
+          <a-space wrap>
+            <span>{{ record.userIds.length ? t('opened') : t('notOpened') }}</span>
+            <template v-if="canViewAccounts">
+              <RouterLink
+                v-for="userId in record.userIds"
+                :key="userId"
+                class="text-primary"
+                :to="{ name: 'UserManagement', query: { userId, pageKey: '/system/user' } }"
+              >
+                {{ t('viewAccount') }}{{ record.userIds.length > 1 ? ` ${userId}` : '' }}
+              </RouterLink>
+            </template>
+          </a-space>
         </template>
         <a-space v-else-if="column.key === 'action' && canManage">
           <a-button type="link" size="small" @click="editPrimary(record)">

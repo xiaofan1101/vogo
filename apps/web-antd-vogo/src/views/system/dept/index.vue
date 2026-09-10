@@ -18,7 +18,6 @@ import { filterListTree } from '#/utils/list-filters';
 
 import DeptEdit from './edit.vue';
 import DirectoryEmployees from './employees.vue';
-import DepartmentMembers from './members.vue';
 
 defineOptions({ name: 'DeptManagement' });
 
@@ -247,14 +246,8 @@ useFieldAccess('system:dept');
             {{ selected.updatedAt }}
           </a-descriptions-item>
         </a-descriptions>
-        <a-tabs default-active-key="employees">
-          <a-tab-pane key="employees" :tab="$t('identity.employees.title')">
-            <DirectoryEmployees :dept-id="selected?.id" />
-          </a-tab-pane>
-          <a-tab-pane key="accounts" :tab="$t('identity.employees.backendAccounts')">
-            <DepartmentMembers :dept-id="selected?.id" />
-          </a-tab-pane>
-        </a-tabs>
+        <h4 class="mb-4 font-medium">{{ $t('identity.employees.title') }}</h4>
+        <DirectoryEmployees :dept-id="selected?.id" />
       </section>
       <DeptEdit
         v-model:open="editOpen"

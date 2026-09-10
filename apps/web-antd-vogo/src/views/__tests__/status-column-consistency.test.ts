@@ -69,7 +69,7 @@ describe('status column consistency', () => {
       'views/notification-center/sms-log.vue',
       'views/system/cron/log-drawer.vue',
       'views/system/dept/index.vue',
-      'views/system/dept/members.vue',
+      'views/system/dept/employees.vue',
       'views/system/export-task/index.vue',
       'views/system/login-log/index.vue',
       'views/system/migration/index.vue',

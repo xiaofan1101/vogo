@@ -83,7 +83,7 @@ describe('table batch operation consistency', () => {
       'views/monitor/server/index.vue',
       'views/notification-center/sms-log.vue',
       'views/system/dept/index.vue',
-      'views/system/dept/members.vue',
+      'views/system/dept/employees.vue',
       'views/system/export-task/index.vue',
       'views/system/migration/index.vue',
       'views/system/queue/index.vue',

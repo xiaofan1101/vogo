@@ -112,7 +112,6 @@
   "loginFailedHint": "授权可能已过期，或账号尚未准入。请重新登录或联系管理员。",
   "backToLogin": "返回登录",
   "loggingIn": "正在验证企业身份",
-  "noMemberPermission": "暂无后台用户查询权限",
   "departmentTree": "部门列表",
   "allAccounts": "全部后台用户",
   "synced": "同步",
@@ -155,7 +154,6 @@
   "syncSettings": "同步设置",
   "employees": {
     "title": "同步员工",
-    "backendAccounts": "后台账号",
     "search": "搜索姓名或来源用户名",
     "pendingOnly": "仅看待确认或未映射",
     "displayName": "姓名",
@@ -169,6 +167,7 @@
     "membershipState": "任职状态",
     "opened": "已开通",
     "notOpened": "未开通",
+    "viewAccount": "查看账号",
     "setPrimary": "确认主部门",
     "associate": "关联员工",
     "saved": "已保存",

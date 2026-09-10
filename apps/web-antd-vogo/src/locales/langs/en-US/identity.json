@@ -112,7 +112,6 @@
   "loginFailedHint": "Authorization may have expired or the account is not admitted. Try again or contact an administrator.",
   "backToLogin": "Back to login",
   "loggingIn": "Verifying enterprise identity",
-  "noMemberPermission": "You do not have permission to list admin users.",
   "departmentTree": "Departments",
   "allAccounts": "All admin users",
   "synced": "Synced",
@@ -155,7 +154,6 @@
   "syncSettings": "Sync settings",
   "employees": {
     "title": "Directory employees",
-    "backendAccounts": "Backend accounts",
     "search": "Search name or source username",
     "pendingOnly": "Needs confirmation or mapping",
     "displayName": "Name",
@@ -169,6 +167,7 @@
     "membershipState": "Membership status",
     "opened": "Provisioned",
     "notOpened": "Not provisioned",
+    "viewAccount": "View account",
     "setPrimary": "Set primary",
     "associate": "Associate",
     "saved": "Saved",

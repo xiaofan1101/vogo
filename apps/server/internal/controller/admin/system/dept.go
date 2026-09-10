@@ -4,6 +4,7 @@ import (
 	"context"
 
 	v1 "vogo/api/admin/system"
+	"vogo/internal/model"
 	"vogo/internal/service"
 )
 
@@ -36,4 +37,23 @@ func (c *cDept) Delete(ctx context.Context, req *v1.DeptDeleteReq) (res *v1.Dept
 func (c *cDept) SetStatus(ctx context.Context, req *v1.DeptStatusReq) (res *v1.DeptStatusRes, err error) {
 	err = service.Dept().SetStatus(ctx, req.Ids, req.Status)
 	return &v1.DeptStatusRes{}, err
+}
+
+func (c *cDept) Members(ctx context.Context, in *v1.DeptMembersReq) (*v1.DeptMembersRes, error) {
+	q := in.EmployeeQuery
+	items, total, canManage, err := service.Employee().List(ctx, model.EmployeeQuery{DeptId: q.DeptId, Unassigned: q.Unassigned, Pending: q.Pending, Page: q.Page, PageSize: q.PageSize, Keyword: q.Keyword, SourceId: q.SourceId, Status: q.Status})
+	if err != nil {
+		return nil, err
+	}
+	return identityDTO[v1.DeptMembersRes](struct {
+		Items     []model.EmployeeItem
+		Total     int
+		CanManage bool
+	}{items, total, canManage})
+}
+func (c *cDept) MemberPrimary(ctx context.Context, in *v1.DeptMemberPrimaryReq) (*v1.DeptMemberPrimaryRes, error) {
+	return &v1.DeptMemberPrimaryRes{}, service.Employee().SetPrimary(ctx, in.Id, in.Version, in.DeptId)
+}
+func (c *cDept) MemberAssociate(ctx context.Context, in *v1.DeptMemberAssociateReq) (*v1.DeptMemberAssociateRes, error) {
+	return &v1.DeptMemberAssociateRes{}, service.Employee().Associate(ctx, in.FromId, in.ToId, in.FromVersion, in.ToVersion)
 }

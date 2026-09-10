@@ -289,6 +289,11 @@ func (s *sDeletedData) mutate(ctx context.Context, input *model.DeletedDataMutat
 			if err != nil {
 				return err
 			}
+			if resource.table == "admin_user" {
+				if err := lockEmployeeDirectoryTx(ctx, tx); err != nil {
+					return err
+				}
+			}
 			fields := deletedDataMutationFields(resource)
 			rows, err := deletedDataQuery(ctx, tx, resource, scope).WhereIn("d.id", ids).
 				Fields(strings.Join(fields, ",")).Order("d.id ASC").LockUpdate().All()
@@ -373,6 +378,9 @@ func (s *sDeletedData) mutate(ctx context.Context, input *model.DeletedDataMutat
 						output.RelatedCount += int(n)
 					}
 					if resource.table == "admin_user" {
+						if err := purgeEmployeeAccountTx(ctx, tx, bizctx.TenantID(ctx), id); err != nil {
+							return err
+						}
 						if err := revokeUserIdentitiesTx(ctx, tx, bizctx.TenantID(ctx), id, true); err != nil {
 							return err
 						}
@@ -458,6 +466,11 @@ func deletedDataMutationFields(resource deletedDataResource) []string {
 }
 
 func prepareDeletedDataRestorationTx(ctx context.Context, tx gdb.TX, resource deletedDataResource, row gdb.Record) error {
+	if resource.table == "admin_user" {
+		if err := validateEmployeeAccountRestoreTx(ctx, tx, row["id"].Int64()); err != nil {
+			return err
+		}
+	}
 	if err := prepareDeletedBusinessRestorationTx(ctx, tx, resource, row); err != nil {
 		return err
 	}
@@ -591,7 +604,7 @@ func validateDeletedDataReferences(ctx context.Context, tx gdb.TX, table string,
 	}
 	for _, relation := range tenantOrphanRelations() {
 		// Identity tombstones deliberately outlive a hard-deleted account; the purge path nulls this binding.
-		if table == "admin_user" && relation.ChildTable == "admin_external_identity" && relation.ChildColumn == "user_id" {
+		if table == "admin_user" && (relation.ChildTable == "admin_external_identity" || relation.ChildTable == "admin_employee") && relation.ChildColumn == "user_id" {
 			continue
 		}
 		if table == "sys_attachment" && relation.ChildTable == "sys_attachment_delete_queue" {

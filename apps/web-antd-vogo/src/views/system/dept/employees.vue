@@ -6,18 +6,19 @@ import { useAccess } from '@vben/access';
 
 import { message } from 'ant-design-vue';
 
+import { type DeptApi, getDeptListApi } from '#/api/system/dept';
 import {
   associateEmployeeApi,
   type Employee,
   getEmployeesApi,
   setEmployeePrimaryApi,
-} from '#/api/system/identity-source';
+} from '#/api/system/employee';
 import { $t } from '#/locales';
-defineOptions({ name: 'DirectoryEmployees' });
-const props = defineProps<{ deptId?: string; sourceId?: string }>();
+defineOptions({ name: 'DepartmentEmployees' });
+const props = defineProps<{ deptId?: string; sourceId?: string; unassigned?: boolean }>();
 const t = (key: string) => $t(`identity.employees.${key}`);
 const { hasAccessByCodes } = useAccess();
-const canView = computed(() => hasAccessByCodes(['system:identity-source:list']));
+const canView = computed(() => hasAccessByCodes(['system:dept:members']));
 const canViewAccounts = computed(() => hasAccessByCodes(['system:user:list']));
 const busy = ref(false);
 const canManage = ref(false);
@@ -28,12 +29,18 @@ const page = ref(1);
 const total = ref(0);
 let request = 0;
 async function load() {
-  if (!canView.value) return;
+  if (!canView.value) {
+    rows.value = [];
+    total.value = 0;
+    canManage.value = false;
+    return;
+  }
   const seq = ++request;
   busy.value = true;
   try {
     const data = await getEmployeesApi({
       deptId: props.deptId,
+      unassigned: props.unassigned,
       sourceId: props.sourceId,
       page: page.value,
       pageSize: 20,
@@ -41,7 +48,7 @@ async function load() {
       pending: pending.value,
     });
     if (seq !== request) return;
-    rows.value = data.items.map((item) => ({ ...item, userIds: [...new Set(item.userIds)] }));
+    rows.value = data.items;
     total.value = data.total;
     canManage.value = data.canManage;
   } finally {
@@ -52,7 +59,9 @@ function search() {
   page.value = 1;
   void load();
 }
-watch(() => [props.deptId, props.sourceId], search, { immediate: true });
+watch(() => [props.deptId, props.sourceId, props.unassigned, canView.value], search, {
+  immediate: true,
+});
 const columns = computed(() => [
   { key: 'displayName', dataIndex: 'displayName', title: t('displayName'), width: 150 },
   { key: 'sourceName', dataIndex: 'sourceName', title: t('sourceName'), width: 150 },
@@ -70,7 +79,18 @@ const primaryDept = ref('0');
 const primaryOpen = ref(false);
 const saving = ref(false);
 const selected = ref<Employee>();
+const localDepartments = ref<DeptApi.Item[]>([]);
+const primaryLoading = ref(false);
+function flattenDepartments(items: DeptApi.Item[]): DeptApi.Item[] {
+  return items.flatMap((item) => [item, ...flattenDepartments(item.children || [])]);
+}
 const primaryOptions = computed(() => {
+  if (selected.value?.local)
+    return flattenDepartments(localDepartments.value)
+      .filter(
+        (dept) => dept.status === 1 && (!dept.identitySourceId || dept.identitySourceId === '0'),
+      )
+      .map((dept) => ({ value: dept.id, label: dept.name }));
   const seen = new Set<string>();
   return (selected.value?.departments || [])
     .filter(
@@ -78,10 +98,19 @@ const primaryOptions = computed(() => {
     )
     .map((d) => ({ value: d.deptId, label: d.deptName }));
 });
-function editPrimary(item: Employee) {
+async function editPrimary(item: Employee) {
   selected.value = item;
   primaryDept.value = item.primaryDeptId;
   primaryOpen.value = true;
+  localDepartments.value = [];
+  if (item.local) {
+    primaryLoading.value = true;
+    try {
+      localDepartments.value = await getDeptListApi();
+    } finally {
+      primaryLoading.value = false;
+    }
+  }
 }
 async function savePrimary() {
   if (!selected.value) return;
@@ -110,7 +139,7 @@ async function findCandidates(value = '') {
   try {
     const data = await getEmployeesApi({ keyword: value, page: 1, pageSize: 50 });
     if (seq === targetRequest)
-      candidates.value = data.items.filter((e) => e.id !== selected.value?.id);
+      candidates.value = data.items.filter((e) => !e.local && e.id !== selected.value?.id);
   } finally {
     if (seq === targetRequest) targetBusy.value = false;
   }
@@ -172,12 +201,23 @@ async function saveAssociation() {
       "
     >
       <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'primaryDept'">
+        <template v-if="column.key === 'sourceName'">
+          <a-tag v-if="record.local">{{ t('localSource') }}</a-tag>
+          <span v-else>{{ record.sourceName }}</span>
+        </template>
+        <template v-else-if="column.key === 'displayName'">
+          <span>{{ record.displayName || record.username }}</span>
+        </template>
+        <template v-else-if="column.key === 'primaryDept'">
           <span>{{
             record.departments.find((d: { deptId: string }) => d.deptId === record.primaryDeptId)
-              ?.deptName || '—'
+              ?.deptName || (record.local ? t('unassigned') : '—')
           }}</span>
-          <a-tag class="ml-2" :color="record.primaryMode === 'pending' ? 'orange' : 'default'">
+          <a-tag
+            v-if="!record.local"
+            class="ml-2"
+            :color="record.primaryMode === 'pending' ? 'orange' : 'default'"
+          >
             {{ t(`modes.${record.primaryMode}`) }}
           </a-tag>
         </template>
@@ -186,24 +226,24 @@ async function saveAssociation() {
         </a-tag>
         <template v-else-if="column.key === 'account'">
           <a-space wrap>
-            <span>{{ record.userIds.length ? t('opened') : t('notOpened') }}</span>
-            <template v-if="canViewAccounts">
-              <RouterLink
-                v-for="userId in record.userIds"
-                :key="userId"
-                class="text-primary"
-                :to="{ name: 'UserManagement', query: { userId, pageKey: '/system/user' } }"
-              >
-                {{ t('viewAccount') }}{{ record.userIds.length > 1 ? ` ${userId}` : '' }}
-              </RouterLink>
-            </template>
+            <span>{{ record.userId !== '0' ? t('opened') : t('notOpened') }}</span>
+            <RouterLink
+              v-if="canViewAccounts && record.userId !== '0'"
+              class="text-primary"
+              :to="{
+                name: 'UserManagement',
+                query: { userId: record.userId, pageKey: '/system/user' },
+              }"
+            >
+              {{ t('viewAccount') }}
+            </RouterLink>
           </a-space>
         </template>
         <a-space v-else-if="column.key === 'action' && canManage">
           <a-button type="link" size="small" @click="editPrimary(record)">
-            {{ t('setPrimary') }}
+            {{ t(record.local ? 'setDepartment' : 'setPrimary') }}
           </a-button>
-          <a-button type="link" size="small" @click="associate(record)">
+          <a-button v-if="!record.local" type="link" size="small" @click="associate(record)">
             {{ t('associate') }}
           </a-button>
         </a-space>
@@ -226,8 +266,11 @@ async function saveAssociation() {
           ]"
         >
           <template #bodyCell="{ column, record: membership }">
+            <span v-if="column.dataIndex === 'sourceName' && membership.sourceId === '0'">{{
+              t('localSource')
+            }}</span>
             <a-tag
-              v-if="column.dataIndex === 'status'"
+              v-else-if="column.dataIndex === 'status'"
               :color="membership.status === 'unresolved' ? 'orange' : 'default'"
             >
               {{ t(`states.${membership.status}`) }}
@@ -238,17 +281,22 @@ async function saveAssociation() {
     </a-table>
     <a-modal
       v-model:open="primaryOpen"
-      :title="t('setPrimary')"
+      :title="t(selected?.local ? 'setDepartment' : 'setPrimary')"
       :confirm-loading="saving"
+      :ok-button-props="{ disabled: primaryLoading }"
       @ok="savePrimary"
     >
       <p class="mb-4 text-muted-foreground">
-        {{ t('primaryHelp') }}
+        {{ t(selected?.local ? 'localDepartmentHelp' : 'primaryHelp') }}
       </p>
       <a-select
         v-model:value="primaryDept"
         class="w-full"
-        :options="[{ value: '0', label: t('modes.pending') }, ...primaryOptions]"
+        :loading="primaryLoading"
+        :options="[
+          { value: '0', label: t(selected?.local ? 'unassigned' : 'modes.pending') },
+          ...primaryOptions,
+        ]"
       />
     </a-modal>
     <a-modal

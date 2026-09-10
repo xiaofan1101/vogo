@@ -738,6 +738,9 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			}).Insert(); err != nil {
 				return err
 			}
+			if err := createLocalEmployeeTx(ctx, tx, tenantId, targetUserId); err != nil {
+				return err
+			}
 			createdUser = true
 		}
 

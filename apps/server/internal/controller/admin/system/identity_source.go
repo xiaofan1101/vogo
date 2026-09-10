@@ -91,7 +91,7 @@ func identityDTO[T any](value any) (*T, error) {
 	return &output, err
 }
 func identityQuery(q api.IdentityQuery) model.IdentityQuery {
-	return model.IdentityQuery{DeptId: q.DeptId, Pending: q.Pending, Page: q.Page, PageSize: q.PageSize, SourceId: q.SourceId, RunId: q.RunId, Status: q.Status, Keyword: q.Keyword}
+	return model.IdentityQuery{Page: q.Page, PageSize: q.PageSize, SourceId: q.SourceId, RunId: q.RunId, Status: q.Status, Keyword: q.Keyword}
 }
 
 func (c *cIdentitySource) Metadata(ctx context.Context, in *api.IdentityMetadataReq) (*api.IdentityMetadataRes, error) {
@@ -99,23 +99,6 @@ func (c *cIdentitySource) Metadata(ctx context.Context, in *api.IdentityMetadata
 	return &api.IdentityMetadataRes{XML: data}, err
 }
 
-func (c *cIdentitySource) Employees(ctx context.Context, in *api.IdentityEmployeesReq) (*api.IdentityEmployeesRes, error) {
-	items, total, canManage, err := service.IdentitySource().Employees(ctx, identityQuery(in.IdentityQuery))
-	if err != nil {
-		return nil, err
-	}
-	return identityDTO[api.IdentityEmployeesRes](struct {
-		Items     []model.EmployeeItem
-		Total     int
-		CanManage bool
-	}{items, total, canManage})
-}
-func (c *cIdentitySource) EmployeePrimary(ctx context.Context, in *api.IdentityEmployeePrimaryReq) (*api.IdentityEmployeePrimaryRes, error) {
-	return &api.IdentityEmployeePrimaryRes{}, service.IdentitySource().SetEmployeePrimary(ctx, in.Id, in.Version, in.DeptId)
-}
-func (c *cIdentitySource) EmployeeAssociate(ctx context.Context, in *api.IdentityEmployeeAssociateReq) (*api.IdentityEmployeeAssociateRes, error) {
-	return &api.IdentityEmployeeAssociateRes{}, service.IdentitySource().AssociateEmployee(ctx, in.FromId, in.ToId, in.FromVersion, in.ToVersion)
-}
 func (c *cIdentitySource) OrganizationUnits(ctx context.Context, in *api.IdentityOrganizationUnitsReq) (*api.IdentityOrganizationUnitsRes, error) {
 	items, err := service.IdentitySource().OrganizationUnits(ctx, in.Id)
 	if err != nil {

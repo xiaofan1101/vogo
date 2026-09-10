@@ -23,7 +23,8 @@ type AdminEmployeeDao struct {
 type AdminEmployeeColumns struct {
 	Id                string // 员工主键
 	TenantId          string // 可信租户标识，强制 RLS 隔离
-	PrimaryIdentityId string // 资料主身份，同租户外部身份 ID
+	PrimaryIdentityId string // 资料主身份，同租户外部身份强关系；本地维护人员为 NULL
+	UserId            string // 可选的同租户后台账号；软删除保留，硬删除时目录人员解除关联、本地人员随账号移除
 	PrimaryDeptId     string // 员工主部门，0 表示待确认，不直接授予数据权限
 	PrimaryMode       string // 主部门依据：pending/single/upstream/manual
 	MergedIntoId      string // 显式关联后的目标员工 ID，0 表示当前主记录
@@ -39,6 +40,7 @@ var adminEmployeeColumns = AdminEmployeeColumns{
 	Id:                "id",
 	TenantId:          "tenant_id",
 	PrimaryIdentityId: "primary_identity_id",
+	UserId:            "user_id",
 	PrimaryDeptId:     "primary_dept_id",
 	PrimaryMode:       "primary_mode",
 	MergedIntoId:      "merged_into_id",

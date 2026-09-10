@@ -153,13 +153,13 @@
   "integrationHelp": "Setup guide",
   "syncSettings": "Sync settings",
   "employees": {
-    "title": "Directory employees",
-    "search": "Search name or source username",
+    "title": "Department members",
+    "search": "Search name or username",
     "pendingOnly": "Needs confirmation or mapping",
     "displayName": "Name",
     "sourceName": "Profile source",
     "primaryDept": "Primary department",
-    "employmentStatus": "Employment status",
+    "employmentStatus": "Personnel status",
     "account": "Backend account",
     "action": "Actions",
     "department": "Department",
@@ -174,7 +174,7 @@
     "primaryHelp": "Select a current membership. This only changes the employee record. Configure backend data authorization separately in account management.",
     "associateHelp": "Associate this employee’s identities and memberships with the selected employee. Keep the target profile source and primary department. Login authority and roles stay unchanged; one employee record is displayed.",
     "target": "Search for the primary employee record",
-    "noPermission": "Identity-source read permission is required.",
+    "noPermission": "You do not have permission to view department members.",
     "modes": {
       "pending": "Unconfirmed",
       "upstream": "Source specified",
@@ -189,8 +189,13 @@
       "unresolved": "Unmapped",
       "revoked": "Revoked"
     },
-    "authorizationHelp": "Used for backend data authorization. Changes expire existing sessions and do not change the employee primary department.",
-    "membershipSource": "Membership source"
+    "membershipSource": "Membership source",
+    "localSource": "Locally managed",
+    "unassigned": "Unassigned",
+    "setDepartment": "Set department",
+    "localDepartmentHelp": "Set the person’s local department without changing account data permissions.",
+    "permissionDepartment": "Permission department",
+    "permissionDepartmentHelp": "Used for account data permissions. Changes expire existing sessions; assign personnel departments in Department management."
   },
   "email": "Email",
   "phone": "Phone",
@@ -283,5 +288,6 @@
     "treeEmpty": "Apply the first preview to see the source tree. External IDs are also available in preview details.",
     "selectRoot": "Select a target organization",
     "ldapInvalid": "Complete every LDAP mapping and use unique attribute values."
-  }
+  },
+  "directoryBindPersonnelHint": "Binding a directory identity combines the local personnel record with the directory person. The directory then manages organization membership. Personnel management permission is required."
 }

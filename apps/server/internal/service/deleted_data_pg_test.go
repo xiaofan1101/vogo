@@ -53,6 +53,9 @@ func withDeletedDataFixture(t *testing.T, test func(context.Context, gdb.TX, del
 			if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: id, TenantId: consts.DefaultTenantId, Username: name, Password: "unusable-test-hash", RealName: "删除回归用户", Status: 1, CreatedBy: f.actor}).Insert(); err != nil {
 				return err
 			}
+			if err := createLocalEmployeeTx(ctx, tx, consts.DefaultTenantId, id); err != nil {
+				return err
+			}
 		}
 		super, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: consts.DefaultTenantId, Code: consts.RoleCodePlatformSuperAdmin}).Fields("id").One()
 		if err != nil {
@@ -341,10 +344,16 @@ func TestDeletedMemberGroupCannotMakeRestrictedMenuPublicPostgres(t *testing.T) 
 func TestDeletedDataRejectsForeignTenantAndActiveRowsPostgres(t *testing.T) {
 	withDeletedDataFixture(t, func(ctx context.Context, tx gdb.TX, f deletedDataFixture) error {
 		otherID := utility.GenID()
+		if err := setTenantScopeTx(ctx, tx, "deleted_foreign_fixture", "shared"); err != nil {
+			return err
+		}
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: otherID, TenantId: "deleted_foreign_fixture", Username: f.username, Password: "unusable-test-hash", Status: 1, DeleteBatchId: utility.GenID()}).Insert(); err != nil {
 			return err
 		}
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: otherID, TenantId: "deleted_foreign_fixture"}).Delete(); err != nil {
+			return err
+		}
+		if err := setTenantScopeTx(ctx, tx, consts.DefaultTenantId, "shared"); err != nil {
 			return err
 		}
 		if _, err := tx.Exec("SET LOCAL ROLE vogo_app"); err != nil {

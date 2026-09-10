@@ -29,7 +29,7 @@ import { getUserListApi } from '#/api/system/user';
 import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 
-import DirectoryEmployees from '../dept/employees.vue';
+import DepartmentEmployees from '../dept/employees.vue';
 import FederationFields from './federation-fields.vue';
 import OrganizationFields from './organization-fields.vue';
 import {
@@ -663,7 +663,7 @@ onBeforeUnmount(() => {
           key="employees"
           :tab="t('employees.title')"
         >
-          <DirectoryEmployees :source-id="form.id" />
+          <DepartmentEmployees :source-id="form.id" />
         </a-tab-pane>
         <a-tab-pane key="mapping" :tab="t(isDataOnly ? 'syncSettings' : 'mapping')">
           <a-form layout="vertical" :disabled="!can('mapping') || !can('manage')">
@@ -853,6 +853,9 @@ onBeforeUnmount(() => {
   </a-modal>
   <a-modal v-model:open="bindOpen" :title="t('bind')" @ok="bind">
     <a-alert class="mb-4" type="warning" :message="t('bindHint')" />
+    <p v-if="!isLoginOnly" class="mb-4 text-muted-foreground">
+      {{ t('directoryBindPersonnelHint') }}
+    </p>
     <a-select
       v-model:value="bindUserId"
       style="width: 100%"

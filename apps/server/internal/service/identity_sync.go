@@ -478,7 +478,7 @@ func applyIdentityUserTx(ctx context.Context, tx gdb.TX, source entity.AdminIden
 		}
 	}
 	if old.EmployeeId > 0 && old.UserId == 0 {
-		count, e := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, EmployeeId: old.EmployeeId}).WhereNotNull("user_id").Count()
+		count, e := dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: old.EmployeeId, MergedIntoId: 0}).WhereNotNull("user_id").Count()
 		if e != nil {
 			return 0, e
 		}
@@ -502,6 +502,9 @@ func applyIdentityUserTx(ctx context.Context, tx gdb.TX, source entity.AdminIden
 		account.Username = u.Username
 		account.IdentitySourceId = source.Id
 		if err = identityOne(dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: account.Id, TenantId: tenant, Username: u.Username, RealName: u.Name, Email: u.Email, Phone: u.Phone, IdentitySourceId: source.Id, LocalLoginEnabled: false, Status: 1, CreatedBy: bizctx.UserID(ctx)}).Insert()); err != nil {
+			return 0, err
+		}
+		if err = bindEmployeeAccountTx(ctx, tx, old.EmployeeId, account.Id, true); err != nil {
 			return 0, err
 		}
 		old.UserId = account.Id

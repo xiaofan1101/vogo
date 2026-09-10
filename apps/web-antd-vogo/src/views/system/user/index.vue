@@ -136,7 +136,7 @@ const searchForm = reactive({
 const columns = computed(() => [
   { dataIndex: 'username', title: $t('system.texts.username'), width: 120 },
   { dataIndex: 'realName', title: $t('system.texts.name'), width: 120 },
-  { dataIndex: 'deptName', title: $t('system.texts.department'), width: 120 },
+  { dataIndex: 'deptName', title: $t('identity.employees.permissionDepartment'), width: 120 },
   { dataIndex: 'phone', title: $t('system.texts.mobileNumber'), width: 140 },
   { dataIndex: 'lockedUntil', title: $t('system.texts.accountLock'), width: 180 },
   { ellipsis: true, key: 'validity', title: $t('system.texts.accountValidity'), width: 220 },

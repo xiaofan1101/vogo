@@ -331,5 +331,7 @@
   "IdentitySourceManagement": "Identity sources",
   "MemberAuth": "Login Configuration",
   "PlatformMemberOAuthApps": "Login Apps",
-  "ConfigCenterInstances": "Client Instances"
+  "ConfigCenterInstances": "Client Instances",
+  "DeptMembers": "View department members",
+  "DeptMemberEdit": "Manage personnel departments"
 }

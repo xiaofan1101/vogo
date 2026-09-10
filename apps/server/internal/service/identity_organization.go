@@ -25,7 +25,7 @@ func requireOrganizationManager(ctx context.Context, tx gdb.TX) error {
 		return err
 	}
 	if scope.Scope != DataScopeAll {
-		return identityError("组织映射和员工关联需要全部部门的数据范围")
+		return identityError("组织映射需要全部部门的数据范围")
 	}
 	return nil
 }

@@ -33,8 +33,6 @@ type IdentitySourceItem struct {
 	BoundUsers         int         `json:"boundUsers"`
 }
 type IdentityQuery struct {
-	DeptId   int64  `json:"deptId,string"`
-	Pending  bool   `json:"pending"`
 	Page     int    `json:"page"`
 	PageSize int    `json:"pageSize"`
 	Keyword  string `json:"keyword"`
@@ -64,28 +62,6 @@ type IdentityAccount struct {
 	ValidUntil    *gtime.Time `json:"validUntil"`
 }
 
-type EmployeeDepartment struct {
-	IdentityId     int64  `json:"identityId,string"`
-	SourceId       int64  `json:"sourceId,string"`
-	SourceName     string `json:"sourceName"`
-	ExternalDeptId string `json:"externalDeptId"`
-	DeptId         int64  `json:"deptId,string"`
-	DeptName       string `json:"deptName"`
-	Status         string `json:"status"`
-}
-type EmployeeItem struct {
-	Id                int64                `json:"id,string"`
-	Version           int64                `json:"version"`
-	PrimaryIdentityId int64                `json:"primaryIdentityId,string"`
-	PrimaryDeptId     int64                `json:"primaryDeptId,string"`
-	PrimaryMode       string               `json:"primaryMode"`
-	Username          string               `json:"username"`
-	DisplayName       string               `json:"displayName"`
-	SourceName        string               `json:"sourceName"`
-	EmploymentStatus  string               `json:"employmentStatus"`
-	UserIds           []string             `json:"userIds"`
-	Departments       []EmployeeDepartment `json:"departments"`
-}
 type IdentityOrgUnit struct {
 	ExternalId       string `json:"externalId"`
 	ParentExternalId string `json:"parentExternalId"`

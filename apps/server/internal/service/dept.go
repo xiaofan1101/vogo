@@ -225,6 +225,13 @@ func (s *sDept) Delete(ctx context.Context, ids []int64) error {
 			if err := validateDeletedDataReferences(ctx, tx, "admin_dept", id, true); err != nil {
 				return err
 			}
+			count, err := dao.AdminEmployee.Ctx(ctx).TX(tx).As("e").InnerJoin("admin_user u", "u.tenant_id=e.tenant_id AND u.id=e.user_id AND u.deleted_at IS NULL").Where("e.tenant_id", tenantID).Where("e.primary_dept_id", id).WhereNull("e.primary_identity_id").Where("e.merged_into_id", 0).Count()
+			if err != nil {
+				return err
+			}
+			if count > 0 {
+				return identityError("部门仍有本地人员，请先调整人员归属")
+			}
 			for _, table := range []string{"admin_identity_org_unit", "admin_employee_department"} {
 				n, err := tx.Model(table).Where("tenant_id", tenantID).Where("dept_id", id).Where("status", "active").Count()
 				if err != nil {

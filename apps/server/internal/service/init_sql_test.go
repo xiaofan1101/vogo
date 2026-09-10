@@ -434,11 +434,11 @@ func TestSharedInitSQLSeedsExplicitPlatformAndTenantRoleIdentities(t *testing.T)
 			"(1, 'default', '超级管理员', 'superadmin', TRUE",
 			"(2, 'default', '管理员', 'admin', TRUE",
 			"(1, 'default', 'admin'",
-			"(2, 'default', 'it'",
 			"SELECT id + 1000000, tenant_id, 2, menu_id, created_at",
 		} {
 			t.Assert(strings.Contains(source, expected), true)
 		}
+		t.Assert(strings.Contains(source, "(2, 'default', 'it'"), false)
 		t.Assert(strings.Contains(source, "'超级管理员', 'super'"), false)
 		t.Assert(strings.Contains(source, "'operator'"), false)
 

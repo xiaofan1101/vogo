@@ -630,6 +630,9 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 			return fmt.Errorf("创建租户管理员失败: %v", err)
 		}
 
+		if err := createLocalEmployeeTx(ctx, tx, tenantId, adminId); err != nil {
+			return err
+		}
 		return s.initTenantAccess(ctx, tx, tenantId, packageMenuIds, defaultMenus, adminId, userId)
 	})
 	if err != nil {

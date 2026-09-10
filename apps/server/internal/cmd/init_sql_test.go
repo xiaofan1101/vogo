@@ -10,6 +10,20 @@ import (
 	"github.com/gogf/gf/v2/test/gtest"
 )
 
+func TestInitSQLOnlySeedsDefaultAdmin(t *testing.T) {
+	sql, err := os.ReadFile("../../manifest/sql/shared.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seed := regexp.MustCompile(`(?s)INSERT INTO shared\.admin_user \(.*?;`).FindString(string(sql))
+	if strings.Count(seed, "'default'") != 1 || !strings.Contains(seed, "'admin'") {
+		t.Fatal("initialization must create only the default admin account")
+	}
+	if strings.Contains(seed, "'it'") {
+		t.Fatal("the IT account must not be created by initialization")
+	}
+}
+
 func TestInitSQLMatchesCurrentRuntimeSchema(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		publicSQL := readInitSQL(t, "../../manifest/sql/public.sql")

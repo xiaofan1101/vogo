@@ -17,7 +17,7 @@ import { type ListFilterValues, resetListFilters } from '#/utils/list-filters';
 import { filterListTree } from '#/utils/list-filters';
 
 import DeptEdit from './edit.vue';
-import DirectoryEmployees from './employees.vue';
+import DepartmentEmployees from './employees.vue';
 
 defineOptions({ name: 'DeptManagement' });
 
@@ -30,9 +30,17 @@ const editOpen = ref(false);
 const editRecord = ref<DeptApi.Item | undefined>();
 
 const ALL_ORGANIZATIONS = 'all-organizations';
+const UNASSIGNED_DEPARTMENT = 'unassigned-department';
 const selectedKeys = ref<string[]>([ALL_ORGANIZATIONS]);
 const treeData = computed(() => [
-  { id: ALL_ORGANIZATIONS, name: $t('identity.organization.all'), children: filteredList.value },
+  {
+    id: ALL_ORGANIZATIONS,
+    name: $t('identity.organization.all'),
+    children: [
+      ...filteredList.value,
+      { id: UNASSIGNED_DEPARTMENT, name: $t('identity.employees.unassigned') },
+    ],
+  },
 ]);
 const expandedKeys = ref<string[]>([]);
 const initialPid = ref('0');
@@ -57,6 +65,7 @@ async function loadData() {
     if (
       selectedKeys.value.length &&
       selectedKeys.value[0] !== ALL_ORGANIZATIONS &&
+      selectedKeys.value[0] !== UNASSIGNED_DEPARTMENT &&
       !flatten(dataSource.value).some((n) => n.id === selectedKeys.value[0])
     )
       selectedKeys.value = [];
@@ -196,7 +205,10 @@ useFieldAccess('system:dept');
                 <a-tag v-if="!manual(node)" class="ml-2" color="blue">
                   {{ $t('identity.synced') }}
                 </a-tag>
-                <span v-else-if="node.id !== ALL_ORGANIZATIONS" class="organization-node-actions">
+                <span
+                  v-else-if="node.id !== ALL_ORGANIZATIONS && node.id !== UNASSIGNED_DEPARTMENT"
+                  class="organization-node-actions"
+                >
                   <a-button
                     v-access:code="'system:dept:edit'"
                     type="text"
@@ -215,7 +227,16 @@ useFieldAccess('system:dept');
       <section class="organization-members">
         <div class="organization-heading">
           <div>
-            <h3>{{ selected?.name || $t('identity.organization.all') }}</h3>
+            <h3>
+              {{
+                selected?.name ||
+                $t(
+                  selectedKeys[0] === UNASSIGNED_DEPARTMENT
+                    ? 'identity.employees.unassigned'
+                    : 'identity.organization.all',
+                )
+              }}
+            </h3>
             <p v-if="selected">{{ selected.leader }} {{ selected.phone }} {{ selected.email }}</p>
             <a-tag v-if="selected && !manual(selected)" color="blue">
               {{ $t('identity.sourceOwned') }}
@@ -247,7 +268,10 @@ useFieldAccess('system:dept');
           </a-descriptions-item>
         </a-descriptions>
         <h4 class="mb-4 font-medium">{{ $t('identity.employees.title') }}</h4>
-        <DirectoryEmployees :dept-id="selected?.id" />
+        <DepartmentEmployees
+          :dept-id="selected?.id"
+          :unassigned="selectedKeys[0] === UNASSIGNED_DEPARTMENT"
+        />
       </section>
       <DeptEdit
         v-model:open="editOpen"

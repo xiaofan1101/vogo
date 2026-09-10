@@ -230,9 +230,9 @@ async function handleOk() {
         />
       </a-form-item>
       <a-form-item
-        :label="$t('system.texts.department')"
+        :label="$t('identity.employees.permissionDepartment')"
         name="deptId"
-        :extra="directoryManaged ? $t('identity.employees.authorizationHelp') : undefined"
+        :extra="$t('identity.employees.permissionDepartmentHelp')"
       >
         <a-tree-select
           v-model:value="formState.deptId"

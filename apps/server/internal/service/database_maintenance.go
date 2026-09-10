@@ -572,6 +572,7 @@ var tenantSoftDeleteTables = map[string]bool{
 var tenantHistoricalReferences = map[string]bool{
 	"admin_external_identity.user_id":                true,
 	"admin_employee.primary_dept_id":                 true,
+	"admin_employee.user_id":                         true,
 	"admin_employee_department.dept_id":              true,
 	"admin_identity_org_unit.dept_id":                true,
 	"admin_identity_mapping.role_id":                 true,

@@ -331,5 +331,7 @@
   "IdentitySourceManagement": "身份源管理",
   "MemberAuth": "登陆配置",
   "PlatformMemberOAuthApps": "登陆应用",
-  "ConfigCenterInstances": "客户端实例"
+  "ConfigCenterInstances": "客户端实例",
+  "DeptMembers": "查看部门成员",
+  "DeptMemberEdit": "管理人员归属"
 }

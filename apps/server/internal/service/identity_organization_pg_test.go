@@ -97,28 +97,28 @@ func TestIdentityEmployeeMembershipAndOrganizationOwnershipPostgres(t *testing.T
 		if unresolved != 1 {
 			return fmt.Errorf("unmapped membership not visible")
 		}
-		items, total, canManage, err := IdentitySource().Employees(ctx, model.IdentityQuery{SourceId: source.Id})
+		items, total, canManage, err := Employee().List(ctx, model.EmployeeQuery{SourceId: source.Id})
 		if err != nil || total != 1 || len(items) != 1 || !canManage || len(items[0].Departments) != 2 {
 			return fmt.Errorf("employee list failed: %v", err)
 		}
-		if err = IdentitySource().SetEmployeePrimary(ctx, employee.Id, items[0].Version, org["b"]); err != nil {
+		if err = Employee().SetPrimary(ctx, employee.Id, items[0].Version, org["b"]); err != nil {
 			return err
 		}
-		if err = IdentitySource().SetEmployeePrimary(ctx, employee.Id, items[0].Version, org["a"]); err == nil {
+		if err = Employee().SetPrimary(ctx, employee.Id, items[0].Version, org["a"]); err == nil {
 			return fmt.Errorf("stale primary change accepted")
 		}
-		items, _, _, err = IdentitySource().Employees(ctx, model.IdentityQuery{SourceId: source.Id})
+		items, _, _, err = Employee().List(ctx, model.EmployeeQuery{SourceId: source.Id})
 		if err != nil {
 			return err
 		}
-		others, _, _, err := IdentitySource().Employees(ctx, model.IdentityQuery{SourceId: secondary.Id})
+		others, _, _, err := Employee().List(ctx, model.EmployeeQuery{SourceId: secondary.Id})
 		if err != nil || len(others) != 1 {
 			return fmt.Errorf("secondary employee missing: %v", err)
 		}
-		if err = IdentitySource().AssociateEmployee(ctx, other.EmployeeId, employee.Id, others[0].Version, items[0].Version); err != nil {
+		if err = Employee().Associate(ctx, other.EmployeeId, employee.Id, others[0].Version, items[0].Version); err != nil {
 			return err
 		}
-		items, total, _, err = IdentitySource().Employees(ctx, model.IdentityQuery{SourceId: secondary.Id})
+		items, total, _, err = Employee().List(ctx, model.EmployeeQuery{SourceId: secondary.Id})
 		if err != nil || total != 1 || items[0].Id != employee.Id || len(items[0].Departments) != 4 || items[0].PrimaryDeptId != org["b"] {
 			return fmt.Errorf("explicit association lost canonical data: %v", err)
 		}
@@ -132,7 +132,7 @@ func TestIdentityEmployeeMembershipAndOrganizationOwnershipPostgres(t *testing.T
 		if _, err = applyIdentityUserTx(ctx, tx, source, cfg, u, org, nil, false); err != nil {
 			return err
 		}
-		items, _, _, err = IdentitySource().Employees(ctx, model.IdentityQuery{SourceId: source.Id})
+		items, _, _, err = Employee().List(ctx, model.EmployeeQuery{SourceId: source.Id})
 		if err != nil || items[0].PrimaryDeptId != 0 || items[0].PrimaryMode != "pending" {
 			return fmt.Errorf("removed manual primary retained: %v", err)
 		}
@@ -147,6 +147,23 @@ func TestIdentityEmployeeMembershipAndOrganizationOwnershipPostgres(t *testing.T
 		if err = IdentitySource().Bind(ctx, identity.Id, f.user); err != nil {
 			return err
 		}
+		people, _, _, err := Employee().List(ctx, model.EmployeeQuery{})
+		if err != nil {
+			return err
+		}
+		occurrences := 0
+		for _, person := range people {
+			if person.UserId == f.user {
+				occurrences++
+				if person.Local || person.Id != employee.Id {
+					return fmt.Errorf("binding did not retain the directory personnel record")
+				}
+			}
+		}
+		if occurrences != 1 {
+			return fmt.Errorf("binding duplicated the person: %d", occurrences)
+		}
+
 		var account entity.AdminUser
 		if err = dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: f.user}).Scan(&account); err != nil {
 			return err
@@ -178,28 +195,31 @@ func TestIdentityEmployeeMembershipAndOrganizationOwnershipPostgres(t *testing.T
 		if err = identityOne(dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: otherUser, TenantId: tenant, Username: fmt.Sprintf("other_account_%d", otherUser), Password: "unusable-test-hash", Status: 1, DeptId: org["a"]}).Insert()); err != nil {
 			return err
 		}
+		if err = createLocalEmployeeTx(ctx, tx, tenant, otherUser); err != nil {
+			return err
+		}
 		if err = IdentitySource().Bind(ctx, thirdIdentity.Id, otherUser); err != nil {
 			return err
 		}
-		from, _, _, err := IdentitySource().Employees(ctx, model.IdentityQuery{SourceId: third.Id})
+		from, _, _, err := Employee().List(ctx, model.EmployeeQuery{SourceId: third.Id})
 		if err != nil {
 			return err
 		}
-		to, _, _, err := IdentitySource().Employees(ctx, model.IdentityQuery{SourceId: source.Id})
+		to, _, _, err := Employee().List(ctx, model.EmployeeQuery{SourceId: source.Id})
 		if err != nil {
 			return err
 		}
-		if err = IdentitySource().AssociateEmployee(ctx, thirdIdentity.EmployeeId, employee.Id, from[0].Version, to[0].Version); err == nil {
+		if err = Employee().Associate(ctx, thirdIdentity.EmployeeId, employee.Id, from[0].Version, to[0].Version); err == nil {
 			return fmt.Errorf("different backend accounts merged")
 		}
-		if err = setDeletedFixtureActorPermissions(ctx, tx, f, DataScopeDept, []string{"system:identity-source:list", "system:identity-source:mapping"}); err != nil {
+		if err = setDeletedFixtureActorPermissions(ctx, tx, f, DataScopeDept, []string{"system:dept:members", "system:dept:member-edit"}); err != nil {
 			return err
 		}
-		_, total, canManage, err = IdentitySource().Employees(ctx, model.IdentityQuery{DeptId: org["a"]})
+		_, total, canManage, err = Employee().List(ctx, model.EmployeeQuery{DeptId: org["a"]})
 		if err != nil || total != 0 || canManage {
 			return fmt.Errorf("department filter bypasses data scope: %v", err)
 		}
-		if err = IdentitySource().SetEmployeePrimary(ctx, employee.Id, items[0].Version, org["a"]); err == nil {
+		if err = Employee().SetPrimary(ctx, employee.Id, items[0].Version, org["a"]); err == nil {
 			return fmt.Errorf("restricted manager can reassign employee")
 		}
 		return nil

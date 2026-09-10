@@ -172,6 +172,7 @@ var roleReadActions = map[string]bool{
 	"system:cron:list":                         true,
 	"system:dept:deleted:list":                 true,
 	"system:dept:list":                         true,
+	"system:dept:members":                      true,
 	"system:dict-data:deleted:list":            true,
 	"system:dict-data:list":                    true,
 	"system:dict-type:deleted:list":            true,

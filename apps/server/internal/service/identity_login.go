@@ -339,6 +339,9 @@ func (s *sIdentitySource) Bind(ctx context.Context, identityID, userID int64) er
 		if protected > 0 {
 			return identityError("内置管理员账号必须保留本地登录，不能接管")
 		}
+		if err := bindEmployeeAccountTx(ctx, tx, row.EmployeeId, userID, false); err != nil {
+			return err
+		}
 		if err = identityOne(dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: userID}).Data(do.AdminUser{IdentitySourceId: row.SourceId, LocalLoginEnabled: false, MustChangePassword: false}).Update()); err != nil {
 			return err
 		}

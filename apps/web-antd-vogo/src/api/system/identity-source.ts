@@ -171,28 +171,6 @@ export const authorizeIdentityApi = (id: string) =>
 export const getIdentityMetadataApi = (id: string) =>
   requestClient.get<{ xml: string }>(`${base}/metadata`, { params: { id } });
 
-export interface EmployeeDepartment {
-  identityId: string;
-  sourceId: string;
-  sourceName: string;
-  externalDeptId: string;
-  deptId: string;
-  deptName: string;
-  status: string;
-}
-export interface Employee {
-  id: string;
-  version: number;
-  primaryIdentityId: string;
-  primaryDeptId: string;
-  primaryMode: string;
-  username: string;
-  displayName: string;
-  sourceName: string;
-  employmentStatus: string;
-  userIds: string[];
-  departments: EmployeeDepartment[];
-}
 export interface IdentityOrgUnit {
   externalId: string;
   parentExternalId: string;
@@ -200,15 +178,5 @@ export interface IdentityOrgUnit {
   deptId: string;
   status: string;
 }
-export const getEmployeesApi = (params: Record<string, unknown>) =>
-  requestClient.get<Page<Employee> & { canManage: boolean }>(`${base}/employees`, { params });
-export const setEmployeePrimaryApi = (data: { deptId: string; id: string; version: number }) =>
-  requestClient.post(`${base}/employee-primary`, data);
-export const associateEmployeeApi = (data: {
-  fromId: string;
-  fromVersion: number;
-  toId: string;
-  toVersion: number;
-}) => requestClient.post(`${base}/employee-associate`, data);
 export const getIdentityOrgUnitsApi = (id: string) =>
   requestClient.get<{ items: IdentityOrgUnit[] }>(`${base}/organization-units`, { params: { id } });

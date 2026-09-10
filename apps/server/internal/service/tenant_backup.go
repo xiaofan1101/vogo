@@ -102,7 +102,7 @@ var tenantBackupPublicArrayTables = []string{
 var tenantRestoreReferenceColumns = map[string]map[string]string{
 	"admin_identity_source":     {"root_dept_id": "admin_dept"},
 	"admin_external_identity":   {"source_id": "admin_identity_source", "user_id": "admin_user", "employee_id": "admin_employee"},
-	"admin_employee":            {"primary_identity_id": "admin_external_identity", "primary_dept_id": "admin_dept", "merged_into_id": "admin_employee"},
+	"admin_employee":            {"user_id": "admin_user", "primary_identity_id": "admin_external_identity", "primary_dept_id": "admin_dept", "merged_into_id": "admin_employee"},
 	"admin_employee_department": {"employee_id": "admin_employee", "identity_id": "admin_external_identity", "dept_id": "admin_dept"},
 	"admin_identity_org_unit":   {"source_id": "admin_identity_source", "dept_id": "admin_dept"},
 	"admin_identity_mapping":    {"source_id": "admin_identity_source", "role_id": "admin_role"},
@@ -769,6 +769,9 @@ func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantI
 	}
 	if snapshot.TenantId != sourceTenantId {
 		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份租户与来源租户不一致")
+	}
+	if err = validateEmployeeRestoreLinks(snapshot.TenantTables); err != nil {
+		return err
 	}
 	if err = validateTenantRestoreNaturalReferences(snapshot.TenantTables); err != nil {
 		return err

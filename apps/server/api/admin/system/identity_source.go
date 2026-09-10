@@ -192,8 +192,6 @@ type IdentitySourceItem struct {
 	BoundUsers         int         `json:"boundUsers"`
 }
 type IdentityQuery struct {
-	DeptId   int64  `json:"deptId,string"`
-	Pending  bool   `json:"pending"`
 	Page     int    `json:"page"`
 	PageSize int    `json:"pageSize"`
 	Keyword  string `json:"keyword"`

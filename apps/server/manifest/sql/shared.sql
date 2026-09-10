@@ -2118,7 +2118,7 @@ COMMENT ON COLUMN shared.admin_user.email IS '邮箱';
 COMMENT ON COLUMN shared.admin_user.phone IS '手机号';
 COMMENT ON COLUMN shared.admin_user.notification_preferences IS '站内消息推送偏好';
 COMMENT ON COLUMN shared.admin_user.gender IS '性别(0未知 1男 2女)';
-COMMENT ON COLUMN shared.admin_user.dept_id IS '部门ID';
+COMMENT ON COLUMN shared.admin_user.dept_id IS '账号权限部门，0 表示未指定；与员工组织归属独立';
 COMMENT ON COLUMN shared.admin_user.post_ids IS '岗位ID列表(逗号分隔)';
 COMMENT ON COLUMN shared.admin_user.valid_from IS '账号生效时间';
 COMMENT ON COLUMN shared.admin_user.valid_until IS '账号失效时间';
@@ -2839,13 +2839,11 @@ WHERE tenant_id = 'default' AND role_id = 1;
 -- seed: shared.admin_user
 INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, avatar, email, phone, notification_preferences, gender, dept_id, post_ids, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at, must_change_password)
 VALUES
-  (1, 'default', 'admin', '$2a$10$Tj1PGFFcD5uYjHV2K58BsOSYqXuE9pRUGr6su28VfQAlWVMvkuhHC', 'Admin', '', '', '', '{"systemMessage": true, "announcement": true}', 0, 0, '', 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL, FALSE),
-  (2, 'default', 'it', '$2a$10$Tj1PGFFcD5uYjHV2K58BsOSYqXuE9pRUGr6su28VfQAlWVMvkuhHC', 'IT管理员', '', '', '', '{"systemMessage": true, "announcement": true}', 0, 0, '', 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL, FALSE);
+  (1, 'default', 'admin', '$2a$10$Tj1PGFFcD5uYjHV2K58BsOSYqXuE9pRUGr6su28VfQAlWVMvkuhHC', 'Admin', '', '', '', '{"systemMessage": true, "announcement": true}', 0, 0, '', 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL, FALSE);
 -- seed: shared.admin_user_role
 INSERT INTO shared.admin_user_role (id, tenant_id, user_id, role_id, created_at)
 VALUES
-  (1, 'default', 1, 1, NOW()),
-  (2, 'default', 2, 2, NOW());
+  (1, 'default', 1, 1, NOW());
 
 -- seed: shared.cms_block
 INSERT INTO shared.cms_block (id, tenant_id, page_slug, code, title, subtitle, content, image, link_url, extra, status, sort, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
@@ -3540,7 +3538,6 @@ INSERT INTO shared.admin_menu(id,tenant_id,pid,level,tree_path,name,title,path,c
 (23019,'default',2301,3,'0/600/2301/','MemberAuthPermission9','授权租户使用公共应用','','','lucide:shield-check',3,'platform:member-oauth-app:grant',1,9,NOW(),NOW())
 ;
 INSERT INTO shared.admin_role_menu(id,tenant_id,role_id,menu_id,created_at) SELECT 23000000+m.id,'default',r.id,m.id,NOW() FROM shared.admin_menu m JOIN shared.admin_role r ON r.tenant_id='default' AND r.code='superadmin' AND r.deleted_at IS NULL WHERE m.tenant_id='default' AND m.id IN (2300,2301,23010,23011,23012,23013,23014,23015,23016,23017,23018,23019) AND NOT EXISTS(SELECT 1 FROM shared.admin_role_menu rm WHERE rm.tenant_id='default' AND rm.role_id=r.id AND rm.menu_id=m.id AND rm.deleted_at IS NULL) ;
-COMMIT;
 
 -- BEGIN OPEN API MANAGEMENT
 -- APIs remain closed until explicitly registered and enabled in the admin UI.
@@ -4028,16 +4025,21 @@ CREATE INDEX IF NOT EXISTS idx_identity_org_dept ON shared.admin_identity_org_un
 CREATE TABLE shared.admin_employee (
  id bigint PRIMARY KEY,
  tenant_id varchar(32) NOT NULL,
- primary_identity_id bigint NOT NULL,
+ primary_identity_id bigint,
+ user_id bigint,
  primary_dept_id bigint NOT NULL DEFAULT 0,
  primary_mode varchar(16) NOT NULL DEFAULT 'pending' CHECK (primary_mode IN ('pending','single','upstream','manual')),
  merged_into_id bigint NOT NULL DEFAULT 0,
  version bigint NOT NULL DEFAULT 1 CHECK (version > 0),
  created_by bigint, updated_by bigint,
  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
- UNIQUE(tenant_id,primary_identity_id)
+ UNIQUE(tenant_id,primary_identity_id),
+ UNIQUE(tenant_id,user_id),
+ CHECK (primary_identity_id IS NULL OR primary_identity_id > 0),
+ CHECK (user_id IS NULL OR user_id > 0),
+ CHECK (primary_identity_id IS NOT NULL OR user_id IS NOT NULL OR merged_into_id > 0)
 );
-COMMENT ON TABLE shared.admin_employee IS '跨身份源员工主记录；任职信息不授予后台权限';
+COMMENT ON TABLE shared.admin_employee IS '本地与外部来源的统一人员记录；组织任职不授予后台权限';
 CREATE INDEX IF NOT EXISTS idx_employee_dept ON shared.admin_employee(tenant_id,primary_dept_id) WHERE merged_into_id=0;
 ALTER TABLE shared.admin_employee ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.admin_employee FORCE ROW LEVEL SECURITY;
@@ -4072,7 +4074,8 @@ COMMENT ON COLUMN shared.admin_external_identity.employment_status IS '目录员
 COMMENT ON COLUMN shared.admin_identity_org_unit.external_name IS '来源部门名称，用于查看来源树';
 COMMENT ON COLUMN shared.admin_employee.id IS '员工主键';
 COMMENT ON COLUMN shared.admin_employee.tenant_id IS '可信租户标识，强制 RLS 隔离';
-COMMENT ON COLUMN shared.admin_employee.primary_identity_id IS '资料主身份，同租户外部身份 ID';
+COMMENT ON COLUMN shared.admin_employee.primary_identity_id IS '资料主身份，同租户外部身份强关系；本地维护人员为 NULL';
+COMMENT ON COLUMN shared.admin_employee.user_id IS '可选的同租户后台账号；软删除保留，硬删除时目录人员解除关联、本地人员随账号移除';
 COMMENT ON COLUMN shared.admin_employee.primary_dept_id IS '员工主部门，0 表示待确认，不直接授予数据权限';
 COMMENT ON COLUMN shared.admin_employee.primary_mode IS '主部门依据：pending/single/upstream/manual';
 COMMENT ON COLUMN shared.admin_employee.merged_into_id IS '显式关联后的目标员工 ID，0 表示当前主记录';
@@ -4089,3 +4092,17 @@ COMMENT ON COLUMN shared.admin_employee_department.external_dept_id IS '来源�
 COMMENT ON COLUMN shared.admin_employee_department.dept_id IS '映射到的本地部门 ID，0 表示待映射';
 COMMENT ON COLUMN shared.admin_employee_department.status IS '任职状态：active/unresolved/missing';
 COMMENT ON COLUMN shared.admin_employee_department.updated_at IS '更新时间';
+
+-- 部门成员使用独立权限，不授予后台账号管理或身份源配置权限。
+INSERT INTO shared.admin_menu(id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status,sort)
+VALUES (2044,'default',204,3,'0/200/204/','DeptMembers','查看部门成员',3,'system:dept:members',1,4),
+       (2045,'default',204,3,'0/200/204/','DeptMemberEdit','管理人员归属',3,'system:dept:member-edit',1,5);
+INSERT INTO shared.admin_role_menu(id,tenant_id,role_id,menu_id,created_at)
+SELECT 2044000+r.id*10+m.id,'default',r.id,m.id,NOW()
+FROM shared.admin_role r CROSS JOIN shared.admin_menu m
+WHERE r.tenant_id='default' AND r.id IN (1,2) AND m.tenant_id='default' AND m.id IN (2044,2045);
+-- 唯一默认账号为 admin；组织归属保持未分配，和账号权限部门独立。
+INSERT INTO shared.admin_employee(id,tenant_id,user_id,primary_dept_id,primary_mode)
+VALUES (1,'default',1,0,'pending');
+
+COMMIT;

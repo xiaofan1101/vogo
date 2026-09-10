@@ -153,13 +153,13 @@
   "integrationHelp": "接入说明",
   "syncSettings": "同步设置",
   "employees": {
-    "title": "同步员工",
-    "search": "搜索姓名或来源用户名",
+    "title": "部门成员",
+    "search": "搜索姓名或用户名",
     "pendingOnly": "仅看待确认或未映射",
     "displayName": "姓名",
     "sourceName": "资料主来源",
     "primaryDept": "主部门",
-    "employmentStatus": "员工状态",
+    "employmentStatus": "人员状态",
     "account": "后台账号",
     "action": "操作",
     "department": "任职部门",
@@ -174,7 +174,7 @@
     "primaryHelp": "从有效任职中选择主部门，仅改变员工归属展示。后台账号的数据权限部门需要在账号管理中单独配置。",
     "associateHelp": "将当前员工的外部身份和任职关联到所选员工，保留目标员工的资料主来源和主部门。登录验证来源及角色保持原样；关联后只显示一条员工记录。",
     "target": "搜索并选择资料主记录",
-    "noPermission": "需要身份源读取权限才能查看同步员工",
+    "noPermission": "暂无部门成员查询权限",
     "modes": {
       "pending": "待确认",
       "upstream": "来源指定",
@@ -189,8 +189,13 @@
       "unresolved": "待映射",
       "revoked": "已撤销"
     },
-    "authorizationHelp": "用于后台数据权限，调整后使旧会话失效；不会更改员工的主部门。",
-    "membershipSource": "任职来源"
+    "membershipSource": "任职来源",
+    "localSource": "本地维护",
+    "unassigned": "未分配部门",
+    "setDepartment": "设置部门",
+    "localDepartmentHelp": "设置人员所属的本地部门，不改变账号的数据权限。",
+    "permissionDepartment": "权限部门",
+    "permissionDepartmentHelp": "用于账号数据权限，修改后使现有会话失效；人员归属在部门管理中设置。"
   },
   "email": "邮箱",
   "phone": "手机号",
@@ -283,5 +288,6 @@
     "treeEmpty": "首次预览并应用后显示来源组织；预览明细可查看外部部门 ID。",
     "selectRoot": "请选择目标组织",
     "ldapInvalid": "请填写完整且不重复的 LDAP 属性值与部门对应关系。"
-  }
+  },
+  "directoryBindPersonnelHint": "目录身份绑定后，人员归属由同步目录维护，本地人员记录合并到该目录人员；需要人员归属管理权限。"
 }

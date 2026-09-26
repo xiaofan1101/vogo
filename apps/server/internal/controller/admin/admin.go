@@ -72,7 +72,6 @@ var (
 	Online         = monitorController.Online
 	OperLog        = monitorController.OperLog
 	PlatformAudit  = platformController.PlatformAudit
-	Portal         = contentController.Portal
 	Post           = systemController.Post
 	Queue          = systemController.Queue
 	Role           = systemController.Role

@@ -1,0 +1,43 @@
+package v1
+
+import (
+	"context"
+	v1 "vogo/api/api/content/v1"
+	"vogo/internal/service"
+)
+
+var Portal = cPortal{}
+
+type cPortal struct{}
+
+func (c *cPortal) SiteConfig(ctx context.Context, req *v1.PortalSiteConfigReq) (res *v1.PortalSiteConfigRes, err error) {
+	output, err := service.Cms().PortalSiteConfig(ctx, mapTenantPublicConfigInput(req.TenantId, req.Host))
+	if err != nil {
+		return nil, err
+	}
+	return mapTenantPublicConfigOutput(output), nil
+}
+
+func (c *cPortal) Home(ctx context.Context, req *v1.PortalHomeReq) (res *v1.PortalHomeRes, err error) {
+	output, err := service.Cms().PortalHome(ctx, mapPortalHomeInput(req))
+	if err != nil {
+		return nil, err
+	}
+	return mapPortalHomeOutput(output), nil
+}
+
+func (c *cPortal) ArticleList(ctx context.Context, req *v1.PortalArticleListReq) (res *v1.PortalArticleListRes, err error) {
+	output, err := service.Cms().PortalArticleList(ctx, mapPortalArticleListInput(req))
+	if err != nil {
+		return nil, err
+	}
+	return mapPortalArticleListOutput(output), nil
+}
+
+func (c *cPortal) ArticleDetail(ctx context.Context, req *v1.PortalArticleDetailReq) (res *v1.PortalArticleDetailRes, err error) {
+	output, err := service.Cms().PortalArticleDetail(ctx, mapPortalArticleDetailInput(req))
+	if err != nil {
+		return nil, err
+	}
+	return mapPortalArticleDetailOutput(output), nil
+}

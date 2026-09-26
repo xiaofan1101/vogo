@@ -1,58 +1,6 @@
-package content
+package v1
 
-import (
-	"github.com/gogf/gf/v2/frame/g"
-
-	tenantv1 "vogo/api/admin/tenant"
-)
-
-type PortalSiteConfigReq struct {
-	g.Meta   `path:"/site/config" method:"get" tags:"官网" summary:"获取官网站点配置"`
-	TenantId string `json:"tenantId"`
-	Host     string `json:"host"`
-}
-
-type PortalSiteConfigRes = tenantv1.TenantPublicConfigRes
-
-type PortalHomeReq struct {
-	g.Meta   `path:"/cms/home" method:"get" tags:"官网" summary:"获取官网首页内容"`
-	TenantId string `json:"tenantId"`
-	Host     string `json:"host"`
-}
-
-type PortalHomeRes struct {
-	Site     tenantv1.TenantPublicConfigRes `json:"site"`
-	Page     CmsPageItem                    `json:"page"`
-	Blocks   []CmsBlockItem                 `json:"blocks"`
-	Articles []CmsArticleItem               `json:"articles"`
-}
-
-type PortalArticleListReq struct {
-	g.Meta   `path:"/cms/articles" method:"get" tags:"官网" summary:"获取官网文章列表"`
-	TenantId string `json:"tenantId"`
-	Host     string `json:"host"`
-	Page     int    `json:"page" d:"1" v:"min:1"`
-	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:50"`
-	Type     string `json:"type"`
-	Keyword  string `json:"keyword"`
-}
-
-type PortalArticleListRes struct {
-	Items []CmsArticleItem `json:"items"`
-	Total int              `json:"total"`
-}
-
-type PortalArticleDetailReq struct {
-	g.Meta   `path:"/cms/article/detail" method:"get" tags:"官网" summary:"获取官网文章详情"`
-	TenantId string `json:"tenantId"`
-	Host     string `json:"host"`
-	Id       int64  `json:"id"`
-	Slug     string `json:"slug"`
-}
-
-type PortalArticleDetailRes struct {
-	Item CmsArticleItem `json:"item"`
-}
+import "github.com/gogf/gf/v2/frame/g"
 
 type PortalMemberRegisterReq struct {
 	g.Meta   `path:"/member/register" method:"post" tags:"官网会员" summary:"官网会员注册"`

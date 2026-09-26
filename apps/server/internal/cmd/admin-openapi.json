@@ -5680,273 +5680,6 @@
         "properties": {},
         "type": "object"
       },
-      "admin.content.PortalArticleDetailReq": {
-        "properties": {
-          "host": {
-            "type": "string"
-          },
-          "id": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "slug": {
-            "type": "string"
-          },
-          "tenantId": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "admin.content.PortalArticleDetailRes": {
-        "properties": {
-          "item": {
-            "$ref": "#/components/schemas/admin.content.CmsArticleItem"
-          }
-        },
-        "type": "object"
-      },
-      "admin.content.PortalArticleListReq": {
-        "properties": {
-          "host": {
-            "type": "string"
-          },
-          "keyword": {
-            "type": "string"
-          },
-          "page": {
-            "default": 1,
-            "format": "int32",
-            "minimum": 1,
-            "type": "integer"
-          },
-          "pageSize": {
-            "default": 10,
-            "format": "int32",
-            "maximum": 50,
-            "minimum": 1,
-            "type": "integer"
-          },
-          "tenantId": {
-            "type": "string"
-          },
-          "type": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "admin.content.PortalArticleListRes": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/admin.content.CmsArticleItem"
-            },
-            "type": "array"
-          },
-          "total": {
-            "format": "int32",
-            "type": "integer"
-          }
-        },
-        "type": "object"
-      },
-      "admin.content.PortalHomeReq": {
-        "properties": {
-          "host": {
-            "type": "string"
-          },
-          "tenantId": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "admin.content.PortalHomeRes": {
-        "properties": {
-          "articles": {
-            "items": {
-              "$ref": "#/components/schemas/admin.content.CmsArticleItem"
-            },
-            "type": "array"
-          },
-          "blocks": {
-            "items": {
-              "$ref": "#/components/schemas/admin.content.CmsBlockItem"
-            },
-            "type": "array"
-          },
-          "page": {
-            "$ref": "#/components/schemas/admin.content.CmsPageItem"
-          },
-          "site": {
-            "$ref": "#/components/schemas/admin.tenant.TenantPublicConfigRes"
-          }
-        },
-        "type": "object"
-      },
-      "admin.content.PortalMemberLoginReq": {
-        "properties": {
-          "password": {
-            "type": "string"
-          },
-          "tenantId": {
-            "type": "string"
-          },
-          "username": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "password",
-          "username"
-        ],
-        "type": "object"
-      },
-      "admin.content.PortalMemberLoginRes": {
-        "properties": {
-          "accessToken": {
-            "type": "string"
-          },
-          "memberId": {
-            "type": "string"
-          },
-          "nickname": {
-            "type": "string"
-          },
-          "tenantId": {
-            "type": "string"
-          },
-          "userId": {
-            "type": "string"
-          },
-          "username": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "admin.content.PortalMemberProfileReq": {
-        "properties": {},
-        "type": "object"
-      },
-      "admin.content.PortalMemberProfileRes": {
-        "properties": {
-          "avatarAttachmentId": {
-            "type": "string"
-          },
-          "avatarUrl": {
-            "type": "string"
-          },
-          "balance": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "birthday": {
-            "type": "string"
-          },
-          "email": {
-            "type": "string"
-          },
-          "gender": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "groupId": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "levelId": {
-            "type": "string"
-          },
-          "nickname": {
-            "type": "string"
-          },
-          "phone": {
-            "type": "string"
-          },
-          "points": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "realName": {
-            "type": "string"
-          },
-          "registerAt": {
-            "type": "string"
-          },
-          "registerIp": {
-            "type": "string"
-          },
-          "status": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "tenantId": {
-            "type": "string"
-          },
-          "userId": {
-            "type": "string"
-          },
-          "username": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "admin.content.PortalMemberRegisterReq": {
-        "properties": {
-          "birthday": {
-            "type": "string"
-          },
-          "email": {
-            "type": "string"
-          },
-          "nickname": {
-            "type": "string"
-          },
-          "password": {
-            "type": "string"
-          },
-          "phone": {
-            "type": "string"
-          },
-          "realName": {
-            "type": "string"
-          },
-          "tenantId": {
-            "type": "string"
-          },
-          "username": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "password",
-          "username"
-        ],
-        "type": "object"
-      },
-      "admin.content.PortalMemberRegisterRes": {
-        "properties": {},
-        "type": "object"
-      },
-      "admin.content.PortalSiteConfigReq": {
-        "properties": {
-          "host": {
-            "type": "string"
-          },
-          "tenantId": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "admin.content.PortalSiteConfigRes": {
-        "$ref": "#/components/schemas/admin.tenant.TenantPublicConfigRes"
-      },
       "admin.dashboard.DashboardOverview": {
         "properties": {
           "onlineCount": {
@@ -21464,6 +21197,365 @@
         "properties": {},
         "type": "object"
       },
+      "api.content.v1.AuditInfo": {
+        "properties": {
+          "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "api.content.v1.CmsArticleItem": {
+        "properties": {
+          "categoryId": {
+            "type": "string"
+          },
+          "categoryName": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "cover": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "type": "string"
+          },
+          "seoDescription": {
+            "type": "string"
+          },
+          "seoKeywords": {
+            "type": "string"
+          },
+          "seoTitle": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "sort": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "api.content.v1.CmsBlockItem": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
+          "extra": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "image": {
+            "type": "string"
+          },
+          "linkUrl": {
+            "type": "string"
+          },
+          "pageSlug": {
+            "type": "string"
+          },
+          "sort": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "subtitle": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "api.content.v1.CmsPageItem": {
+        "properties": {
+          "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "remark": {
+            "type": "string"
+          },
+          "seoDescription": {
+            "type": "string"
+          },
+          "seoKeywords": {
+            "type": "string"
+          },
+          "seoTitle": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "sort": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "api.content.v1.PortalArticleDetailReq": {
+        "properties": {
+          "host": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "tenantId": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "api.content.v1.PortalArticleDetailRes": {
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/api.content.v1.CmsArticleItem"
+          }
+        },
+        "type": "object"
+      },
+      "api.content.v1.PortalArticleListReq": {
+        "properties": {
+          "host": {
+            "type": "string"
+          },
+          "keyword": {
+            "type": "string"
+          },
+          "page": {
+            "default": 1,
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "pageSize": {
+            "default": 10,
+            "format": "int32",
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "tenantId": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "api.content.v1.PortalArticleListRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/api.content.v1.CmsArticleItem"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "api.content.v1.PortalHomeReq": {
+        "properties": {
+          "host": {
+            "type": "string"
+          },
+          "tenantId": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "api.content.v1.PortalHomeRes": {
+        "properties": {
+          "articles": {
+            "items": {
+              "$ref": "#/components/schemas/api.content.v1.CmsArticleItem"
+            },
+            "type": "array"
+          },
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/api.content.v1.CmsBlockItem"
+            },
+            "type": "array"
+          },
+          "page": {
+            "$ref": "#/components/schemas/api.content.v1.CmsPageItem"
+          },
+          "site": {
+            "$ref": "#/components/schemas/api.content.v1.PortalSiteConfigRes"
+          }
+        },
+        "type": "object"
+      },
+      "api.content.v1.PortalSiteConfigReq": {
+        "properties": {
+          "host": {
+            "type": "string"
+          },
+          "tenantId": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "api.content.v1.PortalSiteConfigRes": {
+        "properties": {
+          "adminEntryEnabled": {
+            "type": "boolean"
+          },
+          "defaultHomePath": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "logo": {
+            "type": "string"
+          },
+          "maintenanceEnabled": {
+            "type": "boolean"
+          },
+          "maintenanceMessage": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "rememberAccountEnabled": {
+            "type": "boolean"
+          },
+          "systemName": {
+            "type": "string"
+          },
+          "tenantId": {
+            "type": "string"
+          },
+          "theme": {
+            "additionalProperties": true,
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
       "api.docs.v1.DetailReq": {
         "properties": {
           "slug": {
@@ -22550,6 +22642,154 @@
             "type": "integer"
           }
         },
+        "type": "object"
+      },
+      "api.member.v1.PortalMemberLoginReq": {
+        "properties": {
+          "password": {
+            "type": "string"
+          },
+          "tenantId": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "password",
+          "username"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.PortalMemberLoginRes": {
+        "properties": {
+          "accessToken": {
+            "type": "string"
+          },
+          "memberId": {
+            "type": "string"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "tenantId": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "api.member.v1.PortalMemberProfileReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "api.member.v1.PortalMemberProfileRes": {
+        "properties": {
+          "avatarAttachmentId": {
+            "type": "string"
+          },
+          "avatarUrl": {
+            "type": "string"
+          },
+          "balance": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "birthday": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "gender": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "groupId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "levelId": {
+            "type": "string"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "points": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "realName": {
+            "type": "string"
+          },
+          "registerAt": {
+            "type": "string"
+          },
+          "registerIp": {
+            "type": "string"
+          },
+          "status": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "tenantId": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "api.member.v1.PortalMemberRegisterReq": {
+        "properties": {
+          "birthday": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "realName": {
+            "type": "string"
+          },
+          "tenantId": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "password",
+          "username"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.PortalMemberRegisterRes": {
+        "properties": {},
         "type": "object"
       },
       "api.member.v1.QRApproveReq": {
@@ -62610,7 +62850,7 @@
                     {
                       "properties": {
                         "data": {
-                          "$ref": "#/components/schemas/admin.content.PortalArticleDetailRes"
+                          "$ref": "#/components/schemas/api.content.v1.PortalArticleDetailRes"
                         }
                       },
                       "type": "object"
@@ -62723,7 +62963,7 @@
                     {
                       "properties": {
                         "data": {
-                          "$ref": "#/components/schemas/admin.content.PortalArticleListRes"
+                          "$ref": "#/components/schemas/api.content.v1.PortalArticleListRes"
                         }
                       },
                       "type": "object"
@@ -62797,7 +63037,7 @@
                     {
                       "properties": {
                         "data": {
-                          "$ref": "#/components/schemas/admin.content.PortalHomeRes"
+                          "$ref": "#/components/schemas/api.content.v1.PortalHomeRes"
                         }
                       },
                       "type": "object"
@@ -63927,7 +64167,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/admin.content.PortalMemberLoginReq"
+                "$ref": "#/components/schemas/api.member.v1.PortalMemberLoginReq"
               }
             }
           },
@@ -63945,7 +64185,7 @@
                     {
                       "properties": {
                         "data": {
-                          "$ref": "#/components/schemas/admin.content.PortalMemberLoginRes"
+                          "$ref": "#/components/schemas/api.member.v1.PortalMemberLoginRes"
                         }
                       },
                       "type": "object"
@@ -65554,7 +65794,7 @@
                     {
                       "properties": {
                         "data": {
-                          "$ref": "#/components/schemas/admin.content.PortalMemberProfileRes"
+                          "$ref": "#/components/schemas/api.member.v1.PortalMemberProfileRes"
                         }
                       },
                       "type": "object"
@@ -66264,7 +66504,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/admin.content.PortalMemberRegisterReq"
+                "$ref": "#/components/schemas/api.member.v1.PortalMemberRegisterReq"
               }
             }
           },
@@ -66282,7 +66522,7 @@
                     {
                       "properties": {
                         "data": {
-                          "$ref": "#/components/schemas/admin.content.PortalMemberRegisterRes"
+                          "$ref": "#/components/schemas/api.member.v1.PortalMemberRegisterRes"
                         }
                       },
                       "type": "object"
@@ -67067,7 +67307,7 @@
                     {
                       "properties": {
                         "data": {
-                          "$ref": "#/components/schemas/admin.content.PortalSiteConfigRes"
+                          "$ref": "#/components/schemas/api.content.v1.PortalSiteConfigRes"
                         }
                       },
                       "type": "object"

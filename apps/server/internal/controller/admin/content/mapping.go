@@ -4,7 +4,6 @@ import (
 	v1 "vogo/api/admin/content"
 	commonController "vogo/internal/controller/admin/common"
 	"vogo/internal/model"
-	"vogo/utility"
 )
 
 func mapCmsCategoryListInput(req *v1.CmsCategoryListReq) *model.CmsCategoryListInput {
@@ -114,83 +113,5 @@ func mapCmsBlockEditInput(req *v1.CmsBlockEditReq) *model.CmsBlockEditInput {
 		Id: req.Id, PageSlug: req.PageSlug, Code: req.Code, Title: req.Title,
 		Subtitle: req.Subtitle, Content: req.Content, Image: req.Image, LinkUrl: req.LinkUrl,
 		Extra: req.Extra, Status: req.Status, Sort: req.Sort,
-	}
-}
-
-func mapTenantPublicConfigInput(tenantId, host string) *model.TenantPublicConfigInput {
-	return &model.TenantPublicConfigInput{TenantId: tenantId, Host: host}
-}
-
-func mapTenantPublicConfigOutput(output *model.TenantPublicConfigOutput) *v1.PortalSiteConfigRes {
-	return &v1.PortalSiteConfigRes{
-		TenantId: output.TenantId, Name: output.Name, SystemName: output.SystemName,
-		Domain: output.Domain, Logo: output.Logo, Theme: output.Theme,
-		AdminEntryEnabled: output.AdminEntryEnabled, DefaultHomePath: output.DefaultHomePath,
-		RememberAccountEnabled: output.RememberAccountEnabled, MaintenanceEnabled: output.MaintenanceEnabled,
-		MaintenanceMessage: output.MaintenanceMessage,
-	}
-}
-
-func mapPortalHomeInput(req *v1.PortalHomeReq) *model.CmsPortalHomeInput {
-	return &model.CmsPortalHomeInput{TenantId: req.TenantId, Host: req.Host}
-}
-
-func mapPortalHomeOutput(output *model.CmsPortalHomeOutput) *v1.PortalHomeRes {
-	page := mapCmsPageItems([]model.CmsPageItem{output.Page})[0]
-	return &v1.PortalHomeRes{Site: *mapTenantPublicConfigOutput(&output.Site), Page: page, Blocks: mapCmsBlockItems(output.Blocks), Articles: mapCmsArticleItems(output.Articles)}
-}
-
-func mapPortalArticleListInput(req *v1.PortalArticleListReq) *model.CmsPortalArticleListInput {
-	return &model.CmsPortalArticleListInput{TenantId: req.TenantId, Host: req.Host, Page: req.Page, PageSize: req.PageSize, Type: req.Type, Keyword: req.Keyword}
-}
-
-func mapPortalArticleListOutput(output *model.CmsArticleListOutput) *v1.PortalArticleListRes {
-	return &v1.PortalArticleListRes{Items: mapCmsArticleItems(output.Items), Total: output.Total}
-}
-
-func mapPortalArticleDetailInput(req *v1.PortalArticleDetailReq) *model.CmsPortalArticleDetailInput {
-	return &model.CmsPortalArticleDetailInput{TenantId: req.TenantId, Host: req.Host, Id: req.Id, Slug: req.Slug}
-}
-
-func mapPortalArticleDetailOutput(output *model.CmsArticleItem) *v1.PortalArticleDetailRes {
-	items := mapCmsArticleItems([]model.CmsArticleItem{*output})
-	return &v1.PortalArticleDetailRes{Item: items[0]}
-}
-
-func mapPortalMemberRegisterInput(req *v1.PortalMemberRegisterReq, host string) *model.MemberPortalRegisterInput {
-	return &model.MemberPortalRegisterInput{
-		TenantId: req.TenantId, Host: host, Username: req.Username, Password: req.Password, Phone: req.Phone,
-		Email: req.Email, Nickname: req.Nickname, RealName: req.RealName, Birthday: req.Birthday,
-	}
-}
-
-func mapPortalMemberLoginInput(req *v1.PortalMemberLoginReq, host string) *model.MemberPortalLoginInput {
-	return &model.MemberPortalLoginInput{TenantId: req.TenantId, Host: host, Username: req.Username, Password: req.Password}
-}
-
-func mapPortalMemberLoginOutput(output *model.MemberPortalLoginOutput) *v1.PortalMemberLoginRes {
-	return &v1.PortalMemberLoginRes{
-		AccessToken: output.AccessToken, TenantId: output.TenantId, MemberId: output.MemberId,
-		UserId: output.UserId, Username: output.Username, Nickname: output.Nickname,
-	}
-}
-
-func mapPortalMemberProfileInput(claims *utility.MemberJwtClaims) *model.MemberPortalProfileInput {
-	if claims == nil {
-		return nil
-	}
-	return &model.MemberPortalProfileInput{
-		TenantId: claims.TenantId, MemberId: claims.MemberId, Username: claims.Username,
-		SessionId: claims.SessionId, SessionVersion: claims.SessionVersion,
-	}
-}
-
-func mapPortalMemberProfileOutput(output *model.MemberPortalProfileOutput) *v1.PortalMemberProfileRes {
-	return &v1.PortalMemberProfileRes{
-		Id: output.Id, TenantId: output.TenantId, UserId: output.UserId, Username: output.Username,
-		Phone: output.Phone, Email: output.Email, Nickname: output.Nickname, RealName: output.RealName,
-		AvatarAttachmentId: output.AvatarAttachmentId, AvatarUrl: output.AvatarUrl,
-		Gender: output.Gender, Birthday: output.Birthday, LevelId: output.LevelId, GroupId: output.GroupId,
-		Points: output.Points, Balance: output.Balance, Status: output.Status, RegisterAt: output.RegisterAt, RegisterIp: output.RegisterIp,
 	}
 }

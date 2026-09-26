@@ -11,7 +11,7 @@ import (
 func TestMemberProfileFieldsAreExposedAcrossAdminPortalAndCSV(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		adminAPI := readMemberContractFile(t, "../../api/admin/member/member.go")
-		portalAPI := readMemberContractFile(t, "../../api/admin/content/portal.go")
+		portalAPI := readMemberContractFile(t, "../../api/api/member/v1/portal.go")
 		serviceSource := readMemberContractFile(t, "member.go")
 		frontendAPI := readMemberContractFile(t, "../../../web-antd-vogo/src/api/member/member.ts")
 

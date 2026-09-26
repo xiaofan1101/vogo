@@ -1,4 +1,5 @@
 {
+  "queueDelayMs": "排队耗时（毫秒）",
   "title": "身份源管理",
   "ldap": "LDAP / Active Directory",
   "wecom": "企业微信",

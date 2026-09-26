@@ -107,7 +107,7 @@ const accountColumns = computed(() =>
   })),
 );
 const runColumns = computed(() =>
-  ['createdAt', 'mode', 'status', 'errorMessage', 'action'].map((key) => ({
+  ['mode', 'queueDelayMs', 'errorMessage', 'status', 'createdAt', 'action'].map((key) => ({
     key,
     dataIndex: key,
     title: t(key),
@@ -784,6 +784,9 @@ onBeforeUnmount(() => {
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'status' || column.key === 'mode'">
                 {{ t(record[column.key]) }}
+              </template>
+              <template v-else-if="column.key === 'queueDelayMs'">
+                {{ record.summary?.queueDelayMs ?? '—' }}
               </template>
               <a-button
                 v-else-if="column.key === 'action'"

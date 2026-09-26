@@ -10,11 +10,10 @@ import (
 	"time"
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
+
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
-	"vogo/internal/security/safelog"
 	"vogo/utility"
 )
 
@@ -23,50 +22,36 @@ var identityStart sync.Once
 func (s *sIdentitySource) Start(ctx context.Context) {
 	identityStart.Do(func() {
 		go func() {
-			ticker := time.NewTicker(5 * time.Second)
-			defer ticker.Stop()
 			cursor := ""
-			for {
-				select {
-				case <-ctx.Done():
-					return
-				case <-ticker.C:
-				}
-				var tenants []string
-				err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-					rows, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Fields("id").WhereGT("id", cursor).Where(do.Tenant{Status: 1}).Order("id").Limit(20).Array()
-					for _, r := range rows {
-						tenants = append(tenants, r.String())
-					}
-					return err
-				})
-				if err != nil {
-					g.Log().Warningf(ctx, "身份源租户调度失败 error=%s", safelog.DiagnosticError(err))
-					continue
-				}
-				if len(tenants) == 0 {
-					cursor = ""
-					continue
-				}
-				cursor = tenants[len(tenants)-1]
-				for _, tenant := range tenants {
-					child, cancel := context.WithTimeout(bizctx.WithValues(ctx, bizctx.Values{TenantID: tenant}), 2*time.Minute)
-					err = s.processIdentitySync(child)
-					cancel()
-					if err != nil {
-						g.Log().Warningf(ctx, "身份源同步失败 tenant=%s error=%s", tenant, safelog.DiagnosticError(err))
-					}
-				}
-			}
+			runIdentityDispatcher(ctx, time.Second, func(ctx context.Context) ([]identityCandidate, error) { return scanIdentityCandidates(ctx, &cursor) }, func(ctx context.Context, c identityCandidate) error { return s.processIdentitySync(ctx, c.SourceID) })
 		}()
 	})
 }
-func (s *sIdentitySource) processIdentitySync(ctx context.Context) error {
+func (s *sIdentitySource) processIdentitySync(ctx context.Context, sourceID int64) error {
+	return s.processIdentitySyncWithReader(ctx, sourceID, func(ctx context.Context, cfg directory.Config) (directory.Snapshot, error) {
+		p, err := directory.New(cfg)
+		if err != nil {
+			return directory.Snapshot{}, err
+		}
+		return p.Snapshot(ctx)
+	})
+}
+
+func (s *sIdentitySource) processIdentitySyncWithReader(ctx context.Context, sourceID int64, read func(context.Context, directory.Config) (directory.Snapshot, error)) error {
 	tenant := bizctx.TenantID(ctx)
 	var run entity.AdminIdentitySyncRun
 	var source entity.AdminIdentitySource
 	var cfg directory.Config
 	err := Tenant().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		// Serialize admission for a tenant across replicas, without holding a
+		// connection or transaction while reading an external directory.
+		locked, err := tx.GetValue("SELECT pg_try_advisory_xact_lock(hashtextextended($1,0))", "identity-admission:"+tenant)
+		if err != nil {
+			return err
+		}
+		if !locked.Bool() {
+			return nil
+		}
 		if err := cleanupIdentityHistoryTx(ctx, tx, tenant); err != nil {
 			return err
 		}
@@ -74,8 +59,15 @@ func (s *sIdentitySource) processIdentitySync(ctx context.Context) error {
 		if _, err := dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, Status: "running"}).WhereLT("lease_until", gtime.Now()).Data(do.AdminIdentitySyncRun{Status: "failed", ErrorMessage: "目录读取中断，请重新预览", FinishedAt: gtime.Now(), Snapshot: gjson.New(map[string]any{})}).Update(); err != nil {
 			return err
 		}
+		running, err := dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, Status: "running"}).Count()
+		if err != nil {
+			return err
+		}
+		if running >= identityTenantWorkers {
+			return nil
+		}
 		var due entity.AdminIdentitySource
-		if err := identityOptional(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: tenant, Status: 1}).WhereNotIn("kind", []string{"oauth2", "oidc", "saml"}).Where("next_sync_at IS NULL OR next_sync_at<=NOW()").Fields("id,tenant_id,kind,version,sync_interval,stale_seconds").Order("next_sync_at,id").Limit(1).LockUpdateSkipLocked().Scan(&due)); err != nil {
+		if err := identityOptional(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: tenant, Id: sourceID, Status: 1}).WhereNotIn("kind", []string{"oauth2", "oidc", "saml"}).Where("next_sync_at IS NULL OR next_sync_at<=NOW()").Fields("id,tenant_id,kind,version,sync_interval,stale_seconds").Order("next_sync_at,id").Limit(1).LockUpdateSkipLocked().Scan(&due)); err != nil {
 			return err
 		}
 		if due.Id > 0 {
@@ -96,13 +88,12 @@ func (s *sIdentitySource) processIdentitySync(ctx context.Context) error {
 				return err
 			}
 		}
-		if err := identityOptional(dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, Status: "queued"}).Fields("id,tenant_id,source_id,source_version,mode").Order("id").Limit(1).LockUpdateSkipLocked().Scan(&run)); err != nil {
+		if err := identityOptional(dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, SourceId: sourceID, Status: "queued"}).Fields("id,tenant_id,source_id,source_version,mode,created_at").Order("id").Limit(1).LockUpdateSkipLocked().Scan(&run)); err != nil {
 			return err
 		}
 		if run.Id == 0 {
 			return nil
 		}
-		var err error
 		source, err = sourceTx(ctx, tx, run.SourceId, false)
 		if err != nil {
 			return err
@@ -111,16 +102,14 @@ func (s *sIdentitySource) processIdentitySync(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		return identityOne(dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, Id: run.Id, Status: "queued"}).Data(do.AdminIdentitySyncRun{Status: "running", LeaseUntil: gtime.New(time.Now().Add(3 * time.Minute))}).Update())
+		return identityOne(dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, Id: run.Id, Status: "queued"}).Data(do.AdminIdentitySyncRun{Status: "running", LeaseUntil: gtime.New(time.Now().Add(identityLeaseDuration)), Summary: gjson.New(map[string]any{"queueDelayMs": identityQueueDelay(run.CreatedAt)})}).Update())
 	})
 	if err != nil || run.Id == 0 {
 		return err
 	}
-	provider, readErr := directory.New(cfg)
-	var snap directory.Snapshot
-	if readErr == nil {
-		snap, readErr = provider.Snapshot(ctx)
-	}
+	queueDelayMs := identityQueueDelay(run.CreatedAt)
+	g.Log().Infof(ctx, "身份源同步领取 source=%d queue_delay_ms=%d", sourceID, queueDelayMs)
+	snap, readErr := read(ctx, cfg)
 	if readErr == nil {
 		readErr = snap.Validate()
 	}
@@ -131,6 +120,13 @@ func (s *sIdentitySource) processIdentitySync(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+		active, err := dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, Id: run.Id, Status: "running"}).Where("lease_until>clock_timestamp()").Count()
+		if err != nil {
+			return err
+		}
+		if active != 1 {
+			return identityError("同步执行租约已失效")
+		}
 		if current.Version != run.SourceVersion {
 			readErr = identityError("配置已变化，请重新预览")
 		}
@@ -138,7 +134,7 @@ func (s *sIdentitySource) processIdentitySync(ctx context.Context) error {
 			if _, err = dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: tenant, Id: source.Id}).Data(do.AdminIdentitySource{LastError: "目录读取失败，请检查连接、应用权限或配置版本"}).Update(); err != nil {
 				return err
 			}
-			return identityOne(dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, Id: run.Id, Status: "running"}).Data(do.AdminIdentitySyncRun{Status: "failed", ErrorMessage: "目录读取失败，请检查连接、应用权限或配置版本", FinishedAt: gtime.Now()}).Update())
+			return identityOne(dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, Id: run.Id, Status: "running"}).Where("lease_until>clock_timestamp()").Data(do.AdminIdentitySyncRun{Status: "failed", ErrorMessage: "目录读取失败，请检查连接、应用权限或配置版本", FinishedAt: gtime.Now()}).Update())
 		}
 		users, orgs, err := identityRowsTx(ctx, tx, source)
 		if err != nil {
@@ -164,7 +160,7 @@ func (s *sIdentitySource) processIdentitySync(ctx context.Context) error {
 				return err
 			}
 		}
-		return identityOne(dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, Id: run.Id, Status: "running"}).Data(do.AdminIdentitySyncRun{Status: "ready", Snapshot: encrypted, Summary: gjson.New(map[string]any{"users": len(snap.Users), "departments": len(snap.Departments), "revoked": revoked, "activeBefore": active}), FinishedAt: gtime.Now()}).Update())
+		return identityOne(dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, Id: run.Id, Status: "running"}).Where("lease_until>clock_timestamp()").Data(do.AdminIdentitySyncRun{Status: "ready", Snapshot: encrypted, Summary: gjson.New(map[string]any{"users": len(snap.Users), "departments": len(snap.Departments), "revoked": revoked, "activeBefore": active, "queueDelayMs": queueDelayMs}), FinishedAt: gtime.Now()}).Update())
 	})
 	if err != nil {
 		return err
@@ -214,4 +210,11 @@ func cleanupIdentityHistoryTx(ctx context.Context, tx gdb.TX, tenant string) err
 		}
 	}
 	return nil
+}
+
+func identityQueueDelay(created *gtime.Time) int64 {
+	if created == nil {
+		return 0
+	}
+	return max(0, time.Since(created.Time).Milliseconds())
 }

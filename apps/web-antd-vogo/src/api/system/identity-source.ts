@@ -122,7 +122,7 @@ export interface IdentityRun {
   mode: string;
   errorMessage: string;
   createdAt: string;
-  summary: Record<string, number>;
+  summary: Record<string, number> & { queueDelayMs?: number };
 }
 export interface IdentityItem {
   id: string;

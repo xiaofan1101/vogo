@@ -1,4 +1,5 @@
 {
+  "queueDelayMs": "Queue delay (ms)",
   "title": "Identity sources",
   "ldap": "LDAP / Active Directory",
   "wecom": "WeCom",

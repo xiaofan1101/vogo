@@ -6,6 +6,18 @@ import { describe, expect, it } from 'vitest';
 const appRoot = join(process.cwd(), 'apps/web-antd-vogo');
 const source = (path: string) => readFileSync(join(appRoot, path), 'utf8');
 
+function configurationSource() {
+  return [
+    'index.vue',
+    'components/configuration-editor.vue',
+    'components/authority-editor.vue',
+    'components/package-dialog.vue',
+    'components/gateway-certificate-panel.vue',
+  ]
+    .map((file) => source(`src/views/agent-manager/configuration/${file}`))
+    .join('\n');
+}
+
 function leafKeys(value: unknown, prefix = ''): string[] {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return [prefix];
   return Object.entries(value).flatMap(([key, item]) =>
@@ -17,7 +29,7 @@ describe('agent manager architecture contract', () => {
   it('provisions nodes by automatic configuration enrollment instead of node-page credentials', () => {
     const api = source('src/api/agent-manager/index.ts');
     const nodes = source('src/views/agent-manager/nodes/index.vue');
-    const configuration = source('src/views/agent-manager/configuration/index.vue');
+    const configuration = configurationSource();
 
     expect(api).toContain('downloadAgentPackageApi');
     expect(api).not.toContain('generateAgentNodeCredentialApi');
@@ -31,7 +43,7 @@ describe('agent manager architecture contract', () => {
 
   it('keeps Task execution policy out of common Agent configuration', () => {
     const api = source('src/api/agent-manager/index.ts');
-    const configuration = source('src/views/agent-manager/configuration/index.vue');
+    const configuration = configurationSource();
     for (const field of [
       'blockStrategy',
       'maxConcurrency',
@@ -109,7 +121,7 @@ describe('agent manager architecture contract', () => {
 
   it('keeps CA private keys write-only and enrollment bootstrap data bounded to downloads', () => {
     const api = source('src/api/agent-manager/index.ts');
-    const configuration = source('src/views/agent-manager/configuration/index.vue');
+    const configuration = configurationSource();
     const nodes = source('src/views/agent-manager/nodes/index.vue');
     expect(configuration).toContain('privateKeyPem');
     expect(configuration).toContain('certificatePem');
@@ -126,7 +138,7 @@ describe('agent manager architecture contract', () => {
 
   it('keeps one-time enrollment tickets atomic with the Agent binary download', () => {
     const api = source('src/api/agent-manager/index.ts');
-    const configuration = source('src/views/agent-manager/configuration/index.vue');
+    const configuration = configurationSource();
     const zh = JSON.parse(source('src/locales/langs/zh-CN/agent-manager.json'));
     const en = JSON.parse(source('src/locales/langs/en-US/agent-manager.json'));
 
@@ -148,7 +160,7 @@ describe('agent manager architecture contract', () => {
 
   it('edits the automatically provisioned Agent configuration without an unsafe create path', () => {
     const api = source('src/api/agent-manager/index.ts');
-    const configuration = source('src/views/agent-manager/configuration/index.vue');
+    const configuration = configurationSource();
 
     expect(configuration).not.toContain('@click="editConfiguration()"');
     expect(configuration).not.toContain('agent-manager.configuration.add');
@@ -161,7 +173,7 @@ describe('agent manager architecture contract', () => {
 
   it('loads package readiness and exposes only downloadable Agent targets', () => {
     const api = source('src/api/agent-manager/index.ts');
-    const configuration = source('src/views/agent-manager/configuration/index.vue');
+    const configuration = configurationSource();
 
     expect(api).toContain('ConfigurationPackageReadiness');
     expect(api).toContain('getAgentPackageReadinessApi');
@@ -175,7 +187,7 @@ describe('agent manager architecture contract', () => {
 
   it('shows verifiable delivery metadata and platform-specific install guidance', () => {
     const api = source('src/api/agent-manager/index.ts');
-    const configuration = source('src/views/agent-manager/configuration/index.vue');
+    const configuration = configurationSource();
 
     expect(configuration).toContain('selectedPackageTarget?.fileName');
     expect(configuration).toContain('selectedPackageTarget?.version');
@@ -189,7 +201,7 @@ describe('agent manager architecture contract', () => {
 
   it('packages only tenant bootstrap data while keeping the SaaS gateway and trust root static', () => {
     const api = source('src/api/agent-manager/index.ts');
-    const configuration = source('src/views/agent-manager/configuration/index.vue');
+    const configuration = configurationSource();
     const zh = JSON.parse(source('src/locales/langs/zh-CN/agent-manager.json'));
     const en = JSON.parse(source('src/locales/langs/en-US/agent-manager.json'));
 
@@ -260,7 +272,7 @@ describe('agent manager architecture contract', () => {
     const api = source('src/api/agent-manager/index.ts');
     const editor = source('src/views/agent-manager/configuration/secret-settings-editor.vue');
     const options = source('src/views/agent-manager/configuration/secret-setting-options.ts');
-    const configuration = source('src/views/agent-manager/configuration/index.vue');
+    const configuration = configurationSource();
     for (const provider of ['plaintext', 'aws', 'gcp', 'azure', 'alibaba', 'tencent', 'huawei']) {
       expect(options).toContain(`'${provider}'`);
     }
@@ -319,7 +331,7 @@ describe('agent manager architecture contract', () => {
   it('tests the saved KMS authentication and decryption without exposing plaintext', () => {
     const api = source('src/api/agent-manager/index.ts');
     const editor = source('src/views/agent-manager/configuration/secret-settings-editor.vue');
-    const configuration = source('src/views/agent-manager/configuration/index.vue');
+    const configuration = configurationSource();
 
     expect(api).toContain('testAgentSecretApi');
     expect(api).toContain('`${prefix}/configurations/secrets/test`');
@@ -356,7 +368,7 @@ describe('agent manager architecture contract', () => {
   });
 
   it('loads configuration and CA tabs only for authorized consumers', () => {
-    const configuration = source('src/views/agent-manager/configuration/index.vue');
+    const configuration = configurationSource();
     expect(configuration).toContain('canViewConfigurations');
     expect(configuration).toContain('canViewAuthorities');
     expect(configuration).toContain('canViewPage');
@@ -366,7 +378,7 @@ describe('agent manager architecture contract', () => {
 
   it('lets only platform administrators manage the Agent Gateway server certificate', () => {
     const api = source('src/api/agent-manager/index.ts');
-    const configuration = source('src/views/agent-manager/configuration/index.vue');
+    const configuration = configurationSource();
     const zh = JSON.parse(source('src/locales/langs/zh-CN/agent-manager.json'));
     const en = JSON.parse(source('src/locales/langs/en-US/agent-manager.json'));
 

@@ -6,6 +6,12 @@
       "sourceType": "github",
       "skillPath": "skills/goframe-v2/SKILL.md",
       "computedHash": "967b1cf56c99b72a03bb2a19df770fdb7ffeb4dc5e208119724d3dcd9af45324"
+    },
+    "typesafe-ai": {
+      "source": "typesafe-ai/skills",
+      "sourceType": "github",
+      "skillPath": "skills/typesafe-ai/SKILL.md",
+      "computedHash": "9cd84c5e535dec8dec59917c110f9c00b4a61faadb86b432ec7e41051170af12"
     }
   }
 }

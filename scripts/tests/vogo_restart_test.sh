@@ -85,8 +85,13 @@ cat > "$fixture/bin/pnpm" <<'EOF'
 #!/usr/bin/env bash
 set -eu
 printf 'frontend\n' >> "$VOGO_TEST_EVENTS"
-mkdir -p "$2/apps/web-antd-vogo/dist"
-printf '<html>fixture</html>\n' > "$2/apps/web-antd-vogo/dist/index.html"
+case "$4" in
+  @vben/web-antd-vogo) app=web-antd-vogo ;;
+  @vben/portal) app=portal ;;
+  *) exit 2 ;;
+esac
+mkdir -p "$2/apps/$app/dist"
+printf '<html>%s</html>\n' "$app" > "$2/apps/$app/dist/index.html"
 EOF
 
 cat > "$fixture/bin/gf" <<'EOF'
@@ -94,6 +99,10 @@ cat > "$fixture/bin/gf" <<'EOF'
 set -eu
 [[ "$1" == pack ]] || exit 2
 [[ ! -e "$3" ]] || { printf 'unexpected overwrite confirmation\n' >&2; exit 3; }
+if [[ "$2" == */resource && "$2" != *,* ]]; then
+  grep -q 'web-antd-vogo' "$2/public/admin/index.html"
+  grep -q 'portal' "$2/public/portal/index.html"
+fi
 printf 'pack\n' >> "$VOGO_TEST_EVENTS"
 printf 'package packed\n' > "$3"
 EOF

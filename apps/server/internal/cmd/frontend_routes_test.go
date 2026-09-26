@@ -18,13 +18,13 @@ import (
 	"vogo/internal/middleware"
 )
 
-func TestFrontendRootWithoutPortalRedirectsToAdmin(t *testing.T) {
+func TestFrontendRootWithoutPortalReturnsNotFound(t *testing.T) {
 	baseURL := startFrontendTestServer(t, "", false)
 	for _, method := range []string{http.MethodGet, http.MethodHead} {
 		t.Run(method, func(t *testing.T) {
 			response, _ := requestFrontend(t, method, baseURL+"/")
-			if response.StatusCode != http.StatusFound || response.Header.Get("Location") != "/admin/" {
-				t.Fatalf("empty portal root: status=%d location=%q, want 302 to /admin/", response.StatusCode, response.Header.Get("Location"))
+			if response.StatusCode != http.StatusNotFound || response.Header.Get("Location") != "" {
+				t.Fatalf("empty portal root: status=%d location=%q, want 404", response.StatusCode, response.Header.Get("Location"))
 			}
 		})
 	}

@@ -1,16 +1,17 @@
 # Vogo 统一构建与调试
 
-`scripts/vogo/vogo.sh` 是 Server、`web-antd-vogo` 和 Agent 的统一构建、启动与停止入口。脚本只管理自己在
+`scripts/vogo/vogo.sh` 是 Server、后台 `web-antd-vogo`、会员门户 `portal` 和 Agent 的统一构建、启动与停止入口。脚本只管理自己在
 `.dev/runtime/pids` 记录的进程，不扫描或终止其他 Vogo/Go/Node 进程。无参数或 `run`
-会重新编译前端，通过 GoFrame 将静态资源嵌入编译后的 Server，同时编译当前平台的全部可执行 Agent。
+会重新编译后台和门户，通过 GoFrame 将静态资源嵌入编译后的 Server，同时编译当前平台的全部可执行 Agent。
 全部编译成功后，自动停止正在运行的托管 Agent 和 Server，替换程序并从仓库根目录 `.dev` 重新启动；
 不需要先执行 `stop`。`build` 和 `package` 仍是生产构建，产物输出到
 `dist/vogo`。
 
-Server 上的管理后台入口为 `/admin/`。根地址 `/` 优先展示
-`resource/public/portal/index.html` 官网首页（支持磁盘文件和内嵌资源）；未部署官网首页时，
-GET/HEAD 请求会临时重定向到 `/admin/`，避免空目录返回 Forbidden。前端源码开发使用
-`pnpm dev:antd-vogo`，访问 Vite 输出的开发地址。
+Server 的管理后台入口为 `/admin/`，会员门户入口为 `/`。统一构建必须同时生成并嵌入
+`resource/public/admin` 与 `resource/public/portal`；缺少任一入口时构建失败。
+运行时缺少门户的 GET/HEAD 请求返回 404，不跳转到后台。两套前端都使用同源 `/api/v1`。
+源码开发分别使用 `pnpm dev:antd-vogo` 和 `pnpm dev:portal`，访问各自 Vite 地址；
+门户开发端口为 5178，`/api` 代理到本地 Server 8888 端口。
 
 ## 命令
 
@@ -41,8 +42,8 @@ GET/HEAD 请求会临时重定向到 `/admin/`，避免空目录返回 Forbidden
 
 `build` 和 `package` 面向生产发布。`build` 会执行以下工作：
 
-1. 通过 `@vben/web-antd-vogo` 的现有 Vite 构建生成 `/admin/` 前端产物。
-2. 将前端临时放入标准 `resource/public/admin` 资源树，通过 GoFrame `gf pack` 生成临时
+1. 分别构建 `@vben/web-antd-vogo`（base 为 `/admin/`）和 `@vben/portal`（base 为 `/`）。
+2. 将产物放入本次临时目录的 `resource/public/admin` 和 `resource/public/portal`，验证两个首页及其引用资源均已内嵌，通过 GoFrame `gf pack` 生成临时
    `internal/packed` 资源代码，再编译为包含 Server 和前端的单一
    `dist/vogo/builds/<build-id>/server/vogo-server`。生成代码在编译完成或失败后都会清理，前端不再作为独立目录交付。
 3. 发现 `apps/agent/*/go.mod`。目录根存在 `main.go` 时，使用 GoFrame `gf pack` 将
@@ -124,7 +125,7 @@ export VOGO_SERVER_CONFIG=/absolute/path/to/server-config
 - 生产 Server 通过 `VOGO_AGENT_TEMPLATE_DIR` 读取 Agent 基础模板；未设置时默认指向
   `dist/vogo/current/agents`。管理员在 UI 选择 Agent 配置、OS、架构和接入方式后，Server 在模板末尾追加
   `tenantId + environment + 可选一次性票据` 并下载。基础模板自身不能启动。
-- 无参数或 `run` 会先构建前端，使用 GoFrame `gf pack` 将前端嵌入 `.dev/server/vogo-server`；
+- 无参数或 `run` 会先构建后台和门户，使用 GoFrame `gf pack` 将前端嵌入 `.dev/server/vogo-server`；
   再编译当前 `GOOS/GOARCH` 的全部可执行 Agent 模板，并在末尾追加
   `default/default` 且无一次性票据的 footer；临时构建全部成功并停止旧服务后，成品写入 `.dev/agents`。Server 读取
   `.dev/templates` 作为本地下载模板目录。
@@ -198,3 +199,7 @@ bash scripts/tests/generate_agent_pki_test.sh
 构建失败保留旧服务、停止失败拒绝启动及 Agent 身份数据保留；不会真正构建项目产物。
 第二项会在临时目录生成短期测试证书，验证证书链、SAN、用途、权限、
 防覆盖和参数边界，退出时删除全部测试密钥。
+
+CI 在两个前端生产构建后运行 `scripts/ci/test-embedded-frontends.sh`，使用真实 GoFrame 资源打包、校验两个首页及其 JS/CSS 引用，并编译 Server。该检查不启动 Server、不需要业务数据库或 Agent 密钥；临时资源代码与二进制在退出时清理。
+
+2026-09-27 验证：两套生产 dist 经真实 `gf pack` 后，内嵌首页及本地资源引用检查通过，Server 编译通过；全量 Go 测试、磁盘/内嵌门户 GET/HEAD 与缺失返回 404、隔离构建和重启夹具均通过。没有启动实际业务服务或完整 Agent 发布；Agent 发布配置仍需由部署环境提供。没有额外主动逻辑。

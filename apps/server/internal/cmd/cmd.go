@@ -692,14 +692,15 @@ func bindFrontendRoutes(s *ghttp.Server, portalRoot, adminRoot string) {
 	s.SetServerRoot(portalRoot)
 	s.AddStaticPath("/admin", adminRoot)
 	s.SetIndexFolder(false)
-	// 未部署官网时，根地址仍提供后台入口；部署官网后保留官网首页。
+	// Portal and admin are separate product entrypoints. A missing portal is a
+	// deployment error and must not silently redirect members into admin login.
 	serveRoot := func(r *ghttp.Request) {
 		indexPath := gfile.Join(portalRoot, "index.html")
 		if gres.Contains(indexPath) || gfile.Exists(indexPath) {
 			r.Response.ServeFile(indexPath)
 			return
 		}
-		r.Response.RedirectTo("/admin/", http.StatusFound)
+		r.Response.WriteStatus(http.StatusNotFound)
 	}
 	s.BindHandler("GET:/", serveRoot)
 	s.BindHandler("HEAD:/", serveRoot)

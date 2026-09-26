@@ -21,6 +21,8 @@ LOG_DIR="$RUNTIME_DIR/logs"
 AGENT_RUN_DIR="${VOGO_AGENT_RUN_DIR:-$DEV_AGENT_RUN_DIR}"
 FRONTEND_PACKAGE="@vben/web-antd-vogo"
 FRONTEND_DIST="$REPO_ROOT/apps/web-antd-vogo/dist"
+PORTAL_PACKAGE="@vben/portal"
+PORTAL_DIST="$REPO_ROOT/apps/portal/dist"
 SERVER_DIR="$REPO_ROOT/apps/server"
 SERVER_BIN="$BUILD_DIR/server/vogo-server"
 DRY_RUN=false
@@ -32,8 +34,8 @@ usage() {
 Usage: ./scripts/vogo/vogo.sh [--dry-run] [command]
 
 Commands:
-  (none)      Rebuild Server+frontend and every Agent, then restart managed services.
-  build       Build one Server+frontend binary and every Agent executable.
+  (none)      Rebuild Server+admin+portal and every Agent, then restart managed services.
+  build       Build one Server+admin+portal binary and every Agent executable.
   package     Run build and create dist/vogo/packages/vogo-<platform>.tar.gz.
   run         Explicit alias for the default .dev rebuild-and-restart behavior.
   stop        Stop all processes started by this script.
@@ -199,13 +201,15 @@ build_server_with_frontend() {
   packed_file="$SERVER_DIR/internal/packed/zz_build_pack_data.go"
   if "$DRY_RUN"; then
     run_command "stage frontend for GoFrame resources" cp -R "$FRONTEND_DIST/." "<staging>/resource/public/admin/"
+    run_command "stage portal for GoFrame resources" cp -R "$PORTAL_DIST/." "<staging>/resource/public/portal/"
     run_command "pack frontend into Server with GoFrame" gf pack "<staging>/resource" "<staging>/zz_build_pack_data.go" -n=packed
     run_command "install generated Server resources" mv -f "<staging>/zz_build_pack_data.go" "$packed_file"
-    run_command "verify embedded frontend" env VOGO_VERIFY_PACKED_FRONTEND=1 go -C "$SERVER_DIR" test ./internal/packed -run TestEmbeddedAdminFrontend -count=1
+    run_command "verify embedded frontend" env VOGO_VERIFY_PACKED_FRONTEND=1 go -C "$SERVER_DIR" test ./internal/packed -run TestEmbeddedProductFrontends -count=1
     run_command "$description" env CGO_ENABLED="${CGO_ENABLED:-0}" go -C "$SERVER_DIR" build -trimpath -ldflags "-s -w" -o "$SERVER_BIN" .
     return
   fi
   [[ -f "$FRONTEND_DIST/index.html" ]] || die "frontend build did not create $FRONTEND_DIST/index.html"
+  [[ -f "$PORTAL_DIST/index.html" ]] || die "portal build did not create $PORTAL_DIST/index.html"
   (
     stage="$(mktemp -d)"
     cleanup_pack() {
@@ -213,12 +217,16 @@ build_server_with_frontend() {
       rm -rf -- "$stage"
     }
     trap cleanup_pack EXIT
-    mkdir -p "$stage/resource/public/admin"
     cp -R "$SERVER_DIR/resource/." "$stage/resource/"
+    # Replace only this build's staging directories, so checked-in placeholders
+    # or locally copied resources cannot leak into the product artifacts.
+    rm -rf -- "$stage/resource/public/admin" "$stage/resource/public/portal"
+    mkdir -p "$stage/resource/public/admin" "$stage/resource/public/portal"
     cp -R "$FRONTEND_DIST/." "$stage/resource/public/admin/"
+    cp -R "$PORTAL_DIST/." "$stage/resource/public/portal/"
     run_command "pack frontend into Server with GoFrame" gf pack "$stage/resource" "$stage/zz_build_pack_data.go" -n=packed
     run_command "install generated Server resources" mv -f "$stage/zz_build_pack_data.go" "$packed_file"
-    run_command "verify embedded frontend" env VOGO_VERIFY_PACKED_FRONTEND=1 go -C "$SERVER_DIR" test ./internal/packed -run TestEmbeddedAdminFrontend -count=1
+    run_command "verify embedded frontend" env VOGO_VERIFY_PACKED_FRONTEND=1 go -C "$SERVER_DIR" test ./internal/packed -run TestEmbeddedProductFrontends -count=1
     run_command "$description" env CGO_ENABLED="${CGO_ENABLED:-0}" go -C "$SERVER_DIR" build -trimpath -ldflags "-s -w" -o "$SERVER_BIN" .
   )
 }
@@ -332,6 +340,7 @@ build_development_all() {
   run_command "prepare development directories" mkdir -p "$DEV_SERVER_DIR" "$DEV_AGENT_TEMPLATE_DIR" "$AGENT_RUN_DIR" "$DEV_TOOL_DIR" "$PID_DIR" "$LOG_DIR"
   prepare_development_pki
   run_command "build development frontend" pnpm --dir "$REPO_ROOT" --filter "$FRONTEND_PACKAGE" run build
+  run_command "build development portal" pnpm --dir "$REPO_ROOT" --filter "$PORTAL_PACKAGE" run build
   build_server_with_frontend "build development Server with embedded frontend"
   run_command "build Agent bootstrap tool" go -C "$REPO_ROOT/apps/agent/bundle" build -trimpath -o "$DEV_TOOL_DIR/vogo-agent-pack" ./cmd/vogo-agent-pack
   while IFS= read -r agent_dir; do
@@ -390,6 +399,7 @@ build_all() {
   require_command gf
   run_command "prepare release directories" mkdir -p "$BUILD_DIR/server" "$BUILD_DIR/agents"
   run_command "build frontend" pnpm --dir "$REPO_ROOT" --filter "$FRONTEND_PACKAGE" run build
+  run_command "build portal" pnpm --dir "$REPO_ROOT" --filter "$PORTAL_PACKAGE" run build
   build_server_with_frontend
 
   while IFS= read -r agent_dir; do

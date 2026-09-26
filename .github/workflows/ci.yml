@@ -39,6 +39,17 @@ jobs:
           pnpm build:antd-vogo
           pnpm build:portal
 
+      - name: Setup Go for embedded product verification
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/server/go.mod
+          cache-dependency-path: apps/server/go.sum
+
+      - name: Verify both frontends in the Server binary
+        run: |
+          go install github.com/gogf/gf/cmd/gf/v2@v2.10.0
+          bash scripts/ci/test-embedded-frontends.sh
+
   backend:
     name: Backend Tests
     runs-on: ubuntu-latest

@@ -1,0 +1,30 @@
+# 客户端 IP 与反向代理
+
+默认以 TCP 直连地址作为客户端 IP，忽略 X-Forwarded-For、X-Real-IP 和 Forwarded。审计、会员短信与企业登录限流、配置中心客户端信息统一使用 BusinessContext 中的已解析 IP。
+
+反向代理部署时，在启动配置 `server.trustedProxyCidrs` 填写 **Server 实际看到的代理出口地址**，或设置环境变量 `VOGO_TRUSTED_PROXY_CIDRS`（逗号分隔）。例如仅本机 Nginx 访问 Server：
+
+```yaml
+server:
+  trustedProxyCidrs:
+    - 127.0.0.1/32
+    - ::1/128
+```
+
+环境变量存在时完整覆盖配置；显式空值表示不信任代理。CIDR 必须有效，禁止信任所有地址的 `/0`；错误配置阻止启动。此项属于部署信任边界，必须由部署环境提供，不能由租户后台修改。
+
+单层边缘代理建议覆盖客户端提供的转发头：
+
+```nginx
+location /api/ {
+    proxy_pass http://127.0.0.1:8888;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+}
+```
+
+多层代理应由可信节点维护 X-Forwarded-For 链，Server 先验证直连节点，再从右向左跳过可信节点，遇到第一个非可信地址立即停止，不能从左侧取值。只处理 X-Forwarded-For；不混用其他头。空项、非 IP、超过 32 跳或 8 KiB 的链一律忽略，回到直连地址。IPv4 映射 IPv6 统一为 IPv4。
+
+网络仍应限制后端只被预期代理访问。生产代理 CIDR 和网络可达性须按实际部署核验，本地单元测试不能替代网络拓扑验收。
+
+验证包含直接访问伪造头、可信代理、多跳伪造前缀、IPv6、坏头、超长链、环境覆盖和启动配置拒绝。接口、SQL、权限、前端类型及 i18n 没有变化。主动补充的逻辑是启动配置拒绝全网信任及转发链大小限制，用于维持明确且有界的安全边界。

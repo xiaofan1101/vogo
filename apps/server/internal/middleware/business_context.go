@@ -19,7 +19,7 @@ func BusinessContext(r *ghttp.Request) {
 func businessContextValues(r *ghttp.Request) bizctx.Values {
 	return bizctx.Values{
 		TraceID:   strings.TrimSpace(r.GetCtxVar(consts.CtxKeyTraceId).String()),
-		ClientIP:  strings.TrimSpace(r.GetClientIp()),
+		ClientIP:  clientIPResolver.Load().Resolve(r.Request),
 		UserAgent: strings.TrimSpace(r.UserAgent()),
 		Host:      strings.TrimSpace(r.Host),
 	}

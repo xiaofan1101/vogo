@@ -11,6 +11,7 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	configv1 "vogo/api/api/config/v1"
+	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/model"
 	coreservice "vogo/internal/service"
@@ -33,7 +34,7 @@ func (c *cConfig) Get(ctx context.Context, req *configv1.ConfigReq) (*configv1.C
 	}
 	data, err := configService.ConfigCenter().ClientConfig(ctx, identity, model.ConfigCenterClientConfigInput{
 		AppCode: req.AppId, Cluster: req.Cluster, Namespace: req.Namespace,
-		DataCenter: req.DataCenter, ClientIp: r.GetClientIp(), Labels: labels, ReleaseKey: req.ReleaseKey,
+		DataCenter: req.DataCenter, ClientIp: bizctx.ClientIP(ctx), Labels: labels, ReleaseKey: req.ReleaseKey,
 	})
 	if err != nil {
 		return nil, err
@@ -62,7 +63,7 @@ func (c *cConfig) Raw(ctx context.Context, req *configv1.RawConfigReq) (*configv
 	}
 	data, err := configService.ConfigCenter().ClientConfig(ctx, identity, model.ConfigCenterClientConfigInput{
 		PermissionCode: coreservice.OpenAPIConfigRaw, AppCode: req.AppId, Cluster: req.Cluster, Namespace: req.Namespace,
-		DataCenter: req.DataCenter, ClientIp: r.GetClientIp(), Labels: labels, ReleaseKey: req.ReleaseKey,
+		DataCenter: req.DataCenter, ClientIp: bizctx.ClientIP(ctx), Labels: labels, ReleaseKey: req.ReleaseKey,
 	})
 	if err != nil {
 		return nil, err

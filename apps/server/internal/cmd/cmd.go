@@ -39,6 +39,10 @@ var (
 				g.Log().Infof(ctx, "Snowflake nodeId 租约已获取: %d", nodeID)
 			}
 
+			if err := middleware.ConfigureClientIP(ctx); err != nil {
+				return err
+			}
+
 			s := g.Server()
 			s.SetDumpRouterMap(false)
 			bindFrontendRoutes(s, "resource/public/portal", "resource/public/admin")

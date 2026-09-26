@@ -74,3 +74,13 @@ func TestAdminSessionVersionFlowsFromJWTIntoAccountGuard(t *testing.T) {
 		}
 	}
 }
+
+func TestBusinessContextIgnoresUntrustedForwardingHeaders(t *testing.T) {
+	request := &ghttp.Request{Request: httptest.NewRequest("GET", "http://tenant.example.com/health", nil)}
+	request.RemoteAddr = "192.0.2.10:45000"
+	request.Header.Set("X-Forwarded-For", "198.51.100.7")
+	request.Header.Set("X-Real-IP", "198.51.100.8")
+	if got := businessContextValues(request).ClientIP; got != "192.0.2.10" {
+		t.Fatalf("untrusted forwarding header changed client IP: %s", got)
+	}
+}

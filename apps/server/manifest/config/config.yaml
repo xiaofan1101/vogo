@@ -1,5 +1,7 @@
 server:
   address: ":8888"
+  # 只信任明确的反向代理 CIDR；默认忽略所有转发头。可用 VOGO_TRUSTED_PROXY_CIDRS 覆盖。
+  trustedProxyCidrs: []
   # /api.json 与 /swagger 由内置的生成契约提供，关闭 GoFrame 运行时自动推导。
   openapiPath: ""
   swaggerPath: ""

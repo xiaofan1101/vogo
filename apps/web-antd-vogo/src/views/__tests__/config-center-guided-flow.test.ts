@@ -8,7 +8,14 @@ function sourcePath(relativePath: string) {
 }
 
 function readPageSource() {
-  return readFileSync(sourcePath('../config-center/config/index.vue'), 'utf8');
+  return [
+    'index.vue',
+    'use-config-workspace.ts',
+    'components/shared-namespace-dialog.vue',
+    'components/sync-dialog.vue',
+  ]
+    .map((file) => readFileSync(sourcePath(`../config-center/config/${file}`), 'utf8'))
+    .join('\n');
 }
 
 function readRouteSource() {

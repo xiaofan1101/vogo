@@ -93,7 +93,14 @@ describe('config menu separation', () => {
 
     const configCenterRoute = readSource('../../router/routes/modules/config-center.ts');
     const configCenterApi = readSource('../../api/config-center/index.ts');
-    const configCenterConfigPage = readSource('../config-center/config/index.vue');
+    const configCenterConfigPage = [
+      'index.vue',
+      'components/shared-namespace-dialog.vue',
+      'components/publish-dialog.vue',
+      'components/namespace-editor.vue',
+    ]
+      .map((file) => readSource(`../config-center/config/${file}`))
+      .join('\n');
     const configCenterReleasePage = readSource('../config-center/releases/index.vue');
     const configCenterInstancesPage = readSource('../config-center/instances/index.vue');
     const clientApi = readSource('../../../../../apps/server/api/api/config/v1/config.go');
@@ -119,14 +126,21 @@ describe('config menu separation', () => {
 
   it('creates namespaces from the selected cluster context', () => {
     const configCenterApi = readSource('../../api/config-center/index.ts');
-    const configCenterConfigPage = readSource('../config-center/config/index.vue');
+    const configCenterConfigPage = [
+      'index.vue',
+      'components/shared-namespace-dialog.vue',
+      'components/publish-dialog.vue',
+      'components/namespace-editor.vue',
+    ]
+      .map((file) => readSource(`../config-center/config/${file}`))
+      .join('\n');
 
     expect(configCenterApi).toMatch(/interface NamespaceSaveInput \{[^}]*clusterId: string;/s);
     expect(configCenterApi).not.toMatch(/interface NamespaceSaveInput \{[^}]*appId:/s);
     expect(configCenterConfigPage).toContain(':disabled="!selectedCluster"');
     expect(configCenterConfigPage).toContain(':label="$t(\'config-center.config.location\')"');
     expect(configCenterConfigPage).toContain('namespaceParentLabel');
-    expect(configCenterConfigPage).toContain('const clusterId = selectedClusterId.value');
+    expect(configCenterConfigPage).toContain('const clusterId = props.cluster?.id');
     expect(configCenterConfigPage).toContain('clusterId,');
     expect(configCenterConfigPage).not.toContain('appId: selectedAppId.value,\n        clusterId');
   });

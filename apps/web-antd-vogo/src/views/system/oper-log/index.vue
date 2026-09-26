@@ -161,7 +161,8 @@ onMounted(() => {
                 :placeholder="$t('system.texts.select')"
               >
                 <a-select-option :value="1">{{ $t('system.texts.succeeded') }}</a-select-option>
-                <a-select-option :value="0">{{ $t('system.texts.failed') }}</a-select-option>
+                <a-select-option :value="2">{{ $t('system.texts.failed') }}</a-select-option>
+                <a-select-option :value="3">{{ $t('system.texts.auditPending') }}</a-select-option>
               </a-select>
             </a-form-item>
             <a-form-item :label="$t('system.texts.operationTime')">
@@ -211,15 +212,27 @@ onMounted(() => {
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'status'">
-            <a-tag :color="record.status === 1 ? 'green' : 'red'">
-              {{ record.status === 1 ? $t('system.texts.succeeded') : $t('system.texts.failed') }}
+            <a-tag :color="record.status === 3 ? 'orange' : record.status === 1 ? 'green' : 'red'">
+              {{
+                record.status === 3
+                  ? $t('system.texts.auditPending')
+                  : record.status === 1
+                    ? $t('system.texts.succeeded')
+                    : $t('system.texts.failed')
+              }}
             </a-tag>
           </template>
           <template v-if="column.key === 'action'">
             <a-button size="small" type="link" @click="handleDetail(record)">
               {{ $t('system.texts.details') }}
             </a-button>
-            <a-button danger size="small" type="link" @click="handleDelete(record)">
+            <a-button
+              danger
+              size="small"
+              type="link"
+              :disabled="record.status === 3"
+              @click="handleDelete(record)"
+            >
               {{ $t('system.texts.delete') }}
             </a-button>
           </template>
@@ -250,9 +263,17 @@ onMounted(() => {
           {{ detailRecord.ip }}
         </a-descriptions-item>
         <a-descriptions-item :label="$t('system.texts.operationStatus')">
-          <a-tag :color="detailRecord.status === 1 ? 'green' : 'red'">
+          <a-tag
+            :color="
+              detailRecord.status === 3 ? 'orange' : detailRecord.status === 1 ? 'green' : 'red'
+            "
+          >
             {{
-              detailRecord.status === 1 ? $t('system.texts.succeeded') : $t('system.texts.failed')
+              detailRecord.status === 3
+                ? $t('system.texts.auditPending')
+                : detailRecord.status === 1
+                  ? $t('system.texts.succeeded')
+                  : $t('system.texts.failed')
             }}
           </a-tag>
         </a-descriptions-item>

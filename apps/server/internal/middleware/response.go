@@ -29,6 +29,7 @@ type JsonResponse struct {
 
 // ResponseHandler 统一响应包装中间件
 func ResponseHandler(r *ghttp.Request) {
+	defer finishOperationLog(r)
 	r.Middleware.Next()
 
 	if err := r.GetError(); err != nil {

@@ -9,7 +9,7 @@ type OperLogListReq struct {
 	PageSize  int    `json:"pageSize" d:"10" v:"min:1|max:100"`
 	Title     string `json:"title"`
 	Username  string `json:"username"`
-	Status    int    `json:"status"`
+	Status    int    `json:"status" v:"in:0,1,2,3" dc:"0不限，1成功，2失败，3结果待确认"`
 	BeginTime string `json:"beginTime"`
 	EndTime   string `json:"endTime"`
 }

@@ -1,5 +1,6 @@
 {
   "texts": {
+    "auditPending": "结果待确认",
     "cronUnknownHint": "执行中断或执行权失效，可能已产生实际效果。请人工核对后再决定是否重新执行。",
     "cronQueuedAt": "入队时间",
     "cronUnknown": "结果未知",

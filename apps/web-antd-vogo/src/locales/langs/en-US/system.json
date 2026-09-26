@@ -1,5 +1,6 @@
 {
   "texts": {
+    "auditPending": "Outcome pending",
     "cronUnknownHint": "Execution was interrupted or lost ownership and may have produced effects. Verify the outcome before starting another execution.",
     "cronQueuedAt": "Queued at",
     "cronUnknown": "Unknown outcome",

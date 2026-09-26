@@ -36,7 +36,7 @@ type tenantRetentionTarget struct {
 var tenantRetentionTargets = map[string]tenantRetentionTarget{
 	"monitor_request_bucket":      {TimeColumn: "bucket_at"},
 	"sys_cron_log":                {TimeColumn: "created_at", Predicate: "status IN (1,2,4,5)"},
-	"sys_log":                     {TimeColumn: "created_at"},
+	"sys_log":                     {TimeColumn: "created_at", Predicate: "status IN (1,2)"},
 	"sys_login_log":               {TimeColumn: "login_time"},
 	"tenant_member_login_log":     {TimeColumn: "created_at"},
 	"sms_send_log":                {TimeColumn: "created_at", Predicate: "status IN ('sent','failed','unknown')"},

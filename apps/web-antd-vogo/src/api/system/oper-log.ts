@@ -1,4 +1,4 @@
-import { requestClient } from "#/api/request";
+import { requestClient } from '#/api/request';
 
 export namespace OperLogApi {
   export interface Item {
@@ -10,7 +10,7 @@ export namespace OperLogApi {
     userAgent: string;
     requestBody: string;
     responseBody: string;
-    status: number;
+    status: 1 | 2 | 3;
     duration: number;
     userId: string;
     username: string;
@@ -29,17 +29,17 @@ export namespace OperLogApi {
 
 /** 获取操作日志列表 */
 export async function getOperLogListApi(params: OperLogApi.ListParams) {
-  return requestClient.get<{ items: OperLogApi.Item[]; total: number }>("/admin/oper-log/list", {
+  return requestClient.get<{ items: OperLogApi.Item[]; total: number }>('/admin/oper-log/list', {
     params,
   });
 }
 
 /** 删除操作日志 */
 export async function deleteOperLogApi(ids: string[]) {
-  return requestClient.post("/admin/oper-log/delete", { ids });
+  return requestClient.post('/admin/oper-log/delete', { ids });
 }
 
 /** 清空操作日志 */
 export async function cleanOperLogApi() {
-  return requestClient.post("/admin/oper-log/clean", {});
+  return requestClient.post('/admin/oper-log/clean', {});
 }

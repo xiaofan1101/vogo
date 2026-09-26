@@ -97,7 +97,7 @@ func (s *sOperLog) Delete(ctx context.Context, ids []int64) error {
 	tenantId := bizctx.TenantID(ctx)
 
 	for _, id := range ids {
-		_, err := dao.SysLog.Ctx(ctx).Where(do.SysLog{Id: id, TenantId: tenantId}).Delete()
+		_, err := dao.SysLog.Ctx(ctx).Where(do.SysLog{Id: id, TenantId: tenantId}).WhereIn("status", []int{1, 2}).Delete()
 		if err != nil {
 			return err
 		}
@@ -109,6 +109,6 @@ func (s *sOperLog) Delete(ctx context.Context, ids []int64) error {
 func (s *sOperLog) Clean(ctx context.Context) error {
 	tenantId := bizctx.TenantID(ctx)
 
-	_, err := dao.SysLog.Ctx(ctx).Where(do.SysLog{TenantId: tenantId}).Delete()
+	_, err := dao.SysLog.Ctx(ctx).Where(do.SysLog{TenantId: tenantId}).WhereIn("status", []int{1, 2}).Delete()
 	return err
 }

@@ -3,12 +3,16 @@ package middleware
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"net/http"
 	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/errors/gcode"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/os/gctx"
@@ -67,79 +71,75 @@ var (
 	operationLogWorkersOnce sync.Once
 )
 
-// OperLog 操作日志记录中间件
+type operationAuditKey struct{}
+
+type operationAudit struct {
+	entry    operationLogEntry
+	started  time.Time
+	critical bool
+}
+
+// OperLog runs after authentication and before the business transaction and
+// permission guards. Mutations reserve a durable audit row before any effects.
 func OperLog(r *ghttp.Request) {
-	// 必须在 Next() 之前捕获请求数据，Next() 之后 request 可能被回收
-	start := time.Now()
-	method := r.Method
+	values := bizctx.Current(r.GetCtx())
 	path := r.URL.Path
-	requestContext := bizctx.Current(r.GetCtx())
-	ip := requestContext.ClientIP
-	userAgent := requestContext.UserAgent
-	userId := requestContext.UserID
-	username := requestContext.Username
-	tenantId := requestContext.TenantID
-
-	// 获取可能修改状态的请求体，必须在 Next 前读取，并严格限制审计副本大小。
-	requestBody := operationLogRequestBody(method, path, r.ContentLength, r.GetBodyString)
-
-	r.Middleware.Next()
-
-	// Next() 之后读取响应数据
-	responseBuffer := "***"
-	if r.Response.BufferLength() <= operationLogReadLimitBytes {
-		responseBuffer = r.Response.BufferString()
-	}
-
-	// 提取模块名：/admin/{module}/xxx
-	normalizedPath := normalizePermissionPath(path)
-	parts := strings.Split(strings.TrimPrefix(normalizedPath, "/admin/"), "/")
-	if len(parts) < 1 {
+	parts := strings.Split(strings.TrimPrefix(normalizePermissionPath(path), "/admin/"), "/")
+	action := parts[len(parts)-1]
+	critical := r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions
+	if !critical && !isOperationLogModuleEnabled(r.GetCtx(), parts[0]) {
+		r.Middleware.Next()
 		return
-	}
-	module := parts[0]
-
-	// 检查模块是否开启日志
-	if !isOperationLogModuleEnabled(r.GetCtx(), module) {
-		return
-	}
-
-	// 推断操作名
-	action := ""
-	if len(parts) > 1 {
-		action = parts[len(parts)-1]
 	}
 	title := operTitleMap[action]
 	if title == "" {
 		title = action
 	}
-	title = module + " - " + title
-
-	// 响应体处理
-	responseBody := ""
-	if !(method == "GET" && action == "list") {
-		responseBody = operationLogStoredBody(path, responseBuffer)
-	}
-
-	// 判断状态
-	status := 1
-	var respMap map[string]interface{}
-	if err := json.Unmarshal([]byte(responseBuffer), &respMap); err == nil {
-		if code, ok := respMap["code"].(float64); ok && code != 0 {
-			status = 2
+	audit := &operationAudit{started: time.Now(), critical: critical, entry: operationLogEntry{
+		Id: utility.GenID(), TenantId: values.TenantID, UserId: values.UserID, Username: values.Username,
+		Ip: values.ClientIP, UserAgent: values.UserAgent, TraceId: responseTraceId(r),
+		Title: parts[0] + " - " + title, Method: r.Method, Url: path, Status: 3,
+		RequestBody: operationLogRequestBody(r.Method, path, r.ContentLength, r.GetBodyString),
+	}}
+	if critical {
+		if err := persistOperationLog(audit.entry, false); err != nil {
+			logOperationAuditError(audit.entry, err)
+			r.SetError(gerror.NewCode(gcode.CodeServerBusy, "审计服务暂不可用，请稍后重试"))
+			return
 		}
 	}
+	r.SetCtx(context.WithValue(r.GetCtx(), operationAuditKey{}, audit))
+	r.Middleware.Next()
+}
 
-	duration := int(time.Since(start).Milliseconds())
-	id := utility.GenID()
-
-	entry := operationLogEntry{
-		Id: id, TenantId: tenantId, Title: title, Method: method, Url: path,
-		Ip: ip, UserAgent: userAgent, RequestBody: requestBody, ResponseBody: responseBody,
-		Status: status, Duration: duration, UserId: userId, Username: username,
-		TraceId: responseTraceId(r),
+// Called after ResponseHandler has observed the final transaction outcome and
+// assembled the final response. Never infer success from a partial JSON buffer.
+func finishOperationLog(r *ghttp.Request) {
+	audit, ok := r.GetCtx().Value(operationAuditKey{}).(*operationAudit)
+	if !ok {
+		return
 	}
-	enqueueOperationLog(entry)
+	entry := audit.entry
+	entry.Status = 1
+	if r.GetError() != nil || r.Response.Status >= http.StatusBadRequest {
+		entry.Status = 2
+	}
+	entry.Duration = int(time.Since(audit.started).Milliseconds())
+	if !(r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/list")) {
+		entry.ResponseBody = "***"
+		if r.Response.BufferLength() <= operationLogReadLimitBytes {
+			entry.ResponseBody = operationLogStoredBody(entry.Url, r.Response.BufferString())
+		}
+	}
+	if audit.critical {
+		// Failure leaves the durable row pending. Do not turn a committed business
+		// result into a retryable failure or claim that the business rolled back.
+		if err := persistOperationLog(entry, true); err != nil {
+			logOperationAuditError(entry, err)
+		}
+	} else {
+		enqueueOperationLog(entry)
+	}
 }
 
 func operationLogRequestBody(method, path string, contentLength int64, body func() string) string {
@@ -200,22 +200,39 @@ func startOperationLogWorkers() {
 	for i := 0; i < operationLogWorkerCount; i++ {
 		go func() {
 			for entry := range operationLogQueue {
-				persistOperationLog(entry)
+				if err := persistOperationLog(entry, false); err != nil {
+					logOperationAuditError(entry, err)
+				}
 			}
 		}()
 	}
 }
 
-func persistOperationLog(entry operationLogEntry) {
-	asyncCtx := bizctx.WithValues(gctx.New(), bizctx.Values{
+func persistOperationLog(entry operationLogEntry, finalize bool) error {
+	asyncCtx, cancel := context.WithTimeout(bizctx.WithValues(gctx.New(), bizctx.Values{
 		TenantID:  entry.TenantId,
 		UserID:    entry.UserId,
 		Username:  entry.Username,
 		TraceID:   entry.TraceId,
 		ClientIP:  entry.Ip,
 		UserAgent: entry.UserAgent,
-	})
-	err := service.Tenant().WithTenantContext(asyncCtx, entry.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	}), 5*time.Second)
+	defer cancel()
+	return service.Tenant().WithTenantContext(asyncCtx, entry.TenantId, func(ctx context.Context, tx gdb.TX) error {
+		if finalize {
+			result, err := dao.SysLog.Ctx(ctx).TX(tx).Where(do.SysLog{Id: entry.Id, TenantId: entry.TenantId, Status: 3}).Data(do.SysLog{Status: entry.Status, ResponseBody: entry.ResponseBody, Duration: entry.Duration}).Update()
+			if err != nil {
+				return err
+			}
+			count, err := result.RowsAffected()
+			if err != nil {
+				return err
+			}
+			if count != 1 {
+				return fmt.Errorf("audit finalization affected %d rows", count)
+			}
+			return nil
+		}
 		_, err := dao.SysLog.Ctx(ctx).TX(tx).Data(do.SysLog{
 			Id: entry.Id, TenantId: entry.TenantId, Title: entry.Title, Method: entry.Method,
 			Url: entry.Url, Ip: entry.Ip, UserAgent: entry.UserAgent,
@@ -224,9 +241,11 @@ func persistOperationLog(entry operationLogEntry) {
 		}).Insert()
 		return err
 	})
-	if err != nil {
-		g.Log().Errorf(asyncCtx, "写入操作日志失败 error=%s", safelog.DiagnosticError(err))
-	}
+}
+
+func logOperationAuditError(entry operationLogEntry, err error) {
+	ctx := bizctx.WithValues(gctx.New(), bizctx.Values{TraceID: entry.TraceId, TenantID: entry.TenantId})
+	g.Log().Errorf(ctx, "操作审计持久化失败 auditId=%d error=%s", entry.Id, safelog.DiagnosticError(err))
 }
 
 func isOperationLogModuleEnabled(ctx context.Context, module string) bool {

@@ -141,12 +141,12 @@ var (
 					// 需要登录的路由
 					group.Group("/", func(group *ghttp.RouterGroup) {
 						group.Middleware(middleware.AdminAuth)
+						group.Middleware(middleware.OperLog)
 						group.Middleware(middleware.TenantResolver)
 						group.Middleware(middleware.MaintenanceGuard)
 						group.Middleware(middleware.AccountGuard)
 						group.Middleware(middleware.Permission)
 						group.Middleware(middleware.FieldPermission)
-						group.Middleware(middleware.OperLog)
 
 						group.Group("/flow-center", func(group *ghttp.RouterGroup) {
 							group.Bind(admin.FlowCenter.Definitions)

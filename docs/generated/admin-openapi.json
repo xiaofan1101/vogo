@@ -12970,6 +12970,13 @@
             "type": "integer"
           },
           "status": {
+            "description": "0不限，1成功，2失败，3结果待确认",
+            "enum": [
+              0,
+              1,
+              2,
+              3
+            ],
             "format": "int32",
             "type": "integer"
           },
@@ -51973,6 +51980,13 @@
             "name": "status",
             "required": false,
             "schema": {
+              "description": "0不限，1成功，2失败，3结果待确认",
+              "enum": [
+                0,
+                1,
+                2,
+                3
+              ],
               "format": "int32",
               "type": "integer"
             }

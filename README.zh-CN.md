@@ -1,157 +1,83 @@
-<div align="center">
-  <a href="https://github.com/anncwb/vue-vben-admin">
-    <img alt="VbenAdmin Logo" width="215" src="https://unpkg.com/@vbenjs/static-source@0.1.7/source/logo-v1.webp">
-  </a>
-  <br>
-  <br>
+# Vogo
 
-[![license](https://img.shields.io/github/license/anncwb/vue-vben-admin.svg)](LICENSE)
+**中文** | [English](README.md) | [日本語](README.ja-JP.md)
 
-  <h1>Vue Vben Admin</h1>
-</div>
+Vogo 是一个多租户业务系统，由 GoFrame Server、Vue/Vben 管理后台、独立会员门户和独立部署的 Agent 组成。后端负责认证、租户隔离、权限、业务操作和后台任务。
 
-[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=vbenjs_vue-vben-admin&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=vbenjs_vue-vben-admin) ![codeql](https://github.com/vbenjs/vue-vben-admin/actions/workflows/codeql.yml/badge.svg) ![build](https://github.com/vbenjs/vue-vben-admin/actions/workflows/build.yml/badge.svg) ![ci](https://github.com/vbenjs/vue-vben-admin/actions/workflows/ci.yml/badge.svg) ![deploy](https://github.com/vbenjs/vue-vben-admin/actions/workflows/deploy.yml/badge.svg)
+## 产品与目录
 
-**中文** | [English](./README.md) | [日本語](./README.ja-JP.md)
+| 目录                                      | 用途                                                    | 运行方式与产物                                        |
+| ----------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------- |
+| [apps/server](apps/server/)               | GoFrame HTTP API、租户业务、Worker 和 Agent 网关        | Server 二进制；API 前缀 `/api/v1`                     |
+| [apps/web-antd-vogo](apps/web-antd-vogo/) | Vogo 主后台                                             | 构建后内嵌 Server，入口 `/admin/`                     |
+| [apps/portal](apps/portal/)               | 会员网站；会员账号与会话独立于管理员                    | 构建后内嵌 Server，入口 `/`                           |
+| [apps/agent](apps/agent/README.md)        | `task` 执行器、共享 `client` 通信和 `bundle` 编解码模块 | 独立 Agent 程序，通过 WSS 主动连接 Server             |
+| [packages](packages/)                     | 前端共享组件和库                                        | 由前端应用引用                                        |
+| [internal](internal/)                     | 前端构建、检查和开发工具                                | 工作区工具，与 Go 的 `apps/server/internal/` 职责不同 |
+| [apps/docker](apps/docker/)               | 中间件环境定义                                          | 本地核心依赖为 PostgreSQL、Redis                      |
+| [scripts/vogo](scripts/vogo/README.md)    | 产品构建、打包和本地进程管理                            | 发布产物在 `dist/vogo`，本地运行目录为 `.dev`         |
 
-## 简介
+`web-antd`、`web-antdv-next`、`web-ele`、`web-naive`、`web-tdesign` 和 `playground` 保留为 Vben 参考应用；`docs/src` 为上游 UI 文档站。它们与 Vogo 产品发布范围分开：产品 CI 构建主后台和会员门户，共享包及工作区检查仍可能覆盖参考应用。
 
-Vue Vben Admin 是 Vue Vben Admin 的升级版本。作为一个免费开源的中后台模板，它采用了最新的 Vue 3、Vite、TypeScript 等主流技术开发，开箱即用，可用于中后台前端开发，也适合学习参考。
+## 本地开发
 
-## 升级提示
+准备 [.node-version](.node-version) 指定的 Node **24.16.0**、[package.json](package.json) 指定的 pnpm **11.16.0**、[Server go.mod](apps/server/go.mod) 指定的 Go **1.26**、GoFrame CLI **v2.10.0**，以及 PostgreSQL、Redis。本地容器和端口定义见 [apps/docker](apps/docker/)，启动前核对其中的开发配置。
 
-该版本为最新版本 `5.0`，与其他版本不兼容，如果你是新项目，建议使用最新版本。如果你想查看旧版本，请使用 [v2 分支](https://github.com/vbenjs/vue-vben-admin/tree/v2)
+在仓库根目录安装依赖：
 
-## 特性
-
-- **最新技术栈**：使用 Vue3/vite 等前端前沿技术开发
-- **TypeScript**：应用程序级 JavaScript 的语言
-- **主题**：提供多套主题色彩，可配置自定义主题
-- **国际化**：内置完善的国际化方案
-- **权限**：内置完善的动态路由权限生成方案
-
-## 预览
-
-- [Vben Admin](https://vben.pro/) - 完整版中文站点
-
-测试账号：vben/123456
-
-<div align="center">
-  <img alt="VbenAdmin Logo" width="100%" src="https://anncwb.github.io/anncwb/images/preview1.png">
-  <img alt="VbenAdmin Logo" width="100%" src="https://anncwb.github.io/anncwb/images/preview2.png">
-  <img alt="VbenAdmin Logo" width="100%" src="https://anncwb.github.io/anncwb/images/preview3.png">
-</div>
-
-### 使用 Gitpod
-
-在 Gitpod（适用于 GitHub 的免费在线开发环境）中打开项目，并立即开始编码。
-
-[![Open in Gitpod](https://gitpod.io/button/open-in-gitpod.svg)](https://gitpod.io/#https://github.com/vbenjs/vue-vben-admin)
-
-## 文档
-
-[文档地址](https://doc.vben.pro/)
-
-## 安装使用
-
-1. 获取项目代码
-
-```bash
-git clone https://github.com/vbenjs/vue-vben-admin.git
+```sh
+pnpm install --frozen-lockfile
+go install github.com/gogf/gf/cmd/gf/v2@v2.10.0
 ```
 
-2. 安装依赖
+由操作者准备**空 PostgreSQL 数据库**，使用有创建角色权限的初始化账号，依次执行 [public.sql](apps/server/manifest/sql/public.sql) 和 [shared.sql](apps/server/manifest/sql/shared.sql)。它们是当前初始化快照，不是可以反复运行的升级脚本，不能在已初始化的库上重复执行。Server 运行使用受限应用角色，不使用初始化管理员权限；细则见 [数据库约束](docs/database-development.md)。
 
-```bash
-cd vue-vben-admin
-npm i -g corepack
-pnpm install
+在 [Server 启动配置](apps/server/manifest/config/config.yaml) 中配置 PostgreSQL、Redis 连接和必需的安全设置，凭据按运行环境提供；业务配置通过系统后台管理。
+
+分别打开终端运行：
+
+```sh
+# API 服务，默认端口 8888
+(cd apps/server && gf run main.go)
+
+# 管理后台，Vite 默认端口 5666
+pnpm dev:antd-vogo
+
+# 会员门户，Vite 默认端口 5178
+pnpm dev:portal
 ```
 
-3. 运行
+访问各终端打印的 Vite 地址。两套前端开发服务均将 `/api` 代理到 `127.0.0.1:8888`；后端地址变化时调整对应 Vite 配置。仅构建前端使用 `pnpm build:antd-vogo` 和 `pnpm build:portal`。
 
-```bash
-pnpm dev
+## 构建与部署
+
+生产拓扑为一个 Server 提供后台、门户和 API，连接 PostgreSQL、Redis；需要任务执行时独立部署 Agent。管理员与会员认证保持独立，Server 本身不启动 Agent 进程。
+
+| 命令                                  | 用途                                                               |
+| ------------------------------------- | ------------------------------------------------------------------ |
+| `pnpm build:vogo`                     | 构建两套前端并内嵌 Server，同时构建 Agent 模板，输出到 `dist/vogo` |
+| `pnpm package:vogo`                   | 构建并生成发布压缩包                                               |
+| `pnpm run:vogo`                       | 重新编译并在 `.dev` 下启动 Server 和本地 Agent 进程                |
+| `pnpm status:vogo` / `pnpm stop:vogo` | 查看或停止本地启动器管理的进程                                     |
+
+生产构建需要提供 Agent 固定基础配置和公开 Server 根 CA。管理员从 Agent 中心下载时，Server 为模板附加租户、环境和接入信息。本地启动器管理开发 PKI 与进程，生产部署由外部进程管理器及运行配置接管。完整的资源、证书和启动契约见 [统一构建与调试](scripts/vogo/README.md)、[Agent 身份与部署](apps/agent/README.md)。
+
+通用 `pnpm dev`、`pnpm build` 面向整个 Vben 工作区；Vogo 开发和发布使用上表的产品命令。
+
+## 验证与开发规则
+
+```sh
+pnpm --filter @vben/web-antd-vogo --filter @vben/portal run typecheck
+pnpm test:unit
+pnpm build:antd-vogo
+pnpm build:portal
+(cd apps/server && VOGO_RUN_DB_TESTS=0 VOGO_PG_INTEGRATION_DSN= VOGO_PG_INTEGRATION_RESET=0 VOGO_PG_SECURITY_ASSERT_INITIALIZED=0 go test ./...)
 ```
 
-4. 打包
+上述 Go 命令跳过数据库集成测试。[产品 CI](docs/product-ci.md) 说明完整验证范围、专用可销毁 PostgreSQL 测试库、角色与隔离断言、前端内嵌验证，以及 Agent 和脚本检查。数据库测试跳过不代表通过。
 
-```bash
-pnpm build
-```
+项目按全新系统开发，只维护当前的一套契约，直接更新调用方并删除废弃实现，不保留历史兼容分支。开发遵循 [AGENTS.md](AGENTS.md)、[后端规则](apps/server/AGENTS.md)、[前端规则](apps/web-antd-vogo/AGENTS.md) 和 [数据库约束](docs/database-development.md)。[架构审查及整改进度](docs/architecture-review-2026-09-27.md) 区分基线问题、已完成修改和待处理事项。
 
-## 更新日志
+## 上游与许可证
 
-[CHANGELOG](https://github.com/vbenjs/vue-vben-admin/releases)
-
-## 如何贡献
-
-非常欢迎你的加入！[提一个 Issue](https://github.com/anncwb/vue-vben-admin/issues/new/choose) 或者提交一个 Pull Request。
-
-**Pull Request 流程：**
-
-1. Fork 代码
-2. 创建自己的分支：`git checkout -b feature/xxxx`
-3. 提交你的修改：`git commit -am 'feat(function): add xxxxx'`
-4. 推送您的分支：`git push origin feature/xxxx`
-5. 提交 `pull request`
-
-## Git 贡献提交规范
-
-参考 [vue](https://github.com/vuejs/vue/blob/dev/.github/COMMIT_CONVENTION.md) 规范 ([Angular](https://github.com/conventional-changelog/conventional-changelog/tree/master/packages/conventional-changelog-angular))
-
-- `feat` 增加新功能
-- `fix` 修复问题/BUG
-- `style` 代码风格相关无影响运行结果的
-- `perf` 优化/性能提升
-- `refactor` 重构
-- `revert` 撤销修改
-- `test` 测试相关
-- `docs` 文档/注释
-- `chore` 依赖更新/脚手架配置修改等
-- `ci` 持续集成
-- `types` 类型定义文件更改
-
-## 浏览器支持
-
-Tailwind CSS v4.0 is designed for Safari 16.4+, Chrome 111+, and Firefox 128+
-
-支持现代浏览器，不支持 IE
-
-| [<img src="https://raw.githubusercontent.com/alrra/browser-logos/master/src/edge/edge_48x48.png" alt="Edge" width="24px" height="24px" />](http://godban.github.io/browsers-support-badges/)</br>Edge | [<img src="https://raw.githubusercontent.com/alrra/browser-logos/master/src/firefox/firefox_48x48.png" alt="Firefox" width="24px" height="24px" />](http://godban.github.io/browsers-support-badges/)</br>Firefox | [<img src="https://raw.githubusercontent.com/alrra/browser-logos/master/src/chrome/chrome_48x48.png" alt="Chrome" width="24px" height="24px" />](http://godban.github.io/browsers-support-badges/)</br>Chrome | [<img src="https://raw.githubusercontent.com/alrra/browser-logos/master/src/safari/safari_48x48.png" alt="Safari" width="24px" height="24px" />](http://godban.github.io/browsers-support-badges/)</br>Safari |
-| :-: | :-: | :-: | :-: |
-| last 2 versions | last 2 versions | last 2 versions | last 2 versions |
-
-## 维护者
-
-[@Vben](https://github.com/anncwb)
-
-## Star 历史
-
-[![Star History Chart](https://star-history.dera.page/svg?repos=vbenjs/vue-vben-admin&type=Date)](https://star-history.dera.page/#vbenjs/vue-vben-admin&Date)
-
-## 捐赠
-
-如果你觉得这个项目对你有帮助，你可以帮作者买一杯咖啡表示支持！
-
-![donate](https://unpkg.com/@vbenjs/static-source@0.1.7/source/sponsor.png)
-
-<a style="display: block;width: 100px;height: 50px;line-height: 50px; color: #fff;text-align: center; background: #408aed;border-radius: 4px;" href="https://www.paypal.com/paypalme/cvvben">Paypal Me</a>
-
-## 贡献者
-
-<a href="https://openomy.app/github/vbenjs/vue-vben-admin" target="_blank" style="display: block; width: 100%;" align="center">
-  <img src="https://openomy.app/svg?repo=vbenjs/vue-vben-admin&chart=bubble&latestMonth=3" target="_blank" alt="Contribution Leaderboard" style="display: block; width: 100%;" />
- </a>
-
-<a href="https://github.com/vbenjs/vue-vben-admin/graphs/contributors">
-  <img alt="Contributors" src="https://contrib.rocks/image?repo=vbenjs/vue-vben-admin" />
-</a>
-
-## Discord
-
-- [Github Discussions](https://github.com/anncwb/vue-vben-admin/discussions)
-
-## 许可证
-
-[MIT © Vben-2020](./LICENSE)
+前端框架和参考应用基于 [Vue Vben Admin](https://github.com/vbenjs/vue-vben-admin)，其 [文档](https://doc.vben.pro/) 用于查阅上游 UI 框架。Vogo 的产品命令和部署方式以本仓库说明为准；原作者归属保留在 [LICENSE](LICENSE) 中。

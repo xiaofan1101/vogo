@@ -9349,6 +9349,73 @@
         ],
         "type": "object"
       },
+      "admin.member.OAuthConfigItem": {
+        "properties": {
+          "allowRegistration": {
+            "type": "boolean"
+          },
+          "callbackUrl": {
+            "type": "string"
+          },
+          "clientId": {
+            "type": "string"
+          },
+          "configured": {
+            "type": "boolean"
+          },
+          "eventUrl": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "keyId": {
+            "type": "string"
+          },
+          "migrationUntil": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "platformAppId": {
+            "type": "string"
+          },
+          "primary": {
+            "type": "boolean"
+          },
+          "primaryAppId": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "scenes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "status": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "subjectType": {
+            "type": "string"
+          },
+          "teamId": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "admin.member.OAuthEmptyRes": {
         "properties": {},
         "type": "object"
@@ -9379,9 +9446,19 @@
         "type": "object"
       },
       "admin.member.OAuthHealthRes": {
-        "additionalProperties": true,
-        "type": "object",
-        "x-go-type": "vogo/internal/model.MemberAuthHealth"
+        "properties": {
+          "failedRevocations": {
+            "items": {
+              "$ref": "#/components/schemas/admin.member.OAuthRevokeItem"
+            },
+            "type": "array"
+          },
+          "orphanCredentials": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
       },
       "admin.member.OAuthListReq": {
         "properties": {},
@@ -9391,9 +9468,7 @@
         "properties": {
           "items": {
             "items": {
-              "additionalProperties": true,
-              "type": "object",
-              "x-go-type": "vogo/internal/model.MemberAuthConfigItem"
+              "$ref": "#/components/schemas/admin.member.OAuthConfigItem"
             },
             "type": "array"
           }
@@ -9518,6 +9593,21 @@
         "required": [
           "id"
         ],
+        "type": "object"
+      },
+      "admin.member.OAuthRevokeItem": {
+        "properties": {
+          "attempts": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "errorCode": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "admin.member.OAuthSMSConfig": {
@@ -21735,9 +21825,33 @@
         "type": "object"
       },
       "api.member.v1.AuthCompleteRes": {
-        "additionalProperties": true,
-        "type": "object",
-        "x-go-type": "vogo/internal/model.MemberAuthResult"
+        "properties": {
+          "accessToken": {
+            "type": "string"
+          },
+          "flowId": {
+            "type": "string"
+          },
+          "grant": {
+            "type": "string"
+          },
+          "memberId": {
+            "type": "string"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "tenantId": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "type": "object"
       },
       "api.member.v1.AuthEmptyRes": {
         "properties": {},
@@ -21761,6 +21875,29 @@
       "api.member.v1.AuthGrantRes": {
         "properties": {
           "grant": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "api.member.v1.AuthIdentity": {
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "providerId": {
+            "type": "string"
+          },
+          "status": {
             "type": "string"
           }
         },
@@ -21799,9 +21936,53 @@
         "type": "object"
       },
       "api.member.v1.AuthOptionsRes": {
-        "additionalProperties": true,
-        "type": "object",
-        "x-go-type": "vogo/internal/model.MemberAuthOptions"
+        "properties": {
+          "allowedPrefixes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/api.member.v1.AuthProvider"
+            },
+            "type": "array"
+          },
+          "sms": {
+            "type": "boolean"
+          },
+          "smsRegistration": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "api.member.v1.AuthProvider": {
+        "properties": {
+          "allowRegistration": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "migrationUntil": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "scenes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
       },
       "api.member.v1.AuthReauthReq": {
         "properties": {
@@ -21850,9 +22031,7 @@
         "type": "object"
       },
       "api.member.v1.AuthRegisterRes": {
-        "additionalProperties": true,
-        "type": "object",
-        "x-go-type": "vogo/internal/model.MemberAuthResult"
+        "$ref": "#/components/schemas/api.member.v1.AuthCompleteRes"
       },
       "api.member.v1.AuthResumeReq": {
         "properties": {
@@ -21874,9 +22053,24 @@
         "type": "object"
       },
       "api.member.v1.AuthSecurityRes": {
-        "additionalProperties": true,
-        "type": "object",
-        "x-go-type": "vogo/internal/model.MemberSecurityInfo"
+        "properties": {
+          "hasLocalPassword": {
+            "type": "boolean"
+          },
+          "identities": {
+            "items": {
+              "$ref": "#/components/schemas/api.member.v1.AuthIdentity"
+            },
+            "type": "array"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "phoneId": {
+            "type": "string"
+          }
+        },
+        "type": "object"
       },
       "api.member.v1.AuthSetPasswordReq": {
         "properties": {
@@ -21934,9 +22128,19 @@
         "type": "object"
       },
       "api.member.v1.AuthStartRes": {
-        "additionalProperties": true,
-        "type": "object",
-        "x-go-type": "vogo/internal/model.MemberAuthStartOutput"
+        "properties": {
+          "entryUrl": {
+            "type": "string"
+          },
+          "expiresIn": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "flowId": {
+            "type": "string"
+          }
+        },
+        "type": "object"
       },
       "api.member.v1.AuthUnbindReq": {
         "properties": {
@@ -22476,9 +22680,31 @@
         "type": "object"
       },
       "api.member.v1.QRRes": {
-        "additionalProperties": true,
-        "type": "object",
-        "x-go-type": "vogo/internal/model.MemberQROutput"
+        "properties": {
+          "deviceHint": {
+            "type": "string"
+          },
+          "displayCode": {
+            "type": "string"
+          },
+          "expiresIn": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "scanUrl": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "type": "object"
       },
       "api.member.v1.QRScanReq": {
         "properties": {
@@ -22559,9 +22785,7 @@
         "type": "object"
       },
       "api.member.v1.SMSRegisterRes": {
-        "additionalProperties": true,
-        "type": "object",
-        "x-go-type": "vogo/internal/model.MemberAuthResult"
+        "$ref": "#/components/schemas/api.member.v1.AuthCompleteRes"
       },
       "api.member.v1.SMSSendReq": {
         "properties": {
@@ -22600,9 +22824,23 @@
         "type": "object"
       },
       "api.member.v1.SMSSendRes": {
-        "additionalProperties": true,
-        "type": "object",
-        "x-go-type": "vogo/internal/model.MemberSMSSendOutput"
+        "properties": {
+          "challengeId": {
+            "type": "string"
+          },
+          "deliveryStatus": {
+            "type": "string"
+          },
+          "expiresIn": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "retryAfter": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
       },
       "api.member.v1.SMSVerifyReq": {
         "properties": {
@@ -22626,9 +22864,7 @@
         "type": "object"
       },
       "api.member.v1.SMSVerifyRes": {
-        "additionalProperties": true,
-        "type": "object",
-        "x-go-type": "vogo/internal/model.MemberAuthResult"
+        "$ref": "#/components/schemas/api.member.v1.AuthCompleteRes"
       },
       "api.member.v1.UpdateProfileReq": {
         "properties": {

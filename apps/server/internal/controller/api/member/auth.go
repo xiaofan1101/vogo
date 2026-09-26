@@ -55,7 +55,7 @@ func (c *cMember) AuthOptions(ctx context.Context, req *v1.AuthOptionsReq) (*v1.
 	}
 	_ = a
 
-	return service.MemberAuth().Options(ctx)
+	return mapAuthOptions(service.MemberAuth().Options(ctx))
 }
 
 func (c *cMember) AuthStart(ctx context.Context, req *v1.AuthStartReq) (*v1.AuthStartRes, error) {
@@ -65,7 +65,7 @@ func (c *cMember) AuthStart(ctx context.Context, req *v1.AuthStartReq) (*v1.Auth
 	}
 	_ = a
 
-	return service.MemberAuth().Start(ctx, model.MemberAuthStartInput{Auth: a, ProviderID: req.ProviderID, Purpose: req.Purpose, Action: req.Action, Scene: req.Scene, Challenge: req.Challenge, Origin: memberOrigin(ctx)})
+	return mapAuthStart(service.MemberAuth().Start(ctx, model.MemberAuthStartInput{Auth: a, ProviderID: req.ProviderID, Purpose: req.Purpose, Action: req.Action, Scene: req.Scene, Challenge: req.Challenge, Origin: memberOrigin(ctx)}))
 }
 
 func (c *cMember) AuthComplete(ctx context.Context, req *v1.AuthCompleteReq) (*v1.AuthCompleteRes, error) {
@@ -75,7 +75,7 @@ func (c *cMember) AuthComplete(ctx context.Context, req *v1.AuthCompleteReq) (*v
 	}
 	_ = a
 
-	return service.MemberAuth().Complete(ctx, model.MemberAuthCompleteInput{Auth: a, Ticket: req.Ticket, Verifier: req.Verifier, Origin: memberOrigin(ctx), Confirm: req.Confirm, TermsVersion: req.TermsVersion})
+	return mapAuthResult(service.MemberAuth().Complete(ctx, model.MemberAuthCompleteInput{Auth: a, Ticket: req.Ticket, Verifier: req.Verifier, Origin: memberOrigin(ctx), Confirm: req.Confirm, TermsVersion: req.TermsVersion}))
 }
 
 func (c *cMember) AuthRegister(ctx context.Context, req *v1.AuthRegisterReq) (*v1.AuthCompleteRes, error) {
@@ -85,7 +85,7 @@ func (c *cMember) AuthRegister(ctx context.Context, req *v1.AuthRegisterReq) (*v
 	}
 	_ = a
 
-	return service.MemberAuth().Complete(ctx, model.MemberAuthCompleteInput{Auth: a, Ticket: req.Ticket, Verifier: req.Verifier, Origin: memberOrigin(ctx), Confirm: req.Confirm, TermsVersion: req.TermsVersion})
+	return mapAuthResult(service.MemberAuth().Complete(ctx, model.MemberAuthCompleteInput{Auth: a, Ticket: req.Ticket, Verifier: req.Verifier, Origin: memberOrigin(ctx), Confirm: req.Confirm, TermsVersion: req.TermsVersion}))
 }
 
 func (c *cMember) AuthSecurity(ctx context.Context, req *v1.AuthSecurityReq) (*v1.AuthSecurityRes, error) {
@@ -95,7 +95,7 @@ func (c *cMember) AuthSecurity(ctx context.Context, req *v1.AuthSecurityReq) (*v
 	}
 	_ = a
 
-	return service.MemberAuth().Security(ctx, a)
+	return mapAuthSecurity(service.MemberAuth().Security(ctx, a))
 }
 
 func (c *cMember) AuthLogout(ctx context.Context, req *v1.AuthLogoutReq) (*v1.AuthEmptyRes, error) {
@@ -149,7 +149,7 @@ func (c *cMember) SMSSend(ctx context.Context, req *v1.SMSSendReq) (*v1.SMSSendR
 	}
 	_ = a
 
-	return service.MemberAuth().SMSSend(ctx, model.MemberSMSSendInput{Auth: a, Phone: req.Phone, Purpose: req.Purpose, Action: req.Action, RequestID: req.RequestID, Challenge: req.Challenge})
+	return mapSMSSend(service.MemberAuth().SMSSend(ctx, model.MemberSMSSendInput{Auth: a, Phone: req.Phone, Purpose: req.Purpose, Action: req.Action, RequestID: req.RequestID, Challenge: req.Challenge}))
 }
 
 func (c *cMember) SMSVerify(ctx context.Context, req *v1.SMSVerifyReq) (*v1.SMSVerifyRes, error) {
@@ -159,7 +159,7 @@ func (c *cMember) SMSVerify(ctx context.Context, req *v1.SMSVerifyReq) (*v1.SMSV
 	}
 	_ = a
 
-	return service.MemberAuth().SMSVerify(ctx, model.MemberSMSVerifyInput{Auth: a, ChallengeID: req.ChallengeID, Code: req.Code, Verifier: req.Verifier})
+	return mapAuthResult(service.MemberAuth().SMSVerify(ctx, model.MemberSMSVerifyInput{Auth: a, ChallengeID: req.ChallengeID, Code: req.Code, Verifier: req.Verifier}))
 }
 
 func (c *cMember) SMSRegister(ctx context.Context, req *v1.SMSRegisterReq) (*v1.SMSRegisterRes, error) {
@@ -169,7 +169,7 @@ func (c *cMember) SMSRegister(ctx context.Context, req *v1.SMSRegisterReq) (*v1.
 	}
 	_ = a
 
-	return service.MemberAuth().SMSRegister(ctx, model.MemberSMSConfirmInput{Auth: a, ChallengeID: req.ChallengeID, Grant: req.Grant, Verifier: req.Verifier, Confirm: req.Confirm, TermsVersion: req.TermsVersion})
+	return mapAuthResult(service.MemberAuth().SMSRegister(ctx, model.MemberSMSConfirmInput{Auth: a, ChallengeID: req.ChallengeID, Grant: req.Grant, Verifier: req.Verifier, Confirm: req.Confirm, TermsVersion: req.TermsVersion}))
 }
 
 func (c *cMember) PhoneBind(ctx context.Context, req *v1.PhoneBindReq) (*v1.AuthEmptyRes, error) {
@@ -212,7 +212,7 @@ func (c *cMember) QRStart(ctx context.Context, req *v1.QRStartReq) (*v1.QRRes, e
 	}
 	_ = a
 
-	return service.MemberAuth().QRStart(ctx, model.MemberQRStartInput{ProviderID: req.ProviderID, PollChallenge: req.PollChallenge, CompletionChallenge: req.CompletionChallenge, Origin: memberOrigin(ctx), DeviceHint: req.DeviceHint})
+	return mapQR(service.MemberAuth().QRStart(ctx, model.MemberQRStartInput{ProviderID: req.ProviderID, PollChallenge: req.PollChallenge, CompletionChallenge: req.CompletionChallenge, Origin: memberOrigin(ctx), DeviceHint: req.DeviceHint}))
 }
 
 func (c *cMember) QRMobileStart(ctx context.Context, req *v1.QRMobileStartReq) (*v1.AuthStartRes, error) {
@@ -222,7 +222,7 @@ func (c *cMember) QRMobileStart(ctx context.Context, req *v1.QRMobileStartReq) (
 	}
 	_ = a
 
-	return service.MemberAuth().QRMobileStart(ctx, req.Ticket, req.Challenge)
+	return mapAuthStart(service.MemberAuth().QRMobileStart(ctx, req.Ticket, req.Challenge))
 }
 
 func (c *cMember) QRStatus(ctx context.Context, req *v1.QRStatusReq) (*v1.QRRes, error) {
@@ -232,7 +232,7 @@ func (c *cMember) QRStatus(ctx context.Context, req *v1.QRStatusReq) (*v1.QRRes,
 	}
 	_ = a
 
-	return service.MemberAuth().QRStatus(ctx, req.ID, ghttp.RequestFromCtx(ctx).GetHeader("X-Member-QR-Proof"), false)
+	return mapQR(service.MemberAuth().QRStatus(ctx, req.ID, ghttp.RequestFromCtx(ctx).GetHeader("X-Member-QR-Proof"), false))
 }
 
 func (c *cMember) QRCancel(ctx context.Context, req *v1.QRCancelReq) (*v1.QRRes, error) {
@@ -242,7 +242,7 @@ func (c *cMember) QRCancel(ctx context.Context, req *v1.QRCancelReq) (*v1.QRRes,
 	}
 	_ = a
 
-	return service.MemberAuth().QRStatus(ctx, req.ID, ghttp.RequestFromCtx(ctx).GetHeader("X-Member-QR-Proof"), true)
+	return mapQR(service.MemberAuth().QRStatus(ctx, req.ID, ghttp.RequestFromCtx(ctx).GetHeader("X-Member-QR-Proof"), true))
 }
 
 func (c *cMember) QRComplete(ctx context.Context, req *v1.QRCompleteReq) (*v1.AuthCompleteRes, error) {
@@ -252,7 +252,7 @@ func (c *cMember) QRComplete(ctx context.Context, req *v1.QRCompleteReq) (*v1.Au
 	}
 	_ = a
 
-	return service.MemberAuth().QRComplete(ctx, req.ID, model.MemberAuthCompleteInput{Ticket: req.Ticket, Verifier: req.Verifier, Origin: memberOrigin(ctx), Confirm: req.Confirm, TermsVersion: req.TermsVersion})
+	return mapAuthResult(service.MemberAuth().QRComplete(ctx, req.ID, model.MemberAuthCompleteInput{Ticket: req.Ticket, Verifier: req.Verifier, Origin: memberOrigin(ctx), Confirm: req.Confirm, TermsVersion: req.TermsVersion}))
 }
 
 func (c *cMember) QRRegister(ctx context.Context, req *v1.QRRegisterReq) (*v1.AuthCompleteRes, error) {
@@ -262,7 +262,7 @@ func (c *cMember) QRRegister(ctx context.Context, req *v1.QRRegisterReq) (*v1.Au
 	}
 	_ = a
 
-	return service.MemberAuth().QRComplete(ctx, req.ID, model.MemberAuthCompleteInput{Ticket: req.Ticket, Verifier: req.Verifier, Origin: memberOrigin(ctx), Confirm: req.Confirm, TermsVersion: req.TermsVersion})
+	return mapAuthResult(service.MemberAuth().QRComplete(ctx, req.ID, model.MemberAuthCompleteInput{Ticket: req.Ticket, Verifier: req.Verifier, Origin: memberOrigin(ctx), Confirm: req.Confirm, TermsVersion: req.TermsVersion}))
 }
 
 func (c *cMember) AuthReauth(ctx context.Context, req *v1.AuthReauthReq) (*v1.AuthGrantRes, error) {

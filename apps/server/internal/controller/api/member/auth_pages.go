@@ -140,5 +140,5 @@ func (c *cMember) QRApprove(ctx context.Context, req *v1.QRApproveReq) (*v1.QRRe
 	if !req.Confirm {
 		return nil, memberAuthError()
 	}
-	return service.MemberAuth().QRConfirmation(ctx, req.Ticket, memberBrowser(ctx), req.Verifier, true)
+	return mapQR(service.MemberAuth().QRConfirmation(ctx, req.Ticket, memberBrowser(ctx), req.Verifier, true))
 }

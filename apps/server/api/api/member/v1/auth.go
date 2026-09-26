@@ -2,13 +2,18 @@ package v1
 
 import (
 	"github.com/gogf/gf/v2/frame/g"
-	"vogo/internal/model"
 )
 
 type AuthOptionsReq struct {
 	g.Meta `path:"/member/auth/options" method:"get" tags:"会员认证" summary:"查询当前网站可用登录方式"`
 }
-type AuthOptionsRes = model.MemberAuthOptions
+type AuthOptionsRes struct {
+	Providers       []AuthProvider `json:"providers"`
+	SMS             bool           `json:"sms"`
+	SMSRegistration bool           `json:"smsRegistration"`
+	AllowedPrefixes []string       `json:"allowedPrefixes"`
+}
+
 type AuthStartReq struct {
 	g.Meta     `path:"/member/oauth/start" method:"post" tags:"会员认证" summary:"发起会员第三方授权"`
 	ProviderID int64  `json:"providerId" v:"required|min:1"`
@@ -17,7 +22,12 @@ type AuthStartReq struct {
 	Scene      string `json:"scene" v:"required|in:web,provider_qr,in_app"`
 	Challenge  string `json:"challenge" v:"required|length:43"`
 }
-type AuthStartRes = model.MemberAuthStartOutput
+type AuthStartRes struct {
+	EntryURL  string `json:"entryUrl"`
+	FlowID    int64  `json:"flowId,string"`
+	ExpiresIn int    `json:"expiresIn"`
+}
+
 type AuthEntryReq struct {
 	g.Meta `path:"/member/oauth/entry" method:"get" tags:"会员认证" summary:"中央登录域建立浏览器绑定"`
 	Ticket string `json:"ticket" v:"required|length:43"`
@@ -64,16 +74,32 @@ type AuthCompleteReq struct {
 	g.Meta `path:"/member/oauth/complete" method:"post" tags:"会员认证" summary:"完成本浏览器的会员授权"`
 	AuthCompleteBody
 }
-type AuthCompleteRes = model.MemberAuthResult
+type AuthCompleteRes struct {
+	Status      string `json:"status"`
+	AccessToken string `json:"accessToken,omitempty"`
+	TenantID    string `json:"tenantId,omitempty"`
+	MemberID    int64  `json:"memberId,string,omitempty"`
+	Username    string `json:"username,omitempty"`
+	Nickname    string `json:"nickname,omitempty"`
+	Grant       string `json:"grant,omitempty"`
+	FlowID      int64  `json:"flowId,string,omitempty"`
+}
+
 type AuthRegisterReq struct {
 	g.Meta `path:"/member/oauth/register/confirm" method:"post" tags:"会员认证" summary:"确认首次第三方注册"`
 	AuthCompleteBody
 }
-type AuthRegisterRes = model.MemberAuthResult
+type AuthRegisterRes = AuthCompleteRes
 type AuthSecurityReq struct {
 	g.Meta `path:"/member/security" method:"get" tags:"会员认证" summary:"本人可用登录凭据"`
 }
-type AuthSecurityRes = model.MemberSecurityInfo
+type AuthSecurityRes struct {
+	HasLocalPassword bool           `json:"hasLocalPassword"`
+	PhoneID          int64          `json:"phoneId,string"`
+	Phone            string         `json:"phone"`
+	Identities       []AuthIdentity `json:"identities"`
+}
+
 type AuthReauthReq struct {
 	g.Meta   `path:"/member/security/reauth/password" method:"post" tags:"会员认证" summary:"当前会员密码再验证"`
 	Password string `json:"password" v:"required|max-length:128"`
@@ -110,14 +136,20 @@ type SMSSendReq struct {
 	RequestID string `json:"requestId" v:"required|length:16,64"`
 	Challenge string `json:"challenge" v:"required|length:43"`
 }
-type SMSSendRes = model.MemberSMSSendOutput
+type SMSSendRes struct {
+	ChallengeID    int64  `json:"challengeId,string"`
+	DeliveryStatus string `json:"deliveryStatus"`
+	RetryAfter     int    `json:"retryAfter"`
+	ExpiresIn      int    `json:"expiresIn"`
+}
+
 type SMSVerifyReq struct {
 	g.Meta      `path:"/member/sms/verify" method:"post" tags:"会员认证" summary:"一次性校验短信验证码"`
 	ChallengeID int64  `json:"challengeId" v:"required|min:1"`
 	Code        string `json:"code" v:"required|length:6"`
 	Verifier    string `json:"verifier" v:"required|length:43"`
 }
-type SMSVerifyRes = model.MemberAuthResult
+type SMSVerifyRes = AuthCompleteRes
 type SMSRegisterReq struct {
 	g.Meta       `path:"/member/sms/register/confirm" method:"post" tags:"会员认证" summary:"确认首次短信注册"`
 	ChallengeID  int64  `json:"challengeId" v:"required|min:1"`
@@ -126,7 +158,7 @@ type SMSRegisterReq struct {
 	Confirm      bool   `json:"confirm"`
 	TermsVersion string `json:"termsVersion" v:"required|max-length:32"`
 }
-type SMSRegisterRes = model.MemberAuthResult
+type SMSRegisterRes = AuthCompleteRes
 type PhoneChangeBody struct {
 	Grant       string `json:"grant" v:"required|length:43"`
 	NewGrant    string `json:"newGrant" v:"max-length:43"`
@@ -151,7 +183,16 @@ type QRStartReq struct {
 	CompletionChallenge string `json:"completionChallenge" v:"required|length:43"`
 	DeviceHint          string `json:"deviceHint" v:"max-length:200"`
 }
-type QRRes = model.MemberQROutput
+type QRRes struct {
+	ID          int64  `json:"id,string"`
+	ScanURL     string `json:"scanUrl,omitempty"`
+	DisplayCode string `json:"displayCode,omitempty"`
+	Status      string `json:"status"`
+	Origin      string `json:"origin,omitempty"`
+	DeviceHint  string `json:"deviceHint,omitempty"`
+	ExpiresIn   int    `json:"expiresIn"`
+}
+
 type QRScanReq struct {
 	g.Meta `path:"/member/qr/scan" method:"get" tags:"会员认证" summary:"手机扫码入口"`
 	Ticket string `json:"ticket" v:"required|length:43"`
@@ -193,4 +234,22 @@ type QRCompleteReq struct {
 type QRRegisterReq struct {
 	g.Meta `path:"/member/qr/register/confirm" method:"post" tags:"会员认证" summary:"目标电脑确认首次扫码注册"`
 	QRCompleteBody
+}
+
+type AuthProvider struct {
+	ID                int64    `json:"id,string"`
+	Provider          string   `json:"provider"`
+	Mode              string   `json:"mode"`
+	Scenes            []string `json:"scenes"`
+	AllowRegistration bool     `json:"allowRegistration"`
+	MigrationUntil    string   `json:"migrationUntil,omitempty"`
+}
+
+type AuthIdentity struct {
+	ID         int64  `json:"id,string"`
+	Provider   string `json:"provider"`
+	Name       string `json:"name"`
+	Status     string `json:"status"`
+	ProviderID int64  `json:"providerId,string"`
+	Available  bool   `json:"available"`
 }

@@ -2,7 +2,6 @@ package member
 
 import (
 	"github.com/gogf/gf/v2/frame/g"
-	"vogo/internal/model"
 )
 
 type OAuthConfigBody struct {
@@ -25,7 +24,7 @@ type OAuthConfigBody struct {
 	Version           int64  `json:"version" v:"min:0"`
 }
 type OAuthListRes struct {
-	Items []model.MemberAuthConfigItem `json:"items"`
+	Items []OAuthConfigItem `json:"items"`
 }
 type OAuthSaveRes struct {
 	ID int64 `json:"id,string"`
@@ -79,8 +78,40 @@ type OAuthSMSConfigRes = OAuthSMSConfig
 type OAuthHealthReq struct {
 	g.Meta `path:"/oauth/health" method:"get" tags:"会员登录配置"`
 }
-type OAuthHealthRes = model.MemberAuthHealth
+type OAuthHealthRes struct {
+	OrphanCredentials int               `json:"orphanCredentials"`
+	FailedRevocations []OAuthRevokeItem `json:"failedRevocations"`
+}
+
 type OAuthRetryRevokeReq struct {
 	g.Meta `path:"/oauth/revoke/retry" method:"post" tags:"会员登录配置"`
 	ID     int64 `json:"id" v:"required|min:1"`
+}
+
+type OAuthConfigItem struct {
+	EventURL          string   `json:"eventUrl"`
+	PrimaryAppID      string   `json:"primaryAppId"`
+	ID                int64    `json:"id,string"`
+	Provider          string   `json:"provider"`
+	Name              string   `json:"name"`
+	Mode              string   `json:"mode"`
+	PlatformAppID     int64    `json:"platformAppId,string"`
+	ClientID          string   `json:"clientId"`
+	CallbackURL       string   `json:"callbackUrl"`
+	TeamID            string   `json:"teamId"`
+	KeyID             string   `json:"keyId"`
+	SubjectType       string   `json:"subjectType"`
+	Status            int      `json:"status"`
+	Version           int64    `json:"version"`
+	Configured        bool     `json:"configured"`
+	AllowRegistration bool     `json:"allowRegistration"`
+	Primary           bool     `json:"primary"`
+	MigrationUntil    string   `json:"migrationUntil"`
+	Scenes            []string `json:"scenes"`
+}
+
+type OAuthRevokeItem struct {
+	ID        int64  `json:"id,string"`
+	Attempts  int    `json:"attempts"`
+	ErrorCode string `json:"errorCode"`
 }

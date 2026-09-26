@@ -179,13 +179,17 @@ type TenantMemberLevelStatusReq struct {
 type TenantMemberLevelStatusRes struct{}
 
 type TenantMemberPointsAdjustReq struct {
-	g.Meta   `path:"/points/adjust" method:"post" tags:"会员积分" summary:"调整会员积分"`
-	MemberId int64  `json:"memberId" v:"required#会员ID不能为空"`
-	Points   int64  `json:"points" v:"required#积分不能为空"`
-	Reason   string `json:"reason" v:"required#调整原因不能为空"`
+	g.Meta    `path:"/points/adjust" method:"post" tags:"会员积分" summary:"调整会员积分"`
+	RequestID string `json:"requestId" v:"required|regex:^[A-Za-z0-9_-]{16,64}$" dc:"本次调整的幂等标识；重试必须保留，不能用于另一笔调整"`
+	MemberId  int64  `json:"memberId" v:"required#会员ID不能为空"`
+	Points    int64  `json:"points" v:"required#积分不能为空"`
+	Reason    string `json:"reason" v:"required#调整原因不能为空"`
 }
 
-type TenantMemberPointsAdjustRes struct{}
+type TenantMemberPointsAdjustRes struct {
+	LogID   int64 `json:"logId,string"`
+	Balance int64 `json:"balance"`
+}
 
 type TenantMemberPointsLogListReq struct {
 	Filters     string `json:"filters" v:"max-length:8192" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`

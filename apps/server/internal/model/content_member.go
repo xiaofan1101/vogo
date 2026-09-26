@@ -318,9 +318,15 @@ type MemberLevelEditInput struct {
 }
 
 type MemberPointsAdjustInput struct {
-	MemberId int64
-	Points   int64
-	Reason   string
+	RequestID string
+	MemberId  int64
+	Points    int64
+	Reason    string
+}
+
+type MemberPointsAdjustOutput struct {
+	LogID   int64
+	Balance int64
 }
 
 type MemberPointsLogListInput struct {

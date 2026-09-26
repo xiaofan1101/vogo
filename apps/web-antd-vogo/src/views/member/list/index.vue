@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router';
 
 import { VCropper } from '@vben/common-ui';
 import { IconifyIcon } from '@vben/icons';
+import { useUserStore } from '@vben/stores';
 
 import { message, Modal } from 'ant-design-vue';
 
@@ -39,6 +40,8 @@ import {
   type ListFilterValues,
   resetListFilters,
 } from '#/utils/list-filters';
+
+import { createPointsRequests } from './points-request';
 
 defineOptions({ name: 'TenantMemberList' });
 const searchableFields = ref<string[]>([]);
@@ -80,6 +83,8 @@ const balanceOpen = ref(false);
 const balanceSaving = ref(false);
 const balanceTarget = ref<MemberApi.MemberItem>();
 const balanceForm = reactive({ amount: undefined as number | undefined, bizNo: '', reason: '' });
+const pointsRequests = createPointsRequests(sessionStorage);
+const pointsUser = useUserStore();
 const pointsAdjusting = ref(false);
 const pointsOpen = ref(false);
 const pointsTarget = ref<MemberApi.MemberItem>();
@@ -395,7 +400,13 @@ function handleAdjustPoints(record: MemberApi.MemberItem) {
 }
 
 async function handleAdjustPointsSubmit() {
-  if (!pointsTarget.value || !pointsForm.points || pointsForm.points < 1) {
+  if (pointsAdjusting.value) return;
+  if (
+    !pointsTarget.value ||
+    !Number.isSafeInteger(pointsForm.points) ||
+    !pointsForm.points ||
+    pointsForm.points < 1
+  ) {
     message.warning($t('member.list.validatePoints'));
     return;
   }
@@ -406,7 +417,11 @@ async function handleAdjustPointsSubmit() {
   }
   pointsAdjusting.value = true;
   try {
-    await adjustMemberPointsApi(pointsTarget.value.id, pointsForm.points, reason);
+    const intent = { memberId: pointsTarget.value.id, points: pointsForm.points, reason };
+    const scope = JSON.stringify([pointsUser.userInfo?.tenantId, pointsUser.userInfo?.userId]);
+    const requestId = await pointsRequests.prepare(scope, intent);
+    await adjustMemberPointsApi(intent.memberId, intent.points, intent.reason, requestId);
+    await pointsRequests.complete(scope, intent);
     message.success($t('member.list.pointsIncreaseSuccess'));
     pointsOpen.value = false;
     await loadData();
@@ -897,6 +912,10 @@ useFieldAccess('member:tenant-member');
       <a-modal
         v-model:open="pointsOpen"
         :confirm-loading="pointsAdjusting"
+        :closable="!pointsAdjusting"
+        :mask-closable="false"
+        :keyboard="!pointsAdjusting"
+        :cancel-button-props="{ disabled: pointsAdjusting }"
         :title="$t('member.list.addPoints')"
         @ok="handleAdjustPointsSubmit"
       >
@@ -912,6 +931,7 @@ useFieldAccess('member:tenant-member');
           <a-form-item :label="$t('member.list.points')" required>
             <a-input-number
               v-model:value="pointsForm.points"
+              :disabled="pointsAdjusting"
               :min="1"
               :precision="0"
               class="w-full"
@@ -921,6 +941,7 @@ useFieldAccess('member:tenant-member');
           <a-form-item :label="$t('member.list.adjustReason')" required>
             <a-textarea
               v-model:value="pointsForm.reason"
+              :disabled="pointsAdjusting"
               :maxlength="255"
               :rows="3"
               :placeholder="$t('member.list.validateReason')"

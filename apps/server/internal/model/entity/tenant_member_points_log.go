@@ -18,5 +18,6 @@ type TenantMemberPointsLog struct {
 	Balance    int64       `json:"balance"     orm:"balance"     description:""`
 	Reason     string      `json:"reason"      orm:"reason"      description:""`
 	CreatedBy  int64       `json:"created_by"  orm:"created_by"  description:""`
+	RequestId  string      `json:"request_id"  orm:"request_id"  description:"管理员积分调整的租户级幂等标识，系统积分事件无需填写"`
 	CreatedAt  *gtime.Time `json:"created_at"  orm:"created_at"  description:""`
 }

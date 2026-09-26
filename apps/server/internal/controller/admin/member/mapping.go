@@ -58,7 +58,7 @@ func mapMemberLevelEditInput(req *v1.TenantMemberLevelEditReq) *model.MemberLeve
 }
 
 func mapMemberPointsAdjustInput(req *v1.TenantMemberPointsAdjustReq) *model.MemberPointsAdjustInput {
-	return &model.MemberPointsAdjustInput{MemberId: req.MemberId, Points: req.Points, Reason: req.Reason}
+	return &model.MemberPointsAdjustInput{RequestID: req.RequestID, MemberId: req.MemberId, Points: req.Points, Reason: req.Reason}
 }
 
 func mapMemberPointsLogListInput(req *v1.TenantMemberPointsLogListReq) *model.MemberPointsLogListInput {

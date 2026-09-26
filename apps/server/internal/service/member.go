@@ -1051,55 +1051,6 @@ func (s *sMember) LevelStatus(ctx context.Context, ids []int64, status int) erro
 	return nil
 }
 
-func (s *sMember) AdjustPoints(ctx context.Context, req *model.MemberPointsAdjustInput) error {
-	permissions, err := Role().CurrentFieldPermissions(ctx)
-	if err != nil {
-		return err
-	}
-	if err := ensureFieldWritable(permissions, "member:tenant-member", "points", true); err != nil {
-		return err
-	}
-	tenantId := tenantIdFromContext(ctx)
-	userId := userIdFromContext(ctx)
-	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		if err := checkCreatorDataScopeAccessTx(ctx, tx, "tenant_member", "m", req.MemberId); err != nil {
-			return err
-		}
-		result, err := tx.ExecContext(ctx, memberAdjustPointsUpdateSQL(), req.Points, userId, nowString(), req.MemberId, tenantId)
-		if err != nil {
-			return err
-		}
-		affected, err := result.RowsAffected()
-		if err != nil {
-			return err
-		}
-		if affected == 0 {
-			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "积分余额不足或会员不存在")
-		}
-		val, err := dao.TenantMember.Ctx(ctx).TX(tx).
-			Fields("points").
-			Where(do.TenantMember{Id: req.MemberId, TenantId: tenantId}).
-			Value()
-		if err != nil {
-			return err
-		}
-		if val.IsNil() {
-			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "积分余额不足或会员不存在")
-		}
-		_, err = dao.TenantMemberPointsLog.Ctx(ctx).TX(tx).Data(do.TenantMemberPointsLog{
-			Id:         utility.GenID(),
-			TenantId:   tenantId,
-			MemberId:   req.MemberId,
-			ChangeType: "adjust",
-			Points:     req.Points,
-			Balance:    val.Int64(),
-			Reason:     req.Reason,
-			CreatedBy:  userId,
-		}).Insert()
-		return err
-	})
-}
-
 func memberAdjustPointsUpdateSQL() string {
 	return `UPDATE tenant_member
 	   SET points = points + $1, updated_by = $2, updated_at = $3

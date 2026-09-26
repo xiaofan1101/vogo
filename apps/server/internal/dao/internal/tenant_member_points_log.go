@@ -29,6 +29,7 @@ type TenantMemberPointsLogColumns struct {
 	Balance    string //
 	Reason     string //
 	CreatedBy  string //
+	RequestId  string // 管理员积分调整的租户级幂等标识，系统积分事件无需填写
 	CreatedAt  string //
 }
 
@@ -42,6 +43,7 @@ var tenantMemberPointsLogColumns = TenantMemberPointsLogColumns{
 	Balance:    "balance",
 	Reason:     "reason",
 	CreatedBy:  "created_by",
+	RequestId:  "request_id",
 	CreatedAt:  "created_at",
 }
 

@@ -255,8 +255,18 @@ export async function importMembersApi(file: File) {
   });
 }
 
-export async function adjustMemberPointsApi(memberId: string, points: number, reason: string) {
-  return requestClient.post('/admin/member/points/adjust', { memberId, points, reason });
+export async function adjustMemberPointsApi(
+  memberId: string,
+  points: number,
+  reason: string,
+  requestId: string,
+) {
+  return requestClient.post<{ logId: string; balance: number }>('/admin/member/points/adjust', {
+    memberId,
+    points,
+    reason,
+    requestId,
+  });
 }
 
 export async function getMemberLevelListApi(params: MemberApi.LevelListParams) {

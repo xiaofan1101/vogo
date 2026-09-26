@@ -11333,17 +11333,31 @@
           },
           "reason": {
             "type": "string"
+          },
+          "requestId": {
+            "description": "本次调整的幂等标识；重试必须保留，不能用于另一笔调整",
+            "pattern": "^[A-Za-z0-9_-]{16,64}$",
+            "type": "string"
           }
         },
         "required": [
           "memberId",
           "points",
-          "reason"
+          "reason",
+          "requestId"
         ],
         "type": "object"
       },
       "admin.member.TenantMemberPointsAdjustRes": {
-        "properties": {},
+        "properties": {
+          "balance": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "logId": {
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "admin.member.TenantMemberPointsLogItem": {

@@ -90,8 +90,11 @@ func (c *cMember) LevelStatus(ctx context.Context, req *v1.TenantMemberLevelStat
 }
 
 func (c *cMember) AdjustPoints(ctx context.Context, req *v1.TenantMemberPointsAdjustReq) (res *v1.TenantMemberPointsAdjustRes, err error) {
-	err = service.Member().AdjustPoints(ctx, mapMemberPointsAdjustInput(req))
-	return &v1.TenantMemberPointsAdjustRes{}, err
+	output, err := service.Member().AdjustPoints(ctx, mapMemberPointsAdjustInput(req))
+	if err != nil {
+		return nil, err
+	}
+	return &v1.TenantMemberPointsAdjustRes{LogID: output.LogID, Balance: output.Balance}, nil
 }
 
 func (c *cMember) PointsLogList(ctx context.Context, req *v1.TenantMemberPointsLogListReq) (res *v1.TenantMemberPointsLogListRes, err error) {

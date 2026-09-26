@@ -20,5 +20,6 @@ type TenantMemberPointsLog struct {
 	Balance    any         //
 	Reason     any         //
 	CreatedBy  any         //
+	RequestId  any         // 管理员积分调整的租户级幂等标识，系统积分事件无需填写
 	CreatedAt  *gtime.Time //
 }

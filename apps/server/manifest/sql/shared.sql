@@ -974,9 +974,11 @@ CREATE TABLE shared.tenant_member_points_log (
     balance bigint NOT NULL,
     reason character varying(255) DEFAULT ''::character varying NOT NULL,
     created_by bigint,
+    request_id character varying(64),
     created_at timestamp with time zone DEFAULT now(),
     CONSTRAINT tenant_member_points_log_pkey PRIMARY KEY (id),
-    CONSTRAINT chk_tenant_member_points_log_balance CHECK (balance >= 0)
+    CONSTRAINT chk_tenant_member_points_log_balance CHECK (balance >= 0),
+    CONSTRAINT chk_member_points_request CHECK ((change_type <> 'adjust' OR request_id IS NOT NULL) AND (request_id IS NULL OR request_id ~ '^[A-Za-z0-9_-]{16,64}$'))
 );
 -- shared.tenant_member_group
 CREATE TABLE shared.tenant_member_group (
@@ -1835,6 +1837,7 @@ CREATE INDEX idx_tenant_member_login_log_retention ON shared.tenant_member_login
 -- shared.tenant_member_points_log indexes
 CREATE INDEX idx_tenant_member_points_log_member ON shared.tenant_member_points_log USING btree (member_id);
 CREATE INDEX idx_tenant_member_points_log_tenant ON shared.tenant_member_points_log USING btree (tenant_id);
+CREATE UNIQUE INDEX uk_member_points_request ON shared.tenant_member_points_log (tenant_id, request_id) WHERE request_id IS NOT NULL;
 -- shared.tenant_member_group indexes
 CREATE UNIQUE INDEX uk_tenant_member_group_code ON shared.tenant_member_group USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_tenant_member_group_status ON shared.tenant_member_group USING btree (tenant_id, status, sort) WHERE (deleted_at IS NULL);
@@ -2225,6 +2228,7 @@ COMMENT ON COLUMN shared.tenant_member.avatar_attachment_id IS '会员头像附�
 COMMENT ON TABLE shared.tenant_member_level IS '租户会员等级表';
 COMMENT ON TABLE shared.tenant_member_login_log IS '租户会员登录日志表';
 COMMENT ON TABLE shared.tenant_member_points_log IS '租户会员积分流水表';
+COMMENT ON COLUMN shared.tenant_member_points_log.request_id IS '管理员积分调整的租户级幂等标识，系统积分事件无需填写';
 COMMENT ON TABLE shared.tenant_member_group IS '租户会员分组表';
 COMMENT ON TABLE shared.tenant_member_menu IS '租户会员中心菜单表';
 COMMENT ON TABLE shared.tenant_member_group_menu IS '租户会员分组菜单关系表';

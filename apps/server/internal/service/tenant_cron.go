@@ -3,6 +3,9 @@ package service
 import (
 	"context"
 	"fmt"
+	"time"
+	"vogo/internal/bizctx"
+	"vogo/internal/dbmodel"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
@@ -12,7 +15,6 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
-	"vogo/utility"
 )
 
 type sTenantCron struct{}
@@ -63,57 +65,86 @@ func (s *sTenantCron) CheckExpire(ctx context.Context) error {
 	return nil
 }
 
-// NotifyExpiring 通知即将到期的租户（7 天内）
-//
-// 查询 status=1 且 expire_at 在未来 7 天内的租户，
-// 向其写入 admin_notice 通知记录。
+// NotifyExpiring checks the current seven-day reminder stage. A distinct expiry
+// and recipient identify an event; retries reuse the inbox's durable source key.
 func (s *sTenantCron) NotifyExpiring(ctx context.Context) error {
-	now := gtime.Now().Time
-	deadline := gtime.Now().AddDate(0, 0, 7).Time
-
-	// 查询即将到期的租户
-	var tenants []struct {
-		Id   string `json:"id"`
-		Name string `json:"name"`
-	}
-	err := dao.Tenant.Ctx(ctx).
-		Fields("id, name").
-		Where(do.Tenant{Status: consts.TenantStatusEnabled}).
-		WhereNotNull("expire_at").
-		Where("expire_at > ?", now).
-		Where("expire_at <= ?", deadline).
-		Scan(&tenants)
-	if err != nil {
-		return fmt.Errorf("查询即将到期租户失败: %w", err)
-	}
-
-	if len(tenants) == 0 {
-		g.Log().Infof(ctx, "定时任务[tenant_expire_notify]: 无即将到期租户")
-		return nil
-	}
-
-	// 为每个即将到期的租户写入通知
-	for _, t := range tenants {
-		noticeId := utility.GenID()
-		err := Tenant().WithTenantContext(ctx, t.Id, func(ctx context.Context, tx gdb.TX) error {
-			_, err := dao.AdminNotice.Ctx(ctx).TX(tx).Data(do.AdminNotice{
-				Id:       noticeId,
-				TenantId: t.Id,
-				Title:    "租户即将到期提醒",
-				Content:  fmt.Sprintf("您的租户「%s」将在 7 天内到期，请及时续费以免影响正常使用。", t.Name),
-				Type:     1,
-				Status:   1,
-				Sort:     0,
-			}).Insert()
-			return err
-		})
+	now := time.Now().UTC()
+	deadline := now.AddDate(0, 0, 7)
+	cursor := ""
+	processed, failed := 0, 0
+	for {
+		var tenants []expiryReminderTenant
+		err := dbmodel.Public(ctx, dao.Tenant).Fields("id,name,expire_at").Where(do.Tenant{Status: consts.TenantStatusEnabled}).WhereGT("id", cursor).WhereGT("expire_at", now).WhereLTE("expire_at", deadline).Order("id").Limit(100).Scan(&tenants)
 		if err != nil {
-			g.Log().Errorf(ctx, "定时任务[tenant_expire_notify]: 写入租户 %s 通知失败 error=%s", t.Id, safelog.DiagnosticError(err))
-			// 单条失败不影响其他租户
-			continue
+			return fmt.Errorf("查询即将到期租户失败: %w", err)
+		}
+		if len(tenants) == 0 {
+			break
+		}
+		cursor = tenants[len(tenants)-1].Id
+		for _, tenant := range tenants {
+			handled, err := s.notifyExpiringTenant(ctx, tenant, now, deadline)
+			if err != nil {
+				failed++
+				g.Log().Errorf(ctx, "定时任务[tenant_expire_notify]: 租户 %s 提醒失败 error=%s", tenant.Id, safelog.DiagnosticError(err))
+				continue
+			}
+			if handled {
+				processed++
+			}
 		}
 	}
-
-	g.Log().Infof(ctx, "定时任务[tenant_expire_notify]: 已为 %d 个即将到期租户发送通知", len(tenants))
+	g.Log().Infof(ctx, "定时任务[tenant_expire_notify]: 已处理 %d 个租户，失败 %d 个（重复事件不重复投递）", processed, failed)
+	if failed > 0 {
+		return fmt.Errorf("到期提醒处理失败：%d 个租户", failed)
+	}
 	return nil
+}
+
+type expiryReminderTenant struct {
+	Id       string      `json:"id"`
+	Name     string      `json:"name"`
+	ExpireAt *gtime.Time `json:"expire_at"`
+}
+
+func (s *sTenantCron) notifyExpiringTenant(ctx context.Context, tenant expiryReminderTenant, now, deadline time.Time) (bool, error) {
+	handled := false
+	ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: tenant.Id})
+	err := Tenant().WithTenantContext(ctx, tenant.Id, func(ctx context.Context, tx gdb.TX) error {
+		// Renewal or disablement between discovery and delivery cancels this snapshot.
+		current, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Fields("id").Where(do.Tenant{Id: tenant.Id, Status: consts.TenantStatusEnabled, ExpireAt: tenant.ExpireAt}).WhereGT("expire_at", now).WhereLTE("expire_at", deadline).Lock(gdb.LockForShare).One()
+		if err != nil {
+			return err
+		}
+		if current.IsEmpty() {
+			return nil
+		}
+		codes := []string{consts.RoleCodeTenantAdmin}
+		if tenant.Id == consts.DefaultTenantId {
+			codes = []string{consts.RoleCodePlatformSuperAdmin, consts.RoleCodePlatformAdmin}
+		}
+		recipients, err := dao.AdminUser.Ctx(ctx).TX(tx).As("u").Distinct().Fields("u.id").
+			InnerJoin("admin_user_role ur", "ur.tenant_id=u.tenant_id AND ur.user_id=u.id AND ur.deleted_at IS NULL").
+			InnerJoin("admin_role r", "r.tenant_id=ur.tenant_id AND r.id=ur.role_id AND r.deleted_at IS NULL").
+			Where("u.tenant_id", tenant.Id).Where("u.status", 1).Where("r.status", 1).Where("r.is_builtin", true).WhereIn("r.code", codes).
+			Where("(u.valid_from IS NULL OR u.valid_from <= ?)", now).Where("(u.valid_until IS NULL OR u.valid_until > ?)", now).
+			Where("(r.valid_from IS NULL OR r.valid_from <= ?)", now).Where("(r.valid_until IS NULL OR r.valid_until > ?)", now).Order("u.id").Array()
+		if err != nil {
+			return err
+		}
+		if len(recipients) == 0 {
+			return fmt.Errorf("租户没有可用的管理员接收人")
+		}
+		for _, user := range recipients {
+			key := fmt.Sprintf("tenant-expiry:7d:%s:%d", tenant.ExpireAt.Time.UTC().Format(time.RFC3339Nano), user.Int64())
+			title := "租户即将到期提醒"
+			content := fmt.Sprintf("您的租户「%s」将于 %s 到期，请及时续费以免影响正常使用。", tenant.Name, tenant.ExpireAt.Time.UTC().Format("2006-01-02 15:04 UTC"))
+			if err = Notice().RecordSystemInbox(ctx, tenant.Id, "system", key, user.Int64(), title, content); err != nil {
+				return err
+			}
+		}
+		handled = true
+		return nil
+	})
+	return handled, err
 }

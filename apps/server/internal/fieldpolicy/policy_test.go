@@ -28,6 +28,26 @@ func TestKeywordExcludesOnlyHiddenSources(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestPointsAdjustmentResponseUsesPointsPermission(t *testing.T) {
+	route := Catalog.Routes["POST /admin/member/points/adjust"]
+	for _, tc := range []struct {
+		permission string
+		visible    bool
+	}{
+		{"member:tenant-member.points:hidden", false},
+		{"member:tenant-member.balance:hidden", true},
+	} {
+		result, err := Redact(New([]string{tc.permission}), route, map[string]any{"logId": "9007199254740993", "balance": 25})
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, _ := json.Marshal(result)
+		if strings.Contains(string(raw), `"balance"`) != tc.visible || !strings.Contains(string(raw), `"logId":"9007199254740993"`) {
+			t.Fatalf("%s: %s", tc.permission, raw)
+		}
+	}
+}
 func TestChangeComparisonDoesNotConfuseZeroOrMissing(t *testing.T) {
 	for _, pair := range [][2]any{{json.Number("0"), int64(0)}, {nil, ""}, {"2026-09-07T00:00:00+08:00", "2026-09-06 16:00:00+00"}, {[]any{"12", "13"}, "12,13"}} {
 		if !Equivalent(pair[0], pair[1]) {

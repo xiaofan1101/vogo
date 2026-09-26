@@ -2371,6 +2371,7 @@
         "balance",
         "reason",
         "created_by",
+        "request_id",
         "created_at"
       ],
       "owner": "member:points-log",
@@ -9636,6 +9637,20 @@
           "group": "fixed",
           "name": "记录 ID",
           "nameEn": "Id",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": [],
+          "code": "requestId",
+          "column": "request_id",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "请求 ID",
+          "nameEn": "Request id",
           "output": false,
           "sensitive": false,
           "writable": false
@@ -34049,7 +34064,9 @@
         "reason": "member:tenant-member.reason"
       },
       "operation": "TenantMemberPointsAdjust",
-      "outputs": {},
+      "outputs": {
+        "balance": "member:tenant-member.points"
+      },
       "queries": {},
       "recordKey": "",
       "resource": "member:tenant-member"

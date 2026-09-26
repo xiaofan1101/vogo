@@ -198,10 +198,14 @@ for path, methods in SPEC['paths'].items():
   schema=resolve(schema).get('properties',{}).get('data',schema)
   outputs={}
   for prop,spec in walk(schema):
+   # This operation returns a points balance, not the member's money balance.
+   # Its immutable log ID is receipt identity and must survive redaction.
+   if key == 'POST /admin/member/points/adjust' and prop == 'logId':continue
    if prop.split('.')[-1].removesuffix('[]') in STRUCTURAL:continue
    parts=[part.removesuffix('[]') for part in prop.split('.') if part.removesuffix('[]') not in STRUCTURAL]
    # A root array is transport structure, not an empty business-field segment.
    field='.'.join(part for part in parts if part)
+   if key == 'POST /admin/member/points/adjust' and prop == 'balance':field='points'
    if not field or field in STRUCTURAL or field in CONTROL:continue
    outputs[prop]=add_field(owner,field,output=True)
   inputs={};queries={}

@@ -112,19 +112,25 @@ api/api/<module>/v1 -> controller/api/<module> -> service/<module> -> dao
 
 菜单、页面标题和后台接口说明统一使用“监控大盘”，英文为 `Monitoring Dashboard`；功能权限名称为“查看监控大盘”。页面路由 `/monitor/overview`、权限码 `monitor:overview:view` 和接口数据结构沿用现有定义。
 
-新库使用 `shared.sql` 中的菜单种子。现有库使用 [菜单名称增量 SQL](../../../apps/server/manifest/sql/migrations/20260908_monitor_dashboard_menu_title.sql)，由维护流程将 `__SCHEMA__` 替换为经过校验的实际 schema，并在同一事务内通过 `set_config('app.tenant_id', 目标租户, true)` 设置租户上下文后执行。脚本按租户同步仍使用旧名称的菜单及功能权限名称，可重复执行，不覆盖自定义名称，不修改权限码或授权关系；无需重建数据库表。
+当前菜单与权限直接维护在 `shared.sql` 初始化种子中，不保留历史菜单迁移脚本。
 
-新增后台页面 `/monitor/overview`，接口分为：
+监控大盘使用现有接口：
 
 - `GET /admin/monitor/overview?range=1h|24h|7d|30d`
 - `GET /admin/monitor/requests/trend`
 - `GET /admin/monitor/requests/modules`
-- `GET /admin/monitor/requests/slow`
 - `GET /admin/monitor/hosts/trend`
+- `GET /admin/monitor/alert-incidents/list` 与详情、确认接口
 
-核心指标：请求总数、错误率、P95、慢请求数、活跃会员、在线后台用户、待处理任务、异常依赖、进行中告警；趋势包括请求/错误、延迟、CPU/内存/磁盘；列表包括模块排行和慢接口。
+页面采用四张核心指标卡（请求总量、错误率、P95、慢请求）、上下对齐的请求/耗时趋势、主机与依赖状态、模块性能及最近告警；活跃会员、在线后台用户、待处理任务和丢弃采样收纳在底部。模块可按请求量、错误率或 P95 排序，默认展示五项，支持展开和详情。慢接口仍在请求分析页查看。
 
-时间范围必须有白名单，默认 `24h`；SQL 只查询当前租户并限制最大返回点数。
+请求数据按选定时段加载：`1h` / `24h` / `7d` / `30d` 分别按 5 分钟 / 1 小时 / 6 小时 / 1 天聚合。时间显示为本地时间；缺失桶保持缺口，不将无数据或零请求视为 0 ms。平均耗时按请求量加权。模块接口返回流量前 20 项，页面内排序不表示全部模块的全局耗时排名。
+
+主机展示最近一小时每个实例的最新采样，支持切换实例，超过五分钟标为过期。已知的新鲜异常优先提示；未采样、加载失败或字段不可用不显示为正常。五分钟仅是界面新鲜度标记，不新增或改变后台告警规则。告警按进行中、已确认、已恢复优先级展示最近三项，不随请求时间范围过滤；确认后重新加载真实状态，已确认事件在恢复前仍计入活跃告警。
+
+概览及主机采样使用 `monitor:overview:view`；请求明细使用 `monitor:request:view`；告警列表/详情使用 `monitor:alert:list`；确认使用 `monitor:alert:acknowledge`。未授权区域不调用接口；服务器监控跳转要求 `monitor:server:view`。各面板独立加载和报错，快速切换范围时忽略过期响应。
+
+时间范围必须有白名单，默认 `24h`；请求与告警数据保持现有租户边界，主机按现有全局采样契约读取。未更改 API、权限、采样与告警计算规则。
 
 ### 4.4 系统告警闭环
 

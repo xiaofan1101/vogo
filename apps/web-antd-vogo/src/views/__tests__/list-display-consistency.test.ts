@@ -142,8 +142,9 @@ describe('list display consistency', () => {
     ]) {
       expect(keys).not.toContain(redundantColumn);
     }
-    expect(source).toContain('selectedMember.registerAt');
-    expect(source).toContain('selectedMember.registerIp');
+    const editor = readSource('views/member/list/components/member-editor.vue');
+    expect(editor).toContain('selectedMember.registerAt');
+    expect(editor).toContain('selectedMember.registerIp');
   });
 
   it('groups member IDs and accounts in member activity lists', () => {

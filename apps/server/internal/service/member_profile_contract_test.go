@@ -43,7 +43,9 @@ func TestMemberGeneratedUserIDRetriesKeepPortalInsideTenantTransaction(t *testin
 
 func TestMemberFrontendSupportsFullProfileLevelAndCustomPoints(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		source := readMemberContractFile(t, "../../../web-antd-vogo/src/views/member/list/index.vue")
+		source := readMemberContractFile(t, "../../../web-antd-vogo/src/views/member/list/index.vue") +
+			readMemberContractFile(t, "../../../web-antd-vogo/src/views/member/list/components/member-editor.vue") +
+			readMemberContractFile(t, "../../../web-antd-vogo/src/views/member/list/components/points-dialog.vue")
 
 		for _, expected := range []string{
 			"member.list.userId",

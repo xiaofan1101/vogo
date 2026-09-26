@@ -10,7 +10,10 @@ function readSource(relativePath: string) {
 describe('member info', () => {
   it('keeps member register time and register ip in member details', () => {
     const apiSource = readSource('api/member/member.ts');
-    const viewSource = readSource('views/member/list/index.vue');
+    const viewSource = [
+      readSource('views/member/list/index.vue'),
+      readSource('views/member/list/components/member-editor.vue'),
+    ].join('\n');
 
     expect(apiSource).toContain('registerAt: string');
     expect(apiSource).toContain('registerIp: string');
@@ -24,7 +27,10 @@ describe('member info', () => {
 
   it('generates user ids and uploads cropped avatar attachments', () => {
     const apiSource = readSource('api/member/member.ts');
-    const viewSource = readSource('views/member/list/index.vue');
+    const viewSource = [
+      readSource('views/member/list/index.vue'),
+      readSource('views/member/list/components/member-editor.vue'),
+    ].join('\n');
 
     expect(apiSource).toContain('avatarAttachmentId: string');
     expect(apiSource).toContain('avatarUrl: string');

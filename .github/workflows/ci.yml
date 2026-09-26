@@ -16,7 +16,7 @@ env:
 
 jobs:
   frontend:
-    name: Frontend Typecheck
+    name: Product Frontend Checks
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -25,19 +25,19 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Install pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          run_install: false
-
       - name: Setup Node
         uses: ./.github/actions/setup-node
 
-      - name: Typecheck vogo web
-        run: pnpm -F @vben/web-antd-vogo run typecheck
+      - name: Typecheck admin and portal
+        run: pnpm --filter @vben/web-antd-vogo --filter @vben/portal run typecheck
 
-      - name: Test vogo permission workspace
-        run: pnpm exec vitest run --dom apps/web-antd-vogo/src/views/__tests__/permission-draft.test.ts apps/web-antd-vogo/src/views/__tests__/field-permission-matrix.test.ts apps/web-antd-vogo/src/views/__tests__/api-permissions.test.ts apps/web-antd-vogo/src/composables/__tests__/field-access.test.ts
+      - name: Test frontend and shared packages
+        run: pnpm test:unit
+
+      - name: Build admin and portal
+        run: |
+          pnpm build:antd-vogo
+          pnpm build:portal
 
   backend:
     name: Backend Tests
@@ -74,11 +74,13 @@ jobs:
         run: go test ./...
 
       - name: Test PostgreSQL integration
-        working-directory: apps/server
         env:
           VOGO_PG_INTEGRATION_DSN: postgres://postgres:postgres@127.0.0.1:5432/vogo_deleted_test_ci?sslmode=disable
           VOGO_PG_INTEGRATION_RESET: '1'
-        run: VOGO_RUN_DB_TESTS=1 go test -p=1 ./internal/integration ./internal/dbmodel ./internal/middleware ./internal/service ./internal/service/agentmanager ./internal/service/jobcenter ./internal/service/configcenter -count=1
+        run: bash scripts/ci/test-postgres.sh
+
+      - name: Test CI runner safety and sequencing
+        run: bash scripts/tests/ci_postgres_test.sh
 
       - name: Check field permission contract
         run: python3 apps/server/hack/field_catalog.py --check

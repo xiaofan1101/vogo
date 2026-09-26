@@ -15,7 +15,7 @@
 
 历史计划保留实施内容，只撤掉强制调用旧 `superpowers` 技能的入口。重新采用计划时仍需核对代码状态和当前约束，计划中的命令不构成当前执行授权。
 
-[Lefthook](../lefthook.yml) 保守排除纯资料变更的类型检查，代码、依赖、配置及混合提交继续全量检查；[Git Hook 文档](src/guide/project/standard.md#git-hook) 与实际配置同步。`.github/workflows/ci.yml` 保留前端、后端、PostgreSQL 集成、Agent 和权限矩阵检查；其余工作流的上游仓库限定、发布及部署条件保持原样。
+[Lefthook](../lefthook.yml) 保守排除纯资料变更的类型检查，代码、依赖、配置及混合提交继续全量检查；[Git Hook 文档](src/guide/project/standard.md#git-hook) 与实际配置同步。`.github/workflows/ci.yml` 检查后台与门户的类型和生产构建、全量前端/共享包测试、后端、PostgreSQL 集成、Agent 和权限矩阵。仅对上游生效的 `build.yml` 已删除，产品构建统一由普通 PR 的只读 CI 执行，见 [产品 CI](product-ci.md)；其余发布及部署条件保持原样。
 
 ## 复核场景
 

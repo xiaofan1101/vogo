@@ -21,13 +21,15 @@ const tabbarPersist = defineModel<boolean>('tabbarPersist');
 const tabbarVisitHistory = defineModel<boolean>('tabbarVisitHistory');
 const tabbarDraggable = defineModel<boolean>('tabbarDraggable');
 const tabbarWheelable = defineModel<boolean>('tabbarWheelable');
-const tabbarStyleType = defineModel<string>('tabbarStyleType');
+const tabbarStyleType = defineModel<string | undefined>('tabbarStyleType', {
+  default: undefined,
+});
 const tabbarShowMore = defineModel<boolean>('tabbarShowMore');
 const tabbarShowMaximize = defineModel<boolean>('tabbarShowMaximize');
-const tabbarMaxCount = defineModel<number>('tabbarMaxCount');
-const tabbarMiddleClickToClose = defineModel<boolean>(
-  'tabbarMiddleClickToClose',
-);
+const tabbarMaxCount = defineModel<number | undefined>('tabbarMaxCount', {
+  default: undefined,
+});
+const tabbarMiddleClickToClose = defineModel<boolean>('tabbarMiddleClickToClose');
 
 const styleItems = computed((): SelectOption[] => [
   {

@@ -10,7 +10,7 @@ import type {
 
 import { markRaw, reactive, readonly, watch } from 'vue';
 
-import { StorageManager } from '@vben-core/shared/cache';
+import { MemoryStorageDriver, StorageManager } from '@vben-core/shared/cache';
 import { isMacOs, merge, mergeWithArrayOverride } from '@vben-core/shared/utils';
 
 import { breakpointsTailwind, useBreakpoints, useDebounceFn } from '@vueuse/core';
@@ -36,7 +36,7 @@ class PreferenceManager {
   private state: Preferences;
 
   constructor() {
-    this.cache = new StorageManager();
+    this.cache = new StorageManager({ driver: new MemoryStorageDriver() });
     // 构造函数不再同步读取缓存，使用默认值初始化
     // 真正的缓存加载在 initPreferences 中完成（已经是 async）
     this.state = reactive<Preferences>({ ...defaultPreferences });
@@ -157,18 +157,20 @@ class PreferenceManager {
     Object.assign(this.state, this.initialPreferences);
     this.replaceCustomPreferences(this.initialCustomPreferences);
 
-    // 保存偏好设置至缓存
-    await this.saveToCache();
-
     // 直接触发 UI 更新
     this.handleUpdates(this.state);
+
+    // 保存偏好设置至缓存
+    await this.saveToCache();
   };
 
   /**
    * 更新扩展偏好设置
    * @param updates - 要更新的扩展偏好设置
    */
-  updateCustomPreferences = (updates: DeepPartial<object>) => {
+  updateCustomPreferences = <TCustomPreferences extends object = CustomPreferencesRecord>(
+    updates: DeepPartial<TCustomPreferences>,
+  ) => {
     if (!this.customPreferencesExtension) {
       return;
     }

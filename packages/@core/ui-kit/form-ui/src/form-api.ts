@@ -4,10 +4,10 @@ import type {
   BaseFormComponentType,
   FormContextApi,
   FormFieldName,
+  FormFieldSchema,
   FormFieldValue,
   FormResetOptions,
   FormResetState,
-  FormSchema,
   FormValuePatch,
   FormValues,
   FormValueSnapshot,
@@ -27,7 +27,11 @@ import {
 
 import { resolveFieldNamePath } from './field-name';
 import { decodeFormValues, encodeFormValues } from './form-codec';
-import { updateFormSchemaList } from './form-render/schema';
+import {
+  getFormFieldSchemas,
+  removeFormSchemaByFields,
+  updateFormSchemaList,
+} from './form-render/schema';
 
 type FormApiProps<
   TFormValues extends FormValues,
@@ -36,11 +40,11 @@ type FormApiProps<
   TSubmitValues extends FormValues,
 > = VbenFormProps<T, P, TFormValues, TSubmitValues>;
 
-type FormApiSchema<
+type FormApiFieldSchema<
   TValues extends FormValues,
   T extends BaseFormComponentType,
   P extends Record<string, any>,
-> = FormSchema<T, P, TValues>;
+> = FormFieldSchema<T, P, TValues>;
 
 function isPlainFormObject(value: unknown): value is Record<string, unknown> {
   if (value === null || typeof value !== 'object') {
@@ -301,13 +305,10 @@ export class FormApi<
    * @param fields
    */
   async removeSchemaByFields(fields: string[]) {
-    const fieldSet = new Set(fields);
     const schema = this.state?.schema ?? [];
 
-    const filterSchema = schema.filter((item) => !fieldSet.has(item.fieldName));
-
     this.setState({
-      schema: filterSchema,
+      schema: removeFormSchemaByFields(schema, fields),
     });
   }
 
@@ -424,7 +425,7 @@ export class FormApi<
       ]),
     );
 
-    const schemaFieldPaths = (this.state?.schema ?? []).map(
+    const schemaFieldPaths = getFormFieldSchemas(this.state?.schema ?? []).map(
       (schema) => resolveFieldNamePath(schema.fieldName).pathSegments,
     );
     const filterValue = (value: unknown, parentPath: string[] = []): unknown => {
@@ -471,8 +472,8 @@ export class FormApi<
     this.stateHandler.reset();
   }
 
-  updateSchema(schema: Partial<FormApiSchema<TFormValues, T, P>>[]) {
-    const updated: Partial<FormApiSchema<TFormValues, T, P>>[] = [...schema];
+  updateSchema(schema: Partial<FormApiFieldSchema<TFormValues, T, P>>[]) {
+    const updated: Partial<FormApiFieldSchema<TFormValues, T, P>>[] = [...schema];
     const hasField = updated.every((item) => Reflect.has(item, 'fieldName') && item.fieldName);
 
     if (!hasField) {
@@ -531,8 +532,8 @@ export class FormApi<
   }
 
   private updateState() {
-    const currentSchema = this.state?.schema ?? [];
-    const prevSchema = this.prevState?.schema ?? [];
+    const currentSchema = getFormFieldSchemas(this.state?.schema ?? []);
+    const prevSchema = getFormFieldSchemas(this.prevState?.schema ?? []);
     // 进行了删除schema操作
     if (currentSchema.length < prevSchema.length) {
       const currentFields = new Set(currentSchema.map((item) => item.fieldName));

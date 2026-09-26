@@ -11,6 +11,7 @@ import { useDebounceFn } from '@vueuse/core';
 import FormActions from './components/form-actions.vue';
 import { COMPONENT_BIND_EVENT_MAP, COMPONENT_MAP, DEFAULT_FORM_COMMON_CONFIG } from './config';
 import { Form } from './form-render';
+import { getFormFieldSchemas } from './form-render/schema';
 import { provideComponentRefMap, provideFormProps, useFormInitial } from './use-form-context';
 
 // 通过 extends 会导致热更新卡死，所以重复写了一遍
@@ -83,7 +84,7 @@ watch(values, (currentValues, previousValues) => {
   if (!handleValuesChange && !submitOnChange) {
     return;
   }
-  const fields = state?.value.schema?.map((item) => item.fieldName) ?? [];
+  const fields = getFormFieldSchemas(state?.value.schema ?? []).map((item) => item.fieldName);
   if (handleValuesChange && fields.length > 0) {
     const changedFields = fields.filter((field) => {
       return !isEqual(get(currentValues, field), get(previousValues ?? {}, field));

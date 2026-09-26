@@ -5,12 +5,7 @@ import type { StyleValue } from 'vue';
 
 import type { ClassType } from '@vben-core/typings';
 
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '../../ui';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../ui';
 
 interface Props {
   contentClass?: ClassType;
@@ -35,7 +30,7 @@ withDefaults(defineProps<Props>(), {
         :class="contentClass"
         :side="side"
         :style="contentStyle"
-        class="side-content bg-accent text-popover-foreground rounded-md"
+        class="bg-accent text-popover-foreground rounded-md"
       >
         <slot></slot>
       </TooltipContent>

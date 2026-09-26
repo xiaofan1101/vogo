@@ -12,7 +12,9 @@ defineOptions({
 
 defineProps<{ disabled?: boolean; disabledNavigationSplit?: boolean }>();
 
-const navigationStyleType = defineModel<string>('navigationStyleType');
+const navigationStyleType = defineModel<string | undefined>('navigationStyleType', {
+  default: undefined,
+});
 const navigationSplit = defineModel<boolean>('navigationSplit');
 const navigationAccordion = defineModel<boolean>('navigationAccordion');
 
@@ -23,17 +25,10 @@ const stylesItems: SelectOption[] = [
 </script>
 
 <template>
-  <ToggleItem
-    v-model="navigationStyleType"
-    :disabled="disabled"
-    :items="stylesItems"
-  >
+  <ToggleItem v-model="navigationStyleType" :disabled="disabled" :items="stylesItems">
     {{ $t('preferences.navigationMenu.style') }}
   </ToggleItem>
-  <SwitchItem
-    v-model="navigationSplit"
-    :disabled="disabledNavigationSplit || disabled"
-  >
+  <SwitchItem v-model="navigationSplit" :disabled="disabledNavigationSplit || disabled">
     {{ $t('preferences.navigationMenu.split') }}
     <template #tip>
       {{ $t('preferences.navigationMenu.splitTip') }}

@@ -13,19 +13,43 @@ defineOptions({
 
 const widgetOrder = defineModel<string[]>('widgetOrder', { required: true });
 
-const widgetGlobalSearchButtonPosition = defineModel<string>('widgetGlobalSearchButtonPosition');
-const widgetFullscreenButtonPosition = defineModel<string>('widgetFullscreenButtonPosition');
-const widgetLanguageToggleButtonPosition = defineModel<string>(
-  'widgetLanguageToggleButtonPosition',
+const widgetGlobalSearchButtonPosition = defineModel<string | undefined>(
+  'widgetGlobalSearchButtonPosition',
+  { default: undefined },
 );
-const widgetNotificationButtonPosition = defineModel<string>('widgetNotificationButtonPosition');
-const widgetThemeToggleButtonPosition = defineModel<string>('widgetThemeToggleButtonPosition');
-const widgetLockScreenButtonPosition = defineModel<string>('widgetLockScreenButtonPosition');
-const widgetLogoutButtonPosition = defineModel<string>('widgetLogoutButtonPosition');
-const widgetRefreshButtonPosition = defineModel<string>('widgetRefreshButtonPosition');
-const widgetTimezoneButtonPosition = defineModel<string>('widgetTimezoneButtonPosition');
-const appPreferencesButtonPosition = defineModel<PreferencesButtonPositionType>(
+const widgetFullscreenButtonPosition = defineModel<string | undefined>(
+  'widgetFullscreenButtonPosition',
+  { default: undefined },
+);
+const widgetLanguageToggleButtonPosition = defineModel<string | undefined>(
+  'widgetLanguageToggleButtonPosition',
+  { default: undefined },
+);
+const widgetNotificationButtonPosition = defineModel<string | undefined>(
+  'widgetNotificationButtonPosition',
+  { default: undefined },
+);
+const widgetThemeToggleButtonPosition = defineModel<string | undefined>(
+  'widgetThemeToggleButtonPosition',
+  { default: undefined },
+);
+const widgetLockScreenButtonPosition = defineModel<string | undefined>(
+  'widgetLockScreenButtonPosition',
+  { default: undefined },
+);
+const widgetLogoutButtonPosition = defineModel<string | undefined>('widgetLogoutButtonPosition', {
+  default: undefined,
+});
+const widgetRefreshButtonPosition = defineModel<string | undefined>('widgetRefreshButtonPosition', {
+  default: undefined,
+});
+const widgetTimezoneButtonPosition = defineModel<string | undefined>(
+  'widgetTimezoneButtonPosition',
+  { default: undefined },
+);
+const appPreferencesButtonPosition = defineModel<PreferencesButtonPositionType | undefined>(
   'appPreferencesButtonPosition',
+  { default: undefined },
 );
 
 const buttonPositionItems = computed((): SelectOption[] => [

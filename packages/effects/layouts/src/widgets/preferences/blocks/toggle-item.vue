@@ -12,7 +12,7 @@ withDefaults(defineProps<{ disabled?: boolean; items?: SelectOption[] }>(), {
   items: () => [],
 });
 
-const modelValue = defineModel<string>();
+const modelValue = defineModel<string | undefined>({ default: undefined });
 </script>
 
 <template>
@@ -26,13 +26,7 @@ const modelValue = defineModel<string>();
     <span class="text-sm">
       <slot></slot>
     </span>
-    <ToggleGroup
-      v-model="modelValue"
-      class="gap-2"
-      size="sm"
-      type="single"
-      variant="outline"
-    >
+    <ToggleGroup v-model="modelValue" class="gap-2" size="sm" type="single" variant="outline">
       <template v-for="item in items" :key="item.value">
         <ToggleGroupItem
           :value="item.value"

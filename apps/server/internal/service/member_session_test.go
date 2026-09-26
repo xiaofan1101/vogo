@@ -63,32 +63,44 @@ func TestPortalMemberSessionKeySeparatesTenantMemberAndSession(t *testing.T) {
 	}
 }
 
-func TestPortalMemberSessionValueMustMatchTokenSession(t *testing.T) {
-	if !portalMemberSessionValueMatches("session-1", "session-1") {
-		t.Fatal("expected stored session to match the token session")
-	}
+func TestMemberSessionAcceptsOnlyCurrentJSONContract(t *testing.T) {
+	const password = `{"v":1,"sid":"session-1","method":"password"}`
 	for _, tc := range []struct {
-		stored  string
-		current string
+		name, stored, current string
+		valid                 bool
 	}{
-		{stored: "", current: "session-1"},
-		{stored: "session-1", current: ""},
-		{stored: "session-1", current: "session-2"},
+		{"password", password, "session-1", true},
+		{"social", `{"v":1,"sid":"session-1","method":"social","identity":7,"identityVersion":2,"provider":8,"sourceVersion":3,"appVersion":4}`, "session-1", true},
+		{"sms", `{"v":1,"sid":"session-1","method":"sms","identity":7,"identityVersion":2,"sourceVersion":3}`, "session-1", true},
+		{"plain session ID", "session-1", "session-1", false},
+		{"JSON string", `"session-1"`, "session-1", false},
+		{"empty storage", "", "session-1", false},
+		{"empty token session", password, "", false},
+		{"different session", password, "session-2", false},
+		{"malformed JSON", `{"v":1`, "session-1", false},
+		{"unsupported version", `{"v":2,"sid":"session-1","method":"password"}`, "session-1", false},
+		{"missing version", `{"sid":"session-1","method":"password"}`, "session-1", false},
+		{"unknown method", `{"v":1,"sid":"session-1","method":"unknown"}`, "session-1", false},
+		{"password with source", `{"v":1,"sid":"session-1","method":"password","identity":7}`, "session-1", false},
+		{"sms without identity", `{"v":1,"sid":"session-1","method":"sms"}`, "session-1", false},
 	} {
-		if portalMemberSessionValueMatches(tc.stored, tc.current) {
-			t.Fatalf("unexpected session match for stored=%q current=%q", tc.stored, tc.current)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			if _, valid := decodeMemberSession(tc.stored, tc.current); valid != tc.valid {
+				t.Fatalf("valid=%v want %v", valid, tc.valid)
+			}
+		})
 	}
 }
 
 func TestPortalMemberSessionRejectsStaleDatabaseVersionEvenWhenRedisEntryRemains(t *testing.T) {
-	if !portalMemberSessionValueMatches("session-1", "session-1") || !SessionVersionsMatch(3, 3) {
+	_, sessionMatches := decodeMemberSession(`{"v":1,"sid":"session-1","method":"password"}`, "session-1")
+	if !sessionMatches || !SessionVersionsMatch(3, 3) {
 		t.Fatal("current database session version should accept the matching Redis session")
 	}
-	if portalMemberSessionValueMatches("session-1", "session-1") && SessionVersionsMatch(4, 3) {
+	if sessionMatches && SessionVersionsMatch(4, 3) {
 		t.Fatal("stale member token must be rejected even when its Redis session remains")
 	}
-	if portalMemberSessionValueMatches("session-1", "session-1") && SessionVersionsMatch(0, 0) {
+	if sessionMatches && SessionVersionsMatch(0, 0) {
 		t.Fatal("missing session version authority must fail closed")
 	}
 }

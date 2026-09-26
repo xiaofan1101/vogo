@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
@@ -36,9 +35,6 @@ func decodeMemberSession(raw, sid string) (memberSessionSource, bool) {
 	if raw == "" || sid == "" {
 		return source, false
 	}
-	if !strings.HasPrefix(raw, "{") {
-		return memberSessionSource{Version: 1, SessionID: sid, Method: "password"}, portalMemberSessionValueMatches(raw, sid)
-	}
 	if json.Unmarshal([]byte(raw), &source) != nil || source.Version != 1 || !memberoauth.Equal(source.SessionID, sid) {
 		return source, false
 	}
@@ -50,10 +46,6 @@ func decodeMemberSession(raw, sid string) (memberSessionSource, bool) {
 
 func portalMemberSessionKey(tenantId string, memberId int64, sessionId string) string {
 	return fmt.Sprintf("portal:member:session:%s:%d:%s", tenantId, memberId, sessionId)
-}
-
-func portalMemberSessionValueMatches(stored, current string) bool {
-	return stored != "" && current != "" && stored == current
 }
 
 func (s *sMember) savePortalMemberSession(ctx context.Context, tenantId string, memberId int64, sessionId string, ttlSeconds int) error {

@@ -10,7 +10,7 @@ export namespace CronApi {
     invokeTarget: string;
     cronExpression: string;
     misfirePolicy: number;
-    concurrent: number;
+    concurrent: boolean;
     status: number;
     sort: number;
     remark: string;
@@ -33,12 +33,15 @@ export namespace CronApi {
     invokeTarget: string;
     cronExpression: string;
     misfirePolicy?: number;
-    concurrent?: number;
+    concurrent?: boolean;
     status?: number;
     sort?: number;
     remark?: string;
   }
   export interface LogItem {
+    taskId: string;
+    triggerKind: 'manual' | 'retry' | 'scheduled';
+    createdAt: string;
     id: string;
     tenantId: string;
     taskName: string;
@@ -51,6 +54,7 @@ export namespace CronApi {
     retryOf: string;
   }
   export interface LogListParams {
+    taskId?: string;
     page?: number;
     pageSize?: number;
     status?: number;
@@ -82,7 +86,7 @@ export async function setCronStatusApi(ids: string[], status: number) {
 }
 
 export async function runCronApi(id: string) {
-  return requestClient.post('/admin/cron/run', { id });
+  return requestClient.post('/admin/cron/run', { id, requestId: crypto.randomUUID() });
 }
 
 /** 获取指定定时任务的执行日志 */

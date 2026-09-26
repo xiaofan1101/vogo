@@ -43,7 +43,7 @@ type NodeListRes struct {
 }
 
 type NodeStatusReq struct {
-	g.Meta  `path:"/nodes/status" method:"post" tags:"Agent 管理" summary:"启停 Agent 节点"`
+	g.Meta  `path:"/nodes/status" method:"post" tags:"Agent 管理" summary:"启停 Agent 节点" transaction:"service"`
 	Ids     []int64 `json:"ids" v:"required#请选择 Agent 节点"`
 	Enabled bool    `json:"enabled"`
 }
@@ -60,7 +60,7 @@ type NodeDrainReq struct {
 }
 type NodeDrainRes struct{}
 type NodeDeleteReq struct {
-	g.Meta `path:"/nodes/delete" method:"post" tags:"Agent 管理" summary:"删除 Agent 节点"`
+	g.Meta `path:"/nodes/delete" method:"post" tags:"Agent 管理" summary:"删除 Agent 节点" transaction:"service"`
 	Ids    []int64 `json:"ids" v:"required#请选择 Agent 节点"`
 }
 type NodeDeleteRes struct{}

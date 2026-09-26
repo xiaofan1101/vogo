@@ -103,7 +103,12 @@ func TenantResolver(r *ghttp.Request) {
 		r.SetError(tenantResolverInternalError(ctx, "解析租户 schema 失败", err))
 		return
 	}
-	if !shouldUseTenantTransaction(r.Method, r.URL.Path) {
+	useRequestTransaction, err := tenantRequestTransaction(r)
+	if err != nil {
+		r.SetError(tenantResolverInternalError(ctx, "解析接口事务归属失败", err))
+		return
+	}
+	if !useRequestTransaction {
 		// 长连接、长 I/O 及提交后执行外部副作用的路由由下游开启有界事务，避免请求事务覆盖整个处理过程。
 		r.Middleware.Next()
 		return
@@ -134,53 +139,22 @@ func tenantResolverInternalError(ctx context.Context, operation string, cause er
 	return gerror.NewCode(gcode.New(consts.CodeDbError, "", nil), "租户解析失败")
 }
 
-func shouldUseTenantTransaction(method, path string) bool {
-	key := method + " " + normalizePermissionPath(path)
-	switch key {
-	case "GET /admin/notice/inbox/stream",
-		"GET /admin/job-center/executions/logs/stream",
-		"GET /admin/attachment/sign-url",
-		"POST /admin/user/edit",
-		"POST /admin/user/delete",
-		"POST /admin/user/status",
-		"POST /admin/identity-source/test",
-		"POST /admin/user/reset-password",
-		"POST /admin/user/change-password",
-		"POST /admin/user/import",
-		"GET /admin/deleted-data/list",
-		"POST /admin/deleted-data/preview",
-		"POST /admin/deleted-data/restore",
-		"POST /admin/deleted-data/purge",
-		"GET /admin/member/list",
-		"POST /admin/member/edit",
-		"POST /admin/member/delete",
-		"POST /admin/member/status",
-		"POST /admin/member/reset-password",
-		"POST /admin/member/import",
-		"POST /admin/member/avatar/upload",
-		"POST /admin/attachment/upload",
-		"POST /admin/agent-manager/configurations/package",
-		"GET /admin/agent-manager/configurations/package-readiness",
-		"POST /admin/agent-manager/configurations/secrets/test",
-		"POST /admin/agent-manager/nodes/status",
-		"POST /admin/agent-manager/nodes/delete",
-		"GET /admin/platform/agent-manager/gateway-certificate",
-		"POST /admin/platform/agent-manager/gateway-certificate/save",
-		"POST /admin/platform/commerce/refund/create",
-		"POST /admin/platform/commerce/payment/reconcile",
-		"GET /admin/dashboard/stats",
-		"GET /admin/monitor/info",
-		"GET /admin/platform/backup/download",
-		"POST /admin/platform/backup/restore",
-		"POST /admin/platform/gen/execute",
-		"GET /admin/online/list",
-		"POST /admin/online/kick",
-		"POST /admin/auth/logout",
-		"POST /admin/cron/run",
-		"POST /admin/cron/log/retry":
-		return false
+// tenantRequestTransaction reads the ownership declared on the bound API.
+// External side effects and long-lived requests must declare transaction:"service";
+// their service must own every bounded tenant transaction and reject ambient ones.
+func tenantRequestTransaction(r *ghttp.Request) (bool, error) {
+	policy := ""
+	if handler := r.GetServeHandler(); handler != nil {
+		policy = handler.GetMetaTag("transaction")
 	}
-	return true
+	switch policy {
+	case "", "request":
+		return true, nil
+	case "service":
+		return false, nil
+	default:
+		return false, fmt.Errorf("无效的接口事务归属声明")
+	}
 }
 
 func applyTenantIsolation(ctx context.Context, tx gdb.TX, tenantId string, tenant tenantIsolationInfo) error {

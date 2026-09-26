@@ -67,6 +67,7 @@ const columns = computed(() => [
   { dataIndex: 'driver', title: $t('tenant.backup.driver'), width: 90 },
   { dataIndex: 'size', title: $t('tenant.backup.size'), width: 110 },
   { key: 'fileName', title: $t('tenant.backup.fileName'), width: 260 },
+  { key: 'attempt', title: $t('tenant.backup.attempts'), width: 190 },
   { dataIndex: 'status', title: $t('tenant.common.status'), width: 110 },
   { dataIndex: 'createdAt', title: $t('tenant.backup.submittedAt'), width: 180 },
   { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 170 },
@@ -75,7 +76,6 @@ const columns = computed(() => [
 const statusMap = computed<Record<string, { color: string; text: string }>>(() => ({
   failed: { color: 'red', text: $t('tenant.common.failed') },
   queued: { color: 'blue', text: $t('tenant.backup.queued') },
-  restored: { color: 'purple', text: $t('tenant.backup.restored') },
   running: { color: 'orange', text: $t('tenant.backup.running') },
   success: { color: 'green', text: $t('tenant.common.success') },
 }));
@@ -205,6 +205,7 @@ onMounted(async () => {
             allow-clear
             :placeholder="$t('tenant.common.select')"
           >
+            <a-select-option value="queued">{{ $t('tenant.backup.queued') }}</a-select-option>
             <a-select-option value="running">{{ $t('tenant.backup.running') }}</a-select-option>
             <a-select-option value="success">{{ $t('tenant.common.success') }}</a-select-option>
             <a-select-option value="failed">{{ $t('tenant.common.failed') }}</a-select-option>
@@ -241,7 +242,7 @@ onMounted(async () => {
           total: pagination.total,
           showSizeChanger: true,
         }"
-        :scroll="{ x: 1240 }"
+        :scroll="{ x: 1430 }"
         row-key="id"
         @change="
           (p: any) => {
@@ -265,7 +266,28 @@ onMounted(async () => {
             <a-tag :color="statusMap[record.status as string]?.color || 'default'">
               {{ statusMap[record.status as string]?.text || record.status }}
             </a-tag>
-            <div v-if="record.error" class="text-xs text-red-500">{{ record.error }}</div>
+            <div
+              v-if="record.error"
+              class="text-xs"
+              :class="record.status === 'failed' ? 'text-red-500' : 'text-amber-600'"
+            >
+              {{ record.error }}
+            </div>
+          </template>
+          <template v-else-if="column.key === 'attempt'">
+            <div>{{ record.attempts }}</div>
+            <div v-if="record.finishedAt" class="text-xs text-muted-foreground">
+              {{ $t('tenant.backup.finishedAt') }} {{ record.finishedAt }}
+            </div>
+            <div
+              v-else-if="record.status === 'queued' && record.attempts > 0"
+              class="text-xs text-muted-foreground"
+            >
+              {{ $t('tenant.backup.nextAttemptAt') }} {{ record.nextAttemptAt }}
+            </div>
+            <div v-else-if="record.startedAt" class="text-xs text-muted-foreground">
+              {{ $t('tenant.backup.startedAt') }} {{ record.startedAt }}
+            </div>
           </template>
           <template v-else-if="column.dataIndex === 'driver'">
             <a-tag>{{ record.driver || 'local' }}</a-tag>

@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"sort"
 	"strings"
 	"vogo/internal/fieldpolicy"
 
@@ -27,45 +28,14 @@ func Cron() *sCron {
 	return cronService
 }
 
-func (s *sCron) RunNow(ctx context.Context, id int64) error {
-	tenantId := tenantIdFromContext(ctx)
-	task, err := s.loadCronTaskForRun(ctx, tenantId, id)
-	if err != nil {
-		return err
-	}
-	if task.Id == 0 {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "定时任务不存在")
-	}
-	return CronEngine().RunTaskNow(ctx, tenantId, task.Name, task.InvokeTarget, 0)
-}
-
-func (s *sCron) loadCronTaskForRun(ctx context.Context, tenantId string, id int64) (*struct {
-	Id           int64  `json:"id"`
-	Name         string `json:"name"`
-	InvokeTarget string `json:"invoke_target"`
-}, error) {
-	var task struct {
-		Id           int64  `json:"id"`
-		Name         string `json:"name"`
-		InvokeTarget string `json:"invoke_target"`
-	}
-	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		if err := dao.SysCron.Ctx(ctx).TX(tx).
-			Fields("id, name, invoke_target").
-			Where(do.SysCron{Id: id, TenantId: tenantId}).
-			Scan(&task); err != nil && !isNoRowsError(err) {
-			return err
-		}
-		return nil
-	})
-	return &task, err
-}
-
 func (s *sCron) LogList(ctx context.Context, req *model.CronLogListInput) (*model.CronLogListOutput, error) {
 	tenantId := tenantIdFromContext(ctx)
 
 	buildModel := func() *gdb.Model {
 		model := dao.SysCronLog.Ctx(ctx).Where(do.SysCronLog{TenantId: tenantId})
+		if req.TaskId > 0 {
+			model = model.Where(do.SysCronLog{TaskId: req.TaskId})
+		}
 		if req.Status >= 0 {
 			model = model.Where("status", req.Status)
 		}
@@ -89,8 +59,8 @@ func (s *sCron) LogList(ctx context.Context, req *model.CronLogListInput) (*mode
 	offset := (req.Page - 1) * req.PageSize
 	var items []model.CronLogItem
 	if err := buildModel().
-		Fields("id, tenant_id, task_name, invoke_target, status, error, duration, started_at, finished_at, retry_of").
-		Order("started_at DESC, id DESC").
+		Fields("id, tenant_id, task_id, task_name, invoke_target, trigger_kind, status, error, duration, created_at, started_at, finished_at, retry_of").
+		Order("created_at DESC, id DESC").
 		Limit(offset, req.PageSize).
 		Scan(&items); err != nil {
 		return nil, err
@@ -104,41 +74,9 @@ func (s *sCron) LogList(ctx context.Context, req *model.CronLogListInput) (*mode
 func (s *sCron) LogDetail(ctx context.Context, id int64) (*model.CronLogItem, error) {
 	item := &model.CronLogItem{}
 	if err := dao.SysCronLog.Ctx(ctx).
-		Fields("id, tenant_id, task_name, invoke_target, status, error, duration, started_at, finished_at, retry_of").
+		Fields("id, tenant_id, task_id, task_name, invoke_target, trigger_kind, status, error, duration, created_at, started_at, finished_at, retry_of").
 		Where(do.SysCronLog{Id: id, TenantId: tenantIdFromContext(ctx)}).
 		Scan(item); err != nil && !isNoRowsError(err) {
-		return nil, err
-	}
-	if item.Id == 0 {
-		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "任务日志不存在")
-	}
-	return item, nil
-}
-
-func (s *sCron) RetryLog(ctx context.Context, id int64) error {
-	tenantId := tenantIdFromContext(ctx)
-	item, err := s.loadLogForRetry(ctx, tenantId, id)
-	if err != nil {
-		return err
-	}
-	if item.Status != 2 {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "只能重试失败任务")
-	}
-	return CronEngine().RunTaskNow(ctx, tenantId, item.TaskName, item.InvokeTarget, item.Id)
-}
-
-func (s *sCron) loadLogForRetry(ctx context.Context, tenantId string, id int64) (*model.CronLogItem, error) {
-	item := &model.CronLogItem{}
-	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		if err := dao.SysCronLog.Ctx(ctx).TX(tx).
-			Fields("id, tenant_id, task_name, invoke_target, status, error, duration, started_at, finished_at, retry_of").
-			Where(do.SysCronLog{Id: id, TenantId: tenantId}).
-			Scan(item); err != nil && !isNoRowsError(err) {
-			return err
-		}
-		return nil
-	})
-	if err != nil {
 		return nil, err
 	}
 	if item.Id == 0 {
@@ -152,10 +90,26 @@ func (s *sCron) ClearLogs(ctx context.Context, ids []int64) error {
 	if err != nil {
 		return err
 	}
-	query := dao.SysCronLog.Ctx(ctx).Where(do.SysCronLog{TenantId: tenantIdFromContext(ctx)})
-	query = query.WhereIn("id", ids)
-	_, err = query.Delete()
-	return err
+	return Tenant().WithTenantContext(ctx, tenantIdFromContext(ctx), func(ctx context.Context, tx gdb.TX) error {
+		var rows []struct {
+			Id     int64
+			Status int
+		}
+		query := dao.SysCronLog.Ctx(ctx).TX(tx).Where(do.SysCronLog{TenantId: tenantIdFromContext(ctx)}).WhereIn("id", ids)
+		if err := query.Fields("id,status").Order("id").LockUpdate().Scan(&rows); err != nil {
+			return err
+		}
+		if len(rows) != len(ids) {
+			return deletedDataInputError("部分任务日志不存在")
+		}
+		for _, row := range rows {
+			if row.Status == cronQueued || row.Status == cronRunning {
+				return deletedDataInputError("不能清理排队中或运行中的任务")
+			}
+		}
+		_, err := query.Delete()
+		return err
+	})
 }
 
 // List 获取定时任务分页列表
@@ -213,157 +167,126 @@ func (s *sCron) List(ctx context.Context, req *model.CronListInput) (*model.Cron
 	return &model.CronListOutput{Items: result, Total: total}, nil
 }
 
-// Edit 创建或更新定时任务
+// Edit writes the definition and invalidates pending/running work atomically.
 func (s *sCron) Edit(ctx context.Context, req *model.CronEditInput) error {
-	if err := validateCronInvocationScope(tenantIdFromContext(ctx), req.InvokeTarget); err != nil {
+	tenant := tenantIdFromContext(ctx)
+	if err := validateCronInvocationScope(tenant, req.InvokeTarget); err != nil {
 		return err
 	}
-	if req.Status == consts.StatusEnabled {
-		if err := CronEngine().ValidateTask(ctx, req.InvokeTarget, req.CronExpression); err != nil {
-			return err
-		}
+	if req.Status != consts.StatusEnabled && req.Status != consts.StatusDisabled {
+		return deletedDataInputError("定时任务状态无效")
 	}
-	if req.Id > 0 {
-		_, err := dao.SysCron.Ctx(ctx).
-			Where(do.SysCron{TenantId: tenantIdFromContext(ctx)}).
-			Where("id", req.Id).
-			Data(do.SysCron{
-				Name:           req.Name,
-				GroupName:      req.GroupName,
-				InvokeTarget:   req.InvokeTarget,
-				CronExpression: req.CronExpression,
-				MisfirePolicy:  req.MisfirePolicy,
-				Concurrent:     req.Concurrent,
-				Status:         req.Status,
-				Sort:           req.Sort,
-				Remark:         req.Remark,
-				UpdatedBy:      userIdFromContext(ctx),
-			}).
-			Update()
-		if err != nil {
-			return err
-		}
-		// 同步更新引擎调度
-		CronEngine().RemoveTask(ctx, req.Id)
-		if req.Status == consts.StatusEnabled {
-			if err := CronEngine().AddTask(ctx, req.Id, req.Name, req.InvokeTarget, req.CronExpression, req.Concurrent); err != nil {
+	if req.MisfirePolicy != 0 && req.MisfirePolicy != 1 {
+		return deletedDataInputError("执行策略无效")
+	}
+	if err := CronEngine().ValidateTask(ctx, req.InvokeTarget, req.CronExpression); err != nil {
+		return err
+	}
+	return Tenant().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		data := do.SysCron{Name: req.Name, GroupName: req.GroupName, InvokeTarget: strings.TrimSpace(req.InvokeTarget),
+			CronExpression: strings.TrimSpace(req.CronExpression), MisfirePolicy: req.MisfirePolicy, Concurrent: req.Concurrent,
+			Status: req.Status, Sort: req.Sort, Remark: req.Remark, UpdatedBy: userIdFromContext(ctx)}
+		if req.Id > 0 {
+			task, err := cronDefinitionTx(ctx, tx, tenant, req.Id)
+			if err != nil {
 				return err
 			}
+			if task.Id == 0 {
+				return deletedDataInputError("定时任务不存在")
+			}
+			data.DefinitionVersion = task.DefinitionVersion + 1
+			if err := cronRequireOne(dao.SysCron.Ctx(ctx).TX(tx).Where(do.SysCron{TenantId: tenant, Id: req.Id}).Data(data).Update()); err != nil {
+				return err
+			}
+			if err := resetCronNextTriggerTx(ctx, tx, tenant, req.Id); err != nil {
+				return err
+			}
+			return cancelCronExecutionsTx(ctx, tx, tenant, req.Id)
 		}
-		return nil
-	}
-
-	id := utility.GenID()
-	_, err := dao.SysCron.Ctx(ctx).Data(do.SysCron{
-		Id:             id,
-		TenantId:       tenantIdFromContext(ctx),
-		Name:           req.Name,
-		GroupName:      req.GroupName,
-		InvokeTarget:   req.InvokeTarget,
-		CronExpression: req.CronExpression,
-		MisfirePolicy:  req.MisfirePolicy,
-		Concurrent:     req.Concurrent,
-		Status:         req.Status,
-		Sort:           req.Sort,
-		Remark:         req.Remark,
-		CreatedBy:      userIdFromContext(ctx),
-	}).Insert()
-	if err != nil {
-		return err
-	}
-	if req.Status == consts.StatusEnabled {
-		if err := CronEngine().AddTask(ctx, id, req.Name, req.InvokeTarget, req.CronExpression, req.Concurrent); err != nil {
-			return err
-		}
-	}
-	return nil
+		data.Id, data.TenantId, data.CreatedBy, data.DefinitionVersion = utility.GenID(), tenant, userIdFromContext(ctx), 1
+		return cronRequireOne(dao.SysCron.Ctx(ctx).TX(tx).Data(data).Insert())
+	})
 }
 
-// Delete 删除定时任务
+// Delete retains historical execution snapshots, cancels queued executions and
+// asks current owners to stop via the same persistent cancellation flag.
 func (s *sCron) Delete(ctx context.Context, ids []int64) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err
 	}
-	for _, id := range ids {
-		if _, err := dao.SysCron.Ctx(ctx).
-			Where(do.SysCron{TenantId: tenantIdFromContext(ctx)}).
-			Where("id", id).
-			Data(do.SysCron{DeletedBy: userIdFromContext(ctx)}).
-			Update(); err != nil {
-			return err
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	tenant := tenantIdFromContext(ctx)
+	return Tenant().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		for _, id := range ids {
+			task, err := cronDefinitionTx(ctx, tx, tenant, id)
+			if err != nil {
+				return err
+			}
+			if task.Id == 0 {
+				return deletedDataInputError("部分定时任务不存在")
+			}
+			if err := cancelCronExecutionsTx(ctx, tx, tenant, id); err != nil {
+				return err
+			}
+			query := dao.SysCron.Ctx(ctx).TX(tx).Where(do.SysCron{TenantId: tenant, Id: id})
+			if err := cronRequireOne(query.Data(do.SysCron{DeletedBy: userIdFromContext(ctx)}).Update()); err != nil {
+				return err
+			}
+			if err := cronRequireOne(query.Delete()); err != nil {
+				return err
+			}
 		}
-		if _, err := dao.SysCron.Ctx(ctx).
-			Where(do.SysCron{TenantId: tenantIdFromContext(ctx)}).
-			Where("id", id).
-			Delete(); err != nil {
-			return err
-		}
-		CronEngine().RemoveTask(ctx, id)
-	}
-	return nil
+		return nil
+	})
 }
 
-// SetStatus 批量修改定时任务状态。
 func (s *sCron) SetStatus(ctx context.Context, ids []int64, status int) error {
 	if status != consts.StatusEnabled && status != consts.StatusDisabled {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "定时任务状态无效")
+		return deletedDataInputError("定时任务状态无效")
 	}
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err
 	}
-	type cronStatusTask struct {
-		Id             int64  `json:"id"`
-		Name           string `json:"name"`
-		InvokeTarget   string `json:"invoke_target"`
-		CronExpression string `json:"cron_expression"`
-		Concurrent     bool   `json:"concurrent"`
-	}
-	tasks := make([]cronStatusTask, 0, len(ids))
-	if status == consts.StatusEnabled {
-		if err := dao.SysCron.Ctx(ctx).
-			Fields("id,name,invoke_target,cron_expression,concurrent").
-			Where(do.SysCron{TenantId: tenantIdFromContext(ctx)}).
-			WhereIn("id", ids).Order("id ASC").
-			Scan(&tasks); err != nil {
-			return err
-		}
-		if len(tasks) != len(ids) {
-			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "部分定时任务不存在")
-		}
-		for _, task := range tasks {
-			if err := validateCronInvocationScope(tenantIdFromContext(ctx), task.InvokeTarget); err != nil {
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	tenant := tenantIdFromContext(ctx)
+	return Tenant().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		for _, id := range ids {
+			task, err := cronDefinitionTx(ctx, tx, tenant, id)
+			if err != nil {
 				return err
 			}
-			if err := CronEngine().ValidateTask(ctx, task.InvokeTarget, task.CronExpression); err != nil {
+			if task.Id == 0 {
+				return deletedDataInputError("部分定时任务不存在")
+			}
+			if err := validateCronInvocationScope(tenant, task.InvokeTarget); err != nil {
 				return err
 			}
-		}
-	}
-
-	result, err := dao.SysCron.Ctx(ctx).
-		Where(do.SysCron{TenantId: tenantIdFromContext(ctx)}).
-		WhereIn("id", ids).
-		Data(do.SysCron{Status: status, UpdatedBy: userIdFromContext(ctx)}).
-		Update()
-	if err != nil {
-		return err
-	}
-	if affected, _ := result.RowsAffected(); affected != int64(len(ids)) {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "部分定时任务不存在")
-	}
-
-	for _, id := range ids {
-		CronEngine().RemoveTask(ctx, id)
-	}
-	if status == consts.StatusEnabled {
-		for _, task := range tasks {
-			if err := CronEngine().AddTask(ctx, task.Id, task.Name, task.InvokeTarget, task.CronExpression, task.Concurrent); err != nil {
+			if status == consts.StatusEnabled {
+				if err := CronEngine().ValidateTask(ctx, task.InvokeTarget, task.CronExpression); err != nil {
+					return err
+				}
+			}
+			if task.Status == status {
+				continue
+			}
+			if err := cronRequireOne(dao.SysCron.Ctx(ctx).TX(tx).Where(do.SysCron{TenantId: tenant, Id: id}).Data(do.SysCron{
+				Status: status, UpdatedBy: userIdFromContext(ctx), DefinitionVersion: task.DefinitionVersion + 1,
+			}).Update()); err != nil {
+				return err
+			}
+			if err := resetCronNextTriggerTx(ctx, tx, tenant, id); err != nil {
+				return err
+			}
+			if err := cancelCronExecutionsTx(ctx, tx, tenant, id); err != nil {
 				return err
 			}
 		}
-	}
+		return nil
+	})
+}
 
-	return nil
+func resetCronNextTriggerTx(ctx context.Context, tx gdb.TX, tenant string, id int64) error {
+	return cronRequireOne(dao.SysCron.Ctx(ctx).TX(tx).Where(do.SysCron{TenantId: tenant, Id: id}).Data("next_trigger_at", gdb.Raw("NULL")).Update())
 }

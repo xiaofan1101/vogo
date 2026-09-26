@@ -66,8 +66,8 @@ func TestCronLogListScopesToSelectedTaskPostgres(t *testing.T) {
 		{utility.GenID(), "数据清理", "cleanup_secondary"},
 	} {
 		if _, err := g.DB().Exec(ctx, `INSERT INTO shared.sys_cron_log
-			(id, tenant_id, task_name, invoke_target, status, started_at)
-			VALUES ($1, $2, $3, $4, 1, $5)`, item.id, tenantID, item.taskName, item.invokeTarget, now); err != nil {
+			(id, tenant_id, task_name, invoke_target, status, started_at, task_id, definition_version, trigger_kind, request_id)
+			VALUES ($1, $2, $3, $4, 1, $5, $1, 1, 'manual', $6)`, item.id, tenantID, item.taskName, item.invokeTarget, now, fmt.Sprint(item.id)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -170,7 +170,7 @@ func TestMissingSingleRecordsReturnBusinessErrorsPostgres(t *testing.T) {
 			return err
 		}},
 		{"run cron", "定时任务不存在", func(ctx context.Context, tx gdb.TX) error {
-			return Cron().RunNow(ctx, missingID)
+			return Cron().RunNow(ctx, missingID, "missing-cron-request-12345")
 		}},
 		{"enable cron", "定时任务不存在", func(ctx context.Context, tx gdb.TX) error {
 			return Cron().SetStatus(ctx, []int64{missingID}, 1)

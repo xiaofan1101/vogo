@@ -82,7 +82,7 @@ type ConfigurationStatusReq struct {
 type ConfigurationStatusRes struct{}
 
 type ConfigurationPackageReq struct {
-	g.Meta          `path:"/configurations/package" method:"post" tags:"Agent 管理" summary:"下载租户 Agent 安装包"`
+	g.Meta          `path:"/configurations/package" method:"post" tags:"Agent 管理" summary:"下载租户 Agent 安装包" transaction:"service"`
 	Id              int64  `json:"id,string" v:"required#Agent 配置 ID 不能为空"`
 	OS              string `json:"os" v:"required|in:linux,windows,darwin#操作系统不能为空|操作系统不支持"`
 	Arch            string `json:"arch" v:"required|in:amd64,arm64#CPU 架构不能为空|CPU 架构不支持"`
@@ -93,7 +93,7 @@ type ConfigurationPackageReq struct {
 type ConfigurationPackageRes struct{}
 
 type ConfigurationPackageReadinessReq struct {
-	g.Meta `path:"/configurations/package-readiness" method:"get" tags:"Agent 管理" summary:"检查 Agent 安装包就绪状态"`
+	g.Meta `path:"/configurations/package-readiness" method:"get" tags:"Agent 管理" summary:"检查 Agent 安装包就绪状态" transaction:"service"`
 	Id     int64 `json:"id,string" v:"required#Agent 配置 ID 不能为空"`
 }
 
@@ -115,7 +115,7 @@ type ConfigurationPackageReadinessRes struct {
 }
 
 type ConfigurationSecretTestReq struct {
-	g.Meta `path:"/configurations/secrets/test" method:"post" tags:"Agent 管理" summary:"测试已保存的 Agent 敏感配置"`
+	g.Meta `path:"/configurations/secrets/test" method:"post" tags:"Agent 管理" summary:"测试已保存的 Agent 敏感配置" transaction:"service"`
 	Id     int64  `json:"id,string" v:"required#Agent 配置 ID 不能为空"`
 	Key    string `json:"key" v:"required|length:1,128#敏感配置键不能为空|敏感配置键不能超过 128 个字符"`
 }

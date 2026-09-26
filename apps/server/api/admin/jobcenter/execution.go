@@ -120,7 +120,7 @@ type ExecutionLogsRes struct {
 }
 
 type ExecutionLogStreamReq struct {
-	g.Meta      `path:"/executions/logs/stream" method:"get" tags:"任务中心" summary:"订阅执行日志和状态变化"`
+	g.Meta      `path:"/executions/logs/stream" method:"get" tags:"任务中心" summary:"订阅执行日志和状态变化" transaction:"service"`
 	ExecutionId int64 `json:"executionId,string" v:"required#执行记录 ID 不能为空"`
 }
 

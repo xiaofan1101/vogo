@@ -21,44 +21,48 @@ type SysCronDao struct {
 
 // SysCronColumns defines and stores column names for the table sys_cron.
 type SysCronColumns struct {
-	Id             string //
-	TenantId       string //
-	Name           string //
-	GroupName      string //
-	InvokeTarget   string //
-	CronExpression string //
-	MisfirePolicy  string //
-	Concurrent     string //
-	Status         string //
-	Sort           string //
-	Remark         string //
-	CreatedBy      string //
-	UpdatedBy      string //
-	DeletedBy      string //
-	CreatedAt      string //
-	UpdatedAt      string //
-	DeletedAt      string //
+	Id                string //
+	TenantId          string //
+	Name              string //
+	GroupName         string //
+	InvokeTarget      string //
+	CronExpression    string //
+	MisfirePolicy     string // 错过触发策略: 0忽略，1合并补执行一次
+	Concurrent        string //
+	Status            string //
+	Sort              string //
+	Remark            string //
+	CreatedBy         string //
+	UpdatedBy         string //
+	DeletedBy         string //
+	CreatedAt         string //
+	UpdatedAt         string //
+	DeletedAt         string //
+	DefinitionVersion string // 任务定义版本，配置或启用状态变更后递增
+	NextTriggerAt     string // 下一次计划触发时间，持久化调度依据
 }
 
 // sysCronColumns holds the columns for the table sys_cron.
 var sysCronColumns = SysCronColumns{
-	Id:             "id",
-	TenantId:       "tenant_id",
-	Name:           "name",
-	GroupName:      "group_name",
-	InvokeTarget:   "invoke_target",
-	CronExpression: "cron_expression",
-	MisfirePolicy:  "misfire_policy",
-	Concurrent:     "concurrent",
-	Status:         "status",
-	Sort:           "sort",
-	Remark:         "remark",
-	CreatedBy:      "created_by",
-	UpdatedBy:      "updated_by",
-	DeletedBy:      "deleted_by",
-	CreatedAt:      "created_at",
-	UpdatedAt:      "updated_at",
-	DeletedAt:      "deleted_at",
+	Id:                "id",
+	TenantId:          "tenant_id",
+	Name:              "name",
+	GroupName:         "group_name",
+	InvokeTarget:      "invoke_target",
+	CronExpression:    "cron_expression",
+	MisfirePolicy:     "misfire_policy",
+	Concurrent:        "concurrent",
+	Status:            "status",
+	Sort:              "sort",
+	Remark:            "remark",
+	CreatedBy:         "created_by",
+	UpdatedBy:         "updated_by",
+	DeletedBy:         "deleted_by",
+	CreatedAt:         "created_at",
+	UpdatedAt:         "updated_at",
+	DeletedAt:         "deleted_at",
+	DefinitionVersion: "definition_version",
+	NextTriggerAt:     "next_trigger_at",
 }
 
 // NewSysCronDao creates and returns a new DAO object for table data access.

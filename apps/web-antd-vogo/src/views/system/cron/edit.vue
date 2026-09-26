@@ -26,7 +26,7 @@ const formState = ref<CronApi.EditParams>({
   invokeTarget: '',
   cronExpression: '',
   misfirePolicy: 1,
-  concurrent: 0,
+  concurrent: false,
   status: 1,
   sort: 0,
   remark: '',
@@ -65,7 +65,7 @@ watch(open, async (val) => {
         invokeTarget: '',
         cronExpression: '',
         misfirePolicy: 1,
-        concurrent: 0,
+        concurrent: false,
         status: 1,
         sort: 0,
         remark: '',
@@ -118,20 +118,19 @@ async function handleOk() {
           :placeholder="$t('system.texts.enterACronExpression')"
         />
       </a-form-item>
-      <a-form-item :label="$t('system.texts.executionPolicy')" name="misfirePolicy">
+      <a-form-item :label="$t('system.texts.cronMisfirePolicy')" name="misfirePolicy">
         <a-select
           v-model:value="formState.misfirePolicy"
           :placeholder="$t('system.texts.selectAnExecutionPolicy')"
         >
-          <a-select-option :value="1">{{ $t('system.texts.runNow') }}</a-select-option>
-          <a-select-option :value="2">{{ $t('system.texts.runOnce') }}</a-select-option>
-          <a-select-option :value="3">{{ $t('system.texts.cancelExecution') }}</a-select-option>
+          <a-select-option :value="0">{{ $t('system.texts.cronSkipMissed') }}</a-select-option>
+          <a-select-option :value="1">{{ $t('system.texts.cronRunMissedOnce') }}</a-select-option>
         </a-select>
       </a-form-item>
       <a-form-item :label="$t('system.texts.allowConcurrentExecution')" name="concurrent">
         <a-select v-model:value="formState.concurrent" :placeholder="$t('system.texts.select')">
-          <a-select-option :value="0">{{ $t('system.texts.disallowed') }}</a-select-option>
-          <a-select-option :value="1">{{ $t('system.texts.allowed') }}</a-select-option>
+          <a-select-option :value="false">{{ $t('system.texts.disallowed') }}</a-select-option>
+          <a-select-option :value="true">{{ $t('system.texts.allowed') }}</a-select-option>
         </a-select>
       </a-form-item>
       <a-form-item :label="$t('system.texts.sortOrder')" name="sort">

@@ -78,7 +78,7 @@ type UserItem struct {
 
 // UserEditReq 用户编辑请求（创建/更新）
 type UserEditReq struct {
-	g.Meta       `path:"/edit" method:"post" tags:"用户管理" summary:"创建或更新用户"`
+	g.Meta       `path:"/edit" method:"post" tags:"用户管理" summary:"创建或更新用户" transaction:"service"`
 	Id           int64       `json:"id"`
 	Username     string      `json:"username" v:"required#用户名不能为空"`
 	Password     string      `json:"password"`
@@ -103,7 +103,7 @@ type UserEditRes struct{}
 
 // UserDeleteReq 用户删除请求
 type UserDeleteReq struct {
-	g.Meta `path:"/delete" method:"post" tags:"用户管理" summary:"删除用户"`
+	g.Meta `path:"/delete" method:"post" tags:"用户管理" summary:"删除用户" transaction:"service"`
 	Ids    []int64 `json:"ids" v:"required#请选择要删除的用户"`
 }
 
@@ -112,7 +112,7 @@ type UserDeleteRes struct{}
 
 // UserStatusReq 用户状态修改请求
 type UserStatusReq struct {
-	g.Meta `path:"/status" method:"post" tags:"用户管理" summary:"修改用户状态"`
+	g.Meta `path:"/status" method:"post" tags:"用户管理" summary:"修改用户状态" transaction:"service"`
 	Ids    []int64 `json:"ids" v:"required#请选择用户"`
 	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
 }
@@ -122,7 +122,7 @@ type UserStatusRes struct{}
 
 // UserResetPasswordReq 重置密码请求
 type UserResetPasswordReq struct {
-	g.Meta   `path:"/reset-password" method:"post" tags:"用户管理" summary:"重置用户密码"`
+	g.Meta   `path:"/reset-password" method:"post" tags:"用户管理" summary:"重置用户密码" transaction:"service"`
 	Id       int64  `json:"id" v:"required#用户ID不能为空"`
 	Password string `json:"password" v:"required#新密码不能为空"`
 }
@@ -150,7 +150,7 @@ type UserUnlockReq struct {
 type UserUnlockRes struct{}
 
 type UserCSVImportReq struct {
-	g.Meta `path:"/import" method:"post" tags:"用户管理" summary:"导入用户 CSV" mime:"multipart/form-data"`
+	g.Meta `path:"/import" method:"post" tags:"用户管理" summary:"导入用户 CSV" mime:"multipart/form-data" transaction:"service"`
 	File   *ghttp.UploadFile `json:"file" type:"file" v:"required#请选择 CSV 文件"`
 }
 
@@ -162,7 +162,7 @@ type UserCSVImportRes struct {
 
 // UserChangePasswordReq 修改当前用户密码请求
 type UserChangePasswordReq struct {
-	g.Meta      `path:"/change-password" method:"post" tags:"用户" summary:"修改当前用户密码"`
+	g.Meta      `path:"/change-password" method:"post" tags:"用户" summary:"修改当前用户密码" transaction:"service"`
 	OldPassword string `json:"oldPassword" v:"required#旧密码不能为空"`
 	NewPassword string `json:"newPassword" v:"required|length:8,64#新密码不能为空|新密码长度必须为8到64位"`
 }

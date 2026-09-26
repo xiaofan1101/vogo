@@ -39,7 +39,7 @@ func (c *cCron) SetStatus(ctx context.Context, req *v1.CronStatusReq) (res *v1.C
 }
 
 func (c *cCron) RunNow(ctx context.Context, req *v1.CronRunReq) (*v1.CronRunRes, error) {
-	return &v1.CronRunRes{}, service.Cron().RunNow(ctx, req.Id)
+	return &v1.CronRunRes{}, service.Cron().RunNow(ctx, req.Id, req.RequestId)
 }
 
 func (c *cCron) LogList(ctx context.Context, req *v1.CronLogListReq) (*v1.CronLogListRes, error) {

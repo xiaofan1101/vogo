@@ -197,6 +197,17 @@ const refundColumns = computed(() => [
   { key: 'action', title: $t('tenant.common.actions'), width: 100 },
 ]);
 
+function refundStatusColor(status: CommerceApi.RefundStatus) {
+  const colors = {
+    pending: 'default',
+    processing: 'processing',
+    success: 'success',
+    closed: 'default',
+    abnormal: 'error',
+  };
+  return colors[status];
+}
+
 function money(cents: number): string {
   return `¥${(cents / 100).toFixed(2)}`;
 }
@@ -331,8 +342,12 @@ async function handleRefund() {
     message.warning($t('tenant.commerce.validateRefundAmount'));
     return;
   }
-  await createCommerceRefundApi(refundForm);
-  message.success($t('tenant.commerce.refundCreated'));
+  const result = await createCommerceRefundApi(refundForm);
+  if (result.status === 'success') {
+    message.success($t('tenant.commerce.refundSucceeded'));
+  } else {
+    message.info($t(`tenant.commerce.refundResult.${result.status}`));
+  }
   refundOpen.value = false;
   await loadData();
 }
@@ -342,7 +357,13 @@ async function handleReconcile() {
   reconciling.value = true;
   try {
     const res = await reconcileCommercePaymentApi({ limit: 20, offset: reconcileOffset.value });
-    const params = { checked: res.checked, mismatch: res.mismatch };
+    const params = {
+      checked: res.checked,
+      mismatch: res.mismatch,
+      refundChecked: res.refundChecked,
+      refundErrors: res.refundErrors,
+    };
+    await loadData();
     if (res.hasMore) {
       reconcileOffset.value = res.nextOffset;
       message.info($t('tenant.commerce.reconcileBatchComplete', params));
@@ -675,6 +696,19 @@ useFieldAccess('tenant:subscription');
               <template #bodyCell="{ column, record }">
                 <template v-if="column.dataIndex === 'amountCents'">
                   {{ money(record.amountCents) }}
+                </template>
+                <template v-if="column.dataIndex === 'status'">
+                  <a-tooltip
+                    :title="
+                      record.lastErrorCode
+                        ? $t('tenant.commerce.refundQueryFailed')
+                        : $t(`tenant.commerce.refundResult.${record.status}`)
+                    "
+                  >
+                    <a-tag :color="refundStatusColor(record.status)">
+                      {{ $t(`tenant.commerce.refundStatus.${record.status}`) }}
+                    </a-tag>
+                  </a-tooltip>
                 </template>
                 <template v-if="column.key === 'action'">
                   <a-button

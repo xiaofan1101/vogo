@@ -4,7 +4,7 @@ import "github.com/gogf/gf/v2/frame/g"
 
 // DashboardStatsReq Dashboard 统计数据请求
 type DashboardStatsReq struct {
-	g.Meta `path:"/stats" method:"get" tags:"Dashboard" summary:"获取 Dashboard 统计数据"`
+	g.Meta `path:"/stats" method:"get" tags:"Dashboard" summary:"获取 Dashboard 统计数据" transaction:"service"`
 }
 
 // DashboardStatsRes Dashboard 统计数据响应

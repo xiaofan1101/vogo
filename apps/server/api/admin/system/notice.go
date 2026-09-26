@@ -130,7 +130,7 @@ type NoticeInboxClearReq struct {
 type NoticeInboxClearRes struct{}
 
 type NoticeInboxStreamReq struct {
-	g.Meta `path:"/inbox/stream" method:"get" tags:"消息中心" summary:"订阅收件箱消息"`
+	g.Meta `path:"/inbox/stream" method:"get" tags:"消息中心" summary:"订阅收件箱消息" transaction:"service"`
 }
 
 type NoticeInboxStreamRes struct{}

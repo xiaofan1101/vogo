@@ -191,7 +191,7 @@ type GenPreviewFile struct {
 
 // GenExecuteReq 执行代码生成（基于配置ID）
 type GenExecuteReq struct {
-	g.Meta `path:"/execute" method:"post" tags:"代码生成" summary:"执行代码生成"`
+	g.Meta `path:"/execute" method:"post" tags:"代码生成" summary:"执行代码生成" transaction:"service"`
 	Id     int64 `json:"id" v:"required#ID不能为空"`
 }
 

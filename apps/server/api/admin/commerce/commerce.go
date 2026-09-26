@@ -248,20 +248,23 @@ type CommerceRefundListRes struct {
 
 // CommerceRefundItem 退款列表项
 type CommerceRefundItem struct {
-	Id          string `json:"id"`
-	TenantId    string `json:"tenantId"`
-	OrderId     string `json:"orderId"`
-	OrderNo     string `json:"orderNo"`
-	AmountCents int64  `json:"amountCents"`
-	Status      string `json:"status"`
-	Reason      string `json:"reason"`
-	RefundedAt  string `json:"refundedAt"`
-	CreatedAt   string `json:"createdAt"`
+	Id               string `json:"id"`
+	TenantId         string `json:"tenantId"`
+	OrderId          string `json:"orderId"`
+	OrderNo          string `json:"orderNo"`
+	AmountCents      int64  `json:"amountCents"`
+	Status           string `json:"status"`
+	Reason           string `json:"reason"`
+	RefundedAt       string `json:"refundedAt"`
+	CreatedAt        string `json:"createdAt"`
+	Provider         string `json:"provider"`
+	ProviderRefundNo string `json:"providerRefundNo"`
+	LastErrorCode    string `json:"lastErrorCode"`
 }
 
 // CommerceRefundCreateReq 创建退款请求
 type CommerceRefundCreateReq struct {
-	g.Meta      `path:"/refund/create" method:"post" tags:"商业化" summary:"创建订单退款"`
+	g.Meta      `path:"/refund/create" method:"post" tags:"商业化" summary:"创建订单退款" transaction:"service"`
 	RequestId   string `json:"requestId" v:"required|regex:^[A-Za-z0-9_-]{16,32}$#退款请求号不能为空|退款请求号格式无效"`
 	OrderId     string `json:"orderId" v:"required#订单ID不能为空"`
 	AmountCents int64  `json:"amountCents" v:"required|min:1#退款金额不能为空|退款金额必须大于0"`
@@ -276,7 +279,7 @@ type CommerceRefundCreateRes struct {
 
 // CommercePaymentReconcileReq 支付对账请求
 type CommercePaymentReconcileReq struct {
-	g.Meta   `path:"/payment/reconcile" method:"post" tags:"商业化" summary:"执行支付对账"`
+	g.Meta   `path:"/payment/reconcile" method:"post" tags:"商业化" summary:"执行支付对账" transaction:"service"`
 	Provider string `json:"provider"`
 	Offset   int    `json:"offset" d:"0" v:"min:0"`
 	Limit    int    `json:"limit" d:"20" v:"min:1|max:100"`
@@ -284,10 +287,12 @@ type CommercePaymentReconcileReq struct {
 
 // CommercePaymentReconcileRes 支付对账响应
 type CommercePaymentReconcileRes struct {
-	Checked    int  `json:"checked"`
-	Mismatch   int  `json:"mismatch"`
-	NextOffset int  `json:"nextOffset"`
-	HasMore    bool `json:"hasMore"`
+	Checked       int  `json:"checked"`
+	Mismatch      int  `json:"mismatch"`
+	NextOffset    int  `json:"nextOffset"`
+	HasMore       bool `json:"hasMore"`
+	RefundChecked int  `json:"refundChecked"`
+	RefundErrors  int  `json:"refundErrors"`
 }
 
 // CommerceInvoiceListReq 发票列表请求

@@ -97,19 +97,26 @@ export namespace CommerceApi {
   }
 
   export interface PaymentReconcileResult {
+    refundChecked: number;
+    refundErrors: number;
     checked: number;
     hasMore: boolean;
     mismatch: number;
     nextOffset: number;
   }
 
+  export type RefundStatus = 'abnormal' | 'closed' | 'pending' | 'processing' | 'success';
+
   export interface Refund {
+    provider: string;
+    providerRefundNo: string;
+    lastErrorCode: string;
     id: string;
     tenantId: string;
     orderId: string;
     orderNo: string;
     amountCents: number;
-    status: string;
+    status: RefundStatus;
     reason: string;
     refundedAt: string;
     createdAt: string;
@@ -228,7 +235,10 @@ export async function getCommerceRefundListApi(params: Record<string, any>) {
 }
 
 export async function createCommerceRefundApi(data: CommerceApi.RefundCreateParams) {
-  return requestClient.post('/admin/platform/commerce/refund/create', data);
+  return requestClient.post<{ id: string; status: CommerceApi.RefundStatus }>(
+    '/admin/platform/commerce/refund/create',
+    data,
+  );
 }
 
 export async function getCommerceInvoiceListApi(params: Record<string, any>) {

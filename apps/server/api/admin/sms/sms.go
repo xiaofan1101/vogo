@@ -133,7 +133,7 @@ type PreviewRes struct {
 }
 
 type SendReq struct {
-	g.Meta     `path:"/send" method:"post" tags:"通知中心-短信" summary:"发送短信"`
+	g.Meta     `path:"/send" method:"post" tags:"通知中心-短信" summary:"发送短信" transaction:"service"`
 	TemplateId int64             `json:"templateId" v:"required"`
 	RequestId  string            `json:"requestId" v:"required|regex:^[A-Za-z0-9_-]{16,64}$#短信发送幂等键不能为空|短信发送幂等键格式无效"`
 	Phone      string            `json:"phone" v:"required"`

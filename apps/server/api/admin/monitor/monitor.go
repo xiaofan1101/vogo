@@ -4,7 +4,7 @@ import "github.com/gogf/gf/v2/frame/g"
 
 // ServerInfoReq 获取服务器信息请求
 type ServerInfoReq struct {
-	g.Meta `path:"/info" method:"get" tags:"服务监控" summary:"获取服务器信息"`
+	g.Meta `path:"/info" method:"get" tags:"服务监控" summary:"获取服务器信息" transaction:"service"`
 }
 
 // ServerInfoRes 服务器信息响应

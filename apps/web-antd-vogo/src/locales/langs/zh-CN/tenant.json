@@ -53,6 +53,10 @@
     "title": "平台审计"
   },
   "backup": {
+    "attempts": "执行次数",
+    "finishedAt": "完成于",
+    "nextAttemptAt": "重试于",
+    "startedAt": "开始于",
     "createSuccess": "备份任务已创建",
     "download": "下载",
     "driver": "存储",
@@ -70,7 +74,6 @@
     "restoreMode": "恢复方式",
     "restoreOriginal": "覆盖原租户",
     "restoreTitle": "恢复租户备份",
-    "restored": "已恢复",
     "running": "运行中",
     "selectTenant": "请选择租户",
     "size": "大小",
@@ -142,11 +145,10 @@
     "payments": "支付流水",
     "providerTransactionNo": "渠道流水号",
     "reconcile": "支付对账",
-    "reconcileBatchComplete": "本批已检查 {checked} 笔，异常 {mismatch} 笔；仍有后续记录，请再次点击继续",
-    "reconcileComplete": "对账完成：检查 {checked} 笔，异常 {mismatch} 笔",
+    "reconcileBatchComplete": "本批完成：支付检查 {checked} 笔、异常 {mismatch} 笔；退款查询 {refundChecked} 笔、失败 {refundErrors} 笔。可继续下一批。",
+    "reconcileComplete": "对账完成：支付检查 {checked} 笔、异常 {mismatch} 笔；退款查询 {refundChecked} 笔、失败 {refundErrors} 笔",
     "refundAmount": "退款金额",
     "refundAmountCents": "退款金额(分)",
-    "refundCreated": "退款已创建",
     "refundReason": "退款原因",
     "refundedAt": "退款时间",
     "refunds": "退款",
@@ -171,7 +173,23 @@
     "validateRefundAmount": "请填写退款金额",
     "view": "查看",
     "void": "作废",
-    "yes": "是"
+    "yes": "是",
+    "refundStatus": {
+      "pending": "待确认",
+      "processing": "退款处理中",
+      "success": "退款成功",
+      "closed": "退款已关闭",
+      "abnormal": "退款异常"
+    },
+    "refundResult": {
+      "pending": "退款结果尚未确认，将自动查询；重试会使用原退款单号。",
+      "processing": "渠道已受理，退款仍在处理中，将自动更新结果。",
+      "success": "渠道已确认退款成功。",
+      "closed": "渠道已关闭本笔退款，原退款单号不能重新发起。",
+      "abnormal": "请先在微信商户平台处理退款异常，系统将继续查询结果。"
+    },
+    "refundSucceeded": "退款成功",
+    "refundQueryFailed": "暂未查询到渠道最新结果，系统将继续重试；请检查支付渠道配置。"
   },
   "detail": {
     "contact": "联系人",

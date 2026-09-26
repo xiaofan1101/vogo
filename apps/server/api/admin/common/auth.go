@@ -36,7 +36,7 @@ type RefreshTokenRes struct {
 
 // LogoutReq 退出登录请求
 type LogoutReq struct {
-	g.Meta `path:"/logout" method:"post" tags:"认证" summary:"退出登录"`
+	g.Meta `path:"/logout" method:"post" tags:"认证" summary:"退出登录" transaction:"service"`
 }
 
 // LogoutRes 退出登录响应

@@ -41,14 +41,6 @@ END
 $vogo_app_database$;
 GRANT USAGE, CREATE ON SCHEMA public TO vogo_schema_owner;
 
--- public.cron_distributed_lock
-CREATE TABLE public.cron_distributed_lock (
-    lock_key character varying(200) NOT NULL,
-    owner character varying(64) DEFAULT ''::character varying NOT NULL,
-    expires_at timestamp with time zone NOT NULL,
-    updated_at timestamp with time zone DEFAULT now(),
-    CONSTRAINT cron_distributed_lock_pkey PRIMARY KEY (lock_key)
-);
 -- public.server_node_lease
 CREATE TABLE public.server_node_lease (
     node_id smallint NOT NULL,
@@ -145,7 +137,7 @@ CREATE TABLE public.tenant_backup_record (
     id character varying(32) NOT NULL,
     tenant_id character varying(32) NOT NULL,
     type character varying(16) DEFAULT 'manual'::character varying NOT NULL,
-    status character varying(16) DEFAULT 'running'::character varying NOT NULL,
+    status character varying(16) DEFAULT 'queued'::character varying NOT NULL,
     path character varying(1024) DEFAULT ''::character varying NOT NULL,
     size bigint DEFAULT 0 NOT NULL,
     error text DEFAULT ''::text NOT NULL,
@@ -157,7 +149,20 @@ CREATE TABLE public.tenant_backup_record (
     driver character varying(16) DEFAULT 'local'::character varying NOT NULL,
     object_key character varying(1024) DEFAULT ''::character varying NOT NULL,
     url character varying(1024) DEFAULT ''::character varying NOT NULL,
-    CONSTRAINT tenant_backup_record_pkey PRIMARY KEY (id)
+    attempts integer DEFAULT 0 NOT NULL,
+    lease_token character varying(64) DEFAULT '' NOT NULL,
+    lease_until timestamp with time zone,
+    next_attempt_at timestamp with time zone DEFAULT now() NOT NULL,
+    started_at timestamp with time zone,
+    finished_at timestamp with time zone,
+    CONSTRAINT tenant_backup_record_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_tenant_backup_attempts CHECK (attempts >= 0),
+    CONSTRAINT chk_tenant_backup_type CHECK (type IN ('manual', 'archive')),
+    CONSTRAINT chk_tenant_backup_status CHECK (status IN ('queued', 'running', 'success', 'failed')),
+    CONSTRAINT chk_tenant_backup_lease CHECK (
+        (status = 'running' AND lease_token <> '' AND lease_until IS NOT NULL)
+        OR (status <> 'running' AND lease_token = '' AND lease_until IS NULL)
+    )
 );
 -- public.tenant_contract
 CREATE TABLE public.tenant_contract (
@@ -340,14 +345,21 @@ CREATE TABLE public.tenant_refund (
     tenant_id character varying(32) NOT NULL,
     order_id character varying(32) NOT NULL,
     amount_cents bigint DEFAULT 0 NOT NULL,
-    status character varying(16) DEFAULT 'success'::character varying NOT NULL,
+    status character varying(16) DEFAULT 'pending'::character varying NOT NULL,
     reason text DEFAULT ''::text NOT NULL,
     refunded_at timestamp with time zone,
     created_by bigint,
     created_at timestamp with time zone DEFAULT now(),
+    provider character varying(32) DEFAULT '' NOT NULL,
+    provider_trade_no character varying(128) DEFAULT '' NOT NULL,
+    provider_refund_no character varying(128) DEFAULT '' NOT NULL,
+    next_query_at timestamp with time zone DEFAULT now() NOT NULL,
+    last_query_at timestamp with time zone,
+    last_error_code character varying(64) DEFAULT '' NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT tenant_refund_pkey PRIMARY KEY (id),
     CONSTRAINT chk_tenant_refund_amount CHECK (amount_cents > 0),
-    CONSTRAINT chk_tenant_refund_status CHECK (status IN ('pending', 'success'))
+    CONSTRAINT chk_tenant_refund_status CHECK (status IN ('pending', 'processing', 'success', 'closed', 'abnormal'))
 );
 -- public.tenant_renewal_record
 CREATE TABLE public.tenant_renewal_record (
@@ -408,6 +420,8 @@ CREATE INDEX idx_tenant_archive_purge ON public.tenant USING btree (purge_after,
 CREATE UNIQUE INDEX uk_tenant_domain ON public.tenant USING btree (lower((domain)::text)) WHERE ((domain IS NOT NULL) AND ((domain)::text <> ''::text) AND (deleted_at IS NULL));
 CREATE UNIQUE INDEX uk_tenant_isolated_schema_name ON public.tenant USING btree (schema_name) WHERE (schema_mode = 'isolated' AND deleted_at IS NULL);
 -- public.tenant_backup_record indexes
+CREATE INDEX idx_tenant_backup_queue ON public.tenant_backup_record (next_attempt_at, created_at, id) WHERE status = 'queued' AND type = 'manual';
+CREATE INDEX idx_tenant_backup_lease ON public.tenant_backup_record (lease_until, id) WHERE status = 'running';
 CREATE INDEX idx_tenant_backup_created ON public.tenant_backup_record USING btree (created_at);
 CREATE INDEX idx_tenant_backup_status_created ON public.tenant_backup_record USING btree (status, created_at DESC);
 CREATE INDEX idx_tenant_backup_tenant_created ON public.tenant_backup_record USING btree (tenant_id, created_at DESC);
@@ -439,6 +453,7 @@ CREATE INDEX idx_tenant_payment_reconcile_tenant ON public.tenant_payment_reconc
 CREATE INDEX idx_tenant_quota_tenant ON public.tenant_quota USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_tenant_quota ON public.tenant_quota USING btree (tenant_id, quota_key) WHERE (deleted_at IS NULL);
 -- public.tenant_refund indexes
+CREATE INDEX idx_tenant_refund_query ON public.tenant_refund (provider, next_query_at, id) WHERE status IN ('pending', 'processing', 'abnormal');
 CREATE INDEX idx_tenant_refund_order ON public.tenant_refund USING btree (order_id);
 CREATE INDEX idx_tenant_refund_tenant ON public.tenant_refund USING btree (tenant_id);
 -- public.tenant_renewal_record indexes
@@ -448,7 +463,6 @@ CREATE INDEX idx_tenant_renewal_tenant ON public.tenant_renewal_record USING btr
 CREATE INDEX idx_tenant_subscription_expire ON public.tenant_subscription USING btree (expire_at);
 CREATE INDEX idx_tenant_subscription_package ON public.tenant_subscription USING btree (package_id);
 CREATE UNIQUE INDEX uk_tenant_subscription_active ON public.tenant_subscription USING btree (tenant_id) WHERE (deleted_at IS NULL);
-COMMENT ON TABLE public.cron_distributed_lock IS '定时任务跨实例锁';
 COMMENT ON TABLE public.server_node_lease IS 'Server 分布式 Snowflake 节点租约表';
 COMMENT ON TABLE public.platform_audit_log IS '平台控制面审计日志';
 COMMENT ON TABLE public.monitor_host_sample IS 'Server 宿主机、进程与依赖健康全局历史采样';
@@ -468,7 +482,13 @@ COMMENT ON COLUMN public.tenant.archived_at IS '归档完成时间';
 COMMENT ON COLUMN public.tenant.purge_after IS '允许清理租户 schema 的最早时间';
 COMMENT ON COLUMN public.tenant.system_name IS '租户前台显示系统名称';
 COMMENT ON TABLE public.tenant_backup_record IS '租户备份记录表';
-COMMENT ON COLUMN public.tenant_backup_record.status IS '状态: queued/running/success/failed/restored';
+COMMENT ON COLUMN public.tenant_backup_record.attempts IS '已领取执行次数，恢复重试也计入';
+COMMENT ON COLUMN public.tenant_backup_record.lease_token IS '当前执行租约标识，防止过期执行者覆盖结果';
+COMMENT ON COLUMN public.tenant_backup_record.lease_until IS '当前执行租约到期时间';
+COMMENT ON COLUMN public.tenant_backup_record.next_attempt_at IS '下一次可领取时间';
+COMMENT ON COLUMN public.tenant_backup_record.started_at IS '最近一次执行开始时间';
+COMMENT ON COLUMN public.tenant_backup_record.finished_at IS '最终完成时间';
+COMMENT ON COLUMN public.tenant_backup_record.status IS '状态: queued/running/success/failed';
 COMMENT ON COLUMN public.tenant_backup_record.driver IS '备份文件存储驱动: local/s3/minio/oss';
 COMMENT ON COLUMN public.tenant_backup_record.object_key IS '对象存储 Key，本地存储时为本地路径';
 COMMENT ON COLUMN public.tenant_backup_record.url IS '对象存储公开访问地址，可为空';
@@ -498,6 +518,13 @@ COMMENT ON TABLE public.tenant_quota IS '租户配额覆盖表';
 COMMENT ON COLUMN public.tenant_quota.quota_key IS '配额项: max_users/max_storage';
 COMMENT ON COLUMN public.tenant_quota.quota_value IS '覆盖值，0=不限制';
 COMMENT ON TABLE public.tenant_refund IS '租户退款记录表';
+COMMENT ON COLUMN public.tenant_refund.status IS '退款状态: pending/processing/success/closed/abnormal';
+COMMENT ON COLUMN public.tenant_refund.provider IS '退款申请时的支付渠道快照';
+COMMENT ON COLUMN public.tenant_refund.provider_trade_no IS '原成功支付的渠道交易号快照';
+COMMENT ON COLUMN public.tenant_refund.provider_refund_no IS '渠道退款单号';
+COMMENT ON COLUMN public.tenant_refund.next_query_at IS '下一次允许查询渠道退款状态的时间';
+COMMENT ON COLUMN public.tenant_refund.last_query_at IS '最近一次查询渠道退款状态的时间';
+COMMENT ON COLUMN public.tenant_refund.last_error_code IS '最近查询错误分类，不保存渠道原始敏感响应';
 COMMENT ON TABLE public.tenant_renewal_record IS '租户续费记录表';
 COMMENT ON COLUMN public.tenant_renewal_record.months IS '续费月数';
 COMMENT ON COLUMN public.tenant_renewal_record.old_expire_at IS '续费前到期时间';

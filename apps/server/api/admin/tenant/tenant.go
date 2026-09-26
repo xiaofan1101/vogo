@@ -111,7 +111,7 @@ type TenantEditRes struct {
 
 // TenantDeleteReq 租户删除请求
 type TenantDeleteReq struct {
-	g.Meta `path:"/delete" method:"post" tags:"租户管理" summary:"删除租户"`
+	g.Meta `path:"/delete" method:"post" tags:"租户管理" summary:"删除租户" transaction:"service"`
 	Ids    []string `json:"ids" v:"required#请选择要删除的租户"`
 }
 

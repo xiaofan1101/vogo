@@ -76,11 +76,11 @@ func mapServerInfoOutput(output *model.ServerInfoOutput) *v1.ServerInfoRes {
 }
 
 func mapCronLogListInput(req *v1.CronLogListReq) *model.CronLogListInput {
-	return &model.CronLogListInput{Page: req.Page, PageSize: req.PageSize, Status: req.Status, TaskName: req.TaskName, InvokeTarget: req.InvokeTarget}
+	return &model.CronLogListInput{TaskId: req.TaskId, Page: req.Page, PageSize: req.PageSize, Status: req.Status, TaskName: req.TaskName, InvokeTarget: req.InvokeTarget}
 }
 
 func mapCronLogItem(item model.CronLogItem) v1.CronLogItem {
-	return v1.CronLogItem{Id: item.Id, TenantId: item.TenantId, TaskName: item.TaskName, InvokeTarget: item.InvokeTarget, Status: item.Status, Error: item.Error, Duration: item.Duration, StartedAt: item.StartedAt, FinishedAt: item.FinishedAt, RetryOf: item.RetryOf}
+	return v1.CronLogItem{TaskId: item.TaskId, TriggerKind: item.TriggerKind, CreatedAt: item.CreatedAt, Id: item.Id, TenantId: item.TenantId, TaskName: item.TaskName, InvokeTarget: item.InvokeTarget, Status: item.Status, Error: item.Error, Duration: item.Duration, StartedAt: item.StartedAt, FinishedAt: item.FinishedAt, RetryOf: item.RetryOf}
 }
 
 func mapCronLogListOutput(output *model.CronLogListOutput) *v1.CronLogListRes {

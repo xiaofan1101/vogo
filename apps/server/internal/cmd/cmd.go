@@ -657,6 +657,8 @@ var (
 			service.IdentitySource().Start(ctx)
 			service.NotificationCenter().Start(ctx)
 			service.MemberAuth().StartWorker(ctx)
+			service.Commerce().StartRefundReconciler(ctx)
+			service.TenantBackup().Start(ctx)
 			flowService.FlowCenter().Start(ctx)
 
 			// 启动定时任务引擎

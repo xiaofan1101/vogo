@@ -21,28 +21,42 @@ type TenantRefundDao struct {
 
 // TenantRefundColumns defines and stores column names for the table tenant_refund.
 type TenantRefundColumns struct {
-	Id          string //
-	TenantId    string //
-	OrderId     string //
-	AmountCents string //
-	Status      string //
-	Reason      string //
-	RefundedAt  string //
-	CreatedBy   string //
-	CreatedAt   string //
+	Id               string //
+	TenantId         string //
+	OrderId          string //
+	AmountCents      string //
+	Status           string // 退款状态: pending/processing/success/closed/abnormal
+	Reason           string //
+	RefundedAt       string //
+	CreatedBy        string //
+	CreatedAt        string //
+	Provider         string // 退款申请时的支付渠道快照
+	ProviderTradeNo  string // 原成功支付的渠道交易号快照
+	ProviderRefundNo string // 渠道退款单号
+	NextQueryAt      string // 下一次允许查询渠道退款状态的时间
+	LastQueryAt      string // 最近一次查询渠道退款状态的时间
+	LastErrorCode    string // 最近查询错误分类，不保存渠道原始敏感响应
+	UpdatedAt        string //
 }
 
 // tenantRefundColumns holds the columns for the table tenant_refund.
 var tenantRefundColumns = TenantRefundColumns{
-	Id:          "id",
-	TenantId:    "tenant_id",
-	OrderId:     "order_id",
-	AmountCents: "amount_cents",
-	Status:      "status",
-	Reason:      "reason",
-	RefundedAt:  "refunded_at",
-	CreatedBy:   "created_by",
-	CreatedAt:   "created_at",
+	Id:               "id",
+	TenantId:         "tenant_id",
+	OrderId:          "order_id",
+	AmountCents:      "amount_cents",
+	Status:           "status",
+	Reason:           "reason",
+	RefundedAt:       "refunded_at",
+	CreatedBy:        "created_by",
+	CreatedAt:        "created_at",
+	Provider:         "provider",
+	ProviderTradeNo:  "provider_trade_no",
+	ProviderRefundNo: "provider_refund_no",
+	NextQueryAt:      "next_query_at",
+	LastQueryAt:      "last_query_at",
+	LastErrorCode:    "last_error_code",
+	UpdatedAt:        "updated_at",
 }
 
 // NewTenantRefundDao creates and returns a new DAO object for table data access.

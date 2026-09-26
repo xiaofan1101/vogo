@@ -19,6 +19,7 @@ import (
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
@@ -26,6 +27,7 @@ import (
 	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/model/entity"
 	"vogo/internal/security/safelog"
 	"vogo/utility"
 )
@@ -649,7 +651,7 @@ func (s *sCommerce) RefundList(ctx context.Context, req *model.CommerceRefundLis
 	if err = query.
 		LeftJoin("public.tenant_order", "o", "o.id = r.order_id").
 		Fields(`r.id, r.tenant_id, r.order_id, COALESCE(o.order_no, '') AS order_no,
-			r.amount_cents, r.status, r.reason,
+			r.amount_cents, r.status, r.reason, r.provider, r.provider_refund_no, r.last_error_code,
 			COALESCE(to_char(r.refunded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS refunded_at,
 			COALESCE(to_char(r.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at`).
 		OrderDesc("r.created_at").
@@ -664,197 +666,105 @@ func (s *sCommerce) RefundList(ctx context.Context, req *model.CommerceRefundLis
 }
 
 type commerceRefundPlan struct {
-	Id                string
-	TenantId          string
-	OrderId           string
-	OrderNo           string
-	Currency          string
-	AmountCents       int64
-	OrderAmountCents  int64
-	Reason            string
-	Provider          string
-	ProviderTradeNo   string
-	AlreadySuccessful bool
+	Id, TenantId, OrderId, OrderNo, Currency, Reason, Provider, ProviderTradeNo, ProviderRefundNo, Status string
+	AmountCents, OrderAmountCents                                                                         int64
+	CreatedAt                                                                                             time.Time
+}
+
+func (p commerceRefundPlan) providerRequest() paymentProviderRefundRequest {
+	return paymentProviderRefundRequest{RefundNo: p.Id, OrderNo: p.OrderNo, ProviderTradeNo: p.ProviderTradeNo, AmountCents: p.AmountCents, OrderAmountCents: p.OrderAmountCents, Currency: p.Currency, Reason: p.Reason}
 }
 
 func (s *sCommerce) RefundCreate(ctx context.Context, req *model.CommerceRefundCreateInput) (*model.CommerceRefundCreateOutput, error) {
 	if err := validateRefundRequestID(req.RequestId); err != nil {
 		return nil, err
 	}
+	if gdb.TXFromCtx(ctx, g.DB().GetGroup()) != nil {
+		return nil, gerror.New("退款必须在业务短事务边界之外执行")
+	}
 	plan, err := prepareCommerceRefund(ctx, req)
 	if err != nil {
 		return nil, err
 	}
-	if !plan.AlreadySuccessful && isOfficialPaymentProvider(plan.Provider) {
+	if plan.Status != commerceRefundPending {
+		return &model.CommerceRefundCreateOutput{Id: plan.Id, Status: plan.Status}, nil
+	}
+	result := successfulRefundResult(plan.providerRequest())
+	if isOfficialPaymentProvider(plan.Provider) {
 		providerCfg, err := paymentProviderConfigFromCtx(ctx, plan.Provider)
 		if err != nil {
-			g.Log().Errorf(ctx, "加载退款渠道配置失败 provider=%s refund_id=%s error=%s", plan.Provider, plan.Id, safelog.DiagnosticError(err))
 			return nil, err
 		}
 		if !providerCfg.Enabled {
 			return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "支付渠道未启用")
 		}
-		if err := refundPaymentProvider(ctx, providerCfg, paymentProviderRefundRequest{
-			AmountCents:      plan.AmountCents,
-			OrderAmountCents: plan.OrderAmountCents,
-			OrderNo:          plan.OrderNo,
-			ProviderTradeNo:  plan.ProviderTradeNo,
-			RefundNo:         plan.Id,
-			Reason:           plan.Reason,
-			Currency:         plan.Currency,
-		}); err != nil {
+		result, err = refundPaymentProvider(ctx, providerCfg, plan.providerRequest())
+		if err != nil {
 			g.Log().Errorf(ctx, "调用支付渠道退款失败 provider=%s refund_id=%s error=%s", plan.Provider, plan.Id, safelog.DiagnosticError(err))
-			// pending 记录和稳定 RefundNo 会保留；重试会用同一退款号调用渠道，
-			// 避免“渠道成功但本地未知”时生成第二笔退款。
+			// The committed intent and original refund number survive an unknown
+			// remote outcome. Never generate a second refund when retrying.
 			return nil, err
 		}
 	}
-	if !plan.AlreadySuccessful {
-		if err := finalizeCommerceRefund(ctx, plan.TenantId, plan.Id); err != nil {
-			return nil, err
-		}
+	status, err := applyCommerceRefundResult(ctx, plan, result)
+	if err != nil {
+		return nil, err
 	}
 	_ = Audit().RecordPlatform(ctx, "commerce_refund", "create", plan.Id, nil, req)
-	return &model.CommerceRefundCreateOutput{Id: plan.Id, Status: "success"}, nil
+	return &model.CommerceRefundCreateOutput{Id: plan.Id, Status: status}, nil
 }
 
 func prepareCommerceRefund(ctx context.Context, req *model.CommerceRefundCreateInput) (commerceRefundPlan, error) {
-	plan := commerceRefundPlan{
-		Id:          strings.TrimSpace(req.RequestId),
-		OrderId:     strings.TrimSpace(req.OrderId),
-		AmountCents: req.AmountCents,
-		Reason:      strings.TrimSpace(req.Reason),
-	}
+	plan := commerceRefundPlan{Id: strings.TrimSpace(req.RequestId), OrderId: strings.TrimSpace(req.OrderId), AmountCents: req.AmountCents, Reason: strings.TrimSpace(req.Reason), Status: commerceRefundPending}
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		var order struct {
-			Id          string `json:"id"`
-			OrderNo     string `json:"order_no"`
-			TenantId    string `json:"tenant_id"`
-			Currency    string `json:"currency"`
-			AmountCents int64  `json:"amount_cents"`
-			Status      int    `json:"status"`
+			Id, OrderNo, TenantId, Currency string
+			AmountCents                     int64
+			Status                          int
 		}
-		if err := tx.Ctx(ctx).Raw(`
-			SELECT id, order_no, tenant_id, currency, amount_cents, status
-			  FROM public.tenant_order
-			 WHERE id = $1 AND deleted_at IS NULL
-			 FOR UPDATE
-		`, plan.OrderId).Scan(&order); err != nil && !isNoRowsError(err) {
+		if err := dbmodel.PublicTX(ctx, tx, dao.TenantOrder).Where("id", plan.OrderId).Fields("id,order_no,tenant_id,currency,amount_cents,status").LockUpdate().Scan(&order); err != nil && !isNoRowsError(err) {
 			return err
 		}
 		if order.Id == "" || order.Status != commerceOrderStatusPaid {
 			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "只能退款已支付订单")
 		}
-
-		var existing struct {
-			Id          string `json:"id"`
-			OrderId     string `json:"order_id"`
-			AmountCents int64  `json:"amount_cents"`
-			Status      string `json:"status"`
-			Reason      string `json:"reason"`
-		}
-		if err := tx.Ctx(ctx).Raw(`
-				SELECT id, order_id, amount_cents, status, reason
-				  FROM public.tenant_refund
-				 WHERE id = $1 AND tenant_id = $2
-				 FOR UPDATE
-			`, plan.Id, order.TenantId).Scan(&existing); err != nil && !isNoRowsError(err) {
+		plan.TenantId, plan.OrderNo, plan.Currency, plan.OrderAmountCents = order.TenantId, order.OrderNo, order.Currency, order.AmountCents
+		var existing entity.TenantRefund
+		if err := dbmodel.PublicTX(ctx, tx, dao.TenantRefund).Where(do.TenantRefund{Id: plan.Id, TenantId: order.TenantId}).Fields("id,order_id,amount_cents,status,reason,provider,provider_trade_no,provider_refund_no,created_at").LockUpdate().Scan(&existing); err != nil && !isNoRowsError(err) {
 			return err
 		}
 		if existing.Id != "" {
 			if existing.OrderId != plan.OrderId || existing.AmountCents != plan.AmountCents || strings.TrimSpace(existing.Reason) != plan.Reason {
 				return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "退款请求号已被其他请求使用")
 			}
-			if existing.Status == "success" {
-				plan.AlreadySuccessful = true
-				return nil
+			plan.Status, plan.Provider, plan.ProviderTradeNo, plan.ProviderRefundNo = existing.Status, existing.Provider, existing.ProviderTradeNo, existing.ProviderRefundNo
+			if existing.CreatedAt != nil {
+				plan.CreatedAt = existing.CreatedAt.Time
 			}
+			return nil
 		}
-
-		reserved, err := tx.Ctx(ctx).Raw(`
-				SELECT COALESCE(SUM(amount_cents), 0)
-				  FROM public.tenant_refund
-				 WHERE tenant_id = $1
-				   AND order_id = $2
-				   AND id <> $3
-				   AND status IN ('pending', 'success')
-			`, order.TenantId, order.Id, plan.Id).Value()
+		reserved, err := dbmodel.PublicTX(ctx, tx, dao.TenantRefund).Where(do.TenantRefund{TenantId: order.TenantId, OrderId: order.Id}).WhereIn("status", []string{commerceRefundPending, commerceRefundProcessing, commerceRefundSuccess, commerceRefundAbnormal}).Fields("COALESCE(SUM(amount_cents),0)").Value()
 		if err != nil {
 			return err
 		}
 		if err := validateRefundAmountCents(plan.AmountCents, order.AmountCents, reserved.Int64()); err != nil {
 			return err
 		}
-
-		var payment struct {
-			Provider        string `json:"provider"`
-			ProviderTradeNo string `json:"provider_trade_no"`
-		}
-		if err := tx.Ctx(ctx).Raw(`
-				SELECT provider, provider_trade_no
-				  FROM public.tenant_payment
-				 WHERE tenant_id = $1 AND order_id = $2 AND status = 'success'
-				 ORDER BY paid_at DESC NULLS LAST, created_at DESC
-				 LIMIT 1
-			`, order.TenantId, order.Id).Scan(&payment); err != nil && !isNoRowsError(err) {
+		var payment struct{ Provider, ProviderTradeNo string }
+		if err := dbmodel.PublicTX(ctx, tx, dao.TenantPayment).Where(do.TenantPayment{TenantId: order.TenantId, OrderId: order.Id, Status: "success"}).Fields("provider,provider_trade_no").Order("paid_at DESC NULLS LAST, created_at DESC").Limit(1).Scan(&payment); err != nil && !isNoRowsError(err) {
 			return err
 		}
 		if strings.TrimSpace(payment.Provider) == "" {
 			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "订单缺少成功支付记录，无法发起退款")
 		}
-		if existing.Id == "" {
-			now := time.Now().UTC()
-			if _, err := tx.ExecContext(ctx, `
-				INSERT INTO public.tenant_refund
-					(id, tenant_id, order_id, amount_cents, status, reason, refunded_at, created_by, created_at)
-				VALUES ($1, $2, $3, $4, 'pending', $5, NULL, $6, $7)
-			`, plan.Id, order.TenantId, order.Id, plan.AmountCents, plan.Reason, ctxUserId(ctx), now); err != nil {
-				return err
-			}
-		} else {
-			refundUpdateResult, err := tx.ExecContext(ctx, `
-				UPDATE public.tenant_refund
-				   SET status = 'pending', refunded_at = NULL
-				 WHERE id = $1 AND tenant_id = $2
-			`, plan.Id, order.TenantId)
-			if err != nil {
-				return err
-			}
-			if err = requireSingleCommerceRow(refundUpdateResult, "退款状态已变化，请重新查询"); err != nil {
-				return err
-			}
+		plan.Provider, plan.ProviderTradeNo, plan.CreatedAt = payment.Provider, payment.ProviderTradeNo, time.Now().UTC()
+		insertResult, err := dbmodel.PublicTX(ctx, tx, dao.TenantRefund).Data(do.TenantRefund{Id: plan.Id, TenantId: plan.TenantId, OrderId: plan.OrderId, AmountCents: plan.AmountCents, Status: plan.Status, Reason: plan.Reason, Provider: plan.Provider, ProviderTradeNo: plan.ProviderTradeNo, CreatedBy: ctxUserId(ctx), NextQueryAt: gtime.New(plan.CreatedAt.Add(time.Minute))}).Insert()
+		if err != nil {
+			return err
 		}
-
-		plan.TenantId = order.TenantId
-		plan.OrderNo = order.OrderNo
-		plan.Currency = order.Currency
-		plan.OrderAmountCents = order.AmountCents
-		plan.Provider = payment.Provider
-		plan.ProviderTradeNo = payment.ProviderTradeNo
-		return nil
+		return requireSingleCommerceRow(insertResult, "退款申请写入失败")
 	})
 	return plan, err
-}
-
-func finalizeCommerceRefund(ctx context.Context, tenantId, refundId string) error {
-	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		result, err := tx.ExecContext(ctx, `
-			UPDATE public.tenant_refund
-			   SET status = 'success', refunded_at = $2
-			 WHERE id = $1 AND tenant_id = $3 AND status = 'pending'
-		`, refundId, time.Now().UTC(), tenantId)
-		if err != nil {
-			return err
-		}
-		rows, err := result.RowsAffected()
-		if err != nil {
-			return err
-		}
-		if rows != 1 {
-			return gerror.New("退款状态已变化，请对账确认")
-		}
-		return nil
-	})
 }
 
 func (s *sCommerce) PaymentReconcile(ctx context.Context, req *model.CommercePaymentReconcileInput) (*model.CommercePaymentReconcileOutput, error) {
@@ -930,6 +840,13 @@ func (s *sCommerce) PaymentReconcile(ctx context.Context, req *model.CommercePay
 			OrderId: row.OrderId, Provider: row.Provider, ProviderTradeNo: row.ProviderTrade,
 			Status: status, DiffCents: diffCents,
 		}).Insert()
+		if err != nil {
+			return nil, err
+		}
+	}
+	if req.Provider == "" || normalizePaymentProviderCode(req.Provider) == "wechat_pay" {
+		var err error
+		result.RefundChecked, result.RefundErrors, err = reconcileCommerceRefunds(ctx, 5)
 		if err != nil {
 			return nil, err
 		}

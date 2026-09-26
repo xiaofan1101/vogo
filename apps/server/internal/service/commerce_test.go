@@ -278,9 +278,9 @@ func TestCommerceStateTransitionsScopeWritesAndCheckAffectedRows(t *testing.T) {
 			name: "refund preparation",
 			body: serviceFunctionBody(t, string(source), "prepareCommerceRefund"),
 			expected: []string{
-				"WHERE id = $1 AND tenant_id = $2",
-				"WHERE tenant_id = $1",
-				"requireSingleCommerceRow(refundUpdateResult",
+				"Where(do.TenantRefund{Id: plan.Id, TenantId: order.TenantId})",
+				"Where(do.TenantRefund{TenantId: order.TenantId, OrderId: order.Id})",
+				"requireSingleCommerceRow(insertResult",
 			},
 		},
 		{

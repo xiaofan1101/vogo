@@ -21,23 +21,27 @@ type TenantBackupListRes struct {
 
 // TenantBackupItem 租户备份列表项
 type TenantBackupItem struct {
-	Id        string `json:"id"`
-	TenantId  string `json:"tenantId"`
-	Type      string `json:"type"`
-	Status    string `json:"status"`
-	Driver    string `json:"driver"`
-	Path      string `json:"path"`
-	Url       string `json:"url"`
-	Size      int64  `json:"size"`
-	Error     string `json:"error"`
-	Remark    string `json:"remark"`
-	CreatedBy int64  `json:"createdBy,string"`
-	CreatedAt string `json:"createdAt"`
+	Id            string `json:"id"`
+	TenantId      string `json:"tenantId"`
+	Type          string `json:"type"`
+	Status        string `json:"status"`
+	Driver        string `json:"driver"`
+	Path          string `json:"path"`
+	Url           string `json:"url"`
+	Size          int64  `json:"size"`
+	Error         string `json:"error"`
+	Remark        string `json:"remark"`
+	CreatedBy     int64  `json:"createdBy,string"`
+	CreatedAt     string `json:"createdAt"`
+	Attempts      int    `json:"attempts"`
+	StartedAt     string `json:"startedAt"`
+	FinishedAt    string `json:"finishedAt"`
+	NextAttemptAt string `json:"nextAttemptAt"`
 }
 
 // TenantBackupExportReq 导出租户备份请求
 type TenantBackupExportReq struct {
-	g.Meta   `path:"/export" method:"post" tags:"租户备份" summary:"导出租户备份"`
+	g.Meta   `path:"/export" method:"post" tags:"租户备份" summary:"导出租户备份" transaction:"service"`
 	TenantId string `json:"tenantId" v:"required#租户ID不能为空"`
 	Remark   string `json:"remark"`
 }
@@ -52,7 +56,7 @@ type TenantBackupExportRes struct {
 
 // TenantBackupRestoreReq 恢复租户备份请求
 type TenantBackupRestoreReq struct {
-	g.Meta   `path:"/restore" method:"post" tags:"租户备份" summary:"恢复租户备份"`
+	g.Meta   `path:"/restore" method:"post" tags:"租户备份" summary:"恢复租户备份" transaction:"service"`
 	Id       string `json:"id" v:"required#备份ID不能为空"`
 	TenantId string `json:"tenantId"`
 	Name     string `json:"name"`
@@ -65,7 +69,7 @@ type TenantBackupRestoreRes struct {
 
 // TenantBackupDownloadReq 下载租户备份请求
 type TenantBackupDownloadReq struct {
-	g.Meta `path:"/download" method:"get" tags:"租户备份" summary:"下载租户备份文件"`
+	g.Meta `path:"/download" method:"get" tags:"租户备份" summary:"下载租户备份文件" transaction:"service"`
 	Id     string `json:"id" v:"required#备份ID不能为空"`
 }
 

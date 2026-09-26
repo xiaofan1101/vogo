@@ -29,11 +29,26 @@ const detail = ref<CronApi.LogItem>();
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const searchForm = reactive({ status: undefined as number | undefined });
 
+const executionStatuses = computed(() => [
+  { value: 0, label: $t('system.texts.running'), color: 'blue' },
+  { value: 1, label: $t('system.texts.succeeded'), color: 'green' },
+  { value: 2, label: $t('system.texts.failed'), color: 'red' },
+  { value: 3, label: $t('system.texts.cronQueued'), color: 'blue' },
+  { value: 4, label: $t('system.texts.cronCancelled'), color: 'default' },
+  { value: 5, label: $t('system.texts.cronUnknown'), color: 'orange' },
+]);
+function executionStatus(status: number) {
+  return (
+    executionStatuses.value.find((item) => item.value === status) ?? executionStatuses.value[5]!
+  );
+}
+
 const columns = computed(() => [
   { dataIndex: 'error', title: $t('system.texts.errorMessage'), ellipsis: true, width: 320 },
   { dataIndex: 'duration', title: $t('system.texts.durationMs'), width: 110 },
   { dataIndex: 'startedAt', title: $t('system.texts.startTime'), width: 180 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 90 },
+  { dataIndex: 'createdAt', title: $t('system.texts.cronQueuedAt'), width: 180 },
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 140 },
 ]);
 
@@ -46,11 +61,10 @@ async function loadData() {
   loading.value = true;
   try {
     const data = await getCronLogApi({
-      invokeTarget: props.task.invokeTarget,
+      taskId: props.task.id,
       page: pagination.current,
       pageSize: pagination.pageSize,
       status: searchForm.status,
-      taskName: props.task.name,
     });
     dataSource.value = data.items;
     pagination.total = data.total;
@@ -130,9 +144,13 @@ watch(
             :placeholder="$t('system.texts.status')"
             style="width: 130px"
           >
-            <a-select-option :value="0">{{ $t('system.texts.running') }}</a-select-option>
-            <a-select-option :value="1">{{ $t('system.texts.succeeded') }}</a-select-option>
-            <a-select-option :value="2">{{ $t('system.texts.failed') }}</a-select-option>
+            <a-select-option
+              v-for="item in executionStatuses"
+              :key="item.value"
+              :value="item.value"
+            >
+              {{ item.label }}
+            </a-select-option>
           </a-select>
           <a-button type="primary" @click="handleSearch">
             {{ $t('system.texts.search2') }}
@@ -171,14 +189,8 @@ watch(
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.dataIndex === 'status'">
-          <a-tag :color="record.status === 1 ? 'green' : record.status === 2 ? 'red' : 'blue'">
-            {{
-              record.status === 1
-                ? $t('system.texts.succeeded')
-                : record.status === 2
-                  ? $t('system.texts.failed')
-                  : $t('system.texts.running')
-            }}
+          <a-tag :color="executionStatus(record.status).color">
+            {{ executionStatus(record.status).label }}
           </a-tag>
         </template>
         <template v-else-if="column.key === 'action'">
@@ -204,6 +216,13 @@ watch(
       :title="$t('system.texts.scheduledTaskLogDetails')"
       width="680px"
     >
+      <a-alert
+        v-if="detail?.status === 5"
+        class="mb-4"
+        show-icon
+        type="warning"
+        :message="$t('system.texts.cronUnknownHint')"
+      />
       <a-descriptions v-if="detail" :column="1" bordered size="small">
         <a-descriptions-item :label="$t('system.texts.taskName')">
           {{ detail.taskName }}
@@ -212,19 +231,13 @@ watch(
           {{ detail.invokeTarget }}
         </a-descriptions-item>
         <a-descriptions-item :label="$t('system.texts.status')">
-          {{
-            detail.status === 1
-              ? $t('system.texts.succeeded')
-              : detail.status === 2
-                ? $t('system.texts.failed')
-                : $t('system.texts.running')
-          }}
+          {{ executionStatus(detail.status).label }}
         </a-descriptions-item>
         <a-descriptions-item :label="$t('system.texts.duration')">
           {{ detail.duration }} ms
         </a-descriptions-item>
         <a-descriptions-item :label="$t('system.texts.startTime')">
-          {{ detail.startedAt }}
+          {{ detail.startedAt || '-' }}
         </a-descriptions-item>
         <a-descriptions-item :label="$t('system.texts.endTime')">
           {{ detail.finishedAt || '-' }}

@@ -15,7 +15,7 @@ func TestTenantRetentionDeleteSQLIsBoundedAndTenantScoped(t *testing.T) {
 	}{
 		{"sys_log", "created_at"},
 		{"sys_login_log", "login_time"},
-		{"sys_cron_log", "started_at"},
+		{"sys_cron_log", "created_at"},
 		{"monitor_request_bucket", "bucket_at"},
 		{"tenant_member_login_log", "created_at"},
 		{"sms_send_log", "created_at"},

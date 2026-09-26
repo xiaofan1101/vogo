@@ -26,9 +26,20 @@
     "time": "Time",
     "unlimited": "Unlimited"
   },
-  "schema": { "isolated": "Isolated", "label": "Schema Mode", "shared": "Shared" },
-  "status": { "expired": "Expired", "grace": "Grace Period" },
-  "theme": { "auto": "Auto", "dark": "Dark", "light": "Light" },
+  "schema": {
+    "isolated": "Isolated",
+    "label": "Schema Mode",
+    "shared": "Shared"
+  },
+  "status": {
+    "expired": "Expired",
+    "grace": "Grace Period"
+  },
+  "theme": {
+    "auto": "Auto",
+    "dark": "Dark",
+    "light": "Light"
+  },
   "audit": {
     "action": "Action",
     "actor": "Operator",
@@ -42,6 +53,10 @@
     "title": "Platform Audit"
   },
   "backup": {
+    "attempts": "Attempts",
+    "finishedAt": "Finished at",
+    "nextAttemptAt": "Retry at",
+    "startedAt": "Started at",
     "createSuccess": "Backup task created",
     "download": "Download",
     "driver": "Storage",
@@ -59,7 +74,6 @@
     "restoreMode": "Restore Mode",
     "restoreOriginal": "Overwrite Original Tenant",
     "restoreTitle": "Restore Tenant Backup",
-    "restored": "Restored",
     "running": "Running",
     "selectTenant": "Select a tenant",
     "size": "Size",
@@ -131,11 +145,10 @@
     "payments": "Payments",
     "providerTransactionNo": "Channel Transaction No.",
     "reconcile": "Reconcile Payments",
-    "reconcileBatchComplete": "Batch complete: {checked} checked, {mismatch} mismatched. More records remain; run again to continue",
-    "reconcileComplete": "Reconciliation complete: {checked} checked, {mismatch} mismatched",
+    "reconcileBatchComplete": "Batch complete: {checked} payments checked, {mismatch} mismatched; {refundChecked} refunds queried, {refundErrors} failed. Continue to the next batch.",
+    "reconcileComplete": "Reconciliation complete: {checked} payments checked, {mismatch} mismatched; {refundChecked} refunds queried, {refundErrors} failed",
     "refundAmount": "Refund Amount",
     "refundAmountCents": "Refund Amount (cents)",
-    "refundCreated": "Refund created",
     "refundReason": "Refund Reason",
     "refundedAt": "Refunded At",
     "refunds": "Refunds",
@@ -160,7 +173,23 @@
     "validateRefundAmount": "Enter a refund amount",
     "view": "View",
     "void": "Void",
-    "yes": "Yes"
+    "yes": "Yes",
+    "refundStatus": {
+      "pending": "Unconfirmed",
+      "processing": "Processing",
+      "success": "Succeeded",
+      "closed": "Closed",
+      "abnormal": "Needs attention"
+    },
+    "refundResult": {
+      "pending": "Refund outcome is unconfirmed. Automatic queries continue; retries reuse the original refund number.",
+      "processing": "The provider accepted the refund and is still processing it. Status updates automatically.",
+      "success": "The provider confirmed the refund succeeded.",
+      "closed": "The provider closed this refund. Its original refund number cannot be submitted again.",
+      "abnormal": "Resolve this refund in the WeChat merchant portal. Automatic status queries continue."
+    },
+    "refundSucceeded": "Refund succeeded",
+    "refundQueryFailed": "The latest provider result is unavailable. Automatic retries continue; check the payment channel configuration."
   },
   "detail": {
     "contact": "Contact",

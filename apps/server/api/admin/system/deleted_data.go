@@ -3,7 +3,7 @@ package system
 import "github.com/gogf/gf/v2/frame/g"
 
 type DeletedDataListReq struct {
-	g.Meta         `path:"/list" method:"get" tags:"已删除数据" summary:"查询指定业务的已删除数据"`
+	g.Meta         `path:"/list" method:"get" tags:"已删除数据" summary:"查询指定业务的已删除数据" transaction:"service"`
 	Resource       string `json:"resource" v:"required"`
 	TargetTenantId string `json:"targetTenantId" v:"max-length:32" dc:"仅平台运行环境页可指定目标租户"`
 	Keyword        string `json:"keyword" v:"max-length:200"`
@@ -26,7 +26,7 @@ type DeletedDataListRes struct {
 }
 
 type DeletedDataPreviewReq struct {
-	g.Meta         `path:"/preview" method:"post" tags:"已删除数据" summary:"校验恢复或永久删除及关联影响"`
+	g.Meta         `path:"/preview" method:"post" tags:"已删除数据" summary:"校验恢复或永久删除及关联影响" transaction:"service"`
 	Resource       string   `json:"resource" v:"required"`
 	TargetTenantId string   `json:"targetTenantId" v:"max-length:32" dc:"仅平台运行环境页可指定目标租户"`
 	Ids            []string `json:"ids" v:"required|max-length:100"`
@@ -40,7 +40,7 @@ type DeletedDataPreviewRes struct {
 }
 
 type DeletedDataRestoreReq struct {
-	g.Meta         `path:"/restore" method:"post" tags:"已删除数据" summary:"恢复已删除数据及同批次关联"`
+	g.Meta         `path:"/restore" method:"post" tags:"已删除数据" summary:"恢复已删除数据及同批次关联" transaction:"service"`
 	Resource       string   `json:"resource" v:"required"`
 	TargetTenantId string   `json:"targetTenantId" v:"max-length:32" dc:"仅平台运行环境页可指定目标租户"`
 	Ids            []string `json:"ids" v:"required|max-length:100"`
@@ -49,7 +49,7 @@ type DeletedDataRestoreReq struct {
 type DeletedDataRestoreRes struct{}
 
 type DeletedDataPurgeReq struct {
-	g.Meta         `path:"/purge" method:"post" tags:"已删除数据" summary:"永久删除已删除数据及允许清理的关联"`
+	g.Meta         `path:"/purge" method:"post" tags:"已删除数据" summary:"永久删除已删除数据及允许清理的关联" transaction:"service"`
 	Resource       string   `json:"resource" v:"required"`
 	TargetTenantId string   `json:"targetTenantId" v:"max-length:32" dc:"仅平台运行环境页可指定目标租户"`
 	Ids            []string `json:"ids" v:"required|max-length:100"`

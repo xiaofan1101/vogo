@@ -243,18 +243,22 @@ type TenantBackupListOutput struct {
 }
 
 type TenantBackupItem struct {
-	Id        string `json:"id"`
-	TenantId  string `json:"tenant_id"`
-	Type      string `json:"type"`
-	Status    string `json:"status"`
-	Driver    string `json:"driver"`
-	Path      string `json:"path"`
-	Url       string `json:"url"`
-	Size      int64  `json:"size"`
-	Error     string `json:"error"`
-	Remark    string `json:"remark"`
-	CreatedBy int64  `json:"created_by"`
-	CreatedAt string `json:"created_at"`
+	Id            string `json:"id"`
+	TenantId      string `json:"tenant_id"`
+	Type          string `json:"type"`
+	Status        string `json:"status"`
+	Driver        string `json:"driver"`
+	Path          string `json:"path"`
+	Url           string `json:"url"`
+	Size          int64  `json:"size"`
+	Error         string `json:"error"`
+	Remark        string `json:"remark"`
+	CreatedBy     int64  `json:"created_by"`
+	CreatedAt     string `json:"created_at"`
+	Attempts      int    `json:"attempts"`
+	StartedAt     string `json:"started_at"`
+	FinishedAt    string `json:"finished_at"`
+	NextAttemptAt string `json:"next_attempt_at"`
 }
 
 type TenantBackupExportInput struct {

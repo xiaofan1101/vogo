@@ -649,6 +649,7 @@ type SlowRequestItem struct {
 }
 
 type CronLogListInput struct {
+	TaskId       int64
 	Page         int
 	PageSize     int
 	Status       int
@@ -657,6 +658,9 @@ type CronLogListInput struct {
 }
 
 type CronLogItem struct {
+	TaskId       int64
+	TriggerKind  string
+	CreatedAt    string
 	Id           int64
 	TenantId     string
 	TaskName     string

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -30,7 +32,7 @@ import (
 	"vogo/utility"
 )
 
-type sTenantBackup struct{}
+type sTenantBackup struct{ start sync.Once }
 
 type tenantBackupSnapshot struct {
 	TenantId     string                     `json:"tenantId"`
@@ -79,6 +81,10 @@ type tenantBackupExportJob struct {
 	id       string
 	tenantId string
 	path     string
+	driver   string
+	kind     string
+	attempt  int
+	lease    string
 }
 
 var tenantBackupService = &sTenantBackup{}
@@ -418,7 +424,10 @@ func (s *sTenantBackup) List(ctx context.Context, req *model.TenantBackupListInp
 
 	var items []model.TenantBackupItem
 	if err = buildModel().
-		Fields(`id, tenant_id, type, status, driver, path, url, size, error, remark, created_by,
+		Fields(`id, tenant_id, type, status, driver, path, url, size, error, remark, created_by, attempts,
+		        COALESCE(to_char(started_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS started_at,
+		        COALESCE(to_char(finished_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS finished_at,
+		        CASE WHEN status='queued' THEN COALESCE(to_char(next_attempt_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') ELSE '' END AS next_attempt_at,
 		        COALESCE(to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at`).
 		Order("created_at DESC").
 		Limit(offset, req.PageSize).
@@ -432,6 +441,9 @@ func (s *sTenantBackup) List(ctx context.Context, req *model.TenantBackupListInp
 }
 
 func (s *sTenantBackup) Export(ctx context.Context, req *model.TenantBackupExportInput) (*model.TenantBackupExportOutput, error) {
+	if err := ensureBackupOutsideTransaction(ctx); err != nil {
+		return nil, err
+	}
 	if err := ensureBackupFieldAccess(ctx, false); err != nil {
 		return nil, err
 	}
@@ -442,15 +454,21 @@ func (s *sTenantBackup) Export(ctx context.Context, req *model.TenantBackupExpor
 		return nil, err
 	}
 
-	go s.runExportJob(context.Background(), job)
 	_ = Audit().RecordPlatform(ctx, "tenant_backup", "export", req.TenantId, nil, map[string]interface{}{"backupId": job.id, "path": job.path})
 	return &model.TenantBackupExportOutput{Id: job.id, Path: job.path, Size: 0, Status: "queued"}, nil
 }
 
 func (s *sTenantBackup) ExportArchive(ctx context.Context, tenantId, remark string) (*model.TenantBackupExportOutput, error) {
+	if err := ensureBackupOutsideTransaction(ctx); err != nil {
+		return nil, err
+	}
 	job, err := s.createExportJob(ctx, tenantBackupExportOptions{
 		tenantId: tenantId, remark: remark, backupType: "archive", createdBy: ctxUserId(ctx),
 	})
+	if err != nil {
+		return nil, err
+	}
+	job, err = s.claimExportJob(ctx, job.id, job.tenantId)
 	if err != nil {
 		return nil, err
 	}
@@ -473,55 +491,18 @@ func (s *sTenantBackup) createExportJob(ctx context.Context, options tenantBacku
 	if err != nil {
 		return tenantBackupExportJob{}, err
 	}
-	job := tenantBackupExportJob{id: backupId, tenantId: options.tenantId, path: path}
-	if _, err = dao.TenantBackupRecord.Ctx(ctx).Data(do.TenantBackupRecord{
-		Id: job.id, TenantId: job.tenantId, Type: options.backupType, Status: "queued",
-		Driver: tenantBackupStorageDriver(ctx), Path: job.path, Remark: options.remark, CreatedBy: options.createdBy,
-	}).Insert(); err != nil {
+	job := tenantBackupExportJob{id: backupId, tenantId: options.tenantId, path: path, driver: tenantBackupStorageDriver(ctx), kind: options.backupType}
+	err = g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
+		_, err := dbmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).Data(do.TenantBackupRecord{
+			Id: job.id, TenantId: job.tenantId, Type: options.backupType, Status: "queued",
+			Driver: job.driver, Path: job.path, Remark: options.remark, CreatedBy: options.createdBy,
+		}).Insert()
+		return err
+	})
+	if err != nil {
 		return tenantBackupExportJob{}, err
 	}
 	return job, nil
-}
-
-func (s *sTenantBackup) runExportJob(ctx context.Context, job tenantBackupExportJob) {
-	_, _ = s.executeExportJob(ctx, job)
-}
-
-func (s *sTenantBackup) executeExportJob(ctx context.Context, job tenantBackupExportJob) (int64, error) {
-	if _, err := dao.TenantBackupRecord.Ctx(ctx).
-		Where(do.TenantBackupRecord{Id: job.id}).
-		Data(do.TenantBackupRecord{Status: "running"}).
-		Update(); err != nil {
-		return 0, err
-	}
-
-	size, exportErr := s.exportToPath(ctx, job.tenantId, job.path, time.Now().UTC())
-	storage := tenantBackupStorageResult{Driver: tenantBackupStorageDriver(ctx), ObjectKey: job.path}
-	if exportErr == nil {
-		storage, exportErr = syncTenantBackupObject(ctx, job.tenantId, job.path)
-	}
-
-	status := "success"
-	errText := ""
-	if exportErr != nil {
-		status = "failed"
-		errText = exportErr.Error()
-	}
-	_, updateErr := dao.TenantBackupRecord.Ctx(ctx).
-		Where(do.TenantBackupRecord{Id: job.id}).
-		Data(do.TenantBackupRecord{
-			Status:    status,
-			Driver:    storage.Driver,
-			ObjectKey: storage.ObjectKey,
-			Url:       storage.Url,
-			Size:      size,
-			Error:     errText,
-		}).
-		Update()
-	if updateErr != nil {
-		return size, updateErr
-	}
-	return size, exportErr
 }
 
 func (s *sTenantBackup) Restore(ctx context.Context, req *model.TenantBackupRestoreInput) (*model.TenantBackupRestoreOutput, error) {
@@ -594,9 +575,39 @@ func loadTenantBackupRecordInShortTransaction(ctx context.Context, id string) (r
 }
 
 func (s *sTenantBackup) exportToPath(ctx context.Context, tenantId, path string, now time.Time) (int64, error) {
-	if err := gfile.Mkdir(filepath.Dir(path)); err != nil {
+	var snapshot tenantBackupSnapshot
+	// A single database snapshot and explicit tenant RLS context are required even
+	// when a background worker has no authenticated HTTP request context.
+	err := g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew, Isolation: sql.LevelRepeatableRead, ReadOnly: true}, func(ctx context.Context, tx gdb.TX) error {
+		var scope tenantScope
+		if err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Fields("id,schema_mode,schema_name").
+			Where(do.Tenant{Id: tenantId}).WhereNull("deleted_at").Scan(&scope); err != nil && !isNoRowsError(err) {
+			return err
+		}
+		if scope.Id == "" {
+			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "租户不存在")
+		}
+		schema, err := resolveTenantDataSchema(scope.SchemaMode, scope.SchemaName)
+		if err != nil {
+			return err
+		}
+		if err := setTenantScopeTx(ctx, tx, tenantId, schema); err != nil {
+			return err
+		}
+		snapshot, err = collectTenantBackupSnapshot(tx, tenantId, schema, now)
+		return err
+	})
+	if err != nil {
 		return 0, err
 	}
+	raw, err := json.MarshalIndent(snapshot, "", "  ")
+	if err != nil {
+		return 0, err
+	}
+	return writeTenantBackupFile(ctx, path, raw)
+}
+
+func collectTenantBackupSnapshot(tx gdb.TX, tenantId, schema string, now time.Time) (tenantBackupSnapshot, error) {
 	snapshot := tenantBackupSnapshot{
 		TenantId:     tenantId,
 		CreatedAt:    now.Format(time.RFC3339),
@@ -604,60 +615,48 @@ func (s *sTenantBackup) exportToPath(ctx context.Context, tenantId, path string,
 		TenantTables: map[string]json.RawMessage{},
 	}
 
-	tenantJSON, err := queryJSON(ctx, `
+	tenantJSON, err := queryJSON(tx, `
 		SELECT COALESCE(row_to_json(t), '{}'::json)::text
 		  FROM (SELECT * FROM public.tenant WHERE id = $1) t
 	`, tenantId)
 	if err != nil {
-		return 0, err
+		return snapshot, err
 	}
 	if tenantJSON == "{}" {
-		return 0, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "租户不存在")
+		return snapshot, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "租户不存在")
 	}
 	snapshot.PublicTables["tenant"] = json.RawMessage(tenantJSON)
 
 	for _, table := range tenantBackupPublicArrayTables {
-		data, err := queryJSON(ctx, fmt.Sprintf(`
+		data, err := queryJSON(tx, fmt.Sprintf(`
 			SELECT COALESCE(json_agg(row_to_json(t)), '[]'::json)::text
 			  FROM (SELECT * FROM public.%s WHERE tenant_id = $1) t
 		`, table), tenantId)
 		if err != nil {
-			return 0, err
+			return snapshot, err
 		}
 		snapshot.PublicTables[table] = json.RawMessage(data)
 	}
 
 	for _, table := range tenantScopedTableNames() {
-		qualified, err := Tenant().QualifiedTable(ctx, tenantId, table)
+		qualified, err := tenantQualifiedTable(schema, table)
 		if err != nil {
-			return 0, err
+			return snapshot, err
 		}
-		data, err := queryJSON(ctx, fmt.Sprintf(`
+		data, err := queryJSON(tx, fmt.Sprintf(`
 			SELECT COALESCE(json_agg(row_to_json(t)), '[]'::json)::text
 			  FROM (SELECT * FROM %s WHERE tenant_id = $1) t
 		`, qualified), tenantId)
 		if err != nil {
-			return 0, err
+			return snapshot, err
 		}
 		snapshot.TenantTables[table] = json.RawMessage(data)
 	}
 
-	raw, err := json.MarshalIndent(snapshot, "", "  ")
-	if err != nil {
-		return 0, err
-	}
-	if err = os.WriteFile(path, raw, 0o600); err != nil {
-		return 0, err
-	}
-	info, err := os.Stat(path)
-	if err != nil {
-		return 0, err
-	}
-	return info.Size(), nil
+	return snapshot, nil
 }
 
-func syncTenantBackupObject(ctx context.Context, tenantId, localPath string) (tenantBackupStorageResult, error) {
-	driver := tenantBackupStorageDriver(ctx)
+func syncTenantBackupObject(ctx context.Context, tenantId, localPath, driver string) (tenantBackupStorageResult, error) {
 	if driver == "" || driver == "local" {
 		return tenantBackupStorageResult{Driver: "local", ObjectKey: localPath}, nil
 	}
@@ -1746,8 +1745,8 @@ func restoreUniqueText(value, suffix string, maxLen int) string {
 	return string(valueRunes[:keep]) + suffix
 }
 
-func queryJSON(ctx context.Context, sql string, args ...interface{}) (string, error) {
-	val, err := g.DB().Ctx(ctx).Raw(sql, args...).Value()
+func queryJSON(tx gdb.TX, sql string, args ...interface{}) (string, error) {
+	val, err := tx.GetValue(sql, args...)
 	if err != nil {
 		return "", err
 	}

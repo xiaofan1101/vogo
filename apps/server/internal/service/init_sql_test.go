@@ -263,7 +263,7 @@ func TestInitSQLContainsCriticalBusinessChecksAndJoinIndexes(t *testing.T) {
 			"CONSTRAINT chk_tenant_payment_amount CHECK (amount_cents >= 0)",
 			"CONSTRAINT chk_tenant_payment_status CHECK (status IN ('success'))",
 			"CONSTRAINT chk_tenant_refund_amount CHECK (amount_cents > 0)",
-			"CONSTRAINT chk_tenant_refund_status CHECK (status IN ('pending', 'success'))",
+			"CONSTRAINT chk_tenant_refund_status CHECK (status IN ('pending', 'processing', 'success', 'closed', 'abnormal'))",
 			"CONSTRAINT chk_tenant_payment_reconcile_status CHECK (status IN ('matched', 'mismatch'))",
 			"CONSTRAINT chk_tenant_invoice_amount CHECK (amount_cents >= 0)",
 			"CONSTRAINT chk_tenant_invoice_status CHECK (status IN ('applied', 'issued', 'rejected', 'voided'))",
@@ -353,7 +353,7 @@ func TestInitSQLContainsMaintenanceQueryIndexes(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, fragment := range []string{
-		"CREATE INDEX idx_sys_cron_log_tenant_started ON shared.sys_cron_log USING btree (tenant_id, started_at);",
+		"CREATE INDEX idx_sys_cron_log_tenant_created ON shared.sys_cron_log USING btree (tenant_id, created_at);",
 		"CREATE INDEX idx_sys_log_tenant_created ON shared.sys_log USING btree (tenant_id, created_at);",
 		"CREATE INDEX idx_sys_log_tenant_user_created ON shared.sys_log USING btree (tenant_id, user_id, created_at DESC);",
 		"CREATE INDEX idx_sys_login_log_tenant_login_time ON shared.sys_login_log USING btree (tenant_id, login_time);",

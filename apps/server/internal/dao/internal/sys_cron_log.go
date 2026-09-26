@@ -21,30 +21,50 @@ type SysCronLogDao struct {
 
 // SysCronLogColumns defines and stores column names for the table sys_cron_log.
 type SysCronLogColumns struct {
-	Id           string //
-	TenantId     string //
-	TaskName     string //
-	InvokeTarget string //
-	Status       string //
-	Error        string //
-	Duration     string //
-	StartedAt    string //
-	FinishedAt   string //
-	RetryOf      string //
+	Id                string //
+	TenantId          string //
+	TaskName          string //
+	InvokeTarget      string //
+	Status            string // 执行状态: 0运行中/1成功/2失败/3排队中/4已取消/5结果未知
+	Error             string //
+	Duration          string //
+	StartedAt         string //
+	FinishedAt        string //
+	RetryOf           string // 重试来源日志的历史引用，允许来源按保留期清理
+	TaskId            string // 任务定义历史快照引用，允许任务删除后保留
+	DefinitionVersion string // 领取执行所依据的任务定义版本
+	TriggerKind       string // 触发方式: scheduled/manual/retry
+	RequestId         string // 租户范围内唯一触发标识，防止重复排队
+	ScheduledAt       string // 计划触发时刻，仅定时触发使用
+	CreatedAt         string //
+	LeaseOwner        string // 当前执行租约标识
+	LeaseUntil        string // 当前执行租约到期时间
+	TimeoutAt         string // 本次执行截止时间
+	CancelRequested   string // 等待执行者观察的取消请求
 }
 
 // sysCronLogColumns holds the columns for the table sys_cron_log.
 var sysCronLogColumns = SysCronLogColumns{
-	Id:           "id",
-	TenantId:     "tenant_id",
-	TaskName:     "task_name",
-	InvokeTarget: "invoke_target",
-	Status:       "status",
-	Error:        "error",
-	Duration:     "duration",
-	StartedAt:    "started_at",
-	FinishedAt:   "finished_at",
-	RetryOf:      "retry_of",
+	Id:                "id",
+	TenantId:          "tenant_id",
+	TaskName:          "task_name",
+	InvokeTarget:      "invoke_target",
+	Status:            "status",
+	Error:             "error",
+	Duration:          "duration",
+	StartedAt:         "started_at",
+	FinishedAt:        "finished_at",
+	RetryOf:           "retry_of",
+	TaskId:            "task_id",
+	DefinitionVersion: "definition_version",
+	TriggerKind:       "trigger_kind",
+	RequestId:         "request_id",
+	ScheduledAt:       "scheduled_at",
+	CreatedAt:         "created_at",
+	LeaseOwner:        "lease_owner",
+	LeaseUntil:        "lease_until",
+	TimeoutAt:         "timeout_at",
+	CancelRequested:   "cancel_requested",
 }
 
 // NewSysCronLogDao creates and returns a new DAO object for table data access.

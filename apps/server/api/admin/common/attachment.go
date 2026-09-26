@@ -23,7 +23,7 @@ type AttachmentListRes struct {
 
 // AttachmentSignUrlReq 附件临时访问地址请求
 type AttachmentSignUrlReq struct {
-	g.Meta `path:"/sign-url" method:"get" tags:"文件管理" summary:"获取附件临时访问地址"`
+	g.Meta `path:"/sign-url" method:"get" tags:"文件管理" summary:"获取附件临时访问地址" transaction:"service"`
 	Id     int64 `json:"id" v:"required#附件ID不能为空"`
 }
 
@@ -57,7 +57,7 @@ type AttachmentDeleteRes struct{}
 
 // AttachmentUploadReq 附件上传请求
 type AttachmentUploadReq struct {
-	g.Meta `path:"/upload" method:"post" tags:"文件管理" summary:"上传附件"`
+	g.Meta `path:"/upload" method:"post" tags:"文件管理" summary:"上传附件" transaction:"service"`
 	File   *ghttp.UploadFile `json:"file" type:"file" v:"required#请选择要上传的文件" dc:"上传文件；存储驱动和对象路径由服务端配置生成"`
 }
 

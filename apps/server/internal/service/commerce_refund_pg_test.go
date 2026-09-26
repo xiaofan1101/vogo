@@ -1,0 +1,221 @@
+package service
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	"vogo/internal/model/entity"
+	"vogo/internal/testutil/pgtest"
+)
+
+func commerceRefundFixture(t *testing.T) (context.Context, model.CommerceRefundCreateInput) {
+	t.Helper()
+	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
+		t.Skip("requires isolated PostgreSQL integration database")
+	}
+	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: "default", UserID: 1})
+	input := model.CommerceRefundCreateInput{RequestId: "r" + suffix, OrderId: "o" + suffix, AmountCents: 300, Reason: "退款回归"}
+	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		if _, err := dbmodel.PublicTX(ctx, tx, dao.TenantPackage).Data(do.TenantPackage{Id: "p" + suffix, Name: "退款测试套餐", Code: "p" + suffix}).Insert(); err != nil {
+			return err
+		}
+		if _, err := dbmodel.PublicTX(ctx, tx, dao.TenantOrder).Data(do.TenantOrder{Id: input.OrderId, TenantId: "default", PackageId: "p" + suffix, OrderNo: "O" + suffix, AmountCents: 500, Currency: "CNY", Status: commerceOrderStatusPaid}).Insert(); err != nil {
+			return err
+		}
+		_, err := dbmodel.PublicTX(ctx, tx, dao.TenantPayment).Data(do.TenantPayment{Id: "t" + suffix, TenantId: "default", OrderId: input.OrderId, Provider: "wechat_pay", ProviderTradeNo: "WX" + suffix, CallbackId: "WX" + suffix, AmountCents: 500, Status: "success"}).Insert()
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+			for _, query := range []*gdb.Model{
+				dbmodel.PublicTX(ctx, tx, dao.TenantRefund).Where(do.TenantRefund{TenantId: "default", OrderId: input.OrderId}),
+				dbmodel.PublicTX(ctx, tx, dao.TenantPayment).Where(do.TenantPayment{TenantId: "default", OrderId: input.OrderId}),
+				dbmodel.PublicTX(ctx, tx, dao.TenantOrder).Where(do.TenantOrder{TenantId: "default", Id: input.OrderId}),
+				dbmodel.PublicTX(ctx, tx, dao.TenantPackage).Where(do.TenantPackage{Id: "p" + suffix}),
+			} {
+				if _, err := query.Unscoped().Delete(); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			t.Errorf("cleanup refund fixtures: %v", err)
+		}
+	})
+	return ctx, input
+}
+
+func TestCommerceRefundStateAndTenantBindingPostgres(t *testing.T) {
+	ctx, input := commerceRefundFixture(t)
+	plan, err := prepareCommerceRefund(ctx, &input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	remote := successfulRefundResult(plan.providerRequest())
+	remote.ProviderRefundNo = "upstream-" + plan.Id
+	remote.Status = commerceRefundProcessing
+	if status, err := applyCommerceRefundResult(ctx, plan, remote); err != nil || status != commerceRefundProcessing {
+		t.Fatalf("processing: %s, %v", status, err)
+	}
+	var row entity.TenantRefund
+	read := func() {
+		t.Helper()
+		row = entity.TenantRefund{}
+		if err := dbmodel.Public(ctx, dao.TenantRefund).Where(do.TenantRefund{TenantId: plan.TenantId, Id: plan.Id}).Scan(&row); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read()
+	if row.RefundedAt != nil || row.Status != commerceRefundProcessing {
+		t.Fatalf("processing must not finalize: %+v", row)
+	}
+	loaded, err := loadCommerceRefundPlan(ctx, nil, plan.TenantId, plan.Id)
+	if err != nil || loaded.ProviderTradeNo != plan.ProviderTradeNo || loaded.CreatedAt.IsZero() {
+		t.Fatalf("query snapshot: %+v, %v", loaded, err)
+	}
+	retry, err := prepareCommerceRefund(ctx, &input)
+	if err != nil || retry.Id != plan.Id || retry.Status != commerceRefundProcessing {
+		t.Fatalf("retry reset state: %+v, %v", retry, err)
+	}
+	wrongTenant := plan
+	wrongTenant.TenantId = "unrelated-tenant"
+	if _, err := applyCommerceRefundResult(ctx, wrongTenant, remote); err == nil {
+		t.Fatal("cross-tenant result accepted")
+	}
+	wrongAmount := remote
+	wrongAmount.AmountCents++
+	if _, err := applyCommerceRefundResult(ctx, plan, wrongAmount); err == nil {
+		t.Fatal("wrong amount accepted")
+	}
+	remote.Status = commerceRefundAbnormal
+	if _, err := applyCommerceRefundResult(ctx, plan, remote); err != nil {
+		t.Fatal(err)
+	}
+	other := input
+	other.RequestId = "n" + input.RequestId[1:]
+	if _, err := prepareCommerceRefund(ctx, &other); err == nil {
+		t.Fatal("abnormal refund incorrectly released reserved amount")
+	}
+	remote.Status = commerceRefundSuccess
+	if _, err := applyCommerceRefundResult(ctx, plan, remote); err != nil {
+		t.Fatal(err)
+	}
+	read()
+	if row.RefundedAt == nil {
+		t.Fatal("successful refund lacks timestamp")
+	}
+	firstTimestamp := row.RefundedAt.TimestampNano()
+	for _, status := range []string{commerceRefundSuccess, commerceRefundProcessing, commerceRefundAbnormal, commerceRefundClosed} {
+		remote.Status = status
+		remote.SuccessAt = remote.SuccessAt.Add(time.Hour)
+		if actual, err := applyCommerceRefundResult(ctx, plan, remote); err != nil || actual != commerceRefundSuccess {
+			t.Fatalf("terminal regression: %s, %v", actual, err)
+		}
+	}
+	read()
+	if row.RefundedAt.TimestampNano() != firstTimestamp {
+		t.Fatal("duplicate or old result overwrote final timestamp")
+	}
+}
+
+func TestCommerceRefundClosedAndConcurrentReservationPostgres(t *testing.T) {
+	ctx, input := commerceRefundFixture(t)
+	var wg sync.WaitGroup
+	plans := make(chan commerceRefundPlan, 2)
+	for index := 0; index < 2; index++ {
+		candidate := input
+		if index == 1 {
+			candidate.RequestId = "n" + input.RequestId[1:]
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			plan, err := prepareCommerceRefund(ctx, &candidate)
+			if err == nil {
+				plans <- plan
+			}
+		}()
+	}
+	wg.Wait()
+	close(plans)
+	var accepted []commerceRefundPlan
+	for plan := range plans {
+		accepted = append(accepted, plan)
+	}
+	if len(accepted) != 1 {
+		t.Fatalf("reserved beyond order amount, accepted %d", len(accepted))
+	}
+	plan := accepted[0]
+	remote := successfulRefundResult(plan.providerRequest())
+	remote.Status, remote.ProviderRefundNo = commerceRefundClosed, "upstream-"+plan.Id
+	if _, err := applyCommerceRefundResult(ctx, plan, remote); err != nil {
+		t.Fatal(err)
+	}
+	input.RequestId = "x" + input.RequestId[1:]
+	if _, err := prepareCommerceRefund(ctx, &input); err != nil {
+		t.Fatalf("closed refund should release reservation: %v", err)
+	}
+	input.RequestId = plan.Id
+	retry, err := prepareCommerceRefund(ctx, &input)
+	if err != nil || retry.Status != commerceRefundClosed {
+		t.Fatalf("closed request reopened: %+v, %v", retry, err)
+	}
+}
+
+func TestCommerceRefundQueryLeaseAndCallbackIdempotencyPostgres(t *testing.T) {
+	ctx, input := commerceRefundFixture(t)
+	plan, err := prepareCommerceRefund(ctx, &input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := dbmodel.Public(ctx, dao.TenantRefund).Where(do.TenantRefund{TenantId: plan.TenantId, Id: plan.Id}).Data(do.TenantRefund{NextQueryAt: gtime.New(time.Now().Add(-time.Minute))}).Update(); err != nil {
+		t.Fatal(err)
+	}
+	claimed, err := claimCommerceRefundQueries(ctx, 5)
+	if err != nil || len(claimed) != 1 || claimed[0].Id != plan.Id {
+		t.Fatalf("query claim: %+v, %v", claimed, err)
+	}
+	second, err := claimCommerceRefundQueries(ctx, 5)
+	if err != nil || len(second) != 0 {
+		t.Fatalf("duplicate active query lease: %+v, %v", second, err)
+	}
+	// A process crash leaves the lease in place; another worker can resume as
+	// soon as it expires without resetting the business state or refund number.
+	if _, err := dbmodel.Public(ctx, dao.TenantRefund).Where(do.TenantRefund{TenantId: plan.TenantId, Id: plan.Id}).Data(do.TenantRefund{NextQueryAt: gtime.New(time.Now().Add(-time.Minute))}).Update(); err != nil {
+		t.Fatal(err)
+	}
+	recovered, err := claimCommerceRefundQueries(ctx, 5)
+	if err != nil || len(recovered) != 1 || recovered[0].Id != plan.Id || recovered[0].Status != commerceRefundPending {
+		t.Fatalf("expired lease recovery: %+v, %v", recovered, err)
+	}
+	remote := successfulRefundResult(plan.providerRequest())
+	remote.ProviderRefundNo = "upstream-" + plan.Id
+	if err := acceptWechatRefundNotification(ctx, remote); err != nil {
+		t.Fatal(err)
+	}
+	if err := acceptWechatRefundNotification(ctx, remote); err != nil {
+		t.Fatalf("duplicate callback: %v", err)
+	}
+	remote.OrderNo = "another-order"
+	if err := acceptWechatRefundNotification(ctx, remote); err == nil {
+		t.Fatal("callback accepted wrong order")
+	}
+}

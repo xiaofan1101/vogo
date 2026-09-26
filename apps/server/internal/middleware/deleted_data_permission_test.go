@@ -6,6 +6,7 @@ import (
 	"sort"
 	"testing"
 
+	"vogo/api/admin/system"
 	"vogo/internal/service"
 )
 
@@ -37,9 +38,10 @@ func TestDeletedDataAuditingCannotBeDisabledByOptionalModules(t *testing.T) {
 }
 
 func TestDeletedDataMutationCommitsBeforeSessionCacheCleanup(t *testing.T) {
-	for _, action := range []string{"restore", "purge"} {
-		if shouldUseTenantTransaction("POST", "/admin/deleted-data/"+action) {
-			t.Fatalf("%s must own its tenant transaction so session cleanup follows commit", action)
+	for _, request := range []any{system.DeletedDataRestoreReq{}, system.DeletedDataPurgeReq{}} {
+		meta, ok := reflect.TypeOf(request).FieldByName("Meta")
+		if !ok || meta.Tag.Get("transaction") != "service" {
+			t.Fatalf("%T must own its tenant transaction so session cleanup follows commit", request)
 		}
 	}
 }

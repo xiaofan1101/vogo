@@ -78,7 +78,7 @@ jobs:
         env:
           VOGO_PG_INTEGRATION_DSN: postgres://postgres:postgres@127.0.0.1:5432/vogo_deleted_test_ci?sslmode=disable
           VOGO_PG_INTEGRATION_RESET: '1'
-        run: VOGO_RUN_DB_TESTS=1 go test -p=1 ./internal/integration ./internal/service ./internal/service/agentmanager ./internal/service/jobcenter ./internal/service/configcenter -count=1
+        run: VOGO_RUN_DB_TESTS=1 go test -p=1 ./internal/integration ./internal/dbmodel ./internal/middleware ./internal/service ./internal/service/agentmanager ./internal/service/jobcenter ./internal/service/configcenter -count=1
 
       - name: Check field permission contract
         run: python3 apps/server/hack/field_catalog.py --check

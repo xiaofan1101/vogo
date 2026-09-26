@@ -52,8 +52,7 @@ describe('system ops menu merge', () => {
     expect(cronSource).toContain('v-access:code="\'system:cron:log-list\'"');
     expect(cronSource).toContain('<CronLogDrawer');
     expect(cronLogDrawerSource).toContain("defineOptions({ name: 'CronLogDrawer' })");
-    expect(cronLogDrawerSource).toContain('taskName: props.task.name');
-    expect(cronLogDrawerSource).toContain('invokeTarget: props.task.invokeTarget');
+    expect(cronLogDrawerSource).toContain('taskId: props.task.id');
     expect(cronLogDrawerSource).toContain('v-access:code="\'system:cron:log-retry\'"');
     expect(cronLogDrawerSource).toContain('<TableBatchActions');
     expect(cronLogDrawerSource).toContain('delete-access-code="system:cron:log-clear"');

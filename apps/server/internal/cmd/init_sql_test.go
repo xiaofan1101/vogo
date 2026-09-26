@@ -43,7 +43,6 @@ func TestInitSQLMatchesCurrentRuntimeSchema(t *testing.T) {
 			"CREATE TABLE public.tenant_backup_record",
 			"CREATE TABLE public.platform_audit_log",
 			"CREATE TABLE public.monitor_host_sample",
-			"CREATE TABLE public.cron_distributed_lock",
 			"INSERT INTO public.tenant",
 		}
 		for _, needle := range requiredPublic {
@@ -82,6 +81,8 @@ func TestInitSQLMatchesCurrentRuntimeSchema(t *testing.T) {
 			"CREATE TABLE shared.sys_log",
 			"CREATE TABLE shared.sys_attachment_delete_queue",
 			"CREATE TABLE shared.sys_cron_log",
+			"definition_version bigint",
+			"request_id character varying(160)",
 			"CREATE TABLE shared.monitor_request_bucket",
 			"CREATE TABLE shared.monitor_alert_rule",
 			"CREATE TABLE shared.monitor_alert_incident",

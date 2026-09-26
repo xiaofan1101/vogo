@@ -422,11 +422,6 @@ func (s *sDeletedData) mutate(ctx context.Context, input *model.DeletedDataMutat
 			Member().cleanupPortalMemberSessions(ctx, bizctx.TenantID(ctx), id)
 		}
 	}
-	if err == nil && input.Resource == "system:cron" {
-		for _, id := range ids {
-			CronEngine().RemoveTask(ctx, id)
-		}
-	}
 	if err == nil && input.Resource == "system:config" {
 		if e := Config().applyRuntimeChange(ctx, "system.timezone"); e != nil {
 			return output, e

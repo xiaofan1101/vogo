@@ -8,7 +8,7 @@ import (
 // TenantMemberListReq 会员列表请求。
 type TenantMemberListReq struct {
 	Filters  string `json:"filters" v:"max-length:8192" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
-	g.Meta   `path:"/list" method:"get" tags:"会员管理" summary:"获取会员列表"`
+	g.Meta   `path:"/list" method:"get" tags:"会员管理" summary:"获取会员列表" transaction:"service"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
 	Keyword  string `json:"keyword"`
@@ -53,7 +53,7 @@ type TenantMemberItem struct {
 
 // TenantMemberEditReq 会员编辑请求。
 type TenantMemberEditReq struct {
-	g.Meta             `path:"/edit" method:"post" tags:"会员管理" summary:"创建或更新会员"`
+	g.Meta             `path:"/edit" method:"post" tags:"会员管理" summary:"创建或更新会员" transaction:"service"`
 	Id                 int64  `json:"id"`
 	Username           string `json:"username" v:"required#会员账号不能为空"`
 	Phone              string `json:"phone"`
@@ -73,7 +73,7 @@ type TenantMemberEditReq struct {
 type TenantMemberEditRes struct{}
 
 type TenantMemberAvatarUploadReq struct {
-	g.Meta `path:"/avatar/upload" method:"post" tags:"会员管理" summary:"上传会员头像" mime:"multipart/form-data"`
+	g.Meta `path:"/avatar/upload" method:"post" tags:"会员管理" summary:"上传会员头像" mime:"multipart/form-data" transaction:"service"`
 	File   *ghttp.UploadFile `json:"file" type:"file" v:"required#请选择头像图片"`
 }
 
@@ -84,7 +84,7 @@ type TenantMemberAvatarUploadRes struct {
 
 // TenantMemberDeleteReq 会员删除请求。
 type TenantMemberDeleteReq struct {
-	g.Meta `path:"/delete" method:"post" tags:"会员管理" summary:"删除会员"`
+	g.Meta `path:"/delete" method:"post" tags:"会员管理" summary:"删除会员" transaction:"service"`
 	Ids    []int64 `json:"ids" v:"required#请选择要删除的会员"`
 }
 
@@ -92,7 +92,7 @@ type TenantMemberDeleteRes struct{}
 
 // TenantMemberStatusReq 会员状态请求。
 type TenantMemberStatusReq struct {
-	g.Meta `path:"/status" method:"post" tags:"会员管理" summary:"修改会员状态"`
+	g.Meta `path:"/status" method:"post" tags:"会员管理" summary:"修改会员状态" transaction:"service"`
 	Ids    []int64 `json:"ids" v:"required#请选择会员"`
 	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
 }
@@ -101,7 +101,7 @@ type TenantMemberStatusRes struct{}
 
 // TenantMemberResetPasswordReq 重置会员密码请求。
 type TenantMemberResetPasswordReq struct {
-	g.Meta   `path:"/reset-password" method:"post" tags:"会员管理" summary:"重置会员密码"`
+	g.Meta   `path:"/reset-password" method:"post" tags:"会员管理" summary:"重置会员密码" transaction:"service"`
 	Id       int64  `json:"id" v:"required#会员ID不能为空"`
 	Password string `json:"password" v:"required#新密码不能为空"`
 }
@@ -109,7 +109,7 @@ type TenantMemberResetPasswordReq struct {
 type TenantMemberResetPasswordRes struct{}
 
 type TenantMemberCSVImportReq struct {
-	g.Meta `path:"/import" method:"post" tags:"会员管理" summary:"导入会员 CSV" mime:"multipart/form-data"`
+	g.Meta `path:"/import" method:"post" tags:"会员管理" summary:"导入会员 CSV" mime:"multipart/form-data" transaction:"service"`
 	File   *ghttp.UploadFile `json:"file" type:"file" v:"required#请选择 CSV 文件"`
 }
 

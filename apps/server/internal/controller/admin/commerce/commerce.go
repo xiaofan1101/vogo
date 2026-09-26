@@ -169,7 +169,7 @@ func (c *cCommerce) PaymentReconcile(ctx context.Context, req *v1.CommercePaymen
 		return nil, err
 	}
 	return &v1.CommercePaymentReconcileRes{
-		Checked: output.Checked, Mismatch: output.Mismatch,
+		Checked: output.Checked, Mismatch: output.Mismatch, RefundChecked: output.RefundChecked, RefundErrors: output.RefundErrors,
 		NextOffset: output.NextOffset, HasMore: output.HasMore,
 	}, nil
 }
@@ -312,7 +312,7 @@ func refundListResponse(output *model.CommerceRefundListOutput) *v1.CommerceRefu
 		items = append(items, v1.CommerceRefundItem{
 			Id: item.Id, TenantId: item.TenantId, OrderId: item.OrderId, OrderNo: item.OrderNo,
 			AmountCents: item.AmountCents, Status: item.Status, Reason: item.Reason,
-			RefundedAt: item.RefundedAt, CreatedAt: item.CreatedAt,
+			RefundedAt: item.RefundedAt, CreatedAt: item.CreatedAt, Provider: item.Provider, ProviderRefundNo: item.ProviderRefundNo, LastErrorCode: item.LastErrorCode,
 		})
 	}
 	return &v1.CommerceRefundListRes{Items: items, Total: output.Total}

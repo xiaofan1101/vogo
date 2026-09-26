@@ -34,7 +34,7 @@ type IdentitySaveRes struct {
 	Id int64 `json:"id,string"`
 }
 type IdentityTestReq struct {
-	g.Meta   `path:"/identity-source/test" method:"post" tags:"身份源" summary:"检查协议配置、目录连接或 LDAP 账号"`
+	g.Meta   `path:"/identity-source/test" method:"post" tags:"身份源" summary:"检查协议配置、目录连接或 LDAP 账号" transaction:"service"`
 	Id       int64  `json:"id" v:"required|min:1"`
 	Username string `json:"username" v:"length:0,128"`
 	Password string `json:"password" v:"length:0,1024"`

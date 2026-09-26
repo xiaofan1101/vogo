@@ -489,6 +489,11 @@ func (s *sSMS) Send(ctx context.Context, input *model.SmsSendInput) (*model.SmsS
 	return s.sendForNotification(ctx, input, nil)
 }
 func (s *sSMS) sendForNotification(ctx context.Context, input *model.SmsSendInput, channel *model.NotificationChannelInput) (*model.SmsSendOutput, error) {
+	// A caller-owned transaction would delay the sending intent commit until
+	// after the provider call, and roll it back on an unknown delivery outcome.
+	if gdb.TXFromCtx(ctx, g.DB().GetGroup()) != nil {
+		return nil, fmt.Errorf("SMS delivery cannot run inside a transaction")
+	}
 	requestID := strings.TrimSpace(input.RequestId)
 	if err := validateSmsRequestID(requestID); err != nil {
 		return nil, err
@@ -614,7 +619,11 @@ func (s *sSMS) sendForNotification(ctx context.Context, input *model.SmsSendInpu
 		}
 		publicError = smsSafeError(sendErr)
 	}
-	finishErr := Tenant().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	// Persist the outcome even if the client disconnects while the gateway is
+	// responding. Keep tracing/tenant values, but bound this independent cleanup.
+	finishCtx, cancelFinish := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancelFinish()
+	finishErr := Tenant().WithTenantContext(finishCtx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		data := do.SmsSendLog{Status: status, ProviderMessageId: messageID, Error: publicError}
 		if status == "sent" {
 			data.SentAt = gtime.Now()

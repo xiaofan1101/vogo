@@ -45,7 +45,7 @@ type CronEditReq struct {
 	GroupName      string `json:"groupName" d:"default"`
 	InvokeTarget   string `json:"invokeTarget" v:"required#调用目标不能为空"`
 	CronExpression string `json:"cronExpression" v:"required#Cron表达式不能为空"`
-	MisfirePolicy  int    `json:"misfirePolicy" d:"1"`
+	MisfirePolicy  int    `json:"misfirePolicy" d:"1" v:"in:0,1"`
 	Concurrent     bool   `json:"concurrent"`
 	Status         int    `json:"status" d:"1"`
 	Sort           int    `json:"sort" d:"0"`
@@ -75,13 +75,15 @@ type CronStatusReq struct {
 type CronStatusRes struct{}
 
 type CronRunReq struct {
-	g.Meta `path:"/run" method:"post" tags:"定时任务管理" summary:"立即执行定时任务"`
-	Id     int64 `json:"id" v:"required#任务ID不能为空"`
+	RequestId string `json:"requestId" v:"required|max-length:80"`
+	g.Meta    `path:"/run" method:"post" tags:"定时任务管理" summary:"立即执行定时任务" transaction:"service"`
+	Id        int64 `json:"id" v:"required#任务ID不能为空"`
 }
 
 type CronRunRes struct{}
 
 type CronLogListReq struct {
+	TaskId       int64 `json:"taskId" v:"min:0"`
 	g.Meta       `path:"/log/list" method:"get" tags:"定时任务管理" summary:"获取定时任务日志"`
 	Page         int    `json:"page" d:"1" v:"min:1"`
 	PageSize     int    `json:"pageSize" d:"10" v:"min:1|max:100"`
@@ -96,6 +98,9 @@ type CronLogListRes struct {
 }
 
 type CronLogItem struct {
+	TaskId       int64  `json:"taskId,string"`
+	TriggerKind  string `json:"triggerKind"`
+	CreatedAt    string `json:"createdAt"`
 	Id           int64  `json:"id,string"`
 	TenantId     string `json:"tenantId"`
 	TaskName     string `json:"taskName"`
@@ -118,7 +123,7 @@ type CronLogDetailRes struct {
 }
 
 type CronLogRetryReq struct {
-	g.Meta `path:"/log/retry" method:"post" tags:"定时任务管理" summary:"重试失败的定时任务"`
+	g.Meta `path:"/log/retry" method:"post" tags:"定时任务管理" summary:"重试失败的定时任务" transaction:"service"`
 	Id     int64 `json:"id" v:"required#日志ID不能为空"`
 }
 

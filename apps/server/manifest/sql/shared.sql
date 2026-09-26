@@ -670,9 +670,9 @@ CREATE TABLE shared.sys_cron (
     group_name character varying(64) DEFAULT 'default'::character varying,
     invoke_target character varying(512) NOT NULL,
     cron_expression character varying(64) NOT NULL,
-    misfire_policy smallint DEFAULT 1,
+    misfire_policy smallint DEFAULT 1 NOT NULL,
     concurrent boolean DEFAULT false,
-    status smallint DEFAULT 1,
+    status smallint DEFAULT 1 NOT NULL,
     sort integer DEFAULT 0,
     remark text,
     created_by bigint,
@@ -681,7 +681,12 @@ CREATE TABLE shared.sys_cron (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
-    CONSTRAINT sys_cron_pkey PRIMARY KEY (id)
+    definition_version bigint DEFAULT 1 NOT NULL,
+    next_trigger_at timestamp with time zone,
+    CONSTRAINT sys_cron_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_sys_cron_version CHECK (definition_version > 0),
+    CONSTRAINT chk_sys_cron_misfire CHECK (misfire_policy IN (0, 1)),
+    CONSTRAINT chk_sys_cron_status CHECK (status IN (1, 2))
 );
 -- shared.sys_cron_log
 CREATE TABLE shared.sys_cron_log (
@@ -689,13 +694,27 @@ CREATE TABLE shared.sys_cron_log (
     tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
     task_name character varying(128) NOT NULL,
     invoke_target character varying(255) NOT NULL,
-    status smallint DEFAULT 1 NOT NULL,
+    status smallint DEFAULT 3 NOT NULL,
     error text DEFAULT ''::text NOT NULL,
     duration integer DEFAULT 0 NOT NULL,
-    started_at timestamp with time zone NOT NULL,
+    started_at timestamp with time zone,
     finished_at timestamp with time zone,
-    retry_of bigint,
-    CONSTRAINT sys_cron_log_pkey PRIMARY KEY (id)
+    retry_of bigint DEFAULT 0 NOT NULL,
+    task_id bigint NOT NULL,
+    definition_version bigint NOT NULL,
+    trigger_kind character varying(16) NOT NULL,
+    request_id character varying(160) NOT NULL,
+    scheduled_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    lease_owner character varying(64) DEFAULT '' NOT NULL,
+    lease_until timestamp with time zone,
+    timeout_at timestamp with time zone,
+    cancel_requested boolean DEFAULT false NOT NULL,
+    CONSTRAINT sys_cron_log_pkey PRIMARY KEY (id),
+    CONSTRAINT uk_sys_cron_log_request UNIQUE (tenant_id, request_id),
+    CONSTRAINT chk_sys_cron_log_version CHECK (definition_version > 0),
+    CONSTRAINT chk_sys_cron_log_trigger CHECK (trigger_kind IN ('scheduled', 'manual', 'retry')),
+    CONSTRAINT chk_sys_cron_log_status CHECK (status IN (0, 1, 2, 3, 4, 5))
 );
 -- shared.sys_dict_data
 CREATE TABLE shared.sys_dict_data (
@@ -1778,9 +1797,13 @@ CREATE INDEX idx_config_release_message_scope ON shared.config_release_message U
 CREATE INDEX idx_config_instance_seen ON shared.config_instance USING btree (tenant_id, last_seen_at DESC);
 CREATE UNIQUE INDEX uk_config_instance_client ON shared.config_instance USING btree (tenant_id, app_id, environment_id, cluster_name, data_center, namespace_name, key_id, client_ip);
 -- shared.sys_cron indexes
+CREATE INDEX idx_sys_cron_due ON shared.sys_cron (tenant_id, next_trigger_at, id) WHERE status = 1 AND deleted_at IS NULL;
 CREATE INDEX idx_sys_cron_tenant_id ON shared.sys_cron USING btree (tenant_id);
 -- shared.sys_cron_log indexes
-CREATE INDEX idx_sys_cron_log_tenant_started ON shared.sys_cron_log USING btree (tenant_id, started_at);
+CREATE INDEX idx_sys_cron_log_queue ON shared.sys_cron_log (tenant_id, status, created_at, id) WHERE status IN (0, 3);
+CREATE INDEX idx_sys_cron_log_task_status ON shared.sys_cron_log (tenant_id, task_id, status);
+CREATE INDEX idx_sys_cron_log_lease ON shared.sys_cron_log (tenant_id, lease_until, id) WHERE status = 0;
+CREATE INDEX idx_sys_cron_log_tenant_created ON shared.sys_cron_log USING btree (tenant_id, created_at);
 CREATE INDEX idx_sys_cron_log_retry_of ON shared.sys_cron_log USING btree (retry_of);
 -- shared.sys_dict_data indexes
 CREATE INDEX idx_sys_dict_data_dict_type ON shared.sys_dict_data USING btree (dict_type);
@@ -2168,7 +2191,21 @@ COMMENT ON TABLE shared.config_release_message IS '客户端长轮询发布通�
 COMMENT ON TABLE shared.config_instance IS '配置客户端实例与版本上报';
 COMMENT ON COLUMN shared.config_instance.data_center IS '客户端请求的数据中心标识';
 COMMENT ON TABLE shared.sys_cron IS '定时任务表';
-COMMENT ON TABLE shared.sys_cron_log IS '定时任务执行日志';
+COMMENT ON COLUMN shared.sys_cron.definition_version IS '任务定义版本，配置或启用状态变更后递增';
+COMMENT ON COLUMN shared.sys_cron.next_trigger_at IS '下一次计划触发时间，持久化调度依据';
+COMMENT ON COLUMN shared.sys_cron.misfire_policy IS '错过触发策略: 0忽略，1合并补执行一次';
+COMMENT ON TABLE shared.sys_cron_log IS '定时任务持久执行队列与历史日志';
+COMMENT ON COLUMN shared.sys_cron_log.task_id IS '任务定义历史快照引用，允许任务删除后保留';
+COMMENT ON COLUMN shared.sys_cron_log.definition_version IS '领取执行所依据的任务定义版本';
+COMMENT ON COLUMN shared.sys_cron_log.trigger_kind IS '触发方式: scheduled/manual/retry';
+COMMENT ON COLUMN shared.sys_cron_log.request_id IS '租户范围内唯一触发标识，防止重复排队';
+COMMENT ON COLUMN shared.sys_cron_log.scheduled_at IS '计划触发时刻，仅定时触发使用';
+COMMENT ON COLUMN shared.sys_cron_log.status IS '执行状态: 0运行中/1成功/2失败/3排队中/4已取消/5结果未知';
+COMMENT ON COLUMN shared.sys_cron_log.retry_of IS '重试来源日志的历史引用，允许来源按保留期清理';
+COMMENT ON COLUMN shared.sys_cron_log.lease_owner IS '当前执行租约标识';
+COMMENT ON COLUMN shared.sys_cron_log.lease_until IS '当前执行租约到期时间';
+COMMENT ON COLUMN shared.sys_cron_log.timeout_at IS '本次执行截止时间';
+COMMENT ON COLUMN shared.sys_cron_log.cancel_requested IS '等待执行者观察的取消请求';
 COMMENT ON TABLE shared.sys_dict_data IS '字典数据表';
 COMMENT ON TABLE shared.sys_dict_type IS '字典类型表';
 COMMENT ON COLUMN shared.sys_dict_type.name IS '字典名称';

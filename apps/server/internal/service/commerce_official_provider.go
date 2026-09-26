@@ -312,7 +312,7 @@ func queryPaymentProvider(ctx context.Context, cfg paymentProviderConfig, orderN
 	}
 }
 
-func refundPaymentProvider(ctx context.Context, cfg paymentProviderConfig, req paymentProviderRefundRequest) error {
+func refundPaymentProvider(ctx context.Context, cfg paymentProviderConfig, req paymentProviderRefundRequest) (paymentProviderRefundResult, error) {
 	req.Currency = normalizeCommerceCurrency(req.Currency)
 	req.Nonce = strings.TrimSpace(req.Nonce)
 	if req.Nonce == "" {
@@ -327,28 +327,37 @@ func refundPaymentProvider(ctx context.Context, cfg paymentProviderConfig, req p
 	case "alipay":
 		httpReq, err := buildAlipayRefundRequest(cfg, req)
 		if err != nil {
-			return err
+			return paymentProviderRefundResult{}, err
 		}
 		resp, err := doPaymentProviderHTTPRequest(ctx, httpReq)
 		if err != nil {
-			return err
+			return paymentProviderRefundResult{}, err
 		}
 		if err := verifyAlipayGatewayResponse(cfg, resp.Body, "alipay_trade_refund_response"); err != nil {
-			return err
+			return paymentProviderRefundResult{}, err
 		}
-		return assertAlipayTradeRefundResponse(resp.Body)
+		if err := assertAlipayTradeRefundResponse(resp.Body); err != nil {
+			return paymentProviderRefundResult{}, err
+		}
+		return successfulRefundResult(req), nil
 	case "wechat_pay":
+		if strings.TrimSpace(cfg.PlatformPublicKey) == "" {
+			return paymentProviderRefundResult{}, paymentProviderConfigError("微信支付平台公钥未配置")
+		}
 		httpReq, err := buildWechatPayRefundRequest(cfg, req)
 		if err != nil {
-			return err
+			return paymentProviderRefundResult{}, err
 		}
 		resp, err := doPaymentProviderHTTPRequest(ctx, httpReq)
 		if err != nil {
-			return err
+			return paymentProviderRefundResult{}, err
 		}
-		return verifyWechatPayResponse(cfg, resp)
+		if err := verifyWechatPayResponse(cfg, resp); err != nil {
+			return paymentProviderRefundResult{}, err
+		}
+		return parseWechatPayRefundResponse(resp.Body, false)
 	default:
-		return nil
+		return successfulRefundResult(req), nil
 	}
 }
 
@@ -389,9 +398,6 @@ func (s *sCommerce) WechatPayCallback(ctx context.Context, header http.Header, b
 	if err != nil {
 		return err
 	}
-	if !cfg.Enabled {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "支付渠道未启用")
-	}
 	if strings.TrimSpace(cfg.PlatformPublicKey) == "" {
 		return paymentProviderConfigError("微信支付平台公钥未配置")
 	}
@@ -411,7 +417,10 @@ func (s *sCommerce) WechatPayCallback(ctx context.Context, header http.Header, b
 	if err := json.Unmarshal(body, &notification); err != nil {
 		return err
 	}
-	if notification.EventType != "TRANSACTION.SUCCESS" {
+	if !cfg.Enabled && notification.EventType == "TRANSACTION.SUCCESS" {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "支付渠道未启用")
+	}
+	if notification.EventType != "TRANSACTION.SUCCESS" && notification.EventType != "REFUND.SUCCESS" && notification.EventType != "REFUND.CLOSED" && notification.EventType != "REFUND.ABNORMAL" {
 		return nil
 	}
 	if notification.Resource.Algorithm != "AEAD_AES_256_GCM" {
@@ -420,6 +429,13 @@ func (s *sCommerce) WechatPayCallback(ctx context.Context, header http.Header, b
 	plainBody, err := decryptWechatPayResource(cfg.ApiV3Key, notification.Resource.Ciphertext, notification.Resource.Nonce, notification.Resource.AssociatedData)
 	if err != nil {
 		return err
+	}
+	if strings.HasPrefix(notification.EventType, "REFUND.") {
+		result, err := parseWechatRefundNotification(cfg, notification.EventType, plainBody)
+		if err != nil {
+			return err
+		}
+		return acceptWechatRefundNotification(ctx, result)
 	}
 	var trade struct {
 		OutTradeNo    string `json:"out_trade_no"`

@@ -184,6 +184,7 @@ func tenantBackupListResponse(output *model.TenantBackupListOutput) *v1.TenantBa
 			Id: item.Id, TenantId: item.TenantId, Type: item.Type, Status: item.Status,
 			Driver: item.Driver, Path: item.Path, Url: item.Url, Size: item.Size,
 			Error: item.Error, Remark: item.Remark, CreatedBy: item.CreatedBy, CreatedAt: item.CreatedAt,
+			Attempts: item.Attempts, StartedAt: item.StartedAt, FinishedAt: item.FinishedAt, NextAttemptAt: item.NextAttemptAt,
 		}
 	}
 	return &v1.TenantBackupListRes{Items: items, Total: output.Total}

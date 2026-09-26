@@ -323,26 +323,7 @@ func withMemberAuthTenant(ctx context.Context, tenant string, fn func(context.Co
 	})
 }
 
-// Prime the exact metadata aliases used by GoFrame 2.10's cross-schema INSERT
-// converter. Its quoted-name trimming otherwise produces public"."table, which
-// PostgreSQL rejects and aborts the transaction. Read real metadata on this tx;
-// never synthesize columns or fall back after a database error.
-func memberAuthPublicMetadata(ctx context.Context, tx gdb.TX) error {
-	for _, table := range []string{"platform_member_oauth_app", "platform_member_oauth_app_tenant", "platform_member_oauth_grant"} {
-		fields, err := tx.GetDB().TableFields(ctx, "public."+table)
-		if err != nil {
-			return err
-		}
-		if err = tx.GetDB().GetCore().SetTableFields(ctx, `public"."`+table, fields); err != nil {
-			return err
-		}
-	}
-	return nil
-}
 func memberAuthLockTx(ctx context.Context, tx gdb.TX, tenant string) error {
-	if err := memberAuthPublicMetadata(ctx, tx); err != nil {
-		return err
-	}
 	_, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,0))", "member-auth:"+tenant)
 	return err
 }

@@ -199,15 +199,18 @@ type CommerceRefundListOutput struct {
 }
 
 type CommerceRefundItem struct {
-	Id          string `json:"id"`
-	TenantId    string `json:"tenant_id"`
-	OrderId     string `json:"order_id"`
-	OrderNo     string `json:"order_no"`
-	AmountCents int64  `json:"amount_cents"`
-	Status      string `json:"status"`
-	Reason      string `json:"reason"`
-	RefundedAt  string `json:"refunded_at"`
-	CreatedAt   string `json:"created_at"`
+	Id               string `json:"id"`
+	TenantId         string `json:"tenant_id"`
+	OrderId          string `json:"order_id"`
+	OrderNo          string `json:"order_no"`
+	AmountCents      int64  `json:"amount_cents"`
+	Status           string `json:"status"`
+	Reason           string `json:"reason"`
+	RefundedAt       string `json:"refunded_at"`
+	CreatedAt        string `json:"created_at"`
+	Provider         string `json:"provider"`
+	ProviderRefundNo string `json:"provider_refund_no"`
+	LastErrorCode    string `json:"last_error_code"`
 }
 
 type CommerceRefundCreateInput struct {
@@ -229,10 +232,12 @@ type CommercePaymentReconcileInput struct {
 }
 
 type CommercePaymentReconcileOutput struct {
-	Checked    int
-	Mismatch   int
-	NextOffset int
-	HasMore    bool
+	Checked       int
+	Mismatch      int
+	NextOffset    int
+	HasMore       bool
+	RefundChecked int
+	RefundErrors  int
 }
 
 type CommerceInvoiceListInput struct {

@@ -465,7 +465,7 @@ func TestPostgresSeedsProtectedRoleIdentities(t *testing.T) {
 	`).Scan(&accountBindings); err != nil {
 		t.Fatalf("query platform account bindings failed: %v", err)
 	}
-	if accountBindings != "admin:superadmin,it:admin" {
+	if accountBindings != "admin:superadmin" {
 		t.Fatalf("unexpected platform account bindings: %s", accountBindings)
 	}
 

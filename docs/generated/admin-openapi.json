@@ -2492,6 +2492,14 @@
           "nextOffset": {
             "format": "int32",
             "type": "integer"
+          },
+          "refundChecked": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "refundErrors": {
+            "format": "int32",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -2544,10 +2552,19 @@
           "id": {
             "type": "string"
           },
+          "lastErrorCode": {
+            "type": "string"
+          },
           "orderId": {
             "type": "string"
           },
           "orderNo": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "providerRefundNo": {
             "type": "string"
           },
           "reason": {
@@ -11797,6 +11814,10 @@
           },
           "misfirePolicy": {
             "default": 1,
+            "enum": [
+              0,
+              1
+            ],
             "format": "int32",
             "type": "integer"
           },
@@ -11985,6 +12006,9 @@
       },
       "admin.monitor.CronLogItem": {
         "properties": {
+          "createdAt": {
+            "type": "string"
+          },
           "duration": {
             "format": "int32",
             "type": "integer"
@@ -12011,10 +12035,16 @@
             "format": "int32",
             "type": "integer"
           },
+          "taskId": {
+            "type": "string"
+          },
           "taskName": {
             "type": "string"
           },
           "tenantId": {
+            "type": "string"
+          },
+          "triggerKind": {
             "type": "string"
           }
         },
@@ -12041,6 +12071,11 @@
           "status": {
             "default": -1,
             "format": "int32",
+            "type": "integer"
+          },
+          "taskId": {
+            "format": "int64",
+            "minimum": 0,
             "type": "integer"
           },
           "taskName": {
@@ -12085,10 +12120,15 @@
           "id": {
             "format": "int64",
             "type": "integer"
+          },
+          "requestId": {
+            "maxLength": 80,
+            "type": "string"
           }
         },
         "required": [
-          "id"
+          "id",
+          "requestId"
         ],
         "type": "object"
       },
@@ -20173,6 +20213,10 @@
       },
       "admin.tenant.TenantBackupItem": {
         "properties": {
+          "attempts": {
+            "format": "int32",
+            "type": "integer"
+          },
           "createdAt": {
             "type": "string"
           },
@@ -20185,7 +20229,13 @@
           "error": {
             "type": "string"
           },
+          "finishedAt": {
+            "type": "string"
+          },
           "id": {
+            "type": "string"
+          },
+          "nextAttemptAt": {
             "type": "string"
           },
           "path": {
@@ -20197,6 +20247,9 @@
           "size": {
             "format": "int64",
             "type": "integer"
+          },
+          "startedAt": {
+            "type": "string"
           },
           "status": {
             "type": "string"
@@ -33169,6 +33222,16 @@
       "get": {
         "operationId": "CronLogList",
         "parameters": [
+          {
+            "in": "query",
+            "name": "taskId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           {
             "in": "query",
             "name": "page",

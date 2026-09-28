@@ -4,7 +4,7 @@ import (
 	"context"
 
 	v1 "vogo/api/admin/monitor"
-	"vogo/internal/service"
+	monitorservice "vogo/internal/service/monitor"
 )
 
 var SystemStatus = cSystemStatus{}
@@ -12,7 +12,7 @@ var SystemStatus = cSystemStatus{}
 type cSystemStatus struct{}
 
 func (c *cSystemStatus) MigrationList(ctx context.Context, req *v1.SystemMigrationListReq) (res *v1.SystemMigrationListRes, err error) {
-	output, err := service.SystemStatus().MigrationList(ctx, mapSystemMigrationListInput(req))
+	output, err := monitorservice.SystemStatus().MigrationList(ctx, mapSystemMigrationListInput(req))
 	if err != nil {
 		return nil, err
 	}
@@ -20,7 +20,7 @@ func (c *cSystemStatus) MigrationList(ctx context.Context, req *v1.SystemMigrati
 }
 
 func (c *cSystemStatus) Storage(ctx context.Context, req *v1.SystemStorageReq) (res *v1.SystemStorageRes, err error) {
-	output, err := service.SystemStatus().Storage(ctx)
+	output, err := monitorservice.SystemStatus().Storage(ctx)
 	if err != nil {
 		return nil, err
 	}

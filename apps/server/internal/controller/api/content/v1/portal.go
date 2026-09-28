@@ -2,8 +2,9 @@ package v1
 
 import (
 	"context"
-	v1 "vogo/api/api/content/v1"
-	"vogo/internal/service"
+
+	"vogo/api/api/content/v1"
+	contentservice "vogo/internal/service/content"
 )
 
 var Portal = cPortal{}
@@ -11,7 +12,7 @@ var Portal = cPortal{}
 type cPortal struct{}
 
 func (c *cPortal) SiteConfig(ctx context.Context, req *v1.PortalSiteConfigReq) (res *v1.PortalSiteConfigRes, err error) {
-	output, err := service.Cms().PortalSiteConfig(ctx, mapTenantPublicConfigInput(req.TenantId, req.Host))
+	output, err := contentservice.Cms().PortalSiteConfig(ctx, mapTenantPublicConfigInput(req.TenantId, req.Host))
 	if err != nil {
 		return nil, err
 	}
@@ -19,7 +20,7 @@ func (c *cPortal) SiteConfig(ctx context.Context, req *v1.PortalSiteConfigReq) (
 }
 
 func (c *cPortal) Home(ctx context.Context, req *v1.PortalHomeReq) (res *v1.PortalHomeRes, err error) {
-	output, err := service.Cms().PortalHome(ctx, mapPortalHomeInput(req))
+	output, err := contentservice.Cms().PortalHome(ctx, mapPortalHomeInput(req))
 	if err != nil {
 		return nil, err
 	}
@@ -27,7 +28,7 @@ func (c *cPortal) Home(ctx context.Context, req *v1.PortalHomeReq) (res *v1.Port
 }
 
 func (c *cPortal) ArticleList(ctx context.Context, req *v1.PortalArticleListReq) (res *v1.PortalArticleListRes, err error) {
-	output, err := service.Cms().PortalArticleList(ctx, mapPortalArticleListInput(req))
+	output, err := contentservice.Cms().PortalArticleList(ctx, mapPortalArticleListInput(req))
 	if err != nil {
 		return nil, err
 	}
@@ -35,7 +36,7 @@ func (c *cPortal) ArticleList(ctx context.Context, req *v1.PortalArticleListReq)
 }
 
 func (c *cPortal) ArticleDetail(ctx context.Context, req *v1.PortalArticleDetailReq) (res *v1.PortalArticleDetailRes, err error) {
-	output, err := service.Cms().PortalArticleDetail(ctx, mapPortalArticleDetailInput(req))
+	output, err := contentservice.Cms().PortalArticleDetail(ctx, mapPortalArticleDetailInput(req))
 	if err != nil {
 		return nil, err
 	}

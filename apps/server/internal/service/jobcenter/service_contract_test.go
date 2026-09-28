@@ -103,7 +103,7 @@ func TestExecutionDataScopeUsesImmutableSnapshot(t *testing.T) {
 func TestSelfScopeGuardsJobAndExecutionEntryPoints(t *testing.T) {
 	job := readJobCenterServiceSource(t, "admin_job.go")
 	for _, expected := range []string{
-		`scope == coreService.DataScopeSelf`,
+		"scope == systemservice.DataScopeSelf",
 		`buildJobDataScopeCondition(scope.Scope, scope.UserId, scope.DeptId, scope.DeptTreeIds, alias, false)`,
 		`buildJobDataScopeCondition(scope.Scope, scope.UserId, scope.DeptId, scope.DeptTreeIds, alias, true)`,
 		`func (s *Service) JobDetail`,
@@ -432,7 +432,7 @@ func TestReadOnlyAlertListCannotRevealReceiverSecrets(t *testing.T) {
 	}
 	list := alert[start:next]
 	for _, expected := range []string{
-		`HasAnyAccessCode(ctx, userIdFromContext(ctx), []string{"job-center:alert:manage"})`,
+		"HasAnyAccessCode(ctx, userIdFromContext(ctx), []string{\"job-center:alert:manage\"})",
 		`maskAlertReceiver(item.Channel, receiver)`,
 	} {
 		if !strings.Contains(list, expected) {
@@ -637,7 +637,7 @@ func TestSensitiveJobPayloadsAreEncryptedAtRestAndDecryptedAtBoundaries(t *testi
 		t.Fatal("Agent assignment must transparently decrypt the immutable handler payload")
 	}
 	detail := readJobCenterServiceSource(t, "admin_execution.go")
-	if !strings.Contains(detail, `jobpayload.DecryptJSONObject(key, tenantIdFromContext(ctx), item.JobId, jobpayload.PurposeTriggerParams`) {
+	if !strings.Contains(detail, "jobpayload.DecryptJSONObject(key, tenantIdFromContext(ctx), item.JobId, jobpayload.PurposeTriggerParams") {
 		t.Fatal("execution detail must transparently decrypt trigger audit params")
 	}
 	startup := readJobCenterServiceSource(t, "scheduler.go")

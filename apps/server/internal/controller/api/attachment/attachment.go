@@ -5,8 +5,8 @@ import (
 
 	"github.com/gogf/gf/v2/net/ghttp"
 
-	v1 "vogo/api/api/attachment/v1"
-	"vogo/internal/service"
+	"vogo/api/api/attachment/v1"
+	systemservice "vogo/internal/service/system"
 )
 
 var Attachment = cAttachment{}
@@ -14,7 +14,7 @@ var Attachment = cAttachment{}
 type cAttachment struct{}
 
 func (c *cAttachment) Download(ctx context.Context, req *v1.DownloadReq) (*v1.DownloadRes, error) {
-	file, err := service.Attachment().ResolveLocalDownload(ctx, req.Token)
+	file, err := systemservice.Attachment().ResolveLocalDownload(ctx, req.Token)
 	if err != nil {
 		return nil, err
 	}

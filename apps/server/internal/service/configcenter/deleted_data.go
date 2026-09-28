@@ -7,13 +7,13 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
-	core "vogo/internal/service"
+	recycleservice "vogo/internal/service/system/recycle"
 )
 
 func init() {
 	for _, table := range []string{"config_app", "config_environment", "config_cluster", "config_namespace", "config_namespace_link", "config_item"} {
 		table := table
-		core.RegisterDeletedRestoreHook(table, func(ctx context.Context, tx gdb.TX, row gdb.Record) error {
+		recycleservice.RegisterDeletedRestoreHook(table, func(ctx context.Context, tx gdb.TX, row gdb.Record) error {
 			return prepareConfigRestorationTx(ctx, tx, table, row)
 		})
 	}

@@ -2,17 +2,19 @@ package system
 
 import (
 	"context"
+
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/util/gconv"
+
 	v1 "vogo/api/admin/system"
 	"vogo/internal/consts"
 	"vogo/internal/model"
-	"vogo/internal/service"
+	systemservice "vogo/internal/service/system"
 )
 
 func (c *cRole) Workspace(ctx context.Context, req *v1.RoleWorkspaceReq) (*v1.RoleWorkspaceRes, error) {
-	output, err := service.Role().PermissionWorkspace(ctx, req.Id)
+	output, err := systemservice.Role().PermissionWorkspace(ctx, req.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -54,14 +56,14 @@ func (c *cRole) SavePermissions(ctx context.Context, req *v1.RolePermissionSaveR
 	if req.CatalogVersion == "" || (req.Id > 0 && req.Version == "") {
 		return nil, gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "请先读取角色及目录版本")
 	}
-	if err := service.Role().Edit(ctx, mapRoleEditInput(&req.RoleEditReq)); err != nil {
+	if err := systemservice.Role().Edit(ctx, mapRoleEditInput(&req.RoleEditReq)); err != nil {
 		return nil, err
 	}
 	return &v1.RolePermissionSaveRes{}, nil
 }
 
 func (c *cRole) ScopePreview(ctx context.Context, req *v1.RoleScopePreviewReq) (*v1.RoleScopePreviewRes, error) {
-	output, err := service.Role().ScopePreview(ctx, model.RoleScopePreviewInput{UserId: req.UserId, DataScope: req.DataScope, DeptIds: req.DeptIds})
+	output, err := systemservice.Role().ScopePreview(ctx, model.RoleScopePreviewInput{UserId: req.UserId, DataScope: req.DataScope, DeptIds: req.DeptIds})
 	if err != nil {
 		return nil, err
 	}

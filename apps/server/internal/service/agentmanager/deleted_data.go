@@ -8,10 +8,12 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	core "vogo/internal/service"
+	recycleservice "vogo/internal/service/system/recycle"
 )
 
-func init() { core.RegisterDeletedRestoreHook("agent_configuration", restoreAgentConfigurationTx) }
+func init() {
+	recycleservice.RegisterDeletedRestoreHook("agent_configuration", restoreAgentConfigurationTx)
+}
 
 func restoreAgentConfigurationTx(ctx context.Context, tx gdb.TX, record gdb.Record) error {
 	var row entity.AgentConfiguration

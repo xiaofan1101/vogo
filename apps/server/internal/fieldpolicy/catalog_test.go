@@ -8,7 +8,7 @@ import (
 )
 
 func TestEveryAdministrativeRouteHasAnExplicitFieldBoundary(t *testing.T) {
-	raw, err := os.ReadFile("../../internal/cmd/admin-openapi.json")
+	raw, err := os.ReadFile("../cmd/admin-openapi.json")
 	if err != nil {
 		t.Fatal(err)
 	}

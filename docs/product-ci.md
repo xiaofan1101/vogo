@@ -10,7 +10,7 @@
 - Agent：bundle/client/task 的 race 测试、vet 与 build；部署、重启及证书生成脚本回归。
 - 保留字段权限契约与生成权限矩阵检查。CI OK 依赖以上所有任务成功。
 
-数据库步骤使用 `scripts/ci/test-postgres.sh`。必须提供 PostgreSQL URL，库名为 `vogo_deleted_test_<name>`，并显式设置 `VOGO_PG_INTEGRATION_RESET=1`。只用于可销毁测试库，不能指向开发或生产数据。脚本不打印 DSN。
+数据库步骤使用 `scripts/ci/test-postgres.sh`。必须提供 PostgreSQL URL，库名为 `vogo_deleted_test_<name>`，并显式设置 `VOGO_PG_INTEGRATION_RESET=1`；同时通过 `VOGO_REDIS_INTEGRATION_ADDR` 提供专用 Redis 的 `host:port`。CI 为此启动独立 Redis 服务。只用于可销毁测试环境，不能指向开发或生产数据。脚本不打印 DSN；缺少数据库或 Redis 配置时，在数据库初始化前停止。
 
 执行顺序为：先运行会重置 schema 的 `internal/integration` 初始化与隔离用例；成功后动态发现并串行运行其他所有 Go 包，关闭重置开关，启用 `VOGO_RUN_DB_TESTS=1` 和 `VOGO_PG_SECURITY_ASSERT_INITIALIZED=1`。流程中心、数据库角色校验以及未来新增的包不会因手工包列表漏跑。
 
@@ -18,7 +18,7 @@
 
 ```sh
 bash scripts/tests/ci_postgres_test.sh
-# 先由操作者提供专用可销毁测试库与 DSN，再执行：
+# 先提供专用可销毁测试库 DSN 和 VOGO_REDIS_INTEGRATION_ADDR，再执行：
 VOGO_PG_INTEGRATION_RESET=1 bash scripts/ci/test-postgres.sh
 pnpm --filter @vben/web-antd-vogo --filter @vben/portal run typecheck
 pnpm test:unit

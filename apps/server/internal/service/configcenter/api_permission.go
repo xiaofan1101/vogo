@@ -2,22 +2,25 @@ package configcenter
 
 import (
 	"context"
+
 	"github.com/gogf/gf/v2/database/gdb"
+
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	coreservice "vogo/internal/service"
+	systemservice "vogo/internal/service/system"
+	"vogo/internal/tenancy"
 )
 
 // ManagedClient is used only after the unified HTTP gate establishes identity.
 func (s *Service) ManagedClient(ctx context.Context) (model.ConfigCenterClientIdentity, error) {
-	access, err := coreservice.CurrentOpenAPIAccess(ctx)
+	access, err := systemservice.CurrentOpenAPIAccess(ctx)
 	if err != nil {
 		return model.ConfigCenterClientIdentity{}, err
 	}
 	identity := model.ConfigCenterClientIdentity{TenantId: access.TenantId, AppId: access.ConfigAppId, EnvironmentId: access.ConfigEnvironmentId, KeyId: access.Key, Scopes: access.NamespaceScopes, ManagedAccess: &access}
-	err = coreservice.Tenant().WithTenantContext(ctx, access.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.Service().WithTenantContext(ctx, access.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		var app entity.ConfigApp
 		if err := dao.ConfigApp.Ctx(ctx).TX(tx).Fields("app_id").Where(do.ConfigApp{TenantId: access.TenantId, Id: access.ConfigAppId, Status: 1}).Scan(&app); err != nil {
 			return err
@@ -32,7 +35,7 @@ func (s *Service) refreshClientPermissionTx(ctx context.Context, tx gdb.TX, iden
 	if identity.ManagedAccess == nil {
 		return identity, configCenterPermissionError("缺少 API 管理授权")
 	}
-	access, err := coreservice.RefreshManagedOpenAPIAccessTx(ctx, tx, *identity.ManagedAccess, code)
+	access, err := systemservice.RefreshManagedOpenAPIAccessTx(ctx, tx, *identity.ManagedAccess, code)
 	if err != nil {
 		return identity, err
 	}

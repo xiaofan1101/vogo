@@ -21,7 +21,8 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
-	"vogo/internal/service"
+	systemconfig "vogo/internal/service/system/config"
+	"vogo/internal/tenancy"
 	"vogo/utility"
 )
 
@@ -218,7 +219,7 @@ func persistOperationLog(entry operationLogEntry, finalize bool) error {
 		UserAgent: entry.UserAgent,
 	}), 5*time.Second)
 	defer cancel()
-	return service.Tenant().WithTenantContext(asyncCtx, entry.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.Service().WithTenantContext(asyncCtx, entry.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		if finalize {
 			result, err := dao.SysLog.Ctx(ctx).TX(tx).Where(do.SysLog{Id: entry.Id, TenantId: entry.TenantId, Status: 3}).Data(do.SysLog{Status: entry.Status, ResponseBody: entry.ResponseBody, Duration: entry.Duration}).Update()
 			if err != nil {
@@ -255,7 +256,7 @@ func isOperationLogModuleEnabled(ctx context.Context, module string) bool {
 	if module == "deleted-data" || module == "notification-center" {
 		return true
 	}
-	value := service.Config().RuntimeString(ctx, "sys.log.module", "auth,user,role,menu,dept,post,dict,config,config-center,job-center,agent-manager,attachment,cron,notice,member,cms")
+	value := systemconfig.Config().RuntimeString(ctx, "sys.log.module", "auth,user,role,menu,dept,post,dict,config,config-center,job-center,agent-manager,attachment,cron,notice,member,cms")
 	for _, item := range strings.Split(value, ",") {
 		if strings.TrimSpace(item) == module {
 			return true

@@ -3,15 +3,15 @@ package configcenter
 import (
 	"context"
 	"strings"
-	"vogo/internal/fieldpolicy"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/dao"
+	"vogo/internal/fieldpolicy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	core "vogo/internal/service"
+	"vogo/internal/relations"
 	"vogo/internal/service/audituser"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
@@ -222,7 +222,7 @@ func (s *Service) AppDelete(ctx context.Context, ids []int64) error {
 	}
 	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range ids {
-			if err := core.RestrictDeletedDataChildrenTx(ctx, tx, "config_app", id); err != nil {
+			if err := relations.RestrictDeletedDataChildrenTx(ctx, tx, "config_app", id); err != nil {
 				return err
 			}
 			if _, err := dao.ConfigInstance.Ctx(ctx).TX(tx).Where(do.ConfigInstance{TenantId: tenantIDFromContext(ctx), AppId: id}).Delete(); err != nil {
@@ -363,7 +363,7 @@ func (s *Service) EnvironmentDelete(ctx context.Context, id int64) error {
 }
 
 func (s *Service) deleteEnvironmentTx(ctx context.Context, tx gdb.TX, tenantID string, id, userID int64) error {
-	if err := core.RestrictDeletedDataChildrenTx(ctx, tx, "config_environment", id); err != nil {
+	if err := relations.RestrictDeletedDataChildrenTx(ctx, tx, "config_environment", id); err != nil {
 		return err
 	}
 	if _, err := dao.ConfigInstance.Ctx(ctx).TX(tx).Where(do.ConfigInstance{TenantId: tenantIDFromContext(ctx), EnvironmentId: id}).Delete(); err != nil {
@@ -483,7 +483,7 @@ func (s *Service) ClusterDelete(ctx context.Context, id int64) error {
 }
 
 func (s *Service) deleteClusterTx(ctx context.Context, tx gdb.TX, tenantID string, id, userID int64) error {
-	if err := core.RestrictDeletedDataChildrenTx(ctx, tx, "config_cluster", id); err != nil {
+	if err := relations.RestrictDeletedDataChildrenTx(ctx, tx, "config_cluster", id); err != nil {
 		return err
 	}
 	root := tx.Model(dao.ConfigCluster.Table()).Where(do.ConfigCluster{TenantId: tenantID, Id: id})
@@ -596,7 +596,7 @@ func (s *Service) NamespaceDelete(ctx context.Context, id int64) error {
 }
 
 func (s *Service) deleteNamespaceTx(ctx context.Context, tx gdb.TX, tenantID string, id, userID int64) error {
-	if err := core.RestrictDeletedDataChildrenTx(ctx, tx, "config_namespace", id); err != nil {
+	if err := relations.RestrictDeletedDataChildrenTx(ctx, tx, "config_namespace", id); err != nil {
 		return err
 	}
 	if _, err := tx.Model(dao.ConfigReleaseMessage.Table()).Where(do.ConfigReleaseMessage{TenantId: tenantID, NamespaceId: id}).Delete(); err != nil {

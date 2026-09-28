@@ -1,0 +1,61 @@
+# Server 服务包边界
+
+对应架构审查 F08。`internal/service/` 根目录只承载业务子目录，不再存在根 Go 包、旧入口转发或兼容别名。Controller、中间件、启动器和已有业务模块都直接引用具体能力。
+
+## 业务归属
+
+| 包 | 职责 |
+| --- | --- |
+| `service/system` | 后台账号、员工、部门、角色、身份源、权限、后台会话、附件和系统维护 |
+| `service/system/config`、`exporttask`、`recycle` | 运行配置、异步导出、删除数据恢复与清除；各自管理状态流转 |
+| `service/member` | 会员资料、等级分组、积分余额、会员认证与登录配置 |
+| `service/content` | 内容与文档、分类、页面及内容块 |
+| `service/commerce` | 套餐购买、支付、退款和供应商实现 |
+| `service/tenant` | 租户管理、套餐授权和生命周期编排 |
+| `service/tenant/runtime`、`backup`、`renewal` | 配额与公开租户查询、备份恢复、续期计算 |
+| `service/notification`、`service/sms` | 通知任务与投递、短信模板与发送；通知不再调用短信私有结果校验 |
+| `service/notification/channel`、`inbox`、`receiver` | 多个调用域共享的通知通道、收件人写入和收件地址校验 |
+| `service/monitor`、`cron`、`logconfig` | 观测与告警、定时任务编排、日志配置 |
+| `service/dashboard`、`service/devtool` | 业务概览、开发工具与代码生成 |
+| `service/agentmanager`、`configcenter`、`jobcenter`、`flowcenter` | 保持已有业务边界，调用新的明确模块入口 |
+
+成员会话缓存及菜单路径校验是会员域的独立能力；内容类型和回收站资源目录是其所属域的元数据。拆分这些子包用于解除具体循环依赖，不增加 DAO 转发层。
+
+## 通用能力
+
+- `bizctx` 持有可信用户与租户上下文。原 Cron、会员文件里的上下文辅助函数已移除，各调用方直接使用此包。
+- `tenancy` 持有租户事务、schema 白名单及受控建库。管理编排和备份恢复共同调用；已有 RLS、事务传播、回滚和 PostgreSQL 受控 DDL 语义保持一致。表白名单和 schema 校验规则保持私有，对外只提供查询函数及表名副本。
+- `dbmodel.RequireOne`、`RequireSingleRow` 检查数据库错误和影响行数。原身份源、短信中的重复实现已移除；业务错误码、提示与底层错误传播保持一致。
+- `relations` 持有关系元数据及完整性检查，`snapshot` 处理备份值，`sessioncache` 封装 Redis 分页扫描。其余日期、手机号、ID 去重等能力归属明确的小包。
+
+业务私有函数仍留在所属模块。跨域真正需要的操作显式导出；不存在为维持根包调用方式而保留的包装函数。`bizctx`、`dbmodel`、`tenancy`、`sessioncache` 不反向依赖业务 Service。
+
+## 调用方与生成器
+
+HTTP 路由、Req/Res、JSON 字段、共享前端类型和权限码没有改变。此次无需新增菜单、i18n 或数据库结构，不涉及数据迁移。
+
+代码生成器的服务文件写入 `internal/service/<module>/generated_<table>.go`，使用模块包名与 `bizctx`；生成的 Controller 引用该模块。渲染测试检查路径、包名和导入，防止后续生成代码重新建立根 Service 包。
+
+## 回归范围
+
+原有测试随模块归位。共用的 PostgreSQL 事务夹具、源码契约读取和上传文件工具进入 `internal/testutil/`。跨域生命周期测试保留全部原有场景；附件工作器的少量测试入口仅存在于 `export_test.go`，不会进入生产二进制。
+
+结构测试检查整个 Service 目录：禁止根包、反向导入根 Service、Service 引用 API DTO 或 HTTP 请求上下文；原 ORM 与显式租户事务检查仍覆盖全部模块。新增通用结果校验测试覆盖零行、多行、数据库错误传播和错误码；上下文测试覆盖可信租户、用户及默认租户行为。
+
+数据库回归显式使用专用 PostgreSQL 与 Redis。需要会话缓存的 Service 测试通过 `pgtest.Main` 配置测试环境，不再依赖其他测试文件偶然注册 Redis 驱动。CI 提供 Redis 服务；本地需要设置 `VOGO_REDIS_INTEGRATION_ADDR`，缺失地址时在初始化数据库前失败。详见 [产品 CI](product-ci.md)。
+
+2026-09-28 本地验收：
+
+| 检查 | 命令与结果 |
+| --- | --- |
+| 全量后端 | `VOGO_RUN_DB_TESTS=0 VOGO_PG_INTEGRATION_DSN='' go test ./...`（在 `apps/server`）通过 |
+| 真实数据库 | 提供专用 PG/Redis 地址后执行 `VOGO_PG_INTEGRATION_RESET=1 bash scripts/ci/test-postgres.sh` 通过；包含初始化、RLS、角色安全断言和所有包的数据库用例 |
+| 并发检测 | `go test -race` 覆盖 `bizctx`、`dbmodel`、`sessioncache`、`tenancy`、会员、系统与回收站包，通过 |
+| CI 入口 | `bash scripts/tests/ci_postgres_test.sh` 通过，覆盖错误目标、缺失 Redis、初始化失败与执行顺序 |
+| 字段权限 | `python3 apps/server/hack/field_catalog.py --check` 通过：76 个资源、1794 个字段、292 条路由 |
+| 前端与共享包 | Node 24.19 下执行标准 `pnpm test:unit`：153 个文件、887 个用例通过 |
+| 差异检查 | `git diff --check`、暂存区差异检查通过 |
+
+本机默认 Node 22.16 不在仓库声明的支持范围；该运行环境中的整套表单异步校验测试曾失败，切换到已安装的 Node 24.19 后全量通过，未修改前端代码。此次没有 UI 或外部 HTTP 契约变更，未重复浏览器验收。远端 GitHub Actions 尚未触发；本地通过不代替远端 CI 状态。
+
+主动补充的逻辑：为服务拆分补充显式 Redis 测试配置和 CI Redis 服务，避免测试包隐式依赖及误连开发缓存；通用租户白名单使用只读查询，防止跨域调用方改写规则。前者只作用于测试与 CI，后者保留原有校验规则，不改变生产认证、授权或会话语义。复核重点为跨模块调用、租户边界、测试覆盖范围和专用测试环境配置。

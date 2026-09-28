@@ -12,24 +12,13 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
+
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/security/jobpayload"
 	"vogo/internal/testutil/pgtest"
 )
 
-func TestMain(m *testing.M) {
-	restore, err := pgtest.ConfigureGoFrameDefaultFromEnv()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "configure PostgreSQL integration database: %v\n", err)
-		os.Exit(1)
-	}
-	code := m.Run()
-	if err = restore(); err != nil {
-		fmt.Fprintf(os.Stderr, "restore PostgreSQL integration database configuration: %v\n", err)
-		code = 1
-	}
-	os.Exit(code)
-}
+func TestMain(m *testing.M) { pgtest.Main(m) }
 
 func TestTransactionRollsBackAllWritesOnCallbackError(t *testing.T) {
 	if os.Getenv("VOGO_RUN_DB_TESTS") != "1" {

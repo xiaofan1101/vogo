@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"strconv"
 	"strings"
-	"vogo/internal/fieldpolicy"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -13,13 +12,15 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
+	"vogo/internal/fieldpolicy"
 	coreModel "vogo/internal/model"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	coreService "vogo/internal/service"
 	"vogo/internal/service/audituser"
 	jobcenterService "vogo/internal/service/jobcenter"
+	systemservice "vogo/internal/service/system"
+	recycleservice "vogo/internal/service/system/recycle"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
@@ -31,7 +32,7 @@ func recordPlatformRuntimeEnvironmentAudit(ctx context.Context, action, tenantID
 		"environmentCode": environmentCode,
 		"status":          status,
 	}
-	if err := coreService.Audit().RecordPlatform(
+	if err := systemservice.Audit().RecordPlatform(
 		ctx, "agent_runtime_environment", action, strconv.FormatInt(environmentID, 10), nil, metadata,
 	); err != nil {
 		g.Log().Errorf(ctx, "记录跨租户 Agent 运行环境平台审计失败 tenant=%s environment=%d action=%s error=%s",
@@ -393,7 +394,7 @@ func (s *Service) runtimeEnvironmentDelete(ctx context.Context, tenantID string,
 				}
 				userID := userIDFromContext(ctx)
 				batch := utility.GenID()
-				if err := coreService.SoftDeleteOwnedRelationsTx(txCtx, tx, "agent_runtime_environment", id, userID, batch); err != nil {
+				if err := recycleservice.SoftDeleteOwnedRelationsTx(txCtx, tx, "agent_runtime_environment", id, userID, batch); err != nil {
 					return err
 				}
 				// Configuration locks also serialize ticket issuance; expired/consumed

@@ -5,27 +5,29 @@ import (
 	"sort"
 	"strings"
 	"time"
-	"vogo/internal/fieldpolicy"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
+	"vogo/internal/fieldpolicy"
 	"vogo/internal/listfilter"
 	coreModel "vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
+	"vogo/internal/relations"
 	"vogo/internal/security/jobpayload"
-	coreService "vogo/internal/service"
 	"vogo/internal/service/audituser"
+	systemservice "vogo/internal/service/system"
+	recycleservice "vogo/internal/service/system/recycle"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
 
 func applyJobDataScope(ctx context.Context, model *gdb.Model, alias string) (*gdb.Model, error) {
-	scope, err := coreService.Role().CurrentDataScope(ctx)
+	scope, err := systemservice.Role().CurrentDataScope(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -37,7 +39,7 @@ func applyJobDataScope(ctx context.Context, model *gdb.Model, alias string) (*gd
 }
 
 func applyExecutionSnapshotDataScope(ctx context.Context, model *gdb.Model, alias string) (*gdb.Model, error) {
-	scope, err := coreService.Role().CurrentDataScope(ctx)
+	scope, err := systemservice.Role().CurrentDataScope(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -53,7 +55,7 @@ func buildJobDataScopeCondition(scope int, userID, deptID int64, deptTreeIDs []i
 	if alias != "" {
 		prefix = alias + "."
 	}
-	if scope == coreService.DataScopeAll {
+	if scope == systemservice.DataScopeAll {
 		return "", nil
 	}
 	deptExpression := prefix + "dept_id"
@@ -62,7 +64,7 @@ func buildJobDataScopeCondition(scope int, userID, deptID int64, deptTreeIDs []i
 		deptExpression = "COALESCE(NULLIF(" + prefix + "definition_snapshot->>'deptId','')::bigint,0)"
 		creatorExpression = "COALESCE(NULLIF(" + prefix + "definition_snapshot->>'createdBy','')::bigint," + prefix + "requested_by,0)"
 	}
-	if scope == coreService.DataScopeSelf {
+	if scope == systemservice.DataScopeSelf {
 		extraDepartments := uniquePositiveIDs(deptTreeIDs)
 		if len(extraDepartments) == 0 {
 			return creatorExpression + " = ?", []any{userID}
@@ -112,7 +114,7 @@ func ensureScriptJobPermission(ctx context.Context, handlerType string) error {
 	if !requiresTrustedExecution(handlerType) {
 		return nil
 	}
-	allowed, err := coreService.Menu().HasAnyAccessCode(ctx, userIdFromContext(ctx), []string{"job-center:job:script"})
+	allowed, err := systemservice.Menu().HasAnyAccessCode(ctx, userIdFromContext(ctx), []string{"job-center:job:script"})
 	if err != nil {
 		return err
 	}
@@ -120,7 +122,7 @@ func ensureScriptJobPermission(ctx context.Context, handlerType string) error {
 }
 
 func resolveJobDeptWriteAccess(ctx context.Context, tenantId string, deptId int64) (int64, error) {
-	scope, err := coreService.Role().CurrentDataScope(ctx)
+	scope, err := systemservice.Role().CurrentDataScope(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -326,7 +328,7 @@ func (s *Service) JobSave(ctx context.Context, input jobmodel.JobSaveInput) (int
 			return err
 		}
 		if requiresTrustedExecution(input.HandlerType) {
-			allowed, err := coreService.Menu().HasAnyAccessCode(txCtx, userId, []string{"job-center:job:script"})
+			allowed, err := systemservice.Menu().HasAnyAccessCode(txCtx, userId, []string{"job-center:job:script"})
 			if err != nil {
 				return err
 			}
@@ -427,7 +429,7 @@ func (s *Service) JobDelete(ctx context.Context, ids []int64) error {
 			if active > 0 {
 				return businessError("任务仍有未结束执行，不能删除")
 			}
-			if err = coreService.RestrictDeletedDataChildrenTx(txCtx, tx, "job_definition", id); err != nil {
+			if err = relations.RestrictDeletedDataChildrenTx(txCtx, tx, "job_definition", id); err != nil {
 				return err
 			}
 			batch := utility.GenID()
@@ -438,7 +440,7 @@ func (s *Service) JobDelete(ctx context.Context, ids []int64) error {
 			if _, err = jobModel.Delete(); err != nil {
 				return err
 			}
-			if err = coreService.SoftDeleteOwnedRelationsTx(txCtx, tx, "job_definition", id, userId, batch); err != nil {
+			if err = recycleservice.SoftDeleteOwnedRelationsTx(txCtx, tx, "job_definition", id, userId, batch); err != nil {
 				return err
 			}
 
@@ -476,7 +478,7 @@ func (s *Service) JobStatus(ctx context.Context, ids []int64, enabled bool) erro
 				allowed := true
 				if requiresTrustedExecution(row.HandlerType) {
 					var err error
-					allowed, err = coreService.Menu().HasAnyAccessCode(txCtx, userId, []string{"job-center:job:script"})
+					allowed, err = systemservice.Menu().HasAnyAccessCode(txCtx, userId, []string{"job-center:job:script"})
 					if err != nil {
 						return err
 					}

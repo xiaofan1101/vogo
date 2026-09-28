@@ -4,11 +4,11 @@ import (
 	"context"
 
 	"vogo/internal/fieldpolicy"
-	coreservice "vogo/internal/service"
+	systemservice "vogo/internal/service/system"
 )
 
 func configFieldContext(ctx context.Context) (context.Context, error) {
-	policy, err := coreservice.Role().CurrentFieldPolicy(ctx)
+	policy, err := systemservice.Role().CurrentFieldPolicy(ctx)
 	if err != nil {
 		return ctx, err
 	}

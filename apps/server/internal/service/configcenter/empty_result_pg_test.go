@@ -18,7 +18,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	coreservice "vogo/internal/service"
+	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
 )
@@ -47,7 +47,7 @@ func TestConfigCenterEmptyResultsPostgres(t *testing.T) {
 		}
 	})
 	rollback := errors.New("rollback empty-result config fixtures")
-	err = coreservice.Tenant().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		appID, environmentID, clusterID, namespaceID, releaseID := utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID()
 		for _, fixture := range []struct {
 			table string

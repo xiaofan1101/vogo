@@ -12,7 +12,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	fm "vogo/internal/model/flowcenter"
-	core "vogo/internal/service"
+	systemservice "vogo/internal/service/system"
 	"vogo/utility"
 )
 
@@ -20,11 +20,11 @@ func related(q *gdb.Model, ctx context.Context) *gdb.Model {
 	return q.Where(`(i.initiator_id=? OR EXISTS(SELECT 1 FROM flow_task ft WHERE ft.tenant_id=i.tenant_id AND ft.instance_id=i.id AND (ft.assignee_id=? OR ft.original_user_id=?)) OR EXISTS(SELECT 1 FROM flow_event fe WHERE fe.tenant_id=i.tenant_id AND fe.instance_id=i.id AND fe.actor_id=?))`, bizctx.UserID(ctx), bizctx.UserID(ctx), bizctx.UserID(ctx), bizctx.UserID(ctx))
 }
 func managementScope(ctx context.Context, m *gdb.Model) (*gdb.Model, error) {
-	scope, e := core.Role().CurrentDataScope(ctx)
+	scope, e := systemservice.Role().CurrentDataScope(ctx)
 	if e != nil {
 		return nil, e
 	}
-	if scope.Scope == core.DataScopeAll {
+	if scope.Scope == systemservice.DataScopeAll {
 		return m, nil
 	}
 	ids := []int64{}
@@ -35,7 +35,7 @@ func managementScope(ctx context.Context, m *gdb.Model) (*gdb.Model, error) {
 			seen[id] = true
 		}
 	}
-	if scope.Scope == core.DataScopeSelf {
+	if scope.Scope == systemservice.DataScopeSelf {
 		if len(scope.DeptTreeIds) == 0 {
 			return m.Where("i.initiator_id", scope.UserId), nil
 		}
@@ -155,7 +155,7 @@ func (s *Service) Detail(ctx context.Context, id int64, pages ...fm.DetailPages)
 		if e != nil {
 			return e
 		}
-		manage, e := core.Menu().HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{"flow:instance:manage"})
+		manage, e := systemservice.Menu().HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{"flow:instance:manage"})
 		if e != nil {
 			return e
 		}

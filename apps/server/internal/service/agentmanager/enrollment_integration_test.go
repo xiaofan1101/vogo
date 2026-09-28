@@ -27,19 +27,7 @@ import (
 	"vogo/internal/testutil/pgtest"
 )
 
-func TestMain(m *testing.M) {
-	restore, err := pgtest.ConfigureGoFrameDefaultFromEnv()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "configure PostgreSQL integration database: %v\n", err)
-		os.Exit(1)
-	}
-	code := m.Run()
-	if err = restore(); err != nil {
-		fmt.Fprintf(os.Stderr, "restore PostgreSQL integration database configuration: %v\n", err)
-		code = 1
-	}
-	os.Exit(code)
-}
+func TestMain(m *testing.M) { pgtest.Main(m) }
 
 func TestEnrollAgentCreatesNodeCredentialAndConfiguredCertificate(t *testing.T) {
 	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {

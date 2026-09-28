@@ -10,13 +10,13 @@ import (
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/security/jobpayload"
-	core "vogo/internal/service"
+	recycleservice "vogo/internal/service/system/recycle"
 )
 
 func init() {
-	core.RegisterDeletedRestoreHook("job_definition", restoreJobDefinitionTx)
-	core.RegisterDeletedRestoreHook("job_dependency", restoreJobDependencyTx)
-	core.RegisterDeletedRestoreHook("job_alert_rule", func(ctx context.Context, tx gdb.TX, row gdb.Record) error {
+	recycleservice.RegisterDeletedRestoreHook("job_definition", restoreJobDefinitionTx)
+	recycleservice.RegisterDeletedRestoreHook("job_dependency", restoreJobDependencyTx)
+	recycleservice.RegisterDeletedRestoreHook("job_alert_rule", func(ctx context.Context, tx gdb.TX, row gdb.Record) error {
 		if row["job_id"].Int64() > 0 {
 			_, err := ensureJobAccess(ctx, tenantIdFromContext(ctx), row["job_id"].Int64())
 			return err

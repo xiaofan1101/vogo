@@ -1,0 +1,503 @@
+package system
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/errors/gcode"
+	"github.com/gogf/gf/v2/errors/gerror"
+	"github.com/gogf/gf/v2/os/gtime"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	"vogo/internal/model/entity"
+	"vogo/internal/security/directory"
+	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/requestorigin"
+	tenantruntime "vogo/internal/service/tenant/runtime"
+	"vogo/internal/tenancy"
+	"vogo/utility"
+)
+
+type sIdentitySource struct{}
+
+var identitySourceService = &sIdentitySource{}
+
+func IdentitySource() *sIdentitySource { return identitySourceService }
+
+const IdentityConfigPurpose = "identity_source.settings"
+const IdentitySnapshotPurpose = "identity_source.snapshot"
+
+func identityError(message string) error {
+	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
+}
+func identityPermission(ctx context.Context, code string) error {
+	if bizctx.TenantID(ctx) == "" || bizctx.UserID(ctx) <= 0 {
+		return identityError("没有身份源管理权限")
+	}
+	allowed, err := Menu().HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{"system:identity-source:" + code})
+	if err != nil {
+		return err
+	}
+	if !allowed {
+		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "没有身份源管理权限")
+	}
+	return nil
+}
+func identityOptional(err error) error {
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	return err
+}
+
+func sourceTx(ctx context.Context, tx gdb.TX, id int64, lock bool) (entity.AdminIdentitySource, error) {
+	var s entity.AdminIdentitySource
+	q := dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: bizctx.TenantID(ctx), Id: id})
+	if lock {
+		q = q.LockUpdate()
+	}
+	err := identityOptional(q.Fields("id,tenant_id,name,kind,status,version,settings,auto_create,sync_interval,stale_seconds,max_revoke_percent,root_dept_id,last_sync_at,last_error,next_sync_at").Scan(&s))
+	if err == nil && s.Id == 0 {
+		err = identityError("身份源不存在")
+	}
+	return s, err
+}
+func sourceConfig(ctx context.Context, s entity.AdminIdentitySource) (directory.Config, error) {
+	var cfg directory.Config
+	if s.Settings == nil {
+		return cfg, identityError("身份源配置缺失")
+	}
+	key, err := jobpayload.Key(ctx)
+	if err != nil {
+		return cfg, err
+	}
+	raw, _, err := jobpayload.DecryptJSONObject(key, s.TenantId, s.Id, IdentityConfigPurpose, s.Settings.Map())
+	if err != nil {
+		return cfg, identityError("身份源配置解密失败")
+	}
+	bytes, err := json.Marshal(raw)
+	if err == nil {
+		err = json.Unmarshal(bytes, &cfg)
+	}
+	cfg.Kind = s.Kind
+	if err == nil {
+		err = cfg.ValidateOrganization()
+	}
+	return cfg, err
+}
+func identityJSON(ctx context.Context, tenant string, id int64, purpose string, value any) (*gjson.Json, error) {
+	key, err := jobpayload.Key(ctx)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var data map[string]any
+	if err = json.Unmarshal(raw, &data); err != nil {
+		return nil, err
+	}
+	sealed, err := jobpayload.EncryptJSONObject(key, tenant, id, purpose, data)
+	if err != nil {
+		return nil, err
+	}
+	return gjson.New(sealed), nil
+}
+func sourceMappingsTx(ctx context.Context, tx gdb.TX, id int64) ([]model.IdentityMapping, error) {
+	var rows []struct {
+		Id            int64
+		ExternalGroup string `json:"external_group"`
+		RoleId        int64  `json:"role_id"`
+	}
+	err := dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Where(do.AdminIdentityMapping{TenantId: bizctx.TenantID(ctx), SourceId: id}).Fields("id,external_group,role_id").OrderAsc("id").Limit(2000).Scan(&rows)
+	out := make([]model.IdentityMapping, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, model.IdentityMapping{ID: r.Id, ExternalGroup: r.ExternalGroup, RoleId: r.RoleId})
+	}
+	return out, err
+}
+func (s *sIdentitySource) List(ctx context.Context, q model.IdentityQuery) ([]model.IdentitySourceItem, int, error) {
+	if err := identityPermission(ctx, "list"); err != nil {
+		return nil, 0, err
+	}
+	items := []model.IdentitySourceItem{}
+	total := 0
+	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+		query := dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: bizctx.TenantID(ctx)})
+		if q.Keyword != "" {
+			query = query.WhereLike("name", "%"+q.Keyword+"%")
+		}
+		var err error
+		total, err = query.Clone().Count()
+		if err != nil {
+			return err
+		}
+		var rows []entity.AdminIdentitySource
+		page, size := identityPage(q)
+		if err = query.Fields("id,name,kind,status,version,auto_create,sync_interval,stale_seconds,max_revoke_percent,root_dept_id,last_sync_at,last_error").OrderDesc("id").Page(page, size).Scan(&rows); err != nil {
+			return err
+		}
+		for _, r := range rows {
+			items = append(items, identitySourceItem(r))
+		}
+		return nil
+	})
+	return items, total, err
+}
+func identityPage(q model.IdentityQuery) (int, int) {
+	page, size := q.Page, q.PageSize
+	if page < 1 {
+		page = 1
+	}
+	if size < 1 {
+		size = 20
+	}
+	if size > 100 {
+		size = 100
+	}
+	return page, size
+}
+func identitySourceItem(r entity.AdminIdentitySource) model.IdentitySourceItem {
+	return model.IdentitySourceItem{IdentitySourceInput: model.IdentitySourceInput{Id: r.Id, Version: r.Version, Name: r.Name, Kind: r.Kind, Status: r.Status, AutoCreate: r.AutoCreate, SyncInterval: r.SyncInterval, StaleSeconds: r.StaleSeconds, MaxRevokePercent: r.MaxRevokePercent}, RootDeptId: r.RootDeptId, LastSyncAt: r.LastSyncAt, LastError: r.LastError}
+}
+func (s *sIdentitySource) Detail(ctx context.Context, id int64) (model.IdentitySourceItem, error) {
+	var out model.IdentitySourceItem
+	if err := identityPermission(ctx, "list"); err != nil {
+		return out, err
+	}
+	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+		row, err := sourceTx(ctx, tx, id, false)
+		if err != nil {
+			return err
+		}
+		cfg, err := sourceConfig(ctx, row)
+		if err != nil {
+			return err
+		}
+		out = identitySourceItem(row)
+		out.HasSecret = cfg.Secret != ""
+		out.HasDirectorySecret = cfg.DirectorySecret != ""
+		cfg.Secret = ""
+		cfg.DirectorySecret = ""
+		out.Config = cfg
+		out.Mappings, err = sourceMappingsTx(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		out.BoundUsers, err = dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: bizctx.TenantID(ctx), SourceId: id}).WhereNotNull("user_id").Count()
+		return err
+	})
+	return out, err
+}
+func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput) (int64, error) {
+	// Preparation may generate SP certificate material. Keep failed saves from
+	// mutating the caller's nested configuration without its matching private key.
+	if in.Config.Federation != nil {
+		federation := *in.Config.Federation
+		in.Config.Federation = &federation
+	}
+	if err := identityPermission(ctx, "manage"); err != nil {
+		return 0, err
+	}
+	if err := identityPermission(ctx, "mapping"); err != nil {
+		return 0, err
+	}
+	if strings.TrimSpace(in.Name) == "" || len([]rune(in.Name)) > 64 || len(in.Mappings) > 2000 {
+		return 0, identityError("身份源名称或映射数量无效")
+	}
+	if in.Status != 1 && in.Status != 2 {
+		return 0, identityError("身份源状态无效")
+	}
+	if in.SyncInterval < 300 || in.SyncInterval > 86400 || in.StaleSeconds < 60 || in.StaleSeconds > 3600 || in.MaxRevokePercent < 0 || in.MaxRevokePercent > 100 {
+		return 0, identityError("同步间隔、状态有效期或撤销阈值无效")
+	}
+	tenant := bizctx.TenantID(ctx)
+	id := in.Id
+	err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		var previous entity.AdminIdentitySource
+		var previousOrganization *directory.OrganizationConfig
+		if id > 0 {
+			var err error
+			previous, err = sourceTx(ctx, tx, id, true)
+			if err != nil {
+				return err
+			}
+			if previous.Version != in.Version || previous.Kind != in.Kind {
+				return identityError("身份源版本已变化，类型不能直接修改")
+			}
+			old, err := sourceConfig(ctx, previous)
+			if err != nil {
+				return err
+			}
+			previousOrganization = old.Organization
+			if in.Kind == "saml" && in.Config.Federation != nil && old.Federation != nil {
+				if in.Config.AppID == "" {
+					in.Config.AppID = old.AppID
+				}
+				if in.Config.Federation.SAML.Certificate == "" {
+					in.Config.Federation.SAML.Certificate = old.Federation.SAML.Certificate
+				}
+			}
+			if in.Config.Secret == "" && !(in.Config.Federation != nil && in.Config.Federation.TokenAuthMethod == "none" && in.Kind != "saml") {
+				in.Config.Secret = old.Secret
+			}
+			if in.Config.DirectorySecret == "" {
+				in.Config.DirectorySecret = old.DirectorySecret
+			}
+			// Application or directory authority cannot be silently swapped underneath stable identity bindings.
+			if old.AppID != in.Config.AppID || old.CorpID != in.Config.CorpID || old.LDAPURL != in.Config.LDAPURL || old.IDAttr != in.Config.IDAttr || old.IssuerURL != in.Config.IssuerURL || federationAuthorityChanged(old, in.Config) {
+				n, err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, SourceId: id}).Count()
+				if err != nil {
+					return err
+				}
+				if n > 0 {
+					return identityError("已有身份绑定，变更目录或企业应用请创建新的身份源")
+				}
+			}
+		} else {
+			id = utility.GenID()
+		}
+		in.Config.Kind = in.Kind
+		if !sameOrganizationConfig(previousOrganization, in.Config.Organization) {
+			if err := requireOrganizationManager(ctx, tx); err != nil {
+				return err
+			}
+		}
+		if err := validateOrganizationTx(ctx, tx, id, in.Config); err != nil {
+			return err
+		}
+		if in.Kind == "saml" && in.Config.AppID == "" {
+			in.Config.AppID = "urn:vogo:saml:" + tenant + ":" + StrconvIdentity(id)
+		}
+		if err := directory.PrepareSAML(&in.Config); err != nil {
+			return identityError(err.Error())
+		}
+		if err := in.Config.Validate(); err != nil {
+			return identityError(err.Error())
+		}
+		if in.Kind != "ldap" && !in.Config.DataOnly() {
+			callbacks := []string{in.Config.RedirectURL}
+			if in.Kind == "saml" {
+				callbacks = append(callbacks, in.Config.Federation.SAML.ACSURL)
+			}
+			for _, target := range callbacks {
+				callback, _ := url.Parse(target)
+				if !requestorigin.IsTrustedOrigin(callback.Scheme+"://"+callback.Host, bizctx.Host(ctx), callback.Scheme, requestorigin.ConfiguredOrigins(ctx)) {
+					return identityError("授权回调必须使用当前管理后台的域名和端口")
+				}
+				callbackTenant, err := tenantruntime.Service().PublicConfig(ctx, &model.TenantPublicConfigInput{Host: callback.Host})
+				if err != nil || callbackTenant.TenantId != tenant {
+					return identityError("授权回调入口不属于当前租户")
+				}
+			}
+		}
+		if in.AutoCreate && (len(in.Config.AllowedGroups) == 0 || len(in.Mappings) == 0) {
+			return identityError("首次登录建号必须配置准入组或部门以及角色映射")
+		}
+		if in.Config.DataOnly() && (in.AutoCreate || len(in.Mappings) > 0 || len(in.Config.AllowedGroups) > 0) {
+			return identityError("人事数据源仅同步组织和员工记录，不创建或授权后台账号")
+		}
+		roles := []int64{}
+		seen := map[string]bool{}
+		for _, mapping := range in.Mappings {
+			key := mapping.ExternalGroup + ":" + StrconvIdentity(mapping.RoleId)
+			if mapping.ExternalGroup == "" || mapping.RoleId <= 0 || seen[key] {
+				return identityError("角色映射不能为空或重复")
+			}
+			seen[key] = true
+			roles = append(roles, mapping.RoleId)
+		}
+		if len(roles) > 0 {
+			if err := ensureTenantRoleIdsAssignable(ctx, tenant, roles); err != nil {
+				return err
+			}
+			protected, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: tenant}).WhereIn("id", roles).Where("is_builtin", true).Count()
+			if err != nil {
+				return err
+			}
+			if protected > 0 {
+				return identityError("身份源不能自动授予内置管理员角色")
+			}
+		}
+		encrypted, err := identityJSON(ctx, tenant, id, IdentityConfigPurpose, in.Config)
+		if err != nil {
+			return err
+		}
+		values := do.AdminIdentitySource{Name: strings.TrimSpace(in.Name), Kind: in.Kind, Status: in.Status, Version: previous.Version + 1, Settings: encrypted, AutoCreate: in.AutoCreate, SyncInterval: in.SyncInterval, StaleSeconds: in.StaleSeconds, MaxRevokePercent: in.MaxRevokePercent, UpdatedBy: bizctx.UserID(ctx), NextSyncAt: gtime.Now()}
+		if in.Config.LoginOnly() {
+			values.NextSyncAt = nil
+		}
+		if in.Id == 0 {
+			values.Id = id
+			values.TenantId = tenant
+			values.CreatedBy = bizctx.UserID(ctx)
+			err = dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(values).Insert())
+		} else {
+			err = dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: tenant, Id: id, Version: in.Version}).Data(values).Update())
+		}
+		if err != nil {
+			return err
+		}
+		// A configuration change revokes issued sessions permanently, even if a later sync validates the identity again.
+		bound, err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, SourceId: id}).WhereNotNull("user_id").Fields("user_id").Order("user_id").Limit(directory.MaxObjects + 1).Array()
+		if err != nil {
+			return err
+		}
+		if len(bound) > directory.MaxObjects {
+			return directory.ErrIncomplete
+		}
+		for _, user := range bound {
+			if err := BumpAdminSessionVersionTx(ctx, tx, tenant, user.Int64()); err != nil {
+				return err
+			}
+		}
+		if _, err = dao.AdminIdentityRoleGrant.Ctx(ctx).TX(tx).Where(do.AdminIdentityRoleGrant{TenantId: tenant, SourceId: id}).Delete(); err != nil {
+			return err
+		}
+		if _, err = dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Where(do.AdminIdentityMapping{TenantId: tenant, SourceId: id}).Delete(); err != nil {
+			return err
+		}
+		for _, m := range in.Mappings {
+			if err = dbmodel.RequireOne(dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Data(do.AdminIdentityMapping{Id: utility.GenID(), TenantId: tenant, SourceId: id, ExternalGroup: m.ExternalGroup, RoleId: m.RoleId}).Insert()); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return id, err
+}
+
+func (s *sIdentitySource) Test(ctx context.Context, id int64, username, password string) (string, error) {
+	if err := identityPermission(ctx, "test"); err != nil {
+		return "", err
+	}
+	var source entity.AdminIdentitySource
+	var cfg directory.Config
+	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+		var err error
+		source, err = sourceTx(ctx, tx, id, false)
+		if err != nil {
+			return err
+		}
+		cfg, err = sourceConfig(ctx, source)
+		return err
+	})
+	if err != nil {
+		return "", err
+	}
+	provider, err := directory.New(cfg)
+	if err != nil {
+		return "", identityError(err.Error())
+	}
+	bounded, cancel := context.WithTimeout(ctx, 45*time.Second)
+	defer cancel()
+	if cfg.LoginOnly() {
+		if err := directory.TestFederationConnection(bounded, cfg); err != nil {
+			return "", identityError(err.Error())
+		}
+		if cfg.Kind == "oidc" {
+			return "协议配置与发现文档验证通过；请通过实际登录验证授权及字段映射", nil
+		}
+		return "协议配置校验通过；请通过实际登录验证授权及字段映射", nil
+	}
+	if username != "" || password != "" {
+		_, err = provider.Authenticate(bounded, username, password)
+	} else {
+		_, err = provider.Snapshot(bounded)
+	}
+	if err != nil {
+		return "", identityError(err.Error())
+	}
+	return "连接与读取验证通过", nil
+}
+
+// ValidateAdminIdentityTx is also called by refresh, AccountGuard and long-running exports.
+// A local account remains independent from enterprise directory availability.
+func ValidateAdminIdentityTx(ctx context.Context, tx gdb.TX, tenant string, userID, sourceID int64) error {
+	if sourceID == 0 {
+		return nil
+	}
+	count, err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).As("ei").InnerJoin("admin_identity_source es", "es.id=ei.source_id AND es.tenant_id=ei.tenant_id").
+		Where("ei.tenant_id", tenant).Where("ei.user_id", userID).Where("ei.source_id", sourceID).Where("ei.status", "active").Where("es.status", 1).Where("ei.source_version=es.version AND ei.valid_until>NOW()").Count()
+	if err != nil {
+		return err
+	}
+	if count != 1 {
+		return AuthSessionExpiredError()
+	}
+	return nil
+}
+
+func StrconvIdentity(id int64) string { return strconv.FormatInt(id, 10) }
+
+// Directory credentials are managed at their source; ordinary password endpoints cannot create a fallback.
+func ensureLocalCredentialTx(ctx context.Context, tx gdb.TX, tenant string, id int64) error {
+	var row entity.AdminUser
+	if err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: id}).Fields("id,identity_source_id,local_login_enabled").LockUpdate().Scan(&row); err != nil {
+		return err
+	}
+	if row.Id == 0 || row.IdentitySourceId != 0 || !row.LocalLoginEnabled {
+		return identityError("企业账号密码由身份源管理")
+	}
+	return nil
+}
+
+// Directory-owned profile fields cannot be overwritten through ordinary user/profile endpoints.
+func ensureDirectoryProfileTx(ctx context.Context, tx gdb.TX, tenant string, userID int64, name, email, phone string, dept *int64) error {
+	var row entity.AdminUser
+	if err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: userID}).Fields("id,identity_source_id,real_name,email,phone,dept_id").LockUpdate().Scan(&row); err != nil {
+		return err
+	}
+	if row.IdentitySourceId != 0 && (row.RealName != name || row.Email != email || row.Phone != phone || dept != nil && row.DeptId != *dept) {
+		return identityError("姓名、邮箱、手机号和部门由企业身份源维护，请在来源平台修改后同步")
+	}
+	return nil
+}
+
+// Built-in administrators must remain local even when roles are assigned after binding.
+func ensureDirectoryRolesTx(ctx context.Context, tx gdb.TX, tenant string, userID int64, roleIDs []int64) error {
+	if len(roleIDs) == 0 {
+		return nil
+	}
+	var row entity.AdminUser
+	if err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: userID}).Fields("identity_source_id").LockUpdate().Scan(&row); err != nil {
+		return err
+	}
+	if row.IdentitySourceId == 0 {
+		return nil
+	}
+	count, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: tenant}).WhereIn("id", roleIDs).Where("is_builtin", true).Count()
+	if err != nil {
+		return err
+	}
+	if count > 0 {
+		return identityError("企业账号不能授予内置管理员角色，请使用本地管理员账号")
+	}
+	return nil
+}
+
+func RevokeUserIdentitiesTx(ctx context.Context, tx gdb.TX, tenant string, id int64, purge bool) error {
+	if _, err := dao.AdminIdentityRoleGrant.Ctx(ctx).TX(tx).Where(do.AdminIdentityRoleGrant{TenantId: tenant, UserId: id}).Delete(); err != nil {
+		return err
+	}
+	values := do.AdminExternalIdentity{Status: "revoked", Reason: "本地账号已删除", ValidUntil: gtime.Now()}
+	if purge {
+		values.UserId = gdb.Raw("NULL")
+	}
+	_, err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, UserId: id}).Data(values).Update()
+	return err
+}

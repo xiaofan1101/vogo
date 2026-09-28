@@ -1,0 +1,105 @@
+package system
+
+import (
+	"context"
+
+	"github.com/gogf/gf/v2/database/gdb"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
+	"vogo/internal/inputerror"
+	"vogo/internal/model/do"
+	"vogo/internal/relations"
+	tenantruntime "vogo/internal/service/tenant/runtime"
+)
+
+func EnsureAttachmentQuotaAvailableTx(ctx context.Context, tx gdb.TX, tenantID string, size int64) error {
+	tenant, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: tenantID}).Fields("id").LockUpdate().One()
+	if err != nil {
+		return err
+	}
+	if tenant.IsEmpty() {
+		return inputerror.Invalid("当前租户不可用")
+	}
+	return tenantruntime.Service().EnsureQuotaAvailable(ctx, tenantID, "max_storage", bytesToMegabytes(size))
+}
+
+func softDeleteAttachmentsRetainingObjectsTx(ctx context.Context, tx gdb.TX, ids []int64) error {
+	for _, id := range ids {
+		if err := relations.RestrictDeletedDataChildrenTx(ctx, tx, "sys_attachment", id); err != nil {
+			return err
+		}
+		if err := validateAttachmentPublicReferencesTx(ctx, tx, id); err != nil {
+			return err
+		}
+		root := dao.SysAttachment.Ctx(ctx).TX(tx).Where(do.SysAttachment{TenantId: bizctx.TenantID(ctx), Id: id})
+		if _, err := root.Data(do.SysAttachment{DeletedBy: bizctx.UserID(ctx)}).Update(); err != nil {
+			return err
+		}
+		if _, err := root.Delete(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func validateAttachmentPublicReferencesTx(ctx context.Context, tx gdb.TX, id int64) error {
+	for _, query := range []*gdb.Model{dbmodel.PublicTX(ctx, tx, dao.TenantContract), dbmodel.PublicTX(ctx, tx, dao.TenantInvoice)} {
+		found, err := query.Unscoped().Where("tenant_id", bizctx.TenantID(ctx)).Where("attachment_id", id).Fields("id").Limit(1).LockUpdate().One()
+		if err != nil {
+			return err
+		}
+		if !found.IsEmpty() {
+			return inputerror.Invalid("文件仍被合同或发票引用")
+		}
+	}
+	return nil
+}
+
+func RequestAttachmentPurgeTx(ctx context.Context, tx gdb.TX, id int64) error {
+	if err := validateAttachmentPublicReferencesTx(ctx, tx, id); err != nil {
+		return err
+	}
+	queue := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{TenantId: bizctx.TenantID(ctx), AttachmentId: id})
+	row, err := queue.Fields("id,status,purge_requested,url,driver,path").Order("id DESC").Limit(1).LockUpdate().One()
+	if err != nil {
+		return err
+	}
+	if row.IsEmpty() {
+		return inputerror.Invalid("缺少文件清理定位信息，不能请求永久删除")
+	}
+	if _, err := AttachmentLocatorFromSnapshot(row["url"].String(), row["driver"].String(), row["path"].String()); err != nil {
+		return inputerror.Invalid("文件定位快照无效")
+	}
+	if row["purge_requested"].Bool() && (row["status"].String() == attachmentQueueStatusPending || row["status"].String() == attachmentQueueStatusProcessing) {
+		return nil
+	}
+	_, err = queue.Where("id", row["id"].Int64()).Data(do.SysAttachmentDeleteQueue{PurgeRequested: true, Status: attachmentQueueStatusPending, RetryCount: 0, Error: ""}).Update()
+	return err
+}
+
+func finalizeAttachmentPurgeTx(ctx context.Context, tx gdb.TX, tenantID string, queueID int64) error {
+	row, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{TenantId: tenantID, Id: queueID, PurgeRequested: true, Status: AttachmentQueueStatusDone}).Fields("attachment_id").One()
+	if err != nil {
+		return err
+	}
+	if row.IsEmpty() {
+		return nil
+	}
+	id := row["attachment_id"].Int64()
+	// Queue owns the immutable locator until object deletion is confirmed.
+	state, err := dao.SysAttachment.Ctx(ctx).TX(tx).Unscoped().Where(do.SysAttachment{TenantId: tenantID, Id: id}).Fields("id,deleted_at").LockUpdate().One()
+	if err != nil {
+		return err
+	}
+	if !state.IsEmpty() && state["deleted_at"].IsNil() {
+		return inputerror.Invalid("附件状态已变化，不能清除定位快照")
+	}
+	root := dao.SysAttachment.Ctx(ctx).TX(tx).Unscoped().Where(do.SysAttachment{TenantId: tenantID, Id: id}).WhereNotNull("deleted_at")
+	if _, err := root.Delete(); err != nil {
+		return err
+	}
+	_, err = dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{TenantId: tenantID, AttachmentId: id}).Delete()
+	return err
+}

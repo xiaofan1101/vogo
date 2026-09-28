@@ -5,20 +5,20 @@ import (
 	"net"
 	"net/url"
 	"strings"
-	"vogo/internal/fieldpolicy"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/util/gconv"
 
 	"vogo/internal/dao"
+	"vogo/internal/fieldpolicy"
 	coreModel "vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/security/jobpayload"
-	coreService "vogo/internal/service"
 	"vogo/internal/service/audituser"
+	systemservice "vogo/internal/service/system"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
@@ -70,7 +70,7 @@ func (s *Service) AlertRuleList(ctx context.Context, input jobmodel.AlertRuleLis
 	if err != nil {
 		return nil, err
 	}
-	canManageReceivers, err := coreService.Menu().HasAnyAccessCode(ctx, userIdFromContext(ctx), []string{"job-center:alert:manage"})
+	canManageReceivers, err := systemservice.Menu().HasAnyAccessCode(ctx, userIdFromContext(ctx), []string{"job-center:alert:manage"})
 	if err != nil {
 		return nil, err
 	}
@@ -142,7 +142,7 @@ func ensureAlertRuleAccess(ctx context.Context, id int64) (*entity.JobAlertRule,
 }
 
 func requireAllDataScope(ctx context.Context) error {
-	scope, err := coreService.Role().CurrentDataScope(ctx)
+	scope, err := systemservice.Role().CurrentDataScope(ctx)
 	if err != nil {
 		return err
 	}

@@ -1,0 +1,401 @@
+package cron
+
+import (
+	"context"
+	"fmt"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/frame/g"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/model"
+	systemservice "vogo/internal/service/system"
+	"vogo/internal/tenancy"
+	"vogo/internal/testutil/pgtest"
+	"vogo/utility"
+)
+
+func newCronQueueFixture(t *testing.T) (context.Context, string, int64, string) {
+	t.Helper()
+	tenant := pgtest.NewTenant(t)
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenant})
+	id := utility.GenID()
+	handler := fmt.Sprintf("cron_fixture_%d", id)
+	CronEngine().Register(handler, func(context.Context) error { return nil })
+	t.Cleanup(func() {
+		CronEngine().mu.Lock()
+		delete(CronEngine().registry, handler)
+		CronEngine().mu.Unlock()
+		if err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM sys_cron_log WHERE tenant_id=$1`, tenant); err != nil {
+				return err
+			}
+			_, err := tx.ExecContext(ctx, `DELETE FROM sys_cron WHERE tenant_id=$1`, tenant)
+			return err
+		}); err != nil {
+			t.Error(err)
+		}
+	})
+	err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		_, err := tx.ExecContext(ctx, `INSERT INTO sys_cron (id,tenant_id,name,invoke_target,cron_expression,misfire_policy,concurrent,status)
+			VALUES($1,$2,'调度回归',$3,'* * * * * *',1,false,1)`, id, tenant, handler)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ctx, tenant, id, handler
+}
+
+func cronFixtureTx(t *testing.T, ctx context.Context, tenant string, fn func(context.Context, gdb.TX) error) {
+	t.Helper()
+	if err := tenancy.Service().WithTenantContext(ctx, tenant, fn); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCronTwoSchedulersClaimOneOccurrencePostgres(t *testing.T) {
+	ctx, tenant, id, handler := newCronQueueFixture(t)
+	now := time.Now().UTC().Truncate(time.Second)
+	cronFixtureTx(t, ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		_, err := tx.ExecContext(ctx, `UPDATE sys_cron SET next_trigger_at=$3 WHERE tenant_id=$1 AND id=$2`, tenant, id, now.Add(-time.Minute))
+		return err
+	})
+	var wg sync.WaitGroup
+	errors := make(chan error, 2)
+	for range 2 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			engine := &sCronEngine{registry: map[string]CronFunc{handler: func(context.Context) error { return nil }}}
+			errors <- tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error { return engine.scheduleDueCronTx(ctx, tx, tenant, now) })
+		}()
+	}
+	wg.Wait()
+	close(errors)
+	for err := range errors {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	cronFixtureTx(t, ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		count, err := tx.Ctx(ctx).Raw(`SELECT COUNT(*) FROM sys_cron_log WHERE tenant_id=$1 AND task_id=$2`, tenant, id).Value()
+		if err != nil {
+			return err
+		}
+		if count.Int() != 1 {
+			return fmt.Errorf("one occurrence became %d executions", count.Int())
+		}
+		return nil
+	})
+}
+
+func TestCronDefinitionChangeCancelsRemoteQueuedAndRunningPostgres(t *testing.T) {
+	ctx, tenant, id, handler := newCronQueueFixture(t)
+	if err := Cron().RunNow(ctx, id, "cron-queued-request-0001"); err != nil {
+		t.Fatal(err)
+	}
+	if err := Cron().Edit(ctx, &model.CronEditInput{Id: id, Name: "已修改", GroupName: "default", InvokeTarget: handler, CronExpression: "0 * * * * *", MisfirePolicy: 1, Status: 1}); err != nil {
+		t.Fatal(err)
+	}
+	cronFixtureTx(t, ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		run, err := claimCronExecutionTx(ctx, tx, tenant)
+		if err != nil {
+			return err
+		}
+		if run.Id != 0 {
+			return fmt.Errorf("another instance claimed a stale definition")
+		}
+		status, err := tx.Ctx(ctx).Raw(`SELECT status FROM sys_cron_log WHERE tenant_id=$1 AND request_id=$2`, tenant, "manual:cron-queued-request-0001").Value()
+		if err == nil && status.Int() != cronCancelled {
+			return fmt.Errorf("old queued execution status=%d", status.Int())
+		}
+		return err
+	})
+	if err := Cron().RunNow(ctx, id, "cron-running-request-0002"); err != nil {
+		t.Fatal(err)
+	}
+	var run cronExecution
+	cronFixtureTx(t, ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		var err error
+		run, err = claimCronExecutionTx(ctx, tx, tenant)
+		return err
+	})
+	if run.Id == 0 {
+		t.Fatal("execution was not claimed")
+	}
+	if err := renewCronExecution(ctx, run); err != nil {
+		t.Fatal(err)
+	}
+	if err := Cron().SetStatus(ctx, []int64{id}, 2); err != nil {
+		t.Fatal(err)
+	}
+	if err := renewCronExecution(ctx, run); err == nil {
+		t.Fatal("remote owner kept renewing a disabled task")
+	}
+}
+
+func TestCronRestartRecoversQueuedButDoesNotReplayUncertainRunPostgres(t *testing.T) {
+	ctx, tenant, id, _ := newCronQueueFixture(t)
+	if err := Cron().RunNow(ctx, id, "cron-restart-request-0001"); err != nil {
+		t.Fatal(err)
+	}
+	var run cronExecution
+	cronFixtureTx(t, ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		var err error
+		run, err = claimCronExecutionTx(ctx, tx, tenant)
+		return err
+	})
+	if run.Id == 0 {
+		t.Fatal("persisted queue was not claimable after losing process memory")
+	}
+	cronFixtureTx(t, ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		if _, err := tx.ExecContext(ctx, `UPDATE sys_cron_log SET lease_until=NOW()-INTERVAL '1 second' WHERE tenant_id=$1 AND id=$2`, tenant, run.Id); err != nil {
+			return err
+		}
+		if err := recoverCronExecutionsTx(ctx, tx, tenant); err != nil {
+			return err
+		}
+		again, err := claimCronExecutionTx(ctx, tx, tenant)
+		if err != nil {
+			return err
+		}
+		if again.Id != 0 {
+			return fmt.Errorf("expired running execution was replayed")
+		}
+		status, err := tx.Ctx(ctx).Raw(`SELECT status FROM sys_cron_log WHERE tenant_id=$1 AND id=$2`, tenant, run.Id).Value()
+		if err == nil && status.Int() != cronUnknown {
+			return fmt.Errorf("lost run status=%d", status.Int())
+		}
+		return err
+	})
+	if err := Cron().RetryLog(ctx, run.Id); err == nil {
+		t.Fatal("uncertain external effect was blindly retried")
+	}
+	if err := renewCronExecution(ctx, run); err == nil {
+		t.Fatal("expired owner regained execution rights")
+	}
+}
+
+func TestCronManualAndRetryRequestsAreIdempotentPostgres(t *testing.T) {
+	ctx, tenant, id, _ := newCronQueueFixture(t)
+	const request = "cron-idempotent-request-0001"
+	for range 2 {
+		if err := Cron().RunNow(ctx, id, request); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var original cronExecution
+	cronFixtureTx(t, ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		var err error
+		original, err = claimCronExecutionTx(ctx, tx, tenant)
+		if err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE sys_cron_log SET status=2,error='test failure',finished_at=NOW(),lease_until=NULL WHERE tenant_id=$1 AND id=$2`, tenant, original.Id)
+		return err
+	})
+	for range 2 {
+		if err := Cron().RetryLog(ctx, original.Id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cronFixtureTx(t, ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		count, err := tx.Ctx(ctx).Raw(`SELECT COUNT(*) FROM sys_cron_log WHERE tenant_id=$1 AND task_id=$2`, tenant, id).Value()
+		if err == nil && count.Int() != 2 {
+			return fmt.Errorf("repeated manual/retry requests created %d records", count.Int())
+		}
+		return err
+	})
+	if err := Cron().Delete(ctx, []int64{id}); err != nil {
+		t.Fatal(err)
+	}
+	cronFixtureTx(t, ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		run, err := claimCronExecutionTx(ctx, tx, tenant)
+		if err == nil && run.Id != 0 {
+			return fmt.Errorf("deleted task remained executable")
+		}
+		return err
+	})
+}
+
+func TestCronClearLogsPreservesLiveQueuePostgres(t *testing.T) {
+	ctx, tenant, id, _ := newCronQueueFixture(t)
+	if err := Cron().RunNow(ctx, id, "cron-clear-request-0001"); err != nil {
+		t.Fatal(err)
+	}
+	var logID int64
+	cronFixtureTx(t, ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		value, err := tx.Ctx(ctx).Raw(`SELECT id FROM sys_cron_log WHERE tenant_id=$1 AND task_id=$2`, tenant, id).Value()
+		logID = value.Int64()
+		return err
+	})
+	if err := Cron().ClearLogs(ctx, []int64{logID}); err == nil {
+		t.Fatal("active queue entry was deleted")
+	}
+}
+
+func TestCronTwoWorkersCannotExecuteSameRunPostgres(t *testing.T) {
+	ctx, tenant, id, handler := newCronQueueFixture(t)
+	if err := Cron().RunNow(ctx, id, "cron-worker-request-0001"); err != nil {
+		t.Fatal(err)
+	}
+	claimed := make(chan cronExecution, 2)
+	workerErrors := make(chan error, 2)
+	var wg sync.WaitGroup
+	for range 2 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			var run cronExecution
+			err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+				var err error
+				run, err = claimCronExecutionTx(ctx, tx, tenant)
+				return err
+			})
+			claimed <- run
+			workerErrors <- err
+		}()
+	}
+	wg.Wait()
+	close(claimed)
+	close(workerErrors)
+	for err := range workerErrors {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	var owner cronExecution
+	owners := 0
+	for run := range claimed {
+		if run.Id > 0 {
+			owner = run
+			owners++
+		}
+	}
+	if owners != 1 {
+		t.Fatalf("one execution acquired by %d workers", owners)
+	}
+	called := false
+	engine := &sCronEngine{registry: map[string]CronFunc{handler: func(ctx context.Context) error {
+		if gdb.TXFromCtx(ctx, g.DB().GetGroup()) != nil {
+			return fmt.Errorf("handler inherited a database transaction")
+		}
+		called = true
+		return nil
+	}}}
+	engine.executeCronRun(ctx, owner)
+	if !called {
+		t.Fatal("claimed handler was not executed")
+	}
+	cronFixtureTx(t, ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		status, err := tx.Ctx(ctx).Raw(`SELECT status FROM sys_cron_log WHERE tenant_id=$1 AND id=$2`, tenant, owner.Id).Value()
+		if err == nil && status.Int() != cronSucceeded {
+			return fmt.Errorf("handler result was not persisted: %d", status.Int())
+		}
+		return err
+	})
+	if err := renewCronExecution(ctx, owner); err == nil {
+		t.Fatal("completed worker retained execution ownership")
+	}
+}
+
+func TestCronRetentionRemovesCancelledQueueButKeepsActiveWorkPostgres(t *testing.T) {
+	ctx, tenant, id, handler := newCronQueueFixture(t)
+	if err := Cron().RunNow(ctx, id, "cron-retention-request-0001"); err != nil {
+		t.Fatal(err)
+	}
+	cronFixtureTx(t, ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		if _, err := tx.ExecContext(ctx, `UPDATE sys_cron_log SET created_at=NOW()-INTERVAL '200 days' WHERE tenant_id=$1 AND task_id=$2`, tenant, id); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO sys_cron_log
+			(id,tenant_id,task_id,definition_version,task_name,invoke_target,status,trigger_kind,request_id,created_at,finished_at)
+			VALUES($1,$2,$3,1,'cancelled',$4,4,'manual','cancelled-retention',NOW()-INTERVAL '200 days',NOW()-INTERVAL '200 days')`, utility.GenID(), tenant, id, handler); err != nil {
+			return err
+		}
+		if err := systemservice.DeleteTenantRetentionBatchesTx(ctx, tx, "sys_cron_log", "created_at", tenant, time.Now().AddDate(0, 0, -180)); err != nil {
+			return err
+		}
+		rows, err := tx.Ctx(ctx).GetAll(`SELECT status FROM sys_cron_log WHERE tenant_id=$1 AND task_id=$2`, tenant, id)
+		if err == nil && (len(rows) != 1 || rows[0]["status"].Int() != cronQueued) {
+			return fmt.Errorf("retention did not preserve exactly the active queue record")
+		}
+		return err
+	})
+}
+
+func TestCronLateSuccessCannotOverrideLostExecutionRightsPostgres(t *testing.T) {
+	for _, invalidation := range []string{"lease", "timeout", "disabled"} {
+		t.Run(invalidation, func(t *testing.T) {
+			ctx, tenant, id, handler := newCronQueueFixture(t)
+			if err := Cron().RunNow(ctx, id, "cron-late-success-request-0001"); err != nil {
+				t.Fatal(err)
+			}
+			var run cronExecution
+			cronFixtureTx(t, ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+				var err error
+				run, err = claimCronExecutionTx(ctx, tx, tenant)
+				return err
+			})
+			engine := &sCronEngine{registry: map[string]CronFunc{handler: func(ctx context.Context) error {
+				// Simulate rights changing after the last heartbeat, before the
+				// callback returns success and before any recovery scan runs.
+				if invalidation == "disabled" {
+					return Cron().SetStatus(ctx, []int64{id}, 2)
+				}
+				return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+					column := "lease_until"
+					if invalidation == "timeout" {
+						column = "timeout_at"
+					}
+					_, err := tx.ExecContext(ctx, "UPDATE sys_cron_log SET "+column+"=NOW()-INTERVAL '1 second' WHERE tenant_id=$1 AND id=$2", tenant, run.Id)
+					return err
+				})
+			}}}
+			engine.executeCronRun(ctx, run)
+			cronFixtureTx(t, ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+				status, err := tx.Ctx(ctx).Raw(`SELECT status FROM sys_cron_log WHERE tenant_id=$1 AND id=$2`, tenant, run.Id).Value()
+				if err == nil && status.Int() != cronUnknown {
+					return fmt.Errorf("late success survived %s invalidation: status=%d", invalidation, status.Int())
+				}
+				return err
+			})
+		})
+	}
+}
+
+func TestCronQueueRuntimeRoleCannotReadOrClaimAnotherTenantPostgres(t *testing.T) {
+	ctx, tenant, _, _ := newCronQueueFixture(t)
+	otherCtx, _, otherID, _ := newCronQueueFixture(t)
+	if err := Cron().RunNow(otherCtx, otherID, "cron-isolation-request-0001"); err != nil {
+		t.Fatal(err)
+	}
+	cronFixtureTx(t, ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		if _, err := tx.ExecContext(ctx, `SET LOCAL ROLE vogo_app`); err != nil {
+			return err
+		}
+		bypass, err := tx.Ctx(ctx).Raw(`SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname=current_user`).Value()
+		if err != nil {
+			return err
+		}
+		if bypass.Bool() {
+			return fmt.Errorf("runtime role bypasses tenant row security")
+		}
+		count, err := tx.Ctx(ctx).Raw(`SELECT COUNT(*) FROM sys_cron_log WHERE task_id=$1`, otherID).Value()
+		if err != nil {
+			return err
+		}
+		if count.Int() != 0 {
+			return fmt.Errorf("RLS exposed another tenant's queued execution")
+		}
+		run, err := claimCronExecutionTx(ctx, tx, tenant)
+		if err == nil && run.Id != 0 {
+			return fmt.Errorf("worker claimed another tenant's queued execution")
+		}
+		return err
+	})
+}

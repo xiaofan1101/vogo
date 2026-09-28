@@ -14,7 +14,7 @@
 - 多角色按最严格模式合并；平台超管使用通配权限。角色的数据范围是另一套规则，不能与字段规则互相覆盖。
 - 现有后端对用户、会员实现读取遮蔽和写入拒绝；筛选补充了字段校验。其他模块尚未全面接入。这些事实不等于全项目已经具备完整字段权限。
 
-代码依据：[目录与合并](../../../apps/server/internal/service/field_permission.go)、[当前账号规则](../../../apps/server/internal/service/role.go)、[现有矩阵](../../../apps/web-antd-vogo/src/views/system/role/edit.vue)、[完整表清单](inventory.md)。
+代码依据：[目录与合并](../../../apps/server/internal/service/system/field_permission.go)、[当前账号规则](../../../apps/server/internal/service/system/role.go)、[现有矩阵](../../../apps/web-antd-vogo/src/views/system/role/edit.vue)、[完整表清单](inventory.md)。
 
 ## 2. 覆盖边界
 

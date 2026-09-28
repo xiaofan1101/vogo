@@ -1,0 +1,391 @@
+package notification
+
+import (
+	"context"
+	"strings"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/errors/gcode"
+	"github.com/gogf/gf/v2/errors/gerror"
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
+	"vogo/internal/fieldpolicy"
+	"vogo/internal/inputerror"
+	"vogo/internal/listfilter"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	"vogo/internal/relations"
+	"vogo/internal/service/audituser"
+	notificationinbox "vogo/internal/service/notification/inbox"
+	"vogo/internal/tenancy"
+	"vogo/internal/utility/batchids"
+	"vogo/utility"
+)
+
+type sNotice struct{}
+
+var noticeService = &sNotice{}
+
+func Notice() *sNotice {
+	return noticeService
+}
+
+func (s *sNotice) List(ctx context.Context, req *model.NoticeListInput) (*model.NoticeListOutput, error) {
+	createdRange, err := listfilter.ParseListCreatedRange(req.CreatedFrom, req.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
+	filters, err := listfilter.Prepare(ctx, nil, bizctx.TenantIDOrDefault(ctx), "notice", req.Filters, nil)
+	if err != nil {
+		return nil, err
+	}
+	baseModel := func() *gdb.Model {
+		model := dao.AdminNotice.Ctx(ctx).Where(do.AdminNotice{TenantId: bizctx.TenantIDOrDefault(ctx)})
+		if req.Title != "" {
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "title ILIKE ?"), "%"+req.Title+"%")
+		}
+		if req.Type > 0 {
+			model = model.Where("type", req.Type)
+		}
+		if req.Status > 0 {
+			model = model.Where("status", req.Status)
+		}
+		model = createdRange.Apply(model, "created_at")
+		if req.TargetType != "" {
+			model = model.Where("target_type = ?", req.TargetType)
+		}
+		return model
+	}
+
+	buildModel := func() *gdb.Model { return filters.Apply(baseModel()) }
+	total, err := buildModel().Count()
+	if err != nil {
+		return nil, err
+	}
+	result := make([]model.NoticeItem, 0)
+	if err := buildModel().
+		Fields("id,title,content,type,target_type,target_ids,status,sort,remark,created_by,updated_by,created_at,updated_at,source_kind,delivery_settings").
+		Order("sort ASC, id DESC").
+		Limit((req.Page-1)*req.PageSize, req.PageSize).
+		Scan(&result); err != nil {
+		return nil, err
+	}
+	if err := audituser.Fill(ctx, bizctx.TenantIDOrDefault(ctx), result, func(item *model.NoticeItem) *model.AuditInfo {
+		return &item.AuditInfo
+	}); err != nil {
+		return nil, err
+	}
+	return &model.NoticeListOutput{Items: result, Total: total}, nil
+}
+
+func (s *sNotice) Edit(ctx context.Context, req *model.NoticeEditInput) error {
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	userId := bizctx.UserID(ctx)
+	targetType := strings.TrimSpace(req.TargetType)
+	if targetType == "" {
+		targetType = "all"
+	}
+	targetIds := batchids.UniqueInt64s(req.TargetIds)
+	if targetType == "users" && len(targetIds) == 0 {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "请选择接收用户")
+	}
+
+	noticeId := req.Id
+	var notifyUserIds []int64
+	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		settings, err := prepareNoticeDeliverySettingsTx(ctx, tx, tenantId, noticeId, req.DeliverySettings)
+		if err != nil {
+			return err
+		}
+		if noticeId > 0 {
+			result, err := dao.AdminNotice.Ctx(ctx).TX(tx).
+				Where(do.AdminNotice{Id: noticeId, TenantId: tenantId}).
+				Data(do.AdminNotice{
+					DeliverySettings: gjson.New(settings),
+					Title:            req.Title,
+					Content:          req.Content,
+					Type:             req.Type,
+					TargetType:       targetType,
+					TargetIds:        gjson.New(targetIds),
+					Status:           req.Status,
+					Sort:             req.Sort,
+					Remark:           req.Remark,
+					UpdatedBy:        userId,
+				}).
+				Update()
+			if err != nil {
+				return err
+			}
+			affected, err := result.RowsAffected()
+			if err != nil {
+				return err
+			}
+			if affected == 0 {
+				return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "通知公告不存在")
+			}
+		} else {
+			noticeId = utility.GenID()
+			if _, err := dao.AdminNotice.Ctx(ctx).TX(tx).Data(do.AdminNotice{
+				Id:               noticeId,
+				TenantId:         tenantId,
+				DeliverySettings: gjson.New(settings),
+				Title:            req.Title,
+				Content:          req.Content,
+				Type:             req.Type,
+				TargetType:       targetType,
+				TargetIds:        gjson.New(targetIds),
+				Status:           req.Status,
+				Sort:             req.Sort,
+				Remark:           req.Remark,
+				CreatedBy:        userId,
+			}).Insert(); err != nil {
+				return err
+			}
+		}
+
+		if req.Status == 1 {
+			resolved, err := notificationinbox.SyncNoticeRecipients(ctx, tx, tenantId, noticeId, targetType, targetIds)
+			if err != nil {
+				return err
+			}
+			notifyUserIds = resolved
+			if err := enqueueNoticeDeliveriesTx(ctx, tx, tenantId, noticeId, resolved); err != nil {
+				return err
+			}
+			_, err = dao.AdminNotice.Ctx(ctx).TX(tx).
+				Where(do.AdminNotice{Id: noticeId, TenantId: tenantId}).
+				WhereNull("published_at").
+				Data(do.AdminNotice{PublishedAt: gtime.Now()}).
+				Update()
+			return err
+		}
+		return cancelNoticeDeliveriesTx(ctx, tx, tenantId, []int64{noticeId})
+	})
+	if err == nil && len(notifyUserIds) > 0 {
+		inboxNoticeHub.publish(tenantId, notifyUserIds)
+	}
+	return err
+}
+
+func (s *sNotice) Delete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	userId := bizctx.UserID(ctx)
+	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		for _, id := range ids {
+			root, err := dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{TenantId: tenantId, Id: id}).Fields("id").LockUpdate().One()
+			if err != nil {
+				return err
+			}
+			if root.IsEmpty() {
+				return inputerror.Invalid("通知不存在")
+			}
+			if err := cancelNoticeDeliveriesTx(ctx, tx, tenantId, []int64{id}); err != nil {
+				return err
+			}
+			batch := utility.GenID()
+			if err := relations.SoftDeletePermissionRelationsTx(ctx, tx, tenantId, "admin_notice", id, userId, batch); err != nil {
+				return err
+			}
+			if _, err := dao.AdminNotice.Ctx(ctx).TX(tx).
+				Where(do.AdminNotice{Id: id, TenantId: tenantId}).
+				Data(do.AdminNotice{DeletedBy: userId, DeleteBatchId: batch}).
+				Update(); err != nil {
+				return err
+			}
+			if _, err := dao.AdminNotice.Ctx(ctx).TX(tx).
+				Where(do.AdminNotice{Id: id, TenantId: tenantId}).
+				Delete(); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (s *sNotice) SetStatus(ctx context.Context, id int64, status int) error {
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	var notifyUserIds []int64
+	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		var notice struct {
+			Id         int64       `json:"id"`
+			TargetType string      `json:"target_type"`
+			TargetIds  *gjson.Json `json:"target_ids"`
+		}
+		if err := dao.AdminNotice.Ctx(ctx).TX(tx).
+			Fields("id, target_type, target_ids").
+			Where(do.AdminNotice{Id: id, TenantId: tenantId}).
+			LockUpdate().Scan(&notice); err != nil && !dbmodel.IsNoRows(err) {
+			return err
+		}
+		if notice.Id == 0 {
+			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "通知公告不存在")
+		}
+		if _, err := dao.AdminNotice.Ctx(ctx).TX(tx).
+			Where(do.AdminNotice{Id: id, TenantId: tenantId}).
+			Data(do.AdminNotice{Status: status, UpdatedBy: bizctx.UserID(ctx)}).
+			Update(); err != nil {
+			return err
+		}
+		if status != 1 {
+			return cancelNoticeDeliveriesTx(ctx, tx, tenantId, []int64{id})
+		}
+		resolved, err := notificationinbox.SyncNoticeRecipients(ctx, tx, tenantId, id, notice.TargetType, notificationinbox.Int64sFromJSON(notice.TargetIds))
+		if err != nil {
+			return err
+		}
+		notifyUserIds = resolved
+		if err := enqueueNoticeDeliveriesTx(ctx, tx, tenantId, id, resolved); err != nil {
+			return err
+		}
+		_, err = dao.AdminNotice.Ctx(ctx).TX(tx).
+			Where(do.AdminNotice{Id: id, TenantId: tenantId}).
+			WhereNull("published_at").
+			Data(do.AdminNotice{PublishedAt: gtime.Now()}).
+			Update()
+		return err
+	})
+	if err == nil && len(notifyUserIds) > 0 {
+		inboxNoticeHub.publish(tenantId, notifyUserIds)
+	}
+	return err
+}
+
+func (s *sNotice) InboxList(ctx context.Context, input model.NoticeInboxListInput) (*model.NoticeInboxListOutput, error) {
+	span, err := listfilter.ParseListCreatedRange(input.CreatedFrom, input.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
+	if input.Page < 1 {
+		input.Page = 1
+	}
+	if input.PageSize < 1 || input.PageSize > 100 {
+		input.PageSize = 20
+	}
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	userId := bizctx.UserID(ctx)
+	buildModel := func() *gdb.Model {
+		query := dao.AdminNoticeRecipient.Ctx(ctx).
+			As("r").
+			InnerJoin("admin_notice n", "n.id = r.notice_id AND n.tenant_id = r.tenant_id").
+			Where("r.tenant_id", tenantId).
+			Where("r.user_id", userId).
+			Where("r.dismissed_at IS NULL").
+			Where("n.status", 1).
+			Where("n.deleted_at IS NULL")
+		if input.UnreadOnly {
+			query = query.Where("r.is_read", false)
+		}
+		if input.Category != "" {
+			query = query.Where("n.source_kind", input.Category)
+		}
+		if input.Keyword != "" {
+			query = query.Where(fieldpolicy.KeywordSQL(ctx, "(n.title ILIKE ? OR n.content ILIKE ?)"), "%"+input.Keyword+"%", "%"+input.Keyword+"%")
+		}
+		query = span.Apply(query, "COALESCE(n.published_at,n.created_at)")
+		return query
+	}
+	total, err := buildModel().Count()
+	if err != nil {
+		return nil, err
+	}
+	items := make([]model.NoticeInboxItem, 0)
+	if err := buildModel().
+		Fields("r.id, r.notice_id, n.title, n.content, n.type, n.source_kind, r.is_read, COALESCE(n.published_at, n.created_at) AS created_at").
+		Order("COALESCE(n.published_at, n.created_at) DESC, r.id DESC").
+		Limit((input.Page-1)*input.PageSize, input.PageSize).
+		Scan(&items); err != nil {
+		return nil, err
+	}
+	unreadCount, err := dao.AdminNoticeRecipient.Ctx(ctx).
+		As("r").
+		InnerJoin("admin_notice n", "n.id = r.notice_id AND n.tenant_id = r.tenant_id").
+		Where("r.tenant_id", tenantId).
+		Where("r.user_id", userId).
+		Where("r.is_read", false).
+		Where("r.dismissed_at IS NULL").
+		Where("n.status", 1).
+		Where("n.deleted_at IS NULL").
+		Count()
+	if err != nil {
+		return nil, err
+	}
+	return &model.NoticeInboxListOutput{Items: items, Total: total, UnreadCount: unreadCount}, nil
+}
+
+func (s *sNotice) MarkInboxRead(ctx context.Context, id int64) error {
+	_, err := dao.AdminNoticeRecipient.Ctx(ctx).
+		Where(do.AdminNoticeRecipient{Id: id, TenantId: bizctx.TenantIDOrDefault(ctx), UserId: bizctx.UserID(ctx)}).
+		Data(do.AdminNoticeRecipient{IsRead: true, ReadAt: gtime.Now()}).
+		Update()
+	return err
+}
+
+func (s *sNotice) MarkAllInboxRead(ctx context.Context) error {
+	_, err := dao.AdminNoticeRecipient.Ctx(ctx).
+		Where(do.AdminNoticeRecipient{TenantId: bizctx.TenantIDOrDefault(ctx), UserId: bizctx.UserID(ctx), IsRead: false}).
+		Where("dismissed_at IS NULL").
+		Data(do.AdminNoticeRecipient{IsRead: true, ReadAt: gtime.Now()}).
+		Update()
+	return err
+}
+
+func (s *sNotice) DismissInboxItem(ctx context.Context, id int64) error {
+	_, err := dao.AdminNoticeRecipient.Ctx(ctx).
+		Where(do.AdminNoticeRecipient{Id: id, TenantId: bizctx.TenantIDOrDefault(ctx), UserId: bizctx.UserID(ctx)}).
+		Data(do.AdminNoticeRecipient{DismissedAt: gtime.Now()}).
+		Update()
+	return err
+}
+
+func (s *sNotice) ClearInbox(ctx context.Context) error {
+	_, err := dao.AdminNoticeRecipient.Ctx(ctx).
+		Where(do.AdminNoticeRecipient{TenantId: bizctx.TenantIDOrDefault(ctx), UserId: bizctx.UserID(ctx)}).
+		Where("dismissed_at IS NULL").
+		Data(do.AdminNoticeRecipient{DismissedAt: gtime.Now()}).
+		Update()
+	return err
+}
+
+func (s *sNotice) SubscribeInbox(ctx context.Context) (<-chan struct{}, func()) {
+	return inboxNoticeHub.subscribe(bizctx.TenantIDOrDefault(ctx), bizctx.UserID(ctx))
+}
+
+func (s *sNotice) InboxDetail(ctx context.Context, id int64) (*model.NoticeInboxItem, error) {
+	var item model.NoticeInboxItem
+	err := dao.AdminNoticeRecipient.Ctx(ctx).As("r").InnerJoin("admin_notice n", "n.id=r.notice_id AND n.tenant_id=r.tenant_id").Where("r.tenant_id", bizctx.TenantIDOrDefault(ctx)).Where("r.user_id", bizctx.UserID(ctx)).Where("r.id", id).WhereNull("r.dismissed_at").Where("n.status", 1).WhereNull("n.deleted_at").Fields("r.id,r.notice_id,n.title,n.content,n.type,n.source_kind,r.is_read,COALESCE(n.published_at,n.created_at) AS created_at").Scan(&item)
+	if err != nil && !dbmodel.IsNoRows(err) {
+		return nil, err
+	}
+	if item.Id == 0 {
+		return nil, inputerror.Invalid("通知不存在或已移除")
+	}
+	return &item, nil
+}
+func (s *sNotice) MarkInboxReadBatch(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	tenant, user := bizctx.TenantIDOrDefault(ctx), bizctx.UserID(ctx)
+	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		records, err := dao.AdminNoticeRecipient.Ctx(ctx).TX(tx).Where(do.AdminNoticeRecipient{TenantId: tenant, UserId: user}).WhereIn("id", ids).WhereNull("dismissed_at").Fields("id").Order("id").LockUpdate().Array()
+		if err != nil {
+			return err
+		}
+		if len(records) != len(ids) {
+			return inputerror.Invalid("部分通知不存在或不属于当前收件箱")
+		}
+		_, err = dao.AdminNoticeRecipient.Ctx(ctx).TX(tx).Where(do.AdminNoticeRecipient{TenantId: tenant, UserId: user}).WhereIn("id", ids).Data(do.AdminNoticeRecipient{IsRead: true, ReadAt: gtime.Now()}).Update()
+		return err
+	})
+}

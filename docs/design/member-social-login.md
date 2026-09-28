@@ -14,12 +14,12 @@
 
 | 当前事实 | 对本方案的影响 |
 | --- | --- |
-| [会员服务](../../apps/server/internal/service/member.go)已有密码注册、登录、Redis 会话和数据库 `sessionVersion` | 第三方登录复用会员会话签发与有效性校验；不能复制一套绕开禁用、删除与版本检查的登录逻辑 |
+| [会员服务](../../apps/server/internal/service/member/member.go)已有密码注册、登录、Redis 会话和数据库 `sessionVersion` | 第三方登录复用会员会话签发与有效性校验；不能复制一套绕开禁用、删除与版本检查的登录逻辑 |
 | [会员中心](../../apps/portal/src/App.vue)已有资料、签到、积分、余额、通知和安全页签 | 增加短信登录、第三方按钮、扫码/登录完成页及安全页中的登录方式管理 |
-| [会员业务服务](../../apps/server/internal/service/member_operations.go)按登录身份限定租户和会员；分组主要过滤导航菜单 | 登录方式不改变数据范围、等级、分组和业务权限 |
-| [后台企业身份源](../../apps/server/internal/service/identity_login.go)已有一次性 state、浏览器绑定、配置版本与加密配置 | 可借鉴机制和复用独立的加密/随机数等工具；不复用后台账号建号、部门同步和角色映射 |
+| [会员业务服务](../../apps/server/internal/service/member/member_operations.go)按登录身份限定租户和会员；分组主要过滤导航菜单 | 登录方式不改变数据范围、等级、分组和业务权限 |
+| [后台企业身份源](../../apps/server/internal/service/system/identity_login.go)已有一次性 state、浏览器绑定、配置版本与加密配置 | 可借鉴机制和复用独立的加密/随机数等工具；不复用后台账号建号、部门同步和角色映射 |
 | [初始化结构](../../apps/server/manifest/sql/shared.sql)中会员密码必填，手机号和邮箱非空时租户内唯一 | 需要显式支持无本地密码的会员；不能伪造密码、手机号、邮箱来通过约束 |
-| [短信服务](../../apps/server/internal/service/sms.go)已有租户通道、模板、幂等发送与不确定结果处理，但会保存渲染正文和模板变量 | 可复用投递基础，须增加认证短信专用入口；验证码不得进入现有明文快照和变量留存路径，当前不等于已有短信登录 |
+| [短信服务](../../apps/server/internal/service/sms/sms.go)已有租户通道、模板、幂等发送与不确定结果处理，但会保存渲染正文和模板变量 | 可复用投递基础，须增加认证短信专用入口；验证码不得进入现有明文快照和变量留存路径，当前不等于已有短信登录 |
 | 官网当前将会员 Access Token 存在 `localStorage`，退出只清前端状态 | 本期增加服务端会员退出；不自动扩展为一套新的刷新 Token 系统 |
 | [开放 API 守卫](../../apps/server/internal/middleware/open_api.go)采用明确的协议入口白名单 | 新会员认证路径必须逐条登记，并使用自己的认证协议，不加入后台开放集成 Token 目录 |
 
@@ -394,9 +394,9 @@ Apple server-to-server 通知采用独立入口，校验 JWT 签名、issuer/aud
 
 下列路径均位于 `/api/v1`，为新增设计。API 定义放 `api/api/member/v1`；管理接口放 `api/admin/member`，平台接口按现有平台模块结构落位。
 
-建议将供应商 HTTP 协议适配放 `internal/security/memberoauth/`，只提供授权 URL 构造、换码验签、标准化身份和适用的撤销操作，不访问会员数据库。会员建号、绑定、状态机、来源配置与会话编排放 `internal/service/member_oauth*.go`，controller 保持入口校验和结果映射。标准化身份包含 provider、应用范围、subject、可选 UnionID、可选展示资料及验证来源；接口不能仅返回一个未经校验的邮箱。标准 OAuth/OIDC 和 JWT 验证优先使用维护中的协议库，不手写签名验证或凭空共享后台目录适配器。
+建议将供应商 HTTP 协议适配放 `internal/security/memberoauth/`，只提供授权 URL 构造、换码验签、标准化身份和适用的撤销操作，不访问会员数据库。会员建号、绑定、状态机、来源配置与会话编排放 `internal/service/member/member_auth*.go`，controller 保持入口校验和结果映射。标准化身份包含 provider、应用范围、subject、可选 UnionID、可选展示资料及验证来源；接口不能仅返回一个未经校验的邮箱。标准 OAuth/OIDC 和 JWT 验证优先使用维护中的协议库，不手写签名验证或凭空共享后台目录适配器。
 
-短信挑战与手机号归属放 `internal/service/member_sms*.go`，底层复用经过敏感变量改造的短信传输；QR 编排放 `member_qr*.go`。三者复用统一的会员身份解析、凭据变更锁、注册确认和会话签发，不各写一套忽略会员状态的登录逻辑。
+短信挑战与手机号归属放 `internal/service/member/member_auth_sms.go`，底层复用经过敏感变量改造的短信传输；QR 编排放 `internal/service/member/member_auth_qr.go`。三者复用统一的会员身份解析、凭据变更锁、注册确认和会话签发，不各写一套忽略会员状态的登录逻辑。
 
 | 方法与路径 | 主体与作用 |
 | --- | --- |

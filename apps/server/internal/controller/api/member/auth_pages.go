@@ -4,13 +4,15 @@ import (
 	"bytes"
 	"context"
 	"embed"
-	"github.com/gogf/gf/v2/net/ghttp"
 	"html/template"
 	"net/http"
 	"net/url"
-	v1 "vogo/api/api/member/v1"
+
+	"github.com/gogf/gf/v2/net/ghttp"
+
+	"vogo/api/api/member/v1"
 	"vogo/internal/security/memberoauth"
-	"vogo/internal/service"
+	memberservice "vogo/internal/service/member"
 )
 
 //go:embed pages/*.html
@@ -50,7 +52,7 @@ func (c *cMember) AuthEntry(ctx context.Context, req *v1.AuthEntryReq) (*v1.Auth
 	if _, err := memberBoundary(ctx, true, false, false); memberPageError(ctx, err) {
 		return nil, nil
 	}
-	location, browser, err := service.MemberAuth().Entry(ctx, req.Ticket, memberBrowser(ctx))
+	location, browser, err := memberservice.MemberAuth().Entry(ctx, req.Ticket, memberBrowser(ctx))
 	if !memberPageError(ctx, err) {
 		memberSetBrowser(ctx, browser)
 		memberRedirect(ctx, location)
@@ -62,7 +64,7 @@ func (c *cMember) AuthCallback(ctx context.Context, req *v1.AuthCallbackReq) (*v
 		return nil, nil
 	}
 	if req.Provider == "alipay" && req.Entry != "" {
-		cfg, _, err := service.MemberAuth().JSAPIEntry(ctx, req.Entry, memberBrowser(ctx))
+		cfg, _, err := memberservice.MemberAuth().JSAPIEntry(ctx, req.Entry, memberBrowser(ctx))
 		if memberPageError(ctx, err) {
 			return nil, nil
 		}
@@ -81,7 +83,7 @@ func (c *cMember) AuthCallback(ctx context.Context, req *v1.AuthCallbackReq) (*v
 	if req.Error != "" {
 		code = ""
 	}
-	location, err := service.MemberAuth().Callback(ctx, req.Provider, req.AppRef, req.State, code, memberBrowser(ctx))
+	location, err := memberservice.MemberAuth().Callback(ctx, req.Provider, req.AppRef, req.State, code, memberBrowser(ctx))
 	if !memberPageError(ctx, err) {
 		memberRedirect(ctx, location)
 	}
@@ -97,7 +99,7 @@ func (c *cMember) AuthAppleCallback(ctx context.Context, req *v1.AuthAppleCallba
 		memberPageError(ctx, memberAuthError())
 		return nil, nil
 	}
-	location, err := service.MemberAuth().AppleReceive(ctx, req.State, req.Code, req.AppRef)
+	location, err := memberservice.MemberAuth().AppleReceive(ctx, req.State, req.Code, req.AppRef)
 	if !memberPageError(ctx, err) {
 		memberRedirect(ctx, location)
 	}
@@ -107,7 +109,7 @@ func (c *cMember) AuthResume(ctx context.Context, req *v1.AuthResumeReq) (*v1.Au
 	if _, err := memberBoundary(ctx, true, false, false); memberPageError(ctx, err) {
 		return nil, nil
 	}
-	location, err := service.MemberAuth().Resume(ctx, req.Ticket, memberBrowser(ctx))
+	location, err := memberservice.MemberAuth().Resume(ctx, req.Ticket, memberBrowser(ctx))
 	if !memberPageError(ctx, err) {
 		memberRedirect(ctx, location)
 	}
@@ -117,7 +119,7 @@ func (c *cMember) QRScan(ctx context.Context, req *v1.QRScanReq) (*v1.AuthEntryR
 	if _, err := memberBoundary(ctx, true, false, false); memberPageError(ctx, err) {
 		return nil, nil
 	}
-	qr, err := service.MemberAuth().QRScan(ctx, req.Ticket)
+	qr, err := memberservice.MemberAuth().QRScan(ctx, req.Ticket)
 	if !memberPageError(ctx, err) {
 		memberRender(ctx, memberPageData{Mode: "scan", Ticket: req.Ticket, Origin: qr.Origin, Device: qr.DeviceHint, DisplayCode: qr.DisplayCode})
 	}
@@ -127,7 +129,7 @@ func (c *cMember) QRConfirm(ctx context.Context, req *v1.QRConfirmReq) (*v1.Auth
 	if _, err := memberBoundary(ctx, true, false, false); memberPageError(ctx, err) {
 		return nil, nil
 	}
-	qr, err := service.MemberAuth().QRConfirmation(ctx, req.Ticket, memberBrowser(ctx), "", false)
+	qr, err := memberservice.MemberAuth().QRConfirmation(ctx, req.Ticket, memberBrowser(ctx), "", false)
 	if !memberPageError(ctx, err) {
 		memberRender(ctx, memberPageData{Mode: "confirm", Ticket: req.Ticket, Origin: qr.Origin, Device: qr.DeviceHint, DisplayCode: qr.DisplayCode})
 	}
@@ -140,5 +142,5 @@ func (c *cMember) QRApprove(ctx context.Context, req *v1.QRApproveReq) (*v1.QRRe
 	if !req.Confirm {
 		return nil, memberAuthError()
 	}
-	return mapQR(service.MemberAuth().QRConfirmation(ctx, req.Ticket, memberBrowser(ctx), req.Verifier, true))
+	return mapQR(memberservice.MemberAuth().QRConfirmation(ctx, req.Ticket, memberBrowser(ctx), req.Verifier, true))
 }

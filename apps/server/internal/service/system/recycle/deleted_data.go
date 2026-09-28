@@ -1,0 +1,718 @@
+package recycle
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/errors/gcode"
+	"github.com/gogf/gf/v2/errors/gerror"
+	"github.com/lib/pq"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/inputerror"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	"vogo/internal/relations"
+	membermenu "vogo/internal/service/member/menuaccess"
+	membersessions "vogo/internal/service/member/sessioncache"
+	systemservice "vogo/internal/service/system"
+	systemconfig "vogo/internal/service/system/config"
+	recyclecatalog "vogo/internal/service/system/recycle/catalog"
+	"vogo/internal/tenancy"
+	"vogo/internal/utility/batchids"
+)
+
+type sDeletedData struct{}
+
+var deletedDataService = &sDeletedData{}
+
+func DeletedData() *sDeletedData { return deletedDataService }
+
+func authorizeDeletedData(ctx context.Context, key, action string) (recyclecatalog.DeletedDataResource, error) {
+	resource, ok := recyclecatalog.DeletedDataResources[key]
+	if !ok || (action != "list" && action != "restore" && action != "purge") {
+		return recyclecatalog.DeletedDataResource{}, inputerror.Invalid("不支持的已删除数据操作")
+	}
+	if bizctx.TenantID(ctx) == "" || bizctx.UserID(ctx) <= 0 {
+		return recyclecatalog.DeletedDataResource{}, systemservice.AuthSessionExpiredError()
+	}
+	if resource.Platform && bizctx.TenantID(ctx) != consts.DefaultTenantId {
+		return recyclecatalog.DeletedDataResource{}, systemservice.NewProtectedPlatformPermissionError()
+	}
+	if deletedTargetGrant(ctx, key, action) {
+		return resource, nil
+	}
+	for _, required := range deletedDataRequiredCodes(key, action) {
+		allowed, err := systemservice.Menu().HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{required})
+		if err != nil {
+			return recyclecatalog.DeletedDataResource{}, err
+		}
+		if !allowed {
+			return recyclecatalog.DeletedDataResource{}, gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "无已删除数据操作权限")
+		}
+	}
+	return resource, nil
+}
+
+func deletedDataRequiredCodes(key, action string) []string {
+	codes := []string{key + ":deleted:list"}
+	if action != "list" {
+		codes = append(codes, key+":deleted:"+action)
+	}
+	return codes
+}
+
+func deletedDataQuery(ctx context.Context, tx gdb.TX, resource recyclecatalog.DeletedDataResource, scope systemservice.DataScopeContext) *gdb.Model {
+	query := resource.Query(ctx).TX(tx).Unscoped().As("d").WhereNotNull("d.deleted_at")
+	if !resource.NoTenant {
+		query = query.Where("d.tenant_id", bizctx.TenantID(ctx))
+	}
+	if resource.Filter != nil {
+		query = resource.Filter(query)
+	}
+	if strings.HasPrefix(resource.Table, "job_") {
+		return applyDeletedJobScope(ctx, tx, query, resource.Table, scope)
+	}
+	if scope.Scope == systemservice.DataScopeAll {
+		return query
+	}
+	if resource.AllScope {
+		return query.Where("1 = 0")
+	}
+	if resource.Table == "admin_dept" {
+		ids := systemservice.MergeDataScopeDeptIds([]int64{scope.DeptId}, scope.DeptTreeIds)
+		if len(ids) == 0 {
+			return query.Where("1 = 0")
+		}
+		return query.WhereIn("d.id", ids)
+	}
+	if resource.UserColumn != "" || resource.DeptColumn != "" {
+		return systemservice.ApplyDataScopeModelCondition(query, systemservice.DataScopeColumns{
+			Alias: "d", UserIdColumn: resource.UserColumn, DeptIdColumn: resource.DeptColumn,
+		}, scope)
+	}
+	// Creator-based resources use a tenant-scoped subquery. Unscoped applies
+	// only to deleted records, never to the users defining the current scope.
+	creators := systemservice.ApplyDataScopeModelCondition(dao.AdminUser.Ctx(ctx).TX(tx).
+		Where(do.AdminUser{TenantId: bizctx.TenantID(ctx)}),
+		systemservice.DataScopeColumns{UserIdColumn: "id", DeptIdColumn: "dept_id"}, scope).Fields("id")
+	return query.WhereIn("d.created_by", creators)
+}
+
+func (s *sDeletedData) List(ctx context.Context, input *model.DeletedDataListInput) (*model.DeletedDataListOutput, error) {
+	if input == nil || input.Page < 1 || input.PageSize < 1 || input.PageSize > 100 || len([]rune(input.Keyword)) > 200 {
+		return nil, inputerror.Invalid("分页或查询条件无效")
+	}
+	output := &model.DeletedDataListOutput{Items: []model.DeletedDataItem{}}
+	ctx, err := deletedTargetContext(ctx, input.Resource, "list", input.TargetTenantId)
+	if err != nil {
+		return nil, err
+	}
+	err = withDeletedDataTenant(ctx, func(ctx context.Context, tx gdb.TX) error {
+		resource, err := authorizeDeletedData(ctx, input.Resource, "list")
+		if err != nil {
+			return err
+		}
+		policy, err := systemservice.Role().CurrentFieldPolicy(ctx)
+		if err != nil {
+			return err
+		}
+		visible := []string{}
+		for _, column := range resource.Fields {
+			if policy.Visible(systemservice.FieldColumnRef(input.Resource, column)) {
+				visible = append(visible, column)
+			}
+		}
+		resource.Fields = visible
+
+		scope, err := currentDeletedDataScopeTx(ctx, tx)
+		if err != nil {
+			return err
+		}
+		query := deletedDataQuery(ctx, tx, resource, scope)
+		if keyword := strings.TrimSpace(input.Keyword); keyword != "" {
+			parts, args := []string{}, []any{}
+			for _, field := range resource.Fields {
+				parts = append(parts, "d."+field+" ILIKE ?")
+				args = append(args, "%"+keyword+"%")
+			}
+			if len(parts) == 0 {
+				query = query.Where("FALSE")
+			} else {
+				query = query.Where("("+strings.Join(parts, " OR ")+")", args...)
+			}
+		}
+		output.Total, err = query.Count()
+		if err != nil {
+			return err
+		}
+		fields := []string{"d.id", "d.deleted_at"}
+		if !resource.NoAudit {
+			fields = append(fields, "d.deleted_by")
+		}
+		if resource.Batch {
+			fields = append(fields, "d.delete_batch_id")
+		}
+		if resource.Table == "sys_dict_data" || resource.Table == "cms_block" {
+			fields = append(fields, "d.delete_parent_id")
+		}
+		for _, field := range resource.Fields {
+			fields = append(fields, "d."+field)
+		}
+		rows, err := query.Fields(strings.Join(fields, ",")).Order("d.deleted_at DESC, d.id DESC").
+			Limit((input.Page-1)*input.PageSize, input.PageSize).All()
+		if err != nil {
+			return err
+		}
+		actorIDs := []int64{}
+		for _, row := range rows {
+			actorIDs = append(actorIDs, row["deleted_by"].Int64())
+		}
+		names := map[int64]string{}
+		if len(actorIDs) > 0 {
+			actors, err := dao.AdminUser.Ctx(ctx).TX(tx).Unscoped().
+				Where(do.AdminUser{TenantId: bizctx.TenantID(ctx)}).WhereIn("id", batchids.UniqueInt64s(actorIDs)).
+				Fields("id, username").All()
+			if err != nil {
+				return err
+			}
+			for _, actor := range actors {
+				names[actor["id"].Int64()] = actor["username"].String()
+			}
+		}
+		for _, row := range rows {
+			item := model.DeletedDataItem{Id: row["id"].String(), Values: map[string]string{},
+				DeletedAt: row["deleted_at"].String(), DeletedBy: names[row["deleted_by"].Int64()]}
+			if !policy.CanView(input.Resource, "deletedAt") {
+				item.DeletedAt = ""
+			}
+			if !policy.CanView(input.Resource, "deletedBy") || !policy.CanView("system:user", "username") {
+				item.DeletedBy = ""
+			}
+			item.RestoreBlockedReason = resource.RestoreReason
+			if (resource.Table == "sys_dict_data" || resource.Table == "cms_block") && row["delete_parent_id"].Int64() <= 0 {
+				item.RestoreBlockedReason = "missingParentSnapshot"
+			}
+			item.PurgeBlockedReason = resource.PurgeReason
+			if resource.Table == "sys_attachment" {
+				pending, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{TenantId: bizctx.TenantID(ctx), AttachmentId: row["id"].Int64()}).Where("purge_requested = TRUE OR status <> ?", systemservice.AttachmentQueueStatusDone).Fields("id").Limit(1).One()
+				if err != nil {
+					return err
+				}
+				if !pending.IsEmpty() {
+					item.RestoreBlockedReason = "fileCleanup"
+				}
+			}
+			if resource.Batch && row["delete_batch_id"].Int64() <= 0 {
+				item.RestoreBlockedReason = "missingDeletionBatch"
+			}
+			for _, field := range resource.Fields {
+				item.Values[field] = row[field].String()
+			}
+			output.Items = append(output.Items, item)
+		}
+		return nil
+	})
+	return output, deletedDataDBError(err)
+}
+
+var errDeletedDataPreview = errors.New("rollback lifecycle preview")
+
+func (s *sDeletedData) Preview(ctx context.Context, input *model.DeletedDataMutationInput, action string) (*model.DeletedDataPreviewOutput, error) {
+	return s.mutate(ctx, input, action, true)
+}
+
+func (s *sDeletedData) Restore(ctx context.Context, input *model.DeletedDataMutationInput) error {
+	_, err := s.mutate(ctx, input, "restore", false)
+	return err
+}
+
+func (s *sDeletedData) Purge(ctx context.Context, input *model.DeletedDataMutationInput) error {
+	_, err := s.mutate(ctx, input, "purge", false)
+	return err
+}
+
+func (s *sDeletedData) mutate(ctx context.Context, input *model.DeletedDataMutationInput, action string, preview bool) (*model.DeletedDataPreviewOutput, error) {
+	if input == nil || len(input.Ids)+len(input.Keys) > 100 || (action != "restore" && action != "purge") {
+		return nil, inputerror.Invalid("操作参数无效")
+	}
+	ctx, targetErr := deletedTargetContext(ctx, input.Resource, action, input.TargetTenantId)
+	if targetErr != nil {
+		return nil, targetErr
+	}
+	if resource, ok := recyclecatalog.DeletedDataResources[input.Resource]; ok && resource.StringID {
+		return s.mutatePublic(ctx, input, action, preview)
+	}
+	if len(input.Keys) > 0 {
+		if len(input.Ids) > 0 {
+			return nil, inputerror.Invalid("不能混用两种记录标识")
+		}
+		copyInput := *input
+		copyInput.Ids = []int64{}
+		for _, key := range input.Keys {
+			id, err := strconv.ParseInt(key, 10, 64)
+			if err != nil || id <= 0 {
+				return nil, inputerror.Invalid("记录标识无效")
+			}
+			copyInput.Ids = append(copyInput.Ids, id)
+		}
+		input = &copyInput
+	}
+	ids, err := batchids.NormalizeInt64(input.Ids)
+	if err != nil {
+		return nil, err
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	if input.Resource == "system:attachment" && action == "restore" {
+		ctx, err = verifyDeletedAttachments(ctx, ids)
+		if err != nil {
+			return nil, deletedDataDBError(err)
+		}
+	}
+	output := &model.DeletedDataPreviewOutput{}
+	err = withDeletedDataTenant(ctx, func(ctx context.Context, tx gdb.TX) error {
+		return tx.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+			resource, err := authorizeDeletedData(ctx, input.Resource, action)
+			if err != nil {
+				return err
+			}
+			if reason := deletedDataBlockedReason(resource, action); reason != "" {
+				return inputerror.Invalid(deletedDataReasonMessage(reason))
+			}
+			scope, err := currentDeletedDataScopeTx(ctx, tx)
+			if err != nil {
+				return err
+			}
+			if resource.Table == "admin_user" {
+				if err := systemservice.LockEmployeeDirectoryTx(ctx, tx); err != nil {
+					return err
+				}
+			}
+			fields := deletedDataMutationFields(resource)
+			rows, err := deletedDataQuery(ctx, tx, resource, scope).WhereIn("d.id", ids).
+				Fields(strings.Join(fields, ",")).Order("d.id ASC").LockUpdate().All()
+			if err != nil {
+				return err
+			}
+			if len(rows) != len(ids) {
+				return inputerror.Invalid("部分记录不存在、未删除或不在授权范围内，请刷新后重试")
+			}
+			if action == "restore" && resource.Table == "admin_user" {
+				if err := systemservice.EnsureUserQuotaAvailableTx(ctx, tx, bizctx.TenantID(ctx), int64(len(rows))); err != nil {
+					return err
+				}
+			}
+			for _, row := range rows {
+				id := row["id"].Int64()
+				if err := validateDeletedDataProtection(ctx, tx, resource, row); err != nil {
+					return err
+				}
+				if action == "restore" {
+					if resource.Batch && row["delete_batch_id"].Int64() <= 0 {
+						return inputerror.Invalid("旧删除记录缺少关联批次，无法保证完整恢复，请从备份恢复或重新配置")
+					}
+					if err := validateDeletedDataParents(ctx, tx, resource.Table, row); err != nil {
+						return err
+					}
+					if resource.Table == "tenant_member_menu" {
+						if err := membermenu.ValidateMemberMenuPath(row["path"].String(), row["external"].Bool()); err != nil {
+							return err
+						}
+					}
+					if resource.Table == "admin_menu" {
+						if err := validateDeletedMenuPackageTx(ctx, tx, row); err != nil {
+							return err
+						}
+					}
+					if err := prepareDeletedDataRestorationTx(ctx, tx, resource, row); err != nil {
+						return err
+					}
+					if err := clearDeletedBusinessRow(ctx, tx, resource, id); err != nil {
+						return err
+					}
+					count, err := restoreDeletedPermissionRelations(ctx, tx, resource.Table, id, row["delete_batch_id"].Int64())
+					if err != nil {
+						return err
+					}
+					output.RelatedCount += count
+					if resource.Table == "admin_user" {
+						if err := systemservice.BumpAdminSessionVersionTx(ctx, tx, bizctx.TenantID(ctx), id); err != nil {
+							return err
+						}
+					}
+					if resource.Table == "tenant_member" {
+						if err := systemservice.BumpMemberSessionVersionTx(ctx, tx, bizctx.TenantID(ctx), id); err != nil {
+							return err
+						}
+					}
+				} else {
+					if err := relations.ValidateDeletedDataReferences(ctx, tx, resource.Table, id, false); err != nil {
+						return err
+					}
+					if resource.Table == "sys_attachment" {
+						if err := systemservice.RequestAttachmentPurgeTx(ctx, tx, id); err != nil {
+							return err
+						}
+						output.Records++
+						output.Deferred = true
+						continue
+					}
+					if err := validateDeletedRelationPurgeTx(ctx, tx, resource, row); err != nil {
+						return err
+					}
+					for _, relation := range recyclecatalog.DeletedPermissionRelations(resource.Table) {
+						result, err := relation.Query(ctx).TX(tx).Unscoped().Where("tenant_id", bizctx.TenantID(ctx)).Where(relation.Column, id).Delete()
+						if err != nil {
+							return err
+						}
+						n, err := result.RowsAffected()
+						if err != nil {
+							return err
+						}
+						output.RelatedCount += int(n)
+					}
+					if resource.Table == "admin_user" {
+						if err := systemservice.PurgeEmployeeAccountTx(ctx, tx, bizctx.TenantID(ctx), id); err != nil {
+							return err
+						}
+						if err := systemservice.RevokeUserIdentitiesTx(ctx, tx, bizctx.TenantID(ctx), id, true); err != nil {
+							return err
+						}
+					}
+					root := resource.Query(ctx).TX(tx).Unscoped().Where("id", id).WhereNotNull("deleted_at")
+					if !resource.NoTenant {
+						root = root.Where("tenant_id", bizctx.TenantID(ctx))
+					}
+					result, err := root.Delete()
+					if err != nil {
+						return err
+					}
+					n, err := result.RowsAffected()
+					if err != nil {
+						return err
+					}
+					if n != 1 {
+						return inputerror.Invalid("记录状态已变化，请刷新")
+					}
+				}
+				output.Records++
+			}
+			if preview {
+				return errDeletedDataPreview
+			}
+			return nil
+		})
+	})
+	if preview && errors.Is(err, errDeletedDataPreview) {
+		return output, nil
+	}
+	if err == nil && input.Resource == "system:user" {
+		for _, id := range ids {
+			systemservice.CleanupAdminSessionCache(ctx, bizctx.TenantID(ctx), id)
+		}
+	}
+	if err == nil && input.Resource == "member:tenant-member" {
+		for _, id := range ids {
+			membersessions.Cleanup(ctx, bizctx.TenantID(ctx), id)
+		}
+	}
+	if err == nil && input.Resource == "system:config" {
+		if e := systemconfig.Config().ApplyRuntimeChange(ctx, "system.timezone"); e != nil {
+			return output, e
+		}
+		if e := systemconfig.Config().ApplyRuntimeChange(ctx, "sys.log.module"); e != nil {
+			return output, e
+		}
+	}
+	return output, deletedDataDBError(err)
+}
+
+func deletedDataMutationFields(resource recyclecatalog.DeletedDataResource) []string {
+	fields := []string{"id"}
+	fields = append(fields, resource.Fields...)
+	fields = append(fields, resource.MutationFields...)
+	if resource.Batch {
+		fields = append(fields, "delete_batch_id")
+	}
+	for column := range relations.TenantRestoreReferenceColumns[resource.Table] {
+		fields = append(fields, column)
+	}
+	switch resource.Table {
+	case "admin_user":
+		fields = append(fields, "post_ids")
+	case "admin_role":
+		fields = append(fields, "code", "is_builtin", "data_scope", "field_permissions", "valid_from", "valid_until")
+	case "admin_menu":
+		fields = append(fields, "auth_code", "path", "name")
+	case "tenant_member_menu":
+		fields = append(fields, "path", "external")
+	}
+	fields = uniqueDeletedDataColumns(fields)
+	for i := range fields {
+		fields[i] = "d." + fields[i]
+	}
+	return fields
+}
+
+func prepareDeletedDataRestorationTx(ctx context.Context, tx gdb.TX, resource recyclecatalog.DeletedDataResource, row gdb.Record) error {
+	if resource.Table == "admin_user" {
+		if err := systemservice.ValidateEmployeeAccountRestoreTx(ctx, tx, row["id"].Int64()); err != nil {
+			return err
+		}
+	}
+	if err := prepareDeletedBusinessRestorationTx(ctx, tx, resource, row); err != nil {
+		return err
+	}
+	if resource.Table == "admin_role" {
+		var permissions []string
+		if !row["field_permissions"].IsNil() {
+			if err := json.Unmarshal([]byte(row["field_permissions"].String()), &permissions); err != nil {
+				return inputerror.Invalid("原角色字段权限无效")
+			}
+		}
+		if err := systemservice.ValidateFieldPermissionCodes(permissions); err != nil {
+			return err
+		}
+		if systemservice.HasFieldPermissionWildcard(permissions) {
+			return inputerror.Invalid("通配字段权限仅允许平台超级管理员角色")
+		}
+		var from, until *time.Time
+		if !row["valid_from"].IsNil() {
+			value := row["valid_from"].Time()
+			from = &value
+		}
+		if !row["valid_until"].IsNil() {
+			value := row["valid_until"].Time()
+			until = &value
+		}
+		return systemservice.ValidateRoleValidityWindow(from, until)
+	}
+	if resource.Table != "admin_dept" && resource.Table != "admin_menu" {
+		return nil
+	}
+	level, path := 1, "0/"
+	if pid := row["pid"].Int64(); pid > 0 {
+		parent, err := resource.Query(ctx).TX(tx).Where("tenant_id", bizctx.TenantID(ctx)).Where("id", pid).Fields("level,tree_path").LockUpdate().One()
+		if err != nil {
+			return err
+		}
+		if parent.IsEmpty() {
+			return inputerror.Invalid("上级记录已删除，请先恢复上级")
+		}
+		level = parent["level"].Int() + 1
+		path = fmt.Sprintf("%s%d/", parent["tree_path"].String(), pid)
+	}
+	// The parent may have moved while this row was deleted. Rebuild derived
+	// hierarchy fields to keep current department visibility and navigation valid.
+	var values any = do.AdminMenu{Level: level, TreePath: path}
+	if resource.Table == "admin_dept" {
+		values = do.AdminDept{Level: level, TreePath: path}
+	}
+	_, err := resource.Query(ctx).TX(tx).Unscoped().Where("tenant_id", bizctx.TenantID(ctx)).Where("id", row["id"].Int64()).WhereNotNull("deleted_at").Data(values).Update()
+	return err
+}
+
+func clearDeletedDataRow(ctx context.Context, tx gdb.TX, query func(context.Context) *gdb.Model, clearAudit any, id int64) error {
+	m := query(ctx).TX(tx).Unscoped().Where("tenant_id", bizctx.TenantID(ctx)).Where("id", id).WhereNotNull("deleted_at")
+	// Generated timestamp fields are typed pointers. SQL NULL is intentionally
+	// written through the scalar ORM API, with metadata supplied through DOs.
+	if _, err := m.Update(clearAudit); err != nil {
+		return err
+	}
+	result, err := m.Data("deleted_at", gdb.Raw("NULL")).Update()
+	if err != nil {
+		return err
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return inputerror.Invalid("记录状态已变化，请刷新")
+	}
+	return nil
+}
+
+func validateDeletedDataParents(ctx context.Context, tx gdb.TX, table string, row gdb.Record) error {
+	columns := []string{}
+	for column := range relations.TenantRestoreReferenceColumns[table] {
+		columns = append(columns, column)
+	}
+	sort.Strings(columns)
+	for _, column := range columns {
+		id := row[column].Int64()
+		if id <= 0 {
+			continue
+		}
+		parent := relations.TenantRestoreReferenceColumns[table][column]
+		if !tenancy.IsTenantScopedTable(parent) {
+			return inputerror.Invalid("恢复依赖尚未配置")
+		}
+		m := tx.Model(parent).Unscoped().Where("tenant_id", bizctx.TenantID(ctx)).Where("id", id).Fields("id").LockUpdate()
+		if relations.TenantOrphanParentMustBeActive(table, column, parent) {
+			m = m.WhereNull("deleted_at")
+		}
+		found, err := m.One()
+		if err != nil {
+			return err
+		}
+		if found.IsEmpty() {
+			return inputerror.Invalid("关联对象不存在或已删除，请先处理依赖后再恢复")
+		}
+	}
+	if err := validateDeletedNaturalParentsTx(ctx, tx, table, row); err != nil {
+		return err
+	}
+	if table == "admin_user" {
+		for _, part := range strings.Split(row["post_ids"].String(), ",") {
+			if strings.TrimSpace(part) == "" {
+				continue
+			}
+			id, err := strconv.ParseInt(strings.TrimSpace(part), 10, 64)
+			if err != nil || id <= 0 {
+				return inputerror.Invalid("原岗位关联无效，请先处理")
+			}
+			found, err := dao.AdminPost.Ctx(ctx).TX(tx).Where(do.AdminPost{Id: id, TenantId: bizctx.TenantID(ctx)}).Fields("id").LockUpdate().One()
+			if err != nil {
+				return err
+			}
+			if found.IsEmpty() {
+				return inputerror.Invalid("原岗位不存在或已删除")
+			}
+		}
+	}
+	return nil
+}
+
+func validateDeletedRelationPurgeTx(ctx context.Context, tx gdb.TX, resource recyclecatalog.DeletedDataResource, row gdb.Record) error {
+	for _, relation := range recyclecatalog.DeletedPermissionRelations(resource.Table) {
+		// A binding owned by another root's deletion batch is needed to verify
+		// that root's complete recovery. Purging it would silently lose grants.
+		found, err := relation.Query(ctx).TX(tx).Unscoped().Where("tenant_id", bizctx.TenantID(ctx)).
+			Where(relation.Column, row["id"].Int64()).
+			Where("deleted_at IS NULL OR (delete_batch_id IS NOT NULL AND delete_batch_id <> ?)", row["delete_batch_id"].Int64()).
+			Fields("id").Limit(1).LockUpdate().One()
+		if err != nil {
+			return err
+		}
+		if !found.IsEmpty() {
+			return inputerror.Invalid("仍有有效关联或其他记录待恢复的关联，请先处理另一端记录")
+		}
+	}
+	return nil
+}
+
+func validateDeletedDataProtection(ctx context.Context, tx gdb.TX, resource recyclecatalog.DeletedDataResource, row gdb.Record) error {
+	if resource.Table == "admin_user" {
+		superRoleID, err := systemservice.LockPlatformSuperAdminRoleTx(ctx, tx, bizctx.TenantID(ctx))
+		if err != nil {
+			return err
+		}
+		if superRoleID > 0 {
+			count, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Unscoped().
+				Where(do.AdminUserRole{TenantId: bizctx.TenantID(ctx), UserId: row["id"].Int64(), RoleId: superRoleID}).
+				Where("delete_batch_id", row["delete_batch_id"].Int64()).WhereNotNull("deleted_at").Count()
+			if err != nil {
+				return err
+			}
+			if err := systemservice.ValidatePlatformSuperAdminMutationActor(ctx, bizctx.TenantID(ctx), bizctx.UserID(ctx), superRoleID, count > 0); err != nil {
+				return err
+			}
+		}
+	}
+	if resource.Table == "admin_role" {
+		if row["is_builtin"].Bool() || systemservice.IsReservedRoleCode(row["code"].String()) {
+			return inputerror.Invalid("系统内置角色需通过专用管理流程处理")
+		}
+		if err := systemservice.EnsureRoleDataScopeAssignable(ctx, row["data_scope"].Int(), nil); err != nil {
+			return err
+		}
+	}
+	if resource.Table == "admin_menu" && bizctx.TenantID(ctx) != consts.DefaultTenantId && systemservice.IsProtectedPlatformMenuRow(row["auth_code"].String(), row["path"].String()) {
+		return systemservice.NewProtectedPlatformPermissionError()
+	}
+	return nil
+}
+
+func restoreDeletedPermissionRelations(ctx context.Context, tx gdb.TX, parent string, id, batch int64) (int, error) {
+	if batch <= 0 {
+		return 0, nil
+	}
+	count := 0
+	for _, relation := range recyclecatalog.DeletedPermissionRelations(parent) {
+		fields := []string{"id"}
+		for column := range relations.TenantRestoreReferenceColumns[relation.Table] {
+			fields = append(fields, column)
+		}
+		rows, err := relation.Query(ctx).TX(tx).Unscoped().Where("tenant_id", bizctx.TenantID(ctx)).
+			Where(relation.Column, id).Where("delete_batch_id", batch).WhereNotNull("deleted_at").Fields(strings.Join(fields, ",")).Order("id ASC").LockUpdate().All()
+		if err != nil {
+			return 0, err
+		}
+		for _, row := range rows {
+			if err := validateDeletedDataParents(ctx, tx, relation.Table, row); err != nil {
+				return 0, err
+			}
+			if hook := deletedRestoreHooks[relation.Table]; hook != nil {
+				if err := hook(ctx, tx, row); err != nil {
+					return 0, err
+				}
+			} else if relation.Table == "agent_configuration" || relation.Table == "job_dependency" {
+				return 0, inputerror.Invalid("所属业务恢复处理器尚未加载")
+			}
+
+			if roleID := row["role_id"].Int64(); relation.Table == "admin_user_role" && roleID > 0 {
+				superRoleID, err := systemservice.LockPlatformSuperAdminRoleTx(ctx, tx, bizctx.TenantID(ctx))
+				if err != nil {
+					return 0, err
+				}
+				if err := systemservice.ValidatePlatformSuperAdminMutationActor(ctx, bizctx.TenantID(ctx), bizctx.UserID(ctx), superRoleID, roleID == superRoleID && superRoleID > 0); err != nil {
+					return 0, err
+				}
+			}
+			if deptID := row["dept_id"].Int64(); deptID > 0 {
+				if err := systemservice.EnsureDeptScopeGrantAssignable(ctx, []int64{deptID}); err != nil {
+					return 0, err
+				}
+			}
+			if menuID := row["menu_id"].Int64(); relation.Table == "admin_role_menu" && menuID > 0 {
+				if err := systemservice.EnsureTenantMenuIdsAssignableTx(ctx, tx, bizctx.TenantID(ctx), []int64{menuID}); err != nil {
+					return 0, err
+				}
+			}
+			if err := clearDeletedDataRow(ctx, tx, relation.Query, relation.ClearAudit(), row["id"].Int64()); err != nil {
+				return 0, err
+			}
+			count++
+		}
+	}
+	return count, nil
+}
+
+func deletedDataDBError(err error) error {
+	if err == nil {
+		return nil
+	}
+	var pgError *pq.Error
+	if errors.As(err, &pgError) {
+		if pgError.Code == "23505" {
+			return inputerror.Invalid("业务标识或关联关系已被占用，无法恢复；请先处理冲突")
+		}
+		return &deletedDataDatabaseError{cause: err}
+	}
+	return err
+}
+
+type deletedDataDatabaseError struct{ cause error }
+
+func (e *deletedDataDatabaseError) Error() string { return "数据操作失败，请刷新后重试" }
+func (e *deletedDataDatabaseError) Unwrap() error { return e.cause }

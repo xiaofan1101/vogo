@@ -1,0 +1,200 @@
+package system
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"github.com/gogf/gf/v2/database/gdb"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	"vogo/internal/model/entity"
+	"vogo/internal/security/directory"
+	"vogo/internal/utility/batchids"
+	"vogo/utility"
+)
+
+func requireOrganizationManager(ctx context.Context, tx gdb.TX) error {
+	if err := identityPermission(ctx, "mapping"); err != nil {
+		return err
+	}
+	scope, err := Role().CurrentDataScopeTx(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if scope.Scope != DataScopeAll {
+		return identityError("组织映射需要全部部门的数据范围")
+	}
+	return nil
+}
+
+// Target rows are locked in ID order. Both tenant ownership and ancestry are checked
+// on save and again inside the apply transaction; configuration alone is not proof.
+func validateOrganizationTx(ctx context.Context, tx gdb.TX, sourceID int64, cfg directory.Config) error {
+	if err := cfg.ValidateOrganization(); err != nil {
+		return identityError(err.Error())
+	}
+	if cfg.LoginOnly() {
+		return nil
+	}
+	if !cfg.Organization.Mapped() {
+		return nil
+	}
+	ids := []int64{cfg.Organization.RootDeptID}
+	for _, m := range cfg.Organization.Mappings {
+		ids = append(ids, m.DeptID)
+	}
+	var rows []entity.AdminDept
+	if err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: bizctx.TenantID(ctx)}).WhereIn("id", batchids.UniqueInt64s(ids)).Order("id").LockUpdate().Scan(&rows); err != nil {
+		return err
+	}
+	byID := map[int64]entity.AdminDept{}
+	for _, d := range rows {
+		byID[d.Id] = d
+	}
+	root, ok := byID[cfg.Organization.RootDeptID]
+	if !ok || root.Status != 1 {
+		return identityError("目标组织根部门不存在或已停用")
+	}
+	if root.IdentitySourceId == sourceID {
+		return identityError("辅助来源不能映射到自己维护的组织，请选择其他主来源或本地组织")
+	}
+	prefix := fmt.Sprintf("%s%d/", root.TreePath, root.Id)
+	for _, id := range ids {
+		d, ok := byID[id]
+		if !ok || d.Status != 1 || d.IdentitySourceId != root.IdentitySourceId || (id != root.Id && !strings.HasPrefix(d.TreePath, prefix)) {
+			return identityError("映射部门必须属于同一有效目标组织及其主来源")
+		}
+	}
+	return nil
+}
+
+func applyMappedOrganizationTx(ctx context.Context, tx gdb.TX, source *entity.AdminIdentitySource, cfg directory.Config, snap directory.Snapshot, existing []entity.AdminIdentityOrgUnit) (map[string]int64, error) {
+	if err := validateOrganizationTx(ctx, tx, source.Id, cfg); err != nil {
+		return nil, err
+	}
+	// A source cannot abandon a tree still referenced by other source mappings.
+	if source.RootDeptId > 0 && source.RootDeptId != cfg.Organization.RootDeptID {
+		n, err := dao.AdminIdentityOrgUnit.Ctx(ctx).TX(tx).As("o").InnerJoin("admin_dept d", "d.tenant_id=o.tenant_id AND d.id=o.dept_id").Where("o.tenant_id", source.TenantId).Where("d.identity_source_id", source.Id).WhereNot("o.source_id", source.Id).Count()
+		if err != nil {
+			return nil, err
+		}
+		if n > 0 {
+			return nil, identityError("原组织仍被其他来源映射，请先调整依赖后再切换")
+		}
+	}
+	configured := map[string]int64{}
+	for _, m := range cfg.Organization.Mappings {
+		configured[m.ExternalID] = m.DeptID
+	}
+	known := map[string]entity.AdminIdentityOrgUnit{}
+	for _, d := range existing {
+		known[d.ExternalId] = d
+	}
+	ids := map[string]int64{}
+	seen := map[string]bool{}
+	for _, d := range snap.OrderedDepartments() {
+		seen[d.ID] = true
+		target := configured[d.ID]
+		status := "active"
+		if target == 0 {
+			status = "unresolved"
+		} else if d.Disabled {
+			status = "disabled"
+		} else {
+			ids[d.ID] = target
+		}
+		old := known[d.ID]
+		values := do.AdminIdentityOrgUnit{DeptId: target, ParentExternalId: d.ParentID, ExternalName: d.Name, Status: status}
+		var err error
+		if old.Id > 0 {
+			err = dbmodel.RequireOne(dao.AdminIdentityOrgUnit.Ctx(ctx).TX(tx).Where(do.AdminIdentityOrgUnit{TenantId: source.TenantId, Id: old.Id, SourceId: source.Id}).Data(values).Update())
+		} else {
+			values.Id = utility.GenID()
+			values.TenantId = source.TenantId
+			values.SourceId = source.Id
+			values.ExternalId = d.ID
+			err = dbmodel.RequireOne(dao.AdminIdentityOrgUnit.Ctx(ctx).TX(tx).Data(values).Insert())
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	for _, old := range existing {
+		if !seen[old.ExternalId] {
+			if err := dbmodel.RequireOne(dao.AdminIdentityOrgUnit.Ctx(ctx).TX(tx).Where(do.AdminIdentityOrgUnit{TenantId: source.TenantId, Id: old.Id}).Data(do.AdminIdentityOrgUnit{Status: "missing"}).Update()); err != nil {
+				return nil, err
+			}
+		}
+	}
+	source.RootDeptId = cfg.Organization.RootDeptID
+	return ids, dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: source.TenantId, Id: source.Id}).Data(do.AdminIdentitySource{RootDeptId: source.RootDeptId}).Update())
+}
+
+func annotateOrganizationPlan(snap directory.Snapshot, cfg directory.Config, items []model.IdentitySyncItem) {
+	users := map[string]directory.User{}
+	for _, u := range snap.Users {
+		users[u.ID] = u
+	}
+	mapped := map[string]int64{}
+	for _, m := range cfg.Organization.Mappings {
+		mapped[m.ExternalID] = m.DeptID
+	}
+	for i := range items {
+		item := &items[i]
+		if item.ObjectType == "department" && cfg.Organization.Mapped() {
+			if item.Action == "revoke" {
+				item.Reason = "来源部门移除，仅结束该来源映射，不修改目标组织"
+			} else if mapped[item.ExternalId] == 0 {
+				item.Action = "conflict"
+				item.Reason = "未配置部门映射，保留来源部门与员工任职，等待管理员处理"
+			} else {
+				item.Action = "update"
+				item.Reason = "映射到本地部门 " + StrconvIdentity(mapped[item.ExternalId]) + "，不修改主来源结构"
+			}
+		}
+		if item.ObjectType == "user" {
+			u, ok := users[item.ExternalId]
+			if !ok {
+				continue
+			}
+			reason := "保存完整员工与任职，后台授权部门保持不变"
+			if len(u.UnresolvedDepartmentIDs) > 0 {
+				reason += "；存在未解析的部门"
+			}
+			if len(u.DepartmentIDs) > 1 && u.PrimaryDepartmentID == "" {
+				reason += "；多部门需确认主部门"
+			}
+			if item.Reason != "" {
+				reason = item.Reason + "；" + reason
+			}
+			if len([]rune(reason)) > 250 {
+				reason = string([]rune(reason)[:250])
+			}
+			item.Reason = reason
+		}
+	}
+}
+
+func sameOrganizationConfig(a, b *directory.OrganizationConfig) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	if a.Mode != b.Mode || a.RootDeptID != b.RootDeptID || len(a.Mappings) != len(b.Mappings) {
+		return false
+	}
+	mapped := map[string]int64{}
+	for _, m := range a.Mappings {
+		mapped[m.ExternalID] = m.DeptID
+	}
+	for _, m := range b.Mappings {
+		if mapped[m.ExternalID] != m.DeptID {
+			return false
+		}
+	}
+	return true
+}

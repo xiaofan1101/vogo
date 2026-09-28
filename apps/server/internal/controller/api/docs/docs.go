@@ -3,10 +3,10 @@ package docs
 import (
 	"context"
 
-	v1 "vogo/api/api/docs/v1"
+	"vogo/api/api/docs/v1"
 	"vogo/internal/bizctx"
 	"vogo/internal/model"
-	"vogo/internal/service"
+	contentservice "vogo/internal/service/content"
 )
 
 var Docs = cDocs{}
@@ -14,7 +14,7 @@ var Docs = cDocs{}
 type cDocs struct{}
 
 func (c *cDocs) Tree(ctx context.Context, req *v1.TreeReq) (*v1.TreeRes, error) {
-	output, err := service.Cms().PublicDocumentTree(ctx, &model.CmsDocumentPublicInput{TenantId: req.TenantId, Host: bizctx.Host(ctx)})
+	output, err := contentservice.Cms().PublicDocumentTree(ctx, &model.CmsDocumentPublicInput{TenantId: req.TenantId, Host: bizctx.Host(ctx)})
 	if err != nil {
 		return nil, err
 	}
@@ -22,7 +22,7 @@ func (c *cDocs) Tree(ctx context.Context, req *v1.TreeReq) (*v1.TreeRes, error) 
 }
 
 func (c *cDocs) Search(ctx context.Context, req *v1.SearchReq) (*v1.SearchRes, error) {
-	output, err := service.Cms().PublicDocumentSearch(ctx, &model.CmsDocumentSearchInput{
+	output, err := contentservice.Cms().PublicDocumentSearch(ctx, &model.CmsDocumentSearchInput{
 		TenantId: req.TenantId, Host: bizctx.Host(ctx), Keyword: req.Keyword, Page: req.Page, PageSize: req.PageSize,
 	})
 	if err != nil {
@@ -32,7 +32,7 @@ func (c *cDocs) Search(ctx context.Context, req *v1.SearchReq) (*v1.SearchRes, e
 }
 
 func (c *cDocs) Detail(ctx context.Context, req *v1.DetailReq) (*v1.DetailRes, error) {
-	output, err := service.Cms().PublicDocumentDetail(ctx, &model.CmsDocumentDetailInput{
+	output, err := contentservice.Cms().PublicDocumentDetail(ctx, &model.CmsDocumentDetailInput{
 		TenantId: req.TenantId, Host: bizctx.Host(ctx), Slug: req.Slug,
 	})
 	if err != nil {

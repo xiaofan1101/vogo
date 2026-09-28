@@ -55,6 +55,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
+      redis:
+        image: redis:7-alpine
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 5
+        ports:
+          - 6379:6379
       postgres:
         image: postgres:16
         env:
@@ -86,6 +95,7 @@ jobs:
 
       - name: Test PostgreSQL integration
         env:
+          VOGO_REDIS_INTEGRATION_ADDR: 127.0.0.1:6379
           VOGO_PG_INTEGRATION_DSN: postgres://postgres:postgres@127.0.0.1:5432/vogo_deleted_test_ci?sslmode=disable
           VOGO_PG_INTEGRATION_RESET: '1'
         run: bash scripts/ci/test-postgres.sh

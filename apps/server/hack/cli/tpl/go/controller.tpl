@@ -6,7 +6,7 @@ import (
 	v1 "vogo/api/admin/{{.ModulePath}}"
 	"vogo/internal/middleware"
 	"vogo/internal/model"
-	"vogo/internal/service"
+	service "vogo/internal/service/{{.ModulePath}}"
 )
 
 type cGenerated{{.EntityName}} struct{}

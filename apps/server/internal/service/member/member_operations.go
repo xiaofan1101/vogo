@@ -1,0 +1,1121 @@
+package member
+
+import (
+	"context"
+	"errors"
+	"math"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/errors/gcode"
+	"github.com/gogf/gf/v2/errors/gerror"
+	"github.com/gogf/gf/v2/os/gtime"
+	"github.com/lib/pq"
+	"golang.org/x/crypto/bcrypt"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
+	"vogo/internal/fieldpolicy"
+	"vogo/internal/inputerror"
+	"vogo/internal/listfilter"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	"vogo/internal/model/entity"
+	"vogo/internal/relations"
+	"vogo/internal/service/audituser"
+	membermenu "vogo/internal/service/member/menuaccess"
+	membersessions "vogo/internal/service/member/sessioncache"
+	notificationinbox "vogo/internal/service/notification/inbox"
+	systemservice "vogo/internal/service/system"
+	systemconfig "vogo/internal/service/system/config"
+	"vogo/internal/tenancy"
+	"vogo/internal/utility/batchids"
+	phonevalidation "vogo/internal/validation/phone"
+	"vogo/internal/viewtime"
+	"vogo/utility"
+)
+
+var memberOperationCodePattern = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,63}$`)
+
+func addNonnegativeMemberAmount(current, change int64, name string) (int64, error) {
+	if current < 0 {
+		return 0, membermenu.MemberOperationInputError(name + "状态无效")
+	}
+	if change > 0 && current > math.MaxInt64-change {
+		return 0, membermenu.MemberOperationInputError(name + "超过允许范围")
+	}
+	if change < 0 && change < -current {
+		return 0, membermenu.MemberOperationInputError(name + "不足")
+	}
+	return current + change, nil
+}
+
+func (s *sMember) GroupList(ctx context.Context, input *model.MemberGroupListInput) (*model.MemberGroupListOutput, error) {
+	createdRange, err := listfilter.ParseListCreatedRange(input.CreatedFrom, input.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	output := &model.MemberGroupListOutput{Items: []model.MemberGroupItem{}}
+	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		query := dao.TenantMemberGroup.Ctx(ctx).TX(tx).Where(do.TenantMemberGroup{TenantId: tenantId})
+		if input.Keyword != "" {
+			keyword := "%" + strings.TrimSpace(input.Keyword) + "%"
+			query = query.Where(fieldpolicy.KeywordSQL(ctx, "name ILIKE ? OR code ILIKE ?"), keyword, keyword)
+		}
+		if input.Status >= 0 {
+			query = query.Where(do.TenantMemberGroup{Status: input.Status})
+		}
+		query = createdRange.Apply(query, "created_at")
+		filters, err := listfilter.Prepare(ctx, tx, tenantId, "memberGroup", input.Filters, nil)
+		if err != nil {
+			return err
+		}
+		query = filters.Apply(query)
+		total, err := query.Count()
+		if err != nil {
+			return err
+		}
+		output.Total = total
+		var rows []entity.TenantMemberGroup
+		if err = query.Order("sort ASC,id ASC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows); err != nil {
+			return err
+		}
+		for _, row := range rows {
+			values, err := dao.TenantMemberGroupMenu.Ctx(ctx).TX(tx).Fields("menu_id").
+				Where(do.TenantMemberGroupMenu{TenantId: tenantId, GroupId: row.Id}).Array()
+			if err != nil {
+				return err
+			}
+			menuIds := make([]int64, 0, len(values))
+			for _, value := range values {
+				menuIds = append(menuIds, value.Int64())
+			}
+			output.Items = append(output.Items, model.MemberGroupItem{
+				AuditInfo: model.AuditInfo{CreatedBy: row.CreatedBy, UpdatedBy: row.UpdatedBy,
+					CreatedAt: viewtime.Format(row.CreatedAt), UpdatedAt: viewtime.Format(row.UpdatedAt)},
+				Id: row.Id, Name: row.Name, Code: row.Code, Status: row.Status, Sort: row.Sort,
+				Remark: row.Remark, MenuIds: menuIds,
+			})
+		}
+		if err := audituser.FillTx(ctx, tx, tenantId, output.Items, func(item *model.MemberGroupItem) *model.AuditInfo {
+			return &item.AuditInfo
+		}); err != nil {
+			return err
+		}
+		return nil
+	})
+	return output, err
+}
+
+func (s *sMember) GroupSave(ctx context.Context, input *model.MemberGroupSaveInput) (int64, error) {
+	input.Name = strings.TrimSpace(input.Name)
+	input.Code = strings.ToLower(strings.TrimSpace(input.Code))
+	if input.Name == "" || !memberOperationCodePattern.MatchString(input.Code) {
+		return 0, membermenu.MemberOperationInputError("分组名称或编码格式无效")
+	}
+	if input.Status != 1 && input.Status != 2 {
+		return 0, membermenu.MemberOperationInputError("分组状态无效")
+	}
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	groupId := input.Id
+	if groupId == 0 {
+		groupId = utility.GenID()
+	}
+	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		menuIds := batchids.UniqueInt64s(input.MenuIds)
+		if len(menuIds) > 0 {
+			var menus []struct {
+				Id int64 `json:"id"`
+			}
+			if err := dao.TenantMemberMenu.Ctx(ctx).TX(tx).Fields("id").Where(do.TenantMemberMenu{TenantId: tenantId}).
+				WhereIn("id", menuIds).Order("id").LockUpdate().Scan(&menus); err != nil {
+				return err
+			}
+			if len(menus) != len(menuIds) {
+				return membermenu.MemberOperationInputError("会员菜单不存在")
+			}
+		}
+		data := do.TenantMemberGroup{Name: input.Name, Code: input.Code, Status: input.Status, Sort: input.Sort,
+			Remark: input.Remark, UpdatedBy: bizctx.UserID(ctx)}
+		if input.Id > 0 {
+			result, err := dao.TenantMemberGroup.Ctx(ctx).TX(tx).Where(do.TenantMemberGroup{Id: input.Id, TenantId: tenantId}).Data(data).Update()
+			if err != nil {
+				return err
+			}
+			affected, _ := result.RowsAffected()
+			if affected == 0 {
+				return membermenu.MemberOperationInputError("会员分组不存在")
+			}
+		} else {
+			data.Id, data.TenantId, data.CreatedBy = groupId, tenantId, bizctx.UserID(ctx)
+			if _, err := dao.TenantMemberGroup.Ctx(ctx).TX(tx).Data(data).Insert(); err != nil {
+				return err
+			}
+		}
+		if _, err := dao.TenantMemberGroupMenu.Ctx(ctx).TX(tx).Where(do.TenantMemberGroupMenu{TenantId: tenantId, GroupId: groupId}).Delete(); err != nil {
+			return err
+		}
+		for _, menuId := range menuIds {
+			if _, err := dao.TenantMemberGroupMenu.Ctx(ctx).TX(tx).Data(do.TenantMemberGroupMenu{Id: utility.GenID(), TenantId: tenantId,
+				GroupId: groupId, MenuId: menuId}).Insert(); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return groupId, err
+}
+
+func (s *sMember) GroupDelete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		for _, id := range batchids.UniqueInt64s(ids) {
+			var group struct {
+				Id int64 `json:"id"`
+			}
+			if err := dao.TenantMemberGroup.Ctx(ctx).TX(tx).Fields("id").
+				Where(do.TenantMemberGroup{Id: id, TenantId: tenantId}).LockUpdate().Scan(&group); err != nil && !dbmodel.IsNoRows(err) {
+				return err
+			}
+			if group.Id == 0 {
+				continue
+			}
+			count, err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: tenantId, GroupId: id}).Count()
+			if err != nil {
+				return err
+			}
+			if count > 0 {
+				return membermenu.MemberOperationInputError("分组仍有会员占用，不能删除")
+			}
+			grants, err := dao.TenantMemberGroupMenu.Ctx(ctx).TX(tx).Where(do.TenantMemberGroupMenu{TenantId: tenantId, GroupId: id}).Count()
+			if err != nil {
+				return err
+			}
+			// An unassigned portal menu is public. Removing the last group here
+			// would silently expand visibility; grants must be edited explicitly.
+			if grants > 0 {
+				return membermenu.MemberOperationInputError("分组仍有菜单授权，请先明确调整菜单权限后再删除")
+			}
+			if _, err = dao.TenantMemberGroup.Ctx(ctx).TX(tx).Where(do.TenantMemberGroup{Id: id, TenantId: tenantId}).
+				Data(do.TenantMemberGroup{DeletedBy: bizctx.UserID(ctx)}).Update(); err != nil {
+				return err
+			}
+			if _, err = dao.TenantMemberGroup.Ctx(ctx).TX(tx).Where(do.TenantMemberGroup{Id: id, TenantId: tenantId}).Delete(); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (s *sMember) GroupStatus(ctx context.Context, ids []int64, status int) error {
+	if status != consts.StatusEnabled && status != consts.StatusDisabled {
+		return membermenu.MemberOperationInputError("会员分组状态无效")
+	}
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	result, err := dao.TenantMemberGroup.Ctx(ctx).
+		Where(do.TenantMemberGroup{TenantId: tenantId}).WhereIn("id", ids).
+		Data(do.TenantMemberGroup{Status: status, UpdatedBy: bizctx.UserID(ctx)}).Update()
+	if err != nil {
+		return err
+	}
+	if affected, _ := result.RowsAffected(); affected != int64(len(ids)) {
+		return membermenu.MemberOperationInputError("部分会员分组不存在")
+	}
+	return nil
+}
+
+func (s *sMember) SetGroup(ctx context.Context, memberIds []int64, groupId int64) error {
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if groupId > 0 {
+			if err := validateMemberGroup(ctx, tx, tenantId, groupId); err != nil {
+				return err
+			}
+		}
+		for _, memberId := range batchids.UniqueInt64s(memberIds) {
+			if err := systemservice.CheckCreatorDataScopeAccessTx(ctx, tx, "tenant_member", "m", memberId); err != nil {
+				return err
+			}
+			value := any(groupId)
+			if groupId <= 0 {
+				value = gdb.Raw("NULL")
+			}
+			if _, err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{Id: memberId, TenantId: tenantId}).
+				Data(do.TenantMember{GroupId: value, UpdatedBy: bizctx.UserID(ctx)}).Update(); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (s *sMember) MenuList(ctx context.Context) ([]model.MemberMenuItem, error) {
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	items := []model.MemberMenuItem{}
+	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		var rows []entity.TenantMemberMenu
+		if err := dao.TenantMemberMenu.Ctx(ctx).TX(tx).Where(do.TenantMemberMenu{TenantId: tenantId}).Order("sort ASC,id ASC").Scan(&rows); err != nil {
+			return err
+		}
+		for _, row := range rows {
+			items = append(items, model.MemberMenuItem{
+				AuditInfo: model.AuditInfo{CreatedBy: row.CreatedBy, UpdatedBy: row.UpdatedBy,
+					CreatedAt: viewtime.Format(row.CreatedAt), UpdatedAt: viewtime.Format(row.UpdatedAt)},
+				Id: row.Id, Pid: row.Pid, Name: row.Name, Path: row.Path, Icon: row.Icon,
+				MenuType: row.MenuType, External: row.External, Status: row.Status, Sort: row.Sort, Remark: row.Remark,
+			})
+		}
+		if err := audituser.FillTx(ctx, tx, tenantId, items, func(item *model.MemberMenuItem) *model.AuditInfo {
+			return &item.AuditInfo
+		}); err != nil {
+			return err
+		}
+		return nil
+	})
+	return items, err
+}
+
+func (s *sMember) MenuSave(ctx context.Context, input *model.MemberMenuSaveInput) (int64, error) {
+	if strings.TrimSpace(input.Name) == "" || (input.MenuType != "menu" && input.MenuType != "link") {
+		return 0, membermenu.MemberOperationInputError("菜单名称或类型无效")
+	}
+	if err := membermenu.ValidateMemberMenuPath(input.Path, input.External); err != nil {
+		return 0, err
+	}
+	if input.Status != 1 && input.Status != 2 {
+		return 0, membermenu.MemberOperationInputError("菜单状态无效")
+	}
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	menuId := input.Id
+	if menuId == 0 {
+		menuId = utility.GenID()
+	}
+	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if input.Pid == input.Id && input.Id > 0 {
+			return membermenu.MemberOperationInputError("菜单不能以自身为父级")
+		}
+		if input.Id > 0 {
+			var current struct {
+				Id int64 `json:"id"`
+			}
+			if err := dao.TenantMemberMenu.Ctx(ctx).TX(tx).Fields("id").
+				Where(do.TenantMemberMenu{Id: input.Id, TenantId: tenantId}).LockUpdate().Scan(&current); err != nil && !dbmodel.IsNoRows(err) {
+				return err
+			}
+			if current.Id == 0 {
+				return membermenu.MemberOperationInputError("会员菜单不存在")
+			}
+		}
+		if input.Pid > 0 {
+			parentId := input.Pid
+			for range 64 {
+				var parent struct {
+					Id  int64 `json:"id"`
+					Pid int64 `json:"pid"`
+				}
+				if err := dao.TenantMemberMenu.Ctx(ctx).TX(tx).Fields("id,pid").Where(do.TenantMemberMenu{Id: parentId, TenantId: tenantId}).
+					LockUpdate().Scan(&parent); err != nil && !dbmodel.IsNoRows(err) {
+					return err
+				}
+				if parent.Id == 0 {
+					return membermenu.MemberOperationInputError("父级会员菜单不存在")
+				}
+				if parent.Id == input.Id && input.Id > 0 {
+					return membermenu.MemberOperationInputError("会员菜单不能形成循环")
+				}
+				if parent.Pid == 0 {
+					break
+				}
+				parentId = parent.Pid
+			}
+		}
+		data := do.TenantMemberMenu{Pid: input.Pid, Name: strings.TrimSpace(input.Name), Path: strings.TrimSpace(input.Path),
+			Icon: strings.TrimSpace(input.Icon), MenuType: input.MenuType, External: input.External, Status: input.Status,
+			Sort: input.Sort, Remark: input.Remark, UpdatedBy: bizctx.UserID(ctx)}
+		if input.Id > 0 {
+			result, err := dao.TenantMemberMenu.Ctx(ctx).TX(tx).Where(do.TenantMemberMenu{Id: input.Id, TenantId: tenantId}).Data(data).Update()
+			if err != nil {
+				return err
+			}
+			affected, _ := result.RowsAffected()
+			if affected == 0 {
+				return membermenu.MemberOperationInputError("会员菜单不存在")
+			}
+			return nil
+		}
+		data.Id, data.TenantId, data.CreatedBy = menuId, tenantId, bizctx.UserID(ctx)
+		_, err := dao.TenantMemberMenu.Ctx(ctx).TX(tx).Data(data).Insert()
+		return err
+	})
+	return menuId, err
+}
+
+func (s *sMember) MenuDelete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		for _, id := range batchids.UniqueInt64s(ids) {
+			var menu struct {
+				Id int64 `json:"id"`
+			}
+			if err := dao.TenantMemberMenu.Ctx(ctx).TX(tx).Fields("id").
+				Where(do.TenantMemberMenu{Id: id, TenantId: tenantId}).LockUpdate().Scan(&menu); err != nil && !dbmodel.IsNoRows(err) {
+				return err
+			}
+			if menu.Id == 0 {
+				continue
+			}
+			children, err := dao.TenantMemberMenu.Ctx(ctx).TX(tx).Where(do.TenantMemberMenu{TenantId: tenantId, Pid: id}).Count()
+			if err != nil {
+				return err
+			}
+			if children > 0 {
+				return membermenu.MemberOperationInputError("请先删除子菜单")
+			}
+			batch := utility.GenID()
+			if err = relations.SoftDeletePermissionRelationsTx(ctx, tx, tenantId, "tenant_member_menu", id, bizctx.UserID(ctx), batch); err != nil {
+				return err
+			}
+			if _, err = dao.TenantMemberMenu.Ctx(ctx).TX(tx).Where(do.TenantMemberMenu{Id: id, TenantId: tenantId}).
+				Data(do.TenantMemberMenu{DeletedBy: bizctx.UserID(ctx), DeleteBatchId: batch}).Update(); err != nil {
+				return err
+			}
+			if _, err = dao.TenantMemberMenu.Ctx(ctx).TX(tx).Where(do.TenantMemberMenu{Id: id, TenantId: tenantId}).Delete(); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (s *sMember) MenuStatus(ctx context.Context, ids []int64, status int) error {
+	if status != consts.StatusEnabled && status != consts.StatusDisabled {
+		return membermenu.MemberOperationInputError("会员菜单状态无效")
+	}
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	result, err := dao.TenantMemberMenu.Ctx(ctx).
+		Where(do.TenantMemberMenu{TenantId: tenantId}).WhereIn("id", ids).
+		Data(do.TenantMemberMenu{Status: status, UpdatedBy: bizctx.UserID(ctx)}).Update()
+	if err != nil {
+		return err
+	}
+	if affected, _ := result.RowsAffected(); affected != int64(len(ids)) {
+		return membermenu.MemberOperationInputError("部分会员菜单不存在")
+	}
+	return nil
+}
+
+func (s *sMember) AdjustBalance(ctx context.Context, input *model.MemberBalanceAdjustInput) error {
+	if input.Amount == 0 || strings.TrimSpace(input.BizNo) == "" || strings.TrimSpace(input.Reason) == "" {
+		return membermenu.MemberOperationInputError("资金变更额、业务号和原因不能为空")
+	}
+	if len(input.BizNo) > 128 {
+		return membermenu.MemberOperationInputError("业务号过长")
+	}
+	permissions, err := systemservice.Role().CurrentFieldPermissions(ctx)
+	if err != nil {
+		return err
+	}
+	if err := systemservice.EnsureFieldWritable(permissions, "member:tenant-member", "balance", true); err != nil {
+		return err
+	}
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := systemservice.CheckCreatorDataScopeAccessTx(ctx, tx, "tenant_member", "m", input.MemberId); err != nil {
+			return err
+		}
+		var member struct {
+			Id      int64 `json:"id"`
+			Balance int64 `json:"balance"`
+		}
+		if err := dao.TenantMember.Ctx(ctx).TX(tx).Fields("id,balance").Where(do.TenantMember{Id: input.MemberId, TenantId: tenantId}).LockUpdate().Scan(&member); err != nil && !dbmodel.IsNoRows(err) {
+			return err
+		}
+		if member.Id == 0 {
+			return membermenu.MemberOperationInputError("会员不存在")
+		}
+		after, err := addNonnegativeMemberAmount(member.Balance, input.Amount, "会员余额")
+		if err != nil {
+			return err
+		}
+		if _, err := dao.TenantMemberBalanceLog.Ctx(ctx).TX(tx).Data(do.TenantMemberBalanceLog{Id: utility.GenID(), TenantId: tenantId,
+			MemberId: member.Id, ChangeType: map[bool]string{true: "credit", false: "debit"}[input.Amount > 0], Amount: input.Amount,
+			BeforeBalance: member.Balance, AfterBalance: after, BizNo: strings.TrimSpace(input.BizNo), Reason: strings.TrimSpace(input.Reason),
+			CreatedBy: bizctx.UserID(ctx)}).Insert(); err != nil {
+			if isUniqueConstraint(err, "uk_tenant_member_balance_biz_no") {
+				return membermenu.MemberOperationInputError("该业务号已处理")
+			}
+			return err
+		}
+		_, err = dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{Id: member.Id, TenantId: tenantId}).
+			Data(do.TenantMember{Balance: after, UpdatedBy: bizctx.UserID(ctx)}).Update()
+		return err
+	})
+}
+
+func (s *sMember) BalanceLogList(ctx context.Context, input *model.MemberBalanceLogListInput) (*model.MemberBalanceLogListOutput, error) {
+	createdRange, err := listfilter.ParseListCreatedRange(input.CreatedFrom, input.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	output := &model.MemberBalanceLogListOutput{Items: []model.MemberBalanceLogItem{}}
+	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		query := dao.TenantMemberBalanceLog.Ctx(ctx).TX(tx).As("b").LeftJoin("tenant_member m", "m.id=b.member_id AND m.tenant_id=b.tenant_id").Where("b.tenant_id", tenantId)
+		if input.MemberId > 0 {
+			query = query.Where("b.member_id", input.MemberId)
+		}
+		if input.ChangeType != "" {
+			query = query.Where("b.change_type", strings.TrimSpace(input.ChangeType))
+		}
+		query = createdRange.Apply(query, "b.created_at")
+		if input.Username != "" {
+			query = query.Where(fieldpolicy.KeywordSQL(ctx, "m.username ILIKE ?"), "%"+strings.TrimSpace(input.Username)+"%")
+		}
+		if input.BizNo != "" {
+			query = query.Where("b.biz_no", strings.TrimSpace(input.BizNo))
+		}
+		filters, err := listfilter.Prepare(ctx, tx, tenantId, "memberBalanceLog", input.Filters, nil)
+		if err != nil {
+			return err
+		}
+		query = filters.Apply(query)
+		total, err := query.Count()
+		if err != nil {
+			return err
+		}
+		output.Total = total
+		if err = query.Fields("b.id,b.member_id,COALESCE(m.username,'') AS username,b.change_type,b.amount,b.before_balance,b.after_balance,b.biz_no,b.reason,b.created_by,b.created_at").
+			Order("b.created_at DESC,b.id DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&output.Items); err != nil {
+			return err
+		}
+		return nil
+	})
+	return output, err
+}
+
+func (s *sMember) CheckinList(ctx context.Context, input *model.MemberCheckinListInput) (*model.MemberCheckinListOutput, error) {
+	createdRange, err := listfilter.ParseListCreatedRange(input.CreatedFrom, input.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	output := &model.MemberCheckinListOutput{Items: []model.MemberCheckinItem{}}
+	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		query := dao.TenantMemberCheckin.Ctx(ctx).TX(tx).As("c").LeftJoin("tenant_member m", "m.id=c.member_id AND m.tenant_id=c.tenant_id").Where("c.tenant_id", tenantId)
+		if input.MemberId > 0 {
+			query = query.Where("c.member_id", input.MemberId)
+		}
+		if input.BeginDate != "" {
+			query = query.Where("c.checkin_date >= ?", input.BeginDate)
+		}
+		if input.EndDate != "" {
+			query = query.Where("c.checkin_date <= ?", input.EndDate)
+		}
+		query = createdRange.Apply(query, "c.created_at")
+		filters, err := listfilter.Prepare(ctx, tx, tenantId, "memberCheckin", input.Filters, nil)
+		if err != nil {
+			return err
+		}
+		query = filters.Apply(query)
+		total, err := query.Count()
+		if err != nil {
+			return err
+		}
+		output.Total = total
+		if err = query.Fields("c.id,c.member_id,COALESCE(m.username,'') AS username,TO_CHAR(c.checkin_date,'YYYY-MM-DD') AS checkin_date,c.reward_points,c.created_at").
+			Order("c.checkin_date DESC,c.id DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&output.Items); err != nil {
+			return err
+		}
+		return nil
+	})
+	return output, err
+}
+
+func (s *sMember) NoticeList(ctx context.Context, input *model.MemberNoticeListInput) (*model.MemberNoticeListOutput, error) {
+	createdRange, err := listfilter.ParseListCreatedRange(input.CreatedFrom, input.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	output := &model.MemberNoticeListOutput{Items: []model.MemberNoticeItem{}}
+	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		query := dao.TenantMemberNotice.Ctx(ctx).TX(tx).As("n").Where("n.tenant_id", tenantId)
+		if input.Keyword != "" {
+			query = query.Where(fieldpolicy.KeywordSQL(ctx, "n.title ILIKE ?"), "%"+strings.TrimSpace(input.Keyword)+"%")
+		}
+		if input.Status >= 0 {
+			query = query.Where("n.status", input.Status)
+		}
+		if input.TargetType != "" {
+			query = query.Where("n.target_type", strings.TrimSpace(input.TargetType))
+		}
+		query = createdRange.Apply(query, "n.created_at")
+		filters, err := listfilter.Prepare(ctx, tx, tenantId, "memberNotice", input.Filters, nil)
+		if err != nil {
+			return err
+		}
+		query = filters.Apply(query)
+		total, err := query.Count()
+		if err != nil {
+			return err
+		}
+		output.Total = total
+		var rows []struct {
+			entity.TenantMemberNotice
+			RecipientCount int `json:"recipient_count"`
+			ReadCount      int `json:"read_count"`
+		}
+		if err = query.Fields(`n.*,
+			(SELECT COUNT(*) FROM tenant_member_notice_recipient r WHERE r.tenant_id=n.tenant_id AND r.notice_id=n.id AND r.deleted_at IS NULL) AS recipient_count,
+			(SELECT COUNT(*) FROM tenant_member_notice_recipient r WHERE r.tenant_id=n.tenant_id AND r.notice_id=n.id AND r.is_read=true AND r.deleted_at IS NULL) AS read_count`).
+			Order("n.sort ASC,n.created_at DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows); err != nil {
+			return err
+		}
+		for _, row := range rows {
+			output.Items = append(output.Items, model.MemberNoticeItem{
+				AuditInfo: model.AuditInfo{CreatedBy: row.CreatedBy, UpdatedBy: row.UpdatedBy,
+					CreatedAt: viewtime.Format(row.CreatedAt), UpdatedAt: viewtime.Format(row.UpdatedAt)},
+				Id: row.Id, Title: row.Title, Content: row.Content, TargetType: row.TargetType,
+				TargetIds: notificationinbox.Int64sFromJSON(row.TargetIds), Status: row.Status,
+				PublishedAt: viewtime.Format(row.PublishedAt), Sort: row.Sort, Remark: row.Remark,
+				RecipientCount: row.RecipientCount, ReadCount: row.ReadCount,
+			})
+		}
+		if err := audituser.FillTx(ctx, tx, tenantId, output.Items, func(item *model.MemberNoticeItem) *model.AuditInfo {
+			return &item.AuditInfo
+		}); err != nil {
+			return err
+		}
+		return nil
+	})
+	return output, err
+}
+
+func normalizeMemberNoticeTarget(targetType string, targetIds []int64) (string, []int64, error) {
+	targetType = strings.ToLower(strings.TrimSpace(targetType))
+	targetIds = batchids.UniqueInt64s(targetIds)
+	switch targetType {
+	case "all":
+		return targetType, []int64{}, nil
+	case "groups", "members":
+		if len(targetIds) == 0 {
+			return "", nil, membermenu.MemberOperationInputError("指定范围的会员通知必须选择目标")
+		}
+		return targetType, targetIds, nil
+	default:
+		return "", nil, membermenu.MemberOperationInputError("会员通知目标类型无效")
+	}
+}
+
+func (s *sMember) NoticeSave(ctx context.Context, input *model.MemberNoticeSaveInput) (int64, error) {
+	input.Title = strings.TrimSpace(input.Title)
+	if input.Title == "" || strings.TrimSpace(input.Content) == "" {
+		return 0, membermenu.MemberOperationInputError("通知标题和内容不能为空")
+	}
+	targetType, targetIds, err := normalizeMemberNoticeTarget(input.TargetType, input.TargetIds)
+	if err != nil {
+		return 0, err
+	}
+	if input.Status != 1 && input.Status != 2 {
+		return 0, membermenu.MemberOperationInputError("通知状态无效")
+	}
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	noticeId := input.Id
+	if noticeId == 0 {
+		noticeId = utility.GenID()
+	}
+	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := validateMemberNoticeTargetsTx(ctx, tx, tenantId, targetType, targetIds); err != nil {
+			return err
+		}
+		data := do.TenantMemberNotice{Title: input.Title, Content: input.Content, TargetType: targetType, TargetIds: gjson.New(targetIds),
+			Status: input.Status, Sort: input.Sort, Remark: input.Remark, UpdatedBy: bizctx.UserID(ctx)}
+		if input.Id > 0 {
+			result, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{Id: input.Id, TenantId: tenantId}).Data(data).Update()
+			if err != nil {
+				return err
+			}
+			affected, _ := result.RowsAffected()
+			if affected == 0 {
+				return membermenu.MemberOperationInputError("会员通知不存在")
+			}
+		} else {
+			data.Id, data.TenantId, data.CreatedBy = noticeId, tenantId, bizctx.UserID(ctx)
+			if _, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Data(data).Insert(); err != nil {
+				return err
+			}
+		}
+		if input.Status == 1 {
+			if err := syncMemberNoticeRecipientsTx(ctx, tx, tenantId, noticeId, targetType, targetIds); err != nil {
+				return err
+			}
+			_, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{Id: noticeId, TenantId: tenantId}).
+				Data(do.TenantMemberNotice{PublishedAt: gtime.Now()}).Update()
+			return err
+		}
+		return nil
+	})
+	return noticeId, err
+}
+
+func validateMemberNoticeTargetsTx(ctx context.Context, tx gdb.TX, tenantId, targetType string, targetIds []int64) error {
+	if targetType == "all" {
+		return nil
+	}
+	var count int
+	var err error
+	if targetType == "groups" {
+		count, err = dao.TenantMemberGroup.Ctx(ctx).TX(tx).Where(do.TenantMemberGroup{TenantId: tenantId, Status: 1}).WhereIn("id", targetIds).Count()
+	} else {
+		count, err = dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: tenantId, Status: 1}).WhereIn("id", targetIds).Count()
+	}
+	if err != nil {
+		return err
+	}
+	if count != len(targetIds) {
+		return membermenu.MemberOperationInputError("会员通知目标不存在或已停用")
+	}
+	return nil
+}
+
+func syncMemberNoticeRecipientsTx(ctx context.Context, tx gdb.TX, tenantId string, noticeId int64, targetType string, targetIds []int64) error {
+	query := dao.TenantMember.Ctx(ctx).TX(tx).Fields("id").Where(do.TenantMember{TenantId: tenantId, Status: 1})
+	switch targetType {
+	case "groups":
+		query = query.WhereIn("group_id", targetIds)
+	case "members":
+		query = query.WhereIn("id", targetIds)
+	}
+	values, err := query.Array()
+	if err != nil {
+		return err
+	}
+	memberIds := make([]int64, 0, len(values))
+	for _, value := range values {
+		memberIds = append(memberIds, value.Int64())
+	}
+	existingValues, err := dao.TenantMemberNoticeRecipient.Ctx(ctx).TX(tx).
+		Fields("member_id").
+		Where(do.TenantMemberNoticeRecipient{TenantId: tenantId, NoticeId: noticeId}).
+		Array()
+	if err != nil {
+		return err
+	}
+	existing := make(map[int64]struct{}, len(existingValues))
+	for _, value := range existingValues {
+		existing[value.Int64()] = struct{}{}
+	}
+
+	stale := dao.TenantMemberNoticeRecipient.Ctx(ctx).TX(tx).
+		Where(do.TenantMemberNoticeRecipient{TenantId: tenantId, NoticeId: noticeId})
+	if len(memberIds) > 0 {
+		stale = stale.WhereNotIn("member_id", memberIds)
+	}
+	if _, err = stale.Data(do.TenantMemberNoticeRecipient{DeletedBy: bizctx.UserID(ctx)}).Update(); err != nil {
+		return err
+	}
+	if _, err = stale.Delete(); err != nil {
+		return err
+	}
+
+	for _, memberId := range memberIds {
+		if _, ok := existing[memberId]; ok {
+			continue
+		}
+		if _, err = dao.TenantMemberNoticeRecipient.Ctx(ctx).TX(tx).Data(do.TenantMemberNoticeRecipient{Id: utility.GenID(), TenantId: tenantId,
+			NoticeId: noticeId, MemberId: memberId, IsRead: false}).InsertIgnore(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *sMember) NoticeDelete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		for _, id := range batchids.UniqueInt64s(ids) {
+			root, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{TenantId: tenantId, Id: id}).Fields("id").LockUpdate().One()
+			if err != nil {
+				return err
+			}
+			if root.IsEmpty() {
+				return inputerror.Invalid("通知不存在")
+			}
+			batch := utility.GenID()
+			if err := relations.SoftDeletePermissionRelationsTx(ctx, tx, tenantId, "tenant_member_notice", id, bizctx.UserID(ctx), batch); err != nil {
+				return err
+			}
+			if _, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{Id: id, TenantId: tenantId}).
+				Data(do.TenantMemberNotice{DeletedBy: bizctx.UserID(ctx), DeleteBatchId: batch}).Update(); err != nil {
+				return err
+			}
+			if _, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{Id: id, TenantId: tenantId}).Delete(); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (s *sMember) NoticeStatus(ctx context.Context, id int64, status int) error {
+	if status != 1 && status != 2 {
+		return membermenu.MemberOperationInputError("通知状态无效")
+	}
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		var notice entity.TenantMemberNotice
+		if err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{Id: id, TenantId: tenantId}).LockUpdate().Scan(&notice); err != nil && !dbmodel.IsNoRows(err) {
+			return err
+		}
+		if notice.Id == 0 {
+			return membermenu.MemberOperationInputError("会员通知不存在")
+		}
+		if status == 1 {
+			if err := syncMemberNoticeRecipientsTx(ctx, tx, tenantId, id, notice.TargetType, notificationinbox.Int64sFromJSON(notice.TargetIds)); err != nil {
+				return err
+			}
+		}
+		data := do.TenantMemberNotice{Status: status, UpdatedBy: bizctx.UserID(ctx)}
+		if status == 1 {
+			data.PublishedAt = gtime.Now()
+		}
+		_, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{Id: id, TenantId: tenantId}).Data(data).Update()
+		return err
+	})
+}
+
+func (s *sMember) NoticeRecipientList(ctx context.Context, input *model.MemberNoticeRecipientInput) (*model.MemberNoticeRecipientOutput, error) {
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	output := &model.MemberNoticeRecipientOutput{Items: []model.MemberNoticeRecipientItem{}}
+	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		query := dao.TenantMemberNoticeRecipient.Ctx(ctx).TX(tx).As("r").LeftJoin("tenant_member m", "m.id=r.member_id AND m.tenant_id=r.tenant_id").
+			Where("r.tenant_id", tenantId).Where("r.notice_id", input.NoticeId)
+		if input.IsRead != "" {
+			query = query.Where("r.is_read", input.IsRead == "true" || input.IsRead == "1")
+		}
+		total, err := query.Count()
+		if err != nil {
+			return err
+		}
+		output.Total = total
+		return query.Fields("r.member_id,COALESCE(m.username,'') AS username,r.is_read,r.read_at,r.created_at").
+			Order("r.created_at DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&output.Items)
+	})
+	return output, err
+}
+
+func validatePortalMemberTx(ctx context.Context, tx gdb.TX, auth model.MemberPortalAuthenticatedInput, lock bool) (entity.TenantMember, error) {
+	if auth.TenantId == "" || auth.MemberId <= 0 || auth.Username == "" || auth.SessionId == "" || auth.SessionVersion <= 0 {
+		return entity.TenantMember{}, memberSessionExpiredError()
+	}
+	query := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{Id: auth.MemberId, TenantId: auth.TenantId})
+	if lock {
+		query = query.LockUpdate()
+	}
+	var member entity.TenantMember
+	if err := query.Scan(&member); err != nil && !dbmodel.IsNoRows(err) {
+		return member, err
+	}
+	if member.Id == 0 || member.Status != consts.StatusEnabled || member.Username != auth.Username {
+		return entity.TenantMember{}, memberSessionExpiredError()
+	}
+	version, err := systemservice.CurrentSessionVersionTx(ctx, tx, auth.TenantId, systemservice.SessionPrincipalMember, auth.MemberId)
+	if err != nil && !dbmodel.IsNoRows(err) {
+		return entity.TenantMember{}, err
+	}
+	if !systemservice.SessionVersionsMatch(version, auth.SessionVersion) {
+		return entity.TenantMember{}, memberSessionExpiredError()
+	}
+	return member, nil
+}
+
+func memberSessionExpiredError() error {
+	return gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "会员会话已失效，请重新登录")
+}
+
+func (s *sMember) PortalUpdateProfile(ctx context.Context, input *model.MemberPortalUpdateProfileInput) error {
+	if input == nil || !s.matchPortalMemberSession(ctx, input.TenantId, input.MemberId, input.SessionId) {
+		return memberSessionExpiredError()
+	}
+	if err := phonevalidation.ValidateOptionalPhone(input.Phone); err != nil {
+		return err
+	}
+	birthday, err := parseMemberBirthday(input.Birthday)
+	if err != nil {
+		return err
+	}
+	return tenancy.Service().WithTenantContext(ctx, input.TenantId, func(ctx context.Context, tx gdb.TX) error {
+		if _, err := validatePortalMemberTx(ctx, tx, input.MemberPortalAuthenticatedInput, true); err != nil {
+			return err
+		}
+		if err := validateMemberAvatarAttachment(ctx, tx, input.TenantId, input.AvatarAttachmentId); err != nil {
+			return err
+		}
+		if _, err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{Id: input.MemberId, TenantId: input.TenantId}).
+			Data(do.TenantMember{Phone: strings.TrimSpace(input.Phone), Email: normalizeMemberIdentity(input.Email), Nickname: input.Nickname,
+				RealName: strings.TrimSpace(input.RealName), AvatarAttachmentId: nilMemberAvatarAttachmentId(input.AvatarAttachmentId), Gender: input.Gender}).Update(); err != nil {
+			return err
+		}
+		_, err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{Id: input.MemberId, TenantId: input.TenantId}).
+			Data(struct {
+				Birthday any `orm:"birthday"`
+			}{Birthday: birthday}).Update()
+		return err
+	})
+}
+
+func (s *sMember) PortalChangePassword(ctx context.Context, input *model.MemberPortalChangePasswordInput) error {
+	if input == nil || !s.matchPortalMemberSession(ctx, input.TenantId, input.MemberId, input.SessionId) {
+		return memberSessionExpiredError()
+	}
+	if err := systemservice.Auth().ValidatePassword(ctx, input.NewPassword); err != nil {
+		return err
+	}
+	hash, err := systemservice.Auth().HashPassword(input.NewPassword)
+	if err != nil {
+		return err
+	}
+	err = tenancy.Service().WithTenantContext(ctx, input.TenantId, func(ctx context.Context, tx gdb.TX) error {
+		member, err := validatePortalMemberTx(ctx, tx, input.MemberPortalAuthenticatedInput, true)
+		if err != nil {
+			return err
+		}
+		if bcrypt.CompareHashAndPassword([]byte(member.Password), []byte(input.OldPassword)) != nil {
+			return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "原密码错误")
+		}
+		if _, err = dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{Id: member.Id, TenantId: input.TenantId}).
+			Data(do.TenantMember{Password: hash}).Update(); err != nil {
+			return err
+		}
+		return systemservice.BumpMemberSessionVersionTx(ctx, tx, input.TenantId, member.Id)
+	})
+	if err == nil {
+		membersessions.Cleanup(ctx, input.TenantId, input.MemberId)
+	}
+	return err
+}
+
+func memberTenantLocation(ctx context.Context, tenantId string) *time.Location {
+	name := strings.TrimSpace(systemconfig.Config().RuntimeStringForTenant(ctx, tenantId, "system.timezone", ""))
+	if name != "" {
+		if location, err := time.LoadLocation(name); err == nil {
+			return location
+		}
+	}
+	return time.Local
+}
+
+func (s *sMember) PortalCheckin(ctx context.Context, auth model.MemberPortalAuthenticatedInput) (*model.MemberPortalCheckinOutput, error) {
+	if !s.matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId) {
+		return nil, memberSessionExpiredError()
+	}
+	location := memberTenantLocation(ctx, auth.TenantId)
+	now := time.Now().In(location)
+	date := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, location)
+	reward := int64(systemconfig.Config().RuntimeIntForTenant(ctx, auth.TenantId, "member.checkinPoints", 1))
+	if reward < 0 {
+		reward = 0
+	}
+	output := &model.MemberPortalCheckinOutput{CheckedIn: true, CheckinDate: date.Format("2006-01-02"), RewardPoints: reward}
+	err := tenancy.Service().WithTenantContext(ctx, auth.TenantId, func(ctx context.Context, tx gdb.TX) error {
+		member, err := validatePortalMemberTx(ctx, tx, auth, true)
+		if err != nil {
+			return err
+		}
+		if _, err = dao.TenantMemberCheckin.Ctx(ctx).TX(tx).Data(do.TenantMemberCheckin{Id: utility.GenID(), TenantId: auth.TenantId,
+			MemberId: member.Id, CheckinDate: gtime.NewFromTime(date), RewardPoints: reward}).Insert(); err != nil {
+			if isUniqueConstraint(err, "uk_tenant_member_checkin_day") {
+				return membermenu.MemberOperationInputError("今天已经签到")
+			}
+			return err
+		}
+		after, err := addNonnegativeMemberAmount(member.Points, reward, "会员积分")
+		if err != nil {
+			return err
+		}
+		if _, err = dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{Id: member.Id, TenantId: auth.TenantId}).
+			Data(do.TenantMember{Points: after}).Update(); err != nil {
+			return err
+		}
+		if reward > 0 {
+			if _, err = dao.TenantMemberPointsLog.Ctx(ctx).TX(tx).Data(do.TenantMemberPointsLog{Id: utility.GenID(), TenantId: auth.TenantId,
+				MemberId: member.Id, ChangeType: "checkin", Points: reward, Balance: after, Reason: "每日签到奖励"}).Insert(); err != nil {
+				return err
+			}
+		}
+		output.Points = after
+		return nil
+	})
+	return output, err
+}
+
+func (s *sMember) PortalCheckinStatus(ctx context.Context, auth model.MemberPortalAuthenticatedInput) (*model.MemberPortalCheckinStatusOutput, error) {
+	if !s.matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId) {
+		return nil, memberSessionExpiredError()
+	}
+	location := memberTenantLocation(ctx, auth.TenantId)
+	now := time.Now().In(location)
+	date := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, location)
+	output := &model.MemberPortalCheckinStatusOutput{CheckinDate: date.Format("2006-01-02")}
+	err := tenancy.Service().WithTenantContext(ctx, auth.TenantId, func(ctx context.Context, tx gdb.TX) error {
+		member, err := validatePortalMemberTx(ctx, tx, auth, false)
+		if err != nil {
+			return err
+		}
+		output.Points = member.Points
+		var row entity.TenantMemberCheckin
+		if err := dao.TenantMemberCheckin.Ctx(ctx).TX(tx).Where(do.TenantMemberCheckin{TenantId: auth.TenantId, MemberId: auth.MemberId,
+			CheckinDate: gtime.NewFromTime(date)}).Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+			return err
+		}
+		output.CheckedIn = row.Id > 0
+		output.RewardPoints = row.RewardPoints
+		return nil
+	})
+	return output, err
+}
+
+func (s *sMember) PortalPointsLogs(ctx context.Context, auth model.MemberPortalAuthenticatedInput, page, pageSize int) (*model.MemberPortalPointsLogOutput, error) {
+	if !s.matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId) {
+		return nil, memberSessionExpiredError()
+	}
+	output := &model.MemberPortalPointsLogOutput{Items: []model.MemberPointsLogItem{}}
+	err := tenancy.Service().WithTenantContext(ctx, auth.TenantId, func(ctx context.Context, tx gdb.TX) error {
+		if _, err := validatePortalMemberTx(ctx, tx, auth, false); err != nil {
+			return err
+		}
+		query := dao.TenantMemberPointsLog.Ctx(ctx).TX(tx).Where(do.TenantMemberPointsLog{TenantId: auth.TenantId, MemberId: auth.MemberId})
+		total, err := query.Count()
+		if err != nil {
+			return err
+		}
+		output.Total = total
+		return query.Fields("id,member_id,change_type,points,balance,reason,created_at").Order("created_at DESC,id DESC").
+			Limit((page-1)*pageSize, pageSize).Scan(&output.Items)
+	})
+	return output, err
+}
+
+func (s *sMember) PortalBalanceLogs(ctx context.Context, auth model.MemberPortalAuthenticatedInput, page, pageSize int) (*model.MemberPortalBalanceLogOutput, error) {
+	if !s.matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId) {
+		return nil, memberSessionExpiredError()
+	}
+	output := &model.MemberPortalBalanceLogOutput{Items: []model.MemberBalanceLogItem{}}
+	err := tenancy.Service().WithTenantContext(ctx, auth.TenantId, func(ctx context.Context, tx gdb.TX) error {
+		member, err := validatePortalMemberTx(ctx, tx, auth, false)
+		if err != nil {
+			return err
+		}
+		output.Balance = member.Balance
+		query := dao.TenantMemberBalanceLog.Ctx(ctx).TX(tx).Where(do.TenantMemberBalanceLog{TenantId: auth.TenantId, MemberId: auth.MemberId})
+		total, err := query.Count()
+		if err != nil {
+			return err
+		}
+		output.Total = total
+		return query.Fields("id,member_id,change_type,amount,before_balance,after_balance,biz_no,reason,created_at").Order("created_at DESC,id DESC").
+			Limit((page-1)*pageSize, pageSize).Scan(&output.Items)
+	})
+	return output, err
+}
+
+func (s *sMember) PortalNotices(ctx context.Context, auth model.MemberPortalAuthenticatedInput, page, pageSize int) (*model.MemberPortalNoticeOutput, error) {
+	if !s.matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId) {
+		return nil, memberSessionExpiredError()
+	}
+	output := &model.MemberPortalNoticeOutput{Items: []model.MemberPortalNoticeItem{}}
+	err := tenancy.Service().WithTenantContext(ctx, auth.TenantId, func(ctx context.Context, tx gdb.TX) error {
+		if _, err := validatePortalMemberTx(ctx, tx, auth, false); err != nil {
+			return err
+		}
+		query := dao.TenantMemberNoticeRecipient.Ctx(ctx).TX(tx).As("r").InnerJoin("tenant_member_notice n", "n.id=r.notice_id AND n.tenant_id=r.tenant_id").
+			Where("r.tenant_id", auth.TenantId).Where("r.member_id", auth.MemberId).Where("n.status", 1)
+		total, err := query.Count()
+		if err != nil {
+			return err
+		}
+		output.Total = total
+		return query.Fields("n.id,n.title,n.content,r.is_read,r.read_at,n.published_at").Order("n.published_at DESC,n.id DESC").
+			Limit((page-1)*pageSize, pageSize).Scan(&output.Items)
+	})
+	return output, err
+}
+
+func (s *sMember) PortalNoticeRead(ctx context.Context, auth model.MemberPortalAuthenticatedInput, ids []int64) error {
+	if !s.matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId) {
+		return memberSessionExpiredError()
+	}
+	return tenancy.Service().WithTenantContext(ctx, auth.TenantId, func(ctx context.Context, tx gdb.TX) error {
+		if _, err := validatePortalMemberTx(ctx, tx, auth, false); err != nil {
+			return err
+		}
+		query := dao.TenantMemberNoticeRecipient.Ctx(ctx).TX(tx).Where(do.TenantMemberNoticeRecipient{TenantId: auth.TenantId, MemberId: auth.MemberId})
+		if len(ids) > 0 {
+			query = query.WhereIn("notice_id", batchids.UniqueInt64s(ids))
+		}
+		_, err := query.Data(do.TenantMemberNoticeRecipient{IsRead: true, ReadAt: gtime.Now()}).Update()
+		return err
+	})
+}
+
+func (s *sMember) PortalMenus(ctx context.Context, auth model.MemberPortalAuthenticatedInput) ([]model.MemberMenuItem, error) {
+	if !s.matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId) {
+		return nil, memberSessionExpiredError()
+	}
+	items := []model.MemberMenuItem{}
+	err := tenancy.Service().WithTenantContext(ctx, auth.TenantId, func(ctx context.Context, tx gdb.TX) error {
+		member, err := validatePortalMemberTx(ctx, tx, auth, false)
+		if err != nil {
+			return err
+		}
+		var rows []entity.TenantMemberMenu
+		query := dao.TenantMemberMenu.Ctx(ctx).TX(tx).As("menu").Where("menu.tenant_id", auth.TenantId).Where("menu.status", 1)
+		if member.GroupId > 0 {
+			query = query.Where(`NOT EXISTS (SELECT 1 FROM tenant_member_group_menu any_map WHERE any_map.tenant_id=menu.tenant_id AND any_map.menu_id=menu.id AND any_map.deleted_at IS NULL)
+				OR EXISTS (SELECT 1 FROM tenant_member_group_menu own_map WHERE own_map.tenant_id=menu.tenant_id AND own_map.menu_id=menu.id AND own_map.deleted_at IS NULL AND own_map.group_id=?)`, member.GroupId)
+		} else {
+			query = query.Where("NOT EXISTS (SELECT 1 FROM tenant_member_group_menu map WHERE map.tenant_id=menu.tenant_id AND map.menu_id=menu.id AND map.deleted_at IS NULL)")
+		}
+		if err = query.Order("menu.sort ASC,menu.id ASC").Scan(&rows); err != nil {
+			return err
+		}
+		for _, row := range rows {
+			items = append(items, model.MemberMenuItem{Id: row.Id, Pid: row.Pid, Name: row.Name, Path: row.Path, Icon: row.Icon,
+				MenuType: row.MenuType, External: row.External, Status: row.Status, Sort: row.Sort})
+		}
+		return nil
+	})
+	return items, err
+}
+
+func isUniqueConstraint(err error, constraint string) bool {
+	var pqErr *pq.Error
+	return errors.As(err, &pqErr) && string(pqErr.Code) == "23505" && (constraint == "" || pqErr.Constraint == constraint)
+}

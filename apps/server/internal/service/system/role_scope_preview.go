@@ -1,0 +1,78 @@
+package system
+
+import (
+	"context"
+	"strconv"
+
+	"github.com/gogf/gf/v2/database/gdb"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/dao"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	"vogo/internal/tenancy"
+	"vogo/internal/utility/batchids"
+)
+
+// ScopePreview evaluates real department membership without returning records
+// outside the operator's data scope. Proposed is the current role only; Current
+// is the subject's effective merged role/user policy, calculated independently.
+func (s *sRole) ScopePreview(ctx context.Context, input model.RoleScopePreviewInput) (*model.RoleScopePreview, error) {
+	if input.UserId == 0 {
+		input.UserId = bizctx.UserID(ctx)
+	}
+	if input.DataScope < DataScopeAll || input.DataScope > DataScopeSelf {
+		return nil, fieldPermissionInputError("数据范围无效")
+	}
+	if err := EnsureRoleDataScopeAssignable(ctx, input.DataScope, input.DeptIds); err != nil {
+		return nil, err
+	}
+	if input.UserId != bizctx.UserID(ctx) {
+		if err := checkUserDataScopeAccess(ctx, input.UserId); err != nil {
+			return nil, err
+		}
+	}
+	output := &model.RoleScopePreview{UserId: strconv.FormatInt(input.UserId, 10), ProposedScope: input.DataScope, SelfIncluded: input.DataScope == DataScopeSelf}
+	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+		var user struct {
+			Id, DeptId int64
+			Username   string
+		}
+		if err := dao.AdminUser.Ctx(ctx).TX(tx).Fields("id,dept_id,username").Where(do.AdminUser{Id: input.UserId, TenantId: bizctx.TenantID(ctx)}).Scan(&user); err != nil {
+			return err
+		}
+		if user.Id == 0 {
+			return fieldPermissionInputError("预览账号不存在或无权访问")
+		}
+		output.Account, output.DeptId = user.Username, strconv.FormatInt(user.DeptId, 10)
+		values := bizctx.Current(ctx)
+		values.UserID, values.Username = input.UserId, user.Username
+		current, err := s.CurrentDataScopeTx(bizctx.WithValues(ctx, values), tx)
+		if err != nil {
+			return err
+		}
+		output.CurrentScope, output.CurrentDeptIds = current.Scope, stringifyInt64Slice(current.DeptTreeIds)
+		ids := []int64{}
+		if input.DataScope == DataScopeDept && user.DeptId > 0 {
+			ids = append(ids, user.DeptId)
+		}
+		if input.DataScope == DataScopeDeptAndChildren && user.DeptId > 0 {
+			ids, err = s.deptAndChildrenIds(ctx, tx, bizctx.TenantID(ctx), user.DeptId)
+			if err != nil {
+				return err
+			}
+		}
+		if input.DataScope != DataScopeAll {
+			for _, id := range batchids.UniqueInt64s(input.DeptIds) {
+				children, err := s.deptAndChildrenIds(ctx, tx, bizctx.TenantID(ctx), id)
+				if err != nil {
+					return err
+				}
+				ids = append(ids, children...)
+			}
+		}
+		output.ProposedDeptIds = stringifyInt64Slice(batchids.UniqueInt64s(ids))
+		return nil
+	})
+	return output, err
+}

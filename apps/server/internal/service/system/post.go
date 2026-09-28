@@ -1,0 +1,155 @@
+package system
+
+import (
+	"context"
+	"strings"
+
+	"github.com/gogf/gf/v2/database/gdb"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/dao"
+	"vogo/internal/fieldpolicy"
+	"vogo/internal/listfilter"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	"vogo/internal/relations"
+	"vogo/internal/service/audituser"
+	"vogo/internal/tenancy"
+	"vogo/internal/utility/batchids"
+	"vogo/utility"
+)
+
+type sPost struct{}
+
+var postService = &sPost{}
+
+func Post() *sPost {
+	return postService
+}
+
+// List 获取岗位分页列表
+func (s *sPost) List(ctx context.Context, req *model.PostListInput) (*model.PostListOutput, error) {
+	createdRange, err := listfilter.ParseListCreatedRange(req.CreatedFrom, req.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
+	filters, err := listfilter.Prepare(ctx, nil, bizctx.TenantIDOrDefault(ctx), "post", req.Filters, nil)
+	if err != nil {
+		return nil, err
+	}
+	baseModel := func() *gdb.Model {
+		model := dao.AdminPost.Ctx(ctx).Where(do.AdminPost{TenantId: bizctx.TenantIDOrDefault(ctx)})
+		if req.Name != "" {
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "name ILIKE ?"), "%"+req.Name+"%")
+		}
+		if req.Status > 0 {
+			model = model.Where("status", req.Status)
+		}
+		model = createdRange.Apply(model, "created_at")
+		if req.Code != "" {
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "code ILIKE ?"), "%"+strings.TrimSpace(req.Code)+"%")
+		}
+		return model
+	}
+
+	buildModel := func() *gdb.Model { return filters.Apply(baseModel()) }
+	total, err := buildModel().Count()
+	if err != nil {
+		return nil, err
+	}
+	offset := (req.Page - 1) * req.PageSize
+
+	var result []model.PostItem
+	if err := buildModel().
+		Fields("id,name,code,status,sort,remark,created_by,updated_by,created_at,updated_at").
+		Order("sort ASC, id ASC").
+		Limit(offset, req.PageSize).
+		Scan(&result); err != nil {
+		return nil, err
+	}
+	if result == nil {
+		result = []model.PostItem{}
+	}
+	if err := audituser.Fill(ctx, bizctx.TenantIDOrDefault(ctx), result, func(item *model.PostItem) *model.AuditInfo {
+		return &item.AuditInfo
+	}); err != nil {
+		return nil, err
+	}
+
+	return &model.PostListOutput{Items: result, Total: total}, nil
+}
+
+// Edit 创建或更新岗位
+func (s *sPost) Edit(ctx context.Context, req *model.PostEditInput) error {
+	if req.Id > 0 {
+		_, err := dao.AdminPost.Ctx(ctx).
+			Where(do.AdminPost{TenantId: bizctx.TenantIDOrDefault(ctx)}).
+			Where("id", req.Id).
+			Data(do.AdminPost{
+				Name:      req.Name,
+				Code:      req.Code,
+				Status:    req.Status,
+				Sort:      req.Sort,
+				Remark:    req.Remark,
+				UpdatedBy: bizctx.UserID(ctx),
+			}).
+			Update()
+		return err
+	}
+
+	_, err := dao.AdminPost.Ctx(ctx).Data(do.AdminPost{
+		Id:        utility.GenID(),
+		TenantId:  bizctx.TenantIDOrDefault(ctx),
+		Name:      req.Name,
+		Code:      req.Code,
+		Status:    req.Status,
+		Sort:      req.Sort,
+		Remark:    req.Remark,
+		CreatedBy: bizctx.UserID(ctx),
+	}).Insert()
+	return err
+}
+
+// Delete 删除岗位
+func (s *sPost) Delete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	tenantID := bizctx.TenantIDOrDefault(ctx)
+	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		for _, id := range ids {
+			row, err := dao.AdminPost.Ctx(ctx).TX(tx).Where(do.AdminPost{Id: id, TenantId: tenantID}).Fields("id").LockUpdate().One()
+			if err != nil {
+				return err
+			}
+			if row.IsEmpty() {
+				continue
+			}
+			if err := relations.ValidateDeletedDataReferences(ctx, tx, "admin_post", id, true); err != nil {
+				return err
+			}
+			if _, err := dao.AdminPost.Ctx(ctx).TX(tx).Where(do.AdminPost{Id: id, TenantId: tenantID}).Data(do.AdminPost{DeletedBy: bizctx.UserID(ctx)}).Update(); err != nil {
+				return err
+			}
+			if _, err := dao.AdminPost.Ctx(ctx).TX(tx).Where(do.AdminPost{Id: id, TenantId: tenantID}).Delete(); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// SetStatus 修改岗位状态
+func (s *sPost) SetStatus(ctx context.Context, ids []int64, status int) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	_, err = dao.AdminPost.Ctx(ctx).
+		Where(do.AdminPost{TenantId: bizctx.TenantIDOrDefault(ctx)}).
+		WhereIn("id", ids).
+		Data(do.AdminPost{Status: status, UpdatedBy: bizctx.UserID(ctx)}).
+		Update()
+	return err
+}

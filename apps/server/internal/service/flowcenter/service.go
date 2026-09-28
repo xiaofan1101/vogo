@@ -19,7 +19,9 @@ import (
 	"vogo/internal/model/entity"
 	fm "vogo/internal/model/flowcenter"
 	"vogo/internal/security/identityaccess"
-	core "vogo/internal/service"
+	notificationservice "vogo/internal/service/notification"
+	systemservice "vogo/internal/service/system"
+	"vogo/internal/tenancy"
 	"vogo/utility"
 )
 
@@ -51,7 +53,7 @@ func require(ctx context.Context, codes ...string) error {
 	if bizctx.TenantID(ctx) == "" || bizctx.UserID(ctx) <= 0 {
 		return forbidden()
 	}
-	ok, err := core.Menu().HasAnyAccessCode(ctx, bizctx.UserID(ctx), codes)
+	ok, err := systemservice.Menu().HasAnyAccessCode(ctx, bizctx.UserID(ctx), codes)
 	if err != nil {
 		return err
 	}
@@ -61,7 +63,7 @@ func require(ctx context.Context, codes ...string) error {
 	return nil
 }
 func transaction(ctx context.Context, fn func(context.Context, gdb.TX) error) error {
-	return core.Tenant().WithTenantContext(ctx, bizctx.TenantID(ctx), fn)
+	return tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), fn)
 }
 func userQuery(ctx context.Context, tx gdb.TX) *gdb.Model {
 	return dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: bizctx.TenantID(ctx), Status: 1}).Where("(valid_from IS NULL OR valid_from<=NOW()) AND (valid_until IS NULL OR valid_until>=NOW())")
@@ -453,7 +455,7 @@ func notifyTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, user int64,
 	if e != nil || count == 0 {
 		return e
 	}
-	return core.Notice().RecordSystemInbox(ctx, i.TenantId, "system", "flow:"+strconv.FormatInt(i.Id, 10)+":"+fingerprint(key)+":"+strconv.FormatInt(user, 10), user, title, content)
+	return notificationservice.Notice().RecordSystemInbox(ctx, i.TenantId, "system", "flow:"+strconv.FormatInt(i.Id, 10)+":"+fingerprint(key)+":"+strconv.FormatInt(user, 10), user, title, content)
 }
 func instanceOutput(r entity.FlowInstance) fm.Instance {
 	return fm.Instance{ID: r.Id, DefinitionID: r.DefinitionId, Version: r.Version, FlowName: r.FlowName, Number: r.Number, Title: r.Title, InitiatorID: r.InitiatorId, InitiatorName: r.InitiatorName, DeptID: r.DeptId, BusinessKey: r.BusinessKey, Priority: r.Priority, Status: r.Status, StepIndex: r.StepIndex, Round: r.Round, Revision: r.Revision, CreatedAt: stamp(r.CreatedAt), EndedAt: stamp(r.EndedAt)}

@@ -10,7 +10,7 @@ import (
 	v1 "vogo/api/admin/system"
 	"vogo/internal/consts"
 	"vogo/internal/model"
-	"vogo/internal/service"
+	systemservice "vogo/internal/service/system"
 )
 
 var User = cUser{}
@@ -21,7 +21,7 @@ type cUser struct{}
 func (c *cUser) GetUserInfo(ctx context.Context, req *v1.GetUserInfoReq) (res *v1.GetUserInfoRes, err error) {
 	r := ghttp.RequestFromCtx(ctx)
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	output, err := service.User().GetUserInfo(ctx, userId)
+	output, err := systemservice.User().GetUserInfo(ctx, userId)
 	if err != nil {
 		return nil, err
 	}
@@ -30,7 +30,7 @@ func (c *cUser) GetUserInfo(ctx context.Context, req *v1.GetUserInfoReq) (res *v
 
 // List 获取用户列表
 func (c *cUser) List(ctx context.Context, req *v1.UserListReq) (res *v1.UserListRes, err error) {
-	output, err := service.User().List(ctx, mapUserListInput(req))
+	output, err := systemservice.User().List(ctx, mapUserListInput(req))
 	if err != nil {
 		return nil, err
 	}
@@ -39,37 +39,37 @@ func (c *cUser) List(ctx context.Context, req *v1.UserListReq) (res *v1.UserList
 
 // Edit 创建或更新用户
 func (c *cUser) Edit(ctx context.Context, req *v1.UserEditReq) (res *v1.UserEditRes, err error) {
-	err = service.User().Edit(ctx, mapUserEditInput(req))
+	err = systemservice.User().Edit(ctx, mapUserEditInput(req))
 	return &v1.UserEditRes{}, err
 }
 
 // Delete 删除用户
 func (c *cUser) Delete(ctx context.Context, req *v1.UserDeleteReq) (res *v1.UserDeleteRes, err error) {
-	err = service.User().Delete(ctx, req.Ids)
+	err = systemservice.User().Delete(ctx, req.Ids)
 	return &v1.UserDeleteRes{}, err
 }
 
 // SetStatus 修改用户状态
 func (c *cUser) SetStatus(ctx context.Context, req *v1.UserStatusReq) (res *v1.UserStatusRes, err error) {
-	err = service.User().SetStatus(ctx, req.Ids, req.Status)
+	err = systemservice.User().SetStatus(ctx, req.Ids, req.Status)
 	return &v1.UserStatusRes{}, err
 }
 
 // ResetPassword 重置密码
 func (c *cUser) ResetPassword(ctx context.Context, req *v1.UserResetPasswordReq) (res *v1.UserResetPasswordRes, err error) {
-	err = service.User().ResetPassword(ctx, req.Id, req.Password)
+	err = systemservice.User().ResetPassword(ctx, req.Id, req.Password)
 	return &v1.UserResetPasswordRes{}, err
 }
 
 // Lock 手动锁定用户
 func (c *cUser) Lock(ctx context.Context, req *v1.UserLockReq) (res *v1.UserLockRes, err error) {
-	err = service.User().Lock(ctx, req.Id, req.LockedUntil)
+	err = systemservice.User().Lock(ctx, req.Id, req.LockedUntil)
 	return &v1.UserLockRes{}, err
 }
 
 // Unlock 解除用户登录锁定
 func (c *cUser) Unlock(ctx context.Context, req *v1.UserUnlockReq) (res *v1.UserUnlockRes, err error) {
-	err = service.User().Unlock(ctx, req.Id)
+	err = systemservice.User().Unlock(ctx, req.Id)
 	return &v1.UserUnlockRes{}, err
 }
 
@@ -82,7 +82,7 @@ func (c *cUser) ImportCSV(ctx context.Context, req *v1.UserCSVImportReq) (*v1.Us
 		return nil, err
 	}
 	defer file.Close()
-	result, err := service.User().ImportCSV(ctx, file)
+	result, err := systemservice.User().ImportCSV(ctx, file)
 	if err != nil {
 		return nil, err
 	}
@@ -91,12 +91,12 @@ func (c *cUser) ImportCSV(ctx context.Context, req *v1.UserCSVImportReq) (*v1.Us
 
 // ChangePassword 修改当前用户密码
 func (c *cUser) ChangePassword(ctx context.Context, req *v1.UserChangePasswordReq) (res *v1.UserChangePasswordRes, err error) {
-	err = service.User().ChangePassword(ctx, req.OldPassword, req.NewPassword)
+	err = systemservice.User().ChangePassword(ctx, req.OldPassword, req.NewPassword)
 	return &v1.UserChangePasswordRes{}, err
 }
 
 func (c *cUser) GetProfile(ctx context.Context, req *v1.UserProfileReq) (*v1.UserProfileRes, error) {
-	profile, err := service.User().GetCurrentProfile(ctx)
+	profile, err := systemservice.User().GetCurrentProfile(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -113,7 +113,7 @@ func (c *cUser) GetProfile(ctx context.Context, req *v1.UserProfileReq) (*v1.Use
 }
 
 func (c *cUser) UpdateProfile(ctx context.Context, req *v1.UserProfileUpdateReq) (*v1.UserProfileUpdateRes, error) {
-	err := service.User().UpdateCurrentProfile(ctx, model.UpdateCurrentUserProfileInput{
+	err := systemservice.User().UpdateCurrentProfile(ctx, model.UpdateCurrentUserProfileInput{
 		RealName: req.RealName,
 		Avatar:   req.Avatar,
 		Email:    req.Email,
@@ -124,7 +124,7 @@ func (c *cUser) UpdateProfile(ctx context.Context, req *v1.UserProfileUpdateReq)
 }
 
 func (c *cUser) GetNotificationPreferences(ctx context.Context, req *v1.NotificationPreferencesReq) (*v1.NotificationPreferencesRes, error) {
-	preferences, err := service.User().GetNotificationPreferences(ctx)
+	preferences, err := systemservice.User().GetNotificationPreferences(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -136,7 +136,7 @@ func (c *cUser) GetNotificationPreferences(ctx context.Context, req *v1.Notifica
 }
 
 func (c *cUser) UpdateNotificationPreferences(ctx context.Context, req *v1.NotificationPreferencesUpdateReq) (*v1.NotificationPreferencesUpdateRes, error) {
-	err := service.User().UpdateNotificationPreferences(ctx, model.NotificationPreferences{
+	err := systemservice.User().UpdateNotificationPreferences(ctx, model.NotificationPreferences{
 		AccountSecurity: req.AccountSecurity,
 		SystemMessage:   req.SystemMessage,
 		TodoTask:        req.TodoTask,

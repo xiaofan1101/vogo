@@ -8,7 +8,7 @@ import (
 
 	v1 "vogo/api/admin/system"
 	"vogo/internal/model"
-	"vogo/internal/service"
+	notificationservice "vogo/internal/service/notification"
 )
 
 var Notice = cNotice{}
@@ -17,7 +17,7 @@ type cNotice struct{}
 
 // List 获取通知公告列表
 func (c *cNotice) List(ctx context.Context, req *v1.NoticeListReq) (res *v1.NoticeListRes, err error) {
-	output, err := service.Notice().List(ctx, mapNoticeListInput(req))
+	output, err := notificationservice.Notice().List(ctx, mapNoticeListInput(req))
 	if err != nil {
 		return nil, err
 	}
@@ -26,24 +26,24 @@ func (c *cNotice) List(ctx context.Context, req *v1.NoticeListReq) (res *v1.Noti
 
 // Edit 创建或更新通知公告
 func (c *cNotice) Edit(ctx context.Context, req *v1.NoticeEditReq) (res *v1.NoticeEditRes, err error) {
-	err = service.Notice().Edit(ctx, mapNoticeEditInput(req))
+	err = notificationservice.Notice().Edit(ctx, mapNoticeEditInput(req))
 	return &v1.NoticeEditRes{}, err
 }
 
 // Delete 删除通知公告
 func (c *cNotice) Delete(ctx context.Context, req *v1.NoticeDeleteReq) (res *v1.NoticeDeleteRes, err error) {
-	err = service.Notice().Delete(ctx, req.Ids)
+	err = notificationservice.Notice().Delete(ctx, req.Ids)
 	return &v1.NoticeDeleteRes{}, err
 }
 
 // SetStatus 修改通知公告状态
 func (c *cNotice) SetStatus(ctx context.Context, req *v1.NoticeStatusReq) (res *v1.NoticeStatusRes, err error) {
-	err = service.Notice().SetStatus(ctx, req.Id, req.Status)
+	err = notificationservice.Notice().SetStatus(ctx, req.Id, req.Status)
 	return &v1.NoticeStatusRes{}, err
 }
 
 func (c *cNotice) InboxList(ctx context.Context, req *v1.NoticeInboxListReq) (*v1.NoticeInboxListRes, error) {
-	output, err := service.Notice().InboxList(ctx, model.NoticeInboxListInput{
+	output, err := notificationservice.Notice().InboxList(ctx, model.NoticeInboxListInput{
 		Keyword: req.Keyword, Category: req.Category, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo,
 		Page:       req.Page,
 		PageSize:   req.PageSize,
@@ -69,19 +69,19 @@ func (c *cNotice) InboxList(ctx context.Context, req *v1.NoticeInboxListReq) (*v
 }
 
 func (c *cNotice) MarkRead(ctx context.Context, req *v1.NoticeInboxReadReq) (*v1.NoticeInboxReadRes, error) {
-	return &v1.NoticeInboxReadRes{}, service.Notice().MarkInboxRead(ctx, req.Id)
+	return &v1.NoticeInboxReadRes{}, notificationservice.Notice().MarkInboxRead(ctx, req.Id)
 }
 
 func (c *cNotice) MarkAllRead(ctx context.Context, req *v1.NoticeInboxReadAllReq) (*v1.NoticeInboxReadAllRes, error) {
-	return &v1.NoticeInboxReadAllRes{}, service.Notice().MarkAllInboxRead(ctx)
+	return &v1.NoticeInboxReadAllRes{}, notificationservice.Notice().MarkAllInboxRead(ctx)
 }
 
 func (c *cNotice) Dismiss(ctx context.Context, req *v1.NoticeInboxDismissReq) (*v1.NoticeInboxDismissRes, error) {
-	return &v1.NoticeInboxDismissRes{}, service.Notice().DismissInboxItem(ctx, req.Id)
+	return &v1.NoticeInboxDismissRes{}, notificationservice.Notice().DismissInboxItem(ctx, req.Id)
 }
 
 func (c *cNotice) Clear(ctx context.Context, req *v1.NoticeInboxClearReq) (*v1.NoticeInboxClearRes, error) {
-	return &v1.NoticeInboxClearRes{}, service.Notice().ClearInbox(ctx)
+	return &v1.NoticeInboxClearRes{}, notificationservice.Notice().ClearInbox(ctx)
 }
 
 func (c *cNotice) Stream(ctx context.Context, req *v1.NoticeInboxStreamReq) (*v1.NoticeInboxStreamRes, error) {
@@ -91,7 +91,7 @@ func (c *cNotice) Stream(ctx context.Context, req *v1.NoticeInboxStreamReq) (*v1
 	r.Response.Header().Set("Connection", "keep-alive")
 	r.Response.Header().Set("X-Accel-Buffering", "no")
 
-	events, unsubscribe := service.Notice().SubscribeInbox(ctx)
+	events, unsubscribe := notificationservice.Notice().SubscribeInbox(ctx)
 	defer unsubscribe()
 	heartbeat := time.NewTicker(25 * time.Second)
 	defer heartbeat.Stop()
@@ -113,12 +113,12 @@ func (c *cNotice) Stream(ctx context.Context, req *v1.NoticeInboxStreamReq) (*v1
 }
 
 func (c *cNotice) InboxDetail(ctx context.Context, req *v1.NoticeInboxDetailReq) (*v1.NoticeInboxDetailRes, error) {
-	item, err := service.Notice().InboxDetail(ctx, req.Id)
+	item, err := notificationservice.Notice().InboxDetail(ctx, req.Id)
 	if err != nil {
 		return nil, err
 	}
 	return &v1.NoticeInboxDetailRes{Item: v1.NoticeInboxItem{Id: item.Id, NoticeId: item.NoticeId, Title: item.Title, Content: item.Content, Type: item.Type, IsRead: item.IsRead, CreatedAt: item.CreatedAt, SourceKind: item.SourceKind}}, nil
 }
 func (c *cNotice) MarkReadBatch(ctx context.Context, req *v1.NoticeInboxReadBatchReq) (*v1.NoticeInboxReadBatchRes, error) {
-	return &v1.NoticeInboxReadBatchRes{}, service.Notice().MarkInboxReadBatch(ctx, req.Ids)
+	return &v1.NoticeInboxReadBatchRes{}, notificationservice.Notice().MarkInboxReadBatch(ctx, req.Ids)
 }

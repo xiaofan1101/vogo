@@ -1,14 +1,15 @@
 package main
 
 import (
-	_ "github.com/gogf/gf/contrib/drivers/pgsql/v2"
-	"github.com/gogf/gf/v2/frame/g"
 	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	_ "github.com/gogf/gf/contrib/drivers/pgsql/v2"
+	"github.com/gogf/gf/v2/frame/g"
 )
 
 func main() {
@@ -22,7 +23,7 @@ func main() {
 		extra = "sslmode=disable"
 	}
 	dsn.RawQuery = extra
-	args := []string{"test", "./internal/service", "-run", "TestRoleWorkspace|TestOpenAPIRoleRevocation|TestFieldWritePreserves|TestFieldExportRevocation", "-count=1", "-v"}
+	args := []string{"test", "./internal/service/system", "-run", "TestRoleWorkspace|TestOpenAPIRoleRevocation|TestFieldWritePreserves|TestFieldExportRevocation", "-count=1", "-v"}
 	if len(os.Args) > 1 {
 		args = os.Args[1:]
 	}

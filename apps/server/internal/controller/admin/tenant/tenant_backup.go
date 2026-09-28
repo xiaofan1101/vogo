@@ -6,7 +6,7 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	v1 "vogo/api/admin/tenant"
-	"vogo/internal/service"
+	tenantbackup "vogo/internal/service/tenant/backup"
 )
 
 var TenantBackup = cTenantBackup{}
@@ -14,7 +14,7 @@ var TenantBackup = cTenantBackup{}
 type cTenantBackup struct{}
 
 func (c *cTenantBackup) List(ctx context.Context, req *v1.TenantBackupListReq) (res *v1.TenantBackupListRes, err error) {
-	output, err := service.TenantBackup().List(ctx, tenantBackupListInput(req))
+	output, err := tenantbackup.TenantBackup().List(ctx, tenantBackupListInput(req))
 	if err != nil {
 		return nil, err
 	}
@@ -22,7 +22,7 @@ func (c *cTenantBackup) List(ctx context.Context, req *v1.TenantBackupListReq) (
 }
 
 func (c *cTenantBackup) Export(ctx context.Context, req *v1.TenantBackupExportReq) (res *v1.TenantBackupExportRes, err error) {
-	output, err := service.TenantBackup().Export(ctx, tenantBackupExportInput(req))
+	output, err := tenantbackup.TenantBackup().Export(ctx, tenantBackupExportInput(req))
 	if err != nil {
 		return nil, err
 	}
@@ -30,7 +30,7 @@ func (c *cTenantBackup) Export(ctx context.Context, req *v1.TenantBackupExportRe
 }
 
 func (c *cTenantBackup) Restore(ctx context.Context, req *v1.TenantBackupRestoreReq) (res *v1.TenantBackupRestoreRes, err error) {
-	output, err := service.TenantBackup().Restore(ctx, tenantBackupRestoreInput(req))
+	output, err := tenantbackup.TenantBackup().Restore(ctx, tenantBackupRestoreInput(req))
 	if err != nil {
 		return nil, err
 	}
@@ -38,7 +38,7 @@ func (c *cTenantBackup) Restore(ctx context.Context, req *v1.TenantBackupRestore
 }
 
 func (c *cTenantBackup) Download(ctx context.Context, req *v1.TenantBackupDownloadReq) (res *v1.TenantBackupDownloadRes, err error) {
-	file, err := service.TenantBackup().Download(ctx, req.Id)
+	file, err := tenantbackup.TenantBackup().Download(ctx, req.Id)
 	if err != nil {
 		return nil, err
 	}

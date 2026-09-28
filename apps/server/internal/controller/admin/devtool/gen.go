@@ -5,7 +5,7 @@ import (
 
 	v1 "vogo/api/admin/devtool"
 	"vogo/internal/model"
-	"vogo/internal/service"
+	devtoolservice "vogo/internal/service/devtool"
 )
 
 var Gen = cGen{}
@@ -14,7 +14,7 @@ type cGen struct{}
 
 // TableList 获取数据库表列表
 func (c *cGen) TableList(ctx context.Context, req *v1.GenTableListReq) (res v1.GenTableListRes, err error) {
-	items, err := service.Gen().GetTableList(ctx, model.GenTableListInput{TableName: req.TableName})
+	items, err := devtoolservice.Gen().GetTableList(ctx, model.GenTableListInput{TableName: req.TableName})
 	if err != nil {
 		return nil, err
 	}
@@ -27,7 +27,7 @@ func (c *cGen) TableList(ctx context.Context, req *v1.GenTableListReq) (res v1.G
 
 // SchemaList 获取数据库 Schema 列表
 func (c *cGen) SchemaList(ctx context.Context, req *v1.GenSchemaListReq) (res v1.GenSchemaListRes, err error) {
-	items, err := service.Gen().GetSchemaList(ctx)
+	items, err := devtoolservice.Gen().GetSchemaList(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -40,7 +40,7 @@ func (c *cGen) SchemaList(ctx context.Context, req *v1.GenSchemaListReq) (res v1
 
 // ColumnList 获取表列信息
 func (c *cGen) ColumnList(ctx context.Context, req *v1.GenColumnListReq) (res v1.GenColumnListRes, err error) {
-	items, err := service.Gen().GetColumnList(ctx, model.GenColumnListInput{TableName: req.TableName, Schema: req.Schema})
+	items, err := devtoolservice.Gen().GetColumnList(ctx, model.GenColumnListInput{TableName: req.TableName, Schema: req.Schema})
 	if err != nil {
 		return nil, err
 	}
@@ -64,7 +64,7 @@ func (c *cGen) CreateTable(ctx context.Context, req *v1.GenCreateTableReq) (res 
 			IsPrimary: column.IsPrimary, Nullable: column.Nullable, DefaultValue: column.DefaultValue,
 		})
 	}
-	output, err := service.Gen().CreateTable(ctx, model.GenCreateTableInput{
+	output, err := devtoolservice.Gen().CreateTable(ctx, model.GenCreateTableInput{
 		SchemaName: req.SchemaName, TableName: req.TableName, TableComment: req.TableComment, Columns: columns,
 	})
 	if err != nil {
@@ -75,7 +75,7 @@ func (c *cGen) CreateTable(ctx context.Context, req *v1.GenCreateTableReq) (res 
 
 // List 获取生成配置列表
 func (c *cGen) List(ctx context.Context, req *v1.GenCodesListReq) (res *v1.GenCodesListRes, err error) {
-	output, err := service.Gen().List(ctx, model.GenCodesListInput{
+	output, err := devtoolservice.Gen().List(ctx, model.GenCodesListInput{
 		Page: req.Page, PageSize: req.PageSize, GenType: req.GenType, VarName: req.VarName, GenStatus: req.GenStatus,
 	})
 	if err != nil {
@@ -94,7 +94,7 @@ func (c *cGen) List(ctx context.Context, req *v1.GenCodesListReq) (res *v1.GenCo
 
 // Detail 获取生成配置详情
 func (c *cGen) Detail(ctx context.Context, req *v1.GenDetailReq) (res *v1.GenDetailRes, err error) {
-	output, err := service.Gen().Detail(ctx, req.Id)
+	output, err := devtoolservice.Gen().Detail(ctx, req.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -108,7 +108,7 @@ func (c *cGen) Detail(ctx context.Context, req *v1.GenDetailReq) (res *v1.GenDet
 
 // Edit 保存或更新生成配置
 func (c *cGen) Edit(ctx context.Context, req *v1.GenCodesEditReq) (res *v1.GenCodesEditRes, err error) {
-	output, err := service.Gen().Edit(ctx, model.GenCodesEditInput{
+	output, err := devtoolservice.Gen().Edit(ctx, model.GenCodesEditInput{
 		Id: req.Id, GenType: req.GenType, GenTemplate: req.GenTemplate, VarName: req.VarName,
 		DbName: req.DbName, TableName: req.TableName, TableComment: req.TableComment,
 		ModuleName: req.ModuleName, BusinessName: req.BusinessName, SchemaName: req.SchemaName,
@@ -122,19 +122,19 @@ func (c *cGen) Edit(ctx context.Context, req *v1.GenCodesEditReq) (res *v1.GenCo
 
 // Delete 删除生成配置
 func (c *cGen) Delete(ctx context.Context, req *v1.GenCodesDeleteReq) (res *v1.GenCodesDeleteRes, err error) {
-	err = service.Gen().Delete(ctx, req.Ids)
+	err = devtoolservice.Gen().Delete(ctx, req.Ids)
 	return &v1.GenCodesDeleteRes{}, err
 }
 
 // SyncColumns 同步表字段
 func (c *cGen) SyncColumns(ctx context.Context, req *v1.GenSyncColumnsReq) (res *v1.GenSyncColumnsRes, err error) {
-	err = service.Gen().SyncColumns(ctx, model.GenSyncColumnsInput{Id: req.Id, Reset: req.Reset})
+	err = devtoolservice.Gen().SyncColumns(ctx, model.GenSyncColumnsInput{Id: req.Id, Reset: req.Reset})
 	return &v1.GenSyncColumnsRes{}, err
 }
 
 // Preview 预览生成代码
 func (c *cGen) Preview(ctx context.Context, req *v1.GenPreviewReq) (res *v1.GenPreviewRes, err error) {
-	output, err := service.Gen().Preview(ctx, req.Id)
+	output, err := devtoolservice.Gen().Preview(ctx, req.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -147,7 +147,7 @@ func (c *cGen) Preview(ctx context.Context, req *v1.GenPreviewReq) (res *v1.GenP
 
 // Execute 执行代码生成
 func (c *cGen) Execute(ctx context.Context, req *v1.GenExecuteReq) (res *v1.GenExecuteRes, err error) {
-	output, err := service.Gen().Execute(ctx, req.Id)
+	output, err := devtoolservice.Gen().Execute(ctx, req.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -156,7 +156,7 @@ func (c *cGen) Execute(ctx context.Context, req *v1.GenExecuteReq) (res *v1.GenE
 
 // Selects 获取选项数据
 func (c *cGen) Selects(ctx context.Context, req *v1.GenSelectsReq) (res *v1.GenSelectsRes, err error) {
-	output, err := service.Gen().Selects(ctx)
+	output, err := devtoolservice.Gen().Selects(ctx)
 	if err != nil {
 		return nil, err
 	}

@@ -1,0 +1,736 @@
+package exporttask
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/errors/gcode"
+	"github.com/gogf/gf/v2/errors/gerror"
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
+	"github.com/gogf/gf/v2/util/gconv"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	"vogo/internal/model/entity"
+	"vogo/internal/security/safelog"
+	memberservice "vogo/internal/service/member"
+	systemservice "vogo/internal/service/system"
+	systemconfig "vogo/internal/service/system/config"
+	"vogo/internal/tenancy"
+	"vogo/internal/viewtime"
+	"vogo/utility"
+)
+
+const (
+	maxExportTaskRows  = 50_000
+	exportTaskPageSize = 500
+)
+
+var exportTypePermission = map[string]string{
+	"user":      "system:user:export",
+	"member":    "member:tenant-member:export",
+	"oper_log":  "monitor:oper-log:list",
+	"login_log": "monitor:login-log:list",
+}
+
+type exportTaskEnvelope struct {
+	FieldRefs           []string       `json:"fieldRefs,omitempty"`
+	ActorUserId         int64          `json:"actorUserId"`
+	ActorSessionVersion int64          `json:"actorSessionVersion"`
+	Filters             map[string]any `json:"filters"`
+}
+
+type sExportTask struct{}
+
+var exportTaskService = &sExportTask{}
+
+func ExportTask() *sExportTask {
+	return exportTaskService
+}
+
+func exportTaskInputError(message string) error {
+	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
+}
+
+func normalizeExportTaskQuery(exportType string, query map[string]any) (map[string]any, error) {
+	exportType = strings.ToLower(strings.TrimSpace(exportType))
+	allowedByType := map[string]map[string]struct{}{
+		"user":      {"filters": {}, "phone": {}, "email": {}, "roleId": {}, "lockedState": {}, "createdFrom": {}, "createdTo": {}, "username": {}, "realName": {}, "deptId": {}, "status": {}},
+		"member":    {"filters": {}, "keyword": {}, "status": {}, "levelId": {}, "groupId": {}},
+		"oper_log":  {"title": {}, "username": {}, "status": {}, "beginTime": {}, "endTime": {}},
+		"login_log": {"username": {}, "ip": {}, "status": {}, "beginTime": {}, "endTime": {}},
+	}
+	allowed, ok := allowedByType[exportType]
+	if !ok {
+		return nil, exportTaskInputError("不支持的导出类型")
+	}
+	result := map[string]any{}
+	for key, value := range query {
+		if _, ok := allowed[key]; !ok {
+			return nil, exportTaskInputError("导出查询包含不支持的字段：" + key)
+		}
+		switch key {
+		case "filters":
+			raw := strings.TrimSpace(gconv.String(value))
+			if len(raw) > 8192 || (raw != "" && !json.Valid([]byte(raw))) {
+				return nil, exportTaskInputError("筛选条件格式无效")
+			}
+			result[key] = raw
+		case "deptId", "levelId", "groupId", "roleId":
+			parsed := gconv.Int64(value)
+			if parsed < 0 {
+				return nil, exportTaskInputError("导出查询 ID 无效")
+			}
+			result[key] = parsed
+		case "status":
+			parsed := gconv.Int(value)
+			if parsed < -1 || parsed > 2 {
+				return nil, exportTaskInputError("导出查询状态无效")
+			}
+			result[key] = parsed
+		default:
+			text := strings.TrimSpace(gconv.String(value))
+			if len([]rune(text)) > 200 {
+				return nil, exportTaskInputError("导出查询条件过长")
+			}
+			result[key] = text
+		}
+	}
+	return result, nil
+}
+
+func (s *sExportTask) Create(ctx context.Context, input *model.ExportTaskCreateInput) (int64, error) {
+	input.ExportType = strings.ToLower(strings.TrimSpace(input.ExportType))
+	permission, ok := exportTypePermission[input.ExportType]
+	if !ok {
+		return 0, exportTaskInputError("不支持的导出类型")
+	}
+	if input.ActorUserId <= 0 || input.ActorUserId != bizctx.UserID(ctx) || input.ActorSessionVersion <= 0 {
+		return 0, gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "登录状态已失效")
+	}
+	allowed, err := systemservice.Menu().HasAnyAccessCode(ctx, input.ActorUserId, []string{permission})
+	if err != nil {
+		return 0, err
+	}
+	if !allowed {
+		return 0, gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "无该数据类型的导出权限")
+	}
+	filters, err := normalizeExportTaskQuery(input.ExportType, input.Query)
+	if err != nil {
+		return 0, err
+	}
+	tenantID := bizctx.TenantIDOrDefault(ctx)
+	taskID := utility.GenID()
+	envelope := exportTaskEnvelope{ActorUserId: input.ActorUserId, ActorSessionVersion: input.ActorSessionVersion, Filters: filters}
+	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		if err := systemservice.ValidateAdminCSVExportActorTx(ctx, tx, tenantID, input.ActorUserId, input.ActorSessionVersion); err != nil {
+			return err
+		}
+		_, err := dao.SysExportTask.Ctx(ctx).TX(tx).Data(do.SysExportTask{Id: taskID, TenantId: tenantID,
+			ExportType: input.ExportType, Query: gjson.New(envelope), Status: "queued", Progress: 0,
+			CreatedBy: input.ActorUserId, UpdatedBy: input.ActorUserId}).Insert()
+		return err
+	})
+	return taskID, err
+}
+
+func (s *sExportTask) List(ctx context.Context, input *model.ExportTaskListInput) (*model.ExportTaskListOutput, error) {
+	tenantID := bizctx.TenantIDOrDefault(ctx)
+	output := &model.ExportTaskListOutput{Items: []model.ExportTaskItem{}}
+	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		query := dao.SysExportTask.Ctx(ctx).TX(tx).As("t").
+			LeftJoin("sys_attachment artifact", "artifact.id=t.attachment_id AND artifact.tenant_id=t.tenant_id AND artifact.deleted_at IS NULL").
+			Where("t.tenant_id", tenantID).Where("t.created_by", bizctx.UserID(ctx))
+		if input.ExportType != "" {
+			query = query.Where("t.export_type", strings.TrimSpace(input.ExportType))
+		}
+		if input.Status != "" {
+			query = query.Where("t.status", strings.TrimSpace(input.Status))
+		}
+		total, err := query.Count()
+		if err != nil {
+			return err
+		}
+		output.Total = total
+		var rows []struct {
+			entity.SysExportTask
+			FileSize int64 `json:"file_size"`
+		}
+		if err = query.Fields("t.id,t.tenant_id,t.export_type,t.query,t.status,t.progress,t.row_count,t.file_name,t.error,t.expires_at,t.started_at,t.finished_at,t.created_by,t.created_at,t.updated_at,COALESCE(artifact.size,0) AS file_size").
+			Order("t.created_at DESC,t.id DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows); err != nil {
+			return err
+		}
+		for _, row := range rows {
+			envelope, err := decodeExportTaskEnvelope(row.Query)
+			if err != nil {
+				return err
+			}
+			output.Items = append(output.Items, model.ExportTaskItem{Id: row.Id, ExportType: row.ExportType,
+				Query: envelope.Filters, Status: row.Status, Progress: row.Progress, RowCount: row.RowCount,
+				FileName: row.FileName, FileSize: row.FileSize, Error: row.Error, ExpiresAt: viewtime.Format(row.ExpiresAt),
+				StartedAt: viewtime.Format(row.StartedAt), FinishedAt: viewtime.Format(row.FinishedAt), CreatedBy: row.CreatedBy,
+				CreatedAt: viewtime.Format(row.CreatedAt), UpdatedAt: viewtime.Format(row.UpdatedAt)})
+		}
+		return nil
+	})
+	return output, err
+}
+
+func (s *sExportTask) Detail(ctx context.Context, id int64) (*model.ExportTaskItem, error) {
+	output, err := s.List(ctx, &model.ExportTaskListInput{Page: 1, PageSize: 100})
+	if err != nil {
+		return nil, err
+	}
+	for _, item := range output.Items {
+		if item.Id == id {
+			copy := item
+			return &copy, nil
+		}
+	}
+	// Avoid a broad unbounded scan while keeping Detail tenant-scoped.
+	tenantID := bizctx.TenantIDOrDefault(ctx)
+	var item *model.ExportTaskItem
+	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		var row struct {
+			entity.SysExportTask
+			FileSize int64 `json:"file_size"`
+		}
+		if err := dao.SysExportTask.Ctx(ctx).TX(tx).As("t").
+			LeftJoin("sys_attachment artifact", "artifact.id=t.attachment_id AND artifact.tenant_id=t.tenant_id AND artifact.deleted_at IS NULL").
+			Where("t.id", id).Where("t.tenant_id", tenantID).Where("t.created_by", bizctx.UserID(ctx)).
+			Fields("t.id,t.tenant_id,t.export_type,t.query,t.status,t.progress,t.row_count,t.file_name,t.error,t.expires_at,t.started_at,t.finished_at,t.created_by,t.created_at,t.updated_at,COALESCE(artifact.size,0) AS file_size").Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+			return err
+		}
+		if row.Id == 0 {
+			return exportTaskInputError("导出任务不存在")
+		}
+		envelope, err := decodeExportTaskEnvelope(row.Query)
+		if err != nil {
+			return err
+		}
+		item = &model.ExportTaskItem{Id: row.Id, ExportType: row.ExportType, Query: envelope.Filters,
+			Status: row.Status, Progress: row.Progress, RowCount: row.RowCount, FileName: row.FileName, FileSize: row.FileSize,
+			Error: row.Error, ExpiresAt: viewtime.Format(row.ExpiresAt), StartedAt: viewtime.Format(row.StartedAt),
+			FinishedAt: viewtime.Format(row.FinishedAt), CreatedBy: row.CreatedBy, CreatedAt: viewtime.Format(row.CreatedAt), UpdatedAt: viewtime.Format(row.UpdatedAt)}
+		return nil
+	})
+	return item, err
+}
+
+func (s *sExportTask) Cancel(ctx context.Context, id int64) error {
+	tenantID := bizctx.TenantIDOrDefault(ctx)
+	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		result, err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: id, TenantId: tenantID}).
+			WhereIn("status", []string{"queued", "running"}).Data(do.SysExportTask{Status: "cancelled", Progress: 0,
+			FinishedAt: gtime.Now(), UpdatedBy: bizctx.UserID(ctx)}).Update()
+		if err != nil {
+			return err
+		}
+		affected, _ := result.RowsAffected()
+		if affected == 0 {
+			return exportTaskInputError("仅待处理或执行中的导出任务可以取消")
+		}
+		return nil
+	})
+}
+
+func (s *sExportTask) Retry(ctx context.Context, id int64) error {
+	tenantID := bizctx.TenantIDOrDefault(ctx)
+	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		result, err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: id, TenantId: tenantID, Status: "failed"}).
+			Data(do.SysExportTask{Status: "queued", Progress: 0, RowCount: 0, FileName: "", AttachmentId: 0,
+				Error: "", ExpiresAt: nil, StartedAt: nil, FinishedAt: nil, UpdatedBy: bizctx.UserID(ctx)}).Update()
+		if err != nil {
+			return err
+		}
+		affected, _ := result.RowsAffected()
+		if affected == 0 {
+			return exportTaskInputError("仅失败的导出任务可以重试")
+		}
+		return nil
+	})
+}
+
+func (s *sExportTask) Download(ctx context.Context, id int64) (*model.ExportTaskDownloadOutput, error) {
+	tenantID := bizctx.TenantIDOrDefault(ctx)
+	var exportType, fileName string
+	var artifactFields []string
+	var attachmentID int64
+	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		var row struct {
+			Query        *gjson.Json `json:"query"`
+			Status       string      `json:"status"`
+			ExportType   string      `json:"export_type"`
+			FileName     string      `json:"file_name"`
+			AttachmentId int64       `json:"attachment_id"`
+			ExpiresAt    *gtime.Time `json:"expires_at"`
+		}
+		if err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: id, TenantId: tenantID, CreatedBy: bizctx.UserID(ctx)}).
+			Fields("status,export_type,file_name,attachment_id,expires_at,query").Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+			return err
+		}
+		if row.Status != "succeeded" || row.AttachmentId <= 0 || row.ExpiresAt == nil || row.ExpiresAt.Time.Before(time.Now()) {
+			return exportTaskInputError("导出文件不存在、尚未完成或已过期")
+		}
+		exportType, fileName, attachmentID = row.ExportType, row.FileName, row.AttachmentId
+		envelope, err := decodeExportTaskEnvelope(row.Query)
+		if err != nil {
+			return err
+		}
+		artifactFields = envelope.FieldRefs
+		if len(artifactFields) == 0 {
+			for _, column := range systemservice.ExportFieldColumns[exportType] {
+				artifactFields = append(artifactFields, systemservice.FieldColumnRef(systemservice.ExportFieldResources[exportType], column))
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	permission, ok := exportTypePermission[exportType]
+	if !ok {
+		return nil, exportTaskInputError("导出任务类型无效")
+	}
+	allowed, err := systemservice.Menu().HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{permission})
+	if err != nil {
+		return nil, err
+	}
+	if !allowed {
+		return nil, gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "导出数据权限已失效")
+	}
+	if err := systemservice.CheckExportFieldRefs(ctx, artifactFields); err != nil {
+		return nil, err
+	}
+	stream, err := systemservice.Attachment().OpenForTenant(ctx, tenantID, attachmentID)
+	if err != nil {
+		return nil, err
+	}
+	return &model.ExportTaskDownloadOutput{FileName: fileName, Size: stream.Size, Reader: stream.Reader}, nil
+}
+
+func decodeExportTaskEnvelope(value *gjson.Json) (exportTaskEnvelope, error) {
+	if value == nil {
+		return exportTaskEnvelope{}, fmt.Errorf("export task query is missing")
+	}
+	var envelope exportTaskEnvelope
+	if err := gconv.Struct(value.Map(), &envelope); err != nil {
+		return envelope, fmt.Errorf("decode export task query: %w", err)
+	}
+	if envelope.ActorUserId <= 0 || envelope.ActorSessionVersion <= 0 || envelope.Filters == nil {
+		return envelope, fmt.Errorf("export task query is invalid")
+	}
+	return envelope, nil
+}
+
+func (s *sExportTask) ProcessQueued(ctx context.Context) error {
+	scopes, err := tenancy.Service().ListTenantScopes(ctx, false)
+	if err != nil {
+		return err
+	}
+	for _, scope := range scopes {
+		for range 5 {
+			task, claimed, err := s.claimNext(ctx, scope.Id)
+			if err != nil {
+				return err
+			}
+			if !claimed {
+				break
+			}
+			if err = s.processClaimed(ctx, task); err != nil {
+				if finishErr := s.failClaimed(ctx, task, err); finishErr != nil {
+					return fmt.Errorf("export task %d failed (%v) and status update failed: %w", task.Id, err, finishErr)
+				}
+			}
+		}
+	}
+	return nil
+}
+
+func (s *sExportTask) claimNext(ctx context.Context, tenantID string) (entity.SysExportTask, bool, error) {
+	var task entity.SysExportTask
+	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		if _, err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{TenantId: tenantID, Status: "running"}).
+			Where("started_at < ?", time.Now().Add(-30*time.Minute)).Data(do.SysExportTask{Status: "queued", Progress: 0,
+			StartedAt: nil, Error: "执行租约超时，已重新排队"}).Update(); err != nil {
+			return err
+		}
+		// Use TX.GetScan: Model.Scan into a struct appends LIMIT 1 to the UPDATE.
+		if err := tx.Ctx(ctx).GetScan(&task, `
+			UPDATE sys_export_task
+			   SET status='running', progress=5, started_at=NOW(), finished_at=NULL, error='', updated_at=NOW()
+			 WHERE id = (
+			       SELECT id FROM sys_export_task
+			        WHERE tenant_id=$1 AND status='queued' AND deleted_at IS NULL
+			        ORDER BY created_at ASC, id ASC
+			        FOR UPDATE SKIP LOCKED LIMIT 1
+			 )
+			 RETURNING *`, tenantID); err != nil && !dbmodel.IsNoRows(err) {
+			return err
+		}
+		return nil
+	})
+	return task, task.Id > 0, err
+}
+
+func (s *sExportTask) processClaimed(ctx context.Context, task entity.SysExportTask) error {
+	envelope, err := decodeExportTaskEnvelope(task.Query)
+	if err != nil {
+		return err
+	}
+	permission, ok := exportTypePermission[task.ExportType]
+	if !ok {
+		return exportTaskInputError("不支持的导出类型")
+	}
+	workerCtx := bizctx.WithValues(ctx, bizctx.Values{TenantID: task.TenantId, UserID: envelope.ActorUserId})
+	if err = systemservice.ValidateAdminCSVExportActor(workerCtx, task.TenantId, envelope.ActorUserId, envelope.ActorSessionVersion); err != nil {
+		return err
+	}
+	allowed, err := systemservice.Menu().HasAnyAccessCode(workerCtx, envelope.ActorUserId, []string{permission})
+	if err != nil {
+		return err
+	}
+	if !allowed {
+		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "导出权限已失效")
+	}
+	artifact, err := buildExportTaskFile(workerCtx, task.ExportType, envelope)
+	if err != nil {
+		return err
+	}
+	attachmentID, storeErr := systemservice.Attachment().StoreGeneratedCSV(workerCtx, artifact.Download, artifact.Size, artifact.FileName)
+	closeErr := artifact.Download.Close()
+	if err = errors.Join(storeErr, closeErr); err != nil {
+		if attachmentID > 0 {
+			err = errors.Join(err, systemservice.Attachment().DeleteGeneratedForTenant(workerCtx, task.TenantId, []int64{attachmentID}))
+		}
+		return err
+	}
+	envelope.FieldRefs = artifact.Download.FieldRefs
+	retentionDays := systemconfig.Config().RuntimeIntForTenant(workerCtx, task.TenantId, "export.retentionDays", 7)
+	if retentionDays < 1 {
+		retentionDays = 1
+	}
+	if retentionDays > 90 {
+		retentionDays = 90
+	}
+	err = tenancy.Service().WithTenantContext(workerCtx, task.TenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := systemservice.ValidateAdminCSVExportActorTx(ctx, tx, task.TenantId, envelope.ActorUserId, envelope.ActorSessionVersion); err != nil {
+			return err
+		}
+		if err := systemservice.CheckExportFieldRefs(ctx, envelope.FieldRefs); err != nil {
+			return err
+		}
+		result, err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: task.Id, TenantId: task.TenantId, Status: "running"}).
+			Data(do.SysExportTask{Query: gjson.New(envelope), Status: "succeeded", Progress: 100, RowCount: artifact.RowCount, FileName: artifact.FileName,
+				AttachmentId: attachmentID, ExpiresAt: gtime.NewFromTime(time.Now().Add(time.Duration(retentionDays) * 24 * time.Hour)),
+				FinishedAt: gtime.Now(), Error: ""}).Update()
+		if err != nil {
+			return err
+		}
+		affected, _ := result.RowsAffected()
+		if affected == 0 {
+			return exportTaskInputError("导出任务已取消或状态已变化")
+		}
+		return nil
+	})
+	if err != nil {
+		return errors.Join(err, systemservice.Attachment().DeleteGeneratedForTenant(workerCtx, task.TenantId, []int64{attachmentID}))
+	}
+	return nil
+}
+
+func (s *sExportTask) failClaimed(ctx context.Context, task entity.SysExportTask, cause error) error {
+	message := safelog.DiagnosticError(cause)
+	if len(message) > 1000 {
+		message = message[:1000]
+	}
+	return tenancy.Service().WithTenantContext(ctx, task.TenantId, func(ctx context.Context, tx gdb.TX) error {
+		_, err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: task.Id, TenantId: task.TenantId, Status: "running"}).
+			Data(do.SysExportTask{Status: "failed", Progress: 0, Error: message, FinishedAt: gtime.Now()}).Update()
+		return err
+	})
+}
+
+type exportTaskArtifact struct {
+	Download *systemservice.CSVDownload
+	Size     int64
+	RowCount int
+	FileName string
+}
+
+func buildExportTaskFile(ctx context.Context, exportType string, envelope exportTaskEnvelope) (*exportTaskArtifact, error) {
+	filters := envelope.Filters
+	switch exportType {
+	case "user":
+		input := model.UserCSVExportInput{Filters: gconv.String(filters["filters"]), ActorUserId: envelope.ActorUserId, ActorSessionVersion: envelope.ActorSessionVersion,
+			Phone: gconv.String(filters["phone"]), Email: gconv.String(filters["email"]), RoleId: gconv.Int64(filters["roleId"]), LockedState: gconv.String(filters["lockedState"]), CreatedFrom: gconv.String(filters["createdFrom"]), CreatedTo: gconv.String(filters["createdTo"]),
+			Username: gconv.String(filters["username"]), RealName: gconv.String(filters["realName"]),
+			DeptId: gconv.Int64(filters["deptId"]), Status: gconv.Int(filters["status"])}
+		first, err := systemservice.User().ExportCSVPage(ctx, input, 1)
+		if err != nil {
+			return nil, err
+		}
+		if first.Total > maxExportTaskRows {
+			return nil, exportTaskInputError("导出数据超过 50000 行，请缩小查询范围")
+		}
+		download, size, err := systemservice.User().ExportCSV(ctx, input)
+		return preparedExportTaskArtifact(download, size, err, first.Total, "users.csv")
+	case "member":
+		input := model.MemberCSVExportInput{Filters: gconv.String(filters["filters"]), ActorUserId: envelope.ActorUserId, ActorSessionVersion: envelope.ActorSessionVersion,
+			Keyword: gconv.String(filters["keyword"]), Status: gconv.Int(filters["status"]), LevelId: gconv.Int64(filters["levelId"]), GroupId: gconv.Int64(filters["groupId"])}
+		first, err := memberservice.Member().ExportCSVPage(ctx, input, 1)
+		if err != nil {
+			return nil, err
+		}
+		if first.Total > maxExportTaskRows {
+			return nil, exportTaskInputError("导出数据超过 50000 行，请缩小查询范围")
+		}
+		download, size, err := memberservice.Member().ExportCSV(ctx, input)
+		return preparedExportTaskArtifact(download, size, err, first.Total, "members.csv")
+	case "oper_log", "login_log":
+		return buildLogExportTaskFile(ctx, exportType, envelope)
+	default:
+		return nil, exportTaskInputError("不支持的导出类型")
+	}
+}
+
+func preparedExportTaskArtifact(download *systemservice.CSVDownload, size int64, err error, rowCount int, fileName string) (*exportTaskArtifact, error) {
+	if err != nil {
+		if download != nil {
+			err = errors.Join(err, download.Close())
+		}
+		return nil, err
+	}
+	if download == nil || size < 0 || size > systemservice.MaxCSVExportBytes {
+		if download != nil {
+			_ = download.Close()
+		}
+		return nil, exportTaskInputError("导出文件过大或无效")
+	}
+	return &exportTaskArtifact{Download: download, Size: size, RowCount: rowCount, FileName: fileName}, nil
+}
+
+func buildLogExportTaskFile(ctx context.Context, exportType string, envelope exportTaskEnvelope) (*exportTaskArtifact, error) {
+	filters := envelope.Filters
+	var total int
+	download, size, err := systemservice.PrepareFieldCSVDownload(ctx, systemservice.ExportFieldResources[exportType], func(writer *systemservice.CsvDownloadWriter) error {
+		if exportType == "oper_log" {
+			if err := writer.Write([]string{"id", "title", "method", "url", "ip", "user_agent", "status", "duration_ms", "user_id", "username", "created_at"}); err != nil {
+				return err
+			}
+			for page := 1; ; page++ {
+				if err := systemservice.ValidateAdminCSVExportActor(ctx, bizctx.TenantIDOrDefault(ctx), envelope.ActorUserId, envelope.ActorSessionVersion); err != nil {
+					return err
+				}
+				result, err := exportOperLogPage(ctx, envelope, page, &model.OperLogListInput{Page: page, PageSize: exportTaskPageSize,
+					Title: gconv.String(filters["title"]), Username: gconv.String(filters["username"]), Status: gconv.Int(filters["status"]),
+					BeginTime: gconv.String(filters["beginTime"]), EndTime: gconv.String(filters["endTime"])})
+				if err != nil {
+					return err
+				}
+				total = result.Total
+				if total > maxExportTaskRows {
+					return exportTaskInputError("导出数据超过 50000 行，请缩小查询范围")
+				}
+				for _, item := range result.Items {
+					if err := writer.Write([]string{strconv.FormatInt(item.Id, 10), item.Title, item.Method, item.Url, item.Ip,
+						item.UserAgent, strconv.Itoa(item.Status), strconv.Itoa(item.Duration), strconv.FormatInt(item.UserId, 10), item.Username, item.CreatedAt}); err != nil {
+						return err
+					}
+				}
+				if page*exportTaskPageSize >= total {
+					break
+				}
+			}
+			return nil
+		}
+
+		if err := writer.Write([]string{"id", "username", "ip", "location", "browser", "os", "status", "message", "login_time"}); err != nil {
+			return err
+		}
+		for page := 1; ; page++ {
+			if err := systemservice.ValidateAdminCSVExportActor(ctx, bizctx.TenantIDOrDefault(ctx), envelope.ActorUserId, envelope.ActorSessionVersion); err != nil {
+				return err
+			}
+			result, err := exportLoginLogPage(ctx, envelope, page, &model.LoginLogListInput{Page: page, PageSize: exportTaskPageSize,
+				Username: gconv.String(filters["username"]), Ip: gconv.String(filters["ip"]), Status: gconv.Int(filters["status"]),
+				BeginTime: gconv.String(filters["beginTime"]), EndTime: gconv.String(filters["endTime"])})
+			if err != nil {
+				return err
+			}
+			total = result.Total
+			if total > maxExportTaskRows {
+				return exportTaskInputError("导出数据超过 50000 行，请缩小查询范围")
+			}
+			for _, item := range result.Items {
+				if err := writer.Write([]string{strconv.FormatInt(item.Id, 10), item.Username, item.Ip, item.Location,
+					item.Browser, item.Os, strconv.Itoa(item.Status), item.Msg, item.LoginTime}); err != nil {
+					return err
+				}
+			}
+			if page*exportTaskPageSize >= total {
+				break
+			}
+		}
+		return nil
+	})
+	return preparedExportTaskArtifact(download, size, err, total, map[bool]string{true: "operation-logs.csv", false: "login-logs.csv"}[exportType == "oper_log"])
+}
+
+func exportOperLogPage(ctx context.Context, envelope exportTaskEnvelope, _ int, input *model.OperLogListInput) (*model.OperLogListOutput, error) {
+	tenantID := bizctx.TenantIDOrDefault(ctx)
+	var output *model.OperLogListOutput
+	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		if err := systemservice.ValidateAdminCSVExportActorTx(ctx, tx, tenantID, envelope.ActorUserId, envelope.ActorSessionVersion); err != nil {
+			return err
+		}
+		var err error
+		output, err = systemservice.OperLog().ListTx(ctx, tx, tenantID, input)
+		if err != nil {
+			return err
+		}
+		return systemservice.ValidateAdminCSVExportActorTx(ctx, tx, tenantID, envelope.ActorUserId, envelope.ActorSessionVersion)
+	})
+	return output, err
+}
+
+func exportLoginLogPage(ctx context.Context, envelope exportTaskEnvelope, _ int, input *model.LoginLogListInput) (*model.LoginLogListOutput, error) {
+	tenantID := bizctx.TenantIDOrDefault(ctx)
+	var output *model.LoginLogListOutput
+	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		if err := systemservice.ValidateAdminCSVExportActorTx(ctx, tx, tenantID, envelope.ActorUserId, envelope.ActorSessionVersion); err != nil {
+			return err
+		}
+		var err error
+		output, err = systemservice.LoginLog().ListTx(ctx, tx, tenantID, input)
+		if err != nil {
+			return err
+		}
+		return systemservice.ValidateAdminCSVExportActorTx(ctx, tx, tenantID, envelope.ActorUserId, envelope.ActorSessionVersion)
+	})
+	return output, err
+}
+
+func (s *sExportTask) CleanupExpired(ctx context.Context) error {
+	scopes, err := tenancy.Service().ListTenantScopes(ctx, false)
+	if err != nil {
+		return err
+	}
+	for _, scope := range scopes {
+		if err := s.cleanupExpiredForTenant(ctx, scope.Id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *sExportTask) cleanupExpiredForTenant(ctx context.Context, tenantID string) error {
+	for range systemservice.DatabaseMaintenanceMaxBatches {
+		var artifacts []systemservice.ExpiredExportTaskArtifact
+		if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+			var err error
+			artifacts, err = systemservice.ClaimExpiredExportArtifactsTx(ctx, tx, tenantID, systemservice.DatabaseMaintenanceBatchSize)
+			return err
+		}); err != nil {
+			return err
+		}
+		if len(artifacts) == 0 {
+			return nil
+		}
+		for _, artifact := range artifacts {
+			if artifact.AttachmentId > 0 {
+				if err := systemservice.Attachment().DeleteGeneratedForTenant(ctx, tenantID, []int64{artifact.AttachmentId}); err != nil {
+					return err
+				}
+			}
+			if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+				return systemservice.ClearExpiredExportAttachmentTx(ctx, tx, tenantID, artifact)
+			}); err != nil {
+				return err
+			}
+		}
+		if len(artifacts) < systemservice.DatabaseMaintenanceBatchSize {
+			return nil
+		}
+	}
+	return nil
+}
+
+func ProcessExportTasksCron(ctx context.Context) error {
+	return ExportTask().ProcessQueued(ctx)
+}
+
+func CleanupOperationsRetentionCron(ctx context.Context) error {
+	if err := ExportTask().CleanupExpired(ctx); err != nil {
+		return err
+	}
+	scopes, err := tenancy.Service().ListTenantScopes(ctx, false)
+	if err != nil {
+		return err
+	}
+	for _, scope := range scopes {
+		if err := tenancy.Service().WithTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
+			var (
+				telemetryRetentionDays = systemconfig.Config().RuntimeIntForTenantTx(ctx, tx, scope.Id, "monitor.telemetryRetentionDays", 30)
+				queueRetentionDays     = systemconfig.Config().RuntimeIntForTenantTx(ctx, tx, scope.Id, "audit.queue.retentionDays", 30)
+				instanceRetentionDays  = systemconfig.Config().RuntimeIntForTenantTx(ctx, tx, scope.Id, "audit.configInstance.retentionDays", 7)
+			)
+			if telemetryRetentionDays < 1 {
+				telemetryRetentionDays = 30
+			}
+			if queueRetentionDays < 1 {
+				queueRetentionDays = 30
+			}
+			if instanceRetentionDays < 1 {
+				instanceRetentionDays = 7
+			}
+			now := time.Now()
+			telemetryCutoff := now.Add(-time.Duration(telemetryRetentionDays) * 24 * time.Hour)
+			queueCutoff := now.Add(-time.Duration(queueRetentionDays) * 24 * time.Hour)
+			instanceCutoff := now.Add(-time.Duration(instanceRetentionDays) * 24 * time.Hour)
+			if err := systemservice.DeleteTenantRetentionBatchesTx(ctx, tx, "monitor_request_bucket", "bucket_at", scope.Id, telemetryCutoff); err != nil {
+				return err
+			}
+			if err := systemservice.DeleteTenantRetentionBatchesTx(ctx, tx, "sys_attachment_delete_queue", "processed_at", scope.Id, queueCutoff); err != nil {
+				return err
+			}
+			if err := systemservice.DeleteTenantRetentionBatchesTx(ctx, tx, "monitor_alert_delivery", "updated_at", scope.Id, queueCutoff); err != nil {
+				return err
+			}
+			return systemservice.DeleteTenantRetentionBatchesTx(ctx, tx, "config_instance", "last_seen_at", scope.Id, instanceCutoff)
+		}); err != nil {
+			return err
+		}
+	}
+	globalRetentionDays := systemconfig.Config().RuntimeIntForTenant(ctx, "default", "monitor.telemetryRetentionDays", 30)
+	if globalRetentionDays < 1 {
+		globalRetentionDays = 30
+	}
+	packageSyncRetentionDays := systemconfig.Config().RuntimeIntForTenant(ctx, "default", "audit.packageSync.retentionDays", 365)
+	if packageSyncRetentionDays < 1 {
+		packageSyncRetentionDays = 365
+	}
+	now := time.Now()
+	var (
+		globalCutoff      = now.Add(-time.Duration(globalRetentionDays) * 24 * time.Hour)
+		packageSyncCutoff = now.Add(-time.Duration(packageSyncRetentionDays) * 24 * time.Hour)
+	)
+	return g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
+		if err := systemservice.DeleteGlobalRetentionBatchesTx(ctx, tx, "monitor_host_sample", "sampled_at", globalCutoff); err != nil {
+			return err
+		}
+		return systemservice.DeleteGlobalRetentionBatchesTx(ctx, tx, "tenant_package_sync_record", "created_at", packageSyncCutoff)
+	})
+}

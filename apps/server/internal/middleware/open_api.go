@@ -1,13 +1,15 @@
 package middleware
 
 import (
+	"regexp"
+	"strings"
+
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/net/ghttp"
-	"regexp"
-	"strings"
+
 	"vogo/internal/consts"
-	"vogo/internal/service"
+	systemservice "vogo/internal/service/system"
 )
 
 // These are first-party protocols, not externally registered integration APIs.
@@ -72,7 +74,7 @@ func OpenAPIGuard(r *ghttp.Request) {
 		r.Middleware.Next()
 		return
 	}
-	code := service.OpenAPICodeForURL(r.Method, route)
+	code := systemservice.OpenAPICodeForURL(r.Method, route)
 	denied := func() {
 		r.SetError(gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "API 未开放或当前调用未获授权"))
 	}
@@ -90,12 +92,12 @@ func OpenAPIGuard(r *ghttp.Request) {
 		}
 		token = parts[1]
 	}
-	identity, err := service.AuthorizeManagedOpenAPI(r.GetCtx(), code, token, r.GetQuery("publicKey").String())
+	identity, err := systemservice.AuthorizeManagedOpenAPI(r.GetCtx(), code, token, r.GetQuery("publicKey").String())
 	if err != nil {
 		r.SetError(err)
 		return
 	}
-	r.SetCtx(service.WithOpenAPIAccess(r.GetCtx(), identity))
+	r.SetCtx(systemservice.WithOpenAPIAccess(r.GetCtx(), identity))
 	// Prevent caches from retaining data after an API, role or token is revoked.
 	r.Response.Header().Set("Cache-Control", "no-store")
 	r.Middleware.Next()

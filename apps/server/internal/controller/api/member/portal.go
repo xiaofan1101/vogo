@@ -2,19 +2,20 @@ package member
 
 import (
 	"context"
-	v1 "vogo/api/api/member/v1"
+
+	"vogo/api/api/member/v1"
 	"vogo/internal/bizctx"
 	"vogo/internal/model"
-	"vogo/internal/service"
+	memberservice "vogo/internal/service/member"
 )
 
 func (c *cMember) MemberRegister(ctx context.Context, req *v1.PortalMemberRegisterReq) (res *v1.PortalMemberRegisterRes, err error) {
-	err = service.Member().PortalRegister(ctx, mapPortalMemberRegisterInput(req, bizctx.Host(ctx)))
+	err = memberservice.Member().PortalRegister(ctx, mapPortalMemberRegisterInput(req, bizctx.Host(ctx)))
 	return &v1.PortalMemberRegisterRes{}, err
 }
 
 func (c *cMember) MemberLogin(ctx context.Context, req *v1.PortalMemberLoginReq) (res *v1.PortalMemberLoginRes, err error) {
-	output, err := service.Member().PortalLogin(ctx, mapPortalMemberLoginInput(req, bizctx.Host(ctx)))
+	output, err := memberservice.Member().PortalLogin(ctx, mapPortalMemberLoginInput(req, bizctx.Host(ctx)))
 	if err != nil {
 		return nil, err
 	}
@@ -26,7 +27,7 @@ func (c *cMember) MemberProfile(ctx context.Context, req *v1.PortalMemberProfile
 	if err != nil {
 		return nil, err
 	}
-	output, err := service.Member().PortalProfile(ctx, &model.MemberPortalProfileInput{TenantId: auth.TenantId, MemberId: auth.MemberId, Username: auth.Username, SessionId: auth.SessionId, SessionVersion: auth.SessionVersion})
+	output, err := memberservice.Member().PortalProfile(ctx, &model.MemberPortalProfileInput{TenantId: auth.TenantId, MemberId: auth.MemberId, Username: auth.Username, SessionId: auth.SessionId, SessionVersion: auth.SessionVersion})
 	if err != nil {
 		return nil, err
 	}

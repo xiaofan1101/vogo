@@ -4,16 +4,19 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/encoding/gjson"
 	"os"
 	"testing"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
+
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	coreservice "vogo/internal/service"
+	systemservice "vogo/internal/service/system"
+	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
 )
@@ -34,7 +37,7 @@ func TestManagedAPIConfigTokenAndPublicReadRecheckPublicationPostgres(t *testing
 	actor := utility.GenID()
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: actor})
 	rollback := errors.New("rollback managed config fixtures")
-	err = coreservice.Tenant().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		role, app, environment, cluster, namespace, release := utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID()
 		code := fmt.Sprintf("managed-%d", app)
 		super, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: consts.DefaultTenantId, Code: consts.RoleCodePlatformSuperAdmin}).Fields("id").Value()
@@ -47,7 +50,7 @@ func TestManagedAPIConfigTokenAndPublicReadRecheckPublicationPostgres(t *testing
 		}{
 			{dao.AdminUser.Table(), do.AdminUser{Id: actor, TenantId: consts.DefaultTenantId, Username: code, Password: "unusable", Status: 1}},
 			{dao.AdminUserRole.Table(), do.AdminUserRole{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: actor, RoleId: super.Int64()}},
-			{dao.AdminRole.Table(), do.AdminRole{Id: role, TenantId: consts.DefaultTenantId, Name: "Managed config", Code: code, Status: 1, ApiPermissions: gjson.New([]string{coreservice.OpenAPIConfigRead})}},
+			{dao.AdminRole.Table(), do.AdminRole{Id: role, TenantId: consts.DefaultTenantId, Name: "Managed config", Code: code, Status: 1, ApiPermissions: gjson.New([]string{systemservice.OpenAPIConfigRead})}},
 			{dao.ConfigApp.Table(), do.ConfigApp{Id: app, TenantId: consts.DefaultTenantId, AppId: code, Name: code, Status: 1}},
 			{dao.ConfigEnvironment.Table(), do.ConfigEnvironment{Id: environment, TenantId: consts.DefaultTenantId, AppId: app, Code: "TEST", Name: "test", Status: 1}},
 			{dao.ConfigCluster.Table(), do.ConfigCluster{Id: cluster, TenantId: consts.DefaultTenantId, EnvironmentId: environment, Code: "default", Name: "test", Status: 1}},
@@ -58,28 +61,28 @@ func TestManagedAPIConfigTokenAndPublicReadRecheckPublicationPostgres(t *testing
 				return err
 			}
 		}
-		group, err := coreservice.OpenAPIManagement().SaveGroup(ctx, model.OpenAPIGroupInput{Code: code, Name: code, Status: 1})
+		group, err := systemservice.OpenAPIManagement().SaveGroup(ctx, model.OpenAPIGroupInput{Code: code, Name: code, Status: 1})
 		if err != nil {
 			return err
 		}
-		existing, err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: consts.DefaultTenantId, Code: coreservice.OpenAPIConfigRead}).Fields("id").Value()
+		existing, err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: consts.DefaultTenantId, Code: systemservice.OpenAPIConfigRead}).Fields("id").Value()
 		if err != nil {
 			return err
 		}
-		registration, err := coreservice.OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{Id: existing.Int64(), Code: coreservice.OpenAPIConfigRead, Name: "Read test", GroupId: group, Status: 1, AuthMode: "token"})
+		registration, err := systemservice.OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{Id: existing.Int64(), Code: systemservice.OpenAPIConfigRead, Name: "Read test", GroupId: group, Status: 1, AuthMode: "token"})
 		if err != nil {
 			return err
 		}
 		scope := model.OpenAPIScope{ConfigAppId: app, ConfigEnvironmentId: environment, NamespaceScopes: []string{"application"}}
-		_, token, err := coreservice.OpenAPIManagement().SaveToken(ctx, model.OpenAPITokenInput{Name: "Read test", RoleId: role, Status: 1, OpenAPIScope: scope})
+		_, token, err := systemservice.OpenAPIManagement().SaveToken(ctx, model.OpenAPITokenInput{Name: "Read test", RoleId: role, Status: 1, OpenAPIScope: scope})
 		if err != nil {
 			return err
 		}
-		access, err := coreservice.AuthorizeManagedOpenAPI(ctx, coreservice.OpenAPIConfigRead, token, "")
+		access, err := systemservice.AuthorizeManagedOpenAPI(ctx, systemservice.OpenAPIConfigRead, token, "")
 		if err != nil {
 			return err
 		}
-		identity, err := ConfigCenter().ManagedClient(coreservice.WithOpenAPIAccess(ctx, access))
+		identity, err := ConfigCenter().ManagedClient(systemservice.WithOpenAPIAccess(ctx, access))
 		if err != nil {
 			return err
 		}
@@ -91,7 +94,7 @@ func TestManagedAPIConfigTokenAndPublicReadRecheckPublicationPostgres(t *testing
 		if result.Configurations["key"] != "value" {
 			return errors.New("managed token could not read its published scope")
 		}
-		if _, err := coreservice.OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{Id: registration, Code: coreservice.OpenAPIConfigRead, Name: "Public test", GroupId: group, Status: 1, AuthMode: "public", OpenAPIScope: scope}); err != nil {
+		if _, err := systemservice.OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{Id: registration, Code: systemservice.OpenAPIConfigRead, Name: "Public test", GroupId: group, Status: 1, AuthMode: "public", OpenAPIScope: scope}); err != nil {
 			return err
 		}
 		if _, err := ConfigCenter().ClientConfig(ctx, identity, input); err == nil {
@@ -101,11 +104,11 @@ func TestManagedAPIConfigTokenAndPublicReadRecheckPublicationPostgres(t *testing
 		if err != nil {
 			return err
 		}
-		publicAccess, err := coreservice.AuthorizeManagedOpenAPI(ctx, coreservice.OpenAPIConfigRead, "", key.String())
+		publicAccess, err := systemservice.AuthorizeManagedOpenAPI(ctx, systemservice.OpenAPIConfigRead, "", key.String())
 		if err != nil {
 			return err
 		}
-		publicClient, err := ConfigCenter().ManagedClient(coreservice.WithOpenAPIAccess(ctx, publicAccess))
+		publicClient, err := ConfigCenter().ManagedClient(systemservice.WithOpenAPIAccess(ctx, publicAccess))
 		if err != nil {
 			return err
 		}
@@ -118,7 +121,7 @@ func TestManagedAPIConfigTokenAndPublicReadRecheckPublicationPostgres(t *testing
 			return errors.New("public client could choose another application")
 		}
 		input.AppCode = code
-		if _, err := coreservice.OpenAPIManagement().SaveGroup(ctx, model.OpenAPIGroupInput{Id: group, Code: code, Name: code, Status: 2}); err != nil {
+		if _, err := systemservice.OpenAPIManagement().SaveGroup(ctx, model.OpenAPIGroupInput{Id: group, Code: code, Name: code, Status: 2}); err != nil {
 			return err
 		}
 		if _, err := ConfigCenter().ClientConfig(ctx, publicClient, input); err == nil {

@@ -8,10 +8,10 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/net/ghttp"
 
-	v1 "vogo/api/api/member/v1"
+	"vogo/api/api/member/v1"
 	"vogo/internal/consts"
 	"vogo/internal/model"
-	"vogo/internal/service"
+	memberservice "vogo/internal/service/member"
 	"vogo/utility"
 )
 
@@ -45,7 +45,7 @@ func (c *cMember) UpdateProfile(ctx context.Context, req *v1.UpdateProfileReq) (
 	if err != nil {
 		return nil, err
 	}
-	err = service.Member().PortalUpdateProfile(ctx, &model.MemberPortalUpdateProfileInput{MemberPortalAuthenticatedInput: auth,
+	err = memberservice.Member().PortalUpdateProfile(ctx, &model.MemberPortalUpdateProfileInput{MemberPortalAuthenticatedInput: auth,
 		Phone: req.Phone, Email: req.Email, Nickname: req.Nickname, RealName: req.RealName,
 		AvatarAttachmentId: req.AvatarAttachmentId, Gender: req.Gender, Birthday: req.Birthday})
 	return &v1.UpdateProfileRes{}, err
@@ -56,7 +56,7 @@ func (c *cMember) ChangePassword(ctx context.Context, req *v1.ChangePasswordReq)
 	if err != nil {
 		return nil, err
 	}
-	err = service.Member().PortalChangePassword(ctx, &model.MemberPortalChangePasswordInput{MemberPortalAuthenticatedInput: auth,
+	err = memberservice.Member().PortalChangePassword(ctx, &model.MemberPortalChangePasswordInput{MemberPortalAuthenticatedInput: auth,
 		OldPassword: req.OldPassword, NewPassword: req.NewPassword})
 	return &v1.ChangePasswordRes{}, err
 }
@@ -66,7 +66,7 @@ func (c *cMember) Checkin(ctx context.Context, req *v1.CheckinReq) (*v1.CheckinR
 	if err != nil {
 		return nil, err
 	}
-	output, err := service.Member().PortalCheckin(ctx, auth)
+	output, err := memberservice.Member().PortalCheckin(ctx, auth)
 	if err != nil {
 		return nil, err
 	}
@@ -78,7 +78,7 @@ func (c *cMember) CheckinStatus(ctx context.Context, req *v1.CheckinStatusReq) (
 	if err != nil {
 		return nil, err
 	}
-	output, err := service.Member().PortalCheckinStatus(ctx, auth)
+	output, err := memberservice.Member().PortalCheckinStatus(ctx, auth)
 	if err != nil {
 		return nil, err
 	}
@@ -90,7 +90,7 @@ func (c *cMember) PointsLogs(ctx context.Context, req *v1.PointsLogsReq) (*v1.Po
 	if err != nil {
 		return nil, err
 	}
-	output, err := service.Member().PortalPointsLogs(ctx, auth, req.Page, req.PageSize)
+	output, err := memberservice.Member().PortalPointsLogs(ctx, auth, req.Page, req.PageSize)
 	if err != nil {
 		return nil, err
 	}
@@ -107,7 +107,7 @@ func (c *cMember) BalanceLogs(ctx context.Context, req *v1.BalanceLogsReq) (*v1.
 	if err != nil {
 		return nil, err
 	}
-	output, err := service.Member().PortalBalanceLogs(ctx, auth, req.Page, req.PageSize)
+	output, err := memberservice.Member().PortalBalanceLogs(ctx, auth, req.Page, req.PageSize)
 	if err != nil {
 		return nil, err
 	}
@@ -124,7 +124,7 @@ func (c *cMember) Notices(ctx context.Context, req *v1.NoticesReq) (*v1.NoticesR
 	if err != nil {
 		return nil, err
 	}
-	output, err := service.Member().PortalNotices(ctx, auth, req.Page, req.PageSize)
+	output, err := memberservice.Member().PortalNotices(ctx, auth, req.Page, req.PageSize)
 	if err != nil {
 		return nil, err
 	}
@@ -141,7 +141,7 @@ func (c *cMember) NoticeRead(ctx context.Context, req *v1.NoticeReadReq) (*v1.No
 	if err != nil {
 		return nil, err
 	}
-	return &v1.NoticeReadRes{}, service.Member().PortalNoticeRead(ctx, auth, req.Ids)
+	return &v1.NoticeReadRes{}, memberservice.Member().PortalNoticeRead(ctx, auth, req.Ids)
 }
 
 func (c *cMember) Menus(ctx context.Context, req *v1.MenusReq) (*v1.MenusRes, error) {
@@ -149,7 +149,7 @@ func (c *cMember) Menus(ctx context.Context, req *v1.MenusReq) (*v1.MenusRes, er
 	if err != nil {
 		return nil, err
 	}
-	output, err := service.Member().PortalMenus(ctx, auth)
+	output, err := memberservice.Member().PortalMenus(ctx, auth)
 	if err != nil {
 		return nil, err
 	}

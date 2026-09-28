@@ -9,7 +9,7 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
-	"vogo/internal/service"
+	systemservice "vogo/internal/service/system"
 	"vogo/utility"
 )
 
@@ -47,7 +47,7 @@ func AdminAuth(r *ghttp.Request) {
 	})
 
 	// 检查 token 绑定的会话是否仍然有效。
-	if !service.Online().MatchSession(ctx, claims.TenantId, claims.UserId, claims.SessionId) {
+	if !systemservice.Online().MatchSession(ctx, claims.TenantId, claims.UserId, claims.SessionId) {
 		r.SetError(gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "会话已过期，请重新登录"))
 		return
 	}

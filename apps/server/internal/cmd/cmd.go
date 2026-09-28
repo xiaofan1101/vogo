@@ -11,14 +11,21 @@ import (
 	"github.com/gogf/gf/v2/os/gfile"
 	"github.com/gogf/gf/v2/os/gres"
 
-	admin "vogo/internal/controller/admin"
+	"vogo/internal/controller/admin"
 	clientApi "vogo/internal/controller/api"
 	"vogo/internal/middleware"
 	"vogo/internal/security/safelog"
-	"vogo/internal/service"
 	agentmanagerService "vogo/internal/service/agentmanager"
+	commerceservice "vogo/internal/service/commerce"
 	flowService "vogo/internal/service/flowcenter"
 	jobcenterService "vogo/internal/service/jobcenter"
+	memberservice "vogo/internal/service/member"
+	monitorservice "vogo/internal/service/monitor"
+	cronservice "vogo/internal/service/monitor/cron"
+	notificationservice "vogo/internal/service/notification"
+	systemservice "vogo/internal/service/system"
+	systemconfig "vogo/internal/service/system/config"
+	tenantbackup "vogo/internal/service/tenant/backup"
 	"vogo/utility"
 )
 
@@ -47,7 +54,7 @@ var (
 			s.SetDumpRouterMap(false)
 			bindFrontendRoutes(s, "resource/public/portal", "resource/public/admin")
 
-			if err := service.Config().ApplyRuntime(ctx); err != nil {
+			if err := systemconfig.Config().ApplyRuntime(ctx); err != nil {
 				g.Log().Warningf(ctx, "应用系统运行配置失败 error=%s", safelog.DiagnosticError(err))
 			}
 
@@ -657,16 +664,16 @@ var (
 				})
 			})
 
-			service.MonitorTelemetry().Start(ctx)
-			service.IdentitySource().Start(ctx)
-			service.NotificationCenter().Start(ctx)
-			service.MemberAuth().StartWorker(ctx)
-			service.Commerce().StartRefundReconciler(ctx)
-			service.TenantBackup().Start(ctx)
+			monitorservice.MonitorTelemetry().Start(ctx)
+			systemservice.IdentitySource().Start(ctx)
+			notificationservice.NotificationCenter().Start(ctx)
+			memberservice.MemberAuth().StartWorker(ctx)
+			commerceservice.Commerce().StartRefundReconciler(ctx)
+			tenantbackup.TenantBackup().Start(ctx)
 			flowService.FlowCenter().Start(ctx)
 
 			// 启动定时任务引擎
-			if err := service.CronEngine().Start(ctx); err != nil {
+			if err := cronservice.CronEngine().Start(ctx); err != nil {
 				g.Log().Warningf(ctx, "启动定时任务引擎失败 error=%s", safelog.DiagnosticError(err))
 			}
 			if err := jobcenterService.JobCenter().Start(ctx); err != nil {

@@ -6,7 +6,7 @@ import (
 	v1 "vogo/api/admin/sms"
 	commonController "vogo/internal/controller/admin/common"
 	"vogo/internal/model"
-	"vogo/internal/service"
+	smsservice "vogo/internal/service/sms"
 )
 
 var SMS = cSMS{}
@@ -14,7 +14,7 @@ var SMS = cSMS{}
 type cSMS struct{}
 
 func (c *cSMS) TemplateList(ctx context.Context, req *v1.TemplateListReq) (*v1.TemplateListRes, error) {
-	output, err := service.SMS().TemplateList(ctx, &model.SmsTemplateListInput{Filters: req.Filters, Signature: req.Signature, ProviderTemplateId: req.ProviderTemplateId, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword, Status: req.Status})
+	output, err := smsservice.SMS().TemplateList(ctx, &model.SmsTemplateListInput{Filters: req.Filters, Signature: req.Signature, ProviderTemplateId: req.ProviderTemplateId, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword, Status: req.Status})
 	if err != nil {
 		return nil, err
 	}
@@ -28,22 +28,22 @@ func (c *cSMS) TemplateList(ctx context.Context, req *v1.TemplateListReq) (*v1.T
 }
 
 func (c *cSMS) TemplateSave(ctx context.Context, req *v1.TemplateSaveReq) (*v1.TemplateSaveRes, error) {
-	id, err := service.SMS().TemplateSave(ctx, &model.SmsTemplateSaveInput{Id: req.Id, Code: req.Code, Name: req.Name,
+	id, err := smsservice.SMS().TemplateSave(ctx, &model.SmsTemplateSaveInput{Id: req.Id, Code: req.Code, Name: req.Name,
 		Content: req.Content, ProviderTemplateId: req.ProviderTemplateId, Signature: req.Signature,
 		Status: req.Status, Remark: req.Remark})
 	return &v1.TemplateSaveRes{Id: id}, err
 }
 
 func (c *cSMS) TemplateDelete(ctx context.Context, req *v1.TemplateDeleteReq) (*v1.TemplateDeleteRes, error) {
-	return &v1.TemplateDeleteRes{}, service.SMS().TemplateDelete(ctx, req.Ids)
+	return &v1.TemplateDeleteRes{}, smsservice.SMS().TemplateDelete(ctx, req.Ids)
 }
 
 func (c *cSMS) TemplateStatus(ctx context.Context, req *v1.TemplateStatusReq) (*v1.TemplateStatusRes, error) {
-	return &v1.TemplateStatusRes{}, service.SMS().TemplateStatus(ctx, req.Ids, req.Status)
+	return &v1.TemplateStatusRes{}, smsservice.SMS().TemplateStatus(ctx, req.Ids, req.Status)
 }
 
 func (c *cSMS) VariableList(ctx context.Context, req *v1.VariableListReq) (*v1.VariableListRes, error) {
-	output, err := service.SMS().VariableList(ctx, &model.SmsVariableListInput{Filters: req.Filters, Example: req.Example, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword, Status: req.Status})
+	output, err := smsservice.SMS().VariableList(ctx, &model.SmsVariableListInput{Filters: req.Filters, Example: req.Example, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword, Status: req.Status})
 	if err != nil {
 		return nil, err
 	}
@@ -56,21 +56,21 @@ func (c *cSMS) VariableList(ctx context.Context, req *v1.VariableListReq) (*v1.V
 }
 
 func (c *cSMS) VariableSave(ctx context.Context, req *v1.VariableSaveReq) (*v1.VariableSaveRes, error) {
-	id, err := service.SMS().VariableSave(ctx, &model.SmsVariableSaveInput{Id: req.Id, Code: req.Code, Name: req.Name,
+	id, err := smsservice.SMS().VariableSave(ctx, &model.SmsVariableSaveInput{Id: req.Id, Code: req.Code, Name: req.Name,
 		Example: req.Example, Status: req.Status, Remark: req.Remark})
 	return &v1.VariableSaveRes{Id: id}, err
 }
 
 func (c *cSMS) VariableDelete(ctx context.Context, req *v1.VariableDeleteReq) (*v1.VariableDeleteRes, error) {
-	return &v1.VariableDeleteRes{}, service.SMS().VariableDelete(ctx, req.Ids)
+	return &v1.VariableDeleteRes{}, smsservice.SMS().VariableDelete(ctx, req.Ids)
 }
 
 func (c *cSMS) VariableStatus(ctx context.Context, req *v1.VariableStatusReq) (*v1.VariableStatusRes, error) {
-	return &v1.VariableStatusRes{}, service.SMS().VariableStatus(ctx, req.Ids, req.Status)
+	return &v1.VariableStatusRes{}, smsservice.SMS().VariableStatus(ctx, req.Ids, req.Status)
 }
 
 func (c *cSMS) Preview(ctx context.Context, req *v1.PreviewReq) (*v1.PreviewRes, error) {
-	output, err := service.SMS().Preview(ctx, &model.SmsPreviewInput{TemplateId: req.TemplateId, Variables: req.Variables})
+	output, err := smsservice.SMS().Preview(ctx, &model.SmsPreviewInput{TemplateId: req.TemplateId, Variables: req.Variables})
 	if err != nil {
 		return nil, err
 	}
@@ -78,7 +78,7 @@ func (c *cSMS) Preview(ctx context.Context, req *v1.PreviewReq) (*v1.PreviewRes,
 }
 
 func (c *cSMS) Send(ctx context.Context, req *v1.SendReq) (*v1.SendRes, error) {
-	output, err := service.SMS().Send(ctx, &model.SmsSendInput{TemplateId: req.TemplateId, RequestId: req.RequestId,
+	output, err := smsservice.SMS().Send(ctx, &model.SmsSendInput{TemplateId: req.TemplateId, RequestId: req.RequestId,
 		Phone: req.Phone, Variables: req.Variables})
 	if output == nil {
 		return nil, err
@@ -87,7 +87,7 @@ func (c *cSMS) Send(ctx context.Context, req *v1.SendReq) (*v1.SendRes, error) {
 }
 
 func (c *cSMS) LogList(ctx context.Context, req *v1.LogListReq) (*v1.LogListRes, error) {
-	output, err := service.SMS().LogList(ctx, &model.SmsLogListInput{Filters: req.Filters, RequestId: req.RequestId, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize,
+	output, err := smsservice.SMS().LogList(ctx, &model.SmsLogListInput{Filters: req.Filters, RequestId: req.RequestId, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize,
 		TemplateCode: req.TemplateCode, Status: req.Status, Phone: req.Phone})
 	if err != nil {
 		return nil, err

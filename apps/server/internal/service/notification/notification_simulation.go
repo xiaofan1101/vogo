@@ -1,0 +1,34 @@
+package notification
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"unicode/utf8"
+
+	"vogo/internal/inputerror"
+	"vogo/internal/notification"
+)
+
+func (s *sNotificationCenter) Simulate(ctx context.Context, channel, title, content, outcome string) (string, string, error) {
+	if err := requireNotificationPermission(ctx, "notification:channel:manage"); err != nil {
+		return "", "", err
+	}
+	if _, err := normalizeNotificationChannels([]string{channel}); err != nil {
+		return "", "", err
+	}
+	if outcome != "accepted" && outcome != "rejected" && outcome != "timeout" {
+		return "", "", inputerror.Invalid("模拟回执无效")
+	}
+	if strings.TrimSpace(title) == "" || strings.TrimSpace(content) == "" || utf8.RuneCountInString(title) > 128 || utf8.RuneCountInString(content) > 20000 {
+		return "", "", inputerror.Invalid("模拟内容无效")
+	}
+	if notification.IsSharedChannel(channel) {
+		return notification.SimulateBot(ctx, channel, title, content, outcome)
+	}
+	// SMTP and SMS use separate protocol regression tests. This UI preview uses
+	// illustrative receivers and never calls their sender or creates an inbox row.
+	body, _ := json.MarshalIndent(map[string]any{"channel": channel, "title": title, "content": content, "simulation": true}, "", "  ")
+	status := map[string]string{"accepted": "sent", "rejected": "failed", "timeout": "unknown"}[outcome]
+	return status, string(body), nil
+}

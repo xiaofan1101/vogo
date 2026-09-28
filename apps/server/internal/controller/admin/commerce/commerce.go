@@ -10,7 +10,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/model"
 	"vogo/internal/security/safelog"
-	"vogo/internal/service"
+	commerceservice "vogo/internal/service/commerce"
 )
 
 var Commerce = cCommerce{}
@@ -18,7 +18,7 @@ var Commerce = cCommerce{}
 type cCommerce struct{}
 
 func (c *cCommerce) SubscriptionList(ctx context.Context, req *v1.CommerceSubscriptionListReq) (res *v1.CommerceSubscriptionListRes, err error) {
-	output, err := service.Commerce().SubscriptionList(ctx, &model.CommerceSubscriptionListInput{
+	output, err := commerceservice.Commerce().SubscriptionList(ctx, &model.CommerceSubscriptionListInput{
 		Page: req.Page, PageSize: req.PageSize, TenantId: req.TenantId, Status: req.Status,
 	})
 	if err != nil {
@@ -28,7 +28,7 @@ func (c *cCommerce) SubscriptionList(ctx context.Context, req *v1.CommerceSubscr
 }
 
 func (c *cCommerce) OrderList(ctx context.Context, req *v1.CommerceOrderListReq) (res *v1.CommerceOrderListRes, err error) {
-	output, err := service.Commerce().OrderList(ctx, &model.CommerceOrderListInput{
+	output, err := commerceservice.Commerce().OrderList(ctx, &model.CommerceOrderListInput{
 		Page: req.Page, PageSize: req.PageSize, TenantId: req.TenantId, Status: req.Status, OrderNo: req.OrderNo,
 	})
 	if err != nil {
@@ -38,7 +38,7 @@ func (c *cCommerce) OrderList(ctx context.Context, req *v1.CommerceOrderListReq)
 }
 
 func (c *cCommerce) OrderCreate(ctx context.Context, req *v1.CommerceOrderCreateReq) (res *v1.CommerceOrderCreateRes, err error) {
-	output, err := service.Commerce().OrderCreate(ctx, &model.CommerceOrderCreateInput{
+	output, err := commerceservice.Commerce().OrderCreate(ctx, &model.CommerceOrderCreateInput{
 		TenantId: req.TenantId, PackageId: req.PackageId, Months: req.Months,
 		UnitAmountCents: req.UnitAmountCents, Currency: req.Currency, Subject: req.Subject,
 	})
@@ -49,7 +49,7 @@ func (c *cCommerce) OrderCreate(ctx context.Context, req *v1.CommerceOrderCreate
 }
 
 func (c *cCommerce) OrderPay(ctx context.Context, req *v1.CommerceOrderPayReq) (res *v1.CommerceOrderPayRes, err error) {
-	output, err := service.Commerce().OrderPay(ctx, &model.CommerceOrderPayInput{
+	output, err := commerceservice.Commerce().OrderPay(ctx, &model.CommerceOrderPayInput{
 		OrderId: req.OrderId, Provider: req.Provider, ProviderTradeNo: req.ProviderTradeNo,
 	})
 	if err != nil {
@@ -59,7 +59,7 @@ func (c *cCommerce) OrderPay(ctx context.Context, req *v1.CommerceOrderPayReq) (
 }
 
 func (c *cCommerce) PaymentList(ctx context.Context, req *v1.CommercePaymentListReq) (res *v1.CommercePaymentListRes, err error) {
-	output, err := service.Commerce().PaymentList(ctx, &model.CommercePaymentListInput{
+	output, err := commerceservice.Commerce().PaymentList(ctx, &model.CommercePaymentListInput{
 		Page: req.Page, PageSize: req.PageSize, TenantId: req.TenantId, OrderId: req.OrderId, Provider: req.Provider,
 	})
 	if err != nil {
@@ -69,7 +69,7 @@ func (c *cCommerce) PaymentList(ctx context.Context, req *v1.CommercePaymentList
 }
 
 func (c *cCommerce) PaymentChannelList(ctx context.Context, req *v1.CommercePaymentChannelListReq) (res *v1.CommercePaymentChannelListRes, err error) {
-	output, err := service.Commerce().PaymentChannelList(ctx, &model.CommercePaymentChannelListInput{})
+	output, err := commerceservice.Commerce().PaymentChannelList(ctx, &model.CommercePaymentChannelListInput{})
 	if err != nil {
 		return nil, err
 	}
@@ -77,7 +77,7 @@ func (c *cCommerce) PaymentChannelList(ctx context.Context, req *v1.CommercePaym
 }
 
 func (c *cCommerce) PaymentConfig(ctx context.Context, req *v1.CommercePaymentConfigReq) (res *v1.CommercePaymentConfigRes, err error) {
-	output, err := service.Commerce().PaymentConfig(ctx, &model.CommercePaymentConfigInput{})
+	output, err := commerceservice.Commerce().PaymentConfig(ctx, &model.CommercePaymentConfigInput{})
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +85,7 @@ func (c *cCommerce) PaymentConfig(ctx context.Context, req *v1.CommercePaymentCo
 }
 
 func (c *cCommerce) PaymentConfigSave(ctx context.Context, req *v1.CommercePaymentConfigSaveReq) (res *v1.CommercePaymentConfigSaveRes, err error) {
-	_, err = service.Commerce().PaymentConfigSave(ctx, &model.CommercePaymentConfigSaveInput{
+	_, err = commerceservice.Commerce().PaymentConfigSave(ctx, &model.CommercePaymentConfigSaveInput{
 		Code: req.Code, Name: req.Name, Enabled: req.Enabled, ManualConfirm: req.ManualConfirm,
 		AppId: req.AppId, NotifyUrl: req.NotifyUrl, GatewayUrl: req.GatewayUrl,
 		PrivateKey: req.PrivateKey, AlipayPublicKey: req.AlipayPublicKey, AppAuthToken: req.AppAuthToken,
@@ -100,7 +100,7 @@ func (c *cCommerce) PaymentConfigSave(ctx context.Context, req *v1.CommercePayme
 }
 
 func (c *cCommerce) PaymentCallback(ctx context.Context, req *v1.CommercePaymentCallbackReq) (res *v1.CommercePaymentCallbackRes, err error) {
-	output, err := service.Commerce().PaymentCallback(ctx, &model.CommercePaymentCallbackInput{
+	output, err := commerceservice.Commerce().PaymentCallback(ctx, &model.CommercePaymentCallbackInput{
 		Provider: req.Provider, OrderId: req.OrderId, ProviderTradeNo: req.ProviderTradeNo,
 		AmountCents: req.AmountCents, Timestamp: req.Timestamp, Nonce: req.Nonce, Signature: req.Signature,
 	})
@@ -112,7 +112,7 @@ func (c *cCommerce) PaymentCallback(ctx context.Context, req *v1.CommercePayment
 
 func (c *cCommerce) AlipayCallback(ctx context.Context, req *v1.CommerceAlipayCallbackReq) (res *v1.CommercePaymentCallbackRes, err error) {
 	r := ghttp.RequestFromCtx(ctx)
-	if err := service.Commerce().AlipayCallback(r.GetCtx(), r.GetFormMapStrStr()); err != nil {
+	if err := commerceservice.Commerce().AlipayCallback(r.GetCtx(), r.GetFormMapStrStr()); err != nil {
 		logOfficialPaymentCallbackError(ctx, "alipay", err)
 		r.Response.Status = 400
 		r.Response.Write("fail")
@@ -124,7 +124,7 @@ func (c *cCommerce) AlipayCallback(ctx context.Context, req *v1.CommerceAlipayCa
 
 func (c *cCommerce) WechatPayCallback(ctx context.Context, req *v1.CommerceWechatPayCallbackReq) (res *v1.CommercePaymentCallbackRes, err error) {
 	r := ghttp.RequestFromCtx(ctx)
-	if err := service.Commerce().WechatPayCallback(r.GetCtx(), r.Header, r.GetBody()); err != nil {
+	if err := commerceservice.Commerce().WechatPayCallback(r.GetCtx(), r.Header, r.GetBody()); err != nil {
 		logOfficialPaymentCallbackError(ctx, "wechatpay", err)
 		r.Response.Status = 400
 		r.Response.WriteJson(map[string]string{"code": "FAIL", "message": "失败"})
@@ -140,7 +140,7 @@ func logOfficialPaymentCallbackError(ctx context.Context, provider string, err e
 }
 
 func (c *cCommerce) RefundList(ctx context.Context, req *v1.CommerceRefundListReq) (res *v1.CommerceRefundListRes, err error) {
-	output, err := service.Commerce().RefundList(ctx, &model.CommerceRefundListInput{
+	output, err := commerceservice.Commerce().RefundList(ctx, &model.CommerceRefundListInput{
 		Page: req.Page, PageSize: req.PageSize, TenantId: req.TenantId, OrderId: req.OrderId, Status: req.Status,
 	})
 	if err != nil {
@@ -150,7 +150,7 @@ func (c *cCommerce) RefundList(ctx context.Context, req *v1.CommerceRefundListRe
 }
 
 func (c *cCommerce) RefundCreate(ctx context.Context, req *v1.CommerceRefundCreateReq) (res *v1.CommerceRefundCreateRes, err error) {
-	output, err := service.Commerce().RefundCreate(ctx, &model.CommerceRefundCreateInput{
+	output, err := commerceservice.Commerce().RefundCreate(ctx, &model.CommerceRefundCreateInput{
 		RequestId: req.RequestId, OrderId: req.OrderId, AmountCents: req.AmountCents, Reason: req.Reason,
 	})
 	if err != nil {
@@ -160,7 +160,7 @@ func (c *cCommerce) RefundCreate(ctx context.Context, req *v1.CommerceRefundCrea
 }
 
 func (c *cCommerce) PaymentReconcile(ctx context.Context, req *v1.CommercePaymentReconcileReq) (res *v1.CommercePaymentReconcileRes, err error) {
-	output, err := service.Commerce().PaymentReconcile(ctx, &model.CommercePaymentReconcileInput{
+	output, err := commerceservice.Commerce().PaymentReconcile(ctx, &model.CommercePaymentReconcileInput{
 		Provider: req.Provider,
 		Offset:   req.Offset,
 		Limit:    req.Limit,
@@ -175,7 +175,7 @@ func (c *cCommerce) PaymentReconcile(ctx context.Context, req *v1.CommercePaymen
 }
 
 func (c *cCommerce) InvoiceList(ctx context.Context, req *v1.CommerceInvoiceListReq) (res *v1.CommerceInvoiceListRes, err error) {
-	output, err := service.Commerce().InvoiceList(ctx, &model.CommerceInvoiceListInput{
+	output, err := commerceservice.Commerce().InvoiceList(ctx, &model.CommerceInvoiceListInput{
 		Page: req.Page, PageSize: req.PageSize, TenantId: req.TenantId, Status: req.Status,
 	})
 	if err != nil {
@@ -185,7 +185,7 @@ func (c *cCommerce) InvoiceList(ctx context.Context, req *v1.CommerceInvoiceList
 }
 
 func (c *cCommerce) InvoiceApply(ctx context.Context, req *v1.CommerceInvoiceApplyReq) (res *v1.CommerceInvoiceApplyRes, err error) {
-	output, err := service.Commerce().InvoiceApply(ctx, &model.CommerceInvoiceApplyInput{
+	output, err := commerceservice.Commerce().InvoiceApply(ctx, &model.CommerceInvoiceApplyInput{
 		OrderId: req.OrderId, Title: req.Title, TaxNo: req.TaxNo, Remark: req.Remark,
 	})
 	if err != nil {
@@ -195,7 +195,7 @@ func (c *cCommerce) InvoiceApply(ctx context.Context, req *v1.CommerceInvoiceApp
 }
 
 func (c *cCommerce) InvoiceStatus(ctx context.Context, req *v1.CommerceInvoiceStatusReq) (res *v1.CommerceInvoiceStatusRes, err error) {
-	output, err := service.Commerce().InvoiceStatus(ctx, &model.CommerceInvoiceStatusInput{
+	output, err := commerceservice.Commerce().InvoiceStatus(ctx, &model.CommerceInvoiceStatusInput{
 		Id: req.Id, Status: req.Status, InvoiceNo: req.InvoiceNo,
 		AttachmentId: req.AttachmentId, FileUrl: req.FileUrl, Remark: req.Remark,
 	})
@@ -206,7 +206,7 @@ func (c *cCommerce) InvoiceStatus(ctx context.Context, req *v1.CommerceInvoiceSt
 }
 
 func (c *cCommerce) ContractList(ctx context.Context, req *v1.CommerceContractListReq) (res *v1.CommerceContractListRes, err error) {
-	output, err := service.Commerce().ContractList(ctx, &model.CommerceContractListInput{
+	output, err := commerceservice.Commerce().ContractList(ctx, &model.CommerceContractListInput{
 		Page: req.Page, PageSize: req.PageSize, TenantId: req.TenantId, Status: req.Status,
 	})
 	if err != nil {
@@ -216,7 +216,7 @@ func (c *cCommerce) ContractList(ctx context.Context, req *v1.CommerceContractLi
 }
 
 func (c *cCommerce) ContractSave(ctx context.Context, req *v1.CommerceContractSaveReq) (res *v1.CommerceContractSaveRes, err error) {
-	output, err := service.Commerce().ContractSave(ctx, &model.CommerceContractSaveInput{
+	output, err := commerceservice.Commerce().ContractSave(ctx, &model.CommerceContractSaveInput{
 		Id: req.Id, OrderId: req.OrderId, Name: req.Name, AttachmentId: req.AttachmentId,
 		AttachmentUrl: req.AttachmentUrl, Status: req.Status, Remark: req.Remark,
 	})
@@ -227,7 +227,7 @@ func (c *cCommerce) ContractSave(ctx context.Context, req *v1.CommerceContractSa
 }
 
 func (c *cCommerce) ContractStatus(ctx context.Context, req *v1.CommerceContractStatusReq) (res *v1.CommerceContractStatusRes, err error) {
-	output, err := service.Commerce().ContractStatus(ctx, &model.CommerceContractStatusInput{
+	output, err := commerceservice.Commerce().ContractStatus(ctx, &model.CommerceContractStatusInput{
 		Id: req.Id, Status: req.Status, Remark: req.Remark,
 	})
 	if err != nil {

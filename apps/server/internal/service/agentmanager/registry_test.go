@@ -46,8 +46,8 @@ func TestConnectionSnapshotsRequireAllDataScope(t *testing.T) {
 	section := string(raw)
 	for _, expected := range []string{
 		"func (s *Service) ConnectionSnapshots(ctx context.Context, tenantID string)",
-		"coreService.Role().CurrentDataScope(ctx)",
-		"scope.Scope != coreService.DataScopeAll",
+		"systemservice.Role().CurrentDataScope(ctx)",
+		"scope.Scope != systemservice.DataScopeAll",
 	} {
 		if !strings.Contains(section, expected) {
 			t.Fatalf("Agent connection administration must enforce all-data scope: missing %q", expected)

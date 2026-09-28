@@ -1,10 +1,11 @@
-package service
+package {{.ModulePath}}
 
 import (
 	"context"
 
 	"github.com/gogf/gf/v2/database/gdb"
 
+	"vogo/internal/bizctx"
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -21,7 +22,7 @@ func {{.EntityName}}() *s{{.EntityName}} {
 
 func (s *s{{.EntityName}}) List(ctx context.Context, input model.{{.EntityName}}ListInput) (*model.{{.EntityName}}ListOutput, error) {
 	buildQuery := func() *gdb.Model {
-		query := dao.{{.EntityName}}.Ctx(ctx).Where(do.{{.EntityName}}{TenantId: tenantIdFromContext(ctx)})
+		query := dao.{{.EntityName}}.Ctx(ctx).Where(do.{{.EntityName}}{TenantId: bizctx.TenantIDOrDefault(ctx)})
 {{range .QueryColumns}}{{if eq .QueryWhere "LIKE %...%"}}		if input.{{.GoName}} != "" {
 			query = query.Where("{{.Name}} ILIKE ?", "%"+input.{{.GoName}}+"%")
 		}
@@ -67,18 +68,18 @@ func (s *s{{.EntityName}}) List(ctx context.Context, input model.{{.EntityName}}
 func (s *s{{.EntityName}}) Edit(ctx context.Context, input model.{{.EntityName}}EditInput) error {
 	if input.Id > 0 {
 		_, err := dao.{{.EntityName}}.Ctx(ctx).
-			Where(do.{{.EntityName}}{Id: input.Id, TenantId: tenantIdFromContext(ctx)}).
+			Where(do.{{.EntityName}}{Id: input.Id, TenantId: bizctx.TenantIDOrDefault(ctx)}).
 			Data(do.{{.EntityName}}{ {{range .EditColumns}}
 				{{.GoName}}: input.{{.GoName}},{{end}}
-				UpdatedBy: userIdFromContext(ctx),
+				UpdatedBy: bizctx.UserID(ctx),
 			}).Update()
 		return err
 	}
 	_, err := dao.{{.EntityName}}.Ctx(ctx).Data(do.{{.EntityName}}{
 		Id: utility.GenID(),
-		TenantId: tenantIdFromContext(ctx),{{range .EditColumns}}
+		TenantId: bizctx.TenantIDOrDefault(ctx),{{range .EditColumns}}
 		{{.GoName}}: input.{{.GoName}},{{end}}
-		CreatedBy: userIdFromContext(ctx),
+		CreatedBy: bizctx.UserID(ctx),
 	}).Insert()
 	return err
 }
@@ -86,13 +87,13 @@ func (s *s{{.EntityName}}) Edit(ctx context.Context, input model.{{.EntityName}}
 func (s *s{{.EntityName}}) Delete(ctx context.Context, ids []int64) error {
 	for _, id := range ids {
 		if _, err := dao.{{.EntityName}}.Ctx(ctx).
-			Where(do.{{.EntityName}}{Id: id, TenantId: tenantIdFromContext(ctx)}).
-			Data(do.{{.EntityName}}{DeletedBy: userIdFromContext(ctx)}).
+			Where(do.{{.EntityName}}{Id: id, TenantId: bizctx.TenantIDOrDefault(ctx)}).
+			Data(do.{{.EntityName}}{DeletedBy: bizctx.UserID(ctx)}).
 			Update(); err != nil {
 			return err
 		}
 		if _, err := dao.{{.EntityName}}.Ctx(ctx).
-			Where(do.{{.EntityName}}{Id: id, TenantId: tenantIdFromContext(ctx)}).
+			Where(do.{{.EntityName}}{Id: id, TenantId: bizctx.TenantIDOrDefault(ctx)}).
 			Delete(); err != nil {
 			return err
 		}
@@ -102,8 +103,8 @@ func (s *s{{.EntityName}}) Delete(ctx context.Context, ids []int64) error {
 {{if .HasStatus}}
 func (s *s{{.EntityName}}) SetStatus(ctx context.Context, id int64, status int) error {
 	_, err := dao.{{.EntityName}}.Ctx(ctx).
-		Where(do.{{.EntityName}}{Id: id, TenantId: tenantIdFromContext(ctx)}).
-		Data(do.{{.EntityName}}{Status: status, UpdatedBy: userIdFromContext(ctx)}).
+		Where(do.{{.EntityName}}{Id: id, TenantId: bizctx.TenantIDOrDefault(ctx)}).
+		Data(do.{{.EntityName}}{Status: status, UpdatedBy: bizctx.UserID(ctx)}).
 		Update()
 	return err
 }

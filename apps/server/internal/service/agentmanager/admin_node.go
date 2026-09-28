@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
-	"vogo/internal/fieldpolicy"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -12,12 +11,13 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/fieldpolicy"
 	coreModel "vogo/internal/model"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	coreService "vogo/internal/service"
 	"vogo/internal/service/audituser"
+	systemservice "vogo/internal/service/system"
 	"vogo/internal/utility/batchids"
 )
 
@@ -98,7 +98,7 @@ func (s *Service) NodeStatus(ctx context.Context, input agentmodel.NodeStatusInp
 	tenantID := tenantIDFromContext(ctx)
 	identities := make([]agentmodel.Identity, 0, len(ids))
 	err = s.withNewTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
-		policy, err := coreService.Role().CurrentFieldPolicy(txCtx)
+		policy, err := systemservice.Role().CurrentFieldPolicy(txCtx)
 		if err != nil {
 			return err
 		}
@@ -301,7 +301,7 @@ func validateTrustedCredentialPermission(ctx context.Context, trusted bool) erro
 	if !trusted {
 		return nil
 	}
-	allowed, err := coreService.Menu().HasAnyAccessCode(ctx, userIDFromContext(ctx), []string{"job-center:job:script"})
+	allowed, err := systemservice.Menu().HasAnyAccessCode(ctx, userIDFromContext(ctx), []string{"job-center:job:script"})
 	if err != nil {
 		return err
 	}

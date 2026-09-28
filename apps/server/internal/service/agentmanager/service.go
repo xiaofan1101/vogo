@@ -27,7 +27,7 @@ import (
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/security/agentsecret"
 	"vogo/internal/security/safelog"
-	coreService "vogo/internal/service"
+	systemservice "vogo/internal/service/system"
 )
 
 const websocketPathPrefix = "/api/v1/agent/ws/"
@@ -269,11 +269,11 @@ func (s *Service) Snapshots(tenantID string) []agentmodel.ConnectionSnapshot {
 }
 
 func (s *Service) ConnectionSnapshots(ctx context.Context, tenantID string) ([]agentmodel.ConnectionSnapshot, error) {
-	scope, err := coreService.Role().CurrentDataScope(ctx)
+	scope, err := systemservice.Role().CurrentDataScope(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if scope.Scope != coreService.DataScopeAll {
+	if scope.Scope != systemservice.DataScopeAll {
 		return nil, gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "该操作仅允许全数据范围用户执行")
 	}
 	return s.Snapshots(tenantID), nil

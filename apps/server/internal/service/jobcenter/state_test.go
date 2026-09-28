@@ -15,7 +15,7 @@ import (
 
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
-	coreService "vogo/internal/service"
+	systemservice "vogo/internal/service/system"
 )
 
 func TestExecutionStateTransitions(t *testing.T) {
@@ -377,12 +377,12 @@ func TestTenantBatchContinuesAndReturnsSanitizedSummary(t *testing.T) {
 }
 
 func TestSelfDataScopeUsesCreatorAndOnlyExplicitExtraDepartments(t *testing.T) {
-	condition, args := buildJobDataScopeCondition(coreService.DataScopeSelf, 42, 7, nil, "j", false)
+	condition, args := buildJobDataScopeCondition(systemservice.DataScopeSelf, 42, 7, nil, "j", false)
 	if condition != "j.created_by = ?" || len(args) != 1 || args[0] != int64(42) {
 		t.Fatalf("self job condition = %q %#v", condition, args)
 	}
 
-	condition, args = buildJobDataScopeCondition(coreService.DataScopeSelf, 42, 7, []int64{9, 10}, "j", false)
+	condition, args = buildJobDataScopeCondition(systemservice.DataScopeSelf, 42, 7, []int64{9, 10}, "j", false)
 	if condition != "(j.created_by = ? OR j.dept_id IN(?))" || len(args) != 2 || args[0] != int64(42) {
 		t.Fatalf("self job condition with extras = %q %#v", condition, args)
 	}
@@ -391,7 +391,7 @@ func TestSelfDataScopeUsesCreatorAndOnlyExplicitExtraDepartments(t *testing.T) {
 		t.Fatalf("self scope must use only explicitly expanded departments, got %#v", args[1])
 	}
 
-	condition, args = buildJobDataScopeCondition(coreService.DataScopeSelf, 42, 7, nil, "e", true)
+	condition, args = buildJobDataScopeCondition(systemservice.DataScopeSelf, 42, 7, nil, "e", true)
 	want := "COALESCE(NULLIF(e.definition_snapshot->>'createdBy','')::bigint,e.requested_by,0) = ?"
 	if condition != want || len(args) != 1 || args[0] != int64(42) {
 		t.Fatalf("self execution condition = %q %#v", condition, args)

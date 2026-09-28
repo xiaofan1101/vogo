@@ -5,7 +5,7 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	coreService "vogo/internal/service"
+	systemservice "vogo/internal/service/system"
 )
 
 type executionLogSubscriptionKey struct {
@@ -56,7 +56,7 @@ func (s *Service) SubscribeExecutionLogs(ctx context.Context, executionId int64)
 	}
 	tenantId := tenantIdFromContext(ctx)
 	err := s.withTenant(ctx, tenantId, func(txCtx context.Context, _ gdb.TX) error {
-		allowed, permissionErr := coreService.Menu().HasAnyAccessCode(
+		allowed, permissionErr := systemservice.Menu().HasAnyAccessCode(
 			txCtx,
 			userIdFromContext(txCtx),
 			[]string{"job-center:execution:list"},

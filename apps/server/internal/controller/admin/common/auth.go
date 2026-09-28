@@ -13,7 +13,7 @@ import (
 	v1 "vogo/api/admin/common"
 	"vogo/internal/model"
 	"vogo/internal/security/requestorigin"
-	"vogo/internal/service"
+	systemservice "vogo/internal/service/system"
 	"vogo/utility"
 )
 
@@ -32,7 +32,7 @@ type logoutSessionClaims struct {
 
 // Login 用户登录
 func (c *cAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, err error) {
-	output, err := service.Auth().Login(ctx, model.LoginInput{Username: req.Username, Password: req.Password, TenantID: req.TenantId})
+	output, err := systemservice.Auth().Login(ctx, model.LoginInput{Username: req.Username, Password: req.Password, TenantID: req.TenantId})
 	if err != nil {
 		return nil, err
 	}
@@ -53,7 +53,7 @@ func (c *cAuth) RefreshToken(ctx context.Context, req *v1.RefreshTokenReq) (res 
 	}
 	refreshTokenStr := r.Cookie.Get(refreshTokenCookieName).String()
 
-	newAccessToken, err := service.Auth().RefreshToken(ctx, refreshTokenStr)
+	newAccessToken, err := systemservice.Auth().RefreshToken(ctx, refreshTokenStr)
 	if err != nil {
 		return nil, err
 	}
@@ -71,7 +71,7 @@ func (c *cAuth) Logout(ctx context.Context, req *v1.LogoutReq) (res *v1.LogoutRe
 
 	// 登出接口是幂等的：优先使用 AccessToken，无可用 AccessToken 时使用 HttpOnly 刷新 Cookie 定位会话。
 	if identity, ok := logoutSessionIdentity(ctx, r.GetHeader("Authorization"), refreshToken); ok {
-		if removeErr := service.Online().LogoutSession(
+		if removeErr := systemservice.Online().LogoutSession(
 			ctx,
 			identity.TenantID,
 			identity.UserID,
@@ -132,7 +132,7 @@ func newRefreshTokenCookie(value string, maxAge int) *http.Cookie {
 
 // GetAccessCodes 获取权限码
 func (c *cAuth) GetAccessCodes(ctx context.Context, req *v1.GetAccessCodesReq) (res v1.GetAccessCodesRes, err error) {
-	codes, err := service.Auth().GetAccessCodes(ctx)
+	codes, err := systemservice.Auth().GetAccessCodes(ctx)
 	if err != nil {
 		return nil, err
 	}

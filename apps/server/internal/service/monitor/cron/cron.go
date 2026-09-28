@@ -1,0 +1,296 @@
+package cron
+
+import (
+	"context"
+	"sort"
+	"strings"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/errors/gcode"
+	"github.com/gogf/gf/v2/errors/gerror"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
+	"vogo/internal/fieldpolicy"
+	"vogo/internal/inputerror"
+	"vogo/internal/listfilter"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	"vogo/internal/service/audituser"
+	"vogo/internal/tenancy"
+	"vogo/internal/utility/batchids"
+	"vogo/utility"
+)
+
+type sCron struct{}
+
+var cronService = &sCron{}
+
+func Cron() *sCron {
+	return cronService
+}
+
+func (s *sCron) LogList(ctx context.Context, req *model.CronLogListInput) (*model.CronLogListOutput, error) {
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+
+	buildModel := func() *gdb.Model {
+		model := dao.SysCronLog.Ctx(ctx).Where(do.SysCronLog{TenantId: tenantId})
+		if req.TaskId > 0 {
+			model = model.Where(do.SysCronLog{TaskId: req.TaskId})
+		}
+		if req.Status >= 0 {
+			model = model.Where("status", req.Status)
+		}
+		taskName := strings.TrimSpace(req.TaskName)
+		invokeTarget := strings.TrimSpace(req.InvokeTarget)
+		if invokeTarget != "" {
+			model = model.Where(do.SysCronLog{InvokeTarget: invokeTarget})
+			if taskName != "" {
+				model = model.Where(do.SysCronLog{TaskName: taskName})
+			}
+		} else if taskName != "" {
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "task_name ILIKE ?"), "%"+taskName+"%")
+		}
+		return model
+	}
+
+	total, err := buildModel().Count()
+	if err != nil {
+		return nil, err
+	}
+	offset := (req.Page - 1) * req.PageSize
+	var items []model.CronLogItem
+	if err := buildModel().
+		Fields("id, tenant_id, task_id, task_name, invoke_target, trigger_kind, status, error, duration, created_at, started_at, finished_at, retry_of").
+		Order("created_at DESC, id DESC").
+		Limit(offset, req.PageSize).
+		Scan(&items); err != nil {
+		return nil, err
+	}
+	if items == nil {
+		items = []model.CronLogItem{}
+	}
+	return &model.CronLogListOutput{Items: items, Total: total}, nil
+}
+
+func (s *sCron) LogDetail(ctx context.Context, id int64) (*model.CronLogItem, error) {
+	item := &model.CronLogItem{}
+	if err := dao.SysCronLog.Ctx(ctx).
+		Fields("id, tenant_id, task_id, task_name, invoke_target, trigger_kind, status, error, duration, created_at, started_at, finished_at, retry_of").
+		Where(do.SysCronLog{Id: id, TenantId: bizctx.TenantIDOrDefault(ctx)}).
+		Scan(item); err != nil && !dbmodel.IsNoRows(err) {
+		return nil, err
+	}
+	if item.Id == 0 {
+		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "任务日志不存在")
+	}
+	return item, nil
+}
+
+func (s *sCron) ClearLogs(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	return tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
+		var rows []struct {
+			Id     int64
+			Status int
+		}
+		query := dao.SysCronLog.Ctx(ctx).TX(tx).Where(do.SysCronLog{TenantId: bizctx.TenantIDOrDefault(ctx)}).WhereIn("id", ids)
+		if err := query.Fields("id,status").Order("id").LockUpdate().Scan(&rows); err != nil {
+			return err
+		}
+		if len(rows) != len(ids) {
+			return inputerror.Invalid("部分任务日志不存在")
+		}
+		for _, row := range rows {
+			if row.Status == cronQueued || row.Status == cronRunning {
+				return inputerror.Invalid("不能清理排队中或运行中的任务")
+			}
+		}
+		_, err := query.Delete()
+		return err
+	})
+}
+
+// List 获取定时任务分页列表
+func (s *sCron) List(ctx context.Context, req *model.CronListInput) (*model.CronListOutput, error) {
+	createdRange, err := listfilter.ParseListCreatedRange(req.CreatedFrom, req.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
+	filters, err := listfilter.Prepare(ctx, nil, bizctx.TenantIDOrDefault(ctx), "cron", req.Filters, nil)
+	if err != nil {
+		return nil, err
+	}
+	baseModel := func() *gdb.Model {
+		model := dao.SysCron.Ctx(ctx).Where(do.SysCron{TenantId: bizctx.TenantIDOrDefault(ctx)})
+		if req.Name != "" {
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "name ILIKE ?"), "%"+req.Name+"%")
+		}
+		if req.GroupName != "" {
+			model = model.Where("group_name", req.GroupName)
+		}
+		if req.Status > 0 {
+			model = model.Where("status", req.Status)
+		}
+		model = createdRange.Apply(model, "created_at")
+		if req.InvokeTarget != "" {
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "invoke_target ILIKE ?"), "%"+strings.TrimSpace(req.InvokeTarget)+"%")
+		}
+		return model
+	}
+
+	buildModel := func() *gdb.Model { return filters.Apply(baseModel()) }
+	total, err := buildModel().Count()
+	if err != nil {
+		return nil, err
+	}
+	offset := (req.Page - 1) * req.PageSize
+
+	var result []model.CronItem
+	if err := buildModel().
+		Fields("id,name,group_name,invoke_target,cron_expression,misfire_policy,concurrent,status,sort,remark,created_by,updated_by,created_at,updated_at").
+		Order("sort ASC, id ASC").
+		Limit(offset, req.PageSize).
+		Scan(&result); err != nil {
+		return nil, err
+	}
+	if result == nil {
+		result = []model.CronItem{}
+	}
+	if err := audituser.Fill(ctx, bizctx.TenantIDOrDefault(ctx), result, func(item *model.CronItem) *model.AuditInfo {
+		return &item.AuditInfo
+	}); err != nil {
+		return nil, err
+	}
+
+	return &model.CronListOutput{Items: result, Total: total}, nil
+}
+
+// Edit writes the definition and invalidates pending/running work atomically.
+func (s *sCron) Edit(ctx context.Context, req *model.CronEditInput) error {
+	tenant := bizctx.TenantIDOrDefault(ctx)
+	if err := validateCronInvocationScope(tenant, req.InvokeTarget); err != nil {
+		return err
+	}
+	if req.Status != consts.StatusEnabled && req.Status != consts.StatusDisabled {
+		return inputerror.Invalid("定时任务状态无效")
+	}
+	if req.MisfirePolicy != 0 && req.MisfirePolicy != 1 {
+		return inputerror.Invalid("执行策略无效")
+	}
+	if err := CronEngine().ValidateTask(ctx, req.InvokeTarget, req.CronExpression); err != nil {
+		return err
+	}
+	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		data := do.SysCron{Name: req.Name, GroupName: req.GroupName, InvokeTarget: strings.TrimSpace(req.InvokeTarget),
+			CronExpression: strings.TrimSpace(req.CronExpression), MisfirePolicy: req.MisfirePolicy, Concurrent: req.Concurrent,
+			Status: req.Status, Sort: req.Sort, Remark: req.Remark, UpdatedBy: bizctx.UserID(ctx)}
+		if req.Id > 0 {
+			task, err := cronDefinitionTx(ctx, tx, tenant, req.Id)
+			if err != nil {
+				return err
+			}
+			if task.Id == 0 {
+				return inputerror.Invalid("定时任务不存在")
+			}
+			data.DefinitionVersion = task.DefinitionVersion + 1
+			if err := cronRequireOne(dao.SysCron.Ctx(ctx).TX(tx).Where(do.SysCron{TenantId: tenant, Id: req.Id}).Data(data).Update()); err != nil {
+				return err
+			}
+			if err := resetCronNextTriggerTx(ctx, tx, tenant, req.Id); err != nil {
+				return err
+			}
+			return cancelCronExecutionsTx(ctx, tx, tenant, req.Id)
+		}
+		data.Id, data.TenantId, data.CreatedBy, data.DefinitionVersion = utility.GenID(), tenant, bizctx.UserID(ctx), 1
+		return cronRequireOne(dao.SysCron.Ctx(ctx).TX(tx).Data(data).Insert())
+	})
+}
+
+// Delete retains historical execution snapshots, cancels queued executions and
+// asks current owners to stop via the same persistent cancellation flag.
+func (s *sCron) Delete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	tenant := bizctx.TenantIDOrDefault(ctx)
+	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		for _, id := range ids {
+			task, err := cronDefinitionTx(ctx, tx, tenant, id)
+			if err != nil {
+				return err
+			}
+			if task.Id == 0 {
+				return inputerror.Invalid("部分定时任务不存在")
+			}
+			if err := cancelCronExecutionsTx(ctx, tx, tenant, id); err != nil {
+				return err
+			}
+			query := dao.SysCron.Ctx(ctx).TX(tx).Where(do.SysCron{TenantId: tenant, Id: id})
+			if err := cronRequireOne(query.Data(do.SysCron{DeletedBy: bizctx.UserID(ctx)}).Update()); err != nil {
+				return err
+			}
+			if err := cronRequireOne(query.Delete()); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (s *sCron) SetStatus(ctx context.Context, ids []int64, status int) error {
+	if status != consts.StatusEnabled && status != consts.StatusDisabled {
+		return inputerror.Invalid("定时任务状态无效")
+	}
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	tenant := bizctx.TenantIDOrDefault(ctx)
+	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		for _, id := range ids {
+			task, err := cronDefinitionTx(ctx, tx, tenant, id)
+			if err != nil {
+				return err
+			}
+			if task.Id == 0 {
+				return inputerror.Invalid("部分定时任务不存在")
+			}
+			if err := validateCronInvocationScope(tenant, task.InvokeTarget); err != nil {
+				return err
+			}
+			if status == consts.StatusEnabled {
+				if err := CronEngine().ValidateTask(ctx, task.InvokeTarget, task.CronExpression); err != nil {
+					return err
+				}
+			}
+			if task.Status == status {
+				continue
+			}
+			if err := cronRequireOne(dao.SysCron.Ctx(ctx).TX(tx).Where(do.SysCron{TenantId: tenant, Id: id}).Data(do.SysCron{
+				Status: status, UpdatedBy: bizctx.UserID(ctx), DefinitionVersion: task.DefinitionVersion + 1,
+			}).Update()); err != nil {
+				return err
+			}
+			if err := resetCronNextTriggerTx(ctx, tx, tenant, id); err != nil {
+				return err
+			}
+			if err := cancelCronExecutionsTx(ctx, tx, tenant, id); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func resetCronNextTriggerTx(ctx context.Context, tx gdb.TX, tenant string, id int64) error {
+	return cronRequireOne(dao.SysCron.Ctx(ctx).TX(tx).Where(do.SysCron{TenantId: tenant, Id: id}).Data("next_trigger_at", gdb.Raw("NULL")).Update())
+}

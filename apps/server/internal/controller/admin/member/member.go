@@ -5,9 +5,10 @@ import (
 
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
+
 	v1 "vogo/api/admin/member"
 	"vogo/internal/consts"
-	"vogo/internal/service"
+	memberservice "vogo/internal/service/member"
 )
 
 var Member = cMember{}
@@ -15,7 +16,7 @@ var Member = cMember{}
 type cMember struct{}
 
 func (c *cMember) List(ctx context.Context, req *v1.TenantMemberListReq) (res *v1.TenantMemberListRes, err error) {
-	output, err := service.Member().List(ctx, mapMemberListInput(req))
+	output, err := memberservice.Member().List(ctx, mapMemberListInput(req))
 	if err != nil {
 		return nil, err
 	}
@@ -23,12 +24,12 @@ func (c *cMember) List(ctx context.Context, req *v1.TenantMemberListReq) (res *v
 }
 
 func (c *cMember) Edit(ctx context.Context, req *v1.TenantMemberEditReq) (res *v1.TenantMemberEditRes, err error) {
-	err = service.Member().Edit(ctx, mapMemberEditInput(req))
+	err = memberservice.Member().Edit(ctx, mapMemberEditInput(req))
 	return &v1.TenantMemberEditRes{}, err
 }
 
 func (c *cMember) UploadAvatar(ctx context.Context, req *v1.TenantMemberAvatarUploadReq) (*v1.TenantMemberAvatarUploadRes, error) {
-	output, err := service.Member().UploadAvatar(ctx, mapMemberAvatarUploadInput(req))
+	output, err := memberservice.Member().UploadAvatar(ctx, mapMemberAvatarUploadInput(req))
 	if err != nil {
 		return nil, err
 	}
@@ -36,17 +37,17 @@ func (c *cMember) UploadAvatar(ctx context.Context, req *v1.TenantMemberAvatarUp
 }
 
 func (c *cMember) Delete(ctx context.Context, req *v1.TenantMemberDeleteReq) (res *v1.TenantMemberDeleteRes, err error) {
-	err = service.Member().Delete(ctx, req.Ids)
+	err = memberservice.Member().Delete(ctx, req.Ids)
 	return &v1.TenantMemberDeleteRes{}, err
 }
 
 func (c *cMember) SetStatus(ctx context.Context, req *v1.TenantMemberStatusReq) (res *v1.TenantMemberStatusRes, err error) {
-	err = service.Member().SetStatus(ctx, req.Ids, req.Status)
+	err = memberservice.Member().SetStatus(ctx, req.Ids, req.Status)
 	return &v1.TenantMemberStatusRes{}, err
 }
 
 func (c *cMember) ResetPassword(ctx context.Context, req *v1.TenantMemberResetPasswordReq) (res *v1.TenantMemberResetPasswordRes, err error) {
-	err = service.Member().ResetPassword(ctx, req.Id, req.Password)
+	err = memberservice.Member().ResetPassword(ctx, req.Id, req.Password)
 	return &v1.TenantMemberResetPasswordRes{}, err
 }
 
@@ -59,7 +60,7 @@ func (c *cMember) ImportCSV(ctx context.Context, req *v1.TenantMemberCSVImportRe
 		return nil, err
 	}
 	defer file.Close()
-	result, err := service.Member().ImportCSV(ctx, file)
+	result, err := memberservice.Member().ImportCSV(ctx, file)
 	if err != nil {
 		return nil, err
 	}
@@ -67,7 +68,7 @@ func (c *cMember) ImportCSV(ctx context.Context, req *v1.TenantMemberCSVImportRe
 }
 
 func (c *cMember) LevelList(ctx context.Context, req *v1.TenantMemberLevelListReq) (res *v1.TenantMemberLevelListRes, err error) {
-	output, err := service.Member().LevelList(ctx, mapMemberLevelListInput(req))
+	output, err := memberservice.Member().LevelList(ctx, mapMemberLevelListInput(req))
 	if err != nil {
 		return nil, err
 	}
@@ -75,22 +76,22 @@ func (c *cMember) LevelList(ctx context.Context, req *v1.TenantMemberLevelListRe
 }
 
 func (c *cMember) LevelEdit(ctx context.Context, req *v1.TenantMemberLevelEditReq) (res *v1.TenantMemberLevelEditRes, err error) {
-	err = service.Member().LevelEdit(ctx, mapMemberLevelEditInput(req))
+	err = memberservice.Member().LevelEdit(ctx, mapMemberLevelEditInput(req))
 	return &v1.TenantMemberLevelEditRes{}, err
 }
 
 func (c *cMember) LevelDelete(ctx context.Context, req *v1.TenantMemberLevelDeleteReq) (res *v1.TenantMemberLevelDeleteRes, err error) {
-	err = service.Member().LevelDelete(ctx, req.Ids)
+	err = memberservice.Member().LevelDelete(ctx, req.Ids)
 	return &v1.TenantMemberLevelDeleteRes{}, err
 }
 
 func (c *cMember) LevelStatus(ctx context.Context, req *v1.TenantMemberLevelStatusReq) (res *v1.TenantMemberLevelStatusRes, err error) {
-	err = service.Member().LevelStatus(ctx, req.Ids, req.Status)
+	err = memberservice.Member().LevelStatus(ctx, req.Ids, req.Status)
 	return &v1.TenantMemberLevelStatusRes{}, err
 }
 
 func (c *cMember) AdjustPoints(ctx context.Context, req *v1.TenantMemberPointsAdjustReq) (res *v1.TenantMemberPointsAdjustRes, err error) {
-	output, err := service.Member().AdjustPoints(ctx, mapMemberPointsAdjustInput(req))
+	output, err := memberservice.Member().AdjustPoints(ctx, mapMemberPointsAdjustInput(req))
 	if err != nil {
 		return nil, err
 	}
@@ -98,7 +99,7 @@ func (c *cMember) AdjustPoints(ctx context.Context, req *v1.TenantMemberPointsAd
 }
 
 func (c *cMember) PointsLogList(ctx context.Context, req *v1.TenantMemberPointsLogListReq) (res *v1.TenantMemberPointsLogListRes, err error) {
-	output, err := service.Member().PointsLogList(ctx, mapMemberPointsLogListInput(req))
+	output, err := memberservice.Member().PointsLogList(ctx, mapMemberPointsLogListInput(req))
 	if err != nil {
 		return nil, err
 	}
@@ -106,7 +107,7 @@ func (c *cMember) PointsLogList(ctx context.Context, req *v1.TenantMemberPointsL
 }
 
 func (c *cMember) LoginLogList(ctx context.Context, req *v1.TenantMemberLoginLogListReq) (res *v1.TenantMemberLoginLogListRes, err error) {
-	output, err := service.Member().LoginLogList(ctx, mapMemberLoginLogListInput(req))
+	output, err := memberservice.Member().LoginLogList(ctx, mapMemberLoginLogListInput(req))
 	if err != nil {
 		return nil, err
 	}

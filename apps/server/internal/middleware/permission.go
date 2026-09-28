@@ -20,7 +20,8 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
-	"vogo/internal/service"
+	systemservice "vogo/internal/service/system"
+	"vogo/internal/tenancy"
 )
 
 type permissionRule struct {
@@ -464,7 +465,7 @@ func Permission(r *ghttp.Request) {
 	}
 
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	allowed, err := service.Menu().HasAnyAccessCode(r.GetCtx(), userId, codes)
+	allowed, err := systemservice.Menu().HasAnyAccessCode(r.GetCtx(), userId, codes)
 	if err != nil {
 		r.SetError(gerror.NewCode(gcode.New(consts.CodeDbError, "", nil), "权限校验失败"))
 		return
@@ -523,14 +524,14 @@ func AccountGuard(r *ghttp.Request) {
 		IdentitySourceId   int64       `json:"identity_source_id"`
 		SessionVersion     int64       `json:"session_version"`
 	}
-	if err := service.Tenant().WithTenantContext(r.GetCtx(), tenantId, func(ctx context.Context, tx gdb.TX) error {
+	if err := tenancy.Service().WithTenantContext(r.GetCtx(), tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := dao.AdminUser.Ctx(ctx).TX(tx).
 			Fields("id, status, identity_source_id, valid_from, valid_until, must_change_password, COALESCE((SELECT version FROM auth_session_version WHERE tenant_id = admin_user.tenant_id AND principal_type = 'admin' AND principal_id = admin_user.id), 0) AS session_version").
 			Where(do.AdminUser{Id: userId, TenantId: tenantId}).
 			Scan(&row); err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
-		return service.ValidateAdminIdentityTx(ctx, tx, tenantId, userId, row.IdentitySourceId)
+		return systemservice.ValidateAdminIdentityTx(ctx, tx, tenantId, userId, row.IdentitySourceId)
 	}); err != nil {
 		r.SetError(gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "账号或身份源状态失效，请重新登录"))
 		return
@@ -539,19 +540,19 @@ func AccountGuard(r *ghttp.Request) {
 		r.SetError(gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "会话已过期，请重新登录"))
 		return
 	}
-	if !service.SessionVersionsMatch(row.SessionVersion, r.GetCtxVar(consts.CtxKeySessionVersion).Int64()) {
-		if cleanupErr := service.Online().CleanupSession(r.GetCtx(), tenantId, userId); cleanupErr != nil {
+	if !systemservice.SessionVersionsMatch(row.SessionVersion, r.GetCtxVar(consts.CtxKeySessionVersion).Int64()) {
+		if cleanupErr := systemservice.Online().CleanupSession(r.GetCtx(), tenantId, userId); cleanupErr != nil {
 			g.Log().Warningf(r.GetCtx(), "清理过期账号会话失败 error=%s", safelog.DiagnosticError(cleanupErr))
 		}
 		r.SetError(gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "会话已过期，请重新登录"))
 		return
 	}
-	accountStatus := service.AccountEffectiveStatusAt(time.Now(), row.Status, row.ValidFrom, row.ValidUntil)
-	if accountStatus != service.AccountEffectiveStatusActive {
-		if removeErr := service.Online().CleanupSession(r.GetCtx(), tenantId, userId); removeErr != nil {
+	accountStatus := systemservice.AccountEffectiveStatusAt(time.Now(), row.Status, row.ValidFrom, row.ValidUntil)
+	if accountStatus != systemservice.AccountEffectiveStatusActive {
+		if removeErr := systemservice.Online().CleanupSession(r.GetCtx(), tenantId, userId); removeErr != nil {
 			g.Log().Warningf(r.GetCtx(), "清理失效账号会话失败 error=%s", safelog.DiagnosticError(removeErr))
 		}
-		r.SetError(gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), service.AccountEffectiveStatusMessage(accountStatus)))
+		r.SetError(gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), systemservice.AccountEffectiveStatusMessage(accountStatus)))
 		return
 	}
 	if isForcePasswordChangeExemptRoute(r.Method, r.URL.Path) {

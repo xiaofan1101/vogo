@@ -32,7 +32,8 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/jobpayload"
-	"vogo/internal/service"
+	smsservice "vogo/internal/service/sms"
+	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
 )
@@ -184,7 +185,7 @@ func TestSMSSendCommitsIntentBeforeHTTPAndPreservesOutcomePostgres(t *testing.T)
 			if err != nil {
 				t.Fatal(err)
 			}
-			err = service.Tenant().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+			err = tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 				if _, err := dao.SmsTemplate.Ctx(ctx).TX(tx).Data(do.SmsTemplate{Id: templateID, TenantId: tenant, Code: "transaction-test", Name: "回归", Content: "测试消息", Status: 1}).Insert(); err != nil {
 					return err
 				}
@@ -217,8 +218,8 @@ func TestSMSSendCommitsIntentBeforeHTTPAndPreservesOutcomePostgres(t *testing.T)
 			t.Cleanup(func() { _ = server.Shutdown() })
 			input := model.SmsSendInput{TemplateId: templateID, RequestId: requestID, Phone: "+8613800000000", Variables: map[string]string{}}
 			if test.failure == "ambient" {
-				err := service.Tenant().WithTenantContext(ctx, tenant, func(ctx context.Context, _ gdb.TX) error {
-					_, err := service.SMS().Send(ctx, &input)
+				err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, _ gdb.TX) error {
+					_, err := smsservice.SMS().Send(ctx, &input)
 					if err == nil || !strings.Contains(err.Error(), "cannot run inside a transaction") {
 						return fmt.Errorf("ambient transaction not rejected by guard: %v", err)
 					}

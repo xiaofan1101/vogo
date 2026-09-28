@@ -11,7 +11,7 @@ import (
 	v1 "vogo/api/admin/system"
 	"vogo/internal/consts"
 	"vogo/internal/model"
-	"vogo/internal/service"
+	"vogo/internal/service/system/exporttask"
 )
 
 var ExportTask = cExportTask{}
@@ -20,13 +20,13 @@ type cExportTask struct{}
 
 func (c *cExportTask) Create(ctx context.Context, req *v1.ExportTaskCreateReq) (*v1.ExportTaskCreateRes, error) {
 	r := ghttp.RequestFromCtx(ctx)
-	id, err := service.ExportTask().Create(ctx, &model.ExportTaskCreateInput{ExportType: req.ExportType, Query: req.Query,
+	id, err := exporttask.ExportTask().Create(ctx, &model.ExportTaskCreateInput{ExportType: req.ExportType, Query: req.Query,
 		ActorUserId: r.GetCtxVar(consts.CtxKeyUserId).Int64(), ActorSessionVersion: r.GetCtxVar(consts.CtxKeySessionVersion).Int64()})
 	return &v1.ExportTaskCreateRes{Id: id}, err
 }
 
 func (c *cExportTask) List(ctx context.Context, req *v1.ExportTaskListReq) (*v1.ExportTaskListRes, error) {
-	output, err := service.ExportTask().List(ctx, &model.ExportTaskListInput{Page: req.Page, PageSize: req.PageSize,
+	output, err := exporttask.ExportTask().List(ctx, &model.ExportTaskListInput{Page: req.Page, PageSize: req.PageSize,
 		ExportType: req.ExportType, Status: req.Status})
 	if err != nil {
 		return nil, err
@@ -39,7 +39,7 @@ func (c *cExportTask) List(ctx context.Context, req *v1.ExportTaskListReq) (*v1.
 }
 
 func (c *cExportTask) Detail(ctx context.Context, req *v1.ExportTaskDetailReq) (*v1.ExportTaskDetailRes, error) {
-	item, err := service.ExportTask().Detail(ctx, req.Id)
+	item, err := exporttask.ExportTask().Detail(ctx, req.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -47,15 +47,15 @@ func (c *cExportTask) Detail(ctx context.Context, req *v1.ExportTaskDetailReq) (
 }
 
 func (c *cExportTask) Cancel(ctx context.Context, req *v1.ExportTaskCancelReq) (*v1.ExportTaskCancelRes, error) {
-	return &v1.ExportTaskCancelRes{}, service.ExportTask().Cancel(ctx, req.Id)
+	return &v1.ExportTaskCancelRes{}, exporttask.ExportTask().Cancel(ctx, req.Id)
 }
 
 func (c *cExportTask) Retry(ctx context.Context, req *v1.ExportTaskRetryReq) (*v1.ExportTaskRetryRes, error) {
-	return &v1.ExportTaskRetryRes{}, service.ExportTask().Retry(ctx, req.Id)
+	return &v1.ExportTaskRetryRes{}, exporttask.ExportTask().Retry(ctx, req.Id)
 }
 
 func (c *cExportTask) Download(ctx context.Context, req *v1.ExportTaskDownloadReq) (*v1.ExportTaskDownloadRes, error) {
-	output, err := service.ExportTask().Download(ctx, req.Id)
+	output, err := exporttask.ExportTask().Download(ctx, req.Id)
 	if err != nil {
 		return nil, err
 	}

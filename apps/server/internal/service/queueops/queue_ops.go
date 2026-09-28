@@ -21,8 +21,9 @@ import (
 	"vogo/internal/model/do"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/security/safelog"
-	coreService "vogo/internal/service"
 	jobService "vogo/internal/service/jobcenter"
+	"vogo/internal/service/system/exporttask"
+	"vogo/internal/tenancy"
 )
 
 const (
@@ -75,7 +76,7 @@ func (s *Service) queueStats(ctx context.Context, queue string) (jobmodel.QueueS
 	}
 	var stats jobmodel.QueueStats
 	tenantID := bizctx.TenantID(ctx)
-	err := coreService.Tenant().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		var query string
 		switch queue {
 		case QueueAttachment:
@@ -144,7 +145,7 @@ func (s *Service) List(ctx context.Context, input *model.QueueListInput) (*model
 func (s *Service) listCoreQueue(ctx context.Context, input *model.QueueListInput) (*model.QueueListOutput, error) {
 	tenantID := bizctx.TenantID(ctx)
 	output := &model.QueueListOutput{Items: []model.QueueItem{}}
-	err := coreService.Tenant().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		switch input.Queue {
 		case QueueAttachment:
 			query := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{TenantId: tenantID})
@@ -250,7 +251,7 @@ func (s *Service) Retry(ctx context.Context, queue string, id int64) (*model.Que
 	case QueueJobAlert:
 		return &model.QueueActionOutput{}, jobService.JobCenter().AlertEventRetry(ctx, id)
 	case QueueExport:
-		return &model.QueueActionOutput{}, coreService.ExportTask().Retry(ctx, id)
+		return &model.QueueActionOutput{}, exporttask.ExportTask().Retry(ctx, id)
 	case QueueAttachment:
 		return &model.QueueActionOutput{}, s.updateCoreStatus(ctx, queue, id, []string{"failed"}, do.SysAttachmentDeleteQueue{Status: "pending", RetryCount: 0, Error: "", ProcessedAt: nil})
 	case QueueMonitorDelivery:
@@ -267,7 +268,7 @@ func (s *Service) Cancel(ctx context.Context, queue string, id int64) error {
 	case QueueJobAlert:
 		return jobService.JobCenter().AlertEventCancel(ctx, id)
 	case QueueExport:
-		return coreService.ExportTask().Cancel(ctx, id)
+		return exporttask.ExportTask().Cancel(ctx, id)
 	case QueueAttachment:
 		return s.updateCoreStatus(ctx, queue, id, []string{"pending", "provisioning", "processing"}, do.SysAttachmentDeleteQueue{Status: "cancelled", Error: "已由管理员取消", ProcessedAt: gtime.Now()})
 	case QueueMonitorDelivery:
@@ -279,7 +280,7 @@ func (s *Service) Cancel(ctx context.Context, queue string, id int64) error {
 
 func (s *Service) updateCoreStatus(ctx context.Context, queue string, id int64, from []string, data any) error {
 	tenantID := bizctx.TenantID(ctx)
-	return coreService.Tenant().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		var result sql.Result
 		var err error
 		switch queue {

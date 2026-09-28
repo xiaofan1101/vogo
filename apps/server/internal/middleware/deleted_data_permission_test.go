@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"vogo/api/admin/system"
-	"vogo/internal/service"
+	recyclecatalog "vogo/internal/service/system/recycle/catalog"
 )
 
 func TestDeletedDataRoutePermissionCatalogMatchesResources(t *testing.T) {
@@ -22,7 +22,7 @@ func TestDeletedDataRoutePermissionCatalogMatchesResources(t *testing.T) {
 			t.Fatalf("missing permission rule for %s", test.path)
 		}
 		got = append([]string(nil), got...)
-		want := service.DeletedDataPermissionCodes(test.action)
+		want := recyclecatalog.DeletedDataPermissionCodes(test.action)
 		sort.Strings(got)
 		sort.Strings(want)
 		if !reflect.DeepEqual(got, want) {

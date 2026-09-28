@@ -16,7 +16,8 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	coreservice "vogo/internal/service"
+	systemservice "vogo/internal/service/system"
+	"vogo/internal/tenancy"
 	"vogo/utility"
 )
 
@@ -29,13 +30,13 @@ type configCenterClientCluster struct {
 
 func (s *Service) ClientConfig(ctx context.Context, identity model.ConfigCenterClientIdentity, in model.ConfigCenterClientConfigInput) (*model.ConfigCenterClientConfigOutput, error) {
 	var output *model.ConfigCenterClientConfigOutput
-	err := coreservice.Tenant().WithTenantContext(ctx, identity.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.Service().WithTenantContext(ctx, identity.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		code := in.PermissionCode
 		if code == "" {
-			code = coreservice.OpenAPIConfigRead
+			code = systemservice.OpenAPIConfigRead
 		}
-		if code != coreservice.OpenAPIConfigRead && code != coreservice.OpenAPIConfigRaw {
+		if code != systemservice.OpenAPIConfigRead && code != systemservice.OpenAPIConfigRaw {
 			return configCenterPermissionError("开放 API 能力无效")
 		}
 		identity, err = s.refreshClientPermissionTx(ctx, tx, identity, code)
@@ -66,9 +67,9 @@ func (s *Service) ClientNotifications(ctx context.Context, identity model.Config
 
 	for {
 		var changed []model.ConfigCenterClientNotification
-		err := coreservice.Tenant().WithTenantContext(ctx, identity.TenantId, func(ctx context.Context, tx gdb.TX) error {
+		err := tenancy.Service().WithTenantContext(ctx, identity.TenantId, func(ctx context.Context, tx gdb.TX) error {
 			var queryErr error
-			identity, queryErr = s.refreshClientPermissionTx(ctx, tx, identity, coreservice.OpenAPIConfigSubscribe)
+			identity, queryErr = s.refreshClientPermissionTx(ctx, tx, identity, systemservice.OpenAPIConfigSubscribe)
 			if queryErr != nil {
 				return queryErr
 			}

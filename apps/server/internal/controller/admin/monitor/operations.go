@@ -6,11 +6,11 @@ import (
 	v1 "vogo/api/admin/monitor"
 	commonController "vogo/internal/controller/admin/common"
 	"vogo/internal/model"
-	"vogo/internal/service"
+	monitorservice "vogo/internal/service/monitor"
 )
 
 func (c *cMonitor) Overview(ctx context.Context, req *v1.OverviewReq) (*v1.OverviewRes, error) {
-	output, err := service.Monitor().Overview(ctx, &model.MonitorRangeInput{Range: req.Range})
+	output, err := monitorservice.Monitor().Overview(ctx, &model.MonitorRangeInput{Range: req.Range})
 	if err != nil {
 		return nil, err
 	}
@@ -23,7 +23,7 @@ func (c *cMonitor) Overview(ctx context.Context, req *v1.OverviewReq) (*v1.Overv
 }
 
 func (c *cMonitor) RequestTrend(ctx context.Context, req *v1.RequestTrendReq) (*v1.RequestTrendRes, error) {
-	output, err := service.Monitor().RequestTrend(ctx, &model.MonitorRangeInput{Range: req.Range})
+	output, err := monitorservice.Monitor().RequestTrend(ctx, &model.MonitorRangeInput{Range: req.Range})
 	if err != nil {
 		return nil, err
 	}
@@ -36,7 +36,7 @@ func (c *cMonitor) RequestTrend(ctx context.Context, req *v1.RequestTrendReq) (*
 }
 
 func (c *cMonitor) RequestModules(ctx context.Context, req *v1.RequestModulesReq) (*v1.RequestModulesRes, error) {
-	output, err := service.Monitor().RequestModules(ctx, &model.MonitorRangeInput{Range: req.Range})
+	output, err := monitorservice.Monitor().RequestModules(ctx, &model.MonitorRangeInput{Range: req.Range})
 	if err != nil {
 		return nil, err
 	}
@@ -49,7 +49,7 @@ func (c *cMonitor) RequestModules(ctx context.Context, req *v1.RequestModulesReq
 }
 
 func (c *cMonitor) SlowRoutes(ctx context.Context, req *v1.SlowRoutesReq) (*v1.SlowRoutesRes, error) {
-	output, err := service.Monitor().SlowRoutes(ctx, &model.MonitorRangeInput{Range: req.Range})
+	output, err := monitorservice.Monitor().SlowRoutes(ctx, &model.MonitorRangeInput{Range: req.Range})
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +62,7 @@ func (c *cMonitor) SlowRoutes(ctx context.Context, req *v1.SlowRoutesReq) (*v1.S
 }
 
 func (c *cMonitor) HostTrend(ctx context.Context, req *v1.HostTrendReq) (*v1.HostTrendRes, error) {
-	output, err := service.Monitor().HostTrend(ctx, &model.MonitorRangeInput{Range: req.Range})
+	output, err := monitorservice.Monitor().HostTrend(ctx, &model.MonitorRangeInput{Range: req.Range})
 	if err != nil {
 		return nil, err
 	}
@@ -77,7 +77,7 @@ func (c *cMonitor) HostTrend(ctx context.Context, req *v1.HostTrendReq) (*v1.Hos
 }
 
 func (c *cMonitor) AlertRuleList(ctx context.Context, req *v1.AlertRuleListReq) (*v1.AlertRuleListRes, error) {
-	output, err := service.Monitor().AlertRuleList(ctx, &model.MonitorAlertRuleListInput{Page: req.Page, PageSize: req.PageSize,
+	output, err := monitorservice.Monitor().AlertRuleList(ctx, &model.MonitorAlertRuleListInput{Page: req.Page, PageSize: req.PageSize,
 		Status: req.Status, Metric: req.Metric, Name: req.Name})
 	if err != nil {
 		return nil, err
@@ -90,7 +90,7 @@ func (c *cMonitor) AlertRuleList(ctx context.Context, req *v1.AlertRuleListReq) 
 }
 
 func (c *cMonitor) AlertRuleSave(ctx context.Context, req *v1.AlertRuleSaveReq) (*v1.AlertRuleSaveRes, error) {
-	id, err := service.Monitor().AlertRuleSave(ctx, &model.MonitorAlertRuleSaveInput{Id: req.Id, Name: req.Name, Metric: req.Metric,
+	id, err := monitorservice.Monitor().AlertRuleSave(ctx, &model.MonitorAlertRuleSaveInput{Id: req.Id, Name: req.Name, Metric: req.Metric,
 		Comparator: req.Comparator, Threshold: req.Threshold, WindowMinutes: req.WindowMinutes, ConsecutiveHits: req.ConsecutiveHits,
 		CooldownSeconds: req.CooldownSeconds, Channels: req.Channels, Receivers: req.Receivers, SilencedUntil: req.SilencedUntil,
 		Status: req.Status, Sort: req.Sort, Remark: req.Remark})
@@ -101,19 +101,19 @@ func (c *cMonitor) AlertRuleSave(ctx context.Context, req *v1.AlertRuleSaveReq) 
 }
 
 func (c *cMonitor) AlertRuleDelete(ctx context.Context, req *v1.AlertRuleDeleteReq) (*v1.AlertRuleDeleteRes, error) {
-	return &v1.AlertRuleDeleteRes{}, service.Monitor().AlertRuleDelete(ctx, req.Ids)
+	return &v1.AlertRuleDeleteRes{}, monitorservice.Monitor().AlertRuleDelete(ctx, req.Ids)
 }
 
 func (c *cMonitor) AlertRuleStatus(ctx context.Context, req *v1.AlertRuleStatusReq) (*v1.AlertRuleStatusRes, error) {
-	return &v1.AlertRuleStatusRes{}, service.Monitor().AlertRuleStatus(ctx, req.Ids, req.Status)
+	return &v1.AlertRuleStatusRes{}, monitorservice.Monitor().AlertRuleStatus(ctx, req.Ids, req.Status)
 }
 
 func (c *cMonitor) AlertRuleSilence(ctx context.Context, req *v1.AlertRuleSilenceReq) (*v1.AlertRuleSilenceRes, error) {
-	return &v1.AlertRuleSilenceRes{}, service.Monitor().AlertRuleSilence(ctx, req.Id, req.Until)
+	return &v1.AlertRuleSilenceRes{}, monitorservice.Monitor().AlertRuleSilence(ctx, req.Id, req.Until)
 }
 
 func (c *cMonitor) AlertChannelTest(ctx context.Context, req *v1.AlertChannelTestReq) (*v1.AlertChannelTestRes, error) {
-	receiverMasked, err := service.Monitor().AlertChannelTest(ctx, req.Channel, req.Receiver)
+	receiverMasked, err := monitorservice.Monitor().AlertChannelTest(ctx, req.Channel, req.Receiver)
 	if err != nil {
 		return nil, err
 	}
@@ -121,7 +121,7 @@ func (c *cMonitor) AlertChannelTest(ctx context.Context, req *v1.AlertChannelTes
 }
 
 func (c *cMonitor) AlertIncidentList(ctx context.Context, req *v1.AlertIncidentListReq) (*v1.AlertIncidentListRes, error) {
-	output, err := service.Monitor().AlertIncidentList(ctx, &model.MonitorAlertIncidentListInput{Page: req.Page, PageSize: req.PageSize,
+	output, err := monitorservice.Monitor().AlertIncidentList(ctx, &model.MonitorAlertIncidentListInput{Page: req.Page, PageSize: req.PageSize,
 		Status: req.Status, Metric: req.Metric, RuleId: req.RuleId})
 	if err != nil {
 		return nil, err
@@ -134,7 +134,7 @@ func (c *cMonitor) AlertIncidentList(ctx context.Context, req *v1.AlertIncidentL
 }
 
 func (c *cMonitor) AlertIncidentDetail(ctx context.Context, req *v1.AlertIncidentDetailReq) (*v1.AlertIncidentDetailRes, error) {
-	item, err := service.Monitor().AlertIncidentDetail(ctx, req.Id)
+	item, err := monitorservice.Monitor().AlertIncidentDetail(ctx, req.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -142,11 +142,11 @@ func (c *cMonitor) AlertIncidentDetail(ctx context.Context, req *v1.AlertInciden
 }
 
 func (c *cMonitor) AlertIncidentAcknowledge(ctx context.Context, req *v1.AlertIncidentAcknowledgeReq) (*v1.AlertIncidentAcknowledgeRes, error) {
-	return &v1.AlertIncidentAcknowledgeRes{}, service.Monitor().AlertIncidentAcknowledge(ctx, req.Id)
+	return &v1.AlertIncidentAcknowledgeRes{}, monitorservice.Monitor().AlertIncidentAcknowledge(ctx, req.Id)
 }
 
 func (c *cMonitor) AlertIncidentResolve(ctx context.Context, req *v1.AlertIncidentResolveReq) (*v1.AlertIncidentResolveRes, error) {
-	return &v1.AlertIncidentResolveRes{}, service.Monitor().AlertIncidentResolve(ctx, req.Id)
+	return &v1.AlertIncidentResolveRes{}, monitorservice.Monitor().AlertIncidentResolve(ctx, req.Id)
 }
 
 func mapMonitorAlertRule(item model.MonitorAlertRuleItem) v1.MonitorAlertRuleItem {

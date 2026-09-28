@@ -5,7 +5,7 @@ import (
 
 	v1 "vogo/api/admin/platform"
 	"vogo/internal/model"
-	"vogo/internal/service"
+	systemservice "vogo/internal/service/system"
 )
 
 var PlatformAudit = cPlatformAudit{}
@@ -14,7 +14,7 @@ type cPlatformAudit struct{}
 
 // List 获取平台审计日志
 func (c *cPlatformAudit) List(ctx context.Context, req *v1.PlatformAuditListReq) (res *v1.PlatformAuditListRes, err error) {
-	output, err := service.Audit().List(ctx, &model.PlatformAuditListInput{
+	output, err := systemservice.Audit().List(ctx, &model.PlatformAuditListInput{
 		Page: req.Page, PageSize: req.PageSize, Module: req.Module, Action: req.Action,
 		TargetId: req.TargetId, TraceId: req.TraceId, BeginTime: req.BeginTime, EndTime: req.EndTime,
 	})

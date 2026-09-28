@@ -1,0 +1,84 @@
+package menuseed
+
+import (
+	"strings"
+
+	recyclecatalog "vogo/internal/service/system/recycle/catalog"
+)
+
+type TenantMenuSeedRow struct {
+	Id         int64  `json:"id"`
+	Pid        int64  `json:"pid"`
+	Level      int    `json:"level"`
+	TreePath   string `json:"tree_path"`
+	Name       string `json:"name"`
+	Title      string `json:"title"`
+	Path       string `json:"path"`
+	Component  string `json:"component"`
+	Icon       string `json:"icon"`
+	Type       int    `json:"type"`
+	AuthCode   string `json:"auth_code"`
+	Redirect   string `json:"redirect"`
+	HideInMenu bool   `json:"hide_in_menu"`
+	AffixTab   bool   `json:"affix_tab"`
+	Status     int    `json:"status"`
+	Sort       int    `json:"sort"`
+	Remark     string `json:"remark"`
+}
+
+func BuildTenantSeedMenuAllowSet(rows []TenantMenuSeedRow, packageMenuIds []int64) map[int64]bool {
+	allowed := make(map[int64]bool)
+	if len(packageMenuIds) == 0 {
+		return allowed
+	}
+
+	rowById := make(map[int64]TenantMenuSeedRow, len(rows))
+	for _, row := range rows {
+		rowById[row.Id] = row
+	}
+
+	for _, menuId := range packageMenuIds {
+		for menuId != 0 {
+			if allowed[menuId] {
+				break
+			}
+			row, ok := rowById[menuId]
+			if !ok {
+				break
+			}
+			allowed[menuId] = true
+			menuId = row.Pid
+		}
+	}
+	// The feature is available only for business resources already included in
+	// the package. Availability does not grant it to the tenant administrator.
+	for _, row := range rows {
+		if !recyclecatalog.IsDeletedDataPermission(row.AuthCode) {
+			continue
+		}
+		resource, _, _ := strings.Cut(row.AuthCode, ":deleted:")
+		for _, ordinary := range rows {
+			if ordinary.AuthCode == recyclecatalog.DeletedDataSeedCode(resource) && allowed[ordinary.Id] {
+				allowed[row.Id] = true
+				break
+			}
+		}
+	}
+	return allowed
+}
+
+func TenantMenuBusinessKey(row TenantMenuSeedRow) string {
+	// Notification consolidation moves routes without changing the business page.
+	// Stable names also distinguish a page from its same-code permission button.
+	switch row.Name {
+	case "NoticeManagement", "SmsTemplate", "SmsVariable", "SmsLog", "NotificationCenter", "NotificationTemplateCenter", "NotificationDeliveryCenter", "NotificationInbox", "NotificationChannels", "NotificationDeliveries", "NotificationTemplates":
+		return "name:" + row.Name
+	}
+	if row.AuthCode != "" {
+		return "auth:" + row.AuthCode
+	}
+	if row.Path != "" {
+		return "path:" + row.Path
+	}
+	return "name:" + row.Name
+}

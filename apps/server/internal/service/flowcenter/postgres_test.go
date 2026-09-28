@@ -23,17 +23,7 @@ import (
 	"vogo/utility"
 )
 
-func TestMain(m *testing.M) {
-	restore, e := pgtest.ConfigureGoFrameDefaultFromEnv()
-	if e != nil {
-		os.Exit(2)
-	}
-	code := m.Run()
-	if restore() != nil {
-		code = 1
-	}
-	os.Exit(code)
-}
+func TestMain(m *testing.M) { pgtest.Main(m) }
 
 type fixture struct{ actor, reviewer, second, outsider, role int64 }
 

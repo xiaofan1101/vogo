@@ -19,6 +19,7 @@ chmod +x "$fixture/bin/go"
 export PATH="$fixture/bin:$PATH"
 export VOGO_PG_INTEGRATION_RESET=1
 export VOGO_PG_INTEGRATION_DSN='postgres://test:test@localhost/vogo_deleted_test_runner'
+export VOGO_REDIS_INTEGRATION_ADDR='127.0.0.1:16379'
 bash "$REPO_ROOT/scripts/ci/test-postgres.sh"
 python3 - <<'PY'
 import os
@@ -38,4 +39,9 @@ for dsn in '' 'postgres://test:test@localhost/vogo' 'postgres://test:test@localh
   [[ ! -s "$CI_PG_CALLS" ]]
 done
 if VOGO_PG_INTEGRATION_RESET=0 bash "$REPO_ROOT/scripts/ci/test-postgres.sh" 2>/dev/null; then exit 1; fi
+for address in '' 'localhost' 'localhost:0' 'localhost:65536'; do
+  : > "$CI_PG_CALLS"
+  if VOGO_REDIS_INTEGRATION_ADDR="$address" bash "$REPO_ROOT/scripts/ci/test-postgres.sh" 2>/dev/null; then exit 1; fi
+  [[ ! -s "$CI_PG_CALLS" ]]
+done
 echo 'PostgreSQL CI runner tests passed.'

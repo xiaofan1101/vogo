@@ -1,0 +1,174 @@
+package notification
+
+import (
+	"context"
+	"regexp"
+	"sort"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/util/gconv"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/dao"
+	"vogo/internal/inputerror"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	"vogo/internal/model/entity"
+	systemservice "vogo/internal/service/system"
+	"vogo/internal/tenancy"
+	"vogo/utility"
+)
+
+var notificationVariablePattern = regexp.MustCompile(`\$\{([A-Za-z][A-Za-z0-9_]{0,63})\}`)
+var notificationTemplateCodePattern = regexp.MustCompile(`^[a-z][a-z0-9_]{0,79}$`)
+
+func notificationTemplateVariables(title, content string) ([]string, error) {
+	text := title + "\n" + content
+	seen := map[string]bool{}
+	for _, match := range notificationVariablePattern.FindAllStringSubmatch(text, -1) {
+		seen[match[1]] = true
+	}
+	if len(seen) > 30 || strings.Contains(notificationVariablePattern.ReplaceAllString(text, ""), "${") {
+		return nil, inputerror.Invalid("模板仅支持 ${变量名}，最多30个变量")
+	}
+	result := make([]string, 0, len(seen))
+	for name := range seen {
+		result = append(result, name)
+	}
+	sort.Strings(result)
+	return result, nil
+}
+
+func renderNotificationTemplate(title, content string, values map[string]string) (string, string, error) {
+	variables, err := notificationTemplateVariables(title, content)
+	if err != nil {
+		return "", "", err
+	}
+	if len(values) != len(variables) {
+		return "", "", inputerror.Invalid("请完整填写模板变量")
+	}
+	for _, name := range variables {
+		value, ok := values[name]
+		if !ok || strings.TrimSpace(value) == "" || utf8.RuneCountInString(value) > 2000 {
+			return "", "", inputerror.Invalid("模板变量缺失或过长：" + name)
+		}
+	}
+	// One pass only: values are plain text and cannot introduce executable templates.
+	render := func(s string) string {
+		return notificationVariablePattern.ReplaceAllStringFunc(s, func(match string) string { return values[match[2:len(match)-1]] })
+	}
+	title, content = render(title), render(content)
+	if utf8.RuneCountInString(title) > 128 || utf8.RuneCountInString(content) > 20000 {
+		return "", "", inputerror.Invalid("渲染后的通知标题或正文过长")
+	}
+	return title, content, nil
+}
+
+func requireMessageTemplateRead(ctx context.Context) error {
+	ok, err := systemservice.Menu().HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{"notification:template:list", "notification:send"})
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return requireNotificationPermission(ctx, "notification:template:list")
+	}
+	return nil
+}
+
+func (s *sNotificationCenter) MessageTemplates(ctx context.Context, keyword string, status, page, pageSize int) ([]model.NotificationMessageTemplate, int, error) {
+	if err := requireMessageTemplateRead(ctx); err != nil {
+		return nil, 0, err
+	}
+	if page < 1 {
+		page = 1
+	}
+	if pageSize < 1 || pageSize > 100 {
+		pageSize = 20
+	}
+	items := []model.NotificationMessageTemplate{}
+	total := 0
+	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
+		q := dao.NotificationMessageTemplate.Ctx(ctx).TX(tx).Where(do.NotificationMessageTemplate{TenantId: bizctx.TenantIDOrDefault(ctx)})
+		if keyword != "" {
+			q = q.Where("(name ILIKE ? OR code ILIKE ? OR title ILIKE ?)", "%"+keyword+"%", "%"+keyword+"%", "%"+keyword+"%")
+		}
+		if status > 0 {
+			q = q.Where("status", status)
+		}
+		var err error
+		total, err = q.Clone().Count()
+		if err != nil {
+			return err
+		}
+		var rows []entity.NotificationMessageTemplate
+		if err = q.Fields("id,code,name,title,content,channels,status,remark,updated_at").Order("updated_at DESC,id DESC").Page(page, pageSize).Scan(&rows); err != nil {
+			return err
+		}
+		for _, row := range rows {
+			variables, err := notificationTemplateVariables(row.Title, row.Content)
+			if err != nil {
+				return err
+			}
+			items = append(items, model.NotificationMessageTemplate{Id: row.Id, Code: row.Code, Name: row.Name, Title: row.Title, Content: row.Content, Channels: gconv.Strings(row.Channels.Array()), Status: row.Status, Remark: row.Remark, UpdatedAt: row.UpdatedAt.String(), Variables: variables})
+		}
+		return nil
+	})
+	return items, total, err
+}
+
+func (s *sNotificationCenter) SaveMessageTemplate(ctx context.Context, in model.NotificationMessageTemplate) error {
+	if err := requireNotificationPermission(ctx, "notification:template:manage"); err != nil {
+		return err
+	}
+	if !notificationTemplateCodePattern.MatchString(in.Code) || strings.TrimSpace(in.Name) == "" || strings.TrimSpace(in.Title) == "" || strings.TrimSpace(in.Content) == "" || utf8.RuneCountInString(in.Name) > 100 || utf8.RuneCountInString(in.Title) > 128 || utf8.RuneCountInString(in.Content) > 20000 || utf8.RuneCountInString(in.Remark) > 500 || (in.Status != 1 && in.Status != 2) {
+		return inputerror.Invalid("模板编码、名称、内容或状态无效")
+	}
+	channels, err := normalizeNotificationChannels(in.Channels)
+	if err != nil {
+		return err
+	}
+	if _, err = notificationTemplateVariables(in.Title, in.Content); err != nil {
+		return err
+	}
+	tenant := bizctx.TenantIDOrDefault(ctx)
+	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		if err := lockNotificationTenantTx(ctx, tx, tenant); err != nil {
+			return err
+		}
+		if in.Id > 0 {
+			count, err := dao.NotificationMessageTemplate.Ctx(ctx).TX(tx).Where(do.NotificationMessageTemplate{TenantId: tenant, Id: in.Id}).Count()
+			if err != nil {
+				return err
+			}
+			if count == 0 {
+				return inputerror.Invalid("模板不存在")
+			}
+		}
+		count, err := dao.NotificationMessageTemplate.Ctx(ctx).TX(tx).Where(do.NotificationMessageTemplate{TenantId: tenant, Code: in.Code}).WhereNot("id", in.Id).Count()
+		if err != nil {
+			return err
+		}
+		if count > 0 {
+			return inputerror.Invalid("模板编码已存在")
+		}
+		data := do.NotificationMessageTemplate{TenantId: tenant, Code: in.Code, Name: in.Name, Title: in.Title, Content: in.Content, Channels: gjson.New(channels), Status: in.Status, Remark: in.Remark, UpdatedBy: bizctx.UserID(ctx)}
+		if in.Id > 0 {
+			_, err = dao.NotificationMessageTemplate.Ctx(ctx).TX(tx).Where(do.NotificationMessageTemplate{TenantId: tenant, Id: in.Id}).Data(data).Update()
+		} else {
+			data.Id = utility.GenID()
+			data.CreatedBy = bizctx.UserID(ctx)
+			_, err = dao.NotificationMessageTemplate.Ctx(ctx).TX(tx).Data(data).Insert()
+		}
+		return err
+	})
+}
+
+func (s *sNotificationCenter) PreviewTemplate(ctx context.Context, title, content string, values map[string]string) (string, string, error) {
+	if err := requireMessageTemplateRead(ctx); err != nil {
+		return "", "", err
+	}
+	return renderNotificationTemplate(title, content, values)
+}

@@ -4,7 +4,7 @@ import (
 	"context"
 
 	v1 "vogo/api/admin/dashboard"
-	"vogo/internal/service"
+	dashboardservice "vogo/internal/service/dashboard"
 )
 
 var Dashboard = cDashboard{}
@@ -13,7 +13,7 @@ type cDashboard struct{}
 
 // GetStats 获取 Dashboard 统计数据
 func (c *cDashboard) GetStats(ctx context.Context, req *v1.DashboardStatsReq) (res *v1.DashboardStatsRes, err error) {
-	output, err := service.Dashboard().GetStats(ctx)
+	output, err := dashboardservice.Dashboard().GetStats(ctx)
 	if err != nil {
 		return nil, err
 	}

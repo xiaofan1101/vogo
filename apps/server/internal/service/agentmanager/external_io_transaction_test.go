@@ -85,7 +85,7 @@ func TestGatewayCertificateAdminIOFollowsIndependentDatabaseTransactions(t *test
 func TestGatewayCertificateSaveWritesOnlyNonSensitivePlatformAuditSummary(t *testing.T) {
 	source := readAgentManagerSource(t, "gateway_certificate.go")
 	save := agentManagerMethodBody(t, source, "PlatformGatewayCertificateSave")
-	for _, expected := range []string{"coreService.Audit().RecordPlatform", "gatewayCertificateAuditSummary(record)", "agentManagerLogDetail(auditErr)"} {
+	for _, expected := range []string{"systemservice.Audit().RecordPlatform", "gatewayCertificateAuditSummary(record)", "agentManagerLogDetail(auditErr)"} {
 		if !strings.Contains(save, expected) {
 			t.Fatalf("gateway certificate save must write and diagnose platform audit records, missing %s", expected)
 		}
@@ -142,7 +142,7 @@ func TestPlatformRuntimeEnvironmentMutationsWriteMetadataOnlyAudit(t *testing.T)
 	}
 
 	audit := agentManagerFunctionBody(t, source, "recordPlatformRuntimeEnvironmentAudit")
-	for _, expected := range []string{"coreService.Audit().RecordPlatform", "tenantId", "environmentId", "environmentCode", "status", "agentManagerLogDetail"} {
+	for _, expected := range []string{"systemservice.Audit().RecordPlatform", "tenantId", "environmentId", "environmentCode", "status", "agentManagerLogDetail"} {
 		if !strings.Contains(audit, expected) {
 			t.Fatalf("runtime environment platform audit is missing %s", expected)
 		}

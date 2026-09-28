@@ -22,7 +22,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/agentsecret"
-	coreService "vogo/internal/service"
+	systemservice "vogo/internal/service/system"
 	"vogo/utility"
 )
 
@@ -391,7 +391,7 @@ func (s *Service) PlatformGatewayCertificateSave(ctx context.Context, certificat
 			g.Log().Errorf(ctx, "保存 Agent Gateway 证书后启动网关失败 error=%s", agentManagerLogDetail(startErr))
 		}
 	}
-	if auditErr := coreService.Audit().RecordPlatform(
+	if auditErr := systemservice.Audit().RecordPlatform(
 		ctx, "agent_gateway_certificate", "save", record.Fingerprint, nil, gatewayCertificateAuditSummary(record),
 	); auditErr != nil {
 		g.Log().Errorf(ctx, "记录 Agent Gateway 证书平台审计失败 fingerprint=%s error=%s", safeLogValue(record.Fingerprint), agentManagerLogDetail(auditErr))

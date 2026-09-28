@@ -5,11 +5,11 @@ import (
 
 	v1 "vogo/api/admin/content"
 	"vogo/internal/model"
-	"vogo/internal/service"
+	contentservice "vogo/internal/service/content"
 )
 
 func (c *cCms) DocumentTree(ctx context.Context, req *v1.CmsDocumentTreeReq) (*v1.CmsDocumentTreeRes, error) {
-	output, err := service.Cms().DocumentTree(ctx)
+	output, err := contentservice.Cms().DocumentTree(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -17,7 +17,7 @@ func (c *cCms) DocumentTree(ctx context.Context, req *v1.CmsDocumentTreeReq) (*v
 }
 
 func (c *cCms) DocumentCategoryList(ctx context.Context, req *v1.CmsDocumentCategoryListReq) (*v1.CmsDocumentCategoryListRes, error) {
-	output, err := service.Cms().DocumentCategoryList(ctx, &model.CmsCategoryListInput{
+	output, err := contentservice.Cms().DocumentCategoryList(ctx, &model.CmsCategoryListInput{
 		Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword, Status: req.Status,
 	})
 	if err != nil {
@@ -27,24 +27,24 @@ func (c *cCms) DocumentCategoryList(ctx context.Context, req *v1.CmsDocumentCate
 }
 
 func (c *cCms) DocumentCategorySave(ctx context.Context, req *v1.CmsDocumentCategorySaveReq) (*v1.CmsDocumentCategorySaveRes, error) {
-	err := service.Cms().DocumentCategorySave(ctx, &model.CmsCategoryEditInput{
+	err := contentservice.Cms().DocumentCategorySave(ctx, &model.CmsCategoryEditInput{
 		Id: req.Id, Pid: req.Pid, Name: req.Name, Slug: req.Slug, Status: req.Status, Sort: req.Sort, Remark: req.Remark,
 	})
 	return &v1.CmsDocumentCategorySaveRes{}, err
 }
 
 func (c *cCms) DocumentCategoryDelete(ctx context.Context, req *v1.CmsDocumentCategoryDeleteReq) (*v1.CmsDocumentCategoryDeleteRes, error) {
-	err := service.Cms().DocumentCategoryDelete(ctx, req.Ids)
+	err := contentservice.Cms().DocumentCategoryDelete(ctx, req.Ids)
 	return &v1.CmsDocumentCategoryDeleteRes{}, err
 }
 
 func (c *cCms) DocumentCategoryStatus(ctx context.Context, req *v1.CmsDocumentCategoryStatusReq) (*v1.CmsDocumentCategoryStatusRes, error) {
-	err := service.Cms().DocumentCategoryStatus(ctx, req.Ids, req.Status)
+	err := contentservice.Cms().DocumentCategoryStatus(ctx, req.Ids, req.Status)
 	return &v1.CmsDocumentCategoryStatusRes{}, err
 }
 
 func (c *cCms) DocumentList(ctx context.Context, req *v1.CmsDocumentListReq) (*v1.CmsDocumentListRes, error) {
-	output, err := service.Cms().DocumentList(ctx, &model.CmsArticleListInput{
+	output, err := contentservice.Cms().DocumentList(ctx, &model.CmsArticleListInput{
 		Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword, CategoryId: req.CategoryId, Status: req.Status,
 	})
 	if err != nil {
@@ -54,7 +54,7 @@ func (c *cCms) DocumentList(ctx context.Context, req *v1.CmsDocumentListReq) (*v
 }
 
 func (c *cCms) DocumentSave(ctx context.Context, req *v1.CmsDocumentSaveReq) (*v1.CmsDocumentSaveRes, error) {
-	err := service.Cms().DocumentSave(ctx, &model.CmsArticleEditInput{
+	err := contentservice.Cms().DocumentSave(ctx, &model.CmsArticleEditInput{
 		Id: req.Id, CategoryId: req.CategoryId, Title: req.Title, Slug: req.Slug, Summary: req.Summary,
 		Content: req.Content, Status: req.Status, Sort: req.Sort, SeoTitle: req.SeoTitle,
 		SeoKeywords: req.SeoKeywords, SeoDescription: req.SeoDescription,
@@ -63,11 +63,11 @@ func (c *cCms) DocumentSave(ctx context.Context, req *v1.CmsDocumentSaveReq) (*v
 }
 
 func (c *cCms) DocumentDelete(ctx context.Context, req *v1.CmsDocumentDeleteReq) (*v1.CmsDocumentDeleteRes, error) {
-	err := service.Cms().DocumentDelete(ctx, req.Ids)
+	err := contentservice.Cms().DocumentDelete(ctx, req.Ids)
 	return &v1.CmsDocumentDeleteRes{}, err
 }
 
 func (c *cCms) DocumentStatus(ctx context.Context, req *v1.CmsDocumentStatusReq) (*v1.CmsDocumentStatusRes, error) {
-	err := service.Cms().DocumentStatus(ctx, req.Id, req.Status)
+	err := contentservice.Cms().DocumentStatus(ctx, req.Id, req.Status)
 	return &v1.CmsDocumentStatusRes{}, err
 }

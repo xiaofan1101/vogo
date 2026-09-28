@@ -24,6 +24,16 @@ except ValueError:
     valid = False
 if not valid:
     sys.exit('A PostgreSQL URL for vogo_deleted_test_<name> is required; no database was modified.')
+try:
+    address = urlparse('//' + os.environ.get('VOGO_REDIS_INTEGRATION_ADDR', ''))
+    valid_redis = (
+        address.hostname and address.port and not address.username
+        and not address.path and not address.query and not address.fragment
+    )
+except ValueError:
+    valid_redis = False
+if not valid_redis:
+    sys.exit('VOGO_REDIS_INTEGRATION_ADDR must name a dedicated Redis host:port; no database was modified.')
 PY
 
 cd "$REPO_ROOT/apps/server"

@@ -1,0 +1,1330 @@
+package member
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"io"
+	"math/big"
+	"mime/multipart"
+	"net/http"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/errors/gcode"
+	"github.com/gogf/gf/v2/errors/gerror"
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
+	"github.com/lib/pq"
+	"golang.org/x/crypto/bcrypt"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
+	"vogo/internal/fieldpolicy"
+	"vogo/internal/listfilter"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	"vogo/internal/security/safelog"
+	"vogo/internal/service/audituser"
+	membersessions "vogo/internal/service/member/sessioncache"
+	systemservice "vogo/internal/service/system"
+	tenantruntime "vogo/internal/service/tenant/runtime"
+	"vogo/internal/tenancy"
+	"vogo/internal/utility/batchids"
+	phonevalidation "vogo/internal/validation/phone"
+	"vogo/utility"
+)
+
+type sMember struct{}
+
+const (
+	memberAvatarMaxBytes          int64 = 2 * 1024 * 1024
+	memberUserIDGenerationRetries       = 5
+	memberUserIDLength                  = 10
+)
+
+const memberUserIDAlphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
+
+const portalMemberInsertSQL = `
+	INSERT INTO tenant_member
+		(id,tenant_id,user_id,username,phone,email,password,nickname,real_name,birthday,status,register_at,register_ip)
+	VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+	ON CONFLICT (tenant_id,user_id) DO NOTHING`
+
+var errGeneratedMemberUserIDConflict = errors.New("generated member user id conflict")
+
+var memberAvatarMIMEByExtension = map[string]string{
+	".jpeg": "image/jpeg",
+	".jpg":  "image/jpeg",
+	".png":  "image/png",
+	".webp": "image/webp",
+}
+
+var memberService = &sMember{}
+
+func Member() *sMember {
+	return memberService
+}
+
+func normalizeMemberIdentity(identity string) string {
+	return strings.ToLower(strings.TrimSpace(identity))
+}
+
+func isValidMemberIdentity(identity string) bool {
+	return normalizeMemberIdentity(identity) != ""
+}
+
+func validateMemberStoredValues(gender, status int) error {
+	if gender < 0 || gender > 2 {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员性别无效")
+	}
+	if status != consts.StatusEnabled && status != consts.StatusDisabled {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员状态无效")
+	}
+	return nil
+}
+
+func validateMemberLevelValues(pointsMin int64, discount float64, status int) error {
+	if pointsMin < 0 {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "等级最低积分不能小于0")
+	}
+	if discount < 0 || discount > 1 {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "等级折扣必须在0到1之间")
+	}
+	if status != consts.StatusEnabled && status != consts.StatusDisabled {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员等级状态无效")
+	}
+	return nil
+}
+
+func generateMemberUserID() (string, error) {
+	for {
+		value := make([]byte, memberUserIDLength)
+		hasLetter := false
+		hasDigit := false
+		for index := range value {
+			randomIndex, err := rand.Int(rand.Reader, big.NewInt(int64(len(memberUserIDAlphabet))))
+			if err != nil {
+				return "", err
+			}
+			value[index] = memberUserIDAlphabet[randomIndex.Int64()]
+			hasLetter = hasLetter || value[index] >= 'a' && value[index] <= 'z'
+			hasDigit = hasDigit || value[index] >= '0' && value[index] <= '9'
+		}
+		if hasLetter && hasDigit {
+			return string(value), nil
+		}
+	}
+}
+
+func insertMemberWithGeneratedUserID(generate func() (string, error), insert func(string) error) (string, error) {
+	for range memberUserIDGenerationRetries {
+		userID, err := generate()
+		if err != nil {
+			return "", err
+		}
+		if err = insert(userID); err == nil {
+			return userID, nil
+		} else if !isMemberUserIDConflict(err) {
+			return "", err
+		}
+	}
+	return "", gerror.NewCode(gcode.New(consts.CodeUserExists, "", nil), "系统生成用户ID冲突，请重试")
+}
+
+func insertMemberInNestedTransaction(ctx context.Context, tx gdb.TX, data do.TenantMember) error {
+	return tx.TransactionWithOptions(ctx, gdb.TxOptions{
+		Propagation: gdb.PropagationNested,
+	}, func(ctx context.Context, nestedTx gdb.TX) error {
+		_, err := dao.TenantMember.Ctx(ctx).TX(nestedTx).Data(data).Insert()
+		return err
+	})
+}
+
+func insertPortalMemberTx(ctx context.Context, tx gdb.TX, data do.TenantMember) error {
+	result, err := tx.ExecContext(ctx, portalMemberInsertSQL,
+		data.Id, data.TenantId, data.UserId, data.Username, data.Phone, data.Email, data.Password,
+		data.Nickname, data.RealName, data.Birthday, data.Status, data.RegisterAt, data.RegisterIp,
+	)
+	if err != nil {
+		return err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return errGeneratedMemberUserIDConflict
+	}
+	return nil
+}
+
+func parseMemberBirthday(value string) (*gtime.Time, error) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return nil, nil
+	}
+	parsed, err := time.Parse("2006-01-02", value)
+	if err != nil {
+		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "出生日期格式必须为 YYYY-MM-DD")
+	}
+	return gtime.NewFromTime(parsed), nil
+}
+
+func isMemberUserIDConflict(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, errGeneratedMemberUserIDConflict) {
+		return true
+	}
+	var pqErr *pq.Error
+	if errors.As(err, &pqErr) {
+		return string(pqErr.Code) == "23505" && pqErr.Constraint == "uk_tenant_member_user_id"
+	}
+	return strings.Contains(strings.ToLower(err.Error()), "uk_tenant_member_user_id")
+}
+
+func validateMemberAvatarUpload(file *multipart.FileHeader) error {
+	if file == nil {
+		return gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "请选择头像图片")
+	}
+	if file.Size <= 0 {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "头像图片不能为空")
+	}
+	if file.Size > memberAvatarMaxBytes {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "头像图片不能超过 2MB")
+	}
+	expectedMIME, ok := memberAvatarMIMEByExtension[strings.ToLower(filepath.Ext(file.Filename))]
+	if !ok {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "头像仅支持 JPG、PNG、WEBP 格式")
+	}
+	opened, err := file.Open()
+	if err != nil {
+		return err
+	}
+	defer opened.Close()
+	header, err := io.ReadAll(io.LimitReader(opened, 512))
+	if err != nil {
+		return err
+	}
+	detectedMIME := http.DetectContentType(header)
+	if detectedMIME != expectedMIME {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "头像文件内容与图片格式不匹配")
+	}
+	file.Header.Set("Content-Type", detectedMIME)
+	return nil
+}
+
+func nowString() string {
+	return time.Now().Format("2006-01-02 15:04:05")
+}
+
+func registerClientIpFromContext(ctx context.Context) string {
+	return bizctx.ClientIP(ctx)
+}
+
+func validateMemberAvatarAttachment(ctx context.Context, tx gdb.TX, tenantId string, attachmentId int64) error {
+	if attachmentId <= 0 {
+		return nil
+	}
+	var attachment struct {
+		Id       int64  `json:"id"`
+		Size     int64  `json:"size"`
+		Ext      string `json:"ext"`
+		MimeType string `json:"mime_type"`
+		Status   int    `json:"status"`
+	}
+	if err := dao.SysAttachment.Ctx(ctx).TX(tx).
+		Fields("id, size, ext, mime_type, status").
+		Where(do.SysAttachment{Id: attachmentId, TenantId: tenantId}).
+		Scan(&attachment); err != nil && !dbmodel.IsNoRows(err) {
+		return err
+	}
+	expectedMIME, supported := memberAvatarMIMEByExtension["."+strings.TrimPrefix(strings.ToLower(attachment.Ext), ".")]
+	actualMIME := strings.ToLower(strings.TrimSpace(strings.Split(attachment.MimeType, ";")[0]))
+	if attachment.Id == 0 || attachment.Status != consts.StatusEnabled || attachment.Size <= 0 || attachment.Size > memberAvatarMaxBytes || !supported || actualMIME != expectedMIME {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "头像附件不存在或格式无效")
+	}
+	return nil
+}
+
+func memberAvatarURL(ctx context.Context, tenantId string, attachmentId int64) string {
+	if attachmentId <= 0 {
+		return ""
+	}
+	result, err := systemservice.Attachment().SignUrlForTenant(ctx, tenantId, attachmentId)
+	if err != nil {
+		g.Log().Warningf(ctx, "生成会员头像访问地址失败: attachment_id=%d error=%s", attachmentId, safelog.DiagnosticError(err))
+		return ""
+	}
+	return result.URL
+}
+
+func (s *sMember) UploadAvatar(ctx context.Context, input *model.MemberAvatarUploadInput) (*model.MemberAvatarUploadOutput, error) {
+	var file *multipart.FileHeader
+	if input != nil {
+		file = input.File
+	}
+	if err := validateMemberAvatarUpload(file); err != nil {
+		return nil, err
+	}
+	attachmentId, err := systemservice.Attachment().Upload(ctx, &model.AttachmentUploadInput{File: file})
+	if err != nil {
+		return nil, err
+	}
+	signed, err := systemservice.Attachment().SignUrlForTenant(ctx, bizctx.TenantIDOrDefault(ctx), attachmentId)
+	if err != nil {
+		g.Log().Warningf(ctx, "生成会员头像访问地址失败: attachment_id=%d error=%s", attachmentId, safelog.DiagnosticError(err))
+		return &model.MemberAvatarUploadOutput{AttachmentId: attachmentId}, nil
+	}
+	return &model.MemberAvatarUploadOutput{AttachmentId: attachmentId, URL: signed.URL}, nil
+}
+
+// List 获取租户会员列表。
+func (s *sMember) List(ctx context.Context, req *model.MemberListInput) (*model.MemberListOutput, error) {
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	result, err := s.listSnapshot(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	attachmentIDs := make([]int64, 0, len(result.Items))
+	for _, item := range result.Items {
+		if item.AvatarAttachmentId > 0 {
+			attachmentIDs = append(attachmentIDs, item.AvatarAttachmentId)
+		}
+	}
+	signedURLs, signErr := systemservice.Attachment().SignURLsForTenant(ctx, tenantId, attachmentIDs)
+	if signErr != nil {
+		g.Log().Warningf(ctx, "批量生成会员头像访问地址失败 error=%s", safelog.DiagnosticError(signErr))
+	}
+	for index := range result.Items {
+		if signed := signedURLs[result.Items[index].AvatarAttachmentId]; signed != nil {
+			result.Items[index].AvatarUrl = signed.URL
+		}
+	}
+	return result, nil
+}
+
+func (s *sMember) listSnapshot(ctx context.Context, req *model.MemberListInput) (*model.MemberListOutput, error) {
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	var result *model.MemberListOutput
+	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		var err error
+		result, err = s.listTx(ctx, tx, tenantId, req)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *model.MemberListInput) (*model.MemberListOutput, error) {
+	dataScope, err := systemservice.Role().CurrentDataScopeTx(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+
+	ctx, policyErr := systemservice.PrepareExportReadContext(ctx, "member:tenant-member", req)
+	if policyErr != nil {
+		return nil, policyErr
+	}
+	fieldPermissions, err := systemservice.Role().CurrentFieldPermissions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	filters, err := listfilter.Prepare(ctx, tx, tenantId, "member", req.Filters, func(field string) bool { return fieldPermissions.CanView("member:tenant-member", field) })
+	if err != nil {
+		return nil, err
+	}
+	baseModel := func() *gdb.Model {
+		model := dao.TenantMember.Ctx(ctx).TX(tx).
+			As("m").
+			LeftJoin("tenant_member_level l", "l.id = m.level_id AND l.tenant_id = m.tenant_id AND l.deleted_at IS NULL").
+			LeftJoin("tenant_member_group member_group", "member_group.id = m.group_id AND member_group.tenant_id = m.tenant_id AND member_group.deleted_at IS NULL").
+			LeftJoin("admin_user creator", "creator.id = m.created_by AND creator.tenant_id = m.tenant_id AND creator.deleted_at IS NULL").
+			Where("m.tenant_id", tenantId)
+		if req.Keyword != "" {
+			keyword := "%" + strings.TrimSpace(req.Keyword) + "%"
+			clauses := []string{"m.user_id ILIKE ?", "m.username ILIKE ?", "m.nickname ILIKE ?"}
+			args := []any{keyword, keyword, keyword}
+			for _, field := range []struct{ key, column string }{{"realName", "m.real_name"}, {"phone", "m.phone"}, {"email", "m.email"}} {
+				if fieldPermissions.CanView("member:tenant-member", field.key) {
+					clauses = append(clauses, field.column+" ILIKE ?")
+					args = append(args, keyword)
+				}
+			}
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "("+strings.Join(clauses, " OR ")+")"), args...)
+		}
+		if req.Status >= 0 {
+			model = model.Where("m.status", req.Status)
+		}
+		if req.LevelId > 0 {
+			model = model.Where("m.level_id", req.LevelId)
+		}
+		if req.GroupId > 0 {
+			model = model.Where("m.group_id", req.GroupId)
+		}
+		return systemservice.ApplyDataScopeModelCondition(model, systemservice.DataScopeColumns{
+			Alias:        "creator",
+			UserIdColumn: "id",
+			DeptIdColumn: "dept_id",
+		}, dataScope)
+	}
+
+	buildModel := func() *gdb.Model { return filters.Apply(baseModel()) }
+	total, err := buildModel().Count()
+	if err != nil {
+		return nil, err
+	}
+
+	offset := (req.Page - 1) * req.PageSize
+	var items []model.MemberItem
+	if err := buildModel().
+		Fields(`m.id, m.user_id, m.username, m.phone, m.email, m.nickname, m.real_name,
+				COALESCE(m.avatar_attachment_id, 0) AS avatar_attachment_id, m.gender,
+			        COALESCE(TO_CHAR(m.birthday, 'YYYY-MM-DD'), '') AS birthday,
+			        COALESCE(m.level_id, 0) AS level_id, COALESCE(l.name, '') AS level_name,
+		        COALESCE(m.group_id, 0) AS group_id, COALESCE(member_group.name, '') AS group_name,
+		        m.points, m.balance, m.status, m.register_at, m.register_ip, m.last_login_at, m.remark,
+		        m.created_by, m.updated_by, m.created_at, m.updated_at`).
+		Order("m.created_at DESC, m.id DESC").
+		Limit(offset, req.PageSize).
+		Scan(&items); err != nil {
+		return nil, err
+	}
+	if items == nil {
+		items = []model.MemberItem{}
+	}
+	for index := range items {
+		if !fieldPermissions.CanView("member:tenant-member", "phone") {
+			items[index].Phone = ""
+		}
+		if !fieldPermissions.CanView("member:tenant-member", "email") {
+			items[index].Email = ""
+		}
+		if !fieldPermissions.CanView("member:tenant-member", "realName") {
+			items[index].RealName = ""
+		}
+		if !fieldPermissions.CanView("member:tenant-member", "birthday") {
+			items[index].Birthday = ""
+		}
+		if !fieldPermissions.CanView("member:tenant-member", "balance") {
+			items[index].Balance = 0
+		}
+		if !fieldPermissions.CanView("member:tenant-member", "points") {
+			items[index].Points = 0
+		}
+		if !fieldPermissions.CanView("member:tenant-member", "remark") {
+			items[index].Remark = ""
+		}
+	}
+	if err := audituser.FillTx(ctx, tx, tenantId, items, func(item *model.MemberItem) *model.AuditInfo {
+		return &item.AuditInfo
+	}); err != nil {
+		return nil, err
+	}
+	searchable := []string{}
+	for _, field := range []string{"phone", "email", "realName", "birthday", "balance", "points", "remark"} {
+		if fieldPermissions.CanView("member:tenant-member", field) {
+			searchable = append(searchable, field)
+		}
+	}
+	return &model.MemberListOutput{Items: items, Total: total, SearchableFields: searchable}, nil
+}
+
+func (s *sMember) ExportCSV(ctx context.Context, input model.MemberCSVExportInput) (*systemservice.CSVDownload, int64, error) {
+	return systemservice.PrepareFieldCSVDownload(ctx, "member:tenant-member", func(writer *systemservice.CsvDownloadWriter) error {
+		if err := writer.Write([]string{
+			"user_id", "username", "password", "phone", "email", "nickname", "real_name", "birthday", "gender", "level_id",
+			"level_name", "points", "status", "register_at", "register_ip", "remark", "created_at",
+		}); err != nil {
+			return err
+		}
+		for page := 1; ; page++ {
+			result, err := s.ExportCSVPage(ctx, input, page)
+			if err != nil {
+				return err
+			}
+			for _, item := range result.Items {
+				if err := writer.Write([]string{
+					item.UserId, item.Username, "", item.Phone, item.Email, item.Nickname, item.RealName,
+					item.Birthday, strconv.Itoa(item.Gender),
+					strconv.FormatInt(item.LevelId, 10), item.LevelName, strconv.FormatInt(item.Points, 10),
+					strconv.Itoa(item.Status), item.RegisterAt, item.RegisterIp, item.Remark, item.CreatedAt,
+				}); err != nil {
+					return err
+				}
+			}
+			if err := writer.Flush(); err != nil {
+				return err
+			}
+			if page*100 >= result.Total {
+				return systemservice.ValidateAdminCSVExportActor(
+					ctx,
+					bizctx.TenantIDOrDefault(ctx),
+					input.ActorUserId,
+					input.ActorSessionVersion,
+				)
+			}
+		}
+	})
+}
+
+func (s *sMember) ExportCSVPage(ctx context.Context, input model.MemberCSVExportInput, page int) (*model.MemberListOutput, error) {
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	var result *model.MemberListOutput
+	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := systemservice.ValidateAdminCSVExportActorTx(ctx, tx, tenantId, input.ActorUserId, input.ActorSessionVersion); err != nil {
+			return err
+		}
+		var err error
+		result, err = s.listTx(ctx, tx, tenantId, &model.MemberListInput{
+			Filters: input.Filters,
+			Page:    page, PageSize: 100, Keyword: input.Keyword, Status: input.Status, LevelId: input.LevelId, GroupId: input.GroupId,
+		})
+		if err != nil {
+			return err
+		}
+		return systemservice.ValidateAdminCSVExportActorTx(ctx, tx, tenantId, input.ActorUserId, input.ActorSessionVersion)
+	})
+	return result, err
+}
+
+func (s *sMember) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImportResult, error) {
+	records, err := systemservice.DecodeCSVImport(reader, []string{"username", "password"}, 2000)
+	if err != nil {
+		return model.CSVImportResult{}, systemservice.CsvImportClientError(err)
+	}
+	result := model.CSVImportResult{Errors: []string{}}
+	seenUsernames := make(map[string]struct{}, len(records))
+	for index, record := range records {
+		line := index + 2
+		username := strings.TrimSpace(record["username"])
+		password := record["password"]
+		if username == "" || password == "" {
+			systemservice.AppendCSVImportFailure(&result, line, fmt.Errorf("username 和 password 不能为空"))
+			continue
+		}
+		normalizedUsername := normalizeMemberIdentity(username)
+		if _, exists := seenUsernames[normalizedUsername]; exists {
+			systemservice.AppendCSVImportFailure(&result, line, fmt.Errorf("username 在文件中重复"))
+			continue
+		}
+		seenUsernames[normalizedUsername] = struct{}{}
+		gender, genderErr := systemservice.ParseCSVInt(record["gender"], 0)
+		if genderErr == nil && (gender < 0 || gender > 2) {
+			genderErr = fmt.Errorf("gender 只能是 0、1 或 2")
+		}
+		levelId, levelErr := systemservice.ParseCSVInt64(record["level_id"], 0)
+		status, statusErr := systemservice.ParseCSVStatus(record["status"], consts.StatusEnabled)
+		if genderErr != nil || levelErr != nil || statusErr != nil {
+			systemservice.AppendCSVImportFailure(&result, line, systemservice.FirstCSVImportError(genderErr, levelErr, statusErr))
+			continue
+		}
+
+		err = s.Edit(ctx, &model.MemberEditInput{
+			Username: username, Password: password, Phone: record["phone"], Email: record["email"],
+			Nickname: record["nickname"], RealName: record["real_name"], Birthday: record["birthday"],
+			Gender: gender, LevelId: levelId,
+			Status: status, Remark: record["remark"],
+		})
+		if err != nil {
+			systemservice.AppendCSVImportFailure(&result, line, systemservice.SafeCSVWriteError(err))
+			continue
+		}
+		result.Imported++
+	}
+	return result, nil
+}
+
+// Edit 创建或更新租户会员。
+func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
+	fieldPermissions, err := systemservice.Role().CurrentFieldPermissions(ctx)
+	if err != nil {
+		return err
+	}
+	if req.Id == 0 {
+		for _, check := range []struct {
+			field   string
+			changed bool
+		}{
+			{field: "phone", changed: strings.TrimSpace(req.Phone) != ""},
+			{field: "email", changed: strings.TrimSpace(req.Email) != ""},
+			{field: "realName", changed: strings.TrimSpace(req.RealName) != ""},
+			{field: "birthday", changed: strings.TrimSpace(req.Birthday) != ""},
+			{field: "remark", changed: strings.TrimSpace(req.Remark) != ""},
+		} {
+			if err := systemservice.EnsureFieldWritable(fieldPermissions, "member:tenant-member", check.field, check.changed); err != nil {
+				return err
+			}
+		}
+	}
+	if !isValidMemberIdentity(req.Username) {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员账号不能为空")
+	}
+	if err := validateMemberStoredValues(req.Gender, req.Status); err != nil {
+		return err
+	}
+	if err := phonevalidation.ValidateOptionalPhone(req.Phone); err != nil {
+		return err
+	}
+	birthday, err := parseMemberBirthday(req.Birthday)
+	if err != nil {
+		return err
+	}
+
+	var (
+		tenantId = bizctx.TenantIDOrDefault(ctx)
+		userId   = bizctx.UserID(ctx)
+		username = normalizeMemberIdentity(req.Username)
+		email    = normalizeMemberIdentity(req.Email)
+		phone    = strings.TrimSpace(req.Phone)
+	)
+	if req.Id == 0 && req.Password == "" {
+		return gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "创建会员时密码不能为空")
+	}
+	passwordHash := ""
+	if req.Password != "" {
+		if err := systemservice.Auth().ValidatePassword(ctx, req.Password); err != nil {
+			return err
+		}
+		hash, err := systemservice.Auth().HashPassword(req.Password)
+		if err != nil {
+			return err
+		}
+		passwordHash = hash
+	}
+
+	invalidateSessions := false
+	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := systemservice.ValidateFieldServiceInput(ctx, "member:tenant-member", req); err != nil {
+			return err
+		}
+
+		if err := validateMemberAvatarAttachment(ctx, tx, tenantId, req.AvatarAttachmentId); err != nil {
+			return err
+		}
+		if req.Id > 0 {
+			if err := systemservice.CheckCreatorDataScopeAccessTx(ctx, tx, "tenant_member", "m", req.Id); err != nil {
+				return err
+			}
+			var current struct {
+				LevelId  int64  `json:"level_id"`
+				Status   int    `json:"status"`
+				Username string `json:"username"`
+				Phone    string `json:"phone"`
+				Email    string `json:"email"`
+				RealName string `json:"real_name"`
+				Birthday string `json:"birthday"`
+				Remark   string `json:"remark"`
+			}
+			if err := dao.TenantMember.Ctx(ctx).TX(tx).
+				Fields("COALESCE(level_id, 0) AS level_id, status, username, phone, email, real_name, COALESCE(TO_CHAR(birthday, 'YYYY-MM-DD'), '') AS birthday, remark").
+				Where(do.TenantMember{Id: req.Id, TenantId: tenantId}).
+				Scan(&current); err != nil {
+				if dbmodel.IsNoRows(err) {
+					return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "会员不存在")
+				}
+				return err
+			}
+			for _, check := range []struct {
+				field   string
+				changed bool
+			}{
+				{field: "phone", changed: current.Phone != phone},
+				{field: "email", changed: current.Email != email},
+				{field: "realName", changed: current.RealName != strings.TrimSpace(req.RealName)},
+				{field: "birthday", changed: current.Birthday != strings.TrimSpace(req.Birthday)},
+				{field: "remark", changed: current.Remark != req.Remark},
+			} {
+				if err := systemservice.EnsureFieldWritable(fieldPermissions, "member:tenant-member", check.field, check.changed); err != nil {
+					return err
+				}
+			}
+			if err := validateMemberLevel(ctx, tx, tenantId, req.LevelId, current.LevelId); err != nil {
+				return err
+			}
+			if err := validateMemberGroup(ctx, tx, tenantId, req.GroupId); err != nil {
+				return err
+			}
+			data := do.TenantMember{
+				Username:           username,
+				Phone:              phone,
+				Email:              email,
+				Nickname:           req.Nickname,
+				RealName:           strings.TrimSpace(req.RealName),
+				AvatarAttachmentId: nilMemberAvatarAttachmentId(req.AvatarAttachmentId),
+				Gender:             req.Gender,
+				LevelId:            nilMemberLevelId(req.LevelId),
+				GroupId:            nilMemberGroupId(req.GroupId),
+				Status:             req.Status,
+				Remark:             req.Remark,
+				UpdatedBy:          userId,
+			}
+			if req.Password != "" {
+				data.Password = passwordHash
+			}
+			if _, err := dao.TenantMember.Ctx(ctx).TX(tx).
+				Where(do.TenantMember{Id: req.Id, TenantId: tenantId}).
+				Data(data).
+				Update(); err != nil {
+				return err
+			}
+			if _, err := dao.TenantMember.Ctx(ctx).TX(tx).
+				Where(do.TenantMember{Id: req.Id, TenantId: tenantId}).
+				Data(struct {
+					Birthday any `orm:"birthday"`
+				}{Birthday: birthday}).
+				Update(); err != nil {
+				return err
+			}
+			invalidateSessions = req.Password != "" || req.Status != current.Status || username != current.Username
+			if invalidateSessions {
+				return systemservice.BumpMemberSessionVersionTx(ctx, tx, tenantId, req.Id)
+			}
+			return nil
+		}
+
+		if err := validateMemberLevel(ctx, tx, tenantId, req.LevelId, 0); err != nil {
+			return err
+		}
+		if err := validateMemberGroup(ctx, tx, tenantId, req.GroupId); err != nil {
+			return err
+		}
+		memberId := utility.GenID()
+		_, err := insertMemberWithGeneratedUserID(generateMemberUserID, func(memberUserID string) error {
+			return insertMemberInNestedTransaction(ctx, tx, do.TenantMember{
+				Id:                 memberId,
+				TenantId:           tenantId,
+				UserId:             memberUserID,
+				Username:           username,
+				Phone:              phone,
+				Email:              email,
+				Password:           passwordHash,
+				Nickname:           req.Nickname,
+				RealName:           strings.TrimSpace(req.RealName),
+				AvatarAttachmentId: nilMemberAvatarAttachmentId(req.AvatarAttachmentId),
+				Gender:             req.Gender,
+				Birthday:           birthday,
+				LevelId:            nilMemberLevelId(req.LevelId),
+				GroupId:            nilMemberGroupId(req.GroupId),
+				Status:             req.Status,
+				Remark:             req.Remark,
+				RegisterAt:         gtime.Now(),
+				RegisterIp:         registerClientIpFromContext(ctx),
+				CreatedBy:          userId,
+			})
+		})
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	if invalidateSessions {
+		membersessions.Cleanup(ctx, tenantId, req.Id)
+	}
+	return nil
+}
+
+func validateMemberLevel(ctx context.Context, tx gdb.TX, tenantId string, levelId, currentLevelId int64) error {
+	if levelId <= 0 {
+		return nil
+	}
+	levelModel := dao.TenantMemberLevel.Ctx(ctx).TX(tx).
+		Where(do.TenantMemberLevel{Id: levelId, TenantId: tenantId})
+	if levelId != currentLevelId {
+		levelModel = levelModel.Where(do.TenantMemberLevel{Status: consts.StatusEnabled})
+	}
+	var level struct {
+		Id int64 `json:"id"`
+	}
+	if err := levelModel.Fields("id").LockUpdate().Scan(&level); err != nil && !dbmodel.IsNoRows(err) {
+		return err
+	}
+	if level.Id == 0 {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员等级不存在或已停用")
+	}
+	return nil
+}
+
+func nilMemberLevelId(levelId int64) interface{} {
+	if levelId <= 0 {
+		return gdb.Raw("NULL")
+	}
+	return levelId
+}
+
+func validateMemberGroup(ctx context.Context, tx gdb.TX, tenantId string, groupId int64) error {
+	if groupId <= 0 {
+		return nil
+	}
+	var group struct {
+		Id int64 `json:"id"`
+	}
+	if err := dao.TenantMemberGroup.Ctx(ctx).TX(tx).Fields("id").
+		Where(do.TenantMemberGroup{Id: groupId, TenantId: tenantId, Status: consts.StatusEnabled}).
+		LockUpdate().Scan(&group); err != nil && !dbmodel.IsNoRows(err) {
+		return err
+	}
+	if group.Id == 0 {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员分组不存在或已停用")
+	}
+	return nil
+}
+
+func nilMemberGroupId(groupId int64) interface{} {
+	if groupId <= 0 {
+		return gdb.Raw("NULL")
+	}
+	return groupId
+}
+
+func nilMemberAvatarAttachmentId(attachmentId int64) interface{} {
+	if attachmentId <= 0 {
+		return gdb.Raw("NULL")
+	}
+	return attachmentId
+}
+
+func (s *sMember) Delete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	userId := bizctx.UserID(ctx)
+	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := memberAuthLockTx(ctx, tx, tenantId); err != nil {
+			return err
+		}
+		for _, id := range ids {
+			if err := systemservice.CheckCreatorDataScopeAccessTx(ctx, tx, "tenant_member", "m", id); err != nil {
+				return err
+			}
+			if err := memberDeleteCredentialsTx(ctx, tx, tenantId, id); err != nil {
+				return err
+			}
+			if err := systemservice.BumpMemberSessionVersionTx(ctx, tx, tenantId, id); err != nil {
+				return err
+			}
+			if _, err := dao.TenantMember.Ctx(ctx).TX(tx).
+				Where(do.TenantMember{Id: id, TenantId: tenantId}).
+				Data(do.TenantMember{DeletedBy: userId}).
+				Update(); err != nil {
+				return err
+			}
+			if _, err := dao.TenantMember.Ctx(ctx).TX(tx).
+				Where(do.TenantMember{Id: id, TenantId: tenantId}).
+				Delete(); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		membersessions.Cleanup(ctx, tenantId, id)
+	}
+	return nil
+}
+
+func (s *sMember) SetStatus(ctx context.Context, ids []int64, status int) error {
+	if status != consts.StatusEnabled && status != consts.StatusDisabled {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员状态无效")
+	}
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		for _, id := range ids {
+			if err := systemservice.CheckCreatorDataScopeAccessTx(ctx, tx, "tenant_member", "m", id); err != nil {
+				return err
+			}
+			result, updateErr := dao.TenantMember.Ctx(ctx).TX(tx).
+				Where(do.TenantMember{Id: id, TenantId: tenantId}).
+				Data(do.TenantMember{Status: status, UpdatedBy: bizctx.UserID(ctx)}).
+				Update()
+			if updateErr != nil {
+				return updateErr
+			}
+			if affected, _ := result.RowsAffected(); affected != 1 {
+				return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员不存在")
+			}
+			if err := systemservice.BumpMemberSessionVersionTx(ctx, tx, tenantId, id); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		membersessions.Cleanup(ctx, tenantId, id)
+	}
+	return nil
+}
+
+func (s *sMember) ResetPassword(ctx context.Context, id int64, password string) error {
+	if err := systemservice.Auth().ValidatePassword(ctx, password); err != nil {
+		return err
+	}
+	hash, err := systemservice.Auth().HashPassword(password)
+	if err != nil {
+		return err
+	}
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := systemservice.CheckCreatorDataScopeAccessTx(ctx, tx, "tenant_member", "m", id); err != nil {
+			return err
+		}
+		_, err := dao.TenantMember.Ctx(ctx).TX(tx).
+			Where(do.TenantMember{Id: id, TenantId: tenantId}).
+			Data(do.TenantMember{Password: hash, LocalLoginEnabled: true, UpdatedBy: bizctx.UserID(ctx)}).
+			Update()
+		if err != nil {
+			return err
+		}
+		return systemservice.BumpMemberSessionVersionTx(ctx, tx, tenantId, id)
+	})
+	if err != nil {
+		return err
+	}
+	membersessions.Cleanup(ctx, tenantId, id)
+	return nil
+}
+
+func (s *sMember) LevelList(ctx context.Context, req *model.MemberLevelListInput) (*model.MemberLevelListOutput, error) {
+	createdRange, err := listfilter.ParseListCreatedRange(req.CreatedFrom, req.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	filters, err := listfilter.Prepare(ctx, nil, bizctx.TenantIDOrDefault(ctx), "memberLevel", req.Filters, nil)
+	if err != nil {
+		return nil, err
+	}
+	baseModel := func() *gdb.Model {
+		model := dao.TenantMemberLevel.Ctx(ctx).Where(do.TenantMemberLevel{TenantId: tenantId})
+		if req.Keyword != "" {
+			keyword := "%" + strings.TrimSpace(req.Keyword) + "%"
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "(name ILIKE ? OR code ILIKE ?)"), keyword, keyword)
+		}
+		if req.Status >= 0 {
+			model = model.Where("status", req.Status)
+		}
+		model = createdRange.Apply(model, "created_at")
+		return model
+	}
+	buildModel := func() *gdb.Model { return filters.Apply(baseModel()) }
+	total, err := buildModel().Count()
+	if err != nil {
+		return nil, err
+	}
+	offset := (req.Page - 1) * req.PageSize
+	var items []model.MemberLevelItem
+	if err := buildModel().
+		Fields("id, name, code, points_min, discount, status, sort, remark, created_by, updated_by, created_at, updated_at").
+		Order("sort ASC, id ASC").
+		Limit(offset, req.PageSize).
+		Scan(&items); err != nil {
+		return nil, err
+	}
+	if items == nil {
+		items = []model.MemberLevelItem{}
+	}
+	if err := audituser.Fill(ctx, tenantId, items, func(item *model.MemberLevelItem) *model.AuditInfo {
+		return &item.AuditInfo
+	}); err != nil {
+		return nil, err
+	}
+	return &model.MemberLevelListOutput{Items: items, Total: total}, nil
+}
+
+func (s *sMember) LevelEdit(ctx context.Context, req *model.MemberLevelEditInput) error {
+	if err := validateMemberLevelValues(req.PointsMin, req.Discount, req.Status); err != nil {
+		return err
+	}
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	userId := bizctx.UserID(ctx)
+	code := normalizeMemberIdentity(req.Code)
+	if req.Id > 0 {
+		_, err := dao.TenantMemberLevel.Ctx(ctx).
+			Where(do.TenantMemberLevel{Id: req.Id, TenantId: tenantId}).
+			Data(do.TenantMemberLevel{
+				Name:      req.Name,
+				Code:      code,
+				PointsMin: req.PointsMin,
+				Discount:  req.Discount,
+				Status:    req.Status,
+				Sort:      req.Sort,
+				Remark:    req.Remark,
+				UpdatedBy: userId,
+			}).
+			Update()
+		return err
+	}
+	_, err := dao.TenantMemberLevel.Ctx(ctx).Data(do.TenantMemberLevel{
+		Id:        utility.GenID(),
+		TenantId:  tenantId,
+		Name:      req.Name,
+		Code:      code,
+		PointsMin: req.PointsMin,
+		Discount:  req.Discount,
+		Status:    req.Status,
+		Sort:      req.Sort,
+		Remark:    req.Remark,
+		CreatedBy: userId,
+	}).Insert()
+	return err
+}
+
+func (s *sMember) LevelDelete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	userId := bizctx.UserID(ctx)
+	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		for _, id := range batchids.UniqueInt64s(ids) {
+			var level struct {
+				Id int64 `json:"id"`
+			}
+			if err := dao.TenantMemberLevel.Ctx(ctx).TX(tx).Fields("id").
+				Where(do.TenantMemberLevel{Id: id, TenantId: tenantId}).LockUpdate().Scan(&level); err != nil && !dbmodel.IsNoRows(err) {
+				return err
+			}
+			if level.Id == 0 {
+				continue
+			}
+			members, err := dao.TenantMember.Ctx(ctx).TX(tx).
+				Where(do.TenantMember{TenantId: tenantId, LevelId: id}).Count()
+			if err != nil {
+				return err
+			}
+			if members > 0 {
+				return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员等级仍有会员占用，不能删除")
+			}
+			if _, err = dao.TenantMemberLevel.Ctx(ctx).TX(tx).
+				Where(do.TenantMemberLevel{Id: id, TenantId: tenantId}).
+				Data(do.TenantMemberLevel{DeletedBy: userId}).Update(); err != nil {
+				return err
+			}
+			if _, err = dao.TenantMemberLevel.Ctx(ctx).TX(tx).
+				Where(do.TenantMemberLevel{Id: id, TenantId: tenantId}).Delete(); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (s *sMember) LevelStatus(ctx context.Context, ids []int64, status int) error {
+	if status != consts.StatusEnabled && status != consts.StatusDisabled {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员等级状态无效")
+	}
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	result, err := dao.TenantMemberLevel.Ctx(ctx).
+		Where(do.TenantMemberLevel{TenantId: tenantId}).WhereIn("id", ids).
+		Data(do.TenantMemberLevel{Status: status, UpdatedBy: bizctx.UserID(ctx)}).Update()
+	if err != nil {
+		return err
+	}
+	if affected, _ := result.RowsAffected(); affected != int64(len(ids)) {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "部分会员等级不存在")
+	}
+	return nil
+}
+
+func memberAdjustPointsUpdateSQL() string {
+	return `UPDATE tenant_member
+	   SET points = points + $1, updated_by = $2, updated_at = $3
+	 WHERE id = $4
+	   AND tenant_id = $5
+	   AND deleted_at IS NULL
+	   AND points + $1 >= 0`
+}
+
+func (s *sMember) PointsLogList(ctx context.Context, req *model.MemberPointsLogListInput) (*model.MemberPointsLogListOutput, error) {
+	createdRange, err := listfilter.ParseListCreatedRange(req.CreatedFrom, req.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	filters, err := listfilter.Prepare(ctx, nil, bizctx.TenantIDOrDefault(ctx), "memberPointsLog", req.Filters, nil)
+	if err != nil {
+		return nil, err
+	}
+	baseModel := func() *gdb.Model {
+		model := dao.TenantMemberPointsLog.Ctx(ctx).
+			As("l").
+			LeftJoin("tenant_member m", "m.id = l.member_id AND m.tenant_id = l.tenant_id").
+			Where("l.tenant_id", tenantId)
+		if req.MemberId > 0 {
+			model = model.Where("l.member_id", req.MemberId)
+		}
+		model = createdRange.Apply(model, "l.created_at")
+		if req.Username != "" {
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "m.username ILIKE ?"), "%"+strings.TrimSpace(req.Username)+"%")
+		}
+		if req.ChangeType != "" {
+			model = model.Where("l.change_type", strings.TrimSpace(req.ChangeType))
+		}
+		if req.Reason != "" {
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "l.reason ILIKE ?"), "%"+strings.TrimSpace(req.Reason)+"%")
+		}
+		return model
+	}
+	buildModel := func() *gdb.Model { return filters.Apply(baseModel()) }
+	total, err := buildModel().Count()
+	if err != nil {
+		return nil, err
+	}
+	offset := (req.Page - 1) * req.PageSize
+	var items []model.MemberPointsLogItem
+	if err := buildModel().
+		Fields("l.id, l.member_id, COALESCE(m.username, '') AS username, l.change_type, l.points, l.balance, l.reason, l.created_at").
+		Order("l.created_at DESC, l.id DESC").
+		Limit(offset, req.PageSize).
+		Scan(&items); err != nil {
+		return nil, err
+	}
+	if items == nil {
+		items = []model.MemberPointsLogItem{}
+	}
+	return &model.MemberPointsLogListOutput{Items: items, Total: total}, nil
+}
+
+func (s *sMember) LoginLogList(ctx context.Context, req *model.MemberLoginLogListInput) (*model.MemberLoginLogListOutput, error) {
+	createdRange, err := listfilter.ParseListCreatedRange(req.CreatedFrom, req.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	filters, err := listfilter.Prepare(ctx, nil, bizctx.TenantIDOrDefault(ctx), "memberLoginLog", req.Filters, nil)
+	if err != nil {
+		return nil, err
+	}
+	baseModel := func() *gdb.Model {
+		model := dao.TenantMemberLoginLog.Ctx(ctx).Where(do.TenantMemberLoginLog{TenantId: tenantId})
+		if req.Keyword != "" {
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "username ILIKE ?"), "%"+strings.TrimSpace(req.Keyword)+"%")
+		}
+		if req.Success != "" {
+			model = model.Where("success", req.Success == "true" || req.Success == "1")
+		}
+		model = createdRange.Apply(model, "created_at")
+		if req.Ip != "" {
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "ip ILIKE ?"), "%"+strings.TrimSpace(req.Ip)+"%")
+		}
+		return model
+	}
+	buildModel := func() *gdb.Model { return filters.Apply(baseModel()) }
+	total, err := buildModel().Count()
+	if err != nil {
+		return nil, err
+	}
+	offset := (req.Page - 1) * req.PageSize
+	var items []model.MemberLoginLogItem
+	if err := buildModel().
+		Fields("id, COALESCE(member_id, 0) AS member_id, username, ip, user_agent, success, message, created_at").
+		Order("created_at DESC, id DESC").
+		Limit(offset, req.PageSize).
+		Scan(&items); err != nil {
+		return nil, err
+	}
+	if items == nil {
+		items = []model.MemberLoginLogItem{}
+	}
+	return &model.MemberLoginLogListOutput{Items: items, Total: total}, nil
+}
+
+func (s *sMember) PortalRegister(ctx context.Context, input *model.MemberPortalRegisterInput) error {
+	site, err := tenantruntime.Service().PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
+	if err != nil {
+		return err
+	}
+	username := normalizeMemberIdentity(input.Username)
+	if !isValidMemberIdentity(username) {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "账号不能为空")
+	}
+	if err := systemservice.Auth().ValidatePassword(ctx, input.Password); err != nil {
+		return err
+	}
+	hash, err := systemservice.Auth().HashPassword(input.Password)
+	if err != nil {
+		return err
+	}
+	birthday, err := parseMemberBirthday(input.Birthday)
+	if err != nil {
+		return err
+	}
+	return tenancy.Service().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
+		memberId := utility.GenID()
+		_, err := insertMemberWithGeneratedUserID(generateMemberUserID, func(memberUserID string) error {
+			return insertPortalMemberTx(ctx, tx, do.TenantMember{
+				Id:         memberId,
+				TenantId:   site.TenantId,
+				UserId:     memberUserID,
+				Username:   username,
+				Phone:      strings.TrimSpace(input.Phone),
+				Email:      normalizeMemberIdentity(input.Email),
+				Password:   hash,
+				Nickname:   input.Nickname,
+				RealName:   strings.TrimSpace(input.RealName),
+				Birthday:   birthday,
+				Status:     consts.StatusEnabled,
+				RegisterAt: gtime.Now(),
+				RegisterIp: registerClientIpFromContext(ctx),
+			})
+		})
+		return err
+	})
+}
+
+func (s *sMember) PortalLogin(ctx context.Context, input *model.MemberPortalLoginInput) (res *model.MemberPortalLoginOutput, err error) {
+	site, err := tenantruntime.Service().PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
+	if err != nil {
+		return nil, err
+	}
+	username := normalizeMemberIdentity(input.Username)
+	var member struct {
+		Id                int64  `json:"id"`
+		UserId            string `json:"user_id"`
+		Username          string `json:"username"`
+		Password          string `json:"password"`
+		LocalLoginEnabled bool   `json:"local_login_enabled"`
+		Nickname          string `json:"nickname"`
+		Status            int    `json:"status"`
+	}
+	defer func() {
+		success := err == nil
+		message := portalLoginAuditMessage(err)
+		if logErr := s.recordPortalLogin(ctx, site.TenantId, member.Id, username, success, message); logErr != nil {
+			g.Log().Warningf(ctx, "写入会员登录日志失败: %s", safelog.DiagnosticError(logErr))
+		}
+	}()
+	var sessionVersion int64
+	err = tenancy.Service().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := dao.TenantMember.Ctx(ctx).TX(tx).
+			Fields("id, user_id, username, password, nickname, status, local_login_enabled").
+			Where(do.TenantMember{TenantId: site.TenantId, Username: username}).
+			LockUpdate().
+			Scan(&member); err != nil && !dbmodel.IsNoRows(err) {
+			return err
+		}
+		if member.Id == 0 || !member.LocalLoginEnabled || bcrypt.CompareHashAndPassword([]byte(member.Password), []byte(input.Password)) != nil {
+			return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "账号或密码错误")
+		}
+		if member.Status != consts.StatusEnabled {
+			return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "会员已禁用")
+		}
+		sessionVersion, err = systemservice.EnsureMemberSessionVersionTx(ctx, tx, site.TenantId, member.Id)
+		if err != nil {
+			return err
+		}
+		_, err := dao.TenantMember.Ctx(ctx).TX(tx).
+			Where(do.TenantMember{Id: member.Id, TenantId: site.TenantId}).
+			Data(do.TenantMember{LastLoginAt: gtime.Now()}).
+			Update()
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	sessionId := fmt.Sprintf("%d", utility.GenID())
+	token, err := utility.GenerateMemberAccessTokenWithSessionVersion(ctx, member.Id, site.TenantId, member.Username, sessionId, sessionVersion)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.savePortalMemberSession(ctx, site.TenantId, member.Id, sessionId, utility.MemberAccessTokenMaxAgeSeconds(ctx)); err != nil {
+		g.Log().Errorf(ctx, "保存会员会话失败: %s", safelog.DiagnosticError(err))
+		return nil, gerror.NewCode(gcode.CodeServerBusy, "会员登录暂不可用")
+	}
+	return &model.MemberPortalLoginOutput{
+		AccessToken: token,
+		TenantId:    site.TenantId,
+		MemberId:    member.Id,
+		UserId:      member.UserId,
+		Username:    member.Username,
+		Nickname:    member.Nickname,
+	}, nil
+}
+
+func (s *sMember) PortalProfile(ctx context.Context, input *model.MemberPortalProfileInput) (*model.MemberPortalProfileOutput, error) {
+	if input == nil || !s.matchPortalMemberSession(ctx, input.TenantId, input.MemberId, input.SessionId) {
+		return nil, gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "会员会话已失效，请重新登录")
+	}
+	var profile model.MemberPortalProfileOutput
+	err := tenancy.Service().WithTenantContext(ctx, input.TenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := dao.TenantMember.Ctx(ctx).TX(tx).
+			Fields("id, tenant_id, user_id, username, phone, email, nickname, real_name, COALESCE(avatar_attachment_id, 0) AS avatar_attachment_id, gender, COALESCE(TO_CHAR(birthday, 'YYYY-MM-DD'), '') AS birthday, COALESCE(level_id, 0) AS level_id, COALESCE(group_id, 0) AS group_id, points, balance, status, register_at, register_ip, COALESCE((SELECT version FROM auth_session_version WHERE tenant_id = tenant_member.tenant_id AND principal_type = 'member' AND principal_id = tenant_member.id), 0) AS session_version").
+			Where(do.TenantMember{Id: input.MemberId, TenantId: input.TenantId}).
+			Scan(&profile); err != nil && !dbmodel.IsNoRows(err) {
+			return err
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if profile.Id == 0 || profile.Status != consts.StatusEnabled || profile.Username != input.Username ||
+		!systemservice.SessionVersionsMatch(profile.SessionVersion, input.SessionVersion) {
+		return nil, gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "会员会话已失效，请重新登录")
+	}
+	profile.AvatarUrl = memberAvatarURL(ctx, input.TenantId, profile.AvatarAttachmentId)
+	return &profile, nil
+}
+
+func (s *sMember) recordPortalLogin(ctx context.Context, tenantId string, memberId int64, username string, success bool, message string) error {
+	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		_, err := dao.TenantMemberLoginLog.Ctx(ctx).TX(tx).Data(do.TenantMemberLoginLog{
+			Id:        utility.GenID(),
+			TenantId:  tenantId,
+			MemberId:  nilMemberId(memberId),
+			Username:  username,
+			Ip:        bizctx.ClientIP(ctx),
+			UserAgent: bizctx.UserAgent(ctx),
+			Success:   success,
+			Message:   message,
+		}).Insert()
+		return err
+	})
+}
+
+func portalLoginAuditMessage(err error) string {
+	if err == nil {
+		return "登录成功"
+	}
+	switch gerror.Code(err).Code() {
+	case consts.CodePasswordWrong, consts.CodeUserNotFound:
+		if current := gerror.Current(err); current != nil && strings.TrimSpace(current.Error()) != "" {
+			return current.Error()
+		}
+	}
+	return "登录失败"
+}
+
+func nilMemberId(memberId int64) interface{} {
+	if memberId <= 0 {
+		return gdb.Raw("NULL")
+	}
+	return memberId
+}

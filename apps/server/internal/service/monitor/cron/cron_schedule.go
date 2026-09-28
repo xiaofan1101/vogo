@@ -1,0 +1,250 @@
+package cron
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/os/gtime"
+	"github.com/robfig/cron/v3"
+
+	"vogo/internal/consts"
+	"vogo/internal/dbmodel"
+	"vogo/internal/inputerror"
+	"vogo/utility"
+)
+
+const (
+	cronRunning      = 0
+	cronSucceeded    = 1
+	cronFailed       = 2
+	cronQueued       = 3
+	cronCancelled    = 4
+	cronUnknown      = 5
+	cronWorkerLimit  = 4
+	cronBatchLimit   = 50
+	cronQueueLimit   = 100
+	cronLeaseSeconds = 30
+	cronRunTimeout   = 30 * time.Minute
+)
+
+var (
+	cronScheduleParser   = cron.NewParser(cron.Second | cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow | cron.Descriptor)
+	cronRequestIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{16,80}$`)
+	errCronLeaseLost     = errors.New("任务执行权已失效，结果需要人工核对")
+)
+
+type cronDefinition struct {
+	Id                int64       `json:"id"`
+	Name              string      `json:"name"`
+	InvokeTarget      string      `json:"invoke_target"`
+	CronExpression    string      `json:"cron_expression"`
+	MisfirePolicy     int         `json:"misfire_policy"`
+	Concurrent        bool        `json:"concurrent"`
+	Status            int         `json:"status"`
+	DefinitionVersion int64       `json:"definition_version"`
+	NextTriggerAt     *gtime.Time `json:"next_trigger_at"`
+}
+
+type cronExecution struct {
+	Id                int64       `json:"id"`
+	TenantId          string      `json:"tenant_id"`
+	TaskId            int64       `json:"task_id"`
+	DefinitionVersion int64       `json:"definition_version"`
+	TaskName          string      `json:"task_name"`
+	InvokeTarget      string      `json:"invoke_target"`
+	TriggerKind       string      `json:"trigger_kind"`
+	RequestId         string      `json:"request_id"`
+	Status            int         `json:"status"`
+	LeaseOwner        string      `json:"lease_owner"`
+	TimeoutAt         *gtime.Time `json:"timeout_at"`
+	RetryOf           int64       `json:"retry_of"`
+}
+
+const cronDefinitionFields = "id,name,invoke_target,cron_expression,misfire_policy,concurrent,status,definition_version,next_trigger_at"
+const cronExecutionFields = "id,tenant_id,task_id,definition_version,task_name,invoke_target,trigger_kind,request_id,status,lease_owner,timeout_at,retry_of"
+
+// A late occurrence keeps its persisted timestamp as its idempotency key. A
+// restart only initializes unscheduled definitions; it never invents a run.
+func planCronSchedule(expression string, policy int, first, now time.Time) (time.Time, time.Time, error) {
+	if policy != 0 && policy != 1 {
+		return time.Time{}, time.Time{}, fmt.Errorf("执行策略无效")
+	}
+	schedule, err := cronScheduleParser.Parse(strings.TrimSpace(expression))
+	if err != nil {
+		return time.Time{}, time.Time{}, fmt.Errorf("Cron 表达式无效")
+	}
+	if first.After(now) {
+		return time.Time{}, first, nil
+	}
+	next := schedule.Next(now)
+	if next.IsZero() {
+		return time.Time{}, time.Time{}, fmt.Errorf("Cron 表达式没有下一次执行时间")
+	}
+	if first.IsZero() || (policy == 0 && now.Sub(first) > 2*time.Second) {
+		return time.Time{}, next, nil
+	}
+	return first, next, nil
+}
+
+func cronRunMatchesDefinition(run cronExecution, task cronDefinition) bool {
+	return task.Id > 0 && run.TaskId == task.Id && run.DefinitionVersion == task.DefinitionVersion &&
+		(run.TriggerKind != "scheduled" || task.Status == consts.StatusEnabled)
+}
+
+func cronRequireOne(result sql.Result, err error) error {
+	if err != nil {
+		return err
+	}
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if rows != 1 {
+		return errCronLeaseLost
+	}
+	return nil
+}
+
+func cronDefinitionTx(ctx context.Context, tx gdb.TX, tenant string, id int64) (cronDefinition, error) {
+	var row cronDefinition
+	err := tx.Ctx(ctx).Raw("SELECT "+cronDefinitionFields+" FROM sys_cron WHERE tenant_id=$1 AND id=$2 AND deleted_at IS NULL FOR UPDATE", tenant, id).Scan(&row)
+	if dbmodel.IsNoRows(err) {
+		err = nil
+	}
+	return row, err
+}
+
+func insertCronExecutionTx(ctx context.Context, tx gdb.TX, tenant string, task cronDefinition, kind, requestID string, scheduledAt any, retryOf int64) error {
+	result, err := tx.ExecContext(ctx, `INSERT INTO sys_cron_log
+		(id,tenant_id,task_id,definition_version,task_name,invoke_target,status,trigger_kind,request_id,scheduled_at,retry_of)
+		VALUES ($1,$2,$3,$4,$5,$6,3,$7,$8,$9,$10)
+		ON CONFLICT (tenant_id,request_id) DO NOTHING`, utility.GenID(), tenant, task.Id, task.DefinitionVersion, task.Name, task.InvokeTarget, kind, requestID, scheduledAt, retryOf)
+	if err != nil {
+		return err
+	}
+	rows, err := result.RowsAffected()
+	if err != nil || rows == 1 {
+		return err
+	}
+	var existing cronExecution
+	if err := tx.Ctx(ctx).Raw("SELECT "+cronExecutionFields+" FROM sys_cron_log WHERE tenant_id=$1 AND request_id=$2", tenant, requestID).Scan(&existing); err != nil {
+		return err
+	}
+	if existing.TaskId != task.Id || existing.TriggerKind != kind || existing.RetryOf != retryOf {
+		return inputerror.Invalid("请求标识已用于其他任务")
+	}
+	return nil
+}
+
+func (s *sCronEngine) scheduleDueCronTx(ctx context.Context, tx gdb.TX, tenant string, now time.Time) error {
+	var tasks []cronDefinition
+	if err := tx.Ctx(ctx).Raw("SELECT "+cronDefinitionFields+` FROM sys_cron
+		WHERE tenant_id=$1 AND status=1 AND deleted_at IS NULL AND (next_trigger_at IS NULL OR next_trigger_at<=NOW())
+		ORDER BY next_trigger_at NULLS FIRST,id FOR UPDATE SKIP LOCKED LIMIT $2`, tenant, cronBatchLimit).Scan(&tasks); err != nil {
+		return err
+	}
+	for _, task := range tasks {
+		if err := validateCronInvocationScope(tenant, task.InvokeTarget); err != nil {
+			return err
+		}
+		if err := s.ValidateTask(ctx, task.InvokeTarget, task.CronExpression); err != nil {
+			return err
+		}
+		var first time.Time
+		if task.NextTriggerAt != nil {
+			first = task.NextTriggerAt.Time
+		}
+		due, next, err := planCronSchedule(task.CronExpression, task.MisfirePolicy, first, now)
+		if err != nil {
+			return err
+		}
+		if !due.IsZero() {
+			count, err := tx.Ctx(ctx).Raw(`SELECT COUNT(*) FROM sys_cron_log WHERE tenant_id=$1 AND task_id=$2 AND status IN(0,3)`, tenant, task.Id).Value()
+			if err != nil {
+				return err
+			}
+			if count.Int() < cronQueueLimit && (task.Concurrent || count.Int() == 0) {
+				key := fmt.Sprintf("scheduled:%d:%d:%d", task.Id, task.DefinitionVersion, due.UnixNano())
+				if err := insertCronExecutionTx(ctx, tx, tenant, task, "scheduled", key, due, 0); err != nil {
+					return err
+				}
+			}
+		}
+		if err := cronRequireOne(tx.ExecContext(ctx, `UPDATE sys_cron SET next_trigger_at=$3 WHERE tenant_id=$1 AND id=$2 AND definition_version=$4`, tenant, task.Id, next, task.DefinitionVersion)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func recoverCronExecutionsTx(ctx context.Context, tx gdb.TX, tenant string) error {
+	// An expired running lease is not evidence that an external side effect did
+	// not happen. Preserve it for review; never replay that occurrence blindly.
+	_, err := tx.ExecContext(ctx, `WITH expired AS (
+		SELECT id FROM sys_cron_log WHERE tenant_id=$1 AND status=0 AND lease_until<=NOW()
+		ORDER BY lease_until,id FOR UPDATE SKIP LOCKED LIMIT $2)
+		UPDATE sys_cron_log l SET status=5,error='执行进程中断或租约失效，结果未知，请人工核对',finished_at=NOW(),lease_until=NULL
+		FROM expired e WHERE l.tenant_id=$1 AND l.id=e.id AND l.status=0`, tenant, cronBatchLimit)
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `WITH stale AS (
+		SELECT l.id FROM sys_cron_log l WHERE l.tenant_id=$1 AND l.status=3 AND
+		(l.cancel_requested OR NOT EXISTS (SELECT 1 FROM sys_cron c WHERE c.tenant_id=l.tenant_id AND c.id=l.task_id
+		AND c.deleted_at IS NULL AND c.definition_version=l.definition_version AND (l.trigger_kind<>'scheduled' OR c.status=1)))
+		ORDER BY l.created_at,l.id FOR UPDATE SKIP LOCKED LIMIT $2)
+		UPDATE sys_cron_log l SET status=4,error='任务已停用、删除或配置已变化',finished_at=NOW()
+		FROM stale s WHERE l.tenant_id=$1 AND l.id=s.id AND l.status=3`, tenant, cronBatchLimit)
+	return err
+}
+
+func claimCronExecutionTx(ctx context.Context, tx gdb.TX, tenant string) (cronExecution, error) {
+	var task cronDefinition
+	// Lock definition before execution, matching edits/cancellation lock order.
+	err := tx.Ctx(ctx).GetScan(&task, "SELECT "+cronDefinitionFields+` FROM sys_cron c
+		WHERE c.tenant_id=$1 AND c.deleted_at IS NULL
+		AND EXISTS (SELECT 1 FROM sys_cron_log l WHERE l.tenant_id=c.tenant_id AND l.task_id=c.id AND l.status=3)
+		AND (c.concurrent OR NOT EXISTS (SELECT 1 FROM sys_cron_log a WHERE a.tenant_id=c.tenant_id AND a.task_id=c.id AND a.status=0))
+		ORDER BY (SELECT MIN(q.created_at) FROM sys_cron_log q WHERE q.tenant_id=c.tenant_id AND q.task_id=c.id AND q.status=3),c.id
+		FOR UPDATE OF c SKIP LOCKED LIMIT 1`, tenant)
+	if err != nil && !dbmodel.IsNoRows(err) {
+		return cronExecution{}, err
+	}
+	if task.Id == 0 {
+		return cronExecution{}, nil
+	}
+	var run cronExecution
+	err = tx.Ctx(ctx).GetScan(&run, "SELECT "+cronExecutionFields+` FROM sys_cron_log
+		WHERE tenant_id=$1 AND task_id=$2 AND status=3 ORDER BY created_at,id FOR UPDATE SKIP LOCKED LIMIT 1`, tenant, task.Id)
+	if err != nil && !dbmodel.IsNoRows(err) {
+		return run, err
+	}
+	if run.Id == 0 {
+		return run, nil
+	}
+	if !cronRunMatchesDefinition(run, task) {
+		err = cronRequireOne(tx.ExecContext(ctx, `UPDATE sys_cron_log SET status=4,error='任务定义已变化',finished_at=NOW() WHERE tenant_id=$1 AND id=$2 AND status=3`, tenant, run.Id))
+		return cronExecution{}, err
+	}
+	run.LeaseOwner = fmt.Sprint(utility.GenID())
+	run.TimeoutAt = gtime.New(time.Now().Add(cronRunTimeout))
+	err = cronRequireOne(tx.ExecContext(ctx, `UPDATE sys_cron_log SET status=0,started_at=NOW(),lease_owner=$3,
+		lease_until=NOW()+($4*INTERVAL '1 second'),timeout_at=$5
+		WHERE tenant_id=$1 AND id=$2 AND status=3 AND NOT cancel_requested`, tenant, run.Id, run.LeaseOwner, cronLeaseSeconds, run.TimeoutAt))
+	return run, err
+}
+
+func cancelCronExecutionsTx(ctx context.Context, tx gdb.TX, tenant string, taskID int64) error {
+	_, err := tx.ExecContext(ctx, `UPDATE sys_cron_log SET cancel_requested=true,
+		status=CASE WHEN status=3 THEN 4 ELSE status END,
+		error=CASE WHEN status=3 THEN '任务已停用、删除或配置已变化' ELSE error END,
+		finished_at=CASE WHEN status=3 THEN NOW() ELSE finished_at END
+		WHERE tenant_id=$1 AND task_id=$2 AND status IN(0,3)`, tenant, taskID)
+	return err
+}

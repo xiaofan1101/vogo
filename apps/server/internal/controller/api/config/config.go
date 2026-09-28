@@ -14,8 +14,8 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/model"
-	coreservice "vogo/internal/service"
 	configService "vogo/internal/service/configcenter"
+	systemservice "vogo/internal/service/system"
 )
 
 var Config = cConfig{}
@@ -62,7 +62,7 @@ func (c *cConfig) Raw(ctx context.Context, req *configv1.RawConfigReq) (*configv
 		return nil, err
 	}
 	data, err := configService.ConfigCenter().ClientConfig(ctx, identity, model.ConfigCenterClientConfigInput{
-		PermissionCode: coreservice.OpenAPIConfigRaw, AppCode: req.AppId, Cluster: req.Cluster, Namespace: req.Namespace,
+		PermissionCode: systemservice.OpenAPIConfigRaw, AppCode: req.AppId, Cluster: req.Cluster, Namespace: req.Namespace,
 		DataCenter: req.DataCenter, ClientIp: bizctx.ClientIP(ctx), Labels: labels, ReleaseKey: req.ReleaseKey,
 	})
 	if err != nil {

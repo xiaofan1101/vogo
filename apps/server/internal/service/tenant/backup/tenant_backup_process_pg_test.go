@@ -1,0 +1,120 @@
+package backup
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gcfg"
+
+	"vogo/internal/testutil/processcheck"
+)
+
+func TestTenantBackupProcessKillAfterFileBeforeCommitPostgres(t *testing.T) {
+	processcheck.Require(t, processcheck.EnabledEnv)
+	ctx, create := tenantBackupWorkerFixture(t)
+	queued := create("manual")
+	dir := t.TempDir()
+	env := map[string]string{"VOGO_BACKUP_PROCESS_DIR": dir, "VOGO_BACKUP_PROCESS_ROOT": g.Cfg().MustGet(ctx, "tenant.backup.path").String(), "VOGO_BACKUP_PROCESS_MODE": "controlled"}
+	crashed := processcheck.Start(t, "TestTenantBackupProcessWorker", "backup-crash", env)
+	processcheck.WaitFile(t, filepath.Join(dir, "claimed"))
+	first := backupTestRecord(t, ctx, queued)
+	if first.Status != "running" || first.Attempts != 1 {
+		t.Fatal("first process did not persist its claim")
+	}
+	// Stall only the final acknowledgement, after the worker has committed its
+	// claim. The real snapshot/file path runs unchanged; no production hook.
+	lock, err := g.DB().Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Rollback()
+	if _, err := lock.GetValue(`SELECT id FROM public.tenant_backup_record WHERE tenant_id=$1 AND id=$2 FOR UPDATE`, queued.tenantId, queued.id); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "continue"), []byte("go"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	processcheck.Wait(t, 15*time.Second, "real export finished and acknowledgement is blocked", func() (bool, error) {
+		raw, err := os.ReadFile(first.Path)
+		if os.IsNotExist(err) {
+			return false, nil
+		}
+		if err != nil || !json.Valid(raw) {
+			return false, err
+		}
+		value, err := g.DB().GetValue(ctx, `SELECT COUNT(*) FROM pg_stat_activity WHERE datname=current_database() AND application_name=$1 AND wait_event_type='Lock'`, "backup-crash")
+		return err == nil && value.Int() > 0, err
+	})
+	raw, err := os.ReadFile(first.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := sha256.Sum256(raw)
+	crashed.Kill(t)
+	killedAt := time.Now()
+	if err := lock.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	env["VOGO_BACKUP_PROCESS_MODE"] = "worker"
+	processcheck.Start(t, "TestTenantBackupProcessWorker", "backup-restarted-a", env)
+	processcheck.Start(t, "TestTenantBackupProcessWorker", "backup-restarted-b", env)
+	processcheck.Wait(t, 40*time.Second, "backup recovered after natural lease expiry", func() (bool, error) {
+		return backupTestRecord(t, ctx, queued).Status == "success", nil
+	})
+	final := backupTestRecord(t, ctx, queued)
+	if final.Attempts != 2 || final.Path == first.Path || final.LeaseToken != "" || final.LeaseUntil != nil {
+		t.Fatal("recovery did not publish exactly one fresh attempt")
+	}
+	old, err := os.ReadFile(first.Path)
+	if err != nil || sha256.Sum256(old) != before {
+		t.Fatal("replacement worker changed or removed the crashed attempt's artifact")
+	}
+	complete, err := os.ReadFile(final.Path)
+	var snapshot tenantBackupSnapshot
+	if err != nil || json.Unmarshal(complete, &snapshot) != nil || snapshot.TenantId != queued.tenantId || len(snapshot.TenantTables) == 0 || int64(len(complete)) != final.Size {
+		t.Fatal("recovered archive is incomplete or belongs to another tenant")
+	}
+	t.Logf("process_fault backup: SIGKILL after file sync before state commit, two replacement processes, natural_lease_seconds=30 recovery_ms=%d attempts=%d archive_bytes=%d", time.Since(killedAt).Milliseconds(), final.Attempts, len(complete))
+}
+
+func TestTenantBackupProcessWorker(t *testing.T) {
+	mode := os.Getenv("VOGO_BACKUP_PROCESS_MODE")
+	if mode == "" {
+		t.Skip("subprocess helper")
+	}
+	processcheck.Require(t, processcheck.EnabledEnv)
+	dir := os.Getenv("VOGO_BACKUP_PROCESS_DIR")
+	raw, err := json.Marshal(map[string]any{"tenant": map[string]any{"backup": map[string]any{"path": os.Getenv("VOGO_BACKUP_PROCESS_ROOT"), "driver": "local"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	adapter, err := gcfg.NewAdapterContent(string(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.Cfg().SetAdapter(adapter)
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	worker := &sTenantBackup{}
+	if mode == "controlled" {
+		job, err := worker.claimExportJob(ctx, "", "")
+		if err != nil || job.id == "" {
+			t.Fatalf("claim backup: %v", err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "claimed"), []byte("ready"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		processcheck.WaitFile(t, filepath.Join(dir, "continue"))
+		if _, err := worker.executeExportJob(ctx, job); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	worker.exportWorker(ctx)
+}

@@ -7,6 +7,7 @@
 - 后台 `@vben/web-antd-vogo`、门户 `@vben/portal`：类型检查与各自生产构建。
 - `pnpm test:unit`：全部前端及共享包单元测试，包括门户认证、后台权限、请求处理和 UI 基础组件。
 - Server：普通全量 Go 测试，以及真实 PostgreSQL 中所有包的数据库用例。
+- Worker 故障演练：使用受限应用角色，真实终止 Cron/备份子进程，等待自然租约过期并校验双进程接管，见 [运行可靠性验收](runtime-reliability-validation-2026-09-29.md)。
 - Agent：bundle/client/task 的 race 测试、vet 与 build；部署、重启及证书生成脚本回归。
 - 保留字段权限契约与生成权限矩阵检查。CI OK 依赖以上所有任务成功。
 

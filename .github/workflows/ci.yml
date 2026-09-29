@@ -103,6 +103,15 @@ jobs:
       - name: Test CI runner safety and sequencing
         run: bash scripts/tests/ci_postgres_test.sh
 
+      - name: Test worker process recovery
+        working-directory: apps/server
+        env:
+          VOGO_RUN_DB_TESTS: '1'
+          VOGO_RUN_PROCESS_TESTS: '1'
+          VOGO_REDIS_INTEGRATION_ADDR: 127.0.0.1:6379
+          VOGO_PG_INTEGRATION_DSN: postgres://vogo_app:123456@127.0.0.1:5432/vogo_deleted_test_ci?sslmode=disable
+        run: go test -p=1 ./internal/service/monitor/cron ./internal/service/tenant/backup -run 'Test(CronProcess|TenantBackupProcess)' -count=1 -v -timeout=4m
+
       - name: Check field permission contract
         run: python3 apps/server/hack/field_catalog.py --check
 

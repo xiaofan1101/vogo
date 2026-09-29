@@ -112,6 +112,15 @@ jobs:
           VOGO_PG_INTEGRATION_DSN: postgres://vogo_app:123456@127.0.0.1:5432/vogo_deleted_test_ci?sslmode=disable
         run: go test -p=1 ./internal/service/monitor/cron ./internal/service/tenant/backup -run 'Test(CronProcess|TenantBackupProcess)' -count=1 -v -timeout=4m
 
+      - name: Test identity sync capacity
+        working-directory: apps/server
+        env:
+          VOGO_RUN_DB_TESTS: '1'
+          VOGO_RUN_CAPACITY_TESTS: '1'
+          VOGO_REDIS_INTEGRATION_ADDR: 127.0.0.1:6379
+          VOGO_PG_INTEGRATION_DSN: postgres://vogo_app:123456@127.0.0.1:5432/vogo_deleted_test_ci?sslmode=disable
+        run: go test ./internal/service/system -run '^TestIdentityDispatcherCapacityPostgres$' -count=1 -v -timeout=8m
+
       - name: Check field permission contract
         run: python3 apps/server/hack/field_catalog.py --check
 

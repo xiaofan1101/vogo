@@ -10,7 +10,7 @@ import { useRouter } from 'vue-router';
 import { IconifyIcon } from '@vben/icons';
 import { usePreferences } from '@vben/preferences';
 
-import { useNow } from '@vueuse/core';
+import { useIntervalFn, useNow } from '@vueuse/core';
 import { message } from 'ant-design-vue';
 
 import { acknowledgeAlertIncidentApi, getAlertIncidentDetailApi } from '#/api/monitor/operations';
@@ -56,7 +56,7 @@ const ranges: MonitorOperationsApi.TimeRange[] = ['1h', '24h', '7d', '30d'];
 const sort = ref<ModuleSort>('requestCount');
 const expanded = ref(false);
 const selectedInstance = ref('');
-const now = useNow({ interval: 60_000 });
+const now = useNow({ scheduler: (callback) => useIntervalFn(callback, 60_000) });
 const summary = computed(() => overview.value.data?.summary);
 const statistics = computed(() => trendStatistics(trend.value.data ?? []));
 const points = computed(() =>

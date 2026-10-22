@@ -1,0 +1,284 @@
+<script lang="ts" setup>
+import type { MemberNoticeItem } from '../api';
+
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+
+import { renderSafeMarkdown } from '../../../../packages/utils/src/safe-markdown';
+import {
+  changePasswordApi,
+  checkinApi,
+  loginApi,
+  markMemberNoticesReadApi,
+  registerApi,
+  updateProfileApi,
+} from '../api';
+import { copy, interpolate } from '../copy';
+import { MEMBER_TOKEN_KEY, useMember } from '../member/use-member';
+import MemberAuthPanel from '../MemberAuthPanel.vue';
+
+defineOptions({ name: 'PortalMemberPage' });
+
+type MemberTab = 'balance' | 'checkin' | 'notices' | 'points' | 'profile' | 'security';
+
+const MEMBER_TABS: MemberTab[] = ['profile', 'checkin', 'points', 'balance', 'notices', 'security'];
+const TAB_LABELS: Record<MemberTab, string> = {
+  balance: copy.balanceHistory,
+  checkin: copy.checkin,
+  notices: copy.notices,
+  points: copy.pointsHistory,
+  profile: copy.profile,
+  security: copy.security,
+};
+const FEEDBACK_MS = 4000;
+
+const member = useMember();
+const profile = computed(() => member.state.profile);
+const authMode = ref<'login' | 'register'>('login');
+const authLoading = ref(false);
+const memberTab = ref<MemberTab>('profile');
+const feedback = ref('');
+const activeNoticeId = ref('');
+const authForm = reactive({
+  birthday: '',
+  email: '',
+  nickname: '',
+  password: '',
+  phone: '',
+  realName: '',
+  username: '',
+});
+const profileForm = reactive({
+  birthday: '',
+  email: '',
+  gender: 0,
+  nickname: '',
+  phone: '',
+  realName: '',
+});
+const passwordForm = reactive({ newPassword: '', oldPassword: '' });
+const activeNotice = computed(() =>
+  member.state.notices.find((item) => item.id === activeNoticeId.value),
+);
+const noticeHtml = computed(() => renderSafeMarkdown(activeNotice.value?.content || ''));
+
+watch(
+  profile,
+  (value) => {
+    if (!value) return;
+    Object.assign(profileForm, {
+      birthday: value.birthday || '',
+      email: value.email || '',
+      gender: value.gender,
+      nickname: value.nickname || '',
+      phone: value.phone || '',
+      realName: value.realName || '',
+    });
+  },
+  { immediate: true },
+);
+
+function setFeedback(value: string) {
+  feedback.value = value;
+  window.setTimeout(() => {
+    if (feedback.value === value) feedback.value = '';
+  }, FEEDBACK_MS);
+}
+
+async function handleAuth() {
+  authLoading.value = true;
+  try {
+    if (authMode.value === 'register') {
+      await registerApi(authForm);
+      authMode.value = 'login';
+      setFeedback(copy.registerHint);
+      return;
+    }
+    const result = await loginApi(authForm);
+    localStorage.setItem(MEMBER_TOKEN_KEY, result.accessToken);
+    await member.load();
+  } finally {
+    authLoading.value = false;
+  }
+}
+
+async function saveProfile() {
+  await updateProfileApi(profileForm);
+  await member.load();
+  setFeedback(copy.profileSaved);
+}
+
+async function changePassword() {
+  if (!passwordForm.oldPassword || !passwordForm.newPassword) return;
+  await changePasswordApi(passwordForm);
+  member.clear();
+  setFeedback(copy.passwordChanged);
+}
+
+async function doCheckin() {
+  await checkinApi();
+  await member.load();
+}
+
+async function showNotice(notice: MemberNoticeItem) {
+  activeNoticeId.value = notice.id;
+  if (notice.isRead) return;
+  await markMemberNoticesReadApi([notice.id]);
+  await member.load();
+}
+
+onMounted(member.load);
+</script>
+
+<template>
+  <section class="page member-section" :aria-busy="member.state.loading">
+    <div v-if="feedback" class="feedback" role="status">{{ feedback }}</div>
+    <div class="page-heading">
+      <h1>{{ copy.member }}</h1>
+      <p>{{ copy.authHint }}</p>
+    </div>
+    <div v-if="profile" class="member-center">
+      <aside class="member-sidebar">
+        <div class="member-identity">
+          <img v-if="profile.avatarUrl" :alt="copy.member" :src="profile.avatarUrl" />
+          <div>
+            <h3>{{ profile.nickname || profile.username }}</h3>
+            <p>{{ copy.memberId }}: {{ profile.userId }}</p>
+          </div>
+        </div>
+        <div class="member-metrics">
+          <span><small>{{ copy.points }}</small><strong>{{ profile.points }}</strong></span>
+          <span><small>{{ copy.balance }}</small><strong>{{ profile.balance }}</strong></span>
+        </div>
+        <button
+          v-for="tab in MEMBER_TABS"
+          :key="tab"
+          :class="{ active: memberTab === tab }"
+          type="button"
+          @click="memberTab = tab"
+        >
+          {{ TAB_LABELS[tab] }}
+        </button>
+        <button class="logout-button" type="button" @click="member.logout">
+          {{ copy.logout }}
+        </button>
+      </aside>
+      <div class="member-content">
+        <form v-if="memberTab === 'profile'" class="form-grid" @submit.prevent="saveProfile">
+          <label>{{ copy.nickname }}<input v-model="profileForm.nickname" /></label>
+          <label>{{ copy.realName }}<input v-model="profileForm.realName" /></label>
+          <label>{{ copy.phone }}<input v-model="profileForm.phone" /></label>
+          <label>{{ copy.email }}<input v-model="profileForm.email" type="email" /></label>
+          <label>{{ copy.birthday }}<input v-model="profileForm.birthday" type="date" /></label>
+          <label>
+            {{ copy.gender }}
+            <select v-model="profileForm.gender">
+              <option :value="0">-</option>
+              <option :value="1">Male</option>
+              <option :value="2">Female</option>
+            </select>
+          </label>
+          <button class="primary-btn" type="submit">{{ copy.save }}</button>
+        </form>
+        <div v-else-if="memberTab === 'checkin'" class="checkin-card">
+          <h3>{{ member.state.checkin?.checkedIn ? copy.checkinDone : copy.checkin }}</h3>
+          <p>
+            {{
+              interpolate(copy.checkinReward, { points: member.state.checkin?.rewardPoints || 0 })
+            }}
+          </p>
+          <button
+            class="primary-btn"
+            :disabled="member.state.checkin?.checkedIn"
+            type="button"
+            @click="doCheckin"
+          >
+            {{ member.state.checkin?.checkedIn ? copy.checkinDone : copy.checkinNow }}
+          </button>
+        </div>
+        <div v-else-if="memberTab === 'points'" class="data-table">
+          <div class="table-row table-head">
+            <span>{{ copy.content }}</span><span>{{ copy.points }}</span> <span>{{ copy.pointsBalance }}</span><span>{{ copy.balanceAfter }}</span>
+          </div>
+          <div v-for="item in member.state.pointsLogs" :key="item.id" class="table-row">
+            <span>{{ item.reason || item.changeType }}</span><span>{{ item.points }}</span> <span>{{ item.balance }}</span><span>{{ item.createdAt }}</span>
+          </div>
+          <p v-if="member.state.pointsLogs.length === 0">{{ copy.noData }}</p>
+        </div>
+        <div v-else-if="memberTab === 'balance'" class="data-table">
+          <div class="table-row table-head">
+            <span>{{ copy.content }}</span><span>{{ copy.balanceBefore }}</span> <span>{{ copy.balanceAfter }}</span><span>{{ copy.balance }}</span>
+          </div>
+          <div v-for="item in member.state.balanceLogs" :key="item.id" class="table-row">
+            <span>{{ item.reason || item.changeType }}</span><span>{{ item.beforeBalance }}</span> <span>{{ item.afterBalance }}</span><span>{{ item.amount }}</span>
+          </div>
+          <p v-if="member.state.balanceLogs.length === 0">{{ copy.noData }}</p>
+        </div>
+        <div v-else-if="memberTab === 'notices'" class="notice-layout">
+          <div class="notice-list">
+            <button
+              v-for="item in member.state.notices"
+              :key="item.id"
+              :class="{ active: activeNoticeId === item.id }"
+              type="button"
+              @click="showNotice(item)"
+            >
+              <strong>{{ item.title }}</strong>
+              <span>{{ item.isRead ? copy.read : copy.unread }}</span>
+            </button>
+            <p v-if="member.state.notices.length === 0">{{ copy.noData }}</p>
+          </div>
+          <article v-if="activeNotice" class="markdown-body">
+            <h3>{{ activeNotice.title }}</h3>
+            <div v-html="noticeHtml"></div>
+          </article>
+        </div>
+        <form
+          v-else-if="member.state.hasLocalPassword"
+          class="security-form"
+          @submit.prevent="changePassword"
+        >
+          <label>
+            {{ copy.oldPassword }}<input v-model="passwordForm.oldPassword" type="password" />
+          </label>
+          <label>
+            {{ copy.newPassword }}<input v-model="passwordForm.newPassword" type="password" />
+          </label>
+          <button class="primary-btn" type="submit">{{ copy.changePassword }}</button>
+        </form>
+      </div>
+    </div>
+    <div v-else class="auth-box">
+      <div class="auth-tabs">
+        <button :class="{ active: authMode === 'login' }" type="button" @click="authMode = 'login'">
+          {{ copy.login }}
+        </button>
+        <button
+          :class="{ active: authMode === 'register' }"
+          type="button"
+          @click="authMode = 'register'"
+        >
+          {{ copy.register }}
+        </button>
+      </div>
+      <input v-model="authForm.username" :placeholder="copy.username" />
+      <input v-model="authForm.password" :placeholder="copy.password" type="password" />
+      <template v-if="authMode === 'register'">
+        <input v-model="authForm.nickname" :placeholder="copy.nickname" />
+        <input v-model="authForm.realName" :placeholder="copy.realName" />
+        <input v-model="authForm.phone" :placeholder="copy.phone" />
+        <input v-model="authForm.email" :placeholder="copy.email" type="email" />
+        <input v-model="authForm.birthday" type="date" />
+      </template>
+      <button class="primary-btn full" :disabled="authLoading" type="button" @click="handleAuth">
+        {{ authLoading ? copy.process : authMode === 'login' ? copy.login : copy.register }}
+      </button>
+    </div>
+    <MemberAuthPanel
+      v-if="!profile || memberTab === 'security'"
+      :authenticated="!!profile"
+      @credentials-changed="member.clear"
+      @security-loaded="member.setHasLocalPassword"
+      @signed-in="member.load"
+    />
+  </section>
+</template>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
 
 import QRCode from 'qrcode';
 
@@ -30,6 +31,7 @@ const emit = defineEmits<{
   securityLoaded: [hasLocalPassword: boolean];
   signedIn: [];
 }>();
+const router = useRouter();
 const userAgent = navigator.userAgent;
 const options = ref<AuthOptions>({
   providers: [],
@@ -39,13 +41,13 @@ const options = ref<AuthOptions>({
 });
 const security = ref<SecurityInfo>();
 const accepted = ref(false);
-  const busy = ref(false);
-  const message = ref('');
+const busy = ref(false);
+const message = ref('');
 const action = ref('bind');
-  const grant = ref('');
-  const newPassword = ref('');
-  const password = ref('');
-  const target = ref('');
+const grant = ref('');
+const newPassword = ref('');
+const password = ref('');
+const target = ref('');
 const pending = ref<PendingAuth>();
 const confirmation = ref<AuthResult>();
 const confirmationKind = ref<'oauth' | 'qr' | 'sms'>('oauth');
@@ -60,12 +62,12 @@ const sms = reactive({
   remaining: 0,
 });
 const qr = ref<QRState>();
-  const qrImage = ref('');
-  const qrProof = ref('');
-  const qrVerifier = ref('');
+const qrImage = ref('');
+const qrProof = ref('');
+const qrVerifier = ref('');
 let alive = true;
-  let poll: number | undefined;
-  let ticker: number | undefined;
+let poll: number | undefined;
+let ticker: number | undefined;
 const visibleProviders = computed(() =>
   options.value.providers.filter(
     (p) => p.provider !== 'wechat_mp' || /MicroMessenger/i.test(navigator.userAgent),
@@ -131,7 +133,7 @@ async function receive(result: AuthResult, kind: 'oauth' | 'qr' | 'sms') {
     confirmation.value = undefined;
     stopPoll();
     qr.value = undefined;
-    history.replaceState(null, '', `/${location.hash || '#member'}`);
+    void router.replace('/member');
     emit('signedIn');
     return;
   }
@@ -342,7 +344,7 @@ async function startQR(provider: AuthProvider) {
 function cancelConfirmation() {
   confirmation.value = undefined;
   clearPending();
-  history.replaceState(null, '', '/#member');
+  void router.replace('/member');
   void cancelQR();
 }
 watch(
@@ -358,9 +360,9 @@ onMounted(async () => {
   const query = new URLSearchParams(location.search);
   if (location.pathname === '/auth/member/callback') {
     const flow = query.get('flow');
-      const ticket = query.get('ticket');
+    const ticket = query.get('ticket');
     pending.value = readPending();
-    history.replaceState(null, '', '/auth/member/callback');
+    void router.replace({ name: 'member-callback' });
     if (!ticket || !pending.value || pending.value.flowId !== flow) message.value = t.wrongBrowser;
     else {
       action.value = pending.value.action;
@@ -428,7 +430,7 @@ onUnmounted(() => {
         </form>
         <div class="provider-list">
           <template v-for="identity in security.identities" :key="identity.id">
-<button
+            <button
               v-if="
                 identity.available &&
                 identity.id !== target &&
@@ -444,7 +446,7 @@ onUnmounted(() => {
             >
               {{ providerNames[identity.provider] }} · {{ t.socialProof }}
             </button>
-</template>
+          </template>
         </div>
       </div>
       <div v-else-if="action === 'bind'" class="provider-list">

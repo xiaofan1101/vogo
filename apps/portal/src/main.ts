@@ -1,7 +1,8 @@
-import { createApp } from "vue";
+import { createApp } from 'vue';
 
-import App from "./App.vue";
+import App from './App.vue';
+import { createPortalRouter } from './router';
 
-import "./styles.css";
+import './styles.css';
 
-createApp(App).mount("#app");
+createApp(App).use(createPortalRouter()).mount('#app');

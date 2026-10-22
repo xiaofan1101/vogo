@@ -79,9 +79,9 @@ export async function challengeFor(proof: string) {
 export function sceneFor(provider: AuthProvider, ua: string): string | undefined {
   const name = provider.provider;
   const inAlipay = /AlipayClient/i.test(ua);
-    const inDouyin = /aweme|douyin/i.test(ua);
-    const inQQ = /\bQQ\//i.test(ua);
-    const inWechat = /MicroMessenger/i.test(ua);
+  const inDouyin = /aweme|douyin/i.test(ua);
+  const inQQ = /\bQQ\//i.test(ua);
+  const inWechat = /MicroMessenger/i.test(ua);
   if (
     (name === 'wechat_mp' && inWechat) ||
     (name === 'douyin' && inDouyin) ||

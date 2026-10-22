@@ -2,8 +2,21 @@ import type { Router, RouteRecordRaw, RouterHistory } from 'vue-router';
 
 import { createRouter, createWebHistory } from 'vue-router';
 
+const MemberPage = () => import('./pages/MemberPage.vue');
+
 export const routes: RouteRecordRaw[] = [
   { component: () => import('./pages/HomePage.vue'), name: 'home', path: '/' },
+  { component: () => import('./pages/NewsListPage.vue'), name: 'news', path: '/news' },
+  {
+    component: () => import('./pages/NewsDetailPage.vue'),
+    name: 'news-detail',
+    path: '/news/:slug',
+  },
+  { component: () => import('./pages/DocsPage.vue'), name: 'docs', path: '/docs' },
+  { component: () => import('./pages/DocsPage.vue'), name: 'docs-detail', path: '/docs/:slug' },
+  { component: MemberPage, name: 'member', path: '/member' },
+  // 会员第三方授权固定回跳此路径（tenant_member_oauth_flow.return_path 默认值）。
+  { component: MemberPage, name: 'member-callback', path: '/auth/member/callback' },
 ];
 
 /** 服务端对非 /api/、/admin/ 路径回退到门户 index.html，因此使用 history 路由。 */

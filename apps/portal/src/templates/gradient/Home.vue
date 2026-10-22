@@ -7,7 +7,7 @@ import SiteIcon from '../../components/SiteIcon';
 import SiteLink from '../../components/SiteLink.vue';
 import { copy } from '../../copy';
 import { useHomeView } from '../../site/use-home';
-import { splitEmphasis } from './emphasis';
+import { splitEmphasis } from '../emphasis';
 
 defineOptions({ name: 'GradientHome' });
 

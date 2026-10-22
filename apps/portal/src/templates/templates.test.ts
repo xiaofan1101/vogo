@@ -26,7 +26,7 @@ vi.mock('../member/use-member', () => ({
   }),
 }));
 
-const TEMPLATES: SiteTemplate[] = ['clean', 'gradient'];
+const TEMPLATES: SiteTemplate[] = ['clean', 'gradient', 'midnight'];
 const HOME_SECTIONS = [
   'announcement',
   'hero',
@@ -142,5 +142,13 @@ describe('gradient template', () => {
     expect(host.querySelector('[data-section="hero"] [data-emphasis]')!.textContent).toBe(
       'Nova 教育',
     );
+  });
+});
+
+describe('midnight template', () => {
+  it('uses bento spans for the first and fourth feature', async () => {
+    const host = await render('midnight', siteState({ blocks: fullBlocks, name: 'Nova' }));
+    const cards = [...host.querySelectorAll<HTMLElement>('[data-section="features"] article')];
+    expect(cards.map((card) => card.dataset.span)).toEqual(['2', '1', '1', '2', '1', '1']);
   });
 });

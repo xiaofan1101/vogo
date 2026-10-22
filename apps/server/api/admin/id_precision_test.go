@@ -65,8 +65,6 @@ func TestAdminApiResponseIDsDoNotSerializeAsJSONNumbers(t *testing.T) {
 		{member.TenantMemberLoginLogItem{}, []string{"Id", "MemberId"}},
 		{content.CmsCategoryItem{}, []string{"Id", "Pid"}},
 		{content.CmsArticleItem{}, []string{"Id", "CategoryId"}},
-		{content.CmsPageItem{}, []string{"Id"}},
-		{content.CmsBlockItem{}, []string{"Id"}},
 		{monitor.CronLogItem{}, []string{"Id"}},
 		{monitor.OnlineItem{}, []string{"UserId"}},
 		{tenant.TenantBackupItem{}, []string{"CreatedBy"}},

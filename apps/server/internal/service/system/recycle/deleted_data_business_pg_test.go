@@ -14,7 +14,6 @@ import (
 	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	contentservice "vogo/internal/service/content"
 	notificationservice "vogo/internal/service/notification"
 	systemservice "vogo/internal/service/system"
 	recyclecatalog "vogo/internal/service/system/recycle/catalog"
@@ -211,47 +210,5 @@ func TestDeletedDictionaryRequiresParentAndPreservesRecoverableReferencesPostgre
 			return err
 		}
 		return DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:dict-data", Ids: []int64{dataID}})
-	})
-}
-
-func TestDeletedCmsPageCannotPurgeBeforeDeletedBlocksPostgres(t *testing.T) {
-	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		pageID, blockID := utility.GenID(), utility.GenID()
-		slug := fmt.Sprintf("deleted-page-%d", pageID)
-		if _, err := dao.CmsPage.Ctx(ctx).TX(tx).Data(do.CmsPage{Id: pageID, TenantId: consts.DefaultTenantId, Slug: slug, Title: slug, CreatedBy: f.Actor}).Insert(); err != nil {
-			return err
-		}
-		if _, err := dao.CmsBlock.Ctx(ctx).TX(tx).Data(do.CmsBlock{Id: blockID, TenantId: consts.DefaultTenantId, PageSlug: slug, Code: "intro", Title: "Intro", CreatedBy: f.Actor}).Insert(); err != nil {
-			return err
-		}
-		if err := contentservice.Cms().BlockDelete(ctx, []int64{blockID}); err != nil {
-			return err
-		}
-		if err := contentservice.Cms().PageDelete(ctx, []int64{pageID}); err != nil {
-			return err
-		}
-		if err := DeletedData().Purge(ctx, &model.DeletedDataMutationInput{Resource: "cms:page", Ids: []int64{pageID}}); err == nil {
-			t.Fatal("deleted block lost its page")
-		}
-		if err := DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "cms:block", Ids: []int64{blockID}}); err == nil {
-			t.Fatal("restored block with missing page")
-		}
-		if err := DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "cms:page", Ids: []int64{pageID}}); err != nil {
-			return err
-		}
-		if err := contentservice.Cms().PageEdit(ctx, &model.CmsPageEditInput{Id: pageID, Slug: slug + "-renamed", Title: "Renamed", Status: 1}); err != nil {
-			return err
-		}
-		if err := DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "cms:block", Ids: []int64{blockID}}); err != nil {
-			return err
-		}
-		block, err := dao.CmsBlock.Ctx(ctx).TX(tx).Where(do.CmsBlock{TenantId: consts.DefaultTenantId, Id: blockID}).Fields("page_slug,delete_parent_id").One()
-		if err != nil {
-			return err
-		}
-		if block["page_slug"].String() != slug+"-renamed" || !block["delete_parent_id"].IsNil() {
-			t.Fatal("restored block did not follow the original renamed page")
-		}
-		return nil
 	})
 }

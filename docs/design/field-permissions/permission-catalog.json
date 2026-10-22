@@ -2712,52 +2712,22 @@
       "platformOnly": false
     },
     {
-      "id": "703",
-      "name": "页面区块",
+      "id": "706",
+      "name": "官网设置",
       "module": "内容管理",
-      "path": "/cms/block",
+      "path": "/cms/site",
       "actions": [
         {
-          "code": "cms:block:list",
-          "name": "查看页面区块",
+          "code": "cms:site:view",
+          "name": "查看官网设置",
           "read": true,
           "sensitive": false
         },
         {
-          "code": "cms:block:add",
-          "name": "新增页面区块",
+          "code": "cms:site:edit",
+          "name": "修改官网设置",
           "read": false,
           "sensitive": false
-        },
-        {
-          "code": "cms:block:edit",
-          "name": "编辑页面区块",
-          "read": false,
-          "sensitive": false
-        },
-        {
-          "code": "cms:block:delete",
-          "name": "删除页面区块",
-          "read": false,
-          "sensitive": true
-        },
-        {
-          "code": "cms:block:deleted:list",
-          "name": "查询已删除页面区块",
-          "read": true,
-          "sensitive": false
-        },
-        {
-          "code": "cms:block:deleted:restore",
-          "name": "恢复页面区块",
-          "read": false,
-          "sensitive": true
-        },
-        {
-          "code": "cms:block:deleted:purge",
-          "name": "永久删除页面区块",
-          "read": false,
-          "sensitive": true
         }
       ],
       "platformOnly": false
@@ -2831,57 +2801,6 @@
         {
           "code": "cms:doc-category:deleted:purge",
           "name": "永久删除文档分类",
-          "read": false,
-          "sensitive": true
-        }
-      ],
-      "platformOnly": false
-    },
-    {
-      "id": "705",
-      "name": "页面管理",
-      "module": "内容管理",
-      "path": "/cms/page",
-      "actions": [
-        {
-          "code": "cms:page:list",
-          "name": "查看页面",
-          "read": true,
-          "sensitive": false
-        },
-        {
-          "code": "cms:page:add",
-          "name": "新增页面",
-          "read": false,
-          "sensitive": false
-        },
-        {
-          "code": "cms:page:edit",
-          "name": "编辑页面",
-          "read": false,
-          "sensitive": false
-        },
-        {
-          "code": "cms:page:delete",
-          "name": "删除页面",
-          "read": false,
-          "sensitive": true
-        },
-        {
-          "code": "cms:page:deleted:list",
-          "name": "查询已删除页面",
-          "read": true,
-          "sensitive": false
-        },
-        {
-          "code": "cms:page:deleted:restore",
-          "name": "恢复页面",
-          "read": false,
-          "sensitive": true
-        },
-        {
-          "code": "cms:page:deleted:purge",
-          "name": "永久删除页面",
           "read": false,
           "sensitive": true
         }

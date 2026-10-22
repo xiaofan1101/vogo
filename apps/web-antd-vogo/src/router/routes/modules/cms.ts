@@ -23,18 +23,6 @@ const routes: RouteRecordRaw[] = [
         meta: { icon: 'lucide:file-text', title: 'navigation.CmsArticle' },
       },
       {
-        name: 'CmsPage',
-        path: '/cms/page',
-        component: () => import('#/views/cms/page/index.vue'),
-        meta: { icon: 'lucide:panels-top-left', title: 'navigation.CmsPage' },
-      },
-      {
-        name: 'CmsBlock',
-        path: '/cms/block',
-        component: () => import('#/views/cms/block/index.vue'),
-        meta: { icon: 'lucide:layout-template', title: 'navigation.CmsBlock' },
-      },
-      {
         name: 'CmsDocument',
         path: '/cms/docs',
         component: () => import('#/views/cms/docs/index.vue'),

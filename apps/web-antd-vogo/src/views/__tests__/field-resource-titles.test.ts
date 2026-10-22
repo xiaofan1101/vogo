@@ -43,7 +43,6 @@ describe('field resource menu titles', () => {
       'system:export-task': '导出任务',
       'member:tenant-member': '会员列表',
       'cms:article': '文章管理',
-      'cms:page': '页面管理',
       'cms:category': '内容分类',
       'job-center:job': '任务管理',
       'agent-manager:node': 'Agent管理',

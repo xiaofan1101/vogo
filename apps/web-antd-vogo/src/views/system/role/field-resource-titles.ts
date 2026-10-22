@@ -35,8 +35,6 @@ const resourcePages: Record<string, [keyof typeof navigation, subresource?: true
   'cms:doc': ['CmsDocument'],
   'cms:category': ['CmsCategory'],
   'cms:doc-category': ['CmsDocument', true],
-  'cms:block': ['CmsBlock'],
-  'cms:page': ['CmsPage'],
   'config-center:app': ['ConfigCenterConfig', true],
   'config-center:environment': ['ConfigCenterConfig', true],
   'config-center:cluster': ['ConfigCenterConfig', true],

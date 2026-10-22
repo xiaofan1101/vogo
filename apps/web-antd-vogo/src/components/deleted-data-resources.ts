@@ -13,8 +13,6 @@ const fields: Record<string, string[]> = {
   'cms:article': ['title', 'slug'],
   'cms:doc-category': ['name', 'slug'],
   'cms:doc': ['title', 'slug'],
-  'cms:page': ['title', 'slug'],
-  'cms:block': ['page_slug', 'code', 'title'],
   'sms:template': ['code', 'name'],
   'sms:variable': ['code', 'name'],
   'system:cron': ['name', 'group_name', 'invoke_target'],

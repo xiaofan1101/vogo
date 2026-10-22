@@ -95,22 +95,6 @@ type CmsArticleEditInput struct {
 	SeoDescription string
 }
 
-type CmsPageListInput struct {
-	Filters     string
-	CreatedFrom string
-	CreatedTo   string
-
-	Page     int
-	PageSize int
-	Keyword  string
-	Status   int
-}
-
-type CmsPageListOutput struct {
-	Items []CmsPageItem
-	Total int
-}
-
 type CmsPageItem struct {
 	AuditInfo
 	Id             int64  `json:"id"`
@@ -122,35 +106,6 @@ type CmsPageItem struct {
 	SeoKeywords    string `json:"seo_keywords"`
 	SeoDescription string `json:"seo_description"`
 	Remark         string `json:"remark"`
-}
-
-type CmsPageEditInput struct {
-	Id             int64
-	Title          string
-	Slug           string
-	Status         int
-	Sort           int
-	SeoTitle       string
-	SeoKeywords    string
-	SeoDescription string
-	Remark         string
-}
-
-type CmsBlockListInput struct {
-	Filters     string
-	CreatedFrom string
-	CreatedTo   string
-
-	Page     int
-	PageSize int
-	PageSlug string
-	Keyword  string
-	Status   int
-}
-
-type CmsBlockListOutput struct {
-	Items []CmsBlockItem
-	Total int
 }
 
 type CmsBlockItem struct {
@@ -166,20 +121,6 @@ type CmsBlockItem struct {
 	Extra    map[string]interface{} `json:"extra"`
 	Status   int                    `json:"status"`
 	Sort     int                    `json:"sort"`
-}
-
-type CmsBlockEditInput struct {
-	Id       int64
-	PageSlug string
-	Code     string
-	Title    string
-	Subtitle string
-	Content  string
-	Image    string
-	LinkUrl  string
-	Extra    map[string]interface{}
-	Status   int
-	Sort     int
 }
 
 type CmsPortalHomeInput struct {

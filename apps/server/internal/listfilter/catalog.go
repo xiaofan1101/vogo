@@ -176,8 +176,6 @@ func SchemaFor(ctx context.Context, tx gdb.TX, tenantID, resource string) (Schem
 		}
 	case "cmsArticle":
 		setColumn("categoryName", "c.name")
-	case "cmsBlock":
-		setColumn("extra", "b.extra::text")
 	case "memberGroup":
 		setApply("menuId", func(query *gdb.Model, value any) *gdb.Model {
 			return query.WhereIn("id", dao.TenantMemberGroupMenu.Ctx(ctx).TX(tx).As("menu_filter").Fields("menu_filter.group_id").

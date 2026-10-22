@@ -162,7 +162,7 @@ func (s *sDeletedData) List(ctx context.Context, input *model.DeletedDataListInp
 		if resource.Batch {
 			fields = append(fields, "d.delete_batch_id")
 		}
-		if resource.Table == "sys_dict_data" || resource.Table == "cms_block" {
+		if resource.Table == "sys_dict_data" {
 			fields = append(fields, "d.delete_parent_id")
 		}
 		for _, field := range resource.Fields {
@@ -199,7 +199,7 @@ func (s *sDeletedData) List(ctx context.Context, input *model.DeletedDataListInp
 				item.DeletedBy = ""
 			}
 			item.RestoreBlockedReason = resource.RestoreReason
-			if (resource.Table == "sys_dict_data" || resource.Table == "cms_block") && row["delete_parent_id"].Int64() <= 0 {
+			if (resource.Table == "sys_dict_data") && row["delete_parent_id"].Int64() <= 0 {
 				item.RestoreBlockedReason = "missingParentSnapshot"
 			}
 			item.PurgeBlockedReason = resource.PurgeReason

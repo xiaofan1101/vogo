@@ -29,14 +29,6 @@ func TestMissingSingleRecordsReturnBusinessErrorsPostgres(t *testing.T) {
 			_, err := lockCmsCategoryTx(ctx, tx, tenantID, missingID)
 			return err
 		}},
-		{"page", "页面不存在", func(ctx context.Context, tx gdb.TX) error {
-			_, err := lockCmsPageTx(ctx, tx, tenantID, missingID)
-			return err
-		}},
-		{"page slug", "页面不存在", func(ctx context.Context, tx gdb.TX) error {
-			_, err := lockCmsPageBySlugTx(ctx, tx, tenantID, "missing")
-			return err
-		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			err := tenancy.Service().WithTenantContext(ctx, tenantID, test.run)

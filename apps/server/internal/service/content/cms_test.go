@@ -47,28 +47,10 @@ func TestCmsStrongReferencesUseTenantTransactionsAndParentLocks(t *testing.T) {
 	}
 }
 
-func TestCmsPageOwnsBlockRelationWithoutDatabaseForeignKeys(t *testing.T) {
+func TestPortalHomeReadsPublishedHomePageBlocks(t *testing.T) {
 	source, err := os.ReadFile("cms.go")
 	if err != nil {
 		t.Fatal(err)
-	}
-	pageEdit := sourcecheck.MethodBody(t, string(source), "PageEdit")
-	for _, expected := range []string{"WithTenantContext", "lockCmsPageTx", "CmsBlock"} {
-		if !strings.Contains(pageEdit, expected) {
-			t.Fatalf("page edit must lock the page and move its blocks in one tenant transaction; missing %q", expected)
-		}
-	}
-	pageDelete := sourcecheck.MethodBody(t, string(source), "PageDelete")
-	for _, expected := range []string{"WithTenantContext", "deleteCmsPageTx"} {
-		if !strings.Contains(pageDelete, expected) {
-			t.Fatalf("page delete must reject referenced pages in one tenant transaction; missing %q", expected)
-		}
-	}
-	blockEdit := sourcecheck.MethodBody(t, string(source), "BlockEdit")
-	for _, expected := range []string{"WithTenantContext", "lockCmsPageBySlugTx", "CheckCreatorDataScopeAccessTx"} {
-		if !strings.Contains(blockEdit, expected) {
-			t.Fatalf("block edit must validate its page inside the tenant transaction; missing %q", expected)
-		}
 	}
 	portalHome := sourcecheck.MethodBody(t, string(source), "PortalHome")
 	for _, expected := range []string{"CmsPage", "PageSlug: \"home\"", "Status: consts.StatusEnabled", "filterPortalSiteBlocks"} {

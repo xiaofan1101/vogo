@@ -85,10 +85,8 @@ describe('list display consistency', () => {
   it('shows sort for every sortable business table', () => {
     const expectedSortColumnCount: Record<string, number> = {
       'views/cms/article/index.vue': 1,
-      'views/cms/block/index.vue': 1,
       'views/cms/category/index.vue': 1,
       'views/cms/docs/index.vue': 2,
-      'views/cms/page/index.vue': 1,
       'views/config-center/config/index.vue': 1,
       'views/member/group/index.vue': 1,
       'views/member/level/index.vue': 1,
@@ -184,10 +182,8 @@ describe('list display consistency', () => {
       'views/agent-manager/environments/index.vue': ['columns'],
       'views/agent-manager/nodes/index.vue': ['columns'],
       'views/cms/article/index.vue': ['columns'],
-      'views/cms/block/index.vue': ['columns'],
       'views/cms/category/index.vue': ['columns'],
       'views/cms/docs/index.vue': ['categoryColumns', 'documentColumns'],
-      'views/cms/page/index.vue': ['columns'],
       'views/config-center/config/index.vue': ['appColumns', 'itemColumns'],
       'views/member/group/index.vue': ['columns'],
       'views/member/level/index.vue': ['columns'],

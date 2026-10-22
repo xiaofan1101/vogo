@@ -31,7 +31,7 @@ const resourceGroups = [
       'member:notice',
     ],
   ],
-  ['cms', ['cms:article', 'cms:doc', 'cms:block', 'cms:category', 'cms:doc-category', 'cms:page']],
+  ['cms', ['cms:article', 'cms:doc', 'cms:category', 'cms:doc-category']],
   [
     'tenant',
     [

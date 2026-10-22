@@ -38,30 +38,5 @@
     "summary": "摘要",
     "title": "文章管理",
     "titleOrSummary": "标题/摘要"
-  },
-  "page": {
-    "add": "新增页面",
-    "deleteConfirm": "确定要删除页面“{title}”吗？仍有区块引用时将禁止删除。",
-    "remark": "备注",
-    "seoDescription": "SEO 描述",
-    "seoKeywords": "SEO 关键字",
-    "seoTitle": "SEO 标题",
-    "slug": "页面标识",
-    "slugHint": "留空按标题生成；修改后会同步关联区块",
-    "title": "页面管理",
-    "titleOrSlug": "页面标题/标识",
-    "titleRequired": "请输入页面标题"
-  },
-  "block": {
-    "add": "新增区块",
-    "code": "区块编码",
-    "content": "内容",
-    "deleteConfirm": "确定要删除区块“{title}”吗？",
-    "image": "图片",
-    "link": "链接",
-    "page": "页面",
-    "subtitle": "副标题",
-    "title": "页面区块",
-    "titleOrCode": "标题/编码"
   }
 }

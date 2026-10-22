@@ -115,12 +115,6 @@ var DeletedDataResources = map[string]DeletedDataResource{
 	"cms:doc": {Table: "cms_article", Fields: []string{"title", "slug"}, Query: dao.CmsArticle.Ctx, Filter: deletedDocumentFilter, MutationFields: []string{"type"}, ClearAudit: func(ctx context.Context) any {
 		return do.CmsArticle{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
 	}},
-	"cms:page": {Table: "cms_page", Fields: []string{"title", "slug"}, Query: dao.CmsPage.Ctx, ClearAudit: func(ctx context.Context) any {
-		return do.CmsPage{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
-	}},
-	"cms:block": {Table: "cms_block", Fields: []string{"page_slug", "code", "title"}, Query: dao.CmsBlock.Ctx, MutationFields: []string{"page_slug"}, ClearAudit: func(ctx context.Context) any {
-		return do.CmsBlock{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL"), DeleteParentId: gdb.Raw("NULL")}
-	}},
 	"sms:template": {Table: "sms_template", Fields: []string{"code", "name"}, Query: dao.SmsTemplate.Ctx, MutationFields: []string{"content"}, ClearAudit: func(ctx context.Context) any {
 		return do.SmsTemplate{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
 	}},

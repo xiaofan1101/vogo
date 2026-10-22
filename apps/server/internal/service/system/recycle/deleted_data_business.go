@@ -117,9 +117,6 @@ func validateDeletedNaturalParentsTx(ctx context.Context, tx gdb.TX, table strin
 		case "sys_dict_data":
 			query = dao.SysDictData.Ctx(ctx)
 			data = do.SysDictData{DictType: parent[relation.ParentColumn].String()}
-		case "cms_block":
-			query = dao.CmsBlock.Ctx(ctx)
-			data = do.CmsBlock{PageSlug: parent[relation.ParentColumn].String()}
 		default:
 			return inputerror.Invalid("未配置的自然键关联")
 		}

@@ -82,8 +82,6 @@ func TestPermissionCodesForExtendedRoutes(t *testing.T) {
 			{"/admin/menu/status", "system:menu:edit"},
 			{"/admin/app-config/status", "system:app-config:edit"},
 			{"/admin/cms/category/status", "cms:category:edit"},
-			{"/admin/cms/page/status", "cms:page:edit"},
-			{"/admin/cms/block/status", "cms:block:edit"},
 			{"/admin/cms/doc/category/status", "cms:doc:edit"},
 			{"/admin/member/level/status", "member:level:edit"},
 			{"/admin/member/group/status", "member:group:edit"},
@@ -154,10 +152,6 @@ func TestPermissionCodesForExtendedRoutes(t *testing.T) {
 		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/cms/article/list", false)
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"cms:article:list"})
-
-		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/cms/page/list", false)
-		t.Assert(ok, true)
-		t.Assert(codes, []string{"cms:page:list"})
 
 		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/cms/site", false)
 		t.Assert(ok, true)

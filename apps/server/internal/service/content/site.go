@@ -22,6 +22,11 @@ import (
 
 const siteHomeSlug = "home"
 
+type siteHomePageRef struct {
+	Id   int64  `json:"id"`
+	Slug string `json:"slug"`
+}
+
 type siteHomePage struct {
 	Id             int64  `json:"id"`
 	SeoTitle       string `json:"seo_title"`
@@ -139,17 +144,17 @@ func (s *sCms) SiteSectionSave(ctx context.Context, in *model.CmsSiteSectionInpu
 }
 
 // ensureHomePageTx 返回当前租户的首页记录，不存在时创建启用的首页。
-func ensureHomePageTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64) (cmsPageIdentity, error) {
-	var page cmsPageIdentity
+func ensureHomePageTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64) (siteHomePageRef, error) {
+	var page siteHomePageRef
 	if err := dao.CmsPage.Ctx(ctx).TX(tx).Fields("id,slug").
 		Where(do.CmsPage{TenantId: tenantId, Slug: siteHomeSlug}).WhereNull("deleted_at").
 		LockUpdate().Scan(&page); err != nil && !dbmodel.IsNoRows(err) {
-		return cmsPageIdentity{}, err
+		return siteHomePageRef{}, err
 	}
 	if page.Id > 0 {
 		return page, nil
 	}
-	page = cmsPageIdentity{Id: utility.GenID(), Slug: siteHomeSlug}
+	page = siteHomePageRef{Id: utility.GenID(), Slug: siteHomeSlug}
 	_, err := dao.CmsPage.Ctx(ctx).TX(tx).Data(do.CmsPage{
 		Id: page.Id, TenantId: tenantId, Title: "首页", Slug: siteHomeSlug, Status: consts.StatusEnabled, CreatedBy: userId,
 	}).Insert()

@@ -1,0 +1,117 @@
+import type { SiteTemplate } from '../site/templates';
+import type { SiteState } from '../site/use-site';
+
+import { createApp, h, nextTick, reactive } from 'vue';
+import { createMemoryHistory } from 'vue-router';
+
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { createPortalRouter } from '../router';
+import { fullBlocks, siteState } from '../site/__fixtures__/home';
+import { templateRegistry } from './registry';
+
+const mocked = vi.hoisted(() => ({ state: undefined as unknown }));
+
+vi.mock('../site/use-site', () => ({
+  useSite: () => ({
+    load: async () => {},
+    siteName: () => (mocked.state as SiteState).site?.systemName ?? '',
+    state: mocked.state,
+  }),
+}));
+vi.mock('../member/use-member', () => ({
+  useMember: () => ({
+    load: async () => {},
+    state: { menus: [], notices: [], pointsLogs: [], balanceLogs: [] },
+  }),
+}));
+
+const TEMPLATES: SiteTemplate[] = ['clean'];
+const HOME_SECTIONS = [
+  'announcement',
+  'hero',
+  'features',
+  'showcase',
+  'pricing',
+  'cases',
+  'news',
+  'cta',
+];
+const cleanup: (() => void)[] = [];
+
+async function render(template: SiteTemplate, state: SiteState) {
+  mocked.state = reactive({ ...state, template });
+  const { Home, Layout } = templateRegistry[template];
+  const router = createPortalRouter(createMemoryHistory());
+  await router.push('/');
+  const host = document.createElement('div');
+  document.body.append(host);
+  const app = createApp({ render: () => h(Layout, null, { default: () => h(Home) }) });
+  app.use(router);
+  app.mount(host);
+  cleanup.push(() => {
+    app.unmount();
+    host.remove();
+  });
+  await nextTick();
+  return host;
+}
+
+function sectionsOf(host: HTMLElement) {
+  return [...host.querySelectorAll<HTMLElement>('[data-section]')].map(
+    (element) => element.dataset.section,
+  );
+}
+
+afterEach(() => cleanup.splice(0).forEach((dispose) => dispose()));
+
+describe.each(TEMPLATES)('%s template', (template) => {
+  it('renders every section for a full fixture', async () => {
+    const host = await render(
+      template,
+      siteState({ blocks: fullBlocks, name: 'Vogo SaaS 平台', withArticles: true }),
+    );
+    expect(sectionsOf(host)).toEqual(expect.arrayContaining([...HOME_SECTIONS, 'footer']));
+    expect(host.textContent).toContain('一套系统，交付每一个租户');
+    expect(host.textContent).toContain('京ICP备1号');
+  });
+
+  it('renders only fallback hero and footer for an empty tenant', async () => {
+    const host = await render(template, siteState({ blocks: [], name: 'Nova 教育' }));
+    expect(sectionsOf(host).sort()).toEqual(['footer', 'hero']);
+    expect(host.textContent).not.toContain('Vogo');
+    const heroLinks = [...host.querySelectorAll<HTMLAnchorElement>('[data-section="hero"] a')];
+    expect(heroLinks.map((link) => link.getAttribute('href'))).toEqual(['/member', '/member']);
+  });
+
+  it('applies brand color variable', async () => {
+    const host = await render(
+      template,
+      siteState({ blocks: [], brandColor: '#10b981', name: 'Nova' }),
+    );
+    expect(
+      host.querySelector<HTMLElement>(`.tpl-${template}`)!.style.getPropertyValue('--brand'),
+    ).toBe('#10b981');
+  });
+
+  it('ignores unknown icon names', async () => {
+    const blocks = [
+      {
+        ...fullBlocks.find((block) => block.code === 'features')!,
+        extra: { items: [{ icon: 'rocket', title: '火箭' }] },
+      },
+    ];
+    const host = await render(template, siteState({ blocks, name: 'Nova' }));
+    const card = host.querySelector('[data-section="features"]')!;
+    expect(card.textContent).toContain('火箭');
+    expect(card.querySelector('svg')).toBeNull();
+  });
+
+  it('hides a features section whose items are empty', async () => {
+    const blocks = [
+      { ...fullBlocks.find((block) => block.code === 'features')!, extra: { items: [] } },
+    ];
+    const host = await render(template, siteState({ blocks, name: 'Nova' }));
+    expect(sectionsOf(host)).not.toContain('features');
+  });
+});

@@ -59,6 +59,11 @@ const zh = {
   navNews: '动态',
   navPricing: '价格',
   registerMember: '注册会员',
+  menu: '菜单',
+  readMore: '阅读全文',
+  supported: '支持',
+  unsupported: '不支持',
+  viewAll: '查看全部',
 } as const;
 
 const en: Record<keyof typeof zh, string> = {
@@ -122,6 +127,11 @@ const en: Record<keyof typeof zh, string> = {
   navNews: 'News',
   navPricing: 'Pricing',
   registerMember: 'Join now',
+  menu: 'Menu',
+  readMore: 'Read more',
+  supported: 'Supported',
+  unsupported: 'Not included',
+  viewAll: 'View all',
 };
 
 export const copy = /^zh\b/i.test(navigator.language) ? zh : en;

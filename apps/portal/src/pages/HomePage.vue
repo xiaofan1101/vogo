@@ -1,17 +1,17 @@
 <script lang="ts" setup>
-import { onMounted } from 'vue';
+import { computed } from 'vue';
 
 import { useSite } from '../site/use-site';
+import { templateRegistry } from '../templates/registry';
 
 defineOptions({ name: 'PortalHomePage' });
 
-const { load, siteName, state } = useSite();
-
-onMounted(load);
+const { state } = useSite();
+const Home = computed(() => templateRegistry[state.template].Home);
 </script>
 
 <template>
-  <main :aria-busy="state.loading">
-    <h1>{{ siteName() }}</h1>
-  </main>
+  <p v-if="state.error" class="page empty-state" role="alert">{{ state.error }}</p>
+  <component :is="Home" v-else-if="state.loaded" />
+  <div v-else class="page" :aria-busy="state.loading"></div>
 </template>

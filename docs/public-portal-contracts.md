@@ -7,3 +7,9 @@
 删除原 `api/admin/content/portal.go`、后台 Portal 控制器及聚合入口，同步路由绑定和生成 OpenAPI。源码归属变更不改变现有 `/api/v1/site/config`、`/cms/*`、`/member/register`、`/member/login`、`/member/profile` 的 HTTP 路径、参数或 JSON 字段。后台内容编辑仍由原后台模块负责。
 
 验证：展开新旧 OpenAPI 的全部引用后，七个入口的请求与响应契约逐项一致；公开内容响应类型归属、嵌套内容映射、会员字符串 ID、未登录拒绝访问、全量 Go 测试及字段权限目录检查通过。前端 UI、共享类型、SQL 和 i18n 不受影响；服务包进一步拆分仍属于 F08。没有额外主动逻辑。
+
+## 官网模板与首页板块
+
+`/api/v1/site/config` 与 `/api/v1/cms/home` 的 `site` 增加 `template`（`clean` / `gradient` / `midnight`）和 `brandColor`（`#RRGGBB` 或空串）。两者来自租户级运行配置 `site.template`、`site.brandColor`，读取时统一归一化：非法或缺失的模板返回 `clean`，非法品牌色返回空串，由门户使用模板默认色。
+
+`/api/v1/cms/home` 的 `blocks` 只返回应展示的官网板块：code 必须属于 `announcement`、`hero`、`features`、`showcase`、`pricing`、`cases`、`cta`、`footer`，按此顺序排列，且满足服务端 `SiteSectionVisible` 判定（停用、空列表或缺少必填标题的板块不返回）。首屏与页脚缺失时由门户使用界面文案兜底，不写入数据库。

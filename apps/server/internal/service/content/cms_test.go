@@ -71,7 +71,7 @@ func TestCmsPageOwnsBlockRelationWithoutDatabaseForeignKeys(t *testing.T) {
 		}
 	}
 	portalHome := sourcecheck.MethodBody(t, string(source), "PortalHome")
-	for _, expected := range []string{"CmsPage", "PageSlug: \"home\"", "Status: consts.StatusEnabled"} {
+	for _, expected := range []string{"CmsPage", "PageSlug: \"home\"", "Status: consts.StatusEnabled", "filterPortalSiteBlocks"} {
 		if !strings.Contains(portalHome, expected) {
 			t.Fatalf("portal home must only expose blocks owned by the published home page; missing %q", expected)
 		}

@@ -21522,6 +21522,10 @@
           "adminEntryEnabled": {
             "type": "boolean"
           },
+          "brandColor": {
+            "description": "官网品牌色，空表示使用模板默认色",
+            "type": "string"
+          },
           "defaultHomePath": {
             "type": "string"
           },
@@ -21544,6 +21548,10 @@
             "type": "boolean"
           },
           "systemName": {
+            "type": "string"
+          },
+          "template": {
+            "description": "官网模板：clean / gradient / midnight",
             "type": "string"
           },
           "tenantId": {

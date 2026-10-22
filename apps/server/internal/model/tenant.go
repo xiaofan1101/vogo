@@ -83,6 +83,8 @@ type TenantPublicConfigOutput struct {
 	RememberAccountEnabled bool
 	MaintenanceEnabled     bool
 	MaintenanceMessage     string
+	Template               string
+	BrandColor             string
 }
 
 type TenantEditInput struct {

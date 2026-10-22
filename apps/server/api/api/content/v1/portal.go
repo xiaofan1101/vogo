@@ -20,6 +20,8 @@ type PortalSiteConfigRes struct {
 	RememberAccountEnabled bool                   `json:"rememberAccountEnabled"`
 	MaintenanceEnabled     bool                   `json:"maintenanceEnabled"`
 	MaintenanceMessage     string                 `json:"maintenanceMessage"`
+	Template               string                 `json:"template" dc:"官网模板：clean / gradient / midnight"`
+	BrandColor             string                 `json:"brandColor" dc:"官网品牌色，空表示使用模板默认色"`
 }
 
 type PortalHomeReq struct {

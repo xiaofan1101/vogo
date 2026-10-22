@@ -97,6 +97,23 @@ func SiteSectionVisible(code string, status int, title string, extra map[string]
 	return false
 }
 
+// filterPortalSiteBlocks 只保留应展示的已知板块，并按 SiteSectionCodes 排序；不修改入参。
+func filterPortalSiteBlocks(items []model.CmsBlockItem) []model.CmsBlockItem {
+	byCode := make(map[string]model.CmsBlockItem, len(items))
+	for _, item := range items {
+		if SiteSectionVisible(item.Code, item.Status, item.Title, item.Extra) {
+			byCode[item.Code] = item
+		}
+	}
+	result := make([]model.CmsBlockItem, 0, len(byCode))
+	for _, code := range SiteSectionCodes {
+		if item, ok := byCode[code]; ok {
+			result = append(result, item)
+		}
+	}
+	return result
+}
+
 func normalizeHeroExtra(r *siteReader, extra map[string]interface{}) map[string]interface{} {
 	return siteCompact(map[string]interface{}{
 		"badge":           r.text(extra["badge"], siteBadgeMax, "角标"),

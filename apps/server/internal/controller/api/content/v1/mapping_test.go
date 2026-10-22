@@ -5,6 +5,13 @@ import (
 	"vogo/internal/model"
 )
 
+func TestPortalSiteConfigMapsAppearance(t *testing.T) {
+	response := mapTenantPublicConfigOutput(&model.TenantPublicConfigOutput{TenantId: "tenant-a", Template: "gradient", BrandColor: "#6d28d9"})
+	if response.Template != "gradient" || response.BrandColor != "#6d28d9" {
+		t.Fatalf("site appearance not mapped: %+v", response)
+	}
+}
+
 func TestPortalMappingPreservesSiteAndContent(t *testing.T) {
 	response := mapPortalHomeOutput(&model.CmsPortalHomeOutput{
 		Site: model.TenantPublicConfigOutput{

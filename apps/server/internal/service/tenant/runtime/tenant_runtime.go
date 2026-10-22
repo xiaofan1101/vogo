@@ -281,8 +281,17 @@ func (s *sTenantRuntime) applyPublicSystemConfig(ctx context.Context, result *mo
 		result.RememberAccountEnabled = systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, result.TenantId, "auth.rememberAccountEnabled", true)
 		result.MaintenanceEnabled = systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, result.TenantId, "system.maintenance.enabled", false)
 		result.MaintenanceMessage = systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, "system.maintenance.message", "系统维护中，请稍后再试")
+		applySiteAppearance(result,
+			systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, systemconfig.SiteTemplateKey, systemconfig.DefaultSiteTemplate),
+			systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, systemconfig.SiteBrandColorKey, ""))
 		return nil
 	})
+}
+
+// applySiteAppearance 写入官网模板与品牌色；备份恢复等路径可能绕过写入校验，读取时统一回退。
+func applySiteAppearance(result *model.TenantPublicConfigOutput, template, brandColor string) {
+	result.Template = systemconfig.NormalizeSiteTemplate(template)
+	result.BrandColor = systemconfig.NormalizeSiteBrandColor(brandColor)
 }
 
 func shouldFallbackTenantPublicConfigToDefault(tenantId, host string, err error) bool {

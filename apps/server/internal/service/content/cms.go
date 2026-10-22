@@ -774,7 +774,7 @@ func (s *sCms) PortalHome(ctx context.Context, input *model.CmsPortalHomeInput) 
 		return nil, err
 	}
 	normalizeCmsBlockItems(blocks)
-	return &model.CmsPortalHomeOutput{Site: *site, Page: page, Blocks: blocks, Articles: articles}, nil
+	return &model.CmsPortalHomeOutput{Site: *site, Page: page, Blocks: filterPortalSiteBlocks(blocks), Articles: articles}, nil
 }
 
 func (s *sCms) PortalArticleList(ctx context.Context, input *model.CmsPortalArticleListInput) (*model.CmsArticleListOutput, error) {

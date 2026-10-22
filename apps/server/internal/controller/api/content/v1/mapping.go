@@ -15,7 +15,7 @@ func mapTenantPublicConfigOutput(output *model.TenantPublicConfigOutput) *v1.Por
 		Domain: output.Domain, Logo: output.Logo, Theme: output.Theme,
 		AdminEntryEnabled: output.AdminEntryEnabled, DefaultHomePath: output.DefaultHomePath,
 		RememberAccountEnabled: output.RememberAccountEnabled, MaintenanceEnabled: output.MaintenanceEnabled,
-		MaintenanceMessage: output.MaintenanceMessage,
+		MaintenanceMessage: output.MaintenanceMessage, Template: output.Template, BrandColor: output.BrandColor,
 	}
 }
 

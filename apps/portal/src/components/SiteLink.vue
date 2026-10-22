@@ -5,23 +5,26 @@ defineOptions({ name: 'SiteLink' });
 
 const props = defineProps<{ to: string }>();
 
-/** 站内页面走前端路由；后台入口与外部地址使用普通链接，外部地址新窗口打开。 */
-const isRoute = computed(
+const target = computed(() => props.to.trim());
+const isSitePath = computed(
   () =>
-    props.to.startsWith('/') &&
-    !props.to.startsWith('//') &&
-    !props.to.startsWith('/admin') &&
-    !props.to.startsWith('/api/'),
+    target.value.startsWith('/') && !target.value.startsWith('//') && !target.value.includes('\\'),
 );
-const isExternal = computed(() => /^https?:\/\//.test(props.to));
+const isExternal = computed(() => /^https?:\/\/[^\s/]/i.test(target.value));
+/** 站内页面走前端路由；后台入口与接口路径使用普通链接。 */
+const isRoute = computed(
+  () => isSitePath.value && !target.value.startsWith('/admin') && !target.value.startsWith('/api/'),
+);
 </script>
 
 <template>
-  <RouterLink v-if="isRoute" :to="to"><slot></slot></RouterLink>
+  <RouterLink v-if="isRoute" :to="target"><slot></slot></RouterLink>
   <a
-    v-else
-    :href="to"
+    v-else-if="isSitePath || isExternal"
+    :href="target"
     :rel="isExternal ? 'noopener noreferrer' : undefined"
     :target="isExternal ? '_blank' : undefined"
     ><slot></slot></a>
+  <!-- 不在白名单内的地址（如 javascript:、data:、协议相对地址）只显示文字，不生成链接。 -->
+  <span v-else><slot></slot></span>
 </template>

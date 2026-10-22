@@ -90,17 +90,31 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
+async function openTab(host: HTMLElement, label: string) {
+  const tab = [...host.querySelectorAll<HTMLElement>('[role="tab"]')].find(
+    (element) => element.textContent?.trim() === label,
+  );
+  expect(tab, `tab ${label}`).toBeDefined();
+  tab!.click();
+  await flush();
+}
+
 describe('CMS site settings', () => {
-  it('renders three templates and every section', async () => {
+  it('separates content, appearance and SEO into tabs, opening on page content', async () => {
     const host = await mount();
-    expect(host.querySelectorAll('[data-template]')).toHaveLength(3);
+    const tabs = [...host.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent?.trim());
+    expect(tabs).toEqual([cmsLabels.site.sections, cmsLabels.site.appearance, cmsLabels.site.seo]);
     expect(host.querySelectorAll('[data-section-row]')).toHaveLength(8);
     expect(host.textContent).toContain(cmsLabels.site.state.fallback);
     expect(host.textContent).toContain(cmsLabels.site.state.empty);
+    expect(host.querySelector('[data-template]')).toBeNull();
+    expect(host.querySelector('[data-action="save-seo"]')).toBeNull();
   });
 
-  it('saves the selected template', async () => {
+  it('saves the selected template from the appearance tab', async () => {
     const host = await mount();
+    await openTab(host, cmsLabels.site.appearance);
+    expect(host.querySelectorAll('[data-template]')).toHaveLength(3);
     host.querySelector<HTMLElement>('[data-template="midnight"]')!.click();
     await flush();
     host.querySelector<HTMLButtonElement>('[data-action="save-appearance"]')!.click();
@@ -111,10 +125,12 @@ describe('CMS site settings', () => {
   it('is read-only without the edit permission', async () => {
     api.edit = false;
     const host = await mount();
+    await openTab(host, cmsLabels.site.appearance);
     expect(host.querySelector('[data-action="save-appearance"]')).toBeNull();
-    expect(host.querySelector('[data-action="save-seo"]')).toBeNull();
     host.querySelector<HTMLElement>('[data-template="gradient"]')!.click();
     await flush();
     expect(host.querySelector('[data-template="gradient"]')!.className).not.toContain('is-active');
+    await openTab(host, cmsLabels.site.seo);
+    expect(host.querySelector('[data-action="save-seo"]')).toBeNull();
   });
 });

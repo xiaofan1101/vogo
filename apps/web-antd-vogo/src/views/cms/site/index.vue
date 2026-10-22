@@ -31,6 +31,9 @@ const savingSeo = ref(false);
 const appearance = reactive<CmsSiteApi.AppearanceParams>({ brandColor: '', template: 'clean' });
 const seo = reactive<CmsSiteApi.SeoParams>({ seoDescription: '', seoKeywords: '', seoTitle: '' });
 const sections = ref<CmsSiteApi.Section[]>([]);
+type SiteTab = 'appearance' | 'sections' | 'seo';
+
+const activeTab = ref<SiteTab>('sections');
 const editorOpen = ref(false);
 const editing = ref<CmsSiteApi.Section>();
 const brandColorValid = computed(
@@ -105,107 +108,117 @@ onMounted(load);
       <a-button @click="openPreview('/')">{{ $t('cms.site.previewSite') }}</a-button>
     </div>
     <a-spin :spinning="loading">
-      <a-card class="mb-4" :title="$t('cms.site.appearance')">
-        <p class="mb-3 text-sm opacity-70">{{ $t('cms.site.appearanceHint') }}</p>
-        <div class="site-templates">
-          <div
-            v-for="template in SITE_TEMPLATES"
-            :key="template"
-            class="site-template"
-            :class="[{ 'is-active': appearance.template === template }]"
-            :data-template="template"
-            role="button"
-            tabindex="0"
-            @click="selectTemplate(template)"
-            @keydown.enter="selectTemplate(template)"
-          >
-            <div class="site-template-thumb" :class="[`thumb-${template}`]"></div>
-            <div class="font-medium">{{ $t(`cms.site.templates.${template}.name`) }}</div>
-            <div class="text-xs opacity-70">
-              {{ $t(`cms.site.templates.${template}.description`) }}
+      <a-card>
+        <a-tabs v-model:active-key="activeTab">
+          <a-tab-pane key="sections" :tab="$t('cms.site.sections')">
+            <p class="mb-3 text-sm opacity-70">{{ $t('cms.site.sectionsHint') }}</p>
+            <div
+              v-for="section in sections"
+              :key="section.code"
+              class="site-section-row"
+              :data-section-row="section.code"
+            >
+              <span class="font-medium">{{ $t(`cms.site.sectionNames.${section.code}`) }}</span>
+              <a-tag :color="STATE_COLORS[sectionState(section)]">
+                {{ $t(`cms.site.state.${sectionState(section)}`) }}
+              </a-tag>
+              <span class="ml-auto flex items-center gap-3">
+                <a-switch
+                  :checked="section.status === 1"
+                  :disabled="!canEdit || !section.configured"
+                  size="small"
+                  @change="
+                    (checked: boolean | number | string) => toggleSection(section, checked === true)
+                  "
+                />
+                <a-button v-if="canEdit" size="small" @click="editSection(section)">
+                  {{ $t('cms.site.edit') }}
+                </a-button>
+              </span>
             </div>
-            <a-button size="small" type="link" @click.stop="openPreview(`/?template=${template}`)">
-              {{ $t('cms.site.preview') }}
-            </a-button>
-          </div>
-        </div>
-        <a-form class="mt-4 max-w-xl" :disabled="!canEdit" layout="vertical">
-          <a-form-item
-            :help="
-              brandColorValid ? $t('cms.site.brandColorHint') : $t('cms.site.brandColorInvalid')
-            "
-            :label="$t('cms.site.brandColor')"
-            :validate-status="brandColorValid ? '' : 'error'"
-          >
-            <div class="flex items-center gap-2">
-              <a-input v-model:value="appearance.brandColor" allow-clear placeholder="#1d4ed8" />
-              <span
-                class="site-color-swatch"
-                :style="{ background: brandColorValid ? appearance.brandColor : 'transparent' }"
-              ></span>
+          </a-tab-pane>
+          <a-tab-pane key="appearance" :tab="$t('cms.site.appearance')">
+            <p class="mb-3 text-sm opacity-70">{{ $t('cms.site.appearanceHint') }}</p>
+            <div class="site-templates">
+              <div
+                v-for="template in SITE_TEMPLATES"
+                :key="template"
+                class="site-template"
+                :class="[{ 'is-active': appearance.template === template }]"
+                :data-template="template"
+                role="button"
+                tabindex="0"
+                @click="selectTemplate(template)"
+                @keydown.enter="selectTemplate(template)"
+              >
+                <div class="site-template-thumb" :class="[`thumb-${template}`]"></div>
+                <div class="font-medium">{{ $t(`cms.site.templates.${template}.name`) }}</div>
+                <div class="text-xs opacity-70">
+                  {{ $t(`cms.site.templates.${template}.description`) }}
+                </div>
+                <a-button
+                  size="small"
+                  type="link"
+                  @click.stop="openPreview(`/?template=${template}`)"
+                >
+                  {{ $t('cms.site.preview') }}
+                </a-button>
+              </div>
             </div>
-          </a-form-item>
-          <a-button
-            v-if="canEdit"
-            data-action="save-appearance"
-            :loading="savingAppearance"
-            type="primary"
-            @click="saveAppearance"
-          >
-            {{ $t('cms.site.saveAppearance') }}
-          </a-button>
-        </a-form>
-      </a-card>
-
-      <a-card class="mb-4" :title="$t('cms.site.seo')">
-        <a-form class="max-w-xl" :disabled="!canEdit" layout="vertical">
-          <a-form-item :label="$t('cms.site.seoTitle')">
-            <a-input v-model:value="seo.seoTitle" :maxlength="200" />
-          </a-form-item>
-          <a-form-item :label="$t('cms.site.seoKeywords')">
-            <a-input v-model:value="seo.seoKeywords" :maxlength="255" />
-          </a-form-item>
-          <a-form-item :label="$t('cms.site.seoDescription')">
-            <a-textarea v-model:value="seo.seoDescription" :maxlength="500" :rows="3" />
-          </a-form-item>
-          <a-button
-            v-if="canEdit"
-            data-action="save-seo"
-            :loading="savingSeo"
-            type="primary"
-            @click="saveSeo"
-          >
-            {{ $t('cms.site.saveSeo') }}
-          </a-button>
-        </a-form>
-      </a-card>
-
-      <a-card :title="$t('cms.site.sections')">
-        <p class="mb-3 text-sm opacity-70">{{ $t('cms.site.sectionsHint') }}</p>
-        <div
-          v-for="section in sections"
-          :key="section.code"
-          class="site-section-row"
-          :data-section-row="section.code"
-        >
-          <span class="font-medium">{{ $t(`cms.site.sectionNames.${section.code}`) }}</span>
-          <a-tag :color="STATE_COLORS[sectionState(section)]">
-            {{ $t(`cms.site.state.${sectionState(section)}`) }}
-          </a-tag>
-          <span class="ml-auto flex items-center gap-3">
-            <a-switch
-              :checked="section.status === 1"
-              :disabled="!canEdit || !section.configured"
-              size="small"
-              @change="
-                (checked: boolean | number | string) => toggleSection(section, checked === true)
-              "
-            />
-            <a-button v-if="canEdit" size="small" @click="editSection(section)">
-              {{ $t('cms.site.edit') }}
-            </a-button>
-          </span>
-        </div>
+            <a-form class="mt-4 max-w-xl" :disabled="!canEdit" layout="vertical">
+              <a-form-item
+                :help="
+                  brandColorValid ? $t('cms.site.brandColorHint') : $t('cms.site.brandColorInvalid')
+                "
+                :label="$t('cms.site.brandColor')"
+                :validate-status="brandColorValid ? '' : 'error'"
+              >
+                <div class="flex items-center gap-2">
+                  <a-input
+                    v-model:value="appearance.brandColor"
+                    allow-clear
+                    placeholder="#1d4ed8"
+                  />
+                  <span
+                    class="site-color-swatch"
+                    :style="{ background: brandColorValid ? appearance.brandColor : 'transparent' }"
+                  ></span>
+                </div>
+              </a-form-item>
+              <a-button
+                v-if="canEdit"
+                data-action="save-appearance"
+                :loading="savingAppearance"
+                type="primary"
+                @click="saveAppearance"
+              >
+                {{ $t('cms.site.saveAppearance') }}
+              </a-button>
+            </a-form>
+          </a-tab-pane>
+          <a-tab-pane key="seo" :tab="$t('cms.site.seo')">
+            <a-form class="max-w-xl" :disabled="!canEdit" layout="vertical">
+              <a-form-item :label="$t('cms.site.seoTitle')">
+                <a-input v-model:value="seo.seoTitle" :maxlength="200" />
+              </a-form-item>
+              <a-form-item :label="$t('cms.site.seoKeywords')">
+                <a-input v-model:value="seo.seoKeywords" :maxlength="255" />
+              </a-form-item>
+              <a-form-item :label="$t('cms.site.seoDescription')">
+                <a-textarea v-model:value="seo.seoDescription" :maxlength="500" :rows="3" />
+              </a-form-item>
+              <a-button
+                v-if="canEdit"
+                data-action="save-seo"
+                :loading="savingSeo"
+                type="primary"
+                @click="saveSeo"
+              >
+                {{ $t('cms.site.saveSeo') }}
+              </a-button>
+            </a-form>
+          </a-tab-pane>
+        </a-tabs>
       </a-card>
     </a-spin>
     <SectionEditor v-model:open="editorOpen" :section="editing" @saved="load" />

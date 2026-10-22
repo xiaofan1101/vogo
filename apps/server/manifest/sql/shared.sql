@@ -2250,6 +2250,7 @@ INSERT INTO shared.sys_config (id, tenant_id, group_name, name, key, value, type
 VALUES
   (120001, 'default', 'basic', '平台名称', 'site.name', 'Vogo SaaS 平台', 'string', 1, 1, '用于后台标题和默认展示', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120002, 'default', 'basic', '显示后台入口', 'site.adminEntryEnabled', 'true', 'boolean', 1, 2, '官网是否展示后台入口', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120078, 'default', 'basic', '官网模板', 'site.template', 'clean', 'string', 1, 2, '官网使用的模板：clean / gradient / midnight', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120003, 'default', 'basic', '默认首页路径', 'tenant.defaultHomePath', '/analytics', 'string', 1, 3, '后台登录后的默认首页', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120004, 'default', 'basic', '维护模式', 'system.maintenance.enabled', 'false', 'boolean', 1, 4, '是否进入系统维护状态', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120005, 'default', 'basic', '维护提示文案', 'system.maintenance.message', '系统维护中，请稍后再试', 'textarea', 1, 5, '维护模式对用户展示的提示', NULL, NULL, NULL, NOW(), NOW(), NULL),

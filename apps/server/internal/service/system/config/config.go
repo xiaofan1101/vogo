@@ -34,6 +34,8 @@ func systemRuntimeConfigKeys() map[string]string {
 	return map[string]string{
 		"site.name":                            "租户公开配置和登录页标题",
 		"site.adminEntryEnabled":               "官网后台入口显示控制",
+		SiteTemplateKey:                        "官网模板",
+		SiteBrandColorKey:                      "官网品牌色",
 		"tenant.defaultHomePath":               "后台用户默认首页",
 		"system.maintenance.enabled":           "后台维护模式阻断",
 		"system.maintenance.message":           "后台维护模式提示",
@@ -119,6 +121,9 @@ func (s *sConfig) List(ctx context.Context, req *model.ConfigListInput) (*model.
 
 // Edit 创建或更新系统配置
 func (s *sConfig) Edit(ctx context.Context, req *model.ConfigEditInput) error {
+	if err := ValidateRuntimeValue(req.Key, req.Value); err != nil {
+		return err
+	}
 	if req.Id > 0 {
 		_, err := dao.SysConfig.Ctx(ctx).
 			Where(do.SysConfig{TenantId: bizctx.TenantIDOrDefault(ctx)}).

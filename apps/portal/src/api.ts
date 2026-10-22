@@ -9,6 +9,8 @@ export interface SiteConfig {
   domain: string;
   logo: string;
   theme: Record<string, any>;
+  template: string;
+  brandColor: string;
 }
 
 export interface BlockItem {
@@ -20,6 +22,7 @@ export interface BlockItem {
   content: string;
   image: string;
   linkUrl: string;
+  extra: Record<string, unknown>;
   status: number;
   sort: number;
 }
@@ -186,10 +189,14 @@ export function getHomeDataApi() {
   return request<HomeData>(withTenantQuery('/cms/home'));
 }
 
-export function getArticleListApi() {
+export function getArticleListApi(page = 1, pageSize = 8) {
   return request<{ items: ArticleItem[]; total: number }>(
-    withTenantQuery('/cms/articles', { page: '1', pageSize: '8' }),
+    withTenantQuery('/cms/articles', { page: String(page), pageSize: String(pageSize) }),
   );
+}
+
+export function getArticleDetailApi(slug: string) {
+  return request<{ item: ArticleItem }>(withTenantQuery('/cms/article/detail', { slug }));
 }
 
 export function registerApi(data: {

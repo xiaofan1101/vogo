@@ -26,7 +26,7 @@ vi.mock('../member/use-member', () => ({
   }),
 }));
 
-const TEMPLATES: SiteTemplate[] = ['clean'];
+const TEMPLATES: SiteTemplate[] = ['clean', 'gradient'];
 const HOME_SECTIONS = [
   'announcement',
   'hero',
@@ -76,6 +76,14 @@ describe.each(TEMPLATES)('%s template', (template) => {
     expect(host.textContent).toContain('京ICP备1号');
   });
 
+  it('renders sections in the shared order', async () => {
+    const host = await render(
+      template,
+      siteState({ blocks: fullBlocks, name: 'Vogo SaaS 平台', withArticles: true }),
+    );
+    expect(sectionsOf(host)).toEqual([...HOME_SECTIONS, 'footer']);
+  });
+
   it('renders only fallback hero and footer for an empty tenant', async () => {
     const host = await render(template, siteState({ blocks: [], name: 'Nova 教育' }));
     expect(sectionsOf(host).sort()).toEqual(['footer', 'hero']);
@@ -113,5 +121,26 @@ describe.each(TEMPLATES)('%s template', (template) => {
     ];
     const host = await render(template, siteState({ blocks, name: 'Nova' }));
     expect(sectionsOf(host)).not.toContain('features');
+  });
+});
+
+describe('gradient template', () => {
+  it('splits the hero title for gradient emphasis', async () => {
+    const hero = {
+      ...fullBlocks.find((block) => block.code === 'hero')!,
+      title: '让每一个租户的业务，上线更快',
+    };
+    const host = await render('gradient', siteState({ blocks: [hero], name: 'Nova' }));
+    const title = host.querySelector('[data-section="hero"] h1')!;
+    expect(title.textContent).toBe('让每一个租户的业务，上线更快');
+    expect(title.querySelector('[data-emphasis]')!.textContent).toBe('上线更快');
+  });
+
+  it('keeps a title without separators as a single emphasis', async () => {
+    const hero = { ...fullBlocks.find((block) => block.code === 'hero')!, title: 'Nova 教育' };
+    const host = await render('gradient', siteState({ blocks: [hero], name: 'Nova' }));
+    expect(host.querySelector('[data-section="hero"] [data-emphasis]')!.textContent).toBe(
+      'Nova 教育',
+    );
   });
 });

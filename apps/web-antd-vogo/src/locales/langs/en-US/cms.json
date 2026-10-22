@@ -38,5 +38,98 @@
     "summary": "Summary",
     "title": "Articles",
     "titleOrSummary": "Title / Summary"
+  },
+  "site": {
+    "title": "Website",
+    "appearance": "Appearance",
+    "appearanceHint": "Choose the website template and brand color. Switching templates keeps your content.",
+    "template": "Template",
+    "preview": "Preview",
+    "templates": {
+      "clean": {
+        "name": "Clean",
+        "description": "White background with a single brand color"
+      },
+      "gradient": {
+        "name": "Gradient",
+        "description": "Soft gradient hero with a large product shot"
+      },
+      "midnight": {
+        "name": "Midnight",
+        "description": "Dark background with a bento layout"
+      }
+    },
+    "brandColor": "Brand Color",
+    "brandColorHint": "Use #RRGGBB, or leave empty for the template default",
+    "brandColorInvalid": "Brand color must use the #RRGGBB format",
+    "saveAppearance": "Save Appearance",
+    "seo": "Home Page SEO",
+    "seoTitle": "Page Title",
+    "seoKeywords": "Keywords",
+    "seoDescription": "Description",
+    "saveSeo": "Save SEO",
+    "sections": "Page Content",
+    "sectionsHint": "A section appears on the website once it has content and is enabled. The hero and footer fall back to the site name.",
+    "previewSite": "Preview Website",
+    "edit": "Edit",
+    "enabled": "Enabled",
+    "state": {
+      "visible": "Visible",
+      "fallback": "Fallback",
+      "disabled": "Disabled",
+      "empty": "Empty · Hidden"
+    },
+    "sectionNames": {
+      "announcement": "Announcement",
+      "hero": "Hero",
+      "features": "Features",
+      "showcase": "Showcase",
+      "pricing": "Plan Comparison",
+      "cases": "Customer Cases",
+      "cta": "Call to Action",
+      "footer": "Footer"
+    },
+    "fields": {
+      "title": "Title",
+      "subtitle": "Subtitle",
+      "content": "Summary",
+      "image": "Image URL",
+      "imageHint": "An https:// URL or a site path starting with /",
+      "linkUrl": "Link URL",
+      "badge": "Badge",
+      "primaryAction": "Primary Button",
+      "secondaryAction": "Secondary Button",
+      "actionText": "Button Text",
+      "actionUrl": "Button URL",
+      "highlights": "Highlights (one per line, up to 3)",
+      "items": "Items",
+      "icon": "Icon",
+      "description": "Description",
+      "points": "Points (one per line)",
+      "kicker": "Label",
+      "pointTitle": "Point Title",
+      "pointText": "Point Text",
+      "linkText": "Link Text",
+      "plans": "Plans",
+      "planName": "Plan Name",
+      "planNote": "Plan Note",
+      "highlighted": "Recommended",
+      "rows": "Rows",
+      "rowLabel": "Feature",
+      "valueHint": "Use yes for supported and no for unsupported; other text is shown as is",
+      "name": "Name",
+      "logo": "Logo URL",
+      "summary": "Summary",
+      "columns": "Columns",
+      "columnTitle": "Column Title",
+      "links": "Links (one per line: text|url)",
+      "icp": "ICP Number"
+    },
+    "add": "Add",
+    "remove": "Remove",
+    "moveUp": "Move Up",
+    "moveDown": "Move Down",
+    "save": "Save",
+    "saved": "Saved"
   }
 }

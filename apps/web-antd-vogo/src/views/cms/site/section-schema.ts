@@ -1,0 +1,321 @@
+import type { CmsSiteApi } from '#/api/cms/site';
+
+/** 官网模板，顺序与服务端一致。 */
+export const SITE_TEMPLATES: CmsSiteApi.SiteTemplate[] = ['clean', 'gradient', 'midnight'];
+
+/** 官网首页板块，顺序即门户呈现顺序。 */
+export const SITE_SECTION_CODES = [
+  'announcement',
+  'hero',
+  'features',
+  'showcase',
+  'pricing',
+  'cases',
+  'cta',
+  'footer',
+] as const;
+
+/** 板块可选图标，与服务端 SiteIcons 一致。 */
+export const SITE_ICONS = [
+  'layers',
+  'users',
+  'file-text',
+  'sliders',
+  'cpu',
+  'activity',
+  'shield',
+  'bell',
+  'git-branch',
+  'globe',
+  'database',
+  'lock',
+  'zap',
+  'cloud',
+  'bar-chart',
+  'message-square',
+] as const;
+
+export type SectionState = 'disabled' | 'empty' | 'fallback' | 'visible';
+
+const FALLBACK_SECTIONS = new Set(['footer', 'hero']);
+
+/** 后台展示的板块状态：未配置的首屏与页脚使用门户兜底，其余未配置即隐藏。 */
+export function sectionState(section: CmsSiteApi.Section): SectionState {
+  if (!section.configured) {
+    return FALLBACK_SECTIONS.has(section.code) ? 'fallback' : 'empty';
+  }
+  if (section.status !== 1) {
+    return 'disabled';
+  }
+  return section.visible ? 'visible' : 'empty';
+}
+
+/** 返回板块结构化字段的空模板。 */
+export function emptyExtra(code: string): Record<string, unknown> {
+  switch (code) {
+    case 'cases':
+    case 'features':
+    case 'showcase': {
+      return { items: [] };
+    }
+    case 'cta':
+    case 'hero': {
+      return { primaryAction: { text: '', url: '' }, secondaryAction: { text: '', url: '' } };
+    }
+    case 'footer': {
+      return { columns: [], icp: '' };
+    }
+    case 'pricing': {
+      return { plans: [], rows: [] };
+    }
+    default: {
+      return {};
+    }
+  }
+}
+
+export interface SiteAction {
+  text: string;
+  url: string;
+}
+
+export interface FeatureDraft {
+  description: string;
+  icon: string;
+  /** 每行一条要点。 */
+  points: string;
+  title: string;
+}
+
+export interface ShowcasePointDraft {
+  text: string;
+  title: string;
+}
+
+export interface ShowcaseDraft {
+  description: string;
+  image: string;
+  kicker: string;
+  link: SiteAction;
+  points: ShowcasePointDraft[];
+  title: string;
+}
+
+export interface PlanDraft {
+  highlighted: boolean;
+  name: string;
+  note: string;
+}
+
+export interface RowDraft {
+  label: string;
+  values: string[];
+}
+
+export interface CaseDraft {
+  logo: string;
+  name: string;
+  summary: string;
+}
+
+export interface FooterColumnDraft {
+  /** 每行一条，格式为“文字|地址”。 */
+  links: string;
+  title: string;
+}
+
+/** 编辑弹窗使用的扁平草稿，覆盖所有板块的结构化字段。 */
+export interface SectionDraft {
+  badge: string;
+  cases: CaseDraft[];
+  columns: FooterColumnDraft[];
+  content: string;
+  features: FeatureDraft[];
+  /** 每行一条亮点。 */
+  highlights: string;
+  icp: string;
+  image: string;
+  linkUrl: string;
+  plans: PlanDraft[];
+  primaryAction: SiteAction;
+  rows: RowDraft[];
+  secondaryAction: SiteAction;
+  showcase: ShowcaseDraft[];
+  status: number;
+  subtitle: string;
+  title: string;
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function asArray(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+function asString(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+function toAction(value: unknown): SiteAction {
+  const record = asRecord(value);
+  return { text: asString(record.text), url: asString(record.url) };
+}
+
+function toLines(value: string): string[] {
+  return value
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+function parseLinks(value: string): SiteAction[] {
+  return toLines(value).map((line) => {
+    const [text = '', ...rest] = line.split('|');
+    return { text: text.trim(), url: rest.join('|').trim() };
+  });
+}
+
+/** 把接口返回的板块转换为编辑草稿。 */
+export function toDraft(section: CmsSiteApi.Section): SectionDraft {
+  const extra = { ...emptyExtra(section.code), ...section.extra };
+  return {
+    badge: asString(extra.badge),
+    cases: asArray(extra.items)
+      .map(asRecord)
+      .map((item) => ({
+        logo: asString(item.logo),
+        name: asString(item.name),
+        summary: asString(item.summary),
+      })),
+    columns: asArray(extra.columns)
+      .map(asRecord)
+      .map((column) => ({
+        links: asArray(column.links)
+          .map(toAction)
+          .map((link) => `${link.text}|${link.url}`)
+          .join('\n'),
+        title: asString(column.title),
+      })),
+    content: section.content,
+    features: asArray(extra.items)
+      .map(asRecord)
+      .map((item) => ({
+        description: asString(item.description),
+        icon: asString(item.icon),
+        points: asArray(item.points).map(asString).join('\n'),
+        title: asString(item.title),
+      })),
+    highlights: asArray(extra.highlights).map(asString).join('\n'),
+    icp: asString(extra.icp),
+    image: section.image,
+    linkUrl: section.linkUrl,
+    plans: asArray(extra.plans)
+      .map(asRecord)
+      .map((plan) => ({
+        highlighted: plan.highlighted === true,
+        name: asString(plan.name),
+        note: asString(plan.note),
+      })),
+    primaryAction: toAction(extra.primaryAction),
+    rows: asArray(extra.rows)
+      .map(asRecord)
+      .map((row) => ({ label: asString(row.label), values: asArray(row.values).map(asString) })),
+    secondaryAction: toAction(extra.secondaryAction),
+    showcase: asArray(extra.items)
+      .map(asRecord)
+      .map((item) => ({
+        description: asString(item.description),
+        image: asString(item.image),
+        kicker: asString(item.kicker),
+        link: toAction(item.link),
+        points: asArray(item.points)
+          .map(asRecord)
+          .map((point) => ({ text: asString(point.text), title: asString(point.title) })),
+        title: asString(item.title),
+      })),
+    status: section.status,
+    subtitle: section.subtitle,
+    title: section.title,
+  };
+}
+
+function draftExtra(code: string, draft: SectionDraft): Record<string, unknown> {
+  switch (code) {
+    case 'cases': {
+      return { items: draft.cases };
+    }
+    case 'cta': {
+      return { primaryAction: draft.primaryAction, secondaryAction: draft.secondaryAction };
+    }
+    case 'features': {
+      return { items: draft.features.map((item) => ({ ...item, points: toLines(item.points) })) };
+    }
+    case 'footer': {
+      return {
+        columns: draft.columns.map((column) => ({
+          links: parseLinks(column.links),
+          title: column.title,
+        })),
+        icp: draft.icp,
+      };
+    }
+    case 'hero': {
+      return {
+        badge: draft.badge,
+        highlights: toLines(draft.highlights),
+        primaryAction: draft.primaryAction,
+        secondaryAction: draft.secondaryAction,
+      };
+    }
+    case 'pricing': {
+      return alignPricingRows({ plans: draft.plans, rows: draft.rows });
+    }
+    case 'showcase': {
+      return { items: draft.showcase };
+    }
+    default: {
+      return {};
+    }
+  }
+}
+
+/** 把编辑草稿转换为保存参数，只携带该板块需要的结构化字段。 */
+export function fromDraft(code: string, draft: SectionDraft): CmsSiteApi.SectionParams {
+  return {
+    code,
+    content: draft.content,
+    extra: draftExtra(code, draft),
+    image: draft.image,
+    linkUrl: draft.linkUrl,
+    status: draft.status,
+    subtitle: draft.subtitle,
+    title: draft.title,
+  };
+}
+
+interface PricingRow {
+  label?: string;
+  values?: string[];
+}
+
+interface PricingExtra {
+  plans?: unknown[];
+  rows?: PricingRow[];
+}
+
+/** 让每个对比行的取值数量与版本数量一致，不足补 no，多余截断；返回新对象。 */
+export function alignPricingRows<T extends PricingExtra>(extra: T): T {
+  const size = extra.plans?.length ?? 0;
+  const rows = (extra.rows ?? []).map((row) => {
+    const values = (row.values ?? []).slice(0, size);
+    while (values.length < size) {
+      values.push('no');
+    }
+    return { ...row, values };
+  });
+  return { ...extra, rows };
+}

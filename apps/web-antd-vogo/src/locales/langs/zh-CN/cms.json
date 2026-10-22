@@ -38,5 +38,98 @@
     "summary": "摘要",
     "title": "文章管理",
     "titleOrSummary": "标题/摘要"
+  },
+  "site": {
+    "title": "官网设置",
+    "appearance": "外观",
+    "appearanceHint": "选择官网模板与品牌色，切换模板不会影响已填写的内容。",
+    "template": "官网模板",
+    "preview": "预览",
+    "templates": {
+      "clean": {
+        "name": "清爽企业",
+        "description": "白底、单一品牌色，信息清晰稳重"
+      },
+      "gradient": {
+        "name": "渐变科技",
+        "description": "柔和渐变首屏，产品截图是主角"
+      },
+      "midnight": {
+        "name": "深色极简",
+        "description": "深色背景与卡片拼贴，现代感强"
+      }
+    },
+    "brandColor": "品牌色",
+    "brandColorHint": "格式 #RRGGBB，留空使用模板默认色",
+    "brandColorInvalid": "品牌色必须是 #RRGGBB 格式",
+    "saveAppearance": "保存外观",
+    "seo": "首页 SEO",
+    "seoTitle": "页面标题",
+    "seoKeywords": "关键词",
+    "seoDescription": "页面描述",
+    "saveSeo": "保存 SEO",
+    "sections": "页面内容",
+    "sectionsHint": "填写并启用后，对应板块才会出现在官网；首屏与页脚未填写时使用站点名称兜底。",
+    "previewSite": "预览官网",
+    "edit": "编辑",
+    "enabled": "启用",
+    "state": {
+      "visible": "显示中",
+      "fallback": "使用兜底",
+      "disabled": "已停用",
+      "empty": "未填写 · 已隐藏"
+    },
+    "sectionNames": {
+      "announcement": "公告条",
+      "hero": "首屏",
+      "features": "核心能力",
+      "showcase": "产品亮点",
+      "pricing": "版本对比",
+      "cases": "客户案例",
+      "cta": "行动号召",
+      "footer": "页脚"
+    },
+    "fields": {
+      "title": "标题",
+      "subtitle": "副标题",
+      "content": "简介",
+      "image": "图片地址",
+      "imageHint": "https:// 地址或以 / 开头的站内路径",
+      "linkUrl": "链接地址",
+      "badge": "角标",
+      "primaryAction": "主按钮",
+      "secondaryAction": "次按钮",
+      "actionText": "按钮文字",
+      "actionUrl": "按钮地址",
+      "highlights": "亮点（每行一条，最多 3 条）",
+      "items": "列表项",
+      "icon": "图标",
+      "description": "说明",
+      "points": "要点（每行一条）",
+      "kicker": "标签",
+      "pointTitle": "要点标题",
+      "pointText": "要点说明",
+      "linkText": "链接文字",
+      "plans": "版本",
+      "planName": "版本名称",
+      "planNote": "版本说明",
+      "highlighted": "推荐",
+      "rows": "对比行",
+      "rowLabel": "对比项",
+      "valueHint": "填 yes 表示支持，no 表示不支持，其他文字原样显示",
+      "name": "名称",
+      "logo": "标志地址",
+      "summary": "简介",
+      "columns": "栏目",
+      "columnTitle": "栏目标题",
+      "links": "链接（每行一条：文字|地址）",
+      "icp": "备案号"
+    },
+    "add": "新增",
+    "remove": "删除",
+    "moveUp": "上移",
+    "moveDown": "下移",
+    "save": "保存",
+    "saved": "已保存"
   }
 }

@@ -111,6 +111,7 @@ var roleReadActions = map[string]bool{
 	"cms:doc:list":                             true,
 	"cms:page:deleted:list":                    true,
 	"cms:page:list":                            true,
+	"cms:site:view":                            true,
 	"config-center:app:deleted:list":           true,
 	"config-center:app:list":                   true,
 	"config-center:cluster:deleted:list":       true,

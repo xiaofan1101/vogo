@@ -159,6 +159,15 @@ func TestPermissionCodesForExtendedRoutes(t *testing.T) {
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"cms:page:list"})
 
+		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/cms/site", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"cms:site:view"})
+		for _, path := range []string{"/admin/cms/site/appearance", "/admin/cms/site/seo", "/admin/cms/site/section"} {
+			codes, ok = permissionCodesForRoute(http.MethodPost, path, false)
+			t.Assert(ok, true)
+			t.Assert(codes, []string{"cms:site:edit"})
+		}
+
 		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/cron/log/list", false)
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"system:cron:log-list"})

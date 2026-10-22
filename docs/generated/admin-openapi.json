@@ -5680,6 +5680,173 @@
         "properties": {},
         "type": "object"
       },
+      "admin.content.CmsSiteAppearanceReq": {
+        "properties": {
+          "brandColor": {
+            "maxLength": 7,
+            "type": "string"
+          },
+          "template": {
+            "enum": [
+              "clean",
+              "gradient",
+              "midnight"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "template"
+        ],
+        "type": "object"
+      },
+      "admin.content.CmsSiteAppearanceRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.content.CmsSiteGetReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.content.CmsSiteGetRes": {
+        "properties": {
+          "brandColor": {
+            "description": "官网品牌色，空表示使用模板默认色",
+            "type": "string"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/admin.content.CmsSiteSection"
+            },
+            "type": "array"
+          },
+          "seo": {
+            "$ref": "#/components/schemas/admin.content.CmsSiteSeo"
+          },
+          "template": {
+            "description": "官网模板：clean / gradient / midnight",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.content.CmsSiteSection": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "configured": {
+            "description": "是否已保存过该板块",
+            "type": "boolean"
+          },
+          "content": {
+            "type": "string"
+          },
+          "extra": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "image": {
+            "type": "string"
+          },
+          "linkUrl": {
+            "type": "string"
+          },
+          "status": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "subtitle": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "visible": {
+            "description": "该板块当前是否在官网展示",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "admin.content.CmsSiteSectionReq": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "extra": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "image": {
+            "type": "string"
+          },
+          "linkUrl": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              1,
+              2
+            ],
+            "format": "int32",
+            "type": "integer"
+          },
+          "subtitle": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "status"
+        ],
+        "type": "object"
+      },
+      "admin.content.CmsSiteSectionRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.content.CmsSiteSeo": {
+        "properties": {
+          "seoDescription": {
+            "type": "string"
+          },
+          "seoKeywords": {
+            "type": "string"
+          },
+          "seoTitle": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.content.CmsSiteSeoReq": {
+        "properties": {
+          "seoDescription": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "seoKeywords": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "seoTitle": {
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.content.CmsSiteSeoRes": {
+        "properties": {},
+        "type": "object"
+      },
       "admin.dashboard.DashboardOverview": {
         "properties": {
           "onlineCount": {
@@ -29609,6 +29776,359 @@
         "x-permission": "cms:page:edit",
         "x-request-type": "CmsPageStatusReq",
         "x-response-type": "CmsPageStatusRes"
+      }
+    },
+    "/api/v1/admin/cms/site": {
+      "get": {
+        "operationId": "CmsSiteGet",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.content.CmsSiteGetRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "获取官网设置",
+        "tags": [
+          "官网设置"
+        ],
+        "x-permission": "cms:site:view",
+        "x-request-type": "CmsSiteGetReq",
+        "x-response-type": "CmsSiteGetRes"
+      }
+    },
+    "/api/v1/admin/cms/site/appearance": {
+      "post": {
+        "operationId": "CmsSiteAppearance",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.content.CmsSiteAppearanceReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.content.CmsSiteAppearanceRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "保存官网模板与品牌色",
+        "tags": [
+          "官网设置"
+        ],
+        "x-permission": "cms:site:edit",
+        "x-request-type": "CmsSiteAppearanceReq",
+        "x-response-type": "CmsSiteAppearanceRes"
+      }
+    },
+    "/api/v1/admin/cms/site/section": {
+      "post": {
+        "operationId": "CmsSiteSection",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.content.CmsSiteSectionReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.content.CmsSiteSectionRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "保存官网板块",
+        "tags": [
+          "官网设置"
+        ],
+        "x-permission": "cms:site:edit",
+        "x-request-type": "CmsSiteSectionReq",
+        "x-response-type": "CmsSiteSectionRes"
+      }
+    },
+    "/api/v1/admin/cms/site/seo": {
+      "post": {
+        "operationId": "CmsSiteSeo",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.content.CmsSiteSeoReq"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.content.CmsSiteSeoRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "保存首页 SEO",
+        "tags": [
+          "官网设置"
+        ],
+        "x-permission": "cms:site:edit",
+        "x-request-type": "CmsSiteSeoReq",
+        "x-response-type": "CmsSiteSeoRes"
       }
     },
     "/api/v1/admin/config-center/apps": {

@@ -1,0 +1,148 @@
+package content
+
+import (
+	"context"
+	"testing"
+
+	"github.com/gogf/gf/v2/frame/g"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/model"
+	"vogo/internal/testutil/pgtest"
+	"vogo/utility"
+)
+
+func newSiteTestTenant(t *testing.T) (string, context.Context) {
+	t.Helper()
+	tenantID := pgtest.NewTenant(t)
+	t.Cleanup(func() {
+		for _, table := range []string{"shared.cms_block", "shared.cms_page", "shared.sys_config"} {
+			if _, err := g.DB().Exec(context.Background(), "DELETE FROM "+table+" WHERE tenant_id=$1", tenantID); err != nil {
+				t.Errorf("cleanup %s: %v", table, err)
+			}
+		}
+	})
+	return tenantID, bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
+}
+
+func siteSection(t *testing.T, output *model.CmsSiteOutput, code string) model.CmsSiteSectionItem {
+	t.Helper()
+	for _, section := range output.Sections {
+		if section.Code == code {
+			return section
+		}
+	}
+	t.Fatalf("section %s missing", code)
+	return model.CmsSiteSectionItem{}
+}
+
+func TestSiteSectionSaveCreatesHomePagePostgres(t *testing.T) {
+	tenantID, ctx := newSiteTestTenant(t)
+	if err := Cms().SiteSectionSave(ctx, validSiteSection("features")); err != nil {
+		t.Fatal(err)
+	}
+	count, err := g.DB().GetCount(ctx, "SELECT 1 FROM shared.cms_page WHERE tenant_id=$1 AND slug='home' AND status=1 AND deleted_at IS NULL", tenantID)
+	if err != nil || count != 1 {
+		t.Fatalf("home page count = %d, err = %v", count, err)
+	}
+	output, err := Cms().SiteGet(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if section := siteSection(t, output, "features"); !section.Configured || !section.Visible {
+		t.Fatalf("features section = %+v", section)
+	}
+}
+
+func TestSiteSectionSaveUpsertsByCodePostgres(t *testing.T) {
+	tenantID, ctx := newSiteTestTenant(t)
+	first := validSiteSection("hero")
+	first.Title = "第一次"
+	second := validSiteSection("hero")
+	second.Title = "第二次"
+	for _, in := range []*model.CmsSiteSectionInput{first, second} {
+		if err := Cms().SiteSectionSave(ctx, in); err != nil {
+			t.Fatal(err)
+		}
+	}
+	count, err := g.DB().GetCount(ctx, "SELECT 1 FROM shared.cms_block WHERE tenant_id=$1 AND page_slug='home' AND code='hero' AND deleted_at IS NULL", tenantID)
+	if err != nil || count != 1 {
+		t.Fatalf("hero rows = %d, err = %v", count, err)
+	}
+	output, err := Cms().SiteGet(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if section := siteSection(t, output, "hero"); section.Title != "第二次" {
+		t.Fatalf("hero title = %q", section.Title)
+	}
+}
+
+func TestSiteIsolatedBetweenTenantsPostgres(t *testing.T) {
+	_, ctxA := newSiteTestTenant(t)
+	_, ctxB := newSiteTestTenant(t)
+	if err := Cms().SiteSectionSave(ctxA, validSiteSection("hero")); err != nil {
+		t.Fatal(err)
+	}
+	if err := Cms().SiteAppearanceSave(ctxA, &model.CmsSiteAppearanceInput{Template: "midnight"}); err != nil {
+		t.Fatal(err)
+	}
+	output, err := Cms().SiteGet(ctxB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if siteSection(t, output, "hero").Configured || output.Template != "clean" {
+		t.Fatalf("tenant B sees tenant A site: %+v", output)
+	}
+}
+
+func TestSiteAppearanceRejectsInvalidTemplatePostgres(t *testing.T) {
+	tenantID, ctx := newSiteTestTenant(t)
+	if err := Cms().SiteAppearanceSave(ctx, &model.CmsSiteAppearanceInput{Template: "dark"}); err == nil {
+		t.Fatal("invalid template accepted")
+	}
+	count, err := g.DB().GetCount(ctx, "SELECT 1 FROM shared.sys_config WHERE tenant_id=$1 AND key='site.template'", tenantID)
+	if err != nil || count != 0 {
+		t.Fatalf("invalid template stored: count=%d err=%v", count, err)
+	}
+	if err := Cms().SiteAppearanceSave(ctx, &model.CmsSiteAppearanceInput{Template: "gradient", BrandColor: "#6d28d9"}); err != nil {
+		t.Fatal(err)
+	}
+	output, err := Cms().SiteGet(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if output.Template != "gradient" || output.BrandColor != "#6d28d9" {
+		t.Fatalf("appearance = %q %q", output.Template, output.BrandColor)
+	}
+}
+
+func TestSiteGetListsAllSectionsInOrderPostgres(t *testing.T) {
+	_, ctx := newSiteTestTenant(t)
+	output, err := Cms().SiteGet(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(output.Sections) != len(SiteSectionCodes) {
+		t.Fatalf("sections = %d", len(output.Sections))
+	}
+	for i, section := range output.Sections {
+		if section.Code != SiteSectionCodes[i] || section.Configured || section.Visible || section.Status != 1 {
+			t.Fatalf("section %d = %+v", i, section)
+		}
+	}
+}
+
+func TestSiteSeoSaveUpdatesHomePagePostgres(t *testing.T) {
+	_, ctx := newSiteTestTenant(t)
+	if err := Cms().SiteSeoSave(ctx, &model.CmsSiteSeoInput{SeoTitle: "Nova 教育", SeoDescription: "官网"}); err != nil {
+		t.Fatal(err)
+	}
+	output, err := Cms().SiteGet(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if output.Seo.SeoTitle != "Nova 教育" || output.Seo.SeoDescription != "官网" {
+		t.Fatalf("seo = %+v", output.Seo)
+	}
+}

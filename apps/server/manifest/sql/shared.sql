@@ -2374,6 +2374,7 @@ VALUES
   (702, 'default', 700, 2, '0/700/', 'CmsArticle', '文章管理', '/cms/article', '#/views/cms/article/index.vue', 'lucide:file-text', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (703, 'default', 700, 2, '0/700/', 'CmsBlock', '页面区块', '/cms/block', '#/views/cms/block/index.vue', 'lucide:layout-template', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (704, 'default', 700, 2, '0/700/', 'CmsDocument', '文档中心', '/cms/docs', '#/views/cms/docs/index.vue', 'lucide:notebook-text', 2, '', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (706, 'default', 700, 2, '0/700/', 'CmsSite', '官网设置', '/cms/site', '#/views/cms/site/index.vue', 'lucide:globe', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (705, 'default', 700, 2, '0/700/', 'CmsPage', '页面管理', '/cms/page', '#/views/cms/page/index.vue', 'lucide:panels-top-left', 2, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (803, 'default', 200, 2, '0/200/', 'SystemMigration', '迁移状态', '/system/migration', '#/views/system/migration/index.vue', 'lucide:database-zap', 2, '', '', FALSE, FALSE, 1, 15, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (804, 'default', 200, 2, '0/200/', 'SystemStorage', '存储状态', '/system/storage', '#/views/system/storage/index.vue', 'lucide:hard-drive', 2, '', '', FALSE, FALSE, 1, 16, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2586,6 +2587,8 @@ VALUES
   (7042, 'default', 704, 3, '0/700/704/', 'CmsDocumentEdit', '编辑文档', '', '', '', 3, 'cms:doc:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (7043, 'default', 704, 3, '0/700/704/', 'CmsDocumentDelete', '删除文档', '', '', '', 3, 'cms:doc:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (7044, 'default', 704, 3, '0/700/704/', 'CmsDocumentPublish', '发布文档', '', '', '', 3, 'cms:doc:publish', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (7060, 'default', 706, 3, '0/700/706/', 'CmsSiteView', '查看官网设置', '', '', '', 3, 'cms:site:view', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (7061, 'default', 706, 3, '0/700/706/', 'CmsSiteEdit', '修改官网设置', '', '', '', 3, 'cms:site:edit', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (7050, 'default', 705, 3, '0/700/705/', 'CmsPageList', '查看页面', '', '', '', 3, 'cms:page:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (7051, 'default', 705, 3, '0/700/705/', 'CmsPageAdd', '新增页面', '', '', '', 3, 'cms:page:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (7052, 'default', 705, 3, '0/700/705/', 'CmsPageEdit', '编辑页面', '', '', '', 3, 'cms:page:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2863,13 +2866,13 @@ SELECT id + 2000000, tenant_id, 1, id, NOW()
 FROM shared.admin_menu
 WHERE tenant_id = 'default'
   AND id IN (
-    213, 214, 305, 306, 307, 308, 605, 606, 607, 608, 609, 704, 705,
+    213, 214, 305, 306, 307, 308, 605, 606, 607, 608, 609, 704, 705, 706,
     1601, 1602, 1603,
     2130, 2131, 2132, 2133, 2134, 2140, 2141, 2142,
     3050, 3060, 3070, 3071, 3080, 3081, 3082, 3083,
     6050, 6051, 6052, 6053, 6060, 6061, 6070,
     6080, 6081, 6082, 6083, 6084, 6090, 6091,
-    7040, 7041, 7042, 7043, 7044, 7050, 7051, 7052, 7053,
+    7040, 7041, 7042, 7043, 7044, 7050, 7051, 7052, 7053, 7060, 7061,
     16010, 16011, 16020, 16021, 16030, 16031
   );
 -- 平台管理员默认继承原有模块的菜单基线，仍受超级管理员账号保护等后端权限边界约束。

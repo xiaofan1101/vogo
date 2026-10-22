@@ -197,6 +197,14 @@ func TestTenantRestoreRewriterRewritesStrongTenantReferences(t *testing.T) {
 	assertRef("config_instance", 0, "app_id", "config_app", 0)
 }
 
+func TestTenantBackupCoversSiteSettings(t *testing.T) {
+	for _, table := range []string{"sys_config", "cms_page", "cms_block"} {
+		if !tenancy.IsTenantScopedTable(table) {
+			t.Fatalf("tenant backup must export %s so site template and sections survive restore", table)
+		}
+	}
+}
+
 func TestTenantRestoreValidatesCmsBlockNaturalPageReference(t *testing.T) {
 	missingParent := map[string]json.RawMessage{
 		"cms_page":  json.RawMessage(`[]`),

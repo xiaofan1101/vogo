@@ -2878,13 +2878,15 @@ VALUES
 -- seed: shared.cms_block
 INSERT INTO shared.cms_block (id, tenant_id, page_slug, code, title, subtitle, content, image, link_url, extra, status, sort, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
-  (720001, 'default', 'home', 'hero', 'Vogo SaaS 管理平台', '一套可租户化授权的后台、官网和会员系统', '用统一租户模型管理后台、官网内容、会员和运维能力。', '', '/auth/login', '{}', 1, 1, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (720002, 'default', 'home', 'features', '核心能力', '租户、权限、支付、CMS、会员、运维一体化', '适合快速搭建可商业化交付的 SaaS 后台。', '', '', '{}', 1, 2, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (720003, 'default', 'home', 'pricing', '灵活套餐', '按应用能力和资源配额授权给租户', '平台管理能力保留给平台租户，业务能力可授权给普通租户。', '', '', '{}', 1, 3, NULL, NULL, NULL, NOW(), NOW(), NULL);
+  (720001, 'default', 'home', 'hero', '一套系统，交付每一个租户', '租户隔离、会员、内容、配置与运维一体化的 SaaS 底座。开箱即用，按套餐授权给每个租户。', '', '', '', '{"primaryAction":{"text":"免费试用","url":"/member"},"secondaryAction":{"text":"查看文档","url":"/docs"},"highlights":["数据库行级隔离","LDAP / SAML 企业登录","支持私有化部署"]}'::jsonb, 1, 2, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (720002, 'default', 'home', 'features', '平台核心能力', '从租户开通到日常运营，一个后台全部完成', '', '', '', '{"items":[{"icon":"layers","title":"多租户与套餐","description":"每个租户独立的数据边界，套餐决定可用功能。","points":["租户开通与到期提醒","套餐授权与订阅订单","租户备份与恢复"]},{"icon":"users","title":"统一会员体系","description":"前台会员按租户隔离，与后台账号相互独立。","points":["密码、短信、扫码与第三方登录","等级、分组、积分与签到","资金流水与会员通知"]},{"icon":"file-text","title":"官网与内容","description":"平台与每个租户都能维护自己的官网和文档。","points":["文章、分类与官网模板","Markdown 文档中心","每个租户独立官网"]},{"icon":"sliders","title":"配置中心","description":"面向租户自有服务的多环境配置管理。","points":["按应用、环境与命名空间管理","版本化发布","客户端实时感知变更"]},{"icon":"cpu","title":"任务与 Agent","description":"独立部署的 Agent 主动连接平台领取任务。","points":["远程 Agent 安全接入","定时调度与失败重试","执行日志与告警"]},{"icon":"activity","title":"监控与告警","description":"请求、主机与告警集中查看，异常及时通知。","points":["服务监控与请求分析","告警规则与事件处理","操作审计与登录日志"]}]}'::jsonb, 1, 3, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (720003, 'default', 'home', 'showcase', '核心场景', '', '', '', '', '{"items":[{"kicker":"配置中心","title":"多环境配置，统一发布","description":"按应用、环境、集群和命名空间管理配置，客户端通过长轮询实时感知变更。","points":[{"title":"版本化发布","text":"每次发布都有记录，变更可追溯"},{"title":"实例可观测","text":"查看每个客户端当前加载的配置"}],"link":{"text":"了解配置中心","url":"/docs"}},{"kicker":"任务中心","title":"任务交给 Agent，结果尽在掌握","description":"独立部署的 Agent 主动连接平台领取任务，失败自动重试并触发告警。","points":[{"title":"证书双向认证","text":"每个 Agent 独立身份，按运行环境隔离"},{"title":"失败即告警","text":"邮件、飞书、钉钉、企业微信等多渠道通知"}],"link":{"text":"了解任务中心","url":"/docs"}}]}'::jsonb, 1, 4, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (720004, 'default', 'home', 'cta', '准备好交付你的第一个租户了吗？', '后台、官网与 API 由同一个服务提供，部署简单。', '', '', '', '{"primaryAction":{"text":"开始使用","url":"/member"},"secondaryAction":{"text":"阅读文档","url":"/docs"}}'::jsonb, 1, 7, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (720005, 'default', 'home', 'footer', '', '', '面向多租户业务的 SaaS 运营底座。', '', '', '{"columns":[{"title":"产品","links":[{"text":"首页","url":"/"},{"text":"会员中心","url":"/member"},{"text":"后台登录","url":"/admin/"}]},{"title":"资源","links":[{"text":"文档中心","url":"/docs"},{"text":"最新动态","url":"/news"}]}]}'::jsonb, 1, 8, NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.cms_page
 INSERT INTO shared.cms_page (id, tenant_id, title, slug, status, seo_title, seo_keywords, seo_description, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
-  (710001, 'default', '首页', 'home', 1, 'Vogo SaaS 平台', '', 'Vogo SaaS 多租户后台管理系统', NULL, NULL, NULL, NOW(), NOW(), NULL);
+  (710001, 'default', '首页', 'home', 1, 'Vogo SaaS 平台', '', 'Vogo 是面向多租户业务的 SaaS 运营底座，提供租户、会员、官网内容、配置、任务与监控能力。', NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.sys_cron
 INSERT INTO shared.sys_cron (id, tenant_id, name, group_name, invoke_target, cron_expression, misfire_policy, concurrent, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES

@@ -1,9 +1,11 @@
 package content
 
 import (
+	"strings"
 	"testing"
 
 	"vogo/internal/model"
+	"vogo/internal/testutil/sourcecheck"
 )
 
 func TestFilterPortalSiteBlocks(t *testing.T) {
@@ -19,5 +21,17 @@ func TestFilterPortalSiteBlocks(t *testing.T) {
 	}
 	if blocks[0].Code != "footer" {
 		t.Fatal("input order mutated")
+	}
+}
+
+func TestPublicArticleQueriesExcludeDocuments(t *testing.T) {
+	source := sourcecheck.Read(t, "cms.go")
+	for name, body := range map[string]string{
+		"articleListForTenant": sourcecheck.MethodBody(t, source, "articleListForTenant"),
+		"PortalArticleDetail":  sourcecheck.MethodBody(t, source, "PortalArticleDetail"),
+	} {
+		if !strings.Contains(body, "excludePublicDocuments") {
+			t.Fatalf("%s must exclude published documents from public article results", name)
+		}
 	}
 }

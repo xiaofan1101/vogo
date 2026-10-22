@@ -311,11 +311,39 @@ interface PricingExtra {
 export function alignPricingRows<T extends PricingExtra>(extra: T): T {
   const size = extra.plans?.length ?? 0;
   const rows = (extra.rows ?? []).map((row) => {
-    const values = (row.values ?? []).slice(0, size);
+    const values = (row.values ?? []).slice(0, size).map((value) => value.trim() || 'no');
     while (values.length < size) {
       values.push('no');
     }
     return { ...row, values };
   });
   return { ...extra, rows };
+}
+
+/** 新增版本，每个对比行同步补一列“不支持”；返回新草稿。 */
+export function addPlan(draft: SectionDraft): SectionDraft {
+  return {
+    ...draft,
+    plans: [...draft.plans, { highlighted: false, name: '', note: '' }],
+    rows: draft.rows.map((row) => ({ ...row, values: [...row.values, 'no'] })),
+  };
+}
+
+/** 删除版本，同时删除每个对比行中对应位置的取值；返回新草稿。 */
+export function removePlan(draft: SectionDraft, index: number): SectionDraft {
+  return {
+    ...draft,
+    plans: draft.plans.filter((_, planIndex) => planIndex !== index),
+    rows: draft.rows.map((row) => ({
+      ...row,
+      values: row.values.filter((_, valueIndex) => valueIndex !== index),
+    })),
+  };
+}
+
+/** 与服务端一致：只有 https 地址或以单个 / 开头的站内路径可作为官网图片。 */
+export function isPreviewableImage(url: string): boolean {
+  const value = url.trim();
+  if (value.startsWith('/')) return !value.startsWith('//') && !/[\s\\]/.test(value);
+  return /^https:\/\/[^\s/]/i.test(value);
 }

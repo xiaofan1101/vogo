@@ -106,7 +106,6 @@ export function navItems(input: NavInput): NavItem[] {
     });
   }
   items.push({ key: 'member', label: copy.navMember, to: '/member' });
-  if (input.adminEntry)
-    items.push({ external: true, key: 'admin', label: copy.admin, to: '/admin/' });
+  if (input.adminEntry) items.push({ key: 'admin', label: copy.admin, to: '/admin/' });
   return items;
 }

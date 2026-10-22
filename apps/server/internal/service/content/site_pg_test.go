@@ -146,3 +146,28 @@ func TestSiteSeoSaveUpdatesHomePagePostgres(t *testing.T) {
 		t.Fatalf("seo = %+v", output.Seo)
 	}
 }
+
+func TestPortalArticlesExcludeDocumentsPostgres(t *testing.T) {
+	tenantID, ctx := newSiteTestTenant(t)
+	t.Cleanup(func() {
+		if _, err := g.DB().Exec(context.Background(), "DELETE FROM shared.cms_article WHERE tenant_id=$1", tenantID); err != nil {
+			t.Errorf("cleanup cms_article: %v", err)
+		}
+	})
+	for _, item := range []struct{ slug, kind string }{{"news", "article"}, {"guide", "doc"}} {
+		if _, err := g.DB().Exec(ctx, `INSERT INTO shared.cms_article (id, tenant_id, title, slug, type, status, published_at)
+			VALUES ($1, $2, $3, $3, $4, 1, NOW())`, utility.GenID(), tenantID, item.slug, item.kind); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list, err := Cms().PortalArticleList(ctx, &model.CmsPortalArticleListInput{TenantId: tenantID, Page: 1, PageSize: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Items) != 1 || list.Items[0].Slug != "news" {
+		t.Fatalf("public articles = %+v", list.Items)
+	}
+	if _, err := Cms().PortalArticleDetail(ctx, &model.CmsPortalArticleDetailInput{TenantId: tenantID, Slug: "guide"}); err == nil {
+		t.Fatal("document must not be readable through the article detail API")
+	}
+}

@@ -41,8 +41,11 @@ function siteName(site?: SiteConfig): string {
 function applyDocumentMeta(page: PageItem | undefined, site: SiteConfig): void {
   document.title = page?.seoTitle || siteName(site);
   const description = page?.seoDescription;
-  if (!description) return;
   let meta = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+  if (!description) {
+    meta?.remove();
+    return;
+  }
   if (!meta) {
     meta = document.createElement('meta');
     meta.name = 'description';

@@ -20,9 +20,6 @@ func SoftDeleteNaturalChildTx(ctx context.Context, tx gdb.TX, table string, id i
 	case "sys_dict_data":
 		child, parent = dao.SysDictData.Ctx(ctx), dao.SysDictType.Ctx(ctx)
 		childColumn, parentColumn = "dict_type", "type"
-	case "cms_block":
-		child, parent = dao.CmsBlock.Ctx(ctx), dao.CmsPage.Ctx(ctx)
-		childColumn, parentColumn = "page_slug", "slug"
 	default:
 		return inputerror.Invalid("未配置的自然键关联")
 	}
@@ -49,12 +46,7 @@ func SoftDeleteNaturalChildTx(ctx context.Context, tx gdb.TX, table string, id i
 	if locked.IsEmpty() {
 		return inputerror.Invalid("关联已变化，请刷新后重试")
 	}
-	var data any
-	if table == "sys_dict_data" {
-		data = do.SysDictData{DeletedBy: bizctx.UserID(ctx), DeleteParentId: owner["id"].Int64()}
-	} else {
-		data = do.CmsBlock{DeletedBy: bizctx.UserID(ctx), DeleteParentId: owner["id"].Int64()}
-	}
+	data := do.SysDictData{DeletedBy: bizctx.UserID(ctx), DeleteParentId: owner["id"].Int64()}
 	if _, err := child.Data(data).Update(); err != nil {
 		return err
 	}

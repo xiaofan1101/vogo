@@ -12,7 +12,7 @@ import (
 	"vogo/internal/model"
 )
 
-// splitSQLTuple 把单行 VALUES 元组拆成字段，支持单引号字符串中的 '' 转义。
+// splitSQLTuple 把单行 VALUES 元组拆成字段，支持单引号字符串中用两个连续单引号表示的转义。
 func splitSQLTuple(t *testing.T, row string) []string {
 	t.Helper()
 	row = strings.TrimSuffix(strings.TrimSuffix(strings.TrimSpace(row), ";"), ",")

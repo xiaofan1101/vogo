@@ -21,7 +21,9 @@ const { brandColor, footer, initial, logo, memberLabel, menuOpen, nav, siteName 
           <span>{{ siteName }}</span>
         </RouterLink>
         <nav class="tm-nav" :class="[{ 'is-open': menuOpen }]" @click="menuOpen = false">
-          <SiteLink v-for="item in nav" :key="item.key" :to="item.to">{{ item.label }}</SiteLink>
+          <SiteLink v-for="item in nav" :key="item.key" :external="item.external" :to="item.to">
+            {{ item.label }}
+          </SiteLink>
         </nav>
         <div class="tm-header-actions">
           <SiteLink class="tm-btn tm-btn-primary" to="/member">{{ memberLabel }}</SiteLink>

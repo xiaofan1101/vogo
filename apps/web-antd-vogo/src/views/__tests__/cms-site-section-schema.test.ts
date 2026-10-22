@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  addPlan,
   alignPricingRows,
   emptyExtra,
   fromDraft,
+  removePlan,
   sectionState,
   SITE_SECTION_CODES,
   toDraft,
@@ -80,6 +82,42 @@ describe('site section schema', () => {
       ],
       icp: '',
     });
+  });
+
+  it('removes the comparison column together with its plan', () => {
+    const draft = toDraft(
+      section('pricing', {
+        configured: true,
+        extra: {
+          plans: [{ name: '标准版' }, { name: '专业版' }, { name: '企业版' }],
+          rows: [{ label: '支持', values: ['社区', '工单', '专属'] }],
+        },
+      }),
+    );
+    const next = removePlan(draft, 0);
+    expect(next.plans.map((plan) => plan.name)).toEqual(['专业版', '企业版']);
+    expect(next.rows[0]!.values).toEqual(['工单', '专属']);
+    expect(draft.rows[0]!.values).toEqual(['社区', '工单', '专属']);
+  });
+
+  it('adds an unsupported value for a new plan in every row', () => {
+    const draft = toDraft(
+      section('pricing', {
+        configured: true,
+        extra: { plans: [{ name: 'A' }], rows: [{ label: '会员', values: ['yes'] }] },
+      }),
+    );
+    const next = addPlan(draft);
+    expect(next.plans).toHaveLength(2);
+    expect(next.rows[0]!.values).toEqual(['yes', 'no']);
+  });
+
+  it('treats blank comparison cells as unsupported', () => {
+    const aligned = alignPricingRows({
+      plans: [{ name: 'A' }, { name: 'B' }],
+      rows: [{ label: '会员', values: ['', '  '] }],
+    });
+    expect(aligned.rows[0]!.values).toEqual(['no', 'no']);
   });
 
   it('aligns comparison values with the plan count without mutating input', () => {

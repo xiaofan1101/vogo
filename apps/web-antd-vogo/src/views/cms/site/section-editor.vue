@@ -11,7 +11,8 @@ import { saveCmsSiteSectionApi } from '#/api/cms/site';
 import { $t } from '#/locales';
 
 import ActionFields from './action-fields.vue';
-import { fromDraft, SITE_ICONS, toDraft } from './section-schema';
+import ImageInput from './image-input.vue';
+import { addPlan, fromDraft, removePlan, SITE_ICONS, toDraft } from './section-schema';
 
 defineOptions({ name: 'CmsSiteSectionEditor' });
 
@@ -45,6 +46,14 @@ function moveAt<T>(list: T[], index: number, delta: number) {
   if (target < 0 || target >= list.length) return;
   const [item] = list.splice(index, 1);
   list.splice(target, 0, item as T);
+}
+
+function handleAddPlan() {
+  if (draft.value) draft.value = addPlan(draft.value);
+}
+
+function handleRemovePlan(index: number) {
+  if (draft.value) draft.value = removePlan(draft.value, index);
 }
 
 async function save() {
@@ -83,7 +92,7 @@ async function save() {
 
       <template v-if="code === 'hero'">
         <a-form-item :extra="$t('cms.site.fields.imageHint')" :label="$t('cms.site.fields.image')">
-          <a-input v-model:value="draft.image" :maxlength="512" />
+          <ImageInput v-model="draft.image" />
         </a-form-item>
         <a-form-item :label="$t('cms.site.fields.badge')">
           <a-input v-model:value="draft.badge" :maxlength="30" />
@@ -162,11 +171,7 @@ async function save() {
             :placeholder="$t('cms.site.fields.description')"
             :rows="2"
           />
-          <a-input
-            v-model:value="item.image"
-            :maxlength="512"
-            :placeholder="$t('cms.site.fields.image')"
-          />
+          <ImageInput v-model="item.image" :placeholder="$t('cms.site.fields.image')" />
           <div v-for="(point, pointIndex) in item.points" :key="pointIndex" class="flex gap-2">
             <a-input v-model:value="point.title" :placeholder="$t('cms.site.fields.pointTitle')" />
             <a-input v-model:value="point.text" :placeholder="$t('cms.site.fields.pointText')" />
@@ -224,16 +229,11 @@ async function save() {
             <a-checkbox v-model:checked="plan.highlighted">
               {{ $t('cms.site.fields.highlighted') }}
             </a-checkbox>
-            <a-button danger size="small" @click="removeAt(draft.plans, index)">
+            <a-button danger size="small" @click="handleRemovePlan(index)">
               {{ $t('cms.site.remove') }}
             </a-button>
           </div>
-          <a-button
-            v-if="draft.plans.length < 4"
-            size="small"
-            type="dashed"
-            @click="draft.plans.push({ highlighted: false, name: '', note: '' })"
-          >
+          <a-button v-if="draft.plans.length < 4" size="small" type="dashed" @click="handleAddPlan">
             {{ $t('cms.site.add') }}
           </a-button>
         </a-form-item>
@@ -273,11 +273,7 @@ async function save() {
               :maxlength="60"
               :placeholder="$t('cms.site.fields.name')"
             />
-            <a-input
-              v-model:value="item.logo"
-              :maxlength="512"
-              :placeholder="$t('cms.site.fields.logo')"
-            />
+            <ImageInput v-model="item.logo" :placeholder="$t('cms.site.fields.logo')" />
           </div>
           <a-textarea
             v-model:value="item.summary"

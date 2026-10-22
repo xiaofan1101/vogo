@@ -18,6 +18,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/service/audituser"
+	contentschema "vogo/internal/service/content/schema"
 	systemservice "vogo/internal/service/system"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/internal/tenancy"
@@ -418,7 +419,7 @@ func (s *sCms) PortalArticleDetail(ctx context.Context, input *model.CmsPortalAr
 	}
 	var item model.CmsArticleItem
 	err = tenancy.Service().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
-		model := buildCmsArticleModel(ctx, tx, site.TenantId, true).
+		model := excludePublicDocuments(buildCmsArticleModel(ctx, tx, site.TenantId, true)).
 			Where("a.status", 1)
 		if input.Id > 0 {
 			model = model.Where("a.id", input.Id)
@@ -441,6 +442,11 @@ func (s *sCms) PortalArticleDetail(ctx context.Context, input *model.CmsPortalAr
 		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "文章不存在")
 	}
 	return &item, nil
+}
+
+// excludePublicDocuments 让公开文章接口只返回文章；文档由文档中心接口单独提供。
+func excludePublicDocuments(model *gdb.Model) *gdb.Model {
+	return model.WhereNot("a.type", contentschema.DocumentType)
 }
 
 func (s *sCms) articleListForTenant(ctx context.Context, tx gdb.TX, tenantId string, page, pageSize int, keyword, articleType string, categoryId int64, status int, publicOnly bool, createdRange listfilter.ListCreatedRange, advanced ...string) (*model.CmsArticleListOutput, error) {
@@ -477,7 +483,7 @@ func (s *sCms) articleListForTenant(ctx context.Context, tx gdb.TX, tenantId str
 			model = model.Where("a.category_id", categoryId)
 		}
 		if publicOnly {
-			model = model.Where("a.status", 1)
+			model = excludePublicDocuments(model).Where("a.status", 1)
 		} else if status >= 0 {
 			model = model.Where("a.status", status)
 		}

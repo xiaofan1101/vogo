@@ -63,8 +63,9 @@ export default defineComponent({
   props: { name: { required: true, type: String } },
   setup(props) {
     return () => {
-      const shapes = ICONS[props.name];
-      if (!shapes) return null;
+      // 只查自有属性，避免 constructor、__proto__ 等原型键被当作图标。
+      if (!Object.hasOwn(ICONS, props.name)) return null;
+      const shapes = ICONS[props.name]!;
       return h(
         'svg',
         {

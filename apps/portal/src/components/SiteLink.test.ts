@@ -48,3 +48,21 @@ describe('SiteLink', () => {
     expect(admin.target).toBe('');
   });
 });
+
+describe('SiteLink new tab flag', () => {
+  it('opens a site path in a new tab when marked external', async () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const app = createApp({
+      render: () => h(SiteLink, { external: true, to: '/promo' }, () => 'link'),
+    });
+    app.use(createPortalRouter(createMemoryHistory()));
+    app.mount(host);
+    await nextTick();
+    const link = host.querySelector('a')!;
+    expect(link.getAttribute('href')).toBe('/promo');
+    expect(link.target).toBe('_blank');
+    app.unmount();
+    host.remove();
+  });
+});

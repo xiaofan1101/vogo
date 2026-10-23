@@ -102,8 +102,6 @@ var roleReadActions = map[string]bool{
 	"agent-manager:node:list":                  true,
 	"cms:article:deleted:list":                 true,
 	"cms:article:list":                         true,
-	"cms:category:deleted:list":                true,
-	"cms:category:list":                        true,
 	"cms:doc-category:deleted:list":            true,
 	"cms:doc:deleted:list":                     true,
 	"cms:doc:list":                             true,

@@ -15,7 +15,6 @@ func TestEditableBinaryStatusRoutesAreMounted(t *testing.T) {
 	for _, binding := range []string{
 		"admin.AgentManager.ConfigurationStatus",
 		"admin.AppConfig.SetStatus",
-		"admin.Cms.CategoryStatus",
 		"admin.Cms.DocumentCategoryStatus",
 		"admin.ConfigCenter.AppStatus",
 		"admin.ConfigCenter.ItemStatus",

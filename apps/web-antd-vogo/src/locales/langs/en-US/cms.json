@@ -17,14 +17,6 @@
     "offline": "Offline",
     "published": "Published"
   },
-  "category": {
-    "add": "Add Category",
-    "deleteConfirm": "Delete category “{name}”?",
-    "name": "Category Name",
-    "nameOrSlug": "Category name / Slug",
-    "slugHint": "Leave blank to generate from the name",
-    "title": "Content Categories"
-  },
   "article": {
     "add": "Add Article",
     "article": "Article",

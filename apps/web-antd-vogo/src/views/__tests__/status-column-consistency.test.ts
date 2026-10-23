@@ -25,7 +25,6 @@ describe('status column consistency', () => {
       'views/agent-manager/configuration/index.vue': 2,
       'views/agent-manager/environments/index.vue': 1,
       'views/agent-manager/nodes/index.vue': 1,
-      'views/cms/category/index.vue': 1,
       'views/cms/docs/index.vue': 1,
       'views/config-center/config/index.vue': 2,
       'views/member/group/index.vue': 1,
@@ -87,7 +86,6 @@ describe('status column consistency', () => {
   it('provides dedicated status APIs instead of reusing full-row save APIs', () => {
     const routes: Record<string, string[]> = {
       'api/agent-manager/index.ts': ['configurations/status'],
-      'api/cms/cms.ts': ['category/status'],
       'api/cms/document.ts': ['doc/category/status'],
       'api/config-center/index.ts': ['apps/status', 'items/status'],
       'api/job-center/index.ts': ['agent-configurations/status'],

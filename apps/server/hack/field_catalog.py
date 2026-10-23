@@ -16,7 +16,7 @@ SCHEMAS = SPEC['components']['schemas']
 TABLES = {
  'system:user':'admin_user','system:role':'admin_role','system:menu':'admin_menu','system:dept':'admin_dept','system:post':'admin_post','system:notice':'admin_notice','system:dict-type':'sys_dict_type','system:dict-data':'sys_dict_data','system:config':'sys_config','system:app-config':'app_config','system:attachment':'sys_attachment','system:export-task':'sys_export_task','system:cron':'sys_cron','system:cron-log':'sys_cron_log',
  'member:tenant-member':'tenant_member','member:group':'tenant_member_group','member:menu':'tenant_member_menu','member:level':'tenant_member_level','member:notice':'tenant_member_notice','member:login-log':'tenant_member_login_log','member:points-log':'tenant_member_points_log','member:balance-log':'tenant_member_balance_log','member:checkin':'tenant_member_checkin',
- 'cms:article':'cms_article','cms:doc':'cms_article','cms:category':'cms_category','cms:doc-category':'cms_category',
+ 'cms:article':'cms_article','cms:doc':'cms_article','cms:doc-category':'cms_category',
  'config-center:app':'config_app','config-center:environment':'config_environment','config-center:cluster':'config_cluster','config-center:namespace':'config_namespace','config-center:link':'config_namespace_link','config-center:item':'config_item','config-center:release':'config_release','config-center:instance':'config_instance',
  'agent-manager:environment':'agent_runtime_environment','agent-manager:configuration':'agent_configuration','agent-manager:enrollment':'agent_enrollment_ticket','agent-manager:node':'agent_node','agent-manager:ca':'agent_certificate_authority','agent-manager:certificate':'agent_node_certificate','agent-manager:diagnostic':'agent_diagnostic_sample',
  'job-center:job':'job_definition','job-center:execution':'job_execution','job-center:shard':'job_execution_shard','job-center:attempt':'job_execution_attempt','job-center:log':'job_log_chunk','job-center:alert':'job_alert_rule','job-center:alert-event':'job_alert_event',
@@ -112,7 +112,7 @@ RESOURCE_LABELS = {
  'member:points-log': ('积分流水', 'Points transactions'), 'member:balance-log': ('资金流水', 'Balance transactions'),
  'member:checkin': ('签到记录', 'Check-in records'),
  'cms:article': ('文章', 'Articles'), 'cms:doc': ('文档', 'Documents'),
- 'cms:category': ('文章分类', 'Article categories'), 'cms:doc-category': ('文档分类', 'Document categories'),
+ 'cms:doc-category': ('文档分类', 'Document categories'),
 
  'config-center:app': ('配置应用', 'Configuration applications'),
  'config-center:environment': ('配置环境', 'Configuration environments'),
@@ -224,7 +224,7 @@ for path, methods in SPEC['paths'].items():
 FILTER_OWNERS = {
  'user':'system:user','role':'system:role','menu':'system:menu','dept':'system:dept','post':'system:post','notice':'system:notice','dictType':'system:dict-type','dictData':'system:dict-data','config':'system:config','appConfig':'system:app-config','attachment':'system:attachment','cron':'system:cron','cronLog':'system:cron-log',
  'member':'member:tenant-member','memberGroup':'member:group','memberMenu':'member:menu','memberLevel':'member:level','memberNotice':'member:notice','memberCheckin':'member:checkin','memberPointsLog':'member:points-log','memberBalanceLog':'member:balance-log','memberLoginLog':'member:login-log',
- 'cmsArticle':'cms:article','cmsCategory':'cms:category','configApp':'config-center:app','configEnvironment':'config-center:environment','configCluster':'config-center:cluster','configNamespace':'config-center:namespace','configLink':'config-center:link','configItem':'config-center:item','configRelease':'config-center:release','configInstance':'config-center:instance',
+ 'cmsArticle':'cms:article','configApp':'config-center:app','configEnvironment':'config-center:environment','configCluster':'config-center:cluster','configNamespace':'config-center:namespace','configLink':'config-center:link','configItem':'config-center:item','configRelease':'config-center:release','configInstance':'config-center:instance',
  'taskEnvironment':'agent-manager:environment','taskConfiguration':'agent-manager:configuration','taskNode':'agent-manager:node','taskCA':'agent-manager:ca','taskEnrollment':'agent-manager:enrollment','taskCertificate':'agent-manager:certificate','taskDiagnostic':'agent-manager:diagnostic','job':'job-center:job','jobExecution':'job-center:execution','jobAlert':'job-center:alert','jobAlertEvent':'job-center:alert-event',
  'monitorAlert':'monitor:alert-rule','monitorIncident':'monitor:alert-incident','smsTemplate':'sms:template','smsVariable':'sms:variable','smsLog':'sms:log','tenant':'tenant','tenantPackage':'tenant:package','tenantBackup':'tenant:backup','tenantOrder':'tenant:order','tenantPayment':'tenant:payment','tenantRefund':'tenant:refund','tenantInvoice':'tenant:invoice','tenantContract':'tenant:contract','gen':'dev:gen','audit':'platform:audit',
 }
@@ -239,7 +239,7 @@ for alias,config in filter_catalog.items():
   if deps:RESOURCES[owner]['fields'][key]['sources']=[owner+'.'+dep for dep in deps if dep!=key]
 # Relations / aliases inherit every source restriction as well as their own mode.
 SOURCES={
- 'deptName':['system:dept.name'], 'categoryName':['cms:category.name'],
+ 'deptName':['system:dept.name'], 'categoryName':['cms:doc-category.name'],
  'createdByName':['system:user.realName','system:user.username'],
  'updatedByName':['system:user.realName','system:user.username'],
  'deletedByName':['system:user.realName','system:user.username'],

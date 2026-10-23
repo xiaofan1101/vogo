@@ -17,14 +17,6 @@
     "offline": "已下线",
     "published": "已发布"
   },
-  "category": {
-    "add": "新增分类",
-    "deleteConfirm": "确定要删除分类“{name}”吗？",
-    "name": "分类名称",
-    "nameOrSlug": "分类名称/Slug",
-    "slugHint": "留空按名称生成",
-    "title": "内容分类"
-  },
   "article": {
     "add": "新增文章",
     "article": "文章",

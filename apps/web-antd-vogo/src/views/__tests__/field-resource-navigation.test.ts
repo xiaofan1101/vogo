@@ -91,7 +91,7 @@ describe('field resource navigation', () => {
     expect(groups.map((group) => [group.module, group.resources.length])).toEqual([
       ['system', 9],
       ['member', 9],
-      ['cms', 4],
+      ['cms', 3],
       ['tenant', 13],
       ['config-center', 8],
       ['job-center', 7],

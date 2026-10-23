@@ -11,12 +11,6 @@ const routes: RouteRecordRaw[] = [
     path: '/cms',
     children: [
       {
-        name: 'CmsCategory',
-        path: '/cms/category',
-        component: () => import('#/views/cms/category/index.vue'),
-        meta: { icon: 'lucide:folder-tree', title: 'navigation.CmsCategory' },
-      },
-      {
         name: 'CmsArticle',
         path: '/cms/article',
         component: () => import('#/views/cms/article/index.vue'),

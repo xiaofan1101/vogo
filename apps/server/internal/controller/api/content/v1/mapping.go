@@ -50,8 +50,7 @@ func mapCmsArticleItems(items []model.CmsArticleItem) []v1.CmsArticleItem {
 	for _, item := range items {
 		result = append(result, v1.CmsArticleItem{
 			AuditInfo: mapAuditInfo(item.AuditInfo),
-			Id:        item.Id, CategoryId: item.CategoryId, CategoryName: item.CategoryName,
-			Title: item.Title, Slug: item.Slug, Summary: item.Summary, Content: item.Content,
+			Id:        item.Id, Title: item.Title, Slug: item.Slug, Summary: item.Summary, Content: item.Content,
 			Cover: item.Cover, Type: item.Type, Status: item.Status, Sort: item.Sort,
 			SeoTitle: item.SeoTitle, SeoKeywords: item.SeoKeywords, SeoDescription: item.SeoDescription,
 			PublishedAt: item.PublishedAt,

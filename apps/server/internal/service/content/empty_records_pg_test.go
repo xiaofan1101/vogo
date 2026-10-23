@@ -25,9 +25,8 @@ func TestMissingSingleRecordsReturnBusinessErrorsPostgres(t *testing.T) {
 		want string
 		run  func(context.Context, gdb.TX) error
 	}{
-		{"category", "内容分类不存在", func(ctx context.Context, tx gdb.TX) error {
-			_, err := lockCmsCategoryTx(ctx, tx, tenantID, missingID)
-			return err
+		{"document category", "文档分类不存在", func(ctx context.Context, tx gdb.TX) error {
+			return ValidateDocumentCategoryTx(ctx, tx, tenantID, missingID, false)
 		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -46,9 +45,8 @@ func TestSingleRecordQueriesPreserveDatabaseErrorsPostgres(t *testing.T) {
 		name string
 		run  func(context.Context, gdb.TX) error
 	}{
-		{"category", func(ctx context.Context, tx gdb.TX) error {
-			_, err := lockCmsCategoryTx(ctx, tx, tenantID, utility.GenID())
-			return err
+		{"document category", func(ctx context.Context, tx gdb.TX) error {
+			return ValidateDocumentCategoryTx(ctx, tx, tenantID, utility.GenID(), false)
 		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {

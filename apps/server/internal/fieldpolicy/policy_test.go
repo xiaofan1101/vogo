@@ -83,15 +83,9 @@ func TestReleaseHistoryCannotRevealHiddenConfiguration(t *testing.T) {
 }
 
 func TestAlternateBusinessViewsShareFieldRestrictions(t *testing.T) {
-	for _, pair := range [][2]string{{"cms:article", "cms:doc"}, {"cms:category", "cms:doc-category"}} {
-		field := "title"
-		if strings.Contains(pair[0], "category") {
-			field = "name"
-		}
-		p := New([]string{pair[0] + "." + field + ":hidden"})
-		if p.CanView(pair[1], field) {
-			t.Fatalf("alternate view bypass: %v", pair)
-		}
+	p := New([]string{"cms:article.title:hidden"})
+	if p.CanView("cms:doc", "title") {
+		t.Fatal("alternate view bypass: cms:article -> cms:doc")
 	}
 	for _, code := range []string{"job-center:job.enabled:hidden", "job-center:job.status:hidden"} {
 		p := New([]string{code})

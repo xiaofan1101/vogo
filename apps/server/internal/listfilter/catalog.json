@@ -208,32 +208,6 @@
       }
     ]
   },
-  "cmsCategory": {
-    "alias": "cat",
-    "audit": true,
-    "fields": [
-      {
-        "key": "name",
-        "kind": "text"
-      },
-      {
-        "key": "slug",
-        "kind": "text"
-      },
-      {
-        "key": "remark",
-        "kind": "text"
-      },
-      {
-        "key": "sort",
-        "kind": "integer"
-      },
-      {
-        "key": "pid",
-        "kind": "id"
-      }
-    ]
-  },
   "cmsArticle": {
     "alias": "a",
     "audit": true,
@@ -268,10 +242,6 @@
       },
       {
         "key": "seoDescription",
-        "kind": "text"
-      },
-      {
-        "key": "categoryName",
         "kind": "text"
       },
       {

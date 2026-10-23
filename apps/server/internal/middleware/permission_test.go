@@ -81,7 +81,6 @@ func TestPermissionCodesForExtendedRoutes(t *testing.T) {
 			{"/admin/dept/status", "system:dept:edit"},
 			{"/admin/menu/status", "system:menu:edit"},
 			{"/admin/app-config/status", "system:app-config:edit"},
-			{"/admin/cms/category/status", "cms:category:edit"},
 			{"/admin/cms/doc/category/status", "cms:doc:edit"},
 			{"/admin/member/level/status", "member:level:edit"},
 			{"/admin/member/group/status", "member:group:edit"},

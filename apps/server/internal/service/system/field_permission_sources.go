@@ -66,8 +66,6 @@ func fieldRecordModel(ctx context.Context, tx gdb.TX, resource string) *gdb.Mode
 		query = dao.CmsArticle.Ctx(ctx).TX(tx)
 	case "cms:doc":
 		query = dao.CmsArticle.Ctx(ctx).TX(tx)
-	case "cms:category":
-		query = dao.CmsCategory.Ctx(ctx).TX(tx)
 	case "cms:doc-category":
 		query = dao.CmsCategory.Ctx(ctx).TX(tx)
 	case "config-center:app":

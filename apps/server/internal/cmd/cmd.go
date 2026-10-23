@@ -504,10 +504,6 @@ var (
 						})
 						// 内容管理
 						group.Group("/cms", func(group *ghttp.RouterGroup) {
-							group.Bind(admin.Cms.CategoryList)
-							group.Bind(admin.Cms.CategoryEdit)
-							group.Bind(admin.Cms.CategoryDelete)
-							group.Bind(admin.Cms.CategoryStatus)
 							group.Bind(admin.Cms.ArticleList)
 							group.Bind(admin.Cms.ArticleEdit)
 							group.Bind(admin.Cms.ArticleDelete)

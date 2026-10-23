@@ -13,7 +13,7 @@ func (c *cCms) DocumentTree(ctx context.Context, req *v1.CmsDocumentTreeReq) (*v
 	if err != nil {
 		return nil, err
 	}
-	return &v1.CmsDocumentTreeRes{Categories: mapCmsCategoryItems(output.Categories), Documents: mapCmsArticleItems(output.Documents)}, nil
+	return &v1.CmsDocumentTreeRes{Categories: mapCmsDocumentCategoryItems(output.Categories), Documents: mapCmsDocumentItems(output.Documents)}, nil
 }
 
 func (c *cCms) DocumentCategoryList(ctx context.Context, req *v1.CmsDocumentCategoryListReq) (*v1.CmsDocumentCategoryListRes, error) {
@@ -23,7 +23,7 @@ func (c *cCms) DocumentCategoryList(ctx context.Context, req *v1.CmsDocumentCate
 	if err != nil {
 		return nil, err
 	}
-	return mapCmsCategoryListOutput(output), nil
+	return &v1.CmsDocumentCategoryListRes{Items: mapCmsDocumentCategoryItems(output.Items), Total: output.Total}, nil
 }
 
 func (c *cCms) DocumentCategorySave(ctx context.Context, req *v1.CmsDocumentCategorySaveReq) (*v1.CmsDocumentCategorySaveRes, error) {
@@ -50,7 +50,7 @@ func (c *cCms) DocumentList(ctx context.Context, req *v1.CmsDocumentListReq) (*v
 	if err != nil {
 		return nil, err
 	}
-	return mapCmsArticleListOutput(output), nil
+	return &v1.CmsDocumentListRes{Items: mapCmsDocumentItems(output.Items), Total: output.Total}, nil
 }
 
 func (c *cCms) DocumentSave(ctx context.Context, req *v1.CmsDocumentSaveReq) (*v1.CmsDocumentSaveRes, error) {

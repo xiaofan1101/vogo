@@ -1,8 +1,6 @@
 <script lang="ts" setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 
-import { useAccess } from '@vben/access';
-
 import { message, Modal } from 'ant-design-vue';
 
 import {
@@ -12,7 +10,6 @@ import {
   getCmsArticleListApi,
   setCmsArticleStatusApi,
 } from '#/api/cms/cms';
-import { getCmsCategoryListApi } from '#/api/cms/cms';
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
@@ -29,32 +26,19 @@ import {
 } from '#/utils/list-filters';
 
 defineOptions({ name: 'CmsArticle' });
-const { hasAccessByCodes } = useAccess();
-const categoryOptions = ref<{ label: string; value: string }[]>([]);
 const extraFilters = reactive<ListFilterValues>({});
 const completeFilterFields = computed(() =>
   completeListFilterFields('cmsArticle', extraFilterFields.value),
 );
-const extraFilterFields = computed<ListFilterField[]>(
-  () =>
-    [
-      {
-        key: 'categoryId',
-        label: $t('listFilter.category'),
-        kind: 'select',
-        options: categoryOptions.value,
-      },
-      { key: 'type', label: $t('listFilter.type') },
-      {
-        key: 'createdFrom',
-        toKey: 'createdTo',
-        label: $t('listFilter.createdRange'),
-        kind: 'date-range',
-      },
-    ].filter(
-      (field) => field.key !== 'categoryId' || hasAccessByCodes(['cms:category:list']),
-    ) as ListFilterField[],
-);
+const extraFilterFields = computed<ListFilterField[]>(() => [
+  { key: 'type', label: $t('listFilter.type') },
+  {
+    key: 'createdFrom',
+    toKey: 'createdTo',
+    label: $t('listFilter.createdRange'),
+    kind: 'date-range',
+  },
+]);
 
 const loading = ref(false);
 const saving = ref(false);
@@ -108,7 +92,6 @@ async function loadData() {
 
 function resetForm() {
   Object.assign(form, {
-    categoryId: 0,
     content: '',
     cover: '',
     id: undefined,
@@ -188,20 +171,6 @@ function handleListReset() {
   Object.assign(searchForm, initialListSearch);
   handleListSearch();
 }
-async function loadCategoryOptions() {
-  if (!hasAccessByCodes(['cms:category:list'])) return;
-  const options: { label: string; value: string }[] = [];
-  for (let page = 1; ; page++) {
-    const data = await getCmsCategoryListApi({ page, pageSize: 100 });
-    options.push(...data.items.map((item) => ({ label: item.name, value: item.id })));
-    if (options.length >= data.total || data.items.length === 0) break;
-  }
-  categoryOptions.value = options;
-}
-onMounted(() => {
-  void loadCategoryOptions();
-});
-
 useFieldAccess('cms:article');
 </script>
 

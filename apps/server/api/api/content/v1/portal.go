@@ -76,8 +76,6 @@ type AuditInfo struct {
 type CmsArticleItem struct {
 	AuditInfo
 	Id             int64  `json:"id,string"`
-	CategoryId     int64  `json:"categoryId,string"`
-	CategoryName   string `json:"categoryName"`
 	Title          string `json:"title"`
 	Slug           string `json:"slug"`
 	Summary        string `json:"summary"`

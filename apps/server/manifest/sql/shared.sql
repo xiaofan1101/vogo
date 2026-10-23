@@ -2157,7 +2157,7 @@ COMMENT ON TABLE shared.admin_user_role IS '用户角色关联表';
 COMMENT ON TABLE shared.admin_user_data_scope IS '用户可见部门数据权限表';
 COMMENT ON TABLE shared.cms_article IS 'CMS 文章表';
 COMMENT ON TABLE shared.cms_block IS 'CMS 页面区块表';
-COMMENT ON TABLE shared.cms_category IS 'CMS 内容分类表';
+COMMENT ON TABLE shared.cms_category IS 'CMS 文档分类表';
 COMMENT ON TABLE shared.cms_page IS 'CMS 页面表';
 COMMENT ON TABLE shared.gen_codes IS '代码生成配置表';
 COMMENT ON COLUMN shared.gen_codes.gen_type IS '生成类型: 10=增删改查列表 11=关系树列表';
@@ -2370,7 +2370,6 @@ VALUES
   (608, 'default', 600, 2, '0/600/', 'TenantMemberNotice', '会员通知', '/member/notice', '#/views/member/notice/index.vue', 'lucide:mail', 2, '', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (609, 'default', 600, 2, '0/600/', 'TenantMemberMenu', '会员菜单', '/member/menu', '#/views/member/menu/index.vue', 'lucide:panel-top', 2, '', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (700, 'default', 0, 1, '0/', 'Content', '内容管理', '/cms', '', 'lucide:newspaper', 1, '', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (701, 'default', 700, 2, '0/700/', 'CmsCategory', '内容分类', '/cms/category', '#/views/cms/category/index.vue', 'lucide:folder-tree', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (702, 'default', 700, 2, '0/700/', 'CmsArticle', '文章管理', '/cms/article', '#/views/cms/article/index.vue', 'lucide:file-text', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (704, 'default', 700, 2, '0/700/', 'CmsDocument', '文档中心', '/cms/docs', '#/views/cms/docs/index.vue', 'lucide:notebook-text', 2, '', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (706, 'default', 700, 2, '0/700/', 'CmsSite', '官网设置', '/cms/site', '#/views/cms/site/index.vue', 'lucide:globe', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2508,10 +2507,6 @@ VALUES
   (6023, 'default', 602, 3, '0/600/602/', 'TenantMemberLevelDelete', '删除会员等级', '', '', '', 3, 'member:level:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (6030, 'default', 603, 3, '0/600/603/', 'TenantMemberPointsLogList', '查看积分流水', '', '', '', 3, 'member:points-log:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (6040, 'default', 604, 3, '0/600/604/', 'TenantMemberLoginLogList', '查看会员登录日志', '', '', '', 3, 'member:login-log:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (7010, 'default', 701, 3, '0/700/701/', 'CmsCategoryList', '查看内容分类', '', '', '', 3, 'cms:category:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (7011, 'default', 701, 3, '0/700/701/', 'CmsCategoryAdd', '新增内容分类', '', '', '', 3, 'cms:category:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (7012, 'default', 701, 3, '0/700/701/', 'CmsCategoryEdit', '编辑内容分类', '', '', '', 3, 'cms:category:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (7013, 'default', 701, 3, '0/700/701/', 'CmsCategoryDelete', '删除内容分类', '', '', '', 3, 'cms:category:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (7020, 'default', 702, 3, '0/700/702/', 'CmsArticleList', '查看文章', '', '', '', 3, 'cms:article:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (7021, 'default', 702, 3, '0/700/702/', 'CmsArticleAdd', '新增文章', '', '', '', 3, 'cms:article:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (7022, 'default', 702, 3, '0/700/702/', 'CmsArticleEdit', '编辑文章', '', '', '', 3, 'cms:article:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2755,7 +2750,6 @@ VALUES
   (13003, 'default', 1, 603, NOW()),
   (13004, 'default', 1, 604, NOW()),
   (13005, 'default', 1, 700, NOW()),
-  (13006, 'default', 1, 701, NOW()),
   (13007, 'default', 1, 702, NOW()),
   (13012, 'default', 1, 803, NOW()),
   (13013, 'default', 1, 804, NOW()),
@@ -2774,10 +2768,6 @@ VALUES
   (13024, 'default', 1, 6023, NOW()),
   (13025, 'default', 1, 6030, NOW()),
   (13026, 'default', 1, 6040, NOW()),
-  (13027, 'default', 1, 7010, NOW()),
-  (13028, 'default', 1, 7011, NOW()),
-  (13029, 'default', 1, 7012, NOW()),
-  (13030, 'default', 1, 7013, NOW()),
   (13031, 'default', 1, 7020, NOW()),
   (13032, 'default', 1, 7021, NOW()),
   (13033, 'default', 1, 7022, NOW()),
@@ -2879,7 +2869,7 @@ VALUES
 INSERT INTO shared.cms_block (id, tenant_id, page_slug, code, title, subtitle, content, image, link_url, extra, status, sort, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
   (720001, 'default', 'home', 'hero', '一套系统，交付每一个租户', '租户隔离、会员、内容、配置与运维一体化的 SaaS 底座。开箱即用，按套餐授权给每个租户。', '', '', '', '{"primaryAction":{"text":"免费试用","url":"/member"},"secondaryAction":{"text":"查看文档","url":"/docs"},"highlights":["数据库行级隔离","LDAP / SAML 企业登录","支持私有化部署"]}'::jsonb, 1, 2, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (720002, 'default', 'home', 'features', '平台核心能力', '从租户开通到日常运营，一个后台全部完成', '', '', '', '{"items":[{"icon":"layers","title":"多租户与套餐","description":"每个租户独立的数据边界，套餐决定可用功能。","points":["租户开通与到期提醒","套餐授权与订阅订单","租户备份与恢复"]},{"icon":"users","title":"统一会员体系","description":"前台会员按租户隔离，与后台账号相互独立。","points":["密码、短信、扫码与第三方登录","等级、分组、积分与签到","资金流水与会员通知"]},{"icon":"file-text","title":"官网与内容","description":"平台与每个租户都能维护自己的官网和文档。","points":["文章、分类与官网模板","Markdown 文档中心","每个租户独立官网"]},{"icon":"sliders","title":"配置中心","description":"面向租户自有服务的多环境配置管理。","points":["按应用、环境与命名空间管理","版本化发布","客户端实时感知变更"]},{"icon":"cpu","title":"任务与 Agent","description":"独立部署的 Agent 主动连接平台领取任务。","points":["远程 Agent 安全接入","定时调度与失败重试","执行日志与告警"]},{"icon":"activity","title":"监控与告警","description":"请求、主机与告警集中查看，异常及时通知。","points":["服务监控与请求分析","告警规则与事件处理","操作审计与登录日志"]}]}'::jsonb, 1, 3, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (720002, 'default', 'home', 'features', '平台核心能力', '从租户开通到日常运营，一个后台全部完成', '', '', '', '{"items":[{"icon":"layers","title":"多租户与套餐","description":"每个租户独立的数据边界，套餐决定可用功能。","points":["租户开通与到期提醒","套餐授权与订阅订单","租户备份与恢复"]},{"icon":"users","title":"统一会员体系","description":"前台会员按租户隔离，与后台账号相互独立。","points":["密码、短信、扫码与第三方登录","等级、分组、积分与签到","资金流水与会员通知"]},{"icon":"file-text","title":"官网与内容","description":"平台与每个租户都能维护自己的官网和文档。","points":["文章发布与官网模板","Markdown 文档中心","每个租户独立官网"]},{"icon":"sliders","title":"配置中心","description":"面向租户自有服务的多环境配置管理。","points":["按应用、环境与命名空间管理","版本化发布","客户端实时感知变更"]},{"icon":"cpu","title":"任务与 Agent","description":"独立部署的 Agent 主动连接平台领取任务。","points":["远程 Agent 安全接入","定时调度与失败重试","执行日志与告警"]},{"icon":"activity","title":"监控与告警","description":"请求、主机与告警集中查看，异常及时通知。","points":["服务监控与请求分析","告警规则与事件处理","操作审计与登录日志"]}]}'::jsonb, 1, 3, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (720003, 'default', 'home', 'showcase', '核心场景', '', '', '', '', '{"items":[{"kicker":"配置中心","title":"多环境配置，统一发布","description":"按应用、环境、集群和命名空间管理配置，客户端通过长轮询实时感知变更。","points":[{"title":"版本化发布","text":"每次发布都有记录，变更可追溯"},{"title":"实例可观测","text":"查看每个客户端当前加载的配置"}],"link":{"text":"了解配置中心","url":"/docs"}},{"kicker":"任务中心","title":"任务交给 Agent，结果尽在掌握","description":"独立部署的 Agent 主动连接平台领取任务，失败自动重试并触发告警。","points":[{"title":"证书双向认证","text":"每个 Agent 独立身份，按运行环境隔离"},{"title":"失败即告警","text":"邮件、飞书、钉钉、企业微信等多渠道通知"}],"link":{"text":"了解任务中心","url":"/docs"}}]}'::jsonb, 1, 4, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (720004, 'default', 'home', 'cta', '准备好交付你的第一个租户了吗？', '后台、官网与 API 由同一个服务提供，部署简单。', '', '', '', '{"primaryAction":{"text":"开始使用","url":"/member"},"secondaryAction":{"text":"阅读文档","url":"/docs"}}'::jsonb, 1, 7, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (720005, 'default', 'home', 'footer', '', '', '面向多租户业务的 SaaS 运营底座。', '', '', '{"columns":[{"title":"产品","links":[{"text":"首页","url":"/"},{"text":"会员中心","url":"/member"},{"text":"后台登录","url":"/admin/"}]},{"title":"资源","links":[{"text":"文档中心","url":"/docs"},{"text":"最新动态","url":"/news"}]}]}'::jsonb, 1, 8, NULL, NULL, NULL, NOW(), NOW(), NULL);
@@ -2930,7 +2920,6 @@ WITH resources(prefix, seed_code, label, base_id) AS (
   ('agent-manager:environment','agent-manager:environment:list','运行环境',823766648581750),
   ('agent-manager:node','agent-manager:node:list','Agent 节点',823063797477900),
   ('cms:article','cms:article:list','文章',823446019734880),
-  ('cms:category','cms:category:list','内容分类',823029008393030),
   ('cms:doc','cms:doc:list','文档',823514137649860),
   ('cms:doc-category','cms:doc:list','文档分类',823103640653210),
   ('config-center:app','config-center:app:list','配置应用',823059313252810),

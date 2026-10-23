@@ -53,9 +53,6 @@ func Prepare(ctx context.Context, tx gdb.TX, tenantID, resource, raw string, can
 		if resource == "cmsArticle" && contextResource == "cms:doc" {
 			owner = "cms:doc"
 		}
-		if resource == "cmsCategory" && contextResource == "cms:doc-category" {
-			owner = "cms:doc-category"
-		}
 		previous := canView
 		canView = func(field string) bool { return policy.CanView(owner, field) && (previous == nil || previous(field)) }
 		for key, rule := range schema {
@@ -174,8 +171,6 @@ func SchemaFor(ctx context.Context, tx gdb.TX, tenantID, resource string) (Schem
 				return query.Where("r.field_permissions @> ?::jsonb", string(encoded))
 			})
 		}
-	case "cmsArticle":
-		setColumn("categoryName", "c.name")
 	case "memberGroup":
 		setApply("menuId", func(query *gdb.Model, value any) *gdb.Model {
 			return query.WhereIn("id", dao.TenantMemberGroupMenu.Ctx(ctx).TX(tx).As("menu_filter").Fields("menu_filter.group_id").

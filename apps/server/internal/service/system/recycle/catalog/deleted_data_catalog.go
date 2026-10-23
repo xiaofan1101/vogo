@@ -103,9 +103,6 @@ var DeletedDataResources = map[string]DeletedDataResource{
 	"member:tenant-member": {Table: "tenant_member", Fields: []string{"username"}, Query: dao.TenantMember.Ctx, PurgeReason: "identity", ClearAudit: func(ctx context.Context) any {
 		return do.TenantMember{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
 	}},
-	"cms:category": {Table: "cms_category", Fields: []string{"name", "slug"}, Query: dao.CmsCategory.Ctx, Filter: deletedNonDocumentFilter, ClearAudit: func(ctx context.Context) any {
-		return do.CmsCategory{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
-	}},
 	"cms:article": {Table: "cms_article", Fields: []string{"title", "slug"}, Query: dao.CmsArticle.Ctx, Filter: deletedNonDocumentFilter, MutationFields: []string{"type"}, ClearAudit: func(ctx context.Context) any {
 		return do.CmsArticle{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
 	}},

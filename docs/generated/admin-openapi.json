@@ -4546,10 +4546,6 @@
       },
       "admin.content.CmsArticleEditReq": {
         "properties": {
-          "categoryId": {
-            "format": "int64",
-            "type": "integer"
-          },
           "content": {
             "type": "string"
           },
@@ -4608,12 +4604,6 @@
       },
       "admin.content.CmsArticleItem": {
         "properties": {
-          "categoryId": {
-            "type": "string"
-          },
-          "categoryName": {
-            "type": "string"
-          },
           "content": {
             "type": "string"
           },
@@ -4678,10 +4668,6 @@
       },
       "admin.content.CmsArticleListReq": {
         "properties": {
-          "categoryId": {
-            "format": "int64",
-            "type": "integer"
-          },
           "createdFrom": {
             "maxLength": 40,
             "type": "string"
@@ -4763,7 +4749,7 @@
         "properties": {},
         "type": "object"
       },
-      "admin.content.CmsCategoryDeleteReq": {
+      "admin.content.CmsDocumentCategoryDeleteReq": {
         "properties": {
           "ids": {
             "items": {
@@ -4778,57 +4764,11 @@
         ],
         "type": "object"
       },
-      "admin.content.CmsCategoryDeleteRes": {
+      "admin.content.CmsDocumentCategoryDeleteRes": {
         "properties": {},
         "type": "object"
       },
-      "admin.content.CmsCategoryEditReq": {
-        "properties": {
-          "id": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "name": {
-            "type": "string"
-          },
-          "pid": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "remark": {
-            "type": "string"
-          },
-          "slug": {
-            "type": "string"
-          },
-          "sort": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "status": {
-            "default": 1,
-            "enum": [
-              1,
-              2
-            ],
-            "format": "int32",
-            "type": "integer"
-          },
-          "type": {
-            "default": "article",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "type": "object"
-      },
-      "admin.content.CmsCategoryEditRes": {
-        "properties": {},
-        "type": "object"
-      },
-      "admin.content.CmsCategoryItem": {
+      "admin.content.CmsDocumentCategoryItem": {
         "properties": {
           "createdAt": {
             "type": "string"
@@ -4862,9 +4802,6 @@
             "format": "int32",
             "type": "integer"
           },
-          "type": {
-            "type": "string"
-          },
           "updatedAt": {
             "type": "string"
           },
@@ -4875,110 +4812,6 @@
             "type": "string"
           }
         },
-        "type": "object"
-      },
-      "admin.content.CmsCategoryListReq": {
-        "properties": {
-          "createdFrom": {
-            "maxLength": 40,
-            "type": "string"
-          },
-          "createdTo": {
-            "maxLength": 40,
-            "type": "string"
-          },
-          "filters": {
-            "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
-            "maxLength": 8192,
-            "type": "string"
-          },
-          "keyword": {
-            "type": "string"
-          },
-          "page": {
-            "default": 1,
-            "format": "int32",
-            "minimum": 1,
-            "type": "integer"
-          },
-          "pageSize": {
-            "default": 50,
-            "format": "int32",
-            "maximum": 100,
-            "minimum": 1,
-            "type": "integer"
-          },
-          "status": {
-            "default": -1,
-            "format": "int32",
-            "type": "integer"
-          },
-          "type": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "admin.content.CmsCategoryListRes": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/admin.content.CmsCategoryItem"
-            },
-            "type": "array"
-          },
-          "total": {
-            "format": "int32",
-            "type": "integer"
-          }
-        },
-        "type": "object"
-      },
-      "admin.content.CmsCategoryStatusReq": {
-        "properties": {
-          "ids": {
-            "items": {
-              "format": "int64",
-              "type": "integer"
-            },
-            "type": "array"
-          },
-          "status": {
-            "enum": [
-              1,
-              2
-            ],
-            "format": "int32",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "ids",
-          "status"
-        ],
-        "type": "object"
-      },
-      "admin.content.CmsCategoryStatusRes": {
-        "properties": {},
-        "type": "object"
-      },
-      "admin.content.CmsDocumentCategoryDeleteReq": {
-        "properties": {
-          "ids": {
-            "items": {
-              "format": "int64",
-              "type": "integer"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "ids"
-        ],
-        "type": "object"
-      },
-      "admin.content.CmsDocumentCategoryDeleteRes": {
-        "properties": {},
         "type": "object"
       },
       "admin.content.CmsDocumentCategoryListReq": {
@@ -5014,7 +4847,19 @@
         "type": "object"
       },
       "admin.content.CmsDocumentCategoryListRes": {
-        "$ref": "#/components/schemas/admin.content.CmsCategoryListRes"
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/admin.content.CmsDocumentCategoryItem"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
       },
       "admin.content.CmsDocumentCategorySaveReq": {
         "properties": {
@@ -5108,6 +4953,76 @@
         "properties": {},
         "type": "object"
       },
+      "admin.content.CmsDocumentItem": {
+        "properties": {
+          "categoryId": {
+            "type": "string"
+          },
+          "categoryName": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "cover": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "type": "string"
+          },
+          "seoDescription": {
+            "type": "string"
+          },
+          "seoKeywords": {
+            "type": "string"
+          },
+          "seoTitle": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "sort": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "admin.content.CmsDocumentListReq": {
         "properties": {
           "categoryId": {
@@ -5146,7 +5061,19 @@
         "type": "object"
       },
       "admin.content.CmsDocumentListRes": {
-        "$ref": "#/components/schemas/admin.content.CmsArticleListRes"
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/admin.content.CmsDocumentItem"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
       },
       "admin.content.CmsDocumentSaveReq": {
         "properties": {
@@ -5244,13 +5171,13 @@
         "properties": {
           "categories": {
             "items": {
-              "$ref": "#/components/schemas/admin.content.CmsCategoryItem"
+              "$ref": "#/components/schemas/admin.content.CmsDocumentCategoryItem"
             },
             "type": "array"
           },
           "documents": {
             "items": {
-              "$ref": "#/components/schemas/admin.content.CmsArticleItem"
+              "$ref": "#/components/schemas/admin.content.CmsDocumentItem"
             },
             "type": "array"
           }
@@ -20966,12 +20893,6 @@
       },
       "api.content.v1.CmsArticleItem": {
         "properties": {
-          "categoryId": {
-            "type": "string"
-          },
-          "categoryName": {
-            "type": "string"
-          },
           "content": {
             "type": "string"
           },
@@ -26972,15 +26893,6 @@
           },
           {
             "in": "query",
-            "name": "categoryId",
-            "required": false,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
             "name": "type",
             "required": false,
             "schema": {
@@ -27165,439 +27077,6 @@
         "x-permission": "cms:article:edit",
         "x-request-type": "CmsArticleStatusReq",
         "x-response-type": "CmsArticleStatusRes"
-      }
-    },
-    "/api/v1/admin/cms/category/delete": {
-      "post": {
-        "operationId": "CmsCategoryDelete",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/admin.content.CmsCategoryDeleteReq"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/SuccessResponse"
-                    },
-                    {
-                      "properties": {
-                        "data": {
-                          "$ref": "#/components/schemas/admin.content.CmsCategoryDeleteRes"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "请求成功"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "请求参数或业务校验失败"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "身份认证失败"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "权限不足"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "服务器内部错误"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "删除内容分类",
-        "tags": [
-          "内容分类"
-        ],
-        "x-permission": "cms:category:delete",
-        "x-request-type": "CmsCategoryDeleteReq",
-        "x-response-type": "CmsCategoryDeleteRes"
-      }
-    },
-    "/api/v1/admin/cms/category/edit": {
-      "post": {
-        "operationId": "CmsCategoryEdit",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/admin.content.CmsCategoryEditReq"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/SuccessResponse"
-                    },
-                    {
-                      "properties": {
-                        "data": {
-                          "$ref": "#/components/schemas/admin.content.CmsCategoryEditRes"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "请求成功"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "请求参数或业务校验失败"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "身份认证失败"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "权限不足"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "服务器内部错误"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "创建或更新内容分类",
-        "tags": [
-          "内容分类"
-        ],
-        "x-permission": "create=cms:category:add; update=cms:category:edit",
-        "x-request-type": "CmsCategoryEditReq",
-        "x-response-type": "CmsCategoryEditRes"
-      }
-    },
-    "/api/v1/admin/cms/category/list": {
-      "get": {
-        "operationId": "CmsCategoryList",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "filters",
-            "required": false,
-            "schema": {
-              "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
-              "maxLength": 8192,
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "createdFrom",
-            "required": false,
-            "schema": {
-              "maxLength": 40,
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "createdTo",
-            "required": false,
-            "schema": {
-              "maxLength": 40,
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "page",
-            "required": false,
-            "schema": {
-              "default": 1,
-              "format": "int32",
-              "minimum": 1,
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "pageSize",
-            "required": false,
-            "schema": {
-              "default": 50,
-              "format": "int32",
-              "maximum": 100,
-              "minimum": 1,
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "keyword",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "type",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "status",
-            "required": false,
-            "schema": {
-              "default": -1,
-              "format": "int32",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/SuccessResponse"
-                    },
-                    {
-                      "properties": {
-                        "data": {
-                          "$ref": "#/components/schemas/admin.content.CmsCategoryListRes"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "请求成功"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "请求参数或业务校验失败"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "身份认证失败"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "权限不足"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "服务器内部错误"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "获取内容分类列表",
-        "tags": [
-          "内容分类"
-        ],
-        "x-permission": "cms:category:list",
-        "x-request-type": "CmsCategoryListReq",
-        "x-response-type": "CmsCategoryListRes"
-      }
-    },
-    "/api/v1/admin/cms/category/status": {
-      "post": {
-        "operationId": "CmsCategoryStatus",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/admin.content.CmsCategoryStatusReq"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/SuccessResponse"
-                    },
-                    {
-                      "properties": {
-                        "data": {
-                          "$ref": "#/components/schemas/admin.content.CmsCategoryStatusRes"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "请求成功"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "请求参数或业务校验失败"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "身份认证失败"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "权限不足"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "服务器内部错误"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "修改内容分类状态",
-        "tags": [
-          "内容分类"
-        ],
-        "x-permission": "cms:category:edit",
-        "x-request-type": "CmsCategoryStatusReq",
-        "x-response-type": "CmsCategoryStatusRes"
       }
     },
     "/api/v1/admin/cms/doc/category/delete": {
@@ -33586,7 +33065,7 @@
         "tags": [
           "已删除数据"
         ],
-        "x-permission": "agent-manager:ca:deleted:list,agent-manager:certificate:deleted:list,agent-manager:configuration:deleted:list,agent-manager:enrollment:deleted:list,agent-manager:environment:deleted:list,agent-manager:node:deleted:list,cms:article:deleted:list,cms:category:deleted:list,cms:doc:deleted:list,cms:doc-category:deleted:list,config-center:app:deleted:list,config-center:cluster:deleted:list,config-center:environment:deleted:list,config-center:item:deleted:list,config-center:link:deleted:list,config-center:namespace:deleted:list,dev:gen:deleted:list,job-center:alert:deleted:list,job-center:alert-event:deleted:list,job-center:attempt:deleted:list,job-center:dependency:deleted:list,job-center:execution:deleted:list,job-center:job:deleted:list,job-center:log:deleted:list,job-center:shard:deleted:list,member:group:deleted:list,member:level:deleted:list,member:menu:deleted:list,member:notice:deleted:list,member:tenant-member:deleted:list,monitor:alert-incident:deleted:list,monitor:alert-rule:deleted:list,sms:template:deleted:list,sms:variable:deleted:list,system:app-config:deleted:list,system:attachment:deleted:list,system:config:deleted:list,system:cron:deleted:list,system:dept:deleted:list,system:dict-data:deleted:list,system:dict-type:deleted:list,system:export-task:deleted:list,system:menu:deleted:list,system:notice:deleted:list,system:post:deleted:list,system:role:deleted:list,system:user:deleted:list,tenant:deleted:list,tenant:contract:deleted:list,tenant:invoice:deleted:list,tenant:order:deleted:list,tenant:package:deleted:list,tenant:quota:deleted:list,tenant:subscription:deleted:list",
+        "x-permission": "agent-manager:ca:deleted:list,agent-manager:certificate:deleted:list,agent-manager:configuration:deleted:list,agent-manager:enrollment:deleted:list,agent-manager:environment:deleted:list,agent-manager:node:deleted:list,cms:article:deleted:list,cms:doc:deleted:list,cms:doc-category:deleted:list,config-center:app:deleted:list,config-center:cluster:deleted:list,config-center:environment:deleted:list,config-center:item:deleted:list,config-center:link:deleted:list,config-center:namespace:deleted:list,dev:gen:deleted:list,job-center:alert:deleted:list,job-center:alert-event:deleted:list,job-center:attempt:deleted:list,job-center:dependency:deleted:list,job-center:execution:deleted:list,job-center:job:deleted:list,job-center:log:deleted:list,job-center:shard:deleted:list,member:group:deleted:list,member:level:deleted:list,member:menu:deleted:list,member:notice:deleted:list,member:tenant-member:deleted:list,monitor:alert-incident:deleted:list,monitor:alert-rule:deleted:list,sms:template:deleted:list,sms:variable:deleted:list,system:app-config:deleted:list,system:attachment:deleted:list,system:config:deleted:list,system:cron:deleted:list,system:dept:deleted:list,system:dict-data:deleted:list,system:dict-type:deleted:list,system:export-task:deleted:list,system:menu:deleted:list,system:notice:deleted:list,system:post:deleted:list,system:role:deleted:list,system:user:deleted:list,tenant:deleted:list,tenant:contract:deleted:list,tenant:invoice:deleted:list,tenant:order:deleted:list,tenant:package:deleted:list,tenant:quota:deleted:list,tenant:subscription:deleted:list",
         "x-request-type": "DeletedDataListReq",
         "x-response-type": "DeletedDataListRes"
       }
@@ -33677,7 +33156,7 @@
         "tags": [
           "已删除数据"
         ],
-        "x-permission": "agent-manager:ca:deleted:list,agent-manager:certificate:deleted:list,agent-manager:configuration:deleted:list,agent-manager:enrollment:deleted:list,agent-manager:environment:deleted:list,agent-manager:node:deleted:list,cms:article:deleted:list,cms:category:deleted:list,cms:doc:deleted:list,cms:doc-category:deleted:list,config-center:app:deleted:list,config-center:cluster:deleted:list,config-center:environment:deleted:list,config-center:item:deleted:list,config-center:link:deleted:list,config-center:namespace:deleted:list,dev:gen:deleted:list,job-center:alert:deleted:list,job-center:alert-event:deleted:list,job-center:attempt:deleted:list,job-center:dependency:deleted:list,job-center:execution:deleted:list,job-center:job:deleted:list,job-center:log:deleted:list,job-center:shard:deleted:list,member:group:deleted:list,member:level:deleted:list,member:menu:deleted:list,member:notice:deleted:list,member:tenant-member:deleted:list,monitor:alert-incident:deleted:list,monitor:alert-rule:deleted:list,sms:template:deleted:list,sms:variable:deleted:list,system:app-config:deleted:list,system:attachment:deleted:list,system:config:deleted:list,system:cron:deleted:list,system:dept:deleted:list,system:dict-data:deleted:list,system:dict-type:deleted:list,system:export-task:deleted:list,system:menu:deleted:list,system:notice:deleted:list,system:post:deleted:list,system:role:deleted:list,system:user:deleted:list,tenant:deleted:list,tenant:contract:deleted:list,tenant:invoice:deleted:list,tenant:order:deleted:list,tenant:package:deleted:list,tenant:quota:deleted:list,tenant:subscription:deleted:list",
+        "x-permission": "agent-manager:ca:deleted:list,agent-manager:certificate:deleted:list,agent-manager:configuration:deleted:list,agent-manager:enrollment:deleted:list,agent-manager:environment:deleted:list,agent-manager:node:deleted:list,cms:article:deleted:list,cms:doc:deleted:list,cms:doc-category:deleted:list,config-center:app:deleted:list,config-center:cluster:deleted:list,config-center:environment:deleted:list,config-center:item:deleted:list,config-center:link:deleted:list,config-center:namespace:deleted:list,dev:gen:deleted:list,job-center:alert:deleted:list,job-center:alert-event:deleted:list,job-center:attempt:deleted:list,job-center:dependency:deleted:list,job-center:execution:deleted:list,job-center:job:deleted:list,job-center:log:deleted:list,job-center:shard:deleted:list,member:group:deleted:list,member:level:deleted:list,member:menu:deleted:list,member:notice:deleted:list,member:tenant-member:deleted:list,monitor:alert-incident:deleted:list,monitor:alert-rule:deleted:list,sms:template:deleted:list,sms:variable:deleted:list,system:app-config:deleted:list,system:attachment:deleted:list,system:config:deleted:list,system:cron:deleted:list,system:dept:deleted:list,system:dict-data:deleted:list,system:dict-type:deleted:list,system:export-task:deleted:list,system:menu:deleted:list,system:notice:deleted:list,system:post:deleted:list,system:role:deleted:list,system:user:deleted:list,tenant:deleted:list,tenant:contract:deleted:list,tenant:invoice:deleted:list,tenant:order:deleted:list,tenant:package:deleted:list,tenant:quota:deleted:list,tenant:subscription:deleted:list",
         "x-request-type": "DeletedDataPreviewReq",
         "x-response-type": "DeletedDataPreviewRes"
       }
@@ -33768,7 +33247,7 @@
         "tags": [
           "已删除数据"
         ],
-        "x-permission": "agent-manager:ca:deleted:purge,agent-manager:certificate:deleted:purge,agent-manager:configuration:deleted:purge,agent-manager:enrollment:deleted:purge,agent-manager:environment:deleted:purge,agent-manager:node:deleted:purge,cms:article:deleted:purge,cms:category:deleted:purge,cms:doc:deleted:purge,cms:doc-category:deleted:purge,config-center:app:deleted:purge,config-center:cluster:deleted:purge,config-center:environment:deleted:purge,config-center:item:deleted:purge,config-center:link:deleted:purge,config-center:namespace:deleted:purge,dev:gen:deleted:purge,job-center:alert:deleted:purge,job-center:alert-event:deleted:purge,job-center:attempt:deleted:purge,job-center:dependency:deleted:purge,job-center:execution:deleted:purge,job-center:job:deleted:purge,job-center:log:deleted:purge,job-center:shard:deleted:purge,member:group:deleted:purge,member:level:deleted:purge,member:menu:deleted:purge,member:notice:deleted:purge,member:tenant-member:deleted:purge,monitor:alert-incident:deleted:purge,monitor:alert-rule:deleted:purge,sms:template:deleted:purge,sms:variable:deleted:purge,system:app-config:deleted:purge,system:attachment:deleted:purge,system:config:deleted:purge,system:cron:deleted:purge,system:dept:deleted:purge,system:dict-data:deleted:purge,system:dict-type:deleted:purge,system:export-task:deleted:purge,system:menu:deleted:purge,system:notice:deleted:purge,system:post:deleted:purge,system:role:deleted:purge,system:user:deleted:purge,tenant:deleted:purge,tenant:contract:deleted:purge,tenant:invoice:deleted:purge,tenant:order:deleted:purge,tenant:package:deleted:purge,tenant:quota:deleted:purge,tenant:subscription:deleted:purge",
+        "x-permission": "agent-manager:ca:deleted:purge,agent-manager:certificate:deleted:purge,agent-manager:configuration:deleted:purge,agent-manager:enrollment:deleted:purge,agent-manager:environment:deleted:purge,agent-manager:node:deleted:purge,cms:article:deleted:purge,cms:doc:deleted:purge,cms:doc-category:deleted:purge,config-center:app:deleted:purge,config-center:cluster:deleted:purge,config-center:environment:deleted:purge,config-center:item:deleted:purge,config-center:link:deleted:purge,config-center:namespace:deleted:purge,dev:gen:deleted:purge,job-center:alert:deleted:purge,job-center:alert-event:deleted:purge,job-center:attempt:deleted:purge,job-center:dependency:deleted:purge,job-center:execution:deleted:purge,job-center:job:deleted:purge,job-center:log:deleted:purge,job-center:shard:deleted:purge,member:group:deleted:purge,member:level:deleted:purge,member:menu:deleted:purge,member:notice:deleted:purge,member:tenant-member:deleted:purge,monitor:alert-incident:deleted:purge,monitor:alert-rule:deleted:purge,sms:template:deleted:purge,sms:variable:deleted:purge,system:app-config:deleted:purge,system:attachment:deleted:purge,system:config:deleted:purge,system:cron:deleted:purge,system:dept:deleted:purge,system:dict-data:deleted:purge,system:dict-type:deleted:purge,system:export-task:deleted:purge,system:menu:deleted:purge,system:notice:deleted:purge,system:post:deleted:purge,system:role:deleted:purge,system:user:deleted:purge,tenant:deleted:purge,tenant:contract:deleted:purge,tenant:invoice:deleted:purge,tenant:order:deleted:purge,tenant:package:deleted:purge,tenant:quota:deleted:purge,tenant:subscription:deleted:purge",
         "x-request-type": "DeletedDataPurgeReq",
         "x-response-type": "DeletedDataPurgeRes"
       }
@@ -33859,7 +33338,7 @@
         "tags": [
           "已删除数据"
         ],
-        "x-permission": "agent-manager:ca:deleted:restore,agent-manager:certificate:deleted:restore,agent-manager:configuration:deleted:restore,agent-manager:enrollment:deleted:restore,agent-manager:environment:deleted:restore,agent-manager:node:deleted:restore,cms:article:deleted:restore,cms:category:deleted:restore,cms:doc:deleted:restore,cms:doc-category:deleted:restore,config-center:app:deleted:restore,config-center:cluster:deleted:restore,config-center:environment:deleted:restore,config-center:item:deleted:restore,config-center:link:deleted:restore,config-center:namespace:deleted:restore,dev:gen:deleted:restore,job-center:alert:deleted:restore,job-center:alert-event:deleted:restore,job-center:attempt:deleted:restore,job-center:dependency:deleted:restore,job-center:execution:deleted:restore,job-center:job:deleted:restore,job-center:log:deleted:restore,job-center:shard:deleted:restore,member:group:deleted:restore,member:level:deleted:restore,member:menu:deleted:restore,member:notice:deleted:restore,member:tenant-member:deleted:restore,monitor:alert-incident:deleted:restore,monitor:alert-rule:deleted:restore,sms:template:deleted:restore,sms:variable:deleted:restore,system:app-config:deleted:restore,system:attachment:deleted:restore,system:config:deleted:restore,system:cron:deleted:restore,system:dept:deleted:restore,system:dict-data:deleted:restore,system:dict-type:deleted:restore,system:export-task:deleted:restore,system:menu:deleted:restore,system:notice:deleted:restore,system:post:deleted:restore,system:role:deleted:restore,system:user:deleted:restore,tenant:deleted:restore,tenant:contract:deleted:restore,tenant:invoice:deleted:restore,tenant:order:deleted:restore,tenant:package:deleted:restore,tenant:quota:deleted:restore,tenant:subscription:deleted:restore",
+        "x-permission": "agent-manager:ca:deleted:restore,agent-manager:certificate:deleted:restore,agent-manager:configuration:deleted:restore,agent-manager:enrollment:deleted:restore,agent-manager:environment:deleted:restore,agent-manager:node:deleted:restore,cms:article:deleted:restore,cms:doc:deleted:restore,cms:doc-category:deleted:restore,config-center:app:deleted:restore,config-center:cluster:deleted:restore,config-center:environment:deleted:restore,config-center:item:deleted:restore,config-center:link:deleted:restore,config-center:namespace:deleted:restore,dev:gen:deleted:restore,job-center:alert:deleted:restore,job-center:alert-event:deleted:restore,job-center:attempt:deleted:restore,job-center:dependency:deleted:restore,job-center:execution:deleted:restore,job-center:job:deleted:restore,job-center:log:deleted:restore,job-center:shard:deleted:restore,member:group:deleted:restore,member:level:deleted:restore,member:menu:deleted:restore,member:notice:deleted:restore,member:tenant-member:deleted:restore,monitor:alert-incident:deleted:restore,monitor:alert-rule:deleted:restore,sms:template:deleted:restore,sms:variable:deleted:restore,system:app-config:deleted:restore,system:attachment:deleted:restore,system:config:deleted:restore,system:cron:deleted:restore,system:dept:deleted:restore,system:dict-data:deleted:restore,system:dict-type:deleted:restore,system:export-task:deleted:restore,system:menu:deleted:restore,system:notice:deleted:restore,system:post:deleted:restore,system:role:deleted:restore,system:user:deleted:restore,tenant:deleted:restore,tenant:contract:deleted:restore,tenant:invoice:deleted:restore,tenant:order:deleted:restore,tenant:package:deleted:restore,tenant:quota:deleted:restore,tenant:subscription:deleted:restore",
         "x-request-type": "DeletedDataRestoreReq",
         "x-response-type": "DeletedDataRestoreRes"
       }

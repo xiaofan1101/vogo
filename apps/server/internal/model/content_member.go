@@ -3,14 +3,9 @@ package model
 import "mime/multipart"
 
 type CmsCategoryListInput struct {
-	Filters     string
-	CreatedFrom string
-	CreatedTo   string
-
 	Page     int
 	PageSize int
 	Keyword  string
-	Type     string
 	Status   int
 }
 
@@ -25,7 +20,6 @@ type CmsCategoryItem struct {
 	Pid    int64  `json:"pid"`
 	Name   string `json:"name"`
 	Slug   string `json:"slug"`
-	Type   string `json:"type"`
 	Status int    `json:"status"`
 	Sort   int    `json:"sort"`
 	Remark string `json:"remark"`
@@ -36,7 +30,6 @@ type CmsCategoryEditInput struct {
 	Pid    int64
 	Name   string
 	Slug   string
-	Type   string
 	Status int
 	Sort   int
 	Remark string

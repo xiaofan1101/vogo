@@ -7,8 +7,26 @@ type CmsDocumentTreeReq struct {
 }
 
 type CmsDocumentTreeRes struct {
-	Categories []CmsCategoryItem `json:"categories"`
-	Documents  []CmsArticleItem  `json:"documents"`
+	Categories []CmsDocumentCategoryItem `json:"categories"`
+	Documents  []CmsDocumentItem         `json:"documents"`
+}
+
+type CmsDocumentCategoryItem struct {
+	AuditInfo
+	Id     int64  `json:"id,string"`
+	Pid    int64  `json:"pid,string"`
+	Name   string `json:"name"`
+	Slug   string `json:"slug"`
+	Status int    `json:"status"`
+	Sort   int    `json:"sort"`
+	Remark string `json:"remark"`
+}
+
+// CmsDocumentItem 在文章字段基础上增加文档所属分类。
+type CmsDocumentItem struct {
+	CmsArticleItem
+	CategoryId   int64  `json:"categoryId,string"`
+	CategoryName string `json:"categoryName"`
 }
 
 type CmsDocumentCategoryListReq struct {
@@ -19,7 +37,10 @@ type CmsDocumentCategoryListReq struct {
 	Status   int    `json:"status" d:"-1" v:"in:-1,1,2"`
 }
 
-type CmsDocumentCategoryListRes = CmsCategoryListRes
+type CmsDocumentCategoryListRes struct {
+	Items []CmsDocumentCategoryItem `json:"items"`
+	Total int                       `json:"total"`
+}
 
 type CmsDocumentCategorySaveReq struct {
 	g.Meta `path:"/doc/category/save" method:"post" tags:"文档中心" summary:"创建或更新文档分类"`
@@ -58,7 +79,10 @@ type CmsDocumentListReq struct {
 	Status     int    `json:"status" d:"-1" v:"in:-1,0,1,2"`
 }
 
-type CmsDocumentListRes = CmsArticleListRes
+type CmsDocumentListRes struct {
+	Items []CmsDocumentItem `json:"items"`
+	Total int               `json:"total"`
+}
 
 type CmsDocumentSaveReq struct {
 	g.Meta         `path:"/doc/save" method:"post" tags:"文档中心" summary:"创建或更新 Markdown 文档"`

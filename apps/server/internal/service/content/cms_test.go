@@ -18,31 +18,15 @@ func TestNormalizeCmsSlug(t *testing.T) {
 	})
 }
 
-func TestCmsStrongReferencesUseTenantTransactionsAndParentLocks(t *testing.T) {
+func TestCmsArticleDeleteRunsInTenantTransaction(t *testing.T) {
 	source, err := os.ReadFile("cms.go")
 	if err != nil {
 		t.Fatal(err)
 	}
-	categoryEdit := sourcecheck.MethodBody(t, string(source), "CategoryEdit")
-	for _, expected := range []string{"WithTenantContext", "CheckCreatorDataScopeAccessTx", "validateCmsCategoryParentTx"} {
-		if !strings.Contains(categoryEdit, expected) {
-			t.Fatalf("category edit must validate and lock its parent in the tenant transaction; missing %q", expected)
-		}
-	}
-	articleEdit := sourcecheck.MethodBody(t, string(source), "ArticleEdit")
-	for _, expected := range []string{"WithTenantContext", "CheckCreatorDataScopeAccessTx", "lockCmsCategoryTx"} {
-		if !strings.Contains(articleEdit, expected) {
-			t.Fatalf("article edit must lock its category in the tenant transaction; missing %q", expected)
-		}
-	}
-	softDelete := sourcecheck.MethodBody(t, string(source), "softDelete")
-	if !strings.Contains(softDelete, "WithTenantContext") || !strings.Contains(softDelete, "deleteCmsCategoryTx") {
-		t.Fatal("CMS delete must run parent checks and soft delete in one tenant transaction")
-	}
-	categoryDelete := sourcecheck.FunctionBody(t, string(source), "deleteCmsCategoryTx")
-	for _, expected := range []string{"lockCmsCategoryTx", "CmsCategory", "CmsArticle"} {
-		if !strings.Contains(categoryDelete, expected) {
-			t.Fatalf("category delete must lock the parent and reject active children/articles; missing %q", expected)
+	articleDelete := sourcecheck.MethodBody(t, string(source), "ArticleDelete")
+	for _, expected := range []string{"WithTenantContext", "CheckCreatorDataScopeAccessTx", "softDeleteCmsArticleTx"} {
+		if !strings.Contains(articleDelete, expected) {
+			t.Fatalf("article delete must check data scope and soft delete in one tenant transaction; missing %q", expected)
 		}
 	}
 }

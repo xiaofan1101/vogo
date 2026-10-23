@@ -73,7 +73,7 @@ func (s *sCms) DocumentCategoryList(ctx context.Context, input *model.CmsCategor
 		}
 		items := []model.CmsCategoryItem{}
 		if err := buildModel().
-			Fields("cat.id, cat.pid, cat.name, cat.slug, cat.type, cat.status, cat.sort, cat.remark, cat.created_by, cat.updated_by, cat.created_at, cat.updated_at").
+			Fields("cat.id, cat.pid, cat.name, cat.slug, cat.status, cat.sort, cat.remark, cat.created_by, cat.updated_by, cat.created_at, cat.updated_at").
 			Order("cat.sort ASC, cat.id ASC").
 			Limit((input.Page-1)*input.PageSize, input.PageSize).
 			Scan(&items); err != nil {
@@ -481,7 +481,7 @@ func (s *sCms) documentCategoryModel(ctx context.Context, tx gdb.TX, tenantID, k
 func (s *sCms) documentCategoriesTx(ctx context.Context, tx gdb.TX, tenantID, keyword string, status int, dataScope systemservice.DataScopeContext, publicOnly bool) ([]model.CmsCategoryItem, error) {
 	items := []model.CmsCategoryItem{}
 	err := s.documentCategoryModel(ctx, tx, tenantID, keyword, status, dataScope, publicOnly).
-		Fields("cat.id, cat.pid, cat.name, cat.slug, cat.type, cat.status, cat.sort, cat.remark, cat.created_by, cat.updated_by, cat.created_at, cat.updated_at").
+		Fields("cat.id, cat.pid, cat.name, cat.slug, cat.status, cat.sort, cat.remark, cat.created_by, cat.updated_by, cat.created_at, cat.updated_at").
 		Order("cat.sort ASC, cat.id ASC").Scan(&items)
 	if err == nil && !publicOnly {
 		err = audituser.FillTx(ctx, tx, tenantID, items, func(item *model.CmsCategoryItem) *model.AuditInfo {

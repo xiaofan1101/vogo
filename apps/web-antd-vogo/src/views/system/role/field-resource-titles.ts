@@ -33,7 +33,6 @@ const resourcePages: Record<string, [keyof typeof navigation, subresource?: true
   'member:checkin': ['TenantMemberCheckin'],
   'cms:article': ['CmsArticle'],
   'cms:doc': ['CmsDocument'],
-  'cms:category': ['CmsCategory'],
   'cms:doc-category': ['CmsDocument', true],
   'config-center:app': ['ConfigCenterConfig', true],
   'config-center:environment': ['ConfigCenterConfig', true],

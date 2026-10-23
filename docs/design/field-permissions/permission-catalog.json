@@ -2610,57 +2610,6 @@
       "platformOnly": false
     },
     {
-      "id": "701",
-      "name": "内容分类",
-      "module": "内容管理",
-      "path": "/cms/category",
-      "actions": [
-        {
-          "code": "cms:category:list",
-          "name": "查看内容分类",
-          "read": true,
-          "sensitive": false
-        },
-        {
-          "code": "cms:category:add",
-          "name": "新增内容分类",
-          "read": false,
-          "sensitive": false
-        },
-        {
-          "code": "cms:category:edit",
-          "name": "编辑内容分类",
-          "read": false,
-          "sensitive": false
-        },
-        {
-          "code": "cms:category:delete",
-          "name": "删除内容分类",
-          "read": false,
-          "sensitive": true
-        },
-        {
-          "code": "cms:category:deleted:list",
-          "name": "查询已删除内容分类",
-          "read": true,
-          "sensitive": false
-        },
-        {
-          "code": "cms:category:deleted:restore",
-          "name": "恢复内容分类",
-          "read": false,
-          "sensitive": true
-        },
-        {
-          "code": "cms:category:deleted:purge",
-          "name": "永久删除内容分类",
-          "read": false,
-          "sensitive": true
-        }
-      ],
-      "platformOnly": false
-    },
-    {
       "id": "702",
       "name": "文章管理",
       "module": "内容管理",

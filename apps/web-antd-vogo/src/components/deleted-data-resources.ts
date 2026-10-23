@@ -9,7 +9,6 @@ const fields: Record<string, string[]> = {
   'member:notice': ['title'],
   'member:level': ['name', 'code'],
   'member:tenant-member': ['username'],
-  'cms:category': ['name', 'slug'],
   'cms:article': ['title', 'slug'],
   'cms:doc-category': ['name', 'slug'],
   'cms:doc': ['title', 'slug'],

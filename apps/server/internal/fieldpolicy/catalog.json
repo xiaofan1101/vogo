@@ -112,7 +112,6 @@
     "attachment": "system:attachment",
     "audit": "platform:audit",
     "cmsArticle": "cms:article",
-    "cmsCategory": "cms:category",
     "config": "system:config",
     "configApp": "config-center:app",
     "configCluster": "config-center:cluster",
@@ -778,7 +777,7 @@
         "updated_at",
         "deleted_at"
       ],
-      "owner": "cms:category",
+      "owner": "cms:doc-category",
       "table": "cms_category"
     },
     {
@@ -10019,36 +10018,6 @@
       "fields": [
         {
           "allowedModes": ["hidden", "readonly", "editable"],
-          "code": "categoryId",
-          "column": "category_id",
-          "columnPath": [],
-          "defaultMode": "editable",
-          "fixedReason": "",
-          "group": "business",
-          "name": "分类",
-          "nameEn": "Category id",
-          "output": true,
-          "sensitive": false,
-          "sources": ["cms:doc.categoryId"],
-          "writable": true
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "categoryName",
-          "column": "",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "business",
-          "name": "分类名称",
-          "nameEn": "Category name",
-          "output": true,
-          "sensitive": false,
-          "sources": ["cms:article.categoryId", "cms:category.name"],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly", "editable"],
           "code": "content",
           "column": "content",
           "columnPath": [],
@@ -10349,6 +10318,20 @@
         },
         {
           "allowedModes": [],
+          "code": "categoryId",
+          "column": "category_id",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "分类",
+          "nameEn": "Category id",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": [],
           "code": "id",
           "column": "id",
           "columnPath": [],
@@ -10528,21 +10511,6 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
-          "code": "categories.type",
-          "column": "",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "business",
-          "name": "类型",
-          "nameEn": "Categories.type",
-          "output": true,
-          "sensitive": false,
-          "sources": ["cms:doc.type"],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
           "code": "categories.updatedAt",
           "column": "",
           "columnPath": [],
@@ -10598,7 +10566,7 @@
           "nameEn": "Category id",
           "output": true,
           "sensitive": false,
-          "sources": ["cms:article.categoryId"],
+          "sources": [],
           "writable": true
         },
         {
@@ -10613,7 +10581,7 @@
           "nameEn": "Category name",
           "output": true,
           "sensitive": false,
-          "sources": ["cms:category.name", "cms:doc.categoryId"],
+          "sources": ["cms:doc-category.name", "cms:doc.categoryId"],
           "writable": false
         },
         {
@@ -11275,276 +11243,6 @@
       "table": "cms_article"
     },
     {
-      "code": "cms:category",
-      "fields": [
-        {
-          "allowedModes": ["hidden", "readonly", "editable"],
-          "code": "name",
-          "column": "name",
-          "columnPath": [],
-          "defaultMode": "editable",
-          "fixedReason": "",
-          "group": "business",
-          "name": "名称",
-          "nameEn": "Name",
-          "output": true,
-          "sensitive": false,
-          "sources": ["cms:doc-category.name"],
-          "writable": true
-        },
-        {
-          "allowedModes": ["hidden", "readonly", "editable"],
-          "code": "remark",
-          "column": "remark",
-          "columnPath": [],
-          "defaultMode": "editable",
-          "fixedReason": "",
-          "group": "business",
-          "name": "备注",
-          "nameEn": "Remark",
-          "output": true,
-          "sensitive": false,
-          "sources": ["cms:doc-category.remark"],
-          "writable": true
-        },
-        {
-          "allowedModes": ["hidden", "readonly", "editable"],
-          "code": "slug",
-          "column": "slug",
-          "columnPath": [],
-          "defaultMode": "editable",
-          "fixedReason": "",
-          "group": "business",
-          "name": "访问标识",
-          "nameEn": "Slug",
-          "output": true,
-          "sensitive": false,
-          "sources": ["cms:doc-category.slug"],
-          "writable": true
-        },
-        {
-          "allowedModes": ["hidden", "readonly", "editable"],
-          "code": "sort",
-          "column": "sort",
-          "columnPath": [],
-          "defaultMode": "editable",
-          "fixedReason": "",
-          "group": "business",
-          "name": "排序",
-          "nameEn": "Sort",
-          "output": true,
-          "sensitive": false,
-          "sources": ["cms:doc-category.sort"],
-          "writable": true
-        },
-        {
-          "allowedModes": ["hidden", "readonly", "editable"],
-          "code": "status",
-          "column": "status",
-          "columnPath": [],
-          "defaultMode": "editable",
-          "fixedReason": "",
-          "group": "business",
-          "name": "状态",
-          "nameEn": "Status",
-          "output": true,
-          "sensitive": false,
-          "sources": ["cms:doc-category.status"],
-          "writable": true
-        },
-        {
-          "allowedModes": ["hidden", "readonly", "editable"],
-          "code": "type",
-          "column": "type",
-          "columnPath": [],
-          "defaultMode": "editable",
-          "fixedReason": "",
-          "group": "business",
-          "name": "类型",
-          "nameEn": "Type",
-          "output": true,
-          "sensitive": false,
-          "sources": ["cms:doc-category.type"],
-          "writable": true
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "createdAt",
-          "column": "created_at",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "创建时间",
-          "nameEn": "Created at",
-          "output": true,
-          "sensitive": false,
-          "sources": ["cms:doc-category.createdAt"],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "createdBy",
-          "column": "created_by",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "创建人",
-          "nameEn": "Created by",
-          "output": true,
-          "sensitive": false,
-          "sources": ["cms:doc-category.createdBy"],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "createdByName",
-          "column": "",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "创建人名称",
-          "nameEn": "Created by name",
-          "output": true,
-          "sensitive": false,
-          "sources": ["system:user.realName", "system:user.username"],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "deletedAt",
-          "column": "deleted_at",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "删除时间",
-          "nameEn": "Deleted at",
-          "output": true,
-          "sensitive": false,
-          "sources": ["cms:doc-category.deletedAt"],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "deletedBy",
-          "column": "deleted_by",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "删除人",
-          "nameEn": "Deleted by",
-          "output": true,
-          "sensitive": false,
-          "sources": ["cms:doc-category.deletedBy"],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "updatedAt",
-          "column": "updated_at",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "修改时间",
-          "nameEn": "Updated at",
-          "output": true,
-          "sensitive": false,
-          "sources": ["cms:doc-category.updatedAt"],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "updatedBy",
-          "column": "updated_by",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "修改人",
-          "nameEn": "Updated by",
-          "output": true,
-          "sensitive": false,
-          "sources": ["cms:doc-category.updatedBy"],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "updatedByName",
-          "column": "",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "修改人名称",
-          "nameEn": "Updated by name",
-          "output": true,
-          "sensitive": false,
-          "sources": ["system:user.realName", "system:user.username"],
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "id",
-          "column": "id",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "记录 ID",
-          "nameEn": "Id",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "pid",
-          "column": "pid",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "structure",
-          "group": "fixed",
-          "name": "上级记录",
-          "nameEn": "Pid",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "tenantId",
-          "column": "tenant_id",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "租户标识",
-          "nameEn": "Tenant id",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        }
-      ],
-      "hasTenant": true,
-      "module": "cms",
-      "name": "文章分类",
-      "nameEn": "Article categories",
-      "permissions": [
-        "cms:category:add",
-        "cms:category:delete",
-        "cms:category:edit",
-        "cms:category:list"
-      ],
-      "readOnly": false,
-      "schema": "shared",
-      "table": "cms_category"
-    },
-    {
       "code": "cms:doc-category",
       "fields": [
         {
@@ -11559,7 +11257,7 @@
           "nameEn": "Name",
           "output": true,
           "sensitive": false,
-          "sources": ["cms:category.name"],
+          "sources": [],
           "writable": true
         },
         {
@@ -11574,7 +11272,7 @@
           "nameEn": "Remark",
           "output": true,
           "sensitive": false,
-          "sources": ["cms:category.remark"],
+          "sources": [],
           "writable": true
         },
         {
@@ -11589,7 +11287,7 @@
           "nameEn": "Slug",
           "output": true,
           "sensitive": false,
-          "sources": ["cms:category.slug"],
+          "sources": [],
           "writable": true
         },
         {
@@ -11604,7 +11302,7 @@
           "nameEn": "Sort",
           "output": true,
           "sensitive": false,
-          "sources": ["cms:category.sort"],
+          "sources": [],
           "writable": true
         },
         {
@@ -11619,23 +11317,8 @@
           "nameEn": "Status",
           "output": true,
           "sensitive": false,
-          "sources": ["cms:category.status"],
+          "sources": [],
           "writable": true
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "type",
-          "column": "type",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "business",
-          "name": "类型",
-          "nameEn": "Type",
-          "output": true,
-          "sensitive": false,
-          "sources": ["cms:category.type"],
-          "writable": false
         },
         {
           "allowedModes": ["hidden", "readonly"],
@@ -11649,7 +11332,7 @@
           "nameEn": "Created at",
           "output": true,
           "sensitive": false,
-          "sources": ["cms:category.createdAt"],
+          "sources": [],
           "writable": false
         },
         {
@@ -11664,7 +11347,7 @@
           "nameEn": "Created by",
           "output": true,
           "sensitive": false,
-          "sources": ["cms:category.createdBy"],
+          "sources": [],
           "writable": false
         },
         {
@@ -11694,7 +11377,7 @@
           "nameEn": "Deleted at",
           "output": true,
           "sensitive": false,
-          "sources": ["cms:category.deletedAt"],
+          "sources": [],
           "writable": false
         },
         {
@@ -11709,7 +11392,7 @@
           "nameEn": "Deleted by",
           "output": true,
           "sensitive": false,
-          "sources": ["cms:category.deletedBy"],
+          "sources": [],
           "writable": false
         },
         {
@@ -11724,7 +11407,7 @@
           "nameEn": "Updated at",
           "output": true,
           "sensitive": false,
-          "sources": ["cms:category.updatedAt"],
+          "sources": [],
           "writable": false
         },
         {
@@ -11739,7 +11422,7 @@
           "nameEn": "Updated by",
           "output": true,
           "sensitive": false,
-          "sources": ["cms:category.updatedBy"],
+          "sources": [],
           "writable": false
         },
         {
@@ -11795,6 +11478,20 @@
           "group": "fixed",
           "name": "租户标识",
           "nameEn": "Tenant id",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": [],
+          "code": "type",
+          "column": "type",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "类型",
+          "nameEn": "Type",
           "output": false,
           "sensitive": false,
           "writable": false
@@ -29744,8 +29441,6 @@
       "inputs": {},
       "operation": "CmsArticleList",
       "outputs": {
-        "items[].categoryId": "cms:article.categoryId",
-        "items[].categoryName": "cms:article.categoryName",
         "items[].content": "cms:article.content",
         "items[].cover": "cms:article.cover",
         "items[].createdAt": "cms:article.createdAt",
@@ -29766,7 +29461,6 @@
         "items[].updatedByName": "cms:article.updatedByName"
       },
       "queries": {
-        "categoryId": "cms:article.categoryId",
         "createdFrom": "cms:article.createdAt",
         "createdTo": "cms:article.createdAt",
         "status": "cms:article.status",
@@ -29774,32 +29468,6 @@
       },
       "recordKey": "",
       "resource": "cms:article"
-    },
-    "GET /admin/cms/category/list": {
-      "inputs": {},
-      "operation": "CmsCategoryList",
-      "outputs": {
-        "items[].createdAt": "cms:category.createdAt",
-        "items[].createdBy": "cms:category.createdBy",
-        "items[].createdByName": "cms:category.createdByName",
-        "items[].name": "cms:category.name",
-        "items[].remark": "cms:category.remark",
-        "items[].slug": "cms:category.slug",
-        "items[].sort": "cms:category.sort",
-        "items[].status": "cms:category.status",
-        "items[].type": "cms:category.type",
-        "items[].updatedAt": "cms:category.updatedAt",
-        "items[].updatedBy": "cms:category.updatedBy",
-        "items[].updatedByName": "cms:category.updatedByName"
-      },
-      "queries": {
-        "createdFrom": "cms:category.createdAt",
-        "createdTo": "cms:category.createdAt",
-        "status": "cms:category.status",
-        "type": "cms:category.type"
-      },
-      "recordKey": "",
-      "resource": "cms:category"
     },
     "GET /admin/cms/doc/category/list": {
       "inputs": {},
@@ -29813,7 +29481,6 @@
         "items[].slug": "cms:doc-category.slug",
         "items[].sort": "cms:doc-category.sort",
         "items[].status": "cms:doc-category.status",
-        "items[].type": "cms:doc-category.type",
         "items[].updatedAt": "cms:doc-category.updatedAt",
         "items[].updatedBy": "cms:doc-category.updatedBy",
         "items[].updatedByName": "cms:doc-category.updatedByName"
@@ -29868,7 +29535,6 @@
         "categories[].slug": "cms:doc.categories.slug",
         "categories[].sort": "cms:doc.categories.sort",
         "categories[].status": "cms:doc.categories.status",
-        "categories[].type": "cms:doc.categories.type",
         "categories[].updatedAt": "cms:doc.categories.updatedAt",
         "categories[].updatedBy": "cms:doc.categories.updatedBy",
         "categories[].updatedByName": "cms:doc.categories.updatedByName",
@@ -32351,7 +32017,6 @@
     },
     "POST /admin/cms/article/edit": {
       "inputs": {
-        "categoryId": "cms:article.categoryId",
         "content": "cms:article.content",
         "cover": "cms:article.cover",
         "seoDescription": "cms:article.seoDescription",
@@ -32379,39 +32044,6 @@
       "queries": {},
       "recordKey": "id",
       "resource": "cms:article"
-    },
-    "POST /admin/cms/category/delete": {
-      "inputs": {},
-      "operation": "CmsCategoryDelete",
-      "outputs": {},
-      "queries": {},
-      "recordKey": "ids",
-      "resource": "cms:category"
-    },
-    "POST /admin/cms/category/edit": {
-      "inputs": {
-        "name": "cms:category.name",
-        "remark": "cms:category.remark",
-        "slug": "cms:category.slug",
-        "sort": "cms:category.sort",
-        "status": "cms:category.status",
-        "type": "cms:category.type"
-      },
-      "operation": "CmsCategoryEdit",
-      "outputs": {},
-      "queries": {},
-      "recordKey": "id",
-      "resource": "cms:category"
-    },
-    "POST /admin/cms/category/status": {
-      "inputs": {
-        "status": "cms:category.status"
-      },
-      "operation": "CmsCategoryStatus",
-      "outputs": {},
-      "queries": {},
-      "recordKey": "ids",
-      "resource": "cms:category"
     },
     "POST /admin/cms/doc/category/delete": {
       "inputs": {},

@@ -41,8 +41,9 @@
   },
   "site": {
     "title": "Website",
+    "description": "Manage the homepage sections, template appearance and search engine information.",
     "appearance": "Appearance",
-    "appearanceHint": "Choose the website template and brand color. Switching templates keeps your content.",
+    "appearanceHint": "Choose the site template and brand color. Switching templates keeps your content; changes go live once saved.",
     "template": "Template",
     "preview": "Preview",
     "templates": {
@@ -60,7 +61,7 @@
       }
     },
     "brandColor": "Brand Color",
-    "brandColorHint": "Use #RRGGBB, or leave empty for the template default",
+    "brandColorHint": "Format #RRGGBB; leave empty to use the template default",
     "brandColorInvalid": "Brand color must use the #RRGGBB format",
     "saveAppearance": "Save Appearance",
     "seo": "Home Page SEO",
@@ -69,15 +70,14 @@
     "seoDescription": "Description",
     "saveSeo": "Save SEO",
     "sections": "Page Content",
-    "sectionsHint": "A section appears on the website once it has content and is enabled. The hero and footer fall back to the site name.",
+    "sectionsHint": "Sections are listed from top to bottom. A section appears once it is filled and shown; the hero and footer always appear and use default content when empty.",
     "previewSite": "Preview Website",
     "edit": "Edit",
-    "enabled": "Enabled",
     "state": {
       "visible": "Visible",
-      "fallback": "Fallback",
-      "disabled": "Disabled",
-      "empty": "Empty · Hidden"
+      "fallback": "Default content",
+      "disabled": "Hidden",
+      "empty": "Empty"
     },
     "sectionNames": {
       "announcement": "Announcement",
@@ -130,6 +130,39 @@
     "moveUp": "Move Up",
     "moveDown": "Move Down",
     "save": "Save",
-    "saved": "Saved"
+    "saved": "Saved",
+    "brandPresets": "Presets",
+    "useDefaultColor": "Use template default",
+    "seoHint": "Set what the homepage shows in search engines and browser tabs.",
+    "seoTitleHint": "Keep it under 60 characters; empty uses the site name",
+    "seoKeywordsHint": "Separate keywords with commas",
+    "seoDescriptionHint": "Keep it under 160 characters and summarize your product",
+    "seoPreview": "Search result preview",
+    "seoPreviewTitle": "No page title",
+    "seoPreviewDescription": "No page description",
+    "fill": "Fill in",
+    "alwaysShown": "Always shown",
+    "show": "Show",
+    "hide": "Hide",
+    "emptySummary": "Not filled in",
+    "itemIndex": "Item {index}",
+    "cancel": "Cancel",
+    "sectionDescriptions": {
+      "announcement": "A one-line notice at the very top for news or releases",
+      "hero": "The headline, introduction and main buttons visitors see first",
+      "features": "Icon cards that introduce your core capabilities",
+      "showcase": "Alternating text and screenshots for key features",
+      "pricing": "Plans and how their features differ",
+      "cases": "Customer names, logos and testimonials",
+      "cta": "A closing call to sign up or get in touch",
+      "footer": "Site summary, link columns and filing number"
+    },
+    "countLabels": {
+      "features": "{count} capabilities",
+      "showcase": "{count} highlights",
+      "pricing": "{count} plans",
+      "cases": "{count} cases",
+      "footer": "{count} link columns"
+    }
   }
 }

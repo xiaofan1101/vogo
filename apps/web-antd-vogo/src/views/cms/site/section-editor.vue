@@ -3,7 +3,9 @@ import type { SectionDraft } from './section-schema';
 
 import type { CmsSiteApi } from '#/api/cms/site';
 
-import { computed, ref, watch } from 'vue';
+import { computed, h, ref, watch } from 'vue';
+
+import { IconifyIcon } from '@vben/icons';
 
 import { message } from 'ant-design-vue';
 
@@ -12,6 +14,7 @@ import { $t } from '#/locales';
 
 import ActionFields from './action-fields.vue';
 import ImageInput from './image-input.vue';
+import ItemCard from './item-card.vue';
 import { addPlan, fromDraft, removePlan, SITE_ICONS, toDraft } from './section-schema';
 
 defineOptions({ name: 'CmsSiteSectionEditor' });
@@ -23,7 +26,13 @@ const open = defineModel<boolean>('open', { required: true });
 const saving = ref(false);
 const draft = ref<SectionDraft>();
 const code = computed(() => props.section?.code ?? '');
-const iconOptions = SITE_ICONS.map((icon) => ({ label: icon, value: icon }));
+const iconOptions = SITE_ICONS.map((icon) => ({
+  label: h('span', { class: 'inline-flex items-center gap-2' }, [
+    h(IconifyIcon, { icon: `lucide:${icon}` }),
+    icon,
+  ]),
+  value: icon,
+}));
 const showTitle = computed(() => code.value !== 'footer');
 const showSubtitle = computed(() =>
   ['cases', 'cta', 'features', 'hero', 'pricing'].includes(code.value),
@@ -71,14 +80,14 @@ async function save() {
 </script>
 
 <template>
-  <a-modal
+  <a-drawer
     v-model:open="open"
-    :confirm-loading="saving"
-    :ok-text="$t('cms.site.save')"
     :title="code ? $t(`cms.site.sectionNames.${code}`) : ''"
-    width="760px"
-    @ok="save"
+    :width="720"
   >
+    <p v-if="code" class="mb-4 text-sm text-muted-foreground">
+      {{ $t(`cms.site.sectionDescriptions.${code}`) }}
+    </p>
     <a-form v-if="draft" layout="vertical">
       <a-form-item v-if="showTitle" :label="$t('cms.site.fields.title')">
         <a-input v-model:value="draft.title" :maxlength="80" />
@@ -110,91 +119,94 @@ async function save() {
       </template>
 
       <template v-if="code === 'features'">
-        <div v-for="(item, index) in draft.features" :key="index" class="site-editor-item">
-          <div class="flex gap-2">
-            <a-select v-model:value="item.icon" class="w-40" :options="iconOptions" />
-            <a-input
-              v-model:value="item.title"
-              :maxlength="80"
-              :placeholder="$t('cms.site.fields.title')"
-            />
+        <ItemCard
+          v-for="(item, index) in draft.features"
+          :key="index"
+          :index="index"
+          :total="draft.features.length"
+          @move="moveAt(draft.features, index, $event)"
+          @remove="removeAt(draft.features, index)"
+        >
+          <div class="site-editor-row">
+            <a-form-item class="w-44 flex-none" :label="$t('cms.site.fields.icon')">
+              <a-select v-model:value="item.icon" :options="iconOptions" />
+            </a-form-item>
+            <a-form-item class="flex-1" :label="$t('cms.site.fields.title')">
+              <a-input v-model:value="item.title" data-item-title :maxlength="80" />
+            </a-form-item>
           </div>
-          <a-input
-            v-model:value="item.description"
-            :maxlength="120"
-            :placeholder="$t('cms.site.fields.description')"
-          />
-          <a-textarea
-            v-model:value="item.points"
-            :placeholder="$t('cms.site.fields.points')"
-            :rows="3"
-          />
-          <div class="site-editor-actions">
-            <a-button size="small" @click="moveAt(draft.features, index, -1)">
-              {{ $t('cms.site.moveUp') }}
-            </a-button>
-            <a-button size="small" @click="moveAt(draft.features, index, 1)">
-              {{ $t('cms.site.moveDown') }}
-            </a-button>
-            <a-button danger size="small" @click="removeAt(draft.features, index)">
-              {{ $t('cms.site.remove') }}
-            </a-button>
-          </div>
-        </div>
+          <a-form-item :label="$t('cms.site.fields.description')">
+            <a-input v-model:value="item.description" :maxlength="120" />
+          </a-form-item>
+          <a-form-item :label="$t('cms.site.fields.points')">
+            <a-textarea v-model:value="item.points" :rows="3" />
+          </a-form-item>
+        </ItemCard>
         <a-button
           block
           type="dashed"
           @click="draft.features.push({ description: '', icon: 'layers', points: '', title: '' })"
         >
+          <template #icon><IconifyIcon class="mr-1" icon="lucide:plus" /></template>
           {{ $t('cms.site.add') }}
         </a-button>
       </template>
 
       <template v-if="code === 'showcase'">
-        <div v-for="(item, index) in draft.showcase" :key="index" class="site-editor-item">
-          <div class="flex gap-2">
-            <a-input
-              v-model:value="item.kicker"
-              class="w-40"
-              :maxlength="20"
-              :placeholder="$t('cms.site.fields.kicker')"
-            />
-            <a-input
-              v-model:value="item.title"
-              :maxlength="80"
-              :placeholder="$t('cms.site.fields.title')"
-            />
+        <ItemCard
+          v-for="(item, index) in draft.showcase"
+          :key="index"
+          :index="index"
+          :total="draft.showcase.length"
+          @move="moveAt(draft.showcase, index, $event)"
+          @remove="removeAt(draft.showcase, index)"
+        >
+          <div class="site-editor-row">
+            <a-form-item class="w-44 flex-none" :label="$t('cms.site.fields.kicker')">
+              <a-input v-model:value="item.kicker" :maxlength="20" />
+            </a-form-item>
+            <a-form-item class="flex-1" :label="$t('cms.site.fields.title')">
+              <a-input v-model:value="item.title" data-item-title :maxlength="80" />
+            </a-form-item>
           </div>
-          <a-textarea
-            v-model:value="item.description"
-            :maxlength="300"
-            :placeholder="$t('cms.site.fields.description')"
-            :rows="2"
-          />
-          <ImageInput v-model="item.image" :placeholder="$t('cms.site.fields.image')" />
-          <div v-for="(point, pointIndex) in item.points" :key="pointIndex" class="flex gap-2">
-            <a-input v-model:value="point.title" :placeholder="$t('cms.site.fields.pointTitle')" />
-            <a-input v-model:value="point.text" :placeholder="$t('cms.site.fields.pointText')" />
-            <a-button danger size="small" @click="removeAt(item.points, pointIndex)">
-              {{ $t('cms.site.remove') }}
+          <a-form-item :label="$t('cms.site.fields.description')">
+            <a-textarea v-model:value="item.description" :maxlength="300" :rows="2" />
+          </a-form-item>
+          <a-form-item
+            :extra="$t('cms.site.fields.imageHint')"
+            :label="$t('cms.site.fields.image')"
+          >
+            <ImageInput v-model="item.image" />
+          </a-form-item>
+          <a-form-item :label="$t('cms.site.fields.pointTitle')">
+            <div
+              v-for="(point, pointIndex) in item.points"
+              :key="pointIndex"
+              class="mb-2 flex items-center gap-2"
+            >
+              <a-input
+                v-model:value="point.title"
+                class="w-44 flex-none"
+                :placeholder="$t('cms.site.fields.pointTitle')"
+              />
+              <a-input v-model:value="point.text" :placeholder="$t('cms.site.fields.pointText')" />
+              <a-button
+                :aria-label="$t('cms.site.remove')"
+                danger
+                size="small"
+                type="text"
+                @click="removeAt(item.points, pointIndex)"
+              >
+                <template #icon><IconifyIcon icon="lucide:trash-2" /></template>
+              </a-button>
+            </div>
+            <a-button size="small" type="dashed" @click="item.points.push({ text: '', title: '' })">
+              <template #icon><IconifyIcon class="mr-1" icon="lucide:plus" /></template>
+              {{ $t('cms.site.add') }}
             </a-button>
-          </div>
-          <a-button size="small" type="dashed" @click="item.points.push({ text: '', title: '' })">
-            {{ $t('cms.site.add') }}{{ $t('cms.site.fields.pointTitle') }}
-          </a-button>
+          </a-form-item>
           <ActionFields v-model="item.link" :label="$t('cms.site.fields.linkText')" />
-          <div class="site-editor-actions">
-            <a-button size="small" @click="moveAt(draft.showcase, index, -1)">
-              {{ $t('cms.site.moveUp') }}
-            </a-button>
-            <a-button size="small" @click="moveAt(draft.showcase, index, 1)">
-              {{ $t('cms.site.moveDown') }}
-            </a-button>
-            <a-button danger size="small" @click="removeAt(draft.showcase, index)">
-              {{ $t('cms.site.remove') }}
-            </a-button>
-          </div>
-        </div>
+        </ItemCard>
         <a-button
           block
           type="dashed"
@@ -209,15 +221,21 @@ async function save() {
             })
           "
         >
+          <template #icon><IconifyIcon class="mr-1" icon="lucide:plus" /></template>
           {{ $t('cms.site.add') }}
         </a-button>
       </template>
 
       <template v-if="code === 'pricing'">
         <a-form-item :label="$t('cms.site.fields.plans')">
-          <div v-for="(plan, index) in draft.plans" :key="index" class="mb-2 flex gap-2">
+          <div
+            v-for="(plan, index) in draft.plans"
+            :key="index"
+            class="mb-2 flex items-center gap-2"
+          >
             <a-input
               v-model:value="plan.name"
+              class="w-44 flex-none"
               :maxlength="20"
               :placeholder="$t('cms.site.fields.planName')"
             />
@@ -226,21 +244,29 @@ async function save() {
               :maxlength="60"
               :placeholder="$t('cms.site.fields.planNote')"
             />
-            <a-checkbox v-model:checked="plan.highlighted">
+            <a-checkbox v-model:checked="plan.highlighted" class="flex-none">
               {{ $t('cms.site.fields.highlighted') }}
             </a-checkbox>
-            <a-button danger size="small" @click="handleRemovePlan(index)">
-              {{ $t('cms.site.remove') }}
+            <a-button
+              :aria-label="$t('cms.site.remove')"
+              danger
+              size="small"
+              type="text"
+              @click="handleRemovePlan(index)"
+            >
+              <template #icon><IconifyIcon icon="lucide:trash-2" /></template>
             </a-button>
           </div>
           <a-button v-if="draft.plans.length < 4" size="small" type="dashed" @click="handleAddPlan">
+            <template #icon><IconifyIcon class="mr-1" icon="lucide:plus" /></template>
             {{ $t('cms.site.add') }}
           </a-button>
         </a-form-item>
         <a-form-item :extra="$t('cms.site.fields.valueHint')" :label="$t('cms.site.fields.rows')">
-          <div v-for="(row, index) in draft.rows" :key="index" class="mb-2 flex gap-2">
+          <div v-for="(row, index) in draft.rows" :key="index" class="mb-2 flex items-center gap-2">
             <a-input
               v-model:value="row.label"
+              class="w-44 flex-none"
               :maxlength="60"
               :placeholder="$t('cms.site.fields.rowLabel')"
             />
@@ -251,8 +277,14 @@ async function save() {
               :maxlength="40"
               :placeholder="plan.name"
             />
-            <a-button danger size="small" @click="removeAt(draft.rows, index)">
-              {{ $t('cms.site.remove') }}
+            <a-button
+              :aria-label="$t('cms.site.remove')"
+              danger
+              size="small"
+              type="text"
+              @click="removeAt(draft.rows, index)"
+            >
+              <template #icon><IconifyIcon icon="lucide:trash-2" /></template>
             </a-button>
           </div>
           <a-button
@@ -260,38 +292,37 @@ async function save() {
             type="dashed"
             @click="draft.rows.push({ label: '', values: draft.plans.map(() => 'yes') })"
           >
+            <template #icon><IconifyIcon class="mr-1" icon="lucide:plus" /></template>
             {{ $t('cms.site.add') }}
           </a-button>
         </a-form-item>
       </template>
 
       <template v-if="code === 'cases'">
-        <div v-for="(item, index) in draft.cases" :key="index" class="site-editor-item">
-          <div class="flex gap-2">
-            <a-input
-              v-model:value="item.name"
-              :maxlength="60"
-              :placeholder="$t('cms.site.fields.name')"
-            />
-            <ImageInput v-model="item.logo" :placeholder="$t('cms.site.fields.logo')" />
-          </div>
-          <a-textarea
-            v-model:value="item.summary"
-            :maxlength="200"
-            :placeholder="$t('cms.site.fields.summary')"
-            :rows="2"
-          />
-          <div class="site-editor-actions">
-            <a-button danger size="small" @click="removeAt(draft.cases, index)">
-              {{ $t('cms.site.remove') }}
-            </a-button>
-          </div>
-        </div>
+        <ItemCard
+          v-for="(item, index) in draft.cases"
+          :key="index"
+          :index="index"
+          :total="draft.cases.length"
+          @move="moveAt(draft.cases, index, $event)"
+          @remove="removeAt(draft.cases, index)"
+        >
+          <a-form-item :label="$t('cms.site.fields.name')">
+            <a-input v-model:value="item.name" data-item-title :maxlength="60" />
+          </a-form-item>
+          <a-form-item :extra="$t('cms.site.fields.imageHint')" :label="$t('cms.site.fields.logo')">
+            <ImageInput v-model="item.logo" />
+          </a-form-item>
+          <a-form-item :label="$t('cms.site.fields.summary')">
+            <a-textarea v-model:value="item.summary" :maxlength="200" :rows="2" />
+          </a-form-item>
+        </ItemCard>
         <a-button
           block
           type="dashed"
           @click="draft.cases.push({ logo: '', name: '', summary: '' })"
         >
+          <template #icon><IconifyIcon class="mr-1" icon="lucide:plus" /></template>
           {{ $t('cms.site.add') }}
         </a-button>
       </template>
@@ -300,23 +331,21 @@ async function save() {
         <a-form-item :label="$t('cms.site.fields.content')">
           <a-textarea v-model:value="draft.content" :maxlength="1000" :rows="2" />
         </a-form-item>
-        <div v-for="(column, index) in draft.columns" :key="index" class="site-editor-item">
-          <a-input
-            v-model:value="column.title"
-            :maxlength="20"
-            :placeholder="$t('cms.site.fields.columnTitle')"
-          />
-          <a-textarea
-            v-model:value="column.links"
-            :placeholder="$t('cms.site.fields.links')"
-            :rows="3"
-          />
-          <div class="site-editor-actions">
-            <a-button danger size="small" @click="removeAt(draft.columns, index)">
-              {{ $t('cms.site.remove') }}
-            </a-button>
-          </div>
-        </div>
+        <ItemCard
+          v-for="(column, index) in draft.columns"
+          :key="index"
+          :index="index"
+          :total="draft.columns.length"
+          @move="moveAt(draft.columns, index, $event)"
+          @remove="removeAt(draft.columns, index)"
+        >
+          <a-form-item :label="$t('cms.site.fields.columnTitle')">
+            <a-input v-model:value="column.title" data-item-title :maxlength="20" />
+          </a-form-item>
+          <a-form-item :label="$t('cms.site.fields.links')">
+            <a-textarea v-model:value="column.links" :rows="3" />
+          </a-form-item>
+        </ItemCard>
         <a-button
           v-if="draft.columns.length < 4"
           block
@@ -324,6 +353,7 @@ async function save() {
           type="dashed"
           @click="draft.columns.push({ links: '', title: '' })"
         >
+          <template #icon><IconifyIcon class="mr-1" icon="lucide:plus" /></template>
           {{ $t('cms.site.add') }}{{ $t('cms.site.fields.columns') }}
         </a-button>
         <a-form-item :label="$t('cms.site.fields.icp')">
@@ -331,23 +361,20 @@ async function save() {
         </a-form-item>
       </template>
     </a-form>
-  </a-modal>
+    <template #footer>
+      <div class="flex justify-end gap-2">
+        <a-button @click="open = false">{{ $t('cms.site.cancel') }}</a-button>
+        <a-button :loading="saving" type="primary" @click="save">
+          {{ $t('cms.site.save') }}
+        </a-button>
+      </div>
+    </template>
+  </a-drawer>
 </template>
 
 <style scoped>
-.site-editor-item {
+.site-editor-row {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  margin-bottom: 12px;
-  border: 1px solid hsl(var(--border));
-  border-radius: 8px;
-}
-
-.site-editor-actions {
-  display: flex;
-  gap: 8px;
-  justify-content: flex-end;
+  gap: 12px;
 }
 </style>

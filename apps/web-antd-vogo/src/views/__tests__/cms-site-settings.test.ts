@@ -20,7 +20,7 @@ vi.mock('@vben/access', () => ({
   }),
 }));
 vi.mock('#/locales', () => ({
-  $t: (key: string) => {
+  $t: (key: string, params: Record<string, unknown> = {}) => {
     const value = key
       .replace(/^cms\./, '')
       .split('.')
@@ -28,7 +28,9 @@ vi.mock('#/locales', () => ({
         (node, part) => (node as Record<string, unknown> | undefined)?.[part],
         cmsLabels,
       );
-    return typeof value === 'string' ? value : key;
+    return typeof value === 'string'
+      ? value.replaceAll(/\{(\w+)\}/g, (_, name: string) => String(params[name]))
+      : key;
   },
 }));
 vi.mock('#/api/cms/site', () => ({
@@ -56,6 +58,18 @@ const settings = {
   seo: { seoDescription: '', seoKeywords: '', seoTitle: '' },
   template: 'clean',
 };
+
+function withSection(code: string, overrides: Record<string, unknown>) {
+  const data = structuredClone(settings);
+  data.sections = data.sections.map((section) =>
+    section.code === code ? { ...section, ...overrides } : section,
+  );
+  return data;
+}
+
+function row(host: HTMLElement, code: string) {
+  return host.querySelector<HTMLElement>(`[data-section-row="${code}"]`)!;
+}
 const cleanup: (() => void)[] = [];
 
 async function flush() {
@@ -109,6 +123,66 @@ describe('CMS site settings', () => {
     expect(host.textContent).toContain(cmsLabels.site.state.empty);
     expect(host.querySelector('[data-template]')).toBeNull();
     expect(host.querySelector('[data-action="save-seo"]')).toBeNull();
+  });
+
+  it('describes each section and only offers the switch where hiding is possible', async () => {
+    api.get.mockResolvedValue(
+      withSection('features', {
+        configured: true,
+        extra: { items: [{}, {}] },
+        title: '平台能力',
+        visible: true,
+      }),
+    );
+    const host = await mount();
+    expect(row(host, 'announcement').textContent).toContain(
+      cmsLabels.site.sectionDescriptions.announcement,
+    );
+    expect(row(host, 'announcement').querySelector('[role="switch"]')).toBeNull();
+    expect(row(host, 'announcement').textContent).toContain(cmsLabels.site.fill);
+    expect(row(host, 'hero').querySelector('[role="switch"]')).toBeNull();
+    expect(row(host, 'hero').textContent).toContain(cmsLabels.site.alwaysShown);
+    expect(row(host, 'features').querySelector('[role="switch"]')).not.toBeNull();
+    expect(row(host, 'features').textContent).toContain('平台能力');
+    expect(row(host, 'features').textContent).toContain(
+      cmsLabels.site.countLabels.features.replace('{count}', '2'),
+    );
+  });
+
+  it('hides a filled section from its switch', async () => {
+    api.get.mockResolvedValue(
+      withSection('features', { configured: true, extra: { items: [{}] }, visible: true }),
+    );
+    api.section.mockResolvedValue({});
+    const host = await mount();
+    row(host, 'features').querySelector<HTMLElement>('[role="switch"]')!.click();
+    await flush();
+    expect(api.section).toHaveBeenCalledWith(
+      expect.objectContaining({ code: 'features', status: 2 }),
+    );
+    expect(api.section.mock.calls[0]![0]).not.toHaveProperty('configured');
+  });
+
+  it('applies a preset brand color', async () => {
+    const host = await mount();
+    await openTab(host, cmsLabels.site.appearance);
+    host.querySelector<HTMLElement>('[data-brand-preset="#0f766e"]')!.click();
+    await flush();
+    host.querySelector<HTMLButtonElement>('[data-action="save-appearance"]')!.click();
+    await flush();
+    expect(api.appearance).toHaveBeenCalledWith({ brandColor: '#0f766e', template: 'clean' });
+  });
+
+  it('previews the search result from the SEO fields', async () => {
+    api.get.mockResolvedValue({
+      ...structuredClone(settings),
+      seo: { seoDescription: '一站式平台', seoKeywords: '', seoTitle: 'Vogo 官网' },
+    });
+    const host = await mount();
+    await openTab(host, cmsLabels.site.seo);
+    const preview = host.querySelector('[data-seo-preview]')!;
+    expect(preview.textContent).toContain('Vogo 官网');
+    expect(preview.textContent).toContain('一站式平台');
   });
 
   it('saves the selected template from the appearance tab', async () => {

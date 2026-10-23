@@ -5,15 +5,13 @@ import { isPreviewableImage } from './section-schema';
 
 defineOptions({ name: 'CmsSiteImageInput' });
 
-defineProps<{ placeholder?: string }>();
-
 const image = defineModel<string>({ required: true });
 const previewable = computed(() => isPreviewableImage(image.value));
 </script>
 
 <template>
   <div class="flex items-center gap-2">
-    <a-input v-model:value="image" :maxlength="512" :placeholder="placeholder" />
+    <a-input v-model:value="image" :maxlength="512" />
     <img v-if="previewable" alt="" class="site-image-preview" :src="image.trim()" />
   </div>
 </template>

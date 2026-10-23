@@ -3,6 +3,13 @@ import type { CmsSiteApi } from '#/api/cms/site';
 /** 官网模板，顺序与服务端一致。 */
 export const SITE_TEMPLATES: CmsSiteApi.SiteTemplate[] = ['clean', 'gradient', 'midnight'];
 
+/** 各模板未设置品牌色时的默认色，与门户 TEMPLATE_BRAND_COLORS 一致。 */
+export const TEMPLATE_BRAND_COLORS: Record<CmsSiteApi.SiteTemplate, string> = {
+  clean: '#1d4ed8',
+  gradient: '#6d28d9',
+  midnight: '#10b981',
+};
+
 /** 官网首页板块，顺序即门户呈现顺序。 */
 export const SITE_SECTION_CODES = [
   'announcement',
@@ -39,10 +46,18 @@ export type SectionState = 'disabled' | 'empty' | 'fallback' | 'visible';
 
 const FALLBACK_SECTIONS = new Set(['footer', 'hero']);
 
-/** 后台展示的板块状态：未配置的首屏与页脚使用门户兜底，其余未配置即隐藏。 */
+/** 首屏与页脚始终出现在官网：未配置或停用时门户使用默认内容。 */
+export function isAlwaysShown(code: string): boolean {
+  return FALLBACK_SECTIONS.has(code);
+}
+
+/** 后台展示的板块状态：首屏与页脚未配置或停用时使用门户兜底，其余未配置即隐藏。 */
 export function sectionState(section: CmsSiteApi.Section): SectionState {
+  if (isAlwaysShown(section.code)) {
+    return section.configured && section.status === 1 ? 'visible' : 'fallback';
+  }
   if (!section.configured) {
-    return FALLBACK_SECTIONS.has(section.code) ? 'fallback' : 'empty';
+    return 'empty';
   }
   if (section.status !== 1) {
     return 'disabled';
@@ -154,6 +169,20 @@ function asRecord(value: unknown): Record<string, unknown> {
 
 function asArray(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
+}
+
+const SECTION_COUNT_KEYS: Record<string, string> = {
+  cases: 'items',
+  features: 'items',
+  footer: 'columns',
+  pricing: 'plans',
+  showcase: 'items',
+};
+
+/** 列表类板块的条目数（版本对比按版本数、页脚按栏目数），非列表板块返回 undefined。 */
+export function sectionItemCount(section: CmsSiteApi.Section): number | undefined {
+  const key = SECTION_COUNT_KEYS[section.code];
+  return key ? asArray(section.extra[key]).length : undefined;
 }
 
 function asString(value: unknown): string {
@@ -291,7 +320,7 @@ export function fromDraft(code: string, draft: SectionDraft): CmsSiteApi.Section
     extra: draftExtra(code, draft),
     image: draft.image,
     linkUrl: draft.linkUrl,
-    status: draft.status,
+    status: isAlwaysShown(code) ? 1 : draft.status,
     subtitle: draft.subtitle,
     title: draft.title,
   };

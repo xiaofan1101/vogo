@@ -5,7 +5,9 @@ import {
   alignPricingRows,
   emptyExtra,
   fromDraft,
+  isAlwaysShown,
   removePlan,
+  sectionItemCount,
   sectionState,
   SITE_SECTION_CODES,
   toDraft,
@@ -48,6 +50,28 @@ describe('site section schema', () => {
     expect(sectionState(section('features', { configured: true, status: 2 }))).toBe('disabled');
     expect(sectionState(section('features', { configured: true, visible: true }))).toBe('visible');
     expect(sectionState(section('cta', { configured: true, visible: false }))).toBe('empty');
+  });
+
+  it('treats a hidden hero or footer as using the default content', () => {
+    expect(isAlwaysShown('hero')).toBe(true);
+    expect(isAlwaysShown('cta')).toBe(false);
+    expect(sectionState(section('hero', { configured: true, status: 2 }))).toBe('fallback');
+    expect(sectionState(section('footer', { configured: true, status: 2 }))).toBe('fallback');
+  });
+
+  it('always saves the hero and footer as shown', () => {
+    const hero = toDraft(section('hero', { configured: true, status: 2, title: '首屏' }));
+    expect(fromDraft('hero', hero).status).toBe(1);
+    const cta = toDraft(section('cta', { configured: true, status: 2, title: '行动' }));
+    expect(fromDraft('cta', cta).status).toBe(2);
+  });
+
+  it('counts the structured items shown in the section summary', () => {
+    expect(sectionItemCount(section('features', { extra: { items: [{}, {}] } }))).toBe(2);
+    expect(sectionItemCount(section('features'))).toBe(0);
+    expect(sectionItemCount(section('pricing', { extra: { plans: [{}], rows: [] } }))).toBe(1);
+    expect(sectionItemCount(section('footer', { extra: { columns: [{}, {}, {}] } }))).toBe(3);
+    expect(sectionItemCount(section('cta', { title: '行动' }))).toBeUndefined();
   });
 
   it('creates empty structured content per section', () => {

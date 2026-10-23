@@ -41,8 +41,9 @@
   },
   "site": {
     "title": "官网设置",
+    "description": "管理官网首页的板块内容、模板外观和搜索引擎信息。",
     "appearance": "外观",
-    "appearanceHint": "选择官网模板与品牌色，切换模板不会影响已填写的内容。",
+    "appearanceHint": "选择官网模板与品牌色，切换模板不会影响已填写的内容；保存后官网立即生效。",
     "template": "官网模板",
     "preview": "预览",
     "templates": {
@@ -69,15 +70,14 @@
     "seoDescription": "页面描述",
     "saveSeo": "保存 SEO",
     "sections": "页面内容",
-    "sectionsHint": "填写并启用后，对应板块才会出现在官网；首屏与页脚未填写时使用站点名称兜底。",
+    "sectionsHint": "板块按官网从上到下的顺序排列。填写内容并显示后才会出现在官网；首屏和页脚始终显示，未填写时使用默认内容。",
     "previewSite": "预览官网",
     "edit": "编辑",
-    "enabled": "启用",
     "state": {
       "visible": "显示中",
-      "fallback": "使用兜底",
-      "disabled": "已停用",
-      "empty": "未填写 · 已隐藏"
+      "fallback": "默认内容",
+      "disabled": "已隐藏",
+      "empty": "未填写"
     },
     "sectionNames": {
       "announcement": "公告条",
@@ -130,6 +130,39 @@
     "moveUp": "上移",
     "moveDown": "下移",
     "save": "保存",
-    "saved": "已保存"
+    "saved": "已保存",
+    "brandPresets": "常用色",
+    "useDefaultColor": "使用模板默认色",
+    "seoHint": "设置官网首页在搜索引擎和浏览器标签页中显示的信息。",
+    "seoTitleHint": "建议 30 字以内，留空使用站点名称",
+    "seoKeywordsHint": "多个关键词用英文逗号分隔",
+    "seoDescriptionHint": "建议 80 字以内，概括产品与服务",
+    "seoPreview": "搜索结果预览",
+    "seoPreviewTitle": "未填写页面标题",
+    "seoPreviewDescription": "未填写页面描述",
+    "fill": "填写内容",
+    "alwaysShown": "始终显示",
+    "show": "显示",
+    "hide": "隐藏",
+    "emptySummary": "尚未填写",
+    "itemIndex": "第 {index} 项",
+    "cancel": "取消",
+    "sectionDescriptions": {
+      "announcement": "页面最顶部的一行通知，适合放活动或版本公告",
+      "hero": "访客第一眼看到的标题、介绍和主按钮",
+      "features": "用图标卡片介绍产品的核心能力",
+      "showcase": "图文交替展示重点功能与产品截图",
+      "pricing": "列出各个版本及其功能差异",
+      "cases": "展示客户名称、标志和使用评价",
+      "cta": "页面底部引导访客注册或咨询",
+      "footer": "站点简介、栏目链接和备案号"
+    },
+    "countLabels": {
+      "features": "{count} 项能力",
+      "showcase": "{count} 个亮点",
+      "pricing": "{count} 个版本",
+      "cases": "{count} 个案例",
+      "footer": "{count} 栏链接"
+    }
   }
 }

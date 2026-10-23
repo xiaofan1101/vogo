@@ -43,6 +43,22 @@ async function mountEditor(overrides: Record<string, unknown>) {
   await flush();
 }
 
+function mountFeatures(titles: string[]) {
+  const items = titles.map((title) => ({ description: '', icon: 'layers', points: [], title }));
+  return mountEditor({ code: 'features', extra: { items } });
+}
+
+const heads = () => [...document.querySelectorAll<HTMLElement>('[data-item-head]')];
+const names = () =>
+  [...document.querySelectorAll('[data-item-name]')].map((name) => name.textContent?.trim());
+const openTitles = () =>
+  [...document.querySelectorAll<HTMLElement>('[data-item-title]')].map(
+    (field) => (field instanceof HTMLInputElement ? field : field.querySelector('input')!).value,
+  );
+const buttons = (label: string) => [
+  ...document.querySelectorAll<HTMLButtonElement>(`button[aria-label="${label}"]`),
+];
+
 afterEach(() => {
   cleanup.splice(0).forEach((dispose) => dispose());
   document.body.innerHTML = '';
@@ -55,23 +71,38 @@ describe('CMS site section editor', () => {
     expect(preview?.getAttribute('src')).toBe('/site-assets/vogo/dashboard.png');
   });
 
-  it('reorders list items with edge buttons disabled', async () => {
-    const item = (title: string) => ({ description: '', icon: 'layers', points: [], title });
-    await mountEditor({ code: 'features', extra: { items: [item('甲'), item('乙')] } });
-    const titles = () =>
-      [...document.querySelectorAll<HTMLElement>('[data-item-title]')].map(
-        (field) =>
-          (field instanceof HTMLInputElement ? field : field.querySelector('input')!).value,
-      );
-    const buttons = (label: string) => [
-      ...document.querySelectorAll<HTMLButtonElement>(`button[aria-label="${label}"]`),
-    ];
-    expect(titles()).toEqual(['甲', '乙']);
+  it('collapses list items to their titles and expands one at a time', async () => {
+    await mountFeatures(['甲', '乙']);
+    expect(names()).toEqual(['甲', '乙']);
+    expect(openTitles()).toEqual([]);
+    heads()[0]!.click();
+    await flush();
+    expect(openTitles()).toEqual(['甲']);
+    heads()[1]!.click();
+    await flush();
+    expect(openTitles()).toEqual(['乙']);
+  });
+
+  it('reorders list items with edge buttons disabled and keeps the open item open', async () => {
+    await mountFeatures(['甲', '乙']);
     expect(buttons('cms.site.moveUp')[0]!.disabled).toBe(true);
     expect(buttons('cms.site.moveDown')[1]!.disabled).toBe(true);
+    heads()[0]!.click();
+    await flush();
     buttons('cms.site.moveDown')[0]!.click();
     await flush();
-    expect(titles()).toEqual(['乙', '甲']);
+    expect(names()).toEqual(['乙', '甲']);
+    expect(openTitles()).toEqual(['甲']);
+  });
+
+  it('opens a newly added item', async () => {
+    await mountFeatures(['甲']);
+    [...document.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.includes('cms.site.add'))!
+      .click();
+    await flush();
+    expect(names()).toEqual(['甲', 'cms.site.untitled']);
+    expect(openTitles()).toEqual(['']);
   });
 
   it('does not preview an address the server would reject', async () => {

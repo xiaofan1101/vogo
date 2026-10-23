@@ -145,7 +145,7 @@
     "show": "显示",
     "hide": "隐藏",
     "emptySummary": "尚未填写",
-    "itemIndex": "第 {index} 项",
+    "untitled": "未命名",
     "cancel": "取消",
     "sectionDescriptions": {
       "announcement": "页面最顶部的一行通知，适合放活动或版本公告",

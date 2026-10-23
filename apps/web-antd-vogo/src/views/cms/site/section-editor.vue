@@ -25,6 +25,8 @@ const open = defineModel<boolean>('open', { required: true });
 
 const saving = ref(false);
 const draft = ref<SectionDraft>();
+/** 当前展开的列表项下标，-1 表示全部收起；每个板块只有一个可折叠列表。 */
+const openIndex = ref(-1);
 const code = computed(() => props.section?.code ?? '');
 const iconOptions = SITE_ICONS.map((icon) => ({
   label: h('span', { class: 'inline-flex items-center gap-2' }, [
@@ -41,7 +43,10 @@ const showSubtitle = computed(() =>
 watch(
   () => [open.value, props.section] as const,
   ([isOpen, section]) => {
-    if (isOpen && section) draft.value = toDraft(section);
+    if (isOpen && section) {
+      draft.value = toDraft(section);
+      openIndex.value = -1;
+    }
   },
   { immediate: true },
 );
@@ -50,11 +55,37 @@ function removeAt<T>(list: T[], index: number) {
   list.splice(index, 1);
 }
 
-function moveAt<T>(list: T[], index: number, delta: number) {
+function toggleItem(index: number) {
+  openIndex.value = openIndex.value === index ? -1 : index;
+}
+
+function addItem<T>(list: T[], item: T) {
+  list.push(item);
+  openIndex.value = list.length - 1;
+}
+
+function moveItem<T>(list: T[], index: number, delta: number) {
   const target = index + delta;
   if (target < 0 || target >= list.length) return;
   const [item] = list.splice(index, 1);
   list.splice(target, 0, item as T);
+  if (openIndex.value === index) openIndex.value = target;
+  else if (openIndex.value === target) openIndex.value = index;
+}
+
+function removeItem<T>(list: T[], index: number) {
+  list.splice(index, 1);
+  if (openIndex.value === index) openIndex.value = -1;
+  else if (openIndex.value > index) openIndex.value -= 1;
+}
+
+/** 页脚栏目摘要：取每行「文字|地址」中的文字。 */
+function linkTexts(links: string) {
+  return links
+    .split('\n')
+    .map((line) => line.split('|')[0]?.trim())
+    .filter(Boolean)
+    .join(' / ');
 }
 
 function handleAddPlan() {
@@ -119,14 +150,25 @@ async function save() {
       </template>
 
       <template v-if="code === 'features'">
+        <div class="mb-2 text-sm font-medium">
+          {{ $t('cms.site.fields.items') }}
+          <span class="ml-1 text-muted-foreground">{{ draft.features.length }}</span>
+        </div>
         <ItemCard
           v-for="(item, index) in draft.features"
           :key="index"
+          :description="item.description"
+          :expanded="openIndex === index"
           :index="index"
+          :name="item.title"
           :total="draft.features.length"
-          @move="moveAt(draft.features, index, $event)"
-          @remove="removeAt(draft.features, index)"
+          @move="moveItem(draft.features, index, $event)"
+          @remove="removeItem(draft.features, index)"
+          @toggle="toggleItem(index)"
         >
+          <template #leading>
+            <IconifyIcon class="flex-none text-primary" :icon="`lucide:${item.icon}`" />
+          </template>
           <div class="site-editor-row">
             <a-form-item class="w-44 flex-none" :label="$t('cms.site.fields.icon')">
               <a-select v-model:value="item.icon" :options="iconOptions" />
@@ -145,7 +187,9 @@ async function save() {
         <a-button
           block
           type="dashed"
-          @click="draft.features.push({ description: '', icon: 'layers', points: '', title: '' })"
+          @click="
+            addItem(draft.features, { description: '', icon: 'layers', points: '', title: '' })
+          "
         >
           <template #icon><IconifyIcon class="mr-1" icon="lucide:plus" /></template>
           {{ $t('cms.site.add') }}
@@ -153,14 +197,27 @@ async function save() {
       </template>
 
       <template v-if="code === 'showcase'">
+        <div class="mb-2 text-sm font-medium">
+          {{ $t('cms.site.fields.items') }}
+          <span class="ml-1 text-muted-foreground">{{ draft.showcase.length }}</span>
+        </div>
         <ItemCard
           v-for="(item, index) in draft.showcase"
           :key="index"
+          :description="item.description"
+          :expanded="openIndex === index"
           :index="index"
+          :name="item.title"
           :total="draft.showcase.length"
-          @move="moveAt(draft.showcase, index, $event)"
-          @remove="removeAt(draft.showcase, index)"
+          @move="moveItem(draft.showcase, index, $event)"
+          @remove="removeItem(draft.showcase, index)"
+          @toggle="toggleItem(index)"
         >
+          <template #leading>
+            <a-tag v-if="item.kicker.trim()" class="!m-0 flex-none" :bordered="false" color="blue">
+              {{ item.kicker }}
+            </a-tag>
+          </template>
           <div class="site-editor-row">
             <a-form-item class="w-44 flex-none" :label="$t('cms.site.fields.kicker')">
               <a-input v-model:value="item.kicker" :maxlength="20" />
@@ -211,7 +268,7 @@ async function save() {
           block
           type="dashed"
           @click="
-            draft.showcase.push({
+            addItem(draft.showcase, {
               description: '',
               image: '',
               kicker: '',
@@ -299,13 +356,21 @@ async function save() {
       </template>
 
       <template v-if="code === 'cases'">
+        <div class="mb-2 text-sm font-medium">
+          {{ $t('cms.site.fields.items') }}
+          <span class="ml-1 text-muted-foreground">{{ draft.cases.length }}</span>
+        </div>
         <ItemCard
           v-for="(item, index) in draft.cases"
           :key="index"
+          :description="item.summary"
+          :expanded="openIndex === index"
           :index="index"
+          :name="item.name"
           :total="draft.cases.length"
-          @move="moveAt(draft.cases, index, $event)"
-          @remove="removeAt(draft.cases, index)"
+          @move="moveItem(draft.cases, index, $event)"
+          @remove="removeItem(draft.cases, index)"
+          @toggle="toggleItem(index)"
         >
           <a-form-item :label="$t('cms.site.fields.name')">
             <a-input v-model:value="item.name" data-item-title :maxlength="60" />
@@ -320,7 +385,7 @@ async function save() {
         <a-button
           block
           type="dashed"
-          @click="draft.cases.push({ logo: '', name: '', summary: '' })"
+          @click="addItem(draft.cases, { logo: '', name: '', summary: '' })"
         >
           <template #icon><IconifyIcon class="mr-1" icon="lucide:plus" /></template>
           {{ $t('cms.site.add') }}
@@ -331,13 +396,21 @@ async function save() {
         <a-form-item :label="$t('cms.site.fields.content')">
           <a-textarea v-model:value="draft.content" :maxlength="1000" :rows="2" />
         </a-form-item>
+        <div class="mb-2 text-sm font-medium">
+          {{ $t('cms.site.fields.columns') }}
+          <span class="ml-1 text-muted-foreground">{{ draft.columns.length }}</span>
+        </div>
         <ItemCard
           v-for="(column, index) in draft.columns"
           :key="index"
+          :description="linkTexts(column.links)"
+          :expanded="openIndex === index"
           :index="index"
+          :name="column.title"
           :total="draft.columns.length"
-          @move="moveAt(draft.columns, index, $event)"
-          @remove="removeAt(draft.columns, index)"
+          @move="moveItem(draft.columns, index, $event)"
+          @remove="removeItem(draft.columns, index)"
+          @toggle="toggleItem(index)"
         >
           <a-form-item :label="$t('cms.site.fields.columnTitle')">
             <a-input v-model:value="column.title" data-item-title :maxlength="20" />
@@ -351,7 +424,7 @@ async function save() {
           block
           class="mb-4"
           type="dashed"
-          @click="draft.columns.push({ links: '', title: '' })"
+          @click="addItem(draft.columns, { links: '', title: '' })"
         >
           <template #icon><IconifyIcon class="mr-1" icon="lucide:plus" /></template>
           {{ $t('cms.site.add') }}{{ $t('cms.site.fields.columns') }}

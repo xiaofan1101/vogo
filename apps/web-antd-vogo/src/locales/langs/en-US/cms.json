@@ -145,7 +145,7 @@
     "show": "Show",
     "hide": "Hide",
     "emptySummary": "Not filled in",
-    "itemIndex": "Item {index}",
+    "untitled": "Untitled",
     "cancel": "Cancel",
     "sectionDescriptions": {
       "announcement": "A one-line notice at the very top for news or releases",

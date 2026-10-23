@@ -5,17 +5,36 @@ import { $t } from '#/locales';
 
 defineOptions({ name: 'CmsSiteItemCard' });
 
-defineProps<{ index: number; total: number }>();
-const emit = defineEmits<{ move: [delta: number]; remove: [] }>();
+defineProps<{
+  description?: string;
+  expanded: boolean;
+  index: number;
+  name: string;
+  total: number;
+}>();
+const emit = defineEmits<{ move: [delta: number]; remove: []; toggle: [] }>();
 </script>
 
 <template>
-  <div class="site-item">
-    <div class="site-item-head">
-      <span class="text-xs font-medium text-muted-foreground">
-        {{ $t('cms.site.itemIndex', { index: index + 1 }) }}
+  <div class="site-item" :class="[{ 'is-expanded': expanded }]">
+    <div
+      :aria-expanded="expanded"
+      class="site-item-head"
+      data-item-head
+      role="button"
+      tabindex="0"
+      @click="emit('toggle')"
+      @keydown.enter.prevent="emit('toggle')"
+      @keydown.space.prevent="emit('toggle')"
+    >
+      <IconifyIcon class="site-item-chevron" icon="lucide:chevron-right" />
+      <span class="site-item-index">{{ index + 1 }}</span>
+      <slot name="leading"></slot>
+      <span class="site-item-name" :class="[{ 'is-empty': !name.trim() }]" data-item-name>
+        {{ name.trim() || $t('cms.site.untitled') }}
       </span>
-      <div class="flex items-center">
+      <span class="site-item-description">{{ description?.trim() }}</span>
+      <span class="flex flex-none items-center" @click.stop @keydown.stop>
         <a-tooltip :title="$t('cms.site.moveUp')">
           <a-button
             :aria-label="$t('cms.site.moveUp')"
@@ -49,29 +68,100 @@ const emit = defineEmits<{ move: [delta: number]; remove: [] }>();
             <template #icon><IconifyIcon icon="lucide:trash-2" /></template>
           </a-button>
         </a-tooltip>
-      </div>
+      </span>
     </div>
-    <slot></slot>
+    <div v-if="expanded" class="site-item-body">
+      <slot></slot>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .site-item {
-  padding: 8px 14px 4px;
-  margin-bottom: 12px;
-  background: hsl(var(--muted) / 40%);
+  margin-bottom: 8px;
   border: 1px solid hsl(var(--border));
   border-radius: 10px;
+  transition: border-color 0.2s;
+}
+
+.site-item.is-expanded {
+  border-color: hsl(var(--primary) / 60%);
 }
 
 .site-item-head {
   display: flex;
+  gap: 10px;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 4px;
+  min-height: 44px;
+  padding: 6px 8px 6px 12px;
+  cursor: pointer;
+  border-radius: 10px;
 }
 
-.site-item :deep(.ant-form-item) {
+.site-item-head:hover,
+.site-item-head:focus-visible {
+  outline: none;
+  background: hsl(var(--accent));
+}
+
+.site-item.is-expanded .site-item-head {
+  border-bottom: 1px solid hsl(var(--border));
+  border-radius: 10px 10px 0 0;
+}
+
+.site-item-chevron {
+  flex: none;
+  color: hsl(var(--muted-foreground));
+  transition: transform 0.2s;
+}
+
+.site-item.is-expanded .site-item-chevron {
+  transform: rotate(90deg);
+}
+
+.site-item-index {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--muted-foreground));
+  background: hsl(var(--muted));
+  border-radius: 6px;
+}
+
+.site-item-name {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.site-item-name.is-empty {
+  font-weight: 400;
+  color: hsl(var(--muted-foreground));
+}
+
+.site-item-description {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: hsl(var(--muted-foreground));
+  white-space: nowrap;
+}
+
+.site-item-body {
+  padding: 14px 14px 2px;
+}
+
+.site-item-body :deep(.ant-form-item) {
   margin-bottom: 12px;
 }
 </style>

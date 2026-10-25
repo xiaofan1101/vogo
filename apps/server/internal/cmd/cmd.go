@@ -400,6 +400,15 @@ var (
 							group.Bind(admin.Attachment.Upload)
 						})
 						// 定时任务
+						// 存储配置只属于平台。
+						group.Group("/storage-config", func(group *ghttp.RouterGroup) {
+							group.Middleware(middleware.PlatformOnly)
+							group.Bind(admin.StorageConfig.List)
+							group.Bind(admin.StorageConfig.Edit)
+							group.Bind(admin.StorageConfig.SetDefault)
+							group.Bind(admin.StorageConfig.Delete)
+							group.Bind(admin.StorageConfig.Test)
+						})
 						group.Group("/cron", func(group *ghttp.RouterGroup) {
 							group.Middleware(middleware.PlatformOnly)
 							group.Bind(admin.Cron.List)

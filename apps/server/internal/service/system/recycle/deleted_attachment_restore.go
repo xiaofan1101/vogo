@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
@@ -115,17 +114,17 @@ func verifyDeletedAttachmentObject(ctx context.Context, tenantID string, proof d
 	}
 	switch locator.Driver {
 	case "s3", "minio":
-		creds, err := systemservice.ResolveS3CredentialsForTenantOutsideTransaction(ctx, tenantID, locator.Driver)
+		creds, err := systemservice.ResolveStorageCredentials(ctx, locator)
 		if err != nil {
 			return err
 		}
 		systemservice.SignS3RequestWithToken(req, nil, locator.Region, creds.AccessKey, creds.SecretKey, creds.SessionToken, time.Now())
 	case "oss":
-		key := g.Cfg().MustGet(ctx, "upload.oss.accessKey", "").String()
-		secret := g.Cfg().MustGet(ctx, "upload.oss.secretKey", "").String()
-		if key == "" || secret == "" {
-			return fmt.Errorf("missing storage credentials")
+		creds, err := systemservice.ResolveStorageCredentials(ctx, locator)
+		if err != nil {
+			return err
 		}
+		key, secret := creds.AccessKey, creds.SecretKey
 		date := time.Now().UTC().Format(http.TimeFormat)
 		req.Header.Set("Date", date)
 		systemservice.SignOssRequest(req, locator.Bucket, locator.Path, "", date, key, secret)

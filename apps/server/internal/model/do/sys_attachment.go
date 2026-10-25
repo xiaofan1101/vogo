@@ -11,21 +11,22 @@ import (
 
 // SysAttachment is the golang structure of table sys_attachment for DAO operations like Where/Data.
 type SysAttachment struct {
-	g.Meta    `orm:"table:sys_attachment, do:true"`
-	Id        any         //
-	TenantId  any         //
-	Name      any         //
-	Url       any         //
-	Size      any         //
-	Ext       any         //
-	MimeType  any         //
-	Driver    any         //
-	Path      any         //
-	Status    any         //
-	CreatedBy any         //
-	CreatedAt *gtime.Time //
-	UpdatedBy any         //
-	DeletedBy any         //
-	UpdatedAt *gtime.Time //
-	DeletedAt *gtime.Time //
+	g.Meta          `orm:"table:sys_attachment, do:true"`
+	Id              any         //
+	TenantId        any         //
+	Name            any         //
+	Url             any         //
+	Size            any         //
+	Ext             any         //
+	MimeType        any         //
+	Driver          any         //
+	StorageConfigId any         // 上传时使用的平台存储配置 public.sys_storage_config.id
+	Path            any         //
+	Status          any         //
+	CreatedBy       any         //
+	CreatedAt       *gtime.Time //
+	UpdatedBy       any         //
+	DeletedBy       any         //
+	UpdatedAt       *gtime.Time //
+	DeletedAt       *gtime.Time //
 }

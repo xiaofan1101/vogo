@@ -9,29 +9,11 @@ import (
 	"vogo/internal/consts"
 )
 
-// platformConfigKeys 影响整个服务进程或平台存储，只能由平台租户维护；所有租户运行时都读取平台值。
-var platformConfigKeys = map[string]struct{}{
-	"system.timezone":  {},
-	"sys.log.module":   {},
-	"upload.driver":    {},
-	"upload.localPath": {},
-}
-
-// platformConfigKeyPrefixes 是对象存储连接配置；租户改写会让平台凭据请求租户指定的地址。
-var platformConfigKeyPrefixes = []string{"upload.s3.", "upload.minio.", "upload.oss."}
-
-// IsPlatformConfigKey 判断配置项是否只能由平台维护。
+// IsPlatformConfigKey 判断配置项是否影响整个服务进程，只能由平台租户维护；所有租户运行时都读取平台值。
+// 存储位置与凭据由平台存储配置维护，不在系统配置里。
 func IsPlatformConfigKey(key string) bool {
-	key = strings.TrimSpace(key)
-	if _, ok := platformConfigKeys[key]; ok {
-		return true
-	}
-	for _, prefix := range platformConfigKeyPrefixes {
-		if strings.HasPrefix(key, prefix) {
-			return true
-		}
-	}
-	return false
+	def, ok := DefinitionFor(strings.TrimSpace(key))
+	return ok && def.Platform
 }
 
 func newPlatformConfigError() error {

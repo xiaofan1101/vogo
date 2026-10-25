@@ -24,18 +24,9 @@ const CONFIG_LABELS: Record<string, string> = {
   'monitor.telemetryRetentionDays': 'system.texts.telemetryRetentionDays',
   'member.checkinPoints': 'system.texts.dailyCheckinPoints',
   'export.retentionDays': 'system.texts.exportRetentionDays',
-  'upload.driver': 'system.texts.defaultStorageDriver',
   'upload.maxSizeMb': 'system.texts.uploadSizeLimitMb',
   'upload.allowedExt': 'system.texts.allowedFileExtensions',
   'upload.signUrlExpireSeconds': 'system.texts.signedUrlValidityInSeconds',
-  'upload.localPath': 'system.texts.localStorageDirectory',
-  'upload.s3.endpoint': 'system.texts.s3Endpoint',
-  'upload.s3.bucket': 'system.texts.s3Bucket',
-  'upload.s3.region': 'system.texts.s3Region',
-  'upload.s3.publicBaseUrl': 'system.texts.s3PublicAccessDomain',
-  'upload.oss.endpoint': 'system.texts.ossEndpoint',
-  'upload.oss.bucket': 'system.texts.ossBucket',
-  'upload.oss.publicBaseUrl': 'system.texts.ossPublicAccessDomain',
   'sys.log.module': 'system.texts.operationLogModules',
   'audit.loginLog.retentionDays': 'system.texts.loginLogRetentionDays',
   'audit.operLog.retentionDays': 'system.texts.operationLogRetentionDays',
@@ -54,13 +45,8 @@ const GROUP_TITLES: Record<string, string> = {
   export: 'system.texts.exportConfiguration',
   member: 'system.texts.memberConfiguration',
   monitor: 'system.texts.monitoringConfiguration',
-  'object-storage': 'system.texts.objectStorage',
   security: 'system.texts.securityPolicy',
   upload: 'system.texts.uploadConfiguration',
-};
-
-const OPTION_LABELS: Record<string, string> = {
-  local: 'system.texts.localStorage',
 };
 
 export function configLabel(key: string, name: string): string {
@@ -74,6 +60,5 @@ export function configGroupTitle(group: string): string {
 }
 
 export function configOptionLabel(value: string): string {
-  const label = OPTION_LABELS[value];
-  return label ? $t(label) : value.toUpperCase();
+  return value;
 }

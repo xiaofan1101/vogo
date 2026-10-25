@@ -46,6 +46,7 @@
     "GET /admin/platform/commerce/payment/config": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/queue/list": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/queue/overview": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/storage-config/list": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/user/info": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/user/notification-preferences": "dedicated infrastructure or aggregate endpoint",
     "GET /admin/user/profile": "dedicated infrastructure or aggregate endpoint",
@@ -107,6 +108,10 @@
     "POST /admin/role/members/remove": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/role/scope-preview": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/sms/send": "dedicated infrastructure or aggregate endpoint",
+    "POST /admin/storage-config/default": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/storage-config/delete": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/storage-config/edit": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/storage-config/test": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/user/change-password": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/user/notification-preferences": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/user/profile": "dedicated infrastructure or aggregate endpoint"
@@ -1797,6 +1802,7 @@
         "ext",
         "mime_type",
         "driver",
+        "storage_config_id",
         "path",
         "status",
         "created_by",
@@ -2012,6 +2018,12 @@
       ],
       "owner": "monitor:login-log",
       "table": "sys_login_log"
+    },
+    {
+      "classification": "internal",
+      "columns": [],
+      "owner": "",
+      "table": "sys_storage_config"
     },
     {
       "classification": "resource",
@@ -6194,6 +6206,20 @@
           "group": "fixed",
           "name": "路径",
           "nameEn": "Path",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": [],
+          "code": "storageConfigId",
+          "column": "storage_config_id",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "上传时使用的平台存储配置 sys_storage_config.id",
+          "nameEn": "Storage config id",
           "output": false,
           "sensitive": false,
           "writable": false

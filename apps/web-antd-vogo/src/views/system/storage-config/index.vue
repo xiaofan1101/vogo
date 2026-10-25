@@ -1,0 +1,309 @@
+<script lang="ts" setup>
+import { computed, onMounted, ref } from 'vue';
+
+import { message, Modal } from 'ant-design-vue';
+
+import {
+  deleteStorageConfigApi,
+  editStorageConfigApi,
+  getStorageConfigListApi,
+  setDefaultStorageConfigApi,
+  type StorageConfigApi,
+  testStorageConfigApi,
+} from '#/api/system/storage-config';
+import { $t } from '#/locales';
+
+defineOptions({ name: 'StorageConfigManagement' });
+
+const DRIVERS: StorageConfigApi.Driver[] = ['local', 's3', 'minio', 'oss'];
+
+const loading = ref(false);
+const items = ref<StorageConfigApi.Item[]>([]);
+const editOpen = ref(false);
+const saving = ref(false);
+const editing = ref<StorageConfigApi.Item | undefined>();
+const testingId = ref('');
+const form = ref<StorageConfigApi.EditParams>(emptyForm());
+const formRef = ref();
+
+const columns = computed(() => [
+  { dataIndex: 'name', title: $t('system.texts.storageConfigName'), width: 200 },
+  { dataIndex: 'driver', title: $t('system.texts.storageDriver'), width: 100 },
+  { key: 'location', title: $t('system.texts.storageLocation'), width: 320 },
+  { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
+  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 320 },
+]);
+
+const isLocal = computed(() => form.value.driver === 'local');
+// 已有附件使用的配置不能修改存储位置，只能改名称、状态、凭据和公开域名。
+const locationLocked = computed(() => Boolean(editing.value?.inUse));
+
+const rules = computed(() => ({
+  bucket: [{ message: $t('system.texts.enterABucket'), required: !isLocal.value }],
+  endpoint: [{ message: $t('system.texts.enterAnEndpoint'), required: !isLocal.value }],
+  localPath: [{ message: $t('system.texts.enterALocalPath'), required: isLocal.value }],
+  name: [{ message: $t('system.texts.enterAStorageConfigName'), required: true }],
+}));
+
+function emptyForm(): StorageConfigApi.EditParams {
+  return {
+    accessKey: '',
+    bucket: '',
+    driver: 'local',
+    endpoint: '',
+    localPath: '',
+    name: '',
+    publicBaseUrl: '',
+    region: '',
+    remark: '',
+    secretKey: '',
+    status: 1,
+  };
+}
+
+function location(item: StorageConfigApi.Item) {
+  return item.driver === 'local' ? item.localPath : `${item.endpoint} / ${item.bucket}`;
+}
+
+async function loadData() {
+  loading.value = true;
+  try {
+    items.value = (await getStorageConfigListApi()).items;
+  } finally {
+    loading.value = false;
+  }
+}
+
+function openEdit(item?: StorageConfigApi.Item) {
+  editing.value = item;
+  form.value = item
+    ? {
+        accessKey: item.accessKey,
+        bucket: item.bucket,
+        driver: item.driver,
+        endpoint: item.endpoint,
+        id: item.id,
+        localPath: item.localPath,
+        name: item.name,
+        publicBaseUrl: item.publicBaseUrl,
+        region: item.region,
+        remark: item.remark,
+        secretKey: '',
+        status: item.status,
+      }
+    : emptyForm();
+  editOpen.value = true;
+}
+
+async function handleSave() {
+  await formRef.value?.validateFields();
+  saving.value = true;
+  try {
+    await editStorageConfigApi(form.value);
+    message.success($t('system.texts.operationSuccessful'));
+    editOpen.value = false;
+    await loadData();
+  } finally {
+    saving.value = false;
+  }
+}
+
+async function handleTest(item: StorageConfigApi.Item) {
+  testingId.value = item.id;
+  try {
+    await testStorageConfigApi(item.id);
+    message.success($t('system.texts.storageConnectivityOk'));
+  } finally {
+    testingId.value = '';
+  }
+}
+
+function handleSetDefault(item: StorageConfigApi.Item) {
+  Modal.confirm({
+    content: $t('system.texts.setDefaultStorageConfirm'),
+    title: item.name,
+    async onOk() {
+      await setDefaultStorageConfigApi(item.id);
+      message.success($t('system.texts.operationSuccessful'));
+      await loadData();
+    },
+  });
+}
+
+function handleDelete(item: StorageConfigApi.Item) {
+  Modal.confirm({
+    content: $t('system.texts.deleteStorageConfigConfirm'),
+    okButtonProps: { danger: true },
+    title: item.name,
+    async onOk() {
+      await deleteStorageConfigApi(item.id);
+      message.success($t('system.texts.operationSuccessful'));
+      await loadData();
+    },
+  });
+}
+
+onMounted(loadData);
+</script>
+
+<template>
+  <div v-access:code="'system:storage-config:list'" class="p-4">
+    <div class="mb-4 flex items-center justify-between">
+      <div>
+        <h1 class="text-xl font-semibold">{{ $t('navigation.StorageConfigManagement') }}</h1>
+        <p class="text-muted-foreground mt-1 text-sm">{{ $t('system.texts.storageConfigHint') }}</p>
+      </div>
+      <a-button v-access:code="'system:storage-config:edit'" type="primary" @click="openEdit()">
+        {{ $t('system.texts.addStorageConfig') }}
+      </a-button>
+    </div>
+    <a-table
+      :columns="columns"
+      :data-source="items"
+      :loading="loading"
+      :pagination="false"
+      :scroll="{ x: 'max-content' }"
+      row-key="id"
+      size="middle"
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.dataIndex === 'name'">
+          <a-space>
+            <span>{{ record.name }}</span>
+            <a-tag v-if="record.isDefault" color="blue">
+{{
+              $t('system.texts.defaultStorage')
+            }}
+</a-tag>
+            <a-tag v-if="record.inUse">{{ $t('system.texts.storageInUse') }}</a-tag>
+          </a-space>
+        </template>
+        <template v-if="column.dataIndex === 'driver'">{{ record.driver.toUpperCase() }}</template>
+        <template v-if="column.key === 'location'">
+{{
+          location(record as StorageConfigApi.Item)
+        }}
+</template>
+        <template v-if="column.dataIndex === 'status'">
+          <a-tag :color="record.status === 1 ? 'green' : 'default'">
+            {{ record.status === 1 ? $t('system.texts.active') : $t('system.texts.disabled') }}
+          </a-tag>
+        </template>
+        <template v-if="column.key === 'action'">
+          <a-button
+            v-access:code="'system:storage-config:test'"
+            :loading="testingId === record.id"
+            size="small"
+            type="link"
+            @click="handleTest(record as StorageConfigApi.Item)"
+          >
+            {{ $t('system.texts.testConnectivity') }}
+          </a-button>
+          <a-button
+            v-if="!record.isDefault && record.status === 1"
+            v-access:code="'system:storage-config:edit'"
+            size="small"
+            type="link"
+            @click="handleSetDefault(record as StorageConfigApi.Item)"
+          >
+            {{ $t('system.texts.setAsDefault') }}
+          </a-button>
+          <a-button
+            v-access:code="'system:storage-config:edit'"
+            size="small"
+            type="link"
+            @click="openEdit(record as StorageConfigApi.Item)"
+          >
+            {{ $t('system.texts.edit') }}
+          </a-button>
+          <a-button
+            v-if="!record.isDefault && !record.inUse"
+            v-access:code="'system:storage-config:delete'"
+            danger
+            size="small"
+            type="link"
+            @click="handleDelete(record as StorageConfigApi.Item)"
+          >
+            {{ $t('system.texts.delete') }}
+          </a-button>
+        </template>
+      </template>
+    </a-table>
+
+    <a-modal
+      v-model:open="editOpen"
+      :confirm-loading="saving"
+      :title="editing ? $t('system.texts.editStorageConfig') : $t('system.texts.addStorageConfig')"
+      :width="600"
+      @ok="handleSave"
+    >
+      <a-alert
+        v-if="locationLocked"
+        class="mb-4"
+        :message="$t('system.texts.storageLocationLocked')"
+        show-icon
+        type="info"
+      />
+      <a-form ref="formRef" :label-col="{ span: 6 }" :model="form" :rules="rules">
+        <a-form-item :label="$t('system.texts.storageConfigName')" name="name">
+          <a-input v-model:value="form.name" />
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.storageDriver')" name="driver">
+          <a-select
+            v-model:value="form.driver"
+            :disabled="locationLocked"
+            :options="DRIVERS.map((value) => ({ label: value.toUpperCase(), value }))"
+          />
+        </a-form-item>
+        <a-form-item v-if="isLocal" :label="$t('system.texts.localPath')" name="localPath">
+          <a-input
+            v-model:value="form.localPath"
+            :disabled="locationLocked"
+            placeholder="./resource/upload"
+          />
+        </a-form-item>
+        <template v-else>
+          <a-form-item label="Endpoint" name="endpoint">
+            <a-input
+              v-model:value="form.endpoint"
+              :disabled="locationLocked"
+              placeholder="https://"
+            />
+          </a-form-item>
+          <a-form-item label="Bucket" name="bucket">
+            <a-input v-model:value="form.bucket" :disabled="locationLocked" />
+          </a-form-item>
+          <a-form-item v-if="form.driver !== 'oss'" label="Region" name="region">
+            <a-input
+              v-model:value="form.region"
+              :disabled="locationLocked"
+              placeholder="us-east-1"
+            />
+          </a-form-item>
+          <a-form-item :label="$t('system.texts.publicAccessDomain')" name="publicBaseUrl">
+            <a-input v-model:value="form.publicBaseUrl" placeholder="https://" />
+          </a-form-item>
+          <a-form-item label="AccessKey" name="accessKey">
+            <a-input v-model:value="form.accessKey" autocomplete="off" />
+          </a-form-item>
+          <a-form-item label="SecretKey" name="secretKey">
+            <a-input-password
+              v-model:value="form.secretKey"
+              autocomplete="new-password"
+              :placeholder="editing?.hasSecret ? $t('system.texts.secretKeptWhenEmpty') : ''"
+            />
+          </a-form-item>
+        </template>
+        <a-form-item :label="$t('system.texts.status')" name="status">
+          <a-radio-group v-model:value="form.status">
+            <a-radio :value="1">{{ $t('system.texts.active') }}</a-radio>
+            <a-radio :value="2">{{ $t('system.texts.disabled') }}</a-radio>
+          </a-radio-group>
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.remarks')" name="remark">
+          <a-textarea v-model:value="form.remark" :rows="2" />
+        </a-form-item>
+      </a-form>
+    </a-modal>
+  </div>
+</template>

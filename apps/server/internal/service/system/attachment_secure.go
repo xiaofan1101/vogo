@@ -336,62 +336,53 @@ func AttachmentLocatorFromSnapshot(rawLocator, driver, path string) (AttachmentO
 	return locator, nil
 }
 
-func signAttachmentObjectLocator(ctx context.Context, tenantID string, locator AttachmentObjectLocator, expires int64, now time.Time) (string, error) {
-	switch strings.ToLower(strings.TrimSpace(locator.Driver)) {
-	case "s3", "minio":
-		creds, err := ResolveS3CredentialsForTenantOutsideTransaction(ctx, tenantID, locator.Driver)
-		if err != nil {
-			return "", err
-		}
-		return buildAttachmentPresignedURLFromLocator(locator, creds, "", "", nil, expires, now)
-	case "oss":
-		accessKey := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload.oss.accessKey", "").String())
-		secretKey := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload.oss.secretKey", "").String())
-		return buildAttachmentPresignedURLFromLocator(locator, s3Credentials{}, accessKey, secretKey, nil, expires, now)
-	default:
-		return "", gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "本地附件必须使用服务端短期下载凭证")
-	}
-}
-
-func buildAttachmentPresignedURLFromLocator(locator AttachmentObjectLocator, s3Creds s3Credentials, ossAccessKey, ossSecretKey string, response url.Values, expires int64, now time.Time) (string, error) {
+func buildAttachmentPresignedURLFromLocator(locator AttachmentObjectLocator, creds s3Credentials, response url.Values, expires int64, now time.Time) (string, error) {
 	if err := validateAttachmentObjectLocator(locator); err != nil {
 		return "", err
 	}
 	switch strings.ToLower(strings.TrimSpace(locator.Driver)) {
 	case "s3", "minio":
-		return buildS3PresignedGetURLWithResponse(locator.Endpoint, locator.Bucket, locator.Path, locator.Region, s3Creds.AccessKey, s3Creds.SecretKey, s3Creds.SessionToken, response, expires, now)
+		return buildS3PresignedGetURLWithResponse(locator.Endpoint, locator.Bucket, locator.Path, locator.Region, creds.AccessKey, creds.SecretKey, creds.SessionToken, response, expires, now)
 	case "oss":
-		return buildOssPresignedGetURLWithResponse(locator.Endpoint, locator.Bucket, locator.Path, ossAccessKey, ossSecretKey, response, expires, now)
+		return buildOssPresignedGetURLWithResponse(locator.Endpoint, locator.Bucket, locator.Path, creds.AccessKey, creds.SecretKey, response, expires, now)
 	default:
 		return "", gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "本地附件必须使用服务端短期下载凭证")
 	}
 }
 
-func ResolveS3CredentialsForTenantOutsideTransaction(ctx context.Context, tenantID, driver string) (s3Credentials, error) {
-	var configured s3Credentials
-	if err := withAttachmentTenantTransaction(ctx, tenantID, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
-		accessKey, err := uploadConfigStringTx(ctx, tx, tenantID, driver, "accessKey", "")
-		if err != nil {
-			return err
-		}
-		secretKey, err := uploadConfigStringTx(ctx, tx, tenantID, driver, "secretKey", "")
-		if err != nil {
-			return err
-		}
-		sessionToken, err := uploadConfigStringTx(ctx, tx, tenantID, driver, "sessionToken", "")
-		if err != nil {
-			return err
-		}
-		configured = s3Credentials{
-			AccessKey:    strings.TrimSpace(accessKey),
-			SecretKey:    strings.TrimSpace(secretKey),
-			SessionToken: strings.TrimSpace(sessionToken),
-		}
-		return nil
-	}); err != nil {
+// StorageCredentials 是存储访问凭据；OSS 不使用 SessionToken。
+type StorageCredentials = s3Credentials
+
+// ResolveStorageCredentials 按附件定位快照记录的存储配置取凭据，供回收站校验对象是否仍在。
+func ResolveStorageCredentials(ctx context.Context, locator AttachmentObjectLocator) (StorageCredentials, error) {
+	return resolveStorageCredentials(ctx, locator)
+}
+
+func resolveStorageCredentials(ctx context.Context, locator AttachmentObjectLocator) (s3Credentials, error) {
+	id, ok := storageConfigIdFromRef(locator.CredentialRef)
+	if !ok {
+		return s3Credentials{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "附件存储配置无效")
+	}
+	config, err := loadStorageConfig(ctx, id)
+	if err != nil {
 		return s3Credentials{}, err
 	}
-	return resolveS3CredentialsFallback(ctx, configured)
+	return credentialsForStorage(ctx, config)
+}
+
+// credentialsForStorage 返回存储配置的凭据：S3 / MinIO 未填写密钥时使用环境变量或云上角色，OSS 必须填写。
+func credentialsForStorage(ctx context.Context, config storageConfig) (s3Credentials, error) {
+	switch config.Driver {
+	case "s3", "minio":
+		return resolveS3CredentialsFallback(ctx, s3Credentials{AccessKey: config.AccessKey, SecretKey: config.SecretKey})
+	case "oss":
+		if config.AccessKey == "" || config.SecretKey == "" {
+			return s3Credentials{}, gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "OSS 凭证配置不完整")
+		}
+		return s3Credentials{AccessKey: config.AccessKey, SecretKey: config.SecretKey}, nil
+	default:
+		return s3Credentials{}, nil
+	}
 }
 
 func withAttachmentTenantTransaction(ctx context.Context, tenantID string, propagation gdb.Propagation, fn func(context.Context, gdb.TX) error) error {
@@ -422,18 +413,17 @@ func deleteAttachmentObjectByLocatorOutsideTransaction(ctx context.Context, tena
 		}
 		return deleteLocalAttachmentObject(locator.Path, locator.LocalRoot)
 	case "s3", "minio":
-		creds, err := ResolveS3CredentialsForTenantOutsideTransaction(ctx, tenantID, locator.Driver)
+		creds, err := resolveStorageCredentials(ctx, locator)
 		if err != nil {
 			return err
 		}
 		return executeS3Delete(ctx, locator.Endpoint, locator.Bucket, locator.Region, locator.Path, creds)
 	case "oss":
-		accessKey := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload.oss.accessKey", "").String())
-		secretKey := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload.oss.secretKey", "").String())
-		if accessKey == "" || secretKey == "" {
-			return gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "OSS 删除凭证配置不完整")
+		creds, err := resolveStorageCredentials(ctx, locator)
+		if err != nil {
+			return err
 		}
-		return executeOssDelete(ctx, locator.Endpoint, locator.Bucket, locator.Path, accessKey, secretKey)
+		return executeOssDelete(ctx, locator.Endpoint, locator.Bucket, locator.Path, creds.AccessKey, creds.SecretKey)
 	default:
 		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "未知的存储驱动")
 	}

@@ -23,7 +23,6 @@ describe('config menu separation', () => {
     expect(systemConfigLabels).toContain("'system.texts.securityPolicy'");
     expect(systemConfigLabels).toContain("'system.texts.loginAuthorization'");
     expect(systemConfigLabels).toContain("'system.texts.uploadConfiguration'");
-    expect(systemConfigLabels).toContain("'system.texts.objectStorage'");
     expect(systemConfigLabels).toContain("'system.texts.auditConfiguration'");
     expect(systemConfigPage).toContain('configGroups');
     expect(systemConfigPage).toContain(
@@ -59,8 +58,9 @@ describe('config menu separation', () => {
 
     expect(systemRoute).not.toContain("path: '/system/app-config'");
     expect(sharedSql).toContain("'auth.accessTokenExpireMinutes'");
-    expect(sharedSql).toContain("'upload.localPath'");
-    expect(sharedSql).toContain("'upload.s3.endpoint'");
+    // 存储位置与凭据移到平台存储配置，系统配置不再保存。
+    expect(sharedSql).not.toContain("'upload.localPath'");
+    expect(sharedSql).not.toContain("'upload.s3.endpoint'");
     expect(sharedSql).toContain('CREATE TABLE shared.app_config');
     expect(sharedSql).toContain('uk_app_config_key ON shared.app_config USING btree (config_key)');
     expect(sharedSql).toContain('CREATE TABLE shared.config_app');

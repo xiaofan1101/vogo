@@ -77,6 +77,12 @@ const routes: RouteRecordRaw[] = [
         meta: { icon: 'lucide:download', title: 'navigation.ExportTaskManagement' },
       },
       {
+        name: 'StorageConfigManagement',
+        path: '/system/storage-config',
+        component: () => import('#/views/system/storage-config/index.vue'),
+        meta: { icon: 'lucide:hard-drive', title: 'navigation.StorageConfigManagement' },
+      },
+      {
         name: 'QueueManagement',
         path: '/system/queue',
         component: () => import('#/views/system/queue/index.vue'),

@@ -1,0 +1,346 @@
+package system
+
+import (
+	"context"
+	"net/url"
+	"strconv"
+	"strings"
+
+	"github.com/gogf/gf/v2/database/gdb"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
+	"vogo/internal/inputerror"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	"vogo/internal/security/jobpayload"
+	"vogo/internal/tenancy"
+	"vogo/utility"
+)
+
+const (
+	// storageCredentialRefPrefix 写在附件定位快照里，下载和删除据此找到上传时使用的存储配置。
+	storageCredentialRefPrefix = "storage:"
+	storageSecretPurpose       = "sys_storage_config.secret"
+	storageSecretTenant        = "platform"
+	defaultStorageRegion       = "us-east-1"
+)
+
+// storageConfig 是一套存储配置；SecretKey 为解密后的值，只在服务端使用。
+type storageConfig struct {
+	Id            int64
+	Name          string
+	Driver        string
+	LocalPath     string
+	Endpoint      string
+	Bucket        string
+	Region        string
+	PublicBaseUrl string
+	AccessKey     string
+	SecretKey     string
+	IsDefault     bool
+	Status        int
+	InUse         bool
+}
+
+type storageConfigRow struct {
+	Id            int64  `json:"id"`
+	Name          string `json:"name"`
+	Driver        string `json:"driver"`
+	LocalPath     string `json:"local_path"`
+	Endpoint      string `json:"endpoint"`
+	Bucket        string `json:"bucket"`
+	Region        string `json:"region"`
+	PublicBaseUrl string `json:"public_base_url"`
+	AccessKey     string `json:"access_key"`
+	SecretCipher  string `json:"secret_cipher"`
+	IsDefault     bool   `json:"is_default"`
+	Status        int    `json:"status"`
+	InUse         bool   `json:"in_use"`
+	Remark        string `json:"remark"`
+	UpdatedAt     string `json:"updated_at"`
+}
+
+type sStorageConfig struct{}
+
+var storageConfigService = &sStorageConfig{}
+
+// StorageConfig 是平台维护的附件存储配置，只有平台租户可以管理。
+func StorageConfig() *sStorageConfig {
+	return storageConfigService
+}
+
+func storageCredentialRef(id int64) string {
+	return storageCredentialRefPrefix + strconv.FormatInt(id, 10)
+}
+
+func storageConfigIdFromRef(ref string) (int64, bool) {
+	value, found := strings.CutPrefix(strings.TrimSpace(ref), storageCredentialRefPrefix)
+	id, err := strconv.ParseInt(value, 10, 64)
+	return id, found && err == nil && id > 0
+}
+
+func ensurePlatformStorageAccess(ctx context.Context) error {
+	if bizctx.TenantID(ctx) != consts.DefaultTenantId {
+		return NewProtectedPlatformPermissionError()
+	}
+	return nil
+}
+
+func decodeStorageConfig(ctx context.Context, row storageConfigRow) (storageConfig, error) {
+	config := storageConfig{
+		Id: row.Id, Name: row.Name, Driver: row.Driver, LocalPath: row.LocalPath, Endpoint: row.Endpoint,
+		Bucket: row.Bucket, Region: row.Region, PublicBaseUrl: row.PublicBaseUrl, AccessKey: row.AccessKey,
+		IsDefault: row.IsDefault, Status: row.Status, InUse: row.InUse,
+	}
+	if row.SecretCipher == "" {
+		return config, nil
+	}
+	key, err := jobpayload.Key(ctx)
+	if err != nil {
+		return storageConfig{}, err
+	}
+	secret, _, err := jobpayload.DecryptText(key, storageSecretTenant, row.Id, storageSecretPurpose, row.SecretCipher)
+	if err != nil {
+		return storageConfig{}, err
+	}
+	config.SecretKey = secret
+	return config, nil
+}
+
+func loadStorageConfigTx(ctx context.Context, tx gdb.TX, id int64) (storageConfig, error) {
+	var row storageConfigRow
+	if err := dbmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: id}).Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+		return storageConfig{}, err
+	}
+	if row.Id == 0 {
+		return storageConfig{}, inputerror.Invalid("存储配置不存在")
+	}
+	return decodeStorageConfig(ctx, row)
+}
+
+// loadStorageConfig 在调用方事务之外读取存储配置；停用的配置仍可读取，已有附件需要继续下载和删除。
+func loadStorageConfig(ctx context.Context, id int64) (storageConfig, error) {
+	var row storageConfigRow
+	if err := dbmodel.Public(ctx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: id}).Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+		return storageConfig{}, err
+	}
+	if row.Id == 0 {
+		return storageConfig{}, inputerror.Invalid("附件的存储配置不存在")
+	}
+	return decodeStorageConfig(ctx, row)
+}
+
+// defaultStorageConfig 返回新上传使用的默认配置。
+func defaultStorageConfig(ctx context.Context) (storageConfig, error) {
+	var row storageConfigRow
+	if err := dbmodel.Public(ctx, dao.SysStorageConfig).Where(do.SysStorageConfig{IsDefault: true, Status: consts.StatusEnabled}).Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+		return storageConfig{}, err
+	}
+	if row.Id == 0 {
+		return storageConfig{}, inputerror.Invalid("没有可用的默认存储配置，请联系平台管理员")
+	}
+	return decodeStorageConfig(ctx, row)
+}
+
+// markStorageConfigInUseTx 记录配置已有附件使用；之后不能删除，也不能改存储位置。
+func markStorageConfigInUseTx(ctx context.Context, tx gdb.TX, id int64) error {
+	_, err := dbmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: id, InUse: false}).Data(do.SysStorageConfig{InUse: true}).Update()
+	return err
+}
+
+// List 返回全部存储配置，不包含 SecretKey。
+func (s *sStorageConfig) List(ctx context.Context) ([]model.StorageConfigItem, error) {
+	if err := ensurePlatformStorageAccess(ctx); err != nil {
+		return nil, err
+	}
+	var rows []storageConfigRow
+	if err := dbmodel.Public(ctx, dao.SysStorageConfig).OrderDesc("is_default").OrderAsc("id").Scan(&rows); err != nil {
+		return nil, err
+	}
+	items := make([]model.StorageConfigItem, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, model.StorageConfigItem{
+			Id: row.Id, Name: row.Name, Driver: row.Driver, LocalPath: row.LocalPath, Endpoint: row.Endpoint,
+			Bucket: row.Bucket, Region: row.Region, PublicBaseUrl: row.PublicBaseUrl, AccessKey: row.AccessKey,
+			HasSecret: row.SecretCipher != "", IsDefault: row.IsDefault, Status: row.Status, InUse: row.InUse,
+			Remark: row.Remark, UpdatedAt: row.UpdatedAt,
+		})
+	}
+	return items, nil
+}
+
+// Edit 新建或修改存储配置；SecretKey 留空时保留已保存的密钥。
+func (s *sStorageConfig) Edit(ctx context.Context, in model.StorageConfigEditInput) (int64, error) {
+	if err := ensurePlatformStorageAccess(ctx); err != nil {
+		return 0, err
+	}
+	in = normalizeStorageConfigInput(in)
+	if err := validateStorageConfigInput(in); err != nil {
+		return 0, err
+	}
+	id := in.Id
+	userId := bizctx.UserID(ctx)
+	err := tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+		secretKey := in.SecretKey
+		if id > 0 {
+			current, err := loadStorageConfigTx(ctx, tx, id)
+			if err != nil {
+				return err
+			}
+			if err := validateStorageConfigChange(current, in); err != nil {
+				return err
+			}
+			if secretKey == "" {
+				secretKey = current.SecretKey
+			}
+		} else {
+			id = utility.GenID()
+		}
+		if in.Driver == "oss" && (in.AccessKey == "" || secretKey == "") {
+			return inputerror.Invalid("OSS 必须填写 AccessKey 和 SecretKey")
+		}
+		cipher, err := encryptStorageSecret(ctx, id, secretKey)
+		if err != nil {
+			return err
+		}
+		data := do.SysStorageConfig{
+			Name: in.Name, Driver: in.Driver, LocalPath: in.LocalPath, Endpoint: in.Endpoint, Bucket: in.Bucket,
+			Region: in.Region, PublicBaseUrl: in.PublicBaseUrl, AccessKey: in.AccessKey, SecretCipher: cipher,
+			Status: in.Status, Remark: in.Remark, UpdatedBy: userId,
+		}
+		if in.Id > 0 {
+			return dbmodel.RequireOne(dbmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: id}).Data(data).Update())
+		}
+		data.Id, data.CreatedBy = id, userId
+		_, err = dbmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Data(data).Insert()
+		return err
+	})
+	return id, err
+}
+
+// SetDefault 指定新上传使用的配置，只能选择启用的配置。
+func (s *sStorageConfig) SetDefault(ctx context.Context, id int64) error {
+	if err := ensurePlatformStorageAccess(ctx); err != nil {
+		return err
+	}
+	return tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+		config, err := loadStorageConfigTx(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if config.Status != consts.StatusEnabled {
+			return inputerror.Invalid("停用的存储配置不能设为默认")
+		}
+		if _, err := dbmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{IsDefault: true}).Data(do.SysStorageConfig{IsDefault: false}).Update(); err != nil {
+			return err
+		}
+		return dbmodel.RequireOne(dbmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: id}).Data(do.SysStorageConfig{IsDefault: true, UpdatedBy: bizctx.UserID(ctx)}).Update())
+	})
+}
+
+// Delete 删除从未被附件使用的非默认配置；已使用的配置只能停用。
+func (s *sStorageConfig) Delete(ctx context.Context, id int64) error {
+	if err := ensurePlatformStorageAccess(ctx); err != nil {
+		return err
+	}
+	return tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+		config, err := loadStorageConfigTx(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if config.IsDefault {
+			return inputerror.Invalid("默认存储配置不能删除，请先指定其他默认配置")
+		}
+		if config.InUse {
+			return inputerror.Invalid("已有附件使用该存储配置，只能停用不能删除")
+		}
+		return dbmodel.RequireOne(dbmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: id}).Delete())
+	})
+}
+
+// Test 写入并删除一个探测文件，确认配置可用。
+func (s *sStorageConfig) Test(ctx context.Context, id int64) error {
+	if err := ensurePlatformStorageAccess(ctx); err != nil {
+		return err
+	}
+	config, err := loadStorageConfig(ctx, id)
+	if err != nil {
+		return err
+	}
+	return probeStorage(ctx, config)
+}
+
+func encryptStorageSecret(ctx context.Context, id int64, secret string) (string, error) {
+	if secret == "" {
+		return "", nil
+	}
+	key, err := jobpayload.Key(ctx)
+	if err != nil {
+		return "", err
+	}
+	return jobpayload.EncryptText(key, storageSecretTenant, id, storageSecretPurpose, secret)
+}
+
+func normalizeStorageConfigInput(in model.StorageConfigEditInput) model.StorageConfigEditInput {
+	trim := strings.TrimSpace
+	in.Name, in.Driver, in.LocalPath = trim(in.Name), strings.ToLower(trim(in.Driver)), trim(in.LocalPath)
+	in.Endpoint, in.Bucket, in.Region = strings.TrimRight(trim(in.Endpoint), "/"), trim(in.Bucket), trim(in.Region)
+	in.PublicBaseUrl, in.AccessKey, in.SecretKey, in.Remark = trim(in.PublicBaseUrl), trim(in.AccessKey), trim(in.SecretKey), trim(in.Remark)
+	if in.Driver != "local" && in.Region == "" {
+		in.Region = defaultStorageRegion
+	}
+	if in.Driver == "local" {
+		in.Endpoint, in.Bucket, in.Region, in.PublicBaseUrl, in.AccessKey, in.SecretKey = "", "", "", "", "", ""
+	} else {
+		in.LocalPath = ""
+	}
+	return in
+}
+
+func validateStorageConfigInput(in model.StorageConfigEditInput) error {
+	if in.Name == "" || len([]rune(in.Name)) > 64 {
+		return inputerror.Invalid("存储配置名称不能为空且不超过 64 个字符")
+	}
+	if in.Status != consts.StatusEnabled && in.Status != 2 {
+		return inputerror.Invalid("存储配置状态无效")
+	}
+	switch in.Driver {
+	case "local":
+		if in.LocalPath == "" {
+			return inputerror.Invalid("本地存储必须填写存储目录")
+		}
+		return nil
+	case "s3", "minio", "oss":
+		if !isWebAddress(in.Endpoint) {
+			return inputerror.Invalid("Endpoint 必须是 http 或 https 开头的完整地址")
+		}
+		if in.Bucket == "" {
+			return inputerror.Invalid("必须填写 Bucket")
+		}
+		if in.PublicBaseUrl != "" && !isWebAddress(in.PublicBaseUrl) {
+			return inputerror.Invalid("公开访问域名必须是 http 或 https 开头的完整地址")
+		}
+		return nil
+	default:
+		return inputerror.Invalid("存储驱动无效")
+	}
+}
+
+// validateStorageConfigChange 已有附件的配置只能改名称、状态、凭据和公开域名，存储位置不能变。
+func validateStorageConfigChange(current storageConfig, in model.StorageConfigEditInput) error {
+	if current.IsDefault && in.Status != consts.StatusEnabled {
+		return inputerror.Invalid("默认存储配置不能停用，请先指定其他默认配置")
+	}
+	if current.InUse && (current.Driver != in.Driver || current.LocalPath != in.LocalPath || current.Endpoint != in.Endpoint || current.Bucket != in.Bucket || current.Region != in.Region) {
+		return inputerror.Invalid("已有附件使用的存储配置不能修改存储位置，请新建配置后设为默认")
+	}
+	return nil
+}
+
+func isWebAddress(value string) bool {
+	address, err := url.Parse(value)
+	return err == nil && (address.Scheme == "http" || address.Scheme == "https") && address.Host != ""
+}

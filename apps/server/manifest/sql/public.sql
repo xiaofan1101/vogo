@@ -895,6 +895,36 @@ COMMENT ON COLUMN public.open_api_access_locator.record_id IS 'kind 指定的同
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.open_api_access_locator TO vogo_app;
 -- END OPEN API MANAGEMENT
 
+-- BEGIN STORAGE CONFIG
+-- 平台维护的附件存储配置；附件记录上传时使用的配置，下载、删除按该配置执行。
+CREATE TABLE public.sys_storage_config (
+id bigint PRIMARY KEY,
+name varchar(64) NOT NULL,
+driver varchar(16) NOT NULL CHECK(driver IN ('local','s3','minio','oss')),
+local_path varchar(255) NOT NULL DEFAULT '',
+endpoint varchar(255) NOT NULL DEFAULT '',
+bucket varchar(128) NOT NULL DEFAULT '',
+region varchar(64) NOT NULL DEFAULT '',
+public_base_url varchar(255) NOT NULL DEFAULT '',
+access_key varchar(255) NOT NULL DEFAULT '',
+secret_cipher text NOT NULL DEFAULT '',
+is_default boolean NOT NULL DEFAULT false,
+status smallint NOT NULL DEFAULT 1 CHECK(status IN (1,2)),
+in_use boolean NOT NULL DEFAULT false,
+remark varchar(255) NOT NULL DEFAULT '',
+created_by bigint, updated_by bigint,
+created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX uk_sys_storage_config_default ON public.sys_storage_config (is_default) WHERE is_default;
+COMMENT ON TABLE public.sys_storage_config IS '平台附件存储配置；新上传使用默认配置，已使用的配置只能停用不能删除';
+COMMENT ON COLUMN public.sys_storage_config.access_key IS 'AccessKey ID；S3 / MinIO 为空时使用环境变量或云上角色凭据';
+COMMENT ON COLUMN public.sys_storage_config.secret_cipher IS '加密后的 SecretKey，接口不回传';
+COMMENT ON COLUMN public.sys_storage_config.in_use IS '已有附件使用该配置，之后只能停用';
+GRANT SELECT,INSERT,UPDATE,DELETE ON public.sys_storage_config TO vogo_app;
+INSERT INTO public.sys_storage_config (id, name, driver, local_path, is_default, status, remark)
+VALUES (1, '本地存储', 'local', './resource/upload', true, 1, '平台内置的本地存储');
+-- END STORAGE CONFIG
+
 -- BEGIN MEMBER AUTHENTICATION
 -- Member social login: current platform objects.
 CREATE TABLE public.platform_member_oauth_app (

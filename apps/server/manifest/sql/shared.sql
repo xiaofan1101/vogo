@@ -402,6 +402,7 @@ CREATE TABLE shared.sys_attachment (
     ext character varying(32) DEFAULT ''::character varying,
     mime_type character varying(128) DEFAULT ''::character varying,
     driver character varying(32) DEFAULT 'local'::character varying,
+    storage_config_id bigint DEFAULT 0 NOT NULL,
     path character varying(512) DEFAULT ''::character varying,
     status smallint DEFAULT 1,
     created_by bigint,
@@ -2176,6 +2177,7 @@ COMMENT ON COLUMN shared.gen_codes.schema_name IS 'Schema名称';
 COMMENT ON COLUMN shared.gen_codes.master_columns IS '主表字段配置JSON数组';
 COMMENT ON COLUMN shared.gen_codes.gen_status IS '生成状态: 0=未生成 1=已生成';
 COMMENT ON TABLE shared.sys_attachment IS '附件表';
+COMMENT ON COLUMN shared.sys_attachment.storage_config_id IS '上传时使用的平台存储配置 sys_storage_config.id';
 COMMENT ON TABLE shared.sys_attachment_delete_queue IS '附件对象上传补偿与延迟删除队列表';
 COMMENT ON TABLE shared.sys_config IS '系统配置表';
 COMMENT ON TABLE shared.app_config IS '应用配置表';
@@ -2288,18 +2290,9 @@ VALUES
   (120033, 'default', 'monitor', '遥测保留天数', 'monitor.telemetryRetentionDays', '30', 'number', 1, 3, '请求聚合桶和宿主机采样保留天数', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120034, 'default', 'member', '每日签到积分', 'member.checkinPoints', '1', 'number', 1, 1, '会员每日首次签到奖励积分', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120035, 'default', 'export', '导出保留天数', 'export.retentionDays', '7', 'number', 1, 1, '成功导出文件的保留天数', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120051, 'default', 'upload', '默认存储驱动', 'upload.driver', 'local', 'select', 1, 1, '附件上传默认存储驱动', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120052, 'default', 'upload', '上传大小上限 MB', 'upload.maxSizeMb', '100', 'number', 1, 2, '单文件上传大小上限', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120053, 'default', 'upload', '允许文件后缀', 'upload.allowedExt', '.jpg,.jpeg,.png,.gif,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip', 'textarea', 1, 3, '逗号分隔，留空表示不限制', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120054, 'default', 'upload', '签名链接有效秒数', 'upload.signUrlExpireSeconds', '300', 'number', 1, 4, '私有文件临时访问链接有效时间', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120055, 'default', 'upload', '本地存储目录', 'upload.localPath', './resource/upload', 'string', 1, 5, '本地附件存储目录', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120071, 'default', 'object-storage', 'S3 Endpoint', 'upload.s3.endpoint', '', 'string', 1, 1, 'S3 兼容对象存储 Endpoint', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120072, 'default', 'object-storage', 'S3 Bucket', 'upload.s3.bucket', '', 'string', 1, 2, 'S3 Bucket 名称', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120073, 'default', 'object-storage', 'S3 Region', 'upload.s3.region', 'us-east-1', 'string', 1, 3, 'S3 区域', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120074, 'default', 'object-storage', 'S3 公开访问域名', 'upload.s3.publicBaseUrl', '', 'string', 1, 4, 'S3 文件公开访问域名，可为空', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120075, 'default', 'object-storage', 'OSS Endpoint', 'upload.oss.endpoint', '', 'string', 1, 5, 'OSS Endpoint', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120076, 'default', 'object-storage', 'OSS Bucket', 'upload.oss.bucket', '', 'string', 1, 6, 'OSS Bucket 名称', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120077, 'default', 'object-storage', 'OSS 公开访问域名', 'upload.oss.publicBaseUrl', '', 'string', 1, 7, 'OSS 文件公开访问域名，可为空', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120061, 'default', 'audit', '操作日志模块', 'sys.log.module', 'auth,user,role,menu,dept,post,dict,config,config-center,job-center,agent-manager,attachment,cron,notice,member,cms,monitor,sms,export,queue', 'textarea', 1, 1, '需要记录操作日志的模块，逗号分隔', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120062, 'default', 'audit', '登录日志保留天数', 'audit.loginLog.retentionDays', '180', 'number', 1, 2, '登录日志清理任务参考值', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120063, 'default', 'audit', '操作日志保留天数', 'audit.operLog.retentionDays', '180', 'number', 1, 3, '操作日志清理任务参考值', NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2334,6 +2327,7 @@ VALUES
   (209, 'default', 200, 2, '0/200/', 'CronManagement', '系统任务', '/system/cron', '#/views/system/cron/index.vue', 'lucide:clock', 2, '', '', FALSE, FALSE, 1, 12, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (210, 'default', 1900, 2, '0/1900/', 'NoticeManagement', '发布通知', '/notification-center/publish', '#/views/notification-center/publish.vue', 'lucide:bell', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (213, 'default', 200, 2, '0/200/', 'ExportTaskManagement', '导出任务', '/system/export-task', '#/views/system/export-task/index.vue', 'lucide:download', 2, '', '', FALSE, FALSE, 1, 17, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (215, 'default', 200, 2, '0/200/', 'StorageConfigManagement', '存储配置', '/system/storage-config', '#/views/system/storage-config/index.vue', 'lucide:hard-drive', 2, '', '', FALSE, FALSE, 1, 19, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (214, 'default', 200, 2, '0/200/', 'QueueManagement', '业务队列', '/system/queue', '#/views/system/queue/index.vue', 'lucide:list-restart', 2, '', '', FALSE, FALSE, 1, 18, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1300, 'default', 0, 1, '0/', 'ConfigCenter', '配置中心', '/config-center', '', 'lucide:radio-tower', 1, '', '/config-center/config', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1301, 'default', 1300, 2, '0/1300/', 'ConfigCenterConfig', '配置管理', '/config-center/config', '#/views/config-center/config/index.vue', 'lucide:sliders-horizontal', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2554,6 +2548,10 @@ VALUES
   (2140, 'default', 214, 3, '0/200/214/', 'QueueList', '查看业务队列', '', '', '', 3, 'system:queue:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2141, 'default', 214, 3, '0/200/214/', 'QueueRetry', '重试队列项', '', '', '', 3, 'system:queue:retry', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2142, 'default', 214, 3, '0/200/214/', 'QueueCancel', '取消队列项', '', '', '', 3, 'system:queue:cancel', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2150, 'default', 215, 3, '0/200/215/', 'StorageConfigList', '查看存储配置', '', '', '', 3, 'system:storage-config:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2151, 'default', 215, 3, '0/200/215/', 'StorageConfigEdit', '维护存储配置', '', '', '', 3, 'system:storage-config:edit', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2152, 'default', 215, 3, '0/200/215/', 'StorageConfigDelete', '删除存储配置', '', '', '', 3, 'system:storage-config:delete', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2153, 'default', 215, 3, '0/200/215/', 'StorageConfigTest', '测试存储连通性', '', '', '', 3, 'system:storage-config:test', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3050, 'default', 305, 3, '0/300/305/', 'MonitorOverviewView', '查看监控大盘', '', '', '', 3, 'monitor:overview:view', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3060, 'default', 306, 3, '0/300/306/', 'MonitorRequestView', '查看请求分析', '', '', '', 3, 'monitor:request:view', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3070, 'default', 307, 3, '0/300/307/', 'MonitorAlertRuleList', '查看系统告警规则', '', '', '', 3, 'monitor:alert-rule:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2835,9 +2833,9 @@ SELECT id + 2000000, tenant_id, 1, id, NOW()
 FROM shared.admin_menu
 WHERE tenant_id = 'default'
   AND id IN (
-    213, 214, 305, 306, 307, 308, 605, 606, 607, 608, 609, 704, 706,
+    213, 214, 215, 305, 306, 307, 308, 605, 606, 607, 608, 609, 704, 706,
     1601, 1602, 1603,
-    2130, 2131, 2132, 2133, 2134, 2140, 2141, 2142,
+    2130, 2131, 2132, 2133, 2134, 2140, 2141, 2142, 2150, 2151, 2152, 2153,
     3050, 3060, 3070, 3071, 3080, 3081, 3082, 3083,
     6050, 6051, 6052, 6053, 6060, 6061, 6070,
     6080, 6081, 6082, 6083, 6084, 6090, 6091,

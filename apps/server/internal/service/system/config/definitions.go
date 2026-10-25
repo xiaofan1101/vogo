@@ -1,7 +1,6 @@
 package config
 
 import (
-	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -28,7 +27,7 @@ const (
 )
 
 // ConfigGroups 是系统配置页的分组顺序。
-var ConfigGroups = []string{"basic", "auth", "security", "monitor", "member", "export", "upload", "object-storage", "audit"}
+var ConfigGroups = []string{"basic", "auth", "security", "monitor", "member", "export", "upload", "audit"}
 
 // Definition 描述系统配置页维护的一项配置。名称由后端定义，不随界面语言写入数据库。
 type Definition struct {
@@ -85,19 +84,9 @@ var definitions = []Definition{
 
 	{Key: "export.retentionDays", Group: "export", Name: "导出保留天数", Remark: "成功导出文件的保留天数", Kind: KindNumber, Default: "7", Min: 1, Max: 90, Inherit: true},
 
-	{Key: "upload.driver", Group: "upload", Name: "默认存储驱动", Remark: "附件上传默认存储驱动", Kind: KindSelect, Default: "local", Options: []string{"local", "s3", "oss"}, Platform: true},
 	{Key: "upload.maxSizeMb", Group: "upload", Name: "上传大小上限 MB", Remark: "单文件上传大小上限", Kind: KindNumber, Default: "100", Min: 1, Max: 10240, Inherit: true},
 	{Key: "upload.allowedExt", Group: "upload", Name: "允许文件后缀", Remark: "逗号分隔，留空表示不限制", Kind: KindText, Default: ".jpg,.jpeg,.png,.gif,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip", Inherit: true},
 	{Key: "upload.signUrlExpireSeconds", Group: "upload", Name: "签名链接有效秒数", Remark: "私有文件临时访问链接有效时间", Kind: KindNumber, Default: "300", Min: 60, Max: 604800, Inherit: true},
-	{Key: "upload.localPath", Group: "upload", Name: "本地存储目录", Remark: "本地附件存储目录", Kind: KindString, Default: "./resource/upload", Required: true, Platform: true},
-
-	{Key: "upload.s3.endpoint", Group: "object-storage", Name: "S3 Endpoint", Remark: "S3 兼容对象存储 Endpoint", Kind: KindString, Platform: true},
-	{Key: "upload.s3.bucket", Group: "object-storage", Name: "S3 Bucket", Remark: "S3 Bucket 名称", Kind: KindString, Platform: true},
-	{Key: "upload.s3.region", Group: "object-storage", Name: "S3 Region", Remark: "S3 区域", Kind: KindString, Default: "us-east-1", Platform: true},
-	{Key: "upload.s3.publicBaseUrl", Group: "object-storage", Name: "S3 公开访问域名", Remark: "S3 文件公开访问域名，可为空", Kind: KindString, Platform: true, check: checkOptionalWebAddress},
-	{Key: "upload.oss.endpoint", Group: "object-storage", Name: "OSS Endpoint", Remark: "OSS Endpoint", Kind: KindString, Platform: true},
-	{Key: "upload.oss.bucket", Group: "object-storage", Name: "OSS Bucket", Remark: "OSS Bucket 名称", Kind: KindString, Platform: true},
-	{Key: "upload.oss.publicBaseUrl", Group: "object-storage", Name: "OSS 公开访问域名", Remark: "OSS 文件公开访问域名，可为空", Kind: KindString, Platform: true, check: checkOptionalWebAddress},
 
 	{Key: "sys.log.module", Group: "audit", Name: "操作日志模块", Remark: "需要记录操作日志的模块，逗号分隔", Kind: KindText, Default: "auth,user,role,menu,dept,post,dict,config,config-center,job-center,agent-manager,attachment,cron,notice,member,cms,monitor,sms,export,queue", Platform: true},
 	retention("audit.loginLog.retentionDays", "登录日志保留天数", "登录日志清理任务参考值", "180"),
@@ -179,17 +168,6 @@ func checkTimezone(value string) error {
 func checkHomePath(value string) error {
 	if !strings.HasPrefix(value, "/") {
 		return inputerror.Invalid("默认首页路径必须以 / 开头")
-	}
-	return nil
-}
-
-func checkOptionalWebAddress(value string) error {
-	if value == "" {
-		return nil
-	}
-	address, err := url.Parse(value)
-	if err != nil || (address.Scheme != "http" && address.Scheme != "https") || address.Host == "" {
-		return inputerror.Invalid("公开访问域名必须是 http 或 https 开头的完整地址")
 	}
 	return nil
 }

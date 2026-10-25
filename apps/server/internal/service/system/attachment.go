@@ -108,11 +108,16 @@ func multipartFileUploadSource(file *multipart.FileHeader) attachmentUploadSourc
 	}
 }
 
-type localAttachmentStorage struct{}
-type s3AttachmentStorage struct {
-	driver string
+// 各存储驱动按一套平台存储配置读写对象。
+type localAttachmentStorage struct {
+	config storageConfig
 }
-type ossAttachmentStorage struct{}
+type s3AttachmentStorage struct {
+	config storageConfig
+}
+type ossAttachmentStorage struct {
+	config storageConfig
+}
 
 type s3Credentials struct {
 	AccessKey    string
@@ -392,7 +397,7 @@ func (s *sAttachment) signAttachmentPreviews(ctx context.Context, tenantId strin
 	for index := range targets {
 		targets[index].Disposition = attachmentDispositionInline
 	}
-	outputs, err := signAttachmentSignTargets(ctx, tenantId, targets, ResolveS3CredentialsForTenantOutsideTransaction)
+	outputs, err := signAttachmentSignTargets(ctx, tenantId, targets, resolveStorageCredentials)
 	if err != nil {
 		g.Log().Warningf(ctx, "生成附件预览链接失败 error=%s", safelog.DiagnosticError(err))
 	}
@@ -550,7 +555,11 @@ func (s *sAttachment) storeAttachmentSource(ctx context.Context, source attachme
 		}
 		source.mimeType = mimeType
 	}
-	driver, err := attachmentDriver(ctx)
+	storage, err := defaultStorageConfig(ctx)
+	if err != nil {
+		return 0, err
+	}
+	driver, err := attachmentDriverFor(storage)
 	if err != nil {
 		return 0, err
 	}
@@ -600,8 +609,13 @@ func (s *sAttachment) storeAttachmentSource(ctx context.Context, source attachme
 			Driver:    object.Driver,
 			Path:      object.Path,
 			CreatedBy: userId,
+
+			StorageConfigId: storage.Id,
 		}).Insert(); insertErr != nil {
 			return insertErr
+		}
+		if err := markStorageConfigInUseTx(ctx, tx, storage.Id); err != nil {
+			return err
 		}
 		_, updateErr := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).
 			Where(do.SysAttachmentDeleteQueue{Id: queueId, TenantId: tenantId, Status: attachmentQueueStatusProvisioning}).
@@ -754,7 +768,7 @@ func (s *sAttachment) SignURLsForTenant(ctx context.Context, tenantId string, id
 	}); err != nil {
 		return nil, err
 	}
-	return signAttachmentSignTargets(ctx, tenantId, targets, ResolveS3CredentialsForTenantOutsideTransaction)
+	return signAttachmentSignTargets(ctx, tenantId, targets, resolveStorageCredentials)
 }
 
 func (s *sAttachment) loadAuthorizedAttachmentSignTargetTx(ctx context.Context, tx gdb.TX, tenantId string, id int64) (attachmentSignTarget, error) {
@@ -844,14 +858,15 @@ func (s *sAttachment) loadAttachmentSignTargetsTx(ctx context.Context, tx gdb.TX
 }
 
 func (s *sAttachment) signAttachmentSignTarget(ctx context.Context, tenantId string, target attachmentSignTarget) (*model.AttachmentSignURLOutput, error) {
-	outputs, err := signAttachmentSignTargets(ctx, tenantId, []attachmentSignTarget{target}, ResolveS3CredentialsForTenantOutsideTransaction)
+	outputs, err := signAttachmentSignTargets(ctx, tenantId, []attachmentSignTarget{target}, resolveStorageCredentials)
 	if output := outputs[target.ID]; output != nil {
 		return output, err
 	}
 	return nil, err
 }
 
-type attachmentCredentialResolver func(context.Context, string, string) (s3Credentials, error)
+// attachmentCredentialResolver 按附件定位快照记录的存储配置取凭据。
+type attachmentCredentialResolver func(context.Context, AttachmentObjectLocator) (s3Credentials, error)
 
 type attachmentCredentialResolution struct {
 	Credentials s3Credentials
@@ -860,9 +875,7 @@ type attachmentCredentialResolution struct {
 
 func signAttachmentSignTargets(ctx context.Context, tenantId string, targets []attachmentSignTarget, resolveCredentials attachmentCredentialResolver) (map[int64]*model.AttachmentSignURLOutput, error) {
 	outputs := make(map[int64]*model.AttachmentSignURLOutput, len(targets))
-	credentialByDriver := make(map[string]attachmentCredentialResolution)
-	ossAccessKey := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload.oss.accessKey", "").String())
-	ossSecretKey := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload.oss.secretKey", "").String())
+	credentialByRef := make(map[string]attachmentCredentialResolution)
 	now := time.Now().UTC()
 	var firstErr error
 	for _, target := range targets {
@@ -874,19 +887,17 @@ func signAttachmentSignTargets(ctx context.Context, tenantId string, targets []a
 		switch driver {
 		case "local":
 			signedURL, err = buildLocalAttachmentDownloadURL(ctx, tenantId, target.ID, expiresAt, target.Disposition)
-		case "s3", "minio":
-			resolution, exists := credentialByDriver[driver]
+		case "s3", "minio", "oss":
+			resolution, exists := credentialByRef[target.Locator.CredentialRef]
 			if !exists {
-				resolution.Credentials, resolution.Err = resolveCredentials(ctx, tenantId, driver)
-				credentialByDriver[driver] = resolution
+				resolution.Credentials, resolution.Err = resolveCredentials(ctx, target.Locator)
+				credentialByRef[target.Locator.CredentialRef] = resolution
 			}
 			if resolution.Err != nil {
 				err = resolution.Err
 			} else {
-				signedURL, err = buildAttachmentPresignedURLFromLocator(target.Locator, resolution.Credentials, "", "", attachmentResponseQuery(target), expires, now)
+				signedURL, err = buildAttachmentPresignedURLFromLocator(target.Locator, resolution.Credentials, attachmentResponseQuery(target), expires, now)
 			}
-		case "oss":
-			signedURL, err = buildAttachmentPresignedURLFromLocator(target.Locator, s3Credentials{}, ossAccessKey, ossSecretKey, attachmentResponseQuery(target), expires, now)
 		default:
 			err = gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "未知的存储驱动")
 		}
@@ -917,32 +928,18 @@ func positiveUniqueAttachmentIDs(ids []int64) []int64 {
 	return result
 }
 
-func attachmentDriver(ctx context.Context) (attachmentStorageDriver, error) {
-	driverValue, err := systemconfig.Config().RuntimeStringStrict(ctx, "upload.driver", "local")
-	if err != nil {
-		return nil, err
-	}
-	driver := strings.ToLower(strings.TrimSpace(driverValue))
-	switch driver {
-	case "", "local":
-		return localAttachmentStorage{}, nil
+// attachmentDriverFor 返回按该存储配置读写对象的驱动。
+func attachmentDriverFor(config storageConfig) (attachmentStorageDriver, error) {
+	switch config.Driver {
+	case "local":
+		return localAttachmentStorage{config: config}, nil
 	case "s3", "minio":
-		return s3AttachmentStorage{driver: driver}, nil
+		return s3AttachmentStorage{config: config}, nil
 	case "oss":
-		return ossAttachmentStorage{}, nil
+		return ossAttachmentStorage{config: config}, nil
 	default:
 		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "未知的存储驱动")
 	}
-}
-
-func uploadConfigString(ctx context.Context, driver, key, fallback string) (string, error) {
-	configKey := "upload." + driver + "." + key
-	return systemconfig.Config().RuntimeStringStrict(ctx, configKey, fallback)
-}
-
-func uploadConfigStringTx(ctx context.Context, tx gdb.TX, tenantId, driver, key, fallback string) (string, error) {
-	configKey := "upload." + driver + "." + key
-	return attachmentConfigStringTx(ctx, tx, tenantId, configKey, fallback)
 }
 
 func attachmentConfigStringTx(ctx context.Context, tx gdb.TX, tenantId, key, fallback string) (string, error) {
@@ -978,7 +975,7 @@ func attachmentRuntimeInt64Strict(ctx context.Context, key string, fallback int6
 	return parsed, nil
 }
 
-func (localAttachmentStorage) Plan(ctx context.Context, tenantId string, attachmentId int64, source attachmentUploadSource) (*storedAttachmentObject, AttachmentObjectLocator, error) {
+func (s localAttachmentStorage) Plan(ctx context.Context, tenantId string, attachmentId int64, source attachmentUploadSource) (*storedAttachmentObject, AttachmentObjectLocator, error) {
 	if err := validateAttachmentTenantSegment(tenantId); err != nil {
 		return nil, AttachmentObjectLocator{}, err
 	}
@@ -1001,11 +998,7 @@ func (localAttachmentStorage) Plan(ctx context.Context, tenantId string, attachm
 		}
 	}
 
-	uploadRoot, err := systemconfig.Config().RuntimeStringStrict(ctx, "upload.localPath", "./resource/upload")
-	if err != nil {
-		return nil, AttachmentObjectLocator{}, err
-	}
-	canonicalRoot, err := canonicalAttachmentPath(uploadRoot)
+	canonicalRoot, err := canonicalAttachmentPath(s.config.LocalPath)
 	if err != nil {
 		return nil, AttachmentObjectLocator{}, err
 	}
@@ -1033,7 +1026,7 @@ func (localAttachmentStorage) Plan(ctx context.Context, tenantId string, attachm
 		Driver:        "local",
 		Path:          path,
 		LocalRoot:     canonicalRoot,
-		CredentialRef: "none",
+		CredentialRef: storageCredentialRef(s.config.Id),
 	}
 	return object, locator, nil
 }
@@ -1082,53 +1075,35 @@ func saveAttachmentSource(source attachmentUploadSource, destinationPath string)
 }
 
 func (s s3AttachmentStorage) Plan(ctx context.Context, tenantId string, attachmentId int64, source attachmentUploadSource) (*storedAttachmentObject, AttachmentObjectLocator, error) {
-	object, err := planRemoteUploadObject(ctx, tenantId, attachmentId, source, s.driver)
+	object, err := planRemoteUploadObject(ctx, tenantId, attachmentId, source, s.config.Driver)
 	if err != nil {
 		return nil, AttachmentObjectLocator{}, err
 	}
-	endpointValue, err := uploadConfigString(ctx, s.driver, "endpoint", "")
-	if err != nil {
-		return nil, AttachmentObjectLocator{}, err
-	}
-	bucketValue, err := uploadConfigString(ctx, s.driver, "bucket", "")
-	if err != nil {
-		return nil, AttachmentObjectLocator{}, err
-	}
-	regionValue, err := uploadConfigString(ctx, s.driver, "region", "us-east-1")
-	if err != nil {
-		return nil, AttachmentObjectLocator{}, err
-	}
-	endpoint := strings.TrimRight(endpointValue, "/")
-	bucket := strings.TrimSpace(bucketValue)
-	region := strings.TrimSpace(regionValue)
+	endpoint, bucket, region := s.config.Endpoint, s.config.Bucket, s.config.Region
 	if endpoint == "" || bucket == "" {
 		return nil, AttachmentObjectLocator{}, gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "对象存储配置不完整")
 	}
-	if _, err := resolveS3Credentials(ctx, s.driver); err != nil {
+	if _, err := credentialsForStorage(ctx, s.config); err != nil {
 		return nil, AttachmentObjectLocator{}, err
 	}
-	publicBaseURL, err := uploadConfigString(ctx, s.driver, "publicBaseUrl", "")
-	if err != nil {
-		return nil, AttachmentObjectLocator{}, err
-	}
-	object.Url = ObjectStoragePublicURL(publicBaseURL, object.Path)
+	object.Url = ObjectStoragePublicURL(s.config.PublicBaseUrl, object.Path)
 	if object.Url == object.Path {
 		object.Url = fmt.Sprintf("%s/%s/%s", endpoint, bucket, EscapeObjectKey(object.Path))
 	}
 	locator := AttachmentObjectLocator{
 		Version:       attachmentLocatorVersion,
-		Driver:        s.driver,
+		Driver:        s.config.Driver,
 		Path:          object.Path,
 		Endpoint:      endpoint,
 		Bucket:        bucket,
 		Region:        region,
-		CredentialRef: "server-config:upload." + s.driver,
+		CredentialRef: storageCredentialRef(s.config.Id),
 	}
 	return object, locator, nil
 }
 
 func (s s3AttachmentStorage) Save(ctx context.Context, object *storedAttachmentObject, locator AttachmentObjectLocator, source attachmentUploadSource) error {
-	creds, err := resolveS3Credentials(ctx, s.driver)
+	creds, err := credentialsForStorage(ctx, s.config)
 	if err != nil {
 		return err
 	}
@@ -1162,31 +1137,19 @@ func (s s3AttachmentStorage) Save(ctx context.Context, object *storedAttachmentO
 	return nil
 }
 
-func (ossAttachmentStorage) Plan(ctx context.Context, tenantId string, attachmentId int64, source attachmentUploadSource) (*storedAttachmentObject, AttachmentObjectLocator, error) {
+func (s ossAttachmentStorage) Plan(ctx context.Context, tenantId string, attachmentId int64, source attachmentUploadSource) (*storedAttachmentObject, AttachmentObjectLocator, error) {
 	object, err := planRemoteUploadObject(ctx, tenantId, attachmentId, source, "oss")
 	if err != nil {
 		return nil, AttachmentObjectLocator{}, err
 	}
-	endpointValue, err := uploadConfigString(ctx, "oss", "endpoint", "")
-	if err != nil {
-		return nil, AttachmentObjectLocator{}, err
-	}
-	bucketValue, err := uploadConfigString(ctx, "oss", "bucket", "")
-	if err != nil {
-		return nil, AttachmentObjectLocator{}, err
-	}
-	endpoint := strings.TrimRight(endpointValue, "/")
-	bucket := strings.TrimSpace(bucketValue)
-	accessKey := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload.oss.accessKey", "").String())
-	secretKey := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload.oss.secretKey", "").String())
-	if endpoint == "" || bucket == "" || accessKey == "" || secretKey == "" {
+	endpoint, bucket := s.config.Endpoint, s.config.Bucket
+	if endpoint == "" || bucket == "" {
 		return nil, AttachmentObjectLocator{}, gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "OSS 配置不完整")
 	}
-	publicBaseURL, err := uploadConfigString(ctx, "oss", "publicBaseUrl", "")
-	if err != nil {
+	if _, err := credentialsForStorage(ctx, s.config); err != nil {
 		return nil, AttachmentObjectLocator{}, err
 	}
-	object.Url = ObjectStoragePublicURL(publicBaseURL, object.Path)
+	object.Url = ObjectStoragePublicURL(s.config.PublicBaseUrl, object.Path)
 	if object.Url == object.Path {
 		object.Url = fmt.Sprintf("%s/%s/%s", endpoint, bucket, EscapeObjectKey(object.Path))
 	}
@@ -1196,19 +1159,22 @@ func (ossAttachmentStorage) Plan(ctx context.Context, tenantId string, attachmen
 		Path:          object.Path,
 		Endpoint:      endpoint,
 		Bucket:        bucket,
-		CredentialRef: "server-config:upload.oss",
+		CredentialRef: storageCredentialRef(s.config.Id),
 	}
 	return object, locator, nil
 }
 
-func (ossAttachmentStorage) Save(ctx context.Context, object *storedAttachmentObject, locator AttachmentObjectLocator, source attachmentUploadSource) error {
+func (s ossAttachmentStorage) Save(ctx context.Context, object *storedAttachmentObject, locator AttachmentObjectLocator, source attachmentUploadSource) error {
+	creds, err := credentialsForStorage(ctx, s.config)
+	if err != nil {
+		return err
+	}
+	accessKey, secretKey := creds.AccessKey, creds.SecretKey
 	staged, _, cleanup, err := stageAttachmentUpload(source)
 	if err != nil {
 		return err
 	}
 	defer cleanup()
-	accessKey := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload.oss.accessKey", "").String())
-	secretKey := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload.oss.secretKey", "").String())
 	targetURL := fmt.Sprintf("%s/%s/%s", locator.Endpoint, locator.Bucket, EscapeObjectKey(locator.Path))
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPut, targetURL, staged)
 	if err != nil {
@@ -1624,48 +1590,6 @@ func executeS3Delete(ctx context.Context, endpoint, bucket, region, key string, 
 	}
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
 	return fmt.Errorf("对象存储删除失败: %s %s", resp.Status, string(raw))
-}
-
-func resolveS3Credentials(ctx context.Context, driver string) (s3Credentials, error) {
-	accessKey, err := uploadConfigString(ctx, driver, "accessKey", "")
-	if err != nil {
-		return s3Credentials{}, err
-	}
-	secretKey, err := uploadConfigString(ctx, driver, "secretKey", "")
-	if err != nil {
-		return s3Credentials{}, err
-	}
-	sessionToken, err := uploadConfigString(ctx, driver, "sessionToken", "")
-	if err != nil {
-		return s3Credentials{}, err
-	}
-	creds := s3Credentials{
-		AccessKey:    strings.TrimSpace(accessKey),
-		SecretKey:    strings.TrimSpace(secretKey),
-		SessionToken: strings.TrimSpace(sessionToken),
-	}
-	return resolveS3CredentialsFallback(ctx, creds)
-}
-
-func resolveS3CredentialsTx(ctx context.Context, tx gdb.TX, tenantId, driver string) (s3Credentials, error) {
-	accessKey, err := uploadConfigStringTx(ctx, tx, tenantId, driver, "accessKey", "")
-	if err != nil {
-		return s3Credentials{}, err
-	}
-	secretKey, err := uploadConfigStringTx(ctx, tx, tenantId, driver, "secretKey", "")
-	if err != nil {
-		return s3Credentials{}, err
-	}
-	sessionToken, err := uploadConfigStringTx(ctx, tx, tenantId, driver, "sessionToken", "")
-	if err != nil {
-		return s3Credentials{}, err
-	}
-	creds := s3Credentials{
-		AccessKey:    strings.TrimSpace(accessKey),
-		SecretKey:    strings.TrimSpace(secretKey),
-		SessionToken: strings.TrimSpace(sessionToken),
-	}
-	return resolveS3CredentialsFallback(ctx, creds)
 }
 
 func resolveS3CredentialsFallback(ctx context.Context, creds s3Credentials) (s3Credentials, error) {

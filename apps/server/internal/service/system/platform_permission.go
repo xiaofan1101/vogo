@@ -19,11 +19,11 @@ import (
 // protectedPlatformAuthCodePrefixes 只属于平台租户：菜单结构和平台级系统任务不能下发给租户。
 var protectedPlatformAuthCodePrefixes = []string{
 	"tenant:", "dev:", "platform:member-oauth-app:",
-	"system:menu:", "system:cron:",
+	"system:menu:", "system:cron:", "system:storage-config:",
 }
 
 // protectedPlatformMenuPaths 是平台专属页面；页面行本身没有权限码，按路由识别。
-var protectedPlatformMenuPaths = []string{"/tenant", "/dev", "/system/menu", "/system/cron"}
+var protectedPlatformMenuPaths = []string{"/tenant", "/dev", "/system/menu", "/system/cron", "/system/storage-config"}
 
 func isProtectedPlatformAuthCode(tenantId, authCode string) bool {
 	if tenantId == "default" || authCode == "" {

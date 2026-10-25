@@ -188,7 +188,7 @@ func TestAttachmentRemoteSignUsesUploadTimeLocatorAfterConfigurationChanges(t *t
 		Endpoint:      "https://old-objects.example",
 		Bucket:        "old-bucket",
 		Region:        "ap-southeast-1",
-		CredentialRef: "server-config:upload.s3",
+		CredentialRef: storageCredentialRef(1),
 	}
 	currentLocator := uploadTimeLocator
 	currentLocator.Endpoint = "https://new-objects.example"
@@ -197,8 +197,6 @@ func TestAttachmentRemoteSignUsesUploadTimeLocatorAfterConfigurationChanges(t *t
 	signedURL, err := buildAttachmentPresignedURLFromLocator(
 		uploadTimeLocator,
 		s3Credentials{AccessKey: "AK", SecretKey: "SK"},
-		"",
-		"",
 		nil,
 		300,
 		now,

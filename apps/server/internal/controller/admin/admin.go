@@ -54,6 +54,7 @@ var (
 	Commerce       = commerceController.Commerce
 	ConfigCenter   = configCenterController.ConfigCenter
 	Config         = systemController.Config
+	StorageConfig  = systemController.StorageConfig
 	Cron           = monitorController.Cron
 	Dashboard      = dashboardController.Dashboard
 	Dept           = systemController.Dept

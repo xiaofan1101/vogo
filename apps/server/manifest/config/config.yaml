@@ -165,34 +165,6 @@ sms:
     token: ""
     timeoutSeconds: 10
 
-upload:
-  driver: "local"
-  maxSizeMb: 100
-  allowedExt: ".jpg,.jpeg,.png,.gif,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip"
-  localPath: "./resource/upload"
-  s3:
-    endpoint: ""
-    bucket: ""
-    region: "us-east-1"
-    accessKey: ""
-    secretKey: ""
-    sessionToken: ""
-    publicBaseUrl: ""
-  minio:
-    endpoint: ""
-    bucket: ""
-    region: "us-east-1"
-    accessKey: ""
-    secretKey: ""
-    sessionToken: ""
-    publicBaseUrl: ""
-  oss:
-    endpoint: ""
-    bucket: ""
-    accessKey: ""
-    secretKey: ""
-    publicBaseUrl: ""
-
 jwt:
   accessSecret: "vogo-access-secret-key-change-in-production"
   refreshSecret: "vogo-refresh-secret-key-change-in-production"

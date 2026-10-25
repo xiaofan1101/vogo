@@ -310,5 +310,10 @@
   "PlatformMemberOAuthApps": "Login Apps",
   "ConfigCenterInstances": "Client Instances",
   "DeptMembers": "View department members",
-  "DeptMemberEdit": "Manage personnel departments"
+  "DeptMemberEdit": "Manage personnel departments",
+  "StorageConfigManagement": "Storage",
+  "StorageConfigList": "View Storage",
+  "StorageConfigEdit": "Manage Storage",
+  "StorageConfigDelete": "Delete Storage",
+  "StorageConfigTest": "Test Storage"
 }

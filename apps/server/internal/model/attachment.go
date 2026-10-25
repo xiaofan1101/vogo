@@ -64,3 +64,38 @@ type AttachmentUsageOutput struct {
 	MaxSizeMb  int64
 	AllowedExt []string
 }
+
+// StorageConfigItem 是平台存储配置；不返回 SecretKey，HasSecret 表示是否已保存。
+type StorageConfigItem struct {
+	Id            int64
+	Name          string
+	Driver        string
+	LocalPath     string
+	Endpoint      string
+	Bucket        string
+	Region        string
+	PublicBaseUrl string
+	AccessKey     string
+	HasSecret     bool
+	IsDefault     bool
+	Status        int
+	InUse         bool
+	Remark        string
+	UpdatedAt     string
+}
+
+// StorageConfigEditInput 新建或修改存储配置；SecretKey 留空时保留已保存的密钥。
+type StorageConfigEditInput struct {
+	Id            int64
+	Name          string
+	Driver        string
+	LocalPath     string
+	Endpoint      string
+	Bucket        string
+	Region        string
+	PublicBaseUrl string
+	AccessKey     string
+	SecretKey     string
+	Status        int
+	Remark        string
+}

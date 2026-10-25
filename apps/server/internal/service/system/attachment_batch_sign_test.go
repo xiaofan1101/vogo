@@ -11,18 +11,15 @@ import (
 	"vogo/internal/testutil/sourcecheck"
 )
 
-func TestBatchAttachmentSigningResolvesCredentialsOncePerDriver(t *testing.T) {
+func TestBatchAttachmentSigningResolvesCredentialsOncePerStorageConfig(t *testing.T) {
 	targets := []attachmentSignTarget{
 		{ID: 1, Driver: "s3", Expires: 300, Locator: testRemoteAttachmentLocator("s3", "one.png")},
 		{ID: 2, Driver: "s3", Expires: 300, Locator: testRemoteAttachmentLocator("s3", "two.png")},
 		{ID: 3, Driver: "minio", Expires: 300, Locator: testRemoteAttachmentLocator("minio", "three.png")},
 	}
 	credentialCalls := map[string]int{}
-	urls, err := signAttachmentSignTargets(context.Background(), "tenant-a", targets, func(_ context.Context, tenantID, driver string) (s3Credentials, error) {
-		if tenantID != "tenant-a" {
-			t.Fatalf("credential tenant = %q", tenantID)
-		}
-		credentialCalls[driver]++
+	urls, err := signAttachmentSignTargets(context.Background(), "tenant-a", targets, func(_ context.Context, locator AttachmentObjectLocator) (s3Credentials, error) {
+		credentialCalls[locator.CredentialRef]++
 		return s3Credentials{AccessKey: "AK", SecretKey: "SK"}, nil
 	})
 	if err != nil {
@@ -31,8 +28,8 @@ func TestBatchAttachmentSigningResolvesCredentialsOncePerDriver(t *testing.T) {
 	if len(urls) != len(targets) {
 		t.Fatalf("signed URL count = %d, want %d", len(urls), len(targets))
 	}
-	if credentialCalls["s3"] != 1 || credentialCalls["minio"] != 1 {
-		t.Fatalf("credential calls = %#v, want one call per driver", credentialCalls)
+	if credentialCalls[storageCredentialRef(11)] != 1 || credentialCalls[storageCredentialRef(12)] != 1 {
+		t.Fatalf("credential calls = %#v, want one call per storage config", credentialCalls)
 	}
 }
 
@@ -79,17 +76,16 @@ func TestAttachmentUploadAndSigningPropagateRuntimeConfigErrors(t *testing.T) {
 		method   string
 		expected []string
 	}{
-		{method: "attachmentDriver", expected: []string{"RuntimeStringStrict", "return nil, err"}},
-		{method: "Plan", expected: []string{"attachmentRuntimeInt64Strict", "uploadAllowedExtensionsStrict", "RuntimeStringStrict"}},
+		{method: "storeAttachmentSource", expected: []string{"defaultStorageConfig(ctx)", "attachmentDriverFor(storage)", "return 0, err"}},
+		{method: "Plan", expected: []string{"attachmentRuntimeInt64Strict", "uploadAllowedExtensionsStrict"}},
 		{method: "planRemoteUploadObject", expected: []string{"attachmentRuntimeInt64Strict", "uploadAllowedExtensionsStrict"}},
-		{method: "uploadConfigString", expected: []string{"RuntimeStringStrict"}},
 		{method: "loadAttachmentSignTargetsTx", expected: []string{"attachmentConfigInt64Tx"}},
 	}
 	for _, check := range checks {
 		var body string
 		if check.method == "Plan" {
 			body = source
-		} else if check.method == "attachmentDriver" || check.method == "planRemoteUploadObject" || check.method == "uploadConfigString" {
+		} else if check.method == "planRemoteUploadObject" {
 			body = sourcecheck.FunctionBody(t, source, check.method)
 		} else {
 			body = sourcecheck.MethodBody(t, source, check.method)
@@ -110,9 +106,12 @@ func testRemoteAttachmentLocator(driver, name string) AttachmentObjectLocator {
 		Endpoint:      "https://objects.example",
 		Bucket:        "avatars",
 		Region:        "ap-southeast-1",
-		CredentialRef: "server-config:upload." + driver,
+		CredentialRef: testStorageRefs[driver],
 	}
 }
+
+// 测试中 s3 与 minio 分别属于两套存储配置。
+var testStorageRefs = map[string]string{"s3": storageCredentialRef(11), "minio": storageCredentialRef(12)}
 
 func assertFunctionCallOutsideLiteral(t *testing.T, source, method, callName string) {
 	t.Helper()

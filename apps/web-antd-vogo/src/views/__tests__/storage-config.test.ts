@@ -1,0 +1,137 @@
+import { createApp, h, nextTick } from 'vue';
+
+import Antd, { Modal } from 'ant-design-vue';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import StorageConfigPage from '../system/storage-config/index.vue';
+
+const api = vi.hoisted(() => ({
+  default: vi.fn(),
+  delete: vi.fn(),
+  edit: vi.fn(),
+  list: vi.fn(),
+  test: vi.fn(),
+}));
+vi.mock('#/locales', () => ({ $t: (key: string) => key }));
+vi.mock('#/api/system/storage-config', () => ({
+  deleteStorageConfigApi: api.delete,
+  editStorageConfigApi: api.edit,
+  getStorageConfigListApi: api.list,
+  setDefaultStorageConfigApi: api.default,
+  testStorageConfigApi: api.test,
+}));
+
+const local = {
+  accessKey: '',
+  bucket: '',
+  driver: 'local',
+  endpoint: '',
+  hasSecret: false,
+  id: '1',
+  inUse: true,
+  isDefault: true,
+  localPath: './resource/upload',
+  name: '本地存储',
+  publicBaseUrl: '',
+  region: '',
+  remark: '',
+  status: 1,
+  updatedAt: '',
+};
+const s3 = {
+  ...local,
+  bucket: 'files',
+  driver: 's3',
+  endpoint: 'https://s3.example.com',
+  hasSecret: true,
+  id: '2',
+  inUse: false,
+  isDefault: false,
+  localPath: '',
+  name: 'S3',
+  region: 'us-east-1',
+};
+
+const cleanup: (() => void)[] = [];
+
+async function flush() {
+  for (let n = 0; n < 6; n++) {
+    await nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}
+
+async function mountPage() {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const app = createApp({ render: () => h(StorageConfigPage) });
+  app.use(Antd);
+  app.directive('access', {});
+  app.mount(host);
+  cleanup.push(() => {
+    app.unmount();
+    host.remove();
+  });
+  await flush();
+}
+
+function rowButtons(rowIndex: number) {
+  const row = document.querySelectorAll('.ant-table-tbody tr.ant-table-row')[rowIndex]!;
+  return [...row.querySelectorAll<HTMLButtonElement>('button')].map((button) => ({
+    button,
+    text: button.textContent?.trim(),
+  }));
+}
+
+afterEach(() => {
+  cleanup.splice(0).forEach((dispose) => dispose());
+  document.body.innerHTML = '';
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+});
+
+describe('storage config', () => {
+  it('protects the default and used configs from deletion', async () => {
+    api.list.mockResolvedValue({ items: [local, s3] });
+    await mountPage();
+    expect(document.body.textContent).toContain('system.texts.defaultStorage');
+    expect(rowButtons(0).map((item) => item.text)).not.toContain('system.texts.delete');
+    expect(rowButtons(1).map((item) => item.text)).toContain('system.texts.delete');
+  });
+
+  it('tests connectivity and sets the default', async () => {
+    api.list.mockResolvedValue({ items: [local, s3] });
+    api.test.mockResolvedValue({});
+    api.default.mockResolvedValue({});
+    vi.spyOn(Modal, 'confirm').mockImplementation((config) => {
+      config.onOk?.();
+      return { destroy: vi.fn(), update: vi.fn() };
+    });
+    await mountPage();
+    rowButtons(1)
+      .find((item) => item.text === 'system.texts.testConnectivity')!
+      .button.click();
+    await flush();
+    expect(api.test).toHaveBeenCalledWith('2');
+    rowButtons(1)
+      .find((item) => item.text === 'system.texts.setAsDefault')!
+      .button.click();
+    await flush();
+    expect(api.default).toHaveBeenCalledWith('2');
+  });
+
+  it('keeps the saved secret when editing without a new one', async () => {
+    api.list.mockResolvedValue({ items: [local, s3] });
+    api.edit.mockResolvedValue({ id: '2' });
+    await mountPage();
+    rowButtons(1)
+      .find((item) => item.text === 'system.texts.edit')!
+      .button.click();
+    await flush();
+    [...document.querySelectorAll<HTMLButtonElement>('.ant-modal-footer button')].at(-1)!.click();
+    await flush();
+    expect(api.edit).toHaveBeenCalledWith(
+      expect.objectContaining({ bucket: 'files', driver: 's3', id: '2', secretKey: '' }),
+    );
+  });
+});

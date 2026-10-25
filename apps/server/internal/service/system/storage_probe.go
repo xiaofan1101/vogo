@@ -1,0 +1,71 @@
+package system
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"io"
+	"os"
+	"path"
+	"path/filepath"
+	"time"
+
+	"vogo/internal/consts"
+	"vogo/internal/inputerror"
+)
+
+// storageProbeDir 是连通性测试写入探测文件的目录，测试结束即删除探测文件。
+const storageProbeDir = ".vogo-probe"
+
+// probeStorage 写入并删除一个探测文件，确认存储目录或对象存储可写、可删。
+func probeStorage(ctx context.Context, config storageConfig) error {
+	content := []byte("vogo storage probe")
+	key := fmt.Sprintf("%s/%d-%d.txt", storageProbeDir, config.Id, time.Now().UnixNano())
+	source := attachmentUploadSource{
+		name: path.Base(key), size: int64(len(content)), mimeType: "text/plain", generatedByServer: true,
+		open: func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(content)), nil },
+	}
+	if config.Driver == "local" {
+		return probeLocalStorage(config, key, source)
+	}
+	driver, err := attachmentDriverFor(config)
+	if err != nil {
+		return err
+	}
+	locator := AttachmentObjectLocator{
+		Version: attachmentLocatorVersion, Driver: config.Driver, Path: key, Endpoint: config.Endpoint,
+		Bucket: config.Bucket, Region: config.Region, CredentialRef: storageCredentialRef(config.Id),
+	}
+	object := &storedAttachmentObject{Name: source.name, Size: source.size, MimeType: source.mimeType, Driver: config.Driver, Path: key}
+	if err := driver.Save(ctx, object, locator, source); err != nil {
+		return inputerror.Invalid("写入探测文件失败：" + err.Error())
+	}
+	if err := deleteAttachmentObjectByLocatorOutsideTransaction(ctx, consts.DefaultTenantId, locator); err != nil {
+		return inputerror.Invalid("删除探测文件失败：" + err.Error())
+	}
+	return nil
+}
+
+func probeLocalStorage(config storageConfig, key string, source attachmentUploadSource) error {
+	root, err := canonicalAttachmentPath(config.LocalPath)
+	if err != nil {
+		return err
+	}
+	if filepath.Dir(root) == root {
+		return inputerror.Invalid("本地附件存储目录不能是文件系统根目录")
+	}
+	dir := filepath.Join(root, storageProbeDir)
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return inputerror.Invalid("存储目录不可用：" + err.Error())
+	}
+	file := filepath.Join(root, filepath.FromSlash(key))
+	if err := saveAttachmentSource(source, file); err != nil {
+		return inputerror.Invalid("写入探测文件失败：" + err.Error())
+	}
+	if err := os.Remove(file); err != nil {
+		return inputerror.Invalid("删除探测文件失败：" + err.Error())
+	}
+	// 探测目录为空时一并删除；目录里还有其他探测文件时保留。
+	_ = os.Remove(dir)
+	return nil
+}

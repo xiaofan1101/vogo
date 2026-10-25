@@ -1,0 +1,56 @@
+package system
+
+import (
+	"context"
+
+	v1 "vogo/api/admin/system"
+	"vogo/internal/model"
+	systemservice "vogo/internal/service/system"
+)
+
+var StorageConfig = cStorageConfig{}
+
+type cStorageConfig struct{}
+
+// List 获取存储配置列表
+func (c *cStorageConfig) List(ctx context.Context, req *v1.StorageConfigListReq) (res *v1.StorageConfigListRes, err error) {
+	items, err := systemservice.StorageConfig().List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]v1.StorageConfigItem, 0, len(items))
+	for _, item := range items {
+		result = append(result, v1.StorageConfigItem{
+			Id: item.Id, Name: item.Name, Driver: item.Driver, LocalPath: item.LocalPath, Endpoint: item.Endpoint,
+			Bucket: item.Bucket, Region: item.Region, PublicBaseUrl: item.PublicBaseUrl, AccessKey: item.AccessKey,
+			HasSecret: item.HasSecret, IsDefault: item.IsDefault, Status: item.Status, InUse: item.InUse,
+			Remark: item.Remark, UpdatedAt: item.UpdatedAt,
+		})
+	}
+	return &v1.StorageConfigListRes{Items: result}, nil
+}
+
+// Edit 新建或修改存储配置
+func (c *cStorageConfig) Edit(ctx context.Context, req *v1.StorageConfigEditReq) (res *v1.StorageConfigEditRes, err error) {
+	id, err := systemservice.StorageConfig().Edit(ctx, model.StorageConfigEditInput{
+		Id: req.Id, Name: req.Name, Driver: req.Driver, LocalPath: req.LocalPath, Endpoint: req.Endpoint,
+		Bucket: req.Bucket, Region: req.Region, PublicBaseUrl: req.PublicBaseUrl, AccessKey: req.AccessKey,
+		SecretKey: req.SecretKey, Status: req.Status, Remark: req.Remark,
+	})
+	return &v1.StorageConfigEditRes{Id: id}, err
+}
+
+// SetDefault 设为默认存储配置
+func (c *cStorageConfig) SetDefault(ctx context.Context, req *v1.StorageConfigDefaultReq) (res *v1.StorageConfigDefaultRes, err error) {
+	return &v1.StorageConfigDefaultRes{}, systemservice.StorageConfig().SetDefault(ctx, req.Id)
+}
+
+// Delete 删除存储配置
+func (c *cStorageConfig) Delete(ctx context.Context, req *v1.StorageConfigDeleteReq) (res *v1.StorageConfigDeleteRes, err error) {
+	return &v1.StorageConfigDeleteRes{}, systemservice.StorageConfig().Delete(ctx, req.Id)
+}
+
+// Test 测试存储连通性
+func (c *cStorageConfig) Test(ctx context.Context, req *v1.StorageConfigTestReq) (res *v1.StorageConfigTestRes, err error) {
+	return &v1.StorageConfigTestRes{}, systemservice.StorageConfig().Test(ctx, req.Id)
+}

@@ -31,7 +31,8 @@ func TestConfigDefinitionsAreConsistent(t *testing.T) {
 			t.Fatalf("%s default %q is invalid: %v", def.Key, def.Default, err)
 		}
 	}
-	for _, removed := range []string{"monitor.telemetryEnabled", SiteTemplateKey, SiteBrandColorKey} {
+	// 存储位置与凭据由平台存储配置维护；官网模板与品牌色由官网设置维护。
+	for _, removed := range []string{"monitor.telemetryEnabled", SiteTemplateKey, SiteBrandColorKey, "upload.driver", "upload.localPath", "upload.s3.endpoint", "upload.oss.bucket"} {
 		if _, ok := DefinitionFor(removed); ok {
 			t.Fatalf("%s must not be maintained on the system config page", removed)
 		}
@@ -50,14 +51,10 @@ func TestConfigDefinitionValidation(t *testing.T) {
 		{"security.password.minLength", "7", false},
 		{"auth.singleSessionOnly", "yes", false},
 		{"auth.singleSessionOnly", "true", true},
-		{"upload.driver", "ftp", false},
-		{"upload.driver", "s3", true},
 		{"system.timezone", "Mars/Base", false},
 		{"system.timezone", "Asia/Shanghai", true},
 		{"site.name", " ", false},
 		{"tenant.defaultHomePath", "analytics", false},
-		{"upload.s3.publicBaseUrl", "javascript:alert(1)", false},
-		{"upload.s3.publicBaseUrl", "", true},
 		{"member.checkinPoints", "5", true},
 		{"export.retentionDays", "0", false},
 	} {

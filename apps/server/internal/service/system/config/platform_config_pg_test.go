@@ -26,21 +26,21 @@ func tenantConfigContext(t *testing.T) (context.Context, string) {
 	return bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()}), tenantID
 }
 
-func TestTenantReadsPlatformStorageConfigPostgres(t *testing.T) {
+func TestTenantReadsPlatformConfigPostgres(t *testing.T) {
 	ctx, tenantID := tenantConfigContext(t)
 
-	value, err := Config().RuntimeStringStrict(ctx, "upload.localPath", "tenant-fallback")
-	if err != nil || value != "./resource/upload" {
-		t.Fatalf("tenant must read the platform storage directory, got %q err=%v", value, err)
+	value, err := Config().RuntimeStringStrict(ctx, "system.timezone", "tenant-fallback")
+	if err != nil || value != "Asia/Shanghai" {
+		t.Fatalf("tenant must read the platform timezone, got %q err=%v", value, err)
 	}
 
 	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		value, ok, err := Config().RuntimeValueForTenantTx(ctx, tx, tenantID, "upload.localPath")
+		value, ok, err := Config().RuntimeValueForTenantTx(ctx, tx, tenantID, "system.timezone")
 		if err != nil {
 			return err
 		}
-		if !ok || value != "./resource/upload" {
-			t.Fatalf("tenant transaction must read the platform storage directory, got %q ok=%v", value, ok)
+		if !ok || value != "Asia/Shanghai" {
+			t.Fatalf("tenant transaction must read the platform timezone, got %q ok=%v", value, ok)
 		}
 		scope, err := tx.GetValue("SELECT current_setting('app.tenant_id', true)")
 		if err != nil {
@@ -59,11 +59,11 @@ func TestTenantReadsPlatformStorageConfigPostgres(t *testing.T) {
 func TestTenantCannotWritePlatformConfigPostgres(t *testing.T) {
 	ctx, tenantID := tenantConfigContext(t)
 
-	err := Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{"upload.localPath": "/etc"}})
+	err := Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{"system.timezone": "UTC"}})
 	if err == nil || !strings.Contains(err.Error(), "平台级配置") {
-		t.Fatalf("tenant must not change the platform storage directory, got %v", err)
+		t.Fatalf("tenant must not change the platform timezone, got %v", err)
 	}
-	count, err := g.DB().GetCount(context.Background(), "SELECT COUNT(*) FROM shared.sys_config WHERE tenant_id=$1 AND key='upload.localPath'", tenantID)
+	count, err := g.DB().GetCount(context.Background(), "SELECT COUNT(*) FROM shared.sys_config WHERE tenant_id=$1 AND key='system.timezone'", tenantID)
 	if err != nil {
 		t.Fatal(err)
 	}

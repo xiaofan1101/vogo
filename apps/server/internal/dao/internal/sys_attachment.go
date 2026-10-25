@@ -21,42 +21,44 @@ type SysAttachmentDao struct {
 
 // SysAttachmentColumns defines and stores column names for the table sys_attachment.
 type SysAttachmentColumns struct {
-	Id        string //
-	TenantId  string //
-	Name      string //
-	Url       string //
-	Size      string //
-	Ext       string //
-	MimeType  string //
-	Driver    string //
-	Path      string //
-	Status    string //
-	CreatedBy string //
-	CreatedAt string //
-	UpdatedBy string //
-	DeletedBy string //
-	UpdatedAt string //
-	DeletedAt string //
+	Id              string //
+	TenantId        string //
+	Name            string //
+	Url             string //
+	Size            string //
+	Ext             string //
+	MimeType        string //
+	Driver          string //
+	StorageConfigId string // 上传时使用的平台存储配置 public.sys_storage_config.id
+	Path            string //
+	Status          string //
+	CreatedBy       string //
+	CreatedAt       string //
+	UpdatedBy       string //
+	DeletedBy       string //
+	UpdatedAt       string //
+	DeletedAt       string //
 }
 
 // sysAttachmentColumns holds the columns for the table sys_attachment.
 var sysAttachmentColumns = SysAttachmentColumns{
-	Id:        "id",
-	TenantId:  "tenant_id",
-	Name:      "name",
-	Url:       "url",
-	Size:      "size",
-	Ext:       "ext",
-	MimeType:  "mime_type",
-	Driver:    "driver",
-	Path:      "path",
-	Status:    "status",
-	CreatedBy: "created_by",
-	CreatedAt: "created_at",
-	UpdatedBy: "updated_by",
-	DeletedBy: "deleted_by",
-	UpdatedAt: "updated_at",
-	DeletedAt: "deleted_at",
+	Id:              "id",
+	TenantId:        "tenant_id",
+	Name:            "name",
+	Url:             "url",
+	Size:            "size",
+	Ext:             "ext",
+	MimeType:        "mime_type",
+	Driver:          "driver",
+	StorageConfigId: "storage_config_id",
+	Path:            "path",
+	Status:          "status",
+	CreatedBy:       "created_by",
+	CreatedAt:       "created_at",
+	UpdatedBy:       "updated_by",
+	DeletedBy:       "deleted_by",
+	UpdatedAt:       "updated_at",
+	DeletedAt:       "deleted_at",
 }
 
 // NewSysAttachmentDao creates and returns a new DAO object for table data access.

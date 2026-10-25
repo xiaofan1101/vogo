@@ -47,9 +47,8 @@ func isMaintenanceExemptRoute(method, path string) bool {
 		"GET /admin/menu/all",
 		"GET /admin/auth/codes",
 		"POST /admin/auth/logout",
-		"GET /admin/config/list",
-		"GET /admin/config/key",
-		"POST /admin/config/edit":
+		"GET /admin/config/settings",
+		"POST /admin/config/settings":
 		return true
 	default:
 		return false

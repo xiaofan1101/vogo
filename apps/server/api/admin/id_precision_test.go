@@ -52,7 +52,6 @@ func TestAdminApiResponseIDsDoNotSerializeAsJSONNumbers(t *testing.T) {
 		{system.PostItem{}, []string{"Id"}},
 		{system.DictTypeItem{}, []string{"Id"}},
 		{system.DictDataItem{}, []string{"Id"}},
-		{system.ConfigItem{}, []string{"Id"}},
 		{common.AttachmentItem{}, []string{"Id", "CreatedBy"}},
 		{common.AttachmentUploadRes{}, []string{"Id"}},
 		{monitor.CronItem{}, []string{"Id"}},

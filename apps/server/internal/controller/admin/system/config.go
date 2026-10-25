@@ -4,6 +4,7 @@ import (
 	"context"
 
 	v1 "vogo/api/admin/system"
+	"vogo/internal/model"
 	systemconfig "vogo/internal/service/system/config"
 )
 
@@ -11,32 +12,25 @@ var Config = cConfig{}
 
 type cConfig struct{}
 
-// List 获取系统配置列表
-func (c *cConfig) List(ctx context.Context, req *v1.ConfigListReq) (res *v1.ConfigListRes, err error) {
-	output, err := systemconfig.Config().List(ctx, mapConfigListInput(req))
+// Settings 获取系统配置
+func (c *cConfig) Settings(ctx context.Context, req *v1.ConfigSettingsReq) (res *v1.ConfigSettingsRes, err error) {
+	settings, err := systemconfig.Config().Settings(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return mapConfigListOutput(output), nil
-}
-
-// Edit 创建或更新系统配置
-func (c *cConfig) Edit(ctx context.Context, req *v1.ConfigEditReq) (res *v1.ConfigEditRes, err error) {
-	err = systemconfig.Config().Edit(ctx, mapConfigEditInput(req))
-	return &v1.ConfigEditRes{}, err
-}
-
-// Delete 删除系统配置
-func (c *cConfig) Delete(ctx context.Context, req *v1.ConfigDeleteReq) (res *v1.ConfigDeleteRes, err error) {
-	err = systemconfig.Config().Delete(ctx, req.Ids)
-	return &v1.ConfigDeleteRes{}, err
-}
-
-// GetByKey 根据键获取配置值
-func (c *cConfig) GetByKey(ctx context.Context, req *v1.ConfigGetByKeyReq) (res *v1.ConfigGetByKeyRes, err error) {
-	value, err := systemconfig.Config().GetByKey(ctx, req.Key)
-	if err != nil {
-		return nil, err
+	items := make([]v1.ConfigSetting, 0, len(settings))
+	for _, item := range settings {
+		items = append(items, v1.ConfigSetting{
+			Key: item.Key, Group: item.Group, Name: item.Name, Remark: item.Remark, Kind: item.Kind,
+			Value: item.Value, DefaultValue: item.DefaultValue, Min: item.Min, Max: item.Max,
+			Options: item.Options, Inherit: item.Inherit, Source: item.Source,
+		})
 	}
-	return &v1.ConfigGetByKeyRes{Value: value}, nil
+	return &v1.ConfigSettingsRes{Items: items}, nil
+}
+
+// Save 保存系统配置
+func (c *cConfig) Save(ctx context.Context, req *v1.ConfigSaveReq) (res *v1.ConfigSaveRes, err error) {
+	err = systemconfig.Config().SaveSettings(ctx, model.ConfigSaveInput{Values: req.Values, Reset: req.Reset})
+	return &v1.ConfigSaveRes{}, err
 }

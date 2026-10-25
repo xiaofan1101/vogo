@@ -16,14 +16,15 @@ describe('config menu separation', () => {
     const systemRoute = readSource('../../router/routes/modules/system.ts');
     const systemConfigPage = readSource('../system/config/index.vue');
     const systemConfigApi = readSource('../../api/system/config.ts');
+    const systemConfigLabels = readSource('../system/config/config-labels.ts');
 
     expect(systemRoute).toContain("title: 'navigation.ConfigManagement'");
-    expect(systemConfigPage).toContain("'system.texts.basicConfiguration'");
-    expect(systemConfigPage).toContain("'system.texts.securityPolicy'");
-    expect(systemConfigPage).toContain("'system.texts.loginAuthorization'");
-    expect(systemConfigPage).toContain("'system.texts.uploadConfiguration'");
-    expect(systemConfigPage).toContain("'system.texts.objectStorage'");
-    expect(systemConfigPage).toContain("'system.texts.auditConfiguration'");
+    expect(systemConfigLabels).toContain("'system.texts.basicConfiguration'");
+    expect(systemConfigLabels).toContain("'system.texts.securityPolicy'");
+    expect(systemConfigLabels).toContain("'system.texts.loginAuthorization'");
+    expect(systemConfigLabels).toContain("'system.texts.uploadConfiguration'");
+    expect(systemConfigLabels).toContain("'system.texts.objectStorage'");
+    expect(systemConfigLabels).toContain("'system.texts.auditConfiguration'");
     expect(systemConfigPage).toContain('configGroups');
     expect(systemConfigPage).toContain(
       "'system.texts.systemConfigurationAffectsPlatformBehaviorConfirmEachSettingBeforeSaving'",
@@ -39,7 +40,7 @@ describe('config menu separation', () => {
     );
     expect(systemConfigPage).toContain('saveAllGroups');
     expect(systemConfigPage).not.toContain('xl:grid-cols-2');
-    expect(systemConfigApi).toContain("'/admin/config/list'");
+    expect(systemConfigApi).toContain("'/admin/config/settings'");
     expect(systemConfigApi).not.toContain('/admin/config/center');
     expect(systemConfigPage).not.toContain("'system.texts.addConfiguration'");
     expect(systemConfigPage).not.toContain("'system.texts.deleteConfiguration'");

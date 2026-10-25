@@ -1,0 +1,79 @@
+package config
+
+import (
+	"strings"
+	"testing"
+
+	"vogo/internal/model"
+)
+
+func settingByKey(t *testing.T, settings []model.ConfigSetting, key string) (model.ConfigSetting, bool) {
+	t.Helper()
+	for _, setting := range settings {
+		if setting.Key == key {
+			return setting, true
+		}
+	}
+	return model.ConfigSetting{}, false
+}
+
+func TestTenantSettingsInheritPlatformValuesPostgres(t *testing.T) {
+	ctx, tenantID := tenantConfigContext(t)
+
+	// 可继承的配置在租户未设置时读取平台值，不可继承的使用调用方兜底值。
+	if got := Config().RuntimeIntForTenant(ctx, tenantID, "security.login.maxFailedAttempts", 99); got != 5 {
+		t.Fatalf("tenant must inherit the platform lock threshold, got %d", got)
+	}
+	if got := Config().RuntimeStringForTenant(ctx, tenantID, "site.name", "fallback"); got != "fallback" {
+		t.Fatalf("site name must not be inherited from the platform, got %q", got)
+	}
+
+	settings, err := Config().Settings(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if setting, ok := settingByKey(t, settings, "security.login.maxFailedAttempts"); !ok || setting.Value != "5" || setting.Source != model.ConfigSourcePlatform {
+		t.Fatalf("inherited setting must show the platform value, got %+v", setting)
+	}
+	if setting, ok := settingByKey(t, settings, "site.name"); !ok || setting.Value != "Vogo SaaS 平台" || setting.Source != model.ConfigSourceDefault {
+		t.Fatalf("unset site name must show the default value, got %+v", setting)
+	}
+	if _, ok := settingByKey(t, settings, "system.timezone"); ok {
+		t.Fatal("tenants must not see platform-wide settings")
+	}
+
+	if err := Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{"security.login.maxFailedAttempts": "3"}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := Config().RuntimeIntForTenant(ctx, tenantID, "security.login.maxFailedAttempts", 99); got != 3 {
+		t.Fatalf("tenant value must override the platform value, got %d", got)
+	}
+	if settings, err = Config().Settings(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if setting, _ := settingByKey(t, settings, "security.login.maxFailedAttempts"); setting.Source != model.ConfigSourceCustom || setting.Name != "登录失败锁定次数" {
+		t.Fatalf("saved setting must be marked as customized with the server name, got %+v", setting)
+	}
+
+	// 一次保存里有无效值时整页都不写入。
+	err = Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{"security.login.lockMinutes": "10", "auth.accessTokenExpireMinutes": "0"}})
+	if err == nil || !strings.Contains(err.Error(), "访问令牌有效分钟数") {
+		t.Fatalf("invalid token lifetime must be rejected, got %v", err)
+	}
+	if got := Config().RuntimeIntForTenant(ctx, tenantID, "security.login.lockMinutes", 99); got != 30 {
+		t.Fatalf("a rejected save must not write any value, got %d", got)
+	}
+	if err := Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{"system.timezone": "UTC"}}); err == nil || !strings.Contains(err.Error(), "平台级配置") {
+		t.Fatalf("tenant must not change platform-wide settings, got %v", err)
+	}
+	if err := Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{"unknown.key": "1"}}); err == nil {
+		t.Fatal("undefined settings must be rejected")
+	}
+
+	if err := Config().SaveSettings(ctx, model.ConfigSaveInput{Reset: []string{"security.login.maxFailedAttempts"}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := Config().RuntimeIntForTenant(ctx, tenantID, "security.login.maxFailedAttempts", 99); got != 5 {
+		t.Fatalf("reset setting must inherit the platform value again, got %d", got)
+	}
+}

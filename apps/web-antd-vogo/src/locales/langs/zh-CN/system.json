@@ -379,6 +379,23 @@
     "removeRoleMemberArg0": "确定把「{arg0}」移出该角色吗？移出后该用户需重新登录才能获得新的权限。",
     "importExampleRealName": "张三",
     "importExampleDept": "总部/研发部",
-    "importExampleRemark": "示例行，导入前请删除"
+    "importExampleRemark": "示例行，导入前请删除",
+    "customized": "已自定义",
+    "inheritedFromPlatform": "继承平台",
+    "defaultValue": "默认值",
+    "restoreInheritance": "恢复继承",
+    "restoreDefault": "恢复默认",
+    "restoreInheritanceConfirm": "删除本租户的设置，改用平台的值？",
+    "restoreDefaultConfirm": "删除当前设置，改用默认值？",
+    "telemetryRetentionDays": "遥测保留天数",
+    "dailyCheckinPoints": "每日签到积分",
+    "exportRetentionDays": "导出文件保留天数",
+    "memberConfiguration": "会员配置",
+    "exportConfiguration": "导出配置",
+    "s3Endpoint": "S3 Endpoint",
+    "s3Bucket": "S3 Bucket",
+    "s3Region": "S3 Region",
+    "ossEndpoint": "OSS Endpoint",
+    "ossBucket": "OSS Bucket"
   }
 }

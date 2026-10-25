@@ -278,3 +278,15 @@ func TestForcePasswordChangeExemptRoutes(t *testing.T) {
 		t.Assert(isForcePasswordChangeExemptRoute(http.MethodGet, "/admin/user/list"), false)
 	})
 }
+
+// 维护模式下管理员仍要能打开系统配置并关闭维护模式。
+func TestMaintenanceModeKeepsSystemSettingsReachable(t *testing.T) {
+	for _, method := range []string{http.MethodGet, http.MethodPost} {
+		if !isMaintenanceExemptRoute(method, "/admin/config/settings") {
+			t.Fatalf("%s /admin/config/settings must stay reachable during maintenance", method)
+		}
+	}
+	if isMaintenanceExemptRoute(http.MethodPost, "/admin/user/edit") {
+		t.Fatal("ordinary writes must stay blocked during maintenance")
+	}
+}

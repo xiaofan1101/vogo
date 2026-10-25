@@ -172,10 +172,8 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/dict-data/delete": {codes: []string{"system:dict-data:delete"}},
 	"POST /admin/dict-data/status": {codes: []string{"system:dict-data:status"}},
 
-	"GET /admin/config/list":    {codes: []string{"system:config:list"}},
-	"GET /admin/config/key":     {codes: []string{"system:config:list"}},
-	"POST /admin/config/edit":   {createCode: "system:config:add", updateCode: "system:config:edit"},
-	"POST /admin/config/delete": {codes: []string{"system:config:delete"}},
+	"GET /admin/config/settings":  {codes: []string{"system:config:list"}},
+	"POST /admin/config/settings": {codes: []string{"system:config:edit"}},
 
 	"GET /admin/config-center/apps":                    {codes: []string{"config-center:app:list"}},
 	"POST /admin/config-center/apps/save":              {codes: []string{"config-center:app:manage"}},

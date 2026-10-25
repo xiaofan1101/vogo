@@ -379,6 +379,23 @@
     "removeRoleMemberArg0": "Remove \"{arg0}\" from this role? The user must sign in again to get the new permissions.",
     "importExampleRealName": "Alex Zhang",
     "importExampleDept": "Head Office/R&D",
-    "importExampleRemark": "Example row, delete it before importing"
+    "importExampleRemark": "Example row, delete it before importing",
+    "customized": "Customized",
+    "inheritedFromPlatform": "Inherited from platform",
+    "defaultValue": "Default",
+    "restoreInheritance": "Inherit again",
+    "restoreDefault": "Restore default",
+    "restoreInheritanceConfirm": "Remove this tenant's value and use the platform value?",
+    "restoreDefaultConfirm": "Remove the current value and use the default?",
+    "telemetryRetentionDays": "Telemetry retention (days)",
+    "dailyCheckinPoints": "Daily check-in points",
+    "exportRetentionDays": "Export file retention (days)",
+    "memberConfiguration": "Members",
+    "exportConfiguration": "Exports",
+    "s3Endpoint": "S3 endpoint",
+    "s3Bucket": "S3 bucket",
+    "s3Region": "S3 region",
+    "ossEndpoint": "OSS endpoint",
+    "ossBucket": "OSS bucket"
   }
 }

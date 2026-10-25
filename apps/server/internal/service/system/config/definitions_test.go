@@ -1,0 +1,111 @@
+package config
+
+import (
+	"os"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func TestConfigDefinitionsAreConsistent(t *testing.T) {
+	seen := map[string]bool{}
+	for _, def := range Definitions() {
+		if seen[def.Key] {
+			t.Fatalf("duplicate definition %s", def.Key)
+		}
+		seen[def.Key] = true
+		if !slices.Contains(ConfigGroups, def.Group) {
+			t.Fatalf("%s uses unknown group %s", def.Key, def.Group)
+		}
+		if def.Name == "" {
+			t.Fatalf("%s must have a server-defined name", def.Key)
+		}
+		if def.Platform != IsPlatformConfigKey(def.Key) {
+			t.Fatalf("%s platform flag disagrees with IsPlatformConfigKey", def.Key)
+		}
+		if def.Platform && def.Inherit {
+			t.Fatalf("%s is platform-wide and cannot be inherited per tenant", def.Key)
+		}
+		if err := def.Validate(def.Default); err != nil {
+			t.Fatalf("%s default %q is invalid: %v", def.Key, def.Default, err)
+		}
+	}
+	for _, removed := range []string{"monitor.telemetryEnabled", SiteTemplateKey, SiteBrandColorKey} {
+		if _, ok := DefinitionFor(removed); ok {
+			t.Fatalf("%s must not be maintained on the system config page", removed)
+		}
+	}
+}
+
+func TestConfigDefinitionValidation(t *testing.T) {
+	for _, tc := range []struct {
+		key, value string
+		ok         bool
+	}{
+		{"auth.accessTokenExpireMinutes", "0", false},
+		{"auth.accessTokenExpireMinutes", "abc", false},
+		{"auth.accessTokenExpireMinutes", "120", true},
+		{"security.login.maxFailedAttempts", "0", true},
+		{"security.password.minLength", "7", false},
+		{"auth.singleSessionOnly", "yes", false},
+		{"auth.singleSessionOnly", "true", true},
+		{"upload.driver", "ftp", false},
+		{"upload.driver", "s3", true},
+		{"system.timezone", "Mars/Base", false},
+		{"system.timezone", "Asia/Shanghai", true},
+		{"site.name", " ", false},
+		{"tenant.defaultHomePath", "analytics", false},
+		{"upload.s3.publicBaseUrl", "javascript:alert(1)", false},
+		{"upload.s3.publicBaseUrl", "", true},
+		{"member.checkinPoints", "5", true},
+		{"export.retentionDays", "0", false},
+	} {
+		def, ok := DefinitionFor(tc.key)
+		if !ok {
+			t.Fatalf("%s is not defined", tc.key)
+		}
+		if err := def.Validate(tc.value); (err == nil) != tc.ok {
+			t.Fatalf("%s=%q: want ok=%v, got %v", tc.key, tc.value, tc.ok, err)
+		}
+	}
+}
+
+// 初始化 SQL 里的平台配置必须与后端定义一致：名称、分组、默认值都以定义为准。
+func TestSeededConfigMatchesDefinitions(t *testing.T) {
+	sql, err := os.ReadFile("../../../../manifest/sql/shared.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := strings.Index(string(sql), "-- seed: shared.sys_config")
+	if start < 0 {
+		t.Fatal("sys_config seed not found")
+	}
+	block := string(sql[start:])
+	block = block[:strings.Index(block, ";\n")]
+	row := regexp.MustCompile(`\(\d+, 'default', '([^']*)', '([^']*)', '([^']*)', '((?:[^']|'')*)', '([^']*)'`)
+	matches := row.FindAllStringSubmatch(block, -1)
+	if len(matches) == 0 {
+		t.Fatal("no seeded config rows parsed")
+	}
+	seeded := map[string]bool{}
+	for _, m := range matches {
+		group, name, key, value, kind := m[1], m[2], m[3], strings.ReplaceAll(m[4], "''", "'"), m[5]
+		seeded[key] = true
+		if key == SiteTemplateKey || key == SiteBrandColorKey {
+			continue
+		}
+		def, ok := DefinitionFor(key)
+		if !ok {
+			t.Fatalf("seeded key %s has no definition", key)
+		}
+		if def.Group != group || def.Name != name || def.Default != value || string(def.Kind) != kind {
+			t.Fatalf("seed for %s differs from its definition: group=%s name=%s value=%s kind=%s", key, group, name, value, kind)
+		}
+	}
+	for _, def := range Definitions() {
+		if !seeded[def.Key] {
+			t.Fatalf("definition %s is not seeded for the platform", def.Key)
+		}
+	}
+}

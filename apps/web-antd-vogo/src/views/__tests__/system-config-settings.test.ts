@@ -1,0 +1,153 @@
+import { createApp, defineComponent, h, nextTick } from 'vue';
+
+import Antd, { Modal } from 'ant-design-vue';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import ConfigPage from '../system/config/index.vue';
+
+const api = vi.hoisted(() => ({ save: vi.fn(), settings: vi.fn() }));
+vi.mock('#/locales', () => ({ $t: (key: string) => key }));
+vi.mock('vue-router', () => ({ onBeforeRouteLeave: vi.fn() }));
+vi.mock('#/composables/use-field-access', () => ({ useFieldAccess: vi.fn() }));
+vi.mock('#/components/business-data-view.vue', () => ({
+  default: defineComponent({
+    setup:
+      (_props, { slots }) =>
+      () =>
+        h('div', slots.default?.()),
+  }),
+}));
+vi.mock('#/api/system/config', () => ({
+  getConfigSettingsApi: api.settings,
+  saveConfigSettingsApi: api.save,
+}));
+
+const settings = [
+  {
+    defaultValue: 'Vogo SaaS 平台',
+    group: 'basic',
+    inherit: false,
+    key: 'site.name',
+    kind: 'string',
+    max: 0,
+    min: 0,
+    name: '平台名称',
+    options: [],
+    remark: '',
+    source: 'default',
+    value: 'Vogo SaaS 平台',
+  },
+  {
+    defaultValue: '120',
+    group: 'auth',
+    inherit: true,
+    key: 'auth.accessTokenExpireMinutes',
+    kind: 'number',
+    max: 1440,
+    min: 5,
+    name: '访问令牌有效分钟数',
+    options: [],
+    remark: '',
+    source: 'custom',
+    value: '90',
+  },
+  {
+    defaultValue: 'false',
+    group: 'auth',
+    inherit: true,
+    key: 'auth.singleSessionOnly',
+    kind: 'boolean',
+    max: 0,
+    min: 0,
+    name: '单账号仅保留一个会话',
+    options: [],
+    remark: '',
+    source: 'platform',
+    value: 'true',
+  },
+];
+
+const cleanup: (() => void)[] = [];
+
+async function flush() {
+  for (let n = 0; n < 6; n++) {
+    await nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}
+
+async function mountPage() {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const app = createApp({ render: () => h(ConfigPage) });
+  app.use(Antd);
+  app.directive('access', {});
+  app.mount(host);
+  cleanup.push(() => {
+    app.unmount();
+    host.remove();
+  });
+  await flush();
+}
+
+function openGroup(title: string) {
+  [...document.querySelectorAll<HTMLButtonElement>('.system-config-tab')]
+    .find((tab) => tab.textContent?.trim() === title)!
+    .click();
+}
+
+function saveButton() {
+  return [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+    (button) => button.textContent?.trim() === 'system.texts.save',
+  )!;
+}
+
+afterEach(() => {
+  cleanup.splice(0).forEach((dispose) => dispose());
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+});
+
+describe('system config settings', () => {
+  it('shows where each value comes from', async () => {
+    api.settings.mockResolvedValue({ items: settings });
+    await mountPage();
+    openGroup('system.texts.loginAuthorization');
+    await flush();
+    const text = document.body.textContent ?? '';
+    expect(text).toContain('system.texts.customized');
+    expect(text).toContain('system.texts.inheritedFromPlatform');
+  });
+
+  it('saves only the changed values in one request', async () => {
+    api.settings.mockResolvedValue({ items: settings });
+    api.save.mockResolvedValue({});
+    await mountPage();
+    openGroup('system.texts.loginAuthorization');
+    await flush();
+    document.querySelector<HTMLButtonElement>('.ant-switch')!.click();
+    await flush();
+    saveButton().click();
+    await flush();
+    expect(api.save).toHaveBeenCalledTimes(1);
+    expect(api.save).toHaveBeenCalledWith({
+      reset: [],
+      values: { 'auth.singleSessionOnly': 'false' },
+    });
+  });
+
+  it('restores inheritance for a customized value', async () => {
+    api.settings.mockResolvedValue({ items: settings });
+    api.save.mockResolvedValue({});
+    vi.spyOn(Modal, 'confirm').mockImplementation((config) => {
+      config.onOk?.();
+      return { destroy: vi.fn(), update: vi.fn() };
+    });
+    await mountPage();
+    openGroup('system.texts.loginAuthorization');
+    await flush();
+    document.querySelector<HTMLButtonElement>('[data-test="restore-setting"]')!.click();
+    await flush();
+    expect(api.save).toHaveBeenCalledWith({ reset: ['auth.accessTokenExpireMinutes'], values: {} });
+  });
+});

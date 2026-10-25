@@ -323,10 +323,8 @@ var (
 						})
 						// 系统配置
 						group.Group("/config", func(group *ghttp.RouterGroup) {
-							group.Bind(admin.Config.List)
-							group.Bind(admin.Config.Edit)
-							group.Bind(admin.Config.Delete)
-							group.Bind(admin.Config.GetByKey)
+							group.Bind(admin.Config.Settings)
+							group.Bind(admin.Config.Save)
 						})
 
 						group.Group("/config-center", func(group *ghttp.RouterGroup) {

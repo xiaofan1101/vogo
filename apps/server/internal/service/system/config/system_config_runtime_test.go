@@ -6,26 +6,24 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogf/gf/v2/test/gtest"
-
 	"vogo/internal/testutil/sourcecheck"
 )
 
-func TestSystemConfigRuntimeKeysCoverVisibleConfigPage(t *testing.T) {
-	gtest.C(t, func(t *gtest.T) {
-		source, err := os.ReadFile("../../../../../web-antd-vogo/src/views/system/config/index.vue")
-		t.AssertNil(err)
-
-		re := regexp.MustCompile(`key:\s*['"]([^'"]+)['"]`)
-		matches := re.FindAllStringSubmatch(string(source), -1)
-		t.AssertGT(len(matches), 0)
-
-		implemented := systemRuntimeConfigKeys()
-		for _, match := range matches {
-			key := match[1]
-			t.Assert(implemented[key] != "", true)
+// 配置页的多语言名称表必须覆盖后端定义的每一项配置。
+func TestConfigPageLabelsCoverDefinitions(t *testing.T) {
+	source, err := os.ReadFile("../../../../../web-antd-vogo/src/views/system/config/config-labels.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	labels := map[string]bool{}
+	for _, match := range regexp.MustCompile(`'([a-zA-Z0-9.]+)':\s*'system\.texts\.`).FindAllStringSubmatch(string(source), -1) {
+		labels[match[1]] = true
+	}
+	for _, def := range Definitions() {
+		if !labels[def.Key] {
+			t.Fatalf("config page has no label for %s", def.Key)
 		}
-	})
+	}
 }
 
 func TestRuntimeConfigTransactionUsesTenantScopedDAO(t *testing.T) {

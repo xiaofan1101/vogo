@@ -212,42 +212,32 @@ type DictTypeEditInput struct {
 	Remark string
 }
 
-type ConfigListInput struct {
-	Page      int
-	PageSize  int
-	Name      string
-	Key       string
-	GroupName string
+// 配置值来源：租户自己设置、继承平台、使用默认值。
+const (
+	ConfigSourceCustom   = "custom"
+	ConfigSourcePlatform = "platform"
+	ConfigSourceDefault  = "default"
+)
+
+// ConfigSetting 是系统配置页的一项配置及其当前生效值。
+type ConfigSetting struct {
+	Key          string
+	Group        string
+	Name         string
+	Remark       string
+	Kind         string
+	Value        string
+	DefaultValue string
+	Min, Max     int64
+	Options      []string
+	Inherit      bool
+	Source       string
 }
 
-type ConfigItem struct {
-	AuditInfo
-	Id        int64
-	GroupName string
-	Name      string
-	Key       string
-	Value     string
-	Type      string
-	Status    int
-	Sort      int
-	Remark    string
-}
-
-type ConfigListOutput struct {
-	Items []ConfigItem
-	Total int
-}
-
-type ConfigEditInput struct {
-	Id        int64
-	GroupName string
-	Name      string
-	Key       string
-	Value     string
-	Type      string
-	Status    int
-	Sort      int
-	Remark    string
+// ConfigSaveInput 一次保存整页配置；Reset 中的配置删除租户自己的值，恢复继承或默认值。
+type ConfigSaveInput struct {
+	Values map[string]string
+	Reset  []string
 }
 
 type CronListInput struct {

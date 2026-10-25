@@ -1,0 +1,189 @@
+package config
+
+import (
+	"context"
+	"slices"
+
+	"github.com/gogf/gf/v2/database/gdb"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/inputerror"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	"vogo/internal/tenancy"
+)
+
+// Settings 返回当前租户在系统配置页可维护的配置及其生效值。
+// 平台级配置只对平台租户可见；租户没有设置的可继承配置显示平台值。
+func (s *sConfig) Settings(ctx context.Context) ([]model.ConfigSetting, error) {
+	tenant := bizctx.TenantIDOrDefault(ctx)
+	defs := visibleDefinitions(tenant)
+	keys := make([]string, 0, len(defs))
+	for _, def := range defs {
+		keys = append(keys, def.Key)
+	}
+	own, err := s.tenantValues(ctx, tenant, keys)
+	if err != nil {
+		return nil, err
+	}
+	inherited := make([]string, 0, len(defs))
+	for _, def := range defs {
+		if _, ok := own[def.Key]; !ok && def.Inherit && tenant != consts.DefaultTenantId {
+			inherited = append(inherited, def.Key)
+		}
+	}
+	platform := map[string]string{}
+	if len(inherited) > 0 {
+		if platform, err = s.platformValues(ctx, inherited); err != nil {
+			return nil, err
+		}
+	}
+	settings := make([]model.ConfigSetting, 0, len(defs))
+	for _, def := range defs {
+		setting := model.ConfigSetting{
+			Key: def.Key, Group: def.Group, Name: def.Name, Remark: def.Remark, Kind: string(def.Kind),
+			Value: def.Default, DefaultValue: def.Default, Min: def.Min, Max: def.Max,
+			Options: slices.Clone(def.Options), Inherit: def.Inherit && tenant != consts.DefaultTenantId,
+			Source: model.ConfigSourceDefault,
+		}
+		if value, ok := own[def.Key]; ok {
+			setting.Value, setting.Source = value, model.ConfigSourceCustom
+		} else if value, ok := platform[def.Key]; ok {
+			setting.Value, setting.Source = value, model.ConfigSourcePlatform
+		}
+		settings = append(settings, setting)
+	}
+	return settings, nil
+}
+
+// SaveSettings 在一个事务里保存整页配置，任一项无效时全部不写入；保存后应用进程级配置。
+func (s *sConfig) SaveSettings(ctx context.Context, in model.ConfigSaveInput) error {
+	tenant := bizctx.TenantIDOrDefault(ctx)
+	changed := make([]string, 0, len(in.Values)+len(in.Reset))
+	for key, value := range in.Values {
+		def, err := writableDefinition(tenant, key)
+		if err != nil {
+			return err
+		}
+		if err := def.Validate(value); err != nil {
+			return err
+		}
+		changed = append(changed, key)
+	}
+	for _, key := range in.Reset {
+		if _, err := writableDefinition(tenant, key); err != nil {
+			return err
+		}
+		if _, ok := in.Values[key]; ok {
+			return inputerror.Invalid("同一配置不能同时保存和恢复")
+		}
+		changed = append(changed, key)
+	}
+	if len(changed) == 0 {
+		return nil
+	}
+	userId := bizctx.UserID(ctx)
+	err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		for key, value := range in.Values {
+			def, _ := DefinitionFor(key)
+			if err := s.UpsertForTenantTx(ctx, tx, UpsertRuntimeValueInput{
+				TenantId: tenant, Key: key, Value: value, Name: def.Name, Group: def.Group,
+				Remark: def.Remark, Type: string(def.Kind), Sort: definitionSort(key), UserId: userId,
+			}); err != nil {
+				return err
+			}
+		}
+		if len(in.Reset) == 0 {
+			return nil
+		}
+		reset := dao.SysConfig.Ctx(ctx).TX(tx).Where(do.SysConfig{TenantId: tenant}).WhereIn("key", in.Reset)
+		if _, err := reset.Data(do.SysConfig{DeletedBy: userId}).Update(); err != nil {
+			return err
+		}
+		_, err := reset.Delete()
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	for _, key := range changed {
+		if err := s.ApplyRuntimeChange(ctx, key); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func visibleDefinitions(tenant string) []Definition {
+	defs := Definitions()
+	if tenant == consts.DefaultTenantId {
+		return defs
+	}
+	return slices.DeleteFunc(defs, func(def Definition) bool { return def.Platform })
+}
+
+func writableDefinition(tenant, key string) (Definition, error) {
+	def, ok := DefinitionFor(key)
+	if !ok {
+		return Definition{}, inputerror.Invalid("配置项不存在：" + key)
+	}
+	if def.Platform && tenant != consts.DefaultTenantId {
+		return Definition{}, newPlatformConfigError()
+	}
+	return def, nil
+}
+
+// definitionSort 是配置在所属分组里的顺序，从 1 开始。
+func definitionSort(key string) int {
+	sort := 0
+	group := definitionByKey[key].Group
+	for _, def := range definitions {
+		if def.Group != group {
+			continue
+		}
+		sort++
+		if def.Key == key {
+			return sort
+		}
+	}
+	return 0
+}
+
+func (s *sConfig) tenantValues(ctx context.Context, tenant string, keys []string) (map[string]string, error) {
+	values := map[string]string{}
+	err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		var err error
+		values, err = configValuesTx(ctx, tx, tenant, keys)
+		return err
+	})
+	return values, err
+}
+
+// platformValues 在独立的平台事务中批量读取平台配置，不改变调用方事务的租户上下文。
+func (s *sConfig) platformValues(ctx context.Context, keys []string) (map[string]string, error) {
+	scope, err := tenancy.Service().GetTenantScope(ctx, consts.DefaultTenantId)
+	if err != nil {
+		return nil, err
+	}
+	values := map[string]string{}
+	err = tenancy.Service().WithResolvedTenantContext(ctx, scope, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
+		var err error
+		values, err = configValuesTx(ctx, tx, consts.DefaultTenantId, keys)
+		return err
+	})
+	return values, err
+}
+
+func configValuesTx(ctx context.Context, tx gdb.TX, tenant string, keys []string) (map[string]string, error) {
+	rows, err := dao.SysConfig.Ctx(ctx).TX(tx).Where(do.SysConfig{TenantId: tenant, Status: 1}).WhereIn("key", keys).Fields("key,value").All()
+	if err != nil {
+		return nil, err
+	}
+	values := make(map[string]string, len(rows))
+	for _, row := range rows {
+		values[row["key"].String()] = row["value"].String()
+	}
+	return values, nil
+}

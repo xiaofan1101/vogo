@@ -420,22 +420,10 @@
           "sensitive": false
         },
         {
-          "code": "system:config:add",
-          "name": "新增系统配置",
-          "read": false,
-          "sensitive": false
-        },
-        {
           "code": "system:config:edit",
           "name": "编辑系统配置",
           "read": false,
           "sensitive": false
-        },
-        {
-          "code": "system:config:delete",
-          "name": "删除系统配置",
-          "read": false,
-          "sensitive": true
         },
         {
           "code": "system:config:deleted:list",

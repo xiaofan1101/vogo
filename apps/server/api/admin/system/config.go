@@ -2,69 +2,41 @@ package system
 
 import "github.com/gogf/gf/v2/frame/g"
 
-// ConfigListReq 系统配置列表请求
-type ConfigListReq struct {
-	g.Meta    `path:"/list" method:"get" tags:"系统配置管理" summary:"获取系统配置列表"`
-	Page      int    `json:"page" d:"1" v:"min:1"`
-	PageSize  int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	Name      string `json:"name"`
-	Key       string `json:"key"`
-	GroupName string `json:"groupName"`
+// ConfigSettingsReq 读取当前租户在系统配置页可维护的配置
+type ConfigSettingsReq struct {
+	g.Meta `path:"/settings" method:"get" tags:"系统配置管理" summary:"获取系统配置"`
 }
 
-// ConfigListRes 系统配置列表响应
-type ConfigListRes struct {
-	Items []ConfigItem `json:"items"`
-	Total int          `json:"total"`
+// ConfigSetting 一项配置及其当前生效值；名称、类型和取值范围由服务端定义。
+type ConfigSetting struct {
+	Key          string   `json:"key"`
+	Group        string   `json:"group"`
+	Name         string   `json:"name"`
+	Remark       string   `json:"remark"`
+	Kind         string   `json:"kind"`
+	Value        string   `json:"value"`
+	DefaultValue string   `json:"defaultValue"`
+	Min          int64    `json:"min"`
+	Max          int64    `json:"max"`
+	Options      []string `json:"options"`
+	// Inherit 为 true 时，租户没有设置会使用平台的值，可以恢复继承。
+	Inherit bool `json:"inherit"`
+	// Source 为 custom（已自定义）、platform（继承平台）或 default（默认值）。
+	Source string `json:"source"`
 }
 
-// ConfigItem 系统配置项
-type ConfigItem struct {
-	AuditInfo
-	Id        int64  `json:"id,string"`
-	GroupName string `json:"groupName"`
-	Name      string `json:"name"`
-	Key       string `json:"key"`
-	Value     string `json:"value"`
-	Type      string `json:"type"`
-	Status    int    `json:"status"`
-	Sort      int    `json:"sort"`
-	Remark    string `json:"remark"`
+// ConfigSettingsRes 系统配置
+type ConfigSettingsRes struct {
+	Items []ConfigSetting `json:"items"`
 }
 
-// ConfigEditReq 系统配置编辑请求（创建/更新）
-type ConfigEditReq struct {
-	g.Meta    `path:"/edit" method:"post" tags:"系统配置管理" summary:"创建或更新系统配置"`
-	Id        int64  `json:"id"`
-	GroupName string `json:"groupName" d:"default"`
-	Name      string `json:"name" v:"required#配置名称不能为空"`
-	Key       string `json:"key" v:"required#配置键不能为空"`
-	Value     string `json:"value"`
-	Type      string `json:"type" d:"string"`
-	Status    int    `json:"status" d:"1"`
-	Sort      int    `json:"sort" d:"0"`
-	Remark    string `json:"remark"`
+// ConfigSaveReq 在一个事务里保存整页配置，任一项无效时全部不写入
+type ConfigSaveReq struct {
+	g.Meta `path:"/settings" method:"post" tags:"系统配置管理" summary:"保存系统配置" transaction:"service"`
+	// Values 是要保存的配置值；Reset 是要恢复继承或默认值的配置。
+	Values map[string]string `json:"values"`
+	Reset  []string          `json:"reset"`
 }
 
-// ConfigEditRes 系统配置编辑响应
-type ConfigEditRes struct{}
-
-// ConfigDeleteReq 系统配置删除请求
-type ConfigDeleteReq struct {
-	g.Meta `path:"/delete" method:"post" tags:"系统配置管理" summary:"删除系统配置"`
-	Ids    []int64 `json:"ids" v:"required#请选择要删除的配置"`
-}
-
-// ConfigDeleteRes 系统配置删除响应
-type ConfigDeleteRes struct{}
-
-// ConfigGetByKeyReq 根据键获取配置值请求
-type ConfigGetByKeyReq struct {
-	g.Meta `path:"/key" method:"get" tags:"系统配置管理" summary:"根据键获取配置值"`
-	Key    string `json:"key" v:"required#配置键不能为空"`
-}
-
-// ConfigGetByKeyRes 根据键获取配置值响应
-type ConfigGetByKeyRes struct {
-	Value string `json:"value"`
-}
+// ConfigSaveRes 保存系统配置响应
+type ConfigSaveRes struct{}

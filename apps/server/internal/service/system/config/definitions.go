@@ -1,0 +1,195 @@
+package config
+
+import (
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"vogo/internal/inputerror"
+)
+
+// Kind 是配置值的类型，决定页面控件和保存时的校验。
+type Kind string
+
+const (
+	KindString Kind = "string"
+	KindText   Kind = "textarea"
+	KindBool   Kind = "boolean"
+	KindNumber Kind = "number"
+	KindSelect Kind = "select"
+)
+
+const (
+	maxConfigStringLength = 255
+	maxConfigTextLength   = 2000
+	maxRetentionDays      = 3650
+)
+
+// ConfigGroups 是系统配置页的分组顺序。
+var ConfigGroups = []string{"basic", "auth", "security", "monitor", "member", "export", "upload", "object-storage", "audit"}
+
+// Definition 描述系统配置页维护的一项配置。名称由后端定义，不随界面语言写入数据库。
+type Definition struct {
+	Key     string
+	Group   string
+	Name    string
+	Remark  string
+	Kind    Kind
+	Default string
+	// Min、Max 是数字配置的取值范围。
+	Min, Max int64
+	// Options 是下拉配置的可选值。
+	Options []string
+	// Required 表示文本不能为空。
+	Required bool
+	// Platform 表示整个平台共用一份，只能由平台租户修改。
+	Platform bool
+	// Inherit 表示租户没有设置时使用平台的值；否则使用默认值。
+	Inherit bool
+	// check 是类型之外的额外校验。
+	check func(string) error
+}
+
+func retention(key, name, remark, value string) Definition {
+	return Definition{Key: key, Group: "audit", Name: name, Remark: remark, Kind: KindNumber, Default: value, Min: 1, Max: maxRetentionDays, Inherit: true}
+}
+
+var definitions = []Definition{
+	{Key: "site.name", Group: "basic", Name: "平台名称", Remark: "用于后台标题和默认展示", Kind: KindString, Default: "Vogo SaaS 平台", Required: true},
+	{Key: "site.adminEntryEnabled", Group: "basic", Name: "显示后台入口", Remark: "官网是否展示后台入口", Kind: KindBool, Default: "true"},
+	{Key: "tenant.defaultHomePath", Group: "basic", Name: "默认首页路径", Remark: "后台登录后的默认首页", Kind: KindString, Default: "/analytics", Required: true, check: checkHomePath},
+	{Key: "system.maintenance.enabled", Group: "basic", Name: "维护模式", Remark: "是否进入系统维护状态", Kind: KindBool, Default: "false"},
+	{Key: "system.maintenance.message", Group: "basic", Name: "维护提示文案", Remark: "维护模式对用户展示的提示", Kind: KindText, Default: "系统维护中，请稍后再试"},
+	{Key: "system.timezone", Group: "basic", Name: "系统时区", Remark: "系统默认时区", Kind: KindString, Default: "Asia/Shanghai", Required: true, Platform: true, check: checkTimezone},
+
+	{Key: "auth.accessTokenExpireMinutes", Group: "auth", Name: "访问令牌有效分钟数", Remark: "后台访问令牌有效时间", Kind: KindNumber, Default: "120", Min: 5, Max: 1440, Inherit: true},
+	{Key: "auth.refreshTokenExpireDays", Group: "auth", Name: "刷新令牌有效天数", Remark: "后台刷新令牌有效时间", Kind: KindNumber, Default: "7", Min: 1, Max: 90, Inherit: true},
+	{Key: "auth.singleSessionOnly", Group: "auth", Name: "单账号仅保留一个会话", Remark: "启用后同一账号新登录会挤下旧会话", Kind: KindBool, Default: "false", Inherit: true},
+	{Key: "auth.rememberAccountEnabled", Group: "auth", Name: "允许记住账号", Remark: "后台登录页是否允许记住账号，永不保存密码", Kind: KindBool, Default: "true", Inherit: true},
+
+	{Key: "security.login.maxFailedAttempts", Group: "security", Name: "登录失败锁定次数", Remark: "同一账号连续失败达到该次数后进入锁定流程，0 表示不锁定", Kind: KindNumber, Default: "5", Min: 0, Max: 100, Inherit: true},
+	{Key: "security.login.lockMinutes", Group: "security", Name: "账号锁定分钟数", Remark: "登录失败触发锁定后的默认锁定时间", Kind: KindNumber, Default: "30", Min: 1, Max: 1440, Inherit: true},
+	{Key: "security.password.forceChangeOnReset", Group: "security", Name: "重置后强制改密", Remark: "管理员重置密码后要求用户首次登录修改密码", Kind: KindBool, Default: "true", Inherit: true},
+	{Key: "security.password.minLength", Group: "security", Name: "密码最小长度", Remark: "后台用户和会员密码最少字符数，最低为8", Kind: KindNumber, Default: "10", Min: 8, Max: 64, Inherit: true},
+	{Key: "security.password.requireUppercase", Group: "security", Name: "密码包含大写字母", Remark: "密码必须包含至少一个大写字母", Kind: KindBool, Default: "true", Inherit: true},
+	{Key: "security.password.requireLowercase", Group: "security", Name: "密码包含小写字母", Remark: "密码必须包含至少一个小写字母", Kind: KindBool, Default: "true", Inherit: true},
+	{Key: "security.password.requireNumber", Group: "security", Name: "密码包含数字", Remark: "密码必须包含至少一个数字", Kind: KindBool, Default: "true", Inherit: true},
+	{Key: "security.password.requireSpecial", Group: "security", Name: "密码包含特殊字符", Remark: "密码必须包含至少一个特殊字符", Kind: KindBool, Default: "true", Inherit: true},
+
+	{Key: "monitor.slowRequestThresholdMs", Group: "monitor", Name: "慢请求阈值毫秒", Remark: "服务监控中判定慢请求的耗时阈值", Kind: KindNumber, Default: "1000", Min: 100, Max: 60000, Inherit: true},
+	{Key: "monitor.telemetryRetentionDays", Group: "monitor", Name: "遥测保留天数", Remark: "请求聚合桶和宿主机采样保留天数", Kind: KindNumber, Default: "30", Min: 1, Max: 365, Inherit: true},
+
+	{Key: "member.checkinPoints", Group: "member", Name: "每日签到积分", Remark: "会员每日首次签到奖励积分", Kind: KindNumber, Default: "1", Min: 0, Max: 100000, Inherit: true},
+
+	{Key: "export.retentionDays", Group: "export", Name: "导出保留天数", Remark: "成功导出文件的保留天数", Kind: KindNumber, Default: "7", Min: 1, Max: 90, Inherit: true},
+
+	{Key: "upload.driver", Group: "upload", Name: "默认存储驱动", Remark: "附件上传默认存储驱动", Kind: KindSelect, Default: "local", Options: []string{"local", "s3", "oss"}, Platform: true},
+	{Key: "upload.maxSizeMb", Group: "upload", Name: "上传大小上限 MB", Remark: "单文件上传大小上限", Kind: KindNumber, Default: "100", Min: 1, Max: 10240, Inherit: true},
+	{Key: "upload.allowedExt", Group: "upload", Name: "允许文件后缀", Remark: "逗号分隔，留空表示不限制", Kind: KindText, Default: ".jpg,.jpeg,.png,.gif,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip", Inherit: true},
+	{Key: "upload.signUrlExpireSeconds", Group: "upload", Name: "签名链接有效秒数", Remark: "私有文件临时访问链接有效时间", Kind: KindNumber, Default: "300", Min: 60, Max: 604800, Inherit: true},
+	{Key: "upload.localPath", Group: "upload", Name: "本地存储目录", Remark: "本地附件存储目录", Kind: KindString, Default: "./resource/upload", Required: true, Platform: true},
+
+	{Key: "upload.s3.endpoint", Group: "object-storage", Name: "S3 Endpoint", Remark: "S3 兼容对象存储 Endpoint", Kind: KindString, Platform: true},
+	{Key: "upload.s3.bucket", Group: "object-storage", Name: "S3 Bucket", Remark: "S3 Bucket 名称", Kind: KindString, Platform: true},
+	{Key: "upload.s3.region", Group: "object-storage", Name: "S3 Region", Remark: "S3 区域", Kind: KindString, Default: "us-east-1", Platform: true},
+	{Key: "upload.s3.publicBaseUrl", Group: "object-storage", Name: "S3 公开访问域名", Remark: "S3 文件公开访问域名，可为空", Kind: KindString, Platform: true, check: checkOptionalWebAddress},
+	{Key: "upload.oss.endpoint", Group: "object-storage", Name: "OSS Endpoint", Remark: "OSS Endpoint", Kind: KindString, Platform: true},
+	{Key: "upload.oss.bucket", Group: "object-storage", Name: "OSS Bucket", Remark: "OSS Bucket 名称", Kind: KindString, Platform: true},
+	{Key: "upload.oss.publicBaseUrl", Group: "object-storage", Name: "OSS 公开访问域名", Remark: "OSS 文件公开访问域名，可为空", Kind: KindString, Platform: true, check: checkOptionalWebAddress},
+
+	{Key: "sys.log.module", Group: "audit", Name: "操作日志模块", Remark: "需要记录操作日志的模块，逗号分隔", Kind: KindText, Default: "auth,user,role,menu,dept,post,dict,config,config-center,job-center,agent-manager,attachment,cron,notice,member,cms,monitor,sms,export,queue", Platform: true},
+	retention("audit.loginLog.retentionDays", "登录日志保留天数", "登录日志清理任务参考值", "180"),
+	retention("audit.operLog.retentionDays", "操作日志保留天数", "操作日志清理任务参考值", "180"),
+	retention("audit.cronLog.retentionDays", "任务日志保留天数", "定时任务日志清理任务参考值", "180"),
+	retention("audit.memberLoginLog.retentionDays", "会员登录日志保留天数", "会员登录日志清理任务参考值", "180"),
+	retention("audit.smsSendLog.retentionDays", "短信发送日志保留天数", "仅清理已结束的短信发送记录", "180"),
+	retention("audit.queue.retentionDays", "终态队列保留天数", "仅清理已完成或已取消的附件与告警投递队列", "30"),
+	retention("audit.configInstance.retentionDays", "离线配置实例保留天数", "清理超过保留期未上报心跳的配置客户端实例", "7"),
+	retention("audit.packageSync.retentionDays", "套餐同步历史保留天数", "平台套餐菜单同步记录保留天数", "365"),
+}
+
+var definitionByKey = func() map[string]Definition {
+	byKey := make(map[string]Definition, len(definitions))
+	for _, def := range definitions {
+		byKey[def.Key] = def
+	}
+	return byKey
+}()
+
+// Definitions 按页面顺序返回全部配置定义。
+func Definitions() []Definition {
+	return slices.Clone(definitions)
+}
+
+func DefinitionFor(key string) (Definition, bool) {
+	def, ok := definitionByKey[key]
+	return def, ok
+}
+
+// Validate 按定义校验配置值，错误信息带上配置名称。
+func (d Definition) Validate(value string) error {
+	if err := d.validateKind(value); err != nil {
+		return err
+	}
+	if d.check != nil {
+		return d.check(value)
+	}
+	return nil
+}
+
+func (d Definition) validateKind(value string) error {
+	switch d.Kind {
+	case KindBool:
+		if value != "true" && value != "false" {
+			return inputerror.Invalid(d.Name + "只能是开启或关闭")
+		}
+	case KindNumber:
+		number, err := strconv.ParseInt(value, 10, 64)
+		if err != nil || number < d.Min || number > d.Max {
+			return inputerror.Invalid(d.Name + "必须是 " + strconv.FormatInt(d.Min, 10) + " 到 " + strconv.FormatInt(d.Max, 10) + " 之间的整数")
+		}
+	case KindSelect:
+		if !slices.Contains(d.Options, value) {
+			return inputerror.Invalid(d.Name + "的取值无效")
+		}
+	case KindString, KindText:
+		limit := maxConfigStringLength
+		if d.Kind == KindText {
+			limit = maxConfigTextLength
+		}
+		if d.Required && strings.TrimSpace(value) == "" {
+			return inputerror.Invalid(d.Name + "不能为空")
+		}
+		if len([]rune(value)) > limit {
+			return inputerror.Invalid(d.Name + "不能超过 " + strconv.Itoa(limit) + " 个字符")
+		}
+	}
+	return nil
+}
+
+func checkTimezone(value string) error {
+	if _, err := time.LoadLocation(value); err != nil {
+		return inputerror.Invalid("系统时区无效")
+	}
+	return nil
+}
+
+func checkHomePath(value string) error {
+	if !strings.HasPrefix(value, "/") {
+		return inputerror.Invalid("默认首页路径必须以 / 开头")
+	}
+	return nil
+}
+
+func checkOptionalWebAddress(value string) error {
+	if value == "" {
+		return nil
+	}
+	address, err := url.Parse(value)
+	if err != nil || (address.Scheme != "http" && address.Scheme != "https") || address.Host == "" {
+		return inputerror.Invalid("公开访问域名必须是 http 或 https 开头的完整地址")
+	}
+	return nil
+}

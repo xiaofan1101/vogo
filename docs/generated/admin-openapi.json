@@ -13505,181 +13505,84 @@
       "admin.system.AuditInfo": {
         "$ref": "#/components/schemas/admin.common.AuditInfo"
       },
-      "admin.system.ConfigDeleteReq": {
+      "admin.system.ConfigSaveReq": {
         "properties": {
-          "ids": {
+          "reset": {
             "items": {
-              "format": "int64",
-              "type": "integer"
+              "type": "string"
             },
             "type": "array"
+          },
+          "values": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
           }
         },
-        "required": [
-          "ids"
-        ],
         "type": "object"
       },
-      "admin.system.ConfigDeleteRes": {
+      "admin.system.ConfigSaveRes": {
         "properties": {},
         "type": "object"
       },
-      "admin.system.ConfigEditReq": {
+      "admin.system.ConfigSetting": {
         "properties": {
-          "groupName": {
-            "default": "default",
+          "defaultValue": {
             "type": "string"
           },
-          "id": {
+          "group": {
+            "type": "string"
+          },
+          "inherit": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "max": {
             "format": "int64",
             "type": "integer"
           },
-          "key": {
-            "type": "string"
+          "min": {
+            "format": "int64",
+            "type": "integer"
           },
           "name": {
             "type": "string"
           },
-          "remark": {
-            "type": "string"
-          },
-          "sort": {
-            "default": 0,
-            "format": "int32",
-            "type": "integer"
-          },
-          "status": {
-            "default": 1,
-            "format": "int32",
-            "type": "integer"
-          },
-          "type": {
-            "default": "string",
-            "type": "string"
-          },
-          "value": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "key",
-          "name"
-        ],
-        "type": "object"
-      },
-      "admin.system.ConfigEditRes": {
-        "properties": {},
-        "type": "object"
-      },
-      "admin.system.ConfigGetByKeyReq": {
-        "properties": {
-          "key": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "key"
-        ],
-        "type": "object"
-      },
-      "admin.system.ConfigGetByKeyRes": {
-        "properties": {
-          "value": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "admin.system.ConfigItem": {
-        "properties": {
-          "createdAt": {
-            "type": "string"
-          },
-          "createdBy": {
-            "type": "string"
-          },
-          "createdByName": {
-            "type": "string"
-          },
-          "groupName": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "key": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "remark": {
-            "type": "string"
-          },
-          "sort": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "status": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "type": {
-            "type": "string"
-          },
-          "updatedAt": {
-            "type": "string"
-          },
-          "updatedBy": {
-            "type": "string"
-          },
-          "updatedByName": {
-            "type": "string"
-          },
-          "value": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "admin.system.ConfigListReq": {
-        "properties": {
-          "groupName": {
-            "type": "string"
-          },
-          "key": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "page": {
-            "default": 1,
-            "format": "int32",
-            "minimum": 1,
-            "type": "integer"
-          },
-          "pageSize": {
-            "default": 10,
-            "format": "int32",
-            "maximum": 100,
-            "minimum": 1,
-            "type": "integer"
-          }
-        },
-        "type": "object"
-      },
-      "admin.system.ConfigListRes": {
-        "properties": {
-          "items": {
+          "options": {
             "items": {
-              "$ref": "#/components/schemas/admin.system.ConfigItem"
+              "type": "string"
             },
             "type": "array"
           },
-          "total": {
-            "format": "int32",
-            "type": "integer"
+          "remark": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.ConfigSettingsReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.ConfigSettingsRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/admin.system.ConfigSetting"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -30982,201 +30885,9 @@
         "x-response-type": "SearchRes"
       }
     },
-    "/api/v1/admin/config/delete": {
-      "post": {
-        "operationId": "ConfigDelete",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/admin.system.ConfigDeleteReq"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/SuccessResponse"
-                    },
-                    {
-                      "properties": {
-                        "data": {
-                          "$ref": "#/components/schemas/admin.system.ConfigDeleteRes"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "请求成功"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "请求参数或业务校验失败"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "身份认证失败"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "权限不足"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "服务器内部错误"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "删除系统配置",
-        "tags": [
-          "系统配置管理"
-        ],
-        "x-permission": "system:config:delete",
-        "x-request-type": "ConfigDeleteReq",
-        "x-response-type": "ConfigDeleteRes"
-      }
-    },
-    "/api/v1/admin/config/edit": {
-      "post": {
-        "operationId": "ConfigEdit",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/admin.system.ConfigEditReq"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/SuccessResponse"
-                    },
-                    {
-                      "properties": {
-                        "data": {
-                          "$ref": "#/components/schemas/admin.system.ConfigEditRes"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "请求成功"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "请求参数或业务校验失败"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "身份认证失败"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "权限不足"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "服务器内部错误"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "创建或更新系统配置",
-        "tags": [
-          "系统配置管理"
-        ],
-        "x-permission": "create=system:config:add; update=system:config:edit",
-        "x-request-type": "ConfigEditReq",
-        "x-response-type": "ConfigEditRes"
-      }
-    },
-    "/api/v1/admin/config/key": {
+    "/api/v1/admin/config/settings": {
       "get": {
-        "operationId": "ConfigGetByKey",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "key",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+        "operationId": "ConfigSettings",
         "responses": {
           "200": {
             "content": {
@@ -31189,7 +30900,7 @@
                     {
                       "properties": {
                         "data": {
-                          "$ref": "#/components/schemas/admin.system.ConfigGetByKeyRes"
+                          "$ref": "#/components/schemas/admin.system.ConfigSettingsRes"
                         }
                       },
                       "type": "object"
@@ -31246,67 +30957,25 @@
             "bearerAuth": []
           }
         ],
-        "summary": "根据键获取配置值",
+        "summary": "获取系统配置",
         "tags": [
           "系统配置管理"
         ],
         "x-permission": "system:config:list",
-        "x-request-type": "ConfigGetByKeyReq",
-        "x-response-type": "ConfigGetByKeyRes"
-      }
-    },
-    "/api/v1/admin/config/list": {
-      "get": {
-        "operationId": "ConfigList",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "page",
-            "required": false,
-            "schema": {
-              "default": 1,
-              "format": "int32",
-              "minimum": 1,
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "pageSize",
-            "required": false,
-            "schema": {
-              "default": 10,
-              "format": "int32",
-              "maximum": 100,
-              "minimum": 1,
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "name",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "key",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "groupName",
-            "required": false,
-            "schema": {
-              "type": "string"
+        "x-request-type": "ConfigSettingsReq",
+        "x-response-type": "ConfigSettingsRes"
+      },
+      "post": {
+        "operationId": "ConfigSave",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.ConfigSaveReq"
+              }
             }
           }
-        ],
+        },
         "responses": {
           "200": {
             "content": {
@@ -31319,7 +30988,7 @@
                     {
                       "properties": {
                         "data": {
-                          "$ref": "#/components/schemas/admin.system.ConfigListRes"
+                          "$ref": "#/components/schemas/admin.system.ConfigSaveRes"
                         }
                       },
                       "type": "object"
@@ -31376,13 +31045,13 @@
             "bearerAuth": []
           }
         ],
-        "summary": "获取系统配置列表",
+        "summary": "保存系统配置",
         "tags": [
           "系统配置管理"
         ],
-        "x-permission": "system:config:list",
-        "x-request-type": "ConfigListReq",
-        "x-response-type": "ConfigListRes"
+        "x-permission": "system:config:edit",
+        "x-request-type": "ConfigSaveReq",
+        "x-response-type": "ConfigSaveRes"
       }
     },
     "/api/v1/admin/cron/delete": {

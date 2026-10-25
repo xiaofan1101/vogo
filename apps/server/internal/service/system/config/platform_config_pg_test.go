@@ -26,13 +26,6 @@ func tenantConfigContext(t *testing.T) (context.Context, string) {
 	return bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()}), tenantID
 }
 
-// editAsTenant 模拟请求链路：业务写入在租户事务内执行。
-func editAsTenant(ctx context.Context, tenantID string, input *model.ConfigEditInput) error {
-	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		return Config().Edit(ctx, input)
-	})
-}
-
 func TestTenantReadsPlatformStorageConfigPostgres(t *testing.T) {
 	ctx, tenantID := tenantConfigContext(t)
 
@@ -66,9 +59,7 @@ func TestTenantReadsPlatformStorageConfigPostgres(t *testing.T) {
 func TestTenantCannotWritePlatformConfigPostgres(t *testing.T) {
 	ctx, tenantID := tenantConfigContext(t)
 
-	err := editAsTenant(ctx, tenantID, &model.ConfigEditInput{
-		GroupName: "upload", Name: "本地存储目录", Key: "upload.localPath", Value: "/etc", Type: "string", Status: 1,
-	})
+	err := Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{"upload.localPath": "/etc"}})
 	if err == nil || !strings.Contains(err.Error(), "平台级配置") {
 		t.Fatalf("tenant must not change the platform storage directory, got %v", err)
 	}
@@ -82,10 +73,8 @@ func TestTenantCannotWritePlatformConfigPostgres(t *testing.T) {
 }
 
 func TestTenantWritesOwnConfigPostgres(t *testing.T) {
-	ctx, tenantID := tenantConfigContext(t)
-	if err := editAsTenant(ctx, tenantID, &model.ConfigEditInput{
-		GroupName: "upload", Name: "上传大小", Key: "upload.maxSizeMb", Value: "20", Type: "number", Status: 1,
-	}); err != nil {
+	ctx, _ := tenantConfigContext(t)
+	if err := Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{"upload.maxSizeMb": "20"}}); err != nil {
 		t.Fatalf("tenant must keep maintaining its own config: %v", err)
 	}
 	value, err := Config().RuntimeStringStrict(ctx, "upload.maxSizeMb", "100")

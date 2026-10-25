@@ -75,22 +75,6 @@ func mapNoticeEditInput(req *v1.NoticeEditReq) *model.NoticeEditInput {
 	return &model.NoticeEditInput{DeliverySettings: delivery, Id: req.Id, Title: req.Title, Content: req.Content, Type: req.Type, TargetType: req.TargetType, TargetIds: req.TargetIds, Status: req.Status, Sort: req.Sort, Remark: req.Remark}
 }
 
-func mapConfigListInput(req *v1.ConfigListReq) *model.ConfigListInput {
-	return &model.ConfigListInput{Page: req.Page, PageSize: req.PageSize, Name: req.Name, Key: req.Key, GroupName: req.GroupName}
-}
-
-func mapConfigListOutput(output *model.ConfigListOutput) *v1.ConfigListRes {
-	items := make([]v1.ConfigItem, 0, len(output.Items))
-	for _, item := range output.Items {
-		items = append(items, v1.ConfigItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, GroupName: item.GroupName, Name: item.Name, Key: item.Key, Value: item.Value, Type: item.Type, Status: item.Status, Sort: item.Sort, Remark: item.Remark})
-	}
-	return &v1.ConfigListRes{Items: items, Total: output.Total}
-}
-
-func mapConfigEditInput(req *v1.ConfigEditReq) *model.ConfigEditInput {
-	return &model.ConfigEditInput{Id: req.Id, GroupName: req.GroupName, Name: req.Name, Key: req.Key, Value: req.Value, Type: req.Type, Status: req.Status, Sort: req.Sort, Remark: req.Remark}
-}
-
 func mapDictTypeListInput(req *v1.DictTypeListReq) *model.DictTypeListInput {
 	return &model.DictTypeListInput{Filters: req.Filters, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, Name: req.Name, Type: req.Type, Status: req.Status}
 }

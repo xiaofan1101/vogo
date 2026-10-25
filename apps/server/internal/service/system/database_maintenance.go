@@ -46,6 +46,7 @@ var tenantRetentionTargets = map[string]tenantRetentionTarget{
 	"sms_send_log":                {TimeColumn: "created_at", Predicate: "status IN ('sent','failed','unknown')"},
 	"sys_attachment_delete_queue": {TimeColumn: "processed_at", Predicate: "status IN ('done','cancelled')"},
 	"monitor_alert_delivery":      {TimeColumn: "updated_at", Predicate: "status IN ('sent','cancelled')"},
+	"sys_export_task":             {TimeColumn: "updated_at", Predicate: "status IN ('failed','cancelled','expired') AND attachment_id=0"},
 	"config_instance":             {TimeColumn: "last_seen_at"},
 }
 

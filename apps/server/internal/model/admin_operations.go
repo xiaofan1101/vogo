@@ -162,6 +162,9 @@ type DictOption struct {
 type DictDataListOutput struct {
 	Items []DictDataItem
 	Total int
+	// Builtin 表示所属字典是内置字典，只能改显示；Inherited 表示字典项来自平台，只读。
+	Builtin   bool
+	Inherited bool
 }
 
 type DictDataEditInput struct {
@@ -190,12 +193,15 @@ type DictTypeListInput struct {
 
 type DictTypeItem struct {
 	AuditInfo
-	Id     int64
-	Name   string
-	Type   string
-	Status int
-	Sort   int
-	Remark string
+	Id        int64
+	Name      string
+	Type      string
+	Status    int
+	Sort      int
+	Remark    string
+	IsBuiltin bool
+	// Inherited 表示租户未建立同编码字典、继承的平台字典，只读。
+	Inherited bool
 }
 
 type DictTypeListOutput struct {
@@ -487,18 +493,21 @@ type UserListInput struct {
 
 type UserItem struct {
 	AuditInfo
-	IdentitySourceId         int64
-	Id                       int64
-	Username                 string
-	RealName                 string
-	Avatar                   string
-	Email                    string
-	Phone                    string
-	Gender                   int
-	DeptId                   int64
-	DeptName                 string
-	PostIds                  string
-	RoleIds                  []string
+	IdentitySourceId int64
+	Id               int64
+	Username         string
+	RealName         string
+	Avatar           string
+	Email            string
+	Phone            string
+	Gender           int
+	DeptId           int64
+	DeptName         string
+	PostIds          string
+	RoleIds          []string
+	// RoleNames 是生效的角色（含身份源授予）名称；PostNames 是岗位名称，受岗位字段权限控制。
+	RoleNames                []string
+	PostNames                []string
 	IsPlatformSuperAdmin     bool
 	IsLastPlatformSuperAdmin bool
 	DeptScopeIds             []string

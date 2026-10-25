@@ -13,6 +13,10 @@ type AttachmentListReq struct {
 	Name     string `json:"name"`
 	Ext      string `json:"ext"`
 	Driver   string `json:"driver"`
+	// Uploader 按上传人用户名或姓名筛选；CreatedFrom、CreatedTo 按上传时间筛选。
+	Uploader    string `json:"uploader"`
+	CreatedFrom string `json:"createdFrom"`
+	CreatedTo   string `json:"createdTo"`
 }
 
 // AttachmentListRes 附件列表响应
@@ -64,6 +68,8 @@ type AttachmentItem struct {
 	// CreatedByName 是上传人；ThumbnailUrl 是图片的短期预览链接。
 	CreatedByName string `json:"createdByName"`
 	ThumbnailUrl  string `json:"thumbnailUrl"`
+	// StorageConfigName 是文件所在的存储配置，只对平台返回。
+	StorageConfigName string `json:"storageConfigName"`
 }
 
 // AttachmentReferencesReq 查看附件被哪些业务记录引用

@@ -40,6 +40,15 @@ type IdentityDeleteReq struct {
 	Id     int64 `json:"id" v:"required|min:1"`
 }
 type IdentityDeleteRes struct{}
+
+// IdentityStatusReq 在列表上启用或停用身份源；停用会使已签发的会话失效并收回目录授予的角色。
+type IdentityStatusReq struct {
+	g.Meta  `path:"/identity-source/status" method:"post" tags:"身份源" summary:"启用或停用身份源"`
+	Id      int64 `json:"id" v:"required|min:1"`
+	Version int64 `json:"version" v:"required|min:1"`
+	Status  int   `json:"status" v:"required|in:1,2#身份源状态无效"`
+}
+type IdentityStatusRes struct{}
 type IdentityTestReq struct {
 	g.Meta   `path:"/identity-source/test" method:"post" tags:"身份源" summary:"检查协议配置、目录连接或 LDAP 账号" transaction:"service"`
 	Id       int64  `json:"id" v:"required|min:1"`

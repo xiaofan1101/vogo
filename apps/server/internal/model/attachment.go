@@ -3,11 +3,14 @@ package model
 import "mime/multipart"
 
 type AttachmentListInput struct {
-	Page     int
-	PageSize int
-	Name     string
-	Ext      string
-	Driver   string
+	Page        int
+	PageSize    int
+	Name        string
+	Ext         string
+	Driver      string
+	Uploader    string
+	CreatedFrom string
+	CreatedTo   string
 }
 
 type AttachmentItem struct {
@@ -24,6 +27,8 @@ type AttachmentItem struct {
 	CreatedByName string
 	// ThumbnailUrl 是图片的短期预览链接，其他类型为空。
 	ThumbnailUrl string
+	// StorageConfigName 是文件所在的存储配置，只对平台显示。
+	StorageConfigName string
 }
 
 // AttachmentReference 是引用附件的一类业务记录，RecordIds 最多列出前 20 条。

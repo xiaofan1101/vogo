@@ -2755,6 +2755,9 @@
             "format": "int32",
             "type": "integer"
           },
+          "storageConfigName": {
+            "type": "string"
+          },
           "thumbnailUrl": {
             "type": "string"
           }
@@ -2763,6 +2766,12 @@
       },
       "admin.common.AttachmentListReq": {
         "properties": {
+          "createdFrom": {
+            "type": "string"
+          },
+          "createdTo": {
+            "type": "string"
+          },
           "driver": {
             "type": "string"
           },
@@ -2784,6 +2793,9 @@
             "maximum": 100,
             "minimum": 1,
             "type": "integer"
+          },
+          "uploader": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -14377,6 +14389,12 @@
       },
       "admin.system.DictDataListRes": {
         "properties": {
+          "builtin": {
+            "type": "boolean"
+          },
+          "inherited": {
+            "type": "boolean"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/admin.system.DictDataItem"
@@ -14536,6 +14554,12 @@
           },
           "id": {
             "type": "string"
+          },
+          "inherited": {
+            "type": "boolean"
+          },
+          "isBuiltin": {
+            "type": "boolean"
           },
           "name": {
             "type": "string"
@@ -16012,6 +16036,38 @@
             "type": "integer"
           }
         },
+        "type": "object"
+      },
+      "admin.system.IdentityStatusReq": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              1,
+              2
+            ],
+            "format": "int32",
+            "type": "integer"
+          },
+          "version": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "version"
+        ],
+        "type": "object"
+      },
+      "admin.system.IdentityStatusRes": {
+        "properties": {},
         "type": "object"
       },
       "admin.system.IdentitySyncItem": {
@@ -19490,6 +19546,12 @@
           "postIds": {
             "type": "string"
           },
+          "postNames": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "realName": {
             "type": "string"
           },
@@ -19497,6 +19559,12 @@
             "type": "string"
           },
           "roleIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "roleNames": {
             "items": {
               "type": "string"
             },
@@ -25297,6 +25365,30 @@
           {
             "in": "query",
             "name": "driver",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "uploader",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdTo",
             "required": false,
             "schema": {
               "type": "string"
@@ -32903,7 +32995,7 @@
         "tags": [
           "已删除数据"
         ],
-        "x-permission": "agent-manager:ca:deleted:list,agent-manager:certificate:deleted:list,agent-manager:configuration:deleted:list,agent-manager:enrollment:deleted:list,agent-manager:environment:deleted:list,agent-manager:node:deleted:list,cms:article:deleted:list,cms:doc:deleted:list,cms:doc-category:deleted:list,config-center:app:deleted:list,config-center:cluster:deleted:list,config-center:environment:deleted:list,config-center:item:deleted:list,config-center:link:deleted:list,config-center:namespace:deleted:list,dev:gen:deleted:list,job-center:alert:deleted:list,job-center:alert-event:deleted:list,job-center:attempt:deleted:list,job-center:dependency:deleted:list,job-center:execution:deleted:list,job-center:job:deleted:list,job-center:log:deleted:list,job-center:shard:deleted:list,member:group:deleted:list,member:level:deleted:list,member:menu:deleted:list,member:notice:deleted:list,member:tenant-member:deleted:list,monitor:alert-incident:deleted:list,monitor:alert-rule:deleted:list,sms:template:deleted:list,sms:variable:deleted:list,system:attachment:deleted:list,system:config:deleted:list,system:cron:deleted:list,system:dept:deleted:list,system:dict-data:deleted:list,system:dict-type:deleted:list,system:export-task:deleted:list,system:menu:deleted:list,system:notice:deleted:list,system:post:deleted:list,system:role:deleted:list,system:user:deleted:list,tenant:deleted:list,tenant:contract:deleted:list,tenant:invoice:deleted:list,tenant:order:deleted:list,tenant:package:deleted:list,tenant:quota:deleted:list,tenant:subscription:deleted:list",
+        "x-permission": "agent-manager:ca:deleted:list,agent-manager:certificate:deleted:list,agent-manager:configuration:deleted:list,agent-manager:enrollment:deleted:list,agent-manager:environment:deleted:list,agent-manager:node:deleted:list,cms:article:deleted:list,cms:doc:deleted:list,cms:doc-category:deleted:list,config-center:app:deleted:list,config-center:cluster:deleted:list,config-center:environment:deleted:list,config-center:item:deleted:list,config-center:link:deleted:list,config-center:namespace:deleted:list,dev:gen:deleted:list,job-center:alert:deleted:list,job-center:alert-event:deleted:list,job-center:attempt:deleted:list,job-center:dependency:deleted:list,job-center:execution:deleted:list,job-center:job:deleted:list,job-center:log:deleted:list,job-center:shard:deleted:list,member:group:deleted:list,member:level:deleted:list,member:menu:deleted:list,member:notice:deleted:list,member:tenant-member:deleted:list,monitor:alert-incident:deleted:list,monitor:alert-rule:deleted:list,sms:template:deleted:list,sms:variable:deleted:list,system:attachment:deleted:list,system:cron:deleted:list,system:dept:deleted:list,system:dict-data:deleted:list,system:dict-type:deleted:list,system:menu:deleted:list,system:notice:deleted:list,system:post:deleted:list,system:role:deleted:list,system:user:deleted:list,tenant:deleted:list,tenant:contract:deleted:list,tenant:invoice:deleted:list,tenant:order:deleted:list,tenant:package:deleted:list,tenant:quota:deleted:list,tenant:subscription:deleted:list",
         "x-request-type": "DeletedDataListReq",
         "x-response-type": "DeletedDataListRes"
       }
@@ -32994,7 +33086,7 @@
         "tags": [
           "已删除数据"
         ],
-        "x-permission": "agent-manager:ca:deleted:list,agent-manager:certificate:deleted:list,agent-manager:configuration:deleted:list,agent-manager:enrollment:deleted:list,agent-manager:environment:deleted:list,agent-manager:node:deleted:list,cms:article:deleted:list,cms:doc:deleted:list,cms:doc-category:deleted:list,config-center:app:deleted:list,config-center:cluster:deleted:list,config-center:environment:deleted:list,config-center:item:deleted:list,config-center:link:deleted:list,config-center:namespace:deleted:list,dev:gen:deleted:list,job-center:alert:deleted:list,job-center:alert-event:deleted:list,job-center:attempt:deleted:list,job-center:dependency:deleted:list,job-center:execution:deleted:list,job-center:job:deleted:list,job-center:log:deleted:list,job-center:shard:deleted:list,member:group:deleted:list,member:level:deleted:list,member:menu:deleted:list,member:notice:deleted:list,member:tenant-member:deleted:list,monitor:alert-incident:deleted:list,monitor:alert-rule:deleted:list,sms:template:deleted:list,sms:variable:deleted:list,system:attachment:deleted:list,system:config:deleted:list,system:cron:deleted:list,system:dept:deleted:list,system:dict-data:deleted:list,system:dict-type:deleted:list,system:export-task:deleted:list,system:menu:deleted:list,system:notice:deleted:list,system:post:deleted:list,system:role:deleted:list,system:user:deleted:list,tenant:deleted:list,tenant:contract:deleted:list,tenant:invoice:deleted:list,tenant:order:deleted:list,tenant:package:deleted:list,tenant:quota:deleted:list,tenant:subscription:deleted:list",
+        "x-permission": "agent-manager:ca:deleted:list,agent-manager:certificate:deleted:list,agent-manager:configuration:deleted:list,agent-manager:enrollment:deleted:list,agent-manager:environment:deleted:list,agent-manager:node:deleted:list,cms:article:deleted:list,cms:doc:deleted:list,cms:doc-category:deleted:list,config-center:app:deleted:list,config-center:cluster:deleted:list,config-center:environment:deleted:list,config-center:item:deleted:list,config-center:link:deleted:list,config-center:namespace:deleted:list,dev:gen:deleted:list,job-center:alert:deleted:list,job-center:alert-event:deleted:list,job-center:attempt:deleted:list,job-center:dependency:deleted:list,job-center:execution:deleted:list,job-center:job:deleted:list,job-center:log:deleted:list,job-center:shard:deleted:list,member:group:deleted:list,member:level:deleted:list,member:menu:deleted:list,member:notice:deleted:list,member:tenant-member:deleted:list,monitor:alert-incident:deleted:list,monitor:alert-rule:deleted:list,sms:template:deleted:list,sms:variable:deleted:list,system:attachment:deleted:list,system:cron:deleted:list,system:dept:deleted:list,system:dict-data:deleted:list,system:dict-type:deleted:list,system:menu:deleted:list,system:notice:deleted:list,system:post:deleted:list,system:role:deleted:list,system:user:deleted:list,tenant:deleted:list,tenant:contract:deleted:list,tenant:invoice:deleted:list,tenant:order:deleted:list,tenant:package:deleted:list,tenant:quota:deleted:list,tenant:subscription:deleted:list",
         "x-request-type": "DeletedDataPreviewReq",
         "x-response-type": "DeletedDataPreviewRes"
       }
@@ -33085,7 +33177,7 @@
         "tags": [
           "已删除数据"
         ],
-        "x-permission": "agent-manager:ca:deleted:purge,agent-manager:certificate:deleted:purge,agent-manager:configuration:deleted:purge,agent-manager:enrollment:deleted:purge,agent-manager:environment:deleted:purge,agent-manager:node:deleted:purge,cms:article:deleted:purge,cms:doc:deleted:purge,cms:doc-category:deleted:purge,config-center:app:deleted:purge,config-center:cluster:deleted:purge,config-center:environment:deleted:purge,config-center:item:deleted:purge,config-center:link:deleted:purge,config-center:namespace:deleted:purge,dev:gen:deleted:purge,job-center:alert:deleted:purge,job-center:alert-event:deleted:purge,job-center:attempt:deleted:purge,job-center:dependency:deleted:purge,job-center:execution:deleted:purge,job-center:job:deleted:purge,job-center:log:deleted:purge,job-center:shard:deleted:purge,member:group:deleted:purge,member:level:deleted:purge,member:menu:deleted:purge,member:notice:deleted:purge,member:tenant-member:deleted:purge,monitor:alert-incident:deleted:purge,monitor:alert-rule:deleted:purge,sms:template:deleted:purge,sms:variable:deleted:purge,system:attachment:deleted:purge,system:config:deleted:purge,system:cron:deleted:purge,system:dept:deleted:purge,system:dict-data:deleted:purge,system:dict-type:deleted:purge,system:export-task:deleted:purge,system:menu:deleted:purge,system:notice:deleted:purge,system:post:deleted:purge,system:role:deleted:purge,system:user:deleted:purge,tenant:deleted:purge,tenant:contract:deleted:purge,tenant:invoice:deleted:purge,tenant:order:deleted:purge,tenant:package:deleted:purge,tenant:quota:deleted:purge,tenant:subscription:deleted:purge",
+        "x-permission": "agent-manager:ca:deleted:purge,agent-manager:certificate:deleted:purge,agent-manager:configuration:deleted:purge,agent-manager:enrollment:deleted:purge,agent-manager:environment:deleted:purge,agent-manager:node:deleted:purge,cms:article:deleted:purge,cms:doc:deleted:purge,cms:doc-category:deleted:purge,config-center:app:deleted:purge,config-center:cluster:deleted:purge,config-center:environment:deleted:purge,config-center:item:deleted:purge,config-center:link:deleted:purge,config-center:namespace:deleted:purge,dev:gen:deleted:purge,job-center:alert:deleted:purge,job-center:alert-event:deleted:purge,job-center:attempt:deleted:purge,job-center:dependency:deleted:purge,job-center:execution:deleted:purge,job-center:job:deleted:purge,job-center:log:deleted:purge,job-center:shard:deleted:purge,member:group:deleted:purge,member:level:deleted:purge,member:menu:deleted:purge,member:notice:deleted:purge,member:tenant-member:deleted:purge,monitor:alert-incident:deleted:purge,monitor:alert-rule:deleted:purge,sms:template:deleted:purge,sms:variable:deleted:purge,system:attachment:deleted:purge,system:cron:deleted:purge,system:dept:deleted:purge,system:dict-data:deleted:purge,system:dict-type:deleted:purge,system:menu:deleted:purge,system:notice:deleted:purge,system:post:deleted:purge,system:role:deleted:purge,system:user:deleted:purge,tenant:deleted:purge,tenant:contract:deleted:purge,tenant:invoice:deleted:purge,tenant:order:deleted:purge,tenant:package:deleted:purge,tenant:quota:deleted:purge,tenant:subscription:deleted:purge",
         "x-request-type": "DeletedDataPurgeReq",
         "x-response-type": "DeletedDataPurgeRes"
       }
@@ -33176,7 +33268,7 @@
         "tags": [
           "已删除数据"
         ],
-        "x-permission": "agent-manager:ca:deleted:restore,agent-manager:certificate:deleted:restore,agent-manager:configuration:deleted:restore,agent-manager:enrollment:deleted:restore,agent-manager:environment:deleted:restore,agent-manager:node:deleted:restore,cms:article:deleted:restore,cms:doc:deleted:restore,cms:doc-category:deleted:restore,config-center:app:deleted:restore,config-center:cluster:deleted:restore,config-center:environment:deleted:restore,config-center:item:deleted:restore,config-center:link:deleted:restore,config-center:namespace:deleted:restore,dev:gen:deleted:restore,job-center:alert:deleted:restore,job-center:alert-event:deleted:restore,job-center:attempt:deleted:restore,job-center:dependency:deleted:restore,job-center:execution:deleted:restore,job-center:job:deleted:restore,job-center:log:deleted:restore,job-center:shard:deleted:restore,member:group:deleted:restore,member:level:deleted:restore,member:menu:deleted:restore,member:notice:deleted:restore,member:tenant-member:deleted:restore,monitor:alert-incident:deleted:restore,monitor:alert-rule:deleted:restore,sms:template:deleted:restore,sms:variable:deleted:restore,system:attachment:deleted:restore,system:config:deleted:restore,system:cron:deleted:restore,system:dept:deleted:restore,system:dict-data:deleted:restore,system:dict-type:deleted:restore,system:export-task:deleted:restore,system:menu:deleted:restore,system:notice:deleted:restore,system:post:deleted:restore,system:role:deleted:restore,system:user:deleted:restore,tenant:deleted:restore,tenant:contract:deleted:restore,tenant:invoice:deleted:restore,tenant:order:deleted:restore,tenant:package:deleted:restore,tenant:quota:deleted:restore,tenant:subscription:deleted:restore",
+        "x-permission": "agent-manager:ca:deleted:restore,agent-manager:certificate:deleted:restore,agent-manager:configuration:deleted:restore,agent-manager:enrollment:deleted:restore,agent-manager:environment:deleted:restore,agent-manager:node:deleted:restore,cms:article:deleted:restore,cms:doc:deleted:restore,cms:doc-category:deleted:restore,config-center:app:deleted:restore,config-center:cluster:deleted:restore,config-center:environment:deleted:restore,config-center:item:deleted:restore,config-center:link:deleted:restore,config-center:namespace:deleted:restore,dev:gen:deleted:restore,job-center:alert:deleted:restore,job-center:alert-event:deleted:restore,job-center:attempt:deleted:restore,job-center:dependency:deleted:restore,job-center:execution:deleted:restore,job-center:job:deleted:restore,job-center:log:deleted:restore,job-center:shard:deleted:restore,member:group:deleted:restore,member:level:deleted:restore,member:menu:deleted:restore,member:notice:deleted:restore,member:tenant-member:deleted:restore,monitor:alert-incident:deleted:restore,monitor:alert-rule:deleted:restore,sms:template:deleted:restore,sms:variable:deleted:restore,system:attachment:deleted:restore,system:cron:deleted:restore,system:dept:deleted:restore,system:dict-data:deleted:restore,system:dict-type:deleted:restore,system:menu:deleted:restore,system:notice:deleted:restore,system:post:deleted:restore,system:role:deleted:restore,system:user:deleted:restore,tenant:deleted:restore,tenant:contract:deleted:restore,tenant:invoice:deleted:restore,tenant:order:deleted:restore,tenant:package:deleted:restore,tenant:quota:deleted:restore,tenant:subscription:deleted:restore",
         "x-request-type": "DeletedDataRestoreReq",
         "x-response-type": "DeletedDataRestoreRes"
       }

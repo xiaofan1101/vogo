@@ -15,7 +15,6 @@ import (
 	"vogo/internal/dbmodel"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
-	"vogo/internal/service/monitor/logconfig"
 	"vogo/internal/tenancy"
 )
 
@@ -219,10 +218,7 @@ func (s *sConfig) StartRuntimeRefresh(ctx context.Context) {
 }
 
 func (s *sConfig) ApplyRuntime(ctx context.Context) error {
-	if err := s.applySystemTimezone(ctx); err != nil {
-		return err
-	}
-	return logconfig.LogConfig().Refresh(ctx)
+	return s.applySystemTimezone(ctx)
 }
 
 func (s *sConfig) applySystemTimezone(ctx context.Context) error {
@@ -242,8 +238,6 @@ func (s *sConfig) ApplyRuntimeChange(ctx context.Context, key string) error {
 	switch key {
 	case "system.timezone":
 		return s.applySystemTimezone(ctx)
-	case "sys.log.module":
-		return logconfig.LogConfig().Refresh(ctx)
 	default:
 		return nil
 	}

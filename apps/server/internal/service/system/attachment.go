@@ -33,6 +33,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
@@ -353,6 +354,12 @@ func (s *sAttachment) listAttachmentsTx(ctx context.Context, tx gdb.TX, tenantId
 	if err != nil {
 		return nil, 0, err
 	}
+	createdRange, err := listfilter.ParseListCreatedRange(input.CreatedFrom, input.CreatedTo)
+	if err != nil {
+		return nil, 0, err
+	}
+	// 存储配置是平台的部署信息，只在平台租户显示文件所在的配置。
+	platform := tenantId == consts.DefaultTenantId
 
 	buildModel := func() *gdb.Model {
 		model := dao.SysAttachment.Ctx(ctx).TX(tx).
@@ -367,6 +374,13 @@ func (s *sAttachment) listAttachmentsTx(ctx context.Context, tx gdb.TX, tenantId
 		}
 		if input.Driver != "" {
 			model = model.Where("a.driver", input.Driver)
+		}
+		if uploader := strings.TrimSpace(input.Uploader); uploader != "" {
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "(creator.username ILIKE ? OR creator.real_name ILIKE ?)"), "%"+uploader+"%", "%"+uploader+"%")
+		}
+		model = createdRange.Apply(model, "a.created_at")
+		if platform {
+			model = model.LeftJoin("public.sys_storage_config storage", "storage.id = a.storage_config_id")
 		}
 		return ApplyDataScopeModelCondition(model, DataScopeColumns{
 			Alias:        "creator",
@@ -383,7 +397,8 @@ func (s *sAttachment) listAttachmentsTx(ctx context.Context, tx gdb.TX, tenantId
 	offset := (input.Page - 1) * input.PageSize
 	var result []model.AttachmentItem
 	if err := buildModel().
-		Fields("a.id, a.name, a.size, a.ext, a.mime_type, a.driver, a.status, a.created_by, a.created_at, COALESCE(NULLIF(creator.real_name, ''), creator.username, '') AS created_by_name").
+		Fields("a.id, a.name, a.size, a.ext, a.mime_type, a.driver, a.status, a.created_by, a.created_at, COALESCE(NULLIF(creator.real_name, ''), creator.username, '') AS created_by_name, "+
+			map[bool]string{true: "COALESCE(storage.name, '')", false: "''"}[platform]+" AS storage_config_name").
 		Order("a.created_at DESC, a.id DESC").
 		Limit(offset, input.PageSize).
 		Scan(&result); err != nil {

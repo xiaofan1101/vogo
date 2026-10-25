@@ -104,6 +104,8 @@ const changes = computed(() =>
     : [],
 );
 const protectedRole = computed(() => workspace.value?.role.code === 'superadmin');
+// 内置角色停用或过期会让管理员失去登录管理的能力，状态与有效期固定。
+const lifecycleLocked = computed(() => Boolean(workspace.value?.role.isBuiltin));
 const displayedMenuIds = computed(() =>
   protectedRole.value
     ? workspace.value?.menus.map((menu) => menu.id) || []
@@ -383,7 +385,7 @@ function changeValue(change: PermissionChange, value: string) {
 </a-form-item><a-form-item :label="text('basicFields.status')" data-field="status">
                   <a-select
                     :value="draft.status"
-                    :disabled="protectedRole"
+                    :disabled="lifecycleLocked"
                     :options="[
                       { value: 1, label: text('enabled') },
                       { value: 2, label: text('disabled') },
@@ -404,7 +406,7 @@ function changeValue(change: PermissionChange, value: string) {
                   <a-space direction="vertical" class="w-full">
                     <a-segmented
                       :value="validityMode"
-                      :disabled="protectedRole || saving"
+                      :disabled="lifecycleLocked || saving"
                       :options="[
                         { label: $t('system.texts.permanent'), value: 'permanent' },
                         { label: $t('system.texts.customValidityPeriod'), value: 'limited' },
@@ -414,7 +416,7 @@ function changeValue(change: PermissionChange, value: string) {
                       v-if="validityMode === 'limited'"
                       v-model:value="validityRange"
                       :allow-empty="[true, true]"
-                      :disabled="protectedRole || saving"
+                      :disabled="lifecycleLocked || saving"
                       :presets="futureDateRangePresets"
                       value-format="YYYY-MM-DD HH:mm:ss"
                       show-time

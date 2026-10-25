@@ -283,7 +283,7 @@ useFieldAccess('system:role');
             <TableStatusSwitch
               v-access:code="'system:role:edit'"
               :checked="record.status === 1"
-              :disabled="record.code === 'superadmin'"
+              :disabled="record.isBuiltin"
               :request="(checked: boolean) => handleStatusChange(record, checked)"
             />
           </template>

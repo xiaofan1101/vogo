@@ -229,12 +229,10 @@
     "username": "Member account"
   },
   "export": {
-    "create": "Create export task",
     "created": "Export task created",
     "detail": "Export task details",
     "expiresAt": "File expires at",
     "fileName": "File name",
-    "invalidQuery": "Filters must be a valid JSON object",
     "progress": "Progress",
     "queryJson": "Filter JSON",
     "rowCount": "Rows",

@@ -3,7 +3,6 @@ import { $t } from '#/locales';
 const fields: Record<string, string[]> = {
   'system:dict-type': ['name', 'type'],
   'system:dict-data': ['dict_type', 'label'],
-  'system:config': ['group_name', 'name', 'key'],
   'system:notice': ['title'],
   'member:notice': ['title'],
   'member:level': ['name', 'code'],
@@ -38,7 +37,6 @@ const fields: Record<string, string[]> = {
   'job-center:log': ['stream', 'level'],
   'job-center:alert-event': ['event_type', 'channel', 'status'],
   'system:attachment': ['name', 'ext', 'driver'],
-  'system:export-task': ['export_type', 'file_name', 'status'],
   tenant: ['name', 'schema_mode'],
   'tenant:package': ['name', 'code'],
   'tenant:quota': ['quota_key', 'tenant_id'],

@@ -20,6 +20,9 @@ type DictDataListReq struct {
 type DictDataListRes struct {
 	Items []DictDataItem `json:"items"`
 	Total int            `json:"total"`
+	// Builtin 所属字典是内置字典，只能改显示；Inherited 字典项来自平台，只读。
+	Builtin   bool `json:"builtin"`
+	Inherited bool `json:"inherited"`
 }
 
 // DictDataItem 字典数据项

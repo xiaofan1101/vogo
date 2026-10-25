@@ -410,7 +410,7 @@
     "editStorageConfig": "Edit storage",
     "storageConfigHint": "New uploads go to the default storage; existing files are always read and deleted with the storage they were uploaded to.",
     "storageConnectivityOk": "Storage works: the probe file was written and deleted",
-    "setDefaultStorageConfirm": "New uploads will be stored here. Existing files are not affected.",
+    "setDefaultStorageConfirm": "A connectivity test runs first. Once it passes, new uploads are stored here; existing files are not affected.",
     "deleteStorageConfigConfirm": "This cannot be undone.",
     "storageLocationLocked": "Files already use this storage, so its location cannot change. Add a new storage and make it the default instead.",
     "localPath": "Local directory",
@@ -422,7 +422,6 @@
     "enterAStorageConfigName": "Enter a name",
     "cronHandlers": {
       "cleanExpiredLogs": "Clean expired logs",
-      "refreshConfigCache": "Refresh config cache",
       "tenant_expire_check": "Check tenant expiry",
       "tenant_expire_notify": "Tenant expiry reminders",
       "attachment_delete_queue": "Process attachment deletions",
@@ -462,6 +461,15 @@
     "enterConfirmRemark": "Enter a check note",
     "checkedResult": "Checked result",
     "cronConfirmHint": "The run was interrupted, so its result is unknown. Check the affected system, then record the result: failed runs can be retried, successful ones will not be retried.",
-    "dictionaryTypeCodeRule": "Use lowercase letters, digits and underscores, starting with a letter, up to 64 characters"
+    "dictionaryTypeCodeRule": "Use lowercase letters, digits and underscores, starting with a letter, up to 64 characters",
+    "builtinDictionary": "Built-in",
+    "platformDictionary": "Platform",
+    "overridePlatformDictionary": "The platform already has dictionary \"{name}\" with this code. After saving, this tenant uses the items defined here instead.",
+    "inheritedDictionaryReadonly": "This dictionary is inherited from the platform and is read-only. Create a dictionary with the same code to override it.",
+    "storageConfiguration": "Storage config",
+    "enterAnUploader": "Enter an uploader",
+    "userDetails": "User details",
+    "configDefault": "Default {value}",
+    "configRange": "Allowed {min}–{max}"
   }
 }

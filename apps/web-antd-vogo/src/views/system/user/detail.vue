@@ -1,0 +1,62 @@
+<script lang="ts" setup>
+import type { UserApi } from '#/api/system/user';
+
+import { $t } from '#/locales';
+
+defineOptions({ name: 'UserDetail' });
+
+defineProps<{ record?: UserApi.Item }>();
+const open = defineModel<boolean>('open', { default: false });
+
+function validityText(record: UserApi.Item) {
+  if (!record.validFrom && !record.validUntil) return $t('system.texts.permanent');
+  return $t('system.texts.arg0ToArg1', {
+    arg0: record.validFrom || $t('system.texts.unlimited'),
+    arg1: record.validUntil || $t('system.texts.unlimited'),
+  });
+}
+</script>
+
+<template>
+  <a-drawer v-model:open="open" :title="$t('system.texts.userDetails')" :width="560">
+    <a-descriptions v-if="record" bordered :column="1" size="small">
+      <a-descriptions-item :label="$t('system.texts.username')">
+        {{ record.username }}
+      </a-descriptions-item>
+      <a-descriptions-item :label="$t('system.texts.name')">
+        {{ record.realName || '—' }}
+      </a-descriptions-item>
+      <a-descriptions-item :label="$t('identity.employees.accountDepartment')">
+        {{ record.deptName || $t('identity.employees.unassigned') }}
+      </a-descriptions-item>
+      <a-descriptions-item :label="$t('system.texts.role')">
+        <a-tag v-for="name in record.roleNames ?? []" :key="name">{{ name }}</a-tag>
+        <span v-if="!record.roleNames?.length">—</span>
+      </a-descriptions-item>
+      <a-descriptions-item :label="$t('system.texts.post')">
+        {{ record.postNames?.join('、') || '—' }}
+      </a-descriptions-item>
+      <a-descriptions-item :label="$t('system.texts.email')">
+        {{ record.email || '—' }}
+      </a-descriptions-item>
+      <a-descriptions-item :label="$t('system.texts.mobileNumber')">
+        {{ record.phone || '—' }}
+      </a-descriptions-item>
+      <a-descriptions-item :label="$t('system.texts.status')">
+        {{ record.status === 1 ? $t('system.texts.active') : $t('system.texts.disabled') }}
+      </a-descriptions-item>
+      <a-descriptions-item :label="$t('system.texts.accountValidity')">
+        {{ validityText(record) }}
+      </a-descriptions-item>
+      <a-descriptions-item :label="$t('system.texts.accountLock')">
+        {{ record.isLocked ? record.lockedUntil : '—' }}
+      </a-descriptions-item>
+      <a-descriptions-item :label="$t('system.texts.remarks')">
+        {{ record.remark || '—' }}
+      </a-descriptions-item>
+      <a-descriptions-item :label="$t('system.texts.createdAt')">
+        {{ record.createdAt || '—' }}
+      </a-descriptions-item>
+    </a-descriptions>
+  </a-drawer>
+</template>

@@ -13,6 +13,8 @@ export namespace AttachmentApi {
     createdByName: string;
     /** 图片的短期预览链接，其他类型为空 */
     thumbnailUrl: string;
+    /** 文件所在的存储配置，只对平台返回 */
+    storageConfigName?: string;
   }
   /** 当前租户附件用量与上传限制；quotaMb 为 0 表示不限，allowedExt 为空表示不限后缀。 */
   export interface Usage {
@@ -37,6 +39,10 @@ export namespace AttachmentApi {
     name?: string;
     ext?: string;
     driver?: string;
+    /** 上传人用户名或姓名 */
+    uploader?: string;
+    createdFrom?: string;
+    createdTo?: string;
   }
 }
 

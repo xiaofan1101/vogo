@@ -352,20 +352,7 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 		if err != nil {
 			return err
 		}
-		// A configuration change revokes issued sessions permanently, even if a later sync validates the identity again.
-		bound, err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, SourceId: id}).WhereNotNull("user_id").Fields("user_id").Order("user_id").Limit(directory.MaxObjects + 1).Array()
-		if err != nil {
-			return err
-		}
-		if len(bound) > directory.MaxObjects {
-			return directory.ErrIncomplete
-		}
-		for _, user := range bound {
-			if err := BumpAdminSessionVersionTx(ctx, tx, tenant, user.Int64()); err != nil {
-				return err
-			}
-		}
-		if _, err = dao.AdminIdentityRoleGrant.Ctx(ctx).TX(tx).Where(do.AdminIdentityRoleGrant{TenantId: tenant, SourceId: id}).Delete(); err != nil {
+		if err := revokeSourceSessionsAndGrantsTx(ctx, tx, tenant, id); err != nil {
 			return err
 		}
 		if _, err = dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Where(do.AdminIdentityMapping{TenantId: tenant, SourceId: id}).Delete(); err != nil {
@@ -379,6 +366,53 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 		return nil
 	})
 	return id, err
+}
+
+// revokeSourceSessionsAndGrantsTx 身份源配置或启停变化后，已签发的会话永久失效（之后同步再次校验身份也不恢复），
+// 目录授予的角色收回，由下次同步按新配置重新授予。
+func revokeSourceSessionsAndGrantsTx(ctx context.Context, tx gdb.TX, tenant string, id int64) error {
+	bound, err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, SourceId: id}).WhereNotNull("user_id").Fields("user_id").Order("user_id").Limit(directory.MaxObjects + 1).Array()
+	if err != nil {
+		return err
+	}
+	if len(bound) > directory.MaxObjects {
+		return directory.ErrIncomplete
+	}
+	for _, user := range bound {
+		if err := BumpAdminSessionVersionTx(ctx, tx, tenant, user.Int64()); err != nil {
+			return err
+		}
+	}
+	_, err = dao.AdminIdentityRoleGrant.Ctx(ctx).TX(tx).Where(do.AdminIdentityRoleGrant{TenantId: tenant, SourceId: id}).Delete()
+	return err
+}
+
+// SetStatus 在列表上启用或停用身份源，按版本拒绝过期修改；与保存配置一样换新版本并收回会话和授权。
+func (s *sIdentitySource) SetStatus(ctx context.Context, id, version int64, status int) error {
+	if err := identityPermission(ctx, "manage"); err != nil {
+		return err
+	}
+	if status != consts.StatusEnabled && status != consts.StatusDisabled {
+		return identityError("身份源状态无效")
+	}
+	tenant := bizctx.TenantID(ctx)
+	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		source, err := sourceTx(ctx, tx, id, true)
+		if err != nil {
+			return err
+		}
+		if source.Version != version {
+			return identityError("身份源已被修改，请刷新后重试")
+		}
+		if source.Status == status {
+			return nil
+		}
+		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: tenant, Id: id, Version: version}).
+			Data(do.AdminIdentitySource{Status: status, Version: version + 1, UpdatedBy: bizctx.UserID(ctx)}).Update()); err != nil {
+			return err
+		}
+		return revokeSourceSessionsAndGrantsTx(ctx, tx, tenant, id)
+	})
 }
 
 func (s *sIdentitySource) Test(ctx context.Context, id int64, username, password string) (string, error) {

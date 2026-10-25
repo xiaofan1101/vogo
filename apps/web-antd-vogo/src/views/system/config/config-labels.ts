@@ -1,3 +1,5 @@
+import type { ConfigApi } from '#/api/system/config';
+
 import { $t } from '#/locales';
 
 /** 配置项在界面上的多语言名称；没有登记的配置显示服务端定义的名称。 */
@@ -61,4 +63,26 @@ export function configGroupTitle(group: string): string {
 
 export function configOptionLabel(value: string): string {
   return value;
+}
+
+type ConfigHintSource = Pick<
+  ConfigApi.Setting,
+  'defaultValue' | 'key' | 'kind' | 'max' | 'min' | 'options' | 'remark'
+>;
+
+/** 配置项说明：服务端定义的备注，加上默认值与数值的取值范围。 */
+export function configHint(item: ConfigHintSource): string {
+  const parts: string[] = [];
+  if (item.remark) parts.push(item.remark);
+  if (item.defaultValue !== '') {
+    const value =
+      item.kind === 'boolean'
+        ? $t(item.defaultValue === 'true' ? 'system.texts.yes' : 'system.texts.no')
+        : configOptionLabel(item.defaultValue);
+    parts.push($t('system.texts.configDefault', { value }));
+  }
+  if (item.kind === 'number' && item.max > item.min) {
+    parts.push($t('system.texts.configRange', { min: item.min, max: item.max }));
+  }
+  return parts.join('；');
 }

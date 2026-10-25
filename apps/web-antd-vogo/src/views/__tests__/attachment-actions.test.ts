@@ -123,4 +123,26 @@ describe('attachment actions', () => {
       'system.texts.attachmentReferenceTables.sys_export_task',
     );
   });
+
+  it('searches by uploader and shows which storage config holds each file', async () => {
+    api.list.mockResolvedValue({ items: [{ ...pdf, storageConfigName: '本地存储' }], total: 1 });
+    api.usage.mockResolvedValue({
+      allowedExt: [],
+      fileCount: 1,
+      maxSizeMb: 10,
+      quotaMb: 0,
+      totalSize: 1,
+    });
+    await mountPage();
+    expect(document.body.textContent).toContain('本地存储');
+    const input = document.querySelector<HTMLInputElement>('[data-field="uploader"] input')!;
+    input.value = '张三';
+    input.dispatchEvent(new Event('input'));
+    await flush();
+    [...document.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.trim() === 'system.texts.search2')!
+      .click();
+    await flush();
+    expect(api.list).toHaveBeenLastCalledWith(expect.objectContaining({ uploader: '张三' }));
+  });
 });

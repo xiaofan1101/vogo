@@ -752,6 +752,10 @@ func CleanupOperationsRetentionCron(ctx context.Context) error {
 			if err := systemservice.DeleteTenantRetentionBatchesTx(ctx, tx, "monitor_alert_delivery", "updated_at", scope.Id, queueCutoff); err != nil {
 				return err
 			}
+			// 已结束且文件已清理的导出任务记录与终态队列同一保留期。
+			if err := systemservice.DeleteTenantRetentionBatchesTx(ctx, tx, "sys_export_task", "updated_at", scope.Id, queueCutoff); err != nil {
+				return err
+			}
 			return systemservice.DeleteTenantRetentionBatchesTx(ctx, tx, "config_instance", "last_seen_at", scope.Id, instanceCutoff)
 		}); err != nil {
 			return err

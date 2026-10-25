@@ -410,7 +410,7 @@
     "editStorageConfig": "编辑存储配置",
     "storageConfigHint": "新上传的文件存到默认配置；已上传的文件始终按上传时的配置下载和删除。",
     "storageConnectivityOk": "存储可用：探测文件已写入并删除",
-    "setDefaultStorageConfirm": "之后新上传的文件都存到这里，已上传的文件不受影响。",
+    "setDefaultStorageConfirm": "会先测试连通性；通过后新上传的文件都存到这里，已上传的文件不受影响。",
     "deleteStorageConfigConfirm": "删除后不能恢复。",
     "storageLocationLocked": "已有附件使用这套配置，存储位置不能修改；需要换位置请新建配置后设为默认。",
     "localPath": "本地目录",
@@ -422,7 +422,6 @@
     "enterAStorageConfigName": "请输入配置名称",
     "cronHandlers": {
       "cleanExpiredLogs": "清理过期日志",
-      "refreshConfigCache": "刷新配置缓存",
       "tenant_expire_check": "检查租户到期",
       "tenant_expire_notify": "租户到期提醒",
       "attachment_delete_queue": "处理附件删除队列",
@@ -462,6 +461,15 @@
     "enterConfirmRemark": "请填写核对说明",
     "checkedResult": "核对结果",
     "cronConfirmHint": "执行进程中断导致结果未知。请到业务系统核对后选择结果：确认失败的可以重试，确认成功的不会再重试。",
-    "dictionaryTypeCodeRule": "字典类型只能包含小写字母、数字和下划线，以字母开头，最长 64 位"
+    "dictionaryTypeCodeRule": "字典类型只能包含小写字母、数字和下划线，以字母开头，最长 64 位",
+    "builtinDictionary": "内置",
+    "platformDictionary": "平台",
+    "overridePlatformDictionary": "平台已有同编码字典「{name}」，保存后本租户改用这里的字典项。",
+    "inheritedDictionaryReadonly": "这是继承的平台字典，只能查看；需要调整时新建同编码字典覆盖。",
+    "storageConfiguration": "存储配置",
+    "enterAnUploader": "请输入上传人",
+    "userDetails": "用户详情",
+    "configDefault": "默认 {value}",
+    "configRange": "可填 {min}–{max}"
   }
 }

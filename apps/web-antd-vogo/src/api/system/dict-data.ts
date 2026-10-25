@@ -50,7 +50,12 @@ export namespace DictDataApi {
 
 /** 获取字典数据列表 */
 export async function getDictDataListApi(params: DictDataApi.ListParams) {
-  return requestClient.get<{ items: DictDataApi.Item[]; total: number }>('/admin/dict-data/list', {
+  return requestClient.get<{
+    builtin?: boolean;
+    inherited?: boolean;
+    items: DictDataApi.Item[];
+    total: number;
+  }>('/admin/dict-data/list', {
     params,
   });
 }

@@ -85,9 +85,6 @@ var DeletedDataResources = map[string]DeletedDataResource{
 	"system:dict-data": {Table: "sys_dict_data", Fields: []string{"dict_type", "label"}, Query: dao.SysDictData.Ctx, ClearAudit: func(ctx context.Context) any {
 		return do.SysDictData{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL"), DeleteParentId: gdb.Raw("NULL")}
 	}},
-	"system:config": {Table: "sys_config", Fields: []string{"group_name", "name", "key"}, Query: dao.SysConfig.Ctx, MutationFields: []string{"key", "value"}, ClearAudit: func(ctx context.Context) any {
-		return do.SysConfig{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
-	}},
 	"system:notice": {Table: "admin_notice", Fields: []string{"title"}, Query: dao.AdminNotice.Ctx, Batch: true, ClearAudit: func(ctx context.Context) any {
 		return do.AdminNotice{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL"), DeleteBatchId: gdb.Raw("NULL")}
 	}},
@@ -187,9 +184,6 @@ var DeletedDataResources = map[string]DeletedDataResource{
 	}},
 	"system:attachment": {Table: "sys_attachment", Fields: []string{"name", "ext", "driver"}, Query: dao.SysAttachment.Ctx, MutationFields: []string{"path", "url", "size"}, ClearAudit: func(ctx context.Context) any {
 		return do.SysAttachment{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
-	}},
-	"system:export-task": {seedCode: "system:export:list", Table: "sys_export_task", Fields: []string{"export_type", "file_name", "status"}, Query: dao.SysExportTask.Ctx, RestoreReason: "export", PurgeReason: "history", ClearAudit: func(ctx context.Context) any {
-		return do.SysExportTask{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
 	}},
 	"tenant": {Table: "tenant", Fields: []string{"name", "schema_mode"}, Query: func(ctx context.Context) *gdb.Model { return dbmodel.Public(ctx, dao.Tenant) }, Platform: true, NoTenant: true, AllScope: true, StringID: true, seedCode: "tenant:list", RestoreReason: "archive", PurgeReason: "archive", ClearAudit: func(ctx context.Context) any {
 		return do.Tenant{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}

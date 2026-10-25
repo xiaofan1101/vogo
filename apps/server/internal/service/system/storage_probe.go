@@ -12,8 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"vogo/internal/consts"
+	"github.com/gogf/gf/v2/frame/g"
+
 	"vogo/internal/inputerror"
+	"vogo/internal/security/safelog"
 )
 
 // storageProbeDir 是连通性测试写入探测文件的目录，测试结束即删除探测文件。
@@ -42,10 +44,32 @@ func probeStorage(ctx context.Context, config storageConfig) error {
 	if err := driver.Save(ctx, object, locator, source); err != nil {
 		return storageProbeError("写入探测文件失败", err)
 	}
-	if err := deleteAttachmentObjectByLocatorOutsideTransaction(ctx, consts.DefaultTenantId, locator); err != nil {
+	if err := deleteProbeObject(ctx, config, locator.Path); err != nil {
 		return storageProbeError("删除探测文件失败", err)
 	}
 	return nil
+}
+
+// deleteProbeObject 用被测配置自己的凭据删除探测文件，修改默认配置时测试的是尚未保存的新凭据。
+func deleteProbeObject(ctx context.Context, config storageConfig, key string) error {
+	creds, err := credentialsForStorage(ctx, config)
+	if err != nil {
+		return err
+	}
+	if config.Driver == "oss" {
+		return executeOssDelete(ctx, config.Endpoint, config.Bucket, key, creds.AccessKey, creds.SecretKey)
+	}
+	return executeS3Delete(ctx, config.Endpoint, config.Bucket, config.Region, key, creds)
+}
+
+// storageConnectivityError 把探测失败整理成「连通性测试未通过：原因」。
+func storageConnectivityError(ctx context.Context, err error) error {
+	message, ok := inputerror.ClientMessage(err)
+	if !ok {
+		g.Log().Warningf(ctx, "存储连通性测试失败 error=%s", safelog.DiagnosticError(err))
+		message = "无法访问存储"
+	}
+	return inputerror.Invalid("连通性测试未通过：" + message)
 }
 
 const storageProbeErrorMaxRunes = 200

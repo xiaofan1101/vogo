@@ -7,6 +7,7 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 
 	"vogo/internal/bizctx"
+	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/fieldpolicy"
 	"vogo/internal/inputerror"
@@ -34,12 +35,13 @@ func (s *sDictData) List(ctx context.Context, req *model.DictDataListInput) (*mo
 	if err != nil {
 		return nil, err
 	}
-	filters, err := listfilter.Prepare(ctx, nil, bizctx.TenantIDOrDefault(ctx), "dictData", req.Filters, nil)
+	tenant := bizctx.TenantIDOrDefault(ctx)
+	filters, err := listfilter.Prepare(ctx, nil, tenant, "dictData", req.Filters, nil)
 	if err != nil {
 		return nil, err
 	}
-	baseModel := func() *gdb.Model {
-		model := dao.SysDictData.Ctx(ctx).Where(do.SysDictData{TenantId: bizctx.TenantIDOrDefault(ctx)})
+	query := func(ctx context.Context, tx gdb.TX, scope string) *gdb.Model {
+		model := dao.SysDictData.Ctx(ctx).TX(tx).Where(do.SysDictData{TenantId: scope})
 		if req.DictType != "" {
 			model = model.Where("dict_type", req.DictType)
 		}
@@ -53,34 +55,65 @@ func (s *sDictData) List(ctx context.Context, req *model.DictDataListInput) (*mo
 		if req.Value != "" {
 			model = model.Where(fieldpolicy.KeywordSQL(ctx, "value ILIKE ?"), "%"+strings.TrimSpace(req.Value)+"%")
 		}
-		return model
+		return filters.Apply(model)
 	}
-
-	buildModel := func() *gdb.Model { return filters.Apply(baseModel()) }
-	total, err := buildModel().Count()
+	page := func(ctx context.Context, tx gdb.TX, scope string, output *model.DictDataListOutput) error {
+		total, err := query(ctx, tx, scope).Count()
+		if err != nil {
+			return err
+		}
+		output.Total = total
+		return query(ctx, tx, scope).
+			Fields("id,dict_type,label,value,css_class,list_class,is_default,status,sort,remark,created_by,updated_by,created_at,updated_at").
+			Order("sort ASC, id ASC").Limit((req.Page-1)*req.PageSize, req.PageSize).Scan(&output.Items)
+	}
+	output := &model.DictDataListOutput{Items: []model.DictDataItem{}}
+	err = tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		if req.DictType == "" {
+			return fillDictDataAudit(ctx, tx, tenant, output, page)
+		}
+		own, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: tenant, Type: req.DictType}).Fields("id,is_builtin").One()
+		if err != nil {
+			return err
+		}
+		if !own.IsEmpty() || tenant == consts.DefaultTenantId {
+			output.Builtin = own["is_builtin"].Bool()
+			return fillDictDataAudit(ctx, tx, tenant, output, page)
+		}
+		return inheritedDictDataTx(ctx, tx, req.DictType, output, page)
+	})
 	if err != nil {
 		return nil, err
 	}
-	offset := (req.Page - 1) * req.PageSize
+	return output, nil
+}
 
-	var result []model.DictDataItem
-	if err := buildModel().
-		Fields("id,dict_type,label,value,css_class,list_class,is_default,status,sort,remark,created_by,updated_by,created_at,updated_at").
-		Order("sort ASC, id ASC").
-		Limit(offset, req.PageSize).
-		Scan(&result); err != nil {
-		return nil, err
-	}
-	if result == nil {
-		result = []model.DictDataItem{}
-	}
-	if err := audituser.Fill(ctx, bizctx.TenantIDOrDefault(ctx), result, func(item *model.DictDataItem) *model.AuditInfo {
-		return &item.AuditInfo
+// inheritedDictDataTx 租户没有这个编码的字典时，展示继承的启用平台字典，只读，不暴露平台账号的创建人信息。
+func inheritedDictDataTx(ctx context.Context, tx gdb.TX, dictType string, output *model.DictDataListOutput, page func(context.Context, gdb.TX, string, *model.DictDataListOutput) error) error {
+	if err := withPlatformDictScopeTx(ctx, tx, func(ctx context.Context, nested gdb.TX) error {
+		platform, err := dao.SysDictType.Ctx(ctx).TX(nested).Where(do.SysDictType{TenantId: consts.DefaultTenantId, Type: dictType, Status: consts.StatusEnabled}).Fields("id,is_builtin").One()
+		if err != nil || platform.IsEmpty() {
+			return err
+		}
+		output.Inherited, output.Builtin = true, platform["is_builtin"].Bool()
+		return page(ctx, nested, consts.DefaultTenantId, output)
 	}); err != nil {
-		return nil, err
+		return err
 	}
+	for index := range output.Items {
+		output.Items[index].AuditInfo = model.AuditInfo{}
+	}
+	return nil
+}
 
-	return &model.DictDataListOutput{Items: result, Total: total}, nil
+// fillDictDataAudit 读取本租户的一页字典项并补全创建人、修改人。
+func fillDictDataAudit(ctx context.Context, tx gdb.TX, tenant string, output *model.DictDataListOutput, page func(context.Context, gdb.TX, string, *model.DictDataListOutput) error) error {
+	if err := page(ctx, tx, tenant, output); err != nil {
+		return err
+	}
+	return audituser.Fill(ctx, tenant, output.Items, func(item *model.DictDataItem) *model.AuditInfo {
+		return &item.AuditInfo
+	})
 }
 
 // Edit 创建或更新字典数据
@@ -91,6 +124,9 @@ func (s *sDictData) Edit(ctx context.Context, req *model.DictDataEditInput) erro
 			return err
 		}
 		if err := ensureDictValueUniqueTx(ctx, tx, req); err != nil {
+			return err
+		}
+		if err := ensureBuiltinDictItemEditTx(ctx, tx, bizctx.TenantIDOrDefault(ctx), req.Id, req.DictType, req.Value, req.Status); err != nil {
 			return err
 		}
 		if req.Id > 0 {
@@ -154,6 +190,9 @@ func (s *sDictData) Delete(ctx context.Context, ids []int64) error {
 		return err
 	}
 	return invalidateDictOptionsAfter(ctx, tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
+		if err := ensureDictItemsNotBuiltinTx(ctx, tx, bizctx.TenantIDOrDefault(ctx), ids); err != nil {
+			return err
+		}
 		for _, id := range ids {
 			if err := relations.SoftDeleteNaturalChildTx(ctx, tx, "sys_dict_data", id); err != nil {
 				return err
@@ -170,6 +209,11 @@ func (s *sDictData) SetStatus(ctx context.Context, ids []int64, status int) erro
 		return err
 	}
 	return invalidateDictOptionsAfter(ctx, tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
+		if status != consts.StatusEnabled {
+			if err := ensureDictItemsNotBuiltinTx(ctx, tx, bizctx.TenantIDOrDefault(ctx), ids); err != nil {
+				return err
+			}
+		}
 		_, err := dao.SysDictData.Ctx(ctx).TX(tx).
 			Where(do.SysDictData{TenantId: bizctx.TenantIDOrDefault(ctx)}).
 			WhereIn("id", ids).

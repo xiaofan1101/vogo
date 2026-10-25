@@ -28,6 +28,7 @@ type SysDictTypeColumns struct {
 	Status    string //
 	Sort      string //
 	Remark    string //
+	IsBuiltin string // 系统内置字典：页面按固定值使用，不能删除、改编码或停用，字典项只能改显示
 	CreatedBy string //
 	UpdatedBy string //
 	DeletedBy string //
@@ -45,6 +46,7 @@ var sysDictTypeColumns = SysDictTypeColumns{
 	Status:    "status",
 	Sort:      "sort",
 	Remark:    "remark",
+	IsBuiltin: "is_builtin",
 	CreatedBy: "created_by",
 	UpdatedBy: "updated_by",
 	DeletedBy: "deleted_by",

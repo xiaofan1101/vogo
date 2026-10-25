@@ -1,11 +1,14 @@
 package system
 
 import (
+	"cmp"
 	"context"
+	"slices"
 
 	"github.com/gogf/gf/v2/database/gdb"
 
 	"vogo/internal/bizctx"
+	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/fieldpolicy"
 	"vogo/internal/inputerror"
@@ -33,12 +36,13 @@ func (s *sDictType) List(ctx context.Context, req *model.DictTypeListInput) (*mo
 	if err != nil {
 		return nil, err
 	}
-	filters, err := listfilter.Prepare(ctx, nil, bizctx.TenantIDOrDefault(ctx), "dictType", req.Filters, nil)
+	tenant := bizctx.TenantIDOrDefault(ctx)
+	filters, err := listfilter.Prepare(ctx, nil, tenant, "dictType", req.Filters, nil)
 	if err != nil {
 		return nil, err
 	}
-	baseModel := func() *gdb.Model {
-		model := dao.SysDictType.Ctx(ctx).Where(do.SysDictType{TenantId: bizctx.TenantIDOrDefault(ctx)})
+	query := func(ctx context.Context, tx gdb.TX, scope string) *gdb.Model {
+		model := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: scope})
 		if req.Name != "" {
 			model = model.Where(fieldpolicy.KeywordSQL(ctx, "name ILIKE ?"), "%"+req.Name+"%")
 		}
@@ -48,47 +52,98 @@ func (s *sDictType) List(ctx context.Context, req *model.DictTypeListInput) (*mo
 		if req.Status > 0 {
 			model = model.Where("status", req.Status)
 		}
-		model = createdRange.Apply(model, "created_at")
-		return model
+		return filters.Apply(createdRange.Apply(model, "created_at"))
 	}
-
-	buildModel := func() *gdb.Model { return filters.Apply(baseModel()) }
-	total, err := buildModel().Count()
+	scan := func(model *gdb.Model, items *[]model.DictTypeItem) error {
+		return model.Fields("id,name,type,status,sort,remark,is_builtin,created_by,updated_by,created_at,updated_at").
+			Order("sort ASC, id ASC").Scan(items)
+	}
+	output := &model.DictTypeListOutput{Items: []model.DictTypeItem{}}
+	err = tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		if tenant == consts.DefaultTenantId {
+			total, err := query(ctx, tx, tenant).Count()
+			if err != nil {
+				return err
+			}
+			output.Total = total
+			if err := scan(query(ctx, tx, tenant).Limit((req.Page-1)*req.PageSize, req.PageSize), &output.Items); err != nil {
+				return err
+			}
+		} else {
+			merged, err := tenantDictTypesWithPlatformTx(ctx, tx, tenant, query, scan)
+			if err != nil {
+				return err
+			}
+			output.Total = len(merged)
+			from := min((req.Page-1)*req.PageSize, len(merged))
+			output.Items = merged[from:min(from+req.PageSize, len(merged))]
+		}
+		return audituser.Fill(ctx, tenant, output.Items, func(item *model.DictTypeItem) *model.AuditInfo {
+			return &item.AuditInfo
+		})
+	})
 	if err != nil {
 		return nil, err
 	}
-	offset := (req.Page - 1) * req.PageSize
+	return output, nil
+}
 
-	var result []model.DictTypeItem
-	if err := buildModel().
-		Fields("id,name,type,status,sort,remark,created_by,updated_by,created_at,updated_at").
-		Order("sort ASC, id ASC").
-		Limit(offset, req.PageSize).
-		Scan(&result); err != nil {
+// tenantDictTypesWithPlatformTx 返回租户自己的字典类型，以及租户没有同编码类型、继承的启用平台字典。
+// 字典类型数量很少，合并后在内存中分页。
+func tenantDictTypesWithPlatformTx(
+	ctx context.Context, tx gdb.TX, tenant string,
+	query func(context.Context, gdb.TX, string) *gdb.Model,
+	scan func(*gdb.Model, *[]model.DictTypeItem) error,
+) ([]model.DictTypeItem, error) {
+	var own []model.DictTypeItem
+	if err := scan(query(ctx, tx, tenant), &own); err != nil {
 		return nil, err
 	}
-	if result == nil {
-		result = []model.DictTypeItem{}
+	codes, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: tenant}).Fields("type").Array()
+	if err != nil {
+		return nil, err
 	}
-	if err := audituser.Fill(ctx, bizctx.TenantIDOrDefault(ctx), result, func(item *model.DictTypeItem) *model.AuditInfo {
-		return &item.AuditInfo
+	overridden := make(map[string]bool, len(codes))
+	for _, code := range codes {
+		overridden[code.String()] = true
+	}
+	var platform []model.DictTypeItem
+	if err := withPlatformDictScopeTx(ctx, tx, func(ctx context.Context, nested gdb.TX) error {
+		return scan(query(ctx, nested, consts.DefaultTenantId).Where("status", consts.StatusEnabled), &platform)
 	}); err != nil {
 		return nil, err
 	}
-
-	return &model.DictTypeListOutput{Items: result, Total: total}, nil
+	merged := own
+	for _, item := range platform {
+		if overridden[item.Type] {
+			continue
+		}
+		// 平台字典只读，不暴露平台账号的创建人信息。
+		item.Inherited, item.AuditInfo = true, model.AuditInfo{}
+		merged = append(merged, item)
+	}
+	slices.SortStableFunc(merged, func(a, b model.DictTypeItem) int {
+		if a.Sort != b.Sort {
+			return a.Sort - b.Sort
+		}
+		return cmp.Compare(a.Id, b.Id)
+	})
+	return merged, nil
 }
 
 // Edit 创建或更新字典类型
 func (s *sDictType) Edit(ctx context.Context, req *model.DictTypeEditInput) error {
 	return invalidateDictOptionsAfter(ctx, tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
 		if req.Id > 0 {
-			row, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: bizctx.TenantIDOrDefault(ctx), Id: req.Id}).Fields("id,type").LockUpdate().One()
+			row, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: bizctx.TenantIDOrDefault(ctx), Id: req.Id}).Fields("id,type,is_builtin").LockUpdate().One()
 			if err != nil {
 				return err
 			}
 			if row.IsEmpty() {
 				return inputerror.Invalid("字典类型不存在")
+			}
+			if row["is_builtin"].Bool() && (row["type"].String() != req.Type || req.Status != consts.StatusEnabled) {
+				return inputerror.Invalid("系统内置字典不能修改编码或停用")
 			}
 			if row["type"].String() != req.Type {
 				if err := relations.ValidateDeletedDataReferences(ctx, tx, "sys_dict_type", req.Id, false); err != nil {
@@ -134,12 +189,15 @@ func (s *sDictType) Delete(ctx context.Context, ids []int64) error {
 	return invalidateDictOptionsAfter(ctx, tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range ids {
 			root := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: bizctx.TenantIDOrDefault(ctx), Id: id})
-			row, err := root.Fields("id").LockUpdate().One()
+			row, err := root.Fields("id,is_builtin").LockUpdate().One()
 			if err != nil {
 				return err
 			}
 			if row.IsEmpty() {
 				return inputerror.Invalid("字典类型不存在")
+			}
+			if row["is_builtin"].Bool() {
+				return inputerror.Invalid("系统内置字典不能删除")
 			}
 			if err := relations.ValidateDeletedDataReferences(ctx, tx, "sys_dict_type", id, true); err != nil {
 				return err
@@ -162,6 +220,15 @@ func (s *sDictType) SetStatus(ctx context.Context, ids []int64, status int) erro
 		return err
 	}
 	return invalidateDictOptionsAfter(ctx, tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
+		if status != consts.StatusEnabled {
+			builtin, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: bizctx.TenantIDOrDefault(ctx), IsBuiltin: true}).WhereIn("id", ids).Count()
+			if err != nil {
+				return err
+			}
+			if builtin > 0 {
+				return inputerror.Invalid("系统内置字典不能停用")
+			}
+		}
 		_, err := dao.SysDictType.Ctx(ctx).TX(tx).
 			Where(do.SysDictType{TenantId: bizctx.TenantIDOrDefault(ctx)}).
 			WhereIn("id", ids).

@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { Dayjs } from 'dayjs';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
@@ -18,6 +20,7 @@ import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 
+import { ATTACHMENT_DRIVERS, uploadedRangeParams } from './attachment-filters';
 import { uploadProblem } from './upload-check';
 
 defineOptions({ name: 'AttachmentManagement' });
@@ -34,9 +37,9 @@ const searchForm = reactive({
   name: '',
   ext: '',
   driver: '',
+  uploader: '',
+  uploadedRange: undefined as [Dayjs, Dayjs] | undefined,
 });
-
-const DRIVER_OPTIONS = ['local', 's3', 'oss'];
 // 引用来源表在界面上的名称。
 const REFERENCE_TABLES = [
   'sys_export_task',
@@ -53,12 +56,23 @@ const PREVIEW_TYPES = new Set([
   'image/webp',
 ]);
 
+// 存储配置名只对平台返回，租户看不到这一列。
+const showStorageConfig = computed(() => dataSource.value.some((item) => item.storageConfigName));
 const columns = computed(() => [
   { key: 'preview', title: $t('system.texts.preview'), width: 80 },
   { dataIndex: 'name', title: $t('system.texts.fileName'), width: 280 },
   { dataIndex: 'ext', title: $t('system.texts.fileType'), width: 100 },
   { dataIndex: 'size', title: $t('system.texts.fileSize'), width: 120 },
   { dataIndex: 'driver', title: $t('system.texts.storageMethod'), width: 100 },
+  ...(showStorageConfig.value
+    ? [
+        {
+          dataIndex: 'storageConfigName',
+          title: $t('system.texts.storageConfiguration'),
+          width: 160,
+        },
+      ]
+    : []),
   { dataIndex: 'mimeType', title: $t('system.texts.mimeType'), width: 180 },
   { dataIndex: 'createdByName', title: $t('system.texts.uploadedBy'), width: 140 },
   { dataIndex: 'createdAt', title: $t('system.texts.uploadedAt'), width: 180 },
@@ -125,6 +139,8 @@ async function loadData() {
       driver: searchForm.driver || undefined,
       ext: searchForm.ext || undefined,
       name: searchForm.name || undefined,
+      uploader: searchForm.uploader || undefined,
+      ...uploadedRangeParams(searchForm.uploadedRange),
       page: pagination.current,
       pageSize: pagination.pageSize,
     });
@@ -150,6 +166,8 @@ function handleReset() {
   searchForm.name = '';
   searchForm.ext = '';
   searchForm.driver = '';
+  searchForm.uploader = '';
+  searchForm.uploadedRange = undefined;
   pagination.current = 1;
   loadData();
 }
@@ -261,10 +279,20 @@ useFieldAccess('system:attachment');
           <a-select
             v-model:value="searchForm.driver"
             allow-clear
-            :options="DRIVER_OPTIONS.map((value) => ({ label: value.toUpperCase(), value }))"
+            :options="ATTACHMENT_DRIVERS.map((value) => ({ label: value.toUpperCase(), value }))"
             :placeholder="$t('system.texts.selectAStorageMethod')"
             style="width: 140px"
           />
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.uploadedBy')" data-field="uploader">
+          <a-input
+            v-model:value="searchForm.uploader"
+            allow-clear
+            :placeholder="$t('system.texts.enterAnUploader')"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.uploadedAt')" data-field="uploadedAt">
+          <a-range-picker v-model:value="searchForm.uploadedRange" />
         </a-form-item>
         <a-form-item>
           <a-button type="primary" @click="handleSearch">

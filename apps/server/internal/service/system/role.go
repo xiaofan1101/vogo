@@ -70,6 +70,10 @@ func validateRoleUpdate(current roleProtectionState, code string, dataScope, sta
 	if !current.IsBuiltin && IsReservedRoleCode(code) {
 		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "角色编码为系统保留编码")
 	}
+	// 内置角色停用或过期会让管理员失去登录管理的能力。
+	if current.IsBuiltin && (status != consts.StatusEnabled || validFrom != nil || validUntil != nil) {
+		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "系统内置角色必须永久启用")
+	}
 	if current.Code == consts.RoleCodePlatformSuperAdmin {
 		if current.TenantId != consts.DefaultTenantId {
 			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "平台超级管理员角色只能属于 default 租户")

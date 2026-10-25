@@ -229,12 +229,10 @@
     "username": "会员账号"
   },
   "export": {
-    "create": "创建导出任务",
     "created": "导出任务已创建",
     "detail": "导出任务详情",
     "expiresAt": "文件过期时间",
     "fileName": "文件名",
-    "invalidQuery": "筛选条件必须是有效的 JSON 对象",
     "progress": "进度",
     "queryJson": "筛选条件 JSON",
     "rowCount": "导出行数",

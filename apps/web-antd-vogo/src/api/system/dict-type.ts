@@ -10,6 +10,10 @@ export namespace DictTypeApi {
     status: number;
     sort: number;
     remark: string;
+    /** 内置字典不能删除、改编码或停用 */
+    isBuiltin?: boolean;
+    /** 继承的平台字典，只读 */
+    inherited?: boolean;
   }
   export interface ListParams {
     createdFrom?: string;

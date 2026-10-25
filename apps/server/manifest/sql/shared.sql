@@ -759,6 +759,7 @@ CREATE TABLE shared.sys_dict_type (
     status smallint DEFAULT 1,
     sort integer DEFAULT 0,
     remark text,
+    is_builtin boolean DEFAULT false NOT NULL,
     created_by bigint,
     updated_by bigint,
     deleted_by bigint,
@@ -2228,6 +2229,7 @@ COMMENT ON TABLE shared.sys_dict_data IS '字典数据表';
 COMMENT ON TABLE shared.sys_dict_type IS '字典类型表';
 COMMENT ON COLUMN shared.sys_dict_type.name IS '字典名称';
 COMMENT ON COLUMN shared.sys_dict_type.type IS '字典类型编码';
+COMMENT ON COLUMN shared.sys_dict_type.is_builtin IS '系统内置字典：页面按固定值使用，不能删除、改编码或停用，字典项只能改显示';
 COMMENT ON TABLE shared.sys_log IS '操作日志表';
 COMMENT ON TABLE shared.sys_login_log IS '登录日志表';
 COMMENT ON TABLE shared.monitor_request_bucket IS '租户请求遥测一分钟聚合桶';
@@ -2263,10 +2265,10 @@ VALUES
   (3, 'default', 1, 2, '0/1/', '市场部', 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.sys_dict_type
 -- 平台内置字典对所有租户可见，租户建立同编码字典即可覆盖；标签以 dict. 开头时由界面按语言翻译。
-INSERT INTO shared.sys_dict_type (id, tenant_id, name, type, status, sort, remark, created_at, updated_at)
+INSERT INTO shared.sys_dict_type (id, tenant_id, name, type, status, sort, remark, is_builtin, created_at, updated_at)
 VALUES
-  (1, 'default', '用户性别', 'sys_user_gender', 1, 1, '平台内置字典', NOW(), NOW()),
-  (2, 'default', '通用状态', 'sys_common_status', 1, 2, '平台内置字典', NOW(), NOW());
+  (1, 'default', '用户性别', 'sys_user_gender', 1, 1, '平台内置字典', TRUE, NOW(), NOW()),
+  (2, 'default', '通用状态', 'sys_common_status', 1, 2, '平台内置字典', TRUE, NOW(), NOW());
 -- seed: shared.sys_dict_data
 INSERT INTO shared.sys_dict_data (id, tenant_id, dict_type, label, value, list_class, is_default, status, sort, created_at, updated_at)
 VALUES
@@ -2304,13 +2306,13 @@ VALUES
   (120052, 'default', 'upload', '上传大小上限 MB', 'upload.maxSizeMb', '100', 'number', 1, 2, '单文件上传大小上限', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120053, 'default', 'upload', '允许文件后缀', 'upload.allowedExt', '.jpg,.jpeg,.png,.gif,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip', 'textarea', 1, 3, '逗号分隔，留空表示不限制', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120054, 'default', 'upload', '签名链接有效秒数', 'upload.signUrlExpireSeconds', '300', 'number', 1, 4, '私有文件临时访问链接有效时间', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120061, 'default', 'audit', '操作日志模块', 'sys.log.module', 'auth,user,role,menu,dept,post,dict,config,config-center,job-center,agent-manager,attachment,cron,notice,member,cms,monitor,sms,export,queue', 'textarea', 1, 1, '需要记录操作日志的模块，逗号分隔', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120061, 'default', 'audit', '操作日志模块', 'sys.log.module', 'auth,user,role,menu,dept,post,dict-type,dict-data,config,config-center,job-center,agent-manager,attachment,cron,notice,member,cms,monitor,sms,export-task,queue,storage-config,identity-source', 'textarea', 1, 1, '按 /admin/ 后的第一段路由匹配，逗号分隔；写操作与文件下载始终记录', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120062, 'default', 'audit', '登录日志保留天数', 'audit.loginLog.retentionDays', '180', 'number', 1, 2, '登录日志清理任务参考值', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120063, 'default', 'audit', '操作日志保留天数', 'audit.operLog.retentionDays', '180', 'number', 1, 3, '操作日志清理任务参考值', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120065, 'default', 'audit', '任务日志保留天数', 'audit.cronLog.retentionDays', '180', 'number', 1, 4, '定时任务日志清理任务参考值', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120064, 'default', 'audit', '会员登录日志保留天数', 'audit.memberLoginLog.retentionDays', '180', 'number', 1, 5, '会员登录日志清理任务参考值', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120066, 'default', 'audit', '短信发送日志保留天数', 'audit.smsSendLog.retentionDays', '180', 'number', 1, 6, '仅清理已结束的短信发送记录', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120067, 'default', 'audit', '终态队列保留天数', 'audit.queue.retentionDays', '30', 'number', 1, 7, '仅清理已完成或已取消的附件与告警投递队列', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120067, 'default', 'audit', '终态队列保留天数', 'audit.queue.retentionDays', '30', 'number', 1, 7, '清理已完成或已取消的附件与告警投递队列，以及已结束且文件已清理的导出任务记录', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120068, 'default', 'audit', '离线配置实例保留天数', 'audit.configInstance.retentionDays', '7', 'number', 1, 8, '清理超过保留期未上报心跳的配置客户端实例', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120069, 'default', 'audit', '套餐同步历史保留天数', 'audit.packageSync.retentionDays', '365', 'number', 1, 9, '平台套餐菜单同步记录保留天数', NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.agent_runtime_environment
@@ -2951,12 +2953,10 @@ WITH resources(prefix, seed_code, label, base_id) AS (
   ('sms:template','sms:template:list','短信模板',823685073537330),
   ('sms:variable','sms:variable:list','短信变量',823202286402800),
   ('system:attachment','system:attachment:list','附件',823912401680960),
-  ('system:config','system:config:list','系统配置',823377777712910),
   ('system:cron','system:cron:list','系统任务',823435326438540),
   ('system:dept','system:dept:list','部门',0),
   ('system:dict-data','system:dict-data:list','字典项',823664498762000),
   ('system:dict-type','system:dict-type:list','字典类型',823574159808070),
-  ('system:export-task','system:export:list','导出任务',823581701823020),
   ('system:menu','system:menu:list','后台菜单',0),
   ('system:notice','system:notice:list','系统通知',823861069263680),
   ('system:post','system:post:list','岗位',0),

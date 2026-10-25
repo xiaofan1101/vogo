@@ -40,8 +40,10 @@ import {
   resetListFilters,
 } from '#/utils/list-filters';
 
+import UserDetail from './detail.vue';
 import UserEdit from './edit.vue';
 import { downloadCsv, importErrorReport, userImportTemplate } from './import-template';
+import { isUserOperationLocked } from './user-operations';
 
 defineOptions({ name: 'UserManagement' });
 const { hasAccessByCodes } = useAccess();
@@ -114,6 +116,14 @@ const loading = ref(false);
 const dataSource = ref<UserApi.Item[]>([]);
 const editOpen = ref(false);
 const editRecord = ref<undefined | UserApi.Item>();
+// 只读详情不需要编辑权限，只能看列表的人也能查看账号的角色与岗位。
+const detailOpen = ref(false);
+const detailRecord = ref<undefined | UserApi.Item>();
+
+function showDetail(record: UserApi.Item) {
+  detailRecord.value = record;
+  detailOpen.value = true;
+}
 const exporting = ref(false);
 const importing = ref(false);
 const resetOpen = ref(false);
@@ -127,6 +137,10 @@ const lockUntil = ref('');
 const currentIsPlatformSuperAdmin = computed(() =>
   Boolean(userStore.userInfo?.roles?.includes('superadmin')),
 );
+const operationContext = computed(() => ({
+  currentIsPlatformSuperAdmin: currentIsPlatformSuperAdmin.value,
+  currentUserId: userStore.userInfo?.userId,
+}));
 const pagination = reactive({
   current: 1,
   pageSize: 10,
@@ -142,6 +156,9 @@ const columns = computed(() => [
   { dataIndex: 'username', title: $t('system.texts.username'), width: 120 },
   { dataIndex: 'realName', title: $t('system.texts.name'), width: 120 },
   { dataIndex: 'deptName', title: $t('identity.employees.accountDepartment'), width: 120 },
+  { key: 'roleNames', title: $t('system.texts.role'), width: 200 },
+  { key: 'postNames', title: $t('system.texts.post'), width: 140 },
+  { dataIndex: 'email', title: $t('system.texts.email'), width: 180 },
   { dataIndex: 'phone', title: $t('system.texts.mobileNumber'), width: 140 },
   { dataIndex: 'lockedUntil', title: $t('system.texts.accountLock'), width: 180 },
   { ellipsis: true, key: 'validity', title: $t('system.texts.accountValidity'), width: 220 },
@@ -160,7 +177,7 @@ const {
 } = useTableBatchSelection<UserApi.Item>({
   deleteRequest: deleteUserApi,
   getCheckboxProps: (record) => ({
-    disabled: isPlatformSuperAdminOperationDisabled(record),
+    disabled: isUserOperationLocked(record, operationContext.value),
   }),
   onSuccess: loadData,
   statusRequest: (ids, enabled) => setUserStatusApi(ids, enabled ? 1 : 2),
@@ -174,13 +191,6 @@ function formatValidity(record: UserApi.Item) {
     arg0: record.validFrom || $t('system.texts.unlimited'),
     arg1: record.validUntil || $t('system.texts.unlimited'),
   });
-}
-
-function isPlatformSuperAdminOperationDisabled(record: UserApi.Item) {
-  return (
-    record.isLastPlatformSuperAdmin ||
-    (record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin.value)
-  );
 }
 
 function isManualLockDisabled(record: UserApi.Item) {
@@ -569,7 +579,7 @@ onMounted(loadSearchOptions);
             <TableStatusSwitch
               v-access:code="'system:user:edit'"
               :checked="record.status === 1"
-              :disabled="isPlatformSuperAdminOperationDisabled(record)"
+              :disabled="isUserOperationLocked(record, operationContext)"
               :request="(checked: boolean) => handleStatusChange(record, checked)"
             />
           </template>
@@ -593,7 +603,17 @@ onMounted(loadSearchOptions);
           <template v-if="column.key === 'validity'">
             <span>{{ formatValidity(record) }}</span>
           </template>
+          <template v-if="column.key === 'roleNames'">
+            <a-tag v-for="name in record.roleNames ?? []" :key="name">{{ name }}</a-tag>
+            <span v-if="!record.roleNames?.length">—</span>
+          </template>
+          <template v-if="column.key === 'postNames'">
+            {{ record.postNames?.join('、') || '—' }}
+          </template>
           <template v-if="column.key === 'action'">
+            <a-button size="small" type="link" @click="showDetail(record)">
+              {{ $t('system.texts.details') }}
+            </a-button>
             <a-button
               v-access:code="'system:user:edit'"
               :disabled="record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin"
@@ -637,7 +657,7 @@ onMounted(loadSearchOptions);
             </a-button>
             <a-button
               v-access:code="'system:user:delete'"
-              :disabled="isPlatformSuperAdminOperationDisabled(record)"
+              :disabled="isUserOperationLocked(record, operationContext)"
               danger
               size="small"
               type="link"
@@ -650,6 +670,7 @@ onMounted(loadSearchOptions);
       </a-table>
 
       <UserEdit v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
+      <UserDetail v-model:open="detailOpen" :record="detailRecord" />
 
       <a-modal
         v-model:open="lockOpen"

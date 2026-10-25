@@ -1,0 +1,108 @@
+package system
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/frame/g"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/testutil/pgtest"
+	"vogo/utility"
+)
+
+// 内置字典被页面按固定值使用：不能删除、改编码或停用，字典项不能增删、停用或改值，只能改显示。
+func TestBuiltinDictionariesKeepTheirValuesPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		typeID, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: consts.DefaultTenantId, Type: "sys_user_gender"}).Fields("id").Value()
+		if err != nil {
+			return err
+		}
+		var item struct {
+			Id    int64  `json:"id"`
+			Label string `json:"label"`
+			Value string `json:"value"`
+		}
+		if err := dao.SysDictData.Ctx(ctx).TX(tx).Where(do.SysDictData{TenantId: consts.DefaultTenantId, DictType: "sys_user_gender", Value: "1"}).Fields("id,label,value").Scan(&item); err != nil {
+			return err
+		}
+		rejected := map[string]func() error{
+			"delete type":  func() error { return DictType().Delete(ctx, []int64{typeID.Int64()}) },
+			"disable type": func() error { return DictType().SetStatus(ctx, []int64{typeID.Int64()}, consts.StatusDisabled) },
+			"rename type": func() error {
+				return DictType().Edit(ctx, &model.DictTypeEditInput{Id: typeID.Int64(), Name: "用户性别", Type: "sys_gender", Status: 1})
+			},
+			"delete item":  func() error { return DictData().Delete(ctx, []int64{item.Id}) },
+			"disable item": func() error { return DictData().SetStatus(ctx, []int64{item.Id}, consts.StatusDisabled) },
+			"change value": func() error {
+				return DictData().Edit(ctx, &model.DictDataEditInput{Id: item.Id, DictType: "sys_user_gender", Label: item.Label, Value: "9", Status: 1})
+			},
+			"add item": func() error {
+				return DictData().Edit(ctx, &model.DictDataEditInput{DictType: "sys_user_gender", Label: "其他", Value: "3", Status: 1})
+			},
+		}
+		for name, attempt := range rejected {
+			if err := attempt(); err == nil || !strings.Contains(err.Error(), "内置") {
+				return fmt.Errorf("%s on a built-in dictionary must be rejected, got %v", name, err)
+			}
+		}
+		if err := DictData().Edit(ctx, &model.DictDataEditInput{Id: item.Id, DictType: "sys_user_gender", Label: "男士", Value: item.Value, Status: 1, Sort: 5}); err != nil {
+			return fmt.Errorf("labels of built-in items stay editable: %v", err)
+		}
+		list, err := DictType().List(ctx, &model.DictTypeListInput{Page: 1, PageSize: 50, Type: "sys_user_gender"})
+		if err != nil || len(list.Items) != 1 || !list.Items[0].IsBuiltin {
+			return fmt.Errorf("the type list must mark built-in dictionaries, got %+v %v", list, err)
+		}
+		return nil
+	})
+}
+
+// 租户能在字典页看到继承的平台字典（只读）；建立同编码字典后改为显示自己的。
+func TestTenantSeesInheritedPlatformDictionariesPostgres(t *testing.T) {
+	tenantID := pgtest.NewTenant(t)
+	t.Cleanup(func() {
+		for _, table := range []string{"shared.sys_dict_data", "shared.sys_dict_type"} {
+			if _, err := g.DB().Exec(context.Background(), "DELETE FROM "+table+" WHERE tenant_id=$1", tenantID); err != nil {
+				t.Errorf("cleanup dictionaries: %v", err)
+			}
+		}
+	})
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
+
+	types, err := DictType().List(ctx, &model.DictTypeListInput{Page: 1, PageSize: 50})
+	if err != nil {
+		t.Fatal(err)
+	}
+	inherited := map[string]bool{}
+	for _, item := range types.Items {
+		inherited[item.Type] = item.Inherited
+	}
+	if !inherited["sys_user_gender"] || !inherited["sys_common_status"] || types.Total != len(types.Items) {
+		t.Fatalf("tenants must see the platform dictionaries they inherit, got %+v", types)
+	}
+	data, err := DictData().List(ctx, &model.DictDataListInput{Page: 1, PageSize: 50, DictType: "sys_common_status"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !data.Inherited || len(data.Items) != 2 {
+		t.Fatalf("items of an inherited dictionary come from the platform, got %+v", data)
+	}
+
+	if err := DictType().Edit(ctx, &model.DictTypeEditInput{Name: "性别", Type: "sys_user_gender", Status: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if types, err = DictType().List(ctx, &model.DictTypeListInput{Page: 1, PageSize: 50, Type: "sys_user_gender"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(types.Items) != 1 || types.Items[0].Inherited || types.Items[0].Name != "性别" {
+		t.Fatalf("a tenant dictionary with the same code replaces the platform one, got %+v", types.Items)
+	}
+}

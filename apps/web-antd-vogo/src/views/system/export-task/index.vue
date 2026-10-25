@@ -5,11 +5,8 @@ import { useAccess } from '@vben/access';
 import { useUserStore } from '@vben/stores';
 import { downloadFileFromBlob } from '@vben/utils';
 
-import { message } from 'ant-design-vue';
-
 import {
   cancelExportTaskApi,
-  createExportTaskApi,
   downloadExportTaskApi,
   getExportTaskDetailApi,
   getExportTaskListApi,
@@ -25,8 +22,6 @@ import { exportTaskActions } from '../operation-actions';
 defineOptions({ name: 'SystemExportTask' });
 
 const loading = ref(false);
-const creating = ref(false);
-const createOpen = ref(false);
 const detailOpen = ref(false);
 const rows = ref<SystemOperationsApi.ExportTaskItem[]>([]);
 const detail = ref<SystemOperationsApi.ExportTaskItem>();
@@ -67,7 +62,6 @@ const search = reactive({
   exportType: undefined as string | undefined,
   status: undefined as string | undefined,
 });
-const createForm = reactive({ exportType: 'member', queryText: '{}' });
 const exportTypes = ['user', 'member', 'oper_log', 'login_log'];
 const columns = computed(() => [
   { dataIndex: 'id', title: 'ID', width: 170 },
@@ -141,25 +135,6 @@ function handleScopeChange() {
   void loadData();
 }
 
-async function createTask() {
-  let query: Record<string, any>;
-  try {
-    query = JSON.parse(createForm.queryText || '{}');
-  } catch {
-    message.warning($t('operations.export.invalidQuery'));
-    return;
-  }
-  creating.value = true;
-  try {
-    await createExportTaskApi(createForm.exportType, query);
-    message.success($t('operations.export.created'));
-    createOpen.value = false;
-    await loadData();
-  } finally {
-    creating.value = false;
-  }
-}
-
 async function showDetail(record: SystemOperationsApi.ExportTaskItem) {
   detail.value = (await getExportTaskDetailApi(record.id)).item;
   detailOpen.value = true;
@@ -200,12 +175,7 @@ useFieldAccess('system:export-task');
 </script>
 
 <template>
-  <BusinessDataView
-    :title="$t('operations.export.title')"
-    resource="system:export-task"
-    @restored="loadData"
-    @change="handleDataViewChange"
-  >
+  <BusinessDataView :title="$t('operations.export.title')" @change="handleDataViewChange">
     <template #search>
       <div v-access:code="'system:export:list'" class="flex flex-wrap items-center gap-2">
         <a-space wrap>
@@ -256,13 +226,6 @@ useFieldAccess('system:export-task');
             </a-radio-button>
           </a-radio-group>
         </a-space>
-      </div>
-    </template>
-    <template #actions>
-      <div v-access:code="'system:export:list'" class="flex flex-wrap items-center gap-2">
-        <a-button v-access:code="'system:export:create'" type="primary" @click="createOpen = true">
-          {{ $t('operations.export.create') }}
-        </a-button>
       </div>
     </template>
     <div v-access:code="'system:export:list'" class="px-5 pb-5">
@@ -329,24 +292,6 @@ useFieldAccess('system:export-task');
         </template>
       </a-table>
 
-      <a-modal
-        v-model:open="createOpen"
-        :confirm-loading="creating"
-        :title="$t('operations.export.create')"
-        @ok="createTask"
-      >
-        <a-form layout="vertical">
-          <a-form-item :label="$t('operations.export.type')">
-            <a-select v-model:value="createForm.exportType">
-              <a-select-option v-for="item in exportTypes" :key="item" :value="item">
-                {{ typeLabel(item) }}
-              </a-select-option>
-            </a-select>
-</a-form-item><a-form-item :label="$t('operations.export.queryJson')">
-            <a-textarea v-model:value="createForm.queryText" :rows="8" />
-          </a-form-item>
-        </a-form>
-      </a-modal>
       <a-drawer v-model:open="detailOpen" :title="$t('operations.export.detail')" :width="680">
         <a-descriptions v-if="detail" bordered :column="1" size="small">
           <a-descriptions-item

@@ -1,6 +1,7 @@
 package config
 
 import (
+	"github.com/gogf/gf/v2/frame/g"
 	"strings"
 	"testing"
 
@@ -75,5 +76,13 @@ func TestTenantSettingsInheritPlatformValuesPostgres(t *testing.T) {
 	}
 	if got := Config().RuntimeIntForTenant(ctx, tenantID, "security.login.maxFailedAttempts", 99); got != 5 {
 		t.Fatalf("reset setting must inherit the platform value again, got %d", got)
+	}
+	// 恢复默认就是不再自定义，不留已删除记录，回收站里也不会出现可「恢复」的旧值。
+	left, err := g.DB().GetValue(ctx, "SELECT COUNT(*) FROM shared.sys_config WHERE tenant_id=$1 AND key=$2", tenantID, "security.login.maxFailedAttempts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if left.Int() != 0 {
+		t.Fatalf("reset must remove the custom value completely, %d rows left", left.Int())
 	}
 }

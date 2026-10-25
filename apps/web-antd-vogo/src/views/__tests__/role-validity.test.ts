@@ -39,10 +39,14 @@ describe('role validity', () => {
     expect(roleEditSource).toContain(':disabled="workspace.role.isBuiltin"');
     expect(roleEditSource).toContain("workspace.value?.role.code === 'superadmin'");
     expect(roleListSource).toContain("$t('system.texts.builtInRole')");
-    expect(roleListSource).toContain(':disabled="record.code === \'superadmin\'"');
+    expect(roleListSource).toContain(':disabled="record.isBuiltin"');
+    expect(roleEditSource).toContain(
+      'const lifecycleLocked = computed(() => Boolean(workspace.value?.role.isBuiltin));',
+    );
+    expect(roleEditSource).toContain(':disabled="lifecycleLocked"');
     expect(roleListSource).toContain('v-if="!record.isBuiltin"');
     expect(userApiSource).toContain('isPlatformSuperAdmin: boolean');
     expect(userEditSource).toContain('isPlatformSuperAdmin');
-    expect(userListSource).toContain('isPlatformSuperAdminOperationDisabled(record)');
+    expect(userListSource).toContain('isUserOperationLocked(record, operationContext)');
   });
 });

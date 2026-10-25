@@ -69,7 +69,6 @@
   "resources": {
     "system:dict-type": "Sys dict type",
     "system:dict-data": "Sys dict data",
-    "system:config": "Sys config",
     "system:notice": "Admin notice",
     "member:notice": "Tenant member notice",
     "member:level": "Tenant member level",
@@ -104,7 +103,6 @@
     "job-center:log": "Job log chunk",
     "job-center:alert-event": "Job alert event",
     "system:attachment": "Sys attachment",
-    "system:export-task": "Sys export task",
     "tenant": "Tenant",
     "tenant:package": "Tenant package",
     "tenant:quota": "Tenant quota",

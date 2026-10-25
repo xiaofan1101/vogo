@@ -7,17 +7,26 @@ import { type DictTypeApi, editDictTypeApi } from '#/api/system/dict-type';
 import { invalidateDictOptions } from '#/composables/use-dict-options';
 import { $t } from '#/locales';
 
+import { dictTypeActions } from './dict-permissions';
 import { DICT_TYPE_CODE_PATTERN } from './dict-type-code';
 
 defineOptions({ name: 'DictTypeEdit' });
 
 const props = defineProps<{
+  platformTypes?: { name: string; type: string }[];
   record?: DictTypeApi.Item;
 }>();
 
 const emit = defineEmits<{
   success: [];
 }>();
+const actions = computed(() => dictTypeActions(props.record ?? {}));
+// 新建与平台同编码的字典会覆盖平台字典，租户看到的选项改为自己的。
+const overriddenPlatform = computed(() =>
+  props.record
+    ? undefined
+    : props.platformTypes?.find((item) => item.type === formState.value.type.trim()),
+);
 
 const open = defineModel<boolean>('open', { default: false });
 
@@ -99,7 +108,17 @@ async function handleOk() {
       <a-form-item :label="$t('system.texts.dictionaryType')" name="type">
         <a-input
           v-model:value="formState.type"
+          :disabled="!actions.editCode"
           :placeholder="$t('system.texts.enterADictionaryType')"
+        />
+        <a-alert
+          v-if="overriddenPlatform"
+          class="mt-2"
+          :message="
+            $t('system.texts.overridePlatformDictionary', { name: overriddenPlatform.name })
+          "
+          show-icon
+          type="warning"
         />
       </a-form-item>
       <a-form-item :label="$t('system.texts.sortOrder')" name="sort">
@@ -111,7 +130,11 @@ async function handleOk() {
         />
       </a-form-item>
       <a-form-item :label="$t('system.texts.status')" name="status">
-        <a-select v-model:value="formState.status" :placeholder="$t('system.texts.selectAStatus')">
+        <a-select
+          v-model:value="formState.status"
+          :disabled="!actions.toggle"
+          :placeholder="$t('system.texts.selectAStatus')"
+        >
           <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
           <a-select-option :value="2">{{ $t('system.texts.disabled') }}</a-select-option>
         </a-select>

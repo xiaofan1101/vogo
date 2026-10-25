@@ -48,7 +48,7 @@ func mapDictDataItems(items []model.DictDataItem) []v1.DictDataItem {
 }
 
 func mapDictDataListOutput(output *model.DictDataListOutput) *v1.DictDataListRes {
-	return &v1.DictDataListRes{Items: mapDictDataItems(output.Items), Total: output.Total}
+	return &v1.DictDataListRes{Items: mapDictDataItems(output.Items), Total: output.Total, Builtin: output.Builtin, Inherited: output.Inherited}
 }
 
 func mapDictDataEditInput(req *v1.DictDataEditReq) *model.DictDataEditInput {
@@ -82,7 +82,7 @@ func mapDictTypeListInput(req *v1.DictTypeListReq) *model.DictTypeListInput {
 func mapDictTypeListOutput(output *model.DictTypeListOutput) *v1.DictTypeListRes {
 	items := make([]v1.DictTypeItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.DictTypeItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Name: item.Name, Type: item.Type, Status: item.Status, Sort: item.Sort, Remark: item.Remark})
+		items = append(items, v1.DictTypeItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Name: item.Name, Type: item.Type, Status: item.Status, Sort: item.Sort, Remark: item.Remark, IsBuiltin: item.IsBuiltin, Inherited: item.Inherited})
 	}
 	return &v1.DictTypeListRes{Items: items, Total: output.Total}
 }
@@ -138,7 +138,7 @@ func mapUserListInput(req *v1.UserListReq) *model.UserListInput {
 func mapUserListOutput(output *model.UserListOutput) *v1.UserListRes {
 	items := make([]v1.UserItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.UserItem{IdentitySourceId: item.IdentitySourceId, AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Username: item.Username, RealName: item.RealName, Avatar: item.Avatar, Email: item.Email, Phone: item.Phone, Gender: item.Gender, DeptId: item.DeptId, DeptName: item.DeptName, PostIds: item.PostIds, RoleIds: item.RoleIds, IsPlatformSuperAdmin: item.IsPlatformSuperAdmin, IsLastPlatformSuperAdmin: item.IsLastPlatformSuperAdmin, DeptScopeIds: item.DeptScopeIds, ValidFrom: item.ValidFrom, ValidUntil: item.ValidUntil, LockedUntil: item.LockedUntil, IsLocked: item.IsLocked, Status: item.Status, Sort: item.Sort, Remark: item.Remark})
+		items = append(items, v1.UserItem{IdentitySourceId: item.IdentitySourceId, AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Username: item.Username, RealName: item.RealName, Avatar: item.Avatar, Email: item.Email, Phone: item.Phone, Gender: item.Gender, DeptId: item.DeptId, DeptName: item.DeptName, PostIds: item.PostIds, RoleIds: item.RoleIds, RoleNames: item.RoleNames, PostNames: item.PostNames, IsPlatformSuperAdmin: item.IsPlatformSuperAdmin, IsLastPlatformSuperAdmin: item.IsLastPlatformSuperAdmin, DeptScopeIds: item.DeptScopeIds, ValidFrom: item.ValidFrom, ValidUntil: item.ValidUntil, LockedUntil: item.LockedUntil, IsLocked: item.IsLocked, Status: item.Status, Sort: item.Sort, Remark: item.Remark})
 	}
 	return &v1.UserListRes{SearchableFields: output.SearchableFields, Items: items, Total: output.Total}
 }

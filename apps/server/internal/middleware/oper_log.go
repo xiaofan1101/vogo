@@ -88,7 +88,7 @@ func OperLog(r *ghttp.Request) {
 	parts := strings.Split(strings.TrimPrefix(normalizePermissionPath(path), "/admin/"), "/")
 	action := parts[len(parts)-1]
 	critical := r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions
-	if !critical && !isOperationLogModuleEnabled(r.GetCtx(), parts[0]) {
+	if !critical && !alwaysAuditedRead(path) && !isOperationLogModuleEnabled(r.GetCtx(), parts[0]) {
 		r.Middleware.Next()
 		return
 	}
@@ -249,6 +249,11 @@ func logOperationAuditError(entry operationLogEntry, err error) {
 	g.Log().Errorf(ctx, "操作审计持久化失败 auditId=%d error=%s", entry.Id, safelog.DiagnosticError(err))
 }
 
+// alwaysAuditedRead 下载文件可能带走业务数据，不受操作日志模块配置影响。
+func alwaysAuditedRead(path string) bool {
+	return strings.HasSuffix(normalizePermissionPath(path), "/download")
+}
+
 func isOperationLogModuleEnabled(ctx context.Context, module string) bool {
 	// Recovery changes effective permissions and purge is irreversible. These
 	// lifecycle operations and notification channel changes retain an audit trail
@@ -256,7 +261,8 @@ func isOperationLogModuleEnabled(ctx context.Context, module string) bool {
 	if module == "deleted-data" || module == "notification-center" {
 		return true
 	}
-	value := systemconfig.Config().RuntimeString(ctx, "sys.log.module", "auth,user,role,menu,dept,post,dict,config,config-center,job-center,agent-manager,attachment,cron,notice,member,cms")
+	def, _ := systemconfig.DefinitionFor("sys.log.module")
+	value := systemconfig.Config().RuntimeString(ctx, "sys.log.module", def.Default)
 	for _, item := range strings.Split(value, ",") {
 		if strings.TrimSpace(item) == module {
 			return true

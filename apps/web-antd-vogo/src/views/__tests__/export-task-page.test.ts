@@ -19,7 +19,7 @@ vi.mock('#/composables/use-field-access', () => ({ useFieldAccess: vi.fn() }));
 vi.mock('#/components/business-data-view.vue', () => ({
   default: {
     setup(_: unknown, { slots }: { slots: Slots }) {
-      return () => h('main', [slots.search?.(), slots.default?.()]);
+      return () => h('main', [slots.search?.(), slots.actions?.(), slots.default?.()]);
     },
   },
 }));
@@ -139,6 +139,14 @@ describe('export task page', () => {
     vi.advanceTimersByTime(9000);
     await flush();
     expect(api.list).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves creating exports to the list pages instead of a hand-written query', async () => {
+    api.codes = ['system:export:create', 'system:export:list'];
+    api.list.mockResolvedValue({ items: [], total: 0 });
+    await mountPage();
+    expect(document.body.textContent).not.toContain('operations.export.create');
+    expect(document.querySelector('textarea')).toBeNull();
   });
 
   it('lets auditors switch to every user’s exports without acting on them', async () => {

@@ -1952,6 +1952,7 @@
         "status",
         "sort",
         "remark",
+        "is_builtin",
         "created_by",
         "updated_by",
         "deleted_by",
@@ -2800,6 +2801,20 @@
           "writable": true
         },
         {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "postNames",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Post names",
+          "nameEn": "Post names",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
           "allowedModes": ["hidden", "readonly", "editable"],
           "code": "realName",
           "column": "real_name",
@@ -2828,6 +2843,20 @@
           "sensitive": false,
           "sources": [],
           "writable": true
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "roleNames",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Role names",
+          "nameEn": "Role names",
+          "output": true,
+          "sensitive": false,
+          "writable": false
         },
         {
           "allowedModes": ["hidden", "readonly", "editable"],
@@ -5172,6 +5201,20 @@
       "code": "system:dict-type",
       "fields": [
         {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "inherited",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Inherited",
+          "nameEn": "Inherited",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
           "allowedModes": ["hidden", "readonly", "editable"],
           "code": "name",
           "column": "name",
@@ -5382,6 +5425,20 @@
         },
         {
           "allowedModes": [],
+          "code": "isBuiltin",
+          "column": "is_builtin",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "内置角色标识",
+          "nameEn": "Is builtin",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": [],
           "code": "tenantId",
           "column": "tenant_id",
           "columnPath": [],
@@ -5414,6 +5471,20 @@
       "code": "system:dict-data",
       "fields": [
         {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "builtin",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Builtin",
+          "nameEn": "Builtin",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
           "allowedModes": ["hidden", "readonly", "editable"],
           "code": "cssClass",
           "column": "css_class",
@@ -5442,6 +5513,20 @@
           "sensitive": false,
           "sources": [],
           "writable": true
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "inherited",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Inherited",
+          "nameEn": "Inherited",
+          "output": true,
+          "sensitive": false,
+          "writable": false
         },
         {
           "allowedModes": ["hidden", "readonly", "editable"],
@@ -6088,6 +6173,20 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
+          "code": "storageConfigName",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Storage config name",
+          "nameEn": "Storage config name",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
           "code": "thumbnailUrl",
           "column": "",
           "columnPath": [],
@@ -6097,6 +6196,20 @@
           "name": "Thumbnail url",
           "nameEn": "Thumbnail url",
           "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "uploader",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Uploader",
+          "nameEn": "Uploader",
+          "output": false,
           "sensitive": false,
           "writable": false
         },
@@ -29279,12 +29392,16 @@
         "items[].name": "system:attachment.name",
         "items[].size": "system:attachment.size",
         "items[].status": "system:attachment.status",
+        "items[].storageConfigName": "system:attachment.storageConfigName",
         "items[].thumbnailUrl": "system:attachment.thumbnailUrl"
       },
       "queries": {
+        "createdFrom": "system:attachment.createdAt",
+        "createdTo": "system:attachment.createdAt",
         "driver": "system:attachment.driver",
         "ext": "system:attachment.ext",
-        "name": "system:attachment.name"
+        "name": "system:attachment.name",
+        "uploader": "system:attachment.uploader"
       },
       "recordKey": "",
       "resource": "system:attachment"
@@ -29840,6 +29957,8 @@
       "inputs": {},
       "operation": "DictDataList",
       "outputs": {
+        "builtin": "system:dict-data.builtin",
+        "inherited": "system:dict-data.inherited",
         "items[].createdAt": "system:dict-data.createdAt",
         "items[].createdBy": "system:dict-data.createdBy",
         "items[].createdByName": "system:dict-data.createdByName",
@@ -29874,6 +29993,7 @@
         "items[].createdAt": "system:dict-type.createdAt",
         "items[].createdBy": "system:dict-type.createdBy",
         "items[].createdByName": "system:dict-type.createdByName",
+        "items[].inherited": "system:dict-type.inherited",
         "items[].name": "system:dict-type.name",
         "items[].remark": "system:dict-type.remark",
         "items[].sort": "system:dict-type.sort",
@@ -31598,9 +31718,11 @@
         "items[].lockedUntil": "system:user.lockedUntil",
         "items[].phone": "system:user.phone",
         "items[].postIds": "system:user.postIds",
+        "items[].postNames": "system:user.postNames",
         "items[].realName": "system:user.realName",
         "items[].remark": "system:user.remark",
         "items[].roleIds": "system:user.roleIds",
+        "items[].roleNames": "system:user.roleNames",
         "items[].sort": "system:user.sort",
         "items[].status": "system:user.status",
         "items[].updatedAt": "system:user.updatedAt",

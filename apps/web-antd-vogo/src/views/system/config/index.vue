@@ -9,7 +9,7 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 
-import { configGroupTitle, configLabel, configOptionLabel } from './config-labels';
+import { configGroupTitle, configHint, configLabel, configOptionLabel } from './config-labels';
 
 defineOptions({ name: 'ConfigManagement' });
 
@@ -172,11 +172,7 @@ useFieldAccess('system:config');
 </script>
 
 <template>
-  <BusinessDataView
-    :title="$t('navigation.ConfigManagement')"
-    resource="system:config"
-    @restored="loadData"
-  >
+  <BusinessDataView :title="$t('navigation.ConfigManagement')">
     <div class="system-config-page px-5 py-4">
       <a-alert
         class="mb-3"
@@ -252,7 +248,11 @@ useFieldAccess('system:config');
             class="system-config-form"
             layout="vertical"
           >
-            <a-form-item v-for="item in activeGroup.items" :key="item.key">
+            <a-form-item
+              v-for="item in activeGroup.items"
+              :key="item.key"
+              :extra="configHint(item)"
+            >
               <template #label>
                 <span class="system-config-label">
                   {{ configLabel(item.key, item.name) }}

@@ -3,7 +3,6 @@ package system
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"regexp"
 	"strings"
 	"time"
@@ -150,15 +149,9 @@ func scanDictOptionsTx(ctx context.Context, tx gdb.TX, tenant string, types []st
 	return nil
 }
 
-var errPlatformDictReadDone = errors.New("rollback platform dictionary read scope")
-
-// readPlatformDictOptionsTx 在保存点里切到平台租户读取平台字典，并把平台已建立的类型记入 defined；
-// 回滚保存点即恢复调用方的租户上下文。
+// readPlatformDictOptionsTx 读取平台字典选项，并把平台已建立的类型记入 defined。
 func readPlatformDictOptionsTx(ctx context.Context, tx gdb.TX, types []string, result map[string][]model.DictOption, defined map[string]bool) error {
-	err := tx.Transaction(ctx, func(ctx context.Context, nested gdb.TX) error {
-		if err := tenancy.SetTenantScopeTx(ctx, nested, consts.DefaultTenantId, "shared"); err != nil {
-			return err
-		}
+	return withPlatformDictScopeTx(ctx, tx, func(ctx context.Context, nested gdb.TX) error {
 		rows, err := dao.SysDictType.Ctx(ctx).TX(nested).
 			Where(do.SysDictType{TenantId: consts.DefaultTenantId}).
 			WhereIn("type", types).Fields("type,status").All()
@@ -172,15 +165,8 @@ func readPlatformDictOptionsTx(ctx context.Context, tx gdb.TX, types []string, r
 				enabled = append(enabled, row["type"].String())
 			}
 		}
-		if err := scanDictOptionsTx(ctx, nested, consts.DefaultTenantId, enabled, result); err != nil {
-			return err
-		}
-		return errPlatformDictReadDone
+		return scanDictOptionsTx(ctx, nested, consts.DefaultTenantId, enabled, result)
 	})
-	if errors.Is(err, errPlatformDictReadDone) {
-		return nil
-	}
-	return err
 }
 
 func dictOptionsCacheKey(tenant, dictType string) string {

@@ -27,6 +27,7 @@ import {
 } from '#/utils/list-filters';
 
 import DictData from './data.vue';
+import { dictTypeActions } from './dict-permissions';
 import DictTypeEdit from './edit.vue';
 
 defineOptions({ name: 'DictManagement' });
@@ -49,6 +50,12 @@ const editOpen = ref(false);
 const editRecord = ref<DictTypeApi.Item | undefined>();
 const dataOpen = ref(false);
 const currentDictType = ref('');
+// 当前列表里继承的平台字典，新建同编码字典时提示将覆盖。
+const platformTypes = computed(() =>
+  dataSource.value
+    .filter((item) => item.inherited)
+    .map((item) => ({ name: item.name, type: item.type })),
+);
 const pagination = reactive({
   current: 1,
   pageSize: 10,
@@ -77,6 +84,7 @@ const {
   selectedRowKeys: batchSelectedRowKeys,
 } = useTableBatchSelection<DictTypeApi.Item>({
   deleteRequest: deleteDictTypeApi,
+  getCheckboxProps: (record) => ({ disabled: !dictTypeActions(record).toggle }),
   onSuccess: () => {
     invalidateDictOptions();
     return loadData();
@@ -266,10 +274,20 @@ useFieldAccess('system:dict-type');
         @change="handleTableChange"
       >
         <template #bodyCell="{ column, record }">
+          <template v-if="column.dataIndex === 'name'">
+            {{ record.name }}
+            <a-tag v-if="record.isBuiltin" class="ml-1">
+              {{ $t('system.texts.builtinDictionary') }}
+            </a-tag>
+            <a-tag v-if="record.inherited" class="ml-1" color="blue">
+              {{ $t('system.texts.platformDictionary') }}
+            </a-tag>
+          </template>
           <template v-if="column.dataIndex === 'status'">
             <TableStatusSwitch
               v-access:code="'system:dict-type:status'"
               :checked="record.status === 1"
+              :disabled="!dictTypeActions(record).toggle"
               :request="(checked: boolean) => handleStatusChange(record, checked)"
             />
           </template>
@@ -278,6 +296,7 @@ useFieldAccess('system:dict-type');
               {{ $t('system.texts.dictionaryEntries') }}
             </a-button>
             <a-button
+              v-if="dictTypeActions(record).edit"
               v-access:code="'system:dict-type:edit'"
               size="small"
               type="link"
@@ -286,6 +305,7 @@ useFieldAccess('system:dict-type');
               {{ $t('system.texts.edit') }}
             </a-button>
             <a-button
+              v-if="dictTypeActions(record).delete"
               v-access:code="'system:dict-type:delete'"
               danger
               size="small"
@@ -298,7 +318,12 @@ useFieldAccess('system:dict-type');
         </template>
       </a-table>
 
-      <DictTypeEdit v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
+      <DictTypeEdit
+        v-model:open="editOpen"
+        :platform-types="platformTypes"
+        :record="editRecord"
+        @success="handleSuccess"
+      />
       <DictData v-model:open="dataOpen" :dict-type="currentDictType" />
     </div>
   </BusinessDataView>

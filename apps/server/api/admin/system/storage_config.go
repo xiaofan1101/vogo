@@ -34,7 +34,7 @@ type StorageConfigListRes struct {
 
 // StorageConfigEditReq 新建或修改存储配置；secretKey 留空时保留已保存的密钥
 type StorageConfigEditReq struct {
-	g.Meta        `path:"/edit" method:"post" tags:"存储配置" summary:"新建或修改存储配置"`
+	g.Meta        `path:"/edit" method:"post" tags:"存储配置" summary:"新建或修改存储配置" transaction:"service"`
 	Id            int64  `json:"id"`
 	Name          string `json:"name" v:"required#请填写配置名称"`
 	Driver        string `json:"driver" v:"required|in:local,s3,minio,oss#请选择存储驱动|存储驱动无效"`
@@ -56,7 +56,7 @@ type StorageConfigEditRes struct {
 
 // StorageConfigDefaultReq 指定新上传使用的存储配置
 type StorageConfigDefaultReq struct {
-	g.Meta `path:"/default" method:"post" tags:"存储配置" summary:"设为默认存储配置"`
+	g.Meta `path:"/default" method:"post" tags:"存储配置" summary:"设为默认存储配置" transaction:"service"`
 	Id     int64 `json:"id" v:"required#请选择存储配置"`
 }
 

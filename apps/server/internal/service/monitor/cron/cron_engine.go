@@ -14,7 +14,6 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	monitorservice "vogo/internal/service/monitor"
-	"vogo/internal/service/monitor/logconfig"
 	systemservice "vogo/internal/service/system"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/service/system/exporttask"
@@ -66,7 +65,6 @@ func (s *sCronEngine) Start(ctx context.Context) error {
 func builtInCronFuncs() map[string]CronFunc {
 	return map[string]CronFunc{
 		"cleanExpiredLogs":        cleanExpiredLogs,
-		"refreshConfigCache":      refreshConfigCache,
 		"tenant_expire_check":     tenantservice.TenantCron().CheckExpire,
 		"tenant_expire_notify":    tenantservice.TenantCron().NotifyExpiring,
 		"attachment_delete_queue": systemservice.Attachment().ProcessDeleteQueue,
@@ -90,7 +88,7 @@ func (s *sCronEngine) ValidateTask(_ context.Context, invokeTarget, expression s
 
 func isGlobalCronFunc(invokeTarget string) bool {
 	switch invokeTarget {
-	case "cleanExpiredLogs", "refreshConfigCache", "tenant_expire_check", "tenant_expire_notify", "attachment_delete_queue", "monitor_collect", "monitor_alert_evaluate", "export_task_process", "ops_retention_cleanup", "sms_send_recovery", "tenant_archive_purge", "orphan_integrity_scan":
+	case "cleanExpiredLogs", "tenant_expire_check", "tenant_expire_notify", "attachment_delete_queue", "monitor_collect", "monitor_alert_evaluate", "export_task_process", "ops_retention_cleanup", "sms_send_recovery", "tenant_archive_purge", "orphan_integrity_scan":
 		return true
 	default:
 		return false
@@ -156,9 +154,4 @@ func retentionCutoffTx(ctx context.Context, tx gdb.TX, tenantId, key string, fal
 		days = fallbackDays
 	}
 	return time.Now().AddDate(0, 0, -days)
-}
-
-// refreshConfigCache 刷新操作日志模块配置缓存
-func refreshConfigCache(ctx context.Context) error {
-	return logconfig.LogConfig().Refresh(ctx)
 }

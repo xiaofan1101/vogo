@@ -23,15 +23,18 @@ import {
   previewIdentitySourceApi,
   revokeIdentityAccountApi,
   saveIdentitySourceApi,
+  setIdentitySourceStatusApi,
   testIdentitySourceApi,
 } from '#/api/system/identity-source';
 import { getRoleListApi, type RoleApi } from '#/api/system/role';
 import { getUserListApi } from '#/api/system/user';
 import BusinessDataView from '#/components/business-data-view.vue';
+import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { $t } from '#/locales';
 
 import DepartmentEmployees from '../dept/employees.vue';
 import FederationFields from './federation-fields.vue';
+import { IDENTITY_ACCOUNT_STATUSES, runSummaryText } from './identity-display';
 import OrganizationFields from './organization-fields.vue';
 import {
   dataOnly,
@@ -76,6 +79,7 @@ const runs = ref<IdentityRun[]>([]);
 const items = ref<IdentityItem[]>([]);
 const subPaging = reactive({ current: 1, pageSize: 20, total: 0 });
 const accountKeyword = ref('');
+const accountStatus = ref<string>();
 const itemPaging = reactive({ current: 1, pageSize: 20, total: 0 });
 const selectedRun = ref<IdentityRun>();
 const previewOpen = ref(false);
@@ -88,7 +92,7 @@ const testUser = ref('');
 const testPassword = ref('');
 let timer: ReturnType<typeof setTimeout> | undefined;
 const columns = computed(() =>
-  ['name', 'kind', 'status', 'lastSyncAt', 'lastError', 'action'].map((key) => ({
+  ['name', 'kind', 'status', 'boundUsers', 'lastSyncAt', 'lastError', 'action'].map((key) => ({
     key,
     dataIndex: key,
     title: t(key),
@@ -108,7 +112,7 @@ const accountColumns = computed(() =>
   })),
 );
 const runColumns = computed(() =>
-  ['mode', 'queueDelayMs', 'errorMessage', 'status', 'createdAt', 'action'].map((key) => ({
+  ['mode', 'status', 'summary', 'errorMessage', 'createdAt', 'finishedAt', 'action'].map((key) => ({
     key,
     dataIndex: key,
     title: t(key),
@@ -254,6 +258,24 @@ async function downloadMetadata() {
   anchor.click();
   URL.revokeObjectURL(url);
 }
+// 停用会使已签发的会话失效并收回目录授予的角色，先确认。
+function changeStatus(row: IdentitySource, enabled: boolean) {
+  const save = async () => {
+    await setIdentitySourceStatusApi(row.id, row.version, enabled ? 1 : 2);
+    message.success(t('saved'));
+    await load();
+  };
+  if (enabled) return save();
+  return new Promise<void>((resolve, reject) => {
+    Modal.confirm({
+      content: t('disableConfirm'),
+      okType: 'danger',
+      title: t('disable'),
+      onCancel: () => reject(new Error('cancelled')),
+      onOk: () => save().then(resolve, reject),
+    });
+  });
+}
 async function readSub() {
   if (!drawer.value || !form.value || form.value.id === '0') return;
   const sourceId = form.value.id;
@@ -266,6 +288,7 @@ async function readSub() {
       page: subPaging.current,
       pageSize: subPaging.pageSize,
       keyword: accountKeyword.value,
+      status: accountStatus.value,
     };
     if (tab.value === 'accounts') {
       const data = await getIdentityAccountsApi(params);
@@ -441,6 +464,12 @@ onBeforeUnmount(() => {
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'kind'">{{ t(record.kind) }}</template>
+        <template v-else-if="column.key === 'status' && can('manage')">
+          <TableStatusSwitch
+            :checked="record.status === 1"
+            :request="(checked: boolean) => changeStatus(record, checked)"
+          />
+        </template>
         <template v-else-if="column.key === 'status'">
           <a-tag :color="record.status === 1 ? 'green' : 'default'">
             {{ record.status === 1 ? t('enabled') : t('disabled') }}
@@ -755,6 +784,17 @@ onBeforeUnmount(() => {
                 readSub();
               "
             />
+            <a-select
+              v-model:value="accountStatus"
+              allow-clear
+              :options="IDENTITY_ACCOUNT_STATUSES.map((value) => ({ label: t(value), value }))"
+              :placeholder="t('status')"
+              style="width: 160px"
+              @change="
+                subPaging.current = 1;
+                readSub();
+              "
+            />
             <a-button @click="readSub">{{ t('refresh') }}</a-button>
           </div>
           <a-table
@@ -806,8 +846,8 @@ onBeforeUnmount(() => {
               <template v-if="column.key === 'status' || column.key === 'mode'">
                 {{ t(record[column.key]) }}
               </template>
-              <template v-else-if="column.key === 'queueDelayMs'">
-                {{ record.summary?.queueDelayMs ?? '—' }}
+              <template v-else-if="column.key === 'summary'">
+                {{ runSummaryText(record.summary) }}
               </template>
               <a-button
                 v-else-if="column.key === 'action'"

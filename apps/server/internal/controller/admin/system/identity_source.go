@@ -42,6 +42,9 @@ func (c *cIdentitySource) Save(ctx context.Context, in *api.IdentitySaveReq) (*a
 func (c *cIdentitySource) Delete(ctx context.Context, in *api.IdentityDeleteReq) (*api.IdentityDeleteRes, error) {
 	return &api.IdentityDeleteRes{}, systemservice.IdentitySource().Delete(ctx, in.Id)
 }
+func (c *cIdentitySource) Status(ctx context.Context, in *api.IdentityStatusReq) (*api.IdentityStatusRes, error) {
+	return &api.IdentityStatusRes{}, systemservice.IdentitySource().SetStatus(ctx, in.Id, in.Version, in.Status)
+}
 func (c *cIdentitySource) Test(ctx context.Context, in *api.IdentityTestReq) (*api.IdentityTestRes, error) {
 	msg, err := systemservice.IdentitySource().Test(ctx, in.Id, in.Username, in.Password)
 	return &api.IdentityTestRes{Message: msg}, err

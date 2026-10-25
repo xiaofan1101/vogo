@@ -94,3 +94,22 @@ func TestPlatformSuperAdminPermanentAccountDefinition(t *testing.T) {
 		)
 	})
 }
+
+// 内置角色（平台超级管理员、租户管理员）停用或设有效期会让管理员失去登录管理的能力。
+func TestBuiltinRolesStayEnabledAndPermanent(t *testing.T) {
+	admin := roleProtectionState{TenantId: "tenant_a", Code: consts.RoleCodeTenantAdmin, IsBuiltin: true}
+	if err := validateRoleUpdate(admin, admin.Code, DataScopeAll, consts.StatusDisabled, nil, nil); err == nil {
+		t.Fatal("a built-in role must not be disabled")
+	}
+	until := gtime.Now().AddDate(0, 0, 7)
+	if err := validateRoleUpdate(admin, admin.Code, DataScopeAll, consts.StatusEnabled, nil, until); err == nil {
+		t.Fatal("a built-in role must not expire")
+	}
+	if err := validateRoleUpdate(admin, admin.Code, DataScopeAll, consts.StatusEnabled, nil, nil); err != nil {
+		t.Fatalf("an enabled permanent built-in role is valid: %v", err)
+	}
+	custom := roleProtectionState{TenantId: "tenant_a", Code: "auditor"}
+	if err := validateRoleUpdate(custom, custom.Code, DataScopeAll, consts.StatusDisabled, nil, nil); err != nil {
+		t.Fatalf("custom roles can be disabled: %v", err)
+	}
+}

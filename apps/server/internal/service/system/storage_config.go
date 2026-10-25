@@ -163,6 +163,17 @@ func markStorageConfigInUseTx(ctx context.Context, tx gdb.TX, used storageConfig
 	return err
 }
 
+// storageConfigCandidate 是按提交内容修改后的配置；未填写密钥时沿用已保存的密钥。
+func storageConfigCandidate(current storageConfig, in model.StorageConfigEditInput) storageConfig {
+	candidate := current
+	candidate.Driver, candidate.LocalPath, candidate.Endpoint = in.Driver, in.LocalPath, in.Endpoint
+	candidate.Bucket, candidate.Region, candidate.AccessKey = in.Bucket, in.Region, in.AccessKey
+	if in.SecretKey != "" {
+		candidate.SecretKey = in.SecretKey
+	}
+	return candidate
+}
+
 func sameStorageLocation(driver, localPath, endpoint, bucket, region string, config storageConfig) bool {
 	return driver == config.Driver && localPath == config.LocalPath && endpoint == config.Endpoint &&
 		bucket == config.Bucket && region == config.Region
@@ -198,6 +209,20 @@ func (s *sStorageConfig) Edit(ctx context.Context, in model.StorageConfigEditInp
 	if err := validateStorageConfigInput(in); err != nil {
 		return 0, err
 	}
+	// 默认配置决定所有新上传：保存前在事务外先用新设置测试连通性。
+	probedDefault := false
+	if in.Id > 0 {
+		current, err := loadStorageConfig(ctx, in.Id)
+		if err != nil {
+			return 0, err
+		}
+		if current.IsDefault {
+			if err := probeStorage(ctx, storageConfigCandidate(current, in)); err != nil {
+				return 0, storageConnectivityError(ctx, err)
+			}
+			probedDefault = true
+		}
+	}
 	id := in.Id
 	userId := bizctx.UserID(ctx)
 	err := tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -206,6 +231,9 @@ func (s *sStorageConfig) Edit(ctx context.Context, in model.StorageConfigEditInp
 			current, err := loadStorageConfigTx(ctx, tx, id)
 			if err != nil {
 				return err
+			}
+			if current.IsDefault && !probedDefault {
+				return inputerror.Invalid("该存储配置刚被设为默认，请重新保存")
 			}
 			if err := validateStorageConfigChange(current, in); err != nil {
 				return err
@@ -238,10 +266,20 @@ func (s *sStorageConfig) Edit(ctx context.Context, in model.StorageConfigEditInp
 	return id, err
 }
 
-// SetDefault 指定新上传使用的配置，只能选择启用的配置。
+// SetDefault 指定新上传使用的配置：只能选择启用的配置，并且要先通过连通性测试。
 func (s *sStorageConfig) SetDefault(ctx context.Context, id int64) error {
 	if err := ensurePlatformStorageAccess(ctx); err != nil {
 		return err
+	}
+	probed, err := loadStorageConfig(ctx, id)
+	if err != nil {
+		return err
+	}
+	if probed.Status != consts.StatusEnabled {
+		return inputerror.Invalid("停用的存储配置不能设为默认")
+	}
+	if err := probeStorage(ctx, probed); err != nil {
+		return storageConnectivityError(ctx, err)
 	}
 	return tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		config, err := loadStorageConfigTx(ctx, tx, id)
@@ -250,6 +288,10 @@ func (s *sStorageConfig) SetDefault(ctx context.Context, id int64) error {
 		}
 		if config.Status != consts.StatusEnabled {
 			return inputerror.Invalid("停用的存储配置不能设为默认")
+		}
+		if !sameStorageLocation(config.Driver, config.LocalPath, config.Endpoint, config.Bucket, config.Region, probed) ||
+			config.AccessKey != probed.AccessKey || config.SecretKey != probed.SecretKey {
+			return inputerror.Invalid("存储配置在测试期间被修改，请重新设为默认")
 		}
 		if _, err := dbmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{IsDefault: true}).Data(do.SysStorageConfig{IsDefault: false}).Update(); err != nil {
 			return err

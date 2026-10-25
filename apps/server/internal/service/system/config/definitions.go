@@ -88,13 +88,13 @@ var definitions = []Definition{
 	{Key: "upload.allowedExt", Group: "upload", Name: "允许文件后缀", Remark: "逗号分隔，留空表示不限制", Kind: KindText, Default: ".jpg,.jpeg,.png,.gif,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip", Inherit: true},
 	{Key: "upload.signUrlExpireSeconds", Group: "upload", Name: "签名链接有效秒数", Remark: "私有文件临时访问链接有效时间", Kind: KindNumber, Default: "300", Min: 60, Max: 604800, Inherit: true},
 
-	{Key: "sys.log.module", Group: "audit", Name: "操作日志模块", Remark: "需要记录操作日志的模块，逗号分隔", Kind: KindText, Default: "auth,user,role,menu,dept,post,dict,config,config-center,job-center,agent-manager,attachment,cron,notice,member,cms,monitor,sms,export,queue", Platform: true},
+	{Key: "sys.log.module", Group: "audit", Name: "操作日志模块", Remark: "按 /admin/ 后的第一段路由匹配，逗号分隔；写操作与文件下载始终记录", Kind: KindText, Default: "auth,user,role,menu,dept,post,dict-type,dict-data,config,config-center,job-center,agent-manager,attachment,cron,notice,member,cms,monitor,sms,export-task,queue,storage-config,identity-source", Platform: true},
 	retention("audit.loginLog.retentionDays", "登录日志保留天数", "登录日志清理任务参考值", "180"),
 	retention("audit.operLog.retentionDays", "操作日志保留天数", "操作日志清理任务参考值", "180"),
 	retention("audit.cronLog.retentionDays", "任务日志保留天数", "定时任务日志清理任务参考值", "180"),
 	retention("audit.memberLoginLog.retentionDays", "会员登录日志保留天数", "会员登录日志清理任务参考值", "180"),
 	retention("audit.smsSendLog.retentionDays", "短信发送日志保留天数", "仅清理已结束的短信发送记录", "180"),
-	retention("audit.queue.retentionDays", "终态队列保留天数", "仅清理已完成或已取消的附件与告警投递队列", "30"),
+	retention("audit.queue.retentionDays", "终态队列保留天数", "清理已完成或已取消的附件与告警投递队列，以及已结束且文件已清理的导出任务记录", "30"),
 	retention("audit.configInstance.retentionDays", "离线配置实例保留天数", "清理超过保留期未上报心跳的配置客户端实例", "7"),
 	{Key: "audit.packageSync.retentionDays", Group: "audit", Name: "套餐同步历史保留天数", Remark: "平台套餐菜单同步记录保留天数", Kind: KindNumber, Default: "365", Min: 1, Max: maxRetentionDays, Platform: true},
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
 
@@ -65,6 +66,45 @@ func TestAttachmentReferencesListBusinessUsagePostgres(t *testing.T) {
 		}
 		if refs, err = Attachment().References(ctx, unused); err != nil || len(refs) != 0 {
 			t.Fatalf("an unused file has no references, got %+v %v", refs, err)
+		}
+		return nil
+	})
+}
+
+// 文件多了以后要能按上传人、上传时间找文件；平台还要看出文件存在哪套存储里。
+func TestAttachmentListFiltersByUploaderAndTimeAndShowsStoragePostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		prefix := fmt.Sprintf("filter-%d", utility.GenID())
+		mine, err := insertTestAttachment(ctx, tx, f.Actor, prefix+"-mine.png", "png")
+		if err != nil {
+			return err
+		}
+		old, err := insertTestAttachment(ctx, tx, f.User, prefix+"-old.png", "png")
+		if err != nil {
+			return err
+		}
+		if _, err := dao.SysAttachment.Ctx(ctx).TX(tx).Where(do.SysAttachment{Id: mine}).Data(do.SysAttachment{StorageConfigId: 1}).Update(); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, "UPDATE sys_attachment SET created_at=NOW()-INTERVAL '10 days' WHERE id=$1", old); err != nil {
+			return err
+		}
+		byUploader, err := Attachment().List(ctx, &model.AttachmentListInput{Page: 1, PageSize: 20, Name: prefix, Uploader: f.Username + "_actor"})
+		if err != nil {
+			return err
+		}
+		if len(byUploader.Items) != 1 || byUploader.Items[0].Id != mine {
+			return fmt.Errorf("uploader filter must keep only that user's files, got %+v", byUploader.Items)
+		}
+		recent, err := Attachment().List(ctx, &model.AttachmentListInput{Page: 1, PageSize: 20, Name: prefix, CreatedFrom: time.Now().AddDate(0, 0, -3).Format(time.RFC3339)})
+		if err != nil {
+			return err
+		}
+		if len(recent.Items) != 1 || recent.Items[0].Id != mine {
+			return fmt.Errorf("upload time filter must drop older files, got %+v", recent.Items)
+		}
+		if recent.Items[0].StorageConfigName != "本地存储" {
+			return fmt.Errorf("the platform sees which storage config holds the file, got %q", recent.Items[0].StorageConfigName)
 		}
 		return nil
 	})

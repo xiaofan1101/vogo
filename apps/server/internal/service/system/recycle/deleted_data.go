@@ -25,7 +25,6 @@ import (
 	membermenu "vogo/internal/service/member/menuaccess"
 	membersessions "vogo/internal/service/member/sessioncache"
 	systemservice "vogo/internal/service/system"
-	systemconfig "vogo/internal/service/system/config"
 	recyclecatalog "vogo/internal/service/system/recycle/catalog"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
@@ -427,14 +426,6 @@ func (s *sDeletedData) mutate(ctx context.Context, input *model.DeletedDataMutat
 	if err == nil && input.Resource == "member:tenant-member" {
 		for _, id := range ids {
 			membersessions.Cleanup(ctx, bizctx.TenantID(ctx), id)
-		}
-	}
-	if err == nil && input.Resource == "system:config" {
-		if e := systemconfig.Config().ApplyRuntimeChange(ctx, "system.timezone"); e != nil {
-			return output, e
-		}
-		if e := systemconfig.Config().ApplyRuntimeChange(ctx, "sys.log.module"); e != nil {
-			return output, e
 		}
 	}
 	return output, deletedDataDBError(err)

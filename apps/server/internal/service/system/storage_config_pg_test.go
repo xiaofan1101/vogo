@@ -2,6 +2,7 @@ package system
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -64,18 +65,20 @@ func TestStorageConfigKeepsSecretsAndGuardsUsedConfigsPostgres(t *testing.T) {
 			t.Fatalf("saving without a secret must keep the stored one, got %+v", config)
 		}
 
-		if err := StorageConfig().SetDefault(ctx, id); err != nil {
+		// 设为默认要先通过连通性测试，这里用本地临时目录代替无法访问的 S3。
+		local, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Name: "本地默认", Driver: "local", LocalPath: t.TempDir(), Status: 1})
+		if err != nil {
+			return err
+		}
+		if err := StorageConfig().SetDefault(ctx, local); err != nil {
 			return err
 		}
 		current, err := defaultStorageConfig(ctx)
-		if err != nil || current.Id != id {
+		if err != nil || current.Id != local {
 			t.Fatalf("new uploads must use the chosen default, got %+v %v", current, err)
 		}
-		if err := StorageConfig().Delete(ctx, id); err == nil || !strings.Contains(err.Error(), "默认") {
+		if err := StorageConfig().Delete(ctx, local); err == nil || !strings.Contains(err.Error(), "默认") {
 			t.Fatalf("the default config cannot be deleted, got %v", err)
-		}
-		if err := StorageConfig().SetDefault(ctx, 1); err != nil {
-			return err
 		}
 
 		if err := markStorageConfigInUseTx(ctx, tx, config); err != nil {
@@ -235,4 +238,46 @@ func TestStorageConfigChangesLockTheConfigRow(t *testing.T) {
 			t.Fatalf("%s must lock the config row", name)
 		}
 	}
+}
+
+// 默认配置决定所有租户的新上传，不能把连不通的配置设为默认，也不能把默认配置改成连不通的设置。
+func TestDefaultStorageMustPassConnectivityPostgres(t *testing.T) {
+	t.Setenv("VOGO_JOB_CENTER_AES_KEY", testStorageSecretKey)
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		before, err := defaultStorageConfig(ctx)
+		if err != nil {
+			return err
+		}
+		notADir := filepath.Join(t.TempDir(), "file")
+		if err := os.WriteFile(notADir, []byte("x"), 0o600); err != nil {
+			return err
+		}
+		broken, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Name: "坏目录", Driver: "local", LocalPath: notADir, Status: 1})
+		if err != nil {
+			return err
+		}
+		if err := StorageConfig().SetDefault(ctx, broken); err == nil || !strings.Contains(err.Error(), "连通性") {
+			return fmt.Errorf("a config that fails the connectivity test must not become the default, got %v", err)
+		}
+		if current, err := defaultStorageConfig(ctx); err != nil || current.Id != before.Id {
+			return fmt.Errorf("the default must stay unchanged, got %+v %v", current, err)
+		}
+
+		good, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Name: "好目录", Driver: "local", LocalPath: t.TempDir(), Status: 1})
+		if err != nil {
+			return err
+		}
+		if err := StorageConfig().SetDefault(ctx, good); err != nil {
+			return err
+		}
+		_, err = StorageConfig().Edit(ctx, model.StorageConfigEditInput{Id: good, Name: "好目录", Driver: "local", LocalPath: notADir, Status: 1})
+		if err == nil || !strings.Contains(err.Error(), "连通性") {
+			return fmt.Errorf("the default config must not be changed to settings that fail the connectivity test, got %v", err)
+		}
+		saved, err := loadStorageConfigTx(ctx, tx, good)
+		if err != nil || saved.LocalPath == notADir {
+			return fmt.Errorf("a rejected edit must keep the working settings, got %+v %v", saved, err)
+		}
+		return nil
+	})
 }

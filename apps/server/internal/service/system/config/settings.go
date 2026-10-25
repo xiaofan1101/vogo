@@ -98,11 +98,8 @@ func (s *sConfig) SaveSettings(ctx context.Context, in model.ConfigSaveInput) er
 		if len(in.Reset) == 0 {
 			return nil
 		}
-		reset := dao.SysConfig.Ctx(ctx).TX(tx).Where(do.SysConfig{TenantId: tenant}).WhereIn("key", in.Reset)
-		if _, err := reset.Data(do.SysConfig{DeletedBy: userId}).Update(); err != nil {
-			return err
-		}
-		_, err := reset.Delete()
+		// 恢复默认就是不再自定义：直接删除，不留可在回收站「恢复」的旧值。
+		_, err := dao.SysConfig.Ctx(ctx).TX(tx).Unscoped().Where(do.SysConfig{TenantId: tenant}).WhereIn("key", in.Reset).Delete()
 		return err
 	})
 	if err != nil {

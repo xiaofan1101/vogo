@@ -26,6 +26,7 @@ import {
 } from '#/utils/list-filters';
 
 import DictDataEdit from './data-edit.vue';
+import { dictItemActions, type DictItemListFlags } from './dict-permissions';
 
 defineOptions({ name: 'DictData' });
 const props = defineProps<{
@@ -49,6 +50,9 @@ const open = defineModel<boolean>('open', { default: false });
 
 const loading = ref(false);
 const dataSource = ref<DictDataApi.Item[]>([]);
+// 列表接口告知所属字典是否内置、是否继承自平台，决定可以做哪些操作。
+const listFlags = ref<DictItemListFlags>({});
+const actions = computed(() => dictItemActions(listFlags.value));
 const editOpen = ref(false);
 const editRecord = ref<DictDataApi.Item | undefined>();
 const pagination = reactive({
@@ -80,6 +84,7 @@ const {
   selectedRowKeys: batchSelectedRowKeys,
 } = useTableBatchSelection<DictDataApi.Item>({
   deleteRequest: deleteDictDataApi,
+  getCheckboxProps: () => ({ disabled: !actions.value.delete }),
   onSuccess: () => {
     invalidateDictOptions();
     return loadData();
@@ -101,6 +106,7 @@ async function loadData() {
     });
     dataSource.value = data.items;
     pagination.total = data.total;
+    listFlags.value = { builtin: data.builtin, inherited: data.inherited };
   } finally {
     loading.value = false;
   }
@@ -240,7 +246,12 @@ onMounted(() => {
           @disable="handleBatchStatus(false)"
           @enable="handleBatchStatus(true)"
         />
-        <a-button v-access:code="'system:dict-data:add'" type="primary" @click="handleAdd">
+        <a-button
+          v-if="actions.add"
+          v-access:code="'system:dict-data:add'"
+          type="primary"
+          @click="handleAdd"
+        >
           {{ $t('system.texts.addEntry') }}
         </a-button>
       </template>
@@ -280,11 +291,13 @@ onMounted(() => {
           <TableStatusSwitch
             v-access:code="'system:dict-data:status'"
             :checked="record.status === 1"
+            :disabled="!actions.toggle"
             :request="(checked: boolean) => handleStatusChange(record, checked)"
           />
         </template>
         <template v-if="column.key === 'action'">
           <a-button
+            v-if="actions.edit"
             v-access:code="'system:dict-data:edit'"
             size="small"
             type="link"
@@ -293,6 +306,7 @@ onMounted(() => {
             {{ $t('system.texts.edit') }}
           </a-button>
           <a-button
+            v-if="actions.delete"
             v-access:code="'system:dict-data:delete'"
             danger
             size="small"
@@ -305,9 +319,17 @@ onMounted(() => {
       </template>
     </a-table>
 
+    <a-alert
+      v-if="listFlags.inherited"
+      class="mb-3"
+      :message="$t('system.texts.inheritedDictionaryReadonly')"
+      show-icon
+      type="info"
+    />
     <DictDataEdit
       v-model:open="editOpen"
       :dict-type="dictType"
+      :value-locked="!actions.editValue"
       :record="editRecord"
       @success="handleSuccess"
     />

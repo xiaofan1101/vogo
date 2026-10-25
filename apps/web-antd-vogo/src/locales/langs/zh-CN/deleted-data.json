@@ -69,11 +69,9 @@
   "resources": {
     "system:dict-type": "字典类型",
     "system:dict-data": "字典项",
-    "system:config": "系统配置",
     "system:notice": "系统通知",
     "system:cron": "定时任务",
     "system:attachment": "附件",
-    "system:export-task": "导出任务",
     "cms:article": "文章",
     "cms:doc-category": "文档分类",
     "cms:doc": "文档",

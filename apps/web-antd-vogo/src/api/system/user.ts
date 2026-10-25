@@ -16,6 +16,10 @@ export namespace UserApi {
     deptName: string;
     postIds: string;
     roleIds: string[];
+    /** 生效的角色（含身份源授予）名称 */
+    roleNames?: string[];
+    /** 岗位名称，受岗位字段权限控制 */
+    postNames?: string[];
     isPlatformSuperAdmin: boolean;
     isLastPlatformSuperAdmin: boolean;
     deptScopeIds?: string[];

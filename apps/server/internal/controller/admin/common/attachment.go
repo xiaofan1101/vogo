@@ -37,6 +37,10 @@ func (c *cAttachment) List(ctx context.Context, req *v1.AttachmentListReq) (res 
 		Name:     req.Name,
 		Ext:      req.Ext,
 		Driver:   req.Driver,
+
+		Uploader:    req.Uploader,
+		CreatedFrom: req.CreatedFrom,
+		CreatedTo:   req.CreatedTo,
 	})
 	if err != nil {
 		return nil, err
@@ -54,8 +58,9 @@ func (c *cAttachment) List(ctx context.Context, req *v1.AttachmentListReq) (res 
 			CreatedBy: item.CreatedBy,
 			CreatedAt: item.CreatedAt,
 
-			CreatedByName: item.CreatedByName,
-			ThumbnailUrl:  item.ThumbnailUrl,
+			CreatedByName:     item.CreatedByName,
+			ThumbnailUrl:      item.ThumbnailUrl,
+			StorageConfigName: item.StorageConfigName,
 		})
 	}
 	return &v1.AttachmentListRes{Items: items, Total: output.Total}, nil

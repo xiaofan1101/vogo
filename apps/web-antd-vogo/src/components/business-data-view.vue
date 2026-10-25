@@ -24,23 +24,28 @@ defineOptions({ name: 'BusinessDataView' });
 const props = defineProps<{
   description?: string;
   fields?: { key: string; title: string }[];
-  resource: string;
+  /** 不传时只作为页面外框，没有回收站入口。 */
+  resource?: string;
   resources?: string[];
   targetTenantId?: string;
   title?: string;
 }>();
 const emit = defineEmits<{ change: []; restored: [] }>();
 const slots = useSlots();
-const pageTitle = computed(() => props.title ?? $t(`deleted-data.resources.${props.resource}`));
+const pageTitle = computed(
+  () => props.title ?? (props.resource ? $t(`deleted-data.resources.${props.resource}`) : ''),
+);
 const { hasAccessByCodes } = useAccess();
 const availableResources = computed(() =>
-  (props.resources ?? [props.resource]).filter((key) => hasAccessByCodes([`${key}:deleted:list`])),
+  (props.resources ?? (props.resource ? [props.resource] : [])).filter((key) =>
+    hasAccessByCodes([`${key}:deleted:list`]),
+  ),
 );
-const selectedResource = ref(props.resource);
+const selectedResource = ref(props.resource ?? '');
 const resource = computed(() =>
   availableResources.value.includes(selectedResource.value)
     ? selectedResource.value
-    : (availableResources.value[0] ?? props.resource),
+    : (availableResources.value[0] ?? props.resource ?? ''),
 );
 const resourceFields = computed(() =>
   props.fields && resource.value === props.resource

@@ -30,6 +30,9 @@ type DictTypeItem struct {
 	Status int    `json:"status"`
 	Sort   int    `json:"sort"`
 	Remark string `json:"remark"`
+	// IsBuiltin 内置字典不能删除、改编码或停用；Inherited 是继承的平台字典，只读。
+	IsBuiltin bool `json:"isBuiltin"`
+	Inherited bool `json:"inherited"`
 }
 
 // DictTypeEditReq 字典类型编辑请求（创建/更新）

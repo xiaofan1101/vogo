@@ -52,18 +52,21 @@ type UserListRes struct {
 // UserItem 用户项
 type UserItem struct {
 	AuditInfo
-	IdentitySourceId         int64       `json:"identitySourceId,string"`
-	Id                       int64       `json:"id,string"`
-	Username                 string      `json:"username"`
-	RealName                 string      `json:"realName"`
-	Avatar                   string      `json:"avatar"`
-	Email                    string      `json:"email"`
-	Phone                    string      `json:"phone"`
-	Gender                   int         `json:"gender"`
-	DeptId                   int64       `json:"deptId,string"`
-	DeptName                 string      `json:"deptName"`
-	PostIds                  string      `json:"postIds"`
-	RoleIds                  []string    `json:"roleIds"`
+	IdentitySourceId int64    `json:"identitySourceId,string"`
+	Id               int64    `json:"id,string"`
+	Username         string   `json:"username"`
+	RealName         string   `json:"realName"`
+	Avatar           string   `json:"avatar"`
+	Email            string   `json:"email"`
+	Phone            string   `json:"phone"`
+	Gender           int      `json:"gender"`
+	DeptId           int64    `json:"deptId,string"`
+	DeptName         string   `json:"deptName"`
+	PostIds          string   `json:"postIds"`
+	RoleIds          []string `json:"roleIds"`
+	// RoleNames 是生效的角色（含身份源授予）名称；PostNames 是岗位名称。
+	RoleNames                []string    `json:"roleNames"`
+	PostNames                []string    `json:"postNames"`
 	IsPlatformSuperAdmin     bool        `json:"isPlatformSuperAdmin"`
 	IsLastPlatformSuperAdmin bool        `json:"isLastPlatformSuperAdmin"`
 	DeptScopeIds             []string    `json:"deptScopeIds"`

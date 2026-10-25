@@ -357,8 +357,77 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 	}); err != nil {
 		return nil, err
 	}
+	if err := fillUserRoleAndPostNamesTx(ctx, tx, tenantId, result, fieldPermissions.CanView("system:user", "postIds")); err != nil {
+		return nil, err
+	}
 
 	return &model.UserListOutput{SearchableFields: userSearchableFields(fieldPermissions), Items: result, Total: total}, nil
+}
+
+// fillUserRoleAndPostNamesTx 为一页用户一次性补全角色、岗位名称。
+func fillUserRoleAndPostNamesTx(ctx context.Context, tx gdb.TX, tenantId string, items []model.UserItem, canViewPosts bool) error {
+	if len(items) == 0 {
+		return nil
+	}
+	userIds := make([]int64, 0, len(items))
+	postIds := make([]int64, 0)
+	for _, item := range items {
+		userIds = append(userIds, item.Id)
+		if canViewPosts {
+			postIds = append(postIds, parseInt64CSV(item.PostIds)...)
+		}
+	}
+	var roles []struct {
+		UserId int64  `json:"user_id"`
+		Name   string `json:"name"`
+	}
+	if err := tx.Model(identityaccess.Roles+" ur").Ctx(ctx).Unscoped().
+		InnerJoin("admin_role r", "r.id = ur.role_id AND r.tenant_id = ur.tenant_id AND r.deleted_at IS NULL").
+		Where("ur.tenant_id", tenantId).WhereIn("ur.user_id", userIds).
+		Fields("ur.user_id, r.name").Order("r.sort ASC, r.id ASC").Scan(&roles); err != nil {
+		return err
+	}
+	roleNames := make(map[int64][]string, len(items))
+	for _, role := range roles {
+		roleNames[role.UserId] = append(roleNames[role.UserId], role.Name)
+	}
+	postNames := map[int64]string{}
+	if len(postIds) > 0 {
+		var posts []struct {
+			Id   int64  `json:"id"`
+			Name string `json:"name"`
+		}
+		if err := dao.AdminPost.Ctx(ctx).TX(tx).Where(do.AdminPost{TenantId: tenantId}).WhereIn("id", batchids.UniqueInt64s(postIds)).Fields("id,name").Scan(&posts); err != nil {
+			return err
+		}
+		for _, post := range posts {
+			postNames[post.Id] = post.Name
+		}
+	}
+	for index := range items {
+		items[index].RoleNames = roleNames[items[index].Id]
+		items[index].PostNames = []string{}
+		for _, id := range parseInt64CSV(items[index].PostIds) {
+			if name, ok := postNames[id]; ok {
+				items[index].PostNames = append(items[index].PostNames, name)
+			}
+		}
+		if items[index].RoleNames == nil {
+			items[index].RoleNames = []string{}
+		}
+	}
+	return nil
+}
+
+// parseInt64CSV 解析以逗号分隔的 ID，忽略空白和无效项。
+func parseInt64CSV(value string) []int64 {
+	ids := make([]int64, 0)
+	for _, part := range strings.Split(value, ",") {
+		if id, err := strconv.ParseInt(strings.TrimSpace(part), 10, 64); err == nil && id > 0 {
+			ids = append(ids, id)
+		}
+	}
+	return ids
 }
 
 func formatOptionalGTime(value *gtime.Time) string {
@@ -532,6 +601,9 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 		}
 
 		if req.Id > 0 {
+			if req.Id == userId && req.Status != consts.StatusEnabled {
+				return inputerror.Invalid("不能停用当前登录账号")
+			}
 			if err := checkUserDataScopeAccess(ctx, req.Id); err != nil {
 				return err
 			}
@@ -1029,6 +1101,9 @@ func (s *sUser) Delete(ctx context.Context, ids []int64) error {
 		}
 
 		for _, id := range ids {
+			if id == userId {
+				return inputerror.Invalid("不能删除当前登录账号")
+			}
 			if err := checkUserDataScopeAccess(ctx, id); err != nil {
 				return err
 			}
@@ -1108,6 +1183,9 @@ func (s *sUser) SetStatus(ctx context.Context, ids []int64, status int) error {
 			return err
 		}
 		for _, id := range ids {
+			if id == userId && status != consts.StatusEnabled {
+				return inputerror.Invalid("不能停用当前登录账号")
+			}
 			if err = checkUserDataScopeAccess(ctx, id); err != nil {
 				return err
 			}

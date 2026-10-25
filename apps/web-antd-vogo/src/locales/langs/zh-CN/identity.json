@@ -292,5 +292,11 @@
   },
   "directoryBindPersonnelHint": "目录身份绑定后，人员归属由同步目录维护，本地人员记录合并到该目录人员；需要人员归属管理权限。",
   "deleteSourceConfirm": "删除身份源：",
-  "deleteSourceHint": "只能删除已停用且从未同步或绑定过账号、部门的身份源；角色映射和同步预览记录会一起删除。"
+  "deleteSourceHint": "只能删除已停用且从未同步或绑定过账号、部门的身份源；角色映射和同步预览记录会一起删除。",
+  "boundUsers": "绑定账号数",
+  "summary": "同步结果",
+  "finishedAt": "完成时间",
+  "runSummary": "人员 {users}，部门 {departments}，撤销 {revoked}",
+  "disableConfirm": "停用后，通过该身份源登录的会话会失效，目录授予的角色会收回。确定停用吗？",
+  "disable": "停用身份源"
 }

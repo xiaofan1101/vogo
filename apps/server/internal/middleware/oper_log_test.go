@@ -1,9 +1,9 @@
 package middleware
 
 import (
-	"os"
 	"strings"
 	"testing"
+	systemconfig "vogo/internal/service/system/config"
 )
 
 func TestNotificationChannelAuditRedactsCredentialURLs(t *testing.T) {
@@ -16,21 +16,42 @@ func TestNotificationChannelAuditRedactsCredentialURLs(t *testing.T) {
 	}
 }
 
-func TestTaskCenterAuditIsEnabledByDefault(t *testing.T) {
-	const requiredModules = "config-center,job-center,agent-manager,attachment"
-	source, err := os.ReadFile("oper_log.go")
-	if err != nil {
-		t.Fatal(err)
+// 操作日志模块按 /admin/ 后的第一段路由匹配；默认值必须对得上真实路由，否则这些模块的查看操作不记日志。
+func TestDefaultAuditModulesMatchAdminRoutes(t *testing.T) {
+	def, ok := systemconfig.DefinitionFor("sys.log.module")
+	if !ok {
+		t.Fatal("sys.log.module is not defined")
 	}
-	if !strings.Contains(string(source), requiredModules) {
-		t.Fatal("task-center and Agent Manager operations must be included in the default audit module list")
+	modules := map[string]bool{}
+	for _, module := range strings.Split(def.Default, ",") {
+		modules[strings.TrimSpace(module)] = true
 	}
-	initSQL, err := os.ReadFile("../../manifest/sql/shared.sql")
-	if err != nil {
-		t.Fatal(err)
+	for _, required := range []string{"config-center", "job-center", "agent-manager", "attachment", "dict-type", "dict-data", "export-task", "storage-config", "identity-source"} {
+		if !modules[required] {
+			t.Fatalf("default audit modules must include %s", required)
+		}
 	}
-	if !strings.Contains(string(initSQL), requiredModules) {
-		t.Fatal("fresh databases must enable task-center and Agent Manager operation logs by default")
+	routes := map[string]bool{"auth": true} // 登录相关路由免权限，不在权限表里。
+	for route := range permissionRules {
+		path := strings.TrimPrefix(strings.SplitN(route, " ", 2)[1], "/admin/")
+		routes[strings.Split(path, "/")[0]] = true
+	}
+	for module := range modules {
+		if !routes[module] {
+			t.Fatalf("default audit module %q matches no admin route", module)
+		}
+	}
+}
+
+// 下载文件可能带走业务数据，无论模块配置如何都记操作日志。
+func TestDownloadsAreAuditedWhateverTheModuleSettings(t *testing.T) {
+	for _, path := range []string{"/admin/export-task/download", "/admin/platform/backup/download"} {
+		if !alwaysAuditedRead(path) {
+			t.Fatalf("%s must always be audited", path)
+		}
+	}
+	if alwaysAuditedRead("/admin/export-task/list") {
+		t.Fatal("ordinary reads follow the module settings")
 	}
 }
 

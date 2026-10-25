@@ -117,16 +117,16 @@ func TestRoleWorkspaceAndAuditLabelsRespectSourceFields(t *testing.T) {
 }
 
 func TestFieldCodesRejectRetiredArrayProjections(t *testing.T) {
-	for _, code := range []string{"system:dept..leader:hidden", "system:dept.items.leader:hidden", "system:user..phone:hidden"} {
+	for _, code := range []string{"system:dept..leaderUserId:hidden", "system:dept.items.leaderUserId:hidden", "system:user..phone:hidden"} {
 		if Validate([]string{code}) == nil {
 			t.Fatalf("retired field code accepted: %s", code)
 		}
 	}
-	if err := Validate([]string{"system:dept.leader:hidden"}); err != nil {
+	if err := Validate([]string{"system:dept.leaderUserId:hidden"}); err != nil {
 		t.Fatal(err)
 	}
-	p := New([]string{"system:dept.leader:hidden"})
-	if p.CanView("system:dept", "leader") || p.CanEdit("system:dept", "leader") {
+	p := New([]string{"system:dept.leaderUserId:hidden"})
+	if p.CanView("system:dept", "leaderUserId") || p.CanEdit("system:dept", "leaderUserId") {
 		t.Fatal("current field restriction ignored")
 	}
 }

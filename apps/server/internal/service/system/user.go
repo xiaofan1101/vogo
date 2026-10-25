@@ -2,8 +2,6 @@ package system
 
 import (
 	"context"
-	"fmt"
-	"io"
 	"strconv"
 	"strings"
 	"time"
@@ -429,60 +427,6 @@ func (s *sUser) ExportCSVPage(ctx context.Context, input model.UserCSVExportInpu
 		return ValidateAdminCSVExportActorTx(ctx, tx, tenantId, input.ActorUserId, input.ActorSessionVersion)
 	})
 	return result, err
-}
-
-func (s *sUser) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImportResult, error) {
-	records, err := DecodeCSVImport(reader, []string{"username", "password"}, 2000)
-	if err != nil {
-		return model.CSVImportResult{}, CsvImportClientError(err)
-	}
-	result := model.CSVImportResult{Errors: []string{}}
-	seen := make(map[string]struct{}, len(records))
-	for index, record := range records {
-		line := index + 2
-		username := strings.TrimSpace(record["username"])
-		password := record["password"]
-		if username == "" || password == "" {
-			AppendCSVImportFailure(&result, line, fmt.Errorf("username 和 password 不能为空"))
-			continue
-		}
-		normalizedUsername := strings.ToLower(username)
-		if _, exists := seen[normalizedUsername]; exists {
-			AppendCSVImportFailure(&result, line, fmt.Errorf("username 在文件中重复"))
-			continue
-		}
-		seen[normalizedUsername] = struct{}{}
-
-		gender, parseErr := ParseCSVInt(record["gender"], 0)
-		if parseErr == nil && (gender < 0 || gender > 2) {
-			parseErr = fmt.Errorf("gender 只能是 0、1 或 2")
-		}
-		deptId, deptErr := ParseCSVInt64(record["dept_id"], 0)
-		roleIds, roleErr := parseCSVInt64List(record["role_ids"])
-		validFrom, validFromErr := parseCSVOptionalTime(record["valid_from"])
-		validUntil, validUntilErr := parseCSVOptionalTime(record["valid_until"])
-		status, statusErr := ParseCSVStatus(record["status"], consts.StatusEnabled)
-		sort, sortErr := ParseCSVInt(record["sort"], 0)
-		validityErr := validateAccountValidityWindow(validFrom, validUntil)
-		if parseErr != nil || deptErr != nil || roleErr != nil || validFromErr != nil || validUntilErr != nil || validityErr != nil || statusErr != nil || sortErr != nil {
-			AppendCSVImportFailure(&result, line, FirstCSVImportError(parseErr, deptErr, roleErr, validFromErr, validUntilErr, validityErr, statusErr, sortErr))
-			continue
-		}
-
-		err = s.Edit(ctx, &model.UserEditInput{
-			Username: username, Password: password, RealName: record["real_name"],
-			Email: record["email"], Phone: record["phone"], Gender: gender, DeptId: deptId,
-			PostIds: record["post_ids"], RoleIds: roleIds, ValidFrom: validFrom, ValidUntil: validUntil,
-			Status: status, Sort: sort,
-			Remark: record["remark"],
-		})
-		if err != nil {
-			AppendCSVImportFailure(&result, line, SafeCSVWriteError(err))
-			continue
-		}
-		result.Imported++
-	}
-	return result, nil
 }
 
 // Edit 创建或更新用户
@@ -1070,6 +1014,9 @@ func (s *sUser) Delete(ctx context.Context, ids []int64) error {
 
 		for _, id := range ids {
 			if err := checkUserDataScopeAccess(ctx, id); err != nil {
+				return err
+			}
+			if err := ensureNotDeptLeaderTx(ctx, tx, tenantId, id); err != nil {
 				return err
 			}
 			state, err := loadUserProtectionState(ctx, tenantId, id, true)

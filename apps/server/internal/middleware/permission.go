@@ -115,6 +115,7 @@ var permissionRules = map[string]permissionRule{
 	"GET /admin/identity-source/metadata":               {codes: []string{"system:identity-source:list"}},
 	"GET /admin/identity-source/detail":                 {codes: []string{"system:identity-source:list"}},
 	"POST /admin/identity-source/save":                  {codes: []string{"system:identity-source:manage"}},
+	"POST /admin/identity-source/delete":                {codes: []string{"system:identity-source:manage"}},
 	"POST /admin/identity-source/test":                  {codes: []string{"system:identity-source:test"}},
 	"POST /admin/identity-source/preview":               {codes: []string{"system:identity-source:sync"}},
 	"POST /admin/identity-source/apply":                 {codes: []string{"system:identity-source:sync"}},
@@ -143,6 +144,8 @@ var permissionRules = map[string]permissionRule{
 	"GET /admin/role/list":                              {codes: []string{"system:role:list"}},
 	"POST /admin/role/delete":                           {codes: []string{"system:role:delete"}},
 	"POST /admin/role/status":                           {codes: []string{"system:role:edit"}},
+	"POST /admin/role/members/add":                      {codes: []string{"system:role:edit"}},
+	"POST /admin/role/members/remove":                   {codes: []string{"system:role:edit"}},
 
 	"GET /admin/menu/list":    {codes: []string{"system:menu:list"}},
 	"POST /admin/menu/edit":   {createCode: "system:menu:add", updateCode: "system:menu:edit"},

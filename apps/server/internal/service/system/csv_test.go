@@ -15,6 +15,7 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 
 	"vogo/internal/consts"
+	"vogo/internal/model"
 )
 
 type flushingCSVBuffer struct {
@@ -279,13 +280,6 @@ func TestDecodeCSVImportRejectsInvalidInput(t *testing.T) {
 }
 
 func TestCSVImportScalarParsing(t *testing.T) {
-	ids, err := parseCSVInt64List("12, 34")
-	if err != nil || len(ids) != 2 || ids[0] != 12 || ids[1] != 34 {
-		t.Fatalf("unexpected id list: %#v, %v", ids, err)
-	}
-	if _, err := parseCSVInt64List("12,broken"); err == nil {
-		t.Fatal("invalid identifier must be rejected")
-	}
 	if status, err := ParseCSVStatus("", 1); err != nil || status != 1 {
 		t.Fatalf("unexpected default status: %d, %v", status, err)
 	}
@@ -308,5 +302,15 @@ func TestParseCSVOptionalTime(t *testing.T) {
 	}
 	if _, err = parseCSVOptionalTime("not-a-time"); err == nil {
 		t.Fatal("invalid timestamp must be rejected")
+	}
+}
+
+func TestCSVImportKeepsEveryFailure(t *testing.T) {
+	result := model.CSVImportResult{Errors: []string{}}
+	for line := 2; line < 72; line++ {
+		AppendCSVImportFailure(&result, line, fmt.Errorf("invalid"))
+	}
+	if result.Failed != 70 || len(result.Errors) != 70 {
+		t.Fatalf("every failed row must be reported, got failed=%d errors=%d", result.Failed, len(result.Errors))
 	}
 }

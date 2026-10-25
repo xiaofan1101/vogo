@@ -234,23 +234,6 @@ func encodeCSVForDownload(rows [][]string) ([]byte, error) {
 	return buffer.Bytes(), nil
 }
 
-func parseCSVInt64List(value string) ([]int64, error) {
-	value = strings.TrimSpace(value)
-	if value == "" {
-		return nil, nil
-	}
-	parts := strings.Split(value, ",")
-	result := make([]int64, 0, len(parts))
-	for _, part := range parts {
-		id, err := strconv.ParseInt(strings.TrimSpace(part), 10, 64)
-		if err != nil || id <= 0 {
-			return nil, fmt.Errorf("无效的 ID: %s", strings.TrimSpace(part))
-		}
-		result = append(result, id)
-	}
-	return result, nil
-}
-
 func ParseCSVInt64(value string, fallback int64) (int64, error) {
 	value = strings.TrimSpace(value)
 	if value == "" {
@@ -309,9 +292,7 @@ func FirstCSVImportError(errors ...error) error {
 
 func AppendCSVImportFailure(result *model.CSVImportResult, line int, err error) {
 	result.Failed++
-	if len(result.Errors) < 50 {
-		result.Errors = append(result.Errors, fmt.Sprintf("第 %d 行: %v", line, err))
-	}
+	result.Errors = append(result.Errors, fmt.Sprintf("第 %d 行: %v", line, err))
 }
 
 func SafeCSVWriteError(err error) error {

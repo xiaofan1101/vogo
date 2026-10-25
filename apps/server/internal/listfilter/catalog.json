@@ -792,15 +792,7 @@
         "kind": "text"
       },
       {
-        "key": "leader",
-        "kind": "text"
-      },
-      {
-        "key": "phone",
-        "kind": "text"
-      },
-      {
-        "key": "email",
+        "key": "leaderUserName",
         "kind": "text"
       },
       {

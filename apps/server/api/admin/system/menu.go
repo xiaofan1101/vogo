@@ -28,6 +28,9 @@ type MenuMeta struct {
 	Icon       string `json:"icon,omitempty"`
 	HideInMenu bool   `json:"hideInMenu,omitempty"`
 	AffixTab   bool   `json:"affixTab,omitempty"`
+	KeepAlive  bool   `json:"keepAlive,omitempty"`
+	Link       string `json:"link,omitempty"`
+	IframeSrc  string `json:"iframeSrc,omitempty"`
 	AuthCode   string `json:"authCode,omitempty"`
 	Order      int    `json:"order"`
 }
@@ -55,6 +58,9 @@ type MenuListItem struct {
 	Redirect   string `json:"redirect"`
 	HideInMenu bool   `json:"hideInMenu"`
 	AffixTab   bool   `json:"affixTab"`
+	KeepAlive  bool   `json:"keepAlive"`
+	Link       string `json:"link"`
+	IframeSrc  string `json:"iframeSrc"`
 	Status     int    `json:"status"`
 	Sort       int    `json:"sort"`
 	Remark     string `json:"remark"`
@@ -78,9 +84,13 @@ type MenuEditReq struct {
 	Redirect   string `json:"redirect"`
 	HideInMenu bool   `json:"hideInMenu"`
 	AffixTab   bool   `json:"affixTab"`
-	Status     int    `json:"status" d:"1" v:"in:1,2#状态值无效"`
-	Sort       int    `json:"sort" d:"0"`
-	Remark     string `json:"remark"`
+	// KeepAlive 缓存页面状态；Link 在新窗口打开外部地址；IframeSrc 在系统内嵌入外部页面，两者只能选一个。
+	KeepAlive bool   `json:"keepAlive"`
+	Link      string `json:"link" v:"max-length:512#外链地址不能超过512个字符"`
+	IframeSrc string `json:"iframeSrc" v:"max-length:512#内嵌页面地址不能超过512个字符"`
+	Status    int    `json:"status" d:"1" v:"in:1,2#状态值无效"`
+	Sort      int    `json:"sort" d:"0"`
+	Remark    string `json:"remark"`
 }
 
 // MenuEditRes 菜单编辑响应

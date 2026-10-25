@@ -10,13 +10,13 @@ import (
 func mapDeptItems(items []model.DeptItem) []v1.DeptItem {
 	result := make([]v1.DeptItem, 0, len(items))
 	for _, item := range items {
-		result = append(result, v1.DeptItem{IdentitySourceId: item.IdentitySourceId, AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Pid: item.Pid, Name: item.Name, Leader: item.Leader, Phone: item.Phone, Email: item.Email, Status: item.Status, Sort: item.Sort, Remark: item.Remark, Children: mapDeptItems(item.Children)})
+		result = append(result, v1.DeptItem{IdentitySourceId: item.IdentitySourceId, AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Pid: item.Pid, Name: item.Name, LeaderUserId: item.LeaderUserId, LeaderUserName: item.LeaderUserName, Status: item.Status, Sort: item.Sort, Remark: item.Remark, Children: mapDeptItems(item.Children)})
 	}
 	return result
 }
 
 func mapDeptEditInput(req *v1.DeptEditReq) *model.DeptEditInput {
-	return &model.DeptEditInput{Id: req.Id, Pid: req.Pid, Name: req.Name, Leader: req.Leader, Phone: req.Phone, Email: req.Email, Status: req.Status, Sort: req.Sort, Remark: req.Remark}
+	return &model.DeptEditInput{Id: req.Id, Pid: req.Pid, Name: req.Name, LeaderUserId: req.LeaderUserId, Status: req.Status, Sort: req.Sort, Remark: req.Remark}
 }
 
 func mapPostListInput(req *v1.PostListReq) *model.PostListInput {
@@ -110,7 +110,7 @@ func mapDictTypeEditInput(req *v1.DictTypeEditReq) *model.DictTypeEditInput {
 func mapMenuItems(items []model.MenuItem) []v1.MenuItem {
 	result := make([]v1.MenuItem, 0, len(items))
 	for _, item := range items {
-		result = append(result, v1.MenuItem{Id: item.Id, Pid: item.Pid, Name: item.Name, Path: item.Path, Component: item.Component, Redirect: item.Redirect, Meta: v1.MenuMeta{Title: item.Meta.Title, Icon: item.Meta.Icon, HideInMenu: item.Meta.HideInMenu, AffixTab: item.Meta.AffixTab, AuthCode: item.Meta.AuthCode, Order: item.Meta.Order}, Children: mapMenuItems(item.Children)})
+		result = append(result, v1.MenuItem{Id: item.Id, Pid: item.Pid, Name: item.Name, Path: item.Path, Component: item.Component, Redirect: item.Redirect, Meta: v1.MenuMeta{Title: item.Meta.Title, Icon: item.Meta.Icon, HideInMenu: item.Meta.HideInMenu, AffixTab: item.Meta.AffixTab, KeepAlive: item.Meta.KeepAlive, Link: item.Meta.Link, IframeSrc: item.Meta.IframeSrc, AuthCode: item.Meta.AuthCode, Order: item.Meta.Order}, Children: mapMenuItems(item.Children)})
 	}
 	return result
 }
@@ -118,13 +118,13 @@ func mapMenuItems(items []model.MenuItem) []v1.MenuItem {
 func mapMenuListItems(items []model.MenuListItem) []v1.MenuListItem {
 	result := make([]v1.MenuListItem, 0, len(items))
 	for _, item := range items {
-		result = append(result, v1.MenuListItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Pid: item.Pid, Name: item.Name, Title: item.Title, Path: item.Path, Component: item.Component, Icon: item.Icon, Type: item.Type, AuthCode: item.AuthCode, Redirect: item.Redirect, HideInMenu: item.HideInMenu, AffixTab: item.AffixTab, Status: item.Status, Sort: item.Sort, Remark: item.Remark, PlatformOnly: item.PlatformOnly, Children: mapMenuListItems(item.Children)})
+		result = append(result, v1.MenuListItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Pid: item.Pid, Name: item.Name, Title: item.Title, Path: item.Path, Component: item.Component, Icon: item.Icon, Type: item.Type, AuthCode: item.AuthCode, Redirect: item.Redirect, HideInMenu: item.HideInMenu, AffixTab: item.AffixTab, KeepAlive: item.KeepAlive, Link: item.Link, IframeSrc: item.IframeSrc, Status: item.Status, Sort: item.Sort, Remark: item.Remark, PlatformOnly: item.PlatformOnly, Children: mapMenuListItems(item.Children)})
 	}
 	return result
 }
 
 func mapMenuEditInput(req *v1.MenuEditReq) *model.MenuEditInput {
-	return &model.MenuEditInput{Id: req.Id, Pid: req.Pid, Name: req.Name, Title: req.Title, Path: req.Path, Component: req.Component, Icon: req.Icon, Type: req.Type, AuthCode: req.AuthCode, Redirect: req.Redirect, HideInMenu: req.HideInMenu, AffixTab: req.AffixTab, Status: req.Status, Sort: req.Sort, Remark: req.Remark}
+	return &model.MenuEditInput{Id: req.Id, Pid: req.Pid, Name: req.Name, Title: req.Title, Path: req.Path, Component: req.Component, Icon: req.Icon, Type: req.Type, AuthCode: req.AuthCode, Redirect: req.Redirect, HideInMenu: req.HideInMenu, AffixTab: req.AffixTab, KeepAlive: req.KeepAlive, Link: req.Link, IframeSrc: req.IframeSrc, Status: req.Status, Sort: req.Sort, Remark: req.Remark}
 }
 
 func mapRoleListInput(req *v1.RoleListReq) *model.RoleListInput {

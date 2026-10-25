@@ -3,6 +3,7 @@ package fieldpolicy
 import (
 	"encoding/json"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -89,11 +90,15 @@ func TestRootArrayFieldsUseCanonicalBusinessKeys(t *testing.T) {
 		}
 	}
 	route := Catalog.Routes["GET /admin/dept/list"]
-	if route.Outputs["[].leader"] != "system:dept.leader" {
+	if route.Outputs["[].leaderUserId"] != "system:dept.leaderUserId" {
 		t.Fatalf("list and edit use different leader fields: %v", route.Outputs)
 	}
-	f, ok := FieldFor("system:dept.leader")
-	if !ok || !f.Output || !f.Writable || f.Column != "leader" {
+	f, ok := FieldFor("system:dept.leaderUserId")
+	if !ok || !f.Output || !f.Writable || f.Column != "leader_user_id" {
 		t.Fatalf("canonical leader lost its read/write contract: %+v", f)
+	}
+	name, ok := FieldFor("system:dept.leaderUserName")
+	if !ok || !slices.Contains(name.Sources, "system:dept.leaderUserId") || !slices.Contains(name.Sources, "system:user.realName") {
+		t.Fatalf("leader name must inherit the leader and user name restrictions: %+v", name)
 	}
 }

@@ -23,7 +23,7 @@ type AdminIdentityMappingDao struct {
 type AdminIdentityMappingColumns struct {
 	Id            string //
 	TenantId      string // 可信租户上下文，显式查询条件与强制 RLS 同时生效
-	SourceId      string // 同租户 admin_identity_source.id；身份源仅停用不硬删除
+	SourceId      string // 同租户 admin_identity_source.id；随未同步过账号和部门的身份源一起删除
 	ExternalGroup string // 直接组 DN、dept:组织ID 或 * 默认映射
 	RoleId        string // 同租户有效非内置角色；映射保存时校验授权边界，目标失效时授权失效
 	CreatedAt     string // 创建时间

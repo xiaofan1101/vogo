@@ -28,9 +28,7 @@ type AdminDeptColumns struct {
 	Level            string // 层级深度
 	TreePath         string // 关系路径
 	Name             string // 部门名称
-	Leader           string // 负责人
-	Phone            string // 联系电话
-	Email            string // 邮箱
+	LeaderUserId     string // 负责人用户ID
 	Status           string //
 	Sort             string //
 	Remark           string //
@@ -52,9 +50,7 @@ var adminDeptColumns = AdminDeptColumns{
 	Level:            "level",
 	TreePath:         "tree_path",
 	Name:             "name",
-	Leader:           "leader",
-	Phone:            "phone",
-	Email:            "email",
+	LeaderUserId:     "leader_user_id",
 	Status:           "status",
 	Sort:             "sort",
 	Remark:           "remark",

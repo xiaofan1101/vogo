@@ -1,0 +1,101 @@
+import type { UserApi } from '#/api/system/user';
+
+import { createApp, h, nextTick, ref } from 'vue';
+
+import Antd from 'ant-design-vue';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import UserEdit from '../system/user/edit.vue';
+
+const api = vi.hoisted(() => ({
+  codes: [] as string[],
+  dept: vi.fn(),
+  edit: vi.fn(),
+  post: vi.fn(),
+  role: vi.fn(),
+}));
+vi.mock('#/locales', () => ({ $t: (key: string) => key }));
+vi.mock('@vben/stores', () => ({ useUserStore: () => ({ userInfo: { tenantId: 'tenant_a' } }) }));
+vi.mock('@vben/access', () => ({
+  useAccess: () => ({
+    hasAccessByCodes: (codes: string[]) => codes.some((code) => api.codes.includes(code)),
+  }),
+}));
+vi.mock('#/api/system/dept', () => ({ getDeptListApi: api.dept }));
+vi.mock('#/api/system/post', () => ({ getPostListApi: api.post }));
+vi.mock('#/api/system/role', () => ({ getRoleListApi: api.role }));
+vi.mock('#/api/system/user', () => ({ editUserApi: api.edit }));
+
+const cleanup: (() => void)[] = [];
+
+async function flush() {
+  for (let n = 0; n < 6; n++) {
+    await nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}
+
+async function mountEdit(record?: Partial<UserApi.Item>) {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const open = ref(false);
+  const app = createApp({
+    render: () =>
+      h(UserEdit, {
+        'onUpdate:open': (value: boolean) => (open.value = value),
+        open: open.value,
+        record: record as undefined | UserApi.Item,
+      }),
+  });
+  app.use(Antd);
+  app.mount(host);
+  cleanup.push(() => {
+    app.unmount();
+    host.remove();
+  });
+  open.value = true;
+  await flush();
+}
+
+afterEach(() => {
+  cleanup.splice(0).forEach((dispose) => dispose());
+  document.body.innerHTML = '';
+  vi.clearAllMocks();
+  api.codes = [];
+});
+
+describe('user edit options', () => {
+  it('opens without loading options the user may not list', async () => {
+    await mountEdit();
+    expect(api.dept).not.toHaveBeenCalled();
+    expect(api.role).not.toHaveBeenCalled();
+    expect(api.post).not.toHaveBeenCalled();
+    expect(document.querySelector('.ant-modal')).not.toBeNull();
+  });
+
+  it('selects several posts and saves them as a list', async () => {
+    api.codes = ['system:post:list'];
+    api.post.mockResolvedValue({
+      items: [
+        { id: '11', name: '开发' },
+        { id: '12', name: '测试' },
+      ],
+      total: 2,
+    });
+    await mountEdit({
+      deptId: '0',
+      id: '5',
+      postIds: '11,12',
+      roleIds: [],
+      status: 1,
+      username: 'alice',
+    });
+    expect(api.post).toHaveBeenCalled();
+    const postField = [...document.querySelectorAll('.ant-form-item')].find((item) =>
+      item.textContent?.includes('system.texts.post'),
+    )!;
+    expect(postField.querySelector('.ant-select-multiple')).not.toBeNull();
+    expect(postField.textContent).toContain('开发');
+    expect(postField.textContent).toContain('测试');
+  });
+});

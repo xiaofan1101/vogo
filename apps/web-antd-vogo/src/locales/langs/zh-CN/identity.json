@@ -290,5 +290,7 @@
     "selectRoot": "请选择目标组织",
     "ldapInvalid": "请填写完整且不重复的 LDAP 属性值与部门对应关系。"
   },
-  "directoryBindPersonnelHint": "目录身份绑定后，人员归属由同步目录维护，本地人员记录合并到该目录人员；需要人员归属管理权限。"
+  "directoryBindPersonnelHint": "目录身份绑定后，人员归属由同步目录维护，本地人员记录合并到该目录人员；需要人员归属管理权限。",
+  "deleteSourceConfirm": "删除身份源：",
+  "deleteSourceHint": "只能删除已停用且从未同步或绑定过账号、部门的身份源；角色映射和同步预览记录会一起删除。"
 }

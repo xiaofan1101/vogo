@@ -80,3 +80,23 @@ type RoleStatusReq struct {
 
 // RoleStatusRes 角色状态修改响应
 type RoleStatusRes struct{}
+
+// RoleMembersAddReq 把用户加入角色
+type RoleMembersAddReq struct {
+	g.Meta  `path:"/members/add" method:"post" tags:"角色管理" summary:"把用户加入角色"`
+	RoleId  int64   `json:"roleId" v:"required#请选择角色"`
+	UserIds []int64 `json:"userIds" v:"required#请选择用户"`
+}
+
+// RoleMembersAddRes 把用户加入角色响应
+type RoleMembersAddRes struct{}
+
+// RoleMembersRemoveReq 把用户移出角色
+type RoleMembersRemoveReq struct {
+	g.Meta  `path:"/members/remove" method:"post" tags:"角色管理" summary:"把用户移出角色"`
+	RoleId  int64   `json:"roleId" v:"required#请选择角色"`
+	UserIds []int64 `json:"userIds" v:"required#请选择用户"`
+}
+
+// RoleMembersRemoveRes 把用户移出角色响应
+type RoleMembersRemoveRes struct{}

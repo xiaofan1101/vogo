@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { computed, nextTick, ref, watch } from 'vue';
 
+import { useAccess } from '@vben/access';
 import { useUserStore } from '@vben/stores';
 
 import { message, type TreeSelectProps } from 'ant-design-vue';
@@ -86,12 +87,26 @@ function buildDeptTree(list: DeptApi.Item[]): TreeSelectProps['treeData'] {
   }));
 }
 
-/** Load form options. */
+// 岗位在服务端以逗号分隔保存，界面按多选编辑。
+const postIdList = computed<string[]>({
+  get: () => (formState.value.postIds ? formState.value.postIds.split(',').filter(Boolean) : []),
+  set: (ids) => {
+    formState.value.postIds = ids.join(',');
+  },
+});
+const { hasAccessByCodes } = useAccess();
+const emptyPage = { items: [], total: 0 };
+
+/** 只加载有查看权限的选项，缺少权限时表单照常打开。 */
 async function loadOptions() {
   const [deptData, roleData, postData] = await Promise.all([
-    getDeptListApi(),
-    getRoleListApi({ page: 1, pageSize: 1000 }),
-    getPostListApi({ page: 1, pageSize: 1000 }),
+    hasAccessByCodes(['system:dept:list']) ? getDeptListApi() : Promise.resolve([]),
+    hasAccessByCodes(['system:role:list'])
+      ? getRoleListApi({ page: 1, pageSize: 1000 })
+      : Promise.resolve(emptyPage),
+    hasAccessByCodes(['system:post:list'])
+      ? getPostListApi({ page: 1, pageSize: 1000 })
+      : Promise.resolve(emptyPage),
   ]);
   deptTree.value = buildDeptTree(deptData);
   roleList.value = roleData.items;
@@ -276,7 +291,11 @@ async function handleOk() {
         />
       </a-form-item>
       <a-form-item :label="$t('system.texts.post')" name="postIds">
-        <a-select v-model:value="formState.postIds" :placeholder="$t('system.texts.selectAPost')">
+        <a-select
+          v-model:value="postIdList"
+          mode="multiple"
+          :placeholder="$t('system.texts.selectAPost')"
+        >
           <a-select-option v-for="post in postList" :key="post.id" :value="String(post.id)">
             {{ post.name }}
           </a-select-option>

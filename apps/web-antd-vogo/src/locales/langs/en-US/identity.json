@@ -290,5 +290,7 @@
     "selectRoot": "Select a target organization",
     "ldapInvalid": "Complete every LDAP mapping and use unique attribute values."
   },
-  "directoryBindPersonnelHint": "Binding a directory identity combines the local personnel record with the directory person. The directory then manages organization membership. Personnel management permission is required."
+  "directoryBindPersonnelHint": "Binding a directory identity combines the local personnel record with the directory person. The directory then manages organization membership. Personnel management permission is required.",
+  "deleteSourceConfirm": "Delete identity source: ",
+  "deleteSourceHint": "Only disabled sources that never synced or bound accounts or departments can be deleted. Role mappings and sync previews are deleted with it."
 }

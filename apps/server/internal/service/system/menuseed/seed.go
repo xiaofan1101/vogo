@@ -21,6 +21,9 @@ type TenantMenuSeedRow struct {
 	Redirect   string `json:"redirect"`
 	HideInMenu bool   `json:"hide_in_menu"`
 	AffixTab   bool   `json:"affix_tab"`
+	KeepAlive  bool   `json:"keep_alive"`
+	Link       string `json:"link"`
+	IframeSrc  string `json:"iframe_src"`
 	Status     int    `json:"status"`
 	Sort       int    `json:"sort"`
 	Remark     string `json:"remark"`

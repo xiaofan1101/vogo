@@ -1,0 +1,201 @@
+package system
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"strconv"
+	"strings"
+
+	"github.com/gogf/gf/v2/database/gdb"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	"vogo/internal/tenancy"
+)
+
+// maxDeptDepth 防止异常的部门父子环导致无限回溯。
+const maxDeptDepth = 64
+
+// userImportLookup 把导入文件中的部门名称路径、角色编码和岗位编码解析为 ID。
+type userImportLookup struct {
+	deptByPath map[string]int64
+	deptByName map[string][]int64
+	roleByCode map[string]int64
+	postByCode map[string]int64
+}
+
+func loadUserImportLookup(ctx context.Context, tenantId string) (*userImportLookup, error) {
+	lookup := &userImportLookup{
+		deptByPath: map[string]int64{}, deptByName: map[string][]int64{},
+		roleByCode: map[string]int64{}, postByCode: map[string]int64{},
+	}
+	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		var depts []struct {
+			Id   int64  `json:"id"`
+			Pid  int64  `json:"pid"`
+			Name string `json:"name"`
+		}
+		if err := dao.AdminDept.Ctx(ctx).TX(tx).Fields("id,pid,name").Where(do.AdminDept{TenantId: tenantId}).Scan(&depts); err != nil {
+			return err
+		}
+		byID := make(map[int64]int, len(depts))
+		for index, dept := range depts {
+			byID[dept.Id] = index
+		}
+		for _, dept := range depts {
+			names := []string{dept.Name}
+			for parent, depth := dept.Pid, 0; parent > 0 && depth < maxDeptDepth; depth++ {
+				index, ok := byID[parent]
+				if !ok {
+					break
+				}
+				names = append([]string{depts[index].Name}, names...)
+				parent = depts[index].Pid
+			}
+			lookup.deptByPath[strings.Join(names, "/")] = dept.Id
+			lookup.deptByName[dept.Name] = append(lookup.deptByName[dept.Name], dept.Id)
+		}
+		var codes []struct {
+			Id   int64  `json:"id"`
+			Code string `json:"code"`
+		}
+		if err := dao.AdminRole.Ctx(ctx).TX(tx).Fields("id,code").Where(do.AdminRole{TenantId: tenantId}).Scan(&codes); err != nil {
+			return err
+		}
+		for _, role := range codes {
+			lookup.roleByCode[role.Code] = role.Id
+		}
+		codes = nil
+		if err := dao.AdminPost.Ctx(ctx).TX(tx).Fields("id,code").Where(do.AdminPost{TenantId: tenantId}).Scan(&codes); err != nil {
+			return err
+		}
+		for _, post := range codes {
+			lookup.postByCode[post.Code] = post.Id
+		}
+		return nil
+	})
+	return lookup, err
+}
+
+// dept 解析部门：优先按完整名称路径（如「总部/研发」）匹配，名称唯一时也可只填名称。
+func (l *userImportLookup) dept(value string) (int64, error) {
+	value = strings.Trim(strings.TrimSpace(value), "/")
+	if value == "" {
+		return 0, nil
+	}
+	if id, ok := l.deptByPath[value]; ok {
+		return id, nil
+	}
+	if !strings.Contains(value, "/") {
+		switch ids := l.deptByName[value]; len(ids) {
+		case 1:
+			return ids[0], nil
+		case 0:
+		default:
+			return 0, fmt.Errorf("部门 %s 不唯一，请填写完整路径", value)
+		}
+	}
+	return 0, fmt.Errorf("部门 %s 不存在", value)
+}
+
+// splitImportCodes 拆分以逗号或竖线分隔的编码列表。
+func splitImportCodes(value string) []string {
+	parts := strings.FieldsFunc(value, func(r rune) bool { return r == ',' || r == '|' })
+	codes := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if code := strings.TrimSpace(part); code != "" {
+			codes = append(codes, code)
+		}
+	}
+	return codes
+}
+
+func (l *userImportLookup) roles(value string) ([]int64, error) {
+	codes := splitImportCodes(value)
+	ids := make([]int64, 0, len(codes))
+	for _, code := range codes {
+		id, ok := l.roleByCode[code]
+		if !ok {
+			return nil, fmt.Errorf("角色编码 %s 不存在", code)
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
+}
+
+func (l *userImportLookup) posts(value string) (string, error) {
+	codes := splitImportCodes(value)
+	ids := make([]string, 0, len(codes))
+	for _, code := range codes {
+		id, ok := l.postByCode[code]
+		if !ok {
+			return "", fmt.Errorf("岗位编码 %s 不存在", code)
+		}
+		ids = append(ids, strconv.FormatInt(id, 10))
+	}
+	return strings.Join(ids, ","), nil
+}
+
+// ImportCSV 按导入模板创建用户：部门填名称路径，角色和岗位填编码，所有失败行都会返回。
+func (s *sUser) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImportResult, error) {
+	records, err := DecodeCSVImport(reader, []string{"username", "password"}, 2000)
+	if err != nil {
+		return model.CSVImportResult{}, CsvImportClientError(err)
+	}
+	lookup, err := loadUserImportLookup(ctx, bizctx.TenantID(ctx))
+	if err != nil {
+		return model.CSVImportResult{}, err
+	}
+	result := model.CSVImportResult{Errors: []string{}}
+	seen := make(map[string]struct{}, len(records))
+	for index, record := range records {
+		line := index + 2
+		username := strings.TrimSpace(record["username"])
+		password := record["password"]
+		if username == "" || password == "" {
+			AppendCSVImportFailure(&result, line, fmt.Errorf("username 和 password 不能为空"))
+			continue
+		}
+		normalizedUsername := strings.ToLower(username)
+		if _, exists := seen[normalizedUsername]; exists {
+			AppendCSVImportFailure(&result, line, fmt.Errorf("username 在文件中重复"))
+			continue
+		}
+		seen[normalizedUsername] = struct{}{}
+
+		gender, parseErr := ParseCSVInt(record["gender"], 0)
+		if parseErr == nil && (gender < 0 || gender > 2) {
+			parseErr = fmt.Errorf("gender 只能是 0、1 或 2")
+		}
+		deptId, deptErr := lookup.dept(record["dept"])
+		roleIds, roleErr := lookup.roles(record["role_codes"])
+		postIds, postErr := lookup.posts(record["post_codes"])
+		validFrom, validFromErr := parseCSVOptionalTime(record["valid_from"])
+		validUntil, validUntilErr := parseCSVOptionalTime(record["valid_until"])
+		status, statusErr := ParseCSVStatus(record["status"], consts.StatusEnabled)
+		sort, sortErr := ParseCSVInt(record["sort"], 0)
+		validityErr := validateAccountValidityWindow(validFrom, validUntil)
+		if failure := FirstCSVImportError(parseErr, deptErr, roleErr, postErr, validFromErr, validUntilErr, validityErr, statusErr, sortErr); failure != nil {
+			AppendCSVImportFailure(&result, line, failure)
+			continue
+		}
+
+		err = s.Edit(ctx, &model.UserEditInput{
+			Username: username, Password: password, RealName: record["real_name"],
+			Email: record["email"], Phone: record["phone"], Gender: gender, DeptId: deptId,
+			PostIds: postIds, RoleIds: roleIds, ValidFrom: validFrom, ValidUntil: validUntil,
+			Status: status, Sort: sort,
+			Remark: record["remark"],
+		})
+		if err != nil {
+			AppendCSVImportFailure(&result, line, SafeCSVWriteError(err))
+			continue
+		}
+		result.Imported++
+	}
+	return result, nil
+}

@@ -240,10 +240,10 @@ func TestMergeFieldPermissionsAppliesEachRoleDefaultBeforeChoosingStrictest(t *t
 
 func TestMergeFieldPermissionsPreservesCurrentRestrictions(t *testing.T) {
 	permissions := mergeFieldPermissionSets([][]string{
-		{"system:dept.leader:editable"},
-		{"system:dept.leader:hidden"},
+		{"system:dept.leaderUserId:editable"},
+		{"system:dept.leaderUserId:hidden"},
 	})
-	if permissions.CanView("system:dept", "leader") || permissions.CanEdit("system:dept", "leader") {
+	if permissions.CanView("system:dept", "leaderUserId") || permissions.CanEdit("system:dept", "leaderUserId") {
 		t.Fatal("merging roles lost a field restriction")
 	}
 }

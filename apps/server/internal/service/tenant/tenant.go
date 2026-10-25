@@ -310,7 +310,8 @@ func (s *sTenant) getDefaultMenuSeedRows(ctx context.Context) ([]menuseed.Tenant
 	err := dbmodel.Shared(ctx, dao.AdminMenu).
 		Fields(columns.Id, columns.Pid, columns.Level, columns.TreePath, columns.Name, columns.Title,
 			columns.Path, columns.Component, columns.Icon, columns.Type, columns.AuthCode, columns.Redirect,
-			columns.HideInMenu, columns.AffixTab, columns.Status, columns.Sort, columns.Remark).
+			columns.HideInMenu, columns.AffixTab, columns.KeepAlive, columns.Link, columns.IframeSrc,
+			columns.Status, columns.Sort, columns.Remark).
 		Where(do.AdminMenu{TenantId: consts.DefaultTenantId}).
 		Order(columns.Level + " ASC," + columns.Sort + " ASC," + columns.Id + " ASC").
 		Scan(&rows)
@@ -368,7 +369,7 @@ func (s *sTenant) initTenantAccess(ctx context.Context, tx gdb.TX, tenantId stri
 			Id: newId, TenantId: tenantId, Pid: newPid, Level: row.Level, TreePath: treePath,
 			Name: row.Name, Title: row.Title, Path: row.Path, Component: row.Component, Icon: row.Icon,
 			Type: row.Type, AuthCode: row.AuthCode, Redirect: row.Redirect, HideInMenu: row.HideInMenu,
-			AffixTab: row.AffixTab, Status: row.Status, Sort: row.Sort, Remark: row.Remark, CreatedBy: actorUserId,
+			AffixTab: row.AffixTab, KeepAlive: row.KeepAlive, Link: row.Link, IframeSrc: row.IframeSrc, Status: row.Status, Sort: row.Sort, Remark: row.Remark, CreatedBy: actorUserId,
 		}).Insert(); err != nil {
 			return fmt.Errorf("初始化租户菜单失败: %w", err)
 		}

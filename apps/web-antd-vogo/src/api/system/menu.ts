@@ -16,6 +16,12 @@ export namespace MenuApi {
     redirect: string;
     hideInMenu: boolean;
     affixTab: boolean;
+    /** 缓存页面状态。 */
+    keepAlive: boolean;
+    /** 在新窗口打开的外部地址。 */
+    link: string;
+    /** 在系统内嵌入的外部页面地址。 */
+    iframeSrc: string;
     status: number;
     sort: number;
     remark: string;
@@ -36,6 +42,9 @@ export namespace MenuApi {
     redirect?: string;
     hideInMenu?: boolean;
     affixTab?: boolean;
+    keepAlive?: boolean;
+    link?: string;
+    iframeSrc?: string;
     status?: number;
     sort?: number;
     remark?: string;

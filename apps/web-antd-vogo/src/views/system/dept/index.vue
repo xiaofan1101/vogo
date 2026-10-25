@@ -3,9 +3,10 @@ import { computed, onMounted, reactive, ref } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
 
-import { deleteDeptApi, type DeptApi, getDeptListApi } from '#/api/system/dept';
+import { deleteDeptApi, type DeptApi, getDeptListApi, setDeptStatusApi } from '#/api/system/dept';
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
+import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 import { formatAuditActor } from '#/utils/audit-columns';
@@ -97,6 +98,12 @@ function handleDelete(record: DeptApi.Item) {
   });
 }
 
+async function handleStatusChange(record: DeptApi.Item, checked: boolean) {
+  await setDeptStatusApi([record.id], checked ? 1 : 2);
+  message.success($t('system.texts.operationSuccessful'));
+  await loadData();
+}
+
 function handleSuccess() {
   loadData();
 }
@@ -112,7 +119,7 @@ const filteredList = computed(() =>
     return (
       matchesCompleteListFilters(item, appliedExtraFilters.value) &&
       (!keyword ||
-        [item.name, item.leader, item.phone, item.email].some((value) =>
+        [item.name, item.leaderUserName].some((value) =>
           value?.toLocaleLowerCase().includes(keyword),
         )) &&
       (appliedListSearch.value.status === undefined ||
@@ -237,7 +244,9 @@ useFieldAccess('system:dept');
                 )
               }}
             </h3>
-            <p v-if="selected">{{ selected.leader }} {{ selected.phone }} {{ selected.email }}</p>
+            <p v-if="selected?.leaderUserName">
+              {{ $t('system.texts.personInCharge') }}：{{ selected.leaderUserName }}
+            </p>
             <a-tag v-if="selected && !manual(selected)" color="blue">
               {{ $t('identity.sourceOwned') }}
             </a-tag>
@@ -256,7 +265,15 @@ useFieldAccess('system:dept');
             {{ selected.sort }}
           </a-descriptions-item>
           <a-descriptions-item :label="$t('system.texts.status')">
-            {{ selected.status === 1 ? $t('listFilter.enabled') : $t('listFilter.disabled') }}
+            <TableStatusSwitch
+              v-if="manual(selected)"
+              v-access:code="'system:dept:edit'"
+              :checked="selected.status === 1"
+              :request="(checked: boolean) => handleStatusChange(selected!, checked)"
+            />
+            <span v-else>
+              {{ selected.status === 1 ? $t('listFilter.enabled') : $t('listFilter.disabled') }}
+            </span>
           </a-descriptions-item>
           <a-descriptions-item :label="$t('identity.createdBy')">
             {{ formatAuditActor(selected.createdBy, selected.createdByName) }} ·

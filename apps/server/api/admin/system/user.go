@@ -84,16 +84,16 @@ type UserEditReq struct {
 	Password     string      `json:"password"`
 	RealName     string      `json:"realName"`
 	Avatar       string      `json:"avatar"`
-	Email        string      `json:"email"`
-	Phone        string      `json:"phone"`
-	Gender       int         `json:"gender" d:"0"`
+	Email        string      `json:"email" v:"email#邮箱格式不正确"`
+	Phone        string      `json:"phone" v:"regex:^[0-9+() -]*$#手机号格式不正确"`
+	Gender       int         `json:"gender" d:"0" v:"in:0,1,2#性别值无效"`
 	DeptId       int64       `json:"deptId"`
 	PostIds      string      `json:"postIds"`
 	RoleIds      []int64     `json:"roleIds"`
 	DeptScopeIds []int64     `json:"deptScopeIds"`
 	ValidFrom    *gtime.Time `json:"validFrom"`
 	ValidUntil   *gtime.Time `json:"validUntil"`
-	Status       int         `json:"status" d:"1"`
+	Status       int         `json:"status" d:"1" v:"in:1,2#状态值无效"`
 	Sort         int         `json:"sort" d:"0"`
 	Remark       string      `json:"remark"`
 }

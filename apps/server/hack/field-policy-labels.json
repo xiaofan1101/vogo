@@ -584,5 +584,10 @@
   "vault_url": "密钥服务地址",
   "wait_count": "连接等待次数",
   "wait_duration_ms": "连接等待时长（毫秒）",
-  "warn_level": "用量预警级别"
+  "warn_level": "用量预警级别",
+  "leader_user_id": "负责人",
+  "leader_user_name": "负责人姓名",
+  "keep_alive": "缓存页面",
+  "link": "外链地址",
+  "iframe_src": "内嵌页面地址"
 }

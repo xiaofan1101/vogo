@@ -13886,20 +13886,16 @@
       },
       "admin.system.DeptEditReq": {
         "properties": {
-          "email": {
-            "type": "string"
-          },
           "id": {
             "format": "int64",
             "type": "integer"
           },
-          "leader": {
-            "type": "string"
+          "leaderUserId": {
+            "default": 0,
+            "format": "int64",
+            "type": "integer"
           },
           "name": {
-            "type": "string"
-          },
-          "phone": {
             "type": "string"
           },
           "pid": {
@@ -13951,22 +13947,19 @@
           "createdByName": {
             "type": "string"
           },
-          "email": {
-            "type": "string"
-          },
           "id": {
             "type": "string"
           },
           "identitySourceId": {
             "type": "string"
           },
-          "leader": {
+          "leaderUserId": {
+            "type": "string"
+          },
+          "leaderUserName": {
             "type": "string"
           },
           "name": {
-            "type": "string"
-          },
-          "phone": {
             "type": "string"
           },
           "pid": {
@@ -15304,6 +15297,23 @@
         },
         "type": "object"
       },
+      "admin.system.IdentityDeleteReq": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "admin.system.IdentityDeleteRes": {
+        "properties": {},
+        "type": "object"
+      },
       "admin.system.IdentityDetailReq": {
         "properties": {
           "id": {
@@ -16054,6 +16064,17 @@
             "format": "int64",
             "type": "integer"
           },
+          "iframeSrc": {
+            "maxLength": 512,
+            "type": "string"
+          },
+          "keepAlive": {
+            "type": "boolean"
+          },
+          "link": {
+            "maxLength": 512,
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },
@@ -16176,6 +16197,15 @@
           "id": {
             "type": "string"
           },
+          "iframeSrc": {
+            "type": "string"
+          },
+          "keepAlive": {
+            "type": "boolean"
+          },
+          "link": {
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },
@@ -16243,6 +16273,15 @@
             "type": "boolean"
           },
           "icon": {
+            "type": "string"
+          },
+          "iframeSrc": {
+            "type": "string"
+          },
+          "keepAlive": {
+            "type": "boolean"
+          },
+          "link": {
             "type": "string"
           },
           "order": {
@@ -18553,6 +18592,54 @@
         },
         "type": "object"
       },
+      "admin.system.RoleMembersAddReq": {
+        "properties": {
+          "roleId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "userIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "roleId",
+          "userIds"
+        ],
+        "type": "object"
+      },
+      "admin.system.RoleMembersAddRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.RoleMembersRemoveReq": {
+        "properties": {
+          "roleId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "userIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "roleId",
+          "userIds"
+        ],
+        "type": "object"
+      },
+      "admin.system.RoleMembersRemoveRes": {
+        "properties": {},
+        "type": "object"
+      },
       "admin.system.RolePermissionDept": {
         "properties": {
           "assignable": {
@@ -19017,10 +19104,16 @@
             "type": "array"
           },
           "email": {
+            "format": "email",
             "type": "string"
           },
           "gender": {
             "default": 0,
+            "enum": [
+              0,
+              1,
+              2
+            ],
             "format": "int32",
             "type": "integer"
           },
@@ -19032,6 +19125,7 @@
             "type": "string"
           },
           "phone": {
+            "pattern": "^[0-9+() -]*$",
             "type": "string"
           },
           "postIds": {
@@ -19057,6 +19151,10 @@
           },
           "status": {
             "default": 1,
+            "enum": [
+              1,
+              2
+            ],
             "format": "int32",
             "type": "integer"
           },
@@ -36859,6 +36957,97 @@
         "x-permission": "system:identity-source:bind",
         "x-request-type": "IdentityBindReq",
         "x-response-type": "IdentityBindRes"
+      }
+    },
+    "/api/v1/admin/identity-source/delete": {
+      "post": {
+        "operationId": "IdentityDelete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.IdentityDeleteReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.IdentityDeleteRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "删除未使用的身份源",
+        "tags": [
+          "身份源"
+        ],
+        "x-permission": "system:identity-source:manage",
+        "x-request-type": "IdentityDeleteReq",
+        "x-response-type": "IdentityDeleteRes"
       }
     },
     "/api/v1/admin/identity-source/detail": {
@@ -57503,6 +57692,188 @@
         "x-permission": "system:role:list",
         "x-request-type": "RoleListReq",
         "x-response-type": "RoleListRes"
+      }
+    },
+    "/api/v1/admin/role/members/add": {
+      "post": {
+        "operationId": "RoleMembersAdd",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.RoleMembersAddReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.RoleMembersAddRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "把用户加入角色",
+        "tags": [
+          "角色管理"
+        ],
+        "x-permission": "system:role:edit",
+        "x-request-type": "RoleMembersAddReq",
+        "x-response-type": "RoleMembersAddRes"
+      }
+    },
+    "/api/v1/admin/role/members/remove": {
+      "post": {
+        "operationId": "RoleMembersRemove",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.RoleMembersRemoveReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.RoleMembersRemoveRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "把用户移出角色",
+        "tags": [
+          "角色管理"
+        ],
+        "x-permission": "system:role:edit",
+        "x-request-type": "RoleMembersRemoveReq",
+        "x-response-type": "RoleMembersRemoveRes"
       }
     },
     "/api/v1/admin/role/permissions": {

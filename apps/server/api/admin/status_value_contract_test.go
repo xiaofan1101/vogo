@@ -53,3 +53,20 @@ func TestMenuEditAcceptsOnlyServerMenuTypes(t *testing.T) {
 		}
 	}
 }
+
+// 后台编辑用户与个人资料使用同样的格式校验。
+func TestUserEditValidatesContactAndStatus(t *testing.T) {
+	for field, req := range map[string]*system.UserEditReq{
+		"email":  {Username: "alice", Email: "not-an-email", Status: 1},
+		"phone":  {Username: "alice", Phone: "abc", Status: 1},
+		"gender": {Username: "alice", Gender: 3, Status: 1},
+		"status": {Username: "alice", Status: 0},
+	} {
+		if !fieldRejected(t, req, field) {
+			t.Fatalf("user edit must reject invalid %s", field)
+		}
+	}
+	if err := gvalid.New().Data(&system.UserEditReq{Username: "alice", Email: "a@b.cn", Phone: "+86 138", Status: 2}).Run(context.Background()); err != nil {
+		t.Fatalf("valid user edit rejected: %v", err)
+	}
+}

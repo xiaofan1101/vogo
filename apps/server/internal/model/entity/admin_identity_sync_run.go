@@ -13,7 +13,7 @@ import (
 type AdminIdentitySyncRun struct {
 	Id            int64       `json:"id"             orm:"id"             description:""`
 	TenantId      string      `json:"tenant_id"      orm:"tenant_id"      description:"可信租户上下文，显式查询条件与强制 RLS 同时生效"`
-	SourceId      int64       `json:"source_id"      orm:"source_id"      description:"同租户 admin_identity_source.id；身份源仅停用不硬删除"`
+	SourceId      int64       `json:"source_id"      orm:"source_id"      description:"同租户 admin_identity_source.id；随未同步过账号和部门的身份源一起删除"`
 	SourceVersion int64       `json:"source_version" orm:"source_version" description:"本次身份验证或同步绑定的来源配置版本"`
 	Mode          string      `json:"mode"           orm:"mode"           description:"preview 手动预览或 scheduled 自动检查"`
 	Status        string      `json:"status"         orm:"status"         description:"业务状态，不等同本地后台账号启停状态"`

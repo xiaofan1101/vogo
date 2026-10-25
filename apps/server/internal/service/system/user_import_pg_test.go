@@ -1,0 +1,69 @@
+package system
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/gogf/gf/v2/database/gdb"
+
+	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
+	"vogo/internal/testutil/bizfixture"
+	"vogo/utility"
+)
+
+func TestUserImportResolvesDepartmentRoleAndPostByNamePostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		rootID, childID, postID := utility.GenID(), utility.GenID(), utility.GenID()
+		rootName := fmt.Sprintf("导入总部%d", rootID)
+		for _, dept := range []do.AdminDept{
+			{Id: rootID, TenantId: consts.DefaultTenantId, Pid: 0, Level: 1, TreePath: "0/", Name: rootName, Status: 1},
+			{Id: childID, TenantId: consts.DefaultTenantId, Pid: rootID, Level: 2, TreePath: fmt.Sprintf("0/%d/", rootID), Name: "研发", Status: 1},
+		} {
+			if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(dept).Insert(); err != nil {
+				return err
+			}
+		}
+		postCode := fmt.Sprintf("import_post_%d", postID)
+		if _, err := dao.AdminPost.Ctx(ctx).TX(tx).Data(do.AdminPost{Id: postID, TenantId: consts.DefaultTenantId, Name: "导入岗位", Code: postCode, Status: 1}).Insert(); err != nil {
+			return err
+		}
+		roleCode := fmt.Sprintf("deleted_fixture_%d", f.Role)
+		username := fmt.Sprintf("import_%d", postID)
+		csv := strings.Join([]string{
+			"username,password,real_name,dept,role_codes,post_codes",
+			fmt.Sprintf("%s,Passw0rd!x,导入用户,%s/研发,%s,%s", username, rootName, roleCode, postCode),
+			fmt.Sprintf("%s_b,Passw0rd!x,导入用户,%s/不存在,%s,", username, rootName, roleCode),
+			fmt.Sprintf("%s_c,Passw0rd!x,导入用户,,no_such_role,", username),
+		}, "\n")
+
+		result, err := User().ImportCSV(ctx, strings.NewReader(csv))
+		if err != nil {
+			return err
+		}
+		if result.Imported != 1 || result.Failed != 2 || len(result.Errors) != 2 {
+			t.Fatalf("import result = %+v", result)
+		}
+		if !strings.Contains(result.Errors[0], "部门") || !strings.Contains(result.Errors[1], "角色") {
+			t.Fatalf("errors must name the unresolved department and role: %v", result.Errors)
+		}
+		user, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: consts.DefaultTenantId, Username: username}).Fields("id,dept_id,post_ids").One()
+		if err != nil {
+			return err
+		}
+		if user["dept_id"].Int64() != childID || !strings.Contains(user["post_ids"].String(), fmt.Sprint(postID)) {
+			t.Fatalf("imported user = %v", user)
+		}
+		roles, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Where(do.AdminUserRole{TenantId: consts.DefaultTenantId, UserId: user["id"].Int64(), RoleId: f.Role}).Count()
+		if err != nil {
+			return err
+		}
+		if roles != 1 {
+			t.Fatal("imported user must receive the role named by its code")
+		}
+		return nil
+	})
+}

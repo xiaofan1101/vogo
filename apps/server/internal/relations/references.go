@@ -72,6 +72,7 @@ var TenantRestoreReferenceColumns = map[string]map[string]string{
 	"admin_dept": {
 		"identity_source_id": "admin_identity_source",
 		"pid":                "admin_dept",
+		"leader_user_id":     "admin_user",
 	},
 	"admin_role_dept": {
 		"role_id": "admin_role",

@@ -1,9 +1,12 @@
 <script lang="ts" setup>
 import { computed, nextTick, ref, watch } from 'vue';
 
+import { useAccess } from '@vben/access';
+
 import { message, type TreeSelectProps } from 'ant-design-vue';
 
 import { type DeptApi, editDeptApi, getDeptListApi } from '#/api/system/dept';
+import UserSelect, { type UserOption } from '#/components/user-select.vue';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'DeptEdit' });
@@ -19,18 +22,42 @@ const emit = defineEmits<{
 
 const open = defineModel<boolean>('open', { default: false });
 
+const NO_LEADER = '0';
+const { hasAccessByCodes } = useAccess();
+const canSearchUsers = computed(() => hasAccessByCodes(['system:user:list']));
+
 const confirmLoading = ref(false);
 const deptTree = ref<TreeSelectProps['treeData']>([]);
 const formRef = ref();
 const formState = ref<DeptApi.EditParams>({
   name: '',
   pid: props.initialPid || '0',
-  leader: '',
-  phone: '',
-  email: '',
+  leaderUserId: NO_LEADER,
   status: 1,
   sort: 0,
   remark: '',
+});
+
+const leaderName = computed(() =>
+  props.record?.leaderUserId === formState.value.leaderUserId ? props.record?.leaderUserName : '',
+);
+const leaderOptions = computed<UserOption[]>(() =>
+  props.record && props.record.leaderUserId !== NO_LEADER
+    ? [
+        {
+          label: props.record.leaderUserName || props.record.leaderUserId,
+          value: props.record.leaderUserId,
+        },
+      ]
+    : [],
+);
+// 选择框用 undefined 表示未选，接口用 '0' 表示不指定负责人。
+const leaderValue = computed({
+  get: () =>
+    formState.value.leaderUserId === NO_LEADER ? undefined : formState.value.leaderUserId,
+  set: (value: string | string[] | undefined) => {
+    formState.value.leaderUserId = typeof value === 'string' && value ? value : NO_LEADER;
+  },
 });
 
 const rules = computed(() => ({
@@ -61,21 +88,17 @@ watch(open, async (val) => {
     await nextTick();
     formState.value = props.record
       ? {
-          email: props.record.email,
           id: props.record.id,
-          leader: props.record.leader,
+          leaderUserId: props.record.leaderUserId || NO_LEADER,
           name: props.record.name,
-          phone: props.record.phone,
           pid: props.record.pid,
           remark: props.record.remark,
           sort: props.record.sort,
           status: props.record.status,
         }
       : {
-          email: '',
-          leader: '',
+          leaderUserId: NO_LEADER,
           name: '',
-          phone: '',
           pid: props.initialPid || '0',
           remark: '',
           sort: 0,
@@ -121,23 +144,14 @@ async function handleOk() {
           :placeholder="$t('system.texts.enterADepartmentName')"
         />
       </a-form-item>
-      <a-form-item :label="$t('system.texts.personInCharge')" name="leader">
-        <a-input
-          v-model:value="formState.leader"
-          :placeholder="$t('system.texts.enterThePersonInCharge')"
+      <a-form-item :label="$t('system.texts.personInCharge')" name="leaderUserId">
+        <UserSelect
+          v-if="canSearchUsers"
+          v-model:value="leaderValue"
+          :initial-options="leaderOptions"
+          :placeholder="$t('system.texts.selectThePersonInCharge')"
         />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.contactNumber')" name="phone">
-        <a-input
-          v-model:value="formState.phone"
-          :placeholder="$t('system.texts.enterAContactNumber')"
-        />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.email')" name="email">
-        <a-input
-          v-model:value="formState.email"
-          :placeholder="$t('system.texts.enterAnEmailAddress')"
-        />
+        <span v-else>{{ leaderName || '-' }}</span>
       </a-form-item>
       <a-form-item :label="$t('system.texts.sortOrder')" name="sort">
         <a-input-number

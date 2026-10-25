@@ -39,6 +39,9 @@ func (c *cIdentitySource) Save(ctx context.Context, in *api.IdentitySaveReq) (*a
 	id, err := systemservice.IdentitySource().Save(ctx, input)
 	return &api.IdentitySaveRes{Id: id}, err
 }
+func (c *cIdentitySource) Delete(ctx context.Context, in *api.IdentityDeleteReq) (*api.IdentityDeleteRes, error) {
+	return &api.IdentityDeleteRes{}, systemservice.IdentitySource().Delete(ctx, in.Id)
+}
 func (c *cIdentitySource) Test(ctx context.Context, in *api.IdentityTestReq) (*api.IdentityTestRes, error) {
 	msg, err := systemservice.IdentitySource().Test(ctx, in.Id, in.Username, in.Password)
 	return &api.IdentityTestRes{Message: msg}, err

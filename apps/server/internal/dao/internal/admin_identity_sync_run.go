@@ -23,7 +23,7 @@ type AdminIdentitySyncRunDao struct {
 type AdminIdentitySyncRunColumns struct {
 	Id            string //
 	TenantId      string // 可信租户上下文，显式查询条件与强制 RLS 同时生效
-	SourceId      string // 同租户 admin_identity_source.id；身份源仅停用不硬删除
+	SourceId      string // 同租户 admin_identity_source.id；随未同步过账号和部门的身份源一起删除
 	SourceVersion string // 本次身份验证或同步绑定的来源配置版本
 	Mode          string // preview 手动预览或 scheduled 自动检查
 	Status        string // 业务状态，不等同本地后台账号启停状态

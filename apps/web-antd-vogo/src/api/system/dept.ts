@@ -8,9 +8,9 @@ export namespace DeptApi {
     id: string;
     pid: string;
     name: string;
-    leader: string;
-    phone: string;
-    email: string;
+    /** 负责人用户 ID，'0' 表示未指定。 */
+    leaderUserId: string;
+    leaderUserName: string;
     status: number;
     sort: number;
     remark: string;
@@ -20,9 +20,7 @@ export namespace DeptApi {
     id?: string;
     pid?: string;
     name: string;
-    leader?: string;
-    phone?: string;
-    email?: string;
+    leaderUserId?: string;
     status?: number;
     sort?: number;
     remark?: string;

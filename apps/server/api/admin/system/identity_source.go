@@ -33,6 +33,13 @@ type IdentitySaveReq struct {
 type IdentitySaveRes struct {
 	Id int64 `json:"id,string"`
 }
+
+// IdentityDeleteReq 删除停用且从未同步或绑定过数据的身份源。
+type IdentityDeleteReq struct {
+	g.Meta `path:"/identity-source/delete" method:"post" tags:"身份源" summary:"删除未使用的身份源"`
+	Id     int64 `json:"id" v:"required|min:1"`
+}
+type IdentityDeleteRes struct{}
 type IdentityTestReq struct {
 	g.Meta   `path:"/identity-source/test" method:"post" tags:"身份源" summary:"检查协议配置、目录连接或 LDAP 账号" transaction:"service"`
 	Id       int64  `json:"id" v:"required|min:1"`

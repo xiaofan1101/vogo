@@ -1,0 +1,103 @@
+import type { DeptApi } from '#/api/system/dept';
+
+import { createApp, h, nextTick, ref } from 'vue';
+
+import Antd from 'ant-design-vue';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import DeptEdit from '../system/dept/edit.vue';
+
+const api = vi.hoisted(() => ({
+  codes: [] as string[],
+  deptList: vi.fn(),
+  edit: vi.fn(),
+  userList: vi.fn(),
+}));
+vi.mock('#/locales', () => ({ $t: (key: string) => key }));
+vi.mock('@vben/access', () => ({
+  useAccess: () => ({
+    hasAccessByCodes: (codes: string[]) => codes.some((code) => api.codes.includes(code)),
+  }),
+}));
+vi.mock('#/api/system/dept', () => ({ editDeptApi: api.edit, getDeptListApi: api.deptList }));
+vi.mock('#/api/system/user', () => ({ getUserListApi: api.userList }));
+
+const cleanup: (() => void)[] = [];
+
+async function flush() {
+  for (let n = 0; n < 6; n++) {
+    await nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}
+
+// 弹窗在 open 由关到开时才加载数据，与页面里的用法一致。
+async function mountEdit(record: DeptApi.Item) {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const open = ref(false);
+  const app = createApp({
+    render: () =>
+      h(DeptEdit, {
+        'onUpdate:open': (value: boolean) => (open.value = value),
+        open: open.value,
+        record,
+      }),
+  });
+  app.use(Antd);
+  app.mount(host);
+  cleanup.push(() => {
+    app.unmount();
+    host.remove();
+  });
+  open.value = true;
+  await flush();
+}
+
+const record: DeptApi.Item = {
+  createdAt: '',
+  createdBy: '',
+  createdByName: '',
+  id: '7',
+  leaderUserId: '42',
+  leaderUserName: '张三',
+  name: '研发部',
+  pid: '0',
+  remark: '',
+  sort: 0,
+  status: 1,
+  updatedAt: '',
+  updatedBy: '',
+  updatedByName: '',
+};
+
+afterEach(() => {
+  cleanup.splice(0).forEach((dispose) => dispose());
+  document.body.innerHTML = '';
+  vi.clearAllMocks();
+  api.codes = [];
+});
+
+describe('department leader', () => {
+  it('keeps the linked leader user when saving', async () => {
+    api.codes = ['system:user:list'];
+    api.deptList.mockResolvedValue([]);
+    api.edit.mockResolvedValue({});
+    await mountEdit(record);
+    const selections = [...document.querySelectorAll('.ant-select-selection-item')].map(
+      (item) => item.textContent,
+    );
+    expect(selections).toContain('张三');
+    [...document.querySelectorAll<HTMLButtonElement>('.ant-modal-footer button')].at(-1)!.click();
+    await flush();
+    expect(api.edit).toHaveBeenCalledWith(expect.objectContaining({ leaderUserId: '42' }));
+    expect(api.edit.mock.calls[0]![0]).not.toHaveProperty('leader');
+  });
+
+  it('shows the leader name without searching users when the user list is not allowed', async () => {
+    api.deptList.mockResolvedValue([]);
+    await mountEdit(record);
+    expect(document.body.textContent).toContain('张三');
+    expect(api.userList).not.toHaveBeenCalled();
+  });
+});

@@ -400,7 +400,7 @@ func (s *sTenantPackage) syncTenantMenusTx(ctx context.Context, tx gdb.TX, tenan
 			Id: newId, TenantId: tenantId, Pid: newPid, Level: row.Level, TreePath: treePath,
 			Name: row.Name, Title: row.Title, Path: row.Path, Component: row.Component, Icon: row.Icon,
 			Type: row.Type, AuthCode: row.AuthCode, Redirect: row.Redirect, HideInMenu: row.HideInMenu,
-			AffixTab: row.AffixTab, Status: row.Status, Sort: row.Sort, Remark: row.Remark, CreatedBy: actorUserId,
+			AffixTab: row.AffixTab, KeepAlive: row.KeepAlive, Link: row.Link, IframeSrc: row.IframeSrc, Status: row.Status, Sort: row.Sort, Remark: row.Remark, CreatedBy: actorUserId,
 		}).Insert(); err != nil {
 			return err
 		}

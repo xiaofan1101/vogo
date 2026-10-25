@@ -1,0 +1,126 @@
+package system
+
+import (
+	"context"
+	"slices"
+
+	"github.com/gogf/gf/v2/database/gdb"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
+	"vogo/internal/tenancy"
+	"vogo/internal/utility/batchids"
+	"vogo/utility"
+)
+
+// AddMembers 把用户加入角色；已是成员的用户保持不变。
+func (s *sRole) AddMembers(ctx context.Context, roleId int64, userIds []int64) error {
+	return s.updateMembers(ctx, roleId, userIds, true)
+}
+
+// RemoveMembers 把用户移出角色；不是成员的用户保持不变。
+func (s *sRole) RemoveMembers(ctx context.Context, roleId int64, userIds []int64) error {
+	return s.updateMembers(ctx, roleId, userIds, false)
+}
+
+// updateMembers 与用户编辑里的角色分配走同样的检查：数据范围、企业账号不能授予内置角色、
+// 平台超级管理员保护；成员变化的用户会重新登录获取权限。
+func (s *sRole) updateMembers(ctx context.Context, roleId int64, userIds []int64, add bool) error {
+	userIds, err := batchids.NormalizeInt64(userIds)
+	if err != nil {
+		return err
+	}
+	requestContext := bizctx.Current(ctx)
+	tenantId := requestContext.TenantID
+	changed := make([]int64, 0, len(userIds))
+	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := ensureTenantRoleIdsAssignable(ctx, tenantId, []int64{roleId}); err != nil {
+			return err
+		}
+		superRoleId, err := lockPlatformSuperAdminRole(ctx, tenantId)
+		if err != nil {
+			return err
+		}
+		member := roleMemberChange{tenantId: tenantId, actor: requestContext.UserID, superRoleId: superRoleId, roleId: roleId, add: add}
+		for _, userId := range userIds {
+			done, err := member.applyTx(ctx, tx, userId)
+			if err != nil {
+				return err
+			}
+			if done {
+				changed = append(changed, userId)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	for _, userId := range changed {
+		CleanupAdminSessionCache(ctx, tenantId, userId)
+	}
+	return nil
+}
+
+type roleMemberChange struct {
+	tenantId    string
+	actor       int64
+	superRoleId int64
+	roleId      int64
+	add         bool
+}
+
+// applyTx 返回该用户的角色是否发生变化。
+func (c roleMemberChange) applyTx(ctx context.Context, tx gdb.TX, userId int64) (bool, error) {
+	if err := checkUserDataScopeAccess(ctx, userId); err != nil {
+		return false, err
+	}
+	state, err := loadUserProtectionState(ctx, c.tenantId, userId, true)
+	if err != nil {
+		return false, err
+	}
+	current, err := loadUserRoleIds(ctx, c.tenantId, userId)
+	if err != nil {
+		return false, err
+	}
+	if containsInt64(current, c.roleId) == c.add {
+		return false, nil
+	}
+	next := slices.DeleteFunc(slices.Clone(current), func(id int64) bool { return id == c.roleId })
+	if c.add {
+		next = append(next, c.roleId)
+		if err := ensureDirectoryRolesTx(ctx, tx, c.tenantId, userId, []int64{c.roleId}); err != nil {
+			return false, err
+		}
+	}
+	if err := c.validateSuperAdmin(ctx, userId, state, current, next); err != nil {
+		return false, err
+	}
+	if c.add {
+		_, err = dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{
+			Id: utility.GenID(), TenantId: c.tenantId, UserId: userId, RoleId: c.roleId,
+		}).Insert()
+	} else {
+		_, err = dao.AdminUserRole.Ctx(ctx).TX(tx).Where(do.AdminUserRole{TenantId: c.tenantId, UserId: userId, RoleId: c.roleId}).Delete()
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, BumpAdminSessionVersionTx(ctx, tx, c.tenantId, userId)
+}
+
+// validateSuperAdmin 只有平台超级管理员能改动超级管理员的角色，且必须保留一个永久有效的超级管理员。
+func (c roleMemberChange) validateSuperAdmin(ctx context.Context, userId int64, state userProtectionState, current, next []int64) error {
+	currentHasSuper := containsInt64(current, c.superRoleId)
+	nextHasSuper := containsInt64(next, c.superRoleId)
+	if err := ValidatePlatformSuperAdminMutationActor(ctx, c.tenantId, c.actor, c.superRoleId, currentHasSuper || nextHasSuper); err != nil {
+		return err
+	}
+	permanent := isPermanentPlatformSuperAdminAccount(state.Status, state.ValidFrom, state.ValidUntil)
+	others, err := countPermanentPlatformSuperAdmins(ctx, c.tenantId, c.superRoleId, userId)
+	if err != nil {
+		return err
+	}
+	return validateLastPlatformSuperAdmin(currentHasSuper && permanent, nextHasSuper && permanent, others)
+}

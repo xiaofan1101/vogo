@@ -19,9 +19,7 @@ CREATE TABLE shared.admin_dept (
     level smallint DEFAULT 1,
     tree_path text DEFAULT ''::text,
     name character varying(64) NOT NULL,
-    leader character varying(64) DEFAULT ''::character varying,
-    phone character varying(20) DEFAULT ''::character varying,
-    email character varying(128) DEFAULT ''::character varying,
+    leader_user_id bigint DEFAULT 0 NOT NULL,
     status smallint DEFAULT 1,
     sort integer DEFAULT 0,
     remark text,
@@ -51,6 +49,9 @@ CREATE TABLE shared.admin_menu (
     redirect character varying(255) DEFAULT ''::character varying,
     hide_in_menu boolean DEFAULT false,
     affix_tab boolean DEFAULT false,
+    keep_alive boolean DEFAULT false NOT NULL,
+    link character varying(512) DEFAULT ''::character varying NOT NULL,
+    iframe_src character varying(512) DEFAULT ''::character varying NOT NULL,
     status smallint DEFAULT 1,
     sort integer DEFAULT 0,
     remark text,
@@ -2099,9 +2100,7 @@ COMMENT ON COLUMN shared.admin_dept.pid IS '父级ID';
 COMMENT ON COLUMN shared.admin_dept.level IS '层级深度';
 COMMENT ON COLUMN shared.admin_dept.tree_path IS '关系路径';
 COMMENT ON COLUMN shared.admin_dept.name IS '部门名称';
-COMMENT ON COLUMN shared.admin_dept.leader IS '负责人';
-COMMENT ON COLUMN shared.admin_dept.phone IS '联系电话';
-COMMENT ON COLUMN shared.admin_dept.email IS '邮箱';
+COMMENT ON COLUMN shared.admin_dept.leader_user_id IS '负责人用户ID';
 COMMENT ON TABLE shared.admin_menu IS '菜单表';
 COMMENT ON COLUMN shared.admin_menu.pid IS '父级ID';
 COMMENT ON COLUMN shared.admin_menu.level IS '层级深度';
@@ -2116,6 +2115,9 @@ COMMENT ON COLUMN shared.admin_menu.auth_code IS '权限码';
 COMMENT ON COLUMN shared.admin_menu.redirect IS '重定向地址';
 COMMENT ON COLUMN shared.admin_menu.hide_in_menu IS '是否隐藏菜单';
 COMMENT ON COLUMN shared.admin_menu.affix_tab IS '是否固定标签页';
+COMMENT ON COLUMN shared.admin_menu.keep_alive IS '是否缓存页面';
+COMMENT ON COLUMN shared.admin_menu.link IS '外链地址(新窗口打开)';
+COMMENT ON COLUMN shared.admin_menu.iframe_src IS '内嵌页面地址';
 COMMENT ON TABLE shared.admin_notice IS '通知公告表';
 COMMENT ON COLUMN shared.admin_notice.type IS '类型(1通知 2公告)';
 COMMENT ON COLUMN shared.admin_notice.target_type IS '接收范围(all全部 users指定用户)';
@@ -2240,11 +2242,11 @@ COMMENT ON TABLE shared.sms_template IS '租户短信模板表';
 COMMENT ON TABLE shared.sms_variable IS '租户短信模板变量表';
 COMMENT ON TABLE shared.sms_send_log IS '租户短信发送日志表';
 -- seed: shared.admin_dept
-INSERT INTO shared.admin_dept (id, tenant_id, pid, level, tree_path, name, leader, phone, email, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
+INSERT INTO shared.admin_dept (id, tenant_id, pid, level, tree_path, name, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
-  (1, 'default', 0, 1, '0/', '总部', '', '', '', 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2, 'default', 1, 2, '0/1/', '技术部', '', '', '', 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (3, 'default', 1, 2, '0/1/', '市场部', '', '', '', 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
+  (1, 'default', 0, 1, '0/', '总部', 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2, 'default', 1, 2, '0/1/', '技术部', 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (3, 'default', 1, 2, '0/1/', '市场部', 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.sys_config
 INSERT INTO shared.sys_config (id, tenant_id, group_name, name, key, value, type, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
@@ -3208,7 +3210,7 @@ COMMENT ON COLUMN shared.admin_identity_org_unit.external_id IS '来源内稳定
 COMMENT ON COLUMN shared.admin_identity_org_unit.parent_external_id IS '来源组织父 ID；空值为导入根';
 COMMENT ON COLUMN shared.admin_identity_org_unit.status IS '业务状态，不等同本地后台账号启停状态';
 COMMENT ON COLUMN shared.admin_identity_org_unit.updated_at IS '更新时间';
-COMMENT ON COLUMN shared.admin_identity_mapping.source_id IS '同租户 admin_identity_source.id；身份源仅停用不硬删除';
+COMMENT ON COLUMN shared.admin_identity_mapping.source_id IS '同租户 admin_identity_source.id；随未同步过账号和部门的身份源一起删除';
 COMMENT ON COLUMN shared.admin_identity_mapping.external_group IS '直接组 DN、dept:组织ID 或 * 默认映射';
 COMMENT ON COLUMN shared.admin_identity_mapping.created_at IS '创建时间';
 COMMENT ON COLUMN shared.admin_identity_role_grant.source_id IS '同租户 admin_identity_source.id；身份源仅停用不硬删除';
@@ -3217,7 +3219,7 @@ COMMENT ON COLUMN shared.admin_identity_role_grant.mapping_id IS '同租户、�
 COMMENT ON COLUMN shared.admin_identity_role_grant.user_id IS '同租户后台用户强关系；撤销身份或删除账号时清理该派生授权';
 COMMENT ON COLUMN shared.admin_identity_role_grant.role_id IS '同租户非内置角色，始终复验有效性';
 COMMENT ON COLUMN shared.admin_identity_role_grant.created_at IS '创建时间';
-COMMENT ON COLUMN shared.admin_identity_sync_run.source_id IS '同租户 admin_identity_source.id；身份源仅停用不硬删除';
+COMMENT ON COLUMN shared.admin_identity_sync_run.source_id IS '同租户 admin_identity_source.id；随未同步过账号和部门的身份源一起删除';
 COMMENT ON COLUMN shared.admin_identity_sync_run.source_version IS '本次身份验证或同步绑定的来源配置版本';
 COMMENT ON COLUMN shared.admin_identity_sync_run.mode IS 'preview 手动预览或 scheduled 自动检查';
 COMMENT ON COLUMN shared.admin_identity_sync_run.status IS '业务状态，不等同本地后台账号启停状态';
@@ -3233,7 +3235,7 @@ COMMENT ON COLUMN shared.admin_identity_sync_item.name IS '显示名称';
 COMMENT ON COLUMN shared.admin_identity_sync_item.action IS 'create、update、revoke、conflict、skip';
 COMMENT ON COLUMN shared.admin_identity_sync_item.reason IS '脱敏后的冲突或状态原因';
 COMMENT ON COLUMN shared.admin_identity_sync_item.created_at IS '创建时间';
-COMMENT ON COLUMN shared.admin_identity_ticket.source_id IS '同租户 admin_identity_source.id；身份源仅停用不硬删除';
+COMMENT ON COLUMN shared.admin_identity_ticket.source_id IS '同租户 admin_identity_source.id；随未同步过账号和部门的身份源一起删除';
 COMMENT ON COLUMN shared.admin_identity_ticket.source_version IS '本次身份验证或同步绑定的来源配置版本';
 COMMENT ON COLUMN shared.admin_identity_ticket.state_hash IS 'OAuth/OIDC state 或 SAML RelayState 的 SHA-256 摘要';
 COMMENT ON COLUMN shared.admin_identity_ticket.browser_hash IS 'HttpOnly 浏览器 nonce 的 SHA-256 摘要';

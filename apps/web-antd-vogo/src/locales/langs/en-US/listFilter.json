@@ -123,7 +123,7 @@
     "maxConcurrency": "Maximum concurrency",
     "revision": "Configuration revision",
     "trustedExecution": "Trusted execution",
-    "leader": "Leader",
+    "leaderUserName": "Leader",
     "component": "Component path",
     "icon": "Icon",
     "authCode": "Permission code",

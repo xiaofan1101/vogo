@@ -41,6 +41,7 @@ import {
 } from '#/utils/list-filters';
 
 import UserEdit from './edit.vue';
+import { downloadCsv, importErrorReport, userImportTemplate } from './import-template';
 
 defineOptions({ name: 'UserManagement' });
 const { hasAccessByCodes } = useAccess();
@@ -354,13 +355,23 @@ async function handleExport() {
   }
 }
 
+// 弹窗只预览前几条失败原因，完整清单可下载。
+const IMPORT_ERROR_PREVIEW = 10;
+
+function handleDownloadTemplate() {
+  downloadCsv('user-import-template.csv', userImportTemplate());
+}
+
 async function handleImport(file: File) {
   importing.value = true;
   try {
     const result = await importUsersApi(file);
     if (result.failed > 0) {
-      Modal.warning({
-        content: result.errors.join('\n'),
+      Modal.confirm({
+        cancelText: $t('system.texts.close'),
+        content: result.errors.slice(0, IMPORT_ERROR_PREVIEW).join('\n'),
+        okText: $t('system.texts.downloadErrorReport'),
+        onOk: () => downloadCsv('user-import-errors.csv', importErrorReport(result.errors)),
         title: $t('system.texts.importCompleteArg0SucceededArg1Failed', {
           arg0: result.imported,
           arg1: result.failed,
@@ -507,6 +518,10 @@ onMounted(loadSearchOptions);
         @enable="handleBatchStatus(true)"
       />
       <div class="flex items-center gap-2">
+        <a-button v-access:code="'system:user:import'" @click="handleDownloadTemplate">
+          <template #icon><IconifyIcon icon="lucide:file-down" /></template>
+          {{ $t('system.texts.downloadImportTemplate') }}
+        </a-button>
         <a-upload
           accept=".csv,text/csv"
           :before-upload="handleImport"

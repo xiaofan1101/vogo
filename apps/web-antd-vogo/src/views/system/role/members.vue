@@ -1,0 +1,180 @@
+<script lang="ts" setup>
+import { computed, reactive, ref, watch } from 'vue';
+
+import { useAccess } from '@vben/access';
+
+import { message, Modal } from 'ant-design-vue';
+
+import { addRoleMembersApi, removeRoleMembersApi, type RoleApi } from '#/api/system/role';
+import { getUserListApi, type UserApi } from '#/api/system/user';
+import UserSelect from '#/components/user-select.vue';
+import { $t } from '#/locales';
+
+defineOptions({ name: 'RoleMembers' });
+
+const props = defineProps<{
+  role?: Pick<RoleApi.Item, 'id' | 'name'>;
+}>();
+
+const open = defineModel<boolean>('open', { default: false });
+
+const PAGE_SIZE = 10;
+const { hasAccessByCodes } = useAccess();
+const canManage = computed(() => hasAccessByCodes(['system:role:edit']));
+const loading = ref(false);
+const adding = ref(false);
+const members = ref<UserApi.Item[]>([]);
+const keyword = ref('');
+const selected = ref<string | string[] | undefined>();
+const pagination = reactive({ current: 1, pageSize: PAGE_SIZE, total: 0 });
+
+const selectedUserIds = computed(() => {
+  if (!selected.value) return [];
+  return Array.isArray(selected.value) ? selected.value : [selected.value];
+});
+
+const columns = computed(() => [
+  { dataIndex: 'username', title: $t('system.texts.username'), width: 160 },
+  { dataIndex: 'realName', title: $t('system.texts.name'), width: 140 },
+  { dataIndex: 'deptName', title: $t('system.texts.department'), width: 160 },
+  { dataIndex: 'status', title: $t('system.texts.status'), width: 90 },
+  ...(canManage.value ? [{ key: 'action', title: $t('system.texts.actions'), width: 90 }] : []),
+]);
+
+async function loadMembers() {
+  if (!props.role) return;
+  loading.value = true;
+  try {
+    const data = await getUserListApi({
+      page: pagination.current,
+      pageSize: pagination.pageSize,
+      roleId: props.role.id,
+      username: keyword.value.trim() || undefined,
+    });
+    members.value = data.items;
+    pagination.total = data.total;
+  } finally {
+    loading.value = false;
+  }
+}
+
+function handleSearch() {
+  pagination.current = 1;
+  loadMembers();
+}
+
+function handleTableChange(page: { current?: number; pageSize?: number }) {
+  pagination.current = page.current ?? 1;
+  pagination.pageSize = page.pageSize ?? PAGE_SIZE;
+  loadMembers();
+}
+
+async function handleAdd() {
+  if (!props.role || selectedUserIds.value.length === 0) return;
+  adding.value = true;
+  try {
+    await addRoleMembersApi(props.role.id, selectedUserIds.value);
+    message.success($t('system.texts.operationSuccessful'));
+    selected.value = undefined;
+    await loadMembers();
+  } finally {
+    adding.value = false;
+  }
+}
+
+function handleRemove(member: UserApi.Item) {
+  const role = props.role;
+  if (!role) return;
+  Modal.confirm({
+    content: $t('system.texts.removeRoleMemberArg0', { arg0: member.realName || member.username }),
+    title: $t('system.texts.removeRoleMember'),
+    async onOk() {
+      await removeRoleMembersApi(role.id, [member.id]);
+      message.success($t('system.texts.operationSuccessful'));
+      await loadMembers();
+    },
+  });
+}
+
+watch(open, (value) => {
+  if (!value) return;
+  keyword.value = '';
+  selected.value = undefined;
+  pagination.current = 1;
+  loadMembers();
+});
+</script>
+
+<template>
+  <a-drawer
+    v-model:open="open"
+    :title="$t('system.texts.roleMembersArg0', { arg0: role?.name ?? '' })"
+    :width="720"
+  >
+    <div v-if="canManage" class="role-members-add" data-test="add-members">
+      <UserSelect
+        v-model:value="selected"
+        class="role-members-picker"
+        mode="multiple"
+        :placeholder="$t('system.texts.selectUsersToAdd')"
+      />
+      <a-button
+        type="primary"
+        :disabled="selectedUserIds.length === 0"
+        :loading="adding"
+        @click="handleAdd"
+      >
+        {{ $t('system.texts.addToRole') }}
+      </a-button>
+    </div>
+    <a-input-search
+      v-model:value="keyword"
+      class="mb-3"
+      allow-clear
+      :placeholder="$t('system.texts.enterAUsername')"
+      @search="handleSearch"
+    />
+    <a-table
+      :columns="columns"
+      :data-source="members"
+      :loading="loading"
+      :pagination="pagination"
+      :scroll="{ x: 640 }"
+      row-key="id"
+      size="small"
+      @change="handleTableChange"
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.dataIndex === 'status'">
+          <a-tag :color="record.status === 1 ? 'green' : 'default'">
+            {{ record.status === 1 ? $t('system.texts.active') : $t('system.texts.disabled') }}
+          </a-tag>
+        </template>
+        <template v-if="column.key === 'action'">
+          <a-button
+            danger
+            data-test="remove-member"
+            size="small"
+            type="link"
+            @click="handleRemove(record as UserApi.Item)"
+          >
+            {{ $t('system.texts.removeFromRole') }}
+          </a-button>
+        </template>
+      </template>
+    </a-table>
+  </a-drawer>
+</template>
+
+<style scoped>
+.role-members-add {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.role-members-picker {
+  flex: 1;
+  min-width: 0;
+}
+</style>

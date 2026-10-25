@@ -76,10 +76,12 @@ describe('field resource menu titles', () => {
   });
 
   it('uses the same titles for change previews and keeps exact field identifiers', () => {
-    expect(fieldChangeTitle('system:dept.email', resources)).toBe('部门管理 · 邮箱');
+    expect(fieldChangeTitle('system:dept.leaderUserName', resources)).toBe('部门管理 · 负责人姓名');
     expect(fieldChangeTitle('system:dict-type.name', resources)).toBe('字典管理 / 字典类型 · 名称');
     expect(fieldChangeTitle('system:dept.unknown', resources)).toBeUndefined();
     locale.value = 'en-US';
-    expect(fieldChangeTitle('system:dept.email', resources)).toBe(`${en.DeptManagement} · Email`);
+    expect(fieldChangeTitle('system:dept.leaderUserName', resources)).toBe(
+      `${en.DeptManagement} · Leader user name`,
+    );
   });
 });

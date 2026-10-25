@@ -8,6 +8,7 @@ import { message, Modal } from 'ant-design-vue';
 import {
   applyIdentitySyncApi,
   bindIdentityAccountApi,
+  deleteIdentitySourceApi,
   getIdentityAccountsApi,
   getIdentityItemsApi,
   getIdentityMetadataApi,
@@ -359,6 +360,18 @@ async function bind() {
   await readSub();
   message.success(t('pendingVerification'));
 }
+function removeSource(row: IdentitySource) {
+  Modal.confirm({
+    content: t('deleteSourceHint'),
+    okButtonProps: { danger: true },
+    title: `${t('deleteSourceConfirm')}${row.name}`,
+    async onOk() {
+      await deleteIdentitySourceApi(row.id);
+      message.success($t('system.texts.operationSuccessful'));
+      await load();
+    },
+  });
+}
 function revoke(row: IdentityAccount) {
   Modal.confirm({
     title: t('revokeConfirm'),
@@ -438,6 +451,14 @@ onBeforeUnmount(() => {
         </template>
         <template v-else-if="column.key === 'action'">
           <a-button type="link" @click="edit(record)">{{ t('configure') }}</a-button>
+          <a-button
+            v-if="can('manage') && record.status !== 1"
+            type="link"
+            danger
+            @click="removeSource(record as IdentitySource)"
+          >
+            {{ $t('system.texts.delete') }}
+          </a-button>
         </template>
       </template>
     </a-table>

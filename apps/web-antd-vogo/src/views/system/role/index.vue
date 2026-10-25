@@ -21,6 +21,7 @@ import {
 } from '#/utils/list-filters';
 
 import RoleEdit from './edit.vue';
+import RoleMembers from './members.vue';
 
 defineOptions({ name: 'RoleManagement' });
 const extraFilters = reactive<ListFilterValues>({});
@@ -152,6 +153,13 @@ function handleAdd() {
 function handleEdit(record: RoleApi.Item) {
   editRecord.value = record;
   editOpen.value = true;
+}
+
+const membersOpen = ref(false);
+const membersRole = ref<RoleApi.Item | undefined>();
+function handleMembers(record: RoleApi.Item) {
+  membersRole.value = record;
+  membersOpen.value = true;
 }
 
 function handleDelete(record: RoleApi.Item) {
@@ -295,6 +303,14 @@ useFieldAccess('system:role');
           </template>
           <template v-if="column.key === 'action'">
             <a-button
+              v-access:code="'system:user:list'"
+              size="small"
+              type="link"
+              @click="handleMembers(record)"
+            >
+              {{ $t('system.texts.members') }}
+            </a-button>
+            <a-button
               v-access:code="'system:role:edit'"
               size="small"
               type="link"
@@ -316,5 +332,6 @@ useFieldAccess('system:role');
         </template>
       </a-table>
     </div>
+    <RoleMembers v-model:open="membersOpen" :role="membersRole" />
   </BusinessDataView>
 </template>

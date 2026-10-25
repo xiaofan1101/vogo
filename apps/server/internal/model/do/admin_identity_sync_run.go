@@ -15,7 +15,7 @@ type AdminIdentitySyncRun struct {
 	g.Meta        `orm:"table:admin_identity_sync_run, do:true"`
 	Id            any         //
 	TenantId      any         // 可信租户上下文，显式查询条件与强制 RLS 同时生效
-	SourceId      any         // 同租户 admin_identity_source.id；身份源仅停用不硬删除
+	SourceId      any         // 同租户 admin_identity_source.id；随未同步过账号和部门的身份源一起删除
 	SourceVersion any         // 本次身份验证或同步绑定的来源配置版本
 	Mode          any         // preview 手动预览或 scheduled 自动检查
 	Status        any         // 业务状态，不等同本地后台账号启停状态

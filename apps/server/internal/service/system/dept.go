@@ -57,16 +57,17 @@ func (s *sDept) List(ctx context.Context) (model.DeptListOutput, error) {
 		Pid              int64  `json:"pid"`
 		IdentitySourceId int64  `json:"identity_source_id"`
 		Name             string `json:"name"`
-		Leader           string `json:"leader"`
-		Phone            string `json:"phone"`
-		Email            string `json:"email"`
+		LeaderUserId     int64  `json:"leader_user_id"`
+		LeaderUserName   string `json:"leader_user_name"`
 		Status           int    `json:"status"`
 		Sort             int    `json:"sort"`
 		Remark           string `json:"remark"`
 	}
 
+	// 负责人已删除时不再显示姓名，但保留 ID，方便管理员看出需要更换负责人。
 	if err := query.
-		Fields("d.identity_source_id, d.id, d.pid, d.name, d.leader, d.phone, d.email, d.status, d.sort, d.remark, d.created_by, d.updated_by, d.created_at, d.updated_at").
+		LeftJoin("admin_user u", "u.tenant_id=d.tenant_id AND u.id=d.leader_user_id AND u.deleted_at IS NULL").
+		Fields("d.identity_source_id, d.id, d.pid, d.name, d.leader_user_id, COALESCE(NULLIF(u.real_name, ''), u.username, '') AS leader_user_name, d.status, d.sort, d.remark, d.created_by, d.updated_by, d.created_at, d.updated_at").
 		Order("d.sort ASC, d.id ASC").
 		Scan(&items); err != nil {
 		return nil, err
@@ -81,9 +82,8 @@ func (s *sDept) List(ctx context.Context) (model.DeptListOutput, error) {
 			Id:               item.Id,
 			Pid:              item.Pid,
 			Name:             item.Name,
-			Leader:           item.Leader,
-			Phone:            item.Phone,
-			Email:            item.Email,
+			LeaderUserId:     item.LeaderUserId,
+			LeaderUserName:   item.LeaderUserName,
 			Status:           item.Status,
 			Sort:             item.Sort,
 			Remark:           item.Remark,
@@ -117,6 +117,9 @@ func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 		}
 		if req.Id > 0 && req.Id == req.Pid {
 			return identityError("不能将部门移到自身或下级部门")
+		}
+		if err := ensureDeptLeaderTx(ctx, tx, tenantId, req.LeaderUserId); err != nil {
+			return err
 		}
 		// 计算 level 和 tree_path
 		level := 1
@@ -166,17 +169,15 @@ func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 			_, err := dao.AdminDept.Ctx(ctx).TX(tx).
 				Where(do.AdminDept{Id: req.Id, TenantId: tenantId}).
 				Data(do.AdminDept{
-					Pid:       req.Pid,
-					Level:     level,
-					TreePath:  treePath,
-					Name:      req.Name,
-					Leader:    req.Leader,
-					Phone:     req.Phone,
-					Email:     req.Email,
-					Status:    req.Status,
-					Sort:      req.Sort,
-					Remark:    req.Remark,
-					UpdatedBy: userId,
+					Pid:          req.Pid,
+					Level:        level,
+					TreePath:     treePath,
+					Name:         req.Name,
+					LeaderUserId: req.LeaderUserId,
+					Status:       req.Status,
+					Sort:         req.Sort,
+					Remark:       req.Remark,
+					UpdatedBy:    userId,
 				}).
 				Update()
 			return err
@@ -185,22 +186,47 @@ func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 		// 创建
 		id := utility.GenID()
 		_, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{
-			Id:        id,
-			TenantId:  tenantId,
-			Pid:       req.Pid,
-			Level:     level,
-			TreePath:  treePath,
-			Name:      req.Name,
-			Leader:    req.Leader,
-			Phone:     req.Phone,
-			Email:     req.Email,
-			Status:    req.Status,
-			Sort:      req.Sort,
-			Remark:    req.Remark,
-			CreatedBy: userId,
+			Id:           id,
+			TenantId:     tenantId,
+			Pid:          req.Pid,
+			Level:        level,
+			TreePath:     treePath,
+			Name:         req.Name,
+			LeaderUserId: req.LeaderUserId,
+			Status:       req.Status,
+			Sort:         req.Sort,
+			Remark:       req.Remark,
+			CreatedBy:    userId,
 		}).Insert()
 		return err
 	})
+}
+
+// ensureDeptLeaderTx 确认负责人是本租户未删除的用户；0 表示不指定负责人。
+func ensureDeptLeaderTx(ctx context.Context, tx gdb.TX, tenantId string, leaderUserId int64) error {
+	if leaderUserId == 0 {
+		return nil
+	}
+	count, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: leaderUserId, TenantId: tenantId}).Count()
+	if err != nil {
+		return err
+	}
+	if count == 0 {
+		return inputerror.Invalid("负责人不存在或已删除")
+	}
+	return nil
+}
+
+// ensureNotDeptLeaderTx 阻止删除仍担任部门负责人的用户，避免部门指向已删除的账号。
+func ensureNotDeptLeaderTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64) error {
+	count, err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: tenantId, LeaderUserId: userId}).Count()
+	if err != nil {
+		return err
+	}
+	if count > 0 {
+		return inputerror.Invalid("用户仍是部门负责人，请先更换部门负责人")
+	}
+	return nil
 }
 
 // Delete 删除部门

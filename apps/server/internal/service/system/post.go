@@ -2,13 +2,16 @@ package system
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/lib/pq"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/inputerror"
 	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -79,34 +82,39 @@ func (s *sPost) List(ctx context.Context, req *model.PostListInput) (*model.Post
 	return &model.PostListOutput{Items: result, Total: total}, nil
 }
 
-// Edit 创建或更新岗位
-func (s *sPost) Edit(ctx context.Context, req *model.PostEditInput) error {
-	if req.Id > 0 {
-		_, err := dao.AdminPost.Ctx(ctx).
-			Where(do.AdminPost{TenantId: bizctx.TenantIDOrDefault(ctx)}).
-			Where("id", req.Id).
-			Data(do.AdminPost{
-				Name:      req.Name,
-				Code:      req.Code,
-				Status:    req.Status,
-				Sort:      req.Sort,
-				Remark:    req.Remark,
-				UpdatedBy: bizctx.UserID(ctx),
-			}).
-			Update()
-		return err
-	}
+// isPostCodeConflict 判断写入是否撞上租户内岗位编码唯一索引。
+func isPostCodeConflict(err error) bool {
+	var pqErr *pq.Error
+	return errors.As(err, &pqErr) && pqErr.Code == "23505" && pqErr.Constraint == "uk_admin_post_code"
+}
 
-	_, err := dao.AdminPost.Ctx(ctx).Data(do.AdminPost{
-		Id:        utility.GenID(),
-		TenantId:  bizctx.TenantIDOrDefault(ctx),
-		Name:      req.Name,
-		Code:      req.Code,
-		Status:    req.Status,
-		Sort:      req.Sort,
-		Remark:    req.Remark,
-		CreatedBy: bizctx.UserID(ctx),
-	}).Insert()
+// Edit 创建或更新岗位；编码重复与岗位不存在都返回业务提示。
+func (s *sPost) Edit(ctx context.Context, req *model.PostEditInput) error {
+	tenantID := bizctx.TenantIDOrDefault(ctx)
+	userID := bizctx.UserID(ctx)
+	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		if req.Id > 0 {
+			result, err := dao.AdminPost.Ctx(ctx).TX(tx).
+				Where(do.AdminPost{Id: req.Id, TenantId: tenantID}).
+				Data(do.AdminPost{Name: req.Name, Code: req.Code, Status: req.Status, Sort: req.Sort, Remark: req.Remark, UpdatedBy: userID}).
+				Update()
+			if err != nil {
+				return err
+			}
+			if affected, _ := result.RowsAffected(); affected != 1 {
+				return inputerror.Invalid("岗位不存在")
+			}
+			return nil
+		}
+		_, err := dao.AdminPost.Ctx(ctx).TX(tx).Data(do.AdminPost{
+			Id: utility.GenID(), TenantId: tenantID, Name: req.Name, Code: req.Code,
+			Status: req.Status, Sort: req.Sort, Remark: req.Remark, CreatedBy: userID,
+		}).Insert()
+		return err
+	})
+	if isPostCodeConflict(err) {
+		return inputerror.Invalid("岗位编码已存在")
+	}
 	return err
 }
 

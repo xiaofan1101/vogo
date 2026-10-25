@@ -7,6 +7,7 @@ import { editMenuApi, getMenuListApi, type MenuApi } from '#/api/system/menu';
 import { $t } from '#/locales';
 import { localizeBuiltInMenuTitle } from '#/utils/navigation';
 
+import { isWebAddress, menuEditPayload, type MenuPageMode, menuPageMode } from './menu-page-mode';
 import { MENU_TYPE } from './menu-type';
 
 defineOptions({ name: 'MenuEdit' });
@@ -24,12 +25,16 @@ const open = defineModel<boolean>('open', { default: false });
 const confirmLoading = ref(false);
 const menuList = ref<MenuApi.Item[]>([]);
 const formRef = ref();
+const pageMode = ref<MenuPageMode>('page');
 const formState = ref<MenuApi.EditParams>({
   affixTab: false,
   authCode: '',
   component: '',
   hideInMenu: false,
   icon: '',
+  iframeSrc: '',
+  keepAlive: false,
+  link: '',
   name: '',
   path: '',
   pid: '0',
@@ -41,10 +46,36 @@ const formState = ref<MenuApi.EditParams>({
   type: MENU_TYPE.directory,
 });
 
+/** 外链与内嵌地址的必填和格式校验。 */
+function webAddressRule(required: boolean) {
+  return {
+    trigger: 'blur',
+    validator: (_rule: unknown, value?: string) => {
+      if (!value?.trim()) {
+        return required
+          ? Promise.reject(new Error($t('system.texts.enterAWebAddress')))
+          : Promise.resolve();
+      }
+      return isWebAddress(value)
+        ? Promise.resolve()
+        : Promise.reject(new Error($t('system.texts.webAddressMustStartWithHttp')));
+    },
+  };
+}
+
 const rules = computed(() => ({
+  iframeSrc: [webAddressRule(pageMode.value === 'iframe')],
+  link: [webAddressRule(pageMode.value === 'link')],
   name: [{ message: $t('system.texts.enterAMenuName'), required: true, trigger: 'blur' }],
   title: [{ message: $t('system.texts.enterAMenuTitle'), required: true, trigger: 'blur' }],
 }));
+
+const pageModeOptions = computed(() => [
+  { label: $t('system.texts.systemPage'), value: 'page' },
+  { label: $t('system.texts.externalLink'), value: 'link' },
+  { label: $t('system.texts.embeddedPage'), value: 'iframe' },
+]);
+const isMenuPage = computed(() => formState.value.type === MENU_TYPE.menu);
 
 /** Menu type options. */
 const menuTypeOptions = computed(() => [
@@ -87,6 +118,9 @@ watch(open, async (val) => {
           hideInMenu: props.record.hideInMenu,
           icon: props.record.icon,
           id: props.record.id,
+          iframeSrc: props.record.iframeSrc,
+          keepAlive: props.record.keepAlive,
+          link: props.record.link,
           name: props.record.name,
           path: props.record.path,
           pid: props.record.pid,
@@ -103,6 +137,9 @@ watch(open, async (val) => {
           component: '',
           hideInMenu: false,
           icon: '',
+          iframeSrc: '',
+          keepAlive: false,
+          link: '',
           name: '',
           path: '',
           pid: '0',
@@ -113,6 +150,7 @@ watch(open, async (val) => {
           title: '',
           type: MENU_TYPE.directory,
         };
+    pageMode.value = menuPageMode(props.record);
   }
 });
 
@@ -120,7 +158,7 @@ async function handleOk() {
   try {
     await formRef.value?.validateFields();
     confirmLoading.value = true;
-    await editMenuApi(formState.value);
+    await editMenuApi(menuEditPayload(formState.value, pageMode.value));
     message.success($t('system.texts.operationSuccessful'));
     open.value = false;
     emit('success');
@@ -170,8 +208,11 @@ async function handleOk() {
       >
         <a-input v-model:value="formState.path" :placeholder="$t('system.texts.enterARoutePath')" />
       </a-form-item>
+      <a-form-item v-if="isMenuPage" :label="$t('system.texts.openMode')">
+        <a-radio-group v-model:value="pageMode" :options="pageModeOptions" />
+      </a-form-item>
       <a-form-item
-        v-if="formState.type === MENU_TYPE.menu"
+        v-if="isMenuPage && pageMode === 'page'"
         :label="$t('system.texts.componentPath')"
         name="component"
       >
@@ -179,6 +220,20 @@ async function handleOk() {
           v-model:value="formState.component"
           :placeholder="$t('system.texts.enterAComponentPath')"
         />
+      </a-form-item>
+      <a-form-item
+        v-if="isMenuPage && pageMode === 'link'"
+        :label="$t('system.texts.externalLink')"
+        name="link"
+      >
+        <a-input v-model:value="formState.link" placeholder="https://" />
+      </a-form-item>
+      <a-form-item
+        v-if="isMenuPage && pageMode === 'iframe'"
+        :label="$t('system.texts.embeddedPage')"
+        name="iframeSrc"
+      >
+        <a-input v-model:value="formState.iframeSrc" placeholder="https://" />
       </a-form-item>
       <a-form-item
         v-if="formState.type !== MENU_TYPE.button"
@@ -220,6 +275,13 @@ async function handleOk() {
         name="affixTab"
       >
         <a-switch v-model:checked="formState.affixTab" />
+      </a-form-item>
+      <a-form-item
+        v-if="isMenuPage && pageMode !== 'link'"
+        :label="$t('system.texts.keepPageAlive')"
+        name="keepAlive"
+      >
+        <a-switch v-model:checked="formState.keepAlive" />
       </a-form-item>
       <a-form-item :label="$t('system.texts.sortOrder')" name="sort">
         <a-input-number

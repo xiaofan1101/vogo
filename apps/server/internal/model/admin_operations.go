@@ -64,30 +64,29 @@ type OperLogListOutput struct {
 type DeptItem struct {
 	IdentitySourceId int64
 	AuditInfo
-	Id       int64
-	Pid      int64
-	Name     string
-	Leader   string
-	Phone    string
-	Email    string
-	Status   int
-	Sort     int
-	Remark   string
-	Children []DeptItem
+	Id   int64
+	Pid  int64
+	Name string
+	// LeaderUserId 为 0 表示未指定负责人；LeaderUserName 取负责人姓名，没有姓名时取用户名。
+	LeaderUserId   int64
+	LeaderUserName string
+	Status         int
+	Sort           int
+	Remark         string
+	Children       []DeptItem
 }
 
 type DeptListOutput []DeptItem
 
 type DeptEditInput struct {
-	Id     int64
-	Pid    int64
-	Name   string
-	Leader string
-	Phone  string
-	Email  string
-	Status int
-	Sort   int
-	Remark string
+	Id   int64
+	Pid  int64
+	Name string
+	// LeaderUserId 为 0 表示不指定负责人。
+	LeaderUserId int64
+	Status       int
+	Sort         int
+	Remark       string
 }
 
 type PostListInput struct {
@@ -401,6 +400,9 @@ type MenuMeta struct {
 	Icon       string
 	HideInMenu bool
 	AffixTab   bool
+	KeepAlive  bool
+	Link       string
+	IframeSrc  string
 	AuthCode   string
 	Order      int
 }
@@ -419,6 +421,9 @@ type MenuListItem struct {
 	Redirect   string
 	HideInMenu bool
 	AffixTab   bool
+	KeepAlive  bool
+	Link       string
+	IframeSrc  string
 	Status     int
 	Sort       int
 	Remark     string
@@ -442,9 +447,13 @@ type MenuEditInput struct {
 	Redirect   string
 	HideInMenu bool
 	AffixTab   bool
-	Status     int
-	Sort       int
-	Remark     string
+	// KeepAlive 缓存页面状态；Link 在新窗口打开外部地址；IframeSrc 在系统内嵌入外部页面。
+	KeepAlive bool
+	Link      string
+	IframeSrc string
+	Status    int
+	Sort      int
+	Remark    string
 }
 
 type UserInfoOutput struct {

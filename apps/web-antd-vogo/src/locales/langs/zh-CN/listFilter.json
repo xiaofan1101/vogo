@@ -123,7 +123,7 @@
     "maxConcurrency": "最大并发数",
     "revision": "配置版本",
     "trustedExecution": "信任执行",
-    "leader": "负责人",
+    "leaderUserName": "负责人",
     "component": "组件路径",
     "icon": "图标",
     "authCode": "权限标识",

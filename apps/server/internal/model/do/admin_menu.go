@@ -27,6 +27,9 @@ type AdminMenu struct {
 	Redirect      any         // 重定向地址
 	HideInMenu    any         // 是否隐藏菜单
 	AffixTab      any         // 是否固定标签页
+	KeepAlive     any         // 是否缓存页面
+	Link          any         // 外链地址(新窗口打开)
+	IframeSrc     any         // 内嵌页面地址
 	Status        any         //
 	Sort          any         //
 	Remark        any         //

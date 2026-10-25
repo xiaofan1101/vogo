@@ -129,6 +129,16 @@ export async function setRoleStatusApi(ids: string[], status: number) {
   return requestClient.post('/admin/role/status', { ids, status });
 }
 
+/** 把用户加入角色 */
+export async function addRoleMembersApi(roleId: string, userIds: string[]) {
+  return requestClient.post('/admin/role/members/add', { roleId, userIds });
+}
+
+/** 把用户移出角色 */
+export async function removeRoleMembersApi(roleId: string, userIds: string[]) {
+  return requestClient.post('/admin/role/members/remove', { roleId, userIds });
+}
+
 export async function getRoleWorkspaceApi(id?: string): Promise<RoleApi.Workspace> {
   return requestClient.get<RoleApi.Workspace>('/admin/role/workspace', {
     params: { id: id || '0' },

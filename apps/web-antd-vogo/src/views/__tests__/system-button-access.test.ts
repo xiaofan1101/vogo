@@ -27,6 +27,7 @@ const expectations: Record<string, Record<string, string>> = {
     handleRun: 'system:cron:run',
   },
   'dept/index.vue': {
+    TableStatusSwitch: 'system:dept:edit',
     addChild: 'system:dept:add',
     handleAdd: 'system:dept:add',
     handleDelete: 'system:dept:delete',
@@ -81,6 +82,12 @@ describe('system management button access', () => {
       }
     });
   }
+
+  it('offers identity source deletion only to managers on disabled sources', () => {
+    const source = readFileSync(join(systemViews, 'identity-source/index.vue'), 'utf8');
+    const [button] = buttonsFor(source, 'removeSource');
+    expect(button).toContain(`v-if="can('manage') && record.status !== 1"`);
+  });
 
   it('requires both the export task and the user export permission', () => {
     const source = readFileSync(join(systemViews, 'user/index.vue'), 'utf8');

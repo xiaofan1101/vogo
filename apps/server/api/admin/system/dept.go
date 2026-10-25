@@ -14,16 +14,16 @@ type DeptListRes []DeptItem
 type DeptItem struct {
 	IdentitySourceId int64 `json:"identitySourceId,string"`
 	AuditInfo
-	Id       int64      `json:"id,string"`
-	Pid      int64      `json:"pid,string"`
-	Name     string     `json:"name"`
-	Leader   string     `json:"leader"`
-	Phone    string     `json:"phone"`
-	Email    string     `json:"email"`
-	Status   int        `json:"status"`
-	Sort     int        `json:"sort"`
-	Remark   string     `json:"remark"`
-	Children []DeptItem `json:"children,omitempty"`
+	Id   int64  `json:"id,string"`
+	Pid  int64  `json:"pid,string"`
+	Name string `json:"name"`
+	// LeaderUserId 为 0 表示未指定负责人；LeaderUserName 优先显示姓名，没有姓名时显示用户名。
+	LeaderUserId   int64      `json:"leaderUserId,string"`
+	LeaderUserName string     `json:"leaderUserName"`
+	Status         int        `json:"status"`
+	Sort           int        `json:"sort"`
+	Remark         string     `json:"remark"`
+	Children       []DeptItem `json:"children,omitempty"`
 }
 
 // DeptEditReq 部门编辑请求（创建/更新）
@@ -32,12 +32,11 @@ type DeptEditReq struct {
 	Id     int64  `json:"id"`
 	Pid    int64  `json:"pid" d:"0"`
 	Name   string `json:"name" v:"required#部门名称不能为空"`
-	Leader string `json:"leader"`
-	Phone  string `json:"phone"`
-	Email  string `json:"email"`
-	Status int    `json:"status" d:"1" v:"in:1,2#状态值无效"`
-	Sort   int    `json:"sort" d:"0"`
-	Remark string `json:"remark"`
+	// LeaderUserId 为 0 表示不指定负责人，否则必须是本租户的用户。
+	LeaderUserId int64  `json:"leaderUserId" d:"0"`
+	Status       int    `json:"status" d:"1" v:"in:1,2#状态值无效"`
+	Sort         int    `json:"sort" d:"0"`
+	Remark       string `json:"remark"`
 }
 
 // DeptEditRes 部门编辑响应

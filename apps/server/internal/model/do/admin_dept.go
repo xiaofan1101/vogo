@@ -19,9 +19,7 @@ type AdminDept struct {
 	Level            any         // 层级深度
 	TreePath         any         // 关系路径
 	Name             any         // 部门名称
-	Leader           any         // 负责人
-	Phone            any         // 联系电话
-	Email            any         // 邮箱
+	LeaderUserId     any         // 负责人用户ID
 	Status           any         //
 	Sort             any         //
 	Remark           any         //

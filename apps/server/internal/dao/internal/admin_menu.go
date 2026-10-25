@@ -36,6 +36,9 @@ type AdminMenuColumns struct {
 	Redirect      string // 重定向地址
 	HideInMenu    string // 是否隐藏菜单
 	AffixTab      string // 是否固定标签页
+	KeepAlive     string // 是否缓存页面
+	Link          string // 外链地址(新窗口打开)
+	IframeSrc     string // 内嵌页面地址
 	Status        string //
 	Sort          string //
 	Remark        string //
@@ -65,6 +68,9 @@ var adminMenuColumns = AdminMenuColumns{
 	Redirect:      "redirect",
 	HideInMenu:    "hide_in_menu",
 	AffixTab:      "affix_tab",
+	KeepAlive:     "keep_alive",
+	Link:          "link",
+	IframeSrc:     "iframe_src",
 	Status:        "status",
 	Sort:          "sort",
 	Remark:        "remark",

@@ -31,3 +31,15 @@ func (c *cRole) SetStatus(ctx context.Context, req *v1.RoleStatusReq) (res *v1.R
 	err = systemservice.Role().SetStatus(ctx, req.Ids, req.Status)
 	return &v1.RoleStatusRes{}, err
 }
+
+// AddMembers 把用户加入角色
+func (c *cRole) AddMembers(ctx context.Context, req *v1.RoleMembersAddReq) (res *v1.RoleMembersAddRes, err error) {
+	err = systemservice.Role().AddMembers(ctx, req.RoleId, req.UserIds)
+	return &v1.RoleMembersAddRes{}, err
+}
+
+// RemoveMembers 把用户移出角色
+func (c *cRole) RemoveMembers(ctx context.Context, req *v1.RoleMembersRemoveReq) (res *v1.RoleMembersRemoveRes, err error) {
+	err = systemservice.Role().RemoveMembers(ctx, req.RoleId, req.UserIds)
+	return &v1.RoleMembersRemoveRes{}, err
+}

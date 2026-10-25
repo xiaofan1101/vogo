@@ -3,6 +3,7 @@ package system
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -13,6 +14,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/relations"
@@ -48,6 +50,9 @@ type menuRow struct {
 	Redirect   string `json:"redirect"`
 	HideInMenu bool   `json:"hide_in_menu"`
 	AffixTab   bool   `json:"affix_tab"`
+	KeepAlive  bool   `json:"keep_alive"`
+	Link       string `json:"link"`
+	IframeSrc  string `json:"iframe_src"`
 	Status     int    `json:"status"`
 	Sort       int    `json:"sort"`
 	Remark     string `json:"remark"`
@@ -147,7 +152,7 @@ func (s *sMenu) GetAllMenus(ctx context.Context, userId int64) (model.MenuTreeOu
 	}
 	if hasPlatformSuperRoleCode(tenantId, roleCodes) {
 		if err = dao.AdminMenu.Ctx(ctx).
-			Fields("id, pid, name, title, path, component, icon, type, auth_code, redirect, hide_in_menu, affix_tab, status, sort").
+			Fields("id, pid, name, title, path, component, icon, type, auth_code, redirect, hide_in_menu, affix_tab, keep_alive, link, iframe_src, status, sort").
 			Where(do.AdminMenu{TenantId: tenantId, Status: 1}).
 			Where("type != ?", 3).
 			Order("sort ASC, id ASC").
@@ -177,7 +182,7 @@ func (s *sMenu) GetAllMenus(ctx context.Context, userId int64) (model.MenuTreeOu
 
 	// 3. 查询菜单（排除按钮类型 type=3）
 	if err = dao.AdminMenu.Ctx(ctx).
-		Fields("id, pid, name, title, path, component, icon, type, auth_code, redirect, hide_in_menu, affix_tab, status, sort").
+		Fields("id, pid, name, title, path, component, icon, type, auth_code, redirect, hide_in_menu, affix_tab, keep_alive, link, iframe_src, status, sort").
 		Where(do.AdminMenu{TenantId: tenantId, Status: 1}).
 		Where("type != ?", 3).
 		WhereIn("id", menuIds).
@@ -189,21 +194,31 @@ func (s *sMenu) GetAllMenus(ctx context.Context, userId int64) (model.MenuTreeOu
 	return buildFrontendMenuTree(rows), nil
 }
 
+// iframeViewComponent 是前端承载外链和内嵌页面的布局组件名。
+const iframeViewComponent = "IFrameView"
+
 func buildFrontendMenuTree(rows []menuRow) model.MenuTreeOutput {
 	items := make([]model.MenuItem, 0, len(rows))
 	for _, row := range rows {
+		component := row.Component
+		if row.Link != "" || row.IframeSrc != "" {
+			component = iframeViewComponent
+		}
 		items = append(items, model.MenuItem{
 			Id:        row.Id,
 			Pid:       row.Pid,
 			Name:      row.Name,
 			Path:      row.Path,
-			Component: row.Component,
+			Component: component,
 			Redirect:  row.Redirect,
 			Meta: model.MenuMeta{
 				Title:      row.Title,
 				Icon:       row.Icon,
 				HideInMenu: row.HideInMenu,
 				AffixTab:   row.AffixTab,
+				KeepAlive:  row.KeepAlive,
+				Link:       row.Link,
+				IframeSrc:  row.IframeSrc,
 				Order:      row.Sort,
 			},
 		})
@@ -218,7 +233,7 @@ func (s *sMenu) List(ctx context.Context) (model.MenuListOutput, error) {
 
 	var rows []menuRow
 	if err := dao.AdminMenu.Ctx(ctx).
-		Fields("id, pid, name, title, path, component, icon, type, auth_code, redirect, hide_in_menu, affix_tab, status, sort, remark, created_by, updated_by, created_at, updated_at").
+		Fields("id, pid, name, title, path, component, icon, type, auth_code, redirect, hide_in_menu, affix_tab, keep_alive, link, iframe_src, status, sort, remark, created_by, updated_by, created_at, updated_at").
 		Where(do.AdminMenu{TenantId: tenantId}).
 		Order("sort ASC, id ASC").
 		Scan(&rows); err != nil {
@@ -241,6 +256,9 @@ func (s *sMenu) List(ctx context.Context) (model.MenuListOutput, error) {
 			Redirect:   row.Redirect,
 			HideInMenu: row.HideInMenu,
 			AffixTab:   row.AffixTab,
+			KeepAlive:  row.KeepAlive,
+			Link:       row.Link,
+			IframeSrc:  row.IframeSrc,
 			Status:     row.Status,
 			Sort:       row.Sort,
 			Remark:     row.Remark,
@@ -269,6 +287,64 @@ func validateMenuEditInput(req *model.MenuEditInput) error {
 	if req.Type == menuTypeButton && strings.TrimSpace(req.AuthCode) == "" {
 		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "按钮必须填写权限标识")
 	}
+	link, iframeSrc := strings.TrimSpace(req.Link), strings.TrimSpace(req.IframeSrc)
+	if link == "" && iframeSrc == "" {
+		return nil
+	}
+	if req.Type != menuTypeMenu {
+		return inputerror.Invalid("只有菜单页面可以设置外链或内嵌页面")
+	}
+	if link != "" && iframeSrc != "" {
+		return inputerror.Invalid("外链和内嵌页面只能选择一种")
+	}
+	if err := validateMenuWebAddress(link, "外链地址"); err != nil {
+		return err
+	}
+	return validateMenuWebAddress(iframeSrc, "内嵌页面地址")
+}
+
+// validateMenuWebAddress 只接受 http(s) 地址，避免 javascript: 等协议在后台页面里执行。
+func validateMenuWebAddress(value, label string) error {
+	if value == "" {
+		return nil
+	}
+	address, err := url.Parse(value)
+	if err != nil || (address.Scheme != "http" && address.Scheme != "https") || address.Host == "" {
+		return inputerror.Invalid(label + "必须是 http 或 https 开头的完整地址")
+	}
+	return nil
+}
+
+// ensureMenuIdentityUniqueTx 路由名称在租户内唯一；按钮权限标识在租户的按钮之间唯一，页面可与其按钮共用。
+// 事务锁让同一租户的菜单保存依次检查，避免并发保存同时通过检查。
+func ensureMenuIdentityUniqueTx(ctx context.Context, tx gdb.TX, tenantId string, req *model.MenuEditInput) error {
+	if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,0))", tenantId+":admin-menu-identity"); err != nil {
+		return err
+	}
+	nameQuery := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenantId, Name: req.Name})
+	if req.Id > 0 {
+		nameQuery = nameQuery.WhereNot("id", req.Id)
+	}
+	count, err := nameQuery.Count()
+	if err != nil {
+		return err
+	}
+	if count > 0 {
+		return inputerror.Invalid("路由名称已存在")
+	}
+	if req.Type != menuTypeButton {
+		return nil
+	}
+	codeQuery := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenantId, Type: menuTypeButton, AuthCode: strings.TrimSpace(req.AuthCode)})
+	if req.Id > 0 {
+		codeQuery = codeQuery.WhereNot("id", req.Id)
+	}
+	if count, err = codeQuery.Count(); err != nil {
+		return err
+	}
+	if count > 0 {
+		return inputerror.Invalid("权限标识已存在")
+	}
 	return nil
 }
 
@@ -289,6 +365,9 @@ func (s *sMenu) Edit(ctx context.Context, req *model.MenuEditInput) error {
 	}
 
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := ensureMenuIdentityUniqueTx(ctx, tx, tenantId, req); err != nil {
+			return err
+		}
 		var current menuMutationState
 		if req.Id > 0 {
 			var err error
@@ -341,6 +420,9 @@ func (s *sMenu) Edit(ctx context.Context, req *model.MenuEditInput) error {
 					Redirect:   req.Redirect,
 					HideInMenu: req.HideInMenu,
 					AffixTab:   req.AffixTab,
+					KeepAlive:  req.KeepAlive,
+					Link:       strings.TrimSpace(req.Link),
+					IframeSrc:  strings.TrimSpace(req.IframeSrc),
 					Status:     req.Status,
 					Sort:       req.Sort,
 					Remark:     req.Remark,
@@ -373,6 +455,9 @@ func (s *sMenu) Edit(ctx context.Context, req *model.MenuEditInput) error {
 			Redirect:   req.Redirect,
 			HideInMenu: req.HideInMenu,
 			AffixTab:   req.AffixTab,
+			KeepAlive:  req.KeepAlive,
+			Link:       strings.TrimSpace(req.Link),
+			IframeSrc:  strings.TrimSpace(req.IframeSrc),
 			Status:     req.Status,
 			Sort:       req.Sort,
 			Remark:     req.Remark,

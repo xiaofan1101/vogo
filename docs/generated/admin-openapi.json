@@ -11804,6 +11804,9 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "valid": {
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -18321,8 +18324,6 @@
           },
           "queue": {
             "enum": [
-              "job_execution",
-              "job_alert_event",
               "attachment_delete",
               "export_task",
               "monitor_alert_delivery"
@@ -18393,8 +18394,6 @@
           },
           "queue": {
             "enum": [
-              "job_execution",
-              "job_alert_event",
               "attachment_delete",
               "export_task",
               "monitor_alert_delivery"
@@ -18479,8 +18478,6 @@
           },
           "queue": {
             "enum": [
-              "job_execution",
-              "job_alert_event",
               "attachment_delete",
               "export_task",
               "monitor_alert_delivery"
@@ -18495,11 +18492,7 @@
         "type": "object"
       },
       "admin.system.QueueRetryRes": {
-        "properties": {
-          "newId": {
-            "type": "string"
-          }
-        },
+        "properties": {},
         "type": "object"
       },
       "admin.system.RoleDeleteReq": {
@@ -57557,8 +57550,6 @@
             "required": true,
             "schema": {
               "enum": [
-                "job_execution",
-                "job_alert_event",
                 "attachment_delete",
                 "export_task",
                 "monitor_alert_delivery"

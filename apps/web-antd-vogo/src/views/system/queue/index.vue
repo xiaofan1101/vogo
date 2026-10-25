@@ -68,7 +68,7 @@ async function loadData() {
   loading.value = true;
   try {
     overview.value = (await getQueueOverviewApi()).items;
-    // 没有任务中心权限时，任务中心的队列不会出现在概览里，改选第一个可见队列。
+    // 首次打开或当前队列不在概览中时，选中第一个队列。
     if (!overview.value.some((item) => item.queue === search.queue)) {
       search.queue = overview.value[0]?.queue ?? '';
       search.status = undefined;

@@ -14,10 +14,13 @@ import (
 
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
+	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/consts"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
+	"vogo/internal/security/safelog"
 )
 
 const (
@@ -295,14 +298,16 @@ func AppendCSVImportFailure(result *model.CSVImportResult, line int, err error) 
 	result.Errors = append(result.Errors, fmt.Sprintf("第 %d 行: %v", line, err))
 }
 
-func SafeCSVWriteError(err error) error {
+// SafeCSVWriteError 只把客户端错误的提示写进导入报告；数据库等内部错误可能带完整 SQL 和参数，只记日志。
+func SafeCSVWriteError(ctx context.Context, err error) error {
 	if err == nil {
 		return nil
 	}
-	if gerror.Code(err).Code() == gcode.CodeNil.Code() {
-		return fmt.Errorf("写入失败")
+	if message, ok := inputerror.ClientMessage(err); ok {
+		return errors.New(message)
 	}
-	return err
+	g.Log().Warningf(ctx, "导入写入失败 error=%s", safelog.DiagnosticError(err))
+	return errors.New("写入失败")
 }
 
 func CsvImportClientError(err error) error {

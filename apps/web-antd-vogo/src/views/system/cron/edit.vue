@@ -67,7 +67,7 @@ async function loadPreview(expression: string) {
     const data = await previewCronApi(expression);
     if (current !== previewSequence) return;
     previewTimes.value = data.times;
-    previewError.value = false;
+    previewError.value = !data.valid;
   } catch {
     if (current !== previewSequence) return;
     previewTimes.value = [];

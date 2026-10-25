@@ -320,16 +320,42 @@ func (s *sAttachment) Usage(ctx context.Context) (*model.AttachmentUsageOutput, 
 }
 
 // List 获取附件分页列表；后缀筛选不区分大小写、可带点，图片附带短期预览链接。
+// 列表在短事务内读出，预览签名可能访问云凭据服务，放在事务结束后进行。
 func (s *sAttachment) List(ctx context.Context, input *model.AttachmentListInput) (*model.AttachmentListOutput, error) {
 	tenantId := bizctx.TenantID(ctx)
-
-	dataScope, err := Role().CurrentDataScope(ctx)
-	if err != nil {
+	var (
+		result []model.AttachmentItem
+		total  int
+	)
+	if err := withAttachmentTenantTransaction(ctx, tenantId, gdb.PropagationRequired, func(ctx context.Context, tx gdb.TX) error {
+		var err error
+		result, total, err = s.listAttachmentsTx(ctx, tx, tenantId, input)
+		return err
+	}); err != nil {
 		return nil, err
+	}
+	imageIds := make([]int64, 0, len(result))
+	for _, item := range result {
+		if strings.HasPrefix(item.MimeType, "image/") && isAttachmentPreviewType(item.MimeType) {
+			imageIds = append(imageIds, item.Id)
+		}
+	}
+	previews := s.signAttachmentPreviews(ctx, tenantId, imageIds)
+	for index := range result {
+		result[index].ThumbnailUrl = previews[result[index].Id]
+	}
+
+	return &model.AttachmentListOutput{Items: result, Total: total}, nil
+}
+
+func (s *sAttachment) listAttachmentsTx(ctx context.Context, tx gdb.TX, tenantId string, input *model.AttachmentListInput) ([]model.AttachmentItem, int, error) {
+	dataScope, err := Role().CurrentDataScopeTx(ctx, tx)
+	if err != nil {
+		return nil, 0, err
 	}
 
 	buildModel := func() *gdb.Model {
-		model := dao.SysAttachment.Ctx(ctx).
+		model := dao.SysAttachment.Ctx(ctx).TX(tx).
 			As("a").
 			LeftJoin("admin_user creator", "creator.id = a.created_by AND creator.tenant_id = a.tenant_id AND creator.deleted_at IS NULL").
 			Where("a.tenant_id", tenantId)
@@ -351,7 +377,7 @@ func (s *sAttachment) List(ctx context.Context, input *model.AttachmentListInput
 
 	total, err := buildModel().Count()
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 
 	offset := (input.Page - 1) * input.PageSize
@@ -361,23 +387,12 @@ func (s *sAttachment) List(ctx context.Context, input *model.AttachmentListInput
 		Order("a.created_at DESC, a.id DESC").
 		Limit(offset, input.PageSize).
 		Scan(&result); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	if result == nil {
 		result = []model.AttachmentItem{}
 	}
-	imageIds := make([]int64, 0, len(result))
-	for _, item := range result {
-		if strings.HasPrefix(item.MimeType, "image/") && isAttachmentPreviewType(item.MimeType) {
-			imageIds = append(imageIds, item.Id)
-		}
-	}
-	previews := s.signAttachmentPreviews(ctx, tenantId, imageIds)
-	for index := range result {
-		result[index].ThumbnailUrl = previews[result[index].Id]
-	}
-
-	return &model.AttachmentListOutput{Items: result, Total: total}, nil
+	return result, total, nil
 }
 
 // signAttachmentPreviews 为列表中的图片生成预览链接；签名失败只影响缩略图，不影响列表。
@@ -1423,7 +1438,8 @@ func buildOssPresignedGetURLWithResponse(endpoint, bucket, key, accessKey, secre
 	for name, values := range response {
 		query[name] = values
 	}
-	parsed.RawQuery = query.Encode()
+	// 与 OSS SDK 一致把空格编码为 %20，响应头参数里的空格才能按签名时的原值解码。
+	parsed.RawQuery = strings.ReplaceAll(query.Encode(), "+", "%20")
 	return parsed.String(), nil
 }
 

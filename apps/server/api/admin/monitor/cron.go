@@ -57,6 +57,7 @@ type CronPreviewReq struct {
 
 // CronPreviewRes 接下来的触发时间
 type CronPreviewRes struct {
+	Valid bool     `json:"valid"`
 	Times []string `json:"times"`
 }
 

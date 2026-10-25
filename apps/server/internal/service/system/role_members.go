@@ -8,7 +8,9 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
+	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
+	"vogo/internal/security/identityaccess"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
@@ -85,7 +87,10 @@ func (c roleMemberChange) applyTx(ctx context.Context, tx gdb.TX, userId int64) 
 		return false, err
 	}
 	if containsInt64(current, c.roleId) == c.add {
-		return false, nil
+		if c.add {
+			return false, nil
+		}
+		return false, ensureRoleNoLongerEffectiveTx(ctx, tx, c.tenantId, userId, c.roleId)
 	}
 	next := slices.DeleteFunc(slices.Clone(current), func(id int64) bool { return id == c.roleId })
 	if c.add {
@@ -103,11 +108,27 @@ func (c roleMemberChange) applyTx(ctx context.Context, tx gdb.TX, userId int64) 
 		}).Insert()
 	} else {
 		_, err = dao.AdminUserRole.Ctx(ctx).TX(tx).Where(do.AdminUserRole{TenantId: c.tenantId, UserId: userId, RoleId: c.roleId}).Delete()
+		if err == nil {
+			err = ensureRoleNoLongerEffectiveTx(ctx, tx, c.tenantId, userId, c.roleId)
+		}
 	}
 	if err != nil {
 		return false, err
 	}
 	return true, BumpAdminSessionVersionTx(ctx, tx, c.tenantId, userId)
+}
+
+// ensureRoleNoLongerEffectiveTx 去掉手工授予后角色仍然生效，说明它由身份源映射授予，只能在身份源里调整。
+func ensureRoleNoLongerEffectiveTx(ctx context.Context, tx gdb.TX, tenantId string, userId, roleId int64) error {
+	count, err := tx.Model(identityaccess.Roles+" ur").Ctx(ctx).Unscoped().
+		Where("ur.tenant_id", tenantId).Where("ur.user_id", userId).Where("ur.role_id", roleId).Count()
+	if err != nil {
+		return err
+	}
+	if count > 0 {
+		return inputerror.Invalid("该用户的角色由身份源映射授予，请在身份源映射中调整")
+	}
+	return nil
 }
 
 // validateSuperAdmin 只有平台超级管理员能改动超级管理员的角色，且必须保留一个永久有效的超级管理员。

@@ -12,6 +12,7 @@ import { defineStore } from 'pinia';
 
 import { getAccessCodesApi, getUserInfoApi, loginApi, logoutApi } from '#/api';
 import { type AuthApi, identityCallbackLoginApi, identityPasswordLoginApi } from '#/api/core/auth';
+import { invalidateDictOptions } from '#/composables/use-dict-options';
 import { $t } from '#/locales';
 
 export const useAuthStore = defineStore('auth', () => {
@@ -42,6 +43,8 @@ export const useAuthStore = defineStore('auth', () => {
       // 如果成功获取到 accessToken
       if (accessToken) {
         accessStore.setAccessToken(accessToken);
+        // 字典选项按账号所在租户读取，换账号后不能沿用上一个账号的缓存。
+        invalidateDictOptions();
 
         // 获取用户信息并存储到 accessStore 中
         const [fetchUserInfoResult, accessCodes] = await Promise.all([
@@ -84,7 +87,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function authIdentityLogin(
-    data: { code: string; state: string } | { id: string; password: string; username: string; },
+    data: { code: string; state: string } | { id: string; password: string; username: string },
   ) {
     return authLogin({}, undefined, () =>
       'code' in data ? identityCallbackLoginApi(data) : identityPasswordLoginApi(data),
@@ -94,6 +97,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function logout(redirect: boolean = true) {
     await logoutApi();
     resetAllStores();
+    invalidateDictOptions();
     accessStore.setLoginExpired(false);
 
     // 回登录页带上当前路由地址

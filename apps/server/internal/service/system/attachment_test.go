@@ -657,3 +657,21 @@ func TestAttachmentSignURLRejectsSameTenantRecordOutsideDataScope(t *testing.T) 
 		t.Fatal("expected attachment creator data-scope check")
 	}
 }
+
+func TestOssPresignedURLEncodesSpacesLikeTheOssSDK(t *testing.T) {
+	response := url.Values{"response-content-disposition": {`attachment; filename="a b.txt"`}}
+	signed, err := buildOssPresignedGetURLWithResponse("https://oss.example.com", "bucket", "a b.txt", "AK", "SK", response, 300, time.Unix(1700000000, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed, err := url.Parse(signed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(parsed.RawQuery, "+") {
+		t.Fatalf("spaces must be encoded as %%20 so OSS decodes the signed value unchanged: %s", parsed.RawQuery)
+	}
+	if parsed.Query().Get("response-content-disposition") != response.Get("response-content-disposition") {
+		t.Fatalf("response header lost in the signed URL: %s", parsed.RawQuery)
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/gogf/gf/v2/errors/gcode"
 	"io"
 	"os"
 	"path/filepath"
@@ -312,5 +313,20 @@ func TestCSVImportKeepsEveryFailure(t *testing.T) {
 	}
 	if result.Failed != 70 || len(result.Errors) != 70 {
 		t.Fatalf("every failed row must be reported, got failed=%d errors=%d", result.Failed, len(result.Errors))
+	}
+}
+
+func TestSafeCSVWriteErrorShowsOnlyClientMessages(t *testing.T) {
+	ctx := context.Background()
+	dbErr := gerror.WrapCode(gcode.CodeDbOperationError, errors.New("pq: value too long"), `INSERT INTO "admin_user"("password") VALUES('$2a$10$hash')`)
+	if got := SafeCSVWriteError(ctx, dbErr).Error(); got != "写入失败" {
+		t.Fatalf("database errors must not reach the import report, got %q", got)
+	}
+	business := gerror.WrapCode(gcode.New(consts.CodeParamInvalid, "", nil), errors.New("inner detail"), "用户名已存在")
+	if got := SafeCSVWriteError(ctx, business).Error(); got != "用户名已存在" {
+		t.Fatalf("business errors keep only their own message, got %q", got)
+	}
+	if got := SafeCSVWriteError(ctx, errors.New("plain failure")).Error(); got != "写入失败" {
+		t.Fatalf("uncoded errors must stay hidden, got %q", got)
 	}
 }

@@ -132,7 +132,7 @@ export async function getCronHandlersApi() {
 
 /** 预览 Cron 表达式接下来的触发时间 */
 export async function previewCronApi(expression: string) {
-  return requestClient.get<{ times: string[] }>('/admin/cron/preview', {
+  return requestClient.get<{ times: string[]; valid: boolean }>('/admin/cron/preview', {
     params: { expression },
   });
 }

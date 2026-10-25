@@ -49,3 +49,28 @@ func TestMenuRejectsDuplicateRouteNameAndButtonCodePostgres(t *testing.T) {
 		return nil
 	})
 }
+
+func TestMenuIdentityIsUniqueInTheDatabasePostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		suffix := utility.GenID()
+		insert := func(name, code string) error {
+			_, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{Id: utility.GenID(), TenantId: bizctx.TenantID(ctx), Name: name, Title: "按钮", Type: menuTypeButton, AuthCode: code, Status: 1}).Insert()
+			return err
+		}
+		code := fmt.Sprintf("test:db-unique:%d", suffix)
+		if err := insert(fmt.Sprintf("DbUnique%d", suffix), code); err != nil {
+			return err
+		}
+		for _, duplicate := range [][2]string{
+			{fmt.Sprintf("DbUnique%d", suffix), fmt.Sprintf("test:db-unique-other:%d", suffix)},
+			{fmt.Sprintf("DbUniqueOther%d", suffix), code},
+		} {
+			// 用保存点隔离预期的唯一冲突，避免整个测试事务失效。
+			err := tx.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error { return insert(duplicate[0], duplicate[1]) })
+			if err == nil {
+				t.Fatalf("the database must reject duplicate menu identity %v even when writers skip the service check", duplicate)
+			}
+		}
+		return nil
+	})
+}

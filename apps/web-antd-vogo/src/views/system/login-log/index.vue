@@ -184,7 +184,7 @@ onMounted(() => {
                 :placeholder="$t('system.texts.select')"
               >
                 <a-select-option :value="1">{{ $t('system.texts.succeeded') }}</a-select-option>
-                <a-select-option :value="0">{{ $t('system.texts.failed') }}</a-select-option>
+                <a-select-option :value="2">{{ $t('system.texts.failed') }}</a-select-option>
               </a-select>
             </a-form-item>
             <a-form-item :label="$t('system.texts.loginTime')">

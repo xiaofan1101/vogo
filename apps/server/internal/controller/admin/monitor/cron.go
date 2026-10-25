@@ -69,8 +69,8 @@ func (c *cCron) Handlers(ctx context.Context, req *v1.CronHandlersReq) (*v1.Cron
 
 // Preview 预览 Cron 表达式接下来的触发时间
 func (c *cCron) Preview(ctx context.Context, req *v1.CronPreviewReq) (*v1.CronPreviewRes, error) {
-	times, err := cronservice.Cron().Preview(req.Expression)
-	return &v1.CronPreviewRes{Times: times}, err
+	times, valid := cronservice.Cron().Preview(req.Expression)
+	return &v1.CronPreviewRes{Valid: valid, Times: times}, nil
 }
 
 // LogConfirm 人工确认结果未知的执行

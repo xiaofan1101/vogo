@@ -27,3 +27,13 @@ func TestCronPreviewListsUpcomingTriggers(t *testing.T) {
 		t.Fatal("an invalid expression must be rejected")
 	}
 }
+
+// 编辑时输入到一半的表达式不是错误，只是还不能预览。
+func TestCronPreviewReportsInvalidExpressionsWithoutFailing(t *testing.T) {
+	if times, valid := Cron().Preview("0 */15"); valid || len(times) != 0 {
+		t.Fatalf("an incomplete expression must be reported as invalid, got %v %v", times, valid)
+	}
+	if times, valid := Cron().Preview("0 0 * * * *"); !valid || len(times) == 0 {
+		t.Fatalf("a valid expression must list upcoming triggers, got %v %v", times, valid)
+	}
+}

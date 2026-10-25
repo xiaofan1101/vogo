@@ -81,3 +81,14 @@ func TestAsyncExportArtifactsUseAttachmentStorageInsteadOfDatabaseBlobs(t *testi
 		}
 	}
 }
+
+func TestExportStatusFilterFollowsEachListPage(t *testing.T) {
+	if _, err := normalizeExportTaskQuery("oper_log", map[string]any{"status": 3}); err != nil {
+		t.Fatalf("operation logs can be filtered by the pending-confirmation status: %v", err)
+	}
+	for _, exportType := range []string{"login_log", "user", "member"} {
+		if _, err := normalizeExportTaskQuery(exportType, map[string]any{"status": 3}); err == nil {
+			t.Fatalf("%s has no status 3", exportType)
+		}
+	}
+}

@@ -218,16 +218,16 @@ func (s *Service) listCoreQueue(ctx context.Context, input *model.QueueListInput
 	return output, err
 }
 
-func (s *Service) Retry(ctx context.Context, queue string, id int64) (*model.QueueActionOutput, error) {
+func (s *Service) Retry(ctx context.Context, queue string, id int64) error {
 	switch queue {
 	case QueueExport:
-		return &model.QueueActionOutput{}, exporttask.ExportTask().Retry(ctx, id)
+		return exporttask.ExportTask().Retry(ctx, id)
 	case QueueAttachment:
-		return &model.QueueActionOutput{}, s.updateCoreStatus(ctx, queue, id, []string{"failed"}, do.SysAttachmentDeleteQueue{Status: "pending", RetryCount: 0, Error: "", ProcessedAt: nil})
+		return s.updateCoreStatus(ctx, queue, id, []string{"failed"}, do.SysAttachmentDeleteQueue{Status: "pending", RetryCount: 0, Error: "", ProcessedAt: nil})
 	case QueueMonitorDelivery:
-		return &model.QueueActionOutput{}, s.updateCoreStatus(ctx, queue, id, []string{"failed"}, do.MonitorAlertDelivery{Status: "queued", RetryCount: 0, Error: "", ScheduledAt: gtime.Now()})
+		return s.updateCoreStatus(ctx, queue, id, []string{"failed"}, do.MonitorAlertDelivery{Status: "queued", RetryCount: 0, Error: "", ScheduledAt: gtime.Now()})
 	default:
-		return nil, inputError("不支持的队列类型")
+		return inputError("不支持的队列类型")
 	}
 }
 

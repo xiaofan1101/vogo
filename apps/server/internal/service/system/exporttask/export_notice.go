@@ -22,8 +22,13 @@ type exportOutcome struct {
 	Error         string
 }
 
-func exportNoticeKey(id int64) string {
-	return "export:" + strconv.FormatInt(id, 10)
+// exportNoticeKey 按每次执行去重：重试会让同一任务再次执行，执行开始时间区分不同的执行。
+func exportNoticeKey(task entity.SysExportTask) string {
+	key := "export:" + strconv.FormatInt(task.Id, 10)
+	if task.StartedAt != nil {
+		key += ":" + strconv.FormatInt(task.StartedAt.UnixNano(), 10)
+	}
+	return key
 }
 
 // notifyExportFinished 给提交人发站内信；通知失败只记日志，不影响导出结果。
@@ -38,7 +43,7 @@ func notifyExportFinished(ctx context.Context, task entity.SysExportTask, outcom
 		title = "导出失败：" + name
 		content = "失败原因：" + outcome.Error + "。可在「导出任务」中重试。"
 	}
-	if err := notificationservice.Notice().RecordSystemInbox(ctx, task.TenantId, "task", exportNoticeKey(task.Id), task.CreatedBy, title, content); err != nil {
+	if err := notificationservice.Notice().RecordSystemInbox(ctx, task.TenantId, "task", exportNoticeKey(task), task.CreatedBy, title, content); err != nil {
 		g.Log().Warningf(ctx, "发送导出完成通知失败 task=%d error=%s", task.Id, safelog.DiagnosticError(err))
 	}
 }

@@ -490,6 +490,12 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			if err := ensureTenantDeptIdsAssignableTx(ctx, tx, tenantId, []int64{req.DeptId}); err != nil {
 				return err
 			}
+			// 新建用户只能放进操作人数据范围内的部门；修改时读出原部门后再检查。
+			if req.Id == 0 {
+				if err := EnsureDeptScopeGrantAssignable(ctx, []int64{req.DeptId}); err != nil {
+					return err
+				}
+			}
 		}
 		for _, postID := range strings.Split(req.PostIds, ",") {
 			if strings.TrimSpace(postID) == "" {
@@ -567,6 +573,11 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 				{field: "validUntil", changed: !sameOptionalGTime(currentAccess.ValidUntil, req.ValidUntil)},
 			} {
 				if err := EnsureFieldWritable(fieldPermissions, "system:user", check.field, check.changed); err != nil {
+					return err
+				}
+			}
+			if req.DeptId > 0 && currentAccess.DeptId != req.DeptId {
+				if err := EnsureDeptScopeGrantAssignable(ctx, []int64{req.DeptId}); err != nil {
 					return err
 				}
 			}

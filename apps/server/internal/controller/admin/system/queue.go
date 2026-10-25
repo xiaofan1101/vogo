@@ -41,11 +41,7 @@ func (c *cQueue) List(ctx context.Context, req *v1.QueueListReq) (*v1.QueueListR
 }
 
 func (c *cQueue) Retry(ctx context.Context, req *v1.QueueRetryReq) (*v1.QueueRetryRes, error) {
-	output, err := queueops.QueueOps().Retry(ctx, req.Queue, req.Id)
-	if output == nil {
-		return nil, err
-	}
-	return &v1.QueueRetryRes{NewId: output.NewId}, err
+	return &v1.QueueRetryRes{}, queueops.QueueOps().Retry(ctx, req.Queue, req.Id)
 }
 
 func (c *cQueue) Cancel(ctx context.Context, req *v1.QueueCancelReq) (*v1.QueueCancelRes, error) {

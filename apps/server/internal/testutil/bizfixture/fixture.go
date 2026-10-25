@@ -94,9 +94,17 @@ func SetActorPermissions(ctx context.Context, tx gdb.TX, f Fixture, scope int, c
 		return err
 	}
 	for _, code := range codes {
-		id := utility.GenID()
-		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{Id: id, TenantId: consts.DefaultTenantId, Name: fmt.Sprintf("DeletedPermission%d", id), Title: "删除权限回归", Type: 3, AuthCode: code, Status: 1}).Insert(); err != nil {
+		// 按钮权限标识在租户内唯一，已有的按钮直接复用。
+		existing, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: consts.DefaultTenantId, Type: 3, AuthCode: code}).Fields("id").Value()
+		if err != nil {
 			return err
+		}
+		id := existing.Int64()
+		if id == 0 {
+			id = utility.GenID()
+			if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{Id: id, TenantId: consts.DefaultTenantId, Name: fmt.Sprintf("DeletedPermission%d", id), Title: "删除权限回归", Type: 3, AuthCode: code, Status: 1}).Insert(); err != nil {
+				return err
+			}
 		}
 		if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: utility.GenID(), TenantId: consts.DefaultTenantId, RoleId: roleID, MenuId: id}).Insert(); err != nil {
 			return err

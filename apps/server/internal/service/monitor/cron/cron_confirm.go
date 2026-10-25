@@ -42,9 +42,14 @@ func (s *sCronEngine) Handlers() []string {
 	return result
 }
 
-// Preview 返回 Cron 表达式接下来的几次触发时间，供编辑时核对。
-func (s *sCron) Preview(expression string) ([]string, error) {
-	return previewCronSchedule(expression, time.Now(), cronPreviewCount)
+// Preview 返回 Cron 表达式接下来的几次触发时间，供编辑时核对；
+// 编辑中途的表达式常常不完整，无效时只返回 valid=false，不作为请求错误。
+func (s *sCron) Preview(expression string) (times []string, valid bool) {
+	times, err := previewCronSchedule(expression, time.Now(), cronPreviewCount)
+	if err != nil {
+		return []string{}, false
+	}
+	return times, true
 }
 
 func previewCronSchedule(expression string, now time.Time, count int) ([]string, error) {

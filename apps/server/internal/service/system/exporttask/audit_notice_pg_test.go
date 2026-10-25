@@ -2,9 +2,12 @@ package exporttask
 
 import (
 	"context"
+	"fmt"
+	"github.com/gogf/gf/v2/os/gtime"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -83,7 +86,7 @@ func TestExportCompletionNotifiesTheSubmitterPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		task := entity.SysExportTask{Id: utility.GenID(), TenantId: consts.DefaultTenantId, ExportType: "user", CreatedBy: f.User}
 		notifyExportFinished(ctx, task, exportOutcome{Succeeded: true, RowCount: 3, RetentionDays: 7})
-		notice, err := dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{TenantId: consts.DefaultTenantId, SourceKind: "task", SourceKey: exportNoticeKey(task.Id)}).One()
+		notice, err := dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{TenantId: consts.DefaultTenantId, SourceKind: "task", SourceKey: exportNoticeKey(task)}).One()
 		if err != nil {
 			return err
 		}
@@ -93,6 +96,25 @@ func TestExportCompletionNotifiesTheSubmitterPostgres(t *testing.T) {
 		recipients, err := dao.AdminNoticeRecipient.Ctx(ctx).TX(tx).Where(do.AdminNoticeRecipient{TenantId: consts.DefaultTenantId, NoticeId: notice["id"].Int64(), UserId: f.User}).Count()
 		if err != nil || recipients != 1 {
 			t.Fatalf("the notice must reach the submitter's inbox, got %d %v", recipients, err)
+		}
+		return nil
+	})
+}
+
+func TestExportRetryOutcomeIsNotifiedAgainPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		task := entity.SysExportTask{Id: utility.GenID(), TenantId: consts.DefaultTenantId, ExportType: "user", CreatedBy: f.User, StartedAt: gtime.NewFromTime(time.Now().Add(-time.Minute))}
+		notifyExportFinished(ctx, task, exportOutcome{Error: "磁盘已满"})
+		// 重试后同一任务再次执行，结果仍要通知提交人。
+		task.StartedAt = gtime.Now()
+		notifyExportFinished(ctx, task, exportOutcome{Succeeded: true, RowCount: 2, RetentionDays: 7})
+		count, err := dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{TenantId: consts.DefaultTenantId, SourceKind: "task"}).
+			WhereLike("source_key", fmt.Sprintf("export:%d%%", task.Id)).Count()
+		if err != nil {
+			return err
+		}
+		if count != 2 {
+			t.Fatalf("each run of a retried export must notify the submitter, got %d notices", count)
 		}
 		return nil
 	})

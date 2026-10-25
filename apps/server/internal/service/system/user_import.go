@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
@@ -23,14 +24,16 @@ const maxDeptDepth = 64
 // userImportLookup 把导入文件中的部门名称路径、角色编码和岗位编码解析为 ID。
 type userImportLookup struct {
 	deptByPath map[string]int64
-	deptByName map[string][]int64
-	roleByCode map[string]int64
-	postByCode map[string]int64
+	// ambiguousPaths 是被同级同名部门共用的路径，按路径无法确定是哪个部门。
+	ambiguousPaths map[string]struct{}
+	deptByName     map[string][]int64
+	roleByCode     map[string]int64
+	postByCode     map[string]int64
 }
 
 func loadUserImportLookup(ctx context.Context, tenantId string) (*userImportLookup, error) {
 	lookup := &userImportLookup{
-		deptByPath: map[string]int64{}, deptByName: map[string][]int64{},
+		deptByPath: map[string]int64{}, ambiguousPaths: map[string]struct{}{}, deptByName: map[string][]int64{},
 		roleByCode: map[string]int64{}, postByCode: map[string]int64{},
 	}
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -56,7 +59,11 @@ func loadUserImportLookup(ctx context.Context, tenantId string) (*userImportLook
 				names = append([]string{depts[index].Name}, names...)
 				parent = depts[index].Pid
 			}
-			lookup.deptByPath[strings.Join(names, "/")] = dept.Id
+			path := strings.Join(names, "/")
+			if _, exists := lookup.deptByPath[path]; exists {
+				lookup.ambiguousPaths[path] = struct{}{}
+			}
+			lookup.deptByPath[path] = dept.Id
 			lookup.deptByName[dept.Name] = append(lookup.deptByName[dept.Name], dept.Id)
 		}
 		var codes []struct {
@@ -87,6 +94,9 @@ func (l *userImportLookup) dept(value string) (int64, error) {
 	if value == "" {
 		return 0, nil
 	}
+	if _, ambiguous := l.ambiguousPaths[value]; ambiguous {
+		return 0, fmt.Errorf("部门路径 %s 不唯一，请先区分同级同名部门", value)
+	}
 	if id, ok := l.deptByPath[value]; ok {
 		return id, nil
 	}
@@ -100,6 +110,18 @@ func (l *userImportLookup) dept(value string) (int64, error) {
 		}
 	}
 	return 0, fmt.Errorf("部门 %s 不存在", value)
+}
+
+// validateUserImportContact 与用户编辑表单使用相同的邮箱、手机号格式规则。
+func validateUserImportContact(ctx context.Context, email, phone string) error {
+	contact := struct {
+		Email string `v:"email#邮箱格式不正确"`
+		Phone string `v:"regex:^[0-9+() -]*$#手机号格式不正确"`
+	}{Email: email, Phone: phone}
+	if err := g.Validator().Data(contact).Run(ctx); err != nil {
+		return err.FirstError()
+	}
+	return nil
 }
 
 // splitImportCodes 拆分以逗号或竖线分隔的编码列表。
@@ -179,7 +201,8 @@ func (s *sUser) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImpor
 		status, statusErr := ParseCSVStatus(record["status"], consts.StatusEnabled)
 		sort, sortErr := ParseCSVInt(record["sort"], 0)
 		validityErr := validateAccountValidityWindow(validFrom, validUntil)
-		if failure := FirstCSVImportError(parseErr, deptErr, roleErr, postErr, validFromErr, validUntilErr, validityErr, statusErr, sortErr); failure != nil {
+		contactErr := validateUserImportContact(ctx, record["email"], record["phone"])
+		if failure := FirstCSVImportError(parseErr, contactErr, deptErr, roleErr, postErr, validFromErr, validUntilErr, validityErr, statusErr, sortErr); failure != nil {
 			AppendCSVImportFailure(&result, line, failure)
 			continue
 		}
@@ -192,7 +215,7 @@ func (s *sUser) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImpor
 			Remark: record["remark"],
 		})
 		if err != nil {
-			AppendCSVImportFailure(&result, line, SafeCSVWriteError(err))
+			AppendCSVImportFailure(&result, line, SafeCSVWriteError(ctx, err))
 			continue
 		}
 		result.Imported++

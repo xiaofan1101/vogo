@@ -89,7 +89,7 @@ export function getQueueListApi(params: Record<string, any>) {
 }
 
 export function retryQueueItemApi(queue: string, id: string) {
-  return requestClient.post<{ newId: string }>('/admin/queue/retry', { id, queue });
+  return requestClient.post('/admin/queue/retry', { id, queue });
 }
 
 export function cancelQueueItemApi(queue: string, id: string) {

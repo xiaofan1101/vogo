@@ -3,7 +3,6 @@ package middleware
 import (
 	"mime"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/gogf/gf/v2/errors/gcode"
@@ -13,6 +12,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/inputerror"
 	"vogo/internal/security/safelog"
 )
 
@@ -142,36 +142,11 @@ func secureErrorResponse(err error) (code int, message string, status int) {
 	if err == nil {
 		return consts.CodeSuccess, "success", http.StatusOK
 	}
-	errorCode := gerror.Code(err).Code()
-	if isSafeClientErrorCode(errorCode) {
-		return errorCode, safeClientMessage(clientErrorMessage(err)), clientErrorHTTPStatus(errorCode)
+	if message, ok := inputerror.ClientMessage(err); ok {
+		errorCode := gerror.Code(err).Code()
+		return errorCode, message, clientErrorHTTPStatus(errorCode)
 	}
 	return consts.CodeError, internalErrorMessage, http.StatusInternalServerError
-}
-
-func clientErrorMessage(err error) string {
-	if current := gerror.Current(err); current != nil {
-		return current.Error()
-	}
-	return ""
-}
-
-func safeClientMessage(message string) string {
-	message = strings.TrimSpace(message)
-	if message == "" || len(message) > 512 || strings.ContainsAny(message, "\r\n\x00") {
-		return "请求处理失败"
-	}
-	return message
-}
-
-func isSafeClientErrorCode(code int) bool {
-	return (code >= 10001 && code <= 10004) ||
-		(code >= 20001 && code <= 30099) ||
-		code == gcode.CodeValidationFailed.Code() || code == gcode.CodeInvalidParameter.Code() ||
-		code == gcode.CodeMissingParameter.Code() || code == gcode.CodeInvalidOperation.Code() ||
-		code == gcode.CodeNotAuthorized.Code() || code == gcode.CodeSecurityReason.Code() ||
-		code == gcode.CodeNotFound.Code() || code == gcode.CodeInvalidRequest.Code() ||
-		code == gcode.CodeBusinessValidationFailed.Code() || code == gcode.CodeServerBusy.Code()
 }
 
 func clientErrorHTTPStatus(code int) int {

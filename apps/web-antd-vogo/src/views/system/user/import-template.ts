@@ -18,18 +18,21 @@ export const USER_IMPORT_HEADERS = [
   'remark',
 ];
 
-/** 示例行随界面语言显示姓名、部门路径和备注。 */
+/**
+ * 示例行随界面语言显示姓名、部门路径和备注。
+ * 密码留空：忘记删除示例行时这一行会导入失败，而不是建出一个密码公开的账号。
+ */
 function exampleRow() {
   return [
     'zhangsan',
-    'Passw0rd!',
+    '',
     $t('system.texts.importExampleRealName'),
     'zhangsan@example.com',
     '13800000000',
     '1',
     $t('system.texts.importExampleDept'),
-    'admin',
-    'developer',
+    'user',
+    'dev',
     '',
     '',
     '1',

@@ -2,8 +2,13 @@ package system
 
 import (
 	"context"
+	"fmt"
+	"github.com/gogf/gf/v2/os/gtime"
 	"strings"
 	"testing"
+	"time"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
 
 	"github.com/gogf/gf/v2/database/gdb"
 
@@ -59,4 +64,47 @@ func countInt64(values []int64, target int64) int {
 		}
 	}
 	return count
+}
+
+func TestRoleMembersRejectRemovingDirectoryGrantedRolePostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		sourceID, identityID, mappingID, roleID := utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID()
+		tenant := consts.DefaultTenantId
+		steps := []func() error{
+			func() error {
+				_, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: roleID, TenantId: tenant, Name: "目录角色", Code: fmt.Sprintf("directory_%d", roleID), DataScope: 4, Status: 1}).Insert()
+				return err
+			},
+			func() error {
+				_, err := dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: sourceID, TenantId: tenant, Name: "测试目录", Kind: "ldap", Status: 1, Version: 1}).Insert()
+				return err
+			},
+			func() error {
+				_, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.User}).Data(do.AdminUser{IdentitySourceId: sourceID}).Update()
+				return err
+			},
+			func() error {
+				_, err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Data(do.AdminExternalIdentity{Id: identityID, TenantId: tenant, SourceId: sourceID, ExternalId: "ext-1", UserId: f.User, Username: f.Username, Status: "active", SourceVersion: 1, ValidUntil: gtime.NewFromTime(time.Now().Add(time.Hour))}).Insert()
+				return err
+			},
+			func() error {
+				_, err := dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Data(do.AdminIdentityMapping{Id: mappingID, TenantId: tenant, SourceId: sourceID, ExternalGroup: "group", RoleId: roleID}).Insert()
+				return err
+			},
+			func() error {
+				_, err := dao.AdminIdentityRoleGrant.Ctx(ctx).TX(tx).Data(do.AdminIdentityRoleGrant{Id: utility.GenID(), TenantId: tenant, SourceId: sourceID, IdentityId: identityID, MappingId: mappingID, UserId: f.User, RoleId: roleID}).Insert()
+				return err
+			},
+		}
+		for _, step := range steps {
+			if err := step(); err != nil {
+				return err
+			}
+		}
+		err := Role().RemoveMembers(ctx, roleID, []int64{f.User})
+		if err == nil || !strings.Contains(err.Error(), "身份源") {
+			t.Fatalf("removing a role granted by an identity source must say where to change it, got %v", err)
+		}
+		return nil
+	})
 }

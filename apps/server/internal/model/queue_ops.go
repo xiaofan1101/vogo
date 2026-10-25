@@ -38,7 +38,3 @@ type QueueListOutput struct {
 	Items []QueueItem
 	Total int
 }
-
-type QueueActionOutput struct {
-	NewId int64
-}

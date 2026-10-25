@@ -8,6 +8,8 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"time"
 
 	"vogo/internal/consts"
@@ -38,12 +40,39 @@ func probeStorage(ctx context.Context, config storageConfig) error {
 	}
 	object := &storedAttachmentObject{Name: source.name, Size: source.size, MimeType: source.mimeType, Driver: config.Driver, Path: key}
 	if err := driver.Save(ctx, object, locator, source); err != nil {
-		return inputerror.Invalid("写入探测文件失败：" + err.Error())
+		return storageProbeError("写入探测文件失败", err)
 	}
 	if err := deleteAttachmentObjectByLocatorOutsideTransaction(ctx, consts.DefaultTenantId, locator); err != nil {
-		return inputerror.Invalid("删除探测文件失败：" + err.Error())
+		return storageProbeError("删除探测文件失败", err)
 	}
 	return nil
+}
+
+const storageProbeErrorMaxRunes = 200
+
+var (
+	storageErrorCodePattern    = regexp.MustCompile(`<Code>([^<]*)</Code>`)
+	storageErrorMessagePattern = regexp.MustCompile(`<Message>([^<]*)</Message>`)
+	storageErrorXMLPattern     = regexp.MustCompile(`(?s)<\?xml.*`)
+)
+
+// storageProbeError 把存储服务返回的 XML 错误整理成一行「错误码: 说明」，
+// 多行或过长的信息会被响应层替换成通用提示，连通性测试就看不到失败原因。
+func storageProbeError(action string, err error) error {
+	reason := err.Error()
+	if code := storageErrorCodePattern.FindStringSubmatch(reason); code != nil {
+		detail := code[1]
+		if message := storageErrorMessagePattern.FindStringSubmatch(reason); message != nil {
+			detail += ": " + message[1]
+		}
+		reason = storageErrorXMLPattern.ReplaceAllString(reason, detail)
+	}
+	reason = strings.Join(strings.Fields(reason), " ")
+	message := []rune(action + "：" + reason)
+	if len(message) > storageProbeErrorMaxRunes {
+		message = message[:storageProbeErrorMaxRunes]
+	}
+	return inputerror.Invalid(string(message))
 }
 
 func probeLocalStorage(config storageConfig, key string, source attachmentUploadSource) error {

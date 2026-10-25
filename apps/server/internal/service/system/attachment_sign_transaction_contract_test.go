@@ -56,3 +56,11 @@ func TestAttachmentSignURLClosesTenantTransactionBeforeCredentialIO(t *testing.T
 		}
 	}
 }
+
+func TestAttachmentListSignsPreviewsAfterItsTenantTransaction(t *testing.T) {
+	source := sourcecheck.Read(t, "attachment.go")
+	if list := sourcecheck.MethodBody(t, source, "List"); !strings.Contains(list, "withAttachmentTenantTransaction") {
+		t.Fatal("Attachment.List must read inside its own tenant transaction")
+	}
+	sourcecheck.AssertCallOutsideFunctionLiteral(t, source, "List", "signAttachmentPreviews")
+}

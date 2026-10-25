@@ -537,7 +537,7 @@ func (s *sMember) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImp
 			Status: status, Remark: record["remark"],
 		})
 		if err != nil {
-			systemservice.AppendCSVImportFailure(&result, line, systemservice.SafeCSVWriteError(err))
+			systemservice.AppendCSVImportFailure(&result, line, systemservice.SafeCSVWriteError(ctx, err))
 			continue
 		}
 		result.Imported++

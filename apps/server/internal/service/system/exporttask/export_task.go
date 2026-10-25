@@ -67,6 +67,9 @@ func exportTaskInputError(message string) error {
 	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
 }
 
+// exportStatusRanges 与各列表页可选的状态一致；操作日志多一个「结果待确认」（3）。
+var exportStatusRanges = map[string][2]int{"user": {-1, 2}, "member": {-1, 2}, "oper_log": {0, 3}, "login_log": {0, 2}}
+
 func normalizeExportTaskQuery(exportType string, query map[string]any) (map[string]any, error) {
 	exportType = strings.ToLower(strings.TrimSpace(exportType))
 	allowedByType := map[string]map[string]struct{}{
@@ -99,7 +102,8 @@ func normalizeExportTaskQuery(exportType string, query map[string]any) (map[stri
 			result[key] = parsed
 		case "status":
 			parsed := gconv.Int(value)
-			if parsed < -1 || parsed > 2 {
+			statusRange := exportStatusRanges[exportType]
+			if parsed < statusRange[0] || parsed > statusRange[1] {
 				return nil, exportTaskInputError("导出查询状态无效")
 			}
 			result[key] = parsed

@@ -55,6 +55,7 @@ const userStore = useUserStore();
 const canAudit = computed(() => hasAccessByCodes(['system:export:audit']));
 const scope = ref<'all' | 'mine'>('mine');
 let refreshTimer: ReturnType<typeof setInterval> | undefined;
+let isUnmounted = false;
 
 const pagination = reactive({
   current: 1,
@@ -104,7 +105,8 @@ function stopRefresh() {
 function updateRefresh() {
   const active = rows.value.some((row) => ACTIVE_STATUSES.has(row.status));
   if (active && !refreshTimer) {
-    refreshTimer = setInterval(() => void loadData(true), REFRESH_INTERVAL_MS);
+    // 后台刷新失败时请求层已提示错误，这里只停止轮询。
+    refreshTimer = setInterval(() => loadData(true).catch(stopRefresh), REFRESH_INTERVAL_MS);
   } else if (!active) {
     stopRefresh();
   }
@@ -112,6 +114,7 @@ function updateRefresh() {
 
 async function loadData(silent = false) {
   if (!silent) loading.value = true;
+  let isLoaded = false;
   try {
     const data = await getExportTaskListApi({
       ...search,
@@ -121,9 +124,15 @@ async function loadData(silent = false) {
     });
     rows.value = data.items;
     pagination.total = data.total;
+    isLoaded = true;
   } finally {
     loading.value = false;
-    updateRefresh();
+    // 离开页面或加载失败后停止轮询，避免后台持续请求或每隔几秒重复报错；手动刷新可恢复。
+    if (isLoaded && !isUnmounted) {
+      updateRefresh();
+    } else {
+      stopRefresh();
+    }
   }
 }
 
@@ -177,7 +186,10 @@ function statusColor(status: string) {
 }
 
 onMounted(() => loadData());
-onBeforeUnmount(stopRefresh);
+onBeforeUnmount(() => {
+  isUnmounted = true;
+  stopRefresh();
+});
 
 function handleDataViewChange() {
   pagination.current = 1;

@@ -96,7 +96,7 @@ var definitions = []Definition{
 	retention("audit.smsSendLog.retentionDays", "短信发送日志保留天数", "仅清理已结束的短信发送记录", "180"),
 	retention("audit.queue.retentionDays", "终态队列保留天数", "仅清理已完成或已取消的附件与告警投递队列", "30"),
 	retention("audit.configInstance.retentionDays", "离线配置实例保留天数", "清理超过保留期未上报心跳的配置客户端实例", "7"),
-	retention("audit.packageSync.retentionDays", "套餐同步历史保留天数", "平台套餐菜单同步记录保留天数", "365"),
+	{Key: "audit.packageSync.retentionDays", Group: "audit", Name: "套餐同步历史保留天数", Remark: "平台套餐菜单同步记录保留天数", Kind: KindNumber, Default: "365", Min: 1, Max: maxRetentionDays, Platform: true},
 }
 
 var definitionByKey = func() map[string]Definition {

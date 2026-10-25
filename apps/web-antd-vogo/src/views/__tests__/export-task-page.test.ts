@@ -114,6 +114,33 @@ describe('export task page', () => {
     expect(api.list).toHaveBeenCalledTimes(3);
   });
 
+  it('stops refreshing once the page is left, even if a refresh was still loading', async () => {
+    api.list.mockResolvedValue({ items: [task({ status: 'running' })], total: 1 });
+    await mountPage();
+    let finish: (value: unknown) => void = () => {};
+    api.list.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    vi.advanceTimersByTime(3000);
+    await flush();
+    expect(api.list).toHaveBeenCalledTimes(2);
+    cleanup.splice(0).forEach((dispose) => dispose());
+    finish({ items: [task({ status: 'running' })], total: 1 });
+    await flush();
+    vi.advanceTimersByTime(9000);
+    await flush();
+    expect(api.list).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops refreshing after a refresh fails instead of repeating the error', async () => {
+    api.list.mockResolvedValue({ items: [task({ status: 'running' })], total: 1 });
+    await mountPage();
+    api.list.mockRejectedValue(new Error('offline'));
+    vi.advanceTimersByTime(3000);
+    await flush();
+    vi.advanceTimersByTime(9000);
+    await flush();
+    expect(api.list).toHaveBeenCalledTimes(2);
+  });
+
   it('lets auditors switch to every user’s exports without acting on them', async () => {
     api.codes = ['system:export:audit', 'system:export:download'];
     api.list.mockResolvedValue({

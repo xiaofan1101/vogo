@@ -67,3 +67,43 @@ func TestUserImportResolvesDepartmentRoleAndPostByNamePostgres(t *testing.T) {
 		return nil
 	})
 }
+
+func TestUserImportHidesInternalErrorsAndRejectsAmbiguousDepartmentsPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		rootID := utility.GenID()
+		rootName := fmt.Sprintf("导入歧义%d", rootID)
+		for _, dept := range []do.AdminDept{
+			{Id: rootID, TenantId: consts.DefaultTenantId, Pid: 0, Level: 1, TreePath: "0/", Name: rootName, Status: 1},
+			{Id: utility.GenID(), TenantId: consts.DefaultTenantId, Pid: rootID, Level: 2, TreePath: fmt.Sprintf("0/%d/", rootID), Name: "重名", Status: 1},
+			{Id: utility.GenID(), TenantId: consts.DefaultTenantId, Pid: rootID, Level: 2, TreePath: fmt.Sprintf("0/%d/", rootID), Name: "重名", Status: 1},
+		} {
+			if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(dept).Insert(); err != nil {
+				return err
+			}
+		}
+		username := fmt.Sprintf("import_safe_%d", rootID)
+		csv := strings.Join([]string{
+			"username,password,real_name,email,dept",
+			fmt.Sprintf("%s_a,Passw0rd!x,导入用户,a@example.com,%s/重名", username, rootName),
+			fmt.Sprintf("%s_b,Passw0rd!x,导入用户,not-an-email,", username),
+			fmt.Sprintf("%s_c,Passw0rd!x,%s,c@example.com,", username, strings.Repeat("长", 80)),
+		}, "\n")
+		result, err := User().ImportCSV(ctx, strings.NewReader(csv))
+		if err != nil {
+			return err
+		}
+		if result.Imported != 0 || len(result.Errors) != 3 {
+			t.Fatalf("import result = %+v", result)
+		}
+		if !strings.Contains(result.Errors[0], "不唯一") {
+			t.Fatalf("a path shared by two departments must be rejected, got %q", result.Errors[0])
+		}
+		if !strings.Contains(result.Errors[1], "邮箱") {
+			t.Fatalf("a malformed email must be rejected like the edit form does, got %q", result.Errors[1])
+		}
+		if result.Errors[2] != "第 4 行: 写入失败" {
+			t.Fatalf("database errors must not reach the import report, got %q", result.Errors[2])
+		}
+		return nil
+	})
+}

@@ -101,6 +101,7 @@ func TestExternalSideEffectAPIsDeclareServiceTransactions(t *testing.T) {
 		{"GET /admin/notice/inbox/stream", systemAPI.NoticeInboxStreamReq{}},
 		{"GET /admin/job-center/executions/logs/stream", jobcenterAPI.ExecutionLogStreamReq{}},
 		{"GET /admin/attachment/sign-url", commonAPI.AttachmentSignUrlReq{}},
+		{"GET /admin/attachment/list", commonAPI.AttachmentListReq{}},
 		{"POST /admin/user/edit", systemAPI.UserEditReq{}},
 		{"POST /admin/user/delete", systemAPI.UserDeleteReq{}},
 		{"POST /admin/user/status", systemAPI.UserStatusReq{}},

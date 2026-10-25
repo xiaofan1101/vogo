@@ -1694,6 +1694,8 @@ CREATE INDEX idx_admin_dept_tenant_id ON shared.admin_dept USING btree (tenant_i
 CREATE INDEX idx_admin_menu_pid ON shared.admin_menu USING btree (pid);
 CREATE INDEX idx_admin_menu_status ON shared.admin_menu USING btree (status);
 CREATE INDEX idx_admin_menu_tenant_id ON shared.admin_menu USING btree (tenant_id);
+CREATE UNIQUE INDEX uk_admin_menu_name ON shared.admin_menu USING btree (tenant_id, name) WHERE (deleted_at IS NULL);
+CREATE UNIQUE INDEX uk_admin_menu_button_auth_code ON shared.admin_menu USING btree (tenant_id, auth_code) WHERE (type = 3 AND deleted_at IS NULL);
 -- shared.admin_notice indexes
 CREATE INDEX idx_admin_notice_status ON shared.admin_notice USING btree (status);
 CREATE INDEX idx_admin_notice_tenant_id ON shared.admin_notice USING btree (tenant_id);

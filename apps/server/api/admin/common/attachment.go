@@ -7,7 +7,7 @@ import (
 
 // AttachmentListReq 附件列表请求
 type AttachmentListReq struct {
-	g.Meta   `path:"/list" method:"get" tags:"文件管理" summary:"获取附件列表"`
+	g.Meta   `path:"/list" method:"get" tags:"文件管理" summary:"获取附件列表" transaction:"service"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
 	Name     string `json:"name"`

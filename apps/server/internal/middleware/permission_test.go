@@ -109,6 +109,10 @@ func TestPermissionCodesForExtendedRoutes(t *testing.T) {
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"system:attachment:upload"})
 
+		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/attachment/references", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"system:attachment:list"})
+
 		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/platform/gen/execute", false)
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"dev:gen:execute"})

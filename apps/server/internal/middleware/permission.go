@@ -234,11 +234,12 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/job-center/alert-events/retry":          {codes: []string{"job-center:alert:manage"}},
 	"POST /admin/job-center/alert-events/cancel":         {codes: []string{"job-center:alert:manage"}},
 
-	"GET /admin/attachment/list":     {codes: []string{"system:attachment:list"}},
-	"GET /admin/attachment/usage":    {codes: []string{"system:attachment:list"}},
-	"GET /admin/attachment/sign-url": {codes: []string{"system:attachment:list"}},
-	"POST /admin/attachment/upload":  {codes: []string{"system:attachment:upload"}},
-	"POST /admin/attachment/delete":  {codes: []string{"system:attachment:delete"}},
+	"GET /admin/attachment/list":       {codes: []string{"system:attachment:list"}},
+	"GET /admin/attachment/usage":      {codes: []string{"system:attachment:list"}},
+	"GET /admin/attachment/sign-url":   {codes: []string{"system:attachment:list"}},
+	"GET /admin/attachment/references": {codes: []string{"system:attachment:list"}},
+	"POST /admin/attachment/upload":    {codes: []string{"system:attachment:upload"}},
+	"POST /admin/attachment/delete":    {codes: []string{"system:attachment:delete"}},
 
 	"GET /admin/cron/list":    {codes: []string{"system:cron:list"}},
 	"POST /admin/cron/edit":   {createCode: "system:cron:add", updateCode: "system:cron:edit"},

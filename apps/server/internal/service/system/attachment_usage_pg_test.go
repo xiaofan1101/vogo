@@ -2,6 +2,7 @@ package system
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/gogf/gf/v2/frame/g"
@@ -35,5 +36,9 @@ func TestAttachmentUsageCountsOnlyActiveTenantFilesPostgres(t *testing.T) {
 	}
 	if usage.FileCount != 2 || usage.TotalSize != 3072 || usage.QuotaMb != 0 {
 		t.Fatalf("usage = %+v, want 2 active files, 3072 bytes and no quota", usage)
+	}
+	// 上传前的前端预检使用与服务端相同的大小和后缀限制（租户未设置时继承平台）。
+	if usage.MaxSizeMb != 100 || !slices.Contains(usage.AllowedExt, ".png") {
+		t.Fatalf("usage must carry the upload limits, got %+v", usage)
 	}
 }

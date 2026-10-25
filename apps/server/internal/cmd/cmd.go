@@ -395,6 +395,7 @@ var (
 							group.Bind(admin.Attachment.List)
 							group.Bind(admin.Attachment.Usage)
 							group.Bind(admin.Attachment.SignUrl)
+							group.Bind(admin.Attachment.References)
 							group.Bind(admin.Attachment.Delete)
 							group.Bind(admin.Attachment.Upload)
 						})

@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -66,6 +67,8 @@ type attachmentSignTarget struct {
 	Driver   string
 	Locator  AttachmentObjectLocator
 	Expires  int64
+	// Disposition 为空时不覆盖响应头；文件管理页按预览或下载指定。
+	Disposition string
 }
 
 type attachmentReadStream struct {
@@ -278,7 +281,6 @@ func (s *sAttachment) finishAttachmentDeleteQueueItem(ctx context.Context, tenan
 	})
 }
 
-// List 获取附件分页列表
 // Usage 统计当前租户未删除的附件数量、总大小和套餐存储配额；查询失败直接返回错误。
 func (s *sAttachment) Usage(ctx context.Context) (*model.AttachmentUsageOutput, error) {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
@@ -298,9 +300,21 @@ func (s *sAttachment) Usage(ctx context.Context) (*model.AttachmentUsageOutput, 
 	if err != nil {
 		return nil, err
 	}
-	return &model.AttachmentUsageOutput{FileCount: usage.FileCount, TotalSize: usage.TotalSize, QuotaMb: quota}, nil
+	maxSizeMb, err := attachmentRuntimeInt64Strict(ctx, "upload.maxSizeMb", 100)
+	if err != nil {
+		return nil, err
+	}
+	allowedExt, err := uploadAllowedExtensionsStrict(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &model.AttachmentUsageOutput{
+		FileCount: usage.FileCount, TotalSize: usage.TotalSize, QuotaMb: quota,
+		MaxSizeMb: maxSizeMb, AllowedExt: allowedExt,
+	}, nil
 }
 
+// List 获取附件分页列表；后缀筛选不区分大小写、可带点，图片附带短期预览链接。
 func (s *sAttachment) List(ctx context.Context, input *model.AttachmentListInput) (*model.AttachmentListOutput, error) {
 	tenantId := bizctx.TenantID(ctx)
 
@@ -317,8 +331,8 @@ func (s *sAttachment) List(ctx context.Context, input *model.AttachmentListInput
 		if input.Name != "" {
 			model = model.Where(fieldpolicy.KeywordSQL(ctx, "a.name ILIKE ?"), "%"+input.Name+"%")
 		}
-		if input.Ext != "" {
-			model = model.Where("a.ext", input.Ext)
+		if ext := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(input.Ext), ".")); ext != "" {
+			model = model.Where("a.ext", ext)
 		}
 		if input.Driver != "" {
 			model = model.Where("a.driver", input.Driver)
@@ -338,7 +352,7 @@ func (s *sAttachment) List(ctx context.Context, input *model.AttachmentListInput
 	offset := (input.Page - 1) * input.PageSize
 	var result []model.AttachmentItem
 	if err := buildModel().
-		Fields("a.id, a.name, a.size, a.ext, a.mime_type, a.driver, a.status, a.created_by, a.created_at").
+		Fields("a.id, a.name, a.size, a.ext, a.mime_type, a.driver, a.status, a.created_by, a.created_at, COALESCE(NULLIF(creator.real_name, ''), creator.username, '') AS created_by_name").
 		Order("a.created_at DESC, a.id DESC").
 		Limit(offset, input.PageSize).
 		Scan(&result); err != nil {
@@ -347,8 +361,46 @@ func (s *sAttachment) List(ctx context.Context, input *model.AttachmentListInput
 	if result == nil {
 		result = []model.AttachmentItem{}
 	}
+	imageIds := make([]int64, 0, len(result))
+	for _, item := range result {
+		if strings.HasPrefix(item.MimeType, "image/") && isAttachmentPreviewType(item.MimeType) {
+			imageIds = append(imageIds, item.Id)
+		}
+	}
+	previews := s.signAttachmentPreviews(ctx, tenantId, imageIds)
+	for index := range result {
+		result[index].ThumbnailUrl = previews[result[index].Id]
+	}
 
 	return &model.AttachmentListOutput{Items: result, Total: total}, nil
+}
+
+// signAttachmentPreviews 为列表中的图片生成预览链接；签名失败只影响缩略图，不影响列表。
+func (s *sAttachment) signAttachmentPreviews(ctx context.Context, tenantId string, ids []int64) map[int64]string {
+	if len(ids) == 0 {
+		return nil
+	}
+	var targets []attachmentSignTarget
+	if err := withAttachmentTenantTransaction(ctx, tenantId, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
+		var err error
+		targets, err = s.loadAttachmentSignTargetsTx(ctx, tx, tenantId, ids)
+		return err
+	}); err != nil {
+		g.Log().Warningf(ctx, "读取附件预览信息失败 error=%s", safelog.DiagnosticError(err))
+		return nil
+	}
+	for index := range targets {
+		targets[index].Disposition = attachmentDispositionInline
+	}
+	outputs, err := signAttachmentSignTargets(ctx, tenantId, targets, ResolveS3CredentialsForTenantOutsideTransaction)
+	if err != nil {
+		g.Log().Warningf(ctx, "生成附件预览链接失败 error=%s", safelog.DiagnosticError(err))
+	}
+	previews := make(map[int64]string, len(outputs))
+	for id, output := range outputs {
+		previews[id] = output.URL
+	}
+	return previews
 }
 
 // Delete 删除附件
@@ -491,6 +543,13 @@ func (s *sAttachment) storeAttachmentSource(ctx context.Context, source attachme
 	if err := tenantruntime.Service().EnsureQuotaAvailable(ctx, tenantId, "max_storage", bytesToMegabytes(source.size)); err != nil {
 		return 0, err
 	}
+	if !source.generatedByServer {
+		mimeType, err := sniffAttachmentSource(source)
+		if err != nil {
+			return 0, err
+		}
+		source.mimeType = mimeType
+	}
 	driver, err := attachmentDriver(ctx)
 	if err != nil {
 		return 0, err
@@ -583,7 +642,8 @@ func validateAttachmentUploadRequest(input *model.AttachmentUploadInput) error {
 }
 
 // SignUrl 获取附件临时访问地址。
-func (s *sAttachment) SignUrl(ctx context.Context, id int64) (*model.AttachmentSignURLOutput, error) {
+// SignUrl 生成文件管理页使用的临时链接；disposition 为 inline 时预览安全类型，否则下载并保留原文件名。
+func (s *sAttachment) SignUrl(ctx context.Context, id int64, disposition string) (*model.AttachmentSignURLOutput, error) {
 	tenantId := bizctx.TenantID(ctx)
 	if tenantId == "" {
 		return nil, gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "租户上下文不能为空")
@@ -596,6 +656,7 @@ func (s *sAttachment) SignUrl(ctx context.Context, id int64) (*model.AttachmentS
 	}); err != nil {
 		return nil, err
 	}
+	target.Disposition = disposition
 	return s.signAttachmentSignTarget(ctx, tenantId, target)
 }
 
@@ -812,7 +873,7 @@ func signAttachmentSignTargets(ctx context.Context, tenantId string, targets []a
 		var err error
 		switch driver {
 		case "local":
-			signedURL, err = buildLocalAttachmentDownloadURL(ctx, tenantId, target.ID, expiresAt)
+			signedURL, err = buildLocalAttachmentDownloadURL(ctx, tenantId, target.ID, expiresAt, target.Disposition)
 		case "s3", "minio":
 			resolution, exists := credentialByDriver[driver]
 			if !exists {
@@ -822,10 +883,10 @@ func signAttachmentSignTargets(ctx context.Context, tenantId string, targets []a
 			if resolution.Err != nil {
 				err = resolution.Err
 			} else {
-				signedURL, err = buildAttachmentPresignedURLFromLocator(target.Locator, resolution.Credentials, "", "", expires, now)
+				signedURL, err = buildAttachmentPresignedURLFromLocator(target.Locator, resolution.Credentials, "", "", attachmentResponseQuery(target), expires, now)
 			}
 		case "oss":
-			signedURL, err = buildAttachmentPresignedURLFromLocator(target.Locator, s3Credentials{}, ossAccessKey, ossSecretKey, expires, now)
+			signedURL, err = buildAttachmentPresignedURLFromLocator(target.Locator, s3Credentials{}, ossAccessKey, ossSecretKey, attachmentResponseQuery(target), expires, now)
 		default:
 			err = gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "未知的存储驱动")
 		}
@@ -1291,6 +1352,11 @@ func buildS3PresignedGetURL(endpoint, bucket, key, region, accessKey, secretKey 
 }
 
 func buildS3PresignedGetURLWithToken(endpoint, bucket, key, region, accessKey, secretKey, sessionToken string, expires int64, now time.Time) (string, error) {
+	return buildS3PresignedGetURLWithResponse(endpoint, bucket, key, region, accessKey, secretKey, sessionToken, nil, expires, now)
+}
+
+// buildS3PresignedGetURLWithResponse 生成预签名链接；response 中的 response-* 参数参与签名，用于指定下载文件名或预览类型。
+func buildS3PresignedGetURLWithResponse(endpoint, bucket, key, region, accessKey, secretKey, sessionToken string, response url.Values, expires int64, now time.Time) (string, error) {
 	endpoint = strings.TrimRight(strings.TrimSpace(endpoint), "/")
 	bucket = strings.TrimSpace(bucket)
 	region = strings.TrimSpace(region)
@@ -1319,7 +1385,11 @@ func buildS3PresignedGetURLWithToken(endpoint, bucket, key, region, accessKey, s
 	if sessionToken != "" {
 		query.Set("X-Amz-Security-Token", sessionToken)
 	}
-	parsed.RawQuery = query.Encode()
+	for name, values := range response {
+		query[name] = values
+	}
+	// SigV4 要求空格编码为 %20，不能用表单编码的 +。
+	parsed.RawQuery = strings.ReplaceAll(query.Encode(), "+", "%20")
 
 	canonicalHeaders := fmt.Sprintf("host:%s\n", parsed.Host)
 	canonicalRequest := strings.Join([]string{
@@ -1339,11 +1409,16 @@ func buildS3PresignedGetURLWithToken(endpoint, bucket, key, region, accessKey, s
 	}, "\n")
 	signature := hex.EncodeToString(hmacSha256(s3SigningKey(secretKey, date, region), stringToSign))
 	query.Set("X-Amz-Signature", signature)
-	parsed.RawQuery = query.Encode()
+	parsed.RawQuery = strings.ReplaceAll(query.Encode(), "+", "%20")
 	return parsed.String(), nil
 }
 
 func buildOssPresignedGetURL(endpoint, bucket, key, accessKey, secretKey string, expires int64, now time.Time) (string, error) {
+	return buildOssPresignedGetURLWithResponse(endpoint, bucket, key, accessKey, secretKey, nil, expires, now)
+}
+
+// buildOssPresignedGetURLWithResponse 生成 OSS 预签名链接；response-* 参数按 OSS 规则作为子资源参与签名。
+func buildOssPresignedGetURLWithResponse(endpoint, bucket, key, accessKey, secretKey string, response url.Values, expires int64, now time.Time) (string, error) {
 	endpoint = strings.TrimRight(strings.TrimSpace(endpoint), "/")
 	bucket = strings.TrimSpace(bucket)
 	accessKey = strings.TrimSpace(accessKey)
@@ -1354,6 +1429,18 @@ func buildOssPresignedGetURL(endpoint, bucket, key, accessKey, secretKey string,
 	}
 	expiresAt := now.UTC().Unix() + normalizeAttachmentSignExpires(expires)
 	resource := fmt.Sprintf("/%s/%s", bucket, key)
+	if len(response) > 0 {
+		names := make([]string, 0, len(response))
+		for name := range response {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		parts := make([]string, 0, len(names))
+		for _, name := range names {
+			parts = append(parts, name+"="+response.Get(name))
+		}
+		resource += "?" + strings.Join(parts, "&")
+	}
 	stringToSign := strings.Join([]string{http.MethodGet, "", "", fmt.Sprintf("%d", expiresAt), resource}, "\n")
 	mac := hmac.New(sha1.New, []byte(secretKey))
 	mac.Write([]byte(stringToSign))
@@ -1367,6 +1454,9 @@ func buildOssPresignedGetURL(endpoint, bucket, key, accessKey, secretKey string,
 	query.Set("OSSAccessKeyId", accessKey)
 	query.Set("Expires", fmt.Sprintf("%d", expiresAt))
 	query.Set("Signature", base64.StdEncoding.EncodeToString(mac.Sum(nil)))
+	for name, values := range response {
+		query[name] = values
+	}
 	parsed.RawQuery = query.Encode()
 	return parsed.String(), nil
 }

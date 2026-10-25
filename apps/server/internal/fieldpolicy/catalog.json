@@ -1,5 +1,7 @@
 {
   "exclusions": {
+    "GET /admin/attachment/references": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/attachment/usage": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/auth/codes": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/auth/field-access": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/auth/identity/providers": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -5947,6 +5949,20 @@
       "code": "system:attachment",
       "fields": [
         {
+          "allowedModes": [],
+          "code": "disposition",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "structure",
+          "group": "fixed",
+          "name": "Disposition",
+          "nameEn": "Disposition",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
           "allowedModes": ["hidden", "readonly"],
           "code": "driver",
           "column": "driver",
@@ -5992,20 +6008,6 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
-          "code": "fileCount",
-          "column": "",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "business",
-          "name": "File count",
-          "nameEn": "File count",
-          "output": true,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
           "code": "mimeType",
           "column": "mime_type",
           "columnPath": [],
@@ -6032,20 +6034,6 @@
           "output": true,
           "sensitive": false,
           "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "quotaMb",
-          "column": "",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "business",
-          "name": "Quota mb",
-          "nameEn": "Quota mb",
-          "output": true,
-          "sensitive": false,
           "writable": false
         },
         {
@@ -6080,14 +6068,14 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
-          "code": "totalSize",
+          "code": "thumbnailUrl",
           "column": "",
           "columnPath": [],
           "defaultMode": "readonly",
           "fixedReason": "",
           "group": "business",
-          "name": "Total size",
-          "nameEn": "Total size",
+          "name": "Thumbnail url",
+          "nameEn": "Thumbnail url",
           "output": true,
           "sensitive": false,
           "writable": false
@@ -6135,6 +6123,21 @@
           "output": true,
           "sensitive": false,
           "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "createdByName",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "audit",
+          "name": "创建人名称",
+          "nameEn": "Created by name",
+          "output": true,
+          "sensitive": false,
+          "sources": ["system:user.realName", "system:user.username"],
           "writable": false
         },
         {
@@ -29146,12 +29149,14 @@
       "outputs": {
         "items[].createdAt": "system:attachment.createdAt",
         "items[].createdBy": "system:attachment.createdBy",
+        "items[].createdByName": "system:attachment.createdByName",
         "items[].driver": "system:attachment.driver",
         "items[].ext": "system:attachment.ext",
         "items[].mimeType": "system:attachment.mimeType",
         "items[].name": "system:attachment.name",
         "items[].size": "system:attachment.size",
-        "items[].status": "system:attachment.status"
+        "items[].status": "system:attachment.status",
+        "items[].thumbnailUrl": "system:attachment.thumbnailUrl"
       },
       "queries": {
         "driver": "system:attachment.driver",
@@ -29168,20 +29173,10 @@
         "expiresAt": "system:attachment.expiresAt",
         "url": "system:attachment.url"
       },
-      "queries": {},
-      "recordKey": "id",
-      "resource": "system:attachment"
-    },
-    "GET /admin/attachment/usage": {
-      "inputs": {},
-      "operation": "AttachmentUsage",
-      "outputs": {
-        "fileCount": "system:attachment.fileCount",
-        "quotaMb": "system:attachment.quotaMb",
-        "totalSize": "system:attachment.totalSize"
+      "queries": {
+        "disposition": "system:attachment.disposition"
       },
-      "queries": {},
-      "recordKey": "",
+      "recordKey": "id",
       "resource": "system:attachment"
     },
     "GET /admin/cms/article/list": {

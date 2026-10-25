@@ -20,6 +20,18 @@ type AttachmentItem struct {
 	Status    int
 	CreatedBy int64
 	CreatedAt string
+	// CreatedByName 优先显示上传人姓名，没有姓名时显示用户名。
+	CreatedByName string
+	// ThumbnailUrl 是图片的短期预览链接，其他类型为空。
+	ThumbnailUrl string
+}
+
+// AttachmentReference 是引用附件的一类业务记录，RecordIds 最多列出前 20 条。
+type AttachmentReference struct {
+	Table     string
+	Column    string
+	Count     int
+	RecordIds []int64
 }
 
 type AttachmentListOutput struct {
@@ -36,8 +48,11 @@ type AttachmentSignURLOutput struct {
 	ExpiresAt int64
 }
 
+// AttachmentDownloadOutput 是本地附件的文件路径与响应头：预览安全类型时按原类型内联打开，其余下载并保留原文件名。
 type AttachmentDownloadOutput struct {
-	Path string
+	Path        string
+	Disposition string
+	ContentType string
 }
 
 // AttachmentUsageOutput 是当前租户的附件用量与套餐存储配额，QuotaMb 为 0 表示不限。
@@ -45,4 +60,7 @@ type AttachmentUsageOutput struct {
 	FileCount int64
 	TotalSize int64
 	QuotaMb   int64
+	// MaxSizeMb、AllowedExt 是当前生效的上传限制，供前端上传前预检；AllowedExt 为空表示不限后缀。
+	MaxSizeMb  int64
+	AllowedExt []string
 }

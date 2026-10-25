@@ -7,6 +7,7 @@ import {
   type AttachmentApi,
   deleteAttachmentApi,
   getAttachmentListApi,
+  getAttachmentReferencesApi,
   getAttachmentUsageApi,
   signAttachmentUrlApi,
   uploadAttachmentApi,
@@ -16,6 +17,8 @@ import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+
+import { uploadProblem } from './upload-check';
 
 defineOptions({ name: 'AttachmentManagement' });
 
@@ -33,15 +36,44 @@ const searchForm = reactive({
   driver: '',
 });
 
+const DRIVER_OPTIONS = ['local', 's3', 'oss'];
+// 引用来源表在界面上的名称。
+const REFERENCE_TABLES = [
+  'sys_export_task',
+  'tenant_member',
+  'public.tenant_contract',
+  'public.tenant_invoice',
+];
+const PREVIEW_TYPES = new Set([
+  'application/pdf',
+  'image/bmp',
+  'image/gif',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+]);
+
 const columns = computed(() => [
+  { key: 'preview', title: $t('system.texts.preview'), width: 80 },
   { dataIndex: 'name', title: $t('system.texts.fileName'), width: 280 },
   { dataIndex: 'ext', title: $t('system.texts.fileType'), width: 100 },
   { dataIndex: 'size', title: $t('system.texts.fileSize'), width: 120 },
   { dataIndex: 'driver', title: $t('system.texts.storageMethod'), width: 100 },
   { dataIndex: 'mimeType', title: $t('system.texts.mimeType'), width: 180 },
+  { dataIndex: 'createdByName', title: $t('system.texts.uploadedBy'), width: 140 },
   { dataIndex: 'createdAt', title: $t('system.texts.uploadedAt'), width: 180 },
-  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 150 },
+  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 260 },
 ]);
+
+function canPreview(record: AttachmentApi.Item) {
+  return PREVIEW_TYPES.has(record.mimeType.split(';')[0]!.trim());
+}
+
+function referenceTableName(table: string) {
+  return REFERENCE_TABLES.includes(table)
+    ? $t(`system.texts.attachmentReferenceTables.${table}`)
+    : table;
+}
 const {
   clearSelection: clearBatchSelection,
   handleBatchDelete,
@@ -62,7 +94,13 @@ function formatSize(size: number): string {
 }
 
 const MB = 1024 * 1024;
-const usage = ref<AttachmentApi.Usage>({ fileCount: 0, quotaMb: 0, totalSize: 0 });
+const usage = ref<AttachmentApi.Usage>({
+  allowedExt: [],
+  fileCount: 0,
+  maxSizeMb: 0,
+  quotaMb: 0,
+  totalSize: 0,
+});
 const usagePercent = computed(() =>
   usage.value.quotaMb > 0
     ? Math.min(100, Math.round((usage.value.totalSize / (usage.value.quotaMb * MB)) * 100))
@@ -128,23 +166,58 @@ function handleDelete(record: AttachmentApi.Item) {
   });
 }
 
-async function handleOpen(record: AttachmentApi.Item) {
-  const data = await signAttachmentUrlApi(record.id);
+async function openFile(record: AttachmentApi.Item, disposition: AttachmentApi.Disposition) {
+  const data = await signAttachmentUrlApi(record.id, disposition);
   globalThis.open(data.url, '_blank', 'noopener,noreferrer');
 }
 
+const referencesOpen = ref(false);
+const referencesLoading = ref(false);
+const referencesFile = ref('');
+const references = ref<AttachmentApi.Reference[]>([]);
+
+async function handleReferences(record: AttachmentApi.Item) {
+  referencesFile.value = record.name;
+  references.value = [];
+  referencesOpen.value = true;
+  referencesLoading.value = true;
+  try {
+    references.value = (await getAttachmentReferencesApi(record.id)).items;
+  } finally {
+    referencesLoading.value = false;
+  }
+}
+
+// 与服务端相同的大小和后缀限制，在上传前拦下不会通过的文件。
+function beforeUpload(file: File) {
+  const problem = uploadProblem(file, usage.value);
+  if (!problem) return true;
+  message.error(
+    problem === 'tooLarge'
+      ? $t('system.texts.fileTooLargeArg0Arg1', { arg0: file.name, arg1: usage.value.maxSizeMb })
+      : $t('system.texts.fileTypeNotAllowedArg0', { arg0: file.name }),
+  );
+  return false;
+}
+
+let pendingUploads = 0;
+
 async function handleUpload(options: any) {
   const { file, onError, onSuccess } = options;
+  pendingUploads++;
   uploading.value = true;
   try {
     await uploadAttachmentApi(file as File);
-    message.success($t('system.texts.uploadSuccessful'));
+    message.success($t('system.texts.uploadedArg0', { arg0: (file as File).name }));
     onSuccess?.({});
-    await loadData();
   } catch (error) {
     onError?.(error);
   } finally {
-    uploading.value = false;
+    pendingUploads--;
+    if (pendingUploads === 0) {
+      uploading.value = false;
+      await loadData();
+    }
   }
 }
 
@@ -185,10 +258,12 @@ useFieldAccess('system:attachment');
           />
         </a-form-item>
         <a-form-item :label="$t('system.texts.storageMethod')" data-field="driver" data-field-query>
-          <a-input
+          <a-select
             v-model:value="searchForm.driver"
             allow-clear
-            :placeholder="$t('system.texts.enterAStorageMethod')"
+            :options="DRIVER_OPTIONS.map((value) => ({ label: value.toUpperCase(), value }))"
+            :placeholder="$t('system.texts.selectAStorageMethod')"
+            style="width: 140px"
           />
         </a-form-item>
         <a-form-item>
@@ -208,7 +283,12 @@ useFieldAccess('system:attachment');
         @clear="clearBatchSelection"
         @delete="handleBatchDelete"
       />
-      <a-upload :custom-request="handleUpload" :show-upload-list="false">
+      <a-upload
+        :before-upload="beforeUpload"
+        :custom-request="handleUpload"
+        multiple
+        :show-upload-list="false"
+      >
         <a-button v-access:code="'system:attachment:upload'" :loading="uploading" type="primary">
           {{ $t('system.texts.uploadFile') }}
         </a-button>
@@ -247,17 +327,45 @@ useFieldAccess('system:attachment');
         @change="handleTableChange"
       >
         <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'preview'">
+            <a-image
+              v-if="record.thumbnailUrl"
+              :alt="record.name"
+              :src="record.thumbnailUrl"
+              :height="40"
+              :width="40"
+              class="attachment-thumbnail"
+            />
+            <span v-else class="attachment-ext">{{ (record.ext || '?').toUpperCase() }}</span>
+          </template>
           <template v-if="column.dataIndex === 'size'">
             {{ formatSize(record.size) }}
           </template>
           <template v-if="column.key === 'action'">
             <a-button
+              v-if="canPreview(record as AttachmentApi.Item)"
               v-access:code="'system:attachment:list'"
               size="small"
               type="link"
-              @click="handleOpen(record)"
+              @click="openFile(record as AttachmentApi.Item, 'inline')"
             >
-              {{ $t('system.texts.open') }}
+              {{ $t('system.texts.preview') }}
+            </a-button>
+            <a-button
+              v-access:code="'system:attachment:list'"
+              size="small"
+              type="link"
+              @click="openFile(record as AttachmentApi.Item, 'attachment')"
+            >
+              {{ $t('system.texts.download') }}
+            </a-button>
+            <a-button
+              v-access:code="'system:attachment:list'"
+              size="small"
+              type="link"
+              @click="handleReferences(record as AttachmentApi.Item)"
+            >
+              {{ $t('system.texts.references') }}
             </a-button>
             <a-button
               v-access:code="'system:attachment:delete'"
@@ -272,5 +380,60 @@ useFieldAccess('system:attachment');
         </template>
       </a-table>
     </div>
+    <a-modal
+      v-model:open="referencesOpen"
+      :footer="null"
+      :title="$t('system.texts.referencesOfArg0', { arg0: referencesFile })"
+    >
+      <a-spin :spinning="referencesLoading">
+        <a-empty
+          v-if="!referencesLoading && references.length === 0"
+          :description="$t('system.texts.fileNotReferenced')"
+        />
+        <ul v-else class="attachment-references">
+          <li v-for="item in references" :key="`${item.table}.${item.column}`">
+            <strong>{{ referenceTableName(item.table) }}</strong>
+            <span>{{ $t('system.texts.arg0Items', { arg0: item.count }) }}</span>
+            <span class="attachment-reference-ids">ID：{{ item.recordIds.join('、') }}</span>
+          </li>
+        </ul>
+      </a-spin>
+    </a-modal>
   </BusinessDataView>
 </template>
+
+<style scoped>
+.attachment-thumbnail {
+  object-fit: cover;
+  border-radius: 4px;
+}
+
+.attachment-ext {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  font-size: 11px;
+  color: var(--ant-color-text-secondary);
+  background: var(--ant-color-fill-tertiary);
+  border-radius: 4px;
+}
+
+.attachment-references {
+  display: grid;
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.attachment-references li {
+  display: grid;
+  gap: 4px;
+}
+
+.attachment-reference-ids {
+  font-size: 12px;
+  color: var(--ant-color-text-secondary);
+  word-break: break-all;
+}
+</style>

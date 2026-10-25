@@ -19,8 +19,8 @@ func (c *cAttachment) Download(ctx context.Context, req *v1.DownloadReq) (*v1.Do
 		return nil, err
 	}
 	response := ghttp.RequestFromCtx(ctx).Response
-	response.Header().Set("Content-Type", "application/octet-stream")
-	response.Header().Set("Content-Disposition", "attachment")
+	response.Header().Set("Content-Type", file.ContentType)
+	response.Header().Set("Content-Disposition", file.Disposition)
 	response.Header().Set("X-Content-Type-Options", "nosniff")
 	response.ServeFile(file.Path)
 	return nil, nil

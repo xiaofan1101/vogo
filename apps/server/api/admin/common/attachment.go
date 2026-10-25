@@ -31,12 +31,17 @@ type AttachmentUsageRes struct {
 	FileCount int64 `json:"fileCount"`
 	TotalSize int64 `json:"totalSize"`
 	QuotaMb   int64 `json:"quotaMb"`
+	// MaxSizeMb、AllowedExt 是当前生效的上传限制，AllowedExt 为空表示不限后缀。
+	MaxSizeMb  int64    `json:"maxSizeMb"`
+	AllowedExt []string `json:"allowedExt"`
 }
 
 // AttachmentSignUrlReq 附件临时访问地址请求
 type AttachmentSignUrlReq struct {
 	g.Meta `path:"/sign-url" method:"get" tags:"文件管理" summary:"获取附件临时访问地址" transaction:"service"`
 	Id     int64 `json:"id" v:"required#附件ID不能为空"`
+	// Disposition 为 inline 时预览图片和 PDF，其余类型及 attachment 下载并保留原文件名。
+	Disposition string `json:"disposition" d:"attachment" v:"in:inline,attachment#打开方式无效"`
 }
 
 // AttachmentSignUrlRes 附件临时访问地址响应
@@ -56,6 +61,28 @@ type AttachmentItem struct {
 	Status    int    `json:"status"`
 	CreatedBy int64  `json:"createdBy,string"`
 	CreatedAt string `json:"createdAt"`
+	// CreatedByName 是上传人；ThumbnailUrl 是图片的短期预览链接。
+	CreatedByName string `json:"createdByName"`
+	ThumbnailUrl  string `json:"thumbnailUrl"`
+}
+
+// AttachmentReferencesReq 查看附件被哪些业务记录引用
+type AttachmentReferencesReq struct {
+	g.Meta `path:"/references" method:"get" tags:"文件管理" summary:"查看附件引用"`
+	Id     int64 `json:"id" v:"required#附件ID不能为空"`
+}
+
+// AttachmentReference 一类引用附件的业务记录，recordIds 最多列出前 20 条
+type AttachmentReference struct {
+	Table     string   `json:"table"`
+	Column    string   `json:"column"`
+	Count     int      `json:"count"`
+	RecordIds []string `json:"recordIds"`
+}
+
+// AttachmentReferencesRes 附件引用
+type AttachmentReferencesRes struct {
+	Items []AttachmentReference `json:"items"`
 }
 
 // AttachmentDeleteReq 附件删除请求

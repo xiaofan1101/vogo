@@ -9,13 +9,28 @@ export namespace AttachmentApi {
     mimeType: string;
     driver: string;
     createdAt: string;
+    /** 上传人 */
+    createdByName: string;
+    /** 图片的短期预览链接，其他类型为空 */
+    thumbnailUrl: string;
   }
-  /** 当前租户附件用量；quotaMb 为 0 表示不限。 */
+  /** 当前租户附件用量与上传限制；quotaMb 为 0 表示不限，allowedExt 为空表示不限后缀。 */
   export interface Usage {
     fileCount: number;
     quotaMb: number;
     totalSize: number;
+    maxSizeMb: number;
+    allowedExt: string[];
   }
+  /** 引用附件的一类业务记录，recordIds 最多列出前 20 条。 */
+  export interface Reference {
+    table: string;
+    column: string;
+    count: number;
+    recordIds: string[];
+  }
+  /** inline 预览图片和 PDF；attachment 下载并保留原文件名。 */
+  export type Disposition = 'attachment' | 'inline';
   export interface ListParams {
     page?: number;
     pageSize?: number;
@@ -46,8 +61,18 @@ export async function deleteAttachmentApi(ids: string[]) {
 }
 
 /** 获取临时访问地址 */
-export async function signAttachmentUrlApi(id: string) {
+export async function signAttachmentUrlApi(
+  id: string,
+  disposition: AttachmentApi.Disposition = 'attachment',
+) {
   return requestClient.get<{ expiresAt: number; url: string }>('/admin/attachment/sign-url', {
+    params: { disposition, id },
+  });
+}
+
+/** 查看文件被哪些业务记录引用 */
+export async function getAttachmentReferencesApi(id: string) {
+  return requestClient.get<{ items: AttachmentApi.Reference[] }>('/admin/attachment/references', {
     params: { id },
   });
 }

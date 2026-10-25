@@ -2,6 +2,7 @@ package common
 
 import (
 	"context"
+	"strconv"
 
 	v1 "vogo/api/admin/common"
 	"vogo/internal/model"
@@ -12,15 +13,23 @@ var Attachment = cAttachment{}
 
 type cAttachment struct{}
 
-// List 获取附件列表
+// Usage 获取附件用量、存储配额与上传限制
 func (c *cAttachment) Usage(ctx context.Context, req *v1.AttachmentUsageReq) (res *v1.AttachmentUsageRes, err error) {
 	output, err := systemservice.Attachment().Usage(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return &v1.AttachmentUsageRes{FileCount: output.FileCount, TotalSize: output.TotalSize, QuotaMb: output.QuotaMb}, nil
+	allowedExt := output.AllowedExt
+	if allowedExt == nil {
+		allowedExt = []string{}
+	}
+	return &v1.AttachmentUsageRes{
+		FileCount: output.FileCount, TotalSize: output.TotalSize, QuotaMb: output.QuotaMb,
+		MaxSizeMb: output.MaxSizeMb, AllowedExt: allowedExt,
+	}, nil
 }
 
+// List 获取附件列表
 func (c *cAttachment) List(ctx context.Context, req *v1.AttachmentListReq) (res *v1.AttachmentListRes, err error) {
 	output, err := systemservice.Attachment().List(ctx, &model.AttachmentListInput{
 		Page:     req.Page,
@@ -44,6 +53,9 @@ func (c *cAttachment) List(ctx context.Context, req *v1.AttachmentListReq) (res 
 			Status:    item.Status,
 			CreatedBy: item.CreatedBy,
 			CreatedAt: item.CreatedAt,
+
+			CreatedByName: item.CreatedByName,
+			ThumbnailUrl:  item.ThumbnailUrl,
 		})
 	}
 	return &v1.AttachmentListRes{Items: items, Total: output.Total}, nil
@@ -51,11 +63,28 @@ func (c *cAttachment) List(ctx context.Context, req *v1.AttachmentListReq) (res 
 
 // SignUrl 获取附件临时访问地址
 func (c *cAttachment) SignUrl(ctx context.Context, req *v1.AttachmentSignUrlReq) (res *v1.AttachmentSignUrlRes, err error) {
-	output, err := systemservice.Attachment().SignUrl(ctx, req.Id)
+	output, err := systemservice.Attachment().SignUrl(ctx, req.Id, req.Disposition)
 	if err != nil {
 		return nil, err
 	}
 	return &v1.AttachmentSignUrlRes{Url: output.URL, ExpiresAt: output.ExpiresAt}, nil
+}
+
+// References 查看附件被哪些业务记录引用
+func (c *cAttachment) References(ctx context.Context, req *v1.AttachmentReferencesReq) (res *v1.AttachmentReferencesRes, err error) {
+	references, err := systemservice.Attachment().References(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]v1.AttachmentReference, 0, len(references))
+	for _, reference := range references {
+		ids := make([]string, 0, len(reference.RecordIds))
+		for _, id := range reference.RecordIds {
+			ids = append(ids, strconv.FormatInt(id, 10))
+		}
+		items = append(items, v1.AttachmentReference{Table: reference.Table, Column: reference.Column, Count: reference.Count, RecordIds: ids})
+	}
+	return &v1.AttachmentReferencesRes{Items: items}, nil
 }
 
 // Delete 删除附件

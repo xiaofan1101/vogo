@@ -65,7 +65,6 @@
     "storageMethod": "Storage method",
     "error": "Error",
     "errorMessage": "Error message",
-    "open": "Open",
     "keepOnlyOneSessionPerAccount": "Keep only one session per account",
     "export": "Export",
     "import": "Import",
@@ -161,7 +160,6 @@
     "enterTheMenuNameRouteName": "Enter the menu name (route name)",
     "enterAnOperationModule": "Enter an operation module",
     "enterAnOperator": "Enter an operator",
-    "enterAStorageMethod": "Enter a storage method",
     "enterALoginIp": "Enter a login IP",
     "enterAnInvocationTarget": "Enter an invocation target",
     "enterAGroupName": "Enter a group name",
@@ -247,7 +245,6 @@
     "taskRetryCompleted": "Retry queued",
     "delete": "Delete",
     "deleteSelectedArg0": "Delete selected ({arg0})",
-    "uploadSuccessful": "Upload successful",
     "uploadSizeLimitMb": "Upload size limit (MB)",
     "uploadConfiguration": "Upload configuration",
     "uploadedAt": "Uploaded at",
@@ -396,6 +393,22 @@
     "s3Bucket": "S3 bucket",
     "s3Region": "S3 region",
     "ossEndpoint": "OSS endpoint",
-    "ossBucket": "OSS bucket"
+    "ossBucket": "OSS bucket",
+    "preview": "Preview",
+    "download": "Download",
+    "references": "References",
+    "uploadedBy": "Uploaded by",
+    "selectAStorageMethod": "All storage",
+    "uploadedArg0": "Uploaded: {arg0}",
+    "fileTooLargeArg0Arg1": "{arg0} exceeds the {arg1} MB upload limit",
+    "fileTypeNotAllowedArg0": "{arg0} is a file type that cannot be uploaded",
+    "referencesOfArg0": "References: {arg0}",
+    "fileNotReferenced": "No record uses this file, so it can be deleted safely",
+    "attachmentReferenceTables": {
+      "sys_export_task": "Export tasks",
+      "tenant_member": "Member avatars",
+      "public.tenant_contract": "Tenant contracts",
+      "public.tenant_invoice": "Tenant invoices"
+    }
   }
 }

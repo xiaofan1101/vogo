@@ -48,6 +48,8 @@ type localAttachmentDownloadTokenPayload struct {
 	TenantID     string `json:"tenantId"`
 	AttachmentID int64  `json:"attachmentId"`
 	ExpiresAt    int64  `json:"exp"`
+	// Disposition 为空时按下载处理。
+	Disposition string `json:"d,omitempty"`
 }
 
 type AttachmentObjectLocator struct {
@@ -61,7 +63,7 @@ type AttachmentObjectLocator struct {
 	CredentialRef string `json:"credentialRef,omitempty"`
 }
 
-func encodeLocalAttachmentDownloadToken(key []byte, tenantID string, attachmentID, expiresAt int64) (string, error) {
+func encodeLocalAttachmentDownloadToken(key []byte, tenantID string, attachmentID, expiresAt int64, disposition string) (string, error) {
 	if len(key) == 0 || validateAttachmentTenantSegment(tenantID) != nil || attachmentID <= 0 || expiresAt <= 0 {
 		return "", gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "附件下载凭证参数无效")
 	}
@@ -70,6 +72,7 @@ func encodeLocalAttachmentDownloadToken(key []byte, tenantID string, attachmentI
 		TenantID:     tenantID,
 		AttachmentID: attachmentID,
 		ExpiresAt:    expiresAt,
+		Disposition:  disposition,
 	})
 	if err != nil {
 		return "", err
@@ -119,12 +122,12 @@ func attachmentDownloadDeniedError() error {
 	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "附件下载凭证无效或已过期")
 }
 
-func buildLocalAttachmentDownloadURL(ctx context.Context, tenantID string, attachmentID, expiresAt int64) (string, error) {
+func buildLocalAttachmentDownloadURL(ctx context.Context, tenantID string, attachmentID, expiresAt int64, disposition string) (string, error) {
 	key, err := utility.AttachmentDownloadSigningKey(ctx)
 	if err != nil {
 		return "", err
 	}
-	token, err := encodeLocalAttachmentDownloadToken(key, tenantID, attachmentID, expiresAt)
+	token, err := encodeLocalAttachmentDownloadToken(key, tenantID, attachmentID, expiresAt, disposition)
 	if err != nil {
 		return "", err
 	}
@@ -155,22 +158,34 @@ func (s *sAttachment) ResolveLocalDownload(ctx context.Context, token string) (*
 	if err != nil {
 		return nil, attachmentDownloadDeniedError()
 	}
-	return &model.AttachmentDownloadOutput{Path: path}, nil
+	disposition := payload.Disposition
+	if disposition == "" {
+		disposition = attachmentDispositionDownload
+	}
+	header, contentType := attachmentResponse(attachmentSignTarget{Name: target.Name, MimeType: target.MimeType, Disposition: disposition})
+	if contentType == "" {
+		contentType = "application/octet-stream"
+	}
+	return &model.AttachmentDownloadOutput{Path: path, Disposition: header, ContentType: contentType}, nil
 }
 
 type localAttachmentDownloadTarget struct {
 	Path      string
 	LocalRoot string
+	Name      string
+	MimeType  string
 }
 
 func (s *sAttachment) loadLocalAttachmentDownloadTargetTx(ctx context.Context, tx gdb.TX, tenantID string, attachmentID int64) (localAttachmentDownloadTarget, error) {
 	var attachment struct {
-		ID     int64  `json:"id"`
-		Driver string `json:"driver"`
-		Path   string `json:"path"`
+		ID       int64  `json:"id"`
+		Driver   string `json:"driver"`
+		Path     string `json:"path"`
+		Name     string `json:"name"`
+		MimeType string `json:"mime_type"`
 	}
 	if err := dao.SysAttachment.Ctx(ctx).TX(tx).
-		Fields("id, driver, path").
+		Fields("id, driver, path, name, mime_type").
 		Where(do.SysAttachment{Id: attachmentID, TenantId: tenantID}).
 		Scan(&attachment); err != nil && !dbmodel.IsNoRows(err) {
 		return localAttachmentDownloadTarget{}, err
@@ -193,7 +208,7 @@ func (s *sAttachment) loadLocalAttachmentDownloadTargetTx(ctx context.Context, t
 	if err != nil {
 		return localAttachmentDownloadTarget{}, attachmentDownloadDeniedError()
 	}
-	return localAttachmentDownloadTarget{Path: attachment.Path, LocalRoot: locator.LocalRoot}, nil
+	return localAttachmentDownloadTarget{Path: attachment.Path, LocalRoot: locator.LocalRoot, Name: attachment.Name, MimeType: attachment.MimeType}, nil
 }
 
 func localAttachmentRootFromLocator(rawLocator, attachmentPath string) (string, bool) {
@@ -328,25 +343,25 @@ func signAttachmentObjectLocator(ctx context.Context, tenantID string, locator A
 		if err != nil {
 			return "", err
 		}
-		return buildAttachmentPresignedURLFromLocator(locator, creds, "", "", expires, now)
+		return buildAttachmentPresignedURLFromLocator(locator, creds, "", "", nil, expires, now)
 	case "oss":
 		accessKey := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload.oss.accessKey", "").String())
 		secretKey := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload.oss.secretKey", "").String())
-		return buildAttachmentPresignedURLFromLocator(locator, s3Credentials{}, accessKey, secretKey, expires, now)
+		return buildAttachmentPresignedURLFromLocator(locator, s3Credentials{}, accessKey, secretKey, nil, expires, now)
 	default:
 		return "", gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "本地附件必须使用服务端短期下载凭证")
 	}
 }
 
-func buildAttachmentPresignedURLFromLocator(locator AttachmentObjectLocator, s3Creds s3Credentials, ossAccessKey, ossSecretKey string, expires int64, now time.Time) (string, error) {
+func buildAttachmentPresignedURLFromLocator(locator AttachmentObjectLocator, s3Creds s3Credentials, ossAccessKey, ossSecretKey string, response url.Values, expires int64, now time.Time) (string, error) {
 	if err := validateAttachmentObjectLocator(locator); err != nil {
 		return "", err
 	}
 	switch strings.ToLower(strings.TrimSpace(locator.Driver)) {
 	case "s3", "minio":
-		return buildS3PresignedGetURLWithToken(locator.Endpoint, locator.Bucket, locator.Path, locator.Region, s3Creds.AccessKey, s3Creds.SecretKey, s3Creds.SessionToken, expires, now)
+		return buildS3PresignedGetURLWithResponse(locator.Endpoint, locator.Bucket, locator.Path, locator.Region, s3Creds.AccessKey, s3Creds.SecretKey, s3Creds.SessionToken, response, expires, now)
 	case "oss":
-		return buildOssPresignedGetURL(locator.Endpoint, locator.Bucket, locator.Path, ossAccessKey, ossSecretKey, expires, now)
+		return buildOssPresignedGetURLWithResponse(locator.Endpoint, locator.Bucket, locator.Path, ossAccessKey, ossSecretKey, response, expires, now)
 	default:
 		return "", gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "本地附件必须使用服务端短期下载凭证")
 	}

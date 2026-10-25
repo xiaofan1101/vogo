@@ -34,7 +34,7 @@ import (
 func TestLocalAttachmentDownloadTokenRejectsTamperingExpiryAndCrossTenant(t *testing.T) {
 	key := []byte("attachment-download-test-key-32bytes")
 	now := time.Date(2026, 8, 30, 10, 0, 0, 0, time.UTC)
-	token, err := encodeLocalAttachmentDownloadToken(key, "tenant-a", 42, now.Add(5*time.Minute).Unix())
+	token, err := encodeLocalAttachmentDownloadToken(key, "tenant-a", 42, now.Add(5*time.Minute).Unix(), "")
 	if err != nil {
 		t.Fatalf("encode token: %v", err)
 	}
@@ -199,6 +199,7 @@ func TestAttachmentRemoteSignUsesUploadTimeLocatorAfterConfigurationChanges(t *t
 		s3Credentials{AccessKey: "AK", SecretKey: "SK"},
 		"",
 		"",
+		nil,
 		300,
 		now,
 	)

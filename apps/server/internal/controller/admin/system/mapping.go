@@ -118,7 +118,7 @@ func mapMenuItems(items []model.MenuItem) []v1.MenuItem {
 func mapMenuListItems(items []model.MenuListItem) []v1.MenuListItem {
 	result := make([]v1.MenuListItem, 0, len(items))
 	for _, item := range items {
-		result = append(result, v1.MenuListItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Pid: item.Pid, Name: item.Name, Title: item.Title, Path: item.Path, Component: item.Component, Icon: item.Icon, Type: item.Type, AuthCode: item.AuthCode, Redirect: item.Redirect, HideInMenu: item.HideInMenu, AffixTab: item.AffixTab, Status: item.Status, Sort: item.Sort, Remark: item.Remark, Children: mapMenuListItems(item.Children)})
+		result = append(result, v1.MenuListItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Pid: item.Pid, Name: item.Name, Title: item.Title, Path: item.Path, Component: item.Component, Icon: item.Icon, Type: item.Type, AuthCode: item.AuthCode, Redirect: item.Redirect, HideInMenu: item.HideInMenu, AffixTab: item.AffixTab, Status: item.Status, Sort: item.Sort, Remark: item.Remark, PlatformOnly: item.PlatformOnly, Children: mapMenuListItems(item.Children)})
 	}
 	return result
 }

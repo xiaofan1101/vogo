@@ -232,7 +232,7 @@ func (s *sExportTask) Detail(ctx context.Context, id int64) (*model.ExportTaskIt
 func (s *sExportTask) Cancel(ctx context.Context, id int64) error {
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		result, err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: id, TenantId: tenantID}).
+		result, err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: id, TenantId: tenantID, CreatedBy: bizctx.UserID(ctx)}).
 			WhereIn("status", []string{"queued", "running"}).Data(do.SysExportTask{Status: "cancelled", Progress: 0,
 			FinishedAt: gtime.Now(), UpdatedBy: bizctx.UserID(ctx)}).Update()
 		if err != nil {
@@ -240,7 +240,7 @@ func (s *sExportTask) Cancel(ctx context.Context, id int64) error {
 		}
 		affected, _ := result.RowsAffected()
 		if affected == 0 {
-			return exportTaskInputError("仅待处理或执行中的导出任务可以取消")
+			return exportTaskInputError("只能取消自己创建的待处理或执行中的导出任务")
 		}
 		return nil
 	})
@@ -249,7 +249,7 @@ func (s *sExportTask) Cancel(ctx context.Context, id int64) error {
 func (s *sExportTask) Retry(ctx context.Context, id int64) error {
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		result, err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: id, TenantId: tenantID, Status: "failed"}).
+		result, err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: id, TenantId: tenantID, CreatedBy: bizctx.UserID(ctx), Status: "failed"}).
 			Data(do.SysExportTask{Status: "queued", Progress: 0, RowCount: 0, FileName: "", AttachmentId: 0,
 				Error: "", ExpiresAt: nil, StartedAt: nil, FinishedAt: nil, UpdatedBy: bizctx.UserID(ctx)}).Update()
 		if err != nil {
@@ -257,7 +257,7 @@ func (s *sExportTask) Retry(ctx context.Context, id int64) error {
 		}
 		affected, _ := result.RowsAffected()
 		if affected == 0 {
-			return exportTaskInputError("仅失败的导出任务可以重试")
+			return exportTaskInputError("只能重试自己创建的失败导出任务")
 		}
 		return nil
 	})

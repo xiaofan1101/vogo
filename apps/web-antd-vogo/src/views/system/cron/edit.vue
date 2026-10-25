@@ -144,7 +144,7 @@ async function handleOk() {
       <a-form-item :label="$t('system.texts.status')" name="status">
         <a-select v-model:value="formState.status" :placeholder="$t('system.texts.selectAStatus')">
           <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
-          <a-select-option :value="0">{{ $t('system.texts.disabled') }}</a-select-option>
+          <a-select-option :value="2">{{ $t('system.texts.disabled') }}</a-select-option>
         </a-select>
       </a-form-item>
       <a-form-item :label="$t('system.texts.remarks')" name="remark">

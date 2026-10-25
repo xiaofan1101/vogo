@@ -11342,6 +11342,10 @@
           },
           "status": {
             "default": 1,
+            "enum": [
+              1,
+              2
+            ],
             "format": "int32",
             "type": "integer"
           }
@@ -13589,6 +13593,10 @@
           },
           "status": {
             "default": 1,
+            "enum": [
+              1,
+              2
+            ],
             "format": "int32",
             "type": "integer"
           },
@@ -14150,6 +14158,10 @@
           },
           "status": {
             "default": 1,
+            "enum": [
+              1,
+              2
+            ],
             "format": "int32",
             "type": "integer"
           }
@@ -14437,6 +14449,10 @@
           },
           "status": {
             "default": 1,
+            "enum": [
+              1,
+              2
+            ],
             "format": "int32",
             "type": "integer"
           },
@@ -14658,6 +14674,10 @@
           },
           "status": {
             "default": 1,
+            "enum": [
+              1,
+              2
+            ],
             "format": "int32",
             "type": "integer"
           },
@@ -16314,6 +16334,10 @@
           },
           "status": {
             "default": 1,
+            "enum": [
+              1,
+              2
+            ],
             "format": "int32",
             "type": "integer"
           },
@@ -16322,6 +16346,11 @@
           },
           "type": {
             "default": 1,
+            "enum": [
+              1,
+              2,
+              3
+            ],
             "format": "int32",
             "type": "integer"
           }
@@ -16411,6 +16440,9 @@
           },
           "pid": {
             "type": "string"
+          },
+          "platformOnly": {
+            "type": "boolean"
           },
           "redirect": {
             "type": "string"
@@ -18274,6 +18306,10 @@
           },
           "status": {
             "default": 1,
+            "enum": [
+              1,
+              2
+            ],
             "format": "int32",
             "type": "integer"
           }

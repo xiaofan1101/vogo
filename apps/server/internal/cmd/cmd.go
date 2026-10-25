@@ -255,6 +255,10 @@ var (
 
 						group.Group("/menu", func(group *ghttp.RouterGroup) {
 							group.Bind(admin.Menu.GetAllMenus)
+						})
+						// 菜单结构只由平台维护，租户菜单来自套餐同步
+						group.Group("/menu", func(group *ghttp.RouterGroup) {
+							group.Middleware(middleware.PlatformOnly)
 							group.Bind(admin.Menu.List)
 							group.Bind(admin.Menu.Edit)
 							group.Bind(admin.Menu.Delete)
@@ -326,6 +330,7 @@ var (
 						})
 						// 应用配置
 						group.Group("/app-config", func(group *ghttp.RouterGroup) {
+							group.Middleware(middleware.PlatformOnly)
 							group.Bind(admin.AppConfig.List)
 							group.Bind(admin.AppConfig.Edit)
 							group.Bind(admin.AppConfig.Delete)
@@ -405,6 +410,7 @@ var (
 						})
 						// 定时任务
 						group.Group("/cron", func(group *ghttp.RouterGroup) {
+							group.Middleware(middleware.PlatformOnly)
 							group.Bind(admin.Cron.List)
 							group.Bind(admin.Cron.Edit)
 							group.Bind(admin.Cron.Delete)
@@ -656,6 +662,7 @@ var (
 				})
 			})
 
+			systemconfig.Config().StartRuntimeRefresh(ctx)
 			monitorservice.MonitorTelemetry().Start(ctx)
 			systemservice.IdentitySource().Start(ctx)
 			notificationservice.NotificationCenter().Start(ctx)

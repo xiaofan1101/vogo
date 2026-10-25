@@ -43,22 +43,24 @@ type MenuListRes []MenuListItem
 // MenuListItem 菜单管理项
 type MenuListItem struct {
 	AuditInfo
-	Id         int64          `json:"id,string"`
-	Pid        int64          `json:"pid,string"`
-	Name       string         `json:"name"`
-	Title      string         `json:"title"`
-	Path       string         `json:"path"`
-	Component  string         `json:"component"`
-	Icon       string         `json:"icon"`
-	Type       int            `json:"type"`
-	AuthCode   string         `json:"authCode"`
-	Redirect   string         `json:"redirect"`
-	HideInMenu bool           `json:"hideInMenu"`
-	AffixTab   bool           `json:"affixTab"`
-	Status     int            `json:"status"`
-	Sort       int            `json:"sort"`
-	Remark     string         `json:"remark"`
-	Children   []MenuListItem `json:"children,omitempty"`
+	Id         int64  `json:"id,string"`
+	Pid        int64  `json:"pid,string"`
+	Name       string `json:"name"`
+	Title      string `json:"title"`
+	Path       string `json:"path"`
+	Component  string `json:"component"`
+	Icon       string `json:"icon"`
+	Type       int    `json:"type"`
+	AuthCode   string `json:"authCode"`
+	Redirect   string `json:"redirect"`
+	HideInMenu bool   `json:"hideInMenu"`
+	AffixTab   bool   `json:"affixTab"`
+	Status     int    `json:"status"`
+	Sort       int    `json:"sort"`
+	Remark     string `json:"remark"`
+	// PlatformOnly 为 true 的菜单只属于平台租户，套餐不能勾选。
+	PlatformOnly bool           `json:"platformOnly"`
+	Children     []MenuListItem `json:"children,omitempty"`
 }
 
 // MenuEditReq 菜单编辑请求（创建/更新）
@@ -71,12 +73,12 @@ type MenuEditReq struct {
 	Path       string `json:"path"`
 	Component  string `json:"component"`
 	Icon       string `json:"icon"`
-	Type       int    `json:"type" d:"1"` // 1=目录 2=菜单 3=按钮
+	Type       int    `json:"type" d:"1" v:"in:1,2,3#菜单类型无效"` // 1=目录 2=菜单 3=按钮
 	AuthCode   string `json:"authCode"`
 	Redirect   string `json:"redirect"`
 	HideInMenu bool   `json:"hideInMenu"`
 	AffixTab   bool   `json:"affixTab"`
-	Status     int    `json:"status" d:"1"`
+	Status     int    `json:"status" d:"1" v:"in:1,2#状态值无效"`
 	Sort       int    `json:"sort" d:"0"`
 	Remark     string `json:"remark"`
 }

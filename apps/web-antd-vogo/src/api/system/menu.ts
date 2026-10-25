@@ -19,6 +19,8 @@ export namespace MenuApi {
     status: number;
     sort: number;
     remark: string;
+    /** 只属于平台租户的菜单，不能放进租户套餐。 */
+    platformOnly: boolean;
     children?: Item[];
   }
   export interface EditParams {

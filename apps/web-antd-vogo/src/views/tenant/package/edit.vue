@@ -12,6 +12,8 @@ import {
 import { $t } from '#/locales';
 import { localizeBuiltInMenuTitle } from '#/utils/navigation';
 
+import { buildPackageMenuTree } from './menu-tree';
+
 defineOptions({ name: 'TenantPackageEdit' });
 
 const props = defineProps<{
@@ -44,15 +46,6 @@ const rules = computed(() => ({
   name: [{ message: $t('tenant.package.validateName'), required: true, trigger: 'blur' }],
 }));
 
-/** Build menu tree data. */
-function buildTreeData(list: MenuApi.Item[]): any[] {
-  return list.map((item) => ({
-    children: item.children?.length ? buildTreeData(item.children) : undefined,
-    key: Number(item.id),
-    title: localizeBuiltInMenuTitle(item),
-  }));
-}
-
 /** Get the selected leaf node IDs. */
 function getLeafKeys(list: MenuApi.Item[], checkedIds: number[]): number[] {
   const leafKeys: number[] = [];
@@ -70,7 +63,9 @@ function getLeafKeys(list: MenuApi.Item[], checkedIds: number[]): number[] {
 }
 
 const allMenuList = ref<MenuApi.Item[]>([]);
-const menuTreeData = computed(() => buildTreeData(allMenuList.value));
+const menuTreeData = computed(() =>
+  buildPackageMenuTree(allMenuList.value, localizeBuiltInMenuTitle),
+);
 
 /** Load the menu tree. */
 async function loadMenuTree() {

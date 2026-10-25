@@ -16,7 +16,14 @@ import (
 	"vogo/internal/utility/batchids"
 )
 
-var protectedPlatformAuthCodePrefixes = []string{"tenant:", "dev:", "platform:member-oauth-app:"}
+// protectedPlatformAuthCodePrefixes 只属于平台租户：菜单结构、平台级定时任务和全平台共享的应用配置不能下发给租户。
+var protectedPlatformAuthCodePrefixes = []string{
+	"tenant:", "dev:", "platform:member-oauth-app:",
+	"system:menu:", "system:cron:", "system:app-config:",
+}
+
+// protectedPlatformMenuPaths 是平台专属页面；页面行本身没有权限码，按路由识别。
+var protectedPlatformMenuPaths = []string{"/tenant", "/dev", "/system/menu", "/system/cron", "/system/app-config"}
 
 func isProtectedPlatformAuthCode(tenantId, authCode string) bool {
 	if tenantId == "default" || authCode == "" {
@@ -35,12 +42,16 @@ func hasProtectedPlatformAuthCodePrefix(authCode string) bool {
 }
 
 func IsProtectedPlatformMenuRow(authCode, path string) bool {
+	if hasProtectedPlatformAuthCodePrefix(authCode) {
+		return true
+	}
 	path = strings.TrimRight(path, "/")
-	return hasProtectedPlatformAuthCodePrefix(authCode) ||
-		path == "/tenant" ||
-		strings.HasPrefix(path, "/tenant/") ||
-		path == "/dev" ||
-		strings.HasPrefix(path, "/dev/")
+	for _, protected := range protectedPlatformMenuPaths {
+		if path == protected || strings.HasPrefix(path, protected+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 func NewProtectedPlatformPermissionError() error {

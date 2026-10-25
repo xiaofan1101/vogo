@@ -22,6 +22,7 @@ import (
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/security/safelog"
 	jobService "vogo/internal/service/jobcenter"
+	systemservice "vogo/internal/service/system"
 	"vogo/internal/service/system/exporttask"
 	"vogo/internal/tenancy"
 )
@@ -44,6 +45,33 @@ var queueNames = map[string]string{
 
 var queueURLPattern = regexp.MustCompile(`https?://[^\s]+`)
 
+// jobQueueAccessCodes 让任务中心的队列沿用任务中心自己的权限码，业务队列权限不能替代。
+var jobQueueAccessCodes = map[string]map[string]string{
+	QueueJobExecution: {"list": "job-center:execution:list", "retry": "job-center:execution:retry", "cancel": "job-center:execution:cancel"},
+	QueueJobAlert:     {"list": "job-center:alert:list", "retry": "job-center:alert:manage", "cancel": "job-center:alert:manage"},
+}
+
+// hasAccessCode 查询当前用户是否拥有权限码；测试可替换。
+var hasAccessCode = func(ctx context.Context, userId int64, codes []string) (bool, error) {
+	return systemservice.Menu().HasAnyAccessCode(ctx, userId, codes)
+}
+
+// ensureQueueAccess 校验任务中心队列的操作权限；其余队列只受业务队列权限控制。
+func ensureQueueAccess(ctx context.Context, queue, action string) error {
+	codes, ok := jobQueueAccessCodes[queue]
+	if !ok {
+		return nil
+	}
+	allowed, err := hasAccessCode(ctx, bizctx.UserID(ctx), []string{codes[action]})
+	if err != nil {
+		return err
+	}
+	if !allowed {
+		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "没有任务中心的对应权限")
+	}
+	return nil
+}
+
 type Service struct{}
 
 var service = &Service{}
@@ -56,9 +84,28 @@ func inputError(message string) error {
 	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
 }
 
-func (s *Service) Overview(ctx context.Context) (*model.QueueOverviewOutput, error) {
-	output := &model.QueueOverviewOutput{Items: make([]model.QueueOverviewItem, 0, len(queueNames))}
+// visibleQueues 返回当前用户能查看的队列；没有任务中心查看权限时隐藏对应队列。
+func (s *Service) visibleQueues(ctx context.Context) ([]string, error) {
+	queues := make([]string, 0, len(queueNames))
 	for _, queue := range []string{QueueJobExecution, QueueJobAlert, QueueAttachment, QueueExport, QueueMonitorDelivery} {
+		if err := ensureQueueAccess(ctx, queue, "list"); err != nil {
+			if gerror.Code(err).Code() == consts.CodeNoPermission {
+				continue
+			}
+			return nil, err
+		}
+		queues = append(queues, queue)
+	}
+	return queues, nil
+}
+
+func (s *Service) Overview(ctx context.Context) (*model.QueueOverviewOutput, error) {
+	queues, err := s.visibleQueues(ctx)
+	if err != nil {
+		return nil, err
+	}
+	output := &model.QueueOverviewOutput{Items: make([]model.QueueOverviewItem, 0, len(queues))}
+	for _, queue := range queues {
 		stats, err := s.queueStats(ctx, queue)
 		if err != nil {
 			return nil, err
@@ -93,8 +140,10 @@ func (s *Service) queueStats(ctx context.Context, queue string) (jobmodel.QueueS
 				COUNT(*) FILTER (WHERE status='running') AS processing,
 				COUNT(*) FILTER (WHERE status='failed') AS failed,
 				COALESCE(EXTRACT(EPOCH FROM (NOW()-MIN(created_at) FILTER (WHERE status='queued')))::bigint,0) AS oldest_pending_seconds,
-				COALESCE((SELECT error FROM sys_export_task f WHERE f.tenant_id=$1 AND f.status='failed' AND f.deleted_at IS NULL ORDER BY f.created_at DESC,f.id DESC LIMIT 1),'') AS latest_error
-			 FROM sys_export_task WHERE tenant_id=$1 AND deleted_at IS NULL`
+				COALESCE((SELECT error FROM sys_export_task f WHERE f.tenant_id=$1 AND f.created_by=$2 AND f.status='failed' AND f.deleted_at IS NULL ORDER BY f.created_at DESC,f.id DESC LIMIT 1),'') AS latest_error
+			 FROM sys_export_task WHERE tenant_id=$1 AND created_by=$2 AND deleted_at IS NULL`
+			// 导出文件含业务数据，与导出任务页一致只统计本人创建的任务。
+			return tx.Ctx(ctx).Raw(query, tenantID, bizctx.UserID(ctx)).Scan(&stats)
 		case QueueMonitorDelivery:
 			query = `SELECT COUNT(*) AS total,
 				COUNT(*) FILTER (WHERE status='queued') AS pending,
@@ -114,6 +163,9 @@ func (s *Service) queueStats(ctx context.Context, queue string) (jobmodel.QueueS
 func (s *Service) List(ctx context.Context, input *model.QueueListInput) (*model.QueueListOutput, error) {
 	if _, ok := queueNames[input.Queue]; !ok {
 		return nil, inputError("不支持的队列类型")
+	}
+	if err := ensureQueueAccess(ctx, input.Queue, "list"); err != nil {
+		return nil, err
 	}
 	switch input.Queue {
 	case QueueJobExecution:
@@ -175,7 +227,7 @@ func (s *Service) listCoreQueue(ctx context.Context, input *model.QueueListInput
 					row.RetryCount, row.Error, formatTime(row.CreatedAt), formatTime(row.ProcessedAt)))
 			}
 		case QueueExport:
-			query := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{TenantId: tenantID})
+			query := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{TenantId: tenantID, CreatedBy: bizctx.UserID(ctx)})
 			if input.Status != "" {
 				query = query.Where(do.SysExportTask{Status: input.Status})
 			}
@@ -241,6 +293,9 @@ func (s *Service) listCoreQueue(ctx context.Context, input *model.QueueListInput
 }
 
 func (s *Service) Retry(ctx context.Context, queue string, id int64) (*model.QueueActionOutput, error) {
+	if err := ensureQueueAccess(ctx, queue, "retry"); err != nil {
+		return nil, err
+	}
 	switch queue {
 	case QueueJobExecution:
 		result, err := jobService.JobCenter().ExecutionRetry(ctx, jobmodel.ExecutionActionInput{Id: id, Reason: "从业务队列运维页重试", OperatorId: bizctx.UserID(ctx)})
@@ -262,6 +317,9 @@ func (s *Service) Retry(ctx context.Context, queue string, id int64) (*model.Que
 }
 
 func (s *Service) Cancel(ctx context.Context, queue string, id int64) error {
+	if err := ensureQueueAccess(ctx, queue, "cancel"); err != nil {
+		return err
+	}
 	switch queue {
 	case QueueJobExecution:
 		return jobService.JobCenter().ExecutionCancel(ctx, jobmodel.ExecutionActionInput{Id: id, Reason: "从业务队列运维页取消", OperatorId: bizctx.UserID(ctx)})

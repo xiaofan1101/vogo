@@ -422,7 +422,9 @@ type MenuListItem struct {
 	Status     int
 	Sort       int
 	Remark     string
-	Children   []MenuListItem
+	// PlatformOnly 表示该菜单只属于平台租户，不能放进租户套餐。
+	PlatformOnly bool
+	Children     []MenuListItem
 }
 
 type MenuListOutput []MenuListItem

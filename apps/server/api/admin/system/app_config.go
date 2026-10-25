@@ -35,7 +35,7 @@ type AppConfigEditReq struct {
 	ConfigKey   string `json:"configKey" v:"required#配置键不能为空"`
 	ConfigValue string `json:"configValue"`
 	ValueType   string `json:"valueType" d:"string"`
-	Status      int    `json:"status" d:"1"`
+	Status      int    `json:"status" d:"1" v:"in:1,2#状态值无效"`
 	Sort        int    `json:"sort" d:"0"`
 	Remark      string `json:"remark"`
 }

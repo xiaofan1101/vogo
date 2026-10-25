@@ -38,7 +38,7 @@ type PostEditReq struct {
 	Id     int64  `json:"id"`
 	Name   string `json:"name" v:"required#岗位名称不能为空"`
 	Code   string `json:"code" v:"required#岗位编码不能为空"`
-	Status int    `json:"status" d:"1"`
+	Status int    `json:"status" d:"1" v:"in:1,2#状态值无效"`
 	Sort   int    `json:"sort" d:"0"`
 	Remark string `json:"remark"`
 }

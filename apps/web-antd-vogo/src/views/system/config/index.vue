@@ -2,12 +2,16 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { onBeforeRouteLeave } from 'vue-router';
 
+import { useUserStore } from '@vben/stores';
+
 import { message, Modal } from 'ant-design-vue';
 
 import { type ConfigApi, editConfigApi, getConfigListApi } from '#/api/system/config';
 import BusinessDataView from '#/components/business-data-view.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
+
+import { visibleConfigGroups } from './platform-keys';
 
 defineOptions({ name: 'ConfigManagement' });
 
@@ -28,7 +32,7 @@ interface ConfigGroupSchema {
   title: string;
 }
 
-const configGroups = computed<ConfigGroupSchema[]>(() => [
+const allConfigGroups = computed<ConfigGroupSchema[]>(() => [
   {
     groupName: 'basic',
     title: $t('system.texts.basicConfiguration'),
@@ -357,6 +361,12 @@ const configGroups = computed<ConfigGroupSchema[]>(() => [
     ],
   },
 ]);
+
+const userStore = useUserStore();
+const isPlatformTenant = computed(() => userStore.userInfo?.tenantId === 'default');
+const configGroups = computed(() =>
+  visibleConfigGroups(allConfigGroups.value, isPlatformTenant.value),
+);
 
 const loading = ref(false);
 const savingAll = ref(false);

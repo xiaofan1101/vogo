@@ -32,11 +32,21 @@ const columns = computed(() => [
 async function loadData() {
   loading.value = true;
   try {
-    const [overviewData, listData] = await Promise.all([
-      getQueueOverviewApi(),
-      getQueueListApi({ ...search, page: pagination.current, pageSize: pagination.pageSize }),
-    ]);
-    overview.value = overviewData.items;
+    overview.value = (await getQueueOverviewApi()).items;
+    // 没有任务中心权限时，任务中心的队列不会出现在概览里，改选第一个可见队列。
+    if (!overview.value.some((item) => item.queue === search.queue)) {
+      search.queue = overview.value[0]?.queue ?? '';
+    }
+    if (!search.queue) {
+      rows.value = [];
+      pagination.total = 0;
+      return;
+    }
+    const listData = await getQueueListApi({
+      ...search,
+      page: pagination.current,
+      pageSize: pagination.pageSize,
+    });
     rows.value = listData.items;
     pagination.total = listData.total;
   } finally {

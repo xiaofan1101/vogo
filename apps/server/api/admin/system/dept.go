@@ -35,7 +35,7 @@ type DeptEditReq struct {
 	Leader string `json:"leader"`
 	Phone  string `json:"phone"`
 	Email  string `json:"email"`
-	Status int    `json:"status" d:"1"`
+	Status int    `json:"status" d:"1" v:"in:1,2#状态值无效"`
 	Sort   int    `json:"sort" d:"0"`
 	Remark string `json:"remark"`
 }

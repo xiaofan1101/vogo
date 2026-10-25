@@ -38,7 +38,7 @@ type DictTypeEditReq struct {
 	Id     int64  `json:"id"`
 	Name   string `json:"name" v:"required#字典名称不能为空"`
 	Type   string `json:"type" v:"required#字典类型编码不能为空"`
-	Status int    `json:"status" d:"1"`
+	Status int    `json:"status" d:"1" v:"in:1,2#状态值无效"`
 	Sort   int    `json:"sort" d:"0"`
 	Remark string `json:"remark"`
 }

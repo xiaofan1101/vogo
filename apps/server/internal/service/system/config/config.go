@@ -10,6 +10,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/bizctx"
+	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/fieldpolicy"
@@ -121,6 +122,9 @@ func (s *sConfig) List(ctx context.Context, req *model.ConfigListInput) (*model.
 
 // Edit 创建或更新系统配置
 func (s *sConfig) Edit(ctx context.Context, req *model.ConfigEditInput) error {
+	if bizctx.TenantIDOrDefault(ctx) != consts.DefaultTenantId && IsPlatformConfigKey(req.Key) {
+		return newPlatformConfigError()
+	}
 	if err := ValidateRuntimeValue(req.Key, req.Value); err != nil {
 		return err
 	}
@@ -208,6 +212,9 @@ func (s *sConfig) runtimeValueForTenant(ctx context.Context, tenantId, key strin
 	if key == "" {
 		return "", false, nil
 	}
+	if IsPlatformConfigKey(key) {
+		return s.platformRuntimeValue(ctx, key)
+	}
 	tenantId = bizctx.NormalizeTenantID(tenantId)
 
 	var value string
@@ -226,6 +233,9 @@ func (s *sConfig) RuntimeValueForTenantTx(ctx context.Context, tx gdb.TX, tenant
 		return "", false, nil
 	}
 	tenantId = bizctx.NormalizeTenantID(tenantId)
+	if tenantId != consts.DefaultTenantId && IsPlatformConfigKey(key) {
+		return s.platformRuntimeValue(ctx, key)
+	}
 	var row struct {
 		Id    int64  `json:"id"`
 		Value string `json:"value"`
@@ -240,6 +250,22 @@ func (s *sConfig) RuntimeValueForTenantTx(ctx context.Context, tx gdb.TX, tenant
 		return "", false, err
 	}
 	return row.Value, row.Id > 0, nil
+}
+
+// platformRuntimeValue 在独立的平台事务中读取平台级配置，不改变调用方事务的租户上下文。
+func (s *sConfig) platformRuntimeValue(ctx context.Context, key string) (string, bool, error) {
+	scope, err := tenancy.Service().GetTenantScope(ctx, consts.DefaultTenantId)
+	if err != nil {
+		return "", false, err
+	}
+	var value string
+	var ok bool
+	err = tenancy.Service().WithResolvedTenantContext(ctx, scope, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
+		var err error
+		value, ok, err = s.RuntimeValueForTenantTx(ctx, tx, consts.DefaultTenantId, key)
+		return err
+	})
+	return value, ok, err
 }
 
 func (s *sConfig) RuntimeString(ctx context.Context, key, fallback string) string {
@@ -341,6 +367,27 @@ func (s *sConfig) RuntimeInt64ForTenant(ctx context.Context, tenantId, key strin
 		return parsed
 	}
 	return fallback
+}
+
+// runtimeRefreshInterval 决定平台修改时区、日志模块等进程级配置后，其他节点最迟多久生效。
+const runtimeRefreshInterval = time.Minute
+
+// StartRuntimeRefresh 在当前节点后台周期性重新应用进程级配置，ctx 结束时停止。
+func (s *sConfig) StartRuntimeRefresh(ctx context.Context) {
+	go func() {
+		ticker := time.NewTicker(runtimeRefreshInterval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if err := s.ApplyRuntime(ctx); err != nil {
+					g.Log().Warningf(ctx, "刷新系统运行配置失败 error=%s", safelog.DiagnosticError(err))
+				}
+			}
+		}
+	}()
 }
 
 func (s *sConfig) ApplyRuntime(ctx context.Context) error {

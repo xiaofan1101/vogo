@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	systemservice "vogo/internal/service/system"
 )
 
 func TestRepositorySeparatesRestrictedAppRoleFromDatabaseAdmin(t *testing.T) {
@@ -187,9 +189,9 @@ func TestVisualTableDDLIsExposedOnlyThroughThePlatformControlPlane(t *testing.T)
 	if !strings.Contains(frontendAPI, "/admin/platform/gen/create-table") {
 		t.Fatal("frontend visual table DDL must use the platform-only endpoint")
 	}
-	platformPermission := readRepositoryFile(t, "../service/system/platform_permission.go")
-	if !strings.Contains(platformPermission, `protectedPlatformAuthCodePrefixes = []string{"tenant:", "dev:", "platform:member-oauth-app:"}`) ||
-		!strings.Contains(platformPermission, `path == "/dev"`) {
+	if !systemservice.IsProtectedPlatformMenuRow("dev:gen:execute", "") ||
+		!systemservice.IsProtectedPlatformMenuRow("", "/dev") ||
+		!systemservice.IsProtectedPlatformMenuRow("", "/dev/gen") {
 		t.Fatal("tenant packages and menus must keep developer tools platform-only")
 	}
 }

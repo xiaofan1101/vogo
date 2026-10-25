@@ -244,6 +244,8 @@ func (s *sMenu) List(ctx context.Context) (model.MenuListOutput, error) {
 			Status:     row.Status,
 			Sort:       row.Sort,
 			Remark:     row.Remark,
+
+			PlatformOnly: IsProtectedPlatformMenuRow(row.AuthCode, row.Path),
 		})
 	}
 	if err := audituser.Fill(ctx, tenantId, items, func(item *model.MenuListItem) *model.AuditInfo {
@@ -255,12 +257,30 @@ func (s *sMenu) List(ctx context.Context) (model.MenuListOutput, error) {
 	return buildMenuListTree(items, 0), nil
 }
 
+// 菜单类型：目录、菜单页面、权限按钮；只有按钮的权限标识参与鉴权。
+const (
+	menuTypeDirectory = 1
+	menuTypeMenu      = 2
+	menuTypeButton    = 3
+)
+
+// validateMenuEditInput 校验接口层无法表达的组合规则。
+func validateMenuEditInput(req *model.MenuEditInput) error {
+	if req.Type == menuTypeButton && strings.TrimSpace(req.AuthCode) == "" {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "按钮必须填写权限标识")
+	}
+	return nil
+}
+
 // Edit 创建或更新菜单
 func (s *sMenu) Edit(ctx context.Context, req *model.MenuEditInput) error {
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
 
+	if err := validateMenuEditInput(req); err != nil {
+		return err
+	}
 	if isProtectedPlatformAuthCode(tenantId, req.AuthCode) {
 		return NewProtectedPlatformPermissionError()
 	}
@@ -513,7 +533,7 @@ func (s *sMenu) GetAccessCodes(ctx context.Context, userId int64) ([]string, err
 		Fields("DISTINCT m.auth_code").
 		Where("rm.tenant_id", tenantId).
 		Where("m.tenant_id", tenantId).
-		Where("m.type", 3).
+		Where("m.type", menuTypeButton).
 		Where("m.status", 1).
 		Where("m.auth_code <> ''").
 		WhereIn("rm.role_id", roleIds).
@@ -558,7 +578,7 @@ func (s *sMenu) HasAnyAccessCode(ctx context.Context, userId int64, requiredCode
 			Fields("DISTINCT m.auth_code").
 			Where("rm.tenant_id", tenantId).
 			Where("m.tenant_id", tenantId).
-			Where("m.type", 3).
+			Where("m.type", menuTypeButton).
 			Where("m.status", 1).
 			Where("m.auth_code <> ''").
 			WhereIn("rm.role_id", roleIds).

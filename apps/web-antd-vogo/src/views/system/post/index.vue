@@ -187,7 +187,7 @@ useFieldAccess('system:post');
             :placeholder="$t('system.texts.select')"
           >
             <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
-            <a-select-option :value="0">{{ $t('system.texts.disabled') }}</a-select-option>
+            <a-select-option :value="2">{{ $t('system.texts.disabled') }}</a-select-option>
           </a-select>
         </a-form-item>
         <a-form-item>

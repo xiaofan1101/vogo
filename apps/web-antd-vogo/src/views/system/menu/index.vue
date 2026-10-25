@@ -21,6 +21,7 @@ import { filterListTree } from '#/utils/list-filters';
 import { localizeBuiltInMenuTitle } from '#/utils/navigation';
 
 import MenuEdit from './edit.vue';
+import { MENU_TYPE, MENU_TYPES } from './menu-type';
 
 defineOptions({ name: 'MenuManagement' });
 
@@ -34,9 +35,9 @@ const editRecord = ref<MenuApi.Item | undefined>();
 
 /** Menu type labels. */
 const menuTypeMap = computed<Record<number, string>>(() => ({
-  0: $t('system.texts.directory'),
-  1: $t('system.texts.menu'),
-  2: $t('system.texts.button'),
+  [MENU_TYPE.directory]: $t('system.texts.directory'),
+  [MENU_TYPE.menu]: $t('system.texts.menu'),
+  [MENU_TYPE.button]: $t('system.texts.button'),
 }));
 
 const columns = computed(() => [
@@ -195,7 +196,7 @@ useFieldAccess('system:menu');
             v-model:value="listSearch.type"
             allow-clear
             style="width: 120px"
-            :options="[0, 1, 2].map((value) => ({ label: menuTypeMap[value], value }))"
+            :options="MENU_TYPES.map((value) => ({ label: menuTypeMap[value], value }))"
           />
 </a-form-item><a-form-item>
           <ListMoreFilters
@@ -247,7 +248,15 @@ useFieldAccess('system:menu');
             {{ localizeBuiltInMenuTitle(record) }}
           </template>
           <template v-else-if="column.dataIndex === 'type'">
-            <a-tag :color="record.type === 0 ? 'blue' : record.type === 1 ? 'green' : 'orange'">
+            <a-tag
+              :color="
+                record.type === MENU_TYPE.directory
+                  ? 'blue'
+                  : record.type === MENU_TYPE.menu
+                    ? 'green'
+                    : 'orange'
+              "
+            >
               {{ menuTypeMap[record.type as number] }}
             </a-tag>
           </template>

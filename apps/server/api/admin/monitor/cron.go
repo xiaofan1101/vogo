@@ -47,7 +47,7 @@ type CronEditReq struct {
 	CronExpression string `json:"cronExpression" v:"required#Cron表达式不能为空"`
 	MisfirePolicy  int    `json:"misfirePolicy" d:"1" v:"in:0,1"`
 	Concurrent     bool   `json:"concurrent"`
-	Status         int    `json:"status" d:"1"`
+	Status         int    `json:"status" d:"1" v:"in:1,2#状态值无效"`
 	Sort           int    `json:"sort" d:"0"`
 	Remark         string `json:"remark"`
 }

@@ -126,7 +126,9 @@ describe('navigation localization', () => {
     expect(menuList).toContain('localizeBuiltInMenuTitle(record)');
     expect(menuEdit).toContain('title: localizeBuiltInMenuTitle(item)');
     expect(roleEdit).toContain('localizeBuiltInMenuTitle(item)');
-    expect(packageEdit).toContain('title: localizeBuiltInMenuTitle(item)');
+    expect(packageEdit).toContain(
+      'buildPackageMenuTree(allMenuList.value, localizeBuiltInMenuTitle)',
+    );
     expect(menuEdit).toContain("const menuTree = computed<TreeSelectProps['treeData']>");
     expect(packageEdit).toContain('const menuTreeData = computed(');
   });

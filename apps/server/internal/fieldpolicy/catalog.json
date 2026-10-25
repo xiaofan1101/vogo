@@ -3765,6 +3765,20 @@
           "writable": true
         },
         {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "platformOnly",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Platform only",
+          "nameEn": "Platform only",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
           "allowedModes": ["hidden", "readonly", "editable"],
           "code": "redirect",
           "column": "redirect",
@@ -30723,6 +30737,7 @@
         "[].icon": "system:menu.icon",
         "[].name": "system:menu.name",
         "[].path": "system:menu.path",
+        "[].platformOnly": "system:menu.platformOnly",
         "[].redirect": "system:menu.redirect",
         "[].remark": "system:menu.remark",
         "[].sort": "system:menu.sort",

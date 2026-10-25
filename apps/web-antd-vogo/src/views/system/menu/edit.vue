@@ -7,6 +7,8 @@ import { editMenuApi, getMenuListApi, type MenuApi } from '#/api/system/menu';
 import { $t } from '#/locales';
 import { localizeBuiltInMenuTitle } from '#/utils/navigation';
 
+import { MENU_TYPE } from './menu-type';
+
 defineOptions({ name: 'MenuEdit' });
 
 const props = defineProps<{
@@ -36,7 +38,7 @@ const formState = ref<MenuApi.EditParams>({
   sort: 0,
   status: 1,
   title: '',
-  type: 0,
+  type: MENU_TYPE.directory,
 });
 
 const rules = computed(() => ({
@@ -46,9 +48,9 @@ const rules = computed(() => ({
 
 /** Menu type options. */
 const menuTypeOptions = computed(() => [
-  { label: $t('system.texts.directory'), value: 0 },
-  { label: $t('system.texts.menu'), value: 1 },
-  { label: $t('system.texts.button'), value: 2 },
+  { label: $t('system.texts.directory'), value: MENU_TYPE.directory },
+  { label: $t('system.texts.menu'), value: MENU_TYPE.menu },
+  { label: $t('system.texts.button'), value: MENU_TYPE.button },
 ]);
 
 /** Build tree data. */
@@ -109,7 +111,7 @@ watch(open, async (val) => {
           sort: 0,
           status: 1,
           title: '',
-          type: 0,
+          type: MENU_TYPE.directory,
         };
   }
 });
@@ -161,11 +163,15 @@ async function handleOk() {
           :placeholder="$t('system.texts.enterTheMenuTitleDisplayName')"
         />
       </a-form-item>
-      <a-form-item v-if="formState.type !== 2" :label="$t('system.texts.routePath')" name="path">
+      <a-form-item
+        v-if="formState.type !== MENU_TYPE.button"
+        :label="$t('system.texts.routePath')"
+        name="path"
+      >
         <a-input v-model:value="formState.path" :placeholder="$t('system.texts.enterARoutePath')" />
       </a-form-item>
       <a-form-item
-        v-if="formState.type === 1"
+        v-if="formState.type === MENU_TYPE.menu"
         :label="$t('system.texts.componentPath')"
         name="component"
       >
@@ -174,11 +180,15 @@ async function handleOk() {
           :placeholder="$t('system.texts.enterAComponentPath')"
         />
       </a-form-item>
-      <a-form-item v-if="formState.type !== 2" :label="$t('system.texts.icon')" name="icon">
+      <a-form-item
+        v-if="formState.type !== MENU_TYPE.button"
+        :label="$t('system.texts.icon')"
+        name="icon"
+      >
         <a-input v-model:value="formState.icon" :placeholder="$t('system.texts.enterAnIconName')" />
       </a-form-item>
       <a-form-item
-        v-if="formState.type === 2"
+        v-if="formState.type === MENU_TYPE.button"
         :label="$t('system.texts.permissionIdentifier')"
         name="authCode"
       >
@@ -187,21 +197,25 @@ async function handleOk() {
           :placeholder="$t('system.texts.enterAPermissionIdentifier')"
         />
       </a-form-item>
-      <a-form-item v-if="formState.type === 0" :label="$t('system.texts.redirect')" name="redirect">
+      <a-form-item
+        v-if="formState.type === MENU_TYPE.directory"
+        :label="$t('system.texts.redirect')"
+        name="redirect"
+      >
         <a-input
           v-model:value="formState.redirect"
           :placeholder="$t('system.texts.enterARedirectPath')"
         />
       </a-form-item>
       <a-form-item
-        v-if="formState.type !== 2"
+        v-if="formState.type !== MENU_TYPE.button"
         :label="$t('system.texts.hideMenu')"
         name="hideInMenu"
       >
         <a-switch v-model:checked="formState.hideInMenu" />
       </a-form-item>
       <a-form-item
-        v-if="formState.type === 1"
+        v-if="formState.type === MENU_TYPE.menu"
         :label="$t('system.texts.pinnedTab')"
         name="affixTab"
       >
@@ -218,7 +232,7 @@ async function handleOk() {
       <a-form-item :label="$t('system.texts.status')" name="status">
         <a-select v-model:value="formState.status" :placeholder="$t('system.texts.selectAStatus')">
           <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
-          <a-select-option :value="0">{{ $t('system.texts.disabled') }}</a-select-option>
+          <a-select-option :value="2">{{ $t('system.texts.disabled') }}</a-select-option>
         </a-select>
       </a-form-item>
       <a-form-item :label="$t('system.texts.remarks')" name="remark">

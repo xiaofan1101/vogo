@@ -194,7 +194,8 @@ func TestIdentityEmployeeMembershipAndOrganizationOwnershipPostgres(t *testing.T
 			return err
 		}
 		otherUser := utility.GenID()
-		if err = dbmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: otherUser, TenantId: tenant, Username: fmt.Sprintf("other_account_%d", otherUser), Password: "unusable-test-hash", Status: 1, DeptId: org["a"]}).Insert()); err != nil {
+		// 本地账号只能归属本地部门，绑定目录人员前先不分配部门。
+		if err = dbmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: otherUser, TenantId: tenant, Username: fmt.Sprintf("other_account_%d", otherUser), Password: "unusable-test-hash", Status: 1}).Insert()); err != nil {
 			return err
 		}
 		if err = CreateLocalEmployeeTx(ctx, tx, tenant, otherUser); err != nil {

@@ -576,8 +576,13 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 					return err
 				}
 			}
-			if req.DeptId > 0 && currentAccess.DeptId != req.DeptId {
-				if err := EnsureDeptScopeGrantAssignable(ctx, []int64{req.DeptId}); err != nil {
+			if currentAccess.DeptId != req.DeptId {
+				if req.DeptId > 0 {
+					if err := EnsureDeptScopeGrantAssignable(ctx, []int64{req.DeptId}); err != nil {
+						return err
+					}
+				}
+				if err := SyncLocalEmployeeDeptTx(ctx, tx, tenantId, req.Id, req.DeptId); err != nil {
 					return err
 				}
 			}

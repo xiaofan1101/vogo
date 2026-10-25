@@ -2158,7 +2158,7 @@ COMMENT ON COLUMN shared.admin_user.email IS '邮箱';
 COMMENT ON COLUMN shared.admin_user.phone IS '手机号';
 COMMENT ON COLUMN shared.admin_user.notification_preferences IS '站内消息推送偏好';
 COMMENT ON COLUMN shared.admin_user.gender IS '性别(0未知 1男 2女)';
-COMMENT ON COLUMN shared.admin_user.dept_id IS '账号权限部门，0 表示未指定；与员工组织归属独立';
+COMMENT ON COLUMN shared.admin_user.dept_id IS '账号所属部门，数据权限依据，0 表示未分配；本地账号与人员主部门一致';
 COMMENT ON COLUMN shared.admin_user.post_ids IS '岗位ID列表(逗号分隔)';
 COMMENT ON COLUMN shared.admin_user.valid_from IS '账号生效时间';
 COMMENT ON COLUMN shared.admin_user.valid_until IS '账号失效时间';
@@ -2863,7 +2863,7 @@ WHERE tenant_id = 'default' AND role_id = 1;
 -- seed: shared.admin_user
 INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, avatar, email, phone, notification_preferences, gender, dept_id, post_ids, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at, must_change_password)
 VALUES
-  (1, 'default', 'admin', '$2a$10$Tj1PGFFcD5uYjHV2K58BsOSYqXuE9pRUGr6su28VfQAlWVMvkuhHC', 'Admin', '', '', '', '{"systemMessage": true, "announcement": true}', 0, 0, '', 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL, FALSE);
+  (1, 'default', 'admin', '$2a$10$Tj1PGFFcD5uYjHV2K58BsOSYqXuE9pRUGr6su28VfQAlWVMvkuhHC', 'Admin', '', '', '', '{"systemMessage": true, "announcement": true}', 0, 1, '', 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL, FALSE);
 -- seed: shared.admin_user_role
 INSERT INTO shared.admin_user_role (id, tenant_id, user_id, role_id, created_at)
 VALUES
@@ -4123,8 +4123,8 @@ INSERT INTO shared.admin_role_menu(id,tenant_id,role_id,menu_id,created_at)
 SELECT 2044000+r.id*10+m.id,'default',r.id,m.id,NOW()
 FROM shared.admin_role r CROSS JOIN shared.admin_menu m
 WHERE r.tenant_id='default' AND r.id IN (1,2) AND m.tenant_id='default' AND m.id IN (2044,2045);
--- 唯一默认账号为 admin；组织归属保持未分配，和账号权限部门独立。
+-- 唯一默认账号为 admin，归属总部；本地账号的所属部门即人员主部门。
 INSERT INTO shared.admin_employee(id,tenant_id,user_id,primary_dept_id,primary_mode)
-VALUES (1,'default',1,0,'pending');
+VALUES (1,'default',1,1,'manual');
 
 COMMIT;

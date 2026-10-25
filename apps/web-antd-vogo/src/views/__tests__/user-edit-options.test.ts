@@ -101,4 +101,34 @@ describe('user edit options', () => {
     expect(postField.textContent).toContain('开发');
     expect(postField.textContent).toContain('测试');
   });
+
+  it('lets a local account belong only to an enabled local department', async () => {
+    api.codes = ['system:dept:list'];
+    api.dept.mockResolvedValue([
+      {
+        children: [
+          { id: '2', identitySourceId: '9', name: '同步部门', status: 1 },
+          { id: '3', identitySourceId: '0', name: '停用部门', status: 2 },
+        ],
+        id: '1',
+        identitySourceId: '0',
+        name: '总部',
+        status: 1,
+      },
+    ]);
+    await mountEdit();
+    const disabledIn = async (selector: string) => {
+      document
+        .querySelector<HTMLElement>(`${selector} .ant-select-selector`)!
+        .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      await flush();
+      const dropdowns = document.querySelectorAll('.ant-select-dropdown');
+      const nodes = dropdowns[dropdowns.length - 1]!.querySelectorAll('.ant-select-tree-treenode');
+      return [...nodes]
+        .filter((node) => node.classList.contains('ant-select-tree-treenode-disabled'))
+        .map((node) => node.textContent?.trim());
+    };
+    expect(await disabledIn('[data-test="user-dept"]')).toEqual(['同步部门', '停用部门']);
+    expect(await disabledIn('[data-test="user-dept-scope"]')).toEqual([]);
+  });
 });

@@ -3,7 +3,11 @@ package system
 import (
 	"context"
 	"fmt"
+	"github.com/gogf/gf/v2/frame/g"
+	"os"
+	"strings"
 	"testing"
+	"vogo/internal/testutil/pgtest"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -19,8 +23,10 @@ import (
 	"vogo/utility"
 )
 
-func TestEmployeeLocalAccountIsVisibleWithoutGrantingDepartmentAccessPostgres(t *testing.T) {
+// 本地账号只有一个部门：用户管理里的部门就是部门管理里的主部门，两边修改互相同步。
+func TestLocalAccountDepartmentIsItsPrimaryDepartmentPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		tenant := bizctx.TenantID(ctx)
 		name := fmt.Sprintf("local_person_%d", utility.GenID())
 		if err := User().Edit(ctx, &model.UserEditInput{Username: name, Password: "LocalPerson-9274!", RealName: "本地人员", Status: 1, DeptId: 2, RoleIds: []int64{f.Role}}); err != nil {
 			return err
@@ -29,44 +35,88 @@ func TestEmployeeLocalAccountIsVisibleWithoutGrantingDepartmentAccessPostgres(t 
 		if err != nil || total != 1 || len(items) != 1 || !canManage {
 			return fmt.Errorf("new local account missing from department members: total=%d error=%v", total, err)
 		}
-		if items[0].PrimaryDeptId != 0 || items[0].PrimaryIdentityId != 0 {
-			return fmt.Errorf("local account must start without an organization department or external identity")
+		if items[0].PrimaryDeptId != 2 || items[0].PrimaryMode != "manual" || items[0].PrimaryIdentityId != 0 || !items[0].Local {
+			return fmt.Errorf("a new local account must belong to the department chosen in user management, got %+v", items[0])
 		}
 		_, unassigned, _, err := Employee().List(ctx, model.EmployeeQuery{Keyword: name, Unassigned: true})
-		if err != nil || unassigned != 1 || !items[0].Local || items[0].UserId <= 0 {
-			return fmt.Errorf("unassigned local person or account link missing: %v", err)
+		if err != nil || unassigned != 0 {
+			return fmt.Errorf("a local account with a department must not be unassigned: %v", err)
 		}
-		version, err := ensureSessionVersionTx(ctx, tx, bizctx.TenantID(ctx), sessionPrincipalAdmin, items[0].UserId)
+		userID := items[0].UserId
+
+		// 部门管理里调整主部门，账号的部门（数据权限依据）随之改变，旧会话失效。
+		version, err := ensureSessionVersionTx(ctx, tx, tenant, sessionPrincipalAdmin, userID)
 		if err != nil {
 			return err
 		}
 		if err = Employee().SetPrimary(ctx, items[0].Id, items[0].Version, 1); err != nil {
 			return err
 		}
-		dept, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: bizctx.TenantID(ctx), Username: name}).Fields("dept_id").Value()
-		if err != nil || dept.Int64() != 2 {
-			return fmt.Errorf("organization assignment changed account authorization: %v", err)
+		dept, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: userID}).Fields("dept_id").Value()
+		if err != nil || dept.Int64() != 1 {
+			return fmt.Errorf("setting the primary department must move the account too, got %v %v", dept, err)
 		}
-		members, count, _, err := Employee().List(ctx, model.EmployeeQuery{DeptId: 1, Keyword: name})
-		if err != nil || count != 1 || members[0].PrimaryDeptId != 1 {
-			return fmt.Errorf("local membership was not saved: %v", err)
-		}
-		after, err := ensureSessionVersionTx(ctx, tx, bizctx.TenantID(ctx), sessionPrincipalAdmin, items[0].UserId)
-		if err != nil || after != version {
-			return fmt.Errorf("organization assignment invalidated account session: %v", err)
-		}
-		_, unassigned, _, err = Employee().List(ctx, model.EmployeeQuery{Keyword: name, Unassigned: true})
-		if err != nil || unassigned != 0 {
-			return fmt.Errorf("assigned local person remained unassigned: %v", err)
+		after, err := ensureSessionVersionTx(ctx, tx, tenant, sessionPrincipalAdmin, userID)
+		if err != nil || after == version {
+			return fmt.Errorf("moving the account must invalidate its sessions: %v", err)
 		}
 		if err = Employee().SetPrimary(ctx, items[0].Id, items[0].Version, 0); err == nil {
 			return fmt.Errorf("stale assignment accepted")
+		}
+
+		// 用户管理里改部门或清空部门，部门管理同步。
+		for _, deptID := range []int64{3, 0} {
+			if err := User().Edit(ctx, &model.UserEditInput{Id: userID, Username: name, RealName: "本地人员", Status: 1, DeptId: deptID}); err != nil {
+				return err
+			}
+			members, _, _, err := Employee().List(ctx, model.EmployeeQuery{Keyword: name})
+			if err != nil {
+				return err
+			}
+			wantMode := map[bool]string{true: "manual", false: "pending"}[deptID > 0]
+			if members[0].PrimaryDeptId != deptID || members[0].PrimaryMode != wantMode {
+				return fmt.Errorf("changing the account department to %d must move the person too, got %+v", deptID, members[0])
+			}
+		}
+		_, unassigned, _, err = Employee().List(ctx, model.EmployeeQuery{Keyword: name, Unassigned: true})
+		if err != nil || unassigned != 1 {
+			return fmt.Errorf("an account without a department must be unassigned: %v", err)
+		}
+		if err := User().Edit(ctx, &model.UserEditInput{Id: userID, Username: name, RealName: "本地人员", Status: 1, DeptId: 1}); err != nil {
+			return err
+		}
+		// 本地账号与部门管理同一规则：只能选启用的本地部门。
+		disabled := utility.GenID()
+		if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{Id: disabled, TenantId: tenant, Pid: 1, Level: 2, TreePath: "0/1/", Name: fmt.Sprintf("停用部门%d", disabled), Status: 2}).Insert(); err != nil {
+			return err
+		}
+		err = User().Edit(ctx, &model.UserEditInput{Id: userID, Username: name, RealName: "本地人员", Status: 1, DeptId: disabled})
+		if err == nil || !strings.Contains(err.Error(), "本地部门") {
+			return fmt.Errorf("a local account must not move into a disabled department, got %v", err)
 		}
 		if err = Dept().Delete(ctx, []int64{1}); err == nil {
 			return fmt.Errorf("department with local personnel was deleted")
 		}
 		return nil
 	})
+}
+
+// 初始化的平台管理员属于「总部」，部门管理里不显示为未分配。
+func TestSeedAdminBelongsToHeadOfficePostgres(t *testing.T) {
+	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
+		t.Skip("requires PostgreSQL integration database")
+	}
+	row, err := g.DB().GetOne(context.Background(), `SELECT u.dept_id, e.primary_dept_id, e.primary_mode, d.name
+		FROM shared.admin_user u
+		JOIN shared.admin_employee e ON e.tenant_id=u.tenant_id AND e.user_id=u.id
+		JOIN shared.admin_dept d ON d.tenant_id=u.tenant_id AND d.id=u.dept_id
+		WHERE u.tenant_id='default' AND u.username='admin'`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if row.IsEmpty() || row["name"].String() != "总部" || row["primary_dept_id"].Int64() != row["dept_id"].Int64() || row["primary_mode"].String() != "manual" {
+		t.Fatalf("seed admin must belong to 总部 in both user and department management, got %v", row)
+	}
 }
 
 func TestEmployeeDirectoryBindingRequiresPersonnelAuthorityPostgres(t *testing.T) {
@@ -155,6 +205,53 @@ func TestEmployeeRejectsForeignPeopleAndDepartmentsPostgres(t *testing.T) {
 		}
 		if err = Employee().SetPrimary(ctx, person.Id, person.Version, deptID); err == nil {
 			return fmt.Errorf("assigned local person to another tenant's department")
+		}
+		return nil
+	})
+}
+
+// 部门管理改本地人员的部门会改账号部门，授权与用户编辑一致：受字段权限约束，不能改平台超级管理员。
+func TestSettingLocalPrimaryDeptFollowsAccountEditAuthorizationPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		tenant := bizctx.TenantID(ctx)
+		name := fmt.Sprintf("guarded_person_%d", utility.GenID())
+		if err := User().Edit(ctx, &model.UserEditInput{Username: name, Password: "LocalPerson-9274!", RealName: "本地人员", Status: 1, DeptId: 2, RoleIds: []int64{f.Role}}); err != nil {
+			return err
+		}
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:dept:members", "system:dept:member-edit"}); err != nil {
+			return err
+		}
+		person, _, _, err := Employee().List(ctx, model.EmployeeQuery{Keyword: name})
+		if err != nil || len(person) != 1 {
+			return fmt.Errorf("local person missing: %v", err)
+		}
+		admin, _, _, err := Employee().List(ctx, model.EmployeeQuery{Keyword: "admin"})
+		if err != nil {
+			return err
+		}
+		var seedAdmin *model.EmployeeItem
+		for n := range admin {
+			if admin[n].Username == "admin" {
+				seedAdmin = &admin[n]
+			}
+		}
+		if seedAdmin == nil {
+			return fmt.Errorf("seed admin missing from department members")
+		}
+		if err := Employee().SetPrimary(ctx, seedAdmin.Id, seedAdmin.Version, 3); err == nil {
+			return fmt.Errorf("a manager who is not a platform super administrator moved the super administrator")
+		}
+
+		role, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Where(do.AdminUserRole{TenantId: tenant, UserId: f.Actor}).Fields("role_id").Value()
+		if err != nil {
+			return err
+		}
+		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: tenant, Id: role.Int64()}).Data(do.AdminRole{FieldPermissions: gjson.New([]string{"system:user.deptId:readonly"})}).Update(); err != nil {
+			return err
+		}
+		err = Employee().SetPrimary(ctx, person[0].Id, person[0].Version, 3)
+		if err == nil || !strings.Contains(err.Error(), "deptId") {
+			return fmt.Errorf("a manager who cannot edit the account department must not change it here, got %v", err)
 		}
 		return nil
 	})

@@ -13,17 +13,84 @@ import (
 	"vogo/utility"
 )
 
-// Each account creation writes its local personnel record in the same transaction.
-// Organization assignment starts empty and never copies the account's permission department.
+// CreateLocalEmployeeTx 在创建账号的同一事务里写入本地人员记录。
+// 本地账号只有一个部门：账号的部门就是人员的主部门，未选部门时为未分配。
 func CreateLocalEmployeeTx(ctx context.Context, tx gdb.TX, tenant string, userID int64) error {
-	account, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: userID}).Fields("id").LockUpdate().One()
+	account, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: userID}).Fields("id,dept_id").LockUpdate().One()
 	if err != nil {
 		return err
 	}
 	if account.IsEmpty() {
 		return identityError("人员关联的账号不存在")
 	}
-	return dbmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Data(do.AdminEmployee{Id: utility.GenID(), TenantId: tenant, UserId: userID, PrimaryDeptId: 0, PrimaryMode: "pending", CreatedBy: bizctx.UserID(ctx)}).Insert())
+	deptID := account["dept_id"].Int64()
+	if err := ensureLocalEmployeeDeptTx(ctx, tx, tenant, deptID); err != nil {
+		return err
+	}
+	return dbmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Data(do.AdminEmployee{Id: utility.GenID(), TenantId: tenant, UserId: userID, PrimaryDeptId: deptID, PrimaryMode: localEmployeePrimaryMode(deptID), CreatedBy: bizctx.UserID(ctx)}).Insert())
+}
+
+// SyncLocalEmployeeDeptTx 本地账号换部门时人员主部门随之调整；目录人员的主部门来自任职关系，不受影响。
+func SyncLocalEmployeeDeptTx(ctx context.Context, tx gdb.TX, tenant string, userID, deptID int64) error {
+	local, err := dao.AdminEmployee.Ctx(ctx).TX(tx).
+		Where(do.AdminEmployee{TenantId: tenant, UserId: userID, MergedIntoId: 0}).WhereNull("primary_identity_id").
+		Fields("id").LockUpdate().Value()
+	if err != nil {
+		return err
+	}
+	if local.Int64() == 0 {
+		return nil
+	}
+	if err := ensureLocalEmployeeDeptTx(ctx, tx, tenant, deptID); err != nil {
+		return err
+	}
+	return dbmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: local.Int64()}).
+		Data(do.AdminEmployee{PrimaryDeptId: deptID, PrimaryMode: localEmployeePrimaryMode(deptID), Version: gdb.Raw("version+1"), UpdatedBy: bizctx.UserID(ctx)}).
+		Update())
+}
+
+// ensureLocalEmployeeDeptTx 本地人员只能归属启用的本地部门；0 表示未分配。
+func ensureLocalEmployeeDeptTx(ctx context.Context, tx gdb.TX, tenant string, deptID int64) error {
+	if deptID == 0 {
+		return nil
+	}
+	var dept entity.AdminDept
+	if err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: tenant, Id: deptID}).Fields("id,status,identity_source_id").LockUpdate().Scan(&dept); err != nil && !dbmodel.IsNoRows(err) {
+		return err
+	}
+	if dept.Id == 0 || dept.Status != 1 || dept.IdentitySourceId != 0 {
+		return identityError("本地人员请选择有效的本地部门")
+	}
+	return nil
+}
+
+// ensureAccountDeptChangeAllowedTx 在部门管理里修改本地账号的部门，与用户编辑同样授权：
+// 字段权限允许修改账号部门；账号是平台超级管理员时，操作人也必须是平台超级管理员。
+// 数据范围已由人员管理要求的全部部门范围覆盖。
+func ensureAccountDeptChangeAllowedTx(ctx context.Context, tx gdb.TX, tenant string, userID int64) error {
+	permissions, err := Role().CurrentFieldPermissions(ctx)
+	if err != nil {
+		return err
+	}
+	if err := EnsureFieldWritable(permissions, "system:user", "deptId", true); err != nil {
+		return err
+	}
+	superRoleId, err := lockPlatformSuperAdminRole(ctx, tenant)
+	if err != nil {
+		return err
+	}
+	protected, err := userHasPlatformSuperAdminRoleTx(ctx, tx, tenant, userID, superRoleId)
+	if err != nil {
+		return err
+	}
+	return validatePlatformSuperAdminMutationActorTx(ctx, tx, tenant, bizctx.UserID(ctx), superRoleId, protected)
+}
+
+func localEmployeePrimaryMode(deptID int64) string {
+	if deptID > 0 {
+		return "manual"
+	}
+	return "pending"
 }
 
 // An explicit account binding is the only path that combines local personnel with

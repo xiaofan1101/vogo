@@ -194,9 +194,9 @@
     "localSource": "本地维护",
     "unassigned": "未分配部门",
     "setDepartment": "设置部门",
-    "localDepartmentHelp": "设置人员所属的本地部门，不改变账号的数据权限。",
-    "permissionDepartment": "权限部门",
-    "permissionDepartmentHelp": "用于账号数据权限，修改后使现有会话失效；人员归属在部门管理中设置。"
+    "localDepartmentHelp": "设置人员所属的本地部门，同时就是账号的所属部门；会改变账号的数据权限，账号需重新登录。",
+    "accountDepartment": "所属部门",
+    "accountDepartmentHelp": "也是部门管理中的主部门，并决定账号的数据权限，修改后现有会话失效；本地账号只能选择启用的本地部门。"
   },
   "email": "邮箱",
   "phone": "手机号",

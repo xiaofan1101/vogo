@@ -33,7 +33,7 @@ type AdminUserColumns struct {
 	Phone                   string // 手机号
 	NotificationPreferences string // 站内消息推送偏好
 	Gender                  string // 性别(0未知 1男 2女)
-	DeptId                  string // 账号权限部门，0 表示未指定；与员工组织归属独立
+	DeptId                  string // 账号所属部门，数据权限依据，0 表示未分配；本地账号与人员主部门一致
 	PostIds                 string // 岗位ID列表(逗号分隔)
 	ValidFrom               string // 账号生效时间
 	ValidUntil              string // 账号失效时间

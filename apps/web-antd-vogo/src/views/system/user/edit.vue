@@ -30,7 +30,7 @@ const open = defineModel<boolean>('open', { default: false });
 const futureDateRangePresets = computed(() => createFutureDateRangePresets());
 const userStore = useUserStore();
 const confirmLoading = ref(false);
-const deptTree = ref<TreeSelectProps['treeData']>([]);
+const deptList = ref<DeptApi.Item[]>([]);
 const roleList = ref<RoleApi.Item[]>([]);
 const postList = ref<PostApi.Item[]>([]);
 const formRef = ref();
@@ -79,14 +79,23 @@ const rules = computed(() => ({
   username: [{ message: $t('system.texts.enterAUsername'), required: true, trigger: 'blur' }],
 }));
 
-/** Build the department tree. */
-function buildDeptTree(list: DeptApi.Item[]): TreeSelectProps['treeData'] {
+function isLocalEnabledDept(item: DeptApi.Item) {
+  return (!item.identitySourceId || item.identitySourceId === '0') && item.status === 1;
+}
+
+/** 构建部门树；localOnly 时目录同步的部门和停用的部门不可选。 */
+function buildDeptTree(list: DeptApi.Item[], localOnly: boolean): TreeSelectProps['treeData'] {
   return list.map((item) => ({
-    children: item.children ? buildDeptTree(item.children) : [],
+    children: item.children ? buildDeptTree(item.children, localOnly) : [],
+    disabled: localOnly && !isLocalEnabledDept(item),
     title: item.name,
     value: item.id,
   }));
 }
+
+// 本地账号的所属部门就是部门管理里的主部门，与部门管理同一规则；可见部门不受此限制。
+const deptTree = computed(() => buildDeptTree(deptList.value, !directoryManaged.value));
+const deptScopeTree = computed(() => buildDeptTree(deptList.value, false));
 
 // 岗位在服务端以逗号分隔保存，界面按多选编辑。
 const postIdList = computed<string[]>({
@@ -109,7 +118,7 @@ async function loadOptions() {
       ? getPostListApi({ page: 1, pageSize: 1000 })
       : Promise.resolve(emptyPage),
   ]);
-  deptTree.value = buildDeptTree(deptData);
+  deptList.value = deptData;
   roleList.value = roleData.items;
   postList.value = postData.items;
 }
@@ -243,14 +252,15 @@ async function handleOk() {
         />
       </a-form-item>
       <a-form-item
-        :label="$t('identity.employees.permissionDepartment')"
+        :label="$t('identity.employees.accountDepartment')"
         name="deptId"
-        :extra="$t('identity.employees.permissionDepartmentHelp')"
+        :extra="$t('identity.employees.accountDepartmentHelp')"
       >
         <a-tree-select
           v-model:value="formState.deptId"
           :tree-data="deptTree"
           allow-clear
+          data-test="user-dept"
           :placeholder="$t('system.texts.selectADepartment')"
           tree-default-expand-all
         />
@@ -278,8 +288,9 @@ async function handleOk() {
       <a-form-item :label="$t('system.texts.visibleDepartments')" name="deptScopeIds">
         <a-tree-select
           v-model:value="formState.deptScopeIds"
-          :tree-data="deptTree"
+          :tree-data="deptScopeTree"
           allow-clear
+          data-test="user-dept-scope"
           multiple
           :placeholder="
             $t('system.texts.canAdditionallyViewDataFromSelectedDepartmentsAndTheirSubdepartments')

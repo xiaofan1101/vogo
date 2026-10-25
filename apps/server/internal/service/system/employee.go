@@ -145,7 +145,8 @@ func (s *sEmployee) SetPrimary(ctx context.Context, id, version, deptID int64) e
 	if id <= 0 || version <= 0 || deptID < 0 {
 		return identityError("人员或部门参数无效")
 	}
-	return tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+	var movedAccount int64
+	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		if err := requireEmployeeManager(ctx, tx); err != nil {
 			return err
 		}
@@ -161,22 +162,29 @@ func (s *sEmployee) SetPrimary(ctx context.Context, id, version, deptID int64) e
 			return identityError("员工记录已变化，请刷新后重试")
 		}
 		if employee.PrimaryIdentityId == 0 {
-			account, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: employee.UserId}).Fields("id").One()
+			// 本地人员的主部门就是账号的部门，也是数据权限的依据：两者一起改，账号旧会话失效。
+			account, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: employee.UserId}).Fields("id,dept_id").LockUpdate().One()
 			if err != nil {
 				return err
 			}
 			if account.IsEmpty() {
 				return identityError("账号已删除，不能调整人员归属")
 			}
-			if deptID > 0 {
-				var dept entity.AdminDept
-				if err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: tenant, Id: deptID}).Fields("id,status,identity_source_id").LockUpdate().Scan(&dept); err != nil {
+			if account["dept_id"].Int64() != deptID {
+				if err := ensureAccountDeptChangeAllowedTx(ctx, tx, tenant, employee.UserId); err != nil {
 					return err
 				}
-				if dept.Id == 0 || dept.Status != 1 || dept.IdentitySourceId != 0 {
-					return identityError("本地人员请选择有效的本地部门")
-				}
 			}
+			if err := ensureLocalEmployeeDeptTx(ctx, tx, tenant, deptID); err != nil {
+				return err
+			}
+			if err := dbmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: employee.UserId}).Data(do.AdminUser{DeptId: deptID, UpdatedBy: bizctx.UserID(ctx)}).Update()); err != nil {
+				return err
+			}
+			if err := BumpAdminSessionVersionTx(ctx, tx, tenant, employee.UserId); err != nil {
+				return err
+			}
+			movedAccount = employee.UserId
 		} else if deptID > 0 {
 			count, err := dao.AdminEmployeeDepartment.Ctx(ctx).TX(tx).As("m").InnerJoin("admin_dept d", "d.tenant_id=m.tenant_id AND d.id=m.dept_id AND d.deleted_at IS NULL AND d.status=1").Where("m.tenant_id", tenant).Where("m.employee_id", id).Where("m.dept_id", deptID).Where("m.status", "active").Count()
 			if err != nil {
@@ -186,12 +194,12 @@ func (s *sEmployee) SetPrimary(ctx context.Context, id, version, deptID int64) e
 				return identityError("主部门必须来自员工当前有效的任职关系")
 			}
 		}
-		mode := "manual"
-		if deptID == 0 {
-			mode = "pending"
-		}
-		return dbmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: id, Version: version}).Data(do.AdminEmployee{PrimaryDeptId: deptID, PrimaryMode: mode, Version: version + 1, UpdatedBy: bizctx.UserID(ctx)}).Update())
+		return dbmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: id, Version: version}).Data(do.AdminEmployee{PrimaryDeptId: deptID, PrimaryMode: localEmployeePrimaryMode(deptID), Version: version + 1, UpdatedBy: bizctx.UserID(ctx)}).Update())
 	})
+	if err == nil && movedAccount > 0 {
+		CleanupAdminSessionCache(ctx, bizctx.TenantID(ctx), movedAccount)
+	}
+	return err
 }
 
 func (s *sEmployee) Associate(ctx context.Context, from, to, fromVersion, toVersion int64) error {

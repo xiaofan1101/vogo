@@ -194,9 +194,9 @@
     "localSource": "Locally managed",
     "unassigned": "Unassigned",
     "setDepartment": "Set department",
-    "localDepartmentHelp": "Set the person’s local department without changing account data permissions.",
-    "permissionDepartment": "Permission department",
-    "permissionDepartmentHelp": "Used for account data permissions. Changes expire existing sessions; assign personnel departments in Department management."
+    "localDepartmentHelp": "Sets the local department this person belongs to, which is also the account's department; it changes the account's data permissions and signs the account out.",
+    "accountDepartment": "Department",
+    "accountDepartmentHelp": "Also the primary department in Department management and the basis of the account's data permissions; changes expire existing sessions. Local accounts can only use enabled local departments."
   },
   "email": "Email",
   "phone": "Phone",

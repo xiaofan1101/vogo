@@ -38,7 +38,7 @@ func mapCronListInput(req *v1.CronListReq) *model.CronListInput {
 func mapCronListOutput(output *model.CronListOutput) *v1.CronListRes {
 	items := make([]v1.CronItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.CronItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Name: item.Name, GroupName: item.GroupName, InvokeTarget: item.InvokeTarget, CronExpression: item.CronExpression, MisfirePolicy: item.MisfirePolicy, Concurrent: item.Concurrent, Status: item.Status, Sort: item.Sort, Remark: item.Remark})
+		items = append(items, v1.CronItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Name: item.Name, GroupName: item.GroupName, InvokeTarget: item.InvokeTarget, CronExpression: item.CronExpression, MisfirePolicy: item.MisfirePolicy, Concurrent: item.Concurrent, Status: item.Status, Sort: item.Sort, Remark: item.Remark, NextTriggerAt: item.NextTriggerAt})
 	}
 	return &v1.CronListRes{Items: items, Total: output.Total}
 }
@@ -80,7 +80,7 @@ func mapCronLogListInput(req *v1.CronLogListReq) *model.CronLogListInput {
 }
 
 func mapCronLogItem(item model.CronLogItem) v1.CronLogItem {
-	return v1.CronLogItem{TaskId: item.TaskId, TriggerKind: item.TriggerKind, CreatedAt: item.CreatedAt, Id: item.Id, TenantId: item.TenantId, TaskName: item.TaskName, InvokeTarget: item.InvokeTarget, Status: item.Status, Error: item.Error, Duration: item.Duration, StartedAt: item.StartedAt, FinishedAt: item.FinishedAt, RetryOf: item.RetryOf}
+	return v1.CronLogItem{TaskId: item.TaskId, TriggerKind: item.TriggerKind, CreatedAt: item.CreatedAt, Id: item.Id, TenantId: item.TenantId, TaskName: item.TaskName, InvokeTarget: item.InvokeTarget, Status: item.Status, Error: item.Error, Duration: item.Duration, StartedAt: item.StartedAt, FinishedAt: item.FinishedAt, RetryOf: item.RetryOf, ConfirmedBy: item.ConfirmedBy, ConfirmedAt: item.ConfirmedAt, ConfirmRemark: item.ConfirmRemark}
 }
 
 func mapCronLogListOutput(output *model.CronLogListOutput) *v1.CronLogListRes {

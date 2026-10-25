@@ -419,6 +419,9 @@ var (
 							group.Bind(admin.Cron.LogList)
 							group.Bind(admin.Cron.LogDetail)
 							group.Bind(admin.Cron.LogRetry)
+							group.Bind(admin.Cron.LogConfirm)
+							group.Bind(admin.Cron.Handlers)
+							group.Bind(admin.Cron.Preview)
 							group.Bind(admin.Cron.LogClear)
 						})
 						// 分布式任务中心

@@ -86,6 +86,7 @@ func TestPermissionCodesForExtendedRoutes(t *testing.T) {
 			{"/admin/storage-config/default", "system:storage-config:edit"},
 			{"/admin/storage-config/delete", "system:storage-config:delete"},
 			{"/admin/storage-config/test", "system:storage-config:test"},
+			{"/admin/cron/log/confirm", "system:cron:log-retry"},
 			{"/admin/menu/status", "system:menu:edit"},
 			{"/admin/cms/doc/category/status", "cms:doc:edit"},
 			{"/admin/member/level/status", "member:level:edit"},

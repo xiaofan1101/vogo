@@ -419,6 +419,48 @@
     "enterABucket": "Enter a bucket",
     "enterAnEndpoint": "Enter an endpoint",
     "enterALocalPath": "Enter a local directory",
-    "enterAStorageConfigName": "Enter a name"
+    "enterAStorageConfigName": "Enter a name",
+    "cronHandlers": {
+      "cleanExpiredLogs": "Clean expired logs",
+      "refreshConfigCache": "Refresh config cache",
+      "tenant_expire_check": "Check tenant expiry",
+      "tenant_expire_notify": "Tenant expiry reminders",
+      "attachment_delete_queue": "Process attachment deletions",
+      "monitor_collect": "Collect host metrics",
+      "monitor_alert_evaluate": "Evaluate system alerts",
+      "export_task_process": "Process export tasks",
+      "ops_retention_cleanup": "Clean up operations data",
+      "sms_send_recovery": "Recover SMS sends",
+      "tenant_archive_purge": "Purge archived tenants",
+      "orphan_integrity_scan": "Scan orphan data"
+    },
+    "cronGenerator": "Generator",
+    "apply": "Apply",
+    "cronRule": {
+      "everyMinutes": "Every N minutes",
+      "hourly": "Hourly",
+      "daily": "Daily",
+      "weekly": "Weekly",
+      "monthly": "Monthly"
+    },
+    "minutes": "minutes",
+    "dayOfMonth": "th day",
+    "weekdays": {
+      "0": "Sun",
+      "1": "Mon",
+      "2": "Tue",
+      "3": "Wed",
+      "4": "Thu",
+      "5": "Fri",
+      "6": "Sat"
+    },
+    "cronExpressionInvalid": "Invalid cron expression",
+    "nextRuns": "Next runs",
+    "nextRunAt": "Next run",
+    "confirmResult": "Confirm result",
+    "confirmRemark": "Check note",
+    "enterConfirmRemark": "Enter a check note",
+    "checkedResult": "Checked result",
+    "cronConfirmHint": "The run was interrupted, so its result is unknown. Check the affected system, then record the result: failed runs can be retried, successful ones will not be retried."
   }
 }

@@ -5,6 +5,7 @@ import { message, Modal } from 'ant-design-vue';
 
 import {
   clearCronLogApi,
+  confirmCronLogApi,
   type CronApi,
   getCronLogApi,
   getCronLogDetailApi,
@@ -28,6 +29,39 @@ const detailOpen = ref(false);
 const detail = ref<CronApi.LogItem>();
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const searchForm = reactive({ status: undefined as number | undefined });
+const confirmOpen = ref(false);
+const confirming = ref(false);
+const confirmTarget = ref<CronApi.LogItem>();
+const confirmForm = reactive({ remark: '', result: 'failed' as CronApi.ConfirmParams['result'] });
+
+function openConfirm(record: CronApi.LogItem) {
+  confirmTarget.value = record;
+  confirmForm.result = 'failed';
+  confirmForm.remark = '';
+  confirmOpen.value = true;
+}
+
+// 结果未知的执行由人工核对后标记：确认失败的可以再重试，确认成功的不再重试。
+async function submitConfirm() {
+  if (!confirmTarget.value) return;
+  if (!confirmForm.remark.trim()) {
+    message.warning($t('system.texts.enterConfirmRemark'));
+    return;
+  }
+  confirming.value = true;
+  try {
+    await confirmCronLogApi({
+      id: confirmTarget.value.id,
+      remark: confirmForm.remark.trim(),
+      result: confirmForm.result,
+    });
+    message.success($t('system.texts.operationSuccessful'));
+    confirmOpen.value = false;
+    await loadData();
+  } finally {
+    confirming.value = false;
+  }
+}
 
 const executionStatuses = computed(() => [
   { value: 0, label: $t('system.texts.running'), color: 'blue' },
@@ -206,6 +240,15 @@ watch(
           >
             {{ $t('system.texts.retry') }}
           </a-button>
+          <a-button
+            v-if="record.status === 5"
+            v-access:code="'system:cron:log-retry'"
+            size="small"
+            type="link"
+            @click="openConfirm(record as CronApi.LogItem)"
+          >
+            {{ $t('system.texts.confirmResult') }}
+          </a-button>
         </template>
       </template>
     </a-table>
@@ -248,7 +291,38 @@ watch(
         <a-descriptions-item :label="$t('system.texts.errorMessage')">
           <pre class="m-0 max-h-64 whitespace-pre-wrap break-all">{{ detail.error || '-' }}</pre>
         </a-descriptions-item>
+        <a-descriptions-item
+          v-if="detail.confirmedBy !== '0'"
+          :label="$t('system.texts.confirmRemark')"
+        >
+          {{ detail.confirmRemark }}（{{ detail.confirmedAt }}）
+        </a-descriptions-item>
       </a-descriptions>
+    </a-modal>
+
+    <a-modal
+      v-model:open="confirmOpen"
+      :confirm-loading="confirming"
+      :title="$t('system.texts.confirmResult')"
+      @ok="submitConfirm"
+    >
+      <a-alert class="mb-4" :message="$t('system.texts.cronConfirmHint')" show-icon type="info" />
+      <a-form layout="vertical">
+        <a-form-item :label="$t('system.texts.checkedResult')">
+          <a-radio-group v-model:value="confirmForm.result">
+            <a-radio value="failed">{{ $t('system.texts.failed') }}</a-radio>
+            <a-radio value="succeeded">{{ $t('system.texts.succeeded') }}</a-radio>
+          </a-radio-group>
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.confirmRemark')" required>
+          <a-textarea
+            v-model:value="confirmForm.remark"
+            data-test="confirm-remark"
+            :maxlength="255"
+            :rows="3"
+          />
+        </a-form-item>
+      </a-form>
     </a-modal>
   </a-drawer>
 </template>

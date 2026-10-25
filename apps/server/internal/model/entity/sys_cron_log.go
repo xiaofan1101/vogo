@@ -30,4 +30,7 @@ type SysCronLog struct {
 	LeaseUntil        *gtime.Time `json:"lease_until"        orm:"lease_until"        description:"当前执行租约到期时间"`
 	TimeoutAt         *gtime.Time `json:"timeout_at"         orm:"timeout_at"         description:"本次执行截止时间"`
 	CancelRequested   bool        `json:"cancel_requested"   orm:"cancel_requested"   description:"等待执行者观察的取消请求"`
+	ConfirmedBy       int64       `json:"confirmed_by"       orm:"confirmed_by"       description:"人工确认结果未知执行的用户；0 表示未人工确认"`
+	ConfirmedAt       *gtime.Time `json:"confirmed_at"       orm:"confirmed_at"       description:""`
+	ConfirmRemark     string      `json:"confirm_remark"     orm:"confirm_remark"     description:"人工确认结果时填写的核对说明"`
 }

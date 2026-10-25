@@ -11464,6 +11464,21 @@
         "properties": {},
         "type": "object"
       },
+      "admin.monitor.CronHandlersReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.monitor.CronHandlersRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "admin.monitor.CronItem": {
         "properties": {
           "concurrent": {
@@ -11495,6 +11510,9 @@
             "type": "integer"
           },
           "name": {
+            "type": "string"
+          },
+          "nextTriggerAt": {
             "type": "string"
           },
           "remark": {
@@ -11599,6 +11617,35 @@
         "properties": {},
         "type": "object"
       },
+      "admin.monitor.CronLogConfirmReq": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "remark": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "succeeded",
+              "failed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "remark",
+          "result"
+        ],
+        "type": "object"
+      },
+      "admin.monitor.CronLogConfirmRes": {
+        "properties": {},
+        "type": "object"
+      },
       "admin.monitor.CronLogDetailReq": {
         "properties": {
           "id": {
@@ -11621,6 +11668,15 @@
       },
       "admin.monitor.CronLogItem": {
         "properties": {
+          "confirmRemark": {
+            "type": "string"
+          },
+          "confirmedAt": {
+            "type": "string"
+          },
+          "confirmedBy": {
+            "type": "string"
+          },
           "createdAt": {
             "type": "string"
           },
@@ -11728,6 +11784,28 @@
       },
       "admin.monitor.CronLogRetryRes": {
         "properties": {},
+        "type": "object"
+      },
+      "admin.monitor.CronPreviewReq": {
+        "properties": {
+          "expression": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "expression"
+        ],
+        "type": "object"
+      },
+      "admin.monitor.CronPreviewRes": {
+        "properties": {
+          "times": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
         "type": "object"
       },
       "admin.monitor.CronRunReq": {
@@ -31590,6 +31668,87 @@
         "x-response-type": "CronEditRes"
       }
     },
+    "/api/v1/admin/cron/handlers": {
+      "get": {
+        "operationId": "CronHandlers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.monitor.CronHandlersRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "获取可选的调用目标",
+        "tags": [
+          "定时任务管理"
+        ],
+        "x-permission": "system:cron:list",
+        "x-request-type": "CronHandlersReq",
+        "x-response-type": "CronHandlersRes"
+      }
+    },
     "/api/v1/admin/cron/list": {
       "get": {
         "operationId": "CronList",
@@ -31847,6 +32006,97 @@
         "x-permission": "system:cron:log-clear",
         "x-request-type": "CronLogClearReq",
         "x-response-type": "CronLogClearRes"
+      }
+    },
+    "/api/v1/admin/cron/log/confirm": {
+      "post": {
+        "operationId": "CronLogConfirm",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.monitor.CronLogConfirmReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.monitor.CronLogConfirmRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "人工确认结果未知的执行",
+        "tags": [
+          "定时任务管理"
+        ],
+        "x-permission": "system:cron:log-retry",
+        "x-request-type": "CronLogConfirmReq",
+        "x-response-type": "CronLogConfirmRes"
       }
     },
     "/api/v1/admin/cron/log/detail": {
@@ -32172,6 +32422,97 @@
         "x-permission": "system:cron:log-retry",
         "x-request-type": "CronLogRetryReq",
         "x-response-type": "CronLogRetryRes"
+      }
+    },
+    "/api/v1/admin/cron/preview": {
+      "get": {
+        "operationId": "CronPreview",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "expression",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.monitor.CronPreviewRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "预览触发时间",
+        "tags": [
+          "定时任务管理"
+        ],
+        "x-permission": "system:cron:list",
+        "x-request-type": "CronPreviewReq",
+        "x-response-type": "CronPreviewRes"
       }
     },
     "/api/v1/admin/cron/run": {

@@ -307,10 +307,13 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/cms/doc/delete":          {codes: []string{"cms:doc:delete"}},
 	"POST /admin/cms/doc/status":          {codes: []string{"cms:doc:publish"}},
 
-	"GET /admin/cron/log/list":   {codes: []string{"system:cron:log-list"}},
-	"GET /admin/cron/log/detail": {codes: []string{"system:cron:log-list"}},
-	"POST /admin/cron/log/retry": {codes: []string{"system:cron:log-retry"}},
-	"POST /admin/cron/log/clear": {codes: []string{"system:cron:log-clear"}},
+	"GET /admin/cron/log/list":     {codes: []string{"system:cron:log-list"}},
+	"GET /admin/cron/log/detail":   {codes: []string{"system:cron:log-list"}},
+	"POST /admin/cron/log/retry":   {codes: []string{"system:cron:log-retry"}},
+	"POST /admin/cron/log/confirm": {codes: []string{"system:cron:log-retry"}},
+	"GET /admin/cron/handlers":     {codes: []string{"system:cron:list"}},
+	"GET /admin/cron/preview":      {codes: []string{"system:cron:list"}},
+	"POST /admin/cron/log/clear":   {codes: []string{"system:cron:log-clear"}},
 
 	"GET /admin/oper-log/list":                        {codes: []string{"monitor:oper-log:list"}},
 	"POST /admin/oper-log/delete":                     {codes: []string{"monitor:oper-log:delete"}},

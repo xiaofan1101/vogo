@@ -264,6 +264,8 @@ type CronItem struct {
 	Status         int
 	Sort           int
 	Remark         string
+	// NextTriggerAt 是下一次计划执行时间，停用或没有计划时为空。
+	NextTriggerAt string
 }
 
 type CronListOutput struct {
@@ -681,6 +683,10 @@ type CronLogItem struct {
 	StartedAt    string
 	FinishedAt   string
 	RetryOf      int64
+	// ConfirmedBy、ConfirmedAt、ConfirmRemark 记录结果未知的执行由谁、何时、为何人工确认。
+	ConfirmedBy   int64
+	ConfirmedAt   string
+	ConfirmRemark string
 }
 
 type CronLogListOutput struct {

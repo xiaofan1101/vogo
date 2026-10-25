@@ -62,6 +62,22 @@ func (c *cCron) LogRetry(ctx context.Context, req *v1.CronLogRetryReq) (*v1.Cron
 	return &v1.CronLogRetryRes{}, cronservice.Cron().RetryLog(ctx, req.Id)
 }
 
+// Handlers 获取可选的调用目标
+func (c *cCron) Handlers(ctx context.Context, req *v1.CronHandlersReq) (*v1.CronHandlersRes, error) {
+	return &v1.CronHandlersRes{Items: cronservice.CronEngine().Handlers()}, nil
+}
+
+// Preview 预览 Cron 表达式接下来的触发时间
+func (c *cCron) Preview(ctx context.Context, req *v1.CronPreviewReq) (*v1.CronPreviewRes, error) {
+	times, err := cronservice.Cron().Preview(req.Expression)
+	return &v1.CronPreviewRes{Times: times}, err
+}
+
+// LogConfirm 人工确认结果未知的执行
+func (c *cCron) LogConfirm(ctx context.Context, req *v1.CronLogConfirmReq) (*v1.CronLogConfirmRes, error) {
+	return &v1.CronLogConfirmRes{}, cronservice.Cron().ConfirmLog(ctx, req.Id, req.Result == "succeeded", req.Remark)
+}
+
 func (c *cCron) LogClear(ctx context.Context, req *v1.CronLogClearReq) (*v1.CronLogClearRes, error) {
 	return &v1.CronLogClearRes{}, cronservice.Cron().ClearLogs(ctx, req.Ids)
 }

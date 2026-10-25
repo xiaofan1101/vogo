@@ -3,8 +3,15 @@ import { computed, nextTick, ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
-import { type CronApi, editCronApi } from '#/api/system/cron';
+import { type CronApi, editCronApi, getCronHandlersApi, previewCronApi } from '#/api/system/cron';
 import { $t } from '#/locales';
+
+import {
+  buildCronExpression,
+  CRON_RULE_KINDS,
+  type CronRule,
+  DEFAULT_CRON_RULE,
+} from './cron-builder';
 
 defineOptions({ name: 'CronEdit' });
 
@@ -32,6 +39,58 @@ const formState = ref<CronApi.EditParams>({
   remark: '',
 });
 
+const PREVIEW_DELAY_MS = 400;
+const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0];
+
+const handlers = ref<string[]>([]);
+const handlerOptions = computed(() =>
+  handlers.value.map((name) => ({
+    label: `${$t(`system.texts.cronHandlers.${name}`)}（${name}）`,
+    value: name,
+  })),
+);
+const generatorOpen = ref(false);
+const rule = ref<CronRule>({ ...DEFAULT_CRON_RULE });
+const previewTimes = ref<string[]>([]);
+const previewError = ref(false);
+let previewTimer: ReturnType<typeof setTimeout> | undefined;
+let previewSequence = 0;
+
+async function loadPreview(expression: string) {
+  const current = ++previewSequence;
+  if (!expression.trim()) {
+    previewTimes.value = [];
+    previewError.value = false;
+    return;
+  }
+  try {
+    const data = await previewCronApi(expression);
+    if (current !== previewSequence) return;
+    previewTimes.value = data.times;
+    previewError.value = false;
+  } catch {
+    if (current !== previewSequence) return;
+    previewTimes.value = [];
+    previewError.value = true;
+  }
+}
+
+// 表达式变化后稍等再预览，避免每敲一个字符都请求一次。
+watch(
+  () => formState.value.cronExpression,
+  (expression) => {
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(() => loadPreview(expression), PREVIEW_DELAY_MS);
+  },
+);
+
+function applyGenerator() {
+  formState.value.cronExpression = buildCronExpression(rule.value);
+  clearTimeout(previewTimer);
+  loadPreview(formState.value.cronExpression);
+  generatorOpen.value = false;
+}
+
 const rules = computed(() => ({
   name: [{ message: $t('system.texts.enterATaskName'), required: true, trigger: 'blur' }],
   invokeTarget: [
@@ -44,6 +103,7 @@ const rules = computed(() => ({
 
 watch(open, async (val) => {
   if (val) {
+    handlers.value = (await getCronHandlersApi()).items;
     await nextTick();
     if (props.record) {
       formState.value = {
@@ -71,6 +131,9 @@ watch(open, async (val) => {
         remark: '',
       };
     }
+    generatorOpen.value = false;
+    clearTimeout(previewTimer);
+    await loadPreview(formState.value.cronExpression);
   }
 });
 
@@ -107,16 +170,77 @@ async function handleOk() {
         />
       </a-form-item>
       <a-form-item :label="$t('system.texts.invocationTarget')" name="invokeTarget">
-        <a-input
+        <a-select
           v-model:value="formState.invokeTarget"
+          :options="handlerOptions"
           :placeholder="$t('system.texts.enterAnInvocationTarget')"
+          show-search
         />
       </a-form-item>
       <a-form-item :label="$t('system.texts.cronExpression')" name="cronExpression">
-        <a-input
-          v-model:value="formState.cronExpression"
-          :placeholder="$t('system.texts.enterACronExpression')"
-        />
+        <a-input-group compact class="cron-expression-input">
+          <a-input
+            v-model:value="formState.cronExpression"
+            :placeholder="$t('system.texts.enterACronExpression')"
+          />
+          <a-button data-test="cron-generator-toggle" @click="generatorOpen = !generatorOpen">
+            {{ $t('system.texts.cronGenerator') }}
+          </a-button>
+        </a-input-group>
+        <div v-if="generatorOpen" class="cron-generator">
+          <a-select
+            v-model:value="rule.kind"
+            :options="
+              CRON_RULE_KINDS.map((kind) => ({
+                label: $t(`system.texts.cronRule.${kind}`),
+                value: kind,
+              }))
+            "
+            class="cron-generator-kind"
+          />
+          <template v-if="rule.kind === 'everyMinutes'">
+            <a-input-number v-model:value="rule.minutes" :max="59" :min="1" />
+            <span>{{ $t('system.texts.minutes') }}</span>
+          </template>
+          <a-select
+            v-if="rule.kind === 'weekly'"
+            v-model:value="rule.weekday"
+            :options="
+              WEEKDAYS.map((day) => ({ label: $t(`system.texts.weekdays.${day}`), value: day }))
+            "
+            class="cron-generator-day"
+          />
+          <template v-if="rule.kind === 'monthly'">
+            <a-input-number v-model:value="rule.day" :max="28" :min="1" />
+            <span>{{ $t('system.texts.dayOfMonth') }}</span>
+          </template>
+          <template
+            v-if="rule.kind === 'daily' || rule.kind === 'weekly' || rule.kind === 'monthly'"
+          >
+            <a-input-number v-model:value="rule.hour" :max="23" :min="0" />
+            <span>:</span>
+          </template>
+          <a-input-number
+            v-if="rule.kind !== 'everyMinutes'"
+            v-model:value="rule.minute"
+            :max="59"
+            :min="0"
+          />
+          <a-button data-test="cron-generator-apply" type="primary" @click="applyGenerator">
+            {{ $t('system.texts.apply') }}
+          </a-button>
+        </div>
+        <div class="cron-preview">
+          <span v-if="previewError" class="text-destructive">
+            {{ $t('system.texts.cronExpressionInvalid') }}
+          </span>
+          <template v-else-if="previewTimes.length > 0">
+            <span>{{ $t('system.texts.nextRuns') }}：</span>
+            <span v-for="time in previewTimes" :key="time" class="cron-preview-time">{{
+              time
+            }}</span>
+          </template>
+        </div>
       </a-form-item>
       <a-form-item :label="$t('system.texts.cronMisfirePolicy')" name="misfirePolicy">
         <a-select
@@ -157,3 +281,37 @@ async function handleOk() {
     </a-form>
   </a-modal>
 </template>
+
+<style scoped>
+.cron-expression-input {
+  display: flex;
+}
+
+.cron-generator {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 12px;
+  margin-top: 8px;
+  background: var(--ant-color-fill-quaternary);
+  border-radius: 6px;
+}
+
+.cron-generator-kind {
+  width: 140px;
+}
+
+.cron-generator-day {
+  width: 100px;
+}
+
+.cron-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--ant-color-text-secondary);
+}
+</style>

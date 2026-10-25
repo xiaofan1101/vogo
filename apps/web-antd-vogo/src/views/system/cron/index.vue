@@ -71,6 +71,7 @@ const columns = computed(() => [
     width: 320,
   },
   { dataIndex: 'cronExpression', title: $t('system.texts.cronExpression'), width: 140 },
+  { dataIndex: 'nextTriggerAt', title: $t('system.texts.nextRunAt'), width: 180 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
   { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
   ...createAuditColumns(),

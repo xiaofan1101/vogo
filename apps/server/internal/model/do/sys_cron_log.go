@@ -32,4 +32,7 @@ type SysCronLog struct {
 	LeaseUntil        *gtime.Time // 当前执行租约到期时间
 	TimeoutAt         *gtime.Time // 本次执行截止时间
 	CancelRequested   any         // 等待执行者观察的取消请求
+	ConfirmedBy       any         // 人工确认结果未知执行的用户；0 表示未人工确认
+	ConfirmedAt       *gtime.Time //
+	ConfirmRemark     any         // 人工确认结果时填写的核对说明
 }

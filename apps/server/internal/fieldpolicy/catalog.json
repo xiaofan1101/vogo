@@ -7,6 +7,8 @@
     "GET /admin/auth/identity/providers": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/cms/site": "dedicated infrastructure or aggregate endpoint",
     "GET /admin/config/settings": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/cron/handlers": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/cron/preview": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/deleted-data/list": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/dept/members": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/dict-data/options": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -61,6 +63,7 @@
     "POST /admin/cms/site/section": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/cms/site/seo": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/config/settings": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/cron/log/confirm": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/deleted-data/preview": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/deleted-data/purge": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/deleted-data/restore": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -1905,7 +1908,10 @@
         "lease_owner",
         "lease_until",
         "timeout_at",
-        "cancel_requested"
+        "cancel_requested",
+        "confirmed_by",
+        "confirmed_at",
+        "confirm_remark"
       ],
       "owner": "system:cron-log",
       "table": "sys_cron_log"
@@ -6687,6 +6693,21 @@
           "writable": true
         },
         {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "nextTriggerAt",
+          "column": "next_trigger_at",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "下次触发时间",
+          "nameEn": "Next trigger at",
+          "output": true,
+          "sensitive": false,
+          "sources": [],
+          "writable": false
+        },
+        {
           "allowedModes": ["hidden", "readonly", "editable"],
           "code": "remark",
           "column": "remark",
@@ -6881,20 +6902,6 @@
         },
         {
           "allowedModes": [],
-          "code": "nextTriggerAt",
-          "column": "next_trigger_at",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "下次触发时间",
-          "nameEn": "Next trigger at",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
           "code": "tenantId",
           "column": "tenant_id",
           "columnPath": [],
@@ -6927,6 +6934,51 @@
     {
       "code": "system:cron-log",
       "fields": [
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "confirmRemark",
+          "column": "confirm_remark",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "人工确认结果时填写的核对说明",
+          "nameEn": "Confirm remark",
+          "output": true,
+          "sensitive": false,
+          "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "confirmedAt",
+          "column": "confirmed_at",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Confirmed at",
+          "nameEn": "Confirmed at",
+          "output": true,
+          "sensitive": false,
+          "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "confirmedBy",
+          "column": "confirmed_by",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "人工确认结果未知执行的用户",
+          "nameEn": "Confirmed by",
+          "output": true,
+          "sensitive": false,
+          "sources": [],
+          "writable": false
+        },
         {
           "allowedModes": ["hidden", "readonly"],
           "code": "duration",
@@ -29635,6 +29687,7 @@
         "items[].invokeTarget": "system:cron.invokeTarget",
         "items[].misfirePolicy": "system:cron.misfirePolicy",
         "items[].name": "system:cron.name",
+        "items[].nextTriggerAt": "system:cron.nextTriggerAt",
         "items[].remark": "system:cron.remark",
         "items[].sort": "system:cron.sort",
         "items[].status": "system:cron.status",
@@ -29657,6 +29710,9 @@
       "inputs": {},
       "operation": "CronLogDetail",
       "outputs": {
+        "item.confirmRemark": "system:cron-log.confirmRemark",
+        "item.confirmedAt": "system:cron-log.confirmedAt",
+        "item.confirmedBy": "system:cron-log.confirmedBy",
         "item.createdAt": "system:cron-log.createdAt",
         "item.duration": "system:cron-log.duration",
         "item.error": "system:cron-log.error",
@@ -29677,6 +29733,9 @@
       "inputs": {},
       "operation": "CronLogList",
       "outputs": {
+        "items[].confirmRemark": "system:cron-log.confirmRemark",
+        "items[].confirmedAt": "system:cron-log.confirmedAt",
+        "items[].confirmedBy": "system:cron-log.confirmedBy",
         "items[].createdAt": "system:cron-log.createdAt",
         "items[].duration": "system:cron-log.duration",
         "items[].error": "system:cron-log.error",

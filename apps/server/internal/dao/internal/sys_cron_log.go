@@ -41,6 +41,9 @@ type SysCronLogColumns struct {
 	LeaseUntil        string // 当前执行租约到期时间
 	TimeoutAt         string // 本次执行截止时间
 	CancelRequested   string // 等待执行者观察的取消请求
+	ConfirmedBy       string // 人工确认结果未知执行的用户；0 表示未人工确认
+	ConfirmedAt       string //
+	ConfirmRemark     string // 人工确认结果时填写的核对说明
 }
 
 // sysCronLogColumns holds the columns for the table sys_cron_log.
@@ -65,6 +68,9 @@ var sysCronLogColumns = SysCronLogColumns{
 	LeaseUntil:        "lease_until",
 	TimeoutAt:         "timeout_at",
 	CancelRequested:   "cancel_requested",
+	ConfirmedBy:       "confirmed_by",
+	ConfirmedAt:       "confirmed_at",
+	ConfirmRemark:     "confirm_remark",
 }
 
 // NewSysCronLogDao creates and returns a new DAO object for table data access.

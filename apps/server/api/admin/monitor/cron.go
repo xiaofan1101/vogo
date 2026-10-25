@@ -35,6 +35,29 @@ type CronItem struct {
 	Status         int    `json:"status"`
 	Sort           int    `json:"sort"`
 	Remark         string `json:"remark"`
+	// NextTriggerAt 是下一次计划执行时间，停用或没有计划时为空。
+	NextTriggerAt string `json:"nextTriggerAt"`
+}
+
+// CronHandlersReq 可以作为调用目标的已注册处理器
+type CronHandlersReq struct {
+	g.Meta `path:"/handlers" method:"get" tags:"定时任务管理" summary:"获取可选的调用目标"`
+}
+
+// CronHandlersRes 已注册处理器名称
+type CronHandlersRes struct {
+	Items []string `json:"items"`
+}
+
+// CronPreviewReq 预览 Cron 表达式接下来的触发时间
+type CronPreviewReq struct {
+	g.Meta     `path:"/preview" method:"get" tags:"定时任务管理" summary:"预览触发时间"`
+	Expression string `json:"expression" v:"required#Cron表达式不能为空"`
+}
+
+// CronPreviewRes 接下来的触发时间
+type CronPreviewRes struct {
+	Times []string `json:"times"`
 }
 
 // CronEditReq 定时任务编辑请求（创建/更新）
@@ -111,7 +134,22 @@ type CronLogItem struct {
 	StartedAt    string `json:"startedAt"`
 	FinishedAt   string `json:"finishedAt"`
 	RetryOf      int64  `json:"retryOf,string"`
+	// ConfirmedBy 为 0 表示未人工确认；ConfirmRemark 是人工确认时的核对说明。
+	ConfirmedBy   int64  `json:"confirmedBy,string"`
+	ConfirmedAt   string `json:"confirmedAt"`
+	ConfirmRemark string `json:"confirmRemark"`
 }
+
+// CronLogConfirmReq 人工确认结果未知的执行
+type CronLogConfirmReq struct {
+	g.Meta `path:"/log/confirm" method:"post" tags:"定时任务管理" summary:"人工确认结果未知的执行"`
+	Id     int64  `json:"id" v:"required#日志ID不能为空"`
+	Result string `json:"result" v:"required|in:succeeded,failed#请选择核对结果|核对结果无效"`
+	Remark string `json:"remark" v:"required|max-length:255#请填写核对说明|核对说明不能超过255个字符"`
+}
+
+// CronLogConfirmRes 人工确认结果响应
+type CronLogConfirmRes struct{}
 
 type CronLogDetailReq struct {
 	g.Meta `path:"/log/detail" method:"get" tags:"定时任务管理" summary:"获取定时任务日志详情"`

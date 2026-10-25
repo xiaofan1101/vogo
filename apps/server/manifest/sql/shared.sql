@@ -712,12 +712,17 @@ CREATE TABLE shared.sys_cron_log (
     lease_until timestamp with time zone,
     timeout_at timestamp with time zone,
     cancel_requested boolean DEFAULT false NOT NULL,
+    confirmed_by bigint DEFAULT 0 NOT NULL,
+    confirmed_at timestamp with time zone,
+    confirm_remark character varying(255) DEFAULT ''::character varying NOT NULL,
     CONSTRAINT sys_cron_log_pkey PRIMARY KEY (id),
     CONSTRAINT uk_sys_cron_log_request UNIQUE (tenant_id, request_id),
     CONSTRAINT chk_sys_cron_log_version CHECK (definition_version > 0),
     CONSTRAINT chk_sys_cron_log_trigger CHECK (trigger_kind IN ('scheduled', 'manual', 'retry')),
     CONSTRAINT chk_sys_cron_log_status CHECK (status IN (0, 1, 2, 3, 4, 5))
 );
+COMMENT ON COLUMN shared.sys_cron_log.confirmed_by IS '人工确认结果未知执行的用户；0 表示未人工确认';
+COMMENT ON COLUMN shared.sys_cron_log.confirm_remark IS '人工确认结果时填写的核对说明';
 -- shared.sys_dict_data
 CREATE TABLE shared.sys_dict_data (
     id bigint NOT NULL,

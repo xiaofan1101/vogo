@@ -14,6 +14,8 @@ export namespace CronApi {
     status: number;
     sort: number;
     remark: string;
+    /** 下一次计划执行时间，停用或没有计划时为空 */
+    nextTriggerAt: string;
   }
   export interface ListParams {
     invokeTarget?: string;
@@ -52,6 +54,16 @@ export namespace CronApi {
     startedAt: string;
     finishedAt: string;
     retryOf: string;
+    /** 为 '0' 表示未人工确认 */
+    confirmedBy: string;
+    confirmedAt: string;
+    confirmRemark: string;
+  }
+  /** 人工确认结果未知的执行 */
+  export interface ConfirmParams {
+    id: string;
+    result: 'failed' | 'succeeded';
+    remark: string;
   }
   export interface LogListParams {
     taskId?: string;
@@ -106,6 +118,23 @@ export async function getCronLogDetailApi(id: string) {
 /** 重试失败的定时任务 */
 export async function retryCronLogApi(id: string) {
   return requestClient.post('/admin/cron/log/retry', { id });
+}
+
+/** 人工确认结果未知的执行；确认失败后可以重试 */
+export async function confirmCronLogApi(data: CronApi.ConfirmParams) {
+  return requestClient.post('/admin/cron/log/confirm', data);
+}
+
+/** 获取可以作为调用目标的已注册处理器 */
+export async function getCronHandlersApi() {
+  return requestClient.get<{ items: string[] }>('/admin/cron/handlers');
+}
+
+/** 预览 Cron 表达式接下来的触发时间 */
+export async function previewCronApi(expression: string) {
+  return requestClient.get<{ times: string[] }>('/admin/cron/preview', {
+    params: { expression },
+  });
 }
 
 /** 删除选中的定时任务日志 */

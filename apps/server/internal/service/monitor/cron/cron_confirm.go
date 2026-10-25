@@ -1,0 +1,100 @@
+package cron
+
+import (
+	"context"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/os/gtime"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
+	"vogo/internal/inputerror"
+	"vogo/internal/model/do"
+	"vogo/internal/tenancy"
+)
+
+const (
+	cronPreviewCount       = 5
+	cronPreviewTimeLayout  = "2006-01-02 15:04:05"
+	maxCronConfirmRemarkCh = 255
+)
+
+// Handlers 返回可以作为调用目标的已注册处理器，按名称排序。
+func (s *sCronEngine) Handlers() []string {
+	names := make(map[string]struct{})
+	for name := range builtInCronFuncs() {
+		names[name] = struct{}{}
+	}
+	s.mu.RLock()
+	for name := range s.registry {
+		names[name] = struct{}{}
+	}
+	s.mu.RUnlock()
+	result := make([]string, 0, len(names))
+	for name := range names {
+		result = append(result, name)
+	}
+	sort.Strings(result)
+	return result
+}
+
+// Preview 返回 Cron 表达式接下来的几次触发时间，供编辑时核对。
+func (s *sCron) Preview(expression string) ([]string, error) {
+	return previewCronSchedule(expression, time.Now(), cronPreviewCount)
+}
+
+func previewCronSchedule(expression string, now time.Time, count int) ([]string, error) {
+	schedule, err := cronScheduleParser.Parse(strings.TrimSpace(expression))
+	if err != nil {
+		return nil, inputerror.Invalid("Cron 表达式无效")
+	}
+	times := make([]string, 0, count)
+	next := now
+	for range count {
+		next = schedule.Next(next)
+		if next.IsZero() {
+			break
+		}
+		times = append(times, next.Format(cronPreviewTimeLayout))
+	}
+	if len(times) == 0 {
+		return nil, inputerror.Invalid("Cron 表达式没有下一次执行时间")
+	}
+	return times, nil
+}
+
+// ConfirmLog 人工确认结果未知的执行；确认失败后可以重试，确认成功后不再重试。
+func (s *sCron) ConfirmLog(ctx context.Context, id int64, succeeded bool, remark string) error {
+	remark = strings.TrimSpace(remark)
+	if remark == "" || len([]rune(remark)) > maxCronConfirmRemarkCh {
+		return inputerror.Invalid("请填写 255 字以内的核对说明")
+	}
+	tenant := bizctx.TenantIDOrDefault(ctx)
+	status := cronFailed
+	if succeeded {
+		status = cronSucceeded
+	}
+	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		var row struct {
+			Id     int64 `json:"id"`
+			Status int   `json:"status"`
+		}
+		if err := dao.SysCronLog.Ctx(ctx).TX(tx).Where(do.SysCronLog{TenantId: tenant, Id: id}).Fields("id,status").LockUpdate().Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+			return err
+		}
+		if row.Id == 0 {
+			return inputerror.Invalid("任务日志不存在")
+		}
+		if row.Status != cronUnknown {
+			return inputerror.Invalid("只能确认结果未知的执行")
+		}
+		_, err := dao.SysCronLog.Ctx(ctx).TX(tx).Where(do.SysCronLog{TenantId: tenant, Id: id, Status: cronUnknown}).Data(do.SysCronLog{
+			Status: status, ConfirmedBy: bizctx.UserID(ctx), ConfirmedAt: gtime.Now(), ConfirmRemark: remark,
+		}).Update()
+		return err
+	})
+}

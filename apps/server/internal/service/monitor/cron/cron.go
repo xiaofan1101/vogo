@@ -32,6 +32,9 @@ func Cron() *sCron {
 	return cronService
 }
 
+// cronLogItemFields 是任务日志列表和详情共用的字段。
+const cronLogItemFields = "id, tenant_id, task_id, task_name, invoke_target, trigger_kind, status, error, duration, created_at, started_at, finished_at, retry_of, confirmed_by, confirmed_at, confirm_remark"
+
 func (s *sCron) LogList(ctx context.Context, req *model.CronLogListInput) (*model.CronLogListOutput, error) {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 
@@ -63,7 +66,7 @@ func (s *sCron) LogList(ctx context.Context, req *model.CronLogListInput) (*mode
 	offset := (req.Page - 1) * req.PageSize
 	var items []model.CronLogItem
 	if err := buildModel().
-		Fields("id, tenant_id, task_id, task_name, invoke_target, trigger_kind, status, error, duration, created_at, started_at, finished_at, retry_of").
+		Fields(cronLogItemFields).
 		Order("created_at DESC, id DESC").
 		Limit(offset, req.PageSize).
 		Scan(&items); err != nil {
@@ -78,7 +81,7 @@ func (s *sCron) LogList(ctx context.Context, req *model.CronLogListInput) (*mode
 func (s *sCron) LogDetail(ctx context.Context, id int64) (*model.CronLogItem, error) {
 	item := &model.CronLogItem{}
 	if err := dao.SysCronLog.Ctx(ctx).
-		Fields("id, tenant_id, task_id, task_name, invoke_target, trigger_kind, status, error, duration, created_at, started_at, finished_at, retry_of").
+		Fields(cronLogItemFields).
 		Where(do.SysCronLog{Id: id, TenantId: bizctx.TenantIDOrDefault(ctx)}).
 		Scan(item); err != nil && !dbmodel.IsNoRows(err) {
 		return nil, err
@@ -153,7 +156,7 @@ func (s *sCron) List(ctx context.Context, req *model.CronListInput) (*model.Cron
 
 	var result []model.CronItem
 	if err := buildModel().
-		Fields("id,name,group_name,invoke_target,cron_expression,misfire_policy,concurrent,status,sort,remark,created_by,updated_by,created_at,updated_at").
+		Fields("id,name,group_name,invoke_target,cron_expression,misfire_policy,concurrent,status,sort,remark,created_by,updated_by,created_at,updated_at,next_trigger_at").
 		Order("sort ASC, id ASC").
 		Limit(offset, req.PageSize).
 		Scan(&result); err != nil {

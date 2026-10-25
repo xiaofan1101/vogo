@@ -419,6 +419,48 @@
     "enterABucket": "请输入 Bucket",
     "enterAnEndpoint": "请输入 Endpoint",
     "enterALocalPath": "请输入本地目录",
-    "enterAStorageConfigName": "请输入配置名称"
+    "enterAStorageConfigName": "请输入配置名称",
+    "cronHandlers": {
+      "cleanExpiredLogs": "清理过期日志",
+      "refreshConfigCache": "刷新配置缓存",
+      "tenant_expire_check": "检查租户到期",
+      "tenant_expire_notify": "租户到期提醒",
+      "attachment_delete_queue": "处理附件删除队列",
+      "monitor_collect": "采集主机指标",
+      "monitor_alert_evaluate": "评估系统告警",
+      "export_task_process": "处理导出任务",
+      "ops_retention_cleanup": "清理运维保留数据",
+      "sms_send_recovery": "恢复短信发送",
+      "tenant_archive_purge": "清理已归档租户",
+      "orphan_integrity_scan": "扫描孤儿数据"
+    },
+    "cronGenerator": "生成",
+    "apply": "应用",
+    "cronRule": {
+      "everyMinutes": "每隔几分钟",
+      "hourly": "每小时",
+      "daily": "每天",
+      "weekly": "每周",
+      "monthly": "每月"
+    },
+    "minutes": "分钟",
+    "dayOfMonth": "号",
+    "weekdays": {
+      "0": "周日",
+      "1": "周一",
+      "2": "周二",
+      "3": "周三",
+      "4": "周四",
+      "5": "周五",
+      "6": "周六"
+    },
+    "cronExpressionInvalid": "Cron 表达式无效",
+    "nextRuns": "接下来执行",
+    "nextRunAt": "下次执行",
+    "confirmResult": "人工确认",
+    "confirmRemark": "核对说明",
+    "enterConfirmRemark": "请填写核对说明",
+    "checkedResult": "核对结果",
+    "cronConfirmHint": "执行进程中断导致结果未知。请到业务系统核对后选择结果：确认失败的可以重试，确认成功的不会再重试。"
   }
 }

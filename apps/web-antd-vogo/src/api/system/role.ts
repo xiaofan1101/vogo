@@ -119,11 +119,6 @@ export async function getRoleListApi(params: RoleApi.ListParams) {
   });
 }
 
-/** 编辑角色 */
-export async function editRoleApi(data: RoleApi.EditParams) {
-  return requestClient.post('/admin/role/edit', data);
-}
-
 /** 删除角色 */
 export async function deleteRoleApi(ids: string[]) {
   return requestClient.post('/admin/role/delete', { ids });
@@ -132,22 +127,6 @@ export async function deleteRoleApi(ids: string[]) {
 /** 设置角色状态 */
 export async function setRoleStatusApi(ids: string[], status: number) {
   return requestClient.post('/admin/role/status', { ids, status });
-}
-
-/** 获取角色菜单ID列表 */
-export async function getRoleMenuIdsApi(roleId: string) {
-  const response = await requestClient.get<{ menuIds: string[] }>('/admin/role/menu-ids', {
-    params: { roleId },
-  });
-  return response.menuIds;
-}
-
-/** 获取由后端维护的字段权限目录。 */
-export async function getFieldPermissionCatalogApi() {
-  const response = await requestClient.get<{ resources: RoleApi.FieldPermissionResource[] }>(
-    '/admin/role/field-permission/catalog',
-  );
-  return response.resources;
 }
 
 export async function getRoleWorkspaceApi(id?: string): Promise<RoleApi.Workspace> {

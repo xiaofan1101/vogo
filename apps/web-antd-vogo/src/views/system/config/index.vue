@@ -599,6 +599,7 @@ useFieldAccess('system:config');
               {{ $t('system.texts.refresh') }}
             </a-button>
             <a-button
+              v-access:code="'system:config:edit'"
               :disabled="!isDirty"
               :loading="savingAll"
               type="primary"
@@ -621,7 +622,13 @@ useFieldAccess('system:config');
               <a-button size="small" @click="resetLocalChanges">
                 {{ $t('system.texts.discardChanges') }}
               </a-button>
-              <a-button :loading="savingAll" size="small" type="primary" @click="saveAllGroups">
+              <a-button
+                v-access:code="'system:config:edit'"
+                :loading="savingAll"
+                size="small"
+                type="primary"
+                @click="saveAllGroups"
+              >
                 {{ $t('system.texts.save') }}
               </a-button>
             </a-space>

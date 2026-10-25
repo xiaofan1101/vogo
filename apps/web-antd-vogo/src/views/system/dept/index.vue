@@ -183,7 +183,7 @@ useFieldAccess('system:dept');
         <div class="mb-3 flex items-center justify-between">
           <strong>{{ $t('identity.departmentTree') }}</strong>
           <a-button
-            v-access:code="'system:dept:edit'"
+            v-access:code="'system:dept:add'"
             type="primary"
             size="small"
             @click="handleAdd"
@@ -210,7 +210,7 @@ useFieldAccess('system:dept');
                   class="organization-node-actions"
                 >
                   <a-button
-                    v-access:code="'system:dept:edit'"
+                    v-access:code="'system:dept:add'"
                     type="text"
                     size="small"
                     :aria-label="$t('identity.addChild')"

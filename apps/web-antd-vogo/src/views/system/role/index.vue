@@ -248,7 +248,7 @@ useFieldAccess('system:role');
         @disable="handleBatchStatus(false)"
         @enable="handleBatchStatus(true)"
       />
-      <a-button type="primary" @click="handleAdd">
+      <a-button v-access:code="'system:role:add'" type="primary" @click="handleAdd">
         {{ $t('system.texts.addRole') }}
       </a-button>
     </template>
@@ -273,6 +273,7 @@ useFieldAccess('system:role');
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'status'">
             <TableStatusSwitch
+              v-access:code="'system:role:edit'"
               :checked="record.status === 1"
               :disabled="record.code === 'superadmin'"
               :request="(checked: boolean) => handleStatusChange(record, checked)"
@@ -293,10 +294,16 @@ useFieldAccess('system:role');
             <span>{{ formatValidity(record) }}</span>
           </template>
           <template v-if="column.key === 'action'">
-            <a-button size="small" type="link" @click="handleEdit(record)">
+            <a-button
+              v-access:code="'system:role:edit'"
+              size="small"
+              type="link"
+              @click="handleEdit(record)"
+            >
               {{ $t('system.texts.edit') }}
             </a-button>
             <a-button
+              v-access:code="'system:role:delete'"
               v-if="!record.isBuiltin"
               danger
               size="small"

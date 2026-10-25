@@ -298,11 +298,8 @@ var (
 
 						group.Group("/role", func(group *ghttp.RouterGroup) {
 							group.Bind(admin.Role.List)
-							group.Bind(admin.Role.Edit)
 							group.Bind(admin.Role.Delete)
 							group.Bind(admin.Role.SetStatus)
-							group.Bind(admin.Role.GetMenuIds)
-							group.Bind(admin.Role.FieldPermissionCatalog)
 							group.Bind(admin.Role.Workspace)
 							group.Bind(admin.Role.ScopePreview)
 							group.Bind(admin.Role.SavePermissions)

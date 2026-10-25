@@ -17,7 +17,9 @@ describe('role validity', () => {
     expect(apiSource).not.toContain('effectiveStatus');
     expect(apiSource).toContain('validFrom?: string');
     expect(apiSource).toContain('validUntil?: string');
-    expect(apiSource).toContain('return response.menuIds;');
+    // 角色资料与权限只通过权限工作区保存。
+    expect(apiSource).toContain("'/admin/role/permissions'");
+    expect(apiSource).not.toContain("'/admin/role/edit'");
     expect(editSource).toContain("type ValidityMode = 'limited' | 'permanent'");
     expect(editSource).toContain('<a-range-picker');
     expect(editSource).toContain("$t('system.texts.permanent')");

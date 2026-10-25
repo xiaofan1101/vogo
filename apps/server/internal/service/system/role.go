@@ -493,21 +493,3 @@ func (s *sRole) SetStatus(ctx context.Context, ids []int64, status int) error {
 		return nil
 	})
 }
-
-// GetMenuIds 获取角色关联的菜单ID列表
-func (s *sRole) GetMenuIds(ctx context.Context, roleId int64) ([]int64, error) {
-	tenantId := bizctx.TenantID(ctx)
-
-	menuVals, err := dao.AdminRoleMenu.Ctx(ctx).
-		Fields("menu_id").
-		Where(do.AdminRoleMenu{RoleId: roleId, TenantId: tenantId}).
-		Array()
-	if err != nil {
-		return nil, err
-	}
-	menuIds := make([]int64, 0, len(menuVals))
-	for _, v := range menuVals {
-		menuIds = append(menuIds, v.Int64())
-	}
-	return menuIds, nil
-}

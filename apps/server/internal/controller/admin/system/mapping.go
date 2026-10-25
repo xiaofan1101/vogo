@@ -139,7 +139,7 @@ func mapRoleListOutput(output *model.RoleListOutput) *v1.RoleListRes {
 	return &v1.RoleListRes{Items: items, Total: output.Total}
 }
 
-func mapRoleEditInput(req *v1.RoleEditReq) *model.RoleEditInput {
+func mapRoleEditInput(req *v1.RoleProfile) *model.RoleEditInput {
 	return &model.RoleEditInput{Id: req.Id, Name: req.Name, Code: req.Code, DataScope: req.DataScope, DeptIds: req.DeptIds, FieldPermissions: req.FieldPermissions, APIPermissions: req.APIPermissions, Version: req.Version, CatalogVersion: req.CatalogVersion, ValidFrom: req.ValidFrom, ValidUntil: req.ValidUntil, Status: req.Status, Sort: req.Sort, Remark: req.Remark, MenuIds: req.MenuIds}
 }
 

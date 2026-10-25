@@ -237,7 +237,7 @@ useFieldAccess('system:dict-type');
         @disable="handleBatchStatus(false)"
         @enable="handleBatchStatus(true)"
       />
-      <a-button type="primary" @click="handleAdd">
+      <a-button v-access:code="'system:dict-type:add'" type="primary" @click="handleAdd">
         {{ $t('system.texts.addDictionaryType') }}
       </a-button>
     </template>
@@ -262,6 +262,7 @@ useFieldAccess('system:dict-type');
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'status'">
             <TableStatusSwitch
+              v-access:code="'system:dict-type:status'"
               :checked="record.status === 1"
               :request="(checked: boolean) => handleStatusChange(record, checked)"
             />
@@ -270,10 +271,21 @@ useFieldAccess('system:dict-type');
             <a-button size="small" type="link" @click="handleDictData(record)">
               {{ $t('system.texts.dictionaryEntries') }}
             </a-button>
-            <a-button size="small" type="link" @click="handleEdit(record)">
+            <a-button
+              v-access:code="'system:dict-type:edit'"
+              size="small"
+              type="link"
+              @click="handleEdit(record)"
+            >
               {{ $t('system.texts.edit') }}
             </a-button>
-            <a-button danger size="small" type="link" @click="handleDelete(record)">
+            <a-button
+              v-access:code="'system:dict-type:delete'"
+              danger
+              size="small"
+              type="link"
+              @click="handleDelete(record)"
+            >
               {{ $t('system.texts.delete') }}
             </a-button>
           </template>

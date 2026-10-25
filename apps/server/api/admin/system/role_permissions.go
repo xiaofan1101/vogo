@@ -21,7 +21,7 @@ type RoleWorkspaceRes struct {
 
 type RolePermissionSaveReq struct {
 	g.Meta `path:"/permissions" method:"post" tags:"角色管理" summary:"原子保存角色资料及四类权限，版本冲突返回 409"`
-	RoleEditReq
+	RoleProfile
 }
 
 type RolePermissionSaveRes struct{}

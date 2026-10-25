@@ -218,7 +218,7 @@ useFieldAccess('system:post');
         @disable="handleBatchStatus(false)"
         @enable="handleBatchStatus(true)"
       />
-      <a-button type="primary" @click="handleAdd">
+      <a-button v-access:code="'system:post:add'" type="primary" @click="handleAdd">
         {{ $t('system.texts.addPost') }}
       </a-button>
     </template>
@@ -243,15 +243,27 @@ useFieldAccess('system:post');
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'status'">
             <TableStatusSwitch
+              v-access:code="'system:post:edit'"
               :checked="record.status === 1"
               :request="(checked: boolean) => handleStatusChange(record, checked)"
             />
           </template>
           <template v-if="column.key === 'action'">
-            <a-button size="small" type="link" @click="handleEdit(record)">
+            <a-button
+              v-access:code="'system:post:edit'"
+              size="small"
+              type="link"
+              @click="handleEdit(record)"
+            >
               {{ $t('system.texts.edit') }}
             </a-button>
-            <a-button danger size="small" type="link" @click="handleDelete(record)">
+            <a-button
+              v-access:code="'system:post:delete'"
+              danger
+              size="small"
+              type="link"
+              @click="handleDelete(record)"
+            >
               {{ $t('system.texts.delete') }}
             </a-button>
           </template>

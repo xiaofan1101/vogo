@@ -42,8 +42,6 @@
     "GET /admin/platform/commerce/payment/config": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/queue/list": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/queue/overview": "dedicated authority, personal identity, infrastructure or dynamic resource",
-    "GET /admin/role/field-permission/catalog": "dedicated authority, personal identity, infrastructure or dynamic resource",
-    "GET /admin/role/menu-ids": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/user/info": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/user/notification-preferences": "dedicated infrastructure or aggregate endpoint",
     "GET /admin/user/profile": "dedicated infrastructure or aggregate endpoint",
@@ -33276,27 +33274,6 @@
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
-      "resource": "system:role"
-    },
-    "POST /admin/role/edit": {
-      "inputs": {
-        "apiPermissions": "system:role.apiPermissions",
-        "code": "system:role.code",
-        "dataScope": "system:role.dataScope",
-        "deptIds": "system:role.deptIds",
-        "fieldPermissions": "system:role.fieldPermissions",
-        "menuIds": "system:role.menuIds",
-        "name": "system:role.name",
-        "remark": "system:role.remark",
-        "sort": "system:role.sort",
-        "status": "system:role.status",
-        "validFrom": "system:role.validFrom",
-        "validUntil": "system:role.validUntil"
-      },
-      "operation": "RoleEdit",
-      "outputs": {},
-      "queries": {},
-      "recordKey": "id",
       "resource": "system:role"
     },
     "POST /admin/role/permissions": {

@@ -56,7 +56,7 @@ func (c *cRole) SavePermissions(ctx context.Context, req *v1.RolePermissionSaveR
 	if req.CatalogVersion == "" || (req.Id > 0 && req.Version == "") {
 		return nil, gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "请先读取角色及目录版本")
 	}
-	if err := systemservice.Role().Edit(ctx, mapRoleEditInput(&req.RoleEditReq)); err != nil {
+	if err := systemservice.Role().Edit(ctx, mapRoleEditInput(&req.RoleProfile)); err != nil {
 		return nil, err
 	}
 	return &v1.RolePermissionSaveRes{}, nil

@@ -84,7 +84,7 @@ func TestAdminApiResponseIDsDoNotSerializeAsJSONNumbers(t *testing.T) {
 		fields []string
 	}{
 		{system.RoleItem{}, []string{"DeptIds"}},
-		{system.RoleMenuIdsRes{}, []string{"MenuIds"}},
+		{system.RoleWorkspaceRes{}, []string{"MenuIds"}},
 		{system.UserItem{}, []string{"RoleIds", "DeptScopeIds"}},
 	} {
 		for _, field := range item.fields {

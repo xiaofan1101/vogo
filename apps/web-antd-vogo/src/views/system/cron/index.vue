@@ -256,7 +256,7 @@ useFieldAccess('system:cron');
         @disable="handleBatchStatus(false)"
         @enable="handleBatchStatus(true)"
       />
-      <a-button type="primary" @click="handleAdd">
+      <a-button v-access:code="'system:cron:add'" type="primary" @click="handleAdd">
         {{ $t('system.texts.addScheduledTask') }}
       </a-button>
     </template>
@@ -281,6 +281,7 @@ useFieldAccess('system:cron');
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'status'">
             <TableStatusSwitch
+              v-access:code="'system:cron:status'"
               :checked="record.status === 1"
               :request="(checked: boolean) => handleStatusChange(record, checked)"
             />
@@ -294,13 +295,29 @@ useFieldAccess('system:cron');
             >
               {{ $t('system.texts.logs') }}
             </a-button>
-            <a-button size="small" type="link" @click="handleRun(record)">
+            <a-button
+              v-access:code="'system:cron:run'"
+              size="small"
+              type="link"
+              @click="handleRun(record)"
+            >
               {{ $t('system.texts.execute') }}
             </a-button>
-            <a-button size="small" type="link" @click="handleEdit(record)">
+            <a-button
+              v-access:code="'system:cron:edit'"
+              size="small"
+              type="link"
+              @click="handleEdit(record)"
+            >
               {{ $t('system.texts.edit') }}
             </a-button>
-            <a-button danger size="small" type="link" @click="handleDelete(record)">
+            <a-button
+              v-access:code="'system:cron:delete'"
+              danger
+              size="small"
+              type="link"
+              @click="handleDelete(record)"
+            >
               {{ $t('system.texts.delete') }}
             </a-button>
           </template>

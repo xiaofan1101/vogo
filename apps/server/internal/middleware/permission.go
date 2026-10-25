@@ -141,9 +141,6 @@ var permissionRules = map[string]permissionRule{
 	"GET /admin/role/workspace":                         {codes: []string{"system:role:list", "system:role:edit", "system:role:add"}},
 	"POST /admin/role/permissions":                      {createCode: "system:role:add", updateCode: "system:role:edit"},
 	"GET /admin/role/list":                              {codes: []string{"system:role:list"}},
-	"GET /admin/role/menu-ids":                          {codes: []string{"system:role:list"}},
-	"GET /admin/role/field-permission/catalog":          {codes: []string{"system:role:list"}},
-	"POST /admin/role/edit":                             {createCode: "system:role:add", updateCode: "system:role:edit"},
 	"POST /admin/role/delete":                           {codes: []string{"system:role:delete"}},
 	"POST /admin/role/status":                           {codes: []string{"system:role:edit"}},
 

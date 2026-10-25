@@ -40,7 +40,7 @@ OVERRIDES = {
  '/admin/export-task':'system:export-task','/admin/cms/doc/category':'cms:doc-category','/admin/monitor/alerts':'monitor:alert-incident',
 }
 # These are dedicated authority/protocol tools, not ordinary data fields.
-EXCLUDED_PREFIXES = ['/admin/dept/members','/admin/dept/member-primary','/admin/dept/member-associate','/admin/member/oauth/','/admin/member/sms-login/','/admin/identity-source/','/admin/flow-center/','/admin/notification-center/','/admin/open-api/','/admin/role/workspace','/admin/role/permissions','/admin/role/scope-preview','/admin/role/field-permission','/admin/role/menu-ids','/admin/platform/backup/download','/admin/platform/backup/export','/admin/platform/backup/restore','/admin/auth/','/admin/user/info','/admin/user/change-password','/admin/user/preferences','/admin/menu/all','/admin/deleted-data/','/admin/system/migration','/admin/migration/','/admin/queue/','/admin/storage/','/admin/monitor/overview','/admin/monitor/server','/admin/online/','/admin/dashboard/']
+EXCLUDED_PREFIXES = ['/admin/dept/members','/admin/dept/member-primary','/admin/dept/member-associate','/admin/member/oauth/','/admin/member/sms-login/','/admin/identity-source/','/admin/flow-center/','/admin/notification-center/','/admin/open-api/','/admin/role/workspace','/admin/role/scope-preview','/admin/platform/backup/download','/admin/platform/backup/export','/admin/platform/backup/restore','/admin/auth/','/admin/user/info','/admin/user/change-password','/admin/user/preferences','/admin/menu/all','/admin/deleted-data/','/admin/system/migration','/admin/migration/','/admin/queue/','/admin/storage/','/admin/monitor/overview','/admin/monitor/server','/admin/online/','/admin/dashboard/']
 EXCLUDED_PREFIXES += ['/admin/platform/agent-manager/gateway-certificate','/admin/platform/commerce/payment/config','/admin/platform/commerce/payment/channel-list','/admin/monitor/alert-rules/test-channel']
 STRUCTURAL = {'id','ids','tenantId','page','pageSize','total','items','item','children','records','record','detail','data','success','message','resource','resources','targetTenantId','revision','version','catalogVersion','expectedVersion','expectedDraftVersion','draftVersion','keepSecret','secretSettingsMode','secretSettings','activation','arch','os','validityMinutes','replace','reset','removeMissing','deleteBatchId','deleteParentId','isBuiltin','isPlatformSuperAdmin','hasChildren','parentId','pid','treePath','level','enabledActions','searchableFields','effectiveStatus','validityState'}
 AUTHORITY = {'identitySourceId','localLoginEnabled','fieldPermissions','apiPermissions','menuIds','roleIds','deptScopeIds','deptIds','dataScope','apiRoleId','apiRoleName','mustChangePassword','lockedUntil','isLocked'}
@@ -340,8 +340,8 @@ for route,(owner,outputs) in AGGREGATES.items():
  ROUTES[route]={'resource':owner,'inputs':{},'queries':{},'outputs':outputs,'recordKey':'','operation':'aggregate'}
 # Authority catalogs remain available to authorized role managers, while the
 # role's ordinary business fields use the same rules as the list/editor.
-role_write = ROUTES['POST /admin/role/edit']
-ROUTES['POST /admin/role/permissions'] = {**role_write, 'operation': 'role-permissions-save'}
+# Role profile and its four permission kinds are saved atomically through one route.
+ROUTES['POST /admin/role/permissions'] = {**ROUTES['POST /admin/role/permissions'], 'operation': 'role-permissions-save'}
 role_outputs = ROUTES['GET /admin/role/list']['outputs']
 ROUTES['GET /admin/role/workspace'] = {'resource': 'system:role', 'inputs': {}, 'queries': {}, 'outputs': {'role.' + path.removeprefix('items[].'): ref for path, ref in role_outputs.items() if path.startswith('items[].')}, 'recordKey': 'id', 'operation': 'role-workspace'}
 for route in ['POST /admin/role/permissions', 'GET /admin/role/workspace']:

@@ -14930,21 +14930,6 @@
         },
         "type": "object"
       },
-      "admin.system.FieldPermissionCatalogReq": {
-        "properties": {},
-        "type": "object"
-      },
-      "admin.system.FieldPermissionCatalogRes": {
-        "properties": {
-          "resources": {
-            "items": {
-              "$ref": "#/components/schemas/admin.system.FieldPermissionResource"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
       "admin.system.FieldPermissionField": {
         "properties": {
           "allowedModes": {
@@ -18422,91 +18407,6 @@
         "properties": {},
         "type": "object"
       },
-      "admin.system.RoleEditReq": {
-        "properties": {
-          "apiPermissions": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "catalogVersion": {
-            "maxLength": 64,
-            "type": "string"
-          },
-          "code": {
-            "type": "string"
-          },
-          "dataScope": {
-            "default": 3,
-            "format": "int32",
-            "type": "integer"
-          },
-          "deptIds": {
-            "items": {
-              "format": "int64",
-              "type": "integer"
-            },
-            "type": "array"
-          },
-          "fieldPermissions": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "id": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "menuIds": {
-            "items": {
-              "format": "int64",
-              "type": "integer"
-            },
-            "type": "array"
-          },
-          "name": {
-            "type": "string"
-          },
-          "remark": {
-            "type": "string"
-          },
-          "sort": {
-            "default": 0,
-            "format": "int32",
-            "type": "integer"
-          },
-          "status": {
-            "default": 1,
-            "format": "int32",
-            "type": "integer"
-          },
-          "validFrom": {
-            "format": "date-time",
-            "nullable": true,
-            "type": "string"
-          },
-          "validUntil": {
-            "format": "date-time",
-            "nullable": true,
-            "type": "string"
-          },
-          "version": {
-            "maxLength": 64,
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "name"
-        ],
-        "type": "object"
-      },
-      "admin.system.RoleEditRes": {
-        "properties": {},
-        "type": "object"
-      },
       "admin.system.RoleItem": {
         "properties": {
           "apiPermissions": {
@@ -18653,29 +18553,6 @@
         },
         "type": "object"
       },
-      "admin.system.RoleMenuIdsReq": {
-        "properties": {
-          "roleId": {
-            "format": "int64",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "roleId"
-        ],
-        "type": "object"
-      },
-      "admin.system.RoleMenuIdsRes": {
-        "properties": {
-          "menuIds": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
       "admin.system.RolePermissionDept": {
         "properties": {
           "assignable": {
@@ -18816,6 +18693,87 @@
       },
       "admin.system.RolePermissionSaveRes": {
         "properties": {},
+        "type": "object"
+      },
+      "admin.system.RoleProfile": {
+        "properties": {
+          "apiPermissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "catalogVersion": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "dataScope": {
+            "default": 3,
+            "format": "int32",
+            "type": "integer"
+          },
+          "deptIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "fieldPermissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "menuIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "remark": {
+            "type": "string"
+          },
+          "sort": {
+            "default": 0,
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "default": 1,
+            "format": "int32",
+            "type": "integer"
+          },
+          "validFrom": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "validUntil": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "version": {
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ],
         "type": "object"
       },
       "admin.system.RoleScopePreviewReq": {
@@ -57371,178 +57329,6 @@
         "x-response-type": "RoleDeleteRes"
       }
     },
-    "/api/v1/admin/role/edit": {
-      "post": {
-        "operationId": "RoleEdit",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/admin.system.RoleEditReq"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/SuccessResponse"
-                    },
-                    {
-                      "properties": {
-                        "data": {
-                          "$ref": "#/components/schemas/admin.system.RoleEditRes"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "请求成功"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "请求参数或业务校验失败"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "身份认证失败"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "权限不足"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "服务器内部错误"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "创建或更新角色",
-        "tags": [
-          "角色管理"
-        ],
-        "x-permission": "create=system:role:add; update=system:role:edit",
-        "x-request-type": "RoleEditReq",
-        "x-response-type": "RoleEditRes"
-      }
-    },
-    "/api/v1/admin/role/field-permission/catalog": {
-      "get": {
-        "operationId": "FieldPermissionCatalog",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/SuccessResponse"
-                    },
-                    {
-                      "properties": {
-                        "data": {
-                          "$ref": "#/components/schemas/admin.system.FieldPermissionCatalogRes"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "请求成功"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "请求参数或业务校验失败"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "身份认证失败"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "权限不足"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "服务器内部错误"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "获取字段权限目录",
-        "tags": [
-          "角色管理"
-        ],
-        "x-permission": "system:role:list",
-        "x-request-type": "FieldPermissionCatalogReq",
-        "x-response-type": "FieldPermissionCatalogRes"
-      }
-    },
     "/api/v1/admin/role/list": {
       "get": {
         "operationId": "RoleList",
@@ -57717,98 +57503,6 @@
         "x-permission": "system:role:list",
         "x-request-type": "RoleListReq",
         "x-response-type": "RoleListRes"
-      }
-    },
-    "/api/v1/admin/role/menu-ids": {
-      "get": {
-        "operationId": "RoleMenuIds",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "roleId",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/SuccessResponse"
-                    },
-                    {
-                      "properties": {
-                        "data": {
-                          "$ref": "#/components/schemas/admin.system.RoleMenuIdsRes"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "请求成功"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "请求参数或业务校验失败"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "身份认证失败"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "权限不足"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "服务器内部错误"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "获取角色关联的菜单ID列表",
-        "tags": [
-          "角色管理"
-        ],
-        "x-permission": "system:role:list",
-        "x-request-type": "RoleMenuIdsReq",
-        "x-response-type": "RoleMenuIdsRes"
       }
     },
     "/api/v1/admin/role/permissions": {

@@ -44,6 +44,10 @@ import UserEdit from './edit.vue';
 
 defineOptions({ name: 'UserManagement' });
 const { hasAccessByCodes } = useAccess();
+// 导出任务要求同时具备创建导出任务和导出用户两个权限，与服务端校验一致。
+const canExportUsers = computed(
+  () => hasAccessByCodes(['system:export:create']) && hasAccessByCodes(['system:user:export']),
+);
 const { ready: fieldsReady } = useFieldAccess('system:user');
 const deptOptions = ref<{ label: string; value: string }[]>([]);
 const postOptions = ref<{ label: string; value: string }[]>([]);
@@ -514,7 +518,7 @@ onMounted(loadSearchOptions);
             {{ $t('system.texts.import') }}
           </a-button>
         </a-upload>
-        <a-button v-access:code="'system:export:create'" :loading="exporting" @click="handleExport">
+        <a-button v-if="canExportUsers" :loading="exporting" @click="handleExport">
           <template #icon><IconifyIcon icon="lucide:download" /></template>
           {{ $t('system.texts.export') }}
         </a-button>

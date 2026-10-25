@@ -225,7 +225,7 @@ useFieldAccess('system:menu');
         @disable="handleBatchStatus(false)"
         @enable="handleBatchStatus(true)"
       />
-      <a-button type="primary" @click="handleAdd">
+      <a-button v-access:code="'system:menu:add'" type="primary" @click="handleAdd">
         {{ $t('system.texts.addMenu') }}
       </a-button>
     </template>
@@ -268,10 +268,21 @@ useFieldAccess('system:menu');
             />
           </template>
           <template v-else-if="column.key === 'action'">
-            <a-button size="small" type="link" @click="handleEdit(record)">
+            <a-button
+              v-access:code="'system:menu:edit'"
+              size="small"
+              type="link"
+              @click="handleEdit(record)"
+            >
               {{ $t('system.texts.edit') }}
             </a-button>
-            <a-button danger size="small" type="link" @click="handleDelete(record)">
+            <a-button
+              v-access:code="'system:menu:delete'"
+              danger
+              size="small"
+              type="link"
+              @click="handleDelete(record)"
+            >
               {{ $t('system.texts.delete') }}
             </a-button>
           </template>

@@ -234,7 +234,7 @@ onMounted(() => {
           @disable="handleBatchStatus(false)"
           @enable="handleBatchStatus(true)"
         />
-        <a-button type="primary" @click="handleAdd">
+        <a-button v-access:code="'system:dict-data:add'" type="primary" @click="handleAdd">
           {{ $t('system.texts.addEntry') }}
         </a-button>
       </template>
@@ -271,15 +271,27 @@ onMounted(() => {
         </template>
         <template v-if="column.dataIndex === 'status'">
           <TableStatusSwitch
+            v-access:code="'system:dict-data:status'"
             :checked="record.status === 1"
             :request="(checked: boolean) => handleStatusChange(record, checked)"
           />
         </template>
         <template v-if="column.key === 'action'">
-          <a-button size="small" type="link" @click="handleEdit(record)">
+          <a-button
+            v-access:code="'system:dict-data:edit'"
+            size="small"
+            type="link"
+            @click="handleEdit(record)"
+          >
             {{ $t('system.texts.edit') }}
           </a-button>
-          <a-button danger size="small" type="link" @click="handleDelete(record)">
+          <a-button
+            v-access:code="'system:dict-data:delete'"
+            danger
+            size="small"
+            type="link"
+            @click="handleDelete(record)"
+          >
             {{ $t('system.texts.delete') }}
           </a-button>
         </template>

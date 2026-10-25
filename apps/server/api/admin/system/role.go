@@ -43,11 +43,10 @@ type RoleItem struct {
 	Remark           string      `json:"remark"`
 }
 
-// RoleEditReq 角色编辑请求（创建/更新）
-type RoleEditReq struct {
-	Version          string `json:"version" v:"max-length:64"`
-	CatalogVersion   string `json:"catalogVersion" v:"max-length:64"`
-	g.Meta           `path:"/edit" method:"post" tags:"角色管理" summary:"创建或更新角色"`
+// RoleProfile 角色资料与四类权限，只通过权限工作区原子保存。
+type RoleProfile struct {
+	Version          string      `json:"version" v:"max-length:64"`
+	CatalogVersion   string      `json:"catalogVersion" v:"max-length:64"`
 	Id               int64       `json:"id"`
 	Name             string      `json:"name" v:"required#角色名称不能为空"`
 	Code             string      `json:"code" v:"required#角色编码不能为空"`
@@ -62,9 +61,6 @@ type RoleEditReq struct {
 	Remark           string      `json:"remark"`
 	MenuIds          []int64     `json:"menuIds"`
 }
-
-// RoleEditRes 角色编辑响应
-type RoleEditRes struct{}
 
 // RoleDeleteReq 角色删除请求
 type RoleDeleteReq struct {
@@ -84,14 +80,3 @@ type RoleStatusReq struct {
 
 // RoleStatusRes 角色状态修改响应
 type RoleStatusRes struct{}
-
-// RoleMenuIdsReq 获取角色菜单ID列表请求
-type RoleMenuIdsReq struct {
-	g.Meta `path:"/menu-ids" method:"get" tags:"角色管理" summary:"获取角色关联的菜单ID列表"`
-	RoleId int64 `json:"roleId" v:"required#角色ID不能为空"`
-}
-
-// RoleMenuIdsRes 角色菜单ID列表响应
-type RoleMenuIdsRes struct {
-	MenuIds []string `json:"menuIds"`
-}

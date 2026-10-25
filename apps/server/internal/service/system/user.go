@@ -1027,11 +1027,12 @@ func (s *sUser) Delete(ctx context.Context, ids []int64) error {
 			if err := checkUserDataScopeAccess(ctx, id); err != nil {
 				return err
 			}
-			if err := ensureNotDeptLeaderTx(ctx, tx, tenantId, id); err != nil {
-				return err
-			}
+			// 先锁用户行再检查是否担任负责人，与同时设置负责人的事务互斥。
 			state, err := loadUserProtectionState(ctx, tenantId, id, true)
 			if err != nil {
+				return err
+			}
+			if err := ensureNotDeptLeaderTx(ctx, tx, tenantId, id); err != nil {
 				return err
 			}
 			hasSuperRole, err := userHasPlatformSuperAdminRole(ctx, tenantId, id, superRoleId)

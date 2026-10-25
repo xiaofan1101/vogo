@@ -667,12 +667,13 @@ func monitorAlertMetricValueTx(ctx context.Context, tx gdb.TX, rule entity.Monit
 }
 
 // monitorQueueBacklogSecondsTx 返回业务队列里等待最久的一项已等待的秒数，没有积压时为 0。
+// 等待从开始排队算起：人工重试会重新计时，告警投递从到期时间算起，尚未到期的不算积压。
 func monitorQueueBacklogSecondsTx(ctx context.Context, tx gdb.TX, tenantID string, now time.Time) (float64, bool, error) {
-	value, err := tx.Ctx(ctx).Raw(`SELECT MIN(created_at) FROM (
-			SELECT created_at FROM sys_attachment_delete_queue WHERE tenant_id=$1 AND status IN ('pending','provisioning')
-			UNION ALL SELECT created_at FROM sys_export_task WHERE tenant_id=$1 AND status='queued' AND deleted_at IS NULL
-			UNION ALL SELECT created_at FROM monitor_alert_delivery WHERE tenant_id=$1 AND status='queued'
-		) waiting`, tenantID).Value()
+	value, err := tx.Ctx(ctx).Raw(`SELECT MIN(waiting_since) FROM (
+			SELECT queued_at AS waiting_since FROM sys_attachment_delete_queue WHERE tenant_id=$1 AND status IN ('pending','provisioning')
+			UNION ALL SELECT queued_at FROM sys_export_task WHERE tenant_id=$1 AND status='queued' AND deleted_at IS NULL
+			UNION ALL SELECT scheduled_at FROM monitor_alert_delivery WHERE tenant_id=$1 AND status='queued' AND scheduled_at<=$2
+		) waiting`, tenantID, now).Value()
 	if err != nil {
 		return 0, false, err
 	}

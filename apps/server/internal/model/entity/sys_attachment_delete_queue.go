@@ -20,6 +20,7 @@ type SysAttachmentDeleteQueue struct {
 	Error          string      `json:"error"           orm:"error"           description:""`
 	RetryCount     int         `json:"retry_count"     orm:"retry_count"     description:""`
 	CreatedAt      *gtime.Time `json:"created_at"      orm:"created_at"      description:""`
+	QueuedAt       *gtime.Time `json:"queued_at"       orm:"queued_at"       description:"开始等待处理的时间；人工重试或重新申请清理时更新，用于计算积压时长"`
 	ProcessedAt    *gtime.Time `json:"processed_at"    orm:"processed_at"    description:""`
 	PurgeRequested bool        `json:"purge_requested" orm:"purge_requested" description:"已请求永久删除；对象清理成功后才移除元数据，与恢复互斥"`
 }

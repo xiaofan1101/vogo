@@ -425,11 +425,13 @@ CREATE TABLE shared.sys_attachment_delete_queue (
     error text DEFAULT ''::text NOT NULL,
     retry_count integer DEFAULT 0 NOT NULL,
     created_at timestamp with time zone DEFAULT now(),
+    queued_at timestamp with time zone DEFAULT now() NOT NULL,
     processed_at timestamp with time zone,
     purge_requested boolean DEFAULT false NOT NULL,
     CONSTRAINT sys_attachment_delete_queue_pkey PRIMARY KEY (id),
     CONSTRAINT chk_sys_attachment_delete_queue_locator CHECK (btrim(url) <> '')
 );
+COMMENT ON COLUMN shared.sys_attachment_delete_queue.queued_at IS '开始等待处理的时间；人工重试或重新申请清理时更新，用于计算积压时长';
 COMMENT ON COLUMN shared.sys_attachment_delete_queue.purge_requested IS '已请求永久删除；对象清理成功后才移除元数据，与恢复互斥';
 -- shared.sys_export_task
 CREATE TABLE shared.sys_export_task (
@@ -446,6 +448,7 @@ CREATE TABLE shared.sys_export_task (
     expires_at timestamp with time zone,
     started_at timestamp with time zone,
     finished_at timestamp with time zone,
+    queued_at timestamp with time zone DEFAULT now() NOT NULL,
     created_by bigint,
     updated_by bigint,
     deleted_by bigint,
@@ -2232,6 +2235,7 @@ COMMENT ON TABLE shared.monitor_alert_rule IS '系统监控告警规则';
 COMMENT ON TABLE shared.monitor_alert_incident IS '系统监控告警生命周期事件';
 COMMENT ON TABLE shared.monitor_alert_delivery IS '系统监控告警投递记录';
 COMMENT ON TABLE shared.sys_export_task IS '租户异步导出任务及受保护附件引用';
+COMMENT ON COLUMN shared.sys_export_task.queued_at IS '开始排队的时间；人工重试时更新，用于计算积压时长';
 COMMENT ON TABLE shared.tenant_member IS '租户业务会员表';
 COMMENT ON COLUMN shared.tenant_member.user_id IS '租户内唯一且不可复用的业务用户ID';
 COMMENT ON COLUMN shared.tenant_member.real_name IS '会员真实姓名';

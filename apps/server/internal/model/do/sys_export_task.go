@@ -26,6 +26,7 @@ type SysExportTask struct {
 	ExpiresAt    *gtime.Time //
 	StartedAt    *gtime.Time //
 	FinishedAt   *gtime.Time //
+	QueuedAt     *gtime.Time // 开始排队的时间；人工重试时更新，用于计算积压时长
 	CreatedBy    any         //
 	UpdatedBy    any         //
 	DeletedBy    any         //

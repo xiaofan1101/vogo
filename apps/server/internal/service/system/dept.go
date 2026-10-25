@@ -207,11 +207,12 @@ func ensureDeptLeaderTx(ctx context.Context, tx gdb.TX, tenantId string, leaderU
 	if leaderUserId == 0 {
 		return nil
 	}
-	count, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: leaderUserId, TenantId: tenantId}).Count()
+	// 共享锁保持到提交：同时删除该用户的事务会等待，并在之后看到他已是负责人。
+	leader, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: leaderUserId, TenantId: tenantId}).Fields("id").Lock(gdb.LockForShare).Value()
 	if err != nil {
 		return err
 	}
-	if count == 0 {
+	if leader.Int64() == 0 {
 		return inputerror.Invalid("负责人不存在或已删除")
 	}
 	return nil

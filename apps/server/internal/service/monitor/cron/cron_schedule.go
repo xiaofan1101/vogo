@@ -82,7 +82,8 @@ func planCronSchedule(expression string, policy int, first, now time.Time) (time
 	if first.After(now) {
 		return time.Time{}, first, nil
 	}
-	next := schedule.Next(now)
+	// 表达式按系统时区解释（time.Local 随 system.timezone 更新），不受数据库会话时区影响，与编辑时的预览一致。
+	next := schedule.Next(now.In(time.Local))
 	if next.IsZero() {
 		return time.Time{}, time.Time{}, fmt.Errorf("Cron 表达式没有下一次执行时间")
 	}

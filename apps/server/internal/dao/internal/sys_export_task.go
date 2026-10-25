@@ -34,6 +34,7 @@ type SysExportTaskColumns struct {
 	ExpiresAt    string //
 	StartedAt    string //
 	FinishedAt   string //
+	QueuedAt     string // 开始排队的时间；人工重试时更新，用于计算积压时长
 	CreatedBy    string //
 	UpdatedBy    string //
 	DeletedBy    string //
@@ -57,6 +58,7 @@ var sysExportTaskColumns = SysExportTaskColumns{
 	ExpiresAt:    "expires_at",
 	StartedAt:    "started_at",
 	FinishedAt:   "finished_at",
+	QueuedAt:     "queued_at",
 	CreatedBy:    "created_by",
 	UpdatedBy:    "updated_by",
 	DeletedBy:    "deleted_by",

@@ -99,3 +99,31 @@ func TestDictDataRejectsDuplicateValuePostgres(t *testing.T) {
 		return nil
 	})
 }
+
+// 不存在的字典类型不写缓存，否则任何登录用户都能用随意的编码填满缓存。
+func TestDictOptionsCacheOnlyDefinedTypesPostgres(t *testing.T) {
+	tenantID := pgtest.NewTenant(t)
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
+	t.Cleanup(func() { InvalidateDictOptions(context.Background(), tenantID) })
+
+	unknown := fmt.Sprintf("missing_%d", utility.GenID())
+	options, err := DictData().Options(ctx, []string{unknown, "sys_user_gender"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(options[unknown]) != 0 {
+		t.Fatalf("an unknown dictionary must come back empty, got %#v", options[unknown])
+	}
+	for dictType, want := range map[string]int64{unknown: 0, "sys_user_gender": 1} {
+		exists, err := g.Redis().Exists(ctx, dictOptionsCacheKey(tenantID, dictType))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if exists != want {
+			t.Fatalf("cache entry for %s: exists=%d, want %d", dictType, exists, want)
+		}
+	}
+	if _, err := DictData().Options(ctx, []string{"Bad Type!"}); err == nil {
+		t.Fatal("a dictionary code outside the allowed characters must be rejected")
+	}
+}

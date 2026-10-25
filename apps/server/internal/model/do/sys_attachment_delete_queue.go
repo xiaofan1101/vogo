@@ -22,6 +22,7 @@ type SysAttachmentDeleteQueue struct {
 	Error          any         //
 	RetryCount     any         //
 	CreatedAt      *gtime.Time //
+	QueuedAt       *gtime.Time // 开始等待处理的时间；人工重试或重新申请清理时更新，用于计算积压时长
 	ProcessedAt    *gtime.Time //
 	PurgeRequested any         // 已请求永久删除；对象清理成功后才移除元数据，与恢复互斥
 }

@@ -283,7 +283,7 @@ func (s *sExportTask) Retry(ctx context.Context, id int64) error {
 	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		result, err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: id, TenantId: tenantID, CreatedBy: bizctx.UserID(ctx), Status: "failed"}).
 			Data(do.SysExportTask{Status: "queued", Progress: 0, RowCount: 0, FileName: "", AttachmentId: 0,
-				Error: "", ExpiresAt: nil, StartedAt: nil, FinishedAt: nil, UpdatedBy: bizctx.UserID(ctx)}).Update()
+				Error: "", ExpiresAt: nil, StartedAt: nil, FinishedAt: nil, QueuedAt: gtime.Now(), UpdatedBy: bizctx.UserID(ctx)}).Update()
 		if err != nil {
 			return err
 		}

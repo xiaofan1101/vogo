@@ -37,7 +37,7 @@ type DictTypeEditReq struct {
 	g.Meta `path:"/edit" method:"post" tags:"字典类型管理" summary:"创建或更新字典类型" transaction:"service"`
 	Id     int64  `json:"id"`
 	Name   string `json:"name" v:"required#字典名称不能为空"`
-	Type   string `json:"type" v:"required#字典类型编码不能为空"`
+	Type   string `json:"type" v:"required|regex:^[a-z][a-z0-9_]{0,63}$#字典类型编码不能为空|字典类型编码只能包含小写字母、数字和下划线，以字母开头，最长 64 位"`
 	Status int    `json:"status" d:"1" v:"in:1,2#状态值无效"`
 	Sort   int    `json:"sort" d:"0"`
 	Remark string `json:"remark"`

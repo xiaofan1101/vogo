@@ -629,7 +629,7 @@ func (s *sAttachment) storeAttachmentSource(ctx context.Context, source attachme
 		}).Insert(); insertErr != nil {
 			return insertErr
 		}
-		if err := markStorageConfigInUseTx(ctx, tx, storage.Id); err != nil {
+		if err := markStorageConfigInUseTx(ctx, tx, storage); err != nil {
 			return err
 		}
 		_, updateErr := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).

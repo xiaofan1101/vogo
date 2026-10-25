@@ -7,6 +7,8 @@ import { type DictTypeApi, editDictTypeApi } from '#/api/system/dict-type';
 import { invalidateDictOptions } from '#/composables/use-dict-options';
 import { $t } from '#/locales';
 
+import { DICT_TYPE_CODE_PATTERN } from './dict-type-code';
+
 defineOptions({ name: 'DictTypeEdit' });
 
 const props = defineProps<{
@@ -31,7 +33,14 @@ const formState = ref<DictTypeApi.EditParams>({
 
 const rules = computed(() => ({
   name: [{ message: $t('system.texts.enterADictionaryName'), required: true, trigger: 'blur' }],
-  type: [{ message: $t('system.texts.enterADictionaryType'), required: true, trigger: 'blur' }],
+  type: [
+    { message: $t('system.texts.enterADictionaryType'), required: true, trigger: 'blur' },
+    {
+      message: $t('system.texts.dictionaryTypeCodeRule'),
+      pattern: DICT_TYPE_CODE_PATTERN,
+      trigger: 'blur',
+    },
+  ],
 }));
 
 watch(open, async (val) => {

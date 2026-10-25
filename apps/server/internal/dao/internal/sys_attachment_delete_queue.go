@@ -31,6 +31,7 @@ type SysAttachmentDeleteQueueColumns struct {
 	Error          string //
 	RetryCount     string //
 	CreatedAt      string //
+	QueuedAt       string // 开始等待处理的时间；人工重试或重新申请清理时更新，用于计算积压时长
 	ProcessedAt    string //
 	PurgeRequested string // 已请求永久删除；对象清理成功后才移除元数据，与恢复互斥
 }
@@ -47,6 +48,7 @@ var sysAttachmentDeleteQueueColumns = SysAttachmentDeleteQueueColumns{
 	Error:          "error",
 	RetryCount:     "retry_count",
 	CreatedAt:      "created_at",
+	QueuedAt:       "queued_at",
 	ProcessedAt:    "processed_at",
 	PurgeRequested: "purge_requested",
 }

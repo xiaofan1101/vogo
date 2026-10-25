@@ -41,3 +41,29 @@ func TestExportQueueShowsOnlyOwnTasksPostgres(t *testing.T) {
 		t.Fatalf("export queue overview must count only the current user's tasks, got %+v", stats)
 	}
 }
+
+// 重试一条几天前失败的记录后，积压时长从重试时算起，不按最初的创建时间。
+func TestQueueBacklogCountsFromRetryPostgres(t *testing.T) {
+	tenantID := pgtest.NewTenant(t)
+	id := utility.GenID()
+	if _, err := g.DB().Exec(context.Background(),
+		`INSERT INTO shared.sys_attachment_delete_queue (id, tenant_id, attachment_id, driver, path, url, status, created_at, queued_at) VALUES ($1, $2, 1, 'local', 'p', 'u', 'failed', NOW() - INTERVAL '3 days', NOW() - INTERVAL '3 days')`,
+		id, tenantID); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = g.DB().Exec(context.Background(), "DELETE FROM shared.sys_attachment_delete_queue WHERE id=$1", id)
+	})
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
+
+	if err := QueueOps().Retry(ctx, QueueAttachment, id); err != nil {
+		t.Fatal(err)
+	}
+	stats, err := QueueOps().queueStats(ctx, QueueAttachment)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stats.Pending != 1 || stats.OldestPendingSeconds > 60 {
+		t.Fatalf("a retried item must count as waiting since the retry, got %+v", stats)
+	}
+}

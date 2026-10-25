@@ -24,6 +24,7 @@ type SysExportTask struct {
 	ExpiresAt    *gtime.Time `json:"expires_at"    orm:"expires_at"    description:""`
 	StartedAt    *gtime.Time `json:"started_at"    orm:"started_at"    description:""`
 	FinishedAt   *gtime.Time `json:"finished_at"   orm:"finished_at"   description:""`
+	QueuedAt     *gtime.Time `json:"queued_at"     orm:"queued_at"     description:"开始排队的时间；人工重试时更新，用于计算积压时长"`
 	CreatedBy    int64       `json:"created_by"    orm:"created_by"    description:""`
 	UpdatedBy    int64       `json:"updated_by"    orm:"updated_by"    description:""`
 	DeletedBy    int64       `json:"deleted_by"    orm:"deleted_by"    description:""`

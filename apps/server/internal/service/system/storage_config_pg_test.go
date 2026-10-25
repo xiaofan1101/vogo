@@ -14,6 +14,7 @@ import (
 	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/testutil/sourcecheck"
 )
 
 const testStorageSecretKey = "0123456789abcdef0123456789abcdef"
@@ -77,7 +78,7 @@ func TestStorageConfigKeepsSecretsAndGuardsUsedConfigsPostgres(t *testing.T) {
 			return err
 		}
 
-		if err := markStorageConfigInUseTx(ctx, tx, id); err != nil {
+		if err := markStorageConfigInUseTx(ctx, tx, config); err != nil {
 			return err
 		}
 		if err := StorageConfig().Delete(ctx, id); err == nil || !strings.Contains(err.Error(), "已有附件") {
@@ -180,4 +181,58 @@ func TestAttachmentsUseTheirRecordedStorageConfigPostgres(t *testing.T) {
 		}
 		return nil
 	})
+}
+
+// 上传先写文件、后记录配置已被使用；这期间配置被改位置或删除，这次上传必须失败，由补偿队列清理已写入的文件。
+func TestMarkingStorageInUseRejectsConfigChangedDuringUploadPostgres(t *testing.T) {
+	t.Setenv("VOGO_JOB_CENTER_AES_KEY", testStorageSecretKey)
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		id, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Name: "上传中", Driver: "local", LocalPath: t.TempDir(), Status: 1})
+		if err != nil {
+			return err
+		}
+		snapshot, err := loadStorageConfigTx(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if _, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Id: id, Name: "上传中", Driver: "local", LocalPath: t.TempDir(), Status: 1}); err != nil {
+			return err
+		}
+		if err := markStorageConfigInUseTx(ctx, tx, snapshot); err == nil {
+			t.Fatal("an upload must not be recorded against a config whose location changed meanwhile")
+		}
+		current, err := loadStorageConfigTx(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if err := markStorageConfigInUseTx(ctx, tx, current); err != nil {
+			return err
+		}
+
+		removed, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Name: "将删除", Driver: "local", LocalPath: t.TempDir(), Status: 1})
+		if err != nil {
+			return err
+		}
+		removedSnapshot, err := loadStorageConfigTx(ctx, tx, removed)
+		if err != nil {
+			return err
+		}
+		if err := StorageConfig().Delete(ctx, removed); err != nil {
+			return err
+		}
+		if err := markStorageConfigInUseTx(ctx, tx, removedSnapshot); err == nil {
+			t.Fatal("an upload must not be recorded against a deleted config")
+		}
+		return nil
+	})
+}
+
+// 编辑、删除、设默认先锁住配置行，与上传记录「已使用」互相等待，不会各自读到旧状态。
+func TestStorageConfigChangesLockTheConfigRow(t *testing.T) {
+	source := sourcecheck.Read(t, "storage_config.go")
+	for _, name := range []string{"loadStorageConfigTx", "markStorageConfigInUseTx"} {
+		if body := sourcecheck.FunctionBody(t, source, name); !strings.Contains(body, "LockUpdate()") {
+			t.Fatalf("%s must lock the config row", name)
+		}
+	}
 }

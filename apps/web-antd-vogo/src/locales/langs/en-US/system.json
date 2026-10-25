@@ -461,6 +461,7 @@
     "confirmRemark": "Check note",
     "enterConfirmRemark": "Enter a check note",
     "checkedResult": "Checked result",
-    "cronConfirmHint": "The run was interrupted, so its result is unknown. Check the affected system, then record the result: failed runs can be retried, successful ones will not be retried."
+    "cronConfirmHint": "The run was interrupted, so its result is unknown. Check the affected system, then record the result: failed runs can be retried, successful ones will not be retried.",
+    "dictionaryTypeCodeRule": "Use lowercase letters, digits and underscores, starting with a letter, up to 64 characters"
   }
 }

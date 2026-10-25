@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
@@ -75,7 +76,14 @@ func RequestAttachmentPurgeTx(ctx context.Context, tx gdb.TX, id int64) error {
 	if row["purge_requested"].Bool() && (row["status"].String() == attachmentQueueStatusPending || row["status"].String() == attachmentQueueStatusProcessing) {
 		return nil
 	}
-	_, err = queue.Where("id", row["id"].Int64()).Data(do.SysAttachmentDeleteQueue{PurgeRequested: true, Status: attachmentQueueStatusPending, RetryCount: 0, Error: ""}).Update()
+	data := do.SysAttachmentDeleteQueue{PurgeRequested: true, Status: attachmentQueueStatusPending, RetryCount: 0, Error: ""}
+	// 已结束的记录重新排队，从现在开始计算等待时间；仍在等待或处理中的保持原起点。
+	switch row["status"].String() {
+	case attachmentQueueStatusPending, attachmentQueueStatusProvisioning, attachmentQueueStatusProcessing:
+	default:
+		data.QueuedAt = gtime.Now()
+	}
+	_, err = queue.Where("id", row["id"].Int64()).Data(data).Update()
 	return err
 }
 

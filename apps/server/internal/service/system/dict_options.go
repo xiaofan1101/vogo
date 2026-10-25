@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"strings"
 	"time"
 
@@ -25,10 +26,13 @@ const (
 	dictOptionsCachePrefix = "vogo:dict:options:"
 	dictOptionsCacheTTL    = 5 * time.Minute
 	maxDictOptionTypes     = 20
-	maxDictTypeLength      = 64
 )
 
+// dictTypeCodePattern 与创建字典类型时的编码规则一致。
+var dictTypeCodePattern = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
+
 // Options 返回各字典类型的启用选项。租户没有建立的类型继承平台字典；租户停用的类型返回空列表。
+// 只缓存租户或平台已建立的类型，不存在的类型每次查库，避免任意编码填满缓存。
 func (s *sDictData) Options(ctx context.Context, types []string) (map[string][]model.DictOption, error) {
 	types, err := normalizeDictTypes(types)
 	if err != nil {
@@ -47,7 +51,7 @@ func (s *sDictData) Options(ctx context.Context, types []string) (map[string][]m
 	if len(missing) == 0 {
 		return result, nil
 	}
-	loaded, err := loadDictOptions(ctx, tenant, missing)
+	loaded, defined, err := loadDictOptions(ctx, tenant, missing)
 	if err != nil {
 		return nil, err
 	}
@@ -57,7 +61,9 @@ func (s *sDictData) Options(ctx context.Context, types []string) (map[string][]m
 			options = []model.DictOption{}
 		}
 		result[dictType] = options
-		cacheDictOptions(ctx, tenant, dictType, options)
+		if defined[dictType] {
+			cacheDictOptions(ctx, tenant, dictType, options)
+		}
 	}
 	return result, nil
 }
@@ -70,7 +76,7 @@ func normalizeDictTypes(types []string) ([]string, error) {
 		if dictType == "" || seen[dictType] {
 			continue
 		}
-		if len(dictType) > maxDictTypeLength {
+		if !dictTypeCodePattern.MatchString(dictType) {
 			return nil, inputerror.Invalid("字典类型无效")
 		}
 		seen[dictType] = true
@@ -82,14 +88,15 @@ func normalizeDictTypes(types []string) ([]string, error) {
 	return result, nil
 }
 
-func loadDictOptions(ctx context.Context, tenant string, types []string) (map[string][]model.DictOption, error) {
+// loadDictOptions 返回各类型的启用选项，以及租户或平台已建立的类型。
+func loadDictOptions(ctx context.Context, tenant string, types []string) (map[string][]model.DictOption, map[string]bool, error) {
 	result := make(map[string][]model.DictOption, len(types))
+	defined := make(map[string]bool, len(types))
 	err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		rows, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: tenant}).WhereIn("type", types).Fields("type,status").All()
 		if err != nil {
 			return err
 		}
-		defined := make(map[string]bool, len(rows))
 		enabled := make([]string, 0, len(rows))
 		for _, row := range rows {
 			defined[row["type"].String()] = true
@@ -109,9 +116,9 @@ func loadDictOptions(ctx context.Context, tenant string, types []string) (map[st
 		if tenant == consts.DefaultTenantId || len(inherited) == 0 {
 			return nil
 		}
-		return readPlatformDictOptionsTx(ctx, tx, inherited, result)
+		return readPlatformDictOptionsTx(ctx, tx, inherited, result, defined)
 	})
-	return result, err
+	return result, defined, err
 }
 
 // scanDictOptionsTx 读取指定租户里这些类型的启用字典项，类型是否启用由调用方判断。
@@ -145,21 +152,25 @@ func scanDictOptionsTx(ctx context.Context, tx gdb.TX, tenant string, types []st
 
 var errPlatformDictReadDone = errors.New("rollback platform dictionary read scope")
 
-// readPlatformDictOptionsTx 在保存点里切到平台租户读取平台字典；回滚保存点即恢复调用方的租户上下文。
-func readPlatformDictOptionsTx(ctx context.Context, tx gdb.TX, types []string, result map[string][]model.DictOption) error {
+// readPlatformDictOptionsTx 在保存点里切到平台租户读取平台字典，并把平台已建立的类型记入 defined；
+// 回滚保存点即恢复调用方的租户上下文。
+func readPlatformDictOptionsTx(ctx context.Context, tx gdb.TX, types []string, result map[string][]model.DictOption, defined map[string]bool) error {
 	err := tx.Transaction(ctx, func(ctx context.Context, nested gdb.TX) error {
 		if err := tenancy.SetTenantScopeTx(ctx, nested, consts.DefaultTenantId, "shared"); err != nil {
 			return err
 		}
-		values, err := dao.SysDictType.Ctx(ctx).TX(nested).
-			Where(do.SysDictType{TenantId: consts.DefaultTenantId, Status: consts.StatusEnabled}).
-			WhereIn("type", types).Fields("type").Array()
+		rows, err := dao.SysDictType.Ctx(ctx).TX(nested).
+			Where(do.SysDictType{TenantId: consts.DefaultTenantId}).
+			WhereIn("type", types).Fields("type,status").All()
 		if err != nil {
 			return err
 		}
-		enabled := make([]string, 0, len(values))
-		for _, value := range values {
-			enabled = append(enabled, value.String())
+		enabled := make([]string, 0, len(rows))
+		for _, row := range rows {
+			defined[row["type"].String()] = true
+			if row["status"].Int() == consts.StatusEnabled {
+				enabled = append(enabled, row["type"].String())
+			}
 		}
 		if err := scanDictOptionsTx(ctx, nested, consts.DefaultTenantId, enabled, result); err != nil {
 			return err

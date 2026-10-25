@@ -1831,6 +1831,7 @@
         "error",
         "retry_count",
         "created_at",
+        "queued_at",
         "processed_at",
         "purge_requested"
       ],
@@ -1977,6 +1978,7 @@
         "expires_at",
         "started_at",
         "finished_at",
+        "queued_at",
         "created_by",
         "updated_by",
         "deleted_by",
@@ -6580,6 +6582,20 @@
           "group": "fixed",
           "name": "查询条件",
           "nameEn": "Query",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": [],
+          "code": "queuedAt",
+          "column": "queued_at",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "开始排队的时间",
+          "nameEn": "Queued at",
           "output": false,
           "sensitive": false,
           "writable": false

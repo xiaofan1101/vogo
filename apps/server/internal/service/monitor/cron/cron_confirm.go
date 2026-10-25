@@ -58,7 +58,7 @@ func previewCronSchedule(expression string, now time.Time, count int) ([]string,
 		return nil, inputerror.Invalid("Cron 表达式无效")
 	}
 	times := make([]string, 0, count)
-	next := now
+	next := now.In(time.Local)
 	for range count {
 		next = schedule.Next(next)
 		if next.IsZero() {

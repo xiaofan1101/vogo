@@ -84,7 +84,7 @@ func (s *Service) queueStats(ctx context.Context, queue string) (queueStats, err
 				COUNT(*) FILTER (WHERE status IN ('pending','provisioning')) AS pending,
 				COUNT(*) FILTER (WHERE status='processing') AS processing,
 				COUNT(*) FILTER (WHERE status='failed') AS failed,
-				COALESCE(EXTRACT(EPOCH FROM (NOW()-MIN(created_at) FILTER (WHERE status IN ('pending','provisioning'))))::bigint,0) AS oldest_pending_seconds,
+				COALESCE(EXTRACT(EPOCH FROM (NOW()-MIN(queued_at) FILTER (WHERE status IN ('pending','provisioning'))))::bigint,0) AS oldest_pending_seconds,
 				COALESCE((SELECT error FROM sys_attachment_delete_queue f WHERE f.tenant_id=$1 AND f.status='failed' ORDER BY f.created_at DESC,f.id DESC LIMIT 1),'') AS latest_error
 			 FROM sys_attachment_delete_queue WHERE tenant_id=$1`
 		case QueueExport:
@@ -92,7 +92,7 @@ func (s *Service) queueStats(ctx context.Context, queue string) (queueStats, err
 				COUNT(*) FILTER (WHERE status='queued') AS pending,
 				COUNT(*) FILTER (WHERE status='running') AS processing,
 				COUNT(*) FILTER (WHERE status='failed') AS failed,
-				COALESCE(EXTRACT(EPOCH FROM (NOW()-MIN(created_at) FILTER (WHERE status='queued')))::bigint,0) AS oldest_pending_seconds,
+				COALESCE(EXTRACT(EPOCH FROM (NOW()-MIN(queued_at) FILTER (WHERE status='queued')))::bigint,0) AS oldest_pending_seconds,
 				COALESCE((SELECT error FROM sys_export_task f WHERE f.tenant_id=$1 AND f.created_by=$2 AND f.status='failed' AND f.deleted_at IS NULL ORDER BY f.created_at DESC,f.id DESC LIMIT 1),'') AS latest_error
 			 FROM sys_export_task WHERE tenant_id=$1 AND created_by=$2 AND deleted_at IS NULL`
 			// 导出文件含业务数据，与导出任务页一致只统计本人创建的任务。
@@ -102,7 +102,7 @@ func (s *Service) queueStats(ctx context.Context, queue string) (queueStats, err
 				COUNT(*) FILTER (WHERE status='queued') AS pending,
 				COUNT(*) FILTER (WHERE status='sending') AS processing,
 				COUNT(*) FILTER (WHERE status='failed') AS failed,
-				COALESCE(EXTRACT(EPOCH FROM (NOW()-MIN(created_at) FILTER (WHERE status='queued')))::bigint,0) AS oldest_pending_seconds,
+				COALESCE(EXTRACT(EPOCH FROM (NOW()-MIN(scheduled_at) FILTER (WHERE status='queued' AND scheduled_at<=NOW())))::bigint,0) AS oldest_pending_seconds,
 				COALESCE((SELECT error FROM monitor_alert_delivery f WHERE f.tenant_id=$1 AND f.status='failed' ORDER BY f.created_at DESC,f.id DESC LIMIT 1),'') AS latest_error
 			 FROM monitor_alert_delivery WHERE tenant_id=$1`
 		default:
@@ -223,7 +223,7 @@ func (s *Service) Retry(ctx context.Context, queue string, id int64) error {
 	case QueueExport:
 		return exporttask.ExportTask().Retry(ctx, id)
 	case QueueAttachment:
-		return s.updateCoreStatus(ctx, queue, id, []string{"failed"}, do.SysAttachmentDeleteQueue{Status: "pending", RetryCount: 0, Error: "", ProcessedAt: nil})
+		return s.updateCoreStatus(ctx, queue, id, []string{"failed"}, do.SysAttachmentDeleteQueue{Status: "pending", RetryCount: 0, Error: "", ProcessedAt: nil, QueuedAt: gtime.Now()})
 	case QueueMonitorDelivery:
 		return s.updateCoreStatus(ctx, queue, id, []string{"failed"}, do.MonitorAlertDelivery{Status: "queued", RetryCount: 0, Error: "", ScheduledAt: gtime.Now()})
 	default:

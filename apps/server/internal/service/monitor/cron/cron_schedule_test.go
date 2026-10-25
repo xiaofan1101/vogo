@@ -76,3 +76,30 @@ func TestCronLeaseLossCancelsExecutingHandler(t *testing.T) {
 		t.Fatal("handler did not observe cancellation")
 	}
 }
+
+// 数据库会话时区与系统时区不同时，表达式仍按系统时区解释，与编辑时的预览一致。
+func TestCronScheduleFollowsTheSystemTimezone(t *testing.T) {
+	shanghai, err := time.LoadLocation("Asia/Shanghai")
+	if err != nil {
+		t.Fatal(err)
+	}
+	previous := time.Local
+	time.Local = shanghai
+	t.Cleanup(func() { time.Local = previous })
+
+	databaseNow := time.Date(2026, 10, 25, 0, 30, 0, 0, time.UTC) // 系统时区 08:30
+	_, next, err := planCronSchedule("0 0 9 * * *", 0, time.Time{}, databaseNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := time.Date(2026, 10, 25, 9, 0, 0, 0, shanghai); !next.Equal(want) {
+		t.Fatalf("next run = %v, want %v", next, want)
+	}
+	preview, err := previewCronSchedule("0 0 9 * * *", databaseNow, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if preview[0] != "2026-10-25 09:00:00" {
+		t.Fatalf("preview = %v, want the same system-timezone trigger", preview)
+	}
+}

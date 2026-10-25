@@ -174,7 +174,7 @@ func TestDeletedAttachmentRetainsObjectAndPurgesOnlyAfterCleanupPostgres(t *test
 		if _, err := dao.SysAttachment.Ctx(ctx).TX(tx).Data(do.SysAttachment{Id: id, TenantId: consts.DefaultTenantId, Name: "file.txt", Url: "/test-file.txt", Driver: "local", Path: path, Size: 4, CreatedBy: f.Actor}).Insert(); err != nil {
 			return err
 		}
-		if _, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Data(do.SysAttachmentDeleteQueue{Id: queueID, TenantId: consts.DefaultTenantId, AttachmentId: id, Driver: "local", Path: path, Url: raw, Status: systemservice.AttachmentQueueStatusDone}).Insert(); err != nil {
+		if _, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Data(do.SysAttachmentDeleteQueue{Id: queueID, TenantId: consts.DefaultTenantId, AttachmentId: id, Driver: "local", Path: path, Url: raw, Status: systemservice.AttachmentQueueStatusDone, QueuedAt: gtime.NewFromTime(time.Now().Add(-72 * time.Hour))}).Insert(); err != nil {
 			return err
 		}
 		if err := tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -211,6 +211,14 @@ func TestDeletedAttachmentRetainsObjectAndPurgesOnlyAfterCleanupPostgres(t *test
 		}
 		if err := recycleservice.DeletedData().Purge(ctx, input); err != nil {
 			return err
+		}
+		// 已完成的记录重新排队清理，积压时长从这次申请算起。
+		queuedAt, err := queue.Fields("queued_at").Value()
+		if err != nil {
+			return err
+		}
+		if time.Since(queuedAt.Time()) > time.Minute {
+			t.Fatalf("a purge request must restart the waiting time, queued_at=%v", queuedAt)
 		}
 		if err := recycleservice.DeletedData().Restore(ctx, input); err == nil {
 			t.Fatal("purge request allowed restore")

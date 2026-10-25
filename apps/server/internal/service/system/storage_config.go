@@ -110,9 +110,10 @@ func decodeStorageConfig(ctx context.Context, row storageConfigRow) (storageConf
 	return config, nil
 }
 
+// loadStorageConfigTx 锁住配置行后读取，供编辑、删除、设默认使用，与上传记录「已使用」互斥。
 func loadStorageConfigTx(ctx context.Context, tx gdb.TX, id int64) (storageConfig, error) {
 	var row storageConfigRow
-	if err := dbmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: id}).Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+	if err := dbmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: id}).LockUpdate().Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
 		return storageConfig{}, err
 	}
 	if row.Id == 0 {
@@ -146,9 +147,25 @@ func defaultStorageConfig(ctx context.Context) (storageConfig, error) {
 }
 
 // markStorageConfigInUseTx 记录配置已有附件使用；之后不能删除，也不能改存储位置。
-func markStorageConfigInUseTx(ctx context.Context, tx gdb.TX, id int64) error {
-	_, err := dbmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: id, InUse: false}).Data(do.SysStorageConfig{InUse: true}).Update()
+// 上传在事务外写文件，记录前锁住配置行并确认它仍存在、存储位置没变，否则这次上传失败。
+func markStorageConfigInUseTx(ctx context.Context, tx gdb.TX, used storageConfig) error {
+	var row storageConfigRow
+	if err := dbmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: used.Id}).LockUpdate().Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+		return err
+	}
+	if row.Id == 0 || !sameStorageLocation(row.Driver, row.LocalPath, row.Endpoint, row.Bucket, row.Region, used) {
+		return inputerror.Invalid("存储配置在上传期间被修改，请重新上传")
+	}
+	if row.InUse {
+		return nil
+	}
+	_, err := dbmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: used.Id}).Data(do.SysStorageConfig{InUse: true}).Update()
 	return err
+}
+
+func sameStorageLocation(driver, localPath, endpoint, bucket, region string, config storageConfig) bool {
+	return driver == config.Driver && localPath == config.LocalPath && endpoint == config.Endpoint &&
+		bucket == config.Bucket && region == config.Region
 }
 
 // List 返回全部存储配置，不包含 SecretKey。
@@ -334,7 +351,7 @@ func validateStorageConfigChange(current storageConfig, in model.StorageConfigEd
 	if current.IsDefault && in.Status != consts.StatusEnabled {
 		return inputerror.Invalid("默认存储配置不能停用，请先指定其他默认配置")
 	}
-	if current.InUse && (current.Driver != in.Driver || current.LocalPath != in.LocalPath || current.Endpoint != in.Endpoint || current.Bucket != in.Bucket || current.Region != in.Region) {
+	if current.InUse && !sameStorageLocation(in.Driver, in.LocalPath, in.Endpoint, in.Bucket, in.Region, current) {
 		return inputerror.Invalid("已有附件使用的存储配置不能修改存储位置，请新建配置后设为默认")
 	}
 	return nil

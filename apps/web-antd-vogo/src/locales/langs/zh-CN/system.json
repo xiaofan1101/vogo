@@ -461,6 +461,7 @@
     "confirmRemark": "核对说明",
     "enterConfirmRemark": "请填写核对说明",
     "checkedResult": "核对结果",
-    "cronConfirmHint": "执行进程中断导致结果未知。请到业务系统核对后选择结果：确认失败的可以重试，确认成功的不会再重试。"
+    "cronConfirmHint": "执行进程中断导致结果未知。请到业务系统核对后选择结果：确认失败的可以重试，确认成功的不会再重试。",
+    "dictionaryTypeCodeRule": "字典类型只能包含小写字母、数字和下划线，以字母开头，最长 64 位"
   }
 }

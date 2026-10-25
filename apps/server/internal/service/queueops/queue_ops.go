@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -31,11 +32,8 @@ const (
 	QueueMonitorDelivery = "monitor_alert_delivery"
 )
 
-var queueNames = map[string]string{
-	QueueAttachment:      "附件删除",
-	QueueExport:          "异步导出",
-	QueueMonitorDelivery: "系统告警投递",
-}
+// businessQueues 按概览展示顺序列出可查询和操作的队列；队列名称由前端按语言显示。
+var businessQueues = []string{QueueAttachment, QueueExport, QueueMonitorDelivery}
 
 var queueURLPattern = regexp.MustCompile(`https?://[^\s]+`)
 
@@ -62,13 +60,13 @@ type queueStats struct {
 }
 
 func (s *Service) Overview(ctx context.Context) (*model.QueueOverviewOutput, error) {
-	output := &model.QueueOverviewOutput{Items: make([]model.QueueOverviewItem, 0, len(queueNames))}
-	for _, queue := range []string{QueueAttachment, QueueExport, QueueMonitorDelivery} {
+	output := &model.QueueOverviewOutput{Items: make([]model.QueueOverviewItem, 0, len(businessQueues))}
+	for _, queue := range businessQueues {
 		stats, err := s.queueStats(ctx, queue)
 		if err != nil {
 			return nil, err
 		}
-		output.Items = append(output.Items, model.QueueOverviewItem{Queue: queue, Name: queueNames[queue],
+		output.Items = append(output.Items, model.QueueOverviewItem{Queue: queue,
 			Total: stats.Total, Pending: stats.Pending, Processing: stats.Processing, Failed: stats.Failed,
 			OldestPendingSeconds: stats.OldestPendingSeconds, LatestError: safeQueueError(stats.LatestError)})
 	}
@@ -116,7 +114,7 @@ func (s *Service) queueStats(ctx context.Context, queue string) (queueStats, err
 }
 
 func (s *Service) List(ctx context.Context, input *model.QueueListInput) (*model.QueueListOutput, error) {
-	if _, ok := queueNames[input.Queue]; !ok {
+	if !slices.Contains(businessQueues, input.Queue) {
 		return nil, inputError("不支持的队列类型")
 	}
 	return s.listCoreQueue(ctx, input)

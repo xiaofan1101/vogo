@@ -23,7 +23,6 @@ export namespace SystemOperationsApi {
 
   export interface QueueOverviewItem {
     queue: string;
-    name: string;
     total: number;
     pending: number;
     processing: number;

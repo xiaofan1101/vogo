@@ -12,6 +12,7 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 
+import { ALERT_METRICS, alertMetricLabel } from '../alert-rule/metrics';
 import {
   alertIncidentStatusColor,
   canAcknowledgeAlertIncident,
@@ -25,7 +26,10 @@ const detailOpen = ref(false);
 const rows = ref<MonitorOperationsApi.AlertIncidentItem[]>([]);
 const detail = ref<MonitorOperationsApi.AlertIncidentItem>();
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
-const search = reactive({ metric: '', status: undefined as string | undefined });
+const search = reactive({
+  metric: undefined as string | undefined,
+  status: undefined as string | undefined,
+});
 const columns = computed(() => [
   { dataIndex: 'ruleName', title: $t('operations.alert.rule'), width: 220 },
   { dataIndex: 'metric', title: $t('operations.alert.metric'), width: 200 },
@@ -97,11 +101,16 @@ useFieldAccess('monitor:alert-incident');
     <template #search>
       <div v-access:code="'monitor:alert:list'" class="flex flex-wrap items-center gap-2">
         <a-space class="mb-4" wrap>
-          <a-input
+          <a-select
             v-model:value="search.metric"
             :placeholder="$t('operations.alert.metric')"
             allow-clear
-          />
+            style="width: 220px"
+          >
+            <a-select-option v-for="metric in ALERT_METRICS" :key="metric" :value="metric">
+              {{ alertMetricLabel(metric) }}
+            </a-select-option>
+          </a-select>
           <a-select
             v-model:value="search.status"
             :placeholder="$t('operations.common.status')"
@@ -150,7 +159,10 @@ useFieldAccess('monitor:alert-incident');
         "
       >
         <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'status'">
+          <template v-if="column.dataIndex === 'metric'">
+            {{ alertMetricLabel(record.metric) }}
+          </template>
+          <template v-else-if="column.dataIndex === 'status'">
             <a-tag :color="alertIncidentStatusColor(record.status)">
               {{ record.status }}
             </a-tag>
@@ -199,7 +211,7 @@ useFieldAccess('monitor:alert-incident');
               </a-tag>
             </a-descriptions-item>
             <a-descriptions-item :label="$t('operations.alert.metric')">
-              {{ detail.metric }}
+              {{ alertMetricLabel(detail.metric) }}
             </a-descriptions-item>
             <a-descriptions-item :label="$t('operations.alert.currentValue')">
               {{ detail.currentValue }}

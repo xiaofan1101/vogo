@@ -8,7 +8,6 @@ type QueueOverviewReq struct {
 
 type QueueOverviewItem struct {
 	Queue                string `json:"queue"`
-	Name                 string `json:"name"`
 	Total                int    `json:"total"`
 	Pending              int    `json:"pending"`
 	Processing           int    `json:"processing"`

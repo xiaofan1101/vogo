@@ -18434,9 +18434,6 @@
           "latestError": {
             "type": "string"
           },
-          "name": {
-            "type": "string"
-          },
           "oldestPendingSeconds": {
             "format": "int64",
             "type": "integer"

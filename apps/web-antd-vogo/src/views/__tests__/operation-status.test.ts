@@ -5,7 +5,11 @@ import {
   canAcknowledgeAlertIncident,
   canResolveAlertIncident,
 } from '../monitor/alert-incident/status';
-import { exportTaskActions, queueItemActions } from '../system/operation-actions';
+import {
+  exportTaskActions,
+  queueItemActions,
+  queueStatusOptions,
+} from '../system/operation-actions';
 
 describe('operation status actions', () => {
   it('maps alert lifecycle states to colors and valid actions', () => {
@@ -39,5 +43,32 @@ describe('operation status actions', () => {
       cancel: false,
       retry: false,
     });
+  });
+
+  it('lists every status each queue can hold, including the ones it can retry or cancel', () => {
+    expect(queueStatusOptions('attachment_delete')).toEqual([
+      'provisioning',
+      'pending',
+      'processing',
+      'done',
+      'failed',
+      'cancelled',
+    ]);
+    expect(queueStatusOptions('export_task')).toEqual([
+      'queued',
+      'running',
+      'succeeded',
+      'failed',
+      'cancelled',
+      'expired',
+    ]);
+    expect(queueStatusOptions('monitor_alert_delivery')).toEqual([
+      'queued',
+      'sending',
+      'sent',
+      'failed',
+      'cancelled',
+    ]);
+    expect(queueStatusOptions('unknown')).toEqual([]);
   });
 });

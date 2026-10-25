@@ -21,6 +21,8 @@ import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';
 
+import { ALERT_METRICS, alertMetricLabel } from './metrics';
+
 defineOptions({ name: 'MonitorAlertRule' });
 
 const datePickerPresets = computed(() => createDatePickerPresets());
@@ -52,17 +54,6 @@ const form = reactive({
   windowMinutes: 5,
 });
 const testForm = reactive({ channel: 'email', receiver: '' });
-
-const metrics = [
-  'request.error_rate',
-  'request.p95_ms',
-  'host.cpu_percent',
-  'host.memory_percent',
-  'host.disk_percent',
-  'database.available',
-  'redis.available',
-  'telemetry.dropped',
-];
 
 const columns = computed(() => [
   { dataIndex: 'name', title: $t('operations.alert.name'), width: 220 },
@@ -237,10 +228,10 @@ const fieldAccess = useFieldAccess('monitor:alert-rule');
             v-model:value="search.metric"
             :placeholder="$t('operations.alert.metric')"
             allow-clear
-            style="width: 190px"
+            style="width: 220px"
           >
-            <a-select-option v-for="metric in metrics" :key="metric" :value="metric">
-              {{ metric }}
+            <a-select-option v-for="metric in ALERT_METRICS" :key="metric" :value="metric">
+              {{ alertMetricLabel(metric) }}
             </a-select-option>
           </a-select>
           <a-select
@@ -304,8 +295,11 @@ const fieldAccess = useFieldAccess('monitor:alert-rule');
         "
       >
         <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'condition'">
-            {{ record.metric }} {{ record.comparator }} {{ record.threshold }}
+          <template v-if="column.dataIndex === 'metric'">
+            {{ alertMetricLabel(record.metric) }}
+          </template>
+          <template v-else-if="column.key === 'condition'">
+            {{ record.comparator }} {{ record.threshold }}
           </template>
           <template v-else-if="column.dataIndex === 'channels'">
             <a-tag v-for="channel in record.channels" :key="channel">{{ channel }}</a-tag>
@@ -380,8 +374,8 @@ const fieldAccess = useFieldAccess('monitor:alert-rule');
           </a-form-item>
           <a-form-item :label="$t('operations.alert.metric')" required data-field="metric">
             <a-select v-model:value="form.metric">
-              <a-select-option v-for="metric in metrics" :key="metric" :value="metric">
-                {{ metric }}
+              <a-select-option v-for="metric in ALERT_METRICS" :key="metric" :value="metric">
+                {{ alertMetricLabel(metric) }}
               </a-select-option>
             </a-select>
           </a-form-item>

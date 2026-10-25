@@ -1,6 +1,7 @@
 package queueops
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -17,7 +18,7 @@ func TestQueueActionCapabilitiesFollowSourceStateMachines(t *testing.T) {
 	}
 	// 任务中心的执行记录与告警投递只在任务中心处理。
 	for _, queue := range []string{"job_execution", "job_alert_event"} {
-		if _, ok := queueNames[queue]; ok || canRetryQueueStatus(queue, "failed") || canCancelQueueStatus(queue, "queued") {
+		if slices.Contains(businessQueues, queue) || canRetryQueueStatus(queue, "failed") || canCancelQueueStatus(queue, "queued") {
 			t.Fatalf("%s belongs to the task center, not the business queue", queue)
 		}
 	}

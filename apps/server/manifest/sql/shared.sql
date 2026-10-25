@@ -845,7 +845,7 @@ CREATE TABLE shared.monitor_alert_rule (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
     CONSTRAINT monitor_alert_rule_pkey PRIMARY KEY (id),
-    CONSTRAINT chk_monitor_alert_rule_metric CHECK (metric IN ('request.error_rate', 'request.p95_ms', 'host.cpu_percent', 'host.memory_percent', 'host.disk_percent', 'database.available', 'redis.available', 'telemetry.dropped')),
+    CONSTRAINT chk_monitor_alert_rule_metric CHECK (metric IN ('request.error_rate', 'request.p95_ms', 'host.cpu_percent', 'host.memory_percent', 'host.disk_percent', 'database.available', 'redis.available', 'telemetry.dropped', 'cron.failed_count', 'queue.backlog_seconds')),
     CONSTRAINT chk_monitor_alert_rule_comparator CHECK (comparator IN ('>', '>=', '<', '<=', '=', '!=')),
     CONSTRAINT chk_monitor_alert_rule_limits CHECK (window_minutes > 0 AND consecutive_hits > 0 AND cooldown_seconds >= 0 AND current_hits >= 0),
     CONSTRAINT chk_monitor_alert_rule_status CHECK (status IN (1, 2)),

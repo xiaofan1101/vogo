@@ -38,6 +38,7 @@ import (
 var monitorAlertMetrics = map[string]struct{}{
 	"request.error_rate": {}, "request.p95_ms": {}, "host.cpu_percent": {}, "host.memory_percent": {},
 	"host.disk_percent": {}, "database.available": {}, "redis.available": {}, "telemetry.dropped": {},
+	"cron.failed_count": {}, "queue.backlog_seconds": {},
 }
 
 var monitorAlertComparators = map[string]struct{}{">": {}, ">=": {}, "<": {}, "<=": {}, "=": {}, "!=": {}}
@@ -651,9 +652,34 @@ func monitorAlertMetricValueTx(ctx context.Context, tx gdb.TX, rule entity.Monit
 		return 0, true, nil
 	case "telemetry.dropped":
 		return float64(MonitorTelemetry().Dropped()), true, nil
+	case "cron.failed_count":
+		// 窗口内确认失败和结果未知的系统任务执行都需要人工处理。
+		value, err := tx.Ctx(ctx).Raw(`SELECT COUNT(*) FROM sys_cron_log WHERE tenant_id=$1 AND status IN (2,5) AND finished_at >= $2`, rule.TenantId, since).Value()
+		if err != nil {
+			return 0, false, err
+		}
+		return value.Float64(), true, nil
+	case "queue.backlog_seconds":
+		return monitorQueueBacklogSecondsTx(ctx, tx, rule.TenantId, now)
 	default:
 		return 0, false, monitorAlertInputError("告警指标不支持")
 	}
+}
+
+// monitorQueueBacklogSecondsTx 返回业务队列里等待最久的一项已等待的秒数，没有积压时为 0。
+func monitorQueueBacklogSecondsTx(ctx context.Context, tx gdb.TX, tenantID string, now time.Time) (float64, bool, error) {
+	value, err := tx.Ctx(ctx).Raw(`SELECT MIN(created_at) FROM (
+			SELECT created_at FROM sys_attachment_delete_queue WHERE tenant_id=$1 AND status IN ('pending','provisioning')
+			UNION ALL SELECT created_at FROM sys_export_task WHERE tenant_id=$1 AND status='queued' AND deleted_at IS NULL
+			UNION ALL SELECT created_at FROM monitor_alert_delivery WHERE tenant_id=$1 AND status='queued'
+		) waiting`, tenantID).Value()
+	if err != nil {
+		return 0, false, err
+	}
+	if value.IsNil() || value.IsEmpty() {
+		return 0, true, nil
+	}
+	return now.Sub(value.Time()).Seconds(), true, nil
 }
 
 func histogramCount(values []int64) int64 {

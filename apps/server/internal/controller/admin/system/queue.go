@@ -19,7 +19,7 @@ func (c *cQueue) Overview(ctx context.Context, _ *v1.QueueOverviewReq) (*v1.Queu
 	}
 	items := make([]v1.QueueOverviewItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.QueueOverviewItem{Queue: item.Queue, Name: item.Name, Total: item.Total,
+		items = append(items, v1.QueueOverviewItem{Queue: item.Queue, Total: item.Total,
 			Pending: item.Pending, Processing: item.Processing, Failed: item.Failed,
 			OldestPendingSeconds: item.OldestPendingSeconds, LatestError: item.LatestError})
 	}

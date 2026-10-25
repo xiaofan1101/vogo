@@ -145,7 +145,19 @@
     "testChannel": "Test channel",
     "testSuccess": "Test message sent to {receiver}",
     "threshold": "Threshold",
-    "windowMinutes": "Window (minutes)"
+    "windowMinutes": "Window (minutes)",
+    "metrics": {
+      "request_error_rate": "Request error rate (%)",
+      "request_p95_ms": "Request P95 latency (ms)",
+      "host_cpu_percent": "Host CPU usage (%)",
+      "host_memory_percent": "Host memory usage (%)",
+      "host_disk_percent": "Host disk usage (%)",
+      "database_available": "Database available (1 yes / 0 no)",
+      "redis_available": "Redis available (1 yes / 0 no)",
+      "telemetry_dropped": "Dropped samples",
+      "cron_failed_count": "System task failures",
+      "queue_backlog_seconds": "Queue backlog age (seconds)"
+    }
   },
   "member": {
     "addGroup": "Add member group",
@@ -269,7 +281,33 @@
     "processing": "Processing",
     "subject": "Task summary",
     "title": "Business queues",
-    "total": "Total"
+    "total": "Total",
+    "names": {
+      "attachment_delete": "Attachment deletion",
+      "export_task": "Async export",
+      "monitor_alert_delivery": "System alert delivery"
+    },
+    "statuses": {
+      "provisioning": "Preparing",
+      "pending": "Pending",
+      "processing": "Processing",
+      "done": "Done",
+      "queued": "Queued",
+      "running": "Running",
+      "sending": "Sending",
+      "succeeded": "Succeeded",
+      "sent": "Sent",
+      "failed": "Failed",
+      "cancelled": "Cancelled",
+      "expired": "Expired"
+    },
+    "oldestBacklog": "Oldest waiting",
+    "backlogSeconds": "{n}s",
+    "backlogMinutes": "{n} min",
+    "backlogHours": "{n} h",
+    "backlogDays": "{n} d",
+    "retryConfirm": "Retry \"{subject}\"?",
+    "cancelConfirm": "Cancel \"{subject}\"? It will not be processed afterwards."
   },
   "sms": {
     "addTemplate": "Add SMS template",

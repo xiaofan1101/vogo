@@ -6,6 +6,17 @@ export function exportTaskActions(status: string) {
   };
 }
 
+// 各业务队列可能出现的全部状态，按处理先后排列。
+const queueStatuses: Record<string, string[]> = {
+  attachment_delete: ['provisioning', 'pending', 'processing', 'done', 'failed', 'cancelled'],
+  export_task: ['queued', 'running', 'succeeded', 'failed', 'cancelled', 'expired'],
+  monitor_alert_delivery: ['queued', 'sending', 'sent', 'failed', 'cancelled'],
+};
+
+export function queueStatusOptions(queue: string): string[] {
+  return queueStatuses[queue] ?? [];
+}
+
 const retryableQueueStatuses: Record<string, string[]> = {
   attachment_delete: ['failed'],
   export_task: ['failed'],

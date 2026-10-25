@@ -145,7 +145,19 @@
     "testChannel": "测试通知渠道",
     "testSuccess": "测试消息已发送至 {receiver}",
     "threshold": "阈值",
-    "windowMinutes": "统计窗口（分钟）"
+    "windowMinutes": "统计窗口（分钟）",
+    "metrics": {
+      "request_error_rate": "请求错误率（%）",
+      "request_p95_ms": "请求 P95 耗时（毫秒）",
+      "host_cpu_percent": "主机 CPU 使用率（%）",
+      "host_memory_percent": "主机内存使用率（%）",
+      "host_disk_percent": "主机磁盘使用率（%）",
+      "database_available": "数据库可用（1 可用 / 0 不可用）",
+      "redis_available": "Redis 可用（1 可用 / 0 不可用）",
+      "telemetry_dropped": "丢弃采样数",
+      "cron_failed_count": "系统任务失败次数",
+      "queue_backlog_seconds": "队列积压时长（秒）"
+    }
   },
   "member": {
     "addGroup": "新增会员分组",
@@ -269,7 +281,33 @@
     "processing": "处理中",
     "subject": "任务摘要",
     "title": "业务队列",
-    "total": "总数"
+    "total": "总数",
+    "names": {
+      "attachment_delete": "附件删除",
+      "export_task": "异步导出",
+      "monitor_alert_delivery": "系统告警投递"
+    },
+    "statuses": {
+      "provisioning": "准备中",
+      "pending": "等待中",
+      "processing": "处理中",
+      "done": "已完成",
+      "queued": "排队中",
+      "running": "执行中",
+      "sending": "发送中",
+      "succeeded": "已完成",
+      "sent": "已发送",
+      "failed": "失败",
+      "cancelled": "已取消",
+      "expired": "已过期"
+    },
+    "oldestBacklog": "最早积压",
+    "backlogSeconds": "{n} 秒",
+    "backlogMinutes": "{n} 分钟",
+    "backlogHours": "{n} 小时",
+    "backlogDays": "{n} 天",
+    "retryConfirm": "确定重试“{subject}”吗？",
+    "cancelConfirm": "确定取消“{subject}”吗？取消后不会再处理。"
   },
   "sms": {
     "addTemplate": "新增短信模板",

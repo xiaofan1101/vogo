@@ -27,7 +27,7 @@ const formState = ref<DictDataApi.EditParams>({
   value: '',
   cssClass: '',
   listClass: '',
-  isDefault: 0,
+  isDefault: false,
   sort: 0,
   status: 1,
   remark: '',
@@ -61,7 +61,7 @@ watch(open, async (val) => {
         value: '',
         cssClass: '',
         listClass: '',
-        isDefault: 0,
+        isDefault: false,
         sort: 0,
         status: 1,
         remark: '',
@@ -132,8 +132,8 @@ async function handleOk() {
       </a-form-item>
       <a-form-item :label="$t('system.texts.defaultStatus')" name="isDefault">
         <a-select v-model:value="formState.isDefault" :placeholder="$t('system.texts.select')">
-          <a-select-option :value="1">{{ $t('system.texts.yes') }}</a-select-option>
-          <a-select-option :value="0">{{ $t('system.texts.no') }}</a-select-option>
+          <a-select-option :value="true">{{ $t('system.texts.yes') }}</a-select-option>
+          <a-select-option :value="false">{{ $t('system.texts.no') }}</a-select-option>
         </a-select>
       </a-form-item>
       <a-form-item :label="$t('system.texts.sortOrder')" name="sort">

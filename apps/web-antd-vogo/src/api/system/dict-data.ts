@@ -10,7 +10,7 @@ export namespace DictDataApi {
     value: string;
     cssClass: string;
     listClass: string;
-    isDefault: number;
+    isDefault: boolean;
     status: number;
     sort: number;
     remark: string;
@@ -33,7 +33,7 @@ export namespace DictDataApi {
     value: string;
     cssClass?: string;
     listClass?: string;
-    isDefault?: number;
+    isDefault?: boolean;
     status?: number;
     sort?: number;
     remark?: string;

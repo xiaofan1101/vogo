@@ -265,8 +265,8 @@ onMounted(() => {
           <span v-else>-</span>
         </template>
         <template v-if="column.dataIndex === 'isDefault'">
-          <a-tag :color="record.isDefault === 1 ? 'green' : ''">
-            {{ record.isDefault === 1 ? $t('system.texts.yes') : $t('system.texts.no') }}
+          <a-tag :color="record.isDefault ? 'green' : ''">
+            {{ record.isDefault ? $t('system.texts.yes') : $t('system.texts.no') }}
           </a-tag>
         </template>
         <template v-if="column.dataIndex === 'status'">

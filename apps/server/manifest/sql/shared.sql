@@ -2550,6 +2550,7 @@ VALUES
   (2132, 'default', 213, 3, '0/200/213/', 'ExportTaskCancel', '取消导出任务', '', '', '', 3, 'system:export:cancel', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2133, 'default', 213, 3, '0/200/213/', 'ExportTaskRetry', '重试导出任务', '', '', '', 3, 'system:export:retry', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2134, 'default', 213, 3, '0/200/213/', 'ExportTaskDownload', '下载导出文件', '', '', '', 3, 'system:export:download', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2135, 'default', 213, 3, '0/200/213/', 'ExportTaskAudit', '查看全部导出任务', '', '', '', 3, 'system:export:audit', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2140, 'default', 214, 3, '0/200/214/', 'QueueList', '查看业务队列', '', '', '', 3, 'system:queue:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2141, 'default', 214, 3, '0/200/214/', 'QueueRetry', '重试队列项', '', '', '', 3, 'system:queue:retry', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2142, 'default', 214, 3, '0/200/214/', 'QueueCancel', '取消队列项', '', '', '', 3, 'system:queue:cancel', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2840,7 +2841,7 @@ WHERE tenant_id = 'default'
   AND id IN (
     213, 214, 215, 305, 306, 307, 308, 605, 606, 607, 608, 609, 704, 706,
     1601, 1602, 1603,
-    2130, 2131, 2132, 2133, 2134, 2140, 2141, 2142, 2150, 2151, 2152, 2153,
+    2130, 2131, 2132, 2133, 2134, 2135, 2140, 2141, 2142, 2150, 2151, 2152, 2153,
     3050, 3060, 3070, 3071, 3080, 3081, 3082, 3083,
     6050, 6051, 6052, 6053, 6060, 6061, 6070,
     6080, 6081, 6082, 6083, 6084, 6090, 6091,

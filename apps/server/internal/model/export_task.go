@@ -14,6 +14,8 @@ type ExportTaskListInput struct {
 	PageSize   int
 	ExportType string
 	Status     string
+	// All 为 true 时列出全部用户的导出任务，需要审计权限。
+	All bool
 }
 
 type ExportTaskItem struct {
@@ -30,8 +32,10 @@ type ExportTaskItem struct {
 	StartedAt  string         `json:"started_at"`
 	FinishedAt string         `json:"finished_at"`
 	CreatedBy  int64          `json:"created_by"`
-	CreatedAt  string         `json:"created_at"`
-	UpdatedAt  string         `json:"updated_at"`
+	// CreatedByName 是提交人姓名，没有姓名时为用户名。
+	CreatedByName string `json:"created_by_name"`
+	CreatedAt     string `json:"created_at"`
+	UpdatedAt     string `json:"updated_at"`
 }
 
 type ExportTaskListOutput struct {

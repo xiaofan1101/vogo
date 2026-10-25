@@ -1,0 +1,133 @@
+import type { Slots } from 'vue';
+
+import { createApp, h, nextTick } from 'vue';
+
+import Antd from 'ant-design-vue';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import ExportTaskPage from '../system/export-task/index.vue';
+
+const api = vi.hoisted(() => ({ codes: [] as string[], list: vi.fn() }));
+vi.mock('#/locales', () => ({ $t: (key: string) => key }));
+vi.mock('@vben/access', () => ({
+  useAccess: () => ({
+    hasAccessByCodes: (codes: string[]) => codes.some((code) => api.codes.includes(code)),
+  }),
+}));
+vi.mock('@vben/stores', () => ({ useUserStore: () => ({ userInfo: { userId: '1' } }) }));
+vi.mock('#/composables/use-field-access', () => ({ useFieldAccess: vi.fn() }));
+vi.mock('#/components/business-data-view.vue', () => ({
+  default: {
+    setup(_: unknown, { slots }: { slots: Slots }) {
+      return () => h('main', [slots.search?.(), slots.default?.()]);
+    },
+  },
+}));
+vi.mock('#/api/system/operations', () => ({
+  cancelExportTaskApi: vi.fn(),
+  createExportTaskApi: vi.fn(),
+  downloadExportTaskApi: vi.fn(),
+  getExportTaskDetailApi: vi.fn(),
+  getExportTaskListApi: api.list,
+  retryExportTaskApi: vi.fn(),
+}));
+
+const cleanup: (() => void)[] = [];
+
+async function flush() {
+  for (let n = 0; n < 6; n++) {
+    await nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}
+
+async function mountPage() {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const app = createApp({ render: () => h(ExportTaskPage) });
+  app.use(Antd);
+  app.directive('access', {});
+  app.mount(host);
+  cleanup.push(() => {
+    app.unmount();
+    host.remove();
+  });
+  await flush();
+}
+
+function task(overrides: Record<string, unknown>) {
+  return {
+    createdAt: '',
+    createdBy: '1',
+    createdByName: '我',
+    error: '',
+    expiresAt: '',
+    exportType: 'user',
+    fileName: '',
+    fileSize: 0,
+    finishedAt: '',
+    id: '10',
+    progress: 0,
+    query: {},
+    rowCount: 0,
+    startedAt: '',
+    status: 'succeeded',
+    updatedAt: '',
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+});
+
+afterEach(() => {
+  cleanup.splice(0).forEach((dispose) => dispose());
+  document.body.innerHTML = '';
+  vi.useRealTimers();
+  vi.clearAllMocks();
+  api.codes = [];
+});
+
+describe('export task page', () => {
+  it('shows readable type and status names', async () => {
+    api.list.mockResolvedValue({ items: [task({ status: 'running' })], total: 1 });
+    await mountPage();
+    const text = document.body.textContent ?? '';
+    expect(text).toContain('operations.export.types.user');
+    expect(text).toContain('operations.export.statuses.running');
+  });
+
+  it('refreshes while tasks are still running', async () => {
+    api.list.mockResolvedValue({ items: [task({ status: 'running' })], total: 1 });
+    await mountPage();
+    expect(api.list).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(3000);
+    await flush();
+    expect(api.list).toHaveBeenCalledTimes(2);
+
+    api.list.mockResolvedValue({ items: [task({ status: 'succeeded' })], total: 1 });
+    vi.advanceTimersByTime(3000);
+    await flush();
+    vi.advanceTimersByTime(9000);
+    await flush();
+    expect(api.list).toHaveBeenCalledTimes(3);
+  });
+
+  it('lets auditors switch to every user’s exports without acting on them', async () => {
+    api.codes = ['system:export:audit', 'system:export:download'];
+    api.list.mockResolvedValue({
+      items: [task({ createdBy: '2', createdByName: '张三', id: '11' })],
+      total: 1,
+    });
+    await mountPage();
+    document.querySelector<HTMLInputElement>('[data-test="export-scope-all"] input')!.click();
+    await flush();
+    expect(api.list).toHaveBeenLastCalledWith(expect.objectContaining({ all: true }));
+    expect(document.body.textContent).toContain('张三');
+    const actions = [...document.querySelectorAll('.ant-table-tbody button')].map((button) =>
+      button.textContent?.trim(),
+    );
+    expect(actions).not.toContain('operations.common.download');
+  });
+});

@@ -1,5 +1,8 @@
 <script lang="ts" setup>
 import { computed, onMounted, reactive, ref } from 'vue';
+import { useRouter } from 'vue-router';
+
+import { useAccess } from '@vben/access';
 
 import { message, Modal } from 'ant-design-vue';
 
@@ -9,6 +12,7 @@ import {
   getOperLogListApi,
   type OperLogApi,
 } from '#/api/system/oper-log';
+import { createExportTaskApi } from '#/api/system/operations';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
 import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
@@ -55,6 +59,32 @@ const {
   deleteRequest: deleteOperLogApi,
   onSuccess: loadData,
 });
+
+const router = useRouter();
+const { hasAccessByCodes } = useAccess();
+const canExport = computed(
+  () => hasAccessByCodes(['system:export:create']) && hasAccessByCodes(['monitor:oper-log:list']),
+);
+const exporting = ref(false);
+
+// 按当前筛选条件创建异步导出，完成后会收到站内信。
+async function handleExport() {
+  exporting.value = true;
+  try {
+    const [beginTime, endTime] = getInclusiveFilterRange(searchForm.dateRange) || [];
+    await createExportTaskApi('oper_log', {
+      beginTime,
+      endTime,
+      status: searchForm.status,
+      title: searchForm.title || undefined,
+      username: searchForm.username || undefined,
+    });
+    message.success($t('operations.export.createdHint'));
+    await router.push('/system/export-task');
+  } finally {
+    exporting.value = false;
+  }
+}
 
 async function loadData() {
   loading.value = true;
@@ -185,6 +215,9 @@ onMounted(() => {
             @clear="clearBatchSelection"
             @delete="handleBatchDelete"
           />
+          <a-button v-if="canExport" :loading="exporting" @click="handleExport">
+            {{ $t('operations.common.export') }}
+          </a-button>
           <a-button danger type="primary" @click="handleClean">
             {{ $t('system.texts.clearLogs') }}
           </a-button>

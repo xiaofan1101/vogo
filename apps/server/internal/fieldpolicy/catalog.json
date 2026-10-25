@@ -6290,6 +6290,20 @@
       "code": "system:export-task",
       "fields": [
         {
+          "allowedModes": [],
+          "code": "all",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "structure",
+          "group": "fixed",
+          "name": "All",
+          "nameEn": "All",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
           "allowedModes": ["hidden", "readonly"],
           "code": "error",
           "column": "error",
@@ -6466,6 +6480,21 @@
           "output": true,
           "sensitive": false,
           "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "createdByName",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "audit",
+          "name": "创建人名称",
+          "nameEn": "Created by name",
+          "output": true,
+          "sensitive": false,
+          "sources": ["system:user.realName", "system:user.username"],
           "writable": false
         },
         {
@@ -29854,6 +29883,7 @@
       "outputs": {
         "item.createdAt": "system:export-task.createdAt",
         "item.createdBy": "system:export-task.createdBy",
+        "item.createdByName": "system:export-task.createdByName",
         "item.error": "system:export-task.error",
         "item.expiresAt": "system:export-task.expiresAt",
         "item.exportType": "system:export-task.exportType",
@@ -29884,6 +29914,7 @@
       "outputs": {
         "items[].createdAt": "system:export-task.createdAt",
         "items[].createdBy": "system:export-task.createdBy",
+        "items[].createdByName": "system:export-task.createdByName",
         "items[].error": "system:export-task.error",
         "items[].expiresAt": "system:export-task.expiresAt",
         "items[].exportType": "system:export-task.exportType",
@@ -29897,6 +29928,7 @@
         "items[].updatedAt": "system:export-task.updatedAt"
       },
       "queries": {
+        "all": "system:export-task.all",
         "exportType": "system:export-task.exportType",
         "status": "system:export-task.status"
       },

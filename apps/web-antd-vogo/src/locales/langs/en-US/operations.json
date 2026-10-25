@@ -43,7 +43,8 @@
     "unavailable": "Unavailable",
     "updatedBy": "Last modified by",
     "updatedAt": "Updated at",
-    "yes": "Yes"
+    "yes": "Yes",
+    "export": "Export"
   },
   "fieldPermissions": {
     "editable": "Editable",
@@ -227,7 +228,40 @@
     "rowCount": "Rows",
     "submittedAt": "Submitted at",
     "title": "Export Tasks",
-    "type": "Export type"
+    "type": "Export type",
+    "submittedBy": "Submitted by",
+    "scopeMine": "My exports",
+    "scopeAll": "All exports",
+    "types": {
+      "user": "Users",
+      "member": "Members",
+      "oper_log": "Operation logs",
+      "login_log": "Login logs"
+    },
+    "statuses": {
+      "queued": "Queued",
+      "running": "Exporting",
+      "succeeded": "Completed",
+      "failed": "Failed",
+      "cancelled": "Cancelled",
+      "expired": "Expired"
+    },
+    "fields": {
+      "id": "Task ID",
+      "exportType": "Export type",
+      "status": "Status",
+      "createdByName": "Submitted by",
+      "progress": "Progress",
+      "rowCount": "Rows",
+      "fileName": "File name",
+      "fileSize": "File size (bytes)",
+      "error": "Failure reason",
+      "expiresAt": "File expires at",
+      "startedAt": "Started at",
+      "finishedAt": "Finished at",
+      "createdAt": "Submitted at"
+    },
+    "createdHint": "Export created. You will get a message when it is ready."
   },
   "queue": {
     "failed": "Failed",

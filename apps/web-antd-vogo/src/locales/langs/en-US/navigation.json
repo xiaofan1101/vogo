@@ -315,5 +315,6 @@
   "StorageConfigList": "View Storage",
   "StorageConfigEdit": "Manage Storage",
   "StorageConfigDelete": "Delete Storage",
-  "StorageConfigTest": "Test Storage"
+  "StorageConfigTest": "Test Storage",
+  "ExportTaskAudit": "View All Exports"
 }

@@ -307,7 +307,7 @@ for info in RESOURCES.values():
    field.update(fixedReason='structure',group='fixed',allowedModes=[])
   if info['code']=='agent-manager:configuration' and field['code'] in {'certificateAuthorityId','certificateValidityDays'}:
    field['column']='settings';field['columnPath']=['__vogo'+field['code'][0].upper()+field['code'][1:]]
-  if not field['column'] and field['code'] in {'itemIds','targetClusterIds','memberId','memberIds','groupId','templateId','orderId','key','disposition'}:
+  if not field['column'] and field['code'] in {'itemIds','targetClusterIds','memberId','memberIds','groupId','templateId','orderId','key','disposition','all'}:
    field.update(fixedReason='structure',group='fixed',allowedModes=[])
   for alias,source in {('member:tenant-member','amount'):'member:tenant-member.balance',('job-center:job','params'):'job-center:job.handlerParams',('agent-manager:node','draining'):'agent-manager:node.status'}.items():
    if (info['code'],field['code'])==alias:field.setdefault('sources',[]).append(source)

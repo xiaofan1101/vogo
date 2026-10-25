@@ -315,5 +315,6 @@
   "StorageConfigList": "查看存储配置",
   "StorageConfigEdit": "维护存储配置",
   "StorageConfigDelete": "删除存储配置",
-  "StorageConfigTest": "测试存储连通性"
+  "StorageConfigTest": "测试存储连通性",
+  "ExportTaskAudit": "查看全部导出任务"
 }

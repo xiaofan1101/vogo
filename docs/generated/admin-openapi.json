@@ -14850,6 +14850,9 @@
           "createdBy": {
             "type": "string"
           },
+          "createdByName": {
+            "type": "string"
+          },
           "error": {
             "type": "string"
           },
@@ -14898,6 +14901,9 @@
       },
       "admin.system.ExportTaskListReq": {
         "properties": {
+          "all": {
+            "type": "boolean"
+          },
           "exportType": {
             "type": "string"
           },
@@ -35253,6 +35259,14 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "all",
+            "required": false,
+            "schema": {
+              "type": "boolean"
             }
           }
         ],

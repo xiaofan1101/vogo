@@ -43,7 +43,8 @@
     "unavailable": "不可用",
     "updatedBy": "最后修改人",
     "updatedAt": "修改时间",
-    "yes": "是"
+    "yes": "是",
+    "export": "导出"
   },
   "fieldPermissions": {
     "editable": "可编辑",
@@ -227,7 +228,40 @@
     "rowCount": "导出行数",
     "submittedAt": "提交时间",
     "title": "导出任务",
-    "type": "导出类型"
+    "type": "导出类型",
+    "submittedBy": "提交人",
+    "scopeMine": "我的导出",
+    "scopeAll": "全部导出",
+    "types": {
+      "user": "用户",
+      "member": "会员",
+      "oper_log": "操作日志",
+      "login_log": "登录日志"
+    },
+    "statuses": {
+      "queued": "排队中",
+      "running": "导出中",
+      "succeeded": "已完成",
+      "failed": "失败",
+      "cancelled": "已取消",
+      "expired": "已过期"
+    },
+    "fields": {
+      "id": "任务 ID",
+      "exportType": "导出类型",
+      "status": "状态",
+      "createdByName": "提交人",
+      "progress": "进度",
+      "rowCount": "导出行数",
+      "fileName": "文件名",
+      "fileSize": "文件大小（字节）",
+      "error": "失败原因",
+      "expiresAt": "文件过期时间",
+      "startedAt": "开始时间",
+      "finishedAt": "结束时间",
+      "createdAt": "提交时间"
+    },
+    "createdHint": "导出任务已创建，完成后会发站内信通知你"
   },
   "queue": {
     "failed": "失败",

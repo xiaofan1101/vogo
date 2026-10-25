@@ -27,7 +27,7 @@ func (c *cExportTask) Create(ctx context.Context, req *v1.ExportTaskCreateReq) (
 
 func (c *cExportTask) List(ctx context.Context, req *v1.ExportTaskListReq) (*v1.ExportTaskListRes, error) {
 	output, err := exporttask.ExportTask().List(ctx, &model.ExportTaskListInput{Page: req.Page, PageSize: req.PageSize,
-		ExportType: req.ExportType, Status: req.Status})
+		ExportType: req.ExportType, Status: req.Status, All: req.All})
 	if err != nil {
 		return nil, err
 	}
@@ -78,5 +78,5 @@ func mapExportTaskItem(item model.ExportTaskItem) v1.ExportTaskItem {
 	return v1.ExportTaskItem{Id: item.Id, ExportType: item.ExportType, Query: item.Query, Status: item.Status,
 		Progress: item.Progress, RowCount: item.RowCount, FileName: item.FileName, FileSize: item.FileSize,
 		Error: item.Error, ExpiresAt: item.ExpiresAt, StartedAt: item.StartedAt, FinishedAt: item.FinishedAt,
-		CreatedBy: item.CreatedBy, CreatedAt: item.CreatedAt, UpdatedAt: item.UpdatedAt}
+		CreatedBy: item.CreatedBy, CreatedByName: item.CreatedByName, CreatedAt: item.CreatedAt, UpdatedAt: item.UpdatedAt}
 }

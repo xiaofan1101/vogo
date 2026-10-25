@@ -1,6 +1,8 @@
 <script lang="ts" setup>
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 
+import { useAccess } from '@vben/access';
+import { useUserStore } from '@vben/stores';
 import { downloadFileFromBlob } from '@vben/utils';
 
 import { message } from 'ant-design-vue';
@@ -28,7 +30,38 @@ const createOpen = ref(false);
 const detailOpen = ref(false);
 const rows = ref<SystemOperationsApi.ExportTaskItem[]>([]);
 const detail = ref<SystemOperationsApi.ExportTaskItem>();
-const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
+const PAGE_SIZE = 20;
+// 有排队或运行中的任务时定时刷新进度，全部结束后停止。
+const REFRESH_INTERVAL_MS = 3000;
+const ACTIVE_STATUSES = new Set(['queued', 'running']);
+const DETAIL_FIELDS = [
+  'id',
+  'exportType',
+  'status',
+  'createdByName',
+  'progress',
+  'rowCount',
+  'fileName',
+  'fileSize',
+  'error',
+  'expiresAt',
+  'startedAt',
+  'finishedAt',
+  'createdAt',
+];
+
+const { hasAccessByCodes } = useAccess();
+const userStore = useUserStore();
+const canAudit = computed(() => hasAccessByCodes(['system:export:audit']));
+const scope = ref<'all' | 'mine'>('mine');
+let refreshTimer: ReturnType<typeof setInterval> | undefined;
+
+const pagination = reactive({
+  current: 1,
+  pageSize: PAGE_SIZE,
+  showSizeChanger: true,
+  total: 0,
+});
 const search = reactive({
   exportType: undefined as string | undefined,
   status: undefined as string | undefined,
@@ -43,15 +76,46 @@ const columns = computed(() => [
   { dataIndex: 'fileName', title: $t('operations.export.fileName'), width: 260 },
   { dataIndex: 'expiresAt', title: $t('operations.export.expiresAt'), width: 180 },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 110 },
+  ...(scope.value === 'all'
+    ? [{ dataIndex: 'createdByName', title: $t('operations.export.submittedBy'), width: 140 }]
+    : []),
   { dataIndex: 'createdAt', title: $t('operations.export.submittedAt'), width: 180 },
   { key: 'action', title: $t('operations.common.actions'), width: 260 },
 ]);
 
-async function loadData() {
-  loading.value = true;
+function typeLabel(type: string) {
+  return $t(`operations.export.types.${type}`);
+}
+
+function statusLabel(status: string) {
+  return $t(`operations.export.statuses.${status}`);
+}
+
+// 下载、取消、重试只对自己提交的任务开放；审计视图只能查看。
+function isOwn(record: SystemOperationsApi.ExportTaskItem) {
+  return String(record.createdBy) === String(userStore.userInfo?.userId ?? '');
+}
+
+function stopRefresh() {
+  clearInterval(refreshTimer);
+  refreshTimer = undefined;
+}
+
+function updateRefresh() {
+  const active = rows.value.some((row) => ACTIVE_STATUSES.has(row.status));
+  if (active && !refreshTimer) {
+    refreshTimer = setInterval(() => void loadData(true), REFRESH_INTERVAL_MS);
+  } else if (!active) {
+    stopRefresh();
+  }
+}
+
+async function loadData(silent = false) {
+  if (!silent) loading.value = true;
   try {
     const data = await getExportTaskListApi({
       ...search,
+      all: scope.value === 'all' || undefined,
       page: pagination.current,
       pageSize: pagination.pageSize,
     });
@@ -59,7 +123,13 @@ async function loadData() {
     pagination.total = data.total;
   } finally {
     loading.value = false;
+    updateRefresh();
   }
+}
+
+function handleScopeChange() {
+  pagination.current = 1;
+  void loadData();
 }
 
 async function createTask() {
@@ -106,7 +176,8 @@ function statusColor(status: string) {
   return 'blue';
 }
 
-onMounted(loadData);
+onMounted(() => loadData());
+onBeforeUnmount(stopRefresh);
 
 function handleDataViewChange() {
   pagination.current = 1;
@@ -133,7 +204,7 @@ useFieldAccess('system:export-task');
             style="width: 150px"
           >
             <a-select-option v-for="item in exportTypes" :key="item" :value="item">
-              {{ item }}
+              {{ typeLabel(item) }}
             </a-select-option>
           </a-select>
           <a-select
@@ -147,7 +218,7 @@ useFieldAccess('system:export-task');
               :key="item"
               :value="item"
             >
-              {{ item }}
+              {{ statusLabel(item) }}
             </a-select-option>
           </a-select>
           <a-button
@@ -158,9 +229,20 @@ useFieldAccess('system:export-task');
           >
             {{ $t('operations.common.search') }}
           </a-button>
-          <a-button :loading="loading" @click="loadData">
+          <a-button :loading="loading" @click="loadData()">
             {{ $t('operations.common.refresh') }}
           </a-button>
+          <a-radio-group
+            v-if="canAudit"
+            v-model:value="scope"
+            button-style="solid"
+            @change="handleScopeChange"
+          >
+            <a-radio-button value="mine">{{ $t('operations.export.scopeMine') }}</a-radio-button>
+            <a-radio-button data-test="export-scope-all" value="all">
+              {{ $t('operations.export.scopeAll') }}
+            </a-radio-button>
+          </a-radio-group>
         </a-space>
       </div>
     </template>
@@ -183,13 +265,17 @@ useFieldAccess('system:export-task');
         @change="
           (page: any) => {
             pagination.current = page.current || 1;
+            pagination.pageSize = page.pageSize || PAGE_SIZE;
             loadData();
           }
         "
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'status'">
-            <a-tag :color="statusColor(record.status)">{{ record.status }}</a-tag>
+            <a-tag :color="statusColor(record.status)">{{ statusLabel(record.status) }}</a-tag>
+          </template>
+          <template v-else-if="column.dataIndex === 'exportType'">
+            {{ typeLabel(record.exportType) }}
           </template>
           <template v-else-if="column.dataIndex === 'progress'">
             <a-progress :percent="record.progress" size="small" />
@@ -200,7 +286,7 @@ useFieldAccess('system:export-task');
                 {{ $t('operations.common.detail') }}
               </a-button>
               <a-button
-                v-if="exportTaskActions(record.status).download"
+                v-if="isOwn(record) && exportTaskActions(record.status).download"
                 v-access:code="'system:export:download'"
                 size="small"
                 type="link"
@@ -209,7 +295,7 @@ useFieldAccess('system:export-task');
                 {{ $t('operations.common.download') }}
               </a-button>
               <a-button
-                v-if="exportTaskActions(record.status).cancel"
+                v-if="isOwn(record) && exportTaskActions(record.status).cancel"
                 v-access:code="'system:export:cancel'"
                 size="small"
                 type="link"
@@ -218,7 +304,7 @@ useFieldAccess('system:export-task');
                 {{ $t('operations.common.cancel') }}
               </a-button>
               <a-button
-                v-if="exportTaskActions(record.status).retry"
+                v-if="isOwn(record) && exportTaskActions(record.status).retry"
                 v-access:code="'system:export:retry'"
                 size="small"
                 type="link"
@@ -241,7 +327,7 @@ useFieldAccess('system:export-task');
           <a-form-item :label="$t('operations.export.type')">
             <a-select v-model:value="createForm.exportType">
               <a-select-option v-for="item in exportTypes" :key="item" :value="item">
-                {{ item }}
+                {{ typeLabel(item) }}
               </a-select-option>
             </a-select>
 </a-form-item><a-form-item :label="$t('operations.export.queryJson')">
@@ -252,24 +338,13 @@ useFieldAccess('system:export-task');
       <a-drawer v-model:open="detailOpen" :title="$t('operations.export.detail')" :width="680">
         <a-descriptions v-if="detail" bordered :column="1" size="small">
           <a-descriptions-item
-            v-for="key in [
-              'id',
-              'exportType',
-              'status',
-              'progress',
-              'rowCount',
-              'fileName',
-              'fileSize',
-              'error',
-              'expiresAt',
-              'startedAt',
-              'finishedAt',
-              'createdAt',
-            ]"
+            v-for="key in DETAIL_FIELDS"
             :key="key"
-            :label="key"
+            :label="$t(`operations.export.fields.${key}`)"
           >
-            {{ (detail as any)[key] || '-' }}
+            <template v-if="key === 'exportType'">{{ typeLabel(detail.exportType) }}</template>
+            <template v-else-if="key === 'status'">{{ statusLabel(detail.status) }}</template>
+            <template v-else>{{ (detail as any)[key] || '-' }}</template>
 </a-descriptions-item><a-descriptions-item :label="$t('operations.export.queryJson')">
             <pre class="whitespace-pre-wrap">{{ JSON.stringify(detail.query, null, 2) }}</pre>
           </a-descriptions-item>

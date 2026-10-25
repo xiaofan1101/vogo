@@ -78,6 +78,17 @@ describe('P0/P1 management closure', () => {
     expect(memberApi).toContain('importMembersApi');
     expect(userPage).toContain("createExportTaskApi('user'");
     expect(memberPage).toContain("createExportTaskApi('member'");
+    // 操作日志、登录日志页按当前筛选条件创建异步导出，需同时有导出与查看日志权限。
+    for (const [page, type, code] of [
+      ['../system/oper-log/index.vue', 'oper_log', 'monitor:oper-log:list'],
+      ['../system/login-log/index.vue', 'login_log', 'monitor:login-log:list'],
+    ] as const) {
+      const source = readSource(page);
+      expect(source).toContain(`createExportTaskApi('${type}'`);
+      expect(source).toContain(
+        `hasAccessByCodes(['system:export:create']) && hasAccessByCodes(['${code}'])`,
+      );
+    }
     expect(userPage).toContain('a-upload');
     expect(memberPage).toContain('a-upload');
     expect(userPage).not.toContain('resetUserPasswordApi(record.id, "123456")');

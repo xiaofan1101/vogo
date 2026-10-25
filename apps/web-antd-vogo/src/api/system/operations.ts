@@ -15,6 +15,8 @@ export namespace SystemOperationsApi {
     startedAt: string;
     finishedAt: string;
     createdBy: string;
+    /** 提交人，审计视图下区分不同用户的任务 */
+    createdByName: string;
     createdAt: string;
     updatedAt: string;
   }

@@ -38,6 +38,9 @@ const (
 	exportTaskPageSize = 500
 )
 
+// exportAuditPermission 允许查看全部用户的导出任务。
+const exportAuditPermission = "system:export:audit"
+
 var exportTypePermission = map[string]string{
 	"user":      "system:user:export",
 	"member":    "member:tenant-member:export",
@@ -146,13 +149,55 @@ func (s *sExportTask) Create(ctx context.Context, input *model.ExportTaskCreateI
 	return taskID, err
 }
 
+// exportTaskFields 是列表和详情共用的查询字段。
+const exportTaskFields = "t.id,t.tenant_id,t.export_type,t.query,t.status,t.progress,t.row_count,t.file_name,t.error,t.expires_at,t.started_at,t.finished_at,t.created_by,t.created_at,t.updated_at,COALESCE(artifact.size,0) AS file_size,COALESCE(NULLIF(creator.real_name,''),creator.username,'') AS created_by_name"
+
+type exportTaskRow struct {
+	entity.SysExportTask
+	FileSize      int64  `json:"file_size"`
+	CreatedByName string `json:"created_by_name"`
+}
+
+func exportTaskQuery(ctx context.Context, tx gdb.TX, tenantID string) *gdb.Model {
+	return dao.SysExportTask.Ctx(ctx).TX(tx).As("t").
+		LeftJoin("sys_attachment artifact", "artifact.id=t.attachment_id AND artifact.tenant_id=t.tenant_id AND artifact.deleted_at IS NULL").
+		LeftJoin("admin_user creator", "creator.id=t.created_by AND creator.tenant_id=t.tenant_id").
+		Where("t.tenant_id", tenantID)
+}
+
+func exportTaskItem(row exportTaskRow) (model.ExportTaskItem, error) {
+	envelope, err := decodeExportTaskEnvelope(row.Query)
+	if err != nil {
+		return model.ExportTaskItem{}, err
+	}
+	return model.ExportTaskItem{Id: row.Id, ExportType: row.ExportType, Query: envelope.Filters, Status: row.Status,
+		Progress: row.Progress, RowCount: row.RowCount, FileName: row.FileName, FileSize: row.FileSize, Error: row.Error,
+		ExpiresAt: viewtime.Format(row.ExpiresAt), StartedAt: viewtime.Format(row.StartedAt), FinishedAt: viewtime.Format(row.FinishedAt),
+		CreatedBy: row.CreatedBy, CreatedByName: row.CreatedByName, CreatedAt: viewtime.Format(row.CreatedAt), UpdatedAt: viewtime.Format(row.UpdatedAt)}, nil
+}
+
+// canAuditExports 判断当前用户能否查看全部用户的导出任务（只看记录，下载、取消、重试仍限提交人）。
+func canAuditExports(ctx context.Context) (bool, error) {
+	return systemservice.Menu().HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{exportAuditPermission})
+}
+
 func (s *sExportTask) List(ctx context.Context, input *model.ExportTaskListInput) (*model.ExportTaskListOutput, error) {
 	tenantID := bizctx.TenantIDOrDefault(ctx)
+	if input.All {
+		allowed, err := canAuditExports(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if !allowed {
+			return nil, gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "没有查看全部导出任务的权限")
+		}
+	}
 	output := &model.ExportTaskListOutput{Items: []model.ExportTaskItem{}}
 	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		query := dao.SysExportTask.Ctx(ctx).TX(tx).As("t").
-			LeftJoin("sys_attachment artifact", "artifact.id=t.attachment_id AND artifact.tenant_id=t.tenant_id AND artifact.deleted_at IS NULL").
-			Where("t.tenant_id", tenantID).Where("t.created_by", bizctx.UserID(ctx))
+		query := exportTaskQuery(ctx, tx, tenantID)
+		if !input.All {
+			query = query.Where("t.created_by", bizctx.UserID(ctx))
+		}
 		if input.ExportType != "" {
 			query = query.Where("t.export_type", strings.TrimSpace(input.ExportType))
 		}
@@ -164,69 +209,52 @@ func (s *sExportTask) List(ctx context.Context, input *model.ExportTaskListInput
 			return err
 		}
 		output.Total = total
-		var rows []struct {
-			entity.SysExportTask
-			FileSize int64 `json:"file_size"`
-		}
-		if err = query.Fields("t.id,t.tenant_id,t.export_type,t.query,t.status,t.progress,t.row_count,t.file_name,t.error,t.expires_at,t.started_at,t.finished_at,t.created_by,t.created_at,t.updated_at,COALESCE(artifact.size,0) AS file_size").
-			Order("t.created_at DESC,t.id DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows); err != nil {
+		var rows []exportTaskRow
+		if err = query.Fields(exportTaskFields).Order("t.created_at DESC,t.id DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows); err != nil {
 			return err
 		}
 		for _, row := range rows {
-			envelope, err := decodeExportTaskEnvelope(row.Query)
+			item, err := exportTaskItem(row)
 			if err != nil {
 				return err
 			}
-			output.Items = append(output.Items, model.ExportTaskItem{Id: row.Id, ExportType: row.ExportType,
-				Query: envelope.Filters, Status: row.Status, Progress: row.Progress, RowCount: row.RowCount,
-				FileName: row.FileName, FileSize: row.FileSize, Error: row.Error, ExpiresAt: viewtime.Format(row.ExpiresAt),
-				StartedAt: viewtime.Format(row.StartedAt), FinishedAt: viewtime.Format(row.FinishedAt), CreatedBy: row.CreatedBy,
-				CreatedAt: viewtime.Format(row.CreatedAt), UpdatedAt: viewtime.Format(row.UpdatedAt)})
+			output.Items = append(output.Items, item)
 		}
 		return nil
 	})
 	return output, err
 }
 
+// Detail 返回导出任务详情；提交人可以查看自己的任务，审计权限可以查看任何人的任务。
 func (s *sExportTask) Detail(ctx context.Context, id int64) (*model.ExportTaskItem, error) {
-	output, err := s.List(ctx, &model.ExportTaskListInput{Page: 1, PageSize: 100})
+	tenantID := bizctx.TenantIDOrDefault(ctx)
+	var row exportTaskRow
+	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		if err := exportTaskQuery(ctx, tx, tenantID).Where("t.id", id).Fields(exportTaskFields).Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+			return err
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	for _, item := range output.Items {
-		if item.Id == id {
-			copy := item
-			return &copy, nil
+	if row.Id == 0 {
+		return nil, exportTaskInputError("导出任务不存在")
+	}
+	if row.CreatedBy != bizctx.UserID(ctx) {
+		allowed, err := canAuditExports(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if !allowed {
+			return nil, exportTaskInputError("导出任务不存在")
 		}
 	}
-	// Avoid a broad unbounded scan while keeping Detail tenant-scoped.
-	tenantID := bizctx.TenantIDOrDefault(ctx)
-	var item *model.ExportTaskItem
-	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		var row struct {
-			entity.SysExportTask
-			FileSize int64 `json:"file_size"`
-		}
-		if err := dao.SysExportTask.Ctx(ctx).TX(tx).As("t").
-			LeftJoin("sys_attachment artifact", "artifact.id=t.attachment_id AND artifact.tenant_id=t.tenant_id AND artifact.deleted_at IS NULL").
-			Where("t.id", id).Where("t.tenant_id", tenantID).Where("t.created_by", bizctx.UserID(ctx)).
-			Fields("t.id,t.tenant_id,t.export_type,t.query,t.status,t.progress,t.row_count,t.file_name,t.error,t.expires_at,t.started_at,t.finished_at,t.created_by,t.created_at,t.updated_at,COALESCE(artifact.size,0) AS file_size").Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
-			return err
-		}
-		if row.Id == 0 {
-			return exportTaskInputError("导出任务不存在")
-		}
-		envelope, err := decodeExportTaskEnvelope(row.Query)
-		if err != nil {
-			return err
-		}
-		item = &model.ExportTaskItem{Id: row.Id, ExportType: row.ExportType, Query: envelope.Filters,
-			Status: row.Status, Progress: row.Progress, RowCount: row.RowCount, FileName: row.FileName, FileSize: row.FileSize,
-			Error: row.Error, ExpiresAt: viewtime.Format(row.ExpiresAt), StartedAt: viewtime.Format(row.StartedAt),
-			FinishedAt: viewtime.Format(row.FinishedAt), CreatedBy: row.CreatedBy, CreatedAt: viewtime.Format(row.CreatedAt), UpdatedAt: viewtime.Format(row.UpdatedAt)}
-		return nil
-	})
-	return item, err
+	item, err := exportTaskItem(row)
+	if err != nil {
+		return nil, err
+	}
+	return &item, nil
 }
 
 func (s *sExportTask) Cancel(ctx context.Context, id int64) error {
@@ -448,6 +476,7 @@ func (s *sExportTask) processClaimed(ctx context.Context, task entity.SysExportT
 	if err != nil {
 		return errors.Join(err, systemservice.Attachment().DeleteGeneratedForTenant(workerCtx, task.TenantId, []int64{attachmentID}))
 	}
+	notifyExportFinished(workerCtx, task, exportOutcome{Succeeded: true, RowCount: artifact.RowCount, RetentionDays: retentionDays})
 	return nil
 }
 
@@ -456,11 +485,21 @@ func (s *sExportTask) failClaimed(ctx context.Context, task entity.SysExportTask
 	if len(message) > 1000 {
 		message = message[:1000]
 	}
-	return tenancy.Service().WithTenantContext(ctx, task.TenantId, func(ctx context.Context, tx gdb.TX) error {
-		_, err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: task.Id, TenantId: task.TenantId, Status: "running"}).
+	var failed bool
+	err := tenancy.Service().WithTenantContext(ctx, task.TenantId, func(ctx context.Context, tx gdb.TX) error {
+		result, err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: task.Id, TenantId: task.TenantId, Status: "running"}).
 			Data(do.SysExportTask{Status: "failed", Progress: 0, Error: message, FinishedAt: gtime.Now()}).Update()
+		if err != nil {
+			return err
+		}
+		affected, err := result.RowsAffected()
+		failed = affected > 0
 		return err
 	})
+	if err == nil && failed {
+		notifyExportFinished(ctx, task, exportOutcome{Error: message})
+	}
+	return err
 }
 
 type exportTaskArtifact struct {

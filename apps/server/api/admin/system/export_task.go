@@ -18,6 +18,8 @@ type ExportTaskListReq struct {
 	PageSize   int    `json:"pageSize" d:"10" v:"min:1|max:100"`
 	ExportType string `json:"exportType"`
 	Status     string `json:"status"`
+	// All 为 true 时列出全部用户的导出任务，需要 system:export:audit 权限。
+	All bool `json:"all"`
 }
 
 type ExportTaskItem struct {
@@ -34,8 +36,10 @@ type ExportTaskItem struct {
 	StartedAt  string         `json:"startedAt"`
 	FinishedAt string         `json:"finishedAt"`
 	CreatedBy  int64          `json:"createdBy,string"`
-	CreatedAt  string         `json:"createdAt"`
-	UpdatedAt  string         `json:"updatedAt"`
+	// CreatedByName 是提交人，审计视图下用于区分不同用户的任务。
+	CreatedByName string `json:"createdByName"`
+	CreatedAt     string `json:"createdAt"`
+	UpdatedAt     string `json:"updatedAt"`
 }
 
 type ExportTaskListRes struct {

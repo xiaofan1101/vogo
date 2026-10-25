@@ -81,7 +81,7 @@ func (s *sDictType) List(ctx context.Context, req *model.DictTypeListInput) (*mo
 
 // Edit 创建或更新字典类型
 func (s *sDictType) Edit(ctx context.Context, req *model.DictTypeEditInput) error {
-	return tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
+	return invalidateDictOptionsAfter(ctx, tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
 		if req.Id > 0 {
 			row, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: bizctx.TenantIDOrDefault(ctx), Id: req.Id}).Fields("id,type").LockUpdate().One()
 			if err != nil {
@@ -122,7 +122,7 @@ func (s *sDictType) Edit(ctx context.Context, req *model.DictTypeEditInput) erro
 			CreatedBy: bizctx.UserID(ctx),
 		}).Insert()
 		return err
-	})
+	}))
 }
 
 // Delete 删除字典类型
@@ -131,7 +131,7 @@ func (s *sDictType) Delete(ctx context.Context, ids []int64) error {
 	if err != nil {
 		return err
 	}
-	return tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
+	return invalidateDictOptionsAfter(ctx, tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range ids {
 			root := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: bizctx.TenantIDOrDefault(ctx), Id: id})
 			row, err := root.Fields("id").LockUpdate().One()
@@ -152,7 +152,7 @@ func (s *sDictType) Delete(ctx context.Context, ids []int64) error {
 			}
 		}
 		return nil
-	})
+	}))
 }
 
 // SetStatus 修改字典类型状态
@@ -161,10 +161,12 @@ func (s *sDictType) SetStatus(ctx context.Context, ids []int64, status int) erro
 	if err != nil {
 		return err
 	}
-	_, err = dao.SysDictType.Ctx(ctx).
-		Where(do.SysDictType{TenantId: bizctx.TenantIDOrDefault(ctx)}).
-		WhereIn("id", ids).
-		Data(do.SysDictType{Status: status, UpdatedBy: bizctx.UserID(ctx)}).
-		Update()
-	return err
+	return invalidateDictOptionsAfter(ctx, tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
+		_, err := dao.SysDictType.Ctx(ctx).TX(tx).
+			Where(do.SysDictType{TenantId: bizctx.TenantIDOrDefault(ctx)}).
+			WhereIn("id", ids).
+			Data(do.SysDictType{Status: status, UpdatedBy: bizctx.UserID(ctx)}).
+			Update()
+		return err
+	}))
 }

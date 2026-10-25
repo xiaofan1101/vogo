@@ -1,0 +1,11 @@
+{
+  "userGender": {
+    "unknown": "未知",
+    "male": "男",
+    "female": "女"
+  },
+  "commonStatus": {
+    "enabled": "正常",
+    "disabled": "停用"
+  }
+}

@@ -4,6 +4,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { message } from 'ant-design-vue';
 
 import { type DictDataApi, editDictDataApi } from '#/api/system/dict-data';
+import { invalidateDictOptions } from '#/composables/use-dict-options';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'DictDataEdit' });
@@ -75,6 +76,7 @@ async function handleOk() {
     await formRef.value?.validateFields();
     confirmLoading.value = true;
     await editDictDataApi(formState.value);
+    invalidateDictOptions();
     message.success($t('system.texts.operationSuccessful'));
     open.value = false;
     emit('success');

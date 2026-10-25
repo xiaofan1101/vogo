@@ -6,7 +6,7 @@ import type { LocaleSetupOptions, SupportedLanguagesType } from '@vben/locales';
 
 import { ref } from 'vue';
 
-import { $t, setupI18n as coreSetup, loadLocalesMapFromDir } from '@vben/locales';
+import { $t, $te, setupI18n as coreSetup, loadLocalesMapFromDir } from '@vben/locales';
 import { preferences } from '@vben/preferences';
 
 import antdEnLocale from 'ant-design-vue/es/locale/en_US';
@@ -75,4 +75,4 @@ async function setupI18n(app: App, options: LocaleSetupOptions = {}) {
   });
 }
 
-export { $t, antdLocale, loadDayjsLocale, setupI18n };
+export { $t, $te, antdLocale, loadDayjsLocale, setupI18n };

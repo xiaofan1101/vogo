@@ -233,6 +233,10 @@ func (s *sDeletedData) Preview(ctx context.Context, input *model.DeletedDataMuta
 
 func (s *sDeletedData) Restore(ctx context.Context, input *model.DeletedDataMutationInput) error {
 	_, err := s.mutate(ctx, input, "restore", false)
+	// 恢复的字典重新生效，清除字典选项缓存。
+	if err == nil && (input.Resource == "system:dict-type" || input.Resource == "system:dict-data") {
+		systemservice.InvalidateDictOptions(ctx, bizctx.TenantID(ctx))
+	}
 	return err
 }
 

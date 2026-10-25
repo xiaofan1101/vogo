@@ -22,6 +22,9 @@ vi.mock('#/api/system/role', () => ({
   removeRoleMembersApi: api.remove,
 }));
 vi.mock('#/api/system/user', () => ({ getUserListApi: api.userList }));
+vi.mock('#/api/system/dict-data', () => ({
+  getDictOptionsApi: vi.fn().mockResolvedValue({ items: {} }),
+}));
 
 const cleanup: (() => void)[] = [];
 

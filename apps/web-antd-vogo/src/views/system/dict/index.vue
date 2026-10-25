@@ -13,6 +13,7 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { invalidateDictOptions } from '#/composables/use-dict-options';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
@@ -76,7 +77,10 @@ const {
   selectedRowKeys: batchSelectedRowKeys,
 } = useTableBatchSelection<DictTypeApi.Item>({
   deleteRequest: deleteDictTypeApi,
-  onSuccess: loadData,
+  onSuccess: () => {
+    invalidateDictOptions();
+    return loadData();
+  },
   statusRequest: (ids, enabled) => setDictTypeStatusApi(ids, enabled ? 1 : 2),
 });
 
@@ -135,6 +139,7 @@ function handleDelete(record: DictTypeApi.Item) {
     title: $t('system.texts.confirmDeletion'),
     async onOk() {
       await deleteDictTypeApi([record.id]);
+      invalidateDictOptions();
       message.success($t('system.texts.operationSuccessful'));
       await loadData();
     },
@@ -145,6 +150,7 @@ async function handleStatusChange(record: DictTypeApi.Item, checked: boolean) {
   const status = checked ? 1 : 2;
   try {
     await setDictTypeStatusApi([record.id], status);
+    invalidateDictOptions();
     record.status = status;
     message.success($t('system.texts.operationSuccessful'));
   } catch {

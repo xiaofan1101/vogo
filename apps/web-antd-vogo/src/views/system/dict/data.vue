@@ -13,6 +13,7 @@ import ListMoreFilters from '#/components/list-more-filters.vue';
 import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { dictLabel, invalidateDictOptions } from '#/composables/use-dict-options';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -79,7 +80,10 @@ const {
   selectedRowKeys: batchSelectedRowKeys,
 } = useTableBatchSelection<DictDataApi.Item>({
   deleteRequest: deleteDictDataApi,
-  onSuccess: loadData,
+  onSuccess: () => {
+    invalidateDictOptions();
+    return loadData();
+  },
   statusRequest: (ids, enabled) => setDictDataStatusApi(ids, enabled ? 1 : 2),
 });
 
@@ -138,6 +142,7 @@ function handleDelete(record: DictDataApi.Item) {
     title: $t('system.texts.confirmDeletion'),
     async onOk() {
       await deleteDictDataApi([record.id]);
+      invalidateDictOptions();
       message.success($t('system.texts.operationSuccessful'));
       await loadData();
     },
@@ -148,6 +153,7 @@ async function handleStatusChange(record: DictDataApi.Item, checked: boolean) {
   const status = checked ? 1 : 2;
   try {
     await setDictDataStatusApi([record.id], status);
+    invalidateDictOptions();
     record.status = status;
     message.success($t('system.texts.operationSuccessful'));
   } catch {
@@ -260,6 +266,7 @@ onMounted(() => {
       @change="handleTableChange"
     >
       <template #bodyCell="{ column, record }">
+        <template v-if="column.dataIndex === 'label'">{{ dictLabel(record.label) }}</template>
         <template v-if="column.dataIndex === 'listClass'">
           <a-tag v-if="record.listClass" :color="record.listClass">{{ record.listClass }}</a-tag>
           <span v-else>-</span>

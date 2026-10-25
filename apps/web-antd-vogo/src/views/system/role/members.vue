@@ -7,6 +7,7 @@ import { message, Modal } from 'ant-design-vue';
 
 import { addRoleMembersApi, removeRoleMembersApi, type RoleApi } from '#/api/system/role';
 import { getUserListApi, type UserApi } from '#/api/system/user';
+import DictTag from '#/components/dict-tag.vue';
 import UserSelect from '#/components/user-select.vue';
 import { $t } from '#/locales';
 
@@ -146,9 +147,7 @@ watch(open, (value) => {
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.dataIndex === 'status'">
-          <a-tag :color="record.status === 1 ? 'green' : 'default'">
-            {{ record.status === 1 ? $t('system.texts.active') : $t('system.texts.disabled') }}
-          </a-tag>
+          <DictTag type="sys_common_status" :value="record.status" />
         </template>
         <template v-if="column.key === 'action'">
           <a-button

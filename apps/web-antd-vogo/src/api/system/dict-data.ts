@@ -38,11 +38,13 @@ export namespace DictDataApi {
     sort?: number;
     remark?: string;
   }
-  export interface TypeOption {
+  /** 页面下拉框和标签使用的字典项；以 dict. 开头的标签按界面语言翻译。 */
+  export interface DictOption {
     label: string;
     value: string;
     cssClass: string;
     listClass: string;
+    isDefault: boolean;
   }
 }
 
@@ -68,9 +70,10 @@ export async function setDictDataStatusApi(ids: string[], status: number) {
   return requestClient.post('/admin/dict-data/status', { ids, status });
 }
 
-/** 根据字典类型获取选项列表 */
-export async function getDictDataByTypeApi(dictType: string) {
-  return requestClient.get<DictDataApi.TypeOption[]>('/admin/dict-data/type', {
-    params: { dictType },
-  });
+/** 获取字典选项，登录即可读取；租户没有的字典继承平台字典 */
+export async function getDictOptionsApi(types: string[]) {
+  return requestClient.get<{ items: Record<string, DictDataApi.DictOption[]> }>(
+    '/admin/dict-data/options',
+    { params: { types: types.join(',') } },
+  );
 }

@@ -5,6 +5,7 @@ import { message, Modal } from 'ant-design-vue';
 
 import { deleteDeptApi, type DeptApi, getDeptListApi, setDeptStatusApi } from '#/api/system/dept';
 import BusinessDataView from '#/components/business-data-view.vue';
+import DictTag from '#/components/dict-tag.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
@@ -271,9 +272,7 @@ useFieldAccess('system:dept');
               :checked="selected.status === 1"
               :request="(checked: boolean) => handleStatusChange(selected!, checked)"
             />
-            <span v-else>
-              {{ selected.status === 1 ? $t('listFilter.enabled') : $t('listFilter.disabled') }}
-            </span>
+            <DictTag v-else type="sys_common_status" :value="selected.status" />
           </a-descriptions-item>
           <a-descriptions-item :label="$t('identity.createdBy')">
             {{ formatAuditActor(selected.createdBy, selected.createdByName) }} ·

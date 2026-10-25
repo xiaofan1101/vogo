@@ -6,6 +6,7 @@
     "GET /admin/cms/site": "dedicated infrastructure or aggregate endpoint",
     "GET /admin/deleted-data/list": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/dept/members": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/dict-data/options": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/flow-center/definitions": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/flow-center/definitions/detail": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/flow-center/delegation": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -29821,32 +29822,6 @@
         "label": "system:dict-data.label",
         "status": "system:dict-data.status",
         "value": "system:dict-data.value"
-      },
-      "recordKey": "",
-      "resource": "system:dict-data"
-    },
-    "GET /admin/dict-data/type": {
-      "inputs": {},
-      "operation": "DictDataGetByType",
-      "outputs": {
-        "items[].createdAt": "system:dict-data.createdAt",
-        "items[].createdBy": "system:dict-data.createdBy",
-        "items[].createdByName": "system:dict-data.createdByName",
-        "items[].cssClass": "system:dict-data.cssClass",
-        "items[].dictType": "system:dict-data.dictType",
-        "items[].isDefault": "system:dict-data.isDefault",
-        "items[].label": "system:dict-data.label",
-        "items[].listClass": "system:dict-data.listClass",
-        "items[].remark": "system:dict-data.remark",
-        "items[].sort": "system:dict-data.sort",
-        "items[].status": "system:dict-data.status",
-        "items[].updatedAt": "system:dict-data.updatedAt",
-        "items[].updatedBy": "system:dict-data.updatedBy",
-        "items[].updatedByName": "system:dict-data.updatedByName",
-        "items[].value": "system:dict-data.value"
-      },
-      "queries": {
-        "dictType": "system:dict-data.dictType"
       },
       "recordKey": "",
       "resource": "system:dict-data"

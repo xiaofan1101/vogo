@@ -1,0 +1,11 @@
+{
+  "userGender": {
+    "unknown": "Unknown",
+    "male": "Male",
+    "female": "Female"
+  },
+  "commonStatus": {
+    "enabled": "Enabled",
+    "disabled": "Disabled"
+  }
+}

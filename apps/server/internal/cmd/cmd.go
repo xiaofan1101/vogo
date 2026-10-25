@@ -319,7 +319,7 @@ var (
 							group.Bind(admin.DictData.Edit)
 							group.Bind(admin.DictData.Delete)
 							group.Bind(admin.DictData.SetStatus)
-							group.Bind(admin.DictData.GetByType)
+							group.Bind(admin.DictData.Options)
 						})
 						// 系统配置
 						group.Group("/config", func(group *ghttp.RouterGroup) {

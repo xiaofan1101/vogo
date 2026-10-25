@@ -168,7 +168,6 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/dict-type/status": {codes: []string{"system:dict-type:status"}},
 
 	"GET /admin/dict-data/list":    {codes: []string{"system:dict-data:list"}},
-	"GET /admin/dict-data/type":    {codes: []string{"system:dict-data:list"}},
 	"POST /admin/dict-data/edit":   {createCode: "system:dict-data:add", updateCode: "system:dict-data:edit"},
 	"POST /admin/dict-data/delete": {codes: []string{"system:dict-data:delete"}},
 	"POST /admin/dict-data/status": {codes: []string{"system:dict-data:status"}},
@@ -485,7 +484,8 @@ func isPermissionExemptRoute(method, path string) bool {
 		"POST /admin/notice/inbox/clear",
 		"GET /admin/notice/inbox/stream",
 		"GET /admin/job-center/executions/logs/stream",
-		"GET /admin/menu/all":
+		"GET /admin/menu/all",
+		"GET /admin/dict-data/options":
 		return true
 	default:
 		return false

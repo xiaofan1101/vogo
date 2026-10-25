@@ -39,7 +39,7 @@ type DictDataItem struct {
 
 // DictDataEditReq 字典数据编辑请求（创建/更新）
 type DictDataEditReq struct {
-	g.Meta    `path:"/edit" method:"post" tags:"字典数据管理" summary:"创建或更新字典数据"`
+	g.Meta    `path:"/edit" method:"post" tags:"字典数据管理" summary:"创建或更新字典数据" transaction:"service"`
 	Id        int64  `json:"id"`
 	DictType  string `json:"dictType" v:"required#字典类型不能为空"`
 	Label     string `json:"label" v:"required#字典标签不能为空"`
@@ -57,7 +57,7 @@ type DictDataEditRes struct{}
 
 // DictDataDeleteReq 字典数据删除请求
 type DictDataDeleteReq struct {
-	g.Meta `path:"/delete" method:"post" tags:"字典数据管理" summary:"删除字典数据"`
+	g.Meta `path:"/delete" method:"post" tags:"字典数据管理" summary:"删除字典数据" transaction:"service"`
 	Ids    []int64 `json:"ids" v:"required#请选择要删除的字典数据"`
 }
 
@@ -66,7 +66,7 @@ type DictDataDeleteRes struct{}
 
 // DictDataStatusReq 字典数据状态修改请求
 type DictDataStatusReq struct {
-	g.Meta `path:"/status" method:"post" tags:"字典数据管理" summary:"修改字典数据状态"`
+	g.Meta `path:"/status" method:"post" tags:"字典数据管理" summary:"修改字典数据状态" transaction:"service"`
 	Ids    []int64 `json:"ids" v:"required#请选择字典数据"`
 	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
 }
@@ -74,13 +74,23 @@ type DictDataStatusReq struct {
 // DictDataStatusRes 字典数据状态修改响应
 type DictDataStatusRes struct{}
 
-// DictDataGetByTypeReq 根据字典类型获取字典数据请求
-type DictDataGetByTypeReq struct {
-	g.Meta   `path:"/type" method:"get" tags:"字典数据管理" summary:"根据字典类型获取字典数据"`
-	DictType string `json:"dictType" v:"required#字典类型不能为空"`
+// DictOptionsReq 页面下拉框和标签使用的字典选项，登录即可读取。
+type DictOptionsReq struct {
+	g.Meta `path:"/options" method:"get" tags:"字典数据管理" summary:"获取字典选项"`
+	// Types 为逗号分隔的字典类型编码，一次最多 20 个。
+	Types string `json:"types" v:"required#字典类型不能为空"`
 }
 
-// DictDataGetByTypeRes 根据字典类型获取字典数据响应
-type DictDataGetByTypeRes struct {
-	Items []DictDataItem `json:"items"`
+// DictOption 字典选项
+type DictOption struct {
+	Label     string `json:"label"`
+	Value     string `json:"value"`
+	ListClass string `json:"listClass"`
+	CssClass  string `json:"cssClass"`
+	IsDefault bool   `json:"isDefault"`
+}
+
+// DictOptionsRes 按字典类型分组的选项；没有可用选项的类型返回空列表。
+type DictOptionsRes struct {
+	Items map[string][]DictOption `json:"items"`
 }

@@ -150,6 +150,15 @@ type DictDataItem struct {
 	Remark    string
 }
 
+// DictOption 是页面下拉框和标签使用的字典项。
+type DictOption struct {
+	Label     string
+	Value     string
+	ListClass string
+	CssClass  string
+	IsDefault bool
+}
+
 type DictDataListOutput struct {
 	Items []DictDataItem
 	Total int

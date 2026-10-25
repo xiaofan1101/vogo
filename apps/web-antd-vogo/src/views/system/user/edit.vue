@@ -10,6 +10,7 @@ import { type DeptApi, getDeptListApi } from '#/api/system/dept';
 import { getPostListApi, type PostApi } from '#/api/system/post';
 import { getRoleListApi, type RoleApi } from '#/api/system/role';
 import { editUserApi, type UserApi } from '#/api/system/user';
+import DictSelect from '#/components/dict-select.vue';
 import { $t } from '#/locales';
 import { createFutureDateRangePresets } from '#/utils/date-picker-presets';
 
@@ -225,10 +226,7 @@ async function handleOk() {
         />
       </a-form-item>
       <a-form-item :label="$t('system.texts.gender')" name="gender">
-        <a-radio-group v-model:value="formState.gender">
-          <a-radio :value="1">{{ $t('system.texts.male') }}</a-radio>
-          <a-radio :value="2">{{ $t('system.texts.female') }}</a-radio>
-        </a-radio-group>
+        <DictSelect v-model:value="formState.gender" type="sys_user_gender" value-type="number" />
       </a-form-item>
       <a-form-item :label="$t('system.texts.mobileNumber')" name="phone">
         <a-input

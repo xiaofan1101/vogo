@@ -249,6 +249,9 @@ func TestPermissionExemptRoutes(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		t.Assert(isPermissionExemptRoute(http.MethodGet, "/admin/user/info"), true)
 		t.Assert(isPermissionExemptRoute(http.MethodGet, "/admin/menu/all"), true)
+		// 字典选项是页面下拉框的公共数据，登录即可读取；字典管理接口仍需权限。
+		t.Assert(isPermissionExemptRoute(http.MethodGet, "/admin/dict-data/options"), true)
+		t.Assert(isPermissionExemptRoute(http.MethodGet, "/admin/dict-data/list"), false)
 		t.Assert(isPermissionExemptRoute(http.MethodGet, "/admin/auth/codes"), true)
 		t.Assert(isPermissionExemptRoute(http.MethodPost, "/admin/auth/logout"), true)
 		t.Assert(isPermissionExemptRoute(http.MethodPost, "/admin/user/change-password"), true)

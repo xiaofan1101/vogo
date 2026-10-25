@@ -9,6 +9,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/inputerror"
 	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -84,8 +85,12 @@ func (s *sDictData) List(ctx context.Context, req *model.DictDataListInput) (*mo
 
 // Edit 创建或更新字典数据
 func (s *sDictData) Edit(ctx context.Context, req *model.DictDataEditInput) error {
-	return tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
+	return invalidateDictOptionsAfter(ctx, tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
+		// 锁住字典类型后检查，同一类型的并发保存依次进行。
 		if err := relations.LockDictionaryTypeTx(ctx, tx, req.DictType); err != nil {
+			return err
+		}
+		if err := ensureDictValueUniqueTx(ctx, tx, req); err != nil {
 			return err
 		}
 		if req.Id > 0 {
@@ -123,7 +128,23 @@ func (s *sDictData) Edit(ctx context.Context, req *model.DictDataEditInput) erro
 			CreatedBy: bizctx.UserID(ctx),
 		}).Insert()
 		return err
-	})
+	}))
+}
+
+// ensureDictValueUniqueTx 字典值在同一字典类型内唯一。
+func ensureDictValueUniqueTx(ctx context.Context, tx gdb.TX, req *model.DictDataEditInput) error {
+	query := dao.SysDictData.Ctx(ctx).TX(tx).Where(do.SysDictData{TenantId: bizctx.TenantIDOrDefault(ctx), DictType: req.DictType, Value: req.Value})
+	if req.Id > 0 {
+		query = query.WhereNot("id", req.Id)
+	}
+	count, err := query.Count()
+	if err != nil {
+		return err
+	}
+	if count > 0 {
+		return inputerror.Invalid("字典值已存在")
+	}
+	return nil
 }
 
 // Delete 删除字典数据
@@ -132,14 +153,14 @@ func (s *sDictData) Delete(ctx context.Context, ids []int64) error {
 	if err != nil {
 		return err
 	}
-	return tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
+	return invalidateDictOptionsAfter(ctx, tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range ids {
 			if err := relations.SoftDeleteNaturalChildTx(ctx, tx, "sys_dict_data", id); err != nil {
 				return err
 			}
 		}
 		return nil
-	})
+	}))
 }
 
 // SetStatus 修改字典数据状态
@@ -148,28 +169,12 @@ func (s *sDictData) SetStatus(ctx context.Context, ids []int64, status int) erro
 	if err != nil {
 		return err
 	}
-	_, err = dao.SysDictData.Ctx(ctx).
-		Where(do.SysDictData{TenantId: bizctx.TenantIDOrDefault(ctx)}).
-		WhereIn("id", ids).
-		Data(do.SysDictData{Status: status, UpdatedBy: bizctx.UserID(ctx)}).
-		Update()
-	return err
-}
-
-// GetByType 根据字典类型获取字典数据列表
-func (s *sDictData) GetByType(ctx context.Context, dictType string) ([]model.DictDataItem, error) {
-	var result []model.DictDataItem
-	if err := dao.SysDictData.Ctx(ctx).
-		Fields("id,dict_type,label,value,css_class,list_class,is_default,status,sort,remark,created_at").
-		Where(do.SysDictData{TenantId: bizctx.TenantIDOrDefault(ctx)}).
-		Where("dict_type", dictType).
-		Where("status", 1).
-		Order("sort ASC, id ASC").
-		Scan(&result); err != nil {
-		return nil, err
-	}
-	if result == nil {
-		result = []model.DictDataItem{}
-	}
-	return result, nil
+	return invalidateDictOptionsAfter(ctx, tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
+		_, err := dao.SysDictData.Ctx(ctx).TX(tx).
+			Where(do.SysDictData{TenantId: bizctx.TenantIDOrDefault(ctx)}).
+			WhereIn("id", ids).
+			Data(do.SysDictData{Status: status, UpdatedBy: bizctx.UserID(ctx)}).
+			Update()
+		return err
+	}))
 }

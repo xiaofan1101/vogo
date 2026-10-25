@@ -34,7 +34,7 @@ type DictTypeItem struct {
 
 // DictTypeEditReq 字典类型编辑请求（创建/更新）
 type DictTypeEditReq struct {
-	g.Meta `path:"/edit" method:"post" tags:"字典类型管理" summary:"创建或更新字典类型"`
+	g.Meta `path:"/edit" method:"post" tags:"字典类型管理" summary:"创建或更新字典类型" transaction:"service"`
 	Id     int64  `json:"id"`
 	Name   string `json:"name" v:"required#字典名称不能为空"`
 	Type   string `json:"type" v:"required#字典类型编码不能为空"`
@@ -48,7 +48,7 @@ type DictTypeEditRes struct{}
 
 // DictTypeDeleteReq 字典类型删除请求
 type DictTypeDeleteReq struct {
-	g.Meta `path:"/delete" method:"post" tags:"字典类型管理" summary:"删除字典类型"`
+	g.Meta `path:"/delete" method:"post" tags:"字典类型管理" summary:"删除字典类型" transaction:"service"`
 	Ids    []int64 `json:"ids" v:"required#请选择要删除的字典类型"`
 }
 
@@ -57,7 +57,7 @@ type DictTypeDeleteRes struct{}
 
 // DictTypeStatusReq 字典类型状态修改请求
 type DictTypeStatusReq struct {
-	g.Meta `path:"/status" method:"post" tags:"字典类型管理" summary:"修改字典类型状态"`
+	g.Meta `path:"/status" method:"post" tags:"字典类型管理" summary:"修改字典类型状态" transaction:"service"`
 	Ids    []int64 `json:"ids" v:"required#请选择字典类型"`
 	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
 }

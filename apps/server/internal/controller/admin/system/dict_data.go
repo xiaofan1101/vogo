@@ -1,6 +1,8 @@
 package system
 
 import (
+	"strings"
+
 	"context"
 
 	v1 "vogo/api/admin/system"
@@ -38,11 +40,19 @@ func (c *cDictData) SetStatus(ctx context.Context, req *v1.DictDataStatusReq) (r
 	return &v1.DictDataStatusRes{}, err
 }
 
-// GetByType 根据字典类型获取字典数据
-func (c *cDictData) GetByType(ctx context.Context, req *v1.DictDataGetByTypeReq) (res *v1.DictDataGetByTypeRes, err error) {
-	items, err := systemservice.DictData().GetByType(ctx, req.DictType)
+// Options 获取字典选项
+func (c *cDictData) Options(ctx context.Context, req *v1.DictOptionsReq) (res *v1.DictOptionsRes, err error) {
+	options, err := systemservice.DictData().Options(ctx, strings.Split(req.Types, ","))
 	if err != nil {
 		return nil, err
 	}
-	return &v1.DictDataGetByTypeRes{Items: mapDictDataItems(items)}, nil
+	items := make(map[string][]v1.DictOption, len(options))
+	for dictType, values := range options {
+		mapped := make([]v1.DictOption, 0, len(values))
+		for _, value := range values {
+			mapped = append(mapped, v1.DictOption{Label: value.Label, Value: value.Value, ListClass: value.ListClass, CssClass: value.CssClass, IsDefault: value.IsDefault})
+		}
+		items[dictType] = mapped
+	}
+	return &v1.DictOptionsRes{Items: items}, nil
 }

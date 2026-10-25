@@ -373,18 +373,6 @@ CREATE TABLE public.tenant_renewal_record (
     created_at timestamp with time zone DEFAULT now(),
     CONSTRAINT tenant_renewal_record_pkey PRIMARY KEY (id)
 );
--- public.tenant_schema_version
-CREATE TABLE public.tenant_schema_version (
-    tenant_id character varying(32) NOT NULL,
-    schema_name character varying(64) NOT NULL,
-    version character varying(32) DEFAULT '000000'::character varying NOT NULL,
-    status character varying(16) DEFAULT 'success'::character varying NOT NULL,
-    error text DEFAULT ''::text NOT NULL,
-    applied_at timestamp with time zone,
-    created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now(),
-    CONSTRAINT tenant_schema_version_pkey PRIMARY KEY (tenant_id)
-);
 -- public.tenant_subscription
 CREATE TABLE public.tenant_subscription (
     id character varying(32) NOT NULL,
@@ -529,12 +517,6 @@ COMMENT ON TABLE public.tenant_renewal_record IS '租户续费记录表';
 COMMENT ON COLUMN public.tenant_renewal_record.months IS '续费月数';
 COMMENT ON COLUMN public.tenant_renewal_record.old_expire_at IS '续费前到期时间';
 COMMENT ON COLUMN public.tenant_renewal_record.new_expire_at IS '续费后到期时间';
-COMMENT ON TABLE public.tenant_schema_version IS '独立租户 schema 迁移版本表';
-COMMENT ON COLUMN public.tenant_schema_version.tenant_id IS '租户ID';
-COMMENT ON COLUMN public.tenant_schema_version.schema_name IS '租户 schema 名称';
-COMMENT ON COLUMN public.tenant_schema_version.version IS '已应用的最新租户 schema 迁移版本';
-COMMENT ON COLUMN public.tenant_schema_version.status IS '迁移状态: success/failed';
-COMMENT ON COLUMN public.tenant_schema_version.error IS '最近一次迁移失败原因';
 COMMENT ON TABLE public.tenant_subscription IS '租户订阅表';
 -- seed: public.tenant
 INSERT INTO public.tenant (id, name, schema_mode, schema_name, db_host, status, remark, created_at, updated_at, package_id, contact_name, contact_phone, contact_email, domain, logo, theme, expire_at, grace_days, sort, created_by, updated_by, deleted_by, deleted_at, archive_status, archived_at, purge_after, system_name)

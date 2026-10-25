@@ -52,9 +52,8 @@ func TestPlatformOnlySystemRoutes(t *testing.T) {
 	source := string(raw)
 	const platformOnly = "group.Middleware(middleware.PlatformOnly)"
 	for prefix, handlers := range map[string][]string{
-		"/cron":       {"admin.Cron.List", "admin.Cron.Edit", "admin.Cron.RunNow", "admin.Cron.LogClear"},
-		"/app-config": {"admin.AppConfig.List", "admin.AppConfig.Edit", "admin.AppConfig.GetByKey"},
-		"/menu":       {"admin.Menu.List", "admin.Menu.Edit", "admin.Menu.Delete", "admin.Menu.SetStatus"},
+		"/cron": {"admin.Cron.List", "admin.Cron.Edit", "admin.Cron.RunNow", "admin.Cron.LogClear"},
+		"/menu": {"admin.Menu.List", "admin.Menu.Edit", "admin.Menu.Delete", "admin.Menu.SetStatus"},
 	} {
 		for _, handler := range handlers {
 			if !strings.Contains(routeGroupBinding(t, source, prefix, handler), platformOnly) {

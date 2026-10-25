@@ -80,7 +80,6 @@ func TestPermissionCodesForExtendedRoutes(t *testing.T) {
 		}{
 			{"/admin/dept/status", "system:dept:edit"},
 			{"/admin/menu/status", "system:menu:edit"},
-			{"/admin/app-config/status", "system:app-config:edit"},
 			{"/admin/cms/doc/category/status", "cms:doc:edit"},
 			{"/admin/member/level/status", "member:level:edit"},
 			{"/admin/member/group/status", "member:group:edit"},
@@ -177,13 +176,11 @@ func TestPermissionCodesForExtendedRoutes(t *testing.T) {
 		_, ok = permissionCodesForRoute(http.MethodGet, "/admin/system/cron-log/list", false)
 		t.Assert(ok, false)
 
-		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/system/migration/list", false)
-		t.Assert(ok, true)
-		t.Assert(codes, []string{"system:migration:list"})
-
-		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/system/storage", false)
-		t.Assert(ok, true)
-		t.Assert(codes, []string{"system:storage:list"})
+		// 迁移状态、存储状态已删除，不再有对应路由。
+		_, ok = permissionCodesForRoute(http.MethodGet, "/admin/system/migration/list", false)
+		t.Assert(ok, false)
+		_, ok = permissionCodesForRoute(http.MethodGet, "/admin/system/storage", false)
+		t.Assert(ok, false)
 
 		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/monitor/overview", false)
 		t.Assert(ok, true)

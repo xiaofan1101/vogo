@@ -279,6 +279,28 @@ func (s *sAttachment) finishAttachmentDeleteQueueItem(ctx context.Context, tenan
 }
 
 // List 获取附件分页列表
+// Usage 统计当前租户未删除的附件数量、总大小和套餐存储配额；查询失败直接返回错误。
+func (s *sAttachment) Usage(ctx context.Context) (*model.AttachmentUsageOutput, error) {
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	var usage struct {
+		FileCount int64 `json:"file_count"`
+		TotalSize int64 `json:"total_size"`
+	}
+	if err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		return dao.SysAttachment.Ctx(ctx).TX(tx).
+			Fields("COUNT(*) AS file_count, COALESCE(SUM(size), 0) AS total_size").
+			Where(do.SysAttachment{TenantId: tenantId}).
+			Scan(&usage)
+	}); err != nil {
+		return nil, err
+	}
+	quota, err := tenantruntime.Service().QuotaLimit(ctx, tenantId, "max_storage")
+	if err != nil {
+		return nil, err
+	}
+	return &model.AttachmentUsageOutput{FileCount: usage.FileCount, TotalSize: usage.TotalSize, QuotaMb: quota}, nil
+}
+
 func (s *sAttachment) List(ctx context.Context, input *model.AttachmentListInput) (*model.AttachmentListOutput, error) {
 	tenantId := bizctx.TenantID(ctx)
 

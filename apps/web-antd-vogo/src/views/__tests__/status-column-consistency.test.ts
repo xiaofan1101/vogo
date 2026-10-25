@@ -34,7 +34,6 @@ describe('status column consistency', () => {
       'views/monitor/alert-rule/index.vue': 1,
       'views/notification-center/sms-template.vue': 1,
       'views/notification-center/sms-variable.vue': 1,
-      'views/system/app-config/components/app-config-table.vue': 1,
       'views/system/cron/index.vue': 1,
       'views/system/dict/data.vue': 1,
       'views/system/dict/index.vue': 1,
@@ -69,7 +68,6 @@ describe('status column consistency', () => {
       'views/system/dept/employees.vue',
       'views/system/export-task/index.vue',
       'views/system/login-log/index.vue',
-      'views/system/migration/index.vue',
       'views/system/oper-log/index.vue',
       'views/system/queue/index.vue',
       'views/task-center/alerts/events-panel.vue',
@@ -90,7 +88,6 @@ describe('status column consistency', () => {
       'api/config-center/index.ts': ['apps/status', 'items/status'],
       'api/job-center/index.ts': ['agent-configurations/status'],
       'api/member/member.ts': ['group/status', 'level/status', 'menu/status'],
-      'api/system/app-config.ts': ['app-config/status'],
       'api/system/dept.ts': ['dept/status'],
       'api/system/menu.ts': ['menu/status'],
     };

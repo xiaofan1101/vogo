@@ -62,7 +62,7 @@ func TestFrontendStaticRoutesUseSchemeBLayout(t *testing.T) {
 	})
 }
 
-func TestCronLogsUseCronRoutesAndSystemStatusKeepsOnlyStatusFeatures(t *testing.T) {
+func TestCronLogsUseCronRoutesAndRemovedStatusPagesStayRemoved(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		source, err := os.ReadFile("cmd.go")
 		t.AssertNil(err)
@@ -79,8 +79,8 @@ func TestCronLogsUseCronRoutesAndSystemStatusKeepsOnlyStatusFeatures(t *testing.
 		t.Assert(strings.Contains(text, `group.Bind(admin.Cron.LogRetry)`), true)
 		t.Assert(strings.Contains(text, `group.Bind(admin.Cron.LogClear)`), true)
 		t.Assert(strings.Contains(text, `group.Bind(admin.SystemStatus.CronLog`), false)
-		t.Assert(strings.Contains(text, `group.Bind(admin.SystemStatus.MigrationList)`), true)
-		t.Assert(strings.Contains(text, `group.Bind(admin.SystemStatus.Storage)`), true)
+		t.Assert(strings.Contains(text, `admin.SystemStatus.`), false)
+		t.Assert(strings.Contains(text, `admin.AppConfig.`), false)
 	})
 }
 

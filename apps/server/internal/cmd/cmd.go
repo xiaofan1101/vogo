@@ -328,15 +328,6 @@ var (
 							group.Bind(admin.Config.Delete)
 							group.Bind(admin.Config.GetByKey)
 						})
-						// 应用配置
-						group.Group("/app-config", func(group *ghttp.RouterGroup) {
-							group.Middleware(middleware.PlatformOnly)
-							group.Bind(admin.AppConfig.List)
-							group.Bind(admin.AppConfig.Edit)
-							group.Bind(admin.AppConfig.Delete)
-							group.Bind(admin.AppConfig.SetStatus)
-							group.Bind(admin.AppConfig.GetByKey)
-						})
 
 						group.Group("/config-center", func(group *ghttp.RouterGroup) {
 							group.Bind(admin.ConfigCenter.AppList)
@@ -404,6 +395,7 @@ var (
 						// 文件管理
 						group.Group("/attachment", func(group *ghttp.RouterGroup) {
 							group.Bind(admin.Attachment.List)
+							group.Bind(admin.Attachment.Usage)
 							group.Bind(admin.Attachment.SignUrl)
 							group.Bind(admin.Attachment.Delete)
 							group.Bind(admin.Attachment.Upload)
@@ -447,6 +439,7 @@ var (
 							group.Bind(admin.JobCenter.AlertRuleStatus)
 							group.Bind(admin.JobCenter.AlertEventList)
 							group.Bind(admin.JobCenter.AlertEventRetry)
+							group.Bind(admin.JobCenter.AlertEventCancel)
 						})
 						// 通知公告
 						group.Group("/notice", func(group *ghttp.RouterGroup) {
@@ -563,8 +556,6 @@ var (
 						})
 						// 系统管理扩展状态页
 						group.Group("/system", func(group *ghttp.RouterGroup) {
-							group.Bind(admin.SystemStatus.MigrationList)
-							group.Bind(admin.SystemStatus.Storage)
 						})
 						for _, route := range admin.GeneratedRoutes() {
 							route := route

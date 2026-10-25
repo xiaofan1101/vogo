@@ -17,7 +17,8 @@ func TestTenantRawSQLStaysWithinAllowedBoundaries(t *testing.T) {
 			"PublicConfig":           {},
 			"Stats":                  {},
 		},
-		"../../tenancy/provision.go": {"InitIsolatedSchemaTx": {}},
+		// 创建独立 schema 与校验 pg_catalog 中的 RLS 策略属于允许的原生 SQL 场景。
+		"../../tenancy/provision.go": {"InitIsolatedSchemaTx": {}, "verifyTenantTableRLSTx": {}},
 		"tenant_package.go":          {},
 	}
 	for fileName, allowedFunctions := range allowed {

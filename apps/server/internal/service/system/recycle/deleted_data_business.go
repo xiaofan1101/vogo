@@ -70,26 +70,10 @@ func deletedDataReasonMessage(reason string) string {
 }
 
 func clearDeletedBusinessRow(ctx context.Context, tx gdb.TX, resource recyclecatalog.DeletedDataResource, id int64) error {
-	if !resource.NoTenant {
-		return clearDeletedDataRow(ctx, tx, resource.Query, resource.ClearAudit(ctx), id)
-	}
-	if resource.Table != "app_config" {
+	if resource.NoTenant {
 		return inputerror.Invalid("全局资源不能使用租户恢复入口")
 	}
-	// Fixed shared schema: avoid GoFrame 2.10's qualified-table metadata
-	// conversion on struct writes, as with platform restoration.
-	result, err := tx.Ctx(ctx).Exec(`UPDATE shared.app_config SET deleted_at=NULL, deleted_by=NULL, updated_by=$1, updated_at=now() WHERE id=$2 AND deleted_at IS NOT NULL`, bizctx.UserID(ctx), id)
-	if err != nil {
-		return err
-	}
-	affected, err := result.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if affected != 1 {
-		return inputerror.Invalid("记录状态已变化，请刷新")
-	}
-	return nil
+	return clearDeletedDataRow(ctx, tx, resource.Query, resource.ClearAudit(ctx), id)
 }
 
 func validateDeletedNaturalParentsTx(ctx context.Context, tx gdb.TX, table string, row gdb.Record) error {

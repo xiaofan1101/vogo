@@ -22,27 +22,6 @@ import (
 	"vogo/utility"
 )
 
-func TestDeletedGlobalConfigRestoresInFixedSharedSchemaPostgres(t *testing.T) {
-	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		id := utility.GenID()
-		if _, err := dao.AppConfig.Ctx(ctx).TX(tx).Data(do.AppConfig{Id: id, ConfigKey: fmt.Sprintf("deleted-config-%d", id), ConfigValue: "fixture", ValueType: "string", CreatedBy: f.Actor, DeletedAt: gtime.Now()}).Insert(); err != nil {
-			return err
-		}
-		input := &model.DeletedDataMutationInput{Resource: "system:app-config", Ids: []int64{id}}
-		if err := DeletedData().Restore(ctx, input); err != nil {
-			return err
-		}
-		count, err := dao.AppConfig.Ctx(ctx).TX(tx).Where("id", id).Count()
-		if err != nil {
-			return err
-		}
-		if count != 1 {
-			return fmt.Errorf("global configuration was not restored")
-		}
-		return nil
-	})
-}
-
 func TestDeletedPlatformEnvironmentUsesExplicitTargetTenantPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenantID := fmt.Sprintf("dd_target_%d", utility.GenID())

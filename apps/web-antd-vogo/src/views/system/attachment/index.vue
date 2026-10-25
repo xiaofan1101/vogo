@@ -7,6 +7,7 @@ import {
   type AttachmentApi,
   deleteAttachmentApi,
   getAttachmentListApi,
+  getAttachmentUsageApi,
   signAttachmentUrlApi,
   uploadAttachmentApi,
 } from '#/api/system/attachment';
@@ -60,9 +61,28 @@ function formatSize(size: number): string {
   return `${(size / 1024 / 1024 / 1024).toFixed(2)} GB`;
 }
 
+const MB = 1024 * 1024;
+const usage = ref<AttachmentApi.Usage>({ fileCount: 0, quotaMb: 0, totalSize: 0 });
+const usagePercent = computed(() =>
+  usage.value.quotaMb > 0
+    ? Math.min(100, Math.round((usage.value.totalSize / (usage.value.quotaMb * MB)) * 100))
+    : 0,
+);
+
+const usageText = computed(() =>
+  usage.value.quotaMb > 0
+    ? `${formatSize(usage.value.totalSize)} / ${formatSize(usage.value.quotaMb * MB)}`
+    : formatSize(usage.value.totalSize),
+);
+
+async function loadUsage() {
+  usage.value = await getAttachmentUsageApi();
+}
+
 async function loadData() {
   loading.value = true;
   try {
+    void loadUsage();
     const data = await getAttachmentListApi({
       driver: searchForm.driver || undefined,
       ext: searchForm.ext || undefined,
@@ -195,6 +215,20 @@ useFieldAccess('system:attachment');
       </a-upload>
     </template>
     <div class="px-5 pb-5">
+      <div class="mb-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm" data-attachment-usage>
+        <span>{{ $t('system.texts.storageUsed') }}：{{ usageText }}</span>
+        <a-progress
+          v-if="usage.quotaMb > 0"
+          class="!m-0 w-48"
+          :percent="usagePercent"
+          size="small"
+          :status="usagePercent >= 90 ? 'exception' : 'normal'"
+        />
+        <span v-else class="text-muted-foreground">
+          {{ $t('system.texts.storageQuota') }}：{{ $t('system.texts.storageUnlimited') }}
+        </span>
+        <span>{{ $t('system.texts.fileCount') }}：{{ usage.fileCount }}</span>
+      </div>
       <a-table
         :scroll="{ x: 'max-content' }"
         :columns="columns"

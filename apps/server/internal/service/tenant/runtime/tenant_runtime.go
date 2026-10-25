@@ -140,6 +140,11 @@ func normalizeTenantHost(host string) string {
 	return host
 }
 
+// QuotaLimit 返回租户配额上限（租户覆盖值优先，否则取套餐值），0 表示不限。
+func (s *sTenantRuntime) QuotaLimit(ctx context.Context, tenantId, key string) (int64, error) {
+	return s.getEffectiveQuotaLimit(ctx, tenantId, key)
+}
+
 func (s *sTenantRuntime) getEffectiveQuotaLimit(ctx context.Context, tenantId, key string) (int64, error) {
 	if _, err := QuotaColumn(key); err != nil {
 		return 0, err

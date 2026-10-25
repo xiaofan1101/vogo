@@ -13,6 +13,14 @@ var Attachment = cAttachment{}
 type cAttachment struct{}
 
 // List 获取附件列表
+func (c *cAttachment) Usage(ctx context.Context, req *v1.AttachmentUsageReq) (res *v1.AttachmentUsageRes, err error) {
+	output, err := systemservice.Attachment().Usage(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.AttachmentUsageRes{FileCount: output.FileCount, TotalSize: output.TotalSize, QuotaMb: output.QuotaMb}, nil
+}
+
 func (c *cAttachment) List(ctx context.Context, req *v1.AttachmentListReq) (res *v1.AttachmentListRes, err error) {
 	output, err := systemservice.Attachment().List(ctx, &model.AttachmentListInput{
 		Page:     req.Page,

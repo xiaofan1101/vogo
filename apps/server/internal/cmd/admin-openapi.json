@@ -2842,6 +2842,27 @@
         },
         "type": "object"
       },
+      "admin.common.AttachmentUsageReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.common.AttachmentUsageRes": {
+        "properties": {
+          "fileCount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "quotaMb": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalSize": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "admin.common.AuditInfo": {
         "properties": {
           "createdAt": {
@@ -7097,6 +7118,20 @@
           }
         },
         "type": "object"
+      },
+      "admin.jobcenter.AlertEventCancelReq": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "admin.jobcenter.AlertEventCancelRes": {
+        "$ref": "#/components/schemas/admin.jobcenter.EmptyRes"
       },
       "admin.jobcenter.AlertEventItem": {
         "properties": {
@@ -12809,91 +12844,6 @@
         },
         "type": "object"
       },
-      "admin.monitor.SystemMigrationItem": {
-        "properties": {
-          "appliedAt": {
-            "type": "string"
-          },
-          "error": {
-            "type": "string"
-          },
-          "schemaName": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          },
-          "tenantId": {
-            "type": "string"
-          },
-          "updatedAt": {
-            "type": "string"
-          },
-          "version": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "admin.monitor.SystemMigrationListReq": {
-        "properties": {
-          "page": {
-            "default": 1,
-            "format": "int32",
-            "minimum": 1,
-            "type": "integer"
-          },
-          "pageSize": {
-            "default": 20,
-            "format": "int32",
-            "maximum": 100,
-            "minimum": 1,
-            "type": "integer"
-          },
-          "status": {
-            "type": "string"
-          },
-          "tenantId": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "admin.monitor.SystemMigrationListRes": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/admin.monitor.SystemMigrationItem"
-            },
-            "type": "array"
-          },
-          "total": {
-            "format": "int32",
-            "type": "integer"
-          }
-        },
-        "type": "object"
-      },
-      "admin.monitor.SystemStorageReq": {
-        "properties": {},
-        "type": "object"
-      },
-      "admin.monitor.SystemStorageRes": {
-        "properties": {
-          "driver": {
-            "type": "string"
-          },
-          "fileCount": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "totalSize": {
-            "format": "int64",
-            "type": "integer"
-          }
-        },
-        "type": "object"
-      },
       "admin.platform.PlatformAuditItem": {
         "properties": {
           "action": {
@@ -13549,197 +13499,6 @@
         "type": "object"
       },
       "admin.sms.VariableStatusRes": {
-        "properties": {},
-        "type": "object"
-      },
-      "admin.system.AppConfigDeleteReq": {
-        "properties": {
-          "ids": {
-            "items": {
-              "format": "int64",
-              "type": "integer"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "ids"
-        ],
-        "type": "object"
-      },
-      "admin.system.AppConfigDeleteRes": {
-        "properties": {},
-        "type": "object"
-      },
-      "admin.system.AppConfigEditReq": {
-        "properties": {
-          "configKey": {
-            "type": "string"
-          },
-          "configValue": {
-            "type": "string"
-          },
-          "id": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "remark": {
-            "type": "string"
-          },
-          "sort": {
-            "default": 0,
-            "format": "int32",
-            "type": "integer"
-          },
-          "status": {
-            "default": 1,
-            "enum": [
-              1,
-              2
-            ],
-            "format": "int32",
-            "type": "integer"
-          },
-          "valueType": {
-            "default": "string",
-            "type": "string"
-          }
-        },
-        "required": [
-          "configKey"
-        ],
-        "type": "object"
-      },
-      "admin.system.AppConfigEditRes": {
-        "properties": {},
-        "type": "object"
-      },
-      "admin.system.AppConfigGetByKeyReq": {
-        "properties": {
-          "configKey": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "configKey"
-        ],
-        "type": "object"
-      },
-      "admin.system.AppConfigGetByKeyRes": {
-        "properties": {
-          "value": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "admin.system.AppConfigItem": {
-        "properties": {
-          "configKey": {
-            "type": "string"
-          },
-          "configValue": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string"
-          },
-          "createdBy": {
-            "type": "string"
-          },
-          "createdByName": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "remark": {
-            "type": "string"
-          },
-          "sort": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "status": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "updatedAt": {
-            "type": "string"
-          },
-          "updatedBy": {
-            "type": "string"
-          },
-          "updatedByName": {
-            "type": "string"
-          },
-          "valueType": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "admin.system.AppConfigListReq": {
-        "properties": {
-          "configKey": {
-            "type": "string"
-          },
-          "page": {
-            "default": 1,
-            "format": "int32",
-            "minimum": 1,
-            "type": "integer"
-          },
-          "pageSize": {
-            "default": 10,
-            "format": "int32",
-            "maximum": 100,
-            "minimum": 1,
-            "type": "integer"
-          }
-        },
-        "type": "object"
-      },
-      "admin.system.AppConfigListRes": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/admin.system.AppConfigItem"
-            },
-            "type": "array"
-          },
-          "total": {
-            "format": "int32",
-            "type": "integer"
-          }
-        },
-        "type": "object"
-      },
-      "admin.system.AppConfigStatusReq": {
-        "properties": {
-          "ids": {
-            "items": {
-              "format": "int64",
-              "type": "integer"
-            },
-            "type": "array"
-          },
-          "status": {
-            "enum": [
-              1,
-              2
-            ],
-            "format": "int32",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "ids",
-          "status"
-        ],
-        "type": "object"
-      },
-      "admin.system.AppConfigStatusRes": {
         "properties": {},
         "type": "object"
       },
@@ -25095,484 +24854,6 @@
         "x-response-type": "NodeStatusRes"
       }
     },
-    "/api/v1/admin/app-config/delete": {
-      "post": {
-        "operationId": "AppConfigDelete",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/admin.system.AppConfigDeleteReq"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/SuccessResponse"
-                    },
-                    {
-                      "properties": {
-                        "data": {
-                          "$ref": "#/components/schemas/admin.system.AppConfigDeleteRes"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "请求成功"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "请求参数或业务校验失败"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "身份认证失败"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "权限不足"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "服务器内部错误"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "删除应用配置项",
-        "tags": [
-          "应用配置"
-        ],
-        "x-permission": "system:app-config:delete",
-        "x-request-type": "AppConfigDeleteReq",
-        "x-response-type": "AppConfigDeleteRes"
-      }
-    },
-    "/api/v1/admin/app-config/edit": {
-      "post": {
-        "operationId": "AppConfigEdit",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/admin.system.AppConfigEditReq"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/SuccessResponse"
-                    },
-                    {
-                      "properties": {
-                        "data": {
-                          "$ref": "#/components/schemas/admin.system.AppConfigEditRes"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "请求成功"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "请求参数或业务校验失败"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "身份认证失败"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "权限不足"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "服务器内部错误"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "创建或更新应用配置项",
-        "tags": [
-          "应用配置"
-        ],
-        "x-permission": "create=system:app-config:add; update=system:app-config:edit",
-        "x-request-type": "AppConfigEditReq",
-        "x-response-type": "AppConfigEditRes"
-      }
-    },
-    "/api/v1/admin/app-config/key": {
-      "get": {
-        "operationId": "AppConfigGetByKey",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "configKey",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/SuccessResponse"
-                    },
-                    {
-                      "properties": {
-                        "data": {
-                          "$ref": "#/components/schemas/admin.system.AppConfigGetByKeyRes"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "请求成功"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "请求参数或业务校验失败"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "身份认证失败"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "权限不足"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "服务器内部错误"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "根据键获取应用配置值",
-        "tags": [
-          "应用配置"
-        ],
-        "x-permission": "system:app-config:list",
-        "x-request-type": "AppConfigGetByKeyReq",
-        "x-response-type": "AppConfigGetByKeyRes"
-      }
-    },
-    "/api/v1/admin/app-config/list": {
-      "get": {
-        "operationId": "AppConfigList",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "page",
-            "required": false,
-            "schema": {
-              "default": 1,
-              "format": "int32",
-              "minimum": 1,
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "pageSize",
-            "required": false,
-            "schema": {
-              "default": 10,
-              "format": "int32",
-              "maximum": 100,
-              "minimum": 1,
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "configKey",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/SuccessResponse"
-                    },
-                    {
-                      "properties": {
-                        "data": {
-                          "$ref": "#/components/schemas/admin.system.AppConfigListRes"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "请求成功"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "请求参数或业务校验失败"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "身份认证失败"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "权限不足"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "服务器内部错误"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "获取应用配置列表",
-        "tags": [
-          "应用配置"
-        ],
-        "x-permission": "system:app-config:list",
-        "x-request-type": "AppConfigListReq",
-        "x-response-type": "AppConfigListRes"
-      }
-    },
-    "/api/v1/admin/app-config/status": {
-      "post": {
-        "operationId": "AppConfigStatus",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/admin.system.AppConfigStatusReq"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/SuccessResponse"
-                    },
-                    {
-                      "properties": {
-                        "data": {
-                          "$ref": "#/components/schemas/admin.system.AppConfigStatusRes"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "请求成功"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "请求参数或业务校验失败"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "身份认证失败"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "权限不足"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "服务器内部错误"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "修改应用配置状态",
-        "tags": [
-          "应用配置"
-        ],
-        "x-permission": "system:app-config:edit",
-        "x-request-type": "AppConfigStatusReq",
-        "x-response-type": "AppConfigStatusRes"
-      }
-    },
     "/api/v1/admin/attachment/delete": {
       "post": {
         "operationId": "AttachmentDelete",
@@ -25975,6 +25256,87 @@
         "x-permission": "system:attachment:upload",
         "x-request-type": "AttachmentUploadReq",
         "x-response-type": "AttachmentUploadRes"
+      }
+    },
+    "/api/v1/admin/attachment/usage": {
+      "get": {
+        "operationId": "AttachmentUsage",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.common.AttachmentUsageRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "获取附件用量与存储配额",
+        "tags": [
+          "文件管理"
+        ],
+        "x-permission": "system:attachment:list",
+        "x-request-type": "AttachmentUsageReq",
+        "x-response-type": "AttachmentUsageRes"
       }
     },
     "/api/v1/admin/auth/codes": {
@@ -33101,7 +32463,7 @@
         "tags": [
           "已删除数据"
         ],
-        "x-permission": "agent-manager:ca:deleted:list,agent-manager:certificate:deleted:list,agent-manager:configuration:deleted:list,agent-manager:enrollment:deleted:list,agent-manager:environment:deleted:list,agent-manager:node:deleted:list,cms:article:deleted:list,cms:doc:deleted:list,cms:doc-category:deleted:list,config-center:app:deleted:list,config-center:cluster:deleted:list,config-center:environment:deleted:list,config-center:item:deleted:list,config-center:link:deleted:list,config-center:namespace:deleted:list,dev:gen:deleted:list,job-center:alert:deleted:list,job-center:alert-event:deleted:list,job-center:attempt:deleted:list,job-center:dependency:deleted:list,job-center:execution:deleted:list,job-center:job:deleted:list,job-center:log:deleted:list,job-center:shard:deleted:list,member:group:deleted:list,member:level:deleted:list,member:menu:deleted:list,member:notice:deleted:list,member:tenant-member:deleted:list,monitor:alert-incident:deleted:list,monitor:alert-rule:deleted:list,sms:template:deleted:list,sms:variable:deleted:list,system:app-config:deleted:list,system:attachment:deleted:list,system:config:deleted:list,system:cron:deleted:list,system:dept:deleted:list,system:dict-data:deleted:list,system:dict-type:deleted:list,system:export-task:deleted:list,system:menu:deleted:list,system:notice:deleted:list,system:post:deleted:list,system:role:deleted:list,system:user:deleted:list,tenant:deleted:list,tenant:contract:deleted:list,tenant:invoice:deleted:list,tenant:order:deleted:list,tenant:package:deleted:list,tenant:quota:deleted:list,tenant:subscription:deleted:list",
+        "x-permission": "agent-manager:ca:deleted:list,agent-manager:certificate:deleted:list,agent-manager:configuration:deleted:list,agent-manager:enrollment:deleted:list,agent-manager:environment:deleted:list,agent-manager:node:deleted:list,cms:article:deleted:list,cms:doc:deleted:list,cms:doc-category:deleted:list,config-center:app:deleted:list,config-center:cluster:deleted:list,config-center:environment:deleted:list,config-center:item:deleted:list,config-center:link:deleted:list,config-center:namespace:deleted:list,dev:gen:deleted:list,job-center:alert:deleted:list,job-center:alert-event:deleted:list,job-center:attempt:deleted:list,job-center:dependency:deleted:list,job-center:execution:deleted:list,job-center:job:deleted:list,job-center:log:deleted:list,job-center:shard:deleted:list,member:group:deleted:list,member:level:deleted:list,member:menu:deleted:list,member:notice:deleted:list,member:tenant-member:deleted:list,monitor:alert-incident:deleted:list,monitor:alert-rule:deleted:list,sms:template:deleted:list,sms:variable:deleted:list,system:attachment:deleted:list,system:config:deleted:list,system:cron:deleted:list,system:dept:deleted:list,system:dict-data:deleted:list,system:dict-type:deleted:list,system:export-task:deleted:list,system:menu:deleted:list,system:notice:deleted:list,system:post:deleted:list,system:role:deleted:list,system:user:deleted:list,tenant:deleted:list,tenant:contract:deleted:list,tenant:invoice:deleted:list,tenant:order:deleted:list,tenant:package:deleted:list,tenant:quota:deleted:list,tenant:subscription:deleted:list",
         "x-request-type": "DeletedDataListReq",
         "x-response-type": "DeletedDataListRes"
       }
@@ -33192,7 +32554,7 @@
         "tags": [
           "已删除数据"
         ],
-        "x-permission": "agent-manager:ca:deleted:list,agent-manager:certificate:deleted:list,agent-manager:configuration:deleted:list,agent-manager:enrollment:deleted:list,agent-manager:environment:deleted:list,agent-manager:node:deleted:list,cms:article:deleted:list,cms:doc:deleted:list,cms:doc-category:deleted:list,config-center:app:deleted:list,config-center:cluster:deleted:list,config-center:environment:deleted:list,config-center:item:deleted:list,config-center:link:deleted:list,config-center:namespace:deleted:list,dev:gen:deleted:list,job-center:alert:deleted:list,job-center:alert-event:deleted:list,job-center:attempt:deleted:list,job-center:dependency:deleted:list,job-center:execution:deleted:list,job-center:job:deleted:list,job-center:log:deleted:list,job-center:shard:deleted:list,member:group:deleted:list,member:level:deleted:list,member:menu:deleted:list,member:notice:deleted:list,member:tenant-member:deleted:list,monitor:alert-incident:deleted:list,monitor:alert-rule:deleted:list,sms:template:deleted:list,sms:variable:deleted:list,system:app-config:deleted:list,system:attachment:deleted:list,system:config:deleted:list,system:cron:deleted:list,system:dept:deleted:list,system:dict-data:deleted:list,system:dict-type:deleted:list,system:export-task:deleted:list,system:menu:deleted:list,system:notice:deleted:list,system:post:deleted:list,system:role:deleted:list,system:user:deleted:list,tenant:deleted:list,tenant:contract:deleted:list,tenant:invoice:deleted:list,tenant:order:deleted:list,tenant:package:deleted:list,tenant:quota:deleted:list,tenant:subscription:deleted:list",
+        "x-permission": "agent-manager:ca:deleted:list,agent-manager:certificate:deleted:list,agent-manager:configuration:deleted:list,agent-manager:enrollment:deleted:list,agent-manager:environment:deleted:list,agent-manager:node:deleted:list,cms:article:deleted:list,cms:doc:deleted:list,cms:doc-category:deleted:list,config-center:app:deleted:list,config-center:cluster:deleted:list,config-center:environment:deleted:list,config-center:item:deleted:list,config-center:link:deleted:list,config-center:namespace:deleted:list,dev:gen:deleted:list,job-center:alert:deleted:list,job-center:alert-event:deleted:list,job-center:attempt:deleted:list,job-center:dependency:deleted:list,job-center:execution:deleted:list,job-center:job:deleted:list,job-center:log:deleted:list,job-center:shard:deleted:list,member:group:deleted:list,member:level:deleted:list,member:menu:deleted:list,member:notice:deleted:list,member:tenant-member:deleted:list,monitor:alert-incident:deleted:list,monitor:alert-rule:deleted:list,sms:template:deleted:list,sms:variable:deleted:list,system:attachment:deleted:list,system:config:deleted:list,system:cron:deleted:list,system:dept:deleted:list,system:dict-data:deleted:list,system:dict-type:deleted:list,system:export-task:deleted:list,system:menu:deleted:list,system:notice:deleted:list,system:post:deleted:list,system:role:deleted:list,system:user:deleted:list,tenant:deleted:list,tenant:contract:deleted:list,tenant:invoice:deleted:list,tenant:order:deleted:list,tenant:package:deleted:list,tenant:quota:deleted:list,tenant:subscription:deleted:list",
         "x-request-type": "DeletedDataPreviewReq",
         "x-response-type": "DeletedDataPreviewRes"
       }
@@ -33283,7 +32645,7 @@
         "tags": [
           "已删除数据"
         ],
-        "x-permission": "agent-manager:ca:deleted:purge,agent-manager:certificate:deleted:purge,agent-manager:configuration:deleted:purge,agent-manager:enrollment:deleted:purge,agent-manager:environment:deleted:purge,agent-manager:node:deleted:purge,cms:article:deleted:purge,cms:doc:deleted:purge,cms:doc-category:deleted:purge,config-center:app:deleted:purge,config-center:cluster:deleted:purge,config-center:environment:deleted:purge,config-center:item:deleted:purge,config-center:link:deleted:purge,config-center:namespace:deleted:purge,dev:gen:deleted:purge,job-center:alert:deleted:purge,job-center:alert-event:deleted:purge,job-center:attempt:deleted:purge,job-center:dependency:deleted:purge,job-center:execution:deleted:purge,job-center:job:deleted:purge,job-center:log:deleted:purge,job-center:shard:deleted:purge,member:group:deleted:purge,member:level:deleted:purge,member:menu:deleted:purge,member:notice:deleted:purge,member:tenant-member:deleted:purge,monitor:alert-incident:deleted:purge,monitor:alert-rule:deleted:purge,sms:template:deleted:purge,sms:variable:deleted:purge,system:app-config:deleted:purge,system:attachment:deleted:purge,system:config:deleted:purge,system:cron:deleted:purge,system:dept:deleted:purge,system:dict-data:deleted:purge,system:dict-type:deleted:purge,system:export-task:deleted:purge,system:menu:deleted:purge,system:notice:deleted:purge,system:post:deleted:purge,system:role:deleted:purge,system:user:deleted:purge,tenant:deleted:purge,tenant:contract:deleted:purge,tenant:invoice:deleted:purge,tenant:order:deleted:purge,tenant:package:deleted:purge,tenant:quota:deleted:purge,tenant:subscription:deleted:purge",
+        "x-permission": "agent-manager:ca:deleted:purge,agent-manager:certificate:deleted:purge,agent-manager:configuration:deleted:purge,agent-manager:enrollment:deleted:purge,agent-manager:environment:deleted:purge,agent-manager:node:deleted:purge,cms:article:deleted:purge,cms:doc:deleted:purge,cms:doc-category:deleted:purge,config-center:app:deleted:purge,config-center:cluster:deleted:purge,config-center:environment:deleted:purge,config-center:item:deleted:purge,config-center:link:deleted:purge,config-center:namespace:deleted:purge,dev:gen:deleted:purge,job-center:alert:deleted:purge,job-center:alert-event:deleted:purge,job-center:attempt:deleted:purge,job-center:dependency:deleted:purge,job-center:execution:deleted:purge,job-center:job:deleted:purge,job-center:log:deleted:purge,job-center:shard:deleted:purge,member:group:deleted:purge,member:level:deleted:purge,member:menu:deleted:purge,member:notice:deleted:purge,member:tenant-member:deleted:purge,monitor:alert-incident:deleted:purge,monitor:alert-rule:deleted:purge,sms:template:deleted:purge,sms:variable:deleted:purge,system:attachment:deleted:purge,system:config:deleted:purge,system:cron:deleted:purge,system:dept:deleted:purge,system:dict-data:deleted:purge,system:dict-type:deleted:purge,system:export-task:deleted:purge,system:menu:deleted:purge,system:notice:deleted:purge,system:post:deleted:purge,system:role:deleted:purge,system:user:deleted:purge,tenant:deleted:purge,tenant:contract:deleted:purge,tenant:invoice:deleted:purge,tenant:order:deleted:purge,tenant:package:deleted:purge,tenant:quota:deleted:purge,tenant:subscription:deleted:purge",
         "x-request-type": "DeletedDataPurgeReq",
         "x-response-type": "DeletedDataPurgeRes"
       }
@@ -33374,7 +32736,7 @@
         "tags": [
           "已删除数据"
         ],
-        "x-permission": "agent-manager:ca:deleted:restore,agent-manager:certificate:deleted:restore,agent-manager:configuration:deleted:restore,agent-manager:enrollment:deleted:restore,agent-manager:environment:deleted:restore,agent-manager:node:deleted:restore,cms:article:deleted:restore,cms:doc:deleted:restore,cms:doc-category:deleted:restore,config-center:app:deleted:restore,config-center:cluster:deleted:restore,config-center:environment:deleted:restore,config-center:item:deleted:restore,config-center:link:deleted:restore,config-center:namespace:deleted:restore,dev:gen:deleted:restore,job-center:alert:deleted:restore,job-center:alert-event:deleted:restore,job-center:attempt:deleted:restore,job-center:dependency:deleted:restore,job-center:execution:deleted:restore,job-center:job:deleted:restore,job-center:log:deleted:restore,job-center:shard:deleted:restore,member:group:deleted:restore,member:level:deleted:restore,member:menu:deleted:restore,member:notice:deleted:restore,member:tenant-member:deleted:restore,monitor:alert-incident:deleted:restore,monitor:alert-rule:deleted:restore,sms:template:deleted:restore,sms:variable:deleted:restore,system:app-config:deleted:restore,system:attachment:deleted:restore,system:config:deleted:restore,system:cron:deleted:restore,system:dept:deleted:restore,system:dict-data:deleted:restore,system:dict-type:deleted:restore,system:export-task:deleted:restore,system:menu:deleted:restore,system:notice:deleted:restore,system:post:deleted:restore,system:role:deleted:restore,system:user:deleted:restore,tenant:deleted:restore,tenant:contract:deleted:restore,tenant:invoice:deleted:restore,tenant:order:deleted:restore,tenant:package:deleted:restore,tenant:quota:deleted:restore,tenant:subscription:deleted:restore",
+        "x-permission": "agent-manager:ca:deleted:restore,agent-manager:certificate:deleted:restore,agent-manager:configuration:deleted:restore,agent-manager:enrollment:deleted:restore,agent-manager:environment:deleted:restore,agent-manager:node:deleted:restore,cms:article:deleted:restore,cms:doc:deleted:restore,cms:doc-category:deleted:restore,config-center:app:deleted:restore,config-center:cluster:deleted:restore,config-center:environment:deleted:restore,config-center:item:deleted:restore,config-center:link:deleted:restore,config-center:namespace:deleted:restore,dev:gen:deleted:restore,job-center:alert:deleted:restore,job-center:alert-event:deleted:restore,job-center:attempt:deleted:restore,job-center:dependency:deleted:restore,job-center:execution:deleted:restore,job-center:job:deleted:restore,job-center:log:deleted:restore,job-center:shard:deleted:restore,member:group:deleted:restore,member:level:deleted:restore,member:menu:deleted:restore,member:notice:deleted:restore,member:tenant-member:deleted:restore,monitor:alert-incident:deleted:restore,monitor:alert-rule:deleted:restore,sms:template:deleted:restore,sms:variable:deleted:restore,system:attachment:deleted:restore,system:config:deleted:restore,system:cron:deleted:restore,system:dept:deleted:restore,system:dict-data:deleted:restore,system:dict-type:deleted:restore,system:export-task:deleted:restore,system:menu:deleted:restore,system:notice:deleted:restore,system:post:deleted:restore,system:role:deleted:restore,system:user:deleted:restore,tenant:deleted:restore,tenant:contract:deleted:restore,tenant:invoice:deleted:restore,tenant:order:deleted:restore,tenant:package:deleted:restore,tenant:quota:deleted:restore,tenant:subscription:deleted:restore",
         "x-request-type": "DeletedDataRestoreReq",
         "x-response-type": "DeletedDataRestoreRes"
       }
@@ -39056,6 +38418,97 @@
         "x-permission": "job-center:alert:list",
         "x-request-type": "AlertEventListReq",
         "x-response-type": "AlertEventListRes"
+      }
+    },
+    "/api/v1/admin/job-center/alert-events/cancel": {
+      "post": {
+        "operationId": "AlertEventCancel",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.jobcenter.AlertEventCancelReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.jobcenter.AlertEventCancelRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "取消待发送的告警投递",
+        "tags": [
+          "任务中心"
+        ],
+        "x-permission": "job-center:alert:manage",
+        "x-request-type": "AlertEventCancelReq",
+        "x-response-type": "AlertEventCancelRes"
       }
     },
     "/api/v1/admin/job-center/alert-events/retry": {
@@ -59946,209 +59399,6 @@
         "x-permission": "sms:variable:manage",
         "x-request-type": "VariableStatusReq",
         "x-response-type": "VariableStatusRes"
-      }
-    },
-    "/api/v1/admin/system/migration/list": {
-      "get": {
-        "operationId": "SystemMigrationList",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "page",
-            "required": false,
-            "schema": {
-              "default": 1,
-              "format": "int32",
-              "minimum": 1,
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "pageSize",
-            "required": false,
-            "schema": {
-              "default": 20,
-              "format": "int32",
-              "maximum": 100,
-              "minimum": 1,
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "status",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "tenantId",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/SuccessResponse"
-                    },
-                    {
-                      "properties": {
-                        "data": {
-                          "$ref": "#/components/schemas/admin.monitor.SystemMigrationListRes"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "请求成功"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "请求参数或业务校验失败"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "身份认证失败"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "权限不足"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "服务器内部错误"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "获取租户迁移状态",
-        "tags": [
-          "系统管理"
-        ],
-        "x-permission": "system:migration:list",
-        "x-request-type": "SystemMigrationListReq",
-        "x-response-type": "SystemMigrationListRes"
-      }
-    },
-    "/api/v1/admin/system/storage": {
-      "get": {
-        "operationId": "SystemStorage",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/SuccessResponse"
-                    },
-                    {
-                      "properties": {
-                        "data": {
-                          "$ref": "#/components/schemas/admin.monitor.SystemStorageRes"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "请求成功"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "请求参数或业务校验失败"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "身份认证失败"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "权限不足"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "服务器内部错误"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "获取存储状态",
-        "tags": [
-          "系统管理"
-        ],
-        "x-permission": "system:storage:list",
-        "x-request-type": "SystemStorageReq",
-        "x-response-type": "SystemStorageRes"
       }
     },
     "/api/v1/admin/user/change-password": {

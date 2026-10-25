@@ -93,9 +93,9 @@ func TestExtractedServiceDomainsHaveMatchingApiControllerServiceDirectories(t *t
 	}{
 		{
 			name:           "system",
-			apiFile:        filepath.Join("api", "admin", "system", "app_config.go"),
-			controllerFile: filepath.Join("internal", "controller", "admin", "system", "app_config.go"),
-			serviceFile:    filepath.Join("internal", "service", "system", "app_config.go"),
+			apiFile:        filepath.Join("api", "admin", "system", "post.go"),
+			controllerFile: filepath.Join("internal", "controller", "admin", "system", "post.go"),
+			serviceFile:    filepath.Join("internal", "service", "system", "post.go"),
 		},
 	} {
 		for layer, path := range map[string]string{

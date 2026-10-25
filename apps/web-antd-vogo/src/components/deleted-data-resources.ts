@@ -4,7 +4,6 @@ const fields: Record<string, string[]> = {
   'system:dict-type': ['name', 'type'],
   'system:dict-data': ['dict_type', 'label'],
   'system:config': ['group_name', 'name', 'key'],
-  'system:app-config': ['config_key'],
   'system:notice': ['title'],
   'member:notice': ['title'],
   'member:level': ['name', 'code'],

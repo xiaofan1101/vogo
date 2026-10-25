@@ -1399,57 +1399,6 @@
       ]
     },
     {
-      "table": "public.tenant_schema_version",
-      "module": "租户与交易",
-      "name": "独立租户 schema 迁移版本表",
-      "classification": "系统内部",
-      "note": "租户结构迁移记录，由迁移工具维护。",
-      "source": "apps/server/manifest/sql/public.sql",
-      "line": 387,
-      "fields": [
-        {
-          "column": "tenant_id",
-          "type": "character varying(32)",
-          "comment": "租户ID"
-        },
-        {
-          "column": "schema_name",
-          "type": "character varying(64)",
-          "comment": "租户 schema 名称"
-        },
-        {
-          "column": "version",
-          "type": "character varying(32)",
-          "comment": "已应用的最新租户 schema 迁移版本"
-        },
-        {
-          "column": "status",
-          "type": "character varying(16)",
-          "comment": "迁移状态: success/failed"
-        },
-        {
-          "column": "error",
-          "type": "text",
-          "comment": "最近一次迁移失败原因"
-        },
-        {
-          "column": "applied_at",
-          "type": "timestamp with time zone",
-          "comment": ""
-        },
-        {
-          "column": "created_at",
-          "type": "timestamp with time zone",
-          "comment": ""
-        },
-        {
-          "column": "updated_at",
-          "type": "timestamp with time zone",
-          "comment": ""
-        }
-      ]
-    },
-    {
       "table": "public.tenant_subscription",
       "module": "租户与交易",
       "name": "订阅",

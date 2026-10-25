@@ -21,6 +21,18 @@ type AttachmentListRes struct {
 	Total int              `json:"total"`
 }
 
+// AttachmentUsageReq 当前租户附件用量请求
+type AttachmentUsageReq struct {
+	g.Meta `path:"/usage" method:"get" tags:"文件管理" summary:"获取附件用量与存储配额"`
+}
+
+// AttachmentUsageRes 当前租户附件用量，quotaMb 为 0 表示不限
+type AttachmentUsageRes struct {
+	FileCount int64 `json:"fileCount"`
+	TotalSize int64 `json:"totalSize"`
+	QuotaMb   int64 `json:"quotaMb"`
+}
+
 // AttachmentSignUrlReq 附件临时访问地址请求
 type AttachmentSignUrlReq struct {
 	g.Meta `path:"/sign-url" method:"get" tags:"文件管理" summary:"获取附件临时访问地址" transaction:"service"`

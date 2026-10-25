@@ -34,6 +34,7 @@ func TestAdminJobCenterMetaPaths(t *testing.T) {
 		{AlertRuleStatusReq{}, "/alert-rules/status", "post"},
 		{AlertEventListReq{}, "/alert-events", "get"},
 		{AlertEventRetryReq{}, "/alert-events/retry", "post"},
+		{AlertEventCancelReq{}, "/alert-events/cancel", "post"},
 	}
 	for _, test := range tests {
 		meta, ok := reflect.TypeOf(test.req).FieldByName("Meta")

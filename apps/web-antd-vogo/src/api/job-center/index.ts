@@ -321,6 +321,7 @@ const endpoints = {
   alertRulesStatus: '/admin/job-center/alert-rules/status',
   alertEvents: '/admin/job-center/alert-events',
   alertEventsRetry: '/admin/job-center/alert-events/retry',
+  alertEventsCancel: '/admin/job-center/alert-events/cancel',
   executionCancel: '/admin/job-center/executions/cancel',
   executionDetail: '/admin/job-center/executions/detail',
   executionLogs: '/admin/job-center/executions/logs',
@@ -493,4 +494,8 @@ export async function getAlertEventsApi(params: JobCenterApi.AlertEventListParam
 
 export async function retryAlertEventApi(id: string) {
   return requestClient.post(endpoints.alertEventsRetry, { id });
+}
+
+export async function cancelAlertEventApi(id: string) {
+  return requestClient.post(endpoints.alertEventsCancel, { id });
 }

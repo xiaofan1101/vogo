@@ -97,3 +97,10 @@ type AlertEventRetryReq struct {
 }
 
 type AlertEventRetryRes = EmptyRes
+
+type AlertEventCancelReq struct {
+	g.Meta `path:"/alert-events/cancel" method:"post" tags:"任务中心" summary:"取消待发送的告警投递"`
+	Id     int64 `json:"id,string" v:"required#告警投递记录 ID 不能为空"`
+}
+
+type AlertEventCancelRes = EmptyRes

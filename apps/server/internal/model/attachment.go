@@ -39,3 +39,10 @@ type AttachmentSignURLOutput struct {
 type AttachmentDownloadOutput struct {
 	Path string
 }
+
+// AttachmentUsageOutput 是当前租户的附件用量与套餐存储配额，QuotaMb 为 0 表示不限。
+type AttachmentUsageOutput struct {
+	FileCount int64
+	TotalSize int64
+	QuotaMb   int64
+}

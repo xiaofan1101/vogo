@@ -48,7 +48,6 @@ var (
 	IdentitySource = systemController.IdentitySource
 	FlowCenter     = flowController.FlowCenter
 	AgentManager   = agentManagerController.AgentManager
-	AppConfig      = systemController.AppConfig
 	Attachment     = commonController.Attachment
 	Auth           = commonController.Auth
 	Cms            = contentController.Cms
@@ -77,7 +76,6 @@ var (
 	Role           = systemController.Role
 	OpenAPI        = systemController.OpenAPI
 	SMS            = smsController.SMS
-	SystemStatus   = monitorController.SystemStatus
 	Tenant         = tenantController.Tenant
 	TenantBackup   = tenantController.TenantBackup
 	TenantPackage  = tenantController.TenantPackage

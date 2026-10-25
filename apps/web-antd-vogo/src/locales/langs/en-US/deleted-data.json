@@ -70,7 +70,6 @@
     "system:dict-type": "Sys dict type",
     "system:dict-data": "Sys dict data",
     "system:config": "Sys config",
-    "system:app-config": "App config",
     "system:notice": "Admin notice",
     "member:notice": "Tenant member notice",
     "member:level": "Tenant member level",

@@ -171,7 +171,10 @@
     "rule": "告警规则",
     "scheduledAt": "计划时间",
     "sentAt": "发送时间",
-    "title": "投递记录"
+    "title": "投递记录",
+    "cancel": "取消",
+    "cancelConfirm": "确定取消这条待发送的告警投递吗？",
+    "cancelled": "告警投递已取消"
   },
   "options": {
     "block": {

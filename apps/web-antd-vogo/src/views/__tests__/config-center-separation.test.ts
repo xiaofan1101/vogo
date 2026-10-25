@@ -50,28 +50,13 @@ describe('config menu separation', () => {
     expect(systemConfigPage).not.toContain('upload.scan.clamav');
 
     expect(existsSync(routePath('../../router/routes/modules/config-center.ts'))).toBe(true);
-    expect(existsSync(routePath('../../api/system/app-config.ts'))).toBe(true);
-    expect(existsSync(routePath('../system/app-config/index.vue'))).toBe(true);
+    // 应用配置管理已删除；app_config 表只作为平台内部存储保留。
+    expect(existsSync(routePath('../../api/system/app-config.ts'))).toBe(false);
+    expect(existsSync(routePath('../system/app-config/index.vue'))).toBe(false);
 
-    const appConfigApi = readSource('../../api/system/app-config.ts');
-    const appConfigPage = readSource('../system/app-config/index.vue');
-    const appConfigTable = readSource('../system/app-config/components/app-config-table.vue');
     const sharedSql = readSource('../../../../../apps/server/manifest/sql/shared.sql');
 
-    expect(systemRoute).toContain("title: 'navigation.AppConfigManagement'");
-    expect(systemRoute).toContain("path: '/system/app-config'");
-    expect(appConfigApi).toContain("'/admin/app-config/list'");
-    expect(appConfigApi).toContain("'/admin/app-config/edit'");
-    expect(appConfigApi).toContain('configKey: string');
-    expect(appConfigApi).not.toContain('appCode');
-    expect(appConfigApi).not.toContain('namespace:');
-    expect(appConfigApi).not.toContain('namespace?:');
-    expect(appConfigApi).not.toContain('name:');
-    expect(appConfigPage).toContain('<AppConfigTable');
-    expect(appConfigTable).not.toContain("'system.texts.applicationCode'");
-    expect(appConfigTable).not.toContain("'system.texts.namespace'");
-    expect(appConfigTable).not.toContain("'system.texts.configurationName'");
-    expect(appConfigTable).toContain("'system.texts.configurationKey'");
+    expect(systemRoute).not.toContain("path: '/system/app-config'");
     expect(sharedSql).toContain("'auth.accessTokenExpireMinutes'");
     expect(sharedSql).toContain("'upload.localPath'");
     expect(sharedSql).toContain("'upload.s3.endpoint'");
@@ -82,8 +67,8 @@ describe('config menu separation', () => {
     expect(sharedSql).toContain('CREATE TABLE shared.config_release');
     expect(sharedSql).toContain('idx_config_app_tenant_id');
     expect(sharedSql).toContain('tenant_isolation_config_app');
-    expect(sharedSql).toContain("'AppConfigManagement', '应用配置', '/system/app-config'");
-    expect(sharedSql).toContain("'system:app-config:list'");
+    expect(sharedSql).not.toContain("'/system/app-config'");
+    expect(sharedSql).not.toContain("'system:app-config:list'");
     expect(sharedSql).toContain("'ConfigCenter', '配置中心', '/config-center'");
     expect(sharedSql).toContain("'/config-center/config'");
     expect(sharedSql).toContain("'config-center:app:list'");

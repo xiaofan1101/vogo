@@ -301,6 +301,11 @@ func (c *cJobCenter) AlertEventRetry(ctx context.Context, req *v1.AlertEventRetr
 	return &v1.AlertEventRetryRes{}, err
 }
 
+func (c *cJobCenter) AlertEventCancel(ctx context.Context, req *v1.AlertEventCancelReq) (*v1.AlertEventCancelRes, error) {
+	err := jobcenterService.JobCenter().AlertEventCancel(ctx, req.Id)
+	return &v1.AlertEventCancelRes{}, err
+}
+
 func toAPIDependencies(items []jobmodel.JobDependencyInput) []v1.JobDependencyInput {
 	result := make([]v1.JobDependencyInput, 0, len(items))
 	for _, item := range items {

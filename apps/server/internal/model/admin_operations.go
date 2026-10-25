@@ -680,34 +680,6 @@ type CronLogListOutput struct {
 	Total int
 }
 
-type SystemMigrationListInput struct {
-	Page     int
-	PageSize int
-	Status   string
-	TenantId string
-}
-
-type SystemMigrationItem struct {
-	TenantId   string
-	SchemaName string
-	Version    string
-	Status     string
-	Error      string
-	AppliedAt  string
-	UpdatedAt  string
-}
-
-type SystemMigrationListOutput struct {
-	Items []SystemMigrationItem
-	Total int
-}
-
-type SystemStorageOutput struct {
-	Driver    string
-	FileCount int64
-	TotalSize int64
-}
-
 type PlatformAuditListInput struct {
 	Page      int
 	PageSize  int

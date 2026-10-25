@@ -90,19 +90,3 @@ func mapCronLogListOutput(output *model.CronLogListOutput) *v1.CronLogListRes {
 	}
 	return &v1.CronLogListRes{Items: items, Total: output.Total}
 }
-
-func mapSystemMigrationListInput(req *v1.SystemMigrationListReq) *model.SystemMigrationListInput {
-	return &model.SystemMigrationListInput{Page: req.Page, PageSize: req.PageSize, Status: req.Status, TenantId: req.TenantId}
-}
-
-func mapSystemMigrationListOutput(output *model.SystemMigrationListOutput) *v1.SystemMigrationListRes {
-	items := make([]v1.SystemMigrationItem, 0, len(output.Items))
-	for _, item := range output.Items {
-		items = append(items, v1.SystemMigrationItem{TenantId: item.TenantId, SchemaName: item.SchemaName, Version: item.Version, Status: item.Status, Error: item.Error, AppliedAt: item.AppliedAt, UpdatedAt: item.UpdatedAt})
-	}
-	return &v1.SystemMigrationListRes{Items: items, Total: output.Total}
-}
-
-func mapSystemStorageOutput(output *model.SystemStorageOutput) *v1.SystemStorageRes {
-	return &v1.SystemStorageRes{Driver: output.Driver, FileCount: output.FileCount, TotalSize: output.TotalSize}
-}

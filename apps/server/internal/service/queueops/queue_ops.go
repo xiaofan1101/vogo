@@ -19,58 +19,25 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/security/safelog"
-	jobService "vogo/internal/service/jobcenter"
-	systemservice "vogo/internal/service/system"
 	"vogo/internal/service/system/exporttask"
 	"vogo/internal/tenancy"
 )
 
+// 业务队列只运维平台自身的后台队列；任务中心的执行记录与告警投递在任务中心处理。
 const (
-	QueueJobExecution    = "job_execution"
-	QueueJobAlert        = "job_alert_event"
 	QueueAttachment      = "attachment_delete"
 	QueueExport          = "export_task"
 	QueueMonitorDelivery = "monitor_alert_delivery"
 )
 
 var queueNames = map[string]string{
-	QueueJobExecution:    "任务执行",
-	QueueJobAlert:        "任务告警投递",
 	QueueAttachment:      "附件删除",
 	QueueExport:          "异步导出",
 	QueueMonitorDelivery: "系统告警投递",
 }
 
 var queueURLPattern = regexp.MustCompile(`https?://[^\s]+`)
-
-// jobQueueAccessCodes 让任务中心的队列沿用任务中心自己的权限码，业务队列权限不能替代。
-var jobQueueAccessCodes = map[string]map[string]string{
-	QueueJobExecution: {"list": "job-center:execution:list", "retry": "job-center:execution:retry", "cancel": "job-center:execution:cancel"},
-	QueueJobAlert:     {"list": "job-center:alert:list", "retry": "job-center:alert:manage", "cancel": "job-center:alert:manage"},
-}
-
-// hasAccessCode 查询当前用户是否拥有权限码；测试可替换。
-var hasAccessCode = func(ctx context.Context, userId int64, codes []string) (bool, error) {
-	return systemservice.Menu().HasAnyAccessCode(ctx, userId, codes)
-}
-
-// ensureQueueAccess 校验任务中心队列的操作权限；其余队列只受业务队列权限控制。
-func ensureQueueAccess(ctx context.Context, queue, action string) error {
-	codes, ok := jobQueueAccessCodes[queue]
-	if !ok {
-		return nil
-	}
-	allowed, err := hasAccessCode(ctx, bizctx.UserID(ctx), []string{codes[action]})
-	if err != nil {
-		return err
-	}
-	if !allowed {
-		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "没有任务中心的对应权限")
-	}
-	return nil
-}
 
 type Service struct{}
 
@@ -84,28 +51,19 @@ func inputError(message string) error {
 	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
 }
 
-// visibleQueues 返回当前用户能查看的队列；没有任务中心查看权限时隐藏对应队列。
-func (s *Service) visibleQueues(ctx context.Context) ([]string, error) {
-	queues := make([]string, 0, len(queueNames))
-	for _, queue := range []string{QueueJobExecution, QueueJobAlert, QueueAttachment, QueueExport, QueueMonitorDelivery} {
-		if err := ensureQueueAccess(ctx, queue, "list"); err != nil {
-			if gerror.Code(err).Code() == consts.CodeNoPermission {
-				continue
-			}
-			return nil, err
-		}
-		queues = append(queues, queue)
-	}
-	return queues, nil
+// queueStats 是单个队列的概览统计。
+type queueStats struct {
+	Total                int
+	Pending              int
+	Processing           int
+	Failed               int
+	OldestPendingSeconds int64
+	LatestError          string
 }
 
 func (s *Service) Overview(ctx context.Context) (*model.QueueOverviewOutput, error) {
-	queues, err := s.visibleQueues(ctx)
-	if err != nil {
-		return nil, err
-	}
-	output := &model.QueueOverviewOutput{Items: make([]model.QueueOverviewItem, 0, len(queues))}
-	for _, queue := range queues {
+	output := &model.QueueOverviewOutput{Items: make([]model.QueueOverviewItem, 0, len(queueNames))}
+	for _, queue := range []string{QueueAttachment, QueueExport, QueueMonitorDelivery} {
 		stats, err := s.queueStats(ctx, queue)
 		if err != nil {
 			return nil, err
@@ -117,11 +75,8 @@ func (s *Service) Overview(ctx context.Context) (*model.QueueOverviewOutput, err
 	return output, nil
 }
 
-func (s *Service) queueStats(ctx context.Context, queue string) (jobmodel.QueueStats, error) {
-	if queue == QueueJobExecution || queue == QueueJobAlert {
-		return jobService.JobCenter().QueueStats(ctx, queue)
-	}
-	var stats jobmodel.QueueStats
+func (s *Service) queueStats(ctx context.Context, queue string) (queueStats, error) {
+	var stats queueStats
 	tenantID := bizctx.TenantID(ctx)
 	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		var query string
@@ -164,34 +119,7 @@ func (s *Service) List(ctx context.Context, input *model.QueueListInput) (*model
 	if _, ok := queueNames[input.Queue]; !ok {
 		return nil, inputError("不支持的队列类型")
 	}
-	if err := ensureQueueAccess(ctx, input.Queue, "list"); err != nil {
-		return nil, err
-	}
-	switch input.Queue {
-	case QueueJobExecution:
-		result, err := jobService.JobCenter().ExecutionList(ctx, jobmodel.ExecutionListInput{PageInput: jobmodel.PageInput{Page: input.Page, PageSize: input.PageSize}, Status: input.Status})
-		if err != nil {
-			return nil, err
-		}
-		output := &model.QueueListOutput{Items: make([]model.QueueItem, 0, len(result.Items)), Total: result.Total}
-		for _, item := range result.Items {
-			output.Items = append(output.Items, queueItem(input.Queue, item.Id, item.JobName, item.Status, 0, item.Error, item.ScheduledAt, latestNonEmpty(item.FinishedAt, item.StartedAt)))
-		}
-		return output, nil
-	case QueueJobAlert:
-		result, err := jobService.JobCenter().AlertEventList(ctx, jobmodel.AlertEventListInput{PageInput: jobmodel.PageInput{Page: input.Page, PageSize: input.PageSize}, Status: input.Status})
-		if err != nil {
-			return nil, err
-		}
-		output := &model.QueueListOutput{Items: make([]model.QueueItem, 0, len(result.Items)), Total: result.Total}
-		for _, item := range result.Items {
-			subject := strings.TrimSpace(item.JobName + " / " + item.Channel)
-			output.Items = append(output.Items, queueItem(input.Queue, item.Id, subject, item.Status, item.RetryCount, item.ErrorMessage, item.CreatedAt, latestNonEmpty(item.SentAt, item.ScheduledAt)))
-		}
-		return output, nil
-	default:
-		return s.listCoreQueue(ctx, input)
-	}
+	return s.listCoreQueue(ctx, input)
 }
 
 func (s *Service) listCoreQueue(ctx context.Context, input *model.QueueListInput) (*model.QueueListOutput, error) {
@@ -293,18 +221,7 @@ func (s *Service) listCoreQueue(ctx context.Context, input *model.QueueListInput
 }
 
 func (s *Service) Retry(ctx context.Context, queue string, id int64) (*model.QueueActionOutput, error) {
-	if err := ensureQueueAccess(ctx, queue, "retry"); err != nil {
-		return nil, err
-	}
 	switch queue {
-	case QueueJobExecution:
-		result, err := jobService.JobCenter().ExecutionRetry(ctx, jobmodel.ExecutionActionInput{Id: id, Reason: "从业务队列运维页重试", OperatorId: bizctx.UserID(ctx)})
-		if err != nil {
-			return nil, err
-		}
-		return &model.QueueActionOutput{NewId: result.ExecutionId}, nil
-	case QueueJobAlert:
-		return &model.QueueActionOutput{}, jobService.JobCenter().AlertEventRetry(ctx, id)
 	case QueueExport:
 		return &model.QueueActionOutput{}, exporttask.ExportTask().Retry(ctx, id)
 	case QueueAttachment:
@@ -317,14 +234,7 @@ func (s *Service) Retry(ctx context.Context, queue string, id int64) (*model.Que
 }
 
 func (s *Service) Cancel(ctx context.Context, queue string, id int64) error {
-	if err := ensureQueueAccess(ctx, queue, "cancel"); err != nil {
-		return err
-	}
 	switch queue {
-	case QueueJobExecution:
-		return jobService.JobCenter().ExecutionCancel(ctx, jobmodel.ExecutionActionInput{Id: id, Reason: "从业务队列运维页取消", OperatorId: bizctx.UserID(ctx)})
-	case QueueJobAlert:
-		return jobService.JobCenter().AlertEventCancel(ctx, id)
 	case QueueExport:
 		return exporttask.ExportTask().Cancel(ctx, id)
 	case QueueAttachment:
@@ -368,9 +278,7 @@ func queueItem(queue string, id int64, subject, status string, retries int, erro
 
 func canRetryQueueStatus(queue, status string) bool {
 	switch queue {
-	case QueueJobExecution:
-		return status == "failed" || status == "timed_out" || status == "cancelled"
-	case QueueJobAlert, QueueAttachment, QueueExport, QueueMonitorDelivery:
+	case QueueAttachment, QueueExport, QueueMonitorDelivery:
 		return status == "failed"
 	default:
 		return false
@@ -379,9 +287,7 @@ func canRetryQueueStatus(queue, status string) bool {
 
 func canCancelQueueStatus(queue, status string) bool {
 	switch queue {
-	case QueueJobExecution:
-		return status == "queued" || status == "dispatching" || status == "running" || status == "cancelling"
-	case QueueJobAlert, QueueMonitorDelivery:
+	case QueueMonitorDelivery:
 		return status == "queued" || status == "sending"
 	case QueueAttachment:
 		return status == "pending" || status == "provisioning" || status == "processing"

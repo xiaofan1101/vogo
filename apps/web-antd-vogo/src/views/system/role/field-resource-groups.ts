@@ -12,7 +12,6 @@ const resourceGroups = [
       'system:role',
       'system:user',
       'system:config',
-      'system:app-config',
       'system:dict-data',
       'system:dict-type',
     ],

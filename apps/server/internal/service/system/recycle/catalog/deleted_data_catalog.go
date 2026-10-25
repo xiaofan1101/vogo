@@ -88,9 +88,6 @@ var DeletedDataResources = map[string]DeletedDataResource{
 	"system:config": {Table: "sys_config", Fields: []string{"group_name", "name", "key"}, Query: dao.SysConfig.Ctx, MutationFields: []string{"key", "value"}, ClearAudit: func(ctx context.Context) any {
 		return do.SysConfig{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
 	}},
-	"system:app-config": {Table: "app_config", Fields: []string{"config_key"}, Query: func(ctx context.Context) *gdb.Model { return dbmodel.Shared(ctx, dao.AppConfig) }, Platform: true, NoTenant: true, Filter: deletedAppConfigFilter, ClearAudit: func(ctx context.Context) any {
-		return do.AppConfig{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
-	}},
 	"system:notice": {Table: "admin_notice", Fields: []string{"title"}, Query: dao.AdminNotice.Ctx, Batch: true, ClearAudit: func(ctx context.Context) any {
 		return do.AdminNotice{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL"), DeleteBatchId: gdb.Raw("NULL")}
 	}},
@@ -312,9 +309,6 @@ func deletedDocumentFilter(m *gdb.Model) *gdb.Model {
 }
 func deletedNonDocumentFilter(m *gdb.Model) *gdb.Model {
 	return m.Where("d.type <> ?", contentschema.DocumentType)
-}
-func deletedAppConfigFilter(m *gdb.Model) *gdb.Model {
-	return m.Where("LEFT(LOWER(d.config_key), ?) <> ?", len("__vogo.internal."), "__vogo.internal.")
 }
 
 func DeletedDataSeedCode(key string) string {

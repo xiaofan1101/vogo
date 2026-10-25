@@ -459,57 +459,6 @@
       "platformOnly": false
     },
     {
-      "id": "1201",
-      "name": "应用配置",
-      "module": "系统管理",
-      "path": "/system/app-config",
-      "actions": [
-        {
-          "code": "system:app-config:list",
-          "name": "查看应用配置",
-          "read": true,
-          "sensitive": false
-        },
-        {
-          "code": "system:app-config:add",
-          "name": "新增应用配置",
-          "read": false,
-          "sensitive": false
-        },
-        {
-          "code": "system:app-config:edit",
-          "name": "编辑应用配置",
-          "read": false,
-          "sensitive": false
-        },
-        {
-          "code": "system:app-config:delete",
-          "name": "删除应用配置",
-          "read": false,
-          "sensitive": true
-        },
-        {
-          "code": "system:app-config:deleted:list",
-          "name": "查询已删除应用配置",
-          "read": true,
-          "sensitive": false
-        },
-        {
-          "code": "system:app-config:deleted:restore",
-          "name": "恢复应用配置",
-          "read": false,
-          "sensitive": true
-        },
-        {
-          "code": "system:app-config:deleted:purge",
-          "name": "永久删除应用配置",
-          "read": false,
-          "sensitive": true
-        }
-      ],
-      "platformOnly": false
-    },
-    {
       "id": "208",
       "name": "文件管理",
       "module": "系统管理",
@@ -2752,36 +2701,6 @@
           "name": "永久删除文档分类",
           "read": false,
           "sensitive": true
-        }
-      ],
-      "platformOnly": false
-    },
-    {
-      "id": "803",
-      "name": "迁移状态",
-      "module": "系统管理",
-      "path": "/system/migration",
-      "actions": [
-        {
-          "code": "system:migration:list",
-          "name": "查看迁移状态",
-          "read": true,
-          "sensitive": false
-        }
-      ],
-      "platformOnly": false
-    },
-    {
-      "id": "804",
-      "name": "存储状态",
-      "module": "系统管理",
-      "path": "/system/storage",
-      "actions": [
-        {
-          "code": "system:storage:list",
-          "name": "查看存储状态",
-          "read": true,
-          "sensitive": false
         }
       ],
       "platformOnly": false

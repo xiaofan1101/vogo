@@ -152,7 +152,6 @@
 | [`public.tenant_quota`](../../../apps/server/manifest/sql/public.sql#L343) | 配额 | 13 | 业务资源 | 对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。 |
 | [`public.tenant_refund`](../../../apps/server/manifest/sql/public.sql#L360) | 退款 | 9 | 业务资源 | 对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。 |
 | [`public.tenant_renewal_record`](../../../apps/server/manifest/sql/public.sql#L375) | 续费记录 | 8 | 只读业务记录 | 覆盖读取、搜索、排序、导出、详情及历史快照；变更仅经现有业务动作，不能开启任意编辑。 |
-| [`public.tenant_schema_version`](../../../apps/server/manifest/sql/public.sql#L387) | 独立租户 schema 迁移版本表 | 8 | 系统内部 | 租户结构迁移记录，由迁移工具维护。 |
 | [`public.tenant_subscription`](../../../apps/server/manifest/sql/public.sql#L399) | 订阅 | 14 | 业务资源 | 对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。 |
 
 ## 公共与开发工具（6 张表）

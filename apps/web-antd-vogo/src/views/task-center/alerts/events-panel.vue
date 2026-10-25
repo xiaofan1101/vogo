@@ -6,6 +6,7 @@ import { message, Modal } from 'ant-design-vue';
 import {
   type AlertChannel,
   type AlertDeliveryStatus,
+  cancelAlertEventApi,
   getAlertEventsApi,
   getAlertRulesApi,
   type JobCenterApi,
@@ -111,6 +112,18 @@ function retry(record: JobCenterApi.AlertEvent) {
     async onOk() {
       await retryAlertEventApi(record.id);
       message.success($t('task-center.alertEvents.retryQueued'));
+      await loadData();
+    },
+  });
+}
+
+function cancel(record: JobCenterApi.AlertEvent) {
+  Modal.confirm({
+    content: $t('task-center.alertEvents.cancelConfirm'),
+    title: $t('task-center.alertEvents.cancel'),
+    async onOk() {
+      await cancelAlertEventApi(record.id);
+      message.success($t('task-center.alertEvents.cancelled'));
       await loadData();
     },
   });
@@ -240,6 +253,16 @@ onMounted(async () => {
             @click="retry(record)"
           >
             {{ $t('task-center.alertEvents.retry') }}
+          </a-button>
+          <a-button
+            v-if="record.status === 'queued' || record.status === 'sending'"
+            v-access:code="'job-center:alert:manage'"
+            danger
+            size="small"
+            type="link"
+            @click="cancel(record)"
+          >
+            {{ $t('task-center.alertEvents.cancel') }}
           </a-button>
         </template>
       </template>

@@ -29,11 +29,11 @@ func TestProtectedPlatformMenuRow(t *testing.T) {
 
 func TestPlatformOnlySystemModulesAreProtected(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		for _, code := range []string{"system:menu:add", "system:menu:deleted:list", "system:cron:run", "system:app-config:edit"} {
+		for _, code := range []string{"system:menu:add", "system:menu:deleted:list", "system:cron:run"} {
 			t.Assert(isProtectedPlatformAuthCode("tenant_a", code), true)
 			t.Assert(isProtectedPlatformAuthCode("default", code), false)
 		}
-		for _, path := range []string{"/system/menu", "/system/cron", "/system/app-config"} {
+		for _, path := range []string{"/system/menu", "/system/cron"} {
 			t.Assert(IsProtectedPlatformMenuRow("", path), true)
 		}
 		t.Assert(IsProtectedPlatformMenuRow("", "/system"), false)

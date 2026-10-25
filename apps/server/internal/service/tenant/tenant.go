@@ -229,9 +229,6 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 			if err := tenancy.InitIsolatedSchemaTx(ctx, tx, schemaName); err != nil {
 				return fmt.Errorf("创建租户 schema 失败: %v", err)
 			}
-			if err := tenancy.TenantMigration().RecordInitialVersionTx(ctx, tx, tenantId, schemaName); err != nil {
-				return fmt.Errorf("记录租户 schema 版本失败: %v", err)
-			}
 		}
 
 		if err = tenancy.SetTenantScopeTx(ctx, tx, tenantId, schemaName); err != nil {

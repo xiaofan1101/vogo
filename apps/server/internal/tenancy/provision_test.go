@@ -6,12 +6,6 @@ import (
 	"github.com/gogf/gf/v2/test/gtest"
 )
 
-func TestTenantInitialSchemaVersionUsesInitSnapshot(t *testing.T) {
-	gtest.C(t, func(t *gtest.T) {
-		t.Assert(tenantInitialSchemaVersion, "init")
-	})
-}
-
 func TestAgentAndJobTablesAreCreatedOnlyFromCurrentSchema(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		t.Assert(len(tenantJobCenterTables), 15)

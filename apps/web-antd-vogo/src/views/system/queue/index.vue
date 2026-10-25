@@ -18,7 +18,7 @@ const loading = ref(false);
 const overview = ref<SystemOperationsApi.QueueOverviewItem[]>([]);
 const rows = ref<SystemOperationsApi.QueueItem[]>([]);
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
-const search = reactive({ queue: 'job_execution', status: undefined as string | undefined });
+const search = reactive({ queue: '', status: undefined as string | undefined });
 const columns = computed(() => [
   { dataIndex: 'id', title: 'ID', width: 170 },
   { dataIndex: 'subject', title: $t('operations.queue.subject'), width: 260 },

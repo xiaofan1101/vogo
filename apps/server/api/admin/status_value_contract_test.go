@@ -24,13 +24,12 @@ func fieldRejected(t *testing.T, req any, field string) bool {
 // 启用 / 停用统一为 1 / 2；0 不是合法状态，编辑接口必须拒绝。
 func TestEditRequestsAcceptOnlyEnabledOrDisabledStatus(t *testing.T) {
 	requests := map[string]func(status int) any{
-		"menu":      func(status int) any { return &system.MenuEditReq{Type: 1, Status: status} },
-		"dept":      func(status int) any { return &system.DeptEditReq{Status: status} },
-		"post":      func(status int) any { return &system.PostEditReq{Status: status} },
-		"dictType":  func(status int) any { return &system.DictTypeEditReq{Status: status} },
-		"dictData":  func(status int) any { return &system.DictDataEditReq{Status: status} },
-		"appConfig": func(status int) any { return &system.AppConfigEditReq{Status: status} },
-		"cron":      func(status int) any { return &monitor.CronEditReq{Status: status} },
+		"menu":     func(status int) any { return &system.MenuEditReq{Type: 1, Status: status} },
+		"dept":     func(status int) any { return &system.DeptEditReq{Status: status} },
+		"post":     func(status int) any { return &system.PostEditReq{Status: status} },
+		"dictType": func(status int) any { return &system.DictTypeEditReq{Status: status} },
+		"dictData": func(status int) any { return &system.DictDataEditReq{Status: status} },
+		"cron":     func(status int) any { return &monitor.CronEditReq{Status: status} },
 	}
 	for name, build := range requests {
 		if !fieldRejected(t, build(0), "status") {

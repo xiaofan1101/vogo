@@ -23,7 +23,6 @@ func TestEditableBinaryStatusesHaveDedicatedAPIs(t *testing.T) {
 	}{
 		{system.DeptStatusReq{}, "/status"},
 		{system.MenuStatusReq{}, "/status"},
-		{system.AppConfigStatusReq{}, "/status"},
 		{content.CmsDocumentCategoryStatusReq{}, "/doc/category/status"},
 		{member.TenantMemberLevelStatusReq{}, "/level/status"},
 		{member.TenantMemberGroupStatusReq{}, "/group/status"},
@@ -69,7 +68,6 @@ func TestEditableBinaryStatusRequestsAreBatchNative(t *testing.T) {
 		monitor.CronStatusReq{},
 		sms.TemplateStatusReq{},
 		sms.VariableStatusReq{},
-		system.AppConfigStatusReq{},
 		system.DeptStatusReq{},
 		system.DictDataStatusReq{},
 		system.DictTypeStatusReq{},

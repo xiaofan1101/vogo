@@ -6,7 +6,7 @@ import (
 )
 
 func TestQueueActionCapabilitiesFollowSourceStateMachines(t *testing.T) {
-	if !canRetryQueueStatus(QueueJobExecution, "timed_out") || canRetryQueueStatus(QueueExport, "succeeded") {
+	if !canRetryQueueStatus(QueueAttachment, "failed") || canRetryQueueStatus(QueueExport, "succeeded") {
 		t.Fatal("retry capabilities do not match source state machines")
 	}
 	if !canCancelQueueStatus(QueueExport, "running") || canCancelQueueStatus(QueueMonitorDelivery, "sent") {
@@ -14,6 +14,12 @@ func TestQueueActionCapabilitiesFollowSourceStateMachines(t *testing.T) {
 	}
 	if canRetryQueueStatus("unknown", "failed") || canCancelQueueStatus("unknown", "queued") {
 		t.Fatal("unknown queues must not expose actions")
+	}
+	// 任务中心的执行记录与告警投递只在任务中心处理。
+	for _, queue := range []string{"job_execution", "job_alert_event"} {
+		if _, ok := queueNames[queue]; ok || canRetryQueueStatus(queue, "failed") || canCancelQueueStatus(queue, "queued") {
+			t.Fatalf("%s belongs to the task center, not the business queue", queue)
+		}
 	}
 }
 

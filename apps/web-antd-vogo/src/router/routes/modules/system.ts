@@ -59,12 +59,6 @@ const routes: RouteRecordRaw[] = [
         meta: { icon: 'lucide:sliders-horizontal', title: 'navigation.ConfigManagement' },
       },
       {
-        name: 'AppConfigManagement',
-        path: '/system/app-config',
-        component: () => import('#/views/system/app-config/index.vue'),
-        meta: { icon: 'lucide:settings-2', title: 'navigation.AppConfigManagement' },
-      },
-      {
         name: 'AttachmentManagement',
         path: '/system/attachment',
         component: () => import('#/views/system/attachment/index.vue'),
@@ -75,18 +69,6 @@ const routes: RouteRecordRaw[] = [
         path: '/system/cron',
         component: () => import('#/views/system/cron/index.vue'),
         meta: { icon: 'lucide:clock', title: 'navigation.CronManagement' },
-      },
-      {
-        name: 'SystemMigration',
-        path: '/system/migration',
-        component: () => import('#/views/system/migration/index.vue'),
-        meta: { icon: 'lucide:database-zap', title: 'navigation.SystemMigration' },
-      },
-      {
-        name: 'SystemStorage',
-        path: '/system/storage',
-        component: () => import('#/views/system/storage/index.vue'),
-        meta: { icon: 'lucide:hard-drive', title: 'navigation.SystemStorage' },
       },
       {
         name: 'ExportTaskManagement',

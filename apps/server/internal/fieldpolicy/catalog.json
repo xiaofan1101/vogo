@@ -44,8 +44,6 @@
     "GET /admin/queue/overview": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/role/field-permission/catalog": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/role/menu-ids": "dedicated authority, personal identity, infrastructure or dynamic resource",
-    "GET /admin/system/migration/list": "dedicated authority, personal identity, infrastructure or dynamic resource",
-    "GET /admin/system/storage": "dedicated infrastructure or aggregate endpoint",
     "GET /admin/user/info": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/user/notification-preferences": "dedicated infrastructure or aggregate endpoint",
     "GET /admin/user/profile": "dedicated infrastructure or aggregate endpoint",
@@ -108,7 +106,6 @@
     "POST /admin/user/profile": "dedicated infrastructure or aggregate endpoint"
   },
   "filterOwners": {
-    "appConfig": "system:app-config",
     "attachment": "system:attachment",
     "audit": "platform:audit",
     "cmsArticle": "cms:article",
@@ -677,7 +674,7 @@
       "table": "agent_runtime_environment"
     },
     {
-      "classification": "resource",
+      "classification": "internal",
       "columns": [
         "id",
         "config_key",
@@ -693,7 +690,7 @@
         "updated_at",
         "deleted_at"
       ],
-      "owner": "system:app-config",
+      "owner": "",
       "table": "app_config"
     },
     {
@@ -2559,21 +2556,6 @@
       ],
       "owner": "tenant:renew-record",
       "table": "tenant_renewal_record"
-    },
-    {
-      "classification": "internal",
-      "columns": [
-        "tenant_id",
-        "schema_name",
-        "version",
-        "status",
-        "error",
-        "applied_at",
-        "created_at",
-        "updated_at"
-      ],
-      "owner": "",
-      "table": "tenant_schema_version"
     },
     {
       "classification": "resource",
@@ -5974,262 +5956,6 @@
       "table": "sys_config"
     },
     {
-      "code": "system:app-config",
-      "fields": [
-        {
-          "allowedModes": ["hidden", "readonly", "editable"],
-          "code": "configKey",
-          "column": "config_key",
-          "columnPath": [],
-          "defaultMode": "editable",
-          "fixedReason": "",
-          "group": "business",
-          "name": "配置键名",
-          "nameEn": "Config key",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": true
-        },
-        {
-          "allowedModes": ["hidden", "readonly", "editable"],
-          "code": "configValue",
-          "column": "config_value",
-          "columnPath": [],
-          "defaultMode": "editable",
-          "fixedReason": "",
-          "group": "business",
-          "name": "配置值",
-          "nameEn": "Config value",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": true
-        },
-        {
-          "allowedModes": ["hidden", "readonly", "editable"],
-          "code": "remark",
-          "column": "remark",
-          "columnPath": [],
-          "defaultMode": "editable",
-          "fixedReason": "",
-          "group": "business",
-          "name": "备注",
-          "nameEn": "Remark",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": true
-        },
-        {
-          "allowedModes": ["hidden", "readonly", "editable"],
-          "code": "sort",
-          "column": "sort",
-          "columnPath": [],
-          "defaultMode": "editable",
-          "fixedReason": "",
-          "group": "business",
-          "name": "排序",
-          "nameEn": "Sort",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": true
-        },
-        {
-          "allowedModes": ["hidden", "readonly", "editable"],
-          "code": "status",
-          "column": "status",
-          "columnPath": [],
-          "defaultMode": "editable",
-          "fixedReason": "",
-          "group": "business",
-          "name": "状态",
-          "nameEn": "Status",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": true
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "value",
-          "column": "",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "business",
-          "name": "值",
-          "nameEn": "Value",
-          "output": true,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly", "editable"],
-          "code": "valueType",
-          "column": "value_type",
-          "columnPath": [],
-          "defaultMode": "editable",
-          "fixedReason": "",
-          "group": "business",
-          "name": "值类型",
-          "nameEn": "Value type",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": true
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "createdAt",
-          "column": "created_at",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "创建时间",
-          "nameEn": "Created at",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "createdBy",
-          "column": "created_by",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "创建人",
-          "nameEn": "Created by",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "createdByName",
-          "column": "",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "创建人名称",
-          "nameEn": "Created by name",
-          "output": true,
-          "sensitive": false,
-          "sources": ["system:user.realName", "system:user.username"],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "deletedAt",
-          "column": "deleted_at",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "删除时间",
-          "nameEn": "Deleted at",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "deletedBy",
-          "column": "deleted_by",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "删除人",
-          "nameEn": "Deleted by",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "updatedAt",
-          "column": "updated_at",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "修改时间",
-          "nameEn": "Updated at",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "updatedBy",
-          "column": "updated_by",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "修改人",
-          "nameEn": "Updated by",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "updatedByName",
-          "column": "",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "修改人名称",
-          "nameEn": "Updated by name",
-          "output": true,
-          "sensitive": false,
-          "sources": ["system:user.realName", "system:user.username"],
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "id",
-          "column": "id",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "记录 ID",
-          "nameEn": "Id",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        }
-      ],
-      "hasTenant": false,
-      "module": "system",
-      "name": "应用配置",
-      "nameEn": "Application settings",
-      "permissions": [
-        "system:app-config:add",
-        "system:app-config:delete",
-        "system:app-config:edit",
-        "system:app-config:list"
-      ],
-      "readOnly": false,
-      "schema": "shared",
-      "table": "app_config"
-    },
-    {
       "code": "system:attachment",
       "fields": [
         {
@@ -6278,6 +6004,20 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
+          "code": "fileCount",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "File count",
+          "nameEn": "File count",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
           "code": "mimeType",
           "column": "mime_type",
           "columnPath": [],
@@ -6308,6 +6048,20 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
+          "code": "quotaMb",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Quota mb",
+          "nameEn": "Quota mb",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
           "code": "size",
           "column": "size",
           "columnPath": [],
@@ -6334,6 +6088,20 @@
           "output": true,
           "sensitive": false,
           "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "totalSize",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Total size",
+          "nameEn": "Total size",
+          "output": true,
+          "sensitive": false,
           "writable": false
         },
         {
@@ -29384,41 +29152,6 @@
       "recordKey": "",
       "resource": "agent-manager:node"
     },
-    "GET /admin/app-config/key": {
-      "inputs": {},
-      "operation": "AppConfigGetByKey",
-      "outputs": {
-        "value": "system:app-config.value"
-      },
-      "queries": {
-        "configKey": "system:app-config.configKey"
-      },
-      "recordKey": "",
-      "resource": "system:app-config"
-    },
-    "GET /admin/app-config/list": {
-      "inputs": {},
-      "operation": "AppConfigList",
-      "outputs": {
-        "items[].configKey": "system:app-config.configKey",
-        "items[].configValue": "system:app-config.configValue",
-        "items[].createdAt": "system:app-config.createdAt",
-        "items[].createdBy": "system:app-config.createdBy",
-        "items[].createdByName": "system:app-config.createdByName",
-        "items[].remark": "system:app-config.remark",
-        "items[].sort": "system:app-config.sort",
-        "items[].status": "system:app-config.status",
-        "items[].updatedAt": "system:app-config.updatedAt",
-        "items[].updatedBy": "system:app-config.updatedBy",
-        "items[].updatedByName": "system:app-config.updatedByName",
-        "items[].valueType": "system:app-config.valueType"
-      },
-      "queries": {
-        "configKey": "system:app-config.configKey"
-      },
-      "recordKey": "",
-      "resource": "system:app-config"
-    },
     "GET /admin/attachment/list": {
       "inputs": {},
       "operation": "AttachmentList",
@@ -29449,6 +29182,18 @@
       },
       "queries": {},
       "recordKey": "id",
+      "resource": "system:attachment"
+    },
+    "GET /admin/attachment/usage": {
+      "inputs": {},
+      "operation": "AttachmentUsage",
+      "outputs": {
+        "fileCount": "system:attachment.fileCount",
+        "quotaMb": "system:attachment.quotaMb",
+        "totalSize": "system:attachment.totalSize"
+      },
+      "queries": {},
+      "recordKey": "",
       "resource": "system:attachment"
     },
     "GET /admin/cms/article/list": {
@@ -31973,39 +31718,6 @@
       "recordKey": "ids",
       "resource": "agent-manager:node"
     },
-    "POST /admin/app-config/delete": {
-      "inputs": {},
-      "operation": "AppConfigDelete",
-      "outputs": {},
-      "queries": {},
-      "recordKey": "ids",
-      "resource": "system:app-config"
-    },
-    "POST /admin/app-config/edit": {
-      "inputs": {
-        "configKey": "system:app-config.configKey",
-        "configValue": "system:app-config.configValue",
-        "remark": "system:app-config.remark",
-        "sort": "system:app-config.sort",
-        "status": "system:app-config.status",
-        "valueType": "system:app-config.valueType"
-      },
-      "operation": "AppConfigEdit",
-      "outputs": {},
-      "queries": {},
-      "recordKey": "id",
-      "resource": "system:app-config"
-    },
-    "POST /admin/app-config/status": {
-      "inputs": {
-        "status": "system:app-config.status"
-      },
-      "operation": "AppConfigStatus",
-      "outputs": {},
-      "queries": {},
-      "recordKey": "ids",
-      "resource": "system:app-config"
-    },
     "POST /admin/attachment/delete": {
       "inputs": {},
       "operation": "AttachmentDelete",
@@ -32601,6 +32313,14 @@
       "queries": {},
       "recordKey": "ids",
       "resource": "agent-manager:configuration"
+    },
+    "POST /admin/job-center/alert-events/cancel": {
+      "inputs": {},
+      "operation": "AlertEventCancel",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "id",
+      "resource": "job-center:alert-event"
     },
     "POST /admin/job-center/alert-events/retry": {
       "inputs": {},

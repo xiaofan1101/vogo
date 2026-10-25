@@ -28,7 +28,6 @@ describe('admin api id precision', () => {
       '../../api/system/oper-log.ts',
       '../../api/system/post.ts',
       '../../api/system/role.ts',
-      '../../api/system/status.ts',
       '../../api/system/user.ts',
       '../../api/tenant/tenant.ts',
       '../../../../portal/src/api.ts',

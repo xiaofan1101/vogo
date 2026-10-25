@@ -10,6 +10,12 @@ export namespace AttachmentApi {
     driver: string;
     createdAt: string;
   }
+  /** 当前租户附件用量；quotaMb 为 0 表示不限。 */
+  export interface Usage {
+    fileCount: number;
+    quotaMb: number;
+    totalSize: number;
+  }
   export interface ListParams {
     page?: number;
     pageSize?: number;
@@ -27,6 +33,11 @@ export async function getAttachmentListApi(params: AttachmentApi.ListParams) {
       params,
     },
   );
+}
+
+/** 获取当前租户附件用量与套餐存储配额 */
+export async function getAttachmentUsageApi() {
+  return requestClient.get<AttachmentApi.Usage>('/admin/attachment/usage');
 }
 
 /** 删除文件 */

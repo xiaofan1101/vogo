@@ -625,9 +625,6 @@ func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantI
 			if err := tenancy.InitIsolatedSchemaTx(ctx, tx, schemaName); err != nil {
 				return err
 			}
-			if err := tenancy.TenantMigration().RecordInitialVersionTx(ctx, tx, targetTenantId, schemaName); err != nil {
-				return err
-			}
 		}
 
 		for _, table := range tenantBackupPublicArrayTables {

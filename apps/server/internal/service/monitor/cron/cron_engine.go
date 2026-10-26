@@ -64,17 +64,18 @@ func (s *sCronEngine) Start(ctx context.Context) error {
 
 func builtInCronFuncs() map[string]CronFunc {
 	return map[string]CronFunc{
-		"cleanExpiredLogs":        cleanExpiredLogs,
-		"tenant_expire_check":     tenantservice.TenantCron().CheckExpire,
-		"tenant_expire_notify":    tenantservice.TenantCron().NotifyExpiring,
-		"attachment_delete_queue": systemservice.Attachment().ProcessDeleteQueue,
-		"monitor_collect":         monitorservice.CollectHostSamplesCron,
-		"monitor_alert_evaluate":  monitorservice.EvaluateMonitorAlertsCron,
-		"export_task_process":     exporttask.ProcessExportTasksCron,
-		"ops_retention_cleanup":   exporttask.CleanupOperationsRetentionCron,
-		"sms_send_recovery":       systemservice.RecoverStaleSmsSendsCron,
-		"tenant_archive_purge":    systemservice.PurgeArchivedTenantsCron,
-		"orphan_integrity_scan":   systemservice.ScanOrphanDataCron,
+		"cleanExpiredLogs":          cleanExpiredLogs,
+		"tenant_expire_check":       tenantservice.TenantCron().CheckExpire,
+		"tenant_expire_notify":      tenantservice.TenantCron().NotifyExpiring,
+		"attachment_delete_queue":   systemservice.Attachment().ProcessDeleteQueue,
+		"monitor_collect":           monitorservice.CollectHostSamplesCron,
+		"monitor_alert_evaluate":    monitorservice.EvaluateMonitorAlertsCron,
+		"export_task_process":       exporttask.ProcessExportTasksCron,
+		"ops_retention_cleanup":     exporttask.CleanupOperationsRetentionCron,
+		"sms_send_recovery":         systemservice.RecoverStaleSmsSendsCron,
+		"tenant_archive_purge":      systemservice.PurgeArchivedTenantsCron,
+		"orphan_integrity_scan":     systemservice.ScanOrphanDataCron,
+		"storage_migration_process": systemservice.ProcessStorageMigrationsCron,
 	}
 }
 
@@ -88,7 +89,7 @@ func (s *sCronEngine) ValidateTask(_ context.Context, invokeTarget, expression s
 
 func isGlobalCronFunc(invokeTarget string) bool {
 	switch invokeTarget {
-	case "cleanExpiredLogs", "tenant_expire_check", "tenant_expire_notify", "attachment_delete_queue", "monitor_collect", "monitor_alert_evaluate", "export_task_process", "ops_retention_cleanup", "sms_send_recovery", "tenant_archive_purge", "orphan_integrity_scan":
+	case "cleanExpiredLogs", "tenant_expire_check", "tenant_expire_notify", "attachment_delete_queue", "monitor_collect", "monitor_alert_evaluate", "export_task_process", "ops_retention_cleanup", "sms_send_recovery", "tenant_archive_purge", "orphan_integrity_scan", "storage_migration_process":
 		return true
 	default:
 		return false

@@ -12,7 +12,7 @@ func TestQueueRequestsAcceptOnlyBusinessQueues(t *testing.T) {
 	ctx := context.Background()
 	for _, req := range []any{
 		QueueListReq{Page: 1, PageSize: 10, Queue: "job_execution"},
-		QueueRetryReq{Queue: "job_alert_event", Id: 1},
+		QueueRetryReq{Queue: "job_alert_event", Ids: []int64{1}},
 		QueueCancelReq{Queue: "job_execution", Id: 1},
 	} {
 		if err := gvalid.New().Data(req).Run(ctx); err == nil {

@@ -37,3 +37,21 @@ func (c *cDictType) SetStatus(ctx context.Context, req *v1.DictTypeStatusReq) (r
 	err = systemservice.DictType().SetStatus(ctx, req.Ids, req.Status)
 	return &v1.DictTypeStatusRes{}, err
 }
+
+// Export 导出字典及字典项
+func (c *cDictType) Export(ctx context.Context, req *v1.DictTypeExportReq) (res *v1.DictTypeExportRes, err error) {
+	data, err := systemservice.DictType().Export(ctx, req.Ids)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.DictTypeExportRes{Dictionaries: mapDictTransferTypes(data.Dictionaries)}, nil
+}
+
+// Import 导入字典及字典项
+func (c *cDictType) Import(ctx context.Context, req *v1.DictTypeImportReq) (res *v1.DictTypeImportRes, err error) {
+	result, err := systemservice.DictType().Import(ctx, mapDictTransferInput(req.Dictionaries))
+	if err != nil {
+		return nil, err
+	}
+	return &v1.DictTypeImportRes{Types: result.Types, Items: result.Items}, nil
+}

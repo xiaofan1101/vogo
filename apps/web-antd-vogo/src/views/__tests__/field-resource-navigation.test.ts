@@ -89,7 +89,7 @@ describe('field resource navigation', () => {
     );
     const groups = groupFieldResources(catalog.resources);
     expect(groups.map((group) => [group.module, group.resources.length])).toEqual([
-      ['system', 8],
+      ['system', 7],
       ['member', 9],
       ['cms', 3],
       ['tenant', 13],

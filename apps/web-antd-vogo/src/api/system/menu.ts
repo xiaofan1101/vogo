@@ -70,3 +70,8 @@ export async function deleteMenuApi(ids: string[]) {
 export async function setMenuStatusApi(ids: string[], status: number) {
   return requestClient.post('/admin/menu/status', { ids, status });
 }
+
+/** 按拖拽结果保存同一父级下全部菜单的顺序 */
+export async function sortMenuApi(pid: string, ids: string[]) {
+  return requestClient.post('/admin/menu/sort', { ids, pid });
+}

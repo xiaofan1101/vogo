@@ -54,3 +54,38 @@ func (c *cStorageConfig) Delete(ctx context.Context, req *v1.StorageConfigDelete
 func (c *cStorageConfig) Test(ctx context.Context, req *v1.StorageConfigTestReq) (res *v1.StorageConfigTestRes, err error) {
 	return &v1.StorageConfigTestRes{}, systemservice.StorageConfig().Test(ctx, req.Id)
 }
+
+// Usage 按存储配置统计文件
+func (c *cStorageConfig) Usage(ctx context.Context, req *v1.StorageConfigUsageReq) (res *v1.StorageConfigUsageRes, err error) {
+	items, err := systemservice.StorageConfig().Usage(ctx)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]v1.StorageConfigUsageItem, 0, len(items))
+	for _, item := range items {
+		result = append(result, v1.StorageConfigUsageItem(item))
+	}
+	return &v1.StorageConfigUsageRes{Items: result}, nil
+}
+
+// Migrate 开始存储迁移
+func (c *cStorageConfig) Migrate(ctx context.Context, req *v1.StorageConfigMigrateReq) (res *v1.StorageConfigMigrateRes, err error) {
+	id, err := systemservice.StorageConfig().StartMigration(ctx, req.SourceId, req.TargetId)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.StorageConfigMigrateRes{Id: id}, nil
+}
+
+// Migrations 获取存储迁移进度
+func (c *cStorageConfig) Migrations(ctx context.Context, req *v1.StorageMigrationListReq) (res *v1.StorageMigrationListRes, err error) {
+	items, err := systemservice.StorageConfig().Migrations(ctx)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]v1.StorageMigrationItem, 0, len(items))
+	for _, item := range items {
+		result = append(result, v1.StorageMigrationItem(item))
+	}
+	return &v1.StorageMigrationListRes{Items: result}, nil
+}

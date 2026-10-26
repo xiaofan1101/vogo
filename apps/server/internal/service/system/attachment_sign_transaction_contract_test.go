@@ -24,12 +24,15 @@ func TestAttachmentSignURLClosesTenantTransactionBeforeCredentialIO(t *testing.T
 
 	authorizedLoader := sourcecheck.MethodBody(t, source, "loadAuthorizedAttachmentSignTargetTx")
 	for _, expected := range []string{
-		"checkCreatorAccess(ctx, tx",
+		"s.authorizeAttachmentTx(ctx, tx",
 		"loadAttachmentSignTargetTx(ctx, tx",
 	} {
 		if !strings.Contains(authorizedLoader, expected) {
 			t.Fatalf("attachment authorization and locator lookup must share the short transaction, missing %s", expected)
 		}
+	}
+	if !strings.Contains(sourcecheck.MethodBody(t, source, "authorizeAttachmentTx"), "checkCreatorAccess(ctx, tx") {
+		t.Fatal("attachment authorization must check the uploader's data scope in the same transaction")
 	}
 
 	targetLoader := sourcecheck.MethodBody(t, source, "loadAttachmentSignTargetTx")
@@ -39,13 +42,16 @@ func TestAttachmentSignURLClosesTenantTransactionBeforeCredentialIO(t *testing.T
 	batchLoader := sourcecheck.MethodBody(t, source, "loadAttachmentSignTargetsTx")
 	for _, expected := range []string{
 		"dao.SysAttachment.Ctx(ctx).TX(tx)",
-		"dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx)",
+		"attachmentLocatorSnapshotsTx(ctx, tx",
 		"AttachmentLocatorFromSnapshot(",
 		"attachmentConfigInt64Tx(ctx, tx",
 	} {
 		if !strings.Contains(batchLoader, expected) {
 			t.Fatalf("attachment sign target must be loaded entirely in the explicit transaction, missing %s", expected)
 		}
+	}
+	if !strings.Contains(sourcecheck.FunctionBody(t, source, "attachmentLocatorSnapshotsTx"), "dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx)") {
+		t.Fatal("attachment locator snapshots must be read in the explicit transaction")
 	}
 
 	dataScopeSource := sourcecheck.Read(t, "data_scope.go")

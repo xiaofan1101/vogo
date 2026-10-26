@@ -2721,6 +2721,25 @@
         "properties": {},
         "type": "object"
       },
+      "admin.common.AttachmentDownloadReq": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "type": "object"
+      },
+      "admin.common.AttachmentDownloadRes": {
+        "properties": {},
+        "type": "object"
+      },
       "admin.common.AttachmentItem": {
         "properties": {
           "createdAt": {
@@ -2857,6 +2876,27 @@
             "type": "array"
           }
         },
+        "type": "object"
+      },
+      "admin.common.AttachmentRenameReq": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 255,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "admin.common.AttachmentRenameRes": {
+        "properties": {},
         "type": "object"
       },
       "admin.common.AttachmentSignUrlReq": {
@@ -11517,6 +11557,17 @@
           "invokeTarget": {
             "type": "string"
           },
+          "lastRunAt": {
+            "type": "string"
+          },
+          "lastRunError": {
+            "type": "string"
+          },
+          "lastRunStatus": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
           "misfirePolicy": {
             "format": "int32",
             "type": "integer"
@@ -13666,6 +13717,83 @@
       "admin.system.AuditInfo": {
         "$ref": "#/components/schemas/admin.common.AuditInfo"
       },
+      "admin.system.ConfigChangeItem": {
+        "properties": {
+          "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "newValue": {
+            "nullable": true,
+            "type": "string"
+          },
+          "oldValue": {
+            "nullable": true,
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.ConfigChangeListReq": {
+        "properties": {
+          "key": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "page": {
+            "default": 1,
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "pageSize": {
+            "default": 20,
+            "format": "int32",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.ConfigChangeListRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/admin.system.ConfigChangeItem"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "admin.system.ConfigSaveReq": {
         "properties": {
           "reset": {
@@ -14481,6 +14609,65 @@
         },
         "type": "object"
       },
+      "admin.system.DictTransferItem": {
+        "properties": {
+          "cssClass": {
+            "type": "string"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "label": {
+            "type": "string"
+          },
+          "listClass": {
+            "type": "string"
+          },
+          "remark": {
+            "type": "string"
+          },
+          "sort": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.DictTransferType": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/admin.system.DictTransferItem"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "remark": {
+            "type": "string"
+          },
+          "sort": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "admin.system.DictTypeDeleteReq": {
         "properties": {
           "ids": {
@@ -14539,6 +14726,59 @@
       },
       "admin.system.DictTypeEditRes": {
         "properties": {},
+        "type": "object"
+      },
+      "admin.system.DictTypeExportReq": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "type": "object"
+      },
+      "admin.system.DictTypeExportRes": {
+        "properties": {
+          "dictionaries": {
+            "items": {
+              "$ref": "#/components/schemas/admin.system.DictTransferType"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.DictTypeImportReq": {
+        "properties": {
+          "dictionaries": {
+            "items": {
+              "$ref": "#/components/schemas/admin.system.DictTransferType"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "dictionaries"
+        ],
+        "type": "object"
+      },
+      "admin.system.DictTypeImportRes": {
+        "properties": {
+          "items": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "types": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
         "type": "object"
       },
       "admin.system.DictTypeItem": {
@@ -16430,6 +16670,30 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "admin.system.MenuSortReq": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "pid": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "type": "object"
+      },
+      "admin.system.MenuSortRes": {
+        "properties": {},
         "type": "object"
       },
       "admin.system.MenuStatusReq": {
@@ -18436,6 +18700,10 @@
       },
       "admin.system.QueueListReq": {
         "properties": {
+          "keyword": {
+            "maxLength": 100,
+            "type": "string"
+          },
           "page": {
             "default": 1,
             "format": "int32",
@@ -18529,9 +18797,12 @@
       },
       "admin.system.QueueRetryReq": {
         "properties": {
-          "id": {
-            "format": "int64",
-            "type": "integer"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
           },
           "queue": {
             "enum": [
@@ -18543,7 +18814,7 @@
           }
         },
         "required": [
-          "id",
+          "ids",
           "queue"
         ],
         "type": "object"
@@ -19306,6 +19577,31 @@
         },
         "type": "object"
       },
+      "admin.system.StorageConfigMigrateReq": {
+        "properties": {
+          "sourceId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "targetId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sourceId",
+          "targetId"
+        ],
+        "type": "object"
+      },
+      "admin.system.StorageConfigMigrateRes": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "admin.system.StorageConfigTestReq": {
         "properties": {
           "id": {
@@ -19320,6 +19616,90 @@
       },
       "admin.system.StorageConfigTestRes": {
         "properties": {},
+        "type": "object"
+      },
+      "admin.system.StorageConfigUsageItem": {
+        "properties": {
+          "configId": {
+            "type": "string"
+          },
+          "fileCount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalSize": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.StorageConfigUsageReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.StorageConfigUsageRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/admin.system.StorageConfigUsageItem"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.StorageMigrationItem": {
+        "properties": {
+          "createdAt": {
+            "type": "string"
+          },
+          "failedCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "finishedAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lastError": {
+            "type": "string"
+          },
+          "migratedCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "sourceConfigId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "targetConfigId": {
+            "type": "string"
+          },
+          "totalCount": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.StorageMigrationListReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.StorageMigrationListRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/admin.system.StorageMigrationItem"
+            },
+            "type": "array"
+          }
+        },
         "type": "object"
       },
       "admin.system.UserCSVImportReq": {
@@ -19390,6 +19770,30 @@
         "type": "object"
       },
       "admin.system.UserDeleteRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.UserDeptReq": {
+        "properties": {
+          "deptId": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "type": "object"
+      },
+      "admin.system.UserDeptRes": {
         "properties": {},
         "type": "object"
       },
@@ -19534,6 +19938,11 @@
           },
           "isPlatformSuperAdmin": {
             "type": "boolean"
+          },
+          "lastLoginAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
           },
           "lockedUntil": {
             "format": "date-time",
@@ -19783,16 +20192,19 @@
       },
       "admin.system.UserResetPasswordReq": {
         "properties": {
-          "id": {
-            "format": "int64",
-            "type": "integer"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
           },
           "password": {
             "type": "string"
           }
         },
         "required": [
-          "id",
+          "ids",
           "password"
         ],
         "type": "object"
@@ -25319,6 +25731,101 @@
         "x-response-type": "AttachmentDeleteRes"
       }
     },
+    "/api/v1/admin/attachment/download": {
+      "get": {
+        "operationId": "AttachmentDownload",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "ids",
+            "required": true,
+            "schema": {
+              "items": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.common.AttachmentDownloadRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "打包下载附件",
+        "tags": [
+          "文件管理"
+        ],
+        "x-permission": "system:attachment:list",
+        "x-request-type": "AttachmentDownloadReq",
+        "x-response-type": "AttachmentDownloadRes"
+      }
+    },
     "/api/v1/admin/attachment/list": {
       "get": {
         "operationId": "AttachmentList",
@@ -25563,6 +26070,97 @@
         "x-permission": "system:attachment:list",
         "x-request-type": "AttachmentReferencesReq",
         "x-response-type": "AttachmentReferencesRes"
+      }
+    },
+    "/api/v1/admin/attachment/rename": {
+      "post": {
+        "operationId": "AttachmentRename",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.common.AttachmentRenameReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.common.AttachmentRenameRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "重命名附件",
+        "tags": [
+          "文件管理"
+        ],
+        "x-permission": "system:attachment:rename",
+        "x-request-type": "AttachmentRenameReq",
+        "x-response-type": "AttachmentRenameRes"
       }
     },
     "/api/v1/admin/attachment/sign-url": {
@@ -31406,6 +32004,121 @@
         "x-response-type": "SearchRes"
       }
     },
+    "/api/v1/admin/config/changes": {
+      "get": {
+        "operationId": "ConfigChangeList",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "key",
+            "required": false,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "format": "int32",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.ConfigChangeListRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "获取系统配置变更记录",
+        "tags": [
+          "系统配置管理"
+        ],
+        "x-permission": "system:config:list",
+        "x-request-type": "ConfigChangeListReq",
+        "x-response-type": "ConfigChangeListRes"
+      }
+    },
     "/api/v1/admin/config/settings": {
       "get": {
         "operationId": "ConfigSettings",
@@ -34683,6 +35396,188 @@
         "x-permission": "create=system:dict-type:add; update=system:dict-type:edit",
         "x-request-type": "DictTypeEditReq",
         "x-response-type": "DictTypeEditRes"
+      }
+    },
+    "/api/v1/admin/dict-type/export": {
+      "post": {
+        "operationId": "DictTypeExport",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.DictTypeExportReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.DictTypeExportRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "导出字典及字典项",
+        "tags": [
+          "字典类型管理"
+        ],
+        "x-permission": "system:dict-type:export",
+        "x-request-type": "DictTypeExportReq",
+        "x-response-type": "DictTypeExportRes"
+      }
+    },
+    "/api/v1/admin/dict-type/import": {
+      "post": {
+        "operationId": "DictTypeImport",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.DictTypeImportReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.DictTypeImportRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "导入字典及字典项",
+        "tags": [
+          "字典类型管理"
+        ],
+        "x-permission": "system:dict-type:import",
+        "x-request-type": "DictTypeImportReq",
+        "x-response-type": "DictTypeImportRes"
       }
     },
     "/api/v1/admin/dict-type/list": {
@@ -46034,6 +46929,97 @@
         "x-permission": "system:menu:list",
         "x-request-type": "MenuListReq",
         "x-response-type": "MenuListRes"
+      }
+    },
+    "/api/v1/admin/menu/sort": {
+      "post": {
+        "operationId": "MenuSort",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.MenuSortReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.MenuSortRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "调整同级菜单顺序",
+        "tags": [
+          "菜单管理"
+        ],
+        "x-permission": "system:menu:edit",
+        "x-request-type": "MenuSortReq",
+        "x-response-type": "MenuSortRes"
       }
     },
     "/api/v1/admin/menu/status": {
@@ -57657,6 +58643,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -60302,6 +61297,178 @@
         "x-response-type": "StorageConfigListRes"
       }
     },
+    "/api/v1/admin/storage-config/migrate": {
+      "post": {
+        "operationId": "StorageConfigMigrate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.StorageConfigMigrateReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.StorageConfigMigrateRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "开始存储迁移",
+        "tags": [
+          "存储配置"
+        ],
+        "x-permission": "system:storage-config:migrate",
+        "x-request-type": "StorageConfigMigrateReq",
+        "x-response-type": "StorageConfigMigrateRes"
+      }
+    },
+    "/api/v1/admin/storage-config/migrations": {
+      "get": {
+        "operationId": "StorageMigrationList",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.StorageMigrationListRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "获取存储迁移进度",
+        "tags": [
+          "存储配置"
+        ],
+        "x-permission": "system:storage-config:list",
+        "x-request-type": "StorageMigrationListReq",
+        "x-response-type": "StorageMigrationListRes"
+      }
+    },
     "/api/v1/admin/storage-config/test": {
       "post": {
         "operationId": "StorageConfigTest",
@@ -60391,6 +61558,87 @@
         "x-permission": "system:storage-config:test",
         "x-request-type": "StorageConfigTestReq",
         "x-response-type": "StorageConfigTestRes"
+      }
+    },
+    "/api/v1/admin/storage-config/usage": {
+      "get": {
+        "operationId": "StorageConfigUsage",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.StorageConfigUsageRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "按存储配置统计文件",
+        "tags": [
+          "存储配置"
+        ],
+        "x-permission": "system:storage-config:list",
+        "x-request-type": "StorageConfigUsageReq",
+        "x-response-type": "StorageConfigUsageRes"
       }
     },
     "/api/v1/admin/user/change-password": {
@@ -60573,6 +61821,97 @@
         "x-permission": "system:user:delete",
         "x-request-type": "UserDeleteReq",
         "x-response-type": "UserDeleteRes"
+      }
+    },
+    "/api/v1/admin/user/dept": {
+      "post": {
+        "operationId": "UserDept",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.UserDeptReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.UserDeptRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "批量调整用户部门",
+        "tags": [
+          "用户管理"
+        ],
+        "x-permission": "system:user:edit",
+        "x-request-type": "UserDeptReq",
+        "x-response-type": "UserDeptRes"
       }
     },
     "/api/v1/admin/user/edit": {

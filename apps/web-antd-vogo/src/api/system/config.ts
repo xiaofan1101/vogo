@@ -1,3 +1,5 @@
+import type { AuditInfo } from '#/api/core/audit';
+
 import { requestClient } from '#/api/request';
 
 export namespace ConfigApi {
@@ -22,6 +24,14 @@ export namespace ConfigApi {
     source: Source;
   }
 
+  /** 一次配置变更；oldValue 为 null 表示修改前使用默认值或平台值，newValue 为 null 表示恢复默认 */
+  export interface Change extends AuditInfo {
+    id: string;
+    key: string;
+    name: string;
+    oldValue: null | string;
+    newValue: null | string;
+  }
   export interface SaveParams {
     values: Record<string, string>;
     /** 恢复继承或默认值的配置。 */
@@ -37,4 +47,15 @@ export async function getConfigSettingsApi() {
 /** 保存系统配置；任一项无效时整页都不保存 */
 export async function saveConfigSettingsApi(data: ConfigApi.SaveParams) {
   return requestClient.post('/admin/config/settings', data);
+}
+
+/** 获取系统配置变更记录 */
+export async function getConfigChangesApi(params: {
+  key?: string;
+  page: number;
+  pageSize: number;
+}) {
+  return requestClient.get<{ items: ConfigApi.Change[]; total: number }>('/admin/config/changes', {
+    params,
+  });
 }

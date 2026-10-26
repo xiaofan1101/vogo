@@ -134,50 +134,55 @@ func tenantDictTypesWithPlatformTx(
 // Edit 创建或更新字典类型
 func (s *sDictType) Edit(ctx context.Context, req *model.DictTypeEditInput) error {
 	return invalidateDictOptionsAfter(ctx, tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
-		if req.Id > 0 {
-			row, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: bizctx.TenantIDOrDefault(ctx), Id: req.Id}).Fields("id,type,is_builtin").LockUpdate().One()
-			if err != nil {
-				return err
-			}
-			if row.IsEmpty() {
-				return inputerror.Invalid("字典类型不存在")
-			}
-			if row["is_builtin"].Bool() && (row["type"].String() != req.Type || req.Status != consts.StatusEnabled) {
-				return inputerror.Invalid("系统内置字典不能修改编码或停用")
-			}
-			if row["type"].String() != req.Type {
-				if err := relations.ValidateDeletedDataReferences(ctx, tx, "sys_dict_type", req.Id, false); err != nil {
-					return err
-				}
-			}
+		return editDictTypeTx(ctx, tx, req)
+	}))
+}
 
-			_, err = dao.SysDictType.Ctx(ctx).TX(tx).
-				Where(do.SysDictType{TenantId: bizctx.TenantIDOrDefault(ctx)}).
-				Where("id", req.Id).
-				Data(do.SysDictType{
-					Name:      req.Name,
-					Type:      req.Type,
-					Status:    req.Status,
-					Sort:      req.Sort,
-					Remark:    req.Remark,
-					UpdatedBy: bizctx.UserID(ctx),
-				}).
-				Update()
+// editDictTypeTx 在调用方事务里新建或修改字典类型；调用方负责提交后清字典缓存。
+func editDictTypeTx(ctx context.Context, tx gdb.TX, req *model.DictTypeEditInput) error {
+	if req.Id > 0 {
+		row, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: bizctx.TenantIDOrDefault(ctx), Id: req.Id}).Fields("id,type,is_builtin").LockUpdate().One()
+		if err != nil {
 			return err
 		}
+		if row.IsEmpty() {
+			return inputerror.Invalid("字典类型不存在")
+		}
+		if row["is_builtin"].Bool() && (row["type"].String() != req.Type || req.Status != consts.StatusEnabled) {
+			return inputerror.Invalid("系统内置字典不能修改编码或停用")
+		}
+		if row["type"].String() != req.Type {
+			if err := relations.ValidateDeletedDataReferences(ctx, tx, "sys_dict_type", req.Id, false); err != nil {
+				return err
+			}
+		}
 
-		_, err := dao.SysDictType.Ctx(ctx).TX(tx).Data(do.SysDictType{
-			Id:        utility.GenID(),
-			TenantId:  bizctx.TenantIDOrDefault(ctx),
-			Name:      req.Name,
-			Type:      req.Type,
-			Status:    req.Status,
-			Sort:      req.Sort,
-			Remark:    req.Remark,
-			CreatedBy: bizctx.UserID(ctx),
-		}).Insert()
+		_, err = dao.SysDictType.Ctx(ctx).TX(tx).
+			Where(do.SysDictType{TenantId: bizctx.TenantIDOrDefault(ctx)}).
+			Where("id", req.Id).
+			Data(do.SysDictType{
+				Name:      req.Name,
+				Type:      req.Type,
+				Status:    req.Status,
+				Sort:      req.Sort,
+				Remark:    req.Remark,
+				UpdatedBy: bizctx.UserID(ctx),
+			}).
+			Update()
 		return err
-	}))
+	}
+
+	_, err := dao.SysDictType.Ctx(ctx).TX(tx).Data(do.SysDictType{
+		Id:        utility.GenID(),
+		TenantId:  bizctx.TenantIDOrDefault(ctx),
+		Name:      req.Name,
+		Type:      req.Type,
+		Status:    req.Status,
+		Sort:      req.Sort,
+		Remark:    req.Remark,
+		CreatedBy: bizctx.UserID(ctx),
+	}).Insert()
+	return err
 }
 
 // Delete 删除字典类型

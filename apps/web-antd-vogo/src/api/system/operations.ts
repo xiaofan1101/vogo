@@ -88,8 +88,9 @@ export function getQueueListApi(params: Record<string, any>) {
   );
 }
 
-export function retryQueueItemApi(queue: string, id: string) {
-  return requestClient.post('/admin/queue/retry', { id, queue });
+/** 把选中的失败项重新排队；任一项状态已变化时整批不生效 */
+export function retryQueueItemsApi(queue: string, ids: string[]) {
+  return requestClient.post('/admin/queue/retry', { ids, queue });
 }
 
 export function cancelQueueItemApi(queue: string, id: string) {

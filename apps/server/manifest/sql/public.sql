@@ -923,6 +923,27 @@ COMMENT ON COLUMN public.sys_storage_config.in_use IS '已有附件使用该配�
 GRANT SELECT,INSERT,UPDATE,DELETE ON public.sys_storage_config TO vogo_app;
 INSERT INTO public.sys_storage_config (id, name, driver, local_path, is_default, status, remark)
 VALUES (1, '本地存储', 'local', './resource/upload', true, 1, '平台内置的本地存储');
+CREATE TABLE public.sys_storage_migration (
+id bigint PRIMARY KEY,
+source_config_id bigint NOT NULL,
+target_config_id bigint NOT NULL,
+status varchar(16) NOT NULL DEFAULT 'running' CHECK(status IN ('running','done','stopped')),
+total_count integer NOT NULL DEFAULT 0,
+migrated_count integer NOT NULL DEFAULT 0,
+failed_count integer NOT NULL DEFAULT 0,
+cursor_tenant_id varchar(32) NOT NULL DEFAULT '',
+cursor_attachment_id bigint NOT NULL DEFAULT 0,
+last_error text NOT NULL DEFAULT '',
+created_by bigint,
+created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), finished_at timestamptz,
+CHECK(source_config_id <> target_config_id)
+);
+CREATE UNIQUE INDEX uk_sys_storage_migration_running ON public.sys_storage_migration ((true)) WHERE status = 'running';
+COMMENT ON TABLE public.sys_storage_migration IS '附件存储迁移任务；把文件复制到目标配置后改指向目标，源对象保留，同一时间只运行一个';
+COMMENT ON COLUMN public.sys_storage_migration.status IS 'running 进行中；done 已处理完全部文件；stopped 目标存储不可用而停止，last_error 说明原因';
+COMMENT ON COLUMN public.sys_storage_migration.cursor_tenant_id IS '按租户编号顺序处理，记录正在处理的租户';
+COMMENT ON COLUMN public.sys_storage_migration.cursor_attachment_id IS '当前租户已处理到的附件编号，失败的文件跳过并计入 failed_count';
+GRANT SELECT,INSERT,UPDATE,DELETE ON public.sys_storage_migration TO vogo_app;
 -- END STORAGE CONFIG
 
 -- BEGIN MEMBER AUTHENTICATION

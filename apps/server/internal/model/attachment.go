@@ -89,6 +89,27 @@ type StorageConfigItem struct {
 	UpdatedAt     string
 }
 
+// StorageConfigUsage 一个存储配置在全部租户下保存的文件数与大小，含回收站里的文件。
+type StorageConfigUsage struct {
+	ConfigId  int64
+	FileCount int64
+	TotalSize int64
+}
+
+// StorageMigrationItem 一次存储迁移的进度。
+type StorageMigrationItem struct {
+	Id             int64
+	SourceConfigId int64
+	TargetConfigId int64
+	Status         string
+	TotalCount     int
+	MigratedCount  int
+	FailedCount    int
+	LastError      string
+	CreatedAt      string
+	FinishedAt     string
+}
+
 // StorageConfigEditInput 新建或修改存储配置；SecretKey 留空时保留已保存的密钥。
 type StorageConfigEditInput struct {
 	Id            int64

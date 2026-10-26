@@ -102,3 +102,10 @@ func TestRootArrayFieldsUseCanonicalBusinessKeys(t *testing.T) {
 		t.Fatalf("leader name must inherit the leader and user name restrictions: %+v", name)
 	}
 }
+
+// 系统配置页由后端定义驱动，没有可按字段授权的列表与表单，不提供字段权限资源。
+func TestSystemSettingsHaveNoFieldPermissionResource(t *testing.T) {
+	if _, ok := ResourceFor("system:config"); ok {
+		t.Fatal("system:config must not be a field permission resource")
+	}
+}

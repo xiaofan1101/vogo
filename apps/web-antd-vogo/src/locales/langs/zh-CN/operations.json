@@ -305,7 +305,10 @@
     "backlogHours": "{n} 小时",
     "backlogDays": "{n} 天",
     "retryConfirm": "确定重试“{subject}”吗？",
-    "cancelConfirm": "确定取消“{subject}”吗？取消后不会再处理。"
+    "cancelConfirm": "确定取消“{subject}”吗？取消后不会再处理。",
+    "batchRetry": "批量重试",
+    "batchRetryConfirm": "确定重试选中的 {count} 项吗？任一项状态已变化时整批不会重试。",
+    "keywordPlaceholder": "对象编号或名称"
   },
   "sms": {
     "addTemplate": "新增短信模板",

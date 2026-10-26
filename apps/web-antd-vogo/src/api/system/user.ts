@@ -20,6 +20,8 @@ export namespace UserApi {
     roleNames?: string[];
     /** 岗位名称，受岗位字段权限控制 */
     postNames?: string[];
+    /** 最近一次登录成功的时间，从未登录时为空 */
+    lastLoginAt?: string;
     isPlatformSuperAdmin: boolean;
     isLastPlatformSuperAdmin: boolean;
     deptScopeIds?: string[];
@@ -112,9 +114,14 @@ export async function setUserStatusApi(ids: string[], status: number) {
   return requestClient.post('/admin/user/status', { ids, status });
 }
 
-/** 重置用户密码 */
-export async function resetUserPasswordApi(id: string, password: string) {
-  return requestClient.post('/admin/user/reset-password', { id, password });
+/** 为选中的用户设置同一个新密码 */
+export async function resetUserPasswordApi(ids: string[], password: string) {
+  return requestClient.post('/admin/user/reset-password', { ids, password });
+}
+
+/** 批量调整用户部门；0 表示未分配 */
+export async function setUserDeptApi(ids: string[], deptId: string) {
+  return requestClient.post('/admin/user/dept', { deptId, ids });
 }
 
 /** 手动锁定用户 */

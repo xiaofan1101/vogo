@@ -7,7 +7,7 @@ import {
   cancelQueueItemApi,
   getQueueListApi,
   getQueueOverviewApi,
-  retryQueueItemApi,
+  retryQueueItemsApi,
   type SystemOperationsApi,
 } from '#/api/system/operations';
 import { $t } from '#/locales';
@@ -20,7 +20,22 @@ const loading = ref(false);
 const overview = ref<SystemOperationsApi.QueueOverviewItem[]>([]);
 const rows = ref<SystemOperationsApi.QueueItem[]>([]);
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
-const search = reactive({ queue: '', status: undefined as string | undefined });
+const search = reactive({
+  keyword: '',
+  queue: '',
+  status: undefined as string | undefined,
+});
+// 只有可以重试的失败项能勾选，批量重试整批生效或整批不动。
+const selectedIds = ref<string[]>([]);
+const rowSelection = computed(() => ({
+  getCheckboxProps: (record: SystemOperationsApi.QueueItem) => ({
+    disabled: !queueItemActions(record.queue, record.status, record).retry,
+  }),
+  onChange: (keys: (number | string)[]) => {
+    selectedIds.value = keys.map(String);
+  },
+  selectedRowKeys: selectedIds.value,
+}));
 const statusOptions = computed(() => queueStatusOptions(search.queue));
 
 const SECONDS_PER_MINUTE = 60;
@@ -60,6 +75,7 @@ function backlogText(seconds: number) {
 function selectQueue(queue: string) {
   search.queue = queue;
   search.status = undefined;
+  search.keyword = '';
   pagination.current = 1;
   loadData();
 }
@@ -79,12 +95,15 @@ async function loadData() {
       return;
     }
     const listData = await getQueueListApi({
-      ...search,
+      keyword: search.keyword.trim() || undefined,
       page: pagination.current,
       pageSize: pagination.pageSize,
+      queue: search.queue,
+      status: search.status,
     });
     rows.value = listData.items;
     pagination.total = listData.total;
+    selectedIds.value = [];
   } finally {
     loading.value = false;
   }
@@ -95,7 +114,20 @@ function retry(record: SystemOperationsApi.QueueItem) {
     content: $t('operations.queue.retryConfirm', { subject: record.subject }),
     title: $t('operations.common.confirm'),
     onOk: async () => {
-      await retryQueueItemApi(record.queue, record.id);
+      await retryQueueItemsApi(record.queue, [record.id]);
+      await loadData();
+    },
+  });
+}
+
+function retrySelected() {
+  const ids = [...selectedIds.value];
+  if (ids.length === 0) return;
+  Modal.confirm({
+    content: $t('operations.queue.batchRetryConfirm', { count: ids.length }),
+    title: $t('operations.common.confirm'),
+    onOk: async () => {
+      await retryQueueItemsApi(search.queue, ids);
       await loadData();
     },
   });
@@ -170,6 +202,17 @@ onMounted(loadData);
             {{ statusName(item) }}
           </a-select-option>
         </a-select>
+        <a-input
+          v-model:value="search.keyword"
+          allow-clear
+          data-test="queue-keyword"
+          :placeholder="$t('operations.queue.keywordPlaceholder')"
+          style="width: 220px"
+          @press-enter="
+            pagination.current = 1;
+            loadData();
+          "
+        />
         <a-button
           @click="
             pagination.current = 1;
@@ -180,6 +223,13 @@ onMounted(loadData);
 </a-button><a-button :loading="loading" @click="loadData">
           {{ $t('operations.common.refresh') }}
         </a-button>
+        <a-button
+          v-access:code="'system:queue:retry'"
+          :disabled="selectedIds.length === 0"
+          @click="retrySelected"
+        >
+          {{ $t('operations.queue.batchRetry') }}
+        </a-button>
       </a-space>
       <a-table
         :scroll="{ x: 'max-content' }"
@@ -187,6 +237,7 @@ onMounted(loadData);
         :data-source="rows"
         :loading="loading"
         :pagination="{ ...pagination, showSizeChanger: true }"
+        :row-selection="rowSelection"
         row-key="id"
         @change="
           (page: any) => {

@@ -100,6 +100,25 @@ type AttachmentDeleteReq struct {
 // AttachmentDeleteRes 附件删除响应
 type AttachmentDeleteRes struct{}
 
+// AttachmentRenameReq 重命名附件请求；只改下载时使用的文件名，后缀不能改
+type AttachmentRenameReq struct {
+	g.Meta `path:"/rename" method:"post" tags:"文件管理" summary:"重命名附件"`
+	Id     int64  `json:"id" v:"required#附件ID不能为空"`
+	Name   string `json:"name" v:"required|max-length:255#文件名不能为空|文件名最长 255 个字符"`
+}
+
+// AttachmentRenameRes 重命名附件响应
+type AttachmentRenameRes struct{}
+
+// AttachmentDownloadReq 打包下载附件请求，响应为 zip 文件
+type AttachmentDownloadReq struct {
+	g.Meta `path:"/download" method:"get" tags:"文件管理" summary:"打包下载附件" transaction:"service"`
+	Ids    []int64 `json:"ids" v:"required#请选择要下载的文件"`
+}
+
+// AttachmentDownloadRes 打包下载附件响应
+type AttachmentDownloadRes struct{}
+
 // AttachmentUploadReq 附件上传请求
 type AttachmentUploadReq struct {
 	g.Meta `path:"/upload" method:"post" tags:"文件管理" summary:"上传附件" transaction:"service"`

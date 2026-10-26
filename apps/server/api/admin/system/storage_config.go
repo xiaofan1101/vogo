@@ -78,5 +78,58 @@ type StorageConfigTestReq struct {
 	Id     int64 `json:"id" v:"required#请选择存储配置"`
 }
 
+// StorageConfigUsageReq 各存储配置保存的文件数与大小
+type StorageConfigUsageReq struct {
+	g.Meta `path:"/usage" method:"get" tags:"存储配置" summary:"按存储配置统计文件" transaction:"service"`
+}
+
+// StorageConfigUsageItem 一个存储配置在全部租户下保存的文件数与大小，含回收站里的文件
+type StorageConfigUsageItem struct {
+	ConfigId  int64 `json:"configId,string"`
+	FileCount int64 `json:"fileCount"`
+	TotalSize int64 `json:"totalSize"`
+}
+
+// StorageConfigUsageRes 存储配置文件统计响应
+type StorageConfigUsageRes struct {
+	Items []StorageConfigUsageItem `json:"items"`
+}
+
+// StorageConfigMigrateReq 把源配置下的全部文件迁到目标配置
+type StorageConfigMigrateReq struct {
+	g.Meta   `path:"/migrate" method:"post" tags:"存储配置" summary:"开始存储迁移" transaction:"service"`
+	SourceId int64 `json:"sourceId" v:"required#请选择迁出的存储配置"`
+	TargetId int64 `json:"targetId" v:"required#请选择迁移目标"`
+}
+
+// StorageConfigMigrateRes 开始存储迁移响应
+type StorageConfigMigrateRes struct {
+	Id int64 `json:"id,string"`
+}
+
+// StorageMigrationListReq 最近的存储迁移
+type StorageMigrationListReq struct {
+	g.Meta `path:"/migrations" method:"get" tags:"存储配置" summary:"获取存储迁移进度"`
+}
+
+// StorageMigrationItem 一次存储迁移的进度；源对象保留，lastError 是最近一个失败文件的原因
+type StorageMigrationItem struct {
+	Id             int64  `json:"id,string"`
+	SourceConfigId int64  `json:"sourceConfigId,string"`
+	TargetConfigId int64  `json:"targetConfigId,string"`
+	Status         string `json:"status"`
+	TotalCount     int    `json:"totalCount"`
+	MigratedCount  int    `json:"migratedCount"`
+	FailedCount    int    `json:"failedCount"`
+	LastError      string `json:"lastError"`
+	CreatedAt      string `json:"createdAt"`
+	FinishedAt     string `json:"finishedAt"`
+}
+
+// StorageMigrationListRes 存储迁移进度响应
+type StorageMigrationListRes struct {
+	Items []StorageMigrationItem `json:"items"`
+}
+
 // StorageConfigTestRes 测试存储连通性响应
 type StorageConfigTestRes struct{}

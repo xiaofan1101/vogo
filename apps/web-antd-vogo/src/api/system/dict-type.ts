@@ -33,6 +33,28 @@ export namespace DictTypeApi {
     sort?: number;
     remark?: string;
   }
+  /** 导出文件的内容，导入时原样提交 */
+  export interface Transfer {
+    dictionaries: TransferType[];
+  }
+  export interface TransferType {
+    type: string;
+    name: string;
+    status?: number;
+    sort?: number;
+    remark?: string;
+    items: TransferItem[];
+  }
+  export interface TransferItem {
+    label: string;
+    value: string;
+    cssClass?: string;
+    listClass?: string;
+    isDefault?: boolean;
+    status?: number;
+    sort?: number;
+    remark?: string;
+  }
 }
 
 /** 获取字典类型列表 */
@@ -55,4 +77,14 @@ export async function deleteDictTypeApi(ids: string[]) {
 /** 设置字典类型状态 */
 export async function setDictTypeStatusApi(ids: string[], status: number) {
   return requestClient.post('/admin/dict-type/status', { ids, status });
+}
+
+/** 导出字典及字典项 */
+export async function exportDictTypesApi(ids: string[]) {
+  return requestClient.post<DictTypeApi.Transfer>('/admin/dict-type/export', { ids });
+}
+
+/** 导入字典及字典项：按编码新建或更新字典，按值新建或更新字典项 */
+export async function importDictTypesApi(data: DictTypeApi.Transfer) {
+  return requestClient.post<{ items: number; types: number }>('/admin/dict-type/import', data);
 }

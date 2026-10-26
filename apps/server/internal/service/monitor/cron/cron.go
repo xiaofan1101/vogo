@@ -1,7 +1,9 @@
 package cron
 
 import (
+	"cmp"
 	"context"
+	"slices"
 	"sort"
 	"strings"
 
@@ -46,14 +48,11 @@ func (s *sCron) LogList(ctx context.Context, req *model.CronLogListInput) (*mode
 		if req.Status >= 0 {
 			model = model.Where("status", req.Status)
 		}
-		taskName := strings.TrimSpace(req.TaskName)
-		invokeTarget := strings.TrimSpace(req.InvokeTarget)
-		if invokeTarget != "" {
+		// 日志保存执行时的任务名称和调用目标，任务删除后仍可按这两项查到。
+		if invokeTarget := strings.TrimSpace(req.InvokeTarget); invokeTarget != "" {
 			model = model.Where(do.SysCronLog{InvokeTarget: invokeTarget})
-			if taskName != "" {
-				model = model.Where(do.SysCronLog{TaskName: taskName})
-			}
-		} else if taskName != "" {
+		}
+		if taskName := strings.TrimSpace(req.TaskName); taskName != "" {
 			model = model.Where(fieldpolicy.KeywordSQL(ctx, "task_name ILIKE ?"), "%"+taskName+"%")
 		}
 		return model
@@ -165,6 +164,9 @@ func (s *sCron) List(ctx context.Context, req *model.CronListInput) (*model.Cron
 	if result == nil {
 		result = []model.CronItem{}
 	}
+	if err := fillCronLastRuns(ctx, bizctx.TenantIDOrDefault(ctx), result); err != nil {
+		return nil, err
+	}
 	if err := audituser.Fill(ctx, bizctx.TenantIDOrDefault(ctx), result, func(item *model.CronItem) *model.AuditInfo {
 		return &item.AuditInfo
 	}); err != nil {
@@ -172,6 +174,41 @@ func (s *sCron) List(ctx context.Context, req *model.CronListInput) (*model.Cron
 	}
 
 	return &model.CronListOutput{Items: result, Total: total}, nil
+}
+
+// fillCronLastRuns 为本页任务补上最近一次执行；日志编号按时间递增，每个任务取编号最大的一条。
+func fillCronLastRuns(ctx context.Context, tenantId string, items []model.CronItem) error {
+	if len(items) == 0 {
+		return nil
+	}
+	ids := make([]int64, 0, len(items))
+	for _, item := range items {
+		ids = append(ids, item.Id)
+	}
+	latest := dao.SysCronLog.Ctx(ctx).Fields("MAX(id)").Where(do.SysCronLog{TenantId: tenantId}).WhereIn("task_id", ids).Group("task_id")
+	var runs []struct {
+		TaskId     int64  `json:"task_id"`
+		Status     int    `json:"status"`
+		Error      string `json:"error"`
+		CreatedAt  string `json:"created_at"`
+		StartedAt  string `json:"started_at"`
+		FinishedAt string `json:"finished_at"`
+	}
+	if err := dao.SysCronLog.Ctx(ctx).Where(do.SysCronLog{TenantId: tenantId}).WhereIn("id", latest).
+		Fields("task_id, status, error, created_at, started_at, finished_at").Scan(&runs); err != nil {
+		return err
+	}
+	for _, run := range runs {
+		index := slices.IndexFunc(items, func(item model.CronItem) bool { return item.Id == run.TaskId })
+		if index < 0 {
+			continue
+		}
+		status := run.Status
+		items[index].LastRunStatus = &status
+		items[index].LastRunAt = cmp.Or(run.FinishedAt, run.StartedAt, run.CreatedAt)
+		items[index].LastRunError = run.Error
+	}
+	return nil
 }
 
 // Edit writes the definition and invalidates pending/running work atomically.

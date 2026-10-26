@@ -89,6 +89,8 @@
   "DictDataDelete": "Delete Dictionary Data",
   "DictDataStatus": "Enable or Disable Dictionary Data",
   "DictDataList": "View Dictionary Data",
+  "DictTypeImport": "Import Dictionaries",
+  "DictTypeExport": "Export Dictionaries",
   "ConfigList": "View System Settings",
   "ConfigEdit": "Edit System Setting",
   "ConfigCenterAppList": "View Configuration Applications",
@@ -108,6 +110,7 @@
   "AttachmentList": "View Files",
   "AttachmentUpload": "Upload Files",
   "AttachmentDelete": "Delete Files",
+  "AttachmentRename": "Rename Files",
   "CronList": "View System Tasks",
   "CronAdd": "Add System Task",
   "CronEdit": "Edit System Task",
@@ -316,5 +319,6 @@
   "StorageConfigEdit": "Manage Storage",
   "StorageConfigDelete": "Delete Storage",
   "StorageConfigTest": "Test Storage",
+  "StorageConfigMigrate": "Migrate Stored Files",
   "ExportTaskAudit": "View All Exports"
 }

@@ -56,7 +56,7 @@ func TestQueueBacklogCountsFromRetryPostgres(t *testing.T) {
 	})
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
 
-	if err := QueueOps().Retry(ctx, QueueAttachment, id); err != nil {
+	if err := QueueOps().Retry(ctx, QueueAttachment, []int64{id}); err != nil {
 		t.Fatal(err)
 	}
 	stats, err := QueueOps().queueStats(ctx, QueueAttachment)

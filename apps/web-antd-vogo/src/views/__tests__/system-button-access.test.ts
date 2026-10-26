@@ -44,6 +44,7 @@ const expectations: Record<string, Record<string, string>> = {
     handleAdd: 'system:dict-type:add',
     handleDelete: 'system:dict-type:delete',
     handleEdit: 'system:dict-type:edit',
+    handleExport: 'system:dict-type:export',
   },
   'menu/index.vue': {
     TableStatusSwitch: 'system:menu:edit',
@@ -60,10 +61,16 @@ const expectations: Record<string, Record<string, string>> = {
   'role/index.vue': {
     TableStatusSwitch: 'system:role:edit',
     handleAdd: 'system:role:add',
+    handleCopy: 'system:role:add',
     handleDelete: 'system:role:delete',
     handleEdit: 'system:role:edit',
   },
   'config/index.vue': { saveAllGroups: 'system:config:edit' },
+  'attachment/index.vue': {
+    handleBatchDownload: 'system:attachment:list',
+    handleDelete: 'system:attachment:delete',
+    handleRename: 'system:attachment:rename',
+  },
 };
 
 describe('system management button access', () => {

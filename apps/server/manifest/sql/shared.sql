@@ -214,6 +214,7 @@ CREATE TABLE shared.admin_user (
     deleted_at timestamp with time zone,
     must_change_password boolean DEFAULT false NOT NULL,
     locked_until timestamp with time zone,
+    last_login_at timestamp with time zone,
     delete_batch_id bigint,
     CONSTRAINT admin_user_pkey PRIMARY KEY (id),
     CONSTRAINT chk_admin_user_local_credential CHECK (NOT local_login_enabled OR (password IS NOT NULL AND length(password)>0)),
@@ -481,6 +482,17 @@ CREATE TABLE shared.sys_config (
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     CONSTRAINT sys_config_pkey PRIMARY KEY (id)
+);
+-- shared.sys_config_change
+CREATE TABLE shared.sys_config_change (
+    id bigint NOT NULL,
+    tenant_id character varying(32) NOT NULL,
+    config_key character varying(128) NOT NULL,
+    old_value text,
+    new_value text,
+    created_by bigint,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT sys_config_change_pkey PRIMARY KEY (id)
 );
 -- shared.app_config
 CREATE TABLE shared.app_config (
@@ -1779,6 +1791,7 @@ CREATE INDEX idx_sys_export_task_attachment ON shared.sys_export_task USING btre
 CREATE INDEX idx_sys_config_group ON shared.sys_config USING btree (group_name);
 CREATE INDEX idx_sys_config_tenant_id ON shared.sys_config USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_sys_config_key ON shared.sys_config USING btree (tenant_id, key) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_sys_config_change_tenant_time ON shared.sys_config_change USING btree (tenant_id, created_at DESC, id DESC);
 -- shared.app_config indexes
 CREATE UNIQUE INDEX uk_app_config_key ON shared.app_config USING btree (config_key) WHERE (deleted_at IS NULL);
 -- shared.config_app indexes
@@ -1987,6 +2000,9 @@ ALTER TABLE shared.sys_attachment_delete_queue FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.sys_config ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_sys_config ON shared.sys_config USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.sys_config FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.sys_config_change ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_sys_config_change ON shared.sys_config_change USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.sys_config_change FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.config_app ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_config_app ON shared.config_app USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.config_app FORCE ROW LEVEL SECURITY;
@@ -2164,6 +2180,7 @@ COMMENT ON COLUMN shared.admin_user.post_ids IS '岗位ID列表(逗号分隔)';
 COMMENT ON COLUMN shared.admin_user.valid_from IS '账号生效时间';
 COMMENT ON COLUMN shared.admin_user.valid_until IS '账号失效时间';
 COMMENT ON COLUMN shared.admin_user.locked_until IS '登录锁定截止时间；为空或早于当前时间表示未锁定，手动解除时间同时作为失败计数重置点';
+COMMENT ON COLUMN shared.admin_user.last_login_at IS '最近一次登录成功的时间；登录不计为修改账号';
 COMMENT ON COLUMN shared.admin_user.must_change_password IS '是否要求用户下次登录后先修改密码';
 COMMENT ON TABLE shared.auth_session_version IS '后台用户与会员的数据库权威会话版本；安全状态变更时在同一事务内递增';
 COMMENT ON COLUMN shared.auth_session_version.principal_type IS '主体类型：admin 后台用户，member 前台会员';
@@ -2191,6 +2208,9 @@ COMMENT ON TABLE shared.sys_attachment IS '附件表';
 COMMENT ON COLUMN shared.sys_attachment.storage_config_id IS '上传时使用的平台存储配置 sys_storage_config.id';
 COMMENT ON TABLE shared.sys_attachment_delete_queue IS '附件对象上传补偿与延迟删除队列表';
 COMMENT ON TABLE shared.sys_config IS '系统配置表';
+COMMENT ON TABLE shared.sys_config_change IS '系统配置变更记录；只记录值实际变化的配置';
+COMMENT ON COLUMN shared.sys_config_change.old_value IS '修改前的自定义值；NULL 表示修改前使用默认值或平台值';
+COMMENT ON COLUMN shared.sys_config_change.new_value IS '修改后的自定义值；NULL 表示恢复默认';
 COMMENT ON TABLE shared.app_config IS '应用配置表';
 COMMENT ON TABLE shared.config_app IS '租户配置中心应用表';
 COMMENT ON TABLE shared.config_environment IS '配置中心应用环境表';
@@ -2431,6 +2451,8 @@ VALUES
   (2067, 'default', 206, 3, '0/200/206/', 'DictDataDelete', '删除字典数据', '', '', '', 3, 'system:dict-data:delete', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2068, 'default', 206, 3, '0/200/206/', 'DictDataStatus', '启停字典数据', '', '', '', 3, 'system:dict-data:status', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2069, 'default', 206, 3, '0/200/206/', 'DictDataList', '查看字典数据', '', '', '', 3, 'system:dict-data:list', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (20601, 'default', 206, 3, '0/200/206/', 'DictTypeImport', '导入字典', '', '', '', 3, 'system:dict-type:import', '', FALSE, FALSE, 1, 10, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (20602, 'default', 206, 3, '0/200/206/', 'DictTypeExport', '导出字典', '', '', '', 3, 'system:dict-type:export', '', FALSE, FALSE, 1, 11, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2070, 'default', 207, 3, '0/200/207/', 'ConfigList', '查看系统配置', '', '', '', 3, 'system:config:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2072, 'default', 207, 3, '0/200/207/', 'ConfigEdit', '编辑系统配置', '', '', '', 3, 'system:config:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (13100, 'default', 1301, 3, '0/1300/1301/', 'ConfigCenterAppList', '查看配置应用', '', '', '', 3, 'config-center:app:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2450,6 +2472,7 @@ VALUES
   (2080, 'default', 208, 3, '0/200/208/', 'AttachmentList', '查看文件', '', '', '', 3, 'system:attachment:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2081, 'default', 208, 3, '0/200/208/', 'AttachmentUpload', '上传文件', '', '', '', 3, 'system:attachment:upload', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2082, 'default', 208, 3, '0/200/208/', 'AttachmentDelete', '删除文件', '', '', '', 3, 'system:attachment:delete', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2083, 'default', 208, 3, '0/200/208/', 'AttachmentRename', '重命名文件', '', '', '', 3, 'system:attachment:rename', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2090, 'default', 209, 3, '0/200/209/', 'CronList', '查看系统任务', '', '', '', 3, 'system:cron:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2091, 'default', 209, 3, '0/200/209/', 'CronAdd', '新增系统任务', '', '', '', 3, 'system:cron:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2092, 'default', 209, 3, '0/200/209/', 'CronEdit', '编辑系统任务', '', '', '', 3, 'system:cron:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2566,6 +2589,7 @@ VALUES
   (2151, 'default', 215, 3, '0/200/215/', 'StorageConfigEdit', '维护存储配置', '', '', '', 3, 'system:storage-config:edit', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2152, 'default', 215, 3, '0/200/215/', 'StorageConfigDelete', '删除存储配置', '', '', '', 3, 'system:storage-config:delete', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2153, 'default', 215, 3, '0/200/215/', 'StorageConfigTest', '测试存储连通性', '', '', '', 3, 'system:storage-config:test', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2154, 'default', 215, 3, '0/200/215/', 'StorageConfigMigrate', '迁移存储文件', '', '', '', 3, 'system:storage-config:migrate', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3050, 'default', 305, 3, '0/300/305/', 'MonitorOverviewView', '查看监控大盘', '', '', '', 3, 'monitor:overview:view', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3060, 'default', 306, 3, '0/300/306/', 'MonitorRequestView', '查看请求分析', '', '', '', 3, 'monitor:request:view', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3070, 'default', 307, 3, '0/300/307/', 'MonitorAlertRuleList', '查看系统告警规则', '', '', '', 3, 'monitor:alert-rule:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2709,9 +2733,12 @@ VALUES
   (11019, 'default', 1, 2066, NOW()),
   (11020, 'default', 1, 2067, NOW()),
   (11021, 'default', 1, 2068, NOW()),
+  (11045, 'default', 1, 20601, NOW()),
+  (11046, 'default', 1, 20602, NOW()),
   (11023, 'default', 1, 2072, NOW()),
   (11025, 'default', 1, 2081, NOW()),
   (11026, 'default', 1, 2082, NOW()),
+  (11047, 'default', 1, 2083, NOW()),
   (11027, 'default', 1, 2091, NOW()),
   (11028, 'default', 1, 2092, NOW()),
   (11029, 'default', 1, 2093, NOW()),
@@ -2896,7 +2923,8 @@ VALUES
   (808, 'default', '系统日志保留清理', 'system', 'cleanExpiredLogs', '0 30 2 * * *', 0, FALSE, 1, 5, '按租户配置分批清理后台、会员、短信日志与平台审计记录', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (809, 'default', '短信发送结果恢复', 'system', 'sms_send_recovery', '0 */5 * * * *', 0, FALSE, 1, 6, '将长时间未确认的发送中记录标记为未知，禁止自动重发', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (810, 'default', '租户归档到期清理', 'tenant', 'tenant_archive_purge', '0 0 3 * * *', 0, FALSE, 1, 7, '仅清理已成功归档且超过保留期的租户数据', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (811, 'default', '数据完整性巡检', 'system', 'orphan_integrity_scan', '0 0 4 * * *', 0, FALSE, 1, 8, '只读检查孤儿关系并记录失败日志，不自动删除数据', NULL, NULL, NULL, NOW(), NOW(), NULL);
+  (811, 'default', '数据完整性巡检', 'system', 'orphan_integrity_scan', '0 0 4 * * *', 0, FALSE, 1, 8, '只读检查孤儿关系并记录失败日志，不自动删除数据', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (812, 'default', '附件存储迁移', 'system', 'storage_migration_process', '*/10 * * * * *', 0, FALSE, 1, 9, '继续正在进行的存储迁移，每次复制一批文件', NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.tenant_member_level
 INSERT INTO shared.tenant_member_level (id, tenant_id, name, code, points_min, discount, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES

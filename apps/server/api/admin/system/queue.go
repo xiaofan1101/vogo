@@ -26,6 +26,8 @@ type QueueListReq struct {
 	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
 	Queue    string `json:"queue" v:"required|in:attachment_delete,export_task,monitor_alert_delivery"`
 	Status   string `json:"status"`
+	// Keyword 匹配对象编号或名称；错误信息不参与搜索
+	Keyword string `json:"keyword" v:"max-length:100"`
 }
 
 type QueueItem struct {
@@ -46,10 +48,11 @@ type QueueListRes struct {
 	Total int         `json:"total"`
 }
 
+// QueueRetryReq 把选中的失败项重新排队；任一项状态已变化时整批不生效
 type QueueRetryReq struct {
 	g.Meta `path:"/retry" method:"post" tags:"业务队列" summary:"重试业务队列项"`
-	Queue  string `json:"queue" v:"required|in:attachment_delete,export_task,monitor_alert_delivery"`
-	Id     int64  `json:"id" v:"required"`
+	Queue  string  `json:"queue" v:"required|in:attachment_delete,export_task,monitor_alert_delivery"`
+	Ids    []int64 `json:"ids" v:"required#请选择要重试的队列项"`
 }
 
 type QueueRetryRes struct{}

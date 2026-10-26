@@ -19,6 +19,8 @@ type QueueListInput struct {
 	PageSize int
 	Queue    string
 	Status   string
+	// Keyword 匹配队列项的对象编号或名称，不区分大小写；错误信息展示前会脱敏，不参与搜索。
+	Keyword string
 }
 
 type QueueItem struct {

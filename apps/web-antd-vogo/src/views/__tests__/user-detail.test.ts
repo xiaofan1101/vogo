@@ -24,6 +24,7 @@ describe('user detail', () => {
             deptName: '技术部',
             email: 'li@example.com',
             id: '7',
+            lastLoginAt: '2026-10-26 09:30:00',
             phone: '13800000000',
             postNames: ['开发'],
             realName: '李四',
@@ -45,6 +46,7 @@ describe('user detail', () => {
       '审计员',
       '开发',
       'li@example.com',
+      '2026-10-26 09:30:00',
     ]) {
       expect(text).toContain(value);
     }

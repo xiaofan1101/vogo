@@ -11,7 +11,6 @@ const resourceGroups = [
       'system:post',
       'system:role',
       'system:user',
-      'system:config',
       'system:dict-data',
       'system:dict-type',
     ],

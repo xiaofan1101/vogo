@@ -67,3 +67,48 @@ type DictTypeStatusReq struct {
 
 // DictTypeStatusRes 字典类型状态修改响应
 type DictTypeStatusRes struct{}
+
+// DictTypeExportReq 导出字典请求
+type DictTypeExportReq struct {
+	g.Meta `path:"/export" method:"post" tags:"字典类型管理" summary:"导出字典及字典项"`
+	Ids    []int64 `json:"ids" v:"required#请选择要导出的字典"`
+}
+
+// DictTypeExportRes 导出字典响应，内容可直接作为导入文件
+type DictTypeExportRes struct {
+	Dictionaries []DictTransferType `json:"dictionaries"`
+}
+
+// DictTransferType 导入导出文件里的字典，按编码识别
+type DictTransferType struct {
+	Type   string             `json:"type"`
+	Name   string             `json:"name"`
+	Status int                `json:"status"`
+	Sort   int                `json:"sort"`
+	Remark string             `json:"remark"`
+	Items  []DictTransferItem `json:"items"`
+}
+
+// DictTransferItem 导入导出文件里的字典项，按值识别
+type DictTransferItem struct {
+	Label     string `json:"label"`
+	Value     string `json:"value"`
+	CssClass  string `json:"cssClass"`
+	ListClass string `json:"listClass"`
+	IsDefault bool   `json:"isDefault"`
+	Status    int    `json:"status"`
+	Sort      int    `json:"sort"`
+	Remark    string `json:"remark"`
+}
+
+// DictTypeImportReq 导入字典请求
+type DictTypeImportReq struct {
+	g.Meta       `path:"/import" method:"post" tags:"字典类型管理" summary:"导入字典及字典项" transaction:"service"`
+	Dictionaries []DictTransferType `json:"dictionaries" v:"required#导入文件里没有字典"`
+}
+
+// DictTypeImportRes 导入字典响应
+type DictTypeImportRes struct {
+	Types int `json:"types"`
+	Items int `json:"items"`
+}

@@ -51,3 +51,9 @@ func (c *cMenu) SetStatus(ctx context.Context, req *v1.MenuStatusReq) (res *v1.M
 	err = systemservice.Menu().SetStatus(ctx, req.Ids, req.Status)
 	return &v1.MenuStatusRes{}, err
 }
+
+// Sort 调整同级菜单顺序
+func (c *cMenu) Sort(ctx context.Context, req *v1.MenuSortReq) (res *v1.MenuSortRes, err error) {
+	err = systemservice.Menu().Sort(ctx, req.Pid, req.Ids)
+	return &v1.MenuSortRes{}, err
+}

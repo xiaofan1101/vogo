@@ -25,6 +25,7 @@ import { localizeBuiltInMenuTitle } from '#/utils/navigation';
 
 import { fieldChangeTitle } from './field-resource-titles';
 import {
+  copyDraftFromWorkspace,
   draftFromWorkspace,
   type PermissionChange,
   permissionChanges,
@@ -36,7 +37,8 @@ import {
 import './permission-workspace.css';
 
 defineOptions({ name: 'RoleEdit' });
-const props = defineProps<{ record?: RoleApi.Item }>();
+// copyFrom 只在新建时使用：以该角色的权限配置作为新角色的初稿。
+const props = defineProps<{ copyFrom?: RoleApi.Item; record?: RoleApi.Item }>();
 const emit = defineEmits<{ success: [] }>();
 const open = defineModel<boolean>('open', { default: false });
 function permissionPanel<T extends Component>(loader: AsyncComponentLoader<T>) {
@@ -140,11 +142,17 @@ async function load() {
   loading.value = true;
   loadFailed.value = false;
   try {
-    const data = await getRoleWorkspaceApi(props.record?.id);
+    const copyFromId = props.record?.id ? undefined : props.copyFrom?.id;
+    const [data, source] = await Promise.all([
+      getRoleWorkspaceApi(props.record?.id),
+      copyFromId ? getRoleWorkspaceApi(copyFromId) : undefined,
+    ]);
     if (current !== sequence) return;
     workspace.value = data;
     baseline.value = draftFromWorkspace(data);
-    draft.value = clone(baseline.value);
+    draft.value = source
+      ? copyDraftFromWorkspace(source, $t('system.texts.copyNameSuffix'))
+      : clone(baseline.value);
     history.value = [];
     conflict.value = false;
   } catch {
@@ -154,7 +162,7 @@ async function load() {
   }
 }
 watch(
-  () => [open.value, props.record?.id],
+  () => [open.value, props.record?.id, props.copyFrom?.id],
   () => {
     if (open.value) {
       tab.value = 'basic';

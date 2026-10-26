@@ -63,6 +63,7 @@ var tenantScopedTables = []string{
 	"sys_dict_type",
 	"sys_dict_data",
 	"sys_config",
+	"sys_config_change",
 	"sys_log",
 	"sys_login_log",
 	"sys_attachment",

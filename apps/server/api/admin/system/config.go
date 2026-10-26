@@ -40,3 +40,27 @@ type ConfigSaveReq struct {
 
 // ConfigSaveRes 保存系统配置响应
 type ConfigSaveRes struct{}
+
+// ConfigChangeListReq 系统配置变更记录；key 为空时查看全部配置
+type ConfigChangeListReq struct {
+	g.Meta   `path:"/changes" method:"get" tags:"系统配置管理" summary:"获取系统配置变更记录"`
+	Key      string `json:"key" v:"max-length:128"`
+	Page     int    `json:"page" d:"1" v:"min:1"`
+	PageSize int    `json:"pageSize" d:"20" v:"min:1|max:100"`
+}
+
+// ConfigChangeItem 一次配置变更；oldValue 为 null 表示修改前使用默认值或平台值，newValue 为 null 表示恢复默认
+type ConfigChangeItem struct {
+	AuditInfo
+	Id       int64   `json:"id,string"`
+	Key      string  `json:"key"`
+	Name     string  `json:"name"`
+	OldValue *string `json:"oldValue"`
+	NewValue *string `json:"newValue"`
+}
+
+// ConfigChangeListRes 系统配置变更记录响应
+type ConfigChangeListRes struct {
+	Items []ConfigChangeItem `json:"items"`
+	Total int                `json:"total"`
+}

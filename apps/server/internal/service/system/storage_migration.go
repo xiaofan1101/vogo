@@ -1,0 +1,402 @@
+package system
+
+import (
+	"context"
+	"errors"
+	"io"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
+	"github.com/lib/pq"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
+	"vogo/internal/inputerror"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	"vogo/internal/model/entity"
+	"vogo/internal/security/safelog"
+	"vogo/internal/tenancy"
+	"vogo/utility"
+)
+
+const (
+	storageMigrationRunning = "running"
+	storageMigrationDone    = "done"
+	storageMigrationStopped = "stopped"
+	// storageMigrationBatchSize 是每次定时处理最多复制的文件数，控制单次执行时长。
+	storageMigrationBatchSize   = 20
+	storageMigrationListLimit   = 20
+	storageMigrationRunningUniq = "uk_sys_storage_migration_running"
+)
+
+type migratableAttachment struct {
+	Id       int64  `json:"id"`
+	Name     string `json:"name"`
+	Size     int64  `json:"size"`
+	MimeType string `json:"mime_type"`
+	Driver   string `json:"driver"`
+	Path     string `json:"path"`
+}
+
+// Usage 统计每个存储配置在全部租户下保存的文件数和大小，回收站里的文件同样占用存储。
+func (s *sStorageConfig) Usage(ctx context.Context) ([]model.StorageConfigUsage, error) {
+	if err := ensurePlatformStorageAccess(ctx); err != nil {
+		return nil, err
+	}
+	scopes, err := tenancy.Service().ListTenantScopes(ctx, false)
+	if err != nil {
+		return nil, err
+	}
+	totals := map[int64]*model.StorageConfigUsage{}
+	for _, scope := range scopes {
+		if err := addTenantStorageUsage(ctx, scope.Id, totals); err != nil {
+			return nil, err
+		}
+	}
+	result := make([]model.StorageConfigUsage, 0, len(totals))
+	for _, item := range totals {
+		result = append(result, *item)
+	}
+	slices.SortFunc(result, func(a, b model.StorageConfigUsage) int { return int(a.ConfigId - b.ConfigId) })
+	return result, nil
+}
+
+func addTenantStorageUsage(ctx context.Context, tenantId string, totals map[int64]*model.StorageConfigUsage) error {
+	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		var rows []struct {
+			StorageConfigId int64 `json:"storage_config_id"`
+			FileCount       int64 `json:"file_count"`
+			TotalSize       int64 `json:"total_size"`
+		}
+		if err := dao.SysAttachment.Ctx(ctx).TX(tx).Unscoped().Where(do.SysAttachment{TenantId: tenantId}).
+			Fields("storage_config_id, COUNT(*) AS file_count, COALESCE(SUM(size), 0) AS total_size").
+			Group("storage_config_id").Scan(&rows); err != nil {
+			return err
+		}
+		for _, row := range rows {
+			item := totals[row.StorageConfigId]
+			if item == nil {
+				item = &model.StorageConfigUsage{ConfigId: row.StorageConfigId}
+				totals[row.StorageConfigId] = item
+			}
+			item.FileCount += row.FileCount
+			item.TotalSize += row.TotalSize
+		}
+		return nil
+	})
+}
+
+// StartMigration 把源配置下的全部文件迁到目标配置，由定时任务分批复制。
+// 源配置不能是默认配置（新上传仍会写入），目标配置必须启用并通过连通性测试。
+func (s *sStorageConfig) StartMigration(ctx context.Context, sourceId, targetId int64) (int64, error) {
+	if err := ensurePlatformStorageAccess(ctx); err != nil {
+		return 0, err
+	}
+	if sourceId == targetId {
+		return 0, inputerror.Invalid("请选择另一个存储配置作为迁移目标")
+	}
+	source, err := loadStorageConfig(ctx, sourceId)
+	if err != nil {
+		return 0, err
+	}
+	if source.IsDefault {
+		return 0, inputerror.Invalid("新上传仍写入默认配置，请先把其他配置设为默认再迁移")
+	}
+	target, err := loadStorageConfig(ctx, targetId)
+	if err != nil {
+		return 0, err
+	}
+	if target.Status != consts.StatusEnabled {
+		return 0, inputerror.Invalid("迁移目标必须是启用的存储配置")
+	}
+	if sameObjectStore(source, target) {
+		return 0, inputerror.Invalid("迁移目标与源配置是同一个存储位置，请选择其他存储")
+	}
+	if err := probeStorage(ctx, target); err != nil {
+		return 0, storageConnectivityError(ctx, err)
+	}
+	total, err := countMigratableAttachments(ctx, sourceId)
+	if err != nil {
+		return 0, err
+	}
+	if total == 0 {
+		return 0, inputerror.Invalid("该存储配置下没有需要迁移的文件")
+	}
+	id := utility.GenID()
+	// 目标随迁移开始标为已使用，之后不能删除或修改存储位置。
+	err = tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+		if _, err := dbmodel.PublicTX(ctx, tx, dao.SysStorageMigration).Data(do.SysStorageMigration{
+			Id: id, SourceConfigId: sourceId, TargetConfigId: targetId, Status: storageMigrationRunning,
+			TotalCount: total, CreatedBy: bizctx.UserID(ctx),
+		}).Insert(); err != nil {
+			return err
+		}
+		return markStorageConfigInUseTx(ctx, tx, target)
+	})
+	var pqErr *pq.Error
+	if errors.As(err, &pqErr) && string(pqErr.Code) == "23505" && pqErr.Constraint == storageMigrationRunningUniq {
+		return 0, inputerror.Invalid("已有存储迁移正在进行，请等待完成")
+	}
+	return id, err
+}
+
+func countMigratableAttachments(ctx context.Context, sourceId int64) (int, error) {
+	scopes, err := tenancy.Service().ListTenantScopes(ctx, false)
+	if err != nil {
+		return 0, err
+	}
+	total := 0
+	for _, scope := range scopes {
+		err := tenancy.Service().WithTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
+			count, err := migratableAttachmentsQuery(ctx, tx, scope.Id, sourceId, 0).Count()
+			total += count
+			return err
+		})
+		if err != nil {
+			return 0, err
+		}
+	}
+	return total, nil
+}
+
+// migratableAttachmentsQuery 选出源配置下可以迁移的附件。删除队列里还有未完成记录
+// （待删除、处理中、失败待重试、已取消）或已请求永久删除的附件由删除流程处理，迁移不改动。
+func migratableAttachmentsQuery(ctx context.Context, tx gdb.TX, tenantId string, sourceId, afterId int64) *gdb.Model {
+	return dao.SysAttachment.Ctx(ctx).TX(tx).Unscoped().
+		Where(do.SysAttachment{TenantId: tenantId, StorageConfigId: sourceId}).
+		WhereGT("id", afterId).WhereNotIn("id", deleteQueueHeldAttachments(ctx, tx, tenantId))
+}
+
+func deleteQueueHeldAttachments(ctx context.Context, tx gdb.TX, tenantId string) *gdb.Model {
+	return dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Fields("attachment_id").
+		Where(do.SysAttachmentDeleteQueue{TenantId: tenantId}).
+		Where("(status <> ? OR purge_requested)", AttachmentQueueStatusDone)
+}
+
+// sameObjectStore 判断两个配置是否把文件存在同一个位置；迁移到同一位置会覆盖或误删源对象。
+func localStorageRoot(path string) string {
+	if canonical, err := canonicalAttachmentPath(path); err == nil {
+		return canonical
+	}
+	return filepath.Clean(path)
+}
+
+func sameObjectStore(a, b storageConfig) bool {
+	if a.Driver == "local" || b.Driver == "local" {
+		return a.Driver == b.Driver && localStorageRoot(a.LocalPath) == localStorageRoot(b.LocalPath)
+	}
+	return strings.EqualFold(strings.TrimRight(a.Endpoint, "/"), strings.TrimRight(b.Endpoint, "/")) && a.Bucket == b.Bucket
+}
+
+// Migrations 返回最近的存储迁移及其进度。
+func (s *sStorageConfig) Migrations(ctx context.Context) ([]model.StorageMigrationItem, error) {
+	if err := ensurePlatformStorageAccess(ctx); err != nil {
+		return nil, err
+	}
+	var rows []entity.SysStorageMigration
+	if err := dbmodel.Public(ctx, dao.SysStorageMigration).OrderDesc("created_at").OrderDesc("id").
+		Limit(storageMigrationListLimit).Scan(&rows); err != nil {
+		return nil, err
+	}
+	items := make([]model.StorageMigrationItem, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, model.StorageMigrationItem{
+			Id: row.Id, SourceConfigId: row.SourceConfigId, TargetConfigId: row.TargetConfigId, Status: row.Status,
+			TotalCount: row.TotalCount, MigratedCount: row.MigratedCount, FailedCount: row.FailedCount,
+			LastError: row.LastError, CreatedAt: formatOptionalTime(row.CreatedAt), FinishedAt: formatOptionalTime(row.FinishedAt),
+		})
+	}
+	return items, nil
+}
+
+func formatOptionalTime(value *gtime.Time) string {
+	if value == nil {
+		return ""
+	}
+	return value.String()
+}
+
+// ProcessStorageMigrationsCron 按租户编号和附件编号顺序继续正在运行的迁移，每次最多复制一批文件。
+func ProcessStorageMigrationsCron(ctx context.Context) error {
+	var migration entity.SysStorageMigration
+	if err := dbmodel.Public(ctx, dao.SysStorageMigration).Where(do.SysStorageMigration{Status: storageMigrationRunning}).
+		Scan(&migration); err != nil && !dbmodel.IsNoRows(err) {
+		return err
+	}
+	if migration.Id == 0 {
+		return nil
+	}
+	return processStorageMigration(ctx, migration)
+}
+
+func processStorageMigration(ctx context.Context, migration entity.SysStorageMigration) error {
+	target, err := loadStorageConfig(ctx, migration.TargetConfigId)
+	if err != nil {
+		if _, ok := inputerror.ClientMessage(err); ok {
+			return stopStorageMigration(ctx, migration.Id, "迁移目标存储配置已不存在，迁移已停止")
+		}
+		return err
+	}
+	if target.Status != consts.StatusEnabled {
+		return stopStorageMigration(ctx, migration.Id, "迁移目标存储已停用，迁移已停止；启用后可重新发起迁移")
+	}
+	driver, err := attachmentDriverFor(target)
+	if err != nil {
+		return err
+	}
+	scopes, err := tenancy.Service().ListTenantScopes(ctx, false)
+	if err != nil {
+		return err
+	}
+	// 游标按字节序比较租户编号，遍历顺序必须一致，不能依赖数据库排序规则。
+	slices.SortFunc(scopes, func(a, b tenancy.ScopeInfo) int { return strings.Compare(a.Id, b.Id) })
+	budget := storageMigrationBatchSize
+	for _, scope := range scopes {
+		if scope.Id < migration.CursorTenantId {
+			continue
+		}
+		afterId := int64(0)
+		if scope.Id == migration.CursorTenantId {
+			afterId = migration.CursorAttachmentId
+		}
+		var rows []migratableAttachment
+		if err := tenancy.Service().WithTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
+			return migratableAttachmentsQuery(ctx, tx, scope.Id, migration.SourceConfigId, afterId).
+				Fields("id, name, size, mime_type, driver, path").OrderAsc("id").Limit(budget).Scan(&rows)
+		}); err != nil {
+			return err
+		}
+		for _, row := range rows {
+			copyErr := relocateAttachment(ctx, scope.Id, migration.SourceConfigId, target, driver, row)
+			if err := recordStorageMigrationProgress(ctx, migration.Id, scope.Id, row.Id, copyErr); err != nil {
+				return err
+			}
+		}
+		budget -= len(rows)
+		if budget == 0 {
+			return nil
+		}
+	}
+	_, err = dbmodel.Public(ctx, dao.SysStorageMigration).
+		Where(do.SysStorageMigration{Id: migration.Id, Status: storageMigrationRunning}).
+		Data(do.SysStorageMigration{Status: storageMigrationDone, FinishedAt: gtime.Now()}).Update()
+	return err
+}
+
+func stopStorageMigration(ctx context.Context, id int64, reason string) error {
+	_, err := dbmodel.Public(ctx, dao.SysStorageMigration).
+		Where(do.SysStorageMigration{Id: id, Status: storageMigrationRunning}).
+		Data(do.SysStorageMigration{Status: storageMigrationStopped, LastError: reason, FinishedAt: gtime.Now()}).Update()
+	return err
+}
+
+func recordStorageMigrationProgress(ctx context.Context, id int64, tenantId string, attachmentId int64, copyErr error) error {
+	data := do.SysStorageMigration{CursorTenantId: tenantId, CursorAttachmentId: attachmentId}
+	if copyErr == nil {
+		data.MigratedCount = gdb.Raw("migrated_count+1")
+	} else {
+		message, ok := inputerror.ClientMessage(copyErr)
+		if !ok {
+			g.Log().Warningf(ctx, "存储迁移复制文件失败 tenant=%s attachment=%d error=%s", tenantId, attachmentId, safelog.DiagnosticError(copyErr))
+			message = "复制文件失败，详情见服务端日志"
+		}
+		data.FailedCount = gdb.Raw("failed_count+1")
+		data.LastError = "附件 " + strconv.FormatInt(attachmentId, 10) + "：" + message
+	}
+	_, err := dbmodel.Public(ctx, dao.SysStorageMigration).Where(do.SysStorageMigration{Id: id}).Data(data).Update()
+	return err
+}
+
+// relocateAttachment 把一个附件复制到目标存储，成功后附件改指向新对象并登记新的定位快照；源对象保留。
+func relocateAttachment(ctx context.Context, tenantId string, sourceId int64, target storageConfig, driver attachmentStorageDriver, row migratableAttachment) error {
+	var current attachmentSignTarget
+	if err := withAttachmentTenantTransaction(ctx, tenantId, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
+		snapshots, err := attachmentLocatorSnapshotsTx(ctx, tx, tenantId, []int64{row.Id})
+		if err != nil {
+			return err
+		}
+		locator, err := AttachmentLocatorFromSnapshot(snapshots[row.Id], row.Driver, row.Path)
+		if err != nil {
+			return err
+		}
+		current = attachmentSignTarget{ID: row.Id, Name: row.Name, Size: row.Size, MimeType: row.MimeType, Driver: row.Driver, Locator: locator}
+		return nil
+	}); err != nil {
+		return err
+	}
+	source := attachmentUploadSource{
+		name: row.Name, size: row.Size, mimeType: row.MimeType, generatedByServer: true, relocating: true,
+		open: func() (io.ReadCloser, error) {
+			stream, err := Attachment().openAttachmentTarget(ctx, tenantId, current)
+			if err != nil {
+				return nil, err
+			}
+			return stream.Reader, nil
+		},
+	}
+	object, locator, err := driver.Plan(ctx, tenantId, row.Id, source)
+	if err != nil {
+		return err
+	}
+	snapshot, err := encodeAttachmentObjectLocator(locator)
+	if err != nil {
+		return err
+	}
+	// 保存失败时驱动不会留下完整对象；附件仍指向源对象。
+	if err := driver.Save(ctx, object, locator, source); err != nil {
+		return err
+	}
+	err = withAttachmentTenantTransaction(ctx, tenantId, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
+		return repointAttachmentTx(ctx, tx, tenantId, sourceId, target, row.Id, object, locator, snapshot)
+	})
+	if err != nil {
+		removeRelocatedObject(ctx, tenantId, locator)
+	}
+	return err
+}
+
+func repointAttachmentTx(ctx context.Context, tx gdb.TX, tenantId string, sourceId int64, target storageConfig, id int64, object *storedAttachmentObject, locator AttachmentObjectLocator, snapshot string) error {
+	// 复制期间可能有人请求永久删除；锁住该附件的删除队列后再核对一次。
+	queue, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{TenantId: tenantId, AttachmentId: id}).
+		Fields("status, purge_requested").LockUpdate().All()
+	if err != nil {
+		return err
+	}
+	for _, row := range queue {
+		if row["status"].String() != AttachmentQueueStatusDone || row["purge_requested"].Bool() {
+			return inputerror.Invalid("文件在迁移期间进入删除流程，已跳过")
+		}
+	}
+	result, err := dao.SysAttachment.Ctx(ctx).TX(tx).Unscoped().
+		Where(do.SysAttachment{TenantId: tenantId, Id: id, StorageConfigId: sourceId}).
+		Data(do.SysAttachment{Driver: object.Driver, Path: object.Path, Url: object.Url, StorageConfigId: target.Id}).Update()
+	if err != nil {
+		return err
+	}
+	if affected, _ := result.RowsAffected(); affected != 1 {
+		return inputerror.Invalid("附件在迁移期间被修改，已跳过")
+	}
+	if _, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Data(do.SysAttachmentDeleteQueue{
+		Id: utility.GenID(), TenantId: tenantId, AttachmentId: id, Driver: locator.Driver, Path: locator.Path,
+		Url: snapshot, Status: AttachmentQueueStatusDone, ProcessedAt: gtime.Now(),
+	}).Insert(); err != nil {
+		return err
+	}
+	return markStorageConfigInUseTx(ctx, tx, target)
+}
+
+// removeRelocatedObject 改指向失败时尽力删除已复制到目标存储的对象，附件仍指向源对象。
+func removeRelocatedObject(ctx context.Context, tenantId string, locator AttachmentObjectLocator) {
+	// 定时任务超时取消时仍要清理，不能沿用已取消的上下文。
+	if err := deleteAttachmentObjectByLocatorOutsideTransaction(context.WithoutCancel(ctx), tenantId, locator); err != nil {
+		g.Log().Warningf(ctx, "存储迁移清理未完成的目标对象失败 tenant=%s error=%s", tenantId, safelog.DiagnosticError(err))
+	}
+}

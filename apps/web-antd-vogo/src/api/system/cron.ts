@@ -16,6 +16,10 @@ export namespace CronApi {
     remark: string;
     /** 下一次计划执行时间，停用或没有计划时为空 */
     nextTriggerAt: string;
+    /** 最近一次执行的状态，从未执行时为 null；取值与执行日志一致 */
+    lastRunStatus: null | number;
+    lastRunAt: string;
+    lastRunError: string;
   }
   export interface ListParams {
     invokeTarget?: string;

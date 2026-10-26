@@ -26,6 +26,7 @@ import {
   resetListFilters,
 } from '#/utils/list-filters';
 
+import { cronExecutionStatus } from './cron-status';
 import CronEdit from './edit.vue';
 import CronLogDrawer from './log-drawer.vue';
 
@@ -72,6 +73,7 @@ const columns = computed(() => [
   },
   { dataIndex: 'cronExpression', title: $t('system.texts.cronExpression'), width: 140 },
   { dataIndex: 'nextTriggerAt', title: $t('system.texts.nextRunAt'), width: 180 },
+  { key: 'lastRun', title: $t('system.texts.lastRun'), width: 220 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
   { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
   ...createAuditColumns(),
@@ -141,6 +143,11 @@ function handleEdit(record: CronApi.Item) {
 
 function handleLogs(record: CronApi.Item) {
   logTask.value = record;
+  logOpen.value = true;
+}
+
+function handleAllLogs() {
+  logTask.value = undefined;
   logOpen.value = true;
 }
 
@@ -257,6 +264,9 @@ useFieldAccess('system:cron');
         @disable="handleBatchStatus(false)"
         @enable="handleBatchStatus(true)"
       />
+      <a-button v-access:code="'system:cron:log-list'" @click="handleAllLogs">
+        {{ $t('system.texts.allCronLogs') }}
+      </a-button>
       <a-button v-access:code="'system:cron:add'" type="primary" @click="handleAdd">
         {{ $t('system.texts.addScheduledTask') }}
       </a-button>
@@ -286,6 +296,17 @@ useFieldAccess('system:cron');
               :checked="record.status === 1"
               :request="(checked: boolean) => handleStatusChange(record, checked)"
             />
+          </template>
+          <template v-if="column.key === 'lastRun'">
+            <span v-if="record.lastRunStatus === null || record.lastRunStatus === undefined">
+              {{ $t('system.texts.neverRun') }}
+            </span>
+            <a-tooltip v-else :title="record.lastRunError || undefined">
+              <a-tag :color="cronExecutionStatus(record.lastRunStatus).color">
+                {{ $t(cronExecutionStatus(record.lastRunStatus).labelKey) }}
+              </a-tag>
+              <span class="text-muted-foreground text-xs">{{ record.lastRunAt }}</span>
+            </a-tooltip>
           </template>
           <template v-if="column.key === 'action'">
             <a-button

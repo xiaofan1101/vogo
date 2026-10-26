@@ -19,7 +19,7 @@ vi.mock('#/api/system/operations', () => ({
   cancelQueueItemApi: api.cancel,
   getQueueListApi: api.list,
   getQueueOverviewApi: api.overview,
-  retryQueueItemApi: api.retry,
+  retryQueueItemsApi: api.retry,
 }));
 
 const cleanup: (() => void)[] = [];
@@ -158,6 +158,44 @@ describe('system queue page', () => {
     });
     retry();
     await flush();
-    expect(api.retry).toHaveBeenCalledWith('attachment_delete', '9');
+    expect(api.retry).toHaveBeenCalledWith('attachment_delete', ['9']);
+  });
+
+  it('searches by keyword and retries the selected failed items together', async () => {
+    api.overview.mockResolvedValue({ items: [overviewItem('attachment_delete')] });
+    const failed = (id: string) => ({
+      canCancel: false,
+      canRetry: true,
+      error: 'boom',
+      id,
+      queue: 'attachment_delete',
+      retryCount: 1,
+      status: 'failed',
+      subject: `附件 ${id}`,
+    });
+    api.list.mockResolvedValue({ items: [failed('9'), failed('10')], total: 2 });
+    api.retry.mockResolvedValue({});
+    vi.spyOn(Modal, 'confirm').mockImplementation((config) => {
+      config.onOk?.();
+      return { destroy: vi.fn(), update: vi.fn() };
+    });
+    await mountPage();
+
+    const keyword = document.querySelector<HTMLInputElement>('[data-test="queue-keyword"]')!;
+    keyword.value = 'disk';
+    keyword.dispatchEvent(new Event('input', { bubbles: true }));
+    [...document.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.includes('operations.common.search'))!
+      .click();
+    await flush();
+    expect(api.list).toHaveBeenLastCalledWith(expect.objectContaining({ keyword: 'disk' }));
+
+    document.querySelector<HTMLInputElement>('.ant-table-thead .ant-checkbox-input')!.click();
+    await flush();
+    [...document.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.includes('operations.queue.batchRetry'))!
+      .click();
+    await flush();
+    expect(api.retry).toHaveBeenCalledWith('attachment_delete', ['9', '10']);
   });
 });

@@ -1,0 +1,142 @@
+package system
+
+import (
+	"archive/zip"
+	"bytes"
+	"context"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/gogf/gf/v2/database/gdb"
+
+	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
+	"vogo/internal/testutil/bizfixture"
+	"vogo/utility"
+)
+
+// 重命名只改下载时使用的文件名，后缀必须不变，名称里不能带目录。
+func TestAttachmentRenameKeepsTheExtensionPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		id, err := insertTestAttachment(ctx, tx, f.Actor, fmt.Sprintf("rename-%d.png", utility.GenID()), "png")
+		if err != nil {
+			return err
+		}
+		if err := Attachment().Rename(ctx, id, "  季度报告.PNG "); err != nil {
+			return err
+		}
+		name, err := dao.SysAttachment.Ctx(ctx).TX(tx).Where(do.SysAttachment{Id: id}).Fields("name").Value()
+		if err != nil || name.String() != "季度报告.PNG" {
+			return fmt.Errorf("the new name must be saved trimmed, got %v %v", name, err)
+		}
+		for _, invalid := range []string{"", "report.jpg", "report", "dir/report.png", `dir\report.png`, "..png\x00"} {
+			if err := Attachment().Rename(ctx, id, invalid); err == nil {
+				return fmt.Errorf("name %q must be rejected", invalid)
+			}
+		}
+		return nil
+	})
+}
+
+// insertStoredTestAttachment 在本地临时目录写入文件并登记附件，可以真正打开读取。
+func insertStoredTestAttachment(ctx context.Context, tx gdb.TX, createdBy int64, root, name, content string) (int64, error) {
+	id := utility.GenID()
+	path := filepath.Join(root, consts.DefaultTenantId, fmt.Sprintf("%d-%s", id, name))
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return 0, err
+	}
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		return 0, err
+	}
+	locator, err := encodeAttachmentObjectLocator(AttachmentObjectLocator{Driver: "local", Path: path, LocalRoot: root})
+	if err != nil {
+		return 0, err
+	}
+	if _, err := dao.SysAttachment.Ctx(ctx).TX(tx).Data(do.SysAttachment{
+		Id: id, TenantId: consts.DefaultTenantId, Name: name, Url: "", Size: len(content), Ext: strings.TrimPrefix(filepath.Ext(name), "."),
+		MimeType: "text/plain", Driver: "local", Path: path, CreatedBy: createdBy,
+	}).Insert(); err != nil {
+		return 0, err
+	}
+	_, err = dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Data(do.SysAttachmentDeleteQueue{
+		Id: utility.GenID(), TenantId: consts.DefaultTenantId, AttachmentId: id, Driver: "local", Path: path, Url: locator, Status: AttachmentQueueStatusDone,
+	}).Insert()
+	return id, err
+}
+
+// 打包下载在写出任何内容前检查数量与总大小，通过后把每个文件写进 zip。
+func TestAttachmentArchiveLimitsPostgres(t *testing.T) {
+	root := t.TempDir()
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		first, err := insertStoredTestAttachment(ctx, tx, f.Actor, root, "notes.txt", "hello")
+		if err != nil {
+			return err
+		}
+		second, err := insertStoredTestAttachment(ctx, tx, f.Actor, root, "notes.txt", "world!")
+		if err != nil {
+			return err
+		}
+		var buffer bytes.Buffer
+		if err := Attachment().DownloadArchive(ctx, []int64{first, second}, func(int64) io.Writer { return &buffer }); err != nil {
+			return err
+		}
+		archive, err := zip.NewReader(bytes.NewReader(buffer.Bytes()), int64(buffer.Len()))
+		if err != nil || len(archive.File) != 2 || archive.File[0].Name == archive.File[1].Name {
+			return fmt.Errorf("both files must be packed under distinct names, got %v", err)
+		}
+
+		id, err := insertStoredTestAttachment(ctx, tx, f.Actor, root, "big.bin", "x")
+		if err != nil {
+			return err
+		}
+		if _, err := dao.SysAttachment.Ctx(ctx).TX(tx).Where(do.SysAttachment{Id: id}).Data(do.SysAttachment{Size: attachmentArchiveMaxBytes + 1}).Update(); err != nil {
+			return err
+		}
+		opened := false
+		err = Attachment().DownloadArchive(ctx, []int64{id}, func(int64) io.Writer { opened = true; return io.Discard })
+		if err == nil || opened {
+			return fmt.Errorf("an archive over the size limit must be refused before writing, got %v opened=%v", err, opened)
+		}
+		tooMany := make([]int64, attachmentArchiveMaxFiles+1)
+		for index := range tooMany {
+			tooMany[index] = int64(index + 1)
+		}
+		if err := Attachment().DownloadArchive(ctx, tooMany, func(int64) io.Writer { return io.Discard }); err == nil {
+			return fmt.Errorf("too many files must be refused")
+		}
+		return nil
+	})
+}
+
+// 打包过程中有文件读不到时整个下载失败，不能先发出一个残缺的 zip。
+func TestAttachmentArchiveFailsBeforeSendingWhenAFileIsMissingPostgres(t *testing.T) {
+	root := t.TempDir()
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		present, err := insertStoredTestAttachment(ctx, tx, f.Actor, root, "present.txt", "hello")
+		if err != nil {
+			return err
+		}
+		missing, err := insertStoredTestAttachment(ctx, tx, f.Actor, root, "missing.txt", "gone")
+		if err != nil {
+			return err
+		}
+		path, err := dao.SysAttachment.Ctx(ctx).TX(tx).Where(do.SysAttachment{Id: missing}).Fields("path").Value()
+		if err != nil {
+			return err
+		}
+		if err := os.Remove(path.String()); err != nil {
+			return err
+		}
+		opened := false
+		err = Attachment().DownloadArchive(ctx, []int64{present, missing}, func(int64) io.Writer { opened = true; return io.Discard })
+		if err == nil || opened {
+			return fmt.Errorf("a missing file must fail the download before anything is sent, got err=%v opened=%v", err, opened)
+		}
+		return nil
+	})
+}

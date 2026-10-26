@@ -119,52 +119,57 @@ func fillDictDataAudit(ctx context.Context, tx gdb.TX, tenant string, output *mo
 // Edit 创建或更新字典数据
 func (s *sDictData) Edit(ctx context.Context, req *model.DictDataEditInput) error {
 	return invalidateDictOptionsAfter(ctx, tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
-		// 锁住字典类型后检查，同一类型的并发保存依次进行。
-		if err := relations.LockDictionaryTypeTx(ctx, tx, req.DictType); err != nil {
-			return err
-		}
-		if err := ensureDictValueUniqueTx(ctx, tx, req); err != nil {
-			return err
-		}
-		if err := ensureBuiltinDictItemEditTx(ctx, tx, bizctx.TenantIDOrDefault(ctx), req.Id, req.DictType, req.Value, req.Status); err != nil {
-			return err
-		}
-		if req.Id > 0 {
-			_, err := dao.SysDictData.Ctx(ctx).TX(tx).
-				Where(do.SysDictData{TenantId: bizctx.TenantIDOrDefault(ctx)}).
-				Where("id", req.Id).
-				Data(do.SysDictData{
-					DictType:  req.DictType,
-					Label:     req.Label,
-					Value:     req.Value,
-					CssClass:  req.CssClass,
-					ListClass: req.ListClass,
-					IsDefault: req.IsDefault,
-					Status:    req.Status,
-					Sort:      req.Sort,
-					Remark:    req.Remark,
-					UpdatedBy: bizctx.UserID(ctx),
-				}).
-				Update()
-			return err
-		}
-
-		_, err := dao.SysDictData.Ctx(ctx).TX(tx).Data(do.SysDictData{
-			Id:        utility.GenID(),
-			TenantId:  bizctx.TenantIDOrDefault(ctx),
-			DictType:  req.DictType,
-			Label:     req.Label,
-			Value:     req.Value,
-			CssClass:  req.CssClass,
-			ListClass: req.ListClass,
-			IsDefault: req.IsDefault,
-			Status:    req.Status,
-			Sort:      req.Sort,
-			Remark:    req.Remark,
-			CreatedBy: bizctx.UserID(ctx),
-		}).Insert()
-		return err
+		return editDictDataTx(ctx, tx, req)
 	}))
+}
+
+// editDictDataTx 在调用方事务里新建或修改字典项；调用方负责提交后清字典缓存。
+func editDictDataTx(ctx context.Context, tx gdb.TX, req *model.DictDataEditInput) error {
+	// 锁住字典类型后检查，同一类型的并发保存依次进行。
+	if err := relations.LockDictionaryTypeTx(ctx, tx, req.DictType); err != nil {
+		return err
+	}
+	if err := ensureDictValueUniqueTx(ctx, tx, req); err != nil {
+		return err
+	}
+	if err := ensureBuiltinDictItemEditTx(ctx, tx, bizctx.TenantIDOrDefault(ctx), req.Id, req.DictType, req.Value, req.Status); err != nil {
+		return err
+	}
+	if req.Id > 0 {
+		_, err := dao.SysDictData.Ctx(ctx).TX(tx).
+			Where(do.SysDictData{TenantId: bizctx.TenantIDOrDefault(ctx)}).
+			Where("id", req.Id).
+			Data(do.SysDictData{
+				DictType:  req.DictType,
+				Label:     req.Label,
+				Value:     req.Value,
+				CssClass:  req.CssClass,
+				ListClass: req.ListClass,
+				IsDefault: req.IsDefault,
+				Status:    req.Status,
+				Sort:      req.Sort,
+				Remark:    req.Remark,
+				UpdatedBy: bizctx.UserID(ctx),
+			}).
+			Update()
+		return err
+	}
+
+	_, err := dao.SysDictData.Ctx(ctx).TX(tx).Data(do.SysDictData{
+		Id:        utility.GenID(),
+		TenantId:  bizctx.TenantIDOrDefault(ctx),
+		DictType:  req.DictType,
+		Label:     req.Label,
+		Value:     req.Value,
+		CssClass:  req.CssClass,
+		ListClass: req.ListClass,
+		IsDefault: req.IsDefault,
+		Status:    req.Status,
+		Sort:      req.Sort,
+		Remark:    req.Remark,
+		CreatedBy: bizctx.UserID(ctx),
+	}).Insert()
+	return err
 }
 
 // ensureDictValueUniqueTx 字典值在同一字典类型内唯一。

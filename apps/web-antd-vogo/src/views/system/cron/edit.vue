@@ -12,6 +12,7 @@ import {
   type CronRule,
   DEFAULT_CRON_RULE,
 } from './cron-builder';
+import { cronHandlerLabel } from './cron-status';
 
 defineOptions({ name: 'CronEdit' });
 
@@ -45,7 +46,7 @@ const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0];
 const handlers = ref<string[]>([]);
 const handlerOptions = computed(() =>
   handlers.value.map((name) => ({
-    label: `${$t(`system.texts.cronHandlers.${name}`)}（${name}）`,
+    label: cronHandlerLabel(name),
     value: name,
   })),
 );

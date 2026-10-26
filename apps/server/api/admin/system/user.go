@@ -65,8 +65,10 @@ type UserItem struct {
 	PostIds          string   `json:"postIds"`
 	RoleIds          []string `json:"roleIds"`
 	// RoleNames 是生效的角色（含身份源授予）名称；PostNames 是岗位名称。
-	RoleNames                []string    `json:"roleNames"`
-	PostNames                []string    `json:"postNames"`
+	RoleNames []string `json:"roleNames"`
+	PostNames []string `json:"postNames"`
+	// LastLoginAt 最近一次登录成功的时间
+	LastLoginAt              *gtime.Time `json:"lastLoginAt"`
 	IsPlatformSuperAdmin     bool        `json:"isPlatformSuperAdmin"`
 	IsLastPlatformSuperAdmin bool        `json:"isLastPlatformSuperAdmin"`
 	DeptScopeIds             []string    `json:"deptScopeIds"`
@@ -126,12 +128,22 @@ type UserStatusRes struct{}
 // UserResetPasswordReq 重置密码请求
 type UserResetPasswordReq struct {
 	g.Meta   `path:"/reset-password" method:"post" tags:"用户管理" summary:"重置用户密码" transaction:"service"`
-	Id       int64  `json:"id" v:"required#用户ID不能为空"`
-	Password string `json:"password" v:"required#新密码不能为空"`
+	Ids      []int64 `json:"ids" v:"required#请选择用户"`
+	Password string  `json:"password" v:"required#新密码不能为空"`
 }
 
 // UserResetPasswordRes 重置密码响应
 type UserResetPasswordRes struct{}
+
+// UserDeptReq 批量调整用户部门请求
+type UserDeptReq struct {
+	g.Meta `path:"/dept" method:"post" tags:"用户管理" summary:"批量调整用户部门" transaction:"service"`
+	Ids    []int64 `json:"ids" v:"required#请选择用户"`
+	DeptId int64   `json:"deptId" v:"min:0#部门无效"`
+}
+
+// UserDeptRes 批量调整用户部门响应
+type UserDeptRes struct{}
 
 // UserLockReq 手动锁定用户请求
 type UserLockReq struct {

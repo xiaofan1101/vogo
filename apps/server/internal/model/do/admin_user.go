@@ -40,5 +40,6 @@ type AdminUser struct {
 	DeletedAt               *gtime.Time //
 	MustChangePassword      any         // 是否要求用户下次登录后先修改密码
 	LockedUntil             *gtime.Time // 登录锁定截止时间；为空或早于当前时间表示未锁定，手动解除时间同时作为失败计数重置点
+	LastLoginAt             *gtime.Time // 最近一次登录成功的时间；登录不计为修改账号
 	DeleteBatchId           any         // 当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示活动记录或独立解绑
 }

@@ -57,8 +57,14 @@ func (c *cUser) SetStatus(ctx context.Context, req *v1.UserStatusReq) (res *v1.U
 
 // ResetPassword 重置密码
 func (c *cUser) ResetPassword(ctx context.Context, req *v1.UserResetPasswordReq) (res *v1.UserResetPasswordRes, err error) {
-	err = systemservice.User().ResetPassword(ctx, req.Id, req.Password)
+	err = systemservice.User().ResetPassword(ctx, req.Ids, req.Password)
 	return &v1.UserResetPasswordRes{}, err
+}
+
+// SetDept 批量调整用户部门
+func (c *cUser) SetDept(ctx context.Context, req *v1.UserDeptReq) (res *v1.UserDeptRes, err error) {
+	err = systemservice.User().SetDept(ctx, req.Ids, req.DeptId)
+	return &v1.UserDeptRes{}, err
 }
 
 // Lock 手动锁定用户

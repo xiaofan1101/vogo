@@ -7,6 +7,7 @@ import {
   clearCronLogApi,
   confirmCronLogApi,
   type CronApi,
+  getCronHandlersApi,
   getCronLogApi,
   getCronLogDetailApi,
   retryCronLogApi,
@@ -15,6 +16,8 @@ import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+
+import { CRON_EXECUTION_STATUS_VALUES, cronExecutionStatus, cronHandlerLabel } from './cron-status';
 
 defineOptions({ name: 'CronLogDrawer' });
 
@@ -28,7 +31,11 @@ const dataSource = ref<CronApi.LogItem[]>([]);
 const detailOpen = ref(false);
 const detail = ref<CronApi.LogItem>();
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
-const searchForm = reactive({ status: undefined as number | undefined });
+const searchForm = reactive({
+  invokeTarget: undefined as string | undefined,
+  status: undefined as number | undefined,
+  taskName: '',
+});
 const confirmOpen = ref(false);
 const confirming = ref(false);
 const confirmTarget = ref<CronApi.LogItem>();
@@ -63,21 +70,33 @@ async function submitConfirm() {
   }
 }
 
-const executionStatuses = computed(() => [
-  { value: 0, label: $t('system.texts.running'), color: 'blue' },
-  { value: 1, label: $t('system.texts.succeeded'), color: 'green' },
-  { value: 2, label: $t('system.texts.failed'), color: 'red' },
-  { value: 3, label: $t('system.texts.cronQueued'), color: 'blue' },
-  { value: 4, label: $t('system.texts.cronCancelled'), color: 'default' },
-  { value: 5, label: $t('system.texts.cronUnknown'), color: 'orange' },
-]);
+const executionStatuses = computed(() =>
+  CRON_EXECUTION_STATUS_VALUES.map((value) => ({
+    label: $t(cronExecutionStatus(value).labelKey),
+    value,
+  })),
+);
 function executionStatus(status: number) {
-  return (
-    executionStatuses.value.find((item) => item.value === status) ?? executionStatuses.value[5]!
-  );
+  const found = cronExecutionStatus(status);
+  return { color: found.color, label: $t(found.labelKey) };
+}
+
+// 未指定任务时查看全部执行记录（含已删除任务），按执行时的任务名称和调用目标筛选。
+const handlerOptions = ref<{ label: string; value: string }[]>([]);
+async function loadHandlers() {
+  handlerOptions.value = (await getCronHandlersApi()).items.map((value) => ({
+    label: cronHandlerLabel(value),
+    value,
+  }));
 }
 
 const columns = computed(() => [
+  ...(props.task
+    ? []
+    : [
+        { dataIndex: 'taskName', title: $t('system.texts.taskName'), width: 180 },
+        { dataIndex: 'invokeTarget', title: $t('system.texts.invocationTarget'), width: 200 },
+      ]),
   { dataIndex: 'error', title: $t('system.texts.errorMessage'), ellipsis: true, width: 320 },
   { dataIndex: 'duration', title: $t('system.texts.durationMs'), width: 110 },
   { dataIndex: 'startedAt', title: $t('system.texts.startTime'), width: 180 },
@@ -87,18 +106,15 @@ const columns = computed(() => [
 ]);
 
 async function loadData() {
-  if (!props.task) {
-    dataSource.value = [];
-    pagination.total = 0;
-    return;
-  }
   loading.value = true;
   try {
     const data = await getCronLogApi({
-      taskId: props.task.id,
+      invokeTarget: props.task ? undefined : searchForm.invokeTarget,
       page: pagination.current,
       pageSize: pagination.pageSize,
       status: searchForm.status,
+      taskId: props.task?.id,
+      taskName: props.task ? undefined : searchForm.taskName.trim() || undefined,
     });
     dataSource.value = data.items;
     pagination.total = data.total;
@@ -155,7 +171,10 @@ watch(
     }
     pagination.current = 1;
     searchForm.status = undefined;
+    searchForm.taskName = '';
+    searchForm.invokeTarget = undefined;
     detailOpen.value = false;
+    if (!props.task && handlerOptions.value.length === 0) void loadHandlers();
     loadData();
   },
   { flush: 'post' },
@@ -166,12 +185,32 @@ watch(
   <a-drawer
     v-model:open="open"
     :destroy-on-close="true"
-    :title="$t('system.texts.scheduledTaskLogsForArg0', { arg0: task?.name || '-' })"
+    :title="
+      task
+        ? $t('system.texts.scheduledTaskLogsForArg0', { arg0: task.name })
+        : $t('system.texts.allCronLogs')
+    "
     width="min(1000px, 96vw)"
   >
     <ListPageToolbar class="mb-4">
       <template #search>
-        <a-space>
+        <a-space wrap>
+          <template v-if="!task">
+            <a-input
+              v-model:value="searchForm.taskName"
+              allow-clear
+              :placeholder="$t('system.texts.taskName')"
+              style="width: 160px"
+              @press-enter="handleSearch"
+            />
+            <a-select
+              v-model:value="searchForm.invokeTarget"
+              allow-clear
+              :options="handlerOptions"
+              :placeholder="$t('system.texts.invocationTarget')"
+              style="width: 220px"
+            />
+          </template>
           <a-select
             v-model:value="searchForm.status"
             allow-clear

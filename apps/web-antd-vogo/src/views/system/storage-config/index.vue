@@ -7,11 +7,17 @@ import {
   deleteStorageConfigApi,
   editStorageConfigApi,
   getStorageConfigListApi,
+  getStorageConfigUsageApi,
+  migrateStorageConfigApi,
   setDefaultStorageConfigApi,
   type StorageConfigApi,
   testStorageConfigApi,
 } from '#/api/system/storage-config';
 import { $t } from '#/locales';
+import { formatFileSize } from '#/utils/format-file-size';
+
+import StorageMigrations from './migrations.vue';
+import { canMigrateFrom, migrationTargets } from './storage-migration';
 
 defineOptions({ name: 'StorageConfigManagement' });
 
@@ -30,8 +36,9 @@ const columns = computed(() => [
   { dataIndex: 'name', title: $t('system.texts.storageConfigName'), width: 200 },
   { dataIndex: 'driver', title: $t('system.texts.storageDriver'), width: 100 },
   { key: 'location', title: $t('system.texts.storageLocation'), width: 320 },
+  { key: 'usage', title: $t('system.texts.storedFiles'), width: 180 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
-  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 320 },
+  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 360 },
 ]);
 
 const isLocal = computed(() => form.value.driver === 'local');
@@ -65,12 +72,56 @@ function location(item: StorageConfigApi.Item) {
   return item.driver === 'local' ? item.localPath : `${item.endpoint} / ${item.bucket}`;
 }
 
+const usage = ref<Record<string, StorageConfigApi.Usage>>({});
 async function loadData() {
   loading.value = true;
   try {
-    items.value = (await getStorageConfigListApi()).items;
+    const [list, stats] = await Promise.all([
+      getStorageConfigListApi(),
+      getStorageConfigUsageApi(),
+    ]);
+    items.value = list.items;
+    usage.value = Object.fromEntries(stats.items.map((item) => [item.configId, item]));
   } finally {
     loading.value = false;
+  }
+}
+
+function fileCount(item: StorageConfigApi.Item) {
+  return usage.value[item.id]?.fileCount ?? 0;
+}
+
+const migrationsRef = ref<InstanceType<typeof StorageMigrations>>();
+const migrateOpen = ref(false);
+const migrating = ref(false);
+const migrateSource = ref<StorageConfigApi.Item>();
+const migrateTarget = ref<string>();
+const targetOptions = computed(() =>
+  migrateSource.value
+    ? migrationTargets(items.value, migrateSource.value.id).map((item) => ({
+        label: item.name,
+        value: item.id,
+      }))
+    : [],
+);
+function openMigrate(item: StorageConfigApi.Item) {
+  migrateSource.value = item;
+  migrateTarget.value = undefined;
+  migrateOpen.value = true;
+}
+async function handleMigrate() {
+  if (!migrateSource.value || !migrateTarget.value) {
+    message.warning($t('system.texts.selectMigrationTarget'));
+    return;
+  }
+  migrating.value = true;
+  try {
+    await migrateStorageConfigApi(migrateSource.value.id, migrateTarget.value);
+    message.success($t('system.texts.storageMigrationStarted'));
+    migrateOpen.value = false;
+    await migrationsRef.value?.reload();
+  } finally {
+    migrating.value = false;
   }
 }
 
@@ -171,19 +222,23 @@ onMounted(loadData);
           <a-space>
             <span>{{ record.name }}</span>
             <a-tag v-if="record.isDefault" color="blue">
-{{
-              $t('system.texts.defaultStorage')
-            }}
-</a-tag>
+              {{ $t('system.texts.defaultStorage') }}
+            </a-tag>
             <a-tag v-if="record.inUse">{{ $t('system.texts.storageInUse') }}</a-tag>
           </a-space>
         </template>
         <template v-if="column.dataIndex === 'driver'">{{ record.driver.toUpperCase() }}</template>
         <template v-if="column.key === 'location'">
-{{
-          location(record as StorageConfigApi.Item)
-        }}
-</template>
+          {{ location(record as StorageConfigApi.Item) }}
+        </template>
+        <template v-if="column.key === 'usage'">
+          {{
+            $t('system.texts.storedFilesArg0Arg1', {
+              arg0: fileCount(record as StorageConfigApi.Item),
+              arg1: formatFileSize(usage[record.id]?.totalSize ?? 0),
+            })
+          }}
+        </template>
         <template v-if="column.dataIndex === 'status'">
           <a-tag :color="record.status === 1 ? 'green' : 'default'">
             {{ record.status === 1 ? $t('system.texts.active') : $t('system.texts.disabled') }}
@@ -217,6 +272,20 @@ onMounted(loadData);
             {{ $t('system.texts.edit') }}
           </a-button>
           <a-button
+            v-if="
+              canMigrateFrom(
+                record as StorageConfigApi.Item,
+                fileCount(record as StorageConfigApi.Item),
+              )
+            "
+            v-access:code="'system:storage-config:migrate'"
+            size="small"
+            type="link"
+            @click="openMigrate(record as StorageConfigApi.Item)"
+          >
+            {{ $t('system.texts.migrateFiles') }}
+          </a-button>
+          <a-button
             v-if="!record.isDefault && !record.inUse"
             v-access:code="'system:storage-config:delete'"
             danger
@@ -229,6 +298,30 @@ onMounted(loadData);
         </template>
       </template>
     </a-table>
+    <StorageMigrations ref="migrationsRef" :configs="items" @finished="loadData" />
+
+    <a-modal
+      v-model:open="migrateOpen"
+      :confirm-loading="migrating"
+      :title="$t('system.texts.migrateFilesOfArg0', { arg0: migrateSource?.name ?? '' })"
+      @ok="handleMigrate"
+    >
+      <a-alert
+        class="mb-4"
+        :message="$t('system.texts.storageMigrationHint')"
+        show-icon
+        type="info"
+      />
+      <a-form layout="vertical">
+        <a-form-item :label="$t('system.texts.migrationTarget')" required>
+          <a-select
+            v-model:value="migrateTarget"
+            :options="targetOptions"
+            :placeholder="$t('system.texts.selectMigrationTarget')"
+          />
+        </a-form-item>
+      </a-form>
+    </a-modal>
 
     <a-modal
       v-model:open="editOpen"

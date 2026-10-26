@@ -1,0 +1,96 @@
+package config
+
+import (
+	"context"
+	"maps"
+	"slices"
+	"strings"
+
+	"github.com/gogf/gf/v2/database/gdb"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/dao"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	"vogo/internal/service/audituser"
+	"vogo/internal/tenancy"
+	"vogo/utility"
+)
+
+// recordConfigChangesTx 在保存前记录实际发生变化的配置；值没变的保存不留记录。
+func recordConfigChangesTx(ctx context.Context, tx gdb.TX, tenant string, in model.ConfigSaveInput) error {
+	keys := append(slices.Collect(maps.Keys(in.Values)), in.Reset...)
+	previous, err := configValuesTx(ctx, tx, tenant, keys)
+	if err != nil {
+		return err
+	}
+	for key, value := range in.Values {
+		old, customized := previous[key]
+		if customized && old == value {
+			continue
+		}
+		change := do.SysConfigChange{NewValue: value}
+		if customized {
+			change.OldValue = old
+		}
+		if err := insertConfigChangeTx(ctx, tx, tenant, key, change); err != nil {
+			return err
+		}
+	}
+	for _, key := range in.Reset {
+		old, customized := previous[key]
+		if !customized {
+			continue
+		}
+		if err := insertConfigChangeTx(ctx, tx, tenant, key, do.SysConfigChange{OldValue: old}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func insertConfigChangeTx(ctx context.Context, tx gdb.TX, tenant, key string, change do.SysConfigChange) error {
+	change.Id, change.TenantId, change.ConfigKey, change.CreatedBy = utility.GenID(), tenant, key, bizctx.UserID(ctx)
+	_, err := dao.SysConfigChange.Ctx(ctx).TX(tx).Data(change).Insert()
+	return err
+}
+
+// Changes 返回当前租户的配置变更记录，最新的在前。
+func (s *sConfig) Changes(ctx context.Context, in model.ConfigChangeListInput) (*model.ConfigChangeListOutput, error) {
+	tenant := bizctx.TenantIDOrDefault(ctx)
+	output := &model.ConfigChangeListOutput{Items: []model.ConfigChangeItem{}}
+	err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		query := dao.SysConfigChange.Ctx(ctx).TX(tx).Where(do.SysConfigChange{TenantId: tenant})
+		if key := strings.TrimSpace(in.Key); key != "" {
+			query = query.Where(do.SysConfigChange{ConfigKey: key})
+		}
+		total, err := query.Count()
+		if err != nil {
+			return err
+		}
+		output.Total = total
+		var rows []struct {
+			Id        int64   `json:"id"`
+			ConfigKey string  `json:"config_key"`
+			OldValue  *string `json:"old_value"`
+			NewValue  *string `json:"new_value"`
+			CreatedBy int64   `json:"created_by"`
+			CreatedAt string  `json:"created_at"`
+		}
+		if err := query.Fields("id, config_key, old_value, new_value, created_by, created_at").
+			OrderDesc("created_at").OrderDesc("id").Limit((in.Page-1)*in.PageSize, in.PageSize).Scan(&rows); err != nil {
+			return err
+		}
+		for _, row := range rows {
+			def, _ := DefinitionFor(row.ConfigKey)
+			output.Items = append(output.Items, model.ConfigChangeItem{
+				AuditInfo: model.AuditInfo{CreatedBy: row.CreatedBy, CreatedAt: row.CreatedAt},
+				Id:        row.Id, Key: row.ConfigKey, Name: def.Name, OldValue: row.OldValue, NewValue: row.NewValue,
+			})
+		}
+		return audituser.Fill(ctx, tenant, output.Items, func(item *model.ConfigChangeItem) *model.AuditInfo {
+			return &item.AuditInfo
+		})
+	})
+	return output, err
+}

@@ -51,6 +51,9 @@ function validityText(record: UserApi.Item) {
       <a-descriptions-item :label="$t('system.texts.accountLock')">
         {{ record.isLocked ? record.lockedUntil : '—' }}
       </a-descriptions-item>
+      <a-descriptions-item :label="$t('system.texts.lastLoginAt')">
+        {{ record.lastLoginAt || $t('system.texts.neverSignedIn') }}
+      </a-descriptions-item>
       <a-descriptions-item :label="$t('system.texts.remarks')">
         {{ record.remark || '—' }}
       </a-descriptions-item>

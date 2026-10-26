@@ -305,7 +305,10 @@
     "backlogHours": "{n} h",
     "backlogDays": "{n} d",
     "retryConfirm": "Retry \"{subject}\"?",
-    "cancelConfirm": "Cancel \"{subject}\"? It will not be processed afterwards."
+    "cancelConfirm": "Cancel \"{subject}\"? It will not be processed afterwards.",
+    "batchRetry": "Retry selected",
+    "batchRetryConfirm": "Retry the {count} selected items? If any of them has changed, none is retried.",
+    "keywordPlaceholder": "Object ID or name"
   },
   "sms": {
     "addTemplate": "Add SMS template",

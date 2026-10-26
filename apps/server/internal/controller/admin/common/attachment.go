@@ -2,7 +2,12 @@ package common
 
 import (
 	"context"
+	"io"
+	"mime"
 	"strconv"
+	"time"
+
+	"github.com/gogf/gf/v2/net/ghttp"
 
 	v1 "vogo/api/admin/common"
 	"vogo/internal/model"
@@ -96,6 +101,26 @@ func (c *cAttachment) References(ctx context.Context, req *v1.AttachmentReferenc
 func (c *cAttachment) Delete(ctx context.Context, req *v1.AttachmentDeleteReq) (res *v1.AttachmentDeleteRes, err error) {
 	err = systemservice.Attachment().Delete(ctx, req.Ids)
 	return &v1.AttachmentDeleteRes{}, err
+}
+
+// Rename 重命名附件
+func (c *cAttachment) Rename(ctx context.Context, req *v1.AttachmentRenameReq) (res *v1.AttachmentRenameRes, err error) {
+	err = systemservice.Attachment().Rename(ctx, req.Id, req.Name)
+	return &v1.AttachmentRenameRes{}, err
+}
+
+// DownloadArchive 把选中的附件打包成 zip 下载
+func (c *cAttachment) DownloadArchive(ctx context.Context, req *v1.AttachmentDownloadReq) (res *v1.AttachmentDownloadRes, err error) {
+	r := ghttp.RequestFromCtx(ctx)
+	return nil, systemservice.Attachment().DownloadArchive(ctx, req.Ids, func(size int64) io.Writer {
+		fileName := "files-" + time.Now().Format("20060102-150405") + ".zip"
+		r.Response.Header().Set("Content-Type", "application/zip")
+		r.Response.Header().Set("Content-Length", strconv.FormatInt(size, 10))
+		r.Response.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": fileName}))
+		r.Response.Header().Set("Cache-Control", "no-store")
+		r.Response.Header().Set("X-Content-Type-Options", "nosniff")
+		return r.Response.RawWriter()
+	})
 }
 
 // Upload 上传附件

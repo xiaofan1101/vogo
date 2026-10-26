@@ -2,7 +2,12 @@ import type { RoleApi } from '#/api/system/role';
 
 import { describe, expect, it } from 'vitest';
 
-import { changeMenuGrant, grantPages, normalizeDepartments } from '../system/role/permission-draft';
+import {
+  changeMenuGrant,
+  copyDraftFromWorkspace,
+  grantPages,
+  normalizeDepartments,
+} from '../system/role/permission-draft';
 
 const menus = [
   { id: '1', pid: '0', type: 1, assignable: true },
@@ -34,5 +39,38 @@ describe('role permission drafts', () => {
         ],
       ),
     ).toEqual(['2']);
+  });
+  it('copies permissions into a new, enabled, permanent role', () => {
+    const source = {
+      menuIds: ['1', '2'],
+      role: {
+        apiPermissions: ['api:a'],
+        code: 'auditor',
+        dataScope: 2,
+        deptIds: ['9'],
+        fieldPermissions: ['system:user.email:hidden'],
+        isBuiltin: true,
+        name: '审计员',
+        remark: 'note',
+        sort: 3,
+        status: 2,
+        validUntil: '2026-12-31 00:00:00',
+      },
+    } as RoleApi.Workspace;
+
+    expect(copyDraftFromWorkspace(source, ' 副本')).toEqual({
+      apiPermissions: ['api:a'],
+      code: 'auditor_copy',
+      dataScope: 2,
+      deptIds: ['9'],
+      fieldPermissions: ['system:user.email:hidden'],
+      menuIds: ['1', '2'],
+      name: '审计员 副本',
+      remark: 'note',
+      sort: 3,
+      status: 1,
+      validFrom: undefined,
+      validUntil: undefined,
+    });
   });
 });

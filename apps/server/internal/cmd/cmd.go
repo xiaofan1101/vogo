@@ -243,6 +243,7 @@ var (
 							group.Bind(admin.User.Delete)
 							group.Bind(admin.User.SetStatus)
 							group.Bind(admin.User.ResetPassword)
+							group.Bind(admin.User.SetDept)
 							group.Bind(admin.User.Lock)
 							group.Bind(admin.User.Unlock)
 							group.Bind(admin.User.ImportCSV)
@@ -263,6 +264,7 @@ var (
 							group.Bind(admin.Menu.Edit)
 							group.Bind(admin.Menu.Delete)
 							group.Bind(admin.Menu.SetStatus)
+							group.Bind(admin.Menu.Sort)
 						})
 
 						group.Bind(admin.IdentitySource.List)
@@ -313,6 +315,8 @@ var (
 							group.Bind(admin.DictType.Edit)
 							group.Bind(admin.DictType.Delete)
 							group.Bind(admin.DictType.SetStatus)
+							group.Bind(admin.DictType.Export)
+							group.Bind(admin.DictType.Import)
 						})
 						group.Group("/dict-data", func(group *ghttp.RouterGroup) {
 							group.Bind(admin.DictData.List)
@@ -325,6 +329,7 @@ var (
 						group.Group("/config", func(group *ghttp.RouterGroup) {
 							group.Bind(admin.Config.Settings)
 							group.Bind(admin.Config.Save)
+							group.Bind(admin.Config.Changes)
 						})
 
 						group.Group("/config-center", func(group *ghttp.RouterGroup) {
@@ -398,6 +403,8 @@ var (
 							group.Bind(admin.Attachment.References)
 							group.Bind(admin.Attachment.Delete)
 							group.Bind(admin.Attachment.Upload)
+							group.Bind(admin.Attachment.Rename)
+							group.Bind(admin.Attachment.DownloadArchive)
 						})
 						// 定时任务
 						// 存储配置只属于平台。
@@ -408,6 +415,9 @@ var (
 							group.Bind(admin.StorageConfig.SetDefault)
 							group.Bind(admin.StorageConfig.Delete)
 							group.Bind(admin.StorageConfig.Test)
+							group.Bind(admin.StorageConfig.Usage)
+							group.Bind(admin.StorageConfig.Migrate)
+							group.Bind(admin.StorageConfig.Migrations)
 						})
 						group.Group("/cron", func(group *ghttp.RouterGroup) {
 							group.Middleware(middleware.PlatformOnly)

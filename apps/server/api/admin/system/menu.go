@@ -114,3 +114,13 @@ type MenuStatusReq struct {
 
 // MenuStatusRes 菜单状态修改响应
 type MenuStatusRes struct{}
+
+// MenuSortReq 同级菜单排序请求
+type MenuSortReq struct {
+	g.Meta `path:"/sort" method:"post" tags:"菜单管理" summary:"调整同级菜单顺序"`
+	Pid    int64   `json:"pid" v:"min:0#上级菜单无效"`
+	Ids    []int64 `json:"ids" v:"required#请提交菜单顺序"`
+}
+
+// MenuSortRes 同级菜单排序响应
+type MenuSortRes struct{}

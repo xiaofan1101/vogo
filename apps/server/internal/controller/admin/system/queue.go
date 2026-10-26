@@ -27,7 +27,7 @@ func (c *cQueue) Overview(ctx context.Context, _ *v1.QueueOverviewReq) (*v1.Queu
 }
 
 func (c *cQueue) List(ctx context.Context, req *v1.QueueListReq) (*v1.QueueListRes, error) {
-	output, err := queueops.QueueOps().List(ctx, &model.QueueListInput{Page: req.Page, PageSize: req.PageSize, Queue: req.Queue, Status: req.Status})
+	output, err := queueops.QueueOps().List(ctx, &model.QueueListInput{Page: req.Page, PageSize: req.PageSize, Queue: req.Queue, Status: req.Status, Keyword: req.Keyword})
 	if err != nil {
 		return nil, err
 	}
@@ -41,7 +41,7 @@ func (c *cQueue) List(ctx context.Context, req *v1.QueueListReq) (*v1.QueueListR
 }
 
 func (c *cQueue) Retry(ctx context.Context, req *v1.QueueRetryReq) (*v1.QueueRetryRes, error) {
-	return &v1.QueueRetryRes{}, queueops.QueueOps().Retry(ctx, req.Queue, req.Id)
+	return &v1.QueueRetryRes{}, queueops.QueueOps().Retry(ctx, req.Queue, req.Ids)
 }
 
 func (c *cQueue) Cancel(ctx context.Context, req *v1.QueueCancelReq) (*v1.QueueCancelRes, error) {

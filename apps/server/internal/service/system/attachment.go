@@ -89,7 +89,9 @@ type attachmentUploadSource struct {
 	size              int64
 	mimeType          string
 	generatedByServer bool
-	open              func() (io.ReadCloser, error)
+	// relocating 表示把已有附件复制到另一个存储，沿用原文件，不再按当前上传上限检查。
+	relocating bool
+	open       func() (io.ReadCloser, error)
 }
 
 func multipartAttachmentUploadSource(input *model.AttachmentUploadInput) attachmentUploadSource {
@@ -733,6 +735,11 @@ func (s *sAttachment) OpenForTenant(ctx context.Context, tenantId string, id int
 	}); err != nil {
 		return nil, err
 	}
+	return s.openAttachmentTarget(ctx, tenantId, target)
+}
+
+// openAttachmentTarget 打开已加载并完成授权的附件对象；调用方负责关闭返回的流。
+func (s *sAttachment) openAttachmentTarget(ctx context.Context, tenantId string, target attachmentSignTarget) (*attachmentReadStream, error) {
 	if strings.EqualFold(target.Driver, "local") {
 		path, err := ResolveLocalAttachmentDownloadPath(target.Locator.Path, target.Locator.LocalRoot, tenantId)
 		if err != nil {
@@ -802,23 +809,32 @@ func (s *sAttachment) SignURLsForTenant(ctx context.Context, tenantId string, id
 }
 
 func (s *sAttachment) loadAuthorizedAttachmentSignTargetTx(ctx context.Context, tx gdb.TX, tenantId string, id int64) (attachmentSignTarget, error) {
+	if err := s.authorizeAttachmentTx(ctx, tx, tenantId, id); err != nil {
+		return attachmentSignTarget{}, err
+	}
+	return s.loadAttachmentSignTargetTx(ctx, tx, tenantId, id)
+}
+
+// authorizeAttachmentTx 文件管理只能操作数据范围内上传人的文件；导出任务生成的文件只能在导出任务里下载。
+func (s *sAttachment) authorizeAttachmentTx(ctx context.Context, tx gdb.TX, tenantId string, id int64) error {
 	checkCreatorAccess := s.checkCreatorAccess
 	if checkCreatorAccess == nil {
 		checkCreatorAccess = CheckCreatorDataScopeAccessTx
 	}
 	if err := checkCreatorAccess(ctx, tx, "sys_attachment", "a", id); err != nil {
-		return attachmentSignTarget{}, err
+		return err
 	}
-	if tx != nil {
-		count, err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{TenantId: tenantId, AttachmentId: id}).Count()
-		if err != nil {
-			return attachmentSignTarget{}, err
-		}
-		if count > 0 {
-			return attachmentSignTarget{}, fieldpolicy.Denied()
-		}
+	if tx == nil {
+		return nil
 	}
-	return s.loadAttachmentSignTargetTx(ctx, tx, tenantId, id)
+	count, err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{TenantId: tenantId, AttachmentId: id}).Count()
+	if err != nil {
+		return err
+	}
+	if count > 0 {
+		return fieldpolicy.Denied()
+	}
+	return nil
 }
 
 func (s *sAttachment) loadAttachmentSignTargetTx(ctx context.Context, tx gdb.TX, tenantId string, id int64) (attachmentSignTarget, error) {
@@ -851,6 +867,30 @@ func (s *sAttachment) loadAttachmentSignTargetsTx(ctx context.Context, tx gdb.TX
 	if len(attachments) == 0 {
 		return []attachmentSignTarget{}, nil
 	}
+	locatorByAttachment, err := attachmentLocatorSnapshotsTx(ctx, tx, tenantId, ids)
+	if err != nil {
+		return nil, err
+	}
+	expires, err := attachmentConfigInt64Tx(ctx, tx, tenantId, "upload.signUrlExpireSeconds", 300)
+	if err != nil {
+		return nil, err
+	}
+	targets := make([]attachmentSignTarget, 0, len(attachments))
+	for _, attachment := range attachments {
+		locator, err := AttachmentLocatorFromSnapshot(locatorByAttachment[attachment.Id], attachment.Driver, attachment.Path)
+		if err != nil {
+			return nil, err
+		}
+		targets = append(targets, attachmentSignTarget{
+			ID: attachment.Id, Name: attachment.Name, Size: attachment.Size, MimeType: attachment.MimeType,
+			Driver: attachment.Driver, Locator: locator, Expires: expires,
+		})
+	}
+	return targets, nil
+}
+
+// attachmentLocatorSnapshotsTx 返回每个附件最新登记的存储定位快照。
+func attachmentLocatorSnapshotsTx(ctx context.Context, tx gdb.TX, tenantId string, ids []int64) (map[int64]string, error) {
 	var queueItems []struct {
 		AttachmentId int64  `json:"attachment_id"`
 		Url          string `json:"url"`
@@ -869,22 +909,7 @@ func (s *sAttachment) loadAttachmentSignTargetsTx(ctx context.Context, tx gdb.TX
 			locatorByAttachment[queueItem.AttachmentId] = queueItem.Url
 		}
 	}
-	expires, err := attachmentConfigInt64Tx(ctx, tx, tenantId, "upload.signUrlExpireSeconds", 300)
-	if err != nil {
-		return nil, err
-	}
-	targets := make([]attachmentSignTarget, 0, len(attachments))
-	for _, attachment := range attachments {
-		locator, err := AttachmentLocatorFromSnapshot(locatorByAttachment[attachment.Id], attachment.Driver, attachment.Path)
-		if err != nil {
-			return nil, err
-		}
-		targets = append(targets, attachmentSignTarget{
-			ID: attachment.Id, Name: attachment.Name, Size: attachment.Size, MimeType: attachment.MimeType,
-			Driver: attachment.Driver, Locator: locator, Expires: expires,
-		})
-	}
-	return targets, nil
+	return locatorByAttachment, nil
 }
 
 func (s *sAttachment) signAttachmentSignTarget(ctx context.Context, tenantId string, target attachmentSignTarget) (*model.AttachmentSignURLOutput, error) {
@@ -1009,12 +1034,15 @@ func (s localAttachmentStorage) Plan(ctx context.Context, tenantId string, attac
 	if err := validateAttachmentTenantSegment(tenantId); err != nil {
 		return nil, AttachmentObjectLocator{}, err
 	}
-	maxSizeMb, err := attachmentRuntimeInt64Strict(ctx, "upload.maxSizeMb", 100)
-	if err != nil {
-		return nil, AttachmentObjectLocator{}, err
-	}
-	if err := validateUploadSize(source.size, maxSizeMb); err != nil {
-		return nil, AttachmentObjectLocator{}, err
+	// 迁移已有附件时沿用原文件，不再按当前上传上限拒绝。
+	if !source.relocating {
+		maxSizeMb, err := attachmentRuntimeInt64Strict(ctx, "upload.maxSizeMb", 100)
+		if err != nil {
+			return nil, AttachmentObjectLocator{}, err
+		}
+		if err := validateUploadSize(source.size, maxSizeMb); err != nil {
+			return nil, AttachmentObjectLocator{}, err
+		}
 	}
 
 	originalName := sanitizeUploadFilename(source.name)
@@ -1236,12 +1264,14 @@ func planRemoteUploadObject(ctx context.Context, tenantId string, attachmentId i
 	if err := validateAttachmentTenantSegment(tenantId); err != nil {
 		return nil, err
 	}
-	maxSizeMb, err := attachmentRuntimeInt64Strict(ctx, "upload.maxSizeMb", 100)
-	if err != nil {
-		return nil, err
-	}
-	if err := validateUploadSize(source.size, maxSizeMb); err != nil {
-		return nil, err
+	if !source.relocating {
+		maxSizeMb, err := attachmentRuntimeInt64Strict(ctx, "upload.maxSizeMb", 100)
+		if err != nil {
+			return nil, err
+		}
+		if err := validateUploadSize(source.size, maxSizeMb); err != nil {
+			return nil, err
+		}
 	}
 	originalName := sanitizeUploadFilename(source.name)
 	if !source.generatedByServer {

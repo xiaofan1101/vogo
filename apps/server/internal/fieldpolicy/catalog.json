@@ -6,6 +6,7 @@
     "GET /admin/auth/field-access": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/auth/identity/providers": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/cms/site": "dedicated infrastructure or aggregate endpoint",
+    "GET /admin/config/changes": "dedicated infrastructure or aggregate endpoint",
     "GET /admin/config/settings": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/cron/handlers": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/cron/preview": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -49,6 +50,8 @@
     "GET /admin/queue/list": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/queue/overview": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/storage-config/list": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/storage-config/migrations": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/storage-config/usage": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/user/info": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/user/notification-preferences": "dedicated infrastructure or aggregate endpoint",
     "GET /admin/user/profile": "dedicated infrastructure or aggregate endpoint",
@@ -114,6 +117,7 @@
     "POST /admin/storage-config/default": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/storage-config/delete": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/storage-config/edit": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/storage-config/migrate": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/storage-config/test": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/user/change-password": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/user/notification-preferences": "dedicated infrastructure or aggregate endpoint",
@@ -123,7 +127,6 @@
     "attachment": "system:attachment",
     "audit": "platform:audit",
     "cmsArticle": "cms:article",
-    "config": "system:config",
     "configApp": "config-center:app",
     "configCluster": "config-center:cluster",
     "configEnvironment": "config-center:environment",
@@ -453,6 +456,7 @@
         "deleted_at",
         "must_change_password",
         "locked_until",
+        "last_login_at",
         "delete_batch_id"
       ],
       "owner": "system:user",
@@ -1839,7 +1843,7 @@
       "table": "sys_attachment_delete_queue"
     },
     {
-      "classification": "resource",
+      "classification": "internal",
       "columns": [
         "id",
         "tenant_id",
@@ -1858,8 +1862,22 @@
         "updated_at",
         "deleted_at"
       ],
-      "owner": "system:config",
+      "owner": "",
       "table": "sys_config"
+    },
+    {
+      "classification": "internal",
+      "columns": [
+        "id",
+        "tenant_id",
+        "config_key",
+        "old_value",
+        "new_value",
+        "created_by",
+        "created_at"
+      ],
+      "owner": "",
+      "table": "sys_config_change"
     },
     {
       "classification": "resource",
@@ -2033,6 +2051,12 @@
       "columns": [],
       "owner": "",
       "table": "sys_storage_config"
+    },
+    {
+      "classification": "internal",
+      "columns": [],
+      "owner": "",
+      "table": "sys_storage_migration"
     },
     {
       "classification": "resource",
@@ -2754,6 +2778,21 @@
           "nameEn": "Is last platform super admin",
           "output": true,
           "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "lastLoginAt",
+          "column": "last_login_at",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "最后登录时间",
+          "nameEn": "Last login at",
+          "output": true,
+          "sensitive": false,
+          "sources": [],
           "writable": false
         },
         {
@@ -5201,6 +5240,165 @@
       "code": "system:dict-type",
       "fields": [
         {
+          "allowedModes": ["hidden", "readonly", "editable"],
+          "code": "dictionaries",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "editable",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Dictionaries",
+          "nameEn": "Dictionaries",
+          "output": false,
+          "sensitive": false,
+          "writable": true
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "dictionaries.cssClass",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "CSS 类",
+          "nameEn": "Dictionaries.css class",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "dictionaries.isDefault",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "默认项",
+          "nameEn": "Dictionaries.is default",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "dictionaries.label",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "标签",
+          "nameEn": "Dictionaries.label",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "dictionaries.listClass",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "列表样式",
+          "nameEn": "Dictionaries.list class",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "dictionaries.name",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "名称",
+          "nameEn": "Dictionaries.name",
+          "output": true,
+          "sensitive": false,
+          "sources": ["system:dict-type.name"],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "dictionaries.remark",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "备注",
+          "nameEn": "Dictionaries.remark",
+          "output": true,
+          "sensitive": false,
+          "sources": ["system:dict-type.remark"],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "dictionaries.sort",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "排序",
+          "nameEn": "Dictionaries.sort",
+          "output": true,
+          "sensitive": false,
+          "sources": ["system:dict-type.sort"],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "dictionaries.status",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "状态",
+          "nameEn": "Dictionaries.status",
+          "output": true,
+          "sensitive": false,
+          "sources": ["system:dict-type.status"],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "dictionaries.type",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "类型",
+          "nameEn": "Dictionaries.type",
+          "output": true,
+          "sensitive": false,
+          "sources": ["system:dict-type.type"],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "dictionaries.value",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "值",
+          "nameEn": "Dictionaries.value",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
           "allowedModes": ["hidden", "readonly"],
           "code": "inherited",
           "column": "",
@@ -5288,6 +5486,20 @@
           "sensitive": false,
           "sources": [],
           "writable": true
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "types",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Types",
+          "nameEn": "Types",
+          "output": true,
+          "sensitive": false,
+          "writable": false
         },
         {
           "allowedModes": ["hidden", "readonly"],
@@ -5460,6 +5672,8 @@
         "system:dict-type:add",
         "system:dict-type:delete",
         "system:dict-type:edit",
+        "system:dict-type:export",
+        "system:dict-type:import",
         "system:dict-type:list",
         "system:dict-type:status"
       ],
@@ -5812,245 +6026,6 @@
       "table": "sys_dict_data"
     },
     {
-      "code": "system:config",
-      "fields": [
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "deletedAt",
-          "column": "deleted_at",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "删除时间",
-          "nameEn": "Deleted at",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "deletedBy",
-          "column": "deleted_by",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "删除人",
-          "nameEn": "Deleted by",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "createdAt",
-          "column": "created_at",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "创建时间",
-          "nameEn": "Created at",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "createdBy",
-          "column": "created_by",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "创建人",
-          "nameEn": "Created by",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "groupName",
-          "column": "group_name",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "分组",
-          "nameEn": "Group name",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "id",
-          "column": "id",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "记录 ID",
-          "nameEn": "Id",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "key",
-          "column": "key",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "键名",
-          "nameEn": "Key",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "name",
-          "column": "name",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "名称",
-          "nameEn": "Name",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "remark",
-          "column": "remark",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "备注",
-          "nameEn": "Remark",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "sort",
-          "column": "sort",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "排序",
-          "nameEn": "Sort",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "status",
-          "column": "status",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "状态",
-          "nameEn": "Status",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "tenantId",
-          "column": "tenant_id",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "租户标识",
-          "nameEn": "Tenant id",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "type",
-          "column": "type",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "类型",
-          "nameEn": "Type",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "updatedAt",
-          "column": "updated_at",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "修改时间",
-          "nameEn": "Updated at",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "updatedBy",
-          "column": "updated_by",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "修改人",
-          "nameEn": "Updated by",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "value",
-          "column": "value",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "值",
-          "nameEn": "Value",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        }
-      ],
-      "hasTenant": true,
-      "module": "system",
-      "name": "系统配置",
-      "nameEn": "System settings",
-      "permissions": [],
-      "readOnly": false,
-      "schema": "shared",
-      "table": "sys_config"
-    },
-    {
       "code": "system:attachment",
       "fields": [
         {
@@ -6127,11 +6102,11 @@
           "writable": false
         },
         {
-          "allowedModes": ["hidden", "readonly"],
+          "allowedModes": ["hidden", "readonly", "editable"],
           "code": "name",
           "column": "name",
           "columnPath": [],
-          "defaultMode": "readonly",
+          "defaultMode": "editable",
           "fixedReason": "",
           "group": "business",
           "name": "名称",
@@ -6139,7 +6114,7 @@
           "output": true,
           "sensitive": false,
           "sources": [],
-          "writable": false
+          "writable": true
         },
         {
           "allowedModes": ["hidden", "readonly"],
@@ -6395,6 +6370,7 @@
       "permissions": [
         "system:attachment:delete",
         "system:attachment:list",
+        "system:attachment:rename",
         "system:attachment:upload"
       ],
       "readOnly": false,
@@ -6819,6 +6795,48 @@
           "sensitive": false,
           "sources": [],
           "writable": true
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "lastRunAt",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Last run at",
+          "nameEn": "Last run at",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "lastRunError",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Last run error",
+          "nameEn": "Last run error",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "lastRunStatus",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Last run status",
+          "nameEn": "Last run status",
+          "output": true,
+          "sensitive": false,
+          "writable": false
         },
         {
           "allowedModes": ["hidden", "readonly", "editable"],
@@ -29379,6 +29397,14 @@
       "recordKey": "",
       "resource": "agent-manager:node"
     },
+    "GET /admin/attachment/download": {
+      "inputs": {},
+      "operation": "AttachmentDownload",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
+      "resource": "system:attachment"
+    },
     "GET /admin/attachment/list": {
       "inputs": {},
       "operation": "AttachmentList",
@@ -29847,6 +29873,9 @@
         "items[].cronExpression": "system:cron.cronExpression",
         "items[].groupName": "system:cron.groupName",
         "items[].invokeTarget": "system:cron.invokeTarget",
+        "items[].lastRunAt": "system:cron.lastRunAt",
+        "items[].lastRunError": "system:cron.lastRunError",
+        "items[].lastRunStatus": "system:cron.lastRunStatus",
         "items[].misfirePolicy": "system:cron.misfirePolicy",
         "items[].name": "system:cron.name",
         "items[].nextTriggerAt": "system:cron.nextTriggerAt",
@@ -31715,6 +31744,7 @@
         "items[].identitySourceId": "system:user.identitySourceId",
         "items[].isLastPlatformSuperAdmin": "system:user.isLastPlatformSuperAdmin",
         "items[].isLocked": "system:user.isLocked",
+        "items[].lastLoginAt": "system:user.lastLoginAt",
         "items[].lockedUntil": "system:user.lockedUntil",
         "items[].phone": "system:user.phone",
         "items[].postIds": "system:user.postIds",
@@ -31899,6 +31929,16 @@
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
+      "resource": "system:attachment"
+    },
+    "POST /admin/attachment/rename": {
+      "inputs": {
+        "name": "system:attachment.name"
+      },
+      "operation": "AttachmentRename",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "id",
       "resource": "system:attachment"
     },
     "POST /admin/attachment/upload": {
@@ -32402,6 +32442,40 @@
       "recordKey": "id",
       "resource": "system:dict-type"
     },
+    "POST /admin/dict-type/export": {
+      "inputs": {},
+      "operation": "DictTypeExport",
+      "outputs": {
+        "dictionaries[].items[].cssClass": "system:dict-type.dictionaries.cssClass",
+        "dictionaries[].items[].isDefault": "system:dict-type.dictionaries.isDefault",
+        "dictionaries[].items[].label": "system:dict-type.dictionaries.label",
+        "dictionaries[].items[].listClass": "system:dict-type.dictionaries.listClass",
+        "dictionaries[].items[].remark": "system:dict-type.dictionaries.remark",
+        "dictionaries[].items[].sort": "system:dict-type.dictionaries.sort",
+        "dictionaries[].items[].status": "system:dict-type.dictionaries.status",
+        "dictionaries[].items[].value": "system:dict-type.dictionaries.value",
+        "dictionaries[].name": "system:dict-type.dictionaries.name",
+        "dictionaries[].remark": "system:dict-type.dictionaries.remark",
+        "dictionaries[].sort": "system:dict-type.dictionaries.sort",
+        "dictionaries[].status": "system:dict-type.dictionaries.status",
+        "dictionaries[].type": "system:dict-type.dictionaries.type"
+      },
+      "queries": {},
+      "recordKey": "ids",
+      "resource": "system:dict-type"
+    },
+    "POST /admin/dict-type/import": {
+      "inputs": {
+        "dictionaries": "system:dict-type.dictionaries"
+      },
+      "operation": "DictTypeImport",
+      "outputs": {
+        "types": "system:dict-type.types"
+      },
+      "queries": {},
+      "recordKey": "",
+      "resource": "system:dict-type"
+    },
     "POST /admin/dict-type/status": {
       "inputs": {
         "status": "system:dict-type.status"
@@ -32890,6 +32964,14 @@
       "outputs": {},
       "queries": {},
       "recordKey": "id",
+      "resource": "system:menu"
+    },
+    "POST /admin/menu/sort": {
+      "inputs": {},
+      "operation": "MenuSort",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
       "resource": "system:menu"
     },
     "POST /admin/menu/status": {
@@ -33548,6 +33630,16 @@
       "recordKey": "ids",
       "resource": "system:user"
     },
+    "POST /admin/user/dept": {
+      "inputs": {
+        "deptId": "system:user.deptId"
+      },
+      "operation": "UserDept",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
+      "resource": "system:user"
+    },
     "POST /admin/user/edit": {
       "inputs": {
         "avatar": "system:user.avatar",
@@ -33602,7 +33694,7 @@
       "operation": "UserResetPassword",
       "outputs": {},
       "queries": {},
-      "recordKey": "id",
+      "recordKey": "ids",
       "resource": "system:user"
     },
     "POST /admin/user/status": {

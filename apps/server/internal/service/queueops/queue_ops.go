@@ -23,6 +23,7 @@ import (
 	"vogo/internal/security/safelog"
 	"vogo/internal/service/system/exporttask"
 	"vogo/internal/tenancy"
+	"vogo/internal/utility/batchids"
 )
 
 // 业务队列只运维平台自身的后台队列；任务中心的执行记录与告警投递在任务中心处理。
@@ -130,6 +131,9 @@ func (s *Service) listCoreQueue(ctx context.Context, input *model.QueueListInput
 			if input.Status != "" {
 				query = query.Where(do.SysAttachmentDeleteQueue{Status: input.Status})
 			}
+			if keyword := strings.TrimSpace(input.Keyword); keyword != "" {
+				query = query.Where("attachment_id::text = ?", keyword)
+			}
 			total, err := query.Count()
 			if err != nil {
 				return err
@@ -156,6 +160,10 @@ func (s *Service) listCoreQueue(ctx context.Context, input *model.QueueListInput
 			query := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{TenantId: tenantID, CreatedBy: bizctx.UserID(ctx)})
 			if input.Status != "" {
 				query = query.Where(do.SysExportTask{Status: input.Status})
+			}
+			if keyword := strings.TrimSpace(input.Keyword); keyword != "" {
+				pattern := "%" + keyword + "%"
+				query = query.Where("(export_type ILIKE ? OR file_name ILIKE ?)", pattern, pattern)
 			}
 			total, err := query.Count()
 			if err != nil {
@@ -186,6 +194,10 @@ func (s *Service) listCoreQueue(ctx context.Context, input *model.QueueListInput
 			query := dao.MonitorAlertDelivery.Ctx(ctx).TX(tx).Where(do.MonitorAlertDelivery{TenantId: tenantID})
 			if input.Status != "" {
 				query = query.Where(do.MonitorAlertDelivery{Status: input.Status})
+			}
+			if keyword := strings.TrimSpace(input.Keyword); keyword != "" {
+				pattern := "%" + keyword + "%"
+				query = query.Where("(incident_id::text = ? OR channel ILIKE ? OR receiver_masked ILIKE ?)", keyword, pattern, pattern)
 			}
 			total, err := query.Count()
 			if err != nil {
@@ -218,7 +230,23 @@ func (s *Service) listCoreQueue(ctx context.Context, input *model.QueueListInput
 	return output, err
 }
 
-func (s *Service) Retry(ctx context.Context, queue string, id int64) error {
+// Retry 把选中的失败项重新排队；任一项已不是失败状态时整批都不改动。
+func (s *Service) Retry(ctx context.Context, queue string, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	return tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, _ gdb.TX) error {
+		for _, id := range ids {
+			if err := s.retryOne(ctx, queue, id); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (s *Service) retryOne(ctx context.Context, queue string, id int64) error {
 	switch queue {
 	case QueueExport:
 		return exporttask.ExportTask().Retry(ctx, id)

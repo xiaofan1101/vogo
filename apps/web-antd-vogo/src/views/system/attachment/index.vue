@@ -3,14 +3,19 @@ import type { Dayjs } from 'dayjs';
 
 import { computed, onMounted, reactive, ref } from 'vue';
 
+import { downloadFileFromBlob } from '@vben/utils';
+
 import { message, Modal } from 'ant-design-vue';
+import dayjs from 'dayjs';
 
 import {
   type AttachmentApi,
   deleteAttachmentApi,
+  downloadAttachmentsApi,
   getAttachmentListApi,
   getAttachmentReferencesApi,
   getAttachmentUsageApi,
+  renameAttachmentApi,
   signAttachmentUrlApi,
   uploadAttachmentApi,
 } from '#/api/system/attachment';
@@ -19,8 +24,10 @@ import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { formatFileSize } from '#/utils/format-file-size';
 
 import { ATTACHMENT_DRIVERS, uploadedRangeParams } from './attachment-filters';
+import { renamedFileName, splitFileName } from './attachment-rename';
 import { uploadProblem } from './upload-check';
 
 defineOptions({ name: 'AttachmentManagement' });
@@ -93,18 +100,60 @@ const {
   handleBatchDelete,
   loadingAction: batchLoadingAction,
   rowSelection: batchRowSelection,
+  selectedIds: batchSelectedIds,
   selectedRowKeys: batchSelectedRowKeys,
 } = useTableBatchSelection<AttachmentApi.Item>({
   deleteRequest: deleteAttachmentApi,
   onSuccess: loadData,
 });
 
-/** Format the file size. */
-function formatSize(size: number): string {
-  if (size < 1024) return `${size} B`;
-  if (size < 1024 * 1024) return `${(size / 1024).toFixed(2)} KB`;
-  if (size < 1024 * 1024 * 1024) return `${(size / 1024 / 1024).toFixed(2)} MB`;
-  return `${(size / 1024 / 1024 / 1024).toFixed(2)} GB`;
+// 与后端单次打包上限一致。
+const ARCHIVE_MAX_FILES = 50;
+const archiving = ref(false);
+async function handleBatchDownload() {
+  if (batchSelectedIds.value.length > ARCHIVE_MAX_FILES) {
+    message.warning($t('system.texts.archiveTooManyArg0', { arg0: ARCHIVE_MAX_FILES }));
+    return;
+  }
+  archiving.value = true;
+  try {
+    const blob = await downloadAttachmentsApi(batchSelectedIds.value);
+    downloadFileFromBlob({
+      fileName: `files-${dayjs().format('YYYYMMDD-HHmmss')}.zip`,
+      source: blob,
+    });
+  } finally {
+    archiving.value = false;
+  }
+}
+
+const renameOpen = ref(false);
+const renaming = ref(false);
+const renameTarget = ref<AttachmentApi.Item>();
+const renameStem = ref('');
+const renameExt = ref('');
+function handleRename(record: AttachmentApi.Item) {
+  const parts = splitFileName(record.name);
+  renameTarget.value = record;
+  renameStem.value = parts.stem;
+  renameExt.value = parts.ext;
+  renameOpen.value = true;
+}
+async function handleRenameSubmit() {
+  const name = renamedFileName(renameStem.value, renameExt.value);
+  if (!renameTarget.value || !name) {
+    message.warning($t('system.texts.fileNameInvalid'));
+    return;
+  }
+  renaming.value = true;
+  try {
+    await renameAttachmentApi(renameTarget.value.id, name);
+    message.success($t('system.texts.operationSuccessful'));
+    renameOpen.value = false;
+    await loadData();
+  } finally {
+    renaming.value = false;
+  }
 }
 
 const MB = 1024 * 1024;
@@ -123,8 +172,8 @@ const usagePercent = computed(() =>
 
 const usageText = computed(() =>
   usage.value.quotaMb > 0
-    ? `${formatSize(usage.value.totalSize)} / ${formatSize(usage.value.quotaMb * MB)}`
-    : formatSize(usage.value.totalSize),
+    ? `${formatFileSize(usage.value.totalSize)} / ${formatFileSize(usage.value.quotaMb * MB)}`
+    : formatFileSize(usage.value.totalSize),
 );
 
 async function loadUsage() {
@@ -311,6 +360,14 @@ useFieldAccess('system:attachment');
         @clear="clearBatchSelection"
         @delete="handleBatchDelete"
       />
+      <a-button
+        v-access:code="'system:attachment:list'"
+        :disabled="batchSelectedIds.length === 0"
+        :loading="archiving"
+        @click="handleBatchDownload"
+      >
+        {{ $t('system.texts.downloadSelected') }}
+      </a-button>
       <a-upload
         :before-upload="beforeUpload"
         :custom-request="handleUpload"
@@ -367,7 +424,7 @@ useFieldAccess('system:attachment');
             <span v-else class="attachment-ext">{{ (record.ext || '?').toUpperCase() }}</span>
           </template>
           <template v-if="column.dataIndex === 'size'">
-            {{ formatSize(record.size) }}
+            {{ formatFileSize(record.size) }}
           </template>
           <template v-if="column.key === 'action'">
             <a-button
@@ -396,6 +453,14 @@ useFieldAccess('system:attachment');
               {{ $t('system.texts.references') }}
             </a-button>
             <a-button
+              v-access:code="'system:attachment:rename'"
+              size="small"
+              type="link"
+              @click="handleRename(record as AttachmentApi.Item)"
+            >
+              {{ $t('system.texts.rename') }}
+            </a-button>
+            <a-button
               v-access:code="'system:attachment:delete'"
               danger
               size="small"
@@ -408,6 +473,24 @@ useFieldAccess('system:attachment');
         </template>
       </a-table>
     </div>
+    <a-modal
+      v-model:open="renameOpen"
+      :confirm-loading="renaming"
+      :title="$t('system.texts.rename')"
+      @ok="handleRenameSubmit"
+    >
+      <a-form layout="vertical">
+        <a-form-item
+          :extra="$t('system.texts.renameKeepsExtension')"
+          :label="$t('system.texts.fileName')"
+          required
+        >
+          <a-input v-model:value="renameStem" :maxlength="200">
+            <template v-if="renameExt" #addonAfter>{{ renameExt }}</template>
+          </a-input>
+        </a-form-item>
+      </a-form>
+    </a-modal>
     <a-modal
       v-model:open="referencesOpen"
       :footer="null"

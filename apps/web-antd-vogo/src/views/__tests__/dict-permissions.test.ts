@@ -4,17 +4,25 @@ import { dictItemActions, dictTypeActions } from '../system/dict/dict-permission
 
 describe('dictionary actions', () => {
   it('keeps built-in dictionaries and inherited platform dictionaries intact', () => {
-    expect(dictTypeActions({})).toEqual({ delete: true, edit: true, editCode: true, toggle: true });
+    expect(dictTypeActions({})).toEqual({
+      delete: true,
+      edit: true,
+      editCode: true,
+      export: true,
+      toggle: true,
+    });
     expect(dictTypeActions({ isBuiltin: true })).toEqual({
       delete: false,
       edit: true,
       editCode: false,
+      export: true,
       toggle: false,
     });
     expect(dictTypeActions({ inherited: true })).toEqual({
       delete: false,
       edit: false,
       editCode: false,
+      export: false,
       toggle: false,
     });
   });

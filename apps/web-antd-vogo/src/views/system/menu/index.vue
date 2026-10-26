@@ -1,9 +1,17 @@
 <script lang="ts" setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 
+import { useAccess } from '@vben/access';
+
 import { message, Modal } from 'ant-design-vue';
 
-import { deleteMenuApi, getMenuListApi, type MenuApi, setMenuStatusApi } from '#/api/system/menu';
+import {
+  deleteMenuApi,
+  getMenuListApi,
+  type MenuApi,
+  setMenuStatusApi,
+  sortMenuApi,
+} from '#/api/system/menu';
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
@@ -21,6 +29,7 @@ import { filterListTree } from '#/utils/list-filters';
 import { localizeBuiltInMenuTitle } from '#/utils/navigation';
 
 import MenuEdit from './edit.vue';
+import { moveMenu } from './menu-sort';
 import { MENU_TYPE, MENU_TYPES } from './menu-type';
 
 defineOptions({ name: 'MenuManagement' });
@@ -108,6 +117,44 @@ function handleDelete(record: MenuApi.Item) {
 
 function handleSuccess() {
   loadData();
+}
+
+const { hasAccessByCodes } = useAccess();
+const canSort = computed(() => hasAccessByCodes(['system:menu:edit']));
+const draggingId = ref<string>();
+
+async function handleDrop(target: MenuApi.Item) {
+  const draggedId = draggingId.value;
+  draggingId.value = undefined;
+  const order = draggedId ? moveMenu(dataSource.value, draggedId, target.id) : undefined;
+  if (!order) return;
+  await sortMenuApi(order.pid, order.ids);
+  message.success($t('system.texts.operationSuccessful'));
+  await loadData();
+}
+
+// 拖动整行调整同级顺序；跨父级移动请在编辑里修改上级菜单。
+function menuRowProps(record: MenuApi.Item) {
+  if (!canSort.value) return {};
+  return {
+    draggable: true,
+    onDragend: () => {
+      draggingId.value = undefined;
+    },
+    onDragover: (event: DragEvent) => {
+      if (draggingId.value && moveMenu(dataSource.value, draggingId.value, record.id))
+        event.preventDefault();
+    },
+    onDragstart: (event: DragEvent) => {
+      event.stopPropagation();
+      draggingId.value = record.id;
+      if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+    },
+    onDrop: (event: DragEvent) => {
+      event.preventDefault();
+      void handleDrop(record);
+    },
+  };
 }
 
 onMounted(() => {
@@ -230,9 +277,13 @@ useFieldAccess('system:menu');
       </a-button>
     </template>
     <div class="px-5 pb-5">
+      <p v-if="canSort" class="mb-2 text-sm text-muted-foreground">
+        {{ $t('system.texts.dragMenuToSort') }}
+      </p>
       <a-table
         :key="JSON.stringify(appliedListSearch)"
         :columns="columns"
+        :custom-row="menuRowProps"
         :data-source="filteredList"
         :loading="loading"
         :pagination="false"

@@ -86,6 +86,9 @@ func (s *sConfig) SaveSettings(ctx context.Context, in model.ConfigSaveInput) er
 	}
 	userId := bizctx.UserID(ctx)
 	err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		if err := recordConfigChangesTx(ctx, tx, tenant, in); err != nil {
+			return err
+		}
 		for key, value := range in.Values {
 			def, _ := DefinitionFor(key)
 			if err := s.UpsertForTenantTx(ctx, tx, UpsertRuntimeValueInput{

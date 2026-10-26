@@ -37,6 +37,10 @@ type CronItem struct {
 	Remark         string `json:"remark"`
 	// NextTriggerAt 是下一次计划执行时间，停用或没有计划时为空。
 	NextTriggerAt string `json:"nextTriggerAt"`
+	// LastRunStatus 是最近一次执行的状态，从未执行时为 null；状态值与执行日志一致。
+	LastRunStatus *int   `json:"lastRunStatus"`
+	LastRunAt     string `json:"lastRunAt"`
+	LastRunError  string `json:"lastRunError"`
 }
 
 // CronHandlersReq 可以作为调用目标的已注册处理器

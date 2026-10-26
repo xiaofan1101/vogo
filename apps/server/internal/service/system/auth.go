@@ -154,6 +154,11 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 		if err != nil {
 			return err
 		}
+		// 记录最近登录时间；Unscoped 避免自动刷新修改时间，登录不算修改账号。
+		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Unscoped().Where(do.AdminUser{TenantId: user.TenantId, Id: user.Id}).
+			Data(do.AdminUser{LastLoginAt: gtime.Now()}).Update(); err != nil {
+			return err
+		}
 
 		res = &model.LoginOutput{
 			UserID:             user.Id,

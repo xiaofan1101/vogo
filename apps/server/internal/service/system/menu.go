@@ -578,6 +578,43 @@ func (s *sMenu) SetStatus(ctx context.Context, ids []int64, status int) error {
 	})
 }
 
+// Sort 按拖拽结果重排同一父级下的菜单；必须提交该父级的全部子菜单，避免与并发修改交错出半新半旧的顺序。
+func (s *sMenu) Sort(ctx context.Context, pid int64, ids []int64) error {
+	// 保留提交的先后顺序；数量与归属在事务里逐个核对同级菜单。
+	ids = batchids.UniqueInt64s(ids)
+	requestContext := bizctx.Current(ctx)
+	tenantId := requestContext.TenantID
+	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		siblings, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenantId, Pid: pid}).
+			Fields("id, auth_code, path").LockUpdate().All()
+		if err != nil {
+			return err
+		}
+		if len(siblings) != len(ids) {
+			return inputerror.Invalid("菜单已被修改，请刷新后重试")
+		}
+		sortById := make(map[int64]int, len(ids))
+		for index, id := range ids {
+			sortById[id] = index + 1
+		}
+		for _, sibling := range siblings {
+			if _, ok := sortById[sibling["id"].Int64()]; !ok {
+				return inputerror.Invalid("菜单已被修改，请刷新后重试")
+			}
+			if tenantId != consts.DefaultTenantId && IsProtectedPlatformMenuRow(sibling["auth_code"].String(), sibling["path"].String()) {
+				return NewProtectedPlatformPermissionError()
+			}
+		}
+		for _, id := range ids {
+			if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{Id: id, TenantId: tenantId}).
+				Data(do.AdminMenu{Sort: sortById[id], UpdatedBy: requestContext.UserID}).Update(); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 // GetAccessCodes 获取用户权限码（按钮权限）
 func (s *sMenu) GetAccessCodes(ctx context.Context, userId int64) ([]string, error) {
 	tenantId := bizctx.TenantID(ctx)

@@ -4,6 +4,7 @@ import (
 	"context"
 
 	v1 "vogo/api/admin/system"
+	commonController "vogo/internal/controller/admin/common"
 	"vogo/internal/model"
 	systemconfig "vogo/internal/service/system/config"
 )
@@ -33,4 +34,20 @@ func (c *cConfig) Settings(ctx context.Context, req *v1.ConfigSettingsReq) (res 
 func (c *cConfig) Save(ctx context.Context, req *v1.ConfigSaveReq) (res *v1.ConfigSaveRes, err error) {
 	err = systemconfig.Config().SaveSettings(ctx, model.ConfigSaveInput{Values: req.Values, Reset: req.Reset})
 	return &v1.ConfigSaveRes{}, err
+}
+
+// Changes 获取系统配置变更记录
+func (c *cConfig) Changes(ctx context.Context, req *v1.ConfigChangeListReq) (res *v1.ConfigChangeListRes, err error) {
+	output, err := systemconfig.Config().Changes(ctx, model.ConfigChangeListInput{Key: req.Key, Page: req.Page, PageSize: req.PageSize})
+	if err != nil {
+		return nil, err
+	}
+	items := make([]v1.ConfigChangeItem, 0, len(output.Items))
+	for _, item := range output.Items {
+		items = append(items, v1.ConfigChangeItem{
+			AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Key: item.Key, Name: item.Name,
+			OldValue: item.OldValue, NewValue: item.NewValue,
+		})
+	}
+	return &v1.ConfigChangeListRes{Items: items, Total: output.Total}, nil
 }

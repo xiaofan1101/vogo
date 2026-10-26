@@ -6,7 +6,9 @@ import { message, Modal } from 'ant-design-vue';
 import {
   deleteDictTypeApi,
   type DictTypeApi,
+  exportDictTypesApi,
   getDictTypeListApi,
+  importDictTypesApi,
   setDictTypeStatusApi,
 } from '#/api/system/dict-type';
 import BusinessDataView from '#/components/business-data-view.vue';
@@ -28,6 +30,7 @@ import {
 
 import DictData from './data.vue';
 import { dictTypeActions } from './dict-permissions';
+import { dictTransferFileName, downloadJson, parseDictTransfer } from './dict-transfer';
 import DictTypeEdit from './edit.vue';
 
 defineOptions({ name: 'DictManagement' });
@@ -73,7 +76,7 @@ const columns = computed(() => [
   { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
   { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 240 },
+  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 280 },
 ]);
 const {
   clearSelection: clearBatchSelection,
@@ -81,6 +84,7 @@ const {
   handleBatchStatus,
   loadingAction: batchLoadingAction,
   rowSelection: batchRowSelection,
+  selectedIds: batchSelectedIds,
   selectedRowKeys: batchSelectedRowKeys,
 } = useTableBatchSelection<DictTypeApi.Item>({
   deleteRequest: deleteDictTypeApi,
@@ -171,6 +175,36 @@ function handleDictData(record: DictTypeApi.Item) {
   dataOpen.value = true;
 }
 
+const exporting = ref(false);
+const importing = ref(false);
+
+async function handleExport(ids: string[]) {
+  exporting.value = true;
+  try {
+    downloadJson(dictTransferFileName(), await exportDictTypesApi(ids));
+  } finally {
+    exporting.value = false;
+  }
+}
+
+// 导入按编码更新已有字典、按值更新已有字典项，文件里没有的字典项保留。
+async function handleImport(file: File) {
+  importing.value = true;
+  try {
+    const result = await importDictTypesApi(parseDictTransfer(await file.text()));
+    message.success(
+      $t('system.texts.dictImportedArg0Arg1', { arg0: result.types, arg1: result.items }),
+    );
+    invalidateDictOptions();
+    await loadData();
+  } catch (error) {
+    if (error instanceof Error && !('response' in error)) message.error(error.message);
+  } finally {
+    importing.value = false;
+  }
+  return false;
+}
+
 function handleSuccess() {
   loadData();
 }
@@ -251,6 +285,24 @@ useFieldAccess('system:dict-type');
         @disable="handleBatchStatus(false)"
         @enable="handleBatchStatus(true)"
       />
+      <a-button
+        v-access:code="'system:dict-type:export'"
+        :disabled="batchSelectedIds.length === 0"
+        :loading="exporting"
+        @click="handleExport(batchSelectedIds)"
+      >
+        {{ $t('system.texts.exportSelected') }}
+      </a-button>
+      <a-upload
+        accept=".json,application/json"
+        :before-upload="handleImport"
+        :disabled="importing"
+        :show-upload-list="false"
+      >
+        <a-button v-access:code="'system:dict-type:import'" :loading="importing">
+          {{ $t('system.texts.import') }}
+        </a-button>
+      </a-upload>
       <a-button v-access:code="'system:dict-type:add'" type="primary" @click="handleAdd">
         {{ $t('system.texts.addDictionaryType') }}
       </a-button>
@@ -303,6 +355,15 @@ useFieldAccess('system:dict-type');
               @click="handleEdit(record)"
             >
               {{ $t('system.texts.edit') }}
+            </a-button>
+            <a-button
+              v-if="dictTypeActions(record).export"
+              v-access:code="'system:dict-type:export'"
+              size="small"
+              type="link"
+              @click="handleExport([record.id])"
+            >
+              {{ $t('system.texts.export') }}
             </a-button>
             <a-button
               v-if="dictTypeActions(record).delete"

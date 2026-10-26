@@ -21,6 +21,7 @@ import {
 } from '#/utils/list-filters';
 
 import PostEdit from './edit.vue';
+import PostMembers from './members.vue';
 
 defineOptions({ name: 'PostManagement' });
 const extraFilters = reactive<ListFilterValues>({});
@@ -57,7 +58,7 @@ const columns = computed(() => [
   { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
   { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 160 },
+  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 200 },
 ]);
 const {
   clearSelection: clearBatchSelection,
@@ -123,6 +124,13 @@ function handleAdd() {
 function handleEdit(record: PostApi.Item) {
   editRecord.value = record;
   editOpen.value = true;
+}
+
+const membersOpen = ref(false);
+const membersPost = ref<PostApi.Item>();
+function handleMembers(record: PostApi.Item) {
+  membersPost.value = record;
+  membersOpen.value = true;
 }
 
 function handleDelete(record: PostApi.Item) {
@@ -250,6 +258,14 @@ useFieldAccess('system:post');
           </template>
           <template v-if="column.key === 'action'">
             <a-button
+              v-access:code="'system:user:list'"
+              size="small"
+              type="link"
+              @click="handleMembers(record)"
+            >
+              {{ $t('system.texts.members') }}
+            </a-button>
+            <a-button
               v-access:code="'system:post:edit'"
               size="small"
               type="link"
@@ -271,6 +287,7 @@ useFieldAccess('system:post');
       </a-table>
 
       <PostEdit v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
+      <PostMembers v-model:open="membersOpen" :post="membersPost" />
     </div>
   </BusinessDataView>
 </template>

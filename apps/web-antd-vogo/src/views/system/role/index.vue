@@ -48,6 +48,7 @@ const loading = ref(false);
 const dataSource = ref<RoleApi.Item[]>([]);
 const editOpen = ref(false);
 const editRecord = ref<RoleApi.Item | undefined>();
+const copySource = ref<RoleApi.Item | undefined>();
 const pagination = reactive({
   current: 1,
   pageSize: 10,
@@ -147,11 +148,19 @@ function handleReset() {
 
 function handleAdd() {
   editRecord.value = undefined;
+  copySource.value = undefined;
   editOpen.value = true;
 }
 
 function handleEdit(record: RoleApi.Item) {
   editRecord.value = record;
+  copySource.value = undefined;
+  editOpen.value = true;
+}
+
+function handleCopy(record: RoleApi.Item) {
+  editRecord.value = undefined;
+  copySource.value = record;
   editOpen.value = true;
 }
 
@@ -197,7 +206,12 @@ useFieldAccess('system:role');
 </script>
 
 <template>
-  <RoleEdit v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
+  <RoleEdit
+    v-model:open="editOpen"
+    :copy-from="copySource"
+    :record="editRecord"
+    @success="handleSuccess"
+  />
   <BusinessDataView
     :title="$t('system.texts.roleManagement')"
     resource="system:role"
@@ -317,6 +331,16 @@ useFieldAccess('system:role');
               @click="handleEdit(record)"
             >
               {{ $t('system.texts.edit') }}
+            </a-button>
+            <!-- 超级管理员的权限来自全部菜单而非勾选，复制出来没有意义。 -->
+            <a-button
+              v-access:code="'system:role:add'"
+              v-if="record.code !== 'superadmin'"
+              size="small"
+              type="link"
+              @click="handleCopy(record)"
+            >
+              {{ $t('system.texts.copy') }}
             </a-button>
             <a-button
               v-access:code="'system:role:delete'"

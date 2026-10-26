@@ -76,6 +76,19 @@ export async function signAttachmentUrlApi(
   });
 }
 
+/** 重命名文件；只改名称，后缀不变 */
+export async function renameAttachmentApi(id: string, name: string) {
+  return requestClient.post('/admin/attachment/rename', { id, name });
+}
+
+/** 把选中的文件打包成 zip 下载 */
+export async function downloadAttachmentsApi(ids: string[]) {
+  return requestClient.download<Blob>('/admin/attachment/download', {
+    params: { ids },
+    paramsSerializer: 'brackets',
+  });
+}
+
 /** 查看文件被哪些业务记录引用 */
 export async function getAttachmentReferencesApi(id: string) {
   return requestClient.get<{ items: AttachmentApi.Reference[] }>('/admin/attachment/references', {

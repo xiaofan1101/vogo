@@ -38,6 +38,28 @@ export namespace StorageConfigApi {
     status: number;
     remark: string;
   }
+
+  /** 一个配置在全部租户下保存的文件数与大小，含回收站里的文件。 */
+  export interface Usage {
+    configId: string;
+    fileCount: number;
+    totalSize: number;
+  }
+
+  /** 一次存储迁移的进度；源对象保留，lastError 是最近一个失败文件的原因。 */
+  export interface Migration {
+    id: string;
+    sourceConfigId: string;
+    targetConfigId: string;
+    /** stopped：目标存储不可用而停止，lastError 说明原因 */
+    status: 'done' | 'running' | 'stopped';
+    totalCount: number;
+    migratedCount: number;
+    failedCount: number;
+    lastError: string;
+    createdAt: string;
+    finishedAt: string;
+  }
 }
 
 /** 获取存储配置列表 */
@@ -63,4 +85,24 @@ export async function deleteStorageConfigApi(id: string) {
 /** 写入并删除探测文件，检查存储是否可用 */
 export async function testStorageConfigApi(id: string) {
   return requestClient.post('/admin/storage-config/test', { id });
+}
+
+/** 按存储配置统计文件 */
+export async function getStorageConfigUsageApi() {
+  return requestClient.get<{ items: StorageConfigApi.Usage[] }>('/admin/storage-config/usage');
+}
+
+/** 把源配置下的全部文件迁到目标配置，由后台分批复制 */
+export async function migrateStorageConfigApi(sourceId: string, targetId: string) {
+  return requestClient.post<{ id: string }>('/admin/storage-config/migrate', {
+    sourceId,
+    targetId,
+  });
+}
+
+/** 最近的存储迁移及进度 */
+export async function getStorageMigrationsApi() {
+  return requestClient.get<{ items: StorageConfigApi.Migration[] }>(
+    '/admin/storage-config/migrations',
+  );
 }

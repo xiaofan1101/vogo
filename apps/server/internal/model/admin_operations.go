@@ -246,6 +246,28 @@ type ConfigSaveInput struct {
 	Reset  []string
 }
 
+// ConfigChangeListInput 查询系统配置变更记录；Key 为空时查看全部配置。
+type ConfigChangeListInput struct {
+	Key      string
+	Page     int
+	PageSize int
+}
+
+// ConfigChangeItem 一次配置变更；OldValue 为 nil 表示修改前使用默认值或平台值，NewValue 为 nil 表示恢复默认。
+type ConfigChangeItem struct {
+	AuditInfo
+	Id       int64
+	Key      string
+	Name     string
+	OldValue *string
+	NewValue *string
+}
+
+type ConfigChangeListOutput struct {
+	Items []ConfigChangeItem
+	Total int
+}
+
 type CronListInput struct {
 	Filters      string
 	InvokeTarget string
@@ -272,6 +294,11 @@ type CronItem struct {
 	Remark         string
 	// NextTriggerAt 是下一次计划执行时间，停用或没有计划时为空。
 	NextTriggerAt string
+	// LastRunStatus 是最近一次执行（含手动执行和重试）的状态，从未执行时为 nil；
+	// LastRunAt 取结束、开始或排队时间中最晚记录的一个。
+	LastRunStatus *int
+	LastRunAt     string
+	LastRunError  string
 }
 
 type CronListOutput struct {
@@ -506,8 +533,10 @@ type UserItem struct {
 	PostIds          string
 	RoleIds          []string
 	// RoleNames 是生效的角色（含身份源授予）名称；PostNames 是岗位名称，受岗位字段权限控制。
-	RoleNames                []string
-	PostNames                []string
+	RoleNames []string
+	PostNames []string
+	// LastLoginAt 是最近一次登录成功的时间，从未登录时为空。
+	LastLoginAt              *gtime.Time
 	IsPlatformSuperAdmin     bool
 	IsLastPlatformSuperAdmin bool
 	DeptScopeIds             []string

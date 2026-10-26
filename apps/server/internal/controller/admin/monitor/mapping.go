@@ -38,7 +38,8 @@ func mapCronListInput(req *v1.CronListReq) *model.CronListInput {
 func mapCronListOutput(output *model.CronListOutput) *v1.CronListRes {
 	items := make([]v1.CronItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.CronItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Name: item.Name, GroupName: item.GroupName, InvokeTarget: item.InvokeTarget, CronExpression: item.CronExpression, MisfirePolicy: item.MisfirePolicy, Concurrent: item.Concurrent, Status: item.Status, Sort: item.Sort, Remark: item.Remark, NextTriggerAt: item.NextTriggerAt})
+		items = append(items, v1.CronItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Name: item.Name, GroupName: item.GroupName, InvokeTarget: item.InvokeTarget, CronExpression: item.CronExpression, MisfirePolicy: item.MisfirePolicy, Concurrent: item.Concurrent, Status: item.Status, Sort: item.Sort, Remark: item.Remark, NextTriggerAt: item.NextTriggerAt,
+			LastRunStatus: item.LastRunStatus, LastRunAt: item.LastRunAt, LastRunError: item.LastRunError})
 	}
 	return &v1.CronListRes{Items: items, Total: output.Total}
 }

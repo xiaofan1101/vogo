@@ -289,6 +289,14 @@ func (s *sStorageConfig) SetDefault(ctx context.Context, id int64) error {
 		if config.Status != consts.StatusEnabled {
 			return inputerror.Invalid("停用的存储配置不能设为默认")
 		}
+		migrating, err := dbmodel.PublicTX(ctx, tx, dao.SysStorageMigration).
+			Where(do.SysStorageMigration{SourceConfigId: id, Status: storageMigrationRunning}).Count()
+		if err != nil {
+			return err
+		}
+		if migrating > 0 {
+			return inputerror.Invalid("该配置的文件正在迁出，迁移结束前不能设为默认")
+		}
 		if !sameStorageLocation(config.Driver, config.LocalPath, config.Endpoint, config.Bucket, config.Region, probed) ||
 			config.AccessKey != probed.AccessKey || config.SecretKey != probed.SecretKey {
 			return inputerror.Invalid("存储配置在测试期间被修改，请重新设为默认")

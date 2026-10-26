@@ -275,13 +275,14 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 		ValidFrom        *gtime.Time `json:"valid_from"`
 		ValidUntil       *gtime.Time `json:"valid_until"`
 		LockedUntil      *gtime.Time `json:"locked_until"`
+		LastLoginAt      *gtime.Time `json:"last_login_at"`
 		Status           int         `json:"status"`
 		Sort             int         `json:"sort"`
 		Remark           string      `json:"remark"`
 	}
 	var items []userRow
 	if err := buildModel().
-		Fields("u.id, u.username, u.real_name, u.avatar, u.email, u.phone, u.gender, u.identity_source_id, u.dept_id, u.post_ids, u.valid_from, u.valid_until, u.locked_until, u.status, u.sort, u.remark, u.created_by, u.updated_by, u.created_at, u.updated_at, COALESCE(d.name, '') as dept_name").
+		Fields("u.id, u.username, u.real_name, u.avatar, u.email, u.phone, u.gender, u.identity_source_id, u.dept_id, u.post_ids, u.valid_from, u.valid_until, u.locked_until, u.last_login_at, u.status, u.sort, u.remark, u.created_by, u.updated_by, u.created_at, u.updated_at, COALESCE(d.name, '') as dept_name").
 		Order("u.sort ASC, u.id ASC").
 		Limit(offset, req.PageSize).
 		Scan(&items); err != nil {
@@ -347,6 +348,7 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 			ValidUntil:               item.ValidUntil,
 			LockedUntil:              item.LockedUntil,
 			IsLocked:                 adminUserLockedAt(now, item.LockedUntil),
+			LastLoginAt:              item.LastLoginAt,
 			Status:                   item.Status,
 			Sort:                     item.Sort,
 			Remark:                   item.Remark,
@@ -1241,8 +1243,12 @@ func (s *sUser) SetStatus(ctx context.Context, ids []int64, status int) error {
 	return nil
 }
 
-// ResetPassword 重置密码
-func (s *sUser) ResetPassword(ctx context.Context, id int64, password string) error {
+// ResetPassword 为选中的账号设置同一个新密码；每个账号都按单个重置的规则校验，全部成功才生效。
+func (s *sUser) ResetPassword(ctx context.Context, ids []int64, password string) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
@@ -1256,41 +1262,116 @@ func (s *sUser) ResetPassword(ctx context.Context, id int64, password string) er
 	}
 
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		if err := ensureLocalCredentialTx(ctx, tx, tenantId, id); err != nil {
-			return err
-		}
-		if err := checkUserDataScopeAccess(ctx, id); err != nil {
-			return err
-		}
 		superRoleId, err := lockPlatformSuperAdminRole(ctx, tenantId)
 		if err != nil {
 			return err
 		}
-		hasSuperRole, err := userHasPlatformSuperAdminRole(ctx, tenantId, id, superRoleId)
-		if err != nil {
-			return err
+		mustChange := systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, tenantId, "security.password.forceChangeOnReset", true)
+		for _, id := range ids {
+			if err := resetUserPasswordTx(ctx, tx, tenantId, userId, superRoleId, id, hash, mustChange); err != nil {
+				return err
+			}
+			if err := BumpAdminSessionVersionTx(ctx, tx, tenantId, id); err != nil {
+				return err
+			}
 		}
-		if err = ValidatePlatformSuperAdminMutationActor(ctx, tenantId, userId, superRoleId, hasSuperRole); err != nil {
-			return err
-		}
-		_, err = dao.AdminUser.Ctx(ctx).TX(tx).
-			Where(do.AdminUser{Id: id, TenantId: tenantId}).
-			Data(do.AdminUser{
-				Password:           hash,
-				MustChangePassword: systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, tenantId, "security.password.forceChangeOnReset", true),
-				UpdatedBy:          userId,
-			}).
-			Update()
-		if err != nil {
-			return err
-		}
-		return BumpAdminSessionVersionTx(ctx, tx, tenantId, id)
+		return nil
 	})
 	if err != nil {
 		return err
 	}
-	CleanupAdminSessionCache(ctx, tenantId, id)
+	for _, id := range ids {
+		CleanupAdminSessionCache(ctx, tenantId, id)
+	}
 	return nil
+}
+
+func resetUserPasswordTx(ctx context.Context, tx gdb.TX, tenantId string, actorId, superRoleId, id int64, hash string, mustChange bool) error {
+	if err := ensureLocalCredentialTx(ctx, tx, tenantId, id); err != nil {
+		return err
+	}
+	if err := checkUserDataScopeAccess(ctx, id); err != nil {
+		return err
+	}
+	hasSuperRole, err := userHasPlatformSuperAdminRole(ctx, tenantId, id, superRoleId)
+	if err != nil {
+		return err
+	}
+	if err = ValidatePlatformSuperAdminMutationActor(ctx, tenantId, actorId, superRoleId, hasSuperRole); err != nil {
+		return err
+	}
+	_, err = dao.AdminUser.Ctx(ctx).TX(tx).
+		Where(do.AdminUser{Id: id, TenantId: tenantId}).
+		Data(do.AdminUser{
+			Password:           hash,
+			MustChangePassword: mustChange,
+			UpdatedBy:          actorId,
+		}).
+		Update()
+	return err
+}
+
+// SetDept 批量调整账号部门，校验与逐个编辑部门一致，并同步本地人员的主部门。
+func (s *sUser) SetDept(ctx context.Context, ids []int64, deptId int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	tenantId := bizctx.TenantID(ctx)
+	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		// 与删除、停用、重置密码相同，先锁平台超级管理员角色再改账号，保持锁顺序一致。
+		if _, err := lockPlatformSuperAdminRole(ctx, tenantId); err != nil {
+			return err
+		}
+		if deptId > 0 {
+			if err := ensureTenantDeptIdsAssignableTx(ctx, tx, tenantId, []int64{deptId}); err != nil {
+				return err
+			}
+			if err := EnsureDeptScopeGrantAssignable(ctx, []int64{deptId}); err != nil {
+				return err
+			}
+		}
+		for _, id := range ids {
+			if err := setUserDeptTx(ctx, tx, tenantId, id, deptId); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		CleanupAdminSessionCache(ctx, tenantId, id)
+	}
+	return nil
+}
+
+func setUserDeptTx(ctx context.Context, tx gdb.TX, tenantId string, id, deptId int64) error {
+	if err := checkUserDataScopeAccess(ctx, id); err != nil {
+		return err
+	}
+	current, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: id, TenantId: tenantId}).Fields("dept_id").LockUpdate().One()
+	if err != nil {
+		return err
+	}
+	if current.IsEmpty() {
+		return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
+	}
+	if current["dept_id"].Int64() == deptId {
+		return nil
+	}
+	if err := ensureAccountDeptChangeAllowedTx(ctx, tx, tenantId, id); err != nil {
+		return err
+	}
+	if err := SyncLocalEmployeeDeptTx(ctx, tx, tenantId, id, deptId); err != nil {
+		return err
+	}
+	if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: id, TenantId: tenantId}).
+		Data(do.AdminUser{DeptId: deptId, UpdatedBy: bizctx.UserID(ctx)}).Update(); err != nil {
+		return err
+	}
+	return BumpAdminSessionVersionTx(ctx, tx, tenantId, id)
 }
 
 func validateManualUserLock(now time.Time, actorUserId, targetUserId int64, lockedUntil *gtime.Time) error {

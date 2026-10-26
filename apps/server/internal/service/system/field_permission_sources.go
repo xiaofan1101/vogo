@@ -32,8 +32,6 @@ func fieldRecordModel(ctx context.Context, tx gdb.TX, resource string) *gdb.Mode
 		query = dao.SysDictType.Ctx(ctx).TX(tx)
 	case "system:dict-data":
 		query = dao.SysDictData.Ctx(ctx).TX(tx)
-	case "system:config":
-		query = dao.SysConfig.Ctx(ctx).TX(tx)
 	case "system:attachment":
 		query = dao.SysAttachment.Ctx(ctx).TX(tx)
 	case "system:export-task":

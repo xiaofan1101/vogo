@@ -41,6 +41,22 @@ export function draftFromWorkspace(workspace: RoleApi.Workspace): PermissionDraf
   };
 }
 
+// 复制角色只带走权限配置；名称和编码另起，状态与有效期按新角色重新开始。
+export function copyDraftFromWorkspace(
+  source: RoleApi.Workspace,
+  nameSuffix: string,
+): PermissionDraft {
+  const draft = draftFromWorkspace(source);
+  return {
+    ...draft,
+    code: `${draft.code}_copy`,
+    name: `${draft.name}${nameSuffix}`,
+    status: 1,
+    validFrom: undefined,
+    validUntil: undefined,
+  };
+}
+
 export function descendants(id: string, items: { id: string; pid: string }[]): string[] {
   const found = new Set<string>([id]);
   const queue = [id];

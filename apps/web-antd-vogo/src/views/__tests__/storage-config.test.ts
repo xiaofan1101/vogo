@@ -10,13 +10,19 @@ const api = vi.hoisted(() => ({
   delete: vi.fn(),
   edit: vi.fn(),
   list: vi.fn(),
+  migrate: vi.fn(),
+  migrations: vi.fn(),
   test: vi.fn(),
+  usage: vi.fn(),
 }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('#/api/system/storage-config', () => ({
   deleteStorageConfigApi: api.delete,
   editStorageConfigApi: api.edit,
   getStorageConfigListApi: api.list,
+  getStorageConfigUsageApi: api.usage,
+  getStorageMigrationsApi: api.migrations,
+  migrateStorageConfigApi: api.migrate,
   setDefaultStorageConfigApi: api.default,
   testStorageConfigApi: api.test,
 }));
@@ -62,6 +68,8 @@ async function flush() {
 }
 
 async function mountPage() {
+  if (!api.usage.getMockImplementation()) api.usage.mockResolvedValue({ items: [] });
+  if (!api.migrations.getMockImplementation()) api.migrations.mockResolvedValue({ items: [] });
   const host = document.createElement('div');
   document.body.append(host);
   const app = createApp({ render: () => h(StorageConfigPage) });

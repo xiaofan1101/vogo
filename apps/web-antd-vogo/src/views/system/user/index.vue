@@ -40,6 +40,7 @@ import {
   resetListFilters,
 } from '#/utils/list-filters';
 
+import UserBatchActions from './batch-actions.vue';
 import UserDetail from './detail.vue';
 import UserEdit from './edit.vue';
 import { downloadCsv, importErrorReport, userImportTemplate } from './import-template';
@@ -159,6 +160,7 @@ const columns = computed(() => [
   { key: 'roleNames', title: $t('system.texts.role'), width: 200 },
   { key: 'postNames', title: $t('system.texts.post'), width: 140 },
   { dataIndex: 'email', title: $t('system.texts.email'), width: 180 },
+  { key: 'lastLoginAt', title: $t('system.texts.lastLoginAt'), width: 170 },
   { dataIndex: 'phone', title: $t('system.texts.mobileNumber'), width: 140 },
   { dataIndex: 'lockedUntil', title: $t('system.texts.accountLock'), width: 180 },
   { ellipsis: true, key: 'validity', title: $t('system.texts.accountValidity'), width: 220 },
@@ -173,6 +175,7 @@ const {
   handleBatchStatus,
   loadingAction: batchLoadingAction,
   rowSelection: batchRowSelection,
+  selectedIds: batchSelectedIds,
   selectedRowKeys: batchSelectedRowKeys,
 } = useTableBatchSelection<UserApi.Item>({
   deleteRequest: deleteUserApi,
@@ -307,7 +310,7 @@ async function handleResetPasswordSubmit() {
   }
   resetting.value = true;
   try {
-    await resetUserPasswordApi(resetTarget.value.id, resetPassword.value);
+    await resetUserPasswordApi([resetTarget.value.id], resetPassword.value);
     message.success($t('system.texts.passwordResetSuccessfully'));
     resetOpen.value = false;
   } finally {
@@ -395,6 +398,11 @@ async function handleImport(file: File) {
     importing.value = false;
   }
   return false;
+}
+
+function handleBatchSuccess() {
+  clearBatchSelection();
+  loadData();
 }
 
 function handleSuccess() {
@@ -527,6 +535,12 @@ onMounted(loadSearchOptions);
         @disable="handleBatchStatus(false)"
         @enable="handleBatchStatus(true)"
       />
+      <UserBatchActions
+        :dept-options="deptOptions"
+        :role-options="roleOptions"
+        :selected-ids="batchSelectedIds"
+        @success="handleBatchSuccess"
+      />
       <div class="flex items-center gap-2">
         <a-button v-access:code="'system:user:import'" @click="handleDownloadTemplate">
           <template #icon><IconifyIcon icon="lucide:file-down" /></template>
@@ -606,6 +620,9 @@ onMounted(loadSearchOptions);
           <template v-if="column.key === 'roleNames'">
             <a-tag v-for="name in record.roleNames ?? []" :key="name">{{ name }}</a-tag>
             <span v-if="!record.roleNames?.length">—</span>
+          </template>
+          <template v-if="column.key === 'lastLoginAt'">
+            {{ record.lastLoginAt || $t('system.texts.neverSignedIn') }}
           </template>
           <template v-if="column.key === 'postNames'">
             {{ record.postNames?.join('、') || '—' }}

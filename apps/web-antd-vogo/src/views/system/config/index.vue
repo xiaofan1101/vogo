@@ -6,9 +6,9 @@ import { message, Modal } from 'ant-design-vue';
 
 import { type ConfigApi, getConfigSettingsApi, saveConfigSettingsApi } from '#/api/system/config';
 import BusinessDataView from '#/components/business-data-view.vue';
-import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 
+import ConfigChanges from './changes.vue';
 import { configGroupTitle, configHint, configLabel, configOptionLabel } from './config-labels';
 
 defineOptions({ name: 'ConfigManagement' });
@@ -26,6 +26,7 @@ const SOURCE_TAGS: Record<ConfigApi.Source, { color: string; text: string }> = {
 };
 
 const loading = ref(false);
+const changesOpen = ref(false);
 const savingAll = ref(false);
 const settings = ref<ConfigApi.Setting[]>([]);
 const activeGroupKey = ref('');
@@ -167,8 +168,6 @@ onBeforeRouteLeave((_to, _from, next) => {
     title: $t('system.texts.thereAreUnsavedChanges'),
   });
 });
-
-useFieldAccess('system:config');
 </script>
 
 <template>
@@ -203,6 +202,9 @@ useFieldAccess('system:config');
           <a-space>
             <a-button :loading="loading" @click="handleReload">
               {{ $t('system.texts.refresh') }}
+            </a-button>
+            <a-button @click="changesOpen = true">
+              {{ $t('system.texts.configChanges') }}
             </a-button>
             <a-button
               v-access:code="'system:config:edit'"
@@ -310,6 +312,7 @@ useFieldAccess('system:config');
         </a-spin>
       </div>
     </div>
+    <ConfigChanges v-model:open="changesOpen" :settings="settings" />
   </BusinessDataView>
 </template>
 

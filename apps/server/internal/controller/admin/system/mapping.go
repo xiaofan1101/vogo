@@ -138,11 +138,41 @@ func mapUserListInput(req *v1.UserListReq) *model.UserListInput {
 func mapUserListOutput(output *model.UserListOutput) *v1.UserListRes {
 	items := make([]v1.UserItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.UserItem{IdentitySourceId: item.IdentitySourceId, AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Username: item.Username, RealName: item.RealName, Avatar: item.Avatar, Email: item.Email, Phone: item.Phone, Gender: item.Gender, DeptId: item.DeptId, DeptName: item.DeptName, PostIds: item.PostIds, RoleIds: item.RoleIds, RoleNames: item.RoleNames, PostNames: item.PostNames, IsPlatformSuperAdmin: item.IsPlatformSuperAdmin, IsLastPlatformSuperAdmin: item.IsLastPlatformSuperAdmin, DeptScopeIds: item.DeptScopeIds, ValidFrom: item.ValidFrom, ValidUntil: item.ValidUntil, LockedUntil: item.LockedUntil, IsLocked: item.IsLocked, Status: item.Status, Sort: item.Sort, Remark: item.Remark})
+		items = append(items, v1.UserItem{IdentitySourceId: item.IdentitySourceId, AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Username: item.Username, RealName: item.RealName, Avatar: item.Avatar, Email: item.Email, Phone: item.Phone, Gender: item.Gender, DeptId: item.DeptId, DeptName: item.DeptName, PostIds: item.PostIds, RoleIds: item.RoleIds, RoleNames: item.RoleNames, PostNames: item.PostNames, LastLoginAt: item.LastLoginAt, IsPlatformSuperAdmin: item.IsPlatformSuperAdmin, IsLastPlatformSuperAdmin: item.IsLastPlatformSuperAdmin, DeptScopeIds: item.DeptScopeIds, ValidFrom: item.ValidFrom, ValidUntil: item.ValidUntil, LockedUntil: item.LockedUntil, IsLocked: item.IsLocked, Status: item.Status, Sort: item.Sort, Remark: item.Remark})
 	}
 	return &v1.UserListRes{SearchableFields: output.SearchableFields, Items: items, Total: output.Total}
 }
 
 func mapUserEditInput(req *v1.UserEditReq) *model.UserEditInput {
 	return &model.UserEditInput{Id: req.Id, Username: req.Username, Password: req.Password, RealName: req.RealName, Avatar: req.Avatar, Email: req.Email, Phone: req.Phone, Gender: req.Gender, DeptId: req.DeptId, PostIds: req.PostIds, RoleIds: req.RoleIds, DeptScopeIds: req.DeptScopeIds, ValidFrom: req.ValidFrom, ValidUntil: req.ValidUntil, Status: req.Status, Sort: req.Sort, Remark: req.Remark}
+}
+
+func mapDictTransferTypes(items []model.DictTransferType) []v1.DictTransferType {
+	result := make([]v1.DictTransferType, 0, len(items))
+	for _, dictionary := range items {
+		entries := make([]v1.DictTransferItem, 0, len(dictionary.Items))
+		for _, item := range dictionary.Items {
+			entries = append(entries, v1.DictTransferItem(item))
+		}
+		result = append(result, v1.DictTransferType{
+			Type: dictionary.Type, Name: dictionary.Name, Status: dictionary.Status,
+			Sort: dictionary.Sort, Remark: dictionary.Remark, Items: entries,
+		})
+	}
+	return result
+}
+
+func mapDictTransferInput(items []v1.DictTransferType) *model.DictTransfer {
+	result := &model.DictTransfer{Dictionaries: make([]model.DictTransferType, 0, len(items))}
+	for _, dictionary := range items {
+		entries := make([]model.DictTransferItem, 0, len(dictionary.Items))
+		for _, item := range dictionary.Items {
+			entries = append(entries, model.DictTransferItem(item))
+		}
+		result.Dictionaries = append(result.Dictionaries, model.DictTransferType{
+			Type: dictionary.Type, Name: dictionary.Name, Status: dictionary.Status,
+			Sort: dictionary.Sort, Remark: dictionary.Remark, Items: entries,
+		})
+	}
+	return result
 }

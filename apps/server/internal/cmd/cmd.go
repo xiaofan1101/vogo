@@ -418,6 +418,7 @@ var (
 							group.Bind(admin.StorageConfig.Usage)
 							group.Bind(admin.StorageConfig.Migrate)
 							group.Bind(admin.StorageConfig.Migrations)
+							group.Bind(admin.StorageConfig.StopMigration)
 						})
 						group.Group("/cron", func(group *ghttp.RouterGroup) {
 							group.Middleware(middleware.PlatformOnly)

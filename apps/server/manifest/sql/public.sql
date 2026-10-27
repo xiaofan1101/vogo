@@ -934,13 +934,15 @@ failed_count integer NOT NULL DEFAULT 0,
 cursor_tenant_id varchar(32) NOT NULL DEFAULT '',
 cursor_attachment_id bigint NOT NULL DEFAULT 0,
 last_error text NOT NULL DEFAULT '',
+consecutive_failures integer NOT NULL DEFAULT 0,
 created_by bigint,
 created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), finished_at timestamptz,
 CHECK(source_config_id <> target_config_id)
 );
 CREATE UNIQUE INDEX uk_sys_storage_migration_running ON public.sys_storage_migration ((true)) WHERE status = 'running';
 COMMENT ON TABLE public.sys_storage_migration IS '附件存储迁移任务；把文件复制到目标配置后改指向目标，源对象保留，同一时间只运行一个';
-COMMENT ON COLUMN public.sys_storage_migration.status IS 'running 进行中；done 已处理完全部文件；stopped 目标存储不可用而停止，last_error 说明原因';
+COMMENT ON COLUMN public.sys_storage_migration.status IS 'running 进行中；done 已处理完全部文件；stopped 管理员停止或目标存储不可用而停止，last_error 说明原因';
+COMMENT ON COLUMN public.sys_storage_migration.consecutive_failures IS '连续写入目标存储失败的次数；成功一次清零，达到上限后停止迁移';
 COMMENT ON COLUMN public.sys_storage_migration.cursor_tenant_id IS '按租户编号顺序处理，记录正在处理的租户';
 COMMENT ON COLUMN public.sys_storage_migration.cursor_attachment_id IS '当前租户已处理到的附件编号，失败的文件跳过并计入 failed_count';
 GRANT SELECT,INSERT,UPDATE,DELETE ON public.sys_storage_migration TO vogo_app;

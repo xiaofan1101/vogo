@@ -107,12 +107,22 @@ type StorageConfigMigrateRes struct {
 	Id int64 `json:"id,string"`
 }
 
+// StorageMigrationStopReq 停止进行中的存储迁移；已迁移的文件保持在目标存储
+type StorageMigrationStopReq struct {
+	g.Meta `path:"/migrations/stop" method:"post" tags:"存储配置" summary:"停止存储迁移"`
+	Id     int64 `json:"id" v:"required#请选择要停止的迁移"`
+}
+
+// StorageMigrationStopRes 停止存储迁移响应
+type StorageMigrationStopRes struct{}
+
 // StorageMigrationListReq 最近的存储迁移
 type StorageMigrationListReq struct {
 	g.Meta `path:"/migrations" method:"get" tags:"存储配置" summary:"获取存储迁移进度"`
 }
 
-// StorageMigrationItem 一次存储迁移的进度；源对象保留，lastError 是最近一个失败文件的原因
+// StorageMigrationItem 一次存储迁移的进度；源对象保留。status 为 running、done 或 stopped，
+// lastError 是最近一次失败或停止的原因
 type StorageMigrationItem struct {
 	Id             int64  `json:"id,string"`
 	SourceConfigId int64  `json:"sourceConfigId,string"`

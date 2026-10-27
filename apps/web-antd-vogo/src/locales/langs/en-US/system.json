@@ -515,6 +515,8 @@
     "configItem": "Setting",
     "oldValue": "Old value",
     "newValue": "New value",
-    "changedBy": "Changed by"
+    "changedBy": "Changed by",
+    "stopMigration": "Stop migration",
+    "stopMigrationConfirm": "Copying stops. Migrated files stay in the target storage and the rest stay where they are; you can start the migration again later."
   }
 }

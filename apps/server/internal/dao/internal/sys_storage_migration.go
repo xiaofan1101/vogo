@@ -21,38 +21,40 @@ type SysStorageMigrationDao struct {
 
 // SysStorageMigrationColumns defines and stores column names for the table sys_storage_migration.
 type SysStorageMigrationColumns struct {
-	Id                 string //
-	SourceConfigId     string //
-	TargetConfigId     string //
-	Status             string //
-	TotalCount         string //
-	MigratedCount      string //
-	FailedCount        string //
-	CursorTenantId     string // 按租户编号顺序处理，记录正在处理的租户
-	CursorAttachmentId string // 当前租户已处理到的附件编号，失败的文件跳过并计入 failed_count
-	LastError          string //
-	CreatedBy          string //
-	CreatedAt          string //
-	UpdatedAt          string //
-	FinishedAt         string //
+	Id                  string //
+	SourceConfigId      string //
+	TargetConfigId      string //
+	Status              string // running 进行中；done 已处理完全部文件；stopped 管理员停止或目标存储不可用而停止，last_error 说明原因
+	TotalCount          string //
+	MigratedCount       string //
+	FailedCount         string //
+	CursorTenantId      string // 按租户编号顺序处理，记录正在处理的租户
+	CursorAttachmentId  string // 当前租户已处理到的附件编号，失败的文件跳过并计入 failed_count
+	LastError           string //
+	ConsecutiveFailures string // 连续写入目标存储失败的次数；成功一次清零，达到上限后停止迁移
+	CreatedBy           string //
+	CreatedAt           string //
+	UpdatedAt           string //
+	FinishedAt          string //
 }
 
 // sysStorageMigrationColumns holds the columns for the table sys_storage_migration.
 var sysStorageMigrationColumns = SysStorageMigrationColumns{
-	Id:                 "id",
-	SourceConfigId:     "source_config_id",
-	TargetConfigId:     "target_config_id",
-	Status:             "status",
-	TotalCount:         "total_count",
-	MigratedCount:      "migrated_count",
-	FailedCount:        "failed_count",
-	CursorTenantId:     "cursor_tenant_id",
-	CursorAttachmentId: "cursor_attachment_id",
-	LastError:          "last_error",
-	CreatedBy:          "created_by",
-	CreatedAt:          "created_at",
-	UpdatedAt:          "updated_at",
-	FinishedAt:         "finished_at",
+	Id:                  "id",
+	SourceConfigId:      "source_config_id",
+	TargetConfigId:      "target_config_id",
+	Status:              "status",
+	TotalCount:          "total_count",
+	MigratedCount:       "migrated_count",
+	FailedCount:         "failed_count",
+	CursorTenantId:      "cursor_tenant_id",
+	CursorAttachmentId:  "cursor_attachment_id",
+	LastError:           "last_error",
+	ConsecutiveFailures: "consecutive_failures",
+	CreatedBy:           "created_by",
+	CreatedAt:           "created_at",
+	UpdatedAt:           "updated_at",
+	FinishedAt:          "finished_at",
 }
 
 // NewSysStorageMigrationDao creates and returns a new DAO object for table data access.

@@ -51,7 +51,7 @@ export namespace StorageConfigApi {
     id: string;
     sourceConfigId: string;
     targetConfigId: string;
-    /** stopped：目标存储不可用而停止，lastError 说明原因 */
+    /** stopped：管理员停止或目标存储不可用而停止，lastError 说明原因 */
     status: 'done' | 'running' | 'stopped';
     totalCount: number;
     migratedCount: number;
@@ -105,4 +105,9 @@ export async function getStorageMigrationsApi() {
   return requestClient.get<{ items: StorageConfigApi.Migration[] }>(
     '/admin/storage-config/migrations',
   );
+}
+
+/** 停止进行中的存储迁移；已迁移的文件保持在目标存储 */
+export async function stopStorageMigrationApi(id: string) {
+  return requestClient.post('/admin/storage-config/migrations/stop', { id });
 }

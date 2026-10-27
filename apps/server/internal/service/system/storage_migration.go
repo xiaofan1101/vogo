@@ -32,10 +32,35 @@ const (
 	storageMigrationDone    = "done"
 	storageMigrationStopped = "stopped"
 	// storageMigrationBatchSize 是每次定时处理最多复制的文件数，控制单次执行时长。
-	storageMigrationBatchSize   = 20
-	storageMigrationListLimit   = 20
+	storageMigrationBatchSize = 20
+	storageMigrationListLimit = 20
+	// storageMigrationMaxRetries 是连续写不进目标存储的定时处理次数上限，约 5 分钟后停止迁移。
+	storageMigrationMaxRetries  = 30
 	storageMigrationRunningUniq = "uk_sys_storage_migration_running"
 )
+
+// storageMigrationSourceError 是读取源对象失败：文件本身有问题，跳过并计入失败数。
+type storageMigrationSourceError struct{ err error }
+
+func (e storageMigrationSourceError) Error() string { return e.err.Error() }
+func (e storageMigrationSourceError) Unwrap() error { return e.err }
+
+// storageMigrationRetryError 是写目标存储或数据库的失败，多为暂时性：本批停下、不推进进度，下次再试。
+type storageMigrationRetryError struct{ err error }
+
+func (e storageMigrationRetryError) Error() string { return e.err.Error() }
+func (e storageMigrationRetryError) Unwrap() error { return e.err }
+
+// sourceReadCloser 把读取源对象过程中的错误标为源文件错误。
+type sourceReadCloser struct{ io.ReadCloser }
+
+func (r sourceReadCloser) Read(p []byte) (int, error) {
+	n, err := r.ReadCloser.Read(p)
+	if err != nil && err != io.EOF {
+		err = storageMigrationSourceError{err: err}
+	}
+	return n, err
+}
 
 type migratableAttachment struct {
 	Id       int64  `json:"id"`
@@ -217,6 +242,23 @@ func (s *sStorageConfig) Migrations(ctx context.Context) ([]model.StorageMigrati
 	return items, nil
 }
 
+// StopMigration 停止进行中的迁移；已迁移的文件保持在目标存储，未迁移的仍在源存储。
+func (s *sStorageConfig) StopMigration(ctx context.Context, id int64) error {
+	if err := ensurePlatformStorageAccess(ctx); err != nil {
+		return err
+	}
+	result, err := dbmodel.Public(ctx, dao.SysStorageMigration).
+		Where(do.SysStorageMigration{Id: id, Status: storageMigrationRunning}).
+		Data(do.SysStorageMigration{Status: storageMigrationStopped, LastError: "已由管理员停止", FinishedAt: gtime.Now()}).Update()
+	if err != nil {
+		return err
+	}
+	if affected, _ := result.RowsAffected(); affected != 1 {
+		return inputerror.Invalid("迁移已结束或不存在")
+	}
+	return nil
+}
+
 func formatOptionalTime(value *gtime.Time) string {
 	if value == nil {
 		return ""
@@ -276,6 +318,10 @@ func processStorageMigration(ctx context.Context, migration entity.SysStorageMig
 		}
 		for _, row := range rows {
 			copyErr := relocateAttachment(ctx, scope.Id, migration.SourceConfigId, target, driver, row)
+			var retry storageMigrationRetryError
+			if errors.As(copyErr, &retry) {
+				return pauseStorageMigration(ctx, migration, scope.Id, row.Id, retry.err)
+			}
 			if err := recordStorageMigrationProgress(ctx, migration.Id, scope.Id, row.Id, copyErr); err != nil {
 				return err
 			}
@@ -298,10 +344,30 @@ func stopStorageMigration(ctx context.Context, id int64, reason string) error {
 	return err
 }
 
+// pauseStorageMigration 记录一次写不进目标的失败，不推进进度；连续失败达到上限时停止迁移。
+func pauseStorageMigration(ctx context.Context, migration entity.SysStorageMigration, tenantId string, attachmentId int64, cause error) error {
+	g.Log().Warningf(ctx, "存储迁移写入目标失败 tenant=%s attachment=%d error=%s", tenantId, attachmentId, safelog.DiagnosticError(cause))
+	message, ok := inputerror.ClientMessage(cause)
+	if !ok {
+		message = "详情见服务端日志"
+	}
+	if migration.ConsecutiveFailures+1 >= storageMigrationMaxRetries {
+		return stopStorageMigration(ctx, migration.Id, "目标存储连续写入失败，迁移已停止："+message)
+	}
+	_, err := dbmodel.Public(ctx, dao.SysStorageMigration).
+		Where(do.SysStorageMigration{Id: migration.Id, Status: storageMigrationRunning}).
+		Data(do.SysStorageMigration{
+			ConsecutiveFailures: gdb.Raw("consecutive_failures+1"),
+			LastError:           "目标存储暂时写入失败，稍后自动重试：" + message,
+		}).Update()
+	return err
+}
+
 func recordStorageMigrationProgress(ctx context.Context, id int64, tenantId string, attachmentId int64, copyErr error) error {
 	data := do.SysStorageMigration{CursorTenantId: tenantId, CursorAttachmentId: attachmentId}
 	if copyErr == nil {
 		data.MigratedCount = gdb.Raw("migrated_count+1")
+		data.ConsecutiveFailures = 0
 	} else {
 		message, ok := inputerror.ClientMessage(copyErr)
 		if !ok {
@@ -316,6 +382,8 @@ func recordStorageMigrationProgress(ctx context.Context, id int64, tenantId stri
 }
 
 // relocateAttachment 把一个附件复制到目标存储，成功后附件改指向新对象并登记新的定位快照；源对象保留。
+// 源文件读不到或文件已进入删除流程时返回普通错误（跳过并计入失败）；写目标存储或数据库失败时
+// 返回 storageMigrationRetryError，由调用方暂停本批稍后重试。
 func relocateAttachment(ctx context.Context, tenantId string, sourceId int64, target storageConfig, driver attachmentStorageDriver, row migratableAttachment) error {
 	var current attachmentSignTarget
 	if err := withAttachmentTenantTransaction(ctx, tenantId, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
@@ -330,37 +398,50 @@ func relocateAttachment(ctx context.Context, tenantId string, sourceId int64, ta
 		current = attachmentSignTarget{ID: row.Id, Name: row.Name, Size: row.Size, MimeType: row.MimeType, Driver: row.Driver, Locator: locator}
 		return nil
 	}); err != nil {
-		return err
+		return retryUnlessClientError(err)
 	}
 	source := attachmentUploadSource{
 		name: row.Name, size: row.Size, mimeType: row.MimeType, generatedByServer: true, relocating: true,
 		open: func() (io.ReadCloser, error) {
 			stream, err := Attachment().openAttachmentTarget(ctx, tenantId, current)
 			if err != nil {
-				return nil, err
+				return nil, storageMigrationSourceError{err: err}
 			}
-			return stream.Reader, nil
+			return sourceReadCloser{stream.Reader}, nil
 		},
 	}
 	object, locator, err := driver.Plan(ctx, tenantId, row.Id, source)
 	if err != nil {
-		return err
+		return storageMigrationRetryError{err: err}
 	}
 	snapshot, err := encodeAttachmentObjectLocator(locator)
 	if err != nil {
-		return err
+		return storageMigrationRetryError{err: err}
 	}
 	// 保存失败时驱动不会留下完整对象；附件仍指向源对象。
 	if err := driver.Save(ctx, object, locator, source); err != nil {
-		return err
+		var sourceErr storageMigrationSourceError
+		if errors.As(err, &sourceErr) {
+			return sourceErr
+		}
+		return storageMigrationRetryError{err: err}
 	}
 	err = withAttachmentTenantTransaction(ctx, tenantId, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
 		return repointAttachmentTx(ctx, tx, tenantId, sourceId, target, row.Id, object, locator, snapshot)
 	})
 	if err != nil {
 		removeRelocatedObject(ctx, tenantId, locator)
+		return retryUnlessClientError(err)
 	}
-	return err
+	return nil
+}
+
+// retryUnlessClientError 业务校验失败（快照损坏、文件已进入删除流程等）跳过该文件，其余按暂时性失败重试。
+func retryUnlessClientError(err error) error {
+	if _, ok := inputerror.ClientMessage(err); ok {
+		return err
+	}
+	return storageMigrationRetryError{err: err}
 }
 
 func repointAttachmentTx(ctx context.Context, tx gdb.TX, tenantId string, sourceId int64, target storageConfig, id int64, object *storedAttachmentObject, locator AttachmentObjectLocator, snapshot string) error {

@@ -89,3 +89,8 @@ func (c *cStorageConfig) Migrations(ctx context.Context, req *v1.StorageMigratio
 	}
 	return &v1.StorageMigrationListRes{Items: result}, nil
 }
+
+// StopMigration 停止存储迁移
+func (c *cStorageConfig) StopMigration(ctx context.Context, req *v1.StorageMigrationStopReq) (res *v1.StorageMigrationStopRes, err error) {
+	return &v1.StorageMigrationStopRes{}, systemservice.StorageConfig().StopMigration(ctx, req.Id)
+}

@@ -260,3 +260,62 @@ func TestStorageMigrationStopsWhenTheTargetIsDisabledPostgres(t *testing.T) {
 		t.Fatalf("a disabled target must stop the migration with a reason, got %s %q", status, lastError)
 	}
 }
+
+// 管理员可以随时停止进行中的迁移；已迁移的文件保持在目标存储。
+func TestStorageMigrationCanBeStoppedPostgres(t *testing.T) {
+	tenant := pgtest.NewTenant(t)
+	sourceRoot, targetRoot := t.TempDir(), t.TempDir()
+	source := insertLocalStorageConfig(t, sourceRoot)
+	target := insertLocalStorageConfig(t, targetRoot)
+	insertCommittedAttachment(t, tenant, source, sourceRoot, "a.txt", "a", 1)
+	id, err := StorageConfig().StartMigration(platformContext(), source, target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := StorageConfig().StopMigration(platformContext(), id); err != nil {
+		t.Fatal(err)
+	}
+	if status, lastError := migrationStatus(t, id); status != "stopped" || !strings.Contains(lastError, "管理员") {
+		t.Fatalf("a stopped migration must say who stopped it, got %s %q", status, lastError)
+	}
+	if err := StorageConfig().StopMigration(platformContext(), id); err == nil {
+		t.Fatal("a migration that is no longer running cannot be stopped again")
+	}
+}
+
+// 写不进目标存储时不把文件记为失败、不推进进度，下次继续；连续失败太多次才停止并说明原因。
+func TestStorageMigrationRetriesWhenTheTargetCannotBeWrittenPostgres(t *testing.T) {
+	tenant := pgtest.NewTenant(t)
+	sourceRoot, targetRoot := t.TempDir(), t.TempDir()
+	source := insertLocalStorageConfig(t, sourceRoot)
+	target := insertLocalStorageConfig(t, targetRoot)
+	insertCommittedAttachment(t, tenant, source, sourceRoot, "a.txt", "a", 1)
+	id, err := StorageConfig().StartMigration(platformContext(), source, target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(targetRoot, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(targetRoot, 0o700) })
+
+	if err := ProcessStorageMigrationsCron(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	items, err := StorageConfig().Migrations(platformContext())
+	if err != nil {
+		t.Fatal(err)
+	}
+	item, _ := findMigration(items, id)
+	if item.Status != "running" || item.FailedCount != 0 || item.MigratedCount != 0 || item.LastError == "" {
+		t.Fatalf("a target write failure must pause without counting the file as failed, got %+v", item)
+	}
+	for range storageMigrationMaxRetries {
+		if err := ProcessStorageMigrationsCron(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if status, lastError := migrationStatus(t, id); status != "stopped" || !strings.Contains(lastError, "目标存储") {
+		t.Fatalf("repeated target failures must stop the migration with a reason, got %s %q", status, lastError)
+	}
+}

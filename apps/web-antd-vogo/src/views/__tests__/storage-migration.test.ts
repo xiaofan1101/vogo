@@ -50,4 +50,12 @@ describe('storage usage and migration', () => {
     expect(page).toContain('v-access:code="\'system:storage-config:migrate\'"');
     expect(page).toContain('<StorageMigrations');
   });
+
+  it('lets an administrator stop a running migration', () => {
+    const api = readSource('../../api/system/storage-config.ts');
+    const migrations = readSource('../system/storage-config/migrations.vue');
+    expect(api).toContain("'/admin/storage-config/migrations/stop'");
+    expect(migrations).toContain('stopStorageMigrationApi(item.id)');
+    expect(migrations).toContain('v-access:code="\'system:storage-config:migrate\'"');
+  });
 });

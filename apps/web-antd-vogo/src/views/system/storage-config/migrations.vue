@@ -1,7 +1,13 @@
 <script lang="ts" setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
-import { getStorageMigrationsApi, type StorageConfigApi } from '#/api/system/storage-config';
+import { Modal } from 'ant-design-vue';
+
+import {
+  getStorageMigrationsApi,
+  stopStorageMigrationApi,
+  type StorageConfigApi,
+} from '#/api/system/storage-config';
 import { $t } from '#/locales';
 
 import { migrationPercent } from './storage-migration';
@@ -41,6 +47,18 @@ async function reload() {
   }
 }
 
+function stop(item: StorageConfigApi.Migration) {
+  Modal.confirm({
+    content: $t('system.texts.stopMigrationConfirm'),
+    okButtonProps: { danger: true },
+    title: $t('system.texts.stopMigration'),
+    async onOk() {
+      await stopStorageMigrationApi(item.id);
+      await reload();
+    },
+  });
+}
+
 onMounted(reload);
 onBeforeUnmount(() => {
   disposed = true;
@@ -66,8 +84,20 @@ defineExpose({ reload });
                   })
                 }}
               </span>
-              <span class="text-muted-foreground text-xs">
-                {{ item.finishedAt || item.createdAt }}
+              <span class="flex items-center gap-2">
+                <span class="text-muted-foreground text-xs">
+                  {{ item.finishedAt || item.createdAt }}
+                </span>
+                <a-button
+                  v-if="item.status === 'running'"
+                  v-access:code="'system:storage-config:migrate'"
+                  danger
+                  size="small"
+                  type="link"
+                  @click="stop(item)"
+                >
+                  {{ $t('system.texts.stopMigration') }}
+                </a-button>
               </span>
             </div>
             <a-progress :percent="migrationPercent(item)" :status="progressStatus(item)" />

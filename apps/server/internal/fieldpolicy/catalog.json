@@ -118,6 +118,7 @@
     "POST /admin/storage-config/delete": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/storage-config/edit": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/storage-config/migrate": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/storage-config/migrations/stop": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/storage-config/test": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/user/change-password": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/user/notification-preferences": "dedicated infrastructure or aggregate endpoint",

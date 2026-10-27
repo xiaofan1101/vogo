@@ -4,6 +4,7 @@ import (
 	"context"
 
 	v1 "vogo/api/admin/monitor"
+	"vogo/internal/bizctx"
 	cronservice "vogo/internal/service/monitor/cron"
 )
 
@@ -64,7 +65,7 @@ func (c *cCron) LogRetry(ctx context.Context, req *v1.CronLogRetryReq) (*v1.Cron
 
 // Handlers 获取可选的调用目标
 func (c *cCron) Handlers(ctx context.Context, req *v1.CronHandlersReq) (*v1.CronHandlersRes, error) {
-	return &v1.CronHandlersRes{Items: cronservice.CronEngine().Handlers()}, nil
+	return &v1.CronHandlersRes{Items: cronservice.CronEngine().Handlers(bizctx.TenantIDOrDefault(ctx))}, nil
 }
 
 // Preview 预览 Cron 表达式接下来的触发时间

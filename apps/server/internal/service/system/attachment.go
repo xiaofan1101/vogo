@@ -518,13 +518,16 @@ func deleteAttachmentsTx(ctx context.Context, tx gdb.TX, tenantId string, userId
 			Delete(); err != nil {
 			return err
 		}
+		// 系统生成的文件不进回收站：直接申请永久删除，对象删除后元数据随之清除；等待时间从这次清理算起。
 		queueData := do.SysAttachmentDeleteQueue{
-			Driver:     locator.Driver,
-			Path:       locator.Path,
-			Url:        locatorSnapshot,
-			Status:     attachmentQueueStatusPending,
-			Error:      "",
-			RetryCount: 0,
+			Driver:         locator.Driver,
+			Path:           locator.Path,
+			Url:            locatorSnapshot,
+			Status:         attachmentQueueStatusPending,
+			Error:          "",
+			RetryCount:     0,
+			PurgeRequested: true,
+			QueuedAt:       gtime.Now(),
 		}
 		if queueItem.Id > 0 {
 			if _, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).
@@ -534,13 +537,15 @@ func deleteAttachmentsTx(ctx context.Context, tx gdb.TX, tenantId string, userId
 				return err
 			}
 		} else if _, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Data(do.SysAttachmentDeleteQueue{
-			Id:           utility.GenID(),
-			TenantId:     item.TenantId,
-			AttachmentId: item.Id,
-			Driver:       locator.Driver,
-			Path:         locator.Path,
-			Url:          locatorSnapshot,
-			Status:       attachmentQueueStatusPending,
+			Id:             utility.GenID(),
+			TenantId:       item.TenantId,
+			AttachmentId:   item.Id,
+			Driver:         locator.Driver,
+			Path:           locator.Path,
+			Url:            locatorSnapshot,
+			Status:         attachmentQueueStatusPending,
+			PurgeRequested: true,
+			QueuedAt:       gtime.Now(),
 		}).Insert(); err != nil {
 			return err
 		}

@@ -74,14 +74,14 @@ type MenuEditReq struct {
 	g.Meta     `path:"/edit" method:"post" tags:"菜单管理" summary:"创建或更新菜单"`
 	Id         int64  `json:"id"`
 	Pid        int64  `json:"pid" d:"0"`
-	Name       string `json:"name" v:"required#菜单名称不能为空"`
-	Title      string `json:"title" v:"required#菜单标题不能为空"`
-	Path       string `json:"path"`
-	Component  string `json:"component"`
-	Icon       string `json:"icon"`
+	Name       string `json:"name" v:"required|max-length:64#菜单名称不能为空|菜单名称最长 64 个字符"`
+	Title      string `json:"title" v:"required|max-length:64#菜单标题不能为空|菜单标题最长 64 个字符"`
+	Path       string `json:"path" v:"max-length:255#路由地址最长 255 个字符"`
+	Component  string `json:"component" v:"max-length:255#组件路径最长 255 个字符"`
+	Icon       string `json:"icon" v:"max-length:128#图标最长 128 个字符"`
 	Type       int    `json:"type" d:"1" v:"in:1,2,3#菜单类型无效"` // 1=目录 2=菜单 3=按钮
-	AuthCode   string `json:"authCode"`
-	Redirect   string `json:"redirect"`
+	AuthCode   string `json:"authCode" v:"max-length:128#权限标识最长 128 个字符"`
+	Redirect   string `json:"redirect" v:"max-length:255#重定向地址最长 255 个字符"`
 	HideInMenu bool   `json:"hideInMenu"`
 	AffixTab   bool   `json:"affixTab"`
 	// KeepAlive 缓存页面状态；Link 在新窗口打开外部地址；IframeSrc 在系统内嵌入外部页面，两者只能选一个。

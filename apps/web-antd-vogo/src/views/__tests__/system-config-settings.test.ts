@@ -150,4 +150,26 @@ describe('system config settings', () => {
     await flush();
     expect(api.save).toHaveBeenCalledWith({ reset: ['auth.accessTokenExpireMinutes'], values: {} });
   });
+
+  it('keeps other unsaved edits when restoring one value', async () => {
+    api.settings.mockResolvedValue({ items: settings });
+    api.save.mockResolvedValue({});
+    vi.spyOn(Modal, 'confirm').mockImplementation((config) => {
+      config.onOk?.();
+      return { destroy: vi.fn(), update: vi.fn() };
+    });
+    await mountPage();
+    openGroup('system.texts.loginAuthorization');
+    await flush();
+    document.querySelector<HTMLButtonElement>('.ant-switch')!.click();
+    await flush();
+    document.querySelector<HTMLButtonElement>('[data-test="restore-setting"]')!.click();
+    await flush();
+    saveButton().click();
+    await flush();
+    expect(api.save).toHaveBeenLastCalledWith({
+      reset: [],
+      values: { 'auth.singleSessionOnly': 'false' },
+    });
+  });
 });

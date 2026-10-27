@@ -106,3 +106,50 @@ func TestTenantSeesInheritedPlatformDictionariesPostgres(t *testing.T) {
 		t.Fatalf("a tenant dictionary with the same code replaces the platform one, got %+v", types.Items)
 	}
 }
+
+// 内置字典的字典项不能改到别的字典下，否则「不能删、不能停用、不能改值」的保护就被绕开了。
+func TestBuiltinDictionaryItemsCannotLeaveTheirDictionaryPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		custom := fmt.Sprintf("custom_%d", utility.GenID())
+		if err := DictType().Edit(ctx, &model.DictTypeEditInput{Name: "自定义", Type: custom, Status: 1}); err != nil {
+			return err
+		}
+		var item struct {
+			Id    int64  `json:"id"`
+			Label string `json:"label"`
+			Value string `json:"value"`
+		}
+		if err := dao.SysDictData.Ctx(ctx).TX(tx).Where(do.SysDictData{TenantId: consts.DefaultTenantId, DictType: "sys_user_gender", Value: "1"}).Fields("id,label,value").Scan(&item); err != nil {
+			return err
+		}
+		err := DictData().Edit(ctx, &model.DictDataEditInput{Id: item.Id, DictType: custom, Label: item.Label, Value: item.Value, Status: 1})
+		if err == nil || !strings.Contains(err.Error(), "内置") {
+			return fmt.Errorf("a built-in item must not move to another dictionary, got %v", err)
+		}
+		return nil
+	})
+}
+
+// 字典编码重复、修改或启停已删除的记录时给出明确提示，不能显示系统内部错误或假装成功。
+func TestDictionaryEditsReportDuplicatesAndMissingRecordsPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		code := fmt.Sprintf("dup_%d", utility.GenID())
+		if err := DictType().Edit(ctx, &model.DictTypeEditInput{Name: "重复", Type: code, Status: 1}); err != nil {
+			return err
+		}
+		if err := DictType().Edit(ctx, &model.DictTypeEditInput{Name: "重复二", Type: code, Status: 1}); err == nil || !strings.Contains(err.Error(), "已存在") {
+			return fmt.Errorf("a duplicate dictionary code must be reported, got %v", err)
+		}
+		missing := utility.GenID()
+		if err := DictData().Edit(ctx, &model.DictDataEditInput{Id: missing, DictType: code, Label: "l", Value: "v", Status: 1}); err == nil {
+			return fmt.Errorf("editing a missing dictionary item must fail")
+		}
+		if err := DictData().SetStatus(ctx, []int64{missing}, consts.StatusEnabled); err == nil {
+			return fmt.Errorf("changing the status of a missing dictionary item must fail")
+		}
+		if err := DictType().SetStatus(ctx, []int64{missing}, consts.StatusEnabled); err == nil {
+			return fmt.Errorf("changing the status of a missing dictionary must fail")
+		}
+		return nil
+	})
+}

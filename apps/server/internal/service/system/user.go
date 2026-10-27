@@ -534,6 +534,10 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 	if req.Id == 0 && req.Password == "" {
 		return gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "创建用户时密码不能为空")
 	}
+	// 修改已有账号的密码有单独的「重置密码」权限，编辑接口不处理。
+	if req.Id > 0 && req.Password != "" {
+		return inputerror.Invalid("修改已有账号的密码请使用「重置密码」")
+	}
 	passwordHash := ""
 	if req.Password != "" {
 		if err := Auth().ValidatePassword(ctx, req.Password); err != nil {
@@ -588,12 +592,15 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			if err := ensureTenantRoleIdsAssignable(ctx, tenantId, req.RoleIds); err != nil {
 				return err
 			}
+			if err := ensureUserRoleChangeGrantableTx(ctx, tx, tenantId, req.Id, req.RoleIds); err != nil {
+				return err
+			}
 		}
 		if req.DeptScopeIds != nil {
 			if err := ensureTenantDeptIdsAssignable(ctx, tenantId, req.DeptScopeIds); err != nil {
 				return err
 			}
-			if err := EnsureDeptScopeGrantAssignable(ctx, req.DeptScopeIds); err != nil {
+			if err := ensureUserDeptScopeChangeAssignableTx(ctx, tx, tenantId, req.Id, req.DeptScopeIds); err != nil {
 				return err
 			}
 		}
@@ -722,19 +729,6 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 				return err
 			}
 
-			if req.Password != "" {
-				if err := ensureLocalCredentialTx(ctx, tx, tenantId, req.Id); err != nil {
-					return err
-				}
-				mustChangePassword := systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, tenantId, "security.password.forceChangeOnReset", true)
-				if _, err = dao.AdminUser.Ctx(ctx).TX(tx).
-					Where(do.AdminUser{Id: req.Id, TenantId: tenantId}).
-					Data(do.AdminUser{Password: passwordHash, MustChangePassword: mustChangePassword}).
-					Update(); err != nil {
-					return err
-				}
-				invalidateSessions = true
-			}
 		} else {
 			count, err := dao.AdminUser.Ctx(ctx).TX(tx).
 				Where(do.AdminUser{Username: req.Username, TenantId: tenantId}).

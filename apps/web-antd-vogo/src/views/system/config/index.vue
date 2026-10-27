@@ -106,9 +106,14 @@ function restoreSetting(item: ConfigApi.Setting) {
     ),
     title: configLabel(item.key, item.name),
     async onOk() {
+      // 只恢复这一项；其他还没保存的修改在重新加载后放回表单。
+      const pending = Object.fromEntries(
+        Object.entries(changedValues.value).filter(([key]) => key !== item.key),
+      );
       await saveConfigSettingsApi({ reset: [item.key], values: {} });
       message.success($t('system.texts.savedSuccessfully'));
       await loadData();
+      Object.assign(formState, pending);
     },
   });
 }

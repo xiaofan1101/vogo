@@ -21,6 +21,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -278,20 +279,50 @@ func (s *sExportTask) Cancel(ctx context.Context, id int64) error {
 	})
 }
 
-func (s *sExportTask) Retry(ctx context.Context, id int64) error {
+// Retry 把自己创建的失败任务重新排队。任务按当前登录会话执行：失败可能正是会话变化导致的，
+// 沿用创建时的会话版本会每次都失败；同时复核导出权限并清空上次的执行时间。
+func (s *sExportTask) Retry(ctx context.Context, id, sessionVersion int64) error {
 	tenantID := bizctx.TenantIDOrDefault(ctx)
+	userID := bizctx.UserID(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		result, err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: id, TenantId: tenantID, CreatedBy: bizctx.UserID(ctx), Status: "failed"}).
-			Data(do.SysExportTask{Status: "queued", Progress: 0, RowCount: 0, FileName: "", AttachmentId: 0,
-				Error: "", ExpiresAt: nil, StartedAt: nil, FinishedAt: nil, QueuedAt: gtime.Now(), UpdatedBy: bizctx.UserID(ctx)}).Update()
+		var task entity.SysExportTask
+		if err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: id, TenantId: tenantID, CreatedBy: userID, Status: "failed"}).
+			LockUpdate().Scan(&task); err != nil && !dbmodel.IsNoRows(err) {
+			return err
+		}
+		if task.Id == 0 {
+			return exportTaskInputError("只能重试自己创建的失败导出任务")
+		}
+		permission, ok := exportTypePermission[task.ExportType]
+		if !ok {
+			return exportTaskInputError("导出任务类型无效")
+		}
+		allowed, err := systemservice.Menu().HasAnyAccessCode(ctx, userID, []string{permission})
 		if err != nil {
 			return err
 		}
-		affected, _ := result.RowsAffected()
-		if affected == 0 {
-			return exportTaskInputError("只能重试自己创建的失败导出任务")
+		if !allowed {
+			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "无该数据类型的导出权限")
 		}
-		return nil
+		if err := systemservice.ValidateAdminCSVExportActorTx(ctx, tx, tenantID, userID, sessionVersion); err != nil {
+			return err
+		}
+		envelope, err := decodeExportTaskEnvelope(task.Query)
+		if err != nil {
+			return exportTaskInputError("导出任务内容无效，请重新发起导出")
+		}
+		envelope.ActorSessionVersion = sessionVersion
+		if _, err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: id, TenantId: tenantID, Status: "failed"}).Data(do.SysExportTask{Query: gjson.New(envelope), Status: "queued", Progress: 0, RowCount: 0, FileName: "",
+			AttachmentId: 0, Error: "", QueuedAt: gtime.Now(), UpdatedBy: userID}).Update(); err != nil {
+			return err
+		}
+		// do 结构里的 nil 不会写入，清空上次的执行时间要用普通结构。
+		_, err = dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: id, TenantId: tenantID}).Data(struct {
+			ExpiresAt  any `orm:"expires_at"`
+			StartedAt  any `orm:"started_at"`
+			FinishedAt any `orm:"finished_at"`
+		}{}).Update()
+		return err
 	})
 }
 
@@ -485,10 +516,7 @@ func (s *sExportTask) processClaimed(ctx context.Context, task entity.SysExportT
 }
 
 func (s *sExportTask) failClaimed(ctx context.Context, task entity.SysExportTask, cause error) error {
-	message := safelog.DiagnosticError(cause)
-	if len(message) > 1000 {
-		message = message[:1000]
-	}
+	message := exportFailureReason(ctx, task, cause)
 	var failed bool
 	err := tenancy.Service().WithTenantContext(ctx, task.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		result, err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: task.Id, TenantId: task.TenantId, Status: "running"}).
@@ -504,6 +532,15 @@ func (s *sExportTask) failClaimed(ctx context.Context, task entity.SysExportTask
 		notifyExportFinished(ctx, task, exportOutcome{Error: message})
 	}
 	return err
+}
+
+// exportFailureReason 只保留可以给用户看的原因（单行、长度有限）；堆栈、SQL 等内部细节写服务端日志。
+func exportFailureReason(ctx context.Context, task entity.SysExportTask, cause error) string {
+	if message, ok := inputerror.ClientMessage(cause); ok {
+		return message
+	}
+	g.Log().Warningf(ctx, "导出任务失败 tenant=%s task=%d error=%s", task.TenantId, task.Id, safelog.DiagnosticError(cause))
+	return "导出失败，请稍后重试；如仍失败请联系管理员"
 }
 
 type exportTaskArtifact struct {
@@ -729,6 +766,7 @@ func CleanupOperationsRetentionCron(ctx context.Context) error {
 				telemetryRetentionDays = systemconfig.Config().RuntimeIntForTenantTx(ctx, tx, scope.Id, "monitor.telemetryRetentionDays", 30)
 				queueRetentionDays     = systemconfig.Config().RuntimeIntForTenantTx(ctx, tx, scope.Id, "audit.queue.retentionDays", 30)
 				instanceRetentionDays  = systemconfig.Config().RuntimeIntForTenantTx(ctx, tx, scope.Id, "audit.configInstance.retentionDays", 7)
+				cronLogRetentionDays   = systemconfig.Config().RuntimeIntForTenantTx(ctx, tx, scope.Id, "audit.cronLog.retentionDays", 180)
 			)
 			if telemetryRetentionDays < 1 {
 				telemetryRetentionDays = 30
@@ -739,10 +777,14 @@ func CleanupOperationsRetentionCron(ctx context.Context) error {
 			if instanceRetentionDays < 1 {
 				instanceRetentionDays = 7
 			}
+			if cronLogRetentionDays < 1 {
+				cronLogRetentionDays = 180
+			}
 			now := time.Now()
 			telemetryCutoff := now.Add(-time.Duration(telemetryRetentionDays) * 24 * time.Hour)
 			queueCutoff := now.Add(-time.Duration(queueRetentionDays) * 24 * time.Hour)
 			instanceCutoff := now.Add(-time.Duration(instanceRetentionDays) * 24 * time.Hour)
+			cronLogCutoff := now.Add(-time.Duration(cronLogRetentionDays) * 24 * time.Hour)
 			if err := systemservice.DeleteTenantRetentionBatchesTx(ctx, tx, "monitor_request_bucket", "bucket_at", scope.Id, telemetryCutoff); err != nil {
 				return err
 			}
@@ -750,6 +792,10 @@ func CleanupOperationsRetentionCron(ctx context.Context) error {
 				return err
 			}
 			if err := systemservice.DeleteTenantRetentionBatchesTx(ctx, tx, "monitor_alert_delivery", "updated_at", scope.Id, queueCutoff); err != nil {
+				return err
+			}
+			// 系统任务每天写入上万条日志，每天清一次跟不上写入速度，随每小时的运维清理一起删除。
+			if err := systemservice.DeleteTenantRetentionBatchesTx(ctx, tx, "sys_cron_log", "created_at", scope.Id, cronLogCutoff); err != nil {
 				return err
 			}
 			// 已结束且文件已清理的导出任务记录与终态队列同一保留期。

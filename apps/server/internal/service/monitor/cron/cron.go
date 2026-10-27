@@ -211,6 +211,12 @@ func fillCronLastRuns(ctx context.Context, tenantId string, items []model.CronIt
 	return nil
 }
 
+// cronScheduleChanged 判断这次修改是否影响调度：调用目标、表达式、错过执行策略、并发和启停。
+func cronScheduleChanged(task cronDefinition, next *model.CronEditInput) bool {
+	return task.InvokeTarget != strings.TrimSpace(next.InvokeTarget) || task.CronExpression != strings.TrimSpace(next.CronExpression) ||
+		task.MisfirePolicy != next.MisfirePolicy || task.Concurrent != next.Concurrent || task.Status != next.Status
+}
+
 // Edit writes the definition and invalidates pending/running work atomically.
 func (s *sCron) Edit(ctx context.Context, req *model.CronEditInput) error {
 	tenant := bizctx.TenantIDOrDefault(ctx)
@@ -237,6 +243,10 @@ func (s *sCron) Edit(ctx context.Context, req *model.CronEditInput) error {
 			}
 			if task.Id == 0 {
 				return inputerror.Invalid("定时任务不存在")
+			}
+			// 只改名称、分组、排序、备注时不影响调度，不打断排队或运行中的执行。
+			if !cronScheduleChanged(task, req) {
+				return cronRequireOne(dao.SysCron.Ctx(ctx).TX(tx).Where(do.SysCron{TenantId: tenant, Id: req.Id}).Data(data).Update())
 			}
 			data.DefinitionVersion = task.DefinitionVersion + 1
 			if err := cronRequireOne(dao.SysCron.Ctx(ctx).TX(tx).Where(do.SysCron{TenantId: tenant, Id: req.Id}).Data(data).Update()); err != nil {

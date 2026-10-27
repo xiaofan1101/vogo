@@ -2,12 +2,14 @@ package system
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 
 	"github.com/gogf/gf/v2/database/gdb"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
 	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/tenancy"
@@ -56,23 +58,45 @@ func ensureDictItemsNotBuiltinTx(ctx context.Context, tx gdb.TX, tenant string, 
 }
 
 // ensureBuiltinDictItemEditTx 内置字典只能修改字典项的显示：名称、排序、样式和备注。
+// 原来属于内置字典的字典项同样受保护，不能改到别的字典下绕开限制。
 func ensureBuiltinDictItemEditTx(ctx context.Context, tx gdb.TX, tenant string, id int64, dictType, value string, status int) error {
-	builtin, err := isBuiltinDictTypeTx(ctx, tx, tenant, dictType)
-	if err != nil || !builtin {
-		return err
-	}
-	if id == 0 {
-		return inputerror.Invalid("系统内置字典不能新增字典项")
-	}
 	var current struct {
 		DictType string `json:"dict_type"`
 		Value    string `json:"value"`
 	}
-	if err := dao.SysDictData.Ctx(ctx).TX(tx).Where(do.SysDictData{TenantId: tenant, Id: id}).Fields("dict_type,value").Scan(&current); err != nil {
+	if id > 0 {
+		if err := dao.SysDictData.Ctx(ctx).TX(tx).Where(do.SysDictData{TenantId: tenant, Id: id}).Fields("dict_type,value").Scan(&current); err != nil && !dbmodel.IsNoRows(err) {
+			return err
+		}
+	}
+	builtin, err := isBuiltinDictTypeTx(ctx, tx, tenant, dictType)
+	if err != nil {
 		return err
+	}
+	if !builtin && current.DictType != "" && current.DictType != dictType {
+		if builtin, err = isBuiltinDictTypeTx(ctx, tx, tenant, current.DictType); err != nil {
+			return err
+		}
+	}
+	if !builtin {
+		return nil
+	}
+	if id == 0 {
+		return inputerror.Invalid("系统内置字典不能新增字典项")
 	}
 	if current.DictType != dictType || current.Value != value || status != consts.StatusEnabled {
 		return inputerror.Invalid("系统内置字典的字典项只能修改显示名称、排序和样式")
+	}
+	return nil
+}
+
+// requireAllRowsAffected 更新的行数少于请求的记录数时，说明有记录已被删除，提示刷新而不是假装成功。
+func requireAllRowsAffected(result sql.Result, err error, want int, message string) error {
+	if err != nil {
+		return err
+	}
+	if affected, _ := result.RowsAffected(); affected != int64(want) {
+		return inputerror.Invalid(message)
 	}
 	return nil
 }

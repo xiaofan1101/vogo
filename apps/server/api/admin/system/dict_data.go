@@ -45,10 +45,10 @@ type DictDataEditReq struct {
 	g.Meta    `path:"/edit" method:"post" tags:"字典数据管理" summary:"创建或更新字典数据" transaction:"service"`
 	Id        int64  `json:"id"`
 	DictType  string `json:"dictType" v:"required#字典类型不能为空"`
-	Label     string `json:"label" v:"required#字典标签不能为空"`
-	Value     string `json:"value" v:"required#字典值不能为空"`
-	CssClass  string `json:"cssClass"`
-	ListClass string `json:"listClass"`
+	Label     string `json:"label" v:"required|max-length:128#字典标签不能为空|字典标签最长 128 个字符"`
+	Value     string `json:"value" v:"required|max-length:128#字典值不能为空|字典值最长 128 个字符"`
+	CssClass  string `json:"cssClass" v:"max-length:128#样式最长 128 个字符"`
+	ListClass string `json:"listClass" v:"max-length:128#回显样式最长 128 个字符"`
 	IsDefault bool   `json:"isDefault"`
 	Status    int    `json:"status" d:"1" v:"in:1,2#状态值无效"`
 	Sort      int    `json:"sort" d:"0"`

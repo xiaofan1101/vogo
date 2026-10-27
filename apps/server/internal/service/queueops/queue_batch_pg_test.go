@@ -62,16 +62,33 @@ func TestQueueBatchRetryIsAllOrNothingPostgres(t *testing.T) {
 	finished := insertAttachmentQueueItem(t, tenantID, 4, "done", "")
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
 
-	if err := QueueOps().Retry(ctx, QueueAttachment, []int64{first, second}); err != nil {
+	if err := QueueOps().Retry(ctx, QueueAttachment, []int64{first, second}, 1); err != nil {
 		t.Fatal(err)
 	}
 	if attachmentQueueStatus(t, first) != "pending" || attachmentQueueStatus(t, second) != "pending" {
 		t.Fatal("every selected failed item must be queued again")
 	}
-	if err := QueueOps().Retry(ctx, QueueAttachment, []int64{third, finished}); err == nil {
+	if err := QueueOps().Retry(ctx, QueueAttachment, []int64{third, finished}, 1); err == nil {
 		t.Fatal("a selection with an item that is no longer failed must be rejected")
 	}
 	if attachmentQueueStatus(t, third) != "failed" {
 		t.Fatal("a rejected batch must not retry any item")
+	}
+}
+
+// 重试后上一次的处理时间要清空，列表的「更新时间」不能还显示失败那次。
+func TestQueueRetryClearsTheLastProcessedTimePostgres(t *testing.T) {
+	tenantID := pgtest.NewTenant(t)
+	id := insertAttachmentQueueItem(t, tenantID, 9, "failed", "x")
+	if _, err := g.DB().Exec(context.Background(), "UPDATE shared.sys_attachment_delete_queue SET processed_at=NOW()-INTERVAL '1 day' WHERE id=$1", id); err != nil {
+		t.Fatal(err)
+	}
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
+	if err := QueueOps().Retry(ctx, QueueAttachment, []int64{id}, 1); err != nil {
+		t.Fatal(err)
+	}
+	processed, err := g.DB().GetValue(context.Background(), "SELECT processed_at FROM shared.sys_attachment_delete_queue WHERE id=$1", id)
+	if err != nil || !processed.IsNil() {
+		t.Fatalf("retrying must clear the last processed time, got %v %v", processed, err)
 	}
 }

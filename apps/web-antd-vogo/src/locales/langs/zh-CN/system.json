@@ -517,6 +517,7 @@
     "newValue": "新值",
     "changedBy": "操作人",
     "stopMigration": "停止迁移",
-    "stopMigrationConfirm": "停止后不再继续复制；已迁移的文件保留在目标存储，未迁移的仍在原存储，可以稍后重新发起迁移。"
+    "stopMigrationConfirm": "停止后不再继续复制；已迁移的文件保留在目标存储，未迁移的仍在原存储，可以稍后重新发起迁移。",
+    "noCronHandlers": "当前没有可选的任务函数"
   }
 }

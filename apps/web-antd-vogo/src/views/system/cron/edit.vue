@@ -173,6 +173,7 @@ async function handleOk() {
       <a-form-item :label="$t('system.texts.invocationTarget')" name="invokeTarget">
         <a-select
           v-model:value="formState.invokeTarget"
+          :not-found-content="$t('system.texts.noCronHandlers')"
           :options="handlerOptions"
           :placeholder="$t('system.texts.enterAnInvocationTarget')"
           show-search

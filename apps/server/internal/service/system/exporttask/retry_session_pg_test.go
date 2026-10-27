@@ -1,0 +1,124 @@
+package exporttask
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+	"unicode/utf8"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
+
+	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
+	"vogo/internal/model/entity"
+	systemservice "vogo/internal/service/system"
+	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/testutil/pgtest"
+	"vogo/utility"
+)
+
+// 登录状态变化导致导出失败后，用户重新登录再点「重试」要按当前会话执行，并清空上次的执行时间。
+func TestExportRetryUsesTheCurrentSessionPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, 1, []string{"system:user:export"}); err != nil {
+			return err
+		}
+		if err := systemservice.BumpAdminSessionVersionTx(ctx, tx, consts.DefaultTenantId, f.Actor); err != nil {
+			return err
+		}
+		version, err := systemservice.CurrentSessionVersionTx(ctx, tx, consts.DefaultTenantId, "admin", f.Actor)
+		if err != nil {
+			return err
+		}
+		id := utility.GenID()
+		stale := exportTaskEnvelope{ActorUserId: f.Actor, ActorSessionVersion: version - 1, Filters: map[string]any{}}
+		if _, err := dao.SysExportTask.Ctx(ctx).TX(tx).Data(do.SysExportTask{Id: id, TenantId: consts.DefaultTenantId, ExportType: "user",
+			Query: gjson.New(stale), Status: "failed", Error: "登录状态已失效", StartedAt: gtime.Now(), FinishedAt: gtime.Now(), CreatedBy: f.Actor}).Insert(); err != nil {
+			return err
+		}
+		if err := ExportTask().Retry(ctx, id, version); err != nil {
+			return err
+		}
+		var task entity.SysExportTask
+		if err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: id}).Scan(&task); err != nil {
+			return err
+		}
+		envelope, err := decodeExportTaskEnvelope(task.Query)
+		if err != nil {
+			return err
+		}
+		if task.Status != "queued" || envelope.ActorSessionVersion != version || task.StartedAt != nil || task.FinishedAt != nil {
+			return fmt.Errorf("a retried task must run with the current session and forget the old run, got status=%s version=%d started=%v finished=%v",
+				task.Status, envelope.ActorSessionVersion, task.StartedAt, task.FinishedAt)
+		}
+		return nil
+	})
+}
+
+// 失败原因只保存可以给用户看的说明，堆栈和 SQL 只进服务端日志；很长的原因不会被截坏中文导致保存失败。
+func TestExportFailureReasonIsSafeForUsersPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		internal := utility.GenID()
+		long := utility.GenID()
+		for _, id := range []int64{internal, long} {
+			if _, err := dao.SysExportTask.Ctx(ctx).TX(tx).Data(do.SysExportTask{Id: id, TenantId: consts.DefaultTenantId, ExportType: "user",
+				Status: "running", CreatedBy: f.Actor}).Insert(); err != nil {
+				return err
+			}
+		}
+		task := entity.SysExportTask{Id: internal, TenantId: consts.DefaultTenantId, CreatedBy: f.Actor, ExportType: "user"}
+		if err := ExportTask().failClaimed(ctx, task, errors.New("pq: syntax error at SELECT secret FROM admin_user")); err != nil {
+			return err
+		}
+		task.Id = long
+		if err := ExportTask().failClaimed(ctx, task, exportTaskInputError(strings.Repeat("导", 600))); err != nil {
+			return err
+		}
+		reasons, err := dao.SysExportTask.Ctx(ctx).TX(tx).WhereIn("id", []int64{internal, long}).OrderAsc("id").Fields("id,error").All()
+		if err != nil {
+			return err
+		}
+		for _, row := range reasons {
+			reason := row["error"].String()
+			if strings.Contains(reason, "SELECT") || strings.Contains(reason, ".go:") {
+				return fmt.Errorf("internal details must not be shown to users, got %q", reason)
+			}
+			if !utf8.ValidString(reason) || len(reason) > 1000 {
+				return fmt.Errorf("the saved reason must be short valid text, got %d bytes", len(reason))
+			}
+		}
+		return nil
+	})
+}
+
+// 系统任务日志每天写入上万条，必须随每小时的运维清理一起按保留天数删除，否则清理速度赶不上写入。
+func TestOperationsRetentionCleansOldCronLogsPostgres(t *testing.T) {
+	tenant := pgtest.NewTenant(t)
+	ctx := context.Background()
+	old, recent := utility.GenID(), utility.GenID()
+	for id, created := range map[int64]time.Time{old: time.Now().AddDate(0, 0, -200), recent: time.Now()} {
+		if _, err := g.DB().Exec(ctx, `INSERT INTO shared.sys_cron_log (id,tenant_id,task_name,invoke_target,status,task_id,definition_version,trigger_kind,request_id,created_at)
+			VALUES($1,$2,'保留回归','cleanExpiredLogs',1,1,1,'manual',$3,$4)`, id, tenant, fmt.Sprintf("retention:%d", id), created); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := CleanupOperationsRetentionCron(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for id, kept := range map[int64]bool{old: false, recent: true} {
+		count, err := g.DB().GetValue(ctx, "SELECT COUNT(*) FROM shared.sys_cron_log WHERE id=$1", id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if (count.Int() == 1) != kept {
+			t.Fatalf("cron log %d kept=%v, want %v", id, count.Int() == 1, kept)
+		}
+	}
+}

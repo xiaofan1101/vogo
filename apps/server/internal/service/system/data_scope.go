@@ -16,6 +16,7 @@ import (
 	"vogo/internal/dbmodel"
 	"vogo/internal/model/do"
 	"vogo/internal/security/identityaccess"
+	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
@@ -42,8 +43,15 @@ type DataScopeColumns struct {
 	DeptIdColumn   string
 }
 
+// CurrentDataScope 读取操作人的数据范围；加入调用方的租户事务，没有时开启一个。
 func (s *sRole) CurrentDataScope(ctx context.Context) (DataScopeContext, error) {
-	return s.currentDataScope(ctx, nil)
+	var scope DataScopeContext
+	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
+		var err error
+		scope, err = s.currentDataScope(ctx, tx)
+		return err
+	})
+	return scope, err
 }
 
 func (s *sRole) CurrentDataScopeTx(ctx context.Context, tx gdb.TX) (DataScopeContext, error) {

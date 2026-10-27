@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/os/gtime"
+	"github.com/gogf/gf/v2/util/gconv"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
@@ -434,6 +436,9 @@ var permissionRules = map[string]permissionRule{
 
 var permissionRulesMu sync.RWMutex
 
+// recordIDKeyPattern 匹配 GoFrame 参数绑定时忽略的符号（只保留字母和数字）。
+var recordIDKeyPattern = regexp.MustCompile(`[^\p{L}\p{N}]+`)
+
 func registerPermissionRule(method, path string, rule permissionRule) {
 	permissionRulesMu.Lock()
 	defer permissionRulesMu.Unlock()
@@ -629,9 +634,21 @@ func isUpdatePermissionRequest(r *ghttp.Request) bool {
 	if r.Method != http.MethodPost {
 		return false
 	}
+	return requestCarriesRecordID(r.GetRequestMap())
+}
 
-	id := strings.TrimSpace(r.Get("id").String())
-	return id != "" && id != "0"
+// requestCarriesRecordID 判断请求是否指向已有记录。GoFrame 绑定参数时不区分大小写并忽略
+// _ - 空格等符号，这里按同样的规则识别 id，避免把参数写成 Id 时按「新增」放行后却修改了已有数据。
+func requestCarriesRecordID(params map[string]any) bool {
+	for key, value := range params {
+		if !strings.EqualFold(recordIDKeyPattern.ReplaceAllString(key, ""), "id") {
+			continue
+		}
+		if id := strings.TrimSpace(gconv.String(value)); id != "" && id != "0" {
+			return true
+		}
+	}
+	return false
 }
 
 func isPlatformControlPath(path string) bool {

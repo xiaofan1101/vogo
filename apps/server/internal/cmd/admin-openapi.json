@@ -14365,6 +14365,7 @@
       "admin.system.DictDataEditReq": {
         "properties": {
           "cssClass": {
+            "maxLength": 128,
             "type": "string"
           },
           "dictType": {
@@ -14378,9 +14379,11 @@
             "type": "boolean"
           },
           "label": {
+            "maxLength": 128,
             "type": "string"
           },
           "listClass": {
+            "maxLength": 128,
             "type": "string"
           },
           "remark": {
@@ -14401,6 +14404,7 @@
             "type": "integer"
           },
           "value": {
+            "maxLength": 128,
             "type": "string"
           }
         },
@@ -14694,6 +14698,7 @@
             "type": "integer"
           },
           "name": {
+            "maxLength": 64,
             "type": "string"
           },
           "remark": {
@@ -16427,15 +16432,18 @@
             "type": "boolean"
           },
           "authCode": {
+            "maxLength": 128,
             "type": "string"
           },
           "component": {
+            "maxLength": 255,
             "type": "string"
           },
           "hideInMenu": {
             "type": "boolean"
           },
           "icon": {
+            "maxLength": 128,
             "type": "string"
           },
           "id": {
@@ -16454,9 +16462,11 @@
             "type": "string"
           },
           "name": {
+            "maxLength": 64,
             "type": "string"
           },
           "path": {
+            "maxLength": 255,
             "type": "string"
           },
           "pid": {
@@ -16465,6 +16475,7 @@
             "type": "integer"
           },
           "redirect": {
+            "maxLength": 255,
             "type": "string"
           },
           "remark": {
@@ -16485,6 +16496,7 @@
             "type": "integer"
           },
           "title": {
+            "maxLength": 64,
             "type": "string"
           },
           "type": {

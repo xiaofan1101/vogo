@@ -40,6 +40,11 @@ func (s *sRole) updateMembers(ctx context.Context, roleId int64, userIds []int64
 		if err := ensureTenantRoleIdsAssignable(ctx, tenantId, []int64{roleId}); err != nil {
 			return err
 		}
+		if add {
+			if err := ensureRolesGrantableTx(ctx, tx, tenantId, []int64{roleId}); err != nil {
+				return err
+			}
+		}
 		superRoleId, err := lockPlatformSuperAdminRole(ctx, tenantId)
 		if err != nil {
 			return err

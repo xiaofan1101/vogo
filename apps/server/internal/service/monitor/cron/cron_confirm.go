@@ -24,7 +24,8 @@ const (
 )
 
 // Handlers 返回可以作为调用目标的已注册处理器，按名称排序。
-func (s *sCronEngine) Handlers() []string {
+// Handlers 列出租户可以选用的调用目标；平台级函数只对平台租户列出，其他租户选了也无法保存。
+func (s *sCronEngine) Handlers(tenantId string) []string {
 	names := make(map[string]struct{})
 	for name := range builtInCronFuncs() {
 		names[name] = struct{}{}
@@ -36,7 +37,9 @@ func (s *sCronEngine) Handlers() []string {
 	s.mu.RUnlock()
 	result := make([]string, 0, len(names))
 	for name := range names {
-		result = append(result, name)
+		if validateCronInvocationScope(tenantId, name) == nil {
+			result = append(result, name)
+		}
 	}
 	sort.Strings(result)
 	return result

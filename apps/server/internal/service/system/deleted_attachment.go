@@ -47,7 +47,8 @@ func softDeleteAttachmentsRetainingObjectsTx(ctx context.Context, tx gdb.TX, ids
 
 func validateAttachmentPublicReferencesTx(ctx context.Context, tx gdb.TX, id int64) error {
 	for _, query := range []*gdb.Model{dbmodel.PublicTX(ctx, tx, dao.TenantContract), dbmodel.PublicTX(ctx, tx, dao.TenantInvoice)} {
-		found, err := query.Unscoped().Where("tenant_id", bizctx.TenantID(ctx)).Where("attachment_id", id).Fields("id").Limit(1).LockUpdate().One()
+		// 附件编号全局唯一；平台上传的合同、发票文件挂在客户租户的记录上，所以只按附件编号查。
+		found, err := query.Unscoped().Where("attachment_id", id).Fields("id").Limit(1).LockUpdate().One()
 		if err != nil {
 			return err
 		}

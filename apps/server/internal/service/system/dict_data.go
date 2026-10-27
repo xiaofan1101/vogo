@@ -136,7 +136,7 @@ func editDictDataTx(ctx context.Context, tx gdb.TX, req *model.DictDataEditInput
 		return err
 	}
 	if req.Id > 0 {
-		_, err := dao.SysDictData.Ctx(ctx).TX(tx).
+		result, err := dao.SysDictData.Ctx(ctx).TX(tx).
 			Where(do.SysDictData{TenantId: bizctx.TenantIDOrDefault(ctx)}).
 			Where("id", req.Id).
 			Data(do.SysDictData{
@@ -152,7 +152,7 @@ func editDictDataTx(ctx context.Context, tx gdb.TX, req *model.DictDataEditInput
 				UpdatedBy: bizctx.UserID(ctx),
 			}).
 			Update()
-		return err
+		return requireAllRowsAffected(result, err, 1, "字典项不存在或已删除")
 	}
 
 	_, err := dao.SysDictData.Ctx(ctx).TX(tx).Data(do.SysDictData{
@@ -219,11 +219,11 @@ func (s *sDictData) SetStatus(ctx context.Context, ids []int64, status int) erro
 				return err
 			}
 		}
-		_, err := dao.SysDictData.Ctx(ctx).TX(tx).
+		result, err := dao.SysDictData.Ctx(ctx).TX(tx).
 			Where(do.SysDictData{TenantId: bizctx.TenantIDOrDefault(ctx)}).
 			WhereIn("id", ids).
 			Data(do.SysDictData{Status: status, UpdatedBy: bizctx.UserID(ctx)}).
 			Update()
-		return err
+		return requireAllRowsAffected(result, err, len(ids), "字典项不存在或已删除")
 	}))
 }

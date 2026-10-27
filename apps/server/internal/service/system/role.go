@@ -197,9 +197,6 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 		return err
 	}
 
-	if err := EnsureRoleDataScopeAssignable(ctx, req.DataScope, req.DeptIds); err != nil {
-		return err
-	}
 	if req.Id <= 0 {
 		if err := validateRoleCreate(req.Code); err != nil {
 			return err
@@ -220,6 +217,9 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 			if req.Version != "" && req.Version != before.Version {
 				return permissionConflict()
 			}
+		}
+		if err := ensureRoleDataScopeChangeAssignable(ctx, before, req.DataScope, req.DeptIds); err != nil {
+			return err
 		}
 		if req.APIPermissions != nil {
 			if err := validateNewManagedAPIGrants(ctx, tx, before, req.APIPermissions); err != nil {
@@ -366,14 +366,25 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 }
 
 // CurrentFieldPermissions merges the current operator's effective role field rules.
+// CurrentFieldPermissions 读取操作人的字段权限。自己开事务的接口会在进入事务前调用，
+// 这里加入调用方的租户事务，没有时开启一个，保证读到当前租户的角色。
 func (s *sRole) CurrentFieldPermissions(ctx context.Context) (fieldPermissionSet, error) {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
-	userId := bizctx.UserID(ctx)
-	roleIds, err := roleIdsForUser(ctx, tenantId, userId)
+	var result fieldPermissionSet
+	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		var err error
+		result, err = currentFieldPermissionsTx(ctx, tx, tenantId, bizctx.UserID(ctx))
+		return err
+	})
+	return result, err
+}
+
+func currentFieldPermissionsTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64) (fieldPermissionSet, error) {
+	roleIds, err := RoleIdsForUserTx(ctx, tx, tenantId, userId)
 	if err != nil || len(roleIds) == 0 {
 		return fieldPermissionSet{}, err
 	}
-	roleCodes, err := roleCodesForIds(ctx, tenantId, roleIds)
+	roleCodes, err := roleCodesForIdsTx(ctx, tx, tenantId, roleIds)
 	if err != nil {
 		return nil, err
 	}
@@ -382,7 +393,7 @@ func (s *sRole) CurrentFieldPermissions(ctx context.Context) (fieldPermissionSet
 	}
 
 	var roles []entity.AdminRole
-	err = dao.AdminRole.Ctx(ctx).
+	err = dao.AdminRole.Ctx(ctx).TX(tx).
 		Fields("field_permissions").
 		Where(do.AdminRole{TenantId: tenantId, Status: 1}).
 		WhereIn("id", roleIds).

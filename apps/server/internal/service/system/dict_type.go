@@ -140,6 +140,14 @@ func (s *sDictType) Edit(ctx context.Context, req *model.DictTypeEditInput) erro
 
 // editDictTypeTx 在调用方事务里新建或修改字典类型；调用方负责提交后清字典缓存。
 func editDictTypeTx(ctx context.Context, tx gdb.TX, req *model.DictTypeEditInput) error {
+	duplicate, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: bizctx.TenantIDOrDefault(ctx), Type: req.Type}).
+		WhereNot("id", req.Id).Count()
+	if err != nil {
+		return err
+	}
+	if duplicate > 0 {
+		return inputerror.Invalid("字典类型编码已存在")
+	}
 	if req.Id > 0 {
 		row, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: bizctx.TenantIDOrDefault(ctx), Id: req.Id}).Fields("id,type,is_builtin").LockUpdate().One()
 		if err != nil {
@@ -172,7 +180,7 @@ func editDictTypeTx(ctx context.Context, tx gdb.TX, req *model.DictTypeEditInput
 		return err
 	}
 
-	_, err := dao.SysDictType.Ctx(ctx).TX(tx).Data(do.SysDictType{
+	_, err = dao.SysDictType.Ctx(ctx).TX(tx).Data(do.SysDictType{
 		Id:        utility.GenID(),
 		TenantId:  bizctx.TenantIDOrDefault(ctx),
 		Name:      req.Name,
@@ -234,11 +242,11 @@ func (s *sDictType) SetStatus(ctx context.Context, ids []int64, status int) erro
 				return inputerror.Invalid("系统内置字典不能停用")
 			}
 		}
-		_, err := dao.SysDictType.Ctx(ctx).TX(tx).
+		result, err := dao.SysDictType.Ctx(ctx).TX(tx).
 			Where(do.SysDictType{TenantId: bizctx.TenantIDOrDefault(ctx)}).
 			WhereIn("id", ids).
 			Data(do.SysDictType{Status: status, UpdatedBy: bizctx.UserID(ctx)}).
 			Update()
-		return err
+		return requireAllRowsAffected(result, err, len(ids), "字典不存在或已删除")
 	}))
 }

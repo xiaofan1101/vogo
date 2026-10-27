@@ -3,7 +3,10 @@ package system
 import (
 	"context"
 
+	"github.com/gogf/gf/v2/net/ghttp"
+
 	v1 "vogo/api/admin/system"
+	"vogo/internal/consts"
 	"vogo/internal/model"
 	"vogo/internal/service/queueops"
 )
@@ -41,7 +44,7 @@ func (c *cQueue) List(ctx context.Context, req *v1.QueueListReq) (*v1.QueueListR
 }
 
 func (c *cQueue) Retry(ctx context.Context, req *v1.QueueRetryReq) (*v1.QueueRetryRes, error) {
-	return &v1.QueueRetryRes{}, queueops.QueueOps().Retry(ctx, req.Queue, req.Ids)
+	return &v1.QueueRetryRes{}, queueops.QueueOps().Retry(ctx, req.Queue, req.Ids, ghttp.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeySessionVersion).Int64())
 }
 
 func (c *cQueue) Cancel(ctx context.Context, req *v1.QueueCancelReq) (*v1.QueueCancelRes, error) {

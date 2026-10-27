@@ -64,7 +64,6 @@
     "memberInfo": "Member Information",
     "nickname": "Nickname",
     "password": "Password",
-    "passwordEditPlaceholder": "Required when adding; leave blank when editing to keep unchanged",
     "passwordResetSuccess": "Password reset successfully",
     "phone": "Phone",
     "points": "Points",
@@ -95,7 +94,8 @@
     "validatePoints": "Enter a points amount greater than 0",
     "validateRealName": "Enter a full name",
     "validateReason": "Enter an adjustment reason",
-    "validateRemark": "Enter remarks"
+    "validateRemark": "Enter remarks",
+    "passwordCreatePlaceholder": "Set a sign-in password; use Reset Password for existing members"
   },
   "loginLog": {
     "accountPlaceholder": "Enter an account",

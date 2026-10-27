@@ -231,14 +231,15 @@ func (s *Service) listCoreQueue(ctx context.Context, input *model.QueueListInput
 }
 
 // Retry 把选中的失败项重新排队；任一项已不是失败状态时整批都不改动。
-func (s *Service) Retry(ctx context.Context, queue string, ids []int64) error {
+// sessionVersion 是操作人当前的登录会话版本，导出任务按它重新执行。
+func (s *Service) Retry(ctx context.Context, queue string, ids []int64, sessionVersion int64) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err
 	}
 	return tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, _ gdb.TX) error {
 		for _, id := range ids {
-			if err := s.retryOne(ctx, queue, id); err != nil {
+			if err := s.retryOne(ctx, queue, id, sessionVersion); err != nil {
 				return err
 			}
 		}
@@ -246,12 +247,19 @@ func (s *Service) Retry(ctx context.Context, queue string, ids []int64) error {
 	})
 }
 
-func (s *Service) retryOne(ctx context.Context, queue string, id int64) error {
+func (s *Service) retryOne(ctx context.Context, queue string, id, sessionVersion int64) error {
 	switch queue {
 	case QueueExport:
-		return exporttask.ExportTask().Retry(ctx, id)
+		return exporttask.ExportTask().Retry(ctx, id, sessionVersion)
 	case QueueAttachment:
-		return s.updateCoreStatus(ctx, queue, id, []string{"failed"}, do.SysAttachmentDeleteQueue{Status: "pending", RetryCount: 0, Error: "", ProcessedAt: nil, QueuedAt: gtime.Now()})
+		// do 结构里的 nil 不会写入，清空上次的处理时间要用普通结构。
+		return s.updateCoreStatus(ctx, queue, id, []string{"failed"}, struct {
+			Status      string      `orm:"status"`
+			RetryCount  int         `orm:"retry_count"`
+			Error       string      `orm:"error"`
+			ProcessedAt any         `orm:"processed_at"`
+			QueuedAt    *gtime.Time `orm:"queued_at"`
+		}{Status: "pending", QueuedAt: gtime.Now()})
 	case QueueMonitorDelivery:
 		return s.updateCoreStatus(ctx, queue, id, []string{"failed"}, do.MonitorAlertDelivery{Status: "queued", RetryCount: 0, Error: "", ScheduledAt: gtime.Now()})
 	default:

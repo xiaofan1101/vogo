@@ -23,5 +23,7 @@ describe('cron runs', () => {
     expect(list).toContain('handleAllLogs');
     expect(drawer).toContain('taskName: props.task ? undefined : searchForm.taskName');
     expect(drawer).toContain('invokeTarget: props.task ? undefined : searchForm.invokeTarget');
+    // 租户没有可选的任务函数时说明原因，而不是空白下拉。
+    expect(readSource('../system/cron/edit.vue')).toContain("$t('system.texts.noCronHandlers')");
   });
 });

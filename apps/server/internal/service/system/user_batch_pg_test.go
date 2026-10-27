@@ -120,3 +120,31 @@ func TestBatchDeptChangeLocksTheSuperAdminRoleFirst(t *testing.T) {
 		t.Fatal("SetDept must lock the platform super administrator role before touching accounts")
 	}
 }
+
+// 修改已有账号的密码只能走「重置密码」（单独的权限码），编辑接口带密码时拒绝且不改密码。
+func TestUserEditCannotChangeAnExistingPasswordPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		ids, err := createBatchUsers(ctx, f, 1)
+		if err != nil {
+			return err
+		}
+		before, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: ids[0]}).Fields("password").Value()
+		if err != nil {
+			return err
+		}
+		edit := &model.UserEditInput{Id: ids[0], Username: "", Password: "Changed-Pass-8642!", RealName: "批量", Status: 1, RoleIds: []int64{f.Role}}
+		name, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: ids[0]}).Fields("username").Value()
+		if err != nil {
+			return err
+		}
+		edit.Username = name.String()
+		if err := User().Edit(ctx, edit); err == nil || !strings.Contains(err.Error(), "重置密码") {
+			return fmt.Errorf("editing an account must not change its password, got %v", err)
+		}
+		after, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: ids[0]}).Fields("password").Value()
+		if err != nil || after.String() != before.String() {
+			return fmt.Errorf("the password must stay unchanged, err=%v", err)
+		}
+		return nil
+	})
+}

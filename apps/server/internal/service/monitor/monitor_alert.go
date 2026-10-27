@@ -2,6 +2,7 @@ package monitor
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strconv"
@@ -479,25 +480,27 @@ func (s *sMonitor) EvaluateAlerts(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// 每条规则单独一个事务：一条出错只回滚它自己，其他规则、其他租户和告警投递照常进行，最后汇总报错。
+	var errs []error
 	for _, scope := range scopes {
-		scope := scope
+		var rules []entity.MonitorAlertRule
 		if err := tenancy.Service().WithTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
-			var rules []entity.MonitorAlertRule
-			if err := dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{TenantId: scope.Id, Status: 1}).
-				Order("sort ASC,id ASC").Scan(&rules); err != nil {
-				return err
-			}
-			for _, rule := range rules {
-				if err := evaluateMonitorAlertRuleTx(ctx, tx, rule); err != nil {
-					return fmt.Errorf("评估规则 %d 失败: %w", rule.Id, err)
-				}
-			}
-			return nil
+			return dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{TenantId: scope.Id, Status: 1}).
+				Order("sort ASC,id ASC").Scan(&rules)
 		}); err != nil {
-			return err
+			errs = append(errs, fmt.Errorf("读取租户 %s 的告警规则失败: %w", scope.Id, err))
+			continue
+		}
+		for _, rule := range rules {
+			if err := tenancy.Service().WithTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
+				return evaluateMonitorAlertRuleTx(ctx, tx, rule)
+			}); err != nil {
+				errs = append(errs, fmt.Errorf("评估规则 %d 失败: %w", rule.Id, err))
+			}
 		}
 	}
-	return s.ProcessAlertDeliveries(ctx)
+	errs = append(errs, s.ProcessAlertDeliveries(ctx))
+	return errors.Join(errs...)
 }
 
 func nextMonitorAlertHits(currentHits, requiredHits int, matched bool) (int, bool) {
@@ -726,26 +729,37 @@ func (s *sMonitor) ProcessAlertDeliveries(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	var errs []error
 	for _, scope := range scopes {
 		var deliveries []entity.MonitorAlertDelivery
 		if err := tenancy.Service().WithTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
+			// 进程在发送途中退出时投递会停在 sending；超时的按失败处理，按重试次数重新排队。
+			if _, err := tx.ExecContext(ctx, `UPDATE monitor_alert_delivery SET status='failed', retry_count=retry_count+1,
+				error='发送超时，已重新排队', updated_at=NOW() WHERE tenant_id=$1 AND status='sending' AND updated_at < $2`,
+				scope.Id, time.Now().Add(-monitorAlertSendingTimeout)); err != nil {
+				return err
+			}
 			return tx.Ctx(ctx).GetScan(&deliveries, `WITH candidate AS (
 				SELECT id FROM monitor_alert_delivery WHERE tenant_id=$1 AND status IN ('queued','failed') AND scheduled_at <= NOW()
 				AND retry_count < 5 ORDER BY scheduled_at,id FOR UPDATE SKIP LOCKED LIMIT 20)
 				UPDATE monitor_alert_delivery delivery SET status='sending',updated_at=NOW() FROM candidate
 				WHERE delivery.id=candidate.id RETURNING delivery.*`, scope.Id)
 		}); err != nil {
-			return err
+			errs = append(errs, err)
+			continue
 		}
 		for _, delivery := range deliveries {
 			deliveryErr := deliverMonitorAlert(ctx, delivery)
 			if err := updateMonitorAlertDelivery(ctx, scope.Id, delivery, deliveryErr); err != nil {
-				return err
+				errs = append(errs, err)
 			}
 		}
 	}
-	return nil
+	return errors.Join(errs...)
 }
+
+// monitorAlertSendingTimeout 是一次投递发送的最长时间，超过仍停在 sending 的视为中断。
+const monitorAlertSendingTimeout = 10 * time.Minute
 
 func deliverMonitorAlert(ctx context.Context, delivery entity.MonitorAlertDelivery) error {
 	key, err := jobpayload.Key(ctx)

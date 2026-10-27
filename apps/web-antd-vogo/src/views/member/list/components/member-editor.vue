@@ -249,15 +249,11 @@ defineExpose({ open });
             />
           </a-form-item>
         </a-col>
-        <a-col :span="12" :xs="24" :sm="12">
-          <a-form-item
-            :label="$t('member.list.password')"
-            :required="!selectedMember"
-            data-field="password"
-          >
+        <a-col v-if="!selectedMember" :span="12" :xs="24" :sm="12">
+          <a-form-item :label="$t('member.list.password')" required data-field="password">
             <a-input-password
               v-model:value="form.password"
-              :placeholder="$t('member.list.passwordEditPlaceholder')"
+              :placeholder="$t('member.list.passwordCreatePlaceholder')"
             />
           </a-form-item>
         </a-col>

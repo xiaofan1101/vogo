@@ -57,3 +57,35 @@ func TestCronLogsFilterByTaskNameAndInvokeTargetPostgres(t *testing.T) {
 		}
 	}
 }
+
+func cronLogStatus(t *testing.T, ctx context.Context, tenant string, id int64) int {
+	t.Helper()
+	var status int
+	cronFixtureTx(t, ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		value, err := tx.GetValue("SELECT status FROM sys_cron_log WHERE tenant_id=$1 AND id=$2", tenant, id)
+		status = value.Int()
+		return err
+	})
+	return status
+}
+
+// 只改名称、分组、排序、备注时不打断排队或运行中的执行；调度相关的内容变化才取消并重新计划。
+func TestCronEditOnlyCancelsRunsWhenTheScheduleChangesPostgres(t *testing.T) {
+	ctx, tenant, taskID, handler := newCronQueueFixture(t)
+	queued := insertCronLogFixture(t, ctx, tenant, taskID, handler, cronQueued)
+	edit := &model.CronEditInput{Id: taskID, Name: "改名", GroupName: "其他", InvokeTarget: handler, CronExpression: "* * * * * *",
+		MisfirePolicy: 1, Concurrent: false, Status: 1, Sort: 9, Remark: "只改备注"}
+	if err := Cron().Edit(ctx, edit); err != nil {
+		t.Fatal(err)
+	}
+	if status := cronLogStatus(t, ctx, tenant, queued); status != cronQueued {
+		t.Fatalf("a display-only edit must keep queued runs, got status %d", status)
+	}
+	edit.CronExpression = "0 * * * * *"
+	if err := Cron().Edit(ctx, edit); err != nil {
+		t.Fatal(err)
+	}
+	if status := cronLogStatus(t, ctx, tenant, queued); status != cronCancelled {
+		t.Fatalf("changing the schedule must cancel queued runs, got status %d", status)
+	}
+}

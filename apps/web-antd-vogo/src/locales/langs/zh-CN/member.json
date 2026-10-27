@@ -64,7 +64,6 @@
     "memberInfo": "会员信息",
     "nickname": "昵称",
     "password": "密码",
-    "passwordEditPlaceholder": "新增时必填，编辑留空不修改",
     "passwordResetSuccess": "密码重置成功",
     "phone": "手机号",
     "points": "积分",
@@ -95,7 +94,8 @@
     "validatePoints": "请输入大于 0 的积分数量",
     "validateRealName": "请输入真实姓名",
     "validateReason": "请输入调整原因",
-    "validateRemark": "请输入备注"
+    "validateRemark": "请输入备注",
+    "passwordCreatePlaceholder": "请设置登录密码；修改已有会员的密码请使用「重置密码」"
   },
   "loginLog": {
     "accountPlaceholder": "请输入账号",

@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
 
@@ -136,6 +137,53 @@ func TestAttachmentArchiveFailsBeforeSendingWhenAFileIsMissingPostgres(t *testin
 		err = Attachment().DownloadArchive(ctx, []int64{present, missing}, func(int64) io.Writer { opened = true; return io.Discard })
 		if err == nil || opened {
 			return fmt.Errorf("a missing file must fail the download before anything is sent, got err=%v opened=%v", err, opened)
+		}
+		return nil
+	})
+}
+
+// 平台上传的合同、发票附件挂在客户租户的合同或发票上，平台删除前也要查到这些引用。
+func TestPlatformAttachmentsUsedByTenantContractsCannotBeDeletedPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		id, err := insertTestAttachment(ctx, tx, f.Actor, "contract.pdf", "pdf")
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO public.tenant_contract (id, tenant_id, order_id, name, attachment_id) VALUES ($1, 'customer_tenant', 'order-1', '服务合同', $2)`,
+			fmt.Sprintf("c%d", utility.GenID()), id); err != nil {
+			return err
+		}
+		if err := validateAttachmentPublicReferencesTx(ctx, tx, id); err == nil || !strings.Contains(err.Error(), "合同") {
+			return fmt.Errorf("a contract of a customer tenant must block deleting the platform file, got %v", err)
+		}
+		return nil
+	})
+}
+
+// 系统清理过期导出文件时直接申请永久删除：对象删除后元数据随之清除，不在回收站留下无法恢复的记录。
+func TestGeneratedFilesArePurgedNotLeftInTheRecycleBinPostgres(t *testing.T) {
+	root := t.TempDir()
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		id, err := insertStoredTestAttachment(ctx, tx, f.Actor, root, "export.csv", "a,b")
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE sys_attachment_delete_queue SET queued_at=NOW()-INTERVAL '10 days' WHERE attachment_id=$1`, id); err != nil {
+			return err
+		}
+		if err := Attachment().DeleteGeneratedForTenant(ctx, consts.DefaultTenantId, []int64{id}); err != nil {
+			return err
+		}
+		row, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{AttachmentId: id}).
+			Fields("status, purge_requested, queued_at").One()
+		if err != nil {
+			return err
+		}
+		if row["status"].String() != "pending" || !row["purge_requested"].Bool() {
+			return fmt.Errorf("the generated file must be queued for permanent deletion, got %v", row.Map())
+		}
+		if time.Since(row["queued_at"].GTime().Time) > time.Minute {
+			return fmt.Errorf("the queue wait must count from this cleanup, got %v", row["queued_at"])
 		}
 		return nil
 	})

@@ -51,7 +51,8 @@ func (c *cExportTask) Cancel(ctx context.Context, req *v1.ExportTaskCancelReq) (
 }
 
 func (c *cExportTask) Retry(ctx context.Context, req *v1.ExportTaskRetryReq) (*v1.ExportTaskRetryRes, error) {
-	return &v1.ExportTaskRetryRes{}, exporttask.ExportTask().Retry(ctx, req.Id)
+	sessionVersion := ghttp.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeySessionVersion).Int64()
+	return &v1.ExportTaskRetryRes{}, exporttask.ExportTask().Retry(ctx, req.Id, sessionVersion)
 }
 
 func (c *cExportTask) Download(ctx context.Context, req *v1.ExportTaskDownloadReq) (*v1.ExportTaskDownloadRes, error) {

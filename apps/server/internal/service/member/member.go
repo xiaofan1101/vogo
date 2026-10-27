@@ -591,6 +591,10 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 	if req.Id == 0 && req.Password == "" {
 		return gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "创建会员时密码不能为空")
 	}
+	// 修改已有会员的密码有单独的「重置密码」权限，编辑接口不处理。
+	if req.Id > 0 && req.Password != "" {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "修改已有会员的密码请使用「重置密码」")
+	}
 	passwordHash := ""
 	if req.Password != "" {
 		if err := systemservice.Auth().ValidatePassword(ctx, req.Password); err != nil {
@@ -669,9 +673,6 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 				Remark:             req.Remark,
 				UpdatedBy:          userId,
 			}
-			if req.Password != "" {
-				data.Password = passwordHash
-			}
 			if _, err := dao.TenantMember.Ctx(ctx).TX(tx).
 				Where(do.TenantMember{Id: req.Id, TenantId: tenantId}).
 				Data(data).
@@ -686,7 +687,7 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 				Update(); err != nil {
 				return err
 			}
-			invalidateSessions = req.Password != "" || req.Status != current.Status || username != current.Username
+			invalidateSessions = req.Status != current.Status || username != current.Username
 			if invalidateSessions {
 				return systemservice.BumpMemberSessionVersionTx(ctx, tx, tenantId, req.Id)
 			}

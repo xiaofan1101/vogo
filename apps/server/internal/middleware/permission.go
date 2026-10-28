@@ -551,7 +551,8 @@ func AccountGuard(r *ghttp.Request) {
 		return
 	}
 	if !systemservice.SessionVersionsMatch(row.SessionVersion, r.GetCtxVar(consts.CtxKeySessionVersion).Int64()) {
-		if cleanupErr := systemservice.Online().CleanupSession(r.GetCtx(), tenantId, userId); cleanupErr != nil {
+		// 只清理这个过期会话自己的标记；版本更新后重新登录的会话仍然有效。
+		if cleanupErr := systemservice.Online().RemoveStaleSession(r.GetCtx(), tenantId, userId, r.GetCtxVar(consts.CtxKeySessionId).String()); cleanupErr != nil {
 			g.Log().Warningf(r.GetCtx(), "清理过期账号会话失败 error=%s", safelog.DiagnosticError(cleanupErr))
 		}
 		r.SetError(gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "会话已过期，请重新登录"))
@@ -583,6 +584,7 @@ func isForcePasswordChangeExemptRoute(method, path string) bool {
 		"GET /admin/auth/codes",
 		"GET /admin/auth/field-access",
 		"GET /admin/user/info",
+		"GET /admin/user/profile",
 		"POST /admin/user/change-password",
 		"GET /admin/menu/all":
 		return true

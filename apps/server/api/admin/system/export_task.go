@@ -71,7 +71,7 @@ type ExportTaskRetryReq struct {
 type ExportTaskRetryRes struct{}
 
 type ExportTaskDownloadReq struct {
-	g.Meta `path:"/download" method:"get" tags:"导出任务" summary:"下载异步导出文件"`
+	g.Meta `path:"/download" method:"get" tags:"导出任务" summary:"下载异步导出文件" transaction:"service"`
 	Id     int64 `json:"id" v:"required"`
 }
 

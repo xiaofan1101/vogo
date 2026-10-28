@@ -98,6 +98,28 @@ func (s *sDept) List(ctx context.Context) (model.DeptListOutput, error) {
 	return buildVisibleDeptTree(flat), nil
 }
 
+// ensureTopLevelDeptManageableTx 顶级部门不在任何部门的数据范围之内，只有全部数据范围的人能新建顶级部门
+// 或把部门移到顶级；已经在顶级的部门照常按自身的数据范围修改。
+func ensureTopLevelDeptManageableTx(ctx context.Context, tx gdb.TX, tenantId string, deptId int64) error {
+	if deptId > 0 {
+		pid, err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{Id: deptId, TenantId: tenantId}).Fields("pid").Value()
+		if err != nil {
+			return err
+		}
+		if pid.Int64() == 0 {
+			return nil
+		}
+	}
+	scope, err := Role().CurrentDataScopeTx(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if scope.Scope == DataScopeAll {
+		return nil
+	}
+	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "只有全部数据权限可以新建顶级部门或把部门移到顶级")
+}
+
 // Edit 创建或更新部门
 func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 	return tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
@@ -117,6 +139,11 @@ func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 		}
 		if req.Id > 0 && req.Id == req.Pid {
 			return identityError("不能将部门移到自身或下级部门")
+		}
+		if req.Pid == 0 {
+			if err := ensureTopLevelDeptManageableTx(ctx, tx, tenantId, req.Id); err != nil {
+				return err
+			}
 		}
 		if err := ensureDeptLeaderTx(ctx, tx, tenantId, req.LeaderUserId); err != nil {
 			return err

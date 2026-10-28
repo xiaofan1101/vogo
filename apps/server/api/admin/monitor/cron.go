@@ -69,10 +69,10 @@ type CronPreviewRes struct {
 type CronEditReq struct {
 	g.Meta         `path:"/edit" method:"post" tags:"定时任务管理" summary:"创建或更新定时任务"`
 	Id             int64  `json:"id"`
-	Name           string `json:"name" v:"required#任务名称不能为空"`
-	GroupName      string `json:"groupName" d:"default"`
-	InvokeTarget   string `json:"invokeTarget" v:"required#调用目标不能为空"`
-	CronExpression string `json:"cronExpression" v:"required#Cron表达式不能为空"`
+	Name           string `json:"name" v:"required|max-length:128#任务名称不能为空|任务名称最长 128 个字符"`
+	GroupName      string `json:"groupName" d:"default" v:"max-length:64#任务分组最长 64 个字符"`
+	InvokeTarget   string `json:"invokeTarget" v:"required|max-length:512#调用目标不能为空|调用目标最长 512 个字符"`
+	CronExpression string `json:"cronExpression" v:"required|max-length:64#Cron表达式不能为空|Cron表达式最长 64 个字符"`
 	MisfirePolicy  int    `json:"misfirePolicy" d:"1" v:"in:0,1"`
 	Concurrent     bool   `json:"concurrent"`
 	Status         int    `json:"status" d:"1" v:"in:1,2#状态值无效"`

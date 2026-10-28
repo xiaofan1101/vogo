@@ -327,6 +327,18 @@ func neutralizeCSVFormula(value string) string {
 	}
 }
 
+// restoreCSVFormulaValue 去掉导出时为防公式注入加上的单引号，导出的文件可以原样导回。
+func restoreCSVFormulaValue(value string) string {
+	rest, ok := strings.CutPrefix(value, "'")
+	if !ok {
+		return value
+	}
+	if neutralizeCSVFormula(rest) == value {
+		return rest
+	}
+	return value
+}
+
 func DecodeCSVImport(reader io.Reader, requiredHeaders []string, maxRows int) ([]map[string]string, error) {
 	content, err := io.ReadAll(io.LimitReader(reader, maxCSVImportBytes+1))
 	if err != nil {
@@ -382,7 +394,7 @@ func DecodeCSVImport(reader io.Reader, requiredHeaders []string, maxRows int) ([
 		for index, name := range header {
 			value := ""
 			if index < len(record) {
-				value = strings.TrimSpace(record[index])
+				value = restoreCSVFormulaValue(strings.TrimSpace(record[index]))
 			}
 			if value != "" {
 				empty = false

@@ -91,6 +91,13 @@ func SchemaFor(ctx context.Context, tx gdb.TX, tenantID, resource string) (Schem
 	if config.Audit {
 		fields = append(fields, Field{Key: "createdBy", Kind: ID}, Field{Key: "updatedBy", Kind: ID}, Field{Key: "updatedAt", Kind: Timestamp})
 	}
+	// 部分列表在请求事务之外准备筛选条件，没有调用方事务时子查询使用上下文里的连接。
+	bind := func(model *gdb.Model) *gdb.Model {
+		if tx != nil {
+			return model.TX(tx)
+		}
+		return model
+	}
 	schema := Schema{}
 	for _, field := range fields {
 		schema[field.Key] = Rule{Column: prefix + columnName(field.Key), Kind: field.Kind, Choices: field.Choices, Permissions: field.Permissions}
@@ -106,7 +113,7 @@ func SchemaFor(ctx context.Context, tx gdb.TX, tenantID, resource string) (Schem
 				if keyword == "系统" || strings.EqualFold(keyword, "system") {
 					return query.Where("(" + column + " = 0 OR " + column + " IS NULL)")
 				}
-				actors := dao.AdminUser.Ctx(ctx).TX(tx).Unscoped().Fields("id").Where("tenant_id", tenantID).
+				actors := bind(dao.AdminUser.Ctx(ctx)).Unscoped().Fields("id").Where("tenant_id", tenantID).
 					Where("(COALESCE(real_name,'') || ' (' || username || ')') ILIKE ?", "%"+escapeLike(keyword)+"%")
 				return query.WhereIn(column, actors)
 			}}
@@ -140,13 +147,13 @@ func SchemaFor(ctx context.Context, tx gdb.TX, tenantID, resource string) (Schem
 				return query.Where("(',' || COALESCE(u.post_ids,'') || ',') LIKE ?", "%,"+strconv.FormatInt(value.(int64), 10)+",%")
 			})
 			setApply("deptScopeId", func(query *gdb.Model, value any) *gdb.Model {
-				sub := dao.AdminUserDataScope.Ctx(ctx).TX(tx).As("scope_filter").Fields("scope_filter.user_id").
+				sub := bind(dao.AdminUserDataScope.Ctx(ctx)).As("scope_filter").Fields("scope_filter.user_id").
 					InnerJoin("admin_dept scope_dept", "scope_dept.id=scope_filter.dept_id AND scope_dept.tenant_id=scope_filter.tenant_id AND scope_dept.deleted_at IS NULL").
 					Where("scope_filter.tenant_id", tenantID).Where("scope_filter.dept_id", value)
 				return query.WhereIn("u.id", sub)
 			})
 			setApply("isPlatformSuperAdmin", func(query *gdb.Model, value any) *gdb.Model {
-				sub := dao.AdminUserRole.Ctx(ctx).TX(tx).As("super_binding").Fields("super_binding.user_id").
+				sub := bind(dao.AdminUserRole.Ctx(ctx)).As("super_binding").Fields("super_binding.user_id").
 					InnerJoin("admin_role super_role", "super_role.id=super_binding.role_id AND super_role.tenant_id=super_binding.tenant_id AND super_role.deleted_at IS NULL").
 					Where("super_binding.tenant_id", tenantID).Where("super_role.tenant_id", consts.DefaultTenantId).
 					Where("super_role.code", consts.RoleCodePlatformSuperAdmin).Where("super_role.is_builtin", true)
@@ -157,12 +164,12 @@ func SchemaFor(ctx context.Context, tx gdb.TX, tenantID, resource string) (Schem
 			})
 		} else {
 			setApply("deptScopeId", func(query *gdb.Model, value any) *gdb.Model {
-				return query.WhereIn("r.id", dao.AdminRoleDept.Ctx(ctx).TX(tx).As("scope_filter").Fields("scope_filter.role_id").
+				return query.WhereIn("r.id", bind(dao.AdminRoleDept.Ctx(ctx)).As("scope_filter").Fields("scope_filter.role_id").
 					InnerJoin("admin_dept scope_dept", "scope_dept.id=scope_filter.dept_id AND scope_dept.tenant_id=scope_filter.tenant_id AND scope_dept.deleted_at IS NULL").
 					Where("scope_filter.tenant_id", tenantID).Where("scope_filter.dept_id", value))
 			})
 			setApply("menuId", func(query *gdb.Model, value any) *gdb.Model {
-				return query.WhereIn("r.id", dao.AdminRoleMenu.Ctx(ctx).TX(tx).As("menu_filter").Fields("menu_filter.role_id").
+				return query.WhereIn("r.id", bind(dao.AdminRoleMenu.Ctx(ctx)).As("menu_filter").Fields("menu_filter.role_id").
 					InnerJoin("admin_menu selected_menu", "selected_menu.id=menu_filter.menu_id AND selected_menu.tenant_id=menu_filter.tenant_id AND selected_menu.deleted_at IS NULL").
 					Where("menu_filter.tenant_id", tenantID).Where("menu_filter.menu_id", value))
 			})
@@ -173,7 +180,7 @@ func SchemaFor(ctx context.Context, tx gdb.TX, tenantID, resource string) (Schem
 		}
 	case "memberGroup":
 		setApply("menuId", func(query *gdb.Model, value any) *gdb.Model {
-			return query.WhereIn("id", dao.TenantMemberGroupMenu.Ctx(ctx).TX(tx).As("menu_filter").Fields("menu_filter.group_id").
+			return query.WhereIn("id", bind(dao.TenantMemberGroupMenu.Ctx(ctx)).As("menu_filter").Fields("menu_filter.group_id").
 				InnerJoin("tenant_member_menu selected_menu", "selected_menu.id=menu_filter.menu_id AND selected_menu.tenant_id=menu_filter.tenant_id AND selected_menu.deleted_at IS NULL").
 				Where("menu_filter.tenant_id", tenantID).Where("menu_filter.menu_id", value))
 		})

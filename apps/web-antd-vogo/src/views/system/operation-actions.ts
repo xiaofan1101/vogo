@@ -24,9 +24,9 @@ const retryableQueueStatuses: Record<string, string[]> = {
 };
 
 const cancellableQueueStatuses: Record<string, string[]> = {
-  attachment_delete: ['pending', 'provisioning', 'processing'],
+  attachment_delete: ['pending', 'processing'],
   export_task: ['queued', 'running'],
-  monitor_alert_delivery: ['queued', 'sending'],
+  monitor_alert_delivery: ['queued', 'sending', 'failed'],
 };
 
 export function queueItemActions(

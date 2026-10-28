@@ -1525,6 +1525,8 @@ func SignS3RequestWithToken(req *http.Request, body []byte, region, accessKey, s
 }
 
 func signS3RequestWithPayloadHash(req *http.Request, payloadHash, region, accessKey, secretKey, sessionToken string, now time.Time) {
+	// 签名时间必须是 UTC，系统时区不是 UTC 时调用方传入的本地时间也在这里统一转换。
+	now = now.UTC()
 	amzDate := now.Format("20060102T150405Z")
 	date := now.Format("20060102")
 	req.Header.Set("X-Amz-Date", amzDate)

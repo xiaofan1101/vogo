@@ -35,3 +35,16 @@ func TestSafeQueueErrorRemovesCredentialsAndURLQuery(t *testing.T) {
 		t.Fatalf("safe error must retain a safe endpoint marker: %q", got)
 	}
 }
+
+// 上传中的附件记录还要等上传完成登记，取消后已上传的对象会成为孤儿；失败的告警投递仍会自动重试，要能取消止损。
+func TestQueueCancelRulesMatchWorkerBehavior(t *testing.T) {
+	if canCancelQueueStatus(QueueAttachment, "provisioning") {
+		t.Fatal("an upload in progress must not be cancellable")
+	}
+	if !canCancelQueueStatus(QueueMonitorDelivery, "failed") {
+		t.Fatal("a failed alert delivery is retried automatically and must be cancellable")
+	}
+	if !slices.Equal(cancellableQueueStatuses(QueueMonitorDelivery), []string{"queued", "sending", "failed"}) {
+		t.Fatalf("cancel must use the same statuses as the capability check, got %v", cancellableQueueStatuses(QueueMonitorDelivery))
+	}
+}

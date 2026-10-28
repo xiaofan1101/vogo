@@ -468,5 +468,6 @@ func AttachmentOutboundHTTPClient(ctx context.Context) (*http.Client, error) {
 	if timeoutSeconds <= 0 || timeoutSeconds > 120 {
 		timeoutSeconds = 30
 	}
-	return outboundhttp.NewClient(policy, time.Duration(timeoutSeconds)*time.Second), nil
+	// 对象存储要传完整个文件：响应头按配置的超时返回，整个传输允许持续到上传记录的有效期。
+	return outboundhttp.NewTransferClient(policy, time.Duration(timeoutSeconds)*time.Second, attachmentProvisioningStaleAfter), nil
 }

@@ -97,6 +97,13 @@ func (s *sOpenAPIManagement) SaveGroup(ctx context.Context, in model.OpenAPIGrou
 	id := in.Id
 	err := ownAPITx(ctx, func(ctx context.Context, tx gdb.TX) error {
 		data := do.OpenApiGroup{Code: in.Code, Name: strings.TrimSpace(in.Name), NameEn: strings.TrimSpace(in.NameEn), Status: in.Status, Sort: in.Sort, Remark: in.Remark, UpdatedBy: bizctx.UserID(ctx)}
+		duplicate, err := dao.OpenApiGroup.Ctx(ctx).TX(tx).Where(do.OpenApiGroup{TenantId: bizctx.TenantID(ctx), Code: in.Code}).WhereNot("id", id).Count()
+		if err != nil {
+			return err
+		}
+		if duplicate > 0 {
+			return managedAPIInvalid("分组编码已存在")
+		}
 		if id > 0 {
 			previous, err := lockAPIGroup(ctx, tx, id)
 			if err != nil {

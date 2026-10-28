@@ -16,6 +16,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/inputerror"
 	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -224,6 +225,13 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 		if err := ensureRoleDataScopeChangeAssignable(ctx, before, req.DataScope, req.DeptIds); err != nil {
 			return err
 		}
+		duplicate, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: tenantId, Code: req.Code}).WhereNot("id", req.Id).Count()
+		if err != nil {
+			return err
+		}
+		if duplicate > 0 {
+			return inputerror.Invalid("角色编码已存在")
+		}
 		if req.APIPermissions != nil {
 			if err := validateNewManagedAPIGrants(ctx, tx, before, req.APIPermissions); err != nil {
 				return err
@@ -361,6 +369,11 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 		}
 		if req.DeptIds != nil {
 			if err := replaceRoleDeptIdsTx(ctx, tx, tenantId, roleId, req.DeptIds, userId); err != nil {
+				return err
+			}
+		}
+		if before != nil && roleReactivated(before.Role.Status, before.Role.ValidFrom, before.Role.ValidUntil, req.Status, req.ValidFrom, req.ValidUntil) {
+			if err := ensureRoleReactivationGrantableTx(ctx, tx, tenantId, roleId); err != nil {
 				return err
 			}
 		}
@@ -506,6 +519,11 @@ func (s *sRole) SetStatus(ctx context.Context, ids []int64, status int) error {
 			}
 			if err = validateRoleUpdate(current, current.Code, current.DataScope, status, current.ValidFrom, current.ValidUntil); err != nil {
 				return err
+			}
+			if roleReactivated(current.Status, current.ValidFrom, current.ValidUntil, status, current.ValidFrom, current.ValidUntil) {
+				if err = ensureRoleReactivationGrantableTx(ctx, tx, tenantId, id); err != nil {
+					return err
+				}
 			}
 			result, err := dao.AdminRole.Ctx(ctx).TX(tx).
 				Where(do.AdminRole{Id: id, TenantId: tenantId}).

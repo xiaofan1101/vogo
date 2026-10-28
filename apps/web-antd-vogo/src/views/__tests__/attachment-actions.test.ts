@@ -1,5 +1,8 @@
 import type { Slots } from 'vue';
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { createApp, h, nextTick } from 'vue';
 
 import Antd from 'ant-design-vue';
@@ -122,6 +125,42 @@ describe('attachment actions', () => {
     expect(document.body.textContent).toContain(
       'system.texts.attachmentReferenceTables.sys_export_task',
     );
+  });
+
+  // vue-i18n splits message keys on dots, so schema-qualified table names need a dot-free key.
+  it('names platform contract and invoice references with resolvable message keys', async () => {
+    api.list.mockResolvedValue({ items: [pdf], total: 1 });
+    api.usage.mockResolvedValue({
+      allowedExt: [],
+      fileCount: 1,
+      maxSizeMb: 100,
+      quotaMb: 0,
+      totalSize: 1024,
+    });
+    api.references.mockResolvedValue({
+      items: [
+        { column: 'attachment_id', count: 1, recordIds: ['9'], table: 'public.tenant_contract' },
+        { column: 'attachment_id', count: 1, recordIds: ['10'], table: 'public.tenant_invoice' },
+      ],
+    });
+    await mountPage();
+    clickAction('system.texts.references');
+    await flush();
+    const text = document.body.textContent ?? '';
+    expect(text).toContain('system.texts.attachmentReferenceTables.public_tenant_contract');
+    expect(text).toContain('system.texts.attachmentReferenceTables.public_tenant_invoice');
+    for (const locale of ['zh-CN', 'en-US']) {
+      const messages = JSON.parse(
+        readFileSync(
+          join(process.cwd(), `apps/web-antd-vogo/src/locales/langs/${locale}/system.json`),
+          'utf8',
+        ),
+      );
+      const tables = messages.texts.attachmentReferenceTables;
+      expect(tables.public_tenant_contract).toBeTruthy();
+      expect(tables.public_tenant_invoice).toBeTruthy();
+      expect(Object.keys(tables).some((key) => key.includes('.'))).toBe(false);
+    }
   });
 
   it('searches by uploader and shows which storage config holds each file', async () => {

@@ -88,6 +88,41 @@ func loadUserImportLookup(ctx context.Context, tenantId string) (*userImportLook
 	return lookup, err
 }
 
+// userExportNames 把部门、岗位、角色编号换成导入模板使用的部门名称路径和编码。
+type userExportNames struct {
+	deptPath map[int64]string
+	roleCode map[int64]string
+	postCode map[int64]string
+}
+
+func loadUserExportNames(ctx context.Context, tenantId string) (*userExportNames, error) {
+	lookup, err := loadUserImportLookup(ctx, tenantId)
+	if err != nil {
+		return nil, err
+	}
+	names := &userExportNames{deptPath: map[int64]string{}, roleCode: map[int64]string{}, postCode: map[int64]string{}}
+	for path, id := range lookup.deptByPath {
+		names.deptPath[id] = path
+	}
+	for code, id := range lookup.roleByCode {
+		names.roleCode[id] = code
+	}
+	for code, id := range lookup.postByCode {
+		names.postCode[id] = code
+	}
+	return names, nil
+}
+
+func (n *userExportNames) codes(byId map[int64]string, ids []int64) string {
+	codes := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if code := byId[id]; code != "" {
+			codes = append(codes, code)
+		}
+	}
+	return strings.Join(codes, ",")
+}
+
 // dept 解析部门：优先按完整名称路径（如「总部/研发」）匹配，名称唯一时也可只填名称。
 func (l *userImportLookup) dept(value string) (int64, error) {
 	value = strings.Trim(strings.TrimSpace(value), "/")

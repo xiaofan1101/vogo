@@ -117,7 +117,12 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 			if in.ExternalIdentityID == 0 {
 				passwordcheck.Matches("", in.Password)
 			}
-			return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "用户名或密码错误")
+			return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), loginCredentialFailureMessage)
+		}
+		// 本地登录先核对密码：停用、锁定、只能企业登录等状态只在密码正确后提示，不能用来判断账号是否存在。
+		if in.ExternalIdentityID == 0 && !passwordcheck.Matches(user.Password, in.Password) {
+			passwordFailed = true
+			return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), loginCredentialFailureMessage)
 		}
 
 		accountStatus := AccountEffectiveStatusAt(time.Now(), user.Status, user.ValidFrom, user.ValidUntil)
@@ -136,14 +141,8 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 			if count != 1 || user.IdentitySourceId == 0 {
 				return AuthSessionExpiredError()
 			}
-		} else {
-			if !user.LocalLoginEnabled || user.IdentitySourceId != 0 {
-				return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "请使用账号所属的企业身份源登录")
-			}
-			if !passwordcheck.Matches(user.Password, in.Password) {
-				passwordFailed = true
-				return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "用户名或密码错误")
-			}
+		} else if !user.LocalLoginEnabled || user.IdentitySourceId != 0 {
+			return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "请使用账号所属的企业身份源登录")
 		}
 		if err := ValidateAdminIdentityTx(ctx, tx, tenantId, user.Id, user.IdentitySourceId); err != nil {
 			return err
@@ -199,7 +198,7 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 	})
 	if passwordFailed {
 		// 失败记录是登录失败锁定的计数依据，写入失败时不能当作普通的密码错误返回。
-		if recordErr := LoginLog().Record(ctx, tenantId, in.Username, false, "用户名或密码错误"); recordErr != nil {
+		if recordErr := LoginLog().Record(ctx, tenantId, in.Username, false, loginCredentialFailureMessage); recordErr != nil {
 			return nil, gerror.Wrap(recordErr, "记录登录失败失败")
 		}
 		loginAuditRecorded = true

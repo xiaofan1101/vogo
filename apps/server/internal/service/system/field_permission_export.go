@@ -14,13 +14,19 @@ import (
 
 var ExportFieldResources = map[string]string{"user": "system:user", "member": "member:tenant-member", "oper_log": "monitor:oper-log", "login_log": "monitor:login-log"}
 var ExportFieldColumns = map[string][]string{
-	"user":      {"username", "password", "real_name", "email", "phone", "gender", "dept_id", "post_ids", "role_ids", "valid_from", "valid_until", "status", "sort", "remark", "created_at"},
+	"user":      {"username", "password", "real_name", "email", "phone", "gender", "dept", "post_codes", "role_codes", "valid_from", "valid_until", "status", "sort", "remark", "created_at"},
 	"member":    {"user_id", "username", "password", "phone", "email", "nickname", "real_name", "birthday", "gender", "level_id", "level_name", "points", "status", "register_at", "register_ip", "remark", "created_at"},
 	"oper_log":  {"id", "title", "method", "url", "ip", "user_agent", "status", "duration_ms", "user_id", "username", "created_at"},
 	"login_log": {"id", "username", "ip", "location", "browser", "os", "status", "message", "login_time"},
 }
 
+// userExportColumnSources 用户导出按导入模板写部门名称路径和角色、岗位编码，字段权限仍按对应的编号字段判断。
+var userExportColumnSources = map[string]string{"dept": "dept_id", "post_codes": "post_ids", "role_codes": "role_ids"}
+
 func FieldColumnRef(resource, column string) string {
+	if source, ok := userExportColumnSources[column]; ok && resource == "system:user" {
+		column = source
+	}
 	info, _ := fieldpolicy.ResourceFor(resource)
 	for _, field := range info.Fields {
 		if field.Column == column {

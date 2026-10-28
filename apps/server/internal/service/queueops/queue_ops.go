@@ -272,9 +272,9 @@ func (s *Service) Cancel(ctx context.Context, queue string, id int64) error {
 	case QueueExport:
 		return exporttask.ExportTask().Cancel(ctx, id)
 	case QueueAttachment:
-		return s.updateCoreStatus(ctx, queue, id, []string{"pending", "provisioning", "processing"}, do.SysAttachmentDeleteQueue{Status: "cancelled", Error: "已由管理员取消", ProcessedAt: gtime.Now()})
+		return s.updateCoreStatus(ctx, queue, id, cancellableQueueStatuses(queue), do.SysAttachmentDeleteQueue{Status: "cancelled", Error: "已由管理员取消", ProcessedAt: gtime.Now()})
 	case QueueMonitorDelivery:
-		return s.updateCoreStatus(ctx, queue, id, []string{"queued", "sending"}, do.MonitorAlertDelivery{Status: "cancelled", Error: "已由管理员取消"})
+		return s.updateCoreStatus(ctx, queue, id, cancellableQueueStatuses(queue), do.MonitorAlertDelivery{Status: "cancelled", Error: "已由管理员取消"})
 	default:
 		return inputError("不支持的队列类型")
 	}
@@ -320,15 +320,21 @@ func canRetryQueueStatus(queue, status string) bool {
 }
 
 func canCancelQueueStatus(queue, status string) bool {
+	return slices.Contains(cancellableQueueStatuses(queue), status)
+}
+
+// cancellableQueueStatuses 可以取消的队列状态。失败的告警投递仍会自动重试，所以可以取消；
+// 上传中的附件记录要等上传完成登记，取消后已上传的对象没有记录指向它，所以不能取消。
+func cancellableQueueStatuses(queue string) []string {
 	switch queue {
 	case QueueMonitorDelivery:
-		return status == "queued" || status == "sending"
+		return []string{"queued", "sending", "failed"}
 	case QueueAttachment:
-		return status == "pending" || status == "provisioning" || status == "processing"
+		return []string{"pending", "processing"}
 	case QueueExport:
-		return status == "queued" || status == "running"
+		return []string{"queued", "running"}
 	default:
-		return false
+		return nil
 	}
 }
 

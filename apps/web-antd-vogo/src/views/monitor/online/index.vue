@@ -28,6 +28,11 @@ async function loadData() {
   }
 }
 
+// One account can be online on several devices, so each session row needs its own key.
+function onlineRowKey(record: OnlineApi.Item) {
+  return [record.userId, record.loginTime, record.ip].join('|');
+}
+
 function handleKick(record: OnlineApi.Item) {
   Modal.confirm({
     content: $t('monitor.online.kickConfirm', { username: record.username }),
@@ -58,7 +63,7 @@ onMounted(() => {
         :data-source="dataSource"
         :loading="loading"
         :pagination="false"
-        row-key="userId"
+        :row-key="onlineRowKey"
         size="middle"
       >
         <template #bodyCell="{ column, record }">

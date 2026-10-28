@@ -210,7 +210,12 @@ onMounted(() => {
           <a-button v-if="canExport" :loading="exporting" @click="handleExport">
             {{ $t('operations.common.export') }}
           </a-button>
-          <a-button danger type="primary" @click="handleClean">
+          <a-button
+            v-access:code="'monitor:login-log:clean'"
+            danger
+            type="primary"
+            @click="handleClean"
+          >
             {{ $t('system.texts.clearLogs') }}
           </a-button>
         </template>
@@ -242,7 +247,13 @@ onMounted(() => {
             </a-tag>
           </template>
           <template v-if="column.key === 'action'">
-            <a-button danger size="small" type="link" @click="handleDelete(record)">
+            <a-button
+              v-access:code="'monitor:login-log:delete'"
+              danger
+              size="small"
+              type="link"
+              @click="handleDelete(record)"
+            >
               {{ $t('system.texts.delete') }}
             </a-button>
           </template>

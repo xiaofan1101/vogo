@@ -84,13 +84,15 @@ const menuTypeOptions = computed(() => [
   { label: $t('system.texts.button'), value: MENU_TYPE.button },
 ]);
 
-/** Build tree data. */
+/** Build tree data. Buttons cannot have children, so they are not offered as parents. */
 function buildTreeData(list: MenuApi.Item[]): TreeSelectProps['treeData'] {
-  return list.map((item) => ({
-    children: item.children ? buildTreeData(item.children) : [],
-    title: localizeBuiltInMenuTitle(item),
-    value: item.id,
-  }));
+  return list
+    .filter((item) => item.type !== MENU_TYPE.button)
+    .map((item) => ({
+      children: item.children ? buildTreeData(item.children) : [],
+      title: localizeBuiltInMenuTitle(item),
+      value: item.id,
+    }));
 }
 
 const menuTree = computed<TreeSelectProps['treeData']>(() => [

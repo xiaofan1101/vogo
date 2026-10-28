@@ -118,32 +118,35 @@ func identityJSON(ctx context.Context, tenant string, id int64, purpose string, 
 	return gjson.New(sealed), nil
 }
 
-// inheritIdentitySecrets 未填写的密钥沿用已保存的值；授权服务或目录服务地址变化后必须重新填写，
-// 否则不知道密钥的管理员可以把它发往自己的服务器。
+// inheritIdentitySecrets 未填写的密钥沿用已保存的值；密钥发往的地址变化后必须重新填写，
+// 否则不知道密钥的管理员可以把它发往自己的服务器。应用密钥（含 LDAP 绑定密码）和目录密钥都按同一组地址判断。
 func inheritIdentitySecrets(kind string, old, next directory.Config) (directory.Config, error) {
+	authorityChanged := identitySecretAuthorityChanged(old, next)
 	if next.Secret == "" && !(next.Federation != nil && next.Federation.TokenAuthMethod == "none" && kind != "saml") && old.Secret != "" {
-		if identityTokenAuthorityChanged(old, next) {
-			return next, identityError("修改授权服务地址后请重新填写应用密钥")
+		if authorityChanged {
+			return next, identityError("修改服务地址后请重新填写应用密钥或绑定密码")
 		}
 		next.Secret = old.Secret
 	}
 	if next.DirectorySecret == "" && old.DirectorySecret != "" {
-		if old.LDAPURL != next.LDAPURL || old.TLSMode != next.TLSMode {
-			return next, identityError("修改目录服务地址后请重新填写目录密码")
+		if authorityChanged {
+			return next, identityError("修改服务地址后请重新填写目录密钥")
 		}
 		next.DirectorySecret = old.DirectorySecret
 	}
 	return next, nil
 }
 
-func identityTokenAuthorityChanged(old, next directory.Config) bool {
+// identitySecretAuthorityChanged 判断密钥会被发往的地址是否变化：授权服务、令牌地址、LDAP 地址和加密方式。
+func identitySecretAuthorityChanged(old, next directory.Config) bool {
 	tokenURL := func(config directory.Config) string {
 		if config.Federation == nil {
 			return ""
 		}
 		return config.Federation.TokenURL
 	}
-	return old.IssuerURL != next.IssuerURL || tokenURL(old) != tokenURL(next)
+	return old.IssuerURL != next.IssuerURL || tokenURL(old) != tokenURL(next) ||
+		old.LDAPURL != next.LDAPURL || old.TLSMode != next.TLSMode
 }
 
 // ensureIdentityMappingRolesGrantableTx 身份源映射的角色会在登录时授予账号，新增的映射按授予角色的规则检查。

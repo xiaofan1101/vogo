@@ -3,8 +3,10 @@ package system
 import (
 	"context"
 	"slices"
+	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/gconv"
 
 	"vogo/internal/bizctx"
@@ -80,16 +82,16 @@ func ensureUserDeptScopeChangeAssignableTx(ctx context.Context, tx gdb.TX, tenan
 	return EnsureDeptScopeGrantAssignable(ctx, addedInt64s(next, current))
 }
 
-// ensureRoleDataScopeChangeAssignable 只校验角色这次新增的数据权限：从其他范围改为全部数据，或新增的自定义部门。
+// ensureRoleDataScopeChangeAssignable 只校验角色这次新增的数据权限：数据范围改宽，或新增的自定义部门。
 func ensureRoleDataScopeChangeAssignable(ctx context.Context, before *model.RolePermissionSnapshot, dataScope int, deptIds []int64) error {
-	currentScope := 0
+	currentScope := DataScopeSelf
 	var currentDepts []int64
 	if before != nil {
 		currentScope = before.Role.DataScope
 		currentDepts = gconv.Int64s(before.Role.DeptIds)
 	}
-	if dataScope == DataScopeAll && currentScope != DataScopeAll {
-		if err := EnsureRoleDataScopeAssignable(ctx, DataScopeAll, nil); err != nil {
+	if dataScopeRank(dataScope) > dataScopeRank(currentScope) {
+		if err := EnsureRoleDataScopeAssignable(ctx, dataScope, nil); err != nil {
 			return err
 		}
 	}
@@ -104,4 +106,31 @@ func addedInt64s(next, current []int64) []int64 {
 		}
 	}
 	return added
+}
+
+// roleReactivated 判断角色是否从不生效（停用、未到生效时间或已过期）变为生效。
+func roleReactivated(beforeStatus int, beforeFrom, beforeUntil *gtime.Time, status int, validFrom, validUntil *gtime.Time) bool {
+	now := time.Now()
+	return !activeAt(now, beforeStatus, beforeFrom, beforeUntil) && activeAt(now, status, validFrom, validUntil)
+}
+
+// ensureRoleReactivationGrantableTx 停用或过期的角色重新生效等同于重新授出它的菜单和数据范围，
+// 按授予角色的规则整体检查。
+func ensureRoleReactivationGrantableTx(ctx context.Context, tx gdb.TX, tenantId string, roleId int64) error {
+	menuIds, err := roleMenuIdsTx(ctx, tx, tenantId, []int64{roleId})
+	if err != nil {
+		return err
+	}
+	if err := ensureMenusGrantableTx(ctx, tx, tenantId, menuIds); err != nil {
+		return err
+	}
+	role, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: tenantId, Id: roleId}).Fields("data_scope").Value()
+	if err != nil {
+		return err
+	}
+	depts, err := dao.AdminRoleDept.Ctx(ctx).TX(tx).Where(do.AdminRoleDept{TenantId: tenantId, RoleId: roleId}).Fields("dept_id").Array()
+	if err != nil {
+		return err
+	}
+	return EnsureRoleDataScopeAssignable(ctx, role.Int(), gconv.Int64s(depts))
 }

@@ -169,6 +169,11 @@ func (s *sOnline) cleanupAllAdminSessions(ctx context.Context, tenantId string, 
 	CleanupAdminSessionCache(ctx, tenantId, userId)
 }
 
+// RemoveStaleSession 会话版本已过期的请求只删除它自己的在线标记，同账号重新登录的会话不受影响。
+func (s *sOnline) RemoveStaleSession(ctx context.Context, tenantId string, userId int64, sessionId string) error {
+	return removeOnlineSessionMarkerWithStore(ctx, g.Redis(), tenantId, userId, sessionId)
+}
+
 // CleanupSession 只清理 Redis 缓存，不承担安全撤销；调用前必须已在数据库提交会话版本递增。
 func (s *sOnline) CleanupSession(ctx context.Context, tenantId string, userId int64) error {
 	return removeOnlineSessionsWithStore(ctx, g.Redis(), tenantId, userId)

@@ -621,6 +621,7 @@ func ensureTenantDeptIdsAssignableModel(deptModel *gdb.Model, tenantId string, d
 	return nil
 }
 
+// EnsureDeptScopeGrantAssignable 补充部门生效时包含全部下级部门，所以部门和它的下级都要在操作人范围内。
 func EnsureDeptScopeGrantAssignable(ctx context.Context, deptIds []int64) error {
 	deptIds = batchids.UniqueInt64s(deptIds)
 	if len(deptIds) == 0 {
@@ -633,14 +634,11 @@ func EnsureDeptScopeGrantAssignable(ctx context.Context, deptIds []int64) error 
 	if scope.Scope == DataScopeAll {
 		return nil
 	}
-	for _, deptId := range deptIds {
-		if !dataScopeAllowsDept(scope, deptId) {
-			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "无部门数据权限")
-		}
-	}
-	return nil
+	return ensureDeptTreesInScope(ctx, scope, deptIds)
 }
 
+// EnsureRoleDataScopeAssignable 授出的数据范围不能比操作人自己的宽：“本部门”“本部门及以下”是相对范围，
+// 同样按宽窄比较；自定义部门连同下级部门都要在操作人范围内。
 func EnsureRoleDataScopeAssignable(ctx context.Context, dataScope int, deptIds []int64) error {
 	currentScope, err := Role().CurrentDataScope(ctx)
 	if err != nil {
@@ -652,8 +650,36 @@ func EnsureRoleDataScopeAssignable(ctx context.Context, dataScope int, deptIds [
 	if dataScope == DataScopeAll {
 		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "无权授予全部数据权限")
 	}
-	for _, deptId := range batchids.UniqueInt64s(deptIds) {
-		if !dataScopeAllowsDept(currentScope, deptId) {
+	if dataScopeRank(dataScope) > dataScopeRank(currentScope.Scope) {
+		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "无权授予超出自己范围的数据权限")
+	}
+	return ensureDeptTreesInScope(ctx, currentScope, batchids.UniqueInt64s(deptIds))
+}
+
+// dataScopeRank 数据范围的宽窄：全部数据 > 本部门及以下 > 本部门 > 仅本人。
+func dataScopeRank(scope int) int {
+	switch scope {
+	case DataScopeAll:
+		return 4
+	case DataScopeDeptAndChildren:
+		return 3
+	case DataScopeDept:
+		return 2
+	default:
+		return 1
+	}
+}
+
+func ensureDeptTreesInScope(ctx context.Context, scope DataScopeContext, deptIds []int64) error {
+	if len(deptIds) == 0 {
+		return nil
+	}
+	expanded, err := Role().expandDeptIdsWithChildren(ctx, nil, bizctx.TenantIDOrDefault(ctx), deptIds)
+	if err != nil {
+		return err
+	}
+	for _, deptId := range MergeDataScopeDeptIds(deptIds, expanded) {
+		if !dataScopeAllowsDept(scope, deptId) {
 			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "无部门数据权限")
 		}
 	}

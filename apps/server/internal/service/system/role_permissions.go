@@ -360,7 +360,8 @@ func validateWorkspaceGrants(catalog *model.RolePermissionWorkspace, before *mod
 		}
 	}
 	for _, code := range input.FieldPermissions {
-		if code != "*" && !allowedFields[code] {
+		// 已有的规则可能由更大权限的管理员配置、不在操作人目录里，原样保留；只校验新增的规则。
+		if code != "*" && !allowedFields[code] && (before == nil || !slices.Contains(before.Role.FieldPermissions, code)) {
 			return fieldPermissionInputError("字段不在当前租户可授权范围")
 		}
 	}

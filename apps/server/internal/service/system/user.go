@@ -442,10 +442,11 @@ func formatOptionalGTime(value *gtime.Time) string {
 
 func (s *sUser) ExportCSV(ctx context.Context, input model.UserCSVExportInput) (*CSVDownload, int64, error) {
 	return PrepareFieldCSVDownload(ctx, "system:user", func(writer *CsvDownloadWriter) error {
-		if err := writer.Write([]string{
-			"username", "password", "real_name", "email", "phone", "gender", "dept_id",
-			"post_ids", "role_ids", "valid_from", "valid_until", "status", "sort", "remark", "created_at",
-		}); err != nil {
+		if err := writer.Write(ExportFieldColumns["user"]); err != nil {
+			return err
+		}
+		names, err := loadUserExportNames(ctx, bizctx.TenantIDOrDefault(ctx))
+		if err != nil {
 			return err
 		}
 		for page := 1; ; page++ {
@@ -456,8 +457,8 @@ func (s *sUser) ExportCSV(ctx context.Context, input model.UserCSVExportInput) (
 			for _, item := range result.Items {
 				if err := writer.Write([]string{
 					item.Username, "", item.RealName, item.Email, item.Phone,
-					strconv.Itoa(item.Gender), strconv.FormatInt(item.DeptId, 10), item.PostIds,
-					strings.Join(item.RoleIds, ","), formatOptionalGTime(item.ValidFrom), formatOptionalGTime(item.ValidUntil),
+					strconv.Itoa(item.Gender), names.deptPath[item.DeptId], names.codes(names.postCode, parseInt64CSV(item.PostIds)),
+					names.codes(names.roleCode, parseInt64CSV(strings.Join(item.RoleIds, ","))), formatOptionalGTime(item.ValidFrom), formatOptionalGTime(item.ValidUntil),
 					strconv.Itoa(item.Status), strconv.Itoa(item.Sort),
 					item.Remark, item.CreatedAt,
 				}); err != nil {
@@ -611,7 +612,8 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 		}
 
 		if req.Id > 0 {
-			if req.Id == userId && req.Status != consts.StatusEnabled {
+			// 有效期没到或已过也会让账号失效，与停用同样处理。
+			if req.Id == userId && !activeAt(time.Now(), req.Status, req.ValidFrom, req.ValidUntil) {
 				return inputerror.Invalid("不能停用当前登录账号")
 			}
 			if err := checkUserDataScopeAccess(ctx, req.Id); err != nil {
@@ -697,6 +699,15 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			}
 			if err = validateLastPlatformSuperAdmin(currentPermanentSuper, nextPermanentSuper, otherPermanentSuperCount); err != nil {
 				return err
+			}
+			if currentAccess.Username != req.Username {
+				duplicate, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Username: req.Username, TenantId: tenantId}).WhereNot("id", req.Id).Count()
+				if err != nil {
+					return err
+				}
+				if duplicate > 0 {
+					return gerror.NewCode(gcode.New(consts.CodeUserExists, "", nil), "用户名已存在")
+				}
 			}
 			accountAccessChanged = currentAccess.DeptId != req.DeptId || currentAccess.Username != req.Username ||
 				currentAccess.Status != req.Status ||

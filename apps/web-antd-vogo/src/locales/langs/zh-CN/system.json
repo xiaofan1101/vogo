@@ -396,8 +396,8 @@
     "attachmentReferenceTables": {
       "sys_export_task": "导出任务",
       "tenant_member": "会员头像",
-      "public.tenant_contract": "租户合同",
-      "public.tenant_invoice": "租户发票"
+      "public_tenant_contract": "租户合同",
+      "public_tenant_invoice": "租户发票"
     },
     "storageConfigName": "配置名称",
     "storageDriver": "存储驱动",

@@ -11462,10 +11462,12 @@
             "type": "boolean"
           },
           "cronExpression": {
+            "maxLength": 64,
             "type": "string"
           },
           "groupName": {
             "default": "default",
+            "maxLength": 64,
             "type": "string"
           },
           "id": {
@@ -11473,6 +11475,7 @@
             "type": "integer"
           },
           "invokeTarget": {
+            "maxLength": 512,
             "type": "string"
           },
           "misfirePolicy": {
@@ -11485,6 +11488,7 @@
             "type": "integer"
           },
           "name": {
+            "maxLength": 128,
             "type": "string"
           },
           "remark": {

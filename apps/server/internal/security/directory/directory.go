@@ -9,11 +9,17 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+
+	"github.com/gogf/gf/v2/errors/gcode"
+	"github.com/gogf/gf/v2/errors/gerror"
+
+	"vogo/internal/consts"
 )
 
-var ErrCredentials = errors.New("企业账号验证失败")
-var ErrUnavailable = errors.New("企业身份源暂时不可用，请联系管理员")
-var ErrIncomplete = errors.New("组织目录读取不完整，未应用本次同步")
+// 这些错误的说明直接展示给用户，带客户端错误码，避免被统一换成“系统内部错误”。
+var ErrCredentials = gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "企业账号验证失败")
+var ErrUnavailable = gerror.NewCode(gcode.CodeInvalidOperation, "企业身份源暂时不可用，请联系管理员")
+var ErrIncomplete = gerror.NewCode(gcode.CodeInvalidOperation, "组织目录读取不完整，未应用本次同步")
 
 const MaxObjects = 20000
 

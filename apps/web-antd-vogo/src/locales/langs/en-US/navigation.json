@@ -145,6 +145,8 @@
   "TenantQuota": "Manage Quotas",
   "TenantDetailView": "View Tenant Details",
   "TenantStatsView": "View Tenant Statistics",
+  "TenantRenew": "Renew Tenant",
+  "TenantRenewRecordView": "View Renewal Records",
   "PlatformAuditList": "View Platform Audit",
   "TenantCommerceList": "View Commerce Data",
   "TenantCommerceOrder": "Create Order",

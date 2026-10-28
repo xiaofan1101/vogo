@@ -35,5 +35,6 @@ const (
 	CtxKeyUsername       = "username"
 	CtxKeyRoleIds        = "roleIds"
 	CtxKeySessionVersion = "sessionVersion"
+	CtxKeySessionId      = "sessionId"
 	CtxKeyTraceId        = "traceId"
 )

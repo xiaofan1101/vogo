@@ -14,6 +14,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/fieldpolicy"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -65,12 +66,13 @@ type menuMutationState struct {
 	TreePath string `json:"tree_path"`
 	AuthCode string `json:"auth_code"`
 	Path     string `json:"path"`
+	Type     int    `json:"type"`
 }
 
 func loadMenuMutationStateTx(ctx context.Context, tx gdb.TX, tenantId string, id int64) (menuMutationState, error) {
 	var state menuMutationState
 	if err := dao.AdminMenu.Ctx(ctx).TX(tx).
-		Fields("id, pid, level, tree_path, auth_code, path").
+		Fields("id, pid, level, tree_path, auth_code, path, type").
 		Where(do.AdminMenu{Id: id, TenantId: tenantId}).
 		LockUpdate().
 		Scan(&state); err != nil && !dbmodel.IsNoRows(err) {
@@ -379,6 +381,16 @@ func (s *sMenu) Edit(ctx context.Context, input *model.MenuEditInput) error {
 			if IsProtectedPlatformMenuRow(current.AuthCode, current.Path) && tenantId != consts.DefaultTenantId {
 				return NewProtectedPlatformPermissionError()
 			}
+			// 按钮不进菜单树，下级会从侧边栏消失。
+			if req.Type == menuTypeButton {
+				children, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenantId, Pid: req.Id}).Count()
+				if err != nil {
+					return err
+				}
+				if children > 0 {
+					return inputerror.Invalid("下面还有下级菜单或按钮，不能改为按钮")
+				}
+			}
 		}
 
 		level := 1
@@ -390,6 +402,9 @@ func (s *sMenu) Edit(ctx context.Context, input *model.MenuEditInput) error {
 			}
 			if tenantId != consts.DefaultTenantId && IsProtectedPlatformMenuRow(parent.AuthCode, parent.Path) {
 				return NewProtectedPlatformPermissionError()
+			}
+			if parent.Type == menuTypeButton {
+				return inputerror.Invalid("按钮下不能再添加菜单或按钮")
 			}
 			if req.Id > 0 {
 				currentPrefix := fmt.Sprintf("%s%d/", current.TreePath, current.Id)
@@ -581,6 +596,10 @@ func (s *sMenu) SetStatus(ctx context.Context, ids []int64, status int) error {
 
 // Sort 按拖拽结果重排同一父级下的菜单；必须提交该父级的全部子菜单，避免与并发修改交错出半新半旧的顺序。
 func (s *sMenu) Sort(ctx context.Context, pid int64, ids []int64) error {
+	// 拖拽排序直接改写 sort 字段，字段只读或隐藏时与编辑菜单一样不允许修改。
+	if !fieldpolicy.CanEdit(ctx, "system:menu", "sort") {
+		return fieldpolicy.Denied()
+	}
 	// 保留提交的先后顺序；数量与归属在事务里逐个核对同级菜单。
 	ids = batchids.UniqueInt64s(ids)
 	requestContext := bizctx.Current(ctx)

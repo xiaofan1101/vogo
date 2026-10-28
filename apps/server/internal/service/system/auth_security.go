@@ -30,6 +30,9 @@ const (
 	AccountEffectiveStatusDisabled   = "disabled"
 )
 
+// maxPasswordBytes bcrypt 只接受 72 字节以内的密码。
+const maxPasswordBytes = 72
+
 func passwordPolicyFromContext(ctx context.Context) passwordPolicy {
 	return passwordPolicy{
 		MinLength:        systemconfig.Config().RuntimeInt(ctx, "security.password.minLength", 10),
@@ -46,6 +49,9 @@ func validatePasswordPolicy(password string, policy passwordPolicy) error {
 	}
 	if len([]rune(password)) < policy.MinLength {
 		return passwordPolicyError("密码长度不能少于 %d 位", policy.MinLength)
+	}
+	if len(password) > maxPasswordBytes {
+		return passwordPolicyError("密码不能超过 %d 个字节（一个汉字占 3 个字节）", maxPasswordBytes)
 	}
 
 	var hasUpper, hasLower, hasNumber, hasSpecial bool
@@ -98,6 +104,11 @@ func ValidateRoleValidityWindow(validFrom, validUntil *time.Time) error {
 
 func AccountEffectiveStatusAt(now time.Time, status int, validFrom, validUntil *gtime.Time) string {
 	return effectiveStatusAt(now, status, validFrom, validUntil)
+}
+
+// activeAt 判断账号或角色在 now 是否生效：已启用且在有效期内。
+func activeAt(now time.Time, status int, validFrom, validUntil *gtime.Time) bool {
+	return effectiveStatusAt(now, status, validFrom, validUntil) == AccountEffectiveStatusActive
 }
 
 func RoleEffectiveStatusAt(now time.Time, status int, validFrom, validUntil *gtime.Time) string {

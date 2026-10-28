@@ -138,6 +138,7 @@ func TestExternalSideEffectAPIsDeclareServiceTransactions(t *testing.T) {
 		{"GET /admin/dashboard/stats", dashboardAPI.DashboardStatsReq{}},
 		{"GET /admin/monitor/info", monitorAPI.ServerInfoReq{}},
 		{"GET /admin/platform/backup/download", tenantAPI.TenantBackupDownloadReq{}},
+		{"GET /admin/export-task/download", systemAPI.ExportTaskDownloadReq{}},
 		{"POST /admin/platform/backup/restore", tenantAPI.TenantBackupRestoreReq{}},
 		{"POST /admin/platform/gen/execute", devtoolAPI.GenExecuteReq{}},
 		{"GET /admin/online/list", monitorAPI.OnlineListReq{}},

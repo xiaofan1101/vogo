@@ -120,7 +120,11 @@ function handleSuccess() {
 }
 
 const { hasAccessByCodes } = useAccess();
-const canSort = computed(() => hasAccessByCodes(['system:menu:edit']));
+const menuFields = useFieldAccess('system:menu');
+// Drag sorting rewrites the sort field, so it follows the field permission as well.
+const canSort = computed(
+  () => hasAccessByCodes(['system:menu:edit']) && menuFields.canEdit('sort'),
+);
 const draggingId = ref<string>();
 
 async function handleDrop(target: MenuApi.Item) {
@@ -199,8 +203,6 @@ function handleListReset() {
   Object.assign(listSearch, { keyword: '', status: undefined, type: undefined });
   handleListSearch();
 }
-
-useFieldAccess('system:menu');
 </script>
 
 <template>

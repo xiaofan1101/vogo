@@ -145,6 +145,8 @@
   "TenantQuota": "配额管理",
   "TenantDetailView": "查看租户详情",
   "TenantStatsView": "查看租户统计",
+  "TenantRenew": "续费租户",
+  "TenantRenewRecordView": "查看续费记录",
   "PlatformAuditList": "查看平台审计",
   "TenantCommerceList": "查看商业化数据",
   "TenantCommerceOrder": "创建订单",

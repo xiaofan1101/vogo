@@ -2511,6 +2511,8 @@ VALUES
   (4024, 'default', 402, 3, '0/400/402/', 'TenantQuota', '配额管理', '', '', '', 3, 'tenant:quota', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (4025, 'default', 402, 3, '0/400/402/', 'TenantDetailView', '查看租户详情', '', '', '', 3, 'tenant:detail', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (4026, 'default', 402, 3, '0/400/402/', 'TenantStatsView', '查看租户统计', '', '', '', 3, 'tenant:stats', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (4027, 'default', 402, 3, '0/400/402/', 'TenantRenew', '续费租户', '', '', '', 3, 'tenant:renew', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (4028, 'default', 402, 3, '0/400/402/', 'TenantRenewRecordView', '查看续费记录', '', '', '', 3, 'tenant:renew-record:list', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (4041, 'default', 404, 3, '0/400/404/', 'PlatformAuditList', '查看平台审计', '', '', '', 3, 'platform:audit:list', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (4051, 'default', 405, 3, '0/400/405/', 'TenantCommerceList', '查看商业化数据', '', '', '', 3, 'tenant:commerce:list', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (4052, 'default', 405, 3, '0/400/405/', 'TenantCommerceOrder', '创建订单', '', '', '', 3, 'tenant:commerce:order', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2783,6 +2785,8 @@ VALUES
   (12019, 'default', 1, 4020, NOW()),
   (12020, 'default', 1, 4025, NOW()),
   (12021, 'default', 1, 4026, NOW()),
+  (12025, 'default', 1, 4027, NOW()),
+  (12026, 'default', 1, 4028, NOW()),
   (12022, 'default', 1, 5010, NOW()),
   (12023, 'default', 1, 5015, NOW()),
   (12024, 'default', 1, 5016, NOW()),
@@ -2913,18 +2917,18 @@ VALUES
 -- seed: shared.sys_cron
 INSERT INTO shared.sys_cron (id, tenant_id, name, group_name, invoke_target, cron_expression, misfire_policy, concurrent, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
-  (801, 'default', '租户到期检查', 'tenant', 'tenant_expire_check', '0 0 0 * * *', 0, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (802, 'default', '租户到期通知', 'tenant', 'tenant_expire_notify', '0 0 9 * * *', 0, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (803, 'default', '附件远端对象延迟删除', 'system', 'attachment_delete_queue', '0 */10 * * * *', 0, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (804, 'default', '监控宿主机采样', 'monitor', 'monitor_collect', '0 * * * * *', 0, FALSE, 1, 1, '全局保存一分钟宿主机和依赖健康样本', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (805, 'default', '系统告警评估', 'monitor', 'monitor_alert_evaluate', '5 * * * * *', 0, FALSE, 1, 2, '评估遥测与宿主机规则并推进告警生命周期', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (806, 'default', '异步导出任务处理', 'system', 'export_task_process', '*/5 * * * * *', 0, FALSE, 1, 3, '领取并处理待执行的租户导出任务', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (807, 'default', '运维历史数据清理', 'system', 'ops_retention_cleanup', '0 15 * * * *', 0, FALSE, 1, 4, '清理到期遥测、监控样本、终态队列、系统任务日志、离线实例、套餐同步记录和导出文件', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (808, 'default', '系统日志保留清理', 'system', 'cleanExpiredLogs', '0 30 2 * * *', 0, FALSE, 1, 5, '按租户配置分批清理后台、会员、短信日志与平台审计记录', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (809, 'default', '短信发送结果恢复', 'system', 'sms_send_recovery', '0 */5 * * * *', 0, FALSE, 1, 6, '将长时间未确认的发送中记录标记为未知，禁止自动重发', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (810, 'default', '租户归档到期清理', 'tenant', 'tenant_archive_purge', '0 0 3 * * *', 0, FALSE, 1, 7, '仅清理已成功归档且超过保留期的租户数据', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (811, 'default', '数据完整性巡检', 'system', 'orphan_integrity_scan', '0 0 4 * * *', 0, FALSE, 1, 8, '只读检查孤儿关系并记录失败日志，不自动删除数据', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (812, 'default', '附件存储迁移', 'system', 'storage_migration_process', '*/10 * * * * *', 0, FALSE, 1, 9, '继续正在进行的存储迁移，每次复制一批文件', NULL, NULL, NULL, NOW(), NOW(), NULL);
+  (801, 'default', '租户到期检查', 'tenant', 'tenant_expire_check', '0 0 0 * * *', 1, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (802, 'default', '租户到期通知', 'tenant', 'tenant_expire_notify', '0 0 9 * * *', 1, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (803, 'default', '附件远端对象延迟删除', 'system', 'attachment_delete_queue', '0 */10 * * * *', 1, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (804, 'default', '监控宿主机采样', 'monitor', 'monitor_collect', '0 * * * * *', 1, FALSE, 1, 1, '全局保存一分钟宿主机和依赖健康样本', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (805, 'default', '系统告警评估', 'monitor', 'monitor_alert_evaluate', '5 * * * * *', 1, FALSE, 1, 2, '评估遥测与宿主机规则并推进告警生命周期', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (806, 'default', '异步导出任务处理', 'system', 'export_task_process', '*/5 * * * * *', 1, FALSE, 1, 3, '领取并处理待执行的租户导出任务', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (807, 'default', '运维历史数据清理', 'system', 'ops_retention_cleanup', '0 15 * * * *', 1, FALSE, 1, 4, '清理到期遥测、监控样本、终态队列、系统任务日志、离线实例、套餐同步记录和导出文件', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (808, 'default', '系统日志保留清理', 'system', 'cleanExpiredLogs', '0 30 2 * * *', 1, FALSE, 1, 5, '按租户配置分批清理后台、会员、短信日志与平台审计记录', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (809, 'default', '短信发送结果恢复', 'system', 'sms_send_recovery', '0 */5 * * * *', 1, FALSE, 1, 6, '将长时间未确认的发送中记录标记为未知，禁止自动重发', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (810, 'default', '租户归档到期清理', 'tenant', 'tenant_archive_purge', '0 0 3 * * *', 1, FALSE, 1, 7, '仅清理已成功归档且超过保留期的租户数据', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (811, 'default', '数据完整性巡检', 'system', 'orphan_integrity_scan', '0 0 4 * * *', 1, FALSE, 1, 8, '只读检查孤儿关系并记录失败日志，不自动删除数据', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (812, 'default', '附件存储迁移', 'system', 'storage_migration_process', '*/10 * * * * *', 1, FALSE, 1, 9, '继续正在进行的存储迁移，每次复制一批文件', NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.tenant_member_level
 INSERT INTO shared.tenant_member_level (id, tenant_id, name, code, points_min, discount, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES

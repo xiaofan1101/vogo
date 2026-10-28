@@ -78,7 +78,12 @@ func (s *sEmployee) List(ctx context.Context, q model.EmployeeQuery) ([]model.Em
 			Where("e.tenant_id", tenant).Where("e.merged_into_id", 0).
 			Where("(e.primary_identity_id IS NULL AND u.id IS NOT NULL) OR (i.id IS NOT NULL AND s.id IS NOT NULL)")
 		if scope.Scope == DataScopeSelf {
-			query = query.Where("e.user_id", scope.UserId)
+			// 补充部门在“仅本人”范围下同样可见，与用户列表一致。
+			if len(scope.DeptTreeIds) > 0 {
+				query = query.Where("(e.user_id = ? OR e.primary_dept_id IN (?))", scope.UserId, scope.DeptTreeIds)
+			} else {
+				query = query.Where("e.user_id", scope.UserId)
+			}
 		} else if scope.Scope != DataScopeAll {
 			query = query.WhereIn("e.primary_dept_id", MergeDataScopeDeptIds(scope.DeptTreeIds, []int64{scope.DeptId}))
 		}

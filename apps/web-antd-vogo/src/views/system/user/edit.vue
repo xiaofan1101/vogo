@@ -132,7 +132,9 @@ watch(open, async (val) => {
     formState.value = props.record
       ? {
           avatar: props.record.avatar,
-          deptId: props.record.deptId || undefined,
+          // The API returns "0" for users without a department; leave the picker empty instead.
+          deptId:
+            props.record.deptId && props.record.deptId !== '0' ? props.record.deptId : undefined,
           deptScopeIds: props.record.deptScopeIds || [],
           email: props.record.email,
           gender: props.record.gender,

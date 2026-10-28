@@ -5,13 +5,17 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"strings"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/errors/gcode"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/bizctx"
+	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/model"
@@ -175,10 +179,10 @@ func (s *sIdentitySource) PasswordLogin(ctx context.Context, id int64, username,
 	}
 	defer func() {
 		if err != nil {
-			_ = LoginLog().Record(ctx, source.TenantId, username, false, "企业身份验证失败")
+			_ = LoginLog().Record(ctx, source.TenantId, username, false, identityLoginFailureMessage)
 		}
 	}()
-	if err := identityLoginRate(ctx, id, username); err != nil {
+	if username, err = identityPasswordLoginGate(ctx, id, username); err != nil {
 		return nil, err
 	}
 	provider, err := directory.New(cfg)
@@ -193,6 +197,30 @@ func (s *sIdentitySource) PasswordLogin(ctx context.Context, id int64, username,
 	}
 	return completeIdentityLogin(ctx, source, cfg, user)
 }
+
+// identityLoginFailureMessage 企业身份验证失败时写入登录日志的说明。
+const identityLoginFailureMessage = "企业身份验证失败"
+
+// identityPasswordLoginGate 在询问企业目录之前限流并检查失败锁定：锁定期间不再校验密码，响应不能用来判断密码对错。
+// 企业目录的用户名不区分大小写，统一转成小写后计数和记日志，换大小写不能绕过限流和锁定。
+func identityPasswordLoginGate(ctx context.Context, sourceId int64, username string) (string, error) {
+	username = strings.ToLower(strings.TrimSpace(username))
+	if err := identityLoginRate(ctx, sourceId, username); err != nil {
+		return username, err
+	}
+	tenantId := bizctx.TenantID(ctx)
+	return username, tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		locked, err := loginFailureLockedTx(ctx, tx, tenantId, username, bizctx.ClientIP(ctx), nil)
+		if err != nil {
+			return err
+		}
+		if locked {
+			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "登录失败次数过多，请稍后再试")
+		}
+		return nil
+	})
+}
+
 func completeIdentityLogin(ctx context.Context, source entity.AdminIdentitySource, cfg directory.Config, user directory.User) (*model.LoginOutput, error) {
 	if cfg.DataOnly() || (directory.Config{Kind: source.Kind}).DataOnly() {
 		return nil, directory.ErrCredentials

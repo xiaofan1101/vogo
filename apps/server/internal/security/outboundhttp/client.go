@@ -107,11 +107,27 @@ func NewClient(policy Policy, timeout time.Duration) *http.Client {
 	if timeout <= 0 {
 		timeout = 30 * time.Second
 	}
+	return newClient(policy, timeout, timeout)
+}
+
+// NewTransferClient 用于上传下载大文件：响应头仍按 headerTimeout 返回，整个传输（含请求体和响应体）
+// 允许持续到 transferTimeout，不会被普通接口的短超时截断。
+func NewTransferClient(policy Policy, headerTimeout, transferTimeout time.Duration) *http.Client {
+	if headerTimeout <= 0 {
+		headerTimeout = 30 * time.Second
+	}
+	if transferTimeout < headerTimeout {
+		transferTimeout = headerTimeout
+	}
+	return newClient(policy, headerTimeout, transferTimeout)
+}
+
+func newClient(policy Policy, headerTimeout, timeout time.Duration) *http.Client {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.Proxy = nil
 	transport.DialContext = policy.dialContext
 	transport.TLSClientConfig = cloneTLSConfig(transport.TLSClientConfig)
-	transport.ResponseHeaderTimeout = timeout
+	transport.ResponseHeaderTimeout = headerTimeout
 	return &http.Client{
 		Transport: safeRoundTripper{policy: policy, next: transport},
 		Timeout:   timeout,

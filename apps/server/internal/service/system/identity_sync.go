@@ -245,6 +245,15 @@ func applyIdentityRunTx(ctx context.Context, tx gdb.TX, runID int64, scheduled b
 	if run.CreatedAt == nil || time.Since(run.CreatedAt.Time) > 10*time.Minute {
 		return identityError("同步预览已过期，请重新生成")
 	}
+	// 之后生成的预览已经应用时，这份预览读到的是更早的目录，应用会覆盖较新的结果。
+	newer, err := dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, SourceId: source.Id, Status: "applied"}).
+		WhereGT("created_at", run.CreatedAt).Count()
+	if err != nil {
+		return err
+	}
+	if newer > 0 {
+		return identityError("已有更新的同步被应用，请重新生成预览")
+	}
 	cfg, err := sourceConfig(ctx, source)
 	if err != nil {
 		return err

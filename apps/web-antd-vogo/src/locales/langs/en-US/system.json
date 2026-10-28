@@ -396,8 +396,8 @@
     "attachmentReferenceTables": {
       "sys_export_task": "Export tasks",
       "tenant_member": "Member avatars",
-      "public.tenant_contract": "Tenant contracts",
-      "public.tenant_invoice": "Tenant invoices"
+      "public_tenant_contract": "Tenant contracts",
+      "public_tenant_invoice": "Tenant invoices"
     },
     "storageConfigName": "Name",
     "storageDriver": "Driver",

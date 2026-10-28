@@ -47,7 +47,7 @@ const searchForm = reactive({
   uploader: '',
   uploadedRange: undefined as [Dayjs, Dayjs] | undefined,
 });
-// 引用来源表在界面上的名称。
+// 引用来源表在界面上的名称；vue-i18n 按点拆分键名，表名里的点换成下划线。
 const REFERENCE_TABLES = [
   'sys_export_task',
   'tenant_member',
@@ -92,7 +92,7 @@ function canPreview(record: AttachmentApi.Item) {
 
 function referenceTableName(table: string) {
   return REFERENCE_TABLES.includes(table)
-    ? $t(`system.texts.attachmentReferenceTables.${table}`)
+    ? $t(`system.texts.attachmentReferenceTables.${table.replaceAll('.', '_')}`)
     : table;
 }
 const {

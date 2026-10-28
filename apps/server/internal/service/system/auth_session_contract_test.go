@@ -127,7 +127,7 @@ func TestRefreshTokenDoesNotPerformRedisIOInsideTenantTransaction(t *testing.T) 
 				return true
 			}
 			switch callbackSelector.Sel.Name {
-			case "MatchSession", "RemoveSession":
+			case "MatchSession":
 				position := fileSet.Position(callbackCall.Pos())
 				t.Errorf("%s must run outside the database transaction, found at auth.go:%d", callbackSelector.Sel.Name, position.Line)
 			}

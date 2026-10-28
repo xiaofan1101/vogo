@@ -45,7 +45,7 @@ func prepareConfigRestorationTx(ctx context.Context, tx gdb.TX, table string, ro
 		}
 		value := row["value"].String()
 		if row["is_secret"].Bool() {
-			value, err = decryptConfigCenterValue(ctx, value)
+			value, err = decryptConfigCenterValue(ctx, tenantID, row["key"].String(), value)
 			if err != nil {
 				return configCenterError("敏感配置已无法解密，不能恢复")
 			}

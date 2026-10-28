@@ -3,16 +3,20 @@ package system
 import (
 	"context"
 	"fmt"
+	"os"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
 
+	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
 )
 
@@ -47,4 +51,21 @@ func TestSuccessfulLoginRecordsLastLoginTimePostgres(t *testing.T) {
 		}
 		return nil
 	})
+}
+
+// 本地密码登录按账号限流：同一账号短时间内尝试过多后直接拒绝，不再查库和校验密码。
+func TestLocalPasswordLoginIsRateLimitedPerAccountPostgres(t *testing.T) {
+	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
+		t.Skip("requires PostgreSQL and Redis integration services")
+	}
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, ClientIP: fmt.Sprintf("198.51.100.%d", utility.GenID()%250)})
+	username := fmt.Sprintf("rate_probe_%d", utility.GenID())
+	for attempt := 1; attempt <= localLoginAccountLimit; attempt++ {
+		if _, err := Auth().Login(ctx, model.LoginInput{Username: username, Password: "wrong", TenantID: consts.DefaultTenantId}); err == nil || !strings.Contains(err.Error(), "用户名或密码错误") {
+			t.Fatalf("attempt %d must fail as a wrong password, got %v", attempt, err)
+		}
+	}
+	if _, err := Auth().Login(ctx, model.LoginInput{Username: username, Password: "wrong", TenantID: consts.DefaultTenantId}); err == nil || !strings.Contains(err.Error(), "过于频繁") {
+		t.Fatalf("attempts beyond the account limit must be throttled, got %v", err)
+	}
 }

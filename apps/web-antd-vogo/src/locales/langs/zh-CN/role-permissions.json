@@ -46,6 +46,7 @@
   "entryRule": "选择操作会包含上级菜单；批量授权和撤销入口会联动下级页面权限。",
   "platformOnly": "仅平台可授权",
   "disabledMenu": "菜单已停用",
+  "notOwned": "超出你的权限",
   "noResults": "没有匹配结果",
   "openServices": "开放服务",
   "credentialAndRole": "凭证与角色共同生效",

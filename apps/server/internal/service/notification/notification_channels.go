@@ -95,22 +95,9 @@ func (s *sNotificationCenter) SaveChannel(ctx context.Context, input model.Notif
 		if id == 0 {
 			id = utility.GenID()
 		}
-		if input.Username == "" {
-			input.Password = ""
-		} else if input.Password == "" {
-			input.Password = previous.Password
-		}
-		if input.Endpoint == "" {
-			input.Endpoint = previous.Endpoint
-		}
-		if input.ClearSecret {
-			input.Secret = ""
-		} else if input.Secret == "" {
-			input.Secret = previous.Secret
-		}
-		input.ClearSecret = false
-		if input.Token == "" {
-			input.Token = previous.Token
+		input, err = inheritNotificationChannelSecrets(input, previous)
+		if err != nil {
+			return err
 		}
 		if err := notificationchannel.ValidateNotificationChannel(input); err != nil {
 			return err
@@ -179,4 +166,35 @@ func (s *sNotificationCenter) ChannelOptions(ctx context.Context) ([]model.Notif
 		return nil
 	})
 	return result, err
+}
+
+// inheritNotificationChannelSecrets 未填写的密钥沿用已保存的值；改了发送地址或邮件服务器后必须重新填写，
+// 否则不知道密钥的管理员可以把它发往自己的服务器。
+func inheritNotificationChannelSecrets(input, previous model.NotificationChannelInput) (model.NotificationChannelInput, error) {
+	endpointChanged := input.Endpoint != "" && input.Endpoint != previous.Endpoint
+	if input.Endpoint == "" {
+		input.Endpoint = previous.Endpoint
+	}
+	mailServerChanged := input.Host != previous.Host || input.Port != previous.Port || input.TLSMode != previous.TLSMode
+	if input.Username == "" {
+		input.Password = ""
+	} else if input.Password == "" && previous.Password != "" {
+		if mailServerChanged {
+			return input, inputerror.Invalid("修改邮件服务器后请重新填写密码")
+		}
+		input.Password = previous.Password
+	}
+	if endpointChanged && ((input.Token == "" && previous.Token != "") || (input.Secret == "" && previous.Secret != "" && !input.ClearSecret)) {
+		return input, inputerror.Invalid("修改发送地址后请重新填写令牌和签名密钥")
+	}
+	if input.ClearSecret {
+		input.Secret = ""
+	} else if input.Secret == "" {
+		input.Secret = previous.Secret
+	}
+	input.ClearSecret = false
+	if input.Token == "" {
+		input.Token = previous.Token
+	}
+	return input, nil
 }

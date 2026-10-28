@@ -117,6 +117,48 @@ func identityJSON(ctx context.Context, tenant string, id int64, purpose string, 
 	}
 	return gjson.New(sealed), nil
 }
+
+// inheritIdentitySecrets 未填写的密钥沿用已保存的值；授权服务或目录服务地址变化后必须重新填写，
+// 否则不知道密钥的管理员可以把它发往自己的服务器。
+func inheritIdentitySecrets(kind string, old, next directory.Config) (directory.Config, error) {
+	if next.Secret == "" && !(next.Federation != nil && next.Federation.TokenAuthMethod == "none" && kind != "saml") && old.Secret != "" {
+		if identityTokenAuthorityChanged(old, next) {
+			return next, identityError("修改授权服务地址后请重新填写应用密钥")
+		}
+		next.Secret = old.Secret
+	}
+	if next.DirectorySecret == "" && old.DirectorySecret != "" {
+		if old.LDAPURL != next.LDAPURL || old.TLSMode != next.TLSMode {
+			return next, identityError("修改目录服务地址后请重新填写目录密码")
+		}
+		next.DirectorySecret = old.DirectorySecret
+	}
+	return next, nil
+}
+
+func identityTokenAuthorityChanged(old, next directory.Config) bool {
+	tokenURL := func(config directory.Config) string {
+		if config.Federation == nil {
+			return ""
+		}
+		return config.Federation.TokenURL
+	}
+	return old.IssuerURL != next.IssuerURL || tokenURL(old) != tokenURL(next)
+}
+
+// ensureIdentityMappingRolesGrantableTx 身份源映射的角色会在登录时授予账号，新增的映射按授予角色的规则检查。
+func ensureIdentityMappingRolesGrantableTx(ctx context.Context, tx gdb.TX, tenant string, sourceId int64, roles []int64) error {
+	previous, err := sourceMappingsTx(ctx, tx, sourceId)
+	if err != nil {
+		return err
+	}
+	current := make([]int64, 0, len(previous))
+	for _, mapping := range previous {
+		current = append(current, mapping.RoleId)
+	}
+	return ensureRolesGrantableTx(ctx, tx, tenant, addedInt64s(roles, current))
+}
+
 func sourceMappingsTx(ctx context.Context, tx gdb.TX, id int64) ([]model.IdentityMapping, error) {
 	var rows []struct {
 		Id            int64
@@ -252,11 +294,9 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 					in.Config.Federation.SAML.Certificate = old.Federation.SAML.Certificate
 				}
 			}
-			if in.Config.Secret == "" && !(in.Config.Federation != nil && in.Config.Federation.TokenAuthMethod == "none" && in.Kind != "saml") {
-				in.Config.Secret = old.Secret
-			}
-			if in.Config.DirectorySecret == "" {
-				in.Config.DirectorySecret = old.DirectorySecret
+			in.Config, err = inheritIdentitySecrets(in.Kind, old, in.Config)
+			if err != nil {
+				return err
 			}
 			// Application or directory authority cannot be silently swapped underneath stable identity bindings.
 			if old.AppID != in.Config.AppID || old.CorpID != in.Config.CorpID || old.LDAPURL != in.Config.LDAPURL || old.IDAttr != in.Config.IDAttr || old.IssuerURL != in.Config.IssuerURL || federationAuthorityChanged(old, in.Config) {
@@ -332,6 +372,9 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 			if protected > 0 {
 				return identityError("身份源不能自动授予内置管理员角色")
 			}
+		}
+		if err := ensureIdentityMappingRolesGrantableTx(ctx, tx, tenant, id, roles); err != nil {
+			return err
 		}
 		encrypted, err := identityJSON(ctx, tenant, id, IdentityConfigPurpose, in.Config)
 		if err != nil {

@@ -46,6 +46,7 @@
   "entryRule": "Actions include their parent menus. Batch grants and access revocation also apply to nested pages.",
   "platformOnly": "Platform only",
   "disabledMenu": "Menu disabled",
+  "notOwned": "Beyond your permissions",
   "noResults": "No matches",
   "openServices": "Open services",
   "credentialAndRole": "Credential and role both apply",

@@ -154,7 +154,7 @@ func (s *Service) clientConfigInTenant(ctx context.Context, tx gdb.TX, identity 
 	for key, item := range merged {
 		value := item.Value
 		if item.Secret {
-			value, err = decryptConfigCenterValue(ctx, value)
+			value, err = decryptConfigCenterValue(ctx, identity.TenantId, key, value)
 			if err != nil {
 				return nil, err
 			}

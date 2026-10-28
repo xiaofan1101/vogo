@@ -2,6 +2,7 @@ package system
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -10,13 +11,19 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/inputerror"
 	"vogo/internal/tenancy"
 )
 
 // PrepareFieldParams checks actual submitted changes and restores omitted,
-// restricted values before full-record DTOs are bound. The record read
+// restricted values before full-record DTOs are bound. Keys that differ from a
+// declared key only by case or symbols are rejected, because GoFrame binds them
+// to the same field while this guard looks them up by exact name. The record read
 // shares the request's tenant transaction; no values are returned to the client.
 func PrepareFieldParams(ctx context.Context, route fieldpolicy.Route, params map[string]any) (map[string]any, error) {
+	if key, aliased := fieldpolicy.NonCanonicalParamKey(route, params); aliased {
+		return nil, inputerror.Invalid(fmt.Sprintf("参数名 %s 写法无效", key))
+	}
 	policy, _, ok := fieldpolicy.Current(ctx)
 	if !ok {
 		return nil, nil

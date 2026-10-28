@@ -168,27 +168,33 @@ func (s *sLoginLog) ListTx(ctx context.Context, tx gdb.TX, tenantId string, req 
 	return &model.LoginLogListOutput{Items: result, Total: total}, nil
 }
 
-// Delete 删除登录日志
+// Delete 删除登录日志；只删除操作人数据范围内的记录，与列表可见范围一致。
 func (s *sLoginLog) Delete(ctx context.Context, ids []int64) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err
 	}
-	tenantId := bizctx.TenantID(ctx)
+	return s.deleteInScope(ctx, ids)
+}
 
-	for _, id := range ids {
-		_, err := dao.SysLoginLog.Ctx(ctx).Where(do.SysLoginLog{Id: id, TenantId: tenantId}).Delete()
+// Clean 清空操作人数据范围内的登录日志。
+func (s *sLoginLog) Clean(ctx context.Context) error {
+	return s.deleteInScope(ctx, nil)
+}
+
+func (s *sLoginLog) deleteInScope(ctx context.Context, ids []int64) error {
+	tenantId := bizctx.TenantID(ctx)
+	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		dataScope, err := Role().CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}
-	}
-	return nil
-}
-
-// Clean 清空登录日志
-func (s *sLoginLog) Clean(ctx context.Context) error {
-	tenantId := bizctx.TenantID(ctx)
-
-	_, err := dao.SysLoginLog.Ctx(ctx).Where(do.SysLoginLog{TenantId: tenantId}).Delete()
-	return err
+		visible := dao.SysLoginLog.Ctx(ctx).TX(tx).As("l").Fields("l.id").Where("l.tenant_id", tenantId)
+		if ids != nil {
+			visible = visible.WhereIn("l.id", ids)
+		}
+		visible = ApplyDataScopeModelCondition(visible, DataScopeColumns{Alias: "l", UsernameColumn: "username"}, dataScope)
+		_, err = dao.SysLoginLog.Ctx(ctx).TX(tx).Where("tenant_id", tenantId).Where("id IN (?)", visible).Delete()
+		return err
+	})
 }

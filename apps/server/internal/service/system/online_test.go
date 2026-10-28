@@ -13,6 +13,7 @@ import (
 	"github.com/gogf/gf/v2/database/gredis"
 	"github.com/gogf/gf/v2/test/gtest"
 
+	"vogo/internal/model"
 	"vogo/internal/sessioncache"
 )
 
@@ -150,22 +151,22 @@ func TestOnlineSessionPersistenceUsesAtomicTTLAndPropagatesDeleteErrors(t *testi
 	}
 }
 
-func TestRemoveSessionAdvancesDatabaseAuthorityBeforeRedisCleanup(t *testing.T) {
+func TestKickAdvancesDatabaseAuthorityBeforeRedisCleanup(t *testing.T) {
 	source, err := os.ReadFile("online.go")
 	if err != nil {
 		t.Fatalf("read online.go: %v", err)
 	}
 	content := string(source)
-	start := strings.Index(content, "func (s *sOnline) RemoveSession")
+	start := strings.Index(content, "func (s *sOnline) Kick")
 	if start < 0 {
 		t.Fatal("online session revocation method not found")
 	}
-	end := strings.Index(content[start:], "func (s *sOnline) CleanupSession")
+	end := strings.Index(content[start:], "func (s *sOnline) OnlineCount")
 	if end < 0 {
 		t.Fatal("online session revocation methods not found")
 	}
 	body := content[start : start+end]
-	versionIndex := strings.Index(body, "advanceAdminSessionVersion")
+	versionIndex := strings.Index(body, "BumpAdminSessionVersionTx")
 	cleanupIndex := strings.Index(body, "CleanupAdminSessionCache")
 	if versionIndex < 0 || cleanupIndex < 0 || versionIndex > cleanupIndex {
 		t.Fatal("session revocation must commit the database authority before best-effort Redis cleanup")
@@ -404,5 +405,25 @@ func TestSaveOnlineSessionRevokesThePreviousSessionMode(t *testing.T) {
 	}
 	if len(store.values) != 2 || store.values[onlineSessionKey(tenantID, userID, "single")] != string(single) || store.values[onlineSessionKey(tenantID, userID, "multi-c")] != string(multiC) {
 		t.Fatalf("multi-session mode must preserve the existing session and add the new one, got %#v", store.values)
+	}
+}
+
+// 在线用户列表只保留数据范围内账号的会话，隐藏用户名或姓名字段时不返回对应值。
+func TestFilterOnlineItemsAppliesDataScopeAndFieldVisibility(t *testing.T) {
+	items := []model.OnlineItem{
+		{UserId: 1, Username: "alice", RealName: "爱丽丝", Ip: "10.0.0.1"},
+		{UserId: 2, Username: "bob", RealName: "鲍勃", Ip: "10.0.0.2"},
+	}
+
+	got := filterOnlineItems(items, []int64{1}, true, false)
+
+	if len(got) != 1 || got[0].UserId != 1 || got[0].Username != "alice" || got[0].RealName != "" || got[0].Ip != "10.0.0.1" {
+		t.Fatalf("unexpected filtered items: %+v", got)
+	}
+	if items[0].RealName != "爱丽丝" {
+		t.Fatalf("filtering must not modify the original items")
+	}
+	if got := filterOnlineItems(items, []int64{1, 2}, false, true); len(got) != 2 || got[1].Username != "" || got[1].RealName != "鲍勃" {
+		t.Fatalf("hidden usernames must be blanked: %+v", got)
 	}
 }

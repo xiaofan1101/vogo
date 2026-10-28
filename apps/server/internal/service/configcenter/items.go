@@ -92,6 +92,10 @@ func (s *Service) ItemSave(ctx context.Context, in model.ConfigCenterItemSaveInp
 		if current.ValueType != valueType {
 			return 0, configCenterError("保留原密文时不能修改值类型")
 		}
+		// 密文绑定配置键，改键名后原密文无法解密。
+		if current.Key != key {
+			return 0, configCenterError("保留原密文时不能修改配置键")
+		}
 	}
 	if err = validateItemForNamespace(format, key, valueType, value, in.IsSecret, keepExistingSecret); err != nil {
 		return 0, err
@@ -100,7 +104,7 @@ func (s *Service) ItemSave(ctx context.Context, in model.ConfigCenterItemSaveInp
 		in.Status = 1
 	}
 	if in.IsSecret && !keepExistingSecret {
-		value, err = encryptConfigCenterValue(ctx, value)
+		value, err = encryptConfigCenterValue(ctx, tenantID, key, value)
 		if err != nil {
 			return 0, err
 		}
@@ -269,7 +273,7 @@ func (s *Service) ItemImport(ctx context.Context, namespaceID int64, strategy st
 			}
 			value := item.Value
 			if item.IsSecret {
-				value, err = encryptConfigCenterValue(ctx, value)
+				value, err = encryptConfigCenterValue(ctx, tenantID, key, value)
 				if err != nil {
 					return err
 				}

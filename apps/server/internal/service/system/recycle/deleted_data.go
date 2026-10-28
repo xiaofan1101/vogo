@@ -13,6 +13,7 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
+	"github.com/gogf/gf/v2/util/gconv"
 	"github.com/lib/pq"
 
 	"vogo/internal/bizctx"
@@ -631,6 +632,15 @@ func validateDeletedDataProtection(ctx context.Context, tx gdb.TX, resource recy
 		if err := systemservice.EnsureRoleDataScopeAssignable(ctx, row["data_scope"].Int(), nil); err != nil {
 			return err
 		}
+		menuIDs, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Unscoped().
+			Where(do.AdminRoleMenu{TenantId: bizctx.TenantID(ctx), RoleId: row["id"].Int64()}).
+			Where("delete_batch_id", row["delete_batch_id"].Int64()).WhereNotNull("deleted_at").Fields("menu_id").Array()
+		if err != nil {
+			return err
+		}
+		if err := systemservice.ValidateMenuGrantRestoreTx(ctx, tx, gconv.Int64s(menuIDs)); err != nil {
+			return err
+		}
 	}
 	if resource.Table == "admin_menu" && bizctx.TenantID(ctx) != consts.DefaultTenantId && systemservice.IsProtectedPlatformMenuRow(row["auth_code"].String(), row["path"].String()) {
 		return systemservice.NewProtectedPlatformPermissionError()
@@ -666,11 +676,7 @@ func restoreDeletedPermissionRelations(ctx context.Context, tx gdb.TX, parent st
 			}
 
 			if roleID := row["role_id"].Int64(); relation.Table == "admin_user_role" && roleID > 0 {
-				superRoleID, err := systemservice.LockPlatformSuperAdminRoleTx(ctx, tx, bizctx.TenantID(ctx))
-				if err != nil {
-					return 0, err
-				}
-				if err := systemservice.ValidatePlatformSuperAdminMutationActor(ctx, bizctx.TenantID(ctx), bizctx.UserID(ctx), superRoleID, roleID == superRoleID && superRoleID > 0); err != nil {
+				if err := systemservice.ValidateRoleGrantRestoreTx(ctx, tx, roleID); err != nil {
 					return 0, err
 				}
 			}

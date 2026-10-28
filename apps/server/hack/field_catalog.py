@@ -291,6 +291,7 @@ for owner,info in RESOURCES.items():
    source_field={'oldValue':'value','newValue':'value','change':'value','key':'key','isSecret':'isSecret','valueType':'valueType'}.get(leaf)
    if source_field:sources.append('config-center:item.'+source_field)
   if key in {'createdByName','updatedByName','deletedByName'}:sources += ['system:user.realName','system:user.username']
+  if owner=='system:attachment' and key=='uploader':sources += ['system:user.realName','system:user.username']
   if key == 'deptName':sources.append('system:dept.name')
   if key in {'jobName','jobCode'}:sources.append('job-center:job.'+('name' if key=='jobName' else 'code'))
   if key in {'environmentName','environmentCode'}:

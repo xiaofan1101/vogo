@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	notificationreceiver "vogo/internal/service/notification/receiver"
 )
@@ -158,5 +159,37 @@ func TestMonitorAvailabilityNeverRepresentsCollectionFailureAsHealthy(t *testing
 	}
 	if available, message := monitorAvailability([]string{"", "CPU 信息不可用"}); available || message != "CPU 信息不可用" {
 		t.Fatalf("failed sample=(%v,%q), want explicit unavailable state", available, message)
+	}
+}
+
+// 未匹配路由的请求统一归入一个桶，非常规请求方法归为 OTHER，路由按字段长度截断；
+// 否则攻击者用超长路径或方法名就能让整批遥测写入失败并无限堆积在内存里。
+func TestTelemetryObservationBoundsMethodAndRoute(t *testing.T) {
+	telemetry := &sMonitorTelemetry{queue: make(chan telemetryObservation, 2)}
+	telemetry.Observe("tenant-a", "AAAAAAAAAAAAAAAAAAAA", "", 404, time.Millisecond)
+	telemetry.Observe("tenant-a", "get", "/api/v1/"+strings.Repeat("长", 400), 200, time.Millisecond)
+
+	unmatched := <-telemetry.queue
+	if unmatched.Method != "OTHER" || unmatched.Route != telemetryUnmatchedRoute {
+		t.Fatalf("unmatched request must use bounded labels, got method=%q route=%q", unmatched.Method, unmatched.Route)
+	}
+	long := <-telemetry.queue
+	if long.Method != "GET" || utf8.RuneCountInString(long.Route) > telemetryRouteMaxLength {
+		t.Fatalf("route must fit the column, got %d characters", utf8.RuneCountInString(long.Route))
+	}
+}
+
+// 写入失败的聚合数据只保留有限数量等待重试，超出部分丢弃，内存不会随失败持续增长。
+func TestTelemetryRetryKeepsABoundedNumberOfBuckets(t *testing.T) {
+	retry := map[telemetryBucketKey]*telemetryBucket{}
+	failed := map[telemetryBucketKey]*telemetryBucket{}
+	for index := range 5 {
+		failed[telemetryBucketKey{TenantID: "t", Route: strings.Repeat("r", index+1)}] = &telemetryBucket{}
+	}
+
+	dropped := retainTelemetryRetry(retry, failed, 3)
+
+	if len(retry) != 3 || dropped != 2 {
+		t.Fatalf("retry=%d dropped=%d, want 3 and 2", len(retry), dropped)
 	}
 }

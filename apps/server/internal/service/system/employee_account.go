@@ -65,7 +65,7 @@ func ensureLocalEmployeeDeptTx(ctx context.Context, tx gdb.TX, tenant string, de
 }
 
 // ensureAccountDeptChangeAllowedTx 在部门管理里修改本地账号的部门，与用户编辑同样授权：
-// 字段权限允许修改账号部门；账号是平台超级管理员时，操作人也必须是平台超级管理员。
+// 字段权限允许修改账号部门；账号是内置管理员时，操作人也必须有权管理该级别的管理员。
 // 数据范围已由人员管理要求的全部部门范围覆盖。
 func ensureAccountDeptChangeAllowedTx(ctx context.Context, tx gdb.TX, tenant string, userID int64) error {
 	permissions, err := Role().CurrentFieldPermissions(ctx)
@@ -79,11 +79,8 @@ func ensureAccountDeptChangeAllowedTx(ctx context.Context, tx gdb.TX, tenant str
 	if err != nil {
 		return err
 	}
-	protected, err := userHasPlatformSuperAdminRoleTx(ctx, tx, tenant, userID, superRoleId)
-	if err != nil {
-		return err
-	}
-	return validatePlatformSuperAdminMutationActorTx(ctx, tx, tenant, bizctx.UserID(ctx), superRoleId, protected)
+	_, err = ensureAccountManageableTx(ctx, tx, tenant, bizctx.UserID(ctx), superRoleId, userID)
+	return err
 }
 
 func localEmployeePrimaryMode(deptID int64) string {

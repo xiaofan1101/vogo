@@ -669,10 +669,15 @@ func buildLogExportTaskFile(ctx context.Context, exportType string, envelope exp
 	return preparedExportTaskArtifact(download, size, err, total, map[bool]string{true: "operation-logs.csv", false: "login-logs.csv"}[exportType == "oper_log"])
 }
 
+// exportOperLogPage 与列表接口一样，先按字段权限检查筛选条件，隐藏字段不能用来筛选。
 func exportOperLogPage(ctx context.Context, envelope exportTaskEnvelope, _ int, input *model.OperLogListInput) (*model.OperLogListOutput, error) {
+	ctx, err := systemservice.PrepareExportReadContext(ctx, "monitor:oper-log", input)
+	if err != nil {
+		return nil, err
+	}
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	var output *model.OperLogListOutput
-	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		if err := systemservice.ValidateAdminCSVExportActorTx(ctx, tx, tenantID, envelope.ActorUserId, envelope.ActorSessionVersion); err != nil {
 			return err
 		}
@@ -686,10 +691,15 @@ func exportOperLogPage(ctx context.Context, envelope exportTaskEnvelope, _ int, 
 	return output, err
 }
 
+// exportLoginLogPage 与列表接口一样，先按字段权限检查筛选条件，隐藏字段不能用来筛选。
 func exportLoginLogPage(ctx context.Context, envelope exportTaskEnvelope, _ int, input *model.LoginLogListInput) (*model.LoginLogListOutput, error) {
+	ctx, err := systemservice.PrepareExportReadContext(ctx, "monitor:login-log", input)
+	if err != nil {
+		return nil, err
+	}
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	var output *model.LoginLogListOutput
-	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		if err := systemservice.ValidateAdminCSVExportActorTx(ctx, tx, tenantID, envelope.ActorUserId, envelope.ActorSessionVersion); err != nil {
 			return err
 		}

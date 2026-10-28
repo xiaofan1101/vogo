@@ -6187,6 +6187,7 @@
           "nameEn": "Uploader",
           "output": false,
           "sensitive": false,
+          "sources": ["system:user.realName", "system:user.username"],
           "writable": false
         },
         {

@@ -26,8 +26,8 @@ func (s *sRole) RemoveMembers(ctx context.Context, roleId int64, userIds []int64
 	return s.updateMembers(ctx, roleId, userIds, false)
 }
 
-// updateMembers 与用户编辑里的角色分配走同样的检查：数据范围、企业账号不能授予内置角色、
-// 平台超级管理员保护；成员变化的用户会重新登录获取权限。
+// updateMembers 与用户编辑里的角色分配走同样的检查：数据范围与菜单授权上限、企业账号不能授予内置角色、
+// 内置管理员保护；成员变化的用户会重新登录获取权限。
 func (s *sRole) updateMembers(ctx context.Context, roleId int64, userIds []int64, add bool) error {
 	userIds, err := batchids.NormalizeInt64(userIds)
 	if err != nil {
@@ -105,6 +105,9 @@ func (c roleMemberChange) applyTx(ctx context.Context, tx gdb.TX, userId int64) 
 		}
 	}
 	if err := c.validateSuperAdmin(ctx, userId, state, current, next); err != nil {
+		return false, err
+	}
+	if err := ensureBuiltinAdminRolesManageableTx(ctx, tx, c.tenantId, c.actor, append(slices.Clone(current), c.roleId)); err != nil {
 		return false, err
 	}
 	if c.add {

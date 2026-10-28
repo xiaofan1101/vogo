@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -318,17 +319,41 @@ func redactOperationValue(value any, configCenter, jobCenter, agentManager bool)
 			configSensitive := configCenter && (lower == "value" || lower == "oldvalue" || lower == "newvalue" || lower == "configurations" || lower == "snapshot")
 			jobCenterSensitive := jobCenter && isJobCenterOperationSensitiveKey(lower)
 			agentManagerSensitive := agentManager && (lower == "privatekeypem" || lower == "settings")
-			if genericSensitive || configSensitive || jobCenterSensitive || agentManagerSensitive {
+			if genericSensitive || configSensitive || jobCenterSensitive || agentManagerSensitive || isSignedURLValue(item) {
 				data[key] = "***"
 				continue
 			}
 			redactOperationValue(item, configCenter, jobCenter, agentManager)
 		}
 	case []any:
-		for _, item := range data {
+		for index, item := range data {
+			if isSignedURLValue(item) {
+				data[index] = "***"
+				continue
+			}
 			redactOperationValue(item, configCenter, jobCenter, agentManager)
 		}
 	}
+}
+
+// isSignedURLValue 识别带签名或令牌参数的链接；这类链接在有效期内可免登录访问文件。
+func isSignedURLValue(value any) bool {
+	text, ok := value.(string)
+	if !ok || !strings.Contains(text, "?") {
+		return false
+	}
+	parsed, err := url.Parse(text)
+	if err != nil {
+		return false
+	}
+	for key := range parsed.Query() {
+		normalized := strings.ToLower(strings.ReplaceAll(strings.ReplaceAll(key, "_", ""), "-", ""))
+		if strings.Contains(normalized, "token") || strings.Contains(normalized, "signature") ||
+			strings.Contains(normalized, "credential") || strings.Contains(normalized, "secret") || normalized == "sig" {
+			return true
+		}
+	}
+	return false
 }
 
 func isGenericOperationSensitiveKey(normalizedKey string) bool {

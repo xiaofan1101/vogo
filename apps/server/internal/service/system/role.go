@@ -217,6 +217,9 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 			if req.Version != "" && req.Version != before.Version {
 				return permissionConflict()
 			}
+			if err := ensureBuiltinAdminRolesManageableTx(ctx, tx, tenantId, userId, []int64{req.Id}); err != nil {
+				return err
+			}
 		}
 		if err := ensureRoleDataScopeChangeAssignable(ctx, before, req.DataScope, req.DeptIds); err != nil {
 			return err
@@ -230,6 +233,13 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 			var err error
 			req.MenuIds, err = normalizeRoleMenuIdsTx(ctx, tx, tenantId, req.MenuIds)
 			if err != nil {
+				return err
+			}
+			currentMenuIds := []int64{}
+			if before != nil {
+				currentMenuIds = gconv.Int64s(before.MenuIds)
+			}
+			if err = ensureMenusGrantableTx(ctx, tx, tenantId, addedInt64s(req.MenuIds, currentMenuIds)); err != nil {
 				return err
 			}
 		}
@@ -490,6 +500,9 @@ func (s *sRole) SetStatus(ctx context.Context, ids []int64, status int) error {
 				if !hasPlatformSuperRoleCode(tenantId, codes) {
 					return fieldPermissionInputError("只有平台超级管理员可以配置该角色")
 				}
+			}
+			if err = ensureBuiltinAdminRolesManageableTx(ctx, tx, tenantId, userId, []int64{id}); err != nil {
+				return err
 			}
 			if err = validateRoleUpdate(current, current.Code, current.DataScope, status, current.ValidFrom, current.ValidUntil); err != nil {
 				return err

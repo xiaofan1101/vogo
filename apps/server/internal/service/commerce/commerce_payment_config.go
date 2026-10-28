@@ -16,6 +16,7 @@ import (
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/util/gmode"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
@@ -72,9 +73,9 @@ func (s *sCommerce) PaymentConfigSave(ctx context.Context, req *model.CommercePa
 	}
 	code := cfg.Code
 	values := paymentProviderConfigSaveValues(req)
-	key := strings.TrimSpace(g.Cfg().MustGet(ctx, "payment.configAesKey", "").String())
-	if key == "" {
-		return nil, paymentConfigError("支付配置 AES Key 未配置")
+	key, err := paymentConfigKey(ctx)
+	if err != nil {
+		return nil, err
 	}
 
 	userId := bizctx.UserID(ctx)
@@ -84,7 +85,7 @@ func (s *sCommerce) PaymentConfigSave(ctx context.Context, req *model.CommercePa
 		if value == "" && paymentConfigSecretFields[field] {
 			continue
 		}
-		if encrypted, err := encryptPaymentConfigValue(value, key); err != nil {
+		if encrypted, err := encryptPaymentConfigValue(value, key, paymentProviderConfigKey(code, field)); err != nil {
 			return nil, err
 		} else {
 			value = encrypted
@@ -177,7 +178,30 @@ func paymentProviderConfigName(providerCode, field string) string {
 	return definition.Name + "." + field
 }
 
-func encryptPaymentConfigValue(plain, key string) (string, error) {
+// paymentConfigAAD 把密文绑定到所属的配置项，拷贝到其他配置项的密文无法解密。
+func paymentConfigAAD(configKey string) []byte {
+	return []byte("vogo:payment-config:v1\x00" + configKey)
+}
+
+// repositoryDefaultAESKey 是仓库配置文件里的开发密钥，生产环境必须覆盖。
+const repositoryDefaultAESKey = "12345678901234567890123456789012"
+
+func paymentConfigKey(ctx context.Context) (string, error) {
+	return paymentConfigKeyForMode(gmode.Mode(), g.Cfg().MustGet(ctx, "payment.configAesKey", "").String())
+}
+
+func paymentConfigKeyForMode(mode, key string) (string, error) {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return "", paymentConfigError("支付配置 AES Key 未配置")
+	}
+	if mode == gmode.PRODUCT && key == repositoryDefaultAESKey {
+		return "", paymentConfigError("生产环境必须替换仓库默认的支付配置 AES Key")
+	}
+	return key, nil
+}
+
+func encryptPaymentConfigValue(plain, key, configKey string) (string, error) {
 	block, err := paymentConfigAesBlock(key)
 	if err != nil {
 		return "", err
@@ -190,13 +214,13 @@ func encryptPaymentConfigValue(plain, key string) (string, error) {
 	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
 		return "", err
 	}
-	cipherText := aesGCM.Seal(nil, nonce, []byte(plain), nil)
+	cipherText := aesGCM.Seal(nil, nonce, []byte(plain), paymentConfigAAD(configKey))
 	return paymentConfigEncryptedPrefix +
 		base64.StdEncoding.EncodeToString(nonce) + ":" +
 		base64.StdEncoding.EncodeToString(cipherText), nil
 }
 
-func decryptPaymentConfigValue(value, key string) (string, error) {
+func decryptPaymentConfigValue(value, key, configKey string) (string, error) {
 	value = strings.TrimSpace(value)
 	if value == "" || !strings.HasPrefix(value, paymentConfigEncryptedPrefix) {
 		return value, nil
@@ -221,7 +245,7 @@ func decryptPaymentConfigValue(value, key string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	plain, err := aesGCM.Open(nil, nonce, cipherText, nil)
+	plain, err := aesGCM.Open(nil, nonce, cipherText, paymentConfigAAD(configKey))
 	if err != nil {
 		return "", paymentConfigError("支付配置解密失败")
 	}
@@ -293,7 +317,6 @@ func applyPaymentProviderConfigValue(cfg *paymentProviderConfig, field, value st
 }
 
 func loadPaymentProviderConfigOverrides(ctx context.Context, cfg *paymentProviderConfig) error {
-	key := strings.TrimSpace(g.Cfg().MustGet(ctx, "payment.configAesKey", "").String())
 	var rows []struct {
 		Key   string `json:"key"`
 		Value string `json:"value"`
@@ -319,10 +342,11 @@ func loadPaymentProviderConfigOverrides(ctx context.Context, cfg *paymentProvide
 		}
 		value := row.Value
 		if strings.HasPrefix(value, paymentConfigEncryptedPrefix) {
-			if key == "" {
-				return paymentConfigError("支付配置 AES Key 未配置")
+			key, err := paymentConfigKey(ctx)
+			if err != nil {
+				return err
 			}
-			decrypted, err := decryptPaymentConfigValue(value, key)
+			decrypted, err := decryptPaymentConfigValue(value, key, row.Key)
 			if err != nil {
 				return err
 			}

@@ -9,7 +9,6 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/fieldpolicy"
 	"vogo/internal/model"
-	"vogo/internal/model/do"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
 )
@@ -89,27 +88,34 @@ func (s *sOperLog) ListTx(ctx context.Context, tx gdb.TX, tenantId string, req *
 	return &model.OperLogListOutput{Items: result, Total: total}, nil
 }
 
-// Delete 删除操作日志
+// Delete 删除操作日志；只删除操作人数据范围内、已结束的记录，与列表可见范围一致。
 func (s *sOperLog) Delete(ctx context.Context, ids []int64) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err
 	}
-	tenantId := bizctx.TenantID(ctx)
+	return s.deleteInScope(ctx, ids)
+}
 
-	for _, id := range ids {
-		_, err := dao.SysLog.Ctx(ctx).Where(do.SysLog{Id: id, TenantId: tenantId}).WhereIn("status", []int{1, 2}).Delete()
+// Clean 清空操作人数据范围内已结束的操作日志。
+func (s *sOperLog) Clean(ctx context.Context) error {
+	return s.deleteInScope(ctx, nil)
+}
+
+func (s *sOperLog) deleteInScope(ctx context.Context, ids []int64) error {
+	tenantId := bizctx.TenantID(ctx)
+	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		dataScope, err := Role().CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}
-	}
-	return nil
-}
-
-// Clean 清空操作日志
-func (s *sOperLog) Clean(ctx context.Context) error {
-	tenantId := bizctx.TenantID(ctx)
-
-	_, err := dao.SysLog.Ctx(ctx).Where(do.SysLog{TenantId: tenantId}).WhereIn("status", []int{1, 2}).Delete()
-	return err
+		visible := dao.SysLog.Ctx(ctx).TX(tx).As("l").Fields("l.id").
+			Where("l.tenant_id", tenantId).WhereIn("l.status", []int{1, 2})
+		if ids != nil {
+			visible = visible.WhereIn("l.id", ids)
+		}
+		visible = ApplyDataScopeModelCondition(visible, DataScopeColumns{Alias: "l", UserIdColumn: "user_id"}, dataScope)
+		_, err = dao.SysLog.Ctx(ctx).TX(tx).Where("tenant_id", tenantId).Where("id IN (?)", visible).Delete()
+		return err
+	})
 }

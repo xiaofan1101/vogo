@@ -31,7 +31,17 @@ const (
 	telemetryQueueCapacity = 4096
 	telemetryFlushInterval = 10 * time.Second
 	telemetrySlowThreshold = 1000 * time.Millisecond
+	// telemetryRetryCapacity 是写入失败后等待重试的聚合桶上限，超出部分丢弃，避免内存随失败持续增长。
+	telemetryRetryCapacity = 20000
+	// telemetryRouteMaxLength 与 monitor_request_bucket.route 字段长度一致。
+	telemetryRouteMaxLength = 255
+	// telemetryUnmatchedRoute 汇总所有没有匹配到接口的请求。
+	telemetryUnmatchedRoute = "/unmatched"
 )
+
+var telemetryMethods = map[string]bool{
+	"GET": true, "POST": true, "PUT": true, "PATCH": true, "DELETE": true, "HEAD": true, "OPTIONS": true,
+}
 
 type telemetryObservation struct {
 	TenantID string
@@ -77,10 +87,15 @@ func (s *sMonitorTelemetry) Start(ctx context.Context) {
 	})
 }
 
+// Observe 记录一次请求。path 应是匹配到的路由模板；为空表示没有匹配到接口，统一记为 telemetryUnmatchedRoute。
 func (s *sMonitorTelemetry) Observe(tenantID, method, path string, status int, duration time.Duration) {
-	route, ok := normalizeTelemetryRoute(path)
-	if !ok {
-		return
+	route := telemetryUnmatchedRoute
+	if path != "" {
+		normalized, ok := normalizeTelemetryRoute(path)
+		if !ok {
+			return
+		}
+		route = truncateTelemetryRoute(normalized)
 	}
 	if strings.TrimSpace(tenantID) == "" {
 		tenantID = "default"
@@ -90,7 +105,7 @@ func (s *sMonitorTelemetry) Observe(tenantID, method, path string, status int, d
 	}
 	observation := telemetryObservation{
 		TenantID: tenantID,
-		Method:   strings.ToUpper(strings.TrimSpace(method)),
+		Method:   normalizeTelemetryMethod(method),
 		Route:    route,
 		Status:   status,
 		Duration: duration,
@@ -101,6 +116,22 @@ func (s *sMonitorTelemetry) Observe(tenantID, method, path string, status int, d
 	default:
 		s.dropped.Add(1)
 	}
+}
+
+func normalizeTelemetryMethod(method string) string {
+	method = strings.ToUpper(strings.TrimSpace(method))
+	if telemetryMethods[method] {
+		return method
+	}
+	return "OTHER"
+}
+
+func truncateTelemetryRoute(route string) string {
+	runes := []rune(route)
+	if len(runes) <= telemetryRouteMaxLength {
+		return route
+	}
+	return string(runes[:telemetryRouteMaxLength])
 }
 
 func (s *sMonitorTelemetry) Dropped() uint64 {
@@ -184,13 +215,24 @@ func flushTelemetryBuckets(ctx context.Context, buckets map[telemetryBucketKey]*
 			return nil
 		})
 		if err != nil {
-			g.Log().Errorf(ctx, "写入请求遥测聚合失败 tenant=%s error=%s", tenantID, safelog.DiagnosticError(err))
-			for key, bucket := range tenantBuckets {
-				retry[key] = bucket
-			}
+			dropped := retainTelemetryRetry(retry, tenantBuckets, telemetryRetryCapacity)
+			g.Log().Errorf(ctx, "写入请求遥测聚合失败 tenant=%s dropped=%d error=%s", tenantID, dropped, safelog.DiagnosticError(err))
 		}
 	}
 	return retry
+}
+
+// retainTelemetryRetry 把写入失败的聚合桶放回重试队列，队列最多保留 capacity 个，返回丢弃的数量。
+func retainTelemetryRetry(retry, failed map[telemetryBucketKey]*telemetryBucket, capacity int) int {
+	dropped := 0
+	for key, bucket := range failed {
+		if len(retry) >= capacity {
+			dropped++
+			continue
+		}
+		retry[key] = bucket
+	}
+	return dropped
 }
 
 func monitorTelemetryUpsertSQL() string {

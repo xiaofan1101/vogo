@@ -415,13 +415,26 @@ func (s *sIdentitySource) Items(ctx context.Context, q model.IdentityQuery) ([]m
 	return items, total, err
 }
 
-// Shared Redis counters cover all server replicas; keys contain an identity hash.
+// 登录限流阈值：同一 IP 每分钟、同一账号每 5 分钟允许的尝试次数。本地密码登录的 IP 阈值放宽，
+// 照顾同一出口 IP 下集中登录的办公网络。
+const (
+	identityLoginIPLimit      = 30
+	identityLoginAccountLimit = 10
+	localLoginIPLimit         = 60
+	localLoginAccountLimit    = 10
+)
+
 func identityLoginRate(ctx context.Context, source int64, username string) error {
+	return loginRate(ctx, bizctx.TenantID(ctx), "identity", StrconvIdentity(source)+":"+username, identityLoginIPLimit, identityLoginAccountLimit)
+}
+
+// loginRate 限制同一 IP 和同一账号的登录尝试。Redis 计数在多个服务实例间共享，键里只保存哈希。
+func loginRate(ctx context.Context, tenant, kind, account string, ipLimit, accountLimit int) error {
 	for _, entry := range []struct {
 		key        string
 		limit, ttl int
-	}{{"ip:" + bizctx.Current(ctx).ClientIP, 30, 60}, {"account:" + StrconvIdentity(source) + ":" + username, 10, 300}} {
-		key := "vogo:identity:rate:" + identityHash(bizctx.TenantID(ctx)+":"+entry.key)
+	}{{"ip:" + kind + ":" + bizctx.Current(ctx).ClientIP, ipLimit, 60}, {"account:" + kind + ":" + account, accountLimit, 300}} {
+		key := "vogo:identity:rate:" + identityHash(tenant+":"+entry.key)
 		value, err := g.Redis().Do(ctx, "EVAL", `local n=redis.call('INCR',KEYS[1]);if n==1 then redis.call('EXPIRE',KEYS[1],ARGV[1]) end;return n`, 1, key, entry.ttl)
 		if err != nil {
 			return identityError("登录服务暂不可用，请稍后重试")

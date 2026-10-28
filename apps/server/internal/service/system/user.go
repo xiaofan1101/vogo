@@ -2,6 +2,7 @@ package system
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -683,6 +684,9 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			); err != nil {
 				return err
 			}
+			if err = ensureBuiltinAdminRolesManageableTx(ctx, tx, tenantId, userId, append(slices.Clone(currentRoleIds), nextRoleIds...)); err != nil {
+				return err
+			}
 			currentPermanentSuper := currentHasSuperRole &&
 				isPermanentPlatformSuperAdminAccount(currentAccess.Status, currentAccess.ValidFrom, currentAccess.ValidUntil)
 			nextPermanentSuper := nextHasSuperRole &&
@@ -929,10 +933,6 @@ func LockPlatformSuperAdminRoleTx(ctx context.Context, tx gdb.TX, tenantId strin
 	return platformSuperAdminRoleIdTx(ctx, tx, tenantId, true)
 }
 
-func userHasPlatformSuperAdminRole(ctx context.Context, tenantId string, userId, superRoleId int64) (bool, error) {
-	return userHasPlatformSuperAdminRoleTx(ctx, nil, tenantId, userId, superRoleId)
-}
-
 func userHasPlatformSuperAdminRoleTx(ctx context.Context, tx gdb.TX, tenantId string, userId, superRoleId int64) (bool, error) {
 	if superRoleId == 0 {
 		return false, nil
@@ -1111,11 +1111,8 @@ func (s *sUser) Delete(ctx context.Context, ids []int64) error {
 			if err := ensureNotDeptLeaderTx(ctx, tx, tenantId, id); err != nil {
 				return err
 			}
-			hasSuperRole, err := userHasPlatformSuperAdminRole(ctx, tenantId, id, superRoleId)
+			hasSuperRole, err := ensureAccountManageableTx(ctx, tx, tenantId, userId, superRoleId, id)
 			if err != nil {
-				return err
-			}
-			if err = ValidatePlatformSuperAdminMutationActor(ctx, tenantId, userId, superRoleId, hasSuperRole); err != nil {
 				return err
 			}
 			currentPermanentSuper := hasSuperRole &&
@@ -1189,12 +1186,9 @@ func (s *sUser) SetStatus(ctx context.Context, ids []int64, status int) error {
 			if loadErr != nil {
 				return loadErr
 			}
-			hasSuperRole, roleErr := userHasPlatformSuperAdminRole(ctx, tenantId, id, superRoleId)
+			hasSuperRole, roleErr := ensureAccountManageableTx(ctx, tx, tenantId, userId, superRoleId, id)
 			if roleErr != nil {
 				return roleErr
-			}
-			if err = ValidatePlatformSuperAdminMutationActor(ctx, tenantId, userId, superRoleId, hasSuperRole); err != nil {
-				return err
 			}
 			currentPermanentSuper := hasSuperRole &&
 				isPermanentPlatformSuperAdminAccount(state.Status, state.ValidFrom, state.ValidUntil)
@@ -1287,14 +1281,10 @@ func resetUserPasswordTx(ctx context.Context, tx gdb.TX, tenantId string, actorI
 	if err := checkUserDataScopeAccess(ctx, id); err != nil {
 		return err
 	}
-	hasSuperRole, err := userHasPlatformSuperAdminRole(ctx, tenantId, id, superRoleId)
-	if err != nil {
+	if _, err := ensureAccountManageableTx(ctx, tx, tenantId, actorId, superRoleId, id); err != nil {
 		return err
 	}
-	if err = ValidatePlatformSuperAdminMutationActor(ctx, tenantId, actorId, superRoleId, hasSuperRole); err != nil {
-		return err
-	}
-	_, err = dao.AdminUser.Ctx(ctx).TX(tx).
+	_, err := dao.AdminUser.Ctx(ctx).TX(tx).
 		Where(do.AdminUser{Id: id, TenantId: tenantId}).
 		Data(do.AdminUser{
 			Password:           hash,
@@ -1395,11 +1385,7 @@ func (s *sUser) Lock(ctx context.Context, id int64, lockedUntil *gtime.Time) err
 		if err != nil {
 			return err
 		}
-		hasSuperRole, err := userHasPlatformSuperAdminRoleTx(ctx, tx, tenantId, id, superRoleId)
-		if err != nil {
-			return err
-		}
-		if err = validatePlatformSuperAdminMutationActorTx(ctx, tx, tenantId, userId, superRoleId, hasSuperRole); err != nil {
+		if _, err = ensureAccountManageableTx(ctx, tx, tenantId, userId, superRoleId, id); err != nil {
 			return err
 		}
 
@@ -1439,11 +1425,7 @@ func (s *sUser) Unlock(ctx context.Context, id int64) error {
 		if err != nil {
 			return err
 		}
-		hasSuperRole, err := userHasPlatformSuperAdminRoleTx(ctx, tx, tenantId, id, superRoleId)
-		if err != nil {
-			return err
-		}
-		if err = validatePlatformSuperAdminMutationActorTx(ctx, tx, tenantId, userId, superRoleId, hasSuperRole); err != nil {
+		if _, err = ensureAccountManageableTx(ctx, tx, tenantId, userId, superRoleId, id); err != nil {
 			return err
 		}
 

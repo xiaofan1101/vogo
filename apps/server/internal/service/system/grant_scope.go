@@ -7,6 +7,7 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/util/gconv"
 
+	"vogo/internal/bizctx"
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -16,11 +17,22 @@ import (
 // 授权只能在操作人自己的数据范围内进行。原有授权可能由范围更大的管理员给出，
 // 修改其他内容时不能因此被拒绝，所以这里只校验这次新增的部分。
 
-// ensureRolesGrantableTx 给账号新增的角色，其数据范围不能超出操作人自己的范围。
+// ensureRolesGrantableTx 给账号新增的角色，其数据范围和菜单权限不能超出操作人自己的范围，
+// 内置管理员角色只能由内置管理员授予。
 func ensureRolesGrantableTx(ctx context.Context, tx gdb.TX, tenantId string, roleIds []int64) error {
 	roleIds = batchids.UniqueInt64s(roleIds)
 	if len(roleIds) == 0 {
 		return nil
+	}
+	if err := ensureBuiltinAdminRolesManageableTx(ctx, tx, tenantId, bizctx.UserID(ctx), roleIds); err != nil {
+		return err
+	}
+	menuIds, err := roleMenuIdsTx(ctx, tx, tenantId, roleIds)
+	if err != nil {
+		return err
+	}
+	if err := ensureMenusGrantableTx(ctx, tx, tenantId, menuIds); err != nil {
+		return err
 	}
 	var roles []struct {
 		Id        int64 `json:"id"`

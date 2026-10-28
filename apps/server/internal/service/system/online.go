@@ -7,14 +7,19 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/container/gvar"
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/database/gredis"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/util/gconv"
 
 	"vogo/internal/bizctx"
+	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/security/safelog"
 	"vogo/internal/sessioncache"
+	"vogo/internal/tenancy"
+	"vogo/internal/utility/batchids"
 )
 
 type sOnline struct{}
@@ -107,15 +112,6 @@ func saveOnlineSessionWithStore(
 		}
 	}
 	return store.SetEX(ctx, key, data, ttl)
-}
-
-// RemoveSession 递增数据库权威会话版本，并尽力清理 Redis 在线会话缓存。
-func (s *sOnline) RemoveSession(ctx context.Context, tenantId string, userId int64) error {
-	if err := advanceAdminSessionVersion(ctx, tenantId, userId); err != nil {
-		return err
-	}
-	CleanupAdminSessionCache(ctx, tenantId, userId)
-	return nil
 }
 
 // LogoutSession 仅允许仍匹配 Redis 标记和数据库权威版本的当前会话递增账号会话版本。
@@ -313,17 +309,83 @@ func (s *sOnline) List(ctx context.Context) (*model.OnlineListOutput, error) {
 		}
 	}
 
-	if items == nil {
-		items = []model.OnlineItem{}
+	items, err := visibleOnlineItems(ctx, tenantId, items)
+	if err != nil {
+		return nil, err
 	}
-
 	return &model.OnlineListOutput{Items: items, Total: len(items)}, nil
 }
 
-// Kick 踢出在线用户
+// visibleOnlineItems 只保留操作人数据范围内账号的会话，用户名、姓名按用户字段权限返回。
+func visibleOnlineItems(ctx context.Context, tenantId string, items []model.OnlineItem) ([]model.OnlineItem, error) {
+	policy, err := Role().CurrentFieldPolicy(ctx)
+	if err != nil {
+		return nil, err
+	}
+	userIds := make([]int64, 0, len(items))
+	for _, item := range items {
+		userIds = append(userIds, item.UserId)
+	}
+	userIds = batchids.UniqueInt64s(userIds)
+	visible := userIds
+	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		scope, err := Role().CurrentDataScopeTx(ctx, tx)
+		if err != nil || scope.Scope == DataScopeAll || len(userIds) == 0 {
+			return err
+		}
+		query := dao.AdminUser.Ctx(ctx).TX(tx).As("u").Where("u.tenant_id", tenantId).WhereIn("u.id", userIds).Fields("u.id")
+		values, err := ApplyDataScopeModelCondition(query, DataScopeColumns{Alias: "u", UserIdColumn: "id", DeptIdColumn: "dept_id"}, scope).Array()
+		visible = gconv.Int64s(values)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return filterOnlineItems(items, visible, policy.Visible("system:user.username"), policy.Visible("system:user.realName")), nil
+}
+
+func filterOnlineItems(items []model.OnlineItem, visibleUserIds []int64, showUsername, showRealName bool) []model.OnlineItem {
+	result := make([]model.OnlineItem, 0, len(items))
+	for _, item := range items {
+		if !containsInt64(visibleUserIds, item.UserId) {
+			continue
+		}
+		if !showUsername {
+			item.Username = ""
+		}
+		if !showRealName {
+			item.RealName = ""
+		}
+		result = append(result, item)
+	}
+	return result
+}
+
+// Kick 踢出在线用户；与锁定账号一样检查账号存在、数据范围和内置管理员保护。
 func (s *sOnline) Kick(ctx context.Context, userId int64) error {
-	tenantId := bizctx.TenantID(ctx)
-	return s.RemoveSession(ctx, tenantId, userId)
+	requestContext := bizctx.Current(ctx)
+	tenantId := requestContext.TenantID
+	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := ensureUserExistsTx(ctx, tx, tenantId, userId); err != nil {
+			return err
+		}
+		if err := checkUserDataScopeAccessTx(ctx, tx, userId); err != nil {
+			return err
+		}
+		superRoleId, err := platformSuperAdminRoleIdTx(ctx, tx, tenantId, false)
+		if err != nil {
+			return err
+		}
+		if _, err = ensureAccountManageableTx(ctx, tx, tenantId, requestContext.UserID, superRoleId, userId); err != nil {
+			return err
+		}
+		return BumpAdminSessionVersionTx(ctx, tx, tenantId, userId)
+	})
+	if err != nil {
+		return err
+	}
+	CleanupAdminSessionCache(ctx, tenantId, userId)
+	return nil
 }
 
 // OnlineCount 获取当前租户在线用户数

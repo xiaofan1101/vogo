@@ -15,6 +15,7 @@ import (
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/util/gmode"
 	"github.com/lib/pq"
 
 	"vogo/internal/bizctx"
@@ -72,21 +73,49 @@ func normalizePage(page, pageSize int) (int, int) {
 	return page, pageSize
 }
 
+// repositoryDefaultAESKey 是仓库配置文件里的开发密钥，生产环境必须覆盖。
+const repositoryDefaultAESKey = "12345678901234567890123456789012"
+
 func configCenterEncryptionKey(ctx context.Context) ([]byte, error) {
-	key := strings.TrimSpace(g.Cfg().MustGet(ctx, "configCenter.configAesKey", "").String())
+	return configCenterKeyForMode(gmode.Mode(), g.Cfg().MustGet(ctx, "configCenter.configAesKey", "").String())
+}
+
+func configCenterKeyForMode(mode, key string) ([]byte, error) {
+	key = strings.TrimSpace(key)
 	switch len(key) {
 	case 16, 24, 32:
-		return []byte(key), nil
 	default:
 		return nil, configCenterError("配置中心 AES Key 必须配置为 16、24 或 32 字节")
 	}
+	if mode == gmode.PRODUCT && key == repositoryDefaultAESKey {
+		return nil, configCenterError("生产环境必须替换仓库默认的配置中心 AES Key")
+	}
+	return []byte(key), nil
 }
 
-func encryptConfigCenterValue(ctx context.Context, plain string) (string, error) {
+// configCenterValueAAD 把密文绑定到租户和配置键：复制到其他租户或其他配置键的密文无法解密。
+// 同步、回滚等在同一租户内按相同配置键复制密文的流程不受影响。
+func configCenterValueAAD(tenantID, itemKey string) []byte {
+	return []byte("vogo:config-center:item:v1\x00" + tenantID + "\x00" + itemKey)
+}
+
+func encryptConfigCenterValue(ctx context.Context, tenantID, itemKey, plain string) (string, error) {
 	key, err := configCenterEncryptionKey(ctx)
 	if err != nil {
 		return "", err
 	}
+	return sealConfigCenterValue(key, tenantID, itemKey, plain)
+}
+
+func decryptConfigCenterValue(ctx context.Context, tenantID, itemKey, encrypted string) (string, error) {
+	key, err := configCenterEncryptionKey(ctx)
+	if err != nil {
+		return "", err
+	}
+	return openConfigCenterValue(key, tenantID, itemKey, encrypted)
+}
+
+func sealConfigCenterValue(key []byte, tenantID, itemKey, plain string) (string, error) {
 	block, err := aes.NewCipher(key)
 	if err != nil {
 		return "", err
@@ -99,18 +128,14 @@ func encryptConfigCenterValue(ctx context.Context, plain string) (string, error)
 	if _, err = io.ReadFull(rand.Reader, nonce); err != nil {
 		return "", err
 	}
-	sealed := aead.Seal(nil, nonce, []byte(plain), nil)
+	sealed := aead.Seal(nil, nonce, []byte(plain), configCenterValueAAD(tenantID, itemKey))
 	payload := append(nonce, sealed...)
 	return encryptedValuePrefix + base64.RawStdEncoding.EncodeToString(payload), nil
 }
 
-func decryptConfigCenterValue(ctx context.Context, encrypted string) (string, error) {
+func openConfigCenterValue(key []byte, tenantID, itemKey, encrypted string) (string, error) {
 	if !strings.HasPrefix(encrypted, encryptedValuePrefix) {
 		return "", configCenterError("密文配置格式无效")
-	}
-	key, err := configCenterEncryptionKey(ctx)
-	if err != nil {
-		return "", err
 	}
 	payload, err := base64.RawStdEncoding.DecodeString(strings.TrimPrefix(encrypted, encryptedValuePrefix))
 	if err != nil {
@@ -127,7 +152,7 @@ func decryptConfigCenterValue(ctx context.Context, encrypted string) (string, er
 	if len(payload) <= aead.NonceSize() {
 		return "", configCenterError("密文配置格式无效")
 	}
-	plain, err := aead.Open(nil, payload[:aead.NonceSize()], payload[aead.NonceSize():], nil)
+	plain, err := aead.Open(nil, payload[:aead.NonceSize()], payload[aead.NonceSize():], configCenterValueAAD(tenantID, itemKey))
 	if err != nil {
 		return "", fmt.Errorf("解密配置值失败: %w", err)
 	}

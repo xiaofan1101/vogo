@@ -157,12 +157,6 @@ func validateAdminCSVExportActorState(actorId, currentVersion, expectedVersion i
 	return nil
 }
 
-func advanceAdminSessionVersion(ctx context.Context, tenantId string, userId int64) error {
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		return BumpAdminSessionVersionTx(ctx, tx, tenantId, userId)
-	})
-}
-
 func advanceAdminSessionVersionIfCurrent(ctx context.Context, tenantId string, userId, expectedVersion int64) (bool, error) {
 	var advanced bool
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {

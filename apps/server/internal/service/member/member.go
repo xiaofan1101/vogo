@@ -20,7 +20,6 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/lib/pq"
-	"golang.org/x/crypto/bcrypt"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
@@ -30,6 +29,7 @@ import (
 	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/security/passwordcheck"
 	"vogo/internal/security/safelog"
 	"vogo/internal/service/audituser"
 	membersessions "vogo/internal/service/member/sessioncache"
@@ -1200,12 +1200,25 @@ func (s *sMember) PortalRegister(ctx context.Context, input *model.MemberPortalR
 	})
 }
 
+// 会员门户密码登录限流：同一 IP 每分钟、同一账号每 5 分钟允许的尝试次数。
+const (
+	portalLoginIPLimit      = 60
+	portalLoginAccountLimit = 10
+)
+
 func (s *sMember) PortalLogin(ctx context.Context, input *model.MemberPortalLoginInput) (res *model.MemberPortalLoginOutput, err error) {
 	site, err := tenantruntime.Service().PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
 	if err != nil {
 		return nil, err
 	}
 	username := normalizeMemberIdentity(input.Username)
+	// 限流在查库和写登录日志之前：被拒绝的尝试不再消耗数据库和 bcrypt。
+	if err = memberAuthRate(ctx, site.TenantId, "password-ip", bizctx.ClientIP(ctx), portalLoginIPLimit, 60); err != nil {
+		return nil, err
+	}
+	if err = memberAuthRate(ctx, site.TenantId, "password-account", username, portalLoginAccountLimit, 300); err != nil {
+		return nil, err
+	}
 	var member struct {
 		Id                int64  `json:"id"`
 		UserId            string `json:"user_id"`
@@ -1231,7 +1244,9 @@ func (s *sMember) PortalLogin(ctx context.Context, input *model.MemberPortalLogi
 			Scan(&member); err != nil && !dbmodel.IsNoRows(err) {
 			return err
 		}
-		if member.Id == 0 || !member.LocalLoginEnabled || bcrypt.CompareHashAndPassword([]byte(member.Password), []byte(input.Password)) != nil {
+		// 账号不存在时 Password 为空，Matches 仍执行一次 bcrypt，避免响应时间暴露账号是否存在。
+		matched := passwordcheck.Matches(member.Password, input.Password)
+		if member.Id == 0 || !member.LocalLoginEnabled || !matched {
 			return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "账号或密码错误")
 		}
 		if member.Status != consts.StatusEnabled {

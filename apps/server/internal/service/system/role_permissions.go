@@ -211,8 +211,15 @@ func rolePermissionCatalogTx(ctx context.Context, tx gdb.TX, tenantID string) (*
 		Fields("id,pid,title,name,path,auth_code,type,status,sort").Order("sort,id").Limit(10000).Scan(&rows); err != nil {
 		return nil, err
 	}
+	owned, unrestricted, err := actorGrantableMenusTx(ctx, tx, tenantID)
+	if err != nil {
+		return nil, err
+	}
 	for _, row := range rows {
 		allowed, reason := true, ""
+		if !unrestricted && !owned[row.Id] {
+			allowed, reason = false, "notOwned"
+		}
 		if tenantID != consts.DefaultTenantId && IsProtectedPlatformMenuRow(row.AuthCode, row.Path) {
 			allowed, reason = false, "platformOnly"
 		}

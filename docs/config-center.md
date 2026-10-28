@@ -114,6 +114,6 @@ GET /api/v1/notifications/v2?appId={appId}&cluster={cluster}&dataCenter={dataCen
 
 ## 部署配置
 
-生产部署前必须通过安全配置注入 `configCenter.configAesKey`，长度为 16、24 或 32 字节，并保证所有实例使用同一密钥。`configCenter.longPollTimeoutSeconds` 默认 30 秒，服务端限制在 1 到 60 秒。
+生产部署前必须通过安全配置注入 `configCenter.configAesKey`，长度为 16、24 或 32 字节，并保证所有实例使用同一密钥；生产模式下使用仓库默认密钥会直接报错。敏感配置的密文绑定租户和配置键，复制到其他租户或其他配置键后无法解密，保留原密文时不能修改配置键。`configCenter.longPollTimeoutSeconds` 默认 30 秒，服务端限制在 1 到 60 秒。
 
 接入令牌只在创建成功后展示一次；关闭弹窗后不能找回，只能删除并重新创建。

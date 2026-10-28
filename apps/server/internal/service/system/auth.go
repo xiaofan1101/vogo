@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -19,6 +20,7 @@ import (
 	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/security/passwordcheck"
 	"vogo/internal/security/safelog"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/tenancy"
@@ -52,6 +54,13 @@ func accountSessionUnavailableError(status string) error {
 // Login 用户登录
 func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.LoginOutput, err error) {
 	tenantId := bizctx.NormalizeTenantID(in.TenantID)
+	// 限流在查库和写登录日志之前：被拒绝的尝试不再消耗数据库和 bcrypt。
+	if in.ExternalIdentityID == 0 {
+		if err := loginRate(ctx, tenantId, "local", strings.ToLower(strings.TrimSpace(in.Username)), localLoginIPLimit, localLoginAccountLimit); err != nil {
+			g.Log().Warningf(ctx, "后台本地登录被限流 tenant=%s ip=%s", tenantId, bizctx.ClientIP(ctx))
+			return nil, err
+		}
+	}
 	loginAuditRecorded := false
 	defer func() {
 		if loginAuditRecorded {
@@ -97,6 +106,9 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 			return err
 		}
 		if user.Id == 0 {
+			if in.ExternalIdentityID == 0 {
+				passwordcheck.Matches("", in.Password)
+			}
 			return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "用户名或密码错误")
 		}
 
@@ -120,7 +132,7 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 			if !user.LocalLoginEnabled || user.IdentitySourceId != 0 {
 				return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "请使用账号所属的企业身份源登录")
 			}
-			if err = bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(in.Password)); err != nil {
+			if !passwordcheck.Matches(user.Password, in.Password) {
 				passwordFailed = true
 				return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "用户名或密码错误")
 			}

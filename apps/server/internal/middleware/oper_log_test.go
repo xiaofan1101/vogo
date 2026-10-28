@@ -231,3 +231,19 @@ func TestSanitizeOperationBodyRedactsAlertReceivers(t *testing.T) {
 		}
 	}
 }
+
+// 签名访问链接在有效期内可以免登录下载文件，操作日志不能保存；普通链接照常记录。
+func TestOperationLogRedactsSignedURLs(t *testing.T) {
+	body := `{"data":{"url":"/api/v1/attachment/download?token=abc.def","expiresAt":1,` +
+		`"presigned":"https://bucket.s3.amazonaws.com/a.pdf?X-Amz-Credential=AK&X-Amz-Signature=deadbeef",` +
+		`"plain":"https://example.com/docs?page=2"}}`
+
+	got := sanitizeOperationBody("/admin/attachment/sign-url", body)
+
+	if strings.Contains(got, "abc.def") || strings.Contains(got, "deadbeef") {
+		t.Fatalf("signed URLs must be redacted: %s", got)
+	}
+	if !strings.Contains(got, "page=2") || !strings.Contains(got, `"expiresAt":1`) {
+		t.Fatalf("ordinary values must be kept: %s", got)
+	}
+}

@@ -66,24 +66,26 @@ func (c *cAuth) RefreshToken(ctx context.Context, req *v1.RefreshTokenReq) (res 
 
 // Logout 退出登录
 func (c *cAuth) Logout(ctx context.Context, req *v1.LogoutReq) (res *v1.LogoutRes, err error) {
-	r := ghttp.RequestFromCtx(ctx)
-	refreshToken := r.Cookie.Get(refreshTokenCookieName).String()
-
-	// 登出接口是幂等的：优先使用 AccessToken，无可用 AccessToken 时使用 HttpOnly 刷新 Cookie 定位会话。
-	if identity, ok := logoutSessionIdentity(ctx, r.GetHeader("Authorization"), refreshToken); ok {
-		if removeErr := systemservice.Online().LogoutSession(
-			ctx,
-			identity.TenantID,
-			identity.UserID,
-			identity.SessionID,
-			identity.SessionVersion,
-		); removeErr != nil {
-			return nil, removeErr
-		}
+	if err = logout(ctx, ghttp.RequestFromCtx(ctx), systemservice.Online().LogoutSession); err != nil {
+		return nil, err
 	}
+	return &v1.LogoutRes{}, nil
+}
+
+type logoutSessionRevoker func(ctx context.Context, tenantId string, userId int64, sessionId string, sessionVersion int64) error
+
+func logout(ctx context.Context, r *ghttp.Request, revoke logoutSessionRevoker) error {
+	refreshToken := r.Cookie.Get(refreshTokenCookieName).String()
+	// 撤销失败时前端照样清掉本机登录，留着刷新 Cookie 只会让这台电脑上的人还能刷新出新的访问令牌，
+	// 所以先让浏览器删掉它；错误响应同样会带上这个 Cookie。撤销失败仍返回错误，不假装成功。
 	r.Cookie.SetHttpCookie(newRefreshTokenCookie("", -1))
 
-	return &v1.LogoutRes{}, nil
+	// 登出接口是幂等的：优先使用 AccessToken，无可用 AccessToken 时使用 HttpOnly 刷新 Cookie 定位会话。
+	identity, ok := logoutSessionIdentity(ctx, r.GetHeader("Authorization"), refreshToken)
+	if !ok {
+		return nil
+	}
+	return revoke(ctx, identity.TenantID, identity.UserID, identity.SessionID, identity.SessionVersion)
 }
 
 func logoutSessionIdentity(ctx context.Context, authHeader, refreshToken string) (identity logoutSessionClaims, ok bool) {

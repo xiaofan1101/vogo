@@ -105,6 +105,14 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 		if err != nil && !dbmodel.IsNoRows(err) {
 			return err
 		}
+		// 不存在的账号同样检查，失败过多的提示不能用来判断账号是否存在。
+		failureLocked, err := loginFailureLockedTx(ctx, tx, tenantId, in.Username, bizctx.ClientIP(ctx), user.LockedUntil)
+		if err != nil {
+			return err
+		}
+		if failureLocked {
+			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "登录失败次数过多，请稍后再试")
+		}
 		if user.Id == 0 {
 			if in.ExternalIdentityID == 0 {
 				passwordcheck.Matches("", in.Password)
@@ -117,7 +125,7 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 			return accountLoginUnavailableError(accountStatus)
 		}
 		if adminUserLockedAt(time.Now(), user.LockedUntil) {
-			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "登录失败次数过多，账号已临时锁定")
+			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "账号已被锁定，请联系管理员")
 		}
 
 		if in.ExternalIdentityID > 0 {
@@ -190,8 +198,9 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 		return nil
 	})
 	if passwordFailed {
-		if recordErr := s.recordFailedLoginAndLock(ctx, tenantId, user.Username, user.Id); recordErr != nil {
-			return nil, gerror.Wrap(recordErr, "记录登录失败锁定失败")
+		// 失败记录是登录失败锁定的计数依据，写入失败时不能当作普通的密码错误返回。
+		if recordErr := LoginLog().Record(ctx, tenantId, in.Username, false, "用户名或密码错误"); recordErr != nil {
+			return nil, gerror.Wrap(recordErr, "记录登录失败失败")
 		}
 		loginAuditRecorded = true
 	}
@@ -222,15 +231,6 @@ func adminLoginAuditMessage(err error) string {
 		}
 	}
 	return "登录失败"
-}
-
-func (s *sAuth) recordFailedLoginAndLock(ctx context.Context, tenantId, username string, userId int64) error {
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		if err := LoginLog().recordTx(ctx, tx, tenantId, username, false, "用户名或密码错误"); err != nil {
-			return err
-		}
-		return s.recordFailureLockTx(ctx, tx, tenantId, username, userId)
-	})
 }
 
 // RefreshToken 刷新 Token

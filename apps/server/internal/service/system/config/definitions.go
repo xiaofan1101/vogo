@@ -68,8 +68,8 @@ var definitions = []Definition{
 	{Key: "auth.singleSessionOnly", Group: "auth", Name: "单账号仅保留一个会话", Remark: "启用后同一账号新登录会挤下旧会话", Kind: KindBool, Default: "false", Inherit: true},
 	{Key: "auth.rememberAccountEnabled", Group: "auth", Name: "允许记住账号", Remark: "后台登录页是否允许记住账号，永不保存密码", Kind: KindBool, Default: "true", Inherit: true},
 
-	{Key: "security.login.maxFailedAttempts", Group: "security", Name: "登录失败锁定次数", Remark: "同一账号连续失败达到该次数后进入锁定流程，0 表示不锁定", Kind: KindNumber, Default: "5", Min: 0, Max: 100, Inherit: true},
-	{Key: "security.login.lockMinutes", Group: "security", Name: "账号锁定分钟数", Remark: "登录失败触发锁定后的默认锁定时间", Kind: KindNumber, Default: "30", Min: 1, Max: 1440, Inherit: true},
+	{Key: "security.login.maxFailedAttempts", Group: "security", Name: "登录失败锁定次数", Remark: "同一 IP 对同一账号在锁定时长内失败达到该次数后，暂停该 IP 登录该账号，0 表示不锁定", Kind: KindNumber, Default: "5", Min: 0, Max: 100, Inherit: true},
+	{Key: "security.login.lockMinutes", Group: "security", Name: "登录失败锁定分钟数", Remark: "统计登录失败次数的时间范围，也是暂停登录的时长", Kind: KindNumber, Default: "30", Min: 1, Max: 1440, Inherit: true},
 	{Key: "security.password.forceChangeOnReset", Group: "security", Name: "重置后强制改密", Remark: "管理员重置密码后要求用户首次登录修改密码", Kind: KindBool, Default: "true", Inherit: true},
 	{Key: "security.password.minLength", Group: "security", Name: "密码最小长度", Remark: "后台用户和会员密码最少字符数，最低为8", Kind: KindNumber, Default: "10", Min: 8, Max: 64, Inherit: true},
 	{Key: "security.password.requireUppercase", Group: "security", Name: "密码包含大写字母", Remark: "密码必须包含至少一个大写字母", Kind: KindBool, Default: "true", Inherit: true},

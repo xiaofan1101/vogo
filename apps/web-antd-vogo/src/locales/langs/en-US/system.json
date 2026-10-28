@@ -315,7 +315,7 @@
     "storageUsed": "Storage used",
     "account": "Account",
     "accountLock": "Account lock",
-    "accountLockDurationInMinutes": "Account lock duration in minutes",
+    "accountLockDurationInMinutes": "Failed login lock duration in minutes",
     "accountLocked": "Account locked",
     "accountUnlocked": "Account unlocked",
     "accountValidity": "Account validity",

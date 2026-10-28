@@ -1412,7 +1412,7 @@ func (s *sUser) Lock(ctx context.Context, id int64, lockedUntil *gtime.Time) err
 	return nil
 }
 
-// Unlock 解除用户的手动或登录失败临时锁定。
+// Unlock 解除管理员手动锁定；解锁前各 IP 的登录失败不再计入。
 func (s *sUser) Unlock(ctx context.Context, id int64) error {
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID

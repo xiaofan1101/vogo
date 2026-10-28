@@ -315,7 +315,7 @@
     "storageUsed": "占用空间",
     "account": "账号",
     "accountLock": "账号锁定",
-    "accountLockDurationInMinutes": "账号锁定分钟数",
+    "accountLockDurationInMinutes": "登录失败锁定分钟数",
     "accountLocked": "账号已锁定",
     "accountUnlocked": "账号锁定已解除",
     "accountValidity": "账号有效期",

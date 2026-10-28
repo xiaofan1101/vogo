@@ -10,6 +10,7 @@ import { z } from 'zod';
 
 import { setupVbenForm } from '../src/config';
 import { useVbenForm } from '../src/use-vben-form';
+import { settleValidation } from './settle-validation';
 
 const wrappers: VueWrapper[] = [];
 
@@ -154,7 +155,7 @@ describe('useVbenForm integration', () => {
     const initialValidationCount = validateValue.mock.calls.length;
 
     await wrapper.get('input').setValue('');
-    await flushPromises();
+    await settleValidation();
 
     expect(await formApi.getValues()).toEqual({ name: '' });
     expect(validateValue).toHaveBeenCalledTimes(initialValidationCount + 1);
@@ -442,7 +443,7 @@ describe('useVbenForm integration', () => {
 
     await inputs[0]?.setValue('Ada');
     await formApi.setFieldValue('alias', 'Countess', true);
-    await flushPromises();
+    await settleValidation();
     expect(wrapper.text()).not.toContain('Name is required');
 
     expect(await formApi.validateField('name')).toEqual({

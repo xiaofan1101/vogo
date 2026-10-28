@@ -9,6 +9,9 @@ import DictData from '../system/dict/data.vue';
 const api = vi.hoisted(() => ({ edit: vi.fn(), list: vi.fn() }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
+vi.mock('#/composables/use-field-access', () => ({
+  useFieldAccess: () => ({ canEdit: () => true, canView: () => true, mode: () => 'editable' }),
+}));
 vi.mock('#/api/system/dict-data', () => ({
   deleteDictDataApi: vi.fn(),
   editDictDataApi: api.edit,

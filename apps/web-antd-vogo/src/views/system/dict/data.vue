@@ -14,6 +14,7 @@ import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { dictLabel, invalidateDictOptions } from '#/composables/use-dict-options';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -29,9 +30,12 @@ import DictDataEdit from './data-edit.vue';
 import { dictItemActions, type DictItemListFlags } from './dict-permissions';
 
 defineOptions({ name: 'DictData' });
+
 const props = defineProps<{
   dictType: string;
 }>();
+// 抽屉里的字典项按字典项资源判断字段权限，不能沿用外层字典页的资源。
+useFieldAccess('system:dict-data');
 const extraFilters = reactive<ListFilterValues>({});
 const completeFilterFields = computed(() =>
   completeListFilterFields('dictData', extraFilterFields.value),

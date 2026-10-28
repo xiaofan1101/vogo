@@ -137,7 +137,7 @@ func TestExpiredExportCleanupKeepsAttachmentReferenceUntilStorageDeleteIsQueued(
 	if err != nil {
 		t.Fatal(err)
 	}
-	body := sourcecheck.MethodBody(t, string(source), "cleanupExpiredForTenant")
+	body := sourcecheck.FunctionBody(t, string(source), "clearExpiredExportArtifact")
 	deleteIndex := strings.Index(body, "DeleteGeneratedForTenant")
 	clearIndex := strings.Index(body, "ClearExpiredExportAttachmentTx")
 	if deleteIndex < 0 || clearIndex < 0 || deleteIndex >= clearIndex {

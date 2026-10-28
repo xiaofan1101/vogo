@@ -38,11 +38,14 @@ func (s *sAttachment) Rename(ctx context.Context, id int64, name string) error {
 		if err := s.authorizeAttachmentTx(ctx, tx, tenantId, id); err != nil {
 			return err
 		}
-		ext, err := dao.SysAttachment.Ctx(ctx).TX(tx).Where(do.SysAttachment{TenantId: tenantId, Id: id}).Fields("ext").LockUpdate().Value()
+		current, err := dao.SysAttachment.Ctx(ctx).TX(tx).Where(do.SysAttachment{TenantId: tenantId, Id: id}).Fields("ext").LockUpdate().One()
 		if err != nil {
 			return err
 		}
-		if !strings.EqualFold(strings.TrimPrefix(filepath.Ext(name), "."), strings.TrimPrefix(ext.String(), ".")) {
+		if current.IsEmpty() {
+			return inputerror.Invalid("文件不存在或已删除")
+		}
+		if !strings.EqualFold(strings.TrimPrefix(filepath.Ext(name), "."), strings.TrimPrefix(current["ext"].String(), ".")) {
 			return inputerror.Invalid("文件后缀不能修改")
 		}
 		_, err = dao.SysAttachment.Ctx(ctx).TX(tx).Where(do.SysAttachment{TenantId: tenantId, Id: id}).

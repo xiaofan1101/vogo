@@ -105,7 +105,10 @@ const columns = computed(() => [
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 140 },
 ]);
 
+// 快速切换任务时，较早的请求可能后返回；只采用最后一次请求的结果。
+let loadSequence = 0;
 async function loadData() {
+  const current = ++loadSequence;
   loading.value = true;
   try {
     const data = await getCronLogApi({
@@ -116,11 +119,12 @@ async function loadData() {
       taskId: props.task?.id,
       taskName: props.task ? undefined : searchForm.taskName.trim() || undefined,
     });
+    if (current !== loadSequence) return;
     dataSource.value = data.items;
     pagination.total = data.total;
     clearBatchSelection();
   } finally {
-    loading.value = false;
+    if (current === loadSequence) loading.value = false;
   }
 }
 

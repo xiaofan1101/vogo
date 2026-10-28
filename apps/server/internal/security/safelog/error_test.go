@@ -55,3 +55,14 @@ func TestDiagnosticErrorHandlesNil(t *testing.T) {
 		t.Fatalf("nil diagnostic error = %q, want empty", got)
 	}
 }
+
+// 读取对象失败时的错误会带上预签名地址，其中 STS 临时凭证的令牌也不能进日志。
+func TestDiagnosticErrorRedactsPresignedURLSessionTokens(t *testing.T) {
+	err := errors.New(`Get "https://bucket.s3.example.com/a.png?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Security-Token=FQoGZXIvYXdzEJr-session&X-Amz-Signature=abc123": dial tcp: timeout`)
+	detail := DiagnosticError(err)
+	for _, secret := range []string{"FQoGZXIvYXdzEJr-session", "abc123"} {
+		if strings.Contains(detail, secret) {
+			t.Fatalf("presigned URL secrets must be redacted, got %s", detail)
+		}
+	}
+}

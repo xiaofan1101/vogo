@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -33,6 +34,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/inputerror"
 	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -632,10 +634,7 @@ func (s *sAttachment) storeAttachmentSource(ctx context.Context, source attachme
 	}
 
 	err = withAttachmentTenantTransaction(ctx, tenantId, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
-		if err := EnsureAttachmentQuotaAvailableTx(ctx, tx, tenantId, object.Size); err != nil {
-			return err
-		}
-		if _, insertErr := dao.SysAttachment.Ctx(ctx).TX(tx).Data(do.SysAttachment{
+		return finalizeAttachmentUploadTx(ctx, tx, tenantId, queueId, storage, do.SysAttachment{
 			Id:        id,
 			TenantId:  tenantId,
 			Name:      object.Name,
@@ -648,21 +647,14 @@ func (s *sAttachment) storeAttachmentSource(ctx context.Context, source attachme
 			CreatedBy: userId,
 
 			StorageConfigId: storage.Id,
-		}).Insert(); insertErr != nil {
-			return insertErr
-		}
-		if err := markStorageConfigInUseTx(ctx, tx, storage); err != nil {
-			return err
-		}
-		_, updateErr := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).
-			Where(do.SysAttachmentDeleteQueue{Id: queueId, TenantId: tenantId, Status: attachmentQueueStatusProvisioning}).
-			Data(do.SysAttachmentDeleteQueue{Status: AttachmentQueueStatusDone, Error: "", ProcessedAt: gtime.Now()}).
-			Update()
-		return updateErr
+		}, object.Size)
 	})
 	if err != nil {
-		if markErr := markAttachmentCompensationPending(ctx, tenantId, queueId, err); markErr != nil {
-			g.Log().Warningf(ctx, "附件元数据写入失败后补偿队列激活失败 error=%s", safelog.DiagnosticError(markErr))
+		// 记录已被清理任务领走时对象由清理流程处理，不再重复申请补偿。
+		if !errors.Is(err, errAttachmentUploadReclaimed) {
+			if markErr := markAttachmentCompensationPending(ctx, tenantId, queueId, err); markErr != nil {
+				g.Log().Warningf(ctx, "附件元数据写入失败后补偿队列激活失败 error=%s", safelog.DiagnosticError(markErr))
+			}
 		}
 		return 0, err
 	}
@@ -670,6 +662,36 @@ func (s *sAttachment) storeAttachmentSource(ctx context.Context, source attachme
 		g.Log().Warningf(ctx, "生成存储配额通知失败 error=%s", safelog.DiagnosticError(err))
 	}
 	return id, nil
+}
+
+// errAttachmentUploadReclaimed 表示上传耗时过长，上传中的记录已被清理任务当作中断领走（对象可能已删除）。
+var errAttachmentUploadReclaimed = inputerror.Invalid("上传耗时过长已被中断，请重新上传")
+
+// finalizeAttachmentUploadTx 登记上传完成的附件，并把上传中的记录标为完成。先锁住并核对记录仍是上传中，
+// 已被清理任务领走时本次上传作废，不登记指向已删除对象的附件。
+func finalizeAttachmentUploadTx(ctx context.Context, tx gdb.TX, tenantId string, queueId int64, storage storageConfig, row do.SysAttachment, size int64) error {
+	status, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{Id: queueId, TenantId: tenantId}).
+		Fields("status").LockUpdate().Value()
+	if err != nil {
+		return err
+	}
+	if status.String() != attachmentQueueStatusProvisioning {
+		return errAttachmentUploadReclaimed
+	}
+	if err := EnsureAttachmentQuotaAvailableTx(ctx, tx, tenantId, size); err != nil {
+		return err
+	}
+	if _, err := dao.SysAttachment.Ctx(ctx).TX(tx).Data(row).Insert(); err != nil {
+		return err
+	}
+	if err := markStorageConfigInUseTx(ctx, tx, storage); err != nil {
+		return err
+	}
+	_, err = dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).
+		Where(do.SysAttachmentDeleteQueue{Id: queueId, TenantId: tenantId, Status: attachmentQueueStatusProvisioning}).
+		Data(do.SysAttachmentDeleteQueue{Status: AttachmentQueueStatusDone, Error: "", ProcessedAt: gtime.Now()}).
+		Update()
+	return err
 }
 
 func markAttachmentCompensationPending(ctx context.Context, tenantId string, queueId int64, cause error) error {

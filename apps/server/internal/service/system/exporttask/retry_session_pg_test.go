@@ -122,3 +122,35 @@ func TestOperationsRetentionCleansOldCronLogsPostgres(t *testing.T) {
 		}
 	}
 }
+
+// 某个过期导出文件清理失败时，跳过它继续处理其他文件、其他租户和后面的保留清理，最后汇总报错。
+func TestOneBrokenExportFileDoesNotStopRetentionCleanupPostgres(t *testing.T) {
+	tenant := pgtest.NewTenant(t)
+	ctx := context.Background()
+	attachment, task, cronLog := utility.GenID(), utility.GenID(), utility.GenID()
+	t.Cleanup(func() {
+		_, _ = g.DB().Exec(context.Background(), "DELETE FROM shared.sys_export_task WHERE id=$1", task)
+	})
+	statements := []struct {
+		sql  string
+		args []any
+	}{
+		{`INSERT INTO shared.sys_attachment (id,tenant_id,name,url,size,ext,mime_type,driver,path) VALUES($1,$2,'export.csv','',3,'csv','text/csv','local','/missing/export.csv')`, []any{attachment, tenant}},
+		{`INSERT INTO shared.sys_attachment_delete_queue (id,tenant_id,attachment_id,driver,path,url,status) VALUES($1,$2,$3,'local','/missing/export.csv','corrupt-locator','done')`, []any{utility.GenID(), tenant, attachment}},
+		{`INSERT INTO shared.sys_export_task (id,tenant_id,export_type,status,attachment_id,expires_at,created_by) VALUES($1,$2,'user','succeeded',$3,NOW()-INTERVAL '1 day',1)`, []any{task, tenant, attachment}},
+		{`INSERT INTO shared.sys_cron_log (id,tenant_id,task_name,invoke_target,status,task_id,definition_version,trigger_kind,request_id,created_at)
+			VALUES($1,$2,'保留回归','cleanExpiredLogs',1,1,1,'manual',$3,NOW()-INTERVAL '200 days')`, []any{cronLog, tenant, fmt.Sprintf("broken:%d", cronLog)}},
+	}
+	for _, statement := range statements {
+		if _, err := g.DB().Exec(ctx, statement.sql, statement.args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := CleanupOperationsRetentionCron(ctx); err == nil {
+		t.Fatal("the broken export file must still be reported")
+	}
+	count, err := g.DB().GetValue(ctx, "SELECT COUNT(*) FROM shared.sys_cron_log WHERE id=$1", cronLog)
+	if err != nil || count.Int() != 0 {
+		t.Fatalf("retention cleanup must still run after a broken export file, got %v %v", count, err)
+	}
+}

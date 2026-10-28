@@ -703,20 +703,21 @@ func exportLoginLogPage(ctx context.Context, envelope exportTaskEnvelope, _ int,
 	return output, err
 }
 
+// CleanupExpired 清理各租户过期的导出文件；某个文件或租户失败时跳过它继续处理其他的，最后汇总报错。
 func (s *sExportTask) CleanupExpired(ctx context.Context) error {
 	scopes, err := tenancy.Service().ListTenantScopes(ctx, false)
 	if err != nil {
 		return err
 	}
+	var errs []error
 	for _, scope := range scopes {
-		if err := s.cleanupExpiredForTenant(ctx, scope.Id); err != nil {
-			return err
-		}
+		errs = append(errs, s.cleanupExpiredForTenant(ctx, scope.Id))
 	}
-	return nil
+	return errors.Join(errs...)
 }
 
 func (s *sExportTask) cleanupExpiredForTenant(ctx context.Context, tenantID string) error {
+	var errs []error
 	for range systemservice.DatabaseMaintenanceMaxBatches {
 		var artifacts []systemservice.ExpiredExportTaskArtifact
 		if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
@@ -724,41 +725,45 @@ func (s *sExportTask) cleanupExpiredForTenant(ctx context.Context, tenantID stri
 			artifacts, err = systemservice.ClaimExpiredExportArtifactsTx(ctx, tx, tenantID, systemservice.DatabaseMaintenanceBatchSize)
 			return err
 		}); err != nil {
-			return err
+			return errors.Join(append(errs, err)...)
 		}
 		if len(artifacts) == 0 {
-			return nil
+			return errors.Join(errs...)
 		}
 		for _, artifact := range artifacts {
-			if artifact.AttachmentId > 0 {
-				if err := systemservice.Attachment().DeleteGeneratedForTenant(ctx, tenantID, []int64{artifact.AttachmentId}); err != nil {
-					return err
-				}
-			}
-			if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-				return systemservice.ClearExpiredExportAttachmentTx(ctx, tx, tenantID, artifact)
-			}); err != nil {
-				return err
+			if err := clearExpiredExportArtifact(ctx, tenantID, artifact); err != nil {
+				errs = append(errs, fmt.Errorf("清理租户 %s 的过期导出 %d 失败: %w", tenantID, artifact.Id, err))
 			}
 		}
 		if len(artifacts) < systemservice.DatabaseMaintenanceBatchSize {
-			return nil
+			return errors.Join(errs...)
 		}
 	}
-	return nil
+	return errors.Join(errs...)
+}
+
+func clearExpiredExportArtifact(ctx context.Context, tenantID string, artifact systemservice.ExpiredExportTaskArtifact) error {
+	if artifact.AttachmentId > 0 {
+		if err := systemservice.Attachment().DeleteGeneratedForTenant(ctx, tenantID, []int64{artifact.AttachmentId}); err != nil {
+			return err
+		}
+	}
+	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		return systemservice.ClearExpiredExportAttachmentTx(ctx, tx, tenantID, artifact)
+	})
 }
 
 func ProcessExportTasksCron(ctx context.Context) error {
 	return ExportTask().ProcessQueued(ctx)
 }
 
+// CleanupOperationsRetentionCron 先清理过期导出文件，再按保留天数清理各租户的运维数据。
+// 任一步骤或租户失败都不影响其余步骤和租户，最后汇总报错。
 func CleanupOperationsRetentionCron(ctx context.Context) error {
-	if err := ExportTask().CleanupExpired(ctx); err != nil {
-		return err
-	}
+	errs := []error{ExportTask().CleanupExpired(ctx)}
 	scopes, err := tenancy.Service().ListTenantScopes(ctx, false)
 	if err != nil {
-		return err
+		return errors.Join(append(errs, err)...)
 	}
 	for _, scope := range scopes {
 		if err := tenancy.Service().WithTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
@@ -804,7 +809,7 @@ func CleanupOperationsRetentionCron(ctx context.Context) error {
 			}
 			return systemservice.DeleteTenantRetentionBatchesTx(ctx, tx, "config_instance", "last_seen_at", scope.Id, instanceCutoff)
 		}); err != nil {
-			return err
+			errs = append(errs, fmt.Errorf("清理租户 %s 的运维数据失败: %w", scope.Id, err))
 		}
 	}
 	globalRetentionDays := systemconfig.Config().RuntimeIntForTenant(ctx, "default", "monitor.telemetryRetentionDays", 30)
@@ -820,10 +825,11 @@ func CleanupOperationsRetentionCron(ctx context.Context) error {
 		globalCutoff      = now.Add(-time.Duration(globalRetentionDays) * 24 * time.Hour)
 		packageSyncCutoff = now.Add(-time.Duration(packageSyncRetentionDays) * 24 * time.Hour)
 	)
-	return g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
+	errs = append(errs, g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
 		if err := systemservice.DeleteGlobalRetentionBatchesTx(ctx, tx, "monitor_host_sample", "sampled_at", globalCutoff); err != nil {
 			return err
 		}
 		return systemservice.DeleteGlobalRetentionBatchesTx(ctx, tx, "tenant_package_sync_record", "created_at", packageSyncCutoff)
-	})
+	}))
+	return errors.Join(errs...)
 }

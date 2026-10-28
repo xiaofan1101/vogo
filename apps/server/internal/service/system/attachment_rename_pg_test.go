@@ -188,3 +188,16 @@ func TestGeneratedFilesArePurgedNotLeftInTheRecycleBinPostgres(t *testing.T) {
 		return nil
 	})
 }
+
+// 重命名已删除或不存在的文件时提示文件不存在，不能假装成功。
+func TestRenamingAMissingFileIsReportedPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:attachment:rename"}); err != nil {
+			return err
+		}
+		if err := Attachment().Rename(ctx, utility.GenID(), "report"); err == nil || !strings.Contains(err.Error(), "不存在") {
+			return fmt.Errorf("renaming a missing file must be reported, got %v", err)
+		}
+		return nil
+	})
+}

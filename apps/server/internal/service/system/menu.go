@@ -349,10 +349,11 @@ func ensureMenuIdentityUniqueTx(ctx context.Context, tx gdb.TX, tenantId string,
 }
 
 // Edit 创建或更新菜单
-func (s *sMenu) Edit(ctx context.Context, req *model.MenuEditInput) error {
+func (s *sMenu) Edit(ctx context.Context, input *model.MenuEditInput) error {
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
+	req := normalizeMenuEditInput(input)
 
 	if err := validateMenuEditInput(req); err != nil {
 		return err
@@ -634,9 +635,13 @@ func (s *sMenu) GetAccessCodes(ctx context.Context, userId int64) ([]string, err
 	}
 	if hasPlatformSuperRoleCode(tenantId, roleCodes) {
 		codeVals, err := dao.AdminMenu.Ctx(ctx).
-			Fields("DISTINCT auth_code").
-			Where(do.AdminMenu{TenantId: tenantId, Type: 3, Status: 1}).
-			Where("auth_code <> ''").
+			As("m").
+			Fields("DISTINCT m.auth_code").
+			Where("m.tenant_id", tenantId).
+			Where("m.type", menuTypeButton).
+			Where("m.status", 1).
+			Where("m.auth_code <> ''").
+			Where(menuAncestorsEnabledCondition).
 			Array()
 		if err != nil {
 			return nil, err
@@ -658,6 +663,7 @@ func (s *sMenu) GetAccessCodes(ctx context.Context, userId int64) ([]string, err
 		Where("m.type", menuTypeButton).
 		Where("m.status", 1).
 		Where("m.auth_code <> ''").
+		Where(menuAncestorsEnabledCondition).
 		WhereIn("rm.role_id", roleIds).
 		Array()
 	if err != nil {
@@ -668,6 +674,24 @@ func (s *sMenu) GetAccessCodes(ctx context.Context, userId int64) ([]string, err
 		codes = append(codes, v.String())
 	}
 	return codes, nil
+}
+
+// menuAncestorsEnabledCondition 要求按钮的上级页面和目录都启用：停用页面后，下面按钮的接口权限一并失效。
+// tree_path 形如 0/200/206/，依次记录全部上级菜单。
+const menuAncestorsEnabledCondition = "NOT EXISTS (SELECT 1 FROM admin_menu ancestor WHERE ancestor.tenant_id = m.tenant_id " +
+	"AND ancestor.deleted_at IS NULL AND ancestor.status <> 1 AND ('/' || m.tree_path) LIKE '%/' || ancestor.id || '/%')"
+
+// normalizeMenuEditInput 去掉标识类字段两端的空格；路由名称、地址和权限标识带空格会对不上。
+func normalizeMenuEditInput(input *model.MenuEditInput) *model.MenuEditInput {
+	normalized := *input
+	normalized.Name = strings.TrimSpace(input.Name)
+	normalized.Title = strings.TrimSpace(input.Title)
+	normalized.Path = strings.TrimSpace(input.Path)
+	normalized.Component = strings.TrimSpace(input.Component)
+	normalized.Icon = strings.TrimSpace(input.Icon)
+	normalized.AuthCode = strings.TrimSpace(input.AuthCode)
+	normalized.Redirect = strings.TrimSpace(input.Redirect)
+	return &normalized
 }
 
 // HasAnyAccessCode 判断用户是否拥有任一权限码。
@@ -703,6 +727,7 @@ func (s *sMenu) HasAnyAccessCode(ctx context.Context, userId int64, requiredCode
 			Where("m.type", menuTypeButton).
 			Where("m.status", 1).
 			Where("m.auth_code <> ''").
+			Where(menuAncestorsEnabledCondition).
 			WhereIn("rm.role_id", roleIds).
 			Array()
 		if err != nil {

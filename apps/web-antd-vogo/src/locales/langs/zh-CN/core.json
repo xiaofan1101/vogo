@@ -4,7 +4,9 @@
     "accountPlaceholder": "请输入管理员账号",
     "defaultSystemName": "Vogo SaaS 平台",
     "password": "登录密码",
-    "passwordPlaceholder": "请输入登录密码"
+    "passwordPlaceholder": "请输入登录密码",
+    "logoutUnconfirmed": "已退出本机登录，但服务器没有确认注销",
+    "logoutUnconfirmedDesc": "这个会话在过期前可能仍然有效。如果在公共电脑上，请稍后重新登录并再次退出。"
   },
   "datePicker": {
     "startDateTime": "开始日期时间",

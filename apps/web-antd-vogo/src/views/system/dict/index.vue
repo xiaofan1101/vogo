@@ -53,11 +53,11 @@ const editOpen = ref(false);
 const editRecord = ref<DictTypeApi.Item | undefined>();
 const dataOpen = ref(false);
 const currentDictType = ref('');
-// 当前列表里继承的平台字典，新建同编码字典时提示将覆盖。
+// 当前列表里继承的平台字典，新建同编码字典时提示将覆盖；内置字典不能覆盖。
 const platformTypes = computed(() =>
   dataSource.value
     .filter((item) => item.inherited)
-    .map((item) => ({ name: item.name, type: item.type })),
+    .map((item) => ({ builtin: !!item.isBuiltin, name: item.name, type: item.type })),
 );
 const pagination = reactive({
   current: 1,

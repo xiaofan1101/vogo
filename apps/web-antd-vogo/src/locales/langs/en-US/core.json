@@ -4,7 +4,9 @@
     "accountPlaceholder": "Enter the administrator account",
     "defaultSystemName": "Vogo SaaS Platform",
     "password": "Password",
-    "passwordPlaceholder": "Enter your password"
+    "passwordPlaceholder": "Enter your password",
+    "logoutUnconfirmed": "Signed out on this device, but the server did not confirm the logout",
+    "logoutUnconfirmedDesc": "This session may stay valid until it expires. On a shared computer, sign in again later and sign out once more."
   },
   "datePicker": {
     "startDateTime": "Start date and time",

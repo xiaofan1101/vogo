@@ -326,7 +326,13 @@ onMounted(() => {
     <a-alert
       v-if="listFlags.inherited"
       class="mb-3"
-      :message="$t('system.texts.inheritedDictionaryReadonly')"
+      :message="
+        $t(
+          listFlags.builtin
+            ? 'system.texts.inheritedBuiltinDictionaryReadonly'
+            : 'system.texts.inheritedDictionaryReadonly',
+        )
+      "
       show-icon
       type="info"
     />

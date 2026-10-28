@@ -148,6 +148,9 @@ func editDictTypeTx(ctx context.Context, tx gdb.TX, req *model.DictTypeEditInput
 	if duplicate > 0 {
 		return inputerror.Invalid("字典类型编码已存在")
 	}
+	if err := ensureNotPlatformBuiltinDictTypeTx(ctx, tx, bizctx.TenantIDOrDefault(ctx), req.Type); err != nil {
+		return err
+	}
 	if req.Id > 0 {
 		row, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: bizctx.TenantIDOrDefault(ctx), Id: req.Id}).Fields("id,type,is_builtin").LockUpdate().One()
 		if err != nil {

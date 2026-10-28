@@ -13,7 +13,7 @@ import { DICT_TYPE_CODE_PATTERN } from './dict-type-code';
 defineOptions({ name: 'DictTypeEdit' });
 
 const props = defineProps<{
-  platformTypes?: { name: string; type: string }[];
+  platformTypes?: { builtin: boolean; name: string; type: string }[];
   record?: DictTypeApi.Item;
 }>();
 
@@ -21,7 +21,7 @@ const emit = defineEmits<{
   success: [];
 }>();
 const actions = computed(() => dictTypeActions(props.record ?? {}));
-// 新建与平台同编码的字典会覆盖平台字典，租户看到的选项改为自己的。
+// 新建与平台同编码的字典会覆盖平台字典，租户看到的选项改为自己的；内置字典的编码不能使用。
 const overriddenPlatform = computed(() =>
   props.record
     ? undefined
@@ -115,10 +115,15 @@ async function handleOk() {
           v-if="overriddenPlatform"
           class="mt-2"
           :message="
-            $t('system.texts.overridePlatformDictionary', { name: overriddenPlatform.name })
+            $t(
+              overriddenPlatform.builtin
+                ? 'system.texts.builtinPlatformDictionaryCode'
+                : 'system.texts.overridePlatformDictionary',
+              { name: overriddenPlatform.name },
+            )
           "
           show-icon
-          type="warning"
+          :type="overriddenPlatform.builtin ? 'error' : 'warning'"
         />
       </a-form-item>
       <a-form-item :label="$t('system.texts.sortOrder')" name="sort">

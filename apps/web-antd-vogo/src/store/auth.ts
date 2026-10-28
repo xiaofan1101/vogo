@@ -95,10 +95,22 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function logout(redirect: boolean = true) {
-    await logoutApi();
+    // 服务端没有确认注销时仍清掉本机登录，不把用户困在页面上、令牌留在浏览器里；
+    // 同时明确提示会话在过期前可能仍然有效，不隐藏注销失败。
+    const revoked = await logoutApi().then(
+      () => true,
+      () => false,
+    );
     resetAllStores();
     invalidateDictOptions();
     accessStore.setLoginExpired(false);
+    if (!revoked) {
+      notification.warning({
+        description: $t('core.login.logoutUnconfirmedDesc'),
+        duration: 0,
+        message: $t('core.login.logoutUnconfirmed'),
+      });
+    }
 
     // 回登录页带上当前路由地址
     await router.replace({

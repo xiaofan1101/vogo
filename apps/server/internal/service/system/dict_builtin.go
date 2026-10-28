@@ -43,6 +43,26 @@ func isBuiltinDictTypeTx(ctx context.Context, tx gdb.TX, tenant, dictType string
 	return value.Bool(), nil
 }
 
+// ensureNotPlatformBuiltinDictTypeTx 系统内置字典被页面按固定值使用，租户不能用同编码字典覆盖它，
+// 否则可以绕开内置字典的限制改值或停用。
+func ensureNotPlatformBuiltinDictTypeTx(ctx context.Context, tx gdb.TX, tenant, dictType string) error {
+	if tenant == consts.DefaultTenantId {
+		return nil
+	}
+	var builtin bool
+	if err := withPlatformDictScopeTx(ctx, tx, func(ctx context.Context, nested gdb.TX) error {
+		var err error
+		builtin, err = isBuiltinDictTypeTx(ctx, nested, consts.DefaultTenantId, dictType)
+		return err
+	}); err != nil {
+		return err
+	}
+	if builtin {
+		return inputerror.Invalid("该编码已被系统内置字典使用")
+	}
+	return nil
+}
+
 // ensureDictItemsNotBuiltinTx 内置字典的字典项被页面按固定值使用，不能删除或停用。
 func ensureDictItemsNotBuiltinTx(ctx context.Context, tx gdb.TX, tenant string, ids []int64) error {
 	count, err := dao.SysDictData.Ctx(ctx).TX(tx).As("d").

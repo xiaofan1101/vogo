@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
@@ -65,16 +64,10 @@ func TestBuiltinDictionariesKeepTheirValuesPostgres(t *testing.T) {
 	})
 }
 
-// 租户能在字典页看到继承的平台字典（只读）；建立同编码字典后改为显示自己的。
+// 租户能在字典页看到继承的平台字典（只读）；对平台普通字典建立同编码字典后改为显示自己的。
 func TestTenantSeesInheritedPlatformDictionariesPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
-	t.Cleanup(func() {
-		for _, table := range []string{"shared.sys_dict_data", "shared.sys_dict_type"} {
-			if _, err := g.DB().Exec(context.Background(), "DELETE FROM "+table+" WHERE tenant_id=$1", tenantID); err != nil {
-				t.Errorf("cleanup dictionaries: %v", err)
-			}
-		}
-	})
+	platformType := createPlatformDict(t, tenantID)
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
 
 	types, err := DictType().List(ctx, &model.DictTypeListInput{Page: 1, PageSize: 50})
@@ -85,7 +78,7 @@ func TestTenantSeesInheritedPlatformDictionariesPostgres(t *testing.T) {
 	for _, item := range types.Items {
 		inherited[item.Type] = item.Inherited
 	}
-	if !inherited["sys_user_gender"] || !inherited["sys_common_status"] || types.Total != len(types.Items) {
+	if !inherited["sys_user_gender"] || !inherited["sys_common_status"] || !inherited[platformType] || types.Total != len(types.Items) {
 		t.Fatalf("tenants must see the platform dictionaries they inherit, got %+v", types)
 	}
 	data, err := DictData().List(ctx, &model.DictDataListInput{Page: 1, PageSize: 50, DictType: "sys_common_status"})
@@ -96,13 +89,13 @@ func TestTenantSeesInheritedPlatformDictionariesPostgres(t *testing.T) {
 		t.Fatalf("items of an inherited dictionary come from the platform, got %+v", data)
 	}
 
-	if err := DictType().Edit(ctx, &model.DictTypeEditInput{Name: "性别", Type: "sys_user_gender", Status: 1}); err != nil {
+	if err := DictType().Edit(ctx, &model.DictTypeEditInput{Name: "等级", Type: platformType, Status: 1}); err != nil {
 		t.Fatal(err)
 	}
-	if types, err = DictType().List(ctx, &model.DictTypeListInput{Page: 1, PageSize: 50, Type: "sys_user_gender"}); err != nil {
+	if types, err = DictType().List(ctx, &model.DictTypeListInput{Page: 1, PageSize: 50, Type: platformType}); err != nil {
 		t.Fatal(err)
 	}
-	if len(types.Items) != 1 || types.Items[0].Inherited || types.Items[0].Name != "性别" {
+	if len(types.Items) != 1 || types.Items[0].Inherited || types.Items[0].Name != "等级" {
 		t.Fatalf("a tenant dictionary with the same code replaces the platform one, got %+v", types.Items)
 	}
 }

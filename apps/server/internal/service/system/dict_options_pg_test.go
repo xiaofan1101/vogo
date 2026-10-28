@@ -29,46 +29,60 @@ func dictOptionValues(options []model.DictOption) string {
 }
 
 // 租户继承平台字典，可以用同编码字典覆盖平台的普通字典，停用后既不下发也不回退到平台字典。
-// 系统内置字典被页面按固定值使用，租户不能新建、导入或改出同编码字典绕开内置限制。
+// sys_ 开头的编码只给平台用：租户照样继承这些字典，但不能新建、导入或改出这个前缀的编码。
 func TestDictOptionsInheritPlatformDictionariesPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
-	platformType := createPlatformDict(t, tenantID)
+	platformType := createPlatformDict(t, tenantID, "platform_dict")
+	reservedType := createPlatformDict(t, tenantID, "sys_platform_dict")
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
 
-	options, err := DictData().Options(ctx, []string{"sys_user_gender", platformType, "missing_type"})
+	options, err := DictData().Options(ctx, []string{"sys_user_gender", platformType, reservedType, "missing_type"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := dictOptionValues(options["sys_user_gender"]); got != "0,1,2" {
 		t.Fatalf("tenant must see the platform gender dictionary, got %q", got)
 	}
-	if got := dictOptionValues(options[platformType]); got != "1" {
-		t.Fatalf("tenant must see the platform dictionary, got %q", got)
+	for _, inherited := range []string{platformType, reservedType} {
+		if got := dictOptionValues(options[inherited]); got != "1" {
+			t.Fatalf("tenant must see the platform dictionary %s, got %q", inherited, got)
+		}
 	}
 	if missing, ok := options["missing_type"]; !ok || len(missing) != 0 {
 		t.Fatalf("an unknown dictionary must come back empty, got %#v", options)
 	}
 
-	// 内置字典的编码不能被租户占用：新建、导入、把自己的字典改成该编码都要拒绝。
-	if err := DictType().Edit(ctx, &model.DictTypeEditInput{Name: "性别", Type: "sys_user_gender", Status: 1}); err == nil {
-		t.Fatal("a tenant must not create a dictionary with a builtin platform code")
-	}
-	if _, err := DictType().Import(ctx, &model.DictTransfer{Dictionaries: []model.DictTransferType{{Name: "性别", Type: "sys_user_gender", Status: 1}}}); err == nil {
-		t.Fatal("a tenant must not import a dictionary with a builtin platform code")
-	}
+	// 租户不能占用 sys_ 前缀：内置字典、平台的普通 sys_ 字典和平台还没有的 sys_ 编码，
+	// 新建、导入、把自己的字典改成这种编码都要拒绝。
 	ownType := fmt.Sprintf("own_dict_%d", utility.GenID())
 	if err := DictType().Edit(ctx, &model.DictTypeEditInput{Name: "自有字典", Type: ownType, Status: 1}); err != nil {
 		t.Fatal(err)
 	}
 	ownId := dictTypeIdForTenant(t, ctx, tenantID, ownType)
-	if err := DictType().Edit(ctx, &model.DictTypeEditInput{Id: ownId, Name: "自有字典", Type: "sys_user_gender", Status: 1}); err == nil {
-		t.Fatal("a tenant must not rename its dictionary to a builtin platform code")
+	for _, reserved := range []string{"sys_user_gender", reservedType, fmt.Sprintf("sys_tenant_dict_%d", utility.GenID())} {
+		attempts := map[string]func() error{
+			"create": func() error {
+				return DictType().Edit(ctx, &model.DictTypeEditInput{Name: "平台编码", Type: reserved, Status: 1})
+			},
+			"import": func() error {
+				_, err := DictType().Import(ctx, &model.DictTransfer{Dictionaries: []model.DictTransferType{{Name: "平台编码", Type: reserved, Status: 1}}})
+				return err
+			},
+			"rename": func() error {
+				return DictType().Edit(ctx, &model.DictTypeEditInput{Id: ownId, Name: "自有字典", Type: reserved, Status: 1})
+			},
+		}
+		for name, attempt := range attempts {
+			if err := attempt(); err == nil || !strings.Contains(err.Error(), "sys_") {
+				t.Fatalf("a tenant must not %s a dictionary with the platform code %s, got %v", name, reserved, err)
+			}
+		}
 	}
-	if options, err = DictData().Options(ctx, []string{"sys_user_gender"}); err != nil {
+	if options, err = DictData().Options(ctx, []string{"sys_user_gender", reservedType}); err != nil {
 		t.Fatal(err)
 	}
-	if got := dictOptionValues(options["sys_user_gender"]); got != "0,1,2" {
-		t.Fatalf("the builtin gender dictionary must stay in effect, got %q", got)
+	if got := dictOptionValues(options["sys_user_gender"]) + "|" + dictOptionValues(options[reservedType]); got != "0,1,2|1" {
+		t.Fatalf("platform sys_ dictionaries must stay in effect, got %q", got)
 	}
 
 	// 租户建立同编码字典后覆盖平台的普通字典，缓存随之失效。
@@ -98,9 +112,9 @@ func TestDictOptionsInheritPlatformDictionariesPostgres(t *testing.T) {
 }
 
 // createPlatformDict 在平台租户建立一个普通字典（只有字典项 1），测试结束时连同该租户的字典一起清理。
-func createPlatformDict(t *testing.T, tenantID string) string {
+func createPlatformDict(t *testing.T, tenantID, codePrefix string) string {
 	t.Helper()
-	platformType := fmt.Sprintf("platform_dict_%d", utility.GenID())
+	platformType := fmt.Sprintf("%s_%d", codePrefix, utility.GenID())
 	t.Cleanup(func() {
 		for _, cleanup := range []struct{ table, column string }{{"shared.sys_dict_data", "dict_type"}, {"shared.sys_dict_type", "type"}} {
 			if _, err := g.DB().Exec(context.Background(), "DELETE FROM "+cleanup.table+" WHERE tenant_id=$1 OR (tenant_id=$2 AND "+cleanup.column+"=$3)", tenantID, consts.DefaultTenantId, platformType); err != nil {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
 
@@ -16,6 +17,9 @@ import (
 )
 
 var errPlatformDictReadDone = errors.New("rollback platform dictionary read scope")
+
+// platformDictTypePrefix 开头的字典编码只给平台用，租户不能新建，也就覆盖不了平台的这些字典。
+const platformDictTypePrefix = "sys_"
 
 // withPlatformDictScopeTx 在保存点里切到平台租户读取平台字典；回滚保存点即恢复调用方的租户上下文。
 func withPlatformDictScopeTx(ctx context.Context, tx gdb.TX, read func(context.Context, gdb.TX) error) error {
@@ -43,22 +47,11 @@ func isBuiltinDictTypeTx(ctx context.Context, tx gdb.TX, tenant, dictType string
 	return value.Bool(), nil
 }
 
-// ensureNotPlatformBuiltinDictTypeTx 系统内置字典被页面按固定值使用，租户不能用同编码字典覆盖它，
-// 否则可以绕开内置字典的限制改值或停用。
-func ensureNotPlatformBuiltinDictTypeTx(ctx context.Context, tx gdb.TX, tenant, dictType string) error {
-	if tenant == consts.DefaultTenantId {
-		return nil
-	}
-	var builtin bool
-	if err := withPlatformDictScopeTx(ctx, tx, func(ctx context.Context, nested gdb.TX) error {
-		var err error
-		builtin, err = isBuiltinDictTypeTx(ctx, nested, consts.DefaultTenantId, dictType)
-		return err
-	}); err != nil {
-		return err
-	}
-	if builtin {
-		return inputerror.Invalid("该编码已被系统内置字典使用")
+// ensureDictTypeCodeAllowed 租户的字典编码不能用平台前缀。内置字典都用这个前缀，
+// 租户因此不能用同编码字典覆盖它们、绕开内置字典的限制改值或停用。
+func ensureDictTypeCodeAllowed(tenant, dictType string) error {
+	if tenant != consts.DefaultTenantId && strings.HasPrefix(dictType, platformDictTypePrefix) {
+		return inputerror.Invalid(platformDictTypePrefix + " 开头的编码留给平台字典，请换一个编码")
 	}
 	return nil
 }

@@ -140,6 +140,9 @@ func (s *sDictType) Edit(ctx context.Context, req *model.DictTypeEditInput) erro
 
 // editDictTypeTx 在调用方事务里新建或修改字典类型；调用方负责提交后清字典缓存。
 func editDictTypeTx(ctx context.Context, tx gdb.TX, req *model.DictTypeEditInput) error {
+	if err := ensureDictTypeCodeAllowed(bizctx.TenantIDOrDefault(ctx), req.Type); err != nil {
+		return err
+	}
 	duplicate, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: bizctx.TenantIDOrDefault(ctx), Type: req.Type}).
 		WhereNot("id", req.Id).Count()
 	if err != nil {
@@ -147,9 +150,6 @@ func editDictTypeTx(ctx context.Context, tx gdb.TX, req *model.DictTypeEditInput
 	}
 	if duplicate > 0 {
 		return inputerror.Invalid("字典类型编码已存在")
-	}
-	if err := ensureNotPlatformBuiltinDictTypeTx(ctx, tx, bizctx.TenantIDOrDefault(ctx), req.Type); err != nil {
-		return err
 	}
 	if req.Id > 0 {
 		row, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: bizctx.TenantIDOrDefault(ctx), Id: req.Id}).Fields("id,type,is_builtin").LockUpdate().One()

@@ -64,10 +64,29 @@ func TestBuiltinDictionariesKeepTheirValuesPostgres(t *testing.T) {
 	})
 }
 
+// 内置字典只来自初始化 SQL，编码都要用平台前缀 sys_，租户才不会占用或覆盖它们。
+func TestBuiltinDictionariesUsePlatformPrefixPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		codes, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: consts.DefaultTenantId, IsBuiltin: true}).Fields("type").Array()
+		if err != nil {
+			return err
+		}
+		if len(codes) == 0 {
+			return fmt.Errorf("the platform must have built-in dictionaries")
+		}
+		for _, code := range codes {
+			if !strings.HasPrefix(code.String(), platformDictTypePrefix) {
+				return fmt.Errorf("built-in dictionary %q must use the platform prefix %q", code.String(), platformDictTypePrefix)
+			}
+		}
+		return nil
+	})
+}
+
 // 租户能在字典页看到继承的平台字典（只读）；对平台普通字典建立同编码字典后改为显示自己的。
 func TestTenantSeesInheritedPlatformDictionariesPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
-	platformType := createPlatformDict(t, tenantID)
+	platformType := createPlatformDict(t, tenantID, "platform_dict")
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
 
 	types, err := DictType().List(ctx, &model.DictTypeListInput{Page: 1, PageSize: 50})

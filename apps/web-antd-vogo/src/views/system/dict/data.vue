@@ -28,6 +28,7 @@ import {
 
 import DictDataEdit from './data-edit.vue';
 import { dictItemActions, type DictItemListFlags } from './dict-permissions';
+import { isPlatformDictType } from './dict-type-code';
 
 defineOptions({ name: 'DictData' });
 
@@ -328,8 +329,8 @@ onMounted(() => {
       class="mb-3"
       :message="
         $t(
-          listFlags.builtin
-            ? 'system.texts.inheritedBuiltinDictionaryReadonly'
+          isPlatformDictType(dictType)
+            ? 'system.texts.inheritedReservedDictionaryReadonly'
             : 'system.texts.inheritedDictionaryReadonly',
         )
       "

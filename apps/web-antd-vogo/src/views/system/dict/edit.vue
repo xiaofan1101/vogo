@@ -1,6 +1,8 @@
 <script lang="ts" setup>
 import { computed, nextTick, ref, watch } from 'vue';
 
+import { useUserStore } from '@vben/stores';
+
 import { message } from 'ant-design-vue';
 
 import { type DictTypeApi, editDictTypeApi } from '#/api/system/dict-type';
@@ -8,12 +10,12 @@ import { invalidateDictOptions } from '#/composables/use-dict-options';
 import { $t } from '#/locales';
 
 import { dictTypeActions } from './dict-permissions';
-import { DICT_TYPE_CODE_PATTERN } from './dict-type-code';
+import { DICT_TYPE_CODE_PATTERN, PLATFORM_DICT_TYPE_PREFIX } from './dict-type-code';
 
 defineOptions({ name: 'DictTypeEdit' });
 
 const props = defineProps<{
-  platformTypes?: { builtin: boolean; name: string; type: string }[];
+  platformTypes?: { name: string; type: string }[];
   record?: DictTypeApi.Item;
 }>();
 
@@ -21,7 +23,9 @@ const emit = defineEmits<{
   success: [];
 }>();
 const actions = computed(() => dictTypeActions(props.record ?? {}));
-// 新建与平台同编码的字典会覆盖平台字典，租户看到的选项改为自己的；内置字典的编码不能使用。
+const userStore = useUserStore();
+const isPlatformTenant = computed(() => userStore.userInfo?.tenantId === 'default');
+// 新建与平台同编码的字典会覆盖平台字典，租户看到的选项改为自己的。
 const overriddenPlatform = computed(() =>
   props.record
     ? undefined
@@ -49,6 +53,18 @@ const rules = computed(() => ({
       pattern: DICT_TYPE_CODE_PATTERN,
       trigger: 'blur',
     },
+    // 平台前缀的编码只给平台字典用，租户不能新建。
+    ...(isPlatformTenant.value
+      ? []
+      : [
+          {
+            message: $t('system.texts.reservedPlatformDictionaryCode', {
+              prefix: PLATFORM_DICT_TYPE_PREFIX,
+            }),
+            pattern: new RegExp(`^(?!${PLATFORM_DICT_TYPE_PREFIX})`),
+            trigger: 'change',
+          },
+        ]),
   ],
 }));
 
@@ -115,15 +131,10 @@ async function handleOk() {
           v-if="overriddenPlatform"
           class="mt-2"
           :message="
-            $t(
-              overriddenPlatform.builtin
-                ? 'system.texts.builtinPlatformDictionaryCode'
-                : 'system.texts.overridePlatformDictionary',
-              { name: overriddenPlatform.name },
-            )
+            $t('system.texts.overridePlatformDictionary', { name: overriddenPlatform.name })
           "
           show-icon
-          :type="overriddenPlatform.builtin ? 'error' : 'warning'"
+          type="warning"
         />
       </a-form-item>
       <a-form-item :label="$t('system.texts.sortOrder')" name="sort">

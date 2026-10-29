@@ -264,7 +264,8 @@ func (s *sTenantRuntime) PublicConfig(ctx context.Context, req *model.TenantPubl
 	if result.TenantId == "" {
 		return nil, inputerror.Invalid("未找到租户公开配置")
 	}
-	if row.Status != consts.TenantStatusEnabled && result.TenantId != "default" {
+	// 过期和宽限期的租户仍可只读登录，登录页要能识别；只拒绝停用的租户。
+	if row.Status == consts.TenantStatusDisabled && result.TenantId != consts.DefaultTenantId {
 		return nil, inputerror.Invalid("租户未启用")
 	}
 	if err := Service().applyPublicSystemConfig(ctx, &result); err != nil {

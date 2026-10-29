@@ -30,7 +30,9 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/safelog"
 	systemservice "vogo/internal/service/system"
+	systemconfig "vogo/internal/service/system/config"
 	tenantrenewal "vogo/internal/service/tenant/renewal"
+	"vogo/internal/tenancy"
 	"vogo/utility"
 )
 
@@ -436,6 +438,7 @@ func (s *sCommerce) completeOrderPayment(ctx context.Context, orderId, provider,
 		return nil, err
 	}
 	var result model.CommerceOrderPayOutput
+	paidTenantId := ""
 	// 订单支付包含行锁、幂等 ON CONFLICT 以及多表原子更新，ORM 无法清晰表达该事务语义，保留参数化 Raw SQL。
 	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		var order struct {
@@ -553,10 +556,15 @@ func (s *sCommerce) completeOrderPayment(ctx context.Context, orderId, provider,
 		}
 		result.Status = commerceOrderStatusPaid
 		result.ExpireAt = newExpireAt.Format(time.RFC3339)
+		paidTenantId = order.TenantId
 		return nil
 	})
 	if err != nil {
 		return nil, err
+	}
+	// 订单可能换了套餐，能否自定义品牌随之变化。
+	if paidTenantId != "" {
+		tenancy.AfterCommit(ctx, func(ctx context.Context) { systemconfig.Config().InvalidatePublicProfile(ctx, paidTenantId) })
 	}
 	return &result, nil
 }

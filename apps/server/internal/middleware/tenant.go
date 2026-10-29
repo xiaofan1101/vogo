@@ -18,6 +18,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/security/safelog"
+	"vogo/internal/tenancy"
 )
 
 var schemaNamePattern = regexp.MustCompile(`^tenant_[a-z0-9_]+$`)
@@ -114,7 +115,7 @@ func TenantResolver(r *ghttp.Request) {
 		return
 	}
 
-	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+	err = runInRequestTransaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		if err := applyTenantIsolation(ctx, tx, tenantId, tenant); err != nil {
 			return err
 		}
@@ -201,4 +202,15 @@ func resolveRequestTenantId(tenantMode, tokenTenantId, headerTenantId, defaultTe
 		return headerTenantId, nil
 	}
 	return defaultTenantId, nil
+}
+
+// runInRequestTransaction 在请求事务里处理请求；事务提交成功后执行请求中登记的提交后动作（tenancy.AfterCommit），
+// 动作使用不带事务的上下文。
+func runInRequestTransaction(ctx context.Context, handle func(context.Context, gdb.TX) error) error {
+	ctx, runAfterCommit := tenancy.WithAfterCommitHooks(ctx)
+	if err := g.DB().Transaction(ctx, handle); err != nil {
+		return err
+	}
+	runAfterCommit(ctx)
+	return nil
 }

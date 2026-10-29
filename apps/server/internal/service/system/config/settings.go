@@ -134,6 +134,12 @@ func (s *sConfig) SaveSettings(ctx context.Context, in model.ConfigSaveInput) er
 			return err
 		}
 	}
+	for _, key := range changed {
+		if def, _ := DefinitionFor(key); def.Group == BrandGroup || def.Group == FooterGroup {
+			s.InvalidatePublicProfile(ctx, tenant)
+			break
+		}
+	}
 	return nil
 }
 

@@ -34,6 +34,7 @@ import (
 	commerceservice "vogo/internal/service/commerce"
 	notificationchannel "vogo/internal/service/notification/channel"
 	systemservice "vogo/internal/service/system"
+	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/snapshot"
 	"vogo/internal/tenancy"
 	tenantvalidation "vogo/internal/tenancy/validation"
@@ -321,6 +322,8 @@ func (s *sTenantBackup) Restore(ctx context.Context, req *model.TenantBackupRest
 		return nil, err
 	}
 	_ = systemservice.Audit().RecordPlatform(ctx, "tenant_backup", "restore", targetTenantId, nil, map[string]interface{}{"backupId": req.Id})
+	// 恢复会覆盖租户的系统参数和所属套餐，品牌与页脚要重新读取。
+	systemconfig.Config().InvalidatePublicProfile(ctx, targetTenantId)
 	return &model.TenantBackupRestoreOutput{TenantId: targetTenantId}, nil
 }
 

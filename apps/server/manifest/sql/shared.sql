@@ -2309,7 +2309,7 @@ VALUES
   (120086, 'default', 'brand', '登录页标语', 'brand.loginSlogan', '', 'string', 1, 7, '留空使用内置标语', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120087, 'default', 'brand', '登录页配图', 'brand.loginImage', '', 'image', 1, 8, '显示在登录页标语上方，https 地址或以 / 开头的站内路径，留空使用内置配图', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120088, 'default', 'footer', '版权所有方', 'footer.copyrightOwner', '', 'string', 1, 1, '登录页和官网页脚的版权行，留空使用系统名称', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120089, 'default', 'footer', '备案号', 'footer.icp', '', 'string', 1, 2, '显示在登录页和官网页脚，并链接到工信部备案查询；使用自有域名时填写该域名的备案号', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120089, 'default', 'footer', '备案号', 'footer.icp', '', 'string', 1, 2, '绑定了自有域名的租户需填写该域名的备案号；没有绑定自有域名时，未填写则显示平台的备案号', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120090, 'default', 'footer', '客服电话', 'footer.servicePhone', '', 'string', 1, 3, '显示在官网页脚', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120091, 'default', 'footer', '客服邮箱', 'footer.serviceEmail', '', 'string', 1, 4, '显示在官网页脚', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120002, 'default', 'basic', '显示后台入口', 'site.adminEntryEnabled', 'true', 'boolean', 1, 1, '官网是否展示后台入口', NULL, NULL, NULL, NOW(), NOW(), NULL),

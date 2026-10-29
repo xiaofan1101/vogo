@@ -19,6 +19,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/service/audituser"
 	systemservice "vogo/internal/service/system"
+	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/service/system/menuseed"
 	recyclecatalog "vogo/internal/service/system/recycle/catalog"
 	"vogo/internal/tenancy"
@@ -158,6 +159,8 @@ func (s *sTenantPackage) Edit(ctx context.Context, req *model.TenantPackageEditI
 			Update()
 		if err == nil {
 			_ = systemservice.Audit().RecordPlatform(ctx, "tenant_package", "edit", req.Id, nil, req)
+			// 「允许自定义品牌」可能变了，使用这个套餐的租户都要重新读取品牌。
+			systemconfig.Config().InvalidatePublicProfile(ctx, consts.DefaultTenantId)
 		}
 		return err
 	}

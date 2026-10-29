@@ -10,8 +10,8 @@ import (
 	"vogo/utility"
 )
 
-// AllowCustomBrand 给租户绑定一个允许自定义品牌的套餐，测试结束后删除套餐。
-func AllowCustomBrand(t *testing.T, tenantID string) {
+// AllowCustomBrand 给租户绑定一个允许自定义品牌的套餐并返回套餐 ID，测试结束后删除套餐。
+func AllowCustomBrand(t *testing.T, tenantID string) string {
 	t.Helper()
 	ctx := context.Background()
 	packageID := "brand_" + strconv.FormatInt(utility.GenID(), 10)
@@ -27,4 +27,5 @@ func AllowCustomBrand(t *testing.T, tenantID string) {
 	if _, err := g.DB().Exec(ctx, "UPDATE public.tenant SET package_id=$1 WHERE id=$2", packageID, tenantID); err != nil {
 		t.Fatal(err)
 	}
+	return packageID
 }

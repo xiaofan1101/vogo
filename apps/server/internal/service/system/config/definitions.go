@@ -83,7 +83,7 @@ var definitions = []Definition{
 	{Key: BrandLoginImageKey, Group: BrandGroup, Name: "登录页配图", Remark: "显示在登录页标语上方，https 地址或以 / 开头的站内路径，留空使用内置配图", Kind: KindImage, Inherit: true},
 
 	{Key: FooterCopyrightOwnerKey, Group: FooterGroup, Name: "版权所有方", Remark: "登录页和官网页脚的版权行，留空使用系统名称", Kind: KindString, Inherit: true},
-	{Key: FooterICPKey, Group: FooterGroup, Name: "备案号", Remark: "显示在登录页和官网页脚，并链接到工信部备案查询；使用自有域名时填写该域名的备案号", Kind: KindString, Inherit: true},
+	{Key: FooterICPKey, Group: FooterGroup, Name: "备案号", Remark: "绑定了自有域名的租户需填写该域名的备案号；没有绑定自有域名时，未填写则显示平台的备案号", Kind: KindString},
 	{Key: FooterServicePhoneKey, Group: FooterGroup, Name: "客服电话", Remark: "显示在官网页脚", Kind: KindString, Inherit: true},
 	{Key: FooterServiceEmailKey, Group: FooterGroup, Name: "客服邮箱", Remark: "显示在官网页脚", Kind: KindString, Inherit: true, check: checkEmail},
 

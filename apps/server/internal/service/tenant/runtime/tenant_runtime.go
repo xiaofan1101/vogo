@@ -269,8 +269,7 @@ func (s *sTenantRuntime) PublicConfig(ctx context.Context, req *model.TenantPubl
 	if err := Service().applyPublicSystemConfig(ctx, &result); err != nil {
 		g.Log().Warningf(ctx, "加载租户公开系统配置失败 error=%s", safelog.DiagnosticError(err))
 	}
-	applyBrand(ctx, &result)
-	applyFooter(ctx, &result)
+	applyPublicProfile(ctx, &result)
 	// 维护状态取生效值：平台租户以外先看平台的全局维护，再看租户自己的维护。
 	if maintenance, err := systemconfig.Config().MaintenanceStrict(ctx, result.TenantId); err != nil {
 		g.Log().Warningf(ctx, "加载租户维护状态失败 error=%s", safelog.DiagnosticError(err))
@@ -291,31 +290,27 @@ func (s *sTenantRuntime) applyPublicSystemConfig(ctx context.Context, result *mo
 	})
 }
 
-// applyFooter 写入租户生效的页脚信息；版权所有方为空或读取失败时使用系统名称。
-func applyFooter(ctx context.Context, result *model.TenantPublicConfigOutput) {
-	footer, err := systemconfig.Config().FooterForTenant(ctx, result.TenantId)
+// applyPublicProfile 写入租户生效的品牌与页脚信息。备案号跟着域名走：没有绑定自有域名的租户在平台域名下访问，
+// 未填写时使用平台的备案号。版权所有方为空时使用系统名称；读取失败时只保留默认的系统名称。
+func applyPublicProfile(ctx context.Context, result *model.TenantPublicConfigOutput) {
+	profile, err := systemconfig.Config().PublicProfileForTenant(ctx, result.TenantId)
 	if err != nil {
-		g.Log().Warningf(ctx, "加载租户页脚信息失败 error=%s", safelog.DiagnosticError(err))
-	}
-	result.CopyrightOwner, result.ICP = footer.CopyrightOwner, footer.ICP
-	result.ServicePhone, result.ServiceEmail = footer.ServicePhone, footer.ServiceEmail
-	if result.CopyrightOwner == "" {
-		result.CopyrightOwner = result.SystemName
-	}
-}
-
-// applyBrand 写入租户生效的品牌：套餐允许时用租户自己的设置，没设置的项继承平台；读取失败时只保留默认的系统名称。
-func applyBrand(ctx context.Context, result *model.TenantPublicConfigOutput) {
-	brand, err := systemconfig.Config().BrandForTenant(ctx, result.TenantId)
-	if err != nil {
-		g.Log().Warningf(ctx, "加载租户品牌失败 error=%s", safelog.DiagnosticError(err))
+		g.Log().Warningf(ctx, "加载租户品牌与页脚失败 error=%s", safelog.DiagnosticError(err))
 		systemName, _ := systemconfig.DefinitionFor(systemconfig.BrandSystemNameKey)
-		result.SystemName = systemName.Default
-		return
+		profile.Brand.SystemName = systemName.Default
 	}
+	brand, footer := profile.Brand, profile.Footer
 	result.SystemName, result.Logo, result.LogoDark, result.Favicon = brand.SystemName, brand.Logo, brand.LogoDark, brand.Favicon
 	result.PrimaryColor, result.DefaultAppearance = brand.PrimaryColor, brand.DefaultAppearance
 	result.LoginSlogan, result.LoginImage = brand.LoginSlogan, brand.LoginImage
+	result.CopyrightOwner, result.ICP = footer.CopyrightOwner, footer.ICP
+	result.ServicePhone, result.ServiceEmail = footer.ServicePhone, footer.ServiceEmail
+	if result.ICP == "" && strings.TrimSpace(result.Domain) == "" {
+		result.ICP = profile.PlatformICP
+	}
+	if result.CopyrightOwner == "" {
+		result.CopyrightOwner = result.SystemName
+	}
 }
 
 func shouldFallbackTenantPublicConfigToDefault(tenantId, host string, err error) bool {

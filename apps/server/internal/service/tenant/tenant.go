@@ -177,6 +177,8 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 			return nil, err
 		}
 		_ = systemservice.Audit().RecordPlatform(ctx, "tenant", "edit", req.Id, nil, req)
+		// 套餐可能变了，能否自定义品牌随之变化。
+		systemconfig.Config().InvalidatePublicProfile(ctx, req.Id)
 		return &model.TenantEditOutput{}, nil
 	}
 

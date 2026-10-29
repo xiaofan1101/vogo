@@ -110,6 +110,8 @@ func TestPublicConfigReturnsEffectiveBrandPostgres(t *testing.T) {
 	if _, err := g.DB().Exec(context.Background(), "UPDATE public.tenant SET package_id=NULL WHERE id=$1", tenantID); err != nil {
 		t.Fatal(err)
 	}
+	// 租户管理里改套餐时会清除这个租户的缓存；这里直接改库，手动清除。
+	systemconfig.Config().InvalidatePublicProfile(context.Background(), tenantID)
 	if got, err = Service().PublicConfig(context.Background(), &model.TenantPublicConfigInput{TenantId: tenantID}); err != nil {
 		t.Fatal(err)
 	}
@@ -147,4 +149,90 @@ func TestPublicConfigReturnsFooterPostgres(t *testing.T) {
 	if got.CopyrightOwner != "Nova 教育科技有限公司" || got.ICP != "京ICP备1号" || got.ServicePhone != "400-000-0000" || got.ServiceEmail != "help@nova.example.com" {
 		t.Fatalf("the tenant footer must be returned, got %+v", got)
 	}
+}
+
+// 备案号跟着域名走：没有绑定自有域名的租户在平台域名下访问，未填写时显示平台的备案号；
+// 绑定了自有域名的租户不显示平台的备案号，需要填写自己域名的备案号。
+func TestPublicConfigICPFollowsTheDomainPostgres(t *testing.T) {
+	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: utility.GenID()})
+	t.Cleanup(func() {
+		if err := systemconfig.Config().SaveSettings(platformCtx, model.ConfigSaveInput{Values: map[string]string{systemconfig.FooterICPKey: ""}}); err != nil {
+			t.Errorf("restore the platform ICP: %v", err)
+		}
+	})
+	if err := systemconfig.Config().SaveSettings(platformCtx, model.ConfigSaveInput{Values: map[string]string{systemconfig.FooterICPKey: "平台ICP备1号"}}); err != nil {
+		t.Fatal(err)
+	}
+	tenantID := pgtest.NewTenant(t)
+	t.Cleanup(func() {
+		if _, err := g.DB().Exec(context.Background(), "DELETE FROM shared.sys_config WHERE tenant_id=$1", tenantID); err != nil {
+			t.Errorf("cleanup tenant config: %v", err)
+		}
+	})
+	if got := publicICP(t, tenantID); got != "平台ICP备1号" {
+		t.Fatalf("a tenant under the platform domain must show the platform ICP, got %q", got)
+	}
+
+	domain := tenantID + ".example.com"
+	if _, err := g.DB().Exec(context.Background(), "UPDATE public.tenant SET domain=$1 WHERE id=$2", domain, tenantID); err != nil {
+		t.Fatal(err)
+	}
+	systemconfig.Config().InvalidatePublicProfile(context.Background(), tenantID)
+	if got := publicICP(t, tenantID); got != "" {
+		t.Fatalf("a tenant with its own domain must not show the platform ICP, got %q", got)
+	}
+	tenantCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
+	if err := systemconfig.Config().SaveSettings(tenantCtx, model.ConfigSaveInput{Values: map[string]string{systemconfig.FooterICPKey: "租户ICP备2号"}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := publicICP(t, tenantID); got != "租户ICP备2号" {
+		t.Fatalf("a tenant with its own domain must show its own ICP, got %q", got)
+	}
+}
+
+// 品牌与页脚按租户缓存：绕过保存接口直接改库不会立即生效，通过系统参数保存后立即生效。
+func TestPublicConfigCachesBrandUntilSettingsChangePostgres(t *testing.T) {
+	tenantID := pgtest.NewTenant(t)
+	t.Cleanup(func() {
+		if _, err := g.DB().Exec(context.Background(), "DELETE FROM shared.sys_config WHERE tenant_id=$1", tenantID); err != nil {
+			t.Errorf("cleanup tenant config: %v", err)
+		}
+	})
+	tenantCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
+	if err := systemconfig.Config().SaveSettings(tenantCtx, model.ConfigSaveInput{Values: map[string]string{systemconfig.FooterServicePhoneKey: "400-000-0001"}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := publicServicePhone(t, tenantID); got != "400-000-0001" {
+		t.Fatalf("service phone = %q", got)
+	}
+	if _, err := g.DB().Exec(context.Background(), "UPDATE shared.sys_config SET value='400-000-0002' WHERE tenant_id=$1 AND key=$2", tenantID, systemconfig.FooterServicePhoneKey); err != nil {
+		t.Fatal(err)
+	}
+	if got := publicServicePhone(t, tenantID); got != "400-000-0001" {
+		t.Fatalf("the public profile must be served from the cache, got %q", got)
+	}
+	if err := systemconfig.Config().SaveSettings(tenantCtx, model.ConfigSaveInput{Values: map[string]string{systemconfig.FooterServicePhoneKey: "400-000-0003"}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := publicServicePhone(t, tenantID); got != "400-000-0003" {
+		t.Fatalf("saving settings must refresh the cache, got %q", got)
+	}
+}
+
+func publicICP(t *testing.T, tenantID string) string {
+	t.Helper()
+	config, err := Service().PublicConfig(context.Background(), &model.TenantPublicConfigInput{TenantId: tenantID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return config.ICP
+}
+
+func publicServicePhone(t *testing.T, tenantID string) string {
+	t.Helper()
+	config, err := Service().PublicConfig(context.Background(), &model.TenantPublicConfigInput{TenantId: tenantID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return config.ServicePhone
 }

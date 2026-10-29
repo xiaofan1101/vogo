@@ -8,6 +8,8 @@ const CONFIG_LABELS: Record<string, string> = {
   'tenant.defaultHomePath': 'system.texts.defaultHomePath',
   'system.maintenance.enabled': 'system.texts.maintenanceMode',
   'system.maintenance.message': 'system.texts.maintenanceMessage',
+  'platform.maintenance.enabled': 'system.texts.globalMaintenanceMode',
+  'platform.maintenance.message': 'system.texts.globalMaintenanceMessage',
   'system.timezone': 'system.texts.systemTimezone',
   'brand.systemName': 'system.texts.systemName',
   'auth.accessTokenExpireMinutes': 'system.texts.accessTokenValidityInMinutes',

@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/gogf/gf/v2/test/gtest"
+
+	systemconfig "vogo/internal/service/system/config"
 )
 
 func TestPermissionCodesForRoute(t *testing.T) {
@@ -288,14 +290,27 @@ func TestForcePasswordChangeExemptRoutes(t *testing.T) {
 	})
 }
 
-// 维护模式下管理员仍要能打开系统配置并关闭维护模式。
-func TestMaintenanceModeKeepsSystemSettingsReachable(t *testing.T) {
+// 租户维护时管理员仍要能打开系统参数关掉维护；全局维护只有平台能关，租户只保留页面初始化和退出。
+func TestMaintenanceAllowsOnlyWhatEachModeNeeds(t *testing.T) {
+	tenantMaintenance := systemconfig.Maintenance{Enabled: true, Message: "租户维护中"}
+	globalMaintenance := systemconfig.Maintenance{Enabled: true, Global: true, Message: "平台升级中"}
 	for _, method := range []string{http.MethodGet, http.MethodPost} {
-		if !isMaintenanceExemptRoute(method, "/admin/config/settings") {
-			t.Fatalf("%s /admin/config/settings must stay reachable during maintenance", method)
+		if !maintenanceAllows(tenantMaintenance, method, "/admin/config/settings") {
+			t.Fatalf("%s /admin/config/settings must stay reachable during tenant maintenance", method)
+		}
+		if maintenanceAllows(globalMaintenance, method, "/admin/config/settings") {
+			t.Fatalf("%s /admin/config/settings must be blocked during global maintenance", method)
 		}
 	}
-	if isMaintenanceExemptRoute(http.MethodPost, "/admin/user/edit") {
-		t.Fatal("ordinary writes must stay blocked during maintenance")
+	for _, state := range []systemconfig.Maintenance{tenantMaintenance, globalMaintenance} {
+		if !maintenanceAllows(state, http.MethodGet, "/admin/user/info") || !maintenanceAllows(state, http.MethodPost, "/admin/auth/logout") {
+			t.Fatalf("pages must still load and users must still log out during maintenance %+v", state)
+		}
+		if maintenanceAllows(state, http.MethodPost, "/admin/user/edit") {
+			t.Fatalf("ordinary writes must stay blocked during maintenance %+v", state)
+		}
+	}
+	if !maintenanceAllows(systemconfig.Maintenance{}, http.MethodPost, "/admin/user/edit") {
+		t.Fatal("requests must pass when there is no maintenance")
 	}
 }

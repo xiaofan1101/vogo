@@ -8,47 +8,56 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 
+	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/security/safelog"
 	systemconfig "vogo/internal/service/system/config"
 )
 
+// MaintenanceGuard 在维护期间拦截后台请求：平台租户以外先看平台的全局维护，再看租户自己的维护。
+// 读取维护配置失败时拒绝请求，不在状态未知时放行。
 func MaintenanceGuard(r *ghttp.Request) {
-	if isMaintenanceExemptRoute(r.Method, r.URL.Path) {
+	if isMaintenanceBootstrapRoute(r.Method, r.URL.Path) {
 		r.Middleware.Next()
 		return
 	}
-	enabled, err := systemconfig.Config().RuntimeBoolStrict(r.GetCtx(), "system.maintenance.enabled", false)
+	state, err := systemconfig.Config().MaintenanceStrict(r.GetCtx(), bizctx.TenantIDOrDefault(r.GetCtx()))
 	if err != nil {
-		g.Log().Errorf(r.GetCtx(), "读取系统维护配置失败 key=system.maintenance.enabled error=%s", safelog.DiagnosticError(err))
+		g.Log().Errorf(r.GetCtx(), "读取系统维护配置失败 error=%s", safelog.DiagnosticError(err))
 		r.SetError(gerror.NewCode(gcode.New(consts.CodeDbError, "", nil), "系统配置暂时不可用，请稍后重试"))
 		return
 	}
-	if !enabled {
+	if maintenanceAllows(state, r.Method, r.URL.Path) {
 		r.Middleware.Next()
 		return
 	}
-	messageValue, err := systemconfig.Config().RuntimeStringStrict(r.GetCtx(), "system.maintenance.message", "系统维护中，请稍后再试")
-	if err != nil {
-		g.Log().Errorf(r.GetCtx(), "读取系统维护配置失败 key=system.maintenance.message error=%s", safelog.DiagnosticError(err))
-		messageValue = "系统维护中，请稍后再试"
-	}
-	message := strings.TrimSpace(messageValue)
-	if message == "" {
-		message = "系统维护中，请稍后再试"
-	}
-	r.SetError(gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), message))
+	r.SetError(gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), state.Message))
 }
 
-func isMaintenanceExemptRoute(method, path string) bool {
-	key := strings.ToUpper(method) + " " + normalizePermissionPath(path)
-	switch key {
+// maintenanceAllows 判断维护期间这个请求能否继续：页面初始化和退出始终放行；
+// 租户维护时还放行系统参数，管理员才能关掉维护；全局维护只能由平台关闭，租户的系统参数也不放行。
+func maintenanceAllows(state systemconfig.Maintenance, method, path string) bool {
+	if !state.Enabled || isMaintenanceBootstrapRoute(method, path) {
+		return true
+	}
+	return !state.Global && isMaintenanceSettingsRoute(method, path)
+}
+
+func isMaintenanceBootstrapRoute(method, path string) bool {
+	switch strings.ToUpper(method) + " " + normalizePermissionPath(path) {
 	case "GET /admin/user/info",
 		"GET /admin/menu/all",
 		"GET /admin/auth/codes",
-		"POST /admin/auth/logout",
-		"GET /admin/config/settings",
-		"POST /admin/config/settings":
+		"POST /admin/auth/logout":
+		return true
+	default:
+		return false
+	}
+}
+
+func isMaintenanceSettingsRoute(method, path string) bool {
+	switch strings.ToUpper(method) + " " + normalizePermissionPath(path) {
+	case "GET /admin/config/settings", "POST /admin/config/settings":
 		return true
 	default:
 		return false

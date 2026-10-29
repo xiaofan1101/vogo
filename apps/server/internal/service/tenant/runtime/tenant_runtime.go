@@ -272,6 +272,12 @@ func (s *sTenantRuntime) PublicConfig(ctx context.Context, req *model.TenantPubl
 	if err := Service().applyPublicSystemConfig(ctx, &result); err != nil {
 		g.Log().Warningf(ctx, "加载租户公开系统配置失败 error=%s", safelog.DiagnosticError(err))
 	}
+	// 维护状态取生效值：平台租户以外先看平台的全局维护，再看租户自己的维护。
+	if maintenance, err := systemconfig.Config().MaintenanceStrict(ctx, result.TenantId); err != nil {
+		g.Log().Warningf(ctx, "加载租户维护状态失败 error=%s", safelog.DiagnosticError(err))
+	} else {
+		result.MaintenanceEnabled, result.MaintenanceMessage = maintenance.Enabled, maintenance.Message
+	}
 	return &result, nil
 }
 
@@ -281,8 +287,6 @@ func (s *sTenantRuntime) applyPublicSystemConfig(ctx context.Context, result *mo
 		result.AdminEntryEnabled = systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, result.TenantId, "site.adminEntryEnabled", true)
 		result.DefaultHomePath = systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, "tenant.defaultHomePath", "/analytics")
 		result.RememberAccountEnabled = systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, result.TenantId, "auth.rememberAccountEnabled", true)
-		result.MaintenanceEnabled = systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, result.TenantId, "system.maintenance.enabled", false)
-		result.MaintenanceMessage = systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, "system.maintenance.message", "系统维护中，请稍后再试")
 		applySiteAppearance(result,
 			systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, systemconfig.SiteTemplateKey, systemconfig.DefaultSiteTemplate),
 			systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, systemconfig.SiteBrandColorKey, ""))

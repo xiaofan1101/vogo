@@ -273,6 +273,8 @@
     "icon": "Icon",
     "maintenanceMode": "Maintenance mode",
     "maintenanceMessage": "Maintenance message",
+    "globalMaintenanceMode": "Global maintenance mode",
+    "globalMaintenanceMessage": "Global maintenance message",
     "unknown": "Unknown",
     "fileSize": "File size",
     "fileManagement": "File management",

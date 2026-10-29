@@ -62,8 +62,10 @@ func retention(key, name, remark, value string) Definition {
 var definitions = []Definition{
 	{Key: "site.adminEntryEnabled", Group: "basic", Name: "显示后台入口", Remark: "官网是否展示后台入口", Kind: KindBool, Default: "true"},
 	{Key: "tenant.defaultHomePath", Group: "basic", Name: "默认首页路径", Remark: "后台登录后的默认首页", Kind: KindString, Default: "/analytics", Required: true, check: checkHomePath},
-	{Key: "system.maintenance.enabled", Group: "basic", Name: "维护模式", Remark: "是否进入系统维护状态", Kind: KindBool, Default: "false"},
-	{Key: "system.maintenance.message", Group: "basic", Name: "维护提示文案", Remark: "维护模式对用户展示的提示", Kind: KindText, Default: "系统维护中，请稍后再试"},
+	{Key: TenantMaintenanceEnabledKey, Group: "basic", Name: "维护模式", Remark: "开启后只有本租户进入维护，管理员仍可进入系统参数关闭", Kind: KindBool, Default: "false"},
+	{Key: TenantMaintenanceMessageKey, Group: "basic", Name: "维护提示文案", Remark: "本租户维护时对用户展示的提示", Kind: KindText, Default: defaultMaintenanceMessage},
+	{Key: PlatformMaintenanceEnabledKey, Group: "basic", Name: "全局维护模式", Remark: "开启后平台租户以外的所有租户都进入维护，只有平台能关闭", Kind: KindBool, Default: "false", Platform: true},
+	{Key: PlatformMaintenanceMessageKey, Group: "basic", Name: "全局维护提示文案", Remark: "全局维护时对租户用户展示的提示", Kind: KindText, Default: defaultMaintenanceMessage, Platform: true},
 	{Key: "system.timezone", Group: "basic", Name: "系统时区", Remark: "系统默认时区", Kind: KindString, Default: "Asia/Shanghai", Required: true, Platform: true, check: checkTimezone},
 
 	{Key: BrandSystemNameKey, Group: "brand", Name: "系统名称", Remark: "登录页和官网显示的名称，未设置时使用平台的名称", Kind: KindString, Default: "Vogo SaaS 平台", Required: true, Inherit: true},

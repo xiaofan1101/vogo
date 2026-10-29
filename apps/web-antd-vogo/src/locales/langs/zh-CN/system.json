@@ -273,6 +273,8 @@
     "icon": "图标",
     "maintenanceMode": "维护模式",
     "maintenanceMessage": "维护提示文案",
+    "globalMaintenanceMode": "全局维护模式",
+    "globalMaintenanceMessage": "全局维护提示文案",
     "unknown": "未知",
     "fileSize": "文件大小",
     "fileManagement": "文件管理",

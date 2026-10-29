@@ -17,7 +17,7 @@
 | `brand.primaryColor`      | 品牌主色       | color  |                                    |
 | `brand.defaultAppearance` | 默认外观       | select | `auto`/`light`/`dark`，默认 `auto` |
 | `brand.loginSlogan`       | 登录页标语     | string |                                    |
-| `brand.loginImage`   | 登录页配图   | image  |                                    |
+| `brand.loginImage`        | 登录页配图     | image  |                                    |
 
 - 套餐新增 `allow_custom_brand`（允许自定义品牌，默认关闭），并加入套餐接口、表单、列表和文案。平台租户不受限制。
 - 没开通的租户：
@@ -62,6 +62,7 @@
 | `footer.serviceEmail`   | 客服邮箱   |                  |
 
 - 不受白标开关限制的原因：备案号跟着域名走，使用自有域名的租户必须能填自己的备案号。
+- 实施时调整：官网页脚板块原来也有备案号字段。为了只保留一个来源，备案号统一放到页脚信息，官网页脚板块不再保存备案号，只保留简介和链接栏。
 - 公开配置返回这四项。
 - 登录页：版权栏显示版权所有方、当年年份和备案号，备案号链接到工信部备案查询网站；替换掉现在默认显示的 “Vben”。
 - 官网：页脚显示版权、备案号和客服联系方式。

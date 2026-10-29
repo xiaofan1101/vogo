@@ -41,7 +41,8 @@ const (
 
 var colorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
-var emailPattern = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
+// emailPattern 不允许 ?、&、#，避免 mailto 链接带上抄送或预填内容。
+var emailPattern = regexp.MustCompile(`^[^@\s?&#]+@[^@\s?&#]+\.[^@\s?&#]+$`)
 
 // isImageAddress 与官网图片的校验规则一致：https 地址，或以 / 开头、不含空白和反斜杠的站内路径。
 func isImageAddress(value string) bool {
@@ -115,41 +116,71 @@ type Brand struct {
 // 存储的值不合法（例如从备份恢复）时按默认值处理。套餐不允许时整套使用平台品牌。
 func (s *sConfig) BrandForTenant(ctx context.Context, tenantId string) (Brand, error) {
 	tenantId = bizctx.NormalizeTenantID(tenantId)
+	allowed, err := s.customBrandAllowed(ctx, tenantId)
+	if err != nil {
+		return Brand{}, err
+	}
+	values, err := s.effectiveValuesForTenant(ctx, tenantId, BrandGroup, allowed)
+	if err != nil {
+		return Brand{}, err
+	}
+	return Brand{
+		SystemName: values[BrandSystemNameKey], Logo: values[BrandLogoKey], LogoDark: values[BrandLogoDarkKey],
+		Favicon: values[BrandFaviconKey], PrimaryColor: values[BrandPrimaryColorKey],
+		DefaultAppearance: values[BrandDefaultAppearanceKey], LoginSlogan: values[BrandLoginSloganKey],
+		LoginImage: values[BrandLoginImageKey],
+	}, nil
+}
+
+// Footer 是租户当前生效的页脚信息；版权所有方为空时由调用方使用系统名称。
+type Footer struct {
+	CopyrightOwner string
+	ICP            string
+	ServicePhone   string
+	ServiceEmail   string
+}
+
+// FooterForTenant 一次读出租户生效的页脚信息：租户自己的值优先，没有设置的项继承平台。不受白标开关限制。
+func (s *sConfig) FooterForTenant(ctx context.Context, tenantId string) (Footer, error) {
+	values, err := s.effectiveValuesForTenant(ctx, bizctx.NormalizeTenantID(tenantId), FooterGroup, true)
+	if err != nil {
+		return Footer{}, err
+	}
+	return Footer{
+		CopyrightOwner: values[FooterCopyrightOwnerKey], ICP: values[FooterICPKey],
+		ServicePhone: values[FooterServicePhoneKey], ServiceEmail: values[FooterServiceEmailKey],
+	}, nil
+}
+
+// effectiveValuesForTenant 一次读出一个分组里可继承配置的生效值：useOwn 为 true 时租户自己的值优先，
+// 没有时用平台的值，都没有或不合法时用默认值。平台和租户各查询一次。
+func (s *sConfig) effectiveValuesForTenant(ctx context.Context, tenantId, group string, useOwn bool) (map[string]string, error) {
+	defs := make([]Definition, 0, len(definitions))
 	keys := make([]string, 0, len(definitions))
 	for _, def := range definitions {
-		if def.Group == BrandGroup {
-			keys = append(keys, def.Key)
+		if def.Group == group {
+			defs, keys = append(defs, def), append(keys, def.Key)
 		}
 	}
 	platform, err := s.platformValues(ctx, keys)
 	if err != nil {
-		return Brand{}, err
+		return nil, err
 	}
 	own := map[string]string{}
-	if tenantId != consts.DefaultTenantId {
-		allowed, err := s.customBrandAllowed(ctx, tenantId)
-		if err != nil {
-			return Brand{}, err
-		}
-		if allowed {
-			if own, err = s.tenantValues(ctx, tenantId, keys); err != nil {
-				return Brand{}, err
-			}
+	if useOwn && tenantId != consts.DefaultTenantId {
+		if own, err = s.tenantValues(ctx, tenantId, keys); err != nil {
+			return nil, err
 		}
 	}
-	value := func(key string) string {
-		def, _ := DefinitionFor(key)
+	values := make(map[string]string, len(defs))
+	for _, def := range defs {
+		values[def.Key] = def.Default
 		for _, source := range []map[string]string{own, platform} {
-			if v, ok := source[key]; ok && def.Validate(v) == nil {
-				return strings.TrimSpace(v)
+			if v, ok := source[def.Key]; ok && def.Validate(v) == nil {
+				values[def.Key] = strings.TrimSpace(v)
+				break
 			}
 		}
-		return def.Default
 	}
-	return Brand{
-		SystemName: value(BrandSystemNameKey), Logo: value(BrandLogoKey), LogoDark: value(BrandLogoDarkKey),
-		Favicon: value(BrandFaviconKey), PrimaryColor: value(BrandPrimaryColorKey),
-		DefaultAppearance: value(BrandDefaultAppearanceKey), LoginSlogan: value(BrandLoginSloganKey),
-		LoginImage: value(BrandLoginImageKey),
-	}, nil
+	return values, nil
 }

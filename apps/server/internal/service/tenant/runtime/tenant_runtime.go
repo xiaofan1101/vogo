@@ -270,9 +270,7 @@ func (s *sTenantRuntime) PublicConfig(ctx context.Context, req *model.TenantPubl
 		g.Log().Warningf(ctx, "加载租户公开系统配置失败 error=%s", safelog.DiagnosticError(err))
 	}
 	applyBrand(ctx, &result)
-	if result.CopyrightOwner == "" {
-		result.CopyrightOwner = result.SystemName
-	}
+	applyFooter(ctx, &result)
 	// 维护状态取生效值：平台租户以外先看平台的全局维护，再看租户自己的维护。
 	if maintenance, err := systemconfig.Config().MaintenanceStrict(ctx, result.TenantId); err != nil {
 		g.Log().Warningf(ctx, "加载租户维护状态失败 error=%s", safelog.DiagnosticError(err))
@@ -287,14 +285,23 @@ func (s *sTenantRuntime) applyPublicSystemConfig(ctx context.Context, result *mo
 		result.AdminEntryEnabled = systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, result.TenantId, "site.adminEntryEnabled", true)
 		result.DefaultHomePath = systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, "tenant.defaultHomePath", "/analytics")
 		result.RememberAccountEnabled = systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, result.TenantId, "auth.rememberAccountEnabled", true)
-		result.CopyrightOwner = strings.TrimSpace(systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, systemconfig.FooterCopyrightOwnerKey, ""))
-		result.ICP = strings.TrimSpace(systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, systemconfig.FooterICPKey, ""))
-		result.ServicePhone = strings.TrimSpace(systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, systemconfig.FooterServicePhoneKey, ""))
-		result.ServiceEmail = strings.TrimSpace(systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, systemconfig.FooterServiceEmailKey, ""))
 		// 备份恢复等路径可能绕过写入校验，读取时把非法模板回退为默认模板。
 		result.Template = systemconfig.NormalizeSiteTemplate(systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, systemconfig.SiteTemplateKey, systemconfig.DefaultSiteTemplate))
 		return nil
 	})
+}
+
+// applyFooter 写入租户生效的页脚信息；版权所有方为空或读取失败时使用系统名称。
+func applyFooter(ctx context.Context, result *model.TenantPublicConfigOutput) {
+	footer, err := systemconfig.Config().FooterForTenant(ctx, result.TenantId)
+	if err != nil {
+		g.Log().Warningf(ctx, "加载租户页脚信息失败 error=%s", safelog.DiagnosticError(err))
+	}
+	result.CopyrightOwner, result.ICP = footer.CopyrightOwner, footer.ICP
+	result.ServicePhone, result.ServiceEmail = footer.ServicePhone, footer.ServiceEmail
+	if result.CopyrightOwner == "" {
+		result.CopyrightOwner = result.SystemName
+	}
 }
 
 // applyBrand 写入租户生效的品牌：套餐允许时用租户自己的设置，没设置的项继承平台；读取失败时只保留默认的系统名称。

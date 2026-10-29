@@ -10,6 +10,8 @@
 
 ## 官网模板与首页板块
 
-`/api/v1/site/config` 与 `/api/v1/cms/home` 的 `site` 增加 `template`（`clean` / `gradient` / `midnight`）和 `brandColor`（`#RRGGBB` 或空串）。两者来自租户级运行配置 `site.template`、`site.brandColor`，读取时统一归一化：非法或缺失的模板返回 `clean`，非法品牌色返回空串，由门户使用模板默认色。
+`/api/v1/site/config` 与 `/api/v1/cms/home` 的 `site` 包含 `template`（`clean` / `gradient` / `midnight`），来自租户级运行配置 `site.template`，非法或缺失时返回 `clean`。
+
+`site` 同时返回生效的品牌和页脚信息：`logo`、`favicon`、`primaryColor`（`#RRGGBB` 或空串，空串时门户使用模板默认色）来自系统参数的品牌设置，套餐不允许自定义品牌时为平台品牌；`copyrightOwner`（未设置时为系统名称）、`icp`、`servicePhone`、`serviceEmail` 来自页脚信息，不受套餐限制。没有设置的项继承平台的值，存储值不合法时按默认值返回。
 
 `/api/v1/cms/home` 的 `blocks` 只返回应展示的官网板块：code 必须属于 `announcement`、`hero`、`features`、`showcase`、`pricing`、`cases`、`cta`、`footer`，按此顺序排列，且满足服务端 `SiteSectionVisible` 判定（停用、空列表或缺少必填标题的板块不返回）。首屏与页脚缺失时由门户使用界面文案兜底，不写入数据库。

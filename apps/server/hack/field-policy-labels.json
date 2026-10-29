@@ -304,8 +304,6 @@
   "contact_phone": "联系电话",
   "contact_email": "联系邮箱",
   "domain": "访问域名",
-  "logo": "标志",
-  "theme": "主题",
   "expire_at": "到期时间",
   "grace_days": "宽限天数",
   "archive_status": "归档状态",

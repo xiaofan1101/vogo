@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyTenantBrand, BUILT_IN_SYSTEM_NAME } from '../use-tenant-brand';
 
 const preferences = vi.hoisted(() => ({
+  current: { theme: { colorPrimary: 'hsl(212 100% 45%)' } },
   initial: {
     app: { name: 'Vogo' },
     logo: { source: '/built-in-logo.webp', sourceDark: undefined },
@@ -12,6 +13,9 @@ const preferences = vi.hoisted(() => ({
 }));
 
 vi.mock('@vben/preferences', () => ({
+  get preferences() {
+    return preferences.current;
+  },
   preferencesManager: { getInitialPreferences: () => preferences.initial },
   updatePreferences: preferences.update,
 }));
@@ -55,7 +59,12 @@ function appearanceUpdates() {
 }
 
 beforeEach(() => {
-  preferences.update.mockClear();
+  preferences.current.theme.colorPrimary = preferences.initial.theme.colorPrimary;
+  preferences.update.mockReset();
+  preferences.update.mockImplementation((update) => {
+    if (update.theme?.colorPrimary)
+      preferences.current.theme.colorPrimary = update.theme.colorPrimary;
+  });
   localStorage.clear();
   document.head.innerHTML = '<link rel="icon" href="/favicon.ico" />';
 });
@@ -107,6 +116,12 @@ describe('tenant brand', () => {
       theme: { builtinType: 'default', colorPrimary: 'hsl(212 100% 45%)' },
     });
     expect(favicon()).toBe('/favicon.ico');
+  });
+
+  it('keeps the color a user picked when the tenant has no brand color', () => {
+    preferences.current.theme.colorPrimary = '#7c3aed';
+    applyTenantBrand(base);
+    expect(brandUpdates().at(-1)).not.toHaveProperty('theme');
   });
 
   it('applies a default appearance once, then leaves the choice to the user', () => {

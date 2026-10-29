@@ -73,6 +73,7 @@ func TestConfigDefinitionValidation(t *testing.T) {
 		{"footer.serviceEmail", "", true},
 		{"footer.serviceEmail", "not-an-email", false},
 		{"footer.serviceEmail", "a b@nova.example.com", false},
+		{"footer.serviceEmail", "help@nova.example.com?subject=hi", false},
 	} {
 		def, ok := DefinitionFor(tc.key)
 		if !ok {

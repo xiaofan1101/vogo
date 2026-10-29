@@ -18,6 +18,7 @@
 | `apps/server/` 后端代码、接口或配置 | [后端规则](apps/server/AGENTS.md) |
 | 主应用及其使用的前端共享包 | [前端规则](apps/web-antd-vogo/AGENTS.md)；共享包目录以所在模块现有结构为准 |
 | 数据库查询、写入、结构、迁移、备份恢复或维护 | [数据库约束](docs/database-development.md) |
+| 新增或修改字典、内置字典，或在页面、代码生成器中引用字典编码 | [字典约定](docs/dictionaries.md) |
 | GoFrame 代码或明确引入 GoFrame | [仓库 goframe-v2 技能](.agents/skills/goframe-v2/SKILL.md)，再按任务选资料；通用 Go、前端、Shell、纯文档任务无需加载 |
 | 维护代理规则、技能或工作流 | [维护说明](docs/agent-instructions.md) |
 

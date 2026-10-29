@@ -124,7 +124,6 @@ CREATE TABLE public.tenant (
     archive_status character varying(16) DEFAULT 'active'::character varying NOT NULL,
     archived_at timestamp with time zone,
     purge_after timestamp with time zone,
-    system_name character varying(100) DEFAULT ''::character varying NOT NULL,
     CONSTRAINT tenant_pkey PRIMARY KEY (id),
     CONSTRAINT chk_tenant_archive_status CHECK (archive_status IN ('active', 'archived', 'purging', 'purged')),
     CONSTRAINT chk_tenant_archive_timestamps CHECK (
@@ -468,7 +467,6 @@ COMMENT ON COLUMN public.tenant.sort IS '排序';
 COMMENT ON COLUMN public.tenant.archive_status IS '归档状态: active/archived/purging/purged';
 COMMENT ON COLUMN public.tenant.archived_at IS '归档完成时间';
 COMMENT ON COLUMN public.tenant.purge_after IS '允许清理租户 schema 的最早时间';
-COMMENT ON COLUMN public.tenant.system_name IS '租户前台显示系统名称';
 COMMENT ON TABLE public.tenant_backup_record IS '租户备份记录表';
 COMMENT ON COLUMN public.tenant_backup_record.attempts IS '已领取执行次数，恢复重试也计入';
 COMMENT ON COLUMN public.tenant_backup_record.lease_token IS '当前执行租约标识，防止过期执行者覆盖结果';
@@ -519,9 +517,9 @@ COMMENT ON COLUMN public.tenant_renewal_record.old_expire_at IS '续费前到期
 COMMENT ON COLUMN public.tenant_renewal_record.new_expire_at IS '续费后到期时间';
 COMMENT ON TABLE public.tenant_subscription IS '租户订阅表';
 -- seed: public.tenant
-INSERT INTO public.tenant (id, name, schema_mode, schema_name, db_host, status, remark, created_at, updated_at, package_id, contact_name, contact_phone, contact_email, domain, logo, theme, expire_at, grace_days, sort, created_by, updated_by, deleted_by, deleted_at, archive_status, archived_at, purge_after, system_name)
+INSERT INTO public.tenant (id, name, schema_mode, schema_name, db_host, status, remark, created_at, updated_at, package_id, contact_name, contact_phone, contact_email, domain, logo, theme, expire_at, grace_days, sort, created_by, updated_by, deleted_by, deleted_at, archive_status, archived_at, purge_after)
 VALUES
-  ('default', '默认租户', 'shared', 'shared', NULL, 1, NULL, NOW(), NOW(), NULL, NULL, NULL, NULL, NULL, NULL, '{}', NULL, 7, 0, NULL, NULL, NULL, NULL, 'active', NULL, NULL, '');
+  ('default', '默认租户', 'shared', 'shared', NULL, 1, NULL, NOW(), NOW(), NULL, NULL, NULL, NULL, NULL, NULL, '{}', NULL, 7, 0, NULL, NULL, NULL, NULL, 'active', NULL, NULL);
 
 -- isolated schema 的 DDL 必须与租户元数据处于同一事务。函数 owner 无登录能力，
 -- 运行角色只能执行该固定流程，不能直接获得数据库 CREATE 或任意 DDL 权限。

@@ -248,8 +248,6 @@
     "renewTitle": "租户续费",
     "remarkPlaceholder": "请输入备注",
     "sortPlaceholder": "请输入排序",
-    "systemName": "系统名称",
-    "systemNamePlaceholder": "默认使用租户名称",
     "tenantIdPlaceholder": "留空自动生成",
     "tabBasic": "基本信息",
     "tabDomainTheme": "域名与主题",

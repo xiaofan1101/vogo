@@ -37,5 +37,4 @@ type Tenant struct {
 	ArchiveStatus string      `json:"archive_status" orm:"archive_status" description:"归档状态: active/archived/purging/purged"`
 	ArchivedAt    *gtime.Time `json:"archived_at"    orm:"archived_at"    description:"归档完成时间"`
 	PurgeAfter    *gtime.Time `json:"purge_after"    orm:"purge_after"    description:"允许清理租户 schema 的最早时间"`
-	SystemName    string      `json:"system_name"    orm:"system_name"    description:"租户前台显示系统名称"`
 }

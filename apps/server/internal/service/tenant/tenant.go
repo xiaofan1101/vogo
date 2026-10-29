@@ -79,7 +79,7 @@ func (s *sTenant) List(ctx context.Context, req *model.TenantListInput) (*model.
 
 	var result []model.TenantItem
 	if err = buildModel().
-		Fields(`t.id,t.name,COALESCE(t.system_name,'') AS system_name,t.package_id,
+		Fields(`t.id,t.name,t.package_id,
 			COALESCE(tp.name,'') AS package_name,t.schema_mode,t.contact_name,t.contact_phone,
 			t.domain,t.expire_at,t.status,t.sort,t.created_by,t.updated_by,t.created_at,t.updated_at`).
 		Order("t.sort ASC,t.created_at DESC").
@@ -106,7 +106,7 @@ func (s *sTenant) Detail(ctx context.Context, id string) (*model.TenantDetailOut
 		LeftJoin("public."+dao.TenantPackage.Table()+" tp", "tp.id=t.package_id AND tp.deleted_at IS NULL").
 		Fields(`t.id,t.name,t.package_id,COALESCE(tp.name,'') AS package_name,t.schema_mode,t.schema_name,
 			t.contact_name,t.contact_phone,t.contact_email,t.domain,t.logo,t.theme,t.expire_at,
-			t.grace_days,t.status,t.sort,t.remark,t.created_at,COALESCE(t.system_name,'') AS system_name`).
+			t.grace_days,t.status,t.sort,t.remark,t.created_at`).
 		Where("t.id", id).
 		Scan(&result)
 	if err != nil && !dbmodel.IsNoRows(err) {
@@ -170,7 +170,7 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 				Name: req.Name, PackageId: req.PackageId, ContactName: req.ContactName,
 				ContactPhone: req.ContactPhone, ContactEmail: req.ContactEmail, Domain: req.Domain,
 				Logo: req.Logo, Theme: gjson.New(req.Theme), ExpireAt: expireAt, GraceDays: req.GraceDays,
-				Status: req.Status, Sort: req.Sort, Remark: req.Remark, SystemName: req.SystemName,
+				Status: req.Status, Sort: req.Sort, Remark: req.Remark,
 				UpdatedBy: userId,
 			}).Update()
 		if err != nil {
@@ -219,7 +219,7 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 			PackageId: req.PackageId, ContactName: req.ContactName, ContactPhone: req.ContactPhone,
 			ContactEmail: req.ContactEmail, Domain: req.Domain, Logo: req.Logo, Theme: gjson.New(req.Theme),
 			ExpireAt: expireAt, GraceDays: req.GraceDays, Status: req.Status, Sort: req.Sort,
-			Remark: req.Remark, SystemName: req.SystemName, CreatedBy: userId,
+			Remark: req.Remark, CreatedBy: userId,
 		}).Insert()
 		if err != nil {
 			return err

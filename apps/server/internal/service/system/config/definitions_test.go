@@ -53,7 +53,7 @@ func TestConfigDefinitionValidation(t *testing.T) {
 		{"auth.singleSessionOnly", "true", true},
 		{"system.timezone", "Mars/Base", false},
 		{"system.timezone", "Asia/Shanghai", true},
-		{"site.name", " ", false},
+		{BrandSystemNameKey, " ", false},
 		{"tenant.defaultHomePath", "analytics", false},
 		{"member.checkinPoints", "5", true},
 		{"export.retentionDays", "0", false},

@@ -2087,8 +2087,7 @@
         "deleted_at",
         "archive_status",
         "archived_at",
-        "purge_after",
-        "system_name"
+        "purge_after"
       ],
       "owner": "tenant",
       "table": "tenant"
@@ -25861,21 +25860,6 @@
         },
         {
           "allowedModes": ["hidden", "readonly", "editable"],
-          "code": "systemName",
-          "column": "system_name",
-          "columnPath": [],
-          "defaultMode": "editable",
-          "fixedReason": "",
-          "group": "business",
-          "name": "系统名称",
-          "nameEn": "System name",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": true
-        },
-        {
-          "allowedModes": ["hidden", "readonly", "editable"],
           "code": "theme",
           "column": "theme",
           "columnPath": [],
@@ -31501,7 +31485,6 @@
         "schemaName": "tenant.schemaName",
         "sort": "tenant.sort",
         "status": "tenant.status",
-        "systemName": "tenant.systemName",
         "theme": "tenant.theme"
       },
       "queries": {},
@@ -31525,7 +31508,6 @@
         "items[].schemaMode": "tenant.schemaMode",
         "items[].sort": "tenant.sort",
         "items[].status": "tenant.status",
-        "items[].systemName": "tenant.systemName",
         "items[].updatedAt": "tenant.updatedAt",
         "items[].updatedBy": "tenant.updatedBy",
         "items[].updatedByName": "tenant.updatedByName"
@@ -33429,7 +33411,6 @@
         "schemaMode": "tenant.schemaMode",
         "sort": "tenant.sort",
         "status": "tenant.status",
-        "systemName": "tenant.systemName",
         "theme": "tenant.theme"
       },
       "operation": "TenantEdit",

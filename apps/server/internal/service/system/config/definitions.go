@@ -27,7 +27,7 @@ const (
 )
 
 // ConfigGroups 是系统配置页的分组顺序。
-var ConfigGroups = []string{"basic", "auth", "security", "monitor", "member", "export", "upload", "audit"}
+var ConfigGroups = []string{"basic", "brand", "auth", "security", "monitor", "member", "export", "upload", "audit"}
 
 // Definition 描述系统配置页维护的一项配置。名称由后端定义，不随界面语言写入数据库。
 type Definition struct {
@@ -56,12 +56,13 @@ func retention(key, name, remark, value string) Definition {
 }
 
 var definitions = []Definition{
-	{Key: "site.name", Group: "basic", Name: "平台名称", Remark: "用于后台标题和默认展示", Kind: KindString, Default: "Vogo SaaS 平台", Required: true},
 	{Key: "site.adminEntryEnabled", Group: "basic", Name: "显示后台入口", Remark: "官网是否展示后台入口", Kind: KindBool, Default: "true"},
 	{Key: "tenant.defaultHomePath", Group: "basic", Name: "默认首页路径", Remark: "后台登录后的默认首页", Kind: KindString, Default: "/analytics", Required: true, check: checkHomePath},
 	{Key: "system.maintenance.enabled", Group: "basic", Name: "维护模式", Remark: "是否进入系统维护状态", Kind: KindBool, Default: "false"},
 	{Key: "system.maintenance.message", Group: "basic", Name: "维护提示文案", Remark: "维护模式对用户展示的提示", Kind: KindText, Default: "系统维护中，请稍后再试"},
 	{Key: "system.timezone", Group: "basic", Name: "系统时区", Remark: "系统默认时区", Kind: KindString, Default: "Asia/Shanghai", Required: true, Platform: true, check: checkTimezone},
+
+	{Key: BrandSystemNameKey, Group: "brand", Name: "系统名称", Remark: "登录页和官网显示的名称，未设置时使用平台的名称", Kind: KindString, Default: "Vogo SaaS 平台", Required: true, Inherit: true},
 
 	{Key: "auth.accessTokenExpireMinutes", Group: "auth", Name: "访问令牌有效分钟数", Remark: "后台访问令牌有效时间", Kind: KindNumber, Default: "120", Min: 5, Max: 1440, Inherit: true},
 	{Key: "auth.refreshTokenExpireDays", Group: "auth", Name: "刷新令牌有效天数", Remark: "后台刷新令牌有效时间", Kind: KindNumber, Default: "7", Min: 1, Max: 90, Inherit: true},

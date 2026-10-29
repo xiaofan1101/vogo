@@ -21,7 +21,6 @@ type TenantItem struct {
 	AuditInfo
 	Id           string `json:"id"`
 	Name         string `json:"name"`
-	SystemName   string `json:"system_name"`
 	PackageId    string `json:"package_id"`
 	PackageName  string `json:"package_name"`
 	SchemaMode   string `json:"schema_mode"`
@@ -36,7 +35,6 @@ type TenantItem struct {
 type TenantDetailOutput struct {
 	Id           string                 `json:"id"`
 	Name         string                 `json:"name"`
-	SystemName   string                 `json:"system_name"`
 	PackageId    string                 `json:"package_id"`
 	PackageName  string                 `json:"package_name"`
 	SchemaMode   string                 `json:"schema_mode"`
@@ -90,7 +88,6 @@ type TenantPublicConfigOutput struct {
 type TenantEditInput struct {
 	Id           string                 `json:"id"`
 	Name         string                 `json:"name"`
-	SystemName   string                 `json:"systemName"`
 	PackageId    string                 `json:"packageId"`
 	SchemaMode   string                 `json:"schemaMode"`
 	ContactName  string                 `json:"contactName"`

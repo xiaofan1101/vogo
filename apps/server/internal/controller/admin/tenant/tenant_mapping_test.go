@@ -11,7 +11,7 @@ import (
 func TestTenantDetailResponsePreservesAPIContract(t *testing.T) {
 	override := int64(80)
 	got := tenantDetailResponse(&model.TenantDetailOutput{
-		Id: "tenant-a", Name: "Tenant A", SystemName: "Vogo A", PackageId: "package-a",
+		Id: "tenant-a", Name: "Tenant A", PackageId: "package-a",
 		PackageName: "Package A", SchemaMode: "isolated", SchemaName: "tenant_a",
 		ContactName: "Alice", ContactPhone: "10086", ContactEmail: "a@example.com",
 		Domain: "a.example.com", Logo: "logo", Theme: map[string]interface{}{"color": "blue"},
@@ -22,7 +22,7 @@ func TestTenantDetailResponsePreservesAPIContract(t *testing.T) {
 		}},
 	})
 	want := &v1.TenantDetailRes{
-		Id: "tenant-a", Name: "Tenant A", SystemName: "Vogo A", PackageId: "package-a",
+		Id: "tenant-a", Name: "Tenant A", PackageId: "package-a",
 		PackageName: "Package A", SchemaMode: "isolated", SchemaName: "tenant_a",
 		ContactName: "Alice", ContactPhone: "10086", ContactEmail: "a@example.com",
 		Domain: "a.example.com", Logo: "logo", Theme: map[string]interface{}{"color": "blue"},

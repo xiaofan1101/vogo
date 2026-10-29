@@ -248,8 +248,6 @@
     "renewSuccess": "Renewal completed",
     "renewTitle": "Renew Tenant",
     "sortPlaceholder": "Enter a sort order",
-    "systemName": "System Name",
-    "systemNamePlaceholder": "Uses the tenant name by default",
     "tabBasic": "Basic Information",
     "tabDomainTheme": "Domain & Theme",
     "tenantIdPlaceholder": "Leave blank to generate automatically",

@@ -277,10 +277,7 @@ func (s *sTenantRuntime) PublicConfig(ctx context.Context, req *model.TenantPubl
 
 func (s *sTenantRuntime) applyPublicSystemConfig(ctx context.Context, result *model.TenantPublicConfigOutput) error {
 	return tenancy.Service().WithTenantContext(ctx, result.TenantId, func(ctx context.Context, tx gdb.TX) error {
-		siteName := strings.TrimSpace(systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, "site.name", result.SystemName))
-		if siteName != "" {
-			result.SystemName = siteName
-		}
+		result.SystemName = strings.TrimSpace(systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, systemconfig.BrandSystemNameKey, ""))
 		result.AdminEntryEnabled = systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, result.TenantId, "site.adminEntryEnabled", true)
 		result.DefaultHomePath = systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, "tenant.defaultHomePath", "/analytics")
 		result.RememberAccountEnabled = systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, result.TenantId, "auth.rememberAccountEnabled", true)
@@ -305,8 +302,7 @@ func shouldFallbackTenantPublicConfigToDefault(tenantId, host string, err error)
 
 func buildTenantPublicConfigQuery(where string) string {
 	return fmt.Sprintf(`
-		SELECT t.id AS tenant_id, t.name, COALESCE(NULLIF(to_jsonb(t)->>'system_name', ''), t.name) AS system_name,
-		       t.domain, t.logo, t.theme, t.status
+		SELECT t.id AS tenant_id, t.name, t.domain, t.logo, t.theme, t.status
 		  FROM public.tenant t
 		 WHERE %s
 	`, where)

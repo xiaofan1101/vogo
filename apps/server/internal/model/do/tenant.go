@@ -39,5 +39,4 @@ type Tenant struct {
 	ArchiveStatus any         // 归档状态: active/archived/purging/purged
 	ArchivedAt    *gtime.Time // 归档完成时间
 	PurgeAfter    *gtime.Time // 允许清理租户 schema 的最早时间
-	SystemName    any         // 租户前台显示系统名称
 }

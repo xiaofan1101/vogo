@@ -25,16 +25,16 @@ vi.mock('#/api/system/config', () => ({
 const settings = [
   {
     defaultValue: 'Vogo SaaS 平台',
-    group: 'basic',
-    inherit: false,
-    key: 'site.name',
+    group: 'brand',
+    inherit: true,
+    key: 'brand.systemName',
     kind: 'string',
     max: 0,
     min: 0,
-    name: '平台名称',
+    name: '系统名称',
     options: [],
     remark: '',
-    source: 'default',
+    source: 'platform',
     value: 'Vogo SaaS 平台',
   },
   {

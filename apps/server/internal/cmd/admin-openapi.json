@@ -20557,9 +20557,6 @@
             "format": "int32",
             "type": "integer"
           },
-          "systemName": {
-            "type": "string"
-          },
           "theme": {
             "additionalProperties": true,
             "type": "object"
@@ -20617,9 +20614,6 @@
             "default": 1,
             "format": "int32",
             "type": "integer"
-          },
-          "systemName": {
-            "type": "string"
           },
           "theme": {
             "additionalProperties": true,
@@ -20690,9 +20684,6 @@
           "status": {
             "format": "int32",
             "type": "integer"
-          },
-          "systemName": {
-            "type": "string"
           },
           "updatedAt": {
             "type": "string"

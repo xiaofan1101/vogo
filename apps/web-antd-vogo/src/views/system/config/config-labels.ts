@@ -4,12 +4,12 @@ import { $t } from '#/locales';
 
 /** 配置项在界面上的多语言名称；没有登记的配置显示服务端定义的名称。 */
 const CONFIG_LABELS: Record<string, string> = {
-  'site.name': 'system.texts.platformName',
   'site.adminEntryEnabled': 'system.texts.showAdminPortalEntry',
   'tenant.defaultHomePath': 'system.texts.defaultHomePath',
   'system.maintenance.enabled': 'system.texts.maintenanceMode',
   'system.maintenance.message': 'system.texts.maintenanceMessage',
   'system.timezone': 'system.texts.systemTimezone',
+  'brand.systemName': 'system.texts.systemName',
   'auth.accessTokenExpireMinutes': 'system.texts.accessTokenValidityInMinutes',
   'auth.refreshTokenExpireDays': 'system.texts.refreshTokenValidityInDays',
   'auth.singleSessionOnly': 'system.texts.keepOnlyOneSessionPerAccount',
@@ -44,6 +44,7 @@ const GROUP_TITLES: Record<string, string> = {
   audit: 'system.texts.auditConfiguration',
   auth: 'system.texts.loginAuthorization',
   basic: 'system.texts.basicConfiguration',
+  brand: 'system.texts.brandConfiguration',
   export: 'system.texts.exportConfiguration',
   member: 'system.texts.memberConfiguration',
   monitor: 'system.texts.monitoringConfiguration',

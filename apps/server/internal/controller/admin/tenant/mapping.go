@@ -19,7 +19,7 @@ func tenantListResponse(output *model.TenantListOutput) *v1.TenantListRes {
 	for i, item := range output.Items {
 		items[i] = v1.TenantItem{
 			AuditInfo: commonController.MapAuditInfo(item.AuditInfo),
-			Id:        item.Id, Name: item.Name, SystemName: item.SystemName,
+			Id:        item.Id, Name: item.Name,
 			PackageId: item.PackageId, PackageName: item.PackageName,
 			SchemaMode: item.SchemaMode, ContactName: item.ContactName,
 			ContactPhone: item.ContactPhone, Domain: item.Domain, ExpireAt: item.ExpireAt,
@@ -39,7 +39,7 @@ func tenantDetailResponse(output *model.TenantDetailOutput) *v1.TenantDetailRes 
 		}
 	}
 	return &v1.TenantDetailRes{
-		Id: output.Id, Name: output.Name, SystemName: output.SystemName,
+		Id: output.Id, Name: output.Name,
 		PackageId: output.PackageId, PackageName: output.PackageName,
 		SchemaMode: output.SchemaMode, SchemaName: output.SchemaName,
 		ContactName: output.ContactName, ContactPhone: output.ContactPhone,
@@ -52,7 +52,7 @@ func tenantDetailResponse(output *model.TenantDetailOutput) *v1.TenantDetailRes 
 
 func tenantEditInput(req *v1.TenantEditReq) *model.TenantEditInput {
 	return &model.TenantEditInput{
-		Id: req.Id, Name: req.Name, SystemName: req.SystemName, PackageId: req.PackageId,
+		Id: req.Id, Name: req.Name, PackageId: req.PackageId,
 		SchemaMode: req.SchemaMode, ContactName: req.ContactName, ContactPhone: req.ContactPhone,
 		ContactEmail: req.ContactEmail, Domain: req.Domain, Logo: req.Logo, Theme: req.Theme,
 		ExpireAt: req.ExpireAt, GraceDays: req.GraceDays, Status: req.Status,

@@ -311,7 +311,6 @@
   "archive_status": "归档状态",
   "archived_at": "归档时间",
   "purge_after": "计划清理时间",
-  "system_name": "系统名称",
   "size": "文件大小",
   "driver": "存储驱动",
   "object_key": "存储对象标识",

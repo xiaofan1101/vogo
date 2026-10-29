@@ -47,7 +47,6 @@ type TenantColumns struct {
 	ArchiveStatus string // 归档状态: active/archived/purging/purged
 	ArchivedAt    string // 归档完成时间
 	PurgeAfter    string // 允许清理租户 schema 的最早时间
-	SystemName    string // 租户前台显示系统名称
 }
 
 // tenantColumns holds the columns for the table tenant.
@@ -78,7 +77,6 @@ var tenantColumns = TenantColumns{
 	ArchiveStatus: "archive_status",
 	ArchivedAt:    "archived_at",
 	PurgeAfter:    "purge_after",
-	SystemName:    "system_name",
 }
 
 // NewTenantDao creates and returns a new DAO object for table data access.

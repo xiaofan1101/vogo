@@ -14,6 +14,8 @@ import (
 )
 
 const (
+	// BrandSystemNameKey 是登录页和官网显示的系统名称，租户没设置时使用平台的名称。
+	BrandSystemNameKey  = "brand.systemName"
 	SiteTemplateKey     = "site.template"
 	SiteBrandColorKey   = "site.brandColor"
 	DefaultSiteTemplate = "clean"

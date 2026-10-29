@@ -22,7 +22,6 @@ func TestBuildTenantPublicConfigQueryDoesNotEmbedLimit(t *testing.T) {
 
 		t.Assert(strings.Contains(strings.ToLower(query), "limit 1"), false)
 		t.Assert(strings.Contains(query, "deleted_at IS NULL AND id = $1"), true)
-		t.Assert(strings.Contains(query, "to_jsonb(t)->>'system_name'"), true)
 	})
 }
 

@@ -6,7 +6,6 @@ export namespace TenantApi {
   export interface Item extends AuditInfo {
     id: string;
     name: string;
-    systemName: string;
     packageId: string;
     packageName: string;
     schemaMode: string;
@@ -20,7 +19,6 @@ export namespace TenantApi {
   export interface Detail {
     id: string;
     name: string;
-    systemName: string;
     packageId: string;
     packageName: string;
     schemaMode: string;
@@ -61,7 +59,6 @@ export namespace TenantApi {
   export interface EditParams {
     id?: string;
     name: string;
-    systemName?: string;
     packageId: string;
     schemaMode?: string;
     contactName: string;

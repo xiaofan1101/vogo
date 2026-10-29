@@ -45,7 +45,6 @@ const formState = ref<TenantApi.EditParams>({
   schemaMode: 'shared',
   sort: 0,
   status: 1,
-  systemName: '',
   theme: { darkMode: 'auto', primaryColor: '#1677ff' },
 });
 
@@ -161,7 +160,6 @@ watch(open, async (val) => {
         schemaMode: props.record.schemaMode,
         sort: 0,
         status: props.record.status,
-        systemName: props.record.systemName || '',
         theme: { darkMode: 'auto', primaryColor: '#1677ff' },
       };
       // Load package defaults.
@@ -181,7 +179,6 @@ watch(open, async (val) => {
         schemaMode: 'shared',
         sort: 0,
         status: 1,
-        systemName: '',
         theme: { darkMode: 'auto', primaryColor: '#1677ff' },
       };
       // Reset quota overrides.
@@ -375,12 +372,6 @@ async function handleOk() {
             <a-input
               v-model:value="formState.logo"
               :placeholder="$t('tenant.list.logoPlaceholder')"
-            />
-          </a-form-item>
-          <a-form-item :label="$t('tenant.list.systemName')" name="systemName">
-            <a-input
-              v-model:value="formState.systemName"
-              :placeholder="$t('tenant.list.systemNamePlaceholder')"
             />
           </a-form-item>
           <a-form-item :label="$t('tenant.list.themeColor')">

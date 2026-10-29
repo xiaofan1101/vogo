@@ -25,8 +25,8 @@ func TestTenantSettingsInheritPlatformValuesPostgres(t *testing.T) {
 	if got := Config().RuntimeIntForTenant(ctx, tenantID, "security.login.maxFailedAttempts", 99); got != 5 {
 		t.Fatalf("tenant must inherit the platform lock threshold, got %d", got)
 	}
-	if got := Config().RuntimeStringForTenant(ctx, tenantID, "site.name", "fallback"); got != "fallback" {
-		t.Fatalf("site name must not be inherited from the platform, got %q", got)
+	if got := Config().RuntimeStringForTenant(ctx, tenantID, "tenant.defaultHomePath", "fallback"); got != "fallback" {
+		t.Fatalf("home path must not be inherited from the platform, got %q", got)
 	}
 
 	settings, err := Config().Settings(ctx)
@@ -36,8 +36,8 @@ func TestTenantSettingsInheritPlatformValuesPostgres(t *testing.T) {
 	if setting, ok := settingByKey(t, settings, "security.login.maxFailedAttempts"); !ok || setting.Value != "5" || setting.Source != model.ConfigSourcePlatform {
 		t.Fatalf("inherited setting must show the platform value, got %+v", setting)
 	}
-	if setting, ok := settingByKey(t, settings, "site.name"); !ok || setting.Value != "Vogo SaaS 平台" || setting.Source != model.ConfigSourceDefault {
-		t.Fatalf("unset site name must show the default value, got %+v", setting)
+	if setting, ok := settingByKey(t, settings, "tenant.defaultHomePath"); !ok || setting.Value != "/analytics" || setting.Source != model.ConfigSourceDefault {
+		t.Fatalf("unset home path must show the default value, got %+v", setting)
 	}
 	if _, ok := settingByKey(t, settings, "system.timezone"); ok {
 		t.Fatal("tenants must not see platform-wide settings")

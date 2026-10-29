@@ -141,7 +141,7 @@ const (
 }
 ```
 
-**`dictType` 字段说明**：值为 0 表示不绑定字典。非零值为字典类型的字符串标识（如 `"sys_status"`），前端在 selects API 中获取所有可用的字典类型列表。实际上 `dictType` 在 JSON 中存储为字符串（字典类型的 `dictType` 字段值），显示时使用字典标签。值为 `0` 或空字符串 `""` 均表示不绑定。
+**`dictType` 字段说明**：值为 0 表示不绑定字典。非零值为字典类型的字符串标识（如 `"sys_common_status"`），前端在 selects API 中获取所有可用的字典类型列表。实际上 `dictType` 在 JSON 中存储为字符串（字典类型的 `dictType` 字段值），显示时使用字典标签。值为 `0` 或空字符串 `""` 均表示不绑定。
 
 ## 后端 API
 
@@ -221,7 +221,7 @@ type GenSelectsRes struct {
 }
 ```
 
-`DictTypes` 的 `Value` 为字典类型的 `dict_type` 字符串值（如 `"sys_status"`），`Label` 为字典类型名称（如 `"系统状态"`）。数据从 `shared.sys_dict_type` 表实时查询。
+`DictTypes` 的 `Value` 为字典类型的 `dict_type` 字符串值（如 `"sys_common_status"`），`Label` 为字典类型名称（如 `"通用状态"`）。数据从 `shared.sys_dict_type` 表实时查询。
 
 #### GenCodesEditReq/Res（增强）
 
@@ -312,7 +312,7 @@ type GenExecuteReq struct {
 | varchar/text 短 (≤500)           | Input                               | 2            | LIKE %...% | true   | true   | true    | false  |
 | text 长 (>500)                   | InputTextarea                       | 2            | —          | true   | false  | false   | false  |
 | int/bigint                       | InputNumber                         | 1            | =          | true   | true   | false   | false  |
-| smallint + 名含 status           | Select + dictType="sys_status"      | 1            | =          | false  | true   | true    | false  |
+| smallint + 名含 status           | Select + dictType="sys_common_status" | 1            | =          | false  | true   | true    | false  |
 | boolean                          | Switch                              | 1            | =          | true   | true   | false   | false  |
 | timestamp/datetime               | Time                                | 1            | BETWEEN    | false  | true   | false   | false  |
 | 名含 image/avatar/logo           | UploadImage                         | 1            | —          | true   | true   | false   | false  |
@@ -333,7 +333,7 @@ type GenExecuteReq struct {
 - `align`：默认 `"left"`
 - `width`：默认 `100`，`InputTextarea`/`InputEditor` 类型默认 `300`，时间类型默认 `180`
 - `isExport`：与 `isList` 默认值一致
-- `dictType`：默认 `0`（不绑定），仅 status 字段自动绑定 `"sys_status"`
+- `dictType`：默认 `0`（不绑定），仅 status 字段自动绑定 `"sys_common_status"`
 - `unique`：默认 `false`
 
 ### 同步字段逻辑

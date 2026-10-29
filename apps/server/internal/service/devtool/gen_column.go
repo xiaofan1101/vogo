@@ -188,7 +188,7 @@ func inferColumn(col parser.Column, genType int, id int) map[string]interface{} 
 	// 规则9: 状态字段（整数类型）
 	case strings.Contains(nameLower, "status") && isIntType(col.GoType):
 		m["formMode"] = consts.FormModeSelect
-		m["dictType"] = "sys_status"
+		m["dictType"] = "sys_common_status"
 		m["isEdit"] = false
 		m["isList"] = true
 		m["isQuery"] = true

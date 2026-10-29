@@ -363,7 +363,7 @@ git commit -m "feat(gen): 重写代码生成 API 定义"
 5. `created_by`/`updated_by`/`deleted_by` → `InputNumber`, 全部 false
 6. `sort` → `InputNumber`, `isEdit=true`, `isList=true`, `isSort=true`
 7. `remark` → `InputTextarea`, `formGridSpan=2`, `isEdit=true`
-8. 名含 `status` + smallint → `Select`, `dictType="sys_status"`, `isList=true`, `isQuery=true`
+8. 名含 `status` + smallint → `Select`, `dictType="sys_common_status"`, `isList=true`, `isQuery=true`
 9. 名含 `image`/`avatar`/`logo` → `UploadImage`
 10. 名含 `file`/`attach` → `UploadFile`
 11. 名含 `content`/`body` → `InputEditor`, `formGridSpan=2`, `width=300`

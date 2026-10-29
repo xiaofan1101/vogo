@@ -641,12 +641,13 @@ func isUpdatePermissionRequest(r *ghttp.Request) bool {
 
 // requestCarriesRecordID 判断请求是否指向已有记录。GoFrame 绑定参数时不区分大小写并忽略
 // _ - 空格等符号，这里按同样的规则识别 id，避免把参数写成 Id 时按「新增」放行后却修改了已有数据。
+// 和服务一样按转换成整数后大于 0 判断：写成 "00"、负数或非数字时服务会新建，权限也必须按新增要求。
 func requestCarriesRecordID(params map[string]any) bool {
 	for key, value := range params {
 		if !strings.EqualFold(recordIDKeyPattern.ReplaceAllString(key, ""), "id") {
 			continue
 		}
-		if id := strings.TrimSpace(gconv.String(value)); id != "" && id != "0" {
+		if gconv.Int64(strings.TrimSpace(gconv.String(value))) > 0 {
 			return true
 		}
 	}

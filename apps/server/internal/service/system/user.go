@@ -619,6 +619,9 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			if err := checkUserDataScopeAccess(ctx, req.Id); err != nil {
 				return err
 			}
+			if err := ensureAccountWithinActorScopeTx(ctx, tx, tenantId, req.Id); err != nil {
+				return err
+			}
 			if err := ensureDirectoryProfileTx(ctx, tx, tenantId, req.Id, req.RealName, req.Email, req.Phone, nil); err != nil {
 				return err
 			}

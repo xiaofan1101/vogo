@@ -14093,6 +14093,7 @@
             "type": "integer"
           },
           "name": {
+            "maxLength": 64,
             "type": "string"
           },
           "pid": {
@@ -18489,6 +18490,7 @@
       "admin.system.PostEditReq": {
         "properties": {
           "code": {
+            "maxLength": 64,
             "type": "string"
           },
           "id": {
@@ -18496,6 +18498,7 @@
             "type": "integer"
           },
           "name": {
+            "maxLength": 64,
             "type": "string"
           },
           "remark": {
@@ -19123,6 +19126,7 @@
             "type": "string"
           },
           "code": {
+            "maxLength": 64,
             "type": "string"
           },
           "dataScope": {
@@ -19155,6 +19159,7 @@
             "type": "array"
           },
           "name": {
+            "maxLength": 64,
             "type": "string"
           },
           "remark": {
@@ -19208,6 +19213,7 @@
             "type": "string"
           },
           "code": {
+            "maxLength": 64,
             "type": "string"
           },
           "dataScope": {
@@ -19240,6 +19246,7 @@
             "type": "array"
           },
           "name": {
+            "maxLength": 64,
             "type": "string"
           },
           "remark": {
@@ -19833,6 +19840,7 @@
       "admin.system.UserEditReq": {
         "properties": {
           "avatar": {
+            "maxLength": 255,
             "type": "string"
           },
           "deptId": {
@@ -19848,6 +19856,7 @@
           },
           "email": {
             "format": "email",
+            "maxLength": 128,
             "type": "string"
           },
           "gender": {
@@ -19868,13 +19877,16 @@
             "type": "string"
           },
           "phone": {
+            "maxLength": 20,
             "pattern": "^[0-9+() -]*$",
             "type": "string"
           },
           "postIds": {
+            "maxLength": 255,
             "type": "string"
           },
           "realName": {
+            "maxLength": 64,
             "type": "string"
           },
           "remark": {
@@ -19902,6 +19914,7 @@
             "type": "integer"
           },
           "username": {
+            "maxLength": 64,
             "type": "string"
           },
           "validFrom": {
@@ -20190,12 +20203,12 @@
       "admin.system.UserProfileUpdateReq": {
         "properties": {
           "avatar": {
-            "maxLength": 500,
-            "minLength": 0,
+            "maxLength": 255,
             "type": "string"
           },
           "email": {
             "format": "email",
+            "maxLength": 128,
             "type": "string"
           },
           "gender": {
@@ -20208,12 +20221,12 @@
             "type": "integer"
           },
           "phone": {
+            "maxLength": 20,
             "pattern": "^[0-9+() -]*$",
             "type": "string"
           },
           "realName": {
-            "maxLength": 100,
-            "minLength": 0,
+            "maxLength": 64,
             "type": "string"
           }
         },

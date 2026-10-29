@@ -151,15 +151,24 @@ func identitySecretAuthorityChanged(old, next directory.Config) bool {
 
 // ensureIdentityMappingRolesGrantableTx 身份源映射的角色会在登录时授予账号，新增的映射按授予角色的规则检查。
 func ensureIdentityMappingRolesGrantableTx(ctx context.Context, tx gdb.TX, tenant string, sourceId int64, roles []int64) error {
-	previous, err := sourceMappingsTx(ctx, tx, sourceId)
+	added, err := addedIdentityMappingRolesTx(ctx, tx, sourceId, roles)
 	if err != nil {
 		return err
+	}
+	return ensureRolesGrantableTx(ctx, tx, tenant, added)
+}
+
+// addedIdentityMappingRolesTx 返回这次保存新增的映射角色。
+func addedIdentityMappingRolesTx(ctx context.Context, tx gdb.TX, sourceId int64, roles []int64) ([]int64, error) {
+	previous, err := sourceMappingsTx(ctx, tx, sourceId)
+	if err != nil {
+		return nil, err
 	}
 	current := make([]int64, 0, len(previous))
 	for _, mapping := range previous {
 		current = append(current, mapping.RoleId)
 	}
-	return ensureRolesGrantableTx(ctx, tx, tenant, addedInt64s(roles, current))
+	return addedInt64s(roles, current), nil
 }
 
 func sourceMappingsTx(ctx context.Context, tx gdb.TX, id int64) ([]model.IdentityMapping, error) {
@@ -365,7 +374,12 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 			roles = append(roles, mapping.RoleId)
 		}
 		if len(roles) > 0 {
-			if err := ensureTenantRoleIdsAssignable(ctx, tenant, roles); err != nil {
+			// 已保存的映射可能指向之后被删除的角色，修改其他设置时不能因此保存失败；只校验这次新增的映射。
+			added, err := addedIdentityMappingRolesTx(ctx, tx, id, roles)
+			if err != nil {
+				return err
+			}
+			if err := ensureTenantRoleIdsAssignable(ctx, tenant, added); err != nil {
 				return err
 			}
 			protected, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: tenant}).WhereIn("id", roles).Where("is_builtin", true).Count()

@@ -154,10 +154,13 @@ func (s *sPost) SetStatus(ctx context.Context, ids []int64, status int) error {
 	if err != nil {
 		return err
 	}
-	_, err = dao.AdminPost.Ctx(ctx).
-		Where(do.AdminPost{TenantId: bizctx.TenantIDOrDefault(ctx)}).
-		WhereIn("id", ids).
-		Data(do.AdminPost{Status: status, UpdatedBy: bizctx.UserID(ctx)}).
-		Update()
-	return err
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		result, err := dao.AdminPost.Ctx(ctx).TX(tx).
+			Where(do.AdminPost{TenantId: tenantId}).
+			WhereIn("id", ids).
+			Data(do.AdminPost{Status: status, UpdatedBy: bizctx.UserID(ctx)}).
+			Update()
+		return requireAllRowsAffected(result, err, len(ids), "部分岗位不存在或已删除，请刷新后重试")
+	})
 }

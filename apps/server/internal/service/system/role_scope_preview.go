@@ -2,6 +2,7 @@ package system
 
 import (
 	"context"
+	"slices"
 	"strconv"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -24,9 +25,6 @@ func (s *sRole) ScopePreview(ctx context.Context, input model.RoleScopePreviewIn
 	if input.DataScope < DataScopeAll || input.DataScope > DataScopeSelf {
 		return nil, fieldPermissionInputError("数据范围无效")
 	}
-	if err := EnsureRoleDataScopeAssignable(ctx, input.DataScope, input.DeptIds); err != nil {
-		return nil, err
-	}
 	if input.UserId != bizctx.UserID(ctx) {
 		if err := checkUserDataScopeAccess(ctx, input.UserId); err != nil {
 			return nil, err
@@ -34,6 +32,11 @@ func (s *sRole) ScopePreview(ctx context.Context, input model.RoleScopePreviewIn
 	}
 	output := &model.RoleScopePreview{UserId: strconv.FormatInt(input.UserId, 10), ProposedScope: input.DataScope, SelfIncluded: input.DataScope == DataScopeSelf}
 	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+		// 预览只用于展示，不按授予规则拒绝；但只返回操作人自己数据范围内的部门。
+		operator, err := s.CurrentDataScopeTx(ctx, tx)
+		if err != nil {
+			return err
+		}
 		var user struct {
 			Id, DeptId int64
 			Username   string
@@ -51,7 +54,7 @@ func (s *sRole) ScopePreview(ctx context.Context, input model.RoleScopePreviewIn
 		if err != nil {
 			return err
 		}
-		output.CurrentScope, output.CurrentDeptIds = current.Scope, stringifyInt64Slice(current.DeptTreeIds)
+		output.CurrentScope, output.CurrentDeptIds = current.Scope, stringifyInt64Slice(visibleDeptIds(operator, current.DeptTreeIds))
 		ids := []int64{}
 		if input.DataScope == DataScopeDept && user.DeptId > 0 {
 			ids = append(ids, user.DeptId)
@@ -71,8 +74,16 @@ func (s *sRole) ScopePreview(ctx context.Context, input model.RoleScopePreviewIn
 				ids = append(ids, children...)
 			}
 		}
-		output.ProposedDeptIds = stringifyInt64Slice(batchids.UniqueInt64s(ids))
+		output.ProposedDeptIds = stringifyInt64Slice(visibleDeptIds(operator, batchids.UniqueInt64s(ids)))
 		return nil
 	})
 	return output, err
+}
+
+// visibleDeptIds 只保留操作人数据范围内的部门；全部数据范围不过滤。
+func visibleDeptIds(operator DataScopeContext, ids []int64) []int64 {
+	if operator.Scope == DataScopeAll {
+		return ids
+	}
+	return slices.DeleteFunc(slices.Clone(ids), func(id int64) bool { return !slices.Contains(operator.DeptTreeIds, id) })
 }

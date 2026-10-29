@@ -36,8 +36,8 @@ type PostItem struct {
 type PostEditReq struct {
 	g.Meta `path:"/edit" method:"post" tags:"岗位管理" summary:"创建或更新岗位"`
 	Id     int64  `json:"id"`
-	Name   string `json:"name" v:"required#岗位名称不能为空"`
-	Code   string `json:"code" v:"required#岗位编码不能为空"`
+	Name   string `json:"name" v:"required|max-length:64#岗位名称不能为空|岗位名称不能超过64个字符"`
+	Code   string `json:"code" v:"required|max-length:64#岗位编码不能为空|岗位编码不能超过64个字符"`
 	Status int    `json:"status" d:"1" v:"in:1,2#状态值无效"`
 	Sort   int    `json:"sort" d:"0"`
 	Remark string `json:"remark"`

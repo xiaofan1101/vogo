@@ -10,7 +10,9 @@ func TestRecordIDIsRecognisedHoweverTheKeyIsSpelled(t *testing.T) {
 			t.Fatalf("key %q must count as a record id", key)
 		}
 	}
-	for _, params := range []map[string]any{{}, {"id": "0"}, {"id": ""}, {"ids": "1"}, {"pid": "5"}} {
+	// 服务按 id > 0 判断编辑，"00"、负数、非数字都会被当成新建，权限也必须按新增要求。
+	for _, params := range []map[string]any{{}, {"id": "0"}, {"id": ""}, {"ids": "1"}, {"pid": "5"},
+		{"id": "00"}, {"id": "-1"}, {"id": -1}, {"id": "0.0"}, {"id": "abc"}} {
 		if requestCarriesRecordID(params) {
 			t.Fatalf("%v must not count as editing an existing record", params)
 		}

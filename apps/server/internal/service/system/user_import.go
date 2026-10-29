@@ -147,13 +147,15 @@ func (l *userImportLookup) dept(value string) (int64, error) {
 	return 0, fmt.Errorf("部门 %s 不存在", value)
 }
 
-// validateUserImportContact 与用户编辑表单使用相同的邮箱、手机号格式规则。
-func validateUserImportContact(ctx context.Context, email, phone string) error {
-	contact := struct {
-		Email string `v:"email#邮箱格式不正确"`
-		Phone string `v:"regex:^[0-9+() -]*$#手机号格式不正确"`
-	}{Email: email, Phone: phone}
-	if err := g.Validator().Data(contact).Run(ctx); err != nil {
+// validateUserImportProfile 与用户编辑表单使用相同的格式和长度规则，长度与数据库字段一致。
+func validateUserImportProfile(ctx context.Context, username, realName, email, phone string) error {
+	profile := struct {
+		Username string `v:"max-length:64#用户名不能超过64个字符"`
+		RealName string `v:"max-length:64#姓名不能超过64个字符"`
+		Email    string `v:"email|max-length:128#邮箱格式不正确|邮箱不能超过128个字符"`
+		Phone    string `v:"regex:^[0-9+() -]*$|max-length:20#手机号格式不正确|手机号不能超过20个字符"`
+	}{Username: username, RealName: realName, Email: email, Phone: phone}
+	if err := g.Validator().Data(profile).Run(ctx); err != nil {
 		return err.FirstError()
 	}
 	return nil
@@ -236,7 +238,7 @@ func (s *sUser) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImpor
 		status, statusErr := ParseCSVStatus(record["status"], consts.StatusEnabled)
 		sort, sortErr := ParseCSVInt(record["sort"], 0)
 		validityErr := validateAccountValidityWindow(validFrom, validUntil)
-		contactErr := validateUserImportContact(ctx, record["email"], record["phone"])
+		contactErr := validateUserImportProfile(ctx, username, record["real_name"], record["email"], record["phone"])
 		if failure := FirstCSVImportError(parseErr, contactErr, deptErr, roleErr, postErr, validFromErr, validUntilErr, validityErr, statusErr, sortErr); failure != nil {
 			AppendCSVImportFailure(&result, line, failure)
 			continue

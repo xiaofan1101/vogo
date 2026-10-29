@@ -396,6 +396,12 @@ func (s *sIdentitySource) Revoke(ctx context.Context, id int64) error {
 		if row.Id == 0 {
 			return identityError("身份记录不存在")
 		}
+		// 和绑定一样，只能撤销自己数据范围内账号的绑定。
+		if row.UserId > 0 {
+			if err := checkUserDataScopeAccessTx(ctx, tx, row.UserId); err != nil {
+				return err
+			}
+		}
 		source, err := sourceTx(ctx, tx, row.SourceId, true)
 		if err != nil {
 			return err

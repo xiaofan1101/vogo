@@ -2,6 +2,7 @@ package system
 
 import (
 	"context"
+	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
@@ -82,11 +83,23 @@ func ensureAccountManageableTx(ctx context.Context, tx gdb.TX, tenantId string, 
 	if err = validatePlatformSuperAdminMutationActorTx(ctx, tx, tenantId, actorId, superRoleId, hasSuperRole); err != nil {
 		return false, err
 	}
+	return hasSuperRole, ensureAccountWithinActorScopeTx(ctx, tx, tenantId, targetId)
+}
+
+// ensureAccountWithinActorScopeTx 目标账号的角色必须是操作人能授予的：内置管理员角色只能由内置管理员管理，
+// 菜单和数据范围不能超出操作人。否则重置密码、编辑或锁定后登录这个账号，就能拿到超出自己的权限。
+func ensureAccountWithinActorScopeTx(ctx context.Context, tx gdb.TX, tenantId string, targetId int64) error {
 	roleIds, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Where(do.AdminUserRole{TenantId: tenantId, UserId: targetId}).Fields("role_id").Array()
 	if err != nil {
-		return false, err
+		return err
 	}
-	return hasSuperRole, ensureBuiltinAdminRolesManageableTx(ctx, tx, tenantId, actorId, gconv.Int64s(roleIds))
+	if err = ensureRolesGrantableTx(ctx, tx, tenantId, gconv.Int64s(roleIds)); err == nil || gerror.Code(err).Code() != consts.CodeNoPermission {
+		return err
+	}
+	if strings.Contains(err.Error(), "管理员") {
+		return err
+	}
+	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "该账号的权限超出你的权限范围，不能管理")
 }
 
 // ensureUserExistsTx 只确认账号在当前租户存在，不暴露其他信息。

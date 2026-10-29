@@ -101,8 +101,9 @@ func TestUserImportHidesInternalErrorsAndRejectsAmbiguousDepartmentsPostgres(t *
 		if !strings.Contains(result.Errors[1], "邮箱") {
 			t.Fatalf("a malformed email must be rejected like the edit form does, got %q", result.Errors[1])
 		}
-		if result.Errors[2] != "第 4 行: 写入失败" {
-			t.Fatalf("database errors must not reach the import report, got %q", result.Errors[2])
+		// 超过字段长度的值在写库前就按编辑表单的规则提示，不会变成数据库错误。
+		if result.Errors[2] != "第 4 行: 姓名不能超过64个字符" {
+			t.Fatalf("a value longer than the column must be rejected before writing, got %q", result.Errors[2])
 		}
 		return nil
 	})

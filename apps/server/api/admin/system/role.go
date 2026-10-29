@@ -48,8 +48,8 @@ type RoleProfile struct {
 	Version          string      `json:"version" v:"max-length:64"`
 	CatalogVersion   string      `json:"catalogVersion" v:"max-length:64"`
 	Id               int64       `json:"id"`
-	Name             string      `json:"name" v:"required#角色名称不能为空"`
-	Code             string      `json:"code" v:"required#角色编码不能为空"`
+	Name             string      `json:"name" v:"required|max-length:64#角色名称不能为空|角色名称不能超过64个字符"`
+	Code             string      `json:"code" v:"required|max-length:64#角色编码不能为空|角色编码不能超过64个字符"`
 	DataScope        int         `json:"dataScope" d:"3"`
 	DeptIds          []int64     `json:"deptIds"`
 	FieldPermissions []string    `json:"fieldPermissions"`

@@ -85,15 +85,15 @@ type UserItem struct {
 type UserEditReq struct {
 	g.Meta       `path:"/edit" method:"post" tags:"用户管理" summary:"创建或更新用户" transaction:"service"`
 	Id           int64       `json:"id"`
-	Username     string      `json:"username" v:"required#用户名不能为空"`
+	Username     string      `json:"username" v:"required|max-length:64#用户名不能为空|用户名不能超过64个字符"`
 	Password     string      `json:"password"`
-	RealName     string      `json:"realName"`
-	Avatar       string      `json:"avatar"`
-	Email        string      `json:"email" v:"email#邮箱格式不正确"`
-	Phone        string      `json:"phone" v:"regex:^[0-9+() -]*$#手机号格式不正确"`
+	RealName     string      `json:"realName" v:"max-length:64#姓名不能超过64个字符"`
+	Avatar       string      `json:"avatar" v:"max-length:255#头像地址不能超过255个字符"`
+	Email        string      `json:"email" v:"email|max-length:128#邮箱格式不正确|邮箱不能超过128个字符"`
+	Phone        string      `json:"phone" v:"regex:^[0-9+() -]*$|max-length:20#手机号格式不正确|手机号不能超过20个字符"`
 	Gender       int         `json:"gender" d:"0" v:"in:0,1,2#性别值无效"`
 	DeptId       int64       `json:"deptId"`
-	PostIds      string      `json:"postIds"`
+	PostIds      string      `json:"postIds" v:"max-length:255#选择的岗位过多，岗位编号合计不能超过255个字符"`
 	RoleIds      []int64     `json:"roleIds"`
 	DeptScopeIds []int64     `json:"deptScopeIds"`
 	ValidFrom    *gtime.Time `json:"validFrom"`
@@ -202,10 +202,10 @@ type UserProfileRes struct {
 
 type UserProfileUpdateReq struct {
 	g.Meta   `path:"/profile" method:"post" tags:"用户" summary:"更新当前用户资料"`
-	RealName string `json:"realName" v:"length:0,100#姓名不能超过100个字符"`
-	Avatar   string `json:"avatar" v:"length:0,500#头像地址不能超过500个字符"`
-	Email    string `json:"email" v:"email#邮箱格式不正确"`
-	Phone    string `json:"phone" v:"regex:^[0-9+() -]*$#手机号格式不正确"`
+	RealName string `json:"realName" v:"max-length:64#姓名不能超过64个字符"`
+	Avatar   string `json:"avatar" v:"max-length:255#头像地址不能超过255个字符"`
+	Email    string `json:"email" v:"email|max-length:128#邮箱格式不正确|邮箱不能超过128个字符"`
+	Phone    string `json:"phone" v:"regex:^[0-9+() -]*$|max-length:20#手机号格式不正确|手机号不能超过20个字符"`
 	Gender   int    `json:"gender" v:"in:0,1,2#性别值无效"`
 }
 

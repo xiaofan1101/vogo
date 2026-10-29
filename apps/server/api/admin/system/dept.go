@@ -31,7 +31,7 @@ type DeptEditReq struct {
 	g.Meta `path:"/edit" method:"post" tags:"部门管理" summary:"创建或更新部门"`
 	Id     int64  `json:"id"`
 	Pid    int64  `json:"pid" d:"0"`
-	Name   string `json:"name" v:"required#部门名称不能为空"`
+	Name   string `json:"name" v:"required|max-length:64#部门名称不能为空|部门名称不能超过64个字符"`
 	// LeaderUserId 为 0 表示不指定负责人，否则必须是本租户的用户。
 	LeaderUserId int64  `json:"leaderUserId" d:"0"`
 	Status       int    `json:"status" d:"1" v:"in:1,2#状态值无效"`

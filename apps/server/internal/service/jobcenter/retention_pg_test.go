@@ -28,8 +28,9 @@ func TestJobRetentionFollowsSystemConfigPostgres(t *testing.T) {
 	}
 	var got jobRetention
 	err := (&Service{}).withTenant(tenantCtx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		got = jobRetentionForTenantTx(ctx, tx, tenantID)
-		return nil
+		var err error
+		got, err = jobRetentionForTenantTx(ctx, tx, tenantID)
+		return err
 	})
 	if err != nil {
 		t.Fatal(err)

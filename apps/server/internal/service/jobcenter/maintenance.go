@@ -2,6 +2,7 @@ package jobcenter
 
 import (
 	"context"
+	"strconv"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -27,16 +28,32 @@ type jobRetention struct {
 	AlertDays     int
 }
 
-// jobRetentionForTenantTx 读取租户的保留天数：租户没设置时继承平台，且不会超过平台的值。
-func jobRetentionForTenantTx(ctx context.Context, tx gdb.TX, tenantID string) jobRetention {
-	read := func(key string, fallback int) int {
-		return systemconfig.Config().RuntimeIntForTenantTx(ctx, tx, tenantID, key, fallback)
+// jobRetentionForTenantTx 读取租户的保留天数：租户没设置时继承平台，且不会超过平台的值；都没有时用定义的默认值。
+// 读取失败时返回错误，这一轮跳过该租户，不能按默认天数误删租户想多保留的数据。
+func jobRetentionForTenantTx(ctx context.Context, tx gdb.TX, tenantID string) (jobRetention, error) {
+	read := func(key string) (int, error) {
+		value, ok, err := systemconfig.Config().RuntimeValueForTenantTx(ctx, tx, tenantID, key)
+		if err != nil {
+			return 0, err
+		}
+		def, _ := systemconfig.DefinitionFor(key)
+		if !ok || def.Validate(value) != nil {
+			value = def.Default
+		}
+		return strconv.Atoi(value)
 	}
-	return jobRetention{
-		LogDays:       read(systemconfig.JobLogRetentionDaysKey, 30),
-		ExecutionDays: read(systemconfig.JobExecutionRetentionDaysKey, 90),
-		AlertDays:     read(systemconfig.JobAlertRetentionDaysKey, 90),
+	var retention jobRetention
+	var err error
+	if retention.LogDays, err = read(systemconfig.JobLogRetentionDaysKey); err != nil {
+		return jobRetention{}, err
 	}
+	if retention.ExecutionDays, err = read(systemconfig.JobExecutionRetentionDaysKey); err != nil {
+		return jobRetention{}, err
+	}
+	if retention.AlertDays, err = read(systemconfig.JobAlertRetentionDaysKey); err != nil {
+		return jobRetention{}, err
+	}
+	return retention, nil
 }
 
 func defaultMaintenanceRuntimeConfig() maintenanceRuntimeConfig {
@@ -119,7 +136,10 @@ func cleanupTenantJobData(
 	alertMaxAttempts int,
 	now time.Time,
 ) error {
-	retention := jobRetentionForTenantTx(ctx, tx, tenantID)
+	retention, err := jobRetentionForTenantTx(ctx, tx, tenantID)
+	if err != nil {
+		return err
+	}
 	logCutoff := now.AddDate(0, 0, -retention.LogDays)
 	if _, err := tx.ExecContext(ctx, buildDeleteExpiredLogsSQL(), tenantID, logCutoff, config.BatchSize); err != nil {
 		return err
@@ -129,7 +149,7 @@ func cleanupTenantJobData(
 		return err
 	}
 	executionCutoff := now.AddDate(0, 0, -retention.ExecutionDays)
-	_, err := tx.ExecContext(ctx, buildDeleteExpiredExecutionsSQL(), tenantID, executionCutoff, config.BatchSize)
+	_, err = tx.ExecContext(ctx, buildDeleteExpiredExecutionsSQL(), tenantID, executionCutoff, config.BatchSize)
 	return err
 }
 

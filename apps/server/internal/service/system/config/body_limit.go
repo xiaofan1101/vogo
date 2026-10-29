@@ -32,26 +32,37 @@ var bodyLimitsCache struct {
 	sync.Mutex
 	limits   BodyLimits
 	loadedAt time.Time
+	loading  bool
 }
 
-// RequestBodyLimits 返回当前的请求体上限。每台服务最多每 30 秒读一次平台配置，本机保存相关配置时立即刷新；
+// RequestBodyLimits 返回当前的请求体上限。每台服务最多每 30 秒读一次平台配置，本机保存相关配置时立即刷新。
+// 只有一个请求负责重新读取，读取在锁外进行，其他请求继续使用当前值，数据库变慢时不会让所有请求排队；
 // 读取失败时沿用上一次的值，从未读到时用定义的默认值。
 func (s *sConfig) RequestBodyLimits(ctx context.Context) BodyLimits {
 	bodyLimitsCache.Lock()
-	defer bodyLimitsCache.Unlock()
-	if !bodyLimitsCache.loadedAt.IsZero() && time.Since(bodyLimitsCache.loadedAt) < bodyLimitsRefreshInterval {
-		return bodyLimitsCache.limits
-	}
 	if bodyLimitsCache.limits == (BodyLimits{}) {
 		bodyLimitsCache.limits = bodyLimitsFrom(map[string]string{})
 	}
+	current := bodyLimitsCache.limits
+	fresh := !bodyLimitsCache.loadedAt.IsZero() && time.Since(bodyLimitsCache.loadedAt) < bodyLimitsRefreshInterval
+	if fresh || bodyLimitsCache.loading {
+		bodyLimitsCache.Unlock()
+		return current
+	}
+	bodyLimitsCache.loading = true
+	bodyLimitsCache.Unlock()
+
 	platform, err := s.platformValues(ctx, []string{RequestMaxBodyMbKey, UploadMaxSizeMbKey})
+
+	bodyLimitsCache.Lock()
+	defer bodyLimitsCache.Unlock()
 	if err != nil {
 		g.Log().Warningf(ctx, "读取请求体上限失败，沿用当前值 error=%s", safelog.DiagnosticError(err))
 	} else {
 		bodyLimitsCache.limits = bodyLimitsFrom(platform)
 	}
 	bodyLimitsCache.loadedAt = time.Now()
+	bodyLimitsCache.loading = false
 	return bodyLimitsCache.limits
 }
 

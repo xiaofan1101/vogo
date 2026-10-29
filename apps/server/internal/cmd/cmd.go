@@ -66,6 +66,7 @@ var (
 			s.Use(middleware.CORS)
 			s.Use(middleware.Telemetry)
 			s.Use(middleware.ResponseHandler)
+			s.Use(middleware.RejectRoutingOverride)
 			s.Use(middleware.RequestBodyLimit(systemconfig.Config().RequestBodyLimits))
 			s.Use(middleware.OpenAPIGuard)
 			bindAPIReference(s)

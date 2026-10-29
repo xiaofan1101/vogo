@@ -28,6 +28,7 @@ import (
 	"vogo/internal/security/requestorigin"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/internal/tenancy"
+	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
 
@@ -150,25 +151,32 @@ func identitySecretAuthorityChanged(old, next directory.Config) bool {
 }
 
 // ensureIdentityMappingRolesGrantableTx 身份源映射的角色会在登录时授予账号，新增的映射按授予角色的规则检查。
-func ensureIdentityMappingRolesGrantableTx(ctx context.Context, tx gdb.TX, tenant string, sourceId int64, roles []int64) error {
-	added, err := addedIdentityMappingRolesTx(ctx, tx, sourceId, roles)
+func ensureIdentityMappingRolesGrantableTx(ctx context.Context, tx gdb.TX, tenant string, sourceId int64, mappings []model.IdentityMapping) error {
+	added, err := addedIdentityMappingRolesTx(ctx, tx, sourceId, mappings)
 	if err != nil {
 		return err
 	}
 	return ensureRolesGrantableTx(ctx, tx, tenant, added)
 }
 
-// addedIdentityMappingRolesTx 返回这次保存新增的映射角色。
-func addedIdentityMappingRolesTx(ctx context.Context, tx gdb.TX, sourceId int64, roles []int64) ([]int64, error) {
+// addedIdentityMappingRolesTx 返回这次保存新增映射的角色。授予单元是「外部组 + 角色」：
+// 已有角色映射给新的组，等于把这个角色授予更多人，也算新增。
+func addedIdentityMappingRolesTx(ctx context.Context, tx gdb.TX, sourceId int64, mappings []model.IdentityMapping) ([]int64, error) {
 	previous, err := sourceMappingsTx(ctx, tx, sourceId)
 	if err != nil {
 		return nil, err
 	}
-	current := make([]int64, 0, len(previous))
+	existing := make(map[string]bool, len(previous))
 	for _, mapping := range previous {
-		current = append(current, mapping.RoleId)
+		existing[mapping.ExternalGroup+":"+StrconvIdentity(mapping.RoleId)] = true
 	}
-	return addedInt64s(roles, current), nil
+	added := []int64{}
+	for _, mapping := range mappings {
+		if !existing[mapping.ExternalGroup+":"+StrconvIdentity(mapping.RoleId)] {
+			added = append(added, mapping.RoleId)
+		}
+	}
+	return batchids.UniqueInt64s(added), nil
 }
 
 func sourceMappingsTx(ctx context.Context, tx gdb.TX, id int64) ([]model.IdentityMapping, error) {
@@ -375,7 +383,7 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 		}
 		if len(roles) > 0 {
 			// 已保存的映射可能指向之后被删除的角色，修改其他设置时不能因此保存失败；只校验这次新增的映射。
-			added, err := addedIdentityMappingRolesTx(ctx, tx, id, roles)
+			added, err := addedIdentityMappingRolesTx(ctx, tx, id, in.Mappings)
 			if err != nil {
 				return err
 			}
@@ -390,7 +398,7 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 				return identityError("身份源不能自动授予内置管理员角色")
 			}
 		}
-		if err := ensureIdentityMappingRolesGrantableTx(ctx, tx, tenant, id, roles); err != nil {
+		if err := ensureIdentityMappingRolesGrantableTx(ctx, tx, tenant, id, in.Mappings); err != nil {
 			return err
 		}
 		encrypted, err := identityJSON(ctx, tenant, id, IdentityConfigPurpose, in.Config)

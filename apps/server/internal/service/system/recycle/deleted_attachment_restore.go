@@ -159,8 +159,6 @@ func restoreDeletedAttachmentTx(ctx context.Context, tx gdb.TX, row gdb.Record) 
 	if current != proof {
 		return inputerror.Invalid("文件定位已变化，请重新验证")
 	}
-	if err := systemservice.EnsureAttachmentQuotaAvailableTx(ctx, tx, bizctx.TenantID(ctx), row["size"].Int64()); err != nil {
-		return err
-	}
+	// 回收站里的文件已计入存储用量，恢复不增加用量，不再按配额检查。
 	return nil
 }

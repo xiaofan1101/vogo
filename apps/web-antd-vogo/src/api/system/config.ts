@@ -22,6 +22,10 @@ export namespace ConfigApi {
     /** 为 true 时租户没有设置会使用平台的值。 */
     inherit: boolean;
     source: Source;
+    /** 平台对租户取值的约束：max 不高于平台、min 不低于平台、subset 只能从平台允许的后缀中选；没有约束时为空。 */
+    limit: '' | 'max' | 'min' | 'subset';
+    /** limit 依据的平台值。 */
+    platformValue: string;
   }
 
   /** 一次配置变更；oldValue 为 null 表示修改前使用默认值或平台值，newValue 为 null 表示恢复默认 */

@@ -47,12 +47,16 @@ type Definition struct {
 	Platform bool
 	// Inherit 表示租户没有设置时使用平台的值；否则使用默认值。
 	Inherit bool
+	// TenantLimit 是租户值相对平台值的约束，只用于可继承配置。
+	TenantLimit TenantLimit
+	// ZeroUnlimited 表示数字 0 代表不限制，比较时视为最大值。
+	ZeroUnlimited bool
 	// check 是类型之外的额外校验。
 	check func(string) error
 }
 
 func retention(key, name, remark, value string) Definition {
-	return Definition{Key: key, Group: "audit", Name: name, Remark: remark, Kind: KindNumber, Default: value, Min: 1, Max: maxRetentionDays, Inherit: true}
+	return Definition{Key: key, Group: "audit", Name: name, Remark: remark, Kind: KindNumber, Default: value, Min: 1, Max: maxRetentionDays, Inherit: true, TenantLimit: LimitAtMostPlatform}
 }
 
 var definitions = []Definition{
@@ -64,30 +68,30 @@ var definitions = []Definition{
 
 	{Key: BrandSystemNameKey, Group: "brand", Name: "系统名称", Remark: "登录页和官网显示的名称，未设置时使用平台的名称", Kind: KindString, Default: "Vogo SaaS 平台", Required: true, Inherit: true},
 
-	{Key: "auth.accessTokenExpireMinutes", Group: "auth", Name: "访问令牌有效分钟数", Remark: "后台访问令牌有效时间", Kind: KindNumber, Default: "120", Min: 5, Max: 1440, Inherit: true},
-	{Key: "auth.refreshTokenExpireDays", Group: "auth", Name: "刷新令牌有效天数", Remark: "后台刷新令牌有效时间", Kind: KindNumber, Default: "7", Min: 1, Max: 90, Inherit: true},
-	{Key: "auth.singleSessionOnly", Group: "auth", Name: "单账号仅保留一个会话", Remark: "启用后同一账号新登录会挤下旧会话", Kind: KindBool, Default: "false", Inherit: true},
+	{Key: "auth.accessTokenExpireMinutes", Group: "auth", Name: "访问令牌有效分钟数", Remark: "后台访问令牌有效时间", Kind: KindNumber, Default: "120", Min: 5, Max: 1440, Inherit: true, TenantLimit: LimitAtMostPlatform},
+	{Key: "auth.refreshTokenExpireDays", Group: "auth", Name: "刷新令牌有效天数", Remark: "后台刷新令牌有效时间", Kind: KindNumber, Default: "7", Min: 1, Max: 90, Inherit: true, TenantLimit: LimitAtMostPlatform},
+	{Key: "auth.singleSessionOnly", Group: "auth", Name: "单账号仅保留一个会话", Remark: "启用后同一账号新登录会挤下旧会话", Kind: KindBool, Default: "false", Inherit: true, TenantLimit: LimitAtLeastPlatform},
 	{Key: "auth.rememberAccountEnabled", Group: "auth", Name: "允许记住账号", Remark: "后台登录页是否允许记住账号，永不保存密码", Kind: KindBool, Default: "true", Inherit: true},
 
-	{Key: "security.login.maxFailedAttempts", Group: "security", Name: "登录失败锁定次数", Remark: "同一 IP 对同一账号在锁定时长内失败达到该次数后，暂停该 IP 登录该账号，0 表示不锁定", Kind: KindNumber, Default: "5", Min: 0, Max: 100, Inherit: true},
-	{Key: "security.login.lockMinutes", Group: "security", Name: "登录失败锁定分钟数", Remark: "统计登录失败次数的时间范围，也是暂停登录的时长", Kind: KindNumber, Default: "30", Min: 1, Max: 1440, Inherit: true},
-	{Key: "security.password.forceChangeOnReset", Group: "security", Name: "重置后强制改密", Remark: "管理员重置密码后要求用户首次登录修改密码", Kind: KindBool, Default: "true", Inherit: true},
-	{Key: "security.password.minLength", Group: "security", Name: "密码最小长度", Remark: "后台用户和会员密码最少字符数，最低为8", Kind: KindNumber, Default: "10", Min: 8, Max: 64, Inherit: true},
-	{Key: "security.password.requireUppercase", Group: "security", Name: "密码包含大写字母", Remark: "密码必须包含至少一个大写字母", Kind: KindBool, Default: "true", Inherit: true},
-	{Key: "security.password.requireLowercase", Group: "security", Name: "密码包含小写字母", Remark: "密码必须包含至少一个小写字母", Kind: KindBool, Default: "true", Inherit: true},
-	{Key: "security.password.requireNumber", Group: "security", Name: "密码包含数字", Remark: "密码必须包含至少一个数字", Kind: KindBool, Default: "true", Inherit: true},
-	{Key: "security.password.requireSpecial", Group: "security", Name: "密码包含特殊字符", Remark: "密码必须包含至少一个特殊字符", Kind: KindBool, Default: "true", Inherit: true},
+	{Key: "security.login.maxFailedAttempts", Group: "security", Name: "登录失败锁定次数", Remark: "同一 IP 对同一账号在锁定时长内失败达到该次数后，暂停该 IP 登录该账号，0 表示不锁定", Kind: KindNumber, Default: "5", Min: 0, Max: 100, Inherit: true, TenantLimit: LimitAtMostPlatform, ZeroUnlimited: true},
+	{Key: "security.login.lockMinutes", Group: "security", Name: "登录失败锁定分钟数", Remark: "统计登录失败次数的时间范围，也是暂停登录的时长", Kind: KindNumber, Default: "30", Min: 1, Max: 1440, Inherit: true, TenantLimit: LimitAtLeastPlatform},
+	{Key: "security.password.forceChangeOnReset", Group: "security", Name: "重置后强制改密", Remark: "管理员重置密码后要求用户首次登录修改密码", Kind: KindBool, Default: "true", Inherit: true, TenantLimit: LimitAtLeastPlatform},
+	{Key: "security.password.minLength", Group: "security", Name: "密码最小长度", Remark: "后台用户和会员密码最少字符数，最低为8", Kind: KindNumber, Default: "10", Min: 8, Max: 64, Inherit: true, TenantLimit: LimitAtLeastPlatform},
+	{Key: "security.password.requireUppercase", Group: "security", Name: "密码包含大写字母", Remark: "密码必须包含至少一个大写字母", Kind: KindBool, Default: "true", Inherit: true, TenantLimit: LimitAtLeastPlatform},
+	{Key: "security.password.requireLowercase", Group: "security", Name: "密码包含小写字母", Remark: "密码必须包含至少一个小写字母", Kind: KindBool, Default: "true", Inherit: true, TenantLimit: LimitAtLeastPlatform},
+	{Key: "security.password.requireNumber", Group: "security", Name: "密码包含数字", Remark: "密码必须包含至少一个数字", Kind: KindBool, Default: "true", Inherit: true, TenantLimit: LimitAtLeastPlatform},
+	{Key: "security.password.requireSpecial", Group: "security", Name: "密码包含特殊字符", Remark: "密码必须包含至少一个特殊字符", Kind: KindBool, Default: "true", Inherit: true, TenantLimit: LimitAtLeastPlatform},
 
 	{Key: "monitor.slowRequestThresholdMs", Group: "monitor", Name: "慢请求阈值毫秒", Remark: "服务监控中判定慢请求的耗时阈值", Kind: KindNumber, Default: "1000", Min: 100, Max: 60000, Inherit: true},
-	{Key: "monitor.telemetryRetentionDays", Group: "monitor", Name: "遥测保留天数", Remark: "请求聚合桶和宿主机采样保留天数", Kind: KindNumber, Default: "30", Min: 1, Max: 365, Inherit: true},
+	{Key: "monitor.telemetryRetentionDays", Group: "monitor", Name: "遥测保留天数", Remark: "请求聚合桶和宿主机采样保留天数", Kind: KindNumber, Default: "30", Min: 1, Max: 365, Inherit: true, TenantLimit: LimitAtMostPlatform},
 
 	{Key: "member.checkinPoints", Group: "member", Name: "每日签到积分", Remark: "会员每日首次签到奖励积分", Kind: KindNumber, Default: "1", Min: 0, Max: 100000, Inherit: true},
 
-	{Key: "export.retentionDays", Group: "export", Name: "导出保留天数", Remark: "成功导出文件的保留天数", Kind: KindNumber, Default: "7", Min: 1, Max: 90, Inherit: true},
+	{Key: "export.retentionDays", Group: "export", Name: "导出保留天数", Remark: "成功导出文件的保留天数", Kind: KindNumber, Default: "7", Min: 1, Max: 90, Inherit: true, TenantLimit: LimitAtMostPlatform},
 
-	{Key: "upload.maxSizeMb", Group: "upload", Name: "上传大小上限 MB", Remark: "单文件上传大小上限", Kind: KindNumber, Default: "100", Min: 1, Max: 10240, Inherit: true},
-	{Key: "upload.allowedExt", Group: "upload", Name: "允许文件后缀", Remark: "逗号分隔，留空表示不限制", Kind: KindText, Default: ".jpg,.jpeg,.png,.gif,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip", Inherit: true},
-	{Key: "upload.signUrlExpireSeconds", Group: "upload", Name: "签名链接有效秒数", Remark: "私有文件临时访问链接有效时间", Kind: KindNumber, Default: "300", Min: 60, Max: 604800, Inherit: true},
+	{Key: "upload.maxSizeMb", Group: "upload", Name: "上传大小上限 MB", Remark: "单文件上传大小上限", Kind: KindNumber, Default: "100", Min: 1, Max: 10240, Inherit: true, TenantLimit: LimitAtMostPlatform},
+	{Key: "upload.allowedExt", Group: "upload", Name: "允许文件后缀", Remark: "逗号分隔，留空表示不限制", Kind: KindText, Default: ".jpg,.jpeg,.png,.gif,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip", Inherit: true, TenantLimit: LimitSubsetOfPlatform},
+	{Key: "upload.signUrlExpireSeconds", Group: "upload", Name: "签名链接有效秒数", Remark: "私有文件临时访问链接有效时间", Kind: KindNumber, Default: "300", Min: 60, Max: 604800, Inherit: true, TenantLimit: LimitAtMostPlatform},
 
 	{Key: "sys.log.module", Group: "audit", Name: "操作日志模块", Remark: "按 /admin/ 后的第一段路由匹配，逗号分隔；写操作与文件下载始终记录", Kind: KindText, Default: "auth,user,role,menu,dept,post,dict-type,dict-data,config,config-center,job-center,agent-manager,attachment,cron,notice,member,cms,monitor,sms,export-task,queue,storage-config,identity-source", Platform: true},
 	retention("audit.loginLog.retentionDays", "登录日志保留天数", "登录日志清理任务参考值", "180"),

@@ -11,9 +11,11 @@ const base = {
   defaultValue: '',
   key: 'x',
   kind: 'string' as const,
+  limit: '' as const,
   max: 0,
   min: 0,
   options: [],
+  platformValue: '',
   remark: '',
 };
 
@@ -33,5 +35,20 @@ describe('config hints', () => {
       'system.texts.configDefault:system.texts.yes',
     );
     expect(configHint({ ...base, remark: '留空表示不限制' })).toBe('留空表示不限制');
+  });
+
+  it('states what the platform requires of the tenant', () => {
+    expect(
+      configHint({ ...base, kind: 'number', limit: 'max', max: 100, min: 1, platformValue: '100' }),
+    ).toBe('system.texts.configRange:1,100；system.texts.configPlatformMax:100');
+    expect(
+      configHint({ ...base, kind: 'number', limit: 'min', max: 64, min: 10, platformValue: '10' }),
+    ).toBe('system.texts.configRange:10,64；system.texts.configPlatformMin:10');
+    expect(configHint({ ...base, kind: 'boolean', limit: 'min', platformValue: 'true' })).toBe(
+      'system.texts.configPlatformRequired',
+    );
+    expect(
+      configHint({ ...base, kind: 'textarea', limit: 'subset', platformValue: '.jpg,.png' }),
+    ).toBe('system.texts.configPlatformExtensions:.jpg,.png');
   });
 });

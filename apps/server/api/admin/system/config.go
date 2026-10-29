@@ -23,6 +23,10 @@ type ConfigSetting struct {
 	Inherit bool `json:"inherit"`
 	// Source 为 custom（已自定义）、platform（继承平台）或 default（默认值）。
 	Source string `json:"source"`
+	// Limit 是平台对租户取值的约束：max 不高于平台、min 不低于平台、subset 只能从平台允许的后缀中选；没有约束时为空。
+	Limit string `json:"limit"`
+	// PlatformValue 是 Limit 依据的平台值。
+	PlatformValue string `json:"platformValue"`
 }
 
 // ConfigSettingsRes 系统配置

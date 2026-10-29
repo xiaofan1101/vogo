@@ -13836,6 +13836,9 @@
           "kind": {
             "type": "string"
           },
+          "limit": {
+            "type": "string"
+          },
           "max": {
             "format": "int64",
             "type": "integer"
@@ -13852,6 +13855,9 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "platformValue": {
+            "type": "string"
           },
           "remark": {
             "type": "string"

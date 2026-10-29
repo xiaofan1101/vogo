@@ -70,7 +70,7 @@ func (s *sConfig) RuntimeValueForTenantTx(ctx context.Context, tx gdb.TX, tenant
 		return "", false, err
 	}
 	if row.Id > 0 {
-		return row.Value, true, nil
+		return s.limitedTenantValue(ctx, tenantId, key, row.Value)
 	}
 	// 租户没有设置的可继承配置使用平台的值。
 	if def, ok := DefinitionFor(key); ok && def.Inherit && tenantId != consts.DefaultTenantId {

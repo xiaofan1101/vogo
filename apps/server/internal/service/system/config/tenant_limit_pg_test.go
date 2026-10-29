@@ -1,0 +1,82 @@
+package config
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/frame/g"
+
+	"vogo/internal/model"
+	"vogo/internal/tenancy"
+)
+
+// 租户只能把安全配置改得更严、把成本配置改得更小，放宽时整页拒绝。
+func TestTenantSettingsCannotLoosenPlatformLimitsPostgres(t *testing.T) {
+	ctx, tenantID := tenantConfigContext(t)
+	for key, value := range map[string]string{
+		"security.password.minLength":        "8",
+		"security.password.requireUppercase": "false",
+		"security.login.maxFailedAttempts":   "0",
+		"upload.maxSizeMb":                   "500",
+		"upload.allowedExt":                  ".jpg,.exe",
+	} {
+		err := Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{key: value}})
+		if err == nil || !strings.Contains(err.Error(), "平台") {
+			t.Fatalf("%s=%q is looser than the platform and must be rejected, got %v", key, value, err)
+		}
+	}
+	count, err := g.DB().GetCount(context.Background(), "SELECT COUNT(*) FROM shared.sys_config WHERE tenant_id=$1", tenantID)
+	if err != nil || count != 0 {
+		t.Fatalf("rejected settings must not be stored, count=%d err=%v", count, err)
+	}
+
+	if err := Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{"security.password.minLength": "12", "upload.maxSizeMb": "20"}}); err != nil {
+		t.Fatalf("stricter settings must be accepted: %v", err)
+	}
+	if got := Config().RuntimeIntForTenant(ctx, tenantID, "security.password.minLength", 0); got != 12 {
+		t.Fatalf("a stricter password length must take effect, got %d", got)
+	}
+}
+
+// 平台收紧后，租户之前保存的宽松值按平台的值生效，设置页显示生效值和平台要求。
+func TestPlatformLimitsApplyToSavedTenantValuesPostgres(t *testing.T) {
+	ctx, tenantID := tenantConfigContext(t)
+	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		for key, value := range map[string]string{"upload.maxSizeMb": "500", "security.password.requireUppercase": "false"} {
+			def, _ := DefinitionFor(key)
+			if err := Config().UpsertForTenantTx(ctx, tx, UpsertRuntimeValueInput{
+				TenantId: tenantID, Key: key, Value: value, Name: def.Name, Group: def.Group, Type: string(def.Kind),
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := Config().RuntimeIntForTenant(ctx, tenantID, "upload.maxSizeMb", 0); got != 100 {
+		t.Fatalf("an upload limit above the platform must fall back to the platform's 100, got %d", got)
+	}
+	if !Config().RuntimeBoolForTenant(ctx, tenantID, "security.password.requireUppercase", false) {
+		t.Fatal("a tenant must not turn off a password rule the platform requires")
+	}
+
+	settings, err := Config().Settings(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	upload, _ := settingByKey(t, settings, "upload.maxSizeMb")
+	if upload.Value != "100" || upload.Max != 100 || upload.Limit != "max" || upload.PlatformValue != "100" || upload.Source != model.ConfigSourceCustom {
+		t.Fatalf("the upload limit must show the effective value and the platform maximum, got %+v", upload)
+	}
+	uppercase, _ := settingByKey(t, settings, "security.password.requireUppercase")
+	if uppercase.Value != "true" || uppercase.Limit != "min" || uppercase.PlatformValue != "true" {
+		t.Fatalf("a password rule the platform requires must show as required, got %+v", uppercase)
+	}
+	if slow, _ := settingByKey(t, settings, "monitor.slowRequestThresholdMs"); slow.Limit != "" {
+		t.Fatalf("settings without a platform limit must not show one, got %+v", slow)
+	}
+}

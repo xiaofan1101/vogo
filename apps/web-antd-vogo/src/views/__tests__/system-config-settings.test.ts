@@ -119,6 +119,13 @@ describe('system config settings', () => {
     expect(text).toContain('system.texts.inheritedFromPlatform');
   });
 
+  it('does not let a tenant turn off a setting the platform requires', async () => {
+    const required = { ...settings.at(-1)!, limit: 'min', platformValue: 'true' };
+    api.settings.mockResolvedValue({ items: [required] });
+    await mountPage();
+    expect(document.querySelector('.ant-switch')!.classList).toContain('ant-switch-disabled');
+  });
+
   it('saves only the changed values in one request', async () => {
     api.settings.mockResolvedValue({ items: settings });
     api.save.mockResolvedValue({});

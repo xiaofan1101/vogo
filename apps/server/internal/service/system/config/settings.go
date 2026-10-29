@@ -28,15 +28,16 @@ func (s *sConfig) Settings(ctx context.Context) ([]model.ConfigSetting, error) {
 	if err != nil {
 		return nil, err
 	}
-	inherited := make([]string, 0, len(defs))
+	// 租户需要平台的值：没有自己设置的可继承配置，以及受平台约束的配置。
+	platformKeys := make([]string, 0, len(defs))
 	for _, def := range defs {
-		if _, ok := own[def.Key]; !ok && def.Inherit && tenant != consts.DefaultTenantId {
-			inherited = append(inherited, def.Key)
+		if _, customized := own[def.Key]; tenant != consts.DefaultTenantId && ((def.Inherit && !customized) || def.TenantLimit != "") {
+			platformKeys = append(platformKeys, def.Key)
 		}
 	}
 	platform := map[string]string{}
-	if len(inherited) > 0 {
-		if platform, err = s.platformValues(ctx, inherited); err != nil {
+	if len(platformKeys) > 0 {
+		if platform, err = s.platformValues(ctx, platformKeys); err != nil {
 			return nil, err
 		}
 	}
@@ -50,8 +51,11 @@ func (s *sConfig) Settings(ctx context.Context) ([]model.ConfigSetting, error) {
 		}
 		if value, ok := own[def.Key]; ok {
 			setting.Value, setting.Source = value, model.ConfigSourceCustom
-		} else if value, ok := platform[def.Key]; ok {
+		} else if value, ok := platform[def.Key]; ok && def.Inherit {
 			setting.Value, setting.Source = value, model.ConfigSourcePlatform
+		}
+		if tenant != consts.DefaultTenantId && def.TenantLimit != "" {
+			setting = def.withTenantLimit(setting, def.platformValue(platform))
 		}
 		settings = append(settings, setting)
 	}
@@ -83,6 +87,9 @@ func (s *sConfig) SaveSettings(ctx context.Context, in model.ConfigSaveInput) er
 	}
 	if len(changed) == 0 {
 		return nil
+	}
+	if err := s.checkTenantLimits(ctx, tenant, in.Values); err != nil {
+		return err
 	}
 	userId := bizctx.UserID(ctx)
 	err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {

@@ -286,6 +286,7 @@ onBeforeRouteLeave((_to, _from, next) => {
                 v-if="item.kind === 'boolean'"
                 :checked="formState[item.key] === 'true'"
                 :checked-children="$t('system.texts.enabled')"
+                :disabled="item.limit === 'min'"
                 :un-checked-children="$t('system.texts.disabled')"
                 @change="(checked: boolean) => (formState[item.key] = String(checked))"
               />

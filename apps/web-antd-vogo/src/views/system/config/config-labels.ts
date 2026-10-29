@@ -68,10 +68,26 @@ export function configOptionLabel(value: string): string {
 
 type ConfigHintSource = Pick<
   ConfigApi.Setting,
-  'defaultValue' | 'key' | 'kind' | 'max' | 'min' | 'options' | 'remark'
+  'defaultValue' | 'key' | 'kind' | 'limit' | 'max' | 'min' | 'options' | 'platformValue' | 'remark'
 >;
 
-/** 配置项说明：服务端定义的备注，加上默认值与数值的取值范围。 */
+/** 平台对租户取值的要求；平台没有约束时为空。 */
+function platformRequirement(item: ConfigHintSource): string {
+  if (item.limit === 'max') {
+    return $t('system.texts.configPlatformMax', { value: item.platformValue });
+  }
+  if (item.limit === 'min') {
+    return item.kind === 'boolean'
+      ? $t('system.texts.configPlatformRequired')
+      : $t('system.texts.configPlatformMin', { value: item.platformValue });
+  }
+  if (item.limit === 'subset') {
+    return $t('system.texts.configPlatformExtensions', { value: item.platformValue });
+  }
+  return '';
+}
+
+/** 配置项说明：服务端定义的备注，加上默认值、数值的取值范围和平台的要求。 */
 export function configHint(item: ConfigHintSource): string {
   const parts: string[] = [];
   if (item.remark) parts.push(item.remark);
@@ -85,5 +101,7 @@ export function configHint(item: ConfigHintSource): string {
   if (item.kind === 'number' && item.max > item.min) {
     parts.push($t('system.texts.configRange', { min: item.min, max: item.max }));
   }
+  const requirement = platformRequirement(item);
+  if (requirement) parts.push(requirement);
   return parts.join('；');
 }

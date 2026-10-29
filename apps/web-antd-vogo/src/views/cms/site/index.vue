@@ -23,7 +23,6 @@ const canEdit = computed(() => hasAccessByCodes(['cms:site:edit']));
 const loading = ref(false);
 const activeTab = ref<SiteTab>('sections');
 const settings = ref<CmsSiteApi.SiteSettings>({
-  brandColor: '',
   sections: [],
   seo: { seoDescription: '', seoKeywords: '', seoTitle: '' },
   template: 'clean',
@@ -82,11 +81,7 @@ onMounted(load);
             />
           </a-tab-pane>
           <a-tab-pane key="appearance" :tab="$t('cms.site.appearance')">
-            <AppearancePanel
-              :brand-color="settings.brandColor"
-              :can-edit="canEdit"
-              :template="settings.template"
-            />
+            <AppearancePanel :can-edit="canEdit" :template="settings.template" />
           </a-tab-pane>
           <a-tab-pane key="seo" :tab="$t('cms.site.seo')">
             <SeoPanel :can-edit="canEdit" :seo="settings.seo" />

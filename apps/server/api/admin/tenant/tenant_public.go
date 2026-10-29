@@ -11,15 +11,20 @@ type TenantPublicConfigReq struct {
 
 // TenantPublicConfigRes 租户公开配置响应
 type TenantPublicConfigRes struct {
-	TenantId               string                 `json:"tenantId"`
-	Name                   string                 `json:"name"`
-	SystemName             string                 `json:"systemName"`
-	Domain                 string                 `json:"domain"`
-	Logo                   string                 `json:"logo"`
-	Theme                  map[string]interface{} `json:"theme"`
-	AdminEntryEnabled      bool                   `json:"adminEntryEnabled"`
-	DefaultHomePath        string                 `json:"defaultHomePath"`
-	RememberAccountEnabled bool                   `json:"rememberAccountEnabled"`
-	MaintenanceEnabled     bool                   `json:"maintenanceEnabled"`
-	MaintenanceMessage     string                 `json:"maintenanceMessage"`
+	TenantId               string `json:"tenantId"`
+	Name                   string `json:"name"`
+	SystemName             string `json:"systemName"`
+	Domain                 string `json:"domain"`
+	Logo                   string `json:"logo" dc:"Logo，空表示使用内置 Logo"`
+	LogoDark               string `json:"logoDark" dc:"暗色 Logo，空表示使用 Logo"`
+	Favicon                string `json:"favicon" dc:"浏览器标签图标，空表示使用内置图标"`
+	PrimaryColor           string `json:"primaryColor" dc:"品牌主色 #RRGGBB，空表示使用默认颜色"`
+	DefaultAppearance      string `json:"defaultAppearance" dc:"默认外观：auto / light / dark"`
+	LoginSlogan            string `json:"loginSlogan" dc:"登录页标语，空表示使用内置标语"`
+	LoginImage             string `json:"loginImage" dc:"登录页配图，空表示使用内置配图"`
+	AdminEntryEnabled      bool   `json:"adminEntryEnabled"`
+	DefaultHomePath        string `json:"defaultHomePath"`
+	RememberAccountEnabled bool   `json:"rememberAccountEnabled"`
+	MaintenanceEnabled     bool   `json:"maintenanceEnabled"`
+	MaintenanceMessage     string `json:"maintenanceMessage"`
 }

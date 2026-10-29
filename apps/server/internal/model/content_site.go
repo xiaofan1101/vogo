@@ -13,8 +13,7 @@ type CmsSiteSectionInput struct {
 }
 
 type CmsSiteAppearanceInput struct {
-	Template   string
-	BrandColor string
+	Template string
 }
 
 type CmsSiteSeoInput struct {
@@ -38,8 +37,7 @@ type CmsSiteSectionItem struct {
 }
 
 type CmsSiteOutput struct {
-	Template   string
-	BrandColor string
-	Seo        CmsSiteSeoInput
-	Sections   []CmsSiteSectionItem
+	Template string
+	Seo      CmsSiteSeoInput
+	Sections []CmsSiteSectionItem
 }

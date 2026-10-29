@@ -9,6 +9,7 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
+	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
@@ -26,7 +27,7 @@ const (
 	BrandPrimaryColorKey      = "brand.primaryColor"
 	BrandDefaultAppearanceKey = "brand.defaultAppearance"
 	BrandLoginSloganKey       = "brand.loginSlogan"
-	BrandLoginBackgroundKey   = "brand.loginBackground"
+	BrandLoginImageKey        = "brand.loginImage"
 )
 
 var colorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
@@ -85,4 +86,59 @@ func (s *sConfig) checkCustomBrandAllowed(ctx context.Context, tenant string, va
 		return nil
 	}
 	return nil
+}
+
+// Brand 是租户当前生效的品牌。
+type Brand struct {
+	SystemName        string
+	Logo              string
+	LogoDark          string
+	Favicon           string
+	PrimaryColor      string
+	DefaultAppearance string
+	LoginSlogan       string
+	LoginImage        string
+}
+
+// BrandForTenant 一次读出租户生效的品牌：套餐允许时取租户自己的值，没有设置的项继承平台，平台也没有时用默认值；
+// 存储的值不合法（例如从备份恢复）时按默认值处理。套餐不允许时整套使用平台品牌。
+func (s *sConfig) BrandForTenant(ctx context.Context, tenantId string) (Brand, error) {
+	tenantId = bizctx.NormalizeTenantID(tenantId)
+	keys := make([]string, 0, len(definitions))
+	for _, def := range definitions {
+		if def.Group == BrandGroup {
+			keys = append(keys, def.Key)
+		}
+	}
+	platform, err := s.platformValues(ctx, keys)
+	if err != nil {
+		return Brand{}, err
+	}
+	own := map[string]string{}
+	if tenantId != consts.DefaultTenantId {
+		allowed, err := s.customBrandAllowed(ctx, tenantId)
+		if err != nil {
+			return Brand{}, err
+		}
+		if allowed {
+			if own, err = s.tenantValues(ctx, tenantId, keys); err != nil {
+				return Brand{}, err
+			}
+		}
+	}
+	value := func(key string) string {
+		def, _ := DefinitionFor(key)
+		for _, source := range []map[string]string{own, platform} {
+			if v, ok := source[key]; ok && def.Validate(v) == nil {
+				return strings.TrimSpace(v)
+			}
+		}
+		return def.Default
+	}
+	return Brand{
+		SystemName: value(BrandSystemNameKey), Logo: value(BrandLogoKey), LogoDark: value(BrandLogoDarkKey),
+		Favicon: value(BrandFaviconKey), PrimaryColor: value(BrandPrimaryColorKey),
+		DefaultAppearance: value(BrandDefaultAppearanceKey), LoginSlogan: value(BrandLoginSloganKey),
+		LoginImage: value(BrandLoginImageKey),
+	}, nil
 }

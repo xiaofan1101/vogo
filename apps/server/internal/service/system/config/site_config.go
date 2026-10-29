@@ -2,7 +2,6 @@ package config
 
 import (
 	"context"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -17,26 +16,17 @@ const (
 	// BrandSystemNameKey 是登录页和官网显示的系统名称，租户没设置时使用平台的名称。
 	BrandSystemNameKey  = "brand.systemName"
 	SiteTemplateKey     = "site.template"
-	SiteBrandColorKey   = "site.brandColor"
 	DefaultSiteTemplate = "clean"
 )
 
 // SiteTemplates 是官网可选模板，顺序与后台展示一致。
 var SiteTemplates = []string{"clean", "gradient", "midnight"}
 
-var siteBrandColorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
-
 // runtimeValueValidators 按配置 key 校验写入值；未登记的 key 不做值校验。
 var runtimeValueValidators = map[string]func(string) error{
 	SiteTemplateKey: func(value string) error {
 		if !slices.Contains(SiteTemplates, value) {
 			return inputerror.Invalid("官网模板无效")
-		}
-		return nil
-	},
-	SiteBrandColorKey: func(value string) error {
-		if value != "" && !siteBrandColorPattern.MatchString(value) {
-			return inputerror.Invalid("官网品牌色必须是 #RRGGBB 格式")
 		}
 		return nil
 	},
@@ -63,15 +53,6 @@ func NormalizeSiteTemplate(value string) string {
 		return value
 	}
 	return DefaultSiteTemplate
-}
-
-// NormalizeSiteBrandColor 返回合法品牌色，非法时视为未设置。
-func NormalizeSiteBrandColor(value string) string {
-	value = strings.TrimSpace(value)
-	if siteBrandColorPattern.MatchString(value) {
-		return value
-	}
-	return ""
 }
 
 type UpsertRuntimeValueInput struct {

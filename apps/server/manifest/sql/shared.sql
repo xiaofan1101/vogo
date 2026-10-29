@@ -2307,7 +2307,7 @@ VALUES
   (120084, 'default', 'brand', '品牌主色', 'brand.primaryColor', '', 'color', 1, 5, '后台和官网共用，留空使用默认颜色', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120085, 'default', 'brand', '默认外观', 'brand.defaultAppearance', 'auto', 'select', 1, 6, '用户自己没有切换过外观时使用', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120086, 'default', 'brand', '登录页标语', 'brand.loginSlogan', '', 'string', 1, 7, '留空使用内置标语', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120087, 'default', 'brand', '登录页背景图', 'brand.loginBackground', '', 'image', 1, 8, 'https 地址或以 / 开头的站内路径，留空不显示', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120087, 'default', 'brand', '登录页配图', 'brand.loginImage', '', 'image', 1, 8, '显示在登录页标语上方，https 地址或以 / 开头的站内路径，留空使用内置配图', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120002, 'default', 'basic', '显示后台入口', 'site.adminEntryEnabled', 'true', 'boolean', 1, 1, '官网是否展示后台入口', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120078, 'default', 'basic', '官网模板', 'site.template', 'clean', 'string', 1, 2, '官网使用的模板：clean / gradient / midnight', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120003, 'default', 'basic', '默认首页路径', 'tenant.defaultHomePath', '/analytics', 'string', 1, 2, '后台登录后的默认首页', NULL, NULL, NULL, NOW(), NOW(), NULL),

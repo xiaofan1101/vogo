@@ -5,7 +5,6 @@
 package entity
 
 import (
-	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/os/gtime"
 )
 
@@ -25,8 +24,6 @@ type Tenant struct {
 	ContactPhone  string      `json:"contact_phone"  orm:"contact_phone"  description:"联系人电话"`
 	ContactEmail  string      `json:"contact_email"  orm:"contact_email"  description:"联系人邮箱"`
 	Domain        string      `json:"domain"         orm:"domain"         description:"独立域名"`
-	Logo          string      `json:"logo"           orm:"logo"           description:"租户Logo URL"`
-	Theme         *gjson.Json `json:"theme"          orm:"theme"          description:"主题定制JSON"`
 	ExpireAt      *gtime.Time `json:"expire_at"      orm:"expire_at"      description:"到期时间"`
 	GraceDays     int         `json:"grace_days"     orm:"grace_days"     description:"宽限天数"`
 	Sort          int         `json:"sort"           orm:"sort"           description:"排序"`

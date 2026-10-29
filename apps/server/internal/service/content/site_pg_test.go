@@ -105,15 +105,15 @@ func TestSiteAppearanceRejectsInvalidTemplatePostgres(t *testing.T) {
 	if err != nil || count != 0 {
 		t.Fatalf("invalid template stored: count=%d err=%v", count, err)
 	}
-	if err := Cms().SiteAppearanceSave(ctx, &model.CmsSiteAppearanceInput{Template: "gradient", BrandColor: "#6d28d9"}); err != nil {
+	if err := Cms().SiteAppearanceSave(ctx, &model.CmsSiteAppearanceInput{Template: "gradient"}); err != nil {
 		t.Fatal(err)
 	}
 	output, err := Cms().SiteGet(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if output.Template != "gradient" || output.BrandColor != "#6d28d9" {
-		t.Fatalf("appearance = %q %q", output.Template, output.BrandColor)
+	if output.Template != "gradient" {
+		t.Fatalf("appearance template = %q", output.Template)
 	}
 }
 

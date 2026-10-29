@@ -15,19 +15,6 @@ func TestValidateRuntimeValueSiteTemplate(t *testing.T) {
 	}
 }
 
-func TestValidateRuntimeValueBrandColor(t *testing.T) {
-	for _, value := range []string{"", "#1d4ed8", "#ABCDEF"} {
-		if err := ValidateRuntimeValue(SiteBrandColorKey, value); err != nil {
-			t.Fatalf("brand color %q rejected: %v", value, err)
-		}
-	}
-	for _, value := range []string{"1d4ed8", "#fff", "#1d4ed8;", "red"} {
-		if err := ValidateRuntimeValue(SiteBrandColorKey, value); err == nil {
-			t.Fatalf("brand color %q accepted", value)
-		}
-	}
-}
-
 func TestValidateRuntimeValueTimezone(t *testing.T) {
 	if err := ValidateRuntimeValue("system.timezone", "Asia/Shanghai"); err != nil {
 		t.Fatalf("valid timezone rejected: %v", err)
@@ -44,8 +31,6 @@ func TestNormalizeSiteValues(t *testing.T) {
 	cases := []struct{ got, want string }{
 		{NormalizeSiteTemplate("x"), "clean"},
 		{NormalizeSiteTemplate(" gradient "), "gradient"},
-		{NormalizeSiteBrandColor("red"), ""},
-		{NormalizeSiteBrandColor("#10B981"), "#10B981"},
 	}
 	for _, item := range cases {
 		if item.got != item.want {

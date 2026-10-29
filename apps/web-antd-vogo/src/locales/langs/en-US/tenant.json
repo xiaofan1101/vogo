@@ -35,11 +35,6 @@
     "expired": "Expired",
     "grace": "Grace Period"
   },
-  "theme": {
-    "auto": "Auto",
-    "dark": "Dark",
-    "light": "Light"
-  },
   "audit": {
     "action": "Action",
     "actor": "Operator",
@@ -201,9 +196,6 @@
     "quotaReached": "Reached {percent}%",
     "recentActivity": "Recent Activity",
     "storageQuota": "Storage (MB)",
-    "themeColor": "Theme Color:",
-    "themeConfig": "Theme Settings",
-    "themeMode": "Dark Mode:",
     "title": "Tenant Details",
     "userQuota": "Users"
   },
@@ -228,7 +220,6 @@
     "effective": "Effective Value",
     "expireAt": "Expiration Date",
     "graceDays": "Grace Days",
-    "logoPlaceholder": "Enter a logo image URL",
     "maxStorage": "Maximum Storage (MB)",
     "maxUsers": "Maximum Users",
     "name": "Tenant Name",
@@ -249,10 +240,8 @@
     "renewTitle": "Renew Tenant",
     "sortPlaceholder": "Enter a sort order",
     "tabBasic": "Basic Information",
-    "tabDomainTheme": "Domain & Theme",
+    "tabDomain": "Domain",
     "tenantIdPlaceholder": "Leave blank to generate automatically",
-    "themeColor": "Theme Color",
-    "themeMode": "Dark Mode",
     "title": "Tenant Management",
     "total": "{total} items",
     "useCustom": "Custom",

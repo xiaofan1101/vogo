@@ -12,10 +12,10 @@ func mapTenantPublicConfigInput(tenantId, host string) *model.TenantPublicConfig
 func mapTenantPublicConfigOutput(output *model.TenantPublicConfigOutput) *v1.PortalSiteConfigRes {
 	return &v1.PortalSiteConfigRes{
 		TenantId: output.TenantId, Name: output.Name, SystemName: output.SystemName,
-		Domain: output.Domain, Logo: output.Logo, Theme: output.Theme,
+		Domain: output.Domain, Logo: output.Logo, Favicon: output.Favicon, PrimaryColor: output.PrimaryColor,
 		AdminEntryEnabled: output.AdminEntryEnabled, DefaultHomePath: output.DefaultHomePath,
 		RememberAccountEnabled: output.RememberAccountEnabled, MaintenanceEnabled: output.MaintenanceEnabled,
-		MaintenanceMessage: output.MaintenanceMessage, Template: output.Template, BrandColor: output.BrandColor,
+		MaintenanceMessage: output.MaintenanceMessage, Template: output.Template,
 	}
 }
 

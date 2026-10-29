@@ -80,7 +80,7 @@ var definitions = []Definition{
 	{Key: BrandPrimaryColorKey, Group: BrandGroup, Name: "品牌主色", Remark: "后台和官网共用，留空使用默认颜色", Kind: KindColor, Inherit: true},
 	{Key: BrandDefaultAppearanceKey, Group: BrandGroup, Name: "默认外观", Remark: "用户自己没有切换过外观时使用", Kind: KindSelect, Default: "auto", Options: []string{"auto", "light", "dark"}, Inherit: true},
 	{Key: BrandLoginSloganKey, Group: BrandGroup, Name: "登录页标语", Remark: "留空使用内置标语", Kind: KindString, Inherit: true},
-	{Key: BrandLoginBackgroundKey, Group: BrandGroup, Name: "登录页背景图", Remark: "https 地址或以 / 开头的站内路径，留空不显示", Kind: KindImage, Inherit: true},
+	{Key: BrandLoginImageKey, Group: BrandGroup, Name: "登录页配图", Remark: "显示在登录页标语上方，https 地址或以 / 开头的站内路径，留空使用内置配图", Kind: KindImage, Inherit: true},
 
 	{Key: "auth.accessTokenExpireMinutes", Group: "auth", Name: "访问令牌有效分钟数", Remark: "后台访问令牌有效时间", Kind: KindNumber, Default: "120", Min: 5, Max: 1440, Inherit: true, TenantLimit: LimitAtMostPlatform},
 	{Key: "auth.refreshTokenExpireDays", Group: "auth", Name: "刷新令牌有效天数", Remark: "后台刷新令牌有效时间", Kind: KindNumber, Default: "7", Min: 1, Max: 90, Inherit: true, TenantLimit: LimitAtMostPlatform},

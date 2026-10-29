@@ -35,11 +35,6 @@
     "expired": "已过期",
     "grace": "宽限期"
   },
-  "theme": {
-    "auto": "自动",
-    "dark": "深色",
-    "light": "浅色"
-  },
   "audit": {
     "action": "动作",
     "actor": "操作人",
@@ -201,9 +196,6 @@
     "quotaReached": "达到 {percent}%",
     "recentActivity": "最近操作",
     "storageQuota": "存储(MB)",
-    "themeColor": "主题色：",
-    "themeConfig": "主题配置",
-    "themeMode": "暗色模式：",
     "title": "租户详情",
     "userQuota": "用户数"
   },
@@ -228,7 +220,6 @@
     "effective": "实际生效",
     "expireAt": "到期时间",
     "graceDays": "宽限天数",
-    "logoPlaceholder": "请输入 Logo 图片 URL",
     "maxStorage": "最大存储(MB)",
     "maxUsers": "最大用户数",
     "name": "租户名称",
@@ -250,9 +241,7 @@
     "sortPlaceholder": "请输入排序",
     "tenantIdPlaceholder": "留空自动生成",
     "tabBasic": "基本信息",
-    "tabDomainTheme": "域名与主题",
-    "themeColor": "主题色",
-    "themeMode": "暗色模式",
+    "tabDomain": "域名",
     "title": "租户管理",
     "total": "共 {total} 条",
     "useCustom": "自定义",

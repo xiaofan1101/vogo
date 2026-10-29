@@ -40,7 +40,6 @@ func (s *sCms) SiteGet(ctx context.Context) (*model.CmsSiteOutput, error) {
 	output := &model.CmsSiteOutput{}
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		output.Template = systemconfig.NormalizeSiteTemplate(systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, tenantId, systemconfig.SiteTemplateKey, systemconfig.DefaultSiteTemplate))
-		output.BrandColor = systemconfig.NormalizeSiteBrandColor(systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, tenantId, systemconfig.SiteBrandColorKey, ""))
 		var page siteHomePage
 		if err := dao.CmsPage.Ctx(ctx).TX(tx).Fields("id,seo_title,seo_keywords,seo_description").
 			Where(do.CmsPage{TenantId: tenantId, Slug: siteHomeSlug}).WhereNull("deleted_at").
@@ -64,23 +63,14 @@ func (s *sCms) SiteGet(ctx context.Context) (*model.CmsSiteOutput, error) {
 	return output, nil
 }
 
-// SiteAppearanceSave 保存官网模板与品牌色。
+// SiteAppearanceSave 保存官网模板；品牌主色在系统参数的品牌设置中维护。
 func (s *sCms) SiteAppearanceSave(ctx context.Context, in *model.CmsSiteAppearanceInput) error {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
-	userId := bizctx.UserID(ctx)
-	template := strings.TrimSpace(in.Template)
-	brandColor := strings.TrimSpace(in.BrandColor)
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		for _, item := range []systemconfig.UpsertRuntimeValueInput{
-			{Key: systemconfig.SiteTemplateKey, Value: template, Name: "官网模板", Remark: "官网使用的模板：clean / gradient / midnight"},
-			{Key: systemconfig.SiteBrandColorKey, Value: brandColor, Name: "官网品牌色", Remark: "官网品牌色，空表示使用模板默认色"},
-		} {
-			item.TenantId, item.Group, item.UserId = tenantId, "basic", userId
-			if err := systemconfig.Config().UpsertForTenantTx(ctx, tx, item); err != nil {
-				return err
-			}
-		}
-		return nil
+		return systemconfig.Config().UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{
+			TenantId: tenantId, Key: systemconfig.SiteTemplateKey, Value: strings.TrimSpace(in.Template), Name: "官网模板",
+			Group: "basic", Remark: "官网使用的模板：clean / gradient / midnight", UserId: bizctx.UserID(ctx),
+		})
 	})
 }
 

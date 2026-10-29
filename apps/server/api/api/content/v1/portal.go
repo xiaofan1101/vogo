@@ -9,19 +9,19 @@ type PortalSiteConfigReq struct {
 }
 
 type PortalSiteConfigRes struct {
-	TenantId               string                 `json:"tenantId"`
-	Name                   string                 `json:"name"`
-	SystemName             string                 `json:"systemName"`
-	Domain                 string                 `json:"domain"`
-	Logo                   string                 `json:"logo"`
-	Theme                  map[string]interface{} `json:"theme"`
-	AdminEntryEnabled      bool                   `json:"adminEntryEnabled"`
-	DefaultHomePath        string                 `json:"defaultHomePath"`
-	RememberAccountEnabled bool                   `json:"rememberAccountEnabled"`
-	MaintenanceEnabled     bool                   `json:"maintenanceEnabled"`
-	MaintenanceMessage     string                 `json:"maintenanceMessage"`
-	Template               string                 `json:"template" dc:"官网模板：clean / gradient / midnight"`
-	BrandColor             string                 `json:"brandColor" dc:"官网品牌色，空表示使用模板默认色"`
+	TenantId               string `json:"tenantId"`
+	Name                   string `json:"name"`
+	SystemName             string `json:"systemName"`
+	Domain                 string `json:"domain"`
+	Logo                   string `json:"logo" dc:"Logo，空表示使用内置 Logo"`
+	Favicon                string `json:"favicon" dc:"浏览器标签图标，空表示使用内置图标"`
+	PrimaryColor           string `json:"primaryColor" dc:"品牌主色 #RRGGBB，空表示使用模板默认色"`
+	AdminEntryEnabled      bool   `json:"adminEntryEnabled"`
+	DefaultHomePath        string `json:"defaultHomePath"`
+	RememberAccountEnabled bool   `json:"rememberAccountEnabled"`
+	MaintenanceEnabled     bool   `json:"maintenanceEnabled"`
+	MaintenanceMessage     string `json:"maintenanceMessage"`
+	Template               string `json:"template" dc:"官网模板：clean / gradient / midnight"`
 }
 
 type PortalHomeReq struct {

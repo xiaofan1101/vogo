@@ -266,12 +266,10 @@ func (s *sTenantRuntime) PublicConfig(ctx context.Context, req *model.TenantPubl
 	if row.Status != consts.TenantStatusEnabled && result.TenantId != "default" {
 		return nil, inputerror.Invalid("租户未启用")
 	}
-	if result.Theme == nil {
-		result.Theme = map[string]interface{}{}
-	}
 	if err := Service().applyPublicSystemConfig(ctx, &result); err != nil {
 		g.Log().Warningf(ctx, "加载租户公开系统配置失败 error=%s", safelog.DiagnosticError(err))
 	}
+	applyBrand(ctx, &result)
 	// 维护状态取生效值：平台租户以外先看平台的全局维护，再看租户自己的维护。
 	if maintenance, err := systemconfig.Config().MaintenanceStrict(ctx, result.TenantId); err != nil {
 		g.Log().Warningf(ctx, "加载租户维护状态失败 error=%s", safelog.DiagnosticError(err))
@@ -283,22 +281,27 @@ func (s *sTenantRuntime) PublicConfig(ctx context.Context, req *model.TenantPubl
 
 func (s *sTenantRuntime) applyPublicSystemConfig(ctx context.Context, result *model.TenantPublicConfigOutput) error {
 	return tenancy.Service().WithTenantContext(ctx, result.TenantId, func(ctx context.Context, tx gdb.TX) error {
-		systemName, _ := systemconfig.DefinitionFor(systemconfig.BrandSystemNameKey)
-		result.SystemName = strings.TrimSpace(systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, systemconfig.BrandSystemNameKey, systemName.Default))
 		result.AdminEntryEnabled = systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, result.TenantId, "site.adminEntryEnabled", true)
 		result.DefaultHomePath = systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, "tenant.defaultHomePath", "/analytics")
 		result.RememberAccountEnabled = systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, result.TenantId, "auth.rememberAccountEnabled", true)
-		applySiteAppearance(result,
-			systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, systemconfig.SiteTemplateKey, systemconfig.DefaultSiteTemplate),
-			systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, systemconfig.SiteBrandColorKey, ""))
+		// 备份恢复等路径可能绕过写入校验，读取时把非法模板回退为默认模板。
+		result.Template = systemconfig.NormalizeSiteTemplate(systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, systemconfig.SiteTemplateKey, systemconfig.DefaultSiteTemplate))
 		return nil
 	})
 }
 
-// applySiteAppearance 写入官网模板与品牌色；备份恢复等路径可能绕过写入校验，读取时统一回退。
-func applySiteAppearance(result *model.TenantPublicConfigOutput, template, brandColor string) {
-	result.Template = systemconfig.NormalizeSiteTemplate(template)
-	result.BrandColor = systemconfig.NormalizeSiteBrandColor(brandColor)
+// applyBrand 写入租户生效的品牌：套餐允许时用租户自己的设置，没设置的项继承平台；读取失败时只保留默认的系统名称。
+func applyBrand(ctx context.Context, result *model.TenantPublicConfigOutput) {
+	brand, err := systemconfig.Config().BrandForTenant(ctx, result.TenantId)
+	if err != nil {
+		g.Log().Warningf(ctx, "加载租户品牌失败 error=%s", safelog.DiagnosticError(err))
+		systemName, _ := systemconfig.DefinitionFor(systemconfig.BrandSystemNameKey)
+		result.SystemName = systemName.Default
+		return
+	}
+	result.SystemName, result.Logo, result.LogoDark, result.Favicon = brand.SystemName, brand.Logo, brand.LogoDark, brand.Favicon
+	result.PrimaryColor, result.DefaultAppearance = brand.PrimaryColor, brand.DefaultAppearance
+	result.LoginSlogan, result.LoginImage = brand.LoginSlogan, brand.LoginImage
 }
 
 func shouldFallbackTenantPublicConfigToDefault(tenantId, host string, err error) bool {
@@ -307,7 +310,7 @@ func shouldFallbackTenantPublicConfigToDefault(tenantId, host string, err error)
 
 func buildTenantPublicConfigQuery(where string) string {
 	return fmt.Sprintf(`
-		SELECT t.id AS tenant_id, t.name, t.domain, t.logo, t.theme, t.status
+		SELECT t.id AS tenant_id, t.name, t.domain, t.status
 		  FROM public.tenant t
 		 WHERE %s
 	`, where)

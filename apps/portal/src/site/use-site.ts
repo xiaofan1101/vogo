@@ -38,8 +38,20 @@ function siteName(site?: SiteConfig): string {
   return site?.systemName || site?.name || '';
 }
 
+function applyFavicon(favicon: string | undefined): void {
+  if (!favicon) return;
+  let link = document.querySelector<HTMLLinkElement>('link[rel~="icon"]');
+  if (!link) {
+    link = document.createElement('link');
+    link.rel = 'icon';
+    document.head.append(link);
+  }
+  link.setAttribute('href', favicon);
+}
+
 function applyDocumentMeta(page: PageItem | undefined, site: SiteConfig): void {
   document.title = page?.seoTitle || siteName(site);
+  applyFavicon(site.favicon);
   const description = page?.seoDescription;
   let meta = document.querySelector<HTMLMetaElement>('meta[name="description"]');
   if (!description) {
@@ -68,7 +80,7 @@ async function fetchSite(): Promise<void> {
     );
     Object.assign(state, {
       articles: home.articles,
-      brandColor: resolveBrandColor(home.site.brandColor, template),
+      brandColor: resolveBrandColor(home.site.primaryColor, template),
       hasDocs: (docs?.documents.length ?? 0) > 0,
       loaded: true,
       page: home.page?.id ? home.page : undefined,

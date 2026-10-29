@@ -45,24 +45,22 @@ type TenantDetailReq struct {
 
 // TenantDetailRes 租户详情响应
 type TenantDetailRes struct {
-	Id           string                 `json:"id"`
-	Name         string                 `json:"name"`
-	PackageId    string                 `json:"packageId"`
-	PackageName  string                 `json:"packageName"`
-	SchemaMode   string                 `json:"schemaMode"`
-	SchemaName   string                 `json:"schemaName"`
-	ContactName  string                 `json:"contactName"`
-	ContactPhone string                 `json:"contactPhone"`
-	ContactEmail string                 `json:"contactEmail"`
-	Domain       string                 `json:"domain"`
-	Logo         string                 `json:"logo"`
-	Theme        map[string]interface{} `json:"theme"`
-	ExpireAt     string                 `json:"expireAt"`
-	GraceDays    int                    `json:"graceDays"`
-	Status       int                    `json:"status"`
-	Sort         int                    `json:"sort"`
-	Remark       string                 `json:"remark"`
-	CreatedAt    string                 `json:"createdAt"`
+	Id           string `json:"id"`
+	Name         string `json:"name"`
+	PackageId    string `json:"packageId"`
+	PackageName  string `json:"packageName"`
+	SchemaMode   string `json:"schemaMode"`
+	SchemaName   string `json:"schemaName"`
+	ContactName  string `json:"contactName"`
+	ContactPhone string `json:"contactPhone"`
+	ContactEmail string `json:"contactEmail"`
+	Domain       string `json:"domain"`
+	ExpireAt     string `json:"expireAt"`
+	GraceDays    int    `json:"graceDays"`
+	Status       int    `json:"status"`
+	Sort         int    `json:"sort"`
+	Remark       string `json:"remark"`
+	CreatedAt    string `json:"createdAt"`
 	// 配额信息
 	Quotas []TenantQuotaInfo `json:"quotas"`
 }
@@ -83,21 +81,19 @@ type TenantQuotaInfo struct {
 // 通过查询数据库判断 Id 是否已存在来区分创建和更新
 type TenantEditReq struct {
 	g.Meta       `path:"/edit" method:"post" tags:"租户管理" summary:"创建或更新租户"`
-	Id           string                 `json:"id"`
-	Name         string                 `json:"name" v:"required#租户名称不能为空"`
-	PackageId    string                 `json:"packageId" v:"required#请选择套餐"`
-	SchemaMode   string                 `json:"schemaMode" d:"shared"`
-	ContactName  string                 `json:"contactName" v:"required#联系人姓名不能为空"`
-	ContactPhone string                 `json:"contactPhone"`
-	ContactEmail string                 `json:"contactEmail"`
-	Domain       string                 `json:"domain"`
-	Logo         string                 `json:"logo"`
-	Theme        map[string]interface{} `json:"theme"`
-	ExpireAt     string                 `json:"expireAt" v:"required#到期时间不能为空"`
-	GraceDays    int                    `json:"graceDays" d:"7"`
-	Status       int                    `json:"status" d:"1"`
-	Sort         int                    `json:"sort" d:"0"`
-	Remark       string                 `json:"remark"`
+	Id           string `json:"id"`
+	Name         string `json:"name" v:"required#租户名称不能为空"`
+	PackageId    string `json:"packageId" v:"required#请选择套餐"`
+	SchemaMode   string `json:"schemaMode" d:"shared"`
+	ContactName  string `json:"contactName" v:"required#联系人姓名不能为空"`
+	ContactPhone string `json:"contactPhone"`
+	ContactEmail string `json:"contactEmail"`
+	Domain       string `json:"domain"`
+	ExpireAt     string `json:"expireAt" v:"required#到期时间不能为空"`
+	GraceDays    int    `json:"graceDays" d:"7"`
+	Status       int    `json:"status" d:"1"`
+	Sort         int    `json:"sort" d:"0"`
+	Remark       string `json:"remark"`
 }
 
 // TenantEditRes 租户编辑响应

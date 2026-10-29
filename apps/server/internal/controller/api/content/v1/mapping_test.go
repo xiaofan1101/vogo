@@ -6,8 +6,8 @@ import (
 )
 
 func TestPortalSiteConfigMapsAppearance(t *testing.T) {
-	response := mapTenantPublicConfigOutput(&model.TenantPublicConfigOutput{TenantId: "tenant-a", Template: "gradient", BrandColor: "#6d28d9"})
-	if response.Template != "gradient" || response.BrandColor != "#6d28d9" {
+	response := mapTenantPublicConfigOutput(&model.TenantPublicConfigOutput{TenantId: "tenant-a", Template: "gradient", PrimaryColor: "#6d28d9", Favicon: "/favicon-a.ico"})
+	if response.Template != "gradient" || response.PrimaryColor != "#6d28d9" || response.Favicon != "/favicon-a.ico" {
 		t.Fatalf("site appearance not mapped: %+v", response)
 	}
 }
@@ -16,7 +16,7 @@ func TestPortalMappingPreservesSiteAndContent(t *testing.T) {
 	response := mapPortalHomeOutput(&model.CmsPortalHomeOutput{
 		Site: model.TenantPublicConfigOutput{
 			TenantId: "tenant-a", Name: "Tenant A", SystemName: "Vogo", Domain: "a.example.com",
-			Theme: map[string]interface{}{"primary": "blue"}, AdminEntryEnabled: true,
+			PrimaryColor: "#1677ff", AdminEntryEnabled: true,
 		},
 		Page:     model.CmsPageItem{Id: 3, Title: "Home", Slug: "home", SeoTitle: "Tenant Home"},
 		Blocks:   []model.CmsBlockItem{{Id: 1, PageSlug: "home", Code: "hero", Title: "Hero", Extra: map[string]interface{}{"style": "wide"}}},

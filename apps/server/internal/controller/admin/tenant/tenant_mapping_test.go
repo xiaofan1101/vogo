@@ -14,7 +14,7 @@ func TestTenantDetailResponsePreservesAPIContract(t *testing.T) {
 		Id: "tenant-a", Name: "Tenant A", PackageId: "package-a",
 		PackageName: "Package A", SchemaMode: "isolated", SchemaName: "tenant_a",
 		ContactName: "Alice", ContactPhone: "10086", ContactEmail: "a@example.com",
-		Domain: "a.example.com", Logo: "logo", Theme: map[string]interface{}{"color": "blue"},
+		Domain:   "a.example.com",
 		ExpireAt: "expire", GraceDays: 7, Status: 1, Sort: 2, Remark: "remark", CreatedAt: "created",
 		Quotas: []model.TenantQuotaInfo{{
 			Key: "max_users", PackageValue: 100, OverrideVal: &override,
@@ -25,7 +25,7 @@ func TestTenantDetailResponsePreservesAPIContract(t *testing.T) {
 		Id: "tenant-a", Name: "Tenant A", PackageId: "package-a",
 		PackageName: "Package A", SchemaMode: "isolated", SchemaName: "tenant_a",
 		ContactName: "Alice", ContactPhone: "10086", ContactEmail: "a@example.com",
-		Domain: "a.example.com", Logo: "logo", Theme: map[string]interface{}{"color": "blue"},
+		Domain:   "a.example.com",
 		ExpireAt: "expire", GraceDays: 7, Status: 1, Sort: 2, Remark: "remark", CreatedAt: "created",
 		Quotas: []v1.TenantQuotaInfo{{
 			Key: "max_users", PackageValue: 100, OverrideVal: &override,

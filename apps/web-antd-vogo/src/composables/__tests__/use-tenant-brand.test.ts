@@ -1,0 +1,99 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { applyTenantBrand, BUILT_IN_SYSTEM_NAME } from '../use-tenant-brand';
+
+const preferences = vi.hoisted(() => ({
+  initial: {
+    app: { name: 'Vogo' },
+    logo: { source: '/built-in-logo.webp', sourceDark: undefined },
+    theme: { builtinType: 'default', colorPrimary: 'hsl(212 100% 45%)' },
+  },
+  update: vi.fn(),
+}));
+
+vi.mock('@vben/preferences', () => ({
+  preferencesManager: { getInitialPreferences: () => preferences.initial },
+  updatePreferences: preferences.update,
+}));
+vi.mock('#/locales', () => ({ $t: (key: string) => key }));
+vi.mock('#/api/core/tenant', () => ({ getTenantPublicConfigApi: vi.fn() }));
+
+const base = {
+  adminEntryEnabled: true,
+  defaultAppearance: 'auto',
+  defaultHomePath: '/analytics',
+  domain: '',
+  favicon: '',
+  loginImage: '',
+  loginSlogan: '',
+  logo: '',
+  logoDark: '',
+  maintenanceEnabled: false,
+  maintenanceMessage: '',
+  name: 'Nova',
+  primaryColor: '',
+  rememberAccountEnabled: true,
+  systemName: BUILT_IN_SYSTEM_NAME,
+  tenantId: 'nova',
+};
+
+function favicon() {
+  return document.querySelector<HTMLLinkElement>('link[rel="icon"]')!.getAttribute('href');
+}
+
+function brandUpdates() {
+  return preferences.update.mock.calls.map(([update]) => update).filter((update) => update.app);
+}
+
+function appearanceUpdates() {
+  return preferences.update.mock.calls
+    .map(([update]) => update)
+    .filter((update) => update.theme?.mode)
+    .map((update) => update.theme.mode);
+}
+
+beforeEach(() => {
+  preferences.update.mockClear();
+  localStorage.clear();
+  document.head.innerHTML = '<link rel="icon" href="/favicon.ico" />';
+});
+
+describe('tenant brand', () => {
+  it('applies the tenant name, logos, brand color and tab icon', () => {
+    applyTenantBrand({
+      ...base,
+      favicon: '/nova.ico',
+      logo: 'https://nova.example.com/logo.png',
+      primaryColor: '#10b981',
+      systemName: 'Nova 教育',
+    });
+    expect(brandUpdates().at(-1)).toEqual({
+      app: { name: 'Nova 教育' },
+      logo: {
+        source: 'https://nova.example.com/logo.png',
+        sourceDark: 'https://nova.example.com/logo.png',
+      },
+      theme: { builtinType: 'custom', colorPrimary: '#10b981' },
+    });
+    expect(favicon()).toBe('/nova.ico');
+  });
+
+  it('restores the built-in brand for anything the tenant has not set', () => {
+    applyTenantBrand({ ...base, favicon: '/nova.ico', primaryColor: '#10b981' });
+    applyTenantBrand(base);
+    expect(brandUpdates().at(-1)).toEqual({
+      app: { name: 'core.login.defaultSystemName' },
+      logo: { source: '/built-in-logo.webp', sourceDark: '/built-in-logo.webp' },
+      theme: { builtinType: 'default', colorPrimary: 'hsl(212 100% 45%)' },
+    });
+    expect(favicon()).toBe('/favicon.ico');
+  });
+
+  it('applies a default appearance once, then leaves the choice to the user', () => {
+    applyTenantBrand({ ...base, defaultAppearance: 'dark' });
+    applyTenantBrand({ ...base, defaultAppearance: 'dark' });
+    expect(appearanceUpdates()).toEqual(['dark']);
+    applyTenantBrand({ ...base, defaultAppearance: 'light' });
+    expect(appearanceUpdates()).toEqual(['dark', 'light']);
+  });
+});

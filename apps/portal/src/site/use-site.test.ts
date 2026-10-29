@@ -9,7 +9,13 @@ vi.mock('../api', () => ({
     articles: [],
     blocks: [],
     page: { id: '', seoDescription: '', seoTitle: '' },
-    site: { brandColor: '', name: 'Nova 教育', systemName: 'Nova 教育', template: 'clean' },
+    site: {
+      favicon: '/nova.ico',
+      name: 'Nova 教育',
+      primaryColor: '#10b981',
+      systemName: 'Nova 教育',
+      template: 'clean',
+    },
   }),
 }));
 
@@ -31,5 +37,13 @@ describe('site document meta', () => {
 
     expect(document.title).toBe('Nova 教育');
     expect(document.querySelector('meta[name="description"]')).toBeNull();
+  });
+
+  it('uses the tenant brand color and tab icon', async () => {
+    const { useSite } = await import('./use-site');
+    await useSite().load();
+
+    expect(useSite().state.brandColor).toBe('#10b981');
+    expect(document.querySelector('link[rel="icon"]')?.getAttribute('href')).toBe('/nova.ico');
   });
 });

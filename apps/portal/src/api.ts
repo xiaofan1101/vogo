@@ -7,10 +7,11 @@ export interface SiteConfig {
   name: string;
   systemName: string;
   domain: string;
+  /** 品牌设置：空表示使用内置值。 */
   logo: string;
-  theme: Record<string, any>;
+  favicon: string;
+  primaryColor: string;
   template: string;
-  brandColor: string;
 }
 
 export interface BlockItem {

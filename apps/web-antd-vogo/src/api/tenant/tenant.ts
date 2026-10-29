@@ -27,8 +27,6 @@ export namespace TenantApi {
     contactPhone: string;
     contactEmail: string;
     domain: string;
-    logo: string;
-    theme: Record<string, string>;
     expireAt: string;
     graceDays: number;
     status: number;
@@ -65,8 +63,6 @@ export namespace TenantApi {
     contactPhone?: string;
     contactEmail?: string;
     domain?: string;
-    logo?: string;
-    theme?: Record<string, string>;
     expireAt: string;
     graceDays?: number;
     status?: number;

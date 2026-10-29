@@ -105,7 +105,7 @@ func (s *sTenant) Detail(ctx context.Context, id string) (*model.TenantDetailOut
 	err := dbmodel.Public(ctx, dao.Tenant).As("t").
 		LeftJoin("public."+dao.TenantPackage.Table()+" tp", "tp.id=t.package_id AND tp.deleted_at IS NULL").
 		Fields(`t.id,t.name,t.package_id,COALESCE(tp.name,'') AS package_name,t.schema_mode,t.schema_name,
-			t.contact_name,t.contact_phone,t.contact_email,t.domain,t.logo,t.theme,t.expire_at,
+			t.contact_name,t.contact_phone,t.contact_email,t.domain,t.expire_at,
 			t.grace_days,t.status,t.sort,t.remark,t.created_at`).
 		Where("t.id", id).
 		Scan(&result)
@@ -169,7 +169,7 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 			Data(do.Tenant{
 				Name: req.Name, PackageId: req.PackageId, ContactName: req.ContactName,
 				ContactPhone: req.ContactPhone, ContactEmail: req.ContactEmail, Domain: req.Domain,
-				Logo: req.Logo, Theme: gjson.New(req.Theme), ExpireAt: expireAt, GraceDays: req.GraceDays,
+				ExpireAt: expireAt, GraceDays: req.GraceDays,
 				Status: req.Status, Sort: req.Sort, Remark: req.Remark,
 				UpdatedBy: userId,
 			}).Update()
@@ -217,7 +217,7 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 		_, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Data(do.Tenant{
 			Id: tenantId, Name: req.Name, SchemaMode: req.SchemaMode, SchemaName: schemaName,
 			PackageId: req.PackageId, ContactName: req.ContactName, ContactPhone: req.ContactPhone,
-			ContactEmail: req.ContactEmail, Domain: req.Domain, Logo: req.Logo, Theme: gjson.New(req.Theme),
+			ContactEmail: req.ContactEmail, Domain: req.Domain,
 			ExpireAt: expireAt, GraceDays: req.GraceDays, Status: req.Status, Sort: req.Sort,
 			Remark: req.Remark, CreatedBy: userId,
 		}).Insert()

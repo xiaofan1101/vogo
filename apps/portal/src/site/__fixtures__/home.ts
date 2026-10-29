@@ -18,17 +18,17 @@ function block(code: string, overrides: Partial<BlockItem>): BlockItem {
   };
 }
 
-function site(name: string, brandColor: string): SiteConfig {
+function site(name: string, primaryColor: string): SiteConfig {
   return {
     adminEntryEnabled: false,
-    brandColor,
     domain: '',
+    favicon: '',
     logo: '',
     name,
+    primaryColor,
     systemName: name,
     template: 'clean',
     tenantId: 'tenant-a',
-    theme: {},
   };
 }
 

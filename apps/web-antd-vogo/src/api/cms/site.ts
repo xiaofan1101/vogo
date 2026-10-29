@@ -23,14 +23,12 @@ export namespace CmsSiteApi {
   }
 
   export interface SiteSettings {
-    brandColor: string;
     sections: Section[];
     seo: Seo;
     template: SiteTemplate;
   }
 
   export interface AppearanceParams {
-    brandColor: string;
     template: SiteTemplate;
   }
 

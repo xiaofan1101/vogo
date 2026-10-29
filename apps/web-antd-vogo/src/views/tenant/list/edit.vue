@@ -38,14 +38,12 @@ const formState = ref<TenantApi.EditParams>({
   domain: '',
   expireAt: '',
   graceDays: 7,
-  logo: '',
   name: '',
   packageId: '',
   remark: '',
   schemaMode: 'shared',
   sort: 0,
   status: 1,
-  theme: { darkMode: 'auto', primaryColor: '#1677ff' },
 });
 
 /** Quota override row state. */
@@ -153,14 +151,12 @@ watch(open, async (val) => {
         expireAt: props.record.expireAt,
         graceDays: 7,
         id: props.record.id,
-        logo: '',
         name: props.record.name,
         packageId: props.record.packageId,
         remark: '',
         schemaMode: props.record.schemaMode,
         sort: 0,
         status: props.record.status,
-        theme: { darkMode: 'auto', primaryColor: '#1677ff' },
       };
       // Load package defaults.
       await loadPackageDefaults(props.record.packageId);
@@ -172,14 +168,12 @@ watch(open, async (val) => {
         domain: '',
         expireAt: '',
         graceDays: 7,
-        logo: '',
         name: '',
         packageId: '',
         remark: '',
         schemaMode: 'shared',
         sort: 0,
         status: 1,
-        theme: { darkMode: 'auto', primaryColor: '#1677ff' },
       };
       // Reset quota overrides.
       for (const row of quotaRows) {
@@ -358,8 +352,8 @@ async function handleOk() {
         </a-form>
       </a-tab-pane>
 
-      <!-- Domain and theme tab -->
-      <a-tab-pane key="domain" :tab="$t('tenant.list.tabDomainTheme')">
+      <!-- Domain tab -->
+      <a-tab-pane key="domain" :tab="$t('tenant.list.tabDomain')">
         <a-form :label-col="{ span: 5 }" :model="formState">
           <a-form-item :label="$t('tenant.list.domain')" name="domain">
             <a-input
@@ -367,26 +361,6 @@ async function handleOk() {
               :placeholder="$t('tenant.list.domainPlaceholder')"
             />
             <a-alert class="mt-2" :message="$t('tenant.list.domainHint')" show-icon type="info" />
-          </a-form-item>
-          <a-form-item label="Logo URL" name="logo">
-            <a-input
-              v-model:value="formState.logo"
-              :placeholder="$t('tenant.list.logoPlaceholder')"
-            />
-          </a-form-item>
-          <a-form-item :label="$t('tenant.list.themeColor')">
-            <a-input
-              v-model:value="formState.theme!.primaryColor"
-              placeholder="#1677ff"
-              type="color"
-            />
-          </a-form-item>
-          <a-form-item :label="$t('tenant.list.themeMode')">
-            <a-radio-group v-model:value="formState.theme!.darkMode">
-              <a-radio value="auto">{{ $t('tenant.theme.auto') }}</a-radio>
-              <a-radio value="light">{{ $t('tenant.theme.light') }}</a-radio>
-              <a-radio value="dark">{{ $t('tenant.theme.dark') }}</a-radio>
-            </a-radio-group>
           </a-form-item>
         </a-form>
       </a-tab-pane>

@@ -36,6 +36,7 @@
     "description": "管理官网首页的板块内容、模板外观和搜索引擎信息。",
     "appearance": "外观",
     "appearanceHint": "选择官网模板与品牌色，切换模板不会影响已填写的内容；保存后官网立即生效。",
+    "brandColorMoved": "官网的品牌主色在「系统参数 → 品牌设置」中修改，后台和官网共用。",
     "template": "官网模板",
     "preview": "预览",
     "templates": {
@@ -52,9 +53,6 @@
         "description": "深色背景与卡片拼贴，现代感强"
       }
     },
-    "brandColor": "品牌色",
-    "brandColorHint": "格式 #RRGGBB，留空使用模板默认色",
-    "brandColorInvalid": "品牌色必须是 #RRGGBB 格式",
     "saveAppearance": "保存外观",
     "seo": "首页 SEO",
     "seoTitle": "页面标题",
@@ -123,8 +121,6 @@
     "moveDown": "下移",
     "save": "保存",
     "saved": "已保存",
-    "brandPresets": "常用色",
-    "useDefaultColor": "使用模板默认色",
     "seoHint": "设置官网首页在搜索引擎和浏览器标签页中显示的信息。",
     "seoTitleHint": "建议 30 字以内，留空使用站点名称",
     "seoKeywordsHint": "多个关键词用英文逗号分隔",

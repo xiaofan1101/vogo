@@ -31,8 +31,8 @@ func TestConfigDefinitionsAreConsistent(t *testing.T) {
 			t.Fatalf("%s default %q is invalid: %v", def.Key, def.Default, err)
 		}
 	}
-	// 存储位置与凭据由平台存储配置维护；官网模板与品牌色由官网设置维护。
-	for _, removed := range []string{"monitor.telemetryEnabled", SiteTemplateKey, SiteBrandColorKey, "upload.driver", "upload.localPath", "upload.s3.endpoint", "upload.oss.bucket"} {
+	// 存储位置与凭据由平台存储配置维护；官网模板由官网设置维护，官网品牌色已并入品牌主色。
+	for _, removed := range []string{"monitor.telemetryEnabled", SiteTemplateKey, "site.brandColor", "upload.driver", "upload.localPath", "upload.s3.endpoint", "upload.oss.bucket"} {
 		if _, ok := DefinitionFor(removed); ok {
 			t.Fatalf("%s must not be maintained on the system config page", removed)
 		}
@@ -100,7 +100,7 @@ func TestSeededConfigMatchesDefinitions(t *testing.T) {
 	for _, m := range matches {
 		group, name, key, value, kind := m[1], m[2], m[3], strings.ReplaceAll(m[4], "''", "'"), m[5]
 		seeded[key] = true
-		if key == SiteTemplateKey || key == SiteBrandColorKey {
+		if key == SiteTemplateKey {
 			continue
 		}
 		def, ok := DefinitionFor(key)

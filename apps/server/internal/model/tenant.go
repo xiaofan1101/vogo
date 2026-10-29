@@ -33,24 +33,22 @@ type TenantItem struct {
 }
 
 type TenantDetailOutput struct {
-	Id           string                 `json:"id"`
-	Name         string                 `json:"name"`
-	PackageId    string                 `json:"package_id"`
-	PackageName  string                 `json:"package_name"`
-	SchemaMode   string                 `json:"schema_mode"`
-	SchemaName   string                 `json:"schema_name"`
-	ContactName  string                 `json:"contact_name"`
-	ContactPhone string                 `json:"contact_phone"`
-	ContactEmail string                 `json:"contact_email"`
-	Domain       string                 `json:"domain"`
-	Logo         string                 `json:"logo"`
-	Theme        map[string]interface{} `json:"theme"`
-	ExpireAt     string                 `json:"expire_at"`
-	GraceDays    int                    `json:"grace_days"`
-	Status       int                    `json:"status"`
-	Sort         int                    `json:"sort"`
-	Remark       string                 `json:"remark"`
-	CreatedAt    string                 `json:"created_at"`
+	Id           string `json:"id"`
+	Name         string `json:"name"`
+	PackageId    string `json:"package_id"`
+	PackageName  string `json:"package_name"`
+	SchemaMode   string `json:"schema_mode"`
+	SchemaName   string `json:"schema_name"`
+	ContactName  string `json:"contact_name"`
+	ContactPhone string `json:"contact_phone"`
+	ContactEmail string `json:"contact_email"`
+	Domain       string `json:"domain"`
+	ExpireAt     string `json:"expire_at"`
+	GraceDays    int    `json:"grace_days"`
+	Status       int    `json:"status"`
+	Sort         int    `json:"sort"`
+	Remark       string `json:"remark"`
+	CreatedAt    string `json:"created_at"`
 	Quotas       []TenantQuotaInfo
 }
 
@@ -70,37 +68,39 @@ type TenantPublicConfigInput struct {
 }
 
 type TenantPublicConfigOutput struct {
-	TenantId               string                 `json:"tenant_id"`
-	Name                   string                 `json:"name"`
-	SystemName             string                 `json:"system_name"`
-	Domain                 string                 `json:"domain"`
-	Logo                   string                 `json:"logo"`
-	Theme                  map[string]interface{} `json:"theme"`
+	TenantId               string `json:"tenant_id"`
+	Name                   string `json:"name"`
+	SystemName             string `json:"system_name"`
+	Domain                 string `json:"domain"`
+	Logo                   string `json:"logo"`
 	AdminEntryEnabled      bool
 	DefaultHomePath        string
 	RememberAccountEnabled bool
 	MaintenanceEnabled     bool
 	MaintenanceMessage     string
 	Template               string
-	BrandColor             string
+	LogoDark               string
+	Favicon                string
+	PrimaryColor           string
+	DefaultAppearance      string
+	LoginSlogan            string
+	LoginImage             string
 }
 
 type TenantEditInput struct {
-	Id           string                 `json:"id"`
-	Name         string                 `json:"name"`
-	PackageId    string                 `json:"packageId"`
-	SchemaMode   string                 `json:"schemaMode"`
-	ContactName  string                 `json:"contactName"`
-	ContactPhone string                 `json:"contactPhone"`
-	ContactEmail string                 `json:"contactEmail"`
-	Domain       string                 `json:"domain"`
-	Logo         string                 `json:"logo"`
-	Theme        map[string]interface{} `json:"theme"`
-	ExpireAt     string                 `json:"expireAt"`
-	GraceDays    int                    `json:"graceDays"`
-	Status       int                    `json:"status"`
-	Sort         int                    `json:"sort"`
-	Remark       string                 `json:"remark"`
+	Id           string `json:"id"`
+	Name         string `json:"name"`
+	PackageId    string `json:"packageId"`
+	SchemaMode   string `json:"schemaMode"`
+	ContactName  string `json:"contactName"`
+	ContactPhone string `json:"contactPhone"`
+	ContactEmail string `json:"contactEmail"`
+	Domain       string `json:"domain"`
+	ExpireAt     string `json:"expireAt"`
+	GraceDays    int    `json:"graceDays"`
+	Status       int    `json:"status"`
+	Sort         int    `json:"sort"`
+	Remark       string `json:"remark"`
 }
 
 type TenantEditOutput struct {

@@ -1,0 +1,69 @@
+import type { ThemeModeType } from '@vben/types';
+
+import { ref } from 'vue';
+
+import { preferencesManager, updatePreferences } from '@vben/preferences';
+
+import { getTenantPublicConfigApi, type TenantPublicApi } from '#/api/core/tenant';
+import { $t } from '#/locales';
+
+/** 平台内置的系统名称，显示时换成当前语言的写法。 */
+export const BUILT_IN_SYSTEM_NAME = 'Vogo SaaS 平台';
+
+const APPEARANCES = new Set<ThemeModeType>(['auto', 'dark', 'light']);
+const APPEARANCE_STORAGE_KEY = 'vogo-brand-appearance';
+
+/** 当前租户生效的品牌；登录页布局用它显示标语和配图。 */
+export const tenantBrand = ref<null | TenantPublicApi.Config>(null);
+
+let builtInFavicon: null | string | undefined;
+
+export function localizedSystemName(name: string): string {
+  return name === BUILT_IN_SYSTEM_NAME ? $t('core.login.defaultSystemName') : name;
+}
+
+/** 把租户生效的品牌应用到后台；租户没有设置的项恢复为内置值，切换租户时不会留下上一个租户的品牌。 */
+export function applyTenantBrand(config: TenantPublicApi.Config): void {
+  tenantBrand.value = config;
+  const initial = preferencesManager.getInitialPreferences();
+  const logo = config.logo || initial.logo.source;
+  updatePreferences({
+    app: { name: localizedSystemName(config.systemName) || initial.app.name },
+    logo: { source: logo, sourceDark: config.logoDark || logo },
+    theme: config.primaryColor
+      ? { builtinType: 'custom', colorPrimary: config.primaryColor }
+      : { builtinType: initial.theme.builtinType, colorPrimary: initial.theme.colorPrimary },
+  });
+  applyFavicon(config.favicon);
+  applyDefaultAppearance(config.tenantId, config.defaultAppearance);
+}
+
+/** 按租户加载并应用品牌；读取失败时保留当前品牌，不影响使用。 */
+export async function loadTenantBrand(tenantId: string): Promise<void> {
+  try {
+    applyTenantBrand(await getTenantPublicConfigApi({ tenantId }));
+  } catch {
+    // 品牌只影响展示，读取失败时沿用当前的品牌。
+  }
+}
+
+function applyFavicon(favicon: string): void {
+  const link = document.querySelector<HTMLLinkElement>('link[rel~="icon"]');
+  if (!link) return;
+  if (builtInFavicon === undefined) builtInFavicon = link.getAttribute('href');
+  const href = favicon || builtInFavicon;
+  if (href) link.setAttribute('href', href);
+}
+
+// 默认外观只在租户设置了新的默认外观时应用一次，之后用户自己的切换优先；本地记录读写失败时不应用。
+function applyDefaultAppearance(tenantId: string, appearance: string): void {
+  if (!APPEARANCES.has(appearance as ThemeModeType)) return;
+  const key = `${APPEARANCE_STORAGE_KEY}:${tenantId}`;
+  try {
+    if (localStorage.getItem(key) === appearance) return;
+    localStorage.setItem(key, appearance);
+  } catch {
+    return;
+  }
+  updatePreferences({ theme: { mode: appearance as ThemeModeType } });
+}

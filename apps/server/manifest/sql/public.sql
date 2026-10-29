@@ -112,8 +112,6 @@ CREATE TABLE public.tenant (
     contact_phone character varying(20),
     contact_email character varying(100),
     domain character varying(200),
-    logo character varying(500),
-    theme jsonb DEFAULT '{}'::jsonb,
     expire_at timestamp with time zone,
     grace_days integer DEFAULT 7,
     sort integer DEFAULT 0,
@@ -460,8 +458,6 @@ COMMENT ON COLUMN public.tenant.contact_name IS '联系人姓名';
 COMMENT ON COLUMN public.tenant.contact_phone IS '联系人电话';
 COMMENT ON COLUMN public.tenant.contact_email IS '联系人邮箱';
 COMMENT ON COLUMN public.tenant.domain IS '独立域名';
-COMMENT ON COLUMN public.tenant.logo IS '租户Logo URL';
-COMMENT ON COLUMN public.tenant.theme IS '主题定制JSON';
 COMMENT ON COLUMN public.tenant.expire_at IS '到期时间';
 COMMENT ON COLUMN public.tenant.grace_days IS '宽限天数';
 COMMENT ON COLUMN public.tenant.sort IS '排序';
@@ -519,9 +515,9 @@ COMMENT ON COLUMN public.tenant_renewal_record.old_expire_at IS '续费前到期
 COMMENT ON COLUMN public.tenant_renewal_record.new_expire_at IS '续费后到期时间';
 COMMENT ON TABLE public.tenant_subscription IS '租户订阅表';
 -- seed: public.tenant
-INSERT INTO public.tenant (id, name, schema_mode, schema_name, db_host, status, remark, created_at, updated_at, package_id, contact_name, contact_phone, contact_email, domain, logo, theme, expire_at, grace_days, sort, created_by, updated_by, deleted_by, deleted_at, archive_status, archived_at, purge_after)
+INSERT INTO public.tenant (id, name, schema_mode, schema_name, db_host, status, remark, created_at, updated_at, package_id, contact_name, contact_phone, contact_email, domain, expire_at, grace_days, sort, created_by, updated_by, deleted_by, deleted_at, archive_status, archived_at, purge_after)
 VALUES
-  ('default', '默认租户', 'shared', 'shared', NULL, 1, NULL, NOW(), NOW(), NULL, NULL, NULL, NULL, NULL, NULL, '{}', NULL, 7, 0, NULL, NULL, NULL, NULL, 'active', NULL, NULL);
+  ('default', '默认租户', 'shared', 'shared', NULL, 1, NULL, NOW(), NOW(), NULL, NULL, NULL, NULL, NULL, NULL, 7, 0, NULL, NULL, NULL, NULL, 'active', NULL, NULL);
 
 -- isolated schema 的 DDL 必须与租户元数据处于同一事务。函数 owner 无登录能力，
 -- 运行角色只能执行该固定流程，不能直接获得数据库 CREATE 或任意 DDL 权限。

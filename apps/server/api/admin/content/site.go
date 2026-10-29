@@ -26,16 +26,14 @@ type CmsSiteGetReq struct {
 }
 
 type CmsSiteGetRes struct {
-	Template   string           `json:"template" dc:"官网模板：clean / gradient / midnight"`
-	BrandColor string           `json:"brandColor" dc:"官网品牌色，空表示使用模板默认色"`
-	Seo        CmsSiteSeo       `json:"seo"`
-	Sections   []CmsSiteSection `json:"sections"`
+	Template string           `json:"template" dc:"官网模板：clean / gradient / midnight"`
+	Seo      CmsSiteSeo       `json:"seo"`
+	Sections []CmsSiteSection `json:"sections"`
 }
 
 type CmsSiteAppearanceReq struct {
-	g.Meta     `path:"/site/appearance" method:"post" tags:"官网设置" summary:"保存官网模板与品牌色"`
-	Template   string `json:"template" v:"required|in:clean,gradient,midnight#请选择官网模板|官网模板无效"`
-	BrandColor string `json:"brandColor" v:"max-length:7"`
+	g.Meta   `path:"/site/appearance" method:"post" tags:"官网设置" summary:"保存官网模板；品牌主色在系统参数的品牌设置中维护"`
+	Template string `json:"template" v:"required|in:clean,gradient,midnight#请选择官网模板|官网模板无效"`
 }
 
 type CmsSiteAppearanceRes struct{}

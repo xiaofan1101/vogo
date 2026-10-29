@@ -17,7 +17,7 @@ func (c *cCms) SiteGet(ctx context.Context, req *v1.CmsSiteGetReq) (res *v1.CmsS
 }
 
 func (c *cCms) SiteAppearance(ctx context.Context, req *v1.CmsSiteAppearanceReq) (res *v1.CmsSiteAppearanceRes, err error) {
-	err = contentservice.Cms().SiteAppearanceSave(ctx, &model.CmsSiteAppearanceInput{Template: req.Template, BrandColor: req.BrandColor})
+	err = contentservice.Cms().SiteAppearanceSave(ctx, &model.CmsSiteAppearanceInput{Template: req.Template})
 	return &v1.CmsSiteAppearanceRes{}, err
 }
 
@@ -43,7 +43,7 @@ func mapCmsSiteOutput(output *model.CmsSiteOutput) *v1.CmsSiteGetRes {
 		})
 	}
 	return &v1.CmsSiteGetRes{
-		Template: output.Template, BrandColor: output.BrandColor, Sections: sections,
+		Template: output.Template, Sections: sections,
 		Seo: v1.CmsSiteSeo{SeoTitle: output.Seo.SeoTitle, SeoKeywords: output.Seo.SeoKeywords, SeoDescription: output.Seo.SeoDescription},
 	}
 }

@@ -5,7 +5,6 @@
 package do
 
 import (
-	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 )
@@ -27,8 +26,6 @@ type Tenant struct {
 	ContactPhone  any         // 联系人电话
 	ContactEmail  any         // 联系人邮箱
 	Domain        any         // 独立域名
-	Logo          any         // 租户Logo URL
-	Theme         *gjson.Json // 主题定制JSON
 	ExpireAt      *gtime.Time // 到期时间
 	GraceDays     any         // 宽限天数
 	Sort          any         // 排序

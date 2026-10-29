@@ -42,7 +42,6 @@ vi.mock('#/api/cms/site', () => ({
 
 const codes = ['announcement', 'hero', 'features', 'showcase', 'pricing', 'cases', 'cta', 'footer'];
 const settings = {
-  brandColor: '',
   sections: codes.map((code) => ({
     code,
     configured: false,
@@ -163,16 +162,6 @@ describe('CMS site settings', () => {
     expect(api.section.mock.calls[0]![0]).not.toHaveProperty('configured');
   });
 
-  it('applies a preset brand color', async () => {
-    const host = await mount();
-    await openTab(host, cmsLabels.site.appearance);
-    host.querySelector<HTMLElement>('[data-brand-preset="#0f766e"]')!.click();
-    await flush();
-    host.querySelector<HTMLButtonElement>('[data-action="save-appearance"]')!.click();
-    await flush();
-    expect(api.appearance).toHaveBeenCalledWith({ brandColor: '#0f766e', template: 'clean' });
-  });
-
   it('previews the search result from the SEO fields', async () => {
     api.get.mockResolvedValue({
       ...structuredClone(settings),
@@ -193,7 +182,8 @@ describe('CMS site settings', () => {
     await flush();
     host.querySelector<HTMLButtonElement>('[data-action="save-appearance"]')!.click();
     await flush();
-    expect(api.appearance).toHaveBeenCalledWith({ brandColor: '', template: 'midnight' });
+    expect(api.appearance).toHaveBeenCalledWith({ template: 'midnight' });
+    expect(host.textContent).toContain(cmsLabels.site.brandColorMoved);
   });
 
   it('is read-only without the edit permission', async () => {

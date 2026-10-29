@@ -35,8 +35,6 @@ type TenantColumns struct {
 	ContactPhone  string // 联系人电话
 	ContactEmail  string // 联系人邮箱
 	Domain        string // 独立域名
-	Logo          string // 租户Logo URL
-	Theme         string // 主题定制JSON
 	ExpireAt      string // 到期时间
 	GraceDays     string // 宽限天数
 	Sort          string // 排序
@@ -65,8 +63,6 @@ var tenantColumns = TenantColumns{
 	ContactPhone:  "contact_phone",
 	ContactEmail:  "contact_email",
 	Domain:        "domain",
-	Logo:          "logo",
-	Theme:         "theme",
 	ExpireAt:      "expire_at",
 	GraceDays:     "grace_days",
 	Sort:          "sort",

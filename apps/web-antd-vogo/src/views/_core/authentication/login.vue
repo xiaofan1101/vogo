@@ -13,6 +13,10 @@ import {
   getIdentityProvidersApi,
   type IdentityProvider,
 } from '#/api/system/identity-source';
+import {
+  applyTenantBrand,
+  localizedSystemName as localizeSystemName,
+} from '#/composables/use-tenant-brand';
 import { useAuthStore } from '#/store';
 
 defineOptions({ name: 'Login' });
@@ -39,14 +43,11 @@ onMounted(async () => {
   }
 });
 
-const BUILT_IN_SYSTEM_NAME = 'Vogo SaaS \u5e73\u53f0';
 const detectedTenantId = ref('default');
 const rememberAccountEnabled = ref(true);
 const systemName = ref('');
 
-const localizedSystemName = computed(() =>
-  systemName.value === BUILT_IN_SYSTEM_NAME ? $t('core.login.defaultSystemName') : systemName.value,
-);
+const localizedSystemName = computed(() => localizeSystemName(systemName.value));
 
 watchEffect(() => {
   if (localizedSystemName.value) {
@@ -99,9 +100,7 @@ onMounted(async () => {
       systemName.value = config.systemName;
     }
     rememberAccountEnabled.value = config.rememberAccountEnabled !== false;
-    if (config.theme?.primaryColor) {
-      document.documentElement.style.setProperty('--vben-primary', config.theme.primaryColor);
-    }
+    applyTenantBrand(config);
   } catch {
     detectedTenantId.value = 'default';
   }

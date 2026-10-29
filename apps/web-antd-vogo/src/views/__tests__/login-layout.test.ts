@@ -13,6 +13,10 @@ vi.mock('#/api/system/identity-source', () => ({
   authorizeIdentityApi: vi.fn(),
 }));
 vi.mock('#/store', () => ({ useAuthStore: () => ({ loginLoading: false }) }));
+vi.mock('#/composables/use-tenant-brand', () => ({
+  applyTenantBrand: vi.fn(),
+  localizedSystemName: (name: string) => name,
+}));
 vi.mock('@vben/locales', () => ({ $t: (key: string) => key }));
 vi.mock('@vben/common-ui', () => ({
   AuthenticationLogin: defineComponent({ setup: () => () => h('form') }),

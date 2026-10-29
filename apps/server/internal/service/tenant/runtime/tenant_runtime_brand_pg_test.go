@@ -71,3 +71,49 @@ func TestPublicConfigSystemNameFallsBackToDefaultPostgres(t *testing.T) {
 		}
 	}
 }
+
+// 登录页和官网读到的是生效的品牌：套餐允许时用租户自己的设置，没设置的项继承平台；套餐不允许时整套用平台品牌。
+func TestPublicConfigReturnsEffectiveBrandPostgres(t *testing.T) {
+	tenantID := pgtest.NewTenant(t)
+	t.Cleanup(func() {
+		if _, err := g.DB().Exec(context.Background(), "DELETE FROM shared.sys_config WHERE tenant_id=$1", tenantID); err != nil {
+			t.Errorf("cleanup tenant config: %v", err)
+		}
+	})
+	platform, err := Service().PublicConfig(context.Background(), &model.TenantPublicConfigInput{TenantId: consts.DefaultTenantId})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	pgtest.AllowCustomBrand(t, tenantID)
+	tenantCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
+	if err := systemconfig.Config().SaveSettings(tenantCtx, model.ConfigSaveInput{Values: map[string]string{
+		systemconfig.BrandLogoKey: "https://nova.example.com/logo.png", systemconfig.BrandPrimaryColorKey: "#10b981",
+		systemconfig.BrandDefaultAppearanceKey: "dark", systemconfig.BrandLoginSloganKey: "Nova 让学习更简单",
+		systemconfig.BrandLoginImageKey: "/static/nova-login.png", systemconfig.BrandFaviconKey: "/favicon-nova.ico",
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Service().PublicConfig(context.Background(), &model.TenantPublicConfigInput{TenantId: tenantID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Logo != "https://nova.example.com/logo.png" || got.PrimaryColor != "#10b981" || got.DefaultAppearance != "dark" ||
+		got.LoginSlogan != "Nova 让学习更简单" || got.LoginImage != "/static/nova-login.png" || got.Favicon != "/favicon-nova.ico" {
+		t.Fatalf("the tenant brand must be returned, got %+v", got)
+	}
+	if got.LogoDark != platform.LogoDark || got.SystemName != platform.SystemName {
+		t.Fatalf("unset brand settings must inherit the platform, got logoDark=%q systemName=%q", got.LogoDark, got.SystemName)
+	}
+
+	// 套餐不再允许自定义品牌：保存过的值不生效，整套用平台品牌。
+	if _, err := g.DB().Exec(context.Background(), "UPDATE public.tenant SET package_id=NULL WHERE id=$1", tenantID); err != nil {
+		t.Fatal(err)
+	}
+	if got, err = Service().PublicConfig(context.Background(), &model.TenantPublicConfigInput{TenantId: tenantID}); err != nil {
+		t.Fatal(err)
+	}
+	if got.Logo != platform.Logo || got.PrimaryColor != platform.PrimaryColor || got.LoginSlogan != platform.LoginSlogan {
+		t.Fatalf("without the package the platform brand must be used, got %+v", got)
+	}
+}

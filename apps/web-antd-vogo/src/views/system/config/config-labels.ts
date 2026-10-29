@@ -18,7 +18,7 @@ const CONFIG_LABELS: Record<string, string> = {
   'brand.primaryColor': 'system.texts.brandPrimaryColor',
   'brand.defaultAppearance': 'system.texts.brandDefaultAppearance',
   'brand.loginSlogan': 'system.texts.brandLoginSlogan',
-  'brand.loginBackground': 'system.texts.brandLoginBackground',
+  'brand.loginImage': 'system.texts.brandLoginImage',
   'auth.accessTokenExpireMinutes': 'system.texts.accessTokenValidityInMinutes',
   'auth.refreshTokenExpireDays': 'system.texts.refreshTokenValidityInDays',
   'auth.singleSessionOnly': 'system.texts.keepOnlyOneSessionPerAccount',

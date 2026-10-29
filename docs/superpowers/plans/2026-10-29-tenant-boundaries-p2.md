@@ -17,7 +17,7 @@
 | `brand.primaryColor`      | 品牌主色       | color  |                                    |
 | `brand.defaultAppearance` | 默认外观       | select | `auto`/`light`/`dark`，默认 `auto` |
 | `brand.loginSlogan`       | 登录页标语     | string |                                    |
-| `brand.loginBackground`   | 登录页背景图   | image  |                                    |
+| `brand.loginImage`   | 登录页配图   | image  |                                    |
 
 - 套餐新增 `allow_custom_brand`（允许自定义品牌，默认关闭），并加入套餐接口、表单、列表和文案。平台租户不受限制。
 - 没开通的租户：

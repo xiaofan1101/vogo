@@ -69,14 +69,6 @@ function getQuotaText(q: TenantApi.QuotaInfo): string {
   return `${q.currentUsage} / ${limit}`;
 }
 
-/** Get the localized theme mode label. */
-const darkModeLabel = computed(() => {
-  const mode = detail.value?.theme?.darkMode;
-  if (mode === 'dark') return $t('tenant.theme.dark');
-  if (mode === 'light') return $t('tenant.theme.light');
-  return $t('tenant.theme.auto');
-});
-
 async function loadDetail() {
   if (!props.tenantId) return;
   loading.value = true;
@@ -198,10 +190,8 @@ watch(open, (val) => {
               <div class="flex items-center justify-between">
                 <div class="text-xs text-gray-400">{{ quotaLabelMap[quota.key] || quota.key }}</div>
                 <a-tag v-if="quota.warnLevel" color="orange">
-{{
-                  $t('tenant.detail.quotaReached', { percent: quota.warnLevel })
-                }}
-</a-tag>
+                  {{ $t('tenant.detail.quotaReached', { percent: quota.warnLevel }) }}
+                </a-tag>
               </div>
               <div class="mt-2">
                 <template v-if="getQuotaLimit(quota) === 0">
@@ -226,31 +216,7 @@ watch(open, (val) => {
 
         <!-- Lower two-column section -->
         <a-row :gutter="16">
-          <a-col :span="12">
-            <a-card size="small" :title="$t('tenant.detail.themeConfig')">
-              <div class="flex items-center gap-3">
-                <span class="text-xs text-gray-400">{{ $t('tenant.detail.themeColor') }}</span>
-                <div
-                  :style="{
-                    backgroundColor: detail.theme?.primaryColor || '#1677ff',
-                    borderRadius: '4px',
-                    height: '20px',
-                    width: '20px',
-                  }"
-                ></div>
-                <span class="font-mono text-xs">{{ detail.theme?.primaryColor || '#1677ff' }}</span>
-              </div>
-              <div class="mt-2 flex items-center gap-3">
-                <span class="text-xs text-gray-400">{{ $t('tenant.detail.themeMode') }}</span>
-                <span class="text-xs">{{ darkModeLabel }}</span>
-              </div>
-              <div v-if="detail.logo" class="mt-2 flex items-center gap-3">
-                <span class="text-xs text-gray-400">Logo：</span>
-                <span class="break-all text-xs">{{ detail.logo }}</span>
-              </div>
-            </a-card>
-          </a-col>
-          <a-col :span="12">
+          <a-col :span="24">
             <a-card size="small" :title="$t('tenant.detail.recentActivity')">
               <a-empty :description="$t('tenant.detail.noActivity')" />
             </a-card>

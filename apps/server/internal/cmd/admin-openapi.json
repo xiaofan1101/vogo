@@ -5327,10 +5327,6 @@
       },
       "admin.content.CmsSiteAppearanceReq": {
         "properties": {
-          "brandColor": {
-            "maxLength": 7,
-            "type": "string"
-          },
           "template": {
             "enum": [
               "clean",
@@ -5355,10 +5351,6 @@
       },
       "admin.content.CmsSiteGetRes": {
         "properties": {
-          "brandColor": {
-            "description": "官网品牌色，空表示使用模板默认色",
-            "type": "string"
-          },
           "sections": {
             "items": {
               "$ref": "#/components/schemas/admin.content.CmsSiteSection"
@@ -20531,9 +20523,6 @@
           "id": {
             "type": "string"
           },
-          "logo": {
-            "type": "string"
-          },
           "name": {
             "type": "string"
           },
@@ -20565,10 +20554,6 @@
           "status": {
             "format": "int32",
             "type": "integer"
-          },
-          "theme": {
-            "additionalProperties": true,
-            "type": "object"
           }
         },
         "type": "object"
@@ -20598,9 +20583,6 @@
           "id": {
             "type": "string"
           },
-          "logo": {
-            "type": "string"
-          },
           "name": {
             "type": "string"
           },
@@ -20623,10 +20605,6 @@
             "default": 1,
             "format": "int32",
             "type": "integer"
-          },
-          "theme": {
-            "additionalProperties": true,
-            "type": "object"
           }
         },
         "required": [
@@ -21113,13 +21091,34 @@
           "adminEntryEnabled": {
             "type": "boolean"
           },
+          "defaultAppearance": {
+            "description": "默认外观：auto / light / dark",
+            "type": "string"
+          },
           "defaultHomePath": {
             "type": "string"
           },
           "domain": {
             "type": "string"
           },
+          "favicon": {
+            "description": "浏览器标签图标，空表示使用内置图标",
+            "type": "string"
+          },
+          "loginImage": {
+            "description": "登录页配图，空表示使用内置配图",
+            "type": "string"
+          },
+          "loginSlogan": {
+            "description": "登录页标语，空表示使用内置标语",
+            "type": "string"
+          },
           "logo": {
+            "description": "Logo，空表示使用内置 Logo",
+            "type": "string"
+          },
+          "logoDark": {
+            "description": "暗色 Logo，空表示使用 Logo",
             "type": "string"
           },
           "maintenanceEnabled": {
@@ -21131,6 +21130,10 @@
           "name": {
             "type": "string"
           },
+          "primaryColor": {
+            "description": "品牌主色 #RRGGBB，空表示使用默认颜色",
+            "type": "string"
+          },
           "rememberAccountEnabled": {
             "type": "boolean"
           },
@@ -21139,10 +21142,6 @@
           },
           "tenantId": {
             "type": "string"
-          },
-          "theme": {
-            "additionalProperties": true,
-            "type": "object"
           }
         },
         "type": "object"
@@ -21812,17 +21811,18 @@
           "adminEntryEnabled": {
             "type": "boolean"
           },
-          "brandColor": {
-            "description": "官网品牌色，空表示使用模板默认色",
-            "type": "string"
-          },
           "defaultHomePath": {
             "type": "string"
           },
           "domain": {
             "type": "string"
           },
+          "favicon": {
+            "description": "浏览器标签图标，空表示使用内置图标",
+            "type": "string"
+          },
           "logo": {
+            "description": "Logo，空表示使用内置 Logo",
             "type": "string"
           },
           "maintenanceEnabled": {
@@ -21832,6 +21832,10 @@
             "type": "string"
           },
           "name": {
+            "type": "string"
+          },
+          "primaryColor": {
+            "description": "品牌主色 #RRGGBB，空表示使用模板默认色",
             "type": "string"
           },
           "rememberAccountEnabled": {
@@ -21846,10 +21850,6 @@
           },
           "tenantId": {
             "type": "string"
-          },
-          "theme": {
-            "additionalProperties": true,
-            "type": "object"
           }
         },
         "type": "object"
@@ -28682,7 +28682,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "保存官网模板与品牌色",
+        "summary": "保存官网模板；品牌主色在系统参数的品牌设置中维护",
         "tags": [
           "官网设置"
         ],

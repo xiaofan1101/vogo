@@ -6,6 +6,7 @@ import { useAccessStore, useUserStore } from '@vben/stores';
 import { startProgress, stopProgress } from '@vben/utils';
 
 import { getAccessCodesApi } from '#/api/core/auth';
+import { loadTenantBrand } from '#/composables/use-tenant-brand';
 import { accessRoutes, coreRouteNames } from '#/router/routes';
 import { useAuthStore } from '#/store';
 
@@ -139,6 +140,8 @@ function setupAccessGuard(router: Router) {
       getAccessCodesApi(),
     ]);
     accessStore.setAccessCodes(accessCodes);
+    // 按用户所在租户应用品牌，不阻塞进入页面。
+    if (userInfo.tenantId) void loadTenantBrand(userInfo.tenantId);
     const userRoles = userInfo.roles ?? [];
 
     // 生成菜单和路由

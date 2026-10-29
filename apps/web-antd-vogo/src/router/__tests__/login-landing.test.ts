@@ -48,6 +48,7 @@ vi.mock('@vben/stores', () => ({
   useUserStore: () => state.user,
 }));
 vi.mock('@vben/utils', () => ({ startProgress: vi.fn(), stopProgress: vi.fn() }));
+vi.mock('#/composables/use-tenant-brand', () => ({ loadTenantBrand: vi.fn() }));
 vi.mock('#/router/routes', () => ({
   accessRoutes: [],
   coreRouteNames: ['Root', 'Login'],

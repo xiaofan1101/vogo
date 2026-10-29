@@ -36,6 +36,7 @@
     "description": "Manage the homepage sections, template appearance and search engine information.",
     "appearance": "Appearance",
     "appearanceHint": "Choose the site template and brand color. Switching templates keeps your content; changes go live once saved.",
+    "brandColorMoved": "The site brand color is set in System settings → Branding and is shared by the admin console and the site.",
     "template": "Template",
     "preview": "Preview",
     "templates": {
@@ -52,9 +53,6 @@
         "description": "Dark background with a bento layout"
       }
     },
-    "brandColor": "Brand Color",
-    "brandColorHint": "Format #RRGGBB; leave empty to use the template default",
-    "brandColorInvalid": "Brand color must use the #RRGGBB format",
     "saveAppearance": "Save Appearance",
     "seo": "Home Page SEO",
     "seoTitle": "Page Title",
@@ -123,8 +121,6 @@
     "moveDown": "Move Down",
     "save": "Save",
     "saved": "Saved",
-    "brandPresets": "Presets",
-    "useDefaultColor": "Use template default",
     "seoHint": "Set what the homepage shows in search engines and browser tabs.",
     "seoTitleHint": "Keep it under 60 characters; empty uses the site name",
     "seoKeywordsHint": "Separate keywords with commas",

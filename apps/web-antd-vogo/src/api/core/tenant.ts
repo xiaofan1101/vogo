@@ -8,11 +8,17 @@ export namespace TenantPublicApi {
     name: string;
     systemName: string;
     domain: string;
+    /** 品牌设置：空表示使用内置值。 */
     logo: string;
+    logoDark: string;
+    favicon: string;
+    primaryColor: string;
+    defaultAppearance: string;
+    loginSlogan: string;
+    loginImage: string;
     maintenanceEnabled: boolean;
     maintenanceMessage: string;
     rememberAccountEnabled: boolean;
-    theme: Record<string, string>;
   }
 }
 

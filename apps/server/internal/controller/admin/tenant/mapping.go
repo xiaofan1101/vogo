@@ -43,8 +43,8 @@ func tenantDetailResponse(output *model.TenantDetailOutput) *v1.TenantDetailRes 
 		PackageId: output.PackageId, PackageName: output.PackageName,
 		SchemaMode: output.SchemaMode, SchemaName: output.SchemaName,
 		ContactName: output.ContactName, ContactPhone: output.ContactPhone,
-		ContactEmail: output.ContactEmail, Domain: output.Domain, Logo: output.Logo,
-		Theme: output.Theme, ExpireAt: output.ExpireAt, GraceDays: output.GraceDays,
+		ContactEmail: output.ContactEmail, Domain: output.Domain,
+		ExpireAt: output.ExpireAt, GraceDays: output.GraceDays,
 		Status: output.Status, Sort: output.Sort, Remark: output.Remark,
 		CreatedAt: output.CreatedAt, Quotas: quotas,
 	}
@@ -54,7 +54,7 @@ func tenantEditInput(req *v1.TenantEditReq) *model.TenantEditInput {
 	return &model.TenantEditInput{
 		Id: req.Id, Name: req.Name, PackageId: req.PackageId,
 		SchemaMode: req.SchemaMode, ContactName: req.ContactName, ContactPhone: req.ContactPhone,
-		ContactEmail: req.ContactEmail, Domain: req.Domain, Logo: req.Logo, Theme: req.Theme,
+		ContactEmail: req.ContactEmail, Domain: req.Domain,
 		ExpireAt: req.ExpireAt, GraceDays: req.GraceDays, Status: req.Status,
 		Sort: req.Sort, Remark: req.Remark,
 	}
@@ -110,7 +110,9 @@ func tenantPublicConfigInput(req *v1.TenantPublicConfigReq) *model.TenantPublicC
 func tenantPublicConfigResponse(output *model.TenantPublicConfigOutput) *v1.TenantPublicConfigRes {
 	return &v1.TenantPublicConfigRes{
 		TenantId: output.TenantId, Name: output.Name, SystemName: output.SystemName,
-		Domain: output.Domain, Logo: output.Logo, Theme: output.Theme,
+		Domain: output.Domain, Logo: output.Logo, LogoDark: output.LogoDark, Favicon: output.Favicon,
+		PrimaryColor: output.PrimaryColor, DefaultAppearance: output.DefaultAppearance,
+		LoginSlogan: output.LoginSlogan, LoginImage: output.LoginImage,
 		AdminEntryEnabled: output.AdminEntryEnabled, DefaultHomePath: output.DefaultHomePath,
 		RememberAccountEnabled: output.RememberAccountEnabled,
 		MaintenanceEnabled:     output.MaintenanceEnabled,

@@ -2076,8 +2076,6 @@
         "contact_phone",
         "contact_email",
         "domain",
-        "logo",
-        "theme",
         "expire_at",
         "grace_days",
         "sort",
@@ -25600,21 +25598,6 @@
         },
         {
           "allowedModes": ["hidden", "readonly", "editable"],
-          "code": "logo",
-          "column": "logo",
-          "columnPath": [],
-          "defaultMode": "editable",
-          "fixedReason": "",
-          "group": "business",
-          "name": "标志",
-          "nameEn": "Logo",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": true
-        },
-        {
-          "allowedModes": ["hidden", "readonly", "editable"],
           "code": "months",
           "column": "",
           "columnPath": [],
@@ -25858,21 +25841,6 @@
           "output": true,
           "sensitive": false,
           "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly", "editable"],
-          "code": "theme",
-          "column": "theme",
-          "columnPath": [],
-          "defaultMode": "editable",
-          "fixedReason": "",
-          "group": "business",
-          "name": "主题",
-          "nameEn": "Theme",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": true
         },
         {
           "allowedModes": ["hidden", "readonly"],
@@ -31487,7 +31455,6 @@
         "domain": "tenant.domain",
         "expireAt": "tenant.expireAt",
         "graceDays": "tenant.graceDays",
-        "logo": "tenant.logo",
         "name": "tenant.name",
         "packageId": "tenant.packageId",
         "packageName": "tenant.packageName",
@@ -31502,8 +31469,7 @@
         "schemaMode": "tenant.schemaMode",
         "schemaName": "tenant.schemaName",
         "sort": "tenant.sort",
-        "status": "tenant.status",
-        "theme": "tenant.theme"
+        "status": "tenant.status"
       },
       "queries": {},
       "recordKey": "id",
@@ -33423,14 +33389,12 @@
         "domain": "tenant.domain",
         "expireAt": "tenant.expireAt",
         "graceDays": "tenant.graceDays",
-        "logo": "tenant.logo",
         "name": "tenant.name",
         "packageId": "tenant.packageId",
         "remark": "tenant.remark",
         "schemaMode": "tenant.schemaMode",
         "sort": "tenant.sort",
-        "status": "tenant.status",
-        "theme": "tenant.theme"
+        "status": "tenant.status"
       },
       "operation": "TenantEdit",
       "outputs": {

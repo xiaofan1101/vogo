@@ -90,3 +90,22 @@ func TestTenantLimitsOnlyApplyToInheritedSettings(t *testing.T) {
 		}
 	}
 }
+
+// 绕过保存校验写入的无效值（例如从备份恢复）按平台的值生效，不能被当成不限制。
+func TestInvalidSavedTenantValuesFallBackToThePlatform(t *testing.T) {
+	maxSize, _ := DefinitionFor("upload.maxSizeMb")
+	minLength, _ := DefinitionFor("security.password.minLength")
+	for _, tc := range []struct {
+		def              Definition
+		tenant, platform string
+	}{
+		{maxSize, "0", "100"},
+		{maxSize, "-5", "100"},
+		{maxSize, "abc", "100"},
+		{minLength, "200", "10"},
+	} {
+		if got := tc.def.limitTenantValue(tc.tenant, tc.platform); got != tc.platform {
+			t.Fatalf("invalid %s=%q must fall back to the platform %q, got %q", tc.def.Key, tc.tenant, tc.platform, got)
+		}
+	}
+}

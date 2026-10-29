@@ -50,3 +50,23 @@ func publicSystemName(t *testing.T, tenantID string) string {
 	}
 	return config.SystemName
 }
+
+// 平台把系统名称恢复默认后，登录页和官网显示定义的默认名称，不能变成空白。
+func TestPublicConfigSystemNameFallsBackToDefaultPostgres(t *testing.T) {
+	def, _ := systemconfig.DefinitionFor(systemconfig.BrandSystemNameKey)
+	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: utility.GenID()})
+	t.Cleanup(func() {
+		if err := systemconfig.Config().SaveSettings(platformCtx, model.ConfigSaveInput{Values: map[string]string{systemconfig.BrandSystemNameKey: def.Default}}); err != nil {
+			t.Errorf("restore the platform system name: %v", err)
+		}
+	})
+	if err := systemconfig.Config().SaveSettings(platformCtx, model.ConfigSaveInput{Reset: []string{systemconfig.BrandSystemNameKey}}); err != nil {
+		t.Fatal(err)
+	}
+	tenantID := pgtest.NewTenant(t)
+	for _, id := range []string{consts.DefaultTenantId, tenantID} {
+		if got := publicSystemName(t, id); got != def.Default {
+			t.Fatalf("without any saved name %s must show the default %q, got %q", id, def.Default, got)
+		}
+	}
+}

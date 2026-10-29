@@ -25,7 +25,11 @@ const (
 )
 
 // limitTenantValue 返回租户值在平台约束下的生效值：取两者中更严的一方。
+// 绕过保存校验写入的无效值（例如从备份恢复）按平台的值生效，不当成不限制。
 func (d Definition) limitTenantValue(tenantValue, platformValue string) string {
+	if d.validateKind(tenantValue) != nil {
+		return platformValue
+	}
 	switch d.TenantLimit {
 	case LimitAtMostPlatform:
 		if d.rank(tenantValue) > d.rank(platformValue) {

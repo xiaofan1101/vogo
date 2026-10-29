@@ -283,7 +283,8 @@ func (s *sTenantRuntime) PublicConfig(ctx context.Context, req *model.TenantPubl
 
 func (s *sTenantRuntime) applyPublicSystemConfig(ctx context.Context, result *model.TenantPublicConfigOutput) error {
 	return tenancy.Service().WithTenantContext(ctx, result.TenantId, func(ctx context.Context, tx gdb.TX) error {
-		result.SystemName = strings.TrimSpace(systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, systemconfig.BrandSystemNameKey, ""))
+		systemName, _ := systemconfig.DefinitionFor(systemconfig.BrandSystemNameKey)
+		result.SystemName = strings.TrimSpace(systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, systemconfig.BrandSystemNameKey, systemName.Default))
 		result.AdminEntryEnabled = systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, result.TenantId, "site.adminEntryEnabled", true)
 		result.DefaultHomePath = systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, "tenant.defaultHomePath", "/analytics")
 		result.RememberAccountEnabled = systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, result.TenantId, "auth.rememberAccountEnabled", true)

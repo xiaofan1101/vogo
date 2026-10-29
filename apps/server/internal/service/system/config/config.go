@@ -59,6 +59,16 @@ func (s *sConfig) RuntimeValueForTenantTx(ctx context.Context, tx gdb.TX, tenant
 	if tenantId != consts.DefaultTenantId && IsPlatformConfigKey(key) {
 		return s.platformRuntimeValue(ctx, key)
 	}
+	// 套餐不允许自定义品牌时，租户自己的品牌设置不生效，使用平台的品牌。
+	if def, ok := DefinitionFor(key); ok && def.Group == BrandGroup && tenantId != consts.DefaultTenantId {
+		allowed, err := s.customBrandAllowed(ctx, tenantId)
+		if err != nil {
+			return "", false, err
+		}
+		if !allowed {
+			return s.platformRuntimeValue(ctx, key)
+		}
+	}
 	var row struct {
 		Id    int64  `json:"id"`
 		Value string `json:"value"`

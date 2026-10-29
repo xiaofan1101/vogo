@@ -241,6 +241,8 @@ type ConfigSetting struct {
 	// Limit 是平台对租户值的约束（max/min/subset），没有实际约束时为空；PlatformValue 是约束依据的平台值。
 	Limit         string
 	PlatformValue string
+	// Locked 表示当前套餐不允许租户修改这一项（品牌设置），显示的是平台的值。
+	Locked bool
 }
 
 // ConfigSaveInput 一次保存整页配置；Reset 中的配置删除租户自己的值，恢复继承或默认值。

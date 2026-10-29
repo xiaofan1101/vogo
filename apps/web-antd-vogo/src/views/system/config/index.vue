@@ -8,6 +8,7 @@ import { type ConfigApi, getConfigSettingsApi, saveConfigSettingsApi } from '#/a
 import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 
+import { isPreviewableImage } from '../../cms/site/section-schema';
 import ConfigChanges from './changes.vue';
 import { configGroupTitle, configHint, configLabel, configOptionLabel } from './config-labels';
 
@@ -18,6 +19,9 @@ interface ConfigGroup {
   items: ConfigApi.Setting[];
   title: string;
 }
+
+// 颜色选择器不能为空；没有设置颜色时显示默认主色，保存时仍为空。
+const DEFAULT_PICKER_COLOR = '#1677ff';
 
 const SOURCE_TAGS: Record<ConfigApi.Source, { color: string; text: string }> = {
   custom: { color: 'blue', text: 'system.texts.customized' },
@@ -265,7 +269,7 @@ onBeforeRouteLeave((_to, _from, next) => {
                   {{ configLabel(item.key, item.name) }}
                   <a-tag :color="sourceTag(item).color">{{ $t(sourceTag(item).text) }}</a-tag>
                   <a-button
-                    v-if="item.source === 'custom'"
+                    v-if="item.source === 'custom' && !item.locked"
                     v-access:code="'system:config:edit'"
                     data-test="restore-setting"
                     size="small"
@@ -286,12 +290,13 @@ onBeforeRouteLeave((_to, _from, next) => {
                 v-if="item.kind === 'boolean'"
                 :checked="formState[item.key] === 'true'"
                 :checked-children="$t('system.texts.enabled')"
-                :disabled="item.limit === 'min'"
+                :disabled="item.locked || item.limit === 'min'"
                 :un-checked-children="$t('system.texts.disabled')"
                 @change="(checked: boolean) => (formState[item.key] = String(checked))"
               />
               <a-input-number
                 v-else-if="item.kind === 'number'"
+                :disabled="item.locked"
                 :max="item.max"
                 :min="item.min"
                 :precision="0"
@@ -303,6 +308,7 @@ onBeforeRouteLeave((_to, _from, next) => {
               />
               <a-select
                 v-else-if="item.kind === 'select'"
+                :disabled="item.locked"
                 :options="item.options.map((value) => ({ label: configOptionLabel(value), value }))"
                 :value="formState[item.key]"
                 @change="(value: string) => (formState[item.key] = value)"
@@ -310,9 +316,42 @@ onBeforeRouteLeave((_to, _from, next) => {
               <a-textarea
                 v-else-if="item.kind === 'textarea'"
                 v-model:value="formState[item.key]"
+                :disabled="item.locked"
                 :rows="4"
               />
-              <a-input v-else v-model:value="formState[item.key]" />
+              <div v-else-if="item.kind === 'image'" class="system-config-inline">
+                <a-input
+                  v-model:value="formState[item.key]"
+                  :disabled="item.locked"
+                  :maxlength="512"
+                  allow-clear
+                />
+                <img
+                  v-if="isPreviewableImage(formState[item.key] ?? '')"
+                  alt=""
+                  class="system-config-image"
+                  :src="formState[item.key]!.trim()"
+                />
+              </div>
+              <div v-else-if="item.kind === 'color'" class="system-config-inline">
+                <input
+                  :aria-label="configLabel(item.key, item.name)"
+                  :disabled="item.locked"
+                  :value="formState[item.key] || DEFAULT_PICKER_COLOR"
+                  class="system-config-color"
+                  type="color"
+                  @input="
+                    (event) => (formState[item.key] = (event.target as HTMLInputElement).value)
+                  "
+                />
+                <a-input
+                  v-model:value="formState[item.key]"
+                  :disabled="item.locked"
+                  allow-clear
+                  placeholder="#RRGGBB"
+                />
+              </div>
+              <a-input v-else v-model:value="formState[item.key]" :disabled="item.locked" />
             </a-form-item>
           </a-form>
         </a-spin>
@@ -381,6 +420,32 @@ onBeforeRouteLeave((_to, _from, next) => {
 
 .system-config-form :deep(.ant-form-item) {
   margin-bottom: 18px;
+}
+
+.system-config-inline {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.system-config-image {
+  flex: none;
+  width: 56px;
+  height: 36px;
+  object-fit: contain;
+  border: 1px solid hsl(var(--border));
+  border-radius: 4px;
+}
+
+.system-config-color {
+  flex: none;
+  width: 40px;
+  height: 32px;
+  padding: 2px;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid hsl(var(--border));
+  border-radius: 6px;
 }
 
 .system-config-label {

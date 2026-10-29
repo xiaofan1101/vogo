@@ -130,7 +130,7 @@ func tenantPackageListResponse(output *model.TenantPackageListOutput) *v1.Tenant
 		items[i] = v1.TenantPackageItem{
 			AuditInfo: commonController.MapAuditInfo(item.AuditInfo),
 			Id:        item.Id, Name: item.Name, Code: item.Code, MaxUsers: item.MaxUsers,
-			MaxStorage: item.MaxStorage, MonthlyPriceCents: item.MonthlyPriceCents,
+			MaxStorage: item.MaxStorage, MonthlyPriceCents: item.MonthlyPriceCents, AllowCustomBrand: item.AllowCustomBrand,
 			Status: item.Status, Sort: item.Sort, Remark: item.Remark,
 			TenantCount: item.TenantCount,
 		}
@@ -142,7 +142,7 @@ func tenantPackageDetailResponse(output *model.TenantPackageDetailOutput) *v1.Te
 	return &v1.TenantPackageDetailRes{
 		Id: output.Id, Name: output.Name, Code: output.Code, Version: output.Version,
 		MaxUsers: output.MaxUsers, MaxStorage: output.MaxStorage,
-		MonthlyPriceCents: output.MonthlyPriceCents, MenuIds: output.MenuIds,
+		MonthlyPriceCents: output.MonthlyPriceCents, AllowCustomBrand: output.AllowCustomBrand, MenuIds: output.MenuIds,
 		Status: output.Status, Sort: output.Sort, Remark: output.Remark, CreatedAt: output.CreatedAt,
 	}
 }
@@ -150,7 +150,7 @@ func tenantPackageDetailResponse(output *model.TenantPackageDetailOutput) *v1.Te
 func tenantPackageEditInput(req *v1.TenantPackageEditReq) *model.TenantPackageEditInput {
 	return &model.TenantPackageEditInput{
 		Id: req.Id, Name: req.Name, Code: req.Code, MaxUsers: req.MaxUsers,
-		MaxStorage: req.MaxStorage, MonthlyPriceCents: req.MonthlyPriceCents,
+		MaxStorage: req.MaxStorage, MonthlyPriceCents: req.MonthlyPriceCents, AllowCustomBrand: req.AllowCustomBrand,
 		MenuIds: req.MenuIds, Status: req.Status, Sort: req.Sort, Remark: req.Remark,
 	}
 }

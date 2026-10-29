@@ -2495,7 +2495,8 @@
         "updated_at",
         "deleted_at",
         "version",
-        "monthly_price_cents"
+        "monthly_price_cents",
+        "allow_custom_brand"
       ],
       "owner": "tenant:package",
       "table": "tenant_package"
@@ -27396,6 +27397,21 @@
       "fields": [
         {
           "allowedModes": ["hidden", "readonly", "editable"],
+          "code": "allowCustomBrand",
+          "column": "allow_custom_brand",
+          "columnPath": [],
+          "defaultMode": "editable",
+          "fixedReason": "",
+          "group": "business",
+          "name": "是否允许租户自定义品牌（系统名称、Logo、主色等）",
+          "nameEn": "Allow custom brand",
+          "output": true,
+          "sensitive": false,
+          "sources": [],
+          "writable": true
+        },
+        {
+          "allowedModes": ["hidden", "readonly", "editable"],
           "code": "code",
           "column": "code",
           "columnPath": [],
@@ -31401,6 +31417,7 @@
       "inputs": {},
       "operation": "TenantPackageDetail",
       "outputs": {
+        "allowCustomBrand": "tenant:package.allowCustomBrand",
         "code": "tenant:package.code",
         "createdAt": "tenant:package.createdAt",
         "maxStorage": "tenant:package.maxStorage",
@@ -31420,6 +31437,7 @@
       "inputs": {},
       "operation": "TenantPackageList",
       "outputs": {
+        "items[].allowCustomBrand": "tenant:package.allowCustomBrand",
         "items[].code": "tenant:package.code",
         "items[].createdAt": "tenant:package.createdAt",
         "items[].createdBy": "tenant:package.createdBy",
@@ -33352,6 +33370,7 @@
     },
     "POST /admin/platform/package/edit": {
       "inputs": {
+        "allowCustomBrand": "tenant:package.allowCustomBrand",
         "code": "tenant:package.code",
         "maxStorage": "tenant:package.maxStorage",
         "maxUsers": "tenant:package.maxUsers",

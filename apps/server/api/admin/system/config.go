@@ -27,6 +27,8 @@ type ConfigSetting struct {
 	Limit string `json:"limit"`
 	// PlatformValue 是 Limit 依据的平台值。
 	PlatformValue string `json:"platformValue"`
+	// Locked 为 true 时当前套餐不允许租户修改这一项（品牌设置），Value 是平台的值。
+	Locked bool `json:"locked"`
 }
 
 // ConfigSettingsRes 系统配置

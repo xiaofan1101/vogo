@@ -28,4 +28,5 @@ type TenantPackage struct {
 	DeletedAt         *gtime.Time `json:"deleted_at"          orm:"deleted_at"          description:""`
 	Version           int         `json:"version"             orm:"version"             description:"套餐版本号，菜单或配额变更时递增"`
 	MonthlyPriceCents int64       `json:"monthly_price_cents" orm:"monthly_price_cents" description:"套餐单月价格，单位分，0=免费或线下定价"`
+	AllowCustomBrand  bool        `json:"allow_custom_brand"  orm:"allow_custom_brand"  description:"是否允许租户自定义品牌（系统名称、Logo、主色等），关闭时使用平台品牌"`
 }

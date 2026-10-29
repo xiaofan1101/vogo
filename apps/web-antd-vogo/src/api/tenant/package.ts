@@ -10,6 +10,8 @@ export namespace TenantPackageApi {
     maxUsers: number;
     maxStorage: number;
     monthlyPriceCents: number;
+    /** 是否允许租户自定义品牌；关闭时租户使用平台品牌。 */
+    allowCustomBrand: boolean;
     status: number;
     sort: number;
     remark: string;
@@ -23,6 +25,8 @@ export namespace TenantPackageApi {
     maxUsers: number;
     maxStorage: number;
     monthlyPriceCents: number;
+    /** 是否允许租户自定义品牌；关闭时租户使用平台品牌。 */
+    allowCustomBrand: boolean;
     menuIds: number[];
     status: number;
     sort: number;
@@ -43,6 +47,7 @@ export namespace TenantPackageApi {
     maxUsers?: number;
     maxStorage?: number;
     monthlyPriceCents?: number;
+    allowCustomBrand?: boolean;
     menuIds?: number[];
     status?: number;
     sort?: number;

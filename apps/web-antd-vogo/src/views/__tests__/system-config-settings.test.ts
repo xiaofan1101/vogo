@@ -126,6 +126,27 @@ describe('system config settings', () => {
     expect(document.querySelector('.ant-switch')!.classList).toContain('ant-switch-disabled');
   });
 
+  it('shows brand settings locked by the package as read-only', async () => {
+    const logo = {
+      ...settings[0],
+      defaultValue: '',
+      key: 'brand.logo',
+      kind: 'image',
+      limit: '',
+      locked: true,
+      name: 'Logo',
+      platformValue: '',
+      source: 'platform',
+      value: 'https://platform.example.com/logo.png',
+    };
+    api.settings.mockResolvedValue({ items: [logo] });
+    await mountPage();
+    const input = document.querySelector<HTMLInputElement>('.system-config-form input')!;
+    expect(input.value).toBe('https://platform.example.com/logo.png');
+    expect(input.disabled).toBe(true);
+    expect(document.querySelector('[data-test="restore-setting"]')).toBeNull();
+  });
+
   it('saves only the changed values in one request', async () => {
     api.settings.mockResolvedValue({ items: settings });
     api.save.mockResolvedValue({});

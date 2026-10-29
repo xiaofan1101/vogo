@@ -13839,6 +13839,9 @@
           "limit": {
             "type": "string"
           },
+          "locked": {
+            "type": "boolean"
+          },
           "max": {
             "format": "int64",
             "type": "integer"
@@ -20786,6 +20789,10 @@
       },
       "admin.tenant.TenantPackageDetailRes": {
         "properties": {
+          "allowCustomBrand": {
+            "description": "是否允许租户自定义品牌",
+            "type": "boolean"
+          },
           "code": {
             "type": "string"
           },
@@ -20837,6 +20844,10 @@
       },
       "admin.tenant.TenantPackageEditReq": {
         "properties": {
+          "allowCustomBrand": {
+            "description": "是否允许租户自定义品牌，关闭时租户使用平台品牌",
+            "type": "boolean"
+          },
           "code": {
             "type": "string"
           },
@@ -20894,6 +20905,10 @@
       },
       "admin.tenant.TenantPackageItem": {
         "properties": {
+          "allowCustomBrand": {
+            "description": "是否允许租户自定义品牌",
+            "type": "boolean"
+          },
           "code": {
             "type": "string"
           },

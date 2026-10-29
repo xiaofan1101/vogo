@@ -258,6 +258,7 @@ CREATE TABLE public.tenant_package (
     deleted_at timestamp with time zone,
     version integer DEFAULT 1 NOT NULL,
     monthly_price_cents bigint DEFAULT 0 NOT NULL,
+    allow_custom_brand boolean DEFAULT false NOT NULL,
     CONSTRAINT tenant_package_pkey PRIMARY KEY (id)
 );
 -- public.agent_identity_locator
@@ -497,6 +498,7 @@ COMMENT ON COLUMN public.tenant_package.max_storage IS '最大存储空间(MB)�
 COMMENT ON COLUMN public.tenant_package.menu_ids IS '可用菜单ID列表';
 COMMENT ON COLUMN public.tenant_package.version IS '套餐版本号，菜单或配额变更时递增';
 COMMENT ON COLUMN public.tenant_package.monthly_price_cents IS '套餐单月价格，单位分，0=免费或线下定价';
+COMMENT ON COLUMN public.tenant_package.allow_custom_brand IS '是否允许租户自定义品牌（系统名称、Logo、主色等），关闭时使用平台品牌';
 COMMENT ON TABLE public.tenant_package_sync_record IS '租户套餐菜单同步记录表';
 COMMENT ON TABLE public.tenant_payment IS '租户支付流水表';
 COMMENT ON TABLE public.tenant_payment_reconcile IS '租户支付对账记录表';

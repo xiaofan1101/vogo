@@ -28,10 +28,16 @@ func (s *sConfig) Settings(ctx context.Context) ([]model.ConfigSetting, error) {
 	if err != nil {
 		return nil, err
 	}
-	// 租户需要平台的值：没有自己设置的可继承配置，以及受平台约束的配置。
+	brandLocked, err := s.brandLocked(ctx, tenant)
+	if err != nil {
+		return nil, err
+	}
+	// 租户需要平台的值：没有自己设置的可继承配置、受平台约束的配置，以及套餐不允许修改的品牌设置。
 	platformKeys := make([]string, 0, len(defs))
 	for _, def := range defs {
-		if _, customized := own[def.Key]; tenant != consts.DefaultTenantId && ((def.Inherit && !customized) || def.TenantLimit != "") {
+		_, customized := own[def.Key]
+		locked := brandLocked && def.Group == BrandGroup
+		if tenant != consts.DefaultTenantId && ((def.Inherit && !customized) || def.TenantLimit != "" || locked) {
 			platformKeys = append(platformKeys, def.Key)
 		}
 	}
@@ -49,7 +55,12 @@ func (s *sConfig) Settings(ctx context.Context) ([]model.ConfigSetting, error) {
 			Options: slices.Clone(def.Options), Inherit: def.Inherit && tenant != consts.DefaultTenantId,
 			Source: model.ConfigSourceDefault,
 		}
-		if value, ok := own[def.Key]; ok {
+		if brandLocked && def.Group == BrandGroup {
+			setting.Locked = true
+			if value, ok := platform[def.Key]; ok {
+				setting.Value, setting.Source = value, model.ConfigSourcePlatform
+			}
+		} else if value, ok := own[def.Key]; ok {
 			setting.Value, setting.Source = value, model.ConfigSourceCustom
 		} else if value, ok := platform[def.Key]; ok && def.Inherit {
 			setting.Value, setting.Source = value, model.ConfigSourcePlatform
@@ -89,6 +100,9 @@ func (s *sConfig) SaveSettings(ctx context.Context, in model.ConfigSaveInput) er
 		return nil
 	}
 	if err := s.checkTenantLimits(ctx, tenant, in.Values); err != nil {
+		return err
+	}
+	if err := s.checkCustomBrandAllowed(ctx, tenant, in.Values); err != nil {
 		return err
 	}
 	userId := bizctx.UserID(ctx)

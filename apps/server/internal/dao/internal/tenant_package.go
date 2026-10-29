@@ -38,6 +38,7 @@ type TenantPackageColumns struct {
 	DeletedAt         string //
 	Version           string // 套餐版本号，菜单或配额变更时递增
 	MonthlyPriceCents string // 套餐单月价格，单位分，0=免费或线下定价
+	AllowCustomBrand  string // 是否允许租户自定义品牌（系统名称、Logo、主色等），关闭时使用平台品牌
 }
 
 // tenantPackageColumns holds the columns for the table tenant_package.
@@ -59,6 +60,7 @@ var tenantPackageColumns = TenantPackageColumns{
 	DeletedAt:         "deleted_at",
 	Version:           "version",
 	MonthlyPriceCents: "monthly_price_cents",
+	AllowCustomBrand:  "allow_custom_brand",
 }
 
 // NewTenantPackageDao creates and returns a new DAO object for table data access.

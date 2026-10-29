@@ -176,6 +176,7 @@ type TenantPackageItem struct {
 	MaxUsers          int    `json:"max_users"`
 	MaxStorage        int64  `json:"max_storage"`
 	MonthlyPriceCents int64  `json:"monthly_price_cents"`
+	AllowCustomBrand  bool   `json:"allow_custom_brand"`
 	Status            int    `json:"status"`
 	Sort              int    `json:"sort"`
 	Remark            string `json:"remark"`
@@ -190,6 +191,7 @@ type TenantPackageDetailOutput struct {
 	MaxUsers          int     `json:"max_users"`
 	MaxStorage        int64   `json:"max_storage"`
 	MonthlyPriceCents int64   `json:"monthly_price_cents"`
+	AllowCustomBrand  bool    `json:"allow_custom_brand"`
 	MenuIds           []int64 `json:"menu_ids"`
 	Status            int     `json:"status"`
 	Sort              int     `json:"sort"`
@@ -204,6 +206,7 @@ type TenantPackageEditInput struct {
 	MaxUsers          int     `json:"maxUsers"`
 	MaxStorage        int64   `json:"maxStorage"`
 	MonthlyPriceCents int64   `json:"monthlyPriceCents"`
+	AllowCustomBrand  bool    `json:"allowCustomBrand"`
 	MenuIds           []int64 `json:"menuIds"`
 	Status            int     `json:"status"`
 	Sort              int     `json:"sort"`

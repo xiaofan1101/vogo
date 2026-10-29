@@ -18,12 +18,17 @@ const (
 	KindBool   Kind = "boolean"
 	KindNumber Kind = "number"
 	KindSelect Kind = "select"
+	// KindImage 是图片地址：https 地址或以 / 开头的站内路径，空表示使用内置图片。
+	KindImage Kind = "image"
+	// KindColor 是 #RRGGBB 颜色，空表示使用默认颜色。
+	KindColor Kind = "color"
 )
 
 const (
 	maxConfigStringLength = 255
 	maxConfigTextLength   = 2000
 	maxRetentionDays      = 3650
+	maxConfigImageLength  = 512
 )
 
 // ConfigGroups 是系统配置页的分组顺序。
@@ -68,7 +73,14 @@ var definitions = []Definition{
 	{Key: PlatformMaintenanceMessageKey, Group: "basic", Name: "全局维护提示文案", Remark: "全局维护时对租户用户展示的提示", Kind: KindText, Default: defaultMaintenanceMessage, Platform: true},
 	{Key: "system.timezone", Group: "basic", Name: "系统时区", Remark: "系统默认时区", Kind: KindString, Default: "Asia/Shanghai", Required: true, Platform: true, check: checkTimezone},
 
-	{Key: BrandSystemNameKey, Group: "brand", Name: "系统名称", Remark: "登录页和官网显示的名称，未设置时使用平台的名称", Kind: KindString, Default: "Vogo SaaS 平台", Required: true, Inherit: true},
+	{Key: BrandSystemNameKey, Group: BrandGroup, Name: "系统名称", Remark: "登录页和官网显示的名称，未设置时使用平台的名称", Kind: KindString, Default: "Vogo SaaS 平台", Required: true, Inherit: true},
+	{Key: BrandLogoKey, Group: BrandGroup, Name: "Logo", Remark: "https 地址或以 / 开头的站内路径，留空使用内置 Logo", Kind: KindImage, Inherit: true},
+	{Key: BrandLogoDarkKey, Group: BrandGroup, Name: "暗色 Logo", Remark: "暗色外观下使用，留空使用 Logo", Kind: KindImage, Inherit: true},
+	{Key: BrandFaviconKey, Group: BrandGroup, Name: "浏览器标签图标", Remark: "https 地址或以 / 开头的站内路径，留空使用内置图标", Kind: KindImage, Inherit: true},
+	{Key: BrandPrimaryColorKey, Group: BrandGroup, Name: "品牌主色", Remark: "后台和官网共用，留空使用默认颜色", Kind: KindColor, Inherit: true},
+	{Key: BrandDefaultAppearanceKey, Group: BrandGroup, Name: "默认外观", Remark: "用户自己没有切换过外观时使用", Kind: KindSelect, Default: "auto", Options: []string{"auto", "light", "dark"}, Inherit: true},
+	{Key: BrandLoginSloganKey, Group: BrandGroup, Name: "登录页标语", Remark: "留空使用内置标语", Kind: KindString, Inherit: true},
+	{Key: BrandLoginBackgroundKey, Group: BrandGroup, Name: "登录页背景图", Remark: "https 地址或以 / 开头的站内路径，留空不显示", Kind: KindImage, Inherit: true},
 
 	{Key: "auth.accessTokenExpireMinutes", Group: "auth", Name: "访问令牌有效分钟数", Remark: "后台访问令牌有效时间", Kind: KindNumber, Default: "120", Min: 5, Max: 1440, Inherit: true, TenantLimit: LimitAtMostPlatform},
 	{Key: "auth.refreshTokenExpireDays", Group: "auth", Name: "刷新令牌有效天数", Remark: "后台刷新令牌有效时间", Kind: KindNumber, Default: "7", Min: 1, Max: 90, Inherit: true, TenantLimit: LimitAtMostPlatform},
@@ -160,6 +172,14 @@ func (d Definition) validateKind(value string) error {
 		}
 		if len([]rune(value)) > limit {
 			return inputerror.Invalid(d.Name + "不能超过 " + strconv.Itoa(limit) + " 个字符")
+		}
+	case KindImage:
+		if value != "" && (len(value) > maxConfigImageLength || !isImageAddress(value)) {
+			return inputerror.Invalid(d.Name + "只能是 https 地址或以 / 开头的站内路径")
+		}
+	case KindColor:
+		if value != "" && !colorPattern.MatchString(value) {
+			return inputerror.Invalid(d.Name + "必须是 #RRGGBB 格式的颜色")
 		}
 	}
 	return nil

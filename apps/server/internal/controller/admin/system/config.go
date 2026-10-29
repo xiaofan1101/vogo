@@ -25,7 +25,7 @@ func (c *cConfig) Settings(ctx context.Context, req *v1.ConfigSettingsReq) (res 
 			Key: item.Key, Group: item.Group, Name: item.Name, Remark: item.Remark, Kind: item.Kind,
 			Value: item.Value, DefaultValue: item.DefaultValue, Min: item.Min, Max: item.Max,
 			Options: item.Options, Inherit: item.Inherit, Source: item.Source,
-			Limit: item.Limit, PlatformValue: item.PlatformValue,
+			Limit: item.Limit, PlatformValue: item.PlatformValue, Locked: item.Locked,
 		})
 	}
 	return &v1.ConfigSettingsRes{Items: items}, nil

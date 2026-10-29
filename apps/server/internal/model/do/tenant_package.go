@@ -30,4 +30,5 @@ type TenantPackage struct {
 	DeletedAt         *gtime.Time //
 	Version           any         // 套餐版本号，菜单或配额变更时递增
 	MonthlyPriceCents any         // 套餐单月价格，单位分，0=免费或线下定价
+	AllowCustomBrand  any         // 是否允许租户自定义品牌（系统名称、Logo、主色等），关闭时使用平台品牌
 }

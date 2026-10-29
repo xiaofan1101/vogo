@@ -12,6 +12,13 @@ const CONFIG_LABELS: Record<string, string> = {
   'platform.maintenance.message': 'system.texts.globalMaintenanceMessage',
   'system.timezone': 'system.texts.systemTimezone',
   'brand.systemName': 'system.texts.systemName',
+  'brand.logo': 'system.texts.brandLogo',
+  'brand.logoDark': 'system.texts.brandLogoDark',
+  'brand.favicon': 'system.texts.brandFavicon',
+  'brand.primaryColor': 'system.texts.brandPrimaryColor',
+  'brand.defaultAppearance': 'system.texts.brandDefaultAppearance',
+  'brand.loginSlogan': 'system.texts.brandLoginSlogan',
+  'brand.loginBackground': 'system.texts.brandLoginBackground',
   'auth.accessTokenExpireMinutes': 'system.texts.accessTokenValidityInMinutes',
   'auth.refreshTokenExpireDays': 'system.texts.refreshTokenValidityInDays',
   'auth.singleSessionOnly': 'system.texts.keepOnlyOneSessionPerAccount',
@@ -64,13 +71,29 @@ export function configGroupTitle(group: string): string {
   return title ? $t(title) : group;
 }
 
+const OPTION_LABELS: Record<string, string> = {
+  auto: 'system.texts.appearanceAuto',
+  dark: 'system.texts.appearanceDark',
+  light: 'system.texts.appearanceLight',
+};
+
 export function configOptionLabel(value: string): string {
-  return value;
+  const label = OPTION_LABELS[value];
+  return label ? $t(label) : value;
 }
 
 type ConfigHintSource = Pick<
   ConfigApi.Setting,
-  'defaultValue' | 'key' | 'kind' | 'limit' | 'max' | 'min' | 'options' | 'platformValue' | 'remark'
+  | 'defaultValue'
+  | 'key'
+  | 'kind'
+  | 'limit'
+  | 'locked'
+  | 'max'
+  | 'min'
+  | 'options'
+  | 'platformValue'
+  | 'remark'
 >;
 
 /** 平台对租户取值的要求；平台没有约束时为空。 */
@@ -91,6 +114,7 @@ function platformRequirement(item: ConfigHintSource): string {
 
 /** 配置项说明：服务端定义的备注，加上默认值、数值的取值范围和平台的要求。 */
 export function configHint(item: ConfigHintSource): string {
+  if (item.locked) return $t('system.texts.configLockedByPackage');
   const parts: string[] = [];
   if (item.remark) parts.push(item.remark);
   if (item.defaultValue !== '') {

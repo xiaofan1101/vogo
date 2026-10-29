@@ -27,6 +27,7 @@ type TenantPackageItem struct {
 	MaxUsers          int    `json:"maxUsers"`
 	MaxStorage        int64  `json:"maxStorage"`
 	MonthlyPriceCents int64  `json:"monthlyPriceCents"`
+	AllowCustomBrand  bool   `json:"allowCustomBrand" dc:"是否允许租户自定义品牌"`
 	Status            int    `json:"status"`
 	Sort              int    `json:"sort"`
 	Remark            string `json:"remark"`
@@ -48,6 +49,7 @@ type TenantPackageDetailRes struct {
 	MaxUsers          int     `json:"maxUsers"`
 	MaxStorage        int64   `json:"maxStorage"`
 	MonthlyPriceCents int64   `json:"monthlyPriceCents"`
+	AllowCustomBrand  bool    `json:"allowCustomBrand" dc:"是否允许租户自定义品牌"`
 	MenuIds           []int64 `json:"menuIds"`
 	Status            int     `json:"status"`
 	Sort              int     `json:"sort"`
@@ -64,6 +66,7 @@ type TenantPackageEditReq struct {
 	MaxUsers          int     `json:"maxUsers" d:"0"`
 	MaxStorage        int64   `json:"maxStorage" d:"0"`
 	MonthlyPriceCents int64   `json:"monthlyPriceCents" d:"0"`
+	AllowCustomBrand  bool    `json:"allowCustomBrand" dc:"是否允许租户自定义品牌，关闭时租户使用平台品牌"`
 	MenuIds           []int64 `json:"menuIds"`
 	Status            int     `json:"status" d:"1"`
 	Sort              int     `json:"sort" d:"0"`

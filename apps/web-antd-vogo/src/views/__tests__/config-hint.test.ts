@@ -12,6 +12,7 @@ const base = {
   key: 'x',
   kind: 'string' as const,
   limit: '' as const,
+  locked: false,
   max: 0,
   min: 0,
   options: [],
@@ -50,5 +51,9 @@ describe('config hints', () => {
     expect(
       configHint({ ...base, kind: 'textarea', limit: 'subset', platformValue: '.jpg,.png' }),
     ).toBe('system.texts.configPlatformExtensions:.jpg,.png');
+  });
+
+  it('explains brand settings locked by the package', () => {
+    expect(configHint({ ...base, locked: true })).toBe('system.texts.configLockedByPackage');
   });
 });

@@ -2301,6 +2301,13 @@ VALUES
 INSERT INTO shared.sys_config (id, tenant_id, group_name, name, key, value, type, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
   (120001, 'default', 'brand', '系统名称', 'brand.systemName', 'Vogo SaaS 平台', 'string', 1, 1, '登录页和官网显示的名称，未设置时使用平台的名称', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120081, 'default', 'brand', 'Logo', 'brand.logo', '', 'image', 1, 2, 'https 地址或以 / 开头的站内路径，留空使用内置 Logo', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120082, 'default', 'brand', '暗色 Logo', 'brand.logoDark', '', 'image', 1, 3, '暗色外观下使用，留空使用 Logo', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120083, 'default', 'brand', '浏览器标签图标', 'brand.favicon', '', 'image', 1, 4, 'https 地址或以 / 开头的站内路径，留空使用内置图标', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120084, 'default', 'brand', '品牌主色', 'brand.primaryColor', '', 'color', 1, 5, '后台和官网共用，留空使用默认颜色', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120085, 'default', 'brand', '默认外观', 'brand.defaultAppearance', 'auto', 'select', 1, 6, '用户自己没有切换过外观时使用', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120086, 'default', 'brand', '登录页标语', 'brand.loginSlogan', '', 'string', 1, 7, '留空使用内置标语', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120087, 'default', 'brand', '登录页背景图', 'brand.loginBackground', '', 'image', 1, 8, 'https 地址或以 / 开头的站内路径，留空不显示', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120002, 'default', 'basic', '显示后台入口', 'site.adminEntryEnabled', 'true', 'boolean', 1, 1, '官网是否展示后台入口', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120078, 'default', 'basic', '官网模板', 'site.template', 'clean', 'string', 1, 2, '官网使用的模板：clean / gradient / midnight', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120003, 'default', 'basic', '默认首页路径', 'tenant.defaultHomePath', '/analytics', 'string', 1, 2, '后台登录后的默认首页', NULL, NULL, NULL, NOW(), NOW(), NULL),

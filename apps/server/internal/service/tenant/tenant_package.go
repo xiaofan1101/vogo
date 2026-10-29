@@ -88,7 +88,7 @@ func (s *sTenantPackage) List(ctx context.Context, req *model.TenantPackageListI
 	var result []model.TenantPackageItem
 	if err = buildModel().
 		Fields(`tp.id, tp.name, tp.code, tp.max_users, tp.max_storage,
-			        COALESCE(tp.monthly_price_cents, 0) AS monthly_price_cents,
+			        COALESCE(tp.monthly_price_cents, 0) AS monthly_price_cents, tp.allow_custom_brand,
 		        tp.status, tp.sort, tp.remark, tp.created_by, tp.updated_by, tp.created_at, tp.updated_at,
 		        COALESCE(tc.cnt, 0) AS tenant_count`).
 		Order("tp.sort ASC, tp.created_at DESC").
@@ -113,7 +113,7 @@ func (s *sTenantPackage) Detail(ctx context.Context, id string) (*model.TenantPa
 	var result model.TenantPackageDetailOutput
 	err := dbmodel.Public(ctx, dao.TenantPackage).
 		Fields(`id, name, code, COALESCE(version, 1) AS version,
-		        max_users, max_storage, COALESCE(monthly_price_cents, 0) AS monthly_price_cents,
+		        max_users, max_storage, COALESCE(monthly_price_cents, 0) AS monthly_price_cents, allow_custom_brand,
 		        menu_ids, status, sort, remark, created_at`).
 		Where(do.TenantPackage{Id: id}).
 		Scan(&result)
@@ -147,6 +147,7 @@ func (s *sTenantPackage) Edit(ctx context.Context, req *model.TenantPackageEditI
 				MaxUsers:          req.MaxUsers,
 				MaxStorage:        req.MaxStorage,
 				MonthlyPriceCents: req.MonthlyPriceCents,
+				AllowCustomBrand:  req.AllowCustomBrand,
 				MenuIds:           gjson.New(req.MenuIds),
 				Status:            req.Status,
 				Sort:              req.Sort,
@@ -170,6 +171,7 @@ func (s *sTenantPackage) Edit(ctx context.Context, req *model.TenantPackageEditI
 		MaxUsers:          req.MaxUsers,
 		MaxStorage:        req.MaxStorage,
 		MonthlyPriceCents: req.MonthlyPriceCents,
+		AllowCustomBrand:  req.AllowCustomBrand,
 		MenuIds:           gjson.New(req.MenuIds),
 		Status:            req.Status,
 		Sort:              req.Sort,

@@ -30,6 +30,7 @@ func TestPublicConfigSystemNameInheritsPlatformPostgres(t *testing.T) {
 		t.Fatalf("a tenant without its own name must use the platform name %q, got %q", platformName, got)
 	}
 
+	pgtest.AllowCustomBrand(t, tenantID)
 	tenantCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
 	if err := systemconfig.Config().SaveSettings(tenantCtx, model.ConfigSaveInput{Values: map[string]string{"brand.systemName": "Nova 教育"}}); err != nil {
 		t.Fatalf("tenant must be able to set its own system name: %v", err)

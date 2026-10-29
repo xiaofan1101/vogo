@@ -36,6 +36,7 @@ const formState = ref<TenantPackageApi.EditParams>({
   maxUsers: 0,
   maxStorage: 0,
   monthlyPriceCents: 0,
+  allowCustomBrand: false,
   sort: 0,
   status: 1,
   remark: '',
@@ -84,6 +85,7 @@ watch(open, async (val) => {
         maxUsers: props.record.maxUsers,
         maxStorage: props.record.maxStorage,
         monthlyPriceCents: props.record.monthlyPriceCents,
+        allowCustomBrand: props.record.allowCustomBrand,
         sort: props.record.sort,
         status: props.record.status,
         remark: props.record.remark,
@@ -100,6 +102,7 @@ watch(open, async (val) => {
         maxUsers: 0,
         maxStorage: 0,
         monthlyPriceCents: 0,
+        allowCustomBrand: false,
         sort: 0,
         status: 1,
         remark: '',
@@ -180,6 +183,13 @@ async function handleOk() {
           :placeholder="$t('tenant.package.freePricing')"
           style="width: 100%"
         />
+      </a-form-item>
+      <a-form-item
+        :extra="$t('tenant.package.allowCustomBrandHint')"
+        :label="$t('tenant.package.allowCustomBrand')"
+        name="allowCustomBrand"
+      >
+        <a-switch v-model:checked="formState.allowCustomBrand" />
       </a-form-item>
       <a-form-item :label="$t('tenant.common.sort')" name="sort">
         <a-input-number

@@ -57,6 +57,17 @@ func TestConfigDefinitionValidation(t *testing.T) {
 		{"tenant.defaultHomePath", "analytics", false},
 		{"member.checkinPoints", "5", true},
 		{"export.retentionDays", "0", false},
+		{"brand.logo", "https://cdn.example.com/logo.png", true},
+		{"brand.logo", "/static/logo.png", true},
+		{"brand.logo", "", true},
+		{"brand.logo", "http://cdn.example.com/logo.png", false},
+		{"brand.logo", "//cdn.example.com/logo.png", false},
+		{"brand.logo", "javascript:alert(1)", false},
+		{"brand.primaryColor", "#1677ff", true},
+		{"brand.primaryColor", "", true},
+		{"brand.primaryColor", "red", false},
+		{"brand.defaultAppearance", "dark", true},
+		{"brand.defaultAppearance", "night", false},
 	} {
 		def, ok := DefinitionFor(tc.key)
 		if !ok {

@@ -5,7 +5,7 @@ import { requestClient } from '#/api/request';
 export namespace ConfigApi {
   /** 配置值来源：已自定义、继承平台、默认值。 */
   export type Source = 'custom' | 'default' | 'platform';
-  export type Kind = 'boolean' | 'number' | 'select' | 'string' | 'textarea';
+  export type Kind = 'boolean' | 'color' | 'image' | 'number' | 'select' | 'string' | 'textarea';
 
   /** 一项配置；名称、类型与取值范围由服务端定义。 */
   export interface Setting {
@@ -26,6 +26,8 @@ export namespace ConfigApi {
     limit: '' | 'max' | 'min' | 'subset';
     /** limit 依据的平台值。 */
     platformValue: string;
+    /** 当前套餐不允许租户修改这一项（品牌设置），显示的是平台的值。 */
+    locked: boolean;
   }
 
   /** 一次配置变更；oldValue 为 null 表示修改前使用默认值或平台值，newValue 为 null 表示恢复默认 */

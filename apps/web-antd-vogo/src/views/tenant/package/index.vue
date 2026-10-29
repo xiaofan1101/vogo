@@ -48,6 +48,7 @@ const columns = computed(() => [
   { dataIndex: 'maxUsers', title: $t('tenant.package.maxUsers'), width: 110 },
   { dataIndex: 'maxStorage', title: $t('tenant.package.maxStorage'), width: 120 },
   { dataIndex: 'monthlyPriceCents', title: $t('tenant.package.monthlyPrice'), width: 110 },
+  { dataIndex: 'allowCustomBrand', title: $t('tenant.package.customBrand'), width: 120 },
   { dataIndex: 'tenantCount', title: $t('tenant.package.tenantCount'), width: 110 },
   { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
   { dataIndex: 'sort', title: $t('tenant.common.sort'), width: 80 },
@@ -261,6 +262,17 @@ useFieldAccess('tenant:package');
           </template>
           <template v-if="column.dataIndex === 'monthlyPriceCents'">
             ¥{{ (record.monthlyPriceCents / 100).toFixed(2) }}
+          </template>
+          <template v-if="column.dataIndex === 'allowCustomBrand'">
+            <a-tag :color="record.allowCustomBrand ? 'green' : 'default'">
+              {{
+                $t(
+                  record.allowCustomBrand
+                    ? 'tenant.package.customBrandAllowed'
+                    : 'tenant.package.platformBrandOnly',
+                )
+              }}
+            </a-tag>
           </template>
           <template v-if="column.dataIndex === 'status'">
             <TableStatusSwitch

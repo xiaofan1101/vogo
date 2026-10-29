@@ -224,7 +224,7 @@ func (s *sAttachment) claimAttachmentDeleteQueueItem(ctx context.Context, tenant
 		if locatorErr != nil {
 			_, updateErr := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).
 				Where(do.SysAttachmentDeleteQueue{Id: item.Id, TenantId: tenantId}).
-				Data(do.SysAttachmentDeleteQueue{Status: "failed", Error: attachmentDeleteQueueError(locatorErr), ProcessedAt: gtime.Now()}).
+				Data(do.SysAttachmentDeleteQueue{Status: "failed", Error: attachmentDeleteQueueError(ctx, locatorErr), ProcessedAt: gtime.Now()}).
 				Update()
 			return updateErr
 		}
@@ -267,7 +267,7 @@ func (s *sAttachment) finishAttachmentDeleteQueueItem(ctx context.Context, tenan
 		} else {
 			data.Status = gdb.Raw("CASE WHEN retry_count >= 4 THEN 'failed' ELSE 'processing' END")
 			data.RetryCount = gdb.Raw("retry_count + 1")
-			data.Error = attachmentDeleteQueueError(deleteErr)
+			data.Error = attachmentDeleteQueueError(ctx, deleteErr)
 		}
 		result, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).
 			Where(do.SysAttachmentDeleteQueue{Id: queueId, TenantId: tenantId, Status: attachmentQueueStatusProcessing}).
@@ -291,7 +291,7 @@ func (s *sAttachment) finishAttachmentDeleteQueueItem(ctx context.Context, tenan
 	})
 }
 
-// Usage 统计当前租户未删除的附件数量、总大小和套餐存储配额；查询失败直接返回错误。
+// Usage 统计当前租户未删除的附件数量、占用空间和套餐存储配额；占用空间含回收站里的文件，与配额计算一致。
 func (s *sAttachment) Usage(ctx context.Context) (*model.AttachmentUsageOutput, error) {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	var usage struct {
@@ -299,8 +299,8 @@ func (s *sAttachment) Usage(ctx context.Context) (*model.AttachmentUsageOutput, 
 		TotalSize int64 `json:"total_size"`
 	}
 	if err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		return dao.SysAttachment.Ctx(ctx).TX(tx).
-			Fields("COUNT(*) AS file_count, COALESCE(SUM(size), 0) AS total_size").
+		return dao.SysAttachment.Ctx(ctx).TX(tx).Unscoped().
+			Fields("COUNT(*) FILTER (WHERE deleted_at IS NULL) AS file_count, COALESCE(SUM(size), 0) AS total_size").
 			Where(do.SysAttachment{TenantId: tenantId}).
 			Scan(&usage)
 	}); err != nil {
@@ -700,7 +700,7 @@ func markAttachmentCompensationPending(ctx context.Context, tenantId string, que
 			Where(do.SysAttachmentDeleteQueue{Id: queueId, TenantId: tenantId}).
 			Data(do.SysAttachmentDeleteQueue{
 				Status: attachmentQueueStatusPending,
-				Error:  attachmentDeleteQueueError(cause),
+				Error:  attachmentDeleteQueueError(ctx, cause),
 			}).
 			Update()
 		return err
@@ -1061,15 +1061,8 @@ func (s localAttachmentStorage) Plan(ctx context.Context, tenantId string, attac
 	if err := validateAttachmentTenantSegment(tenantId); err != nil {
 		return nil, AttachmentObjectLocator{}, err
 	}
-	// 迁移已有附件时沿用原文件，不再按当前上传上限拒绝。
-	if !source.relocating {
-		maxSizeMb, err := attachmentRuntimeInt64Strict(ctx, "upload.maxSizeMb", 100)
-		if err != nil {
-			return nil, AttachmentObjectLocator{}, err
-		}
-		if err := validateUploadSize(source.size, maxSizeMb); err != nil {
-			return nil, AttachmentObjectLocator{}, err
-		}
+	if err := checkPlannedUploadSize(ctx, source); err != nil {
+		return nil, AttachmentObjectLocator{}, err
 	}
 
 	originalName := sanitizeUploadFilename(source.name)
@@ -1291,14 +1284,8 @@ func planRemoteUploadObject(ctx context.Context, tenantId string, attachmentId i
 	if err := validateAttachmentTenantSegment(tenantId); err != nil {
 		return nil, err
 	}
-	if !source.relocating {
-		maxSizeMb, err := attachmentRuntimeInt64Strict(ctx, "upload.maxSizeMb", 100)
-		if err != nil {
-			return nil, err
-		}
-		if err := validateUploadSize(source.size, maxSizeMb); err != nil {
-			return nil, err
-		}
+	if err := checkPlannedUploadSize(ctx, source); err != nil {
+		return nil, err
 	}
 	originalName := sanitizeUploadFilename(source.name)
 	if !source.generatedByServer {
@@ -1593,9 +1580,24 @@ func SignOssRequest(req *http.Request, bucket, key, contentType, date, accessKey
 	req.Header.Set("Authorization", "OSS "+accessKey+":"+signature)
 }
 
-func attachmentDeleteQueueError(err error) string {
-	return safelog.DiagnosticError(err)
+// attachmentDeleteQueueError 返回在业务队列里展示的简短原因。队列对租户可见，存储服务的原始响应
+// （AccessKeyId、桶地址）和本地路径只写服务端日志。
+func attachmentDeleteQueueError(ctx context.Context, err error) string {
+	if err == nil {
+		return ""
+	}
+	g.Log().Warningf(ctx, "附件清理失败 error=%s", safelog.DiagnosticError(err))
+	message := err.Error()
+	if match := attachmentStorageStatusPattern.FindStringSubmatch(message); match != nil {
+		return "存储服务拒绝删除（HTTP " + match[1] + "），详情见服务端日志"
+	}
+	if strings.Contains(message, "删除本地附件失败") {
+		return "本地文件删除失败，详情见服务端日志"
+	}
+	return "文件清理失败，详情见服务端日志"
 }
+
+var attachmentStorageStatusPattern = regexp.MustCompile(`删除失败: (\d{3})\b`)
 
 func deleteLocalAttachmentObject(path, uploadRoot string) error {
 	if strings.TrimSpace(uploadRoot) == "" {
@@ -1832,7 +1834,7 @@ func ValidateRemoteDeleteTarget(endpoint, bucket, key string) error {
 }
 
 func uploadAllowedExtensionsStrict(ctx context.Context) ([]string, error) {
-	configured, err := systemconfig.Config().RuntimeStringStrict(ctx, "upload.allowedExt", ".jpg,.jpeg,.png,.gif,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip")
+	configured, err := systemconfig.Config().RuntimeStringStrict(ctx, "upload.allowedExt", ".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip")
 	if err != nil {
 		return nil, err
 	}
@@ -1888,4 +1890,17 @@ func validateUploadExtension(filename string, allowed []string) error {
 		}
 	}
 	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "文件类型不允许上传")
+}
+
+// checkPlannedUploadSize 按租户的上传大小上限检查文件；迁移已有附件沿用原文件，系统生成的文件（例如导出）
+// 由各自的上限控制，都不按上传上限拒绝。
+func checkPlannedUploadSize(ctx context.Context, source attachmentUploadSource) error {
+	if source.relocating || source.generatedByServer {
+		return nil
+	}
+	maxSizeMb, err := attachmentRuntimeInt64Strict(ctx, "upload.maxSizeMb", 100)
+	if err != nil {
+		return err
+	}
+	return validateUploadSize(source.size, maxSizeMb)
 }

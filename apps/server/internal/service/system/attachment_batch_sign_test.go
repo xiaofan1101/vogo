@@ -78,14 +78,15 @@ func TestAttachmentUploadAndSigningPropagateRuntimeConfigErrors(t *testing.T) {
 	}{
 		{method: "storeAttachmentSource", expected: []string{"defaultStorageConfig(ctx)", "attachmentDriverFor(storage)", "return 0, err"}},
 		{method: "Plan", expected: []string{"attachmentRuntimeInt64Strict", "uploadAllowedExtensionsStrict"}},
-		{method: "planRemoteUploadObject", expected: []string{"attachmentRuntimeInt64Strict", "uploadAllowedExtensionsStrict"}},
+		{method: "planRemoteUploadObject", expected: []string{"checkPlannedUploadSize", "uploadAllowedExtensionsStrict"}},
+		{method: "checkPlannedUploadSize", expected: []string{"attachmentRuntimeInt64Strict"}},
 		{method: "loadAttachmentSignTargetsTx", expected: []string{"attachmentConfigInt64Tx"}},
 	}
 	for _, check := range checks {
 		var body string
 		if check.method == "Plan" {
 			body = source
-		} else if check.method == "planRemoteUploadObject" {
+		} else if check.method == "planRemoteUploadObject" || check.method == "checkPlannedUploadSize" {
 			body = sourcecheck.FunctionBody(t, source, check.method)
 		} else {
 			body = sourcecheck.MethodBody(t, source, check.method)

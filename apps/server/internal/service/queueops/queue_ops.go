@@ -21,6 +21,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
+	systemservice "vogo/internal/service/system"
 	"vogo/internal/service/system/exporttask"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
@@ -272,12 +273,34 @@ func (s *Service) Cancel(ctx context.Context, queue string, id int64) error {
 	case QueueExport:
 		return exporttask.ExportTask().Cancel(ctx, id)
 	case QueueAttachment:
-		return s.updateCoreStatus(ctx, queue, id, cancellableQueueStatuses(queue), do.SysAttachmentDeleteQueue{Status: "cancelled", Error: "已由管理员取消", ProcessedAt: gtime.Now()})
+		return s.cancelAttachmentQueueItem(ctx, id)
 	case QueueMonitorDelivery:
 		return s.updateCoreStatus(ctx, queue, id, cancellableQueueStatuses(queue), do.MonitorAlertDelivery{Status: "cancelled", Error: "已由管理员取消"})
 	default:
 		return inputError("不支持的队列类型")
 	}
+}
+
+// cancelAttachmentQueueItem 取消待处理的文件清理。永久删除申请被撤回后文件留在回收站、可以恢复；
+// 其他清理（例如替换后的旧对象）标记为已取消，对象保留。
+func (s *Service) cancelAttachmentQueueItem(ctx context.Context, id int64) error {
+	tenantID := bizctx.TenantID(ctx)
+	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		row, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{Id: id, TenantId: tenantID}).
+			WhereIn("status", cancellableQueueStatuses(QueueAttachment)).Fields("purge_requested").LockUpdate().One()
+		if err != nil {
+			return err
+		}
+		if row.IsEmpty() {
+			return inputError("队列项不存在或状态已变化")
+		}
+		data := do.SysAttachmentDeleteQueue{Status: "cancelled", Error: "已由管理员取消", ProcessedAt: gtime.Now()}
+		if row["purge_requested"].Bool() {
+			data = do.SysAttachmentDeleteQueue{Status: systemservice.AttachmentQueueStatusDone, PurgeRequested: false, Error: "已由管理员撤回永久删除，文件保留在回收站", ProcessedAt: gtime.Now()}
+		}
+		_, err = dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{Id: id, TenantId: tenantID}).Data(data).Update()
+		return err
+	})
 }
 
 func (s *Service) updateCoreStatus(ctx context.Context, queue string, id int64, from []string, data any) error {
@@ -330,7 +353,8 @@ func cancellableQueueStatuses(queue string) []string {
 	case QueueMonitorDelivery:
 		return []string{"queued", "sending", "failed"}
 	case QueueAttachment:
-		return []string{"pending", "processing"}
+		// 处理中的清理可能已经删掉了对象，取消会让记录和实际状态不一致，只能等它结束。
+		return []string{"pending"}
 	case QueueExport:
 		return []string{"queued", "running"}
 	default:

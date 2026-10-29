@@ -10,12 +10,14 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/robfig/cron/v3"
 
 	"vogo/internal/consts"
 	"vogo/internal/dbmodel"
 	"vogo/internal/inputerror"
+	"vogo/internal/security/safelog"
 	"vogo/utility"
 )
 
@@ -151,11 +153,15 @@ func (s *sCronEngine) scheduleDueCronTx(ctx context.Context, tx gdb.TX, tenant s
 		return err
 	}
 	for _, task := range tasks {
-		if err := validateCronInvocationScope(tenant, task.InvokeTarget); err != nil {
-			return err
-		}
-		if err := s.ValidateTask(ctx, task.InvokeTarget, task.CronExpression); err != nil {
-			return err
+		if err := s.validateDueCronTask(ctx, tenant, task); err != nil {
+			// 一个配置无效的任务（例如处理器已下线）不能让同一批的其他任务停摆：记录原因并推迟一小时再检查，
+			// 管理员修正或停用后恢复正常。
+			g.Log().Errorf(ctx, "定时任务配置无效，推迟调度 tenant=%s task=%d error=%s", tenant, task.Id, safelog.DiagnosticError(err))
+			if err := cronRequireOne(tx.ExecContext(ctx, `UPDATE sys_cron SET next_trigger_at=$3 WHERE tenant_id=$1 AND id=$2 AND definition_version=$4`,
+				tenant, task.Id, now.Add(invalidCronTaskRetryDelay), task.DefinitionVersion)); err != nil {
+				return err
+			}
+			continue
 		}
 		var first time.Time
 		if task.NextTriggerAt != nil {
@@ -248,4 +254,14 @@ func cancelCronExecutionsTx(ctx context.Context, tx gdb.TX, tenant string, taskI
 		finished_at=CASE WHEN status=3 THEN NOW() ELSE finished_at END
 		WHERE tenant_id=$1 AND task_id=$2 AND status IN(0,3)`, tenant, taskID)
 	return err
+}
+
+// invalidCronTaskRetryDelay 是配置无效的任务再次检查前的等待时间。
+const invalidCronTaskRetryDelay = time.Hour
+
+func (s *sCronEngine) validateDueCronTask(ctx context.Context, tenant string, task cronDefinition) error {
+	if err := validateCronInvocationScope(tenant, task.InvokeTarget); err != nil {
+		return err
+	}
+	return s.ValidateTask(ctx, task.InvokeTarget, task.CronExpression)
 }

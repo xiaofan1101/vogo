@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"mime/multipart"
 	"net/http/httptest"
@@ -22,6 +23,7 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/test/gtest"
 
@@ -494,10 +496,27 @@ func TestRemoteDeleteValidationRejectsMissingConfiguration(t *testing.T) {
 	}
 }
 
-func TestAttachmentDeleteQueueErrorIsSafeForPersistence(t *testing.T) {
-	got := attachmentDeleteQueueError(errors.New("delete failed password=storage-secret host=objects.internal"))
-	if strings.Contains(got, "storage-secret") || !strings.Contains(got, "objects.internal") {
-		t.Fatalf("delete queue error was not safely redacted: %s", got)
+// 业务队列对租户可见，只保存简短原因；存储服务的原始响应（AccessKeyId、桶地址）和本地路径只写服务端日志。
+func TestAttachmentDeleteQueueErrorHidesStorageDetails(t *testing.T) {
+	ctx := context.Background()
+	for _, test := range []struct {
+		err  error
+		want string
+	}{
+		{fmt.Errorf("对象存储删除失败: 403 Forbidden <Error><AWSAccessKeyId>AKIAEXAMPLE</AWSAccessKeyId><BucketName>platform-bucket</BucketName></Error>"), "存储服务拒绝删除（HTTP 403）"},
+		{fmt.Errorf("OSS 删除失败: 503 Service Unavailable <OSSAccessKeyId>LTAIEXAMPLE</OSSAccessKeyId>"), "存储服务拒绝删除（HTTP 503）"},
+		{gerror.Wrap(errors.New("remove /srv/vogo/storage/tenant/a.bin: permission denied"), "删除本地附件失败"), "本地文件删除失败"},
+		{errors.New("delete failed password=storage-secret host=objects.internal"), "文件清理失败"},
+	} {
+		got := attachmentDeleteQueueError(ctx, test.err)
+		if !strings.HasPrefix(got, test.want) {
+			t.Fatalf("queue error for %q = %q, want it to start with %q", test.err, got, test.want)
+		}
+		for _, secret := range []string{"AKIAEXAMPLE", "LTAIEXAMPLE", "platform-bucket", "/srv/vogo", "storage-secret", "objects.internal"} {
+			if strings.Contains(got, secret) {
+				t.Fatalf("queue error %q must not show %q", got, secret)
+			}
+		}
 	}
 }
 

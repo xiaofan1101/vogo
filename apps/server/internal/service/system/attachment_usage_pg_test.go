@@ -12,7 +12,8 @@ import (
 	"vogo/utility"
 )
 
-func TestAttachmentUsageCountsOnlyActiveTenantFilesPostgres(t *testing.T) {
+// 文件数只算未删除的文件；占用空间含回收站里的文件，与存储配额的计算一致。
+func TestAttachmentUsageCountsActiveFilesAndRecycledSpacePostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
 	for _, row := range []struct {
 		size    int64
@@ -34,8 +35,8 @@ func TestAttachmentUsageCountsOnlyActiveTenantFilesPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if usage.FileCount != 2 || usage.TotalSize != 3072 || usage.QuotaMb != 0 {
-		t.Fatalf("usage = %+v, want 2 active files, 3072 bytes and no quota", usage)
+	if usage.FileCount != 2 || usage.TotalSize != 7168 || usage.QuotaMb != 0 {
+		t.Fatalf("usage = %+v, want 2 active files, 7168 bytes including the recycle bin and no quota", usage)
 	}
 	// 上传前的前端预检使用与服务端相同的大小和后缀限制（租户未设置时继承平台）。
 	if usage.MaxSizeMb != 100 || !slices.Contains(usage.AllowedExt, ".png") {

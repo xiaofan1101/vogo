@@ -336,7 +336,7 @@
     "allowed": "允许",
     "allowAccountRemembering": "允许记住账号",
     "allowedFileExtensions": "允许文件后缀",
-    "storageUsed": "占用空间",
+    "storageUsed": "占用空间（含回收站）",
     "account": "账号",
     "accountLock": "账号锁定",
     "accountLockDurationInMinutes": "登录失败锁定分钟数",

@@ -336,7 +336,7 @@
     "allowed": "Allowed",
     "allowAccountRemembering": "Allow account remembering",
     "allowedFileExtensions": "Allowed file extensions",
-    "storageUsed": "Storage used",
+    "storageUsed": "Storage used (incl. recycle bin)",
     "account": "Account",
     "accountLock": "Account lock",
     "accountLockDurationInMinutes": "Failed login lock duration in minutes",

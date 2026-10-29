@@ -109,6 +109,39 @@ func finalizeAttachmentPurgeTx(ctx context.Context, tx gdb.TX, tenantID string, 
 	if _, err := root.Delete(); err != nil {
 		return err
 	}
-	_, err = dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{TenantId: tenantID, AttachmentId: id}).Delete()
-	return err
+	return queueAttachmentHistoryCleanupTx(ctx, tx, tenantID, id, queueID)
+}
+
+// queueAttachmentHistoryCleanupTx 永久删除完成后处理附件的其他定位记录：迁移存储会在源存储留下副本，
+// 这些位置重新排队清理（不再关联永久删除），与已删除对象相同位置的记录直接移除。
+func queueAttachmentHistoryCleanupTx(ctx context.Context, tx gdb.TX, tenantID string, attachmentID, purgedQueueID int64) error {
+	queue := func() *gdb.Model {
+		return dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{TenantId: tenantID, AttachmentId: attachmentID})
+	}
+	rows, err := queue().Fields("id,url").OrderAsc("id").LockUpdate().All()
+	if err != nil {
+		return err
+	}
+	cleaned := map[string]bool{}
+	for _, row := range rows {
+		if row["id"].Int64() == purgedQueueID {
+			cleaned[row["url"].String()] = true
+		}
+	}
+	for _, row := range rows {
+		id, locator := row["id"].Int64(), row["url"].String()
+		if cleaned[locator] {
+			if _, err := queue().Where("id", id).Delete(); err != nil {
+				return err
+			}
+			continue
+		}
+		cleaned[locator] = true
+		if _, err := queue().Where("id", id).Data(do.SysAttachmentDeleteQueue{
+			Status: attachmentQueueStatusPending, PurgeRequested: false, RetryCount: 0, Error: "", QueuedAt: gtime.Now(),
+		}).Update(); err != nil {
+			return err
+		}
+	}
+	return nil
 }

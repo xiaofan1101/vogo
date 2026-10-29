@@ -194,8 +194,9 @@ func (s *sTenantRuntime) getQuotaUsage(ctx context.Context, tenantId, key string
 		if err != nil {
 			return 0, err
 		}
+		// 回收站里的文件仍占用存储，一起计入；永久删除后才释放。
 		val, err := g.DB().Ctx(ctx).Raw(
-			fmt.Sprintf(`SELECT COALESCE(SUM(size), 0) / 1048576 FROM %s WHERE tenant_id = $1 AND deleted_at IS NULL`, table),
+			fmt.Sprintf(`SELECT COALESCE(SUM(size), 0) / 1048576 FROM %s WHERE tenant_id = $1`, table),
 			tenantId,
 		).Value()
 		if err != nil {
@@ -396,13 +397,13 @@ func (s *sTenantRuntime) Stats(ctx context.Context, tenantId string) (*model.Ten
 	}
 	result.UserCount = userCount.Int64()
 
-	// 存储用量（附件大小之和，MB）
+	// 存储用量（附件大小之和，MB，含回收站）
 	attachmentTable, err := tenancy.Service().QualifiedTable(ctx, tenantId, "sys_attachment")
 	if err != nil {
 		return nil, err
 	}
 	storageVal, err := g.DB().Ctx(ctx).Raw(
-		fmt.Sprintf(`SELECT COALESCE(SUM(size), 0) / 1048576 FROM %s WHERE tenant_id = $1 AND deleted_at IS NULL`, attachmentTable), tenantId,
+		fmt.Sprintf(`SELECT COALESCE(SUM(size), 0) / 1048576 FROM %s WHERE tenant_id = $1`, attachmentTable), tenantId,
 	).Value()
 	if err != nil {
 		return nil, err

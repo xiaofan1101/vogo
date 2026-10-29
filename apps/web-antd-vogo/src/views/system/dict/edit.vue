@@ -11,11 +11,11 @@ import { $t } from '#/locales';
 
 import { dictTypeActions } from './dict-permissions';
 import { DICT_TYPE_CODE_PATTERN, PLATFORM_DICT_TYPE_PREFIX } from './dict-type-code';
+import { findOverriddenPlatformDict } from './platform-override';
 
 defineOptions({ name: 'DictTypeEdit' });
 
 const props = defineProps<{
-  platformTypes?: { name: string; type: string }[];
   record?: DictTypeApi.Item;
 }>();
 
@@ -25,12 +25,6 @@ const emit = defineEmits<{
 const actions = computed(() => dictTypeActions(props.record ?? {}));
 const userStore = useUserStore();
 const isPlatformTenant = computed(() => userStore.userInfo?.tenantId === 'default');
-// 新建与平台同编码的字典会覆盖平台字典，租户看到的选项改为自己的。
-const overriddenPlatform = computed(() =>
-  props.record
-    ? undefined
-    : props.platformTypes?.find((item) => item.type === formState.value.type.trim()),
-);
 
 const open = defineModel<boolean>('open', { default: false });
 
@@ -43,6 +37,24 @@ const formState = ref<DictTypeApi.EditParams>({
   status: 1,
   remark: '',
 });
+
+// 新建与平台同编码的字典会覆盖平台字典，租户看到的选项改为自己的。按输入的编码查询，不依赖列表当前页。
+const OVERRIDE_LOOKUP_DELAY_MS = 300;
+const overriddenPlatform = ref<null | { name: string }>(null);
+let overrideLookup = 0;
+watch(
+  () => [open.value, props.record, formState.value.type] as const,
+  ([isOpen, record, type]) => {
+    const lookup = ++overrideLookup;
+    overriddenPlatform.value = null;
+    if (!isOpen || record || isPlatformTenant.value) return;
+    setTimeout(async () => {
+      if (lookup !== overrideLookup) return;
+      const platform = await findOverriddenPlatformDict(type);
+      if (lookup === overrideLookup) overriddenPlatform.value = platform;
+    }, OVERRIDE_LOOKUP_DELAY_MS);
+  },
+);
 
 const rules = computed(() => ({
   name: [{ message: $t('system.texts.enterADictionaryName'), required: true, trigger: 'blur' }],

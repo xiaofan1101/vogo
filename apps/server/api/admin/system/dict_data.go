@@ -44,7 +44,7 @@ type DictDataItem struct {
 type DictDataEditReq struct {
 	g.Meta    `path:"/edit" method:"post" tags:"字典数据管理" summary:"创建或更新字典数据" transaction:"service"`
 	Id        int64  `json:"id"`
-	DictType  string `json:"dictType" v:"required#字典类型不能为空"`
+	DictType  string `json:"dictType" v:"required|regex:^[a-z][a-z0-9_]{0,63}$#字典类型不能为空|字典类型编码只能包含小写字母、数字和下划线，以字母开头，最长 64 位"`
 	Label     string `json:"label" v:"required|max-length:128#字典标签不能为空|字典标签最长 128 个字符"`
 	Value     string `json:"value" v:"required|max-length:128#字典值不能为空|字典值最长 128 个字符"`
 	CssClass  string `json:"cssClass" v:"max-length:128#样式最长 128 个字符"`

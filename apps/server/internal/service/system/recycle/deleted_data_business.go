@@ -13,7 +13,6 @@ import (
 	contentservice "vogo/internal/service/content"
 	contentschema "vogo/internal/service/content/schema"
 	smsservice "vogo/internal/service/sms"
-	systemconfig "vogo/internal/service/system/config"
 	recyclecatalog "vogo/internal/service/system/recycle/catalog"
 )
 
@@ -113,8 +112,6 @@ func validateDeletedNaturalParentsTx(ctx context.Context, tx gdb.TX, table strin
 
 func prepareDeletedBusinessRestorationTx(ctx context.Context, tx gdb.TX, resource recyclecatalog.DeletedDataResource, row gdb.Record) error {
 	switch resource.Table {
-	case "sys_config":
-		return systemconfig.ValidateRuntimeValue(row["key"].String(), row["value"].String())
 	case "sms_template":
 		return smsservice.ValidateSmsTemplateVariablesTx(ctx, tx, bizctx.TenantID(ctx), row["content"].String(), false)
 	case "cms_article", "cms_category":

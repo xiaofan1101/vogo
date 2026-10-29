@@ -19,6 +19,8 @@ import (
 const (
 	dictImportMaxTypes = 100
 	dictImportMaxItems = 1000
+	// dictImportMaxTotalItems 是单次导入的字典项总数上限；导入在一个事务里完成，避免长时间锁表。
+	dictImportMaxTotalItems = 2000
 )
 
 // Export 导出本租户的字典及其全部字典项；继承的平台字典不在本租户，不会导出。
@@ -94,6 +96,13 @@ func validateDictTransfer(ctx context.Context, data *model.DictTransfer) error {
 	}
 	if len(data.Dictionaries) > dictImportMaxTypes {
 		return inputerror.Invalid("单次最多导入 100 个字典")
+	}
+	total := 0
+	for _, dictionary := range data.Dictionaries {
+		total += len(dictionary.Items)
+	}
+	if total > dictImportMaxTotalItems {
+		return inputerror.Invalid("单次最多导入 2000 个字典项，请分批导入")
 	}
 	seenTypes := make(map[string]struct{}, len(data.Dictionaries))
 	for _, dictionary := range data.Dictionaries {

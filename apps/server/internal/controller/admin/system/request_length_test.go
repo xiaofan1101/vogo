@@ -46,3 +46,16 @@ func TestRequestLengthsMatchTheDatabaseColumns(t *testing.T) {
 		}
 	}
 }
+
+// 字典项的字典类型编码和新建字典类型的规则一致，前后带空格或格式不对时直接拒绝，避免写入找不到所属字典的数据。
+func TestDictDataTypeCodeMustBeWellFormed(t *testing.T) {
+	for _, code := range []string{" my_type", "my_type ", "My_Type", "1type", "type-x"} {
+		req := &v1.DictDataEditReq{DictType: code, Label: "a", Value: "1", Status: 1}
+		if err := g.Validator().Data(req).Run(context.Background()); err == nil {
+			t.Errorf("dictionary type code %q must be rejected", code)
+		}
+	}
+	if err := g.Validator().Data(&v1.DictDataEditReq{DictType: "sys_user_gender", Label: "a", Value: "1", Status: 1}).Run(context.Background()); err != nil {
+		t.Fatalf("a well-formed code must pass: %v", err)
+	}
+}

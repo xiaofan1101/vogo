@@ -74,6 +74,11 @@ describe.each(TEMPLATES)('%s template', (template) => {
     expect(sectionsOf(host)).toEqual(expect.arrayContaining([...HOME_SECTIONS, 'footer']));
     expect(host.textContent).toContain('一套系统，交付每一个租户');
     expect(host.textContent).toContain('京ICP备1号');
+    expect(host.querySelector('a[href="https://beian.miit.gov.cn/"]')?.textContent).toBe(
+      '京ICP备1号',
+    );
+    expect(host.querySelector('a[href="tel:400-000-0000"]')).not.toBeNull();
+    expect(host.querySelector('a[href="mailto:help@nova.example.com"]')).not.toBeNull();
   });
 
   it('renders sections in the shared order', async () => {

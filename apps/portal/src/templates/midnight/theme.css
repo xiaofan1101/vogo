@@ -620,6 +620,15 @@ a.tm-card:hover {
   justify-content: space-between;
 }
 
+.tm-footer-bottom a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.tm-footer-bottom a:hover {
+  text-decoration: underline;
+}
+
 @media (max-width: 900px) {
   .tm-menu {
     display: inline-flex;

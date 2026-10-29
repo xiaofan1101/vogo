@@ -21,11 +21,15 @@ function block(code: string, overrides: Partial<BlockItem>): BlockItem {
 function site(name: string, primaryColor: string): SiteConfig {
   return {
     adminEntryEnabled: false,
+    copyrightOwner: name,
     domain: '',
     favicon: '',
+    icp: '京ICP备1号',
     logo: '',
     name,
     primaryColor,
+    serviceEmail: 'help@nova.example.com',
+    servicePhone: '400-000-0000',
     systemName: name,
     template: 'clean',
     tenantId: 'tenant-a',
@@ -91,7 +95,6 @@ export const fullBlocks: BlockItem[] = [
     content: '运营底座',
     extra: {
       columns: [{ links: [{ text: '文档', url: '/docs' }], title: '资源' }],
-      icp: '京ICP备1号',
     },
   }),
 ];

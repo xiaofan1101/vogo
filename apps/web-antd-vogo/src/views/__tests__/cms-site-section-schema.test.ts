@@ -104,7 +104,6 @@ describe('site section schema', () => {
           title: '产品',
         },
       ],
-      icp: '',
     });
   });
 

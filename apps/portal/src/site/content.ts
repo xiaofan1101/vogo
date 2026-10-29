@@ -19,7 +19,18 @@ export interface FooterView {
   columns: FooterColumn[];
   copyright: string;
   icp: string;
+  serviceEmail: string;
+  servicePhone: string;
   summary: string;
+}
+
+/** 系统参数里的页脚信息；版权所有方为空时使用站点名称。 */
+export interface FooterSettings {
+  copyrightOwner: string;
+  icp: string;
+  serviceEmail: string;
+  servicePhone: string;
+  siteName: string;
 }
 
 export interface NavItem {
@@ -72,14 +83,16 @@ export function heroView(block: BlockItem | undefined, siteName: string): HeroVi
 /** 页脚始终渲染版权行，其余内容来自页脚板块。 */
 export function footerView(
   block: BlockItem | undefined,
-  siteName: string,
+  settings: FooterSettings,
   year: number,
 ): FooterView {
   const extra = sectionExtra<FooterExtra>(block);
   return {
     columns: extra.columns ?? [],
-    copyright: `© ${year} ${siteName}`,
-    icp: extra.icp ?? '',
+    copyright: `© ${year} ${settings.copyrightOwner || settings.siteName}`,
+    icp: settings.icp,
+    serviceEmail: settings.serviceEmail,
+    servicePhone: settings.servicePhone,
     summary: block?.content ?? '',
   };
 }

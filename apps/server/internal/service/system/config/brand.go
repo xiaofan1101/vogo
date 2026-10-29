@@ -30,7 +30,18 @@ const (
 	BrandLoginImageKey        = "brand.loginImage"
 )
 
+// 页脚信息分组：不受白标开关限制，备案号跟着域名走，使用自有域名的租户必须能填自己的备案号。
+const (
+	FooterGroup             = "footer"
+	FooterCopyrightOwnerKey = "footer.copyrightOwner"
+	FooterICPKey            = "footer.icp"
+	FooterServicePhoneKey   = "footer.servicePhone"
+	FooterServiceEmailKey   = "footer.serviceEmail"
+)
+
 var colorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+
+var emailPattern = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
 
 // isImageAddress 与官网图片的校验规则一致：https 地址，或以 / 开头、不含空白和反斜杠的站内路径。
 func isImageAddress(value string) bool {

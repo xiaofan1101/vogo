@@ -60,7 +60,15 @@ const { brandColor, footer, initial, logo, memberLabel, menuOpen, nav, siteName 
         </div>
         <div class="tm-footer-bottom">
           <span>{{ footer.copyright }}</span>
-          <span v-if="footer.icp">{{ footer.icp }}</span>
+          <a v-if="footer.icp" href="https://beian.miit.gov.cn/" rel="noopener" target="_blank">
+            {{ footer.icp }}
+          </a>
+          <a v-if="footer.servicePhone" :href="`tel:${footer.servicePhone}`">
+            {{ copy.servicePhone }} {{ footer.servicePhone }}
+          </a>
+          <a v-if="footer.serviceEmail" :href="`mailto:${footer.serviceEmail}`">
+            {{ copy.serviceEmail }} {{ footer.serviceEmail }}
+          </a>
         </div>
       </div>
     </footer>

@@ -39,6 +39,17 @@ func validSiteSection(code string) *model.CmsSiteSectionInput {
 	return in
 }
 
+// 备案号在系统参数的页脚信息中维护，官网页脚板块不再保存。
+func TestFooterSectionDoesNotKeepICP(t *testing.T) {
+	section, err := NormalizeSiteSection(validSiteSection("footer"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := section.Extra["icp"]; ok {
+		t.Fatalf("the footer section must not keep an ICP number, got %+v", section.Extra)
+	}
+}
+
 func TestNormalizeSiteSectionAcceptsEveryCode(t *testing.T) {
 	for _, code := range SiteSectionCodes {
 		if _, err := NormalizeSiteSection(validSiteSection(code)); err != nil {

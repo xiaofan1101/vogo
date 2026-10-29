@@ -68,6 +68,11 @@ func TestConfigDefinitionValidation(t *testing.T) {
 		{"brand.primaryColor", "red", false},
 		{"brand.defaultAppearance", "dark", true},
 		{"brand.defaultAppearance", "night", false},
+		{"footer.icp", "京ICP备12345678号", true},
+		{"footer.serviceEmail", "help@nova.example.com", true},
+		{"footer.serviceEmail", "", true},
+		{"footer.serviceEmail", "not-an-email", false},
+		{"footer.serviceEmail", "a b@nova.example.com", false},
 	} {
 		def, ok := DefinitionFor(tc.key)
 		if !ok {

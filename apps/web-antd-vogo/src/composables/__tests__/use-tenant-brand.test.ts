@@ -20,10 +20,12 @@ vi.mock('#/api/core/tenant', () => ({ getTenantPublicConfigApi: vi.fn() }));
 
 const base = {
   adminEntryEnabled: true,
+  copyrightOwner: '',
   defaultAppearance: 'auto',
   defaultHomePath: '/analytics',
   domain: '',
   favicon: '',
+  icp: '',
   loginImage: '',
   loginSlogan: '',
   logo: '',
@@ -62,13 +64,23 @@ describe('tenant brand', () => {
   it('applies the tenant name, logos, brand color and tab icon', () => {
     applyTenantBrand({
       ...base,
+      copyrightOwner: 'Nova 教育科技有限公司',
       favicon: '/nova.ico',
+      icp: '京ICP备1号',
       logo: 'https://nova.example.com/logo.png',
       primaryColor: '#10b981',
       systemName: 'Nova 教育',
     });
     expect(brandUpdates().at(-1)).toEqual({
       app: { name: 'Nova 教育' },
+      copyright: {
+        companyName: 'Nova 教育科技有限公司',
+        companySiteLink: '',
+        date: String(new Date().getFullYear()),
+        enable: true,
+        icp: '京ICP备1号',
+        icpLink: 'https://beian.miit.gov.cn/',
+      },
       logo: {
         source: 'https://nova.example.com/logo.png',
         sourceDark: 'https://nova.example.com/logo.png',
@@ -83,6 +95,14 @@ describe('tenant brand', () => {
     applyTenantBrand(base);
     expect(brandUpdates().at(-1)).toEqual({
       app: { name: 'core.login.defaultSystemName' },
+      copyright: {
+        companyName: 'core.login.defaultSystemName',
+        companySiteLink: '',
+        date: String(new Date().getFullYear()),
+        enable: true,
+        icp: '',
+        icpLink: '',
+      },
       logo: { source: '/built-in-logo.webp', sourceDark: '/built-in-logo.webp' },
       theme: { builtinType: 'default', colorPrimary: 'hsl(212 100% 45%)' },
     });

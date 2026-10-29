@@ -46,12 +46,36 @@ describe('site content fallbacks', () => {
     expect(hero.highlights).toEqual(['隔离']);
   });
 
+  const noFooterSettings = { copyrightOwner: '', icp: '', serviceEmail: '', servicePhone: '' };
+
   it('always renders a copyright footer', () => {
-    expect(footerView(undefined, 'Nova 教育', 2026)).toEqual({
+    expect(footerView(undefined, { ...noFooterSettings, siteName: 'Nova 教育' }, 2026)).toEqual({
       columns: [],
       copyright: '© 2026 Nova 教育',
       icp: '',
+      serviceEmail: '',
+      servicePhone: '',
       summary: '',
+    });
+  });
+
+  it('uses the footer settings for the copyright owner, ICP number and support contacts', () => {
+    const footer = footerView(
+      undefined,
+      {
+        copyrightOwner: 'Nova 教育科技有限公司',
+        icp: '京ICP备1号',
+        serviceEmail: 'help@nova.example.com',
+        servicePhone: '400-000-0000',
+        siteName: 'Nova 教育',
+      },
+      2026,
+    );
+    expect(footer).toMatchObject({
+      copyright: '© 2026 Nova 教育科技有限公司',
+      icp: '京ICP备1号',
+      serviceEmail: 'help@nova.example.com',
+      servicePhone: '400-000-0000',
     });
   });
 

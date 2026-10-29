@@ -16,6 +16,9 @@ export namespace TenantPublicApi {
     defaultAppearance: string;
     loginSlogan: string;
     loginImage: string;
+    /** 页脚信息：版权所有方（未设置时为系统名称）和备案号。 */
+    copyrightOwner: string;
+    icp: string;
     maintenanceEnabled: boolean;
     maintenanceMessage: string;
     rememberAccountEnabled: boolean;

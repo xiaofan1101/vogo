@@ -113,6 +113,7 @@ func tenantPublicConfigResponse(output *model.TenantPublicConfigOutput) *v1.Tena
 		Domain: output.Domain, Logo: output.Logo, LogoDark: output.LogoDark, Favicon: output.Favicon,
 		PrimaryColor: output.PrimaryColor, DefaultAppearance: output.DefaultAppearance,
 		LoginSlogan: output.LoginSlogan, LoginImage: output.LoginImage,
+		CopyrightOwner: output.CopyrightOwner, ICP: output.ICP,
 		AdminEntryEnabled: output.AdminEntryEnabled, DefaultHomePath: output.DefaultHomePath,
 		RememberAccountEnabled: output.RememberAccountEnabled,
 		MaintenanceEnabled:     output.MaintenanceEnabled,

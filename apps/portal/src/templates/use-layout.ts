@@ -16,7 +16,17 @@ export function useLayout() {
   return {
     brandColor: computed(() => site.state.brandColor),
     footer: computed(() =>
-      footerView(site.state.sections.footer, siteName.value, new Date().getFullYear()),
+      footerView(
+        site.state.sections.footer,
+        {
+          copyrightOwner: site.state.site?.copyrightOwner ?? '',
+          icp: site.state.site?.icp ?? '',
+          serviceEmail: site.state.site?.serviceEmail ?? '',
+          servicePhone: site.state.site?.servicePhone ?? '',
+          siteName: siteName.value,
+        },
+        new Date().getFullYear(),
+      ),
     ),
     initial: computed(() => siteName.value.slice(0, 1)),
     logo: computed(() => site.state.site?.logo ?? ''),

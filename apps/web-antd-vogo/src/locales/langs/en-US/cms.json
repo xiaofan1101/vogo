@@ -37,6 +37,7 @@
     "appearance": "Appearance",
     "appearanceHint": "Choose the site template and brand color. Switching templates keeps your content; changes go live once saved.",
     "brandColorMoved": "The site brand color is set in System settings → Branding and is shared by the admin console and the site.",
+    "icpMoved": "Copyright owner, ICP number and support contacts are set in System settings → Footer and shared by the site and the admin login page.",
     "template": "Template",
     "preview": "Preview",
     "templates": {
@@ -112,8 +113,7 @@
       "summary": "Summary",
       "columns": "Columns",
       "columnTitle": "Column Title",
-      "links": "Links (one per line: text|url)",
-      "icp": "ICP Number"
+      "links": "Links (one per line: text|url)"
     },
     "add": "Add",
     "remove": "Remove",

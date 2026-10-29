@@ -429,9 +429,7 @@ async function save() {
           <template #icon><IconifyIcon class="mr-1" icon="lucide:plus" /></template>
           {{ $t('cms.site.add') }}{{ $t('cms.site.fields.columns') }}
         </a-button>
-        <a-form-item :label="$t('cms.site.fields.icp')">
-          <a-input v-model:value="draft.icp" :maxlength="40" />
-        </a-form-item>
+        <p class="text-xs text-muted-foreground">{{ $t('cms.site.icpMoved') }}</p>
       </template>
     </a-form>
     <template #footer>

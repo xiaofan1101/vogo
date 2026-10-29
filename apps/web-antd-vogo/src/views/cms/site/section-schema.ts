@@ -78,7 +78,7 @@ export function emptyExtra(code: string): Record<string, unknown> {
       return { primaryAction: { text: '', url: '' }, secondaryAction: { text: '', url: '' } };
     }
     case 'footer': {
-      return { columns: [], icp: '' };
+      return { columns: [] };
     }
     case 'pricing': {
       return { plans: [], rows: [] };
@@ -148,7 +148,6 @@ export interface SectionDraft {
   features: FeatureDraft[];
   /** 每行一条亮点。 */
   highlights: string;
-  icp: string;
   image: string;
   linkUrl: string;
   plans: PlanDraft[];
@@ -239,7 +238,6 @@ export function toDraft(section: CmsSiteApi.Section): SectionDraft {
         title: asString(item.title),
       })),
     highlights: asArray(extra.highlights).map(asString).join('\n'),
-    icp: asString(extra.icp),
     image: section.image,
     linkUrl: section.linkUrl,
     plans: asArray(extra.plans)
@@ -289,7 +287,6 @@ function draftExtra(code: string, draft: SectionDraft): Record<string, unknown> 
           links: parseLinks(column.links),
           title: column.title,
         })),
-        icp: draft.icp,
       };
     }
     case 'hero': {

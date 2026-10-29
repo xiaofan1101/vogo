@@ -71,5 +71,4 @@ export interface FooterColumn {
 
 export interface FooterExtra {
   columns?: FooterColumn[];
-  icp?: string;
 }

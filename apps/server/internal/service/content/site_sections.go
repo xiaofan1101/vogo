@@ -33,7 +33,6 @@ const (
 	siteKickerMax      = 20
 	siteDescriptionMax = 300
 	siteCellMax        = 40
-	siteICPMax         = 40
 )
 
 type siteExtraNormalizer func(r *siteReader, extra map[string]interface{}) map[string]interface{}
@@ -224,7 +223,6 @@ func normalizeFooterExtra(r *siteReader, extra map[string]interface{}) map[strin
 	}
 	return siteCompact(map[string]interface{}{
 		"columns": columns,
-		"icp":     r.text(extra["icp"], siteICPMax, "备案号"),
 	})
 }
 

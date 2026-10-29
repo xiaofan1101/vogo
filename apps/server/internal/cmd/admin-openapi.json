@@ -21091,6 +21091,10 @@
           "adminEntryEnabled": {
             "type": "boolean"
           },
+          "copyrightOwner": {
+            "description": "版权所有方，未设置时为系统名称",
+            "type": "string"
+          },
           "defaultAppearance": {
             "description": "默认外观：auto / light / dark",
             "type": "string"
@@ -21103,6 +21107,10 @@
           },
           "favicon": {
             "description": "浏览器标签图标，空表示使用内置图标",
+            "type": "string"
+          },
+          "icp": {
+            "description": "备案号",
             "type": "string"
           },
           "loginImage": {
@@ -21811,6 +21819,10 @@
           "adminEntryEnabled": {
             "type": "boolean"
           },
+          "copyrightOwner": {
+            "description": "版权所有方，未设置时为系统名称",
+            "type": "string"
+          },
           "defaultHomePath": {
             "type": "string"
           },
@@ -21819,6 +21831,10 @@
           },
           "favicon": {
             "description": "浏览器标签图标，空表示使用内置图标",
+            "type": "string"
+          },
+          "icp": {
+            "description": "备案号",
             "type": "string"
           },
           "logo": {
@@ -21840,6 +21856,14 @@
           },
           "rememberAccountEnabled": {
             "type": "boolean"
+          },
+          "serviceEmail": {
+            "description": "客服邮箱",
+            "type": "string"
+          },
+          "servicePhone": {
+            "description": "客服电话",
+            "type": "string"
           },
           "systemName": {
             "type": "string"

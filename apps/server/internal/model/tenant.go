@@ -85,6 +85,10 @@ type TenantPublicConfigOutput struct {
 	DefaultAppearance      string
 	LoginSlogan            string
 	LoginImage             string
+	CopyrightOwner         string
+	ICP                    string
+	ServicePhone           string
+	ServiceEmail           string
 }
 
 type TenantEditInput struct {

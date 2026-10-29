@@ -32,7 +32,7 @@ const (
 )
 
 // ConfigGroups 是系统配置页的分组顺序。
-var ConfigGroups = []string{"basic", "brand", "auth", "security", "monitor", "member", "export", "upload", "audit"}
+var ConfigGroups = []string{"basic", "brand", "footer", "auth", "security", "monitor", "member", "export", "upload", "audit"}
 
 // Definition 描述系统配置页维护的一项配置。名称由后端定义，不随界面语言写入数据库。
 type Definition struct {
@@ -81,6 +81,11 @@ var definitions = []Definition{
 	{Key: BrandDefaultAppearanceKey, Group: BrandGroup, Name: "默认外观", Remark: "用户自己没有切换过外观时使用", Kind: KindSelect, Default: "auto", Options: []string{"auto", "light", "dark"}, Inherit: true},
 	{Key: BrandLoginSloganKey, Group: BrandGroup, Name: "登录页标语", Remark: "留空使用内置标语", Kind: KindString, Inherit: true},
 	{Key: BrandLoginImageKey, Group: BrandGroup, Name: "登录页配图", Remark: "显示在登录页标语上方，https 地址或以 / 开头的站内路径，留空使用内置配图", Kind: KindImage, Inherit: true},
+
+	{Key: FooterCopyrightOwnerKey, Group: FooterGroup, Name: "版权所有方", Remark: "登录页和官网页脚的版权行，留空使用系统名称", Kind: KindString, Inherit: true},
+	{Key: FooterICPKey, Group: FooterGroup, Name: "备案号", Remark: "显示在登录页和官网页脚，并链接到工信部备案查询；使用自有域名时填写该域名的备案号", Kind: KindString, Inherit: true},
+	{Key: FooterServicePhoneKey, Group: FooterGroup, Name: "客服电话", Remark: "显示在官网页脚", Kind: KindString, Inherit: true},
+	{Key: FooterServiceEmailKey, Group: FooterGroup, Name: "客服邮箱", Remark: "显示在官网页脚", Kind: KindString, Inherit: true, check: checkEmail},
 
 	{Key: "auth.accessTokenExpireMinutes", Group: "auth", Name: "访问令牌有效分钟数", Remark: "后台访问令牌有效时间", Kind: KindNumber, Default: "120", Min: 5, Max: 1440, Inherit: true, TenantLimit: LimitAtMostPlatform},
 	{Key: "auth.refreshTokenExpireDays", Group: "auth", Name: "刷新令牌有效天数", Remark: "后台刷新令牌有效时间", Kind: KindNumber, Default: "7", Min: 1, Max: 90, Inherit: true, TenantLimit: LimitAtMostPlatform},
@@ -188,6 +193,13 @@ func (d Definition) validateKind(value string) error {
 func checkTimezone(value string) error {
 	if _, err := time.LoadLocation(value); err != nil {
 		return inputerror.Invalid("系统时区无效")
+	}
+	return nil
+}
+
+func checkEmail(value string) error {
+	if value != "" && !emailPattern.MatchString(value) {
+		return inputerror.Invalid("客服邮箱格式不正确")
 	}
 	return nil
 }

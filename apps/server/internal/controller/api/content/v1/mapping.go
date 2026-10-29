@@ -13,6 +13,7 @@ func mapTenantPublicConfigOutput(output *model.TenantPublicConfigOutput) *v1.Por
 	return &v1.PortalSiteConfigRes{
 		TenantId: output.TenantId, Name: output.Name, SystemName: output.SystemName,
 		Domain: output.Domain, Logo: output.Logo, Favicon: output.Favicon, PrimaryColor: output.PrimaryColor,
+		CopyrightOwner: output.CopyrightOwner, ICP: output.ICP, ServicePhone: output.ServicePhone, ServiceEmail: output.ServiceEmail,
 		AdminEntryEnabled: output.AdminEntryEnabled, DefaultHomePath: output.DefaultHomePath,
 		RememberAccountEnabled: output.RememberAccountEnabled, MaintenanceEnabled: output.MaintenanceEnabled,
 		MaintenanceMessage: output.MaintenanceMessage, Template: output.Template,

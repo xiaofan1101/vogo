@@ -117,3 +117,34 @@ func TestPublicConfigReturnsEffectiveBrandPostgres(t *testing.T) {
 		t.Fatalf("without the package the platform brand must be used, got %+v", got)
 	}
 }
+
+// 页脚信息不受白标开关限制：租户没设置时继承平台，版权所有方为空时使用系统名称。
+func TestPublicConfigReturnsFooterPostgres(t *testing.T) {
+	tenantID := pgtest.NewTenant(t)
+	t.Cleanup(func() {
+		if _, err := g.DB().Exec(context.Background(), "DELETE FROM shared.sys_config WHERE tenant_id=$1", tenantID); err != nil {
+			t.Errorf("cleanup tenant config: %v", err)
+		}
+	})
+	got, err := Service().PublicConfig(context.Background(), &model.TenantPublicConfigInput{TenantId: tenantID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.CopyrightOwner != got.SystemName || got.CopyrightOwner == "" {
+		t.Fatalf("an empty copyright owner must fall back to the system name %q, got %q", got.SystemName, got.CopyrightOwner)
+	}
+
+	tenantCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
+	if err := systemconfig.Config().SaveSettings(tenantCtx, model.ConfigSaveInput{Values: map[string]string{
+		systemconfig.FooterCopyrightOwnerKey: "Nova 教育科技有限公司", systemconfig.FooterICPKey: "京ICP备1号",
+		systemconfig.FooterServicePhoneKey: "400-000-0000", systemconfig.FooterServiceEmailKey: "help@nova.example.com",
+	}}); err != nil {
+		t.Fatalf("a tenant without the custom brand package must still maintain its footer: %v", err)
+	}
+	if got, err = Service().PublicConfig(context.Background(), &model.TenantPublicConfigInput{TenantId: tenantID}); err != nil {
+		t.Fatal(err)
+	}
+	if got.CopyrightOwner != "Nova 教育科技有限公司" || got.ICP != "京ICP备1号" || got.ServicePhone != "400-000-0000" || got.ServiceEmail != "help@nova.example.com" {
+		t.Fatalf("the tenant footer must be returned, got %+v", got)
+	}
+}

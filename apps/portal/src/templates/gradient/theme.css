@@ -630,6 +630,15 @@
   justify-content: space-between;
 }
 
+.tg-footer-bottom a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.tg-footer-bottom a:hover {
+  text-decoration: underline;
+}
+
 @media (max-width: 900px) {
   .tg-menu {
     display: inline-flex;

@@ -22,6 +22,8 @@ type TenantPublicConfigRes struct {
 	DefaultAppearance      string `json:"defaultAppearance" dc:"默认外观：auto / light / dark"`
 	LoginSlogan            string `json:"loginSlogan" dc:"登录页标语，空表示使用内置标语"`
 	LoginImage             string `json:"loginImage" dc:"登录页配图，空表示使用内置配图"`
+	CopyrightOwner         string `json:"copyrightOwner" dc:"版权所有方，未设置时为系统名称"`
+	ICP                    string `json:"icp" dc:"备案号"`
 	AdminEntryEnabled      bool   `json:"adminEntryEnabled"`
 	DefaultHomePath        string `json:"defaultHomePath"`
 	RememberAccountEnabled bool   `json:"rememberAccountEnabled"`

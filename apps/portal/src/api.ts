@@ -11,6 +11,11 @@ export interface SiteConfig {
   logo: string;
   favicon: string;
   primaryColor: string;
+  /** 页脚信息：版权所有方（未设置时为系统名称）、备案号和客服联系方式。 */
+  copyrightOwner: string;
+  icp: string;
+  servicePhone: string;
+  serviceEmail: string;
   template: string;
 }
 

@@ -16,6 +16,10 @@ type PortalSiteConfigRes struct {
 	Logo                   string `json:"logo" dc:"Logo，空表示使用内置 Logo"`
 	Favicon                string `json:"favicon" dc:"浏览器标签图标，空表示使用内置图标"`
 	PrimaryColor           string `json:"primaryColor" dc:"品牌主色 #RRGGBB，空表示使用模板默认色"`
+	CopyrightOwner         string `json:"copyrightOwner" dc:"版权所有方，未设置时为系统名称"`
+	ICP                    string `json:"icp" dc:"备案号"`
+	ServicePhone           string `json:"servicePhone" dc:"客服电话"`
+	ServiceEmail           string `json:"serviceEmail" dc:"客服邮箱"`
 	AdminEntryEnabled      bool   `json:"adminEntryEnabled"`
 	DefaultHomePath        string `json:"defaultHomePath"`
 	RememberAccountEnabled bool   `json:"rememberAccountEnabled"`

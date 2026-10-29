@@ -16,6 +16,7 @@ import (
 	"vogo/internal/security/memberoauth"
 	"vogo/internal/security/safelog"
 	membersessions "vogo/internal/service/member/sessioncache"
+	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/tenancy"
 	"vogo/utility"
 )
@@ -137,11 +138,12 @@ func issueMemberAuthSession(ctx context.Context, tenant string, member entity.Te
 	if err != nil {
 		return nil, memberAuthError("member_auth_unavailable")
 	}
-	token, err := utility.GenerateMemberAccessTokenWithSessionVersion(ctx, member.Id, tenant, member.Username, sid, version)
+	maxAge := memberAccessTokenMaxAgeSeconds(ctx, tenant)
+	token, err := utility.GenerateMemberAccessTokenWithSessionVersion(ctx, member.Id, tenant, member.Username, sid, version, maxAge)
 	if err != nil {
 		return nil, err
 	}
-	if err = saveMemberSourceSession(ctx, tenant, member.Id, sid, utility.MemberAccessTokenMaxAgeSeconds(ctx), source); err != nil {
+	if err = saveMemberSourceSession(ctx, tenant, member.Id, sid, maxAge, source); err != nil {
 		return nil, memberAuthError("member_auth_unavailable")
 	}
 	return &model.MemberAuthResult{Status: "authenticated", AccessToken: token, TenantID: tenant, MemberID: member.Id, Username: member.Username, Nickname: member.Nickname}, nil
@@ -159,4 +161,9 @@ func (s *sMemberAuth) Logout(ctx context.Context, auth model.MemberPortalAuthent
 	}
 	_, err := g.Redis().Del(ctx, membersessions.Key(auth.TenantId, auth.MemberId, auth.SessionId))
 	return err
+}
+
+// memberAccessTokenMaxAgeSeconds 返回会员登录令牌和服务端会话共用的有效期，来自租户的系统参数。
+func memberAccessTokenMaxAgeSeconds(ctx context.Context, tenantId string) int {
+	return systemconfig.Config().RuntimeIntForTenant(ctx, tenantId, systemconfig.MemberAccessTokenExpireMinutesKey, 120) * 60
 }

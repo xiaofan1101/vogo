@@ -248,6 +248,9 @@ func (s *sConfig) ApplyRuntimeChange(ctx context.Context, key string) error {
 	switch key {
 	case "system.timezone":
 		return s.applySystemTimezone(ctx)
+	case RequestMaxBodyMbKey, UploadMaxSizeMbKey:
+		refreshBodyLimits()
+		return nil
 	default:
 		return nil
 	}

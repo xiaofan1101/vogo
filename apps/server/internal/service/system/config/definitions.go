@@ -64,6 +64,15 @@ func retention(key, name, remark, value string) Definition {
 	return Definition{Key: key, Group: "audit", Name: name, Remark: remark, Kind: KindNumber, Default: value, Min: 1, Max: maxRetentionDays, Inherit: true, TenantLimit: LimitAtMostPlatform}
 }
 
+const (
+	// MemberAccessTokenExpireMinutesKey 是官网会员登录令牌和会话的有效分钟数。
+	MemberAccessTokenExpireMinutesKey = "member.accessTokenExpireMinutes"
+	// 任务中心历史数据保留天数，由任务中心的清理任务按租户读取。
+	JobLogRetentionDaysKey       = "audit.jobLog.retentionDays"
+	JobExecutionRetentionDaysKey = "audit.jobExecution.retentionDays"
+	JobAlertRetentionDaysKey     = "audit.jobAlert.retentionDays"
+)
+
 var definitions = []Definition{
 	{Key: "site.adminEntryEnabled", Group: "basic", Name: "显示后台入口", Remark: "官网是否展示后台入口", Kind: KindBool, Default: "true"},
 	{Key: "tenant.defaultHomePath", Group: "basic", Name: "默认首页路径", Remark: "后台登录后的默认首页", Kind: KindString, Default: "/analytics", Required: true, check: checkHomePath},
@@ -72,6 +81,7 @@ var definitions = []Definition{
 	{Key: PlatformMaintenanceEnabledKey, Group: "basic", Name: "全局维护模式", Remark: "开启后平台租户以外的所有租户都进入维护，只有平台能关闭", Kind: KindBool, Default: "false", Platform: true},
 	{Key: PlatformMaintenanceMessageKey, Group: "basic", Name: "全局维护提示文案", Remark: "全局维护时对租户用户展示的提示", Kind: KindText, Default: defaultMaintenanceMessage, Platform: true},
 	{Key: "system.timezone", Group: "basic", Name: "系统时区", Remark: "系统默认时区", Kind: KindString, Default: "Asia/Shanghai", Required: true, Platform: true, check: checkTimezone},
+	{Key: RequestMaxBodyMbKey, Group: "basic", Name: "接口请求大小上限 MB", Remark: "上传以外的接口单次请求的大小上限；上传接口跟随上传大小上限", Kind: KindNumber, Default: "8", Min: 1, Max: 100, Platform: true},
 
 	{Key: BrandSystemNameKey, Group: BrandGroup, Name: "系统名称", Remark: "登录页和官网显示的名称，未设置时使用平台的名称", Kind: KindString, Default: "Vogo SaaS 平台", Required: true, Inherit: true},
 	{Key: BrandLogoKey, Group: BrandGroup, Name: "Logo", Remark: "https 地址或以 / 开头的站内路径，留空使用内置 Logo", Kind: KindImage, Inherit: true},
@@ -105,6 +115,7 @@ var definitions = []Definition{
 	{Key: "monitor.telemetryRetentionDays", Group: "monitor", Name: "遥测保留天数", Remark: "请求聚合桶和宿主机采样保留天数", Kind: KindNumber, Default: "30", Min: 1, Max: 365, Inherit: true, TenantLimit: LimitAtMostPlatform},
 
 	{Key: "member.checkinPoints", Group: "member", Name: "每日签到积分", Remark: "会员每日首次签到奖励积分", Kind: KindNumber, Default: "1", Min: 0, Max: 100000, Inherit: true},
+	{Key: MemberAccessTokenExpireMinutesKey, Group: "member", Name: "会员登录有效分钟数", Remark: "官网会员登录后的有效时间", Kind: KindNumber, Default: "120", Min: 5, Max: 1440, Inherit: true, TenantLimit: LimitAtMostPlatform},
 
 	{Key: "export.retentionDays", Group: "export", Name: "导出保留天数", Remark: "成功导出文件的保留天数", Kind: KindNumber, Default: "7", Min: 1, Max: 90, Inherit: true, TenantLimit: LimitAtMostPlatform},
 
@@ -120,6 +131,9 @@ var definitions = []Definition{
 	retention("audit.smsSendLog.retentionDays", "短信发送日志保留天数", "仅清理已结束的短信发送记录", "180"),
 	retention("audit.queue.retentionDays", "终态队列保留天数", "清理已完成或已取消的附件与告警投递队列，以及已结束且文件已清理的导出任务记录", "30"),
 	retention("audit.configInstance.retentionDays", "离线配置实例保留天数", "清理超过保留期未上报心跳的配置客户端实例", "7"),
+	retention(JobLogRetentionDaysKey, "任务日志保留天数", "任务中心执行日志的保留天数", "30"),
+	retention(JobExecutionRetentionDaysKey, "任务执行记录保留天数", "已结束的任务执行记录及分片、尝试记录的保留天数", "90"),
+	retention(JobAlertRetentionDaysKey, "任务告警保留天数", "已结束的任务告警事件保留天数", "90"),
 	{Key: "audit.packageSync.retentionDays", Group: "audit", Name: "套餐同步历史保留天数", Remark: "平台套餐菜单同步记录保留天数", Kind: KindNumber, Default: "365", Min: 1, Max: maxRetentionDays, Platform: true},
 }
 

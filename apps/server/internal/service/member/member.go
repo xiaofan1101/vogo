@@ -1266,11 +1266,12 @@ func (s *sMember) PortalLogin(ctx context.Context, input *model.MemberPortalLogi
 		return nil, err
 	}
 	sessionId := fmt.Sprintf("%d", utility.GenID())
-	token, err := utility.GenerateMemberAccessTokenWithSessionVersion(ctx, member.Id, site.TenantId, member.Username, sessionId, sessionVersion)
+	maxAge := memberAccessTokenMaxAgeSeconds(ctx, site.TenantId)
+	token, err := utility.GenerateMemberAccessTokenWithSessionVersion(ctx, member.Id, site.TenantId, member.Username, sessionId, sessionVersion, maxAge)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.savePortalMemberSession(ctx, site.TenantId, member.Id, sessionId, utility.MemberAccessTokenMaxAgeSeconds(ctx)); err != nil {
+	if err := s.savePortalMemberSession(ctx, site.TenantId, member.Id, sessionId, maxAge); err != nil {
 		g.Log().Errorf(ctx, "保存会员会话失败: %s", safelog.DiagnosticError(err))
 		return nil, gerror.NewCode(gcode.CodeServerBusy, "会员登录暂不可用")
 	}

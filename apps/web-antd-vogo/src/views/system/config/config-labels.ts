@@ -11,6 +11,7 @@ const CONFIG_LABELS: Record<string, string> = {
   'platform.maintenance.enabled': 'system.texts.globalMaintenanceMode',
   'platform.maintenance.message': 'system.texts.globalMaintenanceMessage',
   'system.timezone': 'system.texts.systemTimezone',
+  'system.requestMaxBodyMb': 'system.texts.requestMaxBodyMb',
   'brand.systemName': 'system.texts.systemName',
   'brand.logo': 'system.texts.brandLogo',
   'brand.logoDark': 'system.texts.brandLogoDark',
@@ -38,6 +39,7 @@ const CONFIG_LABELS: Record<string, string> = {
   'monitor.slowRequestThresholdMs': 'system.texts.slowRequestThresholdMilliseconds',
   'monitor.telemetryRetentionDays': 'system.texts.telemetryRetentionDays',
   'member.checkinPoints': 'system.texts.dailyCheckinPoints',
+  'member.accessTokenExpireMinutes': 'system.texts.memberLoginValidityInMinutes',
   'export.retentionDays': 'system.texts.exportRetentionDays',
   'upload.maxSizeMb': 'system.texts.uploadSizeLimitMb',
   'upload.allowedExt': 'system.texts.allowedFileExtensions',
@@ -50,6 +52,9 @@ const CONFIG_LABELS: Record<string, string> = {
   'audit.smsSendLog.retentionDays': 'system.texts.smsSendLogRetentionDays',
   'audit.queue.retentionDays': 'system.texts.completedQueueRetentionDays',
   'audit.configInstance.retentionDays': 'system.texts.offlineConfigInstanceRetentionDays',
+  'audit.jobLog.retentionDays': 'system.texts.jobLogRetentionDays',
+  'audit.jobExecution.retentionDays': 'system.texts.jobExecutionRetentionDays',
+  'audit.jobAlert.retentionDays': 'system.texts.jobAlertRetentionDays',
   'audit.packageSync.retentionDays': 'system.texts.packageSyncHistoryRetentionDays',
 };
 

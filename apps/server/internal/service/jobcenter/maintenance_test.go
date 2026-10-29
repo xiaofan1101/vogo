@@ -17,9 +17,6 @@ func TestMaintenanceConfigRejectsUnsafeValues(t *testing.T) {
 	}{
 		{name: "interval too short", mutate: func(c *maintenanceRuntimeConfig) { c.Interval = 30 * time.Second }},
 		{name: "batch disabled", mutate: func(c *maintenanceRuntimeConfig) { c.BatchSize = 0 }},
-		{name: "logs retained forever", mutate: func(c *maintenanceRuntimeConfig) { c.LogRetentionDays = 0 }},
-		{name: "executions retained forever", mutate: func(c *maintenanceRuntimeConfig) { c.ExecutionRetentionDays = 0 }},
-		{name: "alerts retained forever", mutate: func(c *maintenanceRuntimeConfig) { c.AlertRetentionDays = 0 }},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

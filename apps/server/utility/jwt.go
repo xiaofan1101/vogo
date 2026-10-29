@@ -219,7 +219,8 @@ func GenerateAccessTokenWithSessionVersionAndExpireSeconds(ctx context.Context, 
 }
 
 // GenerateMemberAccessTokenWithSessionVersion 生成绑定数据库会话版本的前台会员 AccessToken。
-func GenerateMemberAccessTokenWithSessionVersion(ctx context.Context, memberId int64, tenantId, username, sessionId string, sessionVersion int64) (string, error) {
+// expireSeconds 是令牌和服务端会话共用的有效期，由调用方按租户的系统参数传入。
+func GenerateMemberAccessTokenWithSessionVersion(ctx context.Context, memberId int64, tenantId, username, sessionId string, sessionVersion int64, expireSeconds int) (string, error) {
 	secret, err := jwtSigningSecret(ctx, "jwt.memberAccessSecret")
 	if err != nil {
 		return "", err
@@ -227,7 +228,6 @@ func GenerateMemberAccessTokenWithSessionVersion(ctx context.Context, memberId i
 	if sessionVersion <= 0 {
 		return "", fmt.Errorf("会员会话版本无效")
 	}
-	expireSeconds := MemberAccessTokenMaxAgeSeconds(ctx)
 
 	claims := MemberJwtClaims{
 		MemberId:       memberId,
@@ -247,15 +247,6 @@ func GenerateMemberAccessTokenWithSessionVersion(ctx context.Context, memberId i
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	return token.SignedString(secret)
-}
-
-// MemberAccessTokenMaxAgeSeconds 返回会员 AccessToken 与服务端会话共用的有效期。
-func MemberAccessTokenMaxAgeSeconds(ctx context.Context) int {
-	expire, _ := g.Cfg().Get(ctx, "jwt.memberAccessExpire", defaultAccessExpireSeconds)
-	if expire.Int() <= 0 {
-		return defaultAccessExpireSeconds
-	}
-	return expire.Int()
 }
 
 // GenerateRefreshTokenWithSessionVersionAndExpireSeconds 生成绑定数据库会话版本的 RefreshToken。

@@ -11,20 +11,37 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/security/safelog"
+	systemconfig "vogo/internal/service/system/config"
 )
 
+// maintenanceRuntimeConfig 是清理任务的运行参数；保留天数在系统参数里按租户维护。
 type maintenanceRuntimeConfig struct {
-	Interval               time.Duration
-	BatchSize              int
-	LogRetentionDays       int
-	ExecutionRetentionDays int
-	AlertRetentionDays     int
+	Interval  time.Duration
+	BatchSize int
+}
+
+// jobRetention 是租户任务中心历史数据的保留天数。
+type jobRetention struct {
+	LogDays       int
+	ExecutionDays int
+	AlertDays     int
+}
+
+// jobRetentionForTenantTx 读取租户的保留天数：租户没设置时继承平台，且不会超过平台的值。
+func jobRetentionForTenantTx(ctx context.Context, tx gdb.TX, tenantID string) jobRetention {
+	read := func(key string, fallback int) int {
+		return systemconfig.Config().RuntimeIntForTenantTx(ctx, tx, tenantID, key, fallback)
+	}
+	return jobRetention{
+		LogDays:       read(systemconfig.JobLogRetentionDaysKey, 30),
+		ExecutionDays: read(systemconfig.JobExecutionRetentionDaysKey, 90),
+		AlertDays:     read(systemconfig.JobAlertRetentionDaysKey, 90),
+	}
 }
 
 func defaultMaintenanceRuntimeConfig() maintenanceRuntimeConfig {
 	return maintenanceRuntimeConfig{
 		Interval: 10 * time.Minute, BatchSize: 1000,
-		LogRetentionDays: 30, ExecutionRetentionDays: 90, AlertRetentionDays: 90,
 	}
 }
 
@@ -35,11 +52,8 @@ func loadMaintenanceRuntimeConfig(ctx context.Context) (maintenanceRuntimeConfig
 		return value.Int()
 	}
 	config := maintenanceRuntimeConfig{
-		Interval:               time.Duration(read("intervalMinutes", int(defaults.Interval/time.Minute))) * time.Minute,
-		BatchSize:              read("batchSize", defaults.BatchSize),
-		LogRetentionDays:       read("logRetentionDays", defaults.LogRetentionDays),
-		ExecutionRetentionDays: read("executionRetentionDays", defaults.ExecutionRetentionDays),
-		AlertRetentionDays:     read("alertRetentionDays", defaults.AlertRetentionDays),
+		Interval:  time.Duration(read("intervalMinutes", int(defaults.Interval/time.Minute))) * time.Minute,
+		BatchSize: read("batchSize", defaults.BatchSize),
 	}
 	return config, validateMaintenanceRuntimeConfig(config)
 }
@@ -50,14 +64,6 @@ func validateMaintenanceRuntimeConfig(config maintenanceRuntimeConfig) error {
 	}
 	if config.BatchSize < 1 || config.BatchSize > 5000 {
 		return gerror.New("jobCenter.cleanup.batchSize 必须在 1 到 5000 之间")
-	}
-	for name, days := range map[string]int{
-		"logRetentionDays": config.LogRetentionDays, "executionRetentionDays": config.ExecutionRetentionDays,
-		"alertRetentionDays": config.AlertRetentionDays,
-	} {
-		if days < 1 || days > 3650 {
-			return gerror.Newf("jobCenter.cleanup.%s 必须在 1 到 3650 之间", name)
-		}
 	}
 	return nil
 }
@@ -113,15 +119,16 @@ func cleanupTenantJobData(
 	alertMaxAttempts int,
 	now time.Time,
 ) error {
-	logCutoff := now.AddDate(0, 0, -config.LogRetentionDays)
+	retention := jobRetentionForTenantTx(ctx, tx, tenantID)
+	logCutoff := now.AddDate(0, 0, -retention.LogDays)
 	if _, err := tx.ExecContext(ctx, buildDeleteExpiredLogsSQL(), tenantID, logCutoff, config.BatchSize); err != nil {
 		return err
 	}
-	alertCutoff := now.AddDate(0, 0, -config.AlertRetentionDays)
+	alertCutoff := now.AddDate(0, 0, -retention.AlertDays)
 	if _, err := tx.ExecContext(ctx, buildDeleteExpiredAlertEventsSQL(), tenantID, alertCutoff, config.BatchSize, alertMaxAttempts); err != nil {
 		return err
 	}
-	executionCutoff := now.AddDate(0, 0, -config.ExecutionRetentionDays)
+	executionCutoff := now.AddDate(0, 0, -retention.ExecutionDays)
 	_, err := tx.ExecContext(ctx, buildDeleteExpiredExecutionsSQL(), tenantID, executionCutoff, config.BatchSize)
 	return err
 }

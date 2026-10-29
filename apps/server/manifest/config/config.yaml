@@ -74,12 +74,9 @@ jobCenter:
   # 终态后允许 Agent 冲刷本地日志的宽限窗口；0 表示禁用终态追加。
   terminalLogGraceSeconds: 300
   cleanup:
-    # 每次按租户分批清理，多个 Server 节点通过 SKIP LOCKED 安全并行。
+    # 每次按租户分批清理，多个 Server 节点通过 SKIP LOCKED 安全并行。保留天数在系统参数「审计」分组中按租户维护。
     intervalMinutes: 10
     batchSize: 1000
-    logRetentionDays: 30
-    executionRetentionDays: 90
-    alertRetentionDays: 90
   alert:
     batchSize: 20
     maxAttempts: 5
@@ -165,9 +162,6 @@ jwt:
   accessSecret: "vogo-access-secret-key-change-in-production"
   refreshSecret: "vogo-refresh-secret-key-change-in-production"
   memberAccessSecret: "vogo-member-access-secret-key-change-in-production"
-  accessExpire: 7200
-  refreshExpire: 604800
-  memberAccessExpire: 7200
 
 logger:
   path: "./logs"

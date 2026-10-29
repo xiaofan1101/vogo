@@ -161,7 +161,7 @@ func TestMemberAccessTokenRoundTrip(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		ctx := gctx.New()
 
-		token, err := GenerateMemberAccessTokenWithSessionVersion(ctx, 11, "default", "alice", "session-1", 7)
+		token, err := GenerateMemberAccessTokenWithSessionVersion(ctx, 11, "default", "alice", "session-1", 7, 7200)
 		t.AssertNil(err)
 		t.AssertNE(token, "")
 
@@ -185,7 +185,7 @@ func TestTokenGenerationRejectsMissingSessionVersion(t *testing.T) {
 	if _, err := GenerateRefreshTokenWithSessionVersionAndExpireSeconds(ctx, 1, "default", "session-1", 0, 60); err == nil {
 		t.Fatal("refresh token without a database session version must be rejected")
 	}
-	if _, err := GenerateMemberAccessTokenWithSessionVersion(ctx, 1, "default", "alice", "session-1", 0); err == nil {
+	if _, err := GenerateMemberAccessTokenWithSessionVersion(ctx, 1, "default", "alice", "session-1", 0, 7200); err == nil {
 		t.Fatal("member token without a database session version must be rejected")
 	}
 }

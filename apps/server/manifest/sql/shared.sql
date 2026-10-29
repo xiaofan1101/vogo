@@ -2320,6 +2320,7 @@ VALUES
   (120079, 'default', 'basic', '全局维护模式', 'platform.maintenance.enabled', 'false', 'boolean', 1, 5, '开启后平台租户以外的所有租户都进入维护，只有平台能关闭', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120080, 'default', 'basic', '全局维护提示文案', 'platform.maintenance.message', '系统维护中，请稍后再试', 'textarea', 1, 6, '全局维护时对租户用户展示的提示', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120006, 'default', 'basic', '系统时区', 'system.timezone', 'Asia/Shanghai', 'string', 1, 7, '系统默认时区', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120092, 'default', 'basic', '接口请求大小上限 MB', 'system.requestMaxBodyMb', '8', 'number', 1, 8, '上传以外的接口单次请求的大小上限；上传接口跟随上传大小上限', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120021, 'default', 'auth', '访问令牌有效分钟数', 'auth.accessTokenExpireMinutes', '120', 'number', 1, 1, '后台访问令牌有效时间', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120022, 'default', 'auth', '刷新令牌有效天数', 'auth.refreshTokenExpireDays', '7', 'number', 1, 2, '后台刷新令牌有效时间', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120023, 'default', 'auth', '单账号仅保留一个会话', 'auth.singleSessionOnly', 'false', 'boolean', 1, 3, '启用后同一账号新登录会挤下旧会话', NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2335,6 +2336,7 @@ VALUES
   (120031, 'default', 'monitor', '慢请求阈值毫秒', 'monitor.slowRequestThresholdMs', '1000', 'number', 1, 1, '服务监控中判定慢请求的耗时阈值', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120033, 'default', 'monitor', '遥测保留天数', 'monitor.telemetryRetentionDays', '30', 'number', 1, 3, '请求聚合桶和宿主机采样保留天数', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120034, 'default', 'member', '每日签到积分', 'member.checkinPoints', '1', 'number', 1, 1, '会员每日首次签到奖励积分', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120093, 'default', 'member', '会员登录有效分钟数', 'member.accessTokenExpireMinutes', '120', 'number', 1, 2, '官网会员登录后的有效时间', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120035, 'default', 'export', '导出保留天数', 'export.retentionDays', '7', 'number', 1, 1, '成功导出文件的保留天数', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120052, 'default', 'upload', '上传大小上限 MB', 'upload.maxSizeMb', '100', 'number', 1, 2, '单文件上传大小上限', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120053, 'default', 'upload', '允许文件后缀', 'upload.allowedExt', '.jpg,.jpeg,.png,.gif,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip', 'textarea', 1, 3, '逗号分隔，留空表示不限制', NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2347,6 +2349,9 @@ VALUES
   (120066, 'default', 'audit', '短信发送日志保留天数', 'audit.smsSendLog.retentionDays', '180', 'number', 1, 6, '仅清理已结束的短信发送记录', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120067, 'default', 'audit', '终态队列保留天数', 'audit.queue.retentionDays', '30', 'number', 1, 7, '清理已完成或已取消的附件与告警投递队列，以及已结束且文件已清理的导出任务记录', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120068, 'default', 'audit', '离线配置实例保留天数', 'audit.configInstance.retentionDays', '7', 'number', 1, 8, '清理超过保留期未上报心跳的配置客户端实例', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120094, 'default', 'audit', '任务日志保留天数', 'audit.jobLog.retentionDays', '30', 'number', 1, 9, '任务中心执行日志的保留天数', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120095, 'default', 'audit', '任务执行记录保留天数', 'audit.jobExecution.retentionDays', '90', 'number', 1, 10, '已结束的任务执行记录及分片、尝试记录的保留天数', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120096, 'default', 'audit', '任务告警保留天数', 'audit.jobAlert.retentionDays', '90', 'number', 1, 11, '已结束的任务告警事件保留天数', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120069, 'default', 'audit', '套餐同步历史保留天数', 'audit.packageSync.retentionDays', '365', 'number', 1, 9, '平台套餐菜单同步记录保留天数', NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.agent_runtime_environment
 INSERT INTO shared.agent_runtime_environment (id, tenant_id, code, name, description, is_default, status, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)

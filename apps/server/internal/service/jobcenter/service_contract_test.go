@@ -212,7 +212,7 @@ func TestRuntimeConfigAndAlertCooldownAreEnforced(t *testing.T) {
 		}
 	}
 	maintenance := readJobCenterServiceSource(t, "maintenance.go")
-	for _, key := range []string{"intervalMinutes", "batchSize", "logRetentionDays", "executionRetentionDays", "alertRetentionDays"} {
+	for _, key := range []string{"intervalMinutes", "batchSize", "JobLogRetentionDaysKey", "JobExecutionRetentionDaysKey", "JobAlertRetentionDaysKey"} {
 		if !strings.Contains(maintenance, key) {
 			t.Fatalf("maintenance runtime config key is ignored: %s", key)
 		}

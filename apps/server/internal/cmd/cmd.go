@@ -52,6 +52,8 @@ var (
 
 			s := g.Server()
 			s.SetDumpRouterMap(false)
+			// 请求体上限由系统配置决定（RequestBodyLimit 中间件），关闭框架固定的 8 MB 上限。
+			s.SetClientMaxBodySize(0)
 			bindFrontendRoutes(s, "resource/public/portal", "resource/public/admin")
 
 			if err := systemconfig.Config().ApplyRuntime(ctx); err != nil {
@@ -64,6 +66,7 @@ var (
 			s.Use(middleware.CORS)
 			s.Use(middleware.Telemetry)
 			s.Use(middleware.ResponseHandler)
+			s.Use(middleware.RequestBodyLimit(systemconfig.Config().RequestBodyLimits))
 			s.Use(middleware.OpenAPIGuard)
 			bindAPIReference(s)
 

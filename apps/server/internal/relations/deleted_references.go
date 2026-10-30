@@ -135,3 +135,28 @@ func RestrictDeletedDataChildrenTx(ctx context.Context, tx gdb.TX, table string,
 	}
 	return ValidateDeletedDataReferences(ctx, tx, table, id, true)
 }
+
+// ValidateNaturalKeyReferences 改编码只影响按编码引用的记录：生效的记录，以及回收站里没有原父记录 ID、
+// 只能按编码恢复的记录。按 ID 引用的记录不受影响，回收站恢复时会改用父记录当前的编码。
+func ValidateNaturalKeyReferences(ctx context.Context, tx gdb.TX, table string, id int64) error {
+	for _, relation := range TenantOrphanRelations() {
+		if relation.ParentTable != table || !relation.TextReference {
+			continue
+		}
+		parent, err := tx.Model(table).Unscoped().Where("tenant_id", bizctx.TenantID(ctx)).Where("id", id).Fields(relation.ParentColumn).One()
+		if err != nil {
+			return err
+		}
+		found, err := tx.Model(relation.ChildTable).Unscoped().Where("tenant_id", bizctx.TenantID(ctx)).
+			Where(relation.ChildColumn, parent[relation.ParentColumn].String()).
+			Where("deleted_at IS NULL OR delete_parent_id IS NULL").
+			Fields("id").Limit(1).LockUpdate().One()
+		if err != nil {
+			return err
+		}
+		if !found.IsEmpty() {
+			return inputerror.Invalid("仍有依赖该记录的数据，请先处理关联记录")
+		}
+	}
+	return nil
+}

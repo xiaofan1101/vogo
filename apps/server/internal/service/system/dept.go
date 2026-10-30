@@ -120,6 +120,16 @@ func ensureTopLevelDeptManageableTx(ctx context.Context, tx gdb.TX, tenantId str
 	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "只有全部数据权限可以新建顶级部门或把部门移到顶级")
 }
 
+// ensureDeptSubtreeManageable 移动部门会带上全部下级，下级都要在操作人范围内；
+// 否则把部门移到补充部门下，就会把范围外的下级带进自己的数据范围。
+func ensureDeptSubtreeManageable(ctx context.Context, deptId int64) error {
+	scope, err := Role().CurrentDataScope(ctx)
+	if err != nil || scope.Scope == DataScopeAll {
+		return err
+	}
+	return ensureDeptTreesInScope(ctx, scope, []int64{deptId})
+}
+
 // Edit 创建或更新部门
 func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 	return tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
@@ -140,6 +150,15 @@ func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 		if req.Id > 0 && req.Id == req.Pid {
 			return identityError("不能将部门移到自身或下级部门")
 		}
+		// 上级没变时只是修改部门信息，不需要上级部门的数据权限。
+		moved := true
+		if req.Id > 0 {
+			currentPid, err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{Id: req.Id, TenantId: tenantId}).Fields("pid").Value()
+			if err != nil {
+				return err
+			}
+			moved = currentPid.Int64() != req.Pid
+		}
 		if req.Pid == 0 {
 			if err := ensureTopLevelDeptManageableTx(ctx, tx, tenantId, req.Id); err != nil {
 				return err
@@ -152,8 +171,10 @@ func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 		level := 1
 		treePath := "0/"
 		if req.Pid > 0 {
-			if err := checkDeptDataScopeAccess(ctx, req.Pid); err != nil {
-				return err
+			if moved {
+				if err := checkDeptDataScopeAccess(ctx, req.Pid); err != nil {
+					return err
+				}
 			}
 			var parent struct {
 				Level    int    `json:"level"`
@@ -178,6 +199,11 @@ func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 		if req.Id > 0 {
 			if err := checkDeptDataScopeAccess(ctx, req.Id); err != nil {
 				return err
+			}
+			if moved {
+				if err := ensureDeptSubtreeManageable(ctx, req.Id); err != nil {
+					return err
+				}
 			}
 			var before struct {
 				TreePath string `json:"tree_path"`

@@ -568,8 +568,7 @@ func buildExportTaskFile(ctx context.Context, exportType string, envelope export
 		download, size, err := systemservice.User().ExportCSV(ctx, input)
 		return preparedExportTaskArtifact(download, size, err, first.Total, "users.csv")
 	case "member":
-		input := model.MemberCSVExportInput{Filters: gconv.String(filters["filters"]), ActorUserId: envelope.ActorUserId, ActorSessionVersion: envelope.ActorSessionVersion,
-			Keyword: gconv.String(filters["keyword"]), Status: gconv.Int(filters["status"]), LevelId: gconv.Int64(filters["levelId"]), GroupId: gconv.Int64(filters["groupId"])}
+		input := memberExportInput(envelope)
 		first, err := memberservice.Member().ExportCSVPage(ctx, input, 1)
 		if err != nil {
 			return nil, err
@@ -584,6 +583,17 @@ func buildExportTaskFile(ctx context.Context, exportType string, envelope export
 	default:
 		return nil, exportTaskInputError("不支持的导出类型")
 	}
+}
+
+// memberExportInput 会员列表不选状态时传 -1 表示不过滤，导出没带状态时同样不过滤。
+func memberExportInput(envelope exportTaskEnvelope) model.MemberCSVExportInput {
+	filters := envelope.Filters
+	status := -1
+	if value, ok := filters["status"]; ok {
+		status = gconv.Int(value)
+	}
+	return model.MemberCSVExportInput{Filters: gconv.String(filters["filters"]), ActorUserId: envelope.ActorUserId, ActorSessionVersion: envelope.ActorSessionVersion,
+		Keyword: gconv.String(filters["keyword"]), Status: status, LevelId: gconv.Int64(filters["levelId"]), GroupId: gconv.Int64(filters["groupId"])}
 }
 
 func preparedExportTaskArtifact(download *systemservice.CSVDownload, size int64, err error, rowCount int, fileName string) (*exportTaskArtifact, error) {
@@ -602,9 +612,15 @@ func preparedExportTaskArtifact(download *systemservice.CSVDownload, size int64,
 	return &exportTaskArtifact{Download: download, Size: size, RowCount: rowCount, FileName: fileName}, nil
 }
 
+// exportSnapshotEnd 日志按时间倒序分页导出；没有结束时间时以导出开始时刻为界，导出期间新写入的日志不会让后面的页错位。
+func exportSnapshotEnd(started time.Time) string {
+	return started.Format("2006-01-02T15:04:05.000000Z07:00")
+}
+
 func buildLogExportTaskFile(ctx context.Context, exportType string, envelope exportTaskEnvelope) (*exportTaskArtifact, error) {
 	filters := envelope.Filters
-	var total int
+	snapshotEnd := exportSnapshotEnd(time.Now())
+	var total, written int
 	download, size, err := systemservice.PrepareFieldCSVDownload(ctx, systemservice.ExportFieldResources[exportType], func(writer *systemservice.CsvDownloadWriter) error {
 		if exportType == "oper_log" {
 			if err := writer.Write([]string{"id", "title", "method", "url", "ip", "user_agent", "status", "duration_ms", "user_id", "username", "created_at"}); err != nil {
@@ -614,7 +630,7 @@ func buildLogExportTaskFile(ctx context.Context, exportType string, envelope exp
 				if err := systemservice.ValidateAdminCSVExportActor(ctx, bizctx.TenantIDOrDefault(ctx), envelope.ActorUserId, envelope.ActorSessionVersion); err != nil {
 					return err
 				}
-				result, err := exportOperLogPage(ctx, envelope, page, &model.OperLogListInput{Page: page, PageSize: exportTaskPageSize,
+				result, err := exportOperLogPage(ctx, envelope, snapshotEnd, &model.OperLogListInput{Page: page, PageSize: exportTaskPageSize,
 					Title: gconv.String(filters["title"]), Username: gconv.String(filters["username"]), Status: gconv.Int(filters["status"]),
 					BeginTime: gconv.String(filters["beginTime"]), EndTime: gconv.String(filters["endTime"])})
 				if err != nil {
@@ -629,6 +645,7 @@ func buildLogExportTaskFile(ctx context.Context, exportType string, envelope exp
 						item.UserAgent, strconv.Itoa(item.Status), strconv.Itoa(item.Duration), strconv.FormatInt(item.UserId, 10), item.Username, item.CreatedAt}); err != nil {
 						return err
 					}
+					written++
 				}
 				if page*exportTaskPageSize >= total {
 					break
@@ -644,7 +661,7 @@ func buildLogExportTaskFile(ctx context.Context, exportType string, envelope exp
 			if err := systemservice.ValidateAdminCSVExportActor(ctx, bizctx.TenantIDOrDefault(ctx), envelope.ActorUserId, envelope.ActorSessionVersion); err != nil {
 				return err
 			}
-			result, err := exportLoginLogPage(ctx, envelope, page, &model.LoginLogListInput{Page: page, PageSize: exportTaskPageSize,
+			result, err := exportLoginLogPage(ctx, envelope, snapshotEnd, &model.LoginLogListInput{Page: page, PageSize: exportTaskPageSize,
 				Username: gconv.String(filters["username"]), Ip: gconv.String(filters["ip"]), Status: gconv.Int(filters["status"]),
 				BeginTime: gconv.String(filters["beginTime"]), EndTime: gconv.String(filters["endTime"])})
 			if err != nil {
@@ -659,6 +676,7 @@ func buildLogExportTaskFile(ctx context.Context, exportType string, envelope exp
 					item.Browser, item.Os, strconv.Itoa(item.Status), item.Msg, item.LoginTime}); err != nil {
 					return err
 				}
+				written++
 			}
 			if page*exportTaskPageSize >= total {
 				break
@@ -666,14 +684,19 @@ func buildLogExportTaskFile(ctx context.Context, exportType string, envelope exp
 		}
 		return nil
 	})
-	return preparedExportTaskArtifact(download, size, err, total, map[bool]string{true: "operation-logs.csv", false: "login-logs.csv"}[exportType == "oper_log"])
+	return preparedExportTaskArtifact(download, size, err, written, map[bool]string{true: "operation-logs.csv", false: "login-logs.csv"}[exportType == "oper_log"])
 }
 
 // exportOperLogPage 与列表接口一样，先按字段权限检查筛选条件，隐藏字段不能用来筛选。
-func exportOperLogPage(ctx context.Context, envelope exportTaskEnvelope, _ int, input *model.OperLogListInput) (*model.OperLogListOutput, error) {
+func exportOperLogPage(ctx context.Context, envelope exportTaskEnvelope, snapshotEnd string, input *model.OperLogListInput) (*model.OperLogListOutput, error) {
 	ctx, err := systemservice.PrepareExportReadContext(ctx, "monitor:oper-log", input)
 	if err != nil {
 		return nil, err
+	}
+	// 结束时间在字段权限校验之后补上：它不是用户选的筛选条件。
+	bounded := *input
+	if bounded.EndTime == "" {
+		bounded.EndTime = snapshotEnd
 	}
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	var output *model.OperLogListOutput
@@ -682,7 +705,7 @@ func exportOperLogPage(ctx context.Context, envelope exportTaskEnvelope, _ int, 
 			return err
 		}
 		var err error
-		output, err = systemservice.OperLog().ListTx(ctx, tx, tenantID, input)
+		output, err = systemservice.OperLog().ListTx(ctx, tx, tenantID, &bounded)
 		if err != nil {
 			return err
 		}
@@ -692,10 +715,15 @@ func exportOperLogPage(ctx context.Context, envelope exportTaskEnvelope, _ int, 
 }
 
 // exportLoginLogPage 与列表接口一样，先按字段权限检查筛选条件，隐藏字段不能用来筛选。
-func exportLoginLogPage(ctx context.Context, envelope exportTaskEnvelope, _ int, input *model.LoginLogListInput) (*model.LoginLogListOutput, error) {
+func exportLoginLogPage(ctx context.Context, envelope exportTaskEnvelope, snapshotEnd string, input *model.LoginLogListInput) (*model.LoginLogListOutput, error) {
 	ctx, err := systemservice.PrepareExportReadContext(ctx, "monitor:login-log", input)
 	if err != nil {
 		return nil, err
+	}
+	// 结束时间在字段权限校验之后补上：它不是用户选的筛选条件。
+	bounded := *input
+	if bounded.EndTime == "" {
+		bounded.EndTime = snapshotEnd
 	}
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	var output *model.LoginLogListOutput
@@ -704,7 +732,7 @@ func exportLoginLogPage(ctx context.Context, envelope exportTaskEnvelope, _ int,
 			return err
 		}
 		var err error
-		output, err = systemservice.LoginLog().ListTx(ctx, tx, tenantID, input)
+		output, err = systemservice.LoginLog().ListTx(ctx, tx, tenantID, &bounded)
 		if err != nil {
 			return err
 		}

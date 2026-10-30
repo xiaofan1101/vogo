@@ -27,3 +27,13 @@ func TestUserExportPreservesAdvancedFilters(t *testing.T) {
 		t.Fatal("negative role ID must be rejected")
 	}
 }
+
+// 会员列表不选状态时不过滤（-1），导出没带状态时也要导出全部状态，而不是按状态 0 过滤成空文件。
+func TestMemberExportWithoutStatusExportsEveryStatus(t *testing.T) {
+	if got := memberExportInput(exportTaskEnvelope{Filters: map[string]any{}}).Status; got != -1 {
+		t.Fatalf("a member export without status must not filter by status, got %d", got)
+	}
+	if got := memberExportInput(exportTaskEnvelope{Filters: map[string]any{"status": 2}}).Status; got != 2 {
+		t.Fatalf("a member export must keep the chosen status, got %d", got)
+	}
+}

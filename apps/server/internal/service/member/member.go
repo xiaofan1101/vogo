@@ -505,8 +505,8 @@ func (s *sMember) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImp
 	}
 	result := model.CSVImportResult{Errors: []string{}}
 	seenUsernames := make(map[string]struct{}, len(records))
-	for index, record := range records {
-		line := index + 2
+	for _, row := range records {
+		line, record := row.Line, row.Values
 		username := strings.TrimSpace(record["username"])
 		password := record["password"]
 		if username == "" || password == "" {

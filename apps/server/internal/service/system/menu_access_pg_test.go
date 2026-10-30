@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -76,6 +77,40 @@ func TestDisablingAPageRevokesItsButtonsPostgres(t *testing.T) {
 		codes, err := Menu().GetAccessCodes(ctx, f.Actor)
 		if err != nil || slices.Contains(codes, code) {
 			return fmt.Errorf("the button under a disabled page must not be listed, got %v %v", codes, err)
+		}
+		return nil
+	})
+}
+
+// 修改按钮的权限标识等同于把新权限授给持有这个按钮的角色，新标识必须是操作人自己有的权限。
+func TestMenuAuthCodeChangesCannotExceedTheOperatorsPermissionsPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		tenant := bizctx.TenantID(ctx)
+		own := fmt.Sprintf("test:own:%d", utility.GenID())
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:menu:edit", own}); err != nil {
+			return err
+		}
+		button, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenant, Type: menuTypeButton, AuthCode: own}).Fields("id,name").One()
+		if err != nil {
+			return err
+		}
+		input := model.MenuEditInput{Id: button["id"].Int64(), Name: button["name"].String(), Title: "改名按钮", Type: menuTypeButton, AuthCode: own, Status: 1}
+		if err := Menu().Edit(ctx, &input); err != nil {
+			return fmt.Errorf("editing a button without changing its code must be allowed, got %v", err)
+		}
+		// 权限标识唯一，先把别人的按钮改走再占用它的标识是同一条路径，两步都要拦。
+		input.AuthCode = fmt.Sprintf("test:unheld:%d", utility.GenID())
+		if err := Menu().Edit(ctx, &input); err == nil || !strings.Contains(err.Error(), "自己没有的权限") {
+			return fmt.Errorf("changing a button to a code the operator lacks must be rejected, got %v", err)
+		}
+		other, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenant, Type: menuTypeButton, AuthCode: "system:role:delete"}).Fields("id,name,pid").One()
+		if err != nil {
+			return err
+		}
+		err = Menu().Edit(ctx, &model.MenuEditInput{Id: other["id"].Int64(), Pid: other["pid"].Int64(), Name: other["name"].String(), Title: "改走按钮", Type: menuTypeButton,
+			AuthCode: fmt.Sprintf("test:moved:%d", utility.GenID()), Status: 1})
+		if err == nil || !strings.Contains(err.Error(), "自己没有的权限") {
+			return fmt.Errorf("renaming another button's code must be rejected, got %v", err)
 		}
 		return nil
 	})

@@ -23,3 +23,18 @@ func TestUserImportRejectsValuesLongerThanTheColumns(t *testing.T) {
 		t.Fatalf("a valid row must pass: %v", err)
 	}
 }
+
+// 同级同名的两个部门共用一个名称路径，导出时两个部门的用户都要写出这个路径（导入时会提示路径不唯一），
+// 不能有一个部门的用户部门列为空、导入后悄悄变成未分配。
+func TestUserExportWritesThePathOfSameNamedSiblings(t *testing.T) {
+	lookup := newUserImportLookup()
+	lookup.addDepts([]userImportDept{{Id: 1, Name: "总部"}, {Id: 2, Pid: 1, Name: "研发"}, {Id: 3, Pid: 1, Name: "研发"}})
+	for _, id := range []int64{2, 3} {
+		if got := lookup.pathByID[id]; got != "总部/研发" {
+			t.Fatalf("department %d must export its name path, got %q", id, got)
+		}
+	}
+	if _, err := lookup.dept("总部/研发"); err == nil {
+		t.Fatal("importing a path shared by two departments must be rejected")
+	}
+}

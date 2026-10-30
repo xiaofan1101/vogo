@@ -165,4 +165,24 @@ describe('export task page', () => {
     );
     expect(actions).not.toContain('operations.common.download');
   });
+  // 轮询请求晚于切换视图返回时，不能用旧视图的数据覆盖当前表格。
+  it('ignores a refresh that returns after the view changed', async () => {
+    api.codes = ['system:export:audit'];
+    api.list.mockResolvedValue({ items: [task({ status: 'running' })], total: 1 });
+    await mountPage();
+    let finishStale: (value: unknown) => void = () => {};
+    api.list.mockReturnValueOnce(new Promise((resolve) => (finishStale = resolve)));
+    vi.advanceTimersByTime(3000);
+    await flush();
+    api.list.mockResolvedValue({
+      items: [task({ createdBy: '2', createdByName: '张三', id: '11', status: 'running' })],
+      total: 1,
+    });
+    document.querySelector<HTMLInputElement>('[data-test="export-scope-all"] input')!.click();
+    await flush();
+    finishStale({ items: [task({ createdByName: '旧视图', status: 'running' })], total: 1 });
+    await flush();
+    expect(document.body.textContent).toContain('张三');
+    expect(document.body.textContent).not.toContain('旧视图');
+  });
 });

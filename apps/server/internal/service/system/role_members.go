@@ -110,6 +110,9 @@ func (c roleMemberChange) applyTx(ctx context.Context, tx gdb.TX, userId int64) 
 	if err := ensureBuiltinAdminRolesManageableTx(ctx, tx, c.tenantId, c.actor, append(slices.Clone(current), c.roleId)); err != nil {
 		return false, err
 	}
+	if err := ensureOwnAdminRoleKeptTx(ctx, tx, c.tenantId, userId, current, next); err != nil {
+		return false, err
+	}
 	if c.add {
 		_, err = dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{
 			Id: utility.GenID(), TenantId: c.tenantId, UserId: userId, RoleId: c.roleId,

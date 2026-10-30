@@ -37,14 +37,18 @@ func ensureRolesGrantableTx(ctx context.Context, tx gdb.TX, tenantId string, rol
 		return err
 	}
 	var roles []struct {
-		Id        int64 `json:"id"`
-		DataScope int   `json:"data_scope"`
+		Id               int64    `json:"id"`
+		DataScope        int      `json:"data_scope"`
+		FieldPermissions []string `json:"field_permissions"`
 	}
 	if err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: tenantId}).WhereIn("id", roleIds).
-		Fields("id, data_scope").Scan(&roles); err != nil {
+		Fields("id, data_scope, field_permissions").Scan(&roles); err != nil {
 		return err
 	}
 	for _, role := range roles {
+		if err := ensureFieldModesGrantableTx(ctx, tx, tenantId, nil, role.FieldPermissions); err != nil {
+			return err
+		}
 		depts, err := dao.AdminRoleDept.Ctx(ctx).TX(tx).Where(do.AdminRoleDept{TenantId: tenantId, RoleId: role.Id}).Fields("dept_id").Array()
 		if err != nil {
 			return err
@@ -108,10 +112,20 @@ func addedInt64s(next, current []int64) []int64 {
 	return added
 }
 
-// roleReactivated 判断角色是否从不生效（停用、未到生效时间或已过期）变为生效。
+// roleReactivated 判断角色是否从停用或已过期变为启用。改成稍后才生效的也算：到点后同样会重新授出权限。
 func roleReactivated(beforeStatus int, beforeFrom, beforeUntil *gtime.Time, status int, validFrom, validUntil *gtime.Time) bool {
 	now := time.Now()
-	return !activeAt(now, beforeStatus, beforeFrom, beforeUntil) && activeAt(now, status, validFrom, validUntil)
+	return !activeOrPendingAt(now, beforeStatus, beforeFrom, beforeUntil) && activeOrPendingAt(now, status, validFrom, validUntil)
+}
+
+// activeOrPendingAt 角色已生效或只是还没到生效时间。
+func activeOrPendingAt(now time.Time, status int, validFrom, validUntil *gtime.Time) bool {
+	switch effectiveStatusAt(now, status, validFrom, validUntil) {
+	case AccountEffectiveStatusActive, AccountEffectiveStatusNotStarted:
+		return true
+	default:
+		return false
+	}
 }
 
 // ensureRoleReactivationGrantableTx 停用或过期的角色重新生效等同于重新授出它的菜单和数据范围，
@@ -124,13 +138,49 @@ func ensureRoleReactivationGrantableTx(ctx context.Context, tx gdb.TX, tenantId 
 	if err := ensureMenusGrantableTx(ctx, tx, tenantId, menuIds); err != nil {
 		return err
 	}
-	role, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: tenantId, Id: roleId}).Fields("data_scope").Value()
-	if err != nil {
+	var role struct {
+		DataScope        int      `json:"data_scope"`
+		FieldPermissions []string `json:"field_permissions"`
+	}
+	if err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: tenantId, Id: roleId}).Fields("data_scope, field_permissions").Scan(&role); err != nil {
+		return err
+	}
+	if err := ensureFieldModesGrantableTx(ctx, tx, tenantId, nil, role.FieldPermissions); err != nil {
 		return err
 	}
 	depts, err := dao.AdminRoleDept.Ctx(ctx).TX(tx).Where(do.AdminRoleDept{TenantId: tenantId, RoleId: roleId}).Fields("dept_id").Array()
 	if err != nil {
 		return err
 	}
-	return EnsureRoleDataScopeAssignable(ctx, role.Int(), gconv.Int64s(depts))
+	return EnsureRoleDataScopeAssignable(ctx, role.DataScope, gconv.Int64s(depts))
+}
+
+var fieldModeRank = map[string]int{fieldPermissionHidden: 0, fieldPermissionReadonly: 1, fieldPermissionEditable: 2}
+
+// ensureFieldModesGrantableTx 角色字段比原来放宽的部分不能超出操作人自己的字段权限；before 为 nil 时按字段默认模式比较，
+// 用于授予或重新启用整个角色。持有内置管理员角色的人是租户字段配置的最终权限人，只受租户可授权目录约束。
+func ensureFieldModesGrantableTx(ctx context.Context, tx gdb.TX, tenantId string, before, after []string) error {
+	actorId := bizctx.UserID(ctx)
+	actorRoles, err := RoleIdsForUserTx(ctx, tx, tenantId, actorId)
+	if err != nil {
+		return err
+	}
+	adminRoles, err := builtinRoleIdsByCodeTx(ctx, tx, tenantId, builtinAdminRoleCodes)
+	if err != nil || intersectsInt64s(actorRoles, adminRoles) {
+		return err
+	}
+	ceiling, err := currentFieldPermissionsTx(ctx, tx, tenantId, actorId)
+	if err != nil {
+		return err
+	}
+	previous, next := newFieldPermissionSet(before), newFieldPermissionSet(after)
+	for _, resource := range fieldPermissionCatalog {
+		for _, field := range resource.Fields {
+			mode := fieldModeRank[next.Mode(resource.Code, field.Code)]
+			if mode > fieldModeRank[previous.Mode(resource.Code, field.Code)] && mode > fieldModeRank[ceiling.Mode(resource.Code, field.Code)] {
+				return fieldPermissionInputError("字段权限超出自己的字段权限：" + resource.Code + "." + field.Code)
+			}
+		}
+	}
+	return nil
 }

@@ -130,6 +130,7 @@ function handleSearch() {
 }
 
 function handleReset() {
+  clearBatchSelection();
   resetListFilters(extraFilters);
   searchForm.label = '';
   searchForm.status = undefined;
@@ -153,6 +154,8 @@ function handleDelete(record: DictDataApi.Item) {
     title: $t('system.texts.confirmDeletion'),
     async onOk() {
       await deleteDictDataApi([record.id]);
+      // 删掉的行不能留在勾选里，否则之后的批量操作会整批失败。
+      clearBatchSelection();
       invalidateDictOptions();
       message.success($t('system.texts.operationSuccessful'));
       await loadData();
@@ -176,8 +179,11 @@ function handleSuccess() {
   loadData();
 }
 
+// 抽屉在字典之间复用，打开时清掉上一个字典的勾选和筛选。
 watch(open, (val) => {
   if (val) {
+    clearBatchSelection();
+    resetListFilters(extraFilters);
     pagination.current = 1;
     searchForm.label = '';
     searchForm.status = undefined;

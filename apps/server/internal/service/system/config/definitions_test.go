@@ -141,3 +141,16 @@ func TestDefaultUploadExtensionsAllowWebp(t *testing.T) {
 		t.Fatalf("default allowed extensions %q must include .webp", def.Default)
 	}
 }
+
+// 图片地址按字符数限长，和设置页的输入框一致；超长时提示长度，而不是提示地址格式不对。
+func TestImageAddressLengthCountsCharacters(t *testing.T) {
+	logo, _ := DefinitionFor(BrandLogoKey)
+	chinesePath := "/" + strings.Repeat("图", 300) + ".png"
+	if err := logo.Validate(chinesePath); err != nil {
+		t.Fatalf("a site path within 512 characters must be accepted, got %v", err)
+	}
+	err := logo.Validate("/" + strings.Repeat("a", 512) + ".png")
+	if err == nil || !strings.Contains(err.Error(), "512") {
+		t.Fatalf("an address beyond 512 characters must say so, got %v", err)
+	}
+}

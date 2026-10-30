@@ -27,45 +27,59 @@ type userImportLookup struct {
 	// ambiguousPaths 是被同级同名部门共用的路径，按路径无法确定是哪个部门。
 	ambiguousPaths map[string]struct{}
 	deptByName     map[string][]int64
-	roleByCode     map[string]int64
-	postByCode     map[string]int64
+	// pathByID 是每个部门的名称路径，导出时用；同级同名的部门共用同一个路径。
+	pathByID   map[int64]string
+	roleByCode map[string]int64
+	postByCode map[string]int64
+}
+
+type userImportDept struct {
+	Id   int64  `json:"id"`
+	Pid  int64  `json:"pid"`
+	Name string `json:"name"`
+}
+
+func newUserImportLookup() *userImportLookup {
+	return &userImportLookup{
+		deptByPath: map[string]int64{}, ambiguousPaths: map[string]struct{}{}, deptByName: map[string][]int64{},
+		pathByID: map[int64]string{}, roleByCode: map[string]int64{}, postByCode: map[string]int64{},
+	}
+}
+
+// addDepts 按部门树算出每个部门的名称路径。
+func (l *userImportLookup) addDepts(depts []userImportDept) {
+	byID := make(map[int64]int, len(depts))
+	for index, dept := range depts {
+		byID[dept.Id] = index
+	}
+	for _, dept := range depts {
+		names := []string{dept.Name}
+		for parent, depth := dept.Pid, 0; parent > 0 && depth < maxDeptDepth; depth++ {
+			index, ok := byID[parent]
+			if !ok {
+				break
+			}
+			names = append([]string{depts[index].Name}, names...)
+			parent = depts[index].Pid
+		}
+		path := strings.Join(names, "/")
+		if _, exists := l.deptByPath[path]; exists {
+			l.ambiguousPaths[path] = struct{}{}
+		}
+		l.deptByPath[path] = dept.Id
+		l.pathByID[dept.Id] = path
+		l.deptByName[dept.Name] = append(l.deptByName[dept.Name], dept.Id)
+	}
 }
 
 func loadUserImportLookup(ctx context.Context, tenantId string) (*userImportLookup, error) {
-	lookup := &userImportLookup{
-		deptByPath: map[string]int64{}, ambiguousPaths: map[string]struct{}{}, deptByName: map[string][]int64{},
-		roleByCode: map[string]int64{}, postByCode: map[string]int64{},
-	}
+	lookup := newUserImportLookup()
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		var depts []struct {
-			Id   int64  `json:"id"`
-			Pid  int64  `json:"pid"`
-			Name string `json:"name"`
-		}
+		var depts []userImportDept
 		if err := dao.AdminDept.Ctx(ctx).TX(tx).Fields("id,pid,name").Where(do.AdminDept{TenantId: tenantId}).Scan(&depts); err != nil {
 			return err
 		}
-		byID := make(map[int64]int, len(depts))
-		for index, dept := range depts {
-			byID[dept.Id] = index
-		}
-		for _, dept := range depts {
-			names := []string{dept.Name}
-			for parent, depth := dept.Pid, 0; parent > 0 && depth < maxDeptDepth; depth++ {
-				index, ok := byID[parent]
-				if !ok {
-					break
-				}
-				names = append([]string{depts[index].Name}, names...)
-				parent = depts[index].Pid
-			}
-			path := strings.Join(names, "/")
-			if _, exists := lookup.deptByPath[path]; exists {
-				lookup.ambiguousPaths[path] = struct{}{}
-			}
-			lookup.deptByPath[path] = dept.Id
-			lookup.deptByName[dept.Name] = append(lookup.deptByName[dept.Name], dept.Id)
-		}
+		lookup.addDepts(depts)
 		var codes []struct {
 			Id   int64  `json:"id"`
 			Code string `json:"code"`
@@ -100,10 +114,7 @@ func loadUserExportNames(ctx context.Context, tenantId string) (*userExportNames
 	if err != nil {
 		return nil, err
 	}
-	names := &userExportNames{deptPath: map[int64]string{}, roleCode: map[int64]string{}, postCode: map[int64]string{}}
-	for path, id := range lookup.deptByPath {
-		names.deptPath[id] = path
-	}
+	names := &userExportNames{deptPath: lookup.pathByID, roleCode: map[int64]string{}, postCode: map[int64]string{}}
 	for code, id := range lookup.roleByCode {
 		names.roleCode[id] = code
 	}
@@ -211,8 +222,8 @@ func (s *sUser) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImpor
 	}
 	result := model.CSVImportResult{Errors: []string{}}
 	seen := make(map[string]struct{}, len(records))
-	for index, record := range records {
-		line := index + 2
+	for _, row := range records {
+		line, record := row.Line, row.Values
 		username := strings.TrimSpace(record["username"])
 		password := record["password"]
 		if username == "" || password == "" {

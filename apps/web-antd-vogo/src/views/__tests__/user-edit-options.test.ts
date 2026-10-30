@@ -131,4 +131,39 @@ describe('user edit options', () => {
     expect(await disabledIn('[data-test="user-dept"]')).toEqual(['同步部门', '停用部门']);
     expect(await disabledIn('[data-test="user-dept-scope"]')).toEqual([]);
   });
+  it('keeps a checked parent as the visible department instead of its children', async () => {
+    api.codes = ['system:dept:list'];
+    api.dept.mockResolvedValue([
+      {
+        children: [
+          { id: '2', identitySourceId: '0', name: '研发', status: 1 },
+          { id: '3', identitySourceId: '0', name: '市场', status: 1 },
+        ],
+        id: '1',
+        identitySourceId: '0',
+        name: '总部',
+        status: 1,
+      },
+    ]);
+    await mountEdit({
+      deptId: '0',
+      deptScopeIds: ['1'],
+      id: '5',
+      roleIds: [],
+      status: 1,
+      username: 'alice',
+    });
+    const selected = [
+      ...document.querySelectorAll('[data-test="user-dept-scope"] .ant-select-selection-item'),
+    ].map((item) => item.textContent?.trim());
+    expect(selected).toEqual(['总部']);
+  });
+
+  it('shows the opened record even when an option list fails to load', async () => {
+    api.codes = ['system:dept:list'];
+    api.dept.mockRejectedValue(new Error('offline'));
+    await mountEdit({ deptId: '0', id: '7', roleIds: [], status: 1, username: 'bob' });
+    const username = document.querySelector<HTMLInputElement>('.ant-modal input');
+    expect(username?.value).toBe('bob');
+  });
 });

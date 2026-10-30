@@ -62,19 +62,17 @@ func (s *sRole) currentDataScope(ctx context.Context, tx gdb.TX) (DataScopeConte
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
-	username := requestContext.Username
-
 	scope := DataScopeContext{
-		Scope:    DataScopeSelf,
-		UserId:   userId,
-		Username: username,
+		Scope:  DataScopeSelf,
+		UserId: userId,
 	}
 
 	var user struct {
-		DeptId int64 `json:"dept_id"`
+		DeptId   int64  `json:"dept_id"`
+		Username string `json:"username"`
 	}
 	if err := bindDataScopeTransaction(dao.AdminUser.Ctx(ctx), tx).
-		Fields("dept_id").
+		Fields("dept_id, username").
 		Where(do.AdminUser{Id: userId, TenantId: tenantId}).
 		Scan(&user); err != nil {
 		if dbmodel.IsNoRows(err) {
@@ -83,6 +81,8 @@ func (s *sRole) currentDataScope(ctx context.Context, tx gdb.TX) (DataScopeConte
 		return scope, err
 	}
 	scope.DeptId = user.DeptId
+	// 异步导出等后台任务没有登录时的用户名，按账号当前的用户名过滤“仅本人”的记录。
+	scope.Username = user.Username
 
 	var roleRows []struct {
 		RoleId    int64 `json:"role_id"`
@@ -684,6 +684,34 @@ func ensureDeptTreesInScope(ctx context.Context, scope DataScopeContext, deptIds
 		}
 	}
 	return nil
+}
+
+// deptTreesInScope 补充部门生效时包含全部下级，部门连同全部下级都在操作人范围内才能授出，与保存时的校验一致。
+// parents 是部门到上级的映射。
+func deptTreesInScope(scope DataScopeContext, parents map[int64]int64) map[int64]bool {
+	children := make(map[int64][]int64, len(parents))
+	for id, pid := range parents {
+		children[pid] = append(children[pid], id)
+	}
+	result := make(map[int64]bool, len(parents))
+	var visit func(id int64) bool
+	visit = func(id int64) bool {
+		if inScope, ok := result[id]; ok {
+			return inScope
+		}
+		inScope := scope.Scope == DataScopeAll || dataScopeAllowsDept(scope, id)
+		for _, child := range children[id] {
+			if !visit(child) {
+				inScope = false
+			}
+		}
+		result[id] = inScope
+		return inScope
+	}
+	for id := range parents {
+		visit(id)
+	}
+	return result
 }
 
 func dataScopeAllowsDept(scope DataScopeContext, deptId int64) bool {

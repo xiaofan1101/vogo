@@ -213,3 +213,41 @@ func TestUsersCannotExpireTheirOwnAccountPostgres(t *testing.T) {
 		return nil
 	})
 }
+
+// 移动部门会带上它的全部下级：下级不在操作人范围内时不能移动，否则移到补充部门下就把范围外的下级带进来。
+// 上级没有变化时只改名称等信息，不需要上级部门的数据权限。
+func TestDepartmentMovesFollowTheWholeSubtreePostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		own, ownChild, err := insertDeptTree(ctx, tx)
+		if err != nil {
+			return err
+		}
+		extra, _, err := insertDeptTree(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if err := setActorDept(ctx, tx, f, own); err != nil {
+			return err
+		}
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDept, []string{"system:dept:edit"}); err != nil {
+			return err
+		}
+		if err := replaceUserDeptScopeIdsTx(ctx, tx, consts.DefaultTenantId, f.Actor, []int64{extra}, f.Actor); err != nil {
+			return err
+		}
+		if err := Dept().Edit(ctx, &model.DeptEditInput{Id: own, Pid: extra, Name: fmt.Sprintf("带下级移动%d", own), Status: 1}); err == nil || !strings.Contains(err.Error(), "无部门数据权限") {
+			return fmt.Errorf("moving a department whose children are outside the scope must be rejected, got %v", err)
+		}
+
+		if err := setActorDept(ctx, tx, f, ownChild); err != nil {
+			return err
+		}
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDeptAndChildren, []string{"system:dept:edit"}); err != nil {
+			return err
+		}
+		if err := Dept().Edit(ctx, &model.DeptEditInput{Id: ownChild, Pid: own, Name: fmt.Sprintf("范围根改名%d", ownChild), Status: 1}); err != nil {
+			return fmt.Errorf("renaming the root of the operator's scope without moving it must be allowed, got %v", err)
+		}
+		return nil
+	})
+}

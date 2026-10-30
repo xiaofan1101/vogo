@@ -381,6 +381,11 @@ func (s *sMenu) Edit(ctx context.Context, input *model.MenuEditInput) error {
 			if IsProtectedPlatformMenuRow(current.AuthCode, current.Path) && tenantId != consts.DefaultTenantId {
 				return NewProtectedPlatformPermissionError()
 			}
+			if req.AuthCode != "" && req.AuthCode != current.AuthCode {
+				if err := ensureAuthCodeGrantableTx(ctx, tx, tenantId, req.AuthCode); err != nil {
+					return err
+				}
+			}
 			// 按钮不进菜单树，下级会从侧边栏消失。
 			if req.Type == menuTypeButton {
 				children, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenantId, Pid: req.Id}).Count()
@@ -450,6 +455,9 @@ func (s *sMenu) Edit(ctx context.Context, input *model.MenuEditInput) error {
 			}
 			if affected, _ := result.RowsAffected(); affected != 1 {
 				return gerror.New("菜单已被删除或修改")
+			}
+			if current.Pid != req.Pid {
+				return grantMovedMenuParentsTx(ctx, tx, tenantId, req.Id, treePath)
 			}
 			return nil
 		}

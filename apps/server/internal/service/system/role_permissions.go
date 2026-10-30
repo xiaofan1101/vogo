@@ -273,8 +273,13 @@ func rolePermissionCatalogTx(ctx context.Context, tx gdb.TX, tenantID string) (*
 	if err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: tenantID}).Fields("id,pid,name").Order("sort,id").Limit(10000).Scan(&depts); err != nil {
 		return nil, err
 	}
+	parents := make(map[int64]int64, len(depts))
 	for _, dept := range depts {
-		output.Departments = append(output.Departments, model.RolePermissionDept{Id: strconv.FormatInt(dept.Id, 10), Pid: strconv.FormatInt(dept.Pid, 10), Name: dept.Name, Assignable: scope.Scope == DataScopeAll || dataScopeAllowsDept(scope, dept.Id)})
+		parents[dept.Id] = dept.Pid
+	}
+	assignable := deptTreesInScope(scope, parents)
+	for _, dept := range depts {
+		output.Departments = append(output.Departments, model.RolePermissionDept{Id: strconv.FormatInt(dept.Id, 10), Pid: strconv.FormatInt(dept.Pid, 10), Name: dept.Name, Assignable: assignable[dept.Id]})
 	}
 	output.CatalogVersion = permissionHash(output)
 	return output, nil

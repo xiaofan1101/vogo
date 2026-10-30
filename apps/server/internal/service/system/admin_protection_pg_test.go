@@ -190,3 +190,39 @@ func TestIdentityMappingRolesFollowTheGrantCeilingPostgres(t *testing.T) {
 		return nil
 	})
 }
+
+// 账号的补充部门同样是它的数据权限：补充部门超出操作人范围时，重置密码、锁定都会让操作人借这个账号看到范围外的数据。
+func TestAccountExtraDepartmentsMustStayWithinTheOperatorsScopePostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		parent, child, err := insertDeptTree(ctx, tx)
+		if err != nil {
+			return err
+		}
+		outside, _, err := insertDeptTree(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if err := setActorDept(ctx, tx, f, parent); err != nil {
+			return err
+		}
+		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.User, TenantId: consts.DefaultTenantId}).Data(do.AdminUser{DeptId: child}).Update(); err != nil {
+			return err
+		}
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDeptAndChildren, []string{"system:user:resetPwd", "system:user:lock"}); err != nil {
+			return err
+		}
+		if err := User().ResetPassword(ctx, []int64{f.User}, "Within-Scope-8261!"); err != nil {
+			return fmt.Errorf("resetting an account inside the operator's scope must be allowed, got %v", err)
+		}
+		if err := replaceUserDeptScopeIdsTx(ctx, tx, consts.DefaultTenantId, f.User, []int64{outside}, f.Actor); err != nil {
+			return err
+		}
+		if err := User().ResetPassword(ctx, []int64{f.User}, "Takeover-Scope-8261!"); err == nil || !strings.Contains(err.Error(), "超出你的权限范围") {
+			return fmt.Errorf("resetting an account whose extra departments exceed the operator's scope must be rejected, got %v", err)
+		}
+		if err := User().Lock(ctx, f.User, gtime.Now().Add(time.Hour)); err == nil || !strings.Contains(err.Error(), "超出你的权限范围") {
+			return fmt.Errorf("locking an account whose extra departments exceed the operator's scope must be rejected, got %v", err)
+		}
+		return nil
+	})
+}

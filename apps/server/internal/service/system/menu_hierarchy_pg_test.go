@@ -92,3 +92,57 @@ func TestMenuSortRespectsTheSortFieldPermissionPostgres(t *testing.T) {
 		return nil
 	})
 }
+
+// 移动菜单后，持有它的角色要同时有新的上级，否则侧边栏里整棵子树消失，角色也因补上的上级超出授权而保存不了。
+// 新上级是目录时自动补上；是页面时要先给角色授权，不能借移动授出页面。
+func TestMovedMenusKeepTheirRolesParentsPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		suffix := utility.GenID()
+		create := func(input model.MenuEditInput) (int64, error) {
+			if err := Menu().Edit(ctx, &input); err != nil {
+				return 0, err
+			}
+			value, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: bizctx.TenantID(ctx), Name: input.Name}).Fields("id").Value()
+			return value.Int64(), err
+		}
+		from, err := create(model.MenuEditInput{Name: fmt.Sprintf("MoveFrom%d", suffix), Title: "原目录", Path: fmt.Sprintf("/move-from-%d", suffix), Type: menuTypeDirectory, Status: 1})
+		if err != nil {
+			return err
+		}
+		to, err := create(model.MenuEditInput{Name: fmt.Sprintf("MoveTo%d", suffix), Title: "新目录", Path: fmt.Sprintf("/move-to-%d", suffix), Type: menuTypeDirectory, Status: 1})
+		if err != nil {
+			return err
+		}
+		host, err := create(model.MenuEditInput{Name: fmt.Sprintf("MoveHost%d", suffix), Title: "页面", Path: fmt.Sprintf("/move-host-%d", suffix), Component: "/test/index", Type: menuTypeMenu, Status: 1})
+		if err != nil {
+			return err
+		}
+		pageName := fmt.Sprintf("MovePage%d", suffix)
+		page, err := create(model.MenuEditInput{Pid: from, Name: pageName, Title: "被移动页面", Path: fmt.Sprintf("/move-from-%d/page", suffix), Component: "/test/index", Type: menuTypeMenu, Status: 1})
+		if err != nil {
+			return err
+		}
+		role, err := insertScopedRole(ctx, tx, DataScopeSelf)
+		if err != nil {
+			return err
+		}
+		for _, menu := range []int64{from, page} {
+			if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: utility.GenID(), TenantId: bizctx.TenantID(ctx), RoleId: role, MenuId: menu}).Insert(); err != nil {
+				return err
+			}
+		}
+		move := model.MenuEditInput{Id: page, Pid: to, Name: pageName, Title: "被移动页面", Path: fmt.Sprintf("/move-from-%d/page", suffix), Component: "/test/index", Type: menuTypeMenu, Status: 1}
+		if err := Menu().Edit(ctx, &move); err != nil {
+			return err
+		}
+		granted, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Where(do.AdminRoleMenu{TenantId: bizctx.TenantID(ctx), RoleId: role, MenuId: to}).Count()
+		if err != nil || granted != 1 {
+			return fmt.Errorf("roles holding a moved menu must get its new directory, got %d %v", granted, err)
+		}
+		move.Pid = host
+		if err := Menu().Edit(ctx, &move); err == nil || !strings.Contains(err.Error(), "页面") {
+			return fmt.Errorf("moving under a page some roles lack must be rejected, got %v", err)
+		}
+		return nil
+	})
+}

@@ -339,7 +339,13 @@ func restoreCSVFormulaValue(value string) string {
 	return value
 }
 
-func DecodeCSVImport(reader io.Reader, requiredHeaders []string, maxRows int) ([]map[string]string, error) {
+// CSVImportRow 是导入文件里的一行；Line 是它在文件里的行号，错误报告按它定位。
+type CSVImportRow struct {
+	Line   int
+	Values map[string]string
+}
+
+func DecodeCSVImport(reader io.Reader, requiredHeaders []string, maxRows int) ([]CSVImportRow, error) {
 	content, err := io.ReadAll(io.LimitReader(reader, maxCSVImportBytes+1))
 	if err != nil {
 		return nil, err
@@ -377,15 +383,17 @@ func DecodeCSVImport(reader io.Reader, requiredHeaders []string, maxRows int) ([
 		}
 	}
 
-	rows := make([]map[string]string, 0)
-	for line := 2; ; line++ {
+	rows := make([]CSVImportRow, 0)
+	for {
 		record, readErr := csvReader.Read()
 		if readErr == io.EOF {
 			break
 		}
 		if readErr != nil {
-			return nil, fmt.Errorf("读取 CSV 第 %d 行失败: %w", line, readErr)
+			return nil, fmt.Errorf("读取 CSV 失败: %w", readErr)
 		}
+		// 空行会被跳过、带引号的值可以跨行，行号取这条记录在文件里的起始行。
+		line, _ := csvReader.FieldPos(0)
 		if len(record) > len(header) {
 			return nil, fmt.Errorf("CSV 第 %d 行列数超过表头", line)
 		}
@@ -404,7 +412,7 @@ func DecodeCSVImport(reader io.Reader, requiredHeaders []string, maxRows int) ([
 		if empty {
 			continue
 		}
-		rows = append(rows, row)
+		rows = append(rows, CSVImportRow{Line: line, Values: row})
 		if len(rows) > maxRows {
 			return nil, fmt.Errorf("CSV 最多允许导入 %d 行", maxRows)
 		}

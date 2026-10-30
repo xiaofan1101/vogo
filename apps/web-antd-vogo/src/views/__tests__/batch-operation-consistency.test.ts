@@ -91,4 +91,27 @@ describe('table batch operation consistency', () => {
       expect(readSource(path), path).not.toContain('<TableBatchActions');
     }
   });
+  // 单条删除或清空后，已经不存在的行不能留在勾选里，否则之后的批量操作会带上它们整批失败。
+  it('clears the batch selection after deleting a single row', () => {
+    const views = {
+      'views/system/attachment/index.vue': 'deleteAttachmentApi([record.id])',
+      'views/system/cron/index.vue': 'deleteCronApi([record.id])',
+      'views/system/dict/data.vue': 'deleteDictDataApi([record.id])',
+      'views/system/dict/index.vue': 'deleteDictTypeApi([record.id])',
+      'views/system/login-log/index.vue': 'deleteLoginLogApi([record.id])',
+      'views/system/menu/index.vue': 'deleteMenuApi([record.id])',
+      'views/system/oper-log/index.vue': 'deleteOperLogApi([record.id])',
+      'views/system/post/index.vue': 'deletePostApi([record.id])',
+      'views/system/role/index.vue': 'deleteRoleApi([record.id])',
+      'views/system/user/index.vue': 'deleteUserApi([record.id])',
+    };
+    for (const [path, call] of Object.entries(views)) {
+      const source = readSource(path);
+      const after = source.slice(
+        source.indexOf(call),
+        source.indexOf('loadData()', source.indexOf(call)),
+      );
+      expect(after, path).toContain('clearBatchSelection()');
+    }
+  });
 });

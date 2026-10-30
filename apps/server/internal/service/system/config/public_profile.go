@@ -11,12 +11,13 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/security/safelog"
-	"vogo/internal/sessioncache"
 )
 
 const (
 	publicProfileCachePrefix = "vogo:config:public-profile:"
-	publicProfileCacheTTL    = 5 * time.Minute
+	// publicProfileVersionPrefix 存平台和各租户的版本号，保存品牌或页脚后加一。
+	publicProfileVersionPrefix = "vogo:config:public-profile-version:"
+	publicProfileCacheTTL      = 5 * time.Minute
 )
 
 // Brand 是租户当前生效的品牌。
@@ -52,8 +53,11 @@ type PublicProfile struct {
 // 页脚：租户自己的值优先，备案号以外的项继承平台。存储的值不合法时按默认值处理。
 func (s *sConfig) PublicProfileForTenant(ctx context.Context, tenantId string) (PublicProfile, error) {
 	tenantId = bizctx.NormalizeTenantID(tenantId)
-	if profile, ok := cachedPublicProfile(ctx, tenantId); ok {
-		return profile, nil
+	cacheKey, cacheable := publicProfileCacheKey(ctx, tenantId)
+	if cacheable {
+		if profile, ok := cachedPublicProfile(ctx, cacheKey); ok {
+			return profile, nil
+		}
 	}
 	allowed, err := s.customBrandAllowed(ctx, tenantId)
 	if err != nil {
@@ -80,20 +84,38 @@ func (s *sConfig) PublicProfileForTenant(ctx context.Context, tenantId string) (
 		},
 		PlatformICP: platformFooter[FooterICPKey],
 	}
-	cachePublicProfile(ctx, tenantId, profile)
+	if cacheable {
+		cachePublicProfile(ctx, cacheKey, profile)
+	}
 	return profile, nil
 }
 
-// InvalidatePublicProfile 清除租户的品牌与页脚缓存；平台的变化影响所有租户。
+// InvalidatePublicProfile 让租户的品牌与页脚缓存失效：加大版本号，旧版本的缓存不再被读取、到期后自然清除。
+// 平台的版本号在所有租户的缓存键里，平台的变化影响所有租户。
 func (s *sConfig) InvalidatePublicProfile(ctx context.Context, tenantId string) {
 	tenantId = bizctx.NormalizeTenantID(tenantId)
-	pattern := publicProfileCachePrefix + tenantId
-	if tenantId == consts.DefaultTenantId {
-		pattern = publicProfileCachePrefix + "*"
-	}
-	if err := sessioncache.DeleteByPattern(ctx, pattern); err != nil {
+	if _, err := g.Redis().Incr(ctx, publicProfileVersionPrefix+tenantId); err != nil {
 		g.Log().Warningf(ctx, "清除品牌与页脚缓存失败 tenant=%s error=%s", tenantId, safelog.DiagnosticError(err))
 	}
+}
+
+// publicProfileCacheKey 在读取配置之前取好带版本号的缓存键：保存前开始读取的请求即使在保存清缓存之后才写入，
+// 写的也是旧版本的键，之后的请求不会读到旧值。Redis 不可用时不使用缓存。
+func publicProfileCacheKey(ctx context.Context, tenantId string) (string, bool) {
+	versionKeys := []string{publicProfileVersionPrefix + consts.DefaultTenantId}
+	if tenantId != consts.DefaultTenantId {
+		versionKeys = append(versionKeys, publicProfileVersionPrefix+tenantId)
+	}
+	versions, err := g.Redis().MGet(ctx, versionKeys...)
+	if err != nil {
+		g.Log().Warningf(ctx, "读取品牌与页脚缓存版本失败 error=%s", safelog.DiagnosticError(err))
+		return "", false
+	}
+	key := publicProfileCachePrefix + tenantId
+	for _, versionKey := range versionKeys {
+		key += ":" + versions[versionKey].String()
+	}
+	return key, true
 }
 
 // effectiveValuesForTenant 一次读出一个分组的生效值和平台的值（平台、租户各查询一次）：
@@ -142,8 +164,8 @@ func validOr(def Definition, value, fallback string) string {
 }
 
 // 缓存只是加速，读写失败时记录日志并直接查库。
-func cachedPublicProfile(ctx context.Context, tenantId string) (PublicProfile, bool) {
-	value, err := g.Redis().Get(ctx, publicProfileCachePrefix+tenantId)
+func cachedPublicProfile(ctx context.Context, cacheKey string) (PublicProfile, bool) {
+	value, err := g.Redis().Get(ctx, cacheKey)
 	if err != nil {
 		g.Log().Warningf(ctx, "读取品牌与页脚缓存失败 error=%s", safelog.DiagnosticError(err))
 		return PublicProfile{}, false
@@ -158,12 +180,12 @@ func cachedPublicProfile(ctx context.Context, tenantId string) (PublicProfile, b
 	return profile, true
 }
 
-func cachePublicProfile(ctx context.Context, tenantId string, profile PublicProfile) {
+func cachePublicProfile(ctx context.Context, cacheKey string, profile PublicProfile) {
 	raw, err := json.Marshal(profile)
 	if err != nil {
 		return
 	}
-	if err := g.Redis().SetEX(ctx, publicProfileCachePrefix+tenantId, string(raw), int64(publicProfileCacheTTL.Seconds())); err != nil {
+	if err := g.Redis().SetEX(ctx, cacheKey, string(raw), int64(publicProfileCacheTTL.Seconds())); err != nil {
 		g.Log().Warningf(ctx, "写入品牌与页脚缓存失败 error=%s", safelog.DiagnosticError(err))
 	}
 }

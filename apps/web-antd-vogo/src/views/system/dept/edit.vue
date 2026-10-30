@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 import { useAccess } from '@vben/access';
 
@@ -27,7 +27,7 @@ const { hasAccessByCodes } = useAccess();
 const canSearchUsers = computed(() => hasAccessByCodes(['system:user:list']));
 
 const confirmLoading = ref(false);
-const deptTree = ref<TreeSelectProps['treeData']>([]);
+const deptItems = ref<DeptApi.Item[]>([]);
 const formRef = ref();
 const formState = ref<DeptApi.EditParams>({
   name: '',
@@ -74,38 +74,59 @@ function buildTreeData(list: DeptApi.Item[]): TreeSelectProps['treeData'] {
   }));
 }
 
-/** Load the department tree. */
-async function loadDeptTree() {
-  const data = await getDeptListApi();
-  deptTree.value = [
-    { children: buildTreeData(data), title: $t('system.texts.topLevelDepartment'), value: '0' },
-  ];
+function containsDept(list: DeptApi.Item[], id: string): boolean {
+  return list.some((item) => item.id === id || containsDept(item.children ?? [], id));
 }
 
-watch(open, async (val) => {
+// 只能管理本部门及以下的管理员看不到自己范围根部门的上级：上级保持不变，显示说明而不是一串编号。
+const deptTree = computed<TreeSelectProps['treeData']>(() => {
+  const pid = props.record?.pid;
+  const outside =
+    pid && pid !== '0' && !containsDept(deptItems.value, pid)
+      ? [{ disabled: true, title: $t('system.texts.departmentOutsideDataScope'), value: pid }]
+      : [];
+  return [
+    {
+      children: buildTreeData(deptItems.value),
+      title: $t('system.texts.topLevelDepartment'),
+      value: '0',
+    },
+    ...outside,
+  ];
+});
+
+watch(open, (val) => {
   if (val) {
-    await loadDeptTree();
-    await nextTick();
-    formState.value = props.record
-      ? {
-          id: props.record.id,
-          leaderUserId: props.record.leaderUserId || NO_LEADER,
-          name: props.record.name,
-          pid: props.record.pid,
-          remark: props.record.remark,
-          sort: props.record.sort,
-          status: props.record.status,
-        }
-      : {
-          leaderUserId: NO_LEADER,
-          name: '',
-          pid: props.initialPid || '0',
-          remark: '',
-          sort: 0,
-          status: 1,
-        };
+    resetForm();
+    // 部门树加载失败时请求拦截器已提示；表单已按当前记录重置，不会留着上一条记录。
+    void getDeptListApi()
+      .then((data) => {
+        deptItems.value = data;
+      })
+      .catch(() => {});
   }
 });
+
+function resetForm() {
+  formState.value = props.record
+    ? {
+        id: props.record.id,
+        leaderUserId: props.record.leaderUserId || NO_LEADER,
+        name: props.record.name,
+        pid: props.record.pid,
+        remark: props.record.remark,
+        sort: props.record.sort,
+        status: props.record.status,
+      }
+    : {
+        leaderUserId: NO_LEADER,
+        name: '',
+        pid: props.initialPid || '0',
+        remark: '',
+        sort: 0,
+        status: 1,
+      };
+}
 
 async function handleOk() {
   try {

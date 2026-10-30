@@ -48,7 +48,9 @@ func isMaintenanceBootstrapRoute(method, path string) bool {
 	case "GET /admin/user/info",
 		"GET /admin/menu/all",
 		"GET /admin/auth/codes",
-		"POST /admin/auth/logout":
+		"POST /admin/auth/logout",
+		// 必须先改初始密码的管理员不改密就打不开系统参数，也就关不掉租户维护。
+		"POST /admin/user/change-password":
 		return true
 	default:
 		return false

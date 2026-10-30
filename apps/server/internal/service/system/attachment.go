@@ -1127,15 +1127,31 @@ func saveAttachmentSource(source attachmentUploadSource, destinationPath string)
 	}
 	defer reader.Close()
 
-	destination, err := os.OpenFile(destinationPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o640)
+	// 新上传的附件独占创建，不覆盖已有文件。迁移复制的是同一个附件，中断或往返迁移会在同一路径留下
+	// 上次的文件，先写同目录的临时文件再替换，否则每次重试都失败直到迁移停止。
+	writePath := destinationPath
+	var destination *os.File
+	if source.relocating {
+		destination, err = os.CreateTemp(filepath.Dir(destinationPath), filepath.Base(destinationPath)+".*.part")
+		if err == nil {
+			writePath = destination.Name()
+			err = destination.Chmod(0o640)
+		}
+	} else {
+		destination, err = os.OpenFile(destinationPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o640)
+	}
 	if err != nil {
+		if destination != nil {
+			_ = destination.Close()
+			_ = os.Remove(writePath)
+		}
 		return gerror.Wrap(err, "创建本地附件失败")
 	}
 	completed := false
 	defer func() {
 		if !completed {
 			_ = destination.Close()
-			_ = os.Remove(destinationPath)
+			_ = os.Remove(writePath)
 		}
 	}()
 	written, err := io.Copy(destination, io.LimitReader(reader, source.size+1))
@@ -1147,6 +1163,11 @@ func saveAttachmentSource(source attachmentUploadSource, destinationPath string)
 	}
 	if err = destination.Close(); err != nil {
 		return gerror.Wrap(err, "关闭本地附件失败")
+	}
+	if writePath != destinationPath {
+		if err = os.Rename(writePath, destinationPath); err != nil {
+			return gerror.Wrap(err, "保存本地附件失败")
+		}
 	}
 	completed = true
 	return nil
@@ -1280,9 +1301,17 @@ func (s ossAttachmentStorage) Save(ctx context.Context, object *storedAttachment
 	return nil
 }
 
+// maxSingleObjectPutBytes 是 S3、OSS 单次 PUT 允许的最大对象，这里不做分片上传。
+const maxSingleObjectPutBytes int64 = 5 << 30
+
+var errObjectExceedsSinglePut = gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "对象存储单个文件最大 5 GB")
+
 func planRemoteUploadObject(ctx context.Context, tenantId string, attachmentId int64, source attachmentUploadSource, driver string) (*storedAttachmentObject, error) {
 	if err := validateAttachmentTenantSegment(tenantId); err != nil {
 		return nil, err
+	}
+	if source.size > maxSingleObjectPutBytes {
+		return nil, errObjectExceedsSinglePut
 	}
 	if err := checkPlannedUploadSize(ctx, source); err != nil {
 		return nil, err

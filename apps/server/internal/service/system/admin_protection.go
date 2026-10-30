@@ -13,6 +13,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/utility/batchids"
 )
@@ -73,6 +74,34 @@ func ensureBuiltinAdminRolesManageableTx(ctx context.Context, tx gdb.TX, tenantI
 	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "只有内置管理员可以管理管理员账号或管理员角色")
 }
 
+// ensureOwnAdminRoleKeptTx 不能移除自己最后一个内置管理员角色：租户里没有平台超级管理员兜底，
+// 移除后可能再也没人能管理这个租户。
+func ensureOwnAdminRoleKeptTx(ctx context.Context, tx gdb.TX, tenantId string, targetId int64, current, next []int64) error {
+	if targetId != bizctx.UserID(ctx) {
+		return nil
+	}
+	adminRoles, err := builtinRoleIdsByCodeTx(ctx, tx, tenantId, builtinAdminRoleCodes)
+	if err != nil {
+		return err
+	}
+	if intersectsInt64s(current, adminRoles) && !intersectsInt64s(next, adminRoles) {
+		return inputerror.Invalid("不能移除自己的管理员角色")
+	}
+	return nil
+}
+
+// ensureOwnDeptChangeAllowedTx 数据范围按自己的部门计算，范围受限时改自己的部门可能把自己移出范围、再也改不回来。
+func ensureOwnDeptChangeAllowedTx(ctx context.Context, tx gdb.TX, targetId int64) error {
+	if targetId != bizctx.UserID(ctx) {
+		return nil
+	}
+	scope, err := Role().CurrentDataScopeTx(ctx, tx)
+	if err != nil || scope.Scope == DataScopeAll {
+		return err
+	}
+	return inputerror.Invalid("数据范围不是全部数据时不能修改自己的部门")
+}
+
 // ensureAccountManageableTx 管理已有账号前检查目标不是操作人无权管理的内置管理员；数据范围由调用方检查。
 // 返回目标是否持有平台超级管理员角色，供调用方继续做最后一个超级管理员的保护。
 func ensureAccountManageableTx(ctx context.Context, tx gdb.TX, tenantId string, actorId, superRoleId, targetId int64) (bool, error) {
@@ -87,13 +116,22 @@ func ensureAccountManageableTx(ctx context.Context, tx gdb.TX, tenantId string, 
 }
 
 // ensureAccountWithinActorScopeTx 目标账号的角色必须是操作人能授予的：内置管理员角色只能由内置管理员管理，
-// 菜单和数据范围不能超出操作人。否则重置密码、编辑或锁定后登录这个账号，就能拿到超出自己的权限。
+// 菜单和数据范围不能超出操作人；账号自己的补充部门连同下级也要在操作人范围内。
+// 否则重置密码、编辑或锁定后登录这个账号，就能拿到超出自己的权限。
 func ensureAccountWithinActorScopeTx(ctx context.Context, tx gdb.TX, tenantId string, targetId int64) error {
 	roleIds, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Where(do.AdminUserRole{TenantId: tenantId, UserId: targetId}).Fields("role_id").Array()
 	if err != nil {
 		return err
 	}
-	if err = ensureRolesGrantableTx(ctx, tx, tenantId, gconv.Int64s(roleIds)); err == nil || gerror.Code(err).Code() != consts.CodeNoPermission {
+	err = ensureRolesGrantableTx(ctx, tx, tenantId, gconv.Int64s(roleIds))
+	if err == nil {
+		deptIds, deptErr := dao.AdminUserDataScope.Ctx(ctx).TX(tx).Where(do.AdminUserDataScope{TenantId: tenantId, UserId: targetId}).Fields("dept_id").Array()
+		if deptErr != nil {
+			return deptErr
+		}
+		err = EnsureDeptScopeGrantAssignable(ctx, gconv.Int64s(deptIds))
+	}
+	if err == nil || gerror.Code(err).Code() != consts.CodeNoPermission {
 		return err
 	}
 	if strings.Contains(err.Error(), "管理员") {
@@ -154,6 +192,29 @@ func ensureMenusGrantableTx(ctx context.Context, tx gdb.TX, tenantId string, men
 		}
 	}
 	return nil
+}
+
+// ensureAuthCodeGrantableTx 修改已有菜单的权限标识等同于把新权限授给持有这个菜单的角色，
+// 新标识必须是操作人自己有效菜单里已有的；平台超级管理员不受限。
+func ensureAuthCodeGrantableTx(ctx context.Context, tx gdb.TX, tenantId, authCode string) error {
+	owned, unrestricted, err := actorGrantableMenusTx(ctx, tx, tenantId)
+	if err != nil || unrestricted {
+		return err
+	}
+	menuIds := make([]int64, 0, len(owned))
+	for id := range owned {
+		menuIds = append(menuIds, id)
+	}
+	if len(menuIds) > 0 {
+		count, err := dao.AdminMenu.Ctx(ctx).TX(tx).
+			Where(do.AdminMenu{TenantId: tenantId, AuthCode: authCode}).
+			WhereIn("id", menuIds).
+			Count()
+		if err != nil || count > 0 {
+			return err
+		}
+	}
+	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "不能把权限标识改成自己没有的权限")
 }
 
 // roleMenuIdsTx 读取角色当前的菜单。

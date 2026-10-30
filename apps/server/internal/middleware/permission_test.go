@@ -306,6 +306,10 @@ func TestMaintenanceAllowsOnlyWhatEachModeNeeds(t *testing.T) {
 		if !maintenanceAllows(state, http.MethodGet, "/admin/user/info") || !maintenanceAllows(state, http.MethodPost, "/admin/auth/logout") {
 			t.Fatalf("pages must still load and users must still log out during maintenance %+v", state)
 		}
+		// 必须先改初始密码的管理员不改密就进不了系统参数，也就关不掉租户维护。
+		if !maintenanceAllows(state, http.MethodPost, "/admin/user/change-password") {
+			t.Fatalf("a forced password change must stay possible during maintenance %+v", state)
+		}
 		if maintenanceAllows(state, http.MethodPost, "/admin/user/edit") {
 			t.Fatalf("ordinary writes must stay blocked during maintenance %+v", state)
 		}

@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -259,8 +260,27 @@ func TestDecodeCSVImport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rows) != 1 || rows[0]["username"] != "alice" || rows[0]["remark"] != "hello" {
+	if len(rows) != 1 || rows[0].Values["username"] != "alice" || rows[0].Values["remark"] != "hello" {
 		t.Fatalf("unexpected rows: %#v", rows)
+	}
+}
+
+// 空行和全空的行会被跳过，错误报告仍要指向文件里的原始行号。
+func TestDecodeCSVImportKeepsTheFileLineNumbers(t *testing.T) {
+	rows, err := DecodeCSVImport(
+		strings.NewReader("username,password,remark\nalice,a,\n\n,,\nbob,b,\"two\nlines\"\ncarol,c,\n"),
+		[]string{"username", "password"},
+		10,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := []int{}
+	for _, row := range rows {
+		lines = append(lines, row.Line)
+	}
+	if !slices.Equal(lines, []int{2, 5, 7}) {
+		t.Fatalf("rows must keep their line in the file, got %v", lines)
 	}
 }
 

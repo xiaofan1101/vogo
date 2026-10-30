@@ -113,3 +113,21 @@ func TestBuiltinRolesStayEnabledAndPermanent(t *testing.T) {
 		t.Fatalf("custom roles can be disabled: %v", err)
 	}
 }
+
+// 停用或过期的角色改成稍后才生效，到点后同样会重新授出它的菜单和数据范围，要按重新启用检查。
+func TestScheduledRoleReactivationIsTreatedAsReactivation(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		past := gtime.New(time.Now().Add(-time.Hour))
+		future := gtime.New(time.Now().Add(time.Minute))
+
+		t.Assert(roleReactivated(consts.StatusDisabled, nil, nil, consts.StatusEnabled, nil, nil), true)
+		t.Assert(roleReactivated(consts.StatusDisabled, nil, nil, consts.StatusEnabled, future, nil), true)
+		t.Assert(roleReactivated(consts.StatusEnabled, nil, past, consts.StatusEnabled, future, nil), true)
+		t.Assert(roleReactivated(consts.StatusDisabled, future, nil, consts.StatusEnabled, future, nil), true)
+		// 已经启用（含等待生效）的角色调整时间不是重新授出。
+		t.Assert(roleReactivated(consts.StatusEnabled, future, nil, consts.StatusEnabled, nil, nil), false)
+		t.Assert(roleReactivated(consts.StatusEnabled, nil, nil, consts.StatusEnabled, future, nil), false)
+		t.Assert(roleReactivated(consts.StatusDisabled, nil, nil, consts.StatusDisabled, nil, nil), false)
+		t.Assert(roleReactivated(consts.StatusDisabled, nil, nil, consts.StatusEnabled, nil, past), false)
+	})
+}

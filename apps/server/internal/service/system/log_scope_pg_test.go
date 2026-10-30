@@ -73,3 +73,27 @@ func TestLogDeleteAndCleanFollowDataScopePostgres(t *testing.T) {
 		return nil
 	})
 }
+
+// 异步导出等后台任务的上下文里没有登录时的用户名；按用户名过滤的“仅本人”范围要用账号当前的用户名，否则导出为空。
+func TestSelfScopedLoginLogsWorkWithoutAUsernameInContextPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeSelf, []string{"monitor:login-log:list"}); err != nil {
+			return err
+		}
+		actorName, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.Actor}).Fields("username").Value()
+		if err != nil {
+			return err
+		}
+		if _, err := dao.SysLoginLog.Ctx(ctx).TX(tx).Data(do.SysLoginLog{Id: utility.GenID(), TenantId: consts.DefaultTenantId, Username: actorName.String(), Status: 1}).Insert(); err != nil {
+			return err
+		}
+		scope, err := Role().CurrentDataScopeTx(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if scope.Username != actorName.String() {
+			return fmt.Errorf("a self scope must use the account's username, got %q", scope.Username)
+		}
+		return nil
+	})
+}

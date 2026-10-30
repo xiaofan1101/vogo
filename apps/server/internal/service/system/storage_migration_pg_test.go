@@ -14,7 +14,11 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
 	"vogo/internal/model"
+	"vogo/internal/model/do"
+	"vogo/internal/model/entity"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
@@ -280,6 +284,41 @@ func TestStorageMigrationCanBeStoppedPostgres(t *testing.T) {
 	}
 	if err := StorageConfig().StopMigration(platformContext(), id); err == nil {
 		t.Fatal("a migration that is no longer running cannot be stopped again")
+	}
+}
+
+// 停止迁移时正在处理的那一批也要停下，不能继续复制、改指向并改写已停止记录的进度。
+func TestStoppingAMigrationStopsTheBatchInFlightPostgres(t *testing.T) {
+	tenant := pgtest.NewTenant(t)
+	sourceRoot, targetRoot := t.TempDir(), t.TempDir()
+	source := insertLocalStorageConfig(t, sourceRoot)
+	target := insertLocalStorageConfig(t, targetRoot)
+	first := insertCommittedAttachment(t, tenant, source, sourceRoot, "a.txt", "a", 1)
+	insertCommittedAttachment(t, tenant, source, sourceRoot, "b.txt", "b", 1)
+	id, err := StorageConfig().StartMigration(platformContext(), source, target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var inFlight entity.SysStorageMigration
+	if err := dbmodel.Public(context.Background(), dao.SysStorageMigration).Where(do.SysStorageMigration{Id: id}).Scan(&inFlight); err != nil {
+		t.Fatal(err)
+	}
+	if err := StorageConfig().StopMigration(platformContext(), id); err != nil {
+		t.Fatal(err)
+	}
+	if err := processStorageMigration(context.Background(), inFlight); err != nil {
+		t.Fatal(err)
+	}
+	row, err := g.DB().GetOne(context.Background(), `SELECT migrated_count, cursor_attachment_id FROM public.sys_storage_migration WHERE id=$1`, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if row["migrated_count"].Int() != 0 || row["cursor_attachment_id"].Int64() != 0 {
+		t.Fatalf("a stopped migration must not keep copying, got %v", row)
+	}
+	config, err := g.DB().GetValue(context.Background(), `SELECT storage_config_id FROM shared.sys_attachment WHERE id=$1`, first)
+	if err != nil || config.Int64() != source {
+		t.Fatalf("files must stay on the source after the migration stopped, got %v %v", config, err)
 	}
 }
 

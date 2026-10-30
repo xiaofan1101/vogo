@@ -1,10 +1,10 @@
 <script lang="ts" setup>
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { useUserStore } from '@vben/stores';
 
-import { message, type TreeSelectProps } from 'ant-design-vue';
+import { message, TreeSelect, type TreeSelectProps } from 'ant-design-vue';
 
 import { type DeptApi, getDeptListApi } from '#/api/system/dept';
 import { getPostListApi, type PostApi } from '#/api/system/post';
@@ -123,53 +123,57 @@ async function loadOptions() {
   postList.value = postData.items;
 }
 
-watch(open, async (val) => {
+watch(open, (val) => {
   if (val) {
-    await loadOptions();
-    await nextTick();
-    validityMode.value =
-      props.record?.validFrom || props.record?.validUntil ? 'limited' : 'permanent';
-    formState.value = props.record
-      ? {
-          avatar: props.record.avatar,
-          // The API returns "0" for users without a department; leave the picker empty instead.
-          deptId:
-            props.record.deptId && props.record.deptId !== '0' ? props.record.deptId : undefined,
-          deptScopeIds: props.record.deptScopeIds || [],
-          email: props.record.email,
-          gender: props.record.gender,
-          id: props.record.id,
-          phone: props.record.phone,
-          postIds: props.record.postIds,
-          realName: props.record.realName,
-          remark: props.record.remark,
-          roleIds: props.record.roleIds || [],
-          sort: props.record.sort,
-          status: props.record.status,
-          username: props.record.username,
-          validFrom: props.record.validFrom,
-          validUntil: props.record.validUntil,
-        }
-      : {
-          avatar: '',
-          deptId: undefined,
-          deptScopeIds: [],
-          email: '',
-          gender: 1,
-          password: '',
-          phone: '',
-          postIds: '',
-          realName: '',
-          remark: '',
-          roleIds: [],
-          sort: 0,
-          status: 1,
-          username: '',
-          validFrom: undefined,
-          validUntil: undefined,
-        };
+    resetForm();
+    // 选项加载失败时请求拦截器已提示；表单已按当前记录重置，不会留着上一条记录。
+    void loadOptions().catch(() => {});
   }
 });
+
+function resetForm() {
+  validityMode.value =
+    props.record?.validFrom || props.record?.validUntil ? 'limited' : 'permanent';
+  formState.value = props.record
+    ? {
+        avatar: props.record.avatar,
+        // The API returns "0" for users without a department; leave the picker empty instead.
+        deptId:
+          props.record.deptId && props.record.deptId !== '0' ? props.record.deptId : undefined,
+        deptScopeIds: props.record.deptScopeIds || [],
+        email: props.record.email,
+        gender: props.record.gender,
+        id: props.record.id,
+        phone: props.record.phone,
+        postIds: props.record.postIds,
+        realName: props.record.realName,
+        remark: props.record.remark,
+        roleIds: props.record.roleIds || [],
+        sort: props.record.sort,
+        status: props.record.status,
+        username: props.record.username,
+        validFrom: props.record.validFrom,
+        validUntil: props.record.validUntil,
+      }
+    : {
+        avatar: '',
+        deptId: undefined,
+        deptScopeIds: [],
+        email: '',
+        gender: 1,
+        password: '',
+        phone: '',
+        postIds: '',
+        realName: '',
+        remark: '',
+        roleIds: [],
+        sort: 0,
+        status: 1,
+        username: '',
+        validFrom: undefined,
+        validUntil: undefined,
+      };
+}
 
 function handleValidityModeChange(mode: ValidityMode) {
   if (mode === 'permanent') {
@@ -297,6 +301,7 @@ async function handleOk() {
           :placeholder="
             $t('system.texts.canAdditionallyViewDataFromSelectedDepartmentsAndTheirSubdepartments')
           "
+          :show-checked-strategy="TreeSelect.SHOW_PARENT"
           tree-checkable
           tree-default-expand-all
         />

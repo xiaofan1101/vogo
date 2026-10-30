@@ -19132,6 +19132,12 @@
           },
           "dataScope": {
             "default": 3,
+            "enum": [
+              1,
+              2,
+              3,
+              4
+            ],
             "format": "int32",
             "type": "integer"
           },
@@ -19173,6 +19179,10 @@
           },
           "status": {
             "default": 1,
+            "enum": [
+              1,
+              2
+            ],
             "format": "int32",
             "type": "integer"
           },
@@ -19219,6 +19229,12 @@
           },
           "dataScope": {
             "default": 3,
+            "enum": [
+              1,
+              2,
+              3,
+              4
+            ],
             "format": "int32",
             "type": "integer"
           },
@@ -19260,6 +19276,10 @@
           },
           "status": {
             "default": 1,
+            "enum": [
+              1,
+              2
+            ],
             "format": "int32",
             "type": "integer"
           },

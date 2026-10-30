@@ -317,6 +317,11 @@ func processStorageMigration(ctx context.Context, migration entity.SysStorageMig
 			return err
 		}
 		for _, row := range rows {
+			// 管理员随时可能停止迁移，每个文件前都重新确认，停止后本批剩下的文件不再复制。
+			running, err := storageMigrationRunningNow(ctx, migration.Id)
+			if err != nil || !running {
+				return err
+			}
 			copyErr := relocateAttachment(ctx, scope.Id, migration.SourceConfigId, target, driver, row)
 			var retry storageMigrationRetryError
 			if errors.As(copyErr, &retry) {
@@ -335,6 +340,11 @@ func processStorageMigration(ctx context.Context, migration entity.SysStorageMig
 		Where(do.SysStorageMigration{Id: migration.Id, Status: storageMigrationRunning}).
 		Data(do.SysStorageMigration{Status: storageMigrationDone, FinishedAt: gtime.Now()}).Update()
 	return err
+}
+
+func storageMigrationRunningNow(ctx context.Context, id int64) (bool, error) {
+	count, err := dbmodel.Public(ctx, dao.SysStorageMigration).Where(do.SysStorageMigration{Id: id, Status: storageMigrationRunning}).Count()
+	return count > 0, err
 }
 
 func stopStorageMigration(ctx context.Context, id int64, reason string) error {
@@ -377,7 +387,8 @@ func recordStorageMigrationProgress(ctx context.Context, id int64, tenantId stri
 		data.FailedCount = gdb.Raw("failed_count+1")
 		data.LastError = "附件 " + strconv.FormatInt(attachmentId, 10) + "：" + message
 	}
-	_, err := dbmodel.Public(ctx, dao.SysStorageMigration).Where(do.SysStorageMigration{Id: id}).Data(data).Update()
+	// 停止后的记录保持停止时的进度。
+	_, err := dbmodel.Public(ctx, dao.SysStorageMigration).Where(do.SysStorageMigration{Id: id, Status: storageMigrationRunning}).Data(data).Update()
 	return err
 }
 
@@ -411,6 +422,9 @@ func relocateAttachment(ctx context.Context, tenantId string, sourceId int64, ta
 		},
 	}
 	object, locator, err := driver.Plan(ctx, tenantId, row.Id, source)
+	if errors.Is(err, errObjectExceedsSinglePut) {
+		return storageMigrationSourceError{err: err}
+	}
 	if err != nil {
 		return storageMigrationRetryError{err: err}
 	}

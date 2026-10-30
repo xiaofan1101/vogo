@@ -664,6 +664,9 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 				}
 			}
 			if currentAccess.DeptId != req.DeptId {
+				if err := ensureOwnDeptChangeAllowedTx(ctx, tx, req.Id); err != nil {
+					return err
+				}
 				if req.DeptId > 0 {
 					if err := EnsureDeptScopeGrantAssignable(ctx, []int64{req.DeptId}); err != nil {
 						return err
@@ -690,6 +693,9 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 				return err
 			}
 			if err = ensureBuiltinAdminRolesManageableTx(ctx, tx, tenantId, userId, append(slices.Clone(currentRoleIds), nextRoleIds...)); err != nil {
+				return err
+			}
+			if err = ensureOwnAdminRoleKeptTx(ctx, tx, tenantId, req.Id, currentRoleIds, nextRoleIds); err != nil {
 				return err
 			}
 			currentPermanentSuper := currentHasSuperRole &&
@@ -1358,6 +1364,9 @@ func setUserDeptTx(ctx context.Context, tx gdb.TX, tenantId string, id, deptId i
 	}
 	if current["dept_id"].Int64() == deptId {
 		return nil
+	}
+	if err := ensureOwnDeptChangeAllowedTx(ctx, tx, id); err != nil {
+		return err
 	}
 	if err := ensureAccountDeptChangeAllowedTx(ctx, tx, tenantId, id); err != nil {
 		return err

@@ -50,13 +50,13 @@ type RoleProfile struct {
 	Id               int64       `json:"id"`
 	Name             string      `json:"name" v:"required|max-length:64#角色名称不能为空|角色名称不能超过64个字符"`
 	Code             string      `json:"code" v:"required|max-length:64#角色编码不能为空|角色编码不能超过64个字符"`
-	DataScope        int         `json:"dataScope" d:"3"`
+	DataScope        int         `json:"dataScope" d:"3" v:"in:1,2,3,4#数据范围无效"`
 	DeptIds          []int64     `json:"deptIds"`
 	FieldPermissions []string    `json:"fieldPermissions"`
 	APIPermissions   []string    `json:"apiPermissions"`
 	ValidFrom        *gtime.Time `json:"validFrom"`
 	ValidUntil       *gtime.Time `json:"validUntil"`
-	Status           int         `json:"status" d:"1"`
+	Status           int         `json:"status" d:"1" v:"in:1,2#状态值无效"`
 	Sort             int         `json:"sort" d:"0"`
 	Remark           string      `json:"remark"`
 	MenuIds          []int64     `json:"menuIds"`

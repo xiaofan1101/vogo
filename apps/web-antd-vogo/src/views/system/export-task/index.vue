@@ -106,7 +106,11 @@ function updateRefresh() {
   }
 }
 
+// 轮询和切换视图、翻页的请求可能交错返回，只采用最后一次发出的请求结果。
+let latestRequest = 0;
+
 async function loadData(silent = false) {
+  const request = ++latestRequest;
   if (!silent) loading.value = true;
   let isLoaded = false;
   try {
@@ -116,16 +120,19 @@ async function loadData(silent = false) {
       page: pagination.current,
       pageSize: pagination.pageSize,
     });
+    if (request !== latestRequest) return;
     rows.value = data.items;
     pagination.total = data.total;
     isLoaded = true;
   } finally {
-    loading.value = false;
-    // 离开页面或加载失败后停止轮询，避免后台持续请求或每隔几秒重复报错；手动刷新可恢复。
-    if (isLoaded && !isUnmounted) {
-      updateRefresh();
-    } else {
-      stopRefresh();
+    if (request === latestRequest) {
+      loading.value = false;
+      // 离开页面或加载失败后停止轮询，避免后台持续请求或每隔几秒重复报错；手动刷新可恢复。
+      if (isLoaded && !isUnmounted) {
+        updateRefresh();
+      } else {
+        stopRefresh();
+      }
     }
   }
 }

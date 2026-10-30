@@ -109,3 +109,11 @@ func TestInvalidSavedTenantValuesFallBackToThePlatform(t *testing.T) {
 		}
 	}
 }
+
+// S3、OSS 单次上传最大 5 GB，上传上限不能配得比它大，否则大文件要到写入存储时才失败。
+func TestUploadSizeLimitFitsASingleObjectStoragePut(t *testing.T) {
+	maxSize, _ := DefinitionFor("upload.maxSizeMb")
+	if maxSize.Max > 5120 {
+		t.Fatalf("upload.maxSizeMb must not exceed 5120 MB, got %v", maxSize.Max)
+	}
+}

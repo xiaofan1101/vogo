@@ -16,7 +16,7 @@ func TestRequestLengthsMatchTheDatabaseColumns(t *testing.T) {
 	valid := map[string]any{
 		"user":    &v1.UserEditReq{Status: 1, Username: "a"},
 		"profile": &v1.UserProfileUpdateReq{},
-		"role":    &v1.RolePermissionSaveReq{RoleProfile: v1.RoleProfile{Name: "a", Code: "a"}},
+		"role":    &v1.RolePermissionSaveReq{RoleProfile: v1.RoleProfile{Name: "a", Code: "a", DataScope: 3, Status: 1}},
 		"post":    &v1.PostEditReq{Status: 1, Name: "a", Code: "a"},
 		"dept":    &v1.DeptEditReq{Status: 1, Name: "a"},
 	}
@@ -35,8 +35,8 @@ func TestRequestLengthsMatchTheDatabaseColumns(t *testing.T) {
 		"profile real name": &v1.UserProfileUpdateReq{RealName: long(65)},
 		"profile avatar":    &v1.UserProfileUpdateReq{Avatar: long(256)},
 		"profile phone":     &v1.UserProfileUpdateReq{Phone: strings.Repeat("1", 21)},
-		"role name":         &v1.RolePermissionSaveReq{RoleProfile: v1.RoleProfile{Name: long(65), Code: "a"}},
-		"role code":         &v1.RolePermissionSaveReq{RoleProfile: v1.RoleProfile{Name: "a", Code: long(65)}},
+		"role name":         &v1.RolePermissionSaveReq{RoleProfile: v1.RoleProfile{Name: long(65), Code: "a", DataScope: 3, Status: 1}},
+		"role code":         &v1.RolePermissionSaveReq{RoleProfile: v1.RoleProfile{Name: "a", Code: long(65), DataScope: 3, Status: 1}},
 		"post name":         &v1.PostEditReq{Status: 1, Name: long(65), Code: "a"},
 		"post code":         &v1.PostEditReq{Status: 1, Name: "a", Code: long(65)},
 		"dept name":         &v1.DeptEditReq{Status: 1, Name: long(65)},

@@ -76,6 +76,7 @@
     "loginIp": "登录IP",
     "invocationTarget": "调用目标",
     "topLevelDepartment": "顶级部门",
+    "departmentOutsideDataScope": "范围外的上级部门",
     "topLevelMenu": "顶级菜单",
     "scheduledTasks": "系统任务",
     "accessTokenValidityInMinutes": "访问令牌有效分钟数",

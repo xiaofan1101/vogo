@@ -75,6 +75,10 @@ func validateRoleUpdate(current roleProtectionState, code string, dataScope, sta
 	if current.IsBuiltin && (status != consts.StatusEnabled || validFrom != nil || validUntil != nil) {
 		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "系统内置角色必须永久启用")
 	}
+	// 租户里没有平台超级管理员兜底，租户管理员角色缩小数据范围后就没人能再放宽。
+	if current.IsBuiltin && current.Code == consts.RoleCodeTenantAdmin && dataScope != DataScopeAll {
+		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "租户管理员角色必须拥有全部数据权限")
+	}
 	if current.Code == consts.RoleCodePlatformSuperAdmin {
 		if current.TenantId != consts.DefaultTenantId {
 			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "平台超级管理员角色只能属于 default 租户")
@@ -250,6 +254,10 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 			if err = ensureMenusGrantableTx(ctx, tx, tenantId, addedInt64s(req.MenuIds, currentMenuIds)); err != nil {
 				return err
 			}
+			// 租户管理员角色的菜单随套餐同步；移除后租户里没人能再加回来。
+			if before != nil && before.Role.IsBuiltin && before.Role.Code == consts.RoleCodeTenantAdmin && len(addedInt64s(currentMenuIds, req.MenuIds)) > 0 {
+				return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "租户管理员角色的菜单由套餐决定，不能移除")
+			}
 		}
 		if req.CatalogVersion != "" || req.FieldPermissions != nil || req.APIPermissions != nil || req.MenuIds != nil {
 			catalog, err := rolePermissionCatalogTx(ctx, tx, tenantId)
@@ -260,6 +268,15 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 				return permissionConflict()
 			}
 			if err := validateWorkspaceGrants(catalog, before, req); err != nil {
+				return err
+			}
+		}
+		if req.FieldPermissions != nil {
+			var current []string
+			if before != nil {
+				current = before.Role.FieldPermissions
+			}
+			if err := ensureFieldModesGrantableTx(ctx, tx, tenantId, current, req.FieldPermissions); err != nil {
 				return err
 			}
 		}

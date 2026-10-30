@@ -101,3 +101,25 @@ describe('department leader', () => {
     expect(api.userList).not.toHaveBeenCalled();
   });
 });
+
+describe('department edit modal', () => {
+  it('shows the opened department even when the department tree fails to load', async () => {
+    api.deptList.mockRejectedValue(new Error('offline'));
+    await mountEdit(record);
+    const nameField = [...document.querySelectorAll('.ant-form-item')].find((item) =>
+      item.textContent?.includes('system.texts.departmentName'),
+    );
+    expect(nameField?.querySelector<HTMLInputElement>('input')?.value).toBe('研发部');
+  });
+
+  // 只能管理本部门及以下的管理员看不到自己范围根部门的上级，选择框不能显示一串编号。
+  it('names a parent outside the data scope instead of showing its ID', async () => {
+    api.deptList.mockResolvedValue([]);
+    await mountEdit({ ...record, pid: '99' });
+    const selections = [...document.querySelectorAll('.ant-select-selection-item')].map((item) =>
+      item.textContent?.trim(),
+    );
+    expect(selections).toContain('system.texts.departmentOutsideDataScope');
+    expect(selections).not.toContain('99');
+  });
+});

@@ -137,6 +137,8 @@ function handleDelete(record: OperLogApi.Item) {
     title: $t('system.texts.confirmDeletion'),
     async onOk() {
       await deleteOperLogApi([record.id]);
+      // 删掉的行不能留在勾选里，否则之后的批量操作会整批失败。
+      clearBatchSelection();
       message.success($t('system.texts.operationSuccessful'));
       await loadData();
     },
@@ -149,6 +151,7 @@ function handleClean() {
     title: $t('system.texts.confirmClear'),
     async onOk() {
       await cleanOperLogApi();
+      clearBatchSelection();
       message.success($t('system.texts.operationSuccessful'));
       await loadData();
     },

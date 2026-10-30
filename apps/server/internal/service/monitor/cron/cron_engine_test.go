@@ -7,17 +7,19 @@ import (
 	"testing"
 	"time"
 
+	"vogo/internal/inputerror"
 	"vogo/internal/security/safelog"
 )
 
 func TestValidateCronTaskRejectsInvalidScheduleAndUnknownHandler(t *testing.T) {
 	engine := &sCronEngine{registry: make(map[string]CronFunc)}
 	engine.Register("known", func(context.Context) error { return nil })
-	if err := engine.ValidateTask(context.Background(), "known", "not-a-cron"); err == nil {
-		t.Fatal("invalid cron expression was accepted")
-	}
-	if err := engine.ValidateTask(context.Background(), "unknown", "0 * * * * *"); err == nil {
-		t.Fatal("unregistered handler was accepted")
+	// 这两类都是使用者能改正的输入问题，要返回明确提示，不能变成“系统内部错误”。
+	for _, attempt := range []struct{ target, expression string }{{"known", "not-a-cron"}, {"known", "0 0 0 30 2 *"}, {"unknown", "0 * * * * *"}} {
+		err := engine.ValidateTask(context.Background(), attempt.target, attempt.expression)
+		if _, ok := inputerror.ClientMessage(err); !ok {
+			t.Fatalf("%+v must be rejected with a client message, got %v", attempt, err)
+		}
 	}
 	if err := engine.ValidateTask(context.Background(), "known", "0 * * * * *"); err != nil {
 		t.Fatal(err)

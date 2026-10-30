@@ -39,7 +39,7 @@ const (
 	attachmentQueueStatusPending        = "pending"
 	attachmentQueueStatusProcessing     = "processing"
 	AttachmentQueueStatusDone           = "done"
-	// attachmentProvisioningStaleAfter 是一次上传最长允许的耗时；最大 10 GB 的文件在慢速网络下也要能传完，
+	// attachmentProvisioningStaleAfter 是一次上传最长允许的耗时；最大 5 GB 的文件在慢速网络下也要能传完，
 	// 超过后才视为中断的上传，由补偿流程清理对象。
 	attachmentProvisioningStaleAfter = 6 * time.Hour
 	attachmentDeleteLeaseDuration    = 5 * time.Minute

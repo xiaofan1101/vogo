@@ -163,7 +163,7 @@ func editDictTypeTx(ctx context.Context, tx gdb.TX, req *model.DictTypeEditInput
 			return inputerror.Invalid("系统内置字典不能修改编码或停用")
 		}
 		if row["type"].String() != req.Type {
-			if err := relations.ValidateDeletedDataReferences(ctx, tx, "sys_dict_type", req.Id, false); err != nil {
+			if err := relations.ValidateNaturalKeyReferences(ctx, tx, "sys_dict_type", req.Id); err != nil {
 				return err
 			}
 		}

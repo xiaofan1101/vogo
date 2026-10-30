@@ -161,7 +161,8 @@ func TestCSVExportsRevalidateActorSessionForEveryBoundedPage(t *testing.T) {
 			t.Fatalf("async export creation must preserve the authenticated actor, missing %s", expected)
 		}
 	}
-	worker := sourcecheck.FunctionBody(t, sourcecheck.Read(t, "exporttask/export_task.go"), "buildExportTaskFile")
+	workerSource := sourcecheck.Read(t, "exporttask/export_task.go")
+	worker := sourcecheck.FunctionBody(t, workerSource, "buildExportTaskFile") + sourcecheck.FunctionBody(t, workerSource, "memberExportInput")
 	for _, expected := range []string{"ActorUserId: envelope.ActorUserId", "ActorSessionVersion: envelope.ActorSessionVersion"} {
 		if strings.Count(worker, expected) != 2 {
 			t.Fatalf("both async CSV export types must propagate the actor authority, missing %s", expected)

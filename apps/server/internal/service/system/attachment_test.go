@@ -290,6 +290,37 @@ func TestSaveAttachmentSourceRejectsDeclaredSizeMismatch(t *testing.T) {
 	if _, err := os.Stat(destination); !os.IsNotExist(err) {
 		t.Fatalf("mismatched attachment must be removed, stat error=%v", err)
 	}
+	if entries, err := os.ReadDir(filepath.Dir(destination)); err != nil || len(entries) != 0 {
+		t.Fatalf("no temporary file may stay behind, got %d entries %v", len(entries), err)
+	}
+}
+
+// 迁移中断会在固定路径留下同一附件的文件，重试必须能覆盖它，否则迁移每次都失败直到停止。
+func TestSaveAttachmentSourceReplacesALeftoverFile(t *testing.T) {
+	dir := t.TempDir()
+	destination := filepath.Join(dir, "1.txt")
+	if err := os.WriteFile(destination, []byte("par"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	source := attachmentUploadSource{
+		name:       "1.txt",
+		size:       5,
+		relocating: true,
+		open: func() (io.ReadCloser, error) {
+			return io.NopCloser(strings.NewReader("whole")), nil
+		},
+	}
+	if err := saveAttachmentSource(source, destination); err != nil {
+		t.Fatalf("a leftover file at the destination must be replaced, got %v", err)
+	}
+	content, err := os.ReadFile(destination)
+	if err != nil || string(content) != "whole" {
+		t.Fatalf("destination must hold the new content, got %q %v", content, err)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("no temporary file may stay behind, got %d entries %v", len(entries), err)
+	}
 }
 
 func testAttachmentMultipartFileHeader(t *testing.T, name string, content []byte) *multipart.FileHeader {

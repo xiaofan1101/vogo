@@ -119,7 +119,7 @@ var definitions = []Definition{
 
 	{Key: "export.retentionDays", Group: "export", Name: "导出保留天数", Remark: "成功导出文件的保留天数", Kind: KindNumber, Default: "7", Min: 1, Max: 90, Inherit: true, TenantLimit: LimitAtMostPlatform},
 
-	{Key: "upload.maxSizeMb", Group: "upload", Name: "上传大小上限 MB", Remark: "单文件上传大小上限", Kind: KindNumber, Default: "100", Min: 1, Max: 10240, Inherit: true, TenantLimit: LimitAtMostPlatform},
+	{Key: "upload.maxSizeMb", Group: "upload", Name: "上传大小上限 MB", Remark: "单文件上传大小上限；S3、OSS 单次上传最大 5 GB", Kind: KindNumber, Default: "100", Min: 1, Max: 5120, Inherit: true, TenantLimit: LimitAtMostPlatform},
 	{Key: "upload.allowedExt", Group: "upload", Name: "允许文件后缀", Remark: "逗号分隔，留空表示不限制", Kind: KindText, Default: ".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip", Inherit: true, TenantLimit: LimitSubsetOfPlatform},
 	{Key: "upload.signUrlExpireSeconds", Group: "upload", Name: "签名链接有效秒数", Remark: "私有文件临时访问链接有效时间，最长 1 小时", Kind: KindNumber, Default: "300", Min: 60, Max: 3600, Inherit: true, TenantLimit: LimitAtMostPlatform},
 
@@ -193,7 +193,11 @@ func (d Definition) validateKind(value string) error {
 			return inputerror.Invalid(d.Name + "不能超过 " + strconv.Itoa(limit) + " 个字符")
 		}
 	case KindImage:
-		if value != "" && (len(value) > maxConfigImageLength || !isImageAddress(value)) {
+		// 与设置页输入框一样按字符数限长。
+		if len([]rune(value)) > maxConfigImageLength {
+			return inputerror.Invalid(d.Name + "不能超过 " + strconv.Itoa(maxConfigImageLength) + " 个字符")
+		}
+		if value != "" && !isImageAddress(value) {
 			return inputerror.Invalid(d.Name + "只能是 https 地址或以 / 开头的站内路径")
 		}
 	case KindColor:

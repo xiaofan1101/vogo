@@ -76,6 +76,7 @@
     "loginIp": "Login IP",
     "invocationTarget": "Invocation target",
     "topLevelDepartment": "Top-level department",
+    "departmentOutsideDataScope": "Parent department outside your data scope",
     "topLevelMenu": "Top-level menu",
     "scheduledTasks": "System tasks",
     "accessTokenValidityInMinutes": "Access token validity in minutes",

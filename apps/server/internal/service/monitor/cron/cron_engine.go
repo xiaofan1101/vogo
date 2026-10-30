@@ -13,6 +13,7 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/inputerror"
 	monitorservice "vogo/internal/service/monitor"
 	systemservice "vogo/internal/service/system"
 	systemconfig "vogo/internal/service/system/config"
@@ -79,12 +80,15 @@ func builtInCronFuncs() map[string]CronFunc {
 	}
 }
 
+// ValidateTask 表达式和调用目标都是使用者能改正的输入，返回明确提示而不是内部错误。
 func (s *sCronEngine) ValidateTask(_ context.Context, invokeTarget, expression string) error {
 	if _, ok := s.handler(strings.TrimSpace(invokeTarget)); !ok {
-		return fmt.Errorf("未注册的任务函数: %s", invokeTarget)
+		return inputerror.Invalid(fmt.Sprintf("未注册的任务函数: %s", invokeTarget))
 	}
-	_, _, err := planCronSchedule(expression, 0, time.Time{}, time.Now())
-	return err
+	if _, _, err := planCronSchedule(expression, 0, time.Time{}, time.Now()); err != nil {
+		return inputerror.Invalid(err.Error())
+	}
+	return nil
 }
 
 func isGlobalCronFunc(invokeTarget string) bool {

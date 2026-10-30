@@ -36,3 +36,22 @@ func TestEditRequestsRejectValuesLongerThanTheColumns(t *testing.T) {
 		}
 	}
 }
+
+// 角色的数据范围和状态只有固定几种取值，其他值在入口就要拒绝，不能存进库里变成无法识别的范围。
+func TestRoleSaveRejectsUnknownDataScopeAndStatus(t *testing.T) {
+	ctx := context.Background()
+	valid := RoleProfile{Name: "角色", Code: "role", DataScope: 3, Status: 1}
+	if err := gvalid.New().Data(RolePermissionSaveReq{RoleProfile: valid}).Run(ctx); err != nil {
+		t.Fatalf("a valid role must be accepted, got %v", err)
+	}
+	for name, profile := range map[string]RoleProfile{
+		"data scope 0": {Name: "角色", Code: "role", DataScope: 0, Status: 1},
+		"data scope 9": {Name: "角色", Code: "role", DataScope: 9, Status: 1},
+		"status 0":     {Name: "角色", Code: "role", DataScope: 3, Status: 0},
+		"status 9":     {Name: "角色", Code: "role", DataScope: 3, Status: 9},
+	} {
+		if err := gvalid.New().Data(RolePermissionSaveReq{RoleProfile: profile}).Run(ctx); err == nil {
+			t.Errorf("%s must be rejected", name)
+		}
+	}
+}

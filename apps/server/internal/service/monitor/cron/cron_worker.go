@@ -10,9 +10,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/bizctx"
-	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/model/do"
+	"vogo/internal/consts"
 	"vogo/internal/security/safelog"
 	"vogo/internal/tenancy"
 )
@@ -26,42 +24,15 @@ func (s *sCronEngine) schedulerLoop(ctx context.Context) {
 			return
 		case <-ticker.C:
 		}
-		// Page database reads without sleeping between pages. An artificial pause
-		// per page would turn healthy tenants' scheduled occurrences into misfires.
-		for cursor := ""; ; {
-			tenants, err := cronTenantPage(ctx, cursor)
-			if err != nil {
-				g.Log().Errorf(ctx, "定时任务租户读取失败 error=%s", safelog.DiagnosticError(err))
-				break
-			}
-			for _, tenant := range tenants {
-				if ctx.Err() != nil {
-					return
-				}
-				if err := s.tickTenant(ctx, tenant); err != nil {
-					g.Log().Errorf(ctx, "定时任务调度失败 tenant=%s error=%s", tenant, safelog.DiagnosticError(err))
-				}
-			}
-			if len(tenants) < 20 {
-				break
-			}
-			cursor = tenants[len(tenants)-1]
-		}
+		s.schedulerTick(ctx)
 	}
 }
 
-func cronTenantPage(ctx context.Context, cursor string) ([]string, error) {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	var tenants []string
-	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		values, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Fields("id").Where(do.Tenant{Status: 1}).WhereGT("id", cursor).Order("id").Limit(20).Array()
-		for _, value := range values {
-			tenants = append(tenants, value.String())
-		}
-		return err
-	})
-	return tenants, err
+// 定时任务处理器都是平台级的，租户没有定时任务入口（租户调度用任务中心），所以只调度平台租户。
+func (s *sCronEngine) schedulerTick(ctx context.Context) {
+	if err := s.tickTenant(ctx, consts.DefaultTenantId); err != nil {
+		g.Log().Errorf(ctx, "定时任务调度失败 error=%s", safelog.DiagnosticError(err))
+	}
 }
 
 func (s *sCronEngine) tickTenant(parent context.Context, tenant string) error {

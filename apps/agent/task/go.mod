@@ -2,6 +2,8 @@ module vogo-task-agent
 
 go 1.24
 
+toolchain go1.26.10
+
 require (
 	github.com/gogf/gf/v2 v2.10.4
 	golang.org/x/sys v0.35.0

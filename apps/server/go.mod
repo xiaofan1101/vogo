@@ -2,6 +2,8 @@ module vogo
 
 go 1.26
 
+toolchain go1.26.10
+
 require (
 	cloud.google.com/go/kms v1.33.0
 	github.com/Azure/azure-sdk-for-go/sdk/azcore v1.22.0

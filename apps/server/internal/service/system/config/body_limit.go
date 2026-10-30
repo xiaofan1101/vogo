@@ -18,11 +18,10 @@ const (
 	UploadMaxSizeMbKey = "upload.maxSizeMb"
 
 	bodyLimitsRefreshInterval = 30 * time.Second
-	// multipartOverheadBytes 是上传请求里文件以外的表单字段和分隔符的余量。
-	multipartOverheadBytes = 1 << 20
 )
 
 // BodyLimits 是接口请求体上限：上传接口跟随平台的上传大小上限，其他接口用平台的接口请求大小上限。
+// 上传接口的表单余量由中间件另加，这里保留配置的值，超限提示才能和配置一致。
 type BodyLimits struct {
 	RequestBytes int64
 	UploadBytes  int64
@@ -83,5 +82,5 @@ func bodyLimitsFrom(platform map[string]string) BodyLimits {
 		number, _ := strconv.ParseInt(value, 10, 64)
 		return number << 20
 	}
-	return BodyLimits{RequestBytes: megabytes(RequestMaxBodyMbKey), UploadBytes: megabytes(UploadMaxSizeMbKey) + multipartOverheadBytes}
+	return BodyLimits{RequestBytes: megabytes(RequestMaxBodyMbKey), UploadBytes: megabytes(UploadMaxSizeMbKey)}
 }

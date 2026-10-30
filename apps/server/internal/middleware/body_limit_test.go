@@ -22,31 +22,39 @@ import (
 	systemconfig "vogo/internal/service/system/config"
 )
 
-// 请求体上限来自系统配置：上传接口跟随上传大小上限，其他接口用接口请求大小上限，超出时给出明确提示。
+// 请求体上限来自系统配置：上传接口跟随上传大小上限并留出表单余量，其他接口用接口请求大小上限；
+// 超出时不管是否声明长度，都提示配置的上限。
 func TestRequestBodyLimitFollowsSystemConfig(t *testing.T) {
-	limits := systemconfig.BodyLimits{RequestBytes: 1024, UploadBytes: 4096}
+	limits := systemconfig.BodyLimits{RequestBytes: 1024, UploadBytes: 1 << 20}
 	baseURL := serveBodyLimit(t, func(context.Context) systemconfig.BodyLimits { return limits })
+	const uploadLimitMessage = "请求内容超过 1 MB 上限"
 
 	for _, test := range []struct {
 		name    string
 		path    string
 		size    int
 		upload  bool
+		chunked bool
 		allowed bool
+		message string
 	}{
 		{name: "small json", path: "/api/v1/admin/user/edit", size: 512, allowed: true},
-		{name: "json over the request limit", path: "/api/v1/admin/user/edit", size: 2048},
+		{name: "json over the request limit", path: "/api/v1/admin/user/edit", size: 2048, message: "请求内容超过"},
 		{name: "upload over the request limit but within the upload limit", path: "/api/v1/admin/attachment/upload", size: 2048, upload: true, allowed: true},
-		{name: "upload over the upload limit", path: "/api/v1/admin/attachment/upload", size: 8192, upload: true},
-		{name: "multipart to a non-upload route uses the request limit", path: "/api/v1/admin/user/edit", size: 2048, upload: true},
+		{name: "upload of exactly the upload limit", path: "/api/v1/admin/attachment/upload", size: 1 << 20, upload: true, allowed: true},
+		{name: "upload over the upload limit", path: "/api/v1/admin/attachment/upload", size: 2<<20 + 64<<10, upload: true, message: uploadLimitMessage},
+		{name: "multipart to a non-upload route uses the request limit", path: "/api/v1/admin/user/edit", size: 2048, upload: true, message: "请求内容超过"},
+		{name: "chunked upload of exactly the upload limit", path: "/api/v1/admin/attachment/upload", size: 1 << 20, upload: true, chunked: true, allowed: true},
+		{name: "chunked upload over the upload limit", path: "/api/v1/admin/attachment/upload", size: 2<<20 + 64<<10, upload: true, chunked: true, message: uploadLimitMessage},
+		{name: "chunked json over the request limit", path: "/api/v1/admin/user/edit", size: 2048, chunked: true, message: "请求内容超过"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			status, body := postBody(t, baseURL+test.path, test.size, test.upload)
+			status, body := postBody(t, baseURL+test.path, test.size, test.upload, test.chunked)
 			if test.allowed && (status != http.StatusOK || !strings.Contains(body, "read")) {
 				t.Fatalf("request within the limit must reach the handler, status=%d body=%s", status, body)
 			}
-			if !test.allowed && !strings.Contains(body, "请求内容超过") {
-				t.Fatalf("request over the limit must be rejected with a clear message, status=%d body=%s", status, body)
+			if !test.allowed && !strings.Contains(body, test.message) {
+				t.Fatalf("request over the limit must be rejected with %q, status=%d body=%s", test.message, status, body)
 			}
 		})
 	}
@@ -125,7 +133,8 @@ func serveBodyLimit(t *testing.T, limits func(context.Context) systemconfig.Body
 	return fmt.Sprintf("http://127.0.0.1:%d", server.GetListenedPort())
 }
 
-func postBody(t *testing.T, url string, size int, upload bool) (int, string) {
+// chunked 为真时不声明长度，模拟分块传输的请求。
+func postBody(t *testing.T, url string, size int, upload, chunked bool) (int, string) {
 	t.Helper()
 	var body bytes.Buffer
 	contentType := "application/json"
@@ -142,7 +151,11 @@ func postBody(t *testing.T, url string, size int, upload bool) (int, string) {
 		body.WriteString(`{"name":"` + strings.Repeat("a", size) + `"}`)
 	}
 	client := http.Client{Timeout: 3 * time.Second}
-	response, err := client.Post(url, contentType, &body)
+	var reader io.Reader = &body
+	if chunked {
+		reader = io.MultiReader(&body)
+	}
+	response, err := client.Post(url, contentType, reader)
 	if err != nil {
 		t.Fatal(err)
 	}

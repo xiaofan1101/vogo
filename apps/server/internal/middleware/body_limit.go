@@ -53,6 +53,5 @@ func RequestBodyLimit(limits func(context.Context) systemconfig.BodyLimits) ghtt
 }
 
 func rejectBodyTooLarge(r *ghttp.Request, limit int64) {
-	r.Response.Status = http.StatusRequestEntityTooLarge
-	r.SetError(gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "请求内容超过 "+strconv.FormatInt(limit>>20, 10)+" MB 上限"))
+	r.SetError(gerror.NewCode(gcode.New(consts.CodeBodyTooLarge, "", nil), "请求内容超过 "+strconv.FormatInt(limit>>20, 10)+" MB 上限"))
 }

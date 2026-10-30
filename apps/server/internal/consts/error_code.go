@@ -12,6 +12,7 @@ const (
 const (
 	CodeParamMissing = 20001 // 参数缺失
 	CodeParamInvalid = 20002 // 参数格式错误
+	CodeBodyTooLarge = 20003 // 请求内容超过上限
 )
 
 // 业务错误 30xxx

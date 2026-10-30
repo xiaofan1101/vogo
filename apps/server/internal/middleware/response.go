@@ -153,6 +153,9 @@ func clientErrorHTTPStatus(code int) int {
 	if code == consts.CodePermissionConflict {
 		return http.StatusConflict
 	}
+	if code == consts.CodeBodyTooLarge {
+		return http.StatusRequestEntityTooLarge
+	}
 	if code == consts.CodeNotLoggedIn || code == consts.CodeTokenExpired || code == consts.CodeInvalidToken || code == gcode.CodeNotAuthorized.Code() {
 		return http.StatusUnauthorized
 	}

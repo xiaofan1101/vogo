@@ -53,7 +53,7 @@ func TestRequestBodyLimitFollowsSystemConfig(t *testing.T) {
 			if test.allowed && (status != http.StatusOK || !strings.Contains(body, "read")) {
 				t.Fatalf("request within the limit must reach the handler, status=%d body=%s", status, body)
 			}
-			if !test.allowed && !strings.Contains(body, test.message) {
+			if !test.allowed && (status != http.StatusRequestEntityTooLarge || !strings.Contains(body, test.message)) {
 				t.Fatalf("request over the limit must be rejected with %q, status=%d body=%s", test.message, status, body)
 			}
 		})

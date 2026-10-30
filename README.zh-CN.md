@@ -27,7 +27,7 @@ Vogo 是一个多租户业务系统，由 GoFrame Server、Vue/Vben 管理后台
 
 ```sh
 pnpm install --frozen-lockfile
-go install github.com/gogf/gf/cmd/gf/v2@v2.10.0
+go install github.com/gogf/gf/cmd/gf/v2@v2.10.4
 ```
 
 由操作者准备**空 PostgreSQL 数据库**，使用有创建角色权限的初始化账号，依次执行 [public.sql](apps/server/manifest/sql/public.sql) 和 [shared.sql](apps/server/manifest/sql/shared.sql)。它们是当前初始化快照，不是可以反复运行的升级脚本，不能在已初始化的库上重复执行。Server 运行使用受限应用角色，不使用初始化管理员权限；细则见 [数据库约束](docs/database-development.md)。

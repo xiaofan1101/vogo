@@ -27,7 +27,7 @@ From this repository's root:
 
 ```sh
 pnpm install --frozen-lockfile
-go install github.com/gogf/gf/cmd/gf/v2@v2.10.0
+go install github.com/gogf/gf/cmd/gf/v2@v2.10.4
 ```
 
 Prepare an **empty PostgreSQL database** as the operator. With an initialization account allowed to create roles, execute [public.sql](apps/server/manifest/sql/public.sql) and then [shared.sql](apps/server/manifest/sql/shared.sql). These are current initialization snapshots, not repeatable upgrade scripts. Do not run them again on an initialized database. Runtime database access uses the restricted application role; initialization privileges do not belong to the Server process. See [database rules](docs/database-development.md).

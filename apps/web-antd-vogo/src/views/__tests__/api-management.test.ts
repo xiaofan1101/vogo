@@ -8,9 +8,10 @@ import APIManagement from '../api-management/index.vue';
 
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
+  post: vi.fn(),
   route: { path: '/api-management/groups' },
 }));
-vi.mock('#/api/request', () => ({ requestClient: { get: mocks.get } }));
+vi.mock('#/api/request', () => ({ requestClient: { get: mocks.get, post: mocks.post } }));
 vi.mock('vue-router', () => ({ useRoute: () => mocks.route }));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
 vi.mock('@vben/icons', () => ({ IconifyIcon: { render: () => null } }));
@@ -27,6 +28,7 @@ async function flush() {
 }
 beforeEach(() => {
   mocks.get.mockReset().mockResolvedValue({ items: [], total: 0 });
+  mocks.post.mockReset().mockResolvedValue({ id: '1', token: '' });
 });
 afterEach(() => {
   cleanup.splice(0).forEach((close) => close());
@@ -60,4 +62,45 @@ describe('empty API management pages', () => {
       if (mode === 'apis') expect(document.body.textContent).toContain(labels.createGroupFirst);
     },
   );
+});
+
+describe('token expiry', () => {
+  async function openTokenDrawer() {
+    mocks.route.path = '/api-management/tokens';
+    const host = document.createElement('div');
+    document.body.append(host);
+    const app = createApp({ render: () => h(APIManagement) });
+    app.use(Antd);
+    app.mount(host);
+    cleanup.push(() => {
+      app.unmount();
+      host.remove();
+    });
+    await flush();
+    host.querySelector<HTMLButtonElement>('.api-actions .ant-btn-primary')!.click();
+    await flush();
+  }
+  const expiryField = () =>
+    [...document.querySelectorAll('.ant-drawer-body .ant-form-item')].find((item) =>
+      item.textContent?.includes(labels.expiresAt),
+    )!;
+
+  // 过期时间要明确选择：默认永不过期；选择指定时间后必须选一个时间，不能留空当成永久。
+  it('defaults to never expiring and requires a time once a set expiry is chosen', async () => {
+    await openTokenDrawer();
+    expect(expiryField().textContent).toContain(labels.neverExpires);
+    expect(expiryField().querySelector('.ant-picker')).toBeNull();
+
+    const option = [...expiryField().querySelectorAll('.ant-segmented-item')].find((item) =>
+      item.textContent?.includes(labels.expiresAtTime),
+    )!;
+    option.querySelector<HTMLInputElement>('input')!.click();
+    await flush();
+    expect(expiryField().querySelector('.ant-picker')).not.toBeNull();
+
+    document.querySelector<HTMLButtonElement>('.api-drawer-footer .ant-btn-primary')!.click();
+    await flush();
+    expect(expiryField().textContent).toContain(labels.expiryRequired);
+    expect(mocks.post).not.toHaveBeenCalled();
+  });
 });

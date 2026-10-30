@@ -62,6 +62,8 @@ const apiForm = reactive<APIScope & Partial<APIRegistration>>({ ...scopeDefaults
 const groupForm = reactive<Partial<APIGroup>>({});
 const tokenForm = reactive<APIScope & Partial<APIToken>>({ ...scopeDefaults() });
 const expiry = ref<ReturnType<typeof dayjs>>();
+// 过期时间要明确选择：永不过期，或用时间选择器指定一个晚于现在的时间。
+const expiryMode = ref<'at' | 'never'>('never');
 const formRef = ref<{ validate: () => Promise<unknown> }>();
 let loadVersion = 0;
 async function load() {
@@ -138,7 +140,24 @@ const columns = computed(() =>
       ? groupColumns.value
       : tokenColumns.value,
 );
-const datePickerPresets = computed(() => createDatePickerPresets(dayjs(), $t));
+// 过期时间只能选将来的时间，预设也只保留将来的选项。
+const expiryPresets = computed(() =>
+  createDatePickerPresets(dayjs(), $t).filter((preset) => preset.value.isAfter(dayjs())),
+);
+function isPastDay(current: ReturnType<typeof dayjs>) {
+  return current.isBefore(dayjs(), 'day');
+}
+const expiryRules = [
+  {
+    validator: () => {
+      if (expiryMode.value === 'never') return Promise.resolve();
+      if (!expiry.value) return Promise.reject(new Error(t('expiryRequired')));
+      return expiry.value.isAfter(dayjs())
+        ? Promise.resolve()
+        : Promise.reject(new Error(t('expiryInPast')));
+    },
+  },
+];
 const rules = { required: true, message: t('required') };
 const registeredCodes = computed(
   () => new Set(apis.value.filter((api) => api.registered).map((api) => api.code)),
@@ -195,6 +214,7 @@ async function edit(record?: APIGroup | APIRegistration | APIToken) {
       record ?? {},
     );
     expiry.value = tokenForm.expiresAt ? dayjs(tokenForm.expiresAt) : undefined;
+    expiryMode.value = expiry.value ? 'at' : 'never';
     roles.value = (await getAPIBindingOptionsApi('role')).items;
   }
   open.value = true;
@@ -218,7 +238,7 @@ async function performSave() {
     else {
       const result = await saveAPITokenApi({
         ...tokenForm,
-        expiresAt: expiry.value?.toISOString() ?? '',
+        expiresAt: expiryMode.value === 'at' ? (expiry.value?.toISOString() ?? '') : '',
       });
       secret.value = result.token ?? '';
     }
@@ -389,7 +409,7 @@ onMounted(load);
           {{
             record.expiresAt
               ? dayjs(record.expiresAt).format('YYYY-MM-DD HH:mm:ss')
-              : t('permanent')
+              : t('neverExpires')
           }}
         </template>
         <template v-else-if="column.key === 'lastUsedAt'">
@@ -547,15 +567,25 @@ onMounted(load);
           />
         </a-form-item>
         <a-divider orientation="left">{{ t('businessScope') }}</a-divider><ScopeFields :value="tokenForm" @change="Object.assign(tokenForm, $event)" />
-        <a-form-item :label="t('expiresAt')">
-          <a-date-picker
-            v-model:value="expiry"
-            :presets="datePickerPresets"
-            show-time
-            format="YYYY-MM-DD HH:mm:ss"
-            :placeholder="t('permanent')"
-            class="w-full"
-          />
+        <a-form-item :label="t('expiresAt')" name="expiresAt" :rules="expiryRules">
+          <a-space direction="vertical" class="w-full">
+            <a-segmented
+              v-model:value="expiryMode"
+              :options="[
+                { label: t('neverExpires'), value: 'never' },
+                { label: t('expiresAtTime'), value: 'at' },
+              ]"
+            />
+            <a-date-picker
+              v-if="expiryMode === 'at'"
+              v-model:value="expiry"
+              :disabled-date="isPastDay"
+              :presets="expiryPresets"
+              show-time
+              format="YYYY-MM-DD HH:mm:ss"
+              class="w-full"
+            />
+          </a-space>
         </a-form-item>
         <a-form-item :label="t('status')">
           <a-radio-group v-model:value="tokenForm.status">

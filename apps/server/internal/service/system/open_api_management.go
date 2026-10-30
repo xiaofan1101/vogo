@@ -236,6 +236,12 @@ func (s *sOpenAPIManagement) SaveAPI(ctx context.Context, in model.OpenAPIRegist
 		if err := requireManagedAPIPermission(ctx, "open-api:api:publish"); err != nil {
 			return 0, err
 		}
+		// 启用的公开接口任何人都能调用，等同于交出这项业务能力；停用不受限。
+		if in.Status == 1 {
+			if err := ensureOpenAPICodesGrantable(ctx, []string{in.Code}); err != nil {
+				return 0, err
+			}
+		}
 	}
 	id := in.Id
 	err := ownAPITx(ctx, func(ctx context.Context, tx gdb.TX) error {
@@ -363,6 +369,12 @@ func apiTokenExpiry(value string) (*gtime.Time, error) {
 	}
 	return gtime.NewFromTime(t), nil
 }
+
+// sameTokenExpiry 前端按秒提交时间，比较时忽略秒以下的差别。
+func sameTokenExpiry(stored, submitted *gtime.Time) bool {
+	return stored != nil && submitted != nil && stored.Time.Truncate(time.Second).Equal(submitted.Time.Truncate(time.Second))
+}
+
 func (s *sOpenAPIManagement) SaveToken(ctx context.Context, in model.OpenAPITokenInput) (int64, string, error) {
 	if in.NamespaceScopes == nil {
 		in.NamespaceScopes = []string{}
@@ -390,6 +402,9 @@ func (s *sOpenAPIManagement) SaveToken(ctx context.Context, in model.OpenAPIToke
 				return managedAPIInvalid("Token 不存在或不属于当前租户")
 			}
 		}
+		if expiry != nil && !expiry.After(gtime.Now()) && (id == 0 || !sameTokenExpiry(existing.ExpiresAt, expiry)) {
+			return managedAPIInvalid("过期时间必须晚于当前时间")
+		}
 		unchangedRevocation := id > 0 && in.Status == 2 && in.RoleId == existing.RoleId && sameAPIScope(in.OpenAPIScope, apiScope(existing.ConfigAppId, existing.ConfigEnvironmentId, existing.JobId, existing.NamespaceScopes))
 		var role openAPIRoleState
 		if err := dao.AdminRole.Ctx(ctx).TX(tx).Fields("id,status,valid_from,valid_until,api_permissions").Where(do.AdminRole{TenantId: tenant, Id: in.RoleId}).LockUpdate().Scan(&role); err != nil && !dbmodel.IsNoRows(err) {
@@ -400,6 +415,12 @@ func (s *sOpenAPIManagement) SaveToken(ctx context.Context, in model.OpenAPIToke
 		}
 		if !unchangedRevocation {
 			if err := validateAPIScopeTx(ctx, tx, tenant, in.OpenAPIScope, "", false, true); err != nil {
+				return err
+			}
+		}
+		// 保存后仍启用的 Token 等同于交出它的能力；停用永远可以，权限不够的人也能撤销。
+		if in.Status == 1 {
+			if err := ensureOpenAPITokenGrantable(ctx, role, in.OpenAPIScope); err != nil {
 				return err
 			}
 		}
@@ -450,6 +471,21 @@ func (s *sOpenAPIManagement) RotateToken(ctx context.Context, id int64) (string,
 	}
 	err = ownAPITx(ctx, func(ctx context.Context, tx gdb.TX) error {
 		tenant := bizctx.TenantID(ctx)
+		// 轮换会把新明文交给操作人；Token 停用时也要检查，否则别人启用后这份明文就能用。
+		var existing entity.OpenApiToken
+		if err := dao.OpenApiToken.Ctx(ctx).TX(tx).Fields(apiTokenFields).Where(do.OpenApiToken{TenantId: tenant, Id: id}).LockUpdate().Scan(&existing); err != nil && !dbmodel.IsNoRows(err) {
+			return err
+		}
+		if existing.Id == 0 {
+			return managedAPIInvalid("Token 不存在或不属于当前租户")
+		}
+		var role openAPIRoleState
+		if err := dao.AdminRole.Ctx(ctx).TX(tx).Fields("id,status,valid_from,valid_until,api_permissions").Where(do.AdminRole{TenantId: tenant, Id: existing.RoleId}).Scan(&role); err != nil && !dbmodel.IsNoRows(err) {
+			return err
+		}
+		if err := ensureOpenAPITokenGrantable(ctx, role, apiScope(existing.ConfigAppId, existing.ConfigEnvironmentId, existing.JobId, existing.NamespaceScopes)); err != nil {
+			return err
+		}
 		if err := apiAffected(dao.OpenApiToken.Ctx(ctx).TX(tx).Where(do.OpenApiToken{TenantId: tenant, Id: id}).Data(do.OpenApiToken{TokenKey: key, SecretHash: hash, UpdatedBy: bizctx.UserID(ctx)}).Update()); err != nil {
 			return err
 		}
@@ -586,6 +622,7 @@ func validateNewManagedAPIGrants(ctx context.Context, tx gdb.TX, before *model.R
 	if err != nil {
 		return err
 	}
+	added := []string{}
 	for _, code := range values {
 		if slices.Contains(old, code) {
 			continue
@@ -593,6 +630,8 @@ func validateNewManagedAPIGrants(ctx context.Context, tx gdb.TX, before *model.R
 		if !slices.ContainsFunc(rows, func(r model.OpenAPIPermission) bool { return r.Code == code && r.Enabled }) {
 			return managedAPIInvalid("请先在 API 管理中注册、分组并启用接口，再授予调用权限")
 		}
+		added = append(added, code)
 	}
-	return nil
+	// 绑定这个角色的 Token 会立即得到新加的能力，按授出业务权限检查。
+	return ensureOpenAPICodesGrantable(ctx, added)
 }

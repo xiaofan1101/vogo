@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -246,14 +245,11 @@ func rolePermissionCatalogTx(ctx context.Context, tx gdb.TX, tenantID string) (*
 			}
 		}
 		output.Fields = visible
+		// 租户套餐里有对应的业务权限，才能把开放 API 授给角色。
 		apis := []model.OpenAPIPermission{}
 		for _, api := range output.APIs {
-			prefix := "config-center:"
-			if api.Code == OpenAPIJobTrigger {
-				prefix = "job-center:"
-			}
 			for _, menu := range output.Menus {
-				if menu.Assignable && strings.HasPrefix(menu.AuthCode, prefix) {
+				if menu.Assignable && menu.AuthCode == openAPIBusinessPermissions[api.Code] {
 					apis = append(apis, api)
 					break
 				}

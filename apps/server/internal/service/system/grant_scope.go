@@ -141,11 +141,16 @@ func ensureRoleReactivationGrantableTx(ctx context.Context, tx gdb.TX, tenantId 
 	var role struct {
 		DataScope        int      `json:"data_scope"`
 		FieldPermissions []string `json:"field_permissions"`
+		APIPermissions   []string `json:"api_permissions"`
 	}
-	if err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: tenantId, Id: roleId}).Fields("data_scope, field_permissions").Scan(&role); err != nil {
+	if err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: tenantId, Id: roleId}).Fields("data_scope, field_permissions, api_permissions").Scan(&role); err != nil {
 		return err
 	}
 	if err := ensureFieldModesGrantableTx(ctx, tx, tenantId, nil, role.FieldPermissions); err != nil {
+		return err
+	}
+	// 重新生效的角色会让绑定它的 Token 恢复开放 API 能力。
+	if err := ensureOpenAPICodesGrantable(ctx, role.APIPermissions); err != nil {
 		return err
 	}
 	depts, err := dao.AdminRoleDept.Ctx(ctx).TX(tx).Where(do.AdminRoleDept{TenantId: tenantId, RoleId: roleId}).Fields("dept_id").Array()

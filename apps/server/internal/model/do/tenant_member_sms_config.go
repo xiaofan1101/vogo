@@ -24,8 +24,8 @@ type TenantMemberSmsConfig struct {
 	HourLimit             any         //
 	DayLimit              any         //
 	TenantDayLimit        any         //
-	UpdatedAt             *gtime.Time //
 	CodeExpireMinutes     any         // 验证码有效期（分钟）；签发时写入过期时间，修改配置使旧版本验证码失效
 	MaxAttempts           any         // 单条验证码最多错误验证次数；配置版本必须一致
 	ResendIntervalSeconds any         // 同一租户同一手机号两次发送的最短间隔（秒）
+	UpdatedAt             *gtime.Time //
 }

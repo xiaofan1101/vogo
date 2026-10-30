@@ -29,7 +29,7 @@ type SysAttachmentColumns struct {
 	Ext             string //
 	MimeType        string //
 	Driver          string //
-	StorageConfigId string // 上传时使用的平台存储配置 public.sys_storage_config.id
+	StorageConfigId string // 上传时使用的平台存储配置 sys_storage_config.id
 	Path            string //
 	Status          string //
 	CreatedBy       string //

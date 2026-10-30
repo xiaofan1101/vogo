@@ -29,8 +29,8 @@ type TenantMemberIdentityEventColumns struct {
 	Action     string //
 	ResultCode string //
 	TraceId    string //
-	CreatedAt  string //
 	EventAt    string // 经供应商签名验证的事件时间；撤销时间水位使用，普通审计允许为空
+	CreatedAt  string //
 }
 
 // tenantMemberIdentityEventColumns holds the columns for the table tenant_member_identity_event.
@@ -43,8 +43,8 @@ var tenantMemberIdentityEventColumns = TenantMemberIdentityEventColumns{
 	Action:     "action",
 	ResultCode: "result_code",
 	TraceId:    "trace_id",
-	CreatedAt:  "created_at",
 	EventAt:    "event_at",
+	CreatedAt:  "created_at",
 }
 
 // NewTenantMemberIdentityEventDao creates and returns a new DAO object for table data access.

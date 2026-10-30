@@ -21,6 +21,9 @@ type AdminNoticeDao struct {
 
 // AdminNoticeColumns defines and stores column names for the table admin_notice.
 type AdminNoticeColumns struct {
+	SourceKind       string // 通知来源分类：公告、系统提醒或任务告警
+	SourceKey        string // 系统事件幂等标识，弱引用；允许源事件清理后失联
+	DeliverySettings string // 首次发布的渠道与短信模板变量配置；发布后修改不重复投递
 	Id               string //
 	TenantId         string //
 	Title            string //
@@ -39,13 +42,13 @@ type AdminNoticeColumns struct {
 	UpdatedAt        string //
 	DeletedAt        string //
 	DeleteBatchId    string // 所属主记录删除批次；独立删除为空
-	SourceKind       string // 通知来源分类：公告、系统提醒或任务告警
-	SourceKey        string // 系统事件幂等标识，弱引用；允许源事件清理后失联
-	DeliverySettings string // 首次发布的渠道与短信模板变量配置；发布后修改不重复投递
 }
 
 // adminNoticeColumns holds the columns for the table admin_notice.
 var adminNoticeColumns = AdminNoticeColumns{
+	SourceKind:       "source_kind",
+	SourceKey:        "source_key",
+	DeliverySettings: "delivery_settings",
 	Id:               "id",
 	TenantId:         "tenant_id",
 	Title:            "title",
@@ -64,9 +67,6 @@ var adminNoticeColumns = AdminNoticeColumns{
 	UpdatedAt:        "updated_at",
 	DeletedAt:        "deleted_at",
 	DeleteBatchId:    "delete_batch_id",
-	SourceKind:       "source_kind",
-	SourceKey:        "source_key",
-	DeliverySettings: "delivery_settings",
 }
 
 // NewAdminNoticeDao creates and returns a new DAO object for table data access.

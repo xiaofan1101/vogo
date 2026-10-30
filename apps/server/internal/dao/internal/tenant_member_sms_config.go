@@ -32,10 +32,10 @@ type TenantMemberSmsConfigColumns struct {
 	HourLimit             string //
 	DayLimit              string //
 	TenantDayLimit        string //
-	UpdatedAt             string //
 	CodeExpireMinutes     string // 验证码有效期（分钟）；签发时写入过期时间，修改配置使旧版本验证码失效
 	MaxAttempts           string // 单条验证码最多错误验证次数；配置版本必须一致
 	ResendIntervalSeconds string // 同一租户同一手机号两次发送的最短间隔（秒）
+	UpdatedAt             string //
 }
 
 // tenantMemberSmsConfigColumns holds the columns for the table tenant_member_sms_config.
@@ -51,10 +51,10 @@ var tenantMemberSmsConfigColumns = TenantMemberSmsConfigColumns{
 	HourLimit:             "hour_limit",
 	DayLimit:              "day_limit",
 	TenantDayLimit:        "tenant_day_limit",
-	UpdatedAt:             "updated_at",
 	CodeExpireMinutes:     "code_expire_minutes",
 	MaxAttempts:           "max_attempts",
 	ResendIntervalSeconds: "resend_interval_seconds",
+	UpdatedAt:             "updated_at",
 }
 
 // NewTenantMemberSmsConfigDao creates and returns a new DAO object for table data access.

@@ -18,7 +18,7 @@ type SysAttachment struct {
 	Ext             string      `json:"ext"               orm:"ext"               description:""`
 	MimeType        string      `json:"mime_type"         orm:"mime_type"         description:""`
 	Driver          string      `json:"driver"            orm:"driver"            description:""`
-	StorageConfigId int64       `json:"storage_config_id" orm:"storage_config_id" description:"上传时使用的平台存储配置 public.sys_storage_config.id"`
+	StorageConfigId int64       `json:"storage_config_id" orm:"storage_config_id" description:"上传时使用的平台存储配置 sys_storage_config.id"`
 	Path            string      `json:"path"              orm:"path"              description:""`
 	Status          int         `json:"status"            orm:"status"            description:""`
 	CreatedBy       int64       `json:"created_by"        orm:"created_by"        description:""`

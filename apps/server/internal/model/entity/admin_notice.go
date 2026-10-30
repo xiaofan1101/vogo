@@ -11,6 +11,9 @@ import (
 
 // AdminNotice is the golang structure for table admin_notice.
 type AdminNotice struct {
+	SourceKind       string      `json:"source_kind"       orm:"source_kind"       description:"通知来源分类：公告、系统提醒或任务告警"`
+	SourceKey        string      `json:"source_key"        orm:"source_key"        description:"系统事件幂等标识，弱引用；允许源事件清理后失联"`
+	DeliverySettings *gjson.Json `json:"delivery_settings" orm:"delivery_settings" description:"首次发布的渠道与短信模板变量配置；发布后修改不重复投递"`
 	Id               int64       `json:"id"                orm:"id"                description:""`
 	TenantId         string      `json:"tenant_id"         orm:"tenant_id"         description:""`
 	Title            string      `json:"title"             orm:"title"             description:""`
@@ -29,7 +32,4 @@ type AdminNotice struct {
 	UpdatedAt        *gtime.Time `json:"updated_at"        orm:"updated_at"        description:""`
 	DeletedAt        *gtime.Time `json:"deleted_at"        orm:"deleted_at"        description:""`
 	DeleteBatchId    int64       `json:"delete_batch_id"   orm:"delete_batch_id"   description:"所属主记录删除批次；独立删除为空"`
-	SourceKind       string      `json:"source_kind"       orm:"source_kind"       description:"通知来源分类：公告、系统提醒或任务告警"`
-	SourceKey        string      `json:"source_key"        orm:"source_key"        description:"系统事件幂等标识，弱引用；允许源事件清理后失联"`
-	DeliverySettings *gjson.Json `json:"delivery_settings" orm:"delivery_settings" description:"首次发布的渠道与短信模板变量配置；发布后修改不重复投递"`
 }

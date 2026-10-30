@@ -18,6 +18,6 @@ type TenantMemberIdentityEvent struct {
 	Action     string      `json:"action"      orm:"action"      description:""`
 	ResultCode string      `json:"result_code" orm:"result_code" description:""`
 	TraceId    string      `json:"trace_id"    orm:"trace_id"    description:""`
-	CreatedAt  *gtime.Time `json:"created_at"  orm:"created_at"  description:""`
 	EventAt    *gtime.Time `json:"event_at"    orm:"event_at"    description:"经供应商签名验证的事件时间；撤销时间水位使用，普通审计允许为空"`
+	CreatedAt  *gtime.Time `json:"created_at"  orm:"created_at"  description:""`
 }

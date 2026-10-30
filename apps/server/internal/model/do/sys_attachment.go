@@ -20,7 +20,7 @@ type SysAttachment struct {
 	Ext             any         //
 	MimeType        any         //
 	Driver          any         //
-	StorageConfigId any         // 上传时使用的平台存储配置 public.sys_storage_config.id
+	StorageConfigId any         // 上传时使用的平台存储配置 sys_storage_config.id
 	Path            any         //
 	Status          any         //
 	CreatedBy       any         //

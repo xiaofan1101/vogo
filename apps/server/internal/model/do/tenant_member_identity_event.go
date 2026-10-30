@@ -20,6 +20,6 @@ type TenantMemberIdentityEvent struct {
 	Action     any         //
 	ResultCode any         //
 	TraceId    any         //
-	CreatedAt  *gtime.Time //
 	EventAt    *gtime.Time // 经供应商签名验证的事件时间；撤销时间水位使用，普通审计允许为空
+	CreatedAt  *gtime.Time //
 }

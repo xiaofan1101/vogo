@@ -44,6 +44,28 @@ func TestIdentityRedirectRateIsPerIPNotPerSourcePostgres(t *testing.T) {
 	}
 }
 
+// 企业目录密码登录按“账号 + IP”限流：一个 IP 用完次数后，其他 IP 上的同一账号照常登录。
+func TestIdentityLoginRateIsPerAccountAndIPPostgres(t *testing.T) {
+	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
+		t.Skip("requires PostgreSQL and Redis integration services")
+	}
+	source := utility.GenID()
+	username := fmt.Sprintf("ldap_rate_%d", utility.GenID())
+	prefix := utility.GenID() % 200
+	attacker := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, ClientIP: fmt.Sprintf("10.%d.1.1", prefix)})
+	var err error
+	for attempt := 0; attempt <= identityLoginAccountLimit; attempt++ {
+		err = identityLoginRate(attacker, source, username)
+	}
+	if err == nil {
+		t.Fatal("attempts beyond the limit from the same IP must be throttled")
+	}
+	owner := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, ClientIP: fmt.Sprintf("10.%d.2.1", prefix)})
+	if err := identityLoginRate(owner, source, username); err != nil {
+		t.Fatalf("another IP must not be throttled by someone else's attempts, got %v", err)
+	}
+}
+
 // 修改密码时核对旧密码与登录一样限流，持有会话的人不能借此爆破原密码。
 func TestChangePasswordIsRateLimitedPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {

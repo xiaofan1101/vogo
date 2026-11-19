@@ -56,7 +56,7 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 	tenantId := bizctx.NormalizeTenantID(in.TenantID)
 	// 限流在查库和写登录日志之前：被拒绝的尝试不再消耗数据库和 bcrypt。
 	if in.ExternalIdentityID == 0 {
-		if err := loginRate(ctx, tenantId, "local", strings.ToLower(strings.TrimSpace(in.Username)), localLoginIPLimit, localLoginAccountLimit); err != nil {
+		if err := localLoginRate(ctx, tenantId, strings.ToLower(strings.TrimSpace(in.Username))); err != nil {
 			g.Log().Warningf(ctx, "后台本地登录被限流 tenant=%s ip=%s", tenantId, bizctx.ClientIP(ctx))
 			return nil, err
 		}

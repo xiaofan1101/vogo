@@ -458,7 +458,7 @@ func (s *sIdentitySource) Items(ctx context.Context, q model.IdentityQuery) ([]m
 }
 
 // 登录限流阈值：同一 IP 每分钟、同一账号每 5 分钟允许的尝试次数。本地密码登录的 IP 阈值放宽，
-// 照顾同一出口 IP 下集中登录的办公网络。
+// 照顾同一出口 IP 下集中登录的办公网络。匿名登录的账号计数按“账号 + IP”分开，见 accountAtClientIP。
 const (
 	identityLoginIPLimit       = 30
 	identityLoginAccountLimit  = 10
@@ -468,8 +468,18 @@ const (
 	changePasswordAccountLimit = 5
 )
 
+func localLoginRate(ctx context.Context, tenant, username string) error {
+	return loginRate(ctx, tenant, "local", accountAtClientIP(ctx, username), localLoginIPLimit, localLoginAccountLimit)
+}
+
 func identityLoginRate(ctx context.Context, source int64, username string) error {
-	return loginRate(ctx, bizctx.TenantID(ctx), "identity", StrconvIdentity(source)+":"+username, identityLoginIPLimit, identityLoginAccountLimit)
+	return loginRate(ctx, bizctx.TenantID(ctx), "identity", accountAtClientIP(ctx, StrconvIdentity(source)+":"+username), identityLoginIPLimit, identityLoginAccountLimit)
+}
+
+// accountAtClientIP 匿名登录的账号计数按“账号 + IP”分开：同一 IP 对同一账号的尝试受限，其他 IP 上的账号主人不受影响，
+// 匿名请求锁不住别人的账号。分散到多个 IP 的猜测由每个 IP 的阈值、失败锁定和密码强度策略限制。
+func accountAtClientIP(ctx context.Context, account string) string {
+	return account + "@" + bizctx.ClientIP(ctx)
 }
 
 // identityRedirectRate 发起企业登录、接收 SAML 断言时还不知道是谁，只按 IP 限流；
@@ -479,6 +489,7 @@ func identityRedirectRate(ctx context.Context, source int64) error {
 }
 
 // changePasswordRate 修改密码要核对旧密码，与登录一样限流，持有会话的人不能借此爆破原密码。
+// 只有登录后才能触发，按账号计数不会被匿名请求利用，换 IP 也绕不过去。
 func changePasswordRate(ctx context.Context, tenant string, userId int64) error {
 	return loginRate(ctx, tenant, "change-password", StrconvIdentity(userId), changePasswordIPLimit, changePasswordAccountLimit)
 }

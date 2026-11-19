@@ -53,8 +53,9 @@ func TestSuccessfulLoginRecordsLastLoginTimePostgres(t *testing.T) {
 	})
 }
 
-// 本地密码登录按账号限流：同一账号短时间内尝试过多后直接拒绝，不再查库和校验密码；换 IP 也绕不过去。
-func TestLocalPasswordLoginIsRateLimitedPerAccountPostgres(t *testing.T) {
+// 本地密码登录按“账号 + IP”限流：同一 IP 对同一账号尝试过多后直接拒绝，不再查库和校验密码；
+// 其他 IP 上的账号主人不受影响，匿名请求锁不住别人的账号。
+func TestLocalPasswordLoginIsRateLimitedPerAccountAndIPPostgres(t *testing.T) {
 	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
 		t.Skip("requires PostgreSQL and Redis integration services")
 	}
@@ -64,12 +65,21 @@ func TestLocalPasswordLoginIsRateLimitedPerAccountPostgres(t *testing.T) {
 			t.Errorf("cleanup login logs: %v", err)
 		}
 	})
+	login := func(ctx context.Context) error {
+		_, err := Auth().Login(ctx, model.LoginInput{Username: username, Password: "wrong", TenantID: consts.DefaultTenantId})
+		return err
+	}
+	attacker := loginContextFromIP(consts.DefaultTenantId)
 	for attempt := 1; attempt <= localLoginAccountLimit; attempt++ {
-		if _, err := Auth().Login(loginContextFromIP(consts.DefaultTenantId), model.LoginInput{Username: username, Password: "wrong", TenantID: consts.DefaultTenantId}); err == nil || !strings.Contains(err.Error(), "用户名或密码错误") {
-			t.Fatalf("attempt %d must fail as a wrong password, got %v", attempt, err)
+		// 达到失败锁定阈值后返回“登录失败次数过多”，同样计入限流。
+		if err := login(attacker); err == nil || strings.Contains(err.Error(), "过于频繁") {
+			t.Fatalf("attempt %d must be rejected without throttling, got %v", attempt, err)
 		}
 	}
-	if _, err := Auth().Login(loginContextFromIP(consts.DefaultTenantId), model.LoginInput{Username: username, Password: "wrong", TenantID: consts.DefaultTenantId}); err == nil || !strings.Contains(err.Error(), "过于频繁") {
-		t.Fatalf("attempts beyond the account limit must be throttled, got %v", err)
+	if err := login(attacker); err == nil || !strings.Contains(err.Error(), "过于频繁") {
+		t.Fatalf("attempts beyond the limit from the same IP must be throttled, got %v", err)
+	}
+	if err := login(loginContextFromIP(consts.DefaultTenantId)); err == nil || !strings.Contains(err.Error(), "用户名或密码错误") {
+		t.Fatalf("another IP must not be throttled by someone else's attempts, got %v", err)
 	}
 }

@@ -97,6 +97,10 @@ func (c roleMemberChange) applyTx(ctx context.Context, tx gdb.TX, userId int64) 
 		}
 		return false, ensureRoleNoLongerEffectiveTx(ctx, tx, c.tenantId, userId, c.roleId)
 	}
+	// 与编辑账号一致：账号现有的权限不能超出操作人，否则先移出它的高权限角色再重置密码就能接管这个账号。
+	if err := ensureAccountWithinActorScopeTx(ctx, tx, c.tenantId, userId); err != nil {
+		return false, err
+	}
 	next := slices.DeleteFunc(slices.Clone(current), func(id int64) bool { return id == c.roleId })
 	if c.add {
 		next = append(next, c.roleId)

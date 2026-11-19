@@ -80,53 +80,62 @@ const rules = computed(() => ({
   content: [{ message: $t('system.texts.enterContent'), required: true, trigger: 'blur' }],
 }));
 
+function noticeFormState(record?: NoticeApi.Item): NoticeApi.EditParams {
+  if (!record) {
+    return {
+      title: '',
+      content: '',
+      type: 1,
+      targetType: 'all',
+      targetIds: [],
+      status: 1,
+      sort: 0,
+      remark: '',
+      deliverySettings: { channels: ['inbox'], smsVariables: {} },
+    };
+  }
+  return {
+    id: record.id,
+    title: record.title,
+    content: record.content,
+    type: record.type,
+    targetType: record.targetType,
+    targetIds: record.targetIds || [],
+    status: record.status,
+    sort: record.sort,
+    remark: record.remark,
+    deliverySettings: record.deliverySettings
+      ? {
+          ...record.deliverySettings,
+          channels: record.deliverySettings.channels?.length
+            ? record.deliverySettings.channels
+            : ['inbox'],
+          smsVariables: { ...record.deliverySettings.smsVariables },
+        }
+      : { channels: ['inbox'], smsVariables: {} },
+  };
+}
+
+const canListUsers = computed(() => hasAccessByCodes(['system:user:list']));
+
 watch(open, async (val) => {
-  if (val) {
+  if (!val) return;
+  // 先按当前记录重置表单再加载选项：选项加载失败（例如没有用户列表权限）时不能保留上一次的内容，
+  // 否则「编辑」会不带 id 保存成一条新公告。
+  formState.value = noticeFormState(props.record);
+  userOptions.value = [];
+  await nextTick();
+  if (canListUsers.value) {
     const users = await getUserListApi({ page: 1, pageSize: 100, status: 1 });
     userOptions.value = users.items.map((user: UserApi.Item) => ({
       label: `${user.realName || user.username} (${user.username})`,
       value: user.id,
     }));
-    if (canUseTemplates.value) await loadMessageTemplates();
-    if (canSendExternal.value) {
-      templates.value = (await getNotificationTemplatesApi()).items;
-      channelOptions.value = (await getNotificationChannelOptionsApi()).items;
-    }
-    await nextTick();
-    if (props.record) {
-      formState.value = {
-        id: props.record.id,
-        title: props.record.title,
-        content: props.record.content,
-        type: props.record.type,
-        targetType: props.record.targetType,
-        targetIds: props.record.targetIds || [],
-        status: props.record.status,
-        sort: props.record.sort,
-        remark: props.record.remark,
-        deliverySettings: props.record.deliverySettings
-          ? {
-              ...props.record.deliverySettings,
-              channels: props.record.deliverySettings.channels?.length
-                ? props.record.deliverySettings.channels
-                : ['inbox'],
-              smsVariables: { ...props.record.deliverySettings.smsVariables },
-            }
-          : { channels: ['inbox'], smsVariables: {} },
-      };
-    } else {
-      formState.value = {
-        title: '',
-        content: '',
-        type: 1,
-        targetType: 'all',
-        targetIds: [],
-        status: 1,
-        sort: 0,
-        remark: '',
-        deliverySettings: { channels: ['inbox'], smsVariables: {} },
-      };
-    }
+  }
+  if (canUseTemplates.value) await loadMessageTemplates();
+  if (canSendExternal.value) {
+    templates.value = (await getNotificationTemplatesApi()).items;
+    channelOptions.value = (await getNotificationChannelOptionsApi()).items;
   }
 });
 

@@ -151,7 +151,15 @@ func identitySecretAuthorityChanged(old, next directory.Config) bool {
 }
 
 // ensureIdentityMappingRolesGrantableTx 身份源映射的角色会在登录时授予账号，新增的映射按授予角色的规则检查。
-func ensureIdentityMappingRolesGrantableTx(ctx context.Context, tx gdb.TX, tenant string, sourceId int64, mappings []model.IdentityMapping) error {
+func ensureIdentityMappingRolesGrantableTx(ctx context.Context, tx gdb.TX, tenant string, sourceId int64, mappings []model.IdentityMapping, all bool) error {
+	if all {
+		// 重新启用身份源或打开首次登录建号会让全部映射重新授出角色，与重新启用角色一样整体检查。
+		roles := make([]int64, 0, len(mappings))
+		for _, mapping := range mappings {
+			roles = append(roles, mapping.RoleId)
+		}
+		return ensureRolesGrantableTx(ctx, tx, tenant, roles)
+	}
 	added, err := addedIdentityMappingRolesTx(ctx, tx, sourceId, mappings)
 	if err != nil {
 		return err
@@ -319,13 +327,25 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 				return err
 			}
 			// Application or directory authority cannot be silently swapped underneath stable identity bindings.
-			if old.AppID != in.Config.AppID || old.CorpID != in.Config.CorpID || old.LDAPURL != in.Config.LDAPURL || old.IDAttr != in.Config.IDAttr || old.IssuerURL != in.Config.IssuerURL || federationAuthorityChanged(old, in.Config) {
+			authorityChanged := old.AppID != in.Config.AppID || old.CorpID != in.Config.CorpID || old.LDAPURL != in.Config.LDAPURL || old.IDAttr != in.Config.IDAttr || old.IssuerURL != in.Config.IssuerURL || federationAuthorityChanged(old, in.Config)
+			if authorityChanged || samlSigningCertChanged(old, in.Config) {
 				n, err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, SourceId: id}).Count()
 				if err != nil {
 					return err
 				}
-				if n > 0 {
+				if n > 0 && authorityChanged {
 					return identityError("已有身份绑定，变更目录或企业应用请创建新的身份源")
+				}
+				// IdP 证书是 SAML 断言的信任根：换成自己的证书就能伪造任意已绑定账号的登录。
+				// 证书到期轮换是正常运维，已有绑定时只允许内置管理员更换。
+				if n > 0 {
+					admin, err := actorIsBuiltinAdminTx(ctx, tx, tenant)
+					if err != nil {
+						return err
+					}
+					if !admin {
+						return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "已有身份绑定时，只有内置管理员可以更换 IdP 签名证书")
+					}
 				}
 			}
 		} else {
@@ -398,7 +418,8 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 				return identityError("身份源不能自动授予内置管理员角色")
 			}
 		}
-		if err := ensureIdentityMappingRolesGrantableTx(ctx, tx, tenant, id, in.Mappings); err != nil {
+		regrantsAll := id > 0 && (previous.Status != consts.StatusEnabled && in.Status == consts.StatusEnabled || in.AutoCreate && !previous.AutoCreate)
+		if err := ensureIdentityMappingRolesGrantableTx(ctx, tx, tenant, id, in.Mappings, regrantsAll); err != nil {
 			return err
 		}
 		encrypted, err := identityJSON(ctx, tenant, id, IdentityConfigPurpose, in.Config)
@@ -474,6 +495,15 @@ func (s *sIdentitySource) SetStatus(ctx context.Context, id, version int64, stat
 		}
 		if source.Status == status {
 			return nil
+		}
+		if status == consts.StatusEnabled {
+			mappings, err := sourceMappingsTx(ctx, tx, id)
+			if err != nil {
+				return err
+			}
+			if err := ensureIdentityMappingRolesGrantableTx(ctx, tx, tenant, id, mappings, true); err != nil {
+				return err
+			}
 		}
 		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: tenant, Id: id, Version: version}).
 			Data(do.AdminIdentitySource{Status: status, Version: version + 1, UpdatedBy: bizctx.UserID(ctx)}).Update()); err != nil {

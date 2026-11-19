@@ -174,17 +174,21 @@ func TestIdentityMappingRolesFollowTheGrantCeilingPostgres(t *testing.T) {
 			return err
 		}
 		sourceID := utility.GenID()
-		if err := ensureIdentityMappingRolesGrantableTx(ctx, tx, consts.DefaultTenantId, sourceID, []model.IdentityMapping{{ExternalGroup: "ops", RoleId: wide}}); err == nil || !strings.Contains(err.Error(), "全部数据") {
+		if err := ensureIdentityMappingRolesGrantableTx(ctx, tx, consts.DefaultTenantId, sourceID, []model.IdentityMapping{{ExternalGroup: "ops", RoleId: wide}}, false); err == nil || !strings.Contains(err.Error(), "全部数据") {
 			return fmt.Errorf("mapping a role beyond the operator's scope must be rejected, got %v", err)
 		}
 		if _, err := dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Data(do.AdminIdentityMapping{Id: utility.GenID(), TenantId: consts.DefaultTenantId, SourceId: sourceID, ExternalGroup: "ops", RoleId: wide}).Insert(); err != nil {
 			return err
 		}
-		if err := ensureIdentityMappingRolesGrantableTx(ctx, tx, consts.DefaultTenantId, sourceID, []model.IdentityMapping{{ExternalGroup: "ops", RoleId: wide}}); err != nil {
+		if err := ensureIdentityMappingRolesGrantableTx(ctx, tx, consts.DefaultTenantId, sourceID, []model.IdentityMapping{{ExternalGroup: "ops", RoleId: wide}}, false); err != nil {
 			return fmt.Errorf("keeping an existing mapping must be allowed, got %v", err)
 		}
+		// 重新启用身份源会让已有映射重新授出角色，整体按授予上限检查。
+		if err := ensureIdentityMappingRolesGrantableTx(ctx, tx, consts.DefaultTenantId, sourceID, []model.IdentityMapping{{ExternalGroup: "ops", RoleId: wide}}, true); err == nil || !strings.Contains(err.Error(), "全部数据") {
+			return fmt.Errorf("re-enabling existing mappings beyond the operator must be rejected, got %v", err)
+		}
 		// 授予单元是「外部组 + 角色」：已有角色映射给新的组，等于把这个角色授予更多人，同样要检查。
-		if err := ensureIdentityMappingRolesGrantableTx(ctx, tx, consts.DefaultTenantId, sourceID, []model.IdentityMapping{{ExternalGroup: "ops", RoleId: wide}, {ExternalGroup: "all-staff", RoleId: wide}}); err == nil || !strings.Contains(err.Error(), "全部数据") {
+		if err := ensureIdentityMappingRolesGrantableTx(ctx, tx, consts.DefaultTenantId, sourceID, []model.IdentityMapping{{ExternalGroup: "ops", RoleId: wide}, {ExternalGroup: "all-staff", RoleId: wide}}, false); err == nil || !strings.Contains(err.Error(), "全部数据") {
 			return fmt.Errorf("mapping an existing role to a new group must follow the grant ceiling, got %v", err)
 		}
 		return nil

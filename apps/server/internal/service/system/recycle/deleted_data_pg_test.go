@@ -592,3 +592,24 @@ func TestDeletedDepartmentScopeIncludesOnlyAuthorizedDeletedDescendantsPostgres(
 		return DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:dept", Ids: []int64{child}})
 	})
 }
+
+// 恢复角色会让绑定它的 Token 重新得到开放 API 能力，与重新启用角色一样要求操作人有对应的业务权限。
+func TestDeletedRoleRestoreChecksOpenAPIGrantsPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		roleID := utility.GenID()
+		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: roleID, TenantId: consts.DefaultTenantId, Name: "开放接口角色", Code: fmt.Sprintf("restore_api_%d", roleID), DataScope: systemservice.DataScopeSelf, Status: 1, ApiPermissions: gjson.New([]string{systemservice.OpenAPIJobTrigger})}).Insert(); err != nil {
+			return err
+		}
+		if err := systemservice.Role().Delete(ctx, []int64{roleID}); err != nil {
+			return err
+		}
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeAll, []string{"system:role:deleted:list", "system:role:deleted:restore"}); err != nil {
+			return err
+		}
+		err := DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:role", Ids: []int64{roleID}})
+		if err == nil || !strings.Contains(err.Error(), "开放 API") {
+			return fmt.Errorf("restoring a role with open API grants beyond the operator must be rejected, got %v", err)
+		}
+		return nil
+	})
+}

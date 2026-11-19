@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -404,6 +405,18 @@ func withAttachmentTenantTransaction(ctx context.Context, tenantID string, propa
 	})
 }
 
+// ensureTenantObjectKey 对象键按「租户 ID/日期/文件」生成。删除前确认对象属于当前租户，
+// 与本地存储限定在租户目录下一致；克隆恢复出来的租户会带着源租户的对象键，不能删到源租户的对象。
+func ensureTenantObjectKey(key, tenantID string) error {
+	segments := strings.Split(key, "/")
+	if tenantID == "" || len(segments) < 2 || segments[0] != tenantID || slices.ContainsFunc(segments, func(segment string) bool {
+		return segment == "" || segment == "." || segment == ".."
+	}) {
+		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "附件对象不属于当前租户，拒绝删除")
+	}
+	return nil
+}
+
 func deleteAttachmentObjectByLocatorOutsideTransaction(ctx context.Context, tenantID string, locator AttachmentObjectLocator) error {
 	if err := validateAttachmentObjectLocator(locator); err != nil {
 		return err
@@ -415,12 +428,18 @@ func deleteAttachmentObjectByLocatorOutsideTransaction(ctx context.Context, tena
 		}
 		return deleteLocalAttachmentObject(locator.Path, locator.LocalRoot)
 	case "s3", "minio":
+		if err := ensureTenantObjectKey(locator.Path, tenantID); err != nil {
+			return err
+		}
 		creds, err := resolveStorageCredentials(ctx, locator)
 		if err != nil {
 			return err
 		}
 		return executeS3Delete(ctx, locator.Endpoint, locator.Bucket, locator.Region, locator.Path, creds)
 	case "oss":
+		if err := ensureTenantObjectKey(locator.Path, tenantID); err != nil {
+			return err
+		}
 		creds, err := resolveStorageCredentials(ctx, locator)
 		if err != nil {
 			return err

@@ -9,6 +9,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -25,7 +26,22 @@ const (
 	attachmentArchiveMaxFiles = 50
 	attachmentArchiveMaxBytes = int64(500 << 20)
 	attachmentNameMaxLength   = 255
+	// 每个打包下载都在临时盘完整生成 zip（最大 500 MB），限制同时进行的数量，避免并发请求写满临时盘。
+	maxConcurrentAttachmentArchives = 4
 )
+
+var attachmentArchiveSlots = make(chan struct{}, maxConcurrentAttachmentArchives)
+
+// acquireAttachmentArchiveSlot 占用一个打包名额；名额用完时直接提示稍后重试，不让请求排队占着连接。
+func acquireAttachmentArchiveSlot() (func(), error) {
+	select {
+	case attachmentArchiveSlots <- struct{}{}:
+		var once sync.Once
+		return func() { once.Do(func() { <-attachmentArchiveSlots }) }, nil
+	default:
+		return nil, inputerror.Invalid("当前打包下载较多，请稍后重试")
+	}
+}
 
 // Rename 修改文件名（下载时使用的名称）；后缀必须不变，存储里的对象不动。
 func (s *sAttachment) Rename(ctx context.Context, id int64, name string) error {
@@ -98,6 +114,11 @@ func (s *sAttachment) DownloadArchive(ctx context.Context, ids []int64, open fun
 	if err != nil {
 		return err
 	}
+	release, err := acquireAttachmentArchiveSlot()
+	if err != nil {
+		return err
+	}
+	defer release()
 	archive, err := os.CreateTemp("", "vogo-archive-*.zip")
 	if err != nil {
 		return err

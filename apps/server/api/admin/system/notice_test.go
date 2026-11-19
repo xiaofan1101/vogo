@@ -2,6 +2,7 @@ package system
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/gogf/gf/v2/util/gvalid"
@@ -22,5 +23,18 @@ func TestNoticeReadBatchAcceptsFullPageOfStringIDs(t *testing.T) {
 	}
 	if err := gvalid.New().Data(NoticeInboxReadBatchReq{Ids: ids}).Run(context.Background()); err != nil {
 		t.Fatalf("a page of notification IDs was rejected by string length: %v", err)
+	}
+}
+
+// 公告会随收件箱轮询反复返回给所有收件人，内容与消息模板一样限长。
+func TestNoticeContentIsLengthLimited(t *testing.T) {
+	ok := NoticeEditReq{Title: "维护通知", Content: strings.Repeat("字", 20000), Type: 1, TargetType: "all", Status: 1}
+	if err := gvalid.New().Data(ok).Run(context.Background()); err != nil {
+		t.Fatalf("content within the limit must pass: %v", err)
+	}
+	tooLong := ok
+	tooLong.Content = strings.Repeat("字", 20001)
+	if err := gvalid.New().Data(tooLong).Run(context.Background()); err == nil {
+		t.Fatal("content beyond 20000 characters must be rejected")
 	}
 }

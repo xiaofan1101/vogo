@@ -291,6 +291,29 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 			}
 		}
 
+		// 操作人的数据范围和字段上限在写入前读取：操作人自己也可能是这个角色的成员。
+		actorScope, err := Role().CurrentDataScopeTx(ctx, tx)
+		if err != nil {
+			return err
+		}
+		reactivated := before != nil && roleReactivated(before.Role.Status, before.Role.ValidFrom, before.Role.ValidUntil, req.Status, req.ValidFrom, req.ValidUntil)
+		if reactivated {
+			if err := ensureRoleGrantsWithinActorTx(ctx, tx, tenantId, roleGrantsAfterEdit(before, req)); err != nil {
+				return err
+			}
+		}
+		if reactivated || roleEditWidensMembers(before, req) {
+			if err := ensureRoleMembersWithinActorScopeTx(ctx, tx, tenantId, req.Id, actorScope); err != nil {
+				return err
+			}
+		}
+		var memberFields *memberFieldSnapshot
+		if roleEditMayLoosenMembers(before, req) {
+			if memberFields, err = snapshotRoleMemberFieldsTx(ctx, tx, tenantId, []int64{req.Id}); err != nil {
+				return err
+			}
+		}
+
 		roleId := req.Id
 		if req.Id > 0 {
 			current, err := loadRoleProtectionStateTx(ctx, tx, tenantId, req.Id)
@@ -389,10 +412,8 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 				return err
 			}
 		}
-		if before != nil && roleReactivated(before.Role.Status, before.Role.ValidFrom, before.Role.ValidUntil, req.Status, req.ValidFrom, req.ValidUntil) {
-			if err := ensureRoleReactivationGrantableTx(ctx, tx, tenantId, roleId); err != nil {
-				return err
-			}
+		if err := ensureFieldLoosenWithinActorTx(ctx, tx, tenantId, memberFields); err != nil {
+			return err
 		}
 		if req.CatalogVersion != "" {
 			after, err := loadRolePermissionSnapshotTx(ctx, tx, tenantId, roleId, false)
@@ -467,6 +488,11 @@ func (s *sRole) Delete(ctx context.Context, ids []int64) error {
 	userId := requestContext.UserID
 
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		// 删除角色会放宽成员的字段权限，放宽后的字段不能超出操作人自己的。
+		memberFields, err := snapshotRoleMemberFieldsTx(ctx, tx, tenantId, ids)
+		if err != nil {
+			return err
+		}
 		for _, id := range batchids.UniqueInt64s(ids) {
 			current, err := loadRoleProtectionStateTx(ctx, tx, tenantId, id)
 			if err != nil {
@@ -495,7 +521,7 @@ func (s *sRole) Delete(ctx context.Context, ids []int64) error {
 				return gerror.New("角色已被删除")
 			}
 		}
-		return nil
+		return ensureFieldLoosenWithinActorTx(ctx, tx, tenantId, memberFields)
 	})
 }
 
@@ -513,6 +539,18 @@ func (s *sRole) SetStatus(ctx context.Context, ids []int64, status int) error {
 	userId := requestContext.UserID
 
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		// 停用角色会放宽成员的字段权限，放宽后的字段不能超出操作人自己的。
+		// 操作人的数据范围和字段上限在写入前读取：操作人自己也可能是这些角色的成员。
+		actorScope, err := Role().CurrentDataScopeTx(ctx, tx)
+		if err != nil {
+			return err
+		}
+		var memberFields *memberFieldSnapshot
+		if status == consts.StatusDisabled {
+			if memberFields, err = snapshotRoleMemberFieldsTx(ctx, tx, tenantId, ids); err != nil {
+				return err
+			}
+		}
 		for _, id := range ids {
 			current, err := loadRoleProtectionStateTx(ctx, tx, tenantId, id)
 			if err != nil {
@@ -541,6 +579,9 @@ func (s *sRole) SetStatus(ctx context.Context, ids []int64, status int) error {
 				if err = ensureRoleReactivationGrantableTx(ctx, tx, tenantId, id); err != nil {
 					return err
 				}
+				if err = ensureRoleMembersWithinActorScopeTx(ctx, tx, tenantId, id, actorScope); err != nil {
+					return err
+				}
 			}
 			result, err := dao.AdminRole.Ctx(ctx).TX(tx).
 				Where(do.AdminRole{Id: id, TenantId: tenantId}).
@@ -553,6 +594,6 @@ func (s *sRole) SetStatus(ctx context.Context, ids []int64, status int) error {
 				return gerror.New("角色已被删除")
 			}
 		}
-		return nil
+		return ensureFieldLoosenWithinActorTx(ctx, tx, tenantId, memberFields)
 	})
 }

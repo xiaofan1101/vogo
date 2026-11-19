@@ -2,6 +2,7 @@ package system
 
 import (
 	"context"
+	"database/sql/driver"
 	"errors"
 	"io"
 	"path/filepath"
@@ -266,8 +267,45 @@ func formatOptionalTime(value *gtime.Time) string {
 	return value.String()
 }
 
+const storageMigrationLockKey = "storage-migration-batch"
+
+// withStorageMigrationLock 同一时间只允许一个迁移批次复制文件。两个批次读到同一游标会复制同一个附件到同一目标路径，
+// 后改指向失败的一方会删掉先完成一方刚迁好的对象。批次跨多个短事务并包含外部 I/O，不能用事务锁，
+// 这里用一个专用连接持有会话级 advisory lock；拿不到锁说明已有批次在运行（包括租约过期后仍在复制的旧批次），本次跳过。
+func withStorageMigrationLock(ctx context.Context, run func() error) error {
+	db, err := g.DB().Master()
+	if err != nil {
+		return err
+	}
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	var locked bool
+	if err := conn.QueryRowContext(ctx, "SELECT pg_try_advisory_lock(hashtextextended($1,0))", storageMigrationLockKey).Scan(&locked); err != nil {
+		return err
+	}
+	if !locked {
+		g.Log().Info(ctx, "已有存储迁移批次在运行，本次跳过")
+		return nil
+	}
+	defer func() {
+		if _, err := conn.ExecContext(context.WithoutCancel(ctx), "SELECT pg_advisory_unlock(hashtextextended($1,0))", storageMigrationLockKey); err != nil {
+			g.Log().Warningf(ctx, "释放存储迁移锁失败，关闭该连接 error=%s", safelog.DiagnosticError(err))
+			// 会话锁随连接存在，解锁失败时丢弃这个连接，不能把仍持有锁的连接放回连接池。
+			_ = conn.Raw(func(any) error { return driver.ErrBadConn })
+		}
+	}()
+	return run()
+}
+
 // ProcessStorageMigrationsCron 按租户编号和附件编号顺序继续正在运行的迁移，每次最多复制一批文件。
 func ProcessStorageMigrationsCron(ctx context.Context) error {
+	return withStorageMigrationLock(ctx, func() error { return processRunningStorageMigration(ctx) })
+}
+
+func processRunningStorageMigration(ctx context.Context) error {
 	var migration entity.SysStorageMigration
 	if err := dbmodel.Public(ctx, dao.SysStorageMigration).Where(do.SysStorageMigration{Status: storageMigrationRunning}).
 		Scan(&migration); err != nil && !dbmodel.IsNoRows(err) {

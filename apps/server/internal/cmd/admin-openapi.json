@@ -16808,6 +16808,7 @@
       "admin.system.NoticeEditReq": {
         "properties": {
           "content": {
+            "maxLength": 20000,
             "type": "string"
           },
           "deliverySettings": {
@@ -16855,6 +16856,7 @@
             "type": "string"
           },
           "title": {
+            "maxLength": 128,
             "type": "string"
           },
           "type": {

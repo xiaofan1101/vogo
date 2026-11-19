@@ -128,14 +128,20 @@ func activeOrPendingAt(now time.Time, status int, validFrom, validUntil *gtime.T
 	}
 }
 
+// roleGrants 角色生效时授出的全部内容。
+type roleGrants struct {
+	MenuIds          []int64
+	DataScope        int
+	DeptIds          []int64
+	FieldPermissions []string
+	APIPermissions   []string
+}
+
 // ensureRoleReactivationGrantableTx 停用或过期的角色重新生效等同于重新授出它的菜单和数据范围，
 // 按授予角色的规则整体检查。
 func ensureRoleReactivationGrantableTx(ctx context.Context, tx gdb.TX, tenantId string, roleId int64) error {
 	menuIds, err := roleMenuIdsTx(ctx, tx, tenantId, []int64{roleId})
 	if err != nil {
-		return err
-	}
-	if err := ensureMenusGrantableTx(ctx, tx, tenantId, menuIds); err != nil {
 		return err
 	}
 	var role struct {
@@ -146,18 +152,27 @@ func ensureRoleReactivationGrantableTx(ctx context.Context, tx gdb.TX, tenantId 
 	if err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: tenantId, Id: roleId}).Fields("data_scope, field_permissions, api_permissions").Scan(&role); err != nil {
 		return err
 	}
-	if err := ensureFieldModesGrantableTx(ctx, tx, tenantId, nil, role.FieldPermissions); err != nil {
-		return err
-	}
-	// 重新生效的角色会让绑定它的 Token 恢复开放 API 能力。
-	if err := ensureOpenAPICodesGrantable(ctx, role.APIPermissions); err != nil {
-		return err
-	}
 	depts, err := dao.AdminRoleDept.Ctx(ctx).TX(tx).Where(do.AdminRoleDept{TenantId: tenantId, RoleId: roleId}).Fields("dept_id").Array()
 	if err != nil {
 		return err
 	}
-	return EnsureRoleDataScopeAssignable(ctx, role.DataScope, gconv.Int64s(depts))
+	return ensureRoleGrantsWithinActorTx(ctx, tx, tenantId, roleGrants{MenuIds: menuIds, DataScope: role.DataScope, DeptIds: gconv.Int64s(depts), FieldPermissions: role.FieldPermissions, APIPermissions: role.APIPermissions})
+}
+
+// ensureRoleGrantsWithinActorTx 角色授出的菜单、字段、开放 API 和数据范围都不能超出操作人。
+// 必须在写入前调用：操作人自己也可能是这个角色的成员，写入后读到的是已包含这个角色的权限。
+func ensureRoleGrantsWithinActorTx(ctx context.Context, tx gdb.TX, tenantId string, grants roleGrants) error {
+	if err := ensureMenusGrantableTx(ctx, tx, tenantId, grants.MenuIds); err != nil {
+		return err
+	}
+	if err := ensureFieldModesGrantableTx(ctx, tx, tenantId, nil, grants.FieldPermissions); err != nil {
+		return err
+	}
+	// 重新生效的角色会让绑定它的 Token 恢复开放 API 能力。
+	if err := ensureOpenAPICodesGrantable(ctx, grants.APIPermissions); err != nil {
+		return err
+	}
+	return EnsureRoleDataScopeAssignable(ctx, grants.DataScope, grants.DeptIds)
 }
 
 var fieldModeRank = map[string]int{fieldPermissionHidden: 0, fieldPermissionReadonly: 1, fieldPermissionEditable: 2}
@@ -165,16 +180,11 @@ var fieldModeRank = map[string]int{fieldPermissionHidden: 0, fieldPermissionRead
 // ensureFieldModesGrantableTx 角色字段比原来放宽的部分不能超出操作人自己的字段权限；before 为 nil 时按字段默认模式比较，
 // 用于授予或重新启用整个角色。持有内置管理员角色的人是租户字段配置的最终权限人，只受租户可授权目录约束。
 func ensureFieldModesGrantableTx(ctx context.Context, tx gdb.TX, tenantId string, before, after []string) error {
-	actorId := bizctx.UserID(ctx)
-	actorRoles, err := RoleIdsForUserTx(ctx, tx, tenantId, actorId)
-	if err != nil {
+	unrestricted, err := actorIsBuiltinAdminTx(ctx, tx, tenantId)
+	if err != nil || unrestricted {
 		return err
 	}
-	adminRoles, err := builtinRoleIdsByCodeTx(ctx, tx, tenantId, builtinAdminRoleCodes)
-	if err != nil || intersectsInt64s(actorRoles, adminRoles) {
-		return err
-	}
-	ceiling, err := currentFieldPermissionsTx(ctx, tx, tenantId, actorId)
+	ceiling, err := currentFieldPermissionsTx(ctx, tx, tenantId, bizctx.UserID(ctx))
 	if err != nil {
 		return err
 	}

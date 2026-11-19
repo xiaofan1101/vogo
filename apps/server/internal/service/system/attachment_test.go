@@ -725,3 +725,41 @@ func TestOssPresignedURLEncodesSpacesLikeTheOssSDK(t *testing.T) {
 		t.Fatalf("response header lost in the signed URL: %s", parsed.RawQuery)
 	}
 }
+
+// 对象存储的对象键以租户 ID 开头；克隆恢复出来的租户会带着源租户的对象键，删除时不能删到源租户的对象。
+func TestObjectStorageDeleteRejectsAnotherTenantsKey(t *testing.T) {
+	for _, driver := range []string{"s3", "minio", "oss"} {
+		for _, key := range []string{"tenant_a/20260101/1.pdf", "tenant_b/../tenant_a/20260101/1.pdf", "tenant_bb/20260101/1.pdf", "/tenant_b/20260101/1.pdf"} {
+			locator := AttachmentObjectLocator{Version: attachmentLocatorVersion, Driver: driver, Endpoint: "https://storage.invalid", Bucket: "bucket", CredentialRef: "credential", Path: key}
+			err := deleteAttachmentObjectByLocatorOutsideTransaction(context.Background(), "tenant_b", locator)
+			if err == nil || !strings.Contains(err.Error(), "不属于当前租户") {
+				t.Fatalf("%s delete of %q from tenant_b must be rejected before any request, got %v", driver, key, err)
+			}
+		}
+	}
+}
+
+// 打包下载在临时盘完整生成 zip，同时进行的数量有上限，名额用完时直接提示稍后重试。
+func TestAttachmentArchiveSlotsAreBounded(t *testing.T) {
+	releases := make([]func(), 0, maxConcurrentAttachmentArchives)
+	for range maxConcurrentAttachmentArchives {
+		release, err := acquireAttachmentArchiveSlot()
+		if err != nil {
+			t.Fatalf("a free slot must be granted, got %v", err)
+		}
+		releases = append(releases, release)
+	}
+	if _, err := acquireAttachmentArchiveSlot(); err == nil || !strings.Contains(err.Error(), "稍后重试") {
+		t.Fatalf("archives beyond the limit must be rejected, got %v", err)
+	}
+	releases[0]()
+	releases[0]()
+	release, err := acquireAttachmentArchiveSlot()
+	if err != nil {
+		t.Fatalf("a released slot must be reusable, got %v", err)
+	}
+	release()
+	for _, release := range releases[1:] {
+		release()
+	}
+}

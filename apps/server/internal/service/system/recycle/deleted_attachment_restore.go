@@ -67,6 +67,13 @@ func verifyDeletedAttachments(ctx context.Context, ids []int64) (context.Context
 }
 
 func deletedAttachmentProofTx(ctx context.Context, tx gdb.TX, row gdb.Record) (deletedAttachmentProof, error) {
+	generated, err := systemservice.IsSystemDeletedAttachmentTx(ctx, tx, bizctx.TenantID(ctx), row["id"].Int64())
+	if err != nil {
+		return deletedAttachmentProof{}, err
+	}
+	if generated {
+		return deletedAttachmentProof{}, inputerror.Invalid("系统生成的文件不进回收站，不能恢复")
+	}
 	root := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{TenantId: bizctx.TenantID(ctx), AttachmentId: row["id"].Int64()})
 	blocked, err := root.Where("status <> ? OR purge_requested = TRUE", systemservice.AttachmentQueueStatusDone).Fields("id").Limit(1).LockUpdate().One()
 	if err != nil {

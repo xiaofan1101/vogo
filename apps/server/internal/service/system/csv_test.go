@@ -292,6 +292,17 @@ func TestDecodeCSVImportRejectsInvalidInput(t *testing.T) {
 		}
 	})
 
+	t.Run("too many columns", func(t *testing.T) {
+		header := []string{"username", "password"}
+		for i := len(header); i <= maxCSVImportColumns; i++ {
+			header = append(header, fmt.Sprintf("c%d", i))
+		}
+		_, err := DecodeCSVImport(strings.NewReader(strings.Join(header, ",")+"\nalice,secret\n"), []string{"username", "password"}, 10)
+		if err == nil || !strings.Contains(err.Error(), "列") {
+			t.Fatalf("a header wider than the column limit must be rejected before reading rows, got %v", err)
+		}
+	})
+
 	t.Run("too many rows", func(t *testing.T) {
 		_, err := DecodeCSVImport(strings.NewReader("username\nalice\nbob\n"), []string{"username"}, 1)
 		if err == nil || !strings.Contains(err.Error(), "1") {

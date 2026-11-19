@@ -43,8 +43,8 @@ type NoticeEditReq struct {
 	DeliverySettings *NoticeDeliverySettingsInput `json:"deliverySettings"`
 	g.Meta           `path:"/edit" method:"post" tags:"通知中心-发布通知" summary:"创建或更新通知公告"`
 	Id               int64   `json:"id"`
-	Title            string  `json:"title" v:"required#标题不能为空"`
-	Content          string  `json:"content" v:"required#内容不能为空"`
+	Title            string  `json:"title" v:"required|max-length:128#标题不能为空|标题不能超过 128 个字符"`
+	Content          string  `json:"content" v:"required|max-length:20000#内容不能为空|内容不能超过 20000 个字符"`
 	Type             int     `json:"type" d:"1" v:"in:1,2#类型值无效"`
 	TargetType       string  `json:"targetType" d:"all" v:"in:all,users#接收范围无效"`
 	TargetIds        []int64 `json:"targetIds"`

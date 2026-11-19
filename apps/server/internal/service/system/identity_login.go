@@ -84,7 +84,7 @@ func (s *sIdentitySource) Authorize(ctx context.Context, id int64) (string, stri
 	if err != nil {
 		return "", "", directory.ErrCredentials
 	}
-	if err := identityLoginRate(ctx, id, "oauth"); err != nil {
+	if err := identityRedirectRate(ctx, id); err != nil {
 		return "", "", err
 	}
 	state, err := identityNonce()
@@ -365,6 +365,14 @@ func (s *sIdentitySource) Bind(ctx context.Context, identityID, userID int64) er
 		if err := checkUserDataScopeAccess(ctx, userID); err != nil {
 			return err
 		}
+		// 绑定后用自己的企业身份就能登录这个账号，与重置密码一样要求目标权限不超出操作人。
+		superRoleId, err := LockPlatformSuperAdminRoleTx(ctx, tx, tenant)
+		if err != nil {
+			return err
+		}
+		if _, err := ensureAccountManageableTx(ctx, tx, tenant, bizctx.UserID(ctx), superRoleId, userID); err != nil {
+			return err
+		}
 		protected, err := dao.AdminRole.Ctx(ctx).TX(tx).As("r").InnerJoin("admin_user_role ur", "ur.role_id=r.id AND ur.tenant_id=r.tenant_id AND ur.deleted_at IS NULL").Where("r.tenant_id", tenant).Where("ur.user_id", userID).Where("r.is_builtin", true).Count()
 		if err != nil {
 			return err
@@ -452,22 +460,40 @@ func (s *sIdentitySource) Items(ctx context.Context, q model.IdentityQuery) ([]m
 // 登录限流阈值：同一 IP 每分钟、同一账号每 5 分钟允许的尝试次数。本地密码登录的 IP 阈值放宽，
 // 照顾同一出口 IP 下集中登录的办公网络。
 const (
-	identityLoginIPLimit      = 30
-	identityLoginAccountLimit = 10
-	localLoginIPLimit         = 60
-	localLoginAccountLimit    = 10
+	identityLoginIPLimit       = 30
+	identityLoginAccountLimit  = 10
+	localLoginIPLimit          = 60
+	localLoginAccountLimit     = 10
+	changePasswordIPLimit      = 30
+	changePasswordAccountLimit = 5
 )
 
 func identityLoginRate(ctx context.Context, source int64, username string) error {
 	return loginRate(ctx, bizctx.TenantID(ctx), "identity", StrconvIdentity(source)+":"+username, identityLoginIPLimit, identityLoginAccountLimit)
 }
 
-// loginRate 限制同一 IP 和同一账号的登录尝试。Redis 计数在多个服务实例间共享，键里只保存哈希。
+// identityRedirectRate 发起企业登录、接收 SAML 断言时还不知道是谁，只按 IP 限流；
+// 按身份源共用一个计数会让任何人用少量请求封住整个租户的企业登录。
+func identityRedirectRate(ctx context.Context, source int64) error {
+	return loginRate(ctx, bizctx.TenantID(ctx), "identity-redirect:"+StrconvIdentity(source), "", identityLoginIPLimit, 0)
+}
+
+// changePasswordRate 修改密码要核对旧密码，与登录一样限流，持有会话的人不能借此爆破原密码。
+func changePasswordRate(ctx context.Context, tenant string, userId int64) error {
+	return loginRate(ctx, tenant, "change-password", StrconvIdentity(userId), changePasswordIPLimit, changePasswordAccountLimit)
+}
+
+// loginRate 限制同一 IP 和同一账号的尝试；account 为空时只按 IP 限制。Redis 计数在多个服务实例间共享，键里只保存哈希。
 func loginRate(ctx context.Context, tenant, kind, account string, ipLimit, accountLimit int) error {
-	for _, entry := range []struct {
+	type rateEntry struct {
 		key        string
 		limit, ttl int
-	}{{"ip:" + kind + ":" + bizctx.Current(ctx).ClientIP, ipLimit, 60}, {"account:" + kind + ":" + account, accountLimit, 300}} {
+	}
+	entries := []rateEntry{{"ip:" + kind + ":" + bizctx.Current(ctx).ClientIP, ipLimit, 60}}
+	if account != "" {
+		entries = append(entries, rateEntry{"account:" + kind + ":" + account, accountLimit, 300})
+	}
+	for _, entry := range entries {
 		key := "vogo:identity:rate:" + identityHash(tenant+":"+entry.key)
 		value, err := g.Redis().Do(ctx, "EVAL", `local n=redis.call('INCR',KEYS[1]);if n==1 then redis.call('EXPIRE',KEYS[1],ARGV[1]) end;return n`, 1, key, entry.ttl)
 		if err != nil {

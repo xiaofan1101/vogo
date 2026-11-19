@@ -507,6 +507,10 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
+	// 新建只认 id=0：负数会走到新建分支，却跳过只对 id=0 做的部门范围、字段权限和密码必填检查。
+	if req.Id < 0 {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "用户 ID 无效")
+	}
 	fieldPermissions, err := Role().CurrentFieldPermissions(ctx)
 	if err != nil {
 		return err
@@ -1476,6 +1480,10 @@ func (s *sUser) ChangePassword(ctx context.Context, oldPassword, newPassword str
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
 
+	// 限流在 bcrypt 之前：被拒绝的尝试不再消耗 CPU，也不能用来爆破旧密码。
+	if err := changePasswordRate(ctx, tenantId, userId); err != nil {
+		return err
+	}
 	if err := Auth().ValidatePassword(ctx, newPassword); err != nil {
 		return err
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -36,6 +37,14 @@ func federationAuthorityChanged(old, next directory.Config) bool {
 	}
 	a, b := old.Federation, next.Federation
 	return a.AuthorizationURL != b.AuthorizationURL || a.TokenURL != b.TokenURL || a.UserInfoURL != b.UserInfoURL || a.JWKSURL != b.JWKSURL || a.Fields.Subject != b.Fields.Subject || a.SAML.SSOURL != b.SAML.SSOURL || a.SAML.NameIDFormat != b.SAML.NameIDFormat
+}
+
+// samlSigningCertChanged 判断 SAML IdP 签名证书是否被更换。
+func samlSigningCertChanged(old, next directory.Config) bool {
+	if next.Kind != "saml" || old.Federation == nil || next.Federation == nil {
+		return false
+	}
+	return strings.TrimSpace(old.Federation.SAML.IDPCert) != strings.TrimSpace(next.Federation.SAML.IDPCert)
 }
 
 func (s *sIdentitySource) Metadata(ctx context.Context, id int64) (string, error) {
@@ -92,7 +101,7 @@ func (s *sIdentitySource) SAMLACS(ctx context.Context, state, response string) (
 	if err != nil {
 		return "", directory.ErrCredentials
 	}
-	if err = identityLoginRate(ctx, source.Id, "saml"); err != nil {
+	if err = identityRedirectRate(ctx, source.Id); err != nil {
 		return "", err
 	}
 	user, validUntil, err := directory.VerifySAML(cfg, response, state)

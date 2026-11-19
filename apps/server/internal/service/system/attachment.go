@@ -467,8 +467,20 @@ func (s *sAttachment) DeleteGeneratedForTenant(ctx context.Context, tenantId str
 		return gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "租户上下文不能为空")
 	}
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		return deleteAttachmentsTx(ctx, tx, tenantId, 0, ids)
+		return deleteAttachmentsTx(ctx, tx, tenantId, systemAttachmentDeleterID, ids)
 	})
+}
+
+// systemAttachmentDeleterID 系统清理到期或失败的导出文件时记录的删除人，用来识别不进回收站的系统生成文件。
+const systemAttachmentDeleterID int64 = 0
+
+// IsSystemDeletedAttachmentTx 判断附件是否由系统清理删除。系统生成的文件不进回收站：撤回它的永久删除或恢复它，
+// 都会让导出文件出现在文件管理里，绕过只由提交人下载和字段权限的限制。
+func IsSystemDeletedAttachmentTx(ctx context.Context, tx gdb.TX, tenantId string, attachmentId int64) (bool, error) {
+	count, err := dao.SysAttachment.Ctx(ctx).TX(tx).Unscoped().
+		Where(do.SysAttachment{TenantId: tenantId, Id: attachmentId, DeletedBy: systemAttachmentDeleterID}).
+		WhereNotNull("deleted_at").Count()
+	return count > 0, err
 }
 
 func deleteAttachmentsTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64, ids []int64) error {

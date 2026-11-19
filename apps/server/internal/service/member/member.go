@@ -547,6 +547,10 @@ func (s *sMember) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImp
 
 // Edit 创建或更新租户会员。
 func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
+	// 新建只认 id=0：负数会走到新建分支，却跳过只对 id=0 做的字段权限和密码必填检查。
+	if req.Id < 0 {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员 ID 无效")
+	}
 	fieldPermissions, err := systemservice.Role().CurrentFieldPermissions(ctx)
 	if err != nil {
 		return err

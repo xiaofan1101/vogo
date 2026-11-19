@@ -15,6 +15,7 @@ import (
 	"vogo/internal/dbmodel"
 	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
+	"vogo/internal/security/identityaccess"
 	"vogo/internal/utility/batchids"
 )
 
@@ -119,7 +120,9 @@ func ensureAccountManageableTx(ctx context.Context, tx gdb.TX, tenantId string, 
 // 菜单和数据范围不能超出操作人；账号自己的补充部门连同下级也要在操作人范围内。
 // 否则重置密码、编辑或锁定后登录这个账号，就能拿到超出自己的权限。
 func ensureAccountWithinActorScopeTx(ctx context.Context, tx gdb.TX, tenantId string, targetId int64) error {
-	roleIds, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Where(do.AdminUserRole{TenantId: tenantId, UserId: targetId}).Fields("role_id").Array()
+	// 身份源映射授予的角色同样生效，一并计入。
+	roleIds, err := tx.Model(identityaccess.Roles+" ur").Ctx(ctx).Unscoped().
+		Where("ur.tenant_id", tenantId).Where("ur.user_id", targetId).Fields("ur.role_id").Array()
 	if err != nil {
 		return err
 	}
@@ -233,9 +236,22 @@ func roleMenuIdsTx(ctx context.Context, tx gdb.TX, tenantId string, roleIds []in
 	return gconv.Int64s(values), nil
 }
 
-// ValidateRoleGrantRestoreTx 回收站恢复账号与角色的关联等同于重新授予角色，按授予角色的规则检查。
-func ValidateRoleGrantRestoreTx(ctx context.Context, tx gdb.TX, roleId int64) error {
+// ValidateRoleRestoreGrantsTx 回收站恢复角色会让成员重新得到它的字段权限、让绑定它的 Token 重新得到开放 API 能力，
+// 与重新启用角色一样按授予上限检查；菜单和数据范围由调用方检查。
+func ValidateRoleRestoreGrantsTx(ctx context.Context, tx gdb.TX, fieldPermissions, apiPermissions []string) error {
+	if err := ensureFieldModesGrantableTx(ctx, tx, bizctx.TenantID(ctx), nil, fieldPermissions); err != nil {
+		return err
+	}
+	return ensureOpenAPICodesGrantable(ctx, apiPermissions)
+}
+
+// ValidateRoleGrantRestoreTx 回收站恢复账号与角色的关联等同于重新授予角色，按授予角色的规则检查：
+// 账号要在操作人的数据范围内，角色不能超出操作人。
+func ValidateRoleGrantRestoreTx(ctx context.Context, tx gdb.TX, userId, roleId int64) error {
 	tenantId := bizctx.TenantID(ctx)
+	if err := checkUserDataScopeAccessTx(ctx, tx, userId); err != nil {
+		return err
+	}
 	superRoleId, err := LockPlatformSuperAdminRoleTx(ctx, tx, tenantId)
 	if err != nil {
 		return err

@@ -38,3 +38,18 @@ func TestMemberEditCannotChangeAnExistingPasswordPostgres(t *testing.T) {
 		return nil
 	})
 }
+
+// 负数 id 不能被当成新建，绕过只对 id=0 做的字段权限和密码必填检查。
+func TestMemberEditRejectsNegativeIDPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		username := fmt.Sprintf("neg_member_%d", utility.GenID())
+		if err := Member().Edit(ctx, &model.MemberEditInput{Id: -1, Username: username, Status: 1}); err == nil {
+			return fmt.Errorf("a negative member id must be rejected")
+		}
+		n, err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: consts.DefaultTenantId, Username: username}).Count()
+		if err != nil || n != 0 {
+			return fmt.Errorf("a negative member id must not create a member, count=%d err=%v", n, err)
+		}
+		return nil
+	})
+}

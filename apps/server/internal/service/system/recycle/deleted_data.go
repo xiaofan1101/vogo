@@ -446,7 +446,7 @@ func deletedDataMutationFields(resource recyclecatalog.DeletedDataResource) []st
 	case "admin_user":
 		fields = append(fields, "post_ids")
 	case "admin_role":
-		fields = append(fields, "code", "is_builtin", "data_scope", "field_permissions", "valid_from", "valid_until")
+		fields = append(fields, "code", "is_builtin", "data_scope", "field_permissions", "api_permissions", "valid_from", "valid_until")
 	case "admin_menu":
 		fields = append(fields, "auth_code", "path", "name")
 	case "tenant_member_menu":
@@ -480,6 +480,15 @@ func prepareDeletedDataRestorationTx(ctx context.Context, tx gdb.TX, resource re
 		}
 		if systemservice.HasFieldPermissionWildcard(permissions) {
 			return inputerror.Invalid("通配字段权限仅允许平台超级管理员角色")
+		}
+		var apiPermissions []string
+		if !row["api_permissions"].IsNil() {
+			if err := json.Unmarshal([]byte(row["api_permissions"].String()), &apiPermissions); err != nil {
+				return inputerror.Invalid("原角色开放 API 权限无效")
+			}
+		}
+		if err := systemservice.ValidateRoleRestoreGrantsTx(ctx, tx, permissions, apiPermissions); err != nil {
+			return err
 		}
 		var from, until *time.Time
 		if !row["valid_from"].IsNil() {
@@ -676,7 +685,7 @@ func restoreDeletedPermissionRelations(ctx context.Context, tx gdb.TX, parent st
 			}
 
 			if roleID := row["role_id"].Int64(); relation.Table == "admin_user_role" && roleID > 0 {
-				if err := systemservice.ValidateRoleGrantRestoreTx(ctx, tx, roleID); err != nil {
+				if err := systemservice.ValidateRoleGrantRestoreTx(ctx, tx, row["user_id"].Int64(), roleID); err != nil {
 					return 0, err
 				}
 			}

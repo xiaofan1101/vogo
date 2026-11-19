@@ -287,12 +287,21 @@ func (s *Service) cancelAttachmentQueueItem(ctx context.Context, id int64) error
 	tenantID := bizctx.TenantID(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		row, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{Id: id, TenantId: tenantID}).
-			WhereIn("status", cancellableQueueStatuses(QueueAttachment)).Fields("purge_requested").LockUpdate().One()
+			WhereIn("status", cancellableQueueStatuses(QueueAttachment)).Fields("attachment_id,purge_requested").LockUpdate().One()
 		if err != nil {
 			return err
 		}
 		if row.IsEmpty() {
 			return inputError("队列项不存在或状态已变化")
+		}
+		if row["purge_requested"].Bool() {
+			generated, err := systemservice.IsSystemDeletedAttachmentTx(ctx, tx, tenantID, row["attachment_id"].Int64())
+			if err != nil {
+				return err
+			}
+			if generated {
+				return inputError("系统生成的文件到期清理不能撤回")
+			}
 		}
 		data := do.SysAttachmentDeleteQueue{Status: "cancelled", Error: "已由管理员取消", ProcessedAt: gtime.Now()}
 		if row["purge_requested"].Bool() {

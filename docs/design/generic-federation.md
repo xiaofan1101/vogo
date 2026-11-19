@@ -18,7 +18,7 @@
 
 - **OAuth 2.0**：Client ID、Secret / 认证方式、授权端点、令牌端点、用户信息端点、Scopes、回调页面、稳定 ID 和资料映射。三个端点必须是 HTTPS；授权方须支持 S256 PKCE。客户端密钥只在服务端使用。
 - **OIDC 1.0**：准确的 Issuer、Client ID、Secret / 认证方式、Scopes、回调页面。默认从 `/.well-known/openid-configuration` 获取端点；Issuer 末尾的斜杠仅在拼接发现地址时移除，发现文档和 ID Token 仍须与所填 Issuer 完全一致。自动发现端点默认必须与 Issuer 同源；需要使用其他源的端点时在后台明确填写覆盖值。用户信息地址留空时映射已验签的 ID Token；填写后请求 UserInfo，并要求返回 `sub` 与 ID Token 一致。稳定 ID 固定为 `sub`。`openid` 自动加入。
-- **SAML 2.0**：IdP Entity ID、IdP Redirect 登录地址、IdP PEM 签名证书、本站 ACS 地址、返回页面、NameID 格式。首次保存生成来源专属 SP Entity ID 和配对 RSA 2048 位证书 / 私钥；也可提供自己的配对 RSA 证书和私钥。支持配置最多四张 IdP 证书以便轮换，至少一张必须当前有效。私钥加密且不回传。保存后下载的 SP 元数据包含公钥、Entity ID 与 ACS，不包含私钥。生成证书有效期三年，更换 SP 证书后重新下载元数据。
+- **SAML 2.0**：IdP Entity ID、IdP Redirect 登录地址、IdP PEM 签名证书、本站 ACS 地址、返回页面、NameID 格式。首次保存生成来源专属 SP Entity ID 和配对 RSA 2048 位证书 / 私钥；也可提供自己的配对 RSA 证书和私钥。支持配置最多四张 IdP 证书以便轮换，至少一张必须当前有效。IdP 证书是断言的信任根，已有身份绑定时只有内置管理员可以更换。私钥加密且不回传。保存后下载的 SP 元数据包含公钥、Entity ID 与 ACS，不包含私钥。生成证书有效期三年，更换 SP 证书后重新下载元数据。
 
 OAuth/OIDC 字段使用 JSON Pointer，例如 `/data/id`、`/preferred_username`、`/groups`，支持 `~0`、`~1` 和数组下标。SAML 使用完整的 Attribute Name。组字段接受字符串或字符串数组 / 多个 AttributeValue；不会把组名自动转换为部门。状态字段是可选项，配置后须提供可读取且匹配的允许值。未返回的资料字段保留现值。OAuth 数字型用户 ID 使用 JSON Number 读取，避免大整数精度丢失。
 

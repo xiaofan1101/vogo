@@ -24,7 +24,9 @@ import (
 )
 
 const (
-	maxCSVImportBytes             = 5 << 20
+	maxCSVImportBytes = 5 << 20
+	// 导入模板只有十几列；限制表头列数，否则每行都按表头宽度分配，小文件就能占满内存。
+	maxCSVImportColumns           = 100
 	MaxCSVExportBytes       int64 = 256 << 20
 	maxConcurrentCSVExports       = 4
 )
@@ -365,6 +367,9 @@ func DecodeCSVImport(reader io.Reader, requiredHeaders []string, maxRows int) ([
 		return nil, fmt.Errorf("读取 CSV 表头失败: %w", err)
 	}
 
+	if len(header) > maxCSVImportColumns {
+		return nil, fmt.Errorf("CSV 最多允许 %d 列", maxCSVImportColumns)
+	}
 	headerIndex := make(map[string]int, len(header))
 	for index, name := range header {
 		name = strings.TrimSpace(strings.TrimPrefix(name, "\ufeff"))

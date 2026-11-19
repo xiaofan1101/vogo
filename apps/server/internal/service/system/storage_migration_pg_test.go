@@ -358,3 +358,30 @@ func TestStorageMigrationRetriesWhenTheTargetCannotBeWrittenPostgres(t *testing.
 		t.Fatalf("repeated target failures must stop the migration with a reason, got %s %q", status, lastError)
 	}
 }
+
+// 同一时间只允许一个迁移批次运行：已有批次持有锁时，新批次直接跳过，不会复制同一个附件后删掉对方迁好的对象。
+func TestStorageMigrationBatchesAreMutuallyExclusivePostgres(t *testing.T) {
+	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
+		t.Skip("requires PostgreSQL integration database")
+	}
+	ctx := context.Background()
+	innerRan := false
+	if err := withStorageMigrationLock(ctx, func() error {
+		return withStorageMigrationLock(ctx, func() error {
+			innerRan = true
+			return nil
+		})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if innerRan {
+		t.Fatal("a second batch must skip while another batch holds the migration lock")
+	}
+	ran := false
+	if err := withStorageMigrationLock(ctx, func() error {
+		ran = true
+		return nil
+	}); err != nil || !ran {
+		t.Fatalf("the lock must be released after a batch, ran=%v err=%v", ran, err)
+	}
+}

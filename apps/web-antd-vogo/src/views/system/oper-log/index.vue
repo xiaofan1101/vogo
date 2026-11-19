@@ -335,7 +335,11 @@ onMounted(() => {
         </a-descriptions-item>
         <a-descriptions-item :label="$t('system.texts.responseResult')" :span="2">
           <div style="max-height: 200px; overflow: auto; white-space: pre-wrap">
-            {{ detailRecord.responseBody }}
+            {{
+              ['GET', 'HEAD'].includes(detailRecord.method)
+                ? $t('system.texts.readResponseNotStored')
+                : detailRecord.responseBody
+            }}
           </div>
         </a-descriptions-item>
       </a-descriptions>

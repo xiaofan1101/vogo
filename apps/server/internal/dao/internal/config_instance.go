@@ -26,7 +26,7 @@ type ConfigInstanceColumns struct {
 	AppId         string //
 	EnvironmentId string //
 	ClusterName   string //
-	DataCenter    string // 客户端请求的数据中心标识
+	DataCenter    string // 实际命中集群的数据中心标识，回退到默认集群时为空
 	NamespaceName string //
 	KeyId         string //
 	ClientIp      string //

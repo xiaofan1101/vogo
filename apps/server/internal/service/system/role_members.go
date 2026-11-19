@@ -26,8 +26,8 @@ func (s *sRole) RemoveMembers(ctx context.Context, roleId int64, userIds []int64
 	return s.updateMembers(ctx, roleId, userIds, false)
 }
 
-// updateMembers 与用户编辑里的角色分配走同样的检查：数据范围与菜单授权上限、企业账号不能授予内置角色、
-// 内置管理员保护；成员变化的用户会重新登录获取权限。
+// updateMembers 与用户编辑里的角色分配走同样的检查：数据范围与菜单授权上限、账号合并后的字段权限上限、
+// 企业账号不能授予内置角色、内置管理员保护；成员变化的用户会重新登录获取权限。
 func (s *sRole) updateMembers(ctx context.Context, roleId int64, userIds []int64, add bool) error {
 	userIds, err := batchids.NormalizeInt64(userIds)
 	if err != nil {
@@ -41,11 +41,16 @@ func (s *sRole) updateMembers(ctx context.Context, roleId int64, userIds []int64
 			return err
 		}
 		if add {
-			if err := ensureRolesGrantableTx(ctx, tx, tenantId, []int64{roleId}); err != nil {
+			if err := ensureRoleAccessGrantableTx(ctx, tx, tenantId, []int64{roleId}); err != nil {
 				return err
 			}
 		}
 		superRoleId, err := lockPlatformSuperAdminRole(ctx, tenantId)
+		if err != nil {
+			return err
+		}
+		// 加入或移出角色都会改变成员的字段权限：成员原来的字段权限和操作人的字段上限在写入前读取，写入后比较。
+		fields, err := snapshotAccountFieldsTx(ctx, tx, tenantId, userIds)
 		if err != nil {
 			return err
 		}
@@ -59,7 +64,12 @@ func (s *sRole) updateMembers(ctx context.Context, roleId int64, userIds []int64
 				changed = append(changed, userId)
 			}
 		}
-		return nil
+		if add {
+			if err := ensureGrantedAccountFieldsTx(ctx, tx, tenantId, fields, changed); err != nil {
+				return err
+			}
+		}
+		return ensureFieldLoosenWithinActorTx(ctx, tx, tenantId, fields)
 	})
 	if err != nil {
 		return err

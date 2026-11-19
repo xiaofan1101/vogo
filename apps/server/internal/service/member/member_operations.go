@@ -872,10 +872,12 @@ func (s *sMember) PortalUpdateProfile(ctx context.Context, input *model.MemberPo
 		return err
 	}
 	return tenancy.Service().WithTenantContext(ctx, input.TenantId, func(ctx context.Context, tx gdb.TX) error {
-		if _, err := validatePortalMemberTx(ctx, tx, input.MemberPortalAuthenticatedInput, true); err != nil {
+		member, err := validatePortalMemberTx(ctx, tx, input.MemberPortalAuthenticatedInput, true)
+		if err != nil {
 			return err
 		}
-		if err := validateMemberAvatarAttachment(ctx, tx, input.TenantId, input.AvatarAttachmentId); err != nil {
+		// 门户没有头像上传入口，只能保留或清除现有头像。
+		if err := validateMemberAvatarAttachment(ctx, tx, input.TenantId, input.AvatarAttachmentId, 0, member.AvatarAttachmentId); err != nil {
 			return err
 		}
 		if _, err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{Id: input.MemberId, TenantId: input.TenantId}).
@@ -883,7 +885,7 @@ func (s *sMember) PortalUpdateProfile(ctx context.Context, input *model.MemberPo
 				RealName: strings.TrimSpace(input.RealName), AvatarAttachmentId: nilMemberAvatarAttachmentId(input.AvatarAttachmentId), Gender: input.Gender}).Update(); err != nil {
 			return err
 		}
-		_, err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{Id: input.MemberId, TenantId: input.TenantId}).
+		_, err = dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{Id: input.MemberId, TenantId: input.TenantId}).
 			Data(struct {
 				Birthday any `orm:"birthday"`
 			}{Birthday: birthday}).Update()

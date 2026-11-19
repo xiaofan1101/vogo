@@ -33,7 +33,7 @@ func TestMissingSingleRecordsReturnBusinessErrorsPostgres(t *testing.T) {
 			return validateMemberGroup(ctx, tx, tenantID, missingID)
 		}},
 		{"member avatar", "头像", func(ctx context.Context, tx gdb.TX) error {
-			return validateMemberAvatarAttachment(ctx, tx, tenantID, missingID)
+			return validateMemberAvatarAttachment(ctx, tx, tenantID, missingID, missingID, 0)
 		}},
 
 		{"member session", "会员会话已失效", func(ctx context.Context, tx gdb.TX) error {

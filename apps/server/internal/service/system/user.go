@@ -614,6 +614,17 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 		if err != nil {
 			return err
 		}
+		// 换角色会改变账号的字段权限：账号原来的字段权限和操作人的字段上限在写入前读取，写入后比较。
+		var roleFields *memberFieldSnapshot
+		if req.RoleIds != nil {
+			existing := []int64{}
+			if req.Id > 0 {
+				existing = []int64{req.Id}
+			}
+			if roleFields, err = snapshotAccountFieldsTx(ctx, tx, tenantId, existing); err != nil {
+				return err
+			}
+		}
 
 		if req.Id > 0 {
 			// 有效期没到或已过也会让账号失效，与停用同样处理。
@@ -651,6 +662,10 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			}
 			if currentAccess.Id == 0 {
 				return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
+			}
+			// 缩短有效期会把自己锁在外面，延长等于给自己续期，自己的有效期只能由别人修改。
+			if req.Id == userId && (!sameOptionalGTime(currentAccess.ValidFrom, req.ValidFrom) || !sameOptionalGTime(currentAccess.ValidUntil, req.ValidUntil)) {
+				return inputerror.Invalid("不能修改自己账号的有效期")
 			}
 			for _, check := range []struct {
 				field   string
@@ -819,6 +834,16 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 				}).Insert(); err != nil {
 					return err
 				}
+			}
+			// 新账号带角色时，合并后的字段权限不能宽于操作人。已有账号写入前已确认不超出操作人，
+			// 增减角色后放宽的字段同样不能宽于操作人。
+			if createdUser && len(req.RoleIds) > 0 {
+				if err := ensureGrantedAccountFieldsTx(ctx, tx, tenantId, roleFields, []int64{targetUserId}); err != nil {
+					return err
+				}
+			}
+			if err := ensureFieldLoosenWithinActorTx(ctx, tx, tenantId, roleFields); err != nil {
+				return err
 			}
 		}
 		if req.DeptScopeIds != nil {
@@ -1484,6 +1509,12 @@ func (s *sUser) ChangePassword(ctx context.Context, oldPassword, newPassword str
 	if err := changePasswordRate(ctx, tenantId, userId); err != nil {
 		return err
 	}
+	// 与登录共用密码校验名额：bcrypt 哈希新密码、在持锁事务里核对旧密码，都在领取名额之后进行。
+	release, err := loginPasswordSlots.acquire(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
 	if err := Auth().ValidatePassword(ctx, newPassword); err != nil {
 		return err
 	}

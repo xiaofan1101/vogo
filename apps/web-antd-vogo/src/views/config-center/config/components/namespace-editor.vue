@@ -97,7 +97,7 @@ defineExpose({ open: openNamespace });
           v-model:value="namespaceForm.format"
           :disabled="!!namespaceForm.id"
           :options="
-            ['properties', 'json', 'yaml', 'xml', 'text'].map((value) => ({
+            ['properties', 'json', 'yaml', 'text'].map((value) => ({
               label: value,
               value,
             }))

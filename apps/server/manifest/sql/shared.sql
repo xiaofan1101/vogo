@@ -2228,7 +2228,7 @@ COMMENT ON COLUMN shared.config_release.source_draft_version IS '创建发布时
 COMMENT ON COLUMN shared.config_release.status IS '状态: pending/published/rejected/stopped';
 COMMENT ON TABLE shared.config_release_message IS '客户端长轮询发布通知消息';
 COMMENT ON TABLE shared.config_instance IS '配置客户端实例与版本上报';
-COMMENT ON COLUMN shared.config_instance.data_center IS '客户端请求的数据中心标识';
+COMMENT ON COLUMN shared.config_instance.data_center IS '实际命中集群的数据中心标识，回退到默认集群时为空';
 COMMENT ON TABLE shared.sys_cron IS '定时任务表';
 COMMENT ON COLUMN shared.sys_cron.definition_version IS '任务定义版本，配置或启用状态变更后递增';
 COMMENT ON COLUMN shared.sys_cron.next_trigger_at IS '下一次计划触发时间，持久化调度依据';

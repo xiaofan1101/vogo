@@ -127,7 +127,8 @@ func finishOperationLog(r *ghttp.Request) {
 		entry.Status = 2
 	}
 	entry.Duration = int(time.Since(audit.started).Milliseconds())
-	if !(r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/list")) {
+	// 读取请求的响应只给有权查看的人（他人收件箱、个人资料等），看日志的人不一定有对应模块和字段权限，只记状态和耗时。
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		entry.ResponseBody = "***"
 		if r.Response.BufferLength() <= operationLogReadLimitBytes {
 			entry.ResponseBody = operationLogStoredBody(entry.Url, r.Response.BufferString())
@@ -363,13 +364,20 @@ func isGenericOperationSensitiveKey(normalizedKey string) bool {
 		strings.Contains(normalizedKey, "token") ||
 		(strings.Contains(normalizedKey, "secret") && normalizedKey != "issecret") ||
 		privateKey ||
+		isAlertReceiverKey(normalizedKey) ||
 		normalizedKey == "apiv3key" || normalizedKey == "samlresponse" || normalizedKey == "relaystate"
+}
+
+// isAlertReceiverKey 告警接收人可能是自带凭据的 Webhook 地址（监控告警、任务中心告警都用 receiver/receivers），
+// 业务侧加密保存，操作日志在任何路径都不保留。
+func isAlertReceiverKey(normalizedKey string) bool {
+	return normalizedKey == "receiver" || normalizedKey == "receivers" || strings.Contains(normalizedKey, "webhook")
 }
 
 func isJobCenterOperationSensitiveKey(normalizedKey string) bool {
 	switch normalizedKey {
 	case "handlerparams", "definitionsnapshot", "triggerparams", "params", "payload", "result",
-		"output", "error", "errormessage", "content", "receiver", "receivers":
+		"output", "error", "errormessage", "content":
 		return true
 	default:
 		return false

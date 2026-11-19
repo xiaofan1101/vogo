@@ -16,7 +16,7 @@ type ConfigInstance struct {
 	AppId         int64       `json:"app_id"         orm:"app_id"         description:""`
 	EnvironmentId int64       `json:"environment_id" orm:"environment_id" description:""`
 	ClusterName   string      `json:"cluster_name"   orm:"cluster_name"   description:""`
-	DataCenter    string      `json:"data_center"    orm:"data_center"    description:"客户端请求的数据中心标识"`
+	DataCenter    string      `json:"data_center"    orm:"data_center"    description:"实际命中集群的数据中心标识，回退到默认集群时为空"`
 	NamespaceName string      `json:"namespace_name" orm:"namespace_name" description:""`
 	KeyId         string      `json:"key_id"         orm:"key_id"         description:""`
 	ClientIp      string      `json:"client_ip"      orm:"client_ip"      description:""`

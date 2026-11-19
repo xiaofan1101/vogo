@@ -1,0 +1,97 @@
+package system
+
+import (
+	"context"
+
+	"github.com/gogf/gf/v2/database/gdb"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/dao"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+)
+
+// identityAccountsInScope 企业登录账号列表按操作人的数据范围过滤。人事源的每一行就是一名员工，按员工模块的规则看员工主部门；
+// 登录源的行已绑定账号时按账号判断，绑定到范围外账号的行不返回；未绑定的行保留，绑定时要从中选择。
+func identityAccountsInScope(ctx context.Context, tx gdb.TX, query *gdb.Model, scope DataScopeContext, hr bool) *gdb.Model {
+	if scope.Scope == DataScopeAll {
+		return query
+	}
+	tenant := bizctx.TenantID(ctx)
+	if hr {
+		employees := applyEmployeeDataScope(dao.AdminEmployee.Ctx(ctx).TX(tx).As("e").Fields("e.id").Where("e.tenant_id", tenant).Where("e.merged_into_id", 0), scope)
+		return query.Where("employee_id IN (?)", employees)
+	}
+	users := ApplyDataScopeModelCondition(dao.AdminUser.Ctx(ctx).TX(tx).As("u").Fields("u.id").Where("u.tenant_id", tenant), DataScopeColumns{
+		Alias:        "u",
+		UserIdColumn: "id",
+		DeptIdColumn: "dept_id",
+	}, scope)
+	return query.Where("(user_id IS NULL OR user_id IN (?))", users)
+}
+
+// presentEmployeeAccountsTx 人事源的行带出员工的联系方式和任职部门：联系方式按账号字段权限脱敏，
+// 任职部门只保留映射到操作人数据范围内部门的，与员工列表一致。
+func presentEmployeeAccountsTx(ctx context.Context, tx gdb.TX, items []model.IdentityAccount, scope DataScopeContext) ([]model.IdentityAccount, error) {
+	fields, err := Role().CurrentFieldPermissions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	visible, limited, err := visibleEmployeeDepartmentsTx(ctx, tx, items, scope)
+	if err != nil {
+		return nil, err
+	}
+	canViewEmail, canViewPhone := fields.CanView("system:user", "email"), fields.CanView("system:user", "phone")
+	out := make([]model.IdentityAccount, 0, len(items))
+	for _, item := range items {
+		if !canViewEmail {
+			item.Email = ""
+		}
+		if !canViewPhone {
+			item.Phone = ""
+		}
+		if limited {
+			item.DepartmentIDs = keepVisibleDepartments(item.DepartmentIDs, visible[item.Id])
+		}
+		out = append(out, item)
+	}
+	return out, nil
+}
+
+// visibleEmployeeDepartmentsTx 返回每条人事身份映射到操作人数据范围内部门的外部部门；limited 为 false 时不限制。
+func visibleEmployeeDepartmentsTx(ctx context.Context, tx gdb.TX, items []model.IdentityAccount, scope DataScopeContext) (map[int64]map[string]bool, bool, error) {
+	depts, limited := employeeVisibleDepts(scope)
+	if !limited || len(items) == 0 {
+		return nil, limited, nil
+	}
+	ids := make([]int64, 0, len(items))
+	for _, item := range items {
+		ids = append(ids, item.Id)
+	}
+	var rows []struct {
+		IdentityId     int64  `json:"identity_id"`
+		ExternalDeptId string `json:"external_dept_id"`
+	}
+	if err := dao.AdminEmployeeDepartment.Ctx(ctx).TX(tx).Where(do.AdminEmployeeDepartment{TenantId: bizctx.TenantID(ctx)}).
+		WhereIn("identity_id", ids).WhereIn("dept_id", depts).Fields("identity_id,external_dept_id").Scan(&rows); err != nil {
+		return nil, true, err
+	}
+	visible := make(map[int64]map[string]bool, len(rows))
+	for _, row := range rows {
+		if visible[row.IdentityId] == nil {
+			visible[row.IdentityId] = map[string]bool{}
+		}
+		visible[row.IdentityId][row.ExternalDeptId] = true
+	}
+	return visible, true, nil
+}
+
+func keepVisibleDepartments(departments []string, visible map[string]bool) []string {
+	kept := make([]string, 0, len(departments))
+	for _, department := range departments {
+		if visible[department] {
+			kept = append(kept, department)
+		}
+	}
+	return kept
+}

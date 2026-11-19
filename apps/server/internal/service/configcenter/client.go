@@ -22,10 +22,11 @@ import (
 )
 
 type configCenterClientCluster struct {
-	Id     int64  `json:"id"`
-	Code   string `json:"code"`
-	AppId  string `json:"app_id"`
-	Format string `json:"format"`
+	Id         int64  `json:"id"`
+	Code       string `json:"code"`
+	DataCenter string `json:"data_center"`
+	AppId      string `json:"app_id"`
+	Format     string `json:"format"`
 }
 
 func (s *Service) ClientConfig(ctx context.Context, identity model.ConfigCenterClientIdentity, in model.ConfigCenterClientConfigInput) (*model.ConfigCenterClientConfigOutput, error) {
@@ -104,16 +105,16 @@ func (s *Service) clientConfigInTenant(ctx context.Context, tx gdb.TX, identity 
 	if !namespaceAllowed(identity.Scopes, namespaceName) {
 		return nil, configCenterPermissionError("令牌无权读取该命名空间")
 	}
-	clusterID, err := loadClientClusterID(ctx, tx, identity, clusterCode, strings.TrimSpace(in.DataCenter))
+	cluster, err := loadClientCluster(ctx, tx, identity, clusterCode, strings.TrimSpace(in.DataCenter))
 	if err != nil {
 		return nil, err
 	}
 
-	local, err := loadClientLocalNamespace(ctx, tx, identity, clusterID, namespaceName)
+	local, err := loadClientLocalNamespace(ctx, tx, identity, cluster.Id, namespaceName)
 	if err != nil {
 		return nil, err
 	}
-	shared, err := loadClientSharedNamespace(ctx, tx, identity.TenantId, clusterID, namespaceName)
+	shared, err := loadClientSharedNamespace(ctx, tx, identity.TenantId, cluster.Id, namespaceName)
 	if err != nil {
 		return nil, err
 	}
@@ -171,13 +172,15 @@ func (s *Service) clientConfigInTenant(ctx context.Context, tx gdb.TX, identity 
 		AppId: identity.AppCode, Cluster: clusterCode, NamespaceName: namespaceName,
 		Format: format, ReleaseKey: releaseKey, Configurations: configurations,
 	}
-	if err = upsertConfigCenterInstance(ctx, tx, identity, clusterCode, strings.TrimSpace(in.DataCenter), namespaceName, in.ClientIp, in.Labels, releaseKey); err != nil {
+	// 实例登记使用实际命中集群的数据中心，客户端填写的 dataCenter 只用于选择集群。
+	if err = upsertConfigCenterInstance(ctx, tx, identity, clusterCode, cluster.DataCenter, namespaceName, in.ClientIp, in.Labels, releaseKey); err != nil {
 		return nil, err
 	}
 	return output, nil
 }
 
-func loadClientClusterID(ctx context.Context, tx gdb.TX, identity model.ConfigCenterClientIdentity, clusterCode, dataCenter string) (int64, error) {
+// loadClientCluster 优先匹配请求的数据中心，找不到时回退到默认数据中心集群。
+func loadClientCluster(ctx context.Context, tx gdb.TX, identity model.ConfigCenterClientIdentity, clusterCode, dataCenter string) (configCenterClientCluster, error) {
 	for _, candidate := range clientDataCenterCandidates(dataCenter) {
 		var cluster configCenterClientCluster
 		err := dao.ConfigCluster.Ctx(ctx).TX(tx).As("c").
@@ -187,15 +190,15 @@ func loadClientClusterID(ctx context.Context, tx gdb.TX, identity model.ConfigCe
 			Where("a.id", identity.AppId).Where("a.app_id", identity.AppCode).Where("c.code", clusterCode).
 			Where("c.data_center", candidate).
 			Where("c.status", 1).Where("e.status", 1).Where("a.status", 1).
-			Fields("c.id,c.code,a.app_id").Scan(&cluster)
+			Fields("c.id,c.code,c.data_center,a.app_id").Scan(&cluster)
 		if err != nil && !isConfigCenterNoRows(err) {
-			return 0, err
+			return configCenterClientCluster{}, err
 		}
 		if cluster.Id > 0 {
-			return cluster.Id, nil
+			return cluster, nil
 		}
 	}
-	return 0, configCenterError("集群不存在")
+	return configCenterClientCluster{}, configCenterError("集群不存在")
 }
 
 func clientDataCenterCandidates(dataCenter string) []string {
@@ -297,6 +300,8 @@ func upsertConfigCenterInstance(ctx context.Context, tx gdb.TX, identity model.C
 	return err
 }
 
+// clientNotificationState 每轮长轮询只执行固定次数的查询：一次取本地命名空间、一次取共享关联、一次按命名空间取最新通知，
+// 查询次数不随订阅的命名空间数增长。
 func clientNotificationState(ctx context.Context, tx gdb.TX, identity model.ConfigCenterClientIdentity, appCode, clusterCode, dataCenter string, notifications []model.ConfigCenterClientNotification) ([]model.ConfigCenterClientNotification, error) {
 	if appCode != identity.AppCode {
 		return nil, configCenterPermissionError("令牌与请求应用不匹配")
@@ -304,43 +309,88 @@ func clientNotificationState(ctx context.Context, tx gdb.TX, identity model.Conf
 	if clusterCode == "" {
 		clusterCode = "default"
 	}
-	clusterID, err := loadClientClusterID(ctx, tx, identity, clusterCode, strings.TrimSpace(dataCenter))
+	cluster, err := loadClientCluster(ctx, tx, identity, clusterCode, strings.TrimSpace(dataCenter))
+	if err != nil {
+		return nil, err
+	}
+	names := make([]string, 0, len(notifications))
+	for _, notification := range notifications {
+		if !namespaceAllowed(identity.Scopes, notification.NamespaceName) {
+			return nil, configCenterPermissionError("令牌无权订阅该命名空间")
+		}
+		names = append(names, notification.NamespaceName)
+	}
+	namespaceIDs, err := loadClientNamespaceIDs(ctx, tx, identity, cluster.Id, names)
+	if err != nil {
+		return nil, err
+	}
+	allIDs := make([]int64, 0, len(namespaceIDs))
+	for _, notification := range notifications {
+		ids := namespaceIDs[notification.NamespaceName]
+		if len(ids) == 0 {
+			return nil, configCenterError("命名空间不存在: " + notification.NamespaceName)
+		}
+		allIDs = append(allIDs, ids...)
+	}
+	latestByNamespace, err := loadLatestReleaseMessageIDs(ctx, tx, identity.TenantId, allIDs)
 	if err != nil {
 		return nil, err
 	}
 	changed := make([]model.ConfigCenterClientNotification, 0)
 	for _, notification := range notifications {
-		if !namespaceAllowed(identity.Scopes, notification.NamespaceName) {
-			return nil, configCenterPermissionError("令牌无权订阅该命名空间")
+		var latest int64
+		for _, id := range namespaceIDs[notification.NamespaceName] {
+			latest = max(latest, latestByNamespace[id])
 		}
-		local, err := loadClientLocalNamespace(ctx, tx, identity, clusterID, notification.NamespaceName)
-		if err != nil {
-			return nil, err
-		}
-		shared, err := loadClientSharedNamespace(ctx, tx, identity.TenantId, clusterID, notification.NamespaceName)
-		if err != nil {
-			return nil, err
-		}
-		namespaceIDs := make([]int64, 0, 2)
-		if local.Id > 0 {
-			namespaceIDs = append(namespaceIDs, local.Id)
-		}
-		if shared.Id > 0 {
-			namespaceIDs = append(namespaceIDs, shared.Id)
-		}
-		if len(namespaceIDs) == 0 {
-			return nil, configCenterError("命名空间不存在: " + notification.NamespaceName)
-		}
-		value, err := dao.ConfigReleaseMessage.Ctx(ctx).TX(tx).Where("tenant_id", identity.TenantId).WhereIn("namespace_id", namespaceIDs).Fields("COALESCE(MAX(id),0)").Value()
-		if err != nil {
-			return nil, err
-		}
-		latest := value.Int64()
 		if latest > 0 && latest > notification.NotificationId {
 			changed = append(changed, model.ConfigCenterClientNotification{NamespaceName: notification.NamespaceName, NotificationId: latest})
 		}
 	}
 	return changed, nil
+}
+
+// loadClientNamespaceIDs 一次查出这些名称对应的本地命名空间和共享关联的源命名空间，按客户端使用的名称分组。
+func loadClientNamespaceIDs(ctx context.Context, tx gdb.TX, identity model.ConfigCenterClientIdentity, clusterID int64, names []string) (map[string][]int64, error) {
+	type namespaceRef struct {
+		Id   int64  `json:"id"`
+		Name string `json:"name"`
+	}
+	var local, shared []namespaceRef
+	if err := dao.ConfigNamespace.Ctx(ctx).TX(tx).Where(do.ConfigNamespace{
+		TenantId: identity.TenantId, AppId: identity.AppId, ClusterId: clusterID, Status: 1,
+	}).WhereIn("name", names).Fields("id,name").Scan(&local); err != nil && !isConfigCenterNoRows(err) {
+		return nil, err
+	}
+	if err := dao.ConfigNamespaceLink.Ctx(ctx).TX(tx).As("l").
+		InnerJoin("config_namespace n", "n.id=l.source_namespace_id AND n.tenant_id=l.tenant_id AND n.deleted_at IS NULL AND n.is_public=TRUE AND n.status=1").
+		Where("l.tenant_id", identity.TenantId).Where("l.target_cluster_id", clusterID).WhereIn("l.namespace_name", names).Where("l.status", 1).
+		Fields("n.id AS id,l.namespace_name AS name").Scan(&shared); err != nil && !isConfigCenterNoRows(err) {
+		return nil, err
+	}
+	ids := make(map[string][]int64, len(names))
+	for _, refs := range [][]namespaceRef{local, shared} {
+		for _, ref := range refs {
+			ids[ref.Name] = append(ids[ref.Name], ref.Id)
+		}
+	}
+	return ids, nil
+}
+
+// loadLatestReleaseMessageIDs 一次按命名空间分组取最新的发布通知 ID。
+func loadLatestReleaseMessageIDs(ctx context.Context, tx gdb.TX, tenantID string, namespaceIDs []int64) (map[int64]int64, error) {
+	var rows []struct {
+		NamespaceId int64 `json:"namespace_id"`
+		LatestId    int64 `json:"latest_id"`
+	}
+	if err := dao.ConfigReleaseMessage.Ctx(ctx).TX(tx).Where("tenant_id", tenantID).WhereIn("namespace_id", namespaceIDs).
+		Fields("namespace_id,MAX(id) AS latest_id").Group("namespace_id").Scan(&rows); err != nil && !isConfigCenterNoRows(err) {
+		return nil, err
+	}
+	latest := make(map[int64]int64, len(rows))
+	for _, row := range rows {
+		latest[row.NamespaceId] = row.LatestId
+	}
+	return latest, nil
 }
 
 func RenderClientRawConfig(output *model.ConfigCenterClientConfigOutput, requestedFormat string) (string, string, error) {
@@ -373,8 +423,6 @@ func rawContentType(format string) string {
 	switch format {
 	case "json":
 		return "application/json; charset=utf-8"
-	case "xml":
-		return "application/xml; charset=utf-8"
 	case "yaml", "yml":
 		return "application/yaml; charset=utf-8"
 	default:

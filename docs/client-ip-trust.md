@@ -1,6 +1,6 @@
 # 客户端 IP 与反向代理
 
-默认以 TCP 直连地址作为客户端 IP，忽略 X-Forwarded-For、X-Real-IP 和 Forwarded。审计、会员短信与企业登录限流、配置中心客户端信息统一使用 BusinessContext 中的已解析 IP。
+默认以 TCP 直连地址作为客户端 IP，忽略 X-Forwarded-For、X-Real-IP 和 Forwarded。审计、会员短信与企业登录限流、配置中心客户端信息统一使用 BusinessContext 中的已解析 IP。后台登录限流和登录失败锁定按来源计数时，IPv6 聚合到所在 /64（`clientip.Bucket`），IPv4 不变；登录日志仍记录完整地址。
 
 反向代理部署时，在启动配置 `server.trustedProxyCidrs` 填写 **Server 实际看到的代理出口地址**，或设置环境变量 `VOGO_TRUSTED_PROXY_CIDRS`（逗号分隔）。例如仅本机 Nginx 访问 Server：
 

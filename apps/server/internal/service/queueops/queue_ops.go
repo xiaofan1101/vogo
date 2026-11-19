@@ -141,21 +141,24 @@ func (s *Service) listCoreQueue(ctx context.Context, input *model.QueueListInput
 			}
 			output.Total = total
 			var rows []struct {
-				Id           int64       `json:"id"`
-				AttachmentId int64       `json:"attachment_id"`
-				Status       string      `json:"status"`
-				Error        string      `json:"error"`
-				RetryCount   int         `json:"retry_count"`
-				CreatedAt    *gtime.Time `json:"created_at"`
-				ProcessedAt  *gtime.Time `json:"processed_at"`
+				Id             int64       `json:"id"`
+				AttachmentId   int64       `json:"attachment_id"`
+				Status         string      `json:"status"`
+				Error          string      `json:"error"`
+				RetryCount     int         `json:"retry_count"`
+				PurgeRequested bool        `json:"purge_requested"`
+				CreatedAt      *gtime.Time `json:"created_at"`
+				ProcessedAt    *gtime.Time `json:"processed_at"`
 			}
-			if err = query.Fields("id,attachment_id,status,error,retry_count,created_at,processed_at").Order("created_at DESC,id DESC").
+			if err = query.Fields("id,attachment_id,status,error,retry_count,purge_requested,created_at,processed_at").Order("created_at DESC,id DESC").
 				Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows); err != nil {
 				return err
 			}
 			for _, row := range rows {
-				output.Items = append(output.Items, queueItem(input.Queue, row.Id, fmt.Sprintf("附件 %d", row.AttachmentId), row.Status,
-					row.RetryCount, row.Error, formatTime(row.CreatedAt), formatTime(row.ProcessedAt)))
+				item := queueItem(input.Queue, row.Id, fmt.Sprintf("附件 %d", row.AttachmentId), row.Status,
+					row.RetryCount, row.Error, formatTime(row.CreatedAt), formatTime(row.ProcessedAt))
+				item.CanCancel = item.CanCancel && row.PurgeRequested
+				output.Items = append(output.Items, item)
 			}
 		case QueueExport:
 			query := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{TenantId: tenantID, CreatedBy: bizctx.UserID(ctx)})
@@ -281,8 +284,8 @@ func (s *Service) Cancel(ctx context.Context, queue string, id int64) error {
 	}
 }
 
-// cancelAttachmentQueueItem 取消待处理的文件清理。永久删除申请被撤回后文件留在回收站、可以恢复；
-// 其他清理（例如替换后的旧对象）标记为已取消，对象保留。
+// cancelAttachmentQueueItem 撤回待处理的永久删除申请，文件留在回收站、可以恢复。其他清理针对的都是
+// 已无附件记录指向的对象（上传登记失败的残留、替换后的旧内容），不计存储配额，撤销后会成为绕过配额的孤儿对象，不能撤销。
 func (s *Service) cancelAttachmentQueueItem(ctx context.Context, id int64) error {
 	tenantID := bizctx.TenantID(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
@@ -294,20 +297,18 @@ func (s *Service) cancelAttachmentQueueItem(ctx context.Context, id int64) error
 		if row.IsEmpty() {
 			return inputError("队列项不存在或状态已变化")
 		}
-		if row["purge_requested"].Bool() {
-			generated, err := systemservice.IsSystemDeletedAttachmentTx(ctx, tx, tenantID, row["attachment_id"].Int64())
-			if err != nil {
-				return err
-			}
-			if generated {
-				return inputError("系统生成的文件到期清理不能撤回")
-			}
+		if !row["purge_requested"].Bool() {
+			return inputError("无主文件的清理不能撤销，只有永久删除申请可以撤回")
 		}
-		data := do.SysAttachmentDeleteQueue{Status: "cancelled", Error: "已由管理员取消", ProcessedAt: gtime.Now()}
-		if row["purge_requested"].Bool() {
-			data = do.SysAttachmentDeleteQueue{Status: systemservice.AttachmentQueueStatusDone, PurgeRequested: false, Error: "已由管理员撤回永久删除，文件保留在回收站", ProcessedAt: gtime.Now()}
+		generated, err := systemservice.IsSystemDeletedAttachmentTx(ctx, tx, tenantID, row["attachment_id"].Int64())
+		if err != nil {
+			return err
 		}
-		_, err = dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{Id: id, TenantId: tenantID}).Data(data).Update()
+		if generated {
+			return inputError("系统生成的文件到期清理不能撤回")
+		}
+		_, err = dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{Id: id, TenantId: tenantID}).
+			Data(do.SysAttachmentDeleteQueue{Status: systemservice.AttachmentQueueStatusDone, PurgeRequested: false, Error: "已由管理员撤回永久删除，文件保留在回收站", ProcessedAt: gtime.Now()}).Update()
 		return err
 	})
 }

@@ -230,26 +230,34 @@ func registerClientIpFromContext(ctx context.Context) string {
 	return bizctx.ClientIP(ctx)
 }
 
-func validateMemberAvatarAttachment(ctx context.Context, tx gdb.TX, tenantId string, attachmentId int64) error {
-	if attachmentId <= 0 {
+// validateMemberAvatarAttachment 校验会员头像附件。头像地址按租户签名直接下发、不经过附件授权，
+// 所以只能引用两类附件：会员现有头像（currentAttachmentId，保持不变、不再校验），或 uploaderId 上传的图片。
+// 附件表只用 created_by 记录上传人、没有用途字段，头像上传也按操作人记录 created_by，这是能确认来源的最窄条件。
+// 门户没有头像上传入口，会员也不是附件上传人，门户传 uploaderId=0，只能保留或清除现有头像。
+func validateMemberAvatarAttachment(ctx context.Context, tx gdb.TX, tenantId string, attachmentId, uploaderId, currentAttachmentId int64) error {
+	// 保留现有头像不是新的引用，不再校验附件本身：头像文件被删除或停用后，会员资料的其他字段仍可保存。
+	if attachmentId <= 0 || attachmentId == currentAttachmentId {
 		return nil
 	}
 	var attachment struct {
-		Id       int64  `json:"id"`
-		Size     int64  `json:"size"`
-		Ext      string `json:"ext"`
-		MimeType string `json:"mime_type"`
-		Status   int    `json:"status"`
+		Id        int64  `json:"id"`
+		Size      int64  `json:"size"`
+		Ext       string `json:"ext"`
+		MimeType  string `json:"mime_type"`
+		Status    int    `json:"status"`
+		CreatedBy int64  `json:"created_by"`
 	}
 	if err := dao.SysAttachment.Ctx(ctx).TX(tx).
-		Fields("id, size, ext, mime_type, status").
+		Fields("id, size, ext, mime_type, status, COALESCE(created_by, 0) AS created_by").
 		Where(do.SysAttachment{Id: attachmentId, TenantId: tenantId}).
 		Scan(&attachment); err != nil && !dbmodel.IsNoRows(err) {
 		return err
 	}
 	expectedMIME, supported := memberAvatarMIMEByExtension["."+strings.TrimPrefix(strings.ToLower(attachment.Ext), ".")]
 	actualMIME := strings.ToLower(strings.TrimSpace(strings.Split(attachment.MimeType, ";")[0]))
-	if attachment.Id == 0 || attachment.Status != consts.StatusEnabled || attachment.Size <= 0 || attachment.Size > memberAvatarMaxBytes || !supported || actualMIME != expectedMIME {
+	permitted := uploaderId > 0 && attachment.CreatedBy == uploaderId
+	// 无权引用与不存在使用同一提示，不暴露其他附件是否存在。
+	if attachment.Id == 0 || !permitted || attachment.Status != consts.StatusEnabled || attachment.Size <= 0 || attachment.Size > memberAvatarMaxBytes || !supported || actualMIME != expectedMIME {
 		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "头像附件不存在或格式无效")
 	}
 	return nil
@@ -617,30 +625,31 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 			return err
 		}
 
-		if err := validateMemberAvatarAttachment(ctx, tx, tenantId, req.AvatarAttachmentId); err != nil {
-			return err
-		}
 		if req.Id > 0 {
 			if err := systemservice.CheckCreatorDataScopeAccessTx(ctx, tx, "tenant_member", "m", req.Id); err != nil {
 				return err
 			}
 			var current struct {
-				LevelId  int64  `json:"level_id"`
-				Status   int    `json:"status"`
-				Username string `json:"username"`
-				Phone    string `json:"phone"`
-				Email    string `json:"email"`
-				RealName string `json:"real_name"`
-				Birthday string `json:"birthday"`
-				Remark   string `json:"remark"`
+				LevelId            int64  `json:"level_id"`
+				AvatarAttachmentId int64  `json:"avatar_attachment_id"`
+				Status             int    `json:"status"`
+				Username           string `json:"username"`
+				Phone              string `json:"phone"`
+				Email              string `json:"email"`
+				RealName           string `json:"real_name"`
+				Birthday           string `json:"birthday"`
+				Remark             string `json:"remark"`
 			}
 			if err := dao.TenantMember.Ctx(ctx).TX(tx).
-				Fields("COALESCE(level_id, 0) AS level_id, status, username, phone, email, real_name, COALESCE(TO_CHAR(birthday, 'YYYY-MM-DD'), '') AS birthday, remark").
+				Fields("COALESCE(level_id, 0) AS level_id, COALESCE(avatar_attachment_id, 0) AS avatar_attachment_id, status, username, phone, email, real_name, COALESCE(TO_CHAR(birthday, 'YYYY-MM-DD'), '') AS birthday, remark").
 				Where(do.TenantMember{Id: req.Id, TenantId: tenantId}).
 				Scan(&current); err != nil {
 				if dbmodel.IsNoRows(err) {
 					return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "会员不存在")
 				}
+				return err
+			}
+			if err := validateMemberAvatarAttachment(ctx, tx, tenantId, req.AvatarAttachmentId, userId, current.AvatarAttachmentId); err != nil {
 				return err
 			}
 			for _, check := range []struct {
@@ -698,6 +707,9 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 			return nil
 		}
 
+		if err := validateMemberAvatarAttachment(ctx, tx, tenantId, req.AvatarAttachmentId, userId, 0); err != nil {
+			return err
+		}
 		if err := validateMemberLevel(ctx, tx, tenantId, req.LevelId, 0); err != nil {
 			return err
 		}

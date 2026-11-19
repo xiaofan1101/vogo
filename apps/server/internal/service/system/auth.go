@@ -60,6 +60,13 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 			g.Log().Warningf(ctx, "后台本地登录被限流 tenant=%s ip=%s", tenantId, bizctx.ClientIP(ctx))
 			return nil, err
 		}
+		// 密码校验在持有账号行锁的事务里执行，开事务之前领取校验名额，限制同时占用的数据库连接和 CPU。
+		release, slotErr := loginPasswordSlots.acquire(ctx)
+		if slotErr != nil {
+			g.Log().Warningf(ctx, "后台本地登录等待密码校验名额超时 tenant=%s ip=%s", tenantId, bizctx.ClientIP(ctx))
+			return nil, slotErr
+		}
+		defer release()
 	}
 	loginAuditRecorded := false
 	defer func() {

@@ -151,20 +151,71 @@ func identitySecretAuthorityChanged(old, next directory.Config) bool {
 }
 
 // ensureIdentityMappingRolesGrantableTx 身份源映射的角色会在登录时授予账号，新增的映射按授予角色的规则检查。
+// 映射授给该源所有匹配的账号，包括操作人数据范围外的账号，所以有角色要授出时操作人的数据范围必须是全部。
 func ensureIdentityMappingRolesGrantableTx(ctx context.Context, tx gdb.TX, tenant string, sourceId int64, mappings []model.IdentityMapping, all bool) error {
-	if all {
-		// 重新启用身份源或打开首次登录建号会让全部映射重新授出角色，与重新启用角色一样整体检查。
-		roles := make([]int64, 0, len(mappings))
-		for _, mapping := range mappings {
-			roles = append(roles, mapping.RoleId)
-		}
-		return ensureRolesGrantableTx(ctx, tx, tenant, roles)
+	roles, err := identityMappingRolesToGrantTx(ctx, tx, sourceId, mappings, all)
+	if err != nil || len(roles) == 0 {
+		return err
 	}
-	added, err := addedIdentityMappingRolesTx(ctx, tx, sourceId, mappings)
+	scope, err := Role().CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		return err
 	}
-	return ensureRolesGrantableTx(ctx, tx, tenant, added)
+	if scope.Scope != DataScopeAll {
+		return identityError("角色映射会授予该身份源所有匹配的账号，新增映射或重新授出角色需要全部数据范围")
+	}
+	return ensureRolesGrantableTx(ctx, tx, tenant, roles)
+}
+
+// ensureMappedSourceSaveScopeTx 启用中的身份源配置了角色映射时，连接、准入和组织配置决定哪些账号命中映射，
+// 改动任何一项都可能把已有角色授给操作人数据范围外的账号，所以保存这类身份源要求全部数据范围。
+// 保存为停用不会授出角色，之后重新启用另有检查。
+func ensureMappedSourceSaveScopeTx(ctx context.Context, tx gdb.TX, mappings []model.IdentityMapping, status int) error {
+	if len(mappings) == 0 || status != consts.StatusEnabled {
+		return nil
+	}
+	scope, err := Role().CurrentDataScopeTx(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if scope.Scope != DataScopeAll {
+		return identityError("身份源配置了角色映射，会把角色授予所有匹配的账号，保存启用中的身份源需要全部数据范围")
+	}
+	return nil
+}
+
+// ensureIdentityMappingRemovalWithinActorTx 去掉身份源的映射后，成员下次登录或同步时就不再获得这些角色；
+// 字段权限按最严格的角色生效，去掉限制性角色的映射等于放宽成员字段，按停用这些角色检查（写入前调用）。
+// 同一角色仍由其他映射授予时不算去掉。保存为停用也要检查：重新启用只检查授出的角色，不会再看收回了什么。
+func ensureIdentityMappingRemovalWithinActorTx(ctx context.Context, tx gdb.TX, tenant string, sourceId int64, mappings []model.IdentityMapping) error {
+	previous, err := sourceMappingsTx(ctx, tx, sourceId)
+	if err != nil {
+		return err
+	}
+	kept := make(map[int64]bool, len(mappings))
+	for _, mapping := range mappings {
+		kept[mapping.RoleId] = true
+	}
+	removed := make([]int64, 0, len(previous))
+	for _, mapping := range previous {
+		if !kept[mapping.RoleId] {
+			removed = append(removed, mapping.RoleId)
+		}
+	}
+	return ensureRolesRetirementWithinActorTx(ctx, tx, tenant, removed)
+}
+
+// identityMappingRolesToGrantTx 返回这次保存会授出的角色：重新启用身份源或打开首次登录建号会让全部映射重新授出角色，
+// 与重新启用角色一样整体计入；其余情况只计新增的映射。
+func identityMappingRolesToGrantTx(ctx context.Context, tx gdb.TX, sourceId int64, mappings []model.IdentityMapping, all bool) ([]int64, error) {
+	if !all {
+		return addedIdentityMappingRolesTx(ctx, tx, sourceId, mappings)
+	}
+	roles := make([]int64, 0, len(mappings))
+	for _, mapping := range mappings {
+		roles = append(roles, mapping.RoleId)
+	}
+	return batchids.UniqueInt64s(roles), nil
 }
 
 // addedIdentityMappingRolesTx 返回这次保存新增映射的角色。授予单元是「外部组 + 角色」：
@@ -418,8 +469,14 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 				return identityError("身份源不能自动授予内置管理员角色")
 			}
 		}
+		if err := ensureMappedSourceSaveScopeTx(ctx, tx, in.Mappings, in.Status); err != nil {
+			return err
+		}
 		regrantsAll := id > 0 && (previous.Status != consts.StatusEnabled && in.Status == consts.StatusEnabled || in.AutoCreate && !previous.AutoCreate)
 		if err := ensureIdentityMappingRolesGrantableTx(ctx, tx, tenant, id, in.Mappings, regrantsAll); err != nil {
+			return err
+		}
+		if err := ensureIdentityMappingRemovalWithinActorTx(ctx, tx, tenant, id, in.Mappings); err != nil {
 			return err
 		}
 		encrypted, err := identityJSON(ctx, tenant, id, IdentityConfigPurpose, in.Config)
@@ -547,14 +604,37 @@ func (s *sIdentitySource) Test(ctx context.Context, id int64, username, password
 		return "协议配置校验通过；请通过实际登录验证授权及字段映射", nil
 	}
 	if username != "" || password != "" {
-		_, err = provider.Authenticate(bounded, username, password)
-	} else {
-		_, err = provider.Snapshot(bounded)
+		if err := identityTestAuthenticate(ctx, source, provider, username, password); err != nil {
+			return "", err
+		}
+		return "连接与读取验证通过", nil
 	}
-	if err != nil {
+	if _, err = provider.Snapshot(bounded); err != nil {
 		return "", identityError(err.Error())
 	}
 	return "连接与读取验证通过", nil
+}
+
+// identityTestAuthenticate 带账号密码的测试同样在核对目录密码：与企业密码登录共用限流和失败锁定，
+// 凭据错误记一条失败登录日志计入失败锁定，管理员不能借测试接口无限次猜密码。只有询问目录受超时限制。
+func identityTestAuthenticate(ctx context.Context, source entity.AdminIdentitySource, provider directory.Provider, username, password string) error {
+	username, err := identityPasswordLoginGate(ctx, source.Id, username)
+	if err != nil {
+		return err
+	}
+	bounded, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	_, err = provider.Authenticate(bounded, username, password)
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, directory.ErrCredentials) {
+		// 失败记录是失败锁定的计数依据，写入失败时不能当作普通的凭据错误返回。
+		if recordErr := LoginLog().Record(ctx, source.TenantId, username, false, identityLoginFailureMessage); recordErr != nil {
+			return gerror.Wrap(recordErr, "记录登录失败失败")
+		}
+	}
+	return identityError(err.Error())
 }
 
 // ValidateAdminIdentityTx is also called by refresh, AccountGuard and long-running exports.

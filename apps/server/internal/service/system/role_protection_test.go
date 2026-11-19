@@ -114,20 +114,48 @@ func TestBuiltinRolesStayEnabledAndPermanent(t *testing.T) {
 	}
 }
 
-// 停用或过期的角色改成稍后才生效，到点后同样会重新授出它的菜单和数据范围，要按重新启用检查。
-func TestScheduledRoleReactivationIsTreatedAsReactivation(t *testing.T) {
+// 停用或过期的角色改成稍后才生效、延长有效期、提前生效，到点后都会重新授出它的权限，要按重新授出检查。
+func TestRoleValidityGainsAreTreatedAsGrants(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		past := gtime.New(time.Now().Add(-time.Hour))
 		future := gtime.New(time.Now().Add(time.Minute))
+		later := gtime.New(time.Now().Add(time.Hour))
 
-		t.Assert(roleReactivated(consts.StatusDisabled, nil, nil, consts.StatusEnabled, nil, nil), true)
-		t.Assert(roleReactivated(consts.StatusDisabled, nil, nil, consts.StatusEnabled, future, nil), true)
-		t.Assert(roleReactivated(consts.StatusEnabled, nil, past, consts.StatusEnabled, future, nil), true)
-		t.Assert(roleReactivated(consts.StatusDisabled, future, nil, consts.StatusEnabled, future, nil), true)
-		// 已经启用（含等待生效）的角色调整时间不是重新授出。
-		t.Assert(roleReactivated(consts.StatusEnabled, future, nil, consts.StatusEnabled, nil, nil), false)
-		t.Assert(roleReactivated(consts.StatusEnabled, nil, nil, consts.StatusEnabled, future, nil), false)
-		t.Assert(roleReactivated(consts.StatusDisabled, nil, nil, consts.StatusDisabled, nil, nil), false)
-		t.Assert(roleReactivated(consts.StatusDisabled, nil, nil, consts.StatusEnabled, nil, past), false)
+		t.Assert(roleGainsEffectiveTime(consts.StatusDisabled, nil, nil, consts.StatusEnabled, nil, nil), true)
+		t.Assert(roleGainsEffectiveTime(consts.StatusDisabled, nil, nil, consts.StatusEnabled, future, nil), true)
+		t.Assert(roleGainsEffectiveTime(consts.StatusEnabled, nil, past, consts.StatusEnabled, future, nil), true)
+		t.Assert(roleGainsEffectiveTime(consts.StatusDisabled, future, nil, consts.StatusEnabled, future, nil), true)
+		// 提前生效、推后或清空失效时间都会多出生效的时间。
+		t.Assert(roleGainsEffectiveTime(consts.StatusEnabled, future, nil, consts.StatusEnabled, nil, nil), true)
+		t.Assert(roleGainsEffectiveTime(consts.StatusEnabled, nil, future, consts.StatusEnabled, nil, later), true)
+		t.Assert(roleGainsEffectiveTime(consts.StatusEnabled, nil, future, consts.StatusEnabled, nil, nil), true)
+		// 只缩短或保持不变不是重新授出。
+		t.Assert(roleGainsEffectiveTime(consts.StatusEnabled, nil, nil, consts.StatusEnabled, future, nil), false)
+		t.Assert(roleGainsEffectiveTime(consts.StatusEnabled, nil, later, consts.StatusEnabled, nil, future), false)
+		t.Assert(roleGainsEffectiveTime(consts.StatusEnabled, past, nil, consts.StatusEnabled, nil, nil), false)
+		t.Assert(roleGainsEffectiveTime(consts.StatusDisabled, nil, nil, consts.StatusDisabled, nil, nil), false)
+		t.Assert(roleGainsEffectiveTime(consts.StatusDisabled, nil, nil, consts.StatusEnabled, nil, past), false)
+	})
+}
+
+// 停用、新设或提前失效时间、推迟生效会让角色在将来某时刻失效，按停用检查。
+func TestRoleValidityLossesAreTreatedAsDisabling(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		past := gtime.New(time.Now().Add(-time.Hour))
+		future := gtime.New(time.Now().Add(time.Minute))
+		later := gtime.New(time.Now().Add(time.Hour))
+
+		t.Assert(roleLosesEffectiveTime(consts.StatusEnabled, nil, nil, consts.StatusDisabled, nil, nil), true)
+		t.Assert(roleLosesEffectiveTime(consts.StatusEnabled, nil, nil, consts.StatusEnabled, nil, later), true)
+		t.Assert(roleLosesEffectiveTime(consts.StatusEnabled, nil, later, consts.StatusEnabled, nil, future), true)
+		t.Assert(roleLosesEffectiveTime(consts.StatusEnabled, future, nil, consts.StatusEnabled, later, nil), true)
+		t.Assert(roleLosesEffectiveTime(consts.StatusEnabled, nil, nil, consts.StatusEnabled, future, nil), true)
+		// 延长、提前生效或本来就不会再生效的角色不算失效。
+		t.Assert(roleLosesEffectiveTime(consts.StatusEnabled, nil, future, consts.StatusEnabled, nil, later), false)
+		t.Assert(roleLosesEffectiveTime(consts.StatusEnabled, later, nil, consts.StatusEnabled, future, nil), false)
+		t.Assert(roleLosesEffectiveTime(consts.StatusEnabled, nil, past, consts.StatusEnabled, nil, past), false)
+		t.Assert(roleLosesEffectiveTime(consts.StatusDisabled, nil, nil, consts.StatusDisabled, nil, later), false)
+		// 生效时间改到过去不影响以后的生效时间。
+		t.Assert(roleLosesEffectiveTime(consts.StatusEnabled, nil, nil, consts.StatusEnabled, past, nil), false)
 	})
 }

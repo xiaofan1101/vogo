@@ -7,9 +7,11 @@ import (
 	"testing"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/testutil/bizfixture"
@@ -40,15 +42,20 @@ type loosenFixture struct {
 
 // setupLoosenFixture 操作人看不到手机号；目标账号同时有「手机号只读」和「手机号隐藏」两个角色，所以也看不到。
 func setupLoosenFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) (loosenFixture, error) {
+	return setupFieldLoosenFixture(ctx, tx, f, "phone")
+}
+
+// setupFieldLoosenFixture 操作人看不到 field；目标账号同时有「field 只读」和「field 隐藏」两个角色，所以也看不到。
+func setupFieldLoosenFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixture, field string) (loosenFixture, error) {
 	var lf loosenFixture
-	if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:user:list", "system:role:edit", "system:role:delete"}); err != nil {
+	if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:user:list", "system:user:edit", "system:role:edit", "system:role:delete"}); err != nil {
 		return lf, err
 	}
 	actorRole, err := actorRoleID(ctx, tx, f)
 	if err != nil {
 		return lf, err
 	}
-	if err := setRoleFieldPermissions(ctx, tx, actorRole, "system:user.phone:hidden"); err != nil {
+	if err := setRoleFieldPermissions(ctx, tx, actorRole, "system:user."+field+":hidden"); err != nil {
 		return lf, err
 	}
 	if lf.readonly, err = insertScopedRole(ctx, tx, DataScopeSelf); err != nil {
@@ -57,10 +64,10 @@ func setupLoosenFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) (l
 	if lf.hidden, err = insertScopedRole(ctx, tx, DataScopeSelf); err != nil {
 		return lf, err
 	}
-	if err := setRoleFieldPermissions(ctx, tx, lf.readonly, "system:user.phone:readonly"); err != nil {
+	if err := setRoleFieldPermissions(ctx, tx, lf.readonly, "system:user."+field+":readonly"); err != nil {
 		return lf, err
 	}
-	if err := setRoleFieldPermissions(ctx, tx, lf.hidden, "system:user.phone:hidden"); err != nil {
+	if err := setRoleFieldPermissions(ctx, tx, lf.hidden, "system:user."+field+":hidden"); err != nil {
 		return lf, err
 	}
 	lf.target, err = insertGrantEffectUser(ctx, tx, 0, lf.readonly, lf.hidden)
@@ -118,17 +125,144 @@ func TestRevokingRolesCannotLoosenFieldsBeyondTheOperatorPostgres(t *testing.T) 
 		}
 		return nil
 	})
-	// 撤销后不会放宽到超出操作人的角色可以正常停用。
+	// 角色本身在操作人上限内、撤销后也不会放宽到超出操作人的，可以正常停用。
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		lf, err := setupLoosenFixture(ctx, tx, f)
 		if err != nil {
 			return err
 		}
-		if err := Role().SetStatus(ctx, []int64{lf.readonly}, consts.StatusDisabled); err != nil {
+		another, err := insertScopedRole(ctx, tx, DataScopeSelf)
+		if err != nil {
+			return err
+		}
+		if err := setRoleFieldPermissions(ctx, tx, another, "system:user.phone:hidden"); err != nil {
+			return err
+		}
+		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: lf.target, RoleId: another}).Insert(); err != nil {
+			return err
+		}
+		if err := Role().SetStatus(ctx, []int64{another}, consts.StatusDisabled); err != nil {
 			return fmt.Errorf("disabling a role that does not loosen fields must be allowed, got %v", err)
 		}
 		return nil
 	})
+}
+
+// 移出成员、编辑账号的角色同样会放宽账号的字段权限。姓名默认可编辑，只看单个角色时「姓名只读」不比默认宽，
+// 必须按写入前后账号合并的结果比较。被拒绝的操作在请求事务里整体回滚，所以每种操作单独一个夹具事务。
+func TestRemovingRolesFromAnAccountCannotLoosenDefaultVisibleFieldsPostgres(t *testing.T) {
+	cases := []struct {
+		name   string
+		action func(context.Context, gdb.TX, loosenFixture) error
+	}{
+		{"remove member", func(ctx context.Context, _ gdb.TX, lf loosenFixture) error {
+			return Role().RemoveMembers(ctx, lf.hidden, []int64{lf.target})
+		}},
+		{"replace account roles", func(ctx context.Context, tx gdb.TX, lf loosenFixture) error {
+			target, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: lf.target}).Fields("username,real_name,status").One()
+			if err != nil {
+				return err
+			}
+			return User().Edit(ctx, &model.UserEditInput{Id: lf.target, Username: target["username"].String(), RealName: target["real_name"].String(),
+				Status: target["status"].Int(), RoleIds: []int64{lf.readonly}})
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+				lf, err := setupFieldLoosenFixture(ctx, tx, f, "realName")
+				if err != nil {
+					return err
+				}
+				if err := tc.action(ctx, tx, lf); err == nil || !strings.Contains(err.Error(), "字段权限") {
+					return fmt.Errorf("%s must not loosen realName beyond the operator, got %v", tc.name, err)
+				}
+				return nil
+			})
+		})
+	}
+}
+
+// 角色收窄、停用或删除后，原来超出操作人的成员就变成「可管理」，再重置密码就能接管：这些改动前，
+// 角色现在授出的内容必须在操作人上限内，成员也都要在操作人的数据范围内。
+func TestStrippingARoleRequiresItWithinTheOperatorPostgres(t *testing.T) {
+	type stripFixture struct {
+		beyond, outside int64
+	}
+	setup := func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) (stripFixture, error) {
+		var sf stripFixture
+		own, other := utility.GenID(), utility.GenID()
+		for _, id := range []int64{own, other} {
+			if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{Id: id, TenantId: consts.DefaultTenantId, Pid: 0, Level: 1, TreePath: "0/", Name: fmt.Sprintf("剥权部门%d", id), Status: 1}).Insert(); err != nil {
+				return sf, err
+			}
+		}
+		if err := setActorDept(ctx, tx, f, own); err != nil {
+			return sf, err
+		}
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDept, []string{"system:role:edit", "system:role:delete", "system:user:resetPwd"}); err != nil {
+			return sf, err
+		}
+		var err error
+		if sf.beyond, err = insertRoleWithMenus(ctx, tx, "system:user:delete"); err != nil {
+			return sf, err
+		}
+		if _, err = insertGrantEffectUser(ctx, tx, own, sf.beyond); err != nil {
+			return sf, err
+		}
+		if sf.outside, err = insertScopedRole(ctx, tx, DataScopeSelf); err != nil {
+			return sf, err
+		}
+		_, err = insertGrantEffectUser(ctx, tx, other, sf.outside)
+		return sf, err
+	}
+	edit := func(ctx context.Context, tx gdb.TX, roleId int64, change func(*model.RoleEditInput)) error {
+		role, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{Id: roleId}).Fields("name,code,data_scope").One()
+		if err != nil {
+			return err
+		}
+		input := &model.RoleEditInput{Id: roleId, Name: role["name"].String(), Code: role["code"].String(), DataScope: role["data_scope"].Int(), Status: 1}
+		change(input)
+		return Role().Edit(ctx, input)
+	}
+	cases := []struct {
+		name   string
+		action func(context.Context, gdb.TX, stripFixture) error
+		reason string
+	}{
+		{"remove the menus beyond the operator", func(ctx context.Context, tx gdb.TX, sf stripFixture) error {
+			return edit(ctx, tx, sf.beyond, func(input *model.RoleEditInput) { input.MenuIds = []int64{} })
+		}, "菜单或按钮权限"},
+		{"disable a role beyond the operator", func(ctx context.Context, _ gdb.TX, sf stripFixture) error {
+			return Role().SetStatus(ctx, []int64{sf.beyond}, consts.StatusDisabled)
+		}, "菜单或按钮权限"},
+		{"delete a role beyond the operator", func(ctx context.Context, _ gdb.TX, sf stripFixture) error {
+			return Role().Delete(ctx, []int64{sf.beyond})
+		}, "菜单或按钮权限"},
+		{"rename a role with members outside the scope", func(ctx context.Context, tx gdb.TX, sf stripFixture) error {
+			return edit(ctx, tx, sf.outside, func(input *model.RoleEditInput) { input.Name = "改名后的角色" })
+		}, "数据范围内"},
+		{"disable a role with members outside the scope", func(ctx context.Context, _ gdb.TX, sf stripFixture) error {
+			return Role().SetStatus(ctx, []int64{sf.outside}, consts.StatusDisabled)
+		}, "数据范围内"},
+		{"delete a role with members outside the scope", func(ctx context.Context, _ gdb.TX, sf stripFixture) error {
+			return Role().Delete(ctx, []int64{sf.outside})
+		}, "数据范围内"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+				sf, err := setup(ctx, tx, f)
+				if err != nil {
+					return err
+				}
+				if err := tc.action(ctx, tx, sf); err == nil || !strings.Contains(err.Error(), tc.reason) {
+					return fmt.Errorf("%s must be rejected, got %v", tc.name, err)
+				}
+				return nil
+			})
+		})
+	}
 }
 
 // 先移出账号的高权限角色再重置密码，等于接管一个权限超出自己的账号：移出成员与编辑账号一样检查目标的权限上限。
@@ -199,13 +333,13 @@ func TestWideningARoleRequiresMembersWithinTheOperatorsScopePostgres(t *testing.
 		if err := Role().SetStatus(ctx, []int64{role}, consts.StatusEnabled); err == nil || !strings.Contains(err.Error(), "数据范围内") {
 			return fmt.Errorf("re-enabling a role with members outside the operator's scope must be rejected, got %v", err)
 		}
-		// 不扩大权限的修改（例如改名）不受影响。
+		// 成员在范围外的角色，改名这类不扩大权限的修改也不允许：先收窄再接管同样要成员在范围内。
 		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{Id: role}).Data(do.AdminRole{Status: consts.StatusEnabled}).Update(); err != nil {
 			return err
 		}
 		edit.DataScope, edit.Name = DataScopeSelf, "改名后的角色"
-		if err := Role().Edit(ctx, edit); err != nil {
-			return fmt.Errorf("renaming a role must stay allowed, got %v", err)
+		if err := Role().Edit(ctx, edit); err == nil || !strings.Contains(err.Error(), "数据范围内") {
+			return fmt.Errorf("editing a role with members outside the operator's scope must be rejected, got %v", err)
 		}
 		return nil
 	})
@@ -234,6 +368,39 @@ func TestReenablingOwnRoleByEditUsesTheCeilingBeforeTheChangePostgres(t *testing
 		edit := &model.RoleEditInput{Id: role, Name: snapshot["name"].String(), Code: snapshot["code"].String(), DataScope: DataScopeSelf, Status: consts.StatusEnabled}
 		if err := Role().Edit(ctx, edit); err == nil {
 			return fmt.Errorf("re-enabling one's own disabled role with menus beyond the operator must be rejected")
+		}
+		return nil
+	})
+}
+
+// 去掉身份源里限制性角色的映射，成员重新登录后不再获得这个角色、字段随之放宽，按停用该角色检查；
+// 先保存为停用再重新启用也不能绕过。角色仍由其他映射授予时不算去掉。
+func TestRemovingAnIdentityMappingCannotLoosenFieldsBeyondTheOperatorPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		lf, err := setupFieldLoosenFixture(ctx, tx, f, "realName")
+		if err != nil {
+			return err
+		}
+		sourceID := utility.GenID()
+		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: sourceID, TenantId: consts.DefaultTenantId, Kind: "ldap", Name: "映射收回回归", Status: consts.StatusEnabled, Version: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
+			return err
+		}
+		if _, err := dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Data(do.AdminIdentityMapping{Id: utility.GenID(), TenantId: consts.DefaultTenantId, SourceId: sourceID, ExternalGroup: "restricted", RoleId: lf.hidden}).Insert(); err != nil {
+			return err
+		}
+		if err := ensureIdentityMappingRemovalWithinActorTx(ctx, tx, consts.DefaultTenantId, sourceID, nil); err == nil || !strings.Contains(err.Error(), "字段权限") {
+			return fmt.Errorf("dropping the mapping of a restrictive role must not loosen members beyond the operator, got %v", err)
+		}
+		regrouped := []model.IdentityMapping{{ExternalGroup: "everyone", RoleId: lf.hidden}}
+		if err := ensureIdentityMappingRemovalWithinActorTx(ctx, tx, consts.DefaultTenantId, sourceID, regrouped); err != nil {
+			return fmt.Errorf("a role still granted by another mapping is not removed, got %v", err)
+		}
+		// 身份源已停用时去掉映射同样要检查，否则先停用、删映射、再启用就能绕过。
+		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{Id: sourceID}).Data(do.AdminIdentitySource{Status: consts.StatusDisabled}).Update()); err != nil {
+			return err
+		}
+		if err := ensureIdentityMappingRemovalWithinActorTx(ctx, tx, consts.DefaultTenantId, sourceID, nil); err == nil || !strings.Contains(err.Error(), "字段权限") {
+			return fmt.Errorf("dropping the mapping while disabling the source must be checked too, got %v", err)
 		}
 		return nil
 	})

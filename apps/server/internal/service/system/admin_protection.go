@@ -117,7 +117,7 @@ func ensureAccountManageableTx(ctx context.Context, tx gdb.TX, tenantId string, 
 }
 
 // ensureAccountWithinActorScopeTx 目标账号的角色必须是操作人能授予的：内置管理员角色只能由内置管理员管理，
-// 菜单和数据范围不能超出操作人；账号自己的补充部门连同下级也要在操作人范围内。
+// 菜单和数据范围不能超出操作人；所有生效角色合并后的字段权限不能宽于操作人；账号自己的补充部门连同下级也要在操作人范围内。
 // 否则重置密码、编辑或锁定后登录这个账号，就能拿到超出自己的权限。
 func ensureAccountWithinActorScopeTx(ctx context.Context, tx gdb.TX, tenantId string, targetId int64) error {
 	// 身份源映射授予的角色同样生效，一并计入。
@@ -126,13 +126,20 @@ func ensureAccountWithinActorScopeTx(ctx context.Context, tx gdb.TX, tenantId st
 	if err != nil {
 		return err
 	}
-	err = ensureRolesGrantableTx(ctx, tx, tenantId, gconv.Int64s(roleIds))
+	err = ensureRoleAccessGrantableTx(ctx, tx, tenantId, gconv.Int64s(roleIds))
 	if err == nil {
 		deptIds, deptErr := dao.AdminUserDataScope.Ctx(ctx).TX(tx).Where(do.AdminUserDataScope{TenantId: tenantId, UserId: targetId}).Fields("dept_id").Array()
 		if deptErr != nil {
 			return deptErr
 		}
 		err = EnsureDeptScopeGrantAssignable(ctx, gconv.Int64s(deptIds))
+	}
+	if err == nil {
+		ceiling, ceilingErr := actorFieldCeilingTx(ctx, tx, tenantId)
+		if ceilingErr != nil {
+			return ceilingErr
+		}
+		err = ensureAccountFieldsWithinCeilingTx(ctx, tx, tenantId, ceiling, []int64{targetId})
 	}
 	if err == nil || gerror.Code(err).Code() != consts.CodeNoPermission {
 		return err
@@ -239,7 +246,7 @@ func roleMenuIdsTx(ctx context.Context, tx gdb.TX, tenantId string, roleIds []in
 // ValidateRoleRestoreGrantsTx 回收站恢复角色会让成员重新得到它的字段权限、让绑定它的 Token 重新得到开放 API 能力，
 // 与重新启用角色一样按授予上限检查；菜单和数据范围由调用方检查。
 func ValidateRoleRestoreGrantsTx(ctx context.Context, tx gdb.TX, fieldPermissions, apiPermissions []string) error {
-	if err := ensureFieldModesGrantableTx(ctx, tx, bizctx.TenantID(ctx), nil, fieldPermissions); err != nil {
+	if err := ensureRoleFieldsWithinActorTx(ctx, tx, bizctx.TenantID(ctx), fieldPermissions); err != nil {
 		return err
 	}
 	return ensureOpenAPICodesGrantable(ctx, apiPermissions)

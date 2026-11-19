@@ -117,3 +117,92 @@ func TestFailureLockStillCountsWhileManuallyLockedPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// 登录的 IP 额度不分租户：换一个租户域名不能拿到新的额度。
+func TestLoginIPQuotaIsSharedAcrossTenantsPostgres(t *testing.T) {
+	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
+		t.Skip("requires PostgreSQL and Redis integration services")
+	}
+	id := utility.GenID()
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("198.18.%d.%d", id%250, id/250%250)})
+	for attempt := 0; attempt < localLoginIPLimit; attempt++ {
+		if err := localLoginRate(ctx, consts.DefaultTenantId, fmt.Sprintf("ip_quota_%d_%d", id, attempt)); err != nil {
+			t.Fatalf("attempt %d within the IP limit must pass, got %v", attempt, err)
+		}
+	}
+	if err := localLoginRate(ctx, fmt.Sprintf("tenant_%d", id), fmt.Sprintf("ip_quota_%d_other", id)); err == nil || !strings.Contains(err.Error(), "频繁") {
+		t.Fatalf("another tenant from the same IP must share the IP quota, got %v", err)
+	}
+}
+
+// IPv6 按 /64 计数：同一终端可以随意更换 /64 内的地址，按单个地址计数挡不住。
+func TestLoginIPQuotaAggregatesIPv6By64Postgres(t *testing.T) {
+	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
+		t.Skip("requires PostgreSQL and Redis integration services")
+	}
+	id := utility.GenID()
+	a, b := id%0xfff0, id/0xfff0%0xfff0
+	for attempt := 0; attempt < localLoginIPLimit; attempt++ {
+		ctx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("2001:db8:%x:%x::%x", a, b, attempt+1)})
+		if err := localLoginRate(ctx, consts.DefaultTenantId, fmt.Sprintf("v6_quota_%d_%d", id, attempt)); err != nil {
+			t.Fatalf("attempt %d within the IP limit must pass, got %v", attempt, err)
+		}
+	}
+	sameNetwork := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("2001:db8:%x:%x:ffff:ffff:ffff:fffe", a, b)})
+	if err := localLoginRate(sameNetwork, consts.DefaultTenantId, fmt.Sprintf("v6_quota_%d_final", id)); err == nil || !strings.Contains(err.Error(), "频繁") {
+		t.Fatalf("another address in the same /64 must share the IP quota, got %v", err)
+	}
+	otherNetwork := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("2001:db8:%x:%x::1", a, b+1)})
+	if err := localLoginRate(otherNetwork, consts.DefaultTenantId, fmt.Sprintf("v6_quota_%d_other", id)); err != nil {
+		t.Fatalf("a different /64 must keep its own quota, got %v", err)
+	}
+}
+
+// 账号计数里的 IP 同样按 /64 聚合，IPv4 保持原样。
+func TestAccountAtClientIPAggregatesIPv6By64(t *testing.T) {
+	at := func(ip string) string {
+		return accountAtClientIP(bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: ip}), "alice")
+	}
+	if at("2001:db8:1:2::1") != at("2001:db8:1:2:ffff::9") {
+		t.Fatal("addresses in the same /64 must share the account counter")
+	}
+	if at("2001:db8:1:2::1") == at("2001:db8:1:3::1") {
+		t.Fatal("different /64 networks must not share the account counter")
+	}
+	if got := at("203.0.113.5"); got != "alice@203.0.113.5" {
+		t.Fatalf("IPv4 must stay unchanged, got %q", got)
+	}
+}
+
+// 失败锁定按“账号 + IP”统计时，IPv6 同样按 /64 聚合；登录日志里无法解析的 IP 不影响查询。
+func TestFailureLockAggregatesIPv6By64Postgres(t *testing.T) {
+	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
+		t.Skip("requires PostgreSQL integration database")
+	}
+	tenantID := consts.DefaultTenantId
+	username := fmt.Sprintf("v6_lock_%d", utility.GenID())
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID})
+	rollback := fmt.Errorf("rollback")
+	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
+		ips := []string{"", "unknown", "2001:db8:5:6::1", "2001:db8:5:6::2", "2001:db8:5:6::3", "2001:db8:5:6:ffff::4", "2001:db8:5:6::5",
+			"203.0.113.9", "203.0.113.9", "203.0.113.9", "203.0.113.9", "203.0.113.9"}
+		for _, ip := range ips {
+			if _, err := dao.SysLoginLog.Ctx(txCtx).TX(tx).Data(do.SysLoginLog{Id: utility.GenID(), TenantId: tenantID, Username: username, Ip: ip, Status: 2, Msg: loginCredentialFailureMessage, LoginTime: gtime.Now()}).Insert(); err != nil {
+				return err
+			}
+		}
+		for ip, want := range map[string]bool{"2001:db8:5:6::99": true, "2001:db8:5:7::1": false, "203.0.113.9": true, "203.0.113.10": false} {
+			locked, err := loginFailureLockedTx(txCtx, tx, tenantID, username, ip, nil)
+			if err != nil {
+				return err
+			}
+			if locked != want {
+				return fmt.Errorf("failure lock for %s: want locked=%v, got %v", ip, want, locked)
+			}
+		}
+		return rollback
+	})
+	if err != rollback {
+		t.Fatal(err)
+	}
+}

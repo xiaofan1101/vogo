@@ -18,7 +18,7 @@ type ConfigInstance struct {
 	AppId         any         //
 	EnvironmentId any         //
 	ClusterName   any         //
-	DataCenter    any         // 客户端请求的数据中心标识
+	DataCenter    any         // 实际命中集群的数据中心标识，回退到默认集群时为空
 	NamespaceName any         //
 	KeyId         any         //
 	ClientIp      any         //

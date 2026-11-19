@@ -50,6 +50,30 @@ func requireEmployeeManager(ctx context.Context, tx gdb.TX) error {
 	return nil
 }
 
+// applyEmployeeDataScope 员工记录（别名 e）按主部门判断是否在操作人的数据范围内；
+// “仅本人”范围看本人关联的员工，补充部门同样可见，与用户列表一致。
+func applyEmployeeDataScope(query *gdb.Model, scope DataScopeContext) *gdb.Model {
+	switch scope.Scope {
+	case DataScopeAll:
+		return query
+	case DataScopeSelf:
+		if len(scope.DeptTreeIds) > 0 {
+			return query.Where("(e.user_id = ? OR e.primary_dept_id IN (?))", scope.UserId, scope.DeptTreeIds)
+		}
+		return query.Where("e.user_id", scope.UserId)
+	}
+	depts, _ := employeeVisibleDepts(scope)
+	return query.WhereIn("e.primary_dept_id", depts)
+}
+
+// employeeVisibleDepts 返回员工任职部门的可见范围；limited 为 false 时不限制（全部数据和“仅本人”范围）。
+func employeeVisibleDepts(scope DataScopeContext) ([]int64, bool) {
+	if scope.Scope == DataScopeAll || scope.Scope == DataScopeSelf {
+		return nil, false
+	}
+	return MergeDataScopeDeptIds(scope.DeptTreeIds, []int64{scope.DeptId}), true
+}
+
 func (s *sEmployee) List(ctx context.Context, q model.EmployeeQuery) ([]model.EmployeeItem, int, bool, error) {
 	if err := employeePermission(ctx, "members"); err != nil {
 		return nil, 0, false, err
@@ -77,16 +101,7 @@ func (s *sEmployee) List(ctx context.Context, q model.EmployeeQuery) ([]model.Em
 			LeftJoin("admin_user u", "u.tenant_id=e.tenant_id AND u.id=e.user_id AND u.deleted_at IS NULL").
 			Where("e.tenant_id", tenant).Where("e.merged_into_id", 0).
 			Where("(e.primary_identity_id IS NULL AND u.id IS NOT NULL) OR (i.id IS NOT NULL AND s.id IS NOT NULL)")
-		if scope.Scope == DataScopeSelf {
-			// 补充部门在“仅本人”范围下同样可见，与用户列表一致。
-			if len(scope.DeptTreeIds) > 0 {
-				query = query.Where("(e.user_id = ? OR e.primary_dept_id IN (?))", scope.UserId, scope.DeptTreeIds)
-			} else {
-				query = query.Where("e.user_id", scope.UserId)
-			}
-		} else if scope.Scope != DataScopeAll {
-			query = query.WhereIn("e.primary_dept_id", MergeDataScopeDeptIds(scope.DeptTreeIds, []int64{scope.DeptId}))
-		}
+		query = applyEmployeeDataScope(query, scope)
 		if q.DeptId > 0 {
 			if scope.Scope != DataScopeAll && scope.Scope != DataScopeSelf && !dataScopeAllowsDept(scope, q.DeptId) {
 				return nil
@@ -127,8 +142,8 @@ func (s *sEmployee) List(ctx context.Context, q model.EmployeeQuery) ([]model.Em
 			item := &out[n]
 			item.Departments = []model.EmployeeDepartment{}
 			members := dao.AdminEmployeeDepartment.Ctx(ctx).TX(tx).As("m").InnerJoin("admin_external_identity i", "i.tenant_id=m.tenant_id AND i.id=m.identity_id AND i.employee_id=m.employee_id").InnerJoin("admin_identity_source s", "s.tenant_id=i.tenant_id AND s.id=i.source_id").LeftJoin("admin_dept d", "d.tenant_id=m.tenant_id AND d.id=m.dept_id AND d.deleted_at IS NULL").Where("m.tenant_id", tenant).Where("m.employee_id", item.Id)
-			if scope.Scope != DataScopeAll && scope.Scope != DataScopeSelf {
-				members = members.WhereIn("m.dept_id", MergeDataScopeDeptIds(scope.DeptTreeIds, []int64{scope.DeptId}))
+			if depts, limited := employeeVisibleDepts(scope); limited {
+				members = members.WhereIn("m.dept_id", depts)
 			}
 			if err = members.Fields("m.identity_id,i.source_id,s.name AS source_name,m.external_dept_id,m.dept_id,d.name AS dept_name,m.status").Order("i.source_id,m.external_dept_id").Scan(&item.Departments); err != nil {
 				return err

@@ -109,13 +109,19 @@ func (s *sOpenAPIManagement) SaveGroup(ctx context.Context, in model.OpenAPIGrou
 			if err != nil {
 				return err
 			}
+			// 重新启用分组会让组内已启用的公开接口恢复对外，按单独发布公开接口的规则逐个检查。
 			if previous.Status != 1 && in.Status == 1 {
-				publicAPIs, err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: bizctx.TenantID(ctx), GroupId: id, AuthMode: "public", Status: 1}).Count()
+				publicCodes, err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: bizctx.TenantID(ctx), GroupId: id, AuthMode: "public", Status: 1}).Fields("code").Array()
 				if err != nil {
 					return err
 				}
-				if publicAPIs > 0 {
+				if len(publicCodes) > 0 {
 					if err := requireManagedAPIPermission(ctx, "open-api:api:publish"); err != nil {
+						return err
+					}
+				}
+				for _, code := range publicCodes {
+					if err := ensurePublicOpenAPIGrantable(ctx, code.String()); err != nil {
 						return err
 					}
 				}

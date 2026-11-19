@@ -63683,11 +63683,6 @@
               "application/json": {
                 "schema": {}
               },
-              "application/xml": {
-                "schema": {
-                  "type": "string"
-                }
-              },
               "application/yaml": {
                 "schema": {
                   "type": "string"

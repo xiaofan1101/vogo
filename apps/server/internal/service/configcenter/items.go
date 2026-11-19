@@ -3,8 +3,6 @@ package configcenter
 import (
 	"context"
 	"encoding/json"
-	"encoding/xml"
-	"io"
 	"sort"
 	"strings"
 	"vogo/internal/fieldpolicy"
@@ -399,19 +397,6 @@ func validateItemForNamespace(format, key, valueType, value string, secret, keep
 		var target any
 		if err := yaml.Unmarshal([]byte(value), &target); err != nil {
 			return configCenterError("命名空间内容不是有效 YAML")
-		}
-	case "xml":
-		if strings.TrimSpace(value) == "" {
-			return configCenterError("命名空间内容不是有效 XML")
-		}
-		decoder := xml.NewDecoder(strings.NewReader(value))
-		for {
-			if _, err := decoder.Token(); err != nil {
-				if err == io.EOF {
-					break
-				}
-				return configCenterError("命名空间内容不是有效 XML")
-			}
 		}
 	}
 	return nil

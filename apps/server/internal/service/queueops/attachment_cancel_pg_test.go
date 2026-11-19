@@ -2,20 +2,37 @@ package queueops
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/bizctx"
+	"vogo/internal/model"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
 )
 
+// insertAttachmentRecord 写入一条附件元数据；deletedBy 非空时表示已删除、在回收站中。
+func insertAttachmentRecord(t *testing.T, tenantID string, deletedBy *int64) int64 {
+	t.Helper()
+	id := utility.GenID()
+	if _, err := g.DB().Exec(context.Background(), `INSERT INTO shared.sys_attachment (id, tenant_id, name, url, size, deleted_at, deleted_by)
+		VALUES ($1, $2, 'a.png', 'u', 1, CASE WHEN $3::bigint IS NULL THEN NULL ELSE NOW() END, $3)`, id, tenantID, deletedBy); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = g.DB().Exec(context.Background(), "DELETE FROM shared.sys_attachment WHERE id=$1", id)
+	})
+	return id
+}
+
 // 取消待处理的永久删除：撤回永久删除申请，文件留在回收站且可以恢复；处理中的清理不能取消。
 func TestCancellingAPurgeKeepsTheFileRestorablePostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
-	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
-	pending := insertAttachmentQueueItem(t, tenantID, utility.GenID(), "pending", "")
+	actor := utility.GenID()
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: actor})
+	pending := insertAttachmentQueueItem(t, tenantID, insertAttachmentRecord(t, tenantID, &actor), "pending", "")
 	if _, err := g.DB().Exec(context.Background(), "UPDATE shared.sys_attachment_delete_queue SET purge_requested=TRUE WHERE id=$1", pending); err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +47,7 @@ func TestCancellingAPurgeKeepsTheFileRestorablePostgres(t *testing.T) {
 		t.Fatalf("a cancelled purge must withdraw the request and keep the file restorable, got %v", row.Map())
 	}
 
-	processing := insertAttachmentQueueItem(t, tenantID, utility.GenID(), "processing", "")
+	processing := insertAttachmentQueueItem(t, tenantID, insertAttachmentRecord(t, tenantID, &actor), "processing", "")
 	if err := QueueOps().Cancel(ctx, QueueAttachment, processing); err == nil {
 		t.Fatal("a cleanup already being processed must not be cancelled")
 	}
@@ -64,5 +81,34 @@ func TestSystemGeneratedPurgeCannotBeCancelledPostgres(t *testing.T) {
 	}
 	if row["status"].String() != "pending" || !row["purge_requested"].Bool() {
 		t.Fatalf("a rejected cancellation must keep the purge pending, got %v", row.Map())
+	}
+}
+
+// 永久删除申请之外的清理针对的都是无附件记录指向的对象（上传登记失败的残留、替换后的旧内容），不计存储配额；
+// 撤销会留下绕过配额的孤儿对象，所以不能撤销，列表也不显示撤销按钮。
+func TestOrphanObjectCleanupCannotBeCancelledPostgres(t *testing.T) {
+	tenantID := pgtest.NewTenant(t)
+	actor := utility.GenID()
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: actor})
+
+	leftover := insertAttachmentQueueItem(t, tenantID, utility.GenID(), "pending", "upload failed")
+	replaced := insertAttachmentQueueItem(t, tenantID, insertAttachmentRecord(t, tenantID, nil), "pending", "")
+	for name, id := range map[string]int64{"upload leftover": leftover, "replaced content": replaced} {
+		err := QueueOps().Cancel(ctx, QueueAttachment, id)
+		if err == nil || !strings.Contains(err.Error(), "无主文件的清理不能撤销") {
+			t.Fatalf("%s: the cleanup of an orphan object must not be cancelled, got %v", name, err)
+		}
+		if got := attachmentQueueStatus(t, id); got != "pending" {
+			t.Fatalf("%s: a rejected cancellation must keep the cleanup pending, got %s", name, got)
+		}
+	}
+	list, err := QueueOps().List(ctx, &model.QueueListInput{Queue: QueueAttachment, Page: 1, PageSize: 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range list.Items {
+		if (item.Id == leftover || item.Id == replaced) && item.CanCancel {
+			t.Fatalf("an orphan object cleanup must not offer cancellation: %+v", item)
+		}
 	}
 }

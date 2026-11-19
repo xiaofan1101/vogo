@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"strings"
 	"time"
 
@@ -21,7 +22,9 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
+	"vogo/internal/security/clientip"
 	"vogo/internal/security/directory"
+	"vogo/internal/security/safelog"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/internal/tenancy"
 	"vogo/utility"
@@ -177,11 +180,7 @@ func (s *sIdentitySource) PasswordLogin(ctx context.Context, id int64, username,
 	if err != nil || cfg.Kind != "ldap" {
 		return nil, directory.ErrCredentials
 	}
-	defer func() {
-		if err != nil {
-			_ = LoginLog().Record(ctx, source.TenantId, username, false, identityLoginFailureMessage)
-		}
-	}()
+	// 限流和锁定拒绝的请求不记失败，否则锁定会被持续续上。
 	if username, err = identityPasswordLoginGate(ctx, id, username); err != nil {
 		return nil, err
 	}
@@ -193,13 +192,24 @@ func (s *sIdentitySource) PasswordLogin(ctx context.Context, id int64, username,
 	defer cancel()
 	user, err := provider.Authenticate(bounded, username, password)
 	if err != nil {
-		return nil, directory.ErrCredentials
+		// 只有目录明确判定账号或密码错误才计入失败锁定；目录不可用、超时只留记录，不能让输对密码的人被锁。
+		if errors.Is(err, directory.ErrCredentials) {
+			_ = LoginLog().Record(ctx, source.TenantId, username, false, identityLoginFailureMessage)
+			return nil, directory.ErrCredentials
+		}
+		g.Log().Warningf(ctx, "企业目录密码登录时目录不可用 source=%d error=%s", id, safelog.DiagnosticError(err))
+		_ = LoginLog().Record(ctx, source.TenantId, username, false, identityUnavailableMessage)
+		return nil, directory.ErrUnavailable
 	}
+	// 后续的本地登录（Auth().Login）自己记录成功或失败，这里不再重复记录。
 	return completeIdentityLogin(ctx, source, cfg, user)
 }
 
 // identityLoginFailureMessage 企业身份验证失败时写入登录日志的说明。
 const identityLoginFailureMessage = "企业身份验证失败"
+
+// identityUnavailableMessage 企业目录不可用导致登录失败时写入登录日志的说明，不计入失败锁定。
+const identityUnavailableMessage = "企业身份源暂时不可用"
 
 // identityPasswordLoginGate 在询问企业目录之前限流并检查失败锁定：锁定期间不再校验密码，响应不能用来判断密码对错。
 // 企业目录的用户名不区分大小写，统一转成小写后计数和记日志，换大小写不能绕过限流和锁定。
@@ -288,7 +298,13 @@ func (s *sIdentitySource) Accounts(ctx context.Context, q model.IdentityQuery) (
 		if err != nil {
 			return err
 		}
+		scope, err := Role().CurrentDataScopeTx(ctx, tx)
+		if err != nil {
+			return err
+		}
+		hr := (directory.Config{Kind: source.Kind}).DataOnly()
 		query := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: bizctx.TenantID(ctx), SourceId: q.SourceId})
+		query = identityAccountsInScope(ctx, tx, query, scope, hr)
 		if q.Keyword != "" {
 			query = query.Where("username LIKE ? OR display_name LIKE ?", "%"+q.Keyword+"%", "%"+q.Keyword+"%")
 		}
@@ -306,14 +322,17 @@ func (s *sIdentitySource) Accounts(ctx context.Context, q model.IdentityQuery) (
 		}
 		for _, row := range rows {
 			item := model.IdentityAccount{EmployeeId: row.EmployeeId, Id: row.Id, SourceId: row.SourceId, UserId: row.UserId, ExternalId: row.ExternalId, Username: row.Username, DisplayName: row.DisplayName, Status: row.Status, Reason: row.Reason, VerifiedAt: row.VerifiedAt, ValidUntil: row.ValidUntil}
-			if (directory.Config{Kind: source.Kind}).DataOnly() {
+			if hr {
 				if err = employeeFields(ctx, row, &item); err != nil {
 					return err
 				}
 			}
 			items = append(items, item)
 		}
-		return nil
+		if hr {
+			items, err = presentEmployeeAccountsTx(ctx, tx, items, scope)
+		}
+		return err
 	})
 	return items, total, err
 }
@@ -396,19 +415,14 @@ func (s *sIdentitySource) Revoke(ctx context.Context, id int64) error {
 	if err := identityPermission(ctx, "bind"); err != nil {
 		return err
 	}
-	return tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+	tenant := bizctx.TenantID(ctx)
+	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		var row entity.AdminExternalIdentity
-		if err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: bizctx.TenantID(ctx), Id: id}).Fields("id,source_id,user_id").LockUpdate().Scan(&row); err != nil {
+		if err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, Id: id}).Fields("id,source_id,user_id").LockUpdate().Scan(&row); err != nil {
 			return err
 		}
 		if row.Id == 0 {
 			return identityError("身份记录不存在")
-		}
-		// 和绑定一样，只能撤销自己数据范围内账号的绑定。
-		if row.UserId > 0 {
-			if err := checkUserDataScopeAccessTx(ctx, tx, row.UserId); err != nil {
-				return err
-			}
 		}
 		source, err := sourceTx(ctx, tx, row.SourceId, true)
 		if err != nil {
@@ -417,7 +431,21 @@ func (s *sIdentitySource) Revoke(ctx context.Context, id int64) error {
 		if (directory.Config{Kind: source.Kind}).DataOnly() {
 			return identityError("人事数据源不提供后台登录授权，员工状态由人事同步更新")
 		}
-		return revokeIdentityTx(ctx, tx, bizctx.TenantID(ctx), row, "revoked", "管理员撤销，必须人工重新绑定")
+		// 和绑定一样，只能撤销自己可以管理的账号的绑定：账号在数据范围内，且权限不超出操作人。
+		// 加锁顺序与绑定一致：身份记录、身份源、平台超级管理员角色。
+		if row.UserId > 0 {
+			if err := checkUserDataScopeAccessTx(ctx, tx, row.UserId); err != nil {
+				return err
+			}
+			superRoleId, err := LockPlatformSuperAdminRoleTx(ctx, tx, tenant)
+			if err != nil {
+				return err
+			}
+			if _, err := ensureAccountManageableTx(ctx, tx, tenant, bizctx.UserID(ctx), superRoleId, row.UserId); err != nil {
+				return err
+			}
+		}
+		return revokeIdentityTx(ctx, tx, tenant, row, "revoked", "管理员撤销，必须人工重新绑定")
 	})
 }
 func (s *sIdentitySource) Runs(ctx context.Context, q model.IdentityQuery) ([]model.IdentitySyncRun, int, error) {
@@ -477,9 +505,9 @@ func identityLoginRate(ctx context.Context, source int64, username string) error
 }
 
 // accountAtClientIP 匿名登录的账号计数按“账号 + IP”分开：同一 IP 对同一账号的尝试受限，其他 IP 上的账号主人不受影响，
-// 匿名请求锁不住别人的账号。分散到多个 IP 的猜测由每个 IP 的阈值、失败锁定和密码强度策略限制。
+// 匿名请求锁不住别人的账号。分散到多个 IP 的猜测由每个 IP 的阈值、失败锁定和密码强度策略限制。IPv6 按 /64 计为一个 IP。
 func accountAtClientIP(ctx context.Context, account string) string {
-	return account + "@" + bizctx.ClientIP(ctx)
+	return account + "@" + clientip.Bucket(bizctx.ClientIP(ctx))
 }
 
 // identityRedirectRate 发起企业登录、接收 SAML 断言时还不知道是谁，只按 IP 限流；
@@ -495,17 +523,18 @@ func changePasswordRate(ctx context.Context, tenant string, userId int64) error 
 }
 
 // loginRate 限制同一 IP 和同一账号的尝试；account 为空时只按 IP 限制。Redis 计数在多个服务实例间共享，键里只保存哈希。
+// IP 额度不分租户，换一个租户域名拿不到新的额度；IPv6 按 /64 计为一个 IP。账号属于租户，账号计数仍按租户区分。
 func loginRate(ctx context.Context, tenant, kind, account string, ipLimit, accountLimit int) error {
 	type rateEntry struct {
 		key        string
 		limit, ttl int
 	}
-	entries := []rateEntry{{"ip:" + kind + ":" + bizctx.Current(ctx).ClientIP, ipLimit, 60}}
+	entries := []rateEntry{{"ip:" + kind + ":" + clientip.Bucket(bizctx.ClientIP(ctx)), ipLimit, 60}}
 	if account != "" {
-		entries = append(entries, rateEntry{"account:" + kind + ":" + account, accountLimit, 300})
+		entries = append(entries, rateEntry{tenant + ":account:" + kind + ":" + account, accountLimit, 300})
 	}
 	for _, entry := range entries {
-		key := "vogo:identity:rate:" + identityHash(tenant+":"+entry.key)
+		key := "vogo:identity:rate:" + identityHash(entry.key)
 		value, err := g.Redis().Do(ctx, "EVAL", `local n=redis.call('INCR',KEYS[1]);if n==1 then redis.call('EXPIRE',KEYS[1],ARGV[1]) end;return n`, 1, key, entry.ttl)
 		if err != nil {
 			return identityError("登录服务暂不可用，请稍后重试")

@@ -309,6 +309,7 @@
     "showAdminPortalEntry": "Show admin portal entry",
     "details": "Details",
     "responseResult": "Response result",
+    "readResponseNotStored": "Responses to read requests are not stored; only the outcome and duration are recorded",
     "addDepartment": "Add department",
     "addMenu": "Add menu",
     "addPost": "Add post",

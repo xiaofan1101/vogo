@@ -149,3 +149,78 @@ func TestOperationAuditFinalOutcomePostgres(t *testing.T) {
 		})
 	}
 }
+
+// 读取请求的响应是查看者本人有权看到的数据（他人收件箱、个人资料等），看日志的人不一定有这些模块和字段权限：
+// GET/HEAD 只记状态和耗时，不保存响应体。
+func TestOperationAuditDoesNotStoreReadResponsesPostgres(t *testing.T) {
+	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
+		t.Skip("requires isolated PostgreSQL")
+	}
+	restore, err := pgtest.ConfigureGoFrameDefaultFromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = restore() })
+	tenant := "audit_" + guid.S()[:15]
+	ctx := context.Background()
+	if _, err = g.DB().Exec(ctx, "INSERT INTO public.tenant (id,name,schema_mode,status) VALUES ($1,$1,'shared',1)", tenant); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.sys_log WHERE tenant_id=$1", tenant)
+		_, _ = g.DB().Exec(ctx, "DELETE FROM public.tenant WHERE id=$1", tenant)
+	})
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := g.Server(guid.S())
+	server.SetDumpRouterMap(false)
+	if err = server.SetListener(listener); err != nil {
+		t.Fatal(err)
+	}
+	// deleted-data 模块不受可选模块开关影响，读取请求一定进入审计。
+	path := "/api/v1/admin/deleted-data/detail"
+	server.BindMiddleware("/*", ResponseHandler, func(r *ghttp.Request) {
+		r.SetCtx(bizctx.WithValues(r.GetCtx(), bizctx.Values{TenantID: tenant, UserID: 1, Username: "audit-test"}))
+		r.Middleware.Next()
+	}, OperLog)
+	server.BindHandler(path, func(r *ghttp.Request) {
+		r.Response.WriteJson(g.Map{"code": 0, "data": g.Map{"content": "private-inbox-content"}})
+	})
+	if err = server.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = server.Shutdown() })
+	for _, method := range []string{http.MethodGet, http.MethodHead} {
+		t.Run(method, func(t *testing.T) {
+			request, err := http.NewRequest(method, fmt.Sprintf("http://127.0.0.1:%d%s?method=%s", server.GetListenedPort(), path, method), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			response, err := http.DefaultClient.Do(request)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, _ = io.Copy(io.Discard, response.Body)
+			_ = response.Body.Close()
+			var row gdb.Record
+			for deadline := time.Now().Add(3 * time.Second); time.Now().Before(deadline); {
+				row, err = g.DB().GetOne(ctx, "SELECT status,response_body FROM shared.sys_log WHERE tenant_id=$1 AND method=$2", tenant, method)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if len(row) > 0 {
+					break
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+			if len(row) == 0 || row["status"].Int() != 1 {
+				t.Fatalf("read request must still be audited with its outcome, got %v (HTTP %d)", row, response.StatusCode)
+			}
+			if row["response_body"].String() != "" {
+				t.Fatalf("read request audit must not store the response body, got %q", row["response_body"].String())
+			}
+		})
+	}
+}

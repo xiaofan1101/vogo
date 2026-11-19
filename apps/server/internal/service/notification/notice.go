@@ -32,6 +32,14 @@ type sNotice struct{}
 
 var noticeService = &sNotice{}
 
+// noticeSourceAnnouncement 是公告管理唯一能查看和操作的来源。系统提醒、任务告警与公告同表，
+// 只发给个人，由收件人在自己的收件箱处理，公告管理按「公告不存在」处理它们的 ID。
+const noticeSourceAnnouncement = "announcement"
+
+func noticeNotFoundError() error {
+	return inputerror.Invalid("公告不存在")
+}
+
 func Notice() *sNotice {
 	return noticeService
 }
@@ -46,7 +54,7 @@ func (s *sNotice) List(ctx context.Context, req *model.NoticeListInput) (*model.
 		return nil, err
 	}
 	baseModel := func() *gdb.Model {
-		model := dao.AdminNotice.Ctx(ctx).Where(do.AdminNotice{TenantId: bizctx.TenantIDOrDefault(ctx)})
+		model := dao.AdminNotice.Ctx(ctx).Where(do.AdminNotice{TenantId: bizctx.TenantIDOrDefault(ctx), SourceKind: noticeSourceAnnouncement})
 		if req.Title != "" {
 			model = model.Where(fieldpolicy.KeywordSQL(ctx, "title ILIKE ?"), "%"+req.Title+"%")
 		}
@@ -105,7 +113,7 @@ func (s *sNotice) Edit(ctx context.Context, req *model.NoticeEditInput) error {
 		}
 		if noticeId > 0 {
 			result, err := dao.AdminNotice.Ctx(ctx).TX(tx).
-				Where(do.AdminNotice{Id: noticeId, TenantId: tenantId}).
+				Where(do.AdminNotice{Id: noticeId, TenantId: tenantId, SourceKind: noticeSourceAnnouncement}).
 				Data(do.AdminNotice{
 					DeliverySettings: gjson.New(settings),
 					Title:            req.Title,
@@ -127,13 +135,14 @@ func (s *sNotice) Edit(ctx context.Context, req *model.NoticeEditInput) error {
 				return err
 			}
 			if affected == 0 {
-				return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "通知公告不存在")
+				return noticeNotFoundError()
 			}
 		} else {
 			noticeId = utility.GenID()
 			if _, err := dao.AdminNotice.Ctx(ctx).TX(tx).Data(do.AdminNotice{
 				Id:               noticeId,
 				TenantId:         tenantId,
+				SourceKind:       noticeSourceAnnouncement,
 				DeliverySettings: gjson.New(settings),
 				Title:            req.Title,
 				Content:          req.Content,
@@ -182,12 +191,12 @@ func (s *sNotice) Delete(ctx context.Context, ids []int64) error {
 	userId := bizctx.UserID(ctx)
 	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range ids {
-			root, err := dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{TenantId: tenantId, Id: id}).Fields("id").LockUpdate().One()
+			root, err := dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{TenantId: tenantId, Id: id, SourceKind: noticeSourceAnnouncement}).Fields("id").LockUpdate().One()
 			if err != nil {
 				return err
 			}
 			if root.IsEmpty() {
-				return inputerror.Invalid("通知不存在")
+				return noticeNotFoundError()
 			}
 			if err := cancelNoticeDeliveriesTx(ctx, tx, tenantId, []int64{id}); err != nil {
 				return err
@@ -223,12 +232,12 @@ func (s *sNotice) SetStatus(ctx context.Context, id int64, status int) error {
 		}
 		if err := dao.AdminNotice.Ctx(ctx).TX(tx).
 			Fields("id, target_type, target_ids").
-			Where(do.AdminNotice{Id: id, TenantId: tenantId}).
+			Where(do.AdminNotice{Id: id, TenantId: tenantId, SourceKind: noticeSourceAnnouncement}).
 			LockUpdate().Scan(&notice); err != nil && !dbmodel.IsNoRows(err) {
 			return err
 		}
 		if notice.Id == 0 {
-			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "通知公告不存在")
+			return noticeNotFoundError()
 		}
 		if _, err := dao.AdminNotice.Ctx(ctx).TX(tx).
 			Where(do.AdminNotice{Id: id, TenantId: tenantId}).

@@ -247,3 +247,25 @@ func TestOperationLogRedactsSignedURLs(t *testing.T) {
 		t.Fatalf("ordinary values must be kept: %s", got)
 	}
 }
+
+// 监控告警把 Webhook 地址写在 receivers/receiver 里，监控服务自己加密保存；操作日志在任何路径都不能留明文。
+func TestSanitizeOperationBodyRedactsWebhookReceiversOnEveryPath(t *testing.T) {
+	tests := []struct {
+		path string
+		body string
+	}{
+		{"/api/v1/admin/monitor/alert-rules/save", `{"name":"CPU","channels":["webhook","email"],"receivers":["https://hooks.example.com/services/private-path","ops@example.com"]}`},
+		{"/api/v1/admin/monitor/alert-rules/test-channel", `{"channel":"webhook","receiver":"https://hooks.example.com/services/private-path"}`},
+		{"/api/v1/admin/job-center/alert-rules/save", `{"name":"CPU","channel":"webhook","receivers":["https://hooks.example.com/services/private-path"]}`},
+		{"/api/v1/admin/example/save", `{"name":"CPU","channel":"webhook","webhookUrl":"https://hooks.example.com/services/private-path","nested":{"Webhook_Endpoint":"https://hooks.example.com/services/private-path"}}`},
+	}
+	for _, tt := range tests {
+		got := sanitizeOperationBody(tt.path, tt.body)
+		if strings.Contains(got, "private-path") || strings.Contains(got, "ops@example.com") {
+			t.Fatalf("%s operation log leaked an alert receiver: %s", tt.path, got)
+		}
+		if !strings.Contains(got, `"webhook"`) {
+			t.Fatalf("%s operation log must keep the channel name: %s", tt.path, got)
+		}
+	}
+}

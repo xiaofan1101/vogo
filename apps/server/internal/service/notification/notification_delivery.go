@@ -56,11 +56,11 @@ func noticeDeliverySettings(value *gjson.Json) model.NoticeDeliverySettings {
 func prepareNoticeDeliverySettingsTx(ctx context.Context, tx gdb.TX, tenant string, id int64, input *model.NoticeDeliverySettings) (model.NoticeDeliverySettings, error) {
 	var previous entity.AdminNotice
 	if id > 0 {
-		if err := dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{TenantId: tenant, Id: id}).Fields("id,delivery_settings").LockUpdate().Scan(&previous); err != nil && !dbmodel.IsNoRows(err) {
+		if err := dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{TenantId: tenant, Id: id, SourceKind: noticeSourceAnnouncement}).Fields("id,delivery_settings").LockUpdate().Scan(&previous); err != nil && !dbmodel.IsNoRows(err) {
 			return model.NoticeDeliverySettings{}, err
 		}
 		if previous.Id == 0 {
-			return model.NoticeDeliverySettings{}, inputerror.Invalid("通知不存在")
+			return model.NoticeDeliverySettings{}, noticeNotFoundError()
 		}
 	}
 	result := noticeDeliverySettings(previous.DeliverySettings)

@@ -10,18 +10,46 @@ import (
 	"github.com/gogf/gf/v2/util/gconv"
 
 	"vogo/internal/bizctx"
+	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/utility/batchids"
 )
 
-// 授权只能在操作人自己的数据范围内进行。原有授权可能由范围更大的管理员给出，
-// 修改其他内容时不能因此被拒绝，所以这里只校验这次新增的部分。
+// 授权只能在操作人自己的范围内进行。账号原有的授权可能由范围更大的管理员给出，修改账号的其他内容时
+// 不能因此被拒绝，所以账号侧只校验这次新增的部分；角色是多人共享的授权单元，编辑、停用、删除前
+// 整个角色都要在操作人上限内（见 role_grant_effects.go）。
 
-// ensureRolesGrantableTx 给账号新增的角色，其数据范围和菜单权限不能超出操作人自己的范围，
-// 内置管理员角色只能由内置管理员授予。
+// ensureRolesGrantableTx 把整个角色授给还不确定的账号（身份源映射、回收站恢复授权关系）：角色的菜单和数据范围
+// 不能超出操作人，每个字段的有效模式（没写规则的取字段默认模式）也不能宽于操作人。
 func ensureRolesGrantableTx(ctx context.Context, tx gdb.TX, tenantId string, roleIds []int64) error {
+	roleIds = batchids.UniqueInt64s(roleIds)
+	if err := ensureRoleAccessGrantableTx(ctx, tx, tenantId, roleIds); err != nil || len(roleIds) == 0 {
+		return err
+	}
+	ceiling, err := actorFieldCeilingTx(ctx, tx, tenantId)
+	if err != nil || ceiling.unrestricted {
+		return err
+	}
+	var roles []struct {
+		FieldPermissions []string `json:"field_permissions"`
+	}
+	if err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: tenantId}).WhereIn("id", roleIds).
+		Fields("field_permissions").Scan(&roles); err != nil {
+		return err
+	}
+	for _, role := range roles {
+		if err := ceiling.ensureRoleFields(role.FieldPermissions); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ensureRoleAccessGrantableTx 给账号新增的角色，其数据范围和菜单权限不能超出操作人自己的范围，
+// 内置管理员角色只能由内置管理员授予。字段权限按账号所有生效角色合并后的结果比较，由调用方检查。
+func ensureRoleAccessGrantableTx(ctx context.Context, tx gdb.TX, tenantId string, roleIds []int64) error {
 	roleIds = batchids.UniqueInt64s(roleIds)
 	if len(roleIds) == 0 {
 		return nil
@@ -37,18 +65,14 @@ func ensureRolesGrantableTx(ctx context.Context, tx gdb.TX, tenantId string, rol
 		return err
 	}
 	var roles []struct {
-		Id               int64    `json:"id"`
-		DataScope        int      `json:"data_scope"`
-		FieldPermissions []string `json:"field_permissions"`
+		Id        int64 `json:"id"`
+		DataScope int   `json:"data_scope"`
 	}
 	if err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: tenantId}).WhereIn("id", roleIds).
-		Fields("id, data_scope, field_permissions").Scan(&roles); err != nil {
+		Fields("id, data_scope").Scan(&roles); err != nil {
 		return err
 	}
 	for _, role := range roles {
-		if err := ensureFieldModesGrantableTx(ctx, tx, tenantId, nil, role.FieldPermissions); err != nil {
-			return err
-		}
 		depts, err := dao.AdminRoleDept.Ctx(ctx).TX(tx).Where(do.AdminRoleDept{TenantId: tenantId, RoleId: role.Id}).Fields("dept_id").Array()
 		if err != nil {
 			return err
@@ -60,7 +84,7 @@ func ensureRolesGrantableTx(ctx context.Context, tx gdb.TX, tenantId string, rol
 	return nil
 }
 
-// ensureUserRoleChangeGrantableTx 只校验账号这次新增的角色。
+// ensureUserRoleChangeGrantableTx 只校验账号这次新增角色的菜单和数据范围；字段权限在写入后按账号合并的结果检查。
 func ensureUserRoleChangeGrantableTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64, next []int64) error {
 	var current []int64
 	if userId > 0 {
@@ -70,7 +94,7 @@ func ensureUserRoleChangeGrantableTx(ctx context.Context, tx gdb.TX, tenantId st
 		}
 		current = gconv.Int64s(values)
 	}
-	return ensureRolesGrantableTx(ctx, tx, tenantId, addedInt64s(next, current))
+	return ensureRoleAccessGrantableTx(ctx, tx, tenantId, addedInt64s(next, current))
 }
 
 // ensureUserDeptScopeChangeAssignableTx 只校验账号这次新增的补充部门。
@@ -112,20 +136,57 @@ func addedInt64s(next, current []int64) []int64 {
 	return added
 }
 
-// roleReactivated 判断角色是否从停用或已过期变为启用。改成稍后才生效的也算：到点后同样会重新授出权限。
-func roleReactivated(beforeStatus int, beforeFrom, beforeUntil *gtime.Time, status int, validFrom, validUntil *gtime.Time) bool {
-	now := time.Now()
-	return !activeOrPendingAt(now, beforeStatus, beforeFrom, beforeUntil) && activeOrPendingAt(now, status, validFrom, validUntil)
+// roleWindow 角色从现在起会生效的时间段：empty 表示以后都不会生效，end 为 nil 表示一直有效。
+type roleWindow struct {
+	start time.Time
+	end   *time.Time
+	empty bool
 }
 
-// activeOrPendingAt 角色已生效或只是还没到生效时间。
-func activeOrPendingAt(now time.Time, status int, validFrom, validUntil *gtime.Time) bool {
-	switch effectiveStatusAt(now, status, validFrom, validUntil) {
-	case AccountEffectiveStatusActive, AccountEffectiveStatusNotStarted:
+func roleWindowFrom(now time.Time, status int, validFrom, validUntil *gtime.Time) roleWindow {
+	if status != consts.StatusEnabled {
+		return roleWindow{empty: true}
+	}
+	window := roleWindow{start: now}
+	if validFrom != nil && validFrom.Time.After(now) {
+		window.start = validFrom.Time
+	}
+	if validUntil != nil {
+		if validUntil.Time.Before(window.start) {
+			return roleWindow{empty: true}
+		}
+		end := validUntil.Time
+		window.end = &end
+	}
+	return window
+}
+
+// covers 判断 w 是否包含 other 的全部时间。
+func (w roleWindow) covers(other roleWindow) bool {
+	switch {
+	case other.empty:
+		return true
+	case w.empty, w.start.After(other.start):
+		return false
+	case w.end == nil:
 		return true
 	default:
-		return false
+		return other.end != nil && !other.end.After(*w.end)
 	}
+}
+
+// roleGainsEffectiveTime 改动后角色在以后某段时间会生效而改动前不会：重新启用、延长或清空失效时间、提前生效，
+// 都等于重新授出它的权限。改成稍后才生效的也算：到点后同样会重新授出。
+func roleGainsEffectiveTime(beforeStatus int, beforeFrom, beforeUntil *gtime.Time, status int, validFrom, validUntil *gtime.Time) bool {
+	now := time.Now()
+	return !roleWindowFrom(now, beforeStatus, beforeFrom, beforeUntil).covers(roleWindowFrom(now, status, validFrom, validUntil))
+}
+
+// roleLosesEffectiveTime 改动后角色在以后某段时间不再生效而改动前会：停用、新设或提前失效时间、推迟生效。
+// 到时成员的字段权限会放宽，按停用处理。
+func roleLosesEffectiveTime(beforeStatus int, beforeFrom, beforeUntil *gtime.Time, status int, validFrom, validUntil *gtime.Time) bool {
+	now := time.Now()
+	return !roleWindowFrom(now, status, validFrom, validUntil).covers(roleWindowFrom(now, beforeStatus, beforeFrom, beforeUntil))
 }
 
 // roleGrants 角色生效时授出的全部内容。
@@ -137,9 +198,9 @@ type roleGrants struct {
 	APIPermissions   []string
 }
 
-// ensureRoleReactivationGrantableTx 停用或过期的角色重新生效等同于重新授出它的菜单和数据范围，
-// 按授予角色的规则整体检查。
-func ensureRoleReactivationGrantableTx(ctx context.Context, tx gdb.TX, tenantId string, roleId int64) error {
+// ensureRoleCurrentGrantsWithinActorTx 角色现在授出的菜单、字段、开放 API 和数据范围都不能超出操作人，与授予这个角色的检查相同。
+// 重新启用角色等于重新授出这些内容；收窄、停用、删除角色前也要检查，否则先剥权再接管成员就能绕过授予上限。
+func ensureRoleCurrentGrantsWithinActorTx(ctx context.Context, tx gdb.TX, tenantId string, roleId int64) error {
 	menuIds, err := roleMenuIdsTx(ctx, tx, tenantId, []int64{roleId})
 	if err != nil {
 		return err
@@ -165,7 +226,7 @@ func ensureRoleGrantsWithinActorTx(ctx context.Context, tx gdb.TX, tenantId stri
 	if err := ensureMenusGrantableTx(ctx, tx, tenantId, grants.MenuIds); err != nil {
 		return err
 	}
-	if err := ensureFieldModesGrantableTx(ctx, tx, tenantId, nil, grants.FieldPermissions); err != nil {
+	if err := ensureRoleFieldsWithinActorTx(ctx, tx, tenantId, grants.FieldPermissions); err != nil {
 		return err
 	}
 	// 重新生效的角色会让绑定它的 Token 恢复开放 API 能力。
@@ -177,25 +238,84 @@ func ensureRoleGrantsWithinActorTx(ctx context.Context, tx gdb.TX, tenantId stri
 
 var fieldModeRank = map[string]int{fieldPermissionHidden: 0, fieldPermissionReadonly: 1, fieldPermissionEditable: 2}
 
-// ensureFieldModesGrantableTx 角色字段比原来放宽的部分不能超出操作人自己的字段权限；before 为 nil 时按字段默认模式比较，
-// 用于授予或重新启用整个角色。持有内置管理员角色的人是租户字段配置的最终权限人，只受租户可授权目录约束。
-func ensureFieldModesGrantableTx(ctx context.Context, tx gdb.TX, tenantId string, before, after []string) error {
+// fieldCeiling 操作人能授出的字段上限。持有内置管理员角色的人是租户字段配置的最终权限人，只受租户可授权目录约束。
+type fieldCeiling struct {
+	modes        fieldPermissionSet
+	unrestricted bool
+}
+
+// actorFieldCeilingTx 读取操作人的字段上限。必须在写入前调用：操作人自己也可能受这次改动影响。
+func actorFieldCeilingTx(ctx context.Context, tx gdb.TX, tenantId string) (fieldCeiling, error) {
 	unrestricted, err := actorIsBuiltinAdminTx(ctx, tx, tenantId)
 	if err != nil || unrestricted {
-		return err
+		return fieldCeiling{unrestricted: unrestricted}, err
 	}
-	ceiling, err := currentFieldPermissionsTx(ctx, tx, tenantId, bizctx.UserID(ctx))
+	modes, err := currentFieldPermissionsTx(ctx, tx, tenantId, bizctx.UserID(ctx))
+	return fieldCeiling{modes: modes}, err
+}
+
+// widerField 返回 modes 里宽于上限的第一个字段，没有时返回空串。
+func (c fieldCeiling) widerField(modes fieldPermissionSet) string {
+	if c.unrestricted {
+		return ""
+	}
+	return firstField(func(resource, field string) bool {
+		return fieldModeWider(modes, c.modes, resource, field)
+	})
+}
+
+// loosenedField 返回 next 比 previous 放宽、且宽于上限的第一个字段；本来就比上限宽、保持原样的字段不算放宽。
+func (c fieldCeiling) loosenedField(previous, next fieldPermissionSet) string {
+	if c.unrestricted {
+		return ""
+	}
+	return firstField(func(resource, field string) bool {
+		return fieldModeWider(next, previous, resource, field) && fieldModeWider(next, c.modes, resource, field)
+	})
+}
+
+// ensureRoleFields 整个角色授出时，角色每个字段的有效模式（没写规则的取字段默认模式）都不能宽于上限。
+func (c fieldCeiling) ensureRoleFields(fields []string) error {
+	if field := c.widerField(newFieldPermissionSet(fields)); field != "" {
+		return fieldPermissionInputError("字段权限超出自己的字段权限：" + field)
+	}
+	return nil
+}
+
+func fieldModeWider(left, right fieldPermissionSet, resource, field string) bool {
+	return fieldModeRank[left.Mode(resource, field)] > fieldModeRank[right.Mode(resource, field)]
+}
+
+// firstField 按字段目录顺序返回第一个满足条件的字段。
+func firstField(match func(resource, field string) bool) string {
+	for _, resource := range fieldPermissionCatalog {
+		for _, field := range resource.Fields {
+			if match(resource.Code, field.Code) {
+				return resource.Code + "." + field.Code
+			}
+		}
+	}
+	return ""
+}
+
+// ensureRoleFieldsWithinActorTx 整个角色授出时（新建、重新启用、延长有效期、从回收站恢复），角色每个字段的有效模式
+// 都不能宽于操作人：没写规则的字段按字段默认模式授出，操作人看不到的默认可见字段同样不能授出。
+func ensureRoleFieldsWithinActorTx(ctx context.Context, tx gdb.TX, tenantId string, fields []string) error {
+	ceiling, err := actorFieldCeilingTx(ctx, tx, tenantId)
 	if err != nil {
 		return err
 	}
-	previous, next := newFieldPermissionSet(before), newFieldPermissionSet(after)
-	for _, resource := range fieldPermissionCatalog {
-		for _, field := range resource.Fields {
-			mode := fieldModeRank[next.Mode(resource.Code, field.Code)]
-			if mode > fieldModeRank[previous.Mode(resource.Code, field.Code)] && mode > fieldModeRank[ceiling.Mode(resource.Code, field.Code)] {
-				return fieldPermissionInputError("字段权限超出自己的字段权限：" + resource.Code + "." + field.Code)
-			}
-		}
+	return ceiling.ensureRoleFields(fields)
+}
+
+// ensureRoleFieldEditWithinActorTx 编辑角色时比原来放宽的字段不能宽于操作人。
+func ensureRoleFieldEditWithinActorTx(ctx context.Context, tx gdb.TX, tenantId string, before, after []string) error {
+	ceiling, err := actorFieldCeilingTx(ctx, tx, tenantId)
+	if err != nil {
+		return err
+	}
+	if field := ceiling.loosenedField(newFieldPermissionSet(before), newFieldPermissionSet(after)); field != "" {
+		return fieldPermissionInputError("字段权限超出自己的字段权限：" + field)
 	}
 	return nil
 }

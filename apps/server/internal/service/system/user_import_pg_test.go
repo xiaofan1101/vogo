@@ -108,3 +108,24 @@ func TestUserImportHidesInternalErrorsAndRejectsAmbiguousDepartmentsPostgres(t *
 		return nil
 	})
 }
+
+// 用户名在租户内已存在的行在逐行导入前直接记失败，不再校验密码、不做 bcrypt：
+// 密码不合规的行也只提示用户名已存在，说明没有走到密码处理。
+func TestUserImportRejectsExistingUsernamesBeforeHashingPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		fresh := fmt.Sprintf("import_fresh_%d", utility.GenID())
+		csv := strings.Join([]string{
+			"username,password",
+			f.Username + ",weak",
+			fresh + ",Passw0rd!x",
+		}, "\n")
+		result, err := User().ImportCSV(ctx, strings.NewReader(csv))
+		if err != nil {
+			return err
+		}
+		if result.Imported != 1 || result.Failed != 1 || len(result.Errors) != 1 || result.Errors[0] != "第 2 行: 用户名已存在" {
+			return fmt.Errorf("an existing username must fail before password handling, got %+v", result)
+		}
+		return nil
+	})
+}

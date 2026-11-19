@@ -2,6 +2,7 @@ package configcenter
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/gogf/gf/v2/errors/gerror"
@@ -168,8 +169,10 @@ func TestRenderClientRawConfig(t *testing.T) {
 	}
 }
 
-func TestValidateItemForNamespaceRejectsEmptyXML(t *testing.T) {
-	if err := validateItemForNamespace("xml", "content", "string", "", false, false); err == nil {
-		t.Fatal("empty XML must be rejected")
+// 命名空间不支持 XML 格式：原始配置以同源 XML 文档返回时可执行脚本。
+func TestNamespaceSaveRejectsXMLFormat(t *testing.T) {
+	_, err := ConfigCenter().namespaceSaveLocked(context.Background(), nil, model.ConfigCenterNamespaceSaveInput{ClusterId: 1, Name: "application", Format: "xml"})
+	if err == nil || !strings.Contains(err.Error(), "命名空间格式仅支持") {
+		t.Fatalf("xml namespace format must be rejected, got %v", err)
 	}
 }

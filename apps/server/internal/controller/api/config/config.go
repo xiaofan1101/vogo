@@ -3,8 +3,10 @@ package config
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
@@ -16,6 +18,14 @@ import (
 	"vogo/internal/model"
 	configService "vogo/internal/service/configcenter"
 	systemservice "vogo/internal/service/system"
+)
+
+// 公开客户端接口的输入上限：长轮询订阅数决定每轮查询的参数规模，labels 会持久化到实例登记。
+const (
+	maxClientNotifications    = 100
+	maxClientLabels           = 20
+	maxClientLabelKeyLength   = 64
+	maxClientLabelValueLength = 256
 )
 
 var Config = cConfig{}
@@ -53,6 +63,8 @@ func (c *cConfig) Get(ctx context.Context, req *configv1.ConfigReq) (*configv1.C
 
 func (c *cConfig) Raw(ctx context.Context, req *configv1.RawConfigReq) (*configv1.RawConfigRes, error) {
 	r := ghttp.RequestFromCtx(ctx)
+	// 原始配置内容由租户编写，所有响应都禁止浏览器按内容猜测类型。
+	r.Response.Header().Set("X-Content-Type-Options", "nosniff")
 	identity, err := configService.ConfigCenter().ManagedClient(ctx)
 	if err != nil {
 		return nil, err
@@ -131,15 +143,47 @@ func parseClientLabels(value string) (map[string]string, error) {
 	if err := json.Unmarshal([]byte(value), &labels); err != nil {
 		return nil, gerror.WrapCode(gcode.New(consts.CodeParamInvalid, "", nil), err, "labels 必须是 JSON 对象")
 	}
+	if len(labels) > maxClientLabels {
+		return nil, clientParamError(fmt.Sprintf("labels 最多 %d 个键", maxClientLabels))
+	}
+	for key, label := range labels {
+		if utf8.RuneCountInString(key) > maxClientLabelKeyLength {
+			return nil, clientParamError(fmt.Sprintf("labels 的键不能超过 %d 个字符", maxClientLabelKeyLength))
+		}
+		if utf8.RuneCountInString(label) > maxClientLabelValueLength {
+			return nil, clientParamError(fmt.Sprintf("labels 的值不能超过 %d 个字符", maxClientLabelValueLength))
+		}
+	}
 	return labels, nil
 }
 
+// parseClientNotifications 按命名空间名去重，同名保留最小的通知 ID，让任一旧版本都能收到变更。
 func parseClientNotifications(value string) ([]configv1.ClientNotification, error) {
 	var notifications []configv1.ClientNotification
 	if err := json.Unmarshal([]byte(value), &notifications); err != nil {
 		return nil, gerror.WrapCode(gcode.New(consts.CodeParamInvalid, "", nil), err, "notifications 格式无效")
 	}
-	return notifications, nil
+	positions := make(map[string]int, len(notifications))
+	unique := make([]configv1.ClientNotification, 0, min(len(notifications), maxClientNotifications+1))
+	for _, item := range notifications {
+		position, seen := positions[item.NamespaceName]
+		if !seen {
+			if len(unique) == maxClientNotifications {
+				return nil, clientParamError(fmt.Sprintf("notifications 最多订阅 %d 个命名空间", maxClientNotifications))
+			}
+			positions[item.NamespaceName] = len(unique)
+			unique = append(unique, item)
+			continue
+		}
+		if item.NotificationId < unique[position].NotificationId {
+			unique[position] = item
+		}
+	}
+	return unique, nil
+}
+
+func clientParamError(message string) error {
+	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
 }
 
 func setClientCacheHeaders(r *ghttp.Request, releaseKey string) {

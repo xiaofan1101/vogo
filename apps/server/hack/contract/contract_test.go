@@ -447,9 +447,10 @@ func TestRenderOpenAPIDeclaresDirectResponseModes(t *testing.T) {
 
 		rawConfigResponses := nestedMap(t, operation(t, doc, "GET", "/api/v1/configfiles/{format}/{appId}/{cluster}/{namespace}"), "responses")
 		rawConfigContent := nestedMap(t, rawConfigResponses, "200", "content")
-		for _, contentType := range []string{"application/json", "application/xml", "application/yaml", "text/plain"} {
+		for _, contentType := range []string{"application/json", "application/yaml", "text/plain"} {
 			t.Assert(rawConfigContent[contentType] != nil, true)
 		}
+		t.Assert(rawConfigContent["application/xml"], nil)
 		jsonConfigSchema := nestedMap(t, rawConfigContent, "application/json", "schema")
 		t.Assert(jsonConfigSchema["type"], nil)
 		t.Assert(rawConfigResponses["304"] != nil, true)

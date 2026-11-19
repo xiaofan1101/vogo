@@ -94,6 +94,42 @@ func TestOpenAPIGrantsCannotExceedTheOperatorsBusinessPermissionsPostgres(t *tes
 	})
 }
 
+// 重新启用分组会让组内已启用的公开接口恢复对外，与单独发布公开接口一样要求操作人有对应的后台业务权限。
+func TestReenablingAPIGroupCannotExceedTheOperatorsBusinessPermissionsPostgres(t *testing.T) {
+	withManagedAPIFixture(t, func(ctx context.Context, tx gdb.TX, f *managedAPIFixture) error {
+		if err := f.register(ctx); err != nil {
+			return err
+		}
+		if _, err := OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{Id: f.registration, GroupId: f.group, Code: OpenAPIConfigRead, Name: "Public", AuthMode: "public", Status: 1, OpenAPIScope: f.scope}); err != nil {
+			return err
+		}
+		group := model.OpenAPIGroupInput{Id: f.group, Code: "testing", Name: "Test", Status: 2}
+		if _, err := OpenAPIManagement().SaveGroup(ctx, group); err != nil {
+			return err
+		}
+		if err := revokeFixtureBusinessCode(ctx, tx, f, "config-center:release:list"); err != nil {
+			return err
+		}
+		group.Status = 1
+		if _, err := OpenAPIManagement().SaveGroup(ctx, group); !isGrantCeilingError(err) {
+			return fmt.Errorf("re-enabling a group with a public API the operator cannot use must be rejected, got %v", err)
+		}
+		status, err := dao.OpenApiGroup.Ctx(ctx).TX(tx).Where(do.OpenApiGroup{TenantId: f.tenant, Id: f.group}).Fields("status").Value()
+		if err != nil {
+			return err
+		}
+		if status.Int() != 2 {
+			return fmt.Errorf("denied group re-enable changed the group status to %d", status.Int())
+		}
+		group.Status = 2
+		group.Name = "Renamed"
+		if _, err := OpenAPIManagement().SaveGroup(ctx, group); err != nil {
+			return fmt.Errorf("editing a disabled group must still be allowed, got %v", err)
+		}
+		return nil
+	})
+}
+
 // 过期时间可以不设（永不过期）；设置时必须晚于当前时间，已过期的旧值不影响停用等修改。
 func TestOpenAPITokenExpiryMustBeInTheFuturePostgres(t *testing.T) {
 	withManagedAPIFixture(t, func(ctx context.Context, tx gdb.TX, f *managedAPIFixture) error {

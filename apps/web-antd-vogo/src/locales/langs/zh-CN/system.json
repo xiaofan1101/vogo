@@ -309,6 +309,7 @@
     "showAdminPortalEntry": "显示后台入口",
     "details": "详情",
     "responseResult": "响应结果",
+    "readResponseNotStored": "查询类请求不保存响应内容，只记录结果和耗时",
     "addDepartment": "新增部门",
     "addMenu": "新增菜单",
     "addPost": "新增岗位",

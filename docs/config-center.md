@@ -7,7 +7,7 @@
 “配置中心”是独立的一级菜单，面向租户自己的服务和应用，提供以下能力：
 
 - 配置应用、环境、集群和数据中心管理
-- properties、JSON、YAML、XML、text 命名空间
+- properties、JSON、YAML、text 命名空间
 - 配置草稿、类型校验、敏感值加密、导入导出和全局搜索
 - 正常发布、双人审批、灰度发布、停止灰度、历史差异和回滚
 - 同租户共享命名空间，本地配置覆盖共享配置
@@ -66,8 +66,8 @@ GET /api/v1/configs/{appId}/{cluster}/{namespace}
 
 可选查询参数：
 
-- `dataCenter`：优先匹配指定数据中心，找不到时回退到该集群的默认数据中心。
-- `labels`：JSON 对象，例如 `{"region":"ap-southeast-1","version":"canary"}`，用于灰度规则。
+- `dataCenter`：优先匹配指定数据中心，找不到时回退到该集群的默认数据中心。实例上报记录实际命中集群的数据中心，不记录客户端填写的值。
+- `labels`：JSON 对象，例如 `{"region":"ap-southeast-1","version":"canary"}`，用于灰度规则并随实例上报保存；最多 20 个键，键不超过 64 个字符，值不超过 256 个字符，超出返回参数错误。
 - `releaseKey`：客户端已有版本；与服务端一致时返回 `304 Not Modified`。
 
 也可发送 `If-None-Match: "<release-key>"`。成功响应直接返回客户端协议，不套后台统一响应结构：
@@ -90,7 +90,7 @@ GET /api/v1/configs/{appId}/{cluster}/{namespace}
 GET /api/v1/configfiles/{format}/{appId}/{cluster}/{namespace}
 ```
 
-`format` 必须与命名空间格式一致，支持 `properties`、`json`、`yaml`、`yml`、`xml`、`text`。Apollo 原生接口分别使用 `/configfiles/...`、`/configfiles/json/...` 和 `/configfiles/raw/...`；本项目统一为显式 `{format}` 段，以覆盖更多格式并避免根据后缀猜测响应类型。查询参数、ETag 和 `304` 语义与 JSON 配置接口相同。原始文件接口与 JSON 接口使用同一套令牌绑定和 `appId` 精确校验，不从路径位置猜测鉴权应用。
+`format` 必须与命名空间格式一致，支持 `properties`、`json`、`yaml`、`yml`、`text`。Apollo 原生接口分别使用 `/configfiles/...`、`/configfiles/json/...` 和 `/configfiles/raw/...`；本项目统一为显式 `{format}` 段，以覆盖更多格式并避免根据后缀猜测响应类型。查询参数、ETag 和 `304` 语义与 JSON 配置接口相同。原始文件接口与 JSON 接口使用同一套令牌绑定和 `appId` 精确校验，不从路径位置猜测鉴权应用。响应统一带 `X-Content-Type-Options: nosniff`，禁止浏览器按内容猜测类型；不提供 XML 格式，避免租户编写的内容以同源 XML 文档执行脚本。
 
 ### 长轮询通知
 
@@ -98,7 +98,7 @@ GET /api/v1/configfiles/{format}/{appId}/{cluster}/{namespace}
 GET /api/v1/notifications/v2?appId={appId}&cluster={cluster}&dataCenter={dataCenter}&notifications={urlEncodedJson}
 ```
 
-`notifications` 是 URL 编码后的数组。首次订阅使用 `-1`：
+`notifications` 是 URL 编码后的数组，按命名空间名去重（同名保留最小的通知 ID），去重后最多 100 个命名空间，超出返回参数错误。服务端每轮检查的查询次数固定，不随命名空间数增长。首次订阅使用 `-1`：
 
 ```json
 [{ "namespaceName": "application", "notificationId": -1 }]

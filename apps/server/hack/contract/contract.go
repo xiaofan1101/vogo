@@ -647,7 +647,7 @@ func directResponses(endpoint Endpoint, mode directResponseMode) map[string]inte
 		content := map[string]interface{}{
 			"application/json": openAPIMediaSchema(map[string]interface{}{}),
 		}
-		for _, contentType := range []string{"text/plain", "application/xml", "application/yaml"} {
+		for _, contentType := range []string{"text/plain", "application/yaml"} {
 			content[contentType] = openAPIMediaSchema(map[string]interface{}{"type": "string"})
 		}
 		responses["200"] = openAPIRawResponse("原始格式配置", content)

@@ -67,9 +67,9 @@ func TestConfigCenterEmptyResultsPostgres(t *testing.T) {
 		}
 		identity := model.ConfigCenterClientIdentity{TenantId: tenantID, AppId: appID, AppCode: "scan-test", EnvironmentId: environmentID}
 		t.Run("default data center fallback", func(t *testing.T) {
-			id, err := loadClientClusterID(ctx, tx, identity, "default", "unconfigured")
-			if err != nil || id != clusterID {
-				t.Errorf("fallback: id=%d err=%v", id, err)
+			cluster, err := loadClientCluster(ctx, tx, identity, "default", "unconfigured")
+			if err != nil || cluster.Id != clusterID || cluster.DataCenter != "" {
+				t.Errorf("fallback: cluster=%+v err=%v", cluster, err)
 			}
 		})
 		for _, name := range []string{"application", "linked"} {

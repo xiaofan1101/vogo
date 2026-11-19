@@ -37,7 +37,12 @@ import (
 const (
 	maxExportTaskRows  = 50_000
 	exportTaskPageSize = 500
+	// 导出由后台逐个生成文件，未完成（排队或执行中）的任务按用户和租户限量，避免挤占其他人的导出。
+	maxUnfinishedExportTasksPerUser   = 3
+	maxUnfinishedExportTasksPerTenant = 10
 )
+
+var unfinishedExportTaskStatuses = []string{"queued", "running"}
 
 // exportAuditPermission 允许查看全部用户的导出任务。
 const exportAuditPermission = "system:export:audit"
@@ -146,12 +151,38 @@ func (s *sExportTask) Create(ctx context.Context, input *model.ExportTaskCreateI
 		if err := systemservice.ValidateAdminCSVExportActorTx(ctx, tx, tenantID, input.ActorUserId, input.ActorSessionVersion); err != nil {
 			return err
 		}
+		if err := ensureExportTaskCapacityTx(ctx, tx, tenantID, input.ActorUserId); err != nil {
+			return err
+		}
 		_, err := dao.SysExportTask.Ctx(ctx).TX(tx).Data(do.SysExportTask{Id: taskID, TenantId: tenantID,
 			ExportType: input.ExportType, Query: gjson.New(envelope), Status: "queued", Progress: 0,
 			CreatedBy: input.ActorUserId, UpdatedBy: input.ActorUserId}).Insert()
 		return err
 	})
 	return taskID, err
+}
+
+// ensureExportTaskCapacityTx 在排队前统计未完成的导出任务。先在当前事务拿租户级事务锁再计数，
+// 同一租户并发的创建、重试要等前一个事务提交后才计数，不会一起越过上限；锁随事务结束释放。
+func ensureExportTaskCapacityTx(ctx context.Context, tx gdb.TX, tenantID string, userID int64) error {
+	if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,0))", tenantID+":export-task-capacity"); err != nil {
+		return err
+	}
+	unfinished := func() *gdb.Model {
+		return dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{TenantId: tenantID}).WhereIn("status", unfinishedExportTaskStatuses)
+	}
+	tenantCount, err := unfinished().Count()
+	if err != nil {
+		return err
+	}
+	userCount, err := unfinished().Where(do.SysExportTask{CreatedBy: userID}).Count()
+	if err != nil {
+		return err
+	}
+	if tenantCount >= maxUnfinishedExportTasksPerTenant || userCount >= maxUnfinishedExportTasksPerUser {
+		return exportTaskInputError("进行中的导出任务过多，请等待完成后再试")
+	}
+	return nil
 }
 
 // exportTaskFields 是列表和详情共用的查询字段。
@@ -312,6 +343,10 @@ func (s *sExportTask) Retry(ctx context.Context, id, sessionVersion int64) error
 			return exportTaskInputError("导出任务内容无效，请重新发起导出")
 		}
 		envelope.ActorSessionVersion = sessionVersion
+		// 重新排队同样占用导出名额。
+		if err := ensureExportTaskCapacityTx(ctx, tx, tenantID, userID); err != nil {
+			return err
+		}
 		if _, err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: id, TenantId: tenantID, Status: "failed"}).Data(do.SysExportTask{Query: gjson.New(envelope), Status: "queued", Progress: 0, RowCount: 0, FileName: "",
 			AttachmentId: 0, Error: "", QueuedAt: gtime.Now(), UpdatedBy: userID}).Update(); err != nil {
 			return err

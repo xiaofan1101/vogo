@@ -536,9 +536,9 @@ func (s *Service) namespaceSaveLocked(ctx context.Context, tx gdb.TX, in model.C
 		return 0, configCenterError("命名空间格式无效")
 	}
 	switch format {
-	case "properties", "json", "yaml", "yml", "xml", "text":
+	case "properties", "json", "yaml", "yml", "text":
 	default:
-		return 0, configCenterError("命名空间格式仅支持 properties、json、yaml、yml、xml、text")
+		return 0, configCenterError("命名空间格式仅支持 properties、json、yaml、yml、text")
 	}
 	clusterScope, err := loadConfigCenterClusterScope(ctx, tenantID, in.ClusterId)
 	if err != nil {

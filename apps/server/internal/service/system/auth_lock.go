@@ -9,6 +9,7 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
+	"vogo/internal/security/clientip"
 	systemconfig "vogo/internal/service/system/config"
 )
 
@@ -24,7 +25,7 @@ var credentialFailureMessages = []string{loginCredentialFailureMessage, identity
 // loginCredentialFailureMessage 本地密码错误时的提示，同时写入登录日志。
 const loginCredentialFailureMessage = "用户名或密码错误"
 
-// loginFailureLockedTx 判断这个 IP 是否因登录失败过多被暂停登录该账号。失败按“账号 + IP”从登录日志统计：
+// loginFailureLockedTx 判断这个 IP 是否因登录失败过多被暂停登录该账号。失败按“账号 + IP”从登录日志统计（IPv6 按 /64）：
 // 锁定时长内同一 IP 失败达到阈值即暂停，其他 IP 不受影响，匿名请求锁不住别人的账号。
 // resetAt 是账号手动锁定的截止时间：已经过去时表示上次解除锁定的时间，之前的失败不再计入；
 // 还没到时锁仍有效，不能把统计起点推到将来，否则锁定期间的失败都不计入，可以不受限地试密码。
@@ -41,13 +42,23 @@ func loginFailureLockedTx(ctx context.Context, tx gdb.TX, tenantId, username, ip
 	if resetAt != nil && resetAt.Time.After(windowStart.Time) && !resetAt.Time.After(time.Now()) {
 		windowStart = resetAt
 	}
-	failures, err := dao.SysLoginLog.Ctx(ctx).TX(tx).
-		Where(do.SysLoginLog{TenantId: tenantId, Username: username, Ip: ip, Status: 2}).
+	failures, err := sameLoginSource(dao.SysLoginLog.Ctx(ctx).TX(tx).
+		Where(do.SysLoginLog{TenantId: tenantId, Username: username, Status: 2}).
 		WhereIn("msg", credentialFailureMessages).
-		Where("login_time >= ?", windowStart).
+		Where("login_time >= ?", windowStart), ip).
 		Count()
 	if err != nil {
 		return false, err
 	}
 	return failures >= maxAttempts, nil
+}
+
+// sameLoginSource 只统计同一来源的失败：IPv4 按完整地址，IPv6 按 /64，与登录限流一致。
+// 登录日志记录完整 IP（varchar），IPv6 先确认是合法地址再转成 inet 比较，取不到客户端地址时记录的空串等值不会让查询报错。
+// 这个条件只过滤失败窗口索引 (tenant_id, username, login_time) 已经圈定的记录，代价随该账号窗口内的失败次数增长。
+func sameLoginSource(query *gdb.Model, ip string) *gdb.Model {
+	if prefix, ok := clientip.IPv6Prefix(ip); ok {
+		return query.Where("CASE WHEN pg_input_is_valid(ip, 'inet') THEN ip::inet <<= ?::cidr ELSE false END", prefix)
+	}
+	return query.Where("ip", ip)
 }

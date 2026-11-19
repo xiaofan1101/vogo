@@ -101,6 +101,7 @@
   "ConfigCenterImportExport": "导入导出配置",
   "ConfigCenterSharedManage": "管理共享命名空间",
   "ConfigCenterSearch": "全局搜索配置",
+  "ConfigCenterSecretRead": "下发加密配置",
   "ConfigCenterReleaseList": "查看发布记录",
   "ConfigCenterReleasePublish": "发布配置",
   "ConfigCenterReleaseReview": "审批发布",

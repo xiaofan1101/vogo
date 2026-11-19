@@ -92,7 +92,7 @@
   "selectApp": "选择允许访问的应用",
   "selectEnvironment": "选择应用下的环境",
   "selectNamespaces": "选择或输入命名空间名称",
-  "publicNamespaces": "公开接口需明确列出名称，不能使用 * 开放所有命名空间。",
+  "publicNamespaces": "公开接口需明确列出名称，不能使用 * 开放所有命名空间；公开接口不返回加密配置。",
   "tokenNamespaces": "限定允许读取的命名空间；留空应用表示没有配置读取权限。",
   "job": "允许触发的任务",
   "selectJob": "选择允许执行的任务",

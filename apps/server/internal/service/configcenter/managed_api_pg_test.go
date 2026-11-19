@@ -21,6 +21,7 @@ import (
 	"vogo/utility"
 )
 
+// Token 读配置返回加密配置的明文；公开接口凭地址里的公开标识就能调用，不返回加密配置。
 func TestManagedAPIConfigTokenAndPublicReadRecheckPublicationPostgres(t *testing.T) {
 	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
 		t.Skip("requires PostgreSQL integration database")
@@ -44,6 +45,10 @@ func TestManagedAPIConfigTokenAndPublicReadRecheckPublicationPostgres(t *testing
 		if err != nil {
 			return err
 		}
+		secret, err := encryptConfigCenterValue(ctx, consts.DefaultTenantId, "db.password", "s3cret-value")
+		if err != nil {
+			return err
+		}
 		for _, fixture := range []struct {
 			table string
 			data  any
@@ -55,7 +60,7 @@ func TestManagedAPIConfigTokenAndPublicReadRecheckPublicationPostgres(t *testing
 			{dao.ConfigEnvironment.Table(), do.ConfigEnvironment{Id: environment, TenantId: consts.DefaultTenantId, AppId: app, Code: "TEST", Name: "test", Status: 1}},
 			{dao.ConfigCluster.Table(), do.ConfigCluster{Id: cluster, TenantId: consts.DefaultTenantId, EnvironmentId: environment, Code: "default", Name: "test", Status: 1}},
 			{dao.ConfigNamespace.Table(), do.ConfigNamespace{Id: namespace, TenantId: consts.DefaultTenantId, AppId: app, ClusterId: cluster, Name: "application", Format: "properties", CurrentReleaseId: release, Status: 1}},
-			{dao.ConfigRelease.Table(), do.ConfigRelease{Id: release, TenantId: consts.DefaultTenantId, NamespaceId: namespace, ReleaseKey: code, Version: 1, Title: "test", Checksum: "test", Status: "published", Snapshot: gjson.New(configCenterSnapshot{"key": {Value: "value", ValueType: "string"}})}},
+			{dao.ConfigRelease.Table(), do.ConfigRelease{Id: release, TenantId: consts.DefaultTenantId, NamespaceId: namespace, ReleaseKey: code, Version: 1, Title: "test", Checksum: "test", Status: "published", Snapshot: gjson.New(configCenterSnapshot{"key": {Value: "value", ValueType: "string"}, "db.password": {Value: secret, ValueType: "string", Secret: true}})}},
 		} {
 			if _, err := tx.Model(fixture.table).Ctx(ctx).Data(fixture.data).Insert(); err != nil {
 				return err
@@ -94,6 +99,9 @@ func TestManagedAPIConfigTokenAndPublicReadRecheckPublicationPostgres(t *testing
 		if result.Configurations["key"] != "value" {
 			return errors.New("managed token could not read its published scope")
 		}
+		if result.Configurations["db.password"] != "s3cret-value" {
+			return errors.New("a managed token must receive the decrypted value of an encrypted item")
+		}
 		if _, err := systemservice.OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{Id: registration, Code: systemservice.OpenAPIConfigRead, Name: "Public test", GroupId: group, Status: 1, AuthMode: "public", OpenAPIScope: scope}); err != nil {
 			return err
 		}
@@ -115,6 +123,9 @@ func TestManagedAPIConfigTokenAndPublicReadRecheckPublicationPostgres(t *testing
 		result, err = ConfigCenter().ClientConfig(ctx, publicClient, input)
 		if err != nil || result == nil || result.Configurations["key"] != "value" {
 			return fmt.Errorf("public config read failed: %w", err)
+		}
+		if _, exposed := result.Configurations["db.password"]; exposed {
+			return errors.New("a public endpoint must not return encrypted items")
 		}
 		input.AppCode = "outside-public-scope"
 		if _, err := ConfigCenter().ClientConfig(ctx, publicClient, input); err == nil {

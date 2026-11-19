@@ -92,7 +92,7 @@
   "selectApp": "Select an allowed app",
   "selectEnvironment": "Select an app environment",
   "selectNamespaces": "Select or enter namespace names",
-  "publicNamespaces": "Public APIs must list namespace names explicitly; * is not allowed.",
+  "publicNamespaces": "Public APIs must list namespace names explicitly; * is not allowed. Encrypted items are never returned by public APIs.",
   "tokenNamespaces": "Limit allowed namespaces. An unbound app grants no configuration access.",
   "job": "Allowed job",
   "selectJob": "Select an allowed job",

@@ -49,13 +49,27 @@ func openAPIRoleAllows(role openAPIRoleState, code string, now time.Time) bool {
 	return role.Id > 0 && RoleEffectiveStatusAt(now, role.Status, role.ValidFrom, role.ValidUntil) == AccountEffectiveStatusActive && slices.Contains(role.Permissions, code)
 }
 
+// 配置中心的后台业务权限。后台对所有人都把加密配置显示为 ******，只有“下发加密配置”才能把明文交给客户端。
+const (
+	configReleaseListPermission = "config-center:release:list"
+	ConfigSecretReadPermission  = "config-center:secret:read"
+)
+
 // openAPIBusinessPermissions 是每个开放 API 对应的后台业务权限。签发、轮换、启用 Token，给角色加开放 API 权限，
-// 发布公开接口，都等同于把这项业务能力交出去，操作人自己必须有。配置读取类接口返回的是已发布的配置，
-// 对应后台“查看发布及详情”的权限。
+// 都等同于把这项业务能力交出去，操作人自己必须有。Token 读配置会拿到加密配置的明文，对应“下发加密配置”；
+// 订阅只返回发布版本号，对应查看发布的权限。
 var openAPIBusinessPermissions = map[string]string{
-	OpenAPIConfigRead:      "config-center:release:list",
-	OpenAPIConfigRaw:       "config-center:release:list",
-	OpenAPIConfigSubscribe: "config-center:release:list",
+	OpenAPIConfigRead:      ConfigSecretReadPermission,
+	OpenAPIConfigRaw:       ConfigSecretReadPermission,
+	OpenAPIConfigSubscribe: configReleaseListPermission,
+	OpenAPIJobTrigger:      "job-center:job:trigger",
+}
+
+// publicOpenAPIBusinessPermissions 发布公开接口所需的业务权限。公开接口不返回加密配置，读配置只要求查看发布的权限。
+var publicOpenAPIBusinessPermissions = map[string]string{
+	OpenAPIConfigRead:      configReleaseListPermission,
+	OpenAPIConfigRaw:       configReleaseListPermission,
+	OpenAPIConfigSubscribe: configReleaseListPermission,
 	OpenAPIJobTrigger:      "job-center:job:trigger",
 }
 
@@ -73,9 +87,18 @@ func openAPIScopeCodes(scope model.OpenAPIScope) []string {
 
 // ensureOpenAPICodesGrantable 操作人必须有每个开放 API 对应的后台业务权限，不能交出自己没有的能力。
 func ensureOpenAPICodesGrantable(ctx context.Context, codes []string) error {
+	return ensureOpenAPIBusinessPermissionsHeld(ctx, codes, openAPIBusinessPermissions)
+}
+
+// ensurePublicOpenAPIGrantable 启用的公开接口任何人都能调用，操作人必须有它对应的后台业务权限。
+func ensurePublicOpenAPIGrantable(ctx context.Context, code string) error {
+	return ensureOpenAPIBusinessPermissionsHeld(ctx, []string{code}, publicOpenAPIBusinessPermissions)
+}
+
+func ensureOpenAPIBusinessPermissionsHeld(ctx context.Context, codes []string, businessPermissions map[string]string) error {
 	required := []string{}
 	for _, code := range codes {
-		business, ok := openAPIBusinessPermissions[code]
+		business, ok := businessPermissions[code]
 		if !ok {
 			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "开放 API 权限未登记或不允许通配授权")
 		}

@@ -238,7 +238,7 @@ func (s *sOpenAPIManagement) SaveAPI(ctx context.Context, in model.OpenAPIRegist
 		}
 		// 启用的公开接口任何人都能调用，等同于交出这项业务能力；停用不受限。
 		if in.Status == 1 {
-			if err := ensureOpenAPICodesGrantable(ctx, []string{in.Code}); err != nil {
+			if err := ensurePublicOpenAPIGrantable(ctx, in.Code); err != nil {
 				return 0, err
 			}
 		}

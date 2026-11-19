@@ -58,7 +58,7 @@ func withManagedAPIFixture(t *testing.T, run func(context.Context, gdb.TX, *mana
 			}
 		}
 		// 签发开放 API 访问能力要求操作人自己有对应的后台业务权限。
-		for _, code := range []string{"open-api:group:manage", "open-api:api:manage", "open-api:api:publish", "open-api:token:manage", "config-center:release:list", "job-center:job:trigger"} {
+		for _, code := range []string{"open-api:group:manage", "open-api:api:manage", "open-api:api:publish", "open-api:token:manage", "config-center:release:list", "config-center:secret:read", "job-center:job:trigger"} {
 			id := utility.GenID()
 			if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{Id: id, TenantId: f.tenant, Name: code, Title: code, AuthCode: code, Type: 3, Status: 1, Pid: 0, Level: 1, TreePath: "0/"}).Insert(); err != nil {
 				return err

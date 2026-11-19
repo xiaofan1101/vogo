@@ -151,7 +151,12 @@ func (s *Service) clientConfigInTenant(ctx context.Context, tx gdb.TX, identity 
 	}
 	merged := mergeConfigCenterSnapshots(snapshots...)
 	configurations := make(map[string]string, len(merged))
+	// 公开接口凭地址里的公开标识就能调用，不返回加密配置；加密配置只能用 Token 读取。
+	public := identity.ManagedAccess != nil && identity.ManagedAccess.Public
 	for key, item := range merged {
+		if item.Secret && public {
+			continue
+		}
 		value := item.Value
 		if item.Secret {
 			value, err = decryptConfigCenterValue(ctx, identity.TenantId, key, value)

@@ -101,6 +101,7 @@
   "ConfigCenterImportExport": "Import and Export Configuration",
   "ConfigCenterSharedManage": "Manage Shared Namespaces",
   "ConfigCenterSearch": "Search Configuration Globally",
+  "ConfigCenterSecretRead": "Deliver Encrypted Configuration",
   "ConfigCenterReleaseList": "View Release Records",
   "ConfigCenterReleasePublish": "Publish Configuration",
   "ConfigCenterReleaseReview": "Review Releases",

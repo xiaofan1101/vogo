@@ -31,6 +31,7 @@ func isGrantCeilingError(err error) bool {
 
 // 签发开放 API 访问能力等同于授权：没有对应业务权限的人不能签发、轮换、启用这种 Token，
 // 不能给角色加这个开放 API 权限，也不能把它发布成公开接口；停用和删除永远可以。
+// Token 读配置能拿到加密配置的明文，要求“下发加密配置”权限；公开接口不返回加密配置，只要求查看发布的权限。
 func TestOpenAPIGrantsCannotExceedTheOperatorsBusinessPermissionsPostgres(t *testing.T) {
 	withManagedAPIFixture(t, func(ctx context.Context, tx gdb.TX, f *managedAPIFixture) error {
 		if err := f.register(ctx); err != nil {
@@ -42,7 +43,7 @@ func TestOpenAPIGrantsCannotExceedTheOperatorsBusinessPermissionsPostgres(t *tes
 		if err := f.issue(ctx); err != nil {
 			return fmt.Errorf("an operator with the business permission must issue the token: %w", err)
 		}
-		if err := revokeFixtureBusinessCode(ctx, tx, f, "config-center:release:list"); err != nil {
+		if err := revokeFixtureBusinessCode(ctx, tx, f, "config-center:secret:read"); err != nil {
 			return err
 		}
 
@@ -77,6 +78,12 @@ func TestOpenAPIGrantsCannotExceedTheOperatorsBusinessPermissionsPostgres(t *tes
 		}
 
 		publish := model.OpenAPIRegistrationInput{Id: f.registration, GroupId: f.group, Code: OpenAPIConfigRead, Name: "Read", AuthMode: "public", Status: 1, OpenAPIScope: f.scope}
+		if _, err := OpenAPIManagement().SaveAPI(ctx, publish); err != nil {
+			return fmt.Errorf("a public endpoint never returns encrypted items, publishing it only needs the release view permission, got %v", err)
+		}
+		if err := revokeFixtureBusinessCode(ctx, tx, f, "config-center:release:list"); err != nil {
+			return err
+		}
 		if _, err := OpenAPIManagement().SaveAPI(ctx, publish); !isGrantCeilingError(err) {
 			return fmt.Errorf("publishing an open API the operator cannot use must be rejected, got %v", err)
 		}

@@ -768,6 +768,12 @@
           "sensitive": false
         },
         {
+          "code": "config-center:secret:read",
+          "name": "下发加密配置",
+          "read": false,
+          "sensitive": false
+        },
+        {
           "code": "config-center:app:deleted:list",
           "name": "查询已删除配置应用",
           "read": true,

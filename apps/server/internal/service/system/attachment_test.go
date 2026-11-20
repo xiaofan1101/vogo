@@ -739,22 +739,23 @@ func TestObjectStorageDeleteRejectsAnotherTenantsKey(t *testing.T) {
 	}
 }
 
-// 打包下载在临时盘完整生成 zip，同时进行的数量有上限，名额用完时直接提示稍后重试。
+// 打包下载在临时盘完整生成 zip，全站同时进行的数量有上限，名额用完时直接提示全站繁忙、稍后重试。
 func TestAttachmentArchiveSlotsAreBounded(t *testing.T) {
 	releases := make([]func(), 0, maxConcurrentAttachmentArchives)
 	for index := range maxConcurrentAttachmentArchives {
-		release, err := acquireAttachmentArchiveSlot(attachmentArchiveOwner("tenant_a", int64(index+1)))
+		tenant := fmt.Sprintf("tenant_%d", index/maxTenantAttachmentArchives)
+		release, err := acquireAttachmentArchiveSlot(tenant, int64(index+1))
 		if err != nil {
 			t.Fatalf("a free slot must be granted, got %v", err)
 		}
 		releases = append(releases, release)
 	}
-	if _, err := acquireAttachmentArchiveSlot(attachmentArchiveOwner("tenant_b", 1)); err == nil || !strings.Contains(err.Error(), "稍后重试") {
-		t.Fatalf("archives beyond the limit must be rejected, got %v", err)
+	if _, err := acquireAttachmentArchiveSlot("tenant_other", 1); err == nil || !strings.Contains(err.Error(), "全站打包下载较多，请稍后重试") {
+		t.Fatalf("archives beyond the global limit must be rejected, got %v", err)
 	}
 	releases[0]()
 	releases[0]()
-	release, err := acquireAttachmentArchiveSlot(attachmentArchiveOwner("tenant_b", 1))
+	release, err := acquireAttachmentArchiveSlot("tenant_other", 1)
 	if err != nil {
 		t.Fatalf("a released slot must be reusable, got %v", err)
 	}
@@ -764,22 +765,50 @@ func TestAttachmentArchiveSlotsAreBounded(t *testing.T) {
 	}
 }
 
+// 每个租户同时最多两个打包下载，一个租户占不满全站名额，其他租户仍能打包。
+func TestAttachmentArchiveSlotsArePerTenant(t *testing.T) {
+	releases := make([]func(), 0, maxTenantAttachmentArchives+1)
+	defer func() {
+		for _, release := range releases {
+			release()
+		}
+	}()
+	for userID := range int64(maxTenantAttachmentArchives) {
+		release, err := acquireAttachmentArchiveSlot("tenant_a", userID+1)
+		if err != nil {
+			t.Fatalf("archives within the tenant limit must be granted, got %v", err)
+		}
+		releases = append(releases, release)
+	}
+	if release, err := acquireAttachmentArchiveSlot("tenant_a", maxTenantAttachmentArchives+1); err == nil || !strings.Contains(err.Error(), "本租户") {
+		if release != nil {
+			releases = append(releases, release)
+		}
+		t.Fatalf("a third archive in the same tenant must be rejected as a tenant limit, got %v", err)
+	}
+	other, err := acquireAttachmentArchiveSlot("tenant_b", 1)
+	if err != nil {
+		t.Fatalf("another tenant must still get a slot, got %v", err)
+	}
+	releases = append(releases, other)
+}
+
 // 每个账号同一时刻最多一个打包下载；同一用户 ID 在不同租户是不同账号。
 func TestAttachmentArchiveSlotIsOnePerAccount(t *testing.T) {
-	release, err := acquireAttachmentArchiveSlot(attachmentArchiveOwner("tenant_a", 7))
+	release, err := acquireAttachmentArchiveSlot("tenant_a", 7)
 	if err != nil {
 		t.Fatalf("the first archive must be granted, got %v", err)
 	}
-	if _, err := acquireAttachmentArchiveSlot(attachmentArchiveOwner("tenant_a", 7)); err == nil || !strings.Contains(err.Error(), "已有打包下载") {
+	if _, err := acquireAttachmentArchiveSlot("tenant_a", 7); err == nil || !strings.Contains(err.Error(), "已有打包下载") {
 		t.Fatalf("a second archive by the same account must be rejected, got %v", err)
 	}
-	other, err := acquireAttachmentArchiveSlot(attachmentArchiveOwner("tenant_b", 7))
+	other, err := acquireAttachmentArchiveSlot("tenant_b", 7)
 	if err != nil {
 		t.Fatalf("the same user ID in another tenant is another account, got %v", err)
 	}
 	other()
 	release()
-	again, err := acquireAttachmentArchiveSlot(attachmentArchiveOwner("tenant_a", 7))
+	again, err := acquireAttachmentArchiveSlot("tenant_a", 7)
 	if err != nil {
 		t.Fatalf("the account can archive again after releasing, got %v", err)
 	}

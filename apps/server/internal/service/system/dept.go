@@ -69,10 +69,24 @@ func (s *sDept) List(ctx context.Context) (model.DeptListOutput, error) {
 		Scan(&items); err != nil {
 		return nil, err
 	}
+	leaderIds := make([]int64, 0, len(items))
+	for _, item := range items {
+		if item.LeaderUserId > 0 && item.LeaderUserName != "" {
+			leaderIds = append(leaderIds, item.LeaderUserId)
+		}
+	}
+	visibleLeaders, err := visibleDeptLeaders(ctx, tenantId, dataScope, leaderIds)
+	if err != nil {
+		return nil, err
+	}
 
 	// 构建扁平列表
 	flat := make([]model.DeptItem, 0, len(items))
 	for _, item := range items {
+		// 负责人不在操作人数据范围内时只保留 ID：编辑部门时负责人不变，不显示范围外账号的姓名。
+		if !visibleLeaders[item.LeaderUserId] {
+			item.LeaderUserName = ""
+		}
 		flat = append(flat, model.DeptItem{
 			AuditInfo:        item.AuditInfo,
 			IdentitySourceId: item.IdentitySourceId,
@@ -93,6 +107,31 @@ func (s *sDept) List(ctx context.Context) (model.DeptListOutput, error) {
 	}
 
 	return buildVisibleDeptTree(flat), nil
+}
+
+// visibleDeptLeaders 返回负责人中位于操作人数据范围内的账号；全部数据范围不过滤。
+func visibleDeptLeaders(ctx context.Context, tenantId string, scope DataScopeContext, leaderIds []int64) (map[int64]bool, error) {
+	leaderIds = batchids.UniqueInt64s(leaderIds)
+	visible := make(map[int64]bool, len(leaderIds))
+	if scope.Scope == DataScopeAll {
+		for _, id := range leaderIds {
+			visible[id] = true
+		}
+		return visible, nil
+	}
+	if len(leaderIds) == 0 {
+		return visible, nil
+	}
+	model := dao.AdminUser.Ctx(ctx).As("u").Where("u.tenant_id", tenantId).WhereIn("u.id", leaderIds)
+	values, err := ApplyDataScopeModelCondition(model, DataScopeColumns{Alias: "u", UserIdColumn: "id", DeptIdColumn: "dept_id"}, scope).
+		Fields("u.id").Array()
+	if err != nil {
+		return nil, err
+	}
+	for _, value := range values {
+		visible[value.Int64()] = true
+	}
+	return visible, nil
 }
 
 // scopedVisibleDeptIds 数据范围受限时能看到的部门：范围内的部门加上自己所在的部门；不补范围外的上级，

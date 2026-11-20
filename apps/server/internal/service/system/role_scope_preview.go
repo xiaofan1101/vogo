@@ -25,6 +25,9 @@ func (s *sRole) ScopePreview(ctx context.Context, input model.RoleScopePreviewIn
 	if input.DataScope < DataScopeAll || input.DataScope > DataScopeSelf {
 		return nil, fieldPermissionInputError("数据范围无效")
 	}
+	if err := ensureRoleDeptIdsWithinLimit(input.DeptIds); err != nil {
+		return nil, err
+	}
 	if input.UserId != bizctx.UserID(ctx) {
 		if err := checkUserDataScopeAccess(ctx, input.UserId); err != nil {
 			return nil, err
@@ -74,13 +77,11 @@ func (s *sRole) ScopePreview(ctx context.Context, input model.RoleScopePreviewIn
 			}
 		}
 		if input.DataScope != DataScopeAll {
-			for _, id := range batchids.UniqueInt64s(input.DeptIds) {
-				children, err := s.deptAndChildrenIds(ctx, tx, bizctx.TenantID(ctx), id)
-				if err != nil {
-					return err
-				}
-				ids = append(ids, children...)
+			extra, err := s.expandDeptIdsWithChildren(ctx, tx, bizctx.TenantID(ctx), input.DeptIds)
+			if err != nil {
+				return err
 			}
+			ids = append(ids, extra...)
 		}
 		output.ProposedDeptIds = stringifyInt64Slice(visibleDeptIds(operator, batchids.UniqueInt64s(ids)))
 		return nil
@@ -93,5 +94,9 @@ func visibleDeptIds(operator DataScopeContext, ids []int64) []int64 {
 	if operator.Scope == DataScopeAll {
 		return ids
 	}
-	return slices.DeleteFunc(slices.Clone(ids), func(id int64) bool { return !slices.Contains(operator.DeptTreeIds, id) })
+	visible := make(map[int64]bool, len(operator.DeptTreeIds))
+	for _, id := range operator.DeptTreeIds {
+		visible[id] = true
+	}
+	return slices.DeleteFunc(slices.Clone(ids), func(id int64) bool { return !visible[id] })
 }

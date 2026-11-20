@@ -1,0 +1,129 @@
+package system
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/os/gtime"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	systemconfig "vogo/internal/service/system/config"
+	"vogo/internal/testutil/bizfixture"
+	"vogo/utility"
+)
+
+// 只有“锁定账号”权限时只能延长锁定：把仍有效的锁定改短等于提前解锁，需要“解除锁定”权限。
+func TestManualLockCanOnlyBeShortenedWithUnlockPermissionPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:user:lock"}); err != nil {
+			return err
+		}
+		if err := User().Lock(ctx, f.User, gtime.Now().Add(2*time.Hour)); err != nil {
+			return fmt.Errorf("locking an account must be allowed, got %v", err)
+		}
+		if err := User().Lock(ctx, f.User, gtime.Now().Add(time.Minute)); err == nil || !strings.Contains(err.Error(), "解除锁定") {
+			return fmt.Errorf("shortening an active lock without the unlock permission must be rejected, got %v", err)
+		}
+		if err := User().Lock(ctx, f.User, gtime.Now().Add(3*time.Hour)); err != nil {
+			return fmt.Errorf("extending an active lock must be allowed, got %v", err)
+		}
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:user:lock", "system:user:unlock"}); err != nil {
+			return err
+		}
+		if err := User().Lock(ctx, f.User, gtime.Now().Add(time.Minute)); err != nil {
+			return fmt.Errorf("an operator who may unlock may also shorten a lock, got %v", err)
+		}
+		return nil
+	})
+}
+
+// 失败计数的重置点只由解除锁定写入：已经过期的手动锁定截止时间不能清空之前的登录失败。
+func TestExpiredManualLockDoesNotResetLoginFailuresPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		tenant := consts.DefaultTenantId
+		id := utility.GenID()
+		ip := fmt.Sprintf("198.51.%d.%d", id%250, id/250%250)
+		attempts := systemconfig.Config().RuntimeIntForTenantTx(ctx, tx, tenant, "security.login.maxFailedAttempts", 5)
+		if attempts <= 0 {
+			return nil
+		}
+		failedAt := gtime.Now().Add(-10 * time.Minute)
+		for range attempts {
+			if _, err := dao.SysLoginLog.Ctx(ctx).TX(tx).Data(do.SysLoginLog{Id: utility.GenID(), TenantId: tenant, Username: f.Username, Ip: ip, Status: 2, Msg: loginCredentialFailureMessage, LoginTime: failedAt}).Insert(); err != nil {
+				return err
+			}
+		}
+		// 锁定被改到“刚刚过期”：以前会被当作解除时间，把十分钟前的失败一笔勾销。
+		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: f.User}).Data(do.AdminUser{LockedUntil: gtime.Now().Add(-time.Minute)}).Update(); err != nil {
+			return err
+		}
+		login := bizctx.WithValues(ctx, bizctx.Values{ClientIP: ip})
+		if _, err := Auth().Login(login, model.LoginInput{TenantID: tenant, Username: f.Username, Password: "Wrong-Guess-9274!"}); err == nil || !strings.Contains(err.Error(), "登录失败次数过多") {
+			return fmt.Errorf("an expired manual lock must not reset the failure count, got %v", err)
+		}
+		if err := User().Unlock(ctx, f.User); err != nil {
+			return err
+		}
+		if _, err := Auth().Login(login, model.LoginInput{TenantID: tenant, Username: f.Username, Password: "Wrong-Guess-9274!"}); err == nil || !strings.Contains(err.Error(), loginCredentialFailureMessage) {
+			return fmt.Errorf("unlocking must restart the failure count, got %v", err)
+		}
+		return nil
+	})
+}
+
+// busyPasswordSlots 换上一个名额已被占满的池，测试结束后恢复。
+func busyPasswordSlots(t *testing.T, pool **passwordVerifySlots) {
+	t.Helper()
+	busy := newPasswordVerifySlots(1, 10*time.Millisecond)
+	release, err := busy.acquire(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	previous := *pool
+	*pool = busy
+	t.Cleanup(func() {
+		*pool = previous
+		release()
+	})
+}
+
+// 管理员为他人设置密码（重置密码、新建账号）用单独的名额池：登录名额占满时照常进行，管理名额占满时不再哈希，
+// 管理操作再多也不会占用登录的名额。
+func TestManagedPasswordHashingUsesItsOwnSlotsPostgres(t *testing.T) {
+	busyPasswordSlots(t, &loginPasswordSlots)
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		if err := User().ResetPassword(ctx, []int64{f.User}, "Managed-Slot-9274!"); err != nil {
+			return fmt.Errorf("busy login slots must not block an administrator's password reset, got %v", err)
+		}
+		return nil
+	})
+	busyPasswordSlots(t, &managedPasswordSlots)
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		if err := User().ResetPassword(ctx, []int64{f.User}, "Managed-Slot-9274!"); err == nil || !strings.Contains(err.Error(), "请求较多") {
+			return fmt.Errorf("a password reset must wait for a managed password slot, got %v", err)
+		}
+		create := &model.UserEditInput{Username: fmt.Sprintf("managed_slot_%d", utility.GenID()), Password: "Managed-Slot-9274!", Status: consts.StatusEnabled}
+		if err := User().Edit(ctx, create); err == nil || !strings.Contains(err.Error(), "请求较多") {
+			return fmt.Errorf("creating an account must wait for a managed password slot, got %v", err)
+		}
+		return nil
+	})
+}
+
+// 重置密码不能用在自己身上：不核对原密码就换掉自己的密码，持有会话的人就能接管账号。
+func TestResetPasswordRejectsTheOperatorsOwnAccountPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		if err := User().ResetPassword(ctx, []int64{f.User, f.Actor}, "Self-Reset-9274!"); err == nil || !strings.Contains(err.Error(), "修改密码") {
+			return fmt.Errorf("resetting the operator's own password must be rejected, got %v", err)
+		}
+		return nil
+	})
+}

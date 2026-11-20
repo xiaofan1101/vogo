@@ -900,10 +900,12 @@ func (s *sMember) PortalChangePassword(ctx context.Context, input *model.MemberP
 	if err := systemservice.Auth().ValidatePassword(ctx, input.NewPassword); err != nil {
 		return err
 	}
-	hash, err := systemservice.Auth().HashPassword(input.NewPassword)
+	// 原密码核对通过后才哈希新密码；核对和哈希都在领取会员门户的密码名额之后进行，不占后台登录的名额。
+	release, err := systemservice.AcquireMemberPortalPasswordSlot(ctx)
 	if err != nil {
 		return err
 	}
+	defer release()
 	err = tenancy.Service().WithTenantContext(ctx, input.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		member, err := validatePortalMemberTx(ctx, tx, input.MemberPortalAuthenticatedInput, true)
 		if err != nil {
@@ -911,6 +913,10 @@ func (s *sMember) PortalChangePassword(ctx context.Context, input *model.MemberP
 		}
 		if bcrypt.CompareHashAndPassword([]byte(member.Password), []byte(input.OldPassword)) != nil {
 			return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "原密码错误")
+		}
+		hash, err := systemservice.Auth().HashPassword(input.NewPassword)
+		if err != nil {
+			return err
 		}
 		if _, err = dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{Id: member.Id, TenantId: input.TenantId}).
 			Data(do.TenantMember{Password: hash}).Update(); err != nil {

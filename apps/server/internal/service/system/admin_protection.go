@@ -92,7 +92,7 @@ func ensureOwnAdminRoleKeptTx(ctx context.Context, tx gdb.TX, tenantId string, t
 }
 
 // tenantAdminGuard 保证租户里始终留有有效的管理员。会让管理员减少的操作（编辑账号、移出角色成员、停用、锁定、删除账号）
-// 在事务开头取租户级管理员锁并记下当时的管理员人数，写入后再数一次：原来有、写入后一个不剩就拒绝并回滚。
+// 在事务开头取租户级授权锁并记下当时的管理员人数，写入后再数一次：原来有、写入后一个不剩就拒绝并回滚。
 // 两个管理员同时移除对方时，后取到锁的一方读到前一方已提交的结果，不会都通过检查。
 // 此刻有效的和长期有效（没有到期时间）的分别计数：只看此刻会放过把最后一个长期管理员设成稍后到期。
 type tenantAdminGuard struct {
@@ -105,14 +105,21 @@ type tenantAdminCounts struct {
 	lasting   int
 }
 
-// lockTenantAdminRoleTx 取租户级管理员锁，事务结束时释放。所有会减少管理员的路径都先取它，再读写任何账号和角色。
-func lockTenantAdminRoleTx(ctx context.Context, tx gdb.TX, tenantId string) error {
-	_, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", tenantId+":admin-role")
+// lockTenantGrantTx 取租户级授权锁，事务结束时释放。会减少管理员的路径，以及会改变账号有效角色集合的路径
+// （编辑账号角色，加入、移出角色成员，编辑、停用、删除角色）都先取它，再读写任何账号和角色：这些路径都要读成员
+// 改动前后的字段权限做放宽检查，不串行时两个各自通过检查的改动合起来会放宽同一个成员。
+// 必须在事务开头、任何行锁（含 LockPlatformSuperAdminRoleTx）之前调用，避免与只取行锁的路径形成等待环。
+func lockTenantGrantTx(ctx context.Context, tx gdb.TX, tenantId string) error {
+	_, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", tenantGrantLockKey(tenantId))
 	return err
 }
 
+func tenantGrantLockKey(tenantId string) string {
+	return tenantId + ":grant"
+}
+
 func guardTenantAdminsTx(ctx context.Context, tx gdb.TX, tenantId string) (tenantAdminGuard, error) {
-	if err := lockTenantAdminRoleTx(ctx, tx, tenantId); err != nil {
+	if err := lockTenantGrantTx(ctx, tx, tenantId); err != nil {
 		return tenantAdminGuard{}, err
 	}
 	before, err := countTenantAdminsTx(ctx, tx, tenantId)

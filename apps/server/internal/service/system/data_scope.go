@@ -3,17 +3,20 @@ package system
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/util/gconv"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/security/identityaccess"
 	"vogo/internal/tenancy"
@@ -27,6 +30,10 @@ const (
 	DataScopeDeptAndChildren = 3
 	DataScopeSelf            = 4
 )
+
+// maxRoleDeptIds 角色自定义部门和范围预览一次最多提交的部门数（与接口校验 max-length 一致）。补充部门包含全部下级，
+// 前端只提交选中子树的根部门；上千个互不包含的子树已不是正常配置，应改选上级部门。
+const maxRoleDeptIds = 1000
 
 type DataScopeContext struct {
 	Scope       int
@@ -216,19 +223,28 @@ func (s *sRole) ExtraDeptScopeIds(ctx context.Context, tx gdb.TX, tenantId strin
 	return batchids.UniqueInt64s(deptIds), nil
 }
 
+// expandDeptIdsWithChildren 返回部门连同全部下级：提交的部门本身（不存在的也保留）加上 tree_path 经过它们的部门。
+// 一条查询完成、按集合合并，查询次数与部门数无关。
 func (s *sRole) expandDeptIdsWithChildren(ctx context.Context, tx gdb.TX, tenantId string, deptIds []int64) ([]int64, error) {
-	expanded := []int64{}
-	for _, deptId := range batchids.UniqueInt64s(deptIds) {
-		if deptId <= 0 {
-			continue
-		}
-		ids, err := s.deptAndChildrenIds(ctx, tx, tenantId, deptId)
-		if err != nil {
-			return nil, err
-		}
-		expanded = MergeDataScopeDeptIds(expanded, ids)
+	roots := MergeDataScopeDeptIds(deptIds)
+	if len(roots) == 0 {
+		return roots, nil
 	}
-	return expanded, nil
+	ancestors := make([]string, len(roots))
+	for i, id := range roots {
+		ancestors[i] = strconv.FormatInt(id, 10)
+	}
+	// tree_path 形如 0/12/34/，按 / 切开就是全部上级；整组部门作为一个数组参数传入，参数个数也与部门数无关。
+	values, err := bindDataScopeTransaction(dao.AdminDept.Ctx(ctx), tx).
+		Fields("id").
+		Where(do.AdminDept{TenantId: tenantId}).
+		Where("string_to_array(tree_path, '/') && ?::text[]", "{"+strings.Join(ancestors, ",")+"}").
+		Order("id ASC").
+		Array()
+	if err != nil {
+		return nil, err
+	}
+	return MergeDataScopeDeptIds(roots, gconv.Int64s(values)), nil
 }
 
 func buildDataScopeCondition(alias string, scope DataScopeContext, startIdx int) (string, []interface{}, int) {
@@ -674,14 +690,37 @@ func ensureDeptTreesInScope(ctx context.Context, scope DataScopeContext, deptIds
 	if len(deptIds) == 0 {
 		return nil
 	}
+	// 展开结果已包含提交的部门本身。
 	expanded, err := Role().expandDeptIdsWithChildren(ctx, nil, bizctx.TenantIDOrDefault(ctx), deptIds)
 	if err != nil {
 		return err
 	}
-	for _, deptId := range MergeDataScopeDeptIds(deptIds, expanded) {
-		if !dataScopeAllowsDept(scope, deptId) {
+	allowed := dataScopeDeptSet(scope)
+	for _, deptId := range expanded {
+		if !allowed[deptId] {
 			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "无部门数据权限")
 		}
+	}
+	return nil
+}
+
+// dataScopeDeptSet 返回数据范围内的部门集合，规则与 dataScopeAllowsDept 相同；批量判断时避免逐个线性查找。
+func dataScopeDeptSet(scope DataScopeContext) map[int64]bool {
+	deptIds := scope.DeptTreeIds
+	if len(deptIds) == 0 && scope.Scope != DataScopeSelf && scope.DeptId > 0 {
+		deptIds = []int64{scope.DeptId}
+	}
+	allowed := make(map[int64]bool, len(deptIds))
+	for _, id := range deptIds {
+		allowed[id] = true
+	}
+	return allowed
+}
+
+// ensureRoleDeptIdsWithinLimit 角色自定义部门和范围预览的部门数不能超过上限，在查库前拒绝。
+func ensureRoleDeptIdsWithinLimit(deptIds []int64) error {
+	if len(deptIds) > maxRoleDeptIds {
+		return inputerror.Invalid(fmt.Sprintf("自定义部门最多选择 %d 个，请改选上级部门", maxRoleDeptIds))
 	}
 	return nil
 }

@@ -47,10 +47,10 @@ type NoticeEditReq struct {
 	Content          string  `json:"content" v:"required|max-length:20000#内容不能为空|内容不能超过 20000 个字符"`
 	Type             int     `json:"type" d:"1" v:"in:1,2#类型值无效"`
 	TargetType       string  `json:"targetType" d:"all" v:"in:all,users#接收范围无效"`
-	TargetIds        []int64 `json:"targetIds"`
+	TargetIds        []int64 `json:"targetIds" dc:"接收范围为 users 时的接收用户ID，服务层限制最多500项；接收范围为 all 时忽略"`
 	Status           int     `json:"status" d:"1" v:"in:1,2#状态值无效"`
 	Sort             int     `json:"sort" d:"0"`
-	Remark           string  `json:"remark"`
+	Remark           string  `json:"remark" v:"max-length:500#备注不能超过 500 个字符"`
 }
 
 // NoticeEditRes 通知公告编辑响应
@@ -143,8 +143,8 @@ type NoticeDeliverySettings struct {
 }
 type NoticeDeliverySettingsInput struct {
 	Channels      []string          `json:"channels" dc:"可选 inbox、email、sms、telegram、lark、wecom、dingtalk、webhook，服务层拒绝无效或重复渠道，最多8项"`
-	SMSTemplateId int64             `json:"smsTemplateId" v:"min:0"`
-	SMSVariables  map[string]string `json:"smsVariables"`
+	SMSTemplateId int64             `json:"smsTemplateId" v:"min:0" dc:"仅选择 sms 渠道时保存"`
+	SMSVariables  map[string]string `json:"smsVariables" dc:"仅选择 sms 渠道时保存；服务层限制最多20个变量，变量名最长64个字符，变量值最长512个字符"`
 }
 
 type NoticeInboxDetailReq struct {

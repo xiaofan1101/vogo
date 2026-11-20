@@ -334,12 +334,22 @@ func (p *ldapProvider) User(ctx context.Context, id string) (User, error) {
 	return p.find(ctx, "("+p.cfg.IDAttr+"="+value+")")
 }
 func (p *ldapProvider) Authenticate(ctx context.Context, username, password string) (User, error) {
+	return p.AuthenticateWithGate(ctx, username, password, nil)
+}
+
+// AuthenticateWithGate 按用户名找到唯一条目后、Bind 校验密码之前调用 gate（条目带稳定标识）；gate 返回错误时不再 Bind。
+func (p *ldapProvider) AuthenticateWithGate(ctx context.Context, username, password string, gate PasswordGate) (User, error) {
 	if username == "" || password == "" {
 		return User{}, ErrCredentials
 	}
 	u, err := p.find(ctx, strings.Replace(p.cfg.UserFilter, "{username}", ldap.EscapeFilter(username), 1))
 	if err != nil {
 		return User{}, err
+	}
+	if gate != nil {
+		if err := gate(u); err != nil {
+			return User{}, err
+		}
 	}
 	if !u.Eligible(p.cfg) {
 		return User{}, ErrCredentials

@@ -22,3 +22,25 @@ func TestDictTypeCodeUsesSafeCharacters(t *testing.T) {
 		}
 	}
 }
+
+// 字典和字典项的备注随列表返回，编辑表单与导入文件使用同一个上限。
+func TestDictRemarksAreLengthLimited(t *testing.T) {
+	ctx := context.Background()
+	remark := func(n int) string { return strings.Repeat("字", n) }
+	for name, req := range map[string]any{
+		"dict type": DictTypeEditReq{Name: "字典", Type: "demo", Status: 1, Remark: remark(500)},
+		"dict data": DictDataEditReq{DictType: "demo", Label: "l", Value: "v", Status: 1, Remark: remark(500)},
+	} {
+		if err := gvalid.New().Data(req).Run(ctx); err != nil {
+			t.Errorf("%s remark within the limit must be accepted, got %v", name, err)
+		}
+	}
+	for name, req := range map[string]any{
+		"dict type": DictTypeEditReq{Name: "字典", Type: "demo", Status: 1, Remark: remark(501)},
+		"dict data": DictDataEditReq{DictType: "demo", Label: "l", Value: "v", Status: 1, Remark: remark(501)},
+	} {
+		if err := gvalid.New().Data(req).Run(ctx); err == nil {
+			t.Errorf("%s remark beyond 500 characters must be rejected", name)
+		}
+	}
+}

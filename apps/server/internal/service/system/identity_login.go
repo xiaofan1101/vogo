@@ -6,7 +6,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"strings"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -87,7 +86,7 @@ func (s *sIdentitySource) Authorize(ctx context.Context, id int64) (string, stri
 	if err != nil {
 		return "", "", directory.ErrCredentials
 	}
-	if err := identityRedirectRate(ctx, id); err != nil {
+	if err := identityRedirectRate(ctx); err != nil {
 		return "", "", err
 	}
 	state, err := identityNonce()
@@ -180,26 +179,22 @@ func (s *sIdentitySource) PasswordLogin(ctx context.Context, id int64, username,
 	if err != nil || cfg.Kind != "ldap" {
 		return nil, directory.ErrCredentials
 	}
-	// 限流和锁定拒绝的请求不记失败，否则锁定会被持续续上。
-	if username, err = identityPasswordLoginGate(ctx, id, username); err != nil {
-		return nil, err
-	}
 	provider, err := directory.New(cfg)
 	if err != nil {
 		return nil, directory.ErrCredentials
 	}
-	bounded, cancel := context.WithTimeout(ctx, 15*time.Second)
-	defer cancel()
-	user, err := provider.Authenticate(bounded, username, password)
-	if err != nil {
-		// 只有目录明确判定账号或密码错误才计入失败锁定；目录不可用、超时只留记录，不能让输对密码的人被锁。
-		if errors.Is(err, directory.ErrCredentials) {
-			_ = LoginLog().Record(ctx, source.TenantId, username, false, identityLoginFailureMessage)
-			return nil, directory.ErrCredentials
+	user, name, err := identityPasswordAuthenticate(ctx, source, provider, username, password)
+	var unavailable *identityDirectoryUnavailableError
+	if errors.As(err, &unavailable) {
+		// 目录不可用、超时只留记录，不计入失败锁定，不能让输对密码的人被锁。
+		g.Log().Warningf(ctx, "企业目录密码登录时目录不可用 source=%d error=%s", id, safelog.DiagnosticError(unavailable.cause))
+		if recordErr := LoginLog().Record(ctx, source.TenantId, name, false, identityUnavailableMessage); recordErr != nil {
+			g.Log().Warningf(ctx, "写入登录日志失败 source=%d error=%s", id, safelog.DiagnosticError(recordErr))
 		}
-		g.Log().Warningf(ctx, "企业目录密码登录时目录不可用 source=%d error=%s", id, safelog.DiagnosticError(err))
-		_ = LoginLog().Record(ctx, source.TenantId, username, false, identityUnavailableMessage)
 		return nil, directory.ErrUnavailable
+	}
+	if err != nil {
+		return nil, err
 	}
 	// 后续的本地登录（Auth().Login）自己记录成功或失败，这里不再重复记录。
 	return completeIdentityLogin(ctx, source, cfg, user)
@@ -211,16 +206,79 @@ const identityLoginFailureMessage = "企业身份验证失败"
 // identityUnavailableMessage 企业目录不可用导致登录失败时写入登录日志的说明，不计入失败锁定。
 const identityUnavailableMessage = "企业身份源暂时不可用"
 
-// identityPasswordLoginGate 在询问企业目录之前限流并检查失败锁定：锁定期间不再校验密码，响应不能用来判断密码对错。
-// 企业目录的用户名不区分大小写，统一转成小写后计数和记日志，换大小写不能绕过限流和锁定。
-func identityPasswordLoginGate(ctx context.Context, sourceId int64, username string) (string, error) {
-	username = strings.ToLower(strings.TrimSpace(username))
-	if err := identityLoginRate(ctx, sourceId, username); err != nil {
-		return username, err
+// identityDirectoryUnavailableError 询问企业目录时的非凭据错误（连接失败、超时等），不计入失败锁定。
+type identityDirectoryUnavailableError struct{ cause error }
+
+func (e *identityDirectoryUnavailableError) Error() string { return e.cause.Error() }
+func (e *identityDirectoryUnavailableError) Unwrap() error { return e.cause }
+
+// identityPasswordAuthenticate 企业目录账号密码校验，企业密码登录和身份源连接测试共用：询问目录之前按规范化后的用户名限流、
+// 检查失败锁定；目录找到账号条目后、校验密码之前，再按“身份源 + 条目稳定标识”限流、按条目登录名检查失败锁定。
+// 限流和锁定拒绝的请求不记失败，否则锁定会被持续续上。只有目录明确判定账号或密码错误才记一条失败（计入失败锁定），
+// 写入失败时返回错误，不能当作普通的凭据错误。返回的名字是写登录日志用的名字。
+// 错误：directory.ErrCredentials 为凭据错误；*identityDirectoryUnavailableError 为目录不可用；其他（限流、锁定、写日志失败）原样返回。
+func identityPasswordAuthenticate(ctx context.Context, source entity.AdminIdentitySource, provider directory.Provider, username, password string) (directory.User, string, error) {
+	name, err := identityPasswordLoginGate(ctx, source.Id, username)
+	if err != nil {
+		return directory.User{}, name, err
 	}
+	var entry directory.User
+	var gateErr error
+	bounded, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	user, err := directory.AuthenticatePassword(bounded, provider, name, password, func(found directory.User) error {
+		entry = found
+		gateErr = identityEntryLoginGate(ctx, source.Id, name, found)
+		return gateErr
+	})
+	if gateErr != nil {
+		return directory.User{}, name, gateErr
+	}
+	if err == nil {
+		return user, name, nil
+	}
+	recordName := identityFailureRecordName(name, entry)
+	if !errors.Is(err, directory.ErrCredentials) {
+		return directory.User{}, recordName, &identityDirectoryUnavailableError{cause: err}
+	}
+	if recordErr := LoginLog().Record(ctx, source.TenantId, recordName, false, identityLoginFailureMessage); recordErr != nil {
+		return directory.User{}, recordName, gerror.Wrap(recordErr, "记录登录失败失败")
+	}
+	return directory.User{}, recordName, directory.ErrCredentials
+}
+
+// identityPasswordLoginGate 在询问企业目录之前限流并检查失败锁定：锁定期间不再校验密码，响应不能用来判断密码对错。
+// 用户名先规范化（见 normalizeIdentityLoginName），按规范化后的名字计数、记日志并交给目录；无法规范化的名字不交给目录。
+func identityPasswordLoginGate(ctx context.Context, sourceId int64, username string) (string, error) {
+	name, ok := normalizeIdentityLoginName(username)
+	if !ok {
+		return "", directory.ErrCredentials
+	}
+	if err := identityLoginRate(ctx, sourceId, name); err != nil {
+		return name, err
+	}
+	return name, identityFailureLockCheck(ctx, name)
+}
+
+// identityEntryLoginGate 目录按用户名找到账号条目之后、校验密码之前再检查一次：同一条目的各种写法共用按稳定标识计数的限流，
+// 失败锁定按条目的登录名统计（凭据错误也记在这个名字上，见 identityFailureRecordName）。
+func identityEntryLoginGate(ctx context.Context, sourceId int64, typed string, entry directory.User) error {
+	if entry.ID != "" {
+		if err := loginRate(ctx, bizctx.TenantID(ctx), "identity-entry", accountAtClientIP(ctx, StrconvIdentity(sourceId)+"#"+entry.ID), 0, identityLoginAccountLimit); err != nil {
+			return err
+		}
+	}
+	if name := identityFailureRecordName(typed, entry); name != typed {
+		return identityFailureLockCheck(ctx, name)
+	}
+	return nil
+}
+
+// identityFailureLockCheck 检查这个 IP 是否因登录失败过多被暂停登录该名字。
+func identityFailureLockCheck(ctx context.Context, name string) error {
 	tenantId := bizctx.TenantID(ctx)
-	return username, tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		locked, err := loginFailureLockedTx(ctx, tx, tenantId, username, bizctx.ClientIP(ctx), nil)
+	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		locked, err := loginFailureLockedTx(ctx, tx, tenantId, name, bizctx.ClientIP(ctx), nil)
 		if err != nil {
 			return err
 		}
@@ -466,6 +524,8 @@ func (s *sIdentitySource) Runs(ctx context.Context, q model.IdentityQuery) ([]mo
 	})
 	return items, total, err
 }
+
+// Items 返回同步批次的逐项明细，按操作人的数据范围过滤（见 identitySyncItemsInScope）。
 func (s *sIdentitySource) Items(ctx context.Context, q model.IdentityQuery) ([]model.IdentitySyncItem, int, error) {
 	if err := identityPermission(ctx, "list"); err != nil {
 		return nil, 0, err
@@ -473,8 +533,24 @@ func (s *sIdentitySource) Items(ctx context.Context, q model.IdentityQuery) ([]m
 	items := []model.IdentitySyncItem{}
 	total := 0
 	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
-		query := dao.AdminIdentitySyncItem.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncItem{TenantId: bizctx.TenantID(ctx), RunId: q.RunId})
-		var err error
+		tenant := bizctx.TenantID(ctx)
+		sourceId, err := dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, Id: q.RunId}).Fields("source_id").Value()
+		if err != nil {
+			return err
+		}
+		if sourceId.Int64() == 0 {
+			return nil
+		}
+		source, err := sourceTx(ctx, tx, sourceId.Int64(), false)
+		if err != nil {
+			return err
+		}
+		scope, err := Role().CurrentDataScopeTx(ctx, tx)
+		if err != nil {
+			return err
+		}
+		query := dao.AdminIdentitySyncItem.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncItem{TenantId: tenant, RunId: q.RunId})
+		query = identitySyncItemsInScope(ctx, tx, query, scope, source)
 		total, err = query.Clone().Count()
 		if err != nil {
 			return err
@@ -510,10 +586,10 @@ func accountAtClientIP(ctx context.Context, account string) string {
 	return account + "@" + clientip.Bucket(bizctx.ClientIP(ctx))
 }
 
-// identityRedirectRate 发起企业登录、接收 SAML 断言时还不知道是谁，只按 IP 限流；
-// 按身份源共用一个计数会让任何人用少量请求封住整个租户的企业登录。
-func identityRedirectRate(ctx context.Context, source int64) error {
-	return loginRate(ctx, bizctx.TenantID(ctx), "identity-redirect:"+StrconvIdentity(source), "", identityLoginIPLimit, 0)
+// identityRedirectRate 发起企业登录、接收 SAML 断言时还不知道是谁，只按 IP 限流，同一 IP 在各身份源共用一份额度，
+// 换身份源拿不到新的额度。不另设按身份源的计数：按身份源共用一个计数会让任何人用少量请求封住整个租户的企业登录。
+func identityRedirectRate(ctx context.Context) error {
+	return loginRate(ctx, bizctx.TenantID(ctx), "identity-redirect", "", identityLoginIPLimit, 0)
 }
 
 // changePasswordRate 修改密码要核对旧密码，与登录一样限流，持有会话的人不能借此爆破原密码。
@@ -522,14 +598,18 @@ func changePasswordRate(ctx context.Context, tenant string, userId int64) error 
 	return loginRate(ctx, tenant, "change-password", StrconvIdentity(userId), changePasswordIPLimit, changePasswordAccountLimit)
 }
 
-// loginRate 限制同一 IP 和同一账号的尝试；account 为空时只按 IP 限制。Redis 计数在多个服务实例间共享，键里只保存哈希。
-// IP 额度不分租户，换一个租户域名拿不到新的额度；IPv6 按 /64 计为一个 IP。账号属于租户，账号计数仍按租户区分。
+// loginRate 限制同一 IP 和同一账号的尝试；account 为空时只按 IP 限制，ipLimit 不大于 0 时只按账号限制。
+// Redis 计数在多个服务实例间共享，键里只保存哈希。IP 额度不分租户，换一个租户域名拿不到新的额度；IPv6 按 /64 计为一个 IP。
+// 账号属于租户，账号计数仍按租户区分。
 func loginRate(ctx context.Context, tenant, kind, account string, ipLimit, accountLimit int) error {
 	type rateEntry struct {
 		key        string
 		limit, ttl int
 	}
-	entries := []rateEntry{{"ip:" + kind + ":" + clientip.Bucket(bizctx.ClientIP(ctx)), ipLimit, 60}}
+	entries := []rateEntry{}
+	if ipLimit > 0 {
+		entries = append(entries, rateEntry{"ip:" + kind + ":" + clientip.Bucket(bizctx.ClientIP(ctx)), ipLimit, 60})
+	}
 	if account != "" {
 		entries = append(entries, rateEntry{tenant + ":account:" + kind + ":" + account, accountLimit, 300})
 	}

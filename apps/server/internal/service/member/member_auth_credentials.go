@@ -206,10 +206,12 @@ func (s *sMemberAuth) SetPassword(ctx context.Context, in model.MemberCredential
 	if err := systemservice.Auth().ValidatePassword(ctx, in.NewPassword); err != nil {
 		return err
 	}
-	hash, err := systemservice.Auth().HashPassword(in.NewPassword)
+	// 账号状态和一次性授权核对通过后才哈希新密码；名额在开事务之前领取。
+	release, err := systemservice.AcquireMemberPortalPasswordSlot(ctx)
 	if err != nil {
 		return err
 	}
+	defer release()
 	err = withMemberAuthTenant(ctx, a.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		m, err := validatePortalMemberTx(ctx, tx, a, true)
 		if err != nil {
@@ -219,6 +221,10 @@ func (s *sMemberAuth) SetPassword(ctx context.Context, in model.MemberCredential
 			return memberAuthError("local_password_already_set")
 		}
 		if _, err = memberConsumeOperationTx(ctx, tx, a, in.Grant, "set_password"); err != nil {
+			return err
+		}
+		hash, err := systemservice.Auth().HashPassword(in.NewPassword)
+		if err != nil {
 			return err
 		}
 		if err = dbmodel.RequireOne(dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: a.TenantId, Id: a.MemberId, LocalLoginEnabled: false}).Data(do.TenantMember{Password: hash, LocalLoginEnabled: true}).Update()); err != nil {

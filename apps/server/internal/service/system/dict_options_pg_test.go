@@ -162,11 +162,76 @@ func TestDictDataRejectsDuplicateValuePostgres(t *testing.T) {
 	})
 }
 
+// 修改字典只加大版本号让旧缓存失效，不 SCAN 整个 Redis 去删键；旧版本的缓存到期后自然清除。
+func TestDictOptionsInvalidationBumpsVersionWithoutScanningRedisPostgres(t *testing.T) {
+	tenantID := pgtest.NewTenant(t)
+	ctx := context.Background()
+	versionKey := dictOptionsVersionPrefix + tenantID
+	planted := dictOptionsCachePrefix + tenantID + ":planted_marker"
+	t.Cleanup(func() {
+		if _, err := g.Redis().Del(context.Background(), planted, versionKey); err != nil {
+			t.Errorf("cleanup dictionary cache keys: %v", err)
+		}
+	})
+	if err := g.Redis().SetEX(ctx, planted, "[]", 60); err != nil {
+		t.Fatal(err)
+	}
+	InvalidateDictOptions(ctx, tenantID)
+	InvalidateDictOptions(ctx, tenantID)
+	exists, err := g.Redis().Exists(ctx, planted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if exists != 1 {
+		t.Fatal("invalidating a tenant must not delete cache keys by pattern")
+	}
+	version, err := g.Redis().Get(ctx, versionKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if version.Int64() != 2 {
+		t.Fatalf("each invalidation must bump the tenant version, got %q", version.String())
+	}
+}
+
+// 平台字典变化后，已经缓存了该字典的继承租户立即读到新值。
+func TestDictOptionsPlatformChangeReachesInheritingTenantsPostgres(t *testing.T) {
+	tenantID := pgtest.NewTenant(t)
+	platformType := createPlatformDict(t, tenantID, "inherit_cache")
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
+
+	options, err := DictData().Options(ctx, []string{platformType})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := dictOptionValues(options[platformType]); got != "1" {
+		t.Fatalf("tenant must see the platform dictionary, got %q", got)
+	}
+	scope, cacheable := dictOptionsCacheScope(ctx, tenantID)
+	if !cacheable {
+		t.Fatal("the dictionary cache must be available in the integration environment")
+	}
+	cached := dictOptionsCacheKey(scope, platformType)
+	t.Cleanup(func() { _, _ = g.Redis().Del(context.Background(), cached) })
+	if exists, err := g.Redis().Exists(ctx, cached); err != nil || exists != 1 {
+		t.Fatalf("the tenant must have cached the inherited dictionary, exists=%d err=%v", exists, err)
+	}
+	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: utility.GenID()})
+	if err := DictData().Edit(platformCtx, &model.DictDataEditInput{DictType: platformType, Label: "二级", Value: "2", Sort: 1, Status: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if options, err = DictData().Options(ctx, []string{platformType}); err != nil {
+		t.Fatal(err)
+	}
+	if got := dictOptionValues(options[platformType]); got != "1,2" {
+		t.Fatalf("a platform change must reach the cached tenant, got %q", got)
+	}
+}
+
 // 不存在的字典类型不写缓存，否则任何登录用户都能用随意的编码填满缓存。
 func TestDictOptionsCacheOnlyDefinedTypesPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
-	t.Cleanup(func() { InvalidateDictOptions(context.Background(), tenantID) })
 
 	unknown := fmt.Sprintf("missing_%d", utility.GenID())
 	options, err := DictData().Options(ctx, []string{unknown, "sys_user_gender"})
@@ -176,8 +241,13 @@ func TestDictOptionsCacheOnlyDefinedTypesPostgres(t *testing.T) {
 	if len(options[unknown]) != 0 {
 		t.Fatalf("an unknown dictionary must come back empty, got %#v", options[unknown])
 	}
+	scope, cacheable := dictOptionsCacheScope(ctx, tenantID)
+	if !cacheable {
+		t.Fatal("the dictionary cache must be available in the integration environment")
+	}
+	t.Cleanup(func() { _, _ = g.Redis().Del(context.Background(), dictOptionsCacheKey(scope, "sys_user_gender")) })
 	for dictType, want := range map[string]int64{unknown: 0, "sys_user_gender": 1} {
-		exists, err := g.Redis().Exists(ctx, dictOptionsCacheKey(tenantID, dictType))
+		exists, err := g.Redis().Exists(ctx, dictOptionsCacheKey(scope, dictType))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -94,7 +94,7 @@ func configCenterKeyForMode(mode, key string) ([]byte, error) {
 }
 
 // configCenterValueAAD 把密文绑定到租户和配置键：复制到其他租户或其他配置键的密文无法解密。
-// 同步、回滚等在同一租户内按相同配置键复制密文的流程不受影响。
+// 同步、回滚等在同一租户内按相同配置键复制密文的流程不受影响；把密文带到其他环境或其他应用另需“下发加密配置”权限，见 secret_scope.go。
 func configCenterValueAAD(tenantID, itemKey string) []byte {
 	return []byte("vogo:config-center:item:v1\x00" + tenantID + "\x00" + itemKey)
 }

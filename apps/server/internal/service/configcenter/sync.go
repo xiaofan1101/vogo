@@ -149,6 +149,11 @@ func (s *Service) ItemSync(ctx context.Context, in model.ConfigCenterItemSyncInp
 		if len(itemIDs) > 0 && len(sourceItems) != len(itemIDs) {
 			return configCenterError("部分源配置项不存在")
 		}
+		if configCenterSyncItemsHoldSecret(sourceItems) {
+			if err := requireConfigSecretRead(ctx, syncSecretDeniedMessage); err != nil {
+				return err
+			}
+		}
 
 		for _, targetClusterID := range targetClusterIDs {
 			target, targetErr := loadConfigCenterClusterSyncScope(tx.Model(dao.ConfigCluster.Table()), tenantID, targetClusterID)

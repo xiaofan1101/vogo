@@ -66,7 +66,7 @@ type RoleScopePreviewReq struct {
 	g.Meta    `path:"/scope-preview" method:"post" tags:"角色管理" summary:"预览角色数据范围与当前账号真实有效范围，不返回范围外记录"`
 	UserId    int64   `json:"userId" v:"min:0"`
 	DataScope int     `json:"dataScope" v:"required|in:1,2,3,4"`
-	DeptIds   []int64 `json:"deptIds" v:"max-length:10000"`
+	DeptIds   []int64 `json:"deptIds" v:"max-length:1000#自定义部门最多选择1000个，请改选上级部门"`
 }
 type RoleScopePreviewRes struct {
 	UserId          string   `json:"userId"`

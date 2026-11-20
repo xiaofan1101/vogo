@@ -544,16 +544,16 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 	if req.Id > 0 && req.Password != "" {
 		return inputerror.Invalid("修改已有账号的密码请使用「重置密码」")
 	}
-	passwordHash := ""
-	if req.Password != "" {
+	// 新建账号的密码在事务里所有权限和目标检查之后才哈希；名额在开事务之前领取，不与登录争名额。
+	if req.Id == 0 {
 		if err := Auth().ValidatePassword(ctx, req.Password); err != nil {
 			return err
 		}
-		hash, err := Auth().HashPassword(req.Password)
+		release, err := managedPasswordSlots.acquire(ctx)
 		if err != nil {
 			return err
 		}
-		passwordHash = hash
+		defer release()
 	}
 
 	var (
@@ -563,12 +563,17 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 		invalidateSessions   bool
 	)
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		// 编辑已有账号可能移除管理员角色、停用或改有效期，先取租户级管理员锁，写入后确认还有管理员。
+		// 编辑已有账号可能移除管理员角色、停用或改有效期，先取租户级授权锁，写入后确认还有管理员。
+		// 新建账号带角色时也取同一把锁，与停用、删除其中某个角色互斥，避免各自看不到对方而放宽字段。
 		var admins tenantAdminGuard
 		if req.Id > 0 {
 			var guardErr error
 			if admins, guardErr = guardTenantAdminsTx(ctx, tx, tenantId); guardErr != nil {
 				return guardErr
+			}
+		} else if len(req.RoleIds) > 0 {
+			if err := lockTenantGrantTx(ctx, tx, tenantId); err != nil {
+				return err
 			}
 		}
 		if err := ValidateFieldServiceInput(ctx, "system:user", req); err != nil {
@@ -790,16 +795,20 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			if count > 0 {
 				return gerror.NewCode(gcode.New(consts.CodeUserExists, "", nil), "用户名已存在")
 			}
-			if err := EnsureUserQuotaAvailableTx(ctx, tx, tenantId, 1); err != nil {
-				return err
-			}
-
-			targetUserId = utility.GenID()
 			if err = ValidatePlatformSuperAdminMutationActor(
 				ctx, tenantId, userId, superRoleId, containsInt64(req.RoleIds, superRoleId),
 			); err != nil {
 				return err
 			}
+			passwordHash, err := Auth().HashPassword(req.Password)
+			if err != nil {
+				return err
+			}
+			if err := EnsureUserQuotaAvailableTx(ctx, tx, tenantId, 1); err != nil {
+				return err
+			}
+
+			targetUserId = utility.GenID()
 			mustChangePassword := systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, tenantId, "security.password.forceChangeOnReset", true)
 			if _, err = dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{
 				Id:                 targetUserId,
@@ -1235,7 +1244,7 @@ func (s *sUser) SetStatus(ctx context.Context, ids []int64, status int) error {
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		// 启用不会减少管理员，只有停用需要租户级管理员锁。
+		// 启用不会减少管理员，只有停用需要租户级授权锁。
 		var admins tenantAdminGuard
 		if status != consts.StatusEnabled {
 			var guardErr error
@@ -1304,6 +1313,8 @@ func (s *sUser) SetStatus(ctx context.Context, ids []int64, status int) error {
 }
 
 // ResetPassword 为选中的账号设置同一个新密码；每个账号都按单个重置的规则校验，全部成功才生效。
+// 不能重置自己的密码：自己的密码要核对原密码，走修改密码。bcrypt 在全部权限和目标检查通过之后进行，
+// 开事务之前领取管理操作的密码名额，不与登录争名额。
 func (s *sUser) ResetPassword(ctx context.Context, ids []int64, password string) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
@@ -1312,23 +1323,35 @@ func (s *sUser) ResetPassword(ctx context.Context, ids []int64, password string)
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
+	if slices.Contains(ids, userId) {
+		return inputerror.Invalid("不能重置自己的密码，请使用修改密码")
+	}
 	if err := Auth().ValidatePassword(ctx, password); err != nil {
 		return err
 	}
-
-	hash, err := Auth().HashPassword(password)
+	release, err := managedPasswordSlots.acquire(ctx)
 	if err != nil {
 		return err
 	}
+	defer release()
 
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		superRoleId, err := lockPlatformSuperAdminRole(ctx, tenantId)
 		if err != nil {
 			return err
 		}
+		for _, id := range ids {
+			if err := ensurePasswordResettableTx(ctx, tx, tenantId, userId, superRoleId, id); err != nil {
+				return err
+			}
+		}
+		hash, err := Auth().HashPassword(password)
+		if err != nil {
+			return err
+		}
 		mustChange := systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, tenantId, "security.password.forceChangeOnReset", true)
 		for _, id := range ids {
-			if err := resetUserPasswordTx(ctx, tx, tenantId, userId, superRoleId, id, hash, mustChange); err != nil {
+			if err := resetUserPasswordTx(ctx, tx, tenantId, userId, id, hash, mustChange); err != nil {
 				return err
 			}
 			if err := BumpAdminSessionVersionTx(ctx, tx, tenantId, id); err != nil {
@@ -1346,16 +1369,19 @@ func (s *sUser) ResetPassword(ctx context.Context, ids []int64, password string)
 	return nil
 }
 
-func resetUserPasswordTx(ctx context.Context, tx gdb.TX, tenantId string, actorId, superRoleId, id int64, hash string, mustChange bool) error {
+// ensurePasswordResettableTx 重置密码的目标检查：账号有本地密码、在操作人数据范围内、权限不超出操作人。
+func ensurePasswordResettableTx(ctx context.Context, tx gdb.TX, tenantId string, actorId, superRoleId, id int64) error {
 	if err := ensureLocalCredentialTx(ctx, tx, tenantId, id); err != nil {
 		return err
 	}
 	if err := checkUserDataScopeAccess(ctx, id); err != nil {
 		return err
 	}
-	if _, err := ensureAccountManageableTx(ctx, tx, tenantId, actorId, superRoleId, id); err != nil {
-		return err
-	}
+	_, err := ensureAccountManageableTx(ctx, tx, tenantId, actorId, superRoleId, id)
+	return err
+}
+
+func resetUserPasswordTx(ctx context.Context, tx gdb.TX, tenantId string, actorId, id int64, hash string, mustChange bool) error {
 	_, err := dao.AdminUser.Ctx(ctx).TX(tx).
 		Where(do.AdminUser{Id: id, TenantId: tenantId}).
 		Data(do.AdminUser{
@@ -1443,7 +1469,32 @@ func validateManualUserLock(now time.Time, actorUserId, targetUserId int64, lock
 	return nil
 }
 
-// Lock 手动锁定用户，并立即撤销目标用户现有会话。
+// ensureLockNotShortenedTx 锁定只能延长：新截止时间早于仍然有效的锁定，等于提前解锁，要求操作人有解除锁定权限。
+func ensureLockNotShortenedTx(ctx context.Context, tx gdb.TX, tenantId string, actorId, id int64, lockedUntil *gtime.Time) error {
+	var current struct {
+		Id          int64       `json:"id"`
+		LockedUntil *gtime.Time `json:"locked_until"`
+	}
+	if err := dao.AdminUser.Ctx(ctx).TX(tx).Fields("id, locked_until").Where(do.AdminUser{Id: id, TenantId: tenantId}).LockUpdate().Scan(&current); err != nil && !dbmodel.IsNoRows(err) {
+		return err
+	}
+	if current.Id == 0 {
+		return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
+	}
+	if !adminUserLockedAt(time.Now(), current.LockedUntil) || !lockedUntil.Time.Before(current.LockedUntil.Time) {
+		return nil
+	}
+	allowed, err := Menu().HasAnyAccessCode(ctx, actorId, []string{"system:user:unlock"})
+	if err != nil {
+		return err
+	}
+	if !allowed {
+		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "缩短锁定时间需要解除锁定权限")
+	}
+	return nil
+}
+
+// Lock 手动锁定用户，并立即撤销目标用户现有会话。锁定只能延长，缩短需要解除锁定权限；不影响登录失败计数。
 func (s *sUser) Lock(ctx context.Context, id int64, lockedUntil *gtime.Time) error {
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
@@ -1466,6 +1517,9 @@ func (s *sUser) Lock(ctx context.Context, id int64, lockedUntil *gtime.Time) err
 			return err
 		}
 		if _, err = ensureAccountManageableTx(ctx, tx, tenantId, userId, superRoleId, id); err != nil {
+			return err
+		}
+		if err := ensureLockNotShortenedTx(ctx, tx, tenantId, userId, id, lockedUntil); err != nil {
 			return err
 		}
 
@@ -1495,7 +1549,7 @@ func (s *sUser) Lock(ctx context.Context, id int64, lockedUntil *gtime.Time) err
 	return nil
 }
 
-// Unlock 解除管理员手动锁定；解锁前各 IP 的登录失败不再计入。
+// Unlock 解除管理员手动锁定，并写入失败计数重置点：解锁前各 IP 的登录失败不再计入。重置点只在这里写入。
 func (s *sUser) Unlock(ctx context.Context, id int64) error {
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
@@ -1512,9 +1566,10 @@ func (s *sUser) Unlock(ctx context.Context, id int64) error {
 			return err
 		}
 
+		now := gtime.Now()
 		result, err := dao.AdminUser.Ctx(ctx).TX(tx).
 			Where(do.AdminUser{Id: id, TenantId: tenantId}).
-			Data(do.AdminUser{LockedUntil: gtime.Now(), UpdatedBy: userId}).
+			Data(do.AdminUser{LockedUntil: now, LoginFailureResetAt: now, UpdatedBy: userId}).
 			Update()
 		if err != nil {
 			return err

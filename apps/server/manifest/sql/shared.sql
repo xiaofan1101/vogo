@@ -216,6 +216,7 @@ CREATE TABLE shared.admin_user (
     locked_until timestamp with time zone,
     last_login_at timestamp with time zone,
     delete_batch_id bigint,
+    login_failure_reset_at timestamp with time zone,
     CONSTRAINT admin_user_pkey PRIMARY KEY (id),
     CONSTRAINT chk_admin_user_local_credential CHECK (NOT local_login_enabled OR (password IS NOT NULL AND length(password)>0)),
     CONSTRAINT chk_admin_user_validity CHECK (valid_from IS NULL OR valid_until IS NULL OR valid_until >= valid_from)
@@ -1821,6 +1822,7 @@ CREATE UNIQUE INDEX uk_config_release_key ON shared.config_release USING btree (
 CREATE UNIQUE INDEX uk_config_release_version ON shared.config_release USING btree (tenant_id, namespace_id, version);
 -- shared.config_release_message indexes
 CREATE INDEX idx_config_release_message_scope ON shared.config_release_message USING btree (tenant_id, app_id, environment_id, cluster_id, id);
+CREATE INDEX idx_config_release_message_namespace ON shared.config_release_message USING btree (tenant_id, namespace_id, id);
 -- shared.config_instance indexes
 CREATE INDEX idx_config_instance_seen ON shared.config_instance USING btree (tenant_id, last_seen_at DESC);
 CREATE UNIQUE INDEX uk_config_instance_client ON shared.config_instance USING btree (tenant_id, app_id, environment_id, cluster_name, data_center, namespace_name, key_id, client_ip);
@@ -2179,7 +2181,8 @@ COMMENT ON COLUMN shared.admin_user.dept_id IS '账号所属部门，数据权�
 COMMENT ON COLUMN shared.admin_user.post_ids IS '岗位ID列表(逗号分隔)';
 COMMENT ON COLUMN shared.admin_user.valid_from IS '账号生效时间';
 COMMENT ON COLUMN shared.admin_user.valid_until IS '账号失效时间';
-COMMENT ON COLUMN shared.admin_user.locked_until IS '登录锁定截止时间；为空或早于当前时间表示未锁定，手动解除时间同时作为失败计数重置点';
+COMMENT ON COLUMN shared.admin_user.locked_until IS '管理员手动锁定截止时间；为空或早于当前时间表示未锁定，不作为失败计数重置点';
+COMMENT ON COLUMN shared.admin_user.login_failure_reset_at IS '登录失败计数重置点，只由解除锁定写入；之前各 IP 的登录失败不再计入，为空表示从未解除';
 COMMENT ON COLUMN shared.admin_user.last_login_at IS '最近一次登录成功的时间；登录不计为修改账号';
 COMMENT ON COLUMN shared.admin_user.must_change_password IS '是否要求用户下次登录后先修改密码';
 COMMENT ON TABLE shared.auth_session_version IS '后台用户与会员的数据库权威会话版本；安全状态变更时在同一事务内递增';

@@ -99,6 +99,8 @@ func prepareConfigRestorationTx(ctx context.Context, tx gdb.TX, table string, ro
 		if count > 0 {
 			return configCenterError("目标集群已有同名命名空间")
 		}
+		// 恢复关联与新建关联一样，会把源命名空间的加密配置交给目标应用的 Token。
+		return requireSecretReadToShareTx(ctx, tx, tenantID, row["source_namespace_id"].Int64(), false, row["status"].Int() == 1, linkSecretDeniedMessage)
 	}
 	return nil
 }

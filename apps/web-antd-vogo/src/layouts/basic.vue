@@ -10,6 +10,7 @@ import { BasicLayout, LockScreen, Notification, UserDropdown } from '@vben/layou
 import { preferences } from '@vben/preferences';
 import { useAccessStore, useUserStore } from '@vben/stores';
 
+import { createInboxStreamLoop } from '#/api/notification-center/inbox-stream';
 import {
   clearInboxApi,
   dismissInboxItemApi,
@@ -55,25 +56,15 @@ async function loadInbox() {
   }));
 }
 
-let inboxStreamController: AbortController | undefined;
-let reconnectTimer: number | undefined;
 let inboxRefreshTimer: number | undefined;
 const reloadInbox = () => {
   void loadInbox().catch(() => {});
 };
 
-function startInboxStream() {
-  inboxStreamController?.abort();
-  inboxStreamController = new AbortController();
-  const controller = inboxStreamController;
-  subscribeInboxApi(loadInbox, controller.signal)
-    .catch(() => {})
-    .finally(() => {
-      if (!controller.signal.aborted) {
-        reconnectTimer = window.setTimeout(startInboxStream, 3000);
-      }
-    });
-}
+// 推送被拒绝或断开后按退避策略重连；会话失效时停止，拿到新的登录令牌后再连。
+const inboxStream = createInboxStreamLoop((onReady, signal) =>
+  subscribeInboxApi(loadInbox, signal, onReady),
+);
 
 async function handleLogout() {
   await authStore.logout(false);
@@ -108,15 +99,21 @@ onMounted(() => {
   window.addEventListener('vogo:inbox-changed', reloadInbox);
   inboxRefreshTimer = window.setInterval(reloadInbox, 30000);
   reloadInbox();
-  startInboxStream();
+  inboxStream.start();
 });
 
 onBeforeUnmount(() => {
   window.removeEventListener('vogo:inbox-changed', reloadInbox);
   if (inboxRefreshTimer) window.clearInterval(inboxRefreshTimer);
-  inboxStreamController?.abort();
-  if (reconnectTimer) window.clearTimeout(reconnectTimer);
+  inboxStream.stop();
 });
+
+watch(
+  () => accessStore.accessToken,
+  (token) => {
+    if (token && inboxStream.isHalted()) inboxStream.start();
+  },
+);
 
 watch(
   () => ({

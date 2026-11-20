@@ -43,7 +43,7 @@ type DictTypeEditReq struct {
 	Type   string `json:"type" v:"required|regex:^[a-z][a-z0-9_]{0,63}$#字典类型编码不能为空|字典类型编码只能包含小写字母、数字和下划线，以字母开头，最长 64 位"`
 	Status int    `json:"status" d:"1" v:"in:1,2#状态值无效"`
 	Sort   int    `json:"sort" d:"0"`
-	Remark string `json:"remark"`
+	Remark string `json:"remark" v:"max-length:500#备注最长 500 个字符"`
 }
 
 // DictTypeEditRes 字典类型编辑响应

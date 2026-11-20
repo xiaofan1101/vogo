@@ -55,3 +55,24 @@ func TestRoleSaveRejectsUnknownDataScopeAndStatus(t *testing.T) {
 		}
 	}
 }
+
+// 角色自定义部门和范围预览的部门数在入口就有上限（与服务层 maxRoleDeptIds 一致），超出时不进入逐个校验。
+func TestRoleDeptIdsAreCappedAtTheEntry(t *testing.T) {
+	ctx := context.Background()
+	ids := func(n int) []int64 {
+		values := make([]int64, n)
+		for i := range values {
+			values[i] = int64(i + 1)
+		}
+		return values
+	}
+	for _, count := range []int{1000, 1001} {
+		save := RolePermissionSaveReq{RoleProfile: RoleProfile{Name: "角色", Code: "role", DataScope: 3, Status: 1, DeptIds: ids(count)}}
+		preview := RoleScopePreviewReq{DataScope: 2, DeptIds: ids(count)}
+		for kind, req := range map[string]any{"save": save, "preview": preview} {
+			if err := gvalid.New().Data(req).Run(ctx); (err != nil) != (count > 1000) {
+				t.Errorf("%s with %d departments: got %v", kind, count, err)
+			}
+		}
+	}
+}

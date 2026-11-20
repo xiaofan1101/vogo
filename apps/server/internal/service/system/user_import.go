@@ -2,11 +2,11 @@ package system
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"strconv"
 	"strings"
-	"sync"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
@@ -18,25 +18,33 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/tenancy"
+	"vogo/internal/utility/tenantslots"
 )
 
 // maxDeptDepth 防止异常的部门父子环导致无限回溯。
 const maxDeptDepth = 64
 
-// maxConcurrentUserImports 导入逐行做密码哈希，CPU 开销大，进程内同时最多运行的导入数。
-const maxConcurrentUserImports = 2
+const (
+	// maxConcurrentUserImports 导入逐行做密码哈希，CPU 开销大，进程内同时最多运行的导入数。
+	maxConcurrentUserImports = 2
+	// maxTenantUserImports 每个租户同时最多运行的导入数，一个租户占不满全站名额。
+	maxTenantUserImports = 1
+)
 
-var userImportSlots = make(chan struct{}, maxConcurrentUserImports)
+var userImportSlots = tenantslots.New(maxConcurrentUserImports, maxTenantUserImports)
 
-// acquireUserImportSlot 占用一个导入名额；名额用完时直接提示稍后再试，不让请求排队占着连接。
-func acquireUserImportSlot() (func(), error) {
-	select {
-	case userImportSlots <- struct{}{}:
-		var once sync.Once
-		return func() { once.Do(func() { <-userImportSlots }) }, nil
-	default:
-		return nil, inputerror.Invalid("导入任务较多，请稍后再试")
+// acquireUserImportSlot 为租户占用一个导入名额；本租户或全站名额用完时直接提示，不让请求排队占着连接。
+func acquireUserImportSlot(tenantId string) (func(), error) {
+	release, err := userImportSlots.Acquire(tenantId, "")
+	switch {
+	case errors.Is(err, tenantslots.ErrTenantBusy):
+		return nil, inputerror.Invalid("本租户已有导入任务正在进行，请等它完成后再试")
+	case errors.Is(err, tenantslots.ErrGlobalBusy):
+		return nil, inputerror.Invalid("全站导入任务较多，请稍后再试")
+	case err != nil:
+		return nil, err
 	}
+	return release, nil
 }
 
 // existingImportUsernames 返回导入文件里在租户内已存在的用户名。这些行直接记失败，不再逐行导入、不做密码哈希。
@@ -255,7 +263,7 @@ func (l *userImportLookup) posts(value string) (string, error) {
 
 // ImportCSV 按导入模板创建用户：部门填名称路径，角色和岗位填编码，所有失败行都会返回。
 func (s *sUser) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImportResult, error) {
-	release, err := acquireUserImportSlot()
+	release, err := acquireUserImportSlot(bizctx.TenantIDOrDefault(ctx))
 	if err != nil {
 		return model.CSVImportResult{}, err
 	}

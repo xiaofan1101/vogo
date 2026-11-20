@@ -2,17 +2,13 @@ package notification
 
 import (
 	"context"
-	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/bizctx"
-	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/fieldpolicy"
@@ -96,19 +92,19 @@ func (s *sNotice) List(ctx context.Context, req *model.NoticeListInput) (*model.
 func (s *sNotice) Edit(ctx context.Context, req *model.NoticeEditInput) error {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	userId := bizctx.UserID(ctx)
-	targetType := strings.TrimSpace(req.TargetType)
-	if targetType == "" {
-		targetType = "all"
+	targetType, targetIds, err := normalizeNoticeTargets(req.TargetType, req.TargetIds)
+	if err != nil {
+		return err
 	}
-	targetIds := batchids.UniqueInt64s(req.TargetIds)
-	if targetType == "users" && len(targetIds) == 0 {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "请选择接收用户")
+	deliverySettings, err := normalizeNoticeSMSSettings(req.DeliverySettings)
+	if err != nil {
+		return err
 	}
 
 	noticeId := req.Id
 	var notifyUserIds []int64
-	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		settings, err := prepareNoticeDeliverySettingsTx(ctx, tx, tenantId, noticeId, req.DeliverySettings)
+	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		settings, err := prepareNoticeDeliverySettingsTx(ctx, tx, tenantId, noticeId, deliverySettings)
 		if err != nil {
 			return err
 		}
@@ -366,19 +362,15 @@ func (s *sNotice) ClearInbox(ctx context.Context) error {
 	return err
 }
 
-// SubscribeInbox 登记当前账号的收件箱推送连接；账号或本进程的连接数到上限时返回错误。
+// SubscribeInbox 登记当前账号的收件箱推送连接；账号、租户或本进程的连接数到上限时返回错误。
 func (s *sNotice) SubscribeInbox(ctx context.Context) (<-chan struct{}, func(), error) {
 	return inboxNoticeHub.subscribe(bizctx.TenantIDOrDefault(ctx), bizctx.UserID(ctx))
 }
 
-// ValidateInboxStream 收件箱推送是长连接，鉴权中间件只在建立时检查一次；心跳时按同样的规则复核
-// 在线会话标记（退出登录、被踢下线）、会话版本、身份源和账号状态，任一失效即返回错误。
+// ValidateInboxStream 收件箱推送是长连接，鉴权中间件只在建立时检查一次；心跳时按后台长连接的统一规则复核会话，
+// 见 systemservice.ValidateAdminStreamSession。
 func (s *sNotice) ValidateInboxStream(ctx context.Context, sessionId string, sessionVersion int64) error {
-	tenantId, userId := bizctx.TenantIDOrDefault(ctx), bizctx.UserID(ctx)
-	if !systemservice.Online().MatchSession(ctx, tenantId, userId, sessionId) {
-		return systemservice.AuthSessionExpiredError()
-	}
-	return systemservice.ValidateAdminCSVExportActor(ctx, tenantId, userId, sessionVersion)
+	return systemservice.ValidateAdminStreamSession(ctx, sessionId, sessionVersion)
 }
 
 func (s *sNotice) InboxDetail(ctx context.Context, id int64) (*model.NoticeInboxItem, error) {

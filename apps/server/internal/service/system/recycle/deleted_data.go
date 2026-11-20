@@ -672,6 +672,13 @@ func restoreDeletedPermissionRelations(ctx context.Context, tx gdb.TX, parent st
 		if err != nil {
 			return 0, err
 		}
+		if relation.Table == "admin_role_menu" {
+			// 恢复角色与菜单的关联等同于重新给角色添加菜单，与恢复角色一样要求操作人现在就拥有这些菜单；
+			// 在恢复任何一条关联之前整体检查，结果不受恢复顺序影响。
+			if err := systemservice.ValidateMenuGrantRestoreTx(ctx, tx, gconv.Int64s(rows.Array("menu_id"))); err != nil {
+				return 0, err
+			}
+		}
 		for _, row := range rows {
 			if err := validateDeletedDataParents(ctx, tx, relation.Table, row); err != nil {
 				return 0, err

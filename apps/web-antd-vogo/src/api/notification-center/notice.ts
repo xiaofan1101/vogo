@@ -5,6 +5,8 @@ import { useAccessStore } from '@vben/stores';
 
 import { apiBaseURL, requestClient } from '#/api/request';
 
+import { InboxStreamError } from './inbox-stream';
+
 export function notifyInboxChanged() {
   window.dispatchEvent(new Event('vogo:inbox-changed'));
 }
@@ -128,7 +130,15 @@ export async function clearInboxApi() {
   return requestClient.post('/admin/notice/inbox/clear');
 }
 
-export async function subscribeInboxApi(onMessage: () => void, signal: AbortSignal) {
+/**
+ * 订阅收件箱推送，直到连接结束或 signal 中止。连接建立后服务端先发 ready 事件，之后每次收件箱变化发 inbox 事件。
+ * 连接被拒绝时抛出带 HTTP 状态码的 InboxStreamError，由调用方决定是否重连。
+ */
+export async function subscribeInboxApi(
+  onMessage: () => void,
+  signal: AbortSignal,
+  onReady?: () => void,
+): Promise<void> {
   const accessStore = useAccessStore();
   const response = await fetch(`${apiBaseURL}/admin/notice/inbox/stream`, {
     headers: {
@@ -139,7 +149,7 @@ export async function subscribeInboxApi(onMessage: () => void, signal: AbortSign
     signal,
   });
   if (!response.ok || !response.body) {
-    throw new Error(`Inbox stream failed with status ${response.status}`);
+    throw new InboxStreamError(response.status);
   }
 
   const reader = response.body.getReader();
@@ -153,6 +163,7 @@ export async function subscribeInboxApi(onMessage: () => void, signal: AbortSign
     buffer = events.pop() || '';
     for (const event of events) {
       if (event.includes('event: inbox')) onMessage();
+      else if (event.includes('event: ready')) onReady?.();
     }
   }
 }

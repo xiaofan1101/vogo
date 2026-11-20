@@ -3,6 +3,7 @@ package system
 import (
 	"archive/zip"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -10,7 +11,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 	"unicode"
 
@@ -22,6 +22,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
+	"vogo/internal/utility/tenantslots"
 )
 
 const (
@@ -30,36 +31,31 @@ const (
 	attachmentNameMaxLength   = 255
 	// 每个打包下载都在临时盘完整生成 zip（最大 500 MB），限制同时进行的数量，避免并发请求写满临时盘。
 	maxConcurrentAttachmentArchives = 4
+	// 每个租户同时最多占用的打包名额，一个租户占不满全站名额。
+	maxTenantAttachmentArchives = 2
 	// 一个打包下载从占用名额起最多持续的时间（打包加写出）。500 MB 在 10 分钟内写完约需 0.85 MB/s；
 	// 到点后读取存储和写出响应都会失败并释放名额，慢速读取的客户端不能一直占着全站名额。
 	attachmentArchiveTimeLimit = 10 * time.Minute
 )
 
-// attachmentArchiveOwners 记录正在打包下载的账号。每个账号最多占一个名额，记录数就是全站正在进行的数量。
-var (
-	attachmentArchiveMu     sync.Mutex
-	attachmentArchiveOwners = make(map[string]struct{}, maxConcurrentAttachmentArchives)
-)
+// attachmentArchiveSlots 记录正在进行的打包下载：全站、每个租户都有上限，每个账号最多占一个名额。
+var attachmentArchiveSlots = tenantslots.New(maxConcurrentAttachmentArchives, maxTenantAttachmentArchives)
 
-// acquireAttachmentArchiveSlot 为账号占用一个打包名额；账号已有打包下载或全站名额用完时直接提示，不让请求排队占着连接。
-func acquireAttachmentArchiveSlot(owner string) (func(), error) {
-	attachmentArchiveMu.Lock()
-	defer attachmentArchiveMu.Unlock()
-	if _, busy := attachmentArchiveOwners[owner]; busy {
+// acquireAttachmentArchiveSlot 为租户里的账号占用一个打包名额；账号已有打包下载、本租户或全站名额用完时直接提示，
+// 不让请求排队占着连接。
+func acquireAttachmentArchiveSlot(tenantId string, userId int64) (func(), error) {
+	release, err := attachmentArchiveSlots.Acquire(tenantId, attachmentArchiveOwner(tenantId, userId))
+	switch {
+	case errors.Is(err, tenantslots.ErrOwnerBusy):
 		return nil, inputerror.Invalid("已有打包下载正在进行，请等它完成后再试")
+	case errors.Is(err, tenantslots.ErrTenantBusy):
+		return nil, inputerror.Invalid(fmt.Sprintf("本租户已有 %d 个打包下载正在进行，请稍后重试", maxTenantAttachmentArchives))
+	case errors.Is(err, tenantslots.ErrGlobalBusy):
+		return nil, inputerror.Invalid("全站打包下载较多，请稍后重试")
+	case err != nil:
+		return nil, err
 	}
-	if len(attachmentArchiveOwners) >= maxConcurrentAttachmentArchives {
-		return nil, inputerror.Invalid("当前打包下载较多，请稍后重试")
-	}
-	attachmentArchiveOwners[owner] = struct{}{}
-	var once sync.Once
-	return func() {
-		once.Do(func() {
-			attachmentArchiveMu.Lock()
-			defer attachmentArchiveMu.Unlock()
-			delete(attachmentArchiveOwners, owner)
-		})
-	}, nil
+	return release, nil
 }
 
 func attachmentArchiveOwner(tenantId string, userId int64) string {
@@ -137,7 +133,7 @@ func (s *sAttachment) DownloadArchive(ctx context.Context, ids []int64, open fun
 	if err != nil {
 		return err
 	}
-	release, err := acquireAttachmentArchiveSlot(attachmentArchiveOwner(tenantId, bizctx.UserID(ctx)))
+	release, err := acquireAttachmentArchiveSlot(tenantId, bizctx.UserID(ctx))
 	if err != nil {
 		return err
 	}

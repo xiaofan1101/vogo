@@ -349,6 +349,10 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 	tenant := bizctx.TenantID(ctx)
 	id := in.Id
 	err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		// 增删映射会改变成员经映射得到的角色，与移出成员、停用角色一样先取租户级授权锁，再读成员字段做放宽检查。
+		if err := lockTenantGrantTx(ctx, tx, tenant); err != nil {
+			return err
+		}
 		var previous entity.AdminIdentitySource
 		var previousOrganization *directory.OrganizationConfig
 		if id > 0 {
@@ -615,26 +619,15 @@ func (s *sIdentitySource) Test(ctx context.Context, id int64, username, password
 	return "连接与读取验证通过", nil
 }
 
-// identityTestAuthenticate 带账号密码的测试同样在核对目录密码：与企业密码登录共用限流和失败锁定，
-// 凭据错误记一条失败登录日志计入失败锁定，管理员不能借测试接口无限次猜密码。只有询问目录受超时限制。
+// identityTestAuthenticate 带账号密码的测试同样在核对目录密码：与企业密码登录共用限流、失败锁定和失败记录
+// （见 identityPasswordAuthenticate），管理员不能借测试接口无限次猜密码。凭据错误和目录不可用把目录的说明返回给管理员。
 func identityTestAuthenticate(ctx context.Context, source entity.AdminIdentitySource, provider directory.Provider, username, password string) error {
-	username, err := identityPasswordLoginGate(ctx, source.Id, username)
-	if err != nil {
-		return err
+	_, _, err := identityPasswordAuthenticate(ctx, source, provider, username, password)
+	var unavailable *identityDirectoryUnavailableError
+	if errors.Is(err, directory.ErrCredentials) || errors.As(err, &unavailable) {
+		return identityError(err.Error())
 	}
-	bounded, cancel := context.WithTimeout(ctx, 15*time.Second)
-	defer cancel()
-	_, err = provider.Authenticate(bounded, username, password)
-	if err == nil {
-		return nil
-	}
-	if errors.Is(err, directory.ErrCredentials) {
-		// 失败记录是失败锁定的计数依据，写入失败时不能当作普通的凭据错误返回。
-		if recordErr := LoginLog().Record(ctx, source.TenantId, username, false, identityLoginFailureMessage); recordErr != nil {
-			return gerror.Wrap(recordErr, "记录登录失败失败")
-		}
-	}
-	return identityError(err.Error())
+	return err
 }
 
 // ValidateAdminIdentityTx is also called by refresh, AccountGuard and long-running exports.

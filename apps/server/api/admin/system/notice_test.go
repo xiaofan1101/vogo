@@ -38,3 +38,16 @@ func TestNoticeContentIsLengthLimited(t *testing.T) {
 		t.Fatal("content beyond 20000 characters must be rejected")
 	}
 }
+
+// 备注随公告列表每页返回，与其他模块的备注一样限长。
+func TestNoticeRemarkIsLengthLimited(t *testing.T) {
+	ok := NoticeEditReq{Title: "维护通知", Content: "内容", Type: 1, TargetType: "all", Status: 1, Remark: strings.Repeat("字", 500)}
+	if err := gvalid.New().Data(ok).Run(context.Background()); err != nil {
+		t.Fatalf("a remark within the limit must pass: %v", err)
+	}
+	tooLong := ok
+	tooLong.Remark = strings.Repeat("字", 501)
+	if err := gvalid.New().Data(tooLong).Run(context.Background()); err == nil {
+		t.Fatal("a remark beyond 500 characters must be rejected")
+	}
+}

@@ -21,23 +21,23 @@ import (
 	"vogo/utility"
 )
 
-// 发起企业登录时还不知道是谁，只能按 IP 限流；按身份源共用一个计数会让少量请求封住整个租户的企业登录。
+// 发起企业登录、接收 SAML 断言时还不知道是谁，只能按 IP 限流：其他 IP 不受影响，同一 IP 换身份源也拿不到新的额度（计数键不含身份源）。
+// 按身份源共用一个计数会让少量请求封住整个租户的企业登录。
 func TestIdentityRedirectRateIsPerIPNotPerSourcePostgres(t *testing.T) {
 	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
 		t.Skip("requires PostgreSQL and Redis integration services")
 	}
-	source := utility.GenID()
 	prefix := utility.GenID() % 200
 	for attempt := 0; attempt <= identityLoginAccountLimit+5; attempt++ {
 		ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, ClientIP: fmt.Sprintf("10.%d.%d.%d", prefix, attempt/250, attempt%250)})
-		if err := identityRedirectRate(ctx, source); err != nil {
+		if err := identityRedirectRate(ctx); err != nil {
 			t.Fatalf("attempt %d from a new IP must not be throttled by other people's attempts, got %v", attempt, err)
 		}
 	}
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, ClientIP: fmt.Sprintf("10.%d.255.1", prefix)})
 	var err error
 	for attempt := 0; attempt <= identityLoginIPLimit; attempt++ {
-		err = identityRedirectRate(ctx, source)
+		err = identityRedirectRate(ctx)
 	}
 	if err == nil {
 		t.Fatal("one IP must still be throttled")
@@ -83,8 +83,9 @@ func TestChangePasswordIsRateLimitedPostgres(t *testing.T) {
 	})
 }
 
-// 管理员手动锁定期间，同一 IP 的密码错误仍然计入失败锁定；手动锁定的截止时间不能把统计起点推到将来。
-func TestFailureLockStillCountsWhileManuallyLockedPostgres(t *testing.T) {
+// 失败计数重置点不能把统计起点推到将来：重置点在将来时（如时钟偏差）同一 IP 的密码错误仍然计入失败锁定；
+// 已经过去的重置点（解除锁定的时间）之前的失败不再计入。
+func TestFailureLockResetPointCannotMoveIntoTheFuturePostgres(t *testing.T) {
 	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
 		t.Skip("requires PostgreSQL integration database")
 	}
@@ -105,7 +106,7 @@ func TestFailureLockStillCountsWhileManuallyLockedPostgres(t *testing.T) {
 			return err
 		}
 		if !locked {
-			return fmt.Errorf("credential failures during a manual lock must still lock this IP")
+			return fmt.Errorf("a reset point in the future must not hide credential failures")
 		}
 		// 已经解除的锁：解除之前的失败不再计入。
 		if locked, err = loginFailureLockedTx(txCtx, tx, tenantID, username, ip, gtime.Now().Add(-time.Minute)); err != nil || locked {

@@ -47,9 +47,10 @@ type AdminUserColumns struct {
 	UpdatedAt               string //
 	DeletedAt               string //
 	MustChangePassword      string // 是否要求用户下次登录后先修改密码
-	LockedUntil             string // 登录锁定截止时间；为空或早于当前时间表示未锁定，手动解除时间同时作为失败计数重置点
+	LockedUntil             string // 管理员手动锁定截止时间；为空或早于当前时间表示未锁定，不作为失败计数重置点
 	LastLoginAt             string // 最近一次登录成功的时间；登录不计为修改账号
 	DeleteBatchId           string // 当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示活动记录或独立解绑
+	LoginFailureResetAt     string // 登录失败计数重置点，只由解除锁定写入；之前各 IP 的登录失败不再计入，为空表示从未解除
 }
 
 // adminUserColumns holds the columns for the table admin_user.
@@ -83,6 +84,7 @@ var adminUserColumns = AdminUserColumns{
 	LockedUntil:             "locked_until",
 	LastLoginAt:             "last_login_at",
 	DeleteBatchId:           "delete_batch_id",
+	LoginFailureResetAt:     "login_failure_reset_at",
 }
 
 // NewAdminUserDao creates and returns a new DAO object for table data access.

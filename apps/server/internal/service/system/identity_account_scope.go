@@ -9,6 +9,8 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/model/entity"
+	"vogo/internal/security/directory"
 )
 
 // identityAccountsInScope 企业登录账号列表按操作人的数据范围过滤。人事源的每一行就是一名员工，按员工模块的规则看员工主部门；
@@ -28,6 +30,34 @@ func identityAccountsInScope(ctx context.Context, tx gdb.TX, query *gdb.Model, s
 		DeptIdColumn: "dept_id",
 	}, scope)
 	return query.Where("(user_id IS NULL OR user_id IN (?))", users)
+}
+
+// identitySyncItemsInScope 同步明细（含目录人员姓名、外部 ID、离职等变更）按操作人的数据范围过滤，规则与账号列表一致：
+// 人员明细按外部 ID 找到同一身份源的身份记录，再按 identityAccountsInScope 判断；部门明细按组织单元映射到的本地部门判断。
+// 找不到身份记录的人员（新出现、尚未落库）和没有映射的部门归属不到部门，只有全部数据范围能看到。
+func identitySyncItemsInScope(ctx context.Context, tx gdb.TX, query *gdb.Model, scope DataScopeContext, source entity.AdminIdentitySource) *gdb.Model {
+	if scope.Scope == DataScopeAll {
+		return query
+	}
+	tenant := bizctx.TenantID(ctx)
+	hr := (directory.Config{Kind: source.Kind}).DataOnly()
+	identities := identityAccountsInScope(ctx, tx, dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Fields("external_id").
+		Where(do.AdminExternalIdentity{TenantId: tenant, SourceId: source.Id}), scope, hr)
+	units := identityOrgUnitsInScope(dao.AdminIdentityOrgUnit.Ctx(ctx).TX(tx).Fields("external_id").
+		Where(do.AdminIdentityOrgUnit{TenantId: tenant, SourceId: source.Id}), scope)
+	return query.Where("((object_type = 'user' AND external_id IN (?)) OR (object_type = 'department' AND external_id IN (?)))", identities, units)
+}
+
+// identityOrgUnitsInScope 组织单元只保留映射到操作人可见部门的，可见部门与部门列表一致：范围内的部门加上自己所在的部门。
+func identityOrgUnitsInScope(query *gdb.Model, scope DataScopeContext) *gdb.Model {
+	if scope.Scope == DataScopeAll {
+		return query
+	}
+	depts := scopedVisibleDeptIds(scope)
+	if len(depts) == 0 {
+		return query.Where("1 = 0")
+	}
+	return query.WhereIn("dept_id", depts)
 }
 
 // presentEmployeeAccountsTx 人事源的行带出员工的联系方式和任职部门：联系方式按账号字段权限脱敏，

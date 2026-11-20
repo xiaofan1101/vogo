@@ -101,7 +101,7 @@ func (s *sIdentitySource) SAMLACS(ctx context.Context, state, response string) (
 	if err != nil {
 		return "", directory.ErrCredentials
 	}
-	if err = identityRedirectRate(ctx, source.Id); err != nil {
+	if err = identityRedirectRate(ctx); err != nil {
 		return "", err
 	}
 	user, validUntil, err := directory.VerifySAML(cfg, response, state)

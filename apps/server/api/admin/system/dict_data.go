@@ -52,7 +52,7 @@ type DictDataEditReq struct {
 	IsDefault bool   `json:"isDefault"`
 	Status    int    `json:"status" d:"1" v:"in:1,2#状态值无效"`
 	Sort      int    `json:"sort" d:"0"`
-	Remark    string `json:"remark"`
+	Remark    string `json:"remark" v:"max-length:500#备注最长 500 个字符"`
 }
 
 // DictDataEditRes 字典数据编辑响应

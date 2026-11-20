@@ -170,6 +170,7 @@ async function handleOk() {
       <a-form-item :label="$t('system.texts.remarks')" name="remark">
         <a-textarea
           v-model:value="formState.remark"
+          :maxlength="500"
           :rows="3"
           :placeholder="$t('system.texts.enterRemarks')"
         />

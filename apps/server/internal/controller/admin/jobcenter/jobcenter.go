@@ -6,12 +6,14 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/net/ghttp"
 
 	v1 "vogo/api/admin/jobcenter"
 	"vogo/internal/consts"
 	commonController "vogo/internal/controller/admin/common"
 	jobmodel "vogo/internal/model/jobcenter"
 	jobcenterService "vogo/internal/service/jobcenter"
+	systemservice "vogo/internal/service/system"
 )
 
 var JobCenter = cJobCenter{}
@@ -216,19 +218,32 @@ func (c *cJobCenter) ExecutionLogs(ctx context.Context, req *v1.ExecutionLogsReq
 	return &v1.ExecutionLogsRes{Items: items, NextCursor: data.NextCursor, HasMore: data.HasMore, Terminal: data.Terminal}, nil
 }
 
+// executionLogStreamHeartbeat 是执行日志推送的心跳间隔：每次心跳都复核一次会话，并让前端重新拉取一次日志。
+const executionLogStreamHeartbeat = 10 * time.Second
+
 func (c *cJobCenter) ExecutionLogStream(ctx context.Context, req *v1.ExecutionLogStreamReq) (*v1.ExecutionLogStreamRes, error) {
+	r := g.RequestFromCtx(ctx)
+	sessionId := r.GetCtxVar(consts.CtxKeySessionId).String()
+	sessionVersion := r.GetCtxVar(consts.CtxKeySessionVersion).Int64()
 	events, unsubscribe, err := jobcenterService.JobCenter().SubscribeExecutionLogs(ctx, req.ExecutionId)
 	if err != nil {
 		return nil, err
 	}
 	defer unsubscribe()
+	err = serveExecutionLogStream(ctx, r, events, executionLogStreamHeartbeat, func(ctx context.Context) error {
+		return systemservice.ValidateAdminStreamSession(ctx, sessionId, sessionVersion)
+	})
+	return &v1.ExecutionLogStreamRes{}, err
+}
 
-	r := g.RequestFromCtx(ctx)
+// serveExecutionLogStream 持续推送执行日志变化，直到客户端断开或心跳复核发现会话失效（返回该错误，连接随之结束）。
+// 推送只通知前端重新拉取，日志内容由按权限读取的日志接口返回。
+func serveExecutionLogStream(ctx context.Context, r *ghttp.Request, events <-chan struct{}, interval time.Duration, validate func(context.Context) error) error {
 	r.Response.Header().Set("Content-Type", "text/event-stream")
 	r.Response.Header().Set("Cache-Control", "no-cache")
 	r.Response.Header().Set("Connection", "keep-alive")
 	r.Response.Header().Set("X-Accel-Buffering", "no")
-	heartbeat := time.NewTicker(10 * time.Second)
+	heartbeat := time.NewTicker(interval)
 	defer heartbeat.Stop()
 	r.Response.Write("event: snapshot\ndata: {}\n\n")
 	r.Response.Flush()
@@ -236,11 +251,17 @@ func (c *cJobCenter) ExecutionLogStream(ctx context.Context, req *v1.ExecutionLo
 	for {
 		select {
 		case <-ctx.Done():
-			return &v1.ExecutionLogStreamRes{}, nil
+			return nil
 		case <-events:
 			r.Response.Write("event: snapshot\ndata: {}\n\n")
 			r.Response.Flush()
 		case <-heartbeat.C:
+			if err := validate(ctx); err != nil {
+				if ctx.Err() != nil {
+					return nil
+				}
+				return err
+			}
 			r.Response.Write("event: snapshot\ndata: {}\n\n")
 			r.Response.Flush()
 		}

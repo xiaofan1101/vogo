@@ -54,6 +54,38 @@ func (s *Service) ClientNotifications(ctx context.Context, identity model.Config
 	if len(notifications) == 0 {
 		return nil, false, configCenterError("notifications 不能为空")
 	}
+	// 并发名额在查库之前领取，超出上限立即拒绝；断开、超时、出错等任何返回路径都会归还名额。
+	lease, err := clientLongPolls.acquire(ctx, identity)
+	if err != nil {
+		return nil, false, err
+	}
+	defer lease.release()
+	timer := time.NewTimer(clientLongPollTimeout(ctx))
+	defer timer.Stop()
+
+	var (
+		changed      []model.ConfigCenterClientNotification
+		namespaceIDs map[string][]int64
+	)
+	err = tenancy.Service().WithTenantContext(ctx, identity.TenantId, func(ctx context.Context, tx gdb.TX) error {
+		var queryErr error
+		identity, queryErr = s.refreshClientPermissionTx(ctx, tx, identity, systemservice.OpenAPIConfigSubscribe)
+		if queryErr != nil {
+			return queryErr
+		}
+		changed, namespaceIDs, queryErr = clientNotificationState(ctx, tx, identity, appCode, cluster, dataCenter, notifications)
+		return queryErr
+	})
+	if err != nil {
+		return nil, false, err
+	}
+	if len(changed) > 0 {
+		return changed, true, nil
+	}
+	return awaitClientNotifications(ctx, lease, identity, notifications, namespaceIDs, timer.C)
+}
+
+func clientLongPollTimeout(ctx context.Context) time.Duration {
 	timeoutSeconds := g.Cfg().MustGet(ctx, "configCenter.longPollTimeoutSeconds", 30).Int()
 	if timeoutSeconds < 1 {
 		timeoutSeconds = 1
@@ -61,36 +93,53 @@ func (s *Service) ClientNotifications(ctx context.Context, identity model.Config
 	if timeoutSeconds > 60 {
 		timeoutSeconds = 60
 	}
-	timer := time.NewTimer(time.Duration(timeoutSeconds) * time.Second)
-	defer timer.Stop()
-	ticker := time.NewTicker(500 * time.Millisecond)
-	defer ticker.Stop()
+	return time.Duration(timeoutSeconds) * time.Second
+}
 
+// awaitClientNotifications 等待期间不再逐连接查库：租户的变更观察者统一查询最新发布通知并广播，
+// 每条长轮询用首次检查解析出的命名空间 ID 在内存里比较；授权按 clientPermissionRecheckInterval 复核。
+func awaitClientNotifications(ctx context.Context, lease *clientLongPollLease, identity model.ConfigCenterClientIdentity, notifications []model.ConfigCenterClientNotification, namespaceIDs map[string][]int64, timeout <-chan time.Time) ([]model.ConfigCenterClientNotification, bool, error) {
+	watch := lease.watch()
+	recheck := time.NewTicker(lease.hub.recheckInterval)
+	defer recheck.Stop()
 	for {
-		var changed []model.ConfigCenterClientNotification
-		err := tenancy.Service().WithTenantContext(ctx, identity.TenantId, func(ctx context.Context, tx gdb.TX) error {
-			var queryErr error
-			identity, queryErr = s.refreshClientPermissionTx(ctx, tx, identity, systemservice.OpenAPIConfigSubscribe)
-			if queryErr != nil {
-				return queryErr
-			}
-			changed, queryErr = clientNotificationState(ctx, tx, identity, appCode, cluster, dataCenter, notifications)
-			return queryErr
-		})
-		if err != nil {
-			return nil, false, err
-		}
-		if len(changed) > 0 {
+		latest, changedSignal := watch.current()
+		if changed := changedClientNotifications(notifications, namespaceIDs, latest); len(changed) > 0 {
 			return changed, true, nil
 		}
 		select {
 		case <-ctx.Done():
 			return nil, false, ctx.Err()
-		case <-timer.C:
+		case <-timeout:
 			return []model.ConfigCenterClientNotification{}, false, nil
-		case <-ticker.C:
+		case <-changedSignal:
+		case <-recheck.C:
+			var err error
+			if identity, err = recheckClientSubscription(ctx, lease, identity, notifications); err != nil {
+				return nil, false, err
+			}
 		}
 	}
+}
+
+// recheckClientSubscription 复核等待中的长轮询：凭据仍有订阅权限，绑定的应用和环境未变，且仍允许订阅这些命名空间。
+func recheckClientSubscription(ctx context.Context, lease *clientLongPollLease, identity model.ConfigCenterClientIdentity, notifications []model.ConfigCenterClientNotification) (model.ConfigCenterClientIdentity, error) {
+	if identity.ManagedAccess == nil {
+		return identity, configCenterPermissionError("缺少 API 管理授权")
+	}
+	access, err := lease.recheckPermission(ctx, *identity.ManagedAccess, systemservice.OpenAPIConfigSubscribe)
+	if err != nil {
+		return identity, err
+	}
+	if identity, err = applyRefreshedClientAccess(identity, access); err != nil {
+		return identity, err
+	}
+	for _, notification := range notifications {
+		if !namespaceAllowed(identity.Scopes, notification.NamespaceName) {
+			return identity, configCenterPermissionError("令牌无权订阅该命名空间")
+		}
+	}
+	return identity, nil
 }
 
 func (s *Service) clientConfigInTenant(ctx context.Context, tx gdb.TX, identity model.ConfigCenterClientIdentity, in model.ConfigCenterClientConfigInput) (*model.ConfigCenterClientConfigOutput, error) {
@@ -300,42 +349,47 @@ func upsertConfigCenterInstance(ctx context.Context, tx gdb.TX, identity model.C
 	return err
 }
 
-// clientNotificationState 每轮长轮询只执行固定次数的查询：一次取本地命名空间、一次取共享关联、一次按命名空间取最新通知，
-// 查询次数不随订阅的命名空间数增长。
-func clientNotificationState(ctx context.Context, tx gdb.TX, identity model.ConfigCenterClientIdentity, appCode, clusterCode, dataCenter string, notifications []model.ConfigCenterClientNotification) ([]model.ConfigCenterClientNotification, error) {
+// clientNotificationState 是长轮询的首次检查，只执行固定次数的查询：一次取本地命名空间、一次取共享关联、一次按命名空间取最新通知，
+// 查询次数不随订阅的命名空间数增长。返回的命名空间 ID 供等待期间与变更观察者的结果比较。
+func clientNotificationState(ctx context.Context, tx gdb.TX, identity model.ConfigCenterClientIdentity, appCode, clusterCode, dataCenter string, notifications []model.ConfigCenterClientNotification) ([]model.ConfigCenterClientNotification, map[string][]int64, error) {
 	if appCode != identity.AppCode {
-		return nil, configCenterPermissionError("令牌与请求应用不匹配")
+		return nil, nil, configCenterPermissionError("令牌与请求应用不匹配")
 	}
 	if clusterCode == "" {
 		clusterCode = "default"
 	}
 	cluster, err := loadClientCluster(ctx, tx, identity, clusterCode, strings.TrimSpace(dataCenter))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	names := make([]string, 0, len(notifications))
 	for _, notification := range notifications {
 		if !namespaceAllowed(identity.Scopes, notification.NamespaceName) {
-			return nil, configCenterPermissionError("令牌无权订阅该命名空间")
+			return nil, nil, configCenterPermissionError("令牌无权订阅该命名空间")
 		}
 		names = append(names, notification.NamespaceName)
 	}
 	namespaceIDs, err := loadClientNamespaceIDs(ctx, tx, identity, cluster.Id, names)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	allIDs := make([]int64, 0, len(namespaceIDs))
 	for _, notification := range notifications {
 		ids := namespaceIDs[notification.NamespaceName]
 		if len(ids) == 0 {
-			return nil, configCenterError("命名空间不存在: " + notification.NamespaceName)
+			return nil, nil, configCenterError("命名空间不存在: " + notification.NamespaceName)
 		}
 		allIDs = append(allIDs, ids...)
 	}
 	latestByNamespace, err := loadLatestReleaseMessageIDs(ctx, tx, identity.TenantId, allIDs)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	return changedClientNotifications(notifications, namespaceIDs, latestByNamespace), namespaceIDs, nil
+}
+
+// changedClientNotifications 返回最新通知 ID 大于客户端已知 ID 的命名空间；本地和共享命名空间取两者中较大的 ID。
+func changedClientNotifications(notifications []model.ConfigCenterClientNotification, namespaceIDs map[string][]int64, latestByNamespace map[int64]int64) []model.ConfigCenterClientNotification {
 	changed := make([]model.ConfigCenterClientNotification, 0)
 	for _, notification := range notifications {
 		var latest int64
@@ -346,7 +400,7 @@ func clientNotificationState(ctx context.Context, tx gdb.TX, identity model.Conf
 			changed = append(changed, model.ConfigCenterClientNotification{NamespaceName: notification.NamespaceName, NotificationId: latest})
 		}
 	}
-	return changed, nil
+	return changed
 }
 
 // loadClientNamespaceIDs 一次查出这些名称对应的本地命名空间和共享关联的源命名空间，按客户端使用的名称分组。
@@ -378,12 +432,20 @@ func loadClientNamespaceIDs(ctx context.Context, tx gdb.TX, identity model.Confi
 
 // loadLatestReleaseMessageIDs 一次按命名空间分组取最新的发布通知 ID。
 func loadLatestReleaseMessageIDs(ctx context.Context, tx gdb.TX, tenantID string, namespaceIDs []int64) (map[int64]int64, error) {
+	return latestReleaseMessageIDs(dao.ConfigReleaseMessage.Ctx(ctx).TX(tx).Where("tenant_id", tenantID).WhereIn("namespace_id", namespaceIDs))
+}
+
+// loadTenantLatestReleaseMessageIDs 一次取租户内每个命名空间的最新发布通知 ID，供变更观察者覆盖该租户的全部长轮询。
+func loadTenantLatestReleaseMessageIDs(ctx context.Context, tx gdb.TX, tenantID string) (map[int64]int64, error) {
+	return latestReleaseMessageIDs(dao.ConfigReleaseMessage.Ctx(ctx).TX(tx).Where("tenant_id", tenantID))
+}
+
+func latestReleaseMessageIDs(query *gdb.Model) (map[int64]int64, error) {
 	var rows []struct {
 		NamespaceId int64 `json:"namespace_id"`
 		LatestId    int64 `json:"latest_id"`
 	}
-	if err := dao.ConfigReleaseMessage.Ctx(ctx).TX(tx).Where("tenant_id", tenantID).WhereIn("namespace_id", namespaceIDs).
-		Fields("namespace_id,MAX(id) AS latest_id").Group("namespace_id").Scan(&rows); err != nil && !isConfigCenterNoRows(err) {
+	if err := query.Fields("namespace_id,MAX(id) AS latest_id").Group("namespace_id").Scan(&rows); err != nil && !isConfigCenterNoRows(err) {
 		return nil, err
 	}
 	latest := make(map[int64]int64, len(rows))

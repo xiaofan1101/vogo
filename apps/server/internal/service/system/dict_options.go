@@ -17,14 +17,16 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
-	"vogo/internal/sessioncache"
 	"vogo/internal/tenancy"
 )
 
 const (
 	dictOptionsCachePrefix = "vogo:dict:options:"
-	dictOptionsCacheTTL    = 5 * time.Minute
-	maxDictOptionTypes     = 20
+	// dictOptionsVersionPrefix 存平台和各租户的字典版本号，字典变化后加一；缓存键带着版本号，
+	// 旧版本的缓存不再被读取，到期后自然清除，不需要扫描 Redis 删键。
+	dictOptionsVersionPrefix = "vogo:dict:options-version:"
+	dictOptionsCacheTTL      = 5 * time.Minute
+	maxDictOptionTypes       = 20
 )
 
 // dictTypeCodePattern 与创建字典类型时的编码规则一致。
@@ -38,12 +40,15 @@ func (s *sDictData) Options(ctx context.Context, types []string) (map[string][]m
 		return nil, err
 	}
 	tenant := bizctx.TenantIDOrDefault(ctx)
+	scope, cacheable := dictOptionsCacheScope(ctx, tenant)
 	result := make(map[string][]model.DictOption, len(types))
 	missing := make([]string, 0, len(types))
 	for _, dictType := range types {
-		if options, ok := cachedDictOptions(ctx, tenant, dictType); ok {
-			result[dictType] = options
-			continue
+		if cacheable {
+			if options, ok := cachedDictOptions(ctx, dictOptionsCacheKey(scope, dictType)); ok {
+				result[dictType] = options
+				continue
+			}
 		}
 		missing = append(missing, dictType)
 	}
@@ -60,8 +65,8 @@ func (s *sDictData) Options(ctx context.Context, types []string) (map[string][]m
 			options = []model.DictOption{}
 		}
 		result[dictType] = options
-		if defined[dictType] {
-			cacheDictOptions(ctx, tenant, dictType, options)
+		if cacheable && defined[dictType] {
+			cacheDictOptions(ctx, dictOptionsCacheKey(scope, dictType), options)
 		}
 	}
 	return result, nil
@@ -169,13 +174,32 @@ func readPlatformDictOptionsTx(ctx context.Context, tx gdb.TX, types []string, r
 	})
 }
 
-func dictOptionsCacheKey(tenant, dictType string) string {
-	return dictOptionsCachePrefix + tenant + ":" + dictType
+// dictOptionsCacheScope 在查库之前取好带版本号的缓存键前缀：平台的版本号在所有租户的键里，平台字典变化让继承它的
+// 租户一并失效。修改前开始读取的请求即使在失效之后才写缓存，写的也是旧版本的键。Redis 不可用时不使用缓存。
+func dictOptionsCacheScope(ctx context.Context, tenant string) (string, bool) {
+	versionKeys := []string{dictOptionsVersionPrefix + consts.DefaultTenantId}
+	if tenant != consts.DefaultTenantId {
+		versionKeys = append(versionKeys, dictOptionsVersionPrefix+tenant)
+	}
+	versions, err := g.Redis().MGet(ctx, versionKeys...)
+	if err != nil {
+		g.Log().Warningf(ctx, "读取字典缓存版本失败 error=%s", safelog.DiagnosticError(err))
+		return "", false
+	}
+	scope := dictOptionsCachePrefix + tenant
+	for _, versionKey := range versionKeys {
+		scope += ":" + versions[versionKey].String()
+	}
+	return scope + ":", true
+}
+
+func dictOptionsCacheKey(scope, dictType string) string {
+	return scope + dictType
 }
 
 // 缓存只是加速，读写失败时记录日志并直接查库。
-func cachedDictOptions(ctx context.Context, tenant, dictType string) ([]model.DictOption, bool) {
-	value, err := g.Redis().Get(ctx, dictOptionsCacheKey(tenant, dictType))
+func cachedDictOptions(ctx context.Context, key string) ([]model.DictOption, bool) {
+	value, err := g.Redis().Get(ctx, key)
 	if err != nil {
 		g.Log().Warningf(ctx, "读取字典缓存失败 error=%s", safelog.DiagnosticError(err))
 		return nil, false
@@ -190,23 +214,21 @@ func cachedDictOptions(ctx context.Context, tenant, dictType string) ([]model.Di
 	return options, true
 }
 
-func cacheDictOptions(ctx context.Context, tenant, dictType string, options []model.DictOption) {
+func cacheDictOptions(ctx context.Context, key string, options []model.DictOption) {
 	raw, err := json.Marshal(options)
 	if err != nil {
 		return
 	}
-	if err := g.Redis().SetEX(ctx, dictOptionsCacheKey(tenant, dictType), string(raw), int64(dictOptionsCacheTTL.Seconds())); err != nil {
+	if err := g.Redis().SetEX(ctx, key, string(raw), int64(dictOptionsCacheTTL.Seconds())); err != nil {
 		g.Log().Warningf(ctx, "写入字典缓存失败 error=%s", safelog.DiagnosticError(err))
 	}
 }
 
-// InvalidateDictOptions 清除租户的字典选项缓存；平台字典变化会影响所有继承它的租户。
+// InvalidateDictOptions 让租户的字典选项缓存失效：加大该租户的版本号。平台的版本号在所有租户的缓存键里，
+// 平台字典变化会让所有继承它的租户一并失效。
 func InvalidateDictOptions(ctx context.Context, tenant string) {
-	pattern := dictOptionsCachePrefix + tenant + ":*"
-	if tenant == consts.DefaultTenantId {
-		pattern = dictOptionsCachePrefix + "*"
-	}
-	if err := sessioncache.DeleteByPattern(ctx, pattern); err != nil {
+	tenant = bizctx.NormalizeTenantID(tenant)
+	if _, err := g.Redis().Incr(ctx, dictOptionsVersionPrefix+tenant); err != nil {
 		g.Log().Warningf(ctx, "清除字典缓存失败 tenant=%s error=%s", tenant, safelog.DiagnosticError(err))
 	}
 }

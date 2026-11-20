@@ -94,6 +94,22 @@ type Provider interface {
 	Exchange(context.Context, string) (User, error)
 }
 
+// PasswordGate 在目录按用户名找到账号条目之后、校验密码之前调用，参数是条目（含稳定标识 ID）；返回错误时不再校验密码。
+type PasswordGate func(User) error
+
+// GatedPasswordAuthenticator 先查条目再校验密码的目录（LDAP/AD）能在校验密码之前交出条目，供调用方按稳定标识限流和锁定。
+type GatedPasswordAuthenticator interface {
+	AuthenticateWithGate(ctx context.Context, username, password string, gate PasswordGate) (User, error)
+}
+
+// AuthenticatePassword 校验目录账号密码；provider 支持时在校验密码之前调用 gate，不支持时 gate 不会被调用。
+func AuthenticatePassword(ctx context.Context, provider Provider, username, password string, gate PasswordGate) (User, error) {
+	if gated, ok := provider.(GatedPasswordAuthenticator); ok {
+		return gated.AuthenticateWithGate(ctx, username, password, gate)
+	}
+	return provider.Authenticate(ctx, username, password)
+}
+
 func New(cfg Config) (Provider, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err

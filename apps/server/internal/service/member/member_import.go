@@ -2,8 +2,8 @@ package member
 
 import (
 	"context"
+	"errors"
 	"strings"
-	"sync"
 
 	"github.com/gogf/gf/v2/database/gdb"
 
@@ -12,22 +12,30 @@ import (
 	"vogo/internal/model/do"
 	systemservice "vogo/internal/service/system"
 	"vogo/internal/tenancy"
+	"vogo/internal/utility/tenantslots"
 )
 
-// maxConcurrentMemberImports 会员导入逐行做密码哈希，CPU 开销大，进程内同时最多运行的导入数。
-const maxConcurrentMemberImports = 2
+const (
+	// maxConcurrentMemberImports 会员导入逐行做密码哈希，CPU 开销大，进程内同时最多运行的导入数。
+	maxConcurrentMemberImports = 2
+	// maxTenantMemberImports 每个租户同时最多运行的会员导入数，一个租户占不满全站名额。
+	maxTenantMemberImports = 1
+)
 
-var memberImportSlots = make(chan struct{}, maxConcurrentMemberImports)
+var memberImportSlots = tenantslots.New(maxConcurrentMemberImports, maxTenantMemberImports)
 
-// acquireMemberImportSlot 占用一个导入名额；名额用完时直接提示稍后再试，不让请求排队占着连接。
-func acquireMemberImportSlot() (func(), error) {
-	select {
-	case memberImportSlots <- struct{}{}:
-		var once sync.Once
-		return func() { once.Do(func() { <-memberImportSlots }) }, nil
-	default:
-		return nil, inputerror.Invalid("导入任务较多，请稍后再试")
+// acquireMemberImportSlot 为租户占用一个导入名额；本租户或全站名额用完时直接提示，不让请求排队占着连接。
+func acquireMemberImportSlot(tenantId string) (func(), error) {
+	release, err := memberImportSlots.Acquire(tenantId, "")
+	switch {
+	case errors.Is(err, tenantslots.ErrTenantBusy):
+		return nil, inputerror.Invalid("本租户已有会员导入正在进行，请等它完成后再试")
+	case errors.Is(err, tenantslots.ErrGlobalBusy):
+		return nil, inputerror.Invalid("全站导入任务较多，请稍后再试")
+	case err != nil:
+		return nil, err
 	}
+	return release, nil
 }
 
 // existingImportMemberUsernames 返回导入文件里在租户内已存在的会员账号（按规范化后的账号，不区分大小写）。

@@ -29,6 +29,7 @@ import (
 	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/security/clientip"
 	"vogo/internal/security/passwordcheck"
 	"vogo/internal/security/safelog"
 	"vogo/internal/service/audituser"
@@ -506,9 +507,9 @@ func (s *sMember) ExportCSVPage(ctx context.Context, input model.MemberCSVExport
 	return result, err
 }
 
-// ImportCSV 逐行新建会员。进程内同时运行的导入数有上限；账号已存在的行在写库前直接记失败，不做密码哈希。
+// ImportCSV 逐行新建会员。进程内和每个租户同时运行的导入数有上限；账号已存在的行在写库前直接记失败，不做密码哈希。
 func (s *sMember) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImportResult, error) {
-	release, err := acquireMemberImportSlot()
+	release, err := acquireMemberImportSlot(bizctx.TenantIDOrDefault(ctx))
 	if err != nil {
 		return model.CSVImportResult{}, err
 	}
@@ -621,16 +622,16 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 	if req.Id > 0 && req.Password != "" {
 		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "修改已有会员的密码请使用「重置密码」")
 	}
-	passwordHash := ""
-	if req.Password != "" {
+	// 新建会员的密码在事务里各项检查之后才哈希；名额在开事务之前领取，与后台管理员为他人设密码共用一个池，不占登录的名额。
+	if req.Id == 0 {
 		if err := systemservice.Auth().ValidatePassword(ctx, req.Password); err != nil {
 			return err
 		}
-		hash, err := systemservice.Auth().HashPassword(req.Password)
+		release, err := systemservice.AcquireManagedPasswordSlot(ctx)
 		if err != nil {
 			return err
 		}
-		passwordHash = hash
+		defer release()
 	}
 
 	invalidateSessions := false
@@ -730,8 +731,12 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 		if err := validateMemberGroup(ctx, tx, tenantId, req.GroupId); err != nil {
 			return err
 		}
+		passwordHash, err := systemservice.Auth().HashPassword(req.Password)
+		if err != nil {
+			return err
+		}
 		memberId := utility.GenID()
-		_, err := insertMemberWithGeneratedUserID(generateMemberUserID, func(memberUserID string) error {
+		_, err = insertMemberWithGeneratedUserID(generateMemberUserID, func(memberUserID string) error {
 			return insertMemberInNestedTransaction(ctx, tx, do.TenantMember{
 				Id:                 memberId,
 				TenantId:           tenantId,
@@ -908,20 +913,33 @@ func (s *sMember) SetStatus(ctx context.Context, ids []int64, status int) error 
 	return nil
 }
 
+// ResetPassword 管理员重置会员密码：数据范围检查通过后才哈希新密码；名额在开事务之前领取，不占登录的名额。
 func (s *sMember) ResetPassword(ctx context.Context, id int64, password string) error {
 	if err := systemservice.Auth().ValidatePassword(ctx, password); err != nil {
 		return err
 	}
-	hash, err := systemservice.Auth().HashPassword(password)
+	release, err := systemservice.AcquireManagedPasswordSlot(ctx)
 	if err != nil {
 		return err
 	}
+	defer release()
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := systemservice.CheckCreatorDataScopeAccessTx(ctx, tx, "tenant_member", "m", id); err != nil {
 			return err
 		}
-		_, err := dao.TenantMember.Ctx(ctx).TX(tx).
+		target, err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{Id: id, TenantId: tenantId}).Fields("id").LockUpdate().Value()
+		if err != nil {
+			return err
+		}
+		if target.Int64() == 0 {
+			return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "会员不存在")
+		}
+		hash, err := systemservice.Auth().HashPassword(password)
+		if err != nil {
+			return err
+		}
+		_, err = dao.TenantMember.Ctx(ctx).TX(tx).
 			Where(do.TenantMember{Id: id, TenantId: tenantId}).
 			Data(do.TenantMember{Password: hash, LocalLoginEnabled: true, UpdatedBy: bizctx.UserID(ctx)}).
 			Update()
@@ -1187,9 +1205,16 @@ func (s *sMember) LoginLogList(ctx context.Context, req *model.MemberLoginLogLis
 	return &model.MemberLoginLogListOutput{Items: items, Total: total}, nil
 }
 
+// portalRegisterIPLimit 会员门户注册按 IP 限流：同一 IP 每分钟允许的注册请求次数。注册不需要登录，每次都要做 bcrypt。
+const portalRegisterIPLimit = 20
+
+// PortalRegister 会员门户注册：限流和各项输入检查在 bcrypt 之前；哈希前领取会员门户的密码名额，不占后台登录的名额。
 func (s *sMember) PortalRegister(ctx context.Context, input *model.MemberPortalRegisterInput) error {
 	site, err := tenantruntime.Service().PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
 	if err != nil {
+		return err
+	}
+	if err = memberAuthRate(ctx, site.TenantId, "register-ip", clientip.Bucket(bizctx.ClientIP(ctx)), portalRegisterIPLimit, 60); err != nil {
 		return err
 	}
 	username := normalizeMemberIdentity(input.Username)
@@ -1199,11 +1224,16 @@ func (s *sMember) PortalRegister(ctx context.Context, input *model.MemberPortalR
 	if err := systemservice.Auth().ValidatePassword(ctx, input.Password); err != nil {
 		return err
 	}
-	hash, err := systemservice.Auth().HashPassword(input.Password)
+	birthday, err := parseMemberBirthday(input.Birthday)
 	if err != nil {
 		return err
 	}
-	birthday, err := parseMemberBirthday(input.Birthday)
+	release, err := systemservice.AcquireMemberPortalPasswordSlot(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+	hash, err := systemservice.Auth().HashPassword(input.Password)
 	if err != nil {
 		return err
 	}

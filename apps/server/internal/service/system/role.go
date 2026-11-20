@@ -201,6 +201,9 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 	if err := ValidateFieldPermissionCodes(req.FieldPermissions); err != nil {
 		return err
 	}
+	if err := ensureRoleDeptIdsWithinLimit(req.DeptIds); err != nil {
+		return err
+	}
 
 	if req.Id <= 0 {
 		if err := validateRoleCreate(req.Code); err != nil {
@@ -214,6 +217,10 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		var before *model.RolePermissionSnapshot
 		if req.Id > 0 {
+			// 编辑角色会改变全部成员的有效权限，先取租户级授权锁，再读角色和成员。
+			if err := lockTenantGrantTx(ctx, tx, tenantId); err != nil {
+				return err
+			}
 			var err error
 			before, err = loadRolePermissionSnapshotTx(ctx, tx, tenantId, req.Id, true)
 			if err != nil {
@@ -223,6 +230,12 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 				return permissionConflict()
 			}
 			if err := ensureBuiltinAdminRolesManageableTx(ctx, tx, tenantId, userId, []int64{req.Id}); err != nil {
+				return err
+			}
+		}
+		// 先用一条查询确认部门都属于本租户，再按操作人范围展开下级检查。
+		if req.DeptIds != nil {
+			if err := ensureTenantDeptIdsAssignableTx(ctx, tx, tenantId, req.DeptIds); err != nil {
 				return err
 			}
 		}
@@ -283,11 +296,6 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 		}
 		if req.MenuIds != nil {
 			if err := EnsureTenantMenuIdsAssignableTx(ctx, tx, tenantId, req.MenuIds); err != nil {
-				return err
-			}
-		}
-		if req.DeptIds != nil {
-			if err := ensureTenantDeptIdsAssignableTx(ctx, tx, tenantId, req.DeptIds); err != nil {
 				return err
 			}
 		}
@@ -496,6 +504,10 @@ func (s *sRole) Delete(ctx context.Context, ids []int64) error {
 	userId := requestContext.UserID
 
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		// 删除角色会改变成员的有效角色集合，先取租户级授权锁，再读角色和成员字段。
+		if err := lockTenantGrantTx(ctx, tx, tenantId); err != nil {
+			return err
+		}
 		// 操作人的数据范围和字段上限在写入前读取：操作人自己也可能是这些角色的成员。
 		// 先检查全部角色再删除：删掉前一个角色可能改变操作人自己的权限。
 		actorScope, err := Role().CurrentDataScopeTx(ctx, tx)
@@ -558,6 +570,10 @@ func (s *sRole) SetStatus(ctx context.Context, ids []int64, status int) error {
 	userId := requestContext.UserID
 
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		// 启用、停用角色会改变成员的有效角色集合，先取租户级授权锁，再读角色和成员字段。
+		if err := lockTenantGrantTx(ctx, tx, tenantId); err != nil {
+			return err
+		}
 		// 操作人的数据范围和字段上限在写入前读取：操作人自己也可能是这些角色的成员。
 		// 先检查全部角色再修改：改掉前一个角色可能改变操作人自己的权限。
 		actorScope, err := Role().CurrentDataScopeTx(ctx, tx)

@@ -3072,7 +3072,7 @@
             "type": "string"
           },
           "username": {
-            "maxLength": 128,
+            "maxLength": 64,
             "minLength": 1,
             "type": "string"
           }
@@ -14394,6 +14394,7 @@
             "type": "string"
           },
           "remark": {
+            "maxLength": 500,
             "type": "string"
           },
           "sort": {
@@ -14709,6 +14710,7 @@
             "type": "string"
           },
           "remark": {
+            "maxLength": 500,
             "type": "string"
           },
           "sort": {
@@ -16792,6 +16794,7 @@
             "type": "array"
           },
           "smsTemplateId": {
+            "description": "仅选择 sms 渠道时保存",
             "format": "int64",
             "minimum": 0,
             "type": "integer"
@@ -16800,6 +16803,7 @@
             "additionalProperties": {
               "type": "string"
             },
+            "description": "仅选择 sms 渠道时保存；服务层限制最多20个变量，变量名最长64个字符，变量值最长512个字符",
             "type": "object"
           }
         },
@@ -16824,6 +16828,7 @@
             "type": "integer"
           },
           "remark": {
+            "maxLength": 500,
             "type": "string"
           },
           "sort": {
@@ -16841,6 +16846,7 @@
             "type": "integer"
           },
           "targetIds": {
+            "description": "接收范围为 users 时的接收用户ID，服务层限制最多500项；接收范围为 all 时忽略",
             "items": {
               "format": "int64",
               "type": "integer"
@@ -19148,6 +19154,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 1000,
             "type": "array"
           },
           "fieldPermissions": {
@@ -19245,6 +19252,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 1000,
             "type": "array"
           },
           "fieldPermissions": {
@@ -19323,7 +19331,7 @@
               "format": "int64",
               "type": "integer"
             },
-            "maxItems": 10000,
+            "maxItems": 1000,
             "type": "array"
           },
           "userId": {

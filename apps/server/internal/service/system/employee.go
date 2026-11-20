@@ -121,24 +121,25 @@ func (s *sEmployee) List(ctx context.Context, q model.EmployeeQuery) ([]model.Em
 		if q.Status != "" {
 			query = query.Where(state+"=?", q.Status)
 		}
-		// Names from local accounts retain their field visibility even when read through the organization page.
-		localName := "''"
-		if fields.CanView("system:user", "realName") {
-			localName = "u.real_name"
-		}
-		localUsername := "''"
+		// 本地账号和目录员工的用户名、姓名都按操作人对账号用户名、姓名字段的权限输出；看不到的列输出空串，
+		// 也不参与关键字搜索。
+		username := "''"
 		if fields.CanView("system:user", "username") {
-			localUsername = "u.username"
+			username = "CASE WHEN e.primary_identity_id IS NULL THEN u.username ELSE i.username END"
+		}
+		displayName := "''"
+		if fields.CanView("system:user", "realName") {
+			displayName = "CASE WHEN e.primary_identity_id IS NULL THEN u.real_name ELSE i.display_name END"
 		}
 		if q.Keyword != "" {
-			query = query.Where("i.username ILIKE ? OR i.display_name ILIKE ? OR (e.primary_identity_id IS NULL AND ("+localUsername+" ILIKE ? OR "+localName+" ILIKE ?))", "%"+q.Keyword+"%", "%"+q.Keyword+"%", "%"+q.Keyword+"%", "%"+q.Keyword+"%")
+			query = query.Where("("+username+" ILIKE ? OR "+displayName+" ILIKE ?)", "%"+q.Keyword+"%", "%"+q.Keyword+"%")
 		}
 		total, err = query.Clone().Count()
 		if err != nil {
 			return err
 		}
 		page, size := identityPage(model.IdentityQuery{Page: q.Page, PageSize: q.PageSize})
-		columns := "e.id,e.version,e.primary_identity_id,e.primary_dept_id,e.primary_mode,COALESCE(u.id,0) AS user_id,(e.primary_identity_id IS NULL) AS local,CASE WHEN e.primary_identity_id IS NULL THEN " + localUsername + " ELSE i.username END AS username,CASE WHEN e.primary_identity_id IS NULL THEN " + localName + " ELSE i.display_name END AS display_name,COALESCE(s.name,'') AS source_name," + state + " AS employment_status"
+		columns := "e.id,e.version,e.primary_identity_id,e.primary_dept_id,e.primary_mode,COALESCE(u.id,0) AS user_id,(e.primary_identity_id IS NULL) AS local," + username + " AS username," + displayName + " AS display_name,COALESCE(s.name,'') AS source_name," + state + " AS employment_status"
 		if err = query.Fields(columns).Order("e.id").Page(page, size).Scan(&out); err != nil {
 			return err
 		}

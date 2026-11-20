@@ -2,10 +2,21 @@ package jobcenter
 
 import (
 	"context"
+	"fmt"
+	"sync"
 
 	"github.com/gogf/gf/v2/database/gdb"
 
 	systemservice "vogo/internal/service/system"
+)
+
+const (
+	// 每个账号在本进程内最多保持的执行日志推送连接（多个标签页、窗口共用）。
+	maxExecutionLogStreamsPerUser = 5
+	// 每个租户在本进程内最多保持的执行日志推送连接，一个租户占不满整个进程的名额。
+	maxExecutionLogStreamsPerTenant = 50
+	// 本进程执行日志推送连接总数上限：每条连接占一个 goroutine，每次心跳还要复核一次会话。
+	maxExecutionLogStreams = 500
 )
 
 type executionLogSubscriptionKey struct {
@@ -13,34 +24,87 @@ type executionLogSubscriptionKey struct {
 	executionId int64
 }
 
-func (s *Service) subscribeExecutionLogs(tenantId string, executionId int64) (<-chan struct{}, func()) {
-	key := executionLogSubscriptionKey{tenantId: tenantId, executionId: executionId}
-	events := make(chan struct{}, 1)
-	s.logSubscribersMu.Lock()
-	if s.logSubscribers == nil {
-		s.logSubscribers = make(map[executionLogSubscriptionKey]map[chan struct{}]struct{})
-	}
-	if s.logSubscribers[key] == nil {
-		s.logSubscribers[key] = make(map[chan struct{}]struct{})
-	}
-	s.logSubscribers[key][events] = struct{}{}
-	s.logSubscribersMu.Unlock()
-
-	return events, func() {
-		s.logSubscribersMu.Lock()
-		defer s.logSubscribersMu.Unlock()
-		delete(s.logSubscribers[key], events)
-		if len(s.logSubscribers[key]) == 0 {
-			delete(s.logSubscribers, key)
-		}
-	}
+// executionLogHub 登记本进程的执行日志推送连接，并按账号、租户和进程限制连接数。零值的上限取默认值。
+type executionLogHub struct {
+	mu           sync.Mutex
+	subscribers  map[executionLogSubscriptionKey]map[chan struct{}]struct{}
+	perUser      map[string]int
+	perTenant    map[string]int
+	total        int
+	maxPerUser   int
+	maxPerTenant int
+	maxTotal     int
 }
 
-func (s *Service) notifyExecutionLogs(tenantId string, executionId int64) {
+func executionLogUserKey(tenantId string, userId int64) string {
+	return fmt.Sprintf("%s:%d", tenantId, userId)
+}
+
+func (h *executionLogHub) limits() (perUser, perTenant, total int) {
+	perUser, perTenant, total = h.maxPerUser, h.maxPerTenant, h.maxTotal
+	if perUser <= 0 {
+		perUser = maxExecutionLogStreamsPerUser
+	}
+	if perTenant <= 0 {
+		perTenant = maxExecutionLogStreamsPerTenant
+	}
+	if total <= 0 {
+		total = maxExecutionLogStreams
+	}
+	return perUser, perTenant, total
+}
+
+// subscribe 登记一条推送连接；账号、租户或本进程的连接数到上限时直接拒绝。返回的取消函数可重复调用，只归还一次名额。
+func (h *executionLogHub) subscribe(tenantId string, userId, executionId int64) (<-chan struct{}, func(), error) {
+	userKey := executionLogUserKey(tenantId, userId)
+	maxPerUser, maxPerTenant, maxTotal := h.limits()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.perUser[userKey] >= maxPerUser {
+		return nil, nil, inputError("执行日志推送连接过多，请关闭多余的页面后重试")
+	}
+	if h.perTenant[tenantId] >= maxPerTenant || h.total >= maxTotal {
+		return nil, nil, inputError("当前执行日志推送连接较多，请稍后重试")
+	}
+	if h.subscribers == nil {
+		h.subscribers = make(map[executionLogSubscriptionKey]map[chan struct{}]struct{})
+		h.perUser = make(map[string]int)
+		h.perTenant = make(map[string]int)
+	}
 	key := executionLogSubscriptionKey{tenantId: tenantId, executionId: executionId}
-	s.logSubscribersMu.Lock()
-	defer s.logSubscribersMu.Unlock()
-	for events := range s.logSubscribers[key] {
+	if h.subscribers[key] == nil {
+		h.subscribers[key] = make(map[chan struct{}]struct{})
+	}
+	events := make(chan struct{}, 1)
+	h.subscribers[key][events] = struct{}{}
+	h.perUser[userKey]++
+	h.perTenant[tenantId]++
+	h.total++
+	var once sync.Once
+	return events, func() { once.Do(func() { h.unsubscribe(key, userKey, events) }) }, nil
+}
+
+func (h *executionLogHub) unsubscribe(key executionLogSubscriptionKey, userKey string, events chan struct{}) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	delete(h.subscribers[key], events)
+	if len(h.subscribers[key]) == 0 {
+		delete(h.subscribers, key)
+	}
+	if h.perUser[userKey]--; h.perUser[userKey] <= 0 {
+		delete(h.perUser, userKey)
+	}
+	if h.perTenant[key.tenantId]--; h.perTenant[key.tenantId] <= 0 {
+		delete(h.perTenant, key.tenantId)
+	}
+	h.total--
+}
+
+func (h *executionLogHub) notify(tenantId string, executionId int64) {
+	key := executionLogSubscriptionKey{tenantId: tenantId, executionId: executionId}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for events := range h.subscribers[key] {
 		select {
 		case events <- struct{}{}:
 		default:
@@ -48,17 +112,27 @@ func (s *Service) notifyExecutionLogs(tenantId string, executionId int64) {
 	}
 }
 
+func (s *Service) subscribeExecutionLogs(tenantId string, userId, executionId int64) (<-chan struct{}, func(), error) {
+	return s.logStreams.subscribe(tenantId, userId, executionId)
+}
+
+func (s *Service) notifyExecutionLogs(tenantId string, executionId int64) {
+	s.logStreams.notify(tenantId, executionId)
+}
+
 // SubscribeExecutionLogs authorizes the current administrator before opening a
-// long-lived stream. The stream itself holds no database transaction.
+// long-lived stream. The stream itself holds no database transaction; the
+// number of streams is limited per account, per tenant and per process.
 func (s *Service) SubscribeExecutionLogs(ctx context.Context, executionId int64) (<-chan struct{}, func(), error) {
 	if executionId <= 0 {
 		return nil, nil, inputError("执行记录 ID 不能为空")
 	}
 	tenantId := tenantIdFromContext(ctx)
+	userId := userIdFromContext(ctx)
 	err := s.withTenant(ctx, tenantId, func(txCtx context.Context, _ gdb.TX) error {
 		allowed, permissionErr := systemservice.Menu().HasAnyAccessCode(
 			txCtx,
-			userIdFromContext(txCtx),
+			userId,
 			[]string{"job-center:execution:list"},
 		)
 		if permissionErr != nil {
@@ -73,6 +147,5 @@ func (s *Service) SubscribeExecutionLogs(ctx context.Context, executionId int64)
 	if err != nil {
 		return nil, nil, err
 	}
-	events, unsubscribe := s.subscribeExecutionLogs(tenantId, executionId)
-	return events, unsubscribe, nil
+	return s.subscribeExecutionLogs(tenantId, userId, executionId)
 }

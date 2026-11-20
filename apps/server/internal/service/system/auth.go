@@ -100,12 +100,13 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 		ValidFrom          *gtime.Time `json:"valid_from"`
 		ValidUntil         *gtime.Time `json:"valid_until"`
 		LockedUntil        *gtime.Time `json:"locked_until"`
+		FailureResetAt     *gtime.Time `json:"login_failure_reset_at"`
 	}
 	passwordFailed := false
 
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		err = dao.AdminUser.Ctx(ctx).TX(tx).
-			Fields("id, username, password, real_name, avatar, status, tenant_id, local_login_enabled, identity_source_id, must_change_password, valid_from, valid_until, locked_until").
+			Fields("id, username, password, real_name, avatar, status, tenant_id, local_login_enabled, identity_source_id, must_change_password, valid_from, valid_until, locked_until, login_failure_reset_at").
 			Where(do.AdminUser{Username: in.Username, TenantId: tenantId}).
 			LockUpdate().
 			Scan(&user)
@@ -113,7 +114,7 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 			return err
 		}
 		// 不存在的账号同样检查，失败过多的提示不能用来判断账号是否存在。
-		failureLocked, err := loginFailureLockedTx(ctx, tx, tenantId, in.Username, bizctx.ClientIP(ctx), user.LockedUntil)
+		failureLocked, err := loginFailureLockedTx(ctx, tx, tenantId, in.Username, bizctx.ClientIP(ctx), user.FailureResetAt)
 		if err != nil {
 			return err
 		}

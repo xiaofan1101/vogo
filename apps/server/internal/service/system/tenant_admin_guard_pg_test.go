@@ -133,7 +133,7 @@ func waitForAdvisoryLockWaiters(want int) bool {
 	return false
 }
 
-// 两个租户管理员同时移除对方的管理员角色：编辑账号和移出角色成员都先取同一把租户级管理员锁，
+// 两个租户管理员同时移除对方的管理员角色：编辑账号和移出角色成员都先取同一把租户级授权锁，
 // 排队执行；后执行的一方读到对方已提交的结果而被拒绝，租户至少留下一个管理员。
 func TestConcurrentAdminRemovalsQueueOnTheTenantAdminLockPostgres(t *testing.T) {
 	seed := seedTwoTenantAdmins(t)
@@ -142,7 +142,7 @@ func TestConcurrentAdminRemovalsQueueOnTheTenantAdminLockPostgres(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := hold.Exec("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", seed.tenant+":admin-role"); err != nil {
+	if _, err := hold.Exec("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", tenantGrantLockKey(seed.tenant)); err != nil {
 		_ = hold.Rollback()
 		t.Fatal(err)
 	}

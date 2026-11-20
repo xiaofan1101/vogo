@@ -1,14 +1,21 @@
 package jobcenter
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
 
 func TestExecutionLogSubscribersAreIsolatedAndUnsubscribed(t *testing.T) {
 	service := &Service{}
-	events, unsubscribe := service.subscribeExecutionLogs("tenant-a", 101)
-	other, unsubscribeOther := service.subscribeExecutionLogs("tenant-a", 202)
+	events, unsubscribe, err := service.subscribeExecutionLogs("tenant-a", 1, 101)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, unsubscribeOther, err := service.subscribeExecutionLogs("tenant-a", 1, 202)
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer unsubscribeOther()
 
 	service.notifyExecutionLogs("tenant-a", 101)
@@ -29,5 +36,44 @@ func TestExecutionLogSubscribersAreIsolatedAndUnsubscribed(t *testing.T) {
 	case <-events:
 		t.Fatal("unsubscribed execution subscriber still received a notification")
 	default:
+	}
+}
+
+// 执行日志推送是长连接：每个账号、每个租户和本进程的连接数都有上限，到上限直接拒绝；断开后归还名额，重复取消只归还一次。
+func TestExecutionLogStreamsAreLimitedPerAccountTenantAndProcess(t *testing.T) {
+	hub := executionLogHub{maxPerUser: 2, maxPerTenant: 3, maxTotal: 4}
+	subscribe := func(tenant string, user int64) (func(), error) {
+		_, unsubscribe, err := hub.subscribe(tenant, user, 101)
+		return unsubscribe, err
+	}
+	first, err := subscribe("tenant-a", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = subscribe("tenant-a", 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = subscribe("tenant-a", 1); err == nil || !strings.Contains(err.Error(), "连接过多") {
+		t.Fatalf("an account beyond its stream limit must be rejected, got %v", err)
+	}
+	if _, err = subscribe("tenant-a", 2); err != nil {
+		t.Fatalf("another account in the tenant must still connect, got %v", err)
+	}
+	if _, err = subscribe("tenant-a", 3); err == nil || !strings.Contains(err.Error(), "连接较多") {
+		t.Fatalf("a tenant beyond its stream limit must be rejected, got %v", err)
+	}
+	if _, err = subscribe("tenant-b", 1); err != nil {
+		t.Fatalf("another tenant must still connect, got %v", err)
+	}
+	if _, err = subscribe("tenant-c", 1); err == nil || !strings.Contains(err.Error(), "连接较多") {
+		t.Fatalf("the process beyond its stream limit must be rejected, got %v", err)
+	}
+	first()
+	first()
+	if _, err = subscribe("tenant-c", 1); err != nil {
+		t.Fatalf("a closed stream must return its slot, got %v", err)
+	}
+	if _, err = subscribe("tenant-c", 1); err == nil {
+		t.Fatal("cancelling the same stream twice must return its slot only once")
 	}
 }

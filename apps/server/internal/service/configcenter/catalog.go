@@ -557,8 +557,10 @@ func (s *Service) namespaceSaveLocked(ctx context.Context, tx gdb.TX, in model.C
 			ClusterId int64  `json:"cluster_id"`
 			Name      string `json:"name"`
 			Format    string `json:"format"`
+			IsPublic  bool   `json:"is_public"`
+			Status    int    `json:"status"`
 		}
-		if err = dao.ConfigNamespace.Ctx(ctx).TX(tx).Fields("app_id,cluster_id,name,format").Where(do.ConfigNamespace{TenantId: tenantID, Id: in.Id}).Scan(&current); err != nil && !isConfigCenterNoRows(err) {
+		if err = dao.ConfigNamespace.Ctx(ctx).TX(tx).Fields("app_id,cluster_id,name,format,is_public,status").Where(do.ConfigNamespace{TenantId: tenantID, Id: in.Id}).Scan(&current); err != nil && !isConfigCenterNoRows(err) {
 			return 0, err
 		}
 		if current.AppId == 0 {
@@ -566,6 +568,10 @@ func (s *Service) namespaceSaveLocked(ctx context.Context, tx gdb.TX, in model.C
 		}
 		if current.AppId != clusterScope.AppId || current.ClusterId != in.ClusterId || current.Name != name || current.Format != format {
 			return 0, configCenterError("命名空间所属应用、集群、名称和格式创建后不能修改")
+		}
+		if err = requireSecretReadToShareTx(ctx, tx, tenantID, in.Id, namespaceSharedVisible(current.IsPublic, current.Status),
+			namespaceSharedVisible(in.IsPublic, in.Status), publishSecretDeniedMessage); err != nil {
+			return 0, err
 		}
 		_, err = dao.ConfigNamespace.Ctx(ctx).TX(tx).Where(do.ConfigNamespace{TenantId: tenantID, Id: in.Id}).Data(data).Update()
 		if isUniqueViolation(err) {
@@ -719,8 +725,9 @@ func (s *Service) namespaceLinkSaveLocked(ctx context.Context, tx gdb.TX, in mod
 			TargetClusterId   int64  `json:"target_cluster_id"`
 			SourceNamespaceId int64  `json:"source_namespace_id"`
 			NamespaceName     string `json:"namespace_name"`
+			Status            int    `json:"status"`
 		}
-		if err = dao.ConfigNamespaceLink.Ctx(ctx).TX(tx).Fields("target_cluster_id,source_namespace_id,namespace_name").Where(do.ConfigNamespaceLink{TenantId: tenantID, Id: in.Id}).Scan(&current); err != nil && !isConfigCenterNoRows(err) {
+		if err = dao.ConfigNamespaceLink.Ctx(ctx).TX(tx).Fields("target_cluster_id,source_namespace_id,namespace_name,status").Where(do.ConfigNamespaceLink{TenantId: tenantID, Id: in.Id}).Scan(&current); err != nil && !isConfigCenterNoRows(err) {
 			return 0, err
 		}
 		if current.TargetClusterId == 0 {
@@ -729,11 +736,17 @@ func (s *Service) namespaceLinkSaveLocked(ctx context.Context, tx gdb.TX, in mod
 		if current.TargetClusterId != in.TargetClusterId || current.SourceNamespaceId != in.SourceNamespaceId || current.NamespaceName != alias {
 			return 0, configCenterError("共享命名空间关联标识创建后不能修改")
 		}
+		if err = requireSecretReadToShareTx(ctx, tx, tenantID, in.SourceNamespaceId, current.Status == 1, in.Status == 1, linkSecretDeniedMessage); err != nil {
+			return 0, err
+		}
 		_, err = dao.ConfigNamespaceLink.Ctx(ctx).TX(tx).Where(do.ConfigNamespaceLink{TenantId: tenantID, Id: in.Id}).Data(data).Update()
 		if isUniqueViolation(err) {
 			return 0, configCenterError("该集群已关联同名共享命名空间")
 		}
 		return in.Id, err
+	}
+	if err = requireSecretReadToShareTx(ctx, tx, tenantID, in.SourceNamespaceId, false, in.Status == 1, linkSecretDeniedMessage); err != nil {
+		return 0, err
 	}
 	id := utility.GenID()
 	data.Id = id

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/pem"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -47,6 +48,18 @@ func TestLDAPSLoginTrustPasswordAndStableIdentity(t *testing.T) {
 	}
 	if _, err = p.Authenticate(ctx, "alice", "wrong-password"); err == nil {
 		t.Fatal("invalid user password accepted")
+	}
+	// 调用方在校验密码之前拿到条目的稳定标识；被拦下时即使密码正确也不登录。
+	blocked := errors.New("blocked before bind")
+	seen := ""
+	if _, err = AuthenticatePassword(ctx, p, "alice", "correct-password", func(entry User) error {
+		seen = entry.ID
+		return blocked
+	}); !errors.Is(err, blocked) || seen != "stable-id" {
+		t.Fatalf("the password gate must see the stable identity and stop the login before bind, got err=%v id=%q", err, seen)
+	}
+	if u, err = AuthenticatePassword(ctx, p, "alice", "correct-password", func(User) error { return nil }); err != nil || u.ID != "stable-id" {
+		t.Fatalf("a passing gate must not change the login result, got %v", err)
 	}
 	replaced.Store(true)
 	if _, err = p.Authenticate(ctx, "alice", "correct-password"); err == nil {

@@ -1,0 +1,272 @@
+package configcenter
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"testing"
+
+	"github.com/gogf/gf/v2/container/gvar"
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/errors/gerror"
+	"github.com/gogf/gf/v2/os/gtime"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	systemservice "vogo/internal/service/system"
+	"vogo/internal/tenancy"
+	"vogo/internal/testutil/pgtest"
+	"vogo/utility"
+)
+
+// configSecretScopeFixture 两个操作人都能编辑全部字段，只有 keeper 持有“下发加密配置”。
+type configSecretScopeFixture struct {
+	plain, keeper context.Context
+	tx            gdb.TX
+	tenantID      string
+
+	sourceNamespace, sourceSecretItem, sourcePlainItem int64
+	targetCluster                                      int64
+	sharedSecret, sharedPlain, sharedHistory           int64
+	sharedRecycled, linkTargetCluster                  int64
+}
+
+func withConfigSecretScopeFixture(t *testing.T, run func(fx configSecretScopeFixture) error) {
+	t.Helper()
+	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
+		t.Skip("requires PostgreSQL integration database")
+	}
+	restore, err := pgtest.ConfigureGoFrameDefaultFromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := restore(); err != nil {
+			t.Error(err)
+		}
+	})
+	tenantID := consts.DefaultTenantId
+	plainUser, keeperUser := utility.GenID(), utility.GenID()
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: plainUser})
+	rollback := errors.New("rollback secret scope fixtures")
+	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		fx := configSecretScopeFixture{
+			plain: ctx, keeper: bizctx.WithValues(ctx, bizctx.Values{UserID: keeperUser}), tx: tx, tenantID: tenantID,
+			sourceNamespace: utility.GenID(), sourceSecretItem: utility.GenID(), sourcePlainItem: utility.GenID(), targetCluster: utility.GenID(),
+			sharedSecret: utility.GenID(), sharedPlain: utility.GenID(), sharedHistory: utility.GenID(), sharedRecycled: utility.GenID(),
+			linkTargetCluster: utility.GenID(),
+		}
+		secretMenu, err := configSecretReadMenuTx(ctx, tx, tenantID)
+		if err != nil {
+			return err
+		}
+		rows, err := fx.rows(ctx, plainUser, keeperUser, secretMenu)
+		if err != nil {
+			return err
+		}
+		if err := insertClientFixtures(ctx, tx, rows); err != nil {
+			return err
+		}
+		if err := run(fx); err != nil {
+			return err
+		}
+		return rollback
+	})
+	if !errors.Is(err, rollback) {
+		t.Fatal(err)
+	}
+}
+
+// configSecretReadMenuTx 返回租户的“下发加密配置”按钮；测试库没有初始化这个按钮时在测试事务里临时建一个。
+func configSecretReadMenuTx(ctx context.Context, tx gdb.TX, tenantID string) (int64, error) {
+	const buttonType = 3
+	existing, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenantID, Type: buttonType, AuthCode: systemservice.ConfigSecretReadPermission}).Value("id")
+	if err != nil || existing.Int64() > 0 {
+		return existing.Int64(), err
+	}
+	id := utility.GenID()
+	_, err = dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{
+		Id: id, TenantId: tenantID, Pid: 0, Level: 1, TreePath: "0/", Name: fmt.Sprintf("ConfigSecretReadTest%d", id), Title: "下发加密配置",
+		Type: buttonType, AuthCode: systemservice.ConfigSecretReadPermission, Status: 1,
+	}).Insert()
+	return id, err
+}
+
+func (fx configSecretScopeFixture) rows(ctx context.Context, plainUser, keeperUser, secretMenu int64) ([]clientFixtureRow, error) {
+	tenantID := fx.tenantID
+	secret, err := encryptConfigCenterValue(ctx, tenantID, "db.password", "s3cret-value")
+	if err != nil {
+		return nil, err
+	}
+	plainRole, keeperRole := utility.GenID(), utility.GenID()
+	app, dev, prod, devCluster := utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID()
+	sharedApp, sharedProd, sharedCluster := utility.GenID(), utility.GenID(), utility.GenID()
+	code := fmt.Sprintf("secret-scope-%d", app)
+	namespace := func(id, appID, clusterID int64, name string) clientFixtureRow {
+		return clientFixtureRow{dao.ConfigNamespace.Table(), do.ConfigNamespace{Id: id, TenantId: tenantID, AppId: appID, ClusterId: clusterID, Name: name, Format: "properties", Status: 1}}
+	}
+	item := func(id, namespaceID int64, key, value string, secret bool) clientFixtureRow {
+		return clientFixtureRow{dao.ConfigItem.Table(), do.ConfigItem{Id: id, TenantId: tenantID, NamespaceId: namespaceID, Key: key, Value: value, ValueType: "string", IsSecret: secret, Status: 1}}
+	}
+	recycled := item(utility.GenID(), fx.sharedRecycled, "db.password", secret, true)
+	recycledItem := recycled.data.(do.ConfigItem)
+	recycledItem.DeletedAt = gtime.Now()
+	recycled.data = recycledItem
+	return []clientFixtureRow{
+		{dao.AdminUser.Table(), do.AdminUser{Id: plainUser, TenantId: tenantID, Username: code + "-plain", Password: "unusable", Status: 1}},
+		{dao.AdminUser.Table(), do.AdminUser{Id: keeperUser, TenantId: tenantID, Username: code + "-keeper", Password: "unusable", Status: 1}},
+		{dao.AdminRole.Table(), do.AdminRole{Id: plainRole, TenantId: tenantID, Name: "config editor", Code: code + "-plain", Status: 1, FieldPermissions: gjson.New([]string{"*"})}},
+		{dao.AdminRole.Table(), do.AdminRole{Id: keeperRole, TenantId: tenantID, Name: "config secret keeper", Code: code + "-keeper", Status: 1, FieldPermissions: gjson.New([]string{"*"})}},
+		{dao.AdminUserRole.Table(), do.AdminUserRole{Id: utility.GenID(), TenantId: tenantID, UserId: plainUser, RoleId: plainRole}},
+		{dao.AdminUserRole.Table(), do.AdminUserRole{Id: utility.GenID(), TenantId: tenantID, UserId: keeperUser, RoleId: keeperRole}},
+		{dao.AdminRoleMenu.Table(), do.AdminRoleMenu{Id: utility.GenID(), TenantId: tenantID, RoleId: keeperRole, MenuId: secretMenu}},
+
+		{dao.ConfigApp.Table(), do.ConfigApp{Id: app, TenantId: tenantID, AppId: code, Name: code, Status: 1}},
+		{dao.ConfigEnvironment.Table(), do.ConfigEnvironment{Id: dev, TenantId: tenantID, AppId: app, Code: "DEV", Name: "dev", Status: 1}},
+		{dao.ConfigEnvironment.Table(), do.ConfigEnvironment{Id: prod, TenantId: tenantID, AppId: app, Code: "PROD", Name: "prod", Status: 1}},
+		{dao.ConfigCluster.Table(), do.ConfigCluster{Id: devCluster, TenantId: tenantID, EnvironmentId: dev, Code: "default", Name: "default", Status: 1}},
+		{dao.ConfigCluster.Table(), do.ConfigCluster{Id: fx.targetCluster, TenantId: tenantID, EnvironmentId: prod, Code: "default", Name: "default", Status: 1}},
+		namespace(fx.sourceNamespace, app, devCluster, "application"),
+		item(fx.sourcePlainItem, fx.sourceNamespace, "timeout", "3000", false),
+		item(fx.sourceSecretItem, fx.sourceNamespace, "db.password", secret, true),
+
+		// 另一个应用的 PROD 命名空间，用来设为公开并关联到当前应用的 PROD 集群。
+		{dao.ConfigApp.Table(), do.ConfigApp{Id: sharedApp, TenantId: tenantID, AppId: code + "-shared", Name: code + "-shared", Status: 1}},
+		{dao.ConfigEnvironment.Table(), do.ConfigEnvironment{Id: sharedProd, TenantId: tenantID, AppId: sharedApp, Code: "PROD", Name: "prod", Status: 1}},
+		{dao.ConfigCluster.Table(), do.ConfigCluster{Id: sharedCluster, TenantId: tenantID, EnvironmentId: sharedProd, Code: "default", Name: "default", Status: 1}},
+		namespace(fx.sharedSecret, sharedApp, sharedCluster, "common-secret"),
+		item(utility.GenID(), fx.sharedSecret, "db.password", secret, true),
+		namespace(fx.sharedPlain, sharedApp, sharedCluster, "common-plain"),
+		item(utility.GenID(), fx.sharedPlain, "timeout", "3000", false),
+		// 草稿已经没有加密配置，但历史发布里有，回滚就能重新发布出去。
+		namespace(fx.sharedHistory, sharedApp, sharedCluster, "common-history"),
+		{dao.ConfigRelease.Table(), do.ConfigRelease{Id: utility.GenID(), TenantId: tenantID, NamespaceId: fx.sharedHistory, ReleaseKey: code + "-history", Version: 1, Title: "history", Checksum: "history", Status: "published",
+			Snapshot: gjson.New(configCenterSnapshot{"db.password": {Value: secret, ValueType: "string", Secret: true}})}},
+		// 加密配置在回收站里，恢复后又回到草稿。
+		namespace(fx.sharedRecycled, sharedApp, sharedCluster, "common-recycled"),
+		recycled,
+	}, nil
+}
+
+func isConfigPermissionDenied(err error) bool {
+	return err != nil && gerror.Code(err).Code() == consts.CodeNoPermission
+}
+
+// 同步到其他环境会把加密配置的密文搬过去，那个环境的 Token 就能读到明文；没有“下发加密配置”不能同步加密配置。
+func TestItemSyncRequiresSecretReadForEncryptedItemsPostgres(t *testing.T) {
+	withConfigSecretScopeFixture(t, func(fx configSecretScopeFixture) error {
+		syncInput := func(itemIDs ...int64) model.ConfigCenterItemSyncInput {
+			return model.ConfigCenterItemSyncInput{SourceNamespaceId: fx.sourceNamespace, TargetClusterIds: []int64{fx.targetCluster}, ItemIds: itemIDs, Strategy: "cover"}
+		}
+		targetSecrets := func() (int, error) {
+			return dao.ConfigItem.Ctx(fx.plain).TX(fx.tx).As("i").
+				InnerJoin("config_namespace n", "n.id=i.namespace_id AND n.tenant_id=i.tenant_id AND n.deleted_at IS NULL").
+				Where("i.tenant_id", fx.tenantID).Where("n.cluster_id", fx.targetCluster).Where("i.is_secret", true).Count()
+		}
+
+		if _, err := ConfigCenter().ItemSync(fx.plain, syncInput()); !isConfigPermissionDenied(err) {
+			return fmt.Errorf("syncing all items including an encrypted one without secret:read must be denied, got %v", err)
+		}
+		if _, err := ConfigCenter().ItemSync(fx.plain, syncInput(fx.sourceSecretItem)); !isConfigPermissionDenied(err) {
+			return fmt.Errorf("syncing a selected encrypted item without secret:read must be denied, got %v", err)
+		}
+		if count, err := targetSecrets(); err != nil || count != 0 {
+			return fmt.Errorf("denied sync wrote %d encrypted items to the target (err=%v)", count, err)
+		}
+		if _, err := ConfigCenter().ItemSync(fx.plain, syncInput(fx.sourcePlainItem)); err != nil {
+			return fmt.Errorf("syncing plain items must not require secret:read: %w", err)
+		}
+		if _, err := ConfigCenter().ItemSync(fx.keeper, syncInput()); err != nil {
+			return fmt.Errorf("an operator with secret:read must be able to sync encrypted items: %w", err)
+		}
+		if count, err := targetSecrets(); err != nil || count != 1 {
+			return fmt.Errorf("authorized sync copied %d encrypted items, want 1 (err=%v)", count, err)
+		}
+		return nil
+	})
+}
+
+// 公开含加密配置的命名空间后，任何关联它的应用的 Token 都能读到明文；没有“下发加密配置”不能公开。
+func TestNamespacePublishRequiresSecretReadWhenNamespaceHoldsSecretsPostgres(t *testing.T) {
+	withConfigSecretScopeFixture(t, func(fx configSecretScopeFixture) error {
+		clusterOf := func(id int64) (int64, error) {
+			value, err := dao.ConfigNamespace.Ctx(fx.plain).TX(fx.tx).Where(do.ConfigNamespace{TenantId: fx.tenantID, Id: id}).Value("cluster_id")
+			return value.Int64(), err
+		}
+		save := func(ctx context.Context, id int64, name string, public bool, remark string) error {
+			cluster, err := clusterOf(id)
+			if err != nil {
+				return err
+			}
+			_, err = ConfigCenter().NamespaceSave(ctx, model.ConfigCenterNamespaceSaveInput{Id: id, ClusterId: cluster, Name: name, Format: "properties", IsPublic: public, Status: 1, Remark: remark})
+			return err
+		}
+		for _, namespace := range []struct {
+			id   int64
+			name string
+		}{{fx.sharedSecret, "common-secret"}, {fx.sharedHistory, "common-history"}, {fx.sharedRecycled, "common-recycled"}} {
+			if err := save(fx.plain, namespace.id, namespace.name, true, ""); !isConfigPermissionDenied(err) {
+				return fmt.Errorf("publishing %s without secret:read must be denied, got %v", namespace.name, err)
+			}
+		}
+		if err := save(fx.plain, fx.sharedPlain, "common-plain", true, ""); err != nil {
+			return fmt.Errorf("publishing a namespace without encrypted items must not require secret:read: %w", err)
+		}
+		if err := save(fx.keeper, fx.sharedSecret, "common-secret", true, ""); err != nil {
+			return fmt.Errorf("an operator with secret:read must be able to publish encrypted items: %w", err)
+		}
+		// 已经公开的命名空间只改备注或取消公开，不再要求该权限。
+		if err := save(fx.plain, fx.sharedSecret, "common-secret", true, "remark"); err != nil {
+			return fmt.Errorf("editing an already public namespace must not require secret:read: %w", err)
+		}
+		if err := save(fx.plain, fx.sharedSecret, "common-secret", false, "remark"); err != nil {
+			return fmt.Errorf("withdrawing a public namespace must not require secret:read: %w", err)
+		}
+		return nil
+	})
+}
+
+// 关联含加密配置的公开命名空间，等于把明文交给目标应用的 Token；没有“下发加密配置”不能建立或重新启用这种关联。
+func TestNamespaceLinkRequiresSecretReadWhenSourceHoldsSecretsPostgres(t *testing.T) {
+	withConfigSecretScopeFixture(t, func(fx configSecretScopeFixture) error {
+		if _, err := fx.tx.Model(dao.ConfigNamespace.Table()).Ctx(fx.plain).Where(do.ConfigNamespace{TenantId: fx.tenantID}).WhereIn("id", []int64{fx.sharedSecret, fx.sharedPlain}).Data(do.ConfigNamespace{IsPublic: true}).Update(); err != nil {
+			return err
+		}
+		link := func(ctx context.Context, id, source int64, alias string, status int) (int64, error) {
+			return ConfigCenter().NamespaceLinkSave(ctx, model.ConfigCenterNamespaceLinkSaveInput{Id: id, TargetClusterId: fx.targetCluster, SourceNamespaceId: source, NamespaceName: alias, Status: status})
+		}
+		if _, err := link(fx.plain, 0, fx.sharedSecret, "common-secret", 1); !isConfigPermissionDenied(err) {
+			return fmt.Errorf("linking a namespace with encrypted items without secret:read must be denied, got %v", err)
+		}
+		if _, err := link(fx.plain, 0, fx.sharedPlain, "common-plain", 1); err != nil {
+			return fmt.Errorf("linking a namespace without encrypted items must not require secret:read: %w", err)
+		}
+		linkID, err := link(fx.keeper, 0, fx.sharedSecret, "common-secret", 1)
+		if err != nil {
+			return fmt.Errorf("an operator with secret:read must be able to link encrypted items: %w", err)
+		}
+		if _, err := link(fx.plain, linkID, fx.sharedSecret, "common-secret", 2); err != nil {
+			return fmt.Errorf("disabling a link must not require secret:read: %w", err)
+		}
+		if _, err := link(fx.plain, linkID, fx.sharedSecret, "common-secret", 1); !isConfigPermissionDenied(err) {
+			return fmt.Errorf("re-enabling a link to encrypted items without secret:read must be denied, got %v", err)
+		}
+		// 从回收站恢复关联与新建关联等价。
+		restored := gdb.Record{
+			"source_namespace_id": gvar.New(fx.sharedSecret), "target_cluster_id": gvar.New(fx.targetCluster),
+			"namespace_name": gvar.New("restored-secret"), "status": gvar.New(1),
+		}
+		if err := prepareConfigRestorationTx(fx.plain, fx.tx, "config_namespace_link", restored); !isConfigPermissionDenied(err) {
+			return fmt.Errorf("restoring a link to encrypted items without secret:read must be denied, got %v", err)
+		}
+		if err := prepareConfigRestorationTx(fx.keeper, fx.tx, "config_namespace_link", restored); err != nil {
+			return fmt.Errorf("an operator with secret:read must be able to restore the link: %w", err)
+		}
+		return nil
+	})
+}

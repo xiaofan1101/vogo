@@ -37,9 +37,14 @@ func (s *sRole) updateMembers(ctx context.Context, roleId int64, userIds []int64
 	tenantId := requestContext.TenantID
 	changed := make([]int64, 0, len(userIds))
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		// 移出成员可能移除管理员角色，先取租户级管理员锁，写入后确认还有管理员。
+		// 加入、移出成员都会改变成员的有效角色集合，先取租户级授权锁，再读成员字段；
+		// 移出还可能移除管理员角色，写入后确认还有管理员。
 		var admins tenantAdminGuard
-		if !add {
+		if add {
+			if err := lockTenantGrantTx(ctx, tx, tenantId); err != nil {
+				return err
+			}
+		} else {
 			var guardErr error
 			if admins, guardErr = guardTenantAdminsTx(ctx, tx, tenantId); guardErr != nil {
 				return guardErr

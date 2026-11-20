@@ -72,7 +72,7 @@ func insertClientFixtures(ctx context.Context, tx gdb.TX, rows []clientFixtureRo
 	return nil
 }
 
-// 长轮询每 500ms 检查一次全部订阅；每轮查询次数必须是常数，不能随订阅的命名空间数增长。
+// 长轮询首次检查全部订阅时，查询次数必须是常数，不能随订阅的命名空间数增长。
 func TestClientNotificationStateQueryCountIsIndependentOfNamespacesPostgres(t *testing.T) {
 	withClientTenant(t, func(ctx context.Context, tx gdb.TX, tenantID string) error {
 		appID, sourceAppID, environmentID, sourceEnvironmentID, clusterID, sourceClusterID := utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID()
@@ -125,7 +125,7 @@ func TestClientNotificationStateQueryCountIsIndependentOfNamespacesPostgres(t *t
 			sqls, err := gdb.CatchSQL(ctx, func(ctx context.Context) error {
 				return tx.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 					var stateErr error
-					changed, stateErr = clientNotificationState(ctx, tx, identity, identity.AppCode, "", "", notifications)
+					changed, _, stateErr = clientNotificationState(ctx, tx, identity, identity.AppCode, "", "", notifications)
 					return stateErr
 				})
 			})
@@ -159,12 +159,12 @@ func TestClientNotificationStateQueryCountIsIndependentOfNamespacesPostgres(t *t
 			}
 		}
 
-		if _, err := clientNotificationState(ctx, tx, identity, identity.AppCode, "", "", append(all, model.ConfigCenterClientNotification{NamespaceName: "missing", NotificationId: -1})); err == nil || !strings.Contains(err.Error(), "命名空间不存在: missing") {
+		if _, _, err := clientNotificationState(ctx, tx, identity, identity.AppCode, "", "", append(all, model.ConfigCenterClientNotification{NamespaceName: "missing", NotificationId: -1})); err == nil || !strings.Contains(err.Error(), "命名空间不存在: missing") {
 			t.Errorf("missing namespace must be rejected, got %v", err)
 		}
 		scoped := identity
 		scoped.Scopes = []string{"application", "ns-1"}
-		if _, err := clientNotificationState(ctx, tx, scoped, identity.AppCode, "", "", all); err == nil || !strings.Contains(err.Error(), "令牌无权订阅该命名空间") {
+		if _, _, err := clientNotificationState(ctx, tx, scoped, identity.AppCode, "", "", all); err == nil || !strings.Contains(err.Error(), "令牌无权订阅该命名空间") {
 			t.Errorf("namespace outside token scope must be rejected, got %v", err)
 		}
 		return nil

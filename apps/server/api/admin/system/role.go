@@ -51,7 +51,7 @@ type RoleProfile struct {
 	Name             string      `json:"name" v:"required|max-length:64#角色名称不能为空|角色名称不能超过64个字符"`
 	Code             string      `json:"code" v:"required|max-length:64#角色编码不能为空|角色编码不能超过64个字符"`
 	DataScope        int         `json:"dataScope" d:"3" v:"in:1,2,3,4#数据范围无效"`
-	DeptIds          []int64     `json:"deptIds"`
+	DeptIds          []int64     `json:"deptIds" v:"max-length:1000#自定义部门最多选择1000个，请改选上级部门"`
 	FieldPermissions []string    `json:"fieldPermissions"`
 	APIPermissions   []string    `json:"apiPermissions"`
 	ValidFrom        *gtime.Time `json:"validFrom"`

@@ -273,8 +273,16 @@ func rolePermissionCatalogTx(ctx context.Context, tx gdb.TX, tenantID string) (*
 	for _, dept := range depts {
 		parents[dept.Id] = dept.Pid
 	}
+	// 能否授出要看整棵下级树，所以用全部部门计算；返回时与部门列表一样只给受限操作人范围内的部门。
 	assignable := deptTreesInScope(scope, parents)
+	visible := map[int64]bool{}
+	for _, id := range scopedVisibleDeptIds(scope) {
+		visible[id] = true
+	}
 	for _, dept := range depts {
+		if scope.Scope != DataScopeAll && !visible[dept.Id] {
+			continue
+		}
 		output.Departments = append(output.Departments, model.RolePermissionDept{Id: strconv.FormatInt(dept.Id, 10), Pid: strconv.FormatInt(dept.Pid, 10), Name: dept.Name, Assignable: assignable[dept.Id]})
 	}
 	output.CatalogVersion = permissionHash(output)

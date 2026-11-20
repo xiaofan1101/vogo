@@ -95,3 +95,76 @@ func TestDictionaryImportInvalidatesCacheOnceAfterCommit(t *testing.T) {
 		t.Fatal("import must invalidate the dictionary cache once after the transaction")
 	}
 }
+
+// 导入会按编码更新已有字典、按值更新已有字典项（包括状态），只有导入权限时只能新建；
+// 要更新已有的行还需要对应的编辑权限，缺少时整个文件都不写入。
+func TestDictionaryImportNeedsEditPermissionToUpdateExistingRowsPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		code := fmt.Sprintf("import_perm_%d", utility.GenID())
+		if err := DictType().Edit(ctx, &model.DictTypeEditInput{Name: "原名称", Type: code, Status: 1}); err != nil {
+			return err
+		}
+		if err := DictData().Edit(ctx, &model.DictDataEditInput{DictType: code, Label: "原标签", Value: "a", Status: 1}); err != nil {
+			return err
+		}
+		fresh := model.DictTransferType{Type: code + "_new", Name: "新字典", Status: 1, Items: []model.DictTransferItem{{Label: "新项", Value: "x", Status: 1}}}
+		existing := model.DictTransferType{Type: code, Name: "原名称", Status: 1, Items: []model.DictTransferItem{{Label: "原标签", Value: "a", Status: consts.StatusDisabled}}}
+		// 导入失败时整批随事务回滚；夹具已经开着事务，这里用保存点还原这一边界。
+		importFile := func(dictionaries ...model.DictTransferType) error {
+			return tx.Transaction(ctx, func(ctx context.Context, _ gdb.TX) error {
+				_, err := DictType().Import(ctx, &model.DictTransfer{Dictionaries: dictionaries})
+				return err
+			})
+		}
+		snapshot := func() (string, int, error) {
+			name, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: consts.DefaultTenantId, Type: code}).Fields("name").Value()
+			if err != nil {
+				return "", 0, err
+			}
+			status, err := dao.SysDictData.Ctx(ctx).TX(tx).Where(do.SysDictData{TenantId: consts.DefaultTenantId, DictType: code, Value: "a"}).Fields("status").Value()
+			return name.String(), status.Int(), err
+		}
+
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:dict-type:import"}); err != nil {
+			return err
+		}
+		if err := importFile(fresh); err != nil {
+			return fmt.Errorf("creating new dictionaries only needs the import permission, got %v", err)
+		}
+		renamed := existing
+		renamed.Name = "被改名"
+		renamed.Items = nil
+		another := fresh
+		another.Type = code + "_other"
+		if err := importFile(another, renamed); err == nil || !strings.Contains(err.Error(), code) {
+			return fmt.Errorf("updating an existing dictionary without the edit permission must be refused, got %v", err)
+		}
+		if name, _, err := snapshot(); err != nil || name != "原名称" {
+			return fmt.Errorf("a refused import must not rename the dictionary, got %q %v", name, err)
+		}
+		if count, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: consts.DefaultTenantId, Type: another.Type}).Count(); err != nil || count != 0 {
+			return fmt.Errorf("a refused import must not create anything from the same file, got %d %v", count, err)
+		}
+
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:dict-type:import", "system:dict-type:edit"}); err != nil {
+			return err
+		}
+		if err := importFile(existing); err == nil || !strings.Contains(err.Error(), code) {
+			return fmt.Errorf("disabling an existing item without the item edit permission must be refused, got %v", err)
+		}
+		if _, status, err := snapshot(); err != nil || status != consts.StatusEnabled {
+			return fmt.Errorf("a refused import must not change the item status, got %d %v", status, err)
+		}
+
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:dict-type:import", "system:dict-type:edit", "system:dict-data:edit"}); err != nil {
+			return err
+		}
+		if err := importFile(existing); err != nil {
+			return fmt.Errorf("with both edit permissions the import may update existing rows, got %v", err)
+		}
+		if _, status, err := snapshot(); err != nil || status != consts.StatusDisabled {
+			return fmt.Errorf("the permitted import must update the item status, got %d %v", status, err)
+		}
+		return nil
+	})
+}

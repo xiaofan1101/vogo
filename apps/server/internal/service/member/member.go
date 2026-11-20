@@ -506,10 +506,20 @@ func (s *sMember) ExportCSVPage(ctx context.Context, input model.MemberCSVExport
 	return result, err
 }
 
+// ImportCSV 逐行新建会员。进程内同时运行的导入数有上限；账号已存在的行在写库前直接记失败，不做密码哈希。
 func (s *sMember) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImportResult, error) {
+	release, err := acquireMemberImportSlot()
+	if err != nil {
+		return model.CSVImportResult{}, err
+	}
+	defer release()
 	records, err := systemservice.DecodeCSVImport(reader, []string{"username", "password"}, 2000)
 	if err != nil {
 		return model.CSVImportResult{}, systemservice.CsvImportClientError(err)
+	}
+	existing, err := existingImportMemberUsernames(ctx, bizctx.TenantIDOrDefault(ctx), records)
+	if err != nil {
+		return model.CSVImportResult{}, err
 	}
 	result := model.CSVImportResult{Errors: []string{}}
 	seenUsernames := make(map[string]struct{}, len(records))
@@ -527,6 +537,10 @@ func (s *sMember) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImp
 			continue
 		}
 		seenUsernames[normalizedUsername] = struct{}{}
+		if _, taken := existing[normalizedUsername]; taken {
+			systemservice.AppendCSVImportFailure(&result, line, fmt.Errorf("会员账号已存在"))
+			continue
+		}
 		gender, genderErr := systemservice.ParseCSVInt(record["gender"], 0)
 		if genderErr == nil && (gender < 0 || gender > 2) {
 			genderErr = fmt.Errorf("gender 只能是 0、1 或 2")

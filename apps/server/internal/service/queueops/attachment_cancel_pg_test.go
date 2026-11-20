@@ -2,6 +2,7 @@ package queueops
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -13,12 +14,12 @@ import (
 	"vogo/utility"
 )
 
-// insertAttachmentRecord 写入一条附件元数据；deletedBy 非空时表示已删除、在回收站中。
-func insertAttachmentRecord(t *testing.T, tenantID string, deletedBy *int64) int64 {
+// insertAttachmentRecord 写入一条附件元数据；owner 非空时表示由他上传并删除、在回收站中。
+func insertAttachmentRecord(t *testing.T, tenantID string, owner *int64) int64 {
 	t.Helper()
 	id := utility.GenID()
-	if _, err := g.DB().Exec(context.Background(), `INSERT INTO shared.sys_attachment (id, tenant_id, name, url, size, deleted_at, deleted_by)
-		VALUES ($1, $2, 'a.png', 'u', 1, CASE WHEN $3::bigint IS NULL THEN NULL ELSE NOW() END, $3)`, id, tenantID, deletedBy); err != nil {
+	if _, err := g.DB().Exec(context.Background(), `INSERT INTO shared.sys_attachment (id, tenant_id, name, url, size, created_by, deleted_at, deleted_by)
+		VALUES ($1, $2, 'a.png', 'u', 1, $3, CASE WHEN $3::bigint IS NULL THEN NULL ELSE NOW() END, $3)`, id, tenantID, owner); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
@@ -27,10 +28,24 @@ func insertAttachmentRecord(t *testing.T, tenantID string, deletedBy *int64) int
 	return id
 }
 
+// insertAdminUser 写入一个没有角色的后台账号，撤回、重试永久删除时按「仅本人」判断附件数据范围。
+func insertAdminUser(t *testing.T, tenantID string) int64 {
+	t.Helper()
+	id := utility.GenID()
+	if _, err := g.DB().Exec(context.Background(), `INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, status)
+		VALUES ($1, $2, $3, 'unusable-test-hash', '队列操作人', 1)`, id, tenantID, fmt.Sprintf("queue_actor_%d", id)); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = g.DB().Exec(context.Background(), "DELETE FROM shared.admin_user WHERE id=$1", id)
+	})
+	return id
+}
+
 // 取消待处理的永久删除：撤回永久删除申请，文件留在回收站且可以恢复；处理中的清理不能取消。
 func TestCancellingAPurgeKeepsTheFileRestorablePostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
-	actor := utility.GenID()
+	actor := insertAdminUser(t, tenantID)
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: actor})
 	pending := insertAttachmentQueueItem(t, tenantID, insertAttachmentRecord(t, tenantID, &actor), "pending", "")
 	if _, err := g.DB().Exec(context.Background(), "UPDATE shared.sys_attachment_delete_queue SET purge_requested=TRUE WHERE id=$1", pending); err != nil {
@@ -60,9 +75,10 @@ func TestCancellingAPurgeKeepsTheFileRestorablePostgres(t *testing.T) {
 // 绕过「导出文件只由提交人下载」和字段权限，所以不能取消。
 func TestSystemGeneratedPurgeCannotBeCancelledPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
-	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
+	actor := insertAdminUser(t, tenantID)
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: actor})
 	attachmentID := utility.GenID()
-	if _, err := g.DB().Exec(context.Background(), `INSERT INTO shared.sys_attachment (id, tenant_id, name, url, deleted_at, deleted_by) VALUES ($1, $2, 'users.csv', 'u', NOW(), 0)`, attachmentID, tenantID); err != nil {
+	if _, err := g.DB().Exec(context.Background(), `INSERT INTO shared.sys_attachment (id, tenant_id, name, url, created_by, deleted_at, deleted_by) VALUES ($1, $2, 'users.csv', 'u', $3, NOW(), 0)`, attachmentID, tenantID, actor); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
@@ -72,8 +88,17 @@ func TestSystemGeneratedPurgeCannotBeCancelledPostgres(t *testing.T) {
 	if _, err := g.DB().Exec(context.Background(), "UPDATE shared.sys_attachment_delete_queue SET purge_requested=TRUE WHERE id=$1", pending); err != nil {
 		t.Fatal(err)
 	}
-	if err := QueueOps().Cancel(ctx, QueueAttachment, pending); err == nil {
-		t.Fatal("the purge of a system-generated file must not be withdrawn")
+	if err := QueueOps().Cancel(ctx, QueueAttachment, pending); err == nil || !strings.Contains(err.Error(), "系统生成的文件到期清理不能撤回") {
+		t.Fatalf("the purge of a system-generated file must not be withdrawn, got %v", err)
+	}
+	list, err := QueueOps().List(ctx, &model.QueueListInput{Queue: QueueAttachment, Page: 1, PageSize: 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range list.Items {
+		if item.Id == pending && item.CanCancel {
+			t.Fatalf("the purge of a system-generated file must not offer cancellation: %+v", item)
+		}
 	}
 	row, err := g.DB().GetOne(context.Background(), "SELECT status, purge_requested FROM shared.sys_attachment_delete_queue WHERE id=$1", pending)
 	if err != nil {

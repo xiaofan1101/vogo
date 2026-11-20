@@ -40,10 +40,7 @@ func (s *sDept) List(ctx context.Context) (model.DeptListOutput, error) {
 		return nil, err
 	}
 	if dataScope.Scope != DataScopeAll {
-		deptIds := dataScope.DeptTreeIds
-		if dataScope.DeptId > 0 {
-			deptIds = MergeDataScopeDeptIds([]int64{dataScope.DeptId}, deptIds)
-		}
+		deptIds := scopedVisibleDeptIds(dataScope)
 		if len(deptIds) > 0 {
 			query = query.Where(fmt.Sprintf("d.id IN (%s)", BuildQuestionPlaceholders(len(deptIds))), int64Args(deptIds)...)
 		} else {
@@ -98,6 +95,15 @@ func (s *sDept) List(ctx context.Context) (model.DeptListOutput, error) {
 	return buildVisibleDeptTree(flat), nil
 }
 
+// scopedVisibleDeptIds 数据范围受限时能看到的部门：范围内的部门加上自己所在的部门；不补范围外的上级，
+// 上级不可见的部门作为树的根返回。全部数据范围不经过这里。
+func scopedVisibleDeptIds(scope DataScopeContext) []int64 {
+	if scope.DeptId > 0 {
+		return MergeDataScopeDeptIds([]int64{scope.DeptId}, scope.DeptTreeIds)
+	}
+	return scope.DeptTreeIds
+}
+
 // ensureTopLevelDeptManageableTx 顶级部门不在任何部门的数据范围之内，只有全部数据范围的人能新建顶级部门
 // 或把部门移到顶级；已经在顶级的部门照常按自身的数据范围修改。
 func ensureTopLevelDeptManageableTx(ctx context.Context, tx gdb.TX, tenantId string, deptId int64) error {
@@ -132,6 +138,10 @@ func ensureDeptSubtreeManageable(ctx context.Context, deptId int64) error {
 
 // Edit 创建或更新部门
 func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
+	// 只有 0 表示顶级；负数会同时跳过顶级部门和上级部门的权限检查。
+	if req.Pid < 0 {
+		return inputerror.Invalid("上级部门无效")
+	}
 	return tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		requestContext := bizctx.Current(ctx)
 		tenantId := requestContext.TenantID
@@ -164,7 +174,7 @@ func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 				return err
 			}
 		}
-		if err := ensureDeptLeaderTx(ctx, tx, tenantId, req.LeaderUserId); err != nil {
+		if err := ensureDeptLeaderTx(ctx, tx, tenantId, req.Id, req.LeaderUserId); err != nil {
 			return err
 		}
 		// 计算 level 和 tree_path
@@ -255,8 +265,9 @@ func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 	})
 }
 
-// ensureDeptLeaderTx 确认负责人是本租户未删除的用户；0 表示不指定负责人。
-func ensureDeptLeaderTx(ctx context.Context, tx gdb.TX, tenantId string, leaderUserId int64) error {
+// ensureDeptLeaderTx 确认负责人是本租户未删除的用户；0 表示不指定负责人。部门列表会显示负责人的姓名，
+// 新设或更换的负责人还必须在操作人的数据范围内；修改部门时负责人没变，不重新检查数据范围。
+func ensureDeptLeaderTx(ctx context.Context, tx gdb.TX, tenantId string, deptId, leaderUserId int64) error {
 	if leaderUserId == 0 {
 		return nil
 	}
@@ -268,7 +279,16 @@ func ensureDeptLeaderTx(ctx context.Context, tx gdb.TX, tenantId string, leaderU
 	if leader.Int64() == 0 {
 		return inputerror.Invalid("负责人不存在或已删除")
 	}
-	return nil
+	if deptId > 0 {
+		current, err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{Id: deptId, TenantId: tenantId}).Fields("leader_user_id").Value()
+		if err != nil {
+			return err
+		}
+		if current.Int64() == leaderUserId {
+			return nil
+		}
+	}
+	return checkUserDataScopeAccessTx(ctx, tx, leaderUserId)
 }
 
 // ensureNotDeptLeaderTx 阻止删除仍担任部门负责人的用户，避免部门指向已删除的账号。

@@ -5,8 +5,10 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/net/ghttp"
 
 	v1 "vogo/api/admin/system"
+	"vogo/internal/consts"
 	"vogo/internal/model"
 	notificationservice "vogo/internal/service/notification"
 )
@@ -84,16 +86,31 @@ func (c *cNotice) Clear(ctx context.Context, req *v1.NoticeInboxClearReq) (*v1.N
 	return &v1.NoticeInboxClearRes{}, notificationservice.Notice().ClearInbox(ctx)
 }
 
+// inboxStreamHeartbeat 是收件箱推送的心跳间隔，每次心跳都复核一次会话。
+const inboxStreamHeartbeat = 25 * time.Second
+
 func (c *cNotice) Stream(ctx context.Context, req *v1.NoticeInboxStreamReq) (*v1.NoticeInboxStreamRes, error) {
 	r := g.RequestFromCtx(ctx)
+	sessionId := r.GetCtxVar(consts.CtxKeySessionId).String()
+	sessionVersion := r.GetCtxVar(consts.CtxKeySessionVersion).Int64()
+	events, unsubscribe, err := notificationservice.Notice().SubscribeInbox(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer unsubscribe()
+	err = serveInboxStream(ctx, r, events, inboxStreamHeartbeat, func(ctx context.Context) error {
+		return notificationservice.Notice().ValidateInboxStream(ctx, sessionId, sessionVersion)
+	})
+	return &v1.NoticeInboxStreamRes{}, err
+}
+
+// serveInboxStream 持续推送收件箱变化，直到客户端断开或心跳复核发现会话失效（返回该错误，连接随之结束）。
+func serveInboxStream(ctx context.Context, r *ghttp.Request, events <-chan struct{}, interval time.Duration, validate func(context.Context) error) error {
 	r.Response.Header().Set("Content-Type", "text/event-stream")
 	r.Response.Header().Set("Cache-Control", "no-cache")
 	r.Response.Header().Set("Connection", "keep-alive")
 	r.Response.Header().Set("X-Accel-Buffering", "no")
-
-	events, unsubscribe := notificationservice.Notice().SubscribeInbox(ctx)
-	defer unsubscribe()
-	heartbeat := time.NewTicker(25 * time.Second)
+	heartbeat := time.NewTicker(interval)
 	defer heartbeat.Stop()
 	r.Response.Write("event: ready\ndata: {}\n\n")
 	r.Response.Flush()
@@ -101,11 +118,17 @@ func (c *cNotice) Stream(ctx context.Context, req *v1.NoticeInboxStreamReq) (*v1
 	for {
 		select {
 		case <-ctx.Done():
-			return &v1.NoticeInboxStreamRes{}, nil
+			return nil
 		case <-events:
 			r.Response.Write("event: inbox\ndata: {}\n\n")
 			r.Response.Flush()
 		case <-heartbeat.C:
+			if err := validate(ctx); err != nil {
+				if ctx.Err() != nil {
+					return nil
+				}
+				return err
+			}
 			r.Response.Write(": heartbeat\n\n")
 			r.Response.Flush()
 		}

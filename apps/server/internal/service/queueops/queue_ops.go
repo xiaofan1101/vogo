@@ -154,10 +154,23 @@ func (s *Service) listCoreQueue(ctx context.Context, input *model.QueueListInput
 				Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows); err != nil {
 				return err
 			}
+			// 只有待撤回或可重试的永久删除申请才需要判断数据范围和是否系统生成。
+			purgeIDs := make([]int64, 0, len(rows))
+			for _, row := range rows {
+				if row.PurgeRequested && (canCancelQueueStatus(input.Queue, row.Status) || canRetryQueueStatus(input.Queue, row.Status)) {
+					purgeIDs = append(purgeIDs, row.AttachmentId)
+				}
+			}
+			accesses, err := systemservice.AttachmentPurgeAccessTx(ctx, tx, tenantID, purgeIDs)
+			if err != nil {
+				return err
+			}
 			for _, row := range rows {
 				item := queueItem(input.Queue, row.Id, fmt.Sprintf("附件 %d", row.AttachmentId), row.Status,
 					row.RetryCount, row.Error, formatTime(row.CreatedAt), formatTime(row.ProcessedAt))
-				item.CanCancel = item.CanCancel && row.PurgeRequested
+				canRetry, cancelErr := attachmentQueueActions(row.PurgeRequested, accesses[row.AttachmentId])
+				item.CanCancel = item.CanCancel && cancelErr == nil
+				item.CanRetry = item.CanRetry && canRetry
 				output.Items = append(output.Items, item)
 			}
 		case QueueExport:
@@ -234,7 +247,8 @@ func (s *Service) listCoreQueue(ctx context.Context, input *model.QueueListInput
 	return output, err
 }
 
-// Retry 把选中的失败项重新排队；任一项已不是失败状态时整批都不改动。
+// Retry 把选中的失败项重新排队。所有项在同一个事务里处理（每项的租户事务都加入这一事务），
+// 任一项不能重试（已不是失败状态、不在数据范围内或缺少导出权限）时整批回滚，前面已处理的项也不保留。
 // sessionVersion 是操作人当前的登录会话版本，导出任务按它重新执行。
 func (s *Service) Retry(ctx context.Context, queue string, ids []int64, sessionVersion int64) error {
 	ids, err := batchids.NormalizeInt64(ids)
@@ -256,6 +270,9 @@ func (s *Service) retryOne(ctx context.Context, queue string, id, sessionVersion
 	case QueueExport:
 		return exporttask.ExportTask().Retry(ctx, id, sessionVersion)
 	case QueueAttachment:
+		if err := s.checkAttachmentRetry(ctx, id); err != nil {
+			return err
+		}
 		// do 结构里的 nil 不会写入，清空上次的处理时间要用普通结构。
 		return s.updateCoreStatus(ctx, queue, id, []string{"failed"}, struct {
 			Status      string      `orm:"status"`
@@ -284,33 +301,83 @@ func (s *Service) Cancel(ctx context.Context, queue string, id int64) error {
 	}
 }
 
-// cancelAttachmentQueueItem 撤回待处理的永久删除申请，文件留在回收站、可以恢复。其他清理针对的都是
-// 已无附件记录指向的对象（上传登记失败的残留、替换后的旧内容），不计存储配额，撤销后会成为绕过配额的孤儿对象，不能撤销。
+// cancelAttachmentQueueItem 撤回待处理的永久删除申请，文件留在回收站、可以恢复。规则见 attachmentQueueActions，
+// 与列表的撤回按钮一致。
 func (s *Service) cancelAttachmentQueueItem(ctx context.Context, id int64) error {
 	tenantID := bizctx.TenantID(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		row, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{Id: id, TenantId: tenantID}).
-			WhereIn("status", cancellableQueueStatuses(QueueAttachment)).Fields("attachment_id,purge_requested").LockUpdate().One()
+		_, cancelErr, err := lockAttachmentQueueItemTx(ctx, tx, tenantID, id, cancellableQueueStatuses(QueueAttachment))
 		if err != nil {
 			return err
 		}
-		if row.IsEmpty() {
-			return inputError("队列项不存在或状态已变化")
-		}
-		if !row["purge_requested"].Bool() {
-			return inputError("无主文件的清理不能撤销，只有永久删除申请可以撤回")
-		}
-		generated, err := systemservice.IsSystemDeletedAttachmentTx(ctx, tx, tenantID, row["attachment_id"].Int64())
-		if err != nil {
-			return err
-		}
-		if generated {
-			return inputError("系统生成的文件到期清理不能撤回")
+		if cancelErr != nil {
+			return cancelErr
 		}
 		_, err = dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{Id: id, TenantId: tenantID}).
 			Data(do.SysAttachmentDeleteQueue{Status: systemservice.AttachmentQueueStatusDone, PurgeRequested: false, Error: "已由管理员撤回永久删除，文件保留在回收站", ProcessedAt: gtime.Now()}).Update()
 		return err
 	})
+}
+
+// checkAttachmentRetry 锁住失败的附件清理项并按 attachmentQueueActions 校验能否重试，与列表的重试按钮一致。
+func (s *Service) checkAttachmentRetry(ctx context.Context, id int64) error {
+	tenantID := bizctx.TenantID(ctx)
+	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		canRetry, _, err := lockAttachmentQueueItemTx(ctx, tx, tenantID, id, []string{"failed"})
+		if err != nil {
+			return err
+		}
+		if !canRetry {
+			return attachmentOutOfScopeError()
+		}
+		return nil
+	})
+}
+
+// lockAttachmentQueueItemTx 锁住处于给定状态的附件清理项，返回它能否重试以及不能撤回的原因。
+func lockAttachmentQueueItemTx(ctx context.Context, tx gdb.TX, tenantID string, id int64, statuses []string) (canRetry bool, cancelErr, err error) {
+	row, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{Id: id, TenantId: tenantID}).
+		WhereIn("status", statuses).Fields("attachment_id,purge_requested").LockUpdate().One()
+	if err != nil {
+		return false, nil, err
+	}
+	if row.IsEmpty() {
+		return false, nil, inputError("队列项不存在或状态已变化")
+	}
+	attachmentID, purgeRequested := row["attachment_id"].Int64(), row["purge_requested"].Bool()
+	var access systemservice.AttachmentPurgeAccess
+	if purgeRequested {
+		accesses, err := systemservice.AttachmentPurgeAccessTx(ctx, tx, tenantID, []int64{attachmentID})
+		if err != nil {
+			return false, nil, err
+		}
+		access = accesses[attachmentID]
+	}
+	canRetry, cancelErr = attachmentQueueActions(purgeRequested, access)
+	return canRetry, cancelErr, nil
+}
+
+// attachmentQueueActions 是附件清理项能否撤回、重试的唯一规则，列表按钮与撤回、重试的校验共用：
+//   - 无主文件的清理（上传登记失败的残留、替换后的旧内容）不计存储配额，撤销后会成为绕过配额的孤儿对象，不能撤销；
+//   - 系统生成文件的到期清理不能撤回：撤回会让导出文件进入回收站，被恢复后绕过只由提交人下载和字段权限；
+//   - 用户申请的永久删除针对上传人的文件，撤回、重试都要求附件在操作人的附件数据范围内（与附件列表同一规则）。
+//
+// 前两类不属于任何人的数据范围，可以重试。返回的 cancelErr 为空表示可以撤回。
+func attachmentQueueActions(purgeRequested bool, access systemservice.AttachmentPurgeAccess) (canRetry bool, cancelErr error) {
+	switch {
+	case !purgeRequested:
+		return true, inputError("无主文件的清理不能撤销，只有永久删除申请可以撤回")
+	case access.SystemGenerated:
+		return true, inputError("系统生成的文件到期清理不能撤回")
+	case !access.WithinDataScope:
+		return false, attachmentOutOfScopeError()
+	default:
+		return true, nil
+	}
+}
+
+func attachmentOutOfScopeError() error {
+	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "附件不在你的数据权限范围内，不能撤回或重试它的永久删除")
 }
 
 func (s *Service) updateCoreStatus(ctx context.Context, queue string, id int64, from []string, data any) error {

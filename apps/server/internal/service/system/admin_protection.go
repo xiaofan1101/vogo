@@ -91,6 +91,76 @@ func ensureOwnAdminRoleKeptTx(ctx context.Context, tx gdb.TX, tenantId string, t
 	return nil
 }
 
+// tenantAdminGuard 保证租户里始终留有有效的管理员。会让管理员减少的操作（编辑账号、移出角色成员、停用、锁定、删除账号）
+// 在事务开头取租户级管理员锁并记下当时的管理员人数，写入后再数一次：原来有、写入后一个不剩就拒绝并回滚。
+// 两个管理员同时移除对方时，后取到锁的一方读到前一方已提交的结果，不会都通过检查。
+// 此刻有效的和长期有效（没有到期时间）的分别计数：只看此刻会放过把最后一个长期管理员设成稍后到期。
+type tenantAdminGuard struct {
+	tenantId string
+	before   tenantAdminCounts
+}
+
+type tenantAdminCounts struct {
+	effective int
+	lasting   int
+}
+
+// lockTenantAdminRoleTx 取租户级管理员锁，事务结束时释放。所有会减少管理员的路径都先取它，再读写任何账号和角色。
+func lockTenantAdminRoleTx(ctx context.Context, tx gdb.TX, tenantId string) error {
+	_, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", tenantId+":admin-role")
+	return err
+}
+
+func guardTenantAdminsTx(ctx context.Context, tx gdb.TX, tenantId string) (tenantAdminGuard, error) {
+	if err := lockTenantAdminRoleTx(ctx, tx, tenantId); err != nil {
+		return tenantAdminGuard{}, err
+	}
+	before, err := countTenantAdminsTx(ctx, tx, tenantId)
+	if err != nil {
+		return tenantAdminGuard{}, err
+	}
+	return tenantAdminGuard{tenantId: tenantId, before: before}, nil
+}
+
+// ensureRemainTx 在写入之后调用；没取锁的零值不做检查。
+func (g tenantAdminGuard) ensureRemainTx(ctx context.Context, tx gdb.TX) error {
+	if g.before.effective == 0 && g.before.lasting == 0 {
+		return nil
+	}
+	after, err := countTenantAdminsTx(ctx, tx, g.tenantId)
+	if err != nil {
+		return err
+	}
+	if (g.before.effective > 0 && after.effective == 0) || (g.before.lasting > 0 && after.lasting == 0) {
+		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "租户必须至少保留一个有效的管理员账号")
+	}
+	return nil
+}
+
+// countTenantAdminsTx 数持有内置管理员角色、且启用、在有效期内、未被锁定的账号，以及其中没有到期时间的账号；
+// 内置角色本身必须永久启用，身份源映射不授予内置角色，只看手工授予的关联。
+func countTenantAdminsTx(ctx context.Context, tx gdb.TX, tenantId string) (tenantAdminCounts, error) {
+	adminRoles, err := builtinRoleIdsByCodeTx(ctx, tx, tenantId, builtinAdminRoleCodes)
+	if err != nil || len(adminRoles) == 0 {
+		return tenantAdminCounts{}, err
+	}
+	holders := dao.AdminUserRole.Ctx(ctx).TX(tx).Fields("user_id").Where(do.AdminUserRole{TenantId: tenantId}).WhereIn("role_id", adminRoles)
+	effective := dao.AdminUser.Ctx(ctx).TX(tx).
+		Where(do.AdminUser{TenantId: tenantId, Status: consts.StatusEnabled}).
+		WhereIn("id", holders).
+		Where("(valid_from IS NULL OR valid_from <= NOW())").
+		Where("(valid_until IS NULL OR valid_until >= NOW())").
+		Where("(locked_until IS NULL OR locked_until <= NOW())")
+	var counts tenantAdminCounts
+	if counts.effective, err = effective.Clone().Count(); err != nil {
+		return tenantAdminCounts{}, err
+	}
+	if counts.lasting, err = effective.Clone().WhereNull("valid_until").Count(); err != nil {
+		return tenantAdminCounts{}, err
+	}
+	return counts, nil
+}
+
 // ensureOwnDeptChangeAllowedTx 数据范围按自己的部门计算，范围受限时改自己的部门可能把自己移出范围、再也改不回来。
 func ensureOwnDeptChangeAllowedTx(ctx context.Context, tx gdb.TX, targetId int64) error {
 	if targetId != bizctx.UserID(ctx) {

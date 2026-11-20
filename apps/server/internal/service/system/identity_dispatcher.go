@@ -169,6 +169,19 @@ func scanIdentityCandidates(ctx context.Context, cursor *string) ([]identityCand
 		if err != nil {
 			g.Log().Warningf(ctx, "身份源调度候选读取失败 tenant=%s error=%s", tenant, safelog.DiagnosticError(err))
 		}
+		cleanupExpiredIdentityTickets(ctx, tenant)
 	}
 	return result, nil
+}
+
+// cleanupExpiredIdentityTickets 在单独的短事务里清理租户过期的登录票据：只接 SAML/OIDC 的租户不会成为同步候选，
+// 清理不能依赖领取同步任务；失败只记日志，不影响候选扫描。
+func cleanupExpiredIdentityTickets(ctx context.Context, tenant string) {
+	child, stop := context.WithTimeout(bizctx.WithValues(ctx, bizctx.Values{TenantID: tenant}), time.Second)
+	defer stop()
+	if err := tenancy.Service().WithTenantContext(child, tenant, func(ctx context.Context, tx gdb.TX) error {
+		return cleanupExpiredIdentityTicketsTx(ctx, tx, tenant)
+	}); err != nil {
+		g.Log().Warningf(ctx, "身份源过期登录票据清理失败 tenant=%s error=%s", tenant, safelog.DiagnosticError(err))
+	}
 }

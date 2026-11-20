@@ -54,11 +54,14 @@ var exportTypePermission = map[string]string{
 	"login_log": "monitor:login-log:list",
 }
 
+// exportTaskEnvelope 保存在任务的 query 里。FieldRefs 与 DataScope 在文件生成后写入，
+// 分别记下文件包含的字段和生成时操作人的数据范围，下载时据此复核。
 type exportTaskEnvelope struct {
-	FieldRefs           []string       `json:"fieldRefs,omitempty"`
-	ActorUserId         int64          `json:"actorUserId"`
-	ActorSessionVersion int64          `json:"actorSessionVersion"`
-	Filters             map[string]any `json:"filters"`
+	FieldRefs           []string                         `json:"fieldRefs,omitempty"`
+	DataScope           *systemservice.DataScopeCoverage `json:"dataScope,omitempty"`
+	ActorUserId         int64                            `json:"actorUserId"`
+	ActorSessionVersion int64                            `json:"actorSessionVersion"`
+	Filters             map[string]any                   `json:"filters"`
 }
 
 type sExportTask struct{}
@@ -393,7 +396,8 @@ func (s *sExportTask) Download(ctx context.Context, id int64) (*model.ExportTask
 				artifactFields = append(artifactFields, systemservice.FieldColumnRef(systemservice.ExportFieldResources[exportType], column))
 			}
 		}
-		return nil
+		// 操作人被降权后，保留期内的旧文件可能超出现在能看的数据。
+		return ensureExportDataScopeCovers(ctx, exportType, envelope.DataScope)
 	})
 	if err != nil {
 		return nil, err
@@ -503,6 +507,11 @@ func (s *sExportTask) processClaimed(ctx context.Context, task entity.SysExportT
 	if !allowed {
 		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "导出权限已失效")
 	}
+	// 生成前记下数据范围：文件内容不超出这个范围，下载时据此复核。
+	dataScope, err := currentExportDataScope(workerCtx, task.ExportType)
+	if err != nil {
+		return err
+	}
 	artifact, err := buildExportTaskFile(workerCtx, task.ExportType, envelope)
 	if err != nil {
 		return err
@@ -516,6 +525,7 @@ func (s *sExportTask) processClaimed(ctx context.Context, task entity.SysExportT
 		return err
 	}
 	envelope.FieldRefs = artifact.Download.FieldRefs
+	envelope.DataScope = &dataScope
 	retentionDays := systemconfig.Config().RuntimeIntForTenant(workerCtx, task.TenantId, "export.retentionDays", 7)
 	if retentionDays < 1 {
 		retentionDays = 1
@@ -528,6 +538,9 @@ func (s *sExportTask) processClaimed(ctx context.Context, task entity.SysExportT
 			return err
 		}
 		if err := systemservice.CheckExportFieldRefs(ctx, envelope.FieldRefs); err != nil {
+			return err
+		}
+		if err := ensureExportDataScopeNotWidened(ctx, task.ExportType, dataScope); err != nil {
 			return err
 		}
 		result, err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: task.Id, TenantId: task.TenantId, Status: "running"}).

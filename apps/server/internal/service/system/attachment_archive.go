@@ -8,8 +8,10 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
+	"time"
 	"unicode"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -28,19 +30,40 @@ const (
 	attachmentNameMaxLength   = 255
 	// 每个打包下载都在临时盘完整生成 zip（最大 500 MB），限制同时进行的数量，避免并发请求写满临时盘。
 	maxConcurrentAttachmentArchives = 4
+	// 一个打包下载从占用名额起最多持续的时间（打包加写出）。500 MB 在 10 分钟内写完约需 0.85 MB/s；
+	// 到点后读取存储和写出响应都会失败并释放名额，慢速读取的客户端不能一直占着全站名额。
+	attachmentArchiveTimeLimit = 10 * time.Minute
 )
 
-var attachmentArchiveSlots = make(chan struct{}, maxConcurrentAttachmentArchives)
+// attachmentArchiveOwners 记录正在打包下载的账号。每个账号最多占一个名额，记录数就是全站正在进行的数量。
+var (
+	attachmentArchiveMu     sync.Mutex
+	attachmentArchiveOwners = make(map[string]struct{}, maxConcurrentAttachmentArchives)
+)
 
-// acquireAttachmentArchiveSlot 占用一个打包名额；名额用完时直接提示稍后重试，不让请求排队占着连接。
-func acquireAttachmentArchiveSlot() (func(), error) {
-	select {
-	case attachmentArchiveSlots <- struct{}{}:
-		var once sync.Once
-		return func() { once.Do(func() { <-attachmentArchiveSlots }) }, nil
-	default:
+// acquireAttachmentArchiveSlot 为账号占用一个打包名额；账号已有打包下载或全站名额用完时直接提示，不让请求排队占着连接。
+func acquireAttachmentArchiveSlot(owner string) (func(), error) {
+	attachmentArchiveMu.Lock()
+	defer attachmentArchiveMu.Unlock()
+	if _, busy := attachmentArchiveOwners[owner]; busy {
+		return nil, inputerror.Invalid("已有打包下载正在进行，请等它完成后再试")
+	}
+	if len(attachmentArchiveOwners) >= maxConcurrentAttachmentArchives {
 		return nil, inputerror.Invalid("当前打包下载较多，请稍后重试")
 	}
+	attachmentArchiveOwners[owner] = struct{}{}
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			attachmentArchiveMu.Lock()
+			defer attachmentArchiveMu.Unlock()
+			delete(attachmentArchiveOwners, owner)
+		})
+	}, nil
+}
+
+func attachmentArchiveOwner(tenantId string, userId int64) string {
+	return tenantId + ":" + strconv.FormatInt(userId, 10)
 }
 
 // Rename 修改文件名（下载时使用的名称）；后缀必须不变，存储里的对象不动。
@@ -84,9 +107,9 @@ func validateAttachmentName(name string) error {
 }
 
 // DownloadArchive 把选中的文件打成 zip 写出。先检查每个文件的数据范围、数量与总大小，
-// 再在临时文件里完整打包；全部文件读取成功后才调用 open（调用方此时写响应头）输出，
-// 中途读不到文件时整个下载失败，不会发出残缺的 zip。
-func (s *sAttachment) DownloadArchive(ctx context.Context, ids []int64, open func(size int64) io.Writer) error {
+// 再在临时文件里完整打包；全部文件读取成功后才调用 open（调用方此时按 deadline 设置写出截止时间、
+// 写响应头）输出，中途读不到文件时整个下载失败，不会发出残缺的 zip。open 返回错误时不写出任何内容。
+func (s *sAttachment) DownloadArchive(ctx context.Context, ids []int64, open func(size int64, deadline time.Time) (io.Writer, error)) error {
 	if len(ids) > attachmentArchiveMaxFiles {
 		return inputerror.Invalid(fmt.Sprintf("一次最多打包下载 %d 个文件", attachmentArchiveMaxFiles))
 	}
@@ -114,11 +137,14 @@ func (s *sAttachment) DownloadArchive(ctx context.Context, ids []int64, open fun
 	if err != nil {
 		return err
 	}
-	release, err := acquireAttachmentArchiveSlot()
+	release, err := acquireAttachmentArchiveSlot(attachmentArchiveOwner(tenantId, bizctx.UserID(ctx)))
 	if err != nil {
 		return err
 	}
 	defer release()
+	deadline := time.Now().Add(attachmentArchiveTimeLimit)
+	ctx, cancel := context.WithDeadline(ctx, deadline)
+	defer cancel()
 	archive, err := os.CreateTemp("", "vogo-archive-*.zip")
 	if err != nil {
 		return err
@@ -143,7 +169,11 @@ func (s *sAttachment) DownloadArchive(ctx context.Context, ids []int64, open fun
 	if _, err := archive.Seek(0, io.SeekStart); err != nil {
 		return err
 	}
-	_, err = io.Copy(open(size), archive)
+	writer, err := open(size, deadline)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(writer, archive)
 	return err
 }
 

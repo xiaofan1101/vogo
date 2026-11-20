@@ -23,6 +23,7 @@ import (
 	"vogo/internal/relations"
 	"vogo/internal/service/audituser"
 	notificationinbox "vogo/internal/service/notification/inbox"
+	systemservice "vogo/internal/service/system"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
@@ -365,8 +366,19 @@ func (s *sNotice) ClearInbox(ctx context.Context) error {
 	return err
 }
 
-func (s *sNotice) SubscribeInbox(ctx context.Context) (<-chan struct{}, func()) {
+// SubscribeInbox 登记当前账号的收件箱推送连接；账号或本进程的连接数到上限时返回错误。
+func (s *sNotice) SubscribeInbox(ctx context.Context) (<-chan struct{}, func(), error) {
 	return inboxNoticeHub.subscribe(bizctx.TenantIDOrDefault(ctx), bizctx.UserID(ctx))
+}
+
+// ValidateInboxStream 收件箱推送是长连接，鉴权中间件只在建立时检查一次；心跳时按同样的规则复核
+// 在线会话标记（退出登录、被踢下线）、会话版本、身份源和账号状态，任一失效即返回错误。
+func (s *sNotice) ValidateInboxStream(ctx context.Context, sessionId string, sessionVersion int64) error {
+	tenantId, userId := bizctx.TenantIDOrDefault(ctx), bizctx.UserID(ctx)
+	if !systemservice.Online().MatchSession(ctx, tenantId, userId, sessionId) {
+		return systemservice.AuthSessionExpiredError()
+	}
+	return systemservice.ValidateAdminCSVExportActor(ctx, tenantId, userId, sessionVersion)
 }
 
 func (s *sNotice) InboxDetail(ctx context.Context, id int64) (*model.NoticeInboxItem, error) {

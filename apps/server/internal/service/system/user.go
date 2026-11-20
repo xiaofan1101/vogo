@@ -563,6 +563,14 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 		invalidateSessions   bool
 	)
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		// 编辑已有账号可能移除管理员角色、停用或改有效期，先取租户级管理员锁，写入后确认还有管理员。
+		var admins tenantAdminGuard
+		if req.Id > 0 {
+			var guardErr error
+			if admins, guardErr = guardTenantAdminsTx(ctx, tx, tenantId); guardErr != nil {
+				return guardErr
+			}
+		}
 		if err := ValidateFieldServiceInput(ctx, "system:user", req); err != nil {
 			return err
 		}
@@ -850,6 +858,9 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			if err := replaceUserDeptScopeIdsTx(ctx, tx, tenantId, targetUserId, req.DeptScopeIds, userId); err != nil {
 				return err
 			}
+		}
+		if err := admins.ensureRemainTx(ctx, tx); err != nil {
+			return err
 		}
 		invalidateSessions = invalidateSessions || accountAccessChanged
 		if invalidateSessions {
@@ -1140,6 +1151,10 @@ func (s *sUser) Delete(ctx context.Context, ids []int64) error {
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		admins, err := guardTenantAdminsTx(ctx, tx, tenantId)
+		if err != nil {
+			return err
+		}
 		superRoleId, err := lockPlatformSuperAdminRole(ctx, tenantId)
 		if err != nil {
 			return err
@@ -1195,7 +1210,7 @@ func (s *sUser) Delete(ctx context.Context, ids []int64) error {
 				return err
 			}
 		}
-		return nil
+		return admins.ensureRemainTx(ctx, tx)
 	})
 	if err != nil {
 		return err
@@ -1220,6 +1235,14 @@ func (s *sUser) SetStatus(ctx context.Context, ids []int64, status int) error {
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		// 启用不会减少管理员，只有停用需要租户级管理员锁。
+		var admins tenantAdminGuard
+		if status != consts.StatusEnabled {
+			var guardErr error
+			if admins, guardErr = guardTenantAdminsTx(ctx, tx, tenantId); guardErr != nil {
+				return guardErr
+			}
+		}
 		superRoleId, err := lockPlatformSuperAdminRole(ctx, tenantId)
 		if err != nil {
 			return err
@@ -1267,7 +1290,7 @@ func (s *sUser) SetStatus(ctx context.Context, ids []int64, status int) error {
 				}
 			}
 		}
-		return nil
+		return admins.ensureRemainTx(ctx, tx)
 	})
 	if err != nil {
 		return err
@@ -1430,6 +1453,11 @@ func (s *sUser) Lock(ctx context.Context, id int64, lockedUntil *gtime.Time) err
 	}
 
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		// 锁定期间账号不能登录，与停用一样可能让租户没有可用的管理员。
+		admins, err := guardTenantAdminsTx(ctx, tx, tenantId)
+		if err != nil {
+			return err
+		}
 		if err := checkUserDataScopeAccessTx(ctx, tx, id); err != nil {
 			return err
 		}
@@ -1454,6 +1482,9 @@ func (s *sUser) Lock(ctx context.Context, id int64, lockedUntil *gtime.Time) err
 		}
 		if affected != 1 {
 			return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
+		}
+		if err := admins.ensureRemainTx(ctx, tx); err != nil {
+			return err
 		}
 		return BumpAdminSessionVersionTx(ctx, tx, tenantId, id)
 	})

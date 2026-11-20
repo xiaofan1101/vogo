@@ -4,9 +4,12 @@ import (
 	"context"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/errors/gcode"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/bizctx"
+	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
@@ -21,7 +24,17 @@ const (
 	dictImportMaxItems = 1000
 	// dictImportMaxTotalItems 是单次导入的字典项总数上限；导入在一个事务里完成，避免长时间锁表。
 	dictImportMaxTotalItems = 2000
+
+	// 导入会按编码更新已有字典、按值更新已有字典项，更新已有的行还要求对应的编辑权限。
+	dictTypeEditPermission = "system:dict-type:edit"
+	dictDataEditPermission = "system:dict-data:edit"
 )
+
+// dictImportEditAccess 记录操作人能否通过导入更新已有字典、已有字典项；只新建时只需要导入权限。
+type dictImportEditAccess struct {
+	canEditTypes bool
+	canEditItems bool
+}
 
 // Export 导出本租户的字典及其全部字典项；继承的平台字典不在本租户，不会导出。
 func (s *sDictType) Export(ctx context.Context, ids []int64) (*model.DictTransfer, error) {
@@ -68,15 +81,20 @@ func (s *sDictType) Export(ctx context.Context, ids []int64) (*model.DictTransfe
 }
 
 // Import 按编码新建或更新字典、按值新建或更新字典项，沿用逐条编辑的全部校验；
-// 文件里没有的字典项保持不变。任一条不通过时整个文件都不生效，提交后清一次字典缓存。
+// 文件里没有的字典项保持不变。更新已有字典或字典项时还要求对应的编辑权限，只新建时只需要导入权限。
+// 任一条不通过时整个文件都不生效，提交后清一次字典缓存。
 func (s *sDictType) Import(ctx context.Context, data *model.DictTransfer) (model.DictImportResult, error) {
 	var result model.DictImportResult
 	if err := validateDictTransfer(ctx, data); err != nil {
 		return result, err
 	}
-	err := invalidateDictOptionsAfter(ctx, tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
+	access, err := loadDictImportEditAccess(ctx)
+	if err != nil {
+		return result, err
+	}
+	err = invalidateDictOptionsAfter(ctx, tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
 		for _, dictionary := range data.Dictionaries {
-			if err := importDictTypeTx(ctx, tx, dictionary); err != nil {
+			if err := importDictTypeTx(ctx, tx, dictionary, access); err != nil {
 				return err
 			}
 			result.Types++
@@ -88,6 +106,23 @@ func (s *sDictType) Import(ctx context.Context, data *model.DictTransfer) (model
 		return model.DictImportResult{}, err
 	}
 	return result, nil
+}
+
+func loadDictImportEditAccess(ctx context.Context) (dictImportEditAccess, error) {
+	userID := bizctx.UserID(ctx)
+	canEditTypes, err := Menu().HasAnyAccessCode(ctx, userID, []string{dictTypeEditPermission})
+	if err != nil {
+		return dictImportEditAccess{}, err
+	}
+	canEditItems, err := Menu().HasAnyAccessCode(ctx, userID, []string{dictDataEditPermission})
+	if err != nil {
+		return dictImportEditAccess{}, err
+	}
+	return dictImportEditAccess{canEditTypes: canEditTypes, canEditItems: canEditItems}, nil
+}
+
+func dictImportNoPermission(message string) error {
+	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), message)
 }
 
 func validateDictTransfer(ctx context.Context, data *model.DictTransfer) error {
@@ -130,11 +165,14 @@ func validateDictTransfer(ctx context.Context, data *model.DictTransfer) error {
 	return nil
 }
 
-func importDictTypeTx(ctx context.Context, tx gdb.TX, dictionary model.DictTransferType) error {
+func importDictTypeTx(ctx context.Context, tx gdb.TX, dictionary model.DictTransferType, access dictImportEditAccess) error {
 	tenant := bizctx.TenantIDOrDefault(ctx)
 	typeID, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: tenant, Type: dictionary.Type}).Fields("id").Value()
 	if err != nil {
 		return err
+	}
+	if typeID.Int64() > 0 && !access.canEditTypes {
+		return dictImportNoPermission(dictionary.Type + "：字典已存在，更新已有字典需要字典编辑权限")
 	}
 	if err := editDictTypeTx(ctx, tx, &model.DictTypeEditInput{
 		Id: typeID.Int64(), Name: dictionary.Name, Type: dictionary.Type,
@@ -146,6 +184,9 @@ func importDictTypeTx(ctx context.Context, tx gdb.TX, dictionary model.DictTrans
 		itemID, err := dao.SysDictData.Ctx(ctx).TX(tx).Where(do.SysDictData{TenantId: tenant, DictType: dictionary.Type, Value: item.Value}).Fields("id").Value()
 		if err != nil {
 			return err
+		}
+		if itemID.Int64() > 0 && !access.canEditItems {
+			return dictImportNoPermission(dictionary.Type + "：字典项 " + item.Value + " 已存在，更新已有字典项需要字典项编辑权限")
 		}
 		if err := editDictDataTx(ctx, tx, &model.DictDataEditInput{
 			Id: itemID.Int64(), DictType: dictionary.Type, Label: item.Label, Value: item.Value,

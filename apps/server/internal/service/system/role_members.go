@@ -37,6 +37,14 @@ func (s *sRole) updateMembers(ctx context.Context, roleId int64, userIds []int64
 	tenantId := requestContext.TenantID
 	changed := make([]int64, 0, len(userIds))
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		// 移出成员可能移除管理员角色，先取租户级管理员锁，写入后确认还有管理员。
+		var admins tenantAdminGuard
+		if !add {
+			var guardErr error
+			if admins, guardErr = guardTenantAdminsTx(ctx, tx, tenantId); guardErr != nil {
+				return guardErr
+			}
+		}
 		if err := ensureTenantRoleIdsAssignable(ctx, tenantId, []int64{roleId}); err != nil {
 			return err
 		}
@@ -68,6 +76,9 @@ func (s *sRole) updateMembers(ctx context.Context, roleId int64, userIds []int64
 			if err := ensureGrantedAccountFieldsTx(ctx, tx, tenantId, fields, changed); err != nil {
 				return err
 			}
+		}
+		if err := admins.ensureRemainTx(ctx, tx); err != nil {
+			return err
 		}
 		return ensureFieldLoosenWithinActorTx(ctx, tx, tenantId, fields)
 	})

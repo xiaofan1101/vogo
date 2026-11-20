@@ -742,19 +742,19 @@ func TestObjectStorageDeleteRejectsAnotherTenantsKey(t *testing.T) {
 // 打包下载在临时盘完整生成 zip，同时进行的数量有上限，名额用完时直接提示稍后重试。
 func TestAttachmentArchiveSlotsAreBounded(t *testing.T) {
 	releases := make([]func(), 0, maxConcurrentAttachmentArchives)
-	for range maxConcurrentAttachmentArchives {
-		release, err := acquireAttachmentArchiveSlot()
+	for index := range maxConcurrentAttachmentArchives {
+		release, err := acquireAttachmentArchiveSlot(attachmentArchiveOwner("tenant_a", int64(index+1)))
 		if err != nil {
 			t.Fatalf("a free slot must be granted, got %v", err)
 		}
 		releases = append(releases, release)
 	}
-	if _, err := acquireAttachmentArchiveSlot(); err == nil || !strings.Contains(err.Error(), "稍后重试") {
+	if _, err := acquireAttachmentArchiveSlot(attachmentArchiveOwner("tenant_b", 1)); err == nil || !strings.Contains(err.Error(), "稍后重试") {
 		t.Fatalf("archives beyond the limit must be rejected, got %v", err)
 	}
 	releases[0]()
 	releases[0]()
-	release, err := acquireAttachmentArchiveSlot()
+	release, err := acquireAttachmentArchiveSlot(attachmentArchiveOwner("tenant_b", 1))
 	if err != nil {
 		t.Fatalf("a released slot must be reusable, got %v", err)
 	}
@@ -762,4 +762,26 @@ func TestAttachmentArchiveSlotsAreBounded(t *testing.T) {
 	for _, release := range releases[1:] {
 		release()
 	}
+}
+
+// 每个账号同一时刻最多一个打包下载；同一用户 ID 在不同租户是不同账号。
+func TestAttachmentArchiveSlotIsOnePerAccount(t *testing.T) {
+	release, err := acquireAttachmentArchiveSlot(attachmentArchiveOwner("tenant_a", 7))
+	if err != nil {
+		t.Fatalf("the first archive must be granted, got %v", err)
+	}
+	if _, err := acquireAttachmentArchiveSlot(attachmentArchiveOwner("tenant_a", 7)); err == nil || !strings.Contains(err.Error(), "已有打包下载") {
+		t.Fatalf("a second archive by the same account must be rejected, got %v", err)
+	}
+	other, err := acquireAttachmentArchiveSlot(attachmentArchiveOwner("tenant_b", 7))
+	if err != nil {
+		t.Fatalf("the same user ID in another tenant is another account, got %v", err)
+	}
+	other()
+	release()
+	again, err := acquireAttachmentArchiveSlot(attachmentArchiveOwner("tenant_a", 7))
+	if err != nil {
+		t.Fatalf("the account can archive again after releasing, got %v", err)
+	}
+	again()
 }

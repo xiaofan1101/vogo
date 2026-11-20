@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"mime"
+	"net/http"
 	"strconv"
 	"time"
 
@@ -112,15 +113,25 @@ func (c *cAttachment) Rename(ctx context.Context, req *v1.AttachmentRenameReq) (
 // DownloadArchive 把选中的附件打包成 zip 下载
 func (c *cAttachment) DownloadArchive(ctx context.Context, req *v1.AttachmentDownloadReq) (res *v1.AttachmentDownloadRes, err error) {
 	r := ghttp.RequestFromCtx(ctx)
-	return nil, systemservice.Attachment().DownloadArchive(ctx, req.Ids, func(size int64) io.Writer {
+	return nil, systemservice.Attachment().DownloadArchive(ctx, req.Ids, func(size int64, deadline time.Time) (io.Writer, error) {
+		// 慢速读取的客户端到截止时间后写入失败，服务端随即结束下载、释放打包名额。
+		if err := setResponseWriteDeadline(r, deadline); err != nil {
+			return nil, err
+		}
 		fileName := "files-" + time.Now().Format("20060102-150405") + ".zip"
 		r.Response.Header().Set("Content-Type", "application/zip")
 		r.Response.Header().Set("Content-Length", strconv.FormatInt(size, 10))
 		r.Response.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": fileName}))
 		r.Response.Header().Set("Cache-Control", "no-store")
 		r.Response.Header().Set("X-Content-Type-Options", "nosniff")
-		return r.Response.RawWriter()
+		return r.Response.RawWriter(), nil
 	})
+}
+
+// setResponseWriteDeadline 给本次响应的底层连接设置写出截止时间。GoFrame 的响应包装没有 Unwrap，
+// 要用 net/http 原始的 ResponseWriter 才能设置；连接不支持时返回错误，调用方不写出任何内容。
+func setResponseWriteDeadline(r *ghttp.Request, deadline time.Time) error {
+	return http.NewResponseController(r.Response.Writer.ResponseWriter).SetWriteDeadline(deadline)
 }
 
 // Upload 上传附件

@@ -126,15 +126,19 @@ func (s *sEmployee) List(ctx context.Context, q model.EmployeeQuery) ([]model.Em
 		if fields.CanView("system:user", "realName") {
 			localName = "u.real_name"
 		}
+		localUsername := "''"
+		if fields.CanView("system:user", "username") {
+			localUsername = "u.username"
+		}
 		if q.Keyword != "" {
-			query = query.Where("i.username ILIKE ? OR i.display_name ILIKE ? OR (e.primary_identity_id IS NULL AND (u.username ILIKE ? OR "+localName+" ILIKE ?))", "%"+q.Keyword+"%", "%"+q.Keyword+"%", "%"+q.Keyword+"%", "%"+q.Keyword+"%")
+			query = query.Where("i.username ILIKE ? OR i.display_name ILIKE ? OR (e.primary_identity_id IS NULL AND ("+localUsername+" ILIKE ? OR "+localName+" ILIKE ?))", "%"+q.Keyword+"%", "%"+q.Keyword+"%", "%"+q.Keyword+"%", "%"+q.Keyword+"%")
 		}
 		total, err = query.Clone().Count()
 		if err != nil {
 			return err
 		}
 		page, size := identityPage(model.IdentityQuery{Page: q.Page, PageSize: q.PageSize})
-		columns := "e.id,e.version,e.primary_identity_id,e.primary_dept_id,e.primary_mode,COALESCE(u.id,0) AS user_id,(e.primary_identity_id IS NULL) AS local,CASE WHEN e.primary_identity_id IS NULL THEN u.username ELSE i.username END AS username,CASE WHEN e.primary_identity_id IS NULL THEN " + localName + " ELSE i.display_name END AS display_name,COALESCE(s.name,'') AS source_name," + state + " AS employment_status"
+		columns := "e.id,e.version,e.primary_identity_id,e.primary_dept_id,e.primary_mode,COALESCE(u.id,0) AS user_id,(e.primary_identity_id IS NULL) AS local,CASE WHEN e.primary_identity_id IS NULL THEN " + localUsername + " ELSE i.username END AS username,CASE WHEN e.primary_identity_id IS NULL THEN " + localName + " ELSE i.display_name END AS display_name,COALESCE(s.name,'') AS source_name," + state + " AS employment_status"
 		if err = query.Fields(columns).Order("e.id").Page(page, size).Scan(&out); err != nil {
 			return err
 		}

@@ -368,7 +368,7 @@ func (s *sAttachment) listAttachmentsTx(ctx context.Context, tx gdb.TX, tenantId
 	buildModel := func() *gdb.Model {
 		model := dao.SysAttachment.Ctx(ctx).TX(tx).
 			As("a").
-			LeftJoin("admin_user creator", "creator.id = a.created_by AND creator.tenant_id = a.tenant_id AND creator.deleted_at IS NULL").
+			LeftJoin("admin_user creator", attachmentCreatorJoin).
 			Where("a.tenant_id", tenantId)
 		if input.Name != "" {
 			model = model.Where(fieldpolicy.KeywordSQL(ctx, "a.name ILIKE ?"), "%"+input.Name+"%")
@@ -386,11 +386,7 @@ func (s *sAttachment) listAttachmentsTx(ctx context.Context, tx gdb.TX, tenantId
 		if platform {
 			model = model.LeftJoin("public.sys_storage_config storage", "storage.id = a.storage_config_id")
 		}
-		return ApplyDataScopeModelCondition(model, DataScopeColumns{
-			Alias:        "creator",
-			UserIdColumn: "id",
-			DeptIdColumn: "dept_id",
-		}, dataScope)
+		return ApplyDataScopeModelCondition(model, attachmentCreatorScope, dataScope)
 	}
 
 	total, err := buildModel().Count()

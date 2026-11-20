@@ -47,7 +47,15 @@ func (s *sRole) ScopePreview(ctx context.Context, input model.RoleScopePreviewIn
 		if user.Id == 0 {
 			return fieldPermissionInputError("预览账号不存在或无权访问")
 		}
-		output.Account, output.DeptId = user.Username, strconv.FormatInt(user.DeptId, 10)
+		output.DeptId = strconv.FormatInt(user.DeptId, 10)
+		// 账号名与用户列表一样受操作人对账号用户名字段的权限控制。
+		fields, err := currentFieldPermissionsTx(ctx, tx, bizctx.TenantID(ctx), bizctx.UserID(ctx))
+		if err != nil {
+			return err
+		}
+		if fields.CanView("system:user", "username") {
+			output.Account = user.Username
+		}
 		values := bizctx.Current(ctx)
 		values.UserID, values.Username = input.UserId, user.Username
 		current, err := s.CurrentDataScopeTx(bizctx.WithValues(ctx, values), tx)

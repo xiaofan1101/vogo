@@ -180,17 +180,19 @@ func (s *sIdentitySource) processIdentitySyncWithReader(ctx context.Context, sou
 	return nil
 }
 
-// Bounded maintenance: short-lived login challenges and encrypted previews are not retained indefinitely.
-func cleanupIdentityHistoryTx(ctx context.Context, tx gdb.TX, tenant string) error {
+// cleanupExpiredIdentityTicketsTx 删除租户已过期的登录票据（每次最多 200 条）。票据由 OAuth/OIDC/SAML 登录产生，
+// 与目录同步无关，由调度扫描对每个启用的租户执行。
+func cleanupExpiredIdentityTicketsTx(ctx context.Context, tx gdb.TX, tenant string) error {
 	tickets, err := dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Where(do.AdminIdentityTicket{TenantId: tenant}).WhereLT("expires_at", gtime.Now()).Fields("id").Order("expires_at,id").Limit(200).Array()
-	if err != nil {
+	if err != nil || len(tickets) == 0 {
 		return err
 	}
-	if len(tickets) > 0 {
-		if _, err = dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Where(do.AdminIdentityTicket{TenantId: tenant}).WhereIn("id", tickets).Delete(); err != nil {
-			return err
-		}
-	}
+	_, err = dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Where(do.AdminIdentityTicket{TenantId: tenant}).WhereIn("id", tickets).Delete()
+	return err
+}
+
+// Bounded maintenance: encrypted previews and finished runs are not retained indefinitely.
+func cleanupIdentityHistoryTx(ctx context.Context, tx gdb.TX, tenant string) error {
 	expired, err := dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, Status: "ready"}).WhereLT("created_at", gtime.New(time.Now().Add(-10*time.Minute))).Fields("id").Order("created_at,id").Limit(100).Array()
 	if err != nil {
 		return err

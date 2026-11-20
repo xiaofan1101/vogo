@@ -2,9 +2,14 @@ package exporttask
 
 import (
 	"os"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/gogf/gf/v2/encoding/gjson"
+
+	systemservice "vogo/internal/service/system"
 )
 
 func TestNormalizeExportTaskQueryUsesPerTypeWhitelist(t *testing.T) {
@@ -90,5 +95,28 @@ func TestExportStatusFilterFollowsEachListPage(t *testing.T) {
 		if _, err := normalizeExportTaskQuery(exportType, map[string]any{"status": 3}); err == nil {
 			t.Fatalf("%s has no status 3", exportType)
 		}
+	}
+}
+
+// 生成时记下的数据范围随任务保存成 JSON，按 ORM 读取 jsonb 的方式读回后部门 ID 不能丢精度；
+// 每种导出类型都要有对应的数据范围列。
+func TestExportTaskEnvelopeKeepsTheDataScopeSnapshot(t *testing.T) {
+	for exportType := range exportTypePermission {
+		if _, ok := exportDataScopeColumns[exportType]; !ok {
+			t.Fatalf("export type %q has no data scope columns", exportType)
+		}
+	}
+	scope := systemservice.DataScopeCoverage{Self: true, DeptIds: []int64{2123562312659898369, 2123562312659898371}}
+	stored := gjson.New(exportTaskEnvelope{ActorUserId: 2123562312659898373, ActorSessionVersion: 1, Filters: map[string]any{}, DataScope: &scope}).MustToJson()
+	loaded := new(gjson.Json)
+	if err := loaded.UnmarshalValue(stored); err != nil {
+		t.Fatal(err)
+	}
+	envelope, err := decodeExportTaskEnvelope(loaded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if envelope.DataScope == nil || !reflect.DeepEqual(*envelope.DataScope, scope) {
+		t.Fatalf("the data scope snapshot must survive storage, got %+v from %s", envelope.DataScope, stored)
 	}
 }

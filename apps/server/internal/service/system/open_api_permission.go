@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/os/gtime"
@@ -83,6 +84,37 @@ func openAPIScopeCodes(scope model.OpenAPIScope) []string {
 		codes = append(codes, OpenAPIJobTrigger)
 	}
 	return codes
+}
+
+// OpenAPIJobAuthorizer 由任务中心在包初始化时注册，把“能否触发这个任务”收敛到任务中心一处：
+// 绑定任务（公开接口发布、Token 签发与轮换）和列出可绑定任务，都与后台手动触发使用同一套
+// 数据范围与脚本权限判断。系统模块不能反向依赖任务中心，因此通过注册接入。
+type OpenAPIJobAuthorizer interface {
+	// AuthorizeJobBindingTx 校验当前操作人能否把任务绑定到开放 API；public 为 true 时还拒绝不允许公开触发的任务。
+	AuthorizeJobBindingTx(ctx context.Context, tx gdb.TX, tenantID string, jobID int64, public bool) error
+	// JobTriggerOptionsTx 列出当前操作人可绑定到开放 API 的任务。
+	JobTriggerOptionsTx(ctx context.Context, tx gdb.TX, tenantID, keyword string, limit int) ([]model.OpenAPIOption, error)
+}
+
+var openAPIJobAuthorizer OpenAPIJobAuthorizer
+
+// RegisterOpenAPIJobAuthorizer 只允许注册一次；未注册时绑定任务的操作一律拒绝。
+func RegisterOpenAPIJobAuthorizer(authorizer OpenAPIJobAuthorizer) {
+	if authorizer == nil || openAPIJobAuthorizer != nil {
+		panic("invalid open API job authorizer registration")
+	}
+	openAPIJobAuthorizer = authorizer
+}
+
+// authorizeOpenAPIJobScopeTx 开放 API 范围绑定了任务时，按任务中心的触发授权检查操作人。
+func authorizeOpenAPIJobScopeTx(ctx context.Context, tx gdb.TX, tenant string, scope model.OpenAPIScope, public bool) error {
+	if scope.JobId <= 0 {
+		return nil
+	}
+	if openAPIJobAuthorizer == nil {
+		return managedAPIInvalid("任务中心未就绪，不能绑定任务")
+	}
+	return openAPIJobAuthorizer.AuthorizeJobBindingTx(ctx, tx, tenant, scope.JobId, public)
 }
 
 // ensureOpenAPICodesGrantable 操作人必须有每个开放 API 对应的后台业务权限，不能交出自己没有的能力。

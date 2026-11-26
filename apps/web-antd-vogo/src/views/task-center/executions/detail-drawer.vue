@@ -4,6 +4,7 @@ import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import {
   getExecutionDetailApi,
   getExecutionLogsApi,
+  getExecutionShardResultApi,
   type JobCenterApi,
   subscribeExecutionLogsApi,
 } from '#/api/job-center';
@@ -33,6 +34,39 @@ const formattedResult = computed(() => {
   if (!result || Object.keys(result).length === 0) return '';
   return JSON.stringify(result, null, 2);
 });
+
+const shardResultOpen = ref(false);
+const shardResultLoading = ref(false);
+const shardResult = ref<JobCenterApi.ExecutionShardResult>();
+const formattedShardResult = computed(() => {
+  const result = shardResult.value?.result;
+  if (!result || Object.keys(result).length === 0) return '';
+  return JSON.stringify(result, null, 2);
+});
+
+// 每次打开分片结果递增序号；先发后到的旧响应不能覆盖当前分片的结果、错误和加载状态。
+let shardResultRequestSeq = 0;
+
+// 执行结果只保留各分片的截断摘要，完整输出按分片单独读取。
+async function openShardResult(shardId: string) {
+  const executionId = props.execution?.id;
+  if (!executionId) return;
+  const requestSeq = ++shardResultRequestSeq;
+  const isCurrentRequest = () => requestSeq === shardResultRequestSeq;
+  shardResult.value = undefined;
+  shardResultOpen.value = true;
+  shardResultLoading.value = true;
+  try {
+    const result = await getExecutionShardResultApi(executionId, shardId);
+    if (isCurrentRequest() && shardResultOpen.value && props.execution?.id === executionId) {
+      shardResult.value = result;
+    }
+  } catch {
+    if (isCurrentRequest()) errorMessage.value = $t('task-center.common.loadFailed');
+  } finally {
+    if (isCurrentRequest()) shardResultLoading.value = false;
+  }
+}
 
 function executionLogKey(item: JobCenterApi.ExecutionLog) {
   return `${props.execution?.id}:${item.shardIndex}:${item.attemptNo}:${item.seq}`;
@@ -181,6 +215,7 @@ onUnmounted(stopPolling);
                 width: 100,
               },
               { dataIndex: 'error', title: $t('task-center.executions.error') },
+              { key: 'shardResult', title: $t('task-center.executions.shardResult'), width: 110 },
               { dataIndex: 'status', title: $t('task-center.common.status'), width: 110 },
             ]"
             :data-source="detail.shards"
@@ -191,6 +226,11 @@ onUnmounted(stopPolling);
             <template #bodyCell="{ column, record }">
               <template v-if="column.dataIndex === 'status'">
                 <a-tag :color="statusColor(record.status)">{{ statusText(record.status) }}</a-tag>
+              </template>
+              <template v-else-if="column.key === 'shardResult'">
+                <a-button size="small" type="link" @click="openShardResult(record.id)">
+                  {{ $t('task-center.executions.viewShardResult') }}
+                </a-button>
               </template>
             </template>
           </a-table>
@@ -254,10 +294,28 @@ onUnmounted(stopPolling);
       </div>
     </template>
     <a-empty v-else :description="$t('task-center.common.empty')" />
+    <a-modal
+      v-model:open="shardResultOpen"
+      :footer="null"
+      :title="`${$t('task-center.executions.shardResult')} #${shardResult?.shardIndex ?? ''}`"
+      width="min(800px, 94vw)"
+    >
+      <a-spin :spinning="shardResultLoading">
+        <pre v-if="formattedShardResult" class="shard-result m-0 whitespace-pre-wrap break-all">{{
+          formattedShardResult
+        }}</pre>
+        <a-empty v-else-if="!shardResultLoading" :description="$t('task-center.common.empty')" />
+      </a-spin>
+    </a-modal>
   </a-drawer>
 </template>
 
 <style scoped>
+.shard-result {
+  max-height: 60vh;
+  overflow: auto;
+}
+
 .log-viewer {
   height: calc(100vh - 330px);
   min-height: 280px;

@@ -36,3 +36,10 @@ func TestPortalMemberSessionRevocationReturnsTheOriginalRedisError(t *testing.T)
 		t.Fatalf("expected original delete error, got %v", err)
 	}
 }
+
+func TestParseScanPageSupportsRedisStringSlices(t *testing.T) {
+	cursor, keys, ok := parseScanPage([]interface{}{"17", []string{"portal:member:session:tenant-a:1:s1", "portal:member:session:tenant-a:1:s2"}})
+	if !ok || cursor != 17 || len(keys) != 2 || keys[0] != "portal:member:session:tenant-a:1:s1" || keys[1] != "portal:member:session:tenant-a:1:s2" {
+		t.Fatalf("unexpected scan page: cursor=%d keys=%v ok=%v", cursor, keys, ok)
+	}
+}

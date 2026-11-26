@@ -305,6 +305,12 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 		if err != nil {
 			return err
 		}
+		// 被身份源映射的角色会授给映射命中的所有账号，扩大它需要全部数据范围。
+		if roleEditExpandsGrants(before, req) {
+			if err := ensureMappedRolesExpandableTx(ctx, tx, tenantId, []int64{req.Id}, actorScope); err != nil {
+				return err
+			}
+		}
 		if before != nil {
 			// 重新启用、延长有效期或提前生效等于重新授出这个角色，按授予角色的规则检查保存后的内容。
 			if roleGainsEffectiveTime(before.Role.Status, before.Role.ValidFrom, before.Role.ValidUntil, req.Status, req.ValidFrom, req.ValidUntil) {
@@ -609,6 +615,12 @@ func (s *sRole) SetStatus(ctx context.Context, ids []int64, status int) error {
 			if current.Status != status {
 				if err = ensureRoleManageableTx(ctx, tx, tenantId, id, actorScope); err != nil {
 					return err
+				}
+				// 被身份源映射的角色重新启用会授给映射命中的所有账号，需要全部数据范围。
+				if roleGainsEffectiveTime(current.Status, current.ValidFrom, current.ValidUntil, status, current.ValidFrom, current.ValidUntil) {
+					if err = ensureMappedRolesExpandableTx(ctx, tx, tenantId, []int64{id}, actorScope); err != nil {
+						return err
+					}
 				}
 				changed = append(changed, id)
 			}

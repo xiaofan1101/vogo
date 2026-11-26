@@ -64,18 +64,21 @@ func buildJobDataScopeCondition(scope int, userID, deptID int64, deptTreeIDs []i
 		deptExpression = "COALESCE(NULLIF(" + prefix + "definition_snapshot->>'deptId','')::bigint,0)"
 		creatorExpression = "COALESCE(NULLIF(" + prefix + "definition_snapshot->>'createdBy','')::bigint," + prefix + "requested_by,0)"
 	}
+	// 部门 ID 为 0 的任务不属于任何部门，只有全部数据范围的用户可见可改；
+	// 其他范围（含本人范围）一律排除，避免未归属任务对所有部门用户敞开。
+	assigned := deptExpression + " <> 0"
 	if scope == systemservice.DataScopeSelf {
 		extraDepartments := uniquePositiveIDs(deptTreeIDs)
 		if len(extraDepartments) == 0 {
-			return creatorExpression + " = ?", []any{userID}
+			return "(" + assigned + " AND " + creatorExpression + " = ?)", []any{userID}
 		}
-		return "(" + creatorExpression + " = ? OR " + deptExpression + " IN(?))", []any{userID, extraDepartments}
+		return "(" + assigned + " AND (" + creatorExpression + " = ? OR " + deptExpression + " IN(?)))", []any{userID, extraDepartments}
 	}
 	ids := uniquePositiveIDs(append(append([]int64{}, deptTreeIDs...), deptID))
 	if len(ids) == 0 {
-		return deptExpression + " = 0", nil
+		return "1 = 0", nil
 	}
-	return "(" + deptExpression + " = 0 OR " + deptExpression + " IN(?))", []any{ids}
+	return deptExpression + " IN(?)", []any{ids}
 }
 
 func uniquePositiveIDs(values []int64) []int64 {
@@ -108,6 +111,20 @@ func ensureJobAccess(ctx context.Context, tenantId string, jobId int64) (*entity
 		return nil, permissionError("任务不存在或无权访问")
 	}
 	return &row, nil
+}
+
+// authorizeJobTrigger 是“当前操作人能否触发这个任务”的唯一判断：任务必须在操作人的数据范围内，
+// 脚本或命令类任务还要求脚本任务权限。后台手动触发、手动重试以及开放 API 绑定任务
+// （公开接口发布、Token 签发与轮换、任务选项）都调用它，不各自拼装检查。
+func authorizeJobTrigger(ctx context.Context, tenantId string, jobId int64) (*entity.JobDefinition, error) {
+	row, err := ensureJobAccess(ctx, tenantId, jobId)
+	if err != nil {
+		return nil, err
+	}
+	if err = ensureScriptJobPermission(ctx, row.HandlerType); err != nil {
+		return nil, err
+	}
+	return row, nil
 }
 
 func ensureScriptJobPermission(ctx context.Context, handlerType string) error {
@@ -489,7 +506,11 @@ func (s *Service) JobStatus(ctx context.Context, ids []int64, enabled bool) erro
 			}
 			var next *gtime.Time
 			if enabled && row.ScheduleType != "none" {
-				value, err := NextScheduledAt(ScheduleSpec{Type: row.ScheduleType, CronExpression: row.CronExpression, IntervalSeconds: int64(row.IntervalSeconds), Timezone: row.Timezone}, time.Now())
+				spec := ScheduleSpec{Type: row.ScheduleType, CronExpression: row.CronExpression, IntervalSeconds: int64(row.IntervalSeconds), Timezone: row.Timezone}
+				if err := validateScheduleMinInterval(spec); err != nil {
+					return err
+				}
+				value, err := NextScheduledAt(spec, time.Now())
 				if err != nil {
 					return err
 				}

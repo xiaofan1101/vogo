@@ -57,3 +57,36 @@ func TestAfterCommitActionsRunOnceTheRequestTransactionCommitsPostgres(t *testin
 		t.Fatalf("a rolled back request must not run after-commit actions, err=%v ran=%v", err, ran)
 	}
 }
+
+// HTTP 请求事务设置租户隔离时同时设置语句超时（请求上下文由 RequestStatementTimeout 中间件标记）；没有标记时不设置。
+func TestRequestTransactionSetsStatementTimeoutPostgres(t *testing.T) {
+	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
+		t.Skip("set VOGO_RUN_DB_TESTS=1 and VOGO_PG_INTEGRATION_DSN to run PostgreSQL regression tests")
+	}
+	restore, err := pgtest.ConfigureGoFrameDefaultFromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = restore() })
+	show := func(ctx context.Context) string {
+		var timeout string
+		err := runInRequestTransaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+			if err := applyTenantIsolation(ctx, tx, "default", tenantIsolationInfo{Id: "default", SchemaMode: "shared"}); err != nil {
+				return err
+			}
+			value, err := tx.GetValue("SHOW statement_timeout")
+			timeout = value.String()
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return timeout
+	}
+	if got := show(tenancy.WithRequestStatementTimeout(context.Background())); got != "30s" {
+		t.Fatalf("request transaction statement_timeout = %q, want 30s", got)
+	}
+	if got := show(context.Background()); got == "30s" {
+		t.Fatal("a transaction without the request marker must keep the database default")
+	}
+}

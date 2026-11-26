@@ -68,6 +68,8 @@ var (
 			s.Use(middleware.ResponseHandler)
 			s.Use(middleware.RejectRoutingOverride)
 			s.Use(middleware.RequestBodyLimit(systemconfig.Config().RequestBodyLimits))
+			s.Use(middleware.RequestStatementTimeout)
+			s.Use(middleware.PublicRateLimit)
 			s.Use(middleware.OpenAPIGuard)
 			bindAPIReference(s)
 
@@ -143,6 +145,8 @@ var (
 				group.Group("/admin", func(group *ghttp.RouterGroup) {
 					// 认证路由（无需登录）
 					group.Group("/auth", func(group *ghttp.RouterGroup) {
+						// 未登录的认证接口不经过字段权限守卫，同样拒绝重复参数和别名写法，参数解析与绑定结果一致。
+						group.Middleware(middleware.RejectAmbiguousParams)
 						group.Bind(admin.Auth.Login)
 						group.Bind(admin.Auth.IdentityProviders)
 						group.Bind(admin.Auth.IdentityAuthorize)
@@ -156,6 +160,7 @@ var (
 					// 需要登录的路由
 					group.Group("/", func(group *ghttp.RouterGroup) {
 						group.Middleware(middleware.AdminAuth)
+						group.Middleware(middleware.AdminRateLimit)
 						group.Middleware(middleware.OperLog)
 						group.Middleware(middleware.TenantResolver)
 						group.Middleware(middleware.MaintenanceGuard)
@@ -455,6 +460,7 @@ var (
 							group.Bind(admin.JobCenter.JobTrigger)
 							group.Bind(admin.JobCenter.ExecutionList)
 							group.Bind(admin.JobCenter.ExecutionDetail)
+							group.Bind(admin.JobCenter.ExecutionShardResult)
 							group.Bind(admin.JobCenter.ExecutionCancel)
 							group.Bind(admin.JobCenter.ExecutionRetry)
 							group.Bind(admin.JobCenter.ExecutionLogs)

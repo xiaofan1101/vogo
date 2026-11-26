@@ -3,6 +3,9 @@ package configcenter
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 	"vogo/internal/fieldpolicy"
@@ -20,6 +23,32 @@ import (
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
+
+// 配置项条数上限：
+//   - configItemNamespaceLimit：每个命名空间的配置项总数（含停用项）。配置项列表不分页，发布快照、差异比较和客户端读取都要
+//     整份编解码 JSON，条数决定这些操作的耗时和内存。常见命名空间只有几十到几百项，5000 项给大型应用留足余量，
+//     同时把一次读取或发布控制在可预期的规模；新增、导入、同步到其他环境和回收站恢复都要检查。
+//   - configItemImportLimit：单次导入的条数，与字典导入一致。导入在一个事务里持有命名空间锁并逐条加锁、加密和写入，条数越多锁得越久。
+const (
+	configItemNamespaceLimit = 5000
+	configItemImportLimit    = 2000
+)
+
+// ensureNamespaceItemCapacityTx 检查命名空间再新增 added 个配置项后不超过上限。调用方须已在同一事务里锁定该命名空间，
+// 计数和随后的写入才不会与其他写入交错。
+func ensureNamespaceItemCapacityTx(ctx context.Context, tx gdb.TX, tenantID string, namespaceID int64, added int) error {
+	if added <= 0 {
+		return nil
+	}
+	current, err := tx.Model(dao.ConfigItem.Table()).Ctx(ctx).Where(do.ConfigItem{TenantId: tenantID, NamespaceId: namespaceID}).Where("deleted_at IS NULL").Count()
+	if err != nil {
+		return err
+	}
+	if current+added > configItemNamespaceLimit {
+		return configCenterError(fmt.Sprintf("每个命名空间最多 %d 个配置项，当前已有 %d 个，本次新增 %d 个", configItemNamespaceLimit, current, added))
+	}
+	return nil
+}
 
 func (s *Service) ItemList(ctx context.Context, namespaceID int64) ([]model.ConfigCenterItem, error) {
 	var (
@@ -134,6 +163,9 @@ func (s *Service) ItemSave(ctx context.Context, in model.ConfigCenterItemSaveInp
 				return configCenterError("配置项不存在")
 			}
 		} else {
+			if err := ensureNamespaceItemCapacityTx(ctx, tx, tenantID, in.NamespaceId, 1); err != nil {
+				return err
+			}
 			id = utility.GenID()
 			data.Id = id
 			data.TenantId = tenantID
@@ -230,6 +262,9 @@ func (s *Service) ItemImport(ctx context.Context, namespaceID int64, strategy st
 	if strategy != "ignore" && strategy != "cover" {
 		return 0, configCenterError("导入策略仅支持 ignore 或 cover")
 	}
+	if len(items) > configItemImportLimit {
+		return 0, configCenterError(fmt.Sprintf("单次最多导入 %d 个配置项，请分批导入", configItemImportLimit))
+	}
 	var (
 		tenantID = tenantIDFromContext(ctx)
 		userID   = userIDFromContext(ctx)
@@ -255,6 +290,13 @@ func (s *Service) ItemImport(ctx context.Context, namespaceID int64, strategy st
 		}
 		if !fieldpolicy.CanView(ctx, "config-center:item", "key") {
 			return fieldpolicy.Denied()
+		}
+		added, err := countNewConfigItemKeysTx(ctx, tx, tenantID, namespaceID, items)
+		if err != nil {
+			return err
+		}
+		if err := ensureNamespaceItemCapacityTx(ctx, tx, tenantID, namespaceID, added); err != nil {
+			return err
 		}
 		for _, item := range items {
 			key := strings.TrimSpace(item.Key)
@@ -301,6 +343,23 @@ func (s *Service) ItemImport(ctx context.Context, namespaceID int64, strategy st
 		return bumpNamespaceDraftVersion(tx, tenantID, namespaceID, userID)
 	})
 	return changed, err
+}
+
+// countNewConfigItemKeysTx 返回导入内容里命名空间尚不存在的配置键个数，同一个键在导入内容里重复出现只算一次。
+func countNewConfigItemKeysTx(ctx context.Context, tx gdb.TX, tenantID string, namespaceID int64, items []model.ConfigCenterImportItem) (int, error) {
+	keys := make(map[string]struct{}, len(items))
+	for _, item := range items {
+		keys[strings.TrimSpace(item.Key)] = struct{}{}
+	}
+	if len(keys) == 0 {
+		return 0, nil
+	}
+	existing, err := tx.Model(dao.ConfigItem.Table()).Ctx(ctx).Where(do.ConfigItem{TenantId: tenantID, NamespaceId: namespaceID}).
+		Where("deleted_at IS NULL").WhereIn("key", slices.Collect(maps.Keys(keys))).Fields("key").Array()
+	if err != nil {
+		return 0, err
+	}
+	return len(keys) - len(existing), nil
 }
 
 func (s *Service) ItemExport(ctx context.Context, namespaceID int64) ([]model.ConfigCenterImportItem, error) {

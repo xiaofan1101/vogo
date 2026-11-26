@@ -265,6 +265,16 @@ func actorGrantableMenusTx(ctx context.Context, tx gdb.TX, tenantId string) (own
 
 // ensureMenusGrantableTx 新授出的菜单和按钮必须在操作人自己的有效权限之内；平台超级管理员不受限。
 func ensureMenusGrantableTx(ctx context.Context, tx gdb.TX, tenantId string, menuIds []int64) error {
+	return ensureMenusHeldTx(ctx, tx, tenantId, menuIds, "不能授予自己没有的菜单或按钮权限")
+}
+
+// ensureMenusManageableTx 删除、启停、改类型或改标识会改变所有持有这些菜单的角色，操作人必须拥有它们；平台超级管理员不受限。
+func ensureMenusManageableTx(ctx context.Context, tx gdb.TX, tenantId string, menuIds []int64) error {
+	return ensureMenusHeldTx(ctx, tx, tenantId, menuIds, "不能删除、启停或修改自己没有的菜单或按钮")
+}
+
+// ensureMenusHeldTx 菜单都要在操作人有效角色的菜单里，否则返回 message；平台超级管理员不受限。
+func ensureMenusHeldTx(ctx context.Context, tx gdb.TX, tenantId string, menuIds []int64, message string) error {
 	menuIds = batchids.UniqueInt64s(menuIds)
 	if len(menuIds) == 0 {
 		return nil
@@ -275,14 +285,15 @@ func ensureMenusGrantableTx(ctx context.Context, tx gdb.TX, tenantId string, men
 	}
 	for _, menuId := range menuIds {
 		if !owned[menuId] {
-			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "不能授予自己没有的菜单或按钮权限")
+			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), message)
 		}
 	}
 	return nil
 }
 
-// ensureAuthCodeGrantableTx 修改已有菜单的权限标识等同于把新权限授给持有这个菜单的角色，
-// 新标识必须是操作人自己有效菜单里已有的；平台超级管理员不受限。
+// ensureAuthCodeGrantableTx 修改已有菜单的权限标识、把菜单改成按钮，等同于把这个标识的权限授给持有这个菜单的角色。
+// 只有启用中的按钮标识参与鉴权，所以新标识必须出现在操作人有效角色的启用中的按钮上；页面、目录和已停用的按钮
+// 上的标识不算操作人拥有的权限。平台超级管理员不受限。
 func ensureAuthCodeGrantableTx(ctx context.Context, tx gdb.TX, tenantId, authCode string) error {
 	owned, unrestricted, err := actorGrantableMenusTx(ctx, tx, tenantId)
 	if err != nil || unrestricted {
@@ -294,7 +305,7 @@ func ensureAuthCodeGrantableTx(ctx context.Context, tx gdb.TX, tenantId, authCod
 	}
 	if len(menuIds) > 0 {
 		count, err := dao.AdminMenu.Ctx(ctx).TX(tx).
-			Where(do.AdminMenu{TenantId: tenantId, AuthCode: authCode}).
+			Where(do.AdminMenu{TenantId: tenantId, AuthCode: authCode, Type: menuTypeButton, Status: consts.StatusEnabled}).
 			WhereIn("id", menuIds).
 			Count()
 		if err != nil || count > 0 {

@@ -92,20 +92,20 @@ func TestNormalizedTimeoutCompletionRemainsIdempotentOnReplay(t *testing.T) {
 }
 
 func TestBuildExecutionResultUsesSinglePayloadOrOrderedShardSummary(t *testing.T) {
+	exitCode := int64(0)
 	single := buildExecutionResult([]executionResultShard{{
-		Index: 0, Status: jobmodel.ExecutionStatusSucceeded,
-		Result: gjson.New(map[string]any{"output": "ok", "exitCode": 0}),
+		Index: 0, Status: jobmodel.ExecutionStatusSucceeded, ExitCode: &exitCode, HasOutput: true, Output: "ok",
 	}})
 	_, containsShards := single.Map()["shards"]
-	if single.Get("output").String() != "ok" || containsShards {
+	if single.Get("output").String() != "ok" || single.Get("exitCode").Int() != 0 || containsShards {
 		t.Fatalf("single-shard result = %s, want the shard payload directly", single.MustToJsonString())
 	}
 
 	multiple := buildExecutionResult([]executionResultShard{
-		{Index: 2, Status: jobmodel.ExecutionStatusFailed, Result: gjson.New(map[string]any{"output": "third"})},
-		{Index: 0, Status: jobmodel.ExecutionStatusSucceeded, Result: gjson.New(map[string]any{"output": "first"})},
+		{Index: 2, Status: jobmodel.ExecutionStatusFailed, HasOutput: true, Output: "third"},
+		{Index: 0, Status: jobmodel.ExecutionStatusSucceeded, HasOutput: true, Output: "first"},
 	})
-	if multiple.Get("shards.0.index").Int() != 0 || multiple.Get("shards.0.result.output").String() != "first" ||
+	if multiple.Get("shards.0.index").Int() != 0 || multiple.Get("shards.0.output").String() != "first" ||
 		multiple.Get("shards.1.index").Int() != 2 || multiple.Get("shards.1.status").String() != jobmodel.ExecutionStatusFailed {
 		t.Fatalf("multi-shard result is not ordered and minimal: %s", multiple.MustToJsonString())
 	}
@@ -378,12 +378,12 @@ func TestTenantBatchContinuesAndReturnsSanitizedSummary(t *testing.T) {
 
 func TestSelfDataScopeUsesCreatorAndOnlyExplicitExtraDepartments(t *testing.T) {
 	condition, args := buildJobDataScopeCondition(systemservice.DataScopeSelf, 42, 7, nil, "j", false)
-	if condition != "j.created_by = ?" || len(args) != 1 || args[0] != int64(42) {
+	if condition != "(j.dept_id <> 0 AND j.created_by = ?)" || len(args) != 1 || args[0] != int64(42) {
 		t.Fatalf("self job condition = %q %#v", condition, args)
 	}
 
 	condition, args = buildJobDataScopeCondition(systemservice.DataScopeSelf, 42, 7, []int64{9, 10}, "j", false)
-	if condition != "(j.created_by = ? OR j.dept_id IN(?))" || len(args) != 2 || args[0] != int64(42) {
+	if condition != "(j.dept_id <> 0 AND (j.created_by = ? OR j.dept_id IN(?)))" || len(args) != 2 || args[0] != int64(42) {
 		t.Fatalf("self job condition with extras = %q %#v", condition, args)
 	}
 	departments, ok := args[1].([]int64)
@@ -392,9 +392,27 @@ func TestSelfDataScopeUsesCreatorAndOnlyExplicitExtraDepartments(t *testing.T) {
 	}
 
 	condition, args = buildJobDataScopeCondition(systemservice.DataScopeSelf, 42, 7, nil, "e", true)
-	want := "COALESCE(NULLIF(e.definition_snapshot->>'createdBy','')::bigint,e.requested_by,0) = ?"
+	want := "(COALESCE(NULLIF(e.definition_snapshot->>'deptId','')::bigint,0) <> 0 AND COALESCE(NULLIF(e.definition_snapshot->>'createdBy','')::bigint,e.requested_by,0) = ?)"
 	if condition != want || len(args) != 1 || args[0] != int64(42) {
 		t.Fatalf("self execution condition = %q %#v", condition, args)
+	}
+}
+
+// 部门 ID 为 0 的任务只对全部数据范围可见：修复前部门范围条件是 (dept_id = 0 OR dept_id IN(...))，
+// 没有部门时退化为 dept_id = 0，任何部门范围用户都能看到并修改未归属部门的任务。
+func TestNonAllDataScopesNeverMatchUnassignedDepartment(t *testing.T) {
+	for _, scope := range []int{systemservice.DataScopeDept, systemservice.DataScopeDeptAndChildren} {
+		condition, args := buildJobDataScopeCondition(scope, 42, 7, []int64{9}, "j", false)
+		if condition != "j.dept_id IN(?)" || strings.Contains(condition, "= 0") {
+			t.Fatalf("scope %d condition = %q %#v, must not include unassigned jobs", scope, condition, args)
+		}
+		condition, _ = buildJobDataScopeCondition(scope, 42, 0, nil, "j", false)
+		if condition != "1 = 0" {
+			t.Fatalf("scope %d without departments must match nothing, got %q", scope, condition)
+		}
+	}
+	if condition, _ := buildJobDataScopeCondition(systemservice.DataScopeAll, 42, 7, nil, "j", false); condition != "" {
+		t.Fatalf("all data scope must not filter, got %q", condition)
 	}
 }
 

@@ -75,6 +75,16 @@ func managedAPITokenKey(token string) (string, error) {
 	return parts[1], nil
 }
 
+// ManagedAPICredentialLocator 只按格式取出开放接口凭据的定位标识：publicKey 本身，或 Token 中的 Key ID（不含密钥）。
+// 不查库、不校验密钥，供限流在门禁查库之前按凭据计数；格式不对时 ok 为 false。
+func ManagedAPICredentialLocator(token, publicKey string) (public bool, locator string, ok bool) {
+	if publicKey != "" {
+		return true, publicKey, token == "" && managedPublicPattern.MatchString(publicKey)
+	}
+	key, err := managedAPITokenKey(token)
+	return false, key, err == nil
+}
+
 func verifyManagedAPIToken(token, digest string) bool {
 	if _, err := managedAPITokenKey(token); err != nil {
 		return false

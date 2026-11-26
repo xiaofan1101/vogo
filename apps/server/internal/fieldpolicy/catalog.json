@@ -18763,6 +18763,34 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
+          "code": "shardId",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "执行分片",
+          "nameEn": "Shard id",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "shardIndex",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "分片序号",
+          "nameEn": "Shard index",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
           "code": "shards.agentId",
           "column": "",
           "columnPath": [],
@@ -30271,6 +30299,22 @@
       },
       "recordKey": "",
       "resource": "job-center:log"
+    },
+    "GET /admin/job-center/executions/shard-result": {
+      "inputs": {},
+      "operation": "ExecutionShardResult",
+      "outputs": {
+        "result": "job-center:execution.result",
+        "shardId": "job-center:execution.shardId",
+        "shardIndex": "job-center:execution.shardIndex",
+        "status": "job-center:execution.status"
+      },
+      "queries": {
+        "executionId": "job-center:execution.executionId",
+        "shardId": "job-center:execution.shardId"
+      },
+      "recordKey": "",
+      "resource": "job-center:execution"
     },
     "GET /admin/job-center/jobs": {
       "inputs": {},

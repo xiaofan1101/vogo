@@ -91,41 +91,12 @@ func ensureRoleMembersWithinActorScopeTx(ctx context.Context, tx gdb.TX, tenantI
 	return nil
 }
 
-// memberFieldSnapshot 记录账号变化前的有效字段权限和操作人当时的字段上限。字段权限按最严格的角色生效，
+// memberFieldSnapshot 记录账号变化前的字段时间线和操作人当时的字段上限。字段权限按最严格的角色生效，
 // 撤销、停用、删除角色或让角色失效都会放宽成员的字段权限。操作人的上限必须在改动前读取：
 // 操作人自己也可能受这次改动影响，改动后读到的是已被放宽的上限。
 type memberFieldSnapshot struct {
 	ceiling fieldCeiling
-	members map[int64]accountFields
-}
-
-// accountFields 账号此刻的有效字段权限（current），以及把有到期时间的角色视为已失效、只用长期有效角色合并的
-// 字段下限（lasting）：有期限的限制角色到期后，账号的字段最多放宽到 lasting。没有长期有效的角色时 lasting 为 nil：
-// 到期后账号没有任何角色，也就没有菜单和字段可用。待生效的角色此刻还不生效，两者都不计入。
-type accountFields struct {
-	current fieldPermissionSet
-	lasting fieldPermissionSet
-}
-
-func accountFieldsOf(tenantId string, roles []memberRoleFields) accountFields {
-	fields := accountFields{current: mergeMemberRoleFields(tenantId, roles)}
-	if lasting := slices.DeleteFunc(slices.Clone(roles), func(role memberRoleFields) bool { return role.expires }); len(lasting) > 0 {
-		fields.lasting = mergeMemberRoleFields(tenantId, lasting)
-	}
-	return fields
-}
-
-// lastingLoosenedField 有期限的角色到期后，next 比 previous 放宽、且宽于上限的第一个字段。next 没有长期有效的角色时
-// 到期后不再有任何权限，不算放宽；previous 没有而 next 有时，next 的整个字段下限都是新授出的，逐个与上限比较。
-func (c fieldCeiling) lastingLoosenedField(previous, next accountFields) string {
-	switch {
-	case next.lasting == nil:
-		return ""
-	case previous.lasting == nil:
-		return c.widerField(next.lasting)
-	default:
-		return c.loosenedField(previous.lasting, next.lasting)
-	}
+	members map[int64]accountFieldTimeline
 }
 
 // snapshotRoleMemberFieldsTx 在改动角色前记录成员；操作人不受字段上限约束或角色没有成员时返回 nil。
@@ -148,16 +119,30 @@ func snapshotAccountFieldsTx(ctx context.Context, tx gdb.TX, tenantId string, us
 	if err != nil || ceiling.unrestricted {
 		return nil, err
 	}
-	members, err := memberFieldPermissionsTx(ctx, tx, tenantId, userIds)
+	members, err := memberFieldTimelinesTx(ctx, tx, tenantId, userIds)
 	if err != nil {
 		return nil, err
 	}
 	return &memberFieldSnapshot{ceiling: ceiling, members: members}, nil
 }
 
-// ensureFieldLoosenWithinActorTx 改动后成员被放宽的字段不能超出操作人改动前的字段上限；
-// 本来就比操作人宽的字段保持原样不算放宽。此刻的字段和有期限角色到期后的字段下限分别比较：
-// 否则保留一个即将到期的限制角色、同时去掉长期的限制角色，此刻看不出放宽，到期后就超出了操作人。
+// 放宽检查和授予、管理检查的提示。
+var (
+	loosenedFieldMessages = fieldExcessMessages{
+		now:         "这次改动会让成员的字段权限超出你自己的字段权限：",
+		afterExpiry: "这次改动会让成员在有期限的角色到期后，字段权限超出你自己的字段权限：",
+		afterStart:  "这次改动会让成员在待生效的角色生效后，字段权限超出你自己的字段权限：",
+	}
+	widerFieldMessages = fieldExcessMessages{
+		now:         "账号的字段权限超出自己的字段权限：",
+		afterExpiry: "有期限的角色到期后，账号的字段权限会超出自己的字段权限：",
+		afterStart:  "待生效的角色生效后，账号的字段权限会超出自己的字段权限：",
+	}
+)
+
+// ensureFieldLoosenWithinActorTx 改动后成员被放宽的字段不能超出操作人改动前的字段上限；本来就比操作人宽的字段
+// 保持原样不算放宽。改动前后的字段时间线逐个时刻比较：否则保留一个即将到期的限制角色、同时去掉更持久的限制角色，
+// 此刻看不出放宽，到期后就超出了操作人。
 func ensureFieldLoosenWithinActorTx(ctx context.Context, tx gdb.TX, tenantId string, before *memberFieldSnapshot) error {
 	if before == nil || len(before.members) == 0 {
 		return nil
@@ -166,70 +151,49 @@ func ensureFieldLoosenWithinActorTx(ctx context.Context, tx gdb.TX, tenantId str
 	for memberId := range before.members {
 		memberIds = append(memberIds, memberId)
 	}
-	after, err := memberFieldPermissionsTx(ctx, tx, tenantId, memberIds)
+	after, err := memberFieldTimelinesTx(ctx, tx, tenantId, memberIds)
 	if err != nil {
 		return err
 	}
 	for memberId, previous := range before.members {
-		if field := before.ceiling.loosenedField(previous.current, after[memberId].current); field != "" {
-			return fieldPermissionInputError("这次改动会让成员的字段权限超出你自己的字段权限：" + field)
-		}
-		if field := before.ceiling.lastingLoosenedField(previous, after[memberId]); field != "" {
-			return fieldPermissionInputError("这次改动会让成员在有期限的角色到期后，字段权限超出你自己的字段权限：" + field)
+		if err := before.ceiling.loosenedFieldOverTime(previous, after[memberId]).asError(loosenedFieldMessages); err != nil {
+			return err
 		}
 	}
 	return nil
 }
 
-// ensureGrantedAccountFieldsTx 给账号新增角色后，账号所有生效角色合并后的字段权限不能宽于操作人改动前的字段上限；
-// 有到期时间的角色视为已失效，只用长期有效的角色合并后同样不能宽于上限，否则先授一个即将到期的限制角色、
-// 再授字段更宽的角色，到期后账号就超出了操作人。
+// ensureGrantedAccountFieldsTx 给账号新增角色后，账号的字段时间线在每个时刻都不能宽于操作人改动前的字段上限：
+// 否则先授一个很快到期的限制角色、再授字段更宽但更晚到期的角色，或者授一个待生效的宽角色，到时账号就超出了操作人。
 func ensureGrantedAccountFieldsTx(ctx context.Context, tx gdb.TX, tenantId string, before *memberFieldSnapshot, userIds []int64) error {
-	if before == nil || before.ceiling.unrestricted || len(userIds) == 0 {
+	if before == nil {
 		return nil
 	}
-	fields, err := memberFieldPermissionsTx(ctx, tx, tenantId, userIds)
-	if err != nil {
-		return err
-	}
-	for _, userId := range userIds {
-		if field := before.ceiling.widerField(fields[userId].current); field != "" {
-			return fieldPermissionInputError("账号的字段权限超出自己的字段权限：" + field)
-		}
-		if field := before.ceiling.lastingLoosenedField(accountFields{}, fields[userId]); field != "" {
-			return fieldPermissionInputError("有期限的角色到期后，账号的字段权限会超出自己的字段权限：" + field)
-		}
-	}
-	return nil
+	return ensureAccountFieldsWithinCeilingTx(ctx, tx, tenantId, before.ceiling, userIds)
 }
 
-// ensureAccountFieldsWithinCeilingTx 账号所有生效角色（含身份源授予）合并后的字段权限不能宽于上限。按合并结果比较：
-// 其他角色已经收紧的字段，不因某个角色单独更宽就判为超出；没有生效角色的账号按字段默认模式比较。
-// 有期限的角色到期后的字段下限同样不能宽于上限：账号此刻只靠一个即将到期的限制角色压住时，管理它（重置密码后登录等）
-// 等于在到期后拿到更宽的字段。
+// ensureAccountFieldsWithinCeilingTx 账号的字段时间线（生效和待生效的角色含身份源授予，按时刻合并）在每个时刻都不能
+// 宽于上限。按合并结果比较：其他角色已经收紧的字段，不因某个角色单独更宽就判为超出；没有任何角色的时刻账号没有权限，
+// 不比较。账号只靠一个即将到期的限制角色压住，或者到点会生效一个宽角色时，管理它（重置密码后登录等）等于到时拿到更宽的字段。
 func ensureAccountFieldsWithinCeilingTx(ctx context.Context, tx gdb.TX, tenantId string, ceiling fieldCeiling, userIds []int64) error {
 	if ceiling.unrestricted || len(userIds) == 0 {
 		return nil
 	}
-	fields, err := memberFieldPermissionsTx(ctx, tx, tenantId, userIds)
+	timelines, err := memberFieldTimelinesTx(ctx, tx, tenantId, userIds)
 	if err != nil {
 		return err
 	}
 	for _, userId := range userIds {
-		if field := ceiling.widerField(fields[userId].current); field != "" {
-			return fieldPermissionInputError("账号的字段权限超出自己的字段权限：" + field)
-		}
-		if field := ceiling.lastingLoosenedField(accountFields{}, fields[userId]); field != "" {
-			return fieldPermissionInputError("有期限的角色到期后，账号的字段权限会超出自己的字段权限：" + field)
+		if err := ceiling.widerFieldOverTime(timelines[userId]).asError(widerFieldMessages); err != nil {
+			return err
 		}
 	}
 	return nil
 }
 
 // ensureRolesRetirementWithinActorTx 停用、删除角色，或让角色将来某时刻失效（新设或提前失效时间、推迟生效）时，
-// 成员不含这些角色时的字段权限，比含这些角色时放宽的部分不能宽于操作人。还没到生效时间的角色也按含这个角色比较，
-// 否则停用或推迟一个待生效的限制角色就能绕过。有期限角色到期后的字段下限同样比较，否则成员还有一个即将到期的
-// 限制角色时，停用长期的限制角色此刻看不出放宽。必须在写入前调用：操作人自己也可能是成员，
+// 成员不含这些角色时的字段时间线，比含这些角色时放宽的部分在每个时刻都不能宽于操作人。还没到生效时间的角色按它的
+// 生效时间计入，否则停用或推迟一个待生效的限制角色就能绕过。必须在写入前调用：操作人自己也可能是成员，
 // 而且改了有效期的角色此刻可能仍然生效，写入后读不出将来的放宽。
 func ensureRolesRetirementWithinActorTx(ctx context.Context, tx gdb.TX, tenantId string, roleIds []int64) error {
 	roleIds = batchids.UniqueInt64s(roleIds)
@@ -259,19 +223,16 @@ func ensureRolesRetirementWithinActorTx(ctx context.Context, tx gdb.TX, tenantId
 	for memberId := range held {
 		memberIds = append(memberIds, memberId)
 	}
-	effective, err := memberEffectiveRolesTx(ctx, tx, tenantId, memberIds)
+	live, err := memberLiveRolesTx(ctx, tx, tenantId, memberIds)
 	if err != nil {
 		return err
 	}
 	for _, memberId := range memberIds {
-		others := slices.DeleteFunc(slices.Clone(effective[memberId]), func(item memberRoleFields) bool { return slices.Contains(roleIds, item.roleId) })
-		with := accountFieldsOf(tenantId, append(slices.Clone(others), held[memberId]...))
-		without := accountFieldsOf(tenantId, others)
-		if field := ceiling.loosenedField(with.current, without.current); field != "" {
-			return fieldPermissionInputError("这次改动会让成员的字段权限超出你自己的字段权限：" + field)
-		}
-		if field := ceiling.lastingLoosenedField(with, without); field != "" {
-			return fieldPermissionInputError("这次改动会让成员在有期限的角色到期后，字段权限超出你自己的字段权限：" + field)
+		others := slices.DeleteFunc(slices.Clone(live[memberId]), func(item memberRoleFields) bool { return slices.Contains(roleIds, item.roleId) })
+		with := accountFieldTimeline{tenantId: tenantId, roles: append(slices.Clone(others), held[memberId]...)}
+		without := accountFieldTimeline{tenantId: tenantId, roles: others}
+		if err := ceiling.loosenedFieldOverTime(with, without).asError(loosenedFieldMessages); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -294,42 +255,42 @@ func liveRoleFieldsTx(ctx context.Context, tx gdb.TX, tenantId string, roleIds [
 	now := time.Now()
 	live := make(map[int64]memberRoleFields, len(roles))
 	for _, role := range roles {
-		if !roleWindowFrom(now, role.Status, role.ValidFrom, role.ValidUntil).empty {
-			live[role.Id] = memberRoleFields{roleId: role.Id, code: role.Code, fields: role.FieldPermissions, expires: role.ValidUntil != nil}
+		window := roleWindowFrom(now, role.Status, role.ValidFrom, role.ValidUntil)
+		if window.empty {
+			continue
 		}
+		item := memberRoleFields{roleId: role.Id, code: role.Code, fields: role.FieldPermissions, validUntil: timeOf(role.ValidUntil)}
+		if window.start.After(now) {
+			item.startsAt = &window.start
+		}
+		live[role.Id] = item
 	}
 	return live, nil
 }
 
-// memberRoleFields 账号的一个生效角色及其字段规则；expires 表示角色有到期时间。
-type memberRoleFields struct {
-	roleId  int64
-	code    string
-	fields  []string
-	expires bool
-}
-
-// memberFieldPermissionsTx 批量读取账号的有效字段权限，规则与 currentFieldPermissionsTx 一致：
-// 只计生效中的角色（含身份源授予），持有平台超级管理员角色时不受限，没有角色时按字段默认值。
-func memberFieldPermissionsTx(ctx context.Context, tx gdb.TX, tenantId string, userIds []int64) (map[int64]accountFields, error) {
-	roles, err := memberEffectiveRolesTx(ctx, tx, tenantId, userIds)
+// memberFieldTimelinesTx 批量读取账号的字段时间线：此刻生效和待生效的角色（含身份源授予），
+// 持有平台超级管理员角色的时刻不受限。
+func memberFieldTimelinesTx(ctx context.Context, tx gdb.TX, tenantId string, userIds []int64) (map[int64]accountFieldTimeline, error) {
+	roles, err := memberLiveRolesTx(ctx, tx, tenantId, userIds)
 	if err != nil {
 		return nil, err
 	}
-	result := make(map[int64]accountFields, len(userIds))
+	result := make(map[int64]accountFieldTimeline, len(userIds))
 	for _, userId := range userIds {
-		result[userId] = accountFieldsOf(tenantId, roles[userId])
+		result[userId] = accountFieldTimeline{tenantId: tenantId, roles: roles[userId]}
 	}
 	return result, nil
 }
 
-// memberEffectiveRolesTx 批量读取账号此刻生效的角色（含身份源授予）。
-func memberEffectiveRolesTx(ctx context.Context, tx gdb.TX, tenantId string, userIds []int64) (map[int64][]memberRoleFields, error) {
+// memberLiveRolesTx 批量读取账号此刻生效和待生效的角色（含身份源授予）；已停用、已过期、有效期为空的角色不会再生效，不读取。
+// 待生效角色的 startsAt 是它的生效时间。
+func memberLiveRolesTx(ctx context.Context, tx gdb.TX, tenantId string, userIds []int64) (map[int64][]memberRoleFields, error) {
 	type memberRole struct {
 		UserId           int64       `json:"user_id"`
 		RoleId           int64       `json:"role_id"`
 		Code             string      `json:"code"`
 		FieldPermissions string      `json:"field_permissions"`
+		StartsAt         *gtime.Time `json:"starts_at"`
 		ValidUntil       *gtime.Time `json:"valid_until"`
 	}
 	result := map[int64][]memberRoleFields{}
@@ -339,9 +300,10 @@ func memberEffectiveRolesTx(ctx context.Context, tx gdb.TX, tenantId string, use
 			InnerJoin(identityaccess.Roles+" ur", "ur.role_id = r.id AND ur.tenant_id = r.tenant_id").
 			Where("r.deleted_at IS NULL").Where("r.tenant_id", tenantId).Where("ur.tenant_id", tenantId).
 			WhereIn("ur.user_id", batch).Where("r.status", 1).
-			Where("(r.valid_from IS NULL OR r.valid_from <= NOW())").
 			Where("(r.valid_until IS NULL OR r.valid_until >= NOW())").
-			Fields("ur.user_id, r.id AS role_id, r.code, COALESCE(r.field_permissions::text, '[]') AS field_permissions, r.valid_until").Scan(&rows); err != nil {
+			Where("(r.valid_from IS NULL OR r.valid_until IS NULL OR r.valid_from <= r.valid_until)").
+			Fields("ur.user_id, r.id AS role_id, r.code, COALESCE(r.field_permissions::text, '[]') AS field_permissions, " +
+				"CASE WHEN r.valid_from > NOW() THEN r.valid_from END AS starts_at, r.valid_until").Scan(&rows); err != nil {
 			return nil, err
 		}
 		for _, row := range rows {
@@ -349,10 +311,20 @@ func memberEffectiveRolesTx(ctx context.Context, tx gdb.TX, tenantId string, use
 			if err := json.Unmarshal([]byte(row.FieldPermissions), &values); err != nil {
 				return nil, err
 			}
-			result[row.UserId] = append(result[row.UserId], memberRoleFields{roleId: row.RoleId, code: row.Code, fields: values, expires: row.ValidUntil != nil})
+			result[row.UserId] = append(result[row.UserId], memberRoleFields{roleId: row.RoleId, code: row.Code, fields: values,
+				startsAt: timeOf(row.StartsAt), validUntil: timeOf(row.ValidUntil)})
 		}
 	}
 	return result, nil
+}
+
+// timeOf 把可空的数据库时间转成 time.Time 指针。
+func timeOf(value *gtime.Time) *time.Time {
+	if value == nil {
+		return nil
+	}
+	at := value.Time
+	return &at
 }
 
 // mergeMemberRoleFields 合并账号生效角色的字段权限：持有平台超级管理员角色时不受限，没有角色时按字段默认值。

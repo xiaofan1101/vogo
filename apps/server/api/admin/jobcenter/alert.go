@@ -35,8 +35,8 @@ type AlertRuleSaveReq struct {
 	JobId           int64    `json:"jobId,string"`
 	EventTypes      []string `json:"eventTypes" v:"required#告警事件不能为空"`
 	Channel         string   `json:"channel" v:"required|in:inbox,email,webhook#告警渠道不能为空|告警渠道无效"`
-	Receivers       []string `json:"receivers" v:"required#告警接收人不能为空"`
-	CooldownSeconds int      `json:"cooldownSeconds" d:"300" v:"min:0|max:604800"`
+	Receivers       []string `json:"receivers" v:"required#告警接收人不能为空" dc:"最多 20 个；邮件接收人必须是本租户启用用户的邮箱"`
+	CooldownSeconds int      `json:"cooldownSeconds" d:"300" v:"min:60|max:604800#告警静默时间不能小于 60 秒|告警静默时间不能超过 604800 秒"`
 	Enabled         bool     `json:"enabled"`
 }
 

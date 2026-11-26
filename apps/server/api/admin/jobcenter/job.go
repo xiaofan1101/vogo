@@ -111,7 +111,7 @@ type JobSaveReq struct {
 	TimeoutSeconds       int                  `json:"timeoutSeconds" v:"min:0|max:604800"`
 	RetryCount           int                  `json:"retryCount" v:"min:0|max:100"`
 	RetryIntervalSeconds int                  `json:"retryIntervalSeconds" v:"min:0|max:86400"`
-	ShardCount           int                  `json:"shardCount" d:"1" v:"min:1|max:10000"`
+	ShardCount           int                  `json:"shardCount" d:"1" v:"min:1|max:1000#分片数不能小于 1|分片数不能超过 1000"`
 	MaxConcurrency       int                  `json:"maxConcurrency" d:"1" v:"min:1|max:100000"`
 	Dependencies         []JobDependencyInput `json:"dependencies"`
 	ApiTriggerEnabled    bool                 `json:"apiTriggerEnabled"`

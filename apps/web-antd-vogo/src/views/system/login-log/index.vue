@@ -11,6 +11,7 @@ import {
   deleteLoginLogApi,
   getLoginLogListApi,
   type LoginLogApi,
+  type LoginLogRemovalResult,
 } from '#/api/system/login-log';
 import { createExportTaskApi } from '#/api/system/operations';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
@@ -124,15 +125,29 @@ function handleReset() {
   loadData();
 }
 
+// 失败锁定统计期内的失败记录由后端保留，删除结果里说明保留了多少条。
+function notifyLoginLogRemoval(result?: LoginLogRemovalResult) {
+  if (result && result.retained > 0) {
+    message.info(
+      $t('system.texts.loginLogFailuresRetained', {
+        deleted: result.deleted,
+        retained: result.retained,
+      }),
+    );
+    return;
+  }
+  message.success($t('system.texts.operationSuccessful'));
+}
+
 function handleDelete(record: LoginLogApi.Item) {
   Modal.confirm({
     content: $t('system.texts.deleteThisLoginLog'),
     title: $t('system.texts.confirmDeletion'),
     async onOk() {
-      await deleteLoginLogApi([record.id]);
+      const result = await deleteLoginLogApi([record.id]);
       // 删掉的行不能留在勾选里，否则之后的批量操作会整批失败。
       clearBatchSelection();
-      message.success($t('system.texts.operationSuccessful'));
+      notifyLoginLogRemoval(result);
       await loadData();
     },
   });
@@ -143,9 +158,9 @@ function handleClean() {
     content: $t('system.texts.clearAllLoginLogsThisActionCannotBeUndone'),
     title: $t('system.texts.confirmClear'),
     async onOk() {
-      await cleanLoginLogApi();
+      const result = await cleanLoginLogApi();
       clearBatchSelection();
-      message.success($t('system.texts.operationSuccessful'));
+      notifyLoginLogRemoval(result);
       await loadData();
     },
   });

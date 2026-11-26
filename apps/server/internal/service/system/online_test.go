@@ -4,24 +4,47 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
-	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gogf/gf/v2/container/gvar"
-	"github.com/gogf/gf/v2/database/gredis"
+	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/test/gtest"
 
 	"vogo/internal/model"
-	"vogo/internal/sessioncache"
+	"vogo/internal/testutil/pgtest"
+	"vogo/utility"
 )
 
-type fakeOnlineSessionStore struct {
+type fakeOnlineSessionReader struct {
 	values    map[string]string
 	getErrors map[string]error
-	delErr    error
-	scanErr   error
+}
+
+func (s *fakeOnlineSessionReader) Get(_ context.Context, key string) (*gvar.Var, error) {
+	if err := s.getErrors[key]; err != nil {
+		return nil, err
+	}
+	return gvar.New(s.values[key]), nil
+}
+
+// failingOnlineRedis 每条命令都返回同一个错误。
+type failingOnlineRedis struct{ err error }
+
+func (s failingOnlineRedis) Do(context.Context, string, ...any) (*gvar.Var, error) { return nil, s.err }
+
+// recordingOnlineRedis 转发到真实 Redis 并记录命令名，用于确认在线会话操作没有扫描整个 Redis。
+type recordingOnlineRedis struct {
+	inner    onlineRedis
+	commands []string
+}
+
+func (r *recordingOnlineRedis) Do(ctx context.Context, command string, args ...any) (*gvar.Var, error) {
+	r.commands = append(r.commands, strings.ToUpper(command))
+	return r.inner.Do(ctx, command, args...)
 }
 
 type fakeAdminSessionLogoutAuthority struct {
@@ -59,66 +82,75 @@ func (a *fakeAdminSessionLogoutAuthority) cleanupAllAdminSessions(_ context.Cont
 	clear(a.sessions)
 }
 
-func (s *fakeOnlineSessionStore) Del(_ context.Context, keys ...string) (int64, error) {
-	if s.delErr != nil {
-		return 0, s.delErr
-	}
-	var deleted int64
-	for _, key := range keys {
-		if _, ok := s.values[key]; ok {
-			delete(s.values, key)
-			deleted++
-		}
-	}
-	return deleted, nil
+// onlineRedisFixture 在集成 Redis 上使用独立的租户编号，测试结束只删除自己写入的键。
+type onlineRedisFixture struct {
+	tenant string
+	keys   map[string]bool
 }
 
-func (s *fakeOnlineSessionStore) Scan(_ context.Context, _ uint64, option ...gredis.ScanOption) (uint64, []string, error) {
-	if s.scanErr != nil {
-		return 0, nil, s.scanErr
+func newOnlineRedisFixture(t *testing.T) *onlineRedisFixture {
+	t.Helper()
+	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
+		t.Skip("requires the Redis integration service")
 	}
-	match := ""
-	if len(option) > 0 {
-		match = strings.TrimSuffix(option[0].Match, "*")
-	}
-	keys := make([]string, 0, len(s.values))
-	for key := range s.values {
-		if strings.HasPrefix(key, match) {
+	f := &onlineRedisFixture{tenant: fmt.Sprintf("r7c_online_%d", utility.GenID()), keys: map[string]bool{}}
+	f.keys[onlineTenantIndexKey(f.tenant)] = true
+	t.Cleanup(func() {
+		keys := make([]string, 0, len(f.keys))
+		for key := range f.keys {
 			keys = append(keys, key)
 		}
+		if _, err := g.Redis().Del(context.Background(), keys...); err != nil {
+			t.Errorf("clean up online session keys: %v", err)
+		}
+	})
+	return f
+}
+
+// save 以指定登录时间保存一个会话，并登记需要清理的键。
+func (f *onlineRedisFixture) save(t *testing.T, userId int64, sessionId string, single bool, at time.Time) {
+	t.Helper()
+	f.keys[onlineSessionKey(f.tenant, userId, sessionId)] = true
+	f.keys[onlineUserIndexKey(f.tenant, userId)] = true
+	data, _ := json.Marshal(onlineSession{UserId: userId, SessionId: sessionId, Username: fmt.Sprintf("user_%d", userId)})
+	if err := saveOnlineSessionWithStore(context.Background(), onlineRedisStore(), f.tenant, userId, sessionId, string(data), 3600, single, at); err != nil {
+		t.Fatal(err)
 	}
-	sort.Strings(keys)
-	return 0, keys, nil
+}
+
+func (f *onlineRedisFixture) exists(t *testing.T, userId int64, sessionId string) bool {
+	t.Helper()
+	matched, err := matchOnlineSessionWithStore(context.Background(), g.Redis(), f.tenant, userId, sessionId)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return matched
+}
+
+func (f *onlineRedisFixture) count(t *testing.T) int {
+	t.Helper()
+	count, err := countOnlineSessionsWithStore(context.Background(), onlineRedisStore(), f.tenant, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return count
 }
 
 func TestRemoveOnlineSessionsReturnsTheOriginalRedisError(t *testing.T) {
 	ctx := context.Background()
 	sentinel := errors.New("redis unavailable")
-
-	if err := removeOnlineSessionsWithStore(ctx, &fakeOnlineSessionStore{
-		values: map[string]string{onlineSessionKey("tenant-a", 1, "session-a"): "value"},
-		delErr: sentinel,
-	}, "tenant-a", 1); err != sentinel {
-		t.Fatalf("expected original delete error, got %v", err)
+	if err := removeOnlineSessionsWithStore(ctx, failingOnlineRedis{err: sentinel}, "tenant-a", 1); err != sentinel {
+		t.Fatalf("expected original error when removing all sessions, got %v", err)
 	}
-	if err := removeOnlineSessionsWithStore(ctx, &fakeOnlineSessionStore{
-		values:  map[string]string{},
-		scanErr: sentinel,
-	}, "tenant-a", 1); err != sentinel {
-		t.Fatalf("expected original scan error, got %v", err)
+	if err := removeOnlineSessionMarkerWithStore(ctx, failingOnlineRedis{err: sentinel}, "tenant-a", 1, "session-a"); err != sentinel {
+		t.Fatalf("expected original error when removing one session, got %v", err)
 	}
-}
-
-func (s *fakeOnlineSessionStore) SetEX(_ context.Context, key string, value any, _ int64) error {
-	s.values[key] = value.(string)
-	return nil
-}
-
-func (s *fakeOnlineSessionStore) Get(_ context.Context, key string) (*gvar.Var, error) {
-	if err := s.getErrors[key]; err != nil {
-		return nil, err
+	if _, err := countOnlineSessionsWithStore(ctx, failingOnlineRedis{err: sentinel}, "tenant-a", time.Now()); err != sentinel {
+		t.Fatalf("expected original error when counting sessions, got %v", err)
 	}
-	return gvar.New(s.values[key]), nil
+	if _, err := listOnlineSessionsWithStore(ctx, failingOnlineRedis{err: sentinel}, "tenant-a", time.Now()); err != sentinel {
+		t.Fatalf("expected original error when listing sessions, got %v", err)
+	}
 }
 
 func TestOnlineSessionMatchesSessionId(t *testing.T) {
@@ -134,20 +166,20 @@ func TestOnlineSessionMatchesSessionId(t *testing.T) {
 	})
 }
 
-func TestOnlineSessionPersistenceUsesAtomicTTLAndPropagatesDeleteErrors(t *testing.T) {
+// 会话键与 TTL 在同一条 SET 命令里写入；在线会话的所有脚本都不扫描 Redis。
+func TestOnlineSessionScriptsUseAtomicTTLAndNeverScanRedis(t *testing.T) {
 	source, err := os.ReadFile("online.go")
 	if err != nil {
 		t.Fatalf("read online.go: %v", err)
 	}
 	content := string(source)
-	if !strings.Contains(content, "store.SetEX(ctx, key, data, ttl)") {
+	if !strings.Contains(content, "redis.call('SET', KEYS[1], ARGV[1], 'EX', ttl)") {
 		t.Fatal("online sessions must be persisted atomically with their TTL")
 	}
-	if strings.Contains(content, ".Set(ctx, key") || strings.Contains(content, ".Expire(ctx, key") {
-		t.Fatal("online session persistence must not split SET and EXPIRE")
-	}
-	if strings.Contains(content, "_, _ = g.Redis().Del(ctx, key)") {
-		t.Fatal("session deletion errors must be propagated")
+	for _, forbidden := range []string{"'SCAN'", "\"SCAN\"", "'KEYS'", "\"KEYS\"", "sessioncache."} {
+		if strings.Contains(content, forbidden) {
+			t.Fatalf("online sessions must be located through their indexes, found %s", forbidden)
+		}
 	}
 }
 
@@ -271,7 +303,7 @@ func TestLogoutSessionMatcherPropagatesRedisGetErrors(t *testing.T) {
 	sentinel := errors.New("redis GET unavailable")
 
 	failedKey := onlineSessionKey(tenantID, userID, sessionID)
-	store := &fakeOnlineSessionStore{
+	store := &fakeOnlineSessionReader{
 		values:    map[string]string{},
 		getErrors: map[string]error{failedKey: sentinel},
 	}
@@ -336,75 +368,138 @@ func TestLogoutWithCurrentSessionAdvancesAuthorityBeforeClearingSessions(t *test
 	}
 }
 
+// 旧会话登出只删除自己的会话键和索引成员，同账号的其他会话仍然有效、仍被统计。
 func TestLogoutMarkerCleanupDeletesOnlyTheRequestedSession(t *testing.T) {
-	ctx := context.Background()
-	store := &fakeOnlineSessionStore{values: map[string]string{}}
-	tenantID := "tenant-a"
-	userID := int64(1001)
-	staleKey := onlineSessionKey(tenantID, userID, "stale-session")
-	newKey := onlineSessionKey(tenantID, userID, "new-session")
-	newSession, _ := json.Marshal(onlineSession{UserId: userID, SessionId: "new-session"})
-	staleSession, _ := json.Marshal(onlineSession{UserId: userID, SessionId: "stale-session"})
-	store.values[newKey] = string(newSession)
-	store.values[staleKey] = string(staleSession)
+	f := newOnlineRedisFixture(t)
+	now := time.Now()
+	f.save(t, 1001, "stale-session", false, now)
+	f.save(t, 1001, "new-session", false, now.Add(time.Millisecond))
 
-	if err := removeOnlineSessionMarkerWithStore(ctx, store, tenantID, userID, "stale-session"); err != nil {
+	if err := removeOnlineSessionMarkerWithStore(context.Background(), onlineRedisStore(), f.tenant, 1001, "stale-session"); err != nil {
 		t.Fatal(err)
 	}
-	if _, exists := store.values[staleKey]; exists {
+	if f.exists(t, 1001, "stale-session") {
 		t.Fatal("stale per-session marker was not removed")
 	}
-	if store.values[newKey] != string(newSession) {
-		t.Fatal("stale logout removed another session marker")
+	if !f.exists(t, 1001, "new-session") || f.count(t) != 1 {
+		t.Fatalf("stale logout must keep the other session, count=%d", f.count(t))
 	}
 }
 
-func TestParseOnlineScanPageSupportsRedisStringSlices(t *testing.T) {
-	gtest.C(t, func(t *gtest.T) {
-		cursor, keys, ok := sessioncache.ParseScanPage([]interface{}{
-			"17",
-			[]string{"online:default:1:session-a", "online:default:1:session-b"},
-		})
-
-		t.Assert(ok, true)
-		t.Assert(cursor, uint64(17))
-		t.Assert(keys, []string{"online:default:1:session-a", "online:default:1:session-b"})
-	})
-}
-
+// 单会话模式撤销该账号此前的全部会话；之后的多会话登录保留已有会话。
 func TestSaveOnlineSessionRevokesThePreviousSessionMode(t *testing.T) {
+	f := newOnlineRedisFixture(t)
+	now := time.Now()
+	f.save(t, 1001, "multi-a", false, now)
+	f.save(t, 1001, "multi-b", false, now.Add(time.Millisecond))
+	if !f.exists(t, 1001, "multi-a") || !f.exists(t, 1001, "multi-b") || f.count(t) != 2 {
+		t.Fatal("multi-session mode should preserve both sessions")
+	}
+
+	f.save(t, 1001, "single", true, now.Add(2*time.Millisecond))
+	if f.exists(t, 1001, "multi-a") || f.exists(t, 1001, "multi-b") || !f.exists(t, 1001, "single") || f.count(t) != 1 {
+		t.Fatal("switching to single-session mode must revoke every prior session")
+	}
+
+	f.save(t, 1001, "multi-c", false, now.Add(3*time.Millisecond))
+	if !f.exists(t, 1001, "single") || !f.exists(t, 1001, "multi-c") || f.count(t) != 2 {
+		t.Fatal("multi-session mode must preserve the existing session and add the new one")
+	}
+}
+
+// 单账号会话数有上限：超出时淘汰最早登录的会话，被淘汰的会话立即失效、不再计入统计，其他账号不受影响。
+func TestOnlineSessionsPerAccountEvictTheOldestLogin(t *testing.T) {
+	f := newOnlineRedisFixture(t)
+	start := time.Now()
+	f.save(t, 2002, "other-account", false, start)
+	for i := 0; i < onlineMaxSessionsPerUser+2; i++ {
+		f.save(t, 1001, fmt.Sprintf("session-%02d", i), false, start.Add(time.Duration(i+1)*time.Millisecond))
+	}
+	for i := 0; i < 2; i++ {
+		if f.exists(t, 1001, fmt.Sprintf("session-%02d", i)) {
+			t.Fatalf("the oldest session session-%02d must be evicted", i)
+		}
+	}
+	for i := 2; i < onlineMaxSessionsPerUser+2; i++ {
+		if !f.exists(t, 1001, fmt.Sprintf("session-%02d", i)) {
+			t.Fatalf("recent session session-%02d must stay valid", i)
+		}
+	}
+	if !f.exists(t, 2002, "other-account") {
+		t.Fatal("another account's session must not be evicted")
+	}
+	if got := f.count(t); got != onlineMaxSessionsPerUser+1 {
+		t.Fatalf("online count must exclude evicted sessions, got %d", got)
+	}
+}
+
+// 整号下线按账号索引删除全部会话，并从租户统计里移除；同租户其他账号不受影响。
+func TestCleanupSessionRemovesEveryIndexedSession(t *testing.T) {
+	f := newOnlineRedisFixture(t)
+	now := time.Now()
+	f.save(t, 1001, "a", false, now)
+	f.save(t, 1001, "b", false, now.Add(time.Millisecond))
+	f.save(t, 2002, "c", false, now)
+
+	if err := removeOnlineSessionsWithStore(context.Background(), onlineRedisStore(), f.tenant, 1001); err != nil {
+		t.Fatal(err)
+	}
+	if f.exists(t, 1001, "a") || f.exists(t, 1001, "b") || !f.exists(t, 2002, "c") || f.count(t) != 1 {
+		t.Fatalf("removing an account's sessions must leave only other accounts, count=%d", f.count(t))
+	}
+}
+
+// Redis 里有大量无关键时，统计、列表和清理只按索引定位，不扫描 Redis；到期成员在统计前清理。
+func TestOnlineCountAndListUseIndexesWithoutScanningRedis(t *testing.T) {
+	f := newOnlineRedisFixture(t)
 	ctx := context.Background()
-	store := &fakeOnlineSessionStore{values: map[string]string{}}
-	tenantID := "tenant-a"
-	userID := int64(1001)
-
-	multiA, _ := json.Marshal(onlineSession{UserId: userID, SessionId: "multi-a"})
-	multiB, _ := json.Marshal(onlineSession{UserId: userID, SessionId: "multi-b"})
-	single, _ := json.Marshal(onlineSession{UserId: userID, SessionId: "single"})
-	multiC, _ := json.Marshal(onlineSession{UserId: userID, SessionId: "multi-c"})
-
-	if err := saveOnlineSessionWithStore(ctx, store, tenantID, userID, "multi-a", string(multiA), 3600, false); err != nil {
+	unrelated := make([]string, 0, 2000)
+	for i := 0; i < cap(unrelated); i++ {
+		unrelated = append(unrelated, fmt.Sprintf("%s:unrelated:%d", f.tenant, i))
+	}
+	for start := 0; start < len(unrelated); start += 500 {
+		args := make([]any, 0, 1000)
+		for _, key := range unrelated[start : start+500] {
+			args = append(args, key, "x")
+			f.keys[key] = true
+		}
+		if _, err := g.Redis().Do(ctx, "MSET", args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	now := time.Now()
+	f.save(t, 1001, "a", false, now)
+	f.save(t, 2002, "b", false, now)
+	// 一个已经到期的索引成员：统计和列表都不能把它算进去。
+	if _, err := g.Redis().Do(ctx, "ZADD", onlineTenantIndexKey(f.tenant), now.Add(-time.Minute).Unix(), "3003:expired"); err != nil {
 		t.Fatal(err)
 	}
-	if err := saveOnlineSessionWithStore(ctx, store, tenantID, userID, "multi-b", string(multiB), 3600, false); err != nil {
-		t.Fatal(err)
-	}
-	if len(store.values) != 2 {
-		t.Fatalf("multi-session mode should preserve both sessions, got %#v", store.values)
-	}
 
-	if err := saveOnlineSessionWithStore(ctx, store, tenantID, userID, "single", string(single), 3600, true); err != nil {
-		t.Fatal(err)
-	}
-	if len(store.values) != 1 || store.values[onlineSessionKey(tenantID, userID, "single")] != string(single) {
-		t.Fatalf("switching to single-session mode must revoke every prior session, got %#v", store.values)
-	}
+	recorder := &recordingOnlineRedis{inner: g.Redis()}
+	previous := onlineRedisStore
+	onlineRedisStore = func() onlineRedis { return recorder }
+	t.Cleanup(func() { onlineRedisStore = previous })
 
-	if err := saveOnlineSessionWithStore(ctx, store, tenantID, userID, "multi-c", string(multiC), 3600, false); err != nil {
+	if got := Online().OnlineCount(ctx, f.tenant); got != 2 {
+		t.Fatalf("online count = %d, want 2", got)
+	}
+	sessions, err := listOnlineSessionsWithStore(ctx, recorder, f.tenant, time.Now())
+	if err != nil || len(sessions) != 2 {
+		t.Fatalf("online list = %+v err=%v, want two sessions", sessions, err)
+	}
+	if err := Online().CleanupSession(ctx, f.tenant, 1001); err != nil {
 		t.Fatal(err)
 	}
-	if len(store.values) != 2 || store.values[onlineSessionKey(tenantID, userID, "single")] != string(single) || store.values[onlineSessionKey(tenantID, userID, "multi-c")] != string(multiC) {
-		t.Fatalf("multi-session mode must preserve the existing session and add the new one, got %#v", store.values)
+	if got := Online().OnlineCount(ctx, f.tenant); got != 1 {
+		t.Fatalf("online count after cleanup = %d, want 1", got)
+	}
+	for _, command := range recorder.commands {
+		if command == "SCAN" || command == "KEYS" {
+			t.Fatalf("online sessions must not scan Redis, commands=%v", recorder.commands)
+		}
+	}
+	if len(recorder.commands) > 6 {
+		t.Fatalf("online session operations must use a fixed number of commands, got %v", recorder.commands)
 	}
 }
 

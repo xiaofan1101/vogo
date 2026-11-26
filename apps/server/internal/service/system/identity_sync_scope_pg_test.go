@@ -130,3 +130,40 @@ func TestIdentitySyncDetailsFollowDataScopePostgres(t *testing.T) {
 		return nil
 	})
 }
+
+// 同步明细里人员的名称是目录账号的显示名，与账号姓名是同一个值：看不到账号姓名的操作人，明细里也看不到。
+func TestIdentitySyncDetailsHidePersonNamesTheOperatorCannotViewPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:identity-source:list"}); err != nil {
+			return err
+		}
+		actorRole, err := actorRoleID(ctx, tx, f)
+		if err != nil {
+			return err
+		}
+		if err := setRoleFieldPermissions(ctx, tx, actorRole, "system:user.realName:hidden"); err != nil {
+			return err
+		}
+		source := utility.GenID()
+		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: source, TenantId: consts.DefaultTenantId, Kind: "ldap", Name: "同步姓名回归", Status: 1, Version: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
+			return err
+		}
+		runID, err := insertSyncRunItems(ctx, tx, source, "user:zhang-san", "department:sales")
+		if err != nil {
+			return err
+		}
+		items, _, err := IdentitySource().Items(ctx, model.IdentityQuery{RunId: runID})
+		if err != nil {
+			return err
+		}
+		for _, item := range items {
+			if item.ObjectType == "user" && item.Name != "" {
+				return fmt.Errorf("a person's name must be hidden from an operator who cannot view account names, got %q", item.Name)
+			}
+			if item.ObjectType == "department" && item.Name == "" {
+				return fmt.Errorf("department names are not account fields and stay visible, got %+v", item)
+			}
+		}
+		return nil
+	})
+}

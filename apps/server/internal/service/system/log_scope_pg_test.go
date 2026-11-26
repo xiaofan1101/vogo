@@ -52,7 +52,7 @@ func TestLogDeleteAndCleanFollowDataScopePostgres(t *testing.T) {
 		if err := OperLog().Clean(ctx); err != nil {
 			return err
 		}
-		if err := LoginLog().Clean(ctx); err != nil {
+		if _, err := LoginLog().Clean(ctx); err != nil {
 			return err
 		}
 

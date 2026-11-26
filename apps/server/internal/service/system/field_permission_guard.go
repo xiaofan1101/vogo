@@ -17,10 +17,23 @@ import (
 
 // PrepareFieldParams checks actual submitted changes and restores omitted,
 // restricted values before full-record DTOs are bound. Keys that differ from a
-// declared key only by case or symbols are rejected, because GoFrame binds them
-// to the same field while this guard looks them up by exact name. The record read
-// shares the request's tenant transaction; no values are returned to the client.
+// declared key only by case folding or symbols are rejected, because GoFrame binds
+// them to the same field while this guard looks them up by exact name.
+// Hidden fields submitted by the client are denied before any record is read;
+// read-only fields are compared with the stored value. With several records there
+// is no single value to restore, so an omitted restricted field is denied. The
+// record read shares the request's tenant transaction but takes no row locks:
+// services lock and re-check what they write, and a guard lock taken ahead of a
+// service's own lock order (such as the tenant grant lock) could deadlock.
+// No values are returned to the client.
 func PrepareFieldParams(ctx context.Context, route fieldpolicy.Route, params map[string]any) (map[string]any, error) {
+	return prepareFieldParams(ctx, route, params, true)
+}
+
+// prepareFieldParams with clientParams false re-checks a complete service input
+// whose every field is present (restored values included), so hidden fields are
+// compared like read-only ones instead of being denied for being present.
+func prepareFieldParams(ctx context.Context, route fieldpolicy.Route, params map[string]any, clientParams bool) (map[string]any, error) {
 	if key, aliased := fieldpolicy.NonCanonicalParamKey(route, params); aliased {
 		return nil, inputerror.Invalid(fmt.Sprintf("参数名 %s 写法无效", key))
 	}
@@ -57,6 +70,16 @@ func PrepareFieldParams(ctx context.Context, route fieldpolicy.Route, params map
 	if info.ReadOnly {
 		return nil, nil
 	}
+	// A hidden field is denied as soon as the client submits it, before any record is
+	// read: comparing it with the stored value would reveal whether a guess was right.
+	for input, field := range restricted {
+		if !clientParams || policy.CanView(route.Resource, field.Code) {
+			continue
+		}
+		if _, submitted := fieldpolicy.GetPath(params, strings.Split(input, ".")); submitted {
+			return nil, fieldpolicy.Denied()
+		}
+	}
 	result := map[string]any{}
 	ids := gconv.Strings(params[route.RecordKey])
 	if route.RecordKey == "" {
@@ -83,7 +106,7 @@ func PrepareFieldParams(ctx context.Context, route fieldpolicy.Route, params map
 				return fieldpolicy.Denied()
 			}
 			var err error
-			records, err = query.Fields(columns).WhereIn("id", validIDs).Order("id ASC").LockUpdate().All()
+			records, err = query.Fields(columns).WhereIn("id", validIDs).Order("id ASC").All()
 			if err != nil {
 				return err
 			}
@@ -141,6 +164,8 @@ func PrepareFieldParams(ctx context.Context, route fieldpolicy.Route, params map
 					if !fieldpolicy.Equivalent(submitted, stored) && !emptyNewField(submitted, stored, len(validIDs) == 0) {
 						return fieldpolicy.Denied()
 					}
+				} else if len(validIDs) > 1 {
+					return fieldpolicy.Denied()
 				} else if len(validIDs) == 1 {
 					if field.Column == "" && !projectedOK {
 						return fieldpolicy.Denied()
@@ -183,6 +208,6 @@ func ValidateFieldServiceInput(ctx context.Context, resource string, input any) 
 	for key, value := range gconv.Map(input) {
 		params[strings.ToLower(key[:1])+key[1:]] = value
 	}
-	_, err = PrepareFieldParams(fieldpolicy.With(ctx, policy, resource), route, params)
+	_, err = prepareFieldParams(fieldpolicy.With(ctx, policy, resource), route, params, false)
 	return err
 }

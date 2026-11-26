@@ -25,6 +25,7 @@ func TestAdminJobCenterMetaPaths(t *testing.T) {
 		{JobTriggerReq{}, "/jobs/trigger", "post"},
 		{ExecutionListReq{}, "/executions", "get"},
 		{ExecutionDetailReq{}, "/executions/detail", "get"},
+		{ExecutionShardResultReq{}, "/executions/shard-result", "get"},
 		{ExecutionCancelReq{}, "/executions/cancel", "post"},
 		{ExecutionRetryReq{}, "/executions/retry", "post"},
 		{ExecutionLogsReq{}, "/executions/logs", "get"},

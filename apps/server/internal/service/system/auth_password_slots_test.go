@@ -36,6 +36,48 @@ func TestPasswordVerifySlotsRejectWhenAllAreBusy(t *testing.T) {
 	again()
 }
 
+// 管理密码名额按租户计数：一个租户占满自己的名额后，其他租户仍能领取；释放后本租户可以继续使用。
+func TestManagedPasswordSlotsKeepCapacityForOtherTenants(t *testing.T) {
+	slots := newTenantPasswordSlots(2, 1, 20*time.Millisecond)
+	releaseA, err := slots.acquire(context.Background(), "tenant_a")
+	if err != nil {
+		t.Fatalf("the first tenant must get a slot, got %v", err)
+	}
+	if _, err := slots.acquire(context.Background(), "tenant_a"); err == nil || !strings.Contains(err.Error(), "请求较多") {
+		t.Fatalf("a tenant beyond its own limit must be rejected after waiting, got %v", err)
+	}
+	releaseB, err := slots.acquire(context.Background(), "tenant_b")
+	if err != nil {
+		t.Fatalf("another tenant must still get a slot, got %v", err)
+	}
+	releaseB()
+	releaseA()
+	again, err := slots.acquire(context.Background(), "tenant_a")
+	if err != nil {
+		t.Fatalf("a released slot must be reusable, got %v", err)
+	}
+	again()
+}
+
+// 生产容量下单个租户永远占不满全站名额。
+func TestManagedPasswordCapacityLeavesRoomForOtherTenants(t *testing.T) {
+	if managedPasswordPerTenant < 1 || managedPasswordPerTenant >= managedPasswordTotal {
+		t.Fatalf("per-tenant managed password slots must be at least one and below the total, got %d of %d", managedPasswordPerTenant, managedPasswordTotal)
+	}
+}
+
+// 一次重置密码的账号数有上限，超出时在任何数据库操作之前拒绝。
+func TestResetPasswordRejectsTooManyTargets(t *testing.T) {
+	ids := make([]int64, resetPasswordMaxTargets+1)
+	for i := range ids {
+		ids[i] = int64(i + 1)
+	}
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 999999})
+	if err := User().ResetPassword(ctx, ids, "Too-Many-9274!"); err == nil || !strings.Contains(err.Error(), "一次最多重置") {
+		t.Fatalf("resetting more than %d accounts at once must be rejected, got %v", resetPasswordMaxTargets, err)
+	}
+}
+
 // 本地登录和修改密码都在开事务之前领取密码校验名额，名额用完时不再占用数据库连接和账号行锁。
 func TestLocalLoginAndPasswordChangeWaitForAPasswordSlotPostgres(t *testing.T) {
 	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {

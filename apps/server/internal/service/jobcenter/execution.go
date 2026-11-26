@@ -107,11 +107,7 @@ func (s *Service) Trigger(ctx context.Context, input jobmodel.JobTriggerInput) (
 		return nil, err
 	}
 	tenantId := tenantIdFromContext(ctx)
-	row, err := ensureJobAccess(ctx, tenantId, input.Id)
-	if err != nil {
-		return nil, err
-	}
-	if err = ensureScriptJobPermission(ctx, row.HandlerType); err != nil {
+	if _, err := authorizeJobTrigger(ctx, tenantId, input.Id); err != nil {
 		return nil, err
 	}
 	if input.Source == "" {
@@ -135,6 +131,9 @@ func (s *Service) triggerJob(
 ) (*jobmodel.JobTriggerOutput, error) {
 	var output jobmodel.JobTriggerOutput
 	err := s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
+		if err := lockTenantJobQuotaTx(txCtx, tx, tenantId); err != nil {
+			return err
+		}
 		if requireScriptPermission {
 			var job entity.JobDefinition
 			if scanErr := optionalScanError(tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).
@@ -220,9 +219,36 @@ func (s *Service) triggerJobTx(
 		output.ExecutionId = existing.Id
 		return output, nil
 	}
-	var activeIds []int64
-	if err := tx.Model(dao.JobExecution.Table()).Ctx(ctx).Fields("id").Where(do.JobExecution{TenantId: tenantId, JobId: job.Id}).WhereIn("status", []string{"queued", "dispatching", "running", "cancelling"}).Order("id ASC").Scan(&activeIds); err != nil {
+	// 单列结果按值数组读取；Scan 到 []int64 会得到零值 ID，覆盖策略随后会去结算不存在的执行。
+	activeValues, err := tx.Model(dao.JobExecution.Table()).Ctx(ctx).Fields("id").Where(do.JobExecution{TenantId: tenantId, JobId: job.Id}).WhereIn("status", activeExecutionStatuses).Order("id ASC").Array()
+	if err != nil {
 		return nil, err
+	}
+	activeIds := make([]int64, 0, len(activeValues))
+	for _, value := range activeValues {
+		activeIds = append(activeIds, value.Int64())
+	}
+	executionStatus := jobmodel.ExecutionStatusQueued
+	if len(activeIds) > 0 && blockStrategy == "discard_later" {
+		executionStatus = jobmodel.ExecutionStatusSkipped
+	}
+	totalShards := max(job.ShardCount, 1)
+	var preferredAgents []int64
+	if executionStatus == jobmodel.ExecutionStatusSkipped {
+		totalShards = 1
+	} else {
+		// 路由和配额检查只读数据，放在覆盖旧执行和写入之前：被配额拒绝时本事务不留下任何修改。
+		var routeStrategy string
+		preferredAgents, routeStrategy, err = s.routeAgents(ctx, tx, tenantId, job, *configuration, totalShards, triggerKey)
+		if err != nil {
+			return nil, err
+		}
+		if routeStrategy == "sharding_broadcast" && len(preferredAgents) > 0 {
+			totalShards = len(preferredAgents)
+		}
+		if err = ensureTenantJobQuotaTx(ctx, tx, tenantId, totalShards); err != nil {
+			return nil, err
+		}
 	}
 	if len(activeIds) > 0 && blockStrategy == "cover_early" {
 		if _, err := tx.Model(dao.JobExecution.Table()).Ctx(ctx).Where("tenant_id=? AND id IN(?)", tenantId, activeIds).Data(do.JobExecution{Status: jobmodel.ExecutionStatusCancelling}).Update(); err != nil {
@@ -255,17 +281,6 @@ func (s *Service) triggerJobTx(
 		}
 	}
 	output.ExecutionId = utility.GenID()
-	executionStatus := jobmodel.ExecutionStatusQueued
-	if len(activeIds) > 0 && blockStrategy == "discard_later" {
-		executionStatus = jobmodel.ExecutionStatusSkipped
-	}
-	totalShards := job.ShardCount
-	if totalShards < 1 {
-		totalShards = 1
-	}
-	if executionStatus == jobmodel.ExecutionStatusSkipped {
-		totalShards = 1
-	}
 	now := gtime.Now()
 	key, err := jobpayload.Key(ctx)
 	if err != nil {
@@ -322,42 +337,51 @@ func (s *Service) triggerJobTx(
 		}
 		return output, nil
 	}
-	preferredAgents, routeStrategy, err := s.routeAgents(ctx, tx, tenantId, job, *configuration, totalShards, triggerKey)
-	if err != nil {
+	if err = insertQueuedShardsTx(ctx, tx, tenantId, output.ExecutionId, totalShards, preferredAgents, requestedBy, now); err != nil {
 		return nil, err
-	}
-	if routeStrategy == "sharding_broadcast" && len(preferredAgents) > 0 {
-		totalShards = len(preferredAgents)
-		if _, err = tx.Model(dao.JobExecution.Table()).Ctx(ctx).Where(do.JobExecution{Id: output.ExecutionId, TenantId: tenantId}).Data(do.JobExecution{TotalShards: totalShards}).Update(); err != nil {
-			return nil, err
-		}
-	}
-	for shardIndex := 0; shardIndex < totalShards; shardIndex++ {
-		shardId, attemptId := utility.GenID(), utility.GenID()
-		preferredAgentId := int64(0)
-		if len(preferredAgents) > 0 {
-			preferredAgentId = preferredAgents[shardIndex%len(preferredAgents)]
-		}
-		if _, err = tx.Model(dao.JobExecutionShard.Table()).Ctx(ctx).Data(do.JobExecutionShard{
-			Id: shardId, TenantId: tenantId, ExecutionId: output.ExecutionId, ShardIndex: shardIndex, ShardTotal: totalShards,
-			ShardParam: gjson.New(map[string]any{"index": shardIndex, "total": totalShards}), PreferredAgentId: preferredAgentId,
-			Status: jobmodel.ExecutionStatusQueued, CurrentAttempt: 1, CreatedBy: requestedBy, UpdatedBy: requestedBy,
-		}).Insert(); err != nil {
-			return nil, err
-		}
-		if _, err = tx.Model(dao.JobExecutionAttempt.Table()).Ctx(ctx).Data(do.JobExecutionAttempt{
-			Id: attemptId, TenantId: tenantId, ExecutionId: output.ExecutionId, ShardId: shardId, AttemptNo: 1,
-			Status: jobmodel.ExecutionStatusQueued, AvailableAt: now, LeaseToken: 0, Retryable: true, Result: gjson.New(map[string]any{}),
-			CreatedBy: requestedBy, UpdatedBy: requestedBy,
-		}).Insert(); err != nil {
-			return nil, err
-		}
 	}
 	_, err = tx.Model(dao.JobDefinition.Table()).Ctx(ctx).Where(do.JobDefinition{Id: job.Id, TenantId: tenantId}).Data(do.JobDefinition{LastTriggeredAt: now}).Update()
 	if err != nil {
 		return nil, err
 	}
 	return output, nil
+}
+
+// insertQueuedShardsTx 按批写入新执行的分片和首个尝试，每个分片一行分片、一行尝试。
+func insertQueuedShardsTx(
+	ctx context.Context,
+	tx gdb.TX,
+	tenantId string,
+	executionId int64,
+	totalShards int,
+	preferredAgents []int64,
+	requestedBy int64,
+	now *gtime.Time,
+) error {
+	shards := make([]do.JobExecutionShard, 0, totalShards)
+	attempts := make([]do.JobExecutionAttempt, 0, totalShards)
+	for shardIndex := 0; shardIndex < totalShards; shardIndex++ {
+		shardId := utility.GenID()
+		preferredAgentId := int64(0)
+		if len(preferredAgents) > 0 {
+			preferredAgentId = preferredAgents[shardIndex%len(preferredAgents)]
+		}
+		shards = append(shards, do.JobExecutionShard{
+			Id: shardId, TenantId: tenantId, ExecutionId: executionId, ShardIndex: shardIndex, ShardTotal: totalShards,
+			ShardParam: gjson.New(map[string]any{"index": shardIndex, "total": totalShards}), PreferredAgentId: preferredAgentId,
+			Status: jobmodel.ExecutionStatusQueued, CurrentAttempt: 1, CreatedBy: requestedBy, UpdatedBy: requestedBy,
+		})
+		attempts = append(attempts, do.JobExecutionAttempt{
+			Id: utility.GenID(), TenantId: tenantId, ExecutionId: executionId, ShardId: shardId, AttemptNo: 1,
+			Status: jobmodel.ExecutionStatusQueued, AvailableAt: now, LeaseToken: 0, Retryable: true, Result: gjson.New(map[string]any{}),
+			CreatedBy: requestedBy, UpdatedBy: requestedBy,
+		})
+	}
+	if _, err := tx.Model(dao.JobExecutionShard.Table()).Ctx(ctx).Data(shards).Batch(executionInsertBatchSize).Insert(); err != nil {
+		return err
+	}
+	_, err := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(ctx).Data(attempts).Batch(executionInsertBatchSize).Insert()
+	return err
 }
 
 func (s *Service) routeAgents(ctx context.Context, tx gdb.TX, tenantId string, job entity.JobDefinition, configuration entity.AgentConfiguration, shardCount int, hashKey string) ([]int64, string, error) {
@@ -393,13 +417,16 @@ func (s *Service) routeAgents(ctx context.Context, tx gdb.TX, tenantId string, j
 			candidates = append(candidates, AgentCandidate{ID: row.Id, Online: true, Capacity: row.TotalSlots, AvailableSlots: row.AvailableSlots, Running: row.Running, DispatchCount: row.DispatchCount, LastAssignedAt: row.LastAssignedAt})
 		}
 	}
-	queuedShardCount, err := tx.Model(dao.JobExecutionShard.Table()).Ctx(ctx).As("s").
-		InnerJoin(dao.JobExecution.Table()+" e", "e.id=s.execution_id AND e.tenant_id=s.tenant_id").
-		Where("s.tenant_id", tenantId).Where("e.runtime_environment_id", job.RuntimeEnvironmentId).Where("s.deleted_at IS NULL").Count()
-	if err != nil {
-		return nil, route, err
+	// 轮询游标按环境累计分片数推进；只有轮询策略使用它，其他策略不付这次统计的代价。
+	if route == "round_robin" {
+		queuedShardCount, countErr := tx.Model(dao.JobExecutionShard.Table()).Ctx(ctx).As("s").
+			InnerJoin(dao.JobExecution.Table()+" e", "e.id=s.execution_id AND e.tenant_id=s.tenant_id").
+			Where("s.tenant_id", tenantId).Where("e.runtime_environment_id", job.RuntimeEnvironmentId).Where("s.deleted_at IS NULL").Count()
+		if countErr != nil {
+			return nil, route, countErr
+		}
+		dispatchCursor = uint64(queuedShardCount)
 	}
-	dispatchCursor = uint64(queuedShardCount)
 	if route == "sharding_broadcast" {
 		selected := SelectAgents(route, candidates, hashKey, 0)
 		ids := make([]int64, 0, len(selected))

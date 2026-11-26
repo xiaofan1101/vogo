@@ -12,7 +12,9 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/dao"
 	"vogo/internal/model"
+	"vogo/internal/model/do"
 	systemservice "vogo/internal/service/system"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
@@ -42,17 +44,28 @@ func exhaustPasswordSlots(t *testing.T, acquire func(context.Context) (func(), e
 	}
 }
 
-// 管理员新建、重置会员密码在领取管理操作的密码名额之后才哈希；名额占满时直接拒绝。目标会员不存在时在哈希之前拒绝。
+// 管理员新建、重置会员密码在领取本租户管理操作的密码名额之后才哈希；名额占满时直接拒绝。
+// 目标会员不存在时在领取名额之前拒绝，名额占满也不影响这个检查。
 func TestMemberManagedPasswordHashingWaitsForASlotPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := Member().ResetPassword(ctx, utility.GenID(), "Member-Slot-9274!"); err == nil || !strings.Contains(err.Error(), "会员不存在") {
-			return fmt.Errorf("resetting a member that does not exist must be rejected, got %v", err)
+		username := fmt.Sprintf("slot_member_%d", utility.GenID())
+		if err := Member().Edit(ctx, &model.MemberEditInput{Username: username, Password: "Member-Slot-9274!", Status: consts.StatusEnabled}); err != nil {
+			return fmt.Errorf("creating a member with free password slots must succeed, got %v", err)
 		}
-		releaseAll := exhaustPasswordSlots(t, systemservice.AcquireManagedPasswordSlot)
+		memberId, err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: consts.DefaultTenantId, Username: username}).Value("id")
+		if err != nil || memberId.Int64() == 0 {
+			return fmt.Errorf("the created member must exist, id=%v err=%v", memberId, err)
+		}
+		releaseAll := exhaustPasswordSlots(t, func(ctx context.Context) (func(), error) {
+			return systemservice.AcquireManagedPasswordSlot(ctx, consts.DefaultTenantId)
+		})
 		defer releaseAll()
+		if err := Member().ResetPassword(ctx, utility.GenID(), "Member-Slot-9274!"); err == nil || !strings.Contains(err.Error(), "会员不存在") {
+			return fmt.Errorf("resetting a member that does not exist must be rejected before waiting for a slot, got %v", err)
+		}
 		short, cancel := context.WithTimeout(ctx, 500*time.Millisecond)
 		defer cancel()
-		if err := Member().ResetPassword(short, utility.GenID(), "Member-Slot-9274!"); err == nil || !strings.Contains(err.Error(), "请求较多") {
+		if err := Member().ResetPassword(short, memberId.Int64(), "Member-Slot-9274!"); err == nil || !strings.Contains(err.Error(), "请求较多") {
 			return fmt.Errorf("resetting a member password must wait for a managed password slot, got %v", err)
 		}
 		short, cancel = context.WithTimeout(ctx, 500*time.Millisecond)

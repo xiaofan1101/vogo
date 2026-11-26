@@ -4,6 +4,12 @@ import { $t } from '#/locales';
 
 type TaskCenterStatus = AlertDeliveryStatus | ExecutionStatus | JobStatus;
 
+/** 与服务端任务中心的限制保持一致，最终以服务端校验为准。 */
+export const MAX_JOB_SHARD_COUNT = 1000;
+export const MIN_SCHEDULE_INTERVAL_SECONDS = 10;
+export const MAX_ALERT_RECEIVERS = 20;
+export const MIN_ALERT_COOLDOWN_SECONDS = 60;
+
 const statusColors: Record<TaskCenterStatus, string> = {
   cancelled: 'default',
   cancelling: 'orange',

@@ -1,0 +1,62 @@
+package ratelimit
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+// routineAdminMinute 是一个管理员正常使用一分钟内发出的高频后台请求（方法 + 路由模板），按前端实际调用整理：
+//   - 服务器监控开着自动刷新，每 5 秒请求 monitor/info 和 hosts/trend（views/monitor/server/index.vue），开了两个标签页；
+//   - 打开监控概览三次，每次 4 个统计请求（views/monitor/overview/use-dashboard.ts）；
+//   - 请求监控切换两次时间范围，每次 3 个统计请求（views/monitor/request/index.vue）；
+//   - 文件管理翻页 20 次，每次同时取存储用量（views/system/attachment/index.vue），并点开 10 个文件，每次签名一次；
+//   - 编辑角色数据权限，勾选 30 次部门，每次防抖后预览一次范围（views/system/role/data-permissions.vue）。
+func routineAdminMinute() []string {
+	var requests []string
+	repeat := func(times int, keys ...string) {
+		for range times {
+			requests = append(requests, keys...)
+		}
+	}
+	repeat(2*12, "GET /api/v1/admin/monitor/info", "GET /api/v1/admin/monitor/hosts/trend")
+	repeat(3, "GET /api/v1/admin/monitor/overview", "GET /api/v1/admin/monitor/requests/trend",
+		"GET /api/v1/admin/monitor/requests/modules", "GET /api/v1/admin/monitor/hosts/trend")
+	repeat(2, "GET /api/v1/admin/monitor/requests/trend", "GET /api/v1/admin/monitor/requests/modules",
+		"GET /api/v1/admin/monitor/requests/slow")
+	repeat(20, "GET /api/v1/admin/attachment/list", "GET /api/v1/admin/attachment/usage")
+	repeat(10, "GET /api/v1/admin/attachment/sign-url")
+	repeat(30, "POST /api/v1/admin/role/scope-preview")
+	return requests
+}
+
+// 正常使用页面不能被限流：同一租户十个管理员各自按 routineAdminMinute 使用一分钟，全部请求都要放行。
+func TestRoutineAdminUsageStaysWithinLimits(t *testing.T) {
+	counters := newLocalCounters()
+	now := time.Unix(1_700_000_000, 0)
+	for user := int64(1); user <= 10; user++ {
+		subject := Subject{TenantID: "tenant_routine", UserID: user}
+		for i, key := range routineAdminMinute() {
+			method, route, _ := strings.Cut(key, " ")
+			class := ClassFor(method, route)
+			if decision := counters.take(rulesFor(class, subject), now, Window); !decision.Allowed {
+				t.Fatalf("admin %d request %d (%s, class %s) was rejected by the %s limit", user, i, key, class, decision.Dimension)
+			}
+		}
+	}
+}
+
+// 早高峰同一出口 IP 下 150 人在一分钟内登录：每人打开登录页取一次登录方式、提交一次登录，都不能被限流。
+func TestMorningLoginRushFromOneOfficeIPStaysWithinLimits(t *testing.T) {
+	counters := newLocalCounters()
+	now := time.Unix(1_700_000_000, 0)
+	subject := Subject{ClientIP: "203.0.113.10"}
+	for person := range 150 {
+		for _, key := range []string{"GET /api/v1/admin/auth/identity/providers", "POST /api/v1/admin/auth/login"} {
+			method, route, _ := strings.Cut(key, " ")
+			if decision := counters.take(rulesFor(ClassFor(method, route), subject), now, Window); !decision.Allowed {
+				t.Fatalf("person %d: %s was rejected by the %s limit", person, key, decision.Dimension)
+			}
+		}
+	}
+}

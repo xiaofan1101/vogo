@@ -7508,7 +7508,7 @@
             "default": 300,
             "format": "int32",
             "maximum": 604800,
-            "minimum": 0,
+            "minimum": 60,
             "type": "integer"
           },
           "enabled": {
@@ -7530,6 +7530,7 @@
             "type": "string"
           },
           "receivers": {
+            "description": "最多 20 个；邮件接收人必须是本租户启用用户的邮箱",
             "items": {
               "type": "string"
             },
@@ -7994,6 +7995,40 @@
         },
         "type": "object"
       },
+      "admin.jobcenter.ExecutionShardResultReq": {
+        "properties": {
+          "executionId": {
+            "type": "string"
+          },
+          "shardId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "executionId",
+          "shardId"
+        ],
+        "type": "object"
+      },
+      "admin.jobcenter.ExecutionShardResultRes": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "shardId": {
+            "type": "string"
+          },
+          "shardIndex": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "admin.jobcenter.IdRes": {
         "properties": {
           "id": {
@@ -8432,7 +8467,7 @@
           "shardCount": {
             "default": 1,
             "format": "int32",
-            "maximum": 10000,
+            "maximum": 1000,
             "minimum": 1,
             "type": "integer"
           },
@@ -12066,7 +12101,16 @@
         "type": "object"
       },
       "admin.monitor.LoginLogCleanRes": {
-        "properties": {},
+        "properties": {
+          "deleted": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "retained": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
         "type": "object"
       },
       "admin.monitor.LoginLogDeleteReq": {
@@ -12085,7 +12129,29 @@
         "type": "object"
       },
       "admin.monitor.LoginLogDeleteRes": {
-        "properties": {},
+        "properties": {
+          "deleted": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "retained": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "admin.monitor.LoginLogDeleteResult": {
+        "properties": {
+          "deleted": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "retained": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
         "type": "object"
       },
       "admin.monitor.LoginLogItem": {
@@ -41355,6 +41421,105 @@
         "x-permission": "job-center:execution:retry",
         "x-request-type": "ExecutionRetryReq",
         "x-response-type": "ExecutionRetryRes"
+      }
+    },
+    "/api/v1/admin/job-center/executions/shard-result": {
+      "get": {
+        "operationId": "ExecutionShardResult",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "executionId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "shardId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.jobcenter.ExecutionShardResultRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "执行分片完整结果",
+        "tags": [
+          "任务中心"
+        ],
+        "x-permission": "job-center:execution:list",
+        "x-request-type": "ExecutionShardResultReq",
+        "x-response-type": "ExecutionShardResultRes"
       }
     },
     "/api/v1/admin/job-center/jobs": {

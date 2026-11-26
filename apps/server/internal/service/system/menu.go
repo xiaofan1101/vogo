@@ -67,12 +67,13 @@ type menuMutationState struct {
 	AuthCode string `json:"auth_code"`
 	Path     string `json:"path"`
 	Type     int    `json:"type"`
+	Status   int    `json:"status"`
 }
 
 func loadMenuMutationStateTx(ctx context.Context, tx gdb.TX, tenantId string, id int64) (menuMutationState, error) {
 	var state menuMutationState
 	if err := dao.AdminMenu.Ctx(ctx).TX(tx).
-		Fields("id, pid, level, tree_path, auth_code, path, type").
+		Fields("id, pid, level, tree_path, auth_code, path, type, status").
 		Where(do.AdminMenu{Id: id, TenantId: tenantId}).
 		LockUpdate().
 		Scan(&state); err != nil && !dbmodel.IsNoRows(err) {
@@ -381,10 +382,14 @@ func (s *sMenu) Edit(ctx context.Context, input *model.MenuEditInput) error {
 			if IsProtectedPlatformMenuRow(current.AuthCode, current.Path) && tenantId != consts.DefaultTenantId {
 				return NewProtectedPlatformPermissionError()
 			}
-			if req.AuthCode != "" && req.AuthCode != current.AuthCode {
+			// 改标识、改成按钮都会把标识授给持有这个菜单的角色；改类型、改标识、启停、移动要求操作人拥有它（见 menu_ownership.go）。
+			if menuEditGrantsAuthCode(current, req.Type, req.AuthCode) {
 				if err := ensureAuthCodeGrantableTx(ctx, tx, tenantId, req.AuthCode); err != nil {
 					return err
 				}
+			}
+			if err := ensureMenuMutationOwnedTx(ctx, tx, tenantId, current, req.Pid, req.Type, req.AuthCode, req.Status); err != nil {
+				return err
 			}
 			// 按钮不进菜单树，下级会从侧边栏消失。
 			if req.Type == menuTypeButton {
@@ -521,6 +526,10 @@ func (s *sMenu) Delete(ctx context.Context, ids []int64) error {
 				return NewProtectedPlatformPermissionError()
 			}
 		}
+		// 删除会收回所有角色的这些菜单，操作人必须拥有它们。
+		if err := ensureMenusManageableTx(ctx, tx, tenantId, menuIds); err != nil {
+			return err
+		}
 
 		var child struct {
 			Id int64 `json:"id"`
@@ -579,6 +588,7 @@ func (s *sMenu) SetStatus(ctx context.Context, ids []int64, status int) error {
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		// 先检查全部菜单再修改：停用前一个菜单可能改变操作人自己拥有的菜单。
 		for _, id := range ids {
 			current, err := loadMenuMutationStateTx(ctx, tx, tenantId, id)
 			if err != nil {
@@ -587,6 +597,11 @@ func (s *sMenu) SetStatus(ctx context.Context, ids []int64, status int) error {
 			if tenantId != consts.DefaultTenantId && IsProtectedPlatformMenuRow(current.AuthCode, current.Path) {
 				return NewProtectedPlatformPermissionError()
 			}
+			if err := ensureMenuMutationOwnedTx(ctx, tx, tenantId, current, current.Pid, current.Type, current.AuthCode, status); err != nil {
+				return err
+			}
+		}
+		for _, id := range ids {
 			result, err := dao.AdminMenu.Ctx(ctx).TX(tx).
 				Where(do.AdminMenu{Id: id, TenantId: tenantId}).
 				Data(do.AdminMenu{Status: status, UpdatedBy: requestContext.UserID}).

@@ -3,6 +3,7 @@ package system
 import (
 	"context"
 	"fmt"
+	"math"
 	"regexp"
 	"sort"
 	"strconv"
@@ -167,6 +168,42 @@ func DeleteGlobalRetentionBatchesTx(
 	return nil
 }
 
+// logDeleteBatchSize 是清空、删除登录日志和操作日志时每批覆盖的记录数。每批先按主键顺序取出这么多条候选记录定出主键区间，
+// 再只在区间内删除，单条语句扫描和删除的行数与租户日志总量无关，大租户清空时每条语句也能在请求语句超时内完成。
+const logDeleteBatchSize = 5000
+
+// logIDRange 是一批日志的主键区间 (After, Through]。
+type logIDRange struct {
+	After   int64
+	Through int64
+}
+
+// deleteLogsInIDBatches 按主键从小到大分批删除日志。candidates 返回本次可能删除的记录（已限定租户和主键集合），
+// deleteRange 在给定主键区间内删除真正要删除的记录并返回删除行数。
+func deleteLogsInIDBatches(candidates func() *gdb.Model, deleteRange func(logIDRange) (int64, error)) (int64, error) {
+	var deleted int64
+	span := logIDRange{After: math.MinInt64}
+	for {
+		ids, err := candidates().Where("id > ?", span.After).OrderAsc("id").Limit(logDeleteBatchSize).Array("id")
+		if err != nil {
+			return deleted, err
+		}
+		if len(ids) == 0 {
+			return deleted, nil
+		}
+		span.Through = ids[len(ids)-1].Int64()
+		affected, err := deleteRange(span)
+		if err != nil {
+			return deleted, err
+		}
+		deleted += affected
+		if len(ids) < logDeleteBatchSize {
+			return deleted, nil
+		}
+		span.After = span.Through
+	}
+}
+
 func normalizeMaintenanceBatchSize(limit int) int {
 	if limit < 1 {
 		return 1
@@ -227,6 +264,56 @@ func ClearExpiredExportAttachmentTx(ctx context.Context, tx gdb.TX, tenantID str
 		return fmt.Errorf("导出任务附件引用已变化")
 	}
 	return nil
+}
+
+// OrphanGeneratedAttachmentMinAge 是系统生成文件（导出文件）没有被任何导出任务引用、可以判定为孤儿的最短登记时长。
+// 导出文件登记后由导出任务随即写入 attachment_id，执行租约 30 分钟，一天足够覆盖任何仍在回写的导出。
+const OrphanGeneratedAttachmentMinAge = 24 * time.Hour
+
+// buildOrphanGeneratedAttachmentSQL 锁定登记早于 $2、没有任何导出任务引用的系统生成文件（deleted_by=$3 且未删除）；
+// $4 非空时只看这一个文件。
+func buildOrphanGeneratedAttachmentSQL() string {
+	return `
+		SELECT a.id FROM sys_attachment a
+		 WHERE a.tenant_id=$1 AND a.deleted_at IS NULL AND a.deleted_by=$3 AND a.created_at<$2
+		   AND ($4::bigint IS NULL OR a.id=$4)
+		   AND NOT EXISTS (
+		       SELECT 1 FROM sys_export_task t
+		        WHERE t.tenant_id=a.tenant_id AND t.attachment_id=a.id
+		   )
+		 ORDER BY a.created_at,a.id
+		 FOR UPDATE OF a SKIP LOCKED
+		 LIMIT $5
+	`
+}
+
+func selectOrphanGeneratedAttachmentsTx(ctx context.Context, tx gdb.TX, tenantID string, createdBefore time.Time, attachmentID any, limit int) ([]int64, error) {
+	rows, err := tx.Ctx(ctx).GetAll(buildOrphanGeneratedAttachmentSQL(), tenantID, createdBefore, systemAttachmentDeleterID, attachmentID, limit)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]int64, 0, len(rows))
+	for _, row := range rows {
+		ids = append(ids, row["id"].Int64())
+	}
+	return ids, nil
+}
+
+// ListOrphanGeneratedAttachmentsTx 返回登记早于 createdBefore、没有任何导出任务引用的导出文件，按登记时间从早到晚最多 limit 个。
+// 导出文件从登记起就不属于文件管理（列表隐藏、不能删除、不进回收站），只能通过导出任务的 attachment_id 清理；进程在登记和回写之间退出、
+// 回写失败后的删除也失败、租约过期重跑覆盖了 attachment_id，都会留下这种文件，持续占用租户存储用量。
+func ListOrphanGeneratedAttachmentsTx(ctx context.Context, tx gdb.TX, tenantID string, createdBefore time.Time, limit int) ([]int64, error) {
+	return selectOrphanGeneratedAttachmentsTx(ctx, tx, tenantID, createdBefore, nil, normalizeMaintenanceBatchSize(limit))
+}
+
+// PurgeOrphanGeneratedAttachmentTx 在事务里锁定并复核文件仍是孤儿，再走与过期导出文件相同的永久删除路径（对象删除后存储用量随之扣回）；
+// 文件已被导出任务引用、已删除或正被其他清理处理时跳过。
+func PurgeOrphanGeneratedAttachmentTx(ctx context.Context, tx gdb.TX, tenantID string, createdBefore time.Time, attachmentID int64) error {
+	ids, err := selectOrphanGeneratedAttachmentsTx(ctx, tx, tenantID, createdBefore, attachmentID, 1)
+	if err != nil || len(ids) == 0 {
+		return err
+	}
+	return deleteAttachmentsTx(ctx, tx, tenantID, systemAttachmentDeleterID, ids)
 }
 
 func buildSmsRecoverySQL() string {

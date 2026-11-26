@@ -227,6 +227,13 @@ type ExecutionDetailOutput struct {
 	Attempts      []ExecutionAttemptItem
 }
 
+type ExecutionShardResultOutput struct {
+	ShardId    int64
+	ShardIndex int
+	Status     string
+	Result     json.RawMessage
+}
+
 type ExecutionActionInput struct {
 	Id         int64
 	Reason     string

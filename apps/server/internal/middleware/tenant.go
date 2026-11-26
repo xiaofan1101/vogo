@@ -167,8 +167,10 @@ func applyTenantIsolation(ctx context.Context, tx gdb.TX, tenantId string, tenan
 	if _, err := tx.ExecContext(ctx, "SELECT set_config('app.tenant_id', $1, true)", tenantId); err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, buildSearchPathSQL(schemaName))
-	return err
+	if _, err = tx.ExecContext(ctx, buildSearchPathSQL(schemaName)); err != nil {
+		return err
+	}
+	return tenancy.ApplyStatementTimeoutTx(ctx, tx)
 }
 
 func resolveTenantSearchPath(schemaMode, schemaName string) (string, error) {

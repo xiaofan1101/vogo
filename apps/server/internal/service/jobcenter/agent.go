@@ -6,13 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
@@ -542,8 +542,11 @@ func (s *Service) TriggerAPI(ctx context.Context, identity jobmodel.TriggerIdent
 	}
 	var output *jobmodel.JobTriggerOutput
 	err := s.withTenant(ctx, identity.TenantId, func(txCtx context.Context, tx gdb.TX) error {
+		if err := lockTenantJobQuotaTx(txCtx, tx, identity.TenantId); err != nil {
+			return err
+		}
 		var job entity.JobDefinition
-		if err := tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).Fields("id,api_trigger_enabled,status").Where(do.JobDefinition{Id: identity.JobId, TenantId: identity.TenantId}).LockUpdate().Scan(&job); err != nil {
+		if err := tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).Fields("id,handler_type,api_trigger_enabled,status").Where(do.JobDefinition{Id: identity.JobId, TenantId: identity.TenantId}).LockUpdate().Scan(&job); err != nil {
 			return err
 		}
 
@@ -553,6 +556,10 @@ func (s *Service) TriggerAPI(ctx context.Context, identity jobmodel.TriggerIdent
 		}
 		if access.TenantId != identity.TenantId || access.JobId != job.Id || !job.ApiTriggerEnabled || job.Status != jobmodel.StatusEnabled {
 			return credentialError("任务已停用或授权范围已变化")
+		}
+		// 公开接口不带调用方身份，签发时禁止绑定脚本类任务；任务事后改成脚本类型时在这里复核。
+		if access.Public && requiresTrustedExecution(job.HandlerType) {
+			return credentialError("脚本或命令任务不能通过公开接口触发")
 		}
 
 		var triggerErr error
@@ -606,6 +613,16 @@ func (s *Service) claimAgentAssignments(ctx context.Context, tx gdb.TX, identity
 	}
 	if configuration.Id == 0 {
 		return []jobmodel.AgentAssignment{}, nil
+	}
+	if !configuration.TrustedExecution {
+		// 派发时按当前配置复核受信执行：关闭后，已排队或重试中的脚本尝试取消并记录原因，不再派发。
+		if err := s.cancelUntrustedScriptAttemptsTx(ctx, tx, identity.TenantId, identity.RuntimeEnvironmentId); err != nil {
+			return nil, err
+		}
+		capabilities = withoutTrustedExecutionHandlers(capabilities)
+		if len(capabilities) == 0 {
+			return []jobmodel.AgentAssignment{}, nil
+		}
 	}
 	type candidate struct {
 		Id int64 `json:"id"`
@@ -835,39 +852,6 @@ func agentCompletionMatchesTerminal(attempt entity.JobExecutionAttempt, submitte
 			submittedStatus == jobmodel.ExecutionStatusCancelled)
 }
 
-type executionResultShard struct {
-	Index  int
-	Status string
-	Result *gjson.Json
-}
-
-func buildExecutionResult(shards []executionResultShard) *gjson.Json {
-	if len(shards) == 0 {
-		return gjson.New(map[string]any{})
-	}
-	ordered := append([]executionResultShard(nil), shards...)
-	sort.SliceStable(ordered, func(left, right int) bool {
-		return ordered[left].Index < ordered[right].Index
-	})
-	if len(ordered) == 1 {
-		if ordered[0].Result == nil {
-			return gjson.New(map[string]any{})
-		}
-		return gjson.New(ordered[0].Result.Map())
-	}
-	items := make([]map[string]any, 0, len(ordered))
-	for _, shard := range ordered {
-		result := map[string]any{}
-		if shard.Result != nil {
-			result = shard.Result.Map()
-		}
-		items = append(items, map[string]any{
-			"index": shard.Index, "status": shard.Status, "result": result,
-		})
-	}
-	return gjson.New(map[string]any{"shards": items})
-}
-
 func aggregateExecution(ctx context.Context, tx gdb.TX, tenantID string, executionID int64, finishedAt time.Time) (string, bool, error) {
 	type shardStatus struct {
 		Status string `json:"status"`
@@ -926,19 +910,10 @@ func aggregateExecution(ctx context.Context, tx gdb.TX, tenantID string, executi
 	case skipped == total:
 		status = jobmodel.ExecutionStatusSkipped
 	}
-	var shardRows []struct {
-		ShardIndex int         `json:"shard_index"`
-		Status     string      `json:"status"`
-		Result     *gjson.Json `json:"result"`
-	}
-	if err := tx.Model(dao.JobExecutionShard.Table()).Ctx(ctx).Fields("shard_index,status,result").
-		Where(do.JobExecutionShard{TenantId: tenantID, ExecutionId: executionID}).
-		Order("shard_index ASC,id ASC").Scan(&shardRows); err != nil {
+	// 汇总只读取每片的状态、退出码和截断后的输出摘要，不把完整输出读进内存；完整结果按分片查看。
+	shards, err := loadExecutionResultShardsTx(ctx, tx, tenantID, executionID)
+	if err != nil {
 		return "", false, err
-	}
-	shards := make([]executionResultShard, 0, len(shardRows))
-	for _, row := range shardRows {
-		shards = append(shards, executionResultShard{Index: row.ShardIndex, Status: row.Status, Result: row.Result})
 	}
 	executionResult := buildExecutionResult(shards)
 	result, err := tx.Model(dao.JobExecution.Table()).Ctx(ctx).
@@ -969,6 +944,12 @@ func (s *Service) triggerDependentJobs(ctx context.Context, tx gdb.TX, tenantID 
 		requestID := fmt.Sprintf("%d:%d", parentExecutionID, dependency.Id)
 		if _, err := s.triggerJobTx(ctx, tx, tenantID, dependency.ChildJobId, "parent", requestID,
 			map[string]any{"parentExecutionId": strconv.FormatInt(parentExecutionID, 10)}, parentExecutionID, 0, nil, true); err != nil {
+			if isJobQuotaExceeded(err) {
+				// 依赖触发是尽力而为的软上限：配额检查先于任何写入，跳过子任务不影响父执行的结算、取消和调度事务。
+				g.Log().Warningf(ctx, "任务中心依赖触发超出配额，已跳过子任务 tenant=%s parentJob=%d parentExecution=%d childJob=%d reason=%s",
+					tenantID, parentJobID, parentExecutionID, dependency.ChildJobId, err.Error())
+				continue
+			}
 			if shouldIgnoreDependentTriggerError(err) {
 				continue
 			}
@@ -988,7 +969,10 @@ func dependencyMatches(condition, parentStatus string) bool {
 		(condition == "failure" && (parentStatus == jobmodel.ExecutionStatusFailed || parentStatus == jobmodel.ExecutionStatusTimedOut))
 }
 
-func createAlertEvents(ctx context.Context, tx gdb.TX, tenantID string, jobID, executionID int64, eventType, errorMessage string, occurredAt time.Time) error {
+// createAlertEvents 为命中规则的每个接收人写入一条待投递事件。载荷只含任务名、执行 ID、状态和时间，
+// 不包含 Agent 上报的错误文本：该文本可能来自被调用的目标服务，不能经平台发件账户转发给接收人。
+func createAlertEvents(ctx context.Context, tx gdb.TX, tenantID string, execution entity.JobExecution, eventType string, occurredAt time.Time) error {
+	jobID, executionID := execution.JobId, execution.Id
 	key, err := jobpayload.Key(ctx)
 	if err != nil {
 		return err
@@ -1003,15 +987,11 @@ func createAlertEvents(ctx context.Context, tx gdb.TX, tenantID string, jobID, e
 		if !jsonArrayContains(rule.EventTypes, eventType) {
 			continue
 		}
-		storedReceivers := jsonStringArray(rule.Receivers)
-		for _, storedReceiver := range storedReceivers {
-			receiver, _, decryptErr := jobpayload.DecryptText(key, tenantID, rule.Id, jobpayload.PurposeAlertRuleReceiver, storedReceiver)
-			if decryptErr != nil {
-				return decryptErr
-			}
-			if !alertReceiverMatchesChannel(rule.Channel, receiver) {
-				continue
-			}
+		receivers, receiversErr := alertRuleReceiversTx(ctx, tx, key, tenantID, rule, executionID)
+		if receiversErr != nil {
+			return receiversErr
+		}
+		for _, receiver := range receivers {
 			eventID := utility.GenID()
 			encryptedReceiver, encryptErr := jobpayload.EncryptText(key, tenantID, eventID, jobpayload.PurposeAlertEventReceiver, receiver)
 			if encryptErr != nil {
@@ -1020,18 +1000,19 @@ func createAlertEvents(ctx context.Context, tx gdb.TX, tenantID string, jobID, e
 			receiverFingerprint := alertReceiverFingerprint(key, tenantID, rule.Id, rule.Channel, receiver)
 			dedupeKey := fmt.Sprintf("execution:%d:%s:rule:%d:receiver:%s", executionID, eventType, rule.Id, receiverFingerprint)
 			payload := gjson.New(map[string]any{
-				"executionId": strconv.FormatInt(executionID, 10), "status": eventType, "error": errorMessage,
-				"receiverFingerprint": receiverFingerprint,
+				"executionId": strconv.FormatInt(executionID, 10), "jobName": execution.JobName, "status": eventType,
+				"occurredAt": occurredAt.UTC().Format(time.RFC3339), "receiverFingerprint": receiverFingerprint,
 			}).MustToJson()
 			if _, err := tx.ExecContext(ctx, `
 					INSERT INTO job_alert_event
 						(id,tenant_id,rule_id,job_id,execution_id,event_type,channel,receiver,dedupe_key,status,payload,retry_count,scheduled_at,created_by,updated_by)
-					SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,'queued',$10::jsonb,0,$11,0,0
-					WHERE $12=0 OR NOT EXISTS (
+					SELECT $1::bigint,$2::varchar,$3::bigint,$4::bigint,$5::bigint,$6::varchar,$7::varchar,$8::text,$9::varchar,
+						'queued',$10::jsonb,0,$11::timestamptz,0,0
+					WHERE $12::integer=0 OR NOT EXISTS (
 						SELECT 1 FROM job_alert_event previous
 						WHERE previous.tenant_id=$2 AND previous.rule_id=$3 AND previous.event_type=$6
 						AND previous.channel=$7 AND previous.payload->>'receiverFingerprint'=$13 AND previous.deleted_at IS NULL
-						AND previous.created_at >= $11-($12*INTERVAL '1 second')
+						AND previous.created_at >= $11::timestamptz-($12::integer*INTERVAL '1 second')
 					)
 					ON CONFLICT (tenant_id,dedupe_key,channel) WHERE deleted_at IS NULL DO NOTHING
 			`, eventID, tenantID, rule.Id, jobID, executionID, eventType, rule.Channel, encryptedReceiver, dedupeKey,

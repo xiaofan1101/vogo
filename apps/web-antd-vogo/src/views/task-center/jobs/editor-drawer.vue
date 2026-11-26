@@ -14,6 +14,8 @@ import {
 } from '#/api/job-center';
 import { $t } from '#/locales';
 
+import { MAX_JOB_SHARD_COUNT, MIN_SCHEDULE_INTERVAL_SECONDS } from '../shared';
+
 defineOptions({ name: 'TaskJobEditorDrawer' });
 
 const props = defineProps<{
@@ -192,7 +194,8 @@ async function submit() {
     }
     if (
       ['fixed_delay', 'fixed_interval'].includes(formState.value.triggerType) &&
-      (!formState.value.intervalSeconds || formState.value.intervalSeconds < 1)
+      (!formState.value.intervalSeconds ||
+        formState.value.intervalSeconds < MIN_SCHEDULE_INTERVAL_SECONDS)
     ) {
       message.warning($t('task-center.validation.interval'));
       activeTab.value = 'schedule';
@@ -322,6 +325,7 @@ async function submit() {
             </a-form-item>
             <a-form-item
               v-if="formState.triggerType === 'cron'"
+              :extra="$t('task-center.jobs.cronHelp')"
               :label="$t('task-center.jobs.cronExpression')"
               data-field="cronExpression"
             >
@@ -332,7 +336,11 @@ async function submit() {
               :label="$t('task-center.jobs.intervalSeconds')"
               data-field="intervalSeconds"
             >
-              <a-input-number v-model:value="formState.intervalSeconds" :min="1" class="w-full" />
+              <a-input-number
+                v-model:value="formState.intervalSeconds"
+                :min="MIN_SCHEDULE_INTERVAL_SECONDS"
+                class="w-full"
+              />
             </a-form-item>
             <a-form-item :label="$t('task-center.jobs.timezone')" data-field="timezone">
               <a-input v-model:value="formState.timezone" />
@@ -416,11 +424,16 @@ async function submit() {
             <a-row :gutter="16">
               <a-col :span="12">
                 <a-form-item
+                  :extra="$t('task-center.jobs.shardCountHelp')"
                   :label="$t('task-center.jobs.shardCount')"
                   :label-col="{ span: 12 }"
                   data-field="shardCount"
                 >
-                  <a-input-number v-model:value="formState.shardCount" :min="1" />
+                  <a-input-number
+                    v-model:value="formState.shardCount"
+                    :max="MAX_JOB_SHARD_COUNT"
+                    :min="1"
+                  />
                 </a-form-item>
               </a-col>
               <a-col :span="12">

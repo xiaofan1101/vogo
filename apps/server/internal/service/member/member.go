@@ -622,16 +622,16 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 	if req.Id > 0 && req.Password != "" {
 		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "修改已有会员的密码请使用「重置密码」")
 	}
-	// 新建会员的密码在事务里各项检查之后才哈希；名额在开事务之前领取，与后台管理员为他人设密码共用一个池，不占登录的名额。
+	// 新建会员的密码在开事务之前、在本租户的管理名额内哈希（与后台管理员为他人设密码共用按租户计数的池，不占登录的名额）：
+	// 名额只包住 bcrypt，各项检查和写入不占名额，也不在事务里做 bcrypt。
+	var passwordHash string
 	if req.Id == 0 {
 		if err := systemservice.Auth().ValidatePassword(ctx, req.Password); err != nil {
 			return err
 		}
-		release, err := systemservice.AcquireManagedPasswordSlot(ctx)
-		if err != nil {
+		if passwordHash, err = hashManagedMemberPassword(ctx, tenantId, req.Password); err != nil {
 			return err
 		}
-		defer release()
 	}
 
 	invalidateSessions := false
@@ -729,10 +729,6 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 			return err
 		}
 		if err := validateMemberGroup(ctx, tx, tenantId, req.GroupId); err != nil {
-			return err
-		}
-		passwordHash, err := systemservice.Auth().HashPassword(req.Password)
-		if err != nil {
 			return err
 		}
 		memberId := utility.GenID()
@@ -913,18 +909,24 @@ func (s *sMember) SetStatus(ctx context.Context, ids []int64, status int) error 
 	return nil
 }
 
-// ResetPassword 管理员重置会员密码：数据范围检查通过后才哈希新密码；名额在开事务之前领取，不占登录的名额。
+// hashManagedMemberPassword 管理员为会员设置密码时，在本租户的管理名额内做 bcrypt，名额只包住哈希；调用方不能持有事务。
+func hashManagedMemberPassword(ctx context.Context, tenantId, password string) (string, error) {
+	release, err := systemservice.AcquireManagedPasswordSlot(ctx, tenantId)
+	if err != nil {
+		return "", err
+	}
+	defer release()
+	return systemservice.Auth().HashPassword(password)
+}
+
+// ResetPassword 管理员重置会员密码：先在短事务里做数据范围和目标检查，通过后才在本租户的管理名额内哈希新密码
+// （名额只包住 bcrypt，不在事务里，不占登录的名额）；哈希期间会员可能被移出范围或删除，写入事务里重新检查。
 func (s *sMember) ResetPassword(ctx context.Context, id int64, password string) error {
 	if err := systemservice.Auth().ValidatePassword(ctx, password); err != nil {
 		return err
 	}
-	release, err := systemservice.AcquireManagedPasswordSlot(ctx)
-	if err != nil {
-		return err
-	}
-	defer release()
 	tenantId := bizctx.TenantIDOrDefault(ctx)
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	checkTarget := func(ctx context.Context, tx gdb.TX) error {
 		if err := systemservice.CheckCreatorDataScopeAccessTx(ctx, tx, "tenant_member", "m", id); err != nil {
 			return err
 		}
@@ -935,8 +937,17 @@ func (s *sMember) ResetPassword(ctx context.Context, id int64, password string) 
 		if target.Int64() == 0 {
 			return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "会员不存在")
 		}
-		hash, err := systemservice.Auth().HashPassword(password)
-		if err != nil {
+		return nil
+	}
+	if err := tenancy.Service().WithTenantContext(ctx, tenantId, checkTarget); err != nil {
+		return err
+	}
+	hash, err := hashManagedMemberPassword(ctx, tenantId, password)
+	if err != nil {
+		return err
+	}
+	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := checkTarget(ctx, tx); err != nil {
 			return err
 		}
 		_, err = dao.TenantMember.Ctx(ctx).TX(tx).

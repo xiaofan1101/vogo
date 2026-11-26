@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/gogf/gf/v2/frame/g"
 
@@ -26,6 +27,14 @@ const (
 	alertChannelInbox   = "inbox"
 	alertChannelEmail   = "email"
 	alertChannelWebhook = "webhook"
+
+	// maxAlertReceiversPerRule 是单条告警规则的接收人上限。每个接收人一条投递事件，
+	// 上限连同冷却下限一起约束一次执行失败最多产生的外发量。
+	maxAlertReceiversPerRule = 20
+	// minAlertCooldownSeconds 是同一规则、同一接收人两次告警的最短间隔，防止高频失败的任务借告警刷屏。
+	minAlertCooldownSeconds = 60
+	// maxAlertJobNameRunes 是告警正文中任务名称的长度上限，与任务名称字段的长度一致。
+	maxAlertJobNameRunes = 128
 )
 
 var forbiddenAlertNetworks = parseAlertNetworks([]string{
@@ -58,6 +67,9 @@ func normalizeAlertTargets(channel string, receivers []string) (string, []string
 	}
 	if len(receivers) == 0 {
 		return "", nil, inputError("告警接收人不能为空")
+	}
+	if len(receivers) > maxAlertReceiversPerRule {
+		return "", nil, inputErrorf("每条告警规则最多 %d 个接收人", maxAlertReceiversPerRule)
 	}
 	seen := make(map[string]struct{}, len(receivers))
 	normalizedReceivers := make([]string, 0, len(receivers))
@@ -439,12 +451,57 @@ func sendSMTPAlert(ctx context.Context, event entity.JobAlertEvent, runtimeConfi
 	return nil
 }
 
+// alertMessage 是告警正文允许出现的全部内容：任务名、执行 ID、状态和时间。
+// 正文从这些字段逐项生成，不拼接事件载荷，Agent 上报的错误等外部文本不会进入邮件或站内信。
+type alertMessage struct {
+	JobName     string
+	ExecutionId int64
+	Status      string
+	OccurredAt  string
+}
+
+func alertMessageFromEvent(event entity.JobAlertEvent) alertMessage {
+	message := alertMessage{ExecutionId: event.ExecutionId, Status: event.EventType}
+	if event.Payload != nil {
+		message.JobName = sanitizeAlertText(event.Payload.Get("jobName").String(), maxAlertJobNameRunes)
+		if occurredAt, err := time.Parse(time.RFC3339, event.Payload.Get("occurredAt").String()); err == nil {
+			message.OccurredAt = occurredAt.UTC().Format(time.RFC3339)
+		}
+	}
+	if message.OccurredAt == "" && event.CreatedAt != nil {
+		message.OccurredAt = event.CreatedAt.Time.UTC().Format(time.RFC3339)
+	}
+	return message
+}
+
+// sanitizeAlertText 把控制字符替换成空格并限制长度，任务名只作为正文中的一行纯文本。
+func sanitizeAlertText(value string, maxRunes int) string {
+	runes := make([]rune, 0, min(len(value), maxRunes))
+	for _, char := range value {
+		if len(runes) >= maxRunes {
+			break
+		}
+		if unicode.IsControl(char) {
+			char = ' '
+		}
+		runes = append(runes, char)
+	}
+	return strings.TrimSpace(string(runes))
+}
+
+// body 按给定换行符生成正文；邮件使用 CRLF，站内信使用 LF。
+func (m alertMessage) body(lineBreak string) string {
+	return strings.Join([]string{
+		"任务名称: " + m.JobName,
+		"执行 ID: " + strconv.FormatInt(m.ExecutionId, 10),
+		"执行状态: " + m.Status,
+		"发生时间: " + m.OccurredAt,
+		"请登录后台在“任务中心 / 执行记录”中查看执行详情。",
+	}, lineBreak) + lineBreak
+}
+
 func buildAlertEmail(from string, event entity.JobAlertEvent) string {
 	subject := mime.QEncoding.Encode("UTF-8", fmt.Sprintf("[Vogo] 任务执行告警: %s", event.EventType))
-	payload := "{}"
-	if event.Payload != nil {
-		payload = event.Payload.String()
-	}
-	return fmt.Sprintf("From: %s\r\nTo: %s\r\nSubject: %s\r\nMessage-ID: <vogo-alert-%d@vogo.local>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n任务 ID: %d\r\n执行 ID: %d\r\n事件: %s\r\n详情: %s\r\n",
-		from, event.Receiver, subject, event.Id, event.JobId, event.ExecutionId, event.EventType, payload)
+	return fmt.Sprintf("From: %s\r\nTo: %s\r\nSubject: %s\r\nMessage-ID: <vogo-alert-%d@vogo.local>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n%s",
+		from, event.Receiver, subject, event.Id, alertMessageFromEvent(event).body("\r\n"))
 }

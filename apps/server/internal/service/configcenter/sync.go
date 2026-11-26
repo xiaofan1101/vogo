@@ -262,6 +262,10 @@ func ensureConfigCenterSyncNamespace(ctx context.Context, tx gdb.TX, tenantID st
 }
 
 func syncConfigCenterItemsToNamespace(ctx context.Context, tx gdb.TX, tenantID string, userID, namespaceID int64, sourceItems []configCenterSyncItem, strategy string) (int, error) {
+	// 先锁定目标命名空间，条数检查和随后的写入不会与该命名空间的其他写入交错。
+	if err := lockConfigParentTx(ctx, tx, dao.ConfigNamespace.Ctx(ctx), namespaceID); err != nil {
+		return 0, err
+	}
 	existingItems, err := loadConfigCenterSyncItems(tx, tenantID, namespaceID, nil)
 	if err != nil {
 		return 0, err
@@ -269,6 +273,15 @@ func syncConfigCenterItemsToNamespace(ctx context.Context, tx gdb.TX, tenantID s
 	existingByKey := make(map[string]configCenterSyncItem, len(existingItems))
 	for _, item := range existingItems {
 		existingByKey[item.Key] = item
+	}
+	added := 0
+	for _, source := range sourceItems {
+		if _, exists := existingByKey[source.Key]; !exists {
+			added++
+		}
+	}
+	if err := ensureNamespaceItemCapacityTx(ctx, tx, tenantID, namespaceID, added); err != nil {
+		return 0, err
 	}
 
 	changed := 0

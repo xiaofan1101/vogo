@@ -60,13 +60,48 @@ func identityOrgUnitsInScope(query *gdb.Model, scope DataScopeContext) *gdb.Mode
 	return query.WhereIn("dept_id", depts)
 }
 
+// identityAccountNames 外部用户名、显示名就是账号的用户名、姓名，按操作人对这两个字段的权限输出；
+// 看不到的列置空，也不参与关键字搜索，与员工列表一致。
+type identityAccountNames struct {
+	username, displayName bool
+}
+
+func identityAccountNamesFor(fields fieldPermissionSet) identityAccountNames {
+	return identityAccountNames{username: fields.CanView("system:user", "username"), displayName: fields.CanView("system:user", "realName")}
+}
+
+// whereKeyword 只在看得到的列里按关键字搜索；两列都看不到时不命中任何行。
+func (n identityAccountNames) whereKeyword(query *gdb.Model, keyword string) *gdb.Model {
+	if keyword == "" {
+		return query
+	}
+	pattern := "%" + keyword + "%"
+	switch {
+	case n.username && n.displayName:
+		return query.Where("(username LIKE ? OR display_name LIKE ?)", pattern, pattern)
+	case n.username:
+		return query.Where("username LIKE ?", pattern)
+	case n.displayName:
+		return query.Where("display_name LIKE ?", pattern)
+	default:
+		return query.Where("1 = 0")
+	}
+}
+
+// present 置空看不到的用户名、显示名。
+func (n identityAccountNames) present(item model.IdentityAccount) model.IdentityAccount {
+	if !n.username {
+		item.Username = ""
+	}
+	if !n.displayName {
+		item.DisplayName = ""
+	}
+	return item
+}
+
 // presentEmployeeAccountsTx 人事源的行带出员工的联系方式和任职部门：联系方式按账号字段权限脱敏，
 // 任职部门只保留映射到操作人数据范围内部门的，与员工列表一致。
-func presentEmployeeAccountsTx(ctx context.Context, tx gdb.TX, items []model.IdentityAccount, scope DataScopeContext) ([]model.IdentityAccount, error) {
-	fields, err := Role().CurrentFieldPermissions(ctx)
-	if err != nil {
-		return nil, err
-	}
+func presentEmployeeAccountsTx(ctx context.Context, tx gdb.TX, items []model.IdentityAccount, scope DataScopeContext, fields fieldPermissionSet) ([]model.IdentityAccount, error) {
 	visible, limited, err := visibleEmployeeDepartmentsTx(ctx, tx, items, scope)
 	if err != nil {
 		return nil, err

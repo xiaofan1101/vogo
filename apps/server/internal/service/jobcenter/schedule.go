@@ -48,6 +48,53 @@ func ValidateSchedule(spec ScheduleSpec) error {
 	}
 }
 
+// validateScheduleMinInterval 要求自动调度相邻两次触发至少间隔 minScheduleIntervalSeconds。
+// 保存和启用任务时检查；调度扫描不重复检查，避免一条历史数据让整个租户的调度失败。
+func validateScheduleMinInterval(spec ScheduleSpec) error {
+	minimum := time.Duration(minScheduleIntervalSeconds) * time.Second
+	switch strings.TrimSpace(spec.Type) {
+	case "fixed_interval", "fixed_delay":
+		if time.Duration(spec.IntervalSeconds)*time.Second < minimum {
+			return inputErrorf("调度间隔不能小于 %d 秒", minScheduleIntervalSeconds)
+		}
+	case "cron":
+		schedule, err := cronParser.Parse(strings.TrimSpace(spec.CronExpression))
+		if err != nil {
+			return inputError("Cron 表达式无效")
+		}
+		if cronMinimumInterval(schedule) < minimum {
+			return inputErrorf("Cron 表达式两次触发的间隔不能小于 %d 秒", minScheduleIntervalSeconds)
+		}
+	}
+	return nil
+}
+
+// cronMinimumInterval 返回 Cron 相邻两次触发间隔的保守下界。分钟及以上字段的最小步长是 60 秒，
+// 只有秒字段包含多个取值时才可能更短；跨分钟的间隔按相邻分钟都会触发计算。
+func cronMinimumInterval(schedule cron.Schedule) time.Duration {
+	switch typed := schedule.(type) {
+	case cron.ConstantDelaySchedule:
+		return typed.Delay
+	case *cron.SpecSchedule:
+		seconds := make([]int, 0, 60)
+		for second := 0; second < 60; second++ {
+			if typed.Second&(uint64(1)<<uint(second)) != 0 {
+				seconds = append(seconds, second)
+			}
+		}
+		if len(seconds) <= 1 {
+			return time.Minute
+		}
+		gap := 60 - seconds[len(seconds)-1] + seconds[0]
+		for index := 1; index < len(seconds); index++ {
+			gap = min(gap, seconds[index]-seconds[index-1])
+		}
+		return time.Duration(gap) * time.Second
+	default:
+		return 0
+	}
+}
+
 func NextScheduledAt(spec ScheduleSpec, after time.Time) (time.Time, error) {
 	if err := ValidateSchedule(spec); err != nil {
 		return time.Time{}, err

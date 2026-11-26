@@ -129,3 +129,54 @@ func TestUserImportRejectsExistingUsernamesBeforeHashingPostgres(t *testing.T) {
 		return nil
 	})
 }
+
+// 导入只按操作人在部门树里看得到的部门解析：范围外的部门与不存在的部门给出同一条提示，
+// 不能用导入逐个试探部门名称是否存在。
+func TestUserImportTreatsInvisibleDepartmentsAsMissingPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		// 用没有下级的部门：本部门范围只含这个部门本身。
+		_, inside, err := insertDeptTree(ctx, tx)
+		if err != nil {
+			return err
+		}
+		_, outside, err := insertDeptTree(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if err := setActorDept(ctx, tx, f, inside); err != nil {
+			return err
+		}
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDept, []string{"system:user:import", "system:user:edit"}); err != nil {
+			return err
+		}
+		names, err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: consts.DefaultTenantId}).WhereIn("id", []int64{inside, outside}).Fields("id,name").All()
+		if err != nil {
+			return err
+		}
+		nameOf := map[int64]string{}
+		for _, row := range names {
+			nameOf[row["id"].Int64()] = row["name"].String()
+		}
+		missing := fmt.Sprintf("不存在的部门%d", utility.GenID())
+		username := fmt.Sprintf("import_scope_%d", inside)
+		csv := strings.Join([]string{
+			"username,password,real_name,dept",
+			fmt.Sprintf("%s_a,Passw0rd!x,导入用户,%s", username, nameOf[outside]),
+			fmt.Sprintf("%s_b,Passw0rd!x,导入用户,%s", username, missing),
+			fmt.Sprintf("%s_c,Passw0rd!x,导入用户,%s", username, nameOf[inside]),
+		}, "\n")
+		result, err := User().ImportCSV(ctx, strings.NewReader(csv))
+		if err != nil {
+			return err
+		}
+		if result.Imported != 1 || len(result.Errors) != 2 {
+			return fmt.Errorf("only the visible department may be imported, got %+v", result)
+		}
+		invisible := strings.Replace(strings.TrimPrefix(result.Errors[0], "第 2 行: "), nameOf[outside], "{dept}", 1)
+		absent := strings.Replace(strings.TrimPrefix(result.Errors[1], "第 3 行: "), missing, "{dept}", 1)
+		if invisible != absent {
+			return fmt.Errorf("an invisible department must be reported exactly like a missing one, got %q and %q", result.Errors[0], result.Errors[1])
+		}
+		return nil
+	})
+}

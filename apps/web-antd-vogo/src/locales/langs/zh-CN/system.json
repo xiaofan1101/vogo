@@ -40,6 +40,7 @@
     "menuPermissions": "菜单权限",
     "actions": "操作",
     "operationSuccessful": "操作成功",
+    "loginLogFailuresRetained": "已删除 {deleted} 条；{retained} 条登录失败记录仍在失败锁定统计期内，已保留",
     "operationModule": "操作模块",
     "operator": "操作人员",
     "operationLogs": "操作日志",

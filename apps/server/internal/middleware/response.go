@@ -129,6 +129,10 @@ func internalErrorLogDetail(err error) string {
 }
 
 func logRequestError(r *ghttp.Request, err error, status int) {
+	if status == http.StatusTooManyRequests {
+		// 限流拒绝在被刷接口时数量巨大且可预期，逐条带堆栈记录会让日志本身成为被放大的资源；请求监控仍按状态码统计。
+		return
+	}
 	format := "HTTP 请求失败 path=%s traceId=%s errorCode=%d error=%s"
 	args := []interface{}{r.URL.Path, responseTraceId(r), internalErrorLogCode(err), internalErrorLogDetail(err)}
 	if status >= http.StatusInternalServerError {
@@ -155,6 +159,9 @@ func clientErrorHTTPStatus(code int) int {
 	}
 	if code == consts.CodeBodyTooLarge {
 		return http.StatusRequestEntityTooLarge
+	}
+	if code == consts.CodeTooManyRequests {
+		return http.StatusTooManyRequests
 	}
 	if code == consts.CodeNotLoggedIn || code == consts.CodeTokenExpired || code == consts.CodeInvalidToken || code == gcode.CodeNotAuthorized.Code() {
 		return http.StatusUnauthorized

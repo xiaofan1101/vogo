@@ -105,7 +105,8 @@ func TestManagedPasswordHashingUsesItsOwnSlotsPostgres(t *testing.T) {
 		}
 		return nil
 	})
-	busyPasswordSlots(t, &managedPasswordSlots)
+	useManagedPasswordSlots(t, 1, 1)
+	occupyManagedPasswordSlots(t, consts.DefaultTenantId)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		if err := User().ResetPassword(ctx, []int64{f.User}, "Managed-Slot-9274!"); err == nil || !strings.Contains(err.Error(), "请求较多") {
 			return fmt.Errorf("a password reset must wait for a managed password slot, got %v", err)
@@ -113,6 +114,63 @@ func TestManagedPasswordHashingUsesItsOwnSlotsPostgres(t *testing.T) {
 		create := &model.UserEditInput{Username: fmt.Sprintf("managed_slot_%d", utility.GenID()), Password: "Managed-Slot-9274!", Status: consts.StatusEnabled}
 		if err := User().Edit(ctx, create); err == nil || !strings.Contains(err.Error(), "请求较多") {
 			return fmt.Errorf("creating an account must wait for a managed password slot, got %v", err)
+		}
+		return nil
+	})
+}
+
+// useManagedPasswordSlots 换上一个容量确定、等待很短的管理密码名额池，测试结束后恢复。
+func useManagedPasswordSlots(t *testing.T, total, perTenant int) {
+	t.Helper()
+	previous := managedPasswordSlots
+	managedPasswordSlots = newTenantPasswordSlots(total, perTenant, 20*time.Millisecond)
+	t.Cleanup(func() { managedPasswordSlots = previous })
+}
+
+// occupyManagedPasswordSlots 以指定租户的身份领取管理密码名额，直到被拒绝为止，测试结束后归还。
+func occupyManagedPasswordSlots(t *testing.T, tenant string) {
+	t.Helper()
+	var releases []func()
+	for {
+		release, err := managedPasswordSlots.acquire(context.Background(), tenant)
+		if err != nil {
+			break
+		}
+		releases = append(releases, release)
+	}
+	t.Cleanup(func() {
+		for _, release := range releases {
+			release()
+		}
+	})
+}
+
+// 一个租户占满了自己能用的管理密码名额时，其他租户仍能重置密码和新建账号。
+func TestManagedPasswordSlotsAreLimitedPerTenantPostgres(t *testing.T) {
+	useManagedPasswordSlots(t, 2, 1)
+	occupyManagedPasswordSlots(t, fmt.Sprintf("slot_hog_%d", utility.GenID()))
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		if err := User().ResetPassword(ctx, []int64{f.User}, "Managed-Slot-9274!"); err != nil {
+			return fmt.Errorf("another tenant filling its password slots must not block this tenant's reset, got %v", err)
+		}
+		create := &model.UserEditInput{Username: fmt.Sprintf("managed_slot_%d", utility.GenID()), Password: "Managed-Slot-9274!", Status: consts.StatusEnabled}
+		if err := User().Edit(ctx, create); err != nil {
+			return fmt.Errorf("another tenant filling its password slots must not block account creation, got %v", err)
+		}
+		return nil
+	})
+}
+
+// 目标检查在领取名额之前完成：本租户名额被占满时，不能重置的目标仍直接报告目标错误，而不是排队等名额。
+func TestResetPasswordChecksTargetsBeforeTakingASlotPostgres(t *testing.T) {
+	useManagedPasswordSlots(t, 2, 1)
+	occupyManagedPasswordSlots(t, consts.DefaultTenantId)
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: consts.DefaultTenantId, Id: f.User}).Data(do.AdminUser{LocalLoginEnabled: false}).Update(); err != nil {
+			return err
+		}
+		if err := User().ResetPassword(ctx, []int64{f.User}, "Managed-Slot-9274!"); err == nil || !strings.Contains(err.Error(), "身份源") {
+			return fmt.Errorf("a target that cannot be reset must fail its check without waiting for a slot, got %v", err)
 		}
 		return nil
 	})

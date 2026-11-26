@@ -1,3 +1,4 @@
+# 仅用于本机开发：端口只绑定 127.0.0.1，口令是仓库默认的开发口令，不要用于共享环境或生产环境。
 name: vogo-mysql
 
 services:
@@ -15,7 +16,7 @@ services:
       - ./data/conf:/etc/mysql/conf.d   # 自定义配置
       - ./data/init:/docker-entrypoint-initdb.d # 初始化脚本
     ports:
-      - "3306:3306"                      # 暴露端口
+      - "127.0.0.1:3306:3306"            # 只在本机回环地址暴露端口
     restart: always                      # 自动重启
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]

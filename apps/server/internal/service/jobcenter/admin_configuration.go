@@ -138,13 +138,26 @@ func (s *Service) TaskAgentConfigurationSave(ctx context.Context, input jobmodel
 		if existing.TrustedExecution && !input.TrustedExecution {
 			count, err := tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).
 				Where(do.JobDefinition{TenantId: tenantID, RuntimeEnvironmentId: existing.RuntimeEnvironmentId}).
-				WhereIn("handler_type", []string{"command", "shell", "python", "nodejs", "php", "powershell"}).
+				WhereIn("handler_type", trustedExecutionHandlerTypes()).
 				Count()
 			if err != nil {
 				return err
 			}
 			if count > 0 {
 				return businessError("运行环境仍有脚本或命令任务，不能关闭可信执行")
+			}
+			// 任务改了处理器类型或运行环境后，旧快照的脚本执行仍可能在排队或重试。拒绝关闭而不是静默取消：
+			// 运行中的脚本需要 Agent 配合终止，由管理员显式取消更可控；派发时还会按当前配置再复核一次。
+			activeScripts, err := tx.Model(dao.JobExecution.Table()).Ctx(txCtx).
+				Where(do.JobExecution{TenantId: tenantID, RuntimeEnvironmentId: existing.RuntimeEnvironmentId}).
+				WhereIn("status", activeExecutionStatuses).
+				WhereIn("definition_snapshot->>'handlerType'", trustedExecutionHandlerTypes()).
+				Count()
+			if err != nil {
+				return err
+			}
+			if activeScripts > 0 {
+				return businessError("运行环境仍有未结束的脚本或命令执行，请先取消或等待结束后再关闭可信执行")
 			}
 		}
 		existingSettings, err := taskSettingsObject(existing.Settings)

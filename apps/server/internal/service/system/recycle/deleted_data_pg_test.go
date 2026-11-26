@@ -613,3 +613,34 @@ func TestDeletedRoleRestoreChecksOpenAPIGrantsPostgres(t *testing.T) {
 		return nil
 	})
 }
+
+// 身份源映射在角色删除后仍保留：恢复被映射的角色会让映射重新把它授给命中的所有账号，与新增映射一样要求全部数据范围。
+func TestDeletedMappedRoleRestoreRequiresAllDataScopePostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		roleID := utility.GenID()
+		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: roleID, TenantId: consts.DefaultTenantId, Name: "映射角色", Code: fmt.Sprintf("restore_mapped_%d", roleID), DataScope: systemservice.DataScopeSelf, Status: 1, CreatedBy: f.Actor}).Insert(); err != nil {
+			return err
+		}
+		if _, err := dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Data(do.AdminIdentityMapping{Id: utility.GenID(), TenantId: consts.DefaultTenantId, SourceId: utility.GenID(), ExternalGroup: "ops", RoleId: roleID}).Insert(); err != nil {
+			return err
+		}
+		if err := systemservice.Role().Delete(ctx, []int64{roleID}); err != nil {
+			return err
+		}
+		// 操作人只能看到自己创建的角色，回收站里看得到这个角色。
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeSelf, []string{"system:role:deleted:list", "system:role:deleted:restore"}); err != nil {
+			return err
+		}
+		restore := &model.DeletedDataMutationInput{Resource: "system:role", Ids: []int64{roleID}}
+		if err := DeletedData().Restore(ctx, restore); err == nil || !strings.Contains(err.Error(), "全部数据范围") {
+			return fmt.Errorf("restoring a mapped role without the all-data scope must be rejected, got %v", err)
+		}
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeAll, []string{"system:role:deleted:list", "system:role:deleted:restore"}); err != nil {
+			return err
+		}
+		if err := DeletedData().Restore(ctx, restore); err != nil {
+			return fmt.Errorf("an operator with the all-data scope must restore the mapped role, got %v", err)
+		}
+		return nil
+	})
+}

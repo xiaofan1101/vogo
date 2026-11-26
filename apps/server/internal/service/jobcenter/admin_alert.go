@@ -8,6 +8,7 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/util/gconv"
 
 	"vogo/internal/dao"
@@ -141,6 +142,78 @@ func ensureAlertRuleAccess(ctx context.Context, id int64) (*entity.JobAlertRule,
 	return &row, nil
 }
 
+func normalizeAlertEmail(receiver string) string {
+	return strings.ToLower(strings.TrimSpace(receiver))
+}
+
+// enabledTenantUserEmailsTx 返回 receivers 中属于本租户启用用户的邮箱集合（按 normalizeAlertEmail 归一化）。
+func enabledTenantUserEmailsTx(ctx context.Context, tx gdb.TX, tenantId string, receivers []string) (map[string]struct{}, error) {
+	emails := make([]string, 0, len(receivers))
+	for _, receiver := range receivers {
+		emails = append(emails, normalizeAlertEmail(receiver))
+	}
+	enabled := make(map[string]struct{}, len(emails))
+	if len(emails) == 0 {
+		return enabled, nil
+	}
+	matched, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenantId, Status: 1}).
+		Where("LOWER(email) IN(?)", emails).Fields("DISTINCT LOWER(email) AS email").Array()
+	if err != nil {
+		return nil, err
+	}
+	for _, email := range matched {
+		enabled[email.String()] = struct{}{}
+	}
+	return enabled, nil
+}
+
+// ensureAlertEmailsBelongToTenantUsersTx 要求邮件接收人都是本租户启用用户的邮箱。告警邮件经平台发件账户发出，
+// 不能被当作向任意外部地址群发的通道。生成告警事件时还会按当时的用户状态再过滤一次，见 createAlertEvents。
+func ensureAlertEmailsBelongToTenantUsersTx(ctx context.Context, tx gdb.TX, tenantId string, receivers []string) error {
+	enabled, err := enabledTenantUserEmailsTx(ctx, tx, tenantId, receivers)
+	if err != nil {
+		return err
+	}
+	for _, receiver := range receivers {
+		if _, ok := enabled[normalizeAlertEmail(receiver)]; !ok {
+			return inputError("邮件接收人必须是本租户启用用户的邮箱")
+		}
+	}
+	return nil
+}
+
+// alertRuleReceiversTx 解密规则的接收人并去掉与渠道不符的项。邮件渠道再按生成事件时本租户启用用户的邮箱过滤：
+// 保存规则后用户被停用或改了邮箱，旧地址不再收到告警。跳过的接收人只记录指纹，不把邮箱写进日志。
+func alertRuleReceiversTx(ctx context.Context, tx gdb.TX, key []byte, tenantID string, rule entity.JobAlertRule, executionID int64) ([]string, error) {
+	receivers := make([]string, 0)
+	for _, stored := range jsonStringArray(rule.Receivers) {
+		receiver, _, err := jobpayload.DecryptText(key, tenantID, rule.Id, jobpayload.PurposeAlertRuleReceiver, stored)
+		if err != nil {
+			return nil, err
+		}
+		if alertReceiverMatchesChannel(rule.Channel, receiver) {
+			receivers = append(receivers, receiver)
+		}
+	}
+	if rule.Channel != alertChannelEmail || len(receivers) == 0 {
+		return receivers, nil
+	}
+	enabled, err := enabledTenantUserEmailsTx(ctx, tx, tenantID, receivers)
+	if err != nil {
+		return nil, err
+	}
+	deliverable := make([]string, 0, len(receivers))
+	for _, receiver := range receivers {
+		if _, ok := enabled[normalizeAlertEmail(receiver)]; ok {
+			deliverable = append(deliverable, receiver)
+			continue
+		}
+		g.Log().Warningf(ctx, "任务中心告警邮件接收人已不是本租户启用用户的邮箱，已跳过 tenant=%s rule=%d execution=%d receiver=%s",
+			tenantID, rule.Id, executionID, alertReceiverFingerprint(key, tenantID, rule.Id, rule.Channel, receiver))
+	}
+	return deliverable, nil
+}
+
 func requireAllDataScope(ctx context.Context) error {
 	scope, err := systemservice.Role().CurrentDataScope(ctx)
 	if err != nil {
@@ -153,8 +226,11 @@ func requireAllDataScope(ctx context.Context) error {
 }
 
 func (s *Service) AlertRuleSave(ctx context.Context, input jobmodel.AlertRuleSaveInput) (int64, error) {
-	if strings.TrimSpace(input.Name) == "" || len(input.EventTypes) == 0 || strings.TrimSpace(input.Channel) == "" || len(input.Receivers) == 0 || input.CooldownSeconds < 0 {
+	if strings.TrimSpace(input.Name) == "" || len(input.EventTypes) == 0 || strings.TrimSpace(input.Channel) == "" || len(input.Receivers) == 0 {
 		return 0, inputError("告警规则参数不完整")
+	}
+	if input.CooldownSeconds < minAlertCooldownSeconds {
+		return 0, inputErrorf("告警静默时间不能小于 %d 秒", minAlertCooldownSeconds)
 	}
 	eventTypes, err := normalizeAlertEventTypes(input.EventTypes)
 	if err != nil {
@@ -206,6 +282,11 @@ func (s *Service) AlertRuleSave(ctx context.Context, input jobmodel.AlertRuleSav
 			}
 			if len(rows) != len(ids) {
 				return inputError("接收用户不存在或已停用")
+			}
+		}
+		if channel == alertChannelEmail {
+			if err := ensureAlertEmailsBelongToTenantUsersTx(ctx, tx, tenantId, receivers); err != nil {
+				return err
 			}
 		}
 

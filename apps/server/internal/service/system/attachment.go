@@ -70,7 +70,7 @@ type attachmentSignTarget struct {
 	Driver   string
 	Locator  AttachmentObjectLocator
 	Expires  int64
-	// Disposition 为空时不覆盖响应头；文件管理页按预览或下载指定。
+	// Disposition 只有 inline 时预览安全类型，空值和其他值都按下载处理（见 attachmentResponse）。
 	Disposition string
 }
 
@@ -369,7 +369,8 @@ func (s *sAttachment) listAttachmentsTx(ctx context.Context, tx gdb.TX, tenantId
 		model := dao.SysAttachment.Ctx(ctx).TX(tx).
 			As("a").
 			LeftJoin("admin_user creator", attachmentCreatorJoin).
-			Where("a.tenant_id", tenantId)
+			Where("a.tenant_id", tenantId).
+			Where(systemGeneratedAttachmentExcludedSQL, systemAttachmentDeleterID)
 		if input.Name != "" {
 			model = model.Where(fieldpolicy.KeywordSQL(ctx, "a.name ILIKE ?"), "%"+input.Name+"%")
 		}
@@ -453,6 +454,11 @@ func (s *sAttachment) Delete(ctx context.Context, ids []int64) error {
 		}
 	}
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		for _, id := range ids {
+			if err := denySystemGeneratedAttachmentTx(ctx, tx, tenantId, id); err != nil {
+				return err
+			}
+		}
 		return softDeleteAttachmentsRetainingObjectsTx(ctx, tx, ids)
 	})
 }
@@ -467,8 +473,25 @@ func (s *sAttachment) DeleteGeneratedForTenant(ctx context.Context, tenantId str
 	})
 }
 
-// systemAttachmentDeleterID 系统清理到期或失败的导出文件时记录的删除人，用来识别不进回收站的系统生成文件。
+// systemAttachmentDeleterID 标识系统生成的文件（导出文件）：登记时就记在 deleted_by 上，系统清理到期或失败的导出文件时
+// 也记录它。这类文件只能由导出任务复核后下载，不出现在文件管理里，也不进回收站。
 const systemAttachmentDeleterID int64 = 0
+
+// systemGeneratedAttachmentExcludedSQL 排除系统生成文件的列表条件；普通附件未删除时 deleted_by 为空。
+const systemGeneratedAttachmentExcludedSQL = "a.deleted_by IS DISTINCT FROM ?"
+
+// denySystemGeneratedAttachmentTx 拒绝文件管理操作系统生成的文件；导出文件只能在导出任务里下载。
+func denySystemGeneratedAttachmentTx(ctx context.Context, tx gdb.TX, tenantId string, id int64) error {
+	count, err := dao.SysAttachment.Ctx(ctx).TX(tx).
+		Where(do.SysAttachment{TenantId: tenantId, Id: id, DeletedBy: systemAttachmentDeleterID}).Count()
+	if err != nil {
+		return err
+	}
+	if count > 0 {
+		return fieldpolicy.Denied()
+	}
+	return nil
+}
 
 // IsSystemDeletedAttachmentTx 判断附件是否由系统清理删除。系统生成的文件不进回收站：撤回它的永久删除或恢复它，
 // 都会让导出文件出现在文件管理里，绕过只由提交人下载和字段权限的限制。
@@ -642,20 +665,7 @@ func (s *sAttachment) storeAttachmentSource(ctx context.Context, source attachme
 	}
 
 	err = withAttachmentTenantTransaction(ctx, tenantId, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
-		return finalizeAttachmentUploadTx(ctx, tx, tenantId, queueId, storage, do.SysAttachment{
-			Id:        id,
-			TenantId:  tenantId,
-			Name:      object.Name,
-			Url:       object.Url,
-			Size:      object.Size,
-			Ext:       object.Ext,
-			MimeType:  object.MimeType,
-			Driver:    object.Driver,
-			Path:      object.Path,
-			CreatedBy: userId,
-
-			StorageConfigId: storage.Id,
-		}, object.Size)
+		return finalizeAttachmentUploadTx(ctx, tx, tenantId, queueId, storage, newStoredAttachmentRow(tenantId, id, userId, storage.Id, object, source.generatedByServer), object.Size)
 	})
 	if err != nil {
 		// 记录已被清理任务领走时对象由清理流程处理，不再重复申请补偿。
@@ -670,6 +680,30 @@ func (s *sAttachment) storeAttachmentSource(ctx context.Context, source attachme
 		g.Log().Warningf(ctx, "生成存储配额通知失败 error=%s", safelog.DiagnosticError(err))
 	}
 	return id, nil
+}
+
+// newStoredAttachmentRow 返回登记一个已写入存储的文件所用的附件记录。系统生成的文件（导出文件）在登记时就把
+// deleted_by 记为 systemAttachmentDeleterID：从这一刻起它就不属于文件管理，不依赖导出任务随后写入 attachment_id。
+func newStoredAttachmentRow(tenantId string, id, userId, storageConfigId int64, object *storedAttachmentObject, generatedByServer bool) do.SysAttachment {
+	var generatedMarker any
+	if generatedByServer {
+		generatedMarker = systemAttachmentDeleterID
+	}
+	return do.SysAttachment{
+		Id:        id,
+		TenantId:  tenantId,
+		Name:      object.Name,
+		Url:       object.Url,
+		Size:      object.Size,
+		Ext:       object.Ext,
+		MimeType:  object.MimeType,
+		Driver:    object.Driver,
+		Path:      object.Path,
+		CreatedBy: userId,
+		DeletedBy: generatedMarker,
+
+		StorageConfigId: storageConfigId,
+	}
 }
 
 // errAttachmentUploadReclaimed 表示上传耗时过长，上传中的记录已被清理任务当作中断领走（对象可能已删除）。
@@ -722,8 +756,7 @@ func validateAttachmentUploadRequest(input *model.AttachmentUploadInput) error {
 	return nil
 }
 
-// SignUrl 获取附件临时访问地址。
-// SignUrl 生成文件管理页使用的临时链接；disposition 为 inline 时预览安全类型，否则下载并保留原文件名。
+// SignUrl 生成文件管理页使用的临时链接；disposition 为 inline 时预览安全类型，空值、未知值都按下载处理并保留原文件名。
 func (s *sAttachment) SignUrl(ctx context.Context, id int64, disposition string) (*model.AttachmentSignURLOutput, error) {
 	tenantId := bizctx.TenantID(ctx)
 	if tenantId == "" {
@@ -737,7 +770,7 @@ func (s *sAttachment) SignUrl(ctx context.Context, id int64, disposition string)
 	}); err != nil {
 		return nil, err
 	}
-	target.Disposition = disposition
+	target.Disposition = normalizeAttachmentDisposition(disposition)
 	return s.signAttachmentSignTarget(ctx, tenantId, target)
 }
 
@@ -850,7 +883,7 @@ func (s *sAttachment) loadAuthorizedAttachmentSignTargetTx(ctx context.Context, 
 	return s.loadAttachmentSignTargetTx(ctx, tx, tenantId, id)
 }
 
-// authorizeAttachmentTx 文件管理只能操作数据范围内上传人的文件；导出任务生成的文件只能在导出任务里下载。
+// authorizeAttachmentTx 文件管理只能操作数据范围内上传人的文件；系统生成的导出文件从登记起就只能在导出任务里下载。
 func (s *sAttachment) authorizeAttachmentTx(ctx context.Context, tx gdb.TX, tenantId string, id int64) error {
 	checkCreatorAccess := s.checkCreatorAccess
 	if checkCreatorAccess == nil {
@@ -862,14 +895,7 @@ func (s *sAttachment) authorizeAttachmentTx(ctx context.Context, tx gdb.TX, tena
 	if tx == nil {
 		return nil
 	}
-	count, err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{TenantId: tenantId, AttachmentId: id}).Count()
-	if err != nil {
-		return err
-	}
-	if count > 0 {
-		return fieldpolicy.Denied()
-	}
-	return nil
+	return denySystemGeneratedAttachmentTx(ctx, tx, tenantId, id)
 }
 
 func (s *sAttachment) loadAttachmentSignTargetTx(ctx context.Context, tx gdb.TX, tenantId string, id int64) (attachmentSignTarget, error) {
@@ -1219,14 +1245,10 @@ func (s s3AttachmentStorage) Save(ctx context.Context, object *storedAttachmentO
 		return err
 	}
 	defer cleanup()
-	targetURL := fmt.Sprintf("%s/%s/%s", locator.Endpoint, locator.Bucket, EscapeObjectKey(locator.Path))
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPut, targetURL, staged)
+	httpReq, err := newAttachmentObjectPutRequest(ctx, locator, object, staged)
 	if err != nil {
 		return err
 	}
-	httpReq.ContentLength = object.Size
-	httpReq.Header.Set("Content-Type", object.MimeType)
-	httpReq.Header.Set("Content-Length", fmt.Sprintf("%d", object.Size))
 	signS3RequestWithPayloadHash(httpReq, payloadHash, locator.Region, creds.AccessKey, creds.SecretKey, creds.SessionToken, time.Now().UTC())
 	client, err := AttachmentOutboundHTTPClient(ctx)
 	if err != nil {
@@ -1282,17 +1304,13 @@ func (s ossAttachmentStorage) Save(ctx context.Context, object *storedAttachment
 		return err
 	}
 	defer cleanup()
-	targetURL := fmt.Sprintf("%s/%s/%s", locator.Endpoint, locator.Bucket, EscapeObjectKey(locator.Path))
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPut, targetURL, staged)
+	httpReq, err := newAttachmentObjectPutRequest(ctx, locator, object, staged)
 	if err != nil {
 		return err
 	}
-	httpReq.ContentLength = object.Size
 	date := time.Now().UTC().Format(http.TimeFormat)
 	httpReq.Header.Set("Date", date)
-	httpReq.Header.Set("Content-Type", object.MimeType)
-	httpReq.Header.Set("Content-Length", fmt.Sprintf("%d", object.Size))
-	SignOssRequest(httpReq, locator.Bucket, locator.Path, object.MimeType, date, accessKey, secretKey)
+	SignOssRequest(httpReq, locator.Bucket, locator.Path, httpReq.Header.Get("Content-Type"), date, accessKey, secretKey)
 	client, err := AttachmentOutboundHTTPClient(ctx)
 	if err != nil {
 		return err
@@ -1307,6 +1325,21 @@ func (s ossAttachmentStorage) Save(ctx context.Context, object *storedAttachment
 		return fmt.Errorf("OSS 上传失败: %s %s", resp.Status, string(raw))
 	}
 	return nil
+}
+
+// newAttachmentObjectPutRequest 构造写入 S3、MinIO、OSS 对象的 PUT 请求（签名由调用方按驱动添加）。
+// 对象登记的 Content-Type 只对可预览的安全类型保留原类型，其余（包括按内容识别为 text/html 的未登记扩展名）
+// 一律存为 application/octet-stream：桶公开读或有人直接访问对象地址时，也不会被浏览器当网页打开。
+func newAttachmentObjectPutRequest(ctx context.Context, locator AttachmentObjectLocator, object *storedAttachmentObject, body io.Reader) (*http.Request, error) {
+	targetURL := fmt.Sprintf("%s/%s/%s", locator.Endpoint, locator.Bucket, EscapeObjectKey(locator.Path))
+	request, err := http.NewRequestWithContext(ctx, http.MethodPut, targetURL, body)
+	if err != nil {
+		return nil, err
+	}
+	request.ContentLength = object.Size
+	request.Header.Set("Content-Type", attachmentServedContentType(object.MimeType))
+	request.Header.Set("Content-Length", fmt.Sprintf("%d", object.Size))
+	return request, nil
 }
 
 // maxSingleObjectPutBytes 是 S3、OSS 单次 PUT 允许的最大对象，这里不做分片上传。

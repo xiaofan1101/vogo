@@ -77,6 +77,19 @@ type ExecutionDetailRes struct {
 	Attempts      []ExecutionAttemptItem `json:"attempts"`
 }
 
+type ExecutionShardResultReq struct {
+	g.Meta      `path:"/executions/shard-result" method:"get" tags:"任务中心" summary:"执行分片完整结果"`
+	ExecutionId int64 `json:"executionId,string" v:"required#执行记录 ID 不能为空"`
+	ShardId     int64 `json:"shardId,string" v:"required#分片 ID 不能为空"`
+}
+
+type ExecutionShardResultRes struct {
+	ShardId    int64          `json:"shardId,string"`
+	ShardIndex int            `json:"shardIndex"`
+	Status     string         `json:"status"`
+	Result     map[string]any `json:"result"`
+}
+
 type ExecutionCancelReq struct {
 	g.Meta `path:"/executions/cancel" method:"post" tags:"任务中心" summary:"取消执行"`
 	Id     int64  `json:"id,string" v:"required#执行记录 ID 不能为空"`

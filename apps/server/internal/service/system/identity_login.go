@@ -360,12 +360,15 @@ func (s *sIdentitySource) Accounts(ctx context.Context, q model.IdentityQuery) (
 		if err != nil {
 			return err
 		}
+		fields, err := Role().CurrentFieldPermissions(ctx)
+		if err != nil {
+			return err
+		}
+		names := identityAccountNamesFor(fields)
 		hr := (directory.Config{Kind: source.Kind}).DataOnly()
 		query := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: bizctx.TenantID(ctx), SourceId: q.SourceId})
 		query = identityAccountsInScope(ctx, tx, query, scope, hr)
-		if q.Keyword != "" {
-			query = query.Where("username LIKE ? OR display_name LIKE ?", "%"+q.Keyword+"%", "%"+q.Keyword+"%")
-		}
+		query = names.whereKeyword(query, q.Keyword)
 		if q.Status != "" {
 			query = query.Where("status", q.Status)
 		}
@@ -379,7 +382,7 @@ func (s *sIdentitySource) Accounts(ctx context.Context, q model.IdentityQuery) (
 			return err
 		}
 		for _, row := range rows {
-			item := model.IdentityAccount{EmployeeId: row.EmployeeId, Id: row.Id, SourceId: row.SourceId, UserId: row.UserId, ExternalId: row.ExternalId, Username: row.Username, DisplayName: row.DisplayName, Status: row.Status, Reason: row.Reason, VerifiedAt: row.VerifiedAt, ValidUntil: row.ValidUntil}
+			item := names.present(model.IdentityAccount{EmployeeId: row.EmployeeId, Id: row.Id, SourceId: row.SourceId, UserId: row.UserId, ExternalId: row.ExternalId, Username: row.Username, DisplayName: row.DisplayName, Status: row.Status, Reason: row.Reason, VerifiedAt: row.VerifiedAt, ValidUntil: row.ValidUntil})
 			if hr {
 				if err = employeeFields(ctx, row, &item); err != nil {
 					return err
@@ -388,7 +391,7 @@ func (s *sIdentitySource) Accounts(ctx context.Context, q model.IdentityQuery) (
 			items = append(items, item)
 		}
 		if hr {
-			items, err = presentEmployeeAccountsTx(ctx, tx, items, scope)
+			items, err = presentEmployeeAccountsTx(ctx, tx, items, scope, fields)
 		}
 		return err
 	})
@@ -556,7 +559,22 @@ func (s *sIdentitySource) Items(ctx context.Context, q model.IdentityQuery) ([]m
 			return err
 		}
 		page, size := identityPage(q)
-		return query.Fields("id,object_type,external_id,name,action,reason").Order("object_type,id").Page(page, size).Scan(&items)
+		if err := query.Fields("id,object_type,external_id,name,action,reason").Order("object_type,id").Page(page, size).Scan(&items); err != nil {
+			return err
+		}
+		// 人员明细的名称是目录账号的显示名，与账号姓名同一个值，按操作人对账号姓名的字段权限隐藏。
+		fields, err := currentFieldPermissionsTx(ctx, tx, tenant, bizctx.UserID(ctx))
+		if err != nil {
+			return err
+		}
+		if !identityAccountNamesFor(fields).displayName {
+			for i := range items {
+				if items[i].ObjectType == "user" {
+					items[i].Name = ""
+				}
+			}
+		}
+		return nil
 	})
 	return items, total, err
 }

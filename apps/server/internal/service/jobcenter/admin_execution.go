@@ -111,6 +111,31 @@ func (s *Service) ExecutionDetail(ctx context.Context, id int64) (*jobmodel.Exec
 	return output, err
 }
 
+// ExecutionShardResult 返回单个分片的完整结果。执行汇总只保存各分片的截断摘要，完整输出按分片读取。
+func (s *Service) ExecutionShardResult(ctx context.Context, executionId, shardId int64) (*jobmodel.ExecutionShardResultOutput, error) {
+	if _, err := s.executionWithAccess(ctx, executionId); err != nil {
+		return nil, err
+	}
+	var row struct {
+		Id         int64       `json:"id"`
+		ShardIndex int         `json:"shard_index"`
+		Status     string      `json:"status"`
+		Result     *gjson.Json `json:"result"`
+	}
+	if err := optionalScanError(dao.JobExecutionShard.Ctx(ctx).Fields("id,shard_index,status,result").
+		Where(do.JobExecutionShard{Id: shardId, TenantId: tenantIdFromContext(ctx), ExecutionId: executionId}).Scan(&row)); err != nil {
+		return nil, err
+	}
+	if row.Id == 0 {
+		return nil, permissionError("执行分片不存在或无权访问")
+	}
+	output := &jobmodel.ExecutionShardResultOutput{ShardId: row.Id, ShardIndex: row.ShardIndex, Status: row.Status, Result: json.RawMessage(`{}`)}
+	if row.Result != nil {
+		output.Result = json.RawMessage(row.Result.MustToJson())
+	}
+	return output, nil
+}
+
 func (s *Service) ExecutionCancel(ctx context.Context, input jobmodel.ExecutionActionInput) error {
 	item, err := s.executionWithAccess(ctx, input.Id)
 	if err != nil {
@@ -164,11 +189,7 @@ func (s *Service) ExecutionRetry(ctx context.Context, input jobmodel.ExecutionAc
 		return nil, businessError("只有失败、超时或已取消的执行可以手动重试")
 	}
 	tenantId := tenantIdFromContext(ctx)
-	job, err := ensureJobAccess(ctx, tenantId, item.JobId)
-	if err != nil {
-		return nil, err
-	}
-	if err = ensureScriptJobPermission(ctx, job.HandlerType); err != nil {
+	if _, err = authorizeJobTrigger(ctx, tenantId, item.JobId); err != nil {
 		return nil, err
 	}
 	// A manual retry may intentionally rerun a disabled job, but it must use the

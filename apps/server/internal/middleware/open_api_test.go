@@ -12,6 +12,8 @@ import (
 )
 
 func TestManagedAPIBoundaryDeniesUndeclaredAndAnonymousRoutes(t *testing.T) {
+	// 门禁拒绝凭据时会记一次鉴权失败；换成桩计数，不写共享 Redis。
+	useRateStore(t, &stubRateStore{})
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)

@@ -22,12 +22,18 @@ func (c *cLoginLog) List(ctx context.Context, req *v1.LoginLogListReq) (res *v1.
 
 // Delete 删除登录日志
 func (c *cLoginLog) Delete(ctx context.Context, req *v1.LoginLogDeleteReq) (res *v1.LoginLogDeleteRes, err error) {
-	err = systemservice.LoginLog().Delete(ctx, req.Ids)
-	return &v1.LoginLogDeleteRes{}, err
+	output, err := systemservice.LoginLog().Delete(ctx, req.Ids)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.LoginLogDeleteRes{LoginLogDeleteResult: mapLoginLogDeleteResult(output)}, nil
 }
 
 // Clean 清空登录日志
 func (c *cLoginLog) Clean(ctx context.Context, req *v1.LoginLogCleanReq) (res *v1.LoginLogCleanRes, err error) {
-	err = systemservice.LoginLog().Clean(ctx)
-	return &v1.LoginLogCleanRes{}, err
+	output, err := systemservice.LoginLog().Clean(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.LoginLogCleanRes{LoginLogDeleteResult: mapLoginLogDeleteResult(output)}, nil
 }

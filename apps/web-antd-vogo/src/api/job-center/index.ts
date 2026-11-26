@@ -237,6 +237,13 @@ export namespace JobCenterApi {
     status: ExecutionStatus;
   }
 
+  export interface ExecutionShardResult {
+    result: Record<string, unknown>;
+    shardId: string;
+    shardIndex: number;
+    status: ExecutionStatus;
+  }
+
   export interface ExecutionDetail extends Execution {
     attempts: ExecutionAttempt[];
     result: Record<string, unknown>;
@@ -327,6 +334,7 @@ const endpoints = {
   executionLogs: '/admin/job-center/executions/logs',
   executionLogStream: '/admin/job-center/executions/logs/stream',
   executionRetry: '/admin/job-center/executions/retry',
+  executionShardResult: '/admin/job-center/executions/shard-result',
   executions: '/admin/job-center/executions',
   jobDelete: '/admin/job-center/jobs/delete',
   jobDetail: '/admin/job-center/jobs/detail',
@@ -413,6 +421,13 @@ export async function getExecutionsApi(params: JobCenterApi.ExecutionListParams)
 export async function getExecutionDetailApi(id: string) {
   return requestClient.get<JobCenterApi.ExecutionDetail>(endpoints.executionDetail, {
     params: { id },
+  });
+}
+
+/** 执行汇总只保留各分片的截断摘要，完整输出按分片读取。 */
+export async function getExecutionShardResultApi(executionId: string, shardId: string) {
+  return requestClient.get<JobCenterApi.ExecutionShardResult>(endpoints.executionShardResult, {
+    params: { executionId, shardId },
   });
 }
 

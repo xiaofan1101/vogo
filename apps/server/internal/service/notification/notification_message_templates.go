@@ -22,6 +22,13 @@ import (
 	"vogo/utility"
 )
 
+// 通知标题和正文的长度上限（按字符计），保存模板、预览和渲染结果共用。
+const (
+	notificationTitleMaxRunes   = 128
+	notificationContentMaxRunes = 20000
+	notificationValueMaxRunes   = 2000
+)
+
 var notificationVariablePattern = regexp.MustCompile(`\$\{([A-Za-z][A-Za-z0-9_]{0,63})\}`)
 var notificationTemplateCodePattern = regexp.MustCompile(`^[a-z][a-z0-9_]{0,79}$`)
 
@@ -43,6 +50,10 @@ func notificationTemplateVariables(title, content string) ([]string, error) {
 }
 
 func renderNotificationTemplate(title, content string, values map[string]string) (string, string, error) {
+	// 预览直接接收调用方的标题和正文，与保存模板同样的原文上限先挡住超长输入。
+	if utf8.RuneCountInString(title) > notificationTitleMaxRunes || utf8.RuneCountInString(content) > notificationContentMaxRunes {
+		return "", "", inputerror.Invalid("通知标题或正文过长")
+	}
 	variables, err := notificationTemplateVariables(title, content)
 	if err != nil {
 		return "", "", err
@@ -52,19 +63,29 @@ func renderNotificationTemplate(title, content string, values map[string]string)
 	}
 	for _, name := range variables {
 		value, ok := values[name]
-		if !ok || strings.TrimSpace(value) == "" || utf8.RuneCountInString(value) > 2000 {
+		if !ok || strings.TrimSpace(value) == "" || utf8.RuneCountInString(value) > notificationValueMaxRunes {
 			return "", "", inputerror.Invalid("模板变量缺失或过长：" + name)
 		}
+	}
+	// 先按“字面量长度 + 每个变量出现次数 × 值长度”估算渲染结果，超过上限直接拒绝，不分配超大字符串。
+	if renderedNotificationRunes(title, values) > notificationTitleMaxRunes || renderedNotificationRunes(content, values) > notificationContentMaxRunes {
+		return "", "", inputerror.Invalid("渲染后的通知标题或正文过长")
 	}
 	// One pass only: values are plain text and cannot introduce executable templates.
 	render := func(s string) string {
 		return notificationVariablePattern.ReplaceAllStringFunc(s, func(match string) string { return values[match[2:len(match)-1]] })
 	}
-	title, content = render(title), render(content)
-	if utf8.RuneCountInString(title) > 128 || utf8.RuneCountInString(content) > 20000 {
-		return "", "", inputerror.Invalid("渲染后的通知标题或正文过长")
+	return render(title), render(content), nil
+}
+
+// renderedNotificationRunes 返回一次替换后的字符数，不实际拼接字符串。
+func renderedNotificationRunes(text string, values map[string]string) int {
+	total := utf8.RuneCountInString(text)
+	for _, match := range notificationVariablePattern.FindAllStringSubmatchIndex(text, -1) {
+		total -= utf8.RuneCountInString(text[match[0]:match[1]])
+		total += utf8.RuneCountInString(values[text[match[2]:match[3]]])
 	}
-	return title, content, nil
+	return total
 }
 
 func requireMessageTemplateRead(ctx context.Context) error {
@@ -123,7 +144,7 @@ func (s *sNotificationCenter) SaveMessageTemplate(ctx context.Context, in model.
 	if err := requireNotificationPermission(ctx, "notification:template:manage"); err != nil {
 		return err
 	}
-	if !notificationTemplateCodePattern.MatchString(in.Code) || strings.TrimSpace(in.Name) == "" || strings.TrimSpace(in.Title) == "" || strings.TrimSpace(in.Content) == "" || utf8.RuneCountInString(in.Name) > 100 || utf8.RuneCountInString(in.Title) > 128 || utf8.RuneCountInString(in.Content) > 20000 || utf8.RuneCountInString(in.Remark) > 500 || (in.Status != 1 && in.Status != 2) {
+	if !notificationTemplateCodePattern.MatchString(in.Code) || strings.TrimSpace(in.Name) == "" || strings.TrimSpace(in.Title) == "" || strings.TrimSpace(in.Content) == "" || utf8.RuneCountInString(in.Name) > 100 || utf8.RuneCountInString(in.Title) > notificationTitleMaxRunes || utf8.RuneCountInString(in.Content) > notificationContentMaxRunes || utf8.RuneCountInString(in.Remark) > 500 || (in.Status != 1 && in.Status != 2) {
 		return inputerror.Invalid("模板编码、名称、内容或状态无效")
 	}
 	channels, err := normalizeNotificationChannels(in.Channels)

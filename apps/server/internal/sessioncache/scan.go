@@ -25,7 +25,7 @@ func deleteRedisKeysByPatternWithStore(ctx context.Context, store redisScanDelet
 		if err != nil {
 			return err
 		}
-		nextCursor, keys, ok := ParseScanPage(result.Interfaces())
+		nextCursor, keys, ok := parseScanPage(result.Interfaces())
 		if !ok {
 			return gerror.New("Redis SCAN 返回格式不正确")
 		}
@@ -40,7 +40,7 @@ func deleteRedisKeysByPatternWithStore(ctx context.Context, store redisScanDelet
 		}
 	}
 }
-func ParseScanPage(scanResult []interface{}) (cursor uint64, keys []string, ok bool) {
+func parseScanPage(scanResult []interface{}) (cursor uint64, keys []string, ok bool) {
 	if len(scanResult) != 2 {
 		return 0, nil, false
 	}

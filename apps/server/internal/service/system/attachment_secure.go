@@ -161,14 +161,7 @@ func (s *sAttachment) ResolveLocalDownload(ctx context.Context, token string) (*
 	if err != nil {
 		return nil, attachmentDownloadDeniedError()
 	}
-	disposition := payload.Disposition
-	if disposition == "" {
-		disposition = attachmentDispositionDownload
-	}
-	header, contentType := attachmentResponse(attachmentSignTarget{Name: target.Name, MimeType: target.MimeType, Disposition: disposition})
-	if contentType == "" {
-		contentType = "application/octet-stream"
-	}
+	header, contentType := attachmentResponse(attachmentSignTarget{Name: target.Name, MimeType: target.MimeType, Disposition: payload.Disposition})
 	return &model.AttachmentDownloadOutput{Path: path, Disposition: header, ContentType: contentType}, nil
 }
 

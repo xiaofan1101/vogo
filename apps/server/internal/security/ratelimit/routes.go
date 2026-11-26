@@ -1,0 +1,240 @@
+package ratelimit
+
+import (
+	"net/http"
+	"strings"
+)
+
+// AdminRoutePrefix 是后台接口的路由前缀；其下未在表中列出的路由按请求方法归入普通读或写。
+const AdminRoutePrefix = "/api/v1/admin/"
+
+// routeClasses 是全站唯一的路由限流类别表，键为“方法 + GoFrame 路由模板”（与已绑定路由一致，包含 /api/v1 前缀）。
+//   - 后台路由：只需列出高成本（只读或写）、长连接、未登录认证入口，以及名称像高成本但实际是普通读写的路由；其余按方法归类。
+//     高成本只读额度较高，只能放 GET 和不写数据、不对外发送的只读 POST；归类时对照前端的实际调用频率（自动刷新、翻页、防抖预览）。
+//   - 后台以外的 /api 路由：必须逐条列出。未列出的路由在运行时按最严格的匿名入口（portal）计数，不变量测试会报错。
+//
+// internal/middleware/rate_limit_routes_test.go 枚举全部已绑定路由，校验每条都有类别、表中没有失效条目，
+// 要求名称含导出、导入、预览、统计、触发、下载等字样的后台路由在这里显式归类，并限制高成本只读类里的 POST 只能是登记过的只读接口。
+var routeClasses = map[string]Class{
+	// 后台未登录认证入口。
+	"POST /api/v1/admin/auth/login":              ClassAdminAuth,
+	"POST /api/v1/admin/auth/logout":             ClassAdminAuth,
+	"POST /api/v1/admin/auth/refresh":            ClassAdminAuth,
+	"GET /api/v1/admin/auth/identity/providers":  ClassAdminAuth,
+	"POST /api/v1/admin/auth/identity/authorize": ClassAdminAuth,
+	"POST /api/v1/admin/auth/identity/callback":  ClassAdminAuth,
+	"POST /api/v1/admin/auth/identity/password":  ClassAdminAuth,
+	"POST /api/v1/admin/auth/identity/saml/acs":  ClassAdminAuth,
+
+	// 后台长连接：建立连接计一次。
+	"GET /api/v1/admin/notice/inbox/stream":               ClassAdminStream,
+	"GET /api/v1/admin/job-center/executions/logs/stream": ClassAdminStream,
+
+	// 高成本写：导出（创建任务或同步导出整份数据）、导出与备份下载。
+	"POST /api/v1/admin/export-task/create":        ClassAdminCostlyWrite,
+	"POST /api/v1/admin/export-task/retry":         ClassAdminCostlyWrite,
+	"GET /api/v1/admin/export-task/download":       ClassAdminCostlyWrite,
+	"GET /api/v1/admin/config-center/items/export": ClassAdminCostlyWrite,
+	"POST /api/v1/admin/dict-type/export":          ClassAdminCostlyWrite,
+	"POST /api/v1/admin/platform/backup/export":    ClassAdminCostlyWrite,
+	"GET /api/v1/admin/platform/backup/download":   ClassAdminCostlyWrite,
+	// 高成本写：导入、恢复与清除。
+	"POST /api/v1/admin/config-center/items/import": ClassAdminCostlyWrite,
+	"POST /api/v1/admin/dict-type/import":           ClassAdminCostlyWrite,
+	"POST /api/v1/admin/member/import":              ClassAdminCostlyWrite,
+	"POST /api/v1/admin/user/import":                ClassAdminCostlyWrite,
+	"POST /api/v1/admin/platform/backup/restore":    ClassAdminCostlyWrite,
+	"POST /api/v1/admin/deleted-data/restore":       ClassAdminCostlyWrite,
+	"POST /api/v1/admin/deleted-data/purge":         ClassAdminCostlyWrite,
+	// 高成本写：重置密码（bcrypt）。
+	"POST /api/v1/admin/user/reset-password":   ClassAdminCostlyWrite,
+	"POST /api/v1/admin/member/reset-password": ClassAdminCostlyWrite,
+	// 高成本写：批量操作，每个目标都要做权限检查、撤销会话或重算授权。
+	"POST /api/v1/admin/user/delete":               ClassAdminCostlyWrite,
+	"POST /api/v1/admin/user/status":               ClassAdminCostlyWrite,
+	"POST /api/v1/admin/user/dept":                 ClassAdminCostlyWrite,
+	"POST /api/v1/admin/member/delete":             ClassAdminCostlyWrite,
+	"POST /api/v1/admin/member/status":             ClassAdminCostlyWrite,
+	"POST /api/v1/admin/member/group/set-members":  ClassAdminCostlyWrite,
+	"POST /api/v1/admin/role/members/add":          ClassAdminCostlyWrite,
+	"POST /api/v1/admin/role/members/remove":       ClassAdminCostlyWrite,
+	"POST /api/v1/admin/config-center/items/sync":  ClassAdminCostlyWrite,
+	"POST /api/v1/admin/oper-log/clean":            ClassAdminCostlyWrite,
+	"POST /api/v1/admin/login-log/clean":           ClassAdminCostlyWrite,
+	"POST /api/v1/admin/cron/log/clear":            ClassAdminCostlyWrite,
+	"POST /api/v1/admin/platform/package/sync":     ClassAdminCostlyWrite,
+	"POST /api/v1/admin/platform/tenant/edit":      ClassAdminCostlyWrite,
+	"POST /api/v1/admin/platform/tenant/delete":    ClassAdminCostlyWrite,
+	"POST /api/v1/admin/identity-source/apply":     ClassAdminCostlyWrite,
+	"POST /api/v1/admin/platform/gen/execute":      ClassAdminCostlyWrite,
+	"POST /api/v1/admin/platform/gen/sync-columns": ClassAdminCostlyWrite,
+	"POST /api/v1/admin/storage-config/migrate":    ClassAdminCostlyWrite,
+	// 高成本写：身份源预览会登记一次后台同步预演，连接外部目录。
+	"POST /api/v1/admin/identity-source/preview": ClassAdminCostlyWrite,
+	// 高成本写：任务触发、重试和对外连通测试。
+	"POST /api/v1/admin/job-center/jobs/trigger":                   ClassAdminCostlyWrite,
+	"POST /api/v1/admin/job-center/executions/retry":               ClassAdminCostlyWrite,
+	"POST /api/v1/admin/job-center/alert-events/retry":             ClassAdminCostlyWrite,
+	"POST /api/v1/admin/cron/run":                                  ClassAdminCostlyWrite,
+	"POST /api/v1/admin/cron/log/retry":                            ClassAdminCostlyWrite,
+	"POST /api/v1/admin/notification-center/deliveries/retry":      ClassAdminCostlyWrite,
+	"POST /api/v1/admin/queue/retry":                               ClassAdminCostlyWrite,
+	"POST /api/v1/admin/member/oauth/revoke/retry":                 ClassAdminCostlyWrite,
+	"POST /api/v1/admin/sms/send":                                  ClassAdminCostlyWrite,
+	"POST /api/v1/admin/platform/commerce/payment/reconcile":       ClassAdminCostlyWrite,
+	"POST /api/v1/admin/monitor/alert-rules/test-channel":          ClassAdminCostlyWrite,
+	"POST /api/v1/admin/storage-config/test":                       ClassAdminCostlyWrite,
+	"POST /api/v1/admin/identity-source/test":                      ClassAdminCostlyWrite,
+	"POST /api/v1/admin/agent-manager/configurations/secrets/test": ClassAdminCostlyWrite,
+	// 高成本写：打包下载，读取并压缩整批文件。
+	"POST /api/v1/admin/agent-manager/configurations/package": ClassAdminCostlyWrite,
+	"GET /api/v1/admin/attachment/download":                   ClassAdminCostlyWrite,
+
+	// 高成本只读：模板、影响和范围预览（只读 POST 只渲染或计算，不写数据、不对外发送）。
+	"POST /api/v1/admin/notification-center/templates/preview": ClassAdminCostlyRead,
+	"POST /api/v1/admin/notification-center/channels/simulate": ClassAdminCostlyRead,
+	"POST /api/v1/admin/sms/preview":                           ClassAdminCostlyRead,
+	"POST /api/v1/admin/role/scope-preview":                    ClassAdminCostlyRead,
+	"POST /api/v1/admin/deleted-data/preview":                  ClassAdminCostlyRead,
+	"GET /api/v1/admin/platform/gen/preview":                   ClassAdminCostlyRead,
+	"GET /api/v1/admin/platform/package/sync-preview":          ClassAdminCostlyRead,
+	// 高成本只读：仪表盘、统计、监控和跨命名空间搜索；服务器监控页每 5 秒自动刷新 monitor/info 和 hosts/trend。
+	"GET /api/v1/admin/dashboard/stats":          ClassAdminCostlyRead,
+	"GET /api/v1/admin/platform/tenant/stats":    ClassAdminCostlyRead,
+	"GET /api/v1/admin/storage-config/usage":     ClassAdminCostlyRead,
+	"GET /api/v1/admin/monitor/info":             ClassAdminCostlyRead,
+	"GET /api/v1/admin/monitor/overview":         ClassAdminCostlyRead,
+	"GET /api/v1/admin/monitor/requests/trend":   ClassAdminCostlyRead,
+	"GET /api/v1/admin/monitor/requests/modules": ClassAdminCostlyRead,
+	"GET /api/v1/admin/monitor/requests/slow":    ClassAdminCostlyRead,
+	"GET /api/v1/admin/monitor/hosts/trend":      ClassAdminCostlyRead,
+	"GET /api/v1/admin/job-center/overview":      ClassAdminCostlyRead,
+	"GET /api/v1/admin/queue/overview":           ClassAdminCostlyRead,
+	"GET /api/v1/admin/flow-center/health":       ClassAdminCostlyRead,
+	"GET /api/v1/admin/config-center/search":     ClassAdminCostlyRead,
+	// 高成本只读：签名链接，文件管理和发票每次打开文件时签一次。
+	"GET /api/v1/admin/attachment/sign-url": ClassAdminCostlyRead,
+
+	// 名称像高成本、实际只是普通读写的后台路由（显式列出，避免被不变量测试当作漏归类）。
+	// 文件管理每次翻页都会同时取存储用量，按普通读计数。
+	"GET /api/v1/admin/attachment/usage":                               ClassAdminRead,
+	"GET /api/v1/admin/export-task/list":                               ClassAdminRead,
+	"GET /api/v1/admin/export-task/detail":                             ClassAdminRead,
+	"POST /api/v1/admin/export-task/cancel":                            ClassAdminWrite,
+	"GET /api/v1/admin/config-center/items/sync-targets":               ClassAdminRead,
+	"GET /api/v1/admin/cron/preview":                                   ClassAdminRead,
+	"GET /api/v1/admin/member/oauth/health":                            ClassAdminRead,
+	"GET /api/v1/admin/agent-manager/configurations/package-readiness": ClassAdminRead,
+	"POST /api/v1/admin/notice/inbox/read-batch":                       ClassAdminWrite,
+	"POST /api/v1/admin/notice/inbox/clear":                            ClassAdminWrite,
+	"POST /api/v1/admin/platform/commerce/invoice/apply":               ClassAdminWrite,
+
+	// 开放接口。
+	"GET /api/v1/configs/{appId}/{cluster}/{namespace}":              ClassOpenAPI,
+	"GET /api/v1/configfiles/{format}/{appId}/{cluster}/{namespace}": ClassOpenAPI,
+	"POST /api/v1/job/trigger":                                       ClassOpenAPI,
+	"GET /api/v1/notifications/v2":                                   ClassOpenStream,
+
+	// 服务端签名回调。
+	"POST /api/v1/payment/callback":                            ClassCallback,
+	"POST /api/v1/payment/alipay/callback":                     ClassCallback,
+	"POST /api/v1/payment/wechat-pay/callback":                 ClassCallback,
+	"POST /api/v1/member/oauth/events/alipay/{appRef}/{scope}": ClassCallback,
+	"POST /api/v1/member/oauth/events/apple/{appRef}/{scope}":  ClassCallback,
+
+	// 健康检查。
+	"GET /api/v1/health": ClassExempt,
+
+	// 官网与会员门户。
+	"GET /api/v1/attachment/download":                       ClassPortal,
+	"GET /api/v1/tenant/config":                             ClassPortal,
+	"GET /api/v1/site/config":                               ClassPortal,
+	"GET /api/v1/cms/home":                                  ClassPortal,
+	"GET /api/v1/cms/articles":                              ClassPortal,
+	"GET /api/v1/cms/article/detail":                        ClassPortal,
+	"GET /api/v1/docs/tree":                                 ClassPortal,
+	"GET /api/v1/docs/search":                               ClassPortal,
+	"GET /api/v1/docs/detail":                               ClassPortal,
+	"POST /api/v1/member/register":                          ClassPortal,
+	"POST /api/v1/member/login":                             ClassPortal,
+	"POST /api/v1/member/logout":                            ClassPortal,
+	"GET /api/v1/member/profile":                            ClassPortal,
+	"POST /api/v1/member/profile/update":                    ClassPortal,
+	"POST /api/v1/member/password/change":                   ClassPortal,
+	"POST /api/v1/member/password/set":                      ClassPortal,
+	"POST /api/v1/member/checkin":                           ClassPortal,
+	"GET /api/v1/member/checkin/status":                     ClassPortal,
+	"GET /api/v1/member/points/logs":                        ClassPortal,
+	"GET /api/v1/member/balance/logs":                       ClassPortal,
+	"GET /api/v1/member/notices":                            ClassPortal,
+	"POST /api/v1/member/notices/read":                      ClassPortal,
+	"GET /api/v1/member/menus":                              ClassPortal,
+	"GET /api/v1/member/auth/options":                       ClassPortal,
+	"POST /api/v1/member/oauth/start":                       ClassPortal,
+	"GET /api/v1/member/oauth/entry":                        ClassPortal,
+	"GET /api/v1/member/oauth/resume":                       ClassPortal,
+	"POST /api/v1/member/oauth/jsapi/code":                  ClassPortal,
+	"POST /api/v1/member/oauth/complete":                    ClassPortal,
+	"POST /api/v1/member/oauth/register/confirm":            ClassPortal,
+	"GET /api/v1/member/oauth/callback/{provider}/{appRef}": ClassPortal,
+	"POST /api/v1/member/oauth/callback/apple/{appRef}":     ClassPortal,
+	"GET /api/v1/member/security":                           ClassPortal,
+	"POST /api/v1/member/security/reauth/password":          ClassPortal,
+	"POST /api/v1/member/identities/bind/confirm":           ClassPortal,
+	"POST /api/v1/member/identities/unbind":                 ClassPortal,
+	"POST /api/v1/member/sms/send":                          ClassPortal,
+	"POST /api/v1/member/sms/verify":                        ClassPortal,
+	"POST /api/v1/member/sms/register/confirm":              ClassPortal,
+	"POST /api/v1/member/phone/bind":                        ClassPortal,
+	"POST /api/v1/member/phone/change":                      ClassPortal,
+	"POST /api/v1/member/phone/unbind":                      ClassPortal,
+	"POST /api/v1/member/qr/start":                          ClassPortal,
+	"POST /api/v1/member/qr/mobile/start":                   ClassPortal,
+	"GET /api/v1/member/qr/scan":                            ClassPortal,
+	"GET /api/v1/member/qr/confirm":                         ClassPortal,
+	"POST /api/v1/member/qr/approve":                        ClassPortal,
+	"GET /api/v1/member/qr/status":                          ClassPortal,
+	"POST /api/v1/member/qr/cancel":                         ClassPortal,
+	"POST /api/v1/member/qr/complete":                       ClassPortal,
+	"POST /api/v1/member/qr/register/confirm":               ClassPortal,
+}
+
+// routeKey 拼出类别表的键。
+func routeKey(method, route string) string {
+	return strings.ToUpper(method) + " " + route
+}
+
+// Listed 返回路由在类别表中的显式类别。
+func Listed(method, route string) (Class, bool) {
+	class, ok := routeClasses[routeKey(method, route)]
+	return class, ok
+}
+
+// ClassFor 返回路由的限流类别：表中列出的按表；未列出的后台路由按方法归入普通读或写；
+// 其他未列出的 /api 路由按 portal 计数（最严格的匿名入口阈值之一），并由不变量测试要求补充归类。
+func ClassFor(method, route string) Class {
+	if class, ok := Listed(method, route); ok {
+		return class
+	}
+	if IsAdminRoute(route) {
+		if strings.EqualFold(method, http.MethodGet) || strings.EqualFold(method, http.MethodHead) {
+			return ClassAdminRead
+		}
+		return ClassAdminWrite
+	}
+	return ClassPortal
+}
+
+// IsAdminRoute 判断路由是否属于后台接口。
+func IsAdminRoute(route string) bool {
+	return strings.HasPrefix(route, AdminRoutePrefix)
+}
+
+// ListedRoutes 返回类别表的全部键（方法 + 路由模板），供不变量测试核对表中没有失效条目。
+func ListedRoutes() []string {
+	keys := make([]string, 0, len(routeClasses))
+	for key := range routeClasses {
+		keys = append(keys, key)
+	}
+	return keys
+}

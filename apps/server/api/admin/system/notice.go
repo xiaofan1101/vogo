@@ -77,7 +77,7 @@ type NoticeStatusRes struct{}
 
 type NoticeInboxListReq struct {
 	Keyword     string `json:"keyword" v:"max-length:128"`
-	Category    string `json:"sourceKind" v:"in:announcement,system,task"`
+	SourceKind  string `json:"sourceKind" v:"in:announcement,system,task"`
 	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
 	CreatedTo   string `json:"createdTo" v:"max-length:40"`
 	g.Meta      `path:"/inbox" method:"get" tags:"消息中心" summary:"获取当前用户收件箱"`

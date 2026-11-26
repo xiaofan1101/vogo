@@ -111,17 +111,20 @@ func (s *sOpenAPIManagement) SaveGroup(ctx context.Context, in model.OpenAPIGrou
 			}
 			// 重新启用分组会让组内已启用的公开接口恢复对外，按单独发布公开接口的规则逐个检查。
 			if previous.Status != 1 && in.Status == 1 {
-				publicCodes, err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: bizctx.TenantID(ctx), GroupId: id, AuthMode: "public", Status: 1}).Fields("code").Array()
-				if err != nil {
+				var publicAPIs []entity.OpenApiRegistration
+				if err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: bizctx.TenantID(ctx), GroupId: id, AuthMode: "public", Status: 1}).Fields("code,job_id").Scan(&publicAPIs); err != nil && !dbmodel.IsNoRows(err) {
 					return err
 				}
-				if len(publicCodes) > 0 {
+				if len(publicAPIs) > 0 {
 					if err := requireManagedAPIPermission(ctx, "open-api:api:publish"); err != nil {
 						return err
 					}
 				}
-				for _, code := range publicCodes {
-					if err := ensurePublicOpenAPIGrantable(ctx, code.String()); err != nil {
+				for _, api := range publicAPIs {
+					if err := ensurePublicOpenAPIGrantable(ctx, api.Code); err != nil {
+						return err
+					}
+					if err := authorizeOpenAPIJobScopeTx(ctx, tx, bizctx.TenantID(ctx), model.OpenAPIScope{JobId: api.JobId}, true); err != nil {
 						return err
 					}
 				}
@@ -278,6 +281,12 @@ func (s *sOpenAPIManagement) SaveAPI(ctx context.Context, in model.OpenAPIRegist
 				if err := validateAPIScopeTx(ctx, tx, tenant, scope, in.Code, true, true); err != nil {
 					return err
 				}
+				// 启用的公开接口任何人都能调用：发布人必须能触发该任务，且脚本或命令任务不能公开；停用不受限。
+				if in.Status == 1 {
+					if err := authorizeOpenAPIJobScopeTx(ctx, tx, tenant, scope, true); err != nil {
+						return err
+					}
+				}
 			}
 		}
 		data := do.OpenApiRegistration{GroupId: in.GroupId, Name: strings.TrimSpace(in.Name), NameEn: strings.TrimSpace(in.NameEn), Status: in.Status, AuthMode: in.AuthMode, ConfigAppId: scope.ConfigAppId, ConfigEnvironmentId: scope.ConfigEnvironmentId, NamespaceScopes: gjson.New(scope.NamespaceScopes), JobId: scope.JobId, Remark: in.Remark, UpdatedBy: bizctx.UserID(ctx)}
@@ -423,6 +432,12 @@ func (s *sOpenAPIManagement) SaveToken(ctx context.Context, in model.OpenAPIToke
 			if err := validateAPIScopeTx(ctx, tx, tenant, in.OpenAPIScope, "", false, true); err != nil {
 				return err
 			}
+			// 保存后仍启用、绑定任务的 Token 等同于交出触发该任务的能力，按后台触发同一套规则检查；停用不受限。
+			if in.Status == 1 {
+				if err := authorizeOpenAPIJobScopeTx(ctx, tx, tenant, in.OpenAPIScope, false); err != nil {
+					return err
+				}
+			}
 		}
 		// 保存后仍启用的 Token 等同于交出它的能力；停用永远可以，权限不够的人也能撤销。
 		if in.Status == 1 {
@@ -489,7 +504,11 @@ func (s *sOpenAPIManagement) RotateToken(ctx context.Context, id int64) (string,
 		if err := dao.AdminRole.Ctx(ctx).TX(tx).Fields("id,status,valid_from,valid_until,api_permissions").Where(do.AdminRole{TenantId: tenant, Id: existing.RoleId}).Scan(&role); err != nil && !dbmodel.IsNoRows(err) {
 			return err
 		}
-		if err := ensureOpenAPITokenGrantable(ctx, role, apiScope(existing.ConfigAppId, existing.ConfigEnvironmentId, existing.JobId, existing.NamespaceScopes)); err != nil {
+		existingScope := apiScope(existing.ConfigAppId, existing.ConfigEnvironmentId, existing.JobId, existing.NamespaceScopes)
+		if err := ensureOpenAPITokenGrantable(ctx, role, existingScope); err != nil {
+			return err
+		}
+		if err := authorizeOpenAPIJobScopeTx(ctx, tx, tenant, existingScope, false); err != nil {
 			return err
 		}
 		if err := apiAffected(dao.OpenApiToken.Ctx(ctx).TX(tx).Where(do.OpenApiToken{TenantId: tenant, Id: id}).Data(do.OpenApiToken{TokenKey: key, SecretHash: hash, UpdatedBy: bizctx.UserID(ctx)}).Update()); err != nil {
@@ -536,7 +555,13 @@ func (s *sOpenAPIManagement) Options(ctx context.Context, kind, keyword string, 
 		case "environment":
 			q = dao.ConfigEnvironment.Ctx(ctx).TX(tx).Where(do.ConfigEnvironment{TenantId: tenant, AppId: parent, Status: 1})
 		case "job":
-			q = dao.JobDefinition.Ctx(ctx).TX(tx).Where(do.JobDefinition{TenantId: tenant, Status: "enabled", ApiTriggerEnabled: true})
+			// 只列出操作人能触发的任务，过滤规则由任务中心提供。
+			if openAPIJobAuthorizer == nil {
+				return managedAPIInvalid("任务中心未就绪，不能选择任务")
+			}
+			var err error
+			out, err = openAPIJobAuthorizer.JobTriggerOptionsTx(ctx, tx, tenant, keyword, 100)
+			return err
 		case "namespace":
 			q = dao.ConfigNamespace.Ctx(ctx).TX(tx).As("n").InnerJoin("config_cluster c", "c.id=n.cluster_id AND c.tenant_id=n.tenant_id AND c.deleted_at IS NULL").Where("n.tenant_id", tenant).Where("c.environment_id", parent).Where("n.status", 1)
 			if keyword != "" {

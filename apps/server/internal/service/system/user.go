@@ -544,16 +544,16 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 	if req.Id > 0 && req.Password != "" {
 		return inputerror.Invalid("修改已有账号的密码请使用「重置密码」")
 	}
-	// 新建账号的密码在事务里所有权限和目标检查之后才哈希；名额在开事务之前领取，不与登录争名额。
+	// 新建账号的密码在开事务之前、在本租户的管理名额内哈希：名额只包住 bcrypt，等待租户授权锁和各项检查时不占名额，
+	// 也不在持锁的事务里做 bcrypt。检查不通过时这次哈希作废，代价受本租户名额和接口限流约束。
+	var passwordHash string
 	if req.Id == 0 {
 		if err := Auth().ValidatePassword(ctx, req.Password); err != nil {
 			return err
 		}
-		release, err := managedPasswordSlots.acquire(ctx)
-		if err != nil {
+		if passwordHash, err = hashManagedPassword(ctx, tenantId, req.Password); err != nil {
 			return err
 		}
-		defer release()
 	}
 
 	var (
@@ -798,10 +798,6 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			if err = ValidatePlatformSuperAdminMutationActor(
 				ctx, tenantId, userId, superRoleId, containsInt64(req.RoleIds, superRoleId),
 			); err != nil {
-				return err
-			}
-			passwordHash, err := Auth().HashPassword(req.Password)
-			if err != nil {
 				return err
 			}
 			if err := EnsureUserQuotaAvailableTx(ctx, tx, tenantId, 1); err != nil {
@@ -1312,13 +1308,20 @@ func (s *sUser) SetStatus(ctx context.Context, ids []int64, status int) error {
 	return nil
 }
 
+// resetPasswordMaxTargets 一次重置密码最多选中的账号数。每个账号在哈希前后各检查一次（数据范围、本地密码、
+// 权限不超出操作人），批量上限 100 会让一个请求持锁做几百次检查；后台页面一次只重置一个账号，20 个足够批量脚本使用。
+const resetPasswordMaxTargets = 20
+
 // ResetPassword 为选中的账号设置同一个新密码；每个账号都按单个重置的规则校验，全部成功才生效。
-// 不能重置自己的密码：自己的密码要核对原密码，走修改密码。bcrypt 在全部权限和目标检查通过之后进行，
-// 开事务之前领取管理操作的密码名额，不与登录争名额。
+// 不能重置自己的密码：自己的密码要核对原密码，走修改密码。先在短事务里检查全部目标，通过后才在本租户的管理名额内
+// 做 bcrypt（名额只包住哈希，不在事务里）；哈希期间目标可能被修改，写入事务里重新检查后再写。
 func (s *sUser) ResetPassword(ctx context.Context, ids []int64, password string) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err
+	}
+	if len(ids) > resetPasswordMaxTargets {
+		return inputerror.Invalid("一次最多重置 " + strconv.Itoa(resetPasswordMaxTargets) + " 个账号的密码")
 	}
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
@@ -1329,13 +1332,7 @@ func (s *sUser) ResetPassword(ctx context.Context, ids []int64, password string)
 	if err := Auth().ValidatePassword(ctx, password); err != nil {
 		return err
 	}
-	release, err := managedPasswordSlots.acquire(ctx)
-	if err != nil {
-		return err
-	}
-	defer release()
-
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	checkTargets := func(ctx context.Context, tx gdb.TX) error {
 		superRoleId, err := lockPlatformSuperAdminRole(ctx, tenantId)
 		if err != nil {
 			return err
@@ -1345,8 +1342,18 @@ func (s *sUser) ResetPassword(ctx context.Context, ids []int64, password string)
 				return err
 			}
 		}
-		hash, err := Auth().HashPassword(password)
-		if err != nil {
+		return nil
+	}
+	if err := tenancy.Service().WithTenantContext(ctx, tenantId, checkTargets); err != nil {
+		return err
+	}
+	hash, err := hashManagedPassword(ctx, tenantId, password)
+	if err != nil {
+		return err
+	}
+
+	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := checkTargets(ctx, tx); err != nil {
 			return err
 		}
 		mustChange := systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, tenantId, "security.password.forceChangeOnReset", true)

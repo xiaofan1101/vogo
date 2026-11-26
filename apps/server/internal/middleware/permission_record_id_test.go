@@ -77,6 +77,8 @@ func TestRecordIDDetectionMatchesRequestBinding(t *testing.T) {
 		`{"id":"1.5"}`, `{"id":"0x10"}`, `{"id":"+5"}`, `{"id":" 5 "}`, `{"id":"1_000"}`,
 		`{"id":"Infinity"}`, `{"id":"NaN"}`, `{"id":"true"}`, `{"id":"abc"}`, `{"id":"00"}`,
 		`{"id":-1}`, `{"id":[1]}`, `{"id":[]}`, `{"id":{"id":3}}`, `{"id":9223372036854775808}`,
+		// GoFrame 只去掉 ASCII 符号，非 ASCII 的空白、软连字符、全角字母都保留，这些写法不会绑定到 id。
+		`{"i­d":5}`, `{"i d":5}`, `{"ｉd":5}`, `{"ıd":5}`, `{"I-d":5}`,
 	}
 	for _, body := range jsonBodies {
 		assertRecordIDMatchesBinding(t, client, baseURL, "application/json", body)

@@ -20,6 +20,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/model/do"
+	"vogo/internal/tenancy"
 )
 
 const (
@@ -175,6 +176,10 @@ func (s *Service) withTenant(ctx context.Context, tenantId string, fn func(conte
 		if _, err := tx.ExecContext(txCtx, "SET LOCAL search_path TO "+schemaName+", public"); err != nil {
 			return err
 		}
+		// HTTP 请求里开启的租户事务与请求事务一样设置语句超时；调度、告警投递等后台上下文没有标记，不受影响。
+		if err := tenancy.ApplyStatementTimeoutTx(txCtx, tx); err != nil {
+			return err
+		}
 		return fn(txCtx, tx)
 	})
 }
@@ -275,5 +280,30 @@ func runTenantBatch(ctx context.Context, operation string, tenantIds []string, f
 			failures = append(failures, fmt.Errorf("%s tenant %s failed", operation, tenantId))
 		}
 	}
+	return errors.Join(failures...)
+}
+
+// runTenantBatchConcurrently 与 runTenantBatch 语义相同，但最多同时处理 concurrency 个租户，
+// 一个租户的慢操作不会推迟其他租户。失败汇总按租户顺序排列，只含操作名和租户 ID。
+func runTenantBatchConcurrently(ctx context.Context, operation string, tenantIds []string, concurrency int, fn func(string) error) error {
+	concurrency = max(1, min(concurrency, len(tenantIds)))
+	failures := make([]error, len(tenantIds))
+	slots := make(chan struct{}, concurrency)
+	var wg sync.WaitGroup
+	for index, tenantId := range tenantIds {
+		slots <- struct{}{}
+		wg.Add(1)
+		go func(index int, tenantId string) {
+			defer func() {
+				<-slots
+				wg.Done()
+			}()
+			if err := fn(tenantId); err != nil {
+				g.Log().Errorf(ctx, "任务中心租户批处理失败 operation=%s tenant=%s", operation, tenantId)
+				failures[index] = fmt.Errorf("%s tenant %s failed", operation, tenantId)
+			}
+		}(index, tenantId)
+	}
+	wg.Wait()
 	return errors.Join(failures...)
 }

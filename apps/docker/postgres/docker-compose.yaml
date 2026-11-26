@@ -1,3 +1,4 @@
+# 仅用于本机开发：端口只绑定 127.0.0.1，口令是仓库默认的开发口令，不要用于共享环境或生产环境。
 name: vogo-postgres
 
 services:
@@ -13,7 +14,7 @@ services:
       - ./data:/var/lib/postgresql/data
       - ./init:/docker-entrypoint-initdb.d
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     restart: always
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d vogo"]

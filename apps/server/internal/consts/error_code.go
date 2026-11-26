@@ -10,9 +10,10 @@ const (
 
 // 参数校验错误 20xxx
 const (
-	CodeParamMissing = 20001 // 参数缺失
-	CodeParamInvalid = 20002 // 参数格式错误
-	CodeBodyTooLarge = 20003 // 请求内容超过上限
+	CodeParamMissing    = 20001 // 参数缺失
+	CodeParamInvalid    = 20002 // 参数格式错误
+	CodeBodyTooLarge    = 20003 // 请求内容超过上限
+	CodeTooManyRequests = 20004 // 请求过于频繁（统一限流）
 )
 
 // 业务错误 30xxx

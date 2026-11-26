@@ -35,23 +35,35 @@ func loginFailureLockedTx(ctx context.Context, tx gdb.TX, tenantId, username, ip
 	if maxAttempts <= 0 {
 		return false, nil
 	}
-	lockMinutes := systemconfig.Config().RuntimeIntForTenantTx(ctx, tx, tenantId, "security.login.lockMinutes", 30)
-	if lockMinutes <= 0 {
-		lockMinutes = 30
-	}
-	windowStart := gtime.Now().Add(-time.Duration(lockMinutes) * time.Minute)
+	windowStart := loginFailureWindowStartTx(ctx, tx, tenantId)
 	if resetAt != nil && resetAt.Time.After(windowStart.Time) && !resetAt.Time.After(time.Now()) {
 		windowStart = resetAt
 	}
-	failures, err := sameLoginSource(dao.SysLoginLog.Ctx(ctx).TX(tx).
-		Where(do.SysLoginLog{TenantId: tenantId, Username: username, Status: 2}).
-		WhereIn("msg", credentialFailureMessages).
-		Where("login_time >= ?", windowStart), ip).
+	failures, err := sameLoginSource(whereLockCountingLoginFailures(dao.SysLoginLog.Ctx(ctx).TX(tx).
+		Where(do.SysLoginLog{TenantId: tenantId, Username: username}), "", windowStart), ip).
 		Count()
 	if err != nil {
 		return false, err
 	}
 	return failures >= maxAttempts, nil
+}
+
+// loginFailureWindowStartTx 返回失败锁定统计窗口（security.login.lockMinutes）的起点。
+func loginFailureWindowStartTx(ctx context.Context, tx gdb.TX, tenantId string) *gtime.Time {
+	lockMinutes := systemconfig.Config().RuntimeIntForTenantTx(ctx, tx, tenantId, "security.login.lockMinutes", 30)
+	if lockMinutes <= 0 {
+		lockMinutes = 30
+	}
+	return gtime.Now().Add(-time.Duration(lockMinutes) * time.Minute)
+}
+
+// whereLockCountingLoginFailures 限定为计入失败锁定的登录日志：windowStart 之后用户名或密码错误的失败登录。
+// columnPrefix 是带点的表别名（如 "l."），无别名时传空串。锁定统计与删除、清空登录日志共用这一条件，
+// 能删日志的人也不能把别人仍在计数的失败记录删掉来解除锁定。
+func whereLockCountingLoginFailures(query *gdb.Model, columnPrefix string, windowStart *gtime.Time) *gdb.Model {
+	return query.Where(columnPrefix+"status", loginLogStatus(false)).
+		WhereIn(columnPrefix+"msg", credentialFailureMessages).
+		Where(columnPrefix+"login_time >= ?", windowStart)
 }
 
 // sameLoginSource 只统计同一来源的失败：IPv4 按完整地址，IPv6 按 /64，与登录限流一致。

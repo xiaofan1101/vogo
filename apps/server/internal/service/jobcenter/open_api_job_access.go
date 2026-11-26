@@ -1,0 +1,54 @@
+package jobcenter
+
+import (
+	"context"
+	"strings"
+
+	"github.com/gogf/gf/v2/database/gdb"
+
+	"vogo/internal/dao"
+	"vogo/internal/model"
+	jobmodel "vogo/internal/model/jobcenter"
+	systemservice "vogo/internal/service/system"
+)
+
+func init() {
+	systemservice.RegisterOpenAPIJobAuthorizer(openAPIJobAuthorizer{})
+}
+
+// openAPIJobAuthorizer 让开放 API 管理复用任务中心的触发授权，见 authorizeJobTrigger。
+type openAPIJobAuthorizer struct{}
+
+func (openAPIJobAuthorizer) AuthorizeJobBindingTx(ctx context.Context, _ gdb.TX, tenantID string, jobID int64, public bool) error {
+	job, err := authorizeJobTrigger(ctx, tenantID, jobID)
+	if err != nil {
+		return err
+	}
+	// 公开接口没有调用方身份，脚本或命令任务只允许通过有角色约束的 Token 触发。
+	if public && requiresTrustedExecution(job.HandlerType) {
+		return permissionError("脚本或命令任务不能发布为公开接口")
+	}
+	return nil
+}
+
+func (openAPIJobAuthorizer) JobTriggerOptionsTx(ctx context.Context, tx gdb.TX, tenantID, keyword string, limit int) ([]model.OpenAPIOption, error) {
+	query := dao.JobDefinition.Ctx(ctx).TX(tx).As("j").
+		Where("j.tenant_id", tenantID).Where("j.status", jobmodel.StatusEnabled).Where("j.api_trigger_enabled", true)
+	query, err := applyJobDataScope(ctx, query, "j")
+	if err != nil {
+		return nil, err
+	}
+	canTriggerScripts, err := systemservice.Menu().HasAnyAccessCode(ctx, userIdFromContext(ctx), []string{"job-center:job:script"})
+	if err != nil {
+		return nil, err
+	}
+	if !canTriggerScripts {
+		query = query.WhereNotIn("j.handler_type", trustedExecutionHandlerTypes())
+	}
+	if keyword = strings.TrimSpace(keyword); keyword != "" {
+		query = query.WhereLike("j.name", "%"+keyword+"%")
+	}
+	out := []model.OpenAPIOption{}
+	err = query.Fields("j.id,j.name").Order("j.id").Limit(limit).Scan(&out)
+	return out, err
+}

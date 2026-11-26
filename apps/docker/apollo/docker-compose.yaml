@@ -1,3 +1,4 @@
+# 仅用于本机开发：端口只绑定 127.0.0.1；Apollo 快速体验镜像和空口令的 MySQL 都不能用于共享环境或生产环境。
 name: vogo-apollo
 
 services:
@@ -8,9 +9,9 @@ services:
       apollo-db:
         condition: service_healthy
     ports:
-      - "8080:8080"
-      - "8070:8070"
-      - "8090:8090"
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8070:8070"
+      - "127.0.0.1:8090:8090"
     links:
       - apollo-db
       #environment:
@@ -33,7 +34,7 @@ services:
       timeout: 1s
       retries: 10
     ports:
-      - "13306:3306"
+      - "127.0.0.1:13306:3306"
     volumes:
       - ./data/mysql:/var/lib/mysql
       - ./sql:/docker-entrypoint-initdb.d

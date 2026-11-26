@@ -387,6 +387,50 @@ func TestClientLongPollHubKeepsRoomForTokensWhenPublicKeysFloodIt(t *testing.T) 
 	}
 }
 
+// 公开长轮询的“同一 IP”上限按 clientip.Bucket 计数：同一 /64 内换 IPv6 地址仍占同一份名额，IPv4 仍按单个地址计。
+func TestClientLongPollHubCountsPublicIPv6PollsPerSlash64(t *testing.T) {
+	hub := newClientLongPollHub(clientLongPollLimits{credential: 10, tenant: 10, process: 10,
+		public: clientPublicPollLimits{perIP: 2, tenant: 10, process: 10}}, time.Hour, time.Hour, idleReleaseScan, passThroughRefresh)
+	leases := make([]*clientLongPollLease, 0, 6)
+	acquire := func(ip string) error {
+		ctx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: ip})
+		lease, err := hub.acquire(ctx, testClientIdentity("tenant-a", "pub-a", true))
+		if err == nil {
+			leases = append(leases, lease)
+		}
+		return err
+	}
+	steps := []struct {
+		ip      string
+		allowed bool
+		why     string
+	}{
+		{"2001:db8:1:2::1", true, "first address of a /64"},
+		{"2001:db8:1:2::ffff", true, "second address of the same /64"},
+		{"2001:db8:1:2:abcd::9", false, "a third address of the same /64"},
+		{"2001:db8:1:3::1", true, "an address of the neighbouring /64"},
+		{"10.0.0.1", true, "first IPv4 address"},
+		{"10.0.0.2", true, "IPv4 addresses are counted one by one"},
+	}
+	for _, step := range steps {
+		err := acquire(step.ip)
+		if step.allowed && err != nil {
+			t.Fatalf("%s must be admitted, got %v", step.why, err)
+		}
+		if !step.allowed && !isTooManyLongPolls(err) {
+			t.Fatalf("%s must be rejected immediately, got %v", step.why, err)
+		}
+	}
+	for _, lease := range leases {
+		lease.release()
+	}
+	hub.mu.Lock()
+	defer hub.mu.Unlock()
+	if hub.publicTotal != 0 || len(hub.publicIPs) != 0 {
+		t.Fatalf("released public slots leaked: public=%d ips=%v", hub.publicTotal, hub.publicIPs)
+	}
+}
+
 // 复核查库出错甚至 panic 时，这次复核也要结束：同一凭据之后的复核重新查库，不能一直等一个永远不会完成的结果。
 func TestClientPermissionRecheckRecoversFromAPanickingRefresh(t *testing.T) {
 	var calls atomic.Int32

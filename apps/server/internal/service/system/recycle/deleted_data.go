@@ -490,6 +490,10 @@ func prepareDeletedDataRestorationTx(ctx context.Context, tx gdb.TX, resource re
 		if err := systemservice.ValidateRoleRestoreGrantsTx(ctx, tx, permissions, apiPermissions); err != nil {
 			return err
 		}
+		// 身份源映射在角色删除后仍保留，恢复角色会让映射重新把它授给命中的所有账号。
+		if err := systemservice.EnsureMappedRolesExpandableTx(ctx, tx, []int64{row["id"].Int64()}); err != nil {
+			return err
+		}
 		var from, until *time.Time
 		if !row["valid_from"].IsNil() {
 			value := row["valid_from"].Time()
@@ -676,6 +680,12 @@ func restoreDeletedPermissionRelations(ctx context.Context, tx gdb.TX, parent st
 			// 恢复角色与菜单的关联等同于重新给角色添加菜单，与恢复角色一样要求操作人现在就拥有这些菜单；
 			// 在恢复任何一条关联之前整体检查，结果不受恢复顺序影响。
 			if err := systemservice.ValidateMenuGrantRestoreTx(ctx, tx, gconv.Int64s(rows.Array("menu_id"))); err != nil {
+				return 0, err
+			}
+		}
+		if relation.Table == "admin_role_menu" || relation.Table == "admin_role_dept" {
+			// 恢复菜单、部门关联会扩大这些角色，被身份源映射的角色需要全部数据范围。
+			if err := systemservice.EnsureMappedRolesExpandableTx(ctx, tx, gconv.Int64s(rows.Array("role_id"))); err != nil {
 				return 0, err
 			}
 		}

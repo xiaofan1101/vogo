@@ -26,7 +26,7 @@ func TestAccountValidityCoversAuthenticationAndSessionLifecycle(t *testing.T) {
 			t.Fatalf("authentication must cap the refresh and online-session lifetime by account validity: missing %q", snippet)
 		}
 	}
-	if !strings.Contains(onlineSource, "ttl") || !strings.Contains(onlineSource, "SetEX") {
+	if !strings.Contains(onlineSource, "ttl") || !strings.Contains(onlineSource, "redis.call('SET', KEYS[1], ARGV[1], 'EX', ttl)") {
 		t.Fatal("online session must persist the already-capped lifetime atomically")
 	}
 	if !strings.Contains(middlewareSource, "func AccountGuard") ||

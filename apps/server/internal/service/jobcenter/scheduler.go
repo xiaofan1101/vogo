@@ -93,6 +93,9 @@ func (s *Service) schedulerTick(ctx context.Context) error {
 		if err := s.recoverExpiredAttemptsTx(tenantCtx, tx, tenantID, time.Now()); err != nil {
 			return err
 		}
+		if err := s.expireStaleQueuedAttemptsTx(tenantCtx, tx, tenantID, time.Now().UTC()); err != nil {
+			return err
+		}
 		_, err := tx.ExecContext(tenantCtx, `UPDATE agent_node SET status='offline',available_slots=0,updated_at=NOW()
 			WHERE tenant_id=$1 AND status='online' AND last_seen_at < NOW()-($2*INTERVAL '1 second') AND deleted_at IS NULL`,
 			tenantID, config.HeartbeatTimeoutSecond)
@@ -134,15 +137,35 @@ func shouldAdvanceScheduledJob(quarantined bool, scheduleType string, dueCount i
 	return !quarantined && (scheduleType != jobmodel.ScheduleTypeFixedDelay || dueCount == 0)
 }
 
+// schedulerTenantBudget 记录单个租户在本轮调度中已用的时间和新建执行数。
+type schedulerTenantBudget struct {
+	startedAt time.Time
+	created   int
+}
+
+func (b schedulerTenantBudget) exhausted(now time.Time) bool {
+	return b.created >= schedulerTenantExecutionBudget || now.Sub(b.startedAt) >= schedulerTenantTimeBudget
+}
+
 func (s *Service) scheduleDueJobsTx(ctx context.Context, tx gdb.TX, tenantID string, now time.Time) error {
 	config := s.runtimeConfig()
+	// 配额锁必须先于锁定到期任务行，见 lockTenantJobQuotaTx。
+	if err := lockTenantJobQuotaTx(ctx, tx, tenantID); err != nil {
+		return err
+	}
 	var jobs []dueJobRow
 	if err := tx.Ctx(ctx).GetScan(&jobs, buildLockDueJobsSQL(), config.SchedulerBatchSize); err != nil {
 		return err
 	}
-	for _, job := range jobs {
+	budget := schedulerTenantBudget{startedAt: time.Now()}
+	for index, job := range jobs {
 		if job.TenantId != tenantID || job.NextTriggerAt == nil {
 			continue
+		}
+		if budget.exhausted(time.Now()) {
+			g.Log().Warningf(ctx, "任务中心租户调度预算已用尽，剩余到期任务留到下一轮 tenant=%s created=%d deferred=%d",
+				tenantID, budget.created, len(jobs)-index)
+			break
 		}
 		spec := ScheduleSpec{Type: job.ScheduleType, CronExpression: job.CronExpression, IntervalSeconds: job.IntervalSeconds, Timezone: job.Timezone}
 		due, next, err := PlanScheduledTick(spec, job.MisfirePolicy, job.NextTriggerAt.Time, now, config.MisfireGrace, config.MisfireCatchUpLimit)
@@ -158,10 +181,16 @@ func (s *Service) scheduleDueJobsTx(ctx context.Context, tx gdb.TX, tenantID str
 				return err
 			}
 		}
-		quarantined := false
+		quarantined, triggered := false, 0
 		for _, scheduledAt := range due {
 			requestID := schedulerRequestID(job.Id, scheduledAt)
 			if _, err = s.triggerJobTx(ctx, tx, tenantID, job.Id, job.ScheduleType, requestID, map[string]any{}, 0, 0, &scheduledAt, true); err != nil {
+				if isJobQuotaExceeded(err) {
+					// 配额是租户级的瞬时状态，跳过本次（及本轮剩余补跑）而不隔离任务。
+					g.Log().Warningf(ctx, "任务中心调度触发超出配额，已跳过 tenant=%s job=%d scheduledAt=%s reason=%s",
+						tenantID, job.Id, scheduledAt.UTC().Format(time.RFC3339), err.Error())
+					break
+				}
 				if shouldSkipScheduledTriggerError(err) {
 					if _, quarantineErr := tx.ExecContext(ctx, `UPDATE job_definition
 						SET next_trigger_at=NULL,status='disabled',updated_at=NOW()
@@ -173,8 +202,11 @@ func (s *Service) scheduleDueJobsTx(ctx context.Context, tx gdb.TX, tenantID str
 				}
 				return err
 			}
+			triggered++
+			budget.created++
 		}
-		if shouldAdvanceScheduledJob(quarantined, job.ScheduleType, len(due)) {
+		// 固定延时任务没有成功触发（例如超出配额）时没有执行会在结束后回填下次时间，这里按计划推进。
+		if shouldAdvanceScheduledJob(quarantined, job.ScheduleType, triggered) {
 			_, err = tx.ExecContext(ctx, `UPDATE job_definition SET next_trigger_at=$3,updated_at=NOW()
 				WHERE tenant_id=$1 AND id=$2`, tenantID, job.Id, next)
 			if err != nil {

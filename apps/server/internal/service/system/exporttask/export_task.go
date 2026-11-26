@@ -520,7 +520,7 @@ func (s *sExportTask) processClaimed(ctx context.Context, task entity.SysExportT
 	closeErr := artifact.Download.Close()
 	if err = errors.Join(storeErr, closeErr); err != nil {
 		if attachmentID > 0 {
-			err = errors.Join(err, systemservice.Attachment().DeleteGeneratedForTenant(workerCtx, task.TenantId, []int64{attachmentID}))
+			err = errors.Join(err, deleteUnlinkedExportFile(workerCtx, task.TenantId, attachmentID))
 		}
 		return err
 	}
@@ -557,10 +557,21 @@ func (s *sExportTask) processClaimed(ctx context.Context, task entity.SysExportT
 		return nil
 	})
 	if err != nil {
-		return errors.Join(err, systemservice.Attachment().DeleteGeneratedForTenant(workerCtx, task.TenantId, []int64{attachmentID}))
+		return errors.Join(err, deleteUnlinkedExportFile(workerCtx, task.TenantId, attachmentID))
 	}
 	notifyExportFinished(workerCtx, task, exportOutcome{Succeeded: true, RowCount: artifact.RowCount, RetentionDays: retentionDays})
 	return nil
+}
+
+// unlinkedExportFileCleanupTimeout 是导出失败后删除已登记、未写入导出任务的文件的时限。
+const unlinkedExportFileCleanupTimeout = 10 * time.Second
+
+// deleteUnlinkedExportFile 删除没能写入导出任务的导出文件。任务上下文可能正是因为取消或超时才失败，沿用它会让删除也失败、
+// 留下没有导出任务引用的文件；这里脱离任务上下文的取消，在独立时限内完成。仍然失败时由维护任务按孤儿文件兜底清理。
+func deleteUnlinkedExportFile(ctx context.Context, tenantID string, attachmentID int64) error {
+	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), unlinkedExportFileCleanupTimeout)
+	defer cancel()
+	return systemservice.Attachment().DeleteGeneratedForTenant(cleanupCtx, tenantID, []int64{attachmentID})
 }
 
 func (s *sExportTask) failClaimed(ctx context.Context, task entity.SysExportTask, cause error) error {
@@ -789,7 +800,7 @@ func exportLoginLogPage(ctx context.Context, envelope exportTaskEnvelope, snapsh
 	return output, err
 }
 
-// CleanupExpired 清理各租户过期的导出文件；某个文件或租户失败时跳过它继续处理其他的，最后汇总报错。
+// CleanupExpired 清理各租户过期的导出文件和没有导出任务引用的孤儿导出文件；某个文件或租户失败时跳过它继续处理其他的，最后汇总报错。
 func (s *sExportTask) CleanupExpired(ctx context.Context) error {
 	scopes, err := tenancy.Service().ListTenantScopes(ctx, false)
 	if err != nil {
@@ -803,6 +814,10 @@ func (s *sExportTask) CleanupExpired(ctx context.Context) error {
 }
 
 func (s *sExportTask) cleanupExpiredForTenant(ctx context.Context, tenantID string) error {
+	return errors.Join(s.cleanupExpiredArtifactsForTenant(ctx, tenantID), cleanupOrphanGeneratedFilesForTenant(ctx, tenantID))
+}
+
+func (s *sExportTask) cleanupExpiredArtifactsForTenant(ctx context.Context, tenantID string) error {
 	var errs []error
 	for range systemservice.DatabaseMaintenanceMaxBatches {
 		var artifacts []systemservice.ExpiredExportTaskArtifact
@@ -823,6 +838,30 @@ func (s *sExportTask) cleanupExpiredForTenant(ctx context.Context, tenantID stri
 		}
 		if len(artifacts) < systemservice.DatabaseMaintenanceBatchSize {
 			return errors.Join(errs...)
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// cleanupOrphanGeneratedFilesForTenant 把登记超过 OrphanGeneratedAttachmentMinAge、没有任何导出任务引用的导出文件交给永久删除队列。
+// 导出任务回写 attachment_id 之前进程退出、回写失败后删除也失败、租约过期重跑覆盖了 attachment_id 都会留下这种文件。
+// 每个文件单独一个事务：某个文件清理失败时跳过它继续处理其他的，最后汇总报错。
+func cleanupOrphanGeneratedFilesForTenant(ctx context.Context, tenantID string) error {
+	createdBefore := time.Now().Add(-systemservice.OrphanGeneratedAttachmentMinAge)
+	var ids []int64
+	if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		var err error
+		ids, err = systemservice.ListOrphanGeneratedAttachmentsTx(ctx, tx, tenantID, createdBefore, systemservice.DatabaseMaintenanceBatchSize)
+		return err
+	}); err != nil {
+		return fmt.Errorf("查找租户 %s 的孤儿导出文件失败: %w", tenantID, err)
+	}
+	var errs []error
+	for _, id := range ids {
+		if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+			return systemservice.PurgeOrphanGeneratedAttachmentTx(ctx, tx, tenantID, createdBefore, id)
+		}); err != nil {
+			errs = append(errs, fmt.Errorf("清理租户 %s 的孤儿导出文件 %d 失败: %w", tenantID, id, err))
 		}
 	}
 	return errors.Join(errs...)

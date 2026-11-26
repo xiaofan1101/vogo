@@ -199,8 +199,10 @@ func SetTenantScopeTx(ctx context.Context, tx gdb.TX, tenantId, schemaName strin
 	if _, err := tx.ExecContext(ctx, "SELECT set_config('app.tenant_id', $1, true)", tenantId); err != nil {
 		return err
 	}
-	_, err := tx.ExecContext(ctx, tenantSearchPathSQL(schemaName))
-	return err
+	if _, err := tx.ExecContext(ctx, tenantSearchPathSQL(schemaName)); err != nil {
+		return err
+	}
+	return ApplyStatementTimeoutTx(ctx, tx)
 }
 
 func (s *sTenantScope) GetTenantScope(ctx context.Context, tenantId string) (ScopeInfo, error) {

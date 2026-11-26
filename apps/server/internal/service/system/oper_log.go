@@ -102,6 +102,7 @@ func (s *sOperLog) Clean(ctx context.Context) error {
 	return s.deleteInScope(ctx, nil)
 }
 
+// deleteInScope 删除数据范围内（ids 为 nil 时为全部）已结束的操作日志；按主键分批删除，大租户清空时每条语句也在请求语句超时内完成。
 func (s *sOperLog) deleteInScope(ctx context.Context, ids []int64) error {
 	tenantId := bizctx.TenantID(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -109,13 +110,31 @@ func (s *sOperLog) deleteInScope(ctx context.Context, ids []int64) error {
 		if err != nil {
 			return err
 		}
-		visible := dao.SysLog.Ctx(ctx).TX(tx).As("l").Fields("l.id").
-			Where("l.tenant_id", tenantId).WhereIn("l.status", []int{1, 2})
-		if ids != nil {
-			visible = visible.WhereIn("l.id", ids)
+		visible := func() *gdb.Model {
+			model := dao.SysLog.Ctx(ctx).TX(tx).As("l").Fields("l.id").
+				Where("l.tenant_id", tenantId).WhereIn("l.status", []int{1, 2})
+			if ids != nil {
+				model = model.WhereIn("l.id", ids)
+			}
+			return ApplyDataScopeModelCondition(model, DataScopeColumns{Alias: "l", UserIdColumn: "user_id"}, dataScope)
 		}
-		visible = ApplyDataScopeModelCondition(visible, DataScopeColumns{Alias: "l", UserIdColumn: "user_id"}, dataScope)
-		_, err = dao.SysLog.Ctx(ctx).TX(tx).Where("tenant_id", tenantId).Where("id IN (?)", visible).Delete()
+		candidates := func() *gdb.Model {
+			model := dao.SysLog.Ctx(ctx).TX(tx).Where("tenant_id", tenantId)
+			if ids != nil {
+				model = model.WhereIn("id", ids)
+			}
+			return model
+		}
+		_, err = deleteLogsInIDBatches(candidates, func(span logIDRange) (int64, error) {
+			result, err := dao.SysLog.Ctx(ctx).TX(tx).Where("tenant_id", tenantId).
+				Where("id > ? AND id <= ?", span.After, span.Through).
+				Where("id IN (?)", visible().Where("l.id > ? AND l.id <= ?", span.After, span.Through)).
+				Delete()
+			if err != nil {
+				return 0, err
+			}
+			return result.RowsAffected()
+		})
 		return err
 	})
 }

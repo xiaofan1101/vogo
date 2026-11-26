@@ -46,7 +46,7 @@ func (c *cNotice) SetStatus(ctx context.Context, req *v1.NoticeStatusReq) (res *
 
 func (c *cNotice) InboxList(ctx context.Context, req *v1.NoticeInboxListReq) (*v1.NoticeInboxListRes, error) {
 	output, err := notificationservice.Notice().InboxList(ctx, model.NoticeInboxListInput{
-		Keyword: req.Keyword, Category: req.Category, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo,
+		Keyword: req.Keyword, Category: req.SourceKind, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo,
 		Page:       req.Page,
 		PageSize:   req.PageSize,
 		UnreadOnly: req.UnreadOnly,

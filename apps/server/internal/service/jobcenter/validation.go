@@ -81,6 +81,11 @@ func validateJobSave(input jobmodel.JobSaveInput) error {
 	}); err != nil {
 		return err
 	}
+	if err := validateScheduleMinInterval(ScheduleSpec{
+		Type: input.ScheduleType, CronExpression: input.CronExpression, IntervalSeconds: int64(input.IntervalSeconds),
+	}); err != nil {
+		return err
+	}
 	if _, ok := supportedHandlers[strings.TrimSpace(input.HandlerType)]; !ok {
 		return inputError("处理器类型不受 Agent 支持")
 	}
@@ -89,6 +94,9 @@ func validateJobSave(input jobmodel.JobSaveInput) error {
 	}
 	if input.TimeoutSeconds < 0 || input.RetryCount < 0 || input.RetryIntervalSeconds < 0 || input.ShardCount < 1 || input.MaxConcurrency < 1 {
 		return inputError("任务执行参数超出允许范围")
+	}
+	if input.ShardCount > maxJobShardCount {
+		return inputErrorf("分片数不能超过 %d", maxJobShardCount)
 	}
 	switch input.MisfirePolicy {
 	case "ignore", "fire_once", "catch_up":

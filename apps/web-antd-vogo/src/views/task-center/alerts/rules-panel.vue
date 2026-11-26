@@ -19,6 +19,7 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 
+import { MAX_ALERT_RECEIVERS, MIN_ALERT_COOLDOWN_SECONDS } from '../shared';
 import { isValidAlertReceiver } from './receiver-validation';
 
 defineOptions({ name: 'TaskAlertRulesPanel' });
@@ -80,6 +81,9 @@ const receiverRules = computed(() => [
       const values = Array.isArray(receivers) ? receivers : [];
       if (values.length === 0) {
         return Promise.reject(new Error($t('task-center.validation.alertReceivers')));
+      }
+      if (values.length > MAX_ALERT_RECEIVERS) {
+        return Promise.reject(new Error($t('task-center.validation.alertReceiversLimit')));
       }
       if (
         !values.every(
@@ -341,7 +345,12 @@ useFieldAccess('job-center:alert');
             ]"
           />
         </a-form-item>
-        <a-form-item :label="receiverLabel" name="receivers" :rules="receiverRules">
+        <a-form-item
+          :extra="$t('task-center.alertRules.emailReceiversHelp')"
+          :label="receiverLabel"
+          name="receivers"
+          :rules="receiverRules"
+        >
           <a-select
             v-if="selectedChannel === 'email'"
             v-model:value="formState.receivers"
@@ -355,8 +364,16 @@ useFieldAccess('job-center:alert');
             :placeholder="receiverPlaceholder"
           />
         </a-form-item>
-        <a-form-item :label="$t('task-center.alertRules.cooldown')" data-field="cooldownSeconds">
-          <a-input-number v-model:value="formState.cooldownSeconds" :min="0" class="w-full" />
+        <a-form-item
+          :extra="$t('task-center.alertRules.cooldownHelp')"
+          :label="$t('task-center.alertRules.cooldown')"
+          data-field="cooldownSeconds"
+        >
+          <a-input-number
+            v-model:value="formState.cooldownSeconds"
+            :min="MIN_ALERT_COOLDOWN_SECONDS"
+            class="w-full"
+          />
         </a-form-item>
         <a-form-item :label="$t('task-center.common.status')" data-field="enabled">
           <a-switch v-model:checked="formState.enabled" />

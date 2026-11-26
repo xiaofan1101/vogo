@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"sort"
 	"strings"
 	"time"
@@ -18,7 +17,6 @@ import (
 	"vogo/internal/model/entity"
 	systemservice "vogo/internal/service/system"
 	"vogo/internal/tenancy"
-	"vogo/utility"
 )
 
 type configCenterClientCluster struct {
@@ -222,7 +220,10 @@ func (s *Service) clientConfigInTenant(ctx context.Context, tx gdb.TX, identity 
 		Format: format, ReleaseKey: releaseKey, Configurations: configurations,
 	}
 	// 实例登记使用实际命中集群的数据中心，客户端填写的 dataCenter 只用于选择集群。
-	if err = upsertConfigCenterInstance(ctx, tx, identity, clusterCode, cluster.DataCenter, namespaceName, in.ClientIp, in.Labels, releaseKey); err != nil {
+	if err = registerConfigCenterInstance(ctx, tx, identity, configCenterInstanceReport{
+		Cluster: clusterCode, DataCenter: cluster.DataCenter, Namespace: namespaceName,
+		ClientIP: strings.TrimSpace(in.ClientIp), Labels: in.Labels, ReleaseKey: releaseKey,
+	}); err != nil {
 		return nil, err
 	}
 	return output, nil
@@ -330,23 +331,6 @@ func combinedReleaseKey(keys []string) string {
 	}
 	sum := sha256.Sum256([]byte(strings.Join(keys, "\n")))
 	return "merged-" + hex.EncodeToString(sum[:16])
-}
-
-func upsertConfigCenterInstance(ctx context.Context, tx gdb.TX, identity model.ConfigCenterClientIdentity, cluster, dataCenter, namespace, ip string, labels map[string]string, releaseKey string) error {
-	labelsJSON, err := json.Marshal(labels)
-	if err != nil {
-		return err
-	}
-	_, err = tx.ExecContext(ctx, `
-		INSERT INTO config_instance
-			(id,tenant_id,app_id,environment_id,cluster_name,data_center,namespace_name,key_id,client_ip,labels,release_key,last_seen_at,created_at,updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,NOW(),NOW(),NOW())
-		ON CONFLICT (tenant_id,app_id,environment_id,cluster_name,data_center,namespace_name,key_id,client_ip)
-		DO UPDATE SET labels=EXCLUDED.labels,release_key=EXCLUDED.release_key,last_seen_at=NOW(),updated_at=NOW()`,
-		utility.GenID(), identity.TenantId, identity.AppId, identity.EnvironmentId, cluster, dataCenter, namespace,
-		identity.KeyId, strings.TrimSpace(ip), string(labelsJSON), releaseKey,
-	)
-	return err
 }
 
 // clientNotificationState 是长轮询的首次检查，只执行固定次数的查询：一次取本地命名空间、一次取共享关联、一次按命名空间取最新通知，

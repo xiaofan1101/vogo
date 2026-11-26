@@ -2,6 +2,7 @@ package jobcenter
 
 import (
 	"context"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -11,6 +12,8 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/jobpayload"
 	notificationservice "vogo/internal/service/notification"
@@ -22,6 +25,13 @@ const (
 	alertStatusSent      = "sent"
 	alertStatusFailed    = "failed"
 	alertStatusCancelled = "cancelled"
+
+	// alertDispatchConcurrency 是同时投递告警的租户数上限。每个租户在自己的 worker 内串行投递，
+	// 一个不响应的接收地址最多占住一个 worker，其他租户照常投递。
+	alertDispatchConcurrency = 8
+	// alertTenantDispatchBudget 是单个租户在一轮投递中开始新投递的时间窗口。用尽后把已领取未发送的事件
+	// 放回队列留给下一轮；单次投递仍受 jobCenter.alert.timeoutSeconds 约束。
+	alertTenantDispatchBudget = 15 * time.Second
 )
 
 type alertRuntimeConfig struct {
@@ -156,19 +166,62 @@ func (s *Service) dispatchAlertEvents(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return runTenantBatch(ctx, "alert", tenantIDs, func(tenantID string) error {
-		events, claimErr := s.claimAlertEvents(ctx, tenantID, config)
-		if claimErr != nil {
-			return claimErr
+	return runTenantBatchConcurrently(ctx, "alert", tenantIDs, alertDispatchConcurrency, func(tenantID string) error {
+		return s.dispatchTenantAlertEvents(ctx, tenantID, config, time.Now().Add(alertTenantDispatchBudget), deliverAlertEvent)
+	})
+}
+
+type alertDeliverer func(context.Context, entity.JobAlertEvent, alertRuntimeConfig) error
+
+// dispatchTenantAlertEvents 串行投递一个租户已领取的事件；到达 deadline 后不再开始新的投递，
+// 剩余事件放回队列，由下一轮继续，避免一个租户的慢接收方占满整轮。
+func (s *Service) dispatchTenantAlertEvents(
+	ctx context.Context,
+	tenantID string,
+	config alertRuntimeConfig,
+	deadline time.Time,
+	deliver alertDeliverer,
+) error {
+	events, err := s.claimAlertEvents(ctx, tenantID, config)
+	if err != nil {
+		return err
+	}
+	// UPDATE ... RETURNING 不保证顺序；按计划时间投递，预算用尽时放回的是最晚到期的事件。
+	sort.SliceStable(events, func(left, right int) bool {
+		if events[left].ScheduledAt == nil || events[right].ScheduledAt == nil {
+			return events[left].Id < events[right].Id
 		}
-		for _, event := range events {
-			deliveryErr := deliverAlertEvent(ctx, event, config)
-			state := nextAlertDeliveryState(event.RetryCount, deliveryErr, time.Now(), config)
-			if updateErr := s.updateAlertDeliveryState(ctx, tenantID, event, state); updateErr != nil {
-				return updateErr
-			}
+		if !events[left].ScheduledAt.Equal(events[right].ScheduledAt) {
+			return events[left].ScheduledAt.Before(events[right].ScheduledAt)
 		}
+		return events[left].Id < events[right].Id
+	})
+	for index, event := range events {
+		if !time.Now().Before(deadline) {
+			return s.releaseClaimedAlertEvents(ctx, tenantID, events[index:])
+		}
+		deliveryErr := deliver(ctx, event, config)
+		state := nextAlertDeliveryState(event.RetryCount, deliveryErr, time.Now(), config)
+		if updateErr := s.updateAlertDeliveryState(ctx, tenantID, event, state); updateErr != nil {
+			return updateErr
+		}
+	}
+	return nil
+}
+
+func (s *Service) releaseClaimedAlertEvents(ctx context.Context, tenantID string, events []entity.JobAlertEvent) error {
+	if len(events) == 0 {
 		return nil
+	}
+	ids := make([]int64, 0, len(events))
+	for _, event := range events {
+		ids = append(ids, event.Id)
+	}
+	return s.withTenant(ctx, tenantID, func(tenantCtx context.Context, tx gdb.TX) error {
+		_, err := tx.Model(dao.JobAlertEvent.Table()).Ctx(tenantCtx).
+			Where(do.JobAlertEvent{TenantId: tenantID, Status: alertStatusSending}).WhereIn("id", ids).
+			Data(do.JobAlertEvent{Status: alertStatusQueued}).Update()
+		return err
 	})
 }
 
@@ -205,8 +258,7 @@ func deliverAlertEvent(ctx context.Context, event entity.JobAlertEvent, config a
 	switch event.Channel {
 	case alertChannelInbox:
 		userID, _ := strconv.ParseInt(event.Receiver, 10, 64)
-		content := "任务执行异常，请在任务中心查看详情。执行编号：" + strconv.FormatInt(event.ExecutionId, 10)
-		return notificationservice.Notice().RecordSystemInbox(ctx, event.TenantId, "task", "job-alert:"+strconv.FormatInt(event.Id, 10), userID, "任务执行告警", content)
+		return notificationservice.Notice().RecordSystemInbox(ctx, event.TenantId, "task", "job-alert:"+strconv.FormatInt(event.Id, 10), userID, "任务执行告警", alertMessageFromEvent(event).body("\n"))
 	case alertChannelEmail:
 		return sendSMTPAlert(ctx, event, config)
 	case alertChannelWebhook:

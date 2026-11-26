@@ -40,6 +40,7 @@
     "menuPermissions": "Menu permissions",
     "actions": "Actions",
     "operationSuccessful": "Operation successful",
+    "loginLogFailuresRetained": "Deleted {deleted}; {retained} failed sign-in records still count toward the lockout window and were kept",
     "operationModule": "Operation module",
     "operator": "Operator",
     "operationLogs": "Operation logs",

@@ -193,6 +193,18 @@ func (c *cJobCenter) ExecutionDetail(ctx context.Context, req *v1.ExecutionDetai
 	return &v1.ExecutionDetailRes{ExecutionItem: toAPIExecutionItem(data.ExecutionItem), TriggerParams: triggerParams, Result: result, Shards: shards, Attempts: attempts}, nil
 }
 
+func (c *cJobCenter) ExecutionShardResult(ctx context.Context, req *v1.ExecutionShardResultReq) (*v1.ExecutionShardResultRes, error) {
+	data, err := jobcenterService.JobCenter().ExecutionShardResult(ctx, req.ExecutionId, req.ShardId)
+	if err != nil {
+		return nil, err
+	}
+	result, err := decodeJSONMap(data.Result)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.ExecutionShardResultRes{ShardId: data.ShardId, ShardIndex: data.ShardIndex, Status: data.Status, Result: result}, nil
+}
+
 func (c *cJobCenter) ExecutionCancel(ctx context.Context, req *v1.ExecutionCancelReq) (*v1.ExecutionCancelRes, error) {
 	err := jobcenterService.JobCenter().ExecutionCancel(ctx, jobmodel.ExecutionActionInput{Id: req.Id, Reason: req.Reason, OperatorId: currentUserID(ctx)})
 	return &v1.ExecutionCancelRes{}, err

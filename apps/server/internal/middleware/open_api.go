@@ -64,6 +64,19 @@ func memberOAuthCallbackRoute(method, path string) bool {
 	return (method == "POST" && memberOAuthEventRoute.MatchString(path)) || (method == "GET" && memberOAuthGETCallback.MatchString(path)) || (method == "POST" && memberOAuthPOSTCallback.MatchString(path))
 }
 
+// openAPIBearerToken 读取开放接口的 Bearer Token；没有 Authorization 时返回空 Token，格式不对时 ok 为 false。
+func openAPIBearerToken(r *ghttp.Request) (string, bool) {
+	authorization := r.GetHeader("Authorization")
+	if authorization == "" {
+		return "", true
+	}
+	parts := strings.Fields(authorization)
+	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
+		return "", false
+	}
+	return parts[1], true
+}
+
 func OpenAPIGuard(r *ghttp.Request) {
 	route := r.URL.Path
 	if !strings.HasPrefix(route, "/api/") {
@@ -82,18 +95,18 @@ func OpenAPIGuard(r *ghttp.Request) {
 		denied()
 		return
 	}
-	authorization := r.GetHeader("Authorization")
-	token := ""
-	if authorization != "" {
-		parts := strings.Fields(authorization)
-		if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
-			denied()
-			return
-		}
-		token = parts[1]
+	token, ok := openAPIBearerToken(r)
+	if !ok {
+		recordInvalidOpenAPICredential(r)
+		denied()
+		return
 	}
 	identity, err := systemservice.AuthorizeManagedOpenAPI(r.GetCtx(), code, token, r.GetQuery("publicKey").String())
 	if err != nil {
+		// 凭据不存在、停用、过期、不匹配或无权调用都计为鉴权失败；数据库等内部错误不计。
+		if gerror.Code(err).Code() == consts.CodeNoPermission {
+			recordInvalidOpenAPICredential(r)
+		}
 		r.SetError(err)
 		return
 	}

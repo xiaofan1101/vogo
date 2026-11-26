@@ -123,11 +123,26 @@ func (l *userImportLookup) addDepts(depts []userImportDept) {
 	}
 }
 
+// loadUserImportLookup 部门只取操作人在部门树里看得到的（与部门列表同一规则），名称路径从可见的根算起：
+// 范围外的部门与不存在的部门同样解析不到，导入报错不会透露范围外的部门是否存在。
 func loadUserImportLookup(ctx context.Context, tenantId string) (*userImportLookup, error) {
 	lookup := newUserImportLookup()
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		scope, err := Role().CurrentDataScopeTx(ctx, tx)
+		if err != nil {
+			return err
+		}
+		query := dao.AdminDept.Ctx(ctx).TX(tx).Fields("id,pid,name").Where(do.AdminDept{TenantId: tenantId})
+		if scope.Scope != DataScopeAll {
+			visible := scopedVisibleDeptIds(scope)
+			if len(visible) == 0 {
+				query = query.Where("1 = 0")
+			} else {
+				query = query.WhereIn("id", visible)
+			}
+		}
 		var depts []userImportDept
-		if err := dao.AdminDept.Ctx(ctx).TX(tx).Fields("id,pid,name").Where(do.AdminDept{TenantId: tenantId}).Scan(&depts); err != nil {
+		if err := query.Scan(&depts); err != nil {
 			return err
 		}
 		lookup.addDepts(depts)
@@ -185,7 +200,7 @@ func (n *userExportNames) codes(byId map[int64]string, ids []int64) string {
 	return strings.Join(codes, ",")
 }
 
-// dept 解析部门：优先按完整名称路径（如「总部/研发」）匹配，名称唯一时也可只填名称。
+// dept 解析部门：优先按完整名称路径（如「总部/研发」）匹配，名称唯一时也可只填名称。只在操作人看得到的部门里解析。
 func (l *userImportLookup) dept(value string) (int64, error) {
 	value = strings.Trim(strings.TrimSpace(value), "/")
 	if value == "" {
@@ -206,7 +221,7 @@ func (l *userImportLookup) dept(value string) (int64, error) {
 			return 0, fmt.Errorf("部门 %s 不唯一，请填写完整路径", value)
 		}
 	}
-	return 0, fmt.Errorf("部门 %s 不存在", value)
+	return 0, fmt.Errorf("部门 %s 不存在或不在你的数据范围内", value)
 }
 
 // validateUserImportProfile 与用户编辑表单使用相同的格式和长度规则，长度与数据库字段一致。

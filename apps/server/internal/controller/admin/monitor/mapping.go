@@ -19,6 +19,10 @@ func mapLoginLogListOutput(output *model.LoginLogListOutput) *v1.LoginLogListRes
 	return &v1.LoginLogListRes{Items: items, Total: output.Total}
 }
 
+func mapLoginLogDeleteResult(output *model.LoginLogDeleteOutput) v1.LoginLogDeleteResult {
+	return v1.LoginLogDeleteResult{Deleted: output.Deleted, Retained: output.Retained}
+}
+
 func mapOperLogListInput(req *v1.OperLogListReq) *model.OperLogListInput {
 	return &model.OperLogListInput{Page: req.Page, PageSize: req.PageSize, Title: req.Title, Username: req.Username, Status: req.Status, BeginTime: req.BeginTime, EndTime: req.EndTime}
 }

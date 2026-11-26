@@ -154,6 +154,19 @@ describe('job center frontend contract', () => {
     expect(api).toContain("Accept: 'text/event-stream'");
   });
 
+  it('mirrors server limits and reads full shard output on demand', () => {
+    const api = source('src/api/job-center/index.ts');
+    const detail = source('src/views/task-center/executions/detail-drawer.vue');
+    const editor = source('src/views/task-center/jobs/editor-drawer.vue');
+    const alerts = source('src/views/task-center/alerts/rules-panel.vue');
+    expect(api).toContain("executionShardResult: '/admin/job-center/executions/shard-result'");
+    expect(detail).toContain('getExecutionShardResultApi(executionId, shardId)');
+    expect(editor).toContain(':max="MAX_JOB_SHARD_COUNT"');
+    expect(editor).toContain(':min="MIN_SCHEDULE_INTERVAL_SECONDS"');
+    expect(alerts).toContain('values.length > MAX_ALERT_RECEIVERS');
+    expect(alerts).toContain(':min="MIN_ALERT_COOLDOWN_SECONDS"');
+  });
+
   it('allows each parent dependency to select its trigger condition', () => {
     const editor = source('src/views/task-center/jobs/editor-drawer.vue');
     expect(editor).toContain('dependencyConditionOptions');

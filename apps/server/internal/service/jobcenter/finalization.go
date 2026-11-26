@@ -73,7 +73,7 @@ func (s *Service) finalizeTerminalExecution(
 			return "", false, err
 		}
 	}
-	if err = createAlertEvents(ctx, tx, tenantID, execution.JobId, execution.Id, status, errorMessage, finishedAt); err != nil {
+	if err = createAlertEvents(ctx, tx, tenantID, execution, status, finishedAt); err != nil {
 		return "", false, err
 	}
 	if err = s.triggerDependentJobs(ctx, tx, tenantID, execution.JobId, execution.Id, status); err != nil {

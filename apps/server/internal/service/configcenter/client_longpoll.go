@@ -12,6 +12,7 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/model"
+	"vogo/internal/security/clientip"
 	"vogo/internal/security/safelog"
 	systemservice "vogo/internal/service/system"
 	"vogo/internal/tenancy"
@@ -29,7 +30,7 @@ const (
 )
 
 // 公开接口的 publicKey 任何人都拿得到，公开长轮询另有上限，占满后同租户和其他租户的 Token 客户端仍有名额：
-//   - 同一 IP：正常调用方每个进程一条，同一出口 IP 后面的大批服务实例应改用 Token。
+//   - 同一 IP：正常调用方每个进程一条，同一出口 IP 后面的大批服务实例应改用 Token。IPv6 按所在 /64 计数（clientip.Bucket）。
 //   - 单个租户、本进程：各只给公开长轮询一半的名额。
 const (
 	clientPublicLongPollIPLimit      = 50
@@ -94,7 +95,7 @@ type clientLongPollHub struct {
 	mu          sync.Mutex
 	total       int
 	publicTotal int
-	publicIPs   map[string]int
+	publicIPs   map[string]int // 键是 clientip.Bucket：IPv6 按所在 /64 计数，IPv4 按单个地址计数
 	tenants     map[string]*clientTenantPolls
 	credentials map[clientCredentialKey]*clientCredentialPolls
 }
@@ -114,7 +115,7 @@ type clientCredentialPolls struct {
 type clientLongPollLease struct {
 	hub         *clientLongPollHub
 	credential  clientCredentialKey
-	clientIP    string
+	ipBucket    string
 	tenant      *clientTenantPolls
 	credentials *clientCredentialPolls
 	once        sync.Once
@@ -133,7 +134,8 @@ func (h *clientLongPollHub) acquire(ctx context.Context, identity model.ConfigCe
 		return nil, configCenterPermissionError("缺少 API 管理授权")
 	}
 	credential := clientCredentialKey{tenantID: identity.TenantId, public: identity.ManagedAccess.Public, key: identity.ManagedAccess.Key}
-	clientIP := bizctx.ClientIP(ctx)
+	// 同一 /64 内的 IPv6 地址可以随意更换，“同一 IP”上限按 clientip.Bucket 计数，否则换地址就能绕过。
+	ipBucket := clientip.Bucket(bizctx.ClientIP(ctx))
 	h.mu.Lock()
 	tenant, credentials := h.tenants[credential.tenantID], h.credentials[credential]
 	tenantActive, tenantPublic := 0, 0
@@ -148,7 +150,7 @@ func (h *clientLongPollHub) acquire(ctx context.Context, identity model.ConfigCe
 		exceeded = "tenant"
 	case reachedLimit(h.total, h.limits.process):
 		exceeded = "process"
-	case credential.public && reachedLimit(h.publicIPs[clientIP], h.limits.public.perIP):
+	case credential.public && reachedLimit(h.publicIPs[ipBucket], h.limits.public.perIP):
 		exceeded = "public-ip"
 	case credential.public && reachedLimit(tenantPublic, h.limits.public.tenant):
 		exceeded = "public-tenant"
@@ -173,11 +175,11 @@ func (h *clientLongPollHub) acquire(ctx context.Context, identity model.ConfigCe
 	credentials.active++
 	if credential.public {
 		h.publicTotal++
-		h.publicIPs[clientIP]++
+		h.publicIPs[ipBucket]++
 		tenant.public++
 	}
 	h.mu.Unlock()
-	return &clientLongPollLease{hub: h, credential: credential, clientIP: clientIP, tenant: tenant, credentials: credentials}, nil
+	return &clientLongPollLease{hub: h, credential: credential, ipBucket: ipBucket, tenant: tenant, credentials: credentials}, nil
 }
 
 // release 归还名额；租户最后一条长轮询离开时停止该租户的变更观察者。
@@ -191,10 +193,10 @@ func (l *clientLongPollLease) release() {
 		if l.credential.public {
 			h.publicTotal--
 			l.tenant.public--
-			if h.publicIPs[l.clientIP] <= 1 {
-				delete(h.publicIPs, l.clientIP)
+			if h.publicIPs[l.ipBucket] <= 1 {
+				delete(h.publicIPs, l.ipBucket)
 			} else {
-				h.publicIPs[l.clientIP]--
+				h.publicIPs[l.ipBucket]--
 			}
 		}
 		if l.tenant.active == 0 {

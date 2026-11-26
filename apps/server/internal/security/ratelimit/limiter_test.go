@@ -1,0 +1,284 @@
+package ratelimit
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/gogf/gf/v2/container/gvar"
+	"github.com/gogf/gf/v2/frame/g"
+
+	"vogo/internal/testutil/pgtest"
+	"vogo/utility"
+)
+
+// countingStore 记录调用次数并返回固定结果。
+type countingStore struct {
+	calls  int
+	reply  []any
+	err    error
+	keys   int
+	cancel context.CancelFunc
+}
+
+func (s *countingStore) Do(_ context.Context, _ string, args ...any) (*gvar.Var, error) {
+	s.calls++
+	if len(args) > 1 {
+		s.keys, _ = args[1].(int)
+	}
+	if s.cancel != nil {
+		s.cancel()
+	}
+	if s.err != nil {
+		return nil, s.err
+	}
+	return gvar.New(s.reply), nil
+}
+
+func limiterWith(store Store, now time.Time) *Limiter {
+	limiter := NewLimiter(func() (Store, error) { return store, nil })
+	limiter.now = func() time.Time { return now }
+	return limiter
+}
+
+// 后台请求按“租户 + 账号”和“租户”两级计数；开放接口先检查 IP 桶的鉴权失败次数，再按凭据和 IP 桶计数；匿名入口只按 IP 桶。
+func TestRulesCoverTheExpectedDimensions(t *testing.T) {
+	cases := []struct {
+		class   Class
+		subject Subject
+		want    []Dimension
+	}{
+		{ClassAdminRead, Subject{TenantID: "t1", UserID: 7, ClientIP: "10.0.0.1"}, []Dimension{DimensionUser, DimensionTenant}},
+		{ClassAdminCostlyRead, Subject{TenantID: "t1", UserID: 7}, []Dimension{DimensionUser, DimensionTenant}},
+		{ClassAdminCostlyWrite, Subject{TenantID: "t1", UserID: 7}, []Dimension{DimensionUser, DimensionTenant}},
+		{ClassOpenAPI, Subject{ClientIP: "10.0.0.1", CredentialKind: CredentialToken, Credential: "k"}, []Dimension{DimensionInvalidCredential, DimensionCredential, DimensionIP}},
+		{ClassOpenStream, Subject{ClientIP: "10.0.0.1", CredentialKind: CredentialPublic, Credential: "pub_x"}, []Dimension{DimensionInvalidCredential, DimensionCredential, DimensionIP}},
+		{ClassOpenAPI, Subject{ClientIP: "10.0.0.1"}, []Dimension{DimensionInvalidCredential, DimensionIP}},
+		{ClassPortal, Subject{ClientIP: "10.0.0.1"}, []Dimension{DimensionIP}},
+		{ClassAdminAuth, Subject{ClientIP: "10.0.0.1"}, []Dimension{DimensionIP}},
+		{ClassExempt, Subject{ClientIP: "10.0.0.1"}, nil},
+	}
+	for _, tc := range cases {
+		rules := rulesFor(tc.class, tc.subject)
+		if len(rules) != len(tc.want) {
+			t.Fatalf("%s: got %d rules, want %v", tc.class, len(rules), tc.want)
+		}
+		for i, r := range rules {
+			// 只有鉴权失败次数是只检查不计数的：它由门禁拒绝凭据时单独计数。
+			if r.dimension != tc.want[i] || r.limit <= 0 || r.checkOnly != (r.dimension == DimensionInvalidCredential) {
+				t.Fatalf("%s: rule %d = %+v, want dimension %s", tc.class, i, r, tc.want[i])
+			}
+		}
+	}
+}
+
+// IPv6 同一 /64 内换地址计入同一个桶；键里只保存哈希，不出现原始 IP、租户或凭据。
+func TestRuleKeysBucketIPv6AndHideIdentifiers(t *testing.T) {
+	a := rulesFor(ClassPortal, Subject{ClientIP: "2001:db8:1:2::1"})
+	b := rulesFor(ClassPortal, Subject{ClientIP: "2001:db8:1:2:ffff::9"})
+	c := rulesFor(ClassPortal, Subject{ClientIP: "2001:db8:1:3::1"})
+	if a[0].key != b[0].key || a[0].key == c[0].key {
+		t.Fatal("IPv6 addresses must be counted per /64")
+	}
+	rules := rulesFor(ClassOpenAPI, Subject{ClientIP: "203.0.113.9", CredentialKind: CredentialToken, Credential: "secretkeyid"})
+	for _, r := range rules {
+		if len(r.key) != len(keyPrefix)+64 {
+			t.Fatalf("rate limit keys must be hashed, got %s", r.key)
+		}
+	}
+}
+
+// 本进程计数与 Redis 脚本语义一致：任一级到达上限即拒绝，被拒绝的请求不消耗其他级的额度；窗口过后重新计数。
+func TestLocalCountersRejectWithoutConsumingOtherDimensions(t *testing.T) {
+	counters := newLocalCounters()
+	now := time.Unix(1_700_000_000, 0)
+	user := rule{dimension: DimensionUser, key: "user", limit: 2}
+	tenant := rule{dimension: DimensionTenant, key: "tenant", limit: 3}
+	for i := 0; i < 2; i++ {
+		if decision := counters.take([]rule{user, tenant}, now, Window); !decision.Allowed {
+			t.Fatalf("request %d within the limit must pass", i)
+		}
+	}
+	for i := 0; i < 5; i++ {
+		if decision := counters.take([]rule{user, tenant}, now, Window); decision.Allowed || decision.Dimension != DimensionUser || decision.RetryAfter != Window {
+			t.Fatalf("a request over the account limit must be rejected by the account counter, got %+v", decision)
+		}
+	}
+	other := rule{dimension: DimensionUser, key: "other-user", limit: 2}
+	if decision := counters.take([]rule{other, tenant}, now, Window); !decision.Allowed {
+		t.Fatal("rejected requests must not consume the tenant's remaining quota")
+	}
+	if decision := counters.take([]rule{other, tenant}, now, Window); decision.Allowed || decision.Dimension != DimensionTenant {
+		t.Fatalf("the tenant counter must stop the tenant at its limit, got %+v", decision)
+	}
+	if decision := counters.take([]rule{user, tenant}, now.Add(Window), Window); !decision.Allowed {
+		t.Fatal("a new window must start a new count")
+	}
+}
+
+// Redis 出错时退回本进程计数，并在熔断期内不再访问 Redis；熔断结束后重新使用 Redis。
+func TestLimiterFallsBackToLocalCountersWhenRedisFails(t *testing.T) {
+	store := &countingStore{err: errors.New("redis down")}
+	now := time.Unix(1_700_000_000, 0)
+	limiter := limiterWith(store, now)
+	subject := Subject{ClientIP: "198.51.100.7"}
+	limits, _ := LimitsFor(ClassAdminAuth, CredentialNone)
+	for i := 0; i < limits.PerIP; i++ {
+		if decision := limiter.Allow(context.Background(), ClassAdminAuth, subject); !decision.Allowed {
+			t.Fatalf("request %d within the limit must pass during a Redis outage", i)
+		}
+	}
+	if decision := limiter.Allow(context.Background(), ClassAdminAuth, subject); decision.Allowed {
+		t.Fatal("the local counters must keep enforcing the limit during a Redis outage")
+	}
+	if store.calls != 1 {
+		t.Fatalf("Redis must not be retried inside the breaker window, got %d calls", store.calls)
+	}
+	store.err = nil
+	store.reply = []any{0, 0}
+	limiter.now = func() time.Time { return now.Add(redisRetryDelay) }
+	if decision := limiter.Allow(context.Background(), ClassAdminAuth, subject); !decision.Allowed || store.calls != 2 {
+		t.Fatalf("Redis must be used again after the breaker window, decision=%+v calls=%d", decision, store.calls)
+	}
+}
+
+// 请求已取消导致的 Redis 错误不算 Redis 故障。
+func TestLimiterIgnoresErrorsFromCanceledRequests(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	store := &countingStore{err: context.Canceled, cancel: cancel}
+	limiter := limiterWith(store, time.Unix(1_700_000_000, 0))
+	if decision := limiter.Allow(ctx, ClassPortal, Subject{ClientIP: "198.51.100.8"}); !decision.Allowed {
+		t.Fatal("a canceled request must not be rejected")
+	}
+	if limiter.redisRetryAt.Load() != 0 {
+		t.Fatal("a canceled request must not open the Redis breaker")
+	}
+}
+
+// Redis 返回拒绝时带回被拒绝的维度和剩余时间。
+func TestLimiterReportsTheRejectingDimension(t *testing.T) {
+	store := &countingStore{reply: []any{2, 1500}}
+	limiter := limiterWith(store, time.Unix(1_700_000_000, 0))
+	decision := limiter.Allow(context.Background(), ClassAdminWrite, Subject{TenantID: "t1", UserID: 9})
+	if decision.Allowed || decision.Dimension != DimensionTenant || decision.RetryAfter != 1500*time.Millisecond || store.keys != 2 {
+		t.Fatalf("unexpected decision %+v keys=%d", decision, store.keys)
+	}
+}
+
+// 真实 Redis 上的计数脚本：账号到达上限后被拒绝，被拒绝的请求不消耗租户额度，拒绝时返回剩余时间。
+func TestWindowScriptOnRedis(t *testing.T) {
+	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
+		t.Skip("requires the Redis integration service")
+	}
+	ctx := context.Background()
+	tenant := fmt.Sprintf("r7c_ratelimit_%d", utility.GenID())
+	limiter := NewLimiter(defaultRedis)
+	alice := Subject{TenantID: tenant, UserID: 1}
+	bob := Subject{TenantID: tenant, UserID: 2}
+	var keys []string
+	for _, subject := range []Subject{alice, bob} {
+		for _, r := range rulesFor(ClassAdminCostlyWrite, subject) {
+			keys = append(keys, r.key)
+		}
+	}
+	t.Cleanup(func() { _, _ = g.Redis().Del(context.Background(), keys...) })
+
+	limits, _ := LimitsFor(ClassAdminCostlyWrite, CredentialNone)
+	for i := 0; i < limits.PerUser; i++ {
+		if decision := limiter.Allow(ctx, ClassAdminCostlyWrite, alice); !decision.Allowed {
+			t.Fatalf("request %d within the account limit must pass", i)
+		}
+	}
+	for i := 0; i < 3; i++ {
+		decision := limiter.Allow(ctx, ClassAdminCostlyWrite, alice)
+		if decision.Allowed || decision.Dimension != DimensionUser || decision.RetryAfter <= 0 || decision.RetryAfter > Window {
+			t.Fatalf("requests over the account limit must be rejected with a retry delay, got %+v", decision)
+		}
+	}
+	tenantKey := rulesFor(ClassAdminCostlyWrite, alice)[1].key
+	count, err := g.Redis().Get(ctx, tenantKey)
+	if err != nil || count.Int() != limits.PerUser {
+		t.Fatalf("rejected requests must not consume the tenant quota, tenant count=%v err=%v", count, err)
+	}
+	if decision := limiter.Allow(ctx, ClassAdminCostlyWrite, bob); !decision.Allowed {
+		t.Fatal("another account in the same tenant must still pass")
+	}
+}
+
+// 开放接口的鉴权失败按 IP 桶累计：正常请求不计入；达到上限后同一 IP 桶的开放接口请求（含长轮询）直接拒绝，
+// 被拒绝的请求不消耗凭据额度；其他 IP 桶和非开放接口不受影响；窗口结束后恢复。
+func TestInvalidCredentialFailuresThrottleOpenAPIByIP(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	limiter := limiterWith(&countingStore{err: errors.New("redis down")}, now)
+	ctx := context.Background()
+	attacker := Subject{ClientIP: "198.51.100.20", CredentialKind: CredentialToken, Credential: "0123456789abcdef0123456789abcdef"}
+	for i := 0; i < 2*InvalidOpenAPICredentialsPerIP; i++ {
+		if decision := limiter.Allow(ctx, ClassOpenAPI, attacker); !decision.Allowed {
+			t.Fatalf("request %d: successful calls must not count as invalid credentials, got %+v", i, decision)
+		}
+	}
+	for range InvalidOpenAPICredentialsPerIP {
+		limiter.RecordInvalidCredential(ctx, attacker.ClientIP)
+	}
+	credentialKey := rulesFor(ClassOpenAPI, attacker)[1].key
+	before := limiter.local.windows[credentialKey].count
+	for _, class := range []Class{ClassOpenAPI, ClassOpenStream} {
+		decision := limiter.Allow(ctx, class, attacker)
+		if decision.Allowed || decision.Dimension != DimensionInvalidCredential || decision.RetryAfter <= 0 {
+			t.Fatalf("%s: an IP over the invalid credential limit must be rejected before the gate, got %+v", class, decision)
+		}
+	}
+	if after := limiter.local.windows[credentialKey].count; after != before {
+		t.Fatalf("rejected requests must not consume the credential quota, count %d -> %d", before, after)
+	}
+	if decision := limiter.Allow(ctx, ClassOpenAPI, Subject{ClientIP: "198.51.100.21"}); !decision.Allowed {
+		t.Fatal("another IP bucket must not be affected")
+	}
+	if decision := limiter.Allow(ctx, ClassPortal, Subject{ClientIP: attacker.ClientIP}); !decision.Allowed {
+		t.Fatal("first-party portal routes are not gated by open API credentials")
+	}
+	limiter.now = func() time.Time { return now.Add(Window) }
+	if decision := limiter.Allow(ctx, ClassOpenAPI, attacker); !decision.Allowed {
+		t.Fatal("a new window must lift the invalid credential block")
+	}
+}
+
+// 真实 Redis 上的鉴权失败计数：开放接口请求只检查不计数，门禁记录的失败达到上限后同一 IP 桶的请求被拒绝。
+func TestInvalidCredentialCountOnRedis(t *testing.T) {
+	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
+		t.Skip("requires the Redis integration service")
+	}
+	ctx := context.Background()
+	limiter := NewLimiter(defaultRedis)
+	ip := fmt.Sprintf("2001:db8:%x:%x::1", utility.GenID()&0xffff, utility.GenID()&0xffff)
+	subject := Subject{ClientIP: ip, CredentialKind: CredentialToken, Credential: fmt.Sprintf("%032d", utility.GenID())}
+	rules := rulesFor(ClassOpenAPI, subject)
+	keys := make([]string, 0, len(rules))
+	for _, r := range rules {
+		keys = append(keys, r.key)
+	}
+	t.Cleanup(func() { _, _ = g.Redis().Del(context.Background(), keys...) })
+
+	for i := 0; i < 3; i++ {
+		if decision := limiter.Allow(ctx, ClassOpenAPI, subject); !decision.Allowed {
+			t.Fatalf("request %d must pass before any invalid credential", i)
+		}
+	}
+	if count, err := g.Redis().Get(ctx, rules[0].key); err != nil || !count.IsNil() {
+		t.Fatalf("open API requests must only check the invalid credential count, got %v err=%v", count, err)
+	}
+	for range InvalidOpenAPICredentialsPerIP {
+		limiter.RecordInvalidCredential(ctx, ip)
+	}
+	decision := limiter.Allow(ctx, ClassOpenAPI, subject)
+	if decision.Allowed || decision.Dimension != DimensionInvalidCredential || decision.RetryAfter <= 0 || decision.RetryAfter > Window {
+		t.Fatalf("the IP bucket must be rejected after %d invalid credentials, got %+v", InvalidOpenAPICredentialsPerIP, decision)
+	}
+	count, err := g.Redis().Get(ctx, rules[1].key)
+	if err != nil || count.Int() != 3 {
+		t.Fatalf("rejected requests must not consume the credential quota, count=%v err=%v", count, err)
+	}
+}

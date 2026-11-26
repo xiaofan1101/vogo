@@ -19,6 +19,9 @@ const (
 	attachmentDispositionDownload = "attachment"
 )
 
+// attachmentDownloadContentType 是不能在浏览器里直接打开的文件对外使用的类型，浏览器只会下载，不按网页或脚本渲染。
+const attachmentDownloadContentType = "application/octet-stream"
+
 // attachmentSniffBytes 是识别文件类型需要读取的开头字节数。
 const attachmentSniffBytes = 512
 
@@ -54,31 +57,38 @@ func isAttachmentPreviewType(mimeType string) bool {
 	return err == nil && slices.Contains(attachmentPreviewTypes, mediaType)
 }
 
-// attachmentResponse 返回临时链接应使用的 Content-Disposition 与 Content-Type。
-// 没有指定打开方式时不覆盖（供头像等内部签名使用）；预览只对安全类型生效，其余一律下载并保留原文件名。
-func attachmentResponse(target attachmentSignTarget) (disposition, contentType string) {
-	switch target.Disposition {
-	case "":
-		return "", ""
-	case attachmentDispositionInline:
-		if isAttachmentPreviewType(target.MimeType) {
-			return mime.FormatMediaType(attachmentDispositionInline, map[string]string{"filename": target.Name}), target.MimeType
-		}
+// normalizeAttachmentDisposition 只有明确要求 inline 才预览；空值和未知值一律按下载处理。
+func normalizeAttachmentDisposition(disposition string) string {
+	if disposition == attachmentDispositionInline {
+		return attachmentDispositionInline
 	}
-	return mime.FormatMediaType(attachmentDispositionDownload, map[string]string{"filename": target.Name}), ""
+	return attachmentDispositionDownload
 }
 
-// attachmentResponseQuery 把响应头覆盖转换成对象存储预签名链接的 response-* 参数。
+// attachmentServedContentType 返回对外提供文件（临时链接响应、写入对象存储）使用的类型：
+// 只有可预览的安全类型保留原类型，其余一律 application/octet-stream，不让浏览器按网页或脚本渲染。
+func attachmentServedContentType(mimeType string) string {
+	if isAttachmentPreviewType(mimeType) {
+		return mimeType
+	}
+	return attachmentDownloadContentType
+}
+
+// attachmentResponse 返回临时链接应使用的 Content-Disposition 与 Content-Type，两者总是给出。
+// 只有明确要求预览的安全类型内联打开；其余（包括头像等没有指定打开方式的内部签名）一律下载并保留原文件名。
+func attachmentResponse(target attachmentSignTarget) (disposition, contentType string) {
+	contentType = attachmentServedContentType(target.MimeType)
+	if normalizeAttachmentDisposition(target.Disposition) == attachmentDispositionInline && isAttachmentPreviewType(target.MimeType) {
+		return mime.FormatMediaType(attachmentDispositionInline, map[string]string{"filename": target.Name}), contentType
+	}
+	return mime.FormatMediaType(attachmentDispositionDownload, map[string]string{"filename": target.Name}), contentType
+}
+
+// attachmentResponseQuery 把响应头覆盖转换成对象存储预签名链接的 response-* 参数；
+// 总是同时覆盖 Content-Disposition 和 Content-Type，不依赖对象上传时登记的类型。
 func attachmentResponseQuery(target attachmentSignTarget) url.Values {
 	disposition, contentType := attachmentResponse(target)
-	if disposition == "" {
-		return nil
-	}
-	query := url.Values{"response-content-disposition": {disposition}}
-	if contentType != "" {
-		query.Set("response-content-type", contentType)
-	}
-	return query
+	return url.Values{"response-content-disposition": {disposition}, "response-content-type": {contentType}}
 }
 
 // sniffAttachmentSource 读取上传文件开头识别真实类型。

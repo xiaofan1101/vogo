@@ -53,6 +53,10 @@ func prepareConfigRestorationTx(ctx context.Context, tx gdb.TX, table string, ro
 		if err := validateItemForNamespace(parent["format"].String(), row["key"].String(), row["value_type"].String(), value, row["is_secret"].Bool(), false); err != nil {
 			return err
 		}
+		// 恢复的配置项回到草稿，与新增一样受命名空间条数上限约束；命名空间已在上面锁定。
+		if err := ensureNamespaceItemCapacityTx(ctx, tx, tenantID, parent["id"].Int64(), 1); err != nil {
+			return err
+		}
 		return bumpNamespaceDraftVersion(tx, tenantID, parent["id"].Int64(), userIDFromContext(ctx))
 	case "config_namespace":
 		scope, err := dao.ConfigCluster.Ctx(ctx).TX(tx).As("c").InnerJoin("config_environment e", "e.tenant_id=c.tenant_id AND e.id=c.environment_id AND e.deleted_at IS NULL").

@@ -8,6 +8,9 @@ import { type ConfigCenterApi } from '#/api/config-center';
 import { $t } from '#/locales';
 defineOptions({ name: 'ConfigImportDialog' });
 const props = defineProps<{ namespaceId?: string; reload: () => Promise<void> }>();
+// 与服务端 configItemImportLimit、configItemNamespaceLimit 一致；超出时服务端同样拒绝，这里提前提示。
+const IMPORT_ITEM_LIMIT = 2000;
+const NAMESPACE_ITEM_LIMIT = 5000;
 const importOpen = ref(false);
 
 const importText = ref('');
@@ -24,6 +27,10 @@ async function handleImport() {
     }
   } catch (error) {
     message.error(error instanceof Error ? error.message : $t('config-center.config.invalidJson'));
+    return;
+  }
+  if (parsed.length > IMPORT_ITEM_LIMIT) {
+    message.error($t('config-center.config.importTooMany', { limit: IMPORT_ITEM_LIMIT }));
     return;
   }
   const result = await importConfigItemsApi(props.namespaceId, parsed, importReplace.value);
@@ -46,7 +53,12 @@ defineExpose({
   >
     <a-alert
       class="mb-3"
-      :message="$t('config-center.config.importTip')"
+      :message="
+        $t('config-center.config.importTip', {
+          importLimit: IMPORT_ITEM_LIMIT,
+          namespaceLimit: NAMESPACE_ITEM_LIMIT,
+        })
+      "
       show-icon
       type="info"
     /><a-textarea

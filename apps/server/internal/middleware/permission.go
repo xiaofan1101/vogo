@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -20,6 +19,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/fieldpolicy"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
 	systemservice "vogo/internal/service/system"
@@ -231,6 +231,7 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/job-center/jobs/trigger":                {codes: []string{"job-center:job:trigger"}},
 	"GET /admin/job-center/executions":                   {codes: []string{"job-center:execution:list"}},
 	"GET /admin/job-center/executions/detail":            {codes: []string{"job-center:execution:list"}},
+	"GET /admin/job-center/executions/shard-result":      {codes: []string{"job-center:execution:list"}},
 	"GET /admin/job-center/executions/logs":              {codes: []string{"job-center:execution:list"}},
 	"POST /admin/job-center/executions/cancel":           {codes: []string{"job-center:execution:cancel"}},
 	"POST /admin/job-center/executions/retry":            {codes: []string{"job-center:execution:retry"}},
@@ -436,9 +437,6 @@ var permissionRules = map[string]permissionRule{
 
 var permissionRulesMu sync.RWMutex
 
-// recordIDKeyPattern 匹配 GoFrame 参数绑定时忽略的符号（只保留字母和数字）。
-var recordIDKeyPattern = regexp.MustCompile(`[^\p{L}\p{N}]+`)
-
 func registerPermissionRule(method, path string, rule permissionRule) {
 	permissionRulesMu.Lock()
 	defer permissionRulesMu.Unlock()
@@ -639,14 +637,16 @@ func isUpdatePermissionRequest(r *ghttp.Request) bool {
 	return requestCarriesRecordID(r.GetRequestMap())
 }
 
-// requestCarriesRecordID 判断请求是否指向已有记录。GoFrame 绑定参数时不区分大小写并忽略
-// _ - 空格等符号，这里按同样的规则识别 id，避免把参数写成 Id 时按「新增」放行后却修改了已有数据。
+var recordIDCanonicalKey = fieldpolicy.CanonicalParamKey("id")
+
+// requestCarriesRecordID 判断请求是否指向已有记录。GoFrame 绑定参数时按 Unicode 折叠比较大小写并忽略
+// ASCII 符号，这里用同一个规范键名函数识别 id，避免把参数写成 Id、i_d 时按「新增」放行后却修改了已有数据。
 // 值直接用绑定 int64 字段时的同一个转换（gconv.Int64 作用于原始值，不先转字符串）：JSON true
 // 绑定后是 1、1.5 绑定后是 1，必须按编辑要求权限；"00"、负数、非数字和数组绑定后不大于 0，
 // 服务会新建，权限也按新增要求。同时出现多种写法时任一大于 0 即按编辑处理。
 func requestCarriesRecordID(params map[string]any) bool {
 	for key, value := range params {
-		if !strings.EqualFold(recordIDKeyPattern.ReplaceAllString(key, ""), "id") {
+		if fieldpolicy.CanonicalParamKey(key) != recordIDCanonicalKey {
 			continue
 		}
 		if gconv.Int64(value) > 0 {

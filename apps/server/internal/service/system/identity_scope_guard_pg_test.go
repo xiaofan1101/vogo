@@ -290,3 +290,68 @@ func TestIdentityPasswordLoginCountsOnlyCredentialFailuresPostgres(t *testing.T)
 		return nil
 	})
 }
+
+// 企业登录账号列表里的外部用户名、显示名就是账号的用户名、姓名：按操作人对账号用户名、姓名字段的权限输出，
+// 看不到的列置空，也不参与关键字搜索，否则逐字试探就能还原隐藏的姓名。登录源和人事源同样处理。
+func TestIdentityAccountNamesFollowFieldPermissionsPostgres(t *testing.T) {
+	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("h", 32))
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		tenant := consts.DefaultTenantId
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:identity-source:list"}); err != nil {
+			return err
+		}
+		actorRole, err := actorRoleID(ctx, tx, f)
+		if err != nil {
+			return err
+		}
+		if err := setRoleFieldPermissions(ctx, tx, actorRole, "system:user.realName:hidden"); err != nil {
+			return err
+		}
+		hrSource, loginSource := utility.GenID(), utility.GenID()
+		for _, source := range []entity.AdminIdentitySource{{Id: hrSource, Kind: "moka"}, {Id: loginSource, Kind: "ldap"}} {
+			if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: source.Id, TenantId: tenant, Kind: source.Kind, Name: "账号字段回归", Status: 1, Version: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
+				return err
+			}
+		}
+		if err := insertGuardHREmployee(ctx, tx, hrSource, guardHREmployee{externalID: "hr.visible"}); err != nil {
+			return err
+		}
+		if err := dbmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Data(do.AdminExternalIdentity{Id: utility.GenID(), TenantId: tenant, SourceId: loginSource,
+			ExternalId: "login-named", Username: "login.visible", DisplayName: "人事员工", Status: "active"}).Insert()); err != nil {
+			return err
+		}
+		for _, source := range []struct {
+			id       int64
+			username string
+		}{{hrSource, "hr.visible"}, {loginSource, "login.visible"}} {
+			items, _, err := IdentitySource().Accounts(ctx, model.IdentityQuery{SourceId: source.id})
+			if err != nil {
+				return err
+			}
+			if len(items) != 1 || items[0].DisplayName != "" || items[0].Username != source.username {
+				return fmt.Errorf("a hidden real name must be blanked while the visible username stays, got %+v", items)
+			}
+			if _, total, err := IdentitySource().Accounts(ctx, model.IdentityQuery{SourceId: source.id, Keyword: "人事"}); err != nil || total != 0 {
+				return fmt.Errorf("searching by a hidden real name must match nothing, got total=%d err=%v", total, err)
+			}
+			if _, total, err := IdentitySource().Accounts(ctx, model.IdentityQuery{SourceId: source.id, Keyword: source.username}); err != nil || total != 1 {
+				return fmt.Errorf("searching by a visible username must still work, got total=%d err=%v", total, err)
+			}
+		}
+		// 用户名也隐藏时两列都置空，关键字搜索不再命中任何行。
+		if err := setRoleFieldPermissions(ctx, tx, actorRole, "system:user.realName:hidden", "system:user.username:hidden"); err != nil {
+			return err
+		}
+		items, _, err := IdentitySource().Accounts(ctx, model.IdentityQuery{SourceId: loginSource})
+		if err != nil {
+			return err
+		}
+		if len(items) != 1 || items[0].Username != "" || items[0].DisplayName != "" {
+			return fmt.Errorf("a hidden username must be blanked, got %+v", items)
+		}
+		if _, total, err := IdentitySource().Accounts(ctx, model.IdentityQuery{SourceId: loginSource, Keyword: "login"}); err != nil || total != 0 {
+			return fmt.Errorf("searching by a hidden username must match nothing, got total=%d err=%v", total, err)
+		}
+		return nil
+	})
+}

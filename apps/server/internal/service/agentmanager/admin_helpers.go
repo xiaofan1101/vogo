@@ -20,6 +20,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/security/identityaccess"
 	systemservice "vogo/internal/service/system"
+	"vogo/internal/tenancy"
 )
 
 var (
@@ -123,8 +124,11 @@ func applyRuntimeTenantScope(ctx context.Context, tx gdb.TX, tenantID, schemaNam
 	if _, err := tx.ExecContext(ctx, "SELECT set_config('app.tenant_id',$1,true)", tenantID); err != nil {
 		return err
 	}
-	_, err := tx.ExecContext(ctx, "SET LOCAL search_path TO "+schemaName+", public")
-	return err
+	if _, err := tx.ExecContext(ctx, "SET LOCAL search_path TO "+schemaName+", public"); err != nil {
+		return err
+	}
+	// 后台 HTTP 请求里开启的事务与其他租户事务一样设置语句超时；Agent 网关和 worker 的上下文没有标记，不受影响。
+	return tenancy.ApplyStatementTimeoutTx(ctx, tx)
 }
 
 func requireAllDataScope(ctx context.Context) error {

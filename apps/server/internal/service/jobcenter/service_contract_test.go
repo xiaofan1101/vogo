@@ -105,12 +105,12 @@ func TestSelfScopeGuardsJobAndExecutionEntryPoints(t *testing.T) {
 	if !strings.Contains(execution, `"createdBy": job.CreatedBy`) {
 		t.Fatal("execution snapshots must preserve the immutable task creator for historical self scope")
 	}
-	if !strings.Contains(execution, "ensureJobAccess(ctx, tenantId, input.Id)") {
+	if !strings.Contains(execution, "authorizeJobTrigger(ctx, tenantId, input.Id)") {
 		t.Fatal("manual trigger must enforce current job self scope")
 	}
 	retry := readJobCenterServiceSource(t, "admin_execution.go")
 	if !strings.Contains(retry, "item, err := s.executionWithAccess(ctx, input.Id)") ||
-		!strings.Contains(retry, "ensureJobAccess(ctx, tenantId, item.JobId)") {
+		!strings.Contains(retry, "authorizeJobTrigger(ctx, tenantId, item.JobId)") {
 		t.Fatal("retry must enforce both historical execution and current job self scope")
 	}
 }
@@ -220,7 +220,7 @@ func TestRuntimeConfigAndAlertCooldownAreEnforced(t *testing.T) {
 	agent := readJobCenterServiceSource(t, "agent.go")
 	for _, expected := range []string{
 		"previous.rule_id=$3", "previous.event_type=$6", "previous.channel=$7",
-		"previous.payload->>'receiverFingerprint'=$13", "$12*INTERVAL '1 second'",
+		"previous.payload->>'receiverFingerprint'=$13", "$12::integer*INTERVAL '1 second'",
 	} {
 		if !strings.Contains(agent, expected) {
 			t.Fatalf("alert cooldown SQL missing %q", expected)
@@ -310,7 +310,7 @@ func TestExecutionRetryRechecksCurrentJobDataScope(t *testing.T) {
 		t.Fatal("ExecutionRetry implementation is missing")
 	}
 	retrySource := source[retryStart:]
-	accessAt := strings.Index(retrySource, "ensureJobAccess(ctx, tenantId, item.JobId)")
+	accessAt := strings.Index(retrySource, "authorizeJobTrigger(ctx, tenantId, item.JobId)")
 	triggerAt := strings.Index(retrySource, "s.triggerJob(ctx, tenantId, item.JobId")
 	if accessAt < 0 || triggerAt < 0 || accessAt > triggerAt {
 		t.Fatal("retry must recheck the current job department before creating a new execution")
@@ -390,13 +390,20 @@ func TestScriptPermissionProtectsEveryUserInitiatedExecutionAndSecretRead(t *tes
 	triggerStart := strings.Index(execution, "func (s *Service) Trigger")
 	internalStart := strings.Index(execution, "func (s *Service) triggerJob(")
 	if triggerStart < 0 || internalStart <= triggerStart ||
-		!strings.Contains(execution[triggerStart:internalStart], "ensureScriptJobPermission(ctx, row.HandlerType)") {
+		!strings.Contains(execution[triggerStart:internalStart], "authorizeJobTrigger(ctx, tenantId, input.Id)") {
 		t.Fatal("manual script trigger must require script permission")
 	}
 	retry := readJobCenterServiceSource(t, "admin_execution.go")
 	retryStart := strings.Index(retry, "func (s *Service) ExecutionRetry")
-	if retryStart < 0 || !strings.Contains(retry[retryStart:], "ensureScriptJobPermission(ctx, job.HandlerType)") {
+	if retryStart < 0 || !strings.Contains(retry[retryStart:], "authorizeJobTrigger(ctx, tenantId, item.JobId)") {
 		t.Fatal("manual script retry must require script permission")
+	}
+	authorizeStart := strings.Index(job, "func authorizeJobTrigger(")
+	authorizeEnd := strings.Index(job, "func ensureScriptJobPermission(")
+	if authorizeStart < 0 || authorizeEnd <= authorizeStart ||
+		!strings.Contains(job[authorizeStart:authorizeEnd], "ensureJobAccess(ctx, tenantId, jobId)") ||
+		!strings.Contains(job[authorizeStart:authorizeEnd], "ensureScriptJobPermission(ctx, row.HandlerType)") {
+		t.Fatal("the shared trigger authorization must check both data scope and script permission")
 	}
 	internalTrigger := execution[internalStart:]
 	for _, expected := range []string{
@@ -652,7 +659,7 @@ func TestTenantScansContinueAfterIsolatedFailures(t *testing.T) {
 		t.Fatal("scheduler tenant transaction loop must use the continue-on-error batch runner")
 	}
 	alert := readJobCenterServiceSource(t, "alert_dispatch.go")
-	if !strings.Contains(alert, "runTenantBatch(ctx, \"alert\", tenantIDs") {
+	if !strings.Contains(alert, "runTenantBatchConcurrently(ctx, \"alert\", tenantIDs") {
 		t.Fatal("alert tenant loop must use the continue-on-error batch runner")
 	}
 }

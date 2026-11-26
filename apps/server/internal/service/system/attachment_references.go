@@ -50,7 +50,7 @@ func attachmentReferenceColumns() []attachmentReferenceColumn {
 	return columns
 }
 
-// References 列出引用该附件的业务记录，帮助判断能否删除；只能查看自己数据范围内的附件。
+// References 列出引用该附件的业务记录，帮助判断能否删除；与其他文件管理操作一样只能查看数据范围内上传的附件，系统生成的导出文件除外。
 func (s *sAttachment) References(ctx context.Context, id int64) ([]model.AttachmentReference, error) {
 	tenantId := bizctx.TenantID(ctx)
 	columns := attachmentReferenceColumns()
@@ -59,7 +59,7 @@ func (s *sAttachment) References(ctx context.Context, id int64) ([]model.Attachm
 	}
 	references := make([]model.AttachmentReference, 0)
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		if err := CheckCreatorDataScopeAccessTx(ctx, tx, "sys_attachment", "a", id); err != nil {
+		if err := s.authorizeAttachmentTx(ctx, tx, tenantId, id); err != nil {
 			return err
 		}
 		exists, err := dao.SysAttachment.Ctx(ctx).TX(tx).Where(do.SysAttachment{TenantId: tenantId, Id: id}).Count()

@@ -1418,12 +1418,12 @@ CREATE TABLE shared.job_definition (
     deleted_at timestamp with time zone,
     CONSTRAINT job_definition_pkey PRIMARY KEY (id),
     CONSTRAINT chk_job_definition_schedule CHECK (schedule_type IN ('cron', 'fixed_interval', 'fixed_delay', 'none')),
-    CONSTRAINT chk_job_definition_schedule_value CHECK ((schedule_type = 'cron' AND cron_expression <> '') OR (schedule_type IN ('fixed_interval', 'fixed_delay') AND interval_seconds > 0) OR schedule_type = 'none'),
+    CONSTRAINT chk_job_definition_schedule_value CHECK ((schedule_type = 'cron' AND cron_expression <> '') OR (schedule_type IN ('fixed_interval', 'fixed_delay') AND interval_seconds >= 10) OR schedule_type = 'none'),
     CONSTRAINT chk_job_definition_misfire CHECK (misfire_policy IN ('ignore', 'fire_once', 'catch_up')),
     CONSTRAINT chk_job_definition_handler CHECK (handler_type IN ('http', 'command', 'shell', 'python', 'nodejs', 'php', 'powershell')),
     CONSTRAINT chk_job_definition_route CHECK (route_strategy IN ('inherit', 'first', 'last', 'round_robin', 'random', 'consistent_hash', 'lfu', 'lru', 'failover', 'busyover', 'sharding_broadcast')),
     CONSTRAINT chk_job_definition_block CHECK (block_strategy IN ('inherit', 'serial', 'discard_later', 'cover_early')),
-    CONSTRAINT chk_job_definition_limits CHECK (timeout_seconds >= 0 AND retry_count >= 0 AND retry_interval_seconds >= 0 AND shard_count > 0 AND max_concurrency > 0),
+    CONSTRAINT chk_job_definition_limits CHECK (timeout_seconds >= 0 AND retry_count >= 0 AND retry_interval_seconds >= 0 AND shard_count BETWEEN 1 AND 1000 AND max_concurrency > 0),
     CONSTRAINT chk_job_definition_json CHECK (jsonb_typeof(handler_params) = 'object' AND jsonb_typeof(agent_selector) = 'object'),
     CONSTRAINT chk_job_definition_status CHECK (status IN ('disabled', 'enabled')),
     delete_batch_id bigint
@@ -1593,7 +1593,7 @@ CREATE TABLE shared.job_alert_rule (
     CONSTRAINT job_alert_rule_pkey PRIMARY KEY (id),
     CONSTRAINT chk_job_alert_rule_status CHECK (status IN ('disabled', 'enabled')),
     CONSTRAINT chk_job_alert_rule_channel CHECK (channel IN ('inbox', 'email', 'webhook')),
-    CONSTRAINT chk_job_alert_rule_cooldown CHECK (cooldown_seconds >= 0),
+    CONSTRAINT chk_job_alert_rule_cooldown CHECK (cooldown_seconds >= 60),
     CONSTRAINT chk_job_alert_rule_json CHECK (jsonb_typeof(event_types) = 'array' AND jsonb_typeof(receivers) = 'array')
 );
 -- shared.job_alert_event

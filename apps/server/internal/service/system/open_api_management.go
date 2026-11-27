@@ -293,7 +293,7 @@ func (s *sOpenAPIManagement) SaveAPI(ctx context.Context, in model.OpenAPIRegist
 		if id > 0 {
 			return apiAffected(dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: tenant, Id: id}).Data(data).Update())
 		}
-		key, err := RandomAPIKey("pub_", 16)
+		key, err := NewManagedAPIPublicKey(ctx)
 		if err != nil {
 			return err
 		}
@@ -458,7 +458,7 @@ func (s *sOpenAPIManagement) SaveToken(ctx context.Context, in model.OpenAPIToke
 			}
 			return nil
 		}
-		token, key, hash, err := NewManagedAPIToken()
+		token, key, hash, err := NewManagedAPIToken(ctx)
 		if err != nil {
 			return err
 		}
@@ -486,7 +486,7 @@ func (s *sOpenAPIManagement) RotateToken(ctx context.Context, id int64) (string,
 	if err := requireManagedAPIPermission(ctx, "open-api:token:manage"); err != nil {
 		return "", err
 	}
-	token, key, hash, err := NewManagedAPIToken()
+	token, key, hash, err := NewManagedAPIToken(ctx)
 	if err != nil {
 		return "", err
 	}

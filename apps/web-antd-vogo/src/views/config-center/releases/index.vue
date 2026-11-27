@@ -25,6 +25,7 @@ const apps = ref<ConfigCenterApi.App[]>([]);
 const environments = ref<ConfigCenterApi.Environment[]>([]);
 const releases = ref<ConfigCenterApi.Release[]>([]);
 const total = ref(0);
+const retainedPerNamespace = ref<number>();
 const detailOpen = ref(false);
 const reviewOpen = ref(false);
 const detail = ref<{ diff: ConfigCenterApi.ReleaseDiff[]; release: ConfigCenterApi.Release }>();
@@ -94,6 +95,7 @@ async function loadData() {
     const data = await getConfigReleasesApi(filters);
     releases.value = data.items;
     total.value = data.total;
+    retainedPerNamespace.value = data.retainedPerNamespace;
   } finally {
     loading.value = false;
   }
@@ -266,7 +268,10 @@ onMounted(async () => {
     <div class="release-table">
       <div class="table-heading">
         <div>
-          <strong>{{ $t('config-center.releases.records') }}</strong><span>{{ $t('config-center.releases.recordsDescription') }}</span>
+          <strong>{{ $t('config-center.releases.records') }}</strong>
+          <span v-if="retainedPerNamespace">{{
+            $t('config-center.releases.recordsDescription', { count: retainedPerNamespace })
+          }}</span>
         </div>
         <a-badge
           :count="releases.filter((item) => item.status === 'pending').length"

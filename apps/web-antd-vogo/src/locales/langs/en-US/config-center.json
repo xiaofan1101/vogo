@@ -180,7 +180,7 @@
     "newValue": "New value",
     "oldValue": "Old value",
     "records": "Release records",
-    "recordsDescription": "Immutable versions, approvals, and canary status. Each namespace keeps its latest 100 published versions; older ones are cleaned up and can no longer be rolled back to",
+    "recordsDescription": "Immutable versions, approvals, and canary status. Each namespace keeps its latest {count} published versions; older ones are cleaned up and can no longer be rolled back to",
     "reject": "Reject",
     "rejectEffect": "Rejecting closes the request while retaining the draft.",
     "rejectRequest": "Reject release request",

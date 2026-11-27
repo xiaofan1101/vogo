@@ -420,8 +420,9 @@ type ReleaseListReq struct {
 }
 
 type ReleaseListRes struct {
-	Items []ReleaseItem `json:"items"`
-	Total int           `json:"total"`
+	Items                []ReleaseItem `json:"items"`
+	Total                int           `json:"total"`
+	RetainedPerNamespace int           `json:"retainedPerNamespace" dc:"每个命名空间保留的已发布记录条数，更早的自动清理后不能再回滚"`
 }
 
 type ReleaseDetailReq struct {

@@ -299,7 +299,7 @@ func TestManagedAPIRotationRollsBackWhenLocatorIsMissingPostgres(t *testing.T) {
 		if err := f.issue(ctx); err != nil {
 			return err
 		}
-		key, _ := managedAPITokenKey(f.plain)
+		_, key, _ := managedAPICredential(ctx, f.plain, "")
 		if _, err := ManagedAPILocatorTX(ctx, tx).Where(do.OpenApiAccessLocator{Kind: "token", TenantId: f.tenant, RecordId: f.token}).Delete(); err != nil {
 			return err
 		}

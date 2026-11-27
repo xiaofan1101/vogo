@@ -23,7 +23,7 @@ var rateLimiter = ratelimit.Default()
 var rateLimitTenantScale = tenantruntime.Service().RateLimitScale
 
 // PublicRateLimit 是全局中间件，位于开放接口门禁之前：在校验凭据、查库之前按路由类别计数。
-// 开放接口先检查来源 IP 桶和网络桶的鉴权失败次数（门禁每次拒绝凭据时记一次），达到上限时直接拒绝，不再进入门禁查库。
+// 开放接口的凭据先在进程内验签，伪造或改动过的凭据只按 IP 计入“没有有效凭据”的额度，不计到任何凭据名下。
 // 后台已登录接口交给 AdminRateLimit（需要先认证出租户和账号），这里只处理后台未登录的认证入口和其他 /api 路由。
 func PublicRateLimit(r *ghttp.Request) {
 	method, route, ok := boundAPIRoute(r)
@@ -73,11 +73,6 @@ func enforceRateLimit(r *ghttp.Request, class ratelimit.Class, subject ratelimit
 	r.SetError(gerror.NewCode(gcode.New(consts.CodeTooManyRequests, "", nil), "请求过于频繁，请稍后再试"))
 }
 
-// recordInvalidOpenAPICredential 为来源 IP 桶和网络桶记一次开放接口鉴权失败，供 PublicRateLimit 在门禁之前拒绝反复失败的来源。
-func recordInvalidOpenAPICredential(r *ghttp.Request) {
-	rateLimiter.RecordInvalidCredential(r.GetCtx(), bizctx.ClientIP(r.GetCtx()))
-}
-
 // boundAPIRoute 返回本次请求匹配到的 /api 路由注册的方法和模板（如 GET /api/v1/configs/{appId}/{cluster}/{namespace}）。
 // 方法取路由注册的方法而不是请求方法：GoFrame 为 OPTIONS 请求按 Access-Control-Request-Method 选路由；
 // 只有注册为任意方法（ALL）的路由才用请求方法。
@@ -97,13 +92,13 @@ func boundAPIRoute(r *ghttp.Request) (method, route string, ok bool) {
 // anyRouteMethod 是 GoFrame 对未指定方法的路由登记的方法名。
 const anyRouteMethod = "ALL"
 
-// openAPICredential 取出开放接口凭据的定位标识（Token 的 Key ID 或 publicKey）；格式不对时只按 IP 计数。
+// openAPICredential 取出开放接口凭据的定位标识（Token 的 Key ID 或 publicKey）；格式或签名不对时只按 IP 计数。
 func openAPICredential(r *ghttp.Request) (ratelimit.CredentialKind, string) {
 	token, ok := openAPIBearerToken(r)
 	if !ok {
 		return ratelimit.CredentialNone, ""
 	}
-	public, locator, ok := systemservice.ManagedAPICredentialLocator(token, r.GetQuery("publicKey").String())
+	public, locator, ok := systemservice.ManagedAPICredentialLocator(r.GetCtx(), token, r.GetQuery("publicKey").String())
 	switch {
 	case !ok:
 		return ratelimit.CredentialNone, ""

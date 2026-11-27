@@ -336,63 +336,69 @@ func TestValidateJWTSecretsForProductRejectsDefaultsAndEmptyValues(t *testing.T)
 	cases := []struct {
 		name    string
 		mode    string
-		secrets jwtSecrets
+		secrets startupSecrets
 	}{
 		{
 			name: "default access secret",
 			mode: "product",
-			secrets: jwtSecrets{
-				access:       repositoryDefaultJWTAccessSecret,
-				refresh:      "non-default-refresh-secret",
-				memberAccess: "non-default-member-secret",
+			secrets: startupSecrets{
+				access:            repositoryDefaultJWTAccessSecret,
+				refresh:           "non-default-refresh-secret",
+				memberAccess:      "non-default-member-secret",
+				openAPICredential: "open-api-secret-managed-outside-the-repository",
 			},
 		},
 		{
 			name: "production alias default refresh secret",
 			mode: "production",
-			secrets: jwtSecrets{
-				access:       "non-default-access-secret",
-				refresh:      repositoryDefaultJWTRefreshSecret,
-				memberAccess: "non-default-member-secret",
+			secrets: startupSecrets{
+				access:            "non-default-access-secret",
+				refresh:           repositoryDefaultJWTRefreshSecret,
+				memberAccess:      "non-default-member-secret",
+				openAPICredential: "open-api-secret-managed-outside-the-repository",
 			},
 		},
 		{
 			name: "default member access secret",
 			mode: "product",
-			secrets: jwtSecrets{
-				access:       "non-default-access-secret",
-				refresh:      "non-default-refresh-secret",
-				memberAccess: repositoryDefaultJWTMemberAccessSecret,
+			secrets: startupSecrets{
+				access:            "non-default-access-secret",
+				refresh:           "non-default-refresh-secret",
+				memberAccess:      repositoryDefaultJWTMemberAccessSecret,
+				openAPICredential: "open-api-secret-managed-outside-the-repository",
 			},
 		},
 		{
 			name: "empty access secret",
 			mode: "product",
-			secrets: jwtSecrets{
-				refresh:      "non-default-refresh-secret",
-				memberAccess: "non-default-member-secret",
+			secrets: startupSecrets{
+				refresh:           "non-default-refresh-secret",
+				memberAccess:      "non-default-member-secret",
+				openAPICredential: "open-api-secret-managed-outside-the-repository",
 			},
 		},
 		{
 			name: "empty member access secret",
 			mode: "product",
-			secrets: jwtSecrets{
-				access:  "non-default-access-secret",
-				refresh: "non-default-refresh-secret",
+			secrets: startupSecrets{
+				access:            "non-default-access-secret",
+				refresh:           "non-default-refresh-secret",
+				openAPICredential: "open-api-secret-managed-outside-the-repository",
 			},
 		},
 		{
 			name: "empty refresh secret",
 			mode: "product",
-			secrets: jwtSecrets{
-				access:       "non-default-access-secret",
-				memberAccess: "non-default-member-secret",
+			secrets: startupSecrets{
+				access:            "non-default-access-secret",
+				memberAccess:      "non-default-member-secret",
+				openAPICredential: "open-api-secret-managed-outside-the-repository",
 			},
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if err := validateJWTSecretsForMode(tc.mode, tc.secrets); err == nil {
+			if err := validateStartupSecretsForMode(tc.mode, tc.secrets); err == nil {
 				t.Fatal("expected unsafe production JWT configuration to be rejected")
 			}
 		})
@@ -400,10 +406,11 @@ func TestValidateJWTSecretsForProductRejectsDefaultsAndEmptyValues(t *testing.T)
 }
 
 func TestValidateJWTSecretsAllowsDistinctNonDefaultProductValues(t *testing.T) {
-	err := validateJWTSecretsForMode("product", jwtSecrets{
-		access:       "access-secret-managed-outside-the-repository",
-		refresh:      "refresh-secret-managed-outside-the-repository",
-		memberAccess: "member-secret-managed-outside-the-repository",
+	err := validateStartupSecretsForMode("product", startupSecrets{
+		access:            "access-secret-managed-outside-the-repository",
+		refresh:           "refresh-secret-managed-outside-the-repository",
+		memberAccess:      "member-secret-managed-outside-the-repository",
+		openAPICredential: "open-api-secret-managed-outside-the-repository",
 	})
 	if err != nil {
 		t.Fatalf("expected non-default product secrets to pass: %v", err)
@@ -413,35 +420,56 @@ func TestValidateJWTSecretsAllowsDistinctNonDefaultProductValues(t *testing.T) {
 func TestValidateJWTSecretsForProductRejectsWeakOrReusedValues(t *testing.T) {
 	for _, testCase := range []struct {
 		name    string
-		secrets jwtSecrets
+		secrets startupSecrets
 	}{
 		{
 			name: "short access secret",
-			secrets: jwtSecrets{
-				access:       "too-short",
-				refresh:      "refresh-secret-managed-outside-repository-123",
-				memberAccess: "member-secret-managed-outside-repository-1234",
+			secrets: startupSecrets{
+				access:            "too-short",
+				refresh:           "refresh-secret-managed-outside-repository-123",
+				memberAccess:      "member-secret-managed-outside-repository-1234",
+				openAPICredential: "open-api-secret-managed-outside-the-repository",
 			},
 		},
 		{
 			name: "access and refresh reuse",
-			secrets: jwtSecrets{
-				access:       "shared-secret-managed-outside-repository-12345",
-				refresh:      "shared-secret-managed-outside-repository-12345",
-				memberAccess: "member-secret-managed-outside-repository-1234",
+			secrets: startupSecrets{
+				access:            "shared-secret-managed-outside-repository-12345",
+				refresh:           "shared-secret-managed-outside-repository-12345",
+				memberAccess:      "member-secret-managed-outside-repository-1234",
+				openAPICredential: "open-api-secret-managed-outside-the-repository",
+			},
+		},
+		{
+			name: "default open API credential secret",
+			secrets: startupSecrets{
+				access:            "access-secret-managed-outside-the-repository",
+				refresh:           "refresh-secret-managed-outside-the-repository",
+				memberAccess:      "member-secret-managed-outside-the-repository",
+				openAPICredential: repositoryDefaultOpenAPICredentialSecret,
+			},
+		},
+		{
+			name: "open API credential secret reuses the access secret",
+			secrets: startupSecrets{
+				access:            "shared-secret-managed-outside-repository-12345",
+				refresh:           "refresh-secret-managed-outside-the-repository",
+				memberAccess:      "member-secret-managed-outside-the-repository",
+				openAPICredential: "shared-secret-managed-outside-repository-12345",
 			},
 		},
 		{
 			name: "member and access reuse",
-			secrets: jwtSecrets{
-				access:       "shared-secret-managed-outside-repository-12345",
-				refresh:      "refresh-secret-managed-outside-repository-123",
-				memberAccess: "shared-secret-managed-outside-repository-12345",
+			secrets: startupSecrets{
+				access:            "shared-secret-managed-outside-repository-12345",
+				refresh:           "refresh-secret-managed-outside-repository-123",
+				memberAccess:      "shared-secret-managed-outside-repository-12345",
+				openAPICredential: "open-api-secret-managed-outside-the-repository",
 			},
 		},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
-			if err := validateJWTSecretsForMode("product", testCase.secrets); err == nil {
+			if err := validateStartupSecretsForMode("product", testCase.secrets); err == nil {
 				t.Fatal("expected weak production JWT secrets to be rejected")
 			}
 		})

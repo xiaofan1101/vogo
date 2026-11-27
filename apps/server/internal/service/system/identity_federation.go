@@ -114,7 +114,7 @@ func (s *sIdentitySource) SAMLACS(ctx context.Context, state, response string) (
 // finishIdentitySAMLACS 断言验证通过后，把结果暂存到待处理票据，返回带一次性 state 的登录回调页地址。
 // 暂存之前先复查已保存的回调地址仍属于租户（与保存、发起登录同一校验）：失效时不暂存、不跳转，返回配置错误。
 func finishIdentitySAMLACS(ctx context.Context, source entity.AdminIdentitySource, cfg directory.Config, ticket entity.AdminIdentityTicket, result identitySAMLResult, state string) (string, error) {
-	if err := identitySourceCallbacksTrusted(ctx, source.TenantId, cfg); err != nil {
+	if err := identitySourceCallbacksTrusted(ctx, source.TenantId, source.Id, cfg); err != nil {
 		return "", err
 	}
 	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {

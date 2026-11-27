@@ -147,6 +147,11 @@ export namespace ConfigCenterApi {
     version: number;
   }
 
+  export interface ReleasePageResult extends PageResult<Release> {
+    /** 每个命名空间保留的已发布记录条数，更早的自动清理后不能再回滚。 */
+    retainedPerNamespace: number;
+  }
+
   export interface ReleaseDiff {
     change: 'added' | 'modified' | 'removed';
     isSecret: boolean;
@@ -327,10 +332,7 @@ export function searchConfigItemsApi(params: Record<string, any>) {
 }
 
 export function getConfigReleasesApi(params: Record<string, any>) {
-  return requestClient.get<ConfigCenterApi.PageResult<ConfigCenterApi.Release>>(
-    `${base}/releases`,
-    { params },
-  );
+  return requestClient.get<ConfigCenterApi.ReleasePageResult>(`${base}/releases`, { params });
 }
 
 export function getConfigReleaseDetailApi(id: string) {

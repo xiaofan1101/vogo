@@ -13,7 +13,7 @@ import (
 
 // Restored publications and credentials never resurrect external access. New
 // non-secret locators are created, and operators must enable/rotate them again.
-func prepareManagedAPIRestore(tables map[string]json.RawMessage) error {
+func prepareManagedAPIRestore(ctx context.Context, tables map[string]json.RawMessage) error {
 	for _, table := range []string{"open_api_registration", "open_api_token"} {
 		raw, ok := tables[table]
 		if !ok {
@@ -26,13 +26,13 @@ func prepareManagedAPIRestore(tables map[string]json.RawMessage) error {
 		for _, row := range rows {
 			row["status"] = 2
 			if table == "open_api_registration" {
-				key, err := systemservice.RandomAPIKey("pub_", 16)
+				key, err := systemservice.NewManagedAPIPublicKey(ctx)
 				if err != nil {
 					return err
 				}
 				row["public_key"] = key
 			} else {
-				_, key, hash, err := systemservice.NewManagedAPIToken()
+				_, key, hash, err := systemservice.NewManagedAPIToken(ctx)
 				if err != nil {
 					return err
 				}

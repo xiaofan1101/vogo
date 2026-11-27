@@ -617,7 +617,7 @@ func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantI
 	if err := prepareNotificationRestore(tenantTables); err != nil {
 		return err
 	}
-	if err := prepareManagedAPIRestore(tenantTables); err != nil {
+	if err := prepareManagedAPIRestore(ctx, tenantTables); err != nil {
 		return err
 	}
 

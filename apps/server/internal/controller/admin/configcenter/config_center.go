@@ -279,7 +279,7 @@ func (c *cConfigCenter) ReleaseList(ctx context.Context, req *v1.ReleaseListReq)
 	if err != nil {
 		return nil, err
 	}
-	return &v1.ReleaseListRes{Items: toReleaseItems(data.Items), Total: data.Total}, nil
+	return &v1.ReleaseListRes{Items: toReleaseItems(data.Items), Total: data.Total, RetainedPerNamespace: configService.ReleaseRetainedPerNamespace}, nil
 }
 
 func (c *cConfigCenter) ReleaseDetail(ctx context.Context, req *v1.ReleaseDetailReq) (*v1.ReleaseDetailRes, error) {

@@ -46,9 +46,9 @@ func limiterWith(store Store, now time.Time) *Limiter {
 	return limiter
 }
 
-// 后台请求按“租户 + 账号”和“租户”两级计数；开放接口先检查 IP 桶的鉴权失败次数，再按凭据和 IP 桶计数
-// （publicKey 另按“凭据 + IP 桶”计数，Token 不按）；匿名入口只按 IP 桶。IPv6 来源另按网络桶（/48）检查鉴权失败次数，
-// publicKey 另按“凭据 + 网络桶”计数；IPv4 的网络桶就是 IP 桶，不另外计数。
+// 后台请求按“租户 + 账号”和“租户”两级计数；开放接口按凭据和 IP 桶计数（publicKey 另按“凭据 + IP 桶”计数，
+// Token 不按）；匿名入口只按 IP 桶。IPv6 来源的 publicKey 另按“凭据 + 网络桶”（/48）计数；IPv4 的网络桶就是 IP 桶，
+// 不另外计数。
 func TestRulesCoverTheExpectedDimensions(t *testing.T) {
 	cases := []struct {
 		class   Class
@@ -60,13 +60,13 @@ func TestRulesCoverTheExpectedDimensions(t *testing.T) {
 		{ClassAdminBulkRead, Subject{TenantID: "t1", UserID: 7}, []Dimension{DimensionUser, DimensionTenant}},
 		{ClassAdminUpload, Subject{TenantID: "t1", UserID: 7}, []Dimension{DimensionUser, DimensionTenant}},
 		{ClassAdminCostlyWrite, Subject{TenantID: "t1", UserID: 7}, []Dimension{DimensionUser, DimensionTenant}},
-		{ClassOpenAPI, Subject{ClientIP: "10.0.0.1", CredentialKind: CredentialToken, Credential: "k"}, []Dimension{DimensionInvalidCredential, DimensionCredential, DimensionIP}},
-		{ClassOpenAPI, Subject{ClientIP: "10.0.0.1", CredentialKind: CredentialPublic, Credential: "pub_x"}, []Dimension{DimensionInvalidCredential, DimensionCredentialIP, DimensionCredential, DimensionIP}},
-		{ClassOpenStream, Subject{ClientIP: "10.0.0.1", CredentialKind: CredentialPublic, Credential: "pub_x"}, []Dimension{DimensionInvalidCredential, DimensionCredentialIP, DimensionCredential, DimensionIP}},
-		{ClassOpenAPI, Subject{ClientIP: "10.0.0.1"}, []Dimension{DimensionInvalidCredential, DimensionIP}},
-		{ClassOpenAPI, Subject{ClientIP: "2001:db8:1:2::1", CredentialKind: CredentialToken, Credential: "k"}, []Dimension{DimensionInvalidCredential, DimensionInvalidCredentialNetwork, DimensionCredential, DimensionIP}},
-		{ClassOpenAPI, Subject{ClientIP: "2001:db8:1:2::1", CredentialKind: CredentialPublic, Credential: "pub_x"}, []Dimension{DimensionInvalidCredential, DimensionInvalidCredentialNetwork, DimensionCredentialIP, DimensionCredentialNetwork, DimensionCredential, DimensionIP}},
-		{ClassOpenStream, Subject{ClientIP: "2001:db8:1:2::1", CredentialKind: CredentialPublic, Credential: "pub_x"}, []Dimension{DimensionInvalidCredential, DimensionInvalidCredentialNetwork, DimensionCredentialIP, DimensionCredentialNetwork, DimensionCredential, DimensionIP}},
+		{ClassOpenAPI, Subject{ClientIP: "10.0.0.1", CredentialKind: CredentialToken, Credential: "k"}, []Dimension{DimensionCredential, DimensionIP}},
+		{ClassOpenAPI, Subject{ClientIP: "10.0.0.1", CredentialKind: CredentialPublic, Credential: "pub_x"}, []Dimension{DimensionCredentialIP, DimensionCredential, DimensionIP}},
+		{ClassOpenStream, Subject{ClientIP: "10.0.0.1", CredentialKind: CredentialPublic, Credential: "pub_x"}, []Dimension{DimensionCredentialIP, DimensionCredential, DimensionIP}},
+		{ClassOpenAPI, Subject{ClientIP: "10.0.0.1"}, []Dimension{DimensionIP}},
+		{ClassOpenAPI, Subject{ClientIP: "2001:db8:1:2::1", CredentialKind: CredentialToken, Credential: "k"}, []Dimension{DimensionCredential, DimensionIP}},
+		{ClassOpenAPI, Subject{ClientIP: "2001:db8:1:2::1", CredentialKind: CredentialPublic, Credential: "pub_x"}, []Dimension{DimensionCredentialIP, DimensionCredentialNetwork, DimensionCredential, DimensionIP}},
+		{ClassOpenStream, Subject{ClientIP: "2001:db8:1:2::1", CredentialKind: CredentialPublic, Credential: "pub_x"}, []Dimension{DimensionCredentialIP, DimensionCredentialNetwork, DimensionCredential, DimensionIP}},
 		{ClassPortal, Subject{ClientIP: "2001:db8:1:2::1"}, []Dimension{DimensionIP}},
 		{ClassPortal, Subject{ClientIP: "10.0.0.1"}, []Dimension{DimensionIP}},
 		{ClassAdminAuth, Subject{ClientIP: "10.0.0.1"}, []Dimension{DimensionIP}},
@@ -78,11 +78,27 @@ func TestRulesCoverTheExpectedDimensions(t *testing.T) {
 			t.Fatalf("%s: got %d rules, want %v", tc.class, len(rules), tc.want)
 		}
 		for i, r := range rules {
-			// 只有鉴权失败次数是只检查不计数的：它由门禁拒绝凭据时单独计数。
-			invalidCredential := r.dimension == DimensionInvalidCredential || r.dimension == DimensionInvalidCredentialNetwork
-			if r.dimension != tc.want[i] || r.limit <= 0 || r.checkOnly != invalidCredential {
+			if r.dimension != tc.want[i] || r.limit <= 0 {
 				t.Fatalf("%s: rule %d = %+v, want dimension %s", tc.class, i, r, tc.want[i])
 			}
+		}
+	}
+}
+
+// 伪造或改动过的开放接口凭据验签失败，按 CredentialNone 计数。修复前它与 Token、publicKey 共用同一个 IP 桶计数，
+// 攻击者在同一出口刷伪造凭据能占掉合法调用方的 IP 桶额度（最多 60 次）；没有有效凭据的请求现在单独计数。
+func TestCredentialLessOpenAPIRequestsDoNotUseTheCredentialIPQuota(t *testing.T) {
+	limiter := limiterWith(&countingStore{err: errors.New("redis down")}, time.Unix(1_700_000_000, 0))
+	ctx := context.Background()
+	const ip = "198.51.100.40"
+	none, _ := LimitsFor(ClassOpenAPI, CredentialNone)
+	for range none.PerIP * 2 {
+		limiter.Allow(ctx, ClassOpenAPI, Subject{ClientIP: ip})
+	}
+	for _, kind := range []CredentialKind{CredentialToken, CredentialPublic} {
+		subject := Subject{ClientIP: ip, CredentialKind: kind, Credential: "credential-" + string(kind)}
+		if count := localCount(limiter.local, ruleKey(t, rulesFor(ClassOpenAPI, subject), DimensionIP)); count != 0 {
+			t.Fatalf("%s: requests without a valid credential used %d of the IP quota of valid credentials", kind, count)
 		}
 	}
 }
@@ -208,25 +224,6 @@ func TestLocalCountersReserveRoomForOtherScopes(t *testing.T) {
 	admin := rule{dimension: DimensionUser, key: "admin-user", scope: "admin.read|user", limit: 600}
 	if decision := counters.take([]rule{admin}, now, Window); !decision.Allowed || localCount(counters, admin.key) != 1 {
 		t.Fatalf("a flooded scope must leave room for other scopes, got %+v count=%d", decision, localCount(counters, admin.key))
-	}
-}
-
-// 鉴权失败计数只检查不计数。份额用完后若按共用的溢出计数拒绝，攻击者在新 IP 上制造几十次鉴权失败，
-// 就能让之后所有新来源的开放接口请求一律 429。溢出位置上的只检查规则必须放行。
-func TestLocalCountersDoNotRejectNewSubjectsOnASharedCheckOnlyOverflow(t *testing.T) {
-	counters := newLocalCounters()
-	counters.setShardMax(1)
-	now := time.Unix(1_700_000_000, 0)
-	fillLocalCounters(counters, 50*localShardCount, now)
-	// IPv4 只有 IP 桶一级，IPv6 另有网络桶一级：两级的共用溢出计数都被刷满。
-	for i := range InvalidOpenAPICredentialsPerNetwork * localOverflowLimitFactor * 2 {
-		counters.take(invalidCredentialRules(fmt.Sprintf("203.0.113.%d", i%250), false), now, Window)
-		counters.take(invalidCredentialRules(fmt.Sprintf("2001:db8:%x::1", i%250), false), now, Window)
-	}
-	for _, ip := range []string{"198.51.100.7", "2001:db8:ffff::1"} {
-		if decision := counters.take(invalidCredentialRules(ip, true), now, Window); !decision.Allowed {
-			t.Fatalf("%s: a check-only rule on a shared overflow counter must not reject new subjects, got %+v", ip, decision)
-		}
 	}
 }
 
@@ -373,82 +370,5 @@ func TestWindowScriptOnRedis(t *testing.T) {
 	}
 	if decision := limiter.Allow(ctx, ClassAdminCostlyWrite, bob); !decision.Allowed {
 		t.Fatal("another account in the same tenant must still pass")
-	}
-}
-
-// 开放接口的鉴权失败按 IP 桶累计：正常请求不计入；达到上限后同一 IP 桶的开放接口请求（含长轮询）直接拒绝，
-// 被拒绝的请求不消耗凭据额度；其他 IP 桶和非开放接口不受影响；窗口结束后恢复。
-func TestInvalidCredentialFailuresThrottleOpenAPIByIP(t *testing.T) {
-	now := time.Unix(1_700_000_000, 0)
-	limiter := limiterWith(&countingStore{err: errors.New("redis down")}, now)
-	ctx := context.Background()
-	attacker := Subject{ClientIP: "198.51.100.20", CredentialKind: CredentialToken, Credential: "0123456789abcdef0123456789abcdef"}
-	for i := 0; i < 2*InvalidOpenAPICredentialsPerIP; i++ {
-		if decision := limiter.Allow(ctx, ClassOpenAPI, attacker); !decision.Allowed {
-			t.Fatalf("request %d: successful calls must not count as invalid credentials, got %+v", i, decision)
-		}
-	}
-	for range InvalidOpenAPICredentialsPerIP {
-		limiter.RecordInvalidCredential(ctx, attacker.ClientIP)
-	}
-	credentialKey := rulesFor(ClassOpenAPI, attacker)[1].key
-	before := localCount(limiter.local, credentialKey)
-	for _, class := range []Class{ClassOpenAPI, ClassOpenStream} {
-		decision := limiter.Allow(ctx, class, attacker)
-		if decision.Allowed || decision.Dimension != DimensionInvalidCredential || decision.RetryAfter <= 0 {
-			t.Fatalf("%s: an IP over the invalid credential limit must be rejected before the gate, got %+v", class, decision)
-		}
-	}
-	if after := localCount(limiter.local, credentialKey); after != before {
-		t.Fatalf("rejected requests must not consume the credential quota, count %d -> %d", before, after)
-	}
-	if decision := limiter.Allow(ctx, ClassOpenAPI, Subject{ClientIP: "198.51.100.21"}); !decision.Allowed {
-		t.Fatal("another IP bucket must not be affected")
-	}
-	if decision := limiter.Allow(ctx, ClassPortal, Subject{ClientIP: attacker.ClientIP}); !decision.Allowed {
-		t.Fatal("first-party portal routes are not gated by open API credentials")
-	}
-	limiter.now = func() time.Time { return now.Add(Window) }
-	if decision := limiter.Allow(ctx, ClassOpenAPI, attacker); !decision.Allowed {
-		t.Fatal("a new window must lift the invalid credential block")
-	}
-}
-
-// 真实 Redis 上的鉴权失败计数：开放接口请求只检查不计数，门禁记录的失败达到上限后同一 IP 桶的请求被拒绝。
-func TestInvalidCredentialCountOnRedis(t *testing.T) {
-	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
-		t.Skip("requires the Redis integration service")
-	}
-	ctx := context.Background()
-	limiter := NewLimiter(defaultRedis)
-	ip := fmt.Sprintf("2001:db8:%x:%x::1", utility.GenID()&0xffff, utility.GenID()&0xffff)
-	subject := Subject{ClientIP: ip, CredentialKind: CredentialToken, Credential: fmt.Sprintf("%032d", utility.GenID())}
-	rules := rulesFor(ClassOpenAPI, subject)
-	keys := make([]string, 0, len(rules))
-	for _, r := range rules {
-		keys = append(keys, r.key)
-	}
-	t.Cleanup(func() { _, _ = g.Redis().Del(context.Background(), keys...) })
-
-	for i := 0; i < 3; i++ {
-		if decision := limiter.Allow(ctx, ClassOpenAPI, subject); !decision.Allowed {
-			t.Fatalf("request %d must pass before any invalid credential", i)
-		}
-	}
-	for _, dimension := range []Dimension{DimensionInvalidCredential, DimensionInvalidCredentialNetwork} {
-		if count, err := g.Redis().Get(ctx, ruleKey(t, rules, dimension)); err != nil || !count.IsNil() {
-			t.Fatalf("open API requests must only check the %s count, got %v err=%v", dimension, count, err)
-		}
-	}
-	for range InvalidOpenAPICredentialsPerIP {
-		limiter.RecordInvalidCredential(ctx, ip)
-	}
-	decision := limiter.Allow(ctx, ClassOpenAPI, subject)
-	if decision.Allowed || decision.Dimension != DimensionInvalidCredential || decision.RetryAfter <= 0 || decision.RetryAfter > Window {
-		t.Fatalf("the IP bucket must be rejected after %d invalid credentials, got %+v", InvalidOpenAPICredentialsPerIP, decision)
-	}
-	count, err := g.Redis().Get(ctx, ruleKey(t, rules, DimensionCredential))
-	if err != nil || count.Int() != 3 {
-		t.Fatalf("rejected requests must not consume the credential quota, count=%v err=%v", count, err)
 	}
 }

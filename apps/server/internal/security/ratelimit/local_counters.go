@@ -83,18 +83,12 @@ func (c *localCounters) take(rules []rule, now time.Time, window time.Duration) 
 		defer c.overflowMu.Unlock()
 	}
 	for i, r := range rules {
-		if slots[i].overflow && r.checkOnly {
-			continue
-		}
 		current, ok := c.window(slots[i], r)
 		if ok && now.Before(current.resetAt) && current.count >= slotLimit(slots[i], r) {
 			return Decision{RetryAfter: current.resetAt.Sub(now), Dimension: r.dimension}
 		}
 	}
 	for i, r := range rules {
-		if r.checkOnly {
-			continue
-		}
 		current, ok := c.window(slots[i], r)
 		if !ok || !now.Before(current.resetAt) {
 			current = localWindow{resetAt: now.Add(window)}
@@ -140,7 +134,6 @@ func slotLimit(slot localSlot, r rule) int {
 }
 
 // resolve 为每条规则选定计数位置：表里已有的键、分片和 scope 份额都还有空位时的新键，或 scope 份额用完时的溢出计数。
-// 只检查的规则不占新位置；份额用完时它落在溢出位置上，由 take 跳过。
 func (c *localCounters) resolve(rules []rule) ([]localSlot, bool) {
 	slots := make([]localSlot, len(rules))
 	type pendingKey struct {
@@ -165,9 +158,7 @@ func (c *localCounters) resolve(rules []rule) ([]localSlot, bool) {
 			}
 		}
 		if len(shard.windows)+shardPending < c.shardMax && shard.scopeKeys[r.scope]+scopePending < c.scopeMax {
-			if !r.checkOnly {
-				inserted = append(inserted, pendingKey{shard: shard, scope: r.scope})
-			}
+			inserted = append(inserted, pendingKey{shard: shard, scope: r.scope})
 			continue
 		}
 		slots[i].overflow = true

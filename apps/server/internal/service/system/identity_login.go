@@ -90,7 +90,7 @@ func (s *sIdentitySource) Authorize(ctx context.Context, id int64) (string, stri
 		return "", "", err
 	}
 	// 回调地址只在保存时校验过，访问 IdP 之前按租户当前的域名和部署配置复查，失效时返回配置错误。
-	if err := identitySourceCallbacksTrusted(ctx, source.TenantId, cfg); err != nil {
+	if err := identitySourceCallbacksTrusted(ctx, source.TenantId, source.Id, cfg); err != nil {
 		return "", "", err
 	}
 	state, err := identityNonce()
@@ -139,6 +139,10 @@ func (s *sIdentitySource) Callback(ctx context.Context, state, code, browser str
 	ctx, source, cfg, err := publicIdentitySource(ctx, ticket.SourceId)
 	if err != nil || source.Version != ticket.SourceVersion {
 		return nil, directory.ErrCredentials
+	}
+	// 票据已经作废；兑换授权码或取出 SAML 结果之前再复查回调地址，发起之后才转走的域名拿到票据也兑换不了。
+	if err := identitySourceCallbacksTrusted(ctx, source.TenantId, source.Id, cfg); err != nil {
+		return nil, err
 	}
 	if cfg.Kind == "saml" {
 		if code != "saml" {

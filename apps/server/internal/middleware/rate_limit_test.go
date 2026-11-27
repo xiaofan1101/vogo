@@ -6,7 +6,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -18,6 +17,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/security/ratelimit"
+	systemservice "vogo/internal/service/system"
 	"vogo/internal/tenancy"
 )
 
@@ -171,25 +171,34 @@ func TestRateLimitRejectsWithTooManyRequests(t *testing.T) {
 	}
 }
 
-// 后台按“租户 + 账号”和“租户”两级计数（只由后台中间件计一次）；开放接口先检查 IP 桶的鉴权失败次数，再按凭据格式决定是否计凭据
-// （publicKey 另按“凭据 + IP 桶”计数）；测试服务从 IPv4 回环地址访问，网络桶就是 IP 桶，不另外计数；
-// 健康检查不计数。
+// 后台按“租户 + 账号”和“租户”两级计数（只由后台中间件计一次）；开放接口按凭据验签结果决定是否计凭据
+// （publicKey 另按“凭据 + IP 桶”计数），伪造或改动过的凭据只计 IP 桶；测试服务从 IPv4 回环地址访问，网络桶就是 IP 桶，
+// 不另外计数；健康检查不计数。
 func TestRateLimitCountsTheExpectedSubjects(t *testing.T) {
 	store := &stubRateStore{}
 	useRateStore(t, store)
 	base := startRateLimitServer(t)
 
-	token := "Bearer vogo_api_" + strings.Repeat("a", 32) + "_" + strings.Repeat("b", 64)
+	token, _, _, err := systemservice.NewManagedAPIToken(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	publicKey, err := systemservice.NewManagedAPIPublicKey(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, test := range []struct {
 		path   string
 		header http.Header
 		keys   []int
 	}{
 		{"/api/v1/admin/user/list", nil, []int{2}},
-		{"/api/v1/configs/app/default/application", http.Header{"Authorization": {token}}, []int{3}},
-		{"/api/v1/configs/app/default/application?publicKey=pub_" + strings.Repeat("c", 32), nil, []int{4}},
-		{"/api/v1/configs/app/default/application?publicKey=not-a-key", nil, []int{2}},
-		{"/api/v1/configs/app/default/application", http.Header{"Authorization": {"Basic abc"}}, []int{2}},
+		{"/api/v1/configs/app/default/application", http.Header{"Authorization": {"Bearer " + token}}, []int{2}},
+		{"/api/v1/configs/app/default/application", http.Header{"Authorization": {"Bearer " + tamperToken(token)}}, []int{1}},
+		{"/api/v1/configs/app/default/application?publicKey=" + publicKey, nil, []int{3}},
+		{"/api/v1/configs/app/default/application?publicKey=" + tamperToken(publicKey), nil, []int{1}},
+		{"/api/v1/configs/app/default/application?publicKey=not-a-key", nil, []int{1}},
+		{"/api/v1/configs/app/default/application", http.Header{"Authorization": {"Basic abc"}}, []int{1}},
 		{"/api/v1/health", nil, nil},
 	} {
 		before := len(store.calls())

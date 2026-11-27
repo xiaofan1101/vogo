@@ -15,10 +15,11 @@ import (
 )
 
 const (
-	// configReleaseRetainedPerNamespace 是每个命名空间保留的已发布记录条数（状态 published、stopped，含全量、灰度和回滚）。
+	// ReleaseRetainedPerNamespace 是每个命名空间保留的已发布记录条数（状态 published、stopped，含全量、灰度和回滚）。
+	// 发布记录列表接口把它返回给前端提示，页面不另写一份。
 	// 每条记录带一份完整快照，命名空间配置内容上限 8 MiB，最坏 100 × 8 MiB ≈ 800 MiB；常见配置只有几 KB 到几百 KB，
 	// 每天发布几次也能保留数周到数月的可回滚历史。与流程中心“保留最近 100 个发布版本”一致。
-	configReleaseRetainedPerNamespace = 100
+	ReleaseRetainedPerNamespace = 100
 	// configRejectedReleaseRetainedPerNamespace 是每个命名空间保留的已驳回申请条数，与已发布记录分开计数，驳回不会挤掉可回滚的版本。
 	// 驳回的申请从未生效、不能作为回滚目标，只用于查看近期被驳回的内容和审批意见（审批动作另记在操作日志）；
 	// 20 条足够覆盖近期的审批往来，最坏占用 20 × 8 MiB。
@@ -46,7 +47,7 @@ type releaseRetentionPolicy struct {
 
 func defaultReleaseRetentionPolicy() releaseRetentionPolicy {
 	return releaseRetentionPolicy{
-		PublishedPerNamespace: configReleaseRetainedPerNamespace,
+		PublishedPerNamespace: ReleaseRetainedPerNamespace,
 		RejectedPerNamespace:  configRejectedReleaseRetainedPerNamespace,
 		BatchSize:             configReleaseCleanupBatchSize,
 		TimeBudget:            configReleaseCleanupTimeBudget,

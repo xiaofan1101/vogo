@@ -1,6 +1,7 @@
 package backup
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"testing"
@@ -10,7 +11,7 @@ import (
 )
 
 func TestManagedAPIRestoreDoesNotResurrectAccess(t *testing.T) {
-	_, key, hash, err := systemservice.NewManagedAPIToken()
+	_, key, hash, err := systemservice.NewManagedAPIToken(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -18,7 +19,7 @@ func TestManagedAPIRestoreDoesNotResurrectAccess(t *testing.T) {
 		"open_api_token":        json.RawMessage(fmt.Sprintf(`[{"id":1,"status":1,"token_key":%q,"secret_hash":%q}]`, key, hash)),
 		"open_api_registration": json.RawMessage(`[{"id":2,"status":1,"public_key":"pub_old","auth_mode":"public"}]`),
 	}
-	if err := prepareManagedAPIRestore(tables); err != nil {
+	if err := prepareManagedAPIRestore(context.Background(), tables); err != nil {
 		t.Fatal(err)
 	}
 	tokens, err := snapshot.DecodeRestoreRows(tables["open_api_token"])

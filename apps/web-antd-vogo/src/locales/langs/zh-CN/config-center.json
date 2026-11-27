@@ -180,7 +180,7 @@
     "newValue": "新值",
     "oldValue": "原值",
     "records": "发布记录",
-    "recordsDescription": "不可变版本、审批与灰度状态；每个命名空间保留最近 100 个已发布版本，更早的自动清理后不能再回滚",
+    "recordsDescription": "不可变版本、审批与灰度状态；每个命名空间保留最近 {count} 个已发布版本，更早的自动清理后不能再回滚",
     "reject": "驳回",
     "rejectEffect": "驳回后申请结束，草稿仍保留。",
     "rejectRequest": "驳回发布申请",

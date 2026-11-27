@@ -29,10 +29,12 @@ const (
 	attachmentDownloadSigningKeyDomain     = "vogo/jwt-access-derived-key/attachment-download/v1"
 )
 
-type jwtSecrets struct {
-	access       string
-	refresh      string
-	memberAccess string
+// startupSecrets 是启动时校验的签名密钥：三个 JWT 密钥和开放接口凭据签名密钥。
+type startupSecrets struct {
+	access            string
+	refresh           string
+	memberAccess      string
+	openAPICredential string
 }
 
 // JwtClaims JWT 载荷
@@ -66,33 +68,37 @@ type RefreshJwtClaims struct {
 	jwt.RegisteredClaims
 }
 
-// ValidateStartupSecurity 校验 JWT 与数据库角色启动配置。
+// ValidateStartupSecurity 校验签名密钥（JWT、开放接口凭据）与数据库角色启动配置。
 func ValidateStartupSecurity(ctx context.Context) error {
-	secrets, err := loadJWTSecrets(ctx)
+	secrets, err := loadStartupSecrets(ctx)
 	if err != nil {
 		return err
 	}
 	mode := gmode.Mode()
-	if err = validateJWTSecretsForMode(mode, secrets); err != nil {
+	if err = validateStartupSecretsForMode(mode, secrets); err != nil {
 		return err
 	}
 	return validateCurrentDatabaseRole(ctx, mode)
 }
 
-func loadJWTSecrets(ctx context.Context) (jwtSecrets, error) {
+func loadStartupSecrets(ctx context.Context) (startupSecrets, error) {
 	access, err := jwtConfigString(ctx, "jwt.accessSecret")
 	if err != nil {
-		return jwtSecrets{}, err
+		return startupSecrets{}, err
 	}
 	refresh, err := jwtConfigString(ctx, "jwt.refreshSecret")
 	if err != nil {
-		return jwtSecrets{}, err
+		return startupSecrets{}, err
 	}
 	memberAccess, err := jwtConfigString(ctx, "jwt.memberAccessSecret")
 	if err != nil {
-		return jwtSecrets{}, err
+		return startupSecrets{}, err
 	}
-	return jwtSecrets{access: access, refresh: refresh, memberAccess: memberAccess}, nil
+	openAPICredential, err := jwtConfigString(ctx, openAPICredentialSecretKey)
+	if err != nil {
+		return startupSecrets{}, err
+	}
+	return startupSecrets{access: access, refresh: refresh, memberAccess: memberAccess, openAPICredential: openAPICredential}, nil
 }
 
 func jwtConfigString(ctx context.Context, key string) (string, error) {
@@ -103,7 +109,7 @@ func jwtConfigString(ctx context.Context, key string) (string, error) {
 	return value.String(), nil
 }
 
-func validateJWTSecretsForMode(mode string, secrets jwtSecrets) error {
+func validateStartupSecretsForMode(mode string, secrets startupSecrets) error {
 	configured := []struct {
 		key          string
 		value        string
@@ -112,6 +118,7 @@ func validateJWTSecretsForMode(mode string, secrets jwtSecrets) error {
 		{key: "jwt.accessSecret", value: secrets.access, defaultValue: repositoryDefaultJWTAccessSecret},
 		{key: "jwt.refreshSecret", value: secrets.refresh, defaultValue: repositoryDefaultJWTRefreshSecret},
 		{key: "jwt.memberAccessSecret", value: secrets.memberAccess, defaultValue: repositoryDefaultJWTMemberAccessSecret},
+		{key: openAPICredentialSecretKey, value: secrets.openAPICredential, defaultValue: repositoryDefaultOpenAPICredentialSecret},
 	}
 	for _, item := range configured {
 		if strings.TrimSpace(item.value) == "" {

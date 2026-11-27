@@ -39,21 +39,15 @@ func AuthorizeManagedOpenAPI(ctx context.Context, code, token, publicKey string)
 	if err := validateOpenAPIPermissions([]string{code}); err != nil {
 		return identity, managedAPIDenied()
 	}
+	// 先在进程内验签：伪造或改动过的凭据不查库直接拒绝。
+	public, key, err := managedAPICredential(ctx, token, publicKey)
+	if err != nil {
+		return identity, err
+	}
 	kind := "token"
-	key := ""
-	if publicKey != "" {
-		if token != "" || !managedPublicPattern.MatchString(publicKey) {
-			return identity, managedAPIDenied()
-		}
+	if public {
 		kind = "public"
-		key = publicKey
 		identity.Public = true
-	} else {
-		var err error
-		key, err = managedAPITokenKey(token)
-		if err != nil {
-			return identity, err
-		}
 	}
 	var locator entity.OpenApiAccessLocator
 	if err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
@@ -71,7 +65,7 @@ func AuthorizeManagedOpenAPI(ctx context.Context, code, token, publicKey string)
 	} else {
 		identity.TokenId = locator.RecordId
 	}
-	err := tenancy.Service().WithTenantContext(ctx, identity.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.Service().WithTenantContext(ctx, identity.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		if !identity.Public {
 			var row entity.OpenApiToken
 			if err := dao.OpenApiToken.Ctx(ctx).TX(tx).Fields("id,secret_hash,token_key").Where(do.OpenApiToken{TenantId: identity.TenantId, Id: identity.TokenId, TokenKey: key}).Scan(&row); err != nil && !dbmodel.IsNoRows(err) {

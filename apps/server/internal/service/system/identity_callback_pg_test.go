@@ -29,9 +29,14 @@ const (
 	callbackOtherDomain    = "tenant-b.example"
 )
 
-// callbackRejected 回调地址被归属校验拒绝（而不是其他原因失败）。
+// callbackRejected 保存身份源时回调地址被归属校验拒绝（而不是其他原因失败），管理员看到具体原因。
 func callbackRejected(err error) bool {
 	return err != nil && strings.Contains(err.Error(), "授权回调必须使用当前租户登记的域名")
+}
+
+// loginCallbackRejected 登录入口（发起、SAML 跳转、兑换）因回调地址失效被拒绝：登录用户只看到通用提示，不暴露归属规则。
+func loginCallbackRejected(err error) bool {
+	return err != nil && err.Error() == identityCallbackUntrustedMessage
 }
 
 func callbackOIDCSource(name, redirect string) model.IdentitySourceInput {
@@ -168,10 +173,10 @@ func registerCallbackDomain(tx gdb.TX, tenant, domain string) error {
 	return err
 }
 
-// authorizeRejectedByCallback 发起企业登录必须被回调归属校验拒绝（明确的配置错误，不是凭据错误），且不留下登录票据。
+// authorizeRejectedByCallback 发起企业登录必须被回调归属校验拒绝（通用的配置失效提示，不是凭据错误），且不留下登录票据。
 func authorizeRejectedByCallback(ctx context.Context, tx gdb.TX, id int64) error {
 	location, browser, err := IdentitySource().Authorize(ctx, id)
-	if !callbackRejected(err) {
+	if !loginCallbackRejected(err) {
 		return fmt.Errorf("login started although the saved callback no longer belongs to the tenant: location=%q err=%v", location, err)
 	}
 	if location != "" || browser != "" {
@@ -342,7 +347,7 @@ func TestIdentitySAMLACSRechecksCallbacksBeforeRedirectPostgres(t *testing.T) {
 		if err := registerCallbackDomain(tx, consts.DefaultTenantId, ""); err != nil {
 			return err
 		}
-		if target, err := finishIdentitySAMLACS(ctx, source, cfg, ticket, result, state); !callbackRejected(err) {
+		if target, err := finishIdentitySAMLACS(ctx, source, cfg, ticket, result, state); !loginCallbackRejected(err) {
 			return fmt.Errorf("SAML result was sent to a return page that no longer belongs to the tenant: target=%q err=%v", target, err)
 		}
 		if n, err := pending(); err != nil || n != 1 {
@@ -360,6 +365,72 @@ func TestIdentitySAMLACSRechecksCallbacksBeforeRedirectPostgres(t *testing.T) {
 		}
 		if n, err := pending(); err != nil || n != 0 {
 			return fmt.Errorf("the accepted SAML result was not staged: pending=%d err=%v", n, err)
+		}
+		return nil
+	})
+}
+
+// 修复前回调地址只在发起登录和 SAML 跳转前复查：授权码、SAML 结果送出之后到前端兑换之前（OIDC 发现期间、票据 5 分钟有效期内），
+// 域名可能已经被删除或转给别的租户，拿到授权码和票据的新域名持有人照样能兑换登录。兑换时必须再复查一次，
+// 失效时拒绝并作废票据；回调仍可信时照常进入登录。
+func TestIdentityCallbackRechecksCallbacksBeforeExchangePostgres(t *testing.T) {
+	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("g", 32))
+	t.Setenv("VOGO_CORS_ALLOWED_ORIGINS", callbackPlatformOrigin)
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		ctx = callbackLoginContext(ctx)
+		if err := registerCallbackDomain(tx, consts.DefaultTenantId, callbackPlatformDomain); err != nil {
+			return err
+		}
+		redirect := "https://" + callbackPlatformDomain + "/auth/identity-callback"
+		in, err := callbackSAMLLogin("exchange recheck", redirect, callbackPlatformOrigin+directory.SAMLACSPath)
+		if err != nil {
+			return err
+		}
+		id, err := IdentitySource().Save(ctx, in)
+		if err != nil {
+			return err
+		}
+		source, err := sourceTx(ctx, tx, id, false)
+		if err != nil {
+			return err
+		}
+		cfg, err := sourceConfig(ctx, source)
+		if err != nil {
+			return err
+		}
+		stage := func() (state, browser string, ticketID int64, err error) {
+			state, _ = identityNonce()
+			browser, _ = identityNonce()
+			ticket := entity.AdminIdentityTicket{Id: utility.GenID(), TenantId: source.TenantId, SourceId: id, SourceVersion: source.Version}
+			if err := dbmodel.RequireOne(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Data(do.AdminIdentityTicket{Id: ticket.Id, TenantId: ticket.TenantId, SourceId: id, SourceVersion: source.Version, StateHash: identityHash(state), BrowserHash: identityHash(browser), ExpiresAt: gtime.New(time.Now().Add(time.Minute))}).Insert()); err != nil {
+				return "", "", 0, err
+			}
+			result := identitySAMLResult{User: directory.User{ID: "exchange-subject", Username: "exchange-user", Active: true}, ValidUntil: time.Now().Add(time.Minute)}
+			_, err = finishIdentitySAMLACS(ctx, source, cfg, ticket, result, state)
+			return state, browser, ticket.Id, err
+		}
+		state, browser, ticketID, err := stage()
+		if err != nil {
+			return fmt.Errorf("staging a SAML result with trusted callbacks failed: %w", err)
+		}
+		if err := registerCallbackDomain(tx, consts.DefaultTenantId, ""); err != nil {
+			return err
+		}
+		if out, err := IdentitySource().Callback(ctx, state, "saml", browser); !loginCallbackRejected(err) {
+			return fmt.Errorf("a staged login was exchanged after its return page left the tenant: out=%v err=%v", out, err)
+		}
+		if n, err := dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Where(do.AdminIdentityTicket{TenantId: source.TenantId, Id: ticketID}).Count(); err != nil || n != 0 {
+			return fmt.Errorf("the rejected ticket must be consumed: remaining=%d err=%v", n, err)
+		}
+		if err := registerCallbackDomain(tx, consts.DefaultTenantId, callbackPlatformDomain); err != nil {
+			return err
+		}
+		state, browser, _, err = stage()
+		if err != nil {
+			return err
+		}
+		if _, err := IdentitySource().Callback(ctx, state, "saml", browser); loginCallbackRejected(err) {
+			return fmt.Errorf("a login whose callbacks still belong to the tenant was rejected: %w", err)
 		}
 		return nil
 	})

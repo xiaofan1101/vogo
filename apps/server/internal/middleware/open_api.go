@@ -77,6 +77,9 @@ func openAPIBearerToken(r *ghttp.Request) (string, bool) {
 	return parts[1], true
 }
 
+// authorizeManagedOpenAPI 是门禁的凭据校验（查库），测试可替换。
+var authorizeManagedOpenAPI = systemservice.AuthorizeManagedOpenAPI
+
 func OpenAPIGuard(r *ghttp.Request) {
 	route := r.URL.Path
 	if !strings.HasPrefix(route, "/api/") {
@@ -97,16 +100,11 @@ func OpenAPIGuard(r *ghttp.Request) {
 	}
 	token, ok := openAPIBearerToken(r)
 	if !ok {
-		recordInvalidOpenAPICredential(r)
 		denied()
 		return
 	}
-	identity, err := systemservice.AuthorizeManagedOpenAPI(r.GetCtx(), code, token, r.GetQuery("publicKey").String())
+	identity, err := authorizeManagedOpenAPI(r.GetCtx(), code, token, r.GetQuery("publicKey").String())
 	if err != nil {
-		// 凭据不存在、停用、过期、不匹配或无权调用都计为鉴权失败；数据库等内部错误不计。
-		if gerror.Code(err).Code() == consts.CodeNoPermission {
-			recordInvalidOpenAPICredential(r)
-		}
 		r.SetError(err)
 		return
 	}

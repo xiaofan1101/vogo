@@ -34,8 +34,8 @@ const (
 	ClassAdminStream Class = "admin.stream"
 	// ClassAdminAuth 后台未登录的认证入口（登录、刷新、退出、企业登录），按 IP 桶计数。
 	ClassAdminAuth Class = "admin.auth"
-	// ClassOpenAPI 开放接口（Token 或 publicKey），按凭据和 IP 桶计数（publicKey 另按“凭据 + IP 桶”和“凭据 + 网络桶”计数），
-	// 并先检查来源 IP 桶和网络桶的鉴权失败次数。
+	// ClassOpenAPI 开放接口（Token 或 publicKey），按凭据和 IP 桶计数（publicKey 另按“凭据 + IP 桶”和“凭据 + 网络桶”计数）。
+	// 凭据先验签，伪造或改动过的凭据按 CredentialNone 单独计 IP 桶，不占有效凭据的 IP 桶额度。
 	ClassOpenAPI Class = "open.api"
 	// ClassOpenStream 开放接口的配置长轮询：每次建立长轮询计一次，等待期间不计数，并发由长轮询自己的上限控制。
 	ClassOpenStream Class = "open.stream"
@@ -53,7 +53,7 @@ type CredentialKind string
 const (
 	CredentialToken  CredentialKind = "token"
 	CredentialPublic CredentialKind = "public"
-	// CredentialNone 没有凭据或凭据格式不对，开放接口门禁会直接拒绝，只按 IP 桶计数。
+	// CredentialNone 没有凭据，或凭据格式、签名不对，开放接口门禁不查库直接拒绝，只按 IP 桶计数。
 	CredentialNone CredentialKind = "none"
 )
 
@@ -181,19 +181,6 @@ var openLimits = map[Class]map[CredentialKind]Limits{
 		CredentialNone: {PerIP: 60},
 	},
 }
-
-// InvalidOpenAPICredentialsPerIP 是单个 IP 桶每分钟允许的开放接口鉴权失败次数（凭据不存在、停用、过期、不匹配或格式不对）。
-// 限流按凭据计数之前只能按格式判断凭据，伪造格式合法的 Token 或 publicKey 就能拿到有效凭据的额度，每次换一个随机 Key ID
-// 还能分散凭据维度，让门禁持续查库。门禁每次鉴权失败按来源 IP 桶计一次，达到上限后该 IP 桶在窗口结束前的开放接口请求
-// 由限流中间件直接返回 429，不再进入门禁查库。正常客户端的凭据错误会持续失败、需要修正配置，每分钟 60 次足够发现问题；
-// 代价是同一出口 IP 后凭据失效的客户端过多时，同一出口的有效凭据也会被暂时拒绝，应尽快修正失效的配置。
-const InvalidOpenAPICredentialsPerIP = 60
-
-// InvalidOpenAPICredentialsPerNetwork 是单个网络桶（IPv6 /48）每分钟允许的开放接口鉴权失败次数。只按 /64 封禁时，
-// 拿到一个 /48 的攻击者被封一个 /64 就换下一个，门禁照样持续查库；同一 /48 合计到 clientip.NetworkBucketIPShares 个 IP 桶的
-// 失败额度后，整个 /48 在窗口结束前被拒绝。代价同上：同一站点凭据失效的客户端分布在多个子网时，整个站点会被暂时拒绝。
-// IPv4 的网络桶就是 IP 桶本身，不另外计数。
-const InvalidOpenAPICredentialsPerNetwork = InvalidOpenAPICredentialsPerIP * clientip.NetworkBucketIPShares
 
 // LimitsFor 返回类别在给定凭据类型下的上限；ok 为 false 表示该类别不计数。
 func LimitsFor(class Class, kind CredentialKind) (Limits, bool) {

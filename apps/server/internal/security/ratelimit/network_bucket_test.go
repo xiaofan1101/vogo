@@ -62,44 +62,8 @@ func ruleKey(t *testing.T, rules []rule, dimension Dimension) string {
 	return ""
 }
 
-// 鉴权失败计数在 IP 桶之外再按 /48 计：同一 /48 内换 /64 继续制造鉴权失败，合计达到 InvalidOpenAPICredentialsPerNetwork 后，
-// 整个 /48 在窗口结束前的开放接口请求都被拒绝；其他 /48 不受影响；IPv4 仍只按单个地址封禁。
-func TestInvalidCredentialFailuresThrottleIPv6Slash48(t *testing.T) {
-	now := time.Unix(1_700_000_000, 0)
-	limiter := limiterWith(&countingStore{err: errors.New("redis down")}, now)
-	ctx := context.Background()
-	for slash64 := range clientip.NetworkBucketIPShares {
-		ip := fmt.Sprintf("2001:db8:1:%x::1", slash64)
-		for range InvalidOpenAPICredentialsPerIP {
-			limiter.RecordInvalidCredential(ctx, ip)
-		}
-	}
-	token := func(ip string) Subject {
-		return Subject{ClientIP: ip, CredentialKind: CredentialToken, Credential: "0123456789abcdef0123456789abcdef"}
-	}
-	for _, class := range []Class{ClassOpenAPI, ClassOpenStream} {
-		decision := limiter.Allow(ctx, class, token("2001:db8:1:ff::1"))
-		if decision.Allowed || decision.Dimension != DimensionInvalidCredentialNetwork || decision.RetryAfter <= 0 {
-			t.Fatalf("%s: a fresh /64 of a /48 over the invalid credential limit must be rejected before the gate, got %+v", class, decision)
-		}
-	}
-	if decision := limiter.Allow(ctx, ClassOpenAPI, token("2001:db8:2::1")); !decision.Allowed {
-		t.Fatalf("another /48 must not be affected, got %+v", decision)
-	}
-	for range InvalidOpenAPICredentialsPerIP {
-		limiter.RecordInvalidCredential(ctx, "203.0.113.1")
-	}
-	if decision := limiter.Allow(ctx, ClassOpenAPI, token("203.0.113.1")); decision.Allowed || decision.Dimension != DimensionInvalidCredential {
-		t.Fatalf("an IPv4 address over the invalid credential limit must be rejected, got %+v", decision)
-	}
-	if decision := limiter.Allow(ctx, ClassOpenAPI, token("203.0.113.2")); !decision.Allowed {
-		t.Fatalf("IPv4 addresses are still blocked one by one, got %+v", decision)
-	}
-}
-
-// 带公开凭据的开放接口请求在 IP、凭据、凭据 + IP 桶、凭据 + 网络桶四个 scope 各建一个键，门禁拒绝后鉴权失败计数又在
-// IP 桶和网络桶两个 scope 各建一个键。攻击者用随机凭据和随机 /48 同时刷满这六个 scope 时，后台账号等其他 scope 的新主体
-// 仍然单独计数，不会被挤进溢出计数。
+// 带公开凭据的开放接口请求在 IP、凭据、凭据 + IP 桶、凭据 + 网络桶四个 scope 各建一个键。攻击者用随机凭据和随机 /48
+// 同时刷满这四个 scope 时，后台账号等其他 scope 的新主体仍然单独计数，不会被挤进溢出计数。
 func TestLocalCountersReserveRoomWhenOpenAPIFloodsEveryScope(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 	limiter := limiterWith(&countingStore{err: errors.New("redis down")}, now)
@@ -107,15 +71,12 @@ func TestLocalCountersReserveRoomWhenOpenAPIFloodsEveryScope(t *testing.T) {
 	for i := range localMaxKeys / 2 {
 		subject := Subject{ClientIP: fmt.Sprintf("2001:db8:%x::1", i), CredentialKind: CredentialPublic, Credential: fmt.Sprintf("pub_%032x", i)}
 		limiter.Allow(ctx, ClassOpenAPI, subject)
-		limiter.RecordInvalidCredential(ctx, subject.ClientIP)
 	}
 	flooded := []string{
 		string(ClassOpenAPI) + "|" + string(DimensionIP),
 		string(ClassOpenAPI) + "|" + string(DimensionCredential),
 		string(ClassOpenAPI) + "|" + string(DimensionCredentialIP),
 		string(ClassOpenAPI) + "|" + string(DimensionCredentialNetwork),
-		invalidCredentialScope + "|" + string(DimensionInvalidCredential),
-		invalidCredentialScope + "|" + string(DimensionInvalidCredentialNetwork),
 	}
 	for i := range limiter.local.shards {
 		for _, scope := range flooded {

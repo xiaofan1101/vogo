@@ -4686,6 +4686,11 @@
             },
             "type": "array"
           },
+          "retainedPerNamespace": {
+            "description": "每个命名空间保留的已发布记录条数，更早的自动清理后不能再回滚",
+            "format": "int32",
+            "type": "integer"
+          },
           "total": {
             "format": "int32",
             "type": "integer"

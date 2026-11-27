@@ -309,7 +309,7 @@ func TestReleaseRetentionDrainsBacklogInBatchesPostgres(t *testing.T) {
 	scope := newReleaseRetentionTenant(t)
 	policy := defaultReleaseRetentionPolicy()
 	const excess = 2*configReleaseCleanupBatchSize + configReleaseCleanupBatchSize/2
-	total := configReleaseRetainedPerNamespace + excess
+	total := ReleaseRetainedPerNamespace + excess
 	ns := seedRetentionNamespace(t, scope, releaseChain(total), fmt.Sprintf("v%d", total), "")
 
 	exhausted := policy
@@ -331,10 +331,10 @@ func TestReleaseRetentionDrainsBacklogInBatchesPostgres(t *testing.T) {
 		t.Fatalf("the next run must drain the backlog in batches: deleted=%d drained=%v, want %d", deleted, drained, want)
 	}
 	remaining := ns.remainingReleases(t, scope)
-	if len(remaining) != configReleaseRetainedPerNamespace+1 {
-		t.Fatalf("remaining releases = %d, want %d", len(remaining), configReleaseRetainedPerNamespace+1)
+	if len(remaining) != ReleaseRetainedPerNamespace+1 {
+		t.Fatalf("remaining releases = %d, want %d", len(remaining), ReleaseRetainedPerNamespace+1)
 	}
-	oldestKept := fmt.Sprintf("v%d", total-configReleaseRetainedPerNamespace)
+	oldestKept := fmt.Sprintf("v%d", total-ReleaseRetainedPerNamespace)
 	if _, ok := remaining[oldestKept]; !ok {
 		t.Fatalf("the base of the oldest retained release %s must be kept", oldestKept)
 	}

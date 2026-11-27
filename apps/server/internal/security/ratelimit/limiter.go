@@ -32,9 +32,10 @@ const (
 	// localPruneInterval 每个分片清理过期窗口的最短间隔。清理按时间触发，不随请求次数增加：满载时也不会每个请求都扫描一遍。
 	// 窗口是 1 分钟，5 秒清理一次时过期键最多多留 5 秒。
 	localPruneInterval = 5 * time.Second
-	// localScopeShareDivisor 一个“类别 + 维度”在每个分片里最多占 1/4 的位置。开放接口一次带公开凭据的请求会在
-	// IP、凭据、凭据 + IP 三个 scope 各建一个键，攻击者同时刷满这三个也还剩 1/4 给后台账号、回调等其他 scope。
-	localScopeShareDivisor = 4
+	// localScopeShareDivisor 一个“类别 + 维度”在每个分片里最多占 1/8 的位置。开放接口一次带公开凭据的 IPv6 请求会在
+	// IP、凭据、凭据 + IP 桶、凭据 + 网络桶四个 scope 各建一个键，门禁拒绝后鉴权失败计数又在 IP 桶、网络桶两个 scope
+	// 各建一个键；攻击者同时刷满这六个也还剩 1/4 给后台账号、回调等其他 scope。每个 scope 每个进程仍有约 1.2 万个位置。
+	localScopeShareDivisor = 8
 	// localOverflowLimitFactor scope 份额用完后，新主体共用的溢出计数阈值是单个主体上限的 50 倍：
 	// 一个主体的流量占不满它，满载期间新来的正常客户端仍有余量；总量仍然有界。
 	localOverflowLimitFactor = 50
@@ -75,9 +76,13 @@ const (
 	DimensionCredential Dimension = "credential"
 	// DimensionCredentialIP 是单个开放接口凭据在单个来源 IP 桶内的次数（只用于 publicKey）。
 	DimensionCredentialIP Dimension = "credential_ip"
-	DimensionIP           Dimension = "ip"
+	// DimensionCredentialNetwork 是单个开放接口凭据在单个来源网络桶（IPv6 /48）内的次数（只用于 publicKey）。
+	DimensionCredentialNetwork Dimension = "credential_network"
+	DimensionIP                Dimension = "ip"
 	// DimensionInvalidCredential 是来源 IP 桶的开放接口鉴权失败次数。
 	DimensionInvalidCredential Dimension = "invalid_credential"
+	// DimensionInvalidCredentialNetwork 是来源网络桶（IPv6 /48）的开放接口鉴权失败次数。
+	DimensionInvalidCredentialNetwork Dimension = "invalid_credential_network"
 )
 
 // Subject 是一次请求的调用主体，缺少的字段不参与对应维度的计数。
@@ -88,6 +93,8 @@ type Subject struct {
 	CredentialKind CredentialKind
 	// Credential 是开放接口凭据的定位标识（Token 的 Key ID 或 publicKey），只以哈希形式进入 Redis 键。
 	Credential string
+	// TenantScale 是租户的后台额度倍率（租户配额 rate_limit_scale），后台租户额度按它缩放；0 表示按 DefaultTenantScale。
+	TenantScale int
 }
 
 // Decision 是限流结果。
@@ -149,10 +156,10 @@ func (l *Limiter) Allow(ctx context.Context, class Class, subject Subject) Decis
 	return l.evaluate(ctx, rules)
 }
 
-// RecordInvalidCredential 为来源 IP 桶记一次开放接口鉴权失败。达到 InvalidOpenAPICredentialsPerIP 后，
-// Allow 在窗口结束前直接拒绝该 IP 桶的开放接口请求，请求不再进入门禁查库。
+// RecordInvalidCredential 为来源 IP 桶和网络桶各记一次开放接口鉴权失败。IP 桶达到 InvalidOpenAPICredentialsPerIP、
+// 或网络桶达到 InvalidOpenAPICredentialsPerNetwork 后，Allow 在窗口结束前直接拒绝该来源的开放接口请求，请求不再进入门禁查库。
 func (l *Limiter) RecordInvalidCredential(ctx context.Context, clientIP string) {
-	l.evaluate(ctx, []rule{invalidCredentialRule(clientIP, false)})
+	l.evaluate(ctx, invalidCredentialRules(clientIP, false))
 }
 
 // evaluate 在 Redis 上检查并计数；Redis 不可用时退回本进程计数。
@@ -221,8 +228,11 @@ const (
 	errRedisUnavailable = replyError("限流计数 Redis 未配置")
 )
 
-// invalidCredentialScope 是开放接口鉴权失败计数的键空间，全部开放接口类别共用同一个按 IP 桶的计数。
+// invalidCredentialScope 是开放接口鉴权失败计数的键空间，全部开放接口类别共用同一组按 IP 桶和网络桶的计数。
 const invalidCredentialScope = "open.invalid_credential"
+
+// dimensionNetwork 是网络桶计数键里的来源标记，与 IP 桶的 DimensionIP 区分。
+const dimensionNetwork = "network"
 
 // hashedKey 拼出计数键；租户、账号、IP 和凭据都只以哈希进入 Redis。
 func hashedKey(parts ...string) string {
@@ -230,15 +240,27 @@ func hashedKey(parts ...string) string {
 	return keyPrefix + hex.EncodeToString(sum[:])
 }
 
-// invalidCredentialRule 返回来源 IP 桶的开放接口鉴权失败计数；checkOnly 为真时只检查，不计数。
-func invalidCredentialRule(clientIP string, checkOnly bool) rule {
-	return rule{
+// invalidCredentialRules 返回来源 IP 桶和网络桶的开放接口鉴权失败计数；checkOnly 为真时只检查，不计数。
+// 网络桶与 IP 桶相同（IPv4、无法解析的地址）时只有 IP 桶一级。
+func invalidCredentialRules(clientIP string, checkOnly bool) []rule {
+	ipBucket := clientip.Bucket(clientIP)
+	rules := []rule{{
 		dimension: DimensionInvalidCredential,
-		key:       hashedKey(invalidCredentialScope, string(DimensionIP), clientip.Bucket(clientIP)),
+		key:       hashedKey(invalidCredentialScope, string(DimensionIP), ipBucket),
 		scope:     invalidCredentialScope + "|" + string(DimensionInvalidCredential),
 		limit:     InvalidOpenAPICredentialsPerIP,
 		checkOnly: checkOnly,
+	}}
+	if network := clientip.NetworkBucket(clientIP); network != ipBucket {
+		rules = append(rules, rule{
+			dimension: DimensionInvalidCredentialNetwork,
+			key:       hashedKey(invalidCredentialScope, dimensionNetwork, network),
+			scope:     invalidCredentialScope + "|" + string(DimensionInvalidCredentialNetwork),
+			limit:     InvalidOpenAPICredentialsPerNetwork,
+			checkOnly: checkOnly,
+		})
 	}
+	return rules
 }
 
 // rulesFor 按类别上限和调用主体生成本次要检查的计数。
@@ -253,8 +275,8 @@ func rulesFor(class Class, subject Subject) []rule {
 	}
 	var rules []rule
 	if _, open := openLimits[class]; open {
-		// 开放接口先检查来源 IP 桶的鉴权失败次数：凭据维度只按格式区分，伪造格式合法的凭据也要在这里被挡住。
-		rules = append(rules, invalidCredentialRule(subject.ClientIP, true))
+		// 开放接口先检查来源 IP 桶和网络桶的鉴权失败次数：凭据维度只按格式区分，伪造格式合法的凭据也要在这里被挡住。
+		rules = append(rules, invalidCredentialRules(subject.ClientIP, true)...)
 	}
 	add := func(dimension Dimension, limit int, parts ...string) {
 		if limit <= 0 {
@@ -267,15 +289,19 @@ func rulesFor(class Class, subject Subject) []rule {
 		add(DimensionUser, limits.PerUser, subject.TenantID, strconv.FormatInt(subject.UserID, 10))
 	}
 	if subject.TenantID != "" {
-		add(DimensionTenant, limits.PerTenant, subject.TenantID)
+		add(DimensionTenant, TenantLimit(limits, subject.TenantScale), subject.TenantID)
 	}
+	ipBucket := clientip.Bucket(subject.ClientIP)
 	if subject.Credential != "" {
-		// 先检查“凭据 + 来源 IP 桶”：某个来源到达自己的份额后被拒绝，不再消耗凭据总额度。
-		add(DimensionCredentialIP, limits.PerCredentialIP, string(kind), subject.Credential, clientip.Bucket(subject.ClientIP))
+		// 先检查“凭据 + 来源 IP 桶”和“凭据 + 来源网络桶”：某个来源到达自己的份额后被拒绝，不再消耗凭据总额度。
+		add(DimensionCredentialIP, limits.PerCredentialIP, string(kind), subject.Credential, ipBucket)
+		if network := clientip.NetworkBucket(subject.ClientIP); network != ipBucket {
+			add(DimensionCredentialNetwork, limits.PerCredentialNetwork, string(kind), subject.Credential, network)
+		}
 		add(DimensionCredential, limits.PerCredential, string(kind), subject.Credential)
 	}
 	if limits.PerIP > 0 {
-		add(DimensionIP, limits.PerIP, clientip.Bucket(subject.ClientIP))
+		add(DimensionIP, limits.PerIP, ipBucket)
 	}
 	return rules
 }

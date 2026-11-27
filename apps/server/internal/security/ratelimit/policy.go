@@ -2,7 +2,11 @@
 // 在单个接口自己的并发或配额限制之外，保证任何新接口默认也有上限。
 package ratelimit
 
-import "time"
+import (
+	"time"
+
+	"vogo/internal/security/clientip"
+)
 
 // Window 是所有计数的固定窗口长度，阈值都按“每分钟”给出。
 const Window = time.Minute
@@ -30,8 +34,8 @@ const (
 	ClassAdminStream Class = "admin.stream"
 	// ClassAdminAuth 后台未登录的认证入口（登录、刷新、退出、企业登录），按 IP 桶计数。
 	ClassAdminAuth Class = "admin.auth"
-	// ClassOpenAPI 开放接口（Token 或 publicKey），按凭据和 IP 桶计数（publicKey 另按“凭据 + IP 桶”计数），
-	// 并先检查来源 IP 桶的鉴权失败次数。
+	// ClassOpenAPI 开放接口（Token 或 publicKey），按凭据和 IP 桶计数（publicKey 另按“凭据 + IP 桶”和“凭据 + 网络桶”计数），
+	// 并先检查来源 IP 桶和网络桶的鉴权失败次数。
 	ClassOpenAPI Class = "open.api"
 	// ClassOpenStream 开放接口的配置长轮询：每次建立长轮询计一次，等待期间不计数，并发由长轮询自己的上限控制。
 	ClassOpenStream Class = "open.stream"
@@ -55,16 +59,22 @@ const (
 
 // Limits 是一个类别在每个窗口内的上限，0 表示不按该维度计数。
 type Limits struct {
-	PerUser       int // 租户内单个账号
-	PerTenant     int // 整个租户
+	PerUser int // 租户内单个账号
+	// PerTenant 整个租户。后台类别填的是默认倍率（DefaultTenantScale）下的额度，实际额度按租户倍率等比缩放，见 TenantLimit。
+	PerTenant     int
 	PerIP         int // 单个 IP 桶（IPv6 聚合到 /64）
 	PerCredential int // 单个开放接口凭据（全部来源合计）
 	// PerCredentialIP 单个开放接口凭据在单个 IP 桶内；只用于 publicKey，限制每个来源能占用的凭据总额度。
 	PerCredentialIP int
+	// PerCredentialNetwork 单个开放接口凭据在单个网络桶（IPv6 聚合到 /48）内；只用于 publicKey，
+	// 限制一个 /48 换出的大量 /64 合起来能占用的凭据总额度。IPv4 的网络桶就是 IP 桶，不另外计数。
+	PerCredentialNetwork int
 }
 
 // 后台按“租户+账号”和“租户”两级计数。账号上限挡住单个会话的脚本刷接口，租户上限保证一个租户的全部账号
-// 加起来也占不满整个服务；租户上限按十个左右同时操作的管理员留余量，单个账号用到上限也只占租户的十分之一。
+// 加起来也占不满整个服务。租户上限 = 账号上限 × 租户倍率：倍率相当于“能同时用满额度的管理员数”，默认按十个左右
+// 同时操作的管理员留余量，单个账号用到上限也只占租户的十分之一；几十到上百人同时使用的租户由平台在租户配额里调大倍率。
+// 下表的 PerTenant 是默认倍率下的值（账号上限 × DefaultTenantScale，长连接另按每人两个标签页加倍），由 TenantLimit 按倍率缩放。
 var adminLimits = map[Class]Limits{
 	// 页面切换一次约 3～10 个 GET，导出任务页 3 秒、执行详情 2 秒轮询；每秒 10 个足够连续点击，挡住脚本循环。
 	ClassAdminRead: {PerUser: 600, PerTenant: 6000},
@@ -84,7 +94,38 @@ var adminLimits = map[Class]Limits{
 	// 高成本写只由人工逐次触发（逐行切换状态、逐个触发任务也很少超过每 2 秒一次），保持较低额度。
 	ClassAdminCostlyWrite: {PerUser: 30, PerTenant: 300},
 	// EventSource 断线约 3 秒重连一次，每分钟 30 次覆盖持续重连；正常情况下一个页面只建立一次。
+	// 管理员常同时开着多个后台标签页、每页一条连接，租户额度按每人两条连接计，是账号上限 × 倍率 × 2。
 	ClassAdminStream: {PerUser: 30, PerTenant: 600},
+}
+
+// 租户后台额度倍率的取值，平台在租户配额（rate_limit_scale）里设置，保存时按 [MinTenantScale, MaxTenantScale] 校验。
+const (
+	// DefaultTenantScale 没有配置倍率时按十个左右同时用满额度的管理员计，与倍率可配置之前写死的租户额度一致。
+	DefaultTenantScale = 10
+	// MinTenantScale 至少 1 倍：租户额度不能小于单个账号的额度，否则一个账号还没用到自己的上限就被整租户拒绝。
+	MinTenantScale = 1
+	// MaxTenantScale 最多 1000 倍：后台普通读的租户额度到每分钟 60 万次（每秒 1 万次），已经超过单个服务实例的处理能力，
+	// 再大就等于不限，失去“一个租户占不满整个服务”的意义。
+	MaxTenantScale = 1000
+)
+
+// NormalizeTenantScale 把租户倍率归一到可用范围：未配置（0）或非法的负值按 DefaultTenantScale，超过上限按 MaxTenantScale。
+// 备份恢复、手工改库等绕过保存校验的值在这里兜底。
+func NormalizeTenantScale(scale int64) int {
+	switch {
+	case scale < MinTenantScale:
+		return DefaultTenantScale
+	case scale > MaxTenantScale:
+		return MaxTenantScale
+	default:
+		return int(scale)
+	}
+}
+
+// TenantLimit 返回后台类别在租户倍率 scale 下的租户额度：表里默认倍率下的额度按 scale / DefaultTenantScale 等比缩放，
+// 普通类别正好是账号额度 × 倍率。表里的租户额度都是 DefaultTenantScale 的整数倍，缩放没有取整误差。
+func TenantLimit(limits Limits, scale int) int {
+	return limits.PerTenant / DefaultTenantScale * NormalizeTenantScale(int64(scale))
 }
 
 // 匿名入口只能按来源 IP 桶计数。
@@ -107,6 +148,9 @@ var anonymousLimits = map[Class]Limits{
 // 让这个租户的全部公开客户端被 429。公开凭据因此按“凭据 + 来源 IP 桶”计数，每个来源最多占用 publicCredentialPerIP，
 // 被拒绝的请求不消耗凭据总额度；凭据总额度放宽到每个来源额度的 publicCredentialSources 倍，只作为单个公开凭据的总负载上限。
 // 攻击者要占满一个公开凭据，需要同时控制 publicCredentialSources 个 IP 桶（原来是 5 个）。
+// IP 桶按 /64 计，拿到一个 /48 就能换出 65536 个 /64，因此“凭据 + 网络桶（/48）”再计一层：一个 /48 合起来最多占
+// clientip.NetworkBucketIPShares 个 IP 桶的份额，要占满一个公开凭据需要 publicCredentialSources / NetworkBucketIPShares
+// 向上取整（13）个 /48。IPv4 的网络桶就是 IP 桶本身，行为不变。
 // 没有有效凭据的请求会被门禁直接拒绝，只给很小的额度。
 const (
 	// publicCredentialPerIP 同一出口 IP 桶读取同一份公开配置每秒 10 次，与公开凭据原来的单 IP 额度相同：办公室 NAT、
@@ -120,15 +164,21 @@ const (
 
 var openLimits = map[Class]map[CredentialKind]Limits{
 	ClassOpenAPI: {
-		CredentialToken:  {PerCredential: 3000, PerIP: 3000},
-		CredentialPublic: {PerCredential: publicCredentialPerIP * publicCredentialSources, PerCredentialIP: publicCredentialPerIP, PerIP: 600},
-		CredentialNone:   {PerIP: 60},
+		CredentialToken: {PerCredential: 3000, PerIP: 3000},
+		CredentialPublic: {
+			PerCredential: publicCredentialPerIP * publicCredentialSources, PerCredentialIP: publicCredentialPerIP,
+			PerCredentialNetwork: publicCredentialPerIP * clientip.NetworkBucketIPShares, PerIP: 600,
+		},
+		CredentialNone: {PerIP: 60},
 	},
 	ClassOpenStream: {
 		CredentialToken: {PerCredential: 3000, PerIP: 3000},
 		// 公开长轮询每个 IP 最多并发 50 条，每分钟约 100 次重连，发布时突发翻倍；同时受长轮询自己的并发上限约束。
-		CredentialPublic: {PerCredential: publicStreamCredentialPerIP * publicCredentialSources, PerCredentialIP: publicStreamCredentialPerIP, PerIP: publicStreamCredentialPerIP},
-		CredentialNone:   {PerIP: 60},
+		CredentialPublic: {
+			PerCredential: publicStreamCredentialPerIP * publicCredentialSources, PerCredentialIP: publicStreamCredentialPerIP,
+			PerCredentialNetwork: publicStreamCredentialPerIP * clientip.NetworkBucketIPShares, PerIP: publicStreamCredentialPerIP,
+		},
+		CredentialNone: {PerIP: 60},
 	},
 }
 
@@ -138,6 +188,12 @@ var openLimits = map[Class]map[CredentialKind]Limits{
 // 由限流中间件直接返回 429，不再进入门禁查库。正常客户端的凭据错误会持续失败、需要修正配置，每分钟 60 次足够发现问题；
 // 代价是同一出口 IP 后凭据失效的客户端过多时，同一出口的有效凭据也会被暂时拒绝，应尽快修正失效的配置。
 const InvalidOpenAPICredentialsPerIP = 60
+
+// InvalidOpenAPICredentialsPerNetwork 是单个网络桶（IPv6 /48）每分钟允许的开放接口鉴权失败次数。只按 /64 封禁时，
+// 拿到一个 /48 的攻击者被封一个 /64 就换下一个，门禁照样持续查库；同一 /48 合计到 clientip.NetworkBucketIPShares 个 IP 桶的
+// 失败额度后，整个 /48 在窗口结束前被拒绝。代价同上：同一站点凭据失效的客户端分布在多个子网时，整个站点会被暂时拒绝。
+// IPv4 的网络桶就是 IP 桶本身，不另外计数。
+const InvalidOpenAPICredentialsPerNetwork = InvalidOpenAPICredentialsPerIP * clientip.NetworkBucketIPShares
 
 // LimitsFor 返回类别在给定凭据类型下的上限；ok 为 false 表示该类别不计数。
 func LimitsFor(class Class, kind CredentialKind) (Limits, bool) {

@@ -128,6 +128,17 @@ export async function setTenantStatusApi(id: string, status: number) {
   return requestClient.post('/admin/platform/tenant/status', { id, status });
 }
 
+/**
+ * 后台限流倍率配额项：租户每类后台请求的额度 = 每账号额度 × 倍率。
+ * 默认值和取值范围与后端 ratelimit.DefaultTenantScale / MinTenantScale / MaxTenantScale 一致，保存时由后端校验。
+ */
+export const TENANT_RATE_LIMIT_SCALE = {
+  default: 10,
+  key: 'rate_limit_scale',
+  max: 1000,
+  min: 1,
+} as const;
+
 /** 更新租户配额覆盖 */
 export async function editTenantQuotaApi(tenantId: string, quotas: TenantApi.QuotaParam[]) {
   return requestClient.post('/admin/platform/tenant/quota', { tenantId, quotas });

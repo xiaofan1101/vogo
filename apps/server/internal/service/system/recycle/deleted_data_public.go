@@ -145,6 +145,11 @@ func restorePublicDeletedRowTx(ctx context.Context, tx gdb.TX, table string, row
 	if n != 1 {
 		return inputerror.Invalid("记录状态已变化")
 	}
+	if table == "tenant_quota" {
+		// 恢复的配额可能是限流倍率：提交后立即失效本进程缓存，与配额编辑一致。
+		tenantID := row["tenant_id"].String()
+		tenancy.AfterCommit(ctx, func(context.Context) { tenantruntime.Service().InvalidateRateLimitScale(tenantID) })
+	}
 	return nil
 }
 
@@ -184,13 +189,7 @@ func validatePublicDeletedRestorationTx(ctx context.Context, tx gdb.TX, table st
 		return inputerror.Invalid("所属租户不可用或已归档")
 	}
 	if table == "tenant_quota" {
-		if _, err := tenantruntime.QuotaColumn(row["quota_key"].String()); err != nil {
-			return inputerror.Invalid("配额类型无效")
-		}
-		if row["quota_value"].Int64() < 0 {
-			return inputerror.Invalid("配额不能为负数")
-		}
-		return nil
+		return tenantruntime.ValidateQuotaValue(row["quota_key"].String(), row["quota_value"].Int64())
 	}
 	if row["expire_at"].IsNil() || !row["expire_at"].Time().After(time.Now()) || row["start_at"].Time().After(row["expire_at"].Time()) {
 		return inputerror.Invalid("订阅已过期或有效期无效")

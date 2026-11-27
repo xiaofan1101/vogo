@@ -13,13 +13,17 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/security/ratelimit"
 	systemservice "vogo/internal/service/system"
+	tenantruntime "vogo/internal/service/tenant/runtime"
 )
 
 // rateLimiter 是全站请求限流器，测试可替换。
 var rateLimiter = ratelimit.Default()
 
+// rateLimitTenantScale 返回租户的后台额度倍率（进程内缓存；查询失败时按默认倍率，不放行也不报错），测试可替换。
+var rateLimitTenantScale = tenantruntime.Service().RateLimitScale
+
 // PublicRateLimit 是全局中间件，位于开放接口门禁之前：在校验凭据、查库之前按路由类别计数。
-// 开放接口先检查来源 IP 桶的鉴权失败次数（门禁每次拒绝凭据时记一次），达到上限时直接拒绝，不再进入门禁查库。
+// 开放接口先检查来源 IP 桶和网络桶的鉴权失败次数（门禁每次拒绝凭据时记一次），达到上限时直接拒绝，不再进入门禁查库。
 // 后台已登录接口交给 AdminRateLimit（需要先认证出租户和账号），这里只处理后台未登录的认证入口和其他 /api 路由。
 func PublicRateLimit(r *ghttp.Request) {
 	method, route, ok := boundAPIRoute(r)
@@ -39,19 +43,23 @@ func PublicRateLimit(r *ghttp.Request) {
 	enforceRateLimit(r, class, subject)
 }
 
-// AdminRateLimit 紧跟在后台认证之后：按“租户 + 账号”和“租户”两级计数，限流拒绝的请求不再进入操作日志、
-// 租户解析和权限查询。
+// AdminRateLimit 紧跟在后台认证之后：按“租户 + 账号”和“租户”两级计数，租户额度按租户的后台额度倍率缩放；
+// 限流拒绝的请求不再进入操作日志、租户解析和权限查询。
 func AdminRateLimit(r *ghttp.Request) {
 	method, route, ok := boundAPIRoute(r)
 	if !ok {
 		r.Middleware.Next()
 		return
 	}
-	enforceRateLimit(r, ratelimit.ClassFor(method, route), ratelimit.Subject{
+	subject := ratelimit.Subject{
 		TenantID: r.GetCtxVar(consts.CtxKeyTenantId).String(),
 		UserID:   r.GetCtxVar(consts.CtxKeyUserId).Int64(),
 		ClientIP: bizctx.ClientIP(r.GetCtx()),
-	})
+	}
+	if subject.TenantID != "" {
+		subject.TenantScale = rateLimitTenantScale(r.GetCtx(), subject.TenantID)
+	}
+	enforceRateLimit(r, ratelimit.ClassFor(method, route), subject)
 }
 
 func enforceRateLimit(r *ghttp.Request, class ratelimit.Class, subject ratelimit.Subject) {
@@ -65,7 +73,7 @@ func enforceRateLimit(r *ghttp.Request, class ratelimit.Class, subject ratelimit
 	r.SetError(gerror.NewCode(gcode.New(consts.CodeTooManyRequests, "", nil), "请求过于频繁，请稍后再试"))
 }
 
-// recordInvalidOpenAPICredential 为来源 IP 桶记一次开放接口鉴权失败，供 PublicRateLimit 在门禁之前拒绝反复失败的来源。
+// recordInvalidOpenAPICredential 为来源 IP 桶和网络桶记一次开放接口鉴权失败，供 PublicRateLimit 在门禁之前拒绝反复失败的来源。
 func recordInvalidOpenAPICredential(r *ghttp.Request) {
 	rateLimiter.RecordInvalidCredential(r.GetCtx(), bizctx.ClientIP(r.GetCtx()))
 }

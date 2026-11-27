@@ -12,7 +12,7 @@ import (
 // 计数按键的哈希分到 localShardCount 个分片，每个分片一把锁、最多 localMaxKeys/localShardCount 个键，
 // 按 localPruneInterval 清理过期窗口。单次计数只锁本次涉及的分片（按序号升序加锁，不会死锁），开销与总键数无关。
 //
-// 每个“类别 + 维度”（scope）在每个分片里最多占 1/localScopeShareDivisor 的位置：匿名流量制造大量 IP 桶或随机凭据时，
+// 每个“类别 + 维度”（scope）在每个分片里最多占 1/localScopeShareDivisor 的位置：匿名流量制造大量 IP 桶、网络桶或随机凭据时，
 // 只会占满自己所在的 scope，后台账号、支付回调等其他 scope 的新主体仍然有位置单独计数。
 //
 // 某个 scope 的位置用完后，它的新主体不再单独占键，而是共用该 scope 的一个溢出计数，阈值是单个主体的

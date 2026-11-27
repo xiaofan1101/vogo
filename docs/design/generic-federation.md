@@ -22,7 +22,7 @@
 
 OAuth/OIDC 字段使用 JSON Pointer，例如 `/data/id`、`/preferred_username`、`/groups`，支持 `~0`、`~1` 和数组下标。SAML 使用完整的 Attribute Name。组字段接受字符串或字符串数组 / 多个 AttributeValue；不会把组名自动转换为部门。状态字段是可选项，配置后须提供可读取且匹配的允许值。未返回的资料字段保留现值。OAuth 数字型用户 ID 使用 JSON Number 读取，避免大整数精度丢失。
 
-回调页面沿用部署基础路径中的 `/auth/identity-callback`；SAML 的 ACS 固定路径为 `/api/v1/admin/auth/identity/saml/acs`。两者均在后台填写，并验证属于当前租户和受信后台入口。应用级配置不需要修改配置文件。底层网络与证书信任沿用现有出站访问策略；租户配置不能绕过内网访问限制。
+回调页面沿用部署基础路径中的 `/auth/identity-callback`；SAML 的 ACS 固定路径为 `/api/v1/admin/auth/identity/saml/acs`。两者均在后台填写，保存时验证属于当前租户和受信后台入口；发起登录和 SAML 跳转返回页面之前按当前租户域名与部署配置再复查一次，见[后台企业身份源与组织管理](ldap-integration.md#登录权限与失效)。应用级配置不需要修改配置文件。底层网络与证书信任沿用现有出站访问策略；租户配置不能绕过内网访问限制。
 
 “检查协议配置”对 OAuth/SAML 检查字段和证书；OIDC 还读取并检查发现文档。只有完成实际登录才能验证上游客户端凭据、授权和字段返回，检查成功不会标记为已完成企业现场联调。
 
@@ -42,7 +42,7 @@ OAuth/OIDC 字段使用 JSON Pointer，例如 `/data/id`、`/preferred_username`
 2. 签名请求 ID 为本次 state 的派生值，RelayState 使用该随机 state。只接受 SP 发起的响应。
 3. IdP 跨站 POST 不依赖浏览器 Cookie。ACS 校验签名 / 证书、Issuer、Audience、Destination、Recipient、InResponseTo、有效期与确认方式。
 4. 验证后的最小用户资料加密暂存于票据 `payload`；加密关联数据包含租户、票据 ID 与用途，不能换租户或换票据解密。同一票据只接受一次暂存，拒绝替换和重放。不保存原始断言。
-5. ACS 303 返回已保存的本站页面，URL 只带 `code=saml` 标记及 state；不携带断言、个人资料或访问令牌。页面调用原有同源回调 API，必须提交发起浏览器 Cookie，消费票据后才创建会话。
+5. 暂存之前复查返回页面和 ACS 仍属于当前租户，失效时不暂存、不跳转。ACS 303 返回已保存的本站页面，URL 只带 `code=saml` 标记及 state；不携带断言、个人资料或访问令牌。页面调用原有同源回调 API，必须提交发起浏览器 Cookie，消费票据后才创建会话。
 
 仅精确的 ACS POST 表单路径允许跨站来源；该入口不颁发会话，也不开放携带凭据的 CORS。其他登录、换码与刷新接口保持来源校验。限制表单和 XML 大小、深度与节点数，拒绝 DTD、重复 ID、多断言和弱签名摘要。SAMLResponse、RelayState、Token、密钥不写审计日志。票据消费即删除，过期由现有批处理清理；备份恢复继续丢弃登录票据。
 

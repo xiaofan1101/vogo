@@ -1,5 +1,7 @@
 <script lang="ts" setup>
-import { computed, nextTick, reactive, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
+
+import { useAccess } from '@vben/access';
 
 import { message, Modal } from 'ant-design-vue';
 
@@ -8,7 +10,13 @@ import {
   getTenantPackageListApi,
   type TenantPackageApi,
 } from '#/api/tenant/package';
-import { editTenantApi, type TenantApi } from '#/api/tenant/tenant';
+import {
+  editTenantApi,
+  editTenantQuotaApi,
+  getTenantDetailApi,
+  TENANT_RATE_LIMIT_SCALE,
+  type TenantApi,
+} from '#/api/tenant/tenant';
 import { $t } from '#/locales';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';
 
@@ -23,6 +31,9 @@ const emit = defineEmits<{
 }>();
 
 const open = defineModel<boolean>('open', { default: false });
+
+const { hasAccessByCodes } = useAccess();
+const canEditQuota = computed(() => hasAccessByCodes(['tenant:quota']));
 
 const datePickerPresets = computed(() => createDatePickerPresets());
 const confirmLoading = ref(false);
@@ -51,26 +62,44 @@ interface QuotaRow {
   customEnabled: boolean;
   key: string;
   labelKey: string;
+  max?: number;
+  min: number;
   overrideValue: null | number;
   packageDefault: number;
+  /** Whether 0 means unlimited; the rate limit scale is a multiplier, not a usage cap. */
+  zeroUnlimited: boolean;
 }
 
-const quotaRows = reactive<QuotaRow[]>([
-  {
+/** Create quota rows with their defaults; the rate limit scale does not come from the package. */
+function createQuotaRows(): QuotaRow[] {
+  const usageRow = (key: string, labelKey: string): QuotaRow => ({
     customEnabled: false,
-    key: 'max_users',
-    labelKey: 'tenant.list.maxUsers',
+    key,
+    labelKey,
+    min: 0,
     overrideValue: null,
     packageDefault: 0,
-  },
-  {
-    customEnabled: false,
-    key: 'max_storage',
-    labelKey: 'tenant.list.maxStorage',
-    overrideValue: null,
-    packageDefault: 0,
-  },
-]);
+    zeroUnlimited: true,
+  });
+  return [
+    usageRow('max_users', 'tenant.list.maxUsers'),
+    usageRow('max_storage', 'tenant.list.maxStorage'),
+    {
+      customEnabled: false,
+      key: TENANT_RATE_LIMIT_SCALE.key,
+      labelKey: 'tenant.list.rateLimitScale',
+      max: TENANT_RATE_LIMIT_SCALE.max,
+      min: TENANT_RATE_LIMIT_SCALE.min,
+      overrideValue: null,
+      packageDefault: TENANT_RATE_LIMIT_SCALE.default,
+      zeroUnlimited: false,
+    },
+  ];
+}
+
+const quotaRows = ref<QuotaRow[]>(createQuotaRows());
+/** Overrides could not be loaded: saving must not clear them. */
+const quotaLoadFailed = ref(false);
 
 const currentPackageName = computed(() => {
   const pkg = packageOptions.value.find((p) => p.id === formState.value.packageId);
@@ -113,11 +142,33 @@ async function loadPackageDefaults(packageId: string) {
       max_storage: detail.maxStorage,
       max_users: detail.maxUsers,
     };
-    for (const row of quotaRows) {
-      row.packageDefault = defaultMap[row.key] ?? 0;
-    }
+    quotaRows.value = quotaRows.value.map((row) =>
+      row.key in defaultMap ? { ...row, packageDefault: defaultMap[row.key] ?? 0 } : row,
+    );
   } catch {
     // Preserve the current quota values when package details fail to load.
+  }
+}
+
+/** Load the tenant's current quota overrides so that saving keeps them. */
+async function loadQuotaOverrides(tenantId: string) {
+  quotaLoadFailed.value = false;
+  try {
+    const detail = await getTenantDetailApi(tenantId);
+    const quotaMap = new Map(detail.quotas.map((quota) => [quota.key, quota]));
+    quotaRows.value = quotaRows.value.map((row) => {
+      const quota = quotaMap.get(row.key);
+      if (!quota) return row;
+      const overrideValue = quota.overrideValue ?? null;
+      return {
+        ...row,
+        customEnabled: overrideValue !== null,
+        overrideValue,
+        packageDefault: row.zeroUnlimited ? row.packageDefault : quota.packageValue,
+      };
+    });
+  } catch {
+    quotaLoadFailed.value = true;
   }
 }
 
@@ -128,12 +179,40 @@ function handleCustomToggle(row: QuotaRow) {
   }
 }
 
+/** Format a quota value; 0 means unlimited only for usage quotas. */
+function formatQuotaValue(row: QuotaRow, value: number): number | string {
+  return row.zeroUnlimited && value === 0 ? $t('tenant.common.unlimited') : value;
+}
+
 /** Get the effective quota value. */
 function getEffectiveValue(row: QuotaRow): number | string {
   if (row.customEnabled && row.overrideValue !== null) {
-    return row.overrideValue === 0 ? $t('tenant.common.unlimited') : row.overrideValue;
+    return formatQuotaValue(row, row.overrideValue);
   }
-  return row.packageDefault === 0 ? $t('tenant.common.unlimited') : row.packageDefault;
+  return formatQuotaValue(row, row.packageDefault);
+}
+
+/** Get the override input placeholder. */
+function getOverridePlaceholder(row: QuotaRow): string {
+  return row.zeroUnlimited
+    ? $t('tenant.list.valueUnlimited')
+    : $t('tenant.list.rateLimitScaleRange', { max: row.max, min: row.min });
+}
+
+/** Save quota overrides; a cleared override restores the default. New tenants only send custom values. */
+async function saveQuotas(tenantId: string, creating: boolean) {
+  const quotas: TenantApi.QuotaParam[] = quotaRows.value
+    .map((row) => ({
+      key: row.key,
+      value: row.customEnabled && row.overrideValue !== null ? row.overrideValue : null,
+    }))
+    .filter((quota) => !creating || quota.value !== null);
+  if (quotas.length === 0) return;
+  try {
+    await editTenantQuotaApi(tenantId, quotas);
+  } catch {
+    message.warning($t('tenant.list.quotaSaveFailed'));
+  }
 }
 
 watch(open, async (val) => {
@@ -158,8 +237,12 @@ watch(open, async (val) => {
         sort: 0,
         status: props.record.status,
       };
-      // Load package defaults.
+      // Load package defaults, then the tenant's current overrides.
+      quotaRows.value = createQuotaRows();
       await loadPackageDefaults(props.record.packageId);
+      if (canEditQuota.value) {
+        await loadQuotaOverrides(props.record.id);
+      }
     } else {
       formState.value = {
         contactEmail: '',
@@ -176,11 +259,8 @@ watch(open, async (val) => {
         status: 1,
       };
       // Reset quota overrides.
-      for (const row of quotaRows) {
-        row.customEnabled = false;
-        row.overrideValue = null;
-        row.packageDefault = 0;
-      }
+      quotaRows.value = createQuotaRows();
+      quotaLoadFailed.value = false;
     }
   }
 });
@@ -202,6 +282,10 @@ async function handleOk() {
     const result = await editTenantApi({
       ...formState.value,
     });
+    const tenantId = props.record?.id ?? result?.id;
+    if (canEditQuota.value && tenantId && !quotaLoadFailed.value) {
+      await saveQuotas(tenantId, !props.record);
+    }
     message.success($t('tenant.common.operationSuccess'));
     open.value = false;
     emit('success');
@@ -366,7 +450,14 @@ async function handleOk() {
       </a-tab-pane>
 
       <!-- Quota settings tab -->
-      <a-tab-pane key="quota" :tab="$t('tenant.list.quotaSettings')">
+      <a-tab-pane v-if="canEditQuota" key="quota" :tab="$t('tenant.list.quotaSettings')">
+        <a-alert
+          v-if="quotaLoadFailed"
+          :message="$t('tenant.list.quotaLoadFailed')"
+          class="mb-4"
+          show-icon
+          type="error"
+        />
         <a-alert
           v-if="currentPackageName"
           :message="$t('tenant.list.currentPackage', { name: currentPackageName })"
@@ -394,7 +485,7 @@ async function handleOk() {
               {{ $t(row.labelKey) }}
             </template>
             <template v-if="column.dataIndex === 'packageDefault'">
-              {{ row.packageDefault === 0 ? $t('tenant.common.unlimited') : row.packageDefault }}
+              {{ formatQuotaValue(row, row.packageDefault) }}
             </template>
             <template v-if="column.key === 'custom'">
               <a-checkbox v-model:checked="row.customEnabled" @change="handleCustomToggle(row)" />
@@ -403,8 +494,10 @@ async function handleOk() {
               <a-input-number
                 v-model:value="row.overrideValue"
                 :disabled="!row.customEnabled"
-                :min="0"
-                :placeholder="$t('tenant.list.valueUnlimited')"
+                :max="row.max"
+                :min="row.min"
+                :placeholder="getOverridePlaceholder(row)"
+                :precision="0"
                 size="small"
                 style="width: 100%"
               />
@@ -414,6 +507,15 @@ async function handleOk() {
             </template>
           </template>
         </a-table>
+        <div class="mt-2 text-xs text-gray-500">
+          {{
+            $t('tenant.list.rateLimitScaleHint', {
+              default: TENANT_RATE_LIMIT_SCALE.default,
+              max: TENANT_RATE_LIMIT_SCALE.max,
+              min: TENANT_RATE_LIMIT_SCALE.min,
+            })
+          }}
+        </div>
       </a-tab-pane>
     </a-tabs>
   </a-modal>

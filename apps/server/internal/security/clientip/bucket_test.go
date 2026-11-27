@@ -31,3 +31,28 @@ func TestIPv6PrefixOnlyMatchesIPv6Addresses(t *testing.T) {
 		}
 	}
 }
+
+// 网络桶比 IP 桶更粗：IPv6 聚合到所在 /48（同一 /48 内换 /64 仍是同一个网络桶），IPv4 和无法解析的值与 Bucket 相同。
+func TestNetworkBucketAggregatesIPv6By48AndKeepsIPv4(t *testing.T) {
+	cases := []struct{ ip, want string }{
+		{"2001:db8:1:2:3:4:5:6", "2001:db8:1::/48"},
+		{"2001:db8:1:ffff::9", "2001:db8:1::/48"},
+		{"2001:DB8:1:abcd:ffff:ffff:ffff:ffff", "2001:db8:1::/48"},
+		{"2001:db8:2::1", "2001:db8:2::/48"},
+		{"203.0.113.5", "203.0.113.5"},
+		{"::ffff:203.0.113.5", "::ffff:203.0.113.5"},
+		{"fe80::1%eth0", "fe80::1%eth0"},
+		{"", ""},
+		{"unknown", "unknown"},
+	}
+	for _, tc := range cases {
+		if got := NetworkBucket(tc.ip); got != tc.want {
+			t.Errorf("NetworkBucket(%q) = %q, want %q", tc.ip, got, tc.want)
+		}
+	}
+	for _, ip := range []string{"203.0.113.5", "", "unknown"} {
+		if NetworkBucket(ip) != Bucket(ip) {
+			t.Errorf("NetworkBucket(%q) must equal Bucket for non-IPv6 values", ip)
+		}
+	}
+}

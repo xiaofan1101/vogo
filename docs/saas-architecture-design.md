@@ -47,7 +47,7 @@
 - `shared` schema 存放共享模式租户表，表级 RLS 通过 `tenant_id = current_setting('app.tenant_id', true)` 隔离。
 - `tenant_xxx` schema 用于独立租户，创建租户时复制 shared 表结构。
 - `public.tenant_package` 保存套餐、配额默认值和可用菜单。
-- `public.tenant_quota` 保存单租户配额覆盖。
+- `public.tenant_quota` 保存单租户配额覆盖：`max_users`、`max_storage`（0 表示不限），以及后台限流倍率 `rate_limit_scale`。全站请求限流（`internal/security/ratelimit`）对后台按“租户 + 账号”和“租户”两级计数，租户额度 = 每账号额度 × 倍率；倍率不来自套餐，未配置时为 10（约十个管理员同时满额操作），平台在租户编辑的“配额设置”里可改为 1–1000。倍率在每个服务进程缓存 60 秒（最多 1 万个租户），保存配额后本进程立即失效、其他实例最多晚 60 秒生效；读取失败时按默认倍率计数。
 - Server 的 `database.default` 固定使用 `vogo_app` 运行角色。该角色是 `NOSUPERUSER NOBYPASSRLS NOINHERIT NOCREATEROLE NOCREATEDB NOREPLICATION`，因此 shared 表的强制 RLS 对真实请求生效。
 - `database.ddl` 使用 `vogo_ddl` 专用登录角色。该角色不能直接创建任何数据库对象，只能执行接收结构化字段定义的 `public.vogo_create_visual_table`；它没有数据库/public/shared/isolated schema `CREATE`、现有业务表 DML、角色继承或 `SET ROLE` 能力。
 - `database.admin` 保留独立的 PostgreSQL 管理账号，只用于离线初始化和迁移，不能作为请求默认连接或在线 DDL 连接。

@@ -499,8 +499,8 @@ COMMENT ON TABLE public.tenant_package_sync_record IS '租户套餐菜单同步�
 COMMENT ON TABLE public.tenant_payment IS '租户支付流水表';
 COMMENT ON TABLE public.tenant_payment_reconcile IS '租户支付对账记录表';
 COMMENT ON TABLE public.tenant_quota IS '租户配额覆盖表';
-COMMENT ON COLUMN public.tenant_quota.quota_key IS '配额项: max_users/max_storage';
-COMMENT ON COLUMN public.tenant_quota.quota_value IS '覆盖值，0=不限制';
+COMMENT ON COLUMN public.tenant_quota.quota_key IS '配额项: max_users/max_storage/rate_limit_scale';
+COMMENT ON COLUMN public.tenant_quota.quota_value IS '覆盖值：max_users/max_storage 为 0 表示不限制；rate_limit_scale 为后台限流倍率（1-1000，租户额度=每账号额度×倍率）';
 COMMENT ON TABLE public.tenant_refund IS '租户退款记录表';
 COMMENT ON COLUMN public.tenant_refund.status IS '退款状态: pending/processing/success/closed/abnormal';
 COMMENT ON COLUMN public.tenant_refund.provider IS '退款申请时的支付渠道快照';

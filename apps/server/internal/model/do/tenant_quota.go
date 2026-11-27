@@ -14,8 +14,8 @@ type TenantQuota struct {
 	g.Meta     `orm:"table:tenant_quota, do:true"`
 	Id         any         //
 	TenantId   any         //
-	QuotaKey   any         // 配额项: max_users/max_storage
-	QuotaValue any         // 覆盖值，0=不限制
+	QuotaKey   any         // 配额项: max_users/max_storage/rate_limit_scale
+	QuotaValue any         // 覆盖值：max_users/max_storage 为 0 表示不限制；rate_limit_scale 为后台限流倍率（1-1000，租户额度=每账号额度×倍率）
 	Status     any         //
 	Sort       any         //
 	Remark     any         //

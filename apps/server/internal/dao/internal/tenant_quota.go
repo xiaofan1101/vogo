@@ -23,8 +23,8 @@ type TenantQuotaDao struct {
 type TenantQuotaColumns struct {
 	Id         string //
 	TenantId   string //
-	QuotaKey   string // 配额项: max_users/max_storage
-	QuotaValue string // 覆盖值，0=不限制
+	QuotaKey   string // 配额项: max_users/max_storage/rate_limit_scale
+	QuotaValue string // 覆盖值：max_users/max_storage 为 0 表示不限制；rate_limit_scale 为后台限流倍率（1-1000，租户额度=每账号额度×倍率）
 	Status     string //
 	Sort       string //
 	Remark     string //

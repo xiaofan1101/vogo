@@ -18,6 +18,7 @@ import (
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/security/ratelimit"
 	"vogo/internal/security/safelog"
 	notificationinbox "vogo/internal/service/notification/inbox"
 	systemconfig "vogo/internal/service/system/config"
@@ -70,6 +71,8 @@ func (s *sTenantRuntime) GetQuotas(ctx context.Context, tenantId, packageId stri
 	quotas := []model.TenantQuotaInfo{
 		{Key: "max_users", PackageValue: pkg.MaxUsers, CurrentUsage: userCount},
 		{Key: "max_storage", PackageValue: pkg.MaxStorage, CurrentUsage: storageUsage},
+		// 后台限流倍率不来自套餐，默认值固定；它是倍率而不是用量上限，没有当前用量和阈值提醒。
+		{Key: RateLimitScaleQuotaKey, PackageValue: ratelimit.DefaultTenantScale},
 	}
 
 	for i, q := range quotas {
@@ -77,6 +80,9 @@ func (s *sTenantRuntime) GetQuotas(ctx context.Context, tenantId, packageId stri
 			quotas[i].OverrideVal = &v
 		}
 		limit := effectiveQuotaLimit(q.PackageValue, quotas[i].OverrideVal)
+		if q.Key == RateLimitScaleQuotaKey {
+			limit = int64(ratelimit.NormalizeTenantScale(limit))
+		}
 		quotas[i].Limit = limit
 		quotas[i].Percent = quotaUsagePercent(limit, q.CurrentUsage)
 		quotas[i].WarnLevel = quotaUsageLevel(limit, q.CurrentUsage)
@@ -121,6 +127,35 @@ func quotaUsageLevel(limit, usage int64) string {
 	}
 }
 
+// ValidateQuotaKey 校验配额项：只接受用户数、存储和后台限流倍率。清除覆盖值时只需要这一项校验。
+func ValidateQuotaKey(key string) error {
+	switch key {
+	case "max_users", "max_storage", RateLimitScaleQuotaKey:
+		return nil
+	default:
+		return inputerror.Invalid("配额类型无效")
+	}
+}
+
+// ValidateQuotaValue 校验租户配额覆盖值：用户数和存储为非负数（0 表示不限），后台限流倍率在
+// [ratelimit.MinTenantScale, ratelimit.MaxTenantScale] 内。保存配额和从回收站恢复配额都要校验。
+func ValidateQuotaValue(key string, value int64) error {
+	if err := ValidateQuotaKey(key); err != nil {
+		return err
+	}
+	if key == RateLimitScaleQuotaKey {
+		if value < ratelimit.MinTenantScale || value > ratelimit.MaxTenantScale {
+			return inputerror.Invalid(fmt.Sprintf("后台限流倍率必须在 %d 到 %d 之间", ratelimit.MinTenantScale, ratelimit.MaxTenantScale))
+		}
+		return nil
+	}
+	if value < 0 {
+		return inputerror.Invalid("配额不能为负数")
+	}
+	return nil
+}
+
+// QuotaColumn 返回配额项在套餐表里对应的默认值列；只有来自套餐的配额项（用户数、存储）有对应的列。
 func QuotaColumn(key string) (string, error) {
 	switch key {
 	case "max_users":

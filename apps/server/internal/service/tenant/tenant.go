@@ -552,7 +552,17 @@ func (s *sTenant) RenewRecords(ctx context.Context, req *model.TenantRenewRecord
 
 // QuotaEdit 更新租户配额覆盖
 func (s *sTenant) QuotaEdit(ctx context.Context, req *model.TenantQuotaEditInput) error {
-	return tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+	// 清除覆盖值（Value 为空）只要求配额项有效。
+	for _, quota := range req.Quotas {
+		err := tenantruntime.ValidateQuotaKey(quota.Key)
+		if err == nil && quota.Value != nil {
+			err = tenantruntime.ValidateQuotaValue(quota.Key, *quota.Value)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		policy, err := systemservice.Role().CurrentFieldPolicy(ctx)
 		if err != nil {
 			return err
@@ -596,4 +606,10 @@ func (s *sTenant) QuotaEdit(ctx context.Context, req *model.TenantQuotaEditInput
 		}
 		return systemservice.Audit().RecordPlatform(ctx, "tenant", "quota", req.TenantId, nil, req.Quotas)
 	})
+	if err != nil {
+		return err
+	}
+	// 后台限流倍率在每个进程缓存：提交后再清本进程的缓存，避免并发读取把旧值写回；其他实例最多晚一个缓存周期生效。
+	tenancy.AfterCommit(ctx, func(context.Context) { tenantruntime.Service().InvalidateRateLimitScale(req.TenantId) })
+	return nil
 }

@@ -421,15 +421,10 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 		if err := in.Config.Validate(); err != nil {
 			return identityError(err.Error())
 		}
-		if in.Kind != "ldap" && !in.Config.DataOnly() {
-			callbacks := []string{in.Config.RedirectURL}
-			if in.Kind == "saml" {
-				callbacks = append(callbacks, in.Config.Federation.SAML.ACSURL)
-			}
-			for _, target := range callbacks {
-				if err := identityCallbackTrustedTx(ctx, tx, tenant, target); err != nil {
-					return err
-				}
+		// 保存、发起登录、SAML 跳转共用同一份回调列表（identitySourceCallbacks），三处的校验口径不会分叉。
+		for _, target := range identitySourceCallbacks(in.Config) {
+			if err := identityCallbackTrustedTx(ctx, tx, tenant, target); err != nil {
+				return err
 			}
 		}
 		if in.AutoCreate && (len(in.Config.AllowedGroups) == 0 || len(in.Mappings) == 0) {

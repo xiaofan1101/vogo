@@ -40,6 +40,10 @@ const (
 //     publicKey 就能各挂满“同一 IP”的 50 条，10 个来源同样占满租户的 500 条。按与凭据维度相同的比例，每个来源最多占用
 //     租户公开名额的 1/clientPublicLongPollSources（500/25 = 20 条），无论租户有多少个 publicKey，占满都需要这么多个 IP 桶。
 //     当前两项都是 20 条，“同一租户、同一 IP”先到；凭据一项保证租户公开名额调整后，单个凭据仍按自己的名额计比例。
+//   - 同一 publicKey、同一网络；同一租户、同一网络：IP 桶按 /64 计，拿到一个 /48 就能换出 65536 个 /64，上面两项各自凑够
+//     25 个 IP 桶不费吹灰之力。两项再按 clientip.NetworkBucket（IPv6 按所在 /48）各限 clientip.NetworkBucketIPShares 个 IP 桶的名额
+//     （20 × 4 = 80 条），一个 /48 最多占凭据或租户公开名额的 4/25，占满需要同时控制 7 个 /48。IPv4 的网络桶就是 IP 桶本身，
+//     网络桶上限比 IP 桶大，对 IPv4 不起作用。
 //
 // 被这些上限拒绝的客户端仍能读取配置，只是收不到变更推送，Apollo 客户端会按失败退避重试并靠定时拉取更新。
 const (
@@ -51,6 +55,9 @@ const (
 	clientPublicLongPollSources           = 25
 	clientPublicLongPollCredentialIPLimit = clientLongPollCredentialLimit / clientPublicLongPollSources
 	clientPublicLongPollTenantIPLimit     = clientPublicLongPollTenantLimit / clientPublicLongPollSources
+	// 同一 /48 里同一站点通常只有几个子网订阅同一份公开配置，几个 IP 桶的名额足够；更多实例的部署应改用 Token。
+	clientPublicLongPollCredentialNetworkLimit = clientPublicLongPollCredentialIPLimit * clientip.NetworkBucketIPShares
+	clientPublicLongPollTenantNetworkLimit     = clientPublicLongPollTenantIPLimit * clientip.NetworkBucketIPShares
 )
 
 const (
@@ -67,7 +74,8 @@ const (
 var clientLongPolls = newClientLongPollHub(
 	clientLongPollLimits{credential: clientLongPollCredentialLimit, tenant: clientLongPollTenantLimit, process: clientLongPollProcessLimit,
 		public: clientPublicPollLimits{perIP: clientPublicLongPollIPLimit, perCredentialIP: clientPublicLongPollCredentialIPLimit,
-			perTenantIP: clientPublicLongPollTenantIPLimit, tenant: clientPublicLongPollTenantLimit, process: clientPublicLongPollProcessLimit}},
+			perTenantIP: clientPublicLongPollTenantIPLimit, perCredentialNetwork: clientPublicLongPollCredentialNetworkLimit,
+			perTenantNetwork: clientPublicLongPollTenantNetworkLimit, tenant: clientPublicLongPollTenantLimit, process: clientPublicLongPollProcessLimit}},
 	clientReleaseScanInterval, clientPermissionRecheckInterval, scanTenantLatestReleaseMessages, refreshClientSubscriptionAccess,
 )
 
@@ -77,7 +85,9 @@ type clientLongPollLimits struct {
 }
 
 // clientPublicPollLimits 是公开长轮询额外的上限，不大于 0 的一项不限制。
-type clientPublicPollLimits struct{ perIP, perCredentialIP, perTenantIP, tenant, process int }
+type clientPublicPollLimits struct {
+	perIP, perCredentialIP, perTenantIP, perCredentialNetwork, perTenantNetwork, tenant, process int
+}
 
 func reachedLimit(active, limit int) bool { return limit > 0 && active >= limit }
 
@@ -117,26 +127,29 @@ type clientLongPollHub struct {
 }
 
 type clientTenantPolls struct {
-	active        int
-	public        int
-	publicSources map[string]int // 公开长轮询按 clientip.Bucket 计的来源占用，同租户的全部 publicKey 合计
-	watch         *clientReleaseWatch
+	active         int
+	public         int
+	publicSources  map[string]int // 公开长轮询按 clientip.Bucket 计的来源占用，同租户的全部 publicKey 合计
+	publicNetworks map[string]int // 公开长轮询按 clientip.NetworkBucket 计的网络占用，同租户的全部 publicKey 合计
+	watch          *clientReleaseWatch
 }
 
 type clientCredentialPolls struct {
-	active  int
-	sources map[string]int // 公开凭据按 clientip.Bucket 计的来源占用；Token 不按来源限制，为 nil
-	checks  map[clientPermissionKey]*clientPermissionCheck
+	active   int
+	sources  map[string]int // 公开凭据按 clientip.Bucket 计的来源占用；Token 不按来源限制，为 nil
+	networks map[string]int // 公开凭据按 clientip.NetworkBucket 计的网络占用；Token 为 nil
+	checks   map[clientPermissionKey]*clientPermissionCheck
 }
 
 // clientLongPollLease 是一条长轮询占用的名额，release 可重复调用，只归还一次。
 type clientLongPollLease struct {
-	hub         *clientLongPollHub
-	credential  clientCredentialKey
-	ipBucket    string
-	tenant      *clientTenantPolls
-	credentials *clientCredentialPolls
-	once        sync.Once
+	hub           *clientLongPollHub
+	credential    clientCredentialKey
+	ipBucket      string
+	networkBucket string
+	tenant        *clientTenantPolls
+	credentials   *clientCredentialPolls
+	once          sync.Once
 }
 
 func newClientLongPollHub(limits clientLongPollLimits, scanInterval, recheckInterval time.Duration, scan clientReleaseScanFunc, refresh clientPermissionRefreshFunc) *clientLongPollHub {
@@ -152,23 +165,25 @@ func (h *clientLongPollHub) acquire(ctx context.Context, identity model.ConfigCe
 		return nil, configCenterPermissionError("缺少 API 管理授权")
 	}
 	credential := clientCredentialKey{tenantID: identity.TenantId, public: identity.ManagedAccess.Public, key: identity.ManagedAccess.Key}
-	// 同一 /64 内的 IPv6 地址可以随意更换，“同一 IP”上限按 clientip.Bucket 计数，否则换地址就能绕过。
-	ipBucket := clientip.Bucket(bizctx.ClientIP(ctx))
+	// 同一 /64 内的 IPv6 地址可以随意更换，“同一 IP”上限按 clientip.Bucket 计数，否则换地址就能绕过；
+	// 同一 /48 内的 /64 也可以随意更换，公开凭据和租户另按 clientip.NetworkBucket 计数。
+	clientIP := bizctx.ClientIP(ctx)
+	ipBucket, networkBucket := clientip.Bucket(clientIP), clientip.NetworkBucket(clientIP)
 	h.mu.Lock()
 	tenant, credentials := h.tenants[credential.tenantID], h.credentials[credential]
-	tenantActive, tenantPublic, tenantSource, credentialActive, credentialSource := 0, 0, 0, 0, 0
+	tenantActive, tenantPublic, credentialActive := 0, 0, 0
 	if tenant != nil {
-		tenantActive, tenantPublic, tenantSource = tenant.active, tenant.public, tenant.publicSources[ipBucket]
+		tenantActive, tenantPublic = tenant.active, tenant.public
 	}
 	if credentials != nil {
-		credentialActive, credentialSource = credentials.active, credentials.sources[ipBucket]
+		credentialActive = credentials.active
 	}
 	exceeded := ""
+	if credential.public {
+		exceeded = h.exceededPublicSourceLimit(tenant, credentials, ipBucket, networkBucket)
+	}
 	switch {
-	case credential.public && reachedLimit(credentialSource, h.limits.public.perCredentialIP):
-		exceeded = "public-credential-ip"
-	case credential.public && reachedLimit(tenantSource, h.limits.public.perTenantIP):
-		exceeded = "public-tenant-ip"
+	case exceeded != "": // 已超出公开长轮询的来源上限
 	case reachedLimit(credentialActive, h.limits.credential):
 		exceeded = "credential"
 	case reachedLimit(tenantActive, h.limits.tenant):
@@ -188,13 +203,13 @@ func (h *clientLongPollHub) acquire(ctx context.Context, identity model.ConfigCe
 		return nil, configCenterError("配置变更订阅连接过多，请稍后重试")
 	}
 	if tenant == nil {
-		tenant = &clientTenantPolls{publicSources: make(map[string]int)}
+		tenant = &clientTenantPolls{publicSources: make(map[string]int), publicNetworks: make(map[string]int)}
 		h.tenants[credential.tenantID] = tenant
 	}
 	if credentials == nil {
 		credentials = &clientCredentialPolls{checks: make(map[clientPermissionKey]*clientPermissionCheck)}
 		if credential.public {
-			credentials.sources = make(map[string]int)
+			credentials.sources, credentials.networks = make(map[string]int), make(map[string]int)
 		}
 		h.credentials[credential] = credentials
 	}
@@ -205,11 +220,38 @@ func (h *clientLongPollHub) acquire(ctx context.Context, identity model.ConfigCe
 		h.publicTotal++
 		h.publicIPs[ipBucket]++
 		credentials.sources[ipBucket]++
+		credentials.networks[networkBucket]++
 		tenant.public++
 		tenant.publicSources[ipBucket]++
+		tenant.publicNetworks[networkBucket]++
 	}
 	h.mu.Unlock()
-	return &clientLongPollLease{hub: h, credential: credential, ipBucket: ipBucket, tenant: tenant, credentials: credentials}, nil
+	return &clientLongPollLease{hub: h, credential: credential, ipBucket: ipBucket, networkBucket: networkBucket, tenant: tenant, credentials: credentials}, nil
+}
+
+// exceededPublicSourceLimit 返回公开长轮询超出的来源上限：同一凭据或同一租户在同一 IP 桶、同一网络桶里的占用，
+// 都没有超出时返回空。调用方持有 h.mu。
+func (h *clientLongPollHub) exceededPublicSourceLimit(tenant *clientTenantPolls, credentials *clientCredentialPolls, ipBucket, networkBucket string) string {
+	limits := h.limits.public
+	tenantSource, tenantNetwork, credentialSource, credentialNetwork := 0, 0, 0, 0
+	if tenant != nil {
+		tenantSource, tenantNetwork = tenant.publicSources[ipBucket], tenant.publicNetworks[networkBucket]
+	}
+	if credentials != nil {
+		credentialSource, credentialNetwork = credentials.sources[ipBucket], credentials.networks[networkBucket]
+	}
+	switch {
+	case reachedLimit(credentialSource, limits.perCredentialIP):
+		return "public-credential-ip"
+	case reachedLimit(tenantSource, limits.perTenantIP):
+		return "public-tenant-ip"
+	case reachedLimit(credentialNetwork, limits.perCredentialNetwork):
+		return "public-credential-network"
+	case reachedLimit(tenantNetwork, limits.perTenantNetwork):
+		return "public-tenant-network"
+	default:
+		return ""
+	}
 }
 
 // release 归还名额；租户最后一条长轮询离开时停止该租户的变更观察者。
@@ -225,7 +267,9 @@ func (l *clientLongPollLease) release() {
 			l.tenant.public--
 			releaseSourceCount(h.publicIPs, l.ipBucket)
 			releaseSourceCount(l.credentials.sources, l.ipBucket)
+			releaseSourceCount(l.credentials.networks, l.networkBucket)
 			releaseSourceCount(l.tenant.publicSources, l.ipBucket)
+			releaseSourceCount(l.tenant.publicNetworks, l.networkBucket)
 		}
 		if l.tenant.active == 0 {
 			if l.tenant.watch != nil {

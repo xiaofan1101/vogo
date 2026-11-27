@@ -21,11 +21,12 @@ import (
 	"vogo/internal/tenancy"
 )
 
-// stubRateStore 记录每次计数检查的键数量，按设定返回放行或拒绝。
+// stubRateStore 记录每次计数检查的键数量和各键的上限，按设定返回放行或拒绝。
 type stubRateStore struct {
 	mu        sync.Mutex
 	reject    bool
 	keyCounts []int
+	limits    [][]int
 }
 
 func (s *stubRateStore) Do(_ context.Context, _ string, args ...any) (*gvar.Var, error) {
@@ -33,6 +34,13 @@ func (s *stubRateStore) Do(_ context.Context, _ string, args ...any) (*gvar.Var,
 	defer s.mu.Unlock()
 	keys, _ := args[1].(int)
 	s.keyCounts = append(s.keyCounts, keys)
+	// EVAL 参数：脚本、键数、各键、窗口毫秒、各键上限、各键是否计数。
+	limits := make([]int, 0, keys)
+	for _, limit := range args[3+keys : 3+2*keys] {
+		value, _ := limit.(int)
+		limits = append(limits, value)
+	}
+	s.limits = append(s.limits, limits)
 	if s.reject {
 		return gvar.New([]any{1, 2500}), nil
 	}
@@ -45,11 +53,13 @@ func (s *stubRateStore) calls() []int {
 	return append([]int(nil), s.keyCounts...)
 }
 
+// useRateStore 让限流计数使用桩 Redis，租户倍率按默认值（不查库）。
 func useRateStore(t *testing.T, store *stubRateStore) {
 	t.Helper()
-	previous := rateLimiter
+	previous, previousScale := rateLimiter, rateLimitTenantScale
 	rateLimiter = ratelimit.NewLimiter(func() (ratelimit.Store, error) { return store, nil })
-	t.Cleanup(func() { rateLimiter = previous })
+	rateLimitTenantScale = func(context.Context, string) int { return ratelimit.DefaultTenantScale }
+	t.Cleanup(func() { rateLimiter, rateLimitTenantScale = previous, previousScale })
 }
 
 type rateLimitAdminReq struct {
@@ -162,7 +172,7 @@ func TestRateLimitRejectsWithTooManyRequests(t *testing.T) {
 }
 
 // 后台按“租户 + 账号”和“租户”两级计数（只由后台中间件计一次）；开放接口先检查 IP 桶的鉴权失败次数，再按凭据格式决定是否计凭据
-// （publicKey 另按“凭据 + IP 桶”计数）；
+// （publicKey 另按“凭据 + IP 桶”计数）；测试服务从 IPv4 回环地址访问，网络桶就是 IP 桶，不另外计数；
 // 健康检查不计数。
 func TestRateLimitCountsTheExpectedSubjects(t *testing.T) {
 	store := &stubRateStore{}
@@ -191,6 +201,32 @@ func TestRateLimitCountsTheExpectedSubjects(t *testing.T) {
 		if len(got) != len(test.keys) || (len(got) == 1 && got[0] != test.keys[0]) {
 			t.Fatalf("%s: counted keys %v, want %v", test.path, got, test.keys)
 		}
+	}
+}
+
+// 后台租户额度按租户倍率缩放：中间件按认证出的租户查倍率，账号额度不变，租户额度 = 默认倍率下的额度 × 倍率 / 默认倍率。
+func TestAdminRateLimitScalesTheTenantLimitByTheTenantScale(t *testing.T) {
+	store := &stubRateStore{}
+	useRateStore(t, store)
+	const scale = 50
+	var lookedUp []string
+	rateLimitTenantScale = func(_ context.Context, tenantID string) int {
+		lookedUp = append(lookedUp, tenantID)
+		return scale
+	}
+	base := startRateLimitServer(t)
+
+	if response, _ := rateLimitGet(t, base+"/api/v1/admin/user/list", nil); response.StatusCode != http.StatusOK {
+		t.Fatalf("status %d", response.StatusCode)
+	}
+	limits, _ := ratelimit.LimitsFor(ratelimit.ClassAdminRead, ratelimit.CredentialNone)
+	got := store.limits
+	if len(lookedUp) != 1 || lookedUp[0] != "tenant_a" {
+		t.Fatalf("the tenant scale must be looked up for the authenticated tenant, got %v", lookedUp)
+	}
+	want := []int{limits.PerUser, ratelimit.TenantLimit(limits, scale)}
+	if len(got) != 1 || len(got[0]) != 2 || got[0][0] != want[0] || got[0][1] != want[1] || want[1] != limits.PerUser*scale {
+		t.Fatalf("admin limits %v, want account %d and tenant %d", got, want[0], want[1])
 	}
 }
 

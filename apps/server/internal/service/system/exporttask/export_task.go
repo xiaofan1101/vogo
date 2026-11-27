@@ -26,6 +26,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/safelog"
+	"vogo/internal/service/configcenter"
 	memberservice "vogo/internal/service/member"
 	systemservice "vogo/internal/service/system"
 	systemconfig "vogo/internal/service/system/config"
@@ -882,7 +883,7 @@ func ProcessExportTasksCron(ctx context.Context) error {
 	return ExportTask().ProcessQueued(ctx)
 }
 
-// CleanupOperationsRetentionCron 先清理过期导出文件，再按保留天数清理各租户的运维数据。
+// CleanupOperationsRetentionCron 先清理过期导出文件，再按保留天数清理各租户的运维数据，并按保留数清理配置中心发布记录和发布通知。
 // 任一步骤或租户失败都不影响其余步骤和租户，最后汇总报错。
 func CleanupOperationsRetentionCron(ctx context.Context) error {
 	errs := []error{ExportTask().CleanupExpired(ctx)}
@@ -937,6 +938,8 @@ func CleanupOperationsRetentionCron(ctx context.Context) error {
 			errs = append(errs, fmt.Errorf("清理租户 %s 的运维数据失败: %w", scope.Id, err))
 		}
 	}
+	// 发布记录每条带完整快照，按批独立提交，不放进上面每个租户的单个事务。
+	errs = append(errs, configcenter.CleanupReleaseHistoryCron(ctx))
 	globalRetentionDays := systemconfig.Config().RuntimeIntForTenant(ctx, "default", "monitor.telemetryRetentionDays", 30)
 	if globalRetentionDays < 1 {
 		globalRetentionDays = 30

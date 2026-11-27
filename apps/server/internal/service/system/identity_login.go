@@ -89,6 +89,10 @@ func (s *sIdentitySource) Authorize(ctx context.Context, id int64) (string, stri
 	if err := identityRedirectRate(ctx); err != nil {
 		return "", "", err
 	}
+	// 回调地址只在保存时校验过，访问 IdP 之前按租户当前的域名和部署配置复查，失效时返回配置错误。
+	if err := identitySourceCallbacksTrusted(ctx, source.TenantId, cfg); err != nil {
+		return "", "", err
+	}
 	state, err := identityNonce()
 	if err != nil {
 		return "", "", err

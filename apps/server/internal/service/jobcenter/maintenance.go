@@ -12,6 +12,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/security/safelog"
+	systemservice "vogo/internal/service/system"
 	systemconfig "vogo/internal/service/system/config"
 )
 
@@ -167,7 +168,7 @@ func (s *Service) cleanupTenantJobData(
 		{"executions", buildDeleteExpiredExecutionsSQL(), []any{tenantID, now.AddDate(0, 0, -retention.ExecutionDays), config.BatchSize}},
 	}
 	for _, category := range categories {
-		deleted, drained, err := deleteInBatches(ctx, config.BatchSize, cleanupCategoryTimeBudget, func() (int64, error) {
+		deleted, drained, err := systemservice.DeleteInBatchesWithinBudget(ctx, config.BatchSize, cleanupCategoryTimeBudget, func() (int64, error) {
 			return s.deleteExpiredBatch(ctx, tenantID, category.sql, category.args...)
 		})
 		if err != nil {
@@ -193,29 +194,6 @@ func (s *Service) deleteExpiredBatch(ctx context.Context, tenantID, statement st
 		return err
 	})
 	return affected, err
-}
-
-// deleteInBatches 反复执行 deleteBatch，直到某一批删除的行数少于 batchSize（已删完）、上下文取消或用完 budget；
-// 上下文未取消时至少执行一批。返回删除的总行数，以及是否已删完。
-func deleteInBatches(ctx context.Context, batchSize int, budget time.Duration, deleteBatch func() (int64, error)) (int64, bool, error) {
-	deadline := time.Now().Add(budget)
-	var total int64
-	for {
-		if err := ctx.Err(); err != nil {
-			return total, false, err
-		}
-		deleted, err := deleteBatch()
-		if err != nil {
-			return total, false, err
-		}
-		total += deleted
-		if deleted < int64(batchSize) {
-			return total, true, nil
-		}
-		if !time.Now().Before(deadline) {
-			return total, false, nil
-		}
-	}
 }
 
 func buildDeleteExpiredLogsSQL() string {

@@ -10,7 +10,9 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/security/directory"
 	"vogo/internal/security/requestorigin"
+	"vogo/internal/tenancy"
 )
 
 // identityCallbackTrustedTx 校验身份源授权回调地址（OIDC redirect_uri、SAML ACS）属于 tenant 在服务端登记的入口，只认服务端数据：
@@ -38,4 +40,36 @@ func identityCallbackTrustedTx(ctx context.Context, tx gdb.TX, tenant, target st
 		return nil
 	}
 	return rejected
+}
+
+// identitySourceCallbacks 返回身份源发起授权时交给 IdP 的全部回调地址：跳转登录的 redirect_uri，SAML 另有 ACS。
+// LDAP 和人事数据源不走浏览器跳转，没有回调地址。SAML 缺少联邦配置时返回空 ACS，由校验拒绝，不当作没有 ACS。
+func identitySourceCallbacks(cfg directory.Config) []string {
+	if cfg.Kind == "ldap" || cfg.DataOnly() {
+		return nil
+	}
+	callbacks := []string{cfg.RedirectURL}
+	if cfg.Kind == "saml" {
+		acs := ""
+		if cfg.Federation != nil {
+			acs = cfg.Federation.SAML.ACSURL
+		}
+		callbacks = append(callbacks, acs)
+	}
+	return callbacks
+}
+
+// identitySourceCallbacksTrusted 在租户事务里按当前数据复查身份源已保存的全部回调地址，逐个调用保存时的同一个校验
+// identityCallbackTrustedTx。保存之后租户域名可能被修改、删除或转给其他租户，部署配置也可能去掉前端地址，
+// 发起企业登录、SAML 断言回来跳转前都要复查，授权码和 SAML 结果不能送到已经不属于该租户的地址。
+// 不通过时原样返回校验的配置错误，不改成凭据错误，便于管理员定位。
+func identitySourceCallbacksTrusted(ctx context.Context, tenant string, cfg directory.Config) error {
+	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		for _, target := range identitySourceCallbacks(cfg) {
+			if err := identityCallbackTrustedTx(ctx, tx, tenant, target); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }

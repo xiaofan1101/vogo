@@ -3,7 +3,12 @@ import { computed, ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
-import { getTenantDetailApi, setTenantStatusApi, type TenantApi } from '#/api/tenant/tenant';
+import {
+  getTenantDetailApi,
+  setTenantStatusApi,
+  TENANT_RATE_LIMIT_SCALE,
+  type TenantApi,
+} from '#/api/tenant/tenant';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'TenantDetail' });
@@ -39,6 +44,7 @@ const remainingDays = computed(() => {
 const quotaLabelMap = computed<Record<string, string>>(() => ({
   max_storage: $t('tenant.detail.storageQuota'),
   max_users: $t('tenant.detail.userQuota'),
+  [TENANT_RATE_LIMIT_SCALE.key]: $t('tenant.detail.rateLimitScale'),
 }));
 
 /** Get the effective quota limit. */
@@ -194,7 +200,12 @@ watch(open, (val) => {
                 </a-tag>
               </div>
               <div class="mt-2">
-                <template v-if="getQuotaLimit(quota) === 0">
+                <template v-if="quota.key === TENANT_RATE_LIMIT_SCALE.key">
+                  <div class="text-lg font-medium">
+                    {{ $t('tenant.detail.rateLimitScaleValue', { scale: getQuotaLimit(quota) }) }}
+                  </div>
+                </template>
+                <template v-else-if="getQuotaLimit(quota) === 0">
                   <div class="text-lg font-medium">
                     {{ quota.currentUsage }} / {{ $t('tenant.common.unlimited') }}
                   </div>

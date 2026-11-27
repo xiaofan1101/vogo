@@ -21,7 +21,8 @@ import (
 
 func TestReadonlyQuotaCannotBeChangedOrClearedPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		key := fmt.Sprintf("permission_%d", f.Role)
+		// 用真实的配额项：未知配额项会先被入参校验拒绝，测不到字段权限。
+		key := "max_users"
 		if _, err := dbmodel.PublicTX(ctx, tx, dao.TenantQuota).Data(do.TenantQuota{Id: fmt.Sprint(utility.GenID()), TenantId: consts.DefaultTenantId, QuotaKey: key, QuotaValue: 17}).Insert(); err != nil {
 			return err
 		}

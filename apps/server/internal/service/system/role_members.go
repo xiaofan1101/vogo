@@ -54,7 +54,7 @@ func (s *sRole) updateMembers(ctx context.Context, roleId int64, userIds []int64
 			return err
 		}
 		if add {
-			if err := ensureRoleAccessGrantableTx(ctx, tx, tenantId, []int64{roleId}); err != nil {
+			if err := ensureAddedRolesGrantableTx(ctx, tx, tenantId, []int64{roleId}); err != nil {
 				return err
 			}
 		}

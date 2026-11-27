@@ -3,6 +3,8 @@ package config
 import (
 	"encoding/json"
 	"fmt"
+	"io"
+	"maps"
 	"net"
 	"net/http"
 	"strings"
@@ -16,6 +18,7 @@ import (
 
 	configv1 "vogo/api/api/config/v1"
 	"vogo/internal/consts"
+	"vogo/internal/model"
 )
 
 func TestClientQueryJSONValidationUsesClientSafeCode(t *testing.T) {
@@ -146,5 +149,96 @@ func TestRawConfigResponsesDisableContentSniffing(t *testing.T) {
 	}
 	if got := response.Header.Get("X-Content-Type-Options"); got != "nosniff" {
 		t.Fatalf("X-Content-Type-Options = %q, want nosniff", got)
+	}
+}
+
+// If-None-Match 按原有规则去掉首尾空白和引号后交给 service。
+func TestParseIfNoneMatchTrimsSpacesAndQuotes(t *testing.T) {
+	for header, want := range map[string]string{
+		`"rel-1"`:     "rel-1",
+		`  "rel-1"  `: "rel-1",
+		"rel-1":       "rel-1",
+		`""`:          "",
+		"   ":         "",
+		"":            "",
+	} {
+		if got := parseIfNoneMatch(header); got != want {
+			t.Errorf("parseIfNoneMatch(%q) = %q, want %q", header, got, want)
+		}
+	}
+}
+
+// 是否返回 304 只看 service 的 NotModified：版本比较只在 service 里做一次，controller 不再自己比较 releaseKey 和 If-None-Match。
+func TestClientConfigResponsesFollowNotModifiedOnly(t *testing.T) {
+	outputs := map[string]*model.ConfigCenterClientConfigOutput{
+		"modified":     {AppId: "app", Cluster: "default", NamespaceName: "application", Format: "json", ReleaseKey: "rel-1", Configurations: map[string]string{"content": `{"a":1}`}},
+		"not-modified": {AppId: "app", Cluster: "default", NamespaceName: "application", Format: "json", ReleaseKey: "rel-1", NotModified: true},
+	}
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := g.Server(guid.S())
+	server.SetDumpRouterMap(false)
+	if err = server.SetListener(listener); err != nil {
+		t.Fatal(err)
+	}
+	server.BindHandler("/config/{case}", func(r *ghttp.Request) {
+		writeClientConfig(r, outputs[r.Get("case").String()])
+	})
+	server.BindHandler("/raw/{case}", func(r *ghttp.Request) {
+		if err := writeClientRawConfig(r, outputs[r.Get("case").String()], "json"); err != nil {
+			r.Response.WriteStatus(http.StatusInternalServerError, err.Error())
+		}
+	})
+	if err = server.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = server.Shutdown() })
+
+	client := http.Client{Timeout: 3 * time.Second}
+	get := func(path, ifNoneMatch string) (int, http.Header, string) {
+		t.Helper()
+		request, err := http.NewRequest(http.MethodGet, fmt.Sprintf("http://127.0.0.1:%d%s", server.GetListenedPort(), path), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ifNoneMatch != "" {
+			request.Header.Set("If-None-Match", ifNoneMatch)
+		}
+		response, err := client.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		body, err := io.ReadAll(response.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return response.StatusCode, response.Header, string(body)
+	}
+	for _, step := range []struct {
+		name, path, ifNoneMatch string
+	}{
+		{"modified with the current releaseKey", "/config/modified?releaseKey=rel-1", ""},
+		{"modified with the current If-None-Match", "/config/modified", `"rel-1"`},
+	} {
+		status, header, body := get(step.path, step.ifNoneMatch)
+		var res configv1.ConfigRes
+		if status != http.StatusOK || json.Unmarshal([]byte(body), &res) != nil || !maps.Equal(res.Configurations, outputs["modified"].Configurations) || res.ReleaseKey != "rel-1" {
+			t.Errorf("%s: status=%d body=%q, want 200 with the full configuration", step.name, status, body)
+		}
+		if header.Get("ETag") != `"rel-1"` {
+			t.Errorf("%s: ETag = %q", step.name, header.Get("ETag"))
+		}
+	}
+	if status, _, body := get("/raw/modified", `"rel-1"`); status != http.StatusOK || body != `{"a":1}` {
+		t.Errorf("raw modified: status=%d body=%q, want 200 with the file content", status, body)
+	}
+	for _, path := range []string{"/config/not-modified", "/raw/not-modified"} {
+		status, header, body := get(path, "")
+		if status != http.StatusNotModified || body != "" || header.Get("ETag") != `"rel-1"` {
+			t.Errorf("%s: status=%d body=%q etag=%q, want 304 without body", path, status, body, header.Get("ETag"))
+		}
 	}
 }

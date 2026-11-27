@@ -193,3 +193,210 @@ func TestMenuMutationsRequireTheOperatorToOwnTheMenuPostgres(t *testing.T) {
 		return nil
 	})
 }
+
+// setOwnershipMenuStatus 直接改菜单状态，构造已停用的菜单。
+func setOwnershipMenuStatus(ctx context.Context, tx gdb.TX, id int64, status int) error {
+	_, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: consts.DefaultTenantId, Id: id}).Data(do.AdminMenu{Status: status}).Update()
+	return err
+}
+
+// 「已拥有」只认真正生效的菜单：操作人角色里的菜单本身和所有上级都启用。已停用（或挂在停用目录下）的菜单此刻谁都没有，
+// 重新启用、挪出停用目录会让所有持有它的角色（包括操作人自己）重新得到它，所以被角色持有时操作人不能自己处理；
+// 改权限标识时，挂在停用页面下的按钮上的标识也不算操作人拥有。每种操作单独一个夹具事务。
+func TestMenuChangesThatTakeEffectRequireAnEffectiveMenuPostgres(t *testing.T) {
+	cases := []struct {
+		name   string
+		action func(context.Context, gdb.TX, bizfixture.Fixture, menuOwnershipFixture) error
+	}{
+		{"enable a disabled button the operator holds", func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture, mf menuOwnershipFixture) error {
+			button, err := insertOwnershipMenu(ctx, tx, 0, menuTypeButton, fmt.Sprintf("test:menu-dormant:%d", utility.GenID()), mf.actorRole, f.Role)
+			if err != nil {
+				return err
+			}
+			if err := setOwnershipMenuStatus(ctx, tx, button, consts.StatusDisabled); err != nil {
+				return err
+			}
+			return Menu().SetStatus(ctx, []int64{button}, consts.StatusEnabled)
+		}},
+		{"enable a disabled directory together with its disabled button", func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture, mf menuOwnershipFixture) error {
+			directory, err := insertOwnershipMenu(ctx, tx, 0, menuTypeDirectory, "", mf.actorRole, f.Role)
+			if err != nil {
+				return err
+			}
+			button, err := insertOwnershipMenu(ctx, tx, directory, menuTypeButton, fmt.Sprintf("test:menu-dormant:%d", utility.GenID()), mf.actorRole, f.Role)
+			if err != nil {
+				return err
+			}
+			for _, id := range []int64{directory, button} {
+				if err := setOwnershipMenuStatus(ctx, tx, id, consts.StatusDisabled); err != nil {
+					return err
+				}
+			}
+			return Menu().SetStatus(ctx, []int64{directory, button}, consts.StatusEnabled)
+		}},
+		{"move an owned button out of a disabled directory", func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture, mf menuOwnershipFixture) error {
+			directory, err := insertOwnershipMenu(ctx, tx, 0, menuTypeDirectory, "", mf.actorRole, f.Role)
+			if err != nil {
+				return err
+			}
+			if err := setOwnershipMenuStatus(ctx, tx, directory, consts.StatusDisabled); err != nil {
+				return err
+			}
+			button, err := insertOwnershipMenu(ctx, tx, directory, menuTypeButton, fmt.Sprintf("test:menu-dormant:%d", utility.GenID()), mf.actorRole, f.Role)
+			if err != nil {
+				return err
+			}
+			return editOwnershipMenu(ctx, tx, button, func(req *model.MenuEditInput) { req.Pid = 0 })
+		}},
+		{"take a code held on a button under a disabled page", func(ctx context.Context, tx gdb.TX, _ bizfixture.Fixture, mf menuOwnershipFixture) error {
+			page, err := insertOwnershipMenu(ctx, tx, 0, menuTypeMenu, "", mf.actorRole)
+			if err != nil {
+				return err
+			}
+			if err := setOwnershipMenuStatus(ctx, tx, page, consts.StatusDisabled); err != nil {
+				return err
+			}
+			code := fmt.Sprintf("test:menu-dormant:%d", utility.GenID())
+			if _, err := insertOwnershipMenu(ctx, tx, page, menuTypeButton, code, mf.actorRole); err != nil {
+				return err
+			}
+			// 按钮标识在按钮之间唯一，改标识的接口没法直接复现；这里直接检查改标识时用的授出判断。
+			return ensureAuthCodeGrantableTx(ctx, tx, consts.DefaultTenantId, code)
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+				mf, err := setupMenuOwnershipFixture(ctx, tx, f)
+				if err != nil {
+					return err
+				}
+				if err := tc.action(ctx, tx, f, mf); err == nil || !strings.Contains(err.Error(), "自己没有") {
+					return fmt.Errorf("%s must be rejected, got %v", tc.name, err)
+				}
+				return nil
+			})
+		})
+	}
+	// 停用、移动自己真正拥有的菜单照常允许。
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		mf, err := setupMenuOwnershipFixture(ctx, tx, f)
+		if err != nil {
+			return err
+		}
+		page, err := insertOwnershipMenu(ctx, tx, 0, menuTypeMenu, "", mf.actorRole, f.Role)
+		if err != nil {
+			return err
+		}
+		button, err := insertOwnershipMenu(ctx, tx, page, menuTypeButton, fmt.Sprintf("test:menu-owned:%d", utility.GenID()), mf.actorRole, f.Role)
+		if err != nil {
+			return err
+		}
+		directory, err := insertOwnershipMenu(ctx, tx, 0, menuTypeDirectory, "", mf.actorRole)
+		if err != nil {
+			return err
+		}
+		if err := editOwnershipMenu(ctx, tx, button, func(req *model.MenuEditInput) { req.Pid = directory }); err != nil {
+			return fmt.Errorf("moving an owned button between enabled parents must be allowed, got %v", err)
+		}
+		if err := Menu().SetStatus(ctx, []int64{directory}, consts.StatusDisabled); err != nil {
+			return fmt.Errorf("disabling an owned directory must be allowed, got %v", err)
+		}
+		if err := Menu().SetStatus(ctx, []int64{page}, consts.StatusDisabled); err != nil {
+			return fmt.Errorf("disabling an owned page must be allowed, got %v", err)
+		}
+		return nil
+	})
+}
+
+// 非平台超级管理员新建的菜单不授给任何角色：没有角色持有时，改动它不会让任何角色得到或失去权限，创建者可以照常编辑、
+// 启停、移动和删除，也不挡住启停它所在的已拥有页面。别人的角色持有、操作人自己没有的菜单仍然拒绝。
+func TestOperatorsManageTheMenusTheyCreatedPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		mf, err := setupMenuOwnershipFixture(ctx, tx, f)
+		if err != nil {
+			return err
+		}
+		page, err := insertOwnershipMenu(ctx, tx, 0, menuTypeMenu, "", mf.actorRole)
+		if err != nil {
+			return err
+		}
+		code := fmt.Sprintf("test:menu-created:%d", utility.GenID())
+		name := fmt.Sprintf("Created%d", utility.GenID())
+		if err := Menu().Edit(ctx, &model.MenuEditInput{Pid: page, Name: name, Title: "新建按钮", Type: menuTypeButton, AuthCode: code, Status: consts.StatusEnabled}); err != nil {
+			return err
+		}
+		created, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: consts.DefaultTenantId, Name: name}).Fields("id").Value()
+		if err != nil {
+			return err
+		}
+		button := created.Int64()
+		steps := []struct {
+			name string
+			run  func() error
+		}{
+			{"disable the created button", func() error { return Menu().SetStatus(ctx, []int64{button}, consts.StatusDisabled) }},
+			{"enable the created button", func() error { return Menu().SetStatus(ctx, []int64{button}, consts.StatusEnabled) }},
+			{"disable the owned page above the created button", func() error { return Menu().SetStatus(ctx, []int64{page}, consts.StatusDisabled) }},
+			{"move the created button to the top level", func() error {
+				return editOwnershipMenu(ctx, tx, button, func(req *model.MenuEditInput) { req.Pid = 0 })
+			}},
+			{"retitle the created button", func() error {
+				return editOwnershipMenu(ctx, tx, button, func(req *model.MenuEditInput) { req.Title = "改名后的按钮" })
+			}},
+			{"delete the created button", func() error { return Menu().Delete(ctx, []int64{button}) }},
+		}
+		for _, step := range steps {
+			if err := step.run(); err != nil {
+				return fmt.Errorf("%s must be allowed, got %v", step.name, err)
+			}
+		}
+		// 没有角色持有、但不是操作人新建的菜单（如回收站这类内置按钮）只有平台超级管理员能用，仍然不能动。
+		builtin, err := insertOwnershipMenu(ctx, tx, 0, menuTypeButton, fmt.Sprintf("test:menu-builtin:%d", utility.GenID()))
+		if err != nil {
+			return err
+		}
+		if err := Menu().SetStatus(ctx, []int64{builtin}, consts.StatusDisabled); err == nil || !strings.Contains(err.Error(), "自己没有的菜单") {
+			return fmt.Errorf("an unheld menu created by someone else must stay protected, got %v", err)
+		}
+		if err := Menu().Delete(ctx, []int64{mf.victim}); err == nil || !strings.Contains(err.Error(), "自己没有的菜单") {
+			return fmt.Errorf("a menu held by another role must stay protected, got %v", err)
+		}
+		return nil
+	})
+}
+
+// 被角色持有的菜单停用后，“真正拥有”的口径里谁都没有它；若只有平台超级管理员能重新启用，非平台租户里就没有任何人能恢复，
+// 误停一个菜单只能改库。内置管理员是租户内的最高授权人，可以重新启用或挪出停用目录；普通操作人仍按“真正拥有”拒绝。
+func TestBuiltinAdminsReEnableHeldMenusPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		mf, err := setupMenuOwnershipFixture(ctx, tx, f)
+		if err != nil {
+			return err
+		}
+		adminRoles, err := builtinRoleIdsByCodeTx(ctx, tx, consts.DefaultTenantId, []string{consts.RoleCodePlatformAdmin})
+		if err != nil || len(adminRoles) != 1 {
+			return fmt.Errorf("builtin platform admin role must exist, got %v %v", adminRoles, err)
+		}
+		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: f.Actor, RoleId: adminRoles[0]}).Insert(); err != nil {
+			return err
+		}
+		directory, err := insertOwnershipMenu(ctx, tx, 0, menuTypeDirectory, "", mf.actorRole, f.Role)
+		if err != nil {
+			return err
+		}
+		button, err := insertOwnershipMenu(ctx, tx, directory, menuTypeButton, fmt.Sprintf("test:menu-revive:%d", utility.GenID()), mf.actorRole, f.Role)
+		if err != nil {
+			return err
+		}
+		for _, id := range []int64{directory, button} {
+			if err := setOwnershipMenuStatus(ctx, tx, id, consts.StatusDisabled); err != nil {
+				return err
+			}
+		}
+		if err := Menu().SetStatus(ctx, []int64{directory, button}, consts.StatusEnabled); err != nil {
+			return fmt.Errorf("a builtin admin must be able to re-enable held menus, got %v", err)
+		}
+		return nil
+	})
+}

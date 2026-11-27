@@ -186,16 +186,6 @@ func (s *Service) dispatchTenantAlertEvents(
 	if err != nil {
 		return err
 	}
-	// UPDATE ... RETURNING 不保证顺序；按计划时间投递，预算用尽时放回的是最晚到期的事件。
-	sort.SliceStable(events, func(left, right int) bool {
-		if events[left].ScheduledAt == nil || events[right].ScheduledAt == nil {
-			return events[left].Id < events[right].Id
-		}
-		if !events[left].ScheduledAt.Equal(events[right].ScheduledAt) {
-			return events[left].ScheduledAt.Before(events[right].ScheduledAt)
-		}
-		return events[left].Id < events[right].Id
-	})
 	for index, event := range events {
 		if !time.Now().Before(deadline) {
 			return s.releaseClaimedAlertEvents(ctx, tenantID, events[index:])
@@ -225,6 +215,8 @@ func (s *Service) releaseClaimedAlertEvents(ctx context.Context, tenantID string
 	})
 }
 
+// claimAlertEvents 领取一批到期事件并按计划时间排序，再在同一事务内按 screenClaimedAlertEmailsTx 复核邮件事件；
+// 返回的是仍需投递的事件。
 func (s *Service) claimAlertEvents(ctx context.Context, tenantID string, config alertRuntimeConfig) ([]entity.JobAlertEvent, error) {
 	var events []entity.JobAlertEvent
 	err := s.withTenant(ctx, tenantID, func(tenantCtx context.Context, tx gdb.TX) error {
@@ -237,9 +229,35 @@ func (s *Service) claimAlertEvents(ctx context.Context, tenantID string, config 
 			AND retry_count<$3 AND deleted_at IS NULL`, tenantID, staleAfterSeconds, config.MaxAttempts, config.MaxRetrySeconds, config.BaseRetrySeconds); err != nil {
 			return err
 		}
-		return tx.Ctx(tenantCtx).GetScan(&events, buildClaimAlertEventsSQL(), tenantID, config.MaxAttempts, config.BatchSize)
+		if err := lockTenantAlertEmailBudgetTx(tenantCtx, tx, tenantID); err != nil {
+			return err
+		}
+		usedEmails, err := countTenantAlertEmailsInWindowTx(tenantCtx, tx, tenantID, time.Now())
+		if err != nil {
+			return err
+		}
+		if err = tx.Ctx(tenantCtx).GetScan(&events, buildClaimAlertEventsSQL(), tenantID, config.MaxAttempts, config.BatchSize); err != nil {
+			return err
+		}
+		sortAlertEventsBySchedule(events)
+		events, err = screenClaimedAlertEmailsTx(tenantCtx, tx, tenantID, events, usedEmails)
+		return err
 	})
 	return events, err
+}
+
+// sortAlertEventsBySchedule 按计划时间排序：UPDATE ... RETURNING 不保证顺序，邮件额度和投递预算都应先给最早到期的事件，
+// 预算用尽时放回的是最晚到期的事件。
+func sortAlertEventsBySchedule(events []entity.JobAlertEvent) {
+	sort.SliceStable(events, func(left, right int) bool {
+		if events[left].ScheduledAt == nil || events[right].ScheduledAt == nil {
+			return events[left].Id < events[right].Id
+		}
+		if !events[left].ScheduledAt.Equal(events[right].ScheduledAt) {
+			return events[left].ScheduledAt.Before(events[right].ScheduledAt)
+		}
+		return events[left].Id < events[right].Id
+	})
 }
 
 func deliverAlertEvent(ctx context.Context, event entity.JobAlertEvent, config alertRuntimeConfig) error {

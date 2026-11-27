@@ -11,12 +11,12 @@ import (
 )
 
 // exportDataScopeColumns 是各导出类型在列表查询里套用数据范围的列，与对应列表传给 ApplyDataScopeModelCondition 的一致：
-// 用户按账号本人和所属部门，会员按创建人和创建人部门，操作日志按操作人，登录日志按登录账号。
+// 用户按账号本人和所属部门，会员按创建人和创建人部门，操作日志按操作人，登录日志按登录账号 ID。
 var exportDataScopeColumns = map[string]systemservice.DataScopeColumns{
 	"user":      {Alias: "u", UserIdColumn: "id", DeptIdColumn: "dept_id"},
 	"member":    {Alias: "creator", UserIdColumn: "id", DeptIdColumn: "dept_id"},
 	"oper_log":  {Alias: "l", UserIdColumn: "user_id"},
-	"login_log": {Alias: "l", UsernameColumn: "username"},
+	"login_log": {Alias: "l", UserIdColumn: "user_id"},
 }
 
 func exportDataScopeChangedError() error {

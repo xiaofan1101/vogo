@@ -38,3 +38,14 @@ func TestTriggerParamsUseSerializedByteServiceValidation(t *testing.T) {
 		t.Fatalf("valid trigger params below the service byte limit rejected: %v", err)
 	}
 }
+
+// 修复前开放接口的幂等键允许 128 个字符，服务端拼上 "api:" 和任务 ID 后超过 trigger_key 的列宽；上限与后台手动触发一致。
+func TestTriggerRequestIdMatchesManualTriggerLimit(t *testing.T) {
+	ctx := context.Background()
+	if err := g.Validator().Data(TriggerReq{RequestId: strings.Repeat("键", 64)}).Run(ctx); err != nil {
+		t.Fatalf("request id at the limit rejected: %v", err)
+	}
+	if err := g.Validator().Data(TriggerReq{RequestId: strings.Repeat("r", 65)}).Run(ctx); err == nil {
+		t.Fatal("request id longer than 64 characters accepted")
+	}
+}

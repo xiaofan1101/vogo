@@ -212,6 +212,8 @@ export namespace JobCenterApi {
   export interface ExecutionShard {
     agentId: string;
     agentName: string;
+    /** 该分片的尝试总数；详情只带最近几次尝试，全部尝试按分片分页读取。 */
+    attemptCount: number;
     currentAttempt: number;
     error: string;
     executionId: string;
@@ -245,6 +247,7 @@ export namespace JobCenterApi {
   }
 
   export interface ExecutionDetail extends Execution {
+    /** 每个分片最近几次尝试。 */
     attempts: ExecutionAttempt[];
     result: Record<string, unknown>;
     shards: ExecutionShard[];
@@ -334,6 +337,7 @@ const endpoints = {
   executionLogs: '/admin/job-center/executions/logs',
   executionLogStream: '/admin/job-center/executions/logs/stream',
   executionRetry: '/admin/job-center/executions/retry',
+  executionShardAttempts: '/admin/job-center/executions/shard-attempts',
   executionShardResult: '/admin/job-center/executions/shard-result',
   executions: '/admin/job-center/executions',
   jobDelete: '/admin/job-center/jobs/delete',
@@ -422,6 +426,18 @@ export async function getExecutionDetailApi(id: string) {
   return requestClient.get<JobCenterApi.ExecutionDetail>(endpoints.executionDetail, {
     params: { id },
   });
+}
+
+/** 执行详情每个分片只带最近几次尝试，全部尝试按分片分页读取，按尝试序号升序。 */
+export async function getExecutionShardAttemptsApi(
+  executionId: string,
+  shardId: string,
+  params: JobCenterApi.PageParams,
+) {
+  return requestClient.get<JobCenterApi.PageResult<JobCenterApi.ExecutionAttempt>>(
+    endpoints.executionShardAttempts,
+    { params: { ...params, executionId, shardId } },
+  );
 }
 
 /** 执行汇总只保留各分片的截断摘要，完整输出按分片读取。 */

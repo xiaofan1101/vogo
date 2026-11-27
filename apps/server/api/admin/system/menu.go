@@ -90,7 +90,7 @@ type MenuEditReq struct {
 	IframeSrc string `json:"iframeSrc" v:"max-length:512#内嵌页面地址不能超过512个字符"`
 	Status    int    `json:"status" d:"1" v:"in:1,2#状态值无效"`
 	Sort      int    `json:"sort" d:"0"`
-	Remark    string `json:"remark"`
+	Remark    string `json:"remark" v:"max-length:500#备注不能超过500个字符"`
 }
 
 // MenuEditRes 菜单编辑响应
@@ -99,7 +99,7 @@ type MenuEditRes struct{}
 // MenuDeleteReq 菜单删除请求
 type MenuDeleteReq struct {
 	g.Meta `path:"/delete" method:"post" tags:"菜单管理" summary:"删除菜单"`
-	Ids    []int64 `json:"ids" v:"required#请选择要删除的菜单"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择要删除的菜单|单次批量操作最多支持 100 项"`
 }
 
 // MenuDeleteRes 菜单删除响应
@@ -108,7 +108,7 @@ type MenuDeleteRes struct{}
 // MenuStatusReq 菜单状态修改请求
 type MenuStatusReq struct {
 	g.Meta `path:"/status" method:"post" tags:"菜单管理" summary:"修改菜单状态"`
-	Ids    []int64 `json:"ids" v:"required#请选择菜单"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择菜单|单次批量操作最多支持 100 项"`
 	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
 }
 
@@ -119,7 +119,7 @@ type MenuStatusRes struct{}
 type MenuSortReq struct {
 	g.Meta `path:"/sort" method:"post" tags:"菜单管理" summary:"调整同级菜单顺序"`
 	Pid    int64   `json:"pid" v:"min:0#上级菜单无效"`
-	Ids    []int64 `json:"ids" v:"required#请提交菜单顺序"`
+	Ids    []int64 `json:"ids" v:"required|max-length:1000#请提交菜单顺序|同级菜单最多排序1000个"`
 }
 
 // MenuSortRes 同级菜单排序响应

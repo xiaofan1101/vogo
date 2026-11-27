@@ -47,6 +47,7 @@ type JobExecutionAttemptColumns struct {
 	CreatedAt       string //
 	UpdatedAt       string //
 	DeletedAt       string //
+	LogBytes        string // 已写入日志的累计计费字节（内容字节加每块固定开销），达到上限后不再写入
 }
 
 // jobExecutionAttemptColumns holds the columns for the table job_execution_attempt.
@@ -77,6 +78,7 @@ var jobExecutionAttemptColumns = JobExecutionAttemptColumns{
 	CreatedAt:       "created_at",
 	UpdatedAt:       "updated_at",
 	DeletedAt:       "deleted_at",
+	LogBytes:        "log_bytes",
 }
 
 // NewJobExecutionAttemptDao creates and returns a new DAO object for table data access.

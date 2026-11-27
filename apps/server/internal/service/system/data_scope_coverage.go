@@ -17,7 +17,7 @@ func DataScopeCoverageFor(scope DataScopeContext, columns DataScopeColumns) Data
 	if scope.Scope == DataScopeAll {
 		return DataScopeCoverage{All: true}
 	}
-	hasSelfColumn := columns.UserIdColumn != "" || columns.UsernameColumn != ""
+	hasSelfColumn := columns.UserIdColumn != ""
 	deptIds := scope.DeptTreeIds
 	if len(deptIds) == 0 && scope.Scope != DataScopeSelf && scope.DeptId > 0 {
 		deptIds = []int64{scope.DeptId}

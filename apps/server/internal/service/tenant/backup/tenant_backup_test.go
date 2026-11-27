@@ -137,6 +137,7 @@ func TestTenantRestoreRewriterRewritesStrongTenantReferences(t *testing.T) {
 		"admin_role_dept":          json.RawMessage(`[{"id":15,"tenant_id":"tenant_a","role_id":14,"dept_id":11}]`),
 		"admin_user_data_scope":    json.RawMessage(`[{"id":16,"tenant_id":"tenant_a","user_id":13,"dept_id":11}]`),
 		"admin_notice_recipient":   json.RawMessage(`[{"id":17,"tenant_id":"tenant_a","notice_id":12,"user_id":13}]`),
+		"sys_login_log":            json.RawMessage(`[{"id":18,"tenant_id":"tenant_a","user_id":13,"username":"admin"}]`),
 		"cms_category":             json.RawMessage(`[{"id":21,"tenant_id":"tenant_a","pid":0},{"id":22,"tenant_id":"tenant_a","pid":21}]`),
 		"cms_article":              json.RawMessage(`[{"id":23,"tenant_id":"tenant_a","category_id":22}]`),
 		"sys_attachment":           json.RawMessage(`[{"id":24,"tenant_id":"tenant_a"}]`),
@@ -179,6 +180,8 @@ func TestTenantRestoreRewriterRewritesStrongTenantReferences(t *testing.T) {
 	assertRef("admin_user_data_scope", 0, "user_id", "admin_user", 0)
 	assertRef("admin_notice_recipient", 0, "notice_id", "admin_notice", 0)
 	assertRef("admin_notice_recipient", 0, "user_id", "admin_user", 0)
+	// “仅本人”的登录日志按 user_id 过滤：恢复后账号换了新 ID，日志必须跟着改，否则本人看不到恢复前的记录。
+	assertRef("sys_login_log", 0, "user_id", "admin_user", 0)
 	assertRef("cms_category", 1, "pid", "cms_category", 0)
 	assertRef("cms_article", 0, "category_id", "cms_category", 1)
 	assertRef("tenant_member", 0, "level_id", "tenant_member_level", 0)

@@ -54,8 +54,9 @@ const {
   loadingAction: batchLoadingAction,
   rowSelection: batchRowSelection,
   selectedRowKeys: batchSelectedRowKeys,
-} = useTableBatchSelection<LoginLogApi.Item>({
+} = useTableBatchSelection<LoginLogApi.Item, LoginLogRemovalResult>({
   deleteRequest: deleteLoginLogApi,
+  notifyDeleteResult: notifyLoginLogRemoval,
   onSuccess: loadData,
 });
 
@@ -125,7 +126,7 @@ function handleReset() {
   loadData();
 }
 
-// 失败锁定统计期内的失败记录由后端保留，删除结果里说明保留了多少条。
+// 失败锁定统计期内的失败记录由后端保留，单条删除、批量删除和清空的结果里都说明保留了多少条。
 function notifyLoginLogRemoval(result?: LoginLogRemovalResult) {
   if (result && result.retained > 0) {
     message.info(

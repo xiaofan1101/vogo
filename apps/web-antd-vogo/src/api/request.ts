@@ -18,6 +18,7 @@ import { message } from 'ant-design-vue';
 import { fieldAwarePayload } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 import { useAuthStore } from '#/store';
+import { rateLimitRetryAfterMs } from '#/utils/retry-after';
 
 import { refreshTokenApi } from './core';
 
@@ -99,6 +100,24 @@ export function resolveResponseErrorMessage(
   return resolved;
 }
 
+/**
+ * 限流提示去重：同一次限流（Retry-After 时间内）只提示一次。并发请求同时被 429 时（例如批量上传按并发上限同时发出的几个文件），
+ * 不逐个弹出错误；返回 false 表示这次错误不再提示。
+ */
+export function createRateLimitNoticeFilter(
+  now: () => number = Date.now,
+): (error: unknown) => boolean {
+  let quietUntil = 0;
+  return (error: unknown) => {
+    const retryAfter = rateLimitRetryAfterMs(error);
+    if (retryAfter === undefined) return true;
+    const current = now();
+    if (current < quietUntil) return false;
+    quietUntil = current + retryAfter;
+    return true;
+  };
+}
+
 function createRequestClient(baseURL: string, options?: RequestClientOptions) {
   const client = new RequestClient({
     ...options,
@@ -168,8 +187,10 @@ function createRequestClient(baseURL: string, options?: RequestClientOptions) {
   );
 
   // 通用的错误处理,如果没有进入上面的错误处理逻辑，就会进入这里
+  const shouldNotify = createRateLimitNoticeFilter();
   client.addResponseInterceptor(
     errorMessageResponseInterceptor((msg: string, error) => {
+      if (!shouldNotify(error)) return;
       message.error(resolveResponseErrorMessage(msg, error));
     }),
   );

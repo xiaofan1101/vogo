@@ -231,6 +231,7 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/job-center/jobs/trigger":                {codes: []string{"job-center:job:trigger"}},
 	"GET /admin/job-center/executions":                   {codes: []string{"job-center:execution:list"}},
 	"GET /admin/job-center/executions/detail":            {codes: []string{"job-center:execution:list"}},
+	"GET /admin/job-center/executions/shard-attempts":    {codes: []string{"job-center:execution:list"}},
 	"GET /admin/job-center/executions/shard-result":      {codes: []string{"job-center:execution:list"}},
 	"GET /admin/job-center/executions/logs":              {codes: []string{"job-center:execution:list"}},
 	"POST /admin/job-center/executions/cancel":           {codes: []string{"job-center:execution:cancel"}},

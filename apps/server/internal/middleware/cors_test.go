@@ -138,3 +138,55 @@ func TestSAMLACSOriginExceptionIsLimitedToSignedFormRoute(t *testing.T) {
 		t.Fatal("SAML fields exposed in audit log")
 	}
 }
+
+// OPTIONS 一律在 CORS 层结束：GoFrame 会按 Access-Control-Request-Method 选中真实路由并执行处理器，
+// 没有 Origin、Origin 不受信任、受信任来源的预检和开放接口预检都不能进入处理器。
+func TestCORSEndsEveryOptionsRequestWithoutRunningTheHandler(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := g.Server(guid.S())
+	server.SetDumpRouterMap(false)
+	if err = server.SetListener(listener); err != nil {
+		t.Fatal(err)
+	}
+	server.BindMiddleware("/*", TraceID, CORS)
+	var handled atomic.Int32
+	for _, route := range []string{"GET:/api/v1/admin/auth/identity/providers", "POST:/api/v1/admin/auth/login", "GET:/api/v1/configs/{appId}/{cluster}/{namespace}"} {
+		server.BindHandler(route, func(r *ghttp.Request) {
+			handled.Add(1)
+			r.Response.Write("handled")
+		})
+	}
+	if err = server.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = server.Shutdown() })
+	base := fmt.Sprintf("http://127.0.0.1:%d", server.GetListenedPort())
+	for _, test := range []struct {
+		path, origin, method string
+		status               int
+	}{
+		{"/api/v1/admin/auth/identity/providers", "", http.MethodGet, http.StatusNoContent},
+		{"/api/v1/admin/auth/login", "", http.MethodPost, http.StatusNoContent},
+		{"/api/v1/admin/auth/login", "https://evil.example", http.MethodPost, http.StatusForbidden},
+		{"/api/v1/admin/auth/login", base, http.MethodPost, http.StatusOK},
+		{"/api/v1/configs/app/default/application", "https://client.example", http.MethodGet, http.StatusNoContent},
+	} {
+		before := handled.Load()
+		request, _ := http.NewRequest(http.MethodOptions, base+test.path, nil)
+		if test.origin != "" {
+			request.Header.Set("Origin", test.origin)
+		}
+		request.Header.Set("Access-Control-Request-Method", test.method)
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = response.Body.Close()
+		if response.StatusCode != test.status || handled.Load() != before {
+			t.Fatalf("OPTIONS %s origin=%q method=%s: status=%d want %d, handler ran %d times", test.path, test.origin, test.method, response.StatusCode, test.status, handled.Load()-before)
+		}
+	}
+}

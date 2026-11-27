@@ -2,7 +2,10 @@ package configcenter
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -119,6 +122,9 @@ func (s *Service) Publish(ctx context.Context, in model.ConfigCenterPublishInput
 	if strings.TrimSpace(in.Title) == "" {
 		return 0, "", configCenterError("发布标题不能为空")
 	}
+	if err := validateConfigCenterReleaseText(strings.TrimSpace(in.Title), strings.TrimSpace(in.Comment)); err != nil {
+		return 0, "", err
+	}
 	grayRule, err := normalizeGrayRule(in.GrayRule)
 	if err != nil {
 		return 0, "", err
@@ -154,16 +160,11 @@ func (s *Service) Publish(ctx context.Context, in model.ConfigCenterPublishInput
 			return checksumErr
 		}
 		baseReleaseID := scope.CurrentReleaseId
-		if baseReleaseID > 0 {
-			base, baseErr := loadReleaseTx(ctx, tx, tenantID, baseReleaseID, false)
-			if baseErr != nil {
-				return baseErr
-			}
-			if base.Checksum == checksum {
-				return configCenterError("当前没有待发布的配置变更")
-			}
-		} else if len(snapshot) == 0 {
+		if baseReleaseID == 0 && len(snapshot) == 0 {
 			return configCenterError("当前没有可发布的配置")
+		}
+		if err := ensureReleaseChangesContentTx(ctx, tx, tenantID, scope, releaseType, checksum, grayRule); err != nil {
+			return err
 		}
 		version, versionErr := nextReleaseVersionTx(ctx, tx, tenantID, in.NamespaceId)
 		if versionErr != nil {
@@ -193,6 +194,9 @@ func (s *Service) Publish(ctx context.Context, in model.ConfigCenterPublishInput
 }
 
 func (s *Service) Review(ctx context.Context, in model.ConfigCenterReviewInput) error {
+	if err := validateConfigCenterTextLength("审批意见", strings.TrimSpace(in.Comment), configReleaseCommentMaxChars); err != nil {
+		return err
+	}
 	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		tenantID := tenantIDFromContext(ctx)
 		reviewerID := userIDFromContext(ctx)
@@ -225,6 +229,9 @@ func (s *Service) Review(ctx context.Context, in model.ConfigCenterReviewInput) 
 }
 
 func (s *Service) Rollback(ctx context.Context, in model.ConfigCenterRollbackInput) (int64, string, error) {
+	if err := validateConfigCenterReleaseText(strings.TrimSpace(in.Title), strings.TrimSpace(in.Comment)); err != nil {
+		return 0, "", err
+	}
 	var releaseID int64
 	status := "published"
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
@@ -247,8 +254,8 @@ func (s *Service) Rollback(ctx context.Context, in model.ConfigCenterRollbackInp
 		if err = ensureNoPendingReleaseTx(ctx, tx, tenantID, target.NamespaceId); err != nil {
 			return err
 		}
-		if scope.CurrentReleaseId == target.Id {
-			return configCenterError("目标版本已经是当前生效版本")
+		if err = ensureReleaseChangesContentTx(ctx, tx, tenantID, scope, "rollback", target.Checksum, configCenterGrayRule{}); err != nil {
+			return err
 		}
 		version, err := nextReleaseVersionTx(ctx, tx, tenantID, target.NamespaceId)
 		if err != nil {
@@ -539,28 +546,99 @@ func configReleaseData(release entity.ConfigRelease) do.ConfigRelease {
 	}
 }
 
+// normalizeGrayRule 去掉空白和空值、去重并排序，同一灰度范围只有一种表示，便于判断规则是否变化；规范化后的 JSON 不能超过字节上限。
 func normalizeGrayRule(rule model.ConfigCenterGrayRule) (configCenterGrayRule, error) {
-	normalized := configCenterGrayRule{Labels: make(map[string][]string)}
-	for _, ip := range rule.IPs {
-		if value := strings.TrimSpace(ip); value != "" {
-			normalized.IPs = append(normalized.IPs, value)
-		}
-	}
+	normalized := configCenterGrayRule{IPs: normalizeGrayRuleValues(rule.IPs), Labels: make(map[string][]string)}
+	merged := make(map[string][]string, len(rule.Labels))
 	for key, values := range rule.Labels {
 		key = strings.TrimSpace(key)
 		if key == "" {
 			return normalized, configCenterError("灰度标签名不能为空")
 		}
-		for _, value := range values {
-			if value = strings.TrimSpace(value); value != "" {
-				normalized.Labels[key] = append(normalized.Labels[key], value)
-			}
-		}
-		if len(normalized.Labels[key]) == 0 {
-			delete(normalized.Labels, key)
+		merged[key] = append(merged[key], values...)
+	}
+	for key, values := range merged {
+		if values = normalizeGrayRuleValues(values); len(values) > 0 {
+			normalized.Labels[key] = values
 		}
 	}
+	raw, err := json.Marshal(normalized)
+	if err != nil {
+		return normalized, err
+	}
+	if len(raw) > configGrayRuleMaxBytes {
+		return normalized, configCenterError(fmt.Sprintf("灰度规则不能超过 %d KiB，当前 %d 字节", configGrayRuleMaxBytes>>10, len(raw)))
+	}
 	return normalized, nil
+}
+
+func normalizeGrayRuleValues(values []string) []string {
+	var result []string
+	for _, value := range values {
+		if value = strings.TrimSpace(value); value != "" {
+			result = append(result, value)
+		}
+	}
+	slices.Sort(result)
+	return slices.Compact(result)
+}
+
+// configCenterReleaseFingerprint 是判断发布内容是否变化所需的字段，不读取快照本身。
+type configCenterReleaseFingerprint struct {
+	Id       int64       `json:"id"`
+	Checksum string      `json:"checksum"`
+	GrayRule *gjson.Json `json:"gray_rule"`
+}
+
+func loadReleaseFingerprintTx(ctx context.Context, tx gdb.TX, tenantID string, releaseID int64) (configCenterReleaseFingerprint, error) {
+	var release configCenterReleaseFingerprint
+	if releaseID == 0 {
+		return release, nil
+	}
+	err := tx.Model(dao.ConfigRelease.Table()).Ctx(ctx).Where(do.ConfigRelease{TenantId: tenantID, Id: releaseID}).Fields("id,checksum,gray_rule").Scan(&release)
+	if err != nil && !isConfigCenterNoRows(err) {
+		return release, err
+	}
+	return release, nil
+}
+
+// ensureReleaseChangesContentTx 是全量发布、灰度发布和回滚共用的幂等判断：生效后客户端看到的内容与当前生效内容相同就拒绝。
+// 否则同一份内容可以无限重复发布，每次都复制一份完整快照，并写一条发布通知唤醒全部长轮询，让客户端整份重新拉取。
+//   - 全量发布和回滚替换当前全量版本，快照校验和与当前全量版本相同即没有变化。此时停掉生效中的灰度另有“停止灰度”操作。
+//   - 灰度发布只影响命中规则的实例：快照与当前全量版本相同，命中的实例看到的内容不变；快照和规范化后的规则
+//     都与当前灰度版本相同，灰度没有任何变化。只调整灰度范围是真实变更。
+func ensureReleaseChangesContentTx(ctx context.Context, tx gdb.TX, tenantID string, scope configCenterReleaseScope, releaseType, checksum string, grayRule configCenterGrayRule) error {
+	current, err := loadReleaseFingerprintTx(ctx, tx, tenantID, scope.CurrentReleaseId)
+	if err != nil {
+		return err
+	}
+	// 全量发布和回滚都会结束当前灰度：灰度生效期间，内容与当前全量相同的全量发布或回滚仍会让灰度客户端回到全量，不是空操作。
+	// 灰度发布的内容与全量相同则没有意义，照常拒绝。
+	endsActiveGray := releaseType != "gray" && scope.CurrentGrayId > 0
+	if current.Id > 0 && current.Checksum == checksum && !endsActiveGray {
+		if releaseType == "rollback" {
+			return configCenterError("目标版本的内容与当前生效版本相同")
+		}
+		return configCenterError("当前没有待发布的配置变更")
+	}
+	if releaseType != "gray" || scope.CurrentGrayId == 0 {
+		return nil
+	}
+	gray, err := loadReleaseFingerprintTx(ctx, tx, tenantID, scope.CurrentGrayId)
+	if err != nil {
+		return err
+	}
+	if gray.Id == 0 || gray.Checksum != checksum {
+		return nil
+	}
+	currentRule, err := normalizeGrayRule(grayRuleFromJSON(gray.GrayRule))
+	if err != nil {
+		return err
+	}
+	if slices.Equal(currentRule.IPs, grayRule.IPs) && maps.EqualFunc(currentRule.Labels, grayRule.Labels, slices.Equal) {
+		return configCenterError("灰度内容和规则与当前灰度版本相同")
+	}
+	return nil
 }
 
 func grayRuleFromJSON(value *gjson.Json) model.ConfigCenterGrayRule {

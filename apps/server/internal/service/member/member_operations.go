@@ -248,7 +248,7 @@ func (s *sMember) SetGroup(ctx context.Context, memberIds []int64, groupId int64
 			}
 		}
 		for _, memberId := range batchids.UniqueInt64s(memberIds) {
-			if err := systemservice.CheckCreatorDataScopeAccessTx(ctx, tx, "tenant_member", "m", memberId); err != nil {
+			if err := checkMemberDataScopeTx(ctx, tx, memberId); err != nil {
 				return err
 			}
 			value := any(groupId)
@@ -443,7 +443,7 @@ func (s *sMember) AdjustBalance(ctx context.Context, input *model.MemberBalanceA
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		if err := systemservice.CheckCreatorDataScopeAccessTx(ctx, tx, "tenant_member", "m", input.MemberId); err != nil {
+		if err := checkMemberDataScopeTx(ctx, tx, input.MemberId); err != nil {
 			return err
 		}
 		var member struct {

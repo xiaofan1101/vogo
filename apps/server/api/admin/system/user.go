@@ -36,8 +36,8 @@ type UserListReq struct {
 	g.Meta      `path:"/list" method:"get" tags:"用户管理" summary:"获取用户列表"`
 	Page        int    `json:"page" d:"1" v:"min:1"`
 	PageSize    int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	Username    string `json:"username"`
-	RealName    string `json:"realName"`
+	Username    string `json:"username" v:"max-length:64#用户名不能超过64个字符"`
+	RealName    string `json:"realName" v:"max-length:64#姓名不能超过64个字符"`
 	DeptId      int64  `json:"deptId"`
 	Status      int    `json:"status"`
 }
@@ -86,21 +86,21 @@ type UserEditReq struct {
 	g.Meta       `path:"/edit" method:"post" tags:"用户管理" summary:"创建或更新用户" transaction:"service"`
 	Id           int64       `json:"id"`
 	Username     string      `json:"username" v:"required|max-length:64#用户名不能为空|用户名不能超过64个字符"`
-	Password     string      `json:"password"`
+	Password     string      `json:"password" v:"max-length:128#密码不能超过128个字符"`
 	RealName     string      `json:"realName" v:"max-length:64#姓名不能超过64个字符"`
 	Avatar       string      `json:"avatar" v:"max-length:255#头像地址不能超过255个字符"`
 	Email        string      `json:"email" v:"email|max-length:128#邮箱格式不正确|邮箱不能超过128个字符"`
 	Phone        string      `json:"phone" v:"regex:^[0-9+() -]*$|max-length:20#手机号格式不正确|手机号不能超过20个字符"`
 	Gender       int         `json:"gender" d:"0" v:"in:0,1,2#性别值无效"`
-	DeptId       int64       `json:"deptId"`
+	DeptId       int64       `json:"deptId" v:"min:0#部门无效"`
 	PostIds      string      `json:"postIds" v:"max-length:255#选择的岗位过多，岗位编号合计不能超过255个字符"`
-	RoleIds      []int64     `json:"roleIds"`
-	DeptScopeIds []int64     `json:"deptScopeIds"`
+	RoleIds      []int64     `json:"roleIds" v:"max-length:1000#角色最多选择1000个"`
+	DeptScopeIds []int64     `json:"deptScopeIds" v:"max-length:1000#数据范围部门最多选择1000个，请改选上级部门"`
 	ValidFrom    *gtime.Time `json:"validFrom"`
 	ValidUntil   *gtime.Time `json:"validUntil"`
 	Status       int         `json:"status" d:"1" v:"in:1,2#状态值无效"`
 	Sort         int         `json:"sort" d:"0"`
-	Remark       string      `json:"remark"`
+	Remark       string      `json:"remark" v:"max-length:500#备注不能超过500个字符"`
 }
 
 // UserEditRes 用户编辑响应
@@ -109,7 +109,7 @@ type UserEditRes struct{}
 // UserDeleteReq 用户删除请求
 type UserDeleteReq struct {
 	g.Meta `path:"/delete" method:"post" tags:"用户管理" summary:"删除用户" transaction:"service"`
-	Ids    []int64 `json:"ids" v:"required#请选择要删除的用户"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择要删除的用户|单次批量操作最多支持 100 项"`
 }
 
 // UserDeleteRes 用户删除响应
@@ -118,7 +118,7 @@ type UserDeleteRes struct{}
 // UserStatusReq 用户状态修改请求
 type UserStatusReq struct {
 	g.Meta `path:"/status" method:"post" tags:"用户管理" summary:"修改用户状态" transaction:"service"`
-	Ids    []int64 `json:"ids" v:"required#请选择用户"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择用户|单次批量操作最多支持 100 项"`
 	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
 }
 
@@ -128,8 +128,8 @@ type UserStatusRes struct{}
 // UserResetPasswordReq 重置密码请求
 type UserResetPasswordReq struct {
 	g.Meta   `path:"/reset-password" method:"post" tags:"用户管理" summary:"重置用户密码" transaction:"service"`
-	Ids      []int64 `json:"ids" v:"required#请选择用户"`
-	Password string  `json:"password" v:"required#新密码不能为空"`
+	Ids      []int64 `json:"ids" v:"required|max-length:20#请选择用户|一次最多重置 20 个账号的密码"`
+	Password string  `json:"password" v:"required|max-length:128#新密码不能为空|新密码不能超过128个字符"`
 }
 
 // UserResetPasswordRes 重置密码响应
@@ -138,7 +138,7 @@ type UserResetPasswordRes struct{}
 // UserDeptReq 批量调整用户部门请求
 type UserDeptReq struct {
 	g.Meta `path:"/dept" method:"post" tags:"用户管理" summary:"批量调整用户部门" transaction:"service"`
-	Ids    []int64 `json:"ids" v:"required#请选择用户"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择用户|单次批量操作最多支持 100 项"`
 	DeptId int64   `json:"deptId" v:"min:0#部门无效"`
 }
 
@@ -178,7 +178,7 @@ type UserCSVImportRes struct {
 // UserChangePasswordReq 修改当前用户密码请求
 type UserChangePasswordReq struct {
 	g.Meta      `path:"/change-password" method:"post" tags:"用户" summary:"修改当前用户密码" transaction:"service"`
-	OldPassword string `json:"oldPassword" v:"required#旧密码不能为空"`
+	OldPassword string `json:"oldPassword" v:"required|max-length:128#旧密码不能为空|旧密码不能超过128个字符"`
 	NewPassword string `json:"newPassword" v:"required|length:8,64#新密码不能为空|新密码长度必须为8到64位"`
 }
 

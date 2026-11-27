@@ -19,6 +19,13 @@ const (
 	MaxProcessOutputBytes    = MaxCompletionOutputBytes / 2
 	MaxHTTPResponseBytes     = MaxCompletionOutputBytes
 	MaxCompletionJSONBytes   = MaxCompletionOutputBytes + MaxCompletionErrorBytes + 32
+	// MaxAttemptLogBytes and AttemptLogChunkOverheadBytes mirror the Server's
+	// per-attempt log budget: each chunk is charged its content bytes plus a
+	// fixed row overhead. The Server drops chunks beyond the budget and records
+	// one truncation notice, so the Agent uploads up to the chunk that crosses
+	// the budget and stops spooling the rest of that attempt's output.
+	MaxAttemptLogBytes           = 10 * 1024 * 1024
+	AttemptLogChunkOverheadBytes = 256
 )
 
 const (

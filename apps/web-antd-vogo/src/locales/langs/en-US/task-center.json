@@ -113,6 +113,8 @@
     "schedule": "Schedule"
   },
   "executions": {
+    "loadMoreLogs": "Load more logs",
+    "logsTrimmed": "Only the most recent logs are kept; earlier lines were removed from this page",
     "attempt": "Current attempt",
     "attempts": "Attempts",
     "cancel": "Cancel",
@@ -134,6 +136,10 @@
     "shards": "Shards",
     "shardResult": "Full shard result",
     "viewShardResult": "View result",
+    "recentAttemptsHint": "Only the latest {count} attempts of each shard are shown; use \"All attempts\" in Shards to see every attempt",
+    "shard": "Shard",
+    "shardAttempts": "Shard attempts",
+    "viewAllAttempts": "All attempts ({count})",
     "startedAt": "Started at",
     "startedRange": "Start time range",
     "title": "Executions",
@@ -258,6 +264,8 @@
     "timed_out": "Timed out"
   },
   "validation": {
+    "agentSelectorLimit": "The Agent selector allows at most {pairs} pairs; keys must be non-empty and at most {keyBytes} bytes, values at most {valueBytes} bytes",
+    "dependenciesLimit": "A job can have at most {max} parent dependencies",
     "agentId": "Enter an Agent ID",
     "agentIdFormat": "Use up to 128 ASCII letters, digits, dots, underscores, colons, or hyphens, starting with a letter or digit",
     "agentName": "Enter an Agent name",

@@ -24,7 +24,7 @@ func TestCmsArticleDeleteRunsInTenantTransaction(t *testing.T) {
 		t.Fatal(err)
 	}
 	articleDelete := sourcecheck.MethodBody(t, string(source), "ArticleDelete")
-	for _, expected := range []string{"WithTenantContext", "CheckCreatorDataScopeAccessTx", "softDeleteCmsArticleTx"} {
+	for _, expected := range []string{"WithTenantContext", "checkArticleDataScopeTx", "softDeleteCmsArticleTx"} {
 		if !strings.Contains(articleDelete, expected) {
 			t.Fatalf("article delete must check data scope and soft delete in one tenant transaction; missing %q", expected)
 		}

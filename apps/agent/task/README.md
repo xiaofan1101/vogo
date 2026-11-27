@@ -111,6 +111,13 @@ The server also advertises its effective log-chunk byte limit at registration;
 the Agent fails startup if `agent.logChunkBytes` exceeds it. The protocol ceiling
 is 65536 bytes.
 
+Task output is coalesced before it becomes a log chunk: a full
+`agent.logChunkBytes` chunk is spooled immediately, and a shorter remainder is
+spooled after at most 200ms, on a stdout/stderr switch, or when the task ends.
+Each chunk is charged its bytes plus a fixed 256-byte overhead against the
+Server's 10 MiB per-attempt budget, and only chunks that reached the local spool
+are charged.
+
 Logs and completion callbacks are persisted below `agent.dataDir` before
 delivery. Temporary network/server failures retain log batches for retry. A log
 batch that the server permanently rejects is moved to the permission-protected

@@ -25,6 +25,10 @@ func LoginLog() *sLoginLog {
 	return loginLogService
 }
 
+// loginLogDataScopeColumns 登录日志没有部门列，「仅本人」按登录账号 ID 关联：用户名可以修改，改成别人用过的名字
+// 不能因此看到或删除那个名字留下的日志。
+var loginLogDataScopeColumns = DataScopeColumns{Alias: "l", UserIdColumn: "user_id"}
+
 func loginLogStatus(success bool) int {
 	if success {
 		return 1
@@ -32,17 +36,21 @@ func loginLogStatus(success bool) int {
 	return 2
 }
 
-// Record 写入登录日志。
-func (s *sLoginLog) Record(ctx context.Context, tenantId, username string, success bool, msg string) error {
+// UnresolvedLoginUserId 登录时没能对应到本地账号（用户名不存在、企业目录校验失败等），登录日志不归属任何账号。
+const UnresolvedLoginUserId int64 = 0
+
+// Record 写入登录日志。userId 是登录时对应到的本地账号，没有时传 UnresolvedLoginUserId；
+// 「仅本人」的数据范围按它关联，不按会被修改的用户名。
+func (s *sLoginLog) Record(ctx context.Context, tenantId string, userId int64, username string, success bool, msg string) error {
 	if tenantId == "" {
 		tenantId = "default"
 	}
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		return s.recordTx(ctx, tx, tenantId, username, success, msg)
+		return s.recordTx(ctx, tx, tenantId, userId, username, success, msg)
 	})
 }
 
-func (s *sLoginLog) recordTx(ctx context.Context, tx gdb.TX, tenantId, username string, success bool, msg string) error {
+func (s *sLoginLog) recordTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64, username string, success bool, msg string) error {
 	if msg == "" {
 		msg = "登录失败"
 		if success {
@@ -57,6 +65,7 @@ func (s *sLoginLog) recordTx(ctx context.Context, tx gdb.TX, tenantId, username 
 	_, err := dao.SysLoginLog.Ctx(ctx).TX(tx).Data(do.SysLoginLog{
 		Id:        utility.GenID(),
 		TenantId:  tenantId,
+		UserId:    userId,
 		Username:  username,
 		Ip:        ip,
 		Location:  "",
@@ -141,10 +150,7 @@ func (s *sLoginLog) ListTx(ctx context.Context, tx gdb.TX, tenantId string, req 
 		if req.EndTime != "" {
 			model = model.Where("l.login_time <= ?", req.EndTime)
 		}
-		return ApplyDataScopeModelCondition(model, DataScopeColumns{
-			Alias:          "l",
-			UsernameColumn: "username",
-		}, dataScope)
+		return ApplyDataScopeModelCondition(model, loginLogDataScopeColumns, dataScope)
 	}
 
 	total, err := buildModel().Count()
@@ -198,7 +204,7 @@ func (s *sLoginLog) deleteInScope(ctx context.Context, ids []int64) (*model.Logi
 			if ids != nil {
 				model = model.WhereIn("l.id", ids)
 			}
-			return ApplyDataScopeModelCondition(model, DataScopeColumns{Alias: "l", UsernameColumn: "username"}, dataScope)
+			return ApplyDataScopeModelCondition(model, loginLogDataScopeColumns, dataScope)
 		}
 		windowStart := loginFailureWindowStartTx(ctx, tx, tenantId)
 		if output.Retained, err = whereLockCountingLoginFailures(visible(), "l.", windowStart).Count(); err != nil {

@@ -82,11 +82,13 @@ func TestManagedAPIJobTriggerIsIdempotentAndRechecksRevocationPostgres(t *testin
 		if err != nil {
 			return err
 		}
-		first, err := JobCenter().TriggerAPI(ctx, identity, "same-request", nil)
+		// 用最长的幂等键触发：拼上 "api:" 和任务 ID 后仍写得进 trigger_key 的 varchar(128)。
+		longestRequestID := strings.Repeat("键", maxTriggerRequestIdRunes)
+		first, err := JobCenter().TriggerAPI(ctx, identity, longestRequestID, nil)
 		if err != nil {
 			return err
 		}
-		second, err := JobCenter().TriggerAPI(ctx, identity, "same-request", nil)
+		second, err := JobCenter().TriggerAPI(ctx, identity, longestRequestID, nil)
 		if err != nil {
 			return err
 		}

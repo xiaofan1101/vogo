@@ -4,23 +4,23 @@ import "github.com/gogf/gf/v2/frame/g"
 
 type PortalMemberRegisterReq struct {
 	g.Meta   `path:"/member/register" method:"post" tags:"官网会员" summary:"官网会员注册"`
-	TenantId string `json:"tenantId"`
-	Username string `json:"username" v:"required#账号不能为空"`
-	Password string `json:"password" v:"required#密码不能为空"`
-	Phone    string `json:"phone"`
-	Email    string `json:"email"`
-	Nickname string `json:"nickname"`
-	RealName string `json:"realName"`
-	Birthday string `json:"birthday"`
+	TenantId string `json:"tenantId" v:"max-length:32#租户 ID 不能超过32个字符"`
+	Username string `json:"username" v:"required|max-length:100#账号不能为空|账号不能超过100个字符"`
+	Password string `json:"password" v:"required|max-length:128#密码不能为空|密码不能超过128个字符"`
+	Phone    string `json:"phone" v:"max-length:32#手机号不能超过32个字符"`
+	Email    string `json:"email" v:"max-length:160#邮箱不能超过160个字符"`
+	Nickname string `json:"nickname" v:"max-length:100#昵称不能超过100个字符"`
+	RealName string `json:"realName" v:"max-length:100#姓名不能超过100个字符"`
+	Birthday string `json:"birthday" v:"max-length:10#出生日期格式必须为 YYYY-MM-DD"`
 }
 
 type PortalMemberRegisterRes struct{}
 
 type PortalMemberLoginReq struct {
 	g.Meta   `path:"/member/login" method:"post" tags:"官网会员" summary:"官网会员登录"`
-	TenantId string `json:"tenantId"`
-	Username string `json:"username" v:"required#账号不能为空"`
-	Password string `json:"password" v:"required#密码不能为空"`
+	TenantId string `json:"tenantId" v:"max-length:32#租户 ID 不能超过32个字符"`
+	Username string `json:"username" v:"required|max-length:100#账号不能为空|账号不能超过100个字符"`
+	Password string `json:"password" v:"required|max-length:128#密码不能为空|密码不能超过128个字符"`
 }
 
 type PortalMemberLoginRes struct {

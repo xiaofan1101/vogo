@@ -132,7 +132,7 @@ type NotificationMessageTemplateSaveReq struct {
 	Name     string   `json:"name" v:"required|max-length:100"`
 	Title    string   `json:"title" v:"required|max-length:128"`
 	Content  string   `json:"content" v:"required|max-length:20000"`
-	Channels []string `json:"channels"`
+	Channels []string `json:"channels" v:"max-length:8|foreach|max-length:16#通知渠道最多8项，渠道编码不能超过16个字符"`
 	Status   int      `json:"status" v:"required|in:1,2"`
 	Remark   string   `json:"remark" v:"max-length:500"`
 }
@@ -141,7 +141,7 @@ type NotificationTemplatePreviewReq struct {
 	g.Meta    `path:"/templates/preview" method:"post" tags:"通知中心" summary:"预览文本变量替换，不发送通知"`
 	Title     string            `json:"title" v:"required|max-length:128"`
 	Content   string            `json:"content" v:"required|max-length:20000"`
-	Variables map[string]string `json:"variables"`
+	Variables map[string]string `json:"variables" v:"max-length:30#模板最多30个变量"`
 }
 type NotificationTemplatePreviewRes struct {
 	Title   string `json:"title"`

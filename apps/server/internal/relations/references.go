@@ -101,6 +101,9 @@ var TenantRestoreReferenceColumns = map[string]map[string]string{
 	"tenant_member_login_log": {
 		"member_id": "tenant_member",
 	},
+	"sys_login_log": {
+		"user_id": "admin_user",
+	},
 	"tenant_member_menu": {
 		"pid": "tenant_member_menu",
 	},

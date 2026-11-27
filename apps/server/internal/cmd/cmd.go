@@ -64,6 +64,9 @@ var (
 			s.Use(middleware.TraceID)
 			s.Use(middleware.BusinessContext)
 			s.Use(middleware.CORS)
+			// 不规范的路径（连续斜杠、. 段、编码斜杠）在 CORS 之后、其他按路径判断的中间件之前拒绝：CORS 只决定响应头且
+			// 预检在那里结束，放在它之后，跨域调用方才能读到 400 的原因。
+			s.Use(middleware.RejectNonCanonicalPath)
 			s.Use(middleware.Telemetry)
 			s.Use(middleware.ResponseHandler)
 			s.Use(middleware.RejectRoutingOverride)
@@ -281,6 +284,7 @@ var (
 						group.Bind(admin.IdentitySource.Metadata)
 						group.Bind(admin.IdentitySource.Save)
 						group.Bind(admin.IdentitySource.Delete)
+						group.Bind(admin.IdentitySource.Status)
 						group.Bind(admin.IdentitySource.Test)
 						group.Bind(admin.IdentitySource.Preview)
 						group.Bind(admin.IdentitySource.Apply)
@@ -460,6 +464,7 @@ var (
 							group.Bind(admin.JobCenter.JobTrigger)
 							group.Bind(admin.JobCenter.ExecutionList)
 							group.Bind(admin.JobCenter.ExecutionDetail)
+							group.Bind(admin.JobCenter.ExecutionShardAttempts)
 							group.Bind(admin.JobCenter.ExecutionShardResult)
 							group.Bind(admin.JobCenter.ExecutionCancel)
 							group.Bind(admin.JobCenter.ExecutionRetry)

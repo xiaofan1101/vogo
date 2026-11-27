@@ -11,7 +11,7 @@ type PostListReq struct {
 	g.Meta      `path:"/list" method:"get" tags:"岗位管理" summary:"获取岗位列表"`
 	Page        int    `json:"page" d:"1" v:"min:1"`
 	PageSize    int    `json:"pageSize" d:"10" v:"min:1|max:1000"`
-	Name        string `json:"name"`
+	Name        string `json:"name" v:"max-length:64#岗位名称不能超过64个字符"`
 	Status      int    `json:"status"`
 }
 
@@ -40,7 +40,7 @@ type PostEditReq struct {
 	Code   string `json:"code" v:"required|max-length:64#岗位编码不能为空|岗位编码不能超过64个字符"`
 	Status int    `json:"status" d:"1" v:"in:1,2#状态值无效"`
 	Sort   int    `json:"sort" d:"0"`
-	Remark string `json:"remark"`
+	Remark string `json:"remark" v:"max-length:500#备注不能超过500个字符"`
 }
 
 // PostEditRes 岗位编辑响应
@@ -49,7 +49,7 @@ type PostEditRes struct{}
 // PostDeleteReq 岗位删除请求
 type PostDeleteReq struct {
 	g.Meta `path:"/delete" method:"post" tags:"岗位管理" summary:"删除岗位"`
-	Ids    []int64 `json:"ids" v:"required#请选择要删除的岗位"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择要删除的岗位|单次批量操作最多支持 100 项"`
 }
 
 // PostDeleteRes 岗位删除响应
@@ -58,7 +58,7 @@ type PostDeleteRes struct{}
 // PostStatusReq 岗位状态修改请求
 type PostStatusReq struct {
 	g.Meta `path:"/status" method:"post" tags:"岗位管理" summary:"修改岗位状态"`
-	Ids    []int64 `json:"ids" v:"required#请选择岗位"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择岗位|单次批量操作最多支持 100 项"`
 	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
 }
 

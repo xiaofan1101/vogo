@@ -36,15 +36,15 @@ type StorageConfigListRes struct {
 type StorageConfigEditReq struct {
 	g.Meta        `path:"/edit" method:"post" tags:"存储配置" summary:"新建或修改存储配置" transaction:"service"`
 	Id            int64  `json:"id"`
-	Name          string `json:"name" v:"required#请填写配置名称"`
+	Name          string `json:"name" v:"required|max-length:64#请填写配置名称|配置名称不能超过64个字符"`
 	Driver        string `json:"driver" v:"required|in:local,s3,minio,oss#请选择存储驱动|存储驱动无效"`
-	LocalPath     string `json:"localPath"`
-	Endpoint      string `json:"endpoint"`
-	Bucket        string `json:"bucket"`
-	Region        string `json:"region"`
-	PublicBaseUrl string `json:"publicBaseUrl"`
-	AccessKey     string `json:"accessKey"`
-	SecretKey     string `json:"secretKey"`
+	LocalPath     string `json:"localPath" v:"max-length:255#本地路径不能超过255个字符"`
+	Endpoint      string `json:"endpoint" v:"max-length:255#服务地址不能超过255个字符"`
+	Bucket        string `json:"bucket" v:"max-length:128#存储桶不能超过128个字符"`
+	Region        string `json:"region" v:"max-length:64#区域不能超过64个字符"`
+	PublicBaseUrl string `json:"publicBaseUrl" v:"max-length:255#公开访问地址不能超过255个字符"`
+	AccessKey     string `json:"accessKey" v:"max-length:255#AccessKey 不能超过255个字符"`
+	SecretKey     string `json:"secretKey" v:"max-length:255#SecretKey 不能超过255个字符"`
 	Status        int    `json:"status" d:"1" v:"in:1,2#状态值无效"`
 	Remark        string `json:"remark" v:"max-length:255#备注不能超过255个字符"`
 }

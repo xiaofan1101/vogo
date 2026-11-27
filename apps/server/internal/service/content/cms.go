@@ -88,7 +88,7 @@ func (s *sCms) ArticleEdit(ctx context.Context, req *model.CmsArticleEditInput) 
 			UpdatedBy:      userId,
 		}
 		if req.Id > 0 {
-			if err := systemservice.CheckCreatorDataScopeAccessTx(ctx, tx, "cms_article", "a", req.Id); err != nil {
+			if err := checkArticleDataScopeTx(ctx, tx, req.Id); err != nil {
 				return err
 			}
 			var current struct {
@@ -140,7 +140,7 @@ func (s *sCms) ArticleDelete(ctx context.Context, ids []int64) error {
 	userId := bizctx.UserID(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range batchids.UniqueInt64s(ids) {
-			if err := systemservice.CheckCreatorDataScopeAccessTx(ctx, tx, "cms_article", "target", id); err != nil {
+			if err := checkArticleDataScopeTx(ctx, tx, id); err != nil {
 				return err
 			}
 			if err := softDeleteCmsArticleTx(ctx, tx, tenantId, userId, id); err != nil {

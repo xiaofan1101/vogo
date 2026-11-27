@@ -62,6 +62,68 @@ func TestUserEditKeepsDepartmentWithinDataScopePostgres(t *testing.T) {
 	})
 }
 
+// 所属部门为 0 表示未分配部门，不在任何部门范围里：只有全部数据范围的管理员能把账号放进去，否则账号脱离操作人
+// 和上级的部门管辖；负数不是有效部门，一律拒绝。新建、编辑、批量调部门都一样。
+func TestUnassignedAndNegativeDepartmentsNeedTheWholeDataScopePostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		own := utility.GenID()
+		if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{Id: own, TenantId: consts.DefaultTenantId, Pid: 0, Level: 1, TreePath: "0/", Name: fmt.Sprintf("范围部门%d", own), Status: 1}).Insert(); err != nil {
+			return err
+		}
+		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.Actor}).Data(do.AdminUser{DeptId: own}).Update(); err != nil {
+			return err
+		}
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDept, []string{"system:user:list", "system:user:add", "system:user:edit"}); err != nil {
+			return err
+		}
+		if err := setActorUserFieldsEditable(ctx, tx, f.Actor); err != nil {
+			return err
+		}
+		name := fmt.Sprintf("unassigned_%d", own)
+		if err := User().Edit(ctx, &model.UserEditInput{Username: name, Password: "ScopeUser-9274!", RealName: "范围内", Status: 1, DeptId: own}); err != nil {
+			return err
+		}
+		created, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: consts.DefaultTenantId, Username: name}).Fields("id").Value()
+		if err != nil {
+			return err
+		}
+		for _, deptId := range []int64{0, -1} {
+			attempts := map[string]func() error{
+				"create": func() error {
+					return User().Edit(ctx, &model.UserEditInput{Username: fmt.Sprintf("%s_%d", name, -deptId), Password: "ScopeUser-9274!", RealName: "范围外", Status: 1, DeptId: deptId})
+				},
+				"edit": func() error {
+					return User().Edit(ctx, &model.UserEditInput{Id: created.Int64(), Username: name, RealName: "范围内", Status: 1, DeptId: deptId})
+				},
+				"batch": func() error { return User().SetDept(ctx, []int64{created.Int64()}, deptId) },
+			}
+			for action, attempt := range attempts {
+				if err := attempt(); err == nil {
+					return fmt.Errorf("%s with department %d must be rejected for a department-scoped manager", action, deptId)
+				}
+			}
+		}
+		current, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: consts.DefaultTenantId, Id: created.Int64()}).Fields("dept_id").Value()
+		if err != nil || current.Int64() != own {
+			return fmt.Errorf("the account must stay in its department, dept=%v err=%v", current, err)
+		}
+		// 全部数据范围的管理员可以把账号设为未分配部门，负数仍然拒绝。
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:user:list", "system:user:add", "system:user:edit"}); err != nil {
+			return err
+		}
+		if err := setActorUserFieldsEditable(ctx, tx, f.Actor); err != nil {
+			return err
+		}
+		if err := User().SetDept(ctx, []int64{created.Int64()}, 0); err != nil {
+			return fmt.Errorf("a manager with the whole data scope must unassign the department, got %v", err)
+		}
+		if err := User().Edit(ctx, &model.UserEditInput{Username: name + "_all", Password: "ScopeUser-9274!", RealName: "未分配", Status: 1, DeptId: -1}); err == nil {
+			return fmt.Errorf("a negative department must be rejected even with the whole data scope")
+		}
+		return nil
+	})
+}
+
 func setActorUserFieldsEditable(ctx context.Context, tx gdb.TX, actor int64) error {
 	permissions := []string{}
 	for _, resource := range fieldPermissionCatalog {

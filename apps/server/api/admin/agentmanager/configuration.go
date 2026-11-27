@@ -32,18 +32,18 @@ type SecretSettingItem struct {
 }
 
 type SecretSettingSaveInput struct {
-	Key        string            `json:"key"`
-	Provider   string            `json:"provider"`
-	Value      string            `json:"value,omitempty"`
-	Ciphertext string            `json:"ciphertext,omitempty"`
-	KeyId      string            `json:"keyId,omitempty"`
-	Region     string            `json:"region,omitempty"`
-	Endpoint   string            `json:"endpoint,omitempty"`
-	VaultUrl   string            `json:"vaultUrl,omitempty"`
-	KeyVersion string            `json:"keyVersion,omitempty"`
-	Algorithm  string            `json:"algorithm,omitempty"`
-	AuthMethod string            `json:"authMethod,omitempty"`
-	AuthConfig map[string]string `json:"authConfig,omitempty"`
+	Key        string            `json:"key" v:"max-length:128#敏感配置键不能超过128个字符"`
+	Provider   string            `json:"provider" v:"max-length:32#敏感配置来源不受支持"`
+	Value      string            `json:"value,omitempty" v:"max-length:65536#敏感配置明文不能超过 64 KiB"`
+	Ciphertext string            `json:"ciphertext,omitempty" v:"max-length:131072#云 KMS 密文不能超过 128 KiB"`
+	KeyId      string            `json:"keyId,omitempty" v:"max-length:2048#KMS 密钥 ID 不能超过2048个字符"`
+	Region     string            `json:"region,omitempty" v:"max-length:64#KMS 区域不能超过64个字符"`
+	Endpoint   string            `json:"endpoint,omitempty" v:"max-length:2048#KMS 地址不能超过2048个字符"`
+	VaultUrl   string            `json:"vaultUrl,omitempty" v:"max-length:2048#Key Vault 地址不能超过2048个字符"`
+	KeyVersion string            `json:"keyVersion,omitempty" v:"max-length:128#KMS 密钥版本不能超过128个字符"`
+	Algorithm  string            `json:"algorithm,omitempty" v:"max-length:64#KMS 算法不能超过64个字符"`
+	AuthMethod string            `json:"authMethod,omitempty" v:"max-length:64#云认证方式不能超过64个字符"`
+	AuthConfig map[string]string `json:"authConfig,omitempty" v:"max-length:64#云认证配置不能超过 64 个字段"`
 }
 
 type ConfigurationListReq struct {
@@ -66,7 +66,7 @@ type ConfigurationSaveReq struct {
 	CertificateAuthorityId  int64                    `json:"certificateAuthorityId,string" v:"required#客户端证书 CA 不能为空"`
 	CertificateValidityDays int                      `json:"certificateValidityDays" d:"90" v:"min:1|max:3650#证书有效期不能少于 1 天|证书有效期不能超过 3650 天"`
 	SecretSettingsMode      string                   `json:"secretSettingsMode" d:"preserve" v:"in:preserve,replace,clear#敏感配置保存模式无效"`
-	SecretSettings          []SecretSettingSaveInput `json:"secretSettings"`
+	SecretSettings          []SecretSettingSaveInput `json:"secretSettings" v:"max-length:64#Agent 敏感配置不能超过 64 项"`
 	Enabled                 bool                     `json:"enabled"`
 }
 type ConfigurationSaveRes struct {
@@ -75,7 +75,7 @@ type ConfigurationSaveRes struct {
 
 type ConfigurationStatusReq struct {
 	g.Meta  `path:"/configurations/status" method:"post" tags:"Agent 管理" summary:"启停 Agent 配置"`
-	Ids     []int64 `json:"ids" v:"required#请选择 Agent 配置"`
+	Ids     []int64 `json:"ids" v:"required|max-length:100#请选择 Agent 配置|单次批量操作最多支持100项"`
 	Enabled bool    `json:"enabled"`
 }
 
@@ -161,8 +161,8 @@ type CertificateAuthoritySaveReq struct {
 	Id             int64  `json:"id,string"`
 	EnvironmentId  int64  `json:"environmentId,string" v:"required#运行环境 ID 不能为空"`
 	Name           string `json:"name" v:"required|length:1,128#CA 名称不能为空|CA 名称不能超过128个字符"`
-	CertificatePem string `json:"certificatePem" v:"required#CA 证书不能为空"`
-	PrivateKeyPem  string `json:"privateKeyPem"`
+	CertificatePem string `json:"certificatePem" v:"required|max-length:65536#CA 证书不能为空|CA 证书不能超过 64 KiB"`
+	PrivateKeyPem  string `json:"privateKeyPem" v:"max-length:65536#CA 私钥不能超过 64 KiB"`
 	Enabled        bool   `json:"enabled"`
 }
 type CertificateAuthoritySaveRes struct {
@@ -171,13 +171,13 @@ type CertificateAuthoritySaveRes struct {
 
 type CertificateAuthorityStatusReq struct {
 	g.Meta  `path:"/certificate-authorities/status" method:"post" tags:"Agent 管理" summary:"启停 mTLS CA"`
-	Ids     []int64 `json:"ids" v:"required#请选择 CA"`
+	Ids     []int64 `json:"ids" v:"required|max-length:100#请选择 CA|单次批量操作最多支持100项"`
 	Enabled bool    `json:"enabled"`
 }
 type CertificateAuthorityStatusRes struct{}
 
 type CertificateAuthorityDeleteReq struct {
 	g.Meta `path:"/certificate-authorities/delete" method:"post" tags:"Agent 管理" summary:"删除 mTLS CA"`
-	Ids    []int64 `json:"ids" v:"required#请选择 CA"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择 CA|单次批量操作最多支持100项"`
 }
 type CertificateAuthorityDeleteRes struct{}

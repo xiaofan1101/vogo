@@ -3,6 +3,7 @@ package system
 import (
 	"fmt"
 	"math/rand"
+	"slices"
 	"testing"
 	"time"
 )
@@ -216,5 +217,69 @@ func TestLoosenedRolesStayWithinTheCeilingAtEveryInstant(t *testing.T) {
 	}
 	if accepted == 0 || accepted == timelinePropertyRounds {
 		t.Fatalf("random cases must cover both accepted and rejected changes, accepted %d of %d", accepted, timelinePropertyRounds)
+	}
+}
+
+// revivedTimelineRoles 已停用、已过期的角色以后可能在任意时刻被重新启用或延长：参照实现在每个取样时刻把它们当作那时起长期有效。
+func revivedTimelineRoles(dormant []timelineRole, mask int) []timelineRole {
+	revived := make([]timelineRole, 0, len(dormant))
+	for index, role := range dormant {
+		if mask&(1<<index) != 0 {
+			revived = append(revived, timelineRole{modes: role.modes})
+		}
+	}
+	return revived
+}
+
+// referenceExceedsWithRevival 参照实现：任选一组休眠角色（含一个都不选）重新生效，改动前后都加上它们，逐个取样时刻比较放宽的字段。
+func referenceExceedsWithRevival(previous, next, dormant []timelineRole, ceiling timelineRole, now time.Time) (string, bool) {
+	for mask := 0; mask < 1<<len(dormant); mask++ {
+		revived := revivedTimelineRoles(dormant, mask)
+		withRevived := func(roles []timelineRole) []timelineRole { return append(slices.Clone(roles), revived...) }
+		if where, exceeds := referenceExceeds(withRevived(previous), withRevived(next), ceiling, now, true); exceeds {
+			return fmt.Sprintf("%s with revived roles %b", where, mask), true
+		}
+	}
+	return "", false
+}
+
+// 改动后账号剩下的已停用、已过期角色按整个角色计入：放宽检查放行的改动，无论哪些休眠角色在哪个时刻重新生效，放宽的字段都不宽于
+// 操作人；被拒绝的确实存在这样的情形。
+func TestLoosenedRolesStayWithinTheCeilingWhenDormantRolesRevive(t *testing.T) {
+	t.Parallel()
+	rng := rand.New(rand.NewSource(timelinePropertySeed + 2))
+	now := time.Date(2026, 11, 25, 9, 0, 0, 0, time.UTC)
+	accepted, revivalOnly := 0, 0
+	for round := 0; round < timelinePropertyRounds; round++ {
+		ceilingRole, ceiling := randomTimelineCeiling(rng, now)
+		previous := randomTimelineRoles(rng, now, 3)
+		next := make([]timelineRole, 0, len(previous))
+		for _, role := range previous {
+			if rng.Intn(2) == 0 {
+				next = append(next, role)
+			}
+		}
+		// 休眠角色只看字段，不带有效期：掩码 -1 取全部角色。
+		dormant := revivedTimelineRoles(randomTimelineRoles(rng, now, 3), -1)
+		overTime := ceiling.loosenedFieldOverTime(toTimeline(previous), toTimeline(next))
+		revival := ceiling.loosenedFieldOnRevival(toTimeline(previous), toTimeline(next), toTimeline(dormant).roles)
+		where, exceeds := referenceExceedsWithRevival(previous, next, dormant, ceilingRole, now)
+		rejected := overTime.field != "" || revival.field != ""
+		if !rejected && exceeds {
+			t.Fatalf("round %d: change accepted but %s is loosened beyond the operator", round, where)
+		}
+		if rejected && !exceeds {
+			t.Fatalf("round %d: change rejected on %s%s although no revival loosens beyond the operator", round, overTime.field, revival.field)
+		}
+		if !rejected {
+			accepted++
+		}
+		if overTime.field == "" && revival.field != "" {
+			revivalOnly++
+		}
+	}
+	if accepted == 0 || accepted == timelinePropertyRounds || revivalOnly == 0 {
+		t.Fatalf("random cases must cover accepted changes, rejected changes and changes rejected only on revival, accepted %d, revival only %d of %d",
+			accepted, revivalOnly, timelinePropertyRounds)
 	}
 }

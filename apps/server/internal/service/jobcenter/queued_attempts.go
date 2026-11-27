@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	queuedAttemptExpiredReason        = "queued attempt expired: queued over 24 hours with no online agent able to claim it"
+	queuedAttemptExpiredReason        = "queued attempt expired: queued over 24 hours with no agent able to claim it"
 	untrustedExecutionCancelReason    = "trusted execution is disabled for the runtime environment"
 	untrustedExecutionCancelBatchSize = maxPollAssignments
 )
@@ -25,23 +25,39 @@ type queuedAttemptRef struct {
 	ShardId     int64 `json:"shard_id"`
 }
 
-// expireStaleQueuedAttemptsTx 把可领取后超过 queuedAttemptExpiry、且所在环境当前没有在线 Agent 能认领的尝试按失败结束，
-// 使离线或缺少匹配 Agent 的执行进入终态，不再永久占用租户配额，并能被保留期清理回收。
-// 有在线且能力、标签匹配的 Agent 时，排队只是被串行策略或并发上限挡住，继续等待而不判失败。
-// 在线沿用调度扫描的心跳规则：状态为 online 且最近一次心跳在 HeartbeatTimeoutSecond 内。
+// agentCanClaimCondition 是“agent_node n 现在能认领执行 e 的排队尝试”的唯一定义，排队超时和 Agent 认领共用：
+// n 是 e 所在环境的 Task Agent，在线（状态 online 且最近一次心跳在 HeartbeatTimeoutSecond 内，即 onlineSince 之后），
+// 能力包含处理器类型、标签满足 agentSelector；该环境有启用的 task 类 agent_configuration，脚本或命令类处理器还要求该配置启用受信执行。
+// 并发上限、串行策略和空闲槽位只决定何时认领，不属于这里的“能否认领”。
+func agentCanClaimCondition(onlineSince time.Time) (string, []any) {
+	return `n.tenant_id=e.tenant_id AND n.runtime_environment_id=e.runtime_environment_id
+		AND n.agent_type='task' AND n.status='online' AND n.last_seen_at >= ? AND n.deleted_at IS NULL
+		AND n.capabilities @> jsonb_build_array(e.definition_snapshot->>'handlerType')
+		AND n.labels @> COALESCE(e.definition_snapshot->'agentSelector','{}'::jsonb)
+		AND EXISTS (SELECT 1 FROM agent_configuration c
+			WHERE c.tenant_id=e.tenant_id AND c.runtime_environment_id=e.runtime_environment_id
+			AND c.agent_type='task' AND c.status='enabled' AND c.deleted_at IS NULL
+			AND (c.trusted_execution OR e.definition_snapshot->>'handlerType' NOT IN (?)))`,
+		[]any{onlineSince, trustedExecutionHandlerTypes()}
+}
+
+// agentOnlineSince 返回按心跳判定在线的最早心跳时间。
+func (s *Service) agentOnlineSince(now time.Time) time.Time {
+	return now.Add(-time.Duration(s.runtimeConfig().HeartbeatTimeoutSecond) * time.Second)
+}
+
+// expireStaleQueuedAttemptsTx 把可领取后超过 queuedAttemptExpiry、且当前没有 Agent 能认领（agentCanClaimCondition）的尝试按失败结束，
+// 使离线、缺少匹配 Agent 或环境 Task Agent 配置已停用的执行进入终态，不再永久占用租户配额，并能被保留期清理回收。
+// 有能认领的 Agent 时，排队只是被串行策略或并发上限挡住，继续等待而不判失败。
 func (s *Service) expireStaleQueuedAttemptsTx(ctx context.Context, tx gdb.TX, tenantID string, now time.Time) error {
 	config := s.runtimeConfig()
-	onlineSince := now.Add(-time.Duration(config.HeartbeatTimeoutSecond) * time.Second)
+	claimable, claimableArgs := agentCanClaimCondition(s.agentOnlineSince(now))
 	var attempts []queuedAttemptRef
 	if err := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(ctx).As("a").Fields("a.id,a.execution_id,a.shard_id").
 		InnerJoin(dao.JobExecution.Table()+" e", "e.id=a.execution_id AND e.tenant_id=a.tenant_id AND e.deleted_at IS NULL").
 		Where("a.tenant_id", tenantID).Where("a.status", jobmodel.ExecutionStatusQueued).
 		Where("a.available_at < ?", now.Add(-queuedAttemptExpiry)).
-		Where(`NOT EXISTS (SELECT 1 FROM agent_node n
-			WHERE n.tenant_id=a.tenant_id AND n.runtime_environment_id=e.runtime_environment_id
-			AND n.agent_type='task' AND n.status='online' AND n.last_seen_at >= ? AND n.deleted_at IS NULL
-			AND n.capabilities @> jsonb_build_array(e.definition_snapshot->>'handlerType')
-			AND n.labels @> COALESCE(e.definition_snapshot->'agentSelector','{}'::jsonb))`, onlineSince).
+		Where("NOT EXISTS (SELECT 1 FROM agent_node n WHERE "+claimable+")", claimableArgs...).
 		Order("a.available_at ASC,a.id ASC").Limit(config.SchedulerBatchSize).
 		LockUpdateSkipLocked().Scan(&attempts); err != nil {
 		return err

@@ -29,13 +29,28 @@ const (
 	clientLongPollProcessLimit    = 5000
 )
 
-// 公开接口的 publicKey 任何人都拿得到，公开长轮询另有上限，占满后同租户和其他租户的 Token 客户端仍有名额：
-//   - 同一 IP：正常调用方每个进程一条，同一出口 IP 后面的大批服务实例应改用 Token。IPv6 按所在 /64 计数（clientip.Bucket）。
+// 公开接口的 publicKey 任何人都拿得到，公开长轮询另有上限，占满后同租户和其他租户的 Token 客户端仍有名额。
+// 来源都按 clientip.Bucket 计数：IPv6 按所在 /64，IPv4 按单个地址，与开放接口限流的 IP 桶一致。
+//   - 同一 IP：正常调用方每个进程一条，同一出口 IP 后面的大批服务实例应改用 Token。
 //   - 单个租户、本进程：各只给公开长轮询一半的名额。
+//   - 同一 publicKey、同一 IP：只有凭据总数和“同一 IP”上限时，10 个来源各挂满 50 条就占满一个公开凭据的 500 条，
+//     这个租户其他来源的公开客户端都订阅不了。与开放接口限流的 PerCredentialIP 同样的思路，每个来源最多占用凭据名额的
+//     1/clientPublicLongPollSources（500/25 = 20 条），要占满一个公开凭据需要同时控制这么多个 IP 桶。
+//   - 同一租户、同一 IP：一个租户可以发布多个 publicKey，租户的公开名额由它们共用；只按凭据限制时，来源轮流使用 10 个
+//     publicKey 就能各挂满“同一 IP”的 50 条，10 个来源同样占满租户的 500 条。按与凭据维度相同的比例，每个来源最多占用
+//     租户公开名额的 1/clientPublicLongPollSources（500/25 = 20 条），无论租户有多少个 publicKey，占满都需要这么多个 IP 桶。
+//     当前两项都是 20 条，“同一租户、同一 IP”先到；凭据一项保证租户公开名额调整后，单个凭据仍按自己的名额计比例。
+//
+// 被这些上限拒绝的客户端仍能读取配置，只是收不到变更推送，Apollo 客户端会按失败退避重试并靠定时拉取更新。
 const (
 	clientPublicLongPollIPLimit      = 50
 	clientPublicLongPollTenantLimit  = clientLongPollTenantLimit / 2
 	clientPublicLongPollProcessLimit = clientLongPollProcessLimit / 2
+	// clientPublicLongPollSources 取 25：同一出口 IP（办公室 NAT、CGNAT、节点 SNAT）后面每个 publicKey 还能挂 20 条，
+	// 不至于让正常的公开客户端大面积退化成定时拉取；攻击者仍要同时控制 25 个 IP 桶才能占满一个凭据或租户的公开名额。
+	clientPublicLongPollSources           = 25
+	clientPublicLongPollCredentialIPLimit = clientLongPollCredentialLimit / clientPublicLongPollSources
+	clientPublicLongPollTenantIPLimit     = clientPublicLongPollTenantLimit / clientPublicLongPollSources
 )
 
 const (
@@ -51,7 +66,8 @@ const (
 
 var clientLongPolls = newClientLongPollHub(
 	clientLongPollLimits{credential: clientLongPollCredentialLimit, tenant: clientLongPollTenantLimit, process: clientLongPollProcessLimit,
-		public: clientPublicPollLimits{perIP: clientPublicLongPollIPLimit, tenant: clientPublicLongPollTenantLimit, process: clientPublicLongPollProcessLimit}},
+		public: clientPublicPollLimits{perIP: clientPublicLongPollIPLimit, perCredentialIP: clientPublicLongPollCredentialIPLimit,
+			perTenantIP: clientPublicLongPollTenantIPLimit, tenant: clientPublicLongPollTenantLimit, process: clientPublicLongPollProcessLimit}},
 	clientReleaseScanInterval, clientPermissionRecheckInterval, scanTenantLatestReleaseMessages, refreshClientSubscriptionAccess,
 )
 
@@ -61,7 +77,7 @@ type clientLongPollLimits struct {
 }
 
 // clientPublicPollLimits 是公开长轮询额外的上限，不大于 0 的一项不限制。
-type clientPublicPollLimits struct{ perIP, tenant, process int }
+type clientPublicPollLimits struct{ perIP, perCredentialIP, perTenantIP, tenant, process int }
 
 func reachedLimit(active, limit int) bool { return limit > 0 && active >= limit }
 
@@ -101,14 +117,16 @@ type clientLongPollHub struct {
 }
 
 type clientTenantPolls struct {
-	active int
-	public int
-	watch  *clientReleaseWatch
+	active        int
+	public        int
+	publicSources map[string]int // 公开长轮询按 clientip.Bucket 计的来源占用，同租户的全部 publicKey 合计
+	watch         *clientReleaseWatch
 }
 
 type clientCredentialPolls struct {
-	active int
-	checks map[clientPermissionKey]*clientPermissionCheck
+	active  int
+	sources map[string]int // 公开凭据按 clientip.Bucket 计的来源占用；Token 不按来源限制，为 nil
+	checks  map[clientPermissionKey]*clientPermissionCheck
 }
 
 // clientLongPollLease 是一条长轮询占用的名额，release 可重复调用，只归还一次。
@@ -138,13 +156,20 @@ func (h *clientLongPollHub) acquire(ctx context.Context, identity model.ConfigCe
 	ipBucket := clientip.Bucket(bizctx.ClientIP(ctx))
 	h.mu.Lock()
 	tenant, credentials := h.tenants[credential.tenantID], h.credentials[credential]
-	tenantActive, tenantPublic := 0, 0
+	tenantActive, tenantPublic, tenantSource, credentialActive, credentialSource := 0, 0, 0, 0, 0
 	if tenant != nil {
-		tenantActive, tenantPublic = tenant.active, tenant.public
+		tenantActive, tenantPublic, tenantSource = tenant.active, tenant.public, tenant.publicSources[ipBucket]
+	}
+	if credentials != nil {
+		credentialActive, credentialSource = credentials.active, credentials.sources[ipBucket]
 	}
 	exceeded := ""
 	switch {
-	case credentials != nil && reachedLimit(credentials.active, h.limits.credential):
+	case credential.public && reachedLimit(credentialSource, h.limits.public.perCredentialIP):
+		exceeded = "public-credential-ip"
+	case credential.public && reachedLimit(tenantSource, h.limits.public.perTenantIP):
+		exceeded = "public-tenant-ip"
+	case reachedLimit(credentialActive, h.limits.credential):
 		exceeded = "credential"
 	case reachedLimit(tenantActive, h.limits.tenant):
 		exceeded = "tenant"
@@ -163,11 +188,14 @@ func (h *clientLongPollHub) acquire(ctx context.Context, identity model.ConfigCe
 		return nil, configCenterError("配置变更订阅连接过多，请稍后重试")
 	}
 	if tenant == nil {
-		tenant = &clientTenantPolls{}
+		tenant = &clientTenantPolls{publicSources: make(map[string]int)}
 		h.tenants[credential.tenantID] = tenant
 	}
 	if credentials == nil {
 		credentials = &clientCredentialPolls{checks: make(map[clientPermissionKey]*clientPermissionCheck)}
+		if credential.public {
+			credentials.sources = make(map[string]int)
+		}
 		h.credentials[credential] = credentials
 	}
 	h.total++
@@ -176,7 +204,9 @@ func (h *clientLongPollHub) acquire(ctx context.Context, identity model.ConfigCe
 	if credential.public {
 		h.publicTotal++
 		h.publicIPs[ipBucket]++
+		credentials.sources[ipBucket]++
 		tenant.public++
+		tenant.publicSources[ipBucket]++
 	}
 	h.mu.Unlock()
 	return &clientLongPollLease{hub: h, credential: credential, ipBucket: ipBucket, tenant: tenant, credentials: credentials}, nil
@@ -193,11 +223,9 @@ func (l *clientLongPollLease) release() {
 		if l.credential.public {
 			h.publicTotal--
 			l.tenant.public--
-			if h.publicIPs[l.ipBucket] <= 1 {
-				delete(h.publicIPs, l.ipBucket)
-			} else {
-				h.publicIPs[l.ipBucket]--
-			}
+			releaseSourceCount(h.publicIPs, l.ipBucket)
+			releaseSourceCount(l.credentials.sources, l.ipBucket)
+			releaseSourceCount(l.tenant.publicSources, l.ipBucket)
 		}
 		if l.tenant.active == 0 {
 			if l.tenant.watch != nil {
@@ -210,6 +238,15 @@ func (l *clientLongPollLease) release() {
 			delete(h.credentials, l.credential)
 		}
 	})
+}
+
+// releaseSourceCount 归还一个来源的占用，来源没有长轮询时删除计数，计数表只保留在用的来源。
+func releaseSourceCount(counts map[string]int, source string) {
+	if counts[source] <= 1 {
+		delete(counts, source)
+		return
+	}
+	counts[source]--
 }
 
 // watch 返回租户的变更观察者：第一条长轮询进入等待时启动，之后同租户的长轮询共用。

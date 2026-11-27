@@ -3,11 +3,15 @@ package system
 import (
 	"context"
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/gogf/gf/v2/database/gdb"
 
+	"vogo/internal/consts"
+	"vogo/internal/dao"
 	"vogo/internal/model"
+	"vogo/internal/model/do"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -34,6 +38,55 @@ func TestScopePreviewWorksForRolesBroaderThanTheOperatorPostgres(t *testing.T) {
 			if id == fmt.Sprint(outside) {
 				return fmt.Errorf("the preview must not reveal departments outside the operator's scope")
 			}
+		}
+		return nil
+	})
+}
+
+// 预览里目标账号的部门与用户列表一样受操作人对所属部门字段的权限控制：隐藏时不返回账号部门、账号当前的部门范围，
+// 也不按账号部门展开「本部门」，只保留操作人自己提交的自定义部门。
+func TestScopePreviewHidesTheAccountDepartmentWhenTheFieldIsHiddenPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		dept, extra := utility.GenID(), utility.GenID()
+		for _, id := range []int64{dept, extra} {
+			if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{Id: id, TenantId: consts.DefaultTenantId, Pid: 0, Level: 1, TreePath: "0/", Name: fmt.Sprintf("预览部门%d", id), Status: 1}).Insert(); err != nil {
+				return err
+			}
+		}
+		target, err := insertScopedRole(ctx, tx, DataScopeDept)
+		if err != nil {
+			return err
+		}
+		user, err := insertGrantEffectUser(ctx, tx, dept, target)
+		if err != nil {
+			return err
+		}
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:role:edit"}); err != nil {
+			return err
+		}
+		actorRole, err := actorRoleID(ctx, tx, f)
+		if err != nil {
+			return err
+		}
+		input := model.RoleScopePreviewInput{UserId: user, DataScope: DataScopeDept, DeptIds: []int64{extra}}
+		preview, err := Role().ScopePreview(ctx, input)
+		if err != nil {
+			return err
+		}
+		if preview.DeptId != fmt.Sprint(dept) || !slices.Contains(preview.ProposedDeptIds, fmt.Sprint(dept)) || !slices.Contains(preview.CurrentDeptIds, fmt.Sprint(dept)) {
+			return fmt.Errorf("a visible department must stay in the preview, got %+v", preview)
+		}
+		if err := setRoleFieldPermissions(ctx, tx, actorRole, "system:user.deptId:hidden"); err != nil {
+			return err
+		}
+		if preview, err = Role().ScopePreview(ctx, input); err != nil {
+			return err
+		}
+		if preview.DeptId != "" || len(preview.CurrentDeptIds) != 0 || slices.Contains(preview.ProposedDeptIds, fmt.Sprint(dept)) {
+			return fmt.Errorf("a hidden department must not appear in the preview, got %+v", preview)
+		}
+		if !slices.Contains(preview.ProposedDeptIds, fmt.Sprint(extra)) {
+			return fmt.Errorf("the operator's own custom departments must stay in the preview, got %+v", preview)
 		}
 		return nil
 	})

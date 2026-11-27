@@ -25,9 +25,9 @@ import (
 )
 
 // 配置项条数上限：
-//   - configItemNamespaceLimit：每个命名空间的配置项总数（含停用项）。配置项列表不分页，发布快照、差异比较和客户端读取都要
+//   - configItemNamespaceLimit：每个命名空间的配置项总数（含停用项）。发布快照、差异比较、导出和客户端读取都要
 //     整份编解码 JSON，条数决定这些操作的耗时和内存。常见命名空间只有几十到几百项，5000 项给大型应用留足余量，
-//     同时把一次读取或发布控制在可预期的规模；新增、导入、同步到其他环境和回收站恢复都要检查。
+//     同时把一次读取或发布控制在可预期的规模；新增、导入、同步到其他环境和回收站恢复都要检查。字节总数另见 limits.go。
 //   - configItemImportLimit：单次导入的条数，与字典导入一致。导入在一个事务里持有命名空间锁并逐条加锁、加密和写入，条数越多锁得越久。
 const (
 	configItemNamespaceLimit = 5000
@@ -50,20 +50,36 @@ func ensureNamespaceItemCapacityTx(ctx context.Context, tx gdb.TX, tenantID stri
 	return nil
 }
 
-func (s *Service) ItemList(ctx context.Context, namespaceID int64) ([]model.ConfigCenterItem, error) {
+// ItemList 分页返回命名空间的配置项，变更标记只取本页配置键在当前发布快照里的条目比较，不解码整份快照。
+func (s *Service) ItemList(ctx context.Context, namespaceID int64, in model.ConfigCenterPageInput) ([]model.ConfigCenterItem, int, error) {
 	var (
-		tenantID = tenantIDFromContext(ctx)
-		items    = make([]model.ConfigCenterItem, 0)
+		tenantID       = tenantIDFromContext(ctx)
+		page, pageSize = normalizePage(in.Page, in.PageSize)
+		items          = make([]model.ConfigCenterItem, 0)
 	)
-	if err := dao.ConfigItem.Ctx(ctx).
-		Where(do.ConfigItem{TenantId: tenantID, NamespaceId: namespaceID}).
-		Fields("id,key,value,value_type,is_secret,status,sort,remark,created_by,updated_by,created_at,updated_at").
-		Order("sort ASC,key ASC,id ASC").Scan(&items); err != nil {
-		return nil, err
-	}
-	published, err := s.publishedSnapshot(ctx, tenantID, namespaceID)
+	currentReleaseID, err := namespaceCurrentReleaseID(ctx, tenantID, namespaceID)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
+	}
+	buildModel := func() *gdb.Model {
+		return dao.ConfigItem.Ctx(ctx).Where(do.ConfigItem{TenantId: tenantID, NamespaceId: namespaceID})
+	}
+	total, err := buildModel().Count()
+	if err != nil {
+		return nil, 0, err
+	}
+	if err = buildModel().
+		Fields("id,key,value,value_type,is_secret,status,sort,remark,created_by,updated_by,created_at,updated_at").
+		Order("sort ASC,key ASC,id ASC").Limit((page-1)*pageSize, pageSize).Scan(&items); err != nil {
+		return nil, 0, err
+	}
+	keys := make([]string, 0, len(items))
+	for _, item := range items {
+		keys = append(keys, item.Key)
+	}
+	published, err := publishedSnapshotItems(ctx, tenantID, currentReleaseID, keys)
+	if err != nil {
+		return nil, 0, err
 	}
 	for i := range items {
 		current := configCenterSnapshotItem{
@@ -87,9 +103,9 @@ func (s *Service) ItemList(ctx context.Context, namespaceID int64) ([]model.Conf
 	if err := audituser.Fill(ctx, tenantID, items, func(item *model.ConfigCenterItem) *model.AuditInfo {
 		return &item.AuditInfo
 	}); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	return items, nil
+	return items, total, nil
 }
 
 func (s *Service) ItemSave(ctx context.Context, in model.ConfigCenterItemSaveInput) (int64, error) {
@@ -125,6 +141,9 @@ func (s *Service) ItemSave(ctx context.Context, in model.ConfigCenterItemSaveInp
 		}
 	}
 	if err = validateItemForNamespace(format, key, valueType, value, in.IsSecret, keepExistingSecret); err != nil {
+		return 0, err
+	}
+	if err = validateConfigCenterTextLength("配置备注", strings.TrimSpace(in.Remark), configItemRemarkMaxChars); err != nil {
 		return 0, err
 	}
 	if in.Status == 0 {
@@ -177,6 +196,9 @@ func (s *Service) ItemSave(ctx context.Context, in model.ConfigCenterItemSaveInp
 				}
 				return insertErr
 			}
+		}
+		if err := ensureNamespaceItemBytesTx(ctx, tx, tenantID, in.NamespaceId, 0); err != nil {
+			return err
 		}
 		return bumpNamespaceDraftVersion(tx, tenantID, in.NamespaceId, userID)
 	})
@@ -277,6 +299,9 @@ func (s *Service) ItemImport(ctx context.Context, namespaceID int64, strategy st
 		if err = validateItemForNamespace(format, strings.TrimSpace(item.Key), item.ValueType, item.Value, item.IsSecret, false); err != nil {
 			return 0, err
 		}
+		if err = validateConfigCenterTextLength("配置备注", strings.TrimSpace(item.Remark), configItemRemarkMaxChars); err != nil {
+			return 0, err
+		}
 	}
 
 	changed := 0
@@ -288,8 +313,8 @@ func (s *Service) ItemImport(ctx context.Context, namespaceID int64, strategy st
 		if err != nil {
 			return err
 		}
-		if !fieldpolicy.CanView(ctx, "config-center:item", "key") {
-			return fieldpolicy.Denied()
+		if err := ensureConfigItemFieldsVisible(ctx, configItemImportFields); err != nil {
+			return err
 		}
 		added, err := countNewConfigItemKeysTx(ctx, tx, tenantID, namespaceID, items)
 		if err != nil {
@@ -308,7 +333,7 @@ func (s *Service) ItemImport(ctx context.Context, namespaceID int64, strategy st
 				continue
 			}
 			next := configCenterSyncItem{Key: key, Value: item.Value, ValueType: item.ValueType, IsSecret: item.IsSecret, Status: 1, Sort: existing.Sort, Remark: strings.TrimSpace(item.Remark)}
-			if err := validateConfigItemFieldChange(ctx, next, existing); err != nil {
+			if err := validateConfigItemFieldChange(ctx, configItemImportFields, next, existing); err != nil {
 				return err
 			}
 			value := item.Value
@@ -339,6 +364,9 @@ func (s *Service) ItemImport(ctx context.Context, namespaceID int64, strategy st
 		}
 		if changed == 0 {
 			return nil
+		}
+		if err := ensureNamespaceItemBytesTx(ctx, tx, tenantID, namespaceID, 0); err != nil {
+			return err
 		}
 		return bumpNamespaceDraftVersion(tx, tenantID, namespaceID, userID)
 	})
@@ -444,6 +472,9 @@ func validateItemForNamespace(format, key, valueType, value string, secret, keep
 	if secret && value == "" {
 		return configCenterError("敏感配置值不能为空")
 	}
+	if err := validateConfigItemValueSize(value); err != nil {
+		return err
+	}
 	if err := validateConfigCenterValue(valueType, value); err != nil {
 		return configCenterError(err.Error())
 	}
@@ -474,22 +505,44 @@ func bumpNamespaceDraftVersion(tx gdb.TX, tenantID string, namespaceID, userID i
 	return nil
 }
 
-func (s *Service) publishedSnapshot(ctx context.Context, tenantID string, namespaceID int64) (configCenterSnapshot, error) {
-	var namespace entity.ConfigNamespace
-	if err := dao.ConfigNamespace.Ctx(ctx).Where(do.ConfigNamespace{TenantId: tenantID, Id: namespaceID}).Scan(&namespace); err != nil && !isConfigCenterNoRows(err) {
-		return nil, err
+func namespaceCurrentReleaseID(ctx context.Context, tenantID string, namespaceID int64) (int64, error) {
+	var namespace struct {
+		Id               int64 `json:"id"`
+		CurrentReleaseId int64 `json:"current_release_id"`
+	}
+	if err := dao.ConfigNamespace.Ctx(ctx).Fields("id,current_release_id").Where(do.ConfigNamespace{TenantId: tenantID, Id: namespaceID}).Scan(&namespace); err != nil && !isConfigCenterNoRows(err) {
+		return 0, err
 	}
 	if namespace.Id == 0 {
-		return nil, configCenterError("命名空间不存在")
+		return 0, configCenterError("命名空间不存在")
 	}
-	if namespace.CurrentReleaseId == 0 {
-		return configCenterSnapshot{}, nil
+	return namespace.CurrentReleaseId, nil
+}
+
+// publishedSnapshotItems 只取发布快照里这些配置键的条目（PostgreSQL jsonb_each），读取量随页大小而不是快照大小增长。
+func publishedSnapshotItems(ctx context.Context, tenantID string, releaseID int64, keys []string) (configCenterSnapshot, error) {
+	snapshot := make(configCenterSnapshot, len(keys))
+	if releaseID == 0 || len(keys) == 0 {
+		return snapshot, nil
 	}
-	var release entity.ConfigRelease
-	if err := dao.ConfigRelease.Ctx(ctx).Where(do.ConfigRelease{TenantId: tenantID, Id: namespace.CurrentReleaseId}).Scan(&release); err != nil {
+	var rows []struct {
+		Key  string `json:"key"`
+		Item string `json:"item"`
+	}
+	if err := dao.ConfigRelease.Ctx(ctx).Raw(
+		"SELECT e.key, e.value::text AS item FROM "+dao.ConfigRelease.Table()+" r CROSS JOIN LATERAL jsonb_each(r.snapshot) e "+
+			"WHERE r.tenant_id=? AND r.id=? AND e.key IN(?)", tenantID, releaseID, keys,
+	).Scan(&rows); err != nil && !isConfigCenterNoRows(err) {
 		return nil, err
 	}
-	return decodeConfigCenterSnapshot(release.Snapshot)
+	for _, row := range rows {
+		var item configCenterSnapshotItem
+		if err := json.Unmarshal([]byte(row.Item), &item); err != nil {
+			return nil, err
+		}
+		snapshot[row.Key] = item
+	}
+	return snapshot, nil
 }
 
 func (s *Service) workspaceSnapshot(ctx context.Context, tenantID string, namespaceID int64) (configCenterSnapshot, error) {

@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/gogf/gf/v2/frame/g"
@@ -44,6 +45,14 @@ func normalizeOrigins(origins []string) []string {
 		result = append(result, normalized)
 	}
 	return result
+}
+
+// IsConfiguredOrigin reports whether origin exactly matches one of the
+// deployment-configured origins. It never consults a request Host, so it is
+// safe where the Host header is client-controlled.
+func IsConfiguredOrigin(ctx context.Context, origin string) bool {
+	normalized, ok := normalizeOrigin(origin)
+	return ok && slices.Contains(ConfiguredOrigins(ctx), normalized)
 }
 
 // IsTrustedRequest checks a browser Origin against the configured exact

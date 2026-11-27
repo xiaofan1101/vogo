@@ -23,7 +23,7 @@ type JobAlertRuleDao struct {
 type JobAlertRuleColumns struct {
 	Id              string //
 	TenantId        string //
-	JobId           string //
+	JobId           string // 关联任务 ID；0 表示全局规则，匹配本租户所有任务
 	Name            string //
 	EventTypes      string //
 	Channel         string //

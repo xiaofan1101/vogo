@@ -27,7 +27,7 @@ type DocumentItem struct {
 
 type TreeReq struct {
 	g.Meta   `path:"/docs/tree" method:"get" tags:"文档中心" summary:"获取公开文档目录"`
-	TenantId string `json:"tenantId"`
+	TenantId string `json:"tenantId" v:"max-length:32#租户 ID 不能超过32个字符"`
 }
 
 type TreeRes struct {
@@ -37,7 +37,7 @@ type TreeRes struct {
 
 type SearchReq struct {
 	g.Meta   `path:"/docs/search" method:"get" tags:"文档中心" summary:"搜索公开文档"`
-	TenantId string `json:"tenantId"`
+	TenantId string `json:"tenantId" v:"max-length:32#租户 ID 不能超过32个字符"`
 	Keyword  string `json:"q" v:"max-length:100"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"20" v:"min:1|max:50"`
@@ -50,7 +50,7 @@ type SearchRes struct {
 
 type DetailReq struct {
 	g.Meta   `path:"/docs/detail" method:"get" tags:"文档中心" summary:"获取公开文档详情"`
-	TenantId string `json:"tenantId"`
+	TenantId string `json:"tenantId" v:"max-length:32#租户 ID 不能超过32个字符"`
 	Slug     string `json:"slug" v:"required|max-length:200#文档标识不能为空|文档标识不能超过200个字符"`
 }
 

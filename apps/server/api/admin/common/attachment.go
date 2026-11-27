@@ -10,13 +10,13 @@ type AttachmentListReq struct {
 	g.Meta   `path:"/list" method:"get" tags:"文件管理" summary:"获取附件列表" transaction:"service"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	Name     string `json:"name"`
-	Ext      string `json:"ext"`
-	Driver   string `json:"driver"`
+	Name     string `json:"name" v:"max-length:255#文件名不能超过255个字符"`
+	Ext      string `json:"ext" v:"max-length:32#文件后缀不能超过32个字符"`
+	Driver   string `json:"driver" v:"max-length:32#存储驱动不能超过32个字符"`
 	// Uploader 按上传人用户名或姓名筛选；CreatedFrom、CreatedTo 按上传时间筛选。
-	Uploader    string `json:"uploader"`
-	CreatedFrom string `json:"createdFrom"`
-	CreatedTo   string `json:"createdTo"`
+	Uploader    string `json:"uploader" v:"max-length:64#上传人不能超过64个字符"`
+	CreatedFrom string `json:"createdFrom" v:"max-length:40#上传开始时间格式无效"`
+	CreatedTo   string `json:"createdTo" v:"max-length:40#上传结束时间格式无效"`
 }
 
 // AttachmentListRes 附件列表响应
@@ -94,7 +94,7 @@ type AttachmentReferencesRes struct {
 // AttachmentDeleteReq 附件删除请求
 type AttachmentDeleteReq struct {
 	g.Meta `path:"/delete" method:"post" tags:"文件管理" summary:"删除附件"`
-	Ids    []int64 `json:"ids" v:"required#请选择要删除的附件"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择要删除的附件|单次批量操作最多支持 100 项"`
 }
 
 // AttachmentDeleteRes 附件删除响应
@@ -113,7 +113,7 @@ type AttachmentRenameRes struct{}
 // AttachmentDownloadReq 打包下载附件请求，响应为 zip 文件
 type AttachmentDownloadReq struct {
 	g.Meta `path:"/download" method:"get" tags:"文件管理" summary:"打包下载附件" transaction:"service"`
-	Ids    []int64 `json:"ids" v:"required#请选择要下载的文件"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择要下载的文件|单次批量操作最多支持 100 项"`
 }
 
 // AttachmentDownloadRes 打包下载附件响应

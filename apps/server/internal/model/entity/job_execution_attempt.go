@@ -37,4 +37,5 @@ type JobExecutionAttempt struct {
 	CreatedAt       *gtime.Time `json:"created_at"        orm:"created_at"        description:""`
 	UpdatedAt       *gtime.Time `json:"updated_at"        orm:"updated_at"        description:""`
 	DeletedAt       *gtime.Time `json:"deleted_at"        orm:"deleted_at"        description:""`
+	LogBytes        int64       `json:"log_bytes"         orm:"log_bytes"         description:"已写入日志的累计计费字节（内容字节加每块固定开销），达到上限后不再写入"`
 }

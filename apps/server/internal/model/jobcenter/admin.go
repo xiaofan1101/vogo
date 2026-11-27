@@ -198,11 +198,13 @@ type ExecutionShardItem struct {
 	ShardTotal     int
 	Status         string
 	CurrentAttempt int
-	AgentId        int64
-	AgentName      string
-	StartedAt      string
-	FinishedAt     string
-	Error          string
+	// AttemptCount 是该分片未删除的尝试总数；详情只带最近几次尝试，其余按分片分页读取。
+	AttemptCount int
+	AgentId      int64
+	AgentName    string
+	StartedAt    string
+	FinishedAt   string
+	Error        string
 }
 
 type ExecutionAttemptItem struct {
@@ -225,6 +227,17 @@ type ExecutionDetailOutput struct {
 	Result        json.RawMessage
 	Shards        []ExecutionShardItem
 	Attempts      []ExecutionAttemptItem
+}
+
+type ExecutionShardAttemptsInput struct {
+	PageInput
+	ExecutionId int64
+	ShardId     int64
+}
+
+type ExecutionShardAttemptsOutput struct {
+	Items []ExecutionAttemptItem
+	Total int
 }
 
 type ExecutionShardResultOutput struct {

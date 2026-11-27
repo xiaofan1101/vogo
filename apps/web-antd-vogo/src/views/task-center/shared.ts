@@ -9,6 +9,19 @@ export const MAX_JOB_SHARD_COUNT = 1000;
 export const MIN_SCHEDULE_INTERVAL_SECONDS = 10;
 export const MAX_ALERT_RECEIVERS = 20;
 export const MIN_ALERT_COOLDOWN_SECONDS = 60;
+/** 全局告警规则（匹配所有任务）在接口中的 jobId。 */
+export const GLOBAL_ALERT_JOB_ID = '0';
+
+/** 任务定义的文本与集合上限（字符数按 Unicode 字符计，标签键值按 UTF-8 字节计）。 */
+export const MAX_JOB_CODE_LENGTH = 64;
+export const MAX_JOB_NAME_LENGTH = 128;
+export const MAX_JOB_DESCRIPTION_LENGTH = 2000;
+export const MAX_JOB_CRON_LENGTH = 128;
+export const MAX_JOB_TIMEZONE_LENGTH = 64;
+export const MAX_JOB_AGENT_SELECTOR_PAIRS = 20;
+export const MAX_AGENT_LABEL_KEY_BYTES = 128;
+export const MAX_AGENT_LABEL_VALUE_BYTES = 512;
+export const MAX_JOB_DEPENDENCIES = 20;
 
 const statusColors: Record<TaskCenterStatus, string> = {
   cancelled: 'default',

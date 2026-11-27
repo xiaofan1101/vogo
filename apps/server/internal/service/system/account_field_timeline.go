@@ -7,7 +7,7 @@ import (
 
 // 账号的字段权限按某一时刻生效的所有角色中最严格的取值合并。有期限的角色到期后退出合并，待生效的角色到点后加入，
 // 所以「账号的字段不宽于操作人」必须对从此刻起的每一个时刻成立。授予、管理和放宽检查都基于这里的时间线计算，
-// 不再各自拼凑「此刻」「到期后」等特例。
+// 不再各自拼凑「此刻」「到期后」等特例。已停用、已过期的角色不在时间线里，放宽检查另按整个角色计入（loosenedFieldOnRevival）。
 
 // memberRoleFields 账号的一个角色及其字段规则。startsAt 是待生效角色的生效时间，此刻已生效的为 nil；
 // validUntil 是到期时间，长期有效的为 nil。
@@ -163,5 +163,31 @@ func (c fieldCeiling) loosenedFieldOverTime(previous, next accountFieldTimeline)
 			return c.widerField(nextFields)
 		}
 		return c.loosenedField(previousFields, nextFields)
+	})
+}
+
+// loosenedFieldOnRevival dormant 是改动后账号剩下的已停用、已过期角色：别人以后可能重新启用或延长它们，按整个角色计入，
+// 不看有效期。字段按最严格的角色合并，next 在某时刻还有生效的角色时，重新生效的角色只会让结果更严，放宽由
+// loosenedFieldOverTime 判断；next 在这一时刻没有角色、previous 有时，重新生效的一个休眠角色单独决定账号的字段，
+// 比 previous 放宽、且宽于上限的第一个字段算作这次改动放宽（同时重新生效多个只会更严）。previous 在这一时刻也没有角色时，
+// 重新生效的角色改动前后授出的一样，不算放宽。
+func (c fieldCeiling) loosenedFieldOnRevival(previous, next accountFieldTimeline, dormant []memberRoleFields) fieldExcess {
+	if c.unrestricted || len(dormant) == 0 {
+		return fieldExcess{}
+	}
+	return scanFieldTimeline(fieldTimelineInstants(previous, next), func(instant fieldInstant) string {
+		if _, ok := next.fieldsAt(instant); ok {
+			return ""
+		}
+		previousFields, ok := previous.fieldsAt(instant)
+		if !ok {
+			return ""
+		}
+		for _, role := range dormant {
+			if field := c.loosenedField(previousFields, mergeMemberRoleFields(next.tenantId, []memberRoleFields{role})); field != "" {
+				return field
+			}
+		}
+		return ""
 	})
 }

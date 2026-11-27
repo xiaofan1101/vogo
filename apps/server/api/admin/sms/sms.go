@@ -12,7 +12,7 @@ type TemplateListReq struct {
 	g.Meta   `path:"/template/list" method:"get" tags:"通知中心-短信" summary:"获取短信模板列表"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	Keyword  string `json:"keyword"`
+	Keyword  string `json:"keyword" v:"max-length:100#关键字不能超过100个字符"`
 	Status   int    `json:"status"`
 }
 
@@ -36,13 +36,13 @@ type TemplateListRes struct {
 type TemplateSaveReq struct {
 	g.Meta             `path:"/template/save" method:"post" tags:"通知中心-短信" summary:"创建或更新短信模板"`
 	Id                 int64  `json:"id"`
-	Code               string `json:"code" v:"required"`
-	Name               string `json:"name" v:"required"`
-	Content            string `json:"content" v:"required"`
-	ProviderTemplateId string `json:"providerTemplateId"`
-	Signature          string `json:"signature"`
+	Code               string `json:"code" v:"required|max-length:64#短信模板编码不能为空|短信模板编码不能超过64个字符"`
+	Name               string `json:"name" v:"required|max-length:128#短信模板名称不能为空|短信模板名称不能超过128个字符"`
+	Content            string `json:"content" v:"required|max-length:1000#短信模板内容不能为空|短信模板内容不能超过1000个字符"`
+	ProviderTemplateId string `json:"providerTemplateId" v:"max-length:128#供应商模板ID不能超过128个字符"`
+	Signature          string `json:"signature" v:"max-length:64#短信签名不能超过64个字符"`
 	Status             int    `json:"status" d:"1" v:"in:1,2"`
-	Remark             string `json:"remark"`
+	Remark             string `json:"remark" v:"max-length:500#备注不能超过500个字符"`
 }
 
 type TemplateSaveRes struct {
@@ -51,14 +51,14 @@ type TemplateSaveRes struct {
 
 type TemplateDeleteReq struct {
 	g.Meta `path:"/template/delete" method:"post" tags:"通知中心-短信" summary:"删除短信模板"`
-	Ids    []int64 `json:"ids" v:"required"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择要删除的短信模板|单次批量操作最多支持100项"`
 }
 
 type TemplateDeleteRes struct{}
 
 type TemplateStatusReq struct {
 	g.Meta `path:"/template/status" method:"post" tags:"通知中心-短信" summary:"修改短信模板状态"`
-	Ids    []int64 `json:"ids" v:"required"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择短信模板|单次批量操作最多支持100项"`
 	Status int     `json:"status" v:"required|in:1,2"`
 }
 
@@ -73,7 +73,7 @@ type VariableListReq struct {
 	g.Meta   `path:"/variable/list" method:"get" tags:"通知中心-短信" summary:"获取短信变量列表"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"20" v:"min:1|max:100"`
-	Keyword  string `json:"keyword"`
+	Keyword  string `json:"keyword" v:"max-length:100#关键字不能超过100个字符"`
 	Status   int    `json:"status"`
 }
 
@@ -95,11 +95,11 @@ type VariableListRes struct {
 type VariableSaveReq struct {
 	g.Meta  `path:"/variable/save" method:"post" tags:"通知中心-短信" summary:"创建或更新短信变量"`
 	Id      int64  `json:"id"`
-	Code    string `json:"code" v:"required"`
-	Name    string `json:"name" v:"required"`
-	Example string `json:"example"`
+	Code    string `json:"code" v:"required|max-length:64#短信变量编码不能为空|短信变量编码不能超过64个字符"`
+	Name    string `json:"name" v:"required|max-length:128#短信变量名称不能为空|短信变量名称不能超过128个字符"`
+	Example string `json:"example" v:"max-length:255#示例值不能超过255个字符"`
 	Status  int    `json:"status" d:"1" v:"in:1,2"`
-	Remark  string `json:"remark"`
+	Remark  string `json:"remark" v:"max-length:500#备注不能超过500个字符"`
 }
 
 type VariableSaveRes struct {
@@ -108,14 +108,14 @@ type VariableSaveRes struct {
 
 type VariableDeleteReq struct {
 	g.Meta `path:"/variable/delete" method:"post" tags:"通知中心-短信" summary:"删除短信变量"`
-	Ids    []int64 `json:"ids" v:"required"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择要删除的短信变量|单次批量操作最多支持100项"`
 }
 
 type VariableDeleteRes struct{}
 
 type VariableStatusReq struct {
 	g.Meta `path:"/variable/status" method:"post" tags:"通知中心-短信" summary:"修改短信变量状态"`
-	Ids    []int64 `json:"ids" v:"required"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择短信变量|单次批量操作最多支持100项"`
 	Status int     `json:"status" v:"required|in:1,2"`
 }
 
@@ -124,7 +124,7 @@ type VariableStatusRes struct{}
 type PreviewReq struct {
 	g.Meta     `path:"/preview" method:"post" tags:"通知中心-短信" summary:"预览短信模板"`
 	TemplateId int64             `json:"templateId" v:"required"`
-	Variables  map[string]string `json:"variables"`
+	Variables  map[string]string `json:"variables" v:"max-length:20#短信模板变量不能超过20个"`
 }
 
 type PreviewRes struct {
@@ -135,9 +135,9 @@ type PreviewRes struct {
 type SendReq struct {
 	g.Meta     `path:"/send" method:"post" tags:"通知中心-短信" summary:"发送短信" transaction:"service"`
 	TemplateId int64             `json:"templateId" v:"required"`
-	RequestId  string            `json:"requestId" v:"required|regex:^[A-Za-z0-9_-]{16,64}$#短信发送幂等键不能为空|短信发送幂等键格式无效"`
-	Phone      string            `json:"phone" v:"required"`
-	Variables  map[string]string `json:"variables"`
+	RequestId  string            `json:"requestId" v:"required|max-length:64|regex:^[A-Za-z0-9_-]{16,64}$#短信发送幂等键不能为空|短信发送幂等键格式无效|短信发送幂等键格式无效"`
+	Phone      string            `json:"phone" v:"required|max-length:32#手机号不能为空|手机号不能超过32个字符"`
+	Variables  map[string]string `json:"variables" v:"max-length:20#短信模板变量不能超过20个"`
 }
 
 type SendRes struct {
@@ -154,9 +154,9 @@ type LogListReq struct {
 	g.Meta       `path:"/log/list" method:"get" tags:"通知中心-短信" summary:"获取短信发送日志"`
 	Page         int    `json:"page" d:"1" v:"min:1"`
 	PageSize     int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	TemplateCode string `json:"templateCode"`
-	Status       string `json:"status"`
-	Phone        string `json:"phone"`
+	TemplateCode string `json:"templateCode" v:"max-length:64#模板编码不能超过64个字符"`
+	Status       string `json:"status" v:"max-length:16#发送状态不能超过16个字符"`
+	Phone        string `json:"phone" v:"max-length:32#手机号不能超过32个字符"`
 }
 
 type LogItem struct {

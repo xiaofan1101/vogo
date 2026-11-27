@@ -7,7 +7,6 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -128,12 +127,6 @@ type s3Credentials struct {
 	AccessKey    string
 	SecretKey    string
 	SessionToken string
-}
-
-type awsCredentialResponse struct {
-	AccessKeyID     string `json:"AccessKeyId"`
-	SecretAccessKey string `json:"SecretAccessKey"`
-	Token           string `json:"Token"`
 }
 
 var attachmentTenantSegmentPattern = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
@@ -1752,123 +1745,6 @@ func executeS3Delete(ctx context.Context, endpoint, bucket, region, key string, 
 	}
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
 	return fmt.Errorf("对象存储删除失败: %s %s", resp.Status, string(raw))
-}
-
-func resolveS3CredentialsFallback(ctx context.Context, creds s3Credentials) (s3Credentials, error) {
-	if creds.AccessKey != "" && creds.SecretKey != "" {
-		return creds, nil
-	}
-	if creds = s3CredentialsFromEnv(); creds.AccessKey != "" && creds.SecretKey != "" {
-		return creds, nil
-	}
-	if creds, err := s3CredentialsFromContainer(ctx); err == nil && creds.AccessKey != "" && creds.SecretKey != "" {
-		return creds, nil
-	}
-	if creds, err := s3CredentialsFromIMDS(ctx); err == nil && creds.AccessKey != "" && creds.SecretKey != "" {
-		return creds, nil
-	}
-	return s3Credentials{}, gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "S3 凭证不存在，请配置 AK/SK 或使用云上 Role")
-}
-
-func s3CredentialsFromEnv() s3Credentials {
-	return s3Credentials{
-		AccessKey:    strings.TrimSpace(os.Getenv("AWS_ACCESS_KEY_ID")),
-		SecretKey:    strings.TrimSpace(os.Getenv("AWS_SECRET_ACCESS_KEY")),
-		SessionToken: strings.TrimSpace(os.Getenv("AWS_SESSION_TOKEN")),
-	}
-}
-
-func s3CredentialsFromContainer(ctx context.Context) (s3Credentials, error) {
-	uri := strings.TrimSpace(os.Getenv("AWS_CONTAINER_CREDENTIALS_FULL_URI"))
-	if uri == "" {
-		relative := strings.TrimSpace(os.Getenv("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI"))
-		if relative == "" {
-			return s3Credentials{}, gerror.New("container credential uri empty")
-		}
-		uri = "http://169.254.170.2" + relative
-	}
-	return fetchS3CredentialJSON(ctx, uri, map[string]string{
-		"Authorization": strings.TrimSpace(os.Getenv("AWS_CONTAINER_AUTHORIZATION_TOKEN")),
-	})
-}
-
-func s3CredentialsFromIMDS(ctx context.Context) (s3Credentials, error) {
-	requestCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
-	tokenReq, err := http.NewRequestWithContext(requestCtx, http.MethodPut, "http://169.254.169.254/latest/api/token", nil)
-	if err != nil {
-		return s3Credentials{}, err
-	}
-	tokenReq.Header.Set("X-aws-ec2-metadata-token-ttl-seconds", "21600")
-	tokenResp, err := http.DefaultClient.Do(tokenReq)
-	if err != nil {
-		return s3Credentials{}, err
-	}
-	defer tokenResp.Body.Close()
-	if tokenResp.StatusCode < 200 || tokenResp.StatusCode >= 300 {
-		return s3Credentials{}, fmt.Errorf("IMDS token 获取失败: %s", tokenResp.Status)
-	}
-	tokenBytes, err := io.ReadAll(io.LimitReader(tokenResp.Body, 2048))
-	if err != nil {
-		return s3Credentials{}, err
-	}
-	token := strings.TrimSpace(string(tokenBytes))
-
-	roleReq, err := http.NewRequestWithContext(requestCtx, http.MethodGet, "http://169.254.169.254/latest/meta-data/iam/security-credentials/", nil)
-	if err != nil {
-		return s3Credentials{}, err
-	}
-	roleReq.Header.Set("X-aws-ec2-metadata-token", token)
-	roleResp, err := http.DefaultClient.Do(roleReq)
-	if err != nil {
-		return s3Credentials{}, err
-	}
-	defer roleResp.Body.Close()
-	if roleResp.StatusCode < 200 || roleResp.StatusCode >= 300 {
-		return s3Credentials{}, fmt.Errorf("IMDS role 获取失败: %s", roleResp.Status)
-	}
-	roleBytes, err := io.ReadAll(io.LimitReader(roleResp.Body, 2048))
-	if err != nil {
-		return s3Credentials{}, err
-	}
-	roleName := strings.TrimSpace(strings.Split(string(roleBytes), "\n")[0])
-	if roleName == "" {
-		return s3Credentials{}, gerror.New("IMDS role 为空")
-	}
-	return fetchS3CredentialJSON(requestCtx, "http://169.254.169.254/latest/meta-data/iam/security-credentials/"+url.PathEscape(roleName), map[string]string{
-		"X-aws-ec2-metadata-token": token,
-	})
-}
-
-func fetchS3CredentialJSON(ctx context.Context, uri string, headers map[string]string) (s3Credentials, error) {
-	requestCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
-	req, err := http.NewRequestWithContext(requestCtx, http.MethodGet, uri, nil)
-	if err != nil {
-		return s3Credentials{}, err
-	}
-	for key, value := range headers {
-		if strings.TrimSpace(value) != "" {
-			req.Header.Set(key, value)
-		}
-	}
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return s3Credentials{}, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return s3Credentials{}, fmt.Errorf("S3 临时凭证获取失败: %s", resp.Status)
-	}
-	var body awsCredentialResponse
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(&body); err != nil {
-		return s3Credentials{}, err
-	}
-	return s3Credentials{
-		AccessKey:    strings.TrimSpace(body.AccessKeyID),
-		SecretKey:    strings.TrimSpace(body.SecretAccessKey),
-		SessionToken: strings.TrimSpace(body.Token),
-	}, nil
 }
 
 func executeOssDelete(ctx context.Context, endpoint, bucket, key, accessKey, secretKey string) error {

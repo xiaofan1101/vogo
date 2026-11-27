@@ -75,7 +75,7 @@ defineExpose({
   >
     <a-form layout="vertical">
       <a-form-item :label="$t('config-center.config.releaseTitle')" required>
-        <a-input v-model:value="publishForm.title" />
+        <a-input v-model:value="publishForm.title" :maxlength="128" />
       </a-form-item>
       <a-form-item :label="$t('config-center.config.releaseMethod')">
         <a-radio-group v-model:value="publishForm.releaseType" option-type="button">
@@ -114,7 +114,7 @@ defineExpose({
         </div>
       </template>
       <a-form-item :label="$t('config-center.releases.releaseNotes')">
-        <a-textarea v-model:value="publishForm.comment" :rows="3" />
+        <a-textarea v-model:value="publishForm.comment" :maxlength="1000" :rows="3" show-count />
       </a-form-item>
       <a-alert
         v-if="requireApproval"

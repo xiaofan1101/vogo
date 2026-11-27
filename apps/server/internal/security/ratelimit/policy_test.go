@@ -1,6 +1,7 @@
 package ratelimit
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -43,6 +44,67 @@ func TestRoutineAdminUsageStaysWithinLimits(t *testing.T) {
 				t.Fatalf("admin %d request %d (%s, class %s) was rejected by the %s limit", user, i, key, class, decision.Dimension)
 			}
 		}
+	}
+}
+
+// 文件管理一次选中 500 个文件上传：前端 4 个并发依次上传，小文件一分钟内全部发出，都不能被限流。
+func TestBatchUploadOfManyFilesStaysWithinLimits(t *testing.T) {
+	counters := newLocalCounters()
+	now := time.Unix(1_700_000_000, 0)
+	subject := Subject{TenantID: "tenant_upload", UserID: 1}
+	class := ClassFor("POST", "/api/v1/admin/attachment/upload")
+	for file := range 500 {
+		if decision := counters.take(rulesFor(class, subject), now, Window); !decision.Allowed {
+			t.Fatalf("file %d (class %s) was rejected by the %s limit", file, class, decision.Dimension)
+		}
+	}
+}
+
+// publicKey 任何人都拿得到：少数几个 IP 桶各自按单 IP 上限刷同一个公开凭据，不能占满这个凭据，
+// 同一凭据从其他 IP 桶来的正常客户端仍然放行（读取配置和长轮询都一样）。
+func TestPublicCredentialCannotBeExhaustedFromAFewIPs(t *testing.T) {
+	for _, class := range []Class{ClassOpenAPI, ClassOpenStream} {
+		counters := newLocalCounters()
+		now := time.Unix(1_700_000_000, 0)
+		const credential = "pub_0123456789abcdef0123456789abcdef"
+		limits, _ := LimitsFor(class, CredentialPublic)
+		for attacker := range 5 {
+			subject := Subject{ClientIP: fmt.Sprintf("198.51.100.%d", attacker+1), CredentialKind: CredentialPublic, Credential: credential}
+			for range limits.PerIP + 10 {
+				counters.take(rulesFor(class, subject), now, Window)
+			}
+			if decision := counters.take(rulesFor(class, subject), now, Window); decision.Allowed || decision.Dimension != DimensionCredentialIP {
+				t.Fatalf("%s: a flooding IP bucket must be stopped by its share of the credential, got %+v", class, decision)
+			}
+		}
+		victim := Subject{ClientIP: "203.0.113.50", CredentialKind: CredentialPublic, Credential: credential}
+		if decision := counters.take(rulesFor(class, victim), now, Window); !decision.Allowed {
+			t.Fatalf("%s: five flooding IP buckets exhausted the public credential (%s limit)", class, decision.Dimension)
+		}
+	}
+}
+
+// 公开凭据的总额度仍然有界：要占满它需要 publicCredentialSources 个 IP 桶各自用满份额，之后凭据总额度生效。
+func TestPublicCredentialTotalNeedsManySourcesToExhaust(t *testing.T) {
+	counters := newLocalCounters()
+	now := time.Unix(1_700_000_000, 0)
+	const credential = "pub_fedcba9876543210fedcba9876543210"
+	limits, _ := LimitsFor(ClassOpenAPI, CredentialPublic)
+	sources := limits.PerCredential / limits.PerCredentialIP
+	if sources < publicCredentialSources {
+		t.Fatalf("the public credential total covers only %d full sources", sources)
+	}
+	for source := range sources {
+		subject := Subject{ClientIP: fmt.Sprintf("2001:db8:%x::1", source), CredentialKind: CredentialPublic, Credential: credential}
+		for request := range limits.PerCredentialIP {
+			if decision := counters.take(rulesFor(ClassOpenAPI, subject), now, Window); !decision.Allowed {
+				t.Fatalf("source %d request %d was rejected by the %s limit", source, request, decision.Dimension)
+			}
+		}
+	}
+	next := Subject{ClientIP: "203.0.113.77", CredentialKind: CredentialPublic, Credential: credential}
+	if decision := counters.take(rulesFor(ClassOpenAPI, next), now, Window); decision.Allowed || decision.Dimension != DimensionCredential {
+		t.Fatalf("the credential total must still apply once every share is used, got %+v", decision)
 	}
 }
 

@@ -4,8 +4,8 @@ import "github.com/gogf/gf/v2/frame/g"
 
 type PortalSiteConfigReq struct {
 	g.Meta   `path:"/site/config" method:"get" tags:"官网" summary:"获取官网站点配置"`
-	TenantId string `json:"tenantId"`
-	Host     string `json:"host"`
+	TenantId string `json:"tenantId" v:"max-length:32#租户 ID 不能超过32个字符"`
+	Host     string `json:"host" v:"max-length:255#站点域名不能超过255个字符"`
 }
 
 type PortalSiteConfigRes struct {
@@ -30,8 +30,8 @@ type PortalSiteConfigRes struct {
 
 type PortalHomeReq struct {
 	g.Meta   `path:"/cms/home" method:"get" tags:"官网" summary:"获取官网首页内容"`
-	TenantId string `json:"tenantId"`
-	Host     string `json:"host"`
+	TenantId string `json:"tenantId" v:"max-length:32#租户 ID 不能超过32个字符"`
+	Host     string `json:"host" v:"max-length:255#站点域名不能超过255个字符"`
 }
 
 type PortalHomeRes struct {
@@ -43,12 +43,12 @@ type PortalHomeRes struct {
 
 type PortalArticleListReq struct {
 	g.Meta   `path:"/cms/articles" method:"get" tags:"官网" summary:"获取官网文章列表"`
-	TenantId string `json:"tenantId"`
-	Host     string `json:"host"`
+	TenantId string `json:"tenantId" v:"max-length:32#租户 ID 不能超过32个字符"`
+	Host     string `json:"host" v:"max-length:255#站点域名不能超过255个字符"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:50"`
-	Type     string `json:"type"`
-	Keyword  string `json:"keyword"`
+	Type     string `json:"type" v:"max-length:32#文章类型不能超过32个字符"`
+	Keyword  string `json:"keyword" v:"max-length:100#搜索关键字不能超过100个字符"`
 }
 
 type PortalArticleListRes struct {
@@ -58,10 +58,10 @@ type PortalArticleListRes struct {
 
 type PortalArticleDetailReq struct {
 	g.Meta   `path:"/cms/article/detail" method:"get" tags:"官网" summary:"获取官网文章详情"`
-	TenantId string `json:"tenantId"`
-	Host     string `json:"host"`
+	TenantId string `json:"tenantId" v:"max-length:32#租户 ID 不能超过32个字符"`
+	Host     string `json:"host" v:"max-length:255#站点域名不能超过255个字符"`
 	Id       int64  `json:"id"`
-	Slug     string `json:"slug"`
+	Slug     string `json:"slug" v:"max-length:220#文章标识不能超过220个字符"`
 }
 
 type PortalArticleDetailRes struct {

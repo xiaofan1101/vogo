@@ -194,7 +194,8 @@ func ensureAccountManageableTx(ctx context.Context, tx gdb.TX, tenantId string, 
 }
 
 // ensureAccountWithinActorScopeTx 目标账号的角色必须是操作人能授予的：内置管理员角色只能由内置管理员管理，
-// 菜单和数据范围不能超出操作人；所有生效角色合并后的字段权限不能宽于操作人；账号自己的补充部门连同下级也要在操作人范围内。
+// 菜单和数据范围不能超出操作人；所有生效角色合并后的字段权限不能宽于操作人，已停用、已过期的角色按整个角色计入；
+// 账号自己的补充部门连同下级也要在操作人范围内。
 // 否则重置密码、编辑或锁定后登录这个账号，就能拿到超出自己的权限。
 func ensureAccountWithinActorScopeTx(ctx context.Context, tx gdb.TX, tenantId string, targetId int64) error {
 	// 身份源映射授予的角色同样生效，一并计入。
@@ -216,7 +217,7 @@ func ensureAccountWithinActorScopeTx(ctx context.Context, tx gdb.TX, tenantId st
 		if ceilingErr != nil {
 			return ceilingErr
 		}
-		err = ensureAccountFieldsWithinCeilingTx(ctx, tx, tenantId, ceiling, []int64{targetId})
+		err = ensureManagedAccountFieldsWithinCeilingTx(ctx, tx, tenantId, ceiling, []int64{targetId})
 	}
 	if err == nil || gerror.Code(err).Code() != consts.CodeNoPermission {
 		return err
@@ -239,18 +240,12 @@ func ensureUserExistsTx(ctx context.Context, tx gdb.TX, tenantId string, userId 
 	return nil
 }
 
-// actorGrantableMenusTx 返回操作人可以授出的菜单：自己有效角色拥有的菜单。unrestricted 表示平台超级管理员，不受限。
+// actorGrantableMenusTx 操作人的菜单授予上限：此刻生效的角色持有的菜单，按整个菜单计算、不看菜单状态（停用的菜单
+// 以后可能被启用，授出它不超过操作人）。unrestricted 表示平台超级管理员，不受限。「真正拥有」见 actorEffectiveMenusTx。
 func actorGrantableMenusTx(ctx context.Context, tx gdb.TX, tenantId string) (owned map[int64]bool, unrestricted bool, err error) {
-	actorRoles, err := RoleIdsForUserTx(ctx, tx, tenantId, bizctx.UserID(ctx))
-	if err != nil {
-		return nil, false, err
-	}
-	codes, err := roleCodesForIdsTx(ctx, tx, tenantId, actorRoles)
-	if err != nil {
-		return nil, false, err
-	}
-	if hasPlatformSuperRoleCode(tenantId, codes) {
-		return nil, true, nil
+	actorRoles, unrestricted, err := userEffectiveRolesTx(ctx, tx, tenantId, bizctx.UserID(ctx))
+	if err != nil || unrestricted {
+		return nil, unrestricted, err
 	}
 	menuIds, err := roleMenuIdsTx(ctx, tx, tenantId, actorRoles)
 	if err != nil {
@@ -263,54 +258,82 @@ func actorGrantableMenusTx(ctx context.Context, tx gdb.TX, tenantId string) (own
 	return owned, false, nil
 }
 
-// ensureMenusGrantableTx 新授出的菜单和按钮必须在操作人自己的有效权限之内；平台超级管理员不受限。
+// ensureMenusGrantableTx 新授出的菜单和按钮必须在操作人的授予上限之内；平台超级管理员不受限。
 func ensureMenusGrantableTx(ctx context.Context, tx gdb.TX, tenantId string, menuIds []int64) error {
-	return ensureMenusHeldTx(ctx, tx, tenantId, menuIds, "不能授予自己没有的菜单或按钮权限")
-}
-
-// ensureMenusManageableTx 删除、启停、改类型或改标识会改变所有持有这些菜单的角色，操作人必须拥有它们；平台超级管理员不受限。
-func ensureMenusManageableTx(ctx context.Context, tx gdb.TX, tenantId string, menuIds []int64) error {
-	return ensureMenusHeldTx(ctx, tx, tenantId, menuIds, "不能删除、启停或修改自己没有的菜单或按钮")
-}
-
-// ensureMenusHeldTx 菜单都要在操作人有效角色的菜单里，否则返回 message；平台超级管理员不受限。
-func ensureMenusHeldTx(ctx context.Context, tx gdb.TX, tenantId string, menuIds []int64, message string) error {
-	menuIds = batchids.UniqueInt64s(menuIds)
-	if len(menuIds) == 0 {
-		return nil
-	}
-	owned, unrestricted, err := actorGrantableMenusTx(ctx, tx, tenantId)
-	if err != nil || unrestricted {
+	missing, err := menusOutsideGrantCeilingTx(ctx, tx, tenantId, menuIds)
+	if err != nil || len(missing) == 0 {
 		return err
 	}
-	for _, menuId := range menuIds {
-		if !owned[menuId] {
-			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), message)
+	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "不能授予自己没有的菜单或按钮权限")
+}
+
+// ensureMenusManageableTx 删除、启停、移动、改类型或改标识会改变所有持有这些菜单的角色：持有者失去菜单后可能落进操作人的
+// 授予上限而变成「可管理」，所以菜单要在操作人的授予上限内（与授予同一口径）。没有任何角色持有、由操作人自己新建的菜单除外：
+// 改动它不会让任何角色得到或失去权限。启停和移动另外要求生效状态变化的菜单是操作人真正拥有的（见 menuEffectSnapshot）。
+// 平台超级管理员不受限。
+func ensureMenusManageableTx(ctx context.Context, tx gdb.TX, tenantId string, menuIds []int64) error {
+	missing, err := menusOutsideGrantCeilingTx(ctx, tx, tenantId, menuIds)
+	if err != nil || len(missing) == 0 {
+		return err
+	}
+	exempt, err := actorUnheldMenusTx(ctx, tx, tenantId, missing)
+	if err != nil {
+		return err
+	}
+	for _, menuId := range missing {
+		if !exempt[menuId] {
+			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "不能删除、启停或修改自己没有的菜单或按钮")
 		}
 	}
 	return nil
 }
 
-// ensureAuthCodeGrantableTx 修改已有菜单的权限标识、把菜单改成按钮，等同于把这个标识的权限授给持有这个菜单的角色。
-// 只有启用中的按钮标识参与鉴权，所以新标识必须出现在操作人有效角色的启用中的按钮上；页面、目录和已停用的按钮
-// 上的标识不算操作人拥有的权限。平台超级管理员不受限。
-func ensureAuthCodeGrantableTx(ctx context.Context, tx gdb.TX, tenantId, authCode string) error {
+// menusOutsideGrantCeilingTx 返回不在操作人授予上限内的菜单；平台超级管理员不受限，返回空。
+func menusOutsideGrantCeilingTx(ctx context.Context, tx gdb.TX, tenantId string, menuIds []int64) ([]int64, error) {
+	menuIds = batchids.UniqueInt64s(menuIds)
+	if len(menuIds) == 0 {
+		return nil, nil
+	}
 	owned, unrestricted, err := actorGrantableMenusTx(ctx, tx, tenantId)
 	if err != nil || unrestricted {
-		return err
+		return nil, err
 	}
-	menuIds := make([]int64, 0, len(owned))
-	for id := range owned {
-		menuIds = append(menuIds, id)
-	}
-	if len(menuIds) > 0 {
-		count, err := dao.AdminMenu.Ctx(ctx).TX(tx).
-			Where(do.AdminMenu{TenantId: tenantId, AuthCode: authCode, Type: menuTypeButton, Status: consts.StatusEnabled}).
-			WhereIn("id", menuIds).
-			Count()
-		if err != nil || count > 0 {
-			return err
+	missing := make([]int64, 0, len(menuIds))
+	for _, menuId := range menuIds {
+		if !owned[menuId] {
+			missing = append(missing, menuId)
 		}
+	}
+	return missing, nil
+}
+
+// actorUnheldMenusTx 返回 menuIds 里没有任何角色持有、且由操作人自己新建的菜单。平台超级管理员不靠角色关系就能看到
+// 所有按钮，所以没人持有的内置按钮（如回收站按钮）仍只有平台超级管理员能用，不能让其他人随意停用或删除。
+func actorUnheldMenusTx(ctx context.Context, tx gdb.TX, tenantId string, menuIds []int64) (map[int64]bool, error) {
+	unheld := map[int64]bool{}
+	if len(menuIds) == 0 {
+		return unheld, nil
+	}
+	values, err := dao.AdminMenu.Ctx(ctx).TX(tx).As("m").
+		Where("m.tenant_id", tenantId).WhereIn("m.id", menuIds).Where("m.created_by", bizctx.UserID(ctx)).
+		Where("NOT EXISTS (SELECT 1 FROM admin_role_menu rm WHERE rm.tenant_id = m.tenant_id AND rm.menu_id = m.id AND rm.deleted_at IS NULL)").
+		Fields("m.id").Array()
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range gconv.Int64s(values) {
+		unheld[id] = true
+	}
+	return unheld, nil
+}
+
+// ensureAuthCodeGrantableTx 修改已有菜单的权限标识、把菜单改成按钮，等同于把这个标识的权限授给持有这个菜单的角色，
+// 所以操作人必须真正拥有这个标识：它在操作人生效角色的按钮上，按钮本身和所有上级都启用，与鉴权同一个定义。
+// 页面、目录上的标识和已停用（或上级已停用）的按钮上的标识都不算。平台超级管理员不受限。
+func ensureAuthCodeGrantableTx(ctx context.Context, tx gdb.TX, tenantId, authCode string) error {
+	allowed, err := userHasAnyAccessCodeTx(ctx, tx, tenantId, bizctx.UserID(ctx), []string{authCode})
+	if err != nil || allowed {
+		return err
 	}
 	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "不能把权限标识改成自己没有的权限")
 }

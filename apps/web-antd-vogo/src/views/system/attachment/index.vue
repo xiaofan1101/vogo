@@ -29,6 +29,7 @@ import { formatFileSize } from '#/utils/format-file-size';
 import { ATTACHMENT_DRIVERS, uploadedRangeParams } from './attachment-filters';
 import { renamedFileName, splitFileName } from './attachment-rename';
 import { uploadProblem } from './upload-check';
+import { createUploadQueue } from './upload-queue';
 
 defineOptions({ name: 'AttachmentManagement' });
 
@@ -270,13 +271,16 @@ function beforeUpload(file: File) {
 }
 
 let pendingUploads = 0;
+// 一次选中很多文件时，antd 会对每个文件立即调用 customRequest；交给队列限制并发，遇到限流按 Retry-After 暂停后继续，
+// 不会让超出限额的文件逐个失败。
+const uploadQueue = createUploadQueue<File>({ upload: uploadAttachmentApi });
 
 async function handleUpload(options: any) {
   const { file, onError, onSuccess } = options;
   pendingUploads++;
   uploading.value = true;
   try {
-    await uploadAttachmentApi(file as File);
+    await uploadQueue.add(file as File);
     message.success($t('system.texts.uploadedArg0', { arg0: (file as File).name }));
     onSuccess?.({});
   } catch (error) {

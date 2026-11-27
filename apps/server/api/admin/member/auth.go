@@ -61,7 +61,7 @@ type OAuthSMSConfig struct {
 	AllowRegistration     bool     `json:"allowRegistration"`
 	TemplateID            int64    `json:"templateId,string"`
 	Version               int64    `json:"version"`
-	AllowedPrefixes       []string `json:"allowedPrefixes"`
+	AllowedPrefixes       []string `json:"allowedPrefixes" v:"max-length:50|foreach|length:0,5#手机号国家区号最多50个||手机号国家区号格式无效"`
 	HourLimit             int      `json:"hourLimit"`
 	DayLimit              int      `json:"dayLimit"`
 	TenantDayLimit        int      `json:"tenantDayLimit"`

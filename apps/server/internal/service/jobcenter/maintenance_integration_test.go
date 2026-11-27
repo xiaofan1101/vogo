@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 )
 
@@ -87,10 +86,7 @@ func TestMaintenanceDeletesOnlyExpiredTerminalData(t *testing.T) {
 
 	config := defaultMaintenanceRuntimeConfig()
 	config.BatchSize = 100
-	err := (&Service{}).withTenant(ctx, "default", func(txCtx context.Context, tx gdb.TX) error {
-		return cleanupTenantJobData(txCtx, tx, "default", config, 5, now)
-	})
-	if err != nil {
+	if err := (&Service{}).cleanupTenantJobData(ctx, "default", config, 5, now); err != nil {
 		t.Fatal(err)
 	}
 	assertCount := func(query string, id int64, want int) {

@@ -97,9 +97,13 @@ func TestConfigCenterEmptyResultsPostgres(t *testing.T) {
 			}
 		})
 		t.Run("no matching gray release", func(t *testing.T) {
-			snapshot, key, err := effectiveNamespaceSnapshot(ctx, tx, tenantID, entity.ConfigNamespace{CurrentReleaseId: releaseID, CurrentGrayReleaseId: utility.GenID()}, "", nil)
-			if err != nil || key != "scan-release" || snapshot["key"].Value != "value" {
-				t.Errorf("gray fallback: key=%q snapshot=%v err=%v", key, snapshot, err)
+			release, err := effectiveNamespaceRelease(ctx, tx, tenantID, entity.ConfigNamespace{CurrentReleaseId: releaseID, CurrentGrayReleaseId: utility.GenID()}, "", nil)
+			if err != nil || release.Id != releaseID || release.ReleaseKey != "scan-release" {
+				t.Fatalf("gray fallback: release=%+v err=%v", release, err)
+			}
+			snapshot, err := loadClientReleaseSnapshot(ctx, tx, tenantID, release)
+			if err != nil || snapshot["key"].Value != "value" {
+				t.Errorf("gray fallback snapshot=%v err=%v", snapshot, err)
 			}
 		})
 		t.Run("missing release scope", func(t *testing.T) {

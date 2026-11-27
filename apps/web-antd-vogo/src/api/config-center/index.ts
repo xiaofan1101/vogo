@@ -269,9 +269,9 @@ export function deleteNamespaceLinkApi(id: string) {
   return requestClient.post(`${base}/namespace-links/delete`, { id });
 }
 
-export function getConfigItemsApi(namespaceId: string) {
-  return requestClient.get<{ items: ConfigCenterApi.Item[] }>(`${base}/items`, {
-    params: { namespaceId },
+export function getConfigItemsApi(namespaceId: string, params: { page: number; pageSize: number }) {
+  return requestClient.get<ConfigCenterApi.PageResult<ConfigCenterApi.Item>>(`${base}/items`, {
+    params: { ...params, namespaceId },
   });
 }
 

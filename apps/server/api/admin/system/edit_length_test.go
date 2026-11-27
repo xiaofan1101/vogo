@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/gogf/gf/v2/util/gvalid"
+
+	"vogo/internal/fieldpolicy"
 )
 
 // 编辑表单的长度限制与数据库列一致，超长时提示具体字段，而不是写库失败返回系统内部错误。
@@ -74,5 +76,25 @@ func TestRoleDeptIdsAreCappedAtTheEntry(t *testing.T) {
 				t.Errorf("%s with %d departments: got %v", kind, count, err)
 			}
 		}
+	}
+}
+
+// 角色可以给字段目录里的每个字段单独设置权限，字段权限的条数和单项长度上限要容得下整个目录（另加通配符 *）。
+func TestRoleFieldPermissionsFitTheWholeCatalog(t *testing.T) {
+	codes := []string{"*"}
+	for _, resource := range fieldpolicy.Catalog.Resources {
+		for _, field := range resource.Fields {
+			mode := ""
+			for _, allowed := range field.AllowedModes {
+				if len(allowed) > len(mode) {
+					mode = allowed
+				}
+			}
+			codes = append(codes, resource.Code+"."+field.Code+":"+mode)
+		}
+	}
+	req := RolePermissionSaveReq{RoleProfile: RoleProfile{Name: "角色", Code: "role", DataScope: 3, Status: 1, FieldPermissions: codes}}
+	if err := gvalid.New().Data(req).Run(context.Background()); err != nil {
+		t.Fatalf("a role granting every catalog field (%d codes) must pass entry validation: %v", len(codes), err)
 	}
 }

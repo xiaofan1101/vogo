@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"sort"
 	"strings"
 	"time"
@@ -169,55 +170,38 @@ func (s *Service) clientConfigInTenant(ctx context.Context, tx gdb.TX, identity 
 		return nil, configCenterError("命名空间不存在")
 	}
 
-	snapshots := make([]configCenterSnapshot, 0, 2)
-	releaseKeys := make([]string, 0, 2)
+	releases := make([]clientRelease, 0, 2)
 	format := "properties"
-	if shared.Id > 0 {
-		snapshot, releaseKey, snapshotErr := effectiveNamespaceSnapshot(ctx, tx, identity.TenantId, shared, in.ClientIp, in.Labels)
-		if snapshotErr != nil {
-			return nil, snapshotErr
-		}
-		if releaseKey != "" {
-			snapshots = append(snapshots, snapshot)
-			releaseKeys = append(releaseKeys, releaseKey)
-			format = shared.Format
-		}
-	}
-	if local.Id > 0 {
-		snapshot, releaseKey, snapshotErr := effectiveNamespaceSnapshot(ctx, tx, identity.TenantId, local, in.ClientIp, in.Labels)
-		if snapshotErr != nil {
-			return nil, snapshotErr
-		}
-		if releaseKey != "" {
-			snapshots = append(snapshots, snapshot)
-			releaseKeys = append(releaseKeys, releaseKey)
-			format = local.Format
-		}
-	}
-	if len(releaseKeys) == 0 {
-		return nil, configCenterError("命名空间尚未发布")
-	}
-	merged := mergeConfigCenterSnapshots(snapshots...)
-	configurations := make(map[string]string, len(merged))
-	// 公开接口凭地址里的公开标识就能调用，不返回加密配置；加密配置只能用 Token 读取。
-	public := identity.ManagedAccess != nil && identity.ManagedAccess.Public
-	for key, item := range merged {
-		if item.Secret && public {
+	// 共享命名空间在前、本地命名空间在后，合并时本地的同名配置覆盖共享配置。
+	for _, namespace := range []entity.ConfigNamespace{shared, local} {
+		if namespace.Id == 0 {
 			continue
 		}
-		value := item.Value
-		if item.Secret {
-			value, err = decryptConfigCenterValue(ctx, identity.TenantId, key, value)
-			if err != nil {
-				return nil, err
-			}
+		release, releaseErr := effectiveNamespaceRelease(ctx, tx, identity.TenantId, namespace, in.ClientIp, in.Labels)
+		if releaseErr != nil {
+			return nil, releaseErr
 		}
-		configurations[key] = value
+		if release.Id > 0 {
+			releases = append(releases, release)
+			format = namespace.Format
+		}
 	}
-	releaseKey := combinedReleaseKey(releaseKeys)
+	if len(releases) == 0 {
+		return nil, configCenterError("命名空间尚未发布")
+	}
+	releaseKey := combinedClientReleaseKey(releases)
+	// 客户端已有当前版本时只比较版本，不读取、解码快照，也不解密配置；controller 只按 NotModified 返回 304。
+	known := clientKnownReleaseKey(in)
+	notModified := known != "" && known == releaseKey
+	var configurations map[string]string
+	if !notModified {
+		if configurations, err = clientConfigurations(ctx, tx, identity, releases); err != nil {
+			return nil, err
+		}
+	}
 	output := &model.ConfigCenterClientConfigOutput{
 		AppId: identity.AppCode, Cluster: clusterCode, NamespaceName: namespaceName,
-		Format: format, ReleaseKey: releaseKey, Configurations: configurations,
+		Format: format, ReleaseKey: releaseKey, NotModified: notModified, Configurations: configurations,
 	}
 	// 实例登记使用实际命中集群的数据中心，客户端填写的 dataCenter 只用于选择集群。
 	if err = registerConfigCenterInstance(ctx, tx, identity, configCenterInstanceReport{
@@ -227,6 +211,14 @@ func (s *Service) clientConfigInTenant(ctx context.Context, tx gdb.TX, identity 
 		return nil, err
 	}
 	return output, nil
+}
+
+// clientKnownReleaseKey 返回客户端声明已有的版本：查询参数 releaseKey 优先且原样比较，为空时才用 If-None-Match。
+func clientKnownReleaseKey(in model.ConfigCenterClientConfigInput) string {
+	if in.ReleaseKey != "" {
+		return in.ReleaseKey
+	}
+	return in.IfNoneMatch
 }
 
 // loadClientCluster 优先匹配请求的数据中心，找不到时回退到默认数据中心集群。
@@ -282,12 +274,20 @@ func loadClientSharedNamespace(ctx context.Context, tx gdb.TX, tenantID string, 
 	return namespace, err
 }
 
-func effectiveNamespaceSnapshot(ctx context.Context, tx gdb.TX, tenantID string, namespace entity.ConfigNamespace, ip string, labels map[string]string) (configCenterSnapshot, string, error) {
+// clientRelease 是客户端命中的一个发布版本，只含比较版本需要的列；快照在客户端没有这个版本时才读取。
+type clientRelease struct {
+	Id         int64  `json:"id"`
+	ReleaseKey string `json:"release_key"`
+}
+
+// effectiveNamespaceRelease 返回客户端在命名空间上命中的生效版本：命中灰度规则时是灰度版本，否则是全量版本；没有生效版本时 Id 为 0。
+func effectiveNamespaceRelease(ctx context.Context, tx gdb.TX, tenantID string, namespace entity.ConfigNamespace, ip string, labels map[string]string) (clientRelease, error) {
 	releaseID := namespace.CurrentReleaseId
 	if namespace.CurrentGrayReleaseId > 0 {
+		// 这里只判断是否命中灰度规则，不读快照。
 		var gray entity.ConfigRelease
-		if err := dao.ConfigRelease.Ctx(ctx).TX(tx).Where(do.ConfigRelease{TenantId: tenantID, Id: namespace.CurrentGrayReleaseId, Status: "published", ReleaseType: "gray"}).Scan(&gray); err != nil && !isConfigCenterNoRows(err) {
-			return nil, "", err
+		if err := dao.ConfigRelease.Ctx(ctx).TX(tx).Fields("id,gray_rule").Where(do.ConfigRelease{TenantId: tenantID, Id: namespace.CurrentGrayReleaseId, Status: "published", ReleaseType: "gray"}).Scan(&gray); err != nil && !isConfigCenterNoRows(err) {
+			return clientRelease{}, err
 		}
 		if gray.Id > 0 {
 			var rule configCenterGrayRule
@@ -300,17 +300,70 @@ func effectiveNamespaceSnapshot(ctx context.Context, tx gdb.TX, tenantID string,
 		}
 	}
 	if releaseID == 0 {
-		return configCenterSnapshot{}, "", nil
+		return clientRelease{}, nil
 	}
-	var release entity.ConfigRelease
-	if err := dao.ConfigRelease.Ctx(ctx).TX(tx).Where(do.ConfigRelease{TenantId: tenantID, Id: releaseID, Status: "published"}).Scan(&release); err != nil && !isConfigCenterNoRows(err) {
-		return nil, "", err
+	var release clientRelease
+	if err := dao.ConfigRelease.Ctx(ctx).TX(tx).Fields("id,release_key").Where(do.ConfigRelease{TenantId: tenantID, Id: releaseID, Status: "published"}).Scan(&release); err != nil && !isConfigCenterNoRows(err) {
+		return clientRelease{}, err
 	}
-	if release.Id == 0 {
-		return configCenterSnapshot{}, "", nil
+	return release, nil
+}
+
+// clientConfigurations 合并命中版本的快照并解密敏感配置，只在客户端没有当前版本时调用。
+func clientConfigurations(ctx context.Context, tx gdb.TX, identity model.ConfigCenterClientIdentity, releases []clientRelease) (map[string]string, error) {
+	snapshots := make([]configCenterSnapshot, 0, len(releases))
+	for _, release := range releases {
+		snapshot, err := loadClientReleaseSnapshot(ctx, tx, identity.TenantId, release)
+		if err != nil {
+			return nil, err
+		}
+		snapshots = append(snapshots, snapshot)
 	}
-	snapshot, err := decodeConfigCenterSnapshot(release.Snapshot)
-	return snapshot, release.ReleaseKey, err
+	// 缓存的快照由多个请求共用，合并生成新的映射，不修改原快照。
+	merged := mergeConfigCenterSnapshots(snapshots...)
+	configurations := make(map[string]string, len(merged))
+	// 公开接口凭地址里的公开标识就能调用，不返回加密配置；加密配置只能用 Token 读取。
+	public := identity.ManagedAccess != nil && identity.ManagedAccess.Public
+	for key, item := range merged {
+		if item.Secret && public {
+			continue
+		}
+		value := item.Value
+		if item.Secret {
+			var err error
+			if value, err = decryptConfigCenterValue(ctx, identity.TenantId, key, value); err != nil {
+				return nil, err
+			}
+		}
+		configurations[key] = value
+	}
+	return configurations, nil
+}
+
+// loadClientReleaseSnapshot 读取并解码一个发布版本的快照，按版本缓存（clientSnapshots）。返回的快照只能读取。
+func loadClientReleaseSnapshot(ctx context.Context, tx gdb.TX, tenantID string, release clientRelease) (configCenterSnapshot, error) {
+	key := clientSnapshotCacheKey{tenantID: tenantID, releaseID: release.Id, releaseKey: release.ReleaseKey}
+	return clientSnapshots.get(ctx, key, func() (configCenterSnapshot, int, error) {
+		value, err := dao.ConfigRelease.Ctx(ctx).TX(tx).Fields("snapshot").
+			Where(do.ConfigRelease{TenantId: tenantID, Id: release.Id, ReleaseKey: release.ReleaseKey, Status: "published"}).Value()
+		if err != nil && !isConfigCenterNoRows(err) {
+			return nil, 0, err
+		}
+		if value.IsNil() {
+			// 比较版本之后发布记录被删除或下线：让客户端重试，不能把空快照当作这个版本返回。
+			return nil, 0, configCenterError("配置版本已变化，请重试")
+		}
+		// jsonb 列按原文读出，直接解码成快照，不经过通用 JSON 对象再转换一次。
+		raw := value.Bytes()
+		snapshot := configCenterSnapshot{}
+		if err = json.Unmarshal(raw, &snapshot); err != nil {
+			return nil, 0, err
+		}
+		if snapshot == nil {
+			snapshot = configCenterSnapshot{}
+		}
+		return snapshot, len(raw), nil
+	})
 }
 
 func namespaceAllowed(scopes []string, namespace string) bool {
@@ -325,9 +378,14 @@ func namespaceAllowed(scopes []string, namespace string) bool {
 	return false
 }
 
-func combinedReleaseKey(keys []string) string {
-	if len(keys) == 1 {
-		return keys[0]
+// combinedClientReleaseKey 返回客户端看到的版本：只命中一个版本时就是它的 releaseKey，同时命中共享和本地版本时是两者的摘要。
+func combinedClientReleaseKey(releases []clientRelease) string {
+	if len(releases) == 1 {
+		return releases[0].ReleaseKey
+	}
+	keys := make([]string, 0, len(releases))
+	for _, release := range releases {
+		keys = append(keys, release.ReleaseKey)
 	}
 	sum := sha256.Sum256([]byte(strings.Join(keys, "\n")))
 	return "merged-" + hex.EncodeToString(sum[:16])

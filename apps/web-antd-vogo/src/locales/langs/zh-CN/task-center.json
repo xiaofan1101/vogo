@@ -113,6 +113,8 @@
     "schedule": "调度配置"
   },
   "executions": {
+    "loadMoreLogs": "继续加载日志",
+    "logsTrimmed": "日志较多，仅保留最近的部分；更早的日志已从当前页面移除",
     "attempt": "当前尝试",
     "attempts": "执行尝试",
     "cancel": "终止",
@@ -134,6 +136,10 @@
     "shards": "分片明细",
     "shardResult": "分片完整结果",
     "viewShardResult": "查看结果",
+    "recentAttemptsHint": "每个分片只显示最近 {count} 次尝试；全部尝试在分片明细中点击“全部尝试”查看",
+    "shard": "分片",
+    "shardAttempts": "分片执行尝试",
+    "viewAllAttempts": "全部尝试（{count}）",
     "startedAt": "开始时间",
     "startedRange": "开始时间范围",
     "title": "执行记录",
@@ -258,6 +264,8 @@
     "timed_out": "超时"
   },
   "validation": {
+    "agentSelectorLimit": "Agent 标签选择器最多 {pairs} 个键值对，键不能为空且不超过 {keyBytes} 字节，值不超过 {valueBytes} 字节",
+    "dependenciesLimit": "父任务依赖最多 {max} 个",
     "agentId": "请输入 Agent 标识",
     "agentIdFormat": "仅支持 ASCII 字母、数字、点、下划线、冒号和连字符，且不能以符号开头（最多128字节）",
     "agentName": "请输入 Agent 名称",

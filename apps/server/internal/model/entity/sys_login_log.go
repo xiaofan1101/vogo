@@ -12,6 +12,7 @@ import (
 type SysLoginLog struct {
 	Id        int64       `json:"id"         orm:"id"         description:""`
 	TenantId  string      `json:"tenant_id"  orm:"tenant_id"  description:""`
+	UserId    int64       `json:"user_id"    orm:"user_id"    description:"登录账号 ID：登录时对应到本地账号才写入，否则为 0；弱关系，账号删除后日志保留。“仅本人”数据范围按它过滤，不按会被修改的用户名"`
 	Username  string      `json:"username"   orm:"username"   description:""`
 	Ip        string      `json:"ip"         orm:"ip"         description:""`
 	Location  string      `json:"location"   orm:"location"   description:""`

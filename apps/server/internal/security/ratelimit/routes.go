@@ -9,12 +9,14 @@ import (
 const AdminRoutePrefix = "/api/v1/admin/"
 
 // routeClasses 是全站唯一的路由限流类别表，键为“方法 + GoFrame 路由模板”（与已绑定路由一致，包含 /api/v1 前缀）。
-//   - 后台路由：只需列出高成本（只读或写）、长连接、未登录认证入口，以及名称像高成本但实际是普通读写的路由；其余按方法归类。
+//   - 后台路由：只需列出高成本（只读或写）、大结果只读、文件上传、长连接、未登录认证入口，以及名称像高成本但实际是普通读写的路由；
+//     其余按方法归类。
 //     高成本只读额度较高，只能放 GET 和不写数据、不对外发送的只读 POST；归类时对照前端的实际调用频率（自动刷新、翻页、防抖预览）。
 //   - 后台以外的 /api 路由：必须逐条列出。未列出的路由在运行时按最严格的匿名入口（portal）计数，不变量测试会报错。
 //
 // internal/middleware/rate_limit_routes_test.go 枚举全部已绑定路由，校验每条都有类别、表中没有失效条目，
-// 要求名称含导出、导入、预览、统计、触发、下载等字样的后台路由在这里显式归类，并限制高成本只读类里的 POST 只能是登记过的只读接口。
+// 要求名称含导出、导入、预览、统计、触发、下载、上传等字样的后台路由在这里显式归类，并限制高成本只读类里的 POST 只能是登记过的只读接口；
+// 接受文件上传（multipart）的后台路由必须归入上传类或高成本写（导入），大结果只读类只能放 GET。
 var routeClasses = map[string]Class{
 	// 后台未登录认证入口。
 	"POST /api/v1/admin/auth/login":              ClassAdminAuth,
@@ -115,6 +117,16 @@ var routeClasses = map[string]Class{
 	// 高成本只读：签名链接，文件管理和发票每次打开文件时签一次。
 	"GET /api/v1/admin/attachment/sign-url": ClassAdminCostlyRead,
 
+	// 大结果只读：不分页、一次返回上千行或整棵树。组织单元最多 2 万行；角色权限工作台含全部菜单、部门（各最多 1 万行）
+	// 和字段权限目录；文档树含全部分类和每篇文档的正文。
+	"GET /api/v1/admin/identity-source/organization-units": ClassAdminBulkRead,
+	"GET /api/v1/admin/role/workspace":                     ClassAdminBulkRead,
+	"GET /api/v1/admin/cms/doc/tree":                       ClassAdminBulkRead,
+
+	// 文件上传（multipart）：批量上传时逐个文件请求。CSV 导入虽然也上传文件，按导入归入高成本写。
+	"POST /api/v1/admin/attachment/upload":    ClassAdminUpload,
+	"POST /api/v1/admin/member/avatar/upload": ClassAdminUpload,
+
 	// 名称像高成本、实际只是普通读写的后台路由（显式列出，避免被不变量测试当作漏归类）。
 	// 文件管理每次翻页都会同时取存储用量，按普通读计数。
 	"GET /api/v1/admin/attachment/usage":                               ClassAdminRead,
@@ -212,6 +224,8 @@ func Listed(method, route string) (Class, bool) {
 
 // ClassFor 返回路由的限流类别：表中列出的按表；未列出的后台路由按方法归入普通读或写；
 // 其他未列出的 /api 路由按 portal 计数（最严格的匿名入口阈值之一），并由不变量测试要求补充归类。
+// method 必须是匹配到的路由注册的方法，不能用请求方法：GoFrame 按 Access-Control-Request-Method 为 OPTIONS 选路由，
+// 用请求方法归类会让同一个处理器落进别的类别。
 func ClassFor(method, route string) Class {
 	if class, ok := Listed(method, route); ok {
 		return class

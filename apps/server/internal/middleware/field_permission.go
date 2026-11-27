@@ -10,7 +10,9 @@ import (
 // FieldPermission executes after identity, tenant, action and account guards.
 // Runtime scopes are always resolved from effective server-side roles.
 // The guard reads submitted values from GetRequestMap, so it first rejects
-// parameter spellings that GoFrame would bind differently (see ambiguousRequestParams).
+// parameter spellings that GoFrame would bind differently (see ambiguousRequestParams);
+// the guard itself expands object parameters submitted as JSON strings the way
+// GoFrame decodes them (fieldpolicy.ExpandParams).
 func FieldPermission(r *ghttp.Request) {
 	if err := ambiguousRequestParams(r); err != nil {
 		r.SetError(err)

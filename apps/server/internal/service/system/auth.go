@@ -68,24 +68,7 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 		}
 		defer release()
 	}
-	loginAuditRecorded := false
-	defer func() {
-		if loginAuditRecorded {
-			return
-		}
-		success := err == nil
-		msg := "登录成功"
-		if !success {
-			msg = adminLoginAuditMessage(err)
-		}
-		if res != nil && res.TenantID != "" {
-			tenantId = res.TenantID
-		}
-		if logErr := LoginLog().Record(ctx, tenantId, in.Username, success, msg); logErr != nil {
-			g.Log().Warningf(ctx, "写入登录日志失败 error=%s", safelog.DiagnosticError(logErr))
-		}
-	}()
-
+	// 登录日志归属到查到的本地账号；用户名不存在时 user.Id 保持 0（UnresolvedLoginUserId）。
 	var user struct {
 		Id                 int64       `json:"id"`
 		Username           string      `json:"username"`
@@ -102,6 +85,24 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 		LockedUntil        *gtime.Time `json:"locked_until"`
 		FailureResetAt     *gtime.Time `json:"login_failure_reset_at"`
 	}
+	loginAuditRecorded := false
+	defer func() {
+		if loginAuditRecorded {
+			return
+		}
+		success := err == nil
+		msg := "登录成功"
+		if !success {
+			msg = adminLoginAuditMessage(err)
+		}
+		if res != nil && res.TenantID != "" {
+			tenantId = res.TenantID
+		}
+		if logErr := LoginLog().Record(ctx, tenantId, user.Id, in.Username, success, msg); logErr != nil {
+			g.Log().Warningf(ctx, "写入登录日志失败 error=%s", safelog.DiagnosticError(logErr))
+		}
+	}()
+
 	passwordFailed := false
 
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -206,7 +207,7 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 	})
 	if passwordFailed {
 		// 失败记录是登录失败锁定的计数依据，写入失败时不能当作普通的密码错误返回。
-		if recordErr := LoginLog().Record(ctx, tenantId, in.Username, false, loginCredentialFailureMessage); recordErr != nil {
+		if recordErr := LoginLog().Record(ctx, tenantId, user.Id, in.Username, false, loginCredentialFailureMessage); recordErr != nil {
 			return nil, gerror.Wrap(recordErr, "记录登录失败失败")
 		}
 		loginAuditRecorded = true

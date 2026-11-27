@@ -97,7 +97,7 @@ type OpenAPISaveReq struct {
 type OpenAPIScopeInput struct {
 	ConfigAppId         int64    `json:"configAppId" v:"min:0"`
 	ConfigEnvironmentId int64    `json:"configEnvironmentId" v:"min:0"`
-	NamespaceScopes     []string `json:"namespaceScopes" v:"max-length:100"`
+	NamespaceScopes     []string `json:"namespaceScopes" v:"max-length:100|foreach|length:0,128#命名空间范围最多100个||命名空间范围不能超过128个字符"`
 	JobId               int64    `json:"jobId" v:"min:0"`
 }
 type OpenAPISaveRes struct {

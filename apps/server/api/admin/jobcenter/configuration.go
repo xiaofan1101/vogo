@@ -60,7 +60,7 @@ type TaskAgentConfigurationSaveRes struct{}
 
 type TaskAgentConfigurationStatusReq struct {
 	g.Meta  `path:"/agent-configurations/status" method:"post" tags:"任务中心" summary:"启停 Task Agent 配置"`
-	Ids     []int64 `json:"ids" v:"required#请选择 Task Agent 配置"`
+	Ids     []int64 `json:"ids" v:"required|max-length:100#请选择 Task Agent 配置|单次批量操作最多支持100项"`
 	Enabled bool    `json:"enabled"`
 }
 

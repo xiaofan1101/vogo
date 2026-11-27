@@ -47,7 +47,7 @@ type CmsDocumentCategorySaveReq struct {
 	Id     int64  `json:"id"`
 	Pid    int64  `json:"pid"`
 	Name   string `json:"name" v:"required|max-length:100#分类名称不能为空|分类名称不能超过100个字符"`
-	Slug   string `json:"slug" v:"max-length:150"`
+	Slug   string `json:"slug" v:"max-length:120#分类别名不能超过120个字符"`
 	Status int    `json:"status" d:"1" v:"in:1,2"`
 	Sort   int    `json:"sort"`
 	Remark string `json:"remark" v:"max-length:500"`
@@ -57,14 +57,14 @@ type CmsDocumentCategorySaveRes struct{}
 
 type CmsDocumentCategoryDeleteReq struct {
 	g.Meta `path:"/doc/category/delete" method:"post" tags:"文档中心" summary:"删除文档分类"`
-	Ids    []int64 `json:"ids" v:"required#请选择要删除的文档分类"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择要删除的文档分类|单次批量操作最多支持100项"`
 }
 
 type CmsDocumentCategoryDeleteRes struct{}
 
 type CmsDocumentCategoryStatusReq struct {
 	g.Meta `path:"/doc/category/status" method:"post" tags:"文档中心" summary:"修改文档分类状态"`
-	Ids    []int64 `json:"ids" v:"required#请选择文档分类"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择文档分类|单次批量操作最多支持100项"`
 	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
 }
 
@@ -103,7 +103,7 @@ type CmsDocumentSaveRes struct{}
 
 type CmsDocumentDeleteReq struct {
 	g.Meta `path:"/doc/delete" method:"post" tags:"文档中心" summary:"删除文档"`
-	Ids    []int64 `json:"ids" v:"required#请选择要删除的文档"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择要删除的文档|单次批量操作最多支持100项"`
 }
 
 type CmsDocumentDeleteRes struct{}

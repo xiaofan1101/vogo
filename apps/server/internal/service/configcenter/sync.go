@@ -135,6 +135,9 @@ func (s *Service) ItemSync(ctx context.Context, in model.ConfigCenterItemSyncInp
 		if err != nil {
 			return err
 		}
+		if err := ensureConfigItemFieldsVisible(ctx, configItemSyncFields); err != nil {
+			return err
+		}
 		source, loadErr := loadConfigCenterNamespaceSyncScope(tx.Model(dao.ConfigNamespace.Table()), tenantID, in.SourceNamespaceId)
 		if loadErr != nil {
 			return loadErr
@@ -290,7 +293,7 @@ func syncConfigCenterItemsToNamespace(ctx context.Context, tx gdb.TX, tenantID s
 		if exists && strategy == "ignore" {
 			continue
 		}
-		if err := validateConfigItemFieldChange(ctx, source, target); err != nil {
+		if err := validateConfigItemFieldChange(ctx, configItemSyncFields, source, target); err != nil {
 			return 0, err
 		}
 		data := do.ConfigItem{
@@ -319,6 +322,11 @@ func syncConfigCenterItemsToNamespace(ctx context.Context, tx gdb.TX, tenantID s
 			}
 		}
 		changed++
+	}
+	if changed > 0 {
+		if err := ensureNamespaceItemBytesTx(ctx, tx, tenantID, namespaceID, 0); err != nil {
+			return 0, err
+		}
 	}
 	return changed, nil
 }

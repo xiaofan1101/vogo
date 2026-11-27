@@ -574,6 +574,9 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 	if req.Id < 0 {
 		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员 ID 无效")
 	}
+	if err := systemservice.ValidateAccountRemark(req.Remark); err != nil {
+		return err
+	}
 	fieldPermissions, err := systemservice.Role().CurrentFieldPermissions(ctx)
 	if err != nil {
 		return err
@@ -641,7 +644,7 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 		}
 
 		if req.Id > 0 {
-			if err := systemservice.CheckCreatorDataScopeAccessTx(ctx, tx, "tenant_member", "m", req.Id); err != nil {
+			if err := checkMemberDataScopeTx(ctx, tx, req.Id); err != nil {
 				return err
 			}
 			var current struct {
@@ -838,7 +841,7 @@ func (s *sMember) Delete(ctx context.Context, ids []int64) error {
 			return err
 		}
 		for _, id := range ids {
-			if err := systemservice.CheckCreatorDataScopeAccessTx(ctx, tx, "tenant_member", "m", id); err != nil {
+			if err := checkMemberDataScopeTx(ctx, tx, id); err != nil {
 				return err
 			}
 			if err := memberDeleteCredentialsTx(ctx, tx, tenantId, id); err != nil {
@@ -881,7 +884,7 @@ func (s *sMember) SetStatus(ctx context.Context, ids []int64, status int) error 
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range ids {
-			if err := systemservice.CheckCreatorDataScopeAccessTx(ctx, tx, "tenant_member", "m", id); err != nil {
+			if err := checkMemberDataScopeTx(ctx, tx, id); err != nil {
 				return err
 			}
 			result, updateErr := dao.TenantMember.Ctx(ctx).TX(tx).
@@ -927,7 +930,7 @@ func (s *sMember) ResetPassword(ctx context.Context, id int64, password string) 
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	checkTarget := func(ctx context.Context, tx gdb.TX) error {
-		if err := systemservice.CheckCreatorDataScopeAccessTx(ctx, tx, "tenant_member", "m", id); err != nil {
+		if err := checkMemberDataScopeTx(ctx, tx, id); err != nil {
 			return err
 		}
 		target, err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{Id: id, TenantId: tenantId}).Fields("id").LockUpdate().Value()

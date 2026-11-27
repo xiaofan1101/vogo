@@ -2,6 +2,7 @@ package jobcenter
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -88,6 +89,106 @@ func TestStaleQueuedAttemptsExpireOnlyWithoutOnlineCapableAgentPostgres(t *testi
 		}
 		if execution.Status != jobmodel.ExecutionStatusFailed || execution.ErrorMessage != queuedAttemptExpiredReason {
 			return fmt.Errorf("without an online capable agent the execution must fail with the expiry reason, got %s %q", execution.Status, execution.ErrorMessage)
+		}
+		return nil
+	})
+}
+
+// 修复前排队超时只看有没有在线且能力匹配的 Agent：环境的 Task Agent 配置停用后认领一律返回空，
+// 这些尝试却永远不过期，持续占用租户的执行与分片配额。
+func TestStaleQueuedAttemptsExpireWhenTaskConfigurationDisabledPostgres(t *testing.T) {
+	useJobPayloadTestKey(t)
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
+		if err != nil {
+			return err
+		}
+		job, err := insertTestJobTx(ctx, tx, testJob{EnvironmentID: environment, HandlerType: "http"})
+		if err != nil {
+			return err
+		}
+		output, err := JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: f.Actor})
+		if err != nil {
+			return err
+		}
+		now := time.Now().UTC()
+		if _, err = dao.JobExecutionAttempt.Ctx(ctx).TX(tx).Where(do.JobExecutionAttempt{TenantId: consts.DefaultTenantId, ExecutionId: output.ExecutionId}).
+			Data(do.JobExecutionAttempt{AvailableAt: gtime.New(now.Add(-queuedAttemptExpiry - time.Minute))}).Update(); err != nil {
+			return err
+		}
+		if _, err = insertTaskAgentTx(ctx, tx, environment, []string{"http"}, now); err != nil {
+			return err
+		}
+		if _, err = dao.AgentConfiguration.Ctx(ctx).TX(tx).Where(do.AgentConfiguration{TenantId: consts.DefaultTenantId, RuntimeEnvironmentId: environment}).
+			Data(do.AgentConfiguration{Status: jobmodel.StatusDisabled}).Update(); err != nil {
+			return err
+		}
+		if err = JobCenter().expireStaleQueuedAttemptsTx(ctx, tx, consts.DefaultTenantId, now); err != nil {
+			return err
+		}
+		var execution entity.JobExecution
+		if err = dao.JobExecution.Ctx(ctx).TX(tx).Where(do.JobExecution{TenantId: consts.DefaultTenantId, Id: output.ExecutionId}).Scan(&execution); err != nil {
+			return err
+		}
+		if execution.Status != jobmodel.ExecutionStatusFailed || execution.ErrorMessage != queuedAttemptExpiredReason {
+			return fmt.Errorf("an attempt no agent can claim must expire, got %s %q", execution.Status, execution.ErrorMessage)
+		}
+		return nil
+	})
+}
+
+// 认领与排队超时共用“可认领”的定义：配置启用、在线且能力匹配的 Agent 能领到排队的尝试；
+// 心跳超时（尚未被调度扫描标记离线）的 Agent 不再领取新尝试，与排队超时把它视为离线一致。
+func TestClaimUsesSharedClaimableDefinitionPostgres(t *testing.T) {
+	useJobPayloadTestKey(t)
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
+		if err != nil {
+			return err
+		}
+		job, err := insertTestJobTx(ctx, tx, testJob{EnvironmentID: environment, HandlerType: "http"})
+		if err != nil {
+			return err
+		}
+		output, err := JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: f.Actor})
+		if err != nil {
+			return err
+		}
+		now := time.Now().UTC()
+		// 认领按 available_at<=NOW() 过滤，NOW() 是夹具事务的开始时间，把尝试的可领取时间提前到事务开始之前。
+		if _, err = dao.JobExecutionAttempt.Ctx(ctx).TX(tx).Where(do.JobExecutionAttempt{TenantId: consts.DefaultTenantId, ExecutionId: output.ExecutionId}).
+			Data(do.JobExecutionAttempt{AvailableAt: gtime.New(now.Add(-time.Hour))}).Update(); err != nil {
+			return err
+		}
+		heartbeatWindow := time.Duration(JobCenter().runtimeConfig().HeartbeatTimeoutSecond) * time.Second
+		agentID, err := insertTaskAgentTx(ctx, tx, environment, []string{"http"}, now.Add(-heartbeatWindow-time.Second))
+		if err != nil {
+			return err
+		}
+		if _, err = dao.AgentNode.Ctx(ctx).TX(tx).Where(do.AgentNode{TenantId: consts.DefaultTenantId, Id: agentID}).
+			Data(do.AgentNode{AvailableSlots: 1}).Update(); err != nil {
+			return err
+		}
+		identity := jobmodel.AgentIdentity{
+			TenantId: consts.DefaultTenantId, AgentRecordId: agentID, AgentId: fmt.Sprintf("r8j-agent-%d", agentID),
+			RuntimeEnvironmentId: environment, EnvironmentCode: fmt.Sprintf("r7e-env-%d", environment), Status: "online",
+		}
+		assignments, err := JobCenter().claimAgentAssignments(ctx, tx, identity, []string{"http"}, 1)
+		if err != nil {
+			return err
+		}
+		if len(assignments) != 0 {
+			return errors.New("an agent whose heartbeat timed out claimed a new attempt")
+		}
+		if _, err = dao.AgentNode.Ctx(ctx).TX(tx).Where(do.AgentNode{TenantId: consts.DefaultTenantId, Id: agentID}).
+			Data(do.AgentNode{LastSeenAt: gtime.New(now)}).Update(); err != nil {
+			return err
+		}
+		if assignments, err = JobCenter().claimAgentAssignments(ctx, tx, identity, []string{"http"}, 1); err != nil {
+			return err
+		}
+		if len(assignments) != 1 {
+			return fmt.Errorf("an online capable agent claimed %d attempts, want 1", len(assignments))
 		}
 		return nil
 	})

@@ -373,6 +373,7 @@ func (s *sMenu) Edit(ctx context.Context, input *model.MenuEditInput) error {
 			return err
 		}
 		var current menuMutationState
+		var effects *menuEffectSnapshot
 		if req.Id > 0 {
 			var err error
 			current, err = loadMenuMutationStateTx(ctx, tx, tenantId, req.Id)
@@ -382,13 +383,14 @@ func (s *sMenu) Edit(ctx context.Context, input *model.MenuEditInput) error {
 			if IsProtectedPlatformMenuRow(current.AuthCode, current.Path) && tenantId != consts.DefaultTenantId {
 				return NewProtectedPlatformPermissionError()
 			}
-			// 改标识、改成按钮都会把标识授给持有这个菜单的角色；改类型、改标识、启停、移动要求操作人拥有它（见 menu_ownership.go）。
+			// 改标识、改成按钮都会把标识授给持有这个菜单的角色；改类型、改标识、启停、移动要求菜单在操作人的授予上限内，
+			// 启停和移动写入后还要检查生效状态变化的菜单（见 menu_ownership.go）。
 			if menuEditGrantsAuthCode(current, req.Type, req.AuthCode) {
 				if err := ensureAuthCodeGrantableTx(ctx, tx, tenantId, req.AuthCode); err != nil {
 					return err
 				}
 			}
-			if err := ensureMenuMutationOwnedTx(ctx, tx, tenantId, current, req.Pid, req.Type, req.AuthCode, req.Status); err != nil {
+			if effects, err = ensureMenuMutationOwnedTx(ctx, tx, tenantId, current, req.Pid, req.Type, req.AuthCode, req.Status); err != nil {
 				return err
 			}
 			// 按钮不进菜单树，下级会从侧边栏消失。
@@ -461,6 +463,9 @@ func (s *sMenu) Edit(ctx context.Context, input *model.MenuEditInput) error {
 			if affected, _ := result.RowsAffected(); affected != 1 {
 				return gerror.New("菜单已被删除或修改")
 			}
+			if err := effects.ensureChangesOwnedTx(ctx, tx); err != nil {
+				return err
+			}
 			if current.Pid != req.Pid {
 				return grantMovedMenuParentsTx(ctx, tx, tenantId, req.Id, treePath)
 			}
@@ -526,7 +531,7 @@ func (s *sMenu) Delete(ctx context.Context, ids []int64) error {
 				return NewProtectedPlatformPermissionError()
 			}
 		}
-		// 删除会收回所有角色的这些菜单，操作人必须拥有它们。
+		// 删除会收回所有角色的这些菜单，菜单要在操作人的授予上限内（自己新建、没有角色持有的除外）。
 		if err := ensureMenusManageableTx(ctx, tx, tenantId, menuIds); err != nil {
 			return err
 		}
@@ -588,7 +593,9 @@ func (s *sMenu) SetStatus(ctx context.Context, ids []int64, status int) error {
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		// 先检查全部菜单再修改：停用前一个菜单可能改变操作人自己拥有的菜单。
+		// 先检查全部菜单、记下生效状态再修改：停用前一个菜单可能改变操作人自己拥有的菜单。写完全部菜单后再比较生效状态，
+		// 同时启用上级和下级时，下级按两者都启用后的结果判断。
+		effects := make([]*menuEffectSnapshot, 0, len(ids))
 		for _, id := range ids {
 			current, err := loadMenuMutationStateTx(ctx, tx, tenantId, id)
 			if err != nil {
@@ -597,9 +604,11 @@ func (s *sMenu) SetStatus(ctx context.Context, ids []int64, status int) error {
 			if tenantId != consts.DefaultTenantId && IsProtectedPlatformMenuRow(current.AuthCode, current.Path) {
 				return NewProtectedPlatformPermissionError()
 			}
-			if err := ensureMenuMutationOwnedTx(ctx, tx, tenantId, current, current.Pid, current.Type, current.AuthCode, status); err != nil {
+			snapshot, err := ensureMenuMutationOwnedTx(ctx, tx, tenantId, current, current.Pid, current.Type, current.AuthCode, status)
+			if err != nil {
 				return err
 			}
+			effects = append(effects, snapshot)
 		}
 		for _, id := range ids {
 			result, err := dao.AdminMenu.Ctx(ctx).TX(tx).
@@ -611,6 +620,11 @@ func (s *sMenu) SetStatus(ctx context.Context, ids []int64, status int) error {
 			}
 			if affected, _ := result.RowsAffected(); affected != 1 {
 				return gerror.New("菜单已被删除或修改")
+			}
+		}
+		for _, snapshot := range effects {
+			if err := snapshot.ensureChangesOwnedTx(ctx, tx); err != nil {
+				return err
 			}
 		}
 		return nil
@@ -675,39 +689,11 @@ func (s *sMenu) GetAccessCodes(ctx context.Context, userId int64) ([]string, err
 	if err != nil {
 		return nil, err
 	}
+	menus := effectiveRoleMenuModel(dao.AdminMenu.Ctx(ctx), tenantId, roleIds)
 	if hasPlatformSuperRoleCode(tenantId, roleCodes) {
-		codeVals, err := dao.AdminMenu.Ctx(ctx).
-			As("m").
-			Fields("DISTINCT m.auth_code").
-			Where("m.tenant_id", tenantId).
-			Where("m.type", menuTypeButton).
-			Where("m.status", 1).
-			Where("m.auth_code <> ''").
-			Where(menuAncestorsEnabledCondition).
-			Array()
-		if err != nil {
-			return nil, err
-		}
-		codes := make([]string, 0, len(codeVals))
-		for _, v := range codeVals {
-			codes = append(codes, v.String())
-		}
-		return codes, nil
+		menus = effectiveMenuModel(dao.AdminMenu.Ctx(ctx), tenantId)
 	}
-
-	// 获取角色关联的菜单中 type=3 的 auth_code
-	codeVals, err := dao.AdminMenu.Ctx(ctx).
-		As("m").
-		InnerJoin("admin_role_menu rm", "rm.menu_id = m.id AND rm.deleted_at IS NULL").
-		Fields("DISTINCT m.auth_code").
-		Where("rm.tenant_id", tenantId).
-		Where("m.tenant_id", tenantId).
-		Where("m.type", menuTypeButton).
-		Where("m.status", 1).
-		Where("m.auth_code <> ''").
-		Where(menuAncestorsEnabledCondition).
-		WhereIn("rm.role_id", roleIds).
-		Array()
+	codeVals, err := effectiveButtonCodesModel(menus).Array()
 	if err != nil {
 		return nil, err
 	}
@@ -717,11 +703,6 @@ func (s *sMenu) GetAccessCodes(ctx context.Context, userId int64) ([]string, err
 	}
 	return codes, nil
 }
-
-// menuAncestorsEnabledCondition 要求按钮的上级页面和目录都启用：停用页面后，下面按钮的接口权限一并失效。
-// tree_path 形如 0/200/206/，依次记录全部上级菜单。
-const menuAncestorsEnabledCondition = "NOT EXISTS (SELECT 1 FROM admin_menu ancestor WHERE ancestor.tenant_id = m.tenant_id " +
-	"AND ancestor.deleted_at IS NULL AND ancestor.status <> 1 AND ('/' || m.tree_path) LIKE '%/' || ancestor.id || '/%')"
 
 // normalizeMenuEditInput 去掉标识类字段两端的空格；路由名称、地址和权限标识带空格会对不上。
 func normalizeMenuEditInput(input *model.MenuEditInput) *model.MenuEditInput {
@@ -736,7 +717,7 @@ func normalizeMenuEditInput(input *model.MenuEditInput) *model.MenuEditInput {
 	return &normalized
 }
 
-// HasAnyAccessCode 判断用户是否拥有任一权限码。
+// HasAnyAccessCode 判断用户是否真正拥有任一权限码（见 menu_effective.go）。
 func (s *sMenu) HasAnyAccessCode(ctx context.Context, userId int64, requiredCodes []string) (bool, error) {
 	if len(requiredCodes) == 0 {
 		return true, nil
@@ -745,47 +726,9 @@ func (s *sMenu) HasAnyAccessCode(ctx context.Context, userId int64, requiredCode
 	tenantId := bizctx.TenantID(ctx)
 	allowed := false
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		roleIds, err := RoleIdsForUserTx(ctx, tx, tenantId, userId)
-		if err != nil {
-			return err
-		}
-		roleCodes, err := roleCodesForIdsTx(ctx, tx, tenantId, roleIds)
-		if err != nil {
-			return err
-		}
-		if hasPlatformSuperRoleCode(tenantId, roleCodes) {
-			allowed = true
-			return nil
-		}
-		if len(roleIds) == 0 {
-			return nil
-		}
-		codeVals, err := dao.AdminMenu.Ctx(ctx).TX(tx).
-			As("m").
-			InnerJoin("admin_role_menu rm", "rm.menu_id = m.id AND rm.deleted_at IS NULL").
-			Fields("DISTINCT m.auth_code").
-			Where("rm.tenant_id", tenantId).
-			Where("m.tenant_id", tenantId).
-			Where("m.type", menuTypeButton).
-			Where("m.status", 1).
-			Where("m.auth_code <> ''").
-			Where(menuAncestorsEnabledCondition).
-			WhereIn("rm.role_id", roleIds).
-			Array()
-		if err != nil {
-			return err
-		}
-		accessCodeMap := make(map[string]struct{}, len(codeVals))
-		for _, code := range codeVals {
-			accessCodeMap[code.String()] = struct{}{}
-		}
-		for _, code := range requiredCodes {
-			if _, ok := accessCodeMap[code]; ok {
-				allowed = true
-				break
-			}
-		}
-		return nil
+		var err error
+		allowed, err = userHasAnyAccessCodeTx(ctx, tx, tenantId, userId, requiredCodes)
+		return err
 	})
 	return allowed, err
 }

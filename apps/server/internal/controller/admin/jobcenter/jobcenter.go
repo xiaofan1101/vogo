@@ -183,14 +183,27 @@ func (c *cJobCenter) ExecutionDetail(ctx context.Context, req *v1.ExecutionDetai
 	shards := make([]v1.ExecutionShardItem, 0, len(data.Shards))
 	for _, item := range data.Shards {
 		shards = append(shards, v1.ExecutionShardItem{Id: item.Id, ExecutionId: item.ExecutionId, ShardIndex: item.ShardIndex, ShardTotal: item.ShardTotal,
-			Status: item.Status, CurrentAttempt: item.CurrentAttempt, AgentId: item.AgentId, AgentName: item.AgentName, StartedAt: item.StartedAt, FinishedAt: item.FinishedAt, Error: item.Error})
+			Status: item.Status, CurrentAttempt: item.CurrentAttempt, AttemptCount: item.AttemptCount, AgentId: item.AgentId, AgentName: item.AgentName, StartedAt: item.StartedAt, FinishedAt: item.FinishedAt, Error: item.Error})
 	}
-	attempts := make([]v1.ExecutionAttemptItem, 0, len(data.Attempts))
-	for _, item := range data.Attempts {
+	return &v1.ExecutionDetailRes{ExecutionItem: toAPIExecutionItem(data.ExecutionItem), TriggerParams: triggerParams, Result: result, Shards: shards, Attempts: toAPIExecutionAttemptItems(data.Attempts)}, nil
+}
+
+func (c *cJobCenter) ExecutionShardAttempts(ctx context.Context, req *v1.ExecutionShardAttemptsReq) (*v1.ExecutionShardAttemptsRes, error) {
+	data, err := jobcenterService.JobCenter().ExecutionShardAttempts(ctx, jobmodel.ExecutionShardAttemptsInput{PageInput: jobmodel.PageInput{Page: req.Page, PageSize: req.PageSize},
+		ExecutionId: req.ExecutionId, ShardId: req.ShardId})
+	if err != nil {
+		return nil, err
+	}
+	return &v1.ExecutionShardAttemptsRes{Items: toAPIExecutionAttemptItems(data.Items), Total: data.Total}, nil
+}
+
+func toAPIExecutionAttemptItems(items []jobmodel.ExecutionAttemptItem) []v1.ExecutionAttemptItem {
+	attempts := make([]v1.ExecutionAttemptItem, 0, len(items))
+	for _, item := range items {
 		attempts = append(attempts, v1.ExecutionAttemptItem{Id: item.Id, ExecutionId: item.ExecutionId, ShardId: item.ShardId, AgentId: item.AgentId,
 			AttemptNo: item.AttemptNo, Status: item.Status, DispatchedAt: item.DispatchedAt, StartedAt: item.StartedAt, FinishedAt: item.FinishedAt, DurationMs: item.DurationMs, Error: item.Error})
 	}
-	return &v1.ExecutionDetailRes{ExecutionItem: toAPIExecutionItem(data.ExecutionItem), TriggerParams: triggerParams, Result: result, Shards: shards, Attempts: attempts}, nil
+	return attempts
 }
 
 func (c *cJobCenter) ExecutionShardResult(ctx context.Context, req *v1.ExecutionShardResultReq) (*v1.ExecutionShardResultRes, error) {
@@ -230,8 +243,13 @@ func (c *cJobCenter) ExecutionLogs(ctx context.Context, req *v1.ExecutionLogsReq
 	return &v1.ExecutionLogsRes{Items: items, NextCursor: data.NextCursor, HasMore: data.HasMore, Terminal: data.Terminal}, nil
 }
 
-// executionLogStreamHeartbeat 是执行日志推送的心跳间隔：每次心跳都复核一次会话，并让前端重新拉取一次日志。
-const executionLogStreamHeartbeat = 10 * time.Second
+const (
+	// executionLogStreamHeartbeat 是执行日志推送的心跳间隔：每次心跳都复核一次会话，并让前端重新拉取一次日志。
+	executionLogStreamHeartbeat = 10 * time.Second
+	// executionLogSnapshotMinInterval 是同一条推送连接两次日志变化通知的最小间隔。多个 Agent 并行写日志时每秒会有十几次通知，
+	// 前端每次都会读取详情和日志；合并后每个执行每秒最多推送一次，期间到达的通知在间隔结束时补推一次。
+	executionLogSnapshotMinInterval = time.Second
+)
 
 func (c *cJobCenter) ExecutionLogStream(ctx context.Context, req *v1.ExecutionLogStreamReq) (*v1.ExecutionLogStreamRes, error) {
 	r := g.RequestFromCtx(ctx)
@@ -249,7 +267,7 @@ func (c *cJobCenter) ExecutionLogStream(ctx context.Context, req *v1.ExecutionLo
 }
 
 // serveExecutionLogStream 持续推送执行日志变化，直到客户端断开或心跳复核发现会话失效（返回该错误，连接随之结束）。
-// 推送只通知前端重新拉取，日志内容由按权限读取的日志接口返回。
+// 推送只通知前端重新拉取，日志内容由按权限读取的日志接口返回；变化通知按 executionLogSnapshotMinInterval 合并。
 func serveExecutionLogStream(ctx context.Context, r *ghttp.Request, events <-chan struct{}, interval time.Duration, validate func(context.Context) error) error {
 	r.Response.Header().Set("Content-Type", "text/event-stream")
 	r.Response.Header().Set("Cache-Control", "no-cache")
@@ -257,16 +275,40 @@ func serveExecutionLogStream(ctx context.Context, r *ghttp.Request, events <-cha
 	r.Response.Header().Set("X-Accel-Buffering", "no")
 	heartbeat := time.NewTicker(interval)
 	defer heartbeat.Stop()
-	r.Response.Write("event: snapshot\ndata: {}\n\n")
-	r.Response.Flush()
+	deferred := time.NewTimer(executionLogSnapshotMinInterval)
+	deferred.Stop()
+	defer deferred.Stop()
+	pending := false
+	var lastSnapshot time.Time
+	writeSnapshot := func() {
+		r.Response.Write("event: snapshot\ndata: {}\n\n")
+		r.Response.Flush()
+		lastSnapshot = time.Now()
+		if pending {
+			pending = false
+			deferred.Stop()
+		}
+	}
+	writeSnapshot()
 
 	for {
 		select {
 		case <-ctx.Done():
 			return nil
 		case <-events:
-			r.Response.Write("event: snapshot\ndata: {}\n\n")
-			r.Response.Flush()
+			if pending {
+				continue
+			}
+			if wait := executionLogSnapshotMinInterval - time.Since(lastSnapshot); wait > 0 {
+				pending = true
+				deferred.Reset(wait)
+				continue
+			}
+			writeSnapshot()
+		case <-deferred.C:
+			if pending {
+				writeSnapshot()
+			}
 		case <-heartbeat.C:
 			if err := validate(ctx); err != nil {
 				if ctx.Err() != nil {
@@ -274,8 +316,7 @@ func serveExecutionLogStream(ctx context.Context, r *ghttp.Request, events <-cha
 				}
 				return err
 			}
-			r.Response.Write("event: snapshot\ndata: {}\n\n")
-			r.Response.Flush()
+			writeSnapshot()
 		}
 	}
 }

@@ -21,6 +21,15 @@ import (
 var keyPattern = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_.-]{0,79}$`)
 var requestPattern = regexp.MustCompile(`^[a-zA-Z0-9_-]{8,80}$`)
 
+// maxFormDataBytes 是申请表单序列化后的字节上限，与流程草稿配置的容量上限一致。
+const maxFormDataBytes = 128 * 1024
+
+// formDataTooLarge 按序列化后的字节数判断申请表单是否超过上限。
+func formDataTooLarge(data map[string]any) bool {
+	raw, _ := json.Marshal(data)
+	return len(raw) > maxFormDataBytes
+}
+
 func invalid(message string) error {
 	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
 }
@@ -161,8 +170,7 @@ func validateForm(c fm.Config, data map[string]any) error {
 	if data == nil {
 		return invalid("请填写申请表单")
 	}
-	raw, _ := json.Marshal(data)
-	if len(raw) > 128*1024 {
+	if formDataTooLarge(data) {
 		return invalid("表单内容过长")
 	}
 	known := map[string]bool{}

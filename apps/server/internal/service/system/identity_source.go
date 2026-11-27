@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -25,8 +24,6 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
 	"vogo/internal/security/jobpayload"
-	"vogo/internal/security/requestorigin"
-	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
@@ -430,13 +427,8 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 				callbacks = append(callbacks, in.Config.Federation.SAML.ACSURL)
 			}
 			for _, target := range callbacks {
-				callback, _ := url.Parse(target)
-				if !requestorigin.IsTrustedOrigin(callback.Scheme+"://"+callback.Host, bizctx.Host(ctx), callback.Scheme, requestorigin.ConfiguredOrigins(ctx)) {
-					return identityError("授权回调必须使用当前管理后台的域名和端口")
-				}
-				callbackTenant, err := tenantruntime.Service().PublicConfig(ctx, &model.TenantPublicConfigInput{Host: callback.Host})
-				if err != nil || callbackTenant.TenantId != tenant {
-					return identityError("授权回调入口不属于当前租户")
+				if err := identityCallbackTrustedTx(ctx, tx, tenant, target); err != nil {
+					return err
 				}
 			}
 		}

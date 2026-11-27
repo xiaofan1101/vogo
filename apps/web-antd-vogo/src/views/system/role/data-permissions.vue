@@ -209,7 +209,8 @@ async function findAccounts(username = '') {
             </div>
             <div>
               <dt>{{ text('accountDepartment') }}</dt>
-              <dd>{{ deptName(preview.deptId) }}</dd>
+              <!-- 没有查看账号所属部门的字段权限时，后端不返回部门。 -->
+              <dd>{{ preview.deptId ? deptName(preview.deptId) : text('hidden') }}</dd>
             </div>
             <div>
               <dt>{{ text('extraDepartments') }}</dt>

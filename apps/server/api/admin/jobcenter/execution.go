@@ -18,7 +18,7 @@ type ExecutionItem struct {
 	StartedAt     string `json:"startedAt"`
 	FinishedAt    string `json:"finishedAt"`
 	DurationMs    int64  `json:"durationMs"`
-	Error         string `json:"error"`
+	Error         string `json:"error" dc:"错误信息，最多返回前 512 个字符"`
 }
 
 type ExecutionListReq struct {
@@ -27,8 +27,8 @@ type ExecutionListReq struct {
 	JobId       int64  `json:"jobId,string"`
 	Status      string `json:"status" v:"in:queued,dispatching,running,succeeded,failed,timed_out,cancelling,cancelled,skipped"`
 	TriggerType string `json:"triggerType" v:"in:cron,fixed_interval,fixed_delay,manual,api,parent,retry"`
-	StartedFrom string `json:"startedFrom"`
-	StartedTo   string `json:"startedTo"`
+	StartedFrom string `json:"startedFrom" v:"max-length:40#开始时间格式无效"`
+	StartedTo   string `json:"startedTo" v:"max-length:40#结束时间格式无效"`
 }
 
 type ExecutionListRes struct {
@@ -48,11 +48,12 @@ type ExecutionShardItem struct {
 	ShardTotal     int    `json:"shardTotal"`
 	Status         string `json:"status"`
 	CurrentAttempt int    `json:"currentAttempt"`
+	AttemptCount   int    `json:"attemptCount" dc:"该分片的尝试总数；详情只返回每个分片最近 3 次尝试，全部尝试按分片分页读取"`
 	AgentId        int64  `json:"agentId,string"`
 	AgentName      string `json:"agentName"`
 	StartedAt      string `json:"startedAt"`
 	FinishedAt     string `json:"finishedAt"`
-	Error          string `json:"error"`
+	Error          string `json:"error" dc:"错误信息，最多返回前 512 个字符"`
 }
 
 type ExecutionAttemptItem struct {
@@ -66,7 +67,7 @@ type ExecutionAttemptItem struct {
 	StartedAt    string `json:"startedAt"`
 	FinishedAt   string `json:"finishedAt"`
 	DurationMs   int64  `json:"durationMs"`
-	Error        string `json:"error"`
+	Error        string `json:"error" dc:"错误信息，最多返回前 512 个字符"`
 }
 
 type ExecutionDetailRes struct {
@@ -74,7 +75,19 @@ type ExecutionDetailRes struct {
 	TriggerParams map[string]any         `json:"triggerParams"`
 	Result        map[string]any         `json:"result"`
 	Shards        []ExecutionShardItem   `json:"shards"`
-	Attempts      []ExecutionAttemptItem `json:"attempts"`
+	Attempts      []ExecutionAttemptItem `json:"attempts" dc:"每个分片最近 3 次尝试，按分片、尝试序号升序；全部尝试通过分片尝试接口分页读取"`
+}
+
+type ExecutionShardAttemptsReq struct {
+	g.Meta `path:"/executions/shard-attempts" method:"get" tags:"任务中心" summary:"分页读取分片的全部执行尝试"`
+	PageReq
+	ExecutionId int64 `json:"executionId,string" v:"required#执行记录 ID 不能为空"`
+	ShardId     int64 `json:"shardId,string" v:"required#分片 ID 不能为空"`
+}
+
+type ExecutionShardAttemptsRes struct {
+	Items []ExecutionAttemptItem `json:"items" dc:"按尝试序号升序"`
+	Total int                    `json:"total"`
 }
 
 type ExecutionShardResultReq struct {
@@ -93,7 +106,7 @@ type ExecutionShardResultRes struct {
 type ExecutionCancelReq struct {
 	g.Meta `path:"/executions/cancel" method:"post" tags:"任务中心" summary:"取消执行"`
 	Id     int64  `json:"id,string" v:"required#执行记录 ID 不能为空"`
-	Reason string `json:"reason"`
+	Reason string `json:"reason" v:"max-length:500#取消原因不能超过500个字符" dc:"写入执行及其未结束的分片、尝试的错误信息"`
 }
 
 type ExecutionCancelRes = EmptyRes
@@ -101,7 +114,7 @@ type ExecutionCancelRes = EmptyRes
 type ExecutionRetryReq struct {
 	g.Meta `path:"/executions/retry" method:"post" tags:"任务中心" summary:"重试执行"`
 	Id     int64  `json:"id,string" v:"required#执行记录 ID 不能为空"`
-	Reason string `json:"reason"`
+	Reason string `json:"reason" v:"max-length:500#重试原因不能超过500个字符" dc:"写入新执行的触发参数"`
 }
 
 type ExecutionRetryRes struct {
@@ -111,8 +124,8 @@ type ExecutionRetryRes struct {
 type ExecutionLogsReq struct {
 	g.Meta      `path:"/executions/logs" method:"get" tags:"任务中心" summary:"增量读取执行日志"`
 	ExecutionId int64  `json:"executionId,string" v:"required#执行记录 ID 不能为空"`
-	Cursor      string `json:"cursor"`
-	Limit       int    `json:"limit" d:"200" v:"min:1|max:1000"`
+	Cursor      string `json:"cursor" v:"max-length:64#日志游标无效"`
+	Limit       int    `json:"limit" d:"200" v:"min:1|max:1000" dc:"本页最多条数；本页日志内容累计超过 1 MiB 时提前结束并返回 hasMore"`
 }
 
 type ExecutionLogItem struct {
@@ -127,8 +140,8 @@ type ExecutionLogItem struct {
 
 type ExecutionLogsRes struct {
 	Items      []ExecutionLogItem `json:"items"`
-	NextCursor string             `json:"nextCursor"`
-	HasMore    bool               `json:"hasMore"`
+	NextCursor string             `json:"nextCursor" dc:"下一页游标；没有新日志时返回请求时的游标"`
+	HasMore    bool               `json:"hasMore" dc:"本页因条数或字节上限提前结束，按 nextCursor 可继续读取"`
 	Terminal   bool               `json:"terminal"`
 }
 

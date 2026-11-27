@@ -5,7 +5,7 @@ import "github.com/gogf/gf/v2/frame/g"
 type ExportTaskCreateReq struct {
 	g.Meta     `path:"/create" method:"post" tags:"导出任务" summary:"创建异步导出任务"`
 	ExportType string         `json:"exportType" v:"required|in:user,member,oper_log,login_log"`
-	Query      map[string]any `json:"query"`
+	Query      map[string]any `json:"query" v:"max-length:20#导出查询条件过多"`
 }
 
 type ExportTaskCreateRes struct {
@@ -16,8 +16,8 @@ type ExportTaskListReq struct {
 	g.Meta     `path:"/list" method:"get" tags:"导出任务" summary:"获取异步导出任务列表"`
 	Page       int    `json:"page" d:"1" v:"min:1"`
 	PageSize   int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	ExportType string `json:"exportType"`
-	Status     string `json:"status"`
+	ExportType string `json:"exportType" v:"max-length:64#导出类型不能超过64个字符"`
+	Status     string `json:"status" v:"max-length:16#任务状态不能超过16个字符"`
 	// All 为 true 时列出全部用户的导出任务，需要 system:export:audit 权限。
 	All bool `json:"all"`
 }

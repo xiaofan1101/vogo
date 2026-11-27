@@ -1,6 +1,8 @@
 package middleware
 
 import (
+	"encoding/json"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -97,6 +99,15 @@ func TestHighCostAdminRoutesAreClassifiedByCostAndFrequency(t *testing.T) {
 		ratelimit.ClassAdminRead: {
 			"GET /api/v1/admin/attachment/usage",
 		},
+		ratelimit.ClassAdminBulkRead: {
+			"GET /api/v1/admin/identity-source/organization-units",
+			"GET /api/v1/admin/role/workspace",
+			"GET /api/v1/admin/cms/doc/tree",
+		},
+		ratelimit.ClassAdminUpload: {
+			"POST /api/v1/admin/attachment/upload",
+			"POST /api/v1/admin/member/avatar/upload",
+		},
 	} {
 		for _, key := range keys {
 			method, route, _ := strings.Cut(key, " ")
@@ -135,9 +146,69 @@ func TestCostlyReadClassOnlyContainsReadOnlyRoutes(t *testing.T) {
 	}
 }
 
+// multipartRoutes 从运行时接口文档（与 cmd.go 绑定的路由同源生成，go test ./hack/contract 保证一致）取出接受文件上传的路由。
+func multipartRoutes(t *testing.T) []string {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("..", "cmd", "admin-openapi.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var document struct {
+		Paths map[string]map[string]struct {
+			RequestBody struct {
+				Content map[string]any `json:"content"`
+			} `json:"requestBody"`
+		} `json:"paths"`
+	}
+	if err := json.Unmarshal(raw, &document); err != nil {
+		t.Fatal(err)
+	}
+	var routes []string
+	for path, operations := range document.Paths {
+		for method, operation := range operations {
+			if _, ok := operation.RequestBody.Content["multipart/form-data"]; ok {
+				routes = append(routes, strings.ToUpper(method)+" "+path)
+			}
+		}
+	}
+	if len(routes) == 0 {
+		t.Fatal("no multipart upload routes found in the runtime OpenAPI document")
+	}
+	return routes
+}
+
+// 上传类只放文件上传：接受 multipart 文件的后台路由必须归入上传类，或作为导入归入高成本写；上传类里的路由都必须接受文件。
+// 大结果只读类只放 GET。
+func TestUploadAndBulkReadClassesHoldOnlyTheirRoutes(t *testing.T) {
+	uploads := map[string]bool{}
+	for _, key := range multipartRoutes(t) {
+		uploads[key] = true
+		method, route, _ := strings.Cut(key, " ")
+		switch class := ratelimit.ClassFor(method, route); {
+		case class == ratelimit.ClassAdminUpload:
+		case class == ratelimit.ClassAdminCostlyWrite && strings.HasSuffix(route, "/import"):
+		default:
+			t.Errorf("%s accepts file uploads and must be %s (or %s for imports), got %s", key, ratelimit.ClassAdminUpload, ratelimit.ClassAdminCostlyWrite, class)
+		}
+	}
+	for _, key := range ratelimit.ListedRoutes() {
+		method, route, _ := strings.Cut(key, " ")
+		switch ratelimit.ClassFor(method, route) {
+		case ratelimit.ClassAdminUpload:
+			if !uploads[key] {
+				t.Errorf("%s is in %s but does not accept a file upload", key, ratelimit.ClassAdminUpload)
+			}
+		case ratelimit.ClassAdminBulkRead:
+			if method != "GET" {
+				t.Errorf("%s is in %s but is not a GET", key, ratelimit.ClassAdminBulkRead)
+			}
+		}
+	}
+}
+
 // costlyRouteToken 是常见的高成本接口用词。后台路由的任一路径段（按 - 拆开）出现这些词时，必须在类别表里显式归类，
 // 新增的导出、导入、预览、统计、触发、下载类接口不会悄悄落进普通读写的额度。
-var costlyRouteToken = regexp.MustCompile(`^(export|import|reset|batch|preview|stats|overview|trigger|run|download|sign|archive|sync|test|restore|purge|migrate|retry|simulate|send|execute|clean|clear|reconcile|stream|trend|usage|search|health|readiness|apply)$`)
+var costlyRouteToken = regexp.MustCompile(`^(export|import|reset|batch|preview|stats|overview|trigger|run|download|sign|archive|sync|test|restore|purge|migrate|retry|simulate|send|execute|clean|clear|reconcile|stream|trend|usage|search|health|readiness|apply|upload|tree)$`)
 
 func TestAdminRoutesThatLookCostlyAreExplicitlyClassified(t *testing.T) {
 	for _, endpoint := range boundEndpoints(t) {

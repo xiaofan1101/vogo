@@ -7,8 +7,8 @@ type CommerceSubscriptionListReq struct {
 	g.Meta   `path:"/subscription/list" method:"get" tags:"商业化" summary:"获取租户订阅列表"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	TenantId string `json:"tenantId"`
-	Status   string `json:"status"`
+	TenantId string `json:"tenantId" v:"max-length:32#租户ID不能超过32个字符"`
+	Status   string `json:"status" v:"max-length:16#订阅状态不能超过16个字符"`
 }
 
 // CommerceSubscriptionListRes 订阅列表响应
@@ -36,9 +36,9 @@ type CommerceOrderListReq struct {
 	g.Meta   `path:"/order/list" method:"get" tags:"商业化" summary:"获取租户订单列表"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	TenantId string `json:"tenantId"`
+	TenantId string `json:"tenantId" v:"max-length:32#租户ID不能超过32个字符"`
 	Status   int    `json:"status"`
-	OrderNo  string `json:"orderNo"`
+	OrderNo  string `json:"orderNo" v:"max-length:64#订单号不能超过64个字符"`
 }
 
 // CommerceOrderListRes 订单列表响应
@@ -68,12 +68,12 @@ type CommerceOrderItem struct {
 // CommerceOrderCreateReq 创建订单请求
 type CommerceOrderCreateReq struct {
 	g.Meta          `path:"/order/create" method:"post" tags:"商业化" summary:"创建租户续费订单"`
-	TenantId        string `json:"tenantId" v:"required#租户ID不能为空"`
-	PackageId       string `json:"packageId" v:"required#套餐ID不能为空"`
+	TenantId        string `json:"tenantId" v:"required|max-length:32#租户ID不能为空|租户ID不能超过32个字符"`
+	PackageId       string `json:"packageId" v:"required|max-length:32#套餐ID不能为空|套餐ID不能超过32个字符"`
 	Months          int    `json:"months" v:"required|min:1|max:120#订阅月数不能为空|订阅月数不能小于1|订阅月数不能超过120"`
 	UnitAmountCents int64  `json:"unitAmountCents" v:"min:0#单月金额不能小于0"`
-	Currency        string `json:"currency" d:"CNY"`
-	Subject         string `json:"subject"`
+	Currency        string `json:"currency" v:"max-length:8#币种不能超过8个字符" d:"CNY"`
+	Subject         string `json:"subject" v:"max-length:200#订单标题不能超过200个字符"`
 }
 
 // CommerceOrderCreateRes 创建订单响应
@@ -86,9 +86,9 @@ type CommerceOrderCreateRes struct {
 // CommerceOrderPayReq 订单模拟支付请求
 type CommerceOrderPayReq struct {
 	g.Meta          `path:"/order/pay" method:"post" tags:"商业化" summary:"模拟支付租户订单"`
-	OrderId         string `json:"orderId" v:"required#订单ID不能为空"`
-	Provider        string `json:"provider" d:"mockpay"`
-	ProviderTradeNo string `json:"providerTradeNo"`
+	OrderId         string `json:"orderId" v:"required|max-length:32#订单ID不能为空|订单ID不能超过32个字符"`
+	Provider        string `json:"provider" v:"max-length:32#支付渠道不能超过32个字符" d:"mockpay"`
+	ProviderTradeNo string `json:"providerTradeNo" v:"max-length:128#支付流水号不能超过128个字符"`
 }
 
 // CommerceOrderPayRes 订单支付响应
@@ -101,13 +101,13 @@ type CommerceOrderPayRes struct {
 // CommercePaymentCallbackReq 支付渠道回调请求
 type CommercePaymentCallbackReq struct {
 	g.Meta          `path:"/callback" method:"post" tags:"商业化" summary:"支付渠道回调"`
-	Provider        string `json:"provider" v:"required#支付渠道不能为空"`
-	OrderId         string `json:"orderId" v:"required#订单ID不能为空"`
-	ProviderTradeNo string `json:"providerTradeNo" v:"required#支付流水号不能为空"`
+	Provider        string `json:"provider" v:"required|max-length:32#支付渠道不能为空|支付渠道不能超过32个字符"`
+	OrderId         string `json:"orderId" v:"required|max-length:32#订单ID不能为空|订单ID不能超过32个字符"`
+	ProviderTradeNo string `json:"providerTradeNo" v:"required|max-length:128#支付流水号不能为空|支付流水号不能超过128个字符"`
 	AmountCents     int64  `json:"amountCents" v:"min:0#支付金额不能小于0"`
-	Timestamp       string `json:"timestamp" v:"required#回调时间不能为空"`
-	Nonce           string `json:"nonce" v:"required#随机串不能为空"`
-	Signature       string `json:"signature" v:"required#签名不能为空"`
+	Timestamp       string `json:"timestamp" v:"required|max-length:40#回调时间不能为空|回调时间格式无效"`
+	Nonce           string `json:"nonce" v:"required|max-length:64#随机串不能为空|随机串不能超过64个字符"`
+	Signature       string `json:"signature" v:"required|max-length:64#签名不能为空|签名不能超过64个字符"`
 }
 
 // CommercePaymentCallbackRes 支付渠道回调响应
@@ -132,9 +132,9 @@ type CommercePaymentListReq struct {
 	g.Meta   `path:"/payment/list" method:"get" tags:"商业化" summary:"获取支付流水列表"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	TenantId string `json:"tenantId"`
-	OrderId  string `json:"orderId"`
-	Provider string `json:"provider"`
+	TenantId string `json:"tenantId" v:"max-length:32#租户ID不能超过32个字符"`
+	OrderId  string `json:"orderId" v:"max-length:32#订单ID不能超过32个字符"`
+	Provider string `json:"provider" v:"max-length:32#支付渠道不能超过32个字符"`
 }
 
 // CommercePaymentListRes 支付流水列表响应
@@ -194,23 +194,23 @@ type CommercePaymentProviderConfigItem struct {
 // CommercePaymentConfigSaveReq 保存支付配置请求
 type CommercePaymentConfigSaveReq struct {
 	g.Meta             `path:"/payment/config/save" method:"post" tags:"商业化" summary:"保存支付配置"`
-	Code               string `json:"code" v:"required#支付渠道不能为空"`
-	Name               string `json:"name"`
+	Code               string `json:"code" v:"required|max-length:32#支付渠道不能为空|支付渠道不能超过32个字符"`
+	Name               string `json:"name" v:"max-length:100#渠道名称不能超过100个字符"`
 	Enabled            bool   `json:"enabled"`
 	ManualConfirm      bool   `json:"manualConfirm"`
-	AppId              string `json:"appId"`
-	NotifyUrl          string `json:"notifyUrl"`
-	GatewayUrl         string `json:"gatewayUrl"`
-	PrivateKey         string `json:"privateKey"`
-	AlipayPublicKey    string `json:"alipayPublicKey"`
-	AppAuthToken       string `json:"appAuthToken"`
-	BaseUrl            string `json:"baseUrl"`
-	MchId              string `json:"mchId"`
-	MerchantSerialNo   string `json:"merchantSerialNo"`
-	MerchantPrivateKey string `json:"merchantPrivateKey"`
-	ApiV3Key           string `json:"apiV3Key"`
-	PlatformPublicKey  string `json:"platformPublicKey"`
-	CallbackSecret     string `json:"callbackSecret"`
+	AppId              string `json:"appId" v:"max-length:128#AppID 不能超过128个字符"`
+	NotifyUrl          string `json:"notifyUrl" v:"max-length:2048#异步通知地址不能超过2048个字符"`
+	GatewayUrl         string `json:"gatewayUrl" v:"max-length:2048#网关地址不能超过2048个字符"`
+	PrivateKey         string `json:"privateKey" v:"max-length:16384#应用私钥不能超过16384个字符"`
+	AlipayPublicKey    string `json:"alipayPublicKey" v:"max-length:16384#支付宝公钥不能超过16384个字符"`
+	AppAuthToken       string `json:"appAuthToken" v:"max-length:256#应用授权令牌不能超过256个字符"`
+	BaseUrl            string `json:"baseUrl" v:"max-length:2048#接口地址不能超过2048个字符"`
+	MchId              string `json:"mchId" v:"max-length:64#商户号不能超过64个字符"`
+	MerchantSerialNo   string `json:"merchantSerialNo" v:"max-length:64#商户证书序列号不能超过64个字符"`
+	MerchantPrivateKey string `json:"merchantPrivateKey" v:"max-length:16384#商户私钥不能超过16384个字符"`
+	ApiV3Key           string `json:"apiV3Key" v:"max-length:64#APIv3 密钥不能超过64个字符"`
+	PlatformPublicKey  string `json:"platformPublicKey" v:"max-length:16384#平台公钥不能超过16384个字符"`
+	CallbackSecret     string `json:"callbackSecret" v:"max-length:256#回调签名密钥不能超过256个字符"`
 }
 
 // CommercePaymentConfigSaveRes 保存支付配置响应
@@ -235,9 +235,9 @@ type CommerceRefundListReq struct {
 	g.Meta   `path:"/refund/list" method:"get" tags:"商业化" summary:"获取退款列表"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	TenantId string `json:"tenantId"`
-	OrderId  string `json:"orderId"`
-	Status   string `json:"status"`
+	TenantId string `json:"tenantId" v:"max-length:32#租户ID不能超过32个字符"`
+	OrderId  string `json:"orderId" v:"max-length:32#订单ID不能超过32个字符"`
+	Status   string `json:"status" v:"max-length:16#退款状态不能超过16个字符"`
 }
 
 // CommerceRefundListRes 退款列表响应
@@ -265,10 +265,10 @@ type CommerceRefundItem struct {
 // CommerceRefundCreateReq 创建退款请求
 type CommerceRefundCreateReq struct {
 	g.Meta      `path:"/refund/create" method:"post" tags:"商业化" summary:"创建订单退款" transaction:"service"`
-	RequestId   string `json:"requestId" v:"required|regex:^[A-Za-z0-9_-]{16,32}$#退款请求号不能为空|退款请求号格式无效"`
-	OrderId     string `json:"orderId" v:"required#订单ID不能为空"`
+	RequestId   string `json:"requestId" v:"required|max-length:32|regex:^[A-Za-z0-9_-]{16,32}$#退款请求号不能为空|退款请求号格式无效|退款请求号格式无效"`
+	OrderId     string `json:"orderId" v:"required|max-length:32#订单ID不能为空|订单ID不能超过32个字符"`
 	AmountCents int64  `json:"amountCents" v:"required|min:1#退款金额不能为空|退款金额必须大于0"`
-	Reason      string `json:"reason"`
+	Reason      string `json:"reason" v:"max-length:500#退款原因不能超过500个字符"`
 }
 
 // CommerceRefundCreateRes 创建退款响应
@@ -280,7 +280,7 @@ type CommerceRefundCreateRes struct {
 // CommercePaymentReconcileReq 支付对账请求
 type CommercePaymentReconcileReq struct {
 	g.Meta   `path:"/payment/reconcile" method:"post" tags:"商业化" summary:"执行支付对账" transaction:"service"`
-	Provider string `json:"provider"`
+	Provider string `json:"provider" v:"max-length:32#支付渠道不能超过32个字符"`
 	Offset   int    `json:"offset" d:"0" v:"min:0"`
 	Limit    int    `json:"limit" d:"20" v:"min:1|max:100"`
 }
@@ -300,8 +300,8 @@ type CommerceInvoiceListReq struct {
 	g.Meta   `path:"/invoice/list" method:"get" tags:"商业化" summary:"获取发票列表"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	TenantId string `json:"tenantId"`
-	Status   string `json:"status"`
+	TenantId string `json:"tenantId" v:"max-length:32#租户ID不能超过32个字符"`
+	Status   string `json:"status" v:"max-length:16#发票状态不能超过16个字符"`
 }
 
 // CommerceInvoiceListRes 发票列表响应
@@ -332,10 +332,10 @@ type CommerceInvoiceItem struct {
 // CommerceInvoiceApplyReq 发票申请请求
 type CommerceInvoiceApplyReq struct {
 	g.Meta  `path:"/invoice/apply" method:"post" tags:"商业化" summary:"申请订单发票"`
-	OrderId string `json:"orderId" v:"required#订单ID不能为空"`
-	Title   string `json:"title" v:"required#发票抬头不能为空"`
-	TaxNo   string `json:"taxNo"`
-	Remark  string `json:"remark"`
+	OrderId string `json:"orderId" v:"required|max-length:32#订单ID不能为空|订单ID不能超过32个字符"`
+	Title   string `json:"title" v:"required|max-length:200#发票抬头不能为空|发票抬头不能超过200个字符"`
+	TaxNo   string `json:"taxNo" v:"max-length:64#税号不能超过64个字符"`
+	Remark  string `json:"remark" v:"max-length:500#备注不能超过500个字符"`
 }
 
 // CommerceInvoiceApplyRes 发票申请响应
@@ -346,12 +346,12 @@ type CommerceInvoiceApplyRes struct {
 // CommerceInvoiceStatusReq 发票状态流转请求
 type CommerceInvoiceStatusReq struct {
 	g.Meta       `path:"/invoice/status" method:"post" tags:"商业化" summary:"流转发票状态"`
-	Id           string `json:"id" v:"required#发票ID不能为空"`
-	Status       string `json:"status" v:"required#发票状态不能为空"`
-	InvoiceNo    string `json:"invoiceNo"`
-	AttachmentId string `json:"attachmentId"`
+	Id           string `json:"id" v:"required|max-length:32#发票ID不能为空|发票ID不能超过32个字符"`
+	Status       string `json:"status" v:"required|max-length:16#发票状态不能为空|发票状态不能超过16个字符"`
+	InvoiceNo    string `json:"invoiceNo" v:"max-length:64#发票号码不能超过64个字符"`
+	AttachmentId string `json:"attachmentId" v:"max-length:20#附件ID格式无效"`
 	FileUrl      string `json:"fileUrl" v:"max-length:512#电子发票文件地址不能超过512个字符"`
-	Remark       string `json:"remark"`
+	Remark       string `json:"remark" v:"max-length:500#备注不能超过500个字符"`
 }
 
 // CommerceInvoiceStatusRes 发票状态流转响应
@@ -365,8 +365,8 @@ type CommerceContractListReq struct {
 	g.Meta   `path:"/contract/list" method:"get" tags:"商业化" summary:"获取合同列表"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	TenantId string `json:"tenantId"`
-	Status   string `json:"status"`
+	TenantId string `json:"tenantId" v:"max-length:32#租户ID不能超过32个字符"`
+	Status   string `json:"status" v:"max-length:16#合同状态不能超过16个字符"`
 }
 
 // CommerceContractListRes 合同列表响应
@@ -395,13 +395,13 @@ type CommerceContractItem struct {
 // CommerceContractSaveReq 合同保存请求
 type CommerceContractSaveReq struct {
 	g.Meta        `path:"/contract/save" method:"post" tags:"商业化" summary:"保存合同信息"`
-	Id            string `json:"id"`
-	OrderId       string `json:"orderId" v:"required#订单ID不能为空"`
-	Name          string `json:"name" v:"required#合同名称不能为空"`
-	AttachmentId  string `json:"attachmentId"`
-	AttachmentUrl string `json:"attachmentUrl"`
-	Status        string `json:"status" d:"draft"`
-	Remark        string `json:"remark"`
+	Id            string `json:"id" v:"max-length:32#合同ID不能超过32个字符"`
+	OrderId       string `json:"orderId" v:"required|max-length:32#订单ID不能为空|订单ID不能超过32个字符"`
+	Name          string `json:"name" v:"required|max-length:200#合同名称不能为空|合同名称不能超过200个字符"`
+	AttachmentId  string `json:"attachmentId" v:"max-length:20#附件ID格式无效"`
+	AttachmentUrl string `json:"attachmentUrl" v:"max-length:512#合同附件地址不能超过512个字符"`
+	Status        string `json:"status" v:"max-length:16#合同状态不能超过16个字符" d:"draft"`
+	Remark        string `json:"remark" v:"max-length:500#备注不能超过500个字符"`
 }
 
 // CommerceContractSaveRes 合同保存响应
@@ -412,9 +412,9 @@ type CommerceContractSaveRes struct {
 // CommerceContractStatusReq 合同状态流转请求
 type CommerceContractStatusReq struct {
 	g.Meta `path:"/contract/status" method:"post" tags:"商业化" summary:"流转合同状态"`
-	Id     string `json:"id" v:"required#合同ID不能为空"`
-	Status string `json:"status" v:"required#合同状态不能为空"`
-	Remark string `json:"remark"`
+	Id     string `json:"id" v:"required|max-length:32#合同ID不能为空|合同ID不能超过32个字符"`
+	Status string `json:"status" v:"required|max-length:16#合同状态不能为空|合同状态不能超过16个字符"`
+	Remark string `json:"remark" v:"max-length:500#备注不能超过500个字符"`
 }
 
 // CommerceContractStatusRes 合同状态流转响应

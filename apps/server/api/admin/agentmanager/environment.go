@@ -23,7 +23,7 @@ type RuntimeEnvironmentItem struct {
 type RuntimeEnvironmentListReq struct {
 	g.Meta `path:"/environments" method:"get" tags:"Agent 管理" summary:"运行环境列表"`
 	PageReq
-	Keyword string `json:"keyword"`
+	Keyword string `json:"keyword" v:"max-length:100#搜索关键字不能超过100个字符"`
 	Status  string `json:"status" v:"in:disabled,enabled"`
 }
 
@@ -50,7 +50,7 @@ type RuntimeEnvironmentOptionsRes struct {
 type RuntimeEnvironmentSaveReq struct {
 	g.Meta      `path:"/environments/save" method:"post" tags:"Agent 管理" summary:"保存运行环境"`
 	Id          int64  `json:"id,string"`
-	Code        string `json:"code" v:"required|regex:^[a-z0-9][a-z0-9_-]{0,63}$#环境编码不能为空|环境编码只能包含小写字母、数字、下划线和短横线"`
+	Code        string `json:"code" v:"required|max-length:64|regex:^[a-z0-9][a-z0-9_-]{0,63}$#环境编码不能为空|环境编码不能超过64个字符|环境编码只能包含小写字母、数字、下划线和短横线"`
 	Name        string `json:"name" v:"required|length:1,128#环境名称不能为空|环境名称不能超过128个字符"`
 	Description string `json:"description" v:"length:0,2000#环境描述不能超过2000个字符"`
 	Enabled     bool   `json:"enabled"`
@@ -62,14 +62,14 @@ type RuntimeEnvironmentSaveRes struct {
 
 type RuntimeEnvironmentStatusReq struct {
 	g.Meta  `path:"/environments/status" method:"post" tags:"Agent 管理" summary:"启停运行环境"`
-	Ids     []int64 `json:"ids" v:"required#请选择运行环境"`
+	Ids     []int64 `json:"ids" v:"required|max-length:100#请选择运行环境|单次批量操作最多支持100项"`
 	Enabled bool    `json:"enabled"`
 }
 type RuntimeEnvironmentStatusRes struct{}
 
 type RuntimeEnvironmentDeleteReq struct {
 	g.Meta `path:"/environments/delete" method:"post" tags:"Agent 管理" summary:"删除运行环境"`
-	Ids    []int64 `json:"ids" v:"required#请选择运行环境"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择运行环境|单次批量操作最多支持100项"`
 }
 type RuntimeEnvironmentDeleteRes struct{}
 
@@ -89,9 +89,9 @@ type PlatformTenantOptionsRes struct {
 
 type PlatformRuntimeEnvironmentListReq struct {
 	g.Meta   `path:"/environments" method:"get" tags:"Agent 管理" summary:"平台运行环境列表"`
-	TenantId string `json:"tenantId" v:"required#请选择租户"`
+	TenantId string `json:"tenantId" v:"required|max-length:32#请选择租户|租户 ID 不能超过32个字符"`
 	PageReq
-	Keyword string `json:"keyword"`
+	Keyword string `json:"keyword" v:"max-length:100#搜索关键字不能超过100个字符"`
 	Status  string `json:"status" v:"in:disabled,enabled"`
 }
 
@@ -102,9 +102,9 @@ type PlatformRuntimeEnvironmentListRes struct {
 
 type PlatformRuntimeEnvironmentSaveReq struct {
 	g.Meta      `path:"/environments/save" method:"post" tags:"Agent 管理" summary:"平台保存运行环境"`
-	TenantId    string `json:"tenantId" v:"required#请选择租户"`
+	TenantId    string `json:"tenantId" v:"required|max-length:32#请选择租户|租户 ID 不能超过32个字符"`
 	Id          int64  `json:"id,string"`
-	Code        string `json:"code" v:"required|regex:^[a-z0-9][a-z0-9_-]{0,63}$#环境编码不能为空|环境编码只能包含小写字母、数字、下划线和短横线"`
+	Code        string `json:"code" v:"required|max-length:64|regex:^[a-z0-9][a-z0-9_-]{0,63}$#环境编码不能为空|环境编码不能超过64个字符|环境编码只能包含小写字母、数字、下划线和短横线"`
 	Name        string `json:"name" v:"required|length:1,128#环境名称不能为空|环境名称不能超过128个字符"`
 	Description string `json:"description" v:"length:0,2000#环境描述不能超过2000个字符"`
 	Enabled     bool   `json:"enabled"`
@@ -116,8 +116,8 @@ type PlatformRuntimeEnvironmentSaveRes struct {
 
 type PlatformRuntimeEnvironmentStatusReq struct {
 	g.Meta   `path:"/environments/status" method:"post" tags:"Agent 管理" summary:"平台启停运行环境"`
-	TenantId string  `json:"tenantId" v:"required#请选择租户"`
-	Ids      []int64 `json:"ids" v:"required#请选择运行环境"`
+	TenantId string  `json:"tenantId" v:"required|max-length:32#请选择租户|租户 ID 不能超过32个字符"`
+	Ids      []int64 `json:"ids" v:"required|max-length:100#请选择运行环境|单次批量操作最多支持100项"`
 	Enabled  bool    `json:"enabled"`
 }
 
@@ -125,8 +125,8 @@ type PlatformRuntimeEnvironmentStatusRes struct{}
 
 type PlatformRuntimeEnvironmentDeleteReq struct {
 	g.Meta   `path:"/environments/delete" method:"post" tags:"Agent 管理" summary:"平台删除运行环境"`
-	TenantId string  `json:"tenantId" v:"required#请选择租户"`
-	Ids      []int64 `json:"ids" v:"required#请选择运行环境"`
+	TenantId string  `json:"tenantId" v:"required|max-length:32#请选择租户|租户 ID 不能超过32个字符"`
+	Ids      []int64 `json:"ids" v:"required|max-length:100#请选择运行环境|单次批量操作最多支持100项"`
 }
 
 type PlatformRuntimeEnvironmentDeleteRes struct{}

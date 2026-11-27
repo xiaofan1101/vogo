@@ -511,6 +511,9 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 	if req.Id < 0 {
 		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "用户 ID 无效")
 	}
+	if err := ValidateAccountRemark(req.Remark); err != nil {
+		return err
+	}
 	fieldPermissions, err := Role().CurrentFieldPermissions(ctx)
 	if err != nil {
 		return err
@@ -580,15 +583,14 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			return err
 		}
 
-		if req.DeptId > 0 {
-			if err := ensureTenantDeptIdsAssignableTx(ctx, tx, tenantId, []int64{req.DeptId}); err != nil {
+		// 新建用户只能放进操作人数据范围内的部门；修改时部门要属于本租户，读出原部门、确认改了部门后再按数据范围检查。
+		if req.Id == 0 {
+			if err := ensureAccountDeptAssignableTx(ctx, tx, tenantId, req.DeptId); err != nil {
 				return err
 			}
-			// 新建用户只能放进操作人数据范围内的部门；修改时读出原部门后再检查。
-			if req.Id == 0 {
-				if err := EnsureDeptScopeGrantAssignable(ctx, []int64{req.DeptId}); err != nil {
-					return err
-				}
+		} else if req.DeptId > 0 {
+			if err := ensureTenantDeptIdsAssignableTx(ctx, tx, tenantId, []int64{req.DeptId}); err != nil {
+				return err
 			}
 		}
 		for _, postID := range strings.Split(req.PostIds, ",") {
@@ -699,10 +701,8 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 				if err := ensureOwnDeptChangeAllowedTx(ctx, tx, req.Id); err != nil {
 					return err
 				}
-				if req.DeptId > 0 {
-					if err := EnsureDeptScopeGrantAssignable(ctx, []int64{req.DeptId}); err != nil {
-						return err
-					}
+				if err := ensureAccountDeptAssignableTx(ctx, tx, tenantId, req.DeptId); err != nil {
+					return err
 				}
 				if err := SyncLocalEmployeeDeptTx(ctx, tx, tenantId, req.Id, req.DeptId); err != nil {
 					return err
@@ -1400,6 +1400,28 @@ func resetUserPasswordTx(ctx context.Context, tx gdb.TX, tenantId string, actorI
 	return err
 }
 
+// unassignedDeptId 账号的所属部门为 0 表示未分配部门。
+const unassignedDeptId int64 = 0
+
+// ensureAccountDeptAssignableTx 账号要放进的所属部门必须属于本租户、在操作人数据范围内。未分配部门不在任何部门范围里，
+// 只有全部数据范围的操作人能设置：否则账号会脱离操作人和上级的部门管辖，只剩全部数据范围的人看得到。负数不是有效部门。
+func ensureAccountDeptAssignableTx(ctx context.Context, tx gdb.TX, tenantId string, deptId int64) error {
+	if deptId < unassignedDeptId {
+		return inputerror.Invalid("所属部门无效")
+	}
+	if deptId == unassignedDeptId {
+		scope, err := Role().CurrentDataScopeTx(ctx, tx)
+		if err != nil || scope.Scope == DataScopeAll {
+			return err
+		}
+		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "数据范围不是全部数据时，账号必须放进你数据范围内的部门")
+	}
+	if err := ensureTenantDeptIdsAssignableTx(ctx, tx, tenantId, []int64{deptId}); err != nil {
+		return err
+	}
+	return EnsureDeptScopeGrantAssignable(ctx, []int64{deptId})
+}
+
 // SetDept 批量调整账号部门，校验与逐个编辑部门一致，并同步本地人员的主部门。
 func (s *sUser) SetDept(ctx context.Context, ids []int64, deptId int64) error {
 	ids, err := batchids.NormalizeInt64(ids)
@@ -1412,13 +1434,8 @@ func (s *sUser) SetDept(ctx context.Context, ids []int64, deptId int64) error {
 		if _, err := lockPlatformSuperAdminRole(ctx, tenantId); err != nil {
 			return err
 		}
-		if deptId > 0 {
-			if err := ensureTenantDeptIdsAssignableTx(ctx, tx, tenantId, []int64{deptId}); err != nil {
-				return err
-			}
-			if err := EnsureDeptScopeGrantAssignable(ctx, []int64{deptId}); err != nil {
-				return err
-			}
+		if err := ensureAccountDeptAssignableTx(ctx, tx, tenantId, deptId); err != nil {
+			return err
 		}
 		for _, id := range ids {
 			if err := setUserDeptTx(ctx, tx, tenantId, id, deptId); err != nil {

@@ -130,7 +130,7 @@ defineExpose({ open: openItem });
         data-field="remark"
         data-field-resource="config-center:item"
       >
-        <a-input v-model:value="itemForm.remark" />
+        <a-input v-model:value="itemForm.remark" :maxlength="500" show-count />
       </a-form-item>
     </a-form>
   </a-modal>

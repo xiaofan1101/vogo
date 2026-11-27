@@ -19,7 +19,7 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 
-import { MAX_ALERT_RECEIVERS, MIN_ALERT_COOLDOWN_SECONDS } from '../shared';
+import { GLOBAL_ALERT_JOB_ID, MAX_ALERT_RECEIVERS, MIN_ALERT_COOLDOWN_SECONDS } from '../shared';
 import { isValidAlertReceiver } from './receiver-validation';
 
 defineOptions({ name: 'TaskAlertRulesPanel' });
@@ -150,7 +150,8 @@ function edit(record?: JobCenterApi.AlertRule) {
         enabled: record.status === 'enabled',
         eventTypes: [...record.eventTypes],
         id: record.id,
-        jobId: record.jobId || undefined,
+        // 全局规则的 jobId 为 "0"，编辑时显示为未选择任务。
+        jobId: record.jobId === GLOBAL_ALERT_JOB_ID ? undefined : record.jobId,
         name: record.name,
         receivers: [...record.receivers],
       }

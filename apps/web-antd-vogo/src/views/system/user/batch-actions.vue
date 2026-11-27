@@ -34,7 +34,8 @@ const disabled = computed(() => props.selectedIds.length === 0);
 
 const action = ref<BatchAction>('');
 const saving = ref(false);
-const deptId = ref('0');
+// 不预选部门：“未分配部门”只有全部数据范围的操作人能设置，默认选中它会让受限操作人直接被后端拒绝。
+const deptId = ref<string>();
 const roleId = ref<string>();
 const password = ref('');
 const open = computed({
@@ -54,7 +55,7 @@ const deptChoices = computed(() => [
 ]);
 
 function start(next: BatchAction) {
-  deptId.value = '0';
+  deptId.value = undefined;
   roleId.value = undefined;
   password.value = '';
   action.value = next;
@@ -62,6 +63,10 @@ function start(next: BatchAction) {
 
 async function submitAction() {
   if (action.value === 'dept') {
+    if (deptId.value === undefined) {
+      message.warning($t('system.texts.selectADepartment'));
+      return false;
+    }
     await setUserDeptApi(props.selectedIds, deptId.value);
     return true;
   }
@@ -115,6 +120,7 @@ async function handleSubmit() {
             v-model:value="deptId"
             :options="deptChoices"
             option-filter-prop="label"
+            :placeholder="$t('system.texts.selectADepartment')"
             show-search
           />
         </a-form-item>

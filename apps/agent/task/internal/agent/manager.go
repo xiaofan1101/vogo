@@ -117,6 +117,10 @@ type runningAttempt struct {
 	leaseExpires time.Time
 	active       bool
 	lastLogSeq   atomic.Uint64
+	// logBytes is the attempt's spooled log budget usage, charged the same way
+	// as the Server (content bytes plus a fixed per-chunk overhead).
+	logBytes     atomic.Int64
+	logTruncated atomic.Bool
 }
 
 func NewManager(options Options) (*Manager, error) {
@@ -347,7 +351,11 @@ func (m *Manager) startTask(lifecycle context.Context, spec protocol.TaskSpec) {
 		defer m.workers.Done()
 		defer cancel()
 		handlerStartedAt := time.Now()
-		result := handler.Run(taskCtx, spec, &attemptLogger{manager: m, running: running})
+		logger := &attemptLogger{manager: m, running: running}
+		result := handler.Run(taskCtx, spec, logger)
+		// The handler has returned, so the process output has been fully read:
+		// spool what is still waiting in the coalescing window before completion.
+		logger.Close()
 		status := protocol.StatusSucceeded
 		if errors.Is(taskCtx.Err(), context.DeadlineExceeded) {
 			status = protocol.StatusTimedOut
@@ -1411,35 +1419,6 @@ func (m *Manager) runningSnapshot() []protocol.RunningAttempt {
 		})
 	}
 	return items
-}
-
-type attemptLogger struct {
-	manager *Manager
-	running *runningAttempt
-}
-
-func (l *attemptLogger) Write(stream string, data []byte) error {
-	content := normalizeProtocolText(string(data))
-	for len(content) > 0 {
-		size := min(len(content), l.manager.options.LogChunkBytes)
-		// Avoid cutting a valid UTF-8 rune at the chunk boundary. The Server
-		// limit is byte-based, so move only the incomplete suffix to the next
-		// chunk rather than allowing JSON to replace it during marshal.
-		size = validUTF8PrefixEnd(content, size)
-		chunk := content[:size]
-		content = content[size:]
-		seq := l.running.lastLogSeq.Add(1)
-		_, err := l.manager.spool.Enqueue(protocol.LogChunk{
-			ExecutionID: l.running.spec.ExecutionID, JobID: l.running.spec.JobID, ShardID: l.running.spec.ShardID, AttemptID: l.running.spec.AttemptID,
-			LeaseToken: l.running.spec.LeaseToken,
-			Seq:        seq, Stream: stream, Content: chunk, CreatedAt: time.Now(),
-		})
-		if err != nil {
-			l.manager.logger.Warn("write local log spool failed", "attemptId", l.running.spec.AttemptID, "error", err)
-		}
-		l.manager.reportDroppedLogs()
-	}
-	return nil
 }
 
 type unsupportedHandler struct{ name string }

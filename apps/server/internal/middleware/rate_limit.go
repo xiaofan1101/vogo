@@ -22,12 +22,12 @@ var rateLimiter = ratelimit.Default()
 // 开放接口先检查来源 IP 桶的鉴权失败次数（门禁每次拒绝凭据时记一次），达到上限时直接拒绝，不再进入门禁查库。
 // 后台已登录接口交给 AdminRateLimit（需要先认证出租户和账号），这里只处理后台未登录的认证入口和其他 /api 路由。
 func PublicRateLimit(r *ghttp.Request) {
-	route, ok := boundAPIRoute(r)
+	method, route, ok := boundAPIRoute(r)
 	if !ok {
 		r.Middleware.Next()
 		return
 	}
-	class := ratelimit.ClassFor(r.Method, route)
+	class := ratelimit.ClassFor(method, route)
 	if class == ratelimit.ClassExempt || ratelimit.IsAdminRoute(route) && class != ratelimit.ClassAdminAuth {
 		r.Middleware.Next()
 		return
@@ -42,12 +42,12 @@ func PublicRateLimit(r *ghttp.Request) {
 // AdminRateLimit 紧跟在后台认证之后：按“租户 + 账号”和“租户”两级计数，限流拒绝的请求不再进入操作日志、
 // 租户解析和权限查询。
 func AdminRateLimit(r *ghttp.Request) {
-	route, ok := boundAPIRoute(r)
+	method, route, ok := boundAPIRoute(r)
 	if !ok {
 		r.Middleware.Next()
 		return
 	}
-	enforceRateLimit(r, ratelimit.ClassFor(r.Method, route), ratelimit.Subject{
+	enforceRateLimit(r, ratelimit.ClassFor(method, route), ratelimit.Subject{
 		TenantID: r.GetCtxVar(consts.CtxKeyTenantId).String(),
 		UserID:   r.GetCtxVar(consts.CtxKeyUserId).Int64(),
 		ClientIP: bizctx.ClientIP(r.GetCtx()),
@@ -70,15 +70,24 @@ func recordInvalidOpenAPICredential(r *ghttp.Request) {
 	rateLimiter.RecordInvalidCredential(r.GetCtx(), bizctx.ClientIP(r.GetCtx()))
 }
 
-// boundAPIRoute 返回本次请求匹配到的 /api 路由模板（如 /api/v1/configs/{appId}/{cluster}/{namespace}）。
-func boundAPIRoute(r *ghttp.Request) (string, bool) {
+// boundAPIRoute 返回本次请求匹配到的 /api 路由注册的方法和模板（如 GET /api/v1/configs/{appId}/{cluster}/{namespace}）。
+// 方法取路由注册的方法而不是请求方法：GoFrame 为 OPTIONS 请求按 Access-Control-Request-Method 选路由；
+// 只有注册为任意方法（ALL）的路由才用请求方法。
+func boundAPIRoute(r *ghttp.Request) (method, route string, ok bool) {
 	handler := r.GetServeHandler()
 	if handler == nil || handler.Handler == nil || handler.Handler.Router == nil {
-		return "", false
+		return "", "", false
 	}
-	route := handler.Handler.Router.Uri
-	return route, strings.HasPrefix(route, "/api/")
+	router := handler.Handler.Router
+	method = router.Method
+	if method == "" || strings.EqualFold(method, anyRouteMethod) {
+		method = r.Method
+	}
+	return strings.ToUpper(method), router.Uri, strings.HasPrefix(router.Uri, "/api/")
 }
+
+// anyRouteMethod 是 GoFrame 对未指定方法的路由登记的方法名。
+const anyRouteMethod = "ALL"
 
 // openAPICredential 取出开放接口凭据的定位标识（Token 的 Key ID 或 publicKey）；格式不对时只按 IP 计数。
 func openAPICredential(r *ghttp.Request) (ratelimit.CredentialKind, string) {

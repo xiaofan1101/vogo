@@ -11,7 +11,7 @@ type TenantMemberListReq struct {
 	g.Meta   `path:"/list" method:"get" tags:"会员管理" summary:"获取会员列表" transaction:"service"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	Keyword  string `json:"keyword"`
+	Keyword  string `json:"keyword" v:"max-length:100#关键字不能超过100个字符"`
 	Status   int    `json:"status" d:"-1"`
 	LevelId  int64  `json:"levelId"`
 	GroupId  int64  `json:"groupId"`
@@ -55,11 +55,11 @@ type TenantMemberItem struct {
 type TenantMemberEditReq struct {
 	g.Meta             `path:"/edit" method:"post" tags:"会员管理" summary:"创建或更新会员" transaction:"service"`
 	Id                 int64  `json:"id"`
-	Username           string `json:"username" v:"required#会员账号不能为空"`
-	Phone              string `json:"phone"`
-	Email              string `json:"email"`
-	Password           string `json:"password"`
-	Nickname           string `json:"nickname"`
+	Username           string `json:"username" v:"required|max-length:100#会员账号不能为空|会员账号不能超过100个字符"`
+	Phone              string `json:"phone" v:"max-length:32#手机号不能超过32个字符"`
+	Email              string `json:"email" v:"max-length:160#邮箱不能超过160个字符"`
+	Password           string `json:"password" v:"max-length:128#密码不能超过128个字符"`
+	Nickname           string `json:"nickname" v:"max-length:100#昵称不能超过100个字符"`
 	RealName           string `json:"realName" v:"length:0,100#真实姓名不能超过100个字符"`
 	AvatarAttachmentId int64  `json:"avatarAttachmentId"`
 	Gender             int    `json:"gender"`
@@ -67,7 +67,7 @@ type TenantMemberEditReq struct {
 	LevelId            int64  `json:"levelId"`
 	GroupId            int64  `json:"groupId"`
 	Status             int    `json:"status" d:"1" v:"in:1,2#状态值无效"`
-	Remark             string `json:"remark"`
+	Remark             string `json:"remark" v:"max-length:500#备注不能超过500个字符"`
 }
 
 type TenantMemberEditRes struct{}
@@ -85,7 +85,7 @@ type TenantMemberAvatarUploadRes struct {
 // TenantMemberDeleteReq 会员删除请求。
 type TenantMemberDeleteReq struct {
 	g.Meta `path:"/delete" method:"post" tags:"会员管理" summary:"删除会员" transaction:"service"`
-	Ids    []int64 `json:"ids" v:"required#请选择要删除的会员"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择要删除的会员|单次批量操作最多支持100项"`
 }
 
 type TenantMemberDeleteRes struct{}
@@ -93,7 +93,7 @@ type TenantMemberDeleteRes struct{}
 // TenantMemberStatusReq 会员状态请求。
 type TenantMemberStatusReq struct {
 	g.Meta `path:"/status" method:"post" tags:"会员管理" summary:"修改会员状态" transaction:"service"`
-	Ids    []int64 `json:"ids" v:"required#请选择会员"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择会员|单次批量操作最多支持100项"`
 	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
 }
 
@@ -103,7 +103,7 @@ type TenantMemberStatusRes struct{}
 type TenantMemberResetPasswordReq struct {
 	g.Meta   `path:"/reset-password" method:"post" tags:"会员管理" summary:"重置会员密码" transaction:"service"`
 	Id       int64  `json:"id" v:"required#会员ID不能为空"`
-	Password string `json:"password" v:"required#新密码不能为空"`
+	Password string `json:"password" v:"required|max-length:128#新密码不能为空|新密码不能超过128个字符"`
 }
 
 type TenantMemberResetPasswordRes struct{}
@@ -128,7 +128,7 @@ type TenantMemberLevelListReq struct {
 	g.Meta   `path:"/level/list" method:"get" tags:"会员等级" summary:"获取会员等级列表"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"50" v:"min:1|max:100"`
-	Keyword  string `json:"keyword"`
+	Keyword  string `json:"keyword" v:"max-length:100#关键字不能超过100个字符"`
 	Status   int    `json:"status" d:"-1"`
 }
 
@@ -152,27 +152,27 @@ type TenantMemberLevelItem struct {
 type TenantMemberLevelEditReq struct {
 	g.Meta    `path:"/level/edit" method:"post" tags:"会员等级" summary:"创建或更新会员等级"`
 	Id        int64   `json:"id"`
-	Name      string  `json:"name" v:"required#等级名称不能为空"`
-	Code      string  `json:"code" v:"required#等级编码不能为空"`
+	Name      string  `json:"name" v:"required|max-length:100#等级名称不能为空|等级名称不能超过100个字符"`
+	Code      string  `json:"code" v:"required|max-length:64#等级编码不能为空|等级编码不能超过64个字符"`
 	PointsMin int64   `json:"pointsMin" v:"min:0#最低积分不能小于0"`
 	Discount  float64 `json:"discount" d:"1"`
 	Status    int     `json:"status" d:"1" v:"in:1,2#状态值无效"`
 	Sort      int     `json:"sort"`
-	Remark    string  `json:"remark"`
+	Remark    string  `json:"remark" v:"max-length:500#备注不能超过500个字符"`
 }
 
 type TenantMemberLevelEditRes struct{}
 
 type TenantMemberLevelDeleteReq struct {
 	g.Meta `path:"/level/delete" method:"post" tags:"会员等级" summary:"删除会员等级"`
-	Ids    []int64 `json:"ids" v:"required#请选择要删除的会员等级"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择要删除的会员等级|单次批量操作最多支持100项"`
 }
 
 type TenantMemberLevelDeleteRes struct{}
 
 type TenantMemberLevelStatusReq struct {
 	g.Meta `path:"/level/status" method:"post" tags:"会员等级" summary:"修改会员等级状态"`
-	Ids    []int64 `json:"ids" v:"required#请选择会员等级"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择会员等级|单次批量操作最多支持100项"`
 	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
 }
 
@@ -180,10 +180,10 @@ type TenantMemberLevelStatusRes struct{}
 
 type TenantMemberPointsAdjustReq struct {
 	g.Meta    `path:"/points/adjust" method:"post" tags:"会员积分" summary:"调整会员积分"`
-	RequestID string `json:"requestId" v:"required|regex:^[A-Za-z0-9_-]{16,64}$" dc:"本次调整的幂等标识；重试必须保留，不能用于另一笔调整"`
+	RequestID string `json:"requestId" v:"required|max-length:64|regex:^[A-Za-z0-9_-]{16,64}$#请提供调整幂等标识|调整幂等标识不能超过64个字符|调整幂等标识须为16到64位字母、数字、下划线或短横线" dc:"本次调整的幂等标识；重试必须保留，不能用于另一笔调整"`
 	MemberId  int64  `json:"memberId" v:"required#会员ID不能为空"`
 	Points    int64  `json:"points" v:"required#积分不能为空"`
-	Reason    string `json:"reason" v:"required#调整原因不能为空"`
+	Reason    string `json:"reason" v:"required|max-length:255#调整原因不能为空|调整原因不能超过255个字符"`
 }
 
 type TenantMemberPointsAdjustRes struct {
@@ -230,8 +230,8 @@ type TenantMemberLoginLogListReq struct {
 	g.Meta   `path:"/login-log/list" method:"get" tags:"会员登录日志" summary:"获取会员登录日志"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	Keyword  string `json:"keyword"`
-	Success  string `json:"success"`
+	Keyword  string `json:"keyword" v:"max-length:100#关键字不能超过100个字符"`
+	Success  string `json:"success" v:"max-length:8#登录结果筛选值无效"`
 }
 
 type TenantMemberLoginLogListRes struct {

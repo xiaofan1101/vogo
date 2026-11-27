@@ -27,6 +27,13 @@ export function useConfigWorkspace(clearItemSelection: () => void) {
 
   const items = ref<ConfigCenterApi.Item[]>([]);
 
+  // 配置项列表由服务端分页，每页条数不超过后端 ItemListReq 的上限 200。
+  const itemPage = ref(1);
+
+  const itemPageSize = ref(50);
+
+  const itemTotal = ref(0);
+
   const links = ref<ConfigCenterApi.NamespaceLink[]>([]);
 
   const selectedAppId = ref<string>();
@@ -91,14 +98,43 @@ export function useConfigWorkspace(clearItemSelection: () => void) {
     if (!selectedClusterId.value) return void (namespaces.value = []);
     namespaces.value = (await getConfigNamespacesApi(selectedClusterId.value)).items;
     links.value = (await getNamespaceLinksApi(selectedClusterId.value)).items;
-    if (!namespaces.value.some((item) => item.id === selectedNamespaceId.value))
+    if (!namespaces.value.some((item) => item.id === selectedNamespaceId.value)) {
       selectedNamespaceId.value = namespaces.value[0]?.id;
+      itemPage.value = 1;
+    }
+  }
+
+  function resetItems() {
+    items.value = [];
+    itemTotal.value = 0;
+    itemPage.value = 1;
   }
 
   async function loadItems() {
     clearItemSelection();
-    if (!selectedNamespaceId.value) return void (items.value = []);
-    items.value = (await getConfigItemsApi(selectedNamespaceId.value)).items;
+    if (!selectedNamespaceId.value) return resetItems();
+    const namespaceId = selectedNamespaceId.value;
+    let data = await getConfigItemsApi(namespaceId, {
+      page: itemPage.value,
+      pageSize: itemPageSize.value,
+    });
+    // 删除或停用后当前页可能已经越过最后一页，回到最后一页重新加载。
+    const lastPage = Math.max(1, Math.ceil(data.total / itemPageSize.value));
+    if (data.items.length === 0 && itemPage.value > lastPage) {
+      itemPage.value = lastPage;
+      data = await getConfigItemsApi(namespaceId, {
+        page: itemPage.value,
+        pageSize: itemPageSize.value,
+      });
+    }
+    items.value = data.items;
+    itemTotal.value = data.total;
+  }
+
+  async function changeItemPage(page: number, pageSize: number) {
+    itemPage.value = pageSize === itemPageSize.value ? page : 1;
+    itemPageSize.value = pageSize;
+    await loadItems();
   }
 
   function clearWorkspace() {
@@ -106,7 +142,7 @@ export function useConfigWorkspace(clearItemSelection: () => void) {
     clusters.value = [];
     namespaces.value = [];
     links.value = [];
-    items.value = [];
+    resetItems();
     selectedEnvironmentId.value = undefined;
     selectedClusterId.value = undefined;
     selectedNamespaceId.value = undefined;
@@ -167,7 +203,7 @@ export function useConfigWorkspace(clearItemSelection: () => void) {
     clusters.value = [];
     namespaces.value = [];
     links.value = [];
-    items.value = [];
+    resetItems();
     loading.value = true;
     try {
       await loadClusters();
@@ -183,7 +219,7 @@ export function useConfigWorkspace(clearItemSelection: () => void) {
     selectedNamespaceId.value = undefined;
     namespaces.value = [];
     links.value = [];
-    items.value = [];
+    resetItems();
     loading.value = true;
     try {
       await loadNamespaces();
@@ -195,6 +231,7 @@ export function useConfigWorkspace(clearItemSelection: () => void) {
 
   async function handleNamespaceChange(namespaceId: string) {
     selectedNamespaceId.value = namespaceId;
+    itemPage.value = 1;
     await loadItems();
   }
 
@@ -217,6 +254,9 @@ export function useConfigWorkspace(clearItemSelection: () => void) {
     clusters,
     namespaces,
     items,
+    itemPage,
+    itemPageSize,
+    itemTotal,
     links,
     selectedAppId,
     selectedEnvironmentId,
@@ -231,6 +271,7 @@ export function useConfigWorkspace(clearItemSelection: () => void) {
     loadApps,
     loadNamespaces,
     loadItems,
+    changeItemPage,
     loadWorkspaceContext,
     enterApp,
     showAppList,

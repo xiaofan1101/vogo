@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"strconv"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -25,9 +24,21 @@ import (
 //   - 本进程计数按同样的阈值生效，多实例部署时总额度随实例数放大，但仍然有界；熔断期间不再逐个请求等待 Redis 超时。
 const (
 	redisRetryDelay = 5 * time.Second
-	// localMaxKeys 本进程计数最多保留的键数（约 10 MB），满了先清理过期窗口，仍然满时新键不计数，避免内存无限增长。
+	// localMaxKeys 本进程计数最多保留的键数（约 10 MB），平均分给各分片；满载时的处理见 localCounters。
 	localMaxKeys = 100_000
-	keyPrefix    = "vogo:ratelimit:"
+	// localShardCount 本进程计数的分片数。每个分片一把锁，Redis 故障期间不同主体的请求不再争同一把全局锁；
+	// 一次清理只扫描一个分片（约 1600 个键）。
+	localShardCount = 64
+	// localPruneInterval 每个分片清理过期窗口的最短间隔。清理按时间触发，不随请求次数增加：满载时也不会每个请求都扫描一遍。
+	// 窗口是 1 分钟，5 秒清理一次时过期键最多多留 5 秒。
+	localPruneInterval = 5 * time.Second
+	// localScopeShareDivisor 一个“类别 + 维度”在每个分片里最多占 1/4 的位置。开放接口一次带公开凭据的请求会在
+	// IP、凭据、凭据 + IP 三个 scope 各建一个键，攻击者同时刷满这三个也还剩 1/4 给后台账号、回调等其他 scope。
+	localScopeShareDivisor = 4
+	// localOverflowLimitFactor scope 份额用完后，新主体共用的溢出计数阈值是单个主体上限的 50 倍：
+	// 一个主体的流量占不满它，满载期间新来的正常客户端仍有余量；总量仍然有界。
+	localOverflowLimitFactor = 50
+	keyPrefix                = "vogo:ratelimit:"
 )
 
 // windowScript 先检查全部计数都未达到上限，再一起加一：被拒绝的请求不消耗任何一级的额度，
@@ -62,7 +73,9 @@ const (
 	DimensionUser       Dimension = "user"
 	DimensionTenant     Dimension = "tenant"
 	DimensionCredential Dimension = "credential"
-	DimensionIP         Dimension = "ip"
+	// DimensionCredentialIP 是单个开放接口凭据在单个来源 IP 桶内的次数（只用于 publicKey）。
+	DimensionCredentialIP Dimension = "credential_ip"
+	DimensionIP           Dimension = "ip"
 	// DimensionInvalidCredential 是来源 IP 桶的开放接口鉴权失败次数。
 	DimensionInvalidCredential Dimension = "invalid_credential"
 )
@@ -87,7 +100,9 @@ type Decision struct {
 type rule struct {
 	dimension Dimension
 	key       string
-	limit     int
+	// scope 是“类别 + 维度”，本进程计数满载时同一 scope 的新主体共用一个溢出计数。
+	scope string
+	limit int
 	// checkOnly 为真时只检查是否已达上限，不计数。
 	checkOnly bool
 }
@@ -220,6 +235,7 @@ func invalidCredentialRule(clientIP string, checkOnly bool) rule {
 	return rule{
 		dimension: DimensionInvalidCredential,
 		key:       hashedKey(invalidCredentialScope, string(DimensionIP), clientip.Bucket(clientIP)),
+		scope:     invalidCredentialScope + "|" + string(DimensionInvalidCredential),
 		limit:     InvalidOpenAPICredentialsPerIP,
 		checkOnly: checkOnly,
 	}
@@ -245,7 +261,7 @@ func rulesFor(class Class, subject Subject) []rule {
 			return
 		}
 		key := hashedKey(append([]string{string(class), string(dimension)}, parts...)...)
-		rules = append(rules, rule{dimension: dimension, key: key, limit: limit})
+		rules = append(rules, rule{dimension: dimension, key: key, scope: string(class) + "|" + string(dimension), limit: limit})
 	}
 	if subject.TenantID != "" && subject.UserID > 0 {
 		add(DimensionUser, limits.PerUser, subject.TenantID, strconv.FormatInt(subject.UserID, 10))
@@ -254,62 +270,12 @@ func rulesFor(class Class, subject Subject) []rule {
 		add(DimensionTenant, limits.PerTenant, subject.TenantID)
 	}
 	if subject.Credential != "" {
+		// 先检查“凭据 + 来源 IP 桶”：某个来源到达自己的份额后被拒绝，不再消耗凭据总额度。
+		add(DimensionCredentialIP, limits.PerCredentialIP, string(kind), subject.Credential, clientip.Bucket(subject.ClientIP))
 		add(DimensionCredential, limits.PerCredential, string(kind), subject.Credential)
 	}
 	if limits.PerIP > 0 {
 		add(DimensionIP, limits.PerIP, clientip.Bucket(subject.ClientIP))
 	}
 	return rules
-}
-
-// localCounters 是 Redis 不可用时的本进程固定窗口计数，语义与 windowScript 一致。
-type localCounters struct {
-	mu      sync.Mutex
-	windows map[string]localWindow
-}
-
-type localWindow struct {
-	count   int
-	resetAt time.Time
-}
-
-func newLocalCounters() *localCounters {
-	return &localCounters{windows: make(map[string]localWindow)}
-}
-
-func (c *localCounters) take(rules []rule, now time.Time, window time.Duration) Decision {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	for _, r := range rules {
-		current, ok := c.windows[r.key]
-		if ok && now.Before(current.resetAt) && current.count >= r.limit {
-			return Decision{RetryAfter: current.resetAt.Sub(now), Dimension: r.dimension}
-		}
-	}
-	if len(c.windows) >= localMaxKeys {
-		c.pruneExpired(now)
-	}
-	for _, r := range rules {
-		if r.checkOnly {
-			continue
-		}
-		current, ok := c.windows[r.key]
-		if !ok && len(c.windows) >= localMaxKeys {
-			continue
-		}
-		if !ok || !now.Before(current.resetAt) {
-			current = localWindow{resetAt: now.Add(window)}
-		}
-		current.count++
-		c.windows[r.key] = current
-	}
-	return Decision{Allowed: true}
-}
-
-func (c *localCounters) pruneExpired(now time.Time) {
-	for key, current := range c.windows {
-		if !now.Before(current.resetAt) {
-			delete(c.windows, key)
-		}
-	}
 }

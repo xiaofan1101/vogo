@@ -19,6 +19,22 @@ import (
 	"vogo/internal/security/jobpayload"
 )
 
+const (
+	// maxListedErrorRunes 是执行列表和详情返回的错误文本字符上限，在 SQL 里截断。Agent 上报的错误最长 64 KiB，
+	// 取消原因会写进执行的全部分片和尝试；整页或整个执行返回原文会被放大上千倍。分片的完整结果走分片结果接口。
+	maxListedErrorRunes = 512
+	// defaultExecutionLogPageItems、maxExecutionLogPageItems 是日志接口每页条数的默认值和上限。
+	defaultExecutionLogPageItems = 200
+	maxExecutionLogPageItems     = 1000
+	// maxExecutionLogPageBytes 是一页日志内容的字节上限。日志块最长 64 KiB，只按条数分页时一页可达 64 MiB；
+	// 累计超过上限时提前结束本页并返回 hasMore，前端按游标继续读取。JSON 转义最多把内容放大约 6 倍，单个响应仍有界。
+	maxExecutionLogPageBytes = 1 << 20
+)
+
+// executionItemFields 是执行列表和详情共用的字段；错误文本在 SQL 里截断，避免读出整段长文本。
+var executionItemFields = fmt.Sprintf(`e.id,e.job_id,e.job_code,e.job_name,e.definition_snapshot->>'handlerType' AS handler_type,e.trigger_type,e.status,e.progress,e.total_shards,e.success_shards,e.failed_shards,
+		e.scheduled_at,e.started_at,e.finished_at,CASE WHEN e.started_at IS NULL THEN 0 ELSE (EXTRACT(EPOCH FROM (COALESCE(e.finished_at,NOW())-e.started_at))*1000)::bigint END AS duration_ms,LEFT(e.error_message,%d) AS error`, maxListedErrorRunes)
+
 func (s *Service) ExecutionList(ctx context.Context, input jobmodel.ExecutionListInput) (*jobmodel.ExecutionListOutput, error) {
 	tenantId := tenantIdFromContext(ctx)
 	model := dao.JobExecution.Ctx(ctx).As("e").Where("e.tenant_id", tenantId).Where("e.deleted_at IS NULL")
@@ -47,8 +63,7 @@ func (s *Service) ExecutionList(ctx context.Context, input jobmodel.ExecutionLis
 		return nil, err
 	}
 	items := make([]jobmodel.ExecutionItem, 0)
-	err = model.Fields(`e.id,e.job_id,e.job_code,e.job_name,e.definition_snapshot->>'handlerType' AS handler_type,e.trigger_type,e.status,e.progress,e.total_shards,e.success_shards,e.failed_shards,
-		e.scheduled_at,e.started_at,e.finished_at,CASE WHEN e.started_at IS NULL THEN 0 ELSE (EXTRACT(EPOCH FROM (COALESCE(e.finished_at,NOW())-e.started_at))*1000)::bigint END AS duration_ms,e.error_message AS error`).
+	err = model.Fields(executionItemFields).
 		Order("e.created_at DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&items)
 	return &jobmodel.ExecutionListOutput{Items: items, Total: total}, err
 }
@@ -62,8 +77,7 @@ func (s *Service) executionWithAccess(ctx context.Context, id int64) (*jobmodel.
 		return nil, err
 	}
 	var item jobmodel.ExecutionItem
-	err = optionalScanError(model.Fields(`e.id,e.job_id,e.job_code,e.job_name,e.definition_snapshot->>'handlerType' AS handler_type,e.trigger_type,e.status,e.progress,e.total_shards,e.success_shards,e.failed_shards,
-		e.scheduled_at,e.started_at,e.finished_at,CASE WHEN e.started_at IS NULL THEN 0 ELSE (EXTRACT(EPOCH FROM (COALESCE(e.finished_at,NOW())-e.started_at))*1000)::bigint END AS duration_ms,e.error_message AS error`).Scan(&item))
+	err = optionalScanError(model.Fields(executionItemFields).Scan(&item))
 	if err != nil {
 		return nil, err
 	}
@@ -101,13 +115,12 @@ func (s *Service) ExecutionDetail(ctx context.Context, id int64) (*jobmodel.Exec
 		output.Result = json.RawMessage(payload.Result.MustToJson())
 	}
 	if err = dao.JobExecutionShard.Ctx(ctx).As("s").LeftJoin("agent_node a", "a.id=s.assigned_agent_id AND a.tenant_id=s.tenant_id").
-		Fields("s.id,s.execution_id,s.shard_index,s.shard_total,s.status,s.current_attempt,s.assigned_agent_id AS agent_id,COALESCE(a.name,a.agent_id,'') AS agent_name,s.started_at,s.finished_at,s.error_message AS error").
+		Fields(fmt.Sprintf(`s.id,s.execution_id,s.shard_index,s.shard_total,s.status,s.current_attempt,s.assigned_agent_id AS agent_id,COALESCE(a.name,a.agent_id,'') AS agent_name,s.started_at,s.finished_at,LEFT(s.error_message,%d) AS error,
+			(SELECT COUNT(*) FROM job_execution_attempt c WHERE c.tenant_id=s.tenant_id AND c.shard_id=s.id AND c.deleted_at IS NULL) AS attempt_count`, maxListedErrorRunes)).
 		Where("s.tenant_id", tenantIdFromContext(ctx)).Where("s.execution_id", id).Where("s.deleted_at IS NULL").Order("s.shard_index ASC").Scan(&output.Shards); err != nil {
 		return nil, err
 	}
-	err = dao.JobExecutionAttempt.Ctx(ctx).Fields(`id,execution_id,shard_id,agent_id,attempt_no,status,dispatched_at,started_at,finished_at,
-		CASE WHEN started_at IS NULL THEN 0 ELSE (EXTRACT(EPOCH FROM (COALESCE(finished_at,NOW())-started_at))*1000)::bigint END AS duration_ms,error_message AS error`).
-		Where("tenant_id", tenantIdFromContext(ctx)).Where("execution_id", id).Order("shard_id ASC,attempt_no ASC").Scan(&output.Attempts)
+	output.Attempts, err = recentExecutionAttempts(ctx, tenantIdFromContext(ctx), id)
 	return output, err
 }
 
@@ -137,6 +150,9 @@ func (s *Service) ExecutionShardResult(ctx context.Context, executionId, shardId
 }
 
 func (s *Service) ExecutionCancel(ctx context.Context, input jobmodel.ExecutionActionInput) error {
+	if err := validateExecutionActionReason(input.Reason); err != nil {
+		return err
+	}
 	item, err := s.executionWithAccess(ctx, input.Id)
 	if err != nil {
 		return err
@@ -181,6 +197,9 @@ func (s *Service) ExecutionCancel(ctx context.Context, input jobmodel.ExecutionA
 }
 
 func (s *Service) ExecutionRetry(ctx context.Context, input jobmodel.ExecutionActionInput) (*jobmodel.JobTriggerOutput, error) {
+	if err := validateExecutionActionReason(input.Reason); err != nil {
+		return nil, err
+	}
 	item, err := s.executionWithAccess(ctx, input.Id)
 	if err != nil {
 		return nil, err
@@ -229,14 +248,18 @@ func (s *Service) ExecutionLogs(ctx context.Context, input jobmodel.ExecutionLog
 		return nil, err
 	}
 	if input.Limit < 1 {
-		input.Limit = 200
+		input.Limit = defaultExecutionLogPageItems
 	}
-	if input.Limit > 1000 {
-		input.Limit = 1000
+	input.Limit = min(input.Limit, maxExecutionLogPageItems)
+	ids, hasMore, err := executionLogPageIds(ctx, tenantIdFromContext(ctx), input.ExecutionId, cursor, input.Limit)
+	if err != nil {
+		return nil, err
 	}
-	tenantId := tenantIdFromContext(ctx)
+	output := &jobmodel.ExecutionLogsOutput{Items: []jobmodel.ExecutionLogItem{}, NextCursor: input.Cursor, HasMore: hasMore, Terminal: executionTerminal(item.Status)}
+	if len(ids) == 0 {
+		return output, nil
+	}
 	var rows []struct {
-		Id         int64  `json:"id"`
 		Seq        int64  `json:"seq"`
 		ShardIndex int    `json:"shard_index"`
 		AttemptNo  int    `json:"attempt_no"`
@@ -246,22 +269,53 @@ func (s *Service) ExecutionLogs(ctx context.Context, input jobmodel.ExecutionLog
 		LoggedAt   string `json:"logged_at"`
 	}
 	err = dao.JobLogChunk.Ctx(ctx).As("l").InnerJoin("job_execution_shard s", "s.id=l.shard_id AND s.tenant_id=l.tenant_id").InnerJoin("job_execution_attempt a", "a.id=l.attempt_id AND a.tenant_id=l.tenant_id").
-		Fields("l.id,l.seq,s.shard_index,a.attempt_no,l.stream,l.level,l.content,l.logged_at").Where("l.tenant_id", tenantId).Where("l.execution_id", input.ExecutionId).Where("l.id > ?", cursor).Where("l.deleted_at IS NULL").Order("l.id ASC").Limit(input.Limit + 1).Scan(&rows)
+		Fields("l.seq,s.shard_index,a.attempt_no,l.stream,l.level,l.content,l.logged_at").Where("l.tenant_id", tenantIdFromContext(ctx)).Where("l.execution_id", input.ExecutionId).
+		WhereIn("l.id", ids).Where("l.deleted_at IS NULL").Order("l.id ASC").Scan(&rows)
 	if err != nil {
 		return nil, err
 	}
-	output := &jobmodel.ExecutionLogsOutput{Items: []jobmodel.ExecutionLogItem{}, Terminal: executionTerminal(item.Status)}
-	if len(rows) > input.Limit {
-		output.HasMore, rows = true, rows[:input.Limit]
-	}
 	for _, row := range rows {
 		output.Items = append(output.Items, jobmodel.ExecutionLogItem{Seq: row.Seq, ShardIndex: row.ShardIndex, AttemptNo: row.AttemptNo, Stream: row.Stream, Level: row.Level, Content: row.Content, LoggedAt: row.LoggedAt})
-		output.NextCursor = encodeLogCursor(row.Id)
 	}
-	if output.NextCursor == "" {
-		output.NextCursor = input.Cursor
-	}
+	// 游标按选中的最后一块推进：即使该块随后被清理、没有出现在结果里，下一页也不会重复读取。
+	output.NextCursor = encodeLogCursor(ids[len(ids)-1])
 	return output, nil
+}
+
+// executionLogPageIds 先只读取游标之后日志块的 ID 和内容字节数，按条数和字节双重上限选出本页，再按 ID 读取内容，
+// 读取的内容量不超过 maxExecutionLogPageBytes 加一块。
+func executionLogPageIds(ctx context.Context, tenantId string, executionId, cursor int64, limit int) ([]int64, bool, error) {
+	var candidates []struct {
+		Id    int64 `json:"id"`
+		Bytes int   `json:"bytes"`
+	}
+	if err := dao.JobLogChunk.Ctx(ctx).Fields("id,octet_length(content) AS bytes").
+		Where("tenant_id", tenantId).Where("execution_id", executionId).Where("id > ?", cursor).
+		Order("id ASC").Limit(limit + 1).Scan(&candidates); err != nil {
+		return nil, false, err
+	}
+	sizes := make([]int, 0, len(candidates))
+	for _, candidate := range candidates {
+		sizes = append(sizes, candidate.Bytes)
+	}
+	count, hasMore := fitExecutionLogPage(sizes, limit, maxExecutionLogPageBytes)
+	ids := make([]int64, 0, count)
+	for _, candidate := range candidates[:count] {
+		ids = append(ids, candidate.Id)
+	}
+	return ids, hasMore, nil
+}
+
+// fitExecutionLogPage 返回本页能放下的前导日志块数，以及之后是否还有日志。首块总会放入，单块超过上限时分页仍能前进。
+func fitExecutionLogPage(sizes []int, limit, maxBytes int) (int, bool) {
+	total := 0
+	for index, size := range sizes {
+		if index == limit || (index > 0 && total+size > maxBytes) {
+			return index, true
+		}
+		total += size
+	}
+	return len(sizes), false
 }
 
 func executionTerminal(status string) bool {

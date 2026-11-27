@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -44,7 +46,8 @@ func limiterWith(store Store, now time.Time) *Limiter {
 	return limiter
 }
 
-// 后台请求按“租户 + 账号”和“租户”两级计数；开放接口先检查 IP 桶的鉴权失败次数，再按凭据和 IP 桶计数；匿名入口只按 IP 桶。
+// 后台请求按“租户 + 账号”和“租户”两级计数；开放接口先检查 IP 桶的鉴权失败次数，再按凭据和 IP 桶计数
+// （publicKey 另按“凭据 + IP 桶”计数，Token 不按）；匿名入口只按 IP 桶。
 func TestRulesCoverTheExpectedDimensions(t *testing.T) {
 	cases := []struct {
 		class   Class
@@ -53,9 +56,12 @@ func TestRulesCoverTheExpectedDimensions(t *testing.T) {
 	}{
 		{ClassAdminRead, Subject{TenantID: "t1", UserID: 7, ClientIP: "10.0.0.1"}, []Dimension{DimensionUser, DimensionTenant}},
 		{ClassAdminCostlyRead, Subject{TenantID: "t1", UserID: 7}, []Dimension{DimensionUser, DimensionTenant}},
+		{ClassAdminBulkRead, Subject{TenantID: "t1", UserID: 7}, []Dimension{DimensionUser, DimensionTenant}},
+		{ClassAdminUpload, Subject{TenantID: "t1", UserID: 7}, []Dimension{DimensionUser, DimensionTenant}},
 		{ClassAdminCostlyWrite, Subject{TenantID: "t1", UserID: 7}, []Dimension{DimensionUser, DimensionTenant}},
 		{ClassOpenAPI, Subject{ClientIP: "10.0.0.1", CredentialKind: CredentialToken, Credential: "k"}, []Dimension{DimensionInvalidCredential, DimensionCredential, DimensionIP}},
-		{ClassOpenStream, Subject{ClientIP: "10.0.0.1", CredentialKind: CredentialPublic, Credential: "pub_x"}, []Dimension{DimensionInvalidCredential, DimensionCredential, DimensionIP}},
+		{ClassOpenAPI, Subject{ClientIP: "10.0.0.1", CredentialKind: CredentialPublic, Credential: "pub_x"}, []Dimension{DimensionInvalidCredential, DimensionCredentialIP, DimensionCredential, DimensionIP}},
+		{ClassOpenStream, Subject{ClientIP: "10.0.0.1", CredentialKind: CredentialPublic, Credential: "pub_x"}, []Dimension{DimensionInvalidCredential, DimensionCredentialIP, DimensionCredential, DimensionIP}},
 		{ClassOpenAPI, Subject{ClientIP: "10.0.0.1"}, []Dimension{DimensionInvalidCredential, DimensionIP}},
 		{ClassPortal, Subject{ClientIP: "10.0.0.1"}, []Dimension{DimensionIP}},
 		{ClassAdminAuth, Subject{ClientIP: "10.0.0.1"}, []Dimension{DimensionIP}},
@@ -116,6 +122,158 @@ func TestLocalCountersRejectWithoutConsumingOtherDimensions(t *testing.T) {
 	}
 	if decision := counters.take([]rule{user, tenant}, now.Add(Window), Window); !decision.Allowed {
 		t.Fatal("a new window must start a new count")
+	}
+}
+
+// fillScopes 是占满本进程计数用的 scope 数：每个 scope 只能占每个分片的 1/localScopeShareDivisor。
+const fillScopes = localScopeShareDivisor
+
+// fillScope 是第 i 个填充键所在的 scope。
+func fillScope(i int) string {
+	return fmt.Sprintf("fill|%d", i%fillScopes)
+}
+
+// fillLocalCounters 用 n 个互不相同、窗口内仍有效的键（轮流落在 fillScopes 个 scope）占满本进程计数。
+func fillLocalCounters(counters *localCounters, n int, now time.Time) {
+	for i := range n {
+		counters.take([]rule{{dimension: DimensionIP, key: fmt.Sprintf("fill-%d", i), scope: fillScope(i), limit: 2}}, now, Window)
+	}
+}
+
+// localCount 返回键在所属分片里的计数。
+func localCount(counters *localCounters, key string) int {
+	shard := &counters.shards[shardIndex(key)]
+	shard.mu.Lock()
+	defer shard.mu.Unlock()
+	return shard.windows[key].count
+}
+
+// 本进程计数满载（窗口内的键都没过期）时，新主体仍然受限：同一类别维度的新主体共用一个溢出计数，阈值是单个主体的
+// localOverflowLimitFactor 倍；其他类别维度的新主体有各自的溢出计数，已在表里的主体照常单独计数。
+func TestLocalCountersKeepCountingNewKeysWhenFull(t *testing.T) {
+	counters := newLocalCounters()
+	counters.setShardMax(1)
+	now := time.Unix(1_700_000_000, 0)
+	fillLocalCounters(counters, 50*localShardCount, now)
+	for i := range counters.shards {
+		if len(counters.shards[i].windows) != 1 {
+			t.Fatalf("shard %d holds %d keys, the fill must reach every shard", i, len(counters.shards[i].windows))
+		}
+	}
+	fresh := rule{dimension: DimensionIP, key: "fresh-subject", scope: "portal|ip", limit: 1}
+	for i := range localOverflowLimitFactor {
+		if decision := counters.take([]rule{fresh}, now, Window); !decision.Allowed {
+			t.Fatalf("request %d of new subjects within the shared overflow allowance must pass, got %+v", i, decision)
+		}
+	}
+	if decision := counters.take([]rule{fresh}, now, Window); decision.Allowed || decision.Dimension != DimensionIP {
+		t.Fatalf("new subjects must still be limited while the local counters are full, got %+v", decision)
+	}
+	another := rule{dimension: DimensionIP, key: "another-subject", scope: "portal|ip", limit: 1}
+	if decision := counters.take([]rule{another}, now, Window); decision.Allowed {
+		t.Fatal("new subjects of the same class and dimension must share one overflow counter")
+	}
+	callback := rule{dimension: DimensionIP, key: "callback-subject", scope: "callback|ip", limit: 1}
+	if decision := counters.take([]rule{callback}, now, Window); !decision.Allowed {
+		t.Fatal("another class must not be blocked by the overflow of a flooded class")
+	}
+	tracked := rule{dimension: DimensionIP, key: "fill-0", scope: fillScope(0), limit: 2}
+	if decision := counters.take([]rule{tracked}, now, Window); !decision.Allowed || localCount(counters, tracked.key) != 2 {
+		t.Fatalf("a subject already in the table keeps its own counter, got %+v count=%d", decision, localCount(counters, tracked.key))
+	}
+	if decision := counters.take([]rule{fresh}, now.Add(Window+localPruneInterval), Window); !decision.Allowed {
+		t.Fatal("expired windows must be pruned so new subjects get their own counter again")
+	}
+}
+
+// 一个 scope 被刷满时只占它自己的份额：匿名流量用大量 IP 桶占满开放接口的计数，后台账号等其他 scope 的新主体
+// 仍然单独计数，不会被挤进溢出计数。
+func TestLocalCountersReserveRoomForOtherScopes(t *testing.T) {
+	counters := newLocalCounters()
+	now := time.Unix(1_700_000_000, 0)
+	for i := range 2 * localMaxKeys {
+		counters.take([]rule{{dimension: DimensionIP, key: fmt.Sprintf("flood-%d", i), scope: "open.api|ip", limit: 600}}, now, Window)
+	}
+	for i := range counters.shards {
+		if counters.shards[i].scopeKeys["open.api|ip"] < counters.scopeMax {
+			t.Fatalf("shard %d holds %d flood keys, the flood must use up the scope's share everywhere", i, counters.shards[i].scopeKeys["open.api|ip"])
+		}
+	}
+	admin := rule{dimension: DimensionUser, key: "admin-user", scope: "admin.read|user", limit: 600}
+	if decision := counters.take([]rule{admin}, now, Window); !decision.Allowed || localCount(counters, admin.key) != 1 {
+		t.Fatalf("a flooded scope must leave room for other scopes, got %+v count=%d", decision, localCount(counters, admin.key))
+	}
+}
+
+// 鉴权失败计数只检查不计数。份额用完后若按共用的溢出计数拒绝，攻击者在新 IP 上制造几十次鉴权失败，
+// 就能让之后所有新来源的开放接口请求一律 429。溢出位置上的只检查规则必须放行。
+func TestLocalCountersDoNotRejectNewSubjectsOnASharedCheckOnlyOverflow(t *testing.T) {
+	counters := newLocalCounters()
+	counters.setShardMax(1)
+	now := time.Unix(1_700_000_000, 0)
+	fillLocalCounters(counters, 50*localShardCount, now)
+	for i := range InvalidOpenAPICredentialsPerIP * localOverflowLimitFactor * 2 {
+		counters.take([]rule{invalidCredentialRule(fmt.Sprintf("203.0.113.%d", i%250), false)}, now, Window)
+	}
+	if decision := counters.take([]rule{invalidCredentialRule("198.51.100.7", true)}, now, Window); !decision.Allowed {
+		t.Fatalf("a check-only rule on a shared overflow counter must not reject new subjects, got %+v", decision)
+	}
+}
+
+// 满载时清理按时间间隔触发：间隔内的请求不扫描任何键，间隔到了每个分片最多扫描一次，单次请求的开销不随键数线性增长。
+func TestLocalCountersPruneByIntervalNotPerRequest(t *testing.T) {
+	counters := newLocalCounters()
+	start := time.Unix(1_700_000_000, 0)
+	fillLocalCounters(counters, localMaxKeys, start)
+	const requests = 10_000
+	takeFresh := func(round string, now time.Time) int64 {
+		before := counters.pruneVisits.Load()
+		for i := range requests {
+			counters.take([]rule{{dimension: DimensionIP, key: fmt.Sprintf("%s-%d", round, i), scope: "portal|ip", limit: 10}}, now, Window)
+		}
+		return counters.pruneVisits.Load() - before
+	}
+	if visits := takeFresh("within", start.Add(localPruneInterval/2)); visits != 0 {
+		t.Fatalf("requests inside the prune interval must not scan the table, scanned %d windows", visits)
+	}
+	if visits := takeFresh("after", start.Add(localPruneInterval)); visits > localMaxKeys+localShardCount {
+		t.Fatalf("each shard must be pruned at most once per interval: %d requests scanned %d windows (table holds %d)", requests, visits, localMaxKeys)
+	}
+}
+
+// 分片后一次请求的几级计数可能落在不同分片，并发时仍然先检查全部再一起加一：放行总数恰好等于租户上限。
+func TestLocalCountersStayExactUnderConcurrency(t *testing.T) {
+	counters := newLocalCounters()
+	now := time.Unix(1_700_000_000, 0)
+	tenant := rule{dimension: DimensionTenant, key: "tenant-shared", scope: "admin.read|tenant", limit: 100}
+	var allowed atomic.Int64
+	var wg sync.WaitGroup
+	for worker := range 8 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			user := rule{dimension: DimensionUser, key: fmt.Sprintf("user-%d", worker), scope: "admin.read|user", limit: 1000}
+			for range 50 {
+				if counters.take([]rule{user, tenant}, now, Window).Allowed {
+					allowed.Add(1)
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	if allowed.Load() != int64(tenant.limit) || localCount(counters, tenant.key) != tenant.limit {
+		t.Fatalf("allowed %d requests, tenant count %d, want exactly %d", allowed.Load(), localCount(counters, tenant.key), tenant.limit)
+	}
+}
+
+// 满载后的单次计数不能随键数线性变慢（修复前每次都在全局锁内扫描整张表）。
+func BenchmarkLocalCountersTakeWhenFull(b *testing.B) {
+	counters := newLocalCounters()
+	now := time.Unix(1_700_000_000, 0)
+	fillLocalCounters(counters, localMaxKeys, now)
+	b.ResetTimer()
+	for i := range b.N {
+		counters.take([]rule{{dimension: DimensionIP, key: fmt.Sprintf("bench-%d", i), scope: "portal|ip", limit: 10}}, now, Window)
 	}
 }
 
@@ -224,14 +382,14 @@ func TestInvalidCredentialFailuresThrottleOpenAPIByIP(t *testing.T) {
 		limiter.RecordInvalidCredential(ctx, attacker.ClientIP)
 	}
 	credentialKey := rulesFor(ClassOpenAPI, attacker)[1].key
-	before := limiter.local.windows[credentialKey].count
+	before := localCount(limiter.local, credentialKey)
 	for _, class := range []Class{ClassOpenAPI, ClassOpenStream} {
 		decision := limiter.Allow(ctx, class, attacker)
 		if decision.Allowed || decision.Dimension != DimensionInvalidCredential || decision.RetryAfter <= 0 {
 			t.Fatalf("%s: an IP over the invalid credential limit must be rejected before the gate, got %+v", class, decision)
 		}
 	}
-	if after := limiter.local.windows[credentialKey].count; after != before {
+	if after := localCount(limiter.local, credentialKey); after != before {
 		t.Fatalf("rejected requests must not consume the credential quota, count %d -> %d", before, after)
 	}
 	if decision := limiter.Allow(ctx, ClassOpenAPI, Subject{ClientIP: "198.51.100.21"}); !decision.Allowed {

@@ -38,16 +38,14 @@ const maxRoleDeptIds = 1000
 type DataScopeContext struct {
 	Scope       int
 	UserId      int64
-	Username    string
 	DeptId      int64
 	DeptTreeIds []int64
 }
 
 type DataScopeColumns struct {
-	Alias          string
-	UserIdColumn   string
-	UsernameColumn string
-	DeptIdColumn   string
+	Alias        string
+	UserIdColumn string
+	DeptIdColumn string
 }
 
 // CurrentDataScope 读取操作人的数据范围；加入调用方的租户事务，没有时开启一个。
@@ -75,11 +73,10 @@ func (s *sRole) currentDataScope(ctx context.Context, tx gdb.TX) (DataScopeConte
 	}
 
 	var user struct {
-		DeptId   int64  `json:"dept_id"`
-		Username string `json:"username"`
+		DeptId int64 `json:"dept_id"`
 	}
 	if err := bindDataScopeTransaction(dao.AdminUser.Ctx(ctx), tx).
-		Fields("dept_id, username").
+		Fields("dept_id").
 		Where(do.AdminUser{Id: userId, TenantId: tenantId}).
 		Scan(&user); err != nil {
 		if dbmodel.IsNoRows(err) {
@@ -88,8 +85,6 @@ func (s *sRole) currentDataScope(ctx context.Context, tx gdb.TX) (DataScopeConte
 		return scope, err
 	}
 	scope.DeptId = user.DeptId
-	// 异步导出等后台任务没有登录时的用户名，按账号当前的用户名过滤“仅本人”的记录。
-	scope.Username = user.Username
 
 	var roleRows []struct {
 		RoleId    int64 `json:"role_id"`
@@ -287,9 +282,6 @@ func buildSelfDataScopeModelCondition(columns DataScopeColumns, scope DataScopeC
 	if columns.UserIdColumn != "" {
 		return fmt.Sprintf("%s = ?", qualifyColumn(columns.Alias, columns.UserIdColumn)), []interface{}{scope.UserId}
 	}
-	if columns.UsernameColumn != "" {
-		return fmt.Sprintf("%s = ?", qualifyColumn(columns.Alias, columns.UsernameColumn)), []interface{}{scope.Username}
-	}
 	return "", nil
 }
 
@@ -470,9 +462,6 @@ func buildDataScopeConditionWithColumns(columns DataScopeColumns, scope DataScop
 func buildSelfDataScopeCondition(columns DataScopeColumns, scope DataScopeContext, startIdx int) (string, []interface{}, int) {
 	if columns.UserIdColumn != "" {
 		return fmt.Sprintf("%s = $%d", qualifyColumn(columns.Alias, columns.UserIdColumn), startIdx), []interface{}{scope.UserId}, startIdx + 1
-	}
-	if columns.UsernameColumn != "" {
-		return fmt.Sprintf("%s = $%d", qualifyColumn(columns.Alias, columns.UsernameColumn), startIdx), []interface{}{scope.Username}, startIdx + 1
 	}
 	return "", nil, startIdx
 }

@@ -44,7 +44,7 @@ func (s *sMember) AdjustPoints(ctx context.Context, req *model.MemberPointsAdjus
 		if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, "member-points:"+tenantID+":"+req.RequestID); err != nil {
 			return err
 		}
-		if err := systemservice.CheckCreatorDataScopeAccessTx(ctx, tx, "tenant_member", "m", req.MemberId); err != nil {
+		if err := checkMemberDataScopeTx(ctx, tx, req.MemberId); err != nil {
 			return err
 		}
 		var previous entity.TenantMemberPointsLog

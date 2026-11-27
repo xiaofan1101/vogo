@@ -11,7 +11,7 @@ type NoticeListReq struct {
 	g.Meta      `path:"/list" method:"get" tags:"通知中心-发布通知" summary:"获取通知公告列表"`
 	Page        int    `json:"page" d:"1" v:"min:1"`
 	PageSize    int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	Title       string `json:"title"`
+	Title       string `json:"title" v:"max-length:128#标题不能超过 128 个字符"`
 	Type        int    `json:"type"`
 	Status      int    `json:"status"`
 }
@@ -47,7 +47,7 @@ type NoticeEditReq struct {
 	Content          string  `json:"content" v:"required|max-length:20000#内容不能为空|内容不能超过 20000 个字符"`
 	Type             int     `json:"type" d:"1" v:"in:1,2#类型值无效"`
 	TargetType       string  `json:"targetType" d:"all" v:"in:all,users#接收范围无效"`
-	TargetIds        []int64 `json:"targetIds" dc:"接收范围为 users 时的接收用户ID，服务层限制最多500项；接收范围为 all 时忽略"`
+	TargetIds        []int64 `json:"targetIds" v:"max-length:500#指定接收用户最多 500 人，人数更多时请选择全部用户" dc:"接收范围为 users 时的接收用户ID，服务层限制最多500项；接收范围为 all 时忽略"`
 	Status           int     `json:"status" d:"1" v:"in:1,2#状态值无效"`
 	Sort             int     `json:"sort" d:"0"`
 	Remark           string  `json:"remark" v:"max-length:500#备注不能超过 500 个字符"`
@@ -59,7 +59,7 @@ type NoticeEditRes struct{}
 // NoticeDeleteReq 通知公告删除请求
 type NoticeDeleteReq struct {
 	g.Meta `path:"/delete" method:"post" tags:"通知中心-发布通知" summary:"删除通知公告"`
-	Ids    []int64 `json:"ids" v:"required#请选择要删除的通知公告"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择要删除的通知公告|单次批量操作最多支持 100 项"`
 }
 
 // NoticeDeleteRes 通知公告删除响应
@@ -142,9 +142,9 @@ type NoticeDeliverySettings struct {
 	SMSVariables  map[string]string `json:"smsVariables"`
 }
 type NoticeDeliverySettingsInput struct {
-	Channels      []string          `json:"channels" dc:"可选 inbox、email、sms、telegram、lark、wecom、dingtalk、webhook，服务层拒绝无效或重复渠道，最多8项"`
+	Channels      []string          `json:"channels" v:"max-length:8|foreach|max-length:16#通知渠道最多8项，渠道编码不能超过16个字符" dc:"可选 inbox、email、sms、telegram、lark、wecom、dingtalk、webhook，服务层拒绝无效或重复渠道，最多8项"`
 	SMSTemplateId int64             `json:"smsTemplateId" v:"min:0" dc:"仅选择 sms 渠道时保存"`
-	SMSVariables  map[string]string `json:"smsVariables" dc:"仅选择 sms 渠道时保存；服务层限制最多20个变量，变量名最长64个字符，变量值最长512个字符"`
+	SMSVariables  map[string]string `json:"smsVariables" v:"max-length:20#短信变量最多 20 个" dc:"仅选择 sms 渠道时保存；服务层限制最多20个变量，变量名最长64个字符，变量值最长512个字符"`
 }
 
 type NoticeInboxDetailReq struct {
@@ -156,6 +156,6 @@ type NoticeInboxDetailRes struct {
 }
 type NoticeInboxReadBatchReq struct {
 	g.Meta `path:"/inbox/read-batch" method:"post" tags:"消息中心" summary:"批量标记本人通知已读"`
-	Ids    []int64 `json:"ids" v:"required" dc:"通知收件记录ID，服务层限制最多100项"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择通知|单次批量操作最多支持 100 项" dc:"通知收件记录ID，服务层限制最多100项"`
 }
 type NoticeInboxReadBatchRes struct{}

@@ -152,6 +152,7 @@ export async function saveRolePermissionsApi(data: RoleApi.EditParams) {
 export interface RoleScopePreview {
   userId: string;
   account: string;
+  /** 账号所属部门；操作人看不到所属部门字段时为空串，"0" 表示未分配部门。 */
   deptId: string;
   currentScope: number;
   currentDeptIds: string[];

@@ -11,8 +11,8 @@ type CronListReq struct {
 	g.Meta       `path:"/list" method:"get" tags:"定时任务管理" summary:"获取定时任务列表"`
 	Page         int    `json:"page" d:"1" v:"min:1"`
 	PageSize     int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	Name         string `json:"name"`
-	GroupName    string `json:"groupName"`
+	Name         string `json:"name" v:"max-length:128#任务名称最长 128 个字符"`
+	GroupName    string `json:"groupName" v:"max-length:64#任务分组最长 64 个字符"`
 	Status       int    `json:"status"`
 }
 
@@ -56,7 +56,7 @@ type CronHandlersRes struct {
 // CronPreviewReq 预览 Cron 表达式接下来的触发时间
 type CronPreviewReq struct {
 	g.Meta     `path:"/preview" method:"get" tags:"定时任务管理" summary:"预览触发时间"`
-	Expression string `json:"expression" v:"required#Cron表达式不能为空"`
+	Expression string `json:"expression" v:"required|max-length:64#Cron表达式不能为空|Cron表达式最长 64 个字符"`
 }
 
 // CronPreviewRes 接下来的触发时间
@@ -77,7 +77,7 @@ type CronEditReq struct {
 	Concurrent     bool   `json:"concurrent"`
 	Status         int    `json:"status" d:"1" v:"in:1,2#状态值无效"`
 	Sort           int    `json:"sort" d:"0"`
-	Remark         string `json:"remark"`
+	Remark         string `json:"remark" v:"max-length:500#备注最长 500 个字符"`
 }
 
 // CronEditRes 定时任务编辑响应
@@ -86,7 +86,7 @@ type CronEditRes struct{}
 // CronDeleteReq 定时任务删除请求
 type CronDeleteReq struct {
 	g.Meta `path:"/delete" method:"post" tags:"定时任务管理" summary:"删除定时任务"`
-	Ids    []int64 `json:"ids" v:"required#请选择要删除的定时任务"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择要删除的定时任务|单次批量操作最多支持100项"`
 }
 
 // CronDeleteRes 定时任务删除响应
@@ -95,7 +95,7 @@ type CronDeleteRes struct{}
 // CronStatusReq 定时任务状态修改请求
 type CronStatusReq struct {
 	g.Meta `path:"/status" method:"post" tags:"定时任务管理" summary:"修改定时任务状态"`
-	Ids    []int64 `json:"ids" v:"required#请选择定时任务"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择定时任务|单次批量操作最多支持100项"`
 	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
 }
 
@@ -116,8 +116,8 @@ type CronLogListReq struct {
 	Page         int    `json:"page" d:"1" v:"min:1"`
 	PageSize     int    `json:"pageSize" d:"10" v:"min:1|max:100"`
 	Status       int    `json:"status" d:"-1"`
-	TaskName     string `json:"taskName"`
-	InvokeTarget string `json:"invokeTarget"`
+	TaskName     string `json:"taskName" v:"max-length:128#任务名称最长 128 个字符"`
+	InvokeTarget string `json:"invokeTarget" v:"max-length:512#调用目标最长 512 个字符"`
 }
 
 type CronLogListRes struct {
@@ -174,7 +174,7 @@ type CronLogRetryRes struct{}
 
 type CronLogClearReq struct {
 	g.Meta `path:"/log/clear" method:"post" tags:"定时任务管理" summary:"清理定时任务日志"`
-	Ids    []int64 `json:"ids" v:"required#请选择要删除的任务日志"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择要删除的任务日志|单次批量操作最多支持100项"`
 }
 
 type CronLogClearRes struct{}

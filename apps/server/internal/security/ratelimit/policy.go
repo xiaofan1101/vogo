@@ -18,6 +18,11 @@ const (
 	// ClassAdminCostlyRead 后台高成本只读：统计、监控、存储用量、预览、搜索、签名链接等 GET 或只读 POST。
 	// 单次查询代价较高但结果有界，页面加载、自动刷新和防抖预览会反复调用，额度按前端真实调用频率留足余量。
 	ClassAdminCostlyRead Class = "admin.costly_read"
+	// ClassAdminBulkRead 后台大结果只读：不分页、一次返回上千行或整棵树（组织单元、角色权限工作台、整份文档树）的 GET。
+	// 单次响应可达数 MB，前端只在打开页面或抽屉时取一次，额度明显低于高成本只读。
+	ClassAdminBulkRead Class = "admin.bulk_read"
+	// ClassAdminUpload 后台文件上传（multipart）：批量上传时前端逐个文件请求，额度按一次上传数百个文件留足。
+	ClassAdminUpload Class = "admin.upload"
 	// ClassAdminCostlyWrite 后台高成本写和整份数据输出：导出（创建任务或同步导出）、导入、恢复/清除、重置密码、批量操作、
 	// 任务触发与重试、对外连通测试、打包与文件下载。都是人工逐次触发，额度保持较低。
 	ClassAdminCostlyWrite Class = "admin.costly_write"
@@ -25,7 +30,8 @@ const (
 	ClassAdminStream Class = "admin.stream"
 	// ClassAdminAuth 后台未登录的认证入口（登录、刷新、退出、企业登录），按 IP 桶计数。
 	ClassAdminAuth Class = "admin.auth"
-	// ClassOpenAPI 开放接口（Token 或 publicKey），按凭据和 IP 桶计数，并先检查来源 IP 桶的鉴权失败次数。
+	// ClassOpenAPI 开放接口（Token 或 publicKey），按凭据和 IP 桶计数（publicKey 另按“凭据 + IP 桶”计数），
+	// 并先检查来源 IP 桶的鉴权失败次数。
 	ClassOpenAPI Class = "open.api"
 	// ClassOpenStream 开放接口的配置长轮询：每次建立长轮询计一次，等待期间不计数，并发由长轮询自己的上限控制。
 	ClassOpenStream Class = "open.stream"
@@ -52,7 +58,9 @@ type Limits struct {
 	PerUser       int // 租户内单个账号
 	PerTenant     int // 整个租户
 	PerIP         int // 单个 IP 桶（IPv6 聚合到 /64）
-	PerCredential int // 单个开放接口凭据
+	PerCredential int // 单个开放接口凭据（全部来源合计）
+	// PerCredentialIP 单个开放接口凭据在单个 IP 桶内；只用于 publicKey，限制每个来源能占用的凭据总额度。
+	PerCredentialIP int
 }
 
 // 后台按“租户+账号”和“租户”两级计数。账号上限挡住单个会话的脚本刷接口，租户上限保证一个租户的全部账号
@@ -60,12 +68,19 @@ type Limits struct {
 var adminLimits = map[Class]Limits{
 	// 页面切换一次约 3～10 个 GET，导出任务页 3 秒、执行详情 2 秒轮询；每秒 10 个足够连续点击，挡住脚本循环。
 	ClassAdminRead: {PerUser: 600, PerTenant: 6000},
-	// 人工提交很少超过每秒 1 次，批量上传图片会连续提交；每秒 2 个留出余量。
+	// 人工提交很少超过每秒 1 次，每秒 2 个留出余量；文件上传另归 admin.upload。
 	ClassAdminWrite: {PerUser: 120, PerTenant: 1200},
 	// 高成本只读按前端真实调用频率定额：服务器监控开着自动刷新时每 5 秒请求 monitor/info 和 hosts/trend（每个标签页每分钟 24 次），
 	// 监控概览每次加载 4 个统计请求、请求监控每次 3 个，角色数据权限每次勾选部门防抖后预览一次范围，文件管理每次打开文件签名一次。
 	// 一个管理员开两个监控标签页再连续操作其他页面约每分钟 100 次，每秒 4 次留出一倍余量，仍挡住脚本循环。
 	ClassAdminCostlyRead: {PerUser: 240, PerTenant: 2400},
+	// 大结果只读每次响应可达数 MB（组织单元最多 2 万行、角色权限工作台含全部菜单和部门），前端在打开组织映射页、
+	// 角色编辑抽屉（复制角色时 2 次）或保存后各取一次。每秒 1 次足够连续切换和编辑，同时把单个账号循环拉取压到
+	// 高成本只读的四分之一；租户额度同样按十个管理员。
+	ClassAdminBulkRead: {PerUser: 60, PerTenant: 600},
+	// 文件管理一次选中数百个文件时，前端以 4 个并发逐个上传，小文件每个约 100 毫秒，一分钟内可以发出上千次。
+	// 每秒 10 个让一次上传几百个文件不被打断，超出时前端按 Retry-After 暂停后继续；租户额度同样按十个管理员。
+	ClassAdminUpload: {PerUser: 600, PerTenant: 6000},
 	// 高成本写只由人工逐次触发（逐行切换状态、逐个触发任务也很少超过每 2 秒一次），保持较低额度。
 	ClassAdminCostlyWrite: {PerUser: 30, PerTenant: 300},
 	// EventSource 断线约 3 秒重连一次，每分钟 30 次覆盖持续重连；正常情况下一个页面只建立一次。
@@ -86,17 +101,33 @@ var anonymousLimits = map[Class]Limits{
 
 // 开放接口按凭据和 IP 桶计数。Apollo 客户端每个实例保持一条约 30 秒的长轮询，配置变化时立即重新拉取；
 // 一个 Token 由同一服务的全部实例共用，长轮询并发上限是每凭据 500 条（每分钟约 1000 次重连），按 3 倍留出发布时的突发。
-// publicKey 任何人都能拿到，单个 IP 的上限明显更低；没有有效凭据的请求会被门禁直接拒绝，只给很小的额度。
+// Token 是秘密凭据，只有持有者能用它计数，维持按凭据计数。
+//
+// publicKey 任何人都能拿到（租户网页里就有），只按凭据总数计数时，几个 IP 各按单 IP 上限刷同一个 publicKey 就能占满凭据额度，
+// 让这个租户的全部公开客户端被 429。公开凭据因此按“凭据 + 来源 IP 桶”计数，每个来源最多占用 publicCredentialPerIP，
+// 被拒绝的请求不消耗凭据总额度；凭据总额度放宽到每个来源额度的 publicCredentialSources 倍，只作为单个公开凭据的总负载上限。
+// 攻击者要占满一个公开凭据，需要同时控制 publicCredentialSources 个 IP 桶（原来是 5 个）。
+// 没有有效凭据的请求会被门禁直接拒绝，只给很小的额度。
+const (
+	// publicCredentialPerIP 同一出口 IP 桶读取同一份公开配置每秒 10 次，与公开凭据原来的单 IP 额度相同：办公室 NAT、
+	// 运营商 CGNAT、集群节点 SNAT 后面的大量客户端共用一个出口，不能比原来更紧。
+	publicCredentialPerIP = 600
+	// publicCredentialSources 公开凭据总额度能容纳的满额来源数：总额度每分钟 3 万次（每秒 500 次），远高于公开发布的正常读取量。
+	publicCredentialSources = 50
+	// publicStreamCredentialPerIP 公开长轮询每个来源 IP 桶的连接额度，与长轮询的单 IP 额度一致（每分钟 300 次重连）。
+	publicStreamCredentialPerIP = 300
+)
+
 var openLimits = map[Class]map[CredentialKind]Limits{
 	ClassOpenAPI: {
 		CredentialToken:  {PerCredential: 3000, PerIP: 3000},
-		CredentialPublic: {PerCredential: 3000, PerIP: 600},
+		CredentialPublic: {PerCredential: publicCredentialPerIP * publicCredentialSources, PerCredentialIP: publicCredentialPerIP, PerIP: 600},
 		CredentialNone:   {PerIP: 60},
 	},
 	ClassOpenStream: {
 		CredentialToken: {PerCredential: 3000, PerIP: 3000},
-		// 公开长轮询每个 IP 最多并发 50 条，每分钟约 100 次重连，发布时突发翻倍。
-		CredentialPublic: {PerCredential: 3000, PerIP: 300},
+		// 公开长轮询每个 IP 最多并发 50 条，每分钟约 100 次重连，发布时突发翻倍；同时受长轮询自己的并发上限约束。
+		CredentialPublic: {PerCredential: publicStreamCredentialPerIP * publicCredentialSources, PerCredentialIP: publicStreamCredentialPerIP, PerIP: publicStreamCredentialPerIP},
 		CredentialNone:   {PerIP: 60},
 	},
 }

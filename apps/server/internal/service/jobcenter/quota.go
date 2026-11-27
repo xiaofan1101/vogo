@@ -35,6 +35,14 @@ const (
 	schedulerTenantExecutionBudget = 200
 	// executionInsertBatchSize 是分片和尝试批量写入的每批行数，单批参数个数远低于 PostgreSQL 65535 的上限。
 	executionInsertBatchSize = 500
+	// tenantExecutionRateWindow、maxTenantExecutionsPerWindow、maxTenantShardsPerWindow 是租户新建执行的速率配额，
+	// 统计窗口内新建的全部执行（含 discard_later 跳过、cover_early 覆盖和随后立即结束的执行）。
+	// 未结束配额只约束同时在途的数量，执行一结束就释放；速率配额约束写入量，使保留期清理能跟上（推算见 maintenance.go）。
+	// 600 次/分钟：100 个按最小间隔 10 秒调度的任务可全部按时触发，手动和开放 API 仍可每秒突发 10 次。
+	// 10000 片/分钟：与未结束分片上限相同，相当于每分钟 10 个满分片执行。
+	tenantExecutionRateWindow    = time.Minute
+	maxTenantExecutionsPerWindow = 600
+	maxTenantShardsPerWindow     = maxTenantActiveShards
 )
 
 var (
@@ -76,6 +84,30 @@ func ensureTenantJobQuotaTx(ctx context.Context, tx gdb.TX, tenantID string, new
 	}
 	if activeShards+newShards > maxTenantActiveShards {
 		return businessErrorWrap(errJobQuotaExceeded, fmt.Sprintf("租户未结束的分片数将超过上限 %d，请等待执行结束或取消后再触发", maxTenantActiveShards))
+	}
+	return nil
+}
+
+// ensureTenantExecutionRateTx 检查租户在 tenantExecutionRateWindow 内新建的执行数和分片数。
+// 统计不区分状态，也不排除软删除：跳过、覆盖和立即结束的执行同样写入了快照和触发参数。
+// 与 ensureTenantJobQuotaTx 一样依赖 lockTenantJobQuotaTx 串行化；父任务依赖触发不持锁，是软上限。
+func ensureTenantExecutionRateTx(ctx context.Context, tx gdb.TX, tenantID string, newShards int) error {
+	var created struct {
+		Executions int `json:"executions"`
+		Shards     int `json:"shards"`
+	}
+	if err := tx.Model(dao.JobExecution.Table()).Ctx(ctx).Unscoped().
+		Fields("COUNT(*) AS executions,COALESCE(SUM(total_shards),0) AS shards").
+		Where("tenant_id", tenantID).
+		Where("created_at >= NOW() - ?::interval", fmt.Sprintf("%d seconds", int(tenantExecutionRateWindow/time.Second))).
+		Scan(&created); err != nil {
+		return err
+	}
+	if created.Executions+1 > maxTenantExecutionsPerWindow {
+		return businessErrorWrap(errJobQuotaExceeded, fmt.Sprintf("租户每分钟新建的执行数已达上限 %d，请稍后再触发", maxTenantExecutionsPerWindow))
+	}
+	if created.Shards+newShards > maxTenantShardsPerWindow {
+		return businessErrorWrap(errJobQuotaExceeded, fmt.Sprintf("租户每分钟新建的分片数将超过上限 %d，请稍后再触发", maxTenantShardsPerWindow))
 	}
 	return nil
 }

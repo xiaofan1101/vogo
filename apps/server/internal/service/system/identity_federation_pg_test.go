@@ -127,6 +127,8 @@ func TestIdentitySAMLStagedResultRequiresSameBrowserAndIsOneUsePostgres(t *testi
 
 func TestIdentityFederationSettingsAndProvisioningPostgres(t *testing.T) {
 	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("g", 32))
+	// 回调地址只认部署配置的前端地址或租户登记的域名，不看请求 Host。
+	t.Setenv("VOGO_CORS_ALLOWED_ORIGINS", "http://localhost:8888")
 	for _, kind := range []string{"oauth2", "oidc", "saml"} {
 		t.Run(kind, func(t *testing.T) {
 			bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {

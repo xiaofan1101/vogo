@@ -55,6 +55,11 @@ func TestGenerateIncludesBoundRoutesAndPermissions(t *testing.T) {
 		t.Assert(rawConfigRead.Request, "RawConfigReq")
 		t.Assert(rawConfigRead.Permission, "public")
 
+		// 身份源列表上的启停开关调用这个接口，接口定义、权限规则与路由注册要一致。
+		identityStatus := findEndpoint(spec.Endpoints, "POST", "/api/v1/admin/identity-source/status")
+		t.Assert(identityStatus.Request, "IdentityStatusReq")
+		t.Assert(identityStatus.Permission, "system:identity-source:manage")
+
 		notifications := findEndpoint(spec.Endpoints, "GET", "/api/v1/notifications/v2")
 		t.Assert(notifications.Request, "NotificationsReq")
 		t.Assert(notifications.Permission, "public")

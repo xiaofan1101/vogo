@@ -718,3 +718,33 @@ func TestFlowVersionRetentionPreservesRunningSnapshotPostgres(t *testing.T) {
 		return nil
 	})
 }
+
+// 非 resubmit 的办理动作不读取表单，但请求体里的 formData 也必须受字节上限约束，不能把超大表单带进事务。
+func TestFlowActionRejectsOversizedFormDataPostgres(t *testing.T) {
+	withFixture(t, func(ctx context.Context, tx gdb.TX, f fixture) error {
+		id, e := makeDefinition(ctx, f, "any")
+		if e != nil {
+			return e
+		}
+		instance, e := startFixture(ctx, id)
+		if e != nil {
+			return e
+		}
+		reviewer := bizctx.WithValues(ctx, bizctx.Values{UserID: f.reviewer})
+		d, e := FlowCenter().Detail(reviewer, instance)
+		if e != nil {
+			return e
+		}
+		in := fm.ActionInput{ID: instance, Revision: d.Instance.Revision, Action: "approve", RequestKey: fmt.Sprintf("oversized_%d", instance),
+			FormData: map[string]any{"amount": strings.Repeat("9", maxFormDataBytes)}}
+		for _, task := range d.Tasks {
+			if task.AssigneeID == f.reviewer && task.Status == "pending" {
+				in.TaskID = task.ID
+			}
+		}
+		if e = FlowCenter().Act(reviewer, in); e == nil || !strings.Contains(e.Error(), "表单内容过长") {
+			return fmt.Errorf("oversized form data on approve: %v", e)
+		}
+		return nil
+	})
+}

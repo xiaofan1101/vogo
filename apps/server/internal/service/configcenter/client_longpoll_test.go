@@ -3,6 +3,7 @@ package configcenter
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -428,6 +429,199 @@ func TestClientLongPollHubCountsPublicIPv6PollsPerSlash64(t *testing.T) {
 	defer hub.mu.Unlock()
 	if hub.publicTotal != 0 || len(hub.publicIPs) != 0 {
 		t.Fatalf("released public slots leaked: public=%d ips=%v", hub.publicTotal, hub.publicIPs)
+	}
+}
+
+// publicKey 任何人都拿得到：按生产上限，少数来源各自挂满自己能占的公开长轮询，也不能占满这个公开凭据的名额，
+// 让其他来源使用同一个 publicKey 的客户端无法订阅。
+func TestClientLongPollHubPublicKeyIsNotExhaustedByAFewSources(t *testing.T) {
+	hub := newClientLongPollHub(clientLongPolls.limits, time.Hour, time.Hour, idleReleaseScan, passThroughRefresh)
+	acquire := func(ip string) (*clientLongPollLease, error) {
+		ctx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: ip})
+		return hub.acquire(ctx, testClientIdentity("tenant-a", "pub-a", true))
+	}
+	leases := make([]*clientLongPollLease, 0, clientLongPollCredentialLimit)
+	defer func() {
+		for _, lease := range leases {
+			lease.release()
+		}
+	}()
+	const sources = 10
+	for source := range sources {
+		// 一半来源用 IPv4，另一半在各自的 /64 里不断换 IPv6 地址。
+		for attempt := 0; ; attempt++ {
+			ip := fmt.Sprintf("203.0.113.%d", source+1)
+			if source%2 == 1 {
+				ip = fmt.Sprintf("2001:db8:%x::%x", source, attempt+1)
+			}
+			lease, err := acquire(ip)
+			if isTooManyLongPolls(err) {
+				break
+			}
+			if err != nil {
+				t.Fatalf("acquire from %s: %v", ip, err)
+			}
+			leases = append(leases, lease)
+			if len(leases) > clientLongPollProcessLimit {
+				t.Fatal("public long polls are not limited at all")
+			}
+		}
+	}
+	lease, err := acquire("198.51.100.7")
+	if err != nil {
+		t.Fatalf("%d sources holding %d public long polls locked every other source out of the publicKey: %v", sources, len(leases), err)
+	}
+	leases = append(leases, lease)
+}
+
+// 一个租户可以发布多个 publicKey：按生产上限，少数来源轮流用这些 publicKey 各自挂满，也不能占满这个租户的公开名额，
+// 让这个租户其他来源的公开客户端无法订阅。
+func TestClientLongPollHubTenantPublicShareIsNotExhaustedByAFewSources(t *testing.T) {
+	hub := newClientLongPollHub(clientLongPolls.limits, time.Hour, time.Hour, idleReleaseScan, passThroughRefresh)
+	acquire := func(ip, key string) (*clientLongPollLease, error) {
+		ctx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: ip})
+		return hub.acquire(ctx, testClientIdentity("tenant-a", key, true))
+	}
+	leases := make([]*clientLongPollLease, 0, clientLongPollTenantLimit)
+	defer func() {
+		for _, lease := range leases {
+			lease.release()
+		}
+	}()
+	const sources, publicKeys = 10, 20
+	for source := range sources {
+		ip := fmt.Sprintf("203.0.113.%d", source+1)
+		for key := range publicKeys {
+			for {
+				lease, err := acquire(ip, fmt.Sprintf("pub-%d", key))
+				if isTooManyLongPolls(err) {
+					break
+				}
+				if err != nil {
+					t.Fatalf("acquire from %s: %v", ip, err)
+				}
+				leases = append(leases, lease)
+				if len(leases) > clientLongPollProcessLimit {
+					t.Fatal("public long polls are not limited at all")
+				}
+			}
+		}
+	}
+	lease, err := acquire("198.51.100.7", "pub-other")
+	if err != nil {
+		t.Fatalf("%d sources holding %d public long polls over %d publicKeys locked the tenant's other public clients out: %v", sources, len(leases), publicKeys, err)
+	}
+	leases = append(leases, lease)
+}
+
+// “同一 publicKey、同一 IP”上限按 clientip.Bucket 计数，只约束公开凭据：同一来源换一个公开凭据、Token 客户端和其他来源不受影响，
+// 归还名额后来源计数清空。
+func TestClientLongPollHubLimitsEachPublicKeyPerSource(t *testing.T) {
+	hub := newClientLongPollHub(clientLongPollLimits{credential: 20, tenant: 40, process: 40,
+		public: clientPublicPollLimits{perIP: 4, perCredentialIP: 2, tenant: 40, process: 40}}, time.Hour, time.Hour, idleReleaseScan, passThroughRefresh)
+	leases := make([]*clientLongPollLease, 0, 16)
+	acquire := func(ip, key string, public bool) error {
+		ctx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: ip})
+		lease, err := hub.acquire(ctx, testClientIdentity("tenant-a", key, public))
+		if err == nil {
+			leases = append(leases, lease)
+		}
+		return err
+	}
+	steps := []struct {
+		ip, key         string
+		public, allowed bool
+		why             string
+	}{
+		{"10.0.0.1", "pub-a", true, true, "first poll of a publicKey from one IP"},
+		{"10.0.0.1", "pub-a", true, true, "second poll of the publicKey from the same IP"},
+		{"10.0.0.1", "pub-a", true, false, "a third poll of the publicKey from the same IP"},
+		{"10.0.0.1", "pub-b", true, true, "another publicKey from the same IP"},
+		{"10.0.0.2", "pub-a", true, true, "the publicKey from another IP"},
+		{"2001:db8:1:2::1", "pub-a", true, true, "the publicKey from a /64"},
+		{"2001:db8:1:2::ffff", "pub-a", true, true, "another address of the same /64"},
+		{"2001:db8:1:2:abcd::9", "pub-a", true, false, "a third address of the same /64"},
+		{"2001:db8:1:3::1", "pub-a", true, true, "the neighbouring /64"},
+		{"10.0.0.1", "token-a", false, true, "a token client behind the same IP"},
+		{"10.0.0.1", "token-a", false, true, "token clients are not limited per IP"},
+		{"10.0.0.1", "token-a", false, true, "token clients are not limited per IP even beyond the public share"},
+	}
+	for _, step := range steps {
+		err := acquire(step.ip, step.key, step.public)
+		if step.allowed && err != nil {
+			t.Fatalf("%s must be admitted, got %v", step.why, err)
+		}
+		if !step.allowed && !isTooManyLongPolls(err) {
+			t.Fatalf("%s must be rejected immediately, got %v", step.why, err)
+		}
+	}
+	// 归还一条后，同一来源可以再建立一条。
+	leases[0].release()
+	if err := acquire("10.0.0.1", "pub-a", true); err != nil {
+		t.Fatalf("a released slot must be available to the same source again, got %v", err)
+	}
+	for _, lease := range leases {
+		lease.release()
+	}
+	hub.mu.Lock()
+	defer hub.mu.Unlock()
+	if hub.total != 0 || hub.publicTotal != 0 || len(hub.publicIPs) != 0 || len(hub.credentials) != 0 || len(hub.tenants) != 0 {
+		t.Fatalf("released slots leaked: total=%d public=%d ips=%v credentials=%d tenants=%d", hub.total, hub.publicTotal, hub.publicIPs, len(hub.credentials), len(hub.tenants))
+	}
+}
+
+// “同一租户、同一 IP”上限由租户的全部 publicKey 合计，按 clientip.Bucket 计数，只约束公开长轮询：
+// 其他租户和 Token 客户端不受影响，归还名额后来源计数清空。
+func TestClientLongPollHubLimitsEachTenantsPublicKeysPerSource(t *testing.T) {
+	hub := newClientLongPollHub(clientLongPollLimits{credential: 20, tenant: 40, process: 40,
+		public: clientPublicPollLimits{perIP: 10, perCredentialIP: 2, perTenantIP: 3, tenant: 40, process: 40}}, time.Hour, time.Hour, idleReleaseScan, passThroughRefresh)
+	leases := make([]*clientLongPollLease, 0, 16)
+	acquire := func(ip, tenantID, key string, public bool) error {
+		ctx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: ip})
+		lease, err := hub.acquire(ctx, testClientIdentity(tenantID, key, public))
+		if err == nil {
+			leases = append(leases, lease)
+		}
+		return err
+	}
+	steps := []struct {
+		ip, tenant, key string
+		public, allowed bool
+		why             string
+	}{
+		{"10.0.0.1", "tenant-a", "pub-a", true, true, "first public poll of the tenant from one IP"},
+		{"10.0.0.1", "tenant-a", "pub-a", true, true, "second poll of the same publicKey"},
+		{"10.0.0.1", "tenant-a", "pub-b", true, true, "another publicKey of the tenant"},
+		{"10.0.0.1", "tenant-a", "pub-c", true, false, "a fourth public poll of the tenant from the same IP, over yet another publicKey"},
+		{"2001:db8:1:2::1", "tenant-a", "pub-c", true, true, "the tenant from a /64"},
+		{"2001:db8:1:2::2", "tenant-a", "pub-d", true, true, "another address and publicKey in the /64"},
+		{"2001:db8:1:2::3", "tenant-a", "pub-e", true, true, "a third address and publicKey in the /64"},
+		{"2001:db8:1:2::4", "tenant-a", "pub-f", true, false, "a fourth address and publicKey in the same /64"},
+		{"10.0.0.1", "tenant-b", "pub-x", true, true, "another tenant from the same IP"},
+		{"10.0.0.1", "tenant-a", "token-a", false, true, "a token client of the tenant behind the same IP"},
+		{"10.0.0.1", "tenant-a", "token-a", false, true, "token clients are not limited per IP"},
+	}
+	for _, step := range steps {
+		err := acquire(step.ip, step.tenant, step.key, step.public)
+		if step.allowed && err != nil {
+			t.Fatalf("%s must be admitted, got %v", step.why, err)
+		}
+		if !step.allowed && !isTooManyLongPolls(err) {
+			t.Fatalf("%s must be rejected immediately, got %v", step.why, err)
+		}
+	}
+	// 归还 pub-b 的一条后，同一来源可以用租户的其他 publicKey 再建立一条。
+	leases[2].release()
+	if err := acquire("10.0.0.1", "tenant-a", "pub-c", true); err != nil {
+		t.Fatalf("a released tenant slot must be available to the same source again, got %v", err)
+	}
+	for _, lease := range leases {
+		lease.release()
+	}
+	hub.mu.Lock()
+	defer hub.mu.Unlock()
+	if hub.total != 0 || hub.publicTotal != 0 || len(hub.publicIPs) != 0 || len(hub.credentials) != 0 || len(hub.tenants) != 0 {
+		t.Fatalf("released slots leaked: total=%d public=%d ips=%v credentials=%d tenants=%d", hub.total, hub.publicTotal, hub.publicIPs, len(hub.credentials), len(hub.tenants))
 	}
 }
 

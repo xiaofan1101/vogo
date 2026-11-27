@@ -65,6 +65,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -183,6 +184,7 @@
       "admin.agentmanager.CertificateAuthoritySaveReq": {
         "properties": {
           "certificatePem": {
+            "maxLength": 65536,
             "type": "string"
           },
           "enabled": {
@@ -200,6 +202,7 @@
             "type": "string"
           },
           "privateKeyPem": {
+            "maxLength": 65536,
             "type": "string"
           }
         },
@@ -228,6 +231,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -478,6 +482,7 @@
             "items": {
               "$ref": "#/components/schemas/admin.agentmanager.SecretSettingSaveInput"
             },
+            "maxItems": 64,
             "type": "array"
           },
           "secretSettingsMode": {
@@ -555,6 +560,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -719,9 +725,11 @@
             "type": "string"
           },
           "collectedFrom": {
+            "maxLength": 40,
             "type": "string"
           },
           "collectedTo": {
+            "maxLength": 40,
             "type": "string"
           },
           "environmentId": {
@@ -837,6 +845,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -979,6 +988,7 @@
             "type": "string"
           },
           "keyword": {
+            "maxLength": 100,
             "type": "string"
           },
           "page": {
@@ -1033,6 +1043,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -1092,9 +1103,11 @@
       "admin.agentmanager.PlatformGatewayCertificateSaveReq": {
         "properties": {
           "certificatePem": {
+            "maxLength": 65536,
             "type": "string"
           },
           "privateKeyPem": {
+            "maxLength": 65536,
             "type": "string"
           }
         },
@@ -1223,9 +1236,11 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           },
           "tenantId": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -1242,6 +1257,7 @@
       "admin.agentmanager.PlatformRuntimeEnvironmentListReq": {
         "properties": {
           "keyword": {
+            "maxLength": 100,
             "type": "string"
           },
           "page": {
@@ -1265,6 +1281,7 @@
             "type": "string"
           },
           "tenantId": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -1291,6 +1308,7 @@
       "admin.agentmanager.PlatformRuntimeEnvironmentSaveReq": {
         "properties": {
           "code": {
+            "maxLength": 64,
             "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
             "type": "string"
           },
@@ -1311,6 +1329,7 @@
             "type": "string"
           },
           "tenantId": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -1339,9 +1358,11 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           },
           "tenantId": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -1392,6 +1413,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -1459,6 +1481,7 @@
       "admin.agentmanager.RuntimeEnvironmentListReq": {
         "properties": {
           "keyword": {
+            "maxLength": 100,
             "type": "string"
           },
           "page": {
@@ -1534,6 +1557,7 @@
       "admin.agentmanager.RuntimeEnvironmentSaveReq": {
         "properties": {
           "code": {
+            "maxLength": 64,
             "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
             "type": "string"
           },
@@ -1578,6 +1602,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -1634,42 +1659,54 @@
       "admin.agentmanager.SecretSettingSaveInput": {
         "properties": {
           "algorithm": {
+            "maxLength": 64,
             "type": "string"
           },
           "authConfig": {
             "additionalProperties": {
               "type": "string"
             },
+            "maxLength": 64,
             "type": "object"
           },
           "authMethod": {
+            "maxLength": 64,
             "type": "string"
           },
           "ciphertext": {
+            "maxLength": 131072,
             "type": "string"
           },
           "endpoint": {
+            "maxLength": 2048,
             "type": "string"
           },
           "key": {
+            "maxLength": 128,
             "type": "string"
           },
           "keyId": {
+            "maxLength": 2048,
             "type": "string"
           },
           "keyVersion": {
+            "maxLength": 128,
             "type": "string"
           },
           "provider": {
+            "maxLength": 32,
             "type": "string"
           },
           "region": {
+            "maxLength": 64,
             "type": "string"
           },
           "value": {
+            "maxLength": 65536,
             "type": "string"
           },
           "vaultUrl": {
+            "maxLength": 2048,
             "type": "string"
           }
         },
@@ -1739,9 +1776,11 @@
             "type": "integer"
           },
           "status": {
+            "maxLength": 16,
             "type": "string"
           },
           "tenantId": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -1765,25 +1804,32 @@
       "admin.commerce.CommerceContractSaveReq": {
         "properties": {
           "attachmentId": {
+            "maxLength": 20,
             "type": "string"
           },
           "attachmentUrl": {
+            "maxLength": 512,
             "type": "string"
           },
           "id": {
+            "maxLength": 32,
             "type": "string"
           },
           "name": {
+            "maxLength": 200,
             "type": "string"
           },
           "orderId": {
+            "maxLength": 32,
             "type": "string"
           },
           "remark": {
+            "maxLength": 500,
             "type": "string"
           },
           "status": {
             "default": "draft",
+            "maxLength": 16,
             "type": "string"
           }
         },
@@ -1804,12 +1850,15 @@
       "admin.commerce.CommerceContractStatusReq": {
         "properties": {
           "id": {
+            "maxLength": 32,
             "type": "string"
           },
           "remark": {
+            "maxLength": 500,
             "type": "string"
           },
           "status": {
+            "maxLength": 16,
             "type": "string"
           }
         },
@@ -1833,15 +1882,19 @@
       "admin.commerce.CommerceInvoiceApplyReq": {
         "properties": {
           "orderId": {
+            "maxLength": 32,
             "type": "string"
           },
           "remark": {
+            "maxLength": 500,
             "type": "string"
           },
           "taxNo": {
+            "maxLength": 64,
             "type": "string"
           },
           "title": {
+            "maxLength": 200,
             "type": "string"
           }
         },
@@ -1926,9 +1979,11 @@
             "type": "integer"
           },
           "status": {
+            "maxLength": 16,
             "type": "string"
           },
           "tenantId": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -1952,6 +2007,7 @@
       "admin.commerce.CommerceInvoiceStatusReq": {
         "properties": {
           "attachmentId": {
+            "maxLength": 20,
             "type": "string"
           },
           "fileUrl": {
@@ -1959,15 +2015,19 @@
             "type": "string"
           },
           "id": {
+            "maxLength": 32,
             "type": "string"
           },
           "invoiceNo": {
+            "maxLength": 64,
             "type": "string"
           },
           "remark": {
+            "maxLength": 500,
             "type": "string"
           },
           "status": {
+            "maxLength": 16,
             "type": "string"
           }
         },
@@ -1992,6 +2052,7 @@
         "properties": {
           "currency": {
             "default": "CNY",
+            "maxLength": 8,
             "type": "string"
           },
           "months": {
@@ -2001,12 +2062,15 @@
             "type": "integer"
           },
           "packageId": {
+            "maxLength": 32,
             "type": "string"
           },
           "subject": {
+            "maxLength": 200,
             "type": "string"
           },
           "tenantId": {
+            "maxLength": 32,
             "type": "string"
           },
           "unitAmountCents": {
@@ -2090,6 +2154,7 @@
       "admin.commerce.CommerceOrderListReq": {
         "properties": {
           "orderNo": {
+            "maxLength": 64,
             "type": "string"
           },
           "page": {
@@ -2110,6 +2175,7 @@
             "type": "integer"
           },
           "tenantId": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -2133,13 +2199,16 @@
       "admin.commerce.CommerceOrderPayReq": {
         "properties": {
           "orderId": {
+            "maxLength": 32,
             "type": "string"
           },
           "provider": {
             "default": "mockpay",
+            "maxLength": 32,
             "type": "string"
           },
           "providerTradeNo": {
+            "maxLength": 128,
             "type": "string"
           }
         },
@@ -2171,21 +2240,27 @@
             "type": "integer"
           },
           "nonce": {
+            "maxLength": 64,
             "type": "string"
           },
           "orderId": {
+            "maxLength": 32,
             "type": "string"
           },
           "provider": {
+            "maxLength": 32,
             "type": "string"
           },
           "providerTradeNo": {
+            "maxLength": 128,
             "type": "string"
           },
           "signature": {
+            "maxLength": 64,
             "type": "string"
           },
           "timestamp": {
+            "maxLength": 40,
             "type": "string"
           }
         },
@@ -2261,54 +2336,69 @@
       "admin.commerce.CommercePaymentConfigSaveReq": {
         "properties": {
           "alipayPublicKey": {
+            "maxLength": 16384,
             "type": "string"
           },
           "apiV3Key": {
+            "maxLength": 64,
             "type": "string"
           },
           "appAuthToken": {
+            "maxLength": 256,
             "type": "string"
           },
           "appId": {
+            "maxLength": 128,
             "type": "string"
           },
           "baseUrl": {
+            "maxLength": 2048,
             "type": "string"
           },
           "callbackSecret": {
+            "maxLength": 256,
             "type": "string"
           },
           "code": {
+            "maxLength": 32,
             "type": "string"
           },
           "enabled": {
             "type": "boolean"
           },
           "gatewayUrl": {
+            "maxLength": 2048,
             "type": "string"
           },
           "manualConfirm": {
             "type": "boolean"
           },
           "mchId": {
+            "maxLength": 64,
             "type": "string"
           },
           "merchantPrivateKey": {
+            "maxLength": 16384,
             "type": "string"
           },
           "merchantSerialNo": {
+            "maxLength": 64,
             "type": "string"
           },
           "name": {
+            "maxLength": 100,
             "type": "string"
           },
           "notifyUrl": {
+            "maxLength": 2048,
             "type": "string"
           },
           "platformPublicKey": {
+            "maxLength": 16384,
             "type": "string"
           },
           "privateKey": {
+            "maxLength": 16384,
             "type": "string"
           }
         },
@@ -2360,6 +2450,7 @@
       "admin.commerce.CommercePaymentListReq": {
         "properties": {
           "orderId": {
+            "maxLength": 32,
             "type": "string"
           },
           "page": {
@@ -2376,9 +2467,11 @@
             "type": "integer"
           },
           "provider": {
+            "maxLength": 32,
             "type": "string"
           },
           "tenantId": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -2471,6 +2564,7 @@
             "type": "integer"
           },
           "provider": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -2512,12 +2606,15 @@
             "type": "integer"
           },
           "orderId": {
+            "maxLength": 32,
             "type": "string"
           },
           "reason": {
+            "maxLength": 500,
             "type": "string"
           },
           "requestId": {
+            "maxLength": 32,
             "pattern": "^[A-Za-z0-9_-]{16,32}$",
             "type": "string"
           }
@@ -2585,6 +2682,7 @@
       "admin.commerce.CommerceRefundListReq": {
         "properties": {
           "orderId": {
+            "maxLength": 32,
             "type": "string"
           },
           "page": {
@@ -2601,9 +2699,11 @@
             "type": "integer"
           },
           "status": {
+            "maxLength": 16,
             "type": "string"
           },
           "tenantId": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -2675,9 +2775,11 @@
             "type": "integer"
           },
           "status": {
+            "maxLength": 16,
             "type": "string"
           },
           "tenantId": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -2709,6 +2811,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -2728,6 +2831,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -2786,18 +2890,23 @@
       "admin.common.AttachmentListReq": {
         "properties": {
           "createdFrom": {
+            "maxLength": 40,
             "type": "string"
           },
           "createdTo": {
+            "maxLength": 40,
             "type": "string"
           },
           "driver": {
+            "maxLength": 32,
             "type": "string"
           },
           "ext": {
+            "maxLength": 32,
             "type": "string"
           },
           "name": {
+            "maxLength": 255,
             "type": "string"
           },
           "page": {
@@ -2814,6 +2923,7 @@
             "type": "integer"
           },
           "uploader": {
+            "maxLength": 64,
             "type": "string"
           }
         },
@@ -3137,13 +3247,16 @@
       "admin.common.LoginReq": {
         "properties": {
           "password": {
+            "maxLength": 128,
             "type": "string"
           },
           "tenantId": {
             "default": "default",
+            "maxLength": 32,
             "type": "string"
           },
           "username": {
+            "maxLength": 64,
             "type": "string"
           }
         },
@@ -3216,6 +3329,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -3272,6 +3386,7 @@
       "admin.configcenter.AppListReq": {
         "properties": {
           "keyword": {
+            "maxLength": 100,
             "type": "string"
           },
           "page": {
@@ -3313,9 +3428,11 @@
       "admin.configcenter.AppSaveReq": {
         "properties": {
           "appId": {
+            "maxLength": 64,
             "type": "string"
           },
           "description": {
+            "maxLength": 2000,
             "type": "string"
           },
           "id": {
@@ -3323,9 +3440,11 @@
             "type": "integer"
           },
           "name": {
+            "maxLength": 128,
             "type": "string"
           },
           "owner": {
+            "maxLength": 128,
             "type": "string"
           },
           "status": {
@@ -3350,6 +3469,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           },
           "status": {
@@ -3442,9 +3562,11 @@
       "admin.configcenter.ClusterSaveReq": {
         "properties": {
           "code": {
+            "maxLength": 64,
             "type": "string"
           },
           "dataCenter": {
+            "maxLength": 64,
             "type": "string"
           },
           "environmentId": {
@@ -3456,6 +3578,7 @@
             "type": "integer"
           },
           "name": {
+            "maxLength": 128,
             "type": "string"
           },
           "sort": {
@@ -3610,6 +3733,7 @@
             "type": "integer"
           },
           "code": {
+            "maxLength": 32,
             "type": "string"
           },
           "id": {
@@ -3617,6 +3741,7 @@
             "type": "integer"
           },
           "name": {
+            "maxLength": 64,
             "type": "string"
           },
           "requireApproval": {
@@ -3648,6 +3773,8 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 64,
+            "minItems": 0,
             "type": "array"
           },
           "labels": {
@@ -3676,15 +3803,19 @@
             "type": "boolean"
           },
           "key": {
+            "maxLength": 256,
             "type": "string"
           },
           "remark": {
+            "maxLength": 500,
             "type": "string"
           },
           "value": {
+            "maxLength": 65536,
             "type": "string"
           },
           "valueType": {
+            "maxLength": 16,
             "type": "string"
           }
         },
@@ -3745,6 +3876,7 @@
             "type": "integer"
           },
           "keyword": {
+            "maxLength": 100,
             "type": "string"
           },
           "page": {
@@ -3785,6 +3917,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           },
           "namespaceId": {
@@ -3830,6 +3963,7 @@
             "items": {
               "$ref": "#/components/schemas/admin.configcenter.ImportItem"
             },
+            "maxItems": 2000,
             "type": "array"
           },
           "namespaceId": {
@@ -3860,6 +3994,19 @@
           "namespaceId": {
             "format": "int64",
             "type": "integer"
+          },
+          "page": {
+            "default": 1,
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "pageSize": {
+            "default": 20,
+            "format": "int32",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
           }
         },
         "required": [
@@ -3874,6 +4021,10 @@
               "$ref": "#/components/schemas/admin.configcenter.ConfigItem"
             },
             "type": "array"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -3891,6 +4042,7 @@
             "type": "boolean"
           },
           "key": {
+            "maxLength": 256,
             "type": "string"
           },
           "namespaceId": {
@@ -3898,6 +4050,7 @@
             "type": "integer"
           },
           "remark": {
+            "maxLength": 500,
             "type": "string"
           },
           "sort": {
@@ -3910,10 +4063,12 @@
             "type": "integer"
           },
           "value": {
+            "maxLength": 65536,
             "type": "string"
           },
           "valueType": {
             "default": "string",
+            "maxLength": 16,
             "type": "string"
           }
         },
@@ -3933,6 +4088,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           },
           "status": {
@@ -3956,10 +4112,12 @@
       "admin.configcenter.ItemSyncReq": {
         "properties": {
           "itemIds": {
+            "description": "为空表示同步全部配置项；一个命名空间最多 5000 个配置项",
             "items": {
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 5000,
             "type": "array"
           },
           "sourceNamespaceId": {
@@ -3979,6 +4137,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -4202,6 +4361,7 @@
             "type": "integer"
           },
           "namespaceName": {
+            "maxLength": 128,
             "type": "string"
           },
           "sourceNamespaceId": {
@@ -4259,6 +4419,7 @@
           },
           "format": {
             "default": "properties",
+            "maxLength": 16,
             "type": "string"
           },
           "id": {
@@ -4269,9 +4430,11 @@
             "type": "boolean"
           },
           "name": {
+            "maxLength": 128,
             "type": "string"
           },
           "remark": {
+            "maxLength": 500,
             "type": "string"
           },
           "status": {
@@ -4315,6 +4478,7 @@
       "admin.configcenter.PublishReq": {
         "properties": {
           "comment": {
+            "maxLength": 1000,
             "type": "string"
           },
           "expectedDraftVersion": {
@@ -4330,9 +4494,11 @@
           },
           "releaseType": {
             "default": "normal",
+            "maxLength": 16,
             "type": "string"
           },
           "title": {
+            "maxLength": 128,
             "type": "string"
           }
         },
@@ -4502,9 +4668,11 @@
             "type": "integer"
           },
           "releaseType": {
+            "maxLength": 16,
             "type": "string"
           },
           "status": {
+            "maxLength": 16,
             "type": "string"
           }
         },
@@ -4531,6 +4699,7 @@
             "type": "boolean"
           },
           "comment": {
+            "maxLength": 1000,
             "type": "string"
           },
           "releaseId": {
@@ -4549,6 +4718,7 @@
       "admin.configcenter.RollbackReq": {
         "properties": {
           "comment": {
+            "maxLength": 1000,
             "type": "string"
           },
           "releaseId": {
@@ -4556,6 +4726,7 @@
             "type": "integer"
           },
           "title": {
+            "maxLength": 128,
             "type": "string"
           }
         },
@@ -4612,6 +4783,7 @@
             "type": "integer"
           },
           "keyword": {
+            "maxLength": 100,
             "type": "string"
           },
           "page": {
@@ -4673,6 +4845,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -4688,9 +4861,11 @@
       "admin.content.CmsArticleEditReq": {
         "properties": {
           "content": {
+            "maxLength": 200000,
             "type": "string"
           },
           "cover": {
+            "maxLength": 512,
             "type": "string"
           },
           "id": {
@@ -4698,15 +4873,19 @@
             "type": "integer"
           },
           "seoDescription": {
+            "maxLength": 500,
             "type": "string"
           },
           "seoKeywords": {
+            "maxLength": 255,
             "type": "string"
           },
           "seoTitle": {
+            "maxLength": 200,
             "type": "string"
           },
           "slug": {
+            "maxLength": 220,
             "type": "string"
           },
           "sort": {
@@ -4724,13 +4903,16 @@
             "type": "integer"
           },
           "summary": {
+            "maxLength": 500,
             "type": "string"
           },
           "title": {
+            "maxLength": 200,
             "type": "string"
           },
           "type": {
             "default": "article",
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -4823,6 +5005,7 @@
             "type": "string"
           },
           "keyword": {
+            "maxLength": 100,
             "type": "string"
           },
           "page": {
@@ -4844,6 +5027,7 @@
             "type": "integer"
           },
           "type": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -4897,6 +5081,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -5021,7 +5206,7 @@
             "type": "string"
           },
           "slug": {
-            "maxLength": 150,
+            "maxLength": 120,
             "type": "string"
           },
           "sort": {
@@ -5054,6 +5239,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           },
           "status": {
@@ -5082,6 +5268,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -5409,19 +5596,24 @@
       "admin.content.CmsSiteSectionReq": {
         "properties": {
           "code": {
+            "maxLength": 120,
             "type": "string"
           },
           "content": {
+            "maxLength": 1000,
             "type": "string"
           },
           "extra": {
             "additionalProperties": true,
+            "maxLength": 20,
             "type": "object"
           },
           "image": {
+            "maxLength": 512,
             "type": "string"
           },
           "linkUrl": {
+            "maxLength": 512,
             "type": "string"
           },
           "status": {
@@ -5433,9 +5625,11 @@
             "type": "integer"
           },
           "subtitle": {
+            "maxLength": 255,
             "type": "string"
           },
           "title": {
+            "maxLength": 160,
             "type": "string"
           }
         },
@@ -5552,6 +5746,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -5567,10 +5762,12 @@
       "admin.devtool.GenCodesEditReq": {
         "properties": {
           "businessName": {
+            "maxLength": 64,
             "type": "string"
           },
           "dbName": {
             "default": "default",
+            "maxLength": 128,
             "type": "string"
           },
           "genTemplate": {
@@ -5586,28 +5783,36 @@
             "type": "integer"
           },
           "masterColumns": {
+            "maxLength": 524288,
             "type": "string"
           },
           "moduleName": {
+            "maxLength": 64,
             "type": "string"
           },
           "options": {
+            "maxLength": 524288,
             "type": "string"
           },
           "remark": {
+            "maxLength": 500,
             "type": "string"
           },
           "schemaName": {
             "default": "shared",
+            "maxLength": 64,
             "type": "string"
           },
           "tableComment": {
+            "maxLength": 255,
             "type": "string"
           },
           "tableName": {
+            "maxLength": 255,
             "type": "string"
           },
           "varName": {
+            "maxLength": 255,
             "type": "string"
           }
         },
@@ -5694,6 +5899,7 @@
             "type": "integer"
           },
           "varName": {
+            "maxLength": 255,
             "type": "string"
           }
         },
@@ -5754,9 +5960,11 @@
         "properties": {
           "schema": {
             "default": "shared",
+            "maxLength": 64,
             "type": "string"
           },
           "tableName": {
+            "maxLength": 255,
             "type": "string"
           }
         },
@@ -5774,21 +5982,25 @@
       "admin.devtool.GenCreateTableColumn": {
         "properties": {
           "comment": {
+            "maxLength": 1024,
             "type": "string"
           },
           "defaultValue": {
+            "maxLength": 1024,
             "type": "string"
           },
           "isPrimary": {
             "type": "boolean"
           },
           "name": {
+            "maxLength": 63,
             "type": "string"
           },
           "nullable": {
             "type": "boolean"
           },
           "sqlType": {
+            "maxLength": 64,
             "type": "string"
           }
         },
@@ -5804,16 +6016,20 @@
             "items": {
               "$ref": "#/components/schemas/admin.devtool.GenCreateTableColumn"
             },
+            "maxItems": 128,
             "type": "array"
           },
           "schemaName": {
             "default": "shared",
+            "maxLength": 64,
             "type": "string"
           },
           "tableComment": {
+            "maxLength": 4096,
             "type": "string"
           },
           "tableName": {
+            "maxLength": 63,
             "type": "string"
           }
         },
@@ -6065,6 +6281,7 @@
       "admin.devtool.GenTableListReq": {
         "properties": {
           "tableName": {
+            "maxLength": 255,
             "type": "string"
           }
         },
@@ -6079,13 +6296,16 @@
       "admin.flowcenter.ActionInput": {
         "properties": {
           "action": {
+            "maxLength": 16,
             "type": "string"
           },
           "comment": {
+            "maxLength": 2000,
             "type": "string"
           },
           "formData": {
             "additionalProperties": true,
+            "maxLength": 50,
             "type": "object"
           },
           "id": {
@@ -6093,6 +6313,7 @@
             "type": "integer"
           },
           "requestKey": {
+            "maxLength": 80,
             "type": "string"
           },
           "revision": {
@@ -6113,12 +6334,15 @@
       "admin.flowcenter.Condition": {
         "properties": {
           "field": {
+            "maxLength": 80,
             "type": "string"
           },
           "operator": {
+            "maxLength": 16,
             "type": "string"
           },
           "value": {
+            "maxLength": 500,
             "type": "string"
           }
         },
@@ -6130,12 +6354,14 @@
             "items": {
               "$ref": "#/components/schemas/admin.flowcenter.Field"
             },
+            "maxItems": 50,
             "type": "array"
           },
           "steps": {
             "items": {
               "$ref": "#/components/schemas/admin.flowcenter.Step"
             },
+            "maxItems": 50,
             "type": "array"
           }
         },
@@ -6186,15 +6412,18 @@
       "admin.flowcenter.DefinitionInput": {
         "properties": {
           "category": {
+            "maxLength": 80,
             "type": "string"
           },
           "code": {
+            "maxLength": 80,
             "type": "string"
           },
           "config": {
             "$ref": "#/components/schemas/admin.flowcenter.Config"
           },
           "description": {
+            "maxLength": 1000,
             "type": "string"
           },
           "enabled": {
@@ -6205,6 +6434,7 @@
             "type": "integer"
           },
           "name": {
+            "maxLength": 128,
             "type": "string"
           },
           "revision": {
@@ -6215,6 +6445,8 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 20,
+            "minItems": 0,
             "type": "array"
           }
         },
@@ -6229,6 +6461,7 @@
             "type": "boolean"
           },
           "endsAt": {
+            "maxLength": 40,
             "type": "string"
           },
           "revision": {
@@ -6236,6 +6469,7 @@
             "type": "integer"
           },
           "startsAt": {
+            "maxLength": 40,
             "type": "string"
           }
         },
@@ -6323,21 +6557,26 @@
       "admin.flowcenter.Field": {
         "properties": {
           "key": {
+            "maxLength": 80,
             "type": "string"
           },
           "label": {
+            "maxLength": 80,
             "type": "string"
           },
           "options": {
             "items": {
               "type": "string"
             },
+            "maxItems": 100,
+            "minItems": 0,
             "type": "array"
           },
           "required": {
             "type": "boolean"
           },
           "type": {
+            "maxLength": 16,
             "type": "string"
           }
         },
@@ -6346,13 +6585,16 @@
       "admin.flowcenter.FlowActionReq": {
         "properties": {
           "action": {
+            "maxLength": 16,
             "type": "string"
           },
           "comment": {
+            "maxLength": 2000,
             "type": "string"
           },
           "formData": {
             "additionalProperties": true,
+            "maxLength": 50,
             "type": "object"
           },
           "id": {
@@ -6360,6 +6602,7 @@
             "type": "integer"
           },
           "requestKey": {
+            "maxLength": 80,
             "type": "string"
           },
           "revision": {
@@ -6414,12 +6657,15 @@
       "admin.flowcenter.FlowDefinitionsReq": {
         "properties": {
           "category": {
+            "maxLength": 80,
             "type": "string"
           },
           "createdFrom": {
+            "maxLength": 40,
             "type": "string"
           },
           "createdTo": {
+            "maxLength": 40,
             "type": "string"
           },
           "definitionId": {
@@ -6435,6 +6681,7 @@
             "type": "integer"
           },
           "keyword": {
+            "maxLength": 100,
             "type": "string"
           },
           "overdue": {
@@ -6452,12 +6699,15 @@
             "type": "integer"
           },
           "priority": {
+            "maxLength": 16,
             "type": "string"
           },
           "status": {
+            "maxLength": 16,
             "type": "string"
           },
           "view": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -6491,6 +6741,7 @@
             "type": "boolean"
           },
           "endsAt": {
+            "maxLength": 40,
             "type": "string"
           },
           "revision": {
@@ -6498,6 +6749,7 @@
             "type": "integer"
           },
           "startsAt": {
+            "maxLength": 40,
             "type": "string"
           }
         },
@@ -6573,12 +6825,15 @@
       "admin.flowcenter.FlowHealthReq": {
         "properties": {
           "category": {
+            "maxLength": 80,
             "type": "string"
           },
           "createdFrom": {
+            "maxLength": 40,
             "type": "string"
           },
           "createdTo": {
+            "maxLength": 40,
             "type": "string"
           },
           "definitionId": {
@@ -6594,6 +6849,7 @@
             "type": "integer"
           },
           "keyword": {
+            "maxLength": 100,
             "type": "string"
           },
           "overdue": {
@@ -6611,12 +6867,15 @@
             "type": "integer"
           },
           "priority": {
+            "maxLength": 16,
             "type": "string"
           },
           "status": {
+            "maxLength": 16,
             "type": "string"
           },
           "view": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -6640,12 +6899,15 @@
       "admin.flowcenter.FlowInstancesReq": {
         "properties": {
           "category": {
+            "maxLength": 80,
             "type": "string"
           },
           "createdFrom": {
+            "maxLength": 40,
             "type": "string"
           },
           "createdTo": {
+            "maxLength": 40,
             "type": "string"
           },
           "definitionId": {
@@ -6661,6 +6923,7 @@
             "type": "integer"
           },
           "keyword": {
+            "maxLength": 100,
             "type": "string"
           },
           "overdue": {
@@ -6678,12 +6941,15 @@
             "type": "integer"
           },
           "priority": {
+            "maxLength": 16,
             "type": "string"
           },
           "status": {
+            "maxLength": 16,
             "type": "string"
           },
           "view": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -6792,15 +7058,18 @@
       "admin.flowcenter.FlowSaveDefinitionReq": {
         "properties": {
           "category": {
+            "maxLength": 80,
             "type": "string"
           },
           "code": {
+            "maxLength": 80,
             "type": "string"
           },
           "config": {
             "$ref": "#/components/schemas/admin.flowcenter.Config"
           },
           "description": {
+            "maxLength": 1000,
             "type": "string"
           },
           "enabled": {
@@ -6811,6 +7080,7 @@
             "type": "integer"
           },
           "name": {
+            "maxLength": 128,
             "type": "string"
           },
           "revision": {
@@ -6821,6 +7091,8 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 20,
+            "minItems": 0,
             "type": "array"
           }
         },
@@ -6843,6 +7115,7 @@
             "type": "boolean"
           },
           "endsAt": {
+            "maxLength": 40,
             "type": "string"
           },
           "revision": {
@@ -6850,6 +7123,7 @@
             "type": "integer"
           },
           "startsAt": {
+            "maxLength": 40,
             "type": "string"
           }
         },
@@ -6897,6 +7171,7 @@
       "admin.flowcenter.FlowStartReq": {
         "properties": {
           "businessKey": {
+            "maxLength": 128,
             "type": "string"
           },
           "definitionId": {
@@ -6905,15 +7180,19 @@
           },
           "formData": {
             "additionalProperties": true,
+            "maxLength": 50,
             "type": "object"
           },
           "priority": {
+            "maxLength": 16,
             "type": "string"
           },
           "requestKey": {
+            "maxLength": 80,
             "type": "string"
           },
           "title": {
+            "maxLength": 128,
             "type": "string"
           }
         },
@@ -7021,12 +7300,15 @@
       "admin.flowcenter.Query": {
         "properties": {
           "category": {
+            "maxLength": 80,
             "type": "string"
           },
           "createdFrom": {
+            "maxLength": 40,
             "type": "string"
           },
           "createdTo": {
+            "maxLength": 40,
             "type": "string"
           },
           "definitionId": {
@@ -7042,6 +7324,7 @@
             "type": "integer"
           },
           "keyword": {
+            "maxLength": 100,
             "type": "string"
           },
           "overdue": {
@@ -7059,12 +7342,15 @@
             "type": "integer"
           },
           "priority": {
+            "maxLength": 16,
             "type": "string"
           },
           "status": {
+            "maxLength": 16,
             "type": "string"
           },
           "view": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -7104,6 +7390,7 @@
       "admin.flowcenter.StartInput": {
         "properties": {
           "businessKey": {
+            "maxLength": 128,
             "type": "string"
           },
           "definitionId": {
@@ -7112,15 +7399,19 @@
           },
           "formData": {
             "additionalProperties": true,
+            "maxLength": 50,
             "type": "object"
           },
           "priority": {
+            "maxLength": 16,
             "type": "string"
           },
           "requestKey": {
+            "maxLength": 80,
             "type": "string"
           },
           "title": {
+            "maxLength": 128,
             "type": "string"
           }
         },
@@ -7129,6 +7420,7 @@
       "admin.flowcenter.Step": {
         "properties": {
           "assigneeType": {
+            "maxLength": 16,
             "type": "string"
           },
           "condition": {
@@ -7144,27 +7436,35 @@
             "type": "integer"
           },
           "key": {
+            "maxLength": 80,
             "type": "string"
           },
           "kind": {
+            "maxLength": 16,
             "type": "string"
           },
           "mode": {
+            "maxLength": 16,
             "type": "string"
           },
           "name": {
+            "maxLength": 80,
             "type": "string"
           },
           "roleIds": {
             "items": {
               "type": "string"
             },
+            "maxItems": 20,
+            "minItems": 0,
             "type": "array"
           },
           "userIds": {
             "items": {
               "type": "string"
             },
+            "maxItems": 20,
+            "minItems": 0,
             "type": "array"
           }
         },
@@ -7380,6 +7680,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -7454,6 +7755,7 @@
             "type": "string"
           },
           "keyword": {
+            "maxLength": 100,
             "type": "string"
           },
           "page": {
@@ -7518,22 +7820,28 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 16,
+            "minItems": 0,
             "type": "array"
           },
           "id": {
             "type": "string"
           },
           "jobId": {
+            "description": "关联任务 ID；0 或不传表示全局规则，匹配本租户所有任务，仅全部数据范围用户可保存；每个租户最多 100 条告警规则",
             "type": "string"
           },
           "name": {
+            "maxLength": 128,
             "type": "string"
           },
           "receivers": {
-            "description": "最多 20 个；邮件接收人必须是本租户启用用户的邮箱",
+            "description": "最多 20 个，每个不超过 2048 个字符；邮件接收人必须是本租户启用用户的邮箱",
             "items": {
               "type": "string"
             },
+            "maxItems": 2048,
+            "minItems": 0,
             "type": "array"
           }
         },
@@ -7558,6 +7866,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -7593,6 +7902,7 @@
             "type": "integer"
           },
           "error": {
+            "description": "错误信息，最多返回前 512 个字符",
             "type": "string"
           },
           "executionId": {
@@ -7622,6 +7932,8 @@
             "type": "string"
           },
           "reason": {
+            "description": "写入执行及其未结束的分片、尝试的错误信息",
+            "maxLength": 500,
             "type": "string"
           }
         },
@@ -7647,6 +7959,7 @@
       "admin.jobcenter.ExecutionDetailRes": {
         "properties": {
           "attempts": {
+            "description": "每个分片最近 3 次尝试，按分片、尝试序号升序；全部尝试通过分片尝试接口分页读取",
             "items": {
               "$ref": "#/components/schemas/admin.jobcenter.ExecutionAttemptItem"
             },
@@ -7657,6 +7970,7 @@
             "type": "integer"
           },
           "error": {
+            "description": "错误信息，最多返回前 512 个字符",
             "type": "string"
           },
           "failedShards": {
@@ -7729,6 +8043,7 @@
             "type": "integer"
           },
           "error": {
+            "description": "错误信息，最多返回前 512 个字符",
             "type": "string"
           },
           "failedShards": {
@@ -7799,9 +8114,11 @@
             "type": "integer"
           },
           "startedFrom": {
+            "maxLength": 40,
             "type": "string"
           },
           "startedTo": {
+            "maxLength": 40,
             "type": "string"
           },
           "status": {
@@ -7894,6 +8211,7 @@
       "admin.jobcenter.ExecutionLogsReq": {
         "properties": {
           "cursor": {
+            "maxLength": 64,
             "type": "string"
           },
           "executionId": {
@@ -7901,6 +8219,7 @@
           },
           "limit": {
             "default": 200,
+            "description": "本页最多条数；本页日志内容累计超过 1 MiB 时提前结束并返回 hasMore",
             "format": "int32",
             "maximum": 1000,
             "minimum": 1,
@@ -7915,6 +8234,7 @@
       "admin.jobcenter.ExecutionLogsRes": {
         "properties": {
           "hasMore": {
+            "description": "本页因条数或字节上限提前结束，按 nextCursor 可继续读取",
             "type": "boolean"
           },
           "items": {
@@ -7924,6 +8244,7 @@
             "type": "array"
           },
           "nextCursor": {
+            "description": "下一页游标；没有新日志时返回请求时的游标",
             "type": "string"
           },
           "terminal": {
@@ -7938,6 +8259,8 @@
             "type": "string"
           },
           "reason": {
+            "description": "写入新执行的触发参数",
+            "maxLength": 500,
             "type": "string"
           }
         },
@@ -7954,6 +8277,50 @@
         },
         "type": "object"
       },
+      "admin.jobcenter.ExecutionShardAttemptsReq": {
+        "properties": {
+          "executionId": {
+            "type": "string"
+          },
+          "page": {
+            "default": 1,
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "pageSize": {
+            "default": 20,
+            "format": "int32",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "shardId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "executionId",
+          "shardId"
+        ],
+        "type": "object"
+      },
+      "admin.jobcenter.ExecutionShardAttemptsRes": {
+        "properties": {
+          "items": {
+            "description": "按尝试序号升序",
+            "items": {
+              "$ref": "#/components/schemas/admin.jobcenter.ExecutionAttemptItem"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "admin.jobcenter.ExecutionShardItem": {
         "properties": {
           "agentId": {
@@ -7962,11 +8329,17 @@
           "agentName": {
             "type": "string"
           },
+          "attemptCount": {
+            "description": "该分片的尝试总数；详情只返回每个分片最近 3 次尝试，全部尝试按分片分页读取",
+            "format": "int32",
+            "type": "integer"
+          },
           "currentAttempt": {
             "format": "int32",
             "type": "integer"
           },
           "error": {
+            "description": "错误信息，最多返回前 512 个字符",
             "type": "string"
           },
           "executionId": {
@@ -8044,6 +8417,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -8265,6 +8639,7 @@
             "type": "string"
           },
           "keyword": {
+            "maxLength": 100,
             "type": "string"
           },
           "page": {
@@ -8349,6 +8724,8 @@
             "additionalProperties": {
               "type": "string"
             },
+            "description": "标签键不能为空且不超过128字节，值不超过512字节",
+            "maxLength": 20,
             "type": "object"
           },
           "apiTriggerEnabled": {
@@ -8370,18 +8747,21 @@
             "type": "string"
           },
           "cronExpression": {
+            "maxLength": 128,
             "type": "string"
           },
           "dependencies": {
             "items": {
               "$ref": "#/components/schemas/admin.jobcenter.JobDependencyInput"
             },
+            "maxItems": 20,
             "type": "array"
           },
           "deptId": {
             "type": "string"
           },
           "description": {
+            "maxLength": 2000,
             "type": "string"
           },
           "enabled": {
@@ -8479,6 +8859,7 @@
           },
           "timezone": {
             "default": "Asia/Shanghai",
+            "maxLength": 64,
             "type": "string"
           },
           "triggerType": {
@@ -8513,6 +8894,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -8534,6 +8916,7 @@
             "type": "object"
           },
           "requestId": {
+            "maxLength": 64,
             "type": "string"
           }
         },
@@ -8778,6 +9161,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -9205,6 +9589,8 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 5,
+            "minItems": 0,
             "type": "array"
           },
           "codeExpireMinutes": {
@@ -9274,6 +9660,8 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 5,
+            "minItems": 0,
             "type": "array"
           },
           "codeExpireMinutes": {
@@ -9540,6 +9928,7 @@
             "type": "string"
           },
           "changeType": {
+            "maxLength": 32,
             "type": "string"
           },
           "createdFrom": {
@@ -9652,17 +10041,21 @@
       "admin.member.TenantMemberCheckinListReq": {
         "properties": {
           "beginDate": {
+            "maxLength": 40,
             "type": "string"
           },
           "createdFrom": {
             "description": "签到时间下界（含），带时区的 RFC3339 时间戳",
+            "maxLength": 40,
             "type": "string"
           },
           "createdTo": {
             "description": "签到时间上界（不含），带时区的 RFC3339 时间戳",
+            "maxLength": 40,
             "type": "string"
           },
           "endDate": {
+            "maxLength": 40,
             "type": "string"
           },
           "filters": {
@@ -9712,6 +10105,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -9736,6 +10130,7 @@
             "type": "string"
           },
           "email": {
+            "maxLength": 160,
             "type": "string"
           },
           "gender": {
@@ -9755,12 +10150,15 @@
             "type": "integer"
           },
           "nickname": {
+            "maxLength": 100,
             "type": "string"
           },
           "password": {
+            "maxLength": 128,
             "type": "string"
           },
           "phone": {
+            "maxLength": 32,
             "type": "string"
           },
           "realName": {
@@ -9769,6 +10167,7 @@
             "type": "string"
           },
           "remark": {
+            "maxLength": 500,
             "type": "string"
           },
           "status": {
@@ -9781,6 +10180,7 @@
             "type": "integer"
           },
           "username": {
+            "maxLength": 100,
             "type": "string"
           }
         },
@@ -9800,6 +10200,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -9877,6 +10278,7 @@
             "type": "string"
           },
           "keyword": {
+            "maxLength": 100,
             "type": "string"
           },
           "page": {
@@ -9930,6 +10332,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 1000,
             "type": "array"
           },
           "name": {
@@ -9937,6 +10340,7 @@
             "type": "string"
           },
           "remark": {
+            "maxLength": 500,
             "type": "string"
           },
           "sort": {
@@ -9974,6 +10378,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           },
           "status": {
@@ -10100,6 +10505,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -10115,6 +10521,7 @@
       "admin.member.TenantMemberLevelEditReq": {
         "properties": {
           "code": {
+            "maxLength": 64,
             "type": "string"
           },
           "discount": {
@@ -10127,6 +10534,7 @@
             "type": "integer"
           },
           "name": {
+            "maxLength": 100,
             "type": "string"
           },
           "pointsMin": {
@@ -10135,6 +10543,7 @@
             "type": "integer"
           },
           "remark": {
+            "maxLength": 500,
             "type": "string"
           },
           "sort": {
@@ -10228,6 +10637,7 @@
             "type": "string"
           },
           "keyword": {
+            "maxLength": 100,
             "type": "string"
           },
           "page": {
@@ -10273,6 +10683,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           },
           "status": {
@@ -10306,6 +10717,7 @@
             "type": "integer"
           },
           "keyword": {
+            "maxLength": 100,
             "type": "string"
           },
           "levelId": {
@@ -10403,6 +10815,7 @@
             "type": "string"
           },
           "keyword": {
+            "maxLength": 100,
             "type": "string"
           },
           "page": {
@@ -10419,6 +10832,7 @@
             "type": "integer"
           },
           "success": {
+            "maxLength": 8,
             "type": "string"
           }
         },
@@ -10446,6 +10860,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -10562,6 +10977,7 @@
             "type": "integer"
           },
           "remark": {
+            "maxLength": 500,
             "type": "string"
           },
           "sort": {
@@ -10599,6 +11015,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           },
           "status": {
@@ -10627,6 +11044,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -10718,6 +11136,7 @@
             "type": "string"
           },
           "keyword": {
+            "maxLength": 100,
             "type": "string"
           },
           "page": {
@@ -10739,6 +11158,7 @@
             "type": "integer"
           },
           "targetType": {
+            "maxLength": 16,
             "type": "string"
           }
         },
@@ -10782,6 +11202,7 @@
       "admin.member.TenantMemberNoticeRecipientListReq": {
         "properties": {
           "isRead": {
+            "maxLength": 8,
             "type": "string"
           },
           "noticeId": {
@@ -10833,6 +11254,7 @@
             "type": "integer"
           },
           "remark": {
+            "maxLength": 500,
             "type": "string"
           },
           "sort": {
@@ -10853,6 +11275,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 1000,
             "type": "array"
           },
           "targetType": {
@@ -10918,10 +11341,12 @@
             "type": "integer"
           },
           "reason": {
+            "maxLength": 255,
             "type": "string"
           },
           "requestId": {
             "description": "本次调整的幂等标识；重试必须保留，不能用于另一笔调整",
+            "maxLength": 64,
             "pattern": "^[A-Za-z0-9_-]{16,64}$",
             "type": "string"
           }
@@ -11046,6 +11471,7 @@
             "type": "integer"
           },
           "password": {
+            "maxLength": 128,
             "type": "string"
           }
         },
@@ -11070,6 +11496,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -11089,6 +11516,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           },
           "status": {
@@ -11121,7 +11549,7 @@
             "type": "string"
           },
           "receiver": {
-            "maxLength": 2000,
+            "maxLength": 2048,
             "type": "string"
           }
         },
@@ -11190,6 +11618,7 @@
       "admin.monitor.AlertIncidentListReq": {
         "properties": {
           "metric": {
+            "maxLength": 64,
             "type": "string"
           },
           "page": {
@@ -11210,6 +11639,7 @@
             "type": "integer"
           },
           "status": {
+            "maxLength": 24,
             "type": "string"
           }
         },
@@ -11253,6 +11683,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -11268,9 +11699,11 @@
       "admin.monitor.AlertRuleListReq": {
         "properties": {
           "metric": {
+            "maxLength": 64,
             "type": "string"
           },
           "name": {
+            "maxLength": 128,
             "type": "string"
           },
           "page": {
@@ -11314,9 +11747,12 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 16,
+            "minItems": 0,
             "type": "array"
           },
           "comparator": {
+            "maxLength": 8,
             "type": "string"
           },
           "consecutiveHits": {
@@ -11336,6 +11772,7 @@
             "type": "integer"
           },
           "metric": {
+            "maxLength": 64,
             "type": "string"
           },
           "name": {
@@ -11346,6 +11783,8 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 2048,
+            "minItems": 0,
             "type": "array"
           },
           "remark": {
@@ -11353,6 +11792,7 @@
             "type": "string"
           },
           "silencedUntil": {
+            "maxLength": 40,
             "type": "string"
           },
           "sort": {
@@ -11402,6 +11842,7 @@
             "type": "integer"
           },
           "until": {
+            "maxLength": 40,
             "type": "string"
           }
         },
@@ -11421,6 +11862,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           },
           "status": {
@@ -11471,6 +11913,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -11519,6 +11962,7 @@
             "type": "string"
           },
           "remark": {
+            "maxLength": 500,
             "type": "string"
           },
           "sort": {
@@ -11648,6 +12092,7 @@
             "type": "string"
           },
           "groupName": {
+            "maxLength": 64,
             "type": "string"
           },
           "invokeTarget": {
@@ -11655,6 +12100,7 @@
             "type": "string"
           },
           "name": {
+            "maxLength": 128,
             "type": "string"
           },
           "page": {
@@ -11699,6 +12145,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -11818,6 +12265,7 @@
       "admin.monitor.CronLogListReq": {
         "properties": {
           "invokeTarget": {
+            "maxLength": 512,
             "type": "string"
           },
           "page": {
@@ -11844,6 +12292,7 @@
             "type": "integer"
           },
           "taskName": {
+            "maxLength": 128,
             "type": "string"
           }
         },
@@ -11883,6 +12332,7 @@
       "admin.monitor.CronPreviewReq": {
         "properties": {
           "expression": {
+            "maxLength": 64,
             "type": "string"
           }
         },
@@ -11933,6 +12383,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           },
           "status": {
@@ -12120,6 +12571,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -12190,12 +12642,15 @@
       "admin.monitor.LoginLogListReq": {
         "properties": {
           "beginTime": {
+            "maxLength": 40,
             "type": "string"
           },
           "endTime": {
+            "maxLength": 40,
             "type": "string"
           },
           "ip": {
+            "maxLength": 64,
             "type": "string"
           },
           "page": {
@@ -12216,6 +12671,7 @@
             "type": "integer"
           },
           "username": {
+            "maxLength": 64,
             "type": "string"
           }
         },
@@ -12711,6 +13167,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -12772,9 +13229,11 @@
       "admin.monitor.OperLogListReq": {
         "properties": {
           "beginTime": {
+            "maxLength": 40,
             "type": "string"
           },
           "endTime": {
+            "maxLength": 40,
             "type": "string"
           },
           "page": {
@@ -12802,9 +13261,11 @@
             "type": "integer"
           },
           "title": {
+            "maxLength": 128,
             "type": "string"
           },
           "username": {
+            "maxLength": 64,
             "type": "string"
           }
         },
@@ -13156,15 +13617,19 @@
       "admin.platform.PlatformAuditListReq": {
         "properties": {
           "action": {
+            "maxLength": 64,
             "type": "string"
           },
           "beginTime": {
+            "maxLength": 40,
             "type": "string"
           },
           "endTime": {
+            "maxLength": 40,
             "type": "string"
           },
           "module": {
+            "maxLength": 64,
             "type": "string"
           },
           "page": {
@@ -13181,9 +13646,11 @@
             "type": "integer"
           },
           "targetId": {
+            "maxLength": 128,
             "type": "string"
           },
           "traceId": {
+            "maxLength": 128,
             "type": "string"
           }
         },
@@ -13283,6 +13750,7 @@
             "type": "integer"
           },
           "phone": {
+            "maxLength": 32,
             "type": "string"
           },
           "requestId": {
@@ -13290,9 +13758,11 @@
             "type": "string"
           },
           "status": {
+            "maxLength": 16,
             "type": "string"
           },
           "templateCode": {
+            "maxLength": 64,
             "type": "string"
           }
         },
@@ -13323,6 +13793,7 @@
             "additionalProperties": {
               "type": "string"
             },
+            "maxLength": 20,
             "type": "object"
           }
         },
@@ -13348,9 +13819,11 @@
       "admin.sms.SendReq": {
         "properties": {
           "phone": {
+            "maxLength": 32,
             "type": "string"
           },
           "requestId": {
+            "maxLength": 64,
             "pattern": "^[A-Za-z0-9_-]{16,64}$",
             "type": "string"
           },
@@ -13362,6 +13835,7 @@
             "additionalProperties": {
               "type": "string"
             },
+            "maxLength": 20,
             "type": "object"
           }
         },
@@ -13390,6 +13864,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -13466,6 +13941,7 @@
             "type": "string"
           },
           "keyword": {
+            "maxLength": 100,
             "type": "string"
           },
           "page": {
@@ -13514,9 +13990,11 @@
       "admin.sms.TemplateSaveReq": {
         "properties": {
           "code": {
+            "maxLength": 64,
             "type": "string"
           },
           "content": {
+            "maxLength": 1000,
             "type": "string"
           },
           "id": {
@@ -13524,15 +14002,19 @@
             "type": "integer"
           },
           "name": {
+            "maxLength": 128,
             "type": "string"
           },
           "providerTemplateId": {
+            "maxLength": 128,
             "type": "string"
           },
           "remark": {
+            "maxLength": 500,
             "type": "string"
           },
           "signature": {
+            "maxLength": 64,
             "type": "string"
           },
           "status": {
@@ -13567,6 +14049,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           },
           "status": {
@@ -13595,6 +14078,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -13669,6 +14153,7 @@
             "type": "string"
           },
           "keyword": {
+            "maxLength": 100,
             "type": "string"
           },
           "page": {
@@ -13709,9 +14194,11 @@
       "admin.sms.VariableSaveReq": {
         "properties": {
           "code": {
+            "maxLength": 64,
             "type": "string"
           },
           "example": {
+            "maxLength": 255,
             "type": "string"
           },
           "id": {
@@ -13719,9 +14206,11 @@
             "type": "integer"
           },
           "name": {
+            "maxLength": 128,
             "type": "string"
           },
           "remark": {
+            "maxLength": 500,
             "type": "string"
           },
           "status": {
@@ -13755,6 +14244,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           },
           "status": {
@@ -13862,12 +14352,14 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 128,
             "type": "array"
           },
           "values": {
             "additionalProperties": {
               "type": "string"
             },
+            "maxLength": 100,
             "type": "object"
           }
         },
@@ -13995,6 +14487,7 @@
             "type": "integer"
           },
           "resource": {
+            "maxLength": 64,
             "type": "string"
           },
           "targetTenantId": {
@@ -14036,10 +14529,12 @@
             "items": {
               "type": "string"
             },
-            "maxItems": 100,
+            "maxItems": 64,
+            "minItems": 0,
             "type": "array"
           },
           "resource": {
+            "maxLength": 64,
             "type": "string"
           },
           "targetTenantId": {
@@ -14078,10 +14573,12 @@
             "items": {
               "type": "string"
             },
-            "maxItems": 100,
+            "maxItems": 64,
+            "minItems": 0,
             "type": "array"
           },
           "resource": {
+            "maxLength": 64,
             "type": "string"
           },
           "targetTenantId": {
@@ -14106,10 +14603,12 @@
             "items": {
               "type": "string"
             },
-            "maxItems": 100,
+            "maxItems": 64,
+            "minItems": 0,
             "type": "array"
           },
           "resource": {
+            "maxLength": 64,
             "type": "string"
           },
           "targetTenantId": {
@@ -14135,6 +14634,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -14168,6 +14668,7 @@
             "type": "integer"
           },
           "remark": {
+            "maxLength": 500,
             "type": "string"
           },
           "sort": {
@@ -14394,6 +14895,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           },
           "status": {
@@ -14422,6 +14924,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -14441,6 +14944,7 @@
             "type": "string"
           },
           "dictType": {
+            "maxLength": 64,
             "pattern": "^[a-z][a-z0-9_]{0,63}$",
             "type": "string"
           },
@@ -14559,6 +15063,7 @@
             "type": "string"
           },
           "dictType": {
+            "maxLength": 64,
             "type": "string"
           },
           "filters": {
@@ -14567,6 +15072,7 @@
             "type": "string"
           },
           "label": {
+            "maxLength": 128,
             "type": "string"
           },
           "page": {
@@ -14621,6 +15127,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           },
           "status": {
@@ -14665,6 +15172,7 @@
       "admin.system.DictOptionsReq": {
         "properties": {
           "types": {
+            "maxLength": 1300,
             "type": "string"
           }
         },
@@ -14690,18 +15198,22 @@
       "admin.system.DictTransferItem": {
         "properties": {
           "cssClass": {
+            "maxLength": 128,
             "type": "string"
           },
           "isDefault": {
             "type": "boolean"
           },
           "label": {
+            "maxLength": 128,
             "type": "string"
           },
           "listClass": {
+            "maxLength": 128,
             "type": "string"
           },
           "remark": {
+            "maxLength": 500,
             "type": "string"
           },
           "sort": {
@@ -14713,6 +15225,7 @@
             "type": "integer"
           },
           "value": {
+            "maxLength": 128,
             "type": "string"
           }
         },
@@ -14724,12 +15237,15 @@
             "items": {
               "$ref": "#/components/schemas/admin.system.DictTransferItem"
             },
+            "maxItems": 1000,
             "type": "array"
           },
           "name": {
+            "maxLength": 64,
             "type": "string"
           },
           "remark": {
+            "maxLength": 500,
             "type": "string"
           },
           "sort": {
@@ -14741,6 +15257,7 @@
             "type": "integer"
           },
           "type": {
+            "maxLength": 64,
             "type": "string"
           }
         },
@@ -14753,6 +15270,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -14794,6 +15312,7 @@
             "type": "integer"
           },
           "type": {
+            "maxLength": 64,
             "pattern": "^[a-z][a-z0-9_]{0,63}$",
             "type": "string"
           }
@@ -14815,6 +15334,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -14840,6 +15360,7 @@
             "items": {
               "$ref": "#/components/schemas/admin.system.DictTransferType"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -14926,6 +15447,7 @@
             "type": "string"
           },
           "name": {
+            "maxLength": 64,
             "type": "string"
           },
           "page": {
@@ -14946,6 +15468,7 @@
             "type": "integer"
           },
           "type": {
+            "maxLength": 64,
             "type": "string"
           }
         },
@@ -14973,6 +15496,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           },
           "status": {
@@ -15138,6 +15662,7 @@
           },
           "query": {
             "additionalProperties": true,
+            "maxLength": 20,
             "type": "object"
           }
         },
@@ -15253,6 +15778,7 @@
             "type": "boolean"
           },
           "exportType": {
+            "maxLength": 64,
             "type": "string"
           },
           "page": {
@@ -15269,6 +15795,7 @@
             "type": "integer"
           },
           "status": {
+            "maxLength": 16,
             "type": "string"
           }
         },
@@ -15522,6 +16049,7 @@
       "admin.system.IdentityAccountsReq": {
         "properties": {
           "keyword": {
+            "maxLength": 100,
             "type": "string"
           },
           "page": {
@@ -15539,6 +16067,7 @@
             "type": "string"
           },
           "status": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -15602,54 +16131,69 @@
       "admin.system.IdentityConnectionConfig": {
         "properties": {
           "agentId": {
+            "maxLength": 512,
             "type": "string"
           },
           "allowedGroups": {
             "items": {
               "type": "string"
             },
+            "maxItems": 512,
             "type": "array"
           },
           "appId": {
+            "maxLength": 512,
             "type": "string"
           },
           "bindDn": {
+            "maxLength": 1024,
             "type": "string"
           },
           "caPem": {
+            "maxLength": 32768,
             "type": "string"
           },
           "corpId": {
+            "maxLength": 512,
             "type": "string"
           },
           "departmentAttribute": {
+            "maxLength": 128,
             "type": "string"
           },
           "departmentValues": {
             "additionalProperties": {
               "type": "string"
             },
+            "maxLength": 2000,
             "type": "object"
           },
           "deptBase": {
+            "maxLength": 1024,
             "type": "string"
           },
           "directoryAppId": {
+            "maxLength": 512,
             "type": "string"
           },
           "directorySecret": {
+            "maxLength": 32768,
             "type": "string"
           },
           "directoryUser": {
+            "maxLength": 512,
             "type": "string"
           },
           "disabledAttr": {
+            "maxLength": 128,
             "type": "string"
           },
           "disabledValue": {
+            "maxLength": 512,
             "type": "string"
           },
           "emailAttr": {
+            "maxLength": 128,
             "type": "string"
           },
           "federation": {
@@ -15661,27 +16205,35 @@
             "nullable": true
           },
           "flavor": {
+            "maxLength": 16,
             "type": "string"
           },
           "groupBase": {
+            "maxLength": 1024,
             "type": "string"
           },
           "idAttr": {
+            "maxLength": 128,
             "type": "string"
           },
           "issuerUrl": {
+            "maxLength": 2048,
             "type": "string"
           },
           "kind": {
+            "maxLength": 16,
             "type": "string"
           },
           "ldapUrl": {
+            "maxLength": 2048,
             "type": "string"
           },
           "loginAttr": {
+            "maxLength": 128,
             "type": "string"
           },
           "nameAttr": {
+            "maxLength": 128,
             "type": "string"
           },
           "organization": {
@@ -15694,30 +16246,38 @@
             "nullable": true
           },
           "phoneAttr": {
+            "maxLength": 128,
             "type": "string"
           },
           "redirectUrl": {
+            "maxLength": 2048,
             "type": "string"
           },
           "rootIds": {
             "items": {
               "type": "string"
             },
+            "maxItems": 512,
             "type": "array"
           },
           "secret": {
+            "maxLength": 32768,
             "type": "string"
           },
           "tlsMode": {
+            "maxLength": 16,
             "type": "string"
           },
           "userBase": {
+            "maxLength": 1024,
             "type": "string"
           },
           "userFilter": {
+            "maxLength": 2048,
             "type": "string"
           },
           "userQuery": {
+            "maxLength": 2048,
             "type": "string"
           }
         },
@@ -15775,6 +16335,7 @@
             "type": "string"
           },
           "kind": {
+            "maxLength": 16,
             "type": "string"
           },
           "lastError": {
@@ -15789,6 +16350,7 @@
             "items": {
               "$ref": "#/components/schemas/admin.system.IdentityMapping"
             },
+            "maxItems": 2000,
             "type": "array"
           },
           "maxRevokePercent": {
@@ -15796,6 +16358,7 @@
             "type": "integer"
           },
           "name": {
+            "maxLength": 64,
             "type": "string"
           },
           "rootDeptId": {
@@ -15823,12 +16386,14 @@
       "admin.system.IdentityFederationConfig": {
         "properties": {
           "authorizationUrl": {
+            "maxLength": 2048,
             "type": "string"
           },
           "fields": {
             "$ref": "#/components/schemas/admin.system.IdentityFederationFields"
           },
           "jwksUrl": {
+            "maxLength": 2048,
             "type": "string"
           },
           "saml": {
@@ -15838,15 +16403,19 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 256,
             "type": "array"
           },
           "tokenAuthMethod": {
+            "maxLength": 32,
             "type": "string"
           },
           "tokenUrl": {
+            "maxLength": 2048,
             "type": "string"
           },
           "userInfoUrl": {
+            "maxLength": 2048,
             "type": "string"
           }
         },
@@ -15855,27 +16424,35 @@
       "admin.system.IdentityFederationFields": {
         "properties": {
           "active": {
+            "maxLength": 512,
             "type": "string"
           },
           "activeValue": {
+            "maxLength": 512,
             "type": "string"
           },
           "email": {
+            "maxLength": 512,
             "type": "string"
           },
           "groups": {
+            "maxLength": 512,
             "type": "string"
           },
           "name": {
+            "maxLength": 512,
             "type": "string"
           },
           "phone": {
+            "maxLength": 512,
             "type": "string"
           },
           "subject": {
+            "maxLength": 512,
             "type": "string"
           },
           "username": {
+            "maxLength": 512,
             "type": "string"
           }
         },
@@ -15884,6 +16461,7 @@
       "admin.system.IdentityItemsReq": {
         "properties": {
           "keyword": {
+            "maxLength": 100,
             "type": "string"
           },
           "page": {
@@ -15901,6 +16479,7 @@
             "type": "string"
           },
           "status": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -15924,6 +16503,7 @@
       "admin.system.IdentityListReq": {
         "properties": {
           "keyword": {
+            "maxLength": 100,
             "type": "string"
           },
           "page": {
@@ -15941,6 +16521,7 @@
             "type": "string"
           },
           "status": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -15964,6 +16545,7 @@
       "admin.system.IdentityMapping": {
         "properties": {
           "externalGroup": {
+            "maxLength": 512,
             "type": "string"
           },
           "id": {
@@ -16022,9 +16604,11 @@
             "items": {
               "$ref": "#/components/schemas/admin.system.IdentityOrganizationMapping"
             },
+            "maxItems": 20000,
             "type": "array"
           },
           "mode": {
+            "maxLength": 16,
             "type": "string"
           },
           "rootDeptId": {
@@ -16039,6 +16623,7 @@
             "type": "string"
           },
           "externalId": {
+            "maxLength": 512,
             "type": "string"
           }
         },
@@ -16092,6 +16677,7 @@
       "admin.system.IdentityQuery": {
         "properties": {
           "keyword": {
+            "maxLength": 100,
             "type": "string"
           },
           "page": {
@@ -16109,6 +16695,7 @@
             "type": "string"
           },
           "status": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -16134,6 +16721,7 @@
       "admin.system.IdentityRunsReq": {
         "properties": {
           "keyword": {
+            "maxLength": 100,
             "type": "string"
           },
           "page": {
@@ -16151,6 +16739,7 @@
             "type": "string"
           },
           "status": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -16174,18 +16763,23 @@
       "admin.system.IdentitySAMLConfig": {
         "properties": {
           "acsUrl": {
+            "maxLength": 2048,
             "type": "string"
           },
           "certificate": {
+            "maxLength": 32768,
             "type": "string"
           },
           "idpCert": {
+            "maxLength": 32768,
             "type": "string"
           },
           "nameIdFormat": {
+            "maxLength": 64,
             "type": "string"
           },
           "ssoUrl": {
+            "maxLength": 2048,
             "type": "string"
           }
         },
@@ -16203,12 +16797,14 @@
             "type": "string"
           },
           "kind": {
+            "maxLength": 16,
             "type": "string"
           },
           "mappings": {
             "items": {
               "$ref": "#/components/schemas/admin.system.IdentityMapping"
             },
+            "maxItems": 2000,
             "type": "array"
           },
           "maxRevokePercent": {
@@ -16216,6 +16812,7 @@
             "type": "integer"
           },
           "name": {
+            "maxLength": 64,
             "type": "string"
           },
           "staleSeconds": {
@@ -16257,12 +16854,14 @@
             "type": "string"
           },
           "kind": {
+            "maxLength": 16,
             "type": "string"
           },
           "mappings": {
             "items": {
               "$ref": "#/components/schemas/admin.system.IdentityMapping"
             },
+            "maxItems": 2000,
             "type": "array"
           },
           "maxRevokePercent": {
@@ -16270,6 +16869,7 @@
             "type": "integer"
           },
           "name": {
+            "maxLength": 64,
             "type": "string"
           },
           "staleSeconds": {
@@ -16313,6 +16913,7 @@
             "type": "string"
           },
           "kind": {
+            "maxLength": 16,
             "type": "string"
           },
           "lastError": {
@@ -16327,6 +16928,7 @@
             "items": {
               "$ref": "#/components/schemas/admin.system.IdentityMapping"
             },
+            "maxItems": 2000,
             "type": "array"
           },
           "maxRevokePercent": {
@@ -16334,6 +16936,7 @@
             "type": "integer"
           },
           "name": {
+            "maxLength": 64,
             "type": "string"
           },
           "rootDeptId": {
@@ -16489,6 +17092,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -16554,6 +17158,7 @@
             "type": "string"
           },
           "remark": {
+            "maxLength": 500,
             "type": "string"
           },
           "sort": {
@@ -16766,6 +17371,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 1000,
             "type": "array"
           },
           "pid": {
@@ -16790,6 +17396,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           },
           "status": {
@@ -16818,6 +17425,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -16857,6 +17465,7 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 16,
             "type": "array"
           },
           "smsTemplateId": {
@@ -16870,6 +17479,7 @@
               "type": "string"
             },
             "description": "仅选择 sms 渠道时保存；服务层限制最多20个变量，变量名最长64个字符，变量值最长512个字符",
+            "maxLength": 20,
             "type": "object"
           }
         },
@@ -16917,6 +17527,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 500,
             "type": "array"
           },
           "targetType": {
@@ -17102,6 +17713,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -17240,6 +17852,7 @@
             "type": "string"
           },
           "title": {
+            "maxLength": 128,
             "type": "string"
           },
           "type": {
@@ -17623,6 +18236,7 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 16,
             "type": "array"
           },
           "code": {
@@ -17857,6 +18471,7 @@
             "additionalProperties": {
               "type": "string"
             },
+            "maxLength": 30,
             "type": "object"
           }
         },
@@ -18266,7 +18881,8 @@
             "items": {
               "type": "string"
             },
-            "maxItems": 100,
+            "maxItems": 128,
+            "minItems": 0,
             "type": "array"
           },
           "remark": {
@@ -18340,7 +18956,8 @@
             "items": {
               "type": "string"
             },
-            "maxItems": 100,
+            "maxItems": 128,
+            "minItems": 0,
             "type": "array"
           }
         },
@@ -18504,7 +19121,8 @@
             "items": {
               "type": "string"
             },
-            "maxItems": 100,
+            "maxItems": 128,
+            "minItems": 0,
             "type": "array"
           },
           "remark": {
@@ -18550,6 +19168,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -18577,6 +19196,7 @@
             "type": "string"
           },
           "remark": {
+            "maxLength": 500,
             "type": "string"
           },
           "sort": {
@@ -18667,6 +19287,7 @@
             "type": "string"
           },
           "name": {
+            "maxLength": 64,
             "type": "string"
           },
           "page": {
@@ -18711,6 +19332,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           },
           "status": {
@@ -18821,6 +19443,7 @@
             "type": "string"
           },
           "status": {
+            "maxLength": 16,
             "type": "string"
           }
         },
@@ -18897,6 +19520,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           },
           "queue": {
@@ -18925,6 +19549,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -19046,6 +19671,7 @@
             "type": "string"
           },
           "name": {
+            "maxLength": 64,
             "type": "string"
           },
           "page": {
@@ -19094,6 +19720,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -19118,6 +19745,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -19194,6 +19822,7 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 64,
             "type": "array"
           },
           "catalogVersion": {
@@ -19227,6 +19856,7 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 128,
             "type": "array"
           },
           "id": {
@@ -19238,6 +19868,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 2000,
             "type": "array"
           },
           "name": {
@@ -19245,6 +19876,7 @@
             "type": "string"
           },
           "remark": {
+            "maxLength": 500,
             "type": "string"
           },
           "sort": {
@@ -19292,6 +19924,7 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 64,
             "type": "array"
           },
           "catalogVersion": {
@@ -19325,6 +19958,7 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 128,
             "type": "array"
           },
           "id": {
@@ -19336,6 +19970,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 2000,
             "type": "array"
           },
           "name": {
@@ -19343,6 +19978,7 @@
             "type": "string"
           },
           "remark": {
+            "maxLength": 500,
             "type": "string"
           },
           "sort": {
@@ -19455,6 +20091,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           },
           "status": {
@@ -19568,9 +20205,11 @@
       "admin.system.StorageConfigEditReq": {
         "properties": {
           "accessKey": {
+            "maxLength": 255,
             "type": "string"
           },
           "bucket": {
+            "maxLength": 128,
             "type": "string"
           },
           "driver": {
@@ -19583,6 +20222,7 @@
             "type": "string"
           },
           "endpoint": {
+            "maxLength": 255,
             "type": "string"
           },
           "id": {
@@ -19590,15 +20230,19 @@
             "type": "integer"
           },
           "localPath": {
+            "maxLength": 255,
             "type": "string"
           },
           "name": {
+            "maxLength": 64,
             "type": "string"
           },
           "publicBaseUrl": {
+            "maxLength": 255,
             "type": "string"
           },
           "region": {
+            "maxLength": 64,
             "type": "string"
           },
           "remark": {
@@ -19606,6 +20250,7 @@
             "type": "string"
           },
           "secretKey": {
+            "maxLength": 255,
             "type": "string"
           },
           "status": {
@@ -19878,6 +20523,7 @@
             "type": "string"
           },
           "oldPassword": {
+            "maxLength": 128,
             "type": "string"
           }
         },
@@ -19898,6 +20544,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -19922,6 +20569,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -19942,6 +20590,7 @@
           },
           "deptId": {
             "format": "int64",
+            "minimum": 0,
             "type": "integer"
           },
           "deptScopeIds": {
@@ -19949,6 +20598,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 1000,
             "type": "array"
           },
           "email": {
@@ -19971,6 +20621,7 @@
             "type": "integer"
           },
           "password": {
+            "maxLength": 128,
             "type": "string"
           },
           "phone": {
@@ -19987,6 +20638,7 @@
             "type": "string"
           },
           "remark": {
+            "maxLength": 500,
             "type": "string"
           },
           "roleIds": {
@@ -19994,6 +20646,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 1000,
             "type": "array"
           },
           "sort": {
@@ -20203,6 +20856,7 @@
             "type": "string"
           },
           "realName": {
+            "maxLength": 64,
             "type": "string"
           },
           "roleId": {
@@ -20215,6 +20869,7 @@
             "type": "integer"
           },
           "username": {
+            "maxLength": 64,
             "type": "string"
           }
         },
@@ -20340,9 +20995,11 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 20,
             "type": "array"
           },
           "password": {
+            "maxLength": 128,
             "type": "string"
           }
         },
@@ -20363,6 +21020,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           },
           "status": {
@@ -20406,6 +21064,7 @@
       "admin.tenant.TenantBackupDownloadReq": {
         "properties": {
           "id": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -20421,9 +21080,11 @@
       "admin.tenant.TenantBackupExportReq": {
         "properties": {
           "remark": {
+            "maxLength": 500,
             "type": "string"
           },
           "tenantId": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -20526,12 +21187,15 @@
             "type": "integer"
           },
           "status": {
+            "maxLength": 16,
             "type": "string"
           },
           "tenantId": {
+            "maxLength": 32,
             "type": "string"
           },
           "type": {
+            "maxLength": 16,
             "type": "string"
           }
         },
@@ -20555,12 +21219,15 @@
       "admin.tenant.TenantBackupRestoreReq": {
         "properties": {
           "id": {
+            "maxLength": 32,
             "type": "string"
           },
           "name": {
+            "maxLength": 100,
             "type": "string"
           },
           "tenantId": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -20583,6 +21250,8 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 32,
+            "minItems": 0,
             "type": "array"
           }
         },
@@ -20598,6 +21267,7 @@
       "admin.tenant.TenantDetailReq": {
         "properties": {
           "id": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -20671,18 +21341,23 @@
       "admin.tenant.TenantEditReq": {
         "properties": {
           "contactEmail": {
+            "maxLength": 100,
             "type": "string"
           },
           "contactName": {
+            "maxLength": 50,
             "type": "string"
           },
           "contactPhone": {
+            "maxLength": 20,
             "type": "string"
           },
           "domain": {
+            "maxLength": 200,
             "type": "string"
           },
           "expireAt": {
+            "maxLength": 40,
             "type": "string"
           },
           "graceDays": {
@@ -20691,19 +21366,24 @@
             "type": "integer"
           },
           "id": {
+            "maxLength": 32,
             "type": "string"
           },
           "name": {
+            "maxLength": 100,
             "type": "string"
           },
           "packageId": {
+            "maxLength": 32,
             "type": "string"
           },
           "remark": {
+            "maxLength": 500,
             "type": "string"
           },
           "schemaMode": {
             "default": "shared",
+            "maxLength": 20,
             "type": "string"
           },
           "sort": {
@@ -20797,15 +21477,19 @@
       "admin.tenant.TenantListReq": {
         "properties": {
           "contactName": {
+            "maxLength": 50,
             "type": "string"
           },
           "id": {
+            "maxLength": 32,
             "type": "string"
           },
           "name": {
+            "maxLength": 100,
             "type": "string"
           },
           "packageId": {
+            "maxLength": 32,
             "type": "string"
           },
           "page": {
@@ -20822,6 +21506,7 @@
             "type": "integer"
           },
           "schemaMode": {
+            "maxLength": 20,
             "type": "string"
           },
           "status": {
@@ -20852,6 +21537,8 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 32,
+            "minItems": 0,
             "type": "array"
           }
         },
@@ -20867,6 +21554,7 @@
       "admin.tenant.TenantPackageDetailReq": {
         "properties": {
           "id": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -20937,9 +21625,11 @@
             "type": "boolean"
           },
           "code": {
+            "maxLength": 50,
             "type": "string"
           },
           "id": {
+            "maxLength": 32,
             "type": "string"
           },
           "maxStorage": {
@@ -20957,6 +21647,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 1000,
             "type": "array"
           },
           "monthlyPriceCents": {
@@ -20965,9 +21656,11 @@
             "type": "integer"
           },
           "name": {
+            "maxLength": 100,
             "type": "string"
           },
           "remark": {
+            "maxLength": 500,
             "type": "string"
           },
           "sort": {
@@ -21057,9 +21750,11 @@
       "admin.tenant.TenantPackageListReq": {
         "properties": {
           "code": {
+            "maxLength": 50,
             "type": "string"
           },
           "name": {
+            "maxLength": 100,
             "type": "string"
           },
           "page": {
@@ -21103,6 +21798,8 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 32,
+            "minItems": 0,
             "type": "array"
           },
           "status": {
@@ -21127,6 +21824,7 @@
       "admin.tenant.TenantPackageSyncPreviewReq": {
         "properties": {
           "id": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -21165,6 +21863,7 @@
       "admin.tenant.TenantPackageSyncReq": {
         "properties": {
           "id": {
+            "maxLength": 32,
             "type": "string"
           },
           "removeMissing": {
@@ -21188,9 +21887,11 @@
       "admin.tenant.TenantPublicConfigReq": {
         "properties": {
           "host": {
+            "maxLength": 255,
             "type": "string"
           },
           "tenantId": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -21270,9 +21971,11 @@
             "items": {
               "$ref": "#/components/schemas/admin.tenant.TenantQuotaParam"
             },
+            "maxItems": 20,
             "type": "array"
           },
           "tenantId": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -21320,6 +22023,7 @@
       "admin.tenant.TenantQuotaParam": {
         "properties": {
           "key": {
+            "maxLength": 50,
             "type": "string"
           },
           "value": {
@@ -21376,6 +22080,7 @@
             "type": "integer"
           },
           "tenantId": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -21402,6 +22107,7 @@
       "admin.tenant.TenantRenewReq": {
         "properties": {
           "id": {
+            "maxLength": 32,
             "type": "string"
           },
           "months": {
@@ -21411,6 +22117,7 @@
             "type": "integer"
           },
           "remark": {
+            "maxLength": 500,
             "type": "string"
           }
         },
@@ -21431,6 +22138,7 @@
       "admin.tenant.TenantStatsReq": {
         "properties": {
           "id": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -21455,6 +22163,7 @@
       "admin.tenant.TenantStatusReq": {
         "properties": {
           "id": {
+            "maxLength": 32,
             "type": "string"
           },
           "status": {
@@ -21482,6 +22191,7 @@
         "properties": {
           "token": {
             "description": "短期、单附件访问凭证",
+            "maxLength": 4096,
             "type": "string"
           }
         },
@@ -21509,21 +22219,28 @@
       "api.config.v1.ConfigReq": {
         "properties": {
           "appId": {
+            "maxLength": 64,
             "type": "string"
           },
           "cluster": {
+            "maxLength": 64,
             "type": "string"
           },
           "dataCenter": {
+            "maxLength": 64,
             "type": "string"
           },
           "labels": {
+            "description": "JSON 对象，最多 20 个键，键不超过 64 个字符，值不超过 256 个字符",
+            "maxLength": 8192,
             "type": "string"
           },
           "namespace": {
+            "maxLength": 128,
             "type": "string"
           },
           "releaseKey": {
+            "maxLength": 64,
             "type": "string"
           }
         },
@@ -21555,16 +22272,21 @@
       "api.config.v1.NotificationsReq": {
         "properties": {
           "appId": {
+            "maxLength": 64,
             "type": "string"
           },
           "cluster": {
             "default": "default",
+            "maxLength": 64,
             "type": "string"
           },
           "dataCenter": {
+            "maxLength": 64,
             "type": "string"
           },
           "notifications": {
+            "description": "JSON 数组，最多订阅 100 个命名空间",
+            "maxLength": 32768,
             "type": "string"
           }
         },
@@ -21583,24 +22305,32 @@
       "api.config.v1.RawConfigReq": {
         "properties": {
           "appId": {
+            "maxLength": 64,
             "type": "string"
           },
           "cluster": {
+            "maxLength": 64,
             "type": "string"
           },
           "dataCenter": {
+            "maxLength": 64,
             "type": "string"
           },
           "format": {
+            "maxLength": 16,
             "type": "string"
           },
           "labels": {
+            "description": "JSON 对象，最多 20 个键，键不超过 64 个字符，值不超过 256 个字符",
+            "maxLength": 8192,
             "type": "string"
           },
           "namespace": {
+            "maxLength": 128,
             "type": "string"
           },
           "releaseKey": {
+            "maxLength": 64,
             "type": "string"
           }
         },
@@ -21811,6 +22541,7 @@
       "api.content.v1.PortalArticleDetailReq": {
         "properties": {
           "host": {
+            "maxLength": 255,
             "type": "string"
           },
           "id": {
@@ -21818,9 +22549,11 @@
             "type": "integer"
           },
           "slug": {
+            "maxLength": 220,
             "type": "string"
           },
           "tenantId": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -21837,9 +22570,11 @@
       "api.content.v1.PortalArticleListReq": {
         "properties": {
           "host": {
+            "maxLength": 255,
             "type": "string"
           },
           "keyword": {
+            "maxLength": 100,
             "type": "string"
           },
           "page": {
@@ -21856,9 +22591,11 @@
             "type": "integer"
           },
           "tenantId": {
+            "maxLength": 32,
             "type": "string"
           },
           "type": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -21882,9 +22619,11 @@
       "api.content.v1.PortalHomeReq": {
         "properties": {
           "host": {
+            "maxLength": 255,
             "type": "string"
           },
           "tenantId": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -21916,9 +22655,11 @@
       "api.content.v1.PortalSiteConfigReq": {
         "properties": {
           "host": {
+            "maxLength": 255,
             "type": "string"
           },
           "tenantId": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -21995,6 +22736,7 @@
             "type": "string"
           },
           "tenantId": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -22094,6 +22836,7 @@
             "type": "string"
           },
           "tenantId": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -22117,6 +22860,7 @@
       "api.docs.v1.TreeReq": {
         "properties": {
           "tenantId": {
+            "maxLength": 32,
             "type": "string"
           }
         },
@@ -22162,7 +22906,8 @@
             "type": "object"
           },
           "requestId": {
-            "maxLength": 128,
+            "description": "请求幂等键，最多 64 个字符；同一任务重复提交相同的幂等键只创建一次执行",
+            "maxLength": 64,
             "minLength": 1,
             "type": "string"
           }
@@ -22236,6 +22981,8 @@
             "type": "string"
           },
           "state": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           }
         },
@@ -22252,12 +22999,18 @@
       "api.member.v1.AuthBindReq": {
         "properties": {
           "grant": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           },
           "newGrant": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           },
           "verifier": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           }
         },
@@ -22328,9 +23081,13 @@
             "type": "string"
           },
           "ticket": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           },
           "verifier": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           }
         },
@@ -22350,9 +23107,13 @@
             "type": "string"
           },
           "ticket": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           },
           "verifier": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           }
         },
@@ -22398,6 +23159,8 @@
       "api.member.v1.AuthEntryReq": {
         "properties": {
           "ticket": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           }
         },
@@ -22448,6 +23211,8 @@
             "type": "string"
           },
           "entry": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           }
         },
@@ -22556,9 +23321,13 @@
             "type": "string"
           },
           "ticket": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           },
           "verifier": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           }
         },
@@ -22574,6 +23343,8 @@
       "api.member.v1.AuthResumeReq": {
         "properties": {
           "ticket": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           }
         },
@@ -22613,6 +23384,8 @@
       "api.member.v1.AuthSetPasswordReq": {
         "properties": {
           "grant": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           },
           "password": {
@@ -22633,6 +23406,8 @@
             "type": "string"
           },
           "challenge": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           },
           "providerId": {
@@ -22683,6 +23458,8 @@
       "api.member.v1.AuthUnbindReq": {
         "properties": {
           "grant": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           },
           "identityId": {
@@ -22769,9 +23546,11 @@
       "api.member.v1.ChangePasswordReq": {
         "properties": {
           "newPassword": {
+            "maxLength": 128,
             "type": "string"
           },
           "oldPassword": {
+            "maxLength": 128,
             "type": "string"
           }
         },
@@ -22886,10 +23665,12 @@
       "api.member.v1.NoticeReadReq": {
         "properties": {
           "ids": {
+            "description": "为空表示全部标记已读",
             "items": {
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -22957,6 +23738,8 @@
             "type": "integer"
           },
           "grant": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           },
           "newGrant": {
@@ -22976,6 +23759,8 @@
             "type": "integer"
           },
           "grant": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           },
           "newGrant": {
@@ -22995,6 +23780,8 @@
             "type": "integer"
           },
           "grant": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           },
           "newGrant": {
@@ -23010,6 +23797,8 @@
       "api.member.v1.PhoneUnbindReq": {
         "properties": {
           "grant": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           }
         },
@@ -23079,12 +23868,15 @@
       "api.member.v1.PortalMemberLoginReq": {
         "properties": {
           "password": {
+            "maxLength": 128,
             "type": "string"
           },
           "tenantId": {
+            "maxLength": 32,
             "type": "string"
           },
           "username": {
+            "maxLength": 100,
             "type": "string"
           }
         },
@@ -23190,27 +23982,35 @@
       "api.member.v1.PortalMemberRegisterReq": {
         "properties": {
           "birthday": {
+            "maxLength": 10,
             "type": "string"
           },
           "email": {
+            "maxLength": 160,
             "type": "string"
           },
           "nickname": {
+            "maxLength": 100,
             "type": "string"
           },
           "password": {
+            "maxLength": 128,
             "type": "string"
           },
           "phone": {
+            "maxLength": 32,
             "type": "string"
           },
           "realName": {
+            "maxLength": 100,
             "type": "string"
           },
           "tenantId": {
+            "maxLength": 32,
             "type": "string"
           },
           "username": {
+            "maxLength": 100,
             "type": "string"
           }
         },
@@ -23230,9 +24030,13 @@
             "type": "boolean"
           },
           "ticket": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           },
           "verifier": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           }
         },
@@ -23274,6 +24078,8 @@
             "type": "string"
           },
           "verifier": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           }
         },
@@ -23302,6 +24108,8 @@
             "type": "string"
           },
           "verifier": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           }
         },
@@ -23314,6 +24122,8 @@
       "api.member.v1.QRConfirmReq": {
         "properties": {
           "ticket": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           }
         },
@@ -23325,9 +24135,13 @@
       "api.member.v1.QRMobileStartReq": {
         "properties": {
           "challenge": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           },
           "ticket": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           }
         },
@@ -23356,6 +24170,8 @@
             "type": "string"
           },
           "verifier": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           }
         },
@@ -23395,6 +24211,8 @@
       "api.member.v1.QRScanReq": {
         "properties": {
           "ticket": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           }
         },
@@ -23406,6 +24224,8 @@
       "api.member.v1.QRStartReq": {
         "properties": {
           "completionChallenge": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           },
           "deviceHint": {
@@ -23413,6 +24233,8 @@
             "type": "string"
           },
           "pollChallenge": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           },
           "providerId": {
@@ -23452,6 +24274,8 @@
             "type": "boolean"
           },
           "grant": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           },
           "termsVersion": {
@@ -23459,6 +24283,8 @@
             "type": "string"
           },
           "verifier": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           }
         },
@@ -23480,6 +24306,8 @@
             "type": "string"
           },
           "challenge": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           },
           "phone": {
@@ -23536,9 +24364,13 @@
             "type": "integer"
           },
           "code": {
+            "maxLength": 6,
+            "minLength": 6,
             "type": "string"
           },
           "verifier": {
+            "maxLength": 43,
+            "minLength": 43,
             "type": "string"
           }
         },
@@ -23564,6 +24396,7 @@
             "type": "string"
           },
           "email": {
+            "maxLength": 160,
             "type": "string"
           },
           "gender": {
@@ -23580,6 +24413,7 @@
             "type": "string"
           },
           "phone": {
+            "maxLength": 32,
             "type": "string"
           },
           "realName": {
@@ -24735,6 +25569,7 @@
             "name": "collectedFrom",
             "required": false,
             "schema": {
+              "maxLength": 40,
               "type": "string"
             }
           },
@@ -24743,6 +25578,7 @@
             "name": "collectedTo",
             "required": false,
             "schema": {
+              "maxLength": 40,
               "type": "string"
             }
           }
@@ -24857,6 +25693,7 @@
             "name": "keyword",
             "required": false,
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           },
@@ -25337,6 +26174,7 @@
             "name": "keyword",
             "required": false,
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           },
@@ -25922,6 +26760,7 @@
                 "format": "int64",
                 "type": "integer"
               },
+              "maxItems": 100,
               "type": "array"
             }
           }
@@ -26036,6 +26875,7 @@
             "name": "name",
             "required": false,
             "schema": {
+              "maxLength": 255,
               "type": "string"
             }
           },
@@ -26044,6 +26884,7 @@
             "name": "ext",
             "required": false,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           },
@@ -26052,6 +26893,7 @@
             "name": "driver",
             "required": false,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           },
@@ -26060,6 +26902,7 @@
             "name": "uploader",
             "required": false,
             "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           },
@@ -26068,6 +26911,7 @@
             "name": "createdFrom",
             "required": false,
             "schema": {
+              "maxLength": 40,
               "type": "string"
             }
           },
@@ -26076,6 +26920,7 @@
             "name": "createdTo",
             "required": false,
             "schema": {
+              "maxLength": 40,
               "type": "string"
             }
           }
@@ -27565,6 +28410,7 @@
             "name": "keyword",
             "required": false,
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           },
@@ -27573,6 +28419,7 @@
             "name": "type",
             "required": false,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           },
@@ -29038,6 +29885,7 @@
             "name": "keyword",
             "required": false,
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           },
@@ -30001,6 +30849,7 @@
             "name": "keyword",
             "required": false,
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           }
@@ -30093,6 +30942,29 @@
             "required": true,
             "schema": {
               "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "format": "int32",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "maximum": 200,
+              "minimum": 1,
               "type": "integer"
             }
           }
@@ -31513,6 +32385,7 @@
             "name": "status",
             "required": false,
             "schema": {
+              "maxLength": 16,
               "type": "string"
             }
           },
@@ -31521,6 +32394,7 @@
             "name": "releaseType",
             "required": false,
             "schema": {
+              "maxLength": 16,
               "type": "string"
             }
           }
@@ -32091,6 +32965,7 @@
             "name": "keyword",
             "required": true,
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           },
@@ -32798,6 +33673,7 @@
             "name": "name",
             "required": false,
             "schema": {
+              "maxLength": 128,
               "type": "string"
             }
           },
@@ -32806,6 +33682,7 @@
             "name": "groupName",
             "required": false,
             "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           },
@@ -33223,6 +34100,7 @@
             "name": "taskName",
             "required": false,
             "schema": {
+              "maxLength": 128,
               "type": "string"
             }
           },
@@ -33231,6 +34109,7 @@
             "name": "invokeTarget",
             "required": false,
             "schema": {
+              "maxLength": 512,
               "type": "string"
             }
           }
@@ -33413,6 +34292,7 @@
             "name": "expression",
             "required": true,
             "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           }
@@ -33767,6 +34647,7 @@
             "name": "resource",
             "required": true,
             "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           },
@@ -35113,6 +35994,7 @@
             "name": "dictType",
             "required": false,
             "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           },
@@ -35121,6 +36003,7 @@
             "name": "label",
             "required": false,
             "schema": {
+              "maxLength": 128,
               "type": "string"
             }
           },
@@ -35221,6 +36104,7 @@
             "name": "types",
             "required": true,
             "schema": {
+              "maxLength": 1300,
               "type": "string"
             }
           }
@@ -35818,6 +36702,7 @@
             "name": "name",
             "required": false,
             "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           },
@@ -35826,6 +36711,7 @@
             "name": "type",
             "required": false,
             "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           },
@@ -36406,6 +37292,7 @@
             "name": "exportType",
             "required": false,
             "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           },
@@ -36414,6 +37301,7 @@
             "name": "status",
             "required": false,
             "schema": {
+              "maxLength": 16,
               "type": "string"
             }
           },
@@ -36625,6 +37513,7 @@
             "name": "keyword",
             "required": false,
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           },
@@ -36633,6 +37522,7 @@
             "name": "category",
             "required": false,
             "schema": {
+              "maxLength": 80,
               "type": "string"
             }
           },
@@ -36641,6 +37531,7 @@
             "name": "status",
             "required": false,
             "schema": {
+              "maxLength": 16,
               "type": "string"
             }
           },
@@ -36649,6 +37540,7 @@
             "name": "priority",
             "required": false,
             "schema": {
+              "maxLength": 16,
               "type": "string"
             }
           },
@@ -36657,6 +37549,7 @@
             "name": "view",
             "required": false,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           },
@@ -36692,6 +37585,7 @@
             "name": "createdFrom",
             "required": false,
             "schema": {
+              "maxLength": 40,
               "type": "string"
             }
           },
@@ -36700,6 +37594,7 @@
             "name": "createdTo",
             "required": false,
             "schema": {
+              "maxLength": 40,
               "type": "string"
             }
           },
@@ -37273,6 +38168,7 @@
             "name": "keyword",
             "required": false,
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           },
@@ -37281,6 +38177,7 @@
             "name": "category",
             "required": false,
             "schema": {
+              "maxLength": 80,
               "type": "string"
             }
           },
@@ -37289,6 +38186,7 @@
             "name": "status",
             "required": false,
             "schema": {
+              "maxLength": 16,
               "type": "string"
             }
           },
@@ -37297,6 +38195,7 @@
             "name": "priority",
             "required": false,
             "schema": {
+              "maxLength": 16,
               "type": "string"
             }
           },
@@ -37305,6 +38204,7 @@
             "name": "view",
             "required": false,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           },
@@ -37340,6 +38240,7 @@
             "name": "createdFrom",
             "required": false,
             "schema": {
+              "maxLength": 40,
               "type": "string"
             }
           },
@@ -37348,6 +38249,7 @@
             "name": "createdTo",
             "required": false,
             "schema": {
+              "maxLength": 40,
               "type": "string"
             }
           },
@@ -37468,6 +38370,7 @@
             "name": "keyword",
             "required": false,
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           },
@@ -37476,6 +38379,7 @@
             "name": "category",
             "required": false,
             "schema": {
+              "maxLength": 80,
               "type": "string"
             }
           },
@@ -37484,6 +38388,7 @@
             "name": "status",
             "required": false,
             "schema": {
+              "maxLength": 16,
               "type": "string"
             }
           },
@@ -37492,6 +38397,7 @@
             "name": "priority",
             "required": false,
             "schema": {
+              "maxLength": 16,
               "type": "string"
             }
           },
@@ -37500,6 +38406,7 @@
             "name": "view",
             "required": false,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           },
@@ -37535,6 +38442,7 @@
             "name": "createdFrom",
             "required": false,
             "schema": {
+              "maxLength": 40,
               "type": "string"
             }
           },
@@ -37543,6 +38451,7 @@
             "name": "createdTo",
             "required": false,
             "schema": {
+              "maxLength": 40,
               "type": "string"
             }
           },
@@ -38228,6 +39137,7 @@
             "name": "keyword",
             "required": false,
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           },
@@ -38252,6 +39162,7 @@
             "name": "status",
             "required": false,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           }
@@ -38727,6 +39638,7 @@
             "name": "keyword",
             "required": false,
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           },
@@ -38751,6 +39663,7 @@
             "name": "status",
             "required": false,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           }
@@ -38860,6 +39773,7 @@
             "name": "keyword",
             "required": false,
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           },
@@ -38884,6 +39798,7 @@
             "name": "status",
             "required": false,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           }
@@ -39361,6 +40276,7 @@
             "name": "keyword",
             "required": false,
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           },
@@ -39385,6 +40301,7 @@
             "name": "status",
             "required": false,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           }
@@ -39555,6 +40472,97 @@
         "x-permission": "system:identity-source:manage",
         "x-request-type": "IdentitySaveReq",
         "x-response-type": "IdentitySaveRes"
+      }
+    },
+    "/api/v1/admin/identity-source/status": {
+      "post": {
+        "operationId": "IdentityStatus",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.IdentityStatusReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.IdentityStatusRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "启用或停用身份源",
+        "tags": [
+          "身份源"
+        ],
+        "x-permission": "system:identity-source:manage",
+        "x-request-type": "IdentityStatusReq",
+        "x-response-type": "IdentityStatusRes"
       }
     },
     "/api/v1/admin/identity-source/test": {
@@ -40338,6 +41346,7 @@
             "name": "keyword",
             "required": false,
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           },
@@ -40870,6 +41879,7 @@
             "name": "startedFrom",
             "required": false,
             "schema": {
+              "maxLength": 40,
               "type": "string"
             }
           },
@@ -40878,6 +41888,7 @@
             "name": "startedTo",
             "required": false,
             "schema": {
+              "maxLength": 40,
               "type": "string"
             }
           }
@@ -41159,6 +42170,7 @@
             "name": "cursor",
             "required": false,
             "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           },
@@ -41168,6 +42180,7 @@
             "required": false,
             "schema": {
               "default": 200,
+              "description": "本页最多条数；本页日志内容累计超过 1 MiB 时提前结束并返回 hasMore",
               "format": "int32",
               "maximum": 1000,
               "minimum": 1,
@@ -41423,6 +42436,128 @@
         "x-response-type": "ExecutionRetryRes"
       }
     },
+    "/api/v1/admin/job-center/executions/shard-attempts": {
+      "get": {
+        "operationId": "ExecutionShardAttempts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "format": "int32",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "executionId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "shardId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.jobcenter.ExecutionShardAttemptsRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "分页读取分片的全部执行尝试",
+        "tags": [
+          "任务中心"
+        ],
+        "x-permission": "job-center:execution:list",
+        "x-request-type": "ExecutionShardAttemptsReq",
+        "x-response-type": "ExecutionShardAttemptsRes"
+      }
+    },
     "/api/v1/admin/job-center/executions/shard-result": {
       "get": {
         "operationId": "ExecutionShardResult",
@@ -41564,6 +42699,7 @@
             "name": "keyword",
             "required": false,
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           },
@@ -42501,6 +43637,7 @@
             "name": "username",
             "required": false,
             "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           },
@@ -42509,6 +43646,7 @@
             "name": "ip",
             "required": false,
             "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           },
@@ -42526,6 +43664,7 @@
             "name": "beginTime",
             "required": false,
             "schema": {
+              "maxLength": 40,
               "type": "string"
             }
           },
@@ -42534,6 +43673,7 @@
             "name": "endTime",
             "required": false,
             "schema": {
+              "maxLength": 40,
               "type": "string"
             }
           }
@@ -42794,6 +43934,7 @@
             "name": "changeType",
             "required": false,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           }
@@ -42987,6 +44128,7 @@
             "required": false,
             "schema": {
               "description": "签到时间下界（含），带时区的 RFC3339 时间戳",
+              "maxLength": 40,
               "type": "string"
             }
           },
@@ -42996,6 +44138,7 @@
             "required": false,
             "schema": {
               "description": "签到时间上界（不含），带时区的 RFC3339 时间戳",
+              "maxLength": 40,
               "type": "string"
             }
           },
@@ -43036,6 +44179,7 @@
             "name": "beginDate",
             "required": false,
             "schema": {
+              "maxLength": 40,
               "type": "string"
             }
           },
@@ -43044,6 +44188,7 @@
             "name": "endDate",
             "required": false,
             "schema": {
+              "maxLength": 40,
               "type": "string"
             }
           }
@@ -43459,6 +44604,7 @@
             "name": "keyword",
             "required": false,
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           },
@@ -44157,6 +45303,7 @@
             "name": "keyword",
             "required": false,
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           },
@@ -44382,6 +45529,7 @@
             "name": "keyword",
             "required": false,
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           },
@@ -44561,6 +45709,7 @@
             "name": "keyword",
             "required": false,
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           },
@@ -44569,6 +45718,7 @@
             "name": "success",
             "required": false,
             "schema": {
+              "maxLength": 8,
               "type": "string"
             }
           }
@@ -45156,6 +46306,7 @@
             "name": "keyword",
             "required": false,
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           },
@@ -45174,6 +46325,7 @@
             "name": "targetType",
             "required": false,
             "schema": {
+              "maxLength": 16,
               "type": "string"
             }
           }
@@ -45297,6 +46449,7 @@
             "name": "isRead",
             "required": false,
             "schema": {
+              "maxLength": 8,
               "type": "string"
             }
           }
@@ -47605,6 +48758,7 @@
             "name": "status",
             "required": false,
             "schema": {
+              "maxLength": 24,
               "type": "string"
             }
           },
@@ -47613,6 +48767,7 @@
             "name": "metric",
             "required": false,
             "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           },
@@ -47927,6 +49082,7 @@
             "name": "metric",
             "required": false,
             "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           },
@@ -47935,6 +49091,7 @@
             "name": "name",
             "required": false,
             "schema": {
+              "maxLength": 128,
               "type": "string"
             }
           }
@@ -49957,6 +51114,7 @@
             "name": "title",
             "required": false,
             "schema": {
+              "maxLength": 128,
               "type": "string"
             }
           },
@@ -52563,6 +53721,7 @@
             "name": "title",
             "required": false,
             "schema": {
+              "maxLength": 128,
               "type": "string"
             }
           },
@@ -52571,6 +53730,7 @@
             "name": "username",
             "required": false,
             "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           },
@@ -52595,6 +53755,7 @@
             "name": "beginTime",
             "required": false,
             "schema": {
+              "maxLength": 40,
               "type": "string"
             }
           },
@@ -52603,6 +53764,7 @@
             "name": "endTime",
             "required": false,
             "schema": {
+              "maxLength": 40,
               "type": "string"
             }
           }
@@ -52694,6 +53856,7 @@
             "name": "tenantId",
             "required": true,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           },
@@ -52725,6 +53888,7 @@
             "name": "keyword",
             "required": false,
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           },
@@ -53377,6 +54541,7 @@
             "name": "module",
             "required": false,
             "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           },
@@ -53385,6 +54550,7 @@
             "name": "action",
             "required": false,
             "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           },
@@ -53393,6 +54559,7 @@
             "name": "targetId",
             "required": false,
             "schema": {
+              "maxLength": 128,
               "type": "string"
             }
           },
@@ -53401,6 +54568,7 @@
             "name": "traceId",
             "required": false,
             "schema": {
+              "maxLength": 128,
               "type": "string"
             }
           },
@@ -53409,6 +54577,7 @@
             "name": "beginTime",
             "required": false,
             "schema": {
+              "maxLength": 40,
               "type": "string"
             }
           },
@@ -53417,6 +54586,7 @@
             "name": "endTime",
             "required": false,
             "schema": {
+              "maxLength": 40,
               "type": "string"
             }
           }
@@ -53508,6 +54678,7 @@
             "name": "id",
             "required": true,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           }
@@ -53715,6 +54886,7 @@
             "name": "tenantId",
             "required": false,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           },
@@ -53723,6 +54895,7 @@
             "name": "status",
             "required": false,
             "schema": {
+              "maxLength": 16,
               "type": "string"
             }
           },
@@ -53731,6 +54904,7 @@
             "name": "type",
             "required": false,
             "schema": {
+              "maxLength": 16,
               "type": "string"
             }
           }
@@ -53936,6 +55110,7 @@
             "name": "tenantId",
             "required": false,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           },
@@ -53944,6 +55119,7 @@
             "name": "status",
             "required": false,
             "schema": {
+              "maxLength": 16,
               "type": "string"
             }
           }
@@ -54331,6 +55507,7 @@
             "name": "tenantId",
             "required": false,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           },
@@ -54339,6 +55516,7 @@
             "name": "status",
             "required": false,
             "schema": {
+              "maxLength": 16,
               "type": "string"
             }
           }
@@ -54635,6 +55813,7 @@
             "name": "tenantId",
             "required": false,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           },
@@ -54652,6 +55831,7 @@
             "name": "orderNo",
             "required": false,
             "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           }
@@ -55110,6 +56290,7 @@
             "name": "tenantId",
             "required": false,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           },
@@ -55118,6 +56299,7 @@
             "name": "orderId",
             "required": false,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           },
@@ -55126,6 +56308,7 @@
             "name": "provider",
             "required": false,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           }
@@ -55421,6 +56604,7 @@
             "name": "tenantId",
             "required": false,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           },
@@ -55429,6 +56613,7 @@
             "name": "orderId",
             "required": false,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           },
@@ -55437,6 +56622,7 @@
             "name": "status",
             "required": false,
             "schema": {
+              "maxLength": 16,
               "type": "string"
             }
           }
@@ -55551,6 +56737,7 @@
             "name": "tenantId",
             "required": false,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           },
@@ -55559,6 +56746,7 @@
             "name": "status",
             "required": false,
             "schema": {
+              "maxLength": 16,
               "type": "string"
             }
           }
@@ -55650,6 +56838,7 @@
             "name": "tableName",
             "required": true,
             "schema": {
+              "maxLength": 255,
               "type": "string"
             }
           },
@@ -55659,6 +56848,7 @@
             "required": false,
             "schema": {
               "default": "shared",
+              "maxLength": 64,
               "type": "string"
             }
           }
@@ -56238,6 +57428,7 @@
             "name": "varName",
             "required": false,
             "schema": {
+              "maxLength": 255,
               "type": "string"
             }
           },
@@ -56684,6 +57875,7 @@
             "name": "tableName",
             "required": false,
             "schema": {
+              "maxLength": 255,
               "type": "string"
             }
           }
@@ -56866,6 +58058,7 @@
             "name": "id",
             "required": true,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           }
@@ -57071,6 +58264,7 @@
             "name": "name",
             "required": false,
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           },
@@ -57079,6 +58273,7 @@
             "name": "code",
             "required": false,
             "schema": {
+              "maxLength": 50,
               "type": "string"
             }
           },
@@ -57361,6 +58556,7 @@
             "name": "id",
             "required": true,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           }
@@ -57543,6 +58739,7 @@
             "name": "id",
             "required": true,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           }
@@ -57748,6 +58945,7 @@
             "name": "name",
             "required": false,
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           },
@@ -57756,6 +58954,7 @@
             "name": "id",
             "required": false,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           },
@@ -57764,6 +58963,7 @@
             "name": "packageId",
             "required": false,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           },
@@ -57781,6 +58981,7 @@
             "name": "schemaMode",
             "required": false,
             "schema": {
+              "maxLength": 20,
               "type": "string"
             }
           },
@@ -57789,6 +58990,7 @@
             "name": "contactName",
             "required": false,
             "schema": {
+              "maxLength": 50,
               "type": "string"
             }
           }
@@ -58062,6 +59264,7 @@
             "name": "tenantId",
             "required": true,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           },
@@ -58176,6 +59379,7 @@
             "name": "id",
             "required": true,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           }
@@ -58600,6 +59804,7 @@
             "name": "name",
             "required": false,
             "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           },
@@ -58918,6 +60123,7 @@
             "name": "status",
             "required": false,
             "schema": {
+              "maxLength": 16,
               "type": "string"
             }
           },
@@ -59357,6 +60563,7 @@
             "name": "name",
             "required": false,
             "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           },
@@ -60065,6 +61272,7 @@
             "name": "templateCode",
             "required": false,
             "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           },
@@ -60073,6 +61281,7 @@
             "name": "status",
             "required": false,
             "schema": {
+              "maxLength": 16,
               "type": "string"
             }
           },
@@ -60081,6 +61290,7 @@
             "name": "phone",
             "required": false,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           }
@@ -60514,6 +61724,7 @@
             "name": "keyword",
             "required": false,
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           },
@@ -60947,6 +62158,7 @@
             "name": "keyword",
             "required": false,
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           },
@@ -62645,6 +63857,7 @@
             "name": "username",
             "required": false,
             "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           },
@@ -62653,6 +63866,7 @@
             "name": "realName",
             "required": false,
             "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           },
@@ -63465,6 +64679,7 @@
             "required": true,
             "schema": {
               "description": "短期、单附件访问凭证",
+              "maxLength": 4096,
               "type": "string"
             }
           }
@@ -63520,6 +64735,7 @@
             "name": "tenantId",
             "required": false,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           },
@@ -63528,6 +64744,7 @@
             "name": "host",
             "required": false,
             "schema": {
+              "maxLength": 255,
               "type": "string"
             }
           },
@@ -63545,6 +64762,7 @@
             "name": "slug",
             "required": false,
             "schema": {
+              "maxLength": 220,
               "type": "string"
             }
           }
@@ -63611,6 +64829,7 @@
             "name": "tenantId",
             "required": false,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           },
@@ -63619,6 +64838,7 @@
             "name": "host",
             "required": false,
             "schema": {
+              "maxLength": 255,
               "type": "string"
             }
           },
@@ -63650,6 +64870,7 @@
             "name": "type",
             "required": false,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           },
@@ -63658,6 +64879,7 @@
             "name": "keyword",
             "required": false,
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           }
@@ -63724,6 +64946,7 @@
             "name": "tenantId",
             "required": false,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           },
@@ -63732,6 +64955,7 @@
             "name": "host",
             "required": false,
             "schema": {
+              "maxLength": 255,
               "type": "string"
             }
           }
@@ -63798,6 +65022,7 @@
             "name": "format",
             "required": true,
             "schema": {
+              "maxLength": 16,
               "type": "string"
             }
           },
@@ -63806,6 +65031,7 @@
             "name": "appId",
             "required": true,
             "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           },
@@ -63814,6 +65040,7 @@
             "name": "cluster",
             "required": true,
             "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           },
@@ -63822,6 +65049,7 @@
             "name": "namespace",
             "required": true,
             "schema": {
+              "maxLength": 128,
               "type": "string"
             }
           },
@@ -63830,6 +65058,7 @@
             "name": "dataCenter",
             "required": false,
             "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           },
@@ -63838,6 +65067,8 @@
             "name": "labels",
             "required": false,
             "schema": {
+              "description": "JSON 对象，最多 20 个键，键不超过 64 个字符，值不超过 256 个字符",
+              "maxLength": 8192,
               "type": "string"
             }
           },
@@ -63846,6 +65077,7 @@
             "name": "releaseKey",
             "required": false,
             "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           }
@@ -63936,6 +65168,7 @@
             "name": "appId",
             "required": true,
             "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           },
@@ -63944,6 +65177,7 @@
             "name": "cluster",
             "required": true,
             "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           },
@@ -63952,6 +65186,7 @@
             "name": "namespace",
             "required": true,
             "schema": {
+              "maxLength": 128,
               "type": "string"
             }
           },
@@ -63960,6 +65195,7 @@
             "name": "dataCenter",
             "required": false,
             "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           },
@@ -63968,6 +65204,8 @@
             "name": "labels",
             "required": false,
             "schema": {
+              "description": "JSON 对象，最多 20 个键，键不超过 64 个字符，值不超过 256 个字符",
+              "maxLength": 8192,
               "type": "string"
             }
           },
@@ -63976,6 +65214,7 @@
             "name": "releaseKey",
             "required": false,
             "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           }
@@ -64058,6 +65297,7 @@
             "name": "tenantId",
             "required": false,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           },
@@ -64133,6 +65373,7 @@
             "name": "tenantId",
             "required": false,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           },
@@ -64231,6 +65472,7 @@
             "name": "tenantId",
             "required": false,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           }
@@ -65496,6 +66738,8 @@
             "name": "ticket",
             "required": true,
             "schema": {
+              "maxLength": 43,
+              "minLength": 43,
               "type": "string"
             }
           }
@@ -65852,6 +67096,8 @@
             "name": "ticket",
             "required": true,
             "schema": {
+              "maxLength": 43,
+              "minLength": 43,
               "type": "string"
             }
           }
@@ -66838,6 +68084,8 @@
             "name": "ticket",
             "required": true,
             "schema": {
+              "maxLength": 43,
+              "minLength": 43,
               "type": "string"
             }
           }
@@ -67024,6 +68272,8 @@
             "name": "ticket",
             "required": true,
             "schema": {
+              "maxLength": 43,
+              "minLength": 43,
               "type": "string"
             }
           }
@@ -67648,6 +68898,7 @@
             "name": "appId",
             "required": true,
             "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           },
@@ -67657,6 +68908,7 @@
             "required": false,
             "schema": {
               "default": "default",
+              "maxLength": 64,
               "type": "string"
             }
           },
@@ -67665,6 +68917,7 @@
             "name": "dataCenter",
             "required": false,
             "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           },
@@ -67673,6 +68926,8 @@
             "name": "notifications",
             "required": true,
             "schema": {
+              "description": "JSON 数组，最多订阅 100 个命名空间",
+              "maxLength": 32768,
               "type": "string"
             }
           }
@@ -67989,6 +69244,7 @@
             "name": "tenantId",
             "required": false,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           },
@@ -67997,6 +69253,7 @@
             "name": "host",
             "required": false,
             "schema": {
+              "maxLength": 255,
               "type": "string"
             }
           }
@@ -68063,6 +69320,7 @@
             "name": "tenantId",
             "required": false,
             "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           },
@@ -68071,6 +69329,7 @@
             "name": "host",
             "required": false,
             "schema": {
+              "maxLength": 255,
               "type": "string"
             }
           }

@@ -15,7 +15,7 @@ type RoleListReq struct {
 	g.Meta      `path:"/list" method:"get" tags:"角色管理" summary:"获取角色列表"`
 	Page        int    `json:"page" d:"1" v:"min:1"`
 	PageSize    int    `json:"pageSize" d:"10" v:"min:1|max:1000"`
-	Name        string `json:"name"`
+	Name        string `json:"name" v:"max-length:64#角色名称不能超过64个字符"`
 	Status      int    `json:"status"`
 }
 
@@ -52,20 +52,20 @@ type RoleProfile struct {
 	Code             string      `json:"code" v:"required|max-length:64#角色编码不能为空|角色编码不能超过64个字符"`
 	DataScope        int         `json:"dataScope" d:"3" v:"in:1,2,3,4#数据范围无效"`
 	DeptIds          []int64     `json:"deptIds" v:"max-length:1000#自定义部门最多选择1000个，请改选上级部门"`
-	FieldPermissions []string    `json:"fieldPermissions"`
-	APIPermissions   []string    `json:"apiPermissions"`
+	FieldPermissions []string    `json:"fieldPermissions" v:"max-length:4000|foreach|max-length:128#字段权限最多4000项，每项不能超过128个字符"`
+	APIPermissions   []string    `json:"apiPermissions" v:"max-length:100|foreach|max-length:64#开放 API 权限最多100项，每项不能超过64个字符"`
 	ValidFrom        *gtime.Time `json:"validFrom"`
 	ValidUntil       *gtime.Time `json:"validUntil"`
 	Status           int         `json:"status" d:"1" v:"in:1,2#状态值无效"`
 	Sort             int         `json:"sort" d:"0"`
-	Remark           string      `json:"remark"`
-	MenuIds          []int64     `json:"menuIds"`
+	Remark           string      `json:"remark" v:"max-length:500#备注不能超过500个字符"`
+	MenuIds          []int64     `json:"menuIds" v:"max-length:2000#菜单权限最多选择2000个"`
 }
 
 // RoleDeleteReq 角色删除请求
 type RoleDeleteReq struct {
 	g.Meta `path:"/delete" method:"post" tags:"角色管理" summary:"删除角色"`
-	Ids    []int64 `json:"ids" v:"required#请选择要删除的角色"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择要删除的角色|单次批量操作最多支持 100 项"`
 }
 
 // RoleDeleteRes 角色删除响应
@@ -74,7 +74,7 @@ type RoleDeleteRes struct{}
 // RoleStatusReq 角色状态修改请求
 type RoleStatusReq struct {
 	g.Meta `path:"/status" method:"post" tags:"角色管理" summary:"修改角色状态"`
-	Ids    []int64 `json:"ids" v:"required#请选择角色"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择角色|单次批量操作最多支持 100 项"`
 	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
 }
 
@@ -85,7 +85,7 @@ type RoleStatusRes struct{}
 type RoleMembersAddReq struct {
 	g.Meta  `path:"/members/add" method:"post" tags:"角色管理" summary:"把用户加入角色"`
 	RoleId  int64   `json:"roleId" v:"required#请选择角色"`
-	UserIds []int64 `json:"userIds" v:"required#请选择用户"`
+	UserIds []int64 `json:"userIds" v:"required|max-length:100#请选择用户|单次批量操作最多支持 100 项"`
 }
 
 // RoleMembersAddRes 把用户加入角色响应
@@ -95,7 +95,7 @@ type RoleMembersAddRes struct{}
 type RoleMembersRemoveReq struct {
 	g.Meta  `path:"/members/remove" method:"post" tags:"角色管理" summary:"把用户移出角色"`
 	RoleId  int64   `json:"roleId" v:"required#请选择角色"`
-	UserIds []int64 `json:"userIds" v:"required#请选择用户"`
+	UserIds []int64 `json:"userIds" v:"required|max-length:100#请选择用户|单次批量操作最多支持 100 项"`
 }
 
 // RoleMembersRemoveRes 把用户移出角色响应

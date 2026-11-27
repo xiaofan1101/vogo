@@ -53,8 +53,15 @@ func prepareConfigRestorationTx(ctx context.Context, tx gdb.TX, table string, ro
 		if err := validateItemForNamespace(parent["format"].String(), row["key"].String(), row["value_type"].String(), value, row["is_secret"].Bool(), false); err != nil {
 			return err
 		}
-		// 恢复的配置项回到草稿，与新增一样受命名空间条数上限约束；命名空间已在上面锁定。
+		// 恢复的配置项回到草稿，与新增一样受命名空间条数和字节上限约束；命名空间已在上面锁定。
 		if err := ensureNamespaceItemCapacityTx(ctx, tx, tenantID, parent["id"].Int64(), 1); err != nil {
+			return err
+		}
+		restoredBytes, err := deletedConfigItemBytesTx(ctx, tx, tenantID, row["id"].Int64())
+		if err != nil {
+			return err
+		}
+		if err := ensureNamespaceItemBytesTx(ctx, tx, tenantID, parent["id"].Int64(), restoredBytes); err != nil {
 			return err
 		}
 		return bumpNamespaceDraftVersion(tx, tenantID, parent["id"].Int64(), userIDFromContext(ctx))

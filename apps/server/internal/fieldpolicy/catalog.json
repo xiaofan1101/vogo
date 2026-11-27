@@ -84,6 +84,7 @@
     "POST /admin/identity-source/preview": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/identity-source/revoke": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/identity-source/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/identity-source/status": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/identity-source/test": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/member/oauth/platform/apps/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/member/oauth/platform/grant": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -458,7 +459,8 @@
         "must_change_password",
         "locked_until",
         "last_login_at",
-        "delete_batch_id"
+        "delete_batch_id",
+        "login_failure_reset_at"
       ],
       "owner": "system:user",
       "table": "admin_user"
@@ -1369,7 +1371,8 @@
         "deleted_by",
         "created_at",
         "updated_at",
-        "deleted_at"
+        "deleted_at",
+        "log_bytes"
       ],
       "owner": "job-center:attempt",
       "table": "job_execution_attempt"
@@ -2035,6 +2038,7 @@
       "columns": [
         "id",
         "tenant_id",
+        "user_id",
         "username",
         "ip",
         "location",
@@ -3200,6 +3204,20 @@
           "name": "锁定截止时间",
           "nameEn": "Locked until",
           "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": [],
+          "code": "loginFailureResetAt",
+          "column": "login_failure_reset_at",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "登录失败计数重置点",
+          "nameEn": "Login failure reset at",
+          "output": false,
           "sensitive": false,
           "writable": false
         },
@@ -18425,6 +18443,34 @@
       "fields": [
         {
           "allowedModes": ["hidden", "readonly"],
+          "code": "agentId",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Agent 标识",
+          "nameEn": "Agent id",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "attemptNo",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "尝试序号",
+          "nameEn": "Attempt no",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
           "code": "attempts.agentId",
           "column": "",
           "columnPath": [],
@@ -18569,6 +18615,20 @@
           "output": true,
           "sensitive": false,
           "sources": ["job-center:attempt.status"],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "dispatchedAt",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "派发时间",
+          "nameEn": "Dispatched at",
+          "output": true,
+          "sensitive": false,
           "writable": false
         },
         {
@@ -18816,6 +18876,20 @@
           "output": true,
           "sensitive": false,
           "sources": ["job-center:execution.shards.agentId"],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "shards.attemptCount",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "尝试总数",
+          "nameEn": "Shards.attempt count",
+          "output": true,
+          "sensitive": false,
           "writable": false
         },
         {
@@ -19843,6 +19917,20 @@
           "group": "fixed",
           "name": "执行租约凭证",
           "nameEn": "Lease token",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": [],
+          "code": "logBytes",
+          "column": "log_bytes",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "已写入日志的累计计费字节（内容字节加每块固定开销）",
+          "nameEn": "Log bytes",
           "output": false,
           "sensitive": false,
           "writable": false
@@ -21201,6 +21289,20 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
+          "code": "deleted",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Deleted",
+          "nameEn": "Deleted",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
           "code": "ip",
           "column": "ip",
           "columnPath": [],
@@ -21257,6 +21359,20 @@
           "output": true,
           "sensitive": false,
           "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "retained",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Retained",
+          "nameEn": "Retained",
+          "output": true,
+          "sensitive": false,
           "writable": false
         },
         {
@@ -21341,6 +21457,20 @@
           "group": "fixed",
           "name": "租户标识",
           "nameEn": "Tenant id",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": [],
+          "code": "userId",
+          "column": "user_id",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "业务用户 ID",
+          "nameEn": "User id",
           "output": false,
           "sensitive": false,
           "writable": false
@@ -30251,6 +30381,7 @@
         "scheduledAt": "job-center:execution.scheduledAt",
         "shards[].agentId": "job-center:execution.shards.agentId",
         "shards[].agentName": "job-center:execution.shards.agentName",
+        "shards[].attemptCount": "job-center:execution.shards.attemptCount",
         "shards[].currentAttempt": "job-center:execution.shards.currentAttempt",
         "shards[].error": "job-center:execution.shards.error",
         "shards[].executionId": "job-center:execution.shards.executionId",
@@ -30299,6 +30430,28 @@
       },
       "recordKey": "",
       "resource": "job-center:log"
+    },
+    "GET /admin/job-center/executions/shard-attempts": {
+      "inputs": {},
+      "operation": "ExecutionShardAttempts",
+      "outputs": {
+        "items[].agentId": "job-center:execution.agentId",
+        "items[].attemptNo": "job-center:execution.attemptNo",
+        "items[].dispatchedAt": "job-center:execution.dispatchedAt",
+        "items[].durationMs": "job-center:execution.durationMs",
+        "items[].error": "job-center:execution.error",
+        "items[].executionId": "job-center:execution.executionId",
+        "items[].finishedAt": "job-center:execution.finishedAt",
+        "items[].shardId": "job-center:execution.shardId",
+        "items[].startedAt": "job-center:execution.startedAt",
+        "items[].status": "job-center:execution.status"
+      },
+      "queries": {
+        "executionId": "job-center:execution.executionId",
+        "shardId": "job-center:execution.shardId"
+      },
+      "recordKey": "",
+      "resource": "job-center:execution"
     },
     "GET /admin/job-center/executions/shard-result": {
       "inputs": {},
@@ -32685,7 +32838,10 @@
     "POST /admin/login-log/clean": {
       "inputs": {},
       "operation": "LoginLogClean",
-      "outputs": {},
+      "outputs": {
+        "deleted": "monitor:login-log.deleted",
+        "retained": "monitor:login-log.retained"
+      },
       "queries": {},
       "recordKey": "",
       "resource": "monitor:login-log"
@@ -32693,7 +32849,10 @@
     "POST /admin/login-log/delete": {
       "inputs": {},
       "operation": "LoginLogDelete",
-      "outputs": {},
+      "outputs": {
+        "deleted": "monitor:login-log.deleted",
+        "retained": "monitor:login-log.retained"
+      },
       "queries": {},
       "recordKey": "ids",
       "resource": "monitor:login-log"

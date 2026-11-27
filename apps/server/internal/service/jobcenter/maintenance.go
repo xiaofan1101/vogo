@@ -15,6 +15,21 @@ import (
 	systemconfig "vogo/internal/service/system/config"
 )
 
+// cleanupCategoryTimeBudget 是一次维护运行中，单个租户每类数据（日志块、告警事件、执行）分批清理可用的时间。
+// 每批是独立的短事务；一批删满 BatchSize 行就继续下一批，直到删不满（已没有过期数据）、上下文取消或用完预算。
+//
+// 最大产生速度 ≤ 清理速度的推算（单个租户，默认间隔 10 分钟、每批 1000 行）：
+//   - 新建执行受速率配额约束，每分钟最多 maxTenantExecutionsPerWindow=600 个，含 discard_later 跳过、
+//     cover_early 覆盖和父任务依赖触发；自动调度单个任务最小间隔 10 秒（每分钟最多 6 次），600 次相当于 100 个满频任务。
+//     一个维护间隔内最多新建 6000 个执行；保留期只把同样的量向后平移，每次运行新过期的执行也最多 6000 个，即 6 批。
+//   - 每批的分片和尝试同样有界：分片每分钟最多 maxTenantShardsPerWindow=10000 个，1000 个执行至少跨 1.67 分钟的产生量，
+//     约 1.7 万个分片和同样数量的首次尝试。20 秒预算允许每批平均 3.3 秒，一次运行能删完一个间隔的产生量。
+//   - 日志块每个尝试累计不超过 maxAttemptLogBytes（每块另计 attemptLogChunkOverheadBytes 开销），
+//     执行被清理时连同日志一起删除；日志保留期更短时由日志类别单独分批清理。
+//
+// 预算用尽仍有积压时记录告警日志，剩余数据留到下一轮；持续出现说明实际删除速度低于上面的假设，需要调大批量或缩短间隔。
+const cleanupCategoryTimeBudget = 20 * time.Second
+
 // maintenanceRuntimeConfig 是清理任务的运行参数；保留天数在系统参数里按租户维护。
 type maintenanceRuntimeConfig struct {
 	Interval  time.Duration
@@ -106,9 +121,7 @@ func (s *Service) cleanupJobData(ctx context.Context, config maintenanceRuntimeC
 		return err
 	}
 	return runTenantBatch(ctx, "cleanup", tenantIDs, func(tenantID string) error {
-		return s.withTenant(ctx, tenantID, func(tenantCtx context.Context, tx gdb.TX) error {
-			return cleanupTenantJobData(tenantCtx, tx, tenantID, config, alertMaxAttempts, now)
-		})
+		return s.cleanupTenantJobData(ctx, tenantID, config, alertMaxAttempts, now)
 	})
 }
 
@@ -128,29 +141,81 @@ func maintenanceTenantIds(ctx context.Context) ([]string, error) {
 	return result, nil
 }
 
-func cleanupTenantJobData(
+// cleanupTenantJobData 按日志块、告警事件、执行的顺序分批清理一个租户的过期数据，每类各有 cleanupCategoryTimeBudget。
+func (s *Service) cleanupTenantJobData(
 	ctx context.Context,
-	tx gdb.TX,
 	tenantID string,
 	config maintenanceRuntimeConfig,
 	alertMaxAttempts int,
 	now time.Time,
 ) error {
-	retention, err := jobRetentionForTenantTx(ctx, tx, tenantID)
-	if err != nil {
+	var retention jobRetention
+	if err := s.withTenant(ctx, tenantID, func(tenantCtx context.Context, tx gdb.TX) error {
+		var err error
+		retention, err = jobRetentionForTenantTx(tenantCtx, tx, tenantID)
+		return err
+	}); err != nil {
 		return err
 	}
-	logCutoff := now.AddDate(0, 0, -retention.LogDays)
-	if _, err := tx.ExecContext(ctx, buildDeleteExpiredLogsSQL(), tenantID, logCutoff, config.BatchSize); err != nil {
-		return err
+	categories := []struct {
+		name string
+		sql  string
+		args []any
+	}{
+		{"logs", buildDeleteExpiredLogsSQL(), []any{tenantID, now.AddDate(0, 0, -retention.LogDays), config.BatchSize}},
+		{"alerts", buildDeleteExpiredAlertEventsSQL(), []any{tenantID, now.AddDate(0, 0, -retention.AlertDays), config.BatchSize, alertMaxAttempts}},
+		{"executions", buildDeleteExpiredExecutionsSQL(), []any{tenantID, now.AddDate(0, 0, -retention.ExecutionDays), config.BatchSize}},
 	}
-	alertCutoff := now.AddDate(0, 0, -retention.AlertDays)
-	if _, err := tx.ExecContext(ctx, buildDeleteExpiredAlertEventsSQL(), tenantID, alertCutoff, config.BatchSize, alertMaxAttempts); err != nil {
-		return err
+	for _, category := range categories {
+		deleted, drained, err := deleteInBatches(ctx, config.BatchSize, cleanupCategoryTimeBudget, func() (int64, error) {
+			return s.deleteExpiredBatch(ctx, tenantID, category.sql, category.args...)
+		})
+		if err != nil {
+			return err
+		}
+		if !drained {
+			g.Log().Warningf(ctx, "任务中心历史数据清理用尽时间预算，剩余数据留到下一轮 tenant=%s category=%s deleted=%d",
+				tenantID, category.name, deleted)
+		}
 	}
-	executionCutoff := now.AddDate(0, 0, -retention.ExecutionDays)
-	_, err = tx.ExecContext(ctx, buildDeleteExpiredExecutionsSQL(), tenantID, executionCutoff, config.BatchSize)
-	return err
+	return nil
+}
+
+// deleteExpiredBatch 在一个独立的租户事务里执行一批清理语句，返回删除的行数。
+func (s *Service) deleteExpiredBatch(ctx context.Context, tenantID, statement string, args ...any) (int64, error) {
+	var affected int64
+	err := s.withTenant(ctx, tenantID, func(tenantCtx context.Context, tx gdb.TX) error {
+		result, err := tx.ExecContext(tenantCtx, statement, args...)
+		if err != nil {
+			return err
+		}
+		affected, err = result.RowsAffected()
+		return err
+	})
+	return affected, err
+}
+
+// deleteInBatches 反复执行 deleteBatch，直到某一批删除的行数少于 batchSize（已删完）、上下文取消或用完 budget；
+// 上下文未取消时至少执行一批。返回删除的总行数，以及是否已删完。
+func deleteInBatches(ctx context.Context, batchSize int, budget time.Duration, deleteBatch func() (int64, error)) (int64, bool, error) {
+	deadline := time.Now().Add(budget)
+	var total int64
+	for {
+		if err := ctx.Err(); err != nil {
+			return total, false, err
+		}
+		deleted, err := deleteBatch()
+		if err != nil {
+			return total, false, err
+		}
+		total += deleted
+		if deleted < int64(batchSize) {
+			return total, true, nil
+		}
+		if !time.Now().Before(deadline) {
+			return total, false, nil
+		}
+	}
 }
 
 func buildDeleteExpiredLogsSQL() string {

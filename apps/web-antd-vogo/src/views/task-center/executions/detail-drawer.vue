@@ -1,9 +1,10 @@
 <script lang="ts" setup>
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
+import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue';
 
 import {
   getExecutionDetailApi,
   getExecutionLogsApi,
+  getExecutionShardAttemptsApi,
   getExecutionShardResultApi,
   type JobCenterApi,
   subscribeExecutionLogsApi,
@@ -17,16 +18,39 @@ defineOptions({ name: 'TaskExecutionDetailDrawer' });
 const props = defineProps<{ execution?: JobCenterApi.Execution }>();
 const open = defineModel<boolean>('open', { default: false });
 
+// 详情和日志刷新的最小间隔。多个 Agent 并行写日志时推送很密，逐条刷新会很快耗尽账号的读请求额度；
+// 间隔内到达的推送合并成间隔结束后的一次刷新。
+const SNAPSHOT_MIN_INTERVAL_MS = 1000;
+// 推送不可用时的轮询间隔。
+const POLLING_INTERVAL_MS = 2000;
+// 一次刷新最多连续读取的日志页数（服务端每页最多 1 MiB）；还有剩余时显示“继续加载”，不把整个执行的日志一次读进浏览器。
+const MAX_LOG_PAGES_PER_REFRESH = 5;
+// 抽屉中最多保留的日志字符数，超出后丢弃最早的日志行并提示。
+const MAX_RETAINED_LOG_CHARS = 4 * 1024 * 1024;
+// 执行详情每个分片返回的最近尝试数，与服务端 executionDetailAttemptsPerShard 一致；更早的尝试按分片分页读取。
+const DETAIL_ATTEMPTS_PER_SHARD = 3;
+// 分片全部尝试每页条数（服务端每页最多 200 条）。
+const SHARD_ATTEMPTS_PAGE_SIZE = 20;
+
 const logs = ref<JobCenterApi.ExecutionLog[]>([]);
 const detail = ref<JobCenterApi.ExecutionDetail>();
 const cursor = ref<string>();
 const loading = ref(false);
 const terminal = ref(false);
+const logsHasMore = ref(false);
+const logsTrimmed = ref(false);
 const streamMode = ref<'polling' | 'stream'>('stream');
 const errorMessage = ref('');
 const logContainer = ref<HTMLElement>();
 let timer: ReturnType<typeof setInterval> | undefined;
 let streamAbort: AbortController | undefined;
+let retainedLogChars = 0;
+// 每次打开或切换执行递增；旧会话的响应和已排期的刷新都不再生效。
+let snapshotSession = 0;
+let snapshotInFlight = false;
+let snapshotQueued = false;
+let snapshotTimer: ReturnType<typeof setTimeout> | undefined;
+let lastSnapshotAt = 0;
 
 const execution = computed(() => detail.value || props.execution);
 const formattedResult = computed(() => {
@@ -68,6 +92,76 @@ async function openShardResult(shardId: string) {
   }
 }
 
+const attemptColumns = computed(() => [
+  { dataIndex: 'attemptNo', title: '#', width: 65 },
+  { dataIndex: 'agentId', title: 'Agent', width: 180 },
+  { dataIndex: 'durationMs', title: $t('task-center.executions.duration'), width: 110 },
+  { dataIndex: 'error', title: $t('task-center.executions.error'), width: 280 },
+  { dataIndex: 'status', title: $t('task-center.common.status'), width: 110 },
+]);
+const shardIndexById = computed(
+  () => new Map((detail.value?.shards ?? []).map((shard) => [shard.id, shard.shardIndex])),
+);
+
+const shardAttemptsOpen = ref(false);
+const shardAttemptsLoading = ref(false);
+const shardAttemptsTarget = ref<{ id: string; shardIndex: number }>();
+const shardAttempts = ref<JobCenterApi.ExecutionAttempt[]>([]);
+const shardAttemptsPagination = reactive({
+  current: 1,
+  pageSize: SHARD_ATTEMPTS_PAGE_SIZE,
+  total: 0,
+});
+
+// 每次读取分片尝试递增序号；切换分片、翻页或关闭后，先发后到的旧响应不再生效。
+let shardAttemptsRequestSeq = 0;
+
+async function loadShardAttempts(shardId: string, page: number) {
+  const executionId = props.execution?.id;
+  if (!executionId) return;
+  const requestSeq = ++shardAttemptsRequestSeq;
+  const isCurrentRequest = () => requestSeq === shardAttemptsRequestSeq;
+  shardAttemptsLoading.value = true;
+  try {
+    const result = await getExecutionShardAttemptsApi(executionId, shardId, {
+      page,
+      pageSize: shardAttemptsPagination.pageSize,
+    });
+    if (isCurrentRequest() && shardAttemptsOpen.value && props.execution?.id === executionId) {
+      shardAttempts.value = result.items;
+      shardAttemptsPagination.current = page;
+      shardAttemptsPagination.total = result.total;
+    }
+  } catch {
+    if (isCurrentRequest()) errorMessage.value = $t('task-center.common.loadFailed');
+  } finally {
+    if (isCurrentRequest()) shardAttemptsLoading.value = false;
+  }
+}
+
+// 详情每个分片只带最近几次尝试，全部尝试打开后按分片分页读取，不随详情每秒刷新。
+function openShardAttempts(shardId: string, shardIndex: number) {
+  shardAttemptsTarget.value = { id: shardId, shardIndex };
+  shardAttempts.value = [];
+  shardAttemptsPagination.current = 1;
+  shardAttemptsPagination.total = 0;
+  shardAttemptsOpen.value = true;
+  void loadShardAttempts(shardId, 1);
+}
+
+function changeShardAttemptsPage(page: { current?: number }) {
+  if (shardAttemptsTarget.value)
+    void loadShardAttempts(shardAttemptsTarget.value.id, page.current ?? 1);
+}
+
+function closeShardAttempts() {
+  shardAttemptsRequestSeq += 1;
+  shardAttemptsOpen.value = false;
+  shardAttemptsLoading.value = false;
+  shardAttemptsTarget.value = undefined;
+  shardAttempts.value = [];
+}
+
 function executionLogKey(item: JobCenterApi.ExecutionLog) {
   return `${props.execution?.id}:${item.shardIndex}:${item.attemptNo}:${item.seq}`;
 }
@@ -81,79 +175,138 @@ function stopPolling() {
   }
 }
 
+function resetSnapshotScheduler() {
+  snapshotSession += 1;
+  snapshotInFlight = false;
+  snapshotQueued = false;
+  lastSnapshotAt = 0;
+  if (snapshotTimer) {
+    clearTimeout(snapshotTimer);
+    snapshotTimer = undefined;
+  }
+}
+
 async function scrollToBottom() {
   await nextTick();
   if (logContainer.value) logContainer.value.scrollTop = logContainer.value.scrollHeight;
 }
 
-async function loadLogs() {
-  const executionId = props.execution?.id;
-  if (!open.value || !executionId || loading.value) return;
+function appendLogs(items: JobCenterApi.ExecutionLog[]) {
+  if (items.length === 0) return;
+  const combined = [...logs.value, ...items];
+  retainedLogChars += items.reduce((total, item) => total + item.content.length, 0);
+  let dropped = 0;
+  while (retainedLogChars > MAX_RETAINED_LOG_CHARS && dropped < combined.length - 1) {
+    retainedLogChars -= combined[dropped]?.content.length ?? 0;
+    dropped += 1;
+  }
+  if (dropped > 0) logsTrimmed.value = true;
+  logs.value = dropped > 0 ? combined.slice(dropped) : combined;
+}
+
+// 日志按游标增量读取：每次只取上次之后的新日志，一次刷新最多读 MAX_LOG_PAGES_PER_REFRESH 页。
+async function loadLogs(executionId: string, session: number) {
   loading.value = true;
   errorMessage.value = '';
-  let hasMore = false;
   try {
-    const result = await getExecutionLogsApi(executionId, cursor.value);
-    if (!open.value || props.execution?.id !== executionId) return;
-    logs.value.push(...result.items);
-    cursor.value = result.nextCursor || cursor.value;
-    hasMore = result.hasMore;
-    terminal.value = result.terminal && !result.hasMore;
+    for (let page = 0; page < MAX_LOG_PAGES_PER_REFRESH; page += 1) {
+      const result = await getExecutionLogsApi(executionId, cursor.value);
+      if (session !== snapshotSession) return;
+      appendLogs(result.items);
+      cursor.value = result.nextCursor || cursor.value;
+      logsHasMore.value = result.hasMore;
+      terminal.value = result.terminal && !result.hasMore;
+      if (!result.hasMore) break;
+    }
     await scrollToBottom();
   } catch {
-    errorMessage.value = $t('task-center.common.loadFailed');
+    if (session === snapshotSession) errorMessage.value = $t('task-center.common.loadFailed');
   } finally {
-    loading.value = false;
+    if (session === snapshotSession) loading.value = false;
   }
-  if (hasMore) await loadLogs();
 }
 
-async function loadDetail(executionId: string) {
+async function loadDetail(executionId: string, session: number) {
   try {
     const result = await getExecutionDetailApi(executionId);
-    if (open.value && props.execution?.id === executionId) detail.value = result;
+    if (session === snapshotSession && open.value && props.execution?.id === executionId) {
+      detail.value = result;
+    }
   } catch {
-    errorMessage.value = $t('task-center.common.loadFailed');
+    if (session === snapshotSession) errorMessage.value = $t('task-center.common.loadFailed');
   }
 }
 
-async function loadSnapshot() {
+async function runSnapshot() {
   const executionId = props.execution?.id;
   if (!open.value || !executionId) return;
-  await Promise.all([loadDetail(executionId), loadLogs()]);
+  const session = snapshotSession;
+  snapshotInFlight = true;
+  snapshotQueued = false;
+  lastSnapshotAt = Date.now();
+  try {
+    await Promise.all([loadDetail(executionId, session), loadLogs(executionId, session)]);
+  } finally {
+    if (session === snapshotSession) {
+      snapshotInFlight = false;
+      if (snapshotQueued) requestSnapshot();
+    }
+  }
+}
+
+/** 请求刷新详情和日志：在途时合并到结束后的下一次，两次刷新至少间隔 SNAPSHOT_MIN_INTERVAL_MS。 */
+function requestSnapshot() {
+  if (!open.value || !props.execution?.id || snapshotTimer) return;
+  if (snapshotInFlight) {
+    snapshotQueued = true;
+    return;
+  }
+  const wait = lastSnapshotAt + SNAPSHOT_MIN_INTERVAL_MS - Date.now();
+  if (wait > 0) {
+    snapshotTimer = setTimeout(() => {
+      snapshotTimer = undefined;
+      void runSnapshot();
+    }, wait);
+    return;
+  }
+  void runSnapshot();
 }
 
 function startPollingFallback() {
   streamMode.value = 'polling';
-  if (!timer) timer = setInterval(() => void loadSnapshot(), 2000);
+  if (!timer) timer = setInterval(requestSnapshot, POLLING_INTERVAL_MS);
 }
 
 function startStreaming() {
   stopPolling();
   streamMode.value = 'stream';
-  void loadSnapshot();
+  requestSnapshot();
   const executionId = props.execution?.id;
   if (!executionId) return;
   const controller = new AbortController();
   streamAbort = controller;
-  void subscribeExecutionLogsApi(executionId, () => void loadSnapshot(), controller.signal).catch(
-    () => {
-      if (!controller.signal.aborted && open.value && props.execution?.id === executionId) {
-        streamAbort = undefined;
-        startPollingFallback();
-      }
-    },
-  );
+  void subscribeExecutionLogsApi(executionId, requestSnapshot, controller.signal).catch(() => {
+    if (!controller.signal.aborted && open.value && props.execution?.id === executionId) {
+      streamAbort = undefined;
+      startPollingFallback();
+    }
+  });
 }
 
 watch(
   () => [open.value, props.execution?.id] as const,
   ([isOpen]) => {
     stopPolling();
+    resetSnapshotScheduler();
+    closeShardAttempts();
     logs.value = [];
+    retainedLogChars = 0;
     detail.value = undefined;
     cursor.value = undefined;
+    loading.value = false;
     terminal.value = false;
+    logsHasMore.value = false;
+    logsTrimmed.value = false;
     streamMode.value = 'stream';
     errorMessage.value = '';
     if (isOpen && props.execution?.id) {
@@ -162,7 +315,10 @@ watch(
   },
 );
 
-onUnmounted(stopPolling);
+onUnmounted(() => {
+  stopPolling();
+  resetSnapshotScheduler();
+});
 </script>
 
 <template>
@@ -214,6 +370,7 @@ onUnmounted(stopPolling);
                 title: $t('task-center.executions.attempt'),
                 width: 100,
               },
+              { key: 'attempts', title: $t('task-center.executions.attempts'), width: 130 },
               { dataIndex: 'error', title: $t('task-center.executions.error') },
               { key: 'shardResult', title: $t('task-center.executions.shardResult'), width: 110 },
               { dataIndex: 'status', title: $t('task-center.common.status'), width: 110 },
@@ -227,6 +384,15 @@ onUnmounted(stopPolling);
               <template v-if="column.dataIndex === 'status'">
                 <a-tag :color="statusColor(record.status)">{{ statusText(record.status) }}</a-tag>
               </template>
+              <template v-else-if="column.key === 'attempts'">
+                <a-button
+                  size="small"
+                  type="link"
+                  @click="openShardAttempts(record.id, record.shardIndex)"
+                >
+                  {{ $t('task-center.executions.viewAllAttempts', { count: record.attemptCount }) }}
+                </a-button>
+              </template>
               <template v-else-if="column.key === 'shardResult'">
                 <a-button size="small" type="link" @click="openShardResult(record.id)">
                   {{ $t('task-center.executions.viewShardResult') }}
@@ -236,14 +402,19 @@ onUnmounted(stopPolling);
           </a-table>
         </a-collapse-panel>
         <a-collapse-panel key="attempts" :header="$t('task-center.executions.attempts')">
+          <a-alert
+            class="mb-2"
+            :message="
+              $t('task-center.executions.recentAttemptsHint', { count: DETAIL_ATTEMPTS_PER_SHARD })
+            "
+            show-icon
+            type="info"
+          />
           <a-table
             :scroll="{ x: 'max-content' }"
             :columns="[
-              { dataIndex: 'attemptNo', title: '#', width: 65 },
-              { dataIndex: 'agentId', title: 'Agent' },
-              { dataIndex: 'durationMs', title: $t('task-center.executions.duration'), width: 110 },
-              { dataIndex: 'error', title: $t('task-center.executions.error') },
-              { dataIndex: 'status', title: $t('task-center.common.status'), width: 110 },
+              { key: 'shard', title: $t('task-center.executions.shard'), width: 80 },
+              ...attemptColumns,
             ]"
             :data-source="detail.attempts"
             :pagination="false"
@@ -251,7 +422,10 @@ onUnmounted(stopPolling);
             size="small"
           >
             <template #bodyCell="{ column, record }">
-              <template v-if="column.dataIndex === 'status'">
+              <template v-if="column.key === 'shard'">
+                {{ shardIndexById.get(record.shardId) ?? '-' }}
+              </template>
+              <template v-else-if="column.dataIndex === 'status'">
                 <a-tag :color="statusColor(record.status)">{{ statusText(record.status) }}</a-tag>
               </template>
               <template v-else-if="column.dataIndex === 'durationMs'">
@@ -277,11 +451,21 @@ onUnmounted(stopPolling);
             }}
           </a-tag>
           <a-tag v-if="terminal" color="default">{{ $t('task-center.executions.logEnded') }}</a-tag>
-          <a-button :loading="loading" size="small" @click="loadSnapshot">
+          <a-button v-if="logsHasMore" size="small" @click="requestSnapshot">
+            {{ $t('task-center.executions.loadMoreLogs') }}
+          </a-button>
+          <a-button :loading="loading" size="small" @click="requestSnapshot">
             {{ $t('task-center.common.refresh') }}
           </a-button>
         </a-space>
       </div>
+      <a-alert
+        v-if="logsTrimmed"
+        class="mt-2"
+        :message="$t('task-center.executions.logsTrimmed')"
+        show-icon
+        type="info"
+      />
       <div ref="logContainer" class="log-viewer mt-2">
         <template v-if="logs.length">
           <div v-for="item in logs" :key="executionLogKey(item)" class="log-line">
@@ -306,6 +490,38 @@ onUnmounted(stopPolling);
         }}</pre>
         <a-empty v-else-if="!shardResultLoading" :description="$t('task-center.common.empty')" />
       </a-spin>
+    </a-modal>
+    <a-modal
+      :footer="null"
+      :open="shardAttemptsOpen"
+      :title="`${$t('task-center.executions.shardAttempts')} #${shardAttemptsTarget?.shardIndex ?? ''}`"
+      width="min(900px, 94vw)"
+      @cancel="closeShardAttempts"
+    >
+      <a-table
+        :columns="attemptColumns"
+        :data-source="shardAttempts"
+        :loading="shardAttemptsLoading"
+        :pagination="{
+          current: shardAttemptsPagination.current,
+          pageSize: shardAttemptsPagination.pageSize,
+          showTotal: (total: number) => $t('task-center.common.total', { total }),
+          total: shardAttemptsPagination.total,
+        }"
+        :scroll="{ x: 'max-content' }"
+        row-key="id"
+        size="small"
+        @change="changeShardAttemptsPage"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.dataIndex === 'status'">
+            <a-tag :color="statusColor(record.status)">{{ statusText(record.status) }}</a-tag>
+          </template>
+          <template v-else-if="column.dataIndex === 'durationMs'">
+            {{ formatDuration(record.durationMs) }}
+          </template>
+        </template>
+      </a-table>
     </a-modal>
   </a-drawer>
 </template>

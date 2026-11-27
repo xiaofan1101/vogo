@@ -370,7 +370,7 @@ func resolveStorageCredentials(ctx context.Context, locator AttachmentObjectLoca
 func credentialsForStorage(ctx context.Context, config storageConfig) (s3Credentials, error) {
 	switch config.Driver {
 	case "s3", "minio":
-		return resolveS3CredentialsFallback(ctx, s3Credentials{AccessKey: config.AccessKey, SecretKey: config.SecretKey})
+		return resolveS3CredentialsFallback(ctx, config.Id, s3Credentials{AccessKey: config.AccessKey, SecretKey: config.SecretKey})
 	case "oss":
 		if config.AccessKey == "" || config.SecretKey == "" {
 			return s3Credentials{}, gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "OSS 凭证配置不完整")

@@ -40,8 +40,8 @@ type ConfigSettingsRes struct {
 type ConfigSaveReq struct {
 	g.Meta `path:"/settings" method:"post" tags:"系统配置管理" summary:"保存系统配置" transaction:"service"`
 	// Values 是要保存的配置值；Reset 是要恢复继承或默认值的配置。
-	Values map[string]string `json:"values"`
-	Reset  []string          `json:"reset"`
+	Values map[string]string `json:"values" v:"max-length:100#一次最多保存100项配置"`
+	Reset  []string          `json:"reset" v:"max-length:100|foreach|max-length:128#一次最多恢复100项配置，配置键不能超过128个字符"`
 }
 
 // ConfigSaveRes 保存系统配置响应

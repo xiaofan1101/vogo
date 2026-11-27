@@ -32,7 +32,7 @@ type NodeItem struct {
 type NodeListReq struct {
 	g.Meta `path:"/nodes" method:"get" tags:"Agent 管理" summary:"Agent 节点列表"`
 	PageReq
-	Keyword       string `json:"keyword"`
+	Keyword       string `json:"keyword" v:"max-length:100#搜索关键字不能超过100个字符"`
 	EnvironmentId int64  `json:"environmentId,string"`
 	AgentType     string `json:"agentType" v:"in:task"`
 	Status        string `json:"status" v:"in:pending,online,offline,draining,disabled,revoked"`
@@ -44,7 +44,7 @@ type NodeListRes struct {
 
 type NodeStatusReq struct {
 	g.Meta  `path:"/nodes/status" method:"post" tags:"Agent 管理" summary:"启停 Agent 节点" transaction:"service"`
-	Ids     []int64 `json:"ids" v:"required#请选择 Agent 节点"`
+	Ids     []int64 `json:"ids" v:"required|max-length:100#请选择 Agent 节点|单次批量操作最多支持100项"`
 	Enabled bool    `json:"enabled"`
 }
 type NodeStatusRes struct{}
@@ -61,6 +61,6 @@ type NodeDrainReq struct {
 type NodeDrainRes struct{}
 type NodeDeleteReq struct {
 	g.Meta `path:"/nodes/delete" method:"post" tags:"Agent 管理" summary:"删除 Agent 节点" transaction:"service"`
-	Ids    []int64 `json:"ids" v:"required#请选择 Agent 节点"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择 Agent 节点|单次批量操作最多支持100项"`
 }
 type NodeDeleteRes struct{}

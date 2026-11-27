@@ -15,7 +15,7 @@ type JobAlertRule struct {
 	g.Meta          `orm:"table:job_alert_rule, do:true"`
 	Id              any         //
 	TenantId        any         //
-	JobId           any         //
+	JobId           any         // 关联任务 ID；0 表示全局规则，匹配本租户所有任务
 	Name            any         //
 	EventTypes      *gjson.Json //
 	Channel         any         //

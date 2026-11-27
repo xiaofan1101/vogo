@@ -50,8 +50,8 @@ func (s *sRole) ScopePreview(ctx context.Context, input model.RoleScopePreviewIn
 		if user.Id == 0 {
 			return fieldPermissionInputError("预览账号不存在或无权访问")
 		}
-		output.DeptId = strconv.FormatInt(user.DeptId, 10)
-		// 账号名与用户列表一样受操作人对账号用户名字段的权限控制。
+		// 账号名、所属部门与用户列表一样受操作人对账号字段的权限控制：部门隐藏时不返回账号部门，也不按它展开「本部门」；
+		// 账号当前的部门范围由所属部门和补充部门算出，两者都能看时才返回。
 		fields, err := currentFieldPermissionsTx(ctx, tx, bizctx.TenantID(ctx), bizctx.UserID(ctx))
 		if err != nil {
 			return err
@@ -59,18 +59,25 @@ func (s *sRole) ScopePreview(ctx context.Context, input model.RoleScopePreviewIn
 		if fields.CanView("system:user", "username") {
 			output.Account = user.Username
 		}
+		deptVisible := fields.CanView("system:user", "deptId")
+		if deptVisible {
+			output.DeptId = strconv.FormatInt(user.DeptId, 10)
+		}
 		values := bizctx.Current(ctx)
 		values.UserID, values.Username = input.UserId, user.Username
 		current, err := s.CurrentDataScopeTx(bizctx.WithValues(ctx, values), tx)
 		if err != nil {
 			return err
 		}
-		output.CurrentScope, output.CurrentDeptIds = current.Scope, stringifyInt64Slice(visibleDeptIds(operator, current.DeptTreeIds))
+		output.CurrentScope, output.CurrentDeptIds = current.Scope, []string{}
+		if deptVisible && fields.CanView("system:user", "deptScopeIds") {
+			output.CurrentDeptIds = stringifyInt64Slice(visibleDeptIds(operator, current.DeptTreeIds))
+		}
 		ids := []int64{}
-		if input.DataScope == DataScopeDept && user.DeptId > 0 {
+		if input.DataScope == DataScopeDept && deptVisible && user.DeptId > 0 {
 			ids = append(ids, user.DeptId)
 		}
-		if input.DataScope == DataScopeDeptAndChildren && user.DeptId > 0 {
+		if input.DataScope == DataScopeDeptAndChildren && deptVisible && user.DeptId > 0 {
 			ids, err = s.deptAndChildrenIds(ctx, tx, bizctx.TenantID(ctx), user.DeptId)
 			if err != nil {
 				return err

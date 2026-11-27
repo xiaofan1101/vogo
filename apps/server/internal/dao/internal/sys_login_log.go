@@ -23,6 +23,7 @@ type SysLoginLogDao struct {
 type SysLoginLogColumns struct {
 	Id        string //
 	TenantId  string //
+	UserId    string // 登录账号 ID：登录时对应到本地账号才写入，否则为 0；弱关系，账号删除后日志保留。“仅本人”数据范围按它过滤，不按会被修改的用户名
 	Username  string //
 	Ip        string //
 	Location  string //
@@ -37,6 +38,7 @@ type SysLoginLogColumns struct {
 var sysLoginLogColumns = SysLoginLogColumns{
 	Id:        "id",
 	TenantId:  "tenant_id",
+	UserId:    "user_id",
 	Username:  "username",
 	Ip:        "ip",
 	Location:  "location",

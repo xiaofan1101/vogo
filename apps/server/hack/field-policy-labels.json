@@ -275,6 +275,7 @@
   "assigned_agent_id": "分配节点",
   "current_attempt": "当前执行尝试",
   "attempt_no": "尝试序号",
+  "attempt_count": "尝试总数",
   "lease_token": "执行租约凭证",
   "lease_expires_at": "租约到期",
   "available_at": "可执行时间",

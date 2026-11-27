@@ -168,7 +168,8 @@ func enabledTenantUserEmailsTx(ctx context.Context, tx gdb.TX, tenantId string, 
 }
 
 // ensureAlertEmailsBelongToTenantUsersTx 要求邮件接收人都是本租户启用用户的邮箱。告警邮件经平台发件账户发出，
-// 不能被当作向任意外部地址群发的通道。生成告警事件时还会按当时的用户状态再过滤一次，见 createAlertEvents。
+// 不能被当作向任意外部地址群发的通道。生成告警事件和领取投递时还会按当时的用户状态再过滤，
+// 见 createAlertEvents 与 screenClaimedAlertEmailsTx。
 func ensureAlertEmailsBelongToTenantUsersTx(ctx context.Context, tx gdb.TX, tenantId string, receivers []string) error {
 	enabled, err := enabledTenantUserEmailsTx(ctx, tx, tenantId, receivers)
 	if err != nil {
@@ -223,6 +224,31 @@ func requireAllDataScope(ctx context.Context) error {
 		return permissionError("该操作仅允许全数据范围用户执行")
 	}
 	return nil
+}
+
+// ensureAlertRuleWritableTx 是保存告警规则和回收站恢复告警规则共用的检查：关联任务时任务必须在操作人的数据范围内
+// （加行锁，防止并发删除）；全局规则（job_id=0）只允许全部数据范围的用户；adding 表示这次写入会多出一条有效规则
+// （新建或恢复），此时还要求租户的规则数未达 maxTenantAlertRules。
+func ensureAlertRuleWritableTx(ctx context.Context, tx gdb.TX, tenantID string, jobID int64, adding bool) error {
+	if jobID > 0 {
+		query, err := applyJobDataScope(ctx, dao.JobDefinition.Ctx(ctx).TX(tx).Where(do.JobDefinition{TenantId: tenantID, Id: jobID}), "")
+		if err != nil {
+			return err
+		}
+		row, err := query.Fields("id").LockUpdate().One()
+		if err != nil {
+			return err
+		}
+		if row.IsEmpty() {
+			return permissionError("任务不存在、已删除或无权访问")
+		}
+	} else if err := requireAllDataScope(ctx); err != nil {
+		return err
+	}
+	if !adding {
+		return nil
+	}
+	return ensureTenantAlertRuleCapacityTx(ctx, tx, tenantID)
 }
 
 func (s *Service) AlertRuleSave(ctx context.Context, input jobmodel.AlertRuleSaveInput) (int64, error) {
@@ -289,20 +315,7 @@ func (s *Service) AlertRuleSave(ctx context.Context, input jobmodel.AlertRuleSav
 				return err
 			}
 		}
-
-		if input.JobId > 0 {
-			query, err := applyJobDataScope(ctx, dao.JobDefinition.Ctx(ctx).TX(tx).Where(do.JobDefinition{TenantId: tenantId, Id: input.JobId}), "")
-			if err != nil {
-				return err
-			}
-			row, err := query.Fields("id").LockUpdate().One()
-			if err != nil {
-				return err
-			}
-			if row.IsEmpty() {
-				return permissionError("任务不存在、已删除或无权访问")
-			}
-		} else if err := requireAllDataScope(ctx); err != nil {
+		if err := ensureAlertRuleWritableTx(ctx, tx, tenantId, input.JobId, creating); err != nil {
 			return err
 		}
 		if !creating {

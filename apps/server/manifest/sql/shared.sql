@@ -803,6 +803,7 @@ CREATE TABLE shared.sys_log (
 CREATE TABLE shared.sys_login_log (
     id bigint NOT NULL,
     tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    user_id bigint DEFAULT 0 NOT NULL,
     username character varying(64) DEFAULT ''::character varying,
     ip character varying(64) DEFAULT ''::character varying,
     location character varying(128) DEFAULT ''::character varying,
@@ -1548,7 +1549,9 @@ CREATE TABLE shared.job_execution_attempt (
     CONSTRAINT job_execution_attempt_pkey PRIMARY KEY (id),
     CONSTRAINT chk_job_execution_attempt_no CHECK (attempt_no > 0),
     CONSTRAINT chk_job_execution_attempt_lease CHECK (lease_token >= 0),
-    CONSTRAINT chk_job_execution_attempt_status CHECK (status IN ('queued', 'dispatching', 'running', 'succeeded', 'failed', 'timed_out', 'cancelling', 'cancelled', 'skipped'))
+    CONSTRAINT chk_job_execution_attempt_status CHECK (status IN ('queued', 'dispatching', 'running', 'succeeded', 'failed', 'timed_out', 'cancelling', 'cancelled', 'skipped')),
+    log_bytes bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT chk_job_execution_attempt_log_bytes CHECK (log_bytes >= 0)
 );
 -- shared.job_log_chunk
 CREATE TABLE shared.job_log_chunk (
@@ -1577,7 +1580,7 @@ CREATE TABLE shared.job_log_chunk (
 CREATE TABLE shared.job_alert_rule (
     id bigint NOT NULL,
     tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
-    job_id bigint,
+    job_id bigint DEFAULT 0 NOT NULL,
     name character varying(128) NOT NULL,
     event_types jsonb DEFAULT '[]'::jsonb NOT NULL,
     channel character varying(16) NOT NULL,
@@ -1666,6 +1669,7 @@ CREATE INDEX idx_job_execution_job_created ON shared.job_execution USING btree (
 CREATE INDEX idx_job_execution_status_created ON shared.job_execution USING btree (tenant_id, status, created_at DESC) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_job_execution_terminal_finished ON shared.job_execution USING btree (tenant_id, finished_at) WHERE (status IN ('succeeded', 'failed', 'timed_out', 'cancelled', 'skipped') AND deleted_at IS NULL);
 CREATE INDEX idx_job_execution_parent ON shared.job_execution USING btree (tenant_id, parent_execution_id) WHERE (parent_execution_id IS NOT NULL AND deleted_at IS NULL);
+CREATE INDEX idx_job_execution_created ON shared.job_execution USING btree (tenant_id, created_at);
 -- shared.job_execution_shard indexes
 CREATE UNIQUE INDEX uk_job_execution_shard ON shared.job_execution_shard USING btree (tenant_id, execution_id, shard_index) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_job_execution_shard_status ON shared.job_execution_shard USING btree (tenant_id, status, updated_at) WHERE (deleted_at IS NULL);
@@ -1848,6 +1852,7 @@ CREATE INDEX idx_sys_log_tenant_user_created ON shared.sys_log USING btree (tena
 -- shared.sys_login_log indexes
 CREATE INDEX idx_sys_login_log_tenant_login_time ON shared.sys_login_log USING btree (tenant_id, login_time);
 CREATE INDEX idx_sys_login_log_failure_window ON shared.sys_login_log USING btree (tenant_id, username, login_time DESC) WHERE (status = 2);
+CREATE INDEX idx_sys_login_log_tenant_user_time ON shared.sys_login_log USING btree (tenant_id, user_id, login_time DESC);
 
 -- shared.tenant_member indexes
 CREATE INDEX idx_tenant_member_status ON shared.tenant_member USING btree (status);
@@ -2123,8 +2128,10 @@ COMMENT ON TABLE shared.job_execution IS '任务执行实例';
 COMMENT ON TABLE shared.job_execution_shard IS '任务执行分片';
 COMMENT ON TABLE shared.job_execution_attempt IS '分片执行尝试与租约';
 COMMENT ON COLUMN shared.job_execution_attempt.lease_token IS '数据库单调递增 fencing token；Agent 协议以 opaque string 传输';
+COMMENT ON COLUMN shared.job_execution_attempt.log_bytes IS '已写入日志的累计计费字节（内容字节加每块固定开销），达到上限后不再写入';
 COMMENT ON TABLE shared.job_log_chunk IS '可增量拉取的执行日志块';
 COMMENT ON TABLE shared.job_alert_rule IS '任务失败等事件的告警规则';
+COMMENT ON COLUMN shared.job_alert_rule.job_id IS '关联任务 ID；0 表示全局规则，匹配本租户所有任务';
 COMMENT ON TABLE shared.job_alert_event IS '告警发送事件与幂等记录';
 COMMENT ON TABLE shared.admin_dept IS '部门表';
 COMMENT ON COLUMN shared.admin_dept.pid IS '父级ID';
@@ -2255,6 +2262,7 @@ COMMENT ON COLUMN shared.sys_dict_type.type IS '字典类型编码';
 COMMENT ON COLUMN shared.sys_dict_type.is_builtin IS '系统内置字典：页面按固定值使用，不能删除、改编码或停用，字典项只能改显示';
 COMMENT ON TABLE shared.sys_log IS '操作日志表';
 COMMENT ON TABLE shared.sys_login_log IS '登录日志表';
+COMMENT ON COLUMN shared.sys_login_log.user_id IS '登录账号 ID：登录时对应到本地账号才写入，否则为 0；弱关系，账号删除后日志保留。“仅本人”数据范围按它过滤，不按会被修改的用户名';
 COMMENT ON TABLE shared.monitor_request_bucket IS '租户请求遥测一分钟聚合桶';
 COMMENT ON TABLE shared.monitor_alert_rule IS '系统监控告警规则';
 COMMENT ON TABLE shared.monitor_alert_incident IS '系统监控告警生命周期事件';

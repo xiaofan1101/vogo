@@ -79,8 +79,8 @@ func deletedDataQuery(ctx context.Context, tx gdb.TX, resource recyclecatalog.De
 	if resource.Filter != nil {
 		query = resource.Filter(query)
 	}
-	if strings.HasPrefix(resource.Table, "job_") {
-		return applyDeletedJobScope(ctx, tx, query, resource.Table, scope)
+	if scoped, handled := applyDeletedScopeHook(ctx, tx, query, resource.Table, scope); handled {
+		return scoped
 	}
 	if scope.Scope == systemservice.DataScopeAll {
 		return query

@@ -46,6 +46,9 @@ const {
   clusters,
   namespaces,
   items,
+  itemPage,
+  itemPageSize,
+  itemTotal,
   links,
   selectedAppId,
   selectedEnvironmentId,
@@ -60,6 +63,7 @@ const {
   loadApps,
   loadNamespaces,
   loadItems,
+  changeItemPage,
   loadWorkspaceContext,
   enterApp,
   showAppList,
@@ -216,6 +220,10 @@ async function handleExport() {
   anchor.download = `${selectedNamespace.value?.name ?? 'config'}.json`;
   anchor.click();
   URL.revokeObjectURL(url);
+}
+
+function itemTableChange(pagination: { current: number; pageSize: number }) {
+  changeItemPage(pagination.current, pagination.pageSize);
 }
 
 function handleDataViewChange() {
@@ -598,11 +606,7 @@ async function appSaved(id: string, creating: boolean) {
                     >
                       <template #icon><IconifyIcon icon="lucide:file-x-2" /></template>{{ $t('config-center.config.deleteNamespace') }}
                     </a-button>
-                    <a-button
-                      :disabled="items.length === 0"
-                      size="small"
-                      @click="syncDialog?.open()"
-                    >
+                    <a-button :disabled="itemTotal === 0" size="small" @click="syncDialog?.open()">
                       <template #icon><IconifyIcon icon="lucide:copy-check" /></template>{{ $t('config-center.config.syncToEnvironment') }}
                     </a-button>
                     <a-button size="small" type="primary" @click="itemEditor?.open()">
@@ -613,16 +617,24 @@ async function appSaved(id: string, creating: boolean) {
               </ListPageToolbar>
 
               <a-table
-                v-if="items.length > 0 || loading"
+                v-if="itemTotal > 0 || loading"
                 :columns="itemColumns"
                 data-field-resource="config-center:item"
                 :data-source="items"
                 :loading="loading"
-                :pagination="false"
+                :pagination="{
+                  current: itemPage,
+                  pageSize: itemPageSize,
+                  showSizeChanger: true,
+                  showTotal: (value: number) =>
+                    $t('config-center.common.totalRecords', { total: value }),
+                  total: itemTotal,
+                }"
                 :row-selection="itemBatchRowSelection"
                 row-key="id"
                 size="small"
-                :scroll="{ x: 'max-content', y: 'calc(100vh - 320px)' }"
+                :scroll="{ x: 'max-content', y: 'calc(100vh - 360px)' }"
+                @change="itemTableChange"
               >
                 <template #bodyCell="{ column, record }">
                   <template v-if="column.dataIndex === 'key'">
@@ -712,7 +724,7 @@ async function appSaved(id: string, creating: boolean) {
         ref="syncDialog"
         :namespace="selectedNamespace"
         :parent-label="namespaceParentLabel"
-        :item-count="items.length"
+        :item-count="itemTotal"
         :selected-ids="selectedItemIds"
       />
       <ImportDialog

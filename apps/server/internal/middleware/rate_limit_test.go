@@ -61,6 +61,9 @@ type rateLimitOpenReq struct {
 type rateLimitHealthReq struct {
 	g.Meta `path:"/health" method:"get"`
 }
+type rateLimitAuthReq struct {
+	g.Meta `path:"/admin/auth/identity/providers" method:"get"`
+}
 type rateLimitTimeoutReq struct {
 	g.Meta `path:"/admin/platform/backup/restore" method:"post"`
 }
@@ -89,6 +92,7 @@ func startRateLimitServer(t *testing.T) string {
 	server.Group("/api/v1", func(group *ghttp.RouterGroup) {
 		group.Bind(func(ctx context.Context, _ *rateLimitOpenReq) (*rateLimitRes, error) { return handler(ctx) })
 		group.Bind(func(ctx context.Context, _ *rateLimitHealthReq) (*rateLimitRes, error) { return handler(ctx) })
+		group.Bind(func(ctx context.Context, _ *rateLimitAuthReq) (*rateLimitRes, error) { return handler(ctx) })
 		group.Group("/", func(group *ghttp.RouterGroup) {
 			group.Middleware(func(r *ghttp.Request) {
 				r.SetCtxVar(consts.CtxKeyTenantId, "tenant_a")
@@ -157,7 +161,8 @@ func TestRateLimitRejectsWithTooManyRequests(t *testing.T) {
 	}
 }
 
-// 后台按“租户 + 账号”和“租户”两级计数（只由后台中间件计一次）；开放接口先检查 IP 桶的鉴权失败次数，再按凭据格式决定是否计凭据；
+// 后台按“租户 + 账号”和“租户”两级计数（只由后台中间件计一次）；开放接口先检查 IP 桶的鉴权失败次数，再按凭据格式决定是否计凭据
+// （publicKey 另按“凭据 + IP 桶”计数）；
 // 健康检查不计数。
 func TestRateLimitCountsTheExpectedSubjects(t *testing.T) {
 	store := &stubRateStore{}
@@ -172,7 +177,7 @@ func TestRateLimitCountsTheExpectedSubjects(t *testing.T) {
 	}{
 		{"/api/v1/admin/user/list", nil, []int{2}},
 		{"/api/v1/configs/app/default/application", http.Header{"Authorization": {token}}, []int{3}},
-		{"/api/v1/configs/app/default/application?publicKey=pub_" + strings.Repeat("c", 32), nil, []int{3}},
+		{"/api/v1/configs/app/default/application?publicKey=pub_" + strings.Repeat("c", 32), nil, []int{4}},
 		{"/api/v1/configs/app/default/application?publicKey=not-a-key", nil, []int{2}},
 		{"/api/v1/configs/app/default/application", http.Header{"Authorization": {"Basic abc"}}, []int{2}},
 		{"/api/v1/health", nil, nil},
@@ -185,6 +190,28 @@ func TestRateLimitCountsTheExpectedSubjects(t *testing.T) {
 		got := store.calls()[before:]
 		if len(got) != len(test.keys) || (len(got) == 1 && got[0] != test.keys[0]) {
 			t.Fatalf("%s: counted keys %v, want %v", test.path, got, test.keys)
+		}
+	}
+}
+
+// 限流按实际匹配到的路由（方法 + 模板）归类，而不是请求方法：GoFrame 按 Access-Control-Request-Method 为 OPTIONS 选路由，
+// 后台未登录认证入口无论用什么方法到达，都计入 admin.auth 的每 IP 计数（1 个键）。
+func TestRateLimitClassifiesByTheMatchedRouteMethod(t *testing.T) {
+	store := &stubRateStore{}
+	useRateStore(t, store)
+	base := startRateLimitServer(t)
+
+	for _, method := range []string{http.MethodGet, http.MethodOptions} {
+		request, _ := http.NewRequest(method, base+"/api/v1/admin/auth/identity/providers", nil)
+		request.Header.Set("Access-Control-Request-Method", http.MethodGet)
+		before := len(store.calls())
+		response, err := (&http.Client{Timeout: 3 * time.Second}).Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = response.Body.Close()
+		if got := store.calls()[before:]; len(got) != 1 || got[0] != 1 {
+			t.Fatalf("%s /admin/auth/identity/providers: counted keys %v, want one admin.auth IP key", method, got)
 		}
 	}
 }

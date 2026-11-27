@@ -29,8 +29,11 @@ func CORS(r *ghttp.Request) {
 		return
 	}
 	origin := r.GetHeader("Origin")
+	// OPTIONS 请求一律在这里结束，永不进入后续中间件和处理器：GoFrame 按 Access-Control-Request-Method 为 OPTIONS 选中
+	// 真实路由并照常执行处理器，而权限、租户只读判断、操作日志等按请求方法判断，放行就能用 OPTIONS 执行一个按别的方法检查的接口。
+	preflight := r.Method == http.MethodOptions
 	method := r.Method
-	if method == http.MethodOptions {
+	if preflight {
 		method = r.GetHeader("Access-Control-Request-Method")
 	}
 	if origin != "" && systemservice.OpenAPICodeForURL(method, r.URL.Path) != "" {
@@ -39,16 +42,20 @@ func CORS(r *ghttp.Request) {
 		r.Response.Header().Set("Access-Control-Allow-Origin", "*")
 		r.Response.Header().Set("Access-Control-Allow-Methods", method)
 		r.Response.Header().Set("Access-Control-Allow-Headers", "Authorization,Content-Type,Accept,X-Request-Id")
-		r.Response.Header().Set("Access-Control-Expose-Headers", requestIDHeader)
-		if r.Method == http.MethodOptions {
-			r.Response.WriteStatus(http.StatusNoContent)
-			r.ExitAll()
+		r.Response.Header().Set("Access-Control-Expose-Headers", corsExposeHeaders)
+		if preflight {
+			endOptionsRequest(r, http.StatusNoContent)
 			return
 		}
 		r.Middleware.Next()
 		return
 	}
 	if origin == "" {
+		if preflight {
+			// 没有 Origin 的 OPTIONS 不是浏览器预检，不需要任何 CORS 响应头。
+			endOptionsRequest(r, http.StatusNoContent)
+			return
+		}
 		r.Middleware.Next()
 		return
 	}
@@ -68,10 +75,24 @@ func CORS(r *ghttp.Request) {
 	r.Response.CORS(ghttp.CORSOptions{
 		AllowOrigin:      origin,
 		AllowCredentials: "true",
-		ExposeHeaders:    requestIDHeader,
+		ExposeHeaders:    corsExposeHeaders,
 		MaxAge:           600,
 		AllowMethods:     "GET,POST,PUT,PATCH,DELETE,OPTIONS",
 		AllowHeaders:     "Authorization,Content-Type,Accept,Accept-Language,X-Tenant-Id,X-Request-Id",
 	})
+	if preflight {
+		// GoFrame 的 CORS 对 OPTIONS 已经以 200 结束请求；这里显式结束，不依赖框架行为。
+		r.ExitAll()
+		return
+	}
 	r.Middleware.Next()
+}
+
+// corsExposeHeaders 是跨域响应允许前端读取的响应头：请求号，以及限流 429 的 Retry-After（前端按它退避重试）。
+const corsExposeHeaders = requestIDHeader + ",Retry-After"
+
+// endOptionsRequest 以给定状态结束 OPTIONS 请求，不写响应体、不进入后续中间件和处理器。
+func endOptionsRequest(r *ghttp.Request, status int) {
+	r.Response.WriteHeader(status)
+	r.ExitAll()
 }

@@ -71,6 +71,7 @@ func loadTaskConfigurationTx(
 	return &configuration, nil
 }
 
+// definitionSnapshot 复制执行需要的任务定义字段，写进每次执行。只在任务详情展示的描述不进入快照。
 func definitionSnapshot(key []byte, tenantID string, job entity.JobDefinition, effectiveRoute string) (map[string]any, error) {
 	handlerParams := map[string]any{}
 	if job.HandlerParams != nil {
@@ -90,7 +91,7 @@ func definitionSnapshot(key []byte, tenantID string, job entity.JobDefinition, e
 	}
 	return map[string]any{
 		"id": job.Id, "runtimeEnvironmentId": job.RuntimeEnvironmentId, "deptId": job.DeptId, "createdBy": job.CreatedBy,
-		"code": job.Code, "name": job.Name, "description": job.Description,
+		"code": job.Code, "name": job.Name,
 		"scheduleType": job.ScheduleType, "cronExpression": job.CronExpression, "timezone": job.Timezone,
 		"intervalSeconds": job.IntervalSeconds, "misfirePolicy": job.MisfirePolicy,
 		"handlerType": job.HandlerType, "handlerParams": encryptedHandlerParams,
@@ -104,6 +105,9 @@ func definitionSnapshot(key []byte, tenantID string, job entity.JobDefinition, e
 
 func (s *Service) Trigger(ctx context.Context, input jobmodel.JobTriggerInput) (*jobmodel.JobTriggerOutput, error) {
 	if err := validateTriggerParams(input.Params); err != nil {
+		return nil, err
+	}
+	if err := validateTriggerRequestId(input.RequestId); err != nil {
 		return nil, err
 	}
 	tenantId := tenantIdFromContext(ctx)
@@ -236,6 +240,10 @@ func (s *Service) triggerJobTx(
 	var preferredAgents []int64
 	if executionStatus == jobmodel.ExecutionStatusSkipped {
 		totalShards = 1
+		// 跳过记录同样带快照和触发参数落库，并参与告警和依赖触发，因此同样计入新建执行的速率配额。
+		if err = ensureTenantExecutionRateTx(ctx, tx, tenantId, totalShards); err != nil {
+			return nil, err
+		}
 	} else {
 		// 路由和配额检查只读数据，放在覆盖旧执行和写入之前：被配额拒绝时本事务不留下任何修改。
 		var routeStrategy string
@@ -247,6 +255,9 @@ func (s *Service) triggerJobTx(
 			totalShards = len(preferredAgents)
 		}
 		if err = ensureTenantJobQuotaTx(ctx, tx, tenantId, totalShards); err != nil {
+			return nil, err
+		}
+		if err = ensureTenantExecutionRateTx(ctx, tx, tenantId, totalShards); err != nil {
 			return nil, err
 		}
 	}

@@ -14,6 +14,7 @@ type SysLoginLog struct {
 	g.Meta    `orm:"table:sys_login_log, do:true"`
 	Id        any         //
 	TenantId  any         //
+	UserId    any         // 登录账号 ID：登录时对应到本地账号才写入，否则为 0；弱关系，账号删除后日志保留。“仅本人”数据范围按它过滤，不按会被修改的用户名
 	Username  any         //
 	Ip        any         //
 	Location  any         //

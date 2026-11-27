@@ -20,13 +20,43 @@ import (
 // 授权只能在操作人自己的范围内进行。账号原有的授权可能由范围更大的管理员给出，修改账号的其他内容时
 // 不能因此被拒绝，所以账号侧只校验这次新增的部分；角色是多人共享的授权单元，编辑、停用、删除前
 // 整个角色都要在操作人上限内（见 role_grant_effects.go）。
+//
+// 授予上限按整个角色、整个菜单计算，不看它们此刻的状态和有效期：停用、过期的角色和停用的菜单以后可能被别人
+// 重新启用，授出去的东西不能超过操作人。操作人自己的上限来自此刻生效的角色（RoleIdsForUserTx）。
 
 // ensureRolesGrantableTx 把整个角色授给还不确定的账号（身份源映射、回收站恢复授权关系）：角色的菜单和数据范围
 // 不能超出操作人，每个字段的有效模式（没写规则的取字段默认模式）也不能宽于操作人。
 func ensureRolesGrantableTx(ctx context.Context, tx gdb.TX, tenantId string, roleIds []int64) error {
 	roleIds = batchids.UniqueInt64s(roleIds)
+	if err := ensureRoleAccessGrantableTx(ctx, tx, tenantId, roleIds); err != nil {
+		return err
+	}
+	return ensureWholeRoleFieldsGrantableTx(ctx, tx, tenantId, roleIds, "字段权限超出自己的字段权限：")
+}
+
+// ensureAddedRolesGrantableTx 给已知账号新增角色（新建、编辑账号，加入角色成员）：菜单和数据范围按整个角色检查；
+// 此刻生效和待生效的角色，字段在写入后按账号的字段时间线检查（其他角色收紧的字段照常合并）。此刻和以后都不会生效的
+// 角色（已停用、已过期、有效期为空）不在时间线里，但别人以后重新启用或延长它时，账号就拿到它的全部字段，所以按整个角色检查。
+func ensureAddedRolesGrantableTx(ctx context.Context, tx gdb.TX, tenantId string, roleIds []int64) error {
+	roleIds = batchids.UniqueInt64s(roleIds)
 	if err := ensureRoleAccessGrantableTx(ctx, tx, tenantId, roleIds); err != nil || len(roleIds) == 0 {
 		return err
+	}
+	live, err := liveRoleFieldsTx(ctx, tx, tenantId, roleIds)
+	if err != nil {
+		return err
+	}
+	dormant := slices.DeleteFunc(slices.Clone(roleIds), func(id int64) bool {
+		_, ok := live[id]
+		return ok
+	})
+	return ensureWholeRoleFieldsGrantableTx(ctx, tx, tenantId, dormant, "角色重新生效后，账号的字段权限会超出自己的字段权限：")
+}
+
+// ensureWholeRoleFieldsGrantableTx 角色按整个角色授出：每个字段的有效模式（没写规则的取字段默认模式）都不能宽于操作人。
+func ensureWholeRoleFieldsGrantableTx(ctx context.Context, tx gdb.TX, tenantId string, roleIds []int64, message string) error {
+	if len(roleIds) == 0 {
+		return nil
 	}
 	ceiling, err := actorFieldCeilingTx(ctx, tx, tenantId)
 	if err != nil || ceiling.unrestricted {
@@ -40,15 +70,15 @@ func ensureRolesGrantableTx(ctx context.Context, tx gdb.TX, tenantId string, rol
 		return err
 	}
 	for _, role := range roles {
-		if err := ceiling.ensureRoleFields(role.FieldPermissions); err != nil {
-			return err
+		if field := ceiling.widerField(newFieldPermissionSet(role.FieldPermissions)); field != "" {
+			return fieldPermissionInputError(message + field)
 		}
 	}
 	return nil
 }
 
-// ensureRoleAccessGrantableTx 给账号新增的角色，其数据范围和菜单权限不能超出操作人自己的范围，
-// 内置管理员角色只能由内置管理员授予。字段权限按账号所有生效角色合并后的结果比较，由调用方检查。
+// ensureRoleAccessGrantableTx 角色的数据范围和菜单权限（按整个角色，不看角色和菜单状态）不能超出操作人自己的范围，
+// 内置管理员角色只能由内置管理员授予。字段权限由调用方按场景检查。
 func ensureRoleAccessGrantableTx(ctx context.Context, tx gdb.TX, tenantId string, roleIds []int64) error {
 	roleIds = batchids.UniqueInt64s(roleIds)
 	if len(roleIds) == 0 {
@@ -84,7 +114,7 @@ func ensureRoleAccessGrantableTx(ctx context.Context, tx gdb.TX, tenantId string
 	return nil
 }
 
-// ensureUserRoleChangeGrantableTx 只校验账号这次新增角色的菜单和数据范围；字段权限在写入后按账号合并的结果检查。
+// ensureUserRoleChangeGrantableTx 只校验账号这次新增的角色（见 ensureAddedRolesGrantableTx）。
 func ensureUserRoleChangeGrantableTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64, next []int64) error {
 	var current []int64
 	if userId > 0 {
@@ -94,7 +124,7 @@ func ensureUserRoleChangeGrantableTx(ctx context.Context, tx gdb.TX, tenantId st
 		}
 		current = gconv.Int64s(values)
 	}
-	return ensureRoleAccessGrantableTx(ctx, tx, tenantId, addedInt64s(next, current))
+	return ensureAddedRolesGrantableTx(ctx, tx, tenantId, addedInt64s(next, current))
 }
 
 // ensureUserDeptScopeChangeAssignableTx 只校验账号这次新增的补充部门。

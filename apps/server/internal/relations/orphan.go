@@ -67,6 +67,7 @@ var tenantHistoricalReferences = map[string]bool{
 	"sys_attachment_delete_queue.attachment_id":      true,
 	"tenant_member_balance_log.member_id":            true,
 	"tenant_member_checkin.member_id":                true,
+	"sys_login_log.user_id":                          true,
 	"tenant_member_login_log.member_id":              true,
 	"tenant_member_notice_recipient.member_id":       true,
 	"tenant_member_points_log.member_id":             true,

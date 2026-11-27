@@ -183,7 +183,7 @@ func (s *Service) AgentHeartbeat(ctx context.Context, identity jobmodel.AgentIde
 		}).Update(); updateErr != nil {
 			return updateErr
 		}
-		for _, running := range input.Running {
+		for _, running := range sortedByAttemptId(input.Running, func(item jobmodel.AgentRunningAttempt) int64 { return item.AttemptId }) {
 			result, updateErr := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(txCtx).
 				Where(do.JobExecutionAttempt{Id: running.AttemptId, TenantId: identity.TenantId, ExecutionId: running.ExecutionId,
 					ShardId: running.ShardId, AgentId: identity.AgentRecordId, LeaseToken: running.LeaseToken}).
@@ -382,7 +382,7 @@ func (s *Service) AgentRenew(ctx context.Context, identity jobmodel.AgentIdentit
 	err := s.withTenant(ctx, identity.TenantId, func(txCtx context.Context, tx gdb.TX) error {
 		now := time.Now().UTC()
 		expiresAt := now.Add(time.Duration(s.runtimeConfig().LeaseSeconds) * time.Second)
-		for _, item := range input.Items {
+		for _, item := range sortedByAttemptId(input.Items, func(item jobmodel.AgentLeaseRef) int64 { return item.AttemptId }) {
 			entry := jobmodel.AgentRenewResult{AttemptId: item.AttemptId}
 			result, updateErr := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(txCtx).
 				Where(do.JobExecutionAttempt{Id: item.AttemptId, TenantId: identity.TenantId, AgentId: identity.AgentRecordId, LeaseToken: item.LeaseToken}).
@@ -419,52 +419,31 @@ func (s *Service) AgentLogs(ctx context.Context, identity jobmodel.AgentIdentity
 		return err
 	}
 	executionIds := make(map[int64]struct{}, len(input.Chunks))
-	err := s.withTenant(ctx, identity.TenantId, func(txCtx context.Context, tx gdb.TX) error {
-		for _, chunk := range input.Chunks {
-			var attempt entity.JobExecutionAttempt
-			if scanErr := optionalScanError(tx.Model(dao.JobExecutionAttempt.Table()).Ctx(txCtx).
-				Where(do.JobExecutionAttempt{Id: chunk.AttemptId, TenantId: identity.TenantId, ExecutionId: chunk.ExecutionId,
-					ShardId: chunk.ShardId, AgentId: identity.AgentRecordId, LeaseToken: chunk.LeaseToken}).
-				Scan(&attempt)); scanErr != nil {
-				return scanErr
-			}
-			if attempt.Id == 0 {
-				return businessErrorf("执行尝试 %d 的租约已失效", chunk.AttemptId)
-			}
-			if !canAppendAttemptLog(attempt, time.Now().UTC(), time.Duration(s.runtimeConfig().TerminalLogGraceSecond)*time.Second) {
-				return businessErrorf("执行尝试 %d 的租约已失效或状态不允许追加日志", chunk.AttemptId)
-			}
-			var execution entity.JobExecution
-			if scanErr := optionalScanError(tx.Model(dao.JobExecution.Table()).Ctx(txCtx).
-				Where(do.JobExecution{Id: chunk.ExecutionId, TenantId: identity.TenantId, JobId: chunk.JobId}).
-				Scan(&execution)); scanErr != nil {
-				return scanErr
-			}
-			if execution.Id == 0 {
-				return businessError("日志关联的执行记录不存在")
-			}
-			loggedAt, parseErr := protocolTime(chunk.CreatedAt)
-			if parseErr != nil {
-				return inputError("日志时间无效")
-			}
-			if _, execErr := tx.ExecContext(txCtx, `
-				INSERT INTO job_log_chunk
-					(id,tenant_id,execution_id,shard_id,attempt_id,seq,stream,level,content,logged_at,created_by,updated_by)
-				VALUES ($1,$2,$3,NULLIF($4::bigint,0::bigint),$5,$6,$7,'info',$8,$9,0,0)
-				ON CONFLICT (tenant_id,attempt_id,seq) WHERE deleted_at IS NULL DO NOTHING
-			`, utility.GenID(), identity.TenantId, chunk.ExecutionId, chunk.ShardId, chunk.AttemptId,
-				int64(chunk.Seq), chunk.Stream, chunk.Content, loggedAt); execErr != nil {
-				return execErr
-			}
-			executionIds[chunk.ExecutionId] = struct{}{}
+	defer func() {
+		for executionId := range executionIds {
+			s.notifyExecutionLogs(identity.TenantId, executionId)
 		}
-		return nil
-	})
-	if err != nil {
-		return err
-	}
-	for executionId := range executionIds {
-		s.notifyExecutionLogs(identity.TenantId, executionId)
+	}()
+	terminalGrace := time.Duration(s.runtimeConfig().TerminalLogGraceSecond) * time.Second
+	// 每个尝试一个短事务。某个尝试失败时 Agent 重传整批，前面已提交的块按序号识别为重复，不会重复写入或计费。
+	for _, chunks := range agentLogChunksByAttempt(input.Chunks) {
+		written := false
+		err := s.withTenant(ctx, identity.TenantId, func(txCtx context.Context, tx gdb.TX) error {
+			for _, chunk := range chunks {
+				appended, appendErr := appendAgentLogChunkTx(txCtx, tx, identity, chunk, terminalGrace)
+				if appendErr != nil {
+					return appendErr
+				}
+				written = written || appended
+			}
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		if written {
+			executionIds[chunks[0].ExecutionId] = struct{}{}
+		}
 	}
 	return nil
 }
@@ -538,6 +517,9 @@ func (s *Service) TriggerAPI(ctx context.Context, identity jobmodel.TriggerIdent
 		params = map[string]any{}
 	}
 	if err := validateTriggerParams(params); err != nil {
+		return nil, err
+	}
+	if err := validateTriggerRequestId(requestID); err != nil {
 		return nil, err
 	}
 	var output *jobmodel.JobTriggerOutput
@@ -633,11 +615,14 @@ func (s *Service) claimAgentAssignments(ctx context.Context, tx gdb.TX, identity
 		agentLabels = agent.Labels.String()
 	}
 	assignments := make([]jobmodel.AgentAssignment, 0, limit)
+	// 与排队超时共用“能否认领”的定义（agentCanClaimCondition），上面的配置与能力检查只是提前返回。
+	claimable, claimableArgs := agentCanClaimCondition(s.agentOnlineSince(time.Now()))
 	for claimIndex := 0; claimIndex < limit; claimIndex++ {
 		var candidate candidate
 		if err := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(ctx).As("a").Fields("a.id").
 			InnerJoin(dao.JobExecutionShard.Table()+" s", "s.id=a.shard_id AND s.tenant_id=a.tenant_id AND s.deleted_at IS NULL").
 			InnerJoin(dao.JobExecution.Table()+" e", "e.id=a.execution_id AND e.tenant_id=a.tenant_id AND e.deleted_at IS NULL").
+			Where("EXISTS (SELECT 1 FROM agent_node n WHERE n.id=? AND "+claimable+")", append([]any{identity.AgentRecordId}, claimableArgs...)...).
 			Where("a.tenant_id", identity.TenantId).Where("a.status", jobmodel.ExecutionStatusQueued).
 			Where("a.available_at<=NOW()").Where("e.runtime_environment_id", identity.RuntimeEnvironmentId).
 			WhereIn("e.definition_snapshot->>'handlerType'", capabilities).
@@ -978,8 +963,9 @@ func createAlertEvents(ctx context.Context, tx gdb.TX, tenantID string, executio
 		return err
 	}
 	var rules []entity.JobAlertRule
+	// 全局规则的 job_id 为 0（列为 NOT NULL DEFAULT 0），匹配本租户所有任务。
 	if err := tx.Model(dao.JobAlertRule.Table()).Ctx(ctx).
-		Where("tenant_id=? AND status=? AND (job_id IS NULL OR job_id=?)", tenantID, jobmodel.StatusEnabled, jobID).
+		Where("tenant_id=? AND status=? AND job_id IN (0,?)", tenantID, jobmodel.StatusEnabled, jobID).
 		Order("id ASC").Scan(&rules); err != nil {
 		return err
 	}

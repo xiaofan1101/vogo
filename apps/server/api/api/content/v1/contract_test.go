@@ -1,9 +1,12 @@
 package v1
 
 import (
+	"context"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/gogf/gf/v2/frame/g"
 )
 
 func TestPublicContentContractOwnsAllResponseTypes(t *testing.T) {
@@ -31,5 +34,24 @@ func TestPublicContentContractOwnsAllResponseTypes(t *testing.T) {
 	}
 	for _, response := range []any{PortalSiteConfigRes{}, PortalHomeRes{}, PortalArticleListRes{}, PortalArticleDetailRes{}} {
 		visit(reflect.TypeOf(response))
+	}
+}
+
+// 官网接口匿名可调用，租户、域名、关键字和文章标识都按列宽限长。
+func TestPortalContentRequestsBoundAnonymousInput(t *testing.T) {
+	ctx := context.Background()
+	valid := PortalArticleListReq{TenantId: strings.Repeat("t", 32), Host: strings.Repeat("h", 255), Page: 1, PageSize: 10, Type: strings.Repeat("y", 32), Keyword: strings.Repeat("k", 100)}
+	if err := g.Validator().Data(valid).Run(ctx); err != nil {
+		t.Fatalf("article list at every limit rejected: %v", err)
+	}
+	for name, req := range map[string]any{
+		"tenant":  PortalSiteConfigReq{TenantId: strings.Repeat("t", 33)},
+		"host":    PortalHomeReq{Host: strings.Repeat("h", 256)},
+		"keyword": PortalArticleListReq{Page: 1, PageSize: 10, Keyword: strings.Repeat("k", 101)},
+		"slug":    PortalArticleDetailReq{Slug: strings.Repeat("s", 221)},
+	} {
+		if err := g.Validator().Data(req).Run(ctx); err == nil {
+			t.Errorf("%s beyond its limit accepted", name)
+		}
 	}
 }

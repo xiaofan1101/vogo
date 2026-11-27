@@ -8,7 +8,6 @@ import (
 var (
 	userAndDeptColumns = DataScopeColumns{Alias: "u", UserIdColumn: "id", DeptIdColumn: "dept_id"}
 	userOnlyColumns    = DataScopeColumns{Alias: "l", UserIdColumn: "user_id"}
-	usernameColumns    = DataScopeColumns{Alias: "l", UsernameColumn: "username"}
 )
 
 // 可见范围与 ApplyDataScopeModelCondition 的过滤条件一致：本人列、部门列缺失时对应的范围不起作用。
@@ -25,7 +24,6 @@ func TestDataScopeCoverageMatchesTheListFilter(t *testing.T) {
 		{"self with extra departments", DataScopeContext{Scope: DataScopeSelf, DeptId: 3, DeptTreeIds: []int64{8}}, userAndDeptColumns, DataScopeCoverage{Self: true, DeptIds: []int64{8}}},
 		{"self ignores own department", DataScopeContext{Scope: DataScopeSelf, DeptId: 3}, userAndDeptColumns, DataScopeCoverage{Self: true}},
 		{"department without a department column is self", DataScopeContext{Scope: DataScopeDept, DeptId: 3}, userOnlyColumns, DataScopeCoverage{Self: true}},
-		{"username column counts as self", DataScopeContext{Scope: DataScopeDeptAndChildren, DeptTreeIds: []int64{3}}, usernameColumns, DataScopeCoverage{Self: true}},
 		{"department without own department is self", DataScopeContext{Scope: DataScopeDept}, userAndDeptColumns, DataScopeCoverage{Self: true}},
 	} {
 		if got := DataScopeCoverageFor(test.scope, test.columns); !reflect.DeepEqual(got, test.want) {

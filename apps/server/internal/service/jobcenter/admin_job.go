@@ -127,6 +127,60 @@ func authorizeJobTrigger(ctx context.Context, tenantId string, jobId int64) (*en
 	return row, nil
 }
 
+// jobDependencyChild 是依赖边的子任务。Persisted 为 false 表示正在新建、还没有可锁定的行。
+type jobDependencyChild struct {
+	Id          int64
+	HandlerType string
+	Persisted   bool
+}
+
+// authorizeJobDependenciesTx 是“当前操作人能否让 child 依赖 parentIDs”的唯一检查，保存任务和回收站恢复依赖都调用它：
+// 子任务（已存在时）和每个父任务按操作人的数据范围加行锁，范围外或已删除即拒绝；子任务是脚本或命令类时要求脚本任务权限，
+// 因为依赖触发子任务时不再复核操作人；任一父任务不能是子任务自身或其后代，否则形成环。
+func authorizeJobDependenciesTx(ctx context.Context, tx gdb.TX, tenantID string, child jobDependencyChild, parentIDs []int64) error {
+	lockIDs := make([]int64, 0, len(parentIDs)+1)
+	if child.Persisted {
+		lockIDs = append(lockIDs, child.Id)
+	}
+	for _, parentID := range parentIDs {
+		if parentID == child.Id {
+			return inputError("任务不能依赖自身")
+		}
+		lockIDs = append(lockIDs, parentID)
+	}
+	lockIDs = uniquePositiveIDs(lockIDs)
+	sort.Slice(lockIDs, func(i, j int) bool { return lockIDs[i] < lockIDs[j] })
+	for _, id := range lockIDs {
+		query, err := applyJobDataScope(ctx, dao.JobDefinition.Ctx(ctx).TX(tx).Where(do.JobDefinition{TenantId: tenantID, Id: id}), "")
+		if err != nil {
+			return err
+		}
+		row, err := query.Fields("id").LockUpdate().One()
+		if err != nil {
+			return err
+		}
+		if row.IsEmpty() {
+			return permissionError("任务或依赖任务不存在、已删除或无权访问")
+		}
+	}
+	if err := ensureScriptJobPermission(ctx, child.HandlerType); err != nil {
+		return err
+	}
+	for _, parentID := range parentIDs {
+		createsCycle, err := tx.Ctx(ctx).GetValue(`WITH RECURSIVE descendants(id) AS (
+			SELECT child_job_id FROM job_dependency WHERE tenant_id=$1 AND parent_job_id=$2 AND status='enabled' AND deleted_at IS NULL
+			UNION SELECT d.child_job_id FROM job_dependency d JOIN descendants x ON d.parent_job_id=x.id WHERE d.tenant_id=$1 AND d.status='enabled' AND d.deleted_at IS NULL
+		) SELECT EXISTS(SELECT 1 FROM descendants WHERE id=$3)`, tenantID, child.Id, parentID)
+		if err != nil {
+			return err
+		}
+		if createsCycle.Bool() {
+			return inputError("任务依赖会形成环")
+		}
+	}
+	return nil
+}
+
 func ensureScriptJobPermission(ctx context.Context, handlerType string) error {
 	if !requiresTrustedExecution(handlerType) {
 		return nil
@@ -318,52 +372,21 @@ func (s *Service) JobSave(ctx context.Context, input jobmodel.JobSaveInput) (int
 		return 0, err
 	}
 	return input.Id, s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
-		lockIDs := make([]int64, 0, len(input.Dependencies)+1)
-		if !creating {
-			lockIDs = append(lockIDs, input.Id)
-		}
+		parentIDs := make([]int64, 0, len(input.Dependencies))
 		for _, dependency := range input.Dependencies {
-			lockIDs = append(lockIDs, dependency.JobId)
+			parentIDs = append(parentIDs, dependency.JobId)
 		}
-		lockIDs = uniquePositiveIDs(lockIDs)
-		sort.Slice(lockIDs, func(i, j int) bool { return lockIDs[i] < lockIDs[j] })
-		for _, id := range lockIDs {
-			query, err := applyJobDataScope(txCtx, dao.JobDefinition.Ctx(txCtx).TX(tx).Where(do.JobDefinition{TenantId: tenantId, Id: id}), "")
-			if err != nil {
-				return err
-			}
-			row, err := query.Fields("id").LockUpdate().One()
-			if err != nil {
-				return err
-			}
-			if row.IsEmpty() {
-				return permissionError("任务或依赖任务不存在、已删除或无权访问")
-			}
+		if err := authorizeJobDependenciesTx(txCtx, tx, tenantId,
+			jobDependencyChild{Id: input.Id, HandlerType: input.HandlerType, Persisted: !creating}, parentIDs); err != nil {
+			return err
 		}
 		configuration, err := loadTaskConfigurationTx(txCtx, tx, tenantId, input.EnvironmentId, true)
 		if err != nil {
 			return err
 		}
-		if requiresTrustedExecution(input.HandlerType) {
-			allowed, err := systemservice.Menu().HasAnyAccessCode(txCtx, userId, []string{"job-center:job:script"})
-			if err != nil {
-				return err
-			}
-			if err = validateTrustedJobExecution(input.HandlerType, configuration.TrustedExecution, allowed, true); err != nil {
-				return err
-			}
-		}
-		for _, dependency := range input.Dependencies {
-			createsCycle, err := tx.Ctx(txCtx).GetValue(`WITH RECURSIVE descendants(id) AS (
-				SELECT child_job_id FROM job_dependency WHERE tenant_id=$1 AND parent_job_id=$2 AND status='enabled' AND deleted_at IS NULL
-				UNION SELECT d.child_job_id FROM job_dependency d JOIN descendants x ON d.parent_job_id=x.id WHERE d.tenant_id=$1 AND d.status='enabled' AND d.deleted_at IS NULL
-			) SELECT EXISTS(SELECT 1 FROM descendants WHERE id=$3)`, tenantId, input.Id, dependency.JobId)
-			if err != nil {
-				return err
-			}
-			if createsCycle.Bool() {
-				return inputError("任务依赖会形成环")
-			}
+		// 脚本任务权限已由 authorizeJobDependenciesTx 检查，这里只校验运行环境是否启用受信执行。
+		if err = validateTrustedJobExecution(input.HandlerType, configuration.TrustedExecution, true, false); err != nil {
+			return err
 		}
 		var nextTriggerAt *gtime.Time
 		if input.Enabled && input.ScheduleType != "none" {

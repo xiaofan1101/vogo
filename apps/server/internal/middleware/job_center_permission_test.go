@@ -26,6 +26,7 @@ func TestJobCenterPermissionMatrix(t *testing.T) {
 		{http.MethodGet, "/admin/job-center/jobs/detail", []string{"job-center:job:edit"}},
 		{http.MethodPost, "/admin/job-center/jobs/trigger", []string{"job-center:job:trigger"}},
 		{http.MethodGet, "/admin/job-center/executions", []string{"job-center:execution:list"}},
+		{http.MethodGet, "/admin/job-center/executions/shard-attempts", []string{"job-center:execution:list"}},
 		{http.MethodPost, "/admin/job-center/executions/cancel", []string{"job-center:execution:cancel"}},
 		{http.MethodGet, "/admin/job-center/alert-rules", []string{"job-center:alert:list"}},
 		{http.MethodPost, "/admin/job-center/alert-rules/save", []string{"job-center:alert:manage"}},

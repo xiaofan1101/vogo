@@ -188,7 +188,7 @@ func (s *sIdentitySource) PasswordLogin(ctx context.Context, id int64, username,
 	if errors.As(err, &unavailable) {
 		// 目录不可用、超时只留记录，不计入失败锁定，不能让输对密码的人被锁。
 		g.Log().Warningf(ctx, "企业目录密码登录时目录不可用 source=%d error=%s", id, safelog.DiagnosticError(unavailable.cause))
-		if recordErr := LoginLog().Record(ctx, source.TenantId, name, false, identityUnavailableMessage); recordErr != nil {
+		if recordErr := LoginLog().Record(ctx, source.TenantId, UnresolvedLoginUserId, name, false, identityUnavailableMessage); recordErr != nil {
 			g.Log().Warningf(ctx, "写入登录日志失败 source=%d error=%s", id, safelog.DiagnosticError(recordErr))
 		}
 		return nil, directory.ErrUnavailable
@@ -241,7 +241,7 @@ func identityPasswordAuthenticate(ctx context.Context, source entity.AdminIdenti
 	if !errors.Is(err, directory.ErrCredentials) {
 		return directory.User{}, recordName, &identityDirectoryUnavailableError{cause: err}
 	}
-	if recordErr := LoginLog().Record(ctx, source.TenantId, recordName, false, identityLoginFailureMessage); recordErr != nil {
+	if recordErr := LoginLog().Record(ctx, source.TenantId, UnresolvedLoginUserId, recordName, false, identityLoginFailureMessage); recordErr != nil {
 		return directory.User{}, recordName, gerror.Wrap(recordErr, "记录登录失败失败")
 	}
 	return directory.User{}, recordName, directory.ErrCredentials

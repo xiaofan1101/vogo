@@ -5,9 +5,9 @@ import "github.com/gogf/gf/v2/frame/g"
 // LoginReq 登录请求
 type LoginReq struct {
 	g.Meta   `path:"/login" method:"post" tags:"认证" summary:"用户登录"`
-	Username string `json:"username" v:"required#用户名不能为空"`
-	Password string `json:"password" v:"required#密码不能为空"`
-	TenantId string `json:"tenantId" d:"default"`
+	Username string `json:"username" v:"required|max-length:64#用户名不能为空|用户名不能超过64个字符"`
+	Password string `json:"password" v:"required|max-length:128#密码不能为空|密码不能超过128个字符"`
+	TenantId string `json:"tenantId" d:"default" v:"max-length:32#租户编号不能超过32个字符"`
 }
 
 // LoginRes 登录响应

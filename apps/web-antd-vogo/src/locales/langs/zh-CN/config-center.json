@@ -99,7 +99,7 @@
     "importArrayRequired": "导入内容必须为数组",
     "importConfiguration": "导入配置",
     "importSuccess": "已导入 {total} 项配置",
-    "importTip": "导入 JSON 数组，单次最多 {importLimit} 项，每个命名空间最多 {namespaceLimit} 项；密文项必须提供新值，导出文件中的密文值为空。",
+    "importTip": "导入 JSON 数组，单次最多 {importLimit} 项，每个命名空间最多 {namespaceLimit} 项；单个配置值最多 {valueLimit}，每个命名空间的配置内容合计最多 {namespaceSize}。密文项必须提供新值，导出文件中的密文值为空。",
     "importTooMany": "单次最多导入 {limit} 项配置，请分批导入",
     "invalidJson": "JSON 格式错误",
     "keepDuplicates": "保留目标环境中的同名配置",

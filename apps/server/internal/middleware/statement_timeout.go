@@ -16,8 +16,8 @@ var statementTimeoutExemptRoutes = map[string]string{
 // RequestStatementTimeout 标记 HTTP 请求的上下文：请求事务和服务在请求里开启的租户事务都设置语句超时。
 // 后台定时任务、worker 不经过 HTTP 中间件，不受影响。
 func RequestStatementTimeout(r *ghttp.Request) {
-	if route, ok := boundAPIRoute(r); ok {
-		if _, exempt := statementTimeoutExemptRoutes[r.Method+" "+route]; exempt {
+	if method, route, ok := boundAPIRoute(r); ok {
+		if _, exempt := statementTimeoutExemptRoutes[method+" "+route]; exempt {
 			r.Middleware.Next()
 			return
 		}

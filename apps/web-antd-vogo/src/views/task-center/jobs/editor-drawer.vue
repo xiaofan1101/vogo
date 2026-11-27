@@ -14,7 +14,19 @@ import {
 } from '#/api/job-center';
 import { $t } from '#/locales';
 
-import { MAX_JOB_SHARD_COUNT, MIN_SCHEDULE_INTERVAL_SECONDS } from '../shared';
+import {
+  MAX_AGENT_LABEL_KEY_BYTES,
+  MAX_AGENT_LABEL_VALUE_BYTES,
+  MAX_JOB_AGENT_SELECTOR_PAIRS,
+  MAX_JOB_CODE_LENGTH,
+  MAX_JOB_CRON_LENGTH,
+  MAX_JOB_DEPENDENCIES,
+  MAX_JOB_DESCRIPTION_LENGTH,
+  MAX_JOB_NAME_LENGTH,
+  MAX_JOB_SHARD_COUNT,
+  MAX_JOB_TIMEZONE_LENGTH,
+  MIN_SCHEDULE_INTERVAL_SECONDS,
+} from '../shared';
 
 defineOptions({ name: 'TaskJobEditorDrawer' });
 
@@ -100,6 +112,21 @@ function dependencyJobOptions(index: number) {
     ...option,
     disabled: selected.has(option.value),
   }));
+}
+
+const utf8Encoder = new TextEncoder();
+
+function agentSelectorWithinLimits(selector: Record<string, string>) {
+  const entries = Object.entries(selector);
+  return (
+    entries.length <= MAX_JOB_AGENT_SELECTOR_PAIRS &&
+    entries.every(
+      ([key, value]) =>
+        key.trim() !== '' &&
+        utf8Encoder.encode(key).length <= MAX_AGENT_LABEL_KEY_BYTES &&
+        utf8Encoder.encode(value).length <= MAX_AGENT_LABEL_VALUE_BYTES,
+    )
+  );
 }
 
 function addDependency() {
@@ -243,6 +270,24 @@ async function submit() {
       activeTab.value = 'execution';
       return;
     }
+    if (!agentSelectorWithinLimits(agentSelector)) {
+      message.warning(
+        $t('task-center.validation.agentSelectorLimit', {
+          keyBytes: MAX_AGENT_LABEL_KEY_BYTES,
+          pairs: MAX_JOB_AGENT_SELECTOR_PAIRS,
+          valueBytes: MAX_AGENT_LABEL_VALUE_BYTES,
+        }),
+      );
+      activeTab.value = 'execution';
+      return;
+    }
+    if (dependencies.value.length > MAX_JOB_DEPENDENCIES) {
+      message.warning(
+        $t('task-center.validation.dependenciesLimit', { max: MAX_JOB_DEPENDENCIES }),
+      );
+      activeTab.value = 'alert';
+      return;
+    }
     if (
       dependencies.value.some((dependency) => !dependency.jobId) ||
       new Set(dependencies.value.map((dependency) => dependency.jobId)).size !==
@@ -287,14 +332,18 @@ async function submit() {
               name="name"
               :rules="[{ required: true, message: $t('task-center.validation.name') }]"
             >
-              <a-input v-model:value="formState.name" />
+              <a-input v-model:value="formState.name" :maxlength="MAX_JOB_NAME_LENGTH" />
             </a-form-item>
             <a-form-item
               :label="$t('task-center.jobs.code')"
               name="code"
               :rules="[{ required: true, message: $t('task-center.validation.code') }]"
             >
-              <a-input v-model:value="formState.code" :disabled="Boolean(job)" />
+              <a-input
+                v-model:value="formState.code"
+                :disabled="Boolean(job)"
+                :maxlength="MAX_JOB_CODE_LENGTH"
+              />
             </a-form-item>
             <a-form-item
               :label="$t('task-center.jobs.environment')"
@@ -308,7 +357,12 @@ async function submit() {
               />
             </a-form-item>
             <a-form-item :label="$t('task-center.jobs.description')" data-field="description">
-              <a-textarea v-model:value="formState.description" :rows="3" />
+              <a-textarea
+                v-model:value="formState.description"
+                :maxlength="MAX_JOB_DESCRIPTION_LENGTH"
+                :rows="3"
+                show-count
+              />
             </a-form-item>
             <a-form-item :label="$t('task-center.common.status')" data-field="enabled">
               <a-switch
@@ -329,7 +383,11 @@ async function submit() {
               :label="$t('task-center.jobs.cronExpression')"
               data-field="cronExpression"
             >
-              <a-input v-model:value="formState.cronExpression" placeholder="0 */5 * * * *" />
+              <a-input
+                v-model:value="formState.cronExpression"
+                :maxlength="MAX_JOB_CRON_LENGTH"
+                placeholder="0 */5 * * * *"
+              />
             </a-form-item>
             <a-form-item
               v-if="['fixed_delay', 'fixed_interval'].includes(formState.triggerType)"
@@ -343,7 +401,7 @@ async function submit() {
               />
             </a-form-item>
             <a-form-item :label="$t('task-center.jobs.timezone')" data-field="timezone">
-              <a-input v-model:value="formState.timezone" />
+              <a-input v-model:value="formState.timezone" :maxlength="MAX_JOB_TIMEZONE_LENGTH" />
             </a-form-item>
             <a-form-item :label="$t('task-center.jobs.misfirePolicy')" data-field="misfirePolicy">
               <a-select
@@ -505,7 +563,10 @@ async function submit() {
                   </a-button>
                 </a-space>
                 <a-button
-                  :disabled="dependencies.length >= jobOptions.length"
+                  :disabled="
+                    dependencies.length >= jobOptions.length ||
+                    dependencies.length >= MAX_JOB_DEPENDENCIES
+                  "
                   type="dashed"
                   @click="addDependency"
                 >

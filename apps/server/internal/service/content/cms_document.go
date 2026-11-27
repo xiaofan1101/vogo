@@ -544,7 +544,7 @@ func ValidateDocumentCategoryTx(ctx context.Context, tx gdb.TX, tenantID string,
 		return cmsDocumentParamError("文档分类不存在")
 	}
 	if checkDataScope {
-		return systemservice.CheckCreatorDataScopeAccessTx(ctx, tx, "cms_category", "cat", id)
+		return checkCategoryDataScopeTx(ctx, tx, id)
 	}
 	return nil
 }
@@ -558,7 +558,7 @@ func validateDocumentArticleTx(ctx context.Context, tx gdb.TX, tenantID string, 
 	if count != 1 {
 		return cmsDocumentParamError("文档不存在")
 	}
-	return systemservice.CheckCreatorDataScopeAccessTx(ctx, tx, "cms_article", "a", id)
+	return checkArticleDataScopeTx(ctx, tx, id)
 }
 
 func documentCategoryCreatesCycleTx(ctx context.Context, tx gdb.TX, tenantID string, id, parentID int64) (bool, error) {

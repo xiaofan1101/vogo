@@ -2,6 +2,7 @@ package system
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -16,16 +17,20 @@ import (
 )
 
 // PrepareFieldParams checks actual submitted changes and restores omitted,
-// restricted values before full-record DTOs are bound. Keys that differ from a
-// declared key only by case folding or symbols are rejected, because GoFrame binds
-// them to the same field while this guard looks them up by exact name.
+// restricted values before full-record DTOs are bound. The guard sees what GoFrame
+// binds: object parameters submitted as JSON strings are expanded first (GoFrame
+// decodes them into the DTO), and keys that differ from a declared key only by
+// case folding or symbols are rejected, because GoFrame binds them to the same
+// field while this guard looks them up by exact name.
 // Hidden fields submitted by the client are denied before any record is read;
-// read-only fields are compared with the stored value. With several records there
-// is no single value to restore, so an omitted restricted field is denied. The
-// record read shares the request's tenant transaction but takes no row locks:
-// services lock and re-check what they write, and a guard lock taken ahead of a
-// service's own lock order (such as the tenant grant lock) could deadlock.
-// No values are returned to the client.
+// read-only fields are compared with the stored value, but only on records within
+// the operator's data scope: the service's own scope check runs first, so a record
+// out of scope gets the service's answer whatever the submitted values. With
+// several records there is no single value to restore, so an omitted restricted
+// field is denied. The record read shares the request's tenant transaction but
+// takes no row locks: services lock and re-check what they write, and a guard lock
+// taken ahead of a service's own lock order (such as the tenant grant lock) could
+// deadlock. No values are returned to the client.
 func PrepareFieldParams(ctx context.Context, route fieldpolicy.Route, params map[string]any) (map[string]any, error) {
 	return prepareFieldParams(ctx, route, params, true)
 }
@@ -33,7 +38,15 @@ func PrepareFieldParams(ctx context.Context, route fieldpolicy.Route, params map
 // prepareFieldParams with clientParams false re-checks a complete service input
 // whose every field is present (restored values included), so hidden fields are
 // compared like read-only ones instead of being denied for being present.
-func prepareFieldParams(ctx context.Context, route fieldpolicy.Route, params map[string]any, clientParams bool) (map[string]any, error) {
+func prepareFieldParams(ctx context.Context, route fieldpolicy.Route, rawParams map[string]any, clientParams bool) (map[string]any, error) {
+	params, err := fieldpolicy.ExpandParams(route, rawParams)
+	if err != nil {
+		var duplicate fieldpolicy.DuplicateParamKeyError
+		if errors.As(err, &duplicate) {
+			return nil, inputerror.Invalid(duplicate.Error())
+		}
+		return nil, err
+	}
 	if key, aliased := fieldpolicy.NonCanonicalParamKey(route, params); aliased {
 		return nil, inputerror.Invalid(fmt.Sprintf("参数名 %s 写法无效", key))
 	}
@@ -99,22 +112,9 @@ func prepareFieldParams(ctx context.Context, route fieldpolicy.Route, params map
 	slices.Sort(columns)
 	columns = slices.Compact(columns)
 	return result, tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
-		records := gdb.Result{}
-		if len(validIDs) > 0 {
-			query := fieldRecordModel(ctx, tx, route.Resource)
-			if query == nil {
-				return fieldpolicy.Denied()
-			}
-			var err error
-			records, err = query.Fields(columns).WhereIn("id", validIDs).Order("id ASC").All()
-			if err != nil {
-				return err
-			}
-			if len(records) != len(validIDs) {
-				return fieldpolicy.Denied()
-			}
-		} else {
-			records = append(records, gdb.Record{})
+		records, err := loadFieldRecordsTx(ctx, tx, route.Resource, columns, validIDs)
+		if err != nil {
+			return err
 		}
 		projections := map[string]map[string]any{}
 		for _, row := range records {
@@ -182,6 +182,38 @@ func prepareFieldParams(ctx context.Context, route fieldpolicy.Route, params map
 		return nil
 	})
 }
+
+// loadFieldRecordsTx reads the records to compare. Without IDs the request creates
+// a record and is compared with an empty one. Every record that exists first passes
+// the service's own data-scope check (fieldpolicy.CheckRecordAccess) before any
+// field is compared: a record out of the operator's scope gets the service's error,
+// whatever the submitted values are. A record the guard cannot read is denied: the
+// guard reads in the operator's tenant, while platform routes write the tenant named
+// in the request, so an unread record would otherwise skip every comparison and let
+// restricted fields through.
+func loadFieldRecordsTx(ctx context.Context, tx gdb.TX, resource string, columns, ids []string) (gdb.Result, error) {
+	if len(ids) == 0 {
+		return gdb.Result{gdb.Record{}}, nil
+	}
+	query := fieldRecordModel(ctx, tx, resource)
+	if query == nil {
+		return nil, fieldpolicy.Denied()
+	}
+	records, err := query.Fields(columns).WhereIn("id", ids).Order("id ASC").All()
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range records {
+		if err := fieldpolicy.CheckRecordAccess(ctx, tx, resource, row["id"].String()); err != nil {
+			return nil, err
+		}
+	}
+	if len(records) != len(ids) {
+		return nil, fieldpolicy.Denied()
+	}
+	return records, nil
+}
+
 func emptyNewField(submitted, stored any, create bool) bool {
 	if !create || stored != nil {
 		return false

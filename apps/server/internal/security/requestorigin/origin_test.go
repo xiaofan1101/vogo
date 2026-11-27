@@ -1,6 +1,9 @@
 package requestorigin
 
-import "testing"
+import (
+	"context"
+	"testing"
+)
 
 func TestIsTrustedOriginRequiresExactOriginOrSameOrigin(t *testing.T) {
 	tests := []struct {
@@ -33,6 +36,24 @@ func TestIsValidBrowserOriginRejectsMissingAndOpaqueOrigins(t *testing.T) {
 	for _, origin := range []string{"", "null", "file://", "https://example.com\r\nX-Fake: value"} {
 		if IsTrustedOrigin(origin, "example.com", "https", nil) {
 			t.Fatalf("untrusted browser origin %q was accepted", origin)
+		}
+	}
+}
+
+// 只和部署配置的 Origin 精确比对（规范化默认端口与大小写），没有“与请求同源”这条分支。
+func TestIsConfiguredOriginMatchesOnlyDeploymentOrigins(t *testing.T) {
+	t.Setenv(allowedOriginsEnvName, "https://Console.Example.com:443,http://localhost:5666")
+	ctx := context.Background()
+	for origin, want := range map[string]bool{
+		"https://console.example.com":     true,
+		"http://localhost:5666":           true,
+		"https://console.example.com:444": false,
+		"http://console.example.com":      false,
+		"https://evil.example":            false,
+		"":                                false,
+	} {
+		if got := IsConfiguredOrigin(ctx, origin); got != want {
+			t.Fatalf("IsConfiguredOrigin(%q) = %v, want %v", origin, got, want)
 		}
 	}
 }

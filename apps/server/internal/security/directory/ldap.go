@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -195,16 +196,28 @@ func (p *ldapProvider) entryUser(ctx context.Context, c *ldap.Conn, e *ldap.Entr
 			return User{}, ErrIncomplete
 		}
 	}
-	if p.cfg.GroupBase != "" {
-		groups, err := searchLDAP(ctx, c, p.cfg.GroupBase, "(|(member="+ldap.EscapeFilter(e.DN)+")(uniqueMember="+ldap.EscapeFilter(e.DN)+")(memberUid="+ldap.EscapeFilter(u.Username)+"))", []string{p.cfg.IDAttr}, 2000)
-		if err != nil {
-			return User{}, err
-		}
-		for _, g := range groups {
-			u.Groups = append(u.Groups, g.DN)
-		}
+	groups, err := p.groupDNs(ctx, c, e.DN, u.Username)
+	if err != nil {
+		return User{}, err
 	}
+	u.Groups = append(u.Groups, groups...)
 	return u, u.Validate()
+}
+
+// groupDNs 在组查询范围内查找以 dn 或 username 为成员的组；没有配置组查询范围时不查询。
+func (p *ldapProvider) groupDNs(ctx context.Context, c *ldap.Conn, dn, username string) ([]string, error) {
+	if p.cfg.GroupBase == "" {
+		return nil, nil
+	}
+	groups, err := searchLDAP(ctx, c, p.cfg.GroupBase, "(|(member="+ldap.EscapeFilter(dn)+")(uniqueMember="+ldap.EscapeFilter(dn)+")(memberUid="+ldap.EscapeFilter(username)+"))", []string{p.cfg.IDAttr}, 2000)
+	if err != nil {
+		return nil, err
+	}
+	dns := make([]string, 0, len(groups))
+	for _, g := range groups {
+		dns = append(dns, g.DN)
+	}
+	return dns, nil
 }
 
 func (p *ldapProvider) departments(ctx context.Context, c *ldap.Conn) ([]Department, map[string]string, error) {
@@ -337,29 +350,85 @@ func (p *ldapProvider) Authenticate(ctx context.Context, username, password stri
 	return p.AuthenticateWithGate(ctx, username, password, nil)
 }
 
+// ldapPlaceholderName 登录时用户名查不到唯一条目、或条目停用、不在准入范围时，用它拼出的占位 DN 照常做一次密码 Bind，
+// 结果一律按凭据错误处理。这样“账号不存在或不准入”和“密码错误”两条失败路径对目录发起同样的连接、Bind 和查询，
+// 响应和耗时都不能用来枚举目录账号；也不会对不准入的真实账号做密码 Bind（不暴露这类账号的密码对错，不累加目录侧的锁定计数）。
+// 占位 DN 放在配置的用户查询范围下，目录按查找真实账号的同一路径处理；名字取真实目录不会使用的固定值，即使碰巧存在也不会登录成功。
+const ldapPlaceholderName = "vogo-login-placeholder-not-an-account"
+
+func (p *ldapProvider) placeholderDN() string {
+	if p.cfg.UserBase == "" {
+		return "cn=" + ldapPlaceholderName
+	}
+	return "cn=" + ldapPlaceholderName + "," + p.cfg.UserBase
+}
+
+// admissionUsesDepartments 准入范围含 dept: 部门规则时，判断准入需要部门归属，校验密码之前就得读部门树。
+func (p *ldapProvider) admissionUsesDepartments() bool {
+	return slices.ContainsFunc(p.cfg.AllowedGroups, func(group string) bool { return strings.HasPrefix(group, "dept:") })
+}
+
+// loginEntry 校验密码之前按用户名查找条目，只读判断准入需要的数据：条目属性和所属组；准入规则引用部门时再读部门树。
+// 找不到唯一条目时照样用占位 DN 做同样的组查询和部门读取，两条路径对目录的调用相同。found 为 false 时返回的 User 为空。
+func (p *ldapProvider) loginEntry(ctx context.Context, filter string) (User, bool, error) {
+	c, err := p.reader(ctx)
+	if err != nil {
+		return User{}, false, err
+	}
+	defer c.Close()
+	entries, err := searchLDAP(ctx, c, p.cfg.UserBase, filter, p.attrs(), 2)
+	if err != nil {
+		return User{}, false, err
+	}
+	found := len(entries) == 1
+	var u User
+	if found {
+		u, err = p.entryUser(ctx, c, entries[0])
+	} else {
+		_, err = p.groupDNs(ctx, c, p.placeholderDN(), ldapPlaceholderName)
+	}
+	if err != nil {
+		return User{}, false, err
+	}
+	if p.admissionUsesDepartments() {
+		_, mapping, err := p.departments(ctx, c)
+		if err != nil {
+			return User{}, false, err
+		}
+		if found {
+			p.assignDepartment(&u, mapping)
+		}
+	}
+	return u, found, nil
+}
+
 // AuthenticateWithGate 按用户名找到唯一条目后、Bind 校验密码之前调用 gate（条目带稳定标识）；gate 返回错误时不再 Bind。
+// 账号不存在、停用或不在准入范围时改用占位 DN Bind（见 ldapPlaceholderName），失败响应和对目录的调用与密码错误一致；
+// 部门树等登录结果需要的数据在密码校验通过后按稳定标识重读时才读取。
 func (p *ldapProvider) AuthenticateWithGate(ctx context.Context, username, password string, gate PasswordGate) (User, error) {
 	if username == "" || password == "" {
 		return User{}, ErrCredentials
 	}
-	u, err := p.find(ctx, strings.Replace(p.cfg.UserFilter, "{username}", ldap.EscapeFilter(username), 1))
+	u, found, err := p.loginEntry(ctx, strings.Replace(p.cfg.UserFilter, "{username}", ldap.EscapeFilter(username), 1))
 	if err != nil {
 		return User{}, err
 	}
-	if gate != nil {
+	if found && gate != nil {
 		if err := gate(u); err != nil {
 			return User{}, err
 		}
 	}
-	if !u.Eligible(p.cfg) {
-		return User{}, ErrCredentials
+	admitted := found && u.Eligible(p.cfg)
+	bindDN := p.placeholderDN()
+	if admitted {
+		bindDN = u.DN
 	}
 	c, err := p.connect(ctx)
 	if err != nil {
 		return User{}, err
 	}
 	defer c.Close()
-	if err = c.Bind(u.DN, password); err != nil {
+	if err = c.Bind(bindDN, password); err != nil || !admitted {
 		return User{}, ErrCredentials
 	}
 	// Confirm the successfully bound DN still identifies the searched object. A
@@ -369,7 +438,7 @@ func (p *ldapProvider) AuthenticateWithGate(ctx context.Context, username, passw
 	if err != nil || len(bound.Entries) != 1 || ldapID(bound.Entries[0], p.cfg.IDAttr) != u.ID {
 		return User{}, ErrCredentials
 	}
-	// Re-read current admission and account state by immutable identity.
+	// Re-read current admission, account state and department placement by immutable identity.
 	current, err := p.User(ctx, u.ID)
 	if err != nil || !current.Eligible(p.cfg) {
 		return User{}, ErrCredentials

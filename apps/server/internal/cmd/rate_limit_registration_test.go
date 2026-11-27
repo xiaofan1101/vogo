@@ -34,6 +34,15 @@ func TestRateLimitAndStatementTimeoutMiddlewareOrder(t *testing.T) {
 			previous = index
 		}
 	}
+	// 路径规范化紧跟请求号和业务上下文（两者不看路径），先于 CORS、开放接口门禁等全部按路径判断的中间件；
+	// OPTIONS 在 CORS 结束，不进入限流和门禁。
+	assertOrder(
+		"s.Use(middleware.TraceID)",
+		"s.Use(middleware.BusinessContext)",
+		"s.Use(middleware.CORS)",
+		"s.Use(middleware.RejectNonCanonicalPath)",
+		"s.Use(middleware.PublicRateLimit)",
+	)
 	assertOrder(
 		"s.Use(middleware.ResponseHandler)",
 		"s.Use(middleware.RequestStatementTimeout)",

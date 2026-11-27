@@ -32,6 +32,10 @@ func (s *Service) Act(ctx context.Context, in fm.ActionInput) error {
 	if !requestPattern.MatchString(in.RequestKey) || len([]rune(in.Comment)) > 2000 {
 		return invalid("请求标识或审批意见无效")
 	}
+	// 只有 resubmit 会逐字段校验并保存表单，其他动作同样先限制字节数，避免超大表单进入事务和幂等指纹计算。
+	if formDataTooLarge(in.FormData) {
+		return invalid("表单内容过长")
+	}
 	if (in.Action == "reject" || in.Action == "return" || in.Action == "terminate" || in.Action == "transfer") && strings.TrimSpace(in.Comment) == "" {
 		return invalid("请填写操作原因")
 	}

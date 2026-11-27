@@ -4,8 +4,8 @@ import "github.com/gogf/gf/v2/frame/g"
 
 type UpdateProfileReq struct {
 	g.Meta             `path:"/member/profile/update" method:"post" tags:"会员中心" summary:"更新会员资料"`
-	Phone              string `json:"phone"`
-	Email              string `json:"email"`
+	Phone              string `json:"phone" v:"max-length:32#手机号不能超过32个字符"`
+	Email              string `json:"email" v:"max-length:160#邮箱不能超过160个字符"`
 	Nickname           string `json:"nickname" v:"max-length:100"`
 	RealName           string `json:"realName" v:"max-length:100"`
 	AvatarAttachmentId int64  `json:"avatarAttachmentId"`
@@ -17,8 +17,8 @@ type UpdateProfileRes struct{}
 
 type ChangePasswordReq struct {
 	g.Meta      `path:"/member/password/change" method:"post" tags:"会员中心" summary:"修改会员密码"`
-	OldPassword string `json:"oldPassword" v:"required#原密码不能为空"`
-	NewPassword string `json:"newPassword" v:"required#新密码不能为空"`
+	OldPassword string `json:"oldPassword" v:"required|max-length:128#原密码不能为空|原密码不能超过128个字符"`
+	NewPassword string `json:"newPassword" v:"required|max-length:128#新密码不能为空|新密码不能超过128个字符"`
 }
 
 type ChangePasswordRes struct{}
@@ -107,7 +107,7 @@ type NoticeItem struct {
 
 type NoticeReadReq struct {
 	g.Meta `path:"/member/notices/read" method:"post" tags:"会员中心" summary:"标记会员通知已读"`
-	Ids    []int64 `json:"ids"`
+	Ids    []int64 `json:"ids" v:"max-length:100#单次最多标记100条通知" dc:"为空表示全部标记已读"`
 }
 
 type NoticeReadRes struct{}

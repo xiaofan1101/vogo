@@ -236,12 +236,16 @@ func TestLeaseExpiryAndCancellationFinalizationAreEnforced(t *testing.T) {
 	if strings.Count(agent, "attempt.LeaseExpiresAt == nil || !attempt.LeaseExpiresAt.After(gtime.Now())") < 2 {
 		t.Fatal("start and complete must reject expired leases")
 	}
+	if !strings.Contains(agent, "time.Duration(s.runtimeConfig().TerminalLogGraceSecond) * time.Second") {
+		t.Fatal("agent logs must use the configured terminal log grace")
+	}
+	agentLog := readJobCenterServiceSource(t, "agent_log.go")
 	for _, expected := range []string{
-		"canAppendAttemptLog(attempt, time.Now().UTC(), time.Duration(s.runtimeConfig().TerminalLogGraceSecond)*time.Second)",
+		"canAppendAttemptLog(attempt, time.Now().UTC(), terminalGrace)",
 		"AgentId: identity.AgentRecordId, LeaseToken: chunk.LeaseToken",
 		"ON CONFLICT (tenant_id,attempt_id,seq)",
 	} {
-		if !strings.Contains(agent, expected) {
+		if !strings.Contains(agentLog, expected) {
 			t.Fatalf("terminal log-spool fencing or idempotency missing %q", expected)
 		}
 	}
@@ -591,7 +595,7 @@ func TestAdminTriggerAlsoUsesServicePayloadLimit(t *testing.T) {
 }
 
 func TestAgentLogInsertTreatsSnowflakeShardIDAsBigint(t *testing.T) {
-	agent := readJobCenterServiceSource(t, "agent.go")
+	agent := readJobCenterServiceSource(t, "agent_log.go")
 	if !strings.Contains(agent, "NULLIF($4::bigint,0::bigint)") {
 		t.Fatal("Agent log insert must not infer the snowflake shard ID as PostgreSQL integer")
 	}

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/util/gconv"
+	"strconv"
 	"strings"
 )
 
@@ -26,6 +27,44 @@ func ReadProjection(ctx context.Context, tx gdb.TX, resource, id string) (map[st
 		return reader(ctx, tx, id)
 	}
 	return nil, nil
+}
+
+// RecordAccess 是资源写入时服务层对单条已有记录的数据范围检查：记录在操作人的数据范围外时返回服务层自己的错误。
+// 由拥有资源的服务注册，直接调用它写入时使用的检查函数，字段守卫不另写一份范围条件；没有行级数据范围的资源不注册。
+// 检查不能对记录加锁，服务写入时自己加锁并复查。
+type RecordAccess func(ctx context.Context, tx gdb.TX, id string) error
+
+var recordAccess = map[string]RecordAccess{}
+
+func RegisterRecordAccess(resource string, access RecordAccess) {
+	if _, exists := recordAccess[resource]; exists {
+		panic("duplicate field record access")
+	}
+	recordAccess[resource] = access
+}
+
+// CheckRecordAccess 按资源注册的服务层检查判断操作人能否操作记录 id；资源没有行级数据范围时返回 nil。
+func CheckRecordAccess(ctx context.Context, tx gdb.TX, resource, id string) error {
+	if access := recordAccess[resource]; access != nil {
+		return access(ctx, tx, id)
+	}
+	return nil
+}
+
+// HasRecordAccess 报告资源是否注册了数据范围检查，供“每个按记录比对的资源都已决定范围口径”的不变量测试使用。
+func HasRecordAccess(resource string) bool {
+	return recordAccess[resource] != nil
+}
+
+// Int64RecordAccess 把按 bigint 主键检查的服务函数包装成 RecordAccess；不是整数的 ID 按无权访问处理。
+func Int64RecordAccess(check func(context.Context, gdb.TX, int64) error) RecordAccess {
+	return func(ctx context.Context, tx gdb.TX, id string) error {
+		value, err := strconv.ParseInt(id, 10, 64)
+		if err != nil {
+			return Denied()
+		}
+		return check(ctx, tx, value)
+	}
 }
 func Object(value any) map[string]any {
 	if result, ok := value.(map[string]any); ok {

@@ -31,8 +31,8 @@ type PlatformGatewayCertificateStatusRes struct {
 
 type PlatformGatewayCertificateSaveReq struct {
 	g.Meta         `path:"/gateway-certificate/save" method:"post" tags:"Agent 管理" summary:"保存 Agent Gateway 服务端证书" transaction:"service"`
-	CertificatePem string `json:"certificatePem" v:"required#服务端证书不能为空"`
-	PrivateKeyPem  string `json:"privateKeyPem" v:"required#服务端私钥不能为空"`
+	CertificatePem string `json:"certificatePem" v:"required|max-length:65536#服务端证书不能为空|服务端证书链不能超过 64 KiB"`
+	PrivateKeyPem  string `json:"privateKeyPem" v:"required|max-length:65536#服务端私钥不能为空|服务端私钥不能超过 64 KiB"`
 }
 
 type PlatformGatewayCertificateSaveRes struct {

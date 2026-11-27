@@ -371,12 +371,19 @@ func ValidateQueries(p Policy, route Route, params map[string]any) error {
 	}
 	return nil
 }
+
+// ValidateChanged 检查服务层要写入的一个字段。操作人看不到的字段一律拒绝：拿提交值与原值比较，
+// 相同放行、不同拒绝，等于告诉对方猜得对不对。只读字段只能保持原值。调用方只传本次实际写入的字段。
 func ValidateChanged(p Policy, ref string, submitted, stored any) error {
 	at := strings.IndexByte(ref, '.')
 	if at < 0 {
 		return fmt.Errorf("invalid field contract")
 	}
-	if !p.CanEdit(ref[:at], ref[at+1:]) && !Equivalent(submitted, stored) {
+	resource, field := ref[:at], ref[at+1:]
+	if !p.CanView(resource, field) {
+		return Denied()
+	}
+	if !p.CanEdit(resource, field) && !Equivalent(submitted, stored) {
 		return Denied()
 	}
 	return nil

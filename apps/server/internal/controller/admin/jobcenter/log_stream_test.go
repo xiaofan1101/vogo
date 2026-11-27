@@ -66,3 +66,51 @@ func TestExecutionLogStreamClosesWhenTheSessionIsNoLongerValid(t *testing.T) {
 		t.Fatal("the stream handler did not return")
 	}
 }
+
+// 修复前每收到一次日志通知就推送一次 snapshot，多个 Agent 并行写日志时前端每秒要重新请求十几次详情。
+// 修复后同一条推送连接每秒最多推送一次，期间到达的通知合并到下一次推送，最后一批日志不会漏推。
+func TestExecutionLogStreamThrottlesSnapshotBursts(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := g.Server(guid.S())
+	server.SetDumpRouterMap(false)
+	if err = server.SetListener(listener); err != nil {
+		t.Fatal(err)
+	}
+	stop := errors.New("stop stream")
+	events := make(chan struct{}, 1)
+	server.BindHandler("GET:/stream", func(r *ghttp.Request) {
+		_ = serveExecutionLogStream(r.GetCtx(), r, events, 2500*time.Millisecond, func(context.Context) error { return stop })
+	})
+	if err = server.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = server.Shutdown() })
+
+	go func() {
+		deadline := time.Now().Add(1500 * time.Millisecond)
+		for time.Now().Before(deadline) {
+			select {
+			case events <- struct{}{}:
+			default:
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}()
+	client := http.Client{Timeout: 10 * time.Second}
+	response, err := client.Get(fmt.Sprintf("http://127.0.0.1:%d/stream", server.GetListenedPort()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	body, err := io.ReadAll(response.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 初始一次；1.5 秒的通知风暴在约 1 秒、2 秒处各合并成一次；2.5 秒心跳复核失败后结束。
+	if count := strings.Count(string(body), "event: snapshot"); count < 2 || count > 4 {
+		t.Fatalf("a 1.5s notification burst produced %d snapshots, want 2..4", count)
+	}
+}

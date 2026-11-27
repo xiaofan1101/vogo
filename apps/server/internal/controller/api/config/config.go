@@ -44,20 +44,13 @@ func (c *cConfig) Get(ctx context.Context, req *configv1.ConfigReq) (*configv1.C
 	}
 	data, err := configService.ConfigCenter().ClientConfig(ctx, identity, model.ConfigCenterClientConfigInput{
 		AppCode: req.AppId, Cluster: req.Cluster, Namespace: req.Namespace,
-		DataCenter: req.DataCenter, ClientIp: bizctx.ClientIP(ctx), Labels: labels, ReleaseKey: req.ReleaseKey,
+		DataCenter: req.DataCenter, ClientIp: bizctx.ClientIP(ctx), Labels: labels,
+		ReleaseKey: req.ReleaseKey, IfNoneMatch: parseIfNoneMatch(r.GetHeader("If-None-Match")),
 	})
 	if err != nil {
 		return nil, err
 	}
-	setClientCacheHeaders(r, data.ReleaseKey)
-	if clientHasRelease(r, req.ReleaseKey, data.ReleaseKey) {
-		r.Response.Status = http.StatusNotModified
-		return nil, nil
-	}
-	r.Response.WriteJson(configv1.ConfigRes{
-		AppId: data.AppId, Cluster: data.Cluster, NamespaceName: data.NamespaceName,
-		ReleaseKey: data.ReleaseKey, Configurations: data.Configurations,
-	})
+	writeClientConfig(r, data)
 	return nil, nil
 }
 
@@ -75,23 +68,13 @@ func (c *cConfig) Raw(ctx context.Context, req *configv1.RawConfigReq) (*configv
 	}
 	data, err := configService.ConfigCenter().ClientConfig(ctx, identity, model.ConfigCenterClientConfigInput{
 		PermissionCode: systemservice.OpenAPIConfigRaw, AppCode: req.AppId, Cluster: req.Cluster, Namespace: req.Namespace,
-		DataCenter: req.DataCenter, ClientIp: bizctx.ClientIP(ctx), Labels: labels, ReleaseKey: req.ReleaseKey,
+		DataCenter: req.DataCenter, ClientIp: bizctx.ClientIP(ctx), Labels: labels,
+		ReleaseKey: req.ReleaseKey, IfNoneMatch: parseIfNoneMatch(r.GetHeader("If-None-Match")),
 	})
 	if err != nil {
 		return nil, err
 	}
-	setClientCacheHeaders(r, data.ReleaseKey)
-	if clientHasRelease(r, req.ReleaseKey, data.ReleaseKey) {
-		r.Response.Status = http.StatusNotModified
-		return nil, nil
-	}
-	content, contentType, err := configService.RenderClientRawConfig(data, req.Format)
-	if err != nil {
-		return nil, err
-	}
-	r.Response.Header().Set("Content-Type", contentType)
-	r.Response.Write(content)
-	return nil, nil
+	return nil, writeClientRawConfig(r, data, req.Format)
 }
 
 func (c *cConfig) Notifications(ctx context.Context, req *configv1.NotificationsReq) (*configv1.NotificationsRes, error) {
@@ -191,9 +174,36 @@ func setClientCacheHeaders(r *ghttp.Request, releaseKey string) {
 	r.Response.Header().Set("ETag", `"`+releaseKey+`"`)
 }
 
-func clientHasRelease(r *ghttp.Request, queryReleaseKey, currentReleaseKey string) bool {
-	if queryReleaseKey != "" && queryReleaseKey == currentReleaseKey {
-		return true
+// writeClientConfig 写 JSON 配置响应。是否返回 304 只看 service 的 NotModified，版本比较只在 service 里做。
+func writeClientConfig(r *ghttp.Request, data *model.ConfigCenterClientConfigOutput) {
+	setClientCacheHeaders(r, data.ReleaseKey)
+	if data.NotModified {
+		r.Response.Status = http.StatusNotModified
+		return
 	}
-	return strings.Trim(strings.TrimSpace(r.GetHeader("If-None-Match")), `"`) == currentReleaseKey
+	r.Response.WriteJson(configv1.ConfigRes{
+		AppId: data.AppId, Cluster: data.Cluster, NamespaceName: data.NamespaceName,
+		ReleaseKey: data.ReleaseKey, Configurations: data.Configurations,
+	})
+}
+
+// writeClientRawConfig 写原始文件响应，304 的判断与 writeClientConfig 相同。
+func writeClientRawConfig(r *ghttp.Request, data *model.ConfigCenterClientConfigOutput, format string) error {
+	setClientCacheHeaders(r, data.ReleaseKey)
+	if data.NotModified {
+		r.Response.Status = http.StatusNotModified
+		return nil
+	}
+	content, contentType, err := configService.RenderClientRawConfig(data, format)
+	if err != nil {
+		return err
+	}
+	r.Response.Header().Set("Content-Type", contentType)
+	r.Response.Write(content)
+	return nil
+}
+
+// parseIfNoneMatch 取 If-None-Match 头里的版本：去掉首尾空白和引号；service 只在查询参数 releaseKey 为空时使用它。
+func parseIfNoneMatch(value string) string {
+	return strings.Trim(strings.TrimSpace(value), `"`)
 }

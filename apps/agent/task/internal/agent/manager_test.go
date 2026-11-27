@@ -774,9 +774,42 @@ func TestManagerWarnsWhenLogSpoolDropsEntries(t *testing.T) {
 	attemptLogger := &attemptLogger{manager: manager, running: running}
 	for index := 0; index < 4; index++ {
 		_ = attemptLogger.Write(protocol.StreamStdout, bytes.Repeat([]byte("x"), 100))
+		// Each write is spooled as its own chunk once the coalescing window expires.
+		attemptLogger.Flush()
 	}
 	if !strings.Contains(output.String(), "log spool dropped entries") {
 		t.Fatalf("spool eviction was silent: %s", output.String())
+	}
+}
+
+// 修复前 Agent 不限制单个尝试的日志总量：无限输出的脚本会持续写本地队列并上传，Server 只能逐块丢弃。
+// 修复后上传到越过 Server 上限的那一块为止（Server 据此记一条截断提示），之后的输出不再进入本地队列。
+func TestAttemptLoggerStopsAtServerAttemptLogLimit(t *testing.T) {
+	var output bytes.Buffer
+	options := testOptions(t, newFakeAPI(protocol.TaskSpec{}), executor.NewEmptyRegistry())
+	options.Logger = slog.New(slog.NewTextHandler(&output, nil))
+	options.LogChunkBytes = protocol.MaxLogChunkBytes
+	options.SpoolMaxBytes = 32 * 1024 * 1024
+	manager, err := NewManager(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	running := &runningAttempt{spec: protocol.TaskSpec{AttemptID: "attempt-a"}}
+	logger := &attemptLogger{manager: manager, running: running}
+	const limit = 10 * 1024 * 1024
+	if err = logger.Write(protocol.StreamStdout, bytes.Repeat([]byte("x"), limit+2*protocol.MaxLogChunkBytes)); err != nil {
+		t.Fatal(err)
+	}
+	if err = logger.Write(protocol.StreamStderr, []byte("after the limit")); err != nil {
+		t.Fatal(err)
+	}
+	// 每块计内容加 256 字节开销：10 MiB 能放下 159 块整块，第 160 块越过上限后仍上传一次，此后全部丢弃。
+	chunkCharge := protocol.MaxLogChunkBytes + 256
+	if got, want := running.lastLogSeq.Load(), uint64(limit/chunkCharge+1); got != want {
+		t.Fatalf("attempt logger spooled %d chunks, want %d", got, want)
+	}
+	if strings.Count(output.String(), "attempt log limit reached") != 1 {
+		t.Fatalf("the limit warning must be logged exactly once: %s", output.String())
 	}
 }
 
@@ -792,6 +825,7 @@ func TestAttemptLoggerNormalizesTextBeforeDurableSpool(t *testing.T) {
 	if err = logger.Write(protocol.StreamStdout, append([]byte("🙂a\x00"), 0xff)); err != nil {
 		t.Fatal(err)
 	}
+	logger.Close()
 	entries, err := manager.spool.Batch(10)
 	if err != nil {
 		t.Fatal(err)

@@ -157,7 +157,7 @@ func (c *cConfigCenter) NamespaceLinkDelete(ctx context.Context, req *v1.Namespa
 }
 
 func (c *cConfigCenter) ItemList(ctx context.Context, req *v1.ItemListReq) (*v1.ItemListRes, error) {
-	data, err := configService.ConfigCenter().ItemList(ctx, req.NamespaceId)
+	data, total, err := configService.ConfigCenter().ItemList(ctx, req.NamespaceId, model.ConfigCenterPageInput{Page: req.Page, PageSize: req.PageSize})
 	if err != nil {
 		return nil, err
 	}
@@ -170,7 +170,7 @@ func (c *cConfigCenter) ItemList(ctx context.Context, req *v1.ItemListReq) (*v1.
 			Remark: item.Remark, ChangeType: item.ChangeType,
 		})
 	}
-	return &v1.ItemListRes{Items: items}, nil
+	return &v1.ItemListRes{Items: items, Total: total}, nil
 }
 
 func (c *cConfigCenter) ItemSave(ctx context.Context, req *v1.ItemSaveReq) (*v1.ItemSaveRes, error) {

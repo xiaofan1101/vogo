@@ -36,7 +36,7 @@ type DeptEditReq struct {
 	LeaderUserId int64  `json:"leaderUserId" d:"0"`
 	Status       int    `json:"status" d:"1" v:"in:1,2#状态值无效"`
 	Sort         int    `json:"sort" d:"0"`
-	Remark       string `json:"remark"`
+	Remark       string `json:"remark" v:"max-length:500#备注不能超过500个字符"`
 }
 
 // DeptEditRes 部门编辑响应
@@ -45,7 +45,7 @@ type DeptEditRes struct{}
 // DeptDeleteReq 部门删除请求
 type DeptDeleteReq struct {
 	g.Meta `path:"/delete" method:"post" tags:"部门管理" summary:"删除部门"`
-	Ids    []int64 `json:"ids" v:"required#请选择要删除的部门"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择要删除的部门|单次批量操作最多支持 100 项"`
 }
 
 // DeptDeleteRes 部门删除响应
@@ -54,7 +54,7 @@ type DeptDeleteRes struct{}
 // DeptStatusReq 部门状态修改请求
 type DeptStatusReq struct {
 	g.Meta `path:"/status" method:"post" tags:"部门管理" summary:"修改部门状态"`
-	Ids    []int64 `json:"ids" v:"required#请选择部门"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择部门|单次批量操作最多支持 100 项"`
 	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
 }
 

@@ -1,4 +1,5 @@
-// Field source registry uses generated DAO models for bounded permission reads.
+// Field source registry uses generated DAO models for bounded permission reads and
+// registers the services' data-scope checks that run before those reads.
 // No writes or business side effects are performed by this registry.
 package system
 
@@ -12,6 +13,18 @@ import (
 	"vogo/internal/dbmodel"
 	"vogo/internal/fieldpolicy"
 )
+
+// 字段守卫在比对字段前调用的服务层数据范围检查（见 fieldpolicy.RecordAccess）；会员、CMS、任务中心、Agent 管理
+// 由各自的包注册。没有行级数据范围的资源（角色、通知、配置中心等）不注册，按租户内全部记录比对。
+func init() {
+	fieldpolicy.RegisterRecordAccess("system:user", fieldpolicy.Int64RecordAccess(checkUserDataScopeAccessTx))
+	fieldpolicy.RegisterRecordAccess("system:dept", fieldpolicy.Int64RecordAccess(func(ctx context.Context, _ gdb.TX, id int64) error {
+		return checkDeptDataScopeAccess(ctx, id)
+	}))
+	fieldpolicy.RegisterRecordAccess("system:attachment", fieldpolicy.Int64RecordAccess(func(ctx context.Context, tx gdb.TX, id int64) error {
+		return Attachment().authorizeAttachmentTx(ctx, tx, bizctx.TenantID(ctx), id)
+	}))
+}
 
 func fieldRecordModel(ctx context.Context, tx gdb.TX, resource string) *gdb.Model {
 	var query *gdb.Model

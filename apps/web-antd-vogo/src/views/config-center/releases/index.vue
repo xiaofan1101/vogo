@@ -464,7 +464,7 @@ onMounted(async () => {
       />
       <a-form layout="vertical">
         <a-form-item :label="$t('config-center.releases.reviewComment')">
-          <a-textarea v-model:value="reviewForm.comment" :rows="4" />
+          <a-textarea v-model:value="reviewForm.comment" :maxlength="1000" :rows="4" show-count />
         </a-form-item>
       </a-form>
     </a-modal>

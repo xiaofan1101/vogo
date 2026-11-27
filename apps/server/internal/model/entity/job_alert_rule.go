@@ -13,7 +13,7 @@ import (
 type JobAlertRule struct {
 	Id              int64       `json:"id"               orm:"id"               description:""`
 	TenantId        string      `json:"tenant_id"        orm:"tenant_id"        description:""`
-	JobId           int64       `json:"job_id"           orm:"job_id"           description:""`
+	JobId           int64       `json:"job_id"           orm:"job_id"           description:"关联任务 ID；0 表示全局规则，匹配本租户所有任务"`
 	Name            string      `json:"name"             orm:"name"             description:""`
 	EventTypes      *gjson.Json `json:"event_types"      orm:"event_types"      description:""`
 	Channel         string      `json:"channel"          orm:"channel"          description:""`

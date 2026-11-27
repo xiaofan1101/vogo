@@ -331,15 +331,20 @@ type ConfigCenterClientConfigInput struct {
 	DataCenter     string
 	ClientIp       string
 	Labels         map[string]string
-	ReleaseKey     string
+	// ReleaseKey 是查询参数 releaseKey，原样比较。
+	ReleaseKey string
+	// IfNoneMatch 是 controller 从 If-None-Match 头解析出的版本（去掉空白和引号），只在 ReleaseKey 为空时使用。
+	IfNoneMatch string
 }
 
 type ConfigCenterClientConfigOutput struct {
-	AppId          string
-	Cluster        string
-	NamespaceName  string
-	Format         string
-	ReleaseKey     string
+	AppId         string
+	Cluster       string
+	NamespaceName string
+	Format        string
+	ReleaseKey    string
+	// NotModified 表示客户端已有当前版本，controller 据此返回 304；此时不读取快照，Configurations 为空。
+	NotModified    bool
 	Configurations map[string]string
 }
 

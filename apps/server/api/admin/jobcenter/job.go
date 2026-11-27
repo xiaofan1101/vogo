@@ -31,7 +31,7 @@ type JobListReq struct {
 	Filters string `json:"filters" v:"max-length:8192" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
 	g.Meta  `path:"/jobs" method:"get" tags:"任务中心" summary:"任务列表"`
 	PageReq
-	Keyword       string `json:"keyword"`
+	Keyword       string `json:"keyword" v:"max-length:100#搜索关键字不能超过100个字符"`
 	EnvironmentId int64  `json:"environmentId,string"`
 	Status        string `json:"status" v:"in:disabled,enabled"`
 	TriggerType   string `json:"triggerType" v:"in:cron,fixed_interval,fixed_delay,none"`
@@ -94,14 +94,14 @@ type JobSaveReq struct {
 	g.Meta               `path:"/jobs/save" method:"post" tags:"任务中心" summary:"保存任务"`
 	Id                   int64                `json:"id,string"`
 	EnvironmentId        int64                `json:"environmentId,string" v:"required#运行环境 ID 不能为空"`
-	AgentSelector        map[string]string    `json:"agentSelector"`
+	AgentSelector        map[string]string    `json:"agentSelector" v:"max-length:20#Agent 标签选择器不能超过20个键值对" dc:"标签键不能为空且不超过128字节，值不超过512字节"`
 	DeptId               int64                `json:"deptId,string"`
 	Code                 string               `json:"code" v:"required|length:1,64#任务编码不能为空|任务编码不能超过64个字符"`
 	Name                 string               `json:"name" v:"required|length:1,128#任务名称不能为空|任务名称不能超过128个字符"`
-	Description          string               `json:"description"`
+	Description          string               `json:"description" v:"max-length:2000#任务描述不能超过2000个字符"`
 	TriggerType          string               `json:"triggerType" v:"required|in:cron,fixed_interval,fixed_delay,none#调度类型不能为空|调度类型不合法"`
-	CronExpression       string               `json:"cronExpression"`
-	Timezone             string               `json:"timezone" d:"Asia/Shanghai"`
+	CronExpression       string               `json:"cronExpression" v:"max-length:128#Cron 表达式不能超过128个字符"`
+	Timezone             string               `json:"timezone" d:"Asia/Shanghai" v:"max-length:64#时区不能超过64个字符"`
 	IntervalSeconds      int                  `json:"intervalSeconds" v:"min:0"`
 	MisfirePolicy        string               `json:"misfirePolicy" d:"ignore" v:"in:ignore,fire_once,catch_up"`
 	HandlerType          string               `json:"handlerType" v:"required|in:http,command,shell,python,nodejs,php,powershell#处理器类型不能为空|处理器类型不合法"`
@@ -113,7 +113,7 @@ type JobSaveReq struct {
 	RetryIntervalSeconds int                  `json:"retryIntervalSeconds" v:"min:0|max:86400"`
 	ShardCount           int                  `json:"shardCount" d:"1" v:"min:1|max:1000#分片数不能小于 1|分片数不能超过 1000"`
 	MaxConcurrency       int                  `json:"maxConcurrency" d:"1" v:"min:1|max:100000"`
-	Dependencies         []JobDependencyInput `json:"dependencies"`
+	Dependencies         []JobDependencyInput `json:"dependencies" v:"max-length:20#父任务依赖不能超过20个"`
 	ApiTriggerEnabled    bool                 `json:"apiTriggerEnabled"`
 	Enabled              bool                 `json:"enabled"`
 }
@@ -122,14 +122,14 @@ type JobSaveRes = IdRes
 
 type JobDeleteReq struct {
 	g.Meta `path:"/jobs/delete" method:"post" tags:"任务中心" summary:"删除任务"`
-	Ids    []int64 `json:"ids" v:"required#请选择任务"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择任务|单次批量操作最多支持100项"`
 }
 
 type JobDeleteRes = EmptyRes
 
 type JobStatusReq struct {
 	g.Meta  `path:"/jobs/status" method:"post" tags:"任务中心" summary:"启停任务"`
-	Ids     []int64 `json:"ids" v:"required#请选择任务"`
+	Ids     []int64 `json:"ids" v:"required|max-length:100#请选择任务|单次批量操作最多支持100项"`
 	Enabled bool    `json:"enabled"`
 }
 
@@ -138,7 +138,7 @@ type JobStatusRes = EmptyRes
 type JobTriggerReq struct {
 	g.Meta    `path:"/jobs/trigger" method:"post" tags:"任务中心" summary:"手动触发任务"`
 	Id        int64          `json:"id,string" v:"required#任务 ID 不能为空"`
-	RequestId string         `json:"requestId"`
+	RequestId string         `json:"requestId" v:"max-length:64#请求幂等键不能超过64个字符"`
 	Params    map[string]any `json:"params"`
 }
 

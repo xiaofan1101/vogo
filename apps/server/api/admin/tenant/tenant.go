@@ -7,12 +7,12 @@ type TenantListReq struct {
 	g.Meta      `path:"/list" method:"get" tags:"租户管理" summary:"获取租户列表"`
 	Page        int    `json:"page" d:"1" v:"min:1"`
 	PageSize    int    `json:"pageSize" d:"10" v:"min:1|max:1000"`
-	Name        string `json:"name"`
-	Id          string `json:"id"`
-	PackageId   string `json:"packageId"`
+	Name        string `json:"name" v:"max-length:100#租户名称不能超过100个字符"`
+	Id          string `json:"id" v:"max-length:32#租户ID不能超过32个字符"`
+	PackageId   string `json:"packageId" v:"max-length:32#套餐ID不能超过32个字符"`
 	Status      int    `json:"status"`
-	SchemaMode  string `json:"schemaMode"`
-	ContactName string `json:"contactName"`
+	SchemaMode  string `json:"schemaMode" v:"max-length:20#隔离模式不能超过20个字符"`
+	ContactName string `json:"contactName" v:"max-length:50#联系人姓名不能超过50个字符"`
 }
 
 // TenantListRes 租户列表响应
@@ -40,7 +40,7 @@ type TenantItem struct {
 // TenantDetailReq 租户详情请求
 type TenantDetailReq struct {
 	g.Meta `path:"/detail" method:"get" tags:"租户管理" summary:"获取租户详情"`
-	Id     string `json:"id" v:"required#租户ID不能为空"`
+	Id     string `json:"id" v:"required|max-length:32#租户ID不能为空|租户ID不能超过32个字符"`
 }
 
 // TenantDetailRes 租户详情响应
@@ -81,19 +81,19 @@ type TenantQuotaInfo struct {
 // 通过查询数据库判断 Id 是否已存在来区分创建和更新
 type TenantEditReq struct {
 	g.Meta       `path:"/edit" method:"post" tags:"租户管理" summary:"创建或更新租户"`
-	Id           string `json:"id"`
-	Name         string `json:"name" v:"required#租户名称不能为空"`
-	PackageId    string `json:"packageId" v:"required#请选择套餐"`
-	SchemaMode   string `json:"schemaMode" d:"shared"`
-	ContactName  string `json:"contactName" v:"required#联系人姓名不能为空"`
-	ContactPhone string `json:"contactPhone"`
-	ContactEmail string `json:"contactEmail"`
-	Domain       string `json:"domain"`
-	ExpireAt     string `json:"expireAt" v:"required#到期时间不能为空"`
+	Id           string `json:"id" v:"max-length:32#租户ID不能超过32个字符"`
+	Name         string `json:"name" v:"required|max-length:100#租户名称不能为空|租户名称不能超过100个字符"`
+	PackageId    string `json:"packageId" v:"required|max-length:32#请选择套餐|套餐ID不能超过32个字符"`
+	SchemaMode   string `json:"schemaMode" v:"max-length:20#隔离模式不能超过20个字符" d:"shared"`
+	ContactName  string `json:"contactName" v:"required|max-length:50#联系人姓名不能为空|联系人姓名不能超过50个字符"`
+	ContactPhone string `json:"contactPhone" v:"max-length:20#联系电话不能超过20个字符"`
+	ContactEmail string `json:"contactEmail" v:"max-length:100#联系邮箱不能超过100个字符"`
+	Domain       string `json:"domain" v:"max-length:200#域名不能超过200个字符"`
+	ExpireAt     string `json:"expireAt" v:"required|max-length:40#到期时间不能为空|到期时间格式无效"`
 	GraceDays    int    `json:"graceDays" d:"7"`
 	Status       int    `json:"status" d:"1"`
 	Sort         int    `json:"sort" d:"0"`
-	Remark       string `json:"remark"`
+	Remark       string `json:"remark" v:"max-length:500#备注不能超过500个字符"`
 }
 
 // TenantEditRes 租户编辑响应
@@ -105,7 +105,7 @@ type TenantEditRes struct {
 // TenantDeleteReq 租户删除请求
 type TenantDeleteReq struct {
 	g.Meta `path:"/delete" method:"post" tags:"租户管理" summary:"删除租户" transaction:"service"`
-	Ids    []string `json:"ids" v:"required#请选择要删除的租户"`
+	Ids    []string `json:"ids" v:"required|max-length:100|foreach|length:0,32#请选择要删除的租户|单次批量操作最多支持100项||租户ID不能超过32个字符"`
 }
 
 // TenantDeleteRes 租户删除响应
@@ -114,7 +114,7 @@ type TenantDeleteRes struct{}
 // TenantStatusReq 租户状态修改请求
 type TenantStatusReq struct {
 	g.Meta `path:"/status" method:"post" tags:"租户管理" summary:"修改租户状态"`
-	Id     string `json:"id" v:"required#租户ID不能为空"`
+	Id     string `json:"id" v:"required|max-length:32#租户ID不能为空|租户ID不能超过32个字符"`
 	Status int    `json:"status" v:"required|in:1,2,3,4#状态不能为空|状态值无效"`
 }
 
@@ -124,13 +124,13 @@ type TenantStatusRes struct{}
 // TenantQuotaEditReq 租户配额覆盖请求
 type TenantQuotaEditReq struct {
 	g.Meta   `path:"/quota" method:"post" tags:"租户管理" summary:"更新租户配额覆盖"`
-	TenantId string             `json:"tenantId" v:"required#租户ID不能为空"`
-	Quotas   []TenantQuotaParam `json:"quotas"`
+	TenantId string             `json:"tenantId" v:"required|max-length:32#租户ID不能为空|租户ID不能超过32个字符"`
+	Quotas   []TenantQuotaParam `json:"quotas" v:"max-length:20#配额项不能超过20个"`
 }
 
 // TenantQuotaParam 配额参数
 type TenantQuotaParam struct {
-	Key   string `json:"key"`
+	Key   string `json:"key" v:"max-length:50#配额键不能超过50个字符"`
 	Value *int64 `json:"value"` // nil 表示删除覆盖，使用套餐默认值
 }
 
@@ -140,7 +140,7 @@ type TenantQuotaEditRes struct{}
 // TenantStatsReq 租户统计请求
 type TenantStatsReq struct {
 	g.Meta `path:"/stats" method:"get" tags:"租户管理" summary:"获取租户统计"`
-	Id     string `json:"id" v:"required#租户ID不能为空"`
+	Id     string `json:"id" v:"required|max-length:32#租户ID不能为空|租户ID不能超过32个字符"`
 }
 
 // TenantStatsRes 租户统计响应
@@ -152,9 +152,9 @@ type TenantStatsRes struct {
 // TenantRenewReq 租户续费请求
 type TenantRenewReq struct {
 	g.Meta `path:"/renew" method:"post" tags:"租户管理" summary:"租户续费"`
-	Id     string `json:"id" v:"required#租户ID不能为空"`
+	Id     string `json:"id" v:"required|max-length:32#租户ID不能为空|租户ID不能超过32个字符"`
 	Months int    `json:"months" v:"required|min:1|max:120#续费月数不能为空|续费月数不能小于1|续费月数不能超过120"`
-	Remark string `json:"remark"`
+	Remark string `json:"remark" v:"max-length:500#备注不能超过500个字符"`
 }
 
 // TenantRenewRes 租户续费响应
@@ -165,7 +165,7 @@ type TenantRenewRes struct {
 // TenantRenewRecordListReq 续费记录列表请求
 type TenantRenewRecordListReq struct {
 	g.Meta   `path:"/renew-records" method:"get" tags:"租户管理" summary:"获取租户续费记录"`
-	TenantId string `json:"tenantId" v:"required#租户ID不能为空"`
+	TenantId string `json:"tenantId" v:"required|max-length:32#租户ID不能为空|租户ID不能超过32个字符"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
 }

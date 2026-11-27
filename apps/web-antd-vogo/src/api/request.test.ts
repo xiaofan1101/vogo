@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest';
 
-import { resolveResponseErrorMessage } from './request';
+import { createRateLimitNoticeFilter, resolveResponseErrorMessage } from './request';
+
+describe('createRateLimitNoticeFilter', () => {
+  it('shows one rate limit message per Retry-After window', () => {
+    let now = 1000;
+    const shouldNotify = createRateLimitNoticeFilter(() => now);
+    const limited = { response: { headers: { 'retry-after': '3' }, status: 429 } };
+
+    expect(shouldNotify(limited)).toBe(true);
+    expect(shouldNotify(limited)).toBe(false);
+    expect(shouldNotify({ response: { status: 500 } })).toBe(true);
+    now += 3000;
+    expect(shouldNotify(limited)).toBe(true);
+  });
+});
 
 const messages = {
   'agent-manager.common.errorWithReference': '{message} Diagnostic reference: {reference}',

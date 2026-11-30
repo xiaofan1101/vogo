@@ -44,16 +44,27 @@ var colorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 // emailPattern 不允许 ?、&、#，避免 mailto 链接带上抄送或预填内容。
 var emailPattern = regexp.MustCompile(`^[^@\s?&#]+@[^@\s?&#]+\.[^@\s?&#]+$`)
 
-// isImageAddress 与官网图片的校验规则一致：https 地址，或以 / 开头、不含空白和反斜杠的站内路径。
+// isImageAddress 与官网图片的校验规则一致：https 地址，或站内路径（见 isSitePath）。
 func isImageAddress(value string) bool {
-	if strings.IndexFunc(value, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0 {
-		return false
-	}
 	if strings.HasPrefix(value, "/") {
-		return !strings.HasPrefix(value, "//") && !strings.Contains(value, "\\")
+		return isSitePath(value)
+	}
+	if containsSpaceOrControl(value) {
+		return false
 	}
 	parsed, err := url.Parse(value)
 	return err == nil && parsed.Scheme == "https" && parsed.Host != "" && parsed.User == nil
+}
+
+// isSitePath 判断站内路径：以 / 开头，不以 // 开头（协议相对地址会指向别的站点），不含反斜杠（浏览器把 \ 当作 /）、
+// 空白和控制字符。
+func isSitePath(value string) bool {
+	return strings.HasPrefix(value, "/") && !strings.HasPrefix(value, "//") &&
+		!strings.Contains(value, "\\") && !containsSpaceOrControl(value)
+}
+
+func containsSpaceOrControl(value string) bool {
+	return strings.IndexFunc(value, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0
 }
 
 // customBrandAllowed 判断租户的套餐是否允许自定义品牌；平台租户始终允许。在独立的平台事务里查询，不改变调用方事务。

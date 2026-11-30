@@ -154,3 +154,18 @@ func TestImageAddressLengthCountsCharacters(t *testing.T) {
 		t.Fatalf("an address beyond 512 characters must say so, got %v", err)
 	}
 }
+
+// 修复前默认首页路径只要求以 / 开头，//evil.example、/\evil.example 这类协议相对或反斜杠路径也能保存；
+// 现在与品牌图片的站内路径用同一条规则。
+func TestHomePathMustBeASameSitePath(t *testing.T) {
+	for _, value := range []string{"//evil.example", "//evil.example/analytics", `/\evil.example`, "/analytics\\x", "/ana lytics", "/analytics\n", "analytics"} {
+		if err := checkHomePath(value); err == nil {
+			t.Errorf("home path %q must be rejected", value)
+		}
+	}
+	for _, value := range []string{"/analytics", "/system/user", "/dashboard?tab=1"} {
+		if err := checkHomePath(value); err != nil {
+			t.Errorf("home path %q must be accepted: %v", value, err)
+		}
+	}
+}

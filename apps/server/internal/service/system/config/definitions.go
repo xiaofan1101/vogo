@@ -222,9 +222,10 @@ func checkEmail(value string) error {
 	return nil
 }
 
+// checkHomePath 要求默认首页是站内路径，规则与品牌图片的站内路径相同。
 func checkHomePath(value string) error {
-	if !strings.HasPrefix(value, "/") {
-		return inputerror.Invalid("默认首页路径必须以 / 开头")
+	if !isSitePath(value) {
+		return inputerror.Invalid("默认首页路径必须是以 / 开头的站内路径，不能以 // 开头，不能含反斜杠或空白")
 	}
 	return nil
 }

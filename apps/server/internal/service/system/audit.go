@@ -3,9 +3,7 @@ package system
 import (
 	"context"
 	"encoding/json"
-	"sort"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -16,6 +14,7 @@ import (
 	"vogo/internal/fieldpolicy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/security/safelog"
 	"vogo/utility"
 )
 
@@ -27,7 +26,9 @@ func Audit() *sAudit {
 	return auditService
 }
 
-func auditPayloadJSON(payload interface{}) string {
+// auditPayloadJSON 把审计快照编码成 JSON，脱敏规则与操作日志相同（递归处理嵌套对象和数组）；
+// encoding/json 按键名排序输出，同一快照得到同一文本。
+func auditPayloadJSON(payload any) string {
 	if payload == nil {
 		return "{}"
 	}
@@ -35,28 +36,11 @@ func auditPayloadJSON(payload interface{}) string {
 	if err != nil {
 		return "{}"
 	}
-
-	var data map[string]interface{}
+	var data any
 	if err := json.Unmarshal(raw, &data); err != nil {
-		return string(raw)
+		return "{}"
 	}
-	for key := range data {
-		lower := strings.ToLower(key)
-		if strings.Contains(lower, "password") || strings.Contains(lower, "secret") || strings.Contains(lower, "token") {
-			data[key] = "***"
-		}
-	}
-
-	keys := make([]string, 0, len(data))
-	for key := range data {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	ordered := make(map[string]interface{}, len(data))
-	for _, key := range keys {
-		ordered[key] = data[key]
-	}
-	result, err := json.Marshal(ordered)
+	result, err := json.Marshal(safelog.RedactPayload(data, nil))
 	if err != nil {
 		return "{}"
 	}

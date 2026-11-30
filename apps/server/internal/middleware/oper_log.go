@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -280,98 +279,39 @@ func sanitizeBody(body string) string {
 
 func sanitizeOperationBody(path, body string) string {
 	normalizedPath := normalizePermissionPath(path)
-	agentManager := strings.HasPrefix(normalizedPath, "/admin/agent-manager") ||
-		strings.HasPrefix(normalizedPath, "/admin/platform/agent-manager")
 	var data any
 	if err := json.Unmarshal([]byte(body), &data); err != nil {
-		return "***"
+		return safelog.RedactedPayloadValue
 	}
 	// Custom bot URLs embed the credential in a path or query, not a secret key.
 	if normalizedPath == "/admin/notification-center/channels/save" {
 		if fields, ok := data.(map[string]any); ok {
 			for key := range fields {
-				normalized := strings.ToLower(strings.ReplaceAll(strings.ReplaceAll(key, "_", ""), "-", ""))
-				if normalized == "endpoint" {
-					fields[key] = "***"
+				if safelog.NormalizeKey(key) == "endpoint" {
+					fields[key] = safelog.RedactedPayloadValue
 				}
 			}
 		}
 	}
-	redactOperationValue(
-		data,
-		strings.HasPrefix(normalizedPath, "/admin/config-center"),
-		strings.HasPrefix(normalizedPath, "/admin/job-center"),
-		agentManager,
-	)
-
-	result, err := json.Marshal(data)
+	result, err := json.Marshal(safelog.RedactPayload(data, operationModuleSensitiveKey(normalizedPath)))
 	if err != nil {
-		return "***"
+		return safelog.RedactedPayloadValue
 	}
 	return string(result)
 }
 
-func redactOperationValue(value any, configCenter, jobCenter, agentManager bool) {
-	switch data := value.(type) {
-	case map[string]any:
-		for key, item := range data {
-			lower := strings.ToLower(strings.ReplaceAll(strings.ReplaceAll(key, "_", ""), "-", ""))
-			genericSensitive := isGenericOperationSensitiveKey(lower)
-			configSensitive := configCenter && (lower == "value" || lower == "oldvalue" || lower == "newvalue" || lower == "configurations" || lower == "snapshot")
-			jobCenterSensitive := jobCenter && isJobCenterOperationSensitiveKey(lower)
-			agentManagerSensitive := agentManager && (lower == "privatekeypem" || lower == "settings")
-			if genericSensitive || configSensitive || jobCenterSensitive || agentManagerSensitive || isSignedURLValue(item) {
-				data[key] = "***"
-				continue
-			}
-			redactOperationValue(item, configCenter, jobCenter, agentManager)
-		}
-	case []any:
-		for index, item := range data {
-			if isSignedURLValue(item) {
-				data[index] = "***"
-				continue
-			}
-			redactOperationValue(item, configCenter, jobCenter, agentManager)
-		}
+// operationModuleSensitiveKey 返回按接口所属模块额外脱敏的键：配置中心的配置值、任务中心的参数与输出、Agent 管理的私钥与设置。
+func operationModuleSensitiveKey(normalizedPath string) func(normalizedKey string) bool {
+	configCenter := strings.HasPrefix(normalizedPath, "/admin/config-center")
+	jobCenter := strings.HasPrefix(normalizedPath, "/admin/job-center")
+	agentManager := strings.HasPrefix(normalizedPath, "/admin/agent-manager") ||
+		strings.HasPrefix(normalizedPath, "/admin/platform/agent-manager")
+	return func(lower string) bool {
+		configSensitive := configCenter && (lower == "value" || lower == "oldvalue" || lower == "newvalue" || lower == "configurations" || lower == "snapshot")
+		jobCenterSensitive := jobCenter && isJobCenterOperationSensitiveKey(lower)
+		agentManagerSensitive := agentManager && (lower == "privatekeypem" || lower == "settings")
+		return configSensitive || jobCenterSensitive || agentManagerSensitive
 	}
-}
-
-// isSignedURLValue 识别带签名或令牌参数的链接；这类链接在有效期内可免登录访问文件。
-func isSignedURLValue(value any) bool {
-	text, ok := value.(string)
-	if !ok || !strings.Contains(text, "?") {
-		return false
-	}
-	parsed, err := url.Parse(text)
-	if err != nil {
-		return false
-	}
-	for key := range parsed.Query() {
-		normalized := strings.ToLower(strings.ReplaceAll(strings.ReplaceAll(key, "_", ""), "-", ""))
-		if strings.Contains(normalized, "token") || strings.Contains(normalized, "signature") ||
-			strings.Contains(normalized, "credential") || strings.Contains(normalized, "secret") || normalized == "sig" {
-			return true
-		}
-	}
-	return false
-}
-
-func isGenericOperationSensitiveKey(normalizedKey string) bool {
-	privateKey := (normalizedKey == "privatekeypem" || strings.HasSuffix(normalizedKey, "privatekey")) &&
-		!strings.HasSuffix(normalizedKey, "configured")
-	return strings.Contains(normalizedKey, "password") ||
-		strings.Contains(normalizedKey, "token") ||
-		(strings.Contains(normalizedKey, "secret") && normalizedKey != "issecret") ||
-		privateKey ||
-		isAlertReceiverKey(normalizedKey) ||
-		normalizedKey == "apiv3key" || normalizedKey == "samlresponse" || normalizedKey == "relaystate"
-}
-
-// isAlertReceiverKey 告警接收人可能是自带凭据的 Webhook 地址（监控告警、任务中心告警都用 receiver/receivers），
-// 业务侧加密保存，操作日志在任何路径都不保留。
-func isAlertReceiverKey(normalizedKey string) bool {
-	return normalizedKey == "receiver" || normalizedKey == "receivers" || strings.Contains(normalizedKey, "webhook")
 }
 
 func isJobCenterOperationSensitiveKey(normalizedKey string) bool {

@@ -122,3 +122,11 @@ func TestMorningLoginRushFromOneOfficeIPStaysWithinLimits(t *testing.T) {
 		}
 	}
 }
+
+// 部门列表不分页、一次返回整棵部门树，开销随部门数增长，与组织单元、角色权限工作台一样按大结果只读计数。
+// 修复前按普通读计数（每人每分钟 600 次），部门很多的租户里一个账号就能反复占用大量 CPU。
+func TestDepartmentTreeIsCountedAsABulkRead(t *testing.T) {
+	if class := ClassFor("GET", "/api/v1/admin/dept/list"); class != ClassAdminBulkRead {
+		t.Fatalf("GET /api/v1/admin/dept/list class = %s, want %s", class, ClassAdminBulkRead)
+	}
+}

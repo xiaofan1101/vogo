@@ -87,7 +87,7 @@ func memberTenantForHost(ctx context.Context, rawHost string) (string, error) {
 		return "", err
 	}
 	var row entity.Tenant
-	q := dbmodel.Public(ctx, dao.Tenant).Fields("id,status,expire_at")
+	q := dbmodel.Public(ctx, dao.Tenant).Fields("id,status,expire_at").WhereNull("deleted_at")
 	if dev := memberDevTenant(rawHost); dev != "" {
 		q = q.Where(do.Tenant{Id: dev})
 	} else {
@@ -96,7 +96,7 @@ func memberTenantForHost(ctx context.Context, rawHost string) (string, error) {
 	if err := q.Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
 		return "", memberAuthError("member_auth_unavailable")
 	}
-	if row.Id == "" || row.Status != consts.StatusEnabled || (row.ExpireAt != nil && row.ExpireAt.Before(gtime.Now())) {
+	if !memberTenantUsable(row) {
 		return "", memberAuthError("unknown_member_site")
 	}
 	return row.Id, nil

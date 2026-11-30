@@ -13,7 +13,6 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/gconv"
 
-	"vogo/internal/bizctx"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/model"
@@ -108,10 +107,10 @@ func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, 
 	if in.Purpose == "reauth" && !memberOperationAction(in.Action) {
 		return nil, memberAuthError("invalid_auth_action")
 	}
-	if err = memberAuthRate(ctx, tenant, "sms-send-ip", bizctx.ClientIP(ctx), 10, 600); err != nil {
+	if err = memberAuthIPRate(ctx, tenant, "sms-send-ip", 10, 600); err != nil {
 		return nil, err
 	}
-	if err = memberAuthRate(ctx, "global", "sms-send-ip", bizctx.ClientIP(ctx), 20, 600); err != nil {
+	if err = memberAuthIPRate(ctx, "global", "sms-send-ip", 20, 600); err != nil {
 		return nil, err
 	}
 	key, err := jobpayload.Key(ctx)
@@ -298,7 +297,7 @@ func (s *sMemberAuth) SMSVerify(ctx context.Context, in model.MemberSMSVerifyInp
 	if !memberoauth.ValidChallenge(in.Verifier) || len(in.Code) != 6 || strings.Trim(in.Code, "0123456789") != "" {
 		return nil, memberAuthError("sms_code_invalid_or_expired")
 	}
-	if err = memberAuthRate(ctx, tenant, "sms-verify-ip", bizctx.ClientIP(ctx), 30, 300); err != nil {
+	if err = memberAuthIPRate(ctx, tenant, "sms-verify-ip", 30, 300); err != nil {
 		return nil, err
 	}
 	key, err := jobpayload.Key(ctx)

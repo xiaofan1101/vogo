@@ -408,6 +408,9 @@ func applyIdentityDepartmentsTx(ctx context.Context, tx gdb.TX, source *entity.A
 			}
 		}
 	}
+	if err = EnsureDeptCapacityTx(ctx, tx, tenant); err != nil {
+		return nil, err
+	}
 	return ids, nil
 }
 func revokeIdentityTx(ctx context.Context, tx gdb.TX, tenant string, row entity.AdminExternalIdentity, status, reason string) error {

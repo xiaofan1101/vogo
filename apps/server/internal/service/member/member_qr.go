@@ -9,7 +9,6 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/model"
@@ -51,7 +50,7 @@ func (s *sMemberAuth) QRStart(ctx context.Context, in model.MemberQRStartInput) 
 	if !memberoauth.ValidChallenge(in.PollChallenge) || !memberoauth.ValidChallenge(in.CompletionChallenge) || len([]rune(in.DeviceHint)) > 200 {
 		return nil, memberAuthError("invalid_auth_request")
 	}
-	if err = memberAuthRate(ctx, tenant, "qr-start", bizctx.ClientIP(ctx), 10, 60); err != nil {
+	if err = memberAuthIPRate(ctx, tenant, "qr-start", 10, 60); err != nil {
 		return nil, err
 	}
 	proof, err := memberoauth.Random()

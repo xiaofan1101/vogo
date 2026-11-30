@@ -835,6 +835,13 @@ func validatePortalMemberTx(ctx context.Context, tx gdb.TX, auth model.MemberPor
 	if auth.TenantId == "" || auth.MemberId <= 0 || auth.Username == "" || auth.SessionId == "" || auth.SessionVersion <= 0 {
 		return entity.TenantMember{}, memberSessionExpiredError()
 	}
+	usable, err := memberTenantUsableIn(dbmodel.PublicTX(ctx, tx, dao.Tenant), auth.TenantId)
+	if err != nil {
+		return entity.TenantMember{}, err
+	}
+	if !usable {
+		return entity.TenantMember{}, memberSessionExpiredError()
+	}
 	query := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{Id: auth.MemberId, TenantId: auth.TenantId})
 	if lock {
 		query = query.LockUpdate()

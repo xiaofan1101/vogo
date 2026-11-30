@@ -17,6 +17,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
+	"vogo/internal/security/clientip"
 	"vogo/internal/security/jobpayload"
 	"vogo/internal/security/memberoauth"
 	"vogo/utility"
@@ -77,6 +78,14 @@ func memberGetRoute(ctx context.Context, kind, proof string) (memberFlowLocator,
 	}
 	return out, nil
 }
+
+// memberAuthIPRate 按请求来源计数：来源取 clientip.Bucket，IPv6 同一 /64 内的地址算作一个来源，
+// 与后台登录和全局限流一致，换地址拿不到新额度。按来源计数一律走这里，不把原始地址交给 memberAuthRate。
+func memberAuthIPRate(ctx context.Context, tenant, kind string, limit, seconds int) error {
+	return memberAuthRate(ctx, tenant, kind, clientip.Bucket(bizctx.ClientIP(ctx)), limit, seconds)
+}
+
+// memberAuthRate 在 seconds 秒的窗口内对 identity 计数，超过 limit 时拒绝；按来源计数用 memberAuthIPRate。
 func memberAuthRate(ctx context.Context, tenant, kind, identity string, limit, seconds int) error {
 	key := "vogo:member:rate:" + memberoauth.Hash(tenant+"\x00"+kind+"\x00"+identity)
 	value, err := g.Redis().Do(ctx, "EVAL", `local n=redis.call('INCR',KEYS[1]);if n==1 then redis.call('EXPIRE',KEYS[1],ARGV[1]) end;return n`, 1, key, seconds)
@@ -120,7 +129,7 @@ func (s *sMemberAuth) Start(ctx context.Context, in model.MemberAuthStartInput) 
 	if !memberoauth.ValidChallenge(in.Challenge) || (in.Purpose != "login" && in.Purpose != "bind" && in.Purpose != "reauth" && in.Purpose != "test") {
 		return nil, memberAuthError("invalid_auth_request")
 	}
-	if err = memberAuthRate(ctx, tenant, "oauth-start", bizctx.ClientIP(ctx), 30, 60); err != nil {
+	if err = memberAuthIPRate(ctx, tenant, "oauth-start", 30, 60); err != nil {
 		return nil, err
 	}
 	if in.Purpose == "bind" || in.Purpose == "reauth" {

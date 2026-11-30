@@ -66,12 +66,13 @@ func applyEmployeeDataScope(query *gdb.Model, scope DataScopeContext) *gdb.Model
 	return query.WhereIn("e.primary_dept_id", depts)
 }
 
-// employeeVisibleDepts 返回员工任职部门的可见范围；limited 为 false 时不限制（全部数据和“仅本人”范围）。
+// employeeVisibleDepts 返回员工任职部门的可见范围，与部门列表一致（scopedVisibleDeptIds：本人所在部门加数据范围内的部门，
+// “仅本人”范围即本人部门和补充部门）；limited 为 false 时不限制（全部数据范围）。
 func employeeVisibleDepts(scope DataScopeContext) ([]int64, bool) {
-	if scope.Scope == DataScopeAll || scope.Scope == DataScopeSelf {
+	if scope.Scope == DataScopeAll {
 		return nil, false
 	}
-	return MergeDataScopeDeptIds(scope.DeptTreeIds, []int64{scope.DeptId}), true
+	return scopedVisibleDeptIds(scope), true
 }
 
 func (s *sEmployee) List(ctx context.Context, q model.EmployeeQuery) ([]model.EmployeeItem, int, bool, error) {

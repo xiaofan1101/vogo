@@ -300,7 +300,10 @@ func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 			Remark:       req.Remark,
 			CreatedBy:    userId,
 		}).Insert()
-		return err
+		if err != nil {
+			return err
+		}
+		return EnsureDeptCapacityTx(ctx, tx, tenantId)
 	})
 }
 
@@ -438,37 +441,19 @@ func (s *sDept) SetStatus(ctx context.Context, ids []int64, status int) error {
 	})
 }
 
-// buildDeptTree 构建部门树
-func buildDeptTree(items []model.DeptItem, pid int64) []model.DeptItem {
-	var tree []model.DeptItem
-	for _, item := range items {
-		if item.Pid == pid {
-			children := buildDeptTree(items, item.Id)
-			if len(children) > 0 {
-				item.Children = children
-			}
-			tree = append(tree, item)
-		}
-	}
-	return tree
-}
-
+// buildVisibleDeptTree 构建部门树：顶级部门和上级不可见的部门作为根返回。
 func buildVisibleDeptTree(items []model.DeptItem) []model.DeptItem {
 	visible := make(map[int64]bool, len(items))
 	for _, item := range items {
 		visible[item.Id] = true
 	}
-	var roots []model.DeptItem
-	for _, item := range items {
-		if item.Pid == 0 || !visible[item.Pid] {
-			children := buildDeptTree(items, item.Id)
-			if len(children) > 0 {
-				item.Children = children
-			}
-			roots = append(roots, item)
-		}
-	}
-	return roots
+	return buildTreeByParent(items,
+		func(item model.DeptItem) (int64, int64) { return item.Id, item.Pid },
+		func(item model.DeptItem) bool { return item.Pid == 0 || !visible[item.Pid] },
+		func(item model.DeptItem, children []model.DeptItem) model.DeptItem {
+			item.Children = children
+			return item
+		})
 }
 
 // Source-owned structure is changed by validated directory snapshots only.

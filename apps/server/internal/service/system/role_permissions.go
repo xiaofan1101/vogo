@@ -266,7 +266,7 @@ func rolePermissionCatalogTx(ctx context.Context, tx gdb.TX, tenantID string) (*
 		Id, Pid int64
 		Name    string
 	}
-	if err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: tenantID}).Fields("id,pid,name").Order("sort,id").Limit(10000).Scan(&depts); err != nil {
+	if err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: tenantID}).Fields("id,pid,name").Order("sort,id").Limit(MaxTenantDepts).Scan(&depts); err != nil {
 		return nil, err
 	}
 	parents := make(map[int64]int64, len(depts))

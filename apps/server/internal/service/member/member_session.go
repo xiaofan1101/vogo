@@ -83,6 +83,15 @@ func (s *sMember) matchPortalMemberSession(ctx context.Context, tenantId string,
 	if !ok {
 		return false
 	}
+	// 会员路由不经过后台的租户中间件：每次请求都复查租户，停用或到期后已登录的会员立即失效。
+	usable, err := memberTenantUsableIn(dbmodel.Public(ctx, dao.Tenant), tenantId)
+	if err != nil {
+		g.Log().Warningf(ctx, "读取会员所属租户失败 error=%s", safelog.DiagnosticError(err))
+		return false
+	}
+	if !usable {
+		return false
+	}
 	if source.Method == "password" {
 		return true
 	}

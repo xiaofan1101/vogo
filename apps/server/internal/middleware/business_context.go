@@ -9,6 +9,10 @@ import (
 	"vogo/internal/consts"
 )
 
+// maxUserAgentChars 是业务上下文保留的 User-Agent 字符数，与 sys_log.user_agent 的 varchar(512) 一致；
+// 操作日志、登录日志、在线会话都从业务上下文取 User-Agent。
+const maxUserAgentChars = 512
+
 // BusinessContext copies transport metadata into the standard context used by
 // business services. Authentication and tenant resolution enrich it later.
 func BusinessContext(r *ghttp.Request) {
@@ -20,9 +24,21 @@ func businessContextValues(r *ghttp.Request) bizctx.Values {
 	return bizctx.Values{
 		TraceID:   strings.TrimSpace(r.GetCtxVar(consts.CtxKeyTraceId).String()),
 		ClientIP:  clientIPResolver.Load().Resolve(r.Request),
-		UserAgent: strings.TrimSpace(r.UserAgent()),
+		UserAgent: truncateUserAgent(strings.TrimSpace(r.UserAgent())),
 		Host:      strings.TrimSpace(r.Host),
 	}
+}
+
+// truncateUserAgent 保留 User-Agent 的前 maxUserAgentChars 个字符，按字符截断不会切开多字节字符。
+func truncateUserAgent(value string) string {
+	if len(value) <= maxUserAgentChars { // 字节数不超过上限时字符数也不超过，常见请求不必转换
+		return value
+	}
+	runes := []rune(value)
+	if len(runes) <= maxUserAgentChars {
+		return value
+	}
+	return string(runes[:maxUserAgentChars])
 }
 
 func syncBusinessContext(r *ghttp.Request, values bizctx.Values) {

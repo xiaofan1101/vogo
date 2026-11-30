@@ -29,7 +29,6 @@ import (
 	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/security/clientip"
 	"vogo/internal/security/passwordcheck"
 	"vogo/internal/security/safelog"
 	"vogo/internal/service/audituser"
@@ -1228,7 +1227,10 @@ func (s *sMember) PortalRegister(ctx context.Context, input *model.MemberPortalR
 	if err != nil {
 		return err
 	}
-	if err = memberAuthRate(ctx, site.TenantId, "register-ip", clientip.Bucket(bizctx.ClientIP(ctx)), portalRegisterIPLimit, 60); err != nil {
+	if err = memberAuthIPRate(ctx, site.TenantId, "register-ip", portalRegisterIPLimit, 60); err != nil {
+		return err
+	}
+	if err = ensureMemberTenantUsable(ctx, site.TenantId); err != nil {
 		return err
 	}
 	username := normalizeMemberIdentity(input.Username)
@@ -1287,12 +1289,22 @@ func (s *sMember) PortalLogin(ctx context.Context, input *model.MemberPortalLogi
 	}
 	username := normalizeMemberIdentity(input.Username)
 	// 限流在查库和写登录日志之前：被拒绝的尝试不再消耗数据库和 bcrypt。
-	if err = memberAuthRate(ctx, site.TenantId, "password-ip", bizctx.ClientIP(ctx), portalLoginIPLimit, 60); err != nil {
+	if err = memberAuthIPRate(ctx, site.TenantId, "password-ip", portalLoginIPLimit, 60); err != nil {
 		return nil, err
 	}
 	if err = memberAuthRate(ctx, site.TenantId, "password-account", username, portalLoginAccountLimit, 300); err != nil {
 		return nil, err
 	}
+	if err = ensureMemberTenantUsable(ctx, site.TenantId); err != nil {
+		return nil, err
+	}
+	// bcrypt 在下面的事务里执行：先领会员门户的密码名额再开事务，并发再多也只占有限的 CPU 和数据库连接。
+	// 名额占满被拒绝的请求和限流一样不算一次登录尝试，不写登录日志。
+	release, err := systemservice.AcquireMemberPortalPasswordSlot(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	var member struct {
 		Id                int64  `json:"id"`
 		UserId            string `json:"user_id"`

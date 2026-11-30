@@ -84,3 +84,18 @@ func TestBusinessContextIgnoresUntrustedForwardingHeaders(t *testing.T) {
 		t.Fatalf("untrusted forwarding header changed client IP: %s", got)
 	}
 }
+
+// 修复前 User-Agent 只去掉首尾空白：超过 512 个字符时，下载请求的操作审计插入失败（sys_log.user_agent 是 varchar(512)），
+// 文件照常下载走而审计里没有记录；会员登录日志的 text 列则整段写入。现在进入业务上下文时统一按字符截断。
+func TestBusinessContextTruncatesTheUserAgent(t *testing.T) {
+	request := &ghttp.Request{Request: httptest.NewRequest("GET", "http://tenant.example.com/health", nil)}
+	request.Header.Set("User-Agent", "  "+strings.Repeat("浏", maxUserAgentChars)+"overflow  ")
+	values := businessContextValues(request)
+	if got := []rune(values.UserAgent); len(got) != maxUserAgentChars || string(got) != strings.Repeat("浏", maxUserAgentChars) {
+		t.Fatalf("user agent kept %d characters, want the first %d", len(got), maxUserAgentChars)
+	}
+	request.Header.Set("User-Agent", " Mozilla/5.0 ")
+	if values := businessContextValues(request); values.UserAgent != "Mozilla/5.0" {
+		t.Fatalf("a short user agent must be kept as is, got %q", values.UserAgent)
+	}
+}

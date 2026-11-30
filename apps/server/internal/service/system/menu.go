@@ -227,7 +227,7 @@ func buildFrontendMenuTree(rows []menuRow) model.MenuTreeOutput {
 		})
 	}
 
-	return buildMenuTree(items, 0)
+	return buildMenuTree(items)
 }
 
 // List 获取菜单管理列表（树结构）
@@ -275,7 +275,7 @@ func (s *sMenu) List(ctx context.Context) (model.MenuListOutput, error) {
 		return nil, err
 	}
 
-	return buildMenuListTree(items, 0), nil
+	return buildMenuListTree(items), nil
 }
 
 // 菜单类型：目录、菜单页面、权限按钮；只有按钮的权限标识参与鉴权。
@@ -802,34 +802,26 @@ func hasPlatformSuperRoleCode(tenantId string, roleCodes []string) bool {
 	return false
 }
 
-// buildMenuTree 构建前端路由菜单树
-func buildMenuTree(items []model.MenuItem, pid int64) []model.MenuItem {
-	var tree []model.MenuItem
-	for _, item := range items {
-		if item.Pid == pid {
-			children := buildMenuTree(items, item.Id)
-			if len(children) > 0 {
-				item.Children = children
-			}
-			tree = append(tree, item)
-		}
-	}
-	return tree
+// buildMenuTree 构建前端路由菜单树，顶级菜单作为根。
+func buildMenuTree(items []model.MenuItem) []model.MenuItem {
+	return buildTreeByParent(items,
+		func(item model.MenuItem) (int64, int64) { return item.Id, item.Pid },
+		func(item model.MenuItem) bool { return item.Pid == 0 },
+		func(item model.MenuItem, children []model.MenuItem) model.MenuItem {
+			item.Children = children
+			return item
+		})
 }
 
-// buildMenuListTree 构建菜单管理树
-func buildMenuListTree(items []model.MenuListItem, pid int64) []model.MenuListItem {
-	var tree []model.MenuListItem
-	for _, item := range items {
-		if item.Pid == pid {
-			children := buildMenuListTree(items, item.Id)
-			if len(children) > 0 {
-				item.Children = children
-			}
-			tree = append(tree, item)
-		}
-	}
-	return tree
+// buildMenuListTree 构建菜单管理树，顶级菜单作为根。
+func buildMenuListTree(items []model.MenuListItem) []model.MenuListItem {
+	return buildTreeByParent(items,
+		func(item model.MenuListItem) (int64, int64) { return item.Id, item.Pid },
+		func(item model.MenuListItem) bool { return item.Pid == 0 },
+		func(item model.MenuListItem, children []model.MenuListItem) model.MenuListItem {
+			item.Children = children
+			return item
+		})
 }
 
 // buildInPlaceholders 构建 PostgreSQL IN 子句的占位符，startIdx 为起始参数序号

@@ -410,6 +410,11 @@ func (s *sDeletedData) mutate(ctx context.Context, input *model.DeletedDataMutat
 				}
 				output.Records++
 			}
+			if action == "restore" && resource.Table == "admin_dept" {
+				if err := systemservice.EnsureDeptCapacityTx(ctx, tx, bizctx.TenantID(ctx)); err != nil {
+					return err
+				}
+			}
 			if preview {
 				return errDeletedDataPreview
 			}

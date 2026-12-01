@@ -53,3 +53,20 @@ func TestMemberEditRejectsNegativeIDPostgres(t *testing.T) {
 		return nil
 	})
 }
+
+// 修复前分组、会员菜单、会员公告的保存接口接受负数 ID：只有 id=0 会生成新 ID，负数直接插入，
+// 之后删除和启停都因 ID 无效被拒绝，能植入删不掉的外链菜单或公告。
+func TestMemberOperationSavesRejectNegativeIDsPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		if _, err := Member().GroupSave(ctx, &model.MemberGroupSaveInput{Id: -7, Name: "neg", Code: "neg_group", Status: 1}); err == nil {
+			return fmt.Errorf("a group save with a negative id must be rejected")
+		}
+		if _, err := Member().MenuSave(ctx, &model.MemberMenuSaveInput{Id: -7, Name: "neg", Path: "https://evil.example/", MenuType: "link", External: true, Status: 1}); err == nil {
+			return fmt.Errorf("a menu save with a negative id must be rejected")
+		}
+		if _, err := Member().NoticeSave(ctx, &model.MemberNoticeSaveInput{Id: -7, Title: "neg", Content: "neg", TargetType: "all", Status: 2}); err == nil {
+			return fmt.Errorf("a notice save with a negative id must be rejected")
+		}
+		return nil
+	})
+}

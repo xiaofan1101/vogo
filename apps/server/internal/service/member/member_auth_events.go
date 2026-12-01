@@ -89,7 +89,7 @@ func (s *sMemberAuth) AppleNotification(ctx context.Context, appID int64, scope,
 		}
 		return memberAuthError("invalid_provider_event")
 	}
-	return s.applyUpstreamEvent(ctx, cfg, memberUpstreamEvent{ID: id, Subject: event.Sub, Kind: event.Type, At: time.Unix(event.Time, 0)})
+	return s.applyUpstreamEvent(ctx, cfg, scope, memberUpstreamEvent{ID: id, Subject: event.Sub, Kind: event.Type, At: time.Unix(event.Time, 0)})
 }
 func (s *sMemberAuth) AlipayNotification(ctx context.Context, appID int64, scope string, values url.Values) error {
 	cfg, err := s.eventConfig(ctx, "alipay", appID, scope)
@@ -125,7 +125,7 @@ func (s *sMemberAuth) AlipayNotification(ctx context.Context, appID int64, scope
 	if id == "" || len(id) > 128 || subject == "" || len(subject) > 512 {
 		return memberAuthError("invalid_provider_event")
 	}
-	return s.applyUpstreamEvent(ctx, cfg, memberUpstreamEvent{ID: id, Subject: subject, Kind: "consent-revoked", At: time.UnixMilli(ms)})
+	return s.applyUpstreamEvent(ctx, cfg, scope, memberUpstreamEvent{ID: id, Subject: subject, Kind: "consent-revoked", At: time.UnixMilli(ms)})
 }
 
 func memberEventMatches(cfg, other memberoauth.Config) bool {
@@ -138,13 +138,18 @@ func memberEventMatches(cfg, other memberoauth.Config) bool {
 	return memberIdentityNamespace(cfg) == memberIdentityNamespace(other)
 }
 
-// Verified provider events apply to every tenant using that upstream authorization domain.
-// Each tenant commits its event receipt before acknowledgement, so a retry safely resumes partial delivery.
-func (s *sMemberAuth) applyUpstreamEvent(ctx context.Context, cfg memberoauth.Config, event memberUpstreamEvent) error {
+// applyUpstreamEvent 把已验签的提供方通知应用到使用同一上游授权域的身份。平台公共应用收到的通知（scope 为 platform）
+// 分发到所有租户；租户自有配置收到的通知只作用于该租户：自有配置的验签密钥由租户自己填写，不能代表别的租户的应用。
+// 每个租户在确认前提交自己的事件回执，重试可以安全地从中断处继续。
+func (s *sMemberAuth) applyUpstreamEvent(ctx context.Context, cfg memberoauth.Config, scope string, event memberUpstreamEvent) error {
 	cursor := ""
 	for {
 		var tenants []entity.Tenant
-		if err := dbmodel.Public(ctx, dao.Tenant).Fields("id").WhereGT("id", cursor).Order("id").Limit(50).Scan(&tenants); err != nil {
+		query := dbmodel.Public(ctx, dao.Tenant).Fields("id").WhereGT("id", cursor).Order("id").Limit(50)
+		if scope != "platform" {
+			query = query.Where("id", scope)
+		}
+		if err := query.Scan(&tenants); err != nil {
 			return err
 		}
 		if len(tenants) == 0 {

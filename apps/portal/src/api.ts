@@ -210,7 +210,6 @@ export function registerApi(data: {
   email?: string;
   nickname?: string;
   password: string;
-  phone?: string;
   realName?: string;
   username: string;
 }) {
@@ -237,7 +236,6 @@ export function updateProfileApi(data: {
   email?: string;
   gender?: number;
   nickname?: string;
-  phone?: string;
   realName?: string;
 }) {
   return request<unknown>('/member/profile/update', {

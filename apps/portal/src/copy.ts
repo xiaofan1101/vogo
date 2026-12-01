@@ -31,6 +31,7 @@ const zh = {
   password: '密码',
   passwordChanged: '密码已修改，请重新登录。',
   phone: '手机号',
+  contactPhoneHint: '联系电话由管理员维护；登录手机号请在账号安全中绑定',
   points: '积分',
   pointsBalance: '积分余额',
   pointsHistory: '积分流水',
@@ -100,6 +101,8 @@ const en: Record<keyof typeof zh, string> = {
   password: 'Password',
   passwordChanged: 'Password changed. Please sign in again.',
   phone: 'Phone',
+  contactPhoneHint:
+    'The contact phone is managed by the administrator; bind a sign-in phone under account security',
   points: 'Points',
   pointsBalance: 'Points balance',
   pointsHistory: 'Points history',

@@ -325,7 +325,6 @@ type MemberPortalRegisterInput struct {
 	Host     string
 	Username string
 	Password string
-	Phone    string
 	Email    string
 	Nickname string
 	RealName string

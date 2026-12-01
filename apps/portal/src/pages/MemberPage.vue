@@ -43,16 +43,15 @@ const authForm = reactive({
   email: '',
   nickname: '',
   password: '',
-  phone: '',
   realName: '',
   username: '',
 });
+// 联系手机号由后台录入，门户只显示；登录手机号在“账号安全”里经短信验证后绑定。
 const profileForm = reactive({
   birthday: '',
   email: '',
   gender: 0,
   nickname: '',
-  phone: '',
   realName: '',
 });
 const passwordForm = reactive({ newPassword: '', oldPassword: '' });
@@ -70,7 +69,6 @@ watch(
       email: value.email || '',
       gender: value.gender,
       nickname: value.nickname || '',
-      phone: value.phone || '',
       realName: value.realName || '',
     });
   },
@@ -102,7 +100,11 @@ async function handleAuth() {
 }
 
 async function saveProfile() {
-  await updateProfileApi(profileForm);
+  // 门户没有头像上传入口，保存资料时带上现有头像，否则后端会把头像清空。
+  await updateProfileApi({
+    ...profileForm,
+    avatarAttachmentId: profile.value?.avatarAttachmentId || undefined,
+  });
   await member.load();
   setFeedback(copy.profileSaved);
 }
@@ -166,7 +168,10 @@ onMounted(member.load);
         <form v-if="memberTab === 'profile'" class="form-grid" @submit.prevent="saveProfile">
           <label>{{ copy.nickname }}<input v-model="profileForm.nickname" /></label>
           <label>{{ copy.realName }}<input v-model="profileForm.realName" /></label>
-          <label>{{ copy.phone }}<input v-model="profileForm.phone" /></label>
+          <label>
+            {{ copy.phone
+            }}<input :value="profile?.phone || ''" readonly :title="copy.contactPhoneHint" />
+          </label>
           <label>{{ copy.email }}<input v-model="profileForm.email" type="email" /></label>
           <label>{{ copy.birthday }}<input v-model="profileForm.birthday" type="date" /></label>
           <label>
@@ -265,7 +270,6 @@ onMounted(member.load);
       <template v-if="authMode === 'register'">
         <input v-model="authForm.nickname" :placeholder="copy.nickname" />
         <input v-model="authForm.realName" :placeholder="copy.realName" />
-        <input v-model="authForm.phone" :placeholder="copy.phone" />
         <input v-model="authForm.email" :placeholder="copy.email" type="email" />
         <input v-model="authForm.birthday" type="date" />
       </template>

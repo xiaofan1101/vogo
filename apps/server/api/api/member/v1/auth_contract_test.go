@@ -77,7 +77,7 @@ func TestPortalMemberRequestsBoundAnonymousInput(t *testing.T) {
 	ctx := context.Background()
 	valid := PortalMemberRegisterReq{
 		TenantId: strings.Repeat("t", 32), Username: strings.Repeat("u", 100), Password: strings.Repeat("p", 128),
-		Phone: strings.Repeat("1", 32), Email: strings.Repeat("e", 160), Nickname: strings.Repeat("昵", 100),
+		Email: strings.Repeat("e", 160), Nickname: strings.Repeat("昵", 100),
 		RealName: strings.Repeat("名", 100), Birthday: "2000-01-01",
 	}
 	if err := g.Validator().Data(valid).Run(ctx); err != nil {

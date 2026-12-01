@@ -133,6 +133,14 @@ func (s *sMemberAuth) ConfigSave(ctx context.Context, in model.MemberAuthConfigI
 			if current.IdentityNamespace != "" && (current.IdentityNamespace != namespace || (in.Provider == "apple" && previous.PrimaryAppID != cfg.PrimaryAppID)) {
 				return memberAuthError("application_migration_required")
 			}
+			// 平台公共应用的通知按平台范围分发：租户用同一应用自建配置会与它混淆，应改用平台公共应用。
+			shared, err := dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthApp).Where(do.PlatformMemberOauthApp{Provider: in.Provider, IdentityNamespace: namespace}).Count()
+			if err != nil {
+				return err
+			}
+			if shared > 0 {
+				return memberAuthError("platform_application_conflict")
+			}
 			cipher, err = memberSeal(ctx, tenant, id, "provider", cfg)
 			if err != nil {
 				return err

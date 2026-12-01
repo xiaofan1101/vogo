@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -35,7 +36,6 @@ import (
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
-	phonevalidation "vogo/internal/validation/phone"
 	"vogo/internal/viewtime"
 	"vogo/utility"
 )
@@ -114,6 +114,10 @@ func (s *sMember) GroupList(ctx context.Context, input *model.MemberGroupListInp
 }
 
 func (s *sMember) GroupSave(ctx context.Context, input *model.MemberGroupSaveInput) (int64, error) {
+	// 新建只认 id=0：负数会走到新建分支直接插入，之后删除和启停都因 ID 无效被拒绝，记录无法清理。
+	if input.Id < 0 {
+		return 0, membermenu.MemberOperationInputError("会员分组 ID 无效")
+	}
 	input.Name = strings.TrimSpace(input.Name)
 	input.Code = strings.ToLower(strings.TrimSpace(input.Code))
 	if input.Name == "" || !memberOperationCodePattern.MatchString(input.Code) {
@@ -291,6 +295,10 @@ func (s *sMember) MenuList(ctx context.Context) ([]model.MemberMenuItem, error) 
 }
 
 func (s *sMember) MenuSave(ctx context.Context, input *model.MemberMenuSaveInput) (int64, error) {
+	// 新建只认 id=0：负数会走到新建分支直接插入，之后删除和启停都因 ID 无效被拒绝，记录无法清理。
+	if input.Id < 0 {
+		return 0, membermenu.MemberOperationInputError("会员菜单 ID 无效")
+	}
 	if strings.TrimSpace(input.Name) == "" || (input.MenuType != "menu" && input.MenuType != "link") {
 		return 0, membermenu.MemberOperationInputError("菜单名称或类型无效")
 	}
@@ -483,7 +491,12 @@ func (s *sMember) BalanceLogList(ctx context.Context, input *model.MemberBalance
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MemberBalanceLogListOutput{Items: []model.MemberBalanceLogItem{}}
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		dataScope, err := systemservice.Role().CurrentDataScopeTx(ctx, tx)
+		if err != nil {
+			return err
+		}
 		query := dao.TenantMemberBalanceLog.Ctx(ctx).TX(tx).As("b").LeftJoin("tenant_member m", "m.id=b.member_id AND m.tenant_id=b.tenant_id").Where("b.tenant_id", tenantId)
+		query = applyMemberRowScope(ctx, query, tenantId, "b.member_id", dataScope)
 		if input.MemberId > 0 {
 			query = query.Where("b.member_id", input.MemberId)
 		}
@@ -524,7 +537,12 @@ func (s *sMember) CheckinList(ctx context.Context, input *model.MemberCheckinLis
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MemberCheckinListOutput{Items: []model.MemberCheckinItem{}}
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		dataScope, err := systemservice.Role().CurrentDataScopeTx(ctx, tx)
+		if err != nil {
+			return err
+		}
 		query := dao.TenantMemberCheckin.Ctx(ctx).TX(tx).As("c").LeftJoin("tenant_member m", "m.id=c.member_id AND m.tenant_id=c.tenant_id").Where("c.tenant_id", tenantId)
+		query = applyMemberRowScope(ctx, query, tenantId, "c.member_id", dataScope)
 		if input.MemberId > 0 {
 			query = query.Where("c.member_id", input.MemberId)
 		}
@@ -631,6 +649,10 @@ func normalizeMemberNoticeTarget(targetType string, targetIds []int64) (string, 
 }
 
 func (s *sMember) NoticeSave(ctx context.Context, input *model.MemberNoticeSaveInput) (int64, error) {
+	// 新建只认 id=0：负数会走到新建分支直接插入，之后删除和启停都因 ID 无效被拒绝，记录无法清理。
+	if input.Id < 0 {
+		return 0, membermenu.MemberOperationInputError("会员通知 ID 无效")
+	}
 	input.Title = strings.TrimSpace(input.Title)
 	if input.Title == "" || strings.TrimSpace(input.Content) == "" {
 		return 0, membermenu.MemberOperationInputError("通知标题和内容不能为空")
@@ -681,16 +703,25 @@ func (s *sMember) NoticeSave(ctx context.Context, input *model.MemberNoticeSaveI
 	return noticeId, err
 }
 
+// validateMemberNoticeTargetsTx 检查公告目标存在、启用，并且在操作人的会员数据范围内：“全部会员”“按分组”会发给范围外的会员，
+// 只允许全部数据范围的账号；“指定会员”要求每个会员都在范围内。保存和发布都调用。
 func validateMemberNoticeTargetsTx(ctx context.Context, tx gdb.TX, tenantId, targetType string, targetIds []int64) error {
+	dataScope, err := systemservice.Role().CurrentDataScopeTx(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if targetType != "members" && dataScope.Scope != systemservice.DataScopeAll {
+		return membermenu.MemberOperationInputError("发给全部会员或按分组发送的通知需要全部数据范围")
+	}
 	if targetType == "all" {
 		return nil
 	}
 	var count int
-	var err error
 	if targetType == "groups" {
 		count, err = dao.TenantMemberGroup.Ctx(ctx).TX(tx).Where(do.TenantMemberGroup{TenantId: tenantId, Status: 1}).WhereIn("id", targetIds).Count()
 	} else {
-		count, err = dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: tenantId, Status: 1}).WhereIn("id", targetIds).Count()
+		members := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: tenantId, Status: 1}).WhereIn("id", targetIds)
+		count, err = applyMemberRowScope(ctx, members, tenantId, "id", dataScope).Count()
 	}
 	if err != nil {
 		return err
@@ -798,7 +829,11 @@ func (s *sMember) NoticeStatus(ctx context.Context, id int64, status int) error 
 			return membermenu.MemberOperationInputError("会员通知不存在")
 		}
 		if status == 1 {
-			if err := syncMemberNoticeRecipientsTx(ctx, tx, tenantId, id, notice.TargetType, notificationinbox.Int64sFromJSON(notice.TargetIds)); err != nil {
+			targetIds := notificationinbox.Int64sFromJSON(notice.TargetIds)
+			if err := validateMemberNoticeTargetsTx(ctx, tx, tenantId, notice.TargetType, targetIds); err != nil {
+				return err
+			}
+			if err := syncMemberNoticeRecipientsTx(ctx, tx, tenantId, id, notice.TargetType, targetIds); err != nil {
 				return err
 			}
 		}
@@ -815,8 +850,13 @@ func (s *sMember) NoticeRecipientList(ctx context.Context, input *model.MemberNo
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MemberNoticeRecipientOutput{Items: []model.MemberNoticeRecipientItem{}}
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		dataScope, err := systemservice.Role().CurrentDataScopeTx(ctx, tx)
+		if err != nil {
+			return err
+		}
 		query := dao.TenantMemberNoticeRecipient.Ctx(ctx).TX(tx).As("r").LeftJoin("tenant_member m", "m.id=r.member_id AND m.tenant_id=r.tenant_id").
 			Where("r.tenant_id", tenantId).Where("r.notice_id", input.NoticeId)
+		query = applyMemberRowScope(ctx, query, tenantId, "r.member_id", dataScope)
 		if input.IsRead != "" {
 			query = query.Where("r.is_read", input.IsRead == "true" || input.IsRead == "1")
 		}
@@ -871,9 +911,6 @@ func (s *sMember) PortalUpdateProfile(ctx context.Context, input *model.MemberPo
 	if input == nil || !s.matchPortalMemberSession(ctx, input.TenantId, input.MemberId, input.SessionId) {
 		return memberSessionExpiredError()
 	}
-	if err := phonevalidation.ValidateOptionalPhone(input.Phone); err != nil {
-		return err
-	}
 	birthday, err := parseMemberBirthday(input.Birthday)
 	if err != nil {
 		return err
@@ -888,7 +925,7 @@ func (s *sMember) PortalUpdateProfile(ctx context.Context, input *model.MemberPo
 			return err
 		}
 		if _, err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{Id: input.MemberId, TenantId: input.TenantId}).
-			Data(do.TenantMember{Phone: strings.TrimSpace(input.Phone), Email: normalizeMemberIdentity(input.Email), Nickname: input.Nickname,
+			Data(do.TenantMember{Email: normalizeMemberIdentity(input.Email), Nickname: input.Nickname,
 				RealName: strings.TrimSpace(input.RealName), AvatarAttachmentId: nilMemberAvatarAttachmentId(input.AvatarAttachmentId), Gender: input.Gender}).Update(); err != nil {
 			return err
 		}
@@ -900,11 +937,22 @@ func (s *sMember) PortalUpdateProfile(ctx context.Context, input *model.MemberPo
 	})
 }
 
+// 门户改密核对原密码的次数上限：同一会员 portalChangePasswordWindowSeconds 秒内最多 portalChangePasswordLimit 次，
+// 与二次验证核对密码（reauth-password）相同。按会员计数，换新会话不会重置。
+const (
+	portalChangePasswordLimit         = 5
+	portalChangePasswordWindowSeconds = 300
+)
+
 func (s *sMember) PortalChangePassword(ctx context.Context, input *model.MemberPortalChangePasswordInput) error {
 	if input == nil || !s.matchPortalMemberSession(ctx, input.TenantId, input.MemberId, input.SessionId) {
 		return memberSessionExpiredError()
 	}
 	if err := systemservice.Auth().ValidatePassword(ctx, input.NewPassword); err != nil {
+		return err
+	}
+	// 计数在领取密码名额和 bcrypt 之前：被拒绝的尝试不再占用名额。
+	if err := memberAuthRate(ctx, input.TenantId, "change-password", strconv.FormatInt(input.MemberId, 10), portalChangePasswordLimit, portalChangePasswordWindowSeconds); err != nil {
 		return err
 	}
 	// 原密码核对通过后才哈希新密码；核对和哈希都在领取会员门户的密码名额之后进行，不占后台登录的名额。

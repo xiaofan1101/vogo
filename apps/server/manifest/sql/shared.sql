@@ -1863,7 +1863,6 @@ CREATE INDEX idx_tenant_member_status ON shared.tenant_member USING btree (statu
 CREATE INDEX idx_tenant_member_tenant ON shared.tenant_member USING btree (tenant_id);
 CREATE INDEX idx_tenant_member_group ON shared.tenant_member USING btree (tenant_id, group_id) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_tenant_member_level ON shared.tenant_member USING btree (tenant_id, level_id) WHERE (level_id IS NOT NULL AND deleted_at IS NULL);
-CREATE UNIQUE INDEX uk_tenant_member_email ON shared.tenant_member USING btree (tenant_id, lower((email)::text)) WHERE ((deleted_at IS NULL) AND ((email)::text <> ''::text));
 CREATE UNIQUE INDEX uk_tenant_member_phone ON shared.tenant_member USING btree (tenant_id, phone) WHERE ((deleted_at IS NULL) AND ((phone)::text <> ''::text));
 CREATE UNIQUE INDEX uk_tenant_member_user_id ON shared.tenant_member USING btree (tenant_id, user_id);
 CREATE UNIQUE INDEX uk_tenant_member_username ON shared.tenant_member USING btree (tenant_id, lower((username)::text)) WHERE (deleted_at IS NULL);

@@ -7,7 +7,7 @@ import (
 
 func mapPortalMemberRegisterInput(req *v1.PortalMemberRegisterReq, host string) *model.MemberPortalRegisterInput {
 	return &model.MemberPortalRegisterInput{
-		TenantId: req.TenantId, Host: host, Username: req.Username, Password: req.Password, Phone: req.Phone,
+		TenantId: req.TenantId, Host: host, Username: req.Username, Password: req.Password,
 		Email: req.Email, Nickname: req.Nickname, RealName: req.RealName, Birthday: req.Birthday,
 	}
 }

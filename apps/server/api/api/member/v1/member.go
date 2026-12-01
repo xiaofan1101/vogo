@@ -4,7 +4,6 @@ import "github.com/gogf/gf/v2/frame/g"
 
 type UpdateProfileReq struct {
 	g.Meta             `path:"/member/profile/update" method:"post" tags:"会员中心" summary:"更新会员资料"`
-	Phone              string `json:"phone" v:"max-length:32#手机号不能超过32个字符"`
 	Email              string `json:"email" v:"max-length:160#邮箱不能超过160个字符"`
 	Nickname           string `json:"nickname" v:"max-length:100"`
 	RealName           string `json:"realName" v:"max-length:100"`

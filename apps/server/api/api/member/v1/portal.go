@@ -7,7 +7,6 @@ type PortalMemberRegisterReq struct {
 	TenantId string `json:"tenantId" v:"max-length:32#租户 ID 不能超过32个字符"`
 	Username string `json:"username" v:"required|max-length:100#账号不能为空|账号不能超过100个字符"`
 	Password string `json:"password" v:"required|max-length:128#密码不能为空|密码不能超过128个字符"`
-	Phone    string `json:"phone" v:"max-length:32#手机号不能超过32个字符"`
 	Email    string `json:"email" v:"max-length:160#邮箱不能超过160个字符"`
 	Nickname string `json:"nickname" v:"max-length:100#昵称不能超过100个字符"`
 	RealName string `json:"realName" v:"max-length:100#姓名不能超过100个字符"`

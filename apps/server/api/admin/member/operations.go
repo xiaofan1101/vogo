@@ -40,7 +40,7 @@ type TenantMemberGroupItem struct {
 
 type TenantMemberGroupSaveReq struct {
 	g.Meta  `path:"/group/save" method:"post" tags:"会员分组" summary:"保存会员分组"`
-	Id      int64   `json:"id"`
+	Id      int64   `json:"id" v:"min:0#ID 无效"`
 	Name    string  `json:"name" v:"required|max-length:100#分组名称不能为空|分组名称过长"`
 	Code    string  `json:"code" v:"required|max-length:64#分组编码不能为空|分组编码过长"`
 	Status  int     `json:"status" d:"1" v:"in:1,2"`
@@ -92,7 +92,7 @@ type TenantMemberMenuItem struct {
 
 type TenantMemberMenuSaveReq struct {
 	g.Meta   `path:"/menu/save" method:"post" tags:"会员菜单" summary:"保存会员菜单"`
-	Id       int64  `json:"id"`
+	Id       int64  `json:"id" v:"min:0#ID 无效"`
 	Pid      int64  `json:"pid"`
 	Name     string `json:"name" v:"required|max-length:100"`
 	Path     string `json:"path" v:"required|max-length:512"`
@@ -227,7 +227,7 @@ type TenantMemberNoticeItem struct {
 
 type TenantMemberNoticeSaveReq struct {
 	g.Meta     `path:"/notice/save" method:"post" tags:"会员通知" summary:"保存会员通知"`
-	Id         int64   `json:"id"`
+	Id         int64   `json:"id" v:"min:0#ID 无效"`
 	Title      string  `json:"title" v:"required|max-length:200"`
 	Content    string  `json:"content" v:"required|max-length:20000"`
 	TargetType string  `json:"targetType" v:"required|in:all,groups,members"`

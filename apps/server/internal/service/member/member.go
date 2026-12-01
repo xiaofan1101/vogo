@@ -1134,11 +1134,16 @@ func (s *sMember) PointsLogList(ctx context.Context, req *model.MemberPointsLogL
 	if err != nil {
 		return nil, err
 	}
+	dataScope, err := systemservice.Role().CurrentDataScope(ctx)
+	if err != nil {
+		return nil, err
+	}
 	baseModel := func() *gdb.Model {
 		model := dao.TenantMemberPointsLog.Ctx(ctx).
 			As("l").
 			LeftJoin("tenant_member m", "m.id = l.member_id AND m.tenant_id = l.tenant_id").
 			Where("l.tenant_id", tenantId)
+		model = applyMemberRowScope(ctx, model, tenantId, "l.member_id", dataScope)
 		if req.MemberId > 0 {
 			model = model.Where("l.member_id", req.MemberId)
 		}
@@ -1184,8 +1189,13 @@ func (s *sMember) LoginLogList(ctx context.Context, req *model.MemberLoginLogLis
 	if err != nil {
 		return nil, err
 	}
+	dataScope, err := systemservice.Role().CurrentDataScope(ctx)
+	if err != nil {
+		return nil, err
+	}
 	baseModel := func() *gdb.Model {
 		model := dao.TenantMemberLoginLog.Ctx(ctx).Where(do.TenantMemberLoginLog{TenantId: tenantId})
+		model = applyMemberRowScope(ctx, model, tenantId, "member_id", dataScope)
 		if req.Keyword != "" {
 			model = model.Where(fieldpolicy.KeywordSQL(ctx, "username ILIKE ?"), "%"+strings.TrimSpace(req.Keyword)+"%")
 		}
@@ -1261,7 +1271,7 @@ func (s *sMember) PortalRegister(ctx context.Context, input *model.MemberPortalR
 				TenantId:   site.TenantId,
 				UserId:     memberUserID,
 				Username:   username,
-				Phone:      strings.TrimSpace(input.Phone),
+				Phone:      "", // 联系手机号由后台录入；登录手机号经短信验证后单独绑定。
 				Email:      normalizeMemberIdentity(input.Email),
 				Password:   hash,
 				Nickname:   input.Nickname,

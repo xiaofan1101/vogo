@@ -10357,6 +10357,7 @@
           },
           "id": {
             "format": "int64",
+            "minimum": 0,
             "type": "integer"
           },
           "menuIds": {
@@ -10986,6 +10987,7 @@
           },
           "id": {
             "format": "int64",
+            "minimum": 0,
             "type": "integer"
           },
           "menuType": {
@@ -11283,6 +11285,7 @@
           },
           "id": {
             "format": "int64",
+            "minimum": 0,
             "type": "integer"
           },
           "remark": {
@@ -24021,10 +24024,6 @@
             "maxLength": 128,
             "type": "string"
           },
-          "phone": {
-            "maxLength": 32,
-            "type": "string"
-          },
           "realName": {
             "maxLength": 100,
             "type": "string"
@@ -24434,10 +24433,6 @@
           },
           "nickname": {
             "maxLength": 100,
-            "type": "string"
-          },
-          "phone": {
-            "maxLength": 32,
             "type": "string"
           },
           "realName": {

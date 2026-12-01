@@ -124,11 +124,10 @@ var routeClasses = map[string]Class{
 	"GET /api/v1/admin/attachment/sign-url": ClassAdminCostlyRead,
 
 	// 大结果只读：不分页、一次返回上千行或整棵树。组织单元最多 2 万行；部门列表返回整棵部门树（每个租户最多 2 万个部门）；
-	// 角色权限工作台含全部菜单、部门和字段权限目录；文档树含全部分类和每篇文档的正文。
+	// 角色权限工作台含全部菜单、部门和字段权限目录。
 	"GET /api/v1/admin/identity-source/organization-units": ClassAdminBulkRead,
 	"GET /api/v1/admin/dept/list":                          ClassAdminBulkRead,
 	"GET /api/v1/admin/role/workspace":                     ClassAdminBulkRead,
-	"GET /api/v1/admin/cms/doc/tree":                       ClassAdminBulkRead,
 	// 发布详情一次解码本次与上一版两份完整快照（各最多 8MiB）并计算差异。
 	"GET /api/v1/admin/config-center/releases/detail": ClassAdminBulkRead,
 

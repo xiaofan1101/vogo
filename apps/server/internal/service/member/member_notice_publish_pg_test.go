@@ -49,3 +49,27 @@ func TestMemberNoticeSaveRequiresPublishPermissionToChangeStatusPostgres(t *test
 		return nil
 	})
 }
+
+// 已发布的会员通知再保存会按新的接收对象同步收件人并刷新发布时间，只有编辑权限的账号不能改。
+func TestPublishedMemberNoticeEditsRequirePublishPermissionPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeAll, []string{"member:notice:add", "member:notice:publish"}); err != nil {
+			return err
+		}
+		id, err := Member().NoticeSave(ctx, &model.MemberNoticeSaveInput{Title: "已发布", Content: "内容", TargetType: "all", Status: 1})
+		if err != nil {
+			return err
+		}
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeAll, []string{"member:notice:edit"}); err != nil {
+			return err
+		}
+		if _, err := Member().NoticeSave(ctx, &model.MemberNoticeSaveInput{Id: id, Title: "编辑员改写", Content: "改写", TargetType: "all", Status: 1}); err == nil {
+			return fmt.Errorf("an editor without member:notice:publish rewrote a published member notice")
+		}
+		title, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{Id: id}).Value("title")
+		if err != nil || title.String() != "已发布" {
+			return fmt.Errorf("the published notice title is %q after a denied save (err=%v)", title.String(), err)
+		}
+		return nil
+	})
+}

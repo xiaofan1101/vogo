@@ -30,32 +30,6 @@ func cmsDocumentParamError(message string) error {
 	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
 }
 
-func (s *sCms) DocumentTree(ctx context.Context) (*model.CmsDocumentTreeOutput, error) {
-	tenantID := bizctx.TenantIDOrDefault(ctx)
-	var output model.CmsDocumentTreeOutput
-	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		dataScope, err := systemservice.Role().CurrentDataScopeTx(ctx, tx)
-		if err != nil {
-			return err
-		}
-		categories, err := s.documentCategoriesTx(ctx, tx, tenantID, "", -1, dataScope, false)
-		if err != nil {
-			return err
-		}
-		documents, err := s.documentArticlesTx(ctx, tx, tenantID, "", 0, -1, dataScope, false, true)
-		if err != nil {
-			return err
-		}
-		output.Categories = categories
-		output.Documents = documents
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	return &output, nil
-}
-
 func (s *sCms) DocumentCategoryList(ctx context.Context, input *model.CmsCategoryListInput) (*model.CmsCategoryListOutput, error) {
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	var output model.CmsCategoryListOutput
@@ -156,7 +130,14 @@ func (s *sCms) DocumentCategoryDelete(ctx context.Context, ids []int64) error {
 	userID := bizctx.UserID(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range batchids.UniqueInt64s(ids) {
-			if err := ValidateDocumentCategoryTx(ctx, tx, tenantID, id, true); err != nil {
+			exists, err := lockDocumentCategoryTx(ctx, tx, tenantID, id, true)
+			if err != nil {
+				return err
+			}
+			if !exists {
+				return cmsDocumentParamError("文档分类不存在")
+			}
+			if err := checkCategoryDataScopeTx(ctx, tx, id); err != nil {
 				return err
 			}
 			children, err := dao.CmsCategory.Ctx(ctx).TX(tx).
@@ -250,9 +231,10 @@ func (s *sCms) DocumentSave(ctx context.Context, input *model.CmsArticleEditInpu
 		if err != nil {
 			return err
 		}
-		// 新建时只能存草稿，修改时只能保持原状态；发布、下线要求“发布文档”权限，与状态接口一致。
-		if input.Status != current.Status {
-			if err := systemservice.RequireAccessCode(ctx, documentPublishPermission, "修改文档发布状态需要“发布文档”权限"); err != nil {
+		// 发布、下线和改已发布的文档都要求“发布文档”权限，与状态接口一致：已发布文档的改动会立即公开。
+		// 只有新增或编辑权限时，新建只能存草稿，修改只能改草稿和已下线的文档且保持原状态。
+		if input.Status != current.Status || current.Status == consts.StatusEnabled {
+			if err := systemservice.RequireAccessCode(ctx, documentPublishPermission, "发布、下线或修改已发布的文档需要“发布文档”权限"); err != nil {
 				return err
 			}
 		}
@@ -269,7 +251,7 @@ func (s *sCms) DocumentSave(ctx context.Context, input *model.CmsArticleEditInpu
 			result, err := dao.CmsArticle.Ctx(ctx).TX(tx).
 				Where(do.CmsArticle{Id: input.Id, TenantId: tenantID, Type: contentschema.DocumentType}).Data(data).Update()
 			if err != nil {
-				return err
+				return slugConflictError(err, "文档别名已被占用")
 			}
 			affected, _ := result.RowsAffected()
 			if affected != 1 {
@@ -284,7 +266,7 @@ func (s *sCms) DocumentSave(ctx context.Context, input *model.CmsArticleEditInpu
 			data.PublishedAt = gtime.Now()
 		}
 		_, err = dao.CmsArticle.Ctx(ctx).TX(tx).Data(data).Insert()
-		return err
+		return slugConflictError(err, "文档别名已被占用")
 	})
 }
 
@@ -356,11 +338,11 @@ func (s *sCms) PublicDocumentTree(ctx context.Context, input *model.CmsDocumentP
 	}
 	var output model.CmsDocumentTreeOutput
 	err = tenancy.Service().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
-		categories, err := s.documentCategoriesTx(ctx, tx, site.TenantId, "", consts.StatusEnabled, systemservice.DataScopeContext{}, true)
+		categories, err := s.publicDocumentCategoriesTx(ctx, tx, site.TenantId)
 		if err != nil {
 			return err
 		}
-		documents, err := s.documentArticlesTx(ctx, tx, site.TenantId, "", 0, consts.StatusEnabled, systemservice.DataScopeContext{}, true, false)
+		documents, err := publicDocumentArticlesTx(ctx, tx, site.TenantId)
 		if err != nil {
 			return err
 		}
@@ -476,45 +458,23 @@ func (s *sCms) documentCategoryModel(ctx context.Context, tx gdb.TX, tenantID, k
 	return query
 }
 
-func (s *sCms) documentCategoriesTx(ctx context.Context, tx gdb.TX, tenantID, keyword string, status int, dataScope systemservice.DataScopeContext, publicOnly bool) ([]model.CmsCategoryItem, error) {
+// publicDocumentCategoriesTx 返回公开文档目录的分类：只含启用的文档分类，不查操作人。
+func (s *sCms) publicDocumentCategoriesTx(ctx context.Context, tx gdb.TX, tenantID string) ([]model.CmsCategoryItem, error) {
 	items := []model.CmsCategoryItem{}
-	err := s.documentCategoryModel(ctx, tx, tenantID, keyword, status, dataScope, publicOnly).
+	err := s.documentCategoryModel(ctx, tx, tenantID, "", consts.StatusEnabled, systemservice.DataScopeContext{}, true).
 		Fields("cat.id, cat.pid, cat.name, cat.slug, cat.status, cat.sort, cat.remark, cat.created_by, cat.updated_by, cat.created_at, cat.updated_at").
 		Order("cat.sort ASC, cat.id ASC").Scan(&items)
-	if err == nil && !publicOnly {
-		err = audituser.FillTx(ctx, tx, tenantID, items, func(item *model.CmsCategoryItem) *model.AuditInfo {
-			return &item.AuditInfo
-		})
-	}
 	return items, err
 }
 
-func (s *sCms) documentArticlesTx(ctx context.Context, tx gdb.TX, tenantID, keyword string, categoryID int64, status int, dataScope systemservice.DataScopeContext, publicOnly, includeContent bool) ([]model.CmsArticleItem, error) {
-	query := buildCmsArticleModel(ctx, tx, tenantID, !publicOnly).
-		Where("a.type", contentschema.DocumentType)
-	if publicOnly {
-		query = query.Where("a.status", consts.StatusEnabled).Where("c.type", contentschema.DocumentType).Where("c.status", consts.StatusEnabled)
-	} else {
-		query = systemservice.ApplyDataScopeModelCondition(query, systemservice.DataScopeColumns{Alias: "creator", UserIdColumn: "id", DeptIdColumn: "dept_id"}, dataScope)
-		if status >= 0 {
-			query = query.Where("a.status", status)
-		}
-	}
-	if categoryID > 0 {
-		query = query.Where("a.category_id", categoryID)
-	}
-	if keyword != "" {
-		like := "%" + strings.TrimSpace(keyword) + "%"
-		query = query.Where(fieldpolicy.KeywordSQL(ctx, "(a.title ILIKE ? OR a.summary ILIKE ?)"), like, like)
-	}
+// publicDocumentArticlesTx 返回公开文档目录的文档：只含启用分类下已发布的文档，不含正文。
+func publicDocumentArticlesTx(ctx context.Context, tx gdb.TX, tenantID string) ([]model.CmsArticleItem, error) {
 	items := []model.CmsArticleItem{}
-	err := query.Fields(cmsDocumentFields(includeContent)).
+	err := buildCmsArticleModel(ctx, tx, tenantID, false).
+		Where("a.type", contentschema.DocumentType).Where("a.status", consts.StatusEnabled).
+		Where("c.type", contentschema.DocumentType).Where("c.status", consts.StatusEnabled).
+		Fields(cmsDocumentFields(false)).
 		Order("a.sort ASC, a.published_at DESC NULLS LAST, a.id DESC").Scan(&items)
-	if err == nil && !publicOnly {
-		err = audituser.FillTx(ctx, tx, tenantID, items, func(item *model.CmsArticleItem) *model.AuditInfo {
-			return &item.AuditInfo
-		})
-	}
 	return items, err
 }
 
@@ -533,18 +493,34 @@ func ValidateDocumentCategoryTx(ctx context.Context, tx gdb.TX, tenantID string,
 	if id <= 0 {
 		return cmsDocumentParamError("文档分类不存在")
 	}
-	count, err := dao.CmsCategory.Ctx(ctx).TX(tx).
-		Where(do.CmsCategory{Id: id, TenantId: tenantID, Type: contentschema.DocumentType}).Count()
+	exists, err := lockDocumentCategoryTx(ctx, tx, tenantID, id, false)
 	if err != nil {
 		return err
 	}
-	if count != 1 {
+	if !exists {
 		return cmsDocumentParamError("文档分类不存在")
 	}
 	if checkDataScope {
 		return checkCategoryDataScopeTx(ctx, tx, id)
 	}
 	return nil
+}
+
+// lockDocumentCategoryTx 锁定一个文档分类行，返回它是否存在。往分类下挂文档或子分类时加共享锁，删除分类时加排他锁
+// 后再统计子项：两者互斥，删除不会在挂入的校验和提交之间完成，留下指向已删除分类的文档或子分类。
+func lockDocumentCategoryTx(ctx context.Context, tx gdb.TX, tenantID string, id int64, exclusive bool) (bool, error) {
+	query := dao.CmsCategory.Ctx(ctx).TX(tx).Fields("id").
+		Where(do.CmsCategory{Id: id, TenantId: tenantID, Type: contentschema.DocumentType})
+	if exclusive {
+		query = query.LockUpdate()
+	} else {
+		query = query.LockShared()
+	}
+	value, err := query.Value()
+	if err != nil {
+		return false, err
+	}
+	return !value.IsEmpty(), nil
 }
 
 // documentPublishPermission 是发布、下线文档要求的权限码，状态接口和保存接口共用。

@@ -59,3 +59,21 @@ func TestPortalResponsesOmitManagementFields(t *testing.T) {
 		}
 	}
 }
+
+// 文章列表只返回摘要，正文只由详情返回。
+func TestPortalArticleListOmitsContent(t *testing.T) {
+	body, err := json.Marshal(mapPortalArticleListOutput(&model.CmsArticleListOutput{Items: []model.CmsArticleItem{{Id: 1, Summary: "摘要", Content: "正文"}}, Total: 1}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(body), `"content"`) || !strings.Contains(string(body), "摘要") {
+		t.Fatalf("public article list = %s, want summaries without content", body)
+	}
+	detail, err := json.Marshal(mapPortalArticleDetailOutput(&model.CmsArticleItem{Id: 1, Content: "正文"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(detail), `"content":"正文"`) {
+		t.Fatalf("public article detail = %s, want the content", detail)
+	}
+}

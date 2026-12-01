@@ -99,7 +99,6 @@ export const fullBlocks: BlockItem[] = [
 
 export const articles: ArticleItem[] = [
   {
-    content: '',
     cover: '',
     id: '1',
     publishedAt: '2026-10-01',

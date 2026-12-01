@@ -102,7 +102,6 @@ func TestHighCostAdminRoutesAreClassifiedByCostAndFrequency(t *testing.T) {
 		ratelimit.ClassAdminBulkRead: {
 			"GET /api/v1/admin/identity-source/organization-units",
 			"GET /api/v1/admin/role/workspace",
-			"GET /api/v1/admin/cms/doc/tree",
 		},
 		ratelimit.ClassAdminUpload: {
 			"POST /api/v1/admin/attachment/upload",

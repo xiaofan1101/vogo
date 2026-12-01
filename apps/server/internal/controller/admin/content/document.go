@@ -8,14 +8,6 @@ import (
 	contentservice "vogo/internal/service/content"
 )
 
-func (c *cCms) DocumentTree(ctx context.Context, req *v1.CmsDocumentTreeReq) (*v1.CmsDocumentTreeRes, error) {
-	output, err := contentservice.Cms().DocumentTree(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return &v1.CmsDocumentTreeRes{Categories: mapCmsDocumentCategoryItems(output.Categories), Documents: mapCmsDocumentItems(output.Documents)}, nil
-}
-
 func (c *cCms) DocumentCategoryList(ctx context.Context, req *v1.CmsDocumentCategoryListReq) (*v1.CmsDocumentCategoryListRes, error) {
 	output, err := contentservice.Cms().DocumentCategoryList(ctx, &model.CmsCategoryListInput{
 		Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword, Status: req.Status,

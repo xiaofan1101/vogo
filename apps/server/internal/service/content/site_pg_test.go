@@ -172,6 +172,38 @@ func TestPortalArticlesExcludeDocumentsPostgres(t *testing.T) {
 	}
 }
 
+// 官网列表页和首页只显示摘要：公开列表和首页不查询、不返回正文（正文最多 20 万字符，逐篇带回会让匿名请求放大成几十 MB），
+// 只有文章详情返回正文。
+func TestPortalArticleListsOmitContentPostgres(t *testing.T) {
+	tenantID, ctx := newSiteTestTenant(t)
+	t.Cleanup(func() {
+		if _, err := g.DB().Exec(context.Background(), "DELETE FROM shared.cms_article WHERE tenant_id=$1", tenantID); err != nil {
+			t.Errorf("cleanup cms_article: %v", err)
+		}
+	})
+	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.cms_article (id, tenant_id, title, slug, summary, content, type, status, published_at)
+		VALUES ($1, $2, 'news', 'news', '摘要', '正文', 'article', 1, NOW())`, utility.GenID(), tenantID); err != nil {
+		t.Fatal(err)
+	}
+	list, err := Cms().PortalArticleList(ctx, &model.CmsPortalArticleListInput{TenantId: tenantID, Page: 1, PageSize: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	home, err := Cms().PortalHome(ctx, &model.CmsPortalHomeInput{TenantId: tenantID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, items := range map[string][]model.CmsArticleItem{"list": list.Items, "home": home.Articles} {
+		if len(items) != 1 || items[0].Summary != "摘要" || items[0].Content != "" {
+			t.Fatalf("public %s articles = %+v, want the summary without content", name, items)
+		}
+	}
+	detail, err := Cms().PortalArticleDetail(ctx, &model.CmsPortalArticleDetailInput{TenantId: tenantID, Slug: "news"})
+	if err != nil || detail.Content != "正文" {
+		t.Fatalf("article detail = %+v, err = %v, want the content", detail, err)
+	}
+}
+
 // 官网设置保存模板只改模板值：这条配置的分组、名称和顺序与初始化 SQL 中的种子行一致，保存前后不变。
 func TestSiteAppearanceSaveKeepsTheTemplateConfigMetadataPostgres(t *testing.T) {
 	tenantID, ctx := newSiteTestTenant(t)

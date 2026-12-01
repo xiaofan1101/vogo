@@ -548,7 +548,6 @@ var (
 							group.Bind(admin.Cms.SiteAppearance)
 							group.Bind(admin.Cms.SiteSeo)
 							group.Bind(admin.Cms.SiteSection)
-							group.Bind(admin.Cms.DocumentTree)
 							group.Bind(admin.Cms.DocumentCategoryList)
 							group.Bind(admin.Cms.DocumentCategorySave)
 							group.Bind(admin.Cms.DocumentCategoryDelete)

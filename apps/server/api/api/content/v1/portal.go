@@ -35,10 +35,10 @@ type PortalHomeReq struct {
 }
 
 type PortalHomeRes struct {
-	Site     PortalSiteConfigRes `json:"site"`
-	Page     CmsPageItem         `json:"page"`
-	Blocks   []CmsBlockItem      `json:"blocks"`
-	Articles []CmsArticleItem    `json:"articles"`
+	Site     PortalSiteConfigRes     `json:"site"`
+	Page     CmsPageItem             `json:"page"`
+	Blocks   []CmsBlockItem          `json:"blocks"`
+	Articles []CmsArticleSummaryItem `json:"articles"`
 }
 
 type PortalArticleListReq struct {
@@ -51,8 +51,8 @@ type PortalArticleListReq struct {
 }
 
 type PortalArticleListRes struct {
-	Items []CmsArticleItem `json:"items"`
-	Total int              `json:"total"`
+	Items []CmsArticleSummaryItem `json:"items"`
+	Total int                     `json:"total"`
 }
 
 type PortalArticleDetailReq struct {
@@ -70,17 +70,22 @@ type PortalArticleDetailRes struct {
 // 以下是官网公开接口的输出结构，匿名可达：只含官网展示需要的字段，不含后台管理员的用户 ID、姓名（后台登录正好只需要
 // 租户和用户名）和状态、排序、备注这类管理字段。
 
-type CmsArticleItem struct {
+// CmsArticleSummaryItem 是首页和文章列表里的文章摘要，不含正文；正文只由文章详情返回。
+type CmsArticleSummaryItem struct {
 	Id             int64  `json:"id,string"`
 	Title          string `json:"title"`
 	Slug           string `json:"slug"`
 	Summary        string `json:"summary"`
-	Content        string `json:"content"`
 	Cover          string `json:"cover"`
 	SeoTitle       string `json:"seoTitle"`
 	SeoKeywords    string `json:"seoKeywords"`
 	SeoDescription string `json:"seoDescription"`
 	PublishedAt    string `json:"publishedAt"`
+}
+
+type CmsArticleItem struct {
+	CmsArticleSummaryItem
+	Content string `json:"content"`
 }
 
 type CmsPageItem struct {

@@ -1767,7 +1767,7 @@ CREATE UNIQUE INDEX uk_admin_user_data_scope ON shared.admin_user_data_scope USI
 CREATE INDEX idx_cms_article_status ON shared.cms_article USING btree (status);
 CREATE INDEX idx_cms_article_tenant ON shared.cms_article USING btree (tenant_id);
 CREATE INDEX idx_cms_article_category ON shared.cms_article USING btree (tenant_id, category_id, created_at DESC) WHERE (deleted_at IS NULL);
-CREATE UNIQUE INDEX uk_cms_article_slug ON shared.cms_article USING btree (tenant_id, slug) WHERE (deleted_at IS NULL);
+CREATE UNIQUE INDEX uk_cms_article_slug ON shared.cms_article USING btree (tenant_id, type, slug) WHERE (deleted_at IS NULL);
 -- shared.cms_block indexes
 CREATE INDEX idx_cms_block_page ON shared.cms_block USING btree (tenant_id, page_slug, sort, id) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_cms_block_tenant ON shared.cms_block USING btree (tenant_id);

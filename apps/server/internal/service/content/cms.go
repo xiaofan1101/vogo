@@ -2,12 +2,14 @@ package content
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/os/gtime"
+	"github.com/lib/pq"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
@@ -111,7 +113,7 @@ func (s *sCms) ArticleEdit(ctx context.Context, req *model.CmsArticleEditInput) 
 			result, err := dao.CmsArticle.Ctx(ctx).TX(tx).
 				Where(do.CmsArticle{Id: req.Id, TenantId: tenantId, Type: contentschema.ArticleType}).Data(data).Update()
 			if err != nil {
-				return err
+				return slugConflictError(err, "文章别名已被占用")
 			}
 			affected, err := result.RowsAffected()
 			if err != nil {
@@ -127,7 +129,7 @@ func (s *sCms) ArticleEdit(ctx context.Context, req *model.CmsArticleEditInput) 
 			data.PublishedAt = gtime.Now()
 		}
 		_, err := dao.CmsArticle.Ctx(ctx).TX(tx).Data(data).Insert()
-		return err
+		return slugConflictError(err, "文章别名已被占用")
 	})
 }
 
@@ -256,7 +258,7 @@ func (s *sCms) PortalArticleDetail(ctx context.Context, input *model.CmsPortalAr
 			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "文章不存在")
 		}
 		if err := model.
-			Fields(cmsArticleListFields()).
+			Fields(cmsArticleListFields(true)).
 			Scan(&item); err != nil && !dbmodel.IsNoRows(err) {
 			return err
 		}
@@ -325,7 +327,7 @@ func (s *sCms) articleListForTenant(ctx context.Context, tx gdb.TX, tenantId str
 	offset := (page - 1) * pageSize
 	var items []model.CmsArticleItem
 	if err := buildModel().
-		Fields(cmsArticleListFields()).
+		Fields(cmsArticleListFields(!publicOnly)).
 		Order("a.sort ASC, a.published_at DESC NULLS LAST, a.id DESC").
 		Limit(offset, pageSize).
 		Scan(&items); err != nil {
@@ -367,9 +369,15 @@ func buildCmsArticleModel(ctx context.Context, tx gdb.TX, tenantId string, withC
 	return model
 }
 
-func cmsArticleListFields() string {
+// cmsArticleListFields 是文章查询的字段。官网列表页和首页只显示摘要，公开列表不查正文：正文最多 20 万字符，
+// 逐篇带回会让一次匿名请求放大成几十 MB；正文只由文章详情返回。
+func cmsArticleListFields(includeContent bool) string {
+	content := ""
+	if includeContent {
+		content = "a.content, "
+	}
 	return `a.id, a.category_id, COALESCE(c.name, '') AS category_name,
-		a.title, a.slug, a.summary, a.content, a.cover, a.type, a.status, a.sort,
+		a.title, a.slug, a.summary, ` + content + `a.cover, a.type, a.status, a.sort,
 		a.seo_title, a.seo_keywords, a.seo_description, a.published_at,
 		a.created_by, a.updated_by, a.created_at, a.updated_at`
 }
@@ -391,4 +399,14 @@ func normalizeCmsBlockItems(items []model.CmsBlockItem) {
 			items[i].Extra = map[string]interface{}{}
 		}
 	}
+}
+
+// slugConflictError 把别名唯一索引冲突转成参数错误。别名在文章、文档各自类型内唯一（uk_cms_article_slug 含 type），
+// 冲突是可预期的输入问题，不按内部错误返回。
+func slugConflictError(err error, message string) error {
+	var pqErr *pq.Error
+	if errors.As(err, &pqErr) && pqErr.Code == "23505" && pqErr.Constraint == "uk_cms_article_slug" {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
+	}
+	return err
 }

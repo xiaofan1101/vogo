@@ -5514,27 +5514,6 @@
         "properties": {},
         "type": "object"
       },
-      "admin.content.CmsDocumentTreeReq": {
-        "properties": {},
-        "type": "object"
-      },
-      "admin.content.CmsDocumentTreeRes": {
-        "properties": {
-          "categories": {
-            "items": {
-              "$ref": "#/components/schemas/admin.content.CmsDocumentCategoryItem"
-            },
-            "type": "array"
-          },
-          "documents": {
-            "items": {
-              "$ref": "#/components/schemas/admin.content.CmsDocumentItem"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
       "admin.content.CmsSiteAppearanceReq": {
         "properties": {
           "template": {
@@ -22393,6 +22372,38 @@
         },
         "type": "object"
       },
+      "api.content.v1.CmsArticleSummaryItem": {
+        "properties": {
+          "cover": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "type": "string"
+          },
+          "seoDescription": {
+            "type": "string"
+          },
+          "seoKeywords": {
+            "type": "string"
+          },
+          "seoTitle": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "api.content.v1.CmsBlockItem": {
         "properties": {
           "code": {
@@ -22512,7 +22523,7 @@
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/api.content.v1.CmsArticleItem"
+              "$ref": "#/components/schemas/api.content.v1.CmsArticleSummaryItem"
             },
             "type": "array"
           },
@@ -22540,7 +22551,7 @@
         "properties": {
           "articles": {
             "items": {
-              "$ref": "#/components/schemas/api.content.v1.CmsArticleItem"
+              "$ref": "#/components/schemas/api.content.v1.CmsArticleSummaryItem"
             },
             "type": "array"
           },
@@ -29307,87 +29318,6 @@
         "x-permission": "cms:doc:publish",
         "x-request-type": "CmsDocumentStatusReq",
         "x-response-type": "CmsDocumentStatusRes"
-      }
-    },
-    "/api/v1/admin/cms/doc/tree": {
-      "get": {
-        "operationId": "CmsDocumentTree",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/SuccessResponse"
-                    },
-                    {
-                      "properties": {
-                        "data": {
-                          "$ref": "#/components/schemas/admin.content.CmsDocumentTreeRes"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "请求成功"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "请求参数或业务校验失败"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "身份认证失败"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "权限不足"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "服务器内部错误"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "获取文档目录树数据",
-        "tags": [
-          "文档中心"
-        ],
-        "x-permission": "cms:doc:list",
-        "x-request-type": "CmsDocumentTreeReq",
-        "x-response-type": "CmsDocumentTreeRes"
       }
     },
     "/api/v1/admin/cms/site": {

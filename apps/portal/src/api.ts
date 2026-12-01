@@ -40,14 +40,18 @@ export interface PageItem {
   seoDescription: string;
 }
 
+/** 首页和文章列表里的文章摘要；正文只由文章详情返回。 */
 export interface ArticleItem {
   id: string;
   title: string;
   slug: string;
   summary: string;
-  content: string;
   cover: string;
   publishedAt: string;
+}
+
+export interface ArticleDetail extends ArticleItem {
+  content: string;
 }
 
 export interface HomeData {
@@ -197,7 +201,7 @@ export function getArticleListApi(page = 1, pageSize = 8) {
 }
 
 export function getArticleDetailApi(slug: string) {
-  return request<{ item: ArticleItem }>(withTenantQuery('/cms/article/detail', { slug }));
+  return request<{ item: ArticleDetail }>(withTenantQuery('/cms/article/detail', { slug }));
 }
 
 export function registerApi(data: {

@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 
+import { useAccess } from '@vben/access';
 import { renderSafeMarkdown } from '@vben/utils';
 
 import { message, Modal } from 'ant-design-vue';
@@ -72,6 +73,9 @@ const form = reactive({
   title: '',
 });
 const previewHtml = computed(() => renderSafeMarkdown(form.content));
+const { hasAccessByCodes } = useAccess();
+// 发布、撤回和修改已发布的通知都要求“发布会员通知”权限：没有权限时状态不可改，已发布的通知不能编辑。
+const canPublish = computed(() => hasAccessByCodes(['member:notice:publish']));
 const targetOptions = computed(() =>
   form.targetType === 'groups'
     ? groups.value.map((item) => ({ label: item.name, value: item.id }))
@@ -333,6 +337,7 @@ useFieldAccess('member:notice');
                 {{ $t('operations.member.recipients') }}
               </a-button>
               <a-button
+                v-if="record.status !== 1 || canPublish"
                 v-access:code="'member:notice:edit'"
                 size="small"
                 type="link"
@@ -409,7 +414,7 @@ useFieldAccess('member:notice');
             <a-textarea v-model:value="form.content" :rows="12" />
           </a-form-item>
           <a-form-item :label="$t('operations.common.status')" data-field="status">
-            <a-select v-model:value="form.status">
+            <a-select v-model:value="form.status" :disabled="!canPublish">
               <a-select-option :value="2">{{ $t('operations.member.draft') }}</a-select-option><a-select-option :value="1">
                 {{ $t('operations.member.published') }}
               </a-select-option>

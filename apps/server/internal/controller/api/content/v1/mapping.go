@@ -25,7 +25,7 @@ func mapPortalHomeInput(req *v1.PortalHomeReq) *model.CmsPortalHomeInput {
 }
 
 func mapPortalHomeOutput(output *model.CmsPortalHomeOutput) *v1.PortalHomeRes {
-	return &v1.PortalHomeRes{Site: *mapTenantPublicConfigOutput(&output.Site), Page: mapCmsPageItem(output.Page), Blocks: mapCmsBlockItems(output.Blocks), Articles: mapCmsArticleItems(output.Articles)}
+	return &v1.PortalHomeRes{Site: *mapTenantPublicConfigOutput(&output.Site), Page: mapCmsPageItem(output.Page), Blocks: mapCmsBlockItems(output.Blocks), Articles: mapCmsArticleSummaryItems(output.Articles)}
 }
 
 func mapPortalArticleListInput(req *v1.PortalArticleListReq) *model.CmsPortalArticleListInput {
@@ -33,7 +33,7 @@ func mapPortalArticleListInput(req *v1.PortalArticleListReq) *model.CmsPortalArt
 }
 
 func mapPortalArticleListOutput(output *model.CmsArticleListOutput) *v1.PortalArticleListRes {
-	return &v1.PortalArticleListRes{Items: mapCmsArticleItems(output.Items), Total: output.Total}
+	return &v1.PortalArticleListRes{Items: mapCmsArticleSummaryItems(output.Items), Total: output.Total}
 }
 
 func mapPortalArticleDetailInput(req *v1.PortalArticleDetailReq) *model.CmsPortalArticleDetailInput {
@@ -41,19 +41,22 @@ func mapPortalArticleDetailInput(req *v1.PortalArticleDetailReq) *model.CmsPorta
 }
 
 func mapPortalArticleDetailOutput(output *model.CmsArticleItem) *v1.PortalArticleDetailRes {
-	items := mapCmsArticleItems([]model.CmsArticleItem{*output})
-	return &v1.PortalArticleDetailRes{Item: items[0]}
+	return &v1.PortalArticleDetailRes{Item: v1.CmsArticleItem{CmsArticleSummaryItem: mapCmsArticleSummaryItem(*output), Content: output.Content}}
 }
 
-func mapCmsArticleItems(items []model.CmsArticleItem) []v1.CmsArticleItem {
-	result := make([]v1.CmsArticleItem, 0, len(items))
+func mapCmsArticleSummaryItems(items []model.CmsArticleItem) []v1.CmsArticleSummaryItem {
+	result := make([]v1.CmsArticleSummaryItem, 0, len(items))
 	for _, item := range items {
-		result = append(result, v1.CmsArticleItem{
-			Id: item.Id, Title: item.Title, Slug: item.Slug, Summary: item.Summary, Content: item.Content, Cover: item.Cover,
-			SeoTitle: item.SeoTitle, SeoKeywords: item.SeoKeywords, SeoDescription: item.SeoDescription, PublishedAt: item.PublishedAt,
-		})
+		result = append(result, mapCmsArticleSummaryItem(item))
 	}
 	return result
+}
+
+func mapCmsArticleSummaryItem(item model.CmsArticleItem) v1.CmsArticleSummaryItem {
+	return v1.CmsArticleSummaryItem{
+		Id: item.Id, Title: item.Title, Slug: item.Slug, Summary: item.Summary, Cover: item.Cover,
+		SeoTitle: item.SeoTitle, SeoKeywords: item.SeoKeywords, SeoDescription: item.SeoDescription, PublishedAt: item.PublishedAt,
+	}
 }
 
 func mapCmsPageItem(item model.CmsPageItem) v1.CmsPageItem {

@@ -64,7 +64,7 @@ const documentForm = reactive({
 });
 const previewHtml = computed(() => renderSafeMarkdown(documentForm.content));
 const { hasAccessByCodes } = useAccess();
-// 发布、下线与列表的发布菜单一样要求“发布文档”权限；没有权限时只能保存草稿和保持原状态。
+// 发布、下线和修改已发布的文档都要求“发布文档”权限：没有权限时状态不可改，已发布的文档不能编辑。
 const canPublish = computed(() => hasAccessByCodes(['cms:doc:publish']));
 const categoryColumns = computed(() => [
   { dataIndex: 'name', title: $t('operations.docs.categoryName'), width: 220 },
@@ -387,6 +387,7 @@ useFieldAccess('cms:doc');
                 <template v-else-if="column.key === 'action'">
                   <a-space wrap>
                     <a-button
+                      v-if="record.status !== 1 || canPublish"
                       v-access:code="'cms:doc:edit'"
                       size="small"
                       type="link"

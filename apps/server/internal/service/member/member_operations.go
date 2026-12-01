@@ -635,8 +635,12 @@ func (s *sMember) NoticeList(ctx context.Context, input *model.MemberNoticeListI
 // memberNoticeUnpublished 是会员通知的未发布状态，新建时只能存成这个状态。
 const memberNoticeUnpublished = 2
 
-// ensureMemberNoticeStatusChangeAllowedTx：新建时只能存未发布，修改时只能保持原状态；发布、撤回要求“发布会员通知”权限，
-// 与状态接口一致，只有新增或编辑权限的账号不能借保存直接推送给会员。
+// memberNoticePublished 是会员通知的已发布状态。
+const memberNoticePublished = 1
+
+// ensureMemberNoticeStatusChangeAllowedTx：发布、撤回和改已发布的通知都要求“发布会员通知”权限，与状态接口一致——
+// 已发布的通知再保存会按新的接收对象同步收件人并刷新发布时间。只有新增或编辑权限时，新建只能存未发布，
+// 修改只能改未发布的通知且保持原状态。
 func ensureMemberNoticeStatusChangeAllowedTx(ctx context.Context, tx gdb.TX, tenantId string, id int64, status int) error {
 	current := memberNoticeUnpublished
 	if id > 0 {
@@ -649,10 +653,10 @@ func ensureMemberNoticeStatusChangeAllowedTx(ctx context.Context, tx gdb.TX, ten
 		}
 		current = value.Int()
 	}
-	if status == current {
+	if status == current && current != memberNoticePublished {
 		return nil
 	}
-	return systemservice.RequireAccessCode(ctx, "member:notice:publish", "发布或撤回会员通知需要“发布会员通知”权限")
+	return systemservice.RequireAccessCode(ctx, "member:notice:publish", "发布、撤回或修改已发布的会员通知需要“发布会员通知”权限")
 }
 
 func normalizeMemberNoticeTarget(targetType string, targetIds []int64) (string, []int64, error) {

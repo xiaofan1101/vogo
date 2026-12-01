@@ -20,11 +20,12 @@
 
 官网接口匿名可达，返回结构只含展示需要的字段：
 
-- 文章（首页 `articles`、`/cms/articles`、`/cms/article/detail`）：`id`、`title`、`slug`、`summary`、`content`、`cover`、`seoTitle`、`seoKeywords`、`seoDescription`、`publishedAt`。
+- 文章摘要（首页 `articles`、`/cms/articles`）：`id`、`title`、`slug`、`summary`、`cover`、`seoTitle`、`seoKeywords`、`seoDescription`、`publishedAt`，不含正文。官网列表页和首页只显示摘要，正文最多 20 万字符，逐篇带回会让一次匿名请求放大成几十 MB，所以服务端不查询也不返回。
+- 文章详情（`/cms/article/detail`）：文章摘要的字段加正文 `content`。
 - 首页页面 `page`：`id`、`title`、`slug` 和三项 SEO；板块 `blocks`：`id`、`pageSlug`、`code`、`title`、`subtitle`、`content`、`image`、`linkUrl`、`extra`。
 - 不返回创建人、修改人的用户 ID 和姓名（姓名含后台登录用户名，后台登录正好只需要租户和用户名），也不返回状态、排序、备注、类型这类后台管理字段；公开列表不再查询操作人姓名。
 
-文章和文档同存 `cms_article` 表，以 `type` 区分（`article` / `doc`）。官网文章接口只返回文章，`/cms/articles` 不再接受 `type` 参数；文档只经文档中心接口 `/docs/*` 公开。后台文章接口同样只处理文章：列表、编辑、启停、删除、字段权限和数据范围检查都限定 `type='article'`，不能借文档 ID 操作文档。
+文章和文档同存 `cms_article` 表，以 `type` 区分（`article` / `doc`）。官网文章接口只返回文章，`/cms/articles` 不再接受 `type` 参数；文档只经文档中心接口 `/docs/*` 公开。后台文章接口同样只处理文章：列表、编辑、启停、删除、字段权限和数据范围检查都限定 `type='article'`，不能借文档 ID 操作文档。别名只在同类内唯一（唯一索引 `(tenant_id, type, slug)`），文章与文档可以同名，同类重复时返回“别名已被占用”。
 
 ## 前端入口与深链接
 
@@ -36,4 +37,4 @@
 
 ## Markdown 渲染
 
-官网文章、文档、会员公告和后台文档预览都用 `packages/utils/src/safe-markdown.ts` 渲染后再 `v-html`：原始 HTML 全部转义；链接只允许 `http(s):`、`mailto:`、`#` 和以单个 `/` 开头的站内路径（`//host`、`/\host` 会被浏览器当成外站，按纯文本输出）；链接地址只允许一层成对括号。所有正则的扫描范围互不重叠，正文上限 20 万字符的任意输入都在线性时间内完成。
+官网文章、文档、会员公告和后台文档预览都用 `packages/utils/src/safe-markdown.ts` 渲染后再 `v-html`：原始 HTML 全部转义；链接只允许 `http(s):`、`mailto:`、`#` 和以单个 `/` 开头的站内路径（`//host`、`/\host` 会被浏览器当成外站，按纯文本输出）；链接地址只允许一层成对括号。渲染在浏览器主线程同步执行，正文上限 20 万字符的任意输入都必须线性时间完成：拆行时 Unicode 行分隔符 U+2028 / U+2029 与换行同样处理；行内链接的标签不含 `[`、地址的两种分支首字符互斥；代码块对去掉行尾空白的行匹配；标题和列表用 `[\s\S]+$` 匹配到行尾，空白与正文两段重叠也不会因行尾失败而回溯。测试对每类块级前缀和行内语法都用 20 万字符的病态输入校验耗时。

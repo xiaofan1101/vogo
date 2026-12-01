@@ -313,7 +313,6 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/cms/site/appearance":     {codes: []string{"cms:site:edit"}},
 	"POST /admin/cms/site/seo":            {codes: []string{"cms:site:edit"}},
 	"POST /admin/cms/site/section":        {codes: []string{"cms:site:edit"}},
-	"GET /admin/cms/doc/tree":             {codes: []string{"cms:doc:list"}},
 	"GET /admin/cms/doc/category/list":    {codes: []string{"cms:doc:list"}},
 	"POST /admin/cms/doc/category/save":   {createCode: "cms:doc:add", updateCode: "cms:doc:edit"},
 	"POST /admin/cms/doc/category/delete": {codes: []string{"cms:doc:delete"}},

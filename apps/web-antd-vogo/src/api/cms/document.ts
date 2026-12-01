@@ -30,13 +30,6 @@ export namespace CmsDocumentApi {
   }
 }
 
-export function getCmsDocumentTreeApi() {
-  return requestClient.get<{
-    categories: CmsDocumentApi.CategoryItem[];
-    documents: CmsDocumentApi.DocumentItem[];
-  }>('/admin/cms/doc/tree');
-}
-
 export function getCmsDocumentCategoryListApi(params: Record<string, any>) {
   return requestClient.get<{ items: CmsDocumentApi.CategoryItem[]; total: number }>(
     '/admin/cms/doc/category/list',

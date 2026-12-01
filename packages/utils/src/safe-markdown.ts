@@ -55,8 +55,9 @@ function renderInline(value: string) {
  * Raw HTML is always escaped and unsafe link schemes are rendered as plain text.
  */
 export function renderSafeMarkdown(markdown: string) {
+  // Unicode 行分隔符 U+2028 / U+2029 也按换行拆开：`.` 不匹配它们，留在行内会让 `.+$` 在行尾失败并反复回溯。
   const lines = String(markdown || '')
-    .replace(/\r\n?/g, '\n')
+    .replace(/\r\n?|[\u2028\u2029]/g, '\n')
     .split('\n');
   const output: string[] = [];
   let paragraph: string[] = [];
@@ -106,9 +107,10 @@ export function renderSafeMarkdown(markdown: string) {
       continue;
     }
 
-    const heading = line.match(/^(#{1,6})\s+(.+)$/);
-    const unordered = line.match(/^\s*[-*+]\s+(.+)$/);
-    const ordered = line.match(/^\s*\d+[.)]\s+(.+)$/);
+    // 行尾用 `[\s\S]+$`：任何字符都能匹配到行尾，空白和正文两段重叠也不会因 `$` 失败而回溯。
+    const heading = line.match(/^(#{1,6})\s+([\s\S]+)$/);
+    const unordered = line.match(/^\s*[-*+]\s+([\s\S]+)$/);
+    const ordered = line.match(/^\s*\d+[.)]\s+([\s\S]+)$/);
     const quote = line.match(/^>\s?(.*)$/);
     if (!line.trim()) {
       flushParagraph();

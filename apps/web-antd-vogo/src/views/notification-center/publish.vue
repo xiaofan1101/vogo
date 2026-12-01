@@ -1,6 +1,8 @@
 <script lang="ts" setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 
+import { useAccess } from '@vben/access';
+
 import { message, Modal } from 'ant-design-vue';
 
 import {
@@ -28,6 +30,10 @@ import {
 import NoticeEdit from './notice-edit.vue';
 
 defineOptions({ name: 'NoticeManagement' });
+
+const { hasAccessByCodes } = useAccess();
+// 启用、停用和修改已启用的公告都要求“启停通知公告”权限：没有权限时已启用的公告不能编辑。
+const canChangeStatus = computed(() => hasAccessByCodes(['system:notice:status']));
 const extraFilters = reactive<ListFilterValues>({});
 const completeFilterFields = computed(() =>
   completeListFilterFields('notice', extraFilterFields.value),
@@ -275,7 +281,12 @@ useFieldAccess('system:notice');
             />
           </template>
           <template v-if="column.key === 'action'">
-            <a-button size="small" type="link" @click="handleEdit(record)">
+            <a-button
+              v-if="record.status !== 1 || canChangeStatus"
+              size="small"
+              type="link"
+              @click="handleEdit(record)"
+            >
               {{ $t('system.texts.edit') }}
             </a-button>
             <a-button danger size="small" type="link" @click="handleDelete(record)">

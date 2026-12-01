@@ -57,3 +57,37 @@ func TestDocumentSaveRequiresPublishPermissionToChangeStatusPostgres(t *testing.
 		return nil
 	})
 }
+
+// 已发布的文档改内容会立即公开，只有编辑权限的账号不能改；草稿和已下线的文档照常可以改。
+func TestPublishedDocumentEditsRequirePublishPermissionPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		documentID, err := insertDraftDocumentTx(ctx, tx, f.Actor)
+		if err != nil {
+			return err
+		}
+		categoryID, err := dao.CmsArticle.Ctx(ctx).TX(tx).Where(do.CmsArticle{Id: documentID}).Value("category_id")
+		if err != nil {
+			return err
+		}
+		save := func(title string, status int) error {
+			return Cms().DocumentSave(ctx, &model.CmsArticleEditInput{Id: documentID, CategoryId: categoryID.Int64(), Title: title, Content: title, Status: status})
+		}
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeAll, []string{"cms:doc:edit", "cms:doc:publish"}); err != nil {
+			return err
+		}
+		if err := save("已发布", consts.StatusEnabled); err != nil {
+			return err
+		}
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeAll, []string{"cms:doc:edit"}); err != nil {
+			return err
+		}
+		if err := save("编辑员改写", consts.StatusEnabled); err == nil {
+			return fmt.Errorf("an editor without cms:doc:publish rewrote a published document")
+		}
+		title, err := dao.CmsArticle.Ctx(ctx).TX(tx).Where(do.CmsArticle{Id: documentID}).Value("title")
+		if err != nil || title.String() != "已发布" {
+			return fmt.Errorf("the published document title is %q after a denied save (err=%v)", title.String(), err)
+		}
+		return nil
+	})
+}

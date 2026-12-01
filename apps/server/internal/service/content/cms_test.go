@@ -58,7 +58,7 @@ func TestValidateCmsStatus(t *testing.T) {
 
 func TestBuildPortalArticleDetailQueryDoesNotEmbedLimit(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		fields := cmsArticleListFields()
+		fields := cmsArticleListFields(true)
 
 		t.Assert(strings.Contains(strings.ToLower(fields), "limit 1"), false)
 		t.Assert(strings.Contains(fields, "a.category_id"), true)

@@ -48,3 +48,30 @@ func TestNoticeEditRequiresStatusPermissionToChangeStatusPostgres(t *testing.T) 
 		return nil
 	})
 }
+
+// 已启用的公告再保存会同步收件人并实时推送，只有编辑权限的账号不能改。
+func TestActiveNoticeEditsRequireStatusPermissionPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeAll, []string{"system:notice:add", "system:notice:status"}); err != nil {
+			return err
+		}
+		if err := Notice().Edit(ctx, &model.NoticeEditInput{Title: "已启用", Content: "内容", Type: 1, TargetType: "all", Status: 1}); err != nil {
+			return err
+		}
+		id, err := dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{CreatedBy: f.Actor}).OrderDesc("id").Value("id")
+		if err != nil || id.Int64() == 0 {
+			return fmt.Errorf("the active notice was not saved (err=%v)", err)
+		}
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeAll, []string{"system:notice:edit"}); err != nil {
+			return err
+		}
+		if err := Notice().Edit(ctx, &model.NoticeEditInput{Id: id.Int64(), Title: "编辑员改写", Content: "改写", Type: 1, TargetType: "all", Status: 1}); err == nil {
+			return fmt.Errorf("an editor without system:notice:status rewrote an active notice")
+		}
+		title, err := dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{Id: id.Int64()}).Value("title")
+		if err != nil || title.String() != "已启用" {
+			return fmt.Errorf("the active notice title is %q after a denied save (err=%v)", title.String(), err)
+		}
+		return nil
+	})
+}

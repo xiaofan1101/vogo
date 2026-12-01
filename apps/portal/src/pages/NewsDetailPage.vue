@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import type { ArticleItem } from '../api';
+import type { ArticleDetail } from '../api';
 
 import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
@@ -11,7 +11,7 @@ import { copy } from '../copy';
 defineOptions({ name: 'PortalNewsDetailPage' });
 
 const route = useRoute();
-const article = ref<ArticleItem>();
+const article = ref<ArticleDetail>();
 const missing = ref(false);
 const html = computed(() => renderSafeMarkdown(article.value?.content || ''));
 

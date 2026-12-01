@@ -2,15 +2,6 @@ package content
 
 import "github.com/gogf/gf/v2/frame/g"
 
-type CmsDocumentTreeReq struct {
-	g.Meta `path:"/doc/tree" method:"get" tags:"文档中心" summary:"获取文档目录树数据"`
-}
-
-type CmsDocumentTreeRes struct {
-	Categories []CmsDocumentCategoryItem `json:"categories"`
-	Documents  []CmsDocumentItem         `json:"documents"`
-}
-
 type CmsDocumentCategoryItem struct {
 	AuditInfo
 	Id     int64  `json:"id,string"`

@@ -828,10 +828,7 @@ func HashSMSPhone(key []byte, phone string) string {
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
+// smsSafeError 是写入发送记录、展示给前端的错误：不带堆栈和 SQL，单行，最多 500 个字符。
 func smsSafeError(err error) string {
-	value := safelog.DiagnosticError(err)
-	if len(value) > 500 {
-		value = value[:500]
-	}
-	return value
+	return safelog.PublicError(err, 500)
 }

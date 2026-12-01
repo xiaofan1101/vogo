@@ -16,7 +16,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
 	"vogo/internal/model"
-	"vogo/internal/model/do"
+	systemservice "vogo/internal/service/system"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/tenancy"
 )
@@ -206,21 +206,27 @@ func buildRedisInfo(ctx context.Context) model.RedisInfo {
 	return model.RedisInfo{Available: true, LatencyMs: latency}
 }
 
+// buildSlowRequestInfoTx 统计慢请求并列出最近 5 条。数据来自操作日志，与操作日志列表使用同一个数据范围：
+// 只能看本人或本部门数据的角色，看不到范围外用户的用户名和访问路径。
 func buildSlowRequestInfoTx(ctx context.Context, tx gdb.TX, tenantId string, threshold int) (model.SlowRequestInfo, bool) {
 	info := model.SlowRequestInfo{ThresholdMs: threshold, Items: []model.SlowRequestItem{}}
-	query := dao.SysLog.Ctx(ctx).TX(tx).
-		Where(do.SysLog{TenantId: tenantId}).
-		Where("duration >= ?", threshold)
-	count, err := query.Count()
+	dataScope, err := systemservice.Role().CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		info.Message = "慢请求统计不可用"
 		return info, false
 	}
-	if err := dao.SysLog.Ctx(ctx).TX(tx).
-		Where(do.SysLog{TenantId: tenantId}).
-		Where("duration >= ?", threshold).
-		Fields("method, url, status, duration, username, created_at").
-		Order("created_at DESC").
+	query := func() *gdb.Model {
+		return systemservice.ApplyDataScopeModelCondition(
+			dao.SysLog.Ctx(ctx).TX(tx).As("l").Where("l.tenant_id", tenantId).Where("l.duration >= ?", threshold),
+			systemservice.DataScopeColumns{Alias: "l", UserIdColumn: "user_id"}, dataScope)
+	}
+	count, err := query().Count()
+	if err != nil {
+		info.Message = "慢请求统计不可用"
+		return info, false
+	}
+	if err := query().Fields("l.method, l.url, l.status, l.duration, l.username, l.created_at").
+		Order("l.created_at DESC").
 		Limit(5).
 		Scan(&info.Items); err != nil {
 		info.Message = "慢请求明细不可用"

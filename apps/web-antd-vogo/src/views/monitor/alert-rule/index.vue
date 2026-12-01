@@ -410,7 +410,7 @@ const fieldAccess = useFieldAccess('monitor:alert-rule');
             <a-input-number v-model:value="form.consecutiveHits" :min="1" :max="60" />
           </a-form-item>
           <a-form-item :label="$t('operations.alert.cooldownSeconds')" data-field="cooldownSeconds">
-            <a-input-number v-model:value="form.cooldownSeconds" :min="0" :max="604800" />
+            <a-input-number v-model:value="form.cooldownSeconds" :min="60" :max="604800" />
           </a-form-item>
           <a-form-item :label="$t('operations.alert.channels')" required data-field="channels">
             <a-checkbox-group

@@ -16,6 +16,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/jobpayload"
+	"vogo/internal/service/alertmail"
 	notificationservice "vogo/internal/service/notification"
 )
 
@@ -229,10 +230,10 @@ func (s *Service) claimAlertEvents(ctx context.Context, tenantID string, config 
 			AND retry_count<$3 AND deleted_at IS NULL`, tenantID, staleAfterSeconds, config.MaxAttempts, config.MaxRetrySeconds, config.BaseRetrySeconds); err != nil {
 			return err
 		}
-		if err := lockTenantAlertEmailBudgetTx(tenantCtx, tx, tenantID); err != nil {
+		if err := alertmail.LockTenantBudgetTx(tenantCtx, tx, tenantID); err != nil {
 			return err
 		}
-		usedEmails, err := countTenantAlertEmailsInWindowTx(tenantCtx, tx, tenantID, time.Now())
+		usedEmails, err := alertmail.UsedTx(tenantCtx, tx, tenantID, time.Now())
 		if err != nil {
 			return err
 		}

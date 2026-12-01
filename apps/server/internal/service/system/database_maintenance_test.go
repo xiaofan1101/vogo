@@ -60,8 +60,8 @@ func TestTenantRetentionDeleteSQLKeepsActionableQueueRows(t *testing.T) {
 		{
 			table:      "monitor_alert_delivery",
 			timeColumn: "updated_at",
-			predicate:  "status in ('sent','cancelled')",
-			forbidden:  []string{"'queued'", "'sending'", "'failed'"},
+			predicate:  "status in ('sent','cancelled') or (status='failed' and retry_count >= 5)",
+			forbidden:  []string{"'queued'", "'sending'"},
 		},
 		{
 			table:      "sms_send_log",
@@ -411,5 +411,16 @@ func TestDatabaseMaintenanceOrphanScanPostgres(t *testing.T) {
 	}
 	if err := ScanOrphanDataCron(context.Background()); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// 保留条件含 OR 时必须整体加括号，否则会越过租户和时间条件，删掉其他租户或未到期的记录。
+func TestRetentionPredicateIsParenthesized(t *testing.T) {
+	sql, err := buildTenantRetentionDeleteSQL("monitor_alert_delivery", "updated_at")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(sql, "updated_at<$2 AND (status IN ('sent','cancelled') OR (status='failed' AND retry_count >= 5))") {
+		t.Fatalf("the retention predicate must be parenthesized: %s", sql)
 	}
 }

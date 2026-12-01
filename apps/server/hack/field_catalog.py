@@ -299,6 +299,8 @@ for owner,info in RESOURCES.items():
    sources.append(source+'.'+('name' if key.endswith('Name') else 'code'))
   if key in {'clusterName','clusterCode'} and owner.startswith('config-center:'):sources.append('config-center:cluster.'+('name' if key.endswith('Name') else 'code'))
   if owner=='tenant' and key.startswith('quotas.') and leaf in {'overrideVal','effectiveValue'}:sources.append('tenant:quota.quotaValue')
+  # 服务监控的慢请求明细读的是操作日志，操作日志里隐藏的用户名和访问地址在这里也要隐藏。
+  if owner=='monitor:server' and key in {'slowRequests.username','slowRequests.url'}:sources.append('monitor:oper-log.'+leaf)
   if sources:field['sources']=sorted(set(sources))
 # Source columns for API projections of managed JSON settings.
 for info in RESOURCES.values():

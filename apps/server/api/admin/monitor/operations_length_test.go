@@ -21,7 +21,7 @@ func TestAlertRuleRequestsBoundTargetsAndFilters(t *testing.T) {
 	ctx := context.Background()
 	webhook := "https://example.com/" + strings.Repeat("p", 2048-len("https://example.com/"))
 	valid := AlertRuleSaveReq{
-		Name: "规则", Metric: "host.cpu_percent", Comparator: ">=", WindowMinutes: 5, ConsecutiveHits: 1,
+		Name: "规则", Metric: "host.cpu_percent", Comparator: ">=", WindowMinutes: 5, ConsecutiveHits: 1, CooldownSeconds: 60,
 		Channels: []string{"inbox", "email", "webhook"}, Receivers: repeatedReceivers(webhook, 20), Status: 1,
 	}
 	if err := gvalid.New().Data(valid).Run(ctx); err != nil {
@@ -32,6 +32,7 @@ func TestAlertRuleRequestsBoundTargetsAndFilters(t *testing.T) {
 	}
 	for name, mutate := range map[string]func(*AlertRuleSaveReq){
 		"channel count":   func(req *AlertRuleSaveReq) { req.Channels = []string{"inbox", "email", "webhook", "inbox"} },
+		"cooldown":        func(req *AlertRuleSaveReq) { req.CooldownSeconds = 59 },
 		"channel length":  func(req *AlertRuleSaveReq) { req.Channels = []string{strings.Repeat("c", 17)} },
 		"receiver count":  func(req *AlertRuleSaveReq) { req.Receivers = repeatedReceivers("1", 21) },
 		"receiver length": func(req *AlertRuleSaveReq) { req.Receivers = []string{webhook + "x"} },

@@ -27,8 +27,8 @@ import (
 	"vogo/internal/notification"
 	"vogo/internal/security/jobpayload"
 	"vogo/internal/security/safelog"
+	"vogo/internal/service/alertmail"
 	"vogo/internal/service/audituser"
-	notificationservice "vogo/internal/service/notification"
 	notificationreceiver "vogo/internal/service/notification/receiver"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
@@ -41,6 +41,17 @@ var monitorAlertMetrics = map[string]struct{}{
 	"host.disk_percent": {}, "database.available": {}, "redis.available": {}, "telemetry.dropped": {},
 	"cron.failed_count": {}, "queue.backlog_seconds": {},
 }
+
+const (
+	// maxTenantMonitorAlertRules 是单个租户未删除的监控告警规则上限（含停用的规则，它们随时可以重新启用）。
+	// 规则每分钟逐条评估，数量有界才能让一个租户占用的评估时间有界；取值与任务中心告警规则上限一致。
+	maxTenantMonitorAlertRules = 100
+	// minMonitorAlertCooldownSeconds 是同一条规则两次通知的最短间隔，防止持续成立的规则每分钟都向全部接收人投递；
+	// 取值与任务中心告警的最短冷却一致。
+	minMonitorAlertCooldownSeconds = 60
+	// monitorAlertDetailDeliveryLimit 是事件详情返回的最近投递条数。持续告警的事件会不断新增投递，详情只看最近的。
+	monitorAlertDetailDeliveryLimit = 100
+)
 
 var monitorAlertComparators = map[string]struct{}{">": {}, ">=": {}, "<": {}, "<=": {}, "=": {}, "!=": {}}
 var monitorAlertChannels = map[string]struct{}{"inbox": {}, "email": {}, "webhook": {}}
@@ -169,7 +180,7 @@ func (s *sMonitor) AlertRuleSave(ctx context.Context, input *model.MonitorAlertR
 		return 0, monitorAlertInputError("比较符不支持")
 	}
 	if input.WindowMinutes < 1 || input.WindowMinutes > 1440 || input.ConsecutiveHits < 1 || input.ConsecutiveHits > 60 ||
-		input.CooldownSeconds < 0 || input.CooldownSeconds > 604800 {
+		input.CooldownSeconds < minMonitorAlertCooldownSeconds || input.CooldownSeconds > 604800 {
 		return 0, monitorAlertInputError("规则窗口、连续命中或冷却时间超出允许范围")
 	}
 	channels, receivers, err := normalizeMonitorAlertTargets(input.Channels, input.Receivers)
@@ -186,8 +197,9 @@ func (s *sMonitor) AlertRuleSave(ctx context.Context, input *model.MonitorAlertR
 
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	userId := bizctx.UserID(ctx)
+	// 与权限中间件的约定一致：id 不大于 0 一律按新建处理，由服务端生成 ID。
 	ruleId := input.Id
-	if ruleId == 0 {
+	if ruleId <= 0 {
 		ruleId = utility.GenID()
 	}
 	key, err := jobpayload.Key(ctx)
@@ -203,6 +215,9 @@ func (s *sMonitor) AlertRuleSave(ctx context.Context, input *model.MonitorAlertR
 			Threshold: input.Threshold, WindowMinutes: input.WindowMinutes, ConsecutiveHits: input.ConsecutiveHits,
 			CooldownSeconds: input.CooldownSeconds, Channels: gjson.New(channels), Receivers: gjson.New(encrypted),
 			SilencedUntil: silencedUntil, Status: input.Status, Sort: input.Sort, Remark: input.Remark, UpdatedBy: userId}
+		if err := alertmail.EnsureTenantUserEmailsTx(ctx, tx, tenantId, monitorEmailReceivers(receivers)); err != nil {
+			return err
+		}
 		if input.Id > 0 {
 			result, err := dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{Id: input.Id, TenantId: tenantId}).Data(data).Update()
 			if err != nil {
@@ -212,7 +227,13 @@ func (s *sMonitor) AlertRuleSave(ctx context.Context, input *model.MonitorAlertR
 			if affected == 0 {
 				return monitorAlertInputError("告警规则不存在")
 			}
+			if input.Status != 1 {
+				return cancelMonitorRuleDeliveriesTx(ctx, tx, tenantId, []int64{input.Id}, "告警规则已停用，已取消")
+			}
 			return nil
+		}
+		if err := ensureMonitorAlertRuleCapacityTx(ctx, tx, tenantId); err != nil {
+			return err
 		}
 		data.Id = ruleId
 		data.TenantId = tenantId
@@ -250,7 +271,7 @@ func (s *sMonitor) AlertRuleDelete(ctx context.Context, ids []int64) error {
 				return err
 			}
 		}
-		return nil
+		return cancelMonitorRuleDeliveriesTx(ctx, tx, tenantId, ids, "告警规则已删除，已取消")
 	})
 }
 
@@ -272,6 +293,9 @@ func (s *sMonitor) AlertRuleStatus(ctx context.Context, ids []int64, status int)
 		affected, _ := result.RowsAffected()
 		if affected != int64(len(ids)) {
 			return monitorAlertInputError("部分告警规则不存在")
+		}
+		if status != 1 {
+			return cancelMonitorRuleDeliveriesTx(ctx, tx, tenantId, ids, "告警规则已停用，已取消")
 		}
 		return nil
 	})
@@ -303,7 +327,7 @@ func (s *sMonitor) AlertChannelTest(ctx context.Context, channel, receiver strin
 		return "", err
 	}
 	channel, receiver = channels[0], receivers[0]
-	testID := utility.GenID()
+	tenantId := bizctx.TenantIDOrDefault(ctx)
 	subject := "[Vogo] 系统监控测试通知"
 	content := "这是一条由系统监控告警规则页面发送的测试通知。"
 	switch channel {
@@ -312,12 +336,24 @@ func (s *sMonitor) AlertChannelTest(ctx context.Context, channel, receiver strin
 		if parseErr != nil || userID <= 0 {
 			return "", monitorAlertInputError("站内信接收人无效")
 		}
-		err = createMonitorInboxNotice(ctx, bizctx.TenantIDOrDefault(ctx), userID, subject, content)
+		err = createMonitorInboxNotice(ctx, tenantId, userID, subject, content)
 	case "email":
+		var reserved int64
+		if reserved, err = reserveMonitorTestEmail(ctx, tenantId, receiver); err != nil {
+			return "", err
+		}
 		err = notification.SendEmail(ctx, receiver, subject, content)
+		// 请求被取消时邮件可能已经发出，结果仍要记下来，否则这封邮件不再计入额度。
+		finishCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		finishErr := finishMonitorTestEmail(finishCtx, tenantId, reserved, err)
+		cancel()
+		if finishErr != nil {
+			g.Log().Warningf(ctx, "记录系统告警测试邮件结果失败 delivery=%d error=%s", reserved, safelog.DiagnosticError(finishErr))
+		}
 	case "webhook":
-		err = notification.SendWebhook(ctx, receiver, strconv.FormatInt(testID, 10), map[string]any{
-			"type": "monitor.alert.test", "testId": strconv.FormatInt(testID, 10), "message": content,
+		testID := strconv.FormatInt(utility.GenID(), 10)
+		err = notification.SendWebhook(ctx, receiver, testID, map[string]any{
+			"type": "monitor.alert.test", "testId": testID, "message": content,
 		})
 	}
 	if err != nil {
@@ -325,6 +361,43 @@ func (s *sMonitor) AlertChannelTest(ctx context.Context, channel, receiver strin
 		return "", gerror.NewCode(gcode.CodeInternalError, "测试通知发送失败，请检查渠道配置")
 	}
 	return notificationreceiver.MaskMonitorReceiver(receiver), nil
+}
+
+// monitorEmailReceivers 返回接收人中的邮箱。
+func monitorEmailReceivers(receivers []string) []string {
+	emails := make([]string, 0, len(receivers))
+	for _, receiver := range receivers {
+		if notificationreceiver.MonitorReceiverChannel(receiver) == "email" {
+			emails = append(emails, receiver)
+		}
+	}
+	return emails
+}
+
+// ensureMonitorAlertRuleCapacityTx 在多出一条有效规则（新建或回收站恢复）之前检查租户的未删除规则数。
+// 先取租户级事务锁再计数，并发的新建和恢复不会一起越过上限；锁随事务结束释放。
+func ensureMonitorAlertRuleCapacityTx(ctx context.Context, tx gdb.TX, tenantId string) error {
+	if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,0))", tenantId+":monitor-alert-rule-quota"); err != nil {
+		return err
+	}
+	count, err := dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{TenantId: tenantId}).Count()
+	if err != nil {
+		return err
+	}
+	if count >= maxTenantMonitorAlertRules {
+		return monitorAlertInputError(fmt.Sprintf("租户告警规则已达上限 %d 条，请删除不再使用的规则后再试", maxTenantMonitorAlertRules))
+	}
+	return nil
+}
+
+// cancelMonitorRuleDeliveriesTx 取消规则排队中和等待重试的投递：规则删除或停用后不再对外发送。正在发送的投递不动。
+func cancelMonitorRuleDeliveriesTx(ctx context.Context, tx gdb.TX, tenantId string, ruleIds []int64, reason string) error {
+	incidents := dao.MonitorAlertIncident.Ctx(ctx).TX(tx).Unscoped().Fields("id").
+		Where(do.MonitorAlertIncident{TenantId: tenantId}).WhereIn("rule_id", ruleIds)
+	_, err := dao.MonitorAlertDelivery.Ctx(ctx).TX(tx).Where(do.MonitorAlertDelivery{TenantId: tenantId}).
+		WhereIn("status", []string{"queued", "failed"}).WhereIn("incident_id", incidents).
+		Data(do.MonitorAlertDelivery{Status: "cancelled", Error: reason}).Update()
+	return err
 }
 
 func monitorAlertRuleItem(ctx context.Context, row entity.MonitorAlertRule) (model.MonitorAlertRuleItem, error) {
@@ -421,7 +494,7 @@ func (s *sMonitor) AlertIncidentDetail(ctx context.Context, id int64) (*model.Mo
 		item = monitorIncidentItem(row.MonitorAlertIncident, row.RuleName)
 		var deliveries []entity.MonitorAlertDelivery
 		if err := dao.MonitorAlertDelivery.Ctx(ctx).TX(tx).Where(do.MonitorAlertDelivery{TenantId: tenantId, IncidentId: id}).
-			Order("created_at DESC").Scan(&deliveries); err != nil {
+			Order("created_at DESC,id DESC").Limit(monitorAlertDetailDeliveryLimit).Scan(&deliveries); err != nil {
 			return err
 		}
 		for _, delivery := range deliveries {
@@ -475,8 +548,10 @@ func (s *sMonitor) updateAlertIncidentStatus(ctx context.Context, id int64, stat
 	})
 }
 
+// EvaluateAlerts 评估启用租户的告警规则，再投递告警。停用、过期和宽限期的租户不评估也不投递，
+// 与任务中心只处理启用租户一致；它们排队中的投递在租户重新启用后继续。
 func (s *sMonitor) EvaluateAlerts(ctx context.Context) error {
-	scopes, err := tenancy.Service().ListTenantScopes(ctx, false)
+	scopes, err := tenancy.Service().ListTenantScopes(ctx, true)
 	if err != nil {
 		return err
 	}
@@ -692,145 +767,6 @@ func histogramCount(values []int64) int64 {
 		total += value
 	}
 	return total
-}
-
-func createMonitorAlertDeliveriesTx(ctx context.Context, tx gdb.TX, rule entity.MonitorAlertRule, incident entity.MonitorAlertIncident) error {
-	receivers, err := decryptMonitorRuleReceivers(ctx, rule)
-	if err != nil {
-		return err
-	}
-	channels := jsonStrings(rule.Channels)
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		return err
-	}
-	for _, channel := range channels {
-		for _, receiver := range receivers {
-			if notificationreceiver.MonitorReceiverChannel(receiver) != channel {
-				continue
-			}
-			deliveryId := utility.GenID()
-			ciphertext, err := jobpayload.EncryptText(key, rule.TenantId, deliveryId, jobpayload.PurposeMonitorAlertDeliveryReceiver, receiver)
-			if err != nil {
-				return err
-			}
-			if _, err = dao.MonitorAlertDelivery.Ctx(ctx).TX(tx).Data(do.MonitorAlertDelivery{Id: deliveryId, TenantId: rule.TenantId,
-				IncidentId: incident.Id, Channel: channel, ReceiverCiphertext: ciphertext, ReceiverMasked: notificationreceiver.MaskMonitorReceiver(receiver),
-				Status: "queued", ScheduledAt: gtime.Now()}).Insert(); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
-func (s *sMonitor) ProcessAlertDeliveries(ctx context.Context) error {
-	scopes, err := tenancy.Service().ListTenantScopes(ctx, false)
-	if err != nil {
-		return err
-	}
-	var errs []error
-	for _, scope := range scopes {
-		var deliveries []entity.MonitorAlertDelivery
-		if err := tenancy.Service().WithTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
-			// 进程在发送途中退出时投递会停在 sending；超时的按失败处理，按重试次数重新排队。
-			if _, err := tx.ExecContext(ctx, `UPDATE monitor_alert_delivery SET status='failed', retry_count=retry_count+1,
-				error='发送超时，已重新排队', updated_at=NOW() WHERE tenant_id=$1 AND status='sending' AND updated_at < $2`,
-				scope.Id, time.Now().Add(-monitorAlertSendingTimeout)); err != nil {
-				return err
-			}
-			return tx.Ctx(ctx).GetScan(&deliveries, `WITH candidate AS (
-				SELECT id FROM monitor_alert_delivery WHERE tenant_id=$1 AND status IN ('queued','failed') AND scheduled_at <= NOW()
-				AND retry_count < 5 ORDER BY scheduled_at,id FOR UPDATE SKIP LOCKED LIMIT 20)
-				UPDATE monitor_alert_delivery delivery SET status='sending',updated_at=NOW() FROM candidate
-				WHERE delivery.id=candidate.id RETURNING delivery.*`, scope.Id)
-		}); err != nil {
-			errs = append(errs, err)
-			continue
-		}
-		for _, delivery := range deliveries {
-			deliveryErr := deliverMonitorAlert(ctx, delivery)
-			if err := updateMonitorAlertDelivery(ctx, scope.Id, delivery, deliveryErr); err != nil {
-				errs = append(errs, err)
-			}
-		}
-	}
-	return errors.Join(errs...)
-}
-
-// monitorAlertSendingTimeout 是一次投递发送的最长时间，超过仍停在 sending 的视为中断。
-const monitorAlertSendingTimeout = 10 * time.Minute
-
-func deliverMonitorAlert(ctx context.Context, delivery entity.MonitorAlertDelivery) error {
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		return err
-	}
-	receiver, _, err := jobpayload.DecryptText(key, delivery.TenantId, delivery.Id, jobpayload.PurposeMonitorAlertDeliveryReceiver, delivery.ReceiverCiphertext)
-	if err != nil {
-		return err
-	}
-	var incident entity.MonitorAlertIncident
-	if err = tenancy.Service().WithTenantContext(ctx, delivery.TenantId, func(ctx context.Context, tx gdb.TX) error {
-		if err := dao.MonitorAlertIncident.Ctx(ctx).TX(tx).Where(do.MonitorAlertIncident{Id: delivery.IncidentId, TenantId: delivery.TenantId}).Scan(&incident); err != nil && !dbmodel.IsNoRows(err) {
-			return err
-		}
-		return nil
-	}); err != nil {
-		return err
-	}
-	if incident.Id == 0 {
-		return fmt.Errorf("告警事件不存在")
-	}
-	subject := "[Vogo] 系统监控告警"
-	content := incident.Summary
-	switch delivery.Channel {
-	case "inbox":
-		userId, err := strconv.ParseInt(receiver, 10, 64)
-		if err != nil || userId <= 0 {
-			return fmt.Errorf("站内信接收人无效")
-		}
-		return createMonitorInboxNotice(ctx, delivery.TenantId, userId, subject, content)
-	case "email":
-		return notification.SendEmail(ctx, receiver, subject, content)
-	case "webhook":
-		return notification.SendWebhook(ctx, receiver, strconv.FormatInt(delivery.Id, 10), map[string]any{
-			"incidentId": strconv.FormatInt(incident.Id, 10), "metric": incident.Metric, "status": incident.Status,
-			"currentValue": incident.CurrentValue, "threshold": incident.ThresholdValue, "summary": incident.Summary,
-		})
-	default:
-		return fmt.Errorf("不支持的告警渠道")
-	}
-}
-
-func createMonitorInboxNotice(ctx context.Context, tenantId string, userId int64, title, content string) error {
-	return notificationservice.Notice().RecordSystemInbox(ctx, tenantId, "system", "", userId, title, content)
-}
-
-func updateMonitorAlertDelivery(ctx context.Context, tenantId string, delivery entity.MonitorAlertDelivery, deliveryErr error) error {
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		data := do.MonitorAlertDelivery{Status: "sent", SentAt: gtime.Now(), Error: ""}
-		if deliveryErr != nil {
-			retryCount := delivery.RetryCount + 1
-			data.Status = "failed"
-			data.RetryCount = retryCount
-			data.ScheduledAt = gtime.NewFromTime(time.Now().Add(time.Duration(min(900, 10*(1<<min(retryCount-1, 6)))) * time.Second))
-			data.Error = sanitizeMonitorDeliveryError(deliveryErr)
-		}
-		_, err := dao.MonitorAlertDelivery.Ctx(ctx).TX(tx).Where(do.MonitorAlertDelivery{Id: delivery.Id, TenantId: tenantId, Status: "sending"}).Data(data).Update()
-		return err
-	})
-}
-
-func sanitizeMonitorDeliveryError(err error) string {
-	if err == nil {
-		return ""
-	}
-	message := strings.TrimSpace(safelog.DiagnosticError(err))
-	if message == "" || len(message) > 255 || strings.ContainsAny(message, "\r\n") {
-		return "告警发送失败"
-	}
-	return message
 }
 
 func EvaluateMonitorAlertsCron(ctx context.Context) error {

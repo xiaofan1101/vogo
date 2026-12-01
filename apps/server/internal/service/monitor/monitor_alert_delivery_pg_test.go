@@ -64,8 +64,8 @@ func TestOneFailingAlertRuleDoesNotStopTheOthersPostgres(t *testing.T) {
 	broken, healthy, delivery := utility.GenID(), utility.GenID(), utility.GenID()
 	// 立即触发但接收人密文损坏：创建告警事件时解密失败。
 	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.monitor_alert_rule (id,tenant_id,name,metric,comparator,threshold,window_minutes,consecutive_hits,cooldown_seconds,receivers,status,sort)
-		VALUES($1,$2,'损坏规则','cron.failed_count','>=',0,60,1,0,'{"broken":true}'::jsonb,1,0),
-		      ($3,$2,'正常规则','cron.failed_count','>',1000,60,1,0,'[]'::jsonb,1,1)`, broken, tenant, healthy); err != nil {
+		VALUES($1,$2,'损坏规则','cron.failed_count','>=',0,60,1,60,'{"broken":true}'::jsonb,1,0),
+		      ($3,$2,'正常规则','cron.failed_count','>',1000,60,1,60,'[]'::jsonb,1,1)`, broken, tenant, healthy); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.monitor_alert_delivery (id,tenant_id,incident_id,channel,status,scheduled_at) VALUES($1,$2,1,'inbox','queued',$3)`,

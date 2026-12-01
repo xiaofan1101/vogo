@@ -4,8 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"net/url"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -36,8 +34,6 @@ const (
 
 // businessQueues 按概览展示顺序列出可查询和操作的队列；队列名称由前端按语言显示。
 var businessQueues = []string{QueueAttachment, QueueExport, QueueMonitorDelivery}
-
-var queueURLPattern = regexp.MustCompile(`https?://[^\s]+`)
 
 type Service struct{}
 
@@ -439,23 +435,9 @@ func cancellableQueueStatuses(queue string) []string {
 	}
 }
 
+// safeQueueError 处理各模块存下的错误文本后再展示：去掉凭据、URL 查询串，压成一行，截断到 500 个字符。
 func safeQueueError(err string) string {
-	value := safelog.DiagnosticError(fmt.Errorf("%s", strings.TrimSpace(err)))
-	if strings.TrimSpace(err) == "" {
-		return ""
-	}
-	value = queueURLPattern.ReplaceAllStringFunc(value, func(raw string) string {
-		parsed, parseErr := url.Parse(strings.TrimRight(raw, ".,;"))
-		if parseErr != nil || parsed.Scheme == "" || parsed.Host == "" {
-			return "[REDACTED URL]"
-		}
-		parsed.RawQuery, parsed.Fragment, parsed.User = "", "", nil
-		return parsed.String()
-	})
-	if len(value) > 500 {
-		value = value[:500]
-	}
-	return value
+	return safelog.PublicText(err, 500)
 }
 
 func formatTime(value *gtime.Time) string {

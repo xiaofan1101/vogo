@@ -22456,6 +22456,7 @@
           "nameEn": "Slow requests.url",
           "output": true,
           "sensitive": false,
+          "sources": ["monitor:oper-log.url"],
           "writable": false
         },
         {
@@ -22470,6 +22471,7 @@
           "nameEn": "Slow requests.username",
           "output": true,
           "sensitive": false,
+          "sources": ["monitor:oper-log.username"],
           "writable": false
         },
         {

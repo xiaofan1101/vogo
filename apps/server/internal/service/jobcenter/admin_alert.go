@@ -18,6 +18,7 @@ import (
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/security/jobpayload"
+	"vogo/internal/service/alertmail"
 	"vogo/internal/service/audituser"
 	systemservice "vogo/internal/service/system"
 	"vogo/internal/utility/batchids"
@@ -142,47 +143,6 @@ func ensureAlertRuleAccess(ctx context.Context, id int64) (*entity.JobAlertRule,
 	return &row, nil
 }
 
-func normalizeAlertEmail(receiver string) string {
-	return strings.ToLower(strings.TrimSpace(receiver))
-}
-
-// enabledTenantUserEmailsTx 返回 receivers 中属于本租户启用用户的邮箱集合（按 normalizeAlertEmail 归一化）。
-func enabledTenantUserEmailsTx(ctx context.Context, tx gdb.TX, tenantId string, receivers []string) (map[string]struct{}, error) {
-	emails := make([]string, 0, len(receivers))
-	for _, receiver := range receivers {
-		emails = append(emails, normalizeAlertEmail(receiver))
-	}
-	enabled := make(map[string]struct{}, len(emails))
-	if len(emails) == 0 {
-		return enabled, nil
-	}
-	matched, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenantId, Status: 1}).
-		Where("LOWER(email) IN(?)", emails).Fields("DISTINCT LOWER(email) AS email").Array()
-	if err != nil {
-		return nil, err
-	}
-	for _, email := range matched {
-		enabled[email.String()] = struct{}{}
-	}
-	return enabled, nil
-}
-
-// ensureAlertEmailsBelongToTenantUsersTx 要求邮件接收人都是本租户启用用户的邮箱。告警邮件经平台发件账户发出，
-// 不能被当作向任意外部地址群发的通道。生成告警事件和领取投递时还会按当时的用户状态再过滤，
-// 见 createAlertEvents 与 screenClaimedAlertEmailsTx。
-func ensureAlertEmailsBelongToTenantUsersTx(ctx context.Context, tx gdb.TX, tenantId string, receivers []string) error {
-	enabled, err := enabledTenantUserEmailsTx(ctx, tx, tenantId, receivers)
-	if err != nil {
-		return err
-	}
-	for _, receiver := range receivers {
-		if _, ok := enabled[normalizeAlertEmail(receiver)]; !ok {
-			return inputError("邮件接收人必须是本租户启用用户的邮箱")
-		}
-	}
-	return nil
-}
-
 // alertRuleReceiversTx 解密规则的接收人并去掉与渠道不符的项。邮件渠道再按生成事件时本租户启用用户的邮箱过滤：
 // 保存规则后用户被停用或改了邮箱，旧地址不再收到告警。跳过的接收人只记录指纹，不把邮箱写进日志。
 func alertRuleReceiversTx(ctx context.Context, tx gdb.TX, key []byte, tenantID string, rule entity.JobAlertRule, executionID int64) ([]string, error) {
@@ -199,13 +159,13 @@ func alertRuleReceiversTx(ctx context.Context, tx gdb.TX, key []byte, tenantID s
 	if rule.Channel != alertChannelEmail || len(receivers) == 0 {
 		return receivers, nil
 	}
-	enabled, err := enabledTenantUserEmailsTx(ctx, tx, tenantID, receivers)
+	enabled, err := alertmail.EnabledTenantUserEmailsTx(ctx, tx, tenantID, receivers)
 	if err != nil {
 		return nil, err
 	}
 	deliverable := make([]string, 0, len(receivers))
 	for _, receiver := range receivers {
-		if _, ok := enabled[normalizeAlertEmail(receiver)]; ok {
+		if _, ok := enabled[alertmail.Normalize(receiver)]; ok {
 			deliverable = append(deliverable, receiver)
 			continue
 		}
@@ -311,7 +271,7 @@ func (s *Service) AlertRuleSave(ctx context.Context, input jobmodel.AlertRuleSav
 			}
 		}
 		if channel == alertChannelEmail {
-			if err := ensureAlertEmailsBelongToTenantUsersTx(ctx, tx, tenantId, receivers); err != nil {
+			if err := alertmail.EnsureTenantUserEmailsTx(ctx, tx, tenantId, receivers); err != nil {
 				return err
 			}
 		}

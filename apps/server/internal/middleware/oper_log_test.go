@@ -197,18 +197,22 @@ func TestSanitizeOperationBodyFailsClosedForEveryMalformedJSONPayload(t *testing
 	}
 }
 
-func TestOperationLogBodyCaptureIsBounded(t *testing.T) {
-	body := `{"password":"` + strings.Repeat("x", operationLogReadLimitBytes) + `"}`
-	read := false
-	got := operationLogRequestBody("POST", "/api/v1/admin/user/edit", int64(len(body)), func() string {
-		read = true
-		return body
-	})
-	if got != "***" {
-		t.Fatalf("oversized request body must not be loaded into the audit record, got length %d", len(got))
+// 记录的参数逐值截断：超长的值和超长的数组不会把其他参数挤出 4KiB 的记录，密码仍然脱敏。
+func TestOperationLogParamsAreShortenedPerValue(t *testing.T) {
+	ids := make([]any, 0, 300)
+	for index := range 300 {
+		ids = append(ids, index)
 	}
-	if read {
-		t.Fatal("oversized request body getter was called")
+	got := operationLogParamsBody("/api/v1/admin/user/edit", map[string]any{
+		"aaa": strings.Repeat("x", 3*operationLogReadLimitBytes), "ids": ids, "password": "must-not-enter-log", "username": "kept",
+	})
+	if len(got) > operationLogStoreLimitBytes || strings.Contains(got, "must-not-enter-log") {
+		t.Fatalf("the record must be bounded and redacted, got %d bytes: %.200q", len(got), got)
+	}
+	for _, want := range []string{`"username":"kept"`, "共 300 项", "共 196608 字节"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("the record must keep %s, got %q", want, got)
+		}
 	}
 }
 

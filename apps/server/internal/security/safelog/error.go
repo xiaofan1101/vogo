@@ -24,7 +24,11 @@ func DiagnosticError(err error) string {
 	if err == nil {
 		return ""
 	}
-	detail := fmt.Sprintf("%+v", err)
+	return redactCredentials(fmt.Sprintf("%+v", err))
+}
+
+// redactCredentials 去掉文本中的私钥、URL 口令、Bearer 令牌、密钥字段值和 SQL 引号字面量。
+func redactCredentials(detail string) string {
 	detail = strings.ReplaceAll(detail, "\x00", `\x00`)
 	detail = privateKeyPattern.ReplaceAllString(detail, "[REDACTED PRIVATE KEY]")
 	detail = urlPasswordPattern.ReplaceAllString(detail, `${1}`+redactedValue+`${2}`)

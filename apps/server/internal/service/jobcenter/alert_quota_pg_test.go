@@ -17,6 +17,7 @@ import (
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/security/jobpayload"
+	"vogo/internal/service/alertmail"
 	recycleservice "vogo/internal/service/system/recycle"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
@@ -157,7 +158,7 @@ func TestAlertEmailsAreCappedPerTenantPerHourPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if used >= maxTenantAlertEmailsPerHour {
+		if used >= alertmail.MaxTenantEmailsPerHour {
 			return fmt.Errorf("test database already sent %d alert emails this hour", used)
 		}
 		// 本小时已经发出的邮件把额度用满。
@@ -165,7 +166,7 @@ func TestAlertEmailsAreCappedPerTenantPerHourPostgres(t *testing.T) {
 			(id,tenant_id,rule_id,job_id,execution_id,event_type,channel,receiver,dedupe_key,status,payload,scheduled_at,sent_at)
 			SELECT $1::bigint+g,'default',$2,$3,$4,'failed','email','sent-placeholder','r9b-sent:'||($1::bigint+g),'sent','{}'::jsonb,NOW(),NOW()
 			FROM generate_series(1,$5::int) g`,
-			utility.GenID()+1<<40, utility.GenID(), utility.GenID(), utility.GenID(), maxTenantAlertEmailsPerHour-used); err != nil {
+			utility.GenID()+1<<40, utility.GenID(), utility.GenID(), utility.GenID(), alertmail.MaxTenantEmailsPerHour-used); err != nil {
 			return err
 		}
 		overBudget, err := insertQueuedAlertEventTx(ctx, tx, alertChannelEmail, email)
@@ -185,7 +186,7 @@ func TestAlertEmailsAreCappedPerTenantPerHourPostgres(t *testing.T) {
 			return err
 		}
 		if delivered[overBudget] {
-			return fmt.Errorf("an alert email was sent after the tenant used %d emails this hour", maxTenantAlertEmailsPerHour)
+			return fmt.Errorf("an alert email was sent after the tenant used %d emails this hour", alertmail.MaxTenantEmailsPerHour)
 		}
 		if !delivered[inbox] {
 			return errors.New("the email budget must not hold back inbox alerts")
@@ -194,7 +195,7 @@ func TestAlertEmailsAreCappedPerTenantPerHourPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if event.Status != alertStatusCancelled || event.ErrorMessage != alertEmailBudgetExceededReason {
+		if event.Status != alertStatusCancelled || event.ErrorMessage != alertmail.BudgetExceededReason {
 			return fmt.Errorf("over-budget email event = %s %q, want cancelled with the budget reason", event.Status, event.ErrorMessage)
 		}
 		return nil
@@ -232,8 +233,51 @@ func TestAlertEmailDispatchSkipsReceiversNoLongerTenantUsersPostgres(t *testing.
 		if err != nil {
 			return err
 		}
-		if event.Status != alertStatusCancelled || event.ErrorMessage != alertEmailReceiverInvalidReason {
+		if event.Status != alertStatusCancelled || event.ErrorMessage != alertmail.ReceiverInvalidReason {
 			return fmt.Errorf("stale receiver event = %s %q, want cancelled with the receiver reason", event.Status, event.ErrorMessage)
+		}
+		return nil
+	})
+}
+
+// 任务中心告警和系统监控告警经同一个平台发件账户发信，每小时额度按租户合计：监控告警已经用满额度时，任务中心的告警邮件也不再发送。
+func TestAlertEmailBudgetIsSharedWithMonitorAlertsPostgres(t *testing.T) {
+	useJobPayloadTestKey(t)
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		email, err := setUserEmailTx(ctx, tx, f.User)
+		if err != nil {
+			return err
+		}
+		used, err := alertmail.UsedTx(ctx, tx, consts.DefaultTenantId, time.Now())
+		if err != nil {
+			return err
+		}
+		if used < alertmail.MaxTenantEmailsPerHour {
+			if _, err = tx.ExecContext(ctx, `INSERT INTO monitor_alert_delivery (id,tenant_id,incident_id,channel,status,scheduled_at,sent_at)
+				SELECT $1::bigint+g,'default',1,'email','sent',NOW(),NOW() FROM generate_series(1,$2::int) g`,
+				utility.GenID()+1<<40, alertmail.MaxTenantEmailsPerHour-used); err != nil {
+				return err
+			}
+		}
+		overBudget, err := insertQueuedAlertEventTx(ctx, tx, alertChannelEmail, email)
+		if err != nil {
+			return err
+		}
+		deliverer := func(_ context.Context, event entity.JobAlertEvent, _ alertRuntimeConfig) error {
+			if event.Id == overBudget {
+				return errors.New("an alert email was sent after monitor alerts used the tenant's hourly budget")
+			}
+			return nil
+		}
+		if err = JobCenter().dispatchTenantAlertEvents(ctx, consts.DefaultTenantId, defaultAlertRuntimeConfig(), time.Now().Add(time.Minute), deliverer); err != nil {
+			return err
+		}
+		event, err := alertEventStatusTx(ctx, tx, overBudget)
+		if err != nil {
+			return err
+		}
+		if event.Status != alertStatusCancelled || event.ErrorMessage != alertmail.BudgetExceededReason {
+			return fmt.Errorf("over-budget email event = %s %q, want cancelled with the budget reason", event.Status, event.ErrorMessage)
 		}
 		return nil
 	})

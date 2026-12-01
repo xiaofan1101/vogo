@@ -134,7 +134,7 @@ type AlertRuleSaveReq struct {
 	Threshold       float64  `json:"threshold"`
 	WindowMinutes   int      `json:"windowMinutes" v:"min:1|max:1440"`
 	ConsecutiveHits int      `json:"consecutiveHits" v:"min:1|max:60"`
-	CooldownSeconds int      `json:"cooldownSeconds" v:"min:0|max:604800"`
+	CooldownSeconds int      `json:"cooldownSeconds" v:"min:60|max:604800#冷却时间不能少于60秒|冷却时间不能超过7天"`
 	Channels        []string `json:"channels" v:"required|max-length:3|foreach|length:0,16#告警渠道不能为空|告警渠道最多选择3个||告警渠道不支持"`
 	Receivers       []string `json:"receivers" v:"required|max-length:20|foreach|length:0,2048#告警接收人不能为空|每条告警规则最多20个接收人||告警接收人不能超过2048个字符"`
 	SilencedUntil   string   `json:"silencedUntil" v:"max-length:40#静默时间格式无效"`

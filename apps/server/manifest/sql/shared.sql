@@ -865,7 +865,7 @@ CREATE TABLE shared.monitor_alert_rule (
     CONSTRAINT monitor_alert_rule_pkey PRIMARY KEY (id),
     CONSTRAINT chk_monitor_alert_rule_metric CHECK (metric IN ('request.error_rate', 'request.p95_ms', 'host.cpu_percent', 'host.memory_percent', 'host.disk_percent', 'database.available', 'redis.available', 'telemetry.dropped', 'cron.failed_count', 'queue.backlog_seconds')),
     CONSTRAINT chk_monitor_alert_rule_comparator CHECK (comparator IN ('>', '>=', '<', '<=', '=', '!=')),
-    CONSTRAINT chk_monitor_alert_rule_limits CHECK (window_minutes > 0 AND consecutive_hits > 0 AND cooldown_seconds >= 0 AND current_hits >= 0),
+    CONSTRAINT chk_monitor_alert_rule_limits CHECK (window_minutes > 0 AND consecutive_hits > 0 AND cooldown_seconds >= 60 AND current_hits >= 0),
     CONSTRAINT chk_monitor_alert_rule_status CHECK (status IN (1, 2)),
     CONSTRAINT chk_monitor_alert_rule_json CHECK (jsonb_typeof(channels) = 'array' AND jsonb_typeof(receivers) IN ('array', 'object'))
 );
@@ -1706,7 +1706,7 @@ CREATE INDEX idx_monitor_alert_incident_status ON shared.monitor_alert_incident 
 -- shared.monitor_alert_delivery indexes
 CREATE INDEX idx_monitor_alert_delivery_dispatch ON shared.monitor_alert_delivery USING btree (tenant_id, status, scheduled_at);
 CREATE INDEX idx_monitor_alert_delivery_incident ON shared.monitor_alert_delivery USING btree (tenant_id, incident_id, created_at DESC);
-CREATE INDEX idx_monitor_alert_delivery_retention ON shared.monitor_alert_delivery USING btree (tenant_id, updated_at, id) WHERE (status IN ('sent', 'cancelled'));
+CREATE INDEX idx_monitor_alert_delivery_retention ON shared.monitor_alert_delivery USING btree (tenant_id, updated_at, id) WHERE (status IN ('sent', 'cancelled') OR (status = 'failed' AND retry_count >= 5));
 -- shared.admin_dept indexes
 CREATE INDEX idx_admin_dept_pid ON shared.admin_dept USING btree (pid);
 CREATE INDEX idx_admin_dept_status ON shared.admin_dept USING btree (status);

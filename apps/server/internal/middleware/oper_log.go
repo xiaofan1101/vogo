@@ -19,6 +19,7 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
+	"vogo/internal/fieldpolicy"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
 	systemconfig "vogo/internal/service/system/config"
@@ -46,6 +47,10 @@ var operTitleMap = map[string]string{
 const (
 	operationLogReadLimitBytes  = 64 * 1024
 	operationLogStoreLimitBytes = 4096
+	// operationLogValueLimitBytes 是记录请求参数时单个字符串值保留的字节数，operationLogArrayLimit 是单个数组保留的元素数
+	// （与批量操作 100 项的上限一致）。逐值截断后各参数都能留在 4KiB 的记录里，超长的值不会把其他参数挤出去。
+	operationLogValueLimitBytes = 512
+	operationLogArrayLimit      = 100
 	operationLogQueueCapacity   = 1024
 	operationLogWorkerCount     = 2
 )
@@ -100,7 +105,7 @@ func OperLog(r *ghttp.Request) {
 		Id: utility.GenID(), TenantId: values.TenantID, UserId: values.UserID, Username: values.Username,
 		Ip: values.ClientIP, UserAgent: values.UserAgent, TraceId: responseTraceId(r),
 		Title: parts[0] + " - " + title, Method: r.Method, Url: path, Status: 3,
-		RequestBody: operationLogRequestBody(r.Method, path, r.ContentLength, r.GetBodyString),
+		RequestBody: operationLogRequestBody(r, path),
 	}}
 	if critical {
 		if err := persistOperationLog(audit.entry, false); err != nil {
@@ -144,20 +149,93 @@ func finishOperationLog(r *ghttp.Request) {
 	}
 }
 
-func operationLogRequestBody(method, path string, contentLength int64, body func() string) string {
-	switch strings.ToUpper(method) {
+// operationLogRequestBody 记录写请求中业务绑定实际用到的参数：查询串、表单、JSON 请求体和上传文件名合并后
+// （与参数绑定同一个来源 GetRequestMap），只保留接口请求结构体声明的字段，再脱敏、逐值截断。
+// 只看原始 JSON 请求体时，参数放进查询串、改用表单提交或塞入超长填充都能让操作对象不进日志。
+func operationLogRequestBody(r *ghttp.Request, path string) string {
+	switch strings.ToUpper(r.Method) {
 	case "POST", "PUT", "PATCH", "DELETE":
 	default:
 		return ""
 	}
-	if contentLength < 0 || contentLength > operationLogReadLimitBytes {
-		return "***"
+	return operationLogParamsBody(path, declaredRequestParams(r, r.GetRequestMap()))
+}
+
+// declaredRequestParams 只保留接口请求结构体声明的参数，按 GoFrame 绑定时的规范键名匹配字段名和标签名。
+// 未声明的参数不会被业务使用，留在记录里只会占用长度。没有请求结构体的处理函数保留全部参数。
+func declaredRequestParams(r *ghttp.Request, params map[string]any) map[string]any {
+	handler := r.GetServeHandler()
+	if handler == nil || handler.Handler == nil || len(handler.Handler.Info.ReqStructFields) == 0 {
+		return params
 	}
-	raw := body()
-	if len(raw) > operationLogReadLimitBytes {
-		return "***"
+	declared := map[string]struct{}{}
+	for index := range handler.Handler.Info.ReqStructFields {
+		field := &handler.Handler.Info.ReqStructFields[index]
+		declared[fieldpolicy.CanonicalParamKey(field.Name())] = struct{}{}
+		for _, tag := range []string{"gconv", "param", "c", "p", "json"} {
+			if name, _, _ := strings.Cut(field.Tag(tag), ","); name != "" && name != "-" {
+				declared[fieldpolicy.CanonicalParamKey(name)] = struct{}{}
+			}
+		}
 	}
-	return operationLogStoredBody(path, raw)
+	filtered := make(map[string]any, len(params))
+	for key, value := range params {
+		if _, ok := declared[fieldpolicy.CanonicalParamKey(key)]; ok {
+			filtered[key] = value
+		}
+	}
+	return filtered
+}
+
+// operationLogParamsBody 把参数脱敏后逐值截断，再整体截断到 operationLogStoreLimitBytes。
+func operationLogParamsBody(path string, params map[string]any) string {
+	if len(params) == 0 {
+		return ""
+	}
+	encoded, err := json.Marshal(params)
+	if err != nil {
+		return safelog.RedactedPayloadValue
+	}
+	sanitized := sanitizeOperationBody(path, string(encoded))
+	var value any
+	if err = json.Unmarshal([]byte(sanitized), &value); err != nil {
+		return truncateOperationLogBody(sanitized, operationLogStoreLimitBytes)
+	}
+	if encoded, err = json.Marshal(shortenOperationLogValue(value)); err != nil {
+		return safelog.RedactedPayloadValue
+	}
+	return truncateOperationLogBody(string(encoded), operationLogStoreLimitBytes)
+}
+
+func shortenOperationLogValue(value any) any {
+	switch typed := value.(type) {
+	case string:
+		if len(typed) <= operationLogValueLimitBytes {
+			return typed
+		}
+		return fmt.Sprintf("%s…(共 %d 字节)", truncateOperationLogBody(typed, operationLogValueLimitBytes), len(typed))
+	case []any:
+		items := typed
+		if len(items) > operationLogArrayLimit {
+			items = items[:operationLogArrayLimit]
+		}
+		shortened := make([]any, 0, len(items)+1)
+		for _, item := range items {
+			shortened = append(shortened, shortenOperationLogValue(item))
+		}
+		if len(typed) > operationLogArrayLimit {
+			shortened = append(shortened, fmt.Sprintf("…(共 %d 项)", len(typed)))
+		}
+		return shortened
+	case map[string]any:
+		shortened := make(map[string]any, len(typed))
+		for key, item := range typed {
+			shortened[key] = shortenOperationLogValue(item)
+		}
+		return shortened
+	default:
+		return value
+	}
 }
 
 func operationLogStoredBody(path, body string) string {

@@ -1,0 +1,365 @@
+package monitor
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gogf/gf/v2/frame/g"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/model"
+	"vogo/internal/model/entity"
+	"vogo/internal/security/jobpayload"
+	"vogo/internal/testutil/pgtest"
+	"vogo/utility"
+)
+
+const monitorAlertTestKey = "0123456789abcdef0123456789abcdef"
+
+type monitorAlertTenant struct {
+	id    string
+	user  int64
+	email string
+	ctx   context.Context
+}
+
+// newMonitorAlertTenant 建一个启用的租户和一个带邮箱的启用用户，返回以该用户身份操作的上下文。
+func newMonitorAlertTenant(t *testing.T) monitorAlertTenant {
+	t.Helper()
+	t.Setenv("VOGO_JOB_CENTER_AES_KEY", monitorAlertTestKey)
+	tenant := pgtest.NewTenant(t)
+	alertFixtureCleanup(t, tenant)
+	user := utility.GenID()
+	email := fmt.Sprintf("monitor-alert-%d@example.com", user)
+	ctx := context.Background()
+	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.admin_user (id,tenant_id,username,email,status,local_login_enabled) VALUES($1,$2,$3,$4,1,FALSE)`,
+		user, tenant, fmt.Sprintf("monitor_alert_%d", user), email); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		for _, query := range []string{"DELETE FROM shared.admin_user WHERE tenant_id=$1", "DELETE FROM shared.job_alert_event WHERE tenant_id=$1"} {
+			if _, err := g.DB().Exec(context.Background(), query, tenant); err != nil {
+				t.Errorf("cleanup: %v", err)
+			}
+		}
+	})
+	return monitorAlertTenant{id: tenant, user: user, email: email,
+		ctx: bizctx.WithValues(ctx, bizctx.Values{TenantID: tenant, UserID: user, Username: "monitor_alert"})}
+}
+
+// useUpTenantAlertEmailBudget 写入本小时已发出的任务中心告警邮件，把租户的告警邮件额度用满。
+func useUpTenantAlertEmailBudget(t *testing.T, tenant string, count int) {
+	t.Helper()
+	if _, err := g.DB().Exec(context.Background(), `INSERT INTO shared.job_alert_event
+		(id,tenant_id,rule_id,job_id,execution_id,event_type,channel,receiver,dedupe_key,status,payload,scheduled_at,sent_at)
+		SELECT $1::bigint+g,$2,1,1,1,'failed','email','sent-placeholder','monitor-budget:'||($1::bigint+g),'sent','{}'::jsonb,NOW(),NOW()
+		FROM generate_series(1,$3::int) g`, utility.GenID()+1<<40, tenant, count); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func monitorAlertRuleInput(name string, channel string, receivers ...string) *model.MonitorAlertRuleSaveInput {
+	return &model.MonitorAlertRuleSaveInput{Name: name, Metric: "cron.failed_count", Comparator: ">", Threshold: 1000,
+		WindowMinutes: 60, ConsecutiveHits: 1, CooldownSeconds: 300, Channels: []string{channel}, Receivers: receivers, Status: 1}
+}
+
+// insertQueuedMonitorEmail 写入一个告警事件和一条待发送的邮件投递。
+func insertQueuedMonitorEmail(t *testing.T, tenant, receiver string) int64 {
+	t.Helper()
+	ctx := context.Background()
+	incident, delivery := utility.GenID(), utility.GenID()
+	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.monitor_alert_incident (id,tenant_id,rule_id,metric,status,current_value,threshold_value,dedupe_key,summary,started_at,last_seen_at)
+		VALUES($1,$2,1,'cron.failed_count','firing',5,1,$3,$4,NOW(),NOW())`, incident, tenant, fmt.Sprint(incident), "失败任务数 5 > 1"); err != nil {
+		t.Fatal(err)
+	}
+	key, err := jobpayload.Key(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ciphertext, err := jobpayload.EncryptText(key, tenant, delivery, jobpayload.PurposeMonitorAlertDeliveryReceiver, receiver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = g.DB().Exec(ctx, `INSERT INTO shared.monitor_alert_delivery (id,tenant_id,incident_id,channel,receiver_ciphertext,receiver_masked,status,scheduled_at)
+		VALUES($1,$2,$3,'email',$4,'m***','queued',NOW()-INTERVAL '1 minute')`, delivery, tenant, incident, ciphertext); err != nil {
+		t.Fatal(err)
+	}
+	return delivery
+}
+
+func deliveryState(t *testing.T, id int64) (string, string) {
+	t.Helper()
+	row, err := g.DB().GetOne(context.Background(), "SELECT status,error FROM shared.monitor_alert_delivery WHERE id=$1", id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return row["status"].String(), row["error"].String()
+}
+
+// 修复前监控告警的邮件接收人只校验格式：规则和测试渠道都能把平台发件账户的邮件发往任意外部地址。
+// 现在与任务中心一致，邮件接收人必须是本租户启用用户的邮箱。
+func TestMonitorAlertEmailReceiversMustBeTenantUsersPostgres(t *testing.T) {
+	tenant := newMonitorAlertTenant(t)
+	if _, err := Monitor().AlertRuleSave(tenant.ctx, monitorAlertRuleInput("外部邮箱", "email", "outsider@example.net")); err == nil || !strings.Contains(err.Error(), "本租户启用用户") {
+		t.Fatalf("an outside email receiver must be rejected, got %v", err)
+	}
+	if _, err := Monitor().AlertRuleSave(tenant.ctx, monitorAlertRuleInput("本租户邮箱", "email", strings.ToUpper(tenant.email))); err != nil {
+		t.Fatalf("a tenant user's email must be accepted: %v", err)
+	}
+	if _, err := Monitor().AlertChannelTest(tenant.ctx, "email", "outsider@example.net"); err == nil || !strings.Contains(err.Error(), "本租户启用用户") {
+		t.Fatalf("a test email to an outside address must be rejected before sending, got %v", err)
+	}
+}
+
+// 修复前测试渠道不受发信上限约束：按接口限流每小时仍能发出上千封测试邮件。
+// 现在测试邮件与任务中心、监控告警的邮件共用租户每小时的额度。
+func TestMonitorAlertTestEmailCountsTowardTheTenantBudgetPostgres(t *testing.T) {
+	tenant := newMonitorAlertTenant(t)
+	useUpTenantAlertEmailBudget(t, tenant.id, 100)
+	if _, err := Monitor().AlertChannelTest(tenant.ctx, "email", tenant.email); err == nil || !strings.Contains(err.Error(), "上限") {
+		t.Fatalf("a test email after the tenant used its hourly budget must be refused, got %v", err)
+	}
+}
+
+// 修复前监控告警投递不查发信额度，也不复查接收人：额度用满或接收人已不是本租户用户时照样发出。
+func TestMonitorAlertEmailDeliveriesAreScreenedPostgres(t *testing.T) {
+	tenant := newMonitorAlertTenant(t)
+	outsider := insertQueuedMonitorEmail(t, tenant.id, "outsider@example.net")
+	if err := Monitor().ProcessAlertDeliveries(context.Background()); err != nil && !errors.Is(err, context.Canceled) {
+		t.Logf("delivery errors: %v", err)
+	}
+	if status, reason := deliveryState(t, outsider); status != "cancelled" || !strings.Contains(reason, "本租户启用用户") {
+		t.Fatalf("an email to an outside address = %s %q, want cancelled", status, reason)
+	}
+
+	useUpTenantAlertEmailBudget(t, tenant.id, 100)
+	overBudget := insertQueuedMonitorEmail(t, tenant.id, tenant.email)
+	if err := Monitor().ProcessAlertDeliveries(context.Background()); err != nil {
+		t.Logf("delivery errors: %v", err)
+	}
+	if status, reason := deliveryState(t, overBudget); status != "cancelled" || !strings.Contains(reason, "上限") {
+		t.Fatalf("an email over the hourly budget = %s %q, want cancelled", status, reason)
+	}
+}
+
+// 修复前规则数没有上限、冷却可以为 0：一个租户能建出成千上万条每分钟都投递的规则，拖慢全平台的告警评估和投递。
+func TestMonitorAlertRulesAreCappedPostgres(t *testing.T) {
+	tenant := newMonitorAlertTenant(t)
+	fast := monitorAlertRuleInput("无冷却", "inbox", fmt.Sprint(tenant.user))
+	fast.CooldownSeconds = 0
+	if _, err := Monitor().AlertRuleSave(tenant.ctx, fast); err == nil {
+		t.Fatal("a rule without a cooldown must be rejected")
+	}
+	if _, err := g.DB().Exec(context.Background(), `INSERT INTO shared.monitor_alert_rule (id,tenant_id,name,metric,comparator,threshold,window_minutes,consecutive_hits,cooldown_seconds,receivers,status,sort)
+		SELECT $1::bigint+g,$2,'既有规则'||g,'cron.failed_count','>',1000,60,1,300,'[]'::jsonb,2,0 FROM generate_series(1,100) g`, utility.GenID()+1<<40, tenant.id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Monitor().AlertRuleSave(tenant.ctx, monitorAlertRuleInput("第 101 条", "inbox", fmt.Sprint(tenant.user))); err == nil || !strings.Contains(err.Error(), "上限") {
+		t.Fatalf("the 101st rule must be rejected, got %v", err)
+	}
+}
+
+// 修复前 id 为负数时用它直接当主键插入，建出的规则删不掉也改不了。按项目约定，id 不大于 0 一律新建并由服务端生成。
+func TestMonitorAlertRuleWithNegativeIdIsCreatedWithAServerIdPostgres(t *testing.T) {
+	tenant := newMonitorAlertTenant(t)
+	input := monitorAlertRuleInput("负数 ID", "inbox", fmt.Sprint(tenant.user))
+	input.Id = -1
+	id, err := Monitor().AlertRuleSave(tenant.ctx, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if id <= 0 {
+		t.Fatalf("the rule must get a server-generated id, got %d", id)
+	}
+	if err = Monitor().AlertRuleDelete(tenant.ctx, []int64{id}); err != nil {
+		t.Fatalf("the created rule must be deletable: %v", err)
+	}
+}
+
+// 修复前租户停用后，规则照常评估，排队中的告警照常对外投递。
+func TestDisabledTenantsAreNotEvaluatedOrDeliveredPostgres(t *testing.T) {
+	tenant := newMonitorAlertTenant(t)
+	ctx := context.Background()
+	rule := utility.GenID()
+	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.monitor_alert_rule (id,tenant_id,name,metric,comparator,threshold,window_minutes,consecutive_hits,cooldown_seconds,receivers,status,sort)
+		VALUES($1,$2,'停用租户规则','cron.failed_count','>=',0,60,1,300,'[]'::jsonb,1,0)`, rule, tenant.id); err != nil {
+		t.Fatal(err)
+	}
+	delivery := insertQueuedMonitorEmail(t, tenant.id, tenant.email)
+	if _, err := g.DB().Exec(ctx, "UPDATE public.tenant SET status=2 WHERE id=$1", tenant.id); err != nil {
+		t.Fatal(err)
+	}
+	_ = Monitor().EvaluateAlerts(ctx)
+	evaluated, err := g.DB().GetValue(ctx, "SELECT last_evaluated_at FROM shared.monitor_alert_rule WHERE id=$1", rule)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !evaluated.IsNil() {
+		t.Fatal("a disabled tenant's rules must not be evaluated")
+	}
+	if status, _ := deliveryState(t, delivery); status != "queued" {
+		t.Fatalf("a disabled tenant's deliveries must stay queued, got %s", status)
+	}
+}
+
+// 修复前事件详情一次读出全部投递；持续告警的事件每天新增上万条投递，详情接口会把它们整批读进内存。
+func TestAlertIncidentDetailLimitsDeliveriesPostgres(t *testing.T) {
+	tenant := newMonitorAlertTenant(t)
+	ctx := context.Background()
+	incident := utility.GenID()
+	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.monitor_alert_incident (id,tenant_id,rule_id,metric,status,current_value,threshold_value,dedupe_key,summary,started_at,last_seen_at)
+		VALUES($1,$2,1,'cron.failed_count','firing',5,1,'detail-limit','x',NOW(),NOW())`, incident, tenant.id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.monitor_alert_delivery (id,tenant_id,incident_id,channel,status,created_at)
+		SELECT $1::bigint+g,$2,$3,'inbox','sent',NOW()-g*INTERVAL '1 second' FROM generate_series(1,150) g`, utility.GenID()+1<<40, tenant.id, incident); err != nil {
+		t.Fatal(err)
+	}
+	item, err := Monitor().AlertIncidentDetail(tenant.ctx, incident)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(item.Deliveries) != 100 {
+		t.Fatalf("the detail must show the latest 100 deliveries, got %d", len(item.Deliveries))
+	}
+}
+
+// 修复前删除或停用规则不处理排队中的投递，已撤下的规则还会继续对外发送。
+func TestRemovingAlertRuleCancelsQueuedDeliveriesPostgres(t *testing.T) {
+	tenant := newMonitorAlertTenant(t)
+	ctx := context.Background()
+	for _, remove := range []string{"delete", "disable", "save-disabled"} {
+		id, err := Monitor().AlertRuleSave(tenant.ctx, monitorAlertRuleInput("撤下规则-"+remove, "inbox", fmt.Sprint(tenant.user)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		incident, delivery := utility.GenID(), utility.GenID()
+		if _, err = g.DB().Exec(ctx, `INSERT INTO shared.monitor_alert_incident (id,tenant_id,rule_id,metric,status,current_value,threshold_value,dedupe_key,summary,started_at,last_seen_at)
+			VALUES($1,$2,$3,'cron.failed_count','firing',5,1,$4,'x',NOW(),NOW())`, incident, tenant.id, id, remove); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = g.DB().Exec(ctx, `INSERT INTO shared.monitor_alert_delivery (id,tenant_id,incident_id,channel,status,scheduled_at) VALUES($1,$2,$3,'inbox','queued',NOW()+INTERVAL '1 minute')`,
+			delivery, tenant.id, incident); err != nil {
+			t.Fatal(err)
+		}
+		switch remove {
+		case "delete":
+			err = Monitor().AlertRuleDelete(tenant.ctx, []int64{id})
+		case "disable":
+			err = Monitor().AlertRuleStatus(tenant.ctx, []int64{id}, 2)
+		default:
+			input := monitorAlertRuleInput("撤下规则-"+remove, "inbox", fmt.Sprint(tenant.user))
+			input.Id, input.Status = id, 2
+			_, err = Monitor().AlertRuleSave(tenant.ctx, input)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if status, _ := deliveryState(t, delivery); status != "cancelled" {
+			t.Fatalf("%s: the queued delivery must be cancelled, got %s", remove, status)
+		}
+	}
+}
+
+// 修复前所有租户串行投递、没有时间预算：一个租户不响应的 webhook 能拖住后面所有租户。
+// 现在单个租户超过本轮时间预算后，已领取未发送的投递放回队列。
+func TestMonitorAlertDispatchReleasesDeliveriesAfterTheTenantBudgetPostgres(t *testing.T) {
+	tenant := newMonitorAlertTenant(t)
+	ctx := context.Background()
+	ids := []int64{utility.GenID(), utility.GenID(), utility.GenID()}
+	for index, id := range ids {
+		if _, err := g.DB().Exec(ctx, `INSERT INTO shared.monitor_alert_delivery (id,tenant_id,incident_id,channel,status,scheduled_at)
+			VALUES($1,$2,1,'inbox','queued',NOW()-$3::int*INTERVAL '1 second')`, id, tenant.id, len(ids)-index); err != nil {
+			t.Fatal(err)
+		}
+	}
+	delivered := 0
+	slow := func(context.Context, entity.MonitorAlertDelivery) error {
+		delivered++
+		time.Sleep(100 * time.Millisecond)
+		return nil
+	}
+	if err := processTenantAlertDeliveries(ctx, tenant.id, time.Now().Add(50*time.Millisecond), slow); err != nil {
+		t.Fatal(err)
+	}
+	if delivered != 1 {
+		t.Fatalf("delivered %d deliveries after the budget expired, want 1", delivered)
+	}
+	statuses := make([]string, 0, len(ids))
+	for _, id := range ids {
+		status, _ := deliveryState(t, id)
+		statuses = append(statuses, status)
+	}
+	if strings.Join(statuses, ",") != "sent,queued,queued" {
+		t.Fatalf("delivery statuses = %v, want the unsent deliveries released to the queue", statuses)
+	}
+}
+
+func TestMonitorAlertTenantsAreDispatchedConcurrently(t *testing.T) {
+	release := make(chan struct{})
+	finished := make(chan string, 3)
+	done := make(chan error, 1)
+	go func() {
+		done <- runMonitorTenantsConcurrently([]string{"slow", "fast", "failing"}, 2, func(tenant string) error {
+			if tenant == "slow" {
+				<-release
+			}
+			finished <- tenant
+			if tenant == "failing" {
+				return errors.New("boom")
+			}
+			return nil
+		})
+	}()
+	for _, want := range []string{"fast", "failing"} {
+		select {
+		case got := <-finished:
+			if got != want {
+				t.Fatalf("finished %s, want %s while the slow tenant is still running", got, want)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("a slow tenant blocked the others")
+		}
+	}
+	close(release)
+	if err := <-done; err == nil || !strings.Contains(err.Error(), "failing") {
+		t.Fatalf("the failing tenant must be reported, got %v", err)
+	}
+}
+
+// 测试邮件登记后进程中断时停在“发送中”：超时后取消，不能被当成告警投递重新领取，也不能一直占着额度。
+func TestStaleTestEmailIsCancelledNotRequeuedPostgres(t *testing.T) {
+	tenant := newMonitorAlertTenant(t)
+	ctx := context.Background()
+	id := utility.GenID()
+	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.monitor_alert_delivery (id,tenant_id,incident_id,channel,status,scheduled_at,updated_at)
+		VALUES($1,$2,0,'email','sending',NOW()-INTERVAL '1 hour',NOW()-INTERVAL '1 hour')`, id, tenant.id); err != nil {
+		t.Fatal(err)
+	}
+	if err := processTenantAlertDeliveries(ctx, tenant.id, time.Now().Add(time.Minute), func(context.Context, entity.MonitorAlertDelivery) error {
+		t.Error("a test email must never be delivered as an alert")
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if status, reason := deliveryState(t, id); status != "cancelled" || !strings.Contains(reason, "测试邮件") {
+		t.Fatalf("a stale test email = %s %q, want cancelled", status, reason)
+	}
+}
+
+// 投递在各租户自己的 goroutine 里运行，一个租户的 panic 不能让整个进程退出。
+func TestMonitorAlertTenantPanicIsRecovered(t *testing.T) {
+	err := runMonitorTenantsConcurrently([]string{"panicking", "healthy"}, 2, func(tenant string) error {
+		if tenant == "panicking" {
+			panic("boom")
+		}
+		return nil
+	})
+	if err == nil || !strings.Contains(err.Error(), "panicking") {
+		t.Fatalf("the panic must be reported as the tenant's error, got %v", err)
+	}
+}

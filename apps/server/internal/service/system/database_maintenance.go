@@ -47,9 +47,10 @@ var tenantRetentionTargets = map[string]tenantRetentionTarget{
 	"sms_send_log":            {TimeColumn: "created_at", Predicate: "status IN ('sent','failed','unknown')"},
 	// 附件还在（含回收站）时，已完成的记录就是文件的存储定位快照，必须保留。
 	"sys_attachment_delete_queue": {TimeColumn: "processed_at", Predicate: "status IN ('done','cancelled') AND NOT EXISTS (SELECT 1 FROM sys_attachment a WHERE a.tenant_id=sys_attachment_delete_queue.tenant_id AND a.id=sys_attachment_delete_queue.attachment_id)"},
-	"monitor_alert_delivery":      {TimeColumn: "updated_at", Predicate: "status IN ('sent','cancelled')"},
-	"sys_export_task":             {TimeColumn: "updated_at", Predicate: "status IN ('failed','cancelled','expired') AND attachment_id=0"},
-	"config_instance":             {TimeColumn: "last_seen_at"},
+	// 用尽重试次数（5 次）的失败投递不会再发送，和已发送、已取消的一样按保留期清理；排队中和发送中的保留。
+	"monitor_alert_delivery": {TimeColumn: "updated_at", Predicate: "status IN ('sent','cancelled') OR (status='failed' AND retry_count >= 5)"},
+	"sys_export_task":        {TimeColumn: "updated_at", Predicate: "status IN ('failed','cancelled','expired') AND attachment_id=0"},
+	"config_instance":        {TimeColumn: "last_seen_at"},
 	// 长轮询只取每个命名空间最新的通知 ID（MAX(id)），已被同一命名空间更新通知取代的旧消息不再被读取；
 	// 每个命名空间最新的一条无论多旧都保留，长期没有发布的命名空间在首次订阅（-1）时仍能拿到当前通知 ID。
 	"config_release_message": {TimeColumn: "created_at", Predicate: "EXISTS (SELECT 1 FROM config_release_message newer WHERE newer.tenant_id=config_release_message.tenant_id AND newer.namespace_id=config_release_message.namespace_id AND newer.id>config_release_message.id)"},
@@ -68,7 +69,8 @@ func buildTenantRetentionDeleteSQL(table, timeColumn string) (string, error) {
 	}
 	predicate := ""
 	if target.Predicate != "" {
-		predicate = " AND " + target.Predicate
+		// 加括号：条件里有 OR 时不能和前面的租户、时间条件串在一起。
+		predicate = " AND (" + target.Predicate + ")"
 	}
 	return fmt.Sprintf(`
 		WITH victims AS (

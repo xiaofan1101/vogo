@@ -147,23 +147,27 @@ func (s *sCronEngine) executeCronRun(parent context.Context, run cronExecution) 
 			runErr = runCronHandlerWithLease(ctx, fn, 10*time.Second, func(ctx context.Context) error { return renewCronExecution(ctx, run) })
 		}
 	}
-	status, diagnostic := cronSucceeded, ""
+	// 入库的错误会经任务列表和日志详情返回前端，只存 safelog.PublicError（不带堆栈和 SQL）；完整诊断只写服务端日志。
+	status, publicError := cronSucceeded, ""
 	if runErr != nil {
-		status, diagnostic = cronFailed, safelog.DiagnosticError(runErr)
+		status, publicError = cronFailed, safelog.PublicError(runErr, cronPublicErrorLimit)
 		if ctx.Err() != nil || errors.Is(runErr, errCronLeaseLost) {
 			status = cronUnknown
 		}
-		g.Log().Errorf(parent, "定时任务执行失败 id=%d tenant=%s error=%s", run.Id, run.TenantId, diagnostic)
+		g.Log().Errorf(parent, "定时任务执行失败 id=%d tenant=%s error=%s", run.Id, run.TenantId, safelog.DiagnosticError(runErr))
 	}
 	finish, done := context.WithTimeout(context.WithoutCancel(parent), 10*time.Second)
 	defer done()
-	err := finishCronExecution(finish, run, status, diagnostic, time.Since(started).Milliseconds())
+	err := finishCronExecution(finish, run, status, publicError, time.Since(started).Milliseconds())
 	if err != nil {
 		g.Log().Errorf(parent, "定时任务结果落库失败 id=%d error=%s", run.Id, safelog.DiagnosticError(err))
 	}
 }
 
-func finishCronExecution(ctx context.Context, run cronExecution, status int, diagnostic string, duration int64) error {
+// cronPublicErrorLimit 是执行日志里错误文本的最大字符数，与队列、短信记录的错误一致。
+const cronPublicErrorLimit = 500
+
+func finishCronExecution(ctx context.Context, run cronExecution, status int, publicError string, duration int64) error {
 	return tenancy.Service().WithTenantContext(ctx, run.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		// Keep the same definition -> execution lock order as edit/claim. Include
 		// soft-deleted definitions so a concurrent edit cannot race finalization.
@@ -177,7 +181,7 @@ func finishCronExecution(ctx context.Context, run cronExecution, status int, dia
 			AND EXISTS (SELECT 1 FROM sys_cron c WHERE c.tenant_id=l.tenant_id AND c.id=l.task_id AND c.deleted_at IS NULL
 			AND c.definition_version=l.definition_version AND (l.trigger_kind<>'scheduled' OR c.status=1))
 			AND EXISTS (SELECT 1 FROM public.tenant t WHERE t.id=l.tenant_id AND t.status=1 AND t.deleted_at IS NULL)`,
-			run.TenantId, run.Id, run.LeaseOwner, status, diagnostic, duration)
+			run.TenantId, run.Id, run.LeaseOwner, status, publicError, duration)
 		if err != nil {
 			return err
 		}

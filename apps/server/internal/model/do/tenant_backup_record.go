@@ -26,7 +26,6 @@ type TenantBackupRecord struct {
 	UpdatedAt     *gtime.Time //
 	Driver        any         // 备份文件存储驱动: local/s3/minio/oss
 	ObjectKey     any         // 对象存储 Key，本地存储时为本地路径
-	Url           any         // 对象存储公开访问地址，可为空
 	Attempts      any         // 已领取执行次数，恢复重试也计入
 	LeaseToken    any         // 当前执行租约标识，防止过期执行者覆盖结果
 	LeaseUntil    *gtime.Time // 当前执行租约到期时间

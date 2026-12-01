@@ -23,6 +23,7 @@ import (
 	notificationinbox "vogo/internal/service/notification/inbox"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/tenancy"
+	tenantvalidation "vogo/internal/tenancy/validation"
 	"vogo/utility"
 )
 
@@ -195,18 +196,29 @@ func (s *sTenantRuntime) getEffectiveQuotaLimit(ctx context.Context, tenantId, k
 		return overrideVal.Int64(), nil
 	}
 
+	// 平台租户没有套餐，用户数和存储不限（覆盖值仍然生效）。
+	if tenantvalidation.IsPlatformTenant(tenantId) {
+		return 0, nil
+	}
 	column, _ := QuotaColumn(key)
-	packageVal, err := g.DB().Ctx(ctx).Raw(
-		fmt.Sprintf(`SELECT COALESCE(tp.%s, 0)
+	var row struct {
+		HasPackage bool  `json:"has_package"`
+		Limit      int64 `json:"quota_limit"`
+	}
+	if err := g.DB().Ctx(ctx).Raw(
+		fmt.Sprintf(`SELECT tp.id IS NOT NULL AS has_package, COALESCE(tp.%s, 0) AS quota_limit
 			FROM public.tenant t
 			LEFT JOIN public.tenant_package tp ON tp.id = t.package_id AND tp.deleted_at IS NULL
 			WHERE t.id = $1 AND t.deleted_at IS NULL`, column),
 		tenantId,
-	).Value()
-	if err != nil {
+	).Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
 		return 0, err
 	}
-	return packageVal.Int64(), nil
+	// 套餐缺失时 0 不能当作“不限”：按拒绝处理，等平台为租户重新指定套餐。
+	if !row.HasPackage {
+		return 0, gerror.NewCode(gcode.New(consts.CodeQuotaExceeded, "", nil), "租户套餐不存在或已删除，请联系平台管理员")
+	}
+	return row.Limit, nil
 }
 
 func (s *sTenantRuntime) getQuotaUsage(ctx context.Context, tenantId, key string) (int64, error) {

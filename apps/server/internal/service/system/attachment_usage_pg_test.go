@@ -2,6 +2,7 @@ package system
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"testing"
 
@@ -15,6 +16,19 @@ import (
 // 文件数只算未删除的文件；占用空间含回收站里的文件，与存储配额的计算一致。
 func TestAttachmentUsageCountsActiveFilesAndRecycledSpacePostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
+	// 租户必须有套餐才能计算配额（套餐缺失按拒绝处理）；这个套餐不限存储。
+	packageID := fmt.Sprint(utility.GenID())
+	if _, err := g.DB().Exec(context.Background(), "INSERT INTO public.tenant_package (id,name,code,status) VALUES ($1,$1,$1,1)", packageID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.DB().Exec(context.Background(), "UPDATE public.tenant SET package_id=$2 WHERE id=$1", tenantID, packageID); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = g.DB().Exec(context.Background(), "UPDATE public.tenant SET package_id=NULL WHERE id=$1", tenantID)
+		_, _ = g.DB().Exec(context.Background(), "DELETE FROM public.tenant_package WHERE id=$1", packageID)
+		_, _ = g.DB().Exec(context.Background(), "DELETE FROM shared.sys_attachment WHERE tenant_id=$1", tenantID)
+	})
 	for _, row := range []struct {
 		size    int64
 		deleted bool

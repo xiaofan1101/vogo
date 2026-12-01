@@ -2048,6 +2048,33 @@
         },
         "type": "object"
       },
+      "admin.commerce.CommerceOrderCloseReq": {
+        "properties": {
+          "orderId": {
+            "maxLength": 32,
+            "type": "string"
+          }
+        },
+        "required": [
+          "orderId"
+        ],
+        "type": "object"
+      },
+      "admin.commerce.CommerceOrderCloseRes": {
+        "properties": {
+          "expireAt": {
+            "type": "string"
+          },
+          "orderId": {
+            "type": "string"
+          },
+          "status": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "admin.commerce.CommerceOrderCreateReq": {
         "properties": {
           "currency": {
@@ -21103,9 +21130,6 @@
           "id": {
             "type": "string"
           },
-          "path": {
-            "type": "string"
-          },
           "size": {
             "format": "int64",
             "type": "integer"
@@ -21134,6 +21158,9 @@
           "error": {
             "type": "string"
           },
+          "fileName": {
+            "type": "string"
+          },
           "finishedAt": {
             "type": "string"
           },
@@ -21141,9 +21168,6 @@
             "type": "string"
           },
           "nextAttemptAt": {
-            "type": "string"
-          },
-          "path": {
             "type": "string"
           },
           "remark": {
@@ -21163,9 +21187,6 @@
             "type": "string"
           },
           "type": {
-            "type": "string"
-          },
-          "url": {
             "type": "string"
           }
         },
@@ -21404,9 +21425,7 @@
         },
         "required": [
           "contactName",
-          "expireAt",
-          "name",
-          "packageId"
+          "name"
         ],
         "type": "object"
       },
@@ -55693,6 +55712,97 @@
         "x-permission": "tenant:commerce:invoice",
         "x-request-type": "CommerceInvoiceStatusReq",
         "x-response-type": "CommerceInvoiceStatusRes"
+      }
+    },
+    "/api/v1/admin/platform/commerce/order/close": {
+      "post": {
+        "operationId": "CommerceOrderClose",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.commerce.CommerceOrderCloseReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.commerce.CommerceOrderCloseRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "关闭待支付订单",
+        "tags": [
+          "商业化"
+        ],
+        "x-permission": "tenant:commerce:order",
+        "x-request-type": "CommerceOrderCloseReq",
+        "x-response-type": "CommerceOrderCloseRes"
       }
     },
     "/api/v1/admin/platform/commerce/order/create": {

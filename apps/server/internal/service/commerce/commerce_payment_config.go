@@ -41,11 +41,25 @@ var paymentConfigSecretFields = map[string]bool{
 	"privateKey":         true,
 }
 
-func paymentConfigAuditSummary(enabled, manualConfirm bool) map[string]any {
+// paymentConfigAuditFields 是写进平台审计的支付配置：只含非密钥字段，网关和接口地址、商户标识的变化都能追溯。
+func paymentConfigAuditFields(cfg paymentProviderConfig) map[string]any {
 	return map[string]any{
-		"enabled":       enabled,
-		"manualConfirm": manualConfirm,
+		"name": cfg.Name, "enabled": cfg.Enabled, "manualConfirm": cfg.ManualConfirm,
+		"appId": cfg.AppId, "notifyUrl": cfg.NotifyUrl, "gatewayUrl": cfg.GatewayUrl, "baseUrl": cfg.BaseUrl,
+		"mchId": cfg.MchId, "merchantSerialNo": cfg.MerchantSerialNo,
 	}
+}
+
+// paymentConfigReplacedSecrets 返回本次提交了新值的密钥字段名（空值表示保留原值），审计只记字段名，不记密钥内容。
+func paymentConfigReplacedSecrets(values map[string]string) []string {
+	replaced := make([]string, 0)
+	for field, value := range values {
+		if paymentConfigSecretFields[field] && strings.TrimSpace(value) != "" {
+			replaced = append(replaced, field)
+		}
+	}
+	sort.Strings(replaced)
+	return replaced
 }
 
 func (s *sCommerce) PaymentConfig(ctx context.Context, req *model.CommercePaymentConfigInput) (*model.CommercePaymentConfigOutput, error) {
@@ -72,10 +86,25 @@ func (s *sCommerce) PaymentConfigSave(ctx context.Context, req *model.CommercePa
 		return nil, err
 	}
 	code := cfg.Code
+	for _, address := range []string{req.GatewayUrl, req.BaseUrl} {
+		if err := validatePaymentProviderURL(code, address); err != nil {
+			return nil, err
+		}
+	}
 	values := paymentProviderConfigSaveValues(req)
 	key, err := paymentConfigKey(ctx)
 	if err != nil {
 		return nil, err
+	}
+	before, err := paymentProviderConfigFromCtx(ctx, code)
+	if err != nil {
+		return nil, err
+	}
+	after := before
+	for field, value := range values {
+		if !paymentConfigSecretFields[field] {
+			applyPaymentProviderConfigValue(&after, field, strings.TrimSpace(value))
+		}
 	}
 
 	userId := bizctx.UserID(ctx)
@@ -94,8 +123,10 @@ func (s *sCommerce) PaymentConfigSave(ctx context.Context, req *model.CommercePa
 			return nil, err
 		}
 	}
+	afterAudit := paymentConfigAuditFields(after)
+	afterAudit["replacedFields"] = paymentConfigReplacedSecrets(values)
 	if auditErr := systemservice.Audit().RecordPlatform(
-		ctx, "commerce_payment_config", "save", code, nil, paymentConfigAuditSummary(req.Enabled, req.ManualConfirm),
+		ctx, "commerce_payment_config", "save", code, paymentConfigAuditFields(before), afterAudit,
 	); auditErr != nil {
 		g.Log().Errorf(ctx, "记录支付配置平台审计失败 provider=%s error=%s", code, safelog.DiagnosticError(auditErr))
 	}

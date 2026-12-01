@@ -84,6 +84,7 @@ var routeClasses = map[string]Class{
 	"POST /api/v1/admin/member/oauth/revoke/retry":                 ClassAdminCostlyWrite,
 	"POST /api/v1/admin/sms/send":                                  ClassAdminCostlyWrite,
 	"POST /api/v1/admin/platform/commerce/payment/reconcile":       ClassAdminCostlyWrite,
+	"POST /api/v1/admin/platform/commerce/order/close":             ClassAdminCostlyWrite,
 	"POST /api/v1/admin/monitor/alert-rules/test-channel":          ClassAdminCostlyWrite,
 	"POST /api/v1/admin/storage-config/test":                       ClassAdminCostlyWrite,
 	"POST /api/v1/admin/identity-source/test":                      ClassAdminCostlyWrite,

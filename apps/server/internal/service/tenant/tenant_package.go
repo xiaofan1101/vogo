@@ -198,31 +198,49 @@ func (s *sTenantPackage) Delete(ctx context.Context, ids []string) error {
 	userId := bizctx.UserID(ctx)
 
 	for _, id := range ids {
-		// 检查是否有关联的启用中租户
-		count, err := dbmodel.Public(ctx, dao.Tenant).
-			Where(do.Tenant{PackageId: id, Status: consts.TenantStatusEnabled}).
-			Count()
-		if err != nil {
-			return err
-		}
-		if count > 0 {
-			return inputerror.Invalid("套餐下存在启用中的租户，无法删除")
-		}
-
-		if _, err = dbmodel.Public(ctx, dao.TenantPackage).
-			Where(do.TenantPackage{Id: id}).
-			Data(do.TenantPackage{DeletedBy: userId}).
-			Update(); err != nil {
-			return err
-		}
-		if _, err = dbmodel.Public(ctx, dao.TenantPackage).
-			Where(do.TenantPackage{Id: id}).
-			Delete(); err != nil {
+		if err := deleteTenantPackage(ctx, id, userId); err != nil {
 			return err
 		}
 		_ = systemservice.Audit().RecordPlatform(ctx, "tenant_package", "delete", id, nil, map[string]interface{}{"deletedBy": userId})
 	}
 	return nil
+}
+
+// deleteTenantPackage 先对套餐行加排他锁再检查引用：给租户分配套餐、下单、付款都对套餐行加共享锁（lockTenantPackageTx），
+// 删除会等它们提交后再检查，不会在检查之后又冒出指向它的租户或订单。
+// 还在用这个套餐的租户（含停用、过期，以及删除后未清除、仍可恢复的归档租户）或待支付订单存在时都不能删除：
+// 套餐缺失时租户配额无法计算，续费、恢复或付款后租户也拿不到套餐。
+func deleteTenantPackage(ctx context.Context, id string, userId int64) error {
+	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		locked, err := dbmodel.PublicTX(ctx, tx, dao.TenantPackage).Fields("id").Where(do.TenantPackage{Id: id}).WhereNull("deleted_at").LockUpdate().Value()
+		if err != nil && !dbmodel.IsNoRows(err) {
+			return err
+		}
+		if locked.IsEmpty() {
+			return inputerror.Invalid("套餐不存在或已删除")
+		}
+		tenants, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Unscoped().Where(do.Tenant{PackageId: id}).WhereNot("archive_status", "purged").Count()
+		if err != nil {
+			return err
+		}
+		if tenants > 0 {
+			return inputerror.Invalid("套餐下还有租户（含已删除未清除的租户），无法删除")
+		}
+		pending, err := dbmodel.PublicTX(ctx, tx, dao.TenantOrder).
+			Where(do.TenantOrder{PackageId: id, Status: consts.TenantOrderStatusPending}).WhereNull("deleted_at").
+			Count()
+		if err != nil {
+			return err
+		}
+		if pending > 0 {
+			return inputerror.Invalid("套餐还有待支付的订单，无法删除")
+		}
+		if _, err = dbmodel.PublicTX(ctx, tx, dao.TenantPackage).Where(do.TenantPackage{Id: id}).Data(do.TenantPackage{DeletedBy: userId}).Update(); err != nil {
+			return err
+		}
+		_, err = dbmodel.PublicTX(ctx, tx, dao.TenantPackage).Where(do.TenantPackage{Id: id}).Delete()
+		return err
+	})
 }
 
 // SetStatus 修改套餐状态
@@ -297,10 +315,12 @@ func (s *sTenantPackage) Sync(ctx context.Context, req *model.TenantPackageSyncI
 		return nil, err
 	}
 
+	// 平台租户的菜单是所有租户菜单的模板，不能按套餐同步（带 removeMissing 时会删掉平台菜单）。
 	var tenants []tenancy.ScopeInfo
 	err = dbmodel.Public(ctx, dao.Tenant).
 		Fields("id, schema_mode, schema_name").
 		Where(do.Tenant{PackageId: req.Id}).
+		WhereNot("id", consts.DefaultTenantId).
 		Order("id ASC").
 		Scan(&tenants)
 	if err != nil {

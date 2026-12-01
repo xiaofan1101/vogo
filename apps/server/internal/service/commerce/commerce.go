@@ -33,13 +33,15 @@ import (
 	systemconfig "vogo/internal/service/system/config"
 	tenantrenewal "vogo/internal/service/tenant/renewal"
 	"vogo/internal/tenancy"
+	tenantvalidation "vogo/internal/tenancy/validation"
+	"vogo/internal/utility/weburl"
 	"vogo/utility"
 )
 
 const (
-	commerceOrderStatusPending = 1
-	commerceOrderStatusPaid    = 2
-	commerceOrderStatusClosed  = 3
+	commerceOrderStatusPending = consts.TenantOrderStatusPending
+	commerceOrderStatusPaid    = consts.TenantOrderStatusPaid
+	commerceOrderStatusClosed  = consts.TenantOrderStatusClosed
 
 	commerceInvoiceStatusApplied  = "applied"
 	commerceInvoiceStatusIssued   = "issued"
@@ -210,10 +212,8 @@ func normalizeCommerceInvoiceStatus(status string) (string, error) {
 	}
 }
 
+// canTransitCommerceInvoiceStatus 只允许向前流转；同状态重入也不允许，否则已开发票的号码、附件会被重新提交的值改写。
 func canTransitCommerceInvoiceStatus(from, to string) bool {
-	if from == to {
-		return true
-	}
 	switch from {
 	case commerceInvoiceStatusApplied:
 		return to == commerceInvoiceStatusIssued || to == commerceInvoiceStatusRejected
@@ -247,6 +247,9 @@ func normalizeCommerceInvoiceFile(attachmentIDValue string, fileURL string) (int
 	fileURL = strings.TrimSpace(fileURL)
 	if len(fileURL) > 512 {
 		return 0, "", gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "电子发票文件地址不能超过512个字符")
+	}
+	if err = weburl.Validate(fileURL, "电子发票文件地址"); err != nil {
+		return 0, "", err
 	}
 	return attachmentId, fileURL, nil
 }
@@ -354,6 +357,9 @@ func (s *sCommerce) OrderList(ctx context.Context, req *model.CommerceOrderListI
 }
 
 func (s *sCommerce) OrderCreate(ctx context.Context, req *model.CommerceOrderCreateInput) (*model.CommerceOrderCreateOutput, error) {
+	if err := tenantvalidation.RejectPlatformTenant(req.TenantId, "下单"); err != nil {
+		return nil, err
+	}
 	var tenant struct {
 		Id   string `json:"id"`
 		Name string `json:"name"`
@@ -365,40 +371,51 @@ func (s *sCommerce) OrderCreate(ctx context.Context, req *model.CommerceOrderCre
 		Scan(&tenant); err != nil && !dbmodel.IsNoRows(err) {
 		return nil, err
 	}
-	var tenantPackage struct {
-		Id                string `json:"id"`
-		Name              string `json:"name"`
-		MonthlyPriceCents int64  `json:"monthly_price_cents"`
-	}
-	if err := dbmodel.Public(ctx, dao.TenantPackage).
-		Fields("id, name, COALESCE(monthly_price_cents, 0) AS monthly_price_cents").
-		Where(do.TenantPackage{Id: req.PackageId}).
-		WhereNull("deleted_at").
-		Scan(&tenantPackage); err != nil && !dbmodel.IsNoRows(err) {
-		return nil, err
-	}
-	if tenant.Id == "" || tenantPackage.Id == "" {
+	if tenant.Id == "" {
 		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "租户或套餐不存在")
-	}
-
-	unitAmount := req.UnitAmountCents
-	if unitAmount == 0 {
-		unitAmount = tenantPackage.MonthlyPriceCents
-	}
-	amount, err := calculateOrderAmountCents(unitAmount, req.Months)
-	if err != nil {
-		return nil, err
 	}
 
 	now := time.Now().UTC()
 	id := fmt.Sprintf("%d", utility.GenID())
 	orderNo := buildCommerceOrderNo(req.TenantId, now, utility.GenID()%1000000)
-	subject := normalizeCommerceSubject(req.Subject, tenant.Name, tenantPackage.Name, req.Months)
-	_, err = dbmodel.Public(ctx, dao.TenantOrder).Data(do.TenantOrder{
-		Id: id, OrderNo: orderNo, TenantId: req.TenantId, PackageId: req.PackageId,
-		Subject: subject, AmountCents: amount, Currency: normalizeCommerceCurrency(req.Currency),
-		Months: req.Months, Status: commerceOrderStatusPending, CreatedBy: bizctx.UserID(ctx),
-	}).Insert()
+	var amount int64
+	// 套餐行加共享锁直到订单写入提交：删除套餐先加排他锁再检查待支付订单，不会在检查之后又冒出指向它的订单。
+	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		// 租户行加共享锁：删除租户先锁租户行再检查待支付订单，不会在检查之后又冒出这个租户的订单。
+		lockedTenant, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Fields("id").Where(do.Tenant{Id: req.TenantId}).WhereNull("deleted_at").LockShared().Value()
+		if err != nil && !dbmodel.IsNoRows(err) {
+			return err
+		}
+		if lockedTenant.IsEmpty() {
+			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "租户或套餐不存在")
+		}
+		var tenantPackage struct {
+			Id                string `json:"id"`
+			Name              string `json:"name"`
+			MonthlyPriceCents int64  `json:"monthly_price_cents"`
+		}
+		if err := tx.Ctx(ctx).Raw(`SELECT id, name, COALESCE(monthly_price_cents, 0) AS monthly_price_cents
+			FROM public.tenant_package WHERE id=$1 AND deleted_at IS NULL FOR SHARE`, req.PackageId).Scan(&tenantPackage); err != nil && !dbmodel.IsNoRows(err) {
+			return err
+		}
+		if tenantPackage.Id == "" {
+			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "租户或套餐不存在")
+		}
+		unitAmount := req.UnitAmountCents
+		if unitAmount == 0 {
+			unitAmount = tenantPackage.MonthlyPriceCents
+		}
+		if amount, err = calculateOrderAmountCents(unitAmount, req.Months); err != nil {
+			return err
+		}
+		subject := normalizeCommerceSubject(req.Subject, tenant.Name, tenantPackage.Name, req.Months)
+		_, err = dbmodel.PublicTX(ctx, tx, dao.TenantOrder).Data(do.TenantOrder{
+			Id: id, OrderNo: orderNo, TenantId: req.TenantId, PackageId: req.PackageId,
+			Subject: subject, AmountCents: amount, Currency: normalizeCommerceCurrency(req.Currency),
+			Months: req.Months, Status: commerceOrderStatusPending, CreatedBy: bizctx.UserID(ctx),
+		}).Insert()
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -466,6 +483,18 @@ func (s *sCommerce) completeOrderPayment(ctx context.Context, orderId, provider,
 		if order.Status == commerceOrderStatusPaid {
 			result.Status = commerceOrderStatusPaid
 			return nil
+		}
+		// 平台租户没有套餐和到期时间；订单的套餐必须仍然存在（删除套餐时会检查待支付订单），否则付款后租户配额无法计算。
+		if err := tenantvalidation.RejectPlatformTenant(order.TenantId, "开通套餐"); err != nil {
+			return err
+		}
+		// 套餐行加共享锁：删除套餐会等这笔付款提交，且待支付订单存在时删除会被拒绝，正常情况下这里总能找到套餐。
+		lockedPackage, err := tx.Ctx(ctx).Raw("SELECT id FROM public.tenant_package WHERE id=$1 AND deleted_at IS NULL FOR SHARE", order.PackageId).Value()
+		if err != nil && !dbmodel.IsNoRows(err) {
+			return err
+		}
+		if lockedPackage.IsEmpty() {
+			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "订单的套餐不存在或已删除")
 		}
 
 		now := time.Now().UTC()
@@ -961,9 +990,26 @@ func (s *sCommerce) InvoiceApply(ctx context.Context, req *model.CommerceInvoice
 		if order.Id == "" || order.Status != commerceOrderStatusPaid {
 			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "只能为已支付订单申请发票")
 		}
-		_, err := dbmodel.PublicTX(ctx, tx, dao.TenantInvoice).Data(do.TenantInvoice{
+		// 订单行锁与退款创建串行：可开票金额 = 订单金额 - 有效发票（已申请、已开具） - 已退款和退款中的金额。
+		invoiced, err := dbmodel.PublicTX(ctx, tx, dao.TenantInvoice).Where(do.TenantInvoice{TenantId: order.TenantId, OrderId: order.Id}).
+			WhereIn("status", []string{commerceInvoiceStatusApplied, commerceInvoiceStatusIssued}).WhereNull("deleted_at").
+			Fields("COALESCE(SUM(amount_cents),0)").Value()
+		if err != nil {
+			return err
+		}
+		refunded, err := dbmodel.PublicTX(ctx, tx, dao.TenantRefund).Where(do.TenantRefund{TenantId: order.TenantId, OrderId: order.Id}).
+			WhereIn("status", []string{commerceRefundPending, commerceRefundProcessing, commerceRefundSuccess, commerceRefundAbnormal}).
+			Fields("COALESCE(SUM(amount_cents),0)").Value()
+		if err != nil {
+			return err
+		}
+		available := order.AmountCents - invoiced.Int64() - refunded.Int64()
+		if available <= 0 {
+			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "订单已无可开票金额")
+		}
+		_, err = dbmodel.PublicTX(ctx, tx, dao.TenantInvoice).Data(do.TenantInvoice{
 			Id: id, TenantId: order.TenantId, OrderId: order.Id, Title: req.Title,
-			TaxNo: req.TaxNo, AmountCents: order.AmountCents, Status: commerceInvoiceStatusApplied,
+			TaxNo: req.TaxNo, AmountCents: available, Status: commerceInvoiceStatusApplied,
 			Remark: req.Remark, CreatedBy: bizctx.UserID(ctx),
 		}).Insert()
 		return err
@@ -1015,14 +1061,14 @@ func (s *sCommerce) InvoiceStatus(ctx context.Context, req *model.CommerceInvoic
 		now := time.Now().UTC()
 		updateResult, err := tx.ExecContext(ctx, `
 				UPDATE public.tenant_invoice
-			   SET status = $1,
-			       invoice_no = CASE WHEN $1 = 'issued' THEN $2 ELSE invoice_no END,
-			       issued_at = CASE WHEN $1 = 'issued' THEN $3 ELSE issued_at END,
+			   SET status = $1::text,
+			       invoice_no = CASE WHEN $1::text = 'issued' THEN $2 ELSE invoice_no END,
+			       issued_at = CASE WHEN $1::text = 'issued' THEN $3 ELSE issued_at END,
 			       remark = $4,
 			       updated_by = $5,
 			       updated_at = $3,
-			       attachment_id = CASE WHEN $1 = 'issued' THEN $7 ELSE attachment_id END,
-			       file_url = CASE WHEN $1 = 'issued' THEN $8 ELSE file_url END
+			       attachment_id = CASE WHEN $1::text = 'issued' THEN $7 ELSE attachment_id END,
+			       file_url = CASE WHEN $1::text = 'issued' THEN $8 ELSE file_url END
 				 WHERE id = $6 AND tenant_id = $9 AND deleted_at IS NULL
 			`, status, invoiceNo, now, req.Remark, bizctx.UserID(ctx), invoice.Id, attachmentId, fileURL, invoice.TenantId)
 		if err != nil {
@@ -1091,6 +1137,9 @@ func (s *sCommerce) ContractSave(ctx context.Context, req *model.CommerceContrac
 	}
 	attachmentId, err := normalizeCommerceAttachmentID(req.AttachmentId, "合同附件ID")
 	if err != nil {
+		return nil, err
+	}
+	if err = weburl.Validate(req.AttachmentUrl, "合同附件地址"); err != nil {
 		return nil, err
 	}
 	if id == "" {

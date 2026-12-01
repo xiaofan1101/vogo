@@ -86,10 +86,6 @@ function formatSize(size: number): string {
   return `${size} B`;
 }
 
-function getBackupFileName(path: string, fallback = '—'): string {
-  return path.split(/[/\\]/).pop() || fallback;
-}
-
 async function loadTenants() {
   const res = await getTenantListApi({ page: 1, pageSize: 1000 });
   tenantOptions.value = res.items;
@@ -172,7 +168,7 @@ async function submitRestore() {
 
 async function handleDownload(record: TenantBackupApi.Item) {
   const blob = await downloadTenantBackupApi(record.id);
-  const fileName = getBackupFileName(record.path, `${record.id}.json`);
+  const fileName = record.fileName || `${record.id}.json`;
   downloadFileFromBlob({ fileName, source: blob });
 }
 
@@ -260,7 +256,7 @@ onMounted(async () => {
             </div>
           </template>
           <template v-else-if="column.key === 'fileName'">
-            <span class="font-mono text-xs">{{ getBackupFileName(record.path) }}</span>
+            <span class="font-mono text-xs">{{ record.fileName || '—' }}</span>
           </template>
           <template v-else-if="column.dataIndex === 'status'">
             <a-tag :color="statusMap[record.status as string]?.color || 'default'">

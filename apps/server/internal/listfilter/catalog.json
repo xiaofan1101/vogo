@@ -593,14 +593,6 @@
         "kind": "text"
       },
       {
-        "key": "path",
-        "kind": "text"
-      },
-      {
-        "key": "url",
-        "kind": "text"
-      },
-      {
         "key": "error",
         "kind": "text"
       },
@@ -611,10 +603,6 @@
       {
         "key": "size",
         "kind": "integer"
-      },
-      {
-        "key": "objectKey",
-        "kind": "text"
       }
     ],
     "idKind": "exact"

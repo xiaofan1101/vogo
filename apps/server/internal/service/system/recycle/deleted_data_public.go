@@ -108,6 +108,14 @@ func (s *sDeletedData) mutatePublic(ctx context.Context, input *model.DeletedDat
 			if preview {
 				return errDeletedDataPreview
 			}
+			// 平台资源（套餐、配额、订阅）的恢复和清除与在租户管理里直接修改一样写平台审计，与数据变更在同一事务里提交。
+			for _, row := range rows {
+				if err := systemservice.Audit().RecordPlatform(ctx, "deleted_data", action, resource.Table+":"+row["id"].String(), nil, map[string]any{
+					"resource": input.Resource, "table": resource.Table, "id": row["id"].String(), "tenantId": row["tenant_id"].String(),
+				}); err != nil {
+					return err
+				}
+			}
 			return nil
 		})
 	})
@@ -173,10 +181,9 @@ func validatePublicDeletedRestorationTx(ctx context.Context, tx gdb.TX, table st
 			if len(menus) != len(ids) {
 				return inputerror.Invalid("套餐包含不存在或已删除的菜单，请先恢复菜单")
 			}
-			for _, menu := range menus {
-				if systemservice.IsProtectedPlatformMenuRow(menu["auth_code"].String(), menu["path"].String()) {
-					return systemservice.NewProtectedPlatformPermissionError()
-				}
+			// 与保存套餐同一个判断：菜单本身或任一上级平台专属都不能恢复进套餐。
+			if err := systemservice.EnsurePackageMenuIdsAssignableTx(ctx, tx, ids); err != nil {
+				return err
 			}
 		}
 		return nil

@@ -656,6 +656,7 @@ var (
 								group.Bind(admin.Commerce.OrderList)
 								group.Bind(admin.Commerce.OrderCreate)
 								group.Bind(admin.Commerce.OrderPay)
+								group.Bind(admin.Commerce.OrderClose)
 								group.Bind(admin.Commerce.PaymentList)
 								group.Bind(admin.Commerce.PaymentChannelList)
 								group.Bind(admin.Commerce.PaymentConfig)

@@ -71,6 +71,10 @@ type CommerceOrderCreateOutput struct {
 	AmountCents int64
 }
 
+type CommerceOrderCloseInput struct {
+	OrderId string
+}
+
 type CommerceOrderPayInput struct {
 	OrderId         string
 	Provider        string

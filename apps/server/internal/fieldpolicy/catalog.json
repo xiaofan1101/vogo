@@ -2111,7 +2111,6 @@
         "updated_at",
         "driver",
         "object_key",
-        "url",
         "attempts",
         "lease_token",
         "lease_until",
@@ -26276,6 +26275,20 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
+          "code": "fileName",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "文件名称",
+          "nameEn": "File name",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
           "code": "finishedAt",
           "column": "finished_at",
           "columnPath": [],
@@ -26299,36 +26312,6 @@
           "group": "business",
           "name": "下一次可领取时间",
           "nameEn": "Next attempt at",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "objectKey",
-          "column": "object_key",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "business",
-          "name": "存储对象标识",
-          "nameEn": "Object key",
-          "output": false,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "path",
-          "column": "path",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "business",
-          "name": "路径",
-          "nameEn": "Path",
           "output": true,
           "sensitive": false,
           "sources": [],
@@ -26411,21 +26394,6 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
-          "code": "url",
-          "column": "url",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "business",
-          "name": "访问地址",
-          "nameEn": "Url",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
           "code": "createdAt",
           "column": "created_at",
           "columnPath": [],
@@ -26492,6 +26460,34 @@
           "group": "fixed",
           "name": "当前执行租约到期时间",
           "nameEn": "Lease until",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": [],
+          "code": "objectKey",
+          "column": "object_key",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "存储对象标识",
+          "nameEn": "Object key",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": [],
+          "code": "path",
+          "column": "path",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "路径",
+          "nameEn": "Path",
           "output": false,
           "sensitive": false,
           "writable": false
@@ -31309,15 +31305,14 @@
         "items[].createdBy": "tenant:backup.createdBy",
         "items[].driver": "tenant:backup.driver",
         "items[].error": "tenant:backup.error",
+        "items[].fileName": "tenant:backup.fileName",
         "items[].finishedAt": "tenant:backup.finishedAt",
         "items[].nextAttemptAt": "tenant:backup.nextAttemptAt",
-        "items[].path": "tenant:backup.path",
         "items[].remark": "tenant:backup.remark",
         "items[].size": "tenant:backup.size",
         "items[].startedAt": "tenant:backup.startedAt",
         "items[].status": "tenant:backup.status",
-        "items[].type": "tenant:backup.type",
-        "items[].url": "tenant:backup.url"
+        "items[].type": "tenant:backup.type"
       },
       "queries": {
         "status": "tenant:backup.status",
@@ -33404,6 +33399,20 @@
       "queries": {},
       "recordKey": "id",
       "resource": "tenant:invoice"
+    },
+    "POST /admin/platform/commerce/order/close": {
+      "inputs": {
+        "orderId": "tenant:order.orderId"
+      },
+      "operation": "CommerceOrderClose",
+      "outputs": {
+        "expireAt": "tenant:order.expireAt",
+        "orderId": "tenant:order.orderId",
+        "status": "tenant:order.status"
+      },
+      "queries": {},
+      "recordKey": "",
+      "resource": "tenant:order"
     },
     "POST /admin/platform/commerce/order/create": {
       "inputs": {

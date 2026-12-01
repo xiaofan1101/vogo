@@ -14,6 +14,13 @@ const (
 	TenantStatusGrace    = 4 // 宽限期
 )
 
+// 租户订单状态
+const (
+	TenantOrderStatusPending = 1 // 待支付
+	TenantOrderStatusPaid    = 2 // 已支付
+	TenantOrderStatusClosed  = 3 // 已关闭
+)
+
 // 内置租户与角色编码
 const (
 	DefaultTenantId            = "default"

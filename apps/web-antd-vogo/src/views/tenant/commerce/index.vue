@@ -5,6 +5,7 @@ import { message, Modal } from 'ant-design-vue';
 
 import {
   applyCommerceInvoiceApi,
+  closeCommerceOrderApi,
   type CommerceApi,
   createCommerceOrderApi,
   createCommerceRefundApi,
@@ -27,6 +28,7 @@ import { getTenantListApi, type TenantApi } from '#/api/tenant/tenant';
 import BusinessDataView from '#/components/business-data-view.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
+import { isWebUrl } from '#/utils/web-url';
 
 defineOptions({ name: 'TenantCommerce' });
 
@@ -410,7 +412,7 @@ async function handleInvoiceFile(invoice: CommerceApi.Invoice) {
     globalThis.open(data.url, '_blank', 'noopener,noreferrer');
     return;
   }
-  if (invoice.fileUrl) {
+  if (isWebUrl(invoice.fileUrl)) {
     globalThis.open(invoice.fileUrl, '_blank', 'noopener,noreferrer');
   }
 }
@@ -469,6 +471,22 @@ function openPay(order: CommerceApi.Order) {
   payForm.provider = firstChannel.code;
   payForm.providerTradeNo = order.orderNo;
   payOpen.value = true;
+}
+
+function handleCloseOrder(order: CommerceApi.Order) {
+  Modal.confirm({
+    content: $t('tenant.commerce.closeOrderConfirm', { orderNo: order.orderNo }),
+    title: $t('tenant.commerce.closeOrder'),
+    async onOk() {
+      const result = await closeCommerceOrderApi(order.id);
+      message.success(
+        result.status === 2
+          ? $t('tenant.commerce.closeOrderPaid')
+          : $t('tenant.commerce.closeOrderSuccess'),
+      );
+      await loadData();
+    },
+  });
 }
 
 async function handlePay() {
@@ -592,7 +610,7 @@ useFieldAccess('tenant:subscription');
                 </template>
                 <template v-if="column.dataIndex === 'fileUrl'">
                   <a-button
-                    v-if="record.fileUrl || hasAttachmentId(record.attachmentId)"
+                    v-if="isWebUrl(record.fileUrl) || hasAttachmentId(record.attachmentId)"
                     size="small"
                     type="link"
                     @click="handleInvoiceFile(record)"
@@ -615,6 +633,16 @@ useFieldAccess('tenant:subscription');
                     @click="openPay(record)"
                   >
                     {{ $t('tenant.commerce.confirmPayment') }}
+                  </a-button>
+                  <a-button
+                    v-access:code="'tenant:commerce:order'"
+                    v-if="record.status === 1"
+                    danger
+                    size="small"
+                    type="link"
+                    @click="handleCloseOrder(record)"
+                  >
+                    {{ $t('tenant.commerce.closeOrder') }}
                   </a-button>
                   <a-button
                     v-access:code="'tenant:commerce:invoice'"
@@ -787,7 +815,12 @@ useFieldAccess('tenant:subscription');
             >
               <template #bodyCell="{ column, record }">
                 <template v-if="column.dataIndex === 'attachmentUrl'">
-                  <a v-if="record.attachmentUrl" :href="record.attachmentUrl" target="_blank">
+                  <a
+                    v-if="isWebUrl(record.attachmentUrl)"
+                    :href="record.attachmentUrl"
+                    rel="noopener noreferrer"
+                    target="_blank"
+                  >
                     {{ $t('tenant.commerce.view') }}
                   </a>
                   <span v-else>-</span>

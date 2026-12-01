@@ -21,13 +21,13 @@ type TenantBackupListRes struct {
 
 // TenantBackupItem 租户备份列表项
 type TenantBackupItem struct {
-	Id            string `json:"id"`
-	TenantId      string `json:"tenantId"`
-	Type          string `json:"type"`
-	Status        string `json:"status"`
-	Driver        string `json:"driver"`
-	Path          string `json:"path"`
-	Url           string `json:"url"`
+	Id       string `json:"id"`
+	TenantId string `json:"tenantId"`
+	Type     string `json:"type"`
+	Status   string `json:"status"`
+	Driver   string `json:"driver"`
+	// FileName 只是备份文件名；服务器路径和对象存储地址不返回，下载经下载接口校验权限后进行。
+	FileName      string `json:"fileName"`
 	Size          int64  `json:"size"`
 	Error         string `json:"error"`
 	Remark        string `json:"remark"`
@@ -49,7 +49,6 @@ type TenantBackupExportReq struct {
 // TenantBackupExportRes 导出租户备份响应
 type TenantBackupExportRes struct {
 	Id     string `json:"id"`
-	Path   string `json:"path"`
 	Size   int64  `json:"size"`
 	Status string `json:"status"`
 }

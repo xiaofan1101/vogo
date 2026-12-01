@@ -37,8 +37,10 @@ func (s *sTenantCron) CheckExpire(ctx context.Context) error {
 	now := gtime.Now().Time
 
 	// 1. 启用 → 已过期：expire_at 已过且尚未进入宽限期计算
+	// 平台租户没有到期时间（数据库约束 chk_tenant_platform），这里再显式排除一次。
 	res1, err := dao.Tenant.Ctx(ctx).
 		Where(do.Tenant{Status: consts.TenantStatusEnabled}).
+		WhereNot("id", consts.DefaultTenantId).
 		WhereNotNull("expire_at").
 		Where("expire_at <= ?", now).
 		Data(do.Tenant{Status: consts.TenantStatusExpired}).
@@ -53,6 +55,7 @@ func (s *sTenantCron) CheckExpire(ctx context.Context) error {
 	// 2. 已过期 → 停用：expire_at + grace_days 天 <= now
 	res2, err := dao.Tenant.Ctx(ctx).
 		Where(do.Tenant{Status: consts.TenantStatusExpired}).
+		WhereNot("id", consts.DefaultTenantId).
 		WhereNotNull("expire_at").
 		Where("(expire_at + grace_days * INTERVAL '1 day') <= ?", now).
 		Data(do.Tenant{Status: consts.TenantStatusDisabled}).

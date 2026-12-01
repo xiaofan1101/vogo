@@ -27,16 +27,18 @@ func commerceRefundFixture(t *testing.T) (context.Context, model.CommerceRefundC
 		t.Skip("requires isolated PostgreSQL integration database")
 	}
 	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
+	// 平台员工（default 租户）操作一个普通租户的订单；平台租户不能有订单（chk_tenant_order_not_platform）。
+	tenant := pgtest.NewTenant(t)
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: "default", UserID: 1})
 	input := model.CommerceRefundCreateInput{RequestId: "r" + suffix, OrderId: "o" + suffix, AmountCents: 300, Reason: "退款回归"}
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := dbmodel.PublicTX(ctx, tx, dao.TenantPackage).Data(do.TenantPackage{Id: "p" + suffix, Name: "退款测试套餐", Code: "p" + suffix}).Insert(); err != nil {
 			return err
 		}
-		if _, err := dbmodel.PublicTX(ctx, tx, dao.TenantOrder).Data(do.TenantOrder{Id: input.OrderId, TenantId: "default", PackageId: "p" + suffix, OrderNo: "O" + suffix, AmountCents: 500, Currency: "CNY", Status: commerceOrderStatusPaid}).Insert(); err != nil {
+		if _, err := dbmodel.PublicTX(ctx, tx, dao.TenantOrder).Data(do.TenantOrder{Id: input.OrderId, TenantId: tenant, PackageId: "p" + suffix, OrderNo: "O" + suffix, AmountCents: 500, Currency: "CNY", Status: commerceOrderStatusPaid}).Insert(); err != nil {
 			return err
 		}
-		_, err := dbmodel.PublicTX(ctx, tx, dao.TenantPayment).Data(do.TenantPayment{Id: "t" + suffix, TenantId: "default", OrderId: input.OrderId, Provider: "wechat_pay", ProviderTradeNo: "WX" + suffix, CallbackId: "WX" + suffix, AmountCents: 500, Status: "success"}).Insert()
+		_, err := dbmodel.PublicTX(ctx, tx, dao.TenantPayment).Data(do.TenantPayment{Id: "t" + suffix, TenantId: tenant, OrderId: input.OrderId, Provider: "wechat_pay", ProviderTradeNo: "WX" + suffix, CallbackId: "WX" + suffix, AmountCents: 500, Status: "success"}).Insert()
 		return err
 	})
 	if err != nil {
@@ -45,9 +47,9 @@ func commerceRefundFixture(t *testing.T) (context.Context, model.CommerceRefundC
 	t.Cleanup(func() {
 		err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 			for _, query := range []*gdb.Model{
-				dbmodel.PublicTX(ctx, tx, dao.TenantRefund).Where(do.TenantRefund{TenantId: "default", OrderId: input.OrderId}),
-				dbmodel.PublicTX(ctx, tx, dao.TenantPayment).Where(do.TenantPayment{TenantId: "default", OrderId: input.OrderId}),
-				dbmodel.PublicTX(ctx, tx, dao.TenantOrder).Where(do.TenantOrder{TenantId: "default", Id: input.OrderId}),
+				dbmodel.PublicTX(ctx, tx, dao.TenantRefund).Where(do.TenantRefund{TenantId: tenant, OrderId: input.OrderId}),
+				dbmodel.PublicTX(ctx, tx, dao.TenantPayment).Where(do.TenantPayment{TenantId: tenant, OrderId: input.OrderId}),
+				dbmodel.PublicTX(ctx, tx, dao.TenantOrder).Where(do.TenantOrder{TenantId: tenant, Id: input.OrderId}),
 				dbmodel.PublicTX(ctx, tx, dao.TenantPackage).Where(do.TenantPackage{Id: "p" + suffix}),
 			} {
 				if _, err := query.Unscoped().Delete(); err != nil {

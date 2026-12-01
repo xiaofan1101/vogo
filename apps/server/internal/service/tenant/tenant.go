@@ -136,6 +136,45 @@ func parseTenantGTime(value string) (*gtime.Time, error) {
 	return gtime.New(parsed), nil
 }
 
+// ensureTenantPackageAssignable 校验租户要使用的套餐存在且未删除；newlyAssigned 时还要求套餐处于启用状态。
+// 套餐缺失时配额无法计算（按拒绝处理），不能让租户带着不存在的套餐继续使用。
+// 调用方在事务内调用时，套餐行加共享锁直到事务结束，与删除套餐（排他锁后再检查引用）串行。
+func ensureTenantPackageAssignable(ctx context.Context, packageId string, newlyAssigned bool) error {
+	packageId = strings.TrimSpace(packageId)
+	if packageId == "" {
+		return inputerror.Invalid("请选择套餐")
+	}
+	var row struct {
+		Id     string `json:"id"`
+		Status int    `json:"status"`
+	}
+	if err := dbmodel.Public(ctx, dao.TenantPackage).Fields("id,status").Where(do.TenantPackage{Id: packageId}).WhereNull("deleted_at").
+		LockShared().Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+		return err
+	}
+	if row.Id == "" {
+		return inputerror.Invalid("套餐不存在或已删除")
+	}
+	if newlyAssigned && row.Status != consts.StatusEnabled {
+		return inputerror.Invalid("套餐已停用，不能分配给租户")
+	}
+	return nil
+}
+
+// ensureNoPendingOrders 拒绝删除还有待支付订单的租户：客户可能已经拿到付款信息，租户删除后到账的付款无法履约。
+// 先在订单列表里关闭订单（会先关闭渠道交易），再删除租户。
+func ensureNoPendingOrders(ctx context.Context, tenantId string) error {
+	pending, err := dbmodel.Public(ctx, dao.TenantOrder).
+		Where(do.TenantOrder{TenantId: tenantId, Status: consts.TenantOrderStatusPending}).WhereNull("deleted_at").Count()
+	if err != nil {
+		return err
+	}
+	if pending > 0 {
+		return inputerror.Invalid("租户还有待支付的订单，请先关闭订单再删除租户")
+	}
+	return nil
+}
+
 func formatTenantGTime(value *gtime.Time) string {
 	if value == nil {
 		return ""
@@ -155,25 +194,44 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 		return nil, gerror.WrapCode(gcode.New(consts.CodeParamInvalid, "", nil), err, "租户到期时间格式无效")
 	}
 
+	if err := tenantvalidation.ValidateGraceDays(req.GraceDays); err != nil {
+		return nil, err
+	}
+
 	// 判断是创建还是更新：查询数据库看 Id 是否已存在
 	isUpdate := false
+	currentPackageId := ""
 	if req.Id != "" {
-		existCount, _ := dbmodel.Public(ctx, dao.Tenant).Where(do.Tenant{Id: req.Id}).Count()
-		isUpdate = existCount > 0
+		current, err := dbmodel.Public(ctx, dao.Tenant).Fields("id,package_id").Where(do.Tenant{Id: req.Id}).WhereNull("deleted_at").One()
+		if err != nil {
+			return nil, err
+		}
+		isUpdate = !current.IsEmpty()
+		currentPackageId = current["package_id"].String()
 	}
 
 	if isUpdate {
-		// 更新（不允许修改 schema_mode）
-		_, err := dbmodel.Public(ctx, dao.Tenant).
-			Where(do.Tenant{Id: req.Id}).
-			Data(do.Tenant{
-				Name: req.Name, PackageId: req.PackageId, ContactName: req.ContactName,
-				ContactPhone: req.ContactPhone, ContactEmail: req.ContactEmail, Domain: req.Domain,
-				ExpireAt: expireAt, GraceDays: req.GraceDays,
-				Status: req.Status, Sort: req.Sort, Remark: req.Remark,
-				UpdatedBy: userId,
-			}).Update()
-		if err != nil {
+		// 编辑只改资料、套餐和宽限天数：到期时间走续费，状态走改状态接口，各有自己的权限码和并发控制；
+		// 不允许修改 schema_mode。平台租户没有套餐。
+		data := do.Tenant{
+			Name: req.Name, ContactName: req.ContactName,
+			ContactPhone: req.ContactPhone, ContactEmail: req.ContactEmail, Domain: req.Domain,
+			GraceDays: req.GraceDays, Sort: req.Sort, Remark: req.Remark,
+			UpdatedBy: userId,
+		}
+		if tenantvalidation.IsPlatformTenant(req.Id) && strings.TrimSpace(req.PackageId) != "" {
+			return nil, tenantvalidation.RejectPlatformTenant(req.Id, "绑定套餐")
+		}
+		if err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+			if !tenantvalidation.IsPlatformTenant(req.Id) {
+				if err := ensureTenantPackageAssignable(ctx, req.PackageId, req.PackageId != currentPackageId); err != nil {
+					return err
+				}
+				data.PackageId = req.PackageId
+			}
+			_, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: req.Id}).WhereNull("deleted_at").Data(data).Update()
+			return err
+		}); err != nil {
 			return nil, err
 		}
 		_ = systemservice.Audit().RecordPlatform(ctx, "tenant", "edit", req.Id, nil, req)
@@ -189,6 +247,15 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 	}
 	if err := tenantvalidation.ValidateTenantId(tenantId); err != nil {
 		return nil, err
+	}
+	if err := tenantvalidation.RejectPlatformTenant(tenantId, "重新创建"); err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(req.PackageId) == "" {
+		return nil, inputerror.Invalid("请选择套餐")
+	}
+	if expireAt == nil {
+		return nil, inputerror.Invalid("到期时间不能为空")
 	}
 	req.SchemaMode = tenancy.NormalizeTenantSchemaMode(req.SchemaMode)
 	if _, err := tenancy.ResolveTenantDataSchema(req.SchemaMode, "tenant_"+tenantId); err != nil && req.SchemaMode != "shared" {
@@ -216,6 +283,9 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 	forcePasswordChange := systemconfig.Config().RuntimeBool(ctx, "security.password.forceChangeOnReset", true)
 
 	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		if err := ensureTenantPackageAssignable(ctx, req.PackageId, true); err != nil {
+			return err
+		}
 		_, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Data(do.Tenant{
 			Id: tenantId, Name: req.Name, SchemaMode: req.SchemaMode, SchemaName: schemaName,
 			PackageId: req.PackageId, ContactName: req.ContactName, ContactPhone: req.ContactPhone,
@@ -397,14 +467,27 @@ func (s *sTenant) Delete(ctx context.Context, ids []string) error {
 	now := time.Now()
 	purgeAfter := tenantArchivePurgeAfter(now)
 
+	// 先整体校验：批量里有平台租户或待支付订单时一条都不删，避免前面的租户已经归档删除。
 	for _, id := range ids {
-		if id == "default" {
-			return inputerror.Invalid("默认租户不允许删除")
+		if err := tenantvalidation.RejectPlatformTenant(id, "删除"); err != nil {
+			return err
 		}
+		if err := ensureNoPendingOrders(ctx, id); err != nil {
+			return err
+		}
+	}
+	for _, id := range ids {
 		if _, err := tenantbackup.TenantBackup().ExportArchive(ctx, id, "删除前自动归档"); err != nil {
 			return fmt.Errorf("删除前归档失败: %w", err)
 		}
 		err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+			// 锁住租户行后再查一次：下单对租户行加共享锁，删除会等进行中的下单提交，看得到它创建的订单。
+			if _, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Fields("id").Where(do.Tenant{Id: id}).LockUpdate().Value(); err != nil && !dbmodel.IsNoRows(err) {
+				return err
+			}
+			if err := ensureNoPendingOrders(ctx, id); err != nil {
+				return err
+			}
 			tenantModel := dbmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: id})
 			result, err := tenantModel.Data(do.Tenant{
 				DeletedBy: userId, ArchiveStatus: "archived", ArchivedAt: gtime.New(now), PurgeAfter: gtime.New(purgeAfter),
@@ -445,8 +528,8 @@ func (s *sTenant) Delete(ctx context.Context, ids []string) error {
 
 // SetStatus 修改租户状态
 func (s *sTenant) SetStatus(ctx context.Context, id string, status int) error {
-	if id == "default" {
-		return inputerror.Invalid("默认租户状态不允许修改")
+	if err := tenantvalidation.RejectPlatformTenant(id, "修改状态"); err != nil {
+		return err
 	}
 	userId := bizctx.UserID(ctx)
 
@@ -460,38 +543,38 @@ func (s *sTenant) SetStatus(ctx context.Context, id string, status int) error {
 	return err
 }
 
-// Renew 租户续费，并把已过期/停用租户恢复为启用。
+// Renew 租户续费，并把已过期/停用租户恢复为启用。到期时间在事务内加行锁读取后计算，与支付续期（同样加锁）串行，
+// 不会用旧值覆盖对方刚续上的时长。租户的套餐必须仍然存在，否则配额无法计算。
 func (s *sTenant) Renew(ctx context.Context, req *model.TenantRenewInput) (*model.TenantRenewOutput, error) {
-	if req.Id == "default" {
-		return nil, inputerror.Invalid("默认租户不需要续费")
+	if err := tenantvalidation.RejectPlatformTenant(req.Id, "续费"); err != nil {
+		return nil, err
 	}
 
 	userId := bizctx.UserID(ctx)
-
-	var row struct {
-		Id       string      `json:"id"`
-		ExpireAt *gtime.Time `json:"expire_at"`
-	}
-	tenantColumns := dao.Tenant.Columns()
-	err := dbmodel.Public(ctx, dao.Tenant).
-		Fields(tenantColumns.Id, tenantColumns.ExpireAt).
-		Where(do.Tenant{Id: req.Id}).
-		Scan(&row)
-	if err != nil && !dbmodel.IsNoRows(err) {
-		return nil, err
-	}
-	if row.Id == "" {
-		return nil, inputerror.Invalid("租户不存在")
-	}
-
 	now := time.Now().UTC()
-	oldExpireAtText := formatTenantGTime(row.ExpireAt)
-	newExpireAt, err := tenantrenewal.CalculateRenewExpireAt(oldExpireAtText, req.Months, now)
-	if err != nil {
-		return nil, err
-	}
-
-	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+	var oldExpireAtText string
+	var newExpireAt time.Time
+	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		var row struct {
+			Id        string      `json:"id"`
+			PackageId string      `json:"package_id"`
+			ExpireAt  *gtime.Time `json:"expire_at"`
+		}
+		if err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Fields("id,package_id,expire_at").
+			Where(do.Tenant{Id: req.Id}).WhereNull("deleted_at").LockUpdate().Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+			return err
+		}
+		if row.Id == "" {
+			return inputerror.Invalid("租户不存在")
+		}
+		if err := ensureTenantPackageAssignable(ctx, row.PackageId, false); err != nil {
+			return err
+		}
+		oldExpireAtText = formatTenantGTime(row.ExpireAt)
+		var err error
+		if newExpireAt, err = tenantrenewal.CalculateRenewExpireAt(oldExpireAtText, req.Months, now); err != nil {
+			return err
+		}
 		type renewTenantData struct {
 			ExpireAt      *gtime.Time `json:"expire_at"`
 			Status        int         `json:"status"`
@@ -508,7 +591,7 @@ func (s *sTenant) Renew(ctx context.Context, req *model.TenantRenewInput) (*mode
 			return err
 		}
 
-		_, err := dbmodel.PublicTX(ctx, tx, dao.TenantRenewalRecord).Data(do.TenantRenewalRecord{
+		_, err = dbmodel.PublicTX(ctx, tx, dao.TenantRenewalRecord).Data(do.TenantRenewalRecord{
 			Id: fmt.Sprintf("%d", utility.GenID()), TenantId: req.Id, Months: req.Months,
 			OldExpireAt: row.ExpireAt, NewExpireAt: gtime.New(newExpireAt), OperatorId: userId, Remark: req.Remark,
 		}).Insert()

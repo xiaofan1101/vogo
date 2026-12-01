@@ -3,7 +3,6 @@ package system
 import (
 	"context"
 	"fmt"
-	"net/url"
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -23,6 +22,7 @@ import (
 	"vogo/internal/service/audituser"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
+	"vogo/internal/utility/weburl"
 	"vogo/utility"
 )
 
@@ -300,22 +300,10 @@ func validateMenuEditInput(req *model.MenuEditInput) error {
 	if link != "" && iframeSrc != "" {
 		return inputerror.Invalid("外链和内嵌页面只能选择一种")
 	}
-	if err := validateMenuWebAddress(link, "外链地址"); err != nil {
+	if err := weburl.Validate(link, "外链地址"); err != nil {
 		return err
 	}
-	return validateMenuWebAddress(iframeSrc, "内嵌页面地址")
-}
-
-// validateMenuWebAddress 只接受 http(s) 地址，避免 javascript: 等协议在后台页面里执行。
-func validateMenuWebAddress(value, label string) error {
-	if value == "" {
-		return nil
-	}
-	address, err := url.Parse(value)
-	if err != nil || (address.Scheme != "http" && address.Scheme != "https") || address.Host == "" {
-		return inputerror.Invalid(label + "必须是 http 或 https 开头的完整地址")
-	}
-	return nil
+	return weburl.Validate(iframeSrc, "内嵌页面地址")
 }
 
 // ensureMenuIdentityUniqueTx 路由名称在租户内唯一；按钮权限标识在租户的按钮之间唯一，页面可与其按钮共用。

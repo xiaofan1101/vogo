@@ -185,7 +185,7 @@ func tenantBackupListResponse(output *model.TenantBackupListOutput) *v1.TenantBa
 	for i, item := range output.Items {
 		items[i] = v1.TenantBackupItem{
 			Id: item.Id, TenantId: item.TenantId, Type: item.Type, Status: item.Status,
-			Driver: item.Driver, Path: item.Path, Url: item.Url, Size: item.Size,
+			Driver: item.Driver, FileName: item.FileName, Size: item.Size,
 			Error: item.Error, Remark: item.Remark, CreatedBy: item.CreatedBy, CreatedAt: item.CreatedAt,
 			Attempts: item.Attempts, StartedAt: item.StartedAt, FinishedAt: item.FinishedAt, NextAttemptAt: item.NextAttemptAt,
 		}
@@ -198,7 +198,7 @@ func tenantBackupExportInput(req *v1.TenantBackupExportReq) *model.TenantBackupE
 }
 
 func tenantBackupExportResponse(output *model.TenantBackupExportOutput) *v1.TenantBackupExportRes {
-	return &v1.TenantBackupExportRes{Id: output.Id, Path: output.Path, Size: output.Size, Status: output.Status}
+	return &v1.TenantBackupExportRes{Id: output.Id, Size: output.Size, Status: output.Status}
 }
 
 func tenantBackupRestoreInput(req *v1.TenantBackupRestoreReq) *model.TenantBackupRestoreInput {

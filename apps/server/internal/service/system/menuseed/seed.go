@@ -3,6 +3,7 @@ package menuseed
 import (
 	"strings"
 
+	"vogo/internal/service/system/platformmenu"
 	recyclecatalog "vogo/internal/service/system/recycle/catalog"
 )
 
@@ -36,11 +37,18 @@ func BuildTenantSeedMenuAllowSet(rows []TenantMenuSeedRow, packageMenuIds []int6
 	}
 
 	rowById := make(map[int64]TenantMenuSeedRow, len(rows))
+	nodes := make([]platformmenu.Node, 0, len(rows))
 	for _, row := range rows {
 		rowById[row.Id] = row
+		nodes = append(nodes, platformmenu.Node{Id: row.Id, Pid: row.Pid, AuthCode: row.AuthCode, Path: row.Path})
 	}
+	// 平台专属的菜单及其整棵子树不下发给租户：套餐里即使留有这样的 ID（保存后菜单被改了路由或权限码），也在这里过滤掉。
+	protected := platformmenu.ProtectedSet(nodes)
 
 	for _, menuId := range packageMenuIds {
+		if protected[menuId] {
+			continue
+		}
 		for menuId != 0 {
 			if allowed[menuId] {
 				break
@@ -56,7 +64,7 @@ func BuildTenantSeedMenuAllowSet(rows []TenantMenuSeedRow, packageMenuIds []int6
 	// The feature is available only for business resources already included in
 	// the package. Availability does not grant it to the tenant administrator.
 	for _, row := range rows {
-		if !recyclecatalog.IsDeletedDataPermission(row.AuthCode) {
+		if protected[row.Id] || !recyclecatalog.IsDeletedDataPermission(row.AuthCode) {
 			continue
 		}
 		resource, _, _ := strings.Cut(row.AuthCode, ":deleted:")

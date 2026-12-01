@@ -19,6 +19,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/testutil/pgtest"
+	"vogo/utility"
 )
 
 func tenantBackupWorkerFixture(t *testing.T) (context.Context, func(string) tenantBackupExportJob) {
@@ -36,9 +37,17 @@ func tenantBackupWorkerFixture(t *testing.T) (context.Context, func(string) tena
 	previous := g.Cfg().GetAdapter()
 	g.Cfg().SetAdapter(adapter)
 	t.Cleanup(func() { g.Cfg().SetAdapter(previous) })
+	// 平台租户不能导出备份，用一个带账号的普通租户。
+	tenant := pgtest.NewTenant(t)
+	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.admin_user (id,tenant_id,username,status,local_login_enabled) VALUES ($1,$2,'backup_admin',1,FALSE)`, utility.GenID(), tenant); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = g.DB().Exec(context.Background(), "DELETE FROM shared.admin_user WHERE tenant_id=$1", tenant)
+	})
 	return ctx, func(kind string) tenantBackupExportJob {
 		t.Helper()
-		job, err := (&sTenantBackup{}).createExportJob(ctx, tenantBackupExportOptions{tenantId: "default", backupType: kind})
+		job, err := (&sTenantBackup{}).createExportJob(ctx, tenantBackupExportOptions{tenantId: tenant, backupType: kind})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -263,11 +272,11 @@ func TestTenantBackupFinalizeFailureRecoversAndSnapshotIsCompletePostgres(t *tes
 	if err := json.Unmarshal(snapshot.TenantTables["admin_user"], &users); err != nil {
 		t.Fatal(err)
 	}
-	if snapshot.TenantId != "default" || len(users) == 0 {
+	if snapshot.TenantId != recovered.tenantId || len(users) == 0 {
 		t.Fatal("background snapshot lost tenant rows under RLS")
 	}
 	for _, user := range users {
-		if user.TenantID != "default" {
+		if user.TenantID != recovered.tenantId {
 			t.Fatal("backup contains another tenant")
 		}
 	}
@@ -276,7 +285,7 @@ func TestTenantBackupFinalizeFailureRecoversAndSnapshotIsCompletePostgres(t *tes
 func TestTenantBackupRejectsAmbientTransactionPostgres(t *testing.T) {
 	ctx, _ := tenantBackupWorkerFixture(t)
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		_, err := (&sTenantBackup{}).ExportArchive(ctx, "default", "must not start")
+		_, err := (&sTenantBackup{}).ExportArchive(ctx, "ambient_tenant", "must not start")
 		if err == nil {
 			return fmt.Errorf("backup ran inside an ambient transaction")
 		}

@@ -35,7 +35,6 @@ type TenantBackupRecordColumns struct {
 	UpdatedAt     string //
 	Driver        string // 备份文件存储驱动: local/s3/minio/oss
 	ObjectKey     string // 对象存储 Key，本地存储时为本地路径
-	Url           string // 对象存储公开访问地址，可为空
 	Attempts      string // 已领取执行次数，恢复重试也计入
 	LeaseToken    string // 当前执行租约标识，防止过期执行者覆盖结果
 	LeaseUntil    string // 当前执行租约到期时间
@@ -60,7 +59,6 @@ var tenantBackupRecordColumns = TenantBackupRecordColumns{
 	UpdatedAt:     "updated_at",
 	Driver:        "driver",
 	ObjectKey:     "object_key",
-	Url:           "url",
 	Attempts:      "attempts",
 	LeaseToken:    "lease_token",
 	LeaseUntil:    "lease_until",

@@ -78,19 +78,20 @@ type TenantQuotaInfo struct {
 
 // TenantEditReq 租户编辑请求（创建/更新）
 // 创建时 Id 为空或填写自定义ID；更新时 Id 必须为已存在的租户ID
-// 通过查询数据库判断 Id 是否已存在来区分创建和更新
+// 通过查询数据库判断 Id 是否已存在来区分创建和更新。
+// 到期时间和状态只在创建时使用：更新时到期走续费接口、状态走改状态接口。平台租户 default 没有套餐。
 type TenantEditReq struct {
 	g.Meta       `path:"/edit" method:"post" tags:"租户管理" summary:"创建或更新租户"`
 	Id           string `json:"id" v:"max-length:32#租户ID不能超过32个字符"`
 	Name         string `json:"name" v:"required|max-length:100#租户名称不能为空|租户名称不能超过100个字符"`
-	PackageId    string `json:"packageId" v:"required|max-length:32#请选择套餐|套餐ID不能超过32个字符"`
+	PackageId    string `json:"packageId" v:"max-length:32#套餐ID不能超过32个字符"`
 	SchemaMode   string `json:"schemaMode" v:"max-length:20#隔离模式不能超过20个字符" d:"shared"`
 	ContactName  string `json:"contactName" v:"required|max-length:50#联系人姓名不能为空|联系人姓名不能超过50个字符"`
 	ContactPhone string `json:"contactPhone" v:"max-length:20#联系电话不能超过20个字符"`
 	ContactEmail string `json:"contactEmail" v:"max-length:100#联系邮箱不能超过100个字符"`
 	Domain       string `json:"domain" v:"max-length:200#域名不能超过200个字符"`
-	ExpireAt     string `json:"expireAt" v:"required|max-length:40#到期时间不能为空|到期时间格式无效"`
-	GraceDays    int    `json:"graceDays" d:"7"`
+	ExpireAt     string `json:"expireAt" v:"max-length:40#到期时间格式无效"`
+	GraceDays    int    `json:"graceDays" d:"7" v:"between:0,365#宽限天数必须在0到365之间"`
 	Status       int    `json:"status" d:"1"`
 	Sort         int    `json:"sort" d:"0"`
 	Remark       string `json:"remark" v:"max-length:500#备注不能超过500个字符"`

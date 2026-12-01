@@ -107,12 +107,23 @@ const currentPackageName = computed(() => {
 });
 
 const isEditing = computed(() => !!props.record);
+/** The platform tenant has no package, expiry or status to manage. */
+const isPlatformTenant = computed(() => props.record?.id === 'default');
 
+// Expiry and status are only set on creation: renewals and status changes have their own actions.
 const rules = computed(() => ({
   contactName: [{ message: $t('tenant.list.validateContact'), required: true, trigger: 'blur' }],
-  expireAt: [{ message: $t('tenant.list.validateExpireAt'), required: true, trigger: 'change' }],
+  expireAt: [
+    { message: $t('tenant.list.validateExpireAt'), required: !isEditing.value, trigger: 'change' },
+  ],
   name: [{ message: $t('tenant.list.validateName'), required: true, trigger: 'blur' }],
-  packageId: [{ message: $t('tenant.list.validatePackage'), required: true, trigger: 'change' }],
+  packageId: [
+    {
+      message: $t('tenant.list.validatePackage'),
+      required: !isPlatformTenant.value,
+      trigger: 'change',
+    },
+  ],
 }));
 
 const quotaColumns = computed(() => [
@@ -333,7 +344,7 @@ async function handleOk() {
                 />
               </a-form-item>
             </a-col>
-            <a-col :span="12">
+            <a-col v-if="!isPlatformTenant" :span="12">
               <a-form-item :label="$t('tenant.common.package')" name="packageId">
                 <a-select
                   v-model:value="formState.packageId"
@@ -377,7 +388,7 @@ async function handleOk() {
                 />
               </a-form-item>
             </a-col>
-            <a-col :span="12">
+            <a-col v-if="!isEditing" :span="12">
               <a-form-item :label="$t('tenant.list.expireAt')" name="expireAt">
                 <a-date-picker
                   v-model:value="formState.expireAt"
@@ -392,13 +403,14 @@ async function handleOk() {
               <a-form-item :label="$t('tenant.list.graceDays')" name="graceDays">
                 <a-input-number
                   v-model:value="formState.graceDays"
+                  :max="365"
                   :min="0"
                   :placeholder="$t('tenant.list.validateGraceDays')"
                   style="width: 100%"
                 />
               </a-form-item>
             </a-col>
-            <a-col :span="12">
+            <a-col v-if="!isEditing" :span="12">
               <a-form-item :label="$t('tenant.common.status')" name="status">
                 <a-select
                   v-model:value="formState.status"

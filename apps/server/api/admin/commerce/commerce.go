@@ -91,6 +91,19 @@ type CommerceOrderPayReq struct {
 	ProviderTradeNo string `json:"providerTradeNo" v:"max-length:128#支付流水号不能超过128个字符"`
 }
 
+// CommerceOrderCloseReq 关闭待支付订单请求。官方渠道先关闭渠道交易并查单确认；渠道已付款时按付款确认履约。
+type CommerceOrderCloseReq struct {
+	g.Meta  `path:"/order/close" method:"post" tags:"商业化" summary:"关闭待支付订单" transaction:"service"`
+	OrderId string `json:"orderId" v:"required|max-length:32#订单ID不能为空|订单ID不能超过32个字符"`
+}
+
+// CommerceOrderCloseRes 关闭订单响应：status 为 3 表示已关闭，为 2 表示渠道已付款、已按付款确认。
+type CommerceOrderCloseRes struct {
+	OrderId  string `json:"orderId"`
+	Status   int    `json:"status"`
+	ExpireAt string `json:"expireAt"`
+}
+
 // CommerceOrderPayRes 订单支付响应
 type CommerceOrderPayRes struct {
 	OrderId  string `json:"orderId"`

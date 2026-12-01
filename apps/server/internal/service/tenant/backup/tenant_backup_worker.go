@@ -235,10 +235,10 @@ func (s *sTenantBackup) finishExportJob(ctx context.Context, job tenantBackupExp
 			SET status=?, lease_token='', lease_until=NULL, error=?, updated_at=NOW(),
 			    finished_at=CASE WHEN ? THEN NULL ELSE NOW() END,
 			    next_attempt_at=CASE WHEN ? THEN NOW() + ? * INTERVAL '1 second' ELSE next_attempt_at END,
-			    path=?, size=?, driver=?, object_key=?, url=?
+			    path=?, size=?, driver=?, object_key=?
 			WHERE id=? AND tenant_id=? AND status='running' AND lease_token=? AND attempts=? AND lease_until>NOW()`,
 			status, text, status == "queued", status == "queued", job.attempt*5,
-			job.path, output.size, job.driver, output.storage.ObjectKey, output.storage.Url,
+			job.path, output.size, job.driver, output.storage.ObjectKey,
 			job.id, job.tenantId, job.lease, job.attempt))
 	})
 }

@@ -1,0 +1,73 @@
+// Package platformmenu 判断哪些菜单只属于平台租户：菜单结构、租户管理、开发工具、平台级系统任务等，
+// 不能经套餐、角色授权、租户新建或恢复下发给租户。
+package platformmenu
+
+import "strings"
+
+// authCodePrefixes 是平台专属权限码前缀；platform: 下的所有权限码都只属于平台租户。
+var authCodePrefixes = []string{
+	"tenant:", "dev:", "platform:",
+	"system:menu:", "system:cron:", "system:storage-config:",
+}
+
+// paths 是平台专属页面；页面行本身没有权限码，按路由识别。
+var paths = []string{"/tenant", "/dev", "/system/menu", "/system/cron", "/system/storage-config"}
+
+// HasProtectedAuthCode 判断权限码是否属于平台专属前缀。
+func HasProtectedAuthCode(authCode string) bool {
+	for _, prefix := range authCodePrefixes {
+		if strings.HasPrefix(authCode, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+// IsProtectedRow 判断单个菜单行本身是否平台专属（不看上级）。
+func IsProtectedRow(authCode, path string) bool {
+	if HasProtectedAuthCode(authCode) {
+		return true
+	}
+	path = strings.TrimRight(path, "/")
+	for _, protected := range paths {
+		if path == protected || strings.HasPrefix(path, protected+"/") {
+			return true
+		}
+	}
+	return false
+}
+
+// Node 是判断整棵子树时需要的菜单字段。
+type Node struct {
+	Id       int64
+	Pid      int64
+	AuthCode string
+	Path     string
+}
+
+// ProtectedSet 返回平台专属的菜单 ID：菜单本身平台专属，或任一上级平台专属（例如平台页面下权限码不带平台前缀的按钮）。
+func ProtectedSet(nodes []Node) map[int64]bool {
+	byId := make(map[int64]Node, len(nodes))
+	for _, node := range nodes {
+		byId[node.Id] = node
+	}
+	protected := make(map[int64]bool, len(nodes))
+	decided := make(map[int64]bool, len(nodes))
+	var walk func(id int64, depth int) bool
+	walk = func(id int64, depth int) bool {
+		if decided[id] {
+			return protected[id]
+		}
+		node, ok := byId[id]
+		if !ok || depth > len(nodes) {
+			return false
+		}
+		result := IsProtectedRow(node.AuthCode, node.Path) || (node.Pid != 0 && walk(node.Pid, depth+1))
+		decided[id], protected[id] = true, result
+		return result
+	}
+	for _, node := range nodes {
+		walk(node.Id, 0)
+	}
+	return protected
+}

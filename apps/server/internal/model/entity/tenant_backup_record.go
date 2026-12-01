@@ -24,7 +24,6 @@ type TenantBackupRecord struct {
 	UpdatedAt     *gtime.Time `json:"updated_at"      orm:"updated_at"      description:""`
 	Driver        string      `json:"driver"          orm:"driver"          description:"备份文件存储驱动: local/s3/minio/oss"`
 	ObjectKey     string      `json:"object_key"      orm:"object_key"      description:"对象存储 Key，本地存储时为本地路径"`
-	Url           string      `json:"url"             orm:"url"             description:"对象存储公开访问地址，可为空"`
 	Attempts      int         `json:"attempts"        orm:"attempts"        description:"已领取执行次数，恢复重试也计入"`
 	LeaseToken    string      `json:"lease_token"     orm:"lease_token"     description:"当前执行租约标识，防止过期执行者覆盖结果"`
 	LeaseUntil    *gtime.Time `json:"lease_until"     orm:"lease_until"     description:"当前执行租约到期时间"`

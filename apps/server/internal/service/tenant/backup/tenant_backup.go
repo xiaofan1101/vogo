@@ -54,6 +54,7 @@ type restoredTenantMetadata struct {
 	Raw        json.RawMessage
 	SchemaMode string
 	SchemaName string
+	PackageId  string
 }
 
 type tenantRestoreRewriter struct {
@@ -65,18 +66,18 @@ type tenantRestoreRewriter struct {
 	agentSecretKeyring agentsecret.Keyring
 }
 
+// tenantBackupStorageResult 是备份同步到存储后的定位；对象存储里的备份是私有对象，下载时临时签名，不保存公开地址。
 type tenantBackupStorageResult struct {
 	Driver    string
 	ObjectKey string
-	Url       string
 }
 
 type tenantBackupTransferRecord struct {
-	TenantId string `json:"tenant_id"`
-	Status   string `json:"status"`
-	Driver   string `json:"driver"`
-	Path     string `json:"path"`
-	Url      string `json:"url"`
+	TenantId  string `json:"tenant_id"`
+	Status    string `json:"status"`
+	Driver    string `json:"driver"`
+	Path      string `json:"path"`
+	ObjectKey string `json:"object_key"`
 }
 
 type tenantBackupExportOptions struct {
@@ -179,6 +180,9 @@ func validateTenantBackupDownloadPath(root, path string) (string, error) {
 	return absPath, nil
 }
 
+// tenantBackupDownloadURLSeconds 是对象存储备份下载地址的有效期，与附件下载默认值一致。
+const tenantBackupDownloadURLSeconds = 300
+
 func tenantBackupStorageDriver(ctx context.Context) string {
 	driver := strings.ToLower(strings.TrimSpace(g.Cfg().MustGet(ctx, "tenant.backup.driver", "local").String()))
 	if driver == "" {
@@ -219,7 +223,7 @@ func (s *sTenantBackup) List(ctx context.Context, req *model.TenantBackupListInp
 
 	var items []model.TenantBackupItem
 	if err = buildModel().
-		Fields(`id, tenant_id, type, status, driver, path, url, size, error, remark, created_by, attempts,
+		Fields(`id, tenant_id, type, status, driver, COALESCE(substring(path from '[^/]+$'), '') AS file_name, size, error, remark, created_by, attempts,
 		        COALESCE(to_char(started_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS started_at,
 		        COALESCE(to_char(finished_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS finished_at,
 		        CASE WHEN status='queued' THEN COALESCE(to_char(next_attempt_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') ELSE '' END AS next_attempt_at,
@@ -250,7 +254,7 @@ func (s *sTenantBackup) Export(ctx context.Context, req *model.TenantBackupExpor
 	}
 
 	_ = systemservice.Audit().RecordPlatform(ctx, "tenant_backup", "export", req.TenantId, nil, map[string]interface{}{"backupId": job.id, "path": job.path})
-	return &model.TenantBackupExportOutput{Id: job.id, Path: job.path, Size: 0, Status: "queued"}, nil
+	return &model.TenantBackupExportOutput{Id: job.id, Size: 0, Status: "queued"}, nil
 }
 
 func (s *sTenantBackup) ExportArchive(ctx context.Context, tenantId, remark string) (*model.TenantBackupExportOutput, error) {
@@ -272,11 +276,15 @@ func (s *sTenantBackup) ExportArchive(ctx context.Context, tenantId, remark stri
 		return nil, err
 	}
 	_ = systemservice.Audit().RecordPlatform(ctx, "tenant_backup", "archive", tenantId, nil, map[string]interface{}{"backupId": job.id, "path": job.path})
-	return &model.TenantBackupExportOutput{Id: job.id, Path: job.path, Size: size, Status: "success"}, nil
+	return &model.TenantBackupExportOutput{Id: job.id, Size: size, Status: "success"}, nil
 }
 
 func (s *sTenantBackup) createExportJob(ctx context.Context, options tenantBackupExportOptions) (tenantBackupExportJob, error) {
 	if err := tenantvalidation.ValidateTenantId(options.tenantId); err != nil {
+		return tenantBackupExportJob{}, err
+	}
+	// 平台租户的备份里有全部平台管理员的密码哈希，恢复会回滚平台账号、角色和菜单：平台租户用数据库级备份保护。
+	if err := tenantvalidation.RejectPlatformTenant(options.tenantId, "导出备份"); err != nil {
 		return tenantBackupExportJob{}, err
 	}
 	now := time.Now().UTC()
@@ -318,6 +326,11 @@ func (s *sTenantBackup) Restore(ctx context.Context, req *model.TenantBackupRest
 	if err := tenantvalidation.ValidateTenantId(targetTenantId); err != nil {
 		return nil, err
 	}
+	for _, tenantId := range []string{record.TenantId, targetTenantId} {
+		if err := tenantvalidation.RejectPlatformTenant(tenantId, "恢复备份"); err != nil {
+			return nil, err
+		}
+	}
 	if err := s.restoreFromPath(ctx, record.Path, record.TenantId, targetTenantId, req.Name); err != nil {
 		return nil, err
 	}
@@ -343,9 +356,16 @@ func (s *sTenantBackup) Download(ctx context.Context, id string) (model.TenantBa
 		return model.TenantBackupDownloadOutput{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份未成功完成，不能下载")
 	}
 	fileName := filepath.Base(record.Path)
-	if strings.TrimSpace(record.Url) != "" && strings.ToLower(strings.TrimSpace(record.Driver)) != "local" {
+	if driver := strings.ToLower(strings.TrimSpace(record.Driver)); driver != "" && driver != "local" && strings.TrimSpace(record.ObjectKey) != "" {
+		signed, err := systemservice.PresignObjectGetURL(driver,
+			tenantBackupStorageConfig(ctx, driver, "endpoint", ""), tenantBackupStorageConfig(ctx, driver, "bucket", ""), record.ObjectKey,
+			tenantBackupStorageConfig(ctx, driver, "region", "us-east-1"), tenantBackupStorageConfig(ctx, driver, "accessKey", ""),
+			tenantBackupStorageConfig(ctx, driver, "secretKey", ""), tenantBackupDownloadURLSeconds, time.Now().UTC())
+		if err != nil {
+			return model.TenantBackupDownloadOutput{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份对象存储配置不完整，无法生成下载地址")
+		}
 		_ = systemservice.Audit().RecordPlatform(ctx, "tenant_backup", "download", record.TenantId, nil, map[string]interface{}{"backupId": id})
-		return model.TenantBackupDownloadOutput{Url: record.Url, FileName: fileName}, nil
+		return model.TenantBackupDownloadOutput{Url: signed, FileName: fileName}, nil
 	}
 	root := g.Cfg().MustGet(ctx, "tenant.backup.path", "./storage/backups").String()
 	path, err := validateTenantBackupDownloadPath(root, record.Path)
@@ -362,7 +382,7 @@ func (s *sTenantBackup) Download(ctx context.Context, id string) (model.TenantBa
 func loadTenantBackupRecordInShortTransaction(ctx context.Context, id string) (record tenantBackupTransferRecord, err error) {
 	err = g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
 		if err := dbmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).
-			Fields("tenant_id, status, driver, path, url").
+			Fields("tenant_id, status, driver, path, object_key").
 			Where(do.TenantBackupRecord{Id: id}).
 			Scan(&record); err != nil && !dbmodel.IsNoRows(err) {
 			return err
@@ -504,11 +524,7 @@ func putTenantBackupS3Object(ctx context.Context, driver, tenantId, localPath st
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
 		return tenantBackupStorageResult{}, fmt.Errorf("备份对象存储同步失败: %s", resp.Status)
 	}
-	return tenantBackupStorageResult{
-		Driver:    driver,
-		ObjectKey: key,
-		Url:       systemservice.ObjectStoragePublicURL(tenantBackupStorageConfig(ctx, driver, "publicBaseUrl", ""), key),
-	}, nil
+	return tenantBackupStorageResult{Driver: driver, ObjectKey: key}, nil
 }
 
 func putTenantBackupOssObject(ctx context.Context, tenantId, localPath string) (tenantBackupStorageResult, error) {
@@ -548,11 +564,7 @@ func putTenantBackupOssObject(ctx context.Context, tenantId, localPath string) (
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
 		return tenantBackupStorageResult{}, fmt.Errorf("备份 OSS 同步失败: %s", resp.Status)
 	}
-	return tenantBackupStorageResult{
-		Driver:    "oss",
-		ObjectKey: key,
-		Url:       systemservice.ObjectStoragePublicURL(tenantBackupStorageConfig(ctx, "oss", "publicBaseUrl", ""), key),
-	}, nil
+	return tenantBackupStorageResult{Driver: "oss", ObjectKey: key}, nil
 }
 
 func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantId, targetTenantId, targetName string) error {
@@ -620,6 +632,24 @@ func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantI
 	if err := prepareManagedAPIRestore(ctx, tenantTables); err != nil {
 		return err
 	}
+	// 同租户恢复只回滚租户自己的业务数据：配额覆盖和订单、支付、退款、发票、合同等交易记录由平台维护，不跟着回滚。
+	// 菜单和授权恢复后按租户的套餐重新同步（同租户按当前套餐，恢复成新租户按备份里的套餐），不能超出套餐；套餐缺失时拒绝恢复。
+	sameTenant := sourceTenantId == targetTenantId
+	if restoredMenuSync == nil {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "租户菜单同步处理器尚未加载")
+	}
+	packageId := metadata.PackageId
+	if sameTenant {
+		current, err := dbmodel.Public(ctx, dao.Tenant).Where(do.Tenant{Id: targetTenantId}).Value(dao.Tenant.Columns().PackageId)
+		if err != nil {
+			return err
+		}
+		packageId = current.String()
+	}
+	syncMenus, err := restoredMenuSync(ctx, targetTenantId, packageId)
+	if err != nil {
+		return err
+	}
 
 	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		if err := restoreTenantMetadataTx(ctx, tx, sourceTenantId, targetTenantId, metadata.Raw); err != nil {
@@ -633,7 +663,7 @@ func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantI
 
 		for _, table := range tenantBackupPublicArrayTables {
 			rawRows, ok := publicTables[table]
-			if !ok {
+			if !ok || sameTenant {
 				continue
 			}
 			if _, err := tx.ExecContext(ctx, fmt.Sprintf("DELETE FROM public.%s WHERE tenant_id = $1", table), targetTenantId); err != nil {
@@ -675,8 +705,23 @@ func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantI
 				return err
 			}
 		}
-		return restoreManagedAPILocatorsTx(ctx, tx, targetTenantId, tenantTables)
+		if err := restoreManagedAPILocatorsTx(ctx, tx, targetTenantId, tenantTables); err != nil {
+			return err
+		}
+		return syncMenus(ctx, tx)
 	})
+}
+
+// restoredMenuSync 由租户模块注册：在恢复事务外读取套餐和平台菜单模板，返回在恢复事务内执行的菜单同步。
+// 恢复事务里已切换到目标租户的数据范围，读不到平台租户的菜单模板，所以分两步。
+var restoredMenuSync func(ctx context.Context, tenantId, packageId string) (func(context.Context, gdb.TX) error, error)
+
+// RegisterRestoredMenuSync 注册恢复后的菜单同步，只能注册一次。
+func RegisterRestoredMenuSync(fn func(ctx context.Context, tenantId, packageId string) (func(context.Context, gdb.TX) error, error)) {
+	if fn == nil || restoredMenuSync != nil {
+		panic("invalid restored menu sync registration")
+	}
+	restoredMenuSync = fn
 }
 
 func validateTenantRestoreNaturalReferences(tables map[string]json.RawMessage) error {
@@ -821,7 +866,7 @@ func buildRestoredTenantMetadata(sourceTenantId, targetTenantId, targetName stri
 	if err != nil {
 		return restoredTenantMetadata{}, err
 	}
-	return restoredTenantMetadata{Raw: raw, SchemaMode: schemaMode, SchemaName: schemaName}, nil
+	return restoredTenantMetadata{Raw: raw, SchemaMode: schemaMode, SchemaName: schemaName, PackageId: snapshot.StringFromJSON(row["package_id"])}, nil
 }
 
 func newTenantRestoreRewriter(oldTenantId, newTenantId string, nextId func() int64) *tenantRestoreRewriter {

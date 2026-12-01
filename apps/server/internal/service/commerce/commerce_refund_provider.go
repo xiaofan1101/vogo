@@ -122,9 +122,9 @@ func nextCommerceRefundStatus(current, incoming string) (string, error) {
 }
 
 func buildWechatPayRefundQueryRequest(cfg paymentProviderConfig, refundNo string) (paymentProviderHTTPRequest, error) {
-	baseURL := strings.TrimRight(strings.TrimSpace(cfg.BaseUrl), "/")
-	if baseURL == "" {
-		baseURL = defaultWechatPayBaseURL
+	baseURL, err := wechatPayBaseURL(cfg)
+	if err != nil {
+		return paymentProviderHTTPRequest{}, err
 	}
 	canonicalURL := "/v3/refund/domestic/refunds/" + url.PathEscape(refundNo)
 	authorization, err := buildWechatPayAuthorization(cfg, http.MethodGet, canonicalURL, "", newPaymentProviderNonce(), strconv.FormatInt(time.Now().Unix(), 10))

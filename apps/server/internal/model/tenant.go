@@ -254,8 +254,7 @@ type TenantBackupItem struct {
 	Type          string `json:"type"`
 	Status        string `json:"status"`
 	Driver        string `json:"driver"`
-	Path          string `json:"path"`
-	Url           string `json:"url"`
+	FileName      string `json:"file_name"`
 	Size          int64  `json:"size"`
 	Error         string `json:"error"`
 	Remark        string `json:"remark"`
@@ -274,7 +273,6 @@ type TenantBackupExportInput struct {
 
 type TenantBackupExportOutput struct {
 	Id     string
-	Path   string
 	Size   int64
 	Status string
 }

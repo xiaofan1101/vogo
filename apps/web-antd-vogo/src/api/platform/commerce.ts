@@ -185,6 +185,14 @@ export async function createCommerceOrderApi(data: Record<string, any>) {
   );
 }
 
+/** Close a pending order. Official channels close their trade first; status 2 means the channel had already been paid. */
+export async function closeCommerceOrderApi(orderId: string) {
+  return requestClient.post<{ expireAt: string; orderId: string; status: number }>(
+    '/admin/platform/commerce/order/close',
+    { orderId },
+  );
+}
+
 export async function payCommerceOrderApi(
   orderId: string,
   provider: string,

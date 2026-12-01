@@ -58,6 +58,14 @@ func (c *cCommerce) OrderPay(ctx context.Context, req *v1.CommerceOrderPayReq) (
 	return orderPayResponse(output), nil
 }
 
+func (c *cCommerce) OrderClose(ctx context.Context, req *v1.CommerceOrderCloseReq) (res *v1.CommerceOrderCloseRes, err error) {
+	output, err := commerceservice.Commerce().OrderClose(ctx, &model.CommerceOrderCloseInput{OrderId: req.OrderId})
+	if err != nil {
+		return nil, err
+	}
+	return &v1.CommerceOrderCloseRes{OrderId: output.OrderId, Status: output.Status, ExpireAt: output.ExpireAt}, nil
+}
+
 func (c *cCommerce) PaymentList(ctx context.Context, req *v1.CommercePaymentListReq) (res *v1.CommercePaymentListRes, err error) {
 	output, err := commerceservice.Commerce().PaymentList(ctx, &model.CommercePaymentListInput{
 		Page: req.Page, PageSize: req.PageSize, TenantId: req.TenantId, OrderId: req.OrderId, Provider: req.Provider,

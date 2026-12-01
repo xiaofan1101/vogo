@@ -26,6 +26,7 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 
 	"vogo/internal/consts"
+	"vogo/internal/security/outboundhttp"
 )
 
 const (
@@ -33,7 +34,64 @@ const (
 	defaultWechatPayBaseURL = "https://api.mch.weixin.qq.com"
 )
 
-var paymentProviderHTTPClient = &http.Client{Timeout: 15 * time.Second}
+// paymentProviderHosts 是支付渠道网关、接口地址允许的主机（含沙箱），写死在代码里。请求带商户签名和 app_auth_token，
+// 地址只要能指到别的主机就能把它们送出去，所以不能只靠拦内网。
+var paymentProviderHosts = map[string][]string{
+	"alipay":     {"openapi.alipay.com", "openapi-sandbox.dl.alipaydev.com", "openapi.alipaydev.com"},
+	"wechat_pay": {"api.mch.weixin.qq.com", "api2.mch.weixin.qq.com"},
+}
+
+// validatePaymentProviderURL 要求地址是 https、默认端口、主机在 paymentProviderHosts[code] 内；空值表示使用默认地址。
+func validatePaymentProviderURL(code, raw string) error {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil
+	}
+	parsed, err := url.Parse(raw)
+	if err == nil && parsed.Scheme == "https" && parsed.User == nil && (parsed.Port() == "" || parsed.Port() == "443") {
+		host := strings.ToLower(parsed.Hostname())
+		for _, allowed := range paymentProviderHosts[code] {
+			if host == allowed {
+				return nil
+			}
+		}
+	}
+	return paymentProviderConfigError("支付渠道地址只能是该渠道官方的 https 地址")
+}
+
+func alipayGatewayURL(cfg paymentProviderConfig) (string, error) {
+	gatewayURL := strings.TrimSpace(cfg.GatewayUrl)
+	if gatewayURL == "" {
+		gatewayURL = defaultAlipayGatewayURL
+	}
+	return gatewayURL, validatePaymentProviderURL("alipay", gatewayURL)
+}
+
+func wechatPayBaseURL(cfg paymentProviderConfig) (string, error) {
+	baseURL := strings.TrimRight(strings.TrimSpace(cfg.BaseUrl), "/")
+	if baseURL == "" {
+		baseURL = defaultWechatPayBaseURL
+	}
+	return baseURL, validatePaymentProviderURL("wechat_pay", baseURL)
+}
+
+// paymentProviderHTTPClient 走出站安全策略（拦内网、连接时重新解析并校验 IP），不跟随重定向：
+// 307/308 会把带签名的请求体原样发往新地址，3xx 按渠道返回异常处理。
+var paymentProviderHTTPClient = newPaymentProviderHTTPClient()
+
+func newPaymentProviderHTTPClient() *http.Client {
+	policy, err := outboundhttp.NewPolicy(nil, nil)
+	if err != nil {
+		return &http.Client{Transport: failedPaymentTransport{err: err}}
+	}
+	client := outboundhttp.NewClient(policy, 15*time.Second)
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return client
+}
+
+type failedPaymentTransport struct{ err error }
+
+func (t failedPaymentTransport) RoundTrip(*http.Request) (*http.Response, error) { return nil, t.err }
 
 type paymentProviderHTTPRequest struct {
 	Method        string
@@ -44,8 +102,9 @@ type paymentProviderHTTPRequest struct {
 }
 
 type paymentProviderHTTPResponse struct {
-	Body   []byte
-	Header http.Header
+	StatusCode int
+	Body       []byte
+	Header     http.Header
 }
 
 type paymentProviderRefundRequest struct {
@@ -118,9 +177,9 @@ func buildAlipayGatewayRequest(cfg paymentProviderConfig, method, bizContent str
 	if strings.TrimSpace(cfg.AppId) == "" || strings.TrimSpace(cfg.PrivateKey) == "" {
 		return "", nil, paymentProviderConfigError("支付宝配置不完整")
 	}
-	gatewayURL := strings.TrimSpace(cfg.GatewayUrl)
-	if gatewayURL == "" {
-		gatewayURL = defaultAlipayGatewayURL
+	gatewayURL, err := alipayGatewayURL(cfg)
+	if err != nil {
+		return "", nil, err
 	}
 	if now.IsZero() {
 		now = time.Now()
@@ -216,9 +275,9 @@ func buildWechatPayAuthorization(cfg paymentProviderConfig, method, canonicalURL
 }
 
 func buildWechatPayQueryRequest(cfg paymentProviderConfig, orderNo, nonce, timestamp string) (paymentProviderHTTPRequest, error) {
-	baseURL := strings.TrimRight(strings.TrimSpace(cfg.BaseUrl), "/")
-	if baseURL == "" {
-		baseURL = defaultWechatPayBaseURL
+	baseURL, err := wechatPayBaseURL(cfg)
+	if err != nil {
+		return paymentProviderHTTPRequest{}, err
 	}
 	canonicalURL := "/v3/pay/transactions/out-trade-no/" + url.PathEscape(orderNo) + "?mchid=" + url.QueryEscape(strings.TrimSpace(cfg.MchId))
 	authorization, err := buildWechatPayAuthorization(cfg, http.MethodGet, canonicalURL, "", nonce, timestamp)
@@ -233,9 +292,9 @@ func buildWechatPayQueryRequest(cfg paymentProviderConfig, orderNo, nonce, times
 }
 
 func buildWechatPayRefundRequest(cfg paymentProviderConfig, req paymentProviderRefundRequest) (paymentProviderHTTPRequest, error) {
-	baseURL := strings.TrimRight(strings.TrimSpace(cfg.BaseUrl), "/")
-	if baseURL == "" {
-		baseURL = defaultWechatPayBaseURL
+	baseURL, err := wechatPayBaseURL(cfg)
+	if err != nil {
+		return paymentProviderHTTPRequest{}, err
 	}
 	currency := strings.ToUpper(strings.TrimSpace(req.Currency))
 	if currency == "" {
@@ -455,7 +514,20 @@ func (s *sCommerce) WechatPayCallback(ctx context.Context, header http.Header, b
 	return err
 }
 
+// doPaymentProviderHTTPRequest 发送渠道请求，非 2xx 响应按渠道异常返回错误。
 func doPaymentProviderHTTPRequest(ctx context.Context, req paymentProviderHTTPRequest) (paymentProviderHTTPResponse, error) {
+	resp, err := exchangePaymentProviderHTTP(ctx, req)
+	if err != nil {
+		return paymentProviderHTTPResponse{}, err
+	}
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		return paymentProviderHTTPResponse{}, paymentProviderRemoteError(fmt.Sprintf("支付渠道返回异常状态: %d, %s", resp.StatusCode, truncatePaymentProviderBody(resp.Body)))
+	}
+	return resp, nil
+}
+
+// exchangePaymentProviderHTTP 发送渠道请求并原样返回状态码、正文和响应头（正文最多 1MB），由调用方按渠道协议解释非 2xx 响应。
+func exchangePaymentProviderHTTP(ctx context.Context, req paymentProviderHTTPRequest) (paymentProviderHTTPResponse, error) {
 	httpReq, err := http.NewRequestWithContext(ctx, req.Method, req.Url, strings.NewReader(req.Body))
 	if err != nil {
 		return paymentProviderHTTPResponse{}, err
@@ -479,10 +551,7 @@ func doPaymentProviderHTTPRequest(ctx context.Context, req paymentProviderHTTPRe
 	if err != nil {
 		return paymentProviderHTTPResponse{}, err
 	}
-	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		return paymentProviderHTTPResponse{}, paymentProviderRemoteError(fmt.Sprintf("支付渠道返回异常状态: %d, %s", resp.StatusCode, truncatePaymentProviderBody(body)))
-	}
-	return paymentProviderHTTPResponse{Body: body, Header: resp.Header}, nil
+	return paymentProviderHTTPResponse{StatusCode: resp.StatusCode, Body: body, Header: resp.Header}, nil
 }
 
 func parseAlipayTradeQueryResponse(body []byte) (paymentProviderQueryResult, error) {
@@ -553,9 +622,10 @@ func parseWechatPayTradeQueryResponse(body []byte) (paymentProviderQueryResult, 
 	}, nil
 }
 
+// verifyAlipayGatewayResponse 校验支付宝网关响应的签名；公钥未配置时拒绝，不采信未验签的结果。
 func verifyAlipayGatewayResponse(cfg paymentProviderConfig, body []byte, responseKey string) error {
 	if strings.TrimSpace(cfg.AlipayPublicKey) == "" {
-		return nil
+		return paymentProviderConfigError("支付宝公钥未配置")
 	}
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal(body, &raw); err != nil {
@@ -576,9 +646,10 @@ func verifyAlipayGatewayResponse(cfg paymentProviderConfig, body []byte, respons
 	return verifySHA256WithRSA(cfg.AlipayPublicKey, string(responseBody), signature, "支付宝响应签名无效")
 }
 
+// verifyWechatPayResponse 校验微信支付响应的签名；平台公钥未配置时拒绝，不采信未验签的结果。
 func verifyWechatPayResponse(cfg paymentProviderConfig, resp paymentProviderHTTPResponse) error {
 	if strings.TrimSpace(cfg.PlatformPublicKey) == "" {
-		return nil
+		return paymentProviderConfigError("微信支付平台公钥未配置")
 	}
 	return verifyWechatPaySignedMessage(cfg.PlatformPublicKey, resp.Header, resp.Body, "微信支付响应签名无效")
 }

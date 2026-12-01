@@ -7,8 +7,7 @@ export namespace TenantBackupApi {
     type: string;
     status: string;
     driver: string;
-    path: string;
-    url: string;
+    fileName: string;
     size: number;
     error: string;
     remark: string;
@@ -29,7 +28,7 @@ export async function getTenantBackupListApi(params: Record<string, any>) {
 }
 
 export async function exportTenantBackupApi(tenantId: string, remark?: string) {
-  return requestClient.post<{ id: string; path: string; size: number; status: string }>(
+  return requestClient.post<{ id: string; size: number; status: string }>(
     '/admin/platform/backup/export',
     { remark, tenantId },
   );

@@ -1,0 +1,333 @@
+package tenant
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	tenantruntime "vogo/internal/service/tenant/runtime"
+	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/testutil/pgtest"
+	"vogo/utility"
+)
+
+// insertGuardPackageTx 建一个启用的套餐，返回 ID。
+func insertGuardPackageTx(ctx context.Context, tx gdb.TX, status int) (string, error) {
+	id := fmt.Sprint(utility.GenID())
+	_, err := dbmodel.PublicTX(ctx, tx, dao.TenantPackage).Data(do.TenantPackage{
+		Id: id, Name: "守卫套餐" + id, Code: "guard_" + id, MaxUsers: 5, MaxStorage: 100, Status: status,
+	}).Insert()
+	return id, err
+}
+
+// insertGuardTenantTx 建一个使用 packageID 的租户，返回 ID。
+func insertGuardTenantTx(ctx context.Context, tx gdb.TX, packageID string, status int) (string, error) {
+	id := fmt.Sprintf("guard_%d", utility.GenID()%1_000_000_000)
+	_, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Data(do.Tenant{
+		Id: id, Name: "守卫租户", SchemaMode: "shared", SchemaName: "shared", PackageId: packageID, Status: status,
+		ExpireAt: gtime.New(time.Now().Add(30 * 24 * time.Hour)), GraceDays: 7,
+	}).Insert()
+	return id, err
+}
+
+func platformTenantRow(ctx context.Context, tx gdb.TX) (gdb.Record, error) {
+	return dbmodel.PublicTX(ctx, tx, dao.Tenant).Fields("package_id,expire_at,status,grace_days").Where(do.Tenant{Id: consts.DefaultTenantId}).One()
+}
+
+// 修复前编辑平台租户 default 不受保护：在列表里正常编辑一次就会给它绑上套餐和到期时间，
+// 到期后定时任务把平台租户标为过期再停用，套餐同步还会删掉平台菜单。
+func TestPlatformTenantCannotBeBoundToAPackagePostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.Actor})
+		pkg, err := insertGuardPackageTx(ctx, tx, 1)
+		if err != nil {
+			return err
+		}
+		_, err = Tenant().Edit(ctx, &model.TenantEditInput{Id: consts.DefaultTenantId, Name: "平台", ContactName: "平台",
+			PackageId: pkg, ExpireAt: "2020-01-01 00:00:00", GraceDays: 0, Status: consts.TenantStatusDisabled})
+		if err == nil {
+			return errors.New("binding the platform tenant to a package must be rejected")
+		}
+		if _, err = Tenant().Edit(ctx, &model.TenantEditInput{Id: consts.DefaultTenantId, Name: "平台改名", ContactName: "平台", GraceDays: 7}); err != nil {
+			return fmt.Errorf("editing the platform tenant's name must still work: %w", err)
+		}
+		row, err := platformTenantRow(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if !row["package_id"].IsNil() && row["package_id"].String() != "" || !row["expire_at"].IsNil() || row["status"].Int() != consts.TenantStatusEnabled {
+			return fmt.Errorf("the platform tenant changed: %v", row)
+		}
+		// 数据库约束兜底：任何入口都不能让平台租户带上套餐、到期时间或非启用状态。
+		if _, err = tx.ExecContext(ctx, "SAVEPOINT platform_check"); err != nil {
+			return err
+		}
+		if _, err = tx.ExecContext(ctx, "UPDATE public.tenant SET expire_at=NOW() WHERE id='default'"); err == nil {
+			return errors.New("the database must reject an expiry on the platform tenant")
+		}
+		_, err = tx.ExecContext(ctx, "ROLLBACK TO SAVEPOINT platform_check")
+		return err
+	})
+}
+
+// 修复前编辑接口整列写入到期时间和状态：只有 tenant:edit 的人能绕过续费、改状态各自的接口，
+// 并发时还会用前端提交的旧值覆盖支付刚续上的时长。现在编辑不再写这两项。
+func TestTenantEditDoesNotWriteExpiryOrStatusPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.Actor})
+		pkg, err := insertGuardPackageTx(ctx, tx, 1)
+		if err != nil {
+			return err
+		}
+		tenant, err := insertGuardTenantTx(ctx, tx, pkg, consts.TenantStatusEnabled)
+		if err != nil {
+			return err
+		}
+		before, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Fields("expire_at").Where(do.Tenant{Id: tenant}).Value()
+		if err != nil {
+			return err
+		}
+		if _, err = Tenant().Edit(ctx, &model.TenantEditInput{Id: tenant, Name: "改名", ContactName: "联系人", PackageId: pkg,
+			ExpireAt: "2020-01-01 00:00:00", GraceDays: 7, Status: consts.TenantStatusDisabled}); err != nil {
+			return err
+		}
+		row, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Fields("name,expire_at,status").Where(do.Tenant{Id: tenant}).One()
+		if err != nil {
+			return err
+		}
+		if row["name"].String() != "改名" || row["status"].Int() != consts.TenantStatusEnabled || row["expire_at"].String() != before.String() {
+			return fmt.Errorf("edit must only change the profile, got %v", row)
+		}
+		return nil
+	})
+}
+
+// 修复前套餐 ID 不校验：编辑成不存在的套餐后，用户数和存储配额按 0（不限）计算，等于绕过 tenant:quota。
+// 宽限天数也没有范围，超大值会让到期任务的整条更新越界报错。
+func TestTenantEditValidatesPackageAndGraceDaysPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.Actor})
+		pkg, err := insertGuardPackageTx(ctx, tx, 1)
+		if err != nil {
+			return err
+		}
+		tenant, err := insertGuardTenantTx(ctx, tx, pkg, consts.TenantStatusEnabled)
+		if err != nil {
+			return err
+		}
+		edit := func(packageID string, graceDays int) error {
+			_, err := Tenant().Edit(ctx, &model.TenantEditInput{Id: tenant, Name: "租户", ContactName: "联系人", PackageId: packageID, GraceDays: graceDays})
+			return err
+		}
+		if err = edit("missing-package", 7); err == nil || !strings.Contains(err.Error(), "套餐") {
+			return fmt.Errorf("a missing package must be rejected, got %v", err)
+		}
+		for _, days := range []int{-1, 366, 2147483647} {
+			if err = edit(pkg, days); err == nil {
+				return fmt.Errorf("grace days %d must be rejected", days)
+			}
+		}
+		return edit(pkg, 365)
+	})
+}
+
+// 修复前租户的套餐被删除后配额按 0（不限）计算；删除套餐也只检查启用中的租户，过期租户的套餐删掉后续费即可不限量使用。
+func TestMissingPackageQuotaFailsClosedPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.Actor})
+		pkg, err := insertGuardPackageTx(ctx, tx, 1)
+		if err != nil {
+			return err
+		}
+		tenant, err := insertGuardTenantTx(ctx, tx, pkg, consts.TenantStatusExpired)
+		if err != nil {
+			return err
+		}
+		if err = TenantPackage().Delete(ctx, []string{pkg}); err == nil {
+			return errors.New("a package still used by an expired tenant must not be deleted")
+		}
+		if _, err = dbmodel.PublicTX(ctx, tx, dao.TenantPackage).Where(do.TenantPackage{Id: pkg}).Data(g.Map{"deleted_at": gtime.Now()}).Update(); err != nil {
+			return err
+		}
+		if err = tenantruntime.Service().EnsureQuotaAvailable(ctx, tenant, "max_users", 1); err == nil {
+			return errors.New("a tenant whose package is gone must not get unlimited users")
+		}
+		if err = tenantruntime.Service().EnsureQuotaAvailable(ctx, consts.DefaultTenantId, "max_users", 1); err != nil {
+			return fmt.Errorf("the platform tenant has no package and must stay unlimited: %w", err)
+		}
+		return nil
+	})
+}
+
+// 修复前续费在事务外读到期时间、不加锁：与支付续期并发时，按旧值计算并覆盖，已付费的时长丢失。
+func TestRenewComputesFromTheLockedExpiryPostgres(t *testing.T) {
+	tenant := pgtest.NewTenant(t)
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1})
+	start := time.Now().UTC().Add(24 * time.Hour).Truncate(time.Second)
+	pkg := fmt.Sprint(utility.GenID())
+	if _, err := g.DB().Exec(ctx, "INSERT INTO public.tenant_package (id,name,code,status) VALUES ($1,$1,$1,1)", pkg); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = g.DB().Exec(context.Background(), "DELETE FROM public.tenant_renewal_record WHERE tenant_id=$1", tenant)
+		_, _ = g.DB().Exec(context.Background(), "UPDATE public.tenant SET expire_at=NULL, package_id=NULL WHERE id=$1", tenant)
+		_, _ = g.DB().Exec(context.Background(), "DELETE FROM public.tenant_package WHERE id=$1", pkg)
+	})
+	if _, err := g.DB().Exec(ctx, "UPDATE public.tenant SET expire_at=$2, package_id=$3 WHERE id=$1", tenant, start, pkg); err != nil {
+		t.Fatal(err)
+	}
+	paid := start.AddDate(1, 0, 0)
+	payment, err := g.DB().Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = payment.Exec("SELECT id FROM public.tenant WHERE id=$1 FOR UPDATE", tenant); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = payment.Exec("UPDATE public.tenant SET expire_at=$2 WHERE id=$1", tenant, paid); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := Tenant().Renew(ctx, &model.TenantRenewInput{Id: tenant, Months: 1})
+		done <- err
+	}()
+	time.Sleep(300 * time.Millisecond)
+	if err = payment.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if err = <-done; err != nil {
+		t.Fatal(err)
+	}
+	value, err := g.DB().GetValue(ctx, "SELECT expire_at FROM public.tenant WHERE id=$1", tenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := value.GTime().Time.UTC(), paid.AddDate(0, 1, 0); !got.Equal(want) {
+		t.Fatalf("renewal must extend the paid expiry %s, got %s", want, got)
+	}
+}
+
+// 修复前平台专属判断只看勾选的菜单本身：“查看平台审计”按钮（platform:audit:list，path 为空）能放进套餐，
+// 下发时会把上级的平台菜单一起带给租户；套餐也能保存不存在或已删除的菜单 ID。
+func TestPackageMenusExcludePlatformSubtreesPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.Actor})
+		save := func(menuIds []int64) error {
+			return TenantPackage().Edit(ctx, &model.TenantPackageEditInput{Name: fmt.Sprintf("平台菜单%d", utility.GenID()), Code: fmt.Sprintf("pm_%d", utility.GenID()), MenuIds: menuIds, Status: 1})
+		}
+		if err := save([]int64{4041}); err == nil {
+			return errors.New("the platform audit button must not be assignable to a package")
+		}
+		if err := save([]int64{999999999999}); err == nil {
+			return errors.New("a missing menu id must not be saved into a package")
+		}
+		return nil
+	})
+}
+
+// 修复前删除套餐只检查未删除的租户：归档（删除后未清除）的租户还引用它时套餐也能删，之后这个租户无法恢复。
+func TestPackageUsedByAnArchivedTenantCannotBeDeletedPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.Actor})
+		pkg, err := insertGuardPackageTx(ctx, tx, 1)
+		if err != nil {
+			return err
+		}
+		tenant, err := insertGuardTenantTx(ctx, tx, pkg, consts.TenantStatusEnabled)
+		if err != nil {
+			return err
+		}
+		if _, err = tx.ExecContext(ctx, `UPDATE public.tenant SET deleted_at=NOW(), archive_status='archived', archived_at=NOW(), purge_after=NOW()+INTERVAL '30 days' WHERE id=$1`, tenant); err != nil {
+			return err
+		}
+		if err = TenantPackage().Delete(ctx, []string{pkg}); err == nil {
+			return errors.New("a package used by an archived tenant must not be deleted")
+		}
+		return nil
+	})
+}
+
+// 修复前删除套餐和下单之间没有锁：删除检查完待支付订单后，并发创建的订单仍会指向这个套餐，付款时无法履约。
+// 现在下单对套餐行加共享锁，删除加排他锁，删除会等下单提交后再检查。
+func TestPackageDeleteWaitsForAnInFlightOrderPostgres(t *testing.T) {
+	tenant := pgtest.NewTenant(t)
+	ctx := platformAdminContext()
+	pkg := fmt.Sprint(utility.GenID())
+	if _, err := g.DB().Exec(ctx, "INSERT INTO public.tenant_package (id,name,code,status) VALUES ($1,$1,$1,1)", pkg); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = g.DB().Exec(context.Background(), "DELETE FROM public.tenant_order WHERE package_id=$1", pkg)
+		_, _ = g.DB().Exec(context.Background(), "DELETE FROM public.tenant_package WHERE id=$1", pkg)
+	})
+	order, err := g.DB().Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = order.Exec("SELECT id FROM public.tenant_package WHERE id=$1 AND deleted_at IS NULL FOR SHARE", pkg); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = order.Exec("INSERT INTO public.tenant_order (id,tenant_id,package_id,order_no,amount_cents,currency,months,status) VALUES ($1,$2,$3,$1,100,'CNY',1,1)",
+		fmt.Sprint(utility.GenID()), tenant, pkg); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- TenantPackage().Delete(ctx, []string{pkg}) }()
+	select {
+	case err = <-done:
+		_ = order.Rollback()
+		t.Fatalf("deleting the package must wait for the in-flight order, returned %v", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	if err = order.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if err = <-done; err == nil {
+		t.Fatal("a package with a pending order must not be deleted")
+	}
+}
+
+// 修复前删除有待支付订单的租户不受限制：客户随后付款，钱到了渠道，回调时租户已删除，订单无法履约。
+// 现在要先关闭订单（关闭时会先关掉渠道交易）。
+func TestTenantWithPendingOrdersCannotBeDeletedPostgres(t *testing.T) {
+	tenant := pgtest.NewTenant(t)
+	useLocalBackupDirectory(t)
+	ctx := platformAdminContext()
+	pkg := fmt.Sprint(utility.GenID())
+	if _, err := g.DB().Exec(ctx, "INSERT INTO public.tenant_package (id,name,code,status) VALUES ($1,$1,$1,1)", pkg); err != nil {
+		t.Fatal(err)
+	}
+	order := fmt.Sprint(utility.GenID())
+	if _, err := g.DB().Exec(ctx, "INSERT INTO public.tenant_order (id,tenant_id,package_id,order_no,amount_cents,currency,months,status) VALUES ($1,$2,$3,$1,100,'CNY',1,1)", order, tenant, pkg); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = g.DB().Exec(context.Background(), "DELETE FROM public.tenant_order WHERE id=$1", order)
+		_, _ = g.DB().Exec(context.Background(), "DELETE FROM public.tenant_backup_record WHERE tenant_id=$1", tenant)
+		_, _ = g.DB().Exec(context.Background(), "DELETE FROM public.tenant_package WHERE id=$1", pkg)
+	})
+	if err := Tenant().Delete(ctx, []string{tenant}); err == nil || !strings.Contains(err.Error(), "待支付") {
+		t.Fatalf("a tenant with pending orders must not be deleted, got %v", err)
+	}
+	deleted, err := g.DB().GetValue(ctx, "SELECT deleted_at IS NOT NULL FROM public.tenant WHERE id=$1", tenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if deleted.Bool() {
+		t.Fatal("the tenant must stay active")
+	}
+}

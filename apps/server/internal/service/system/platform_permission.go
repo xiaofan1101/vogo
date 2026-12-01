@@ -2,8 +2,6 @@ package system
 
 import (
 	"context"
-	"fmt"
-	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
@@ -12,46 +10,22 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
+	"vogo/internal/service/system/platformmenu"
 	"vogo/internal/utility/batchids"
 )
-
-// protectedPlatformAuthCodePrefixes 只属于平台租户：菜单结构和平台级系统任务不能下发给租户。
-var protectedPlatformAuthCodePrefixes = []string{
-	"tenant:", "dev:", "platform:member-oauth-app:",
-	"system:menu:", "system:cron:", "system:storage-config:",
-}
-
-// protectedPlatformMenuPaths 是平台专属页面；页面行本身没有权限码，按路由识别。
-var protectedPlatformMenuPaths = []string{"/tenant", "/dev", "/system/menu", "/system/cron", "/system/storage-config"}
 
 func isProtectedPlatformAuthCode(tenantId, authCode string) bool {
 	if tenantId == "default" || authCode == "" {
 		return false
 	}
-	return hasProtectedPlatformAuthCodePrefix(authCode)
+	return platformmenu.HasProtectedAuthCode(authCode)
 }
 
-func hasProtectedPlatformAuthCodePrefix(authCode string) bool {
-	for _, prefix := range protectedPlatformAuthCodePrefixes {
-		if strings.HasPrefix(authCode, prefix) {
-			return true
-		}
-	}
-	return false
-}
-
+// IsProtectedPlatformMenuRow 判断单个菜单行本身是否平台专属；判断整棵子树用 platformmenu.ProtectedSet。
 func IsProtectedPlatformMenuRow(authCode, path string) bool {
-	if hasProtectedPlatformAuthCodePrefix(authCode) {
-		return true
-	}
-	path = strings.TrimRight(path, "/")
-	for _, protected := range protectedPlatformMenuPaths {
-		if path == protected || strings.HasPrefix(path, protected+"/") {
-			return true
-		}
-	}
-	return false
+	return platformmenu.IsProtectedRow(authCode, path)
 }
 
 func NewProtectedPlatformPermissionError() error {
@@ -100,24 +74,46 @@ func ensureTenantMenuIdsAssignableModel(menuModel *gdb.Model, tenantId string, m
 	return nil
 }
 
+// EnsurePackageMenuIdsAssignable 校验套餐里的菜单：每个 ID 都必须是平台租户模板里未删除的菜单，
+// 且菜单本身和它的任一上级都不是平台专属。只看菜单本身时，平台页面下权限码不带平台前缀的按钮会连同上级一起下发。
 func EnsurePackageMenuIdsAssignable(ctx context.Context, menuIds []int64) error {
 	if len(menuIds) == 0 {
 		return nil
 	}
-
-	menuIds = batchids.UniqueInt64s(menuIds)
-	args := buildInArgs("default", menuIds)
-	placeholders := buildInPlaceholders(menuIds, 2)
-
 	var rows []platformMenuRow
-	if err := g.DB().Ctx(ctx).Raw(
-		fmt.Sprintf("SELECT auth_code, path FROM shared.admin_menu WHERE tenant_id = $1 AND id IN (%s) AND deleted_at IS NULL", placeholders),
-		args...,
-	).Scan(&rows); err != nil {
+	if err := g.DB().Ctx(ctx).Raw(platformMenuTemplateSQL, consts.DefaultTenantId).Scan(&rows); err != nil {
 		return err
 	}
+	return ensurePackageMenusAssignable(rows, menuIds)
+}
+
+// EnsurePackageMenuIdsAssignableTx 与 EnsurePackageMenuIdsAssignable 相同，在调用方的事务内读取菜单模板（回收站恢复套餐）。
+func EnsurePackageMenuIdsAssignableTx(ctx context.Context, tx gdb.TX, menuIds []int64) error {
+	if len(menuIds) == 0 {
+		return nil
+	}
+	var rows []platformMenuRow
+	if err := tx.Ctx(ctx).Raw(platformMenuTemplateSQL, consts.DefaultTenantId).Scan(&rows); err != nil {
+		return err
+	}
+	return ensurePackageMenusAssignable(rows, menuIds)
+}
+
+const platformMenuTemplateSQL = "SELECT id, pid, auth_code, path FROM shared.admin_menu WHERE tenant_id = $1 AND deleted_at IS NULL"
+
+func ensurePackageMenusAssignable(rows []platformMenuRow, menuIds []int64) error {
+	nodes := make([]platformmenu.Node, 0, len(rows))
+	exists := make(map[int64]bool, len(rows))
 	for _, row := range rows {
-		if IsProtectedPlatformMenuRow(row.AuthCode, row.Path) {
+		nodes = append(nodes, platformmenu.Node{Id: row.Id, Pid: row.Pid, AuthCode: row.AuthCode, Path: row.Path})
+		exists[row.Id] = true
+	}
+	protected := platformmenu.ProtectedSet(nodes)
+	for _, id := range batchids.UniqueInt64s(menuIds) {
+		if !exists[id] {
+			return inputerror.Invalid("套餐包含不存在或已删除的菜单")
+		}
+		if protected[id] {
 			return NewProtectedPlatformPermissionError()
 		}
 	}
@@ -126,6 +122,7 @@ func EnsurePackageMenuIdsAssignable(ctx context.Context, menuIds []int64) error 
 
 type platformMenuRow struct {
 	Id       int64  `json:"id"`
+	Pid      int64  `json:"pid"`
 	AuthCode string `json:"auth_code"`
 	Path     string `json:"path"`
 }

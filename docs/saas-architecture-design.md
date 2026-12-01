@@ -54,7 +54,7 @@
 - `public.sql`、`shared.sql` 必须由管理账号执行；`vogo_app` 只有 public/shared 数据权限，不再具有数据库或 schema `CREATE`。生产启动会同时校验 `vogo_app`、`vogo_ddl` 的角色属性、对象权限和角色成员关系，发现可继承或可 `SET ROLE` 的额外权限时拒绝启动。
 - 生产启动还会拒绝空的或仓库默认的 `database.default.pass`、`database.ddl.pass`；GoFrame `link` 配置先由框架解析为连接节点后检查 `Pass`，错误信息只标识配置键，不回显密码或原始连接串。
 - isolated schema 通过 `vogo_schema_owner`（`NOLOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT`）拥有的 `SECURITY DEFINER` 函数，在原租户事务内初始化。函数固定安全 `search_path`、校验已登记租户，并撤销 `PUBLIC EXECUTE`，因此元数据和 schema DDL 仍保持原子性。
-- 可视化建表函数独立校验 schema、标识符、字段类型和默认值白名单，强制唯一的 `tenant_id varchar(32) NOT NULL`、`ENABLE/FORCE RLS` 及 `USING/WITH CHECK` 租户策略；新表归无登录 owner 所有，`vogo_ddl` 不能后续 `ALTER/DROP`。shared 新表会被之后创建的 isolated 租户复制；已经存在的 isolated 租户需显式选择其 schema 建表。
+- 可视化建表函数独立校验 schema、标识符、字段类型和默认值白名单，强制唯一的 `tenant_id varchar(32) NOT NULL`、`ENABLE/FORCE RLS` 及 `USING/WITH CHECK` 租户策略；新表归无登录 owner 所有，`vogo_ddl` 不能后续 `ALTER/DROP`。shared 新表会被之后创建的 isolated 租户复制；已经存在的 isolated 租户需显式选择其 schema 建表。请求事务的 search_path 是“租户 schema, public”，所以可视化建表拒绝与 public、pg_catalog 中任何关系同名的表名（建表函数与服务端各检查一次），public 表的读写一律经 `dbmodel.Public/PublicTX` 写明 schema，契约测试禁止直接用 public 表的 DAO。
 
 ## 3. 租户模型
 

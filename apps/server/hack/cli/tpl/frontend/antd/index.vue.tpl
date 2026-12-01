@@ -1,3 +1,4 @@
+<!-- vogo:generated -->
 <script lang="ts" setup>
 import { ref, onMounted } from 'vue';
 import { message, Modal } from 'ant-design-vue';

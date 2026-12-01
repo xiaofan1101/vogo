@@ -371,6 +371,7 @@ CREATE TABLE shared.gen_codes (
     schema_name character varying(64) DEFAULT 'shared'::character varying,
     master_columns jsonb DEFAULT '[]'::jsonb NOT NULL,
     gen_status smallint DEFAULT 0,
+    menu_id bigint DEFAULT 0 NOT NULL,
     remark text,
     created_by bigint,
     updated_by bigint,
@@ -2218,6 +2219,7 @@ COMMENT ON COLUMN shared.gen_codes.business_name IS '业务名称';
 COMMENT ON COLUMN shared.gen_codes.schema_name IS 'Schema名称';
 COMMENT ON COLUMN shared.gen_codes.master_columns IS '主表字段配置JSON数组';
 COMMENT ON COLUMN shared.gen_codes.gen_status IS '生成状态: 0=未生成 1=已生成';
+COMMENT ON COLUMN shared.gen_codes.menu_id IS '本配置生成并登记的页面菜单 ID，0 表示尚未生成；再次生成只更新这个菜单及其按钮';
 COMMENT ON TABLE shared.sys_attachment IS '附件表';
 COMMENT ON COLUMN shared.sys_attachment.storage_config_id IS '上传时使用的平台存储配置 sys_storage_config.id';
 COMMENT ON TABLE shared.sys_attachment_delete_queue IS '附件对象上传补偿与延迟删除队列表';

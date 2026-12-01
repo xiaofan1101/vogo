@@ -1,3 +1,5 @@
+// vogo:generated
+
 package model
 {{if or .HasGJSON .HasGTime}}
 import ({{if .HasGJSON}}

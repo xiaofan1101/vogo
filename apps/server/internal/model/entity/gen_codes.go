@@ -25,6 +25,7 @@ type GenCodes struct {
 	SchemaName    string      `json:"schema_name"    orm:"schema_name"    description:"Schema名称"`
 	MasterColumns *gjson.Json `json:"master_columns" orm:"master_columns" description:"主表字段配置JSON数组"`
 	GenStatus     int         `json:"gen_status"     orm:"gen_status"     description:"生成状态: 0=未生成 1=已生成"`
+	MenuId        int64       `json:"menu_id"        orm:"menu_id"        description:"本配置生成并登记的页面菜单 ID，0 表示尚未生成；再次生成只更新这个菜单及其按钮"`
 	Remark        string      `json:"remark"         orm:"remark"         description:""`
 	CreatedBy     int64       `json:"created_by"     orm:"created_by"     description:""`
 	UpdatedBy     int64       `json:"updated_by"     orm:"updated_by"     description:""`

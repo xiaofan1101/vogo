@@ -17,7 +17,6 @@ import (
 	"github.com/gogf/gf/v2/util/gconv"
 
 	"vogo/hack/cli/generator"
-	"vogo/hack/cli/parser"
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
@@ -52,18 +51,6 @@ var genService = &sGen{}
 
 func Gen() *sGen {
 	return genService
-}
-
-// getDSN 从配置文件构建数据库连接字符串
-func (s *sGen) getDSN(ctx context.Context) string {
-	cfg := g.Cfg()
-	host, _ := cfg.Get(ctx, "database.default.host", "127.0.0.1")
-	port, _ := cfg.Get(ctx, "database.default.port", "5432")
-	user, _ := cfg.Get(ctx, "database.default.user", "root")
-	pass, _ := cfg.Get(ctx, "database.default.pass", "123456")
-	name, _ := cfg.Get(ctx, "database.default.name", "vogo")
-	return fmt.Sprintf("host=%s port=%s user=%s password=%s dbname=%s sslmode=disable",
-		host.String(), port.String(), user.String(), pass.String(), name.String())
 }
 
 // GetTableList 获取数据库中未导入的表列表
@@ -156,8 +143,7 @@ func (s *sGen) GetSchemaList(ctx context.Context) ([]model.GenSchemaItem, error)
 
 // GetColumnList 获取表的列信息
 func (s *sGen) GetColumnList(ctx context.Context, in model.GenColumnListInput) ([]model.GenColumnItem, error) {
-	dsn := s.getDSN(ctx)
-	tableInfo, err := parser.ParseTable(dsn, in.Schema, in.TableName)
+	tableInfo, err := genTableColumns(ctx, in.Schema, in.TableName)
 	if err != nil {
 		return nil, err
 	}
@@ -252,10 +238,15 @@ func (s *sGen) Edit(ctx context.Context, in model.GenCodesEditInput) (*model.Gen
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
 
+	if err := validateGenNames(in.ModuleName, in.TableName); err != nil {
+		return nil, err
+	}
+	if err := validateGenDisplayText("表注释", in.TableComment); err != nil {
+		return nil, err
+	}
 	// 新建时如果没有提供字段配置，自动推断
 	if in.Id == 0 && (in.MasterColumns == "" || in.MasterColumns == "[]") {
-		dsn := s.getDSN(ctx)
-		tableInfo, err := parser.ParseTable(dsn, in.SchemaName, in.TableName)
+		tableInfo, err := genTableColumns(ctx, in.SchemaName, in.TableName)
 		if err == nil && len(tableInfo.Columns) > 0 {
 			columns := InferColumns(tableInfo.Columns, in.GenType)
 			columnsJson, _ := json.Marshal(columns)
@@ -270,8 +261,18 @@ func (s *sGen) Edit(ctx context.Context, in model.GenCodesEditInput) (*model.Gen
 	if err != nil {
 		return nil, err
 	}
+	if err := validateGenOptionsText(options); err != nil {
+		return nil, err
+	}
 	if in.MasterColumns == "" {
 		in.MasterColumns = "[]"
+	}
+	columns, err := parseGenColumns(in.MasterColumns)
+	if err != nil {
+		return nil, err
+	}
+	if err := validateGenColumnsText(columns); err != nil {
+		return nil, err
 	}
 
 	if in.Id > 0 {
@@ -373,8 +374,7 @@ func (s *sGen) SyncColumns(ctx context.Context, in model.GenSyncColumnsInput) er
 	}
 
 	// 解析数据库表结构
-	dsn := s.getDSN(ctx)
-	tableInfo, err := parser.ParseTable(dsn, cfg.SchemaName, cfg.TableName)
+	tableInfo, err := genTableColumns(ctx, cfg.SchemaName, cfg.TableName)
 	if err != nil {
 		return fmt.Errorf("解析表结构失败: %w", err)
 	}
@@ -406,6 +406,7 @@ func (s *sGen) SyncColumns(ctx context.Context, in model.GenSyncColumnsInput) er
 }
 
 type genConfigRow struct {
+	MenuId        int64       `json:"menu_id"`
 	TableName     string      `json:"table_name"`
 	TableComment  string      `json:"table_comment"`
 	ModuleName    string      `json:"module_name"`
@@ -433,7 +434,7 @@ func (s *sGen) loadGenerationData(ctx context.Context, id int64) (genConfigRow, 
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := dao.GenCodes.Ctx(ctx).TX(tx).
-			Fields("table_name, table_comment, module_name, business_name, schema_name, gen_type, options, master_columns").
+			Fields("menu_id, table_name, table_comment, module_name, business_name, schema_name, gen_type, options, master_columns").
 			Where(do.GenCodes{Id: id, TenantId: tenantId}).
 			Scan(&cfg); err != nil && !dbmodel.IsNoRows(err) {
 			return err
@@ -456,9 +457,35 @@ func (s *sGen) loadGenerationData(ctx context.Context, id int64) (genConfigRow, 
 	if err != nil {
 		return cfg, generator.TplDataV2{}, err
 	}
-	columns := "[]"
+	// 回收站恢复或早期保存的配置也要在生成前按同样的规则校验，再按真实表结构重算字段标识符和类型。
+	if err := validateGenNames(cfg.ModuleName, cfg.TableName); err != nil {
+		return cfg, generator.TplDataV2{}, err
+	}
+	if err := validateGenDisplayText("表注释", cfg.TableComment); err != nil {
+		return cfg, generator.TplDataV2{}, err
+	}
+	if err := validateGenOptionsText(parsedOptions); err != nil {
+		return cfg, generator.TplDataV2{}, err
+	}
+	rawColumns := "[]"
 	if cfg.MasterColumns != nil {
-		columns = cfg.MasterColumns.String()
+		rawColumns = cfg.MasterColumns.String()
+	}
+	configured, err := parseGenColumns(rawColumns)
+	if err != nil {
+		return cfg, generator.TplDataV2{}, err
+	}
+	tableInfo, err := genTableColumns(ctx, cfg.SchemaName, cfg.TableName)
+	if err != nil {
+		return cfg, generator.TplDataV2{}, err
+	}
+	reconciled, err := reconcileGenColumns(configured, tableInfo.Columns)
+	if err != nil {
+		return cfg, generator.TplDataV2{}, err
+	}
+	columns, err := json.Marshal(reconciled)
+	if err != nil {
+		return cfg, generator.TplDataV2{}, err
 	}
 	data, err := generator.BuildTplDataV2(
 		cfg.TableName,
@@ -467,7 +494,7 @@ func (s *sGen) loadGenerationData(ctx context.Context, id int64) (genConfigRow, 
 		cfg.SchemaName,
 		cfg.GenType,
 		parsedOptions.String(),
-		columns,
+		string(columns),
 	)
 	return cfg, data, err
 }
@@ -529,6 +556,9 @@ func generatorServerRoot() string {
 
 func renderGenerationArtifacts(data generator.TplDataV2) ([]renderedGenerationArtifact, error) {
 	specs := generationArtifacts(data)
+	if err := validateArtifactPaths(specs); err != nil {
+		return nil, err
+	}
 	result := make([]renderedGenerationArtifact, 0, len(specs))
 	for _, spec := range specs {
 		content, err := generator.RenderTemplateToString(spec.Template, data)
@@ -578,9 +608,14 @@ func (s *sGen) Execute(ctx context.Context, id int64) (*model.GenExecuteOutput, 
 	}
 	forcedCover := generationOptionEnabled(data.Options, "forcedCover")
 	for _, artifact := range artifacts {
-		if _, err := os.Stat(artifact.spec.OutputPath); err == nil && !forcedCover {
-			return nil, newGenParamErrorf("目标文件已存在: %s；勾选强制覆盖后重试", artifact.spec.DisplayPath)
-		} else if err != nil && !os.IsNotExist(err) {
+		if _, err := os.Stat(artifact.spec.OutputPath); err == nil {
+			if !forcedCover {
+				return nil, newGenParamErrorf("目标文件已存在: %s；勾选强制覆盖后重试", artifact.spec.DisplayPath)
+			}
+			if err := ensureGeneratedFileOverwritable(artifact.spec.OutputPath, artifact.spec.DisplayPath); err != nil {
+				return nil, err
+			}
+		} else if !os.IsNotExist(err) {
 			return nil, err
 		}
 	}
@@ -595,7 +630,7 @@ func (s *sGen) Execute(ctx context.Context, id int64) (*model.GenExecuteOutput, 
 	daoPath := filepath.Join(generatorServerRoot(), "internal", "dao", cfg.TableName+".go")
 	if _, err := os.Stat(daoPath); err != nil {
 		if os.IsNotExist(err) {
-			return nil, newGenParamErrorf("缺少生成 DAO %s，请勾选“生成前运行 gf gen dao”或手动执行 gf gen dao", daoPath)
+			return nil, missingDAOError(cfg.TableName)
 		}
 		return nil, err
 	}
@@ -610,22 +645,23 @@ func (s *sGen) Execute(ctx context.Context, id int64) (*model.GenExecuteOutput, 
 		}
 		generatedFiles = append(generatedFiles, artifact.spec.DisplayPath)
 	}
-	if err := s.finalizeGenerationInNewTenantTransaction(ctx, id, data); err != nil {
+	if err := s.finalizeGenerationInNewTenantTransaction(ctx, id, cfg.MenuId, data); err != nil {
 		return nil, err
 	}
 	return &model.GenExecuteOutput{Files: generatedFiles}, nil
 }
 
-func (s *sGen) finalizeGenerationInNewTenantTransaction(ctx context.Context, id int64, data generator.TplDataV2) error {
+func (s *sGen) finalizeGenerationInNewTenantTransaction(ctx context.Context, id, menuId int64, data generator.TplDataV2) error {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	userId := bizctx.UserID(ctx)
 	return tenancy.Service().WithNewTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		if err := ensureGeneratedMenuTx(ctx, tx, tenantId, userId, data); err != nil {
+		generatedMenuId, err := ensureGeneratedMenuTx(ctx, tx, tenantId, userId, data, menuId)
+		if err != nil {
 			return err
 		}
-		_, err := dao.GenCodes.Ctx(ctx).TX(tx).
+		_, err = dao.GenCodes.Ctx(ctx).TX(tx).
 			Where(do.GenCodes{Id: id, TenantId: tenantId}).
-			Data(do.GenCodes{GenStatus: 1}).
+			Data(do.GenCodes{GenStatus: 1, MenuId: generatedMenuId}).
 			Update()
 		return err
 	})
@@ -651,7 +687,13 @@ func generationOptionEnabled(options map[string]interface{}, name string) bool {
 	return false
 }
 
-func ensureGeneratedMenuTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64, data generator.TplDataV2) error {
+// generatedMenuTypeButton 是 admin_menu 的按钮类型；生成的页面挂在目录或页面下，不能挂在按钮下。
+const generatedMenuTypeButton = 3
+
+// ensureGeneratedMenuTx 登记生成的页面菜单和按钮，返回页面菜单 ID。只更新这份配置以前登记的菜单（menuId）和它下面的按钮：
+// 名称、路由或权限码已被其他菜单占用时拒绝，不能借生成改写、移动或重新启用别的菜单和权限码；上级菜单不能是按钮，
+// 也不能是本菜单或它的下级。
+func ensureGeneratedMenuTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64, data generator.TplDataV2, menuId int64) (int64, error) {
 	menuOptions, _ := data.Options["menu"].(map[string]interface{})
 	pid := gconv.Int64(menuOptions["pid"])
 	title := strings.TrimSpace(gconv.String(menuOptions["name"]))
@@ -667,59 +709,56 @@ func ensureGeneratedMenuTx(ctx context.Context, tx gdb.TX, tenantId string, user
 	path := "/" + data.ModulePath + "/" + data.ShortTable
 	component := "#/views/" + data.ModulePath + "/" + data.ShortTable + "/index.vue"
 
+	if menuId > 0 {
+		count, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{Id: menuId, TenantId: tenantId}).Count()
+		if err != nil {
+			return 0, err
+		}
+		if count == 0 {
+			menuId = 0
+		}
+	}
+
 	level := 1
 	treePath := "0/"
 	if pid > 0 {
 		var parent struct {
 			Id       int64  `json:"id"`
+			Type     int    `json:"type"`
 			Level    int    `json:"level"`
 			TreePath string `json:"tree_path"`
 		}
 		if err := dao.AdminMenu.Ctx(ctx).TX(tx).
-			Fields("id, level, tree_path").
+			Fields("id, type, level, tree_path").
 			Where(do.AdminMenu{Id: pid, TenantId: tenantId}).
 			Scan(&parent); err != nil && !dbmodel.IsNoRows(err) {
-			return err
+			return 0, err
 		}
 		if parent.Id == 0 {
-			return newGenParamErrorf("生成菜单的上级菜单不存在")
+			return 0, newGenParamErrorf("生成菜单的上级菜单不存在")
+		}
+		if parent.Type == generatedMenuTypeButton {
+			return 0, newGenParamErrorf("生成菜单的上级菜单不能是按钮")
+		}
+		if menuId > 0 && (pid == menuId || strings.Contains("/"+parent.TreePath, fmt.Sprintf("/%d/", menuId))) {
+			return 0, newGenParamErrorf("生成菜单不能挂在它自己或它的下级菜单下")
 		}
 		level = parent.Level + 1
 		treePath = fmt.Sprintf("%s%d/", parent.TreePath, pid)
 	}
 
-	menuValue, err := dao.AdminMenu.Ctx(ctx).TX(tx).
+	conflict, err := dao.AdminMenu.Ctx(ctx).TX(tx).
 		Fields("id").
 		Where(do.AdminMenu{TenantId: tenantId}).
 		Where("name = ? OR path = ?", name, path).
+		WhereNot("id", menuId).
 		Value()
 	if err != nil {
-		return err
+		return 0, err
 	}
-	menuId := menuValue.Int64()
-	menuData := do.AdminMenu{
-		Pid: pid, Level: level, TreePath: treePath, Name: name, Title: title,
-		Path: path, Component: component, Icon: icon, Type: 2, Status: 1, Sort: sort,
+	if conflict.Int64() > 0 {
+		return 0, newGenParamErrorf("菜单名称 %s 或路由 %s 已被其他菜单使用", name, path)
 	}
-	if menuId == 0 {
-		menuId = utility.GenID()
-		menuData.Id = menuId
-		menuData.TenantId = tenantId
-		menuData.CreatedBy = userId
-		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(menuData).Insert(); err != nil {
-			return err
-		}
-	} else {
-		menuData.UpdatedBy = userId
-		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).
-			Where(do.AdminMenu{Id: menuId, TenantId: tenantId}).
-			Data(menuData).
-			Update(); err != nil {
-			return err
-		}
-	}
-
-	buttonTreePath := fmt.Sprintf("%s%d/", treePath, menuId)
 	permissions := []struct {
 		Name  string
 		Title string
@@ -739,20 +778,54 @@ func ensureGeneratedMenuTx(ctx context.Context, tx gdb.TX, tenantId string, user
 			Sort  int
 		}{Name: data.EntityName + "Status", Title: "修改" + title + "状态", Code: data.ModulePath + ":" + data.ShortTable + ":status", Sort: 4})
 	}
-	menuIds := []int64{menuId}
+	// 先检查全部按钮的权限码，再写入任何菜单：已被其他菜单使用的权限码一律拒绝。
+	existingButtons := make(map[string]int64, len(permissions))
 	for _, permission := range permissions {
-		buttonValue, err := dao.AdminMenu.Ctx(ctx).TX(tx).
-			Fields("id").
+		var existing struct {
+			Id  int64 `json:"id"`
+			Pid int64 `json:"pid"`
+		}
+		if err := dao.AdminMenu.Ctx(ctx).TX(tx).
+			Fields("id, pid").
 			Where(do.AdminMenu{TenantId: tenantId}).
 			Where("auth_code", permission.Code).
-			Value()
-		if err != nil {
-			return err
+			Scan(&existing); err != nil && !dbmodel.IsNoRows(err) {
+			return 0, err
 		}
-		buttonId := buttonValue.Int64()
+		if existing.Id > 0 && (menuId == 0 || existing.Pid != menuId) {
+			return 0, newGenParamErrorf("权限码 %s 已被其他菜单使用", permission.Code)
+		}
+		existingButtons[permission.Code] = existing.Id
+	}
+	menuData := do.AdminMenu{
+		Pid: pid, Level: level, TreePath: treePath, Name: name, Title: title,
+		Path: path, Component: component, Icon: icon, Type: 2, Status: 1, Sort: sort,
+	}
+	if menuId == 0 {
+		menuId = utility.GenID()
+		menuData.Id = menuId
+		menuData.TenantId = tenantId
+		menuData.CreatedBy = userId
+		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(menuData).Insert(); err != nil {
+			return 0, err
+		}
+	} else {
+		menuData.UpdatedBy = userId
+		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).
+			Where(do.AdminMenu{Id: menuId, TenantId: tenantId}).
+			Data(menuData).
+			Update(); err != nil {
+			return 0, err
+		}
+	}
+
+	buttonTreePath := fmt.Sprintf("%s%d/", treePath, menuId)
+	menuIds := []int64{menuId}
+	for _, permission := range permissions {
+		buttonId := existingButtons[permission.Code]
 		buttonData := do.AdminMenu{
 			Pid: menuId, Level: level + 1, TreePath: buttonTreePath, Name: permission.Name,
-			Title: permission.Title, Type: 3, AuthCode: permission.Code, Status: 1, Sort: permission.Sort,
+			Title: permission.Title, Type: generatedMenuTypeButton, AuthCode: permission.Code, Status: 1, Sort: permission.Sort,
 		}
 		if buttonId == 0 {
 			buttonId = utility.GenID()
@@ -760,7 +833,7 @@ func ensureGeneratedMenuTx(ctx context.Context, tx gdb.TX, tenantId string, user
 			buttonData.TenantId = tenantId
 			buttonData.CreatedBy = userId
 			if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(buttonData).Insert(); err != nil {
-				return err
+				return 0, err
 			}
 		} else {
 			buttonData.UpdatedBy = userId
@@ -768,7 +841,7 @@ func ensureGeneratedMenuTx(ctx context.Context, tx gdb.TX, tenantId string, user
 				Where(do.AdminMenu{Id: buttonId, TenantId: tenantId}).
 				Data(buttonData).
 				Update(); err != nil {
-				return err
+				return 0, err
 			}
 		}
 		menuIds = append(menuIds, buttonId)
@@ -779,18 +852,18 @@ func ensureGeneratedMenuTx(ctx context.Context, tx gdb.TX, tenantId string, user
 		Where(do.AdminRole{TenantId: tenantId, Code: consts.RoleCodePlatformSuperAdmin}).
 		Array()
 	if err != nil {
-		return err
+		return 0, err
 	}
 	for _, roleValue := range roleValues {
 		for _, id := range menuIds {
 			if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{
 				Id: utility.GenID(), TenantId: tenantId, RoleId: roleValue.Int64(), MenuId: id,
 			}).InsertIgnore(); err != nil {
-				return err
+				return 0, err
 			}
 		}
 	}
-	return nil
+	return menuId, nil
 }
 
 // Selects 获取选项数据

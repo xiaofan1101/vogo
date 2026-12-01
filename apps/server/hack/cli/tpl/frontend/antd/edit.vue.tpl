@@ -1,3 +1,4 @@
+<!-- vogo:generated -->
 <script lang="ts" setup>
 import { ref, watch, reactive } from 'vue';
 import { message } from 'ant-design-vue';

@@ -201,7 +201,7 @@ func (s *sTenantBackup) List(ctx context.Context, req *model.TenantBackupListInp
 		return nil, err
 	}
 	baseModel := func() *gdb.Model {
-		model := dao.TenantBackupRecord.Ctx(ctx)
+		model := dbmodel.Public(ctx, dao.TenantBackupRecord)
 		if req.TenantId != "" {
 			model = model.Where("tenant_id", req.TenantId)
 		}

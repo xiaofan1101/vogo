@@ -1,3 +1,5 @@
+// vogo:generated
+
 package admin
 
 import (

@@ -73,7 +73,7 @@ func inferColumn(col parser.Column, genType int, id int) map[string]interface{} 
 	m := map[string]interface{}{
 		"id":           id,
 		"name":         name,
-		"dc":           col.Comment,
+		"dc":           sanitizeGenDisplayText(col.Comment),
 		"dataType":     col.Type,
 		"sqlType":      col.SqlType,
 		"length":       col.Length,
@@ -102,8 +102,8 @@ func inferColumn(col parser.Column, genType int, id int) map[string]interface{} 
 		"formGridSpan": 1,
 	}
 
-	// 如果注释为空，使用字段名
-	if col.Comment == "" {
+	// 如果注释为空（或去掉不允许的字符后为空），使用字段名
+	if m["dc"] == "" {
 		m["dc"] = name
 	}
 

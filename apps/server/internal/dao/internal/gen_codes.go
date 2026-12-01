@@ -35,6 +35,7 @@ type GenCodesColumns struct {
 	SchemaName    string // Schema名称
 	MasterColumns string // 主表字段配置JSON数组
 	GenStatus     string // 生成状态: 0=未生成 1=已生成
+	MenuId        string // 本配置生成并登记的页面菜单 ID，0 表示尚未生成；再次生成只更新这个菜单及其按钮
 	Remark        string //
 	CreatedBy     string //
 	UpdatedBy     string //
@@ -60,6 +61,7 @@ var genCodesColumns = GenCodesColumns{
 	SchemaName:    "schema_name",
 	MasterColumns: "master_columns",
 	GenStatus:     "gen_status",
+	MenuId:        "menu_id",
 	Remark:        "remark",
 	CreatedBy:     "created_by",
 	UpdatedBy:     "updated_by",

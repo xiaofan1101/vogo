@@ -1182,6 +1182,7 @@
         "schema_name",
         "master_columns",
         "gen_status",
+        "menu_id",
         "remark",
         "created_by",
         "updated_by",
@@ -25150,6 +25151,20 @@
           "group": "fixed",
           "name": "记录 ID",
           "nameEn": "Id",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": [],
+          "code": "menuId",
+          "column": "menu_id",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "菜单",
+          "nameEn": "Menu id",
           "output": false,
           "sensitive": false,
           "writable": false

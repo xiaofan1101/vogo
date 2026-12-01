@@ -58,6 +58,9 @@ func (s *sGen) CreateTable(ctx context.Context, in model.GenCreateTableInput) (*
 	if err = validateGenTargetSchema(ctx, schemaName); err != nil {
 		return nil, err
 	}
+	if err = ensureVisualTableNameAvailable(ctx, tableName); err != nil {
+		return nil, err
+	}
 	columnsJSON, err := json.Marshal(columns)
 	if err != nil {
 		return nil, gerror.Wrap(err, "序列化可视化建表字段失败")

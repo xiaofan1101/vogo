@@ -1,3 +1,4 @@
+// vogo:generated
 import { requestClient } from '#/api/request';
 
 export namespace {{.EntityName}}Api {

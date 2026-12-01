@@ -11,6 +11,7 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
 	"vogo/internal/fieldpolicy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -52,7 +53,7 @@ func (s *sAudit) RecordPlatform(ctx context.Context, module, action, targetId st
 	actorId := requestContext.UserID
 	actorName := requestContext.Username
 	traceId := requestContext.TraceID
-	_, err := dao.PlatformAuditLog.Ctx(ctx).Data(do.PlatformAuditLog{
+	_, err := dbmodel.Public(ctx, dao.PlatformAuditLog).Data(do.PlatformAuditLog{
 		Id:         strconv.FormatInt(utility.GenID(), 10),
 		Module:     module,
 		Action:     action,
@@ -68,7 +69,7 @@ func (s *sAudit) RecordPlatform(ctx context.Context, module, action, targetId st
 
 func (s *sAudit) List(ctx context.Context, req *model.PlatformAuditListInput) (*model.PlatformAuditListOutput, error) {
 	buildModel := func() *gdb.Model {
-		model := dao.PlatformAuditLog.Ctx(ctx)
+		model := dbmodel.Public(ctx, dao.PlatformAuditLog)
 		if req.Module != "" {
 			model = model.Where("module", req.Module)
 		}
@@ -116,7 +117,7 @@ func (s *sAudit) CleanBefore(ctx context.Context, before time.Time) error {
 		var rows []struct {
 			Id string `json:"id"`
 		}
-		if err := dao.PlatformAuditLog.Ctx(ctx).
+		if err := dbmodel.Public(ctx, dao.PlatformAuditLog).
 			Fields(columns.Id).
 			WhereLT(columns.CreatedAt, before).
 			OrderAsc(columns.CreatedAt).
@@ -131,7 +132,7 @@ func (s *sAudit) CleanBefore(ctx context.Context, before time.Time) error {
 		for _, row := range rows {
 			ids = append(ids, row.Id)
 		}
-		if _, err := dao.PlatformAuditLog.Ctx(ctx).WhereIn(columns.Id, ids).Delete(); err != nil {
+		if _, err := dbmodel.Public(ctx, dao.PlatformAuditLog).WhereIn(columns.Id, ids).Delete(); err != nil {
 			return err
 		}
 		if len(rows) < DatabaseMaintenanceBatchSize {

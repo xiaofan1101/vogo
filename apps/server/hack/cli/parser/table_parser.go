@@ -38,7 +38,11 @@ func ParseTable(dsn, schema, tableName string) (*TableInfo, error) {
 		return nil, fmt.Errorf("连接数据库失败: %w", err)
 	}
 	defer db.Close()
+	return ParseTableWithDB(db, schema, tableName)
+}
 
+// ParseTableWithDB 用已有的数据库连接解析表结构，服务端复用应用连接池，不另建连接。
+func ParseTableWithDB(db *sql.DB, schema, tableName string) (*TableInfo, error) {
 	info := &TableInfo{Name: tableName}
 
 	// 获取表注释

@@ -721,6 +721,14 @@ BEGIN
     IF to_regclass(format('%I.%I', target_schema, target_table)) IS NOT NULL THEN
         RAISE EXCEPTION 'visual table already exists' USING ERRCODE = '42P07';
     END IF;
+    -- 请求事务的 search_path 是“租户 schema, public”：与 public、pg_catalog 中任何关系同名的表会遮蔽平台表。
+    IF EXISTS (
+        SELECT 1 FROM pg_catalog.pg_class c
+        JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname IN ('public', 'pg_catalog') AND c.relname = target_table
+    ) THEN
+        RAISE EXCEPTION 'visual table name conflicts with a platform relation' USING ERRCODE = '42P07';
+    END IF;
 
     FOR column_spec IN SELECT value FROM jsonb_array_elements(column_specs)
     LOOP

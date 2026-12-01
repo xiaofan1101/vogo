@@ -473,7 +473,7 @@ func (s *sTenantPackage) syncTenantMenusTx(ctx context.Context, tx gdb.TX, tenan
 }
 
 func (s *sTenantPackage) recordSync(ctx context.Context, packageId string, version, tenantCount int, addOnly bool, operatorId int64, status, errText string) error {
-	_, err := dao.TenantPackageSyncRecord.Ctx(ctx).Data(do.TenantPackageSyncRecord{
+	_, err := dbmodel.Public(ctx, dao.TenantPackageSyncRecord).Data(do.TenantPackageSyncRecord{
 		Id:             fmt.Sprintf("%d", utility.GenID()),
 		PackageId:      packageId,
 		PackageVersion: version,

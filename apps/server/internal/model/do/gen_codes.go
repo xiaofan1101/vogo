@@ -27,6 +27,7 @@ type GenCodes struct {
 	SchemaName    any         // Schema名称
 	MasterColumns *gjson.Json // 主表字段配置JSON数组
 	GenStatus     any         // 生成状态: 0=未生成 1=已生成
+	MenuId        any         // 本配置生成并登记的页面菜单 ID，0 表示尚未生成；再次生成只更新这个菜单及其按钮
 	Remark        any         //
 	CreatedBy     any         //
 	UpdatedBy     any         //

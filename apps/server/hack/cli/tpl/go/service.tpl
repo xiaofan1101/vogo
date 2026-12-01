@@ -1,3 +1,5 @@
+// vogo:generated
+
 package {{.ModulePath}}
 
 import (
@@ -9,6 +11,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
 
@@ -85,6 +88,10 @@ func (s *s{{.EntityName}}) Edit(ctx context.Context, input model.{{.EntityName}}
 }
 
 func (s *s{{.EntityName}}) Delete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	for _, id := range ids {
 		if _, err := dao.{{.EntityName}}.Ctx(ctx).
 			Where(do.{{.EntityName}}{Id: id, TenantId: bizctx.TenantIDOrDefault(ctx)}).

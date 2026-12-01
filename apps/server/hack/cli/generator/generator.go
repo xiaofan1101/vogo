@@ -204,14 +204,52 @@ func BuildTplData(cfg Config) TplData {
 	}
 }
 
+// textFieldMaxLength 是不限长的文本列（text 等，列宽为 0）在生成的请求结构体里的长度上限。
+const textFieldMaxLength = 65535
+
+// stringFieldMaxLength 返回字符串字段的长度上限：有列宽按列宽，否则取 textFieldMaxLength。
+func stringFieldMaxLength(col GenColumn) int64 {
+	if col.Length > 0 {
+		return col.Length
+	}
+	return textFieldMaxLength
+}
+
+// queryBoundTag 返回查询字段的校验标签：字符串字段按列宽限长。字段说明在服务端已拒绝引号、反引号等字符。
+func queryBoundTag(col GenColumn) string {
+	if col.GoType != "string" {
+		return ""
+	}
+	limit := stringFieldMaxLength(col)
+	return fmt.Sprintf(` v:"max-length:%d#%s不能超过%d个字符"`, limit, col.Dc, limit)
+}
+
+// editBoundTag 返回编辑字段的校验标签：必填规则与字符串长度上限合在一个 v 标签里。
+func editBoundTag(col GenColumn) string {
+	var rules, messages []string
+	if col.Required {
+		rules, messages = append(rules, "required"), append(messages, col.Dc+"不能为空")
+	}
+	if col.GoType == "string" {
+		limit := stringFieldMaxLength(col)
+		rules, messages = append(rules, fmt.Sprintf("max-length:%d", limit)), append(messages, fmt.Sprintf("%s不能超过%d个字符", col.Dc, limit))
+	}
+	if len(rules) == 0 {
+		return ""
+	}
+	return fmt.Sprintf(` v:"%s#%s"`, strings.Join(rules, "|"), strings.Join(messages, "|"))
+}
+
 // newFuncMap 创建模板函数映射
 func newFuncMap() template.FuncMap {
 	return template.FuncMap{
-		"toPascal": SnakeToPascal,
-		"toCamel":  func(s string) string { return PascalToCamel(SnakeToPascal(s)) },
-		"toSnake":  func(s string) string { return s },
-		"lower":    strings.ToLower,
-		"upper":    strings.ToUpper,
+		"queryBoundTag": queryBoundTag,
+		"editBoundTag":  editBoundTag,
+		"toPascal":      SnakeToPascal,
+		"toCamel":       func(s string) string { return PascalToCamel(SnakeToPascal(s)) },
+		"toSnake":       func(s string) string { return s },
+		"lower":         strings.ToLower,
+		"upper":         strings.ToUpper,
 		// V2 模板函数
 		"hasDictType": func(dt interface{}) bool {
 			if dt == nil {

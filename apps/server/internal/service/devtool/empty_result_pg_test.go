@@ -20,8 +20,10 @@ func TestGeneratedMenuLookupFirstAndRepeatPostgres(t *testing.T) {
 	rollback := errors.New("rollback generated-menu fixtures")
 	err := tenancy.Service().WithTenantContext(context.Background(), tenantID, func(ctx context.Context, tx gdb.TX) error {
 		data := generator.TplDataV2{EntityName: "ScanFixture", ModulePath: "tests", ShortTable: "scan_fixture"}
+		var menuID int64
 		for range 2 {
-			if err := ensureGeneratedMenuTx(ctx, tx, tenantID, 0, data); err != nil {
+			var err error
+			if menuID, err = ensureGeneratedMenuTx(ctx, tx, tenantID, 0, data, menuID); err != nil {
 				return err
 			}
 			count, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenantID}).Count()

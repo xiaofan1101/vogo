@@ -123,6 +123,10 @@ func (s *Service) ItemSave(ctx context.Context, in model.ConfigCenterItemSaveInp
 	if err != nil {
 		return 0, err
 	}
+	// 配置值只读时字段守卫把请求改成“保留原密文、值为空”；此时取消敏感标记会把密文覆盖成明文空值，等于改了只读的配置值。
+	if in.KeepSecret && value == "" && !in.IsSecret {
+		return 0, configCenterError("保留原密文时不能取消敏感标记，改为普通配置需要填写新值")
+	}
 	keepExistingSecret := in.IsSecret && in.KeepSecret && in.Id > 0 && value == ""
 	if keepExistingSecret {
 		var current entity.ConfigItem
@@ -571,6 +575,21 @@ func decodeConfigCenterSnapshot(value *gjson.Json) (configCenterSnapshot, error)
 	}
 	var snapshot configCenterSnapshot
 	if err := value.Scan(&snapshot); err != nil {
+		return nil, err
+	}
+	if snapshot == nil {
+		snapshot = configCenterSnapshot{}
+	}
+	return snapshot, nil
+}
+
+// decodeConfigCenterSnapshotJSON 把快照列的原始 JSON 直接解码成快照。
+func decodeConfigCenterSnapshotJSON(raw []byte) (configCenterSnapshot, error) {
+	snapshot := configCenterSnapshot{}
+	if len(raw) == 0 {
+		return snapshot, nil
+	}
+	if err := json.Unmarshal(raw, &snapshot); err != nil {
 		return nil, err
 	}
 	if snapshot == nil {

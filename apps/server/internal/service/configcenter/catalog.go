@@ -13,6 +13,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/relations"
 	"vogo/internal/service/audituser"
+	systemservice "vogo/internal/service/system"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
@@ -306,10 +307,11 @@ func (s *Service) environmentSaveLocked(ctx context.Context, tx gdb.TX, in model
 	}
 	if in.Id > 0 {
 		var current struct {
-			AppId int64  `json:"app_id"`
-			Code  string `json:"code"`
+			AppId           int64  `json:"app_id"`
+			Code            string `json:"code"`
+			RequireApproval bool   `json:"require_approval"`
 		}
-		if err = dao.ConfigEnvironment.Ctx(ctx).TX(tx).Fields("app_id,code").Where(do.ConfigEnvironment{TenantId: tenantID, Id: in.Id}).Scan(&current); err != nil && !isConfigCenterNoRows(err) {
+		if err = dao.ConfigEnvironment.Ctx(ctx).TX(tx).Fields("app_id,code,require_approval").Where(do.ConfigEnvironment{TenantId: tenantID, Id: in.Id}).LockUpdate().Scan(&current); err != nil && !isConfigCenterNoRows(err) {
 			return 0, err
 		}
 		if current.AppId == 0 {
@@ -317,6 +319,16 @@ func (s *Service) environmentSaveLocked(ctx context.Context, tx gdb.TX, in model
 		}
 		if current.AppId != in.AppId || current.Code != code {
 			return 0, configCenterError("环境所属应用和环境编码创建后不能修改")
+		}
+		// 关闭审批后发布直接生效：有发布权限的人能先关掉审批、发布、再打开，绕过双人审批，因此关闭审批要求审批权限。
+		if current.RequireApproval && !in.RequireApproval {
+			allowed, accessErr := systemservice.Menu().HasAnyAccessCode(ctx, userID, []string{configReleaseReviewPermission})
+			if accessErr != nil {
+				return 0, accessErr
+			}
+			if !allowed {
+				return 0, configCenterPermissionError("关闭环境的发布审批需要“审批配置发布”权限")
+			}
 		}
 		_, err = dao.ConfigEnvironment.Ctx(ctx).TX(tx).
 			Where(do.ConfigEnvironment{TenantId: tenantID, Id: in.Id}).

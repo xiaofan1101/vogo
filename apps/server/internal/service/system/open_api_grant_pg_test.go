@@ -159,3 +159,28 @@ func TestOpenAPITokenExpiryMustBeInTheFuturePostgres(t *testing.T) {
 		return nil
 	})
 }
+
+// 修复前新建 Token 时状态选“停用”就不检查业务权限，明文却照样返回给操作人：等有权限的人启用后，
+// 没有“下发加密配置”权限的人就拿到了能读加密配置明文的 Token。改停用 Token 的角色或范围同理。
+// 把明文交给操作人（新建、轮换）或改变授权内容（角色、范围），都要检查，与保存后的状态无关。
+func TestDisabledTokenIssuanceStillRequiresTheBusinessPermissionPostgres(t *testing.T) {
+	withManagedAPIFixture(t, func(ctx context.Context, tx gdb.TX, f *managedAPIFixture) error {
+		if err := f.register(ctx); err != nil {
+			return err
+		}
+		if err := f.issue(ctx); err != nil {
+			return err
+		}
+		if err := revokeFixtureBusinessCode(ctx, tx, f, "config-center:secret:read"); err != nil {
+			return err
+		}
+		if _, plain, err := OpenAPIManagement().SaveToken(ctx, model.OpenAPITokenInput{Name: "Dormant", RoleId: f.role, Status: 2, OpenAPIScope: f.scope}); !isGrantCeilingError(err) {
+			return fmt.Errorf("a disabled token's plaintext must not be issued beyond the operator, got plain=%t err=%v", plain != "", err)
+		}
+		rename := model.OpenAPITokenInput{Id: f.token, Name: "Renamed while disabled", RoleId: f.role, Status: 2, OpenAPIScope: f.scope}
+		if _, _, err := OpenAPIManagement().SaveToken(ctx, rename); err != nil {
+			return fmt.Errorf("disabling or renaming without changing the grant must stay allowed, got %v", err)
+		}
+		return nil
+	})
+}

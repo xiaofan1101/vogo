@@ -51,6 +51,9 @@ func configCenterError(message string) error {
 	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
 }
 
+// configReleaseReviewPermission 是审批配置发布的按钮权限，关闭环境审批同样要求它。
+const configReleaseReviewPermission = "config-center:release:review"
+
 func configCenterPermissionError(message string) error {
 	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), message)
 }

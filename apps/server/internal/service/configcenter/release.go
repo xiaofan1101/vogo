@@ -85,25 +85,14 @@ func (s *Service) ReleaseDetail(ctx context.Context, releaseID int64) (*model.Co
 	if err != nil {
 		return nil, err
 	}
-	var release entity.ConfigRelease
-	if err = dao.ConfigRelease.Ctx(ctx).Where(do.ConfigRelease{TenantId: tenantID, Id: releaseID}).Scan(&release); err != nil {
-		return nil, err
-	}
-	currentSnapshot, err := decodeConfigCenterSnapshot(release.Snapshot)
+	baseReleaseID, currentSnapshot, err := loadConfigReleaseSnapshot(ctx, tenantID, releaseID)
 	if err != nil {
 		return nil, err
 	}
 	baseSnapshot := configCenterSnapshot{}
-	if release.BaseReleaseId > 0 {
-		var base entity.ConfigRelease
-		if err = dao.ConfigRelease.Ctx(ctx).Where(do.ConfigRelease{TenantId: tenantID, Id: release.BaseReleaseId}).Scan(&base); err != nil && !isConfigCenterNoRows(err) {
+	if baseReleaseID > 0 {
+		if _, baseSnapshot, err = loadConfigReleaseSnapshot(ctx, tenantID, baseReleaseID); err != nil {
 			return nil, err
-		}
-		if base.Id > 0 {
-			baseSnapshot, err = decodeConfigCenterSnapshot(base.Snapshot)
-			if err != nil {
-				return nil, err
-			}
 		}
 	}
 	item := row.ConfigCenterReleaseItem
@@ -212,10 +201,12 @@ func (s *Service) Review(ctx context.Context, in model.ConfigCenterReviewInput) 
 		}
 		now := gtime.Now()
 		if !in.Approve {
-			_, err = tx.Model(dao.ConfigRelease.Table()).
+			if _, err = tx.Model(dao.ConfigRelease.Table()).
 				Where(do.ConfigRelease{TenantId: tenantID, Id: in.ReleaseId, Status: "pending"}).
-				Data(do.ConfigRelease{Status: "rejected", ReviewedBy: reviewerID, ReviewComment: strings.TrimSpace(in.Comment), ReviewedAt: now}).Update()
-			return err
+				Data(do.ConfigRelease{Status: "rejected", ReviewedBy: reviewerID, ReviewComment: strings.TrimSpace(in.Comment), ReviewedAt: now}).Update(); err != nil {
+				return err
+			}
+			return trimNamespaceReleasesTx(ctx, tx, tenantID, release.NamespaceId)
 		}
 		scope, err := loadConfigCenterReleaseScopeTx(ctx, tx, tenantID, release.NamespaceId, true)
 		if err != nil {
@@ -320,7 +311,10 @@ func (s *Service) StopGrayRelease(ctx context.Context, releaseID int64) error {
 				return err
 			}
 		}
-		return insertReleaseMessageTx(ctx, tx, tenantID, scope, scope.CurrentReleaseId)
+		if err = insertReleaseMessageTx(ctx, tx, tenantID, scope, scope.CurrentReleaseId); err != nil {
+			return err
+		}
+		return trimNamespaceReleasesTx(ctx, tx, tenantID, release.NamespaceId)
 	})
 }
 
@@ -341,6 +335,23 @@ func releaseListFields() string {
 		"COALESCE(NULLIF(requester.real_name,''),requester.username,'') AS requested_name," +
 		"COALESCE(NULLIF(reviewer.real_name,''),reviewer.username,'') AS reviewed_name," +
 		"r.requested_at,r.reviewed_at,r.published_at"
+}
+
+// loadConfigReleaseSnapshot 读取发布记录的基线 ID 和快照，记录不存在时返回空快照。快照列按原始 JSON 直接解码：
+// 映射到实体会先建一棵通用 JSON 树再逐字段反射转换，一份 8MiB 的快照要多占几倍内存。
+func loadConfigReleaseSnapshot(ctx context.Context, tenantID string, releaseID int64) (int64, configCenterSnapshot, error) {
+	record, err := dao.ConfigRelease.Ctx(ctx).Where(do.ConfigRelease{TenantId: tenantID, Id: releaseID}).Fields("base_release_id,snapshot").One()
+	if err != nil && !isConfigCenterNoRows(err) {
+		return 0, nil, err
+	}
+	if record.IsEmpty() {
+		return 0, configCenterSnapshot{}, nil
+	}
+	snapshot, err := decodeConfigCenterSnapshotJSON(record["snapshot"].Bytes())
+	if err != nil {
+		return 0, nil, err
+	}
+	return record["base_release_id"].Int64(), snapshot, nil
 }
 
 func loadConfigCenterReleaseRow(ctx context.Context, tenantID string, releaseID int64) (configCenterReleaseRow, error) {
@@ -489,20 +500,54 @@ func activateReleaseTx(ctx context.Context, tx gdb.TX, tenantID string, release 
 	if _, err = tx.Model(dao.ConfigNamespace.Table()).Where(do.ConfigNamespace{TenantId: tenantID, Id: release.NamespaceId}).Data(namespaceUpdate).Update(); err != nil {
 		return err
 	}
-	return insertReleaseMessageTx(ctx, tx, tenantID, scope, release.Id)
-}
-
-func replaceWorkspaceSnapshotTx(ctx context.Context, tx gdb.TX, tenantID string, namespaceID, userID int64, snapshot configCenterSnapshot) error {
-	if _, err := tx.Model(dao.ConfigItem.Table()).Where(do.ConfigItem{TenantId: tenantID, NamespaceId: namespaceID}).Delete(); err != nil {
+	if err := insertReleaseMessageTx(ctx, tx, tenantID, scope, release.Id); err != nil {
 		return err
 	}
+	return trimNamespaceReleasesTx(ctx, tx, tenantID, release.NamespaceId)
+}
+
+// replaceWorkspaceSnapshotTx 把命名空间的草稿改成与快照一致：快照里的键按快照的值、类型、加密标记和备注更新或新增，
+// 并启用、按键名排序；快照里没有的键软删除。按差异原地更新：内容相同的配置项不动，回滚不再把整个命名空间软删除进回收站。
+func replaceWorkspaceSnapshotTx(ctx context.Context, tx gdb.TX, tenantID string, namespaceID, userID int64, snapshot configCenterSnapshot) error {
+	var existing []entity.ConfigItem
+	if err := tx.Model(dao.ConfigItem.Table()).Where(do.ConfigItem{TenantId: tenantID, NamespaceId: namespaceID}).
+		Fields("id,key,value,value_type,is_secret,status,sort,remark").Scan(&existing); err != nil && !isConfigCenterNoRows(err) {
+		return err
+	}
+	byKey := make(map[string]entity.ConfigItem, len(existing))
+	for _, item := range existing {
+		if _, wanted := snapshot[item.Key]; !wanted {
+			if _, err := tx.Model(dao.ConfigItem.Table()).Where(do.ConfigItem{TenantId: tenantID, Id: item.Id}).
+				Data(do.ConfigItem{DeletedBy: userID}).Update(); err != nil {
+				return err
+			}
+			if _, err := tx.Model(dao.ConfigItem.Table()).Where(do.ConfigItem{TenantId: tenantID, Id: item.Id}).Delete(); err != nil {
+				return err
+			}
+			continue
+		}
+		byKey[item.Key] = item
+	}
 	for index, key := range sortedSnapshotKeys(snapshot) {
-		item := snapshot[key]
-		if _, err := tx.Model(dao.ConfigItem.Table()).Data(do.ConfigItem{
-			Id: utility.GenID(), TenantId: tenantID, NamespaceId: namespaceID,
-			Key: key, Value: item.Value, ValueType: item.ValueType, IsSecret: item.Secret,
-			Status: 1, Sort: index + 1, Remark: item.Remark, CreatedBy: userID, UpdatedBy: userID,
-		}).Insert(); err != nil {
+		want, sort := snapshot[key], index+1
+		current, exists := byKey[key]
+		if !exists {
+			if _, err := tx.Model(dao.ConfigItem.Table()).Data(do.ConfigItem{
+				Id: utility.GenID(), TenantId: tenantID, NamespaceId: namespaceID,
+				Key: key, Value: want.Value, ValueType: want.ValueType, IsSecret: want.Secret,
+				Status: 1, Sort: sort, Remark: want.Remark, CreatedBy: userID, UpdatedBy: userID,
+			}).Insert(); err != nil {
+				return err
+			}
+			continue
+		}
+		if current.Value == want.Value && current.ValueType == want.ValueType && current.IsSecret == want.Secret &&
+			current.Status == 1 && current.Sort == sort && current.Remark == want.Remark {
+			continue
+		}
+		if _, err := tx.Model(dao.ConfigItem.Table()).Where(do.ConfigItem{TenantId: tenantID, Id: current.Id}).Data(do.ConfigItem{
+			Value: want.Value, ValueType: want.ValueType, IsSecret: want.Secret, Status: 1, Sort: sort, Remark: want.Remark, UpdatedBy: userID,
+		}).Update(); err != nil {
 			return err
 		}
 	}

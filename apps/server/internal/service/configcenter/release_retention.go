@@ -129,31 +129,49 @@ func withReleaseCleanupTenant(ctx context.Context, scope tenancy.ScopeInfo, run 
 // 并发写入不会重新引用被删记录：新记录的对比基线只会是当前全量版本，新通知只指向当前或刚生效的版本，它们都在保留集合里；
 // 回滚只复制目标的快照、不引用目标，目标在回滚读到之后被删，回滚仍按读到的快照生成新记录。
 func buildDeleteExcessReleasesSQL() string {
+	return deleteExcessReleasesSQL(false)
+}
+
+// trimNamespaceReleasesTx 在写入发布记录的同一事务里（调用方已锁定命名空间），按与定时清理相同的保留规则清掉该命名空间
+// 超出保留数的记录。只靠每小时的清理时，在两个版本之间交替回滚、反复调整灰度范围，能比清理更快地复制完整快照。
+func trimNamespaceReleasesTx(ctx context.Context, tx gdb.TX, tenantID string, namespaceID int64) error {
+	policy := defaultReleaseRetentionPolicy()
+	_, err := tx.ExecContext(ctx, deleteExcessReleasesSQL(true), tenantID, policy.PublishedPerNamespace, policy.RejectedPerNamespace, policy.BatchSize, namespaceID)
+	return err
+}
+
+// deleteExcessReleasesSQL 生成按保留规则删除发布记录的语句；namespaceScoped 时只处理 $5 指定的命名空间。
+func deleteExcessReleasesSQL(namespaceScoped bool) string {
+	// 对比基线总是同一命名空间的上一条发布，按命名空间清理时解除基线引用也只需看这个命名空间。
+	releaseFilter, namespaceFilter, candidateFilter, targetFilter := "", "", "", ""
+	if namespaceScoped {
+		releaseFilter, namespaceFilter, candidateFilter, targetFilter = " AND namespace_id=$5", " AND ns.id=$5", " AND candidate.namespace_id=$5", " AND target.namespace_id=$5"
+	}
 	return `
 		WITH ranked AS MATERIALIZED (
 			SELECT id, status, base_release_id,
 			       ROW_NUMBER() OVER (PARTITION BY namespace_id, status='rejected' ORDER BY version DESC) AS position
 			  FROM config_release
-			 WHERE tenant_id=$1 AND status IN ('published','stopped','rejected')
+			 WHERE tenant_id=$1 AND status IN ('published','stopped','rejected')` + releaseFilter + `
 		), kept AS MATERIALIZED (
 			SELECT id, base_release_id FROM ranked
 			 WHERE position <= CASE WHEN status='rejected' THEN $3::bigint ELSE $2::bigint END
 			UNION ALL
 			SELECT id, base_release_id FROM config_release
-			 WHERE tenant_id=$1 AND status NOT IN ('published','stopped','rejected')
+			 WHERE tenant_id=$1 AND status NOT IN ('published','stopped','rejected')` + releaseFilter + `
 			UNION ALL
 			SELECT rel.id, rel.base_release_id
 			  FROM config_namespace ns
 			  JOIN config_release rel
 			    ON rel.tenant_id=ns.tenant_id AND rel.id IN (ns.current_release_id, ns.current_gray_release_id)
-			 WHERE ns.tenant_id=$1
+			 WHERE ns.tenant_id=$1` + namespaceFilter + `
 		), protected AS MATERIALIZED (
 			SELECT id FROM kept
 			UNION
 			SELECT base_release_id FROM kept WHERE base_release_id<>0
 		), victims AS MATERIALIZED (
 			SELECT candidate.id FROM config_release candidate
-			 WHERE candidate.tenant_id=$1 AND candidate.status IN ('published','stopped','rejected')
+			 WHERE candidate.tenant_id=$1 AND candidate.status IN ('published','stopped','rejected')` + candidateFilter + `
 			   AND NOT EXISTS (SELECT 1 FROM protected WHERE protected.id=candidate.id)
 			 ORDER BY candidate.id
 			 FOR UPDATE SKIP LOCKED
@@ -161,7 +179,7 @@ func buildDeleteExcessReleasesSQL() string {
 		), detached AS (
 			UPDATE config_release target SET base_release_id=0,updated_at=NOW()
 			  FROM victims
-			 WHERE target.tenant_id=$1 AND target.base_release_id=victims.id
+			 WHERE target.tenant_id=$1 AND target.base_release_id=victims.id` + targetFilter + `
 			   AND NOT EXISTS (SELECT 1 FROM victims doomed WHERE doomed.id=target.id)
 		), deleted_messages AS (
 			DELETE FROM config_release_message msg USING victims

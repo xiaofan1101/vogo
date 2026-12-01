@@ -92,6 +92,11 @@ var routeClasses = map[string]Class{
 	// 高成本写：打包下载，读取并压缩整批文件。
 	"POST /api/v1/admin/agent-manager/configurations/package": ClassAdminCostlyWrite,
 	"GET /api/v1/admin/attachment/download":                   ClassAdminCostlyWrite,
+	// 高成本写：配置发布、审批、回滚和停止灰度，每次都在事务里复制整份命名空间快照（最多 8MiB）并解码比对。
+	"POST /api/v1/admin/config-center/releases/publish":   ClassAdminCostlyWrite,
+	"POST /api/v1/admin/config-center/releases/review":    ClassAdminCostlyWrite,
+	"POST /api/v1/admin/config-center/releases/rollback":  ClassAdminCostlyWrite,
+	"POST /api/v1/admin/config-center/releases/gray/stop": ClassAdminCostlyWrite,
 
 	// 高成本只读：模板、影响和范围预览（只读 POST 只渲染或计算，不写数据、不对外发送）。
 	"POST /api/v1/admin/notification-center/templates/preview": ClassAdminCostlyRead,
@@ -124,6 +129,8 @@ var routeClasses = map[string]Class{
 	"GET /api/v1/admin/dept/list":                          ClassAdminBulkRead,
 	"GET /api/v1/admin/role/workspace":                     ClassAdminBulkRead,
 	"GET /api/v1/admin/cms/doc/tree":                       ClassAdminBulkRead,
+	// 发布详情一次解码本次与上一版两份完整快照（各最多 8MiB）并计算差异。
+	"GET /api/v1/admin/config-center/releases/detail": ClassAdminBulkRead,
 
 	// 文件上传（multipart）：批量上传时逐个文件请求。CSV 导入虽然也上传文件，按导入归入高成本写。
 	"POST /api/v1/admin/attachment/upload":    ClassAdminUpload,

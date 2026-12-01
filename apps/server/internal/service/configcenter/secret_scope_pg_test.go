@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/gogf/gf/v2/container/gvar"
@@ -266,6 +267,27 @@ func TestNamespaceLinkRequiresSecretReadWhenSourceHoldsSecretsPostgres(t *testin
 		}
 		if err := prepareConfigRestorationTx(fx.keeper, fx.tx, "config_namespace_link", restored); err != nil {
 			return fmt.Errorf("an operator with secret:read must be able to restore the link: %w", err)
+		}
+		return nil
+	})
+}
+
+// 字段守卫在配置值只读时把请求改成“保留原密文”；只取消敏感标记不能借此把密文清空成明文空值。
+func TestKeepingTheSecretCannotClearTheSensitiveFlagPostgres(t *testing.T) {
+	withConfigSecretScopeFixture(t, func(fx configSecretScopeFixture) error {
+		_, err := ConfigCenter().ItemSave(fx.keeper, model.ConfigCenterItemSaveInput{
+			Id: fx.sourceSecretItem, NamespaceId: fx.sourceNamespace, Key: "db.password", ValueType: "string",
+			IsSecret: false, KeepSecret: true, Value: "", Status: 1,
+		})
+		if err == nil {
+			return errors.New("turning a kept secret into a plain item succeeded")
+		}
+		stored, err := dao.ConfigItem.Ctx(fx.keeper).TX(fx.tx).Where(do.ConfigItem{TenantId: fx.tenantID, Id: fx.sourceSecretItem}).Fields("value,is_secret").One()
+		if err != nil {
+			return err
+		}
+		if !stored["is_secret"].Bool() || !strings.HasPrefix(stored["value"].String(), encryptedValuePrefix) {
+			return fmt.Errorf("the secret item changed to is_secret=%v, encrypted=%v", stored["is_secret"].Bool(), strings.HasPrefix(stored["value"].String(), encryptedValuePrefix))
 		}
 		return nil
 	})

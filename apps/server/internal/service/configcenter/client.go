@@ -472,14 +472,20 @@ func loadClientNamespaceIDs(ctx context.Context, tx gdb.TX, identity model.Confi
 	return ids, nil
 }
 
-// loadLatestReleaseMessageIDs 一次按命名空间分组取最新的发布通知 ID。
+// latestReleaseMessageFields 对每个命名空间沿 (tenant_id, namespace_id, id) 索引倒序只取一行最新通知；
+// 按命名空间分组求 MAX 要扫过保留期内的全部通知，变更观察者每秒都会执行。
+const latestReleaseMessageFields = "n.id AS namespace_id," +
+	"(SELECT m.id FROM config_release_message m WHERE m.tenant_id=n.tenant_id AND m.namespace_id=n.id ORDER BY m.id DESC LIMIT 1) AS latest_id"
+
+// loadLatestReleaseMessageIDs 取这些命名空间各自最新的发布通知 ID。
 func loadLatestReleaseMessageIDs(ctx context.Context, tx gdb.TX, tenantID string, namespaceIDs []int64) (map[int64]int64, error) {
-	return latestReleaseMessageIDs(dao.ConfigReleaseMessage.Ctx(ctx).TX(tx).Where("tenant_id", tenantID).WhereIn("namespace_id", namespaceIDs))
+	return latestReleaseMessageIDs(dao.ConfigNamespace.Ctx(ctx).TX(tx).As("n").Where("n.tenant_id", tenantID).WhereIn("n.id", namespaceIDs))
 }
 
-// loadTenantLatestReleaseMessageIDs 一次取租户内每个命名空间的最新发布通知 ID，供变更观察者覆盖该租户的全部长轮询。
+// loadTenantLatestReleaseMessageIDs 取租户内每个命名空间的最新发布通知 ID，供变更观察者覆盖该租户的全部长轮询。
+// 已删除的命名空间不再能被订阅，不用查。
 func loadTenantLatestReleaseMessageIDs(ctx context.Context, tx gdb.TX, tenantID string) (map[int64]int64, error) {
-	return latestReleaseMessageIDs(dao.ConfigReleaseMessage.Ctx(ctx).TX(tx).Where("tenant_id", tenantID))
+	return latestReleaseMessageIDs(dao.ConfigNamespace.Ctx(ctx).TX(tx).As("n").Where("n.tenant_id", tenantID))
 }
 
 func latestReleaseMessageIDs(query *gdb.Model) (map[int64]int64, error) {
@@ -487,12 +493,14 @@ func latestReleaseMessageIDs(query *gdb.Model) (map[int64]int64, error) {
 		NamespaceId int64 `json:"namespace_id"`
 		LatestId    int64 `json:"latest_id"`
 	}
-	if err := query.Fields("namespace_id,MAX(id) AS latest_id").Group("namespace_id").Scan(&rows); err != nil && !isConfigCenterNoRows(err) {
+	if err := query.Fields(latestReleaseMessageFields).Scan(&rows); err != nil && !isConfigCenterNoRows(err) {
 		return nil, err
 	}
 	latest := make(map[int64]int64, len(rows))
 	for _, row := range rows {
-		latest[row.NamespaceId] = row.LatestId
+		if row.LatestId > 0 {
+			latest[row.NamespaceId] = row.LatestId
+		}
 	}
 	return latest, nil
 }

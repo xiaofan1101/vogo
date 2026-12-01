@@ -12000,7 +12000,7 @@
       "module": "config-center",
       "name": "配置环境",
       "nameEn": "Configuration environments",
-      "permissions": ["config-center:app:list", "config-center:app:manage"],
+      "permissions": ["config-center:app:list", "config-center:namespace:manage"],
       "readOnly": false,
       "schema": "shared",
       "table": "config_environment"
@@ -12217,7 +12217,7 @@
       "module": "config-center",
       "name": "配置集群",
       "nameEn": "Configuration clusters",
-      "permissions": ["config-center:app:list", "config-center:app:manage"],
+      "permissions": ["config-center:app:list", "config-center:namespace:manage"],
       "readOnly": false,
       "schema": "shared",
       "table": "config_cluster"

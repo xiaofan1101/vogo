@@ -428,19 +428,23 @@ func (s *sOpenAPIManagement) SaveToken(ctx context.Context, in model.OpenAPIToke
 		if !unchangedRevocation && (role.Id == 0 || RoleEffectiveStatusAt(time.Now(), role.Status, role.ValidFrom, role.ValidUntil) != AccountEffectiveStatusActive) {
 			return managedAPIInvalid("请选择本租户的有效角色")
 		}
+		// 需要按操作人的业务权限检查的情形：保存后仍启用（等同于交出 Token 的能力）；新建（明文会交给操作人，
+		// 别人启用后就能用）；改了角色或范围（启用的人看到的是改过的授权）。只停用或改名称、备注不检查，权限不够的人也能撤销。
+		grantChanged := id == 0 || in.RoleId != existing.RoleId ||
+			!sameAPIScope(in.OpenAPIScope, apiScope(existing.ConfigAppId, existing.ConfigEnvironmentId, existing.JobId, existing.NamespaceScopes))
+		checkGrant := in.Status == 1 || grantChanged
 		if !unchangedRevocation {
 			if err := validateAPIScopeTx(ctx, tx, tenant, in.OpenAPIScope, "", false, true); err != nil {
 				return err
 			}
-			// 保存后仍启用、绑定任务的 Token 等同于交出触发该任务的能力，按后台触发同一套规则检查；停用不受限。
-			if in.Status == 1 {
+			// 绑定任务的 Token 等同于交出触发该任务的能力，按后台触发同一套规则检查。
+			if checkGrant {
 				if err := authorizeOpenAPIJobScopeTx(ctx, tx, tenant, in.OpenAPIScope, false); err != nil {
 					return err
 				}
 			}
 		}
-		// 保存后仍启用的 Token 等同于交出它的能力；停用永远可以，权限不够的人也能撤销。
-		if in.Status == 1 {
+		if checkGrant {
 			if err := ensureOpenAPITokenGrantable(ctx, role, in.OpenAPIScope); err != nil {
 				return err
 			}

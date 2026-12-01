@@ -30448,7 +30448,7 @@
         "tags": [
           "配置中心"
         ],
-        "x-permission": "config-center:app:manage",
+        "x-permission": "config-center:namespace:manage",
         "x-request-type": "ClusterDeleteReq",
         "x-response-type": "ClusterDeleteRes"
       }
@@ -30539,7 +30539,7 @@
         "tags": [
           "配置中心"
         ],
-        "x-permission": "config-center:app:manage",
+        "x-permission": "config-center:namespace:manage",
         "x-request-type": "ClusterSaveReq",
         "x-response-type": "ClusterSaveRes"
       }
@@ -30722,7 +30722,7 @@
         "tags": [
           "配置中心"
         ],
-        "x-permission": "config-center:app:manage",
+        "x-permission": "config-center:namespace:manage",
         "x-request-type": "EnvironmentDeleteReq",
         "x-response-type": "EnvironmentDeleteRes"
       }
@@ -30813,7 +30813,7 @@
         "tags": [
           "配置中心"
         ],
-        "x-permission": "config-center:app:manage",
+        "x-permission": "config-center:namespace:manage",
         "x-request-type": "EnvironmentSaveReq",
         "x-response-type": "EnvironmentSaveRes"
       }

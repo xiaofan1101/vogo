@@ -241,7 +241,7 @@ func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, 
 			return memberAuthError("invalid_sms_template")
 		}
 		prepared = smsservice.SmsPreparedSend{LogID: logID, RequestID: in.RequestID, TemplateCode: template.Code, ProviderTemplateID: template.ProviderTemplateId, Signature: template.Signature, Content: rendered, Variables: map[string]string{"code": code}}
-		return dbmodel.RequireOne(dao.SmsSendLog.Ctx(ctx).TX(tx).Data(do.SmsSendLog{Id: logID, TenantId: tenant, RequestId: "auth-" + strconv.FormatInt(id, 10), TemplateId: template.Id, TemplateCode: template.Code, PhoneMasked: smsservice.MaskSMSPhone(phone), PhoneHash: smsservice.HashSMSPhone(key, phone), TemplateSnapshot: redacted, Variables: gjson.New(map[string]string{"code": "[REDACTED]"}), Provider: smsservice.SmsProviderHTTP, Status: "sending"}).Insert())
+		return dbmodel.RequireOne(dao.SmsSendLog.Ctx(ctx).TX(tx).Data(do.SmsSendLog{Id: logID, TenantId: tenant, RequestId: smsservice.SystemSmsRequestID("auth", id), TemplateId: template.Id, TemplateCode: template.Code, PhoneMasked: smsservice.MaskSMSPhone(phone), PhoneHash: smsservice.HashSMSPhone(key, phone), TemplateSnapshot: redacted, Variables: gjson.New(map[string]string{"code": "[REDACTED]"}), Provider: smsservice.SmsProviderHTTP, Status: "sending"}).Insert())
 	})
 	if err != nil {
 		return nil, err
@@ -249,7 +249,7 @@ func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, 
 	if skip {
 		return memberSMSSendResult(challenge, challenge.DeliveryStatus, resendIntervalSeconds), nil
 	}
-	prepared.RequestID = "auth-" + strconv.FormatInt(id, 10)
+	prepared.RequestID = smsservice.SystemSmsRequestID("auth", id)
 	_, sendErr := send(ctx, prepared, phone, channel.Endpoint, channel.Token, 10*time.Second)
 	status := "sent"
 	if sendErr != nil {

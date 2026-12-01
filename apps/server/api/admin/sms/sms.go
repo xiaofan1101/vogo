@@ -35,7 +35,7 @@ type TemplateListRes struct {
 
 type TemplateSaveReq struct {
 	g.Meta             `path:"/template/save" method:"post" tags:"通知中心-短信" summary:"创建或更新短信模板"`
-	Id                 int64  `json:"id"`
+	Id                 int64  `json:"id" v:"min:0#ID 无效"`
 	Code               string `json:"code" v:"required|max-length:64#短信模板编码不能为空|短信模板编码不能超过64个字符"`
 	Name               string `json:"name" v:"required|max-length:128#短信模板名称不能为空|短信模板名称不能超过128个字符"`
 	Content            string `json:"content" v:"required|max-length:1000#短信模板内容不能为空|短信模板内容不能超过1000个字符"`
@@ -94,7 +94,7 @@ type VariableListRes struct {
 
 type VariableSaveReq struct {
 	g.Meta  `path:"/variable/save" method:"post" tags:"通知中心-短信" summary:"创建或更新短信变量"`
-	Id      int64  `json:"id"`
+	Id      int64  `json:"id" v:"min:0#ID 无效"`
 	Code    string `json:"code" v:"required|max-length:64#短信变量编码不能为空|短信变量编码不能超过64个字符"`
 	Name    string `json:"name" v:"required|max-length:128#短信变量名称不能为空|短信变量名称不能超过128个字符"`
 	Example string `json:"example" v:"max-length:255#示例值不能超过255个字符"`

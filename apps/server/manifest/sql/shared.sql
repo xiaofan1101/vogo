@@ -1184,7 +1184,7 @@ CREATE TABLE shared.sms_send_log (
     created_by bigint,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT sms_send_log_pkey PRIMARY KEY (id),
-    CONSTRAINT chk_sms_send_log_request_id CHECK (request_id ~ '^[A-Za-z0-9_-]{16,64}$'),
+    CONSTRAINT chk_sms_send_log_request_id CHECK (request_id ~ '^([A-Za-z0-9_-]{16,64}|sys:[a-z]+(:[0-9]+)+)$'),
     CONSTRAINT chk_sms_send_log_status CHECK (status IN ('queued', 'sending', 'sent', 'failed', 'unknown')),
     CONSTRAINT chk_sms_send_log_variables CHECK (jsonb_typeof(variables) = 'object')
 );
@@ -1904,6 +1904,7 @@ CREATE UNIQUE INDEX uk_sms_send_log_request ON shared.sms_send_log USING btree (
 CREATE INDEX idx_sms_send_log_created ON shared.sms_send_log USING btree (tenant_id, created_at DESC);
 CREATE INDEX idx_sms_send_log_status ON shared.sms_send_log USING btree (tenant_id, status, created_at DESC);
 CREATE INDEX idx_sms_send_log_phone ON shared.sms_send_log USING btree (tenant_id, phone_hash, created_at DESC);
+CREATE INDEX idx_sms_send_log_phone_masked ON shared.sms_send_log USING btree (tenant_id, phone_masked, created_at DESC);
 CREATE INDEX idx_sms_send_log_template ON shared.sms_send_log USING btree (tenant_id, template_code, created_at DESC);
 ALTER TABLE shared.monitor_request_bucket ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_monitor_request_bucket ON shared.monitor_request_bucket USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));

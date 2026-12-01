@@ -167,3 +167,36 @@ func TestSmsDeliveryUnknownErrorClassification(t *testing.T) {
 type assertiveSmsTestError string
 
 func (e assertiveSmsTestError) Error() string { return string(e) }
+
+// 变量值不能带换行、控制字符、格式控制符（含改变文字方向的字符）和链接：模板正文由模板管理员审定，
+// 只有发送权限的人不能借变量值发出任意正文或冒充第二个签名。
+func TestRenderSmsTemplateRejectsUnsafeVariableValues(t *testing.T) {
+	for name, value := range map[string]string{
+		"line break": "张三\n【某银行】账户异常",
+		"carriage":   "张三\r",
+		"bidi":       "张三‮",
+		"zero width": "张​三",
+		"https link": "访问 https://evil.example",
+		"http link":  "HTTP://evil.example",
+		"www link":   "www.evil.example",
+	} {
+		if _, _, err := RenderSmsTemplate("您好 {{name}}", map[string]string{"name": value}); err == nil {
+			t.Errorf("%s in a variable value was accepted", name)
+		}
+	}
+	if _, _, err := RenderSmsTemplate("您好 {{name}}", map[string]string{"name": "张三 先生"}); err != nil {
+		t.Fatalf("a plain variable value was rejected: %v", err)
+	}
+}
+
+// 系统生成的发送请求标识用 sys: 命名空间，手动发送的请求标识规则写不出来，不能被预先占用。
+func TestSystemSmsRequestIDsCannotBeSubmittedManually(t *testing.T) {
+	for _, requestID := range []string{SystemSmsRequestID("notification", 123456789, 2), SystemSmsRequestID("auth", 2127688929246187520)} {
+		if !strings.HasPrefix(requestID, "sys:") {
+			t.Fatalf("system request id %q must use the sys: namespace", requestID)
+		}
+		if err := ValidateSmsRequestID(requestID); err == nil {
+			t.Fatalf("system request id %q must be impossible to submit manually", requestID)
+		}
+	}
+}

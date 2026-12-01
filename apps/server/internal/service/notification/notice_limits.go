@@ -8,6 +8,7 @@ import (
 
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
+	smsservice "vogo/internal/service/sms"
 	"vogo/internal/utility/batchids"
 )
 
@@ -62,6 +63,10 @@ func normalizeNoticeSMSSettings(input *model.NoticeDeliverySettings) (*model.Not
 		}
 		if utf8.RuneCountInString(value) > noticeSMSVariableValueMaxLength {
 			return nil, inputerror.Invalid(fmt.Sprintf("短信变量值不能超过 %d 个字符：%s", noticeSMSVariableValueMaxLength, key))
+		}
+		// 与发送时的校验一致，保存时就拒绝换行、控制字符和链接。
+		if err := smsservice.ValidateSmsVariableValue(key, value); err != nil {
+			return nil, err
 		}
 		variables[key] = value
 	}

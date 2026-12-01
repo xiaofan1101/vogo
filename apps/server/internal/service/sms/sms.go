@@ -13,8 +13,10 @@ import (
 	"net/http"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -66,6 +68,24 @@ func SMS() *sSMS {
 
 func smsInputError(message string) error {
 	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
+}
+
+// 后台手动发送的额度：同一号码每小时最多 5 条、每天最多 10 条，整个租户每天最多 1000 条。数值沿用会员验证码短信配置的默认值
+// （tenant_member_sms_config 的 hour_limit、day_limit、tenant_day_limit），按滚动窗口统计手动发送的记录。
+const (
+	manualSmsPhoneHourLimit = 5
+	manualSmsPhoneDayLimit  = 10
+	manualSmsTenantDayLimit = 1000
+)
+
+// SystemSmsRequestID 是系统发送（通知投递、会员验证码）写入发送记录的请求标识：以 "sys:" 开头、冒号分隔，
+// 手动发送的请求标识只能含字母、数字、下划线和短横线，无法预先占用这些标识。
+func SystemSmsRequestID(kind string, ids ...int64) string {
+	requestID := "sys:" + kind
+	for _, id := range ids {
+		requestID += ":" + strconv.FormatInt(id, 10)
+	}
+	return requestID
 }
 
 func ValidateSmsRequestID(requestID string) error {
@@ -124,6 +144,10 @@ func (s *sSMS) TemplateSave(ctx context.Context, input *model.SmsTemplateSaveInp
 	input.Content = strings.TrimSpace(input.Content)
 	if !smsCodePattern.MatchString(input.Code) || input.Name == "" || input.Content == "" {
 		return 0, smsInputError("短信模板编码、名称或内容无效")
+	}
+	// 新建只认 id=0：负数会走新建分支、用客户端给的主键入库，之后启停、删除都因 ID 无效被拒，记录无法清理。
+	if input.Id < 0 {
+		return 0, smsInputError("短信模板 ID 无效")
 	}
 	if input.Status != consts.StatusEnabled && input.Status != consts.StatusDisabled {
 		return 0, smsInputError("短信模板状态无效")
@@ -247,6 +271,9 @@ func (s *sSMS) VariableSave(ctx context.Context, input *model.SmsVariableSaveInp
 	if !smsCodePattern.MatchString(input.Code) || input.Name == "" || len(input.Example) > 255 {
 		return 0, smsInputError("短信变量编码、名称或示例无效")
 	}
+	if input.Id < 0 {
+		return 0, smsInputError("短信变量 ID 无效")
+	}
 	if input.Status != consts.StatusEnabled && input.Status != consts.StatusDisabled {
 		return 0, smsInputError("短信变量状态无效")
 	}
@@ -338,6 +365,23 @@ func (s *sSMS) VariableStatus(ctx context.Context, ids []int64, status int) erro
 	}
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		// 与保存接口一致：被模板引用的变量不能停用。锁住变量行后再检查，模板保存时也锁同一行，两者互斥。
+		if status == consts.StatusDisabled {
+			var variables []entity.SmsVariable
+			if err := dao.SmsVariable.Ctx(ctx).TX(tx).Fields("id,code").Where(do.SmsVariable{TenantId: tenantID}).WhereIn("id", ids).
+				LockUpdate().Scan(&variables); err != nil && !dbmodel.IsNoRows(err) {
+				return err
+			}
+			for _, variable := range variables {
+				referenced, err := smsVariableReferencedTx(ctx, tx, tenantID, variable.Code)
+				if err != nil {
+					return err
+				}
+				if referenced {
+					return smsInputError("短信变量仍被模板引用，不能停用：" + variable.Code)
+				}
+			}
+		}
 		result, err := dao.SmsVariable.Ctx(ctx).TX(tx).Where(do.SmsVariable{TenantId: tenantID}).WhereIn("id", ids).
 			Data(do.SmsVariable{Status: status, UpdatedBy: bizctx.UserID(ctx)}).Update()
 		if err != nil {
@@ -403,6 +447,33 @@ func smsVariableReferencedTx(ctx context.Context, tx gdb.TX, tenantID, code stri
 	return false, nil
 }
 
+// smsVariableValueMaxBytes 是单个变量值的上限。
+const smsVariableValueMaxBytes = 512
+
+// smsVariableLinkMarkers 是变量值里不允许出现的链接写法：链接要写在模板正文里，由模板管理员审定。
+var smsVariableLinkMarkers = []string{"http://", "https://", "www."}
+
+// ValidateSmsVariableValue 校验一个短信变量值。模板正文由模板管理员审定，变量值由发送人或公告发布人填写：
+// 不允许换行、控制字符和格式控制符（含改变文字方向、零宽字符），也不允许链接，否则只有发送权限的人能借已审定的模板
+// 发出任意正文或冒充第二个签名。
+func ValidateSmsVariableValue(code, value string) error {
+	if len(value) > smsVariableValueMaxBytes {
+		return smsInputError("短信模板变量值过长：" + code)
+	}
+	for _, char := range value {
+		if unicode.IsControl(char) || unicode.Is(unicode.Cf, char) {
+			return smsInputError("短信模板变量值不能包含换行或控制字符：" + code)
+		}
+	}
+	lower := strings.ToLower(value)
+	for _, marker := range smsVariableLinkMarkers {
+		if strings.Contains(lower, marker) {
+			return smsInputError("短信模板变量值不能包含链接，链接请写在模板正文中：" + code)
+		}
+	}
+	return nil
+}
+
 func RenderSmsTemplate(content string, values map[string]string) (string, []string, error) {
 	variables := SmsTemplateVariables(content)
 	allowed := make(map[string]struct{}, len(variables))
@@ -412,8 +483,8 @@ func RenderSmsTemplate(content string, values map[string]string) (string, []stri
 		if !ok {
 			return "", nil, smsInputError("缺少短信模板变量：" + code)
 		}
-		if len(value) > 512 {
-			return "", nil, smsInputError("短信模板变量值过长：" + code)
+		if err := ValidateSmsVariableValue(code, value); err != nil {
+			return "", nil, err
 		}
 	}
 	for code := range values {
@@ -508,7 +579,10 @@ func (s *sSMS) SendForNotification(ctx context.Context, input *model.SmsSendInpu
 		}
 		phoneHash := HashSMSPhone(key, phone)
 		useExisting := func(existing *entity.SmsSendLog) error {
-			if !smsSendPayloadMatches(existing, input.TemplateId, phoneHash, prepared.Variables) {
+			// 只复用自己的请求：别人用过的请求标识一律拒绝，不比对号码，否则重放别人的标识、换一个猜测的号码，
+			// 就能从“复用成功”和“被拒”判断该号码是否收过短信。系统发送（通知、会员）的操作人都是 0。
+			if existing.CreatedBy != bizctx.UserID(ctx) ||
+				!smsSendPayloadMatches(existing, input.TemplateId, phoneHash, prepared.Variables) {
 				return smsInputError("短信发送幂等键已被其他请求使用")
 			}
 			if existing.Status == "sending" && existing.CreatedAt != nil &&
@@ -552,6 +626,9 @@ func (s *sSMS) SendForNotification(ctx context.Context, input *model.SmsSendInpu
 			return err
 		}
 		if channel == nil {
+			if err := reserveManualSmsQuotaTx(ctx, tx, tenantID, phoneHash); err != nil {
+				return err
+			}
 			_, config, err := notificationchannel.NotificationChannelTx(ctx, tx, tenantID, "sms")
 			if err != nil {
 				return err
@@ -640,6 +717,40 @@ func (s *sSMS) SendForNotification(ctx context.Context, input *model.SmsSendInpu
 		return &model.SmsSendOutput{LogId: prepared.LogID, Status: status}, gerror.NewCode(gcode.CodeInternalError, "短信发送失败，请在发送日志中查看")
 	}
 	return &model.SmsSendOutput{LogId: prepared.LogID, Status: status}, nil
+}
+
+// reserveManualSmsQuotaTx 在写入发送记录的同一事务里检查后台手动发送的额度。按租户串行化手动发送，计数准确；
+// 系统发送（请求标识以 sys: 开头的通知投递和会员验证码）不计入，它们各有自己的收件人范围或额度。
+func reserveManualSmsQuotaTx(ctx context.Context, tx gdb.TX, tenantID, phoneHash string) error {
+	if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,0))", tenantID+":sms-manual-send"); err != nil {
+		return err
+	}
+	now := time.Now()
+	manual := func() *gdb.Model {
+		return dao.SmsSendLog.Ctx(ctx).TX(tx).Where(do.SmsSendLog{TenantId: tenantID}).WhereNotLike("request_id", "sys:%")
+	}
+	for _, quota := range []struct {
+		phone bool
+		since time.Duration
+		limit int
+	}{
+		{true, time.Hour, manualSmsPhoneHourLimit},
+		{true, 24 * time.Hour, manualSmsPhoneDayLimit},
+		{false, 24 * time.Hour, manualSmsTenantDayLimit},
+	} {
+		query := manual().WhereGTE("created_at", now.Add(-quota.since))
+		if quota.phone {
+			query = query.Where(do.SmsSendLog{PhoneHash: phoneHash})
+		}
+		count, err := query.Count()
+		if err != nil {
+			return err
+		}
+		if count >= quota.limit {
+			return smsInputError("短信发送过于频繁，请稍后再试")
+		}
+	}
+	return nil
 }
 
 func smsSendPayloadMatches(existing *entity.SmsSendLog, templateID int64, phoneHash string, variables map[string]string) bool {
@@ -744,12 +855,9 @@ func (s *sSMS) LogList(ctx context.Context, input *model.SmsLogListInput) (*mode
 		if input.Status != "" {
 			query = query.Where(do.SmsSendLog{Status: strings.TrimSpace(input.Status)})
 		}
+		// 按脱敏后的号码比对：查询能匹配到的不超过列表里本来就看得到的信息，不能逐个试中间几位、借精确匹配还原完整号码。
 		if phone := strings.TrimSpace(input.Phone); phone != "" {
-			key, err := jobpayload.Key(ctx)
-			if err != nil {
-				return err
-			}
-			query = query.Where(do.SmsSendLog{PhoneHash: HashSMSPhone(key, phone)})
+			query = query.Where(do.SmsSendLog{PhoneMasked: MaskSMSPhone(phone)})
 		}
 		query = createdRange.Apply(query, "created_at")
 		if input.RequestId != "" {

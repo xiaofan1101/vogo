@@ -25,59 +25,85 @@ import (
 	notificationchannel "vogo/internal/service/notification/channel"
 	smsservice "vogo/internal/service/sms"
 	"vogo/internal/tenancy"
+	"vogo/internal/utility/tenantdispatch"
 )
 
 var notificationStart sync.Once
 
+const (
+	// notificationDispatchConcurrency 是全站同时投递的租户数，与任务中心、系统监控的告警投递调度器一致。
+	notificationDispatchConcurrency = 8
+	// notificationDispatchInterval 是扫描租户的间隔；每次只启动空闲的租户，不等上一轮的慢租户结束。
+	notificationDispatchInterval = time.Second
+	// notificationTenantBatch、notificationTenantBudget：一个租户一次最多投递 20 条、最长 30 秒后不再开始新的投递，
+	// 剩余的留到下一轮，一个租户的大量待发消息不会长期占住名额。
+	notificationTenantBatch  = 20
+	notificationTenantBudget = 30 * time.Second
+	// notificationDeliveryTimeout 是单条投递（领取、发送、收尾）的上限。
+	notificationDeliveryTimeout = 30 * time.Second
+)
+
+// notificationDispatcher 按租户调度外部渠道投递：每个租户同一时间只有一个投递在跑。某个租户把网关配成不响应的地址，
+// 只占住它自己的名额，其他租户照常投递。
+var notificationDispatcher = tenantdispatch.New("notification delivery", notificationDispatchConcurrency)
+
 func (s *sNotificationCenter) Start(ctx context.Context) {
 	notificationStart.Do(func() {
-		for range 4 {
-			go s.run(ctx)
-		}
+		go s.run(ctx)
 	})
 }
+
 func (s *sNotificationCenter) run(ctx context.Context) {
-	ticker := time.NewTicker(3 * time.Second)
+	ticker := time.NewTicker(notificationDispatchInterval)
 	defer ticker.Stop()
-	cursor := ""
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			var tenants []string
-			err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-				values, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Fields("id").WhereGT("id", cursor).Where(do.Tenant{Status: 1}).Order("id").Limit(20).Array()
-				for _, v := range values {
-					tenants = append(tenants, v.String())
-				}
-				return err
-			})
+			tenants, err := activeNotificationTenants(ctx)
 			if err != nil {
 				g.Log().Warningf(ctx, "通知队列租户读取失败 error=%s", safelog.DiagnosticError(err))
 				continue
 			}
-			if len(tenants) == 0 {
-				cursor = ""
-				continue
-			}
-			cursor = tenants[len(tenants)-1]
-			for _, tenant := range tenants {
-				for range 4 {
-					child, cancel := context.WithTimeout(bizctx.WithValues(ctx, bizctx.Values{TenantID: tenant}), 30*time.Second)
-					found, err := s.processOne(child, tenant, sendNotificationDelivery)
-					cancel()
-					if err != nil {
-						g.Log().Warningf(ctx, "通知队列处理失败 tenant=%s error=%s", tenant, safelog.DiagnosticError(err))
-						break
-					}
-					if !found {
-						break
-					}
-				}
-			}
+			notificationDispatcher.Start(ctx, tenants, func(ctx context.Context, tenant string) error {
+				return s.drainTenantDeliveries(ctx, tenant, sendNotificationDelivery)
+			})
 		}
 	}
+}
+
+// activeNotificationTenants 返回启用的租户，按 ID 排序；调度器在其中轮转，名额长期占满时排在后面的租户也能轮到。
+func activeNotificationTenants(ctx context.Context) ([]string, error) {
+	values, err := dbmodel.Public(ctx, dao.Tenant).Fields("id").Where(do.Tenant{Status: consts.TenantStatusEnabled}).Order("id").Array()
+	if err != nil {
+		return nil, err
+	}
+	tenants := make([]string, 0, len(values))
+	for _, value := range values {
+		tenants = append(tenants, value.String())
+	}
+	return tenants, nil
+}
+
+// drainTenantDeliveries 串行投递一个租户的待发消息，到达批量上限或时间预算后返回，剩余的由下一轮继续。
+func (s *sNotificationCenter) drainTenantDeliveries(ctx context.Context, tenant string, sender notificationDeliverySender) error {
+	deadline := time.Now().Add(notificationTenantBudget)
+	for range notificationTenantBatch {
+		if !time.Now().Before(deadline) {
+			return nil
+		}
+		child, cancel := context.WithTimeout(bizctx.WithValues(ctx, bizctx.Values{TenantID: tenant}), notificationDeliveryTimeout)
+		found, err := s.processOne(child, tenant, sender)
+		cancel()
+		if err != nil {
+			return fmt.Errorf("通知队列处理失败: %s", safelog.DiagnosticError(err))
+		}
+		if !found {
+			return nil
+		}
+	}
+	return nil
 }
 
 type notificationDeliverySender func(context.Context, entity.NotificationDelivery, model.NotificationChannelInput, map[string]any) (string, error)
@@ -198,7 +224,7 @@ func sendNotificationDelivery(ctx context.Context, row entity.NotificationDelive
 		}
 		return "failed", err
 	}
-	input := model.SmsSendInput{TemplateId: gconv.Int64(payload["smsTemplateId"]), RequestId: fmt.Sprintf("notification-%d-%d", row.Id, row.Attempts), Phone: receiver, Variables: gconv.MapStrStr(payload["smsVariables"])}
+	input := model.SmsSendInput{TemplateId: gconv.Int64(payload["smsTemplateId"]), RequestId: smsservice.SystemSmsRequestID("notification", row.Id, int64(row.Attempts)), Phone: receiver, Variables: gconv.MapStrStr(payload["smsVariables"])}
 	result, err := smsservice.SMS().SendForNotification(ctx, &input, &config)
 	if result != nil {
 		switch result.Status {

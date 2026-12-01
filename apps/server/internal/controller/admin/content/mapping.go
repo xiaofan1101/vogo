@@ -7,7 +7,7 @@ import (
 )
 
 func mapCmsArticleListInput(req *v1.CmsArticleListReq) *model.CmsArticleListInput {
-	return &model.CmsArticleListInput{Filters: req.Filters, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword, Type: req.Type, Status: req.Status}
+	return &model.CmsArticleListInput{Filters: req.Filters, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword, Status: req.Status}
 }
 
 func mapCmsArticleItems(items []model.CmsArticleItem) []v1.CmsArticleItem {
@@ -53,7 +53,7 @@ func mapCmsArticleListOutput(output *model.CmsArticleListOutput) *v1.CmsArticleL
 func mapCmsArticleEditInput(req *v1.CmsArticleEditReq) *model.CmsArticleEditInput {
 	return &model.CmsArticleEditInput{
 		Id: req.Id, Title: req.Title, Slug: req.Slug,
-		Summary: req.Summary, Content: req.Content, Cover: req.Cover, Type: req.Type,
+		Summary: req.Summary, Content: req.Content, Cover: req.Cover,
 		Status: req.Status, Sort: req.Sort, SeoTitle: req.SeoTitle,
 		SeoKeywords: req.SeoKeywords, SeoDescription: req.SeoDescription,
 	}

@@ -32,6 +32,8 @@ const open = defineModel<boolean>('open', { default: false });
 
 const { hasAccessByCodes } = useAccess();
 const canSendExternal = computed(() => hasAccessByCodes(['notification:send']));
+// 启用会发布并投递公告，与列表的启停开关一样要求“启停通知公告”权限；没有权限时新建为停用，状态不可改。
+const canChangeStatus = computed(() => hasAccessByCodes(['system:notice:status']));
 const messageTemplates = ref<MessageTemplate[]>([]);
 const selectedTemplate = ref<MessageTemplate>();
 const templatePreviewOpen = ref(false);
@@ -69,7 +71,7 @@ const formState = ref<NoticeApi.EditParams>({
   type: 1,
   targetType: 'all',
   targetIds: [],
-  status: 1,
+  status: canChangeStatus.value ? 1 : 2,
   sort: 0,
   remark: '',
   deliverySettings: { channels: ['inbox'], smsVariables: {} },
@@ -88,7 +90,7 @@ function noticeFormState(record?: NoticeApi.Item): NoticeApi.EditParams {
       type: 1,
       targetType: 'all',
       targetIds: [],
-      status: 1,
+      status: canChangeStatus.value ? 1 : 2,
       sort: 0,
       remark: '',
       deliverySettings: { channels: ['inbox'], smsVariables: {} },
@@ -280,7 +282,11 @@ async function handleOk() {
         />
       </a-form-item>
       <a-form-item :label="$t('system.texts.status')" name="status">
-        <a-select v-model:value="formState.status" :placeholder="$t('system.texts.selectAStatus')">
+        <a-select
+          v-model:value="formState.status"
+          :disabled="!canChangeStatus"
+          :placeholder="$t('system.texts.selectAStatus')"
+        >
           <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
           <a-select-option :value="2">{{ $t('system.texts.disabled') }}</a-select-option>
         </a-select>

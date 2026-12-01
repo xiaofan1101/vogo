@@ -40,7 +40,7 @@ func TestPublicContentContractOwnsAllResponseTypes(t *testing.T) {
 // 官网接口匿名可调用，租户、域名、关键字和文章标识都按列宽限长。
 func TestPortalContentRequestsBoundAnonymousInput(t *testing.T) {
 	ctx := context.Background()
-	valid := PortalArticleListReq{TenantId: strings.Repeat("t", 32), Host: strings.Repeat("h", 255), Page: 1, PageSize: 10, Type: strings.Repeat("y", 32), Keyword: strings.Repeat("k", 100)}
+	valid := PortalArticleListReq{TenantId: strings.Repeat("t", 32), Host: strings.Repeat("h", 255), Page: 1, PageSize: 10, Keyword: strings.Repeat("k", 100)}
 	if err := g.Validator().Data(valid).Run(ctx); err != nil {
 		t.Fatalf("article list at every limit rejected: %v", err)
 	}

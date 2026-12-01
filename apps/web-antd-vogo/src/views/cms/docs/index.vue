@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 
+import { useAccess } from '@vben/access';
 import { renderSafeMarkdown } from '@vben/utils';
 
 import { message, Modal } from 'ant-design-vue';
@@ -62,6 +63,9 @@ const documentForm = reactive({
   title: '',
 });
 const previewHtml = computed(() => renderSafeMarkdown(documentForm.content));
+const { hasAccessByCodes } = useAccess();
+// 发布、下线与列表的发布菜单一样要求“发布文档”权限；没有权限时只能保存草稿和保持原状态。
+const canPublish = computed(() => hasAccessByCodes(['cms:doc:publish']));
 const categoryColumns = computed(() => [
   { dataIndex: 'name', title: $t('operations.docs.categoryName'), width: 220 },
   { dataIndex: 'slug', title: $t('operations.docs.slug'), width: 180 },
@@ -484,7 +488,7 @@ useFieldAccess('cms:doc');
               </a-form-item>
 </a-col><a-col :span="6">
               <a-form-item :label="$t('operations.common.status')">
-                <a-select v-model:value="documentForm.status">
+                <a-select v-model:value="documentForm.status" :disabled="!canPublish">
                   <a-select-option :value="0">{{ $t('operations.docs.draft') }}</a-select-option><a-select-option :value="1">
                     {{ $t('operations.docs.published') }}
 </a-select-option><a-select-option :value="2">

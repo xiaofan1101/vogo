@@ -171,3 +171,25 @@ func TestPortalArticlesExcludeDocumentsPostgres(t *testing.T) {
 		t.Fatal("document must not be readable through the article detail API")
 	}
 }
+
+// 官网设置保存模板只改模板值：这条配置的分组、名称和顺序与初始化 SQL 中的种子行一致，保存前后不变。
+func TestSiteAppearanceSaveKeepsTheTemplateConfigMetadataPostgres(t *testing.T) {
+	tenantID, ctx := newSiteTestTenant(t)
+	for _, template := range []string{"gradient", "midnight"} {
+		if err := Cms().SiteAppearanceSave(ctx, &model.CmsSiteAppearanceInput{Template: template}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	seed, err := g.DB().GetOne(ctx, "SELECT group_name,name,sort FROM shared.sys_config WHERE tenant_id='default' AND key='site.template' AND deleted_at IS NULL")
+	if err != nil || seed.IsEmpty() {
+		t.Fatalf("seed site.template row missing: %v", err)
+	}
+	saved, err := g.DB().GetOne(ctx, "SELECT group_name,name,sort,value FROM shared.sys_config WHERE tenant_id=$1 AND key='site.template' AND deleted_at IS NULL", tenantID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved["value"].String() != "midnight" || saved["group_name"].String() != seed["group_name"].String() ||
+		saved["name"].String() != seed["name"].String() || saved["sort"].Int() != seed["sort"].Int() {
+		t.Fatalf("saved template config = %v, seed = %v", saved.Map(), seed.Map())
+	}
+}

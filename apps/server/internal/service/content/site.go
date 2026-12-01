@@ -67,10 +67,9 @@ func (s *sCms) SiteGet(ctx context.Context) (*model.CmsSiteOutput, error) {
 func (s *sCms) SiteAppearanceSave(ctx context.Context, in *model.CmsSiteAppearanceInput) error {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		return systemconfig.Config().UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{
-			TenantId: tenantId, Key: systemconfig.SiteTemplateKey, Value: strings.TrimSpace(in.Template), Name: "官网模板",
-			Group: "basic", Remark: "官网使用的模板：clean / gradient / midnight", UserId: bizctx.UserID(ctx),
-		})
+		config := systemconfig.SiteTemplateConfig
+		config.TenantId, config.Value, config.UserId = tenantId, strings.TrimSpace(in.Template), bizctx.UserID(ctx)
+		return systemconfig.Config().UpsertForTenantTx(ctx, tx, config)
 	})
 }
 

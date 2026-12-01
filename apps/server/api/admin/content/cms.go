@@ -11,7 +11,6 @@ type CmsArticleListReq struct {
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
 	Keyword  string `json:"keyword" v:"max-length:100#关键字不能超过100个字符"`
-	Type     string `json:"type" v:"max-length:32#文章类型不能超过32个字符"`
 	Status   int    `json:"status" d:"-1"`
 }
 
@@ -45,7 +44,6 @@ type CmsArticleEditReq struct {
 	Summary        string `json:"summary" v:"max-length:500#文章摘要不能超过500个字符"`
 	Content        string `json:"content" v:"max-length:200000#文章正文不能超过200000个字符"`
 	Cover          string `json:"cover" v:"max-length:512#封面地址不能超过512个字符"`
-	Type           string `json:"type" v:"max-length:32#文章类型不能超过32个字符" d:"article"`
 	Status         int    `json:"status" d:"0" v:"in:0,1,2#状态值无效"`
 	Sort           int    `json:"sort"`
 	SeoTitle       string `json:"seoTitle" v:"max-length:200#SEO 标题不能超过200个字符"`

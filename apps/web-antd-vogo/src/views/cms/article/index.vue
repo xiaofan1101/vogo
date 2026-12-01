@@ -50,7 +50,6 @@ const form = reactive<CmsApi.ArticleEditParams>({
   content: '',
   status: 0,
   title: '',
-  type: 'article',
 });
 
 const columns = computed(() => [
@@ -103,7 +102,6 @@ function resetForm() {
     status: 0,
     summary: '',
     title: '',
-    type: 'article',
   });
 }
 

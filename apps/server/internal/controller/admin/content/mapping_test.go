@@ -9,9 +9,9 @@ import (
 
 func TestCmsMappingPreservesPublicContract(t *testing.T) {
 	input := mapCmsArticleListInput(&v1.CmsArticleListReq{
-		Page: 2, PageSize: 30, Keyword: "release", Type: "news", Status: 1,
+		Page: 2, PageSize: 30, Keyword: "release", Status: 1,
 	})
-	if input.Page != 2 || input.PageSize != 30 || input.Keyword != "release" || input.Type != "news" || input.Status != 1 {
+	if input.Page != 2 || input.PageSize != 30 || input.Keyword != "release" || input.Status != 1 {
 		t.Fatalf("article list input mapping lost fields: %+v", input)
 	}
 

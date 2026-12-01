@@ -632,6 +632,29 @@ func (s *sMember) NoticeList(ctx context.Context, input *model.MemberNoticeListI
 	return output, err
 }
 
+// memberNoticeUnpublished 是会员通知的未发布状态，新建时只能存成这个状态。
+const memberNoticeUnpublished = 2
+
+// ensureMemberNoticeStatusChangeAllowedTx：新建时只能存未发布，修改时只能保持原状态；发布、撤回要求“发布会员通知”权限，
+// 与状态接口一致，只有新增或编辑权限的账号不能借保存直接推送给会员。
+func ensureMemberNoticeStatusChangeAllowedTx(ctx context.Context, tx gdb.TX, tenantId string, id int64, status int) error {
+	current := memberNoticeUnpublished
+	if id > 0 {
+		value, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{Id: id, TenantId: tenantId}).LockUpdate().Value("status")
+		if err != nil {
+			return err
+		}
+		if value.IsEmpty() {
+			return membermenu.MemberOperationInputError("会员通知不存在")
+		}
+		current = value.Int()
+	}
+	if status == current {
+		return nil
+	}
+	return systemservice.RequireAccessCode(ctx, "member:notice:publish", "发布或撤回会员通知需要“发布会员通知”权限")
+}
+
 func normalizeMemberNoticeTarget(targetType string, targetIds []int64) (string, []int64, error) {
 	targetType = strings.ToLower(strings.TrimSpace(targetType))
 	targetIds = batchids.UniqueInt64s(targetIds)
@@ -671,6 +694,9 @@ func (s *sMember) NoticeSave(ctx context.Context, input *model.MemberNoticeSaveI
 	}
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := validateMemberNoticeTargetsTx(ctx, tx, tenantId, targetType, targetIds); err != nil {
+			return err
+		}
+		if err := ensureMemberNoticeStatusChangeAllowedTx(ctx, tx, tenantId, input.Id, input.Status); err != nil {
 			return err
 		}
 		data := do.TenantMemberNotice{Title: input.Title, Content: input.Content, TargetType: targetType, TargetIds: gjson.New(targetIds),

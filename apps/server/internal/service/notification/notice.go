@@ -108,6 +108,9 @@ func (s *sNotice) Edit(ctx context.Context, req *model.NoticeEditInput) error {
 		if err != nil {
 			return err
 		}
+		if err := ensureNoticeStatusChangeAllowedTx(ctx, tx, tenantId, noticeId, req.Status); err != nil {
+			return err
+		}
 		if noticeId > 0 {
 			result, err := dao.AdminNotice.Ctx(ctx).TX(tx).
 				Where(do.AdminNotice{Id: noticeId, TenantId: tenantId, SourceKind: noticeSourceAnnouncement}).
@@ -216,6 +219,30 @@ func (s *sNotice) Delete(ctx context.Context, ids []int64) error {
 		}
 		return nil
 	})
+}
+
+// noticeDisabled 是通知公告的停用状态，新建时只能存成这个状态。
+const noticeDisabled = 2
+
+// ensureNoticeStatusChangeAllowedTx：新建时只能存停用，修改时只能保持原状态；启用会发布并投递给接收人，启停要求
+// “启停通知公告”权限，与状态接口一致，只有新增或编辑权限的账号不能借保存直接发出公告。
+func ensureNoticeStatusChangeAllowedTx(ctx context.Context, tx gdb.TX, tenantId string, id int64, status int) error {
+	current := noticeDisabled
+	if id > 0 {
+		value, err := dao.AdminNotice.Ctx(ctx).TX(tx).
+			Where(do.AdminNotice{Id: id, TenantId: tenantId, SourceKind: noticeSourceAnnouncement}).LockUpdate().Value("status")
+		if err != nil {
+			return err
+		}
+		if value.IsEmpty() {
+			return noticeNotFoundError()
+		}
+		current = value.Int()
+	}
+	if status == current {
+		return nil
+	}
+	return systemservice.RequireAccessCode(ctx, "system:notice:status", "启用或停用通知公告需要“启停通知公告”权限")
 }
 
 func (s *sNotice) SetStatus(ctx context.Context, id int64, status int) error {

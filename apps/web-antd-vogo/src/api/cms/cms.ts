@@ -6,7 +6,6 @@ import { requestClient } from '#/api/request';
 export namespace CmsApi {
   export interface ArticleListParams extends ListDateParams {
     keyword?: string;
-    type?: string;
     status?: number;
   }
 
@@ -33,7 +32,6 @@ export namespace CmsApi {
     summary?: string;
     content?: string;
     cover?: string;
-    type?: string;
     status?: number;
     sort?: number;
     seoTitle?: string;

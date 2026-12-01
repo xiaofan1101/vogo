@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"net"
@@ -50,6 +51,39 @@ func TestFrontendRootServesDeployedPortal(t *testing.T) {
 			response, body = requestFrontend(t, http.MethodHead, baseURL+"/")
 			if response.StatusCode != http.StatusOK || body != "" {
 				t.Fatalf("portal HEAD: status=%d body=%q", response.StatusCode, body)
+			}
+		})
+	}
+}
+
+// 官网和后台都是前端路由：直接打开或刷新深链接时，服务端要按 HTML 返回入口页。404 状态处理在全局中间件之后执行，
+// ResponseHandler 已经写入 404 的 JSON 信封，回退时必须清掉；缺失的静态资源和接口仍返回 404。
+func TestFrontendDeepLinksServeTheEntryPage(t *testing.T) {
+	const portalHTML = "<!doctype html><title>Portal</title>"
+	for _, embedded := range []bool{false, true} {
+		t.Run(fmt.Sprintf("embedded=%t", embedded), func(t *testing.T) {
+			baseURL := startFrontendTestServer(t, portalHTML, embedded)
+			for path, want := range map[string]string{
+				"/news/1":               portalHTML,
+				"/docs/getting-started": portalHTML,
+				"/admin/system/user":    "<!doctype html><title>Admin</title>",
+			} {
+				response, body := requestFrontend(t, http.MethodGet, baseURL+path)
+				if response.StatusCode != http.StatusOK || body != want || !strings.HasPrefix(response.Header.Get("Content-Type"), "text/html") ||
+					response.Header.Get("Cache-Control") != "no-cache" {
+					t.Fatalf("%s: status=%d content-type=%q cache-control=%q body=%q", path, response.StatusCode,
+						response.Header.Get("Content-Type"), response.Header.Get("Cache-Control"), body)
+				}
+			}
+			for _, path := range []string{"/assets/missing-1a2b3c.js", "/admin/assets/missing.css"} {
+				response, body := requestFrontend(t, http.MethodGet, baseURL+path)
+				if response.StatusCode != http.StatusNotFound || strings.Contains(body, "<title>") {
+					t.Fatalf("missing asset %s: status=%d body=%q", path, response.StatusCode, body)
+				}
+			}
+			response, body := requestFrontend(t, http.MethodGet, baseURL+"/api/v1/missing")
+			if response.StatusCode != http.StatusNotFound || !json.Valid([]byte(body)) {
+				t.Fatalf("missing API: status=%d body=%q, want a JSON 404", response.StatusCode, body)
 			}
 		})
 	}

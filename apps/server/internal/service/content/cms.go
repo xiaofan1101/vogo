@@ -62,7 +62,7 @@ func (s *sCms) ArticleList(ctx context.Context, req *model.CmsArticleListInput) 
 		return nil, err
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
-	return s.articleListForTenant(ctx, nil, tenantId, req.Page, req.PageSize, req.Keyword, req.Type, 0, req.Status, false, createdRange, req.Filters)
+	return s.articleListForTenant(ctx, nil, tenantId, req.Page, req.PageSize, req.Keyword, contentschema.ArticleType, 0, req.Status, false, createdRange, req.Filters)
 }
 
 func (s *sCms) ArticleEdit(ctx context.Context, req *model.CmsArticleEditInput) error {
@@ -79,7 +79,7 @@ func (s *sCms) ArticleEdit(ctx context.Context, req *model.CmsArticleEditInput) 
 			Summary:        req.Summary,
 			Content:        req.Content,
 			Cover:          req.Cover,
-			Type:           req.Type,
+			Type:           contentschema.ArticleType,
 			Status:         req.Status,
 			Sort:           req.Sort,
 			SeoTitle:       req.SeoTitle,
@@ -88,7 +88,7 @@ func (s *sCms) ArticleEdit(ctx context.Context, req *model.CmsArticleEditInput) 
 			UpdatedBy:      userId,
 		}
 		if req.Id > 0 {
-			if err := checkArticleDataScopeTx(ctx, tx, req.Id); err != nil {
+			if err := validateArticleRecordTx(ctx, tx, tenantId, req.Id); err != nil {
 				return err
 			}
 			var current struct {
@@ -97,7 +97,7 @@ func (s *sCms) ArticleEdit(ctx context.Context, req *model.CmsArticleEditInput) 
 			}
 			if err := dao.CmsArticle.Ctx(ctx).TX(tx).
 				Fields("id,published_at").
-				Where(do.CmsArticle{Id: req.Id, TenantId: tenantId}).
+				Where(do.CmsArticle{Id: req.Id, TenantId: tenantId, Type: contentschema.ArticleType}).
 				LockUpdate().
 				Scan(&current); err != nil && !dbmodel.IsNoRows(err) {
 				return err
@@ -109,7 +109,7 @@ func (s *sCms) ArticleEdit(ctx context.Context, req *model.CmsArticleEditInput) 
 				data.PublishedAt = gtime.Now()
 			}
 			result, err := dao.CmsArticle.Ctx(ctx).TX(tx).
-				Where(do.CmsArticle{Id: req.Id, TenantId: tenantId}).Data(data).Update()
+				Where(do.CmsArticle{Id: req.Id, TenantId: tenantId, Type: contentschema.ArticleType}).Data(data).Update()
 			if err != nil {
 				return err
 			}
@@ -140,7 +140,7 @@ func (s *sCms) ArticleDelete(ctx context.Context, ids []int64) error {
 	userId := bizctx.UserID(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range batchids.UniqueInt64s(ids) {
-			if err := checkArticleDataScopeTx(ctx, tx, id); err != nil {
+			if err := validateArticleRecordTx(ctx, tx, tenantId, id); err != nil {
 				return err
 			}
 			if err := softDeleteCmsArticleTx(ctx, tx, tenantId, userId, id); err != nil {
@@ -155,33 +155,30 @@ func (s *sCms) ArticleStatus(ctx context.Context, id int64, status int) error {
 	if err := validateCmsStatus(status, 0, consts.StatusEnabled, consts.StatusDisabled); err != nil {
 		return err
 	}
-	if err := systemservice.CheckCreatorDataScopeAccess(ctx, "cms_article", "a", id); err != nil {
-		return err
-	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
-	data := do.CmsArticle{Status: status, UpdatedBy: bizctx.UserID(ctx)}
-	if status == consts.StatusEnabled {
-		var current struct {
-			PublishedAt *gtime.Time `json:"published_at"`
-		}
-		if err := dao.CmsArticle.Ctx(ctx).
-			Fields("published_at").
-			Where(do.CmsArticle{Id: id, TenantId: tenantId}).
-			Scan(&current); err != nil {
-			if dbmodel.IsNoRows(err) {
-				return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "文章不存在")
-			}
+	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := validateArticleRecordTx(ctx, tx, tenantId, id); err != nil {
 			return err
 		}
-		if current.PublishedAt == nil {
-			data.PublishedAt = gtime.Now()
+		data := do.CmsArticle{Status: status, UpdatedBy: bizctx.UserID(ctx)}
+		if status == consts.StatusEnabled {
+			var current struct {
+				PublishedAt *gtime.Time `json:"published_at"`
+			}
+			if err := dao.CmsArticle.Ctx(ctx).TX(tx).Fields("published_at").
+				Where(do.CmsArticle{Id: id, TenantId: tenantId, Type: contentschema.ArticleType}).LockUpdate().
+				Scan(&current); err != nil && !dbmodel.IsNoRows(err) {
+				return err
+			}
+			if current.PublishedAt == nil {
+				data.PublishedAt = gtime.Now()
+			}
 		}
-	}
-	_, err := dao.CmsArticle.Ctx(ctx).
-		Where(do.CmsArticle{Id: id, TenantId: tenantId}).
-		Data(data).
-		Update()
-	return err
+		_, err := dao.CmsArticle.Ctx(ctx).TX(tx).
+			Where(do.CmsArticle{Id: id, TenantId: tenantId, Type: contentschema.ArticleType}).
+			Data(data).Update()
+		return err
+	})
 }
 
 func (s *sCms) PortalSiteConfig(ctx context.Context, input *model.TenantPublicConfigInput) (*model.TenantPublicConfigOutput, error) {
@@ -211,7 +208,7 @@ func (s *sCms) PortalHome(ctx context.Context, input *model.CmsPortalHomeInput) 
 				return err
 			}
 		}
-		list, err := s.articleListForTenant(ctx, tx, site.TenantId, 1, 6, "", "", 0, 1, true, listfilter.ListCreatedRange{})
+		list, err := s.articleListForTenant(ctx, tx, site.TenantId, 1, 6, "", contentschema.ArticleType, 0, 1, true, listfilter.ListCreatedRange{})
 		if err != nil {
 			return err
 		}
@@ -233,7 +230,7 @@ func (s *sCms) PortalArticleList(ctx context.Context, input *model.CmsPortalArti
 	var output *model.CmsArticleListOutput
 	err = tenancy.Service().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		var err error
-		output, err = s.articleListForTenant(ctx, tx, site.TenantId, input.Page, input.PageSize, input.Keyword, input.Type, 0, 1, true, listfilter.ListCreatedRange{})
+		output, err = s.articleListForTenant(ctx, tx, site.TenantId, input.Page, input.PageSize, input.Keyword, contentschema.ArticleType, 0, 1, true, listfilter.ListCreatedRange{})
 		return err
 	})
 	if err != nil {
@@ -249,8 +246,8 @@ func (s *sCms) PortalArticleDetail(ctx context.Context, input *model.CmsPortalAr
 	}
 	var item model.CmsArticleItem
 	err = tenancy.Service().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
-		model := excludePublicDocuments(buildCmsArticleModel(ctx, tx, site.TenantId, true)).
-			Where("a.status", 1)
+		model := buildCmsArticleModel(ctx, tx, site.TenantId, true).
+			Where("a.type", contentschema.ArticleType).Where("a.status", 1)
 		if input.Id > 0 {
 			model = model.Where("a.id", input.Id)
 		} else if input.Slug != "" {
@@ -272,11 +269,6 @@ func (s *sCms) PortalArticleDetail(ctx context.Context, input *model.CmsPortalAr
 		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "文章不存在")
 	}
 	return &item, nil
-}
-
-// excludePublicDocuments 让公开文章接口只返回文章；文档由文档中心接口单独提供。
-func excludePublicDocuments(model *gdb.Model) *gdb.Model {
-	return model.WhereNot("a.type", contentschema.DocumentType)
 }
 
 func (s *sCms) articleListForTenant(ctx context.Context, tx gdb.TX, tenantId string, page, pageSize int, keyword, articleType string, categoryId int64, status int, publicOnly bool, createdRange listfilter.ListCreatedRange, advanced ...string) (*model.CmsArticleListOutput, error) {
@@ -306,14 +298,13 @@ func (s *sCms) articleListForTenant(ctx context.Context, tx gdb.TX, tenantId str
 			keyword := "%" + strings.TrimSpace(keyword) + "%"
 			model = model.Where(fieldpolicy.KeywordSQL(ctx, "(a.title ILIKE ? OR a.summary ILIKE ?)"), keyword, keyword)
 		}
-		if articleType != "" {
-			model = model.Where("a.type", articleType)
-		}
+		// 文章和文档同表，调用方必须指明类型：文章接口只列文章，文档接口只列文档。
+		model = model.Where("a.type", articleType)
 		if categoryId > 0 {
 			model = model.Where("a.category_id", categoryId)
 		}
 		if publicOnly {
-			model = excludePublicDocuments(model).Where("a.status", 1)
+			model = model.Where("a.status", 1)
 		} else if status >= 0 {
 			model = model.Where("a.status", status)
 		}
@@ -342,6 +333,10 @@ func (s *sCms) articleListForTenant(ctx context.Context, tx gdb.TX, tenantId str
 	}
 	if items == nil {
 		items = []model.CmsArticleItem{}
+	}
+	// 官网公开列表不返回操作人，不查后台账号的姓名和登录名。
+	if publicOnly {
+		return &model.CmsArticleListOutput{Items: items, Total: total}, nil
 	}
 	if tx != nil {
 		if err := audituser.FillTx(ctx, tx, tenantId, items, func(item *model.CmsArticleItem) *model.AuditInfo {

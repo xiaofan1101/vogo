@@ -246,6 +246,16 @@ func (s *sCms) DocumentSave(ctx context.Context, input *model.CmsArticleEditInpu
 				return err
 			}
 		}
+		current, err := currentDocumentStateTx(ctx, tx, tenantID, input.Id)
+		if err != nil {
+			return err
+		}
+		// 新建时只能存草稿，修改时只能保持原状态；发布、下线要求“发布文档”权限，与状态接口一致。
+		if input.Status != current.Status {
+			if err := systemservice.RequireAccessCode(ctx, documentPublishPermission, "修改文档发布状态需要“发布文档”权限"); err != nil {
+				return err
+			}
+		}
 		data := do.CmsArticle{
 			CategoryId: input.CategoryId, Title: strings.TrimSpace(input.Title), Slug: slug,
 			Summary: input.Summary, Content: input.Content, Type: contentschema.DocumentType, Status: input.Status, Sort: input.Sort,
@@ -253,20 +263,8 @@ func (s *sCms) DocumentSave(ctx context.Context, input *model.CmsArticleEditInpu
 		}
 		if input.Id > 0 {
 			data.UpdatedBy = userID
-			if input.Status == consts.StatusEnabled {
-				var current struct {
-					PublishedAt *gtime.Time `json:"published_at"`
-				}
-				if err := dao.CmsArticle.Ctx(ctx).TX(tx).Fields("published_at").
-					Where(do.CmsArticle{Id: input.Id, TenantId: tenantID, Type: contentschema.DocumentType}).Scan(&current); err != nil {
-					if dbmodel.IsNoRows(err) {
-						return cmsDocumentParamError("文档不存在")
-					}
-					return err
-				}
-				if current.PublishedAt == nil {
-					data.PublishedAt = gtime.Now()
-				}
+			if input.Status == consts.StatusEnabled && current.PublishedAt == nil {
+				data.PublishedAt = gtime.Now()
 			}
 			result, err := dao.CmsArticle.Ctx(ctx).TX(tx).
 				Where(do.CmsArticle{Id: input.Id, TenantId: tenantID, Type: contentschema.DocumentType}).Data(data).Update()
@@ -285,7 +283,7 @@ func (s *sCms) DocumentSave(ctx context.Context, input *model.CmsArticleEditInpu
 		if input.Status == consts.StatusEnabled {
 			data.PublishedAt = gtime.Now()
 		}
-		_, err := dao.CmsArticle.Ctx(ctx).TX(tx).Data(data).Insert()
+		_, err = dao.CmsArticle.Ctx(ctx).TX(tx).Data(data).Insert()
 		return err
 	})
 }
@@ -547,6 +545,30 @@ func ValidateDocumentCategoryTx(ctx context.Context, tx gdb.TX, tenantID string,
 		return checkCategoryDataScopeTx(ctx, tx, id)
 	}
 	return nil
+}
+
+// documentPublishPermission 是发布、下线文档要求的权限码，状态接口和保存接口共用。
+const documentPublishPermission = "cms:doc:publish"
+
+type documentState struct {
+	Status      int         `json:"status"`
+	PublishedAt *gtime.Time `json:"published_at"`
+}
+
+// currentDocumentStateTx 锁定并返回文档当前的状态；id 为 0（新建）时返回草稿状态。
+func currentDocumentStateTx(ctx context.Context, tx gdb.TX, tenantID string, id int64) (documentState, error) {
+	var state documentState
+	if id == 0 {
+		return state, nil
+	}
+	if err := dao.CmsArticle.Ctx(ctx).TX(tx).Fields("status,published_at").
+		Where(do.CmsArticle{Id: id, TenantId: tenantID, Type: contentschema.DocumentType}).LockUpdate().Scan(&state); err != nil {
+		if dbmodel.IsNoRows(err) {
+			return state, cmsDocumentParamError("文档不存在")
+		}
+		return state, err
+	}
+	return state, nil
 }
 
 func validateDocumentArticleTx(ctx context.Context, tx gdb.TX, tenantID string, id int64) error {

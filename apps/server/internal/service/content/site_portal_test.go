@@ -24,14 +24,15 @@ func TestFilterPortalSiteBlocks(t *testing.T) {
 	}
 }
 
-func TestPublicArticleQueriesExcludeDocuments(t *testing.T) {
+// 文章和文档同表，公开文章接口只能返回文章类型；文档由文档中心接口单独提供。
+func TestPublicArticleQueriesOnlyReturnArticles(t *testing.T) {
 	source := sourcecheck.Read(t, "cms.go")
-	for name, body := range map[string]string{
-		"articleListForTenant": sourcecheck.MethodBody(t, source, "articleListForTenant"),
-		"PortalArticleDetail":  sourcecheck.MethodBody(t, source, "PortalArticleDetail"),
-	} {
-		if !strings.Contains(body, "excludePublicDocuments") {
-			t.Fatalf("%s must exclude published documents from public article results", name)
+	if body := sourcecheck.MethodBody(t, source, "articleListForTenant"); !strings.Contains(body, `model.Where("a.type", articleType)`) {
+		t.Fatal("articleListForTenant must always filter by the requested content type")
+	}
+	for _, name := range []string{"PortalHome", "PortalArticleList", "PortalArticleDetail"} {
+		if !strings.Contains(sourcecheck.MethodBody(t, source, name), "contentschema.ArticleType") {
+			t.Fatalf("%s must only read articles", name)
 		}
 	}
 }

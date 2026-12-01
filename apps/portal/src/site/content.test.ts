@@ -14,8 +14,6 @@ function block(code: string, overrides: Partial<BlockItem> = {}): BlockItem {
     image: '',
     linkUrl: '',
     pageSlug: 'home',
-    sort: 0,
-    status: 1,
     subtitle: '',
     title: '',
     ...overrides,

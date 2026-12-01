@@ -90,13 +90,13 @@ type CmsDocumentSaveReq struct {
 	CategoryId     int64  `json:"categoryId" v:"required#请选择文档分类"`
 	Title          string `json:"title" v:"required|max-length:200#文档标题不能为空|文档标题不能超过200个字符"`
 	Slug           string `json:"slug" v:"max-length:200"`
-	Summary        string `json:"summary" v:"max-length:1000"`
+	Summary        string `json:"summary" v:"max-length:500#文档摘要不能超过500个字符"`
 	Content        string `json:"content" v:"max-length:200000"`
 	Status         int    `json:"status" d:"0" v:"in:0,1,2"`
 	Sort           int    `json:"sort"`
 	SeoTitle       string `json:"seoTitle" v:"max-length:200"`
-	SeoKeywords    string `json:"seoKeywords" v:"max-length:500"`
-	SeoDescription string `json:"seoDescription" v:"max-length:1000"`
+	SeoKeywords    string `json:"seoKeywords" v:"max-length:255#SEO 关键词不能超过255个字符"`
+	SeoDescription string `json:"seoDescription" v:"max-length:500#SEO 描述不能超过500个字符"`
 }
 
 type CmsDocumentSaveRes struct{}

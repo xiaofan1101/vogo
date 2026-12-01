@@ -10228,11 +10228,11 @@
           "writable": true
         },
         {
-          "allowedModes": ["hidden", "readonly", "editable"],
+          "allowedModes": ["hidden", "readonly"],
           "code": "type",
           "column": "type",
           "columnPath": [],
-          "defaultMode": "editable",
+          "defaultMode": "readonly",
           "fixedReason": "",
           "group": "business",
           "name": "类型",
@@ -10240,7 +10240,7 @@
           "output": true,
           "sensitive": false,
           "sources": ["cms:doc.type"],
-          "writable": true
+          "writable": false
         },
         {
           "allowedModes": ["hidden", "readonly"],
@@ -29627,8 +29627,7 @@
       "queries": {
         "createdFrom": "cms:article.createdAt",
         "createdTo": "cms:article.createdAt",
-        "status": "cms:article.status",
-        "type": "cms:article.type"
+        "status": "cms:article.status"
       },
       "recordKey": "",
       "resource": "cms:article"
@@ -32160,8 +32159,7 @@
         "sort": "cms:article.sort",
         "status": "cms:article.status",
         "summary": "cms:article.summary",
-        "title": "cms:article.title",
-        "type": "cms:article.type"
+        "title": "cms:article.title"
       },
       "operation": "CmsArticleEdit",
       "outputs": {},

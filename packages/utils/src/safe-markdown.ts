@@ -1,4 +1,5 @@
-const SAFE_LINK = /^(?:https?:|mailto:|\/|#)/i;
+// 站内路径只认单个 `/` 开头：`//host` 和 `/\host` 会被浏览器当成外站地址。
+const SAFE_LINK = /^(?:https?:|mailto:|\/(?![/\\])|#)/i;
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (character) => {
@@ -21,18 +22,23 @@ function renderInline(value: string) {
       tokens.push(`<code>${escapeHtml(code)}</code>`);
       return token;
     })
-    .replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, (_match, label: string, href: string) => {
-      const token = `\u0000${tokens.length}\u0000`;
-      if (!SAFE_LINK.test(href)) {
-        tokens.push(escapeHtml(label));
+    // 标签不含 `[`，地址只允许一层成对括号（两种分支的首字符互斥）：每个 `[` 只向后扫到下一个定界符，
+    // 正文最长 20 万字符时仍是线性时间。
+    .replace(
+      /\[([^[\]\n]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g,
+      (_match, label: string, href: string) => {
+        const token = `\u0000${tokens.length}\u0000`;
+        if (!SAFE_LINK.test(href)) {
+          tokens.push(escapeHtml(label));
+          return token;
+        }
+        const external = /^https?:/i.test(href);
+        tokens.push(
+          `<a href="${escapeHtml(href)}"${external ? ' rel="noopener noreferrer" target="_blank"' : ''}>${escapeHtml(label)}</a>`,
+        );
         return token;
-      }
-      const external = /^https?:/i.test(href);
-      tokens.push(
-        `<a href="${escapeHtml(href)}"${external ? ' rel="noopener noreferrer" target="_blank"' : ''}>${escapeHtml(label)}</a>`,
-      );
-      return token;
-    });
+      },
+    );
 
   let html = escapeHtml(tokenized)
     .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
@@ -78,7 +84,8 @@ export function renderSafeMarkdown(markdown: string) {
   }
 
   for (const line of lines) {
-    const fence = line.match(/^```\s*([\w+-]*)\s*$/);
+    // 先去掉行尾空白再匹配，两段空白不会相邻，避免二次方回溯。
+    const fence = line.trimEnd().match(/^```[ \t]*([\w+-]*)$/);
     if (fence) {
       flushParagraph();
       flushList();

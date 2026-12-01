@@ -1,7 +1,10 @@
 package v1
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
+
 	"vogo/internal/model"
 )
 
@@ -27,5 +30,32 @@ func TestPortalMappingPreservesSiteAndContent(t *testing.T) {
 	}
 	if response.Blocks[0].Extra["style"] != "wide" || response.Articles[0].Slug != "article" {
 		t.Fatalf("portal content mapping lost nested fields: %+v", response)
+	}
+}
+
+// 官网接口匿名可达：不能返回后台管理员的用户 ID、姓名和登录名（后台登录正好只需要租户和用户名），
+// 也不返回状态、排序、备注这类后台管理字段。
+func TestPortalResponsesOmitManagementFields(t *testing.T) {
+	audit := model.AuditInfo{CreatedBy: 7, CreatedByName: "张三 (admin)", CreatedAt: "2026-11-01", UpdatedBy: 8, UpdatedByName: "李四 (editor)", UpdatedAt: "2026-11-02"}
+	article := model.CmsArticleItem{AuditInfo: audit, Id: 2, Title: "Article", Slug: "article", Type: "article", Status: 1, Sort: 3}
+	responses := map[string]any{
+		"home": mapPortalHomeOutput(&model.CmsPortalHomeOutput{
+			Page:     model.CmsPageItem{AuditInfo: audit, Id: 3, Title: "Home", Slug: "home", Status: 1, Sort: 1, Remark: "内部备注"},
+			Blocks:   []model.CmsBlockItem{{AuditInfo: audit, Id: 1, Code: "hero", Status: 1, Sort: 1}},
+			Articles: []model.CmsArticleItem{article},
+		}),
+		"list":   mapPortalArticleListOutput(&model.CmsArticleListOutput{Items: []model.CmsArticleItem{article}, Total: 1}),
+		"detail": mapPortalArticleDetailOutput(&article),
+	}
+	for name, response := range responses {
+		body, err := json.Marshal(response)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, field := range []string{"createdBy", "createdByName", "createdAt", "updatedBy", "updatedByName", "updatedAt", `"status"`, `"sort"`, `"remark"`, `"type"`, "(admin)", "内部备注"} {
+			if strings.Contains(string(body), field) {
+				t.Fatalf("public %s response exposes %s: %s", name, field, body)
+			}
+		}
 	}
 }

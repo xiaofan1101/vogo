@@ -1,0 +1,51 @@
+package member
+
+import (
+	"context"
+	"fmt"
+	"testing"
+
+	"github.com/gogf/gf/v2/database/gdb"
+
+	"vogo/internal/dao"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	systemservice "vogo/internal/service/system"
+	"vogo/internal/testutil/bizfixture"
+)
+
+// 发布会员通知单独要求 member:notice:publish；只有新增或编辑权限的账号保存时不能直接发布或撤回。
+func TestMemberNoticeSaveRequiresPublishPermissionToChangeStatusPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeAll, []string{"member:notice:add", "member:notice:edit"}); err != nil {
+			return err
+		}
+		save := func(id int64, status int) (int64, error) {
+			return Member().NoticeSave(ctx, &model.MemberNoticeSaveInput{Id: id, Title: "通知", Content: "内容", TargetType: "all", Status: status})
+		}
+		if _, err := save(0, 1); err == nil {
+			return fmt.Errorf("creating a published member notice without member:notice:publish succeeded")
+		}
+		draftID, err := save(0, 2)
+		if err != nil {
+			return fmt.Errorf("creating an unpublished member notice must stay allowed: %w", err)
+		}
+		if _, err := save(draftID, 1); err == nil {
+			return fmt.Errorf("publishing a member notice through save without member:notice:publish succeeded")
+		}
+		if _, err := save(draftID, 2); err != nil {
+			return fmt.Errorf("editing an unpublished member notice must stay allowed: %w", err)
+		}
+		status, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{Id: draftID}).Value("status")
+		if err != nil || status.Int() != 2 {
+			return fmt.Errorf("the notice status is %d after denied saves (err=%v)", status.Int(), err)
+		}
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeAll, []string{"member:notice:edit", "member:notice:publish"}); err != nil {
+			return err
+		}
+		if _, err := save(draftID, 1); err != nil {
+			return fmt.Errorf("an editor with member:notice:publish must be able to save and publish: %w", err)
+		}
+		return nil
+	})
+}

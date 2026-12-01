@@ -12,6 +12,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/fieldpolicy"
+	contentschema "vogo/internal/service/content/schema"
 )
 
 // 字段守卫在比对字段前调用的服务层数据范围检查（见 fieldpolicy.RecordAccess）；会员、CMS、任务中心、Agent 管理
@@ -72,9 +73,9 @@ func fieldRecordModel(ctx context.Context, tx gdb.TX, resource string) *gdb.Mode
 	case "member:checkin":
 		query = dao.TenantMemberCheckin.Ctx(ctx).TX(tx)
 	case "cms:article":
-		query = dao.CmsArticle.Ctx(ctx).TX(tx)
+		query = dao.CmsArticle.Ctx(ctx).TX(tx).Where("type", contentschema.ArticleType)
 	case "cms:doc":
-		query = dao.CmsArticle.Ctx(ctx).TX(tx)
+		query = dao.CmsArticle.Ctx(ctx).TX(tx).Where("type", contentschema.DocumentType)
 	case "cms:doc-category":
 		query = dao.CmsCategory.Ctx(ctx).TX(tx)
 	case "config-center:app":

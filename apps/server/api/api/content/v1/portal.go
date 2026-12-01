@@ -47,7 +47,6 @@ type PortalArticleListReq struct {
 	Host     string `json:"host" v:"max-length:255#站点域名不能超过255个字符"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:50"`
-	Type     string `json:"type" v:"max-length:32#文章类型不能超过32个字符"`
 	Keyword  string `json:"keyword" v:"max-length:100#搜索关键字不能超过100个字符"`
 }
 
@@ -68,26 +67,16 @@ type PortalArticleDetailRes struct {
 	Item CmsArticleItem `json:"item"`
 }
 
-type AuditInfo struct {
-	CreatedBy     int64  `json:"createdBy,string"`
-	CreatedByName string `json:"createdByName"`
-	CreatedAt     string `json:"createdAt"`
-	UpdatedBy     int64  `json:"updatedBy,string"`
-	UpdatedByName string `json:"updatedByName"`
-	UpdatedAt     string `json:"updatedAt"`
-}
+// 以下是官网公开接口的输出结构，匿名可达：只含官网展示需要的字段，不含后台管理员的用户 ID、姓名（后台登录正好只需要
+// 租户和用户名）和状态、排序、备注这类管理字段。
 
 type CmsArticleItem struct {
-	AuditInfo
 	Id             int64  `json:"id,string"`
 	Title          string `json:"title"`
 	Slug           string `json:"slug"`
 	Summary        string `json:"summary"`
 	Content        string `json:"content"`
 	Cover          string `json:"cover"`
-	Type           string `json:"type"`
-	Status         int    `json:"status"`
-	Sort           int    `json:"sort"`
 	SeoTitle       string `json:"seoTitle"`
 	SeoKeywords    string `json:"seoKeywords"`
 	SeoDescription string `json:"seoDescription"`
@@ -95,20 +84,15 @@ type CmsArticleItem struct {
 }
 
 type CmsPageItem struct {
-	AuditInfo
 	Id             int64  `json:"id,string"`
 	Title          string `json:"title"`
 	Slug           string `json:"slug"`
-	Status         int    `json:"status"`
-	Sort           int    `json:"sort"`
 	SeoTitle       string `json:"seoTitle"`
 	SeoKeywords    string `json:"seoKeywords"`
 	SeoDescription string `json:"seoDescription"`
-	Remark         string `json:"remark"`
 }
 
 type CmsBlockItem struct {
-	AuditInfo
 	Id       int64                  `json:"id,string"`
 	PageSlug string                 `json:"pageSlug"`
 	Code     string                 `json:"code"`
@@ -118,6 +102,4 @@ type CmsBlockItem struct {
 	Image    string                 `json:"image"`
 	LinkUrl  string                 `json:"linkUrl"`
 	Extra    map[string]interface{} `json:"extra"`
-	Status   int                    `json:"status"`
-	Sort     int                    `json:"sort"`
 }

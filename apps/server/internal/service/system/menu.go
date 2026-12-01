@@ -721,6 +721,19 @@ func (s *sMenu) HasAnyAccessCode(ctx context.Context, userId int64, requiredCode
 	return allowed, err
 }
 
+// RequireAccessCode 要求当前操作人持有 code，否则返回无权限错误 message。保存接口能顺带改变发布、启停状态时，
+// 用它补上状态接口单独要求的权限码，不能让只有新增或编辑权限的账号借保存绕过。
+func RequireAccessCode(ctx context.Context, code, message string) error {
+	allowed, err := Menu().HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{code})
+	if err != nil {
+		return err
+	}
+	if !allowed {
+		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), message)
+	}
+	return nil
+}
+
 func roleIdsForUser(ctx context.Context, tenantId string, userId int64) ([]int64, error) {
 	return roleIdsForUserModel(dao.AdminRole.Ctx(ctx), tenantId, userId)
 }

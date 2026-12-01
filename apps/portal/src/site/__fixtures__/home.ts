@@ -10,8 +10,6 @@ function block(code: string, overrides: Partial<BlockItem>): BlockItem {
     image: '',
     linkUrl: '',
     pageSlug: 'home',
-    sort: 0,
-    status: 1,
     subtitle: '',
     title: '',
     ...overrides,
@@ -108,7 +106,6 @@ export const articles: ArticleItem[] = [
     slug: 'release',
     summary: '新版本发布',
     title: '版本发布',
-    type: 'article',
   },
 ];
 

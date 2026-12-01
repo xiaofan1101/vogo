@@ -29,16 +29,12 @@ export interface BlockItem {
   image: string;
   linkUrl: string;
   extra: Record<string, unknown>;
-  status: number;
-  sort: number;
 }
 
 export interface PageItem {
   id: string;
   title: string;
   slug: string;
-  status: number;
-  sort: number;
   seoTitle: string;
   seoKeywords: string;
   seoDescription: string;
@@ -51,7 +47,6 @@ export interface ArticleItem {
   summary: string;
   content: string;
   cover: string;
-  type: string;
   publishedAt: string;
 }
 

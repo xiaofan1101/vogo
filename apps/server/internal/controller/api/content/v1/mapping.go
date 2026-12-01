@@ -25,12 +25,11 @@ func mapPortalHomeInput(req *v1.PortalHomeReq) *model.CmsPortalHomeInput {
 }
 
 func mapPortalHomeOutput(output *model.CmsPortalHomeOutput) *v1.PortalHomeRes {
-	page := mapCmsPageItems([]model.CmsPageItem{output.Page})[0]
-	return &v1.PortalHomeRes{Site: *mapTenantPublicConfigOutput(&output.Site), Page: page, Blocks: mapCmsBlockItems(output.Blocks), Articles: mapCmsArticleItems(output.Articles)}
+	return &v1.PortalHomeRes{Site: *mapTenantPublicConfigOutput(&output.Site), Page: mapCmsPageItem(output.Page), Blocks: mapCmsBlockItems(output.Blocks), Articles: mapCmsArticleItems(output.Articles)}
 }
 
 func mapPortalArticleListInput(req *v1.PortalArticleListReq) *model.CmsPortalArticleListInput {
-	return &model.CmsPortalArticleListInput{TenantId: req.TenantId, Host: req.Host, Page: req.Page, PageSize: req.PageSize, Type: req.Type, Keyword: req.Keyword}
+	return &model.CmsPortalArticleListInput{TenantId: req.TenantId, Host: req.Host, Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword}
 }
 
 func mapPortalArticleListOutput(output *model.CmsArticleListOutput) *v1.PortalArticleListRes {
@@ -50,42 +49,27 @@ func mapCmsArticleItems(items []model.CmsArticleItem) []v1.CmsArticleItem {
 	result := make([]v1.CmsArticleItem, 0, len(items))
 	for _, item := range items {
 		result = append(result, v1.CmsArticleItem{
-			AuditInfo: mapAuditInfo(item.AuditInfo),
-			Id:        item.Id, Title: item.Title, Slug: item.Slug, Summary: item.Summary, Content: item.Content,
-			Cover: item.Cover, Type: item.Type, Status: item.Status, Sort: item.Sort,
-			SeoTitle: item.SeoTitle, SeoKeywords: item.SeoKeywords, SeoDescription: item.SeoDescription,
-			PublishedAt: item.PublishedAt,
+			Id: item.Id, Title: item.Title, Slug: item.Slug, Summary: item.Summary, Content: item.Content, Cover: item.Cover,
+			SeoTitle: item.SeoTitle, SeoKeywords: item.SeoKeywords, SeoDescription: item.SeoDescription, PublishedAt: item.PublishedAt,
 		})
 	}
 	return result
 }
 
-func mapCmsPageItems(items []model.CmsPageItem) []v1.CmsPageItem {
-	result := make([]v1.CmsPageItem, 0, len(items))
-	for _, item := range items {
-		result = append(result, v1.CmsPageItem{
-			AuditInfo: mapAuditInfo(item.AuditInfo),
-			Id:        item.Id, Title: item.Title, Slug: item.Slug, Status: item.Status, Sort: item.Sort,
-			SeoTitle: item.SeoTitle, SeoKeywords: item.SeoKeywords, SeoDescription: item.SeoDescription,
-			Remark: item.Remark,
-		})
+func mapCmsPageItem(item model.CmsPageItem) v1.CmsPageItem {
+	return v1.CmsPageItem{
+		Id: item.Id, Title: item.Title, Slug: item.Slug,
+		SeoTitle: item.SeoTitle, SeoKeywords: item.SeoKeywords, SeoDescription: item.SeoDescription,
 	}
-	return result
 }
 
 func mapCmsBlockItems(items []model.CmsBlockItem) []v1.CmsBlockItem {
 	result := make([]v1.CmsBlockItem, 0, len(items))
 	for _, item := range items {
 		result = append(result, v1.CmsBlockItem{
-			AuditInfo: mapAuditInfo(item.AuditInfo),
-			Id:        item.Id, PageSlug: item.PageSlug, Code: item.Code, Title: item.Title,
-			Subtitle: item.Subtitle, Content: item.Content, Image: item.Image, LinkUrl: item.LinkUrl,
-			Extra: item.Extra, Status: item.Status, Sort: item.Sort,
+			Id: item.Id, PageSlug: item.PageSlug, Code: item.Code, Title: item.Title,
+			Subtitle: item.Subtitle, Content: item.Content, Image: item.Image, LinkUrl: item.LinkUrl, Extra: item.Extra,
 		})
 	}
 	return result
-}
-
-func mapAuditInfo(info model.AuditInfo) v1.AuditInfo {
-	return v1.AuditInfo{CreatedBy: info.CreatedBy, CreatedByName: info.CreatedByName, CreatedAt: info.CreatedAt, UpdatedBy: info.UpdatedBy, UpdatedByName: info.UpdatedByName, UpdatedAt: info.UpdatedAt}
 }

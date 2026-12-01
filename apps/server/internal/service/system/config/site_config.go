@@ -68,6 +68,12 @@ type UpsertRuntimeValueInput struct {
 	UserId int64
 }
 
+// SiteTemplateConfig 是官网模板这条运行配置的元数据，与初始化 SQL 中的种子行一致。官网模板不在系统参数页维护，
+// 只由官网设置保存，保存时沿用这些元数据，只改模板值。
+var SiteTemplateConfig = UpsertRuntimeValueInput{
+	Key: SiteTemplateKey, Name: "官网模板", Group: "basic", Remark: "官网使用的模板：clean / gradient / midnight", Sort: 2,
+}
+
 // UpsertForTenantTx 在租户事务内按 (tenant_id, key) 写入运行配置。
 func (s *sConfig) UpsertForTenantTx(ctx context.Context, tx gdb.TX, in UpsertRuntimeValueInput) error {
 	if err := ValidateRuntimeValue(in.Key, in.Value); err != nil {

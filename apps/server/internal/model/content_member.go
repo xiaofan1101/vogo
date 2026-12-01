@@ -44,7 +44,6 @@ type CmsArticleListInput struct {
 	PageSize   int
 	Keyword    string
 	CategoryId int64
-	Type       string
 	Status     int
 }
 
@@ -80,7 +79,6 @@ type CmsArticleEditInput struct {
 	Summary        string
 	Content        string
 	Cover          string
-	Type           string
 	Status         int
 	Sort           int
 	SeoTitle       string
@@ -133,7 +131,6 @@ type CmsPortalArticleListInput struct {
 	Host     string
 	Page     int
 	PageSize int
-	Type     string
 	Keyword  string
 }
 

@@ -4941,11 +4941,6 @@
           "title": {
             "maxLength": 200,
             "type": "string"
-          },
-          "type": {
-            "default": "article",
-            "maxLength": 32,
-            "type": "string"
           }
         },
         "required": [
@@ -5057,10 +5052,6 @@
             "default": -1,
             "format": "int32",
             "type": "integer"
-          },
-          "type": {
-            "maxLength": 32,
-            "type": "string"
           }
         },
         "type": "object"
@@ -5450,11 +5441,11 @@
             "type": "integer"
           },
           "seoDescription": {
-            "maxLength": 1000,
+            "maxLength": 500,
             "type": "string"
           },
           "seoKeywords": {
-            "maxLength": 500,
+            "maxLength": 255,
             "type": "string"
           },
           "seoTitle": {
@@ -5480,7 +5471,7 @@
             "type": "integer"
           },
           "summary": {
-            "maxLength": 1000,
+            "maxLength": 500,
             "type": "string"
           },
           "title": {
@@ -22367,44 +22358,12 @@
         "properties": {},
         "type": "object"
       },
-      "api.content.v1.AuditInfo": {
-        "properties": {
-          "createdAt": {
-            "type": "string"
-          },
-          "createdBy": {
-            "type": "string"
-          },
-          "createdByName": {
-            "type": "string"
-          },
-          "updatedAt": {
-            "type": "string"
-          },
-          "updatedBy": {
-            "type": "string"
-          },
-          "updatedByName": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
       "api.content.v1.CmsArticleItem": {
         "properties": {
           "content": {
             "type": "string"
           },
           "cover": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string"
-          },
-          "createdBy": {
-            "type": "string"
-          },
-          "createdByName": {
             "type": "string"
           },
           "id": {
@@ -22425,30 +22384,10 @@
           "slug": {
             "type": "string"
           },
-          "sort": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "status": {
-            "format": "int32",
-            "type": "integer"
-          },
           "summary": {
             "type": "string"
           },
           "title": {
-            "type": "string"
-          },
-          "type": {
-            "type": "string"
-          },
-          "updatedAt": {
-            "type": "string"
-          },
-          "updatedBy": {
-            "type": "string"
-          },
-          "updatedByName": {
             "type": "string"
           }
         },
@@ -22460,15 +22399,6 @@
             "type": "string"
           },
           "content": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string"
-          },
-          "createdBy": {
-            "type": "string"
-          },
-          "createdByName": {
             "type": "string"
           },
           "extra": {
@@ -22487,27 +22417,10 @@
           "pageSlug": {
             "type": "string"
           },
-          "sort": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "status": {
-            "format": "int32",
-            "type": "integer"
-          },
           "subtitle": {
             "type": "string"
           },
           "title": {
-            "type": "string"
-          },
-          "updatedAt": {
-            "type": "string"
-          },
-          "updatedBy": {
-            "type": "string"
-          },
-          "updatedByName": {
             "type": "string"
           }
         },
@@ -22515,19 +22428,7 @@
       },
       "api.content.v1.CmsPageItem": {
         "properties": {
-          "createdAt": {
-            "type": "string"
-          },
-          "createdBy": {
-            "type": "string"
-          },
-          "createdByName": {
-            "type": "string"
-          },
           "id": {
-            "type": "string"
-          },
-          "remark": {
             "type": "string"
           },
           "seoDescription": {
@@ -22542,24 +22443,7 @@
           "slug": {
             "type": "string"
           },
-          "sort": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "status": {
-            "format": "int32",
-            "type": "integer"
-          },
           "title": {
-            "type": "string"
-          },
-          "updatedAt": {
-            "type": "string"
-          },
-          "updatedBy": {
-            "type": "string"
-          },
-          "updatedByName": {
             "type": "string"
           }
         },
@@ -22618,10 +22502,6 @@
             "type": "integer"
           },
           "tenantId": {
-            "maxLength": 32,
-            "type": "string"
-          },
-          "type": {
             "maxLength": 32,
             "type": "string"
           }
@@ -28430,15 +28310,6 @@
             "required": false,
             "schema": {
               "maxLength": 100,
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "type",
-            "required": false,
-            "schema": {
-              "maxLength": 32,
               "type": "string"
             }
           },
@@ -64973,15 +64844,6 @@
               "maximum": 50,
               "minimum": 1,
               "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "type",
-            "required": false,
-            "schema": {
-              "maxLength": 32,
-              "type": "string"
             }
           },
           {

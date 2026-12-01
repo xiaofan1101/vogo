@@ -279,7 +279,6 @@
     "dictionaryValue": "数据键值",
     "refresh": "刷新",
     "logs": "日志",
-    "refreshTokenValidityInDays": "刷新令牌有效天数",
     "search2": "搜索",
     "lockedAt": "锁定时间",
     "lockReason": "锁定原因",

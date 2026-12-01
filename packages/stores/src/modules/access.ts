@@ -28,21 +28,13 @@ interface AccessState {
    */
   isAccessChecked: boolean;
   /**
-   * 是否锁屏状态
+   * 是否锁屏状态；解锁由服务端核对当前账号的登录密码，浏览器不保存锁屏密码
    */
   isLockScreen: boolean;
-  /**
-   * 锁屏密码
-   */
-  lockScreenPassword?: string;
   /**
    * 登录是否过期
    */
   loginExpired: boolean;
-  /**
-   * 登录 accessToken
-   */
-  refreshToken: AccessToken;
 }
 
 /**
@@ -51,10 +43,7 @@ interface AccessState {
 export const useAccessStore = defineStore('core-access', {
   actions: {
     getMenuByPath(path: string) {
-      function findMenu(
-        menus: MenuRecordRaw[],
-        path: string,
-      ): MenuRecordRaw | undefined {
+      function findMenu(menus: MenuRecordRaw[], path: string): MenuRecordRaw | undefined {
         for (const menu of menus) {
           if (menu.path === path) {
             return menu;
@@ -69,9 +58,8 @@ export const useAccessStore = defineStore('core-access', {
       }
       return findMenu(this.accessMenus, path);
     },
-    lockScreen(password: string) {
+    lockScreen() {
       this.isLockScreen = true;
-      this.lockScreenPassword = password;
     },
     setAccessCodes(codes: string[]) {
       this.accessCodes = codes;
@@ -91,23 +79,13 @@ export const useAccessStore = defineStore('core-access', {
     setLoginExpired(loginExpired: boolean) {
       this.loginExpired = loginExpired;
     },
-    setRefreshToken(token: AccessToken) {
-      this.refreshToken = token;
-    },
     unlockScreen() {
       this.isLockScreen = false;
-      this.lockScreenPassword = undefined;
     },
   },
   persist: {
     // 持久化
-    pick: [
-      'accessToken',
-      'refreshToken',
-      'accessCodes',
-      'isLockScreen',
-      'lockScreenPassword',
-    ],
+    pick: ['accessToken', 'accessCodes', 'isLockScreen'],
   },
   state: (): AccessState => ({
     accessCodes: [],
@@ -116,9 +94,7 @@ export const useAccessStore = defineStore('core-access', {
     accessToken: null,
     isAccessChecked: false,
     isLockScreen: false,
-    lockScreenPassword: undefined,
     loginExpired: false,
-    refreshToken: null,
   }),
 });
 

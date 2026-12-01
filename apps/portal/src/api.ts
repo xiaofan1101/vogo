@@ -162,6 +162,13 @@ export interface DocumentItem {
   publishedAt: string;
 }
 
+let unauthorizedHandler: (() => void) | undefined;
+
+/** 登记会员令牌失效（带令牌的请求返回 401）时的处理：结束本地会员会话。 */
+export function onMemberUnauthorized(handler: () => void): void {
+  unauthorizedHandler = handler;
+}
+
 export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers);
   headers.set('Content-Type', 'application/json');
@@ -170,6 +177,9 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
     headers.set('Authorization', `Bearer ${token}`);
   }
   const response = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  if (response.status === 401 && token) {
+    unauthorizedHandler?.();
+  }
   const body = await response.json();
   if (!response.ok || body.code !== 0) {
     throw new Error(body.error || body.message || '请求失败');

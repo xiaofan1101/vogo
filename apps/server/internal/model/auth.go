@@ -16,8 +16,7 @@ type LoginOutput struct {
 	Avatar             string
 	Roles              []string
 	AccessToken        string
-	RefreshToken       string
-	RefreshMaxAge      int
+	SessionMaxAge      int // 访问令牌与服务端在线会话共用的有效秒数
 	SingleSessionOnly  bool
 	MustChangePassword bool
 	SessionID          string

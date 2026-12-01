@@ -13,17 +13,17 @@ func TestAccountValidityCoversAuthenticationAndSessionLifecycle(t *testing.T) {
 	middlewareSource := readAccountValiditySource(t, "../../middleware/permission.go")
 	cmdSource := readAccountValiditySource(t, "../../cmd/cmd.go")
 
-	if strings.Count(authSource, "AccountEffectiveStatusAt(") < 2 {
-		t.Fatal("login and refresh must both enforce account validity")
+	if !strings.Contains(authSource, "AccountEffectiveStatusAt(") {
+		t.Fatal("login must enforce account validity")
 	}
 	for _, snippet := range []string{"validateAccountValidityWindow", "ValidFrom", "ValidUntil", "BumpAdminSessionVersionTx", "CleanupAdminSessionCache"} {
 		if !strings.Contains(userSource, snippet) {
 			t.Fatalf("user lifecycle is missing %q", snippet)
 		}
 	}
-	for _, snippet := range []string{"generateRefreshToken", "capAccountLifetimeSeconds", "validUntil", "RefreshMaxAge"} {
+	for _, snippet := range []string{"generateAccessToken", "capAccountLifetimeSeconds", "validUntil", "SessionMaxAge"} {
 		if !strings.Contains(authSource, snippet) {
-			t.Fatalf("authentication must cap the refresh and online-session lifetime by account validity: missing %q", snippet)
+			t.Fatalf("authentication must cap the token and online-session lifetime by account validity: missing %q", snippet)
 		}
 	}
 	if !strings.Contains(onlineSource, "ttl") || !strings.Contains(onlineSource, "redis.call('SET', KEYS[1], ARGV[1], 'EX', ttl)") {

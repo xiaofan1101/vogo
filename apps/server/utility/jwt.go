@@ -5,7 +5,6 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 
@@ -17,22 +16,18 @@ import (
 const (
 	jwtIssuer                    = "vogo"
 	jwtTokenTypeAccess           = "access"
-	jwtTokenTypeRefresh          = "refresh"
 	jwtTokenTypeMemberAccess     = "member_access"
 	defaultAccessExpireSeconds   = 7200
-	defaultRefreshExpireSeconds  = 604800
 	minimumProductJWTSecretBytes = 32
 
 	repositoryDefaultJWTAccessSecret       = "vogo-access-secret-key-change-in-production"
-	repositoryDefaultJWTRefreshSecret      = "vogo-refresh-secret-key-change-in-production"
 	repositoryDefaultJWTMemberAccessSecret = "vogo-member-access-secret-key-change-in-production"
 	attachmentDownloadSigningKeyDomain     = "vogo/jwt-access-derived-key/attachment-download/v1"
 )
 
-// startupSecrets 是启动时校验的签名密钥：三个 JWT 密钥和开放接口凭据签名密钥。
+// startupSecrets 是启动时校验的签名密钥：两个 JWT 密钥（后台、会员）和开放接口凭据签名密钥。
 type startupSecrets struct {
 	access            string
-	refresh           string
 	memberAccess      string
 	openAPICredential string
 }
@@ -61,13 +56,6 @@ type MemberJwtClaims struct {
 	jwt.RegisteredClaims
 }
 
-// RefreshJwtClaims 刷新令牌载荷，TokenType 用于隔离 AccessToken 和 RefreshToken。
-type RefreshJwtClaims struct {
-	SessionVersion int64  `json:"sessionVersion"`
-	TokenType      string `json:"tokenType"`
-	jwt.RegisteredClaims
-}
-
 // ValidateStartupSecurity 校验签名密钥（JWT、开放接口凭据）与数据库角色启动配置。
 func ValidateStartupSecurity(ctx context.Context) error {
 	secrets, err := loadStartupSecrets(ctx)
@@ -86,10 +74,6 @@ func loadStartupSecrets(ctx context.Context) (startupSecrets, error) {
 	if err != nil {
 		return startupSecrets{}, err
 	}
-	refresh, err := jwtConfigString(ctx, "jwt.refreshSecret")
-	if err != nil {
-		return startupSecrets{}, err
-	}
 	memberAccess, err := jwtConfigString(ctx, "jwt.memberAccessSecret")
 	if err != nil {
 		return startupSecrets{}, err
@@ -98,7 +82,7 @@ func loadStartupSecrets(ctx context.Context) (startupSecrets, error) {
 	if err != nil {
 		return startupSecrets{}, err
 	}
-	return startupSecrets{access: access, refresh: refresh, memberAccess: memberAccess, openAPICredential: openAPICredential}, nil
+	return startupSecrets{access: access, memberAccess: memberAccess, openAPICredential: openAPICredential}, nil
 }
 
 func jwtConfigString(ctx context.Context, key string) (string, error) {
@@ -116,7 +100,6 @@ func validateStartupSecretsForMode(mode string, secrets startupSecrets) error {
 		defaultValue string
 	}{
 		{key: "jwt.accessSecret", value: secrets.access, defaultValue: repositoryDefaultJWTAccessSecret},
-		{key: "jwt.refreshSecret", value: secrets.refresh, defaultValue: repositoryDefaultJWTRefreshSecret},
 		{key: "jwt.memberAccessSecret", value: secrets.memberAccess, defaultValue: repositoryDefaultJWTMemberAccessSecret},
 		{key: openAPICredentialSecretKey, value: secrets.openAPICredential, defaultValue: repositoryDefaultOpenAPICredentialSecret},
 	}
@@ -256,35 +239,6 @@ func GenerateMemberAccessTokenWithSessionVersion(ctx context.Context, memberId i
 	return token.SignedString(secret)
 }
 
-// GenerateRefreshTokenWithSessionVersionAndExpireSeconds 生成绑定数据库会话版本的 RefreshToken。
-func GenerateRefreshTokenWithSessionVersionAndExpireSeconds(ctx context.Context, userId int64, tenantId, sessionId string, sessionVersion int64, expireSeconds int) (string, error) {
-	secret, err := jwtSigningSecret(ctx, "jwt.refreshSecret")
-	if err != nil {
-		return "", err
-	}
-	if sessionVersion <= 0 {
-		return "", fmt.Errorf("会话版本无效")
-	}
-	if expireSeconds <= 0 {
-		expireSeconds = defaultRefreshExpireSeconds
-	}
-	claims := RefreshJwtClaims{
-		SessionVersion: sessionVersion,
-		TokenType:      jwtTokenTypeRefresh,
-		RegisteredClaims: jwt.RegisteredClaims{
-			Subject:   fmt.Sprintf("%d", userId),
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Duration(expireSeconds) * time.Second)),
-			IssuedAt:  jwt.NewNumericDate(time.Now()),
-			Issuer:    jwtIssuer,
-			Audience:  jwt.ClaimStrings{tenantId},
-			ID:        sessionId,
-		},
-	}
-
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	return token.SignedString(secret)
-}
-
 // ParseAccessToken 解析 AccessToken
 func ParseAccessToken(ctx context.Context, tokenString string) (*JwtClaims, error) {
 	secret, err := jwtSigningSecret(ctx, "jwt.accessSecret")
@@ -325,25 +279,4 @@ func ParseMemberAccessToken(ctx context.Context, tokenString string) (*MemberJwt
 	}
 
 	return nil, fmt.Errorf("无效的会员 Token")
-}
-
-// ParseRefreshToken 解析 RefreshToken
-func ParseRefreshToken(ctx context.Context, tokenString string) (*RefreshJwtClaims, error) {
-	secret, err := jwtSigningSecret(ctx, "jwt.refreshSecret")
-	if err != nil {
-		return nil, err
-	}
-	claims := &RefreshJwtClaims{}
-	token, err := parseJWT(tokenString, claims, secret)
-	if err != nil {
-		return nil, err
-	}
-	userID, subjectErr := strconv.ParseInt(strings.TrimSpace(claims.Subject), 10, 64)
-	if token.Valid && claims.TokenType == jwtTokenTypeRefresh && subjectErr == nil && userID > 0 &&
-		len(claims.Audience) == 1 && strings.TrimSpace(claims.Audience[0]) != "" &&
-		strings.TrimSpace(claims.ID) != "" && claims.SessionVersion > 0 && claims.IssuedAt != nil {
-		return claims, nil
-	}
-
-	return nil, fmt.Errorf("无效的 RefreshToken")
 }

@@ -71,7 +71,7 @@ func TestChangePasswordIsRateLimitedPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: fmt.Sprintf("192.0.2.%d", utility.GenID()%250)})
 		var err error
-		for attempt := 0; attempt < changePasswordAccountLimit; attempt++ {
+		for attempt := 0; attempt < currentPasswordAccountLimit; attempt++ {
 			if err = User().ChangePassword(ctx, fmt.Sprintf("Wrong-Guess-%d!", attempt), "Changed-Pass-9274!"); err == nil || !strings.Contains(err.Error(), "旧密码不正确") {
 				return fmt.Errorf("attempt %d must fail as a wrong old password, got %v", attempt, err)
 			}

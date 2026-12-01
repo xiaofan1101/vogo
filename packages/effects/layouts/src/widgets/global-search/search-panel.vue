@@ -4,9 +4,10 @@ import type { MenuRecordRaw } from '@vben/types';
 import { nextTick, onMounted, ref, shallowRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
+import { globalSearchHistoryKey } from '@vben/constants';
 import { SearchX, X } from '@vben/icons';
 import { $t } from '@vben/locales';
-import { mapTree, traverseTreeValues, uniqueByField } from '@vben/utils';
+import { mapTree, openWindow, traverseTreeValues, uniqueByField } from '@vben/utils';
 
 import { VbenIcon, VbenScrollbar } from '@vben-core/shadcn-ui';
 import { isHttpUrl } from '@vben-core/shared/utils';
@@ -24,10 +25,7 @@ const props = withDefaults(defineProps<{ keyword?: string; menus?: MenuRecordRaw
 const emit = defineEmits<{ close: [] }>();
 
 const router = useRouter();
-const searchHistory = useLocalStorage<MenuRecordRaw[]>(
-  `__search-history-${location.hostname}__`,
-  [],
-);
+const searchHistory = useLocalStorage<MenuRecordRaw[]>(globalSearchHistoryKey(), []);
 const activeIndex = ref(-1);
 const searchItems = shallowRef<MenuRecordRaw[]>([]);
 const searchResults = ref<MenuRecordRaw[]>([]);
@@ -100,7 +98,7 @@ async function handleEnter() {
     handleClose();
     await nextTick();
     if (isHttpUrl(to.path)) {
-      window.open(to.path, '_blank');
+      openWindow(to.path);
     } else {
       router.push({ path: to.path, replace: true });
     }

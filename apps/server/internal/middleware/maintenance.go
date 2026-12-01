@@ -49,6 +49,8 @@ func isMaintenanceBootstrapRoute(method, path string) bool {
 		"GET /admin/menu/all",
 		"GET /admin/auth/codes",
 		"POST /admin/auth/logout",
+		// 维护期间锁屏的管理员要能解锁，否则只能退出重登。
+		"POST /admin/auth/unlock",
 		// 必须先改初始密码的管理员不改密就打不开系统参数，也就关不掉租户维护。
 		"POST /admin/user/change-password":
 		return true

@@ -19,7 +19,8 @@ function openWindow(url: string, options: OpenWindowOptions = {}): void {
     .filter(Boolean)
     .join(',');
 
-  // 打开窗口
+  // 打开窗口；全项目只有这里可以直接调用 window.open（lint 规则禁止其他地方调用）。
+  // eslint-disable-next-line no-restricted-properties
   window.open(url, target, features);
 }
 

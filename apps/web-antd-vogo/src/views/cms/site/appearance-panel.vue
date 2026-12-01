@@ -4,6 +4,7 @@ import type { CmsSiteApi } from '#/api/cms/site';
 import { ref, watch } from 'vue';
 
 import { IconifyIcon } from '@vben/icons';
+import { openWindow } from '@vben/utils';
 
 import { message } from 'ant-design-vue';
 
@@ -34,7 +35,7 @@ function selectTemplate(option: CmsSiteApi.SiteTemplate) {
 }
 
 function preview(option: CmsSiteApi.SiteTemplate) {
-  window.open(`/?template=${option}`, '_blank', 'noopener');
+  openWindow(`/?template=${option}`);
 }
 
 async function save() {

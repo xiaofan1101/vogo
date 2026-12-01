@@ -12,9 +12,7 @@ describe('useAccessStore', () => {
     const store = useAccessStore();
     expect(store.accessMenus).toEqual([]);
     store.setAccessMenus([{ name: 'Dashboard', path: '/dashboard' }]);
-    expect(store.accessMenus).toEqual([
-      { name: 'Dashboard', path: '/dashboard' },
-    ]);
+    expect(store.accessMenus).toEqual([{ name: 'Dashboard', path: '/dashboard' }]);
   });
 
   it('updates accessToken state correctly', () => {
@@ -28,6 +26,15 @@ describe('useAccessStore', () => {
     const store = useAccessStore();
     store.setAccessToken('xyz789');
     expect(store.accessToken).toBe('xyz789');
+  });
+
+  it('locks the screen without keeping any password in the store', () => {
+    const store = useAccessStore();
+    store.lockScreen();
+    expect(store.isLockScreen).toBe(true);
+    expect(Object.keys(store.$state).join(',')).not.toMatch(/password/i);
+    store.unlockScreen();
+    expect(store.isLockScreen).toBe(false);
   });
 
   // 测试设置空的访问菜单列表

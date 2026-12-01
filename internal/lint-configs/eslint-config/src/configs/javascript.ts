@@ -131,6 +131,12 @@ export async function javascript(): Promise<Linter.Config[]> {
             message: 'Use `Object.getOwnPropertyDescriptor` instead.',
             property: '__lookupSetter__',
           },
+          {
+            message:
+              '使用 @vben/utils 的 openWindow：它默认带 noopener、noreferrer，防止被打开的页面改写当前标签页。',
+            object: 'window',
+            property: 'open',
+          },
         ],
         'no-restricted-syntax': [
           'error',

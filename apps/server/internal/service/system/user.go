@@ -1616,7 +1616,7 @@ func (s *sUser) ChangePassword(ctx context.Context, oldPassword, newPassword str
 	userId := requestContext.UserID
 
 	// 限流在 bcrypt 之前：被拒绝的尝试不再消耗 CPU，也不能用来爆破旧密码。
-	if err := changePasswordRate(ctx, tenantId, userId); err != nil {
+	if err := currentPasswordRate(ctx, tenantId, userId); err != nil {
 		return err
 	}
 	// 与登录共用密码校验名额：bcrypt 哈希新密码、在持锁事务里核对旧密码，都在领取名额之后进行。

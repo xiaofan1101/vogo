@@ -2,8 +2,6 @@ package common
 
 import (
 	"context"
-	"net/http"
-	"strconv"
 	"strings"
 
 	"github.com/gogf/gf/v2/errors/gcode"
@@ -21,8 +19,6 @@ var Auth = cAuth{}
 
 type cAuth struct{}
 
-const refreshTokenCookieName = "jwt"
-
 type logoutSessionClaims struct {
 	TenantID       string
 	UserID         int64
@@ -36,31 +32,10 @@ func (c *cAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, 
 	if err != nil {
 		return nil, err
 	}
-	r := ghttp.RequestFromCtx(ctx)
-	r.Cookie.SetHttpCookie(newRefreshTokenCookie(output.RefreshToken, output.RefreshMaxAge))
 	return &v1.LoginRes{
 		UserId: output.UserID, TenantId: output.TenantID, Username: output.Username, RealName: output.RealName,
 		Avatar: output.Avatar, Roles: output.Roles, AccessToken: output.AccessToken,
 		MustChangePassword: output.MustChangePassword, SessionId: output.SessionID,
-	}, nil
-}
-
-// RefreshToken 刷新 Token
-func (c *cAuth) RefreshToken(ctx context.Context, req *v1.RefreshTokenReq) (res *v1.RefreshTokenRes, err error) {
-	r := ghttp.RequestFromCtx(ctx)
-	if err = validateRefreshRequestOrigin(ctx, r); err != nil {
-		return nil, err
-	}
-	refreshTokenStr := r.Cookie.Get(refreshTokenCookieName).String()
-
-	newAccessToken, err := systemservice.Auth().RefreshToken(ctx, refreshTokenStr)
-	if err != nil {
-		return nil, err
-	}
-
-	return &v1.RefreshTokenRes{
-		Data:   newAccessToken,
-		Status: 0,
 	}, nil
 }
 
@@ -72,64 +47,49 @@ func (c *cAuth) Logout(ctx context.Context, req *v1.LogoutReq) (res *v1.LogoutRe
 	return &v1.LogoutRes{}, nil
 }
 
+// UnlockScreen 锁屏解锁：核对当前账号的登录密码。
+func (c *cAuth) UnlockScreen(ctx context.Context, req *v1.UnlockScreenReq) (res *v1.UnlockScreenRes, err error) {
+	if err = systemservice.Auth().UnlockScreen(ctx, req.Password); err != nil {
+		return nil, err
+	}
+	return &v1.UnlockScreenRes{}, nil
+}
+
 type logoutSessionRevoker func(ctx context.Context, tenantId string, userId int64, sessionId string, sessionVersion int64) error
 
+// logout 只按请求里的访问令牌撤销会话。会话在服务端的有效期与访问令牌相同，令牌过期时会话也已失效，没有可撤销的；
+// 没有刷新令牌，也不从 Cookie 定位会话。撤销失败返回错误，前端照样清掉本机登录并提示。
 func logout(ctx context.Context, r *ghttp.Request, revoke logoutSessionRevoker) error {
-	refreshToken := r.Cookie.Get(refreshTokenCookieName).String()
-	// 撤销失败时前端照样清掉本机登录，留着刷新 Cookie 只会让这台电脑上的人还能刷新出新的访问令牌，
-	// 所以先让浏览器删掉它；错误响应同样会带上这个 Cookie。撤销失败仍返回错误，不假装成功。
-	r.Cookie.SetHttpCookie(newRefreshTokenCookie("", -1))
-
-	// 登出接口是幂等的：优先使用 AccessToken，无可用 AccessToken 时使用 HttpOnly 刷新 Cookie 定位会话。
-	identity, ok := logoutSessionIdentity(ctx, r.GetHeader("Authorization"), refreshToken)
+	identity, ok := logoutSessionIdentity(ctx, r.GetHeader("Authorization"))
 	if !ok {
 		return nil
 	}
 	return revoke(ctx, identity.TenantID, identity.UserID, identity.SessionID, identity.SessionVersion)
 }
 
-func logoutSessionIdentity(ctx context.Context, authHeader, refreshToken string) (identity logoutSessionClaims, ok bool) {
+func logoutSessionIdentity(ctx context.Context, authHeader string) (identity logoutSessionClaims, ok bool) {
 	parts := strings.Fields(authHeader)
-	if len(parts) == 2 && strings.EqualFold(parts[0], "Bearer") {
-		if claims, err := utility.ParseAccessToken(ctx, parts[1]); err == nil {
-			return logoutSessionClaims{
-				TenantID:       claims.TenantId,
-				UserID:         claims.UserId,
-				SessionID:      claims.SessionId,
-				SessionVersion: claims.SessionVersion,
-			}, true
-		}
+	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
+		return logoutSessionClaims{}, false
 	}
-	if claims, err := utility.ParseRefreshToken(ctx, refreshToken); err == nil && len(claims.Audience) == 1 {
-		if parsedUserID, parseErr := strconv.ParseInt(claims.Subject, 10, 64); parseErr == nil && parsedUserID > 0 {
-			return logoutSessionClaims{
-				TenantID:       claims.Audience[0],
-				UserID:         parsedUserID,
-				SessionID:      claims.ID,
-				SessionVersion: claims.SessionVersion,
-			}, true
-		}
+	claims, err := utility.ParseAccessToken(ctx, parts[1])
+	if err != nil {
+		return logoutSessionClaims{}, false
 	}
-	return logoutSessionClaims{}, false
+	return logoutSessionClaims{
+		TenantID:       claims.TenantId,
+		UserID:         claims.UserId,
+		SessionID:      claims.SessionId,
+		SessionVersion: claims.SessionVersion,
+	}, true
 }
 
-func validateRefreshRequestOrigin(ctx context.Context, request *ghttp.Request) error {
+// validateIdentityRequestOrigin 企业身份登录的浏览器入口只接受服务端信任的请求来源。
+func validateIdentityRequestOrigin(ctx context.Context, request *ghttp.Request) error {
 	if request == nil || !requestorigin.IsTrustedRequest(ctx, request.Request) {
-		return gerror.NewCode(gcode.CodeSecurityReason, "刷新令牌请求来源不受信任")
+		return gerror.NewCode(gcode.CodeSecurityReason, "认证请求来源不受信任")
 	}
 	return nil
-}
-
-func newRefreshTokenCookie(value string, maxAge int) *http.Cookie {
-	return &http.Cookie{
-		Name:     refreshTokenCookieName,
-		Value:    value,
-		Path:     "/",
-		HttpOnly: true,
-		Secure:   true,
-		SameSite: http.SameSiteLaxMode,
-		MaxAge:   maxAge,
-	}
 }
 
 // GetAccessCodes 获取权限码

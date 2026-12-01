@@ -3,7 +3,6 @@ package system
 import (
 	"context"
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 
@@ -168,13 +167,10 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 		}
 
 		sessionId := fmt.Sprintf("%d", utility.GenID())
-		accessToken, err := s.generateAccessToken(ctx, tx, user.Id, user.TenantId, user.Username, roleIds, sessionId, sessionVersion, user.ValidUntil)
+		// 服务端在线会话与访问令牌同时到期：没有刷新令牌，令牌过期后重新登录。
+		accessToken, sessionMaxAge, err := s.generateAccessToken(ctx, tx, user.Id, user.TenantId, user.Username, roleIds, sessionId, sessionVersion, user.ValidUntil)
 		if err != nil {
 			return gerror.Wrap(err, "生成 AccessToken 失败")
-		}
-		refreshToken, refreshMaxAge, err := s.generateRefreshToken(ctx, tx, user.Id, user.TenantId, sessionId, sessionVersion, user.ValidUntil)
-		if err != nil {
-			return gerror.Wrap(err, "生成 RefreshToken 失败")
 		}
 		singleSessionOnly := systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, user.TenantId, "auth.singleSessionOnly", false)
 
@@ -196,8 +192,7 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 			Avatar:             user.Avatar,
 			Roles:              roleCodes,
 			AccessToken:        accessToken,
-			RefreshToken:       refreshToken,
-			RefreshMaxAge:      refreshMaxAge,
+			SessionMaxAge:      sessionMaxAge,
 			SingleSessionOnly:  singleSessionOnly,
 			MustChangePassword: user.MustChangePassword,
 			SessionID:          sessionId,
@@ -221,7 +216,7 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 	requestContext := bizctx.Current(ctx)
 	if saveErr := Online().SaveSession(
 		ctx, res.TenantID, res.UserID, res.SessionID, res.Username, res.RealName,
-		requestContext.ClientIP, requestContext.UserAgent, res.RefreshMaxAge, res.SingleSessionOnly,
+		requestContext.ClientIP, requestContext.UserAgent, res.SessionMaxAge, res.SingleSessionOnly,
 	); saveErr != nil {
 		return nil, gerror.Wrap(saveErr, "保存在线会话失败")
 	}
@@ -241,112 +236,18 @@ func adminLoginAuditMessage(err error) string {
 	return "登录失败"
 }
 
-// RefreshToken 刷新 Token
-func (s *sAuth) RefreshToken(ctx context.Context, refreshTokenStr string) (string, error) {
-	if refreshTokenStr == "" {
-		return "", gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "未登录")
-	}
-
-	claims, err := utility.ParseRefreshToken(ctx, refreshTokenStr)
-	if err != nil {
-		return "", gerror.NewCode(gcode.New(consts.CodeTokenExpired, "", nil), "RefreshToken 已过期")
-	}
-
-	userId, err := strconv.ParseInt(claims.Subject, 10, 64)
-	if err != nil || userId <= 0 {
-		return "", AuthSessionExpiredError()
-	}
-	tenantId := ""
-	if len(claims.Audience) > 0 {
-		tenantId = claims.Audience[0]
-	}
-	tenantId = bizctx.NormalizeTenantID(tenantId)
-	sessionId := claims.ID
-	if sessionId == "" {
-		return "", AuthSessionExpiredError()
-	}
-	if !Online().MatchSession(ctx, tenantId, userId, sessionId) {
-		return "", AuthSessionExpiredError()
-	}
-
-	var user struct {
-		Id               int64       `json:"id"`
-		Username         string      `json:"username"`
-		Status           int         `json:"status"`
-		ValidFrom        *gtime.Time `json:"valid_from"`
-		ValidUntil       *gtime.Time `json:"valid_until"`
-		SessionVersion   int64       `json:"session_version"`
-		IdentitySourceId int64       `json:"identity_source_id"`
-	}
-
-	var (
-		token         string
-		accountStatus string
-	)
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		err = dao.AdminUser.Ctx(ctx).TX(tx).
-			Fields("id, username, status, identity_source_id, valid_from, valid_until, COALESCE((SELECT version FROM auth_session_version WHERE tenant_id = admin_user.tenant_id AND principal_type = 'admin' AND principal_id = admin_user.id), 0) AS session_version").
-			Where(do.AdminUser{Id: userId, TenantId: tenantId}).
-			Scan(&user)
-		if err != nil && !dbmodel.IsNoRows(err) {
-			return err
-		}
-		if user.Id == 0 {
-			return AuthSessionExpiredError()
-		}
-
-		accountStatus = AccountEffectiveStatusAt(time.Now(), user.Status, user.ValidFrom, user.ValidUntil)
-		if accountStatus != AccountEffectiveStatusActive {
-			return nil
-		}
-		if !SessionVersionsMatch(user.SessionVersion, claims.SessionVersion) {
-			return AuthSessionExpiredError()
-		}
-
-		if err := ValidateAdminIdentityTx(ctx, tx, tenantId, user.Id, user.IdentitySourceId); err != nil {
-			return err
-		}
-		refreshRoleIds, roleErr := RoleIdsForUserTx(ctx, tx, tenantId, user.Id)
-		if roleErr != nil {
-			return roleErr
-		}
-
-		token, err = s.generateAccessToken(ctx, tx, user.Id, tenantId, user.Username, refreshRoleIds, sessionId, claims.SessionVersion, user.ValidUntil)
-		return err
-	})
-	if err != nil {
-		return "", err
-	}
-	if accountStatus != AccountEffectiveStatusActive {
-		CleanupAdminSessionCache(ctx, tenantId, user.Id)
-		return "", accountSessionUnavailableError(accountStatus)
-	}
-	return token, nil
-}
-
-func (s *sAuth) generateAccessToken(ctx context.Context, tx gdb.TX, userId int64, tenantId, username string, roleIds []int64, sessionId string, sessionVersion int64, validUntil *gtime.Time) (string, error) {
+// generateAccessToken 生成访问令牌并返回它的有效秒数（不超过账号有效期），在线会话按同一时长保存。
+func (s *sAuth) generateAccessToken(ctx context.Context, tx gdb.TX, userId int64, tenantId, username string, roleIds []int64, sessionId string, sessionVersion int64, validUntil *gtime.Time) (string, int, error) {
 	minutes := systemconfig.Config().RuntimeIntForTenantTx(ctx, tx, tenantId, "auth.accessTokenExpireMinutes", 120)
 	if minutes <= 0 {
 		minutes = 120
 	}
 	expireSeconds := capAccountLifetimeSeconds(minutes*60, validUntil)
 	if expireSeconds <= 0 {
-		return "", accountSessionUnavailableError(AccountEffectiveStatusExpired)
-	}
-	return utility.GenerateAccessTokenWithSessionVersionAndExpireSeconds(ctx, userId, tenantId, username, roleIds, sessionId, sessionVersion, expireSeconds)
-}
-
-func (s *sAuth) generateRefreshToken(ctx context.Context, tx gdb.TX, userId int64, tenantId, sessionId string, sessionVersion int64, validUntil *gtime.Time) (string, int, error) {
-	days := systemconfig.Config().RuntimeIntForTenantTx(ctx, tx, tenantId, "auth.refreshTokenExpireDays", 7)
-	if days <= 0 {
-		days = 7
-	}
-	maxAge := capAccountLifetimeSeconds(days*24*60*60, validUntil)
-	if maxAge <= 0 {
 		return "", 0, accountSessionUnavailableError(AccountEffectiveStatusExpired)
 	}
-	token, err := utility.GenerateRefreshTokenWithSessionVersionAndExpireSeconds(ctx, userId, tenantId, sessionId, sessionVersion, maxAge)
-	return token, maxAge, err
+	token, err := utility.GenerateAccessTokenWithSessionVersionAndExpireSeconds(ctx, userId, tenantId, username, roleIds, sessionId, sessionVersion, expireSeconds)
+	return token, expireSeconds, err
 }
 
 func capAccountLifetimeSeconds(configuredSeconds int, validUntil *gtime.Time) int {

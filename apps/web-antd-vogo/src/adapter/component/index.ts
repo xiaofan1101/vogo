@@ -59,7 +59,7 @@ import { ApiComponent, globalShareState, IconPicker, VCropper } from '@vben/comm
 import { useSortable } from '@vben/hooks';
 import { IconifyIcon } from '@vben/icons';
 import { $t } from '@vben/locales';
-import { isEmpty } from '@vben/utils';
+import { isEmpty, isHttpUrl, openWindow } from '@vben/utils';
 
 import { message, Modal, notification } from 'ant-design-vue';
 
@@ -205,8 +205,9 @@ async function previewImage(
   // 非图片文件直接打开链接
   if (!isImageFile(file)) {
     const url = file.url || file.preview;
-    if (url) {
-      window.open(url, '_blank');
+    // 只打开 http(s) 和本地生成的 blob 地址，经 openWindow 断开 opener。
+    if (url && (isHttpUrl(url) || url.startsWith('blob:'))) {
+      openWindow(url);
     } else {
       message.error($t('ui.formRules.previewWarning'));
     }

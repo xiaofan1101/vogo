@@ -1,11 +1,6 @@
 <script setup lang="ts">
 import { useAppConfig } from '@vben/hooks';
-import {
-  SvgGithubIcon,
-  SvgGoogleIcon,
-  SvgQQChatIcon,
-  SvgWeChatIcon,
-} from '@vben/icons';
+import { SvgGithubIcon, SvgGoogleIcon, SvgQQChatIcon, SvgWeChatIcon } from '@vben/icons';
 import { $t } from '@vben/locales';
 
 import { VbenIconButton } from '@vben-core/shadcn-ui';
@@ -18,7 +13,14 @@ defineOptions({
 
 const {
   auth: { dingding: dingdingAuthConfig },
-} = useAppConfig(import.meta.env, import.meta.env.PROD);
+} = useAppConfig(
+  // 只传用到的变量，避免构建把全部 VITE_ 变量内联进产物。
+  {
+    VITE_GLOB_AUTH_DINGDING_CLIENT_ID: import.meta.env.VITE_GLOB_AUTH_DINGDING_CLIENT_ID,
+    VITE_GLOB_AUTH_DINGDING_CORP_ID: import.meta.env.VITE_GLOB_AUTH_DINGDING_CORP_ID,
+  },
+  import.meta.env.PROD,
+);
 </script>
 
 <template>
@@ -32,32 +34,16 @@ const {
     </div>
 
     <div class="mt-4 flex flex-wrap justify-center">
-      <VbenIconButton
-        :tooltip="$t('authentication.wechatLogin')"
-        tooltip-side="top"
-        class="mb-3"
-      >
+      <VbenIconButton :tooltip="$t('authentication.wechatLogin')" tooltip-side="top" class="mb-3">
         <SvgWeChatIcon />
       </VbenIconButton>
-      <VbenIconButton
-        :tooltip="$t('authentication.qqLogin')"
-        tooltip-side="top"
-        class="mb-3"
-      >
+      <VbenIconButton :tooltip="$t('authentication.qqLogin')" tooltip-side="top" class="mb-3">
         <SvgQQChatIcon />
       </VbenIconButton>
-      <VbenIconButton
-        :tooltip="$t('authentication.githubLogin')"
-        tooltip-side="top"
-        class="mb-3"
-      >
+      <VbenIconButton :tooltip="$t('authentication.githubLogin')" tooltip-side="top" class="mb-3">
         <SvgGithubIcon />
       </VbenIconButton>
-      <VbenIconButton
-        :tooltip="$t('authentication.googleLogin')"
-        tooltip-side="top"
-        class="mb-3"
-      >
+      <VbenIconButton :tooltip="$t('authentication.googleLogin')" tooltip-side="top" class="mb-3">
         <SvgGoogleIcon />
       </VbenIconButton>
       <DingdingLogin

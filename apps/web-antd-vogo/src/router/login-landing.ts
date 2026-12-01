@@ -54,19 +54,25 @@ function resolveAccessibleHomePath(
   return firstAccessibleMenu(router, menus, routes) ?? '/profile';
 }
 
+// 登录跳转目标只接受本应用内的绝对路径：以单个 / 开头，不能是 //host 或 /\host 这类会被当成外站的写法。
+function decodeInAppPath(redirect: unknown): string | undefined {
+  if (typeof redirect !== 'string') return undefined;
+  try {
+    const path = decodeURIComponent(redirect);
+    return /^\/(?![/\\])/.test(path) ? path : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function resolveLoginRedirect(
   router: Router,
   redirect: unknown,
   homePath: string,
   routes: RouteRecordRaw[],
 ): string {
-  if (typeof redirect !== 'string') return homePath;
-  try {
-    const path = decodeURIComponent(redirect);
-    return canOpenPage(router, path, routes) ? path : homePath;
-  } catch {
-    return homePath;
-  }
+  const path = decodeInAppPath(redirect);
+  return path && canOpenPage(router, path, routes) ? path : homePath;
 }
 
-export { canOpenPage, resolveAccessibleHomePath, resolveLoginRedirect };
+export { canOpenPage, decodeInAppPath, resolveAccessibleHomePath, resolveLoginRedirect };

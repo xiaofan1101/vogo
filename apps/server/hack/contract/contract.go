@@ -282,10 +282,6 @@ func RenderOpenAPI(spec Spec) ([]byte, error) {
 			operation["security"] = []map[string][]string{{}, {"bearerAuth": {}}}
 			operation["description"] = "Authorization Bearer Token 可选；未携带或会话已失效时仍按幂等退出处理。"
 		}
-		if isRefreshTokenEndpoint(endpoint) {
-			operation["security"] = []map[string][]string{{"refreshCookie": {}}}
-			operation["description"] = "RefreshToken 由 HttpOnly jwt Cookie 提供；Origin 必须是服务端信任的请求来源。"
-		}
 		if parameters := openAPIParameters(endpoint); len(parameters) > 0 {
 			operation["parameters"] = parameters
 		}
@@ -334,12 +330,6 @@ func openAPIComponents() map[string]interface{} {
 				"scheme":       "bearer",
 				"bearerFormat": "JWT",
 			},
-			"refreshCookie": map[string]string{
-				"type":        "apiKey",
-				"in":          "cookie",
-				"name":        "jwt",
-				"description": "HttpOnly RefreshToken Cookie",
-			},
 		},
 		"schemas": map[string]interface{}{
 			"SuccessResponse": map[string]interface{}{
@@ -376,10 +366,6 @@ func openAPIResponses(endpoint Endpoint) map[string]interface{} {
 	if endpointRequiresBearerAuth(endpoint) {
 		responses["401"] = openAPIJSONResponse("身份认证失败", "ErrorResponse")
 		responses["403"] = openAPIJSONResponse("权限不足", "ErrorResponse")
-	}
-	if isRefreshTokenEndpoint(endpoint) {
-		responses["401"] = openAPIJSONResponse("身份认证失败", "ErrorResponse")
-		responses["403"] = openAPIJSONResponse("请求来源不受信任", "ErrorResponse")
 	}
 	return responses
 }
@@ -475,20 +461,7 @@ func openAPIParameters(endpoint Endpoint) []map[string]interface{} {
 			"schema":   map[string]interface{}{"type": "string"},
 		})
 	}
-	if isRefreshTokenEndpoint(endpoint) {
-		parameters = append(parameters, map[string]interface{}{
-			"name":        "Origin",
-			"in":          "header",
-			"required":    true,
-			"description": "必须是服务端信任的请求来源",
-			"schema":      map[string]interface{}{"type": "string", "format": "uri"},
-		})
-	}
 	return parameters
-}
-
-func isRefreshTokenEndpoint(endpoint Endpoint) bool {
-	return endpoint.Method == "POST" && endpoint.Path == "/api/v1/admin/auth/refresh"
 }
 
 func requestHasBodyFields(endpoint Endpoint) bool {
@@ -836,8 +809,7 @@ func isPublicRoute(key string) bool {
 		"POST /admin/auth/identity/saml/acs",
 		"POST /admin/auth/identity/password",
 		"GET /admin/auth/identity/providers",
-		"POST /admin/auth/login",
-		"POST /admin/auth/refresh":
+		"POST /admin/auth/login":
 		return true
 	default:
 		return false

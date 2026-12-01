@@ -37,16 +37,15 @@
 
 **正式契约**：在线会话 key 为 `online:{tenantId}:{userId}:{sessionId}`；认证同时校验精确 Redis 标记和数据库权威会话版本。
 
-**目标**：AccessToken 和 RefreshToken 都绑定 sessionId，认证中间件必须校验 token sessionId 与 Redis 当前 sessionId 一致。
+**目标**：AccessToken 绑定 sessionId，认证中间件必须校验 token sessionId 与 Redis 当前 sessionId 一致。后台不发刷新令牌，服务端会话与访问令牌同时到期，到期后重新登录。
 
 **开发范围**：
 
 - JWT claims 新增 `SessionId` 或标准 `jti`。
 - 登录时生成 sessionId，保存到 Redis 会话。
-- AccessToken 和 RefreshToken 都写入同一个 sessionId。
+- AccessToken 写入 sessionId。
 - `AdminAuth` 解析 token 后调用 `Online().MatchSession(tenantId, userId, sessionId)`。
 - 踢出、退出登录、修改密码、禁用用户、删除用户时删除或轮换 session。
-- RefreshToken 刷新 access token 时也要校验 sessionId。
 
 **验收标准**：
 

@@ -590,12 +590,12 @@ func (s *sIdentitySource) Items(ctx context.Context, q model.IdentityQuery) ([]m
 // 登录限流阈值：同一 IP 每分钟、同一账号每 5 分钟允许的尝试次数。本地密码登录的 IP 阈值放宽，
 // 照顾同一出口 IP 下集中登录的办公网络。匿名登录的账号计数按“账号 + IP”分开，见 accountAtClientIP。
 const (
-	identityLoginIPLimit       = 30
-	identityLoginAccountLimit  = 10
-	localLoginIPLimit          = 60
-	localLoginAccountLimit     = 10
-	changePasswordIPLimit      = 30
-	changePasswordAccountLimit = 5
+	identityLoginIPLimit        = 30
+	identityLoginAccountLimit   = 10
+	localLoginIPLimit           = 60
+	localLoginAccountLimit      = 10
+	currentPasswordIPLimit      = 30
+	currentPasswordAccountLimit = 5
 )
 
 func localLoginRate(ctx context.Context, tenant, username string) error {
@@ -618,10 +618,10 @@ func identityRedirectRate(ctx context.Context) error {
 	return loginRate(ctx, bizctx.TenantID(ctx), "identity-redirect", "", identityLoginIPLimit, 0)
 }
 
-// changePasswordRate 修改密码要核对旧密码，与登录一样限流，持有会话的人不能借此爆破原密码。
-// 只有登录后才能触发，按账号计数不会被匿名请求利用，换 IP 也绕不过去。
-func changePasswordRate(ctx context.Context, tenant string, userId int64) error {
-	return loginRate(ctx, tenant, "change-password", StrconvIdentity(userId), changePasswordIPLimit, changePasswordAccountLimit)
+// currentPasswordRate 修改密码和锁屏解锁都要核对当前登录密码，两者共用一份计数，与登录一样限流，
+// 持有会话的人不能借此爆破原密码。只有登录后才能触发，按账号计数不会被匿名请求利用，换 IP 也绕不过去。
+func currentPasswordRate(ctx context.Context, tenant string, userId int64) error {
+	return loginRate(ctx, tenant, "current-password", StrconvIdentity(userId), currentPasswordIPLimit, currentPasswordAccountLimit)
 }
 
 // loginRate 限制同一 IP 和同一账号的尝试；account 为空时只按 IP 限制，ipLimit 不大于 0 时只按账号限制。

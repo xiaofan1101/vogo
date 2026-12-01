@@ -144,6 +144,7 @@ func TestExternalSideEffectAPIsDeclareServiceTransactions(t *testing.T) {
 		{"GET /admin/online/list", monitorAPI.OnlineListReq{}},
 		{"POST /admin/online/kick", monitorAPI.OnlineKickReq{}},
 		{"POST /admin/auth/logout", commonAPI.LogoutReq{}},
+		{"POST /admin/auth/unlock", commonAPI.UnlockScreenReq{}},
 		{"POST /admin/cron/run", monitorAPI.CronRunReq{}},
 		{"POST /admin/cron/log/retry", monitorAPI.CronLogRetryReq{}},
 		{"POST /admin/sms/send", smsAPI.SendReq{}},

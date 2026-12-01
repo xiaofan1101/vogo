@@ -34,9 +34,7 @@ export const defaultResponseInterceptor = ({
             ? successCode(responseData[codeField])
             : responseData[codeField] === successCode
         ) {
-          return isFunction(dataField)
-            ? dataField(responseData)
-            : responseData[dataField];
+          return isFunction(dataField) ? dataField(responseData) : responseData[dataField];
         }
       }
       throw Object.assign({}, response, { response });
@@ -53,8 +51,9 @@ export const authenticateResponseInterceptor = ({
 }: {
   client: RequestClient;
   doReAuthenticate: () => Promise<void>;
-  doRefreshToken: () => Promise<string>;
-  enableRefreshToken: boolean;
+  /** 不传时不刷新令牌，401 直接重新认证。 */
+  doRefreshToken?: () => Promise<string>;
+  enableRefreshToken?: boolean;
   formatToken: (token: string) => null | string;
 }): ResponseInterceptorConfig => {
   return {
@@ -66,7 +65,7 @@ export const authenticateResponseInterceptor = ({
       }
       // 判断是否启用了 refreshToken 功能
       // 如果没有启用或者已经是重试请求了，直接跳转到重新登录
-      if (!enableRefreshToken || config.__isRetryRequest) {
+      if (!enableRefreshToken || !doRefreshToken || config.__isRetryRequest) {
         await doReAuthenticate();
         throw error;
       }

@@ -176,7 +176,6 @@ openApi:
 
 jwt:
   accessSecret: "vogo-access-secret-key-change-in-production"
-  refreshSecret: "vogo-refresh-secret-key-change-in-production"
   memberAccessSecret: "vogo-member-access-secret-key-change-in-production"
 
 logger:

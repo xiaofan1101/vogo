@@ -347,9 +347,35 @@ function cancelConfirmation() {
   void router.replace('/member');
   void cancelQR();
 }
+// 会员会话结束（退出、改密、令牌失效）时清掉上一个会员留下的号码、验证码、授权凭据和安全信息；
+// 面板不重建，进行中的回调和“请重新登录”提示保留。
+function endSession() {
+  stopPoll();
+  security.value = undefined;
+  action.value = 'bind';
+  target.value = '';
+  grant.value = '';
+  confirmation.value = undefined;
+  pending.value = undefined;
+  accepted.value = false;
+  password.value = '';
+  newPassword.value = '';
+  qr.value = undefined;
+  qrImage.value = '';
+  Object.assign(sms, {
+    phone: '',
+    code: '',
+    id: '',
+    verifier: '',
+    requestId: '',
+    until: 0,
+    remaining: 0,
+  });
+}
 watch(
   () => props.authenticated,
-  () => {
+  (authenticated) => {
+    if (!authenticated) endSession();
     void refresh().catch(showError);
   },
 );
@@ -358,7 +384,8 @@ onMounted(async () => {
     sms.remaining = Math.max(0, Math.ceil((sms.until - Date.now()) / 1000));
   }, 1000);
   const query = new URLSearchParams(location.search);
-  if (location.pathname === '/auth/member/callback') {
+  // 处理完回调后地址仍停在回跳路径（只去掉参数）；会话结束后面板重建时不再把它当成一次新的回调。
+  if (location.pathname === '/auth/member/callback' && (query.has('flow') || query.has('ticket'))) {
     const flow = query.get('flow');
     const ticket = query.get('ticket');
     pending.value = readPending();

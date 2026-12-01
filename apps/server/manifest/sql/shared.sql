@@ -2339,7 +2339,6 @@ VALUES
   (120006, 'default', 'basic', '系统时区', 'system.timezone', 'Asia/Shanghai', 'string', 1, 7, '系统默认时区', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120092, 'default', 'basic', '接口请求大小上限 MB', 'system.requestMaxBodyMb', '8', 'number', 1, 8, '上传以外的接口单次请求的大小上限；上传接口跟随上传大小上限', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120021, 'default', 'auth', '访问令牌有效分钟数', 'auth.accessTokenExpireMinutes', '120', 'number', 1, 1, '后台访问令牌有效时间', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120022, 'default', 'auth', '刷新令牌有效天数', 'auth.refreshTokenExpireDays', '7', 'number', 1, 2, '后台刷新令牌有效时间', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120023, 'default', 'auth', '单账号仅保留一个会话', 'auth.singleSessionOnly', 'false', 'boolean', 1, 3, '启用后同一账号新登录会挤下旧会话', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120025, 'default', 'auth', '允许记住账号', 'auth.rememberAccountEnabled', 'true', 'boolean', 1, 4, '后台登录页是否允许记住账号，永不保存密码', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120011, 'default', 'security', '登录失败锁定次数', 'security.login.maxFailedAttempts', '5', 'number', 1, 1, '同一 IP 对同一账号在锁定时长内失败达到该次数后，暂停该 IP 登录该账号，0 表示不锁定', NULL, NULL, NULL, NOW(), NOW(), NULL),

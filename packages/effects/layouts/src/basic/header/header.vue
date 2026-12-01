@@ -15,7 +15,6 @@ import { useMagicKeys, whenever } from '@vueuse/core';
 import {
   GlobalSearch,
   LanguageToggle,
-  LockScreenModal,
   Notification,
   PreferencesButton,
   ThemeToggle,
@@ -79,22 +78,15 @@ const enableLogoutShortcutKey = computed(() => {
   return showLogoutInHeader.value && globalLogoutShortcutKey.value;
 });
 
-const [LockModal, lockModalApi] = useVbenModal({
-  connectedComponent: LockScreenModal,
-});
 const [LogoutModal, logoutModalApi] = useVbenModal({
   onConfirm() {
     handleSubmitLogout();
   },
 });
 
+// 锁屏不设单独的锁屏密码：解锁时由服务端核对当前账号的登录密码。
 function handleOpenLock() {
-  lockModalApi.open();
-}
-
-function handleSubmitLock(lockScreenPassword: string) {
-  lockModalApi.close();
-  accessStore.lockScreen(lockScreenPassword);
+  accessStore.lockScreen();
 }
 
 function handleLogout() {
@@ -244,8 +236,6 @@ function clearPreferencesAndLogout() {
 </script>
 
 <template>
-  <LockModal v-if="showLockInHeader" :avatar="avatar" :text="text" @submit="handleSubmitLock" />
-
   <LogoutModal
     v-if="showLogoutInHeader"
     :cancel-text="$t('common.cancel')"

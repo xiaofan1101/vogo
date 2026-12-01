@@ -279,7 +279,6 @@
     "dictionaryValue": "Dictionary value",
     "refresh": "Refresh",
     "logs": "Logs",
-    "refreshTokenValidityInDays": "Refresh token validity in days",
     "search2": "Search",
     "lockedAt": "Locked at",
     "lockReason": "Lock reason",

@@ -1,4 +1,4 @@
-import { baseRequestClient, requestClient } from '#/api/request';
+import { requestClient } from '#/api/request';
 
 export namespace AuthApi {
   /** 登录接口参数 */
@@ -14,11 +14,6 @@ export namespace AuthApi {
     mustChangePassword: boolean;
     tenantId: string;
   }
-
-  export interface RefreshTokenResult {
-    data: string;
-    status: number;
-  }
 }
 
 /**
@@ -29,22 +24,17 @@ export async function loginApi(data: AuthApi.LoginParams) {
 }
 
 /**
- * 刷新accessToken
- */
-export async function refreshTokenApi() {
-  const response = await baseRequestClient.post<any>('/admin/auth/refresh', undefined, {
-    withCredentials: true,
-  });
-  return response?.data?.data ?? response?.data ?? response;
-}
-
-/**
  * 退出登录
  */
 export async function logoutApi() {
-  return requestClient.post('/admin/auth/logout', undefined, {
-    withCredentials: true,
-  });
+  return requestClient.post('/admin/auth/logout');
+}
+
+/**
+ * 锁屏解锁：由服务端核对当前账号的登录密码，密码不对时请求失败。
+ */
+export async function unlockScreenApi(password: string): Promise<void> {
+  await requestClient.post('/admin/auth/unlock', { password });
 }
 
 /**
@@ -54,7 +44,7 @@ export async function getAccessCodesApi() {
   return requestClient.get<string[]>('/admin/auth/codes');
 }
 
-export function identityPasswordLoginApi(data: { id: string; password: string; username: string; }) {
+export function identityPasswordLoginApi(data: { id: string; password: string; username: string }) {
   return requestClient.post<AuthApi.LoginResult>('/admin/auth/identity/password', data, {
     withCredentials: true,
   });

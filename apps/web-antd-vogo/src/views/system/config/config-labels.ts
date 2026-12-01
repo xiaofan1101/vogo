@@ -25,7 +25,6 @@ const CONFIG_LABELS: Record<string, string> = {
   'footer.servicePhone': 'system.texts.footerServicePhone',
   'footer.serviceEmail': 'system.texts.footerServiceEmail',
   'auth.accessTokenExpireMinutes': 'system.texts.accessTokenValidityInMinutes',
-  'auth.refreshTokenExpireDays': 'system.texts.refreshTokenValidityInDays',
   'auth.singleSessionOnly': 'system.texts.keepOnlyOneSessionPerAccount',
   'auth.rememberAccountEnabled': 'system.texts.allowAccountRemembering',
   'security.login.maxFailedAttempts': 'system.texts.failedLoginLockThreshold',

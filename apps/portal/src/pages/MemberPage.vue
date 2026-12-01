@@ -2,6 +2,7 @@
 import type { MemberNoticeItem } from '../api';
 
 import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 
 import { renderSafeMarkdown } from '../../../../packages/utils/src/safe-markdown';
 import {
@@ -30,15 +31,18 @@ const TAB_LABELS: Record<MemberTab, string> = {
   security: copy.security,
 };
 const FEEDBACK_MS = 4000;
+// 第三方授权固定回跳此路径；已登录会员从这里回来是在做绑定或再验证，需要停在“账号安全”让安全面板处理回调。
+const MEMBER_CALLBACK_PATH = '/auth/member/callback';
 
 const member = useMember();
+const route = useRoute();
 const profile = computed(() => member.state.profile);
 const authMode = ref<'login' | 'register'>('login');
 const authLoading = ref(false);
-const memberTab = ref<MemberTab>('profile');
+const memberTab = ref<MemberTab>(route.path === MEMBER_CALLBACK_PATH ? 'security' : 'profile');
 const feedback = ref('');
 const activeNoticeId = ref('');
-const authForm = reactive({
+const emptyAuthForm = () => ({
   birthday: '',
   email: '',
   nickname: '',
@@ -46,6 +50,7 @@ const authForm = reactive({
   realName: '',
   username: '',
 });
+const authForm = reactive(emptyAuthForm());
 // 联系手机号由后台录入，门户只显示；登录手机号在“账号安全”里经短信验证后绑定。
 const profileForm = reactive({
   birthday: '',
@@ -54,7 +59,8 @@ const profileForm = reactive({
   nickname: '',
   realName: '',
 });
-const passwordForm = reactive({ newPassword: '', oldPassword: '' });
+const emptyPasswordForm = () => ({ newPassword: '', oldPassword: '' });
+const passwordForm = reactive(emptyPasswordForm());
 const activeNotice = computed(() =>
   member.state.notices.find((item) => item.id === activeNoticeId.value),
 );
@@ -73,6 +79,17 @@ watch(
     });
   },
   { immediate: true },
+);
+
+// 会员会话结束后清空上一个会员留在页面上的输入（登录名、密码、改密表单）和打开的公告，回到默认页签。
+watch(
+  () => member.state.session,
+  () => {
+    Object.assign(authForm, emptyAuthForm());
+    Object.assign(passwordForm, emptyPasswordForm());
+    activeNoticeId.value = '';
+    memberTab.value = 'profile';
+  },
 );
 
 function setFeedback(value: string) {
@@ -95,6 +112,8 @@ async function handleAuth() {
     localStorage.setItem(MEMBER_TOKEN_KEY, result.accessToken);
     await member.load();
   } finally {
+    // 密码只用于这一次请求，不留在页面状态里。
+    authForm.password = '';
     authLoading.value = false;
   }
 }

@@ -8,7 +8,12 @@ import { defineOverridesPreferences } from '@vben/preferences';
 export const overridesPreferences = defineOverridesPreferences({
   // overrides
   app: {
+    // 默认头像和 logo 用本地资源（public 目录，随部署路径前缀），不从第三方 CDN 加载。
+    defaultAvatar: `${import.meta.env.BASE_URL}avatar.svg`,
     name: import.meta.env.VITE_APP_TITLE,
+  },
+  logo: {
+    source: `${import.meta.env.BASE_URL}logo.svg`,
   },
   theme: {
     mode: 'auto',

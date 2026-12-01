@@ -172,6 +172,26 @@ describe('login landing with backend menu permissions', () => {
     },
   );
 
+  it.each(['//evil.example/phish', 'https://evil.example/phish', '/\\evil.example', '%E0%A4%A'])(
+    'ignores a non in-app login target %s for a signed-in visit before menus load',
+    async (redirect) => {
+      state.access.accessToken = 'fixture';
+      const router = routerForLogin();
+      await router.push({ path: '/auth/login', query: { redirect: encodeURIComponent(redirect) } });
+      expect(router.currentRoute.value.name).toBe('FlowTodo');
+    },
+  );
+
+  it('keeps an in-app login target for a signed-in visit before menus load', async () => {
+    state.access.accessToken = 'fixture';
+    const router = routerForLogin();
+    await router.push({
+      path: '/auth/login',
+      query: { redirect: encodeURIComponent('/flow-center/start?priority=high') },
+    });
+    expect(router.currentRoute.value.fullPath).toBe('/flow-center/start?priority=high');
+  });
+
   it('preserves the mandatory first password change', async () => {
     state.user.userInfo.mustChangePassword = true;
     const router = routerForLogin();

@@ -68,32 +68,6 @@ func signAccessClaimsForTest(t *testing.T, ctx context.Context, method jwt.Signi
 	return signed
 }
 
-func signRefreshTokenForTest(t *testing.T, ctx context.Context, tokenType string) string {
-	t.Helper()
-	return signRefreshClaimsForTest(t, ctx, RefreshJwtClaims{
-		SessionVersion: 1,
-		TokenType:      tokenType,
-		RegisteredClaims: jwt.RegisteredClaims{
-			Subject:   "1001",
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
-			IssuedAt:  jwt.NewNumericDate(time.Now()),
-			Issuer:    jwtIssuer,
-			Audience:  jwt.ClaimStrings{"tenant_a"},
-			ID:        "session-123",
-		},
-	})
-}
-
-func signRefreshClaimsForTest(t *testing.T, ctx context.Context, claims RefreshJwtClaims) string {
-	t.Helper()
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	signed, err := token.SignedString(configuredJWTSecret(t, ctx, "jwt.refreshSecret"))
-	if err != nil {
-		t.Fatalf("sign test refresh token: %v", err)
-	}
-	return signed
-}
-
 func signMemberTokenForTest(t *testing.T, ctx context.Context, tokenType string) string {
 	t.Helper()
 	return signMemberClaimsForTest(t, ctx, MemberJwtClaims{
@@ -140,23 +114,6 @@ func TestAccessTokenCarriesSessionId(t *testing.T) {
 	})
 }
 
-func TestRefreshTokenCarriesSessionId(t *testing.T) {
-	gtest.C(t, func(t *gtest.T) {
-		ctx := gctx.New()
-
-		token, err := GenerateRefreshTokenWithSessionVersionAndExpireSeconds(ctx, 1001, "tenant_a", "session-123", 7, 60)
-		t.AssertNil(err)
-
-		claims, err := ParseRefreshToken(ctx, token)
-		t.AssertNil(err)
-		t.Assert(claims.Subject, "1001")
-		t.Assert(claims.Audience[0], "tenant_a")
-		t.Assert(claims.ID, "session-123")
-		t.Assert(claims.SessionVersion, int64(7))
-		t.Assert(claims.TokenType, jwtTokenTypeRefresh)
-	})
-}
-
 func TestMemberAccessTokenRoundTrip(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		ctx := gctx.New()
@@ -182,9 +139,6 @@ func TestTokenGenerationRejectsMissingSessionVersion(t *testing.T) {
 	if _, err := GenerateAccessTokenWithSessionVersionAndExpireSeconds(ctx, 1, "default", "alice", nil, "session-1", 0, 60); err == nil {
 		t.Fatal("access token without a database session version must be rejected")
 	}
-	if _, err := GenerateRefreshTokenWithSessionVersionAndExpireSeconds(ctx, 1, "default", "session-1", 0, 60); err == nil {
-		t.Fatal("refresh token without a database session version must be rejected")
-	}
 	if _, err := GenerateMemberAccessTokenWithSessionVersion(ctx, 1, "default", "alice", "session-1", 0, 7200); err == nil {
 		t.Fatal("member token without a database session version must be rejected")
 	}
@@ -208,9 +162,9 @@ func TestParseAccessTokenRejectsWrongIssuer(t *testing.T) {
 
 func TestParseAccessTokenRejectsWrongTokenType(t *testing.T) {
 	ctx := gctx.New()
-	token := signAccessTokenForTest(t, ctx, jwt.SigningMethodHS256, jwtIssuer, jwtTokenTypeRefresh)
+	token := signAccessTokenForTest(t, ctx, jwt.SigningMethodHS256, jwtIssuer, jwtTokenTypeMemberAccess)
 	if _, err := ParseAccessToken(ctx, token); err == nil {
-		t.Fatal("expected refresh token type at access boundary to be rejected")
+		t.Fatal("expected member token type at admin access boundary to be rejected")
 	}
 }
 
@@ -241,51 +195,6 @@ func TestParseAccessTokenRejectsIncompleteIdentityClaims(t *testing.T) {
 			token := signAccessClaimsForTest(t, ctx, jwt.SigningMethodHS256, claims)
 			if _, err := ParseAccessToken(ctx, token); err == nil {
 				t.Fatal("expected incomplete access token claims to be rejected")
-			}
-		})
-	}
-}
-
-func TestParseRefreshTokenRejectsWrongTokenType(t *testing.T) {
-	ctx := gctx.New()
-	token := signRefreshTokenForTest(t, ctx, jwtTokenTypeAccess)
-	if _, err := ParseRefreshToken(ctx, token); err == nil {
-		t.Fatal("expected access token type at refresh boundary to be rejected")
-	}
-}
-
-func TestParseRefreshTokenRejectsIncompleteIdentityClaims(t *testing.T) {
-	ctx := gctx.New()
-	validClaims := RefreshJwtClaims{
-		SessionVersion: 1,
-		TokenType:      jwtTokenTypeRefresh,
-		RegisteredClaims: jwt.RegisteredClaims{
-			Subject:   "1001",
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
-			IssuedAt:  jwt.NewNumericDate(time.Now()),
-			Issuer:    jwtIssuer,
-			Audience:  jwt.ClaimStrings{"tenant_a"},
-			ID:        "session-123",
-		},
-	}
-	tests := []struct {
-		name   string
-		mutate func(*RefreshJwtClaims)
-	}{
-		{name: "missing tenant audience", mutate: func(claims *RefreshJwtClaims) { claims.Audience = nil }},
-		{name: "multiple tenant audiences", mutate: func(claims *RefreshJwtClaims) { claims.Audience = jwt.ClaimStrings{"tenant_a", "tenant_b"} }},
-		{name: "missing session id", mutate: func(claims *RefreshJwtClaims) { claims.ID = "" }},
-		{name: "missing session version", mutate: func(claims *RefreshJwtClaims) { claims.SessionVersion = 0 }},
-		{name: "missing issued at", mutate: func(claims *RefreshJwtClaims) { claims.IssuedAt = nil }},
-		{name: "invalid user subject", mutate: func(claims *RefreshJwtClaims) { claims.Subject = "invalid" }},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			claims := validClaims
-			test.mutate(&claims)
-			token := signRefreshClaimsForTest(t, ctx, claims)
-			if _, err := ParseRefreshToken(ctx, token); err == nil {
-				t.Fatal("expected incomplete refresh token claims to be rejected")
 			}
 		})
 	}
@@ -343,17 +252,6 @@ func TestValidateJWTSecretsForProductRejectsDefaultsAndEmptyValues(t *testing.T)
 			mode: "product",
 			secrets: startupSecrets{
 				access:            repositoryDefaultJWTAccessSecret,
-				refresh:           "non-default-refresh-secret",
-				memberAccess:      "non-default-member-secret",
-				openAPICredential: "open-api-secret-managed-outside-the-repository",
-			},
-		},
-		{
-			name: "production alias default refresh secret",
-			mode: "production",
-			secrets: startupSecrets{
-				access:            "non-default-access-secret",
-				refresh:           repositoryDefaultJWTRefreshSecret,
 				memberAccess:      "non-default-member-secret",
 				openAPICredential: "open-api-secret-managed-outside-the-repository",
 			},
@@ -363,7 +261,6 @@ func TestValidateJWTSecretsForProductRejectsDefaultsAndEmptyValues(t *testing.T)
 			mode: "product",
 			secrets: startupSecrets{
 				access:            "non-default-access-secret",
-				refresh:           "non-default-refresh-secret",
 				memberAccess:      repositoryDefaultJWTMemberAccessSecret,
 				openAPICredential: "open-api-secret-managed-outside-the-repository",
 			},
@@ -372,7 +269,6 @@ func TestValidateJWTSecretsForProductRejectsDefaultsAndEmptyValues(t *testing.T)
 			name: "empty access secret",
 			mode: "product",
 			secrets: startupSecrets{
-				refresh:           "non-default-refresh-secret",
 				memberAccess:      "non-default-member-secret",
 				openAPICredential: "open-api-secret-managed-outside-the-repository",
 			},
@@ -382,16 +278,6 @@ func TestValidateJWTSecretsForProductRejectsDefaultsAndEmptyValues(t *testing.T)
 			mode: "product",
 			secrets: startupSecrets{
 				access:            "non-default-access-secret",
-				refresh:           "non-default-refresh-secret",
-				openAPICredential: "open-api-secret-managed-outside-the-repository",
-			},
-		},
-		{
-			name: "empty refresh secret",
-			mode: "product",
-			secrets: startupSecrets{
-				access:            "non-default-access-secret",
-				memberAccess:      "non-default-member-secret",
 				openAPICredential: "open-api-secret-managed-outside-the-repository",
 			},
 		},
@@ -408,7 +294,6 @@ func TestValidateJWTSecretsForProductRejectsDefaultsAndEmptyValues(t *testing.T)
 func TestValidateJWTSecretsAllowsDistinctNonDefaultProductValues(t *testing.T) {
 	err := validateStartupSecretsForMode("product", startupSecrets{
 		access:            "access-secret-managed-outside-the-repository",
-		refresh:           "refresh-secret-managed-outside-the-repository",
 		memberAccess:      "member-secret-managed-outside-the-repository",
 		openAPICredential: "open-api-secret-managed-outside-the-repository",
 	})
@@ -426,16 +311,6 @@ func TestValidateJWTSecretsForProductRejectsWeakOrReusedValues(t *testing.T) {
 			name: "short access secret",
 			secrets: startupSecrets{
 				access:            "too-short",
-				refresh:           "refresh-secret-managed-outside-repository-123",
-				memberAccess:      "member-secret-managed-outside-repository-1234",
-				openAPICredential: "open-api-secret-managed-outside-the-repository",
-			},
-		},
-		{
-			name: "access and refresh reuse",
-			secrets: startupSecrets{
-				access:            "shared-secret-managed-outside-repository-12345",
-				refresh:           "shared-secret-managed-outside-repository-12345",
 				memberAccess:      "member-secret-managed-outside-repository-1234",
 				openAPICredential: "open-api-secret-managed-outside-the-repository",
 			},
@@ -444,7 +319,6 @@ func TestValidateJWTSecretsForProductRejectsWeakOrReusedValues(t *testing.T) {
 			name: "default open API credential secret",
 			secrets: startupSecrets{
 				access:            "access-secret-managed-outside-the-repository",
-				refresh:           "refresh-secret-managed-outside-the-repository",
 				memberAccess:      "member-secret-managed-outside-the-repository",
 				openAPICredential: repositoryDefaultOpenAPICredentialSecret,
 			},
@@ -453,7 +327,6 @@ func TestValidateJWTSecretsForProductRejectsWeakOrReusedValues(t *testing.T) {
 			name: "open API credential secret reuses the access secret",
 			secrets: startupSecrets{
 				access:            "shared-secret-managed-outside-repository-12345",
-				refresh:           "refresh-secret-managed-outside-the-repository",
 				memberAccess:      "member-secret-managed-outside-the-repository",
 				openAPICredential: "shared-secret-managed-outside-repository-12345",
 			},
@@ -462,7 +335,6 @@ func TestValidateJWTSecretsForProductRejectsWeakOrReusedValues(t *testing.T) {
 			name: "member and access reuse",
 			secrets: startupSecrets{
 				access:            "shared-secret-managed-outside-repository-12345",
-				refresh:           "refresh-secret-managed-outside-repository-123",
 				memberAccess:      "shared-secret-managed-outside-repository-12345",
 				openAPICredential: "open-api-secret-managed-outside-the-repository",
 			},

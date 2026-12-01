@@ -156,7 +156,6 @@ var (
 						group.Bind(admin.Auth.IdentityCallback)
 						group.Bind(admin.Auth.IdentitySAMLACS)
 						group.Bind(admin.Auth.IdentityPassword)
-						group.Bind(admin.Auth.RefreshToken)
 						group.Bind(admin.Auth.Logout)
 					})
 
@@ -214,6 +213,7 @@ var (
 						})
 						group.Group("/auth", func(group *ghttp.RouterGroup) {
 							group.Bind(admin.Auth.GetAccessCodes)
+							group.Bind(admin.Auth.UnlockScreen)
 							group.Bind(admin.Role.FieldAccess)
 						})
 						group.Group("/agent-manager", func(group *ghttp.RouterGroup) {

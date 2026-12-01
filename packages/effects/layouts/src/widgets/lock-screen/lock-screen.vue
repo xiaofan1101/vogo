@@ -3,7 +3,7 @@ import { computed, reactive, ref } from 'vue';
 
 import { LockKeyhole } from '@vben/icons';
 import { $t, useI18n } from '@vben/locales';
-import { storeToRefs, useAccessStore } from '@vben/stores';
+import { useAccessStore } from '@vben/stores';
 
 import { useScrollLock } from '@vben-core/composables';
 import { useVbenForm, z } from '@vben-core/form-ui';
@@ -13,13 +13,15 @@ import { useDateFormat, useNow } from '@vueuse/core';
 
 interface Props {
   avatar?: string;
+  /** 由应用提供：请服务端核对当前账号的登录密码，密码不对时抛出错误。 */
+  unlock: (password: string) => Promise<void>;
 }
 
 defineOptions({
   name: 'LockScreen',
 });
 
-withDefaults(defineProps<Props>(), {
+const props = withDefaults(defineProps<Props>(), {
   avatar: '',
 });
 
@@ -35,7 +37,7 @@ const minute = useDateFormat(now, 'mm');
 const date = useDateFormat(now, 'YYYY-MM-DD dddd', { locales: locale.value });
 
 const showUnlockForm = ref(false);
-const { lockScreenPassword } = storeToRefs(accessStore);
+const unlocking = ref(false);
 
 const [Form, { getFieldComponentRef, getRawValues, setFieldError, validate }] = useVbenForm(
   reactive({
@@ -59,14 +61,19 @@ const [Form, { getFieldComponentRef, getRawValues, setFieldError, validate }] = 
 );
 
 async function handleSubmit() {
+  if (unlocking.value) return;
   const { valid } = await validate();
-  if (valid) {
-    const { password } = await getRawValues();
-    if (lockScreenPassword?.value === password) {
-      accessStore.unlockScreen();
-    } else {
-      await setFieldError('password', $t('authentication.passwordErrorTip'));
-    }
+  if (!valid) return;
+  const { password } = await getRawValues();
+  unlocking.value = true;
+  try {
+    // 具体原因（密码错误、尝试过于频繁、企业账号需重新登录）由请求层提示。
+    await props.unlock(password);
+    accessStore.unlockScreen();
+  } catch {
+    await setFieldError('password', $t('authentication.passwordErrorTip'));
+  } finally {
+    unlocking.value = false;
   }
 }
 
@@ -124,7 +131,7 @@ useScrollLock();
           <div class="enter-x mb-2 w-full items-center">
             <Form />
           </div>
-          <VbenButton class="enter-x w-full" @click="handleSubmit">
+          <VbenButton class="enter-x w-full" :loading="unlocking" @click="handleSubmit">
             {{ $t('ui.widgets.lockScreen.entry') }}
           </VbenButton>
           <VbenButton class="enter-x my-2 w-full" variant="ghost" @click="$emit('toLogin')">

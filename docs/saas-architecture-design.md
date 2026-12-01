@@ -282,4 +282,4 @@ flowchart LR
 5. 数据范围必须在 Service 查询层统一收口，不能散落在页面或 controller。
 6. isolated schema 不是复制一次就结束，必须纳入迁移、备份、删除和版本检查。
 7. Dashboard、监控、统计必须区分平台视角和租户视角。
-8. 会话、Token、RefreshToken、在线用户必须能精确失效，不能只判断用户是否在线。
+8. 会话、Token、在线用户必须能精确失效，不能只判断用户是否在线。

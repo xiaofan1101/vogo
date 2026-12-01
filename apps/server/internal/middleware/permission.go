@@ -490,6 +490,7 @@ func isPermissionExemptRoute(method, path string) bool {
 	key := strings.ToUpper(method) + " " + normalizePermissionPath(path)
 	switch key {
 	case "POST /admin/auth/logout",
+		"POST /admin/auth/unlock",
 		"GET /admin/auth/codes",
 		"GET /admin/auth/field-access",
 		"GET /admin/user/info",
@@ -580,6 +581,7 @@ func isForcePasswordChangeExemptRoute(method, path string) bool {
 	key := strings.ToUpper(method) + " " + normalizePermissionPath(path)
 	switch key {
 	case "POST /admin/auth/logout",
+		"POST /admin/auth/unlock",
 		"GET /admin/auth/codes",
 		"GET /admin/auth/field-access",
 		"GET /admin/user/info",

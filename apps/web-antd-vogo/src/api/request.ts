@@ -20,9 +20,11 @@ import { $t } from '#/locales';
 import { useAuthStore } from '#/store';
 import { rateLimitRetryAfterMs } from '#/utils/retry-after';
 
-import { refreshTokenApi } from './core';
-
-const { apiURL } = useAppConfig(import.meta.env, import.meta.env.PROD);
+// 只传用到的变量：把整个 import.meta.env 传进去会让构建把全部 VITE_ 变量内联进产物。
+const { apiURL } = useAppConfig(
+  { VITE_GLOB_API_URL: import.meta.env.VITE_GLOB_API_URL },
+  import.meta.env.PROD,
+);
 export const apiBaseURL = apiURL;
 
 const agentManagerErrorCodes = new Set([
@@ -128,7 +130,6 @@ function createRequestClient(baseURL: string, options?: RequestClientOptions) {
    * 重新认证逻辑
    */
   async function doReAuthenticate() {
-    console.warn('Access token or refresh token is invalid or expired. ');
     const accessStore = useAccessStore();
     const authStore = useAuthStore();
     accessStore.setAccessToken(null);
@@ -137,17 +138,6 @@ function createRequestClient(baseURL: string, options?: RequestClientOptions) {
     } else {
       await authStore.logout();
     }
-  }
-
-  /**
-   * 刷新token逻辑
-   */
-  async function doRefreshToken() {
-    const accessStore = useAccessStore();
-    const resp = await refreshTokenApi();
-    const newToken = resp.data;
-    accessStore.setAccessToken(newToken);
-    return newToken;
   }
 
   function formatToken(token: null | string) {
@@ -175,13 +165,11 @@ function createRequestClient(baseURL: string, options?: RequestClientOptions) {
     }),
   );
 
-  // token过期的处理
+  // token 过期的处理：后台没有刷新令牌，令牌过期后重新登录。
   client.addResponseInterceptor(
     authenticateResponseInterceptor({
       client,
       doReAuthenticate,
-      doRefreshToken,
-      enableRefreshToken: preferences.app.enableRefreshToken,
       formatToken,
     }),
   );

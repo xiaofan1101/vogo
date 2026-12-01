@@ -10,6 +10,7 @@ import { BasicLayout, LockScreen, Notification, UserDropdown } from '@vben/layou
 import { preferences } from '@vben/preferences';
 import { useAccessStore, useUserStore } from '@vben/stores';
 
+import { unlockScreenApi } from '#/api/core/auth';
 import { createInboxStreamLoop } from '#/api/notification-center/inbox-stream';
 import {
   clearInboxApi,
@@ -167,7 +168,7 @@ watch(
       </AuthenticationLoginExpiredModal>
     </template>
     <template #lock-screen>
-      <LockScreen :avatar @to-login="handleLogout" />
+      <LockScreen :avatar :unlock="unlockScreenApi" @to-login="handleLogout" />
     </template>
   </BasicLayout>
 </template>

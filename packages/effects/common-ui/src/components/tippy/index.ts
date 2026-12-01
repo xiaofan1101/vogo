@@ -20,20 +20,15 @@ import 'tippy.js/animations/perspective.css';
 const { isDark } = usePreferences();
 export type TippyProps = Partial<
   Props & {
-    animation?:
-      | 'fade'
-      | 'perspective'
-      | 'scale'
-      | 'shift-away'
-      | 'shift-toward'
-      | boolean;
+    animation?: 'fade' | 'perspective' | 'scale' | 'shift-away' | 'shift-toward' | boolean;
     theme?: 'auto' | 'dark' | 'light';
   }
 >;
 
 export function initTippy(app: App<Element>, options?: DefaultProps) {
   setDefaultProps({
-    allowHTML: true,
+    // 提示内容按纯文本显示：v-tippy 的内容常来自业务数据（参数说明等），不能当 HTML 渲染。
+    allowHTML: false,
     delay: [500, 200],
     theme: isDark.value ? '' : 'light',
     ...options,

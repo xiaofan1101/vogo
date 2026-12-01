@@ -61,7 +61,7 @@
     "POST /admin/auth/identity/saml/acs": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/auth/login": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/auth/logout": "dedicated authority, personal identity, infrastructure or dynamic resource",
-    "POST /admin/auth/refresh": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/auth/unlock": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/cms/site/appearance": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/cms/site/section": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/cms/site/seo": "dedicated infrastructure or aggregate endpoint",

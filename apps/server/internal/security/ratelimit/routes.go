@@ -21,7 +21,6 @@ var routeClasses = map[string]Class{
 	// 后台未登录认证入口。
 	"POST /api/v1/admin/auth/login":              ClassAdminAuth,
 	"POST /api/v1/admin/auth/logout":             ClassAdminAuth,
-	"POST /api/v1/admin/auth/refresh":            ClassAdminAuth,
 	"GET /api/v1/admin/auth/identity/providers":  ClassAdminAuth,
 	"POST /api/v1/admin/auth/identity/authorize": ClassAdminAuth,
 	"POST /api/v1/admin/auth/identity/callback":  ClassAdminAuth,

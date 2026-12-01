@@ -17,6 +17,7 @@ import { initSetupVbenForm } from './adapter/form';
 import App from './app.vue';
 import { registerFieldAwareControls } from './components/field-aware-controls';
 import { router } from './router';
+import { syncAccessAcrossTabs } from './store/cross-tab-session';
 
 async function bootstrap(namespace: string) {
   // 初始化组件适配器
@@ -51,6 +52,8 @@ async function bootstrap(namespace: string) {
 
   // 配置 pinia-tore
   await initStores(app, { namespace });
+  // 其他标签页退出、换账号或锁屏时本页跟随。
+  syncAccessAcrossTabs(namespace);
 
   // 安装权限指令
   registerAccessDirective(app);

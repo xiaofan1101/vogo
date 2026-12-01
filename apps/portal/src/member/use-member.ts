@@ -16,6 +16,7 @@ import {
   getMemberNoticesApi,
   getPointsLogsApi,
   getProfileApi,
+  onMemberUnauthorized,
 } from '../api';
 import { logoutApi } from '../member-auth';
 
@@ -30,6 +31,8 @@ export interface MemberState {
   notices: MemberNoticeItem[];
   pointsLogs: PointsLogItem[];
   profile?: MemberProfile;
+  /** 会员会话编号：每次会话结束（退出、改密、令牌失效）加一，会员页据此清空上一个会员留下的输入。 */
+  session: number;
 }
 
 const state = reactive<MemberState>({
@@ -39,11 +42,13 @@ const state = reactive<MemberState>({
   menus: [],
   notices: [],
   pointsLogs: [],
+  session: 0,
 });
 
 function clear(): void {
   localStorage.removeItem(MEMBER_TOKEN_KEY);
   Object.assign(state, {
+    session: state.session + 1,
     balanceLogs: [],
     checkin: undefined,
     hasLocalPassword: false,
@@ -80,6 +85,8 @@ async function load(): Promise<void> {
     state.loading = false;
   }
 }
+
+onMemberUnauthorized(clear);
 
 async function logout(): Promise<void> {
   try {

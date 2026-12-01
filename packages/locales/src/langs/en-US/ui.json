@@ -177,11 +177,8 @@
     },
     "lockScreen": {
       "title": "Lock Screen",
-      "screenButton": "Lock",
-      "password": "Password",
-      "placeholder": "Please enter password",
+      "placeholder": "Enter your login password",
       "unlock": "Click to unlock",
-      "errorPasswordTip": "Password error, please re-enter",
       "backToLogin": "Back to login",
       "entry": "Enter the system"
     },

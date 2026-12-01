@@ -98,7 +98,6 @@ var definitions = []Definition{
 	{Key: FooterServiceEmailKey, Group: FooterGroup, Name: "客服邮箱", Remark: "显示在官网页脚", Kind: KindString, Inherit: true, check: checkEmail},
 
 	{Key: "auth.accessTokenExpireMinutes", Group: "auth", Name: "访问令牌有效分钟数", Remark: "后台访问令牌有效时间", Kind: KindNumber, Default: "120", Min: 5, Max: 1440, Inherit: true, TenantLimit: LimitAtMostPlatform},
-	{Key: "auth.refreshTokenExpireDays", Group: "auth", Name: "刷新令牌有效天数", Remark: "后台刷新令牌有效时间", Kind: KindNumber, Default: "7", Min: 1, Max: 90, Inherit: true, TenantLimit: LimitAtMostPlatform},
 	{Key: "auth.singleSessionOnly", Group: "auth", Name: "单账号仅保留一个会话", Remark: "启用后同一账号新登录会挤下旧会话", Kind: KindBool, Default: "false", Inherit: true, TenantLimit: LimitAtLeastPlatform},
 	{Key: "auth.rememberAccountEnabled", Group: "auth", Name: "允许记住账号", Remark: "后台登录页是否允许记住账号，永不保存密码", Kind: KindBool, Default: "true", Inherit: true},
 

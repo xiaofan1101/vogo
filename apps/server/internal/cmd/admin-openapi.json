@@ -3333,20 +3333,20 @@
         "properties": {},
         "type": "object"
       },
-      "admin.common.RefreshTokenReq": {
-        "properties": {},
-        "type": "object"
-      },
-      "admin.common.RefreshTokenRes": {
+      "admin.common.UnlockScreenReq": {
         "properties": {
-          "data": {
+          "password": {
+            "maxLength": 128,
             "type": "string"
-          },
-          "status": {
-            "format": "int32",
-            "type": "integer"
           }
         },
+        "required": [
+          "password"
+        ],
+        "type": "object"
+      },
+      "admin.common.UnlockScreenRes": {
+        "properties": {},
         "type": "object"
       },
       "admin.configcenter.AppDeleteReq": {
@@ -24345,12 +24345,6 @@
         "bearerFormat": "JWT",
         "scheme": "bearer",
         "type": "http"
-      },
-      "refreshCookie": {
-        "description": "HttpOnly RefreshToken Cookie",
-        "in": "cookie",
-        "name": "jwt",
-        "type": "apiKey"
       }
     }
   },
@@ -27986,22 +27980,19 @@
         "x-response-type": "LogoutRes"
       }
     },
-    "/api/v1/admin/auth/refresh": {
+    "/api/v1/admin/auth/unlock": {
       "post": {
-        "description": "RefreshToken 由 HttpOnly jwt Cookie 提供；Origin 必须是服务端信任的请求来源。",
-        "operationId": "RefreshToken",
-        "parameters": [
-          {
-            "description": "必须是服务端信任的请求来源",
-            "in": "header",
-            "name": "Origin",
-            "required": true,
-            "schema": {
-              "format": "uri",
-              "type": "string"
+        "operationId": "UnlockScreen",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.common.UnlockScreenReq"
+              }
             }
-          }
-        ],
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -28014,7 +28005,7 @@
                     {
                       "properties": {
                         "data": {
-                          "$ref": "#/components/schemas/admin.common.RefreshTokenRes"
+                          "$ref": "#/components/schemas/admin.common.UnlockScreenRes"
                         }
                       },
                       "type": "object"
@@ -28053,7 +28044,7 @@
                 }
               }
             },
-            "description": "请求来源不受信任"
+            "description": "权限不足"
           },
           "500": {
             "content": {
@@ -28068,16 +28059,16 @@
         },
         "security": [
           {
-            "refreshCookie": []
+            "bearerAuth": []
           }
         ],
-        "summary": "刷新 Token",
+        "summary": "锁屏解锁",
         "tags": [
           "认证"
         ],
-        "x-permission": "public",
-        "x-request-type": "RefreshTokenReq",
-        "x-response-type": "RefreshTokenRes"
+        "x-permission": "exempt",
+        "x-request-type": "UnlockScreenReq",
+        "x-response-type": "UnlockScreenRes"
       }
     },
     "/api/v1/admin/cms/article/delete": {

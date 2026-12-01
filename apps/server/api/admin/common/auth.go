@@ -23,17 +23,6 @@ type LoginRes struct {
 	SessionId          string   `json:"-"`
 }
 
-// RefreshTokenReq 刷新 Token 请求
-type RefreshTokenReq struct {
-	g.Meta `path:"/refresh" method:"post" tags:"认证" summary:"刷新 Token"`
-}
-
-// RefreshTokenRes 刷新 Token 响应
-type RefreshTokenRes struct {
-	Data   string `json:"data"`
-	Status int    `json:"status"`
-}
-
 // LogoutReq 退出登录请求
 type LogoutReq struct {
 	g.Meta `path:"/logout" method:"post" tags:"认证" summary:"退出登录" transaction:"service"`
@@ -41,6 +30,15 @@ type LogoutReq struct {
 
 // LogoutRes 退出登录响应
 type LogoutRes struct{}
+
+// UnlockScreenReq 锁屏解锁请求：由服务端核对当前账号的登录密码。
+type UnlockScreenReq struct {
+	g.Meta   `path:"/unlock" method:"post" tags:"认证" summary:"锁屏解锁" transaction:"service"`
+	Password string `json:"password" v:"required|max-length:128#请输入登录密码|密码不能超过128个字符"`
+}
+
+// UnlockScreenRes 锁屏解锁响应
+type UnlockScreenRes struct{}
 
 // GetAccessCodesReq 获取权限码请求
 type GetAccessCodesReq struct {

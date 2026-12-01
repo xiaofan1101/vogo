@@ -11,7 +11,12 @@ import { accessRoutes, coreRouteNames } from '#/router/routes';
 import { useAuthStore } from '#/store';
 
 import { generateAccess } from './access';
-import { canOpenPage, resolveAccessibleHomePath, resolveLoginRedirect } from './login-landing';
+import {
+  canOpenPage,
+  decodeInAppPath,
+  resolveAccessibleHomePath,
+  resolveLoginRedirect,
+} from './login-landing';
 
 const FORCE_PASSWORD_PATH = '/profile';
 const FORCE_PASSWORD_QUERY = { forcePassword: '1', tab: 'password' };
@@ -74,10 +79,11 @@ function setupAccessGuard(router: Router) {
             accessStore.accessRoutes,
           );
         }
-        return decodeURIComponent(
-          (to.query?.redirect as string) ||
-            userStore.userInfo?.homePath ||
-            preferences.app.defaultHomePath,
+        // 菜单尚未加载，无法按权限校验目标；只放行本应用内路径，进入后照常经过下面的权限检查。
+        return (
+          decodeInAppPath(to.query.redirect) ||
+          userStore.userInfo?.homePath ||
+          preferences.app.defaultHomePath
         );
       }
       return true;

@@ -376,31 +376,6 @@ func TestRenderOpenAPIAllowsArbitraryJSONValuesInAnyMaps(t *testing.T) {
 	})
 }
 
-func TestRenderOpenAPIDocumentsRefreshTokenBrowserContract(t *testing.T) {
-	gtest.C(t, func(t *gtest.T) {
-		doc := generatedOpenAPIDocument(t)
-		refreshCookie := nestedMap(t, doc, "components", "securitySchemes", "refreshCookie")
-		t.Assert(refreshCookie["type"], "apiKey")
-		t.Assert(refreshCookie["in"], "cookie")
-		t.Assert(refreshCookie["name"], "jwt")
-
-		refresh := operation(t, doc, "POST", "/api/v1/admin/auth/refresh")
-		security := refresh["security"].([]interface{})
-		t.Assert(len(security), 1)
-		securityRequirement := security[0].(map[string]interface{})
-		t.Assert(securityRequirement["refreshCookie"] != nil, true)
-
-		parameters := refresh["parameters"].([]interface{})
-		origin := parameter(t, parameters, "Origin")
-		t.Assert(origin["in"], "header")
-		t.Assert(origin["required"], true)
-
-		responses := nestedMap(t, refresh, "responses")
-		t.Assert(nestedMap(t, responses, "401")["description"], "身份认证失败")
-		t.Assert(nestedMap(t, responses, "403")["description"], "请求来源不受信任")
-	})
-}
-
 func TestRenderOpenAPIDocumentsLogoutAsOptionalBearer(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		doc := generatedOpenAPIDocument(t)

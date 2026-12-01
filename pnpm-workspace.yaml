@@ -27,7 +27,8 @@ strictPeerDependencies: false
 autoInstallPeers: true
 dedupePeerDependents: true
 verifyDepsBeforeRun: false
-minimumReleaseAge: 0
+# 新解析依赖时只接受发布满 1440 分钟（1 天）的版本，降低刚被投毒的版本进入锁文件的机会。
+minimumReleaseAge: 1440
 
 overrides:
   '@ast-grep/napi': 'catalog:'

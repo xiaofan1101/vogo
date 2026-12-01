@@ -15,7 +15,6 @@ func TestSecurityAndCostSettingsAreLimitedByThePlatform(t *testing.T) {
 		"auth.singleSessionOnly":               LimitAtLeastPlatform,
 		"security.login.maxFailedAttempts":     LimitAtMostPlatform,
 		"auth.accessTokenExpireMinutes":        LimitAtMostPlatform,
-		"auth.refreshTokenExpireDays":          LimitAtMostPlatform,
 		"upload.maxSizeMb":                     LimitAtMostPlatform,
 		"upload.signUrlExpireSeconds":          LimitAtMostPlatform,
 		"export.retentionDays":                 LimitAtMostPlatform,

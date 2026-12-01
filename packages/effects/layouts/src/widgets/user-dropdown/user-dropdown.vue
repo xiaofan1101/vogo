@@ -44,7 +44,6 @@ import {
 import { useFullscreen, useMagicKeys, whenever } from '@vueuse/core';
 
 import { GlobalSearch } from '../global-search';
-import { LockScreenModal } from '../lock-screen';
 import { Notification } from '../notification';
 import { Preferences } from '../preferences';
 import { ThemeToggle } from '../theme-toggle';
@@ -119,9 +118,6 @@ const {
 const { refresh } = useRefresh();
 const { toggle: toggleFullscreen } = useFullscreen();
 const accessStore = useAccessStore();
-const [LockModal, lockModalApi] = useVbenModal({
-  connectedComponent: LockScreenModal,
-});
 const [LogoutModal, logoutModalApi] = useVbenModal({
   onConfirm() {
     handleSubmitLogout();
@@ -226,13 +222,10 @@ const enableLockScreenShortcutKey = computed(() => {
   return showLockInDropdown.value && globalLockScreenShortcutKey.value;
 });
 
+// 锁屏不设单独的锁屏密码：解锁时由服务端核对当前账号的登录密码。
 function handleOpenLock() {
-  lockModalApi.open();
-}
-
-function handleSubmitLock(lockScreenPassword: string) {
-  lockModalApi.close();
-  accessStore.lockScreen(lockScreenPassword);
+  openPopover.value = false;
+  accessStore.lockScreen();
 }
 
 function handleLogout() {
@@ -329,8 +322,6 @@ if (preferences.shortcutKeys.enable) {
 </script>
 
 <template>
-  <LockModal v-if="showLockInDropdown" :avatar="avatar" :text="text" @submit="handleSubmitLock" />
-
   <LogoutModal
     v-if="showLogoutInDropdown"
     :cancel-text="$t('common.cancel')"

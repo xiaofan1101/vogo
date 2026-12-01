@@ -5,6 +5,7 @@ import { computed, onMounted, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { IconifyIcon } from '@vben/icons';
+import { openWindow } from '@vben/utils';
 
 import { getCmsSiteApi, saveCmsSiteSectionApi } from '#/api/cms/site';
 import { $t } from '#/locales';
@@ -40,7 +41,7 @@ async function load() {
 }
 
 function previewSite() {
-  window.open('/', '_blank', 'noopener');
+  openWindow('/');
 }
 
 async function toggleSection(section: CmsSiteApi.Section, enabled: boolean) {

@@ -3,7 +3,7 @@ import type { Recordable, UserInfo } from '@vben/types';
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 
-import { LOGIN_PATH } from '@vben/constants';
+import { globalSearchHistoryKey, LOGIN_PATH } from '@vben/constants';
 import { preferences } from '@vben/preferences';
 import { resetAllStores, useAccessStore, useUserStore } from '@vben/stores';
 
@@ -14,6 +14,7 @@ import { getAccessCodesApi, getUserInfoApi, loginApi, logoutApi } from '#/api';
 import { type AuthApi, identityCallbackLoginApi, identityPasswordLoginApi } from '#/api/core/auth';
 import { invalidateDictOptions } from '#/composables/use-dict-options';
 import { $t } from '#/locales';
+import { resetRoutes } from '#/router';
 
 export const useAuthStore = defineStore('auth', () => {
   const accessStore = useAccessStore();
@@ -102,6 +103,9 @@ export const useAuthStore = defineStore('auth', () => {
       () => false,
     );
     resetAllStores();
+    // 移除上一个账号生成的动态路由和全局搜索历史，下一个账号登录时按自己的权限重新生成。
+    resetRoutes();
+    localStorage.removeItem(globalSearchHistoryKey());
     invalidateDictOptions();
     accessStore.setLoginExpired(false);
     if (!revoked) {

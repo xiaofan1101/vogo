@@ -1,3 +1,5 @@
+import { globalSearchHistoryKey } from '@vben/constants';
+
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -5,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   logoutApi: vi.fn(),
   replace: vi.fn(),
   resetAllStores: vi.fn(),
+  resetRoutes: vi.fn(),
   warning: vi.fn(),
 }));
 
@@ -33,6 +36,7 @@ vi.mock('#/api/core/auth', () => ({
 }));
 vi.mock('#/composables/use-dict-options', () => ({ invalidateDictOptions: vi.fn() }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
+vi.mock('#/router', () => ({ resetRoutes: mocks.resetRoutes }));
 
 const { useAuthStore } = await import('#/store/auth');
 
@@ -52,6 +56,16 @@ describe('logout', () => {
     );
     expect(mocks.warning).not.toHaveBeenCalled();
     expect(mocks.replace).toHaveBeenCalledOnce();
+  });
+
+  it('drops the previous account routes and global search history', async () => {
+    mocks.logoutApi.mockResolvedValue(undefined);
+    localStorage.setItem(globalSearchHistoryKey(), JSON.stringify([{ path: '/system/user' }]));
+
+    await useAuthStore().logout();
+
+    expect(mocks.resetRoutes).toHaveBeenCalledOnce();
+    expect(localStorage.getItem(globalSearchHistoryKey())).toBeNull();
   });
 
   it('still leaves this browser and warns when the server does not confirm the logout', async () => {

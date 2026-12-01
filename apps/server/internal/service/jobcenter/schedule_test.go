@@ -171,3 +171,23 @@ func TestScheduleValidationRejectsInvalidInputs(t *testing.T) {
 		}
 	}
 }
+
+// 修复前到期推进超过 maxMisfireAdvance 次就报错：租户停用 12 天后续费，一个每 10 秒运行的任务让整个租户的调度事务回滚，
+// 下一轮还是它排在最前，调度永久卡住。现在直接从当前时间算下一次触发，补跑和立即触发策略照常生效。
+func TestMisfireFarBehindJumpsToTheNextFutureTrigger(t *testing.T) {
+	spec := ScheduleSpec{Type: "fixed_interval", IntervalSeconds: 10, Timezone: "Asia/Shanghai"}
+	now := time.Now()
+	first := now.Add(-12 * 24 * time.Hour)
+	for policy, wantDue := range map[string]int{"ignore": 0, "fire_once": 1, "catch_up": 3} {
+		due, next, err := PlanMisfire(spec, policy, first, now, 3)
+		if err != nil {
+			t.Fatalf("%s: a schedule far behind must not fail: %v", policy, err)
+		}
+		if !next.After(now) || next.After(now.Add(10*time.Second)) {
+			t.Fatalf("%s: next trigger %s must be the first one after now %s", policy, next, now)
+		}
+		if len(due) != wantDue {
+			t.Fatalf("%s: due = %d, want %d", policy, len(due), wantDue)
+		}
+	}
+}

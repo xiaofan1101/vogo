@@ -167,54 +167,80 @@ func (s *Service) scheduleDueJobsTx(ctx context.Context, tx gdb.TX, tenantID str
 				tenantID, budget.created, len(jobs)-index)
 			break
 		}
-		spec := ScheduleSpec{Type: job.ScheduleType, CronExpression: job.CronExpression, IntervalSeconds: job.IntervalSeconds, Timezone: job.Timezone}
-		due, next, err := PlanScheduledTick(spec, job.MisfirePolicy, job.NextTriggerAt.Time, now, config.MisfireGrace, config.MisfireCatchUpLimit)
-		if err != nil {
-			return err
-		}
-		if job.ScheduleType == jobmodel.ScheduleTypeFixedDelay && len(due) > 1 {
-			due = due[:1]
-		}
-		if job.ScheduleType == jobmodel.ScheduleTypeFixedDelay && len(due) > 0 {
-			if _, err = tx.ExecContext(ctx, `UPDATE job_definition SET next_trigger_at=NULL,updated_at=NOW()
-				WHERE tenant_id=$1 AND id=$2`, tenantID, job.Id); err != nil {
-				return err
-			}
-		}
-		quarantined, triggered := false, 0
-		for _, scheduledAt := range due {
-			requestID := schedulerRequestID(job.Id, scheduledAt)
-			if _, err = s.triggerJobTx(ctx, tx, tenantID, job.Id, job.ScheduleType, requestID, map[string]any{}, 0, 0, &scheduledAt, true); err != nil {
-				if isJobQuotaExceeded(err) {
-					// 配额是租户级的瞬时状态，跳过本次（及本轮剩余补跑）而不隔离任务。
-					g.Log().Warningf(ctx, "任务中心调度触发超出配额，已跳过 tenant=%s job=%d scheduledAt=%s reason=%s",
-						tenantID, job.Id, scheduledAt.UTC().Format(time.RFC3339), err.Error())
-					break
-				}
-				if shouldSkipScheduledTriggerError(err) {
-					if _, quarantineErr := tx.ExecContext(ctx, `UPDATE job_definition
-						SET next_trigger_at=NULL,status='disabled',updated_at=NOW()
-						WHERE tenant_id=$1 AND id=$2`, tenantID, job.Id); quarantineErr != nil {
-						return quarantineErr
-					}
-					quarantined = true
-					break
-				}
-				return err
-			}
-			triggered++
-			budget.created++
-		}
-		// 固定延时任务没有成功触发（例如超出配额）时没有执行会在结束后回填下次时间，这里按计划推进。
-		if shouldAdvanceScheduledJob(quarantined, job.ScheduleType, triggered) {
-			_, err = tx.ExecContext(ctx, `UPDATE job_definition SET next_trigger_at=$3,updated_at=NOW()
-				WHERE tenant_id=$1 AND id=$2`, tenantID, job.Id, next)
-			if err != nil {
-				return err
+		// 每个到期任务在自己的保存点里调度：出错只回滚这个任务，记下原始错误并推迟到它的下一次触发，不回滚整个租户。
+		if err := tx.Transaction(ctx, func(jobCtx context.Context, jobTx gdb.TX) error {
+			return s.scheduleDueJobTx(jobCtx, jobTx, tenantID, job, now, config, &budget)
+		}); err != nil {
+			if skipErr := skipFailedScheduledJobTx(ctx, tx, tenantID, job, now, err); skipErr != nil {
+				return skipErr
 			}
 		}
 	}
 	return nil
+}
+
+// scheduleDueJobTx 按调度计划触发一个到期任务并推进它的下次触发时间。
+func (s *Service) scheduleDueJobTx(ctx context.Context, tx gdb.TX, tenantID string, job dueJobRow, now time.Time, config runtimeConfig, budget *schedulerTenantBudget) error {
+	spec := ScheduleSpec{Type: job.ScheduleType, CronExpression: job.CronExpression, IntervalSeconds: job.IntervalSeconds, Timezone: job.Timezone}
+	due, next, err := PlanScheduledTick(spec, job.MisfirePolicy, job.NextTriggerAt.Time, now, config.MisfireGrace, config.MisfireCatchUpLimit)
+	if err != nil {
+		return err
+	}
+	if job.ScheduleType == jobmodel.ScheduleTypeFixedDelay && len(due) > 1 {
+		due = due[:1]
+	}
+	if job.ScheduleType == jobmodel.ScheduleTypeFixedDelay && len(due) > 0 {
+		if _, err = tx.ExecContext(ctx, `UPDATE job_definition SET next_trigger_at=NULL,updated_at=NOW()
+			WHERE tenant_id=$1 AND id=$2`, tenantID, job.Id); err != nil {
+			return err
+		}
+	}
+	quarantined, triggered := false, 0
+	for _, scheduledAt := range due {
+		requestID := schedulerRequestID(job.Id, scheduledAt)
+		if _, err = s.triggerJobTx(ctx, tx, tenantID, job.Id, job.ScheduleType, requestID, map[string]any{}, 0, 0, &scheduledAt, true); err != nil {
+			if isJobQuotaExceeded(err) {
+				// 配额是租户级的瞬时状态，跳过本次（及本轮剩余补跑）而不隔离任务。
+				g.Log().Warningf(ctx, "任务中心调度触发超出配额，已跳过 tenant=%s job=%d scheduledAt=%s reason=%s",
+					tenantID, job.Id, scheduledAt.UTC().Format(time.RFC3339), err.Error())
+				break
+			}
+			if shouldSkipScheduledTriggerError(err) {
+				if _, quarantineErr := tx.ExecContext(ctx, `UPDATE job_definition
+					SET next_trigger_at=NULL,status='disabled',updated_at=NOW()
+					WHERE tenant_id=$1 AND id=$2`, tenantID, job.Id); quarantineErr != nil {
+					return quarantineErr
+				}
+				quarantined = true
+				break
+			}
+			return err
+		}
+		triggered++
+		budget.created++
+	}
+	// 固定延时任务没有成功触发（例如超出配额）时没有执行会在结束后回填下次时间，这里按计划推进。
+	if shouldAdvanceScheduledJob(quarantined, job.ScheduleType, triggered) {
+		_, err = tx.ExecContext(ctx, `UPDATE job_definition SET next_trigger_at=$3,updated_at=NOW()
+			WHERE tenant_id=$1 AND id=$2`, tenantID, job.Id, next)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// skipFailedScheduledJobTx 处理单个任务调度出错：记录原始错误，把下次触发推到当前时间之后，按它自己的周期再试；
+// 连下次触发时间都算不出来时清空下次触发时间，停止调度它，等编辑或重新启用时重新计算。
+func skipFailedScheduledJobTx(ctx context.Context, tx gdb.TX, tenantID string, job dueJobRow, now time.Time, cause error) error {
+	g.Log().Errorf(ctx, "任务中心调度单个任务失败，已跳过本次触发 tenant=%s job=%d error=%s", tenantID, job.Id, safelog.DiagnosticError(cause))
+	spec := ScheduleSpec{Type: job.ScheduleType, CronExpression: job.CronExpression, IntervalSeconds: job.IntervalSeconds, Timezone: job.Timezone}
+	var next any
+	if value, err := NextScheduledAt(spec, now); err == nil && !value.IsZero() {
+		next = value
+	}
+	_, err := tx.ExecContext(ctx, `UPDATE job_definition SET next_trigger_at=$3,updated_at=NOW() WHERE tenant_id=$1 AND id=$2`, tenantID, job.Id, next)
+	return err
 }
 
 func (s *Service) markTimedOutExecutionsTx(ctx context.Context, tx gdb.TX, tenantID string) error {
@@ -267,7 +293,7 @@ func (s *Service) recoverExpiredAttemptTx(ctx context.Context, tx gdb.TX, tenant
 		return nil
 	}
 	retryCount, retryInterval := snapshotInt(execution.DefinitionSnapshot, "retryCount", 0), snapshotInt(execution.DefinitionSnapshot, "retryIntervalSeconds", 0)
-	if retryable && ShouldRetry(attempt.AttemptNo, retryCount, terminalStatus) {
+	if retryable && execution.CancelRequestedAt == nil && ShouldRetry(attempt.AttemptNo, retryCount, terminalStatus) {
 		retryPreferredAgentID, err := s.selectRetryPreferredAgent(ctx, tx, tenantID, execution, attempt.AgentId)
 		if err != nil {
 			return err

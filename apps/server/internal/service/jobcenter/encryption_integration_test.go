@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -195,4 +196,95 @@ func readEncryptedRotationState(t *testing.T, ctx context.Context, s *Service, t
 		t.Fatalf("trigger payload decrypt failed: encrypted=%v err=%v", encrypted, decryptErr)
 	}
 	return gjson.New(state).MustToJsonString()
+}
+
+// 修复前加密迁移和启动预检都跳过已软删除的数据和已删除的租户：运维轮换密钥并删掉旧密钥后，从回收站恢复一条旧规则或任务，
+// 解密就会失败，结算和调度随之报错。现在迁移覆盖这些数据。
+func TestEncryptedPayloadRotationCoversSoftDeletedRowsAndDeletedTenants(t *testing.T) {
+	if os.Getenv("VOGO_RUN_DB_TESTS") != "1" {
+		t.Skip("set VOGO_RUN_DB_TESTS=1 to run PostgreSQL integration tests")
+	}
+	ctx := context.Background()
+	s := &Service{started: make(chan struct{}), config: defaultRuntimeConfig()}
+	// 先用旧密钥 v0 加密，再切换到主密钥 v1、把 v0 列为旧密钥：迁移应把旧密文改用 v1 重新加密。
+	const oldSecret = "abcdefghijklmnopqrstuvwxyz123456"
+	t.Setenv("VOGO_JOB_CENTER_AES_KEY", oldSecret)
+	t.Setenv("VOGO_JOB_CENTER_AES_KEY_ID", "v0")
+	t.Setenv("VOGO_JOB_CENTER_AES_PREVIOUS_KEYS", "")
+	oldKey, err := jobpayload.Key(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := time.Now().UTC().UnixNano()
+	tenantID := fmt.Sprintf("encdel_%d", base)
+	environmentID, jobID := int64(20), int64(2000)
+	code := fmt.Sprintf("enc_del_%d", base)
+	if err = s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
+		_, insertErr := tx.ExecContext(txCtx, `INSERT INTO public.tenant(id,name,schema_mode,schema_name,status) VALUES($1,$1,'shared','shared',1)`, tenantID)
+		return insertErr
+	}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = s.withAnyTenant(ctx, tenantID, func(tenantCtx context.Context, tx gdb.TX) error {
+			_, _ = tx.ExecContext(tenantCtx, "DELETE FROM job_definition WHERE tenant_id=$1", tenantID)
+			_, _ = tx.ExecContext(tenantCtx, "DELETE FROM agent_runtime_environment WHERE tenant_id=$1", tenantID)
+			return nil
+		})
+		_ = s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
+			_, deleteErr := tx.ExecContext(txCtx, "DELETE FROM public.tenant WHERE id=$1", tenantID)
+			return deleteErr
+		})
+	})
+	if err = s.withTenant(ctx, tenantID, func(tenantCtx context.Context, tx gdb.TX) error {
+		if _, err := tx.ExecContext(tenantCtx, `INSERT INTO agent_runtime_environment (id,tenant_id,code,name,is_default,status)
+			VALUES($1,$2,$3,$3,true,'enabled')`, environmentID, tenantID, code); err != nil {
+			return err
+		}
+		params, err := jobpayload.EncryptJSONObject(oldKey, tenantID, jobID, jobpayload.PurposeJobHandlerParams, map[string]any{"url": "https://example.com"})
+		if err != nil {
+			return err
+		}
+		// 软删除的任务，处理器参数还是旧密钥 v0 的密文。
+		_, err = tx.ExecContext(tenantCtx, `INSERT INTO job_definition
+			(id,tenant_id,runtime_environment_id,code,name,schedule_type,handler_type,handler_params,status,deleted_at)
+			VALUES($1,$2,$3,$4,$4,'none','http',$5::jsonb,'disabled',NOW())`, jobID, tenantID, environmentID, code, gjson.New(params).MustToJsonString())
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("VOGO_JOB_CENTER_AES_KEY", "12345678901234567890123456789012")
+	t.Setenv("VOGO_JOB_CENTER_AES_KEY_ID", "v1")
+	t.Setenv("VOGO_JOB_CENTER_AES_PREVIOUS_KEYS", `{"v0":"`+oldSecret+`"}`)
+	key, err := jobpayload.Key(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
+		_, updateErr := tx.ExecContext(txCtx, "UPDATE public.tenant SET deleted_at=NOW() WHERE id=$1", tenantID)
+		return updateErr
+	}); err != nil {
+		t.Fatal(err)
+	}
+	tenants, err := allTenantIds(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(tenants, tenantID) {
+		t.Fatal("a deleted tenant can be restored from the recycle bin, so its payloads must be migrated too")
+	}
+	if err = s.rotateTenantEncryptedPayloads(ctx, key, tenantID); err != nil {
+		t.Fatal(err)
+	}
+	var params string
+	if err = s.withAnyTenant(ctx, tenantID, func(tenantCtx context.Context, tx gdb.TX) error {
+		value, err := tx.Ctx(tenantCtx).GetValue("SELECT handler_params::text FROM job_definition WHERE tenant_id=$1 AND id=$2", tenantID, jobID)
+		params = value.String()
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if keyID := gjson.New(params).Get("$vogoEncrypted.keyId").String(); keyID != "v1" {
+		t.Fatalf("a soft-deleted job must be re-encrypted with the primary key, key id = %q", keyID)
+	}
 }

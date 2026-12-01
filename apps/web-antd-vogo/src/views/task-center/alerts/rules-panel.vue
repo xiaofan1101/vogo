@@ -347,7 +347,11 @@ useFieldAccess('job-center:alert');
           />
         </a-form-item>
         <a-form-item
-          :extra="$t('task-center.alertRules.emailReceiversHelp')"
+          :extra="
+            selectedChannel === 'webhook'
+              ? $t('task-center.alertRules.webhookReceiversHelp')
+              : $t('task-center.alertRules.emailReceiversHelp')
+          "
           :label="receiverLabel"
           name="receivers"
           :rules="receiverRules"

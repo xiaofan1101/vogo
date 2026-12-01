@@ -2,7 +2,6 @@ package monitor
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -129,9 +128,10 @@ func TestMonitorAlertTestEmailCountsTowardTheTenantBudgetPostgres(t *testing.T) 
 func TestMonitorAlertEmailDeliveriesAreScreenedPostgres(t *testing.T) {
 	tenant := newMonitorAlertTenant(t)
 	outsider := insertQueuedMonitorEmail(t, tenant.id, "outsider@example.net")
-	if err := Monitor().ProcessAlertDeliveries(context.Background()); err != nil && !errors.Is(err, context.Canceled) {
-		t.Logf("delivery errors: %v", err)
+	if err := Monitor().ProcessAlertDeliveries(context.Background()); err != nil {
+		t.Fatal(err)
 	}
+	monitorAlertDispatcher.Wait()
 	if status, reason := deliveryState(t, outsider); status != "cancelled" || !strings.Contains(reason, "本租户启用用户") {
 		t.Fatalf("an email to an outside address = %s %q, want cancelled", status, reason)
 	}
@@ -139,8 +139,9 @@ func TestMonitorAlertEmailDeliveriesAreScreenedPostgres(t *testing.T) {
 	useUpTenantAlertEmailBudget(t, tenant.id, 100)
 	overBudget := insertQueuedMonitorEmail(t, tenant.id, tenant.email)
 	if err := Monitor().ProcessAlertDeliveries(context.Background()); err != nil {
-		t.Logf("delivery errors: %v", err)
+		t.Fatal(err)
 	}
+	monitorAlertDispatcher.Wait()
 	if status, reason := deliveryState(t, overBudget); status != "cancelled" || !strings.Contains(reason, "上限") {
 		t.Fatalf("an email over the hourly budget = %s %q, want cancelled", status, reason)
 	}
@@ -194,6 +195,7 @@ func TestDisabledTenantsAreNotEvaluatedOrDeliveredPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = Monitor().EvaluateAlerts(ctx)
+	monitorAlertDispatcher.Wait()
 	evaluated, err := g.DB().GetValue(ctx, "SELECT last_evaluated_at FROM shared.monitor_alert_rule WHERE id=$1", rule)
 	if err != nil {
 		t.Fatal(err)
@@ -299,38 +301,6 @@ func TestMonitorAlertDispatchReleasesDeliveriesAfterTheTenantBudgetPostgres(t *t
 	}
 }
 
-func TestMonitorAlertTenantsAreDispatchedConcurrently(t *testing.T) {
-	release := make(chan struct{})
-	finished := make(chan string, 3)
-	done := make(chan error, 1)
-	go func() {
-		done <- runMonitorTenantsConcurrently([]string{"slow", "fast", "failing"}, 2, func(tenant string) error {
-			if tenant == "slow" {
-				<-release
-			}
-			finished <- tenant
-			if tenant == "failing" {
-				return errors.New("boom")
-			}
-			return nil
-		})
-	}()
-	for _, want := range []string{"fast", "failing"} {
-		select {
-		case got := <-finished:
-			if got != want {
-				t.Fatalf("finished %s, want %s while the slow tenant is still running", got, want)
-			}
-		case <-time.After(2 * time.Second):
-			t.Fatal("a slow tenant blocked the others")
-		}
-	}
-	close(release)
-	if err := <-done; err == nil || !strings.Contains(err.Error(), "failing") {
-		t.Fatalf("the failing tenant must be reported, got %v", err)
-	}
-}
-
 // 测试邮件登记后进程中断时停在“发送中”：超时后取消，不能被当成告警投递重新领取，也不能一直占着额度。
 func TestStaleTestEmailIsCancelledNotRequeuedPostgres(t *testing.T) {
 	tenant := newMonitorAlertTenant(t)
@@ -348,18 +318,5 @@ func TestStaleTestEmailIsCancelledNotRequeuedPostgres(t *testing.T) {
 	}
 	if status, reason := deliveryState(t, id); status != "cancelled" || !strings.Contains(reason, "测试邮件") {
 		t.Fatalf("a stale test email = %s %q, want cancelled", status, reason)
-	}
-}
-
-// 投递在各租户自己的 goroutine 里运行，一个租户的 panic 不能让整个进程退出。
-func TestMonitorAlertTenantPanicIsRecovered(t *testing.T) {
-	err := runMonitorTenantsConcurrently([]string{"panicking", "healthy"}, 2, func(tenant string) error {
-		if tenant == "panicking" {
-			panic("boom")
-		}
-		return nil
-	})
-	if err == nil || !strings.Contains(err.Error(), "panicking") {
-		t.Fatalf("the panic must be reported as the tenant's error, got %v", err)
 	}
 }

@@ -138,6 +138,11 @@ type jobDependencyChild struct {
 // 子任务（已存在时）和每个父任务按操作人的数据范围加行锁，范围外或已删除即拒绝；子任务是脚本或命令类时要求脚本任务权限，
 // 因为依赖触发子任务时不再复核操作人；任一父任务不能是子任务自身或其后代，否则形成环。
 func authorizeJobDependenciesTx(ctx context.Context, tx gdb.TX, tenantID string, child jobDependencyChild, parentIDs []int64) error {
+	// 成环检查读的是整个租户的依赖图：只锁新依赖两端的任务挡不住两次并发保存各自加一条边、合起来成环。
+	// 依赖图的修改按租户串行，后提交的一方能看到先提交的边。
+	if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,0))", tenantID+":job-dependency-graph"); err != nil {
+		return err
+	}
 	lockIDs := make([]int64, 0, len(parentIDs)+1)
 	if child.Persisted {
 		lockIDs = append(lockIDs, child.Id)
@@ -165,6 +170,17 @@ func authorizeJobDependenciesTx(ctx context.Context, tx gdb.TX, tenantID string,
 	}
 	if err := ensureScriptJobPermission(ctx, child.HandlerType); err != nil {
 		return err
+	}
+	// 父任务行已加锁，同一父任务的并发新增在这里串行，计数不会被并发绕过。
+	for _, parentID := range parentIDs {
+		children, err := tx.Model(dao.JobDependency.Table()).Ctx(ctx).
+			Where(do.JobDependency{TenantId: tenantID, ParentJobId: parentID}).WhereNot("child_job_id", child.Id).Count()
+		if err != nil {
+			return err
+		}
+		if children >= maxJobChildDependencies {
+			return inputErrorf("父任务的子任务不能超过 %d 个，请拆分为中间任务", maxJobChildDependencies)
+		}
 	}
 	for _, parentID := range parentIDs {
 		createsCycle, err := tx.Ctx(ctx).GetValue(`WITH RECURSIVE descendants(id) AS (
@@ -380,6 +396,13 @@ func (s *Service) JobSave(ctx context.Context, input jobmodel.JobSaveInput) (int
 			jobDependencyChild{Id: input.Id, HandlerType: input.HandlerType, Persisted: !creating}, parentIDs); err != nil {
 			return err
 		}
+		if !creating {
+			next := jobScheduleState{Active: input.Enabled && input.ScheduleType != "none", Type: input.ScheduleType,
+				Cron: strings.TrimSpace(input.CronExpression), Timezone: input.Timezone, Interval: input.IntervalSeconds}
+			if err := ensureScheduleChangeAllowedTx(txCtx, tx, tenantId, userId, input.Id, next); err != nil {
+				return err
+			}
+		}
 		configuration, err := loadTaskConfigurationTx(txCtx, tx, tenantId, input.EnvironmentId, true)
 		if err != nil {
 			return err
@@ -510,6 +533,11 @@ func (s *Service) JobStatus(ctx context.Context, ids []int64, enabled bool) erro
 			if row.Id == 0 {
 				return permissionError("任务不存在或无权访问")
 			}
+			if enabled && row.ScheduleType != "none" && row.Status != jobmodel.StatusEnabled {
+				if err := ensureScriptDescendantPermissionTx(txCtx, tx, tenantId, userId, row.Id); err != nil {
+					return err
+				}
+			}
 			if enabled {
 				configuration, err := loadTaskConfigurationTx(txCtx, tx, tenantId, row.RuntimeEnvironmentId, true)
 				if err != nil {
@@ -550,4 +578,52 @@ func (s *Service) JobStatus(ctx context.Context, ids []int64, enabled bool) erro
 		}
 		return nil
 	})
+}
+
+// jobScheduleState 是任务的调度是否生效及其规则；只有它变化时，保存任务才相当于“设置调度”。
+type jobScheduleState struct {
+	Active               bool
+	Type, Cron, Timezone string
+	Interval             int
+}
+
+// ensureScheduleChangeAllowedTx 在保存后调度生效、且调度状态或规则与当前不同时，复核脚本后代权限（见 ensureScriptDescendantPermissionTx）。
+func ensureScheduleChangeAllowedTx(ctx context.Context, tx gdb.TX, tenantID string, userID, jobID int64, next jobScheduleState) error {
+	if !next.Active {
+		return nil
+	}
+	var row entity.JobDefinition
+	if err := optionalScanError(tx.Model(dao.JobDefinition.Table()).Ctx(ctx).
+		Fields("status,schedule_type,cron_expression,interval_seconds,timezone").
+		Where(do.JobDefinition{Id: jobID, TenantId: tenantID}).Scan(&row)); err != nil {
+		return err
+	}
+	current := jobScheduleState{Active: row.Status == jobmodel.StatusEnabled && row.ScheduleType != "none", Type: row.ScheduleType,
+		Cron: strings.TrimSpace(row.CronExpression), Timezone: row.Timezone, Interval: row.IntervalSeconds}
+	if current == next {
+		return nil
+	}
+	return ensureScriptDescendantPermissionTx(ctx, tx, tenantID, userID, jobID)
+}
+
+// ensureScriptDescendantPermissionTx：调度触发会经依赖链带起脚本或命令类后代（见 triggerOriginAllowsScripts），
+// 因此给带有启用的脚本或命令类后代的任务设置、修改调度，或启用带调度的这类任务，都要求脚本任务权限。
+func ensureScriptDescendantPermissionTx(ctx context.Context, tx gdb.TX, tenantID string, userID, jobID int64) error {
+	allowed, err := systemservice.Menu().HasAnyAccessCode(ctx, userID, []string{"job-center:job:script"})
+	if err != nil || allowed {
+		return err
+	}
+	hasScriptDescendant, err := tx.Ctx(ctx).GetValue(`WITH RECURSIVE descendants(id) AS (
+			SELECT child_job_id FROM job_dependency WHERE tenant_id=? AND parent_job_id=? AND status='enabled' AND deleted_at IS NULL
+			UNION SELECT d.child_job_id FROM job_dependency d JOIN descendants x ON d.parent_job_id=x.id
+			WHERE d.tenant_id=? AND d.status='enabled' AND d.deleted_at IS NULL
+		) SELECT EXISTS(SELECT 1 FROM descendants x JOIN job_definition j ON j.id=x.id AND j.tenant_id=? AND j.deleted_at IS NULL
+			WHERE j.status='enabled' AND j.handler_type IN (?))`, tenantID, jobID, tenantID, tenantID, trustedExecutionHandlerTypes())
+	if err != nil {
+		return err
+	}
+	if hasScriptDescendant.Bool() {
+		return permissionError("该任务的下游有脚本或命令类任务，设置调度或启用调度需要脚本任务权限")
+	}
+	return nil
 }

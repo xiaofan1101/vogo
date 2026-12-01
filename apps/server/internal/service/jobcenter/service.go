@@ -20,6 +20,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/model/do"
+	"vogo/internal/security/safelog"
 	"vogo/internal/tenancy"
 )
 
@@ -148,13 +149,26 @@ func traceIdFromContext(ctx context.Context) string {
 }
 
 func (s *Service) withTenant(ctx context.Context, tenantId string, fn func(context.Context, gdb.TX) error) error {
+	return s.withTenantRoute(ctx, tenantId, false, fn)
+}
+
+// withAnyTenant 与 withTenant 相同，但已删除（可从回收站恢复）的租户也能进入。只用于加密迁移这类
+// 必须覆盖全部存量数据的维护任务。
+func (s *Service) withAnyTenant(ctx context.Context, tenantId string, fn func(context.Context, gdb.TX) error) error {
+	return s.withTenantRoute(ctx, tenantId, true, fn)
+}
+
+func (s *Service) withTenantRoute(ctx context.Context, tenantId string, includeDeleted bool, fn func(context.Context, gdb.TX) error) error {
 	var route struct {
 		Id         string `json:"id"`
 		SchemaMode string `json:"schema_mode"`
 		SchemaName string `json:"schema_name"`
 	}
-	if err := optionalScanError(dbmodel.Public(ctx, dao.Tenant).
-		Fields("id,schema_mode,schema_name").Where(do.Tenant{Id: tenantId}).Scan(&route)); err != nil {
+	query := dbmodel.Public(ctx, dao.Tenant).Fields("id,schema_mode,schema_name").Where(do.Tenant{Id: tenantId})
+	if includeDeleted {
+		query = query.Unscoped()
+	}
+	if err := optionalScanError(query.Scan(&route)); err != nil {
 		return err
 	}
 	if route.Id == "" {
@@ -276,34 +290,9 @@ func runTenantBatch(ctx context.Context, operation string, tenantIds []string, f
 	failures := make([]error, 0)
 	for _, tenantId := range tenantIds {
 		if err := fn(tenantId); err != nil {
-			g.Log().Errorf(ctx, "任务中心租户批处理失败 operation=%s tenant=%s", operation, tenantId)
+			g.Log().Errorf(ctx, "任务中心租户批处理失败 operation=%s tenant=%s error=%s", operation, tenantId, safelog.DiagnosticError(err))
 			failures = append(failures, fmt.Errorf("%s tenant %s failed", operation, tenantId))
 		}
 	}
-	return errors.Join(failures...)
-}
-
-// runTenantBatchConcurrently 与 runTenantBatch 语义相同，但最多同时处理 concurrency 个租户，
-// 一个租户的慢操作不会推迟其他租户。失败汇总按租户顺序排列，只含操作名和租户 ID。
-func runTenantBatchConcurrently(ctx context.Context, operation string, tenantIds []string, concurrency int, fn func(string) error) error {
-	concurrency = max(1, min(concurrency, len(tenantIds)))
-	failures := make([]error, len(tenantIds))
-	slots := make(chan struct{}, concurrency)
-	var wg sync.WaitGroup
-	for index, tenantId := range tenantIds {
-		slots <- struct{}{}
-		wg.Add(1)
-		go func(index int, tenantId string) {
-			defer func() {
-				<-slots
-				wg.Done()
-			}()
-			if err := fn(tenantId); err != nil {
-				g.Log().Errorf(ctx, "任务中心租户批处理失败 operation=%s tenant=%s", operation, tenantId)
-				failures[index] = fmt.Errorf("%s tenant %s failed", operation, tenantId)
-			}
-		}(index, tenantId)
-	}
-	wg.Wait()
 	return errors.Join(failures...)
 }

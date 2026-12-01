@@ -247,6 +247,11 @@ func (h *httpHandler) validateIP(ip net.IP) error {
 	if ip == nil {
 		return errors.New("HTTP target resolved to an invalid address")
 	}
+	for _, network := range neverAllowedNetworks {
+		if network.Contains(ip) {
+			return fmt.Errorf("HTTP target address %s is not allowed", ip.String())
+		}
+	}
 	for _, network := range h.allowed {
 		if network.Contains(ip) {
 			return nil
@@ -257,6 +262,21 @@ func (h *httpHandler) validateIP(ip net.IP) error {
 	}
 	return nil
 }
+
+// neverAllowedNetworks 是任何 allowedCidrs 都不能放开的地址，与服务端出站策略（outboundhttp 的 neverAllowedPrefixes）中
+// 嵌入或转换 IPv4、以及保留不用的网段一致：NAT64（64:ff9b::/96、64:ff9b:1::/48）、6to4（2002::/16）、Teredo 等
+// （2001::/23）把内网 IPv4 嵌在 IPv6 里，Go 的 IsPrivate 认不出来；0.0.0.0/8、240.0.0.0/4、::/128、100::/64 不是合法目标。
+// 回环和链路本地地址仍可由 allowedCidrs 显式放开，用于调用本机服务。
+var neverAllowedNetworks = mustNetworks(
+	"0.0.0.0/8",
+	"240.0.0.0/4",
+	"::/128",
+	"64:ff9b::/96",
+	"64:ff9b:1::/48",
+	"100::/64",
+	"2001::/23",
+	"2002::/16",
+)
 
 var blockedNetworks = mustNetworks(
 	"100.64.0.0/10",

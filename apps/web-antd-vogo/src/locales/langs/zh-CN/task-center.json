@@ -159,6 +159,7 @@
     "emailReceiverPlaceholder": "输入邮箱后按回车，例如 ops{'@'}example.com",
     "emailReceivers": "邮箱收件人",
     "emailReceiversHelp": "每条规则最多 20 个接收人；邮件接收人必须是本租户已启用用户的邮箱",
+    "webhookReceiversHelp": "每条规则最多 20 个接收人；Webhook 地址只显示协议和主机，编辑时保留掩码即沿用原地址，删除后重新输入可替换",
     "events": "告警事件",
     "name": "规则名称",
     "receivers": "接收人",

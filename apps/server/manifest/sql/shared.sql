@@ -1479,6 +1479,8 @@ CREATE TABLE shared.job_execution (
     finished_at timestamp with time zone,
     timeout_at timestamp with time zone,
     requested_by bigint,
+    script_dependents_allowed boolean DEFAULT false NOT NULL,
+    cancel_requested_at timestamp with time zone,
     trace_id character varying(128) DEFAULT ''::character varying NOT NULL,
     created_by bigint,
     updated_by bigint,

@@ -93,7 +93,9 @@ func (s *Service) AlertRuleList(ctx context.Context, input jobmodel.AlertRuleLis
 				if decryptErr != nil {
 					return nil, decryptErr
 				}
-				if !canManageReceivers {
+				if item.Channel == alertChannelWebhook {
+					receiver = maskWebhookReceiver(key, tenantId, row.Id, receiver)
+				} else if !canManageReceivers {
 					receiver = maskAlertReceiver(item.Channel, receiver)
 				}
 				item.Receivers = append(item.Receivers, receiver)
@@ -222,6 +224,15 @@ func (s *Service) AlertRuleSave(ctx context.Context, input jobmodel.AlertRuleSav
 	if err != nil {
 		return 0, err
 	}
+	if input.Id > 0 {
+		existing, accessErr := ensureAlertRuleAccess(ctx, input.Id)
+		if accessErr != nil {
+			return 0, accessErr
+		}
+		if input.Receivers, err = restoreMaskedWebhookReceivers(ctx, *existing, input.Channel, input.Receivers); err != nil {
+			return 0, err
+		}
+	}
 	channel, receivers, err := normalizeAlertTargets(input.Channel, input.Receivers)
 	if err != nil {
 		return 0, err
@@ -289,7 +300,14 @@ func (s *Service) AlertRuleSave(ctx context.Context, input jobmodel.AlertRuleSav
 			if affected, _ := result.RowsAffected(); affected == 0 {
 				return businessError("告警规则不存在")
 			}
-			return nil
+			if !input.Enabled {
+				return cancelAlertRuleEventsTx(ctx, tx, tenantId, []int64{input.Id}, nil, "告警规则已停用")
+			}
+			keep := &alertEventTargets{Channel: channel, Fingerprints: make([]string, 0, len(receivers))}
+			for _, receiver := range receivers {
+				keep.Fingerprints = append(keep.Fingerprints, alertReceiverFingerprint(key, tenantId, input.Id, channel, receiver))
+			}
+			return cancelAlertRuleEventsTx(ctx, tx, tenantId, []int64{input.Id}, keep, "接收人已从告警规则中移除")
 		}
 		data.Id, data.CreatedBy = input.Id, userId
 		_, err := dao.JobAlertRule.Ctx(ctx).TX(tx).Data(data).Insert()
@@ -323,6 +341,9 @@ func (s *Service) AlertRuleDelete(ctx context.Context, ids []int64) error {
 			if _, err = model.Delete(); err != nil {
 				return err
 			}
+			if err = cancelAlertRuleEventsTx(txCtx, tx, tenantID, []int64{id}, nil, "告警规则已删除"); err != nil {
+				return err
+			}
 		}
 		return nil
 	})
@@ -338,13 +359,93 @@ func (s *Service) AlertRuleStatus(ctx context.Context, ids []int64, enabled bool
 			return err
 		}
 	}
-	result, err := dao.JobAlertRule.Ctx(ctx).Where(do.JobAlertRule{TenantId: tenantIdFromContext(ctx)}).WhereIn("id", ids).
-		Data(do.JobAlertRule{Status: normalizeStatus(enabled), UpdatedBy: userIdFromContext(ctx)}).Update()
+	tenantID := tenantIdFromContext(ctx)
+	return s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
+		result, err := dao.JobAlertRule.Ctx(txCtx).TX(tx).Where(do.JobAlertRule{TenantId: tenantID}).WhereIn("id", ids).
+			Data(do.JobAlertRule{Status: normalizeStatus(enabled), UpdatedBy: userIdFromContext(ctx)}).Update()
+		if err != nil {
+			return err
+		}
+		if affected, _ := result.RowsAffected(); affected != int64(len(ids)) {
+			return businessError("部分告警规则不存在")
+		}
+		if enabled {
+			return nil
+		}
+		return cancelAlertRuleEventsTx(txCtx, tx, tenantID, ids, nil, "告警规则已停用")
+	})
+}
+
+// alertEventTargets 是规则当前的渠道和接收人指纹。
+type alertEventTargets struct {
+	Channel      string
+	Fingerprints []string
+}
+
+// cancelAlertRuleEventsTx 取消规则排队中和等待重试的事件：规则删除、停用后，或接收人被移出规则后，旧事件不再对外发送
+// （与系统监控的 cancelMonitorRuleDeliveriesTx 一致）。keep 不为空时只取消渠道不同或接收人已不在规则里的事件。
+// 正在发送的事件不动。
+func cancelAlertRuleEventsTx(ctx context.Context, tx gdb.TX, tenantID string, ruleIDs []int64, keep *alertEventTargets, reason string) error {
+	model := tx.Model(dao.JobAlertEvent.Table()).Ctx(ctx).Where(do.JobAlertEvent{TenantId: tenantID}).
+		WhereIn("rule_id", ruleIDs).WhereIn("status", []string{alertStatusQueued, alertStatusFailed})
+	if keep != nil {
+		model = model.Where("(channel<>? OR COALESCE(payload->>'receiverFingerprint','') NOT IN(?))", keep.Channel, keep.Fingerprints)
+	}
+	_, err := model.Data(do.JobAlertEvent{Status: alertStatusCancelled, ErrorMessage: reason, UpdatedBy: userIdFromContext(ctx)}).Update()
+	return err
+}
+
+// maskWebhookReceiver 只保留协议和主机，再附上接收人指纹的前 8 位：路径和查询串里常有机器人令牌，对任何人都不回显；
+// 指纹让同一主机下的多个地址可以区分，编辑时原样提交掩码即保留原地址（见 restoreMaskedWebhookReceivers）。
+func maskWebhookReceiver(key []byte, tenantID string, ruleID int64, receiver string) string {
+	fingerprint := alertReceiverFingerprint(key, tenantID, ruleID, alertChannelWebhook, receiver)
+	if len(fingerprint) > 8 {
+		fingerprint = fingerprint[:8]
+	}
+	return maskAlertReceiver(alertChannelWebhook, receiver) + "#" + fingerprint
+}
+
+// restoreMaskedWebhookReceivers 把编辑时原样提交的掩码换回规则里保存的 Webhook 地址；其他接收人原样返回，
+// 由保存时的格式和网络校验处理（掩码带片段，换不回来时会被拒绝）。
+func restoreMaskedWebhookReceivers(ctx context.Context, rule entity.JobAlertRule, channel string, submitted []string) ([]string, error) {
+	if strings.TrimSpace(channel) != alertChannelWebhook || rule.Channel != alertChannelWebhook {
+		return submitted, nil
+	}
+	key, err := jobpayload.Key(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if affected, _ := result.RowsAffected(); affected != int64(len(ids)) {
-		return businessError("部分告警规则不存在")
+	stored := make(map[string]string)
+	for _, ciphertext := range jsonStringArray(rule.Receivers) {
+		receiver, _, decryptErr := jobpayload.DecryptText(key, rule.TenantId, rule.Id, jobpayload.PurposeAlertRuleReceiver, ciphertext)
+		if decryptErr != nil {
+			return nil, decryptErr
+		}
+		stored[maskWebhookReceiver(key, rule.TenantId, rule.Id, receiver)] = receiver
 	}
-	return nil
+	restored := make([]string, 0, len(submitted))
+	for _, receiver := range submitted {
+		if original, ok := stored[strings.TrimSpace(receiver)]; ok {
+			receiver = original
+		}
+		restored = append(restored, receiver)
+	}
+	return restored, nil
+}
+
+// alertRuleTargets 返回规则当前的渠道和全部接收人指纹。
+func alertRuleTargets(ctx context.Context, rule entity.JobAlertRule) (alertEventTargets, error) {
+	targets := alertEventTargets{Channel: rule.Channel}
+	key, err := jobpayload.Key(ctx)
+	if err != nil {
+		return targets, err
+	}
+	for _, ciphertext := range jsonStringArray(rule.Receivers) {
+		receiver, _, decryptErr := jobpayload.DecryptText(key, rule.TenantId, rule.Id, jobpayload.PurposeAlertRuleReceiver, ciphertext)
+		if decryptErr != nil {
+			return targets, decryptErr
+		}
+		targets.Fingerprints = append(targets.Fingerprints, alertReceiverFingerprint(key, rule.TenantId, rule.Id, rule.Channel, receiver))
+	}
+	return targets, nil
 }

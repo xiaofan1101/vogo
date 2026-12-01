@@ -206,3 +206,20 @@ func TestRegistryHotConfigurationReplacesHTTPCIDRAndResponseLimit(t *testing.T) 
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(request *http.Request) (*http.Response, error) { return f(request) }
+
+// 修复前只靠 Go 的 IsPrivate 等判断，NAT64（64:ff9b::/96）、6to4、Teredo 这类把 IPv4 嵌进 IPv6 的地址被当成公网放行：
+// 在开了 NAT64 的网络里，64:ff9b::a00:5 实际连到 10.0.0.5。这些地址任何 allowedCidrs 都不能放开。
+func TestHTTPHandlerNeverAllowsAddressTranslationRanges(t *testing.T) {
+	for _, allowed := range [][]string{nil, {"0.0.0.0/0", "::/0"}} {
+		handler, err := NewHTTPHandler(HTTPOptions{Timeout: time.Second, MaxResponseBytes: 1024, AllowedCIDRs: allowed})
+		if err != nil {
+			t.Fatal(err)
+		}
+		typed := handler.(*httpHandler)
+		for _, target := range []string{"64:ff9b::a00:5", "64:ff9b:1::a00:5", "2002:a00:5::1", "2001:0:4136:e378::1", "100::1", "0.1.2.3", "240.0.0.1", "::"} {
+			if err := typed.validateIP(net.ParseIP(target)); err == nil {
+				t.Errorf("allowed=%v accepted the translation or reserved address %s", allowed, target)
+			}
+		}
+	}
+}

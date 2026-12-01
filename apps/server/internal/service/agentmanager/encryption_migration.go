@@ -102,13 +102,15 @@ func (s *Service) gatewayRecordForEncryptionMigration(ctx context.Context) (gate
 	return gatewayCertificateRecord{}, exists, err
 }
 
+// forEachAgentManagerEncryptionTenant 遍历全部租户，包括已删除、可从回收站恢复的租户；迁移和预检同样覆盖已软删除的
+// CA 和配置，否则移除旧密钥后再恢复这些数据就无法解密。
 func (s *Service) forEachAgentManagerEncryptionTenant(ctx context.Context, visit func(string) error) error {
 	cursor := ""
 	for {
 		var tenants []agentManagerEncryptionTenant
 		if err := g.DB().Ctx(ctx).Raw(`
 			SELECT id FROM public.tenant
-			 WHERE deleted_at IS NULL AND id>$1
+			 WHERE id>$1
 			 ORDER BY id
 			 LIMIT $2
 		`, cursor, agentManagerEncryptionMigrationBatchSize).Scan(&tenants); err != nil {
@@ -135,9 +137,9 @@ func (s *Service) inspectTenantEncryptionKeyring(ctx context.Context, keyring ag
 	for {
 		processed := 0
 		batch := agentManagerEncryptionMigrationStats{}
-		err := s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
+		err := s.withAnyTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 			var rows []entity.AgentCertificateAuthority
-			if err := tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
+			if err := tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).Unscoped().
 				Fields("id,private_key_ciphertext").Where("tenant_id", tenantID).
 				Where("id>?", cursor).Order("id ASC").
 				Limit(agentManagerEncryptionMigrationBatchSize).Scan(&rows); err != nil {
@@ -178,9 +180,9 @@ func (s *Service) inspectTenantEncryptionKeyring(ctx context.Context, keyring ag
 	for {
 		processed := 0
 		batch := agentManagerEncryptionMigrationStats{}
-		err := s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
+		err := s.withAnyTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 			var rows []entity.AgentConfiguration
-			if err := tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).
+			if err := tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).Unscoped().
 				Fields("id,settings").Where("tenant_id", tenantID).
 				Where("id>?", cursor).Order("id ASC").
 				Limit(agentManagerEncryptionMigrationBatchSize).Scan(&rows); err != nil {
@@ -323,9 +325,9 @@ func (s *Service) migrateTenantEncryptionKeyring(ctx context.Context, keyring ag
 	for {
 		processed := 0
 		batch := agentManagerEncryptionMigrationStats{}
-		err := s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
+		err := s.withAnyTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 			var rows []entity.AgentCertificateAuthority
-			if err := tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
+			if err := tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).Unscoped().
 				Fields("id,private_key_ciphertext").Where("tenant_id", tenantID).
 				Where("id>?", cursor).Order("id ASC").
 				Limit(agentManagerEncryptionMigrationBatchSize).LockUpdate().Scan(&rows); err != nil {
@@ -357,7 +359,7 @@ func (s *Service) migrateTenantEncryptionKeyring(ctx context.Context, keyring ag
 				if err != nil {
 					return err
 				}
-				if _, err = tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
+				if _, err = tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).Unscoped().
 					Where(do.AgentCertificateAuthority{Id: row.Id, TenantId: tenantID}).
 					Data(do.AgentCertificateAuthority{PrivateKeyCiphertext: gjson.New(rotated)}).Update(); err != nil {
 					return err
@@ -380,9 +382,9 @@ func (s *Service) migrateTenantEncryptionKeyring(ctx context.Context, keyring ag
 	for {
 		processed := 0
 		batch := agentManagerEncryptionMigrationStats{}
-		err := s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
+		err := s.withAnyTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 			var rows []entity.AgentConfiguration
-			if err := tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).
+			if err := tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).Unscoped().
 				Fields("id,settings").Where("tenant_id", tenantID).
 				Where("id>?", cursor).Order("id ASC").
 				Limit(agentManagerEncryptionMigrationBatchSize).LockUpdate().Scan(&rows); err != nil {
@@ -407,7 +409,7 @@ func (s *Service) migrateTenantEncryptionKeyring(ctx context.Context, keyring ag
 				if !changed {
 					continue
 				}
-				if _, err = tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).
+				if _, err = tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).Unscoped().
 					Where(do.AgentConfiguration{Id: row.Id, TenantId: tenantID}).
 					Data(do.AgentConfiguration{Settings: gjson.New(rotatedSettings)}).Update(); err != nil {
 					return err

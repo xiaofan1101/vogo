@@ -47,6 +47,7 @@ func TestStaleSendingAlertDeliveriesAreRequeuedPostgres(t *testing.T) {
 	if err := Monitor().ProcessAlertDeliveries(ctx); err != nil {
 		t.Fatal(err)
 	}
+	monitorAlertDispatcher.Wait()
 	if status := deliveryStatus(t, stale); status == "sending" {
 		t.Fatal("a delivery stuck in sending must be requeued after the timeout")
 	}
@@ -75,6 +76,7 @@ func TestOneFailingAlertRuleDoesNotStopTheOthersPostgres(t *testing.T) {
 	if err := Monitor().EvaluateAlerts(ctx); err == nil {
 		t.Fatal("the broken rule must still be reported")
 	}
+	monitorAlertDispatcher.Wait()
 	evaluated, err := g.DB().GetValue(ctx, "SELECT last_evaluated_at FROM shared.monitor_alert_rule WHERE id=$1", healthy)
 	if err != nil || evaluated.IsNil() {
 		t.Fatalf("the healthy rule must still be evaluated, got %v %v", evaluated, err)

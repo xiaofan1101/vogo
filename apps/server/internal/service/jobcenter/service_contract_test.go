@@ -663,7 +663,7 @@ func TestTenantScansContinueAfterIsolatedFailures(t *testing.T) {
 		t.Fatal("scheduler tenant transaction loop must use the continue-on-error batch runner")
 	}
 	alert := readJobCenterServiceSource(t, "alert_dispatch.go")
-	if !strings.Contains(alert, "runTenantBatchConcurrently(ctx, \"alert\", tenantIDs") {
-		t.Fatal("alert tenant loop must use the continue-on-error batch runner")
+	if !strings.Contains(alert, "alertDispatcher.Start(ctx, tenantIDs") {
+		t.Fatal("alert tenant loop must use the non-blocking tenant dispatcher")
 	}
 }

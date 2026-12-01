@@ -86,7 +86,7 @@ func TestAgentManagerStartLoadsFallbackBeforeMigratingAndStartsGatewayLast(t *te
 			t.Fatalf("startup key migration excludes disabled encrypted records via %q", forbidden)
 		}
 	}
-	if strings.Contains(text, `Where("deleted_at IS NULL")`) {
-		t.Fatal("startup key migration must rely on GoFrame automatic soft-delete scoping for ORM models")
+	if strings.Contains(text, "deleted_at IS NULL") || !strings.Contains(text, "Unscoped()") {
+		t.Fatal("startup key migration must cover soft-deleted records and deleted tenants: they can be restored from the recycle bin")
 	}
 }

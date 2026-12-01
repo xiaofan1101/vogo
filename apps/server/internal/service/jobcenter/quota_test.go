@@ -1,10 +1,7 @@
 package jobcenter
 
 import (
-	"context"
-	"errors"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -98,33 +95,5 @@ func TestSchedulerTenantBudgetStopsByCountOrTime(t *testing.T) {
 	}
 	if !(schedulerTenantBudget{startedAt: started}).exhausted(started.Add(schedulerTenantTimeBudget)) {
 		t.Fatal("the time budget must stop further scheduling in this tick")
-	}
-}
-
-// 一个租户的投递卡住时，其他租户仍要在同一轮内完成。修复前告警投递按租户串行。
-func TestTenantBatchConcurrentlyDoesNotWaitForSlowTenant(t *testing.T) {
-	release := make(chan struct{})
-	var once sync.Once
-	done := make(chan error, 1)
-	go func() {
-		done <- runTenantBatchConcurrently(context.Background(), "test", []string{"slow", "fast", "failing"}, 2, func(tenant string) error {
-			switch tenant {
-			case "slow":
-				<-release
-			case "fast":
-				once.Do(func() { close(release) })
-			case "failing":
-				return errors.New("must-not-leak")
-			}
-			return nil
-		})
-	}()
-	select {
-	case err := <-done:
-		if err == nil || !strings.Contains(err.Error(), "failing") || strings.Contains(err.Error(), "must-not-leak") {
-			t.Fatalf("failure summary = %v", err)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("a slow tenant blocked the other tenants in the batch")
 	}
 }

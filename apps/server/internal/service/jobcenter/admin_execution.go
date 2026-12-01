@@ -162,10 +162,22 @@ func (s *Service) ExecutionCancel(ctx context.Context, input jobmodel.ExecutionA
 	}
 	tenantId := tenantIdFromContext(ctx)
 	return s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
+		// 与 Agent 完成、租约回收相同的加锁顺序：先按 ID 锁未结束的尝试，再锁执行行并记下取消请求。之后生成重试的路径都在
+		// 执行行锁下检查这个标记；并发提交的重试尝试在本事务后面的语句里可见，同样被取消。
+		if _, err := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(txCtx).Fields("id").
+			Where(do.JobExecutionAttempt{TenantId: tenantId, ExecutionId: input.Id}).
+			WhereIn("status", []string{"queued", "dispatching", "running", "cancelling"}).Order("id ASC").LockUpdate().Array(); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(txCtx, `UPDATE job_execution SET cancel_requested_at=COALESCE(cancel_requested_at,NOW()),updated_at=NOW()
+			WHERE tenant_id=$1 AND id=$2 AND deleted_at IS NULL`, tenantId, input.Id); err != nil {
+			return err
+		}
 		if _, err := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(txCtx).Where(do.JobExecutionAttempt{TenantId: tenantId, ExecutionId: input.Id}).WhereIn("status", []string{"queued", "dispatching"}).Data(do.JobExecutionAttempt{Status: jobmodel.ExecutionStatusCancelled, FinishedAt: gtime.Now(), ErrorMessage: input.Reason, UpdatedBy: input.OperatorId}).Update(); err != nil {
 			return err
 		}
-		if _, err := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(txCtx).Where(do.JobExecutionAttempt{TenantId: tenantId, ExecutionId: input.Id, Status: jobmodel.ExecutionStatusRunning}).Data(do.JobExecutionAttempt{Status: jobmodel.ExecutionStatusCancelling, ErrorMessage: input.Reason, UpdatedBy: input.OperatorId}).Update(); err != nil {
+		// 已因超时转为 cancelling 的尝试同样改写原因：节点回报“已取消”时按人工取消结算，不再当成超时。
+		if _, err := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(txCtx).Where(do.JobExecutionAttempt{TenantId: tenantId, ExecutionId: input.Id}).WhereIn("status", []string{jobmodel.ExecutionStatusRunning, jobmodel.ExecutionStatusCancelling}).Data(do.JobExecutionAttempt{Status: jobmodel.ExecutionStatusCancelling, ErrorMessage: input.Reason, UpdatedBy: input.OperatorId}).Update(); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(txCtx, `UPDATE job_execution_shard s

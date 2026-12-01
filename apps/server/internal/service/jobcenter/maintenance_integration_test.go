@@ -72,14 +72,16 @@ func TestMaintenanceDeletesOnlyExpiredTerminalData(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// 仍在正常排队（创建不到 24 小时）的告警事件引用旧执行，执行要等它发出或取消后才能清理。
 	for _, row := range []struct {
-		id     int64
-		status string
-	}{{oldAlert, "sent"}, {queuedAlert, "queued"}} {
+		id      int64
+		status  string
+		created time.Time
+	}{{oldAlert, "sent", old}, {queuedAlert, "queued", fresh}} {
 		if _, err := g.DB().Exec(ctx, `INSERT INTO shared.job_alert_event
 			(id,tenant_id,rule_id,job_id,execution_id,event_type,channel,receiver,dedupe_key,status,retry_count,scheduled_at,created_at,updated_at)
 			VALUES($1,'default',1,$2,$2,'failed','email','encrypted',$3,$4,0,$5,$5,$5)`,
-			row.id, oldExecution, "maintenance-alert-"+row.status+time.Unix(0, row.id*100).UTC().Format(time.RFC3339Nano), row.status, old); err != nil {
+			row.id, oldExecution, "maintenance-alert-"+row.status+time.Unix(0, row.id*100).UTC().Format(time.RFC3339Nano), row.status, row.created); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -107,4 +109,46 @@ func TestMaintenanceDeletesOnlyExpiredTerminalData(t *testing.T) {
 	assertCount("SELECT COUNT(*) FROM shared.job_log_chunk WHERE id=$1", freshLog, 1)
 	assertCount("SELECT COUNT(*) FROM shared.job_alert_event WHERE id=$1", oldAlert, 0)
 	assertCount("SELECT COUNT(*) FROM shared.job_alert_event WHERE id=$1", queuedAlert, 1)
+}
+
+// 修复前排队中和仍在重试的告警事件永远不会被清理：接收方一直不可用时事件无限积压，所属执行也清不掉。
+func TestStaleUndeliveredAlertEventsAreCancelledByMaintenance(t *testing.T) {
+	if os.Getenv("VOGO_RUN_DB_TESTS") != "1" {
+		t.Skip("set VOGO_RUN_DB_TESTS=1 to run PostgreSQL integration tests")
+	}
+	ctx := context.Background()
+	base := time.Now().UnixNano() / 100
+	staleQueued, staleRetrying, freshQueued := base+1, base+2, base+3
+	cleanup := func() {
+		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.job_alert_event WHERE tenant_id='default' AND id IN ($1,$2,$3)", staleQueued, staleRetrying, freshQueued)
+	}
+	cleanup()
+	t.Cleanup(cleanup)
+	now := time.Now().UTC()
+	for _, row := range []struct {
+		id      int64
+		status  string
+		created time.Time
+	}{{staleQueued, "queued", now.Add(-staleAlertEventAge - time.Hour)}, {staleRetrying, "failed", now.Add(-staleAlertEventAge - time.Hour)}, {freshQueued, "queued", now.Add(-time.Hour)}} {
+		if _, err := g.DB().Exec(ctx, `INSERT INTO shared.job_alert_event
+			(id,tenant_id,rule_id,job_id,execution_id,event_type,channel,receiver,dedupe_key,status,retry_count,scheduled_at,created_at,updated_at)
+			VALUES($1,'default',1,1,1,'failed','webhook','encrypted',$2,$3,1,$4,$4,$4)`,
+			row.id, "stale-alert-"+time.Unix(0, row.id*100).UTC().Format(time.RFC3339Nano), row.status, row.created); err != nil {
+			t.Fatal(err)
+		}
+	}
+	config := defaultMaintenanceRuntimeConfig()
+	config.BatchSize = 100
+	if err := (&Service{}).cleanupTenantJobData(ctx, "default", config, 5, now); err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[int64]string{staleQueued: "cancelled", staleRetrying: "cancelled", freshQueued: "queued"} {
+		status, err := g.DB().GetValue(ctx, "SELECT status FROM shared.job_alert_event WHERE id=$1", id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if status.String() != want {
+			t.Fatalf("alert event %d status = %q, want %q", id, status.String(), want)
+		}
+	}
 }

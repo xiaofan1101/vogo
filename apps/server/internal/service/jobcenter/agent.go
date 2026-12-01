@@ -626,15 +626,17 @@ func (s *Service) claimAgentAssignments(ctx context.Context, tx gdb.TX, identity
 			InnerJoin(dao.JobExecutionShard.Table()+" s", "s.id=a.shard_id AND s.tenant_id=a.tenant_id AND s.deleted_at IS NULL").
 			InnerJoin(dao.JobExecution.Table()+" e", "e.id=a.execution_id AND e.tenant_id=a.tenant_id AND e.deleted_at IS NULL").
 			Where("EXISTS (SELECT 1 FROM agent_node n WHERE n.id=? AND "+claimable+")", append([]any{identity.AgentRecordId}, claimableArgs...)...).
-			Where("a.tenant_id", identity.TenantId).Where("a.status", jobmodel.ExecutionStatusQueued).
+			Where("a.tenant_id", identity.TenantId).Where("a.status", jobmodel.ExecutionStatusQueued).Where("e.cancel_requested_at IS NULL").
 			Where("a.available_at<=NOW()").Where("e.runtime_environment_id", identity.RuntimeEnvironmentId).
 			WhereIn("e.definition_snapshot->>'handlerType'", capabilities).
 			Where("?::jsonb @> COALESCE(e.definition_snapshot->'agentSelector','{}'::jsonb)", agentLabels).
-			Where(`(COALESCE(s.preferred_agent_id,0) IN (0,?) OR NOT EXISTS (
+			// 首选节点只在可领取后的 preferredAgentClaimWindow 内独占，之后任何符合条件的节点都能认领。
+			Where(`(COALESCE(s.preferred_agent_id,0) IN (0,?) OR a.available_at <= NOW()-(?*INTERVAL '1 second') OR NOT EXISTS (
 				SELECT 1 FROM agent_node pa WHERE pa.id=s.preferred_agent_id AND pa.tenant_id=s.tenant_id
 				AND pa.status='online' AND pa.available_slots>0 AND pa.deleted_at IS NULL
 				AND pa.capabilities @> jsonb_build_array(e.definition_snapshot->>'handlerType')
-				AND pa.labels @> COALESCE(e.definition_snapshot->'agentSelector','{}'::jsonb)))`, identity.AgentRecordId).
+				AND pa.labels @> COALESCE(e.definition_snapshot->'agentSelector','{}'::jsonb)))`,
+				identity.AgentRecordId, int(preferredAgentClaimWindow/time.Second)).
 			Where(`(SELECT COUNT(*) FROM job_execution_attempt ga
 				JOIN job_execution ge ON ge.id=ga.execution_id AND ge.tenant_id=ga.tenant_id
 				WHERE ga.tenant_id=a.tenant_id AND ge.runtime_environment_id=e.runtime_environment_id
@@ -794,7 +796,8 @@ func (s *Service) completeAgentAttempt(ctx context.Context, tx gdb.TX, identity 
 		return err
 	}
 	wasTimeoutCancellation := attempt.Status == jobmodel.ExecutionStatusCancelling && attempt.ErrorMessage == executionTimeoutError
-	retry := input.Retryable && (attempt.Status != jobmodel.ExecutionStatusCancelling || wasTimeoutCancellation) && ShouldRetry(attempt.AttemptNo, retryCount, input.Status)
+	retry := input.Retryable && execution.CancelRequestedAt == nil &&
+		(attempt.Status != jobmodel.ExecutionStatusCancelling || wasTimeoutCancellation) && ShouldRetry(attempt.AttemptNo, retryCount, input.Status)
 	if retry {
 		retryPreferredAgentID, err := s.selectRetryPreferredAgent(ctx, tx, identity.TenantId, execution, attempt.AgentId)
 		if err != nil {
@@ -918,6 +921,22 @@ func aggregateExecution(ctx context.Context, tx gdb.TX, tenantID string, executi
 	return status, affected > 0, err
 }
 
+// dependencyCascadeBudget 是一次依赖级联剩余可尝试触发的子任务数。被 discard_later 跳过的子执行当场结算、
+// 同步触发自己的子任务，整条级联经 ctx 共用同一份预算。
+type dependencyCascadeBudget struct {
+	remaining int
+}
+
+type dependencyCascadeBudgetKey struct{}
+
+func withDependencyCascadeBudget(ctx context.Context) (context.Context, *dependencyCascadeBudget) {
+	if budget, ok := ctx.Value(dependencyCascadeBudgetKey{}).(*dependencyCascadeBudget); ok {
+		return ctx, budget
+	}
+	budget := &dependencyCascadeBudget{remaining: dependencyCascadeTriggerBudget}
+	return context.WithValue(ctx, dependencyCascadeBudgetKey{}, budget), budget
+}
+
 func (s *Service) triggerDependentJobs(ctx context.Context, tx gdb.TX, tenantID string, parentJobID, parentExecutionID int64, parentStatus string) error {
 	var dependencies []entity.JobDependency
 	if err := tx.Model(dao.JobDependency.Table()).Ctx(ctx).
@@ -925,17 +944,31 @@ func (s *Service) triggerDependentJobs(ctx context.Context, tx gdb.TX, tenantID 
 		Order("sort ASC,id ASC").Scan(&dependencies); err != nil {
 		return err
 	}
+	ctx, budget := withDependencyCascadeBudget(ctx)
 	for _, dependency := range dependencies {
 		if !dependencyMatches(dependency.Condition, parentStatus) {
 			continue
 		}
+		if budget.remaining <= 0 {
+			g.Log().Warningf(ctx, "任务中心依赖级联已达触发上限 %d，剩余子任务已跳过 tenant=%s parentJob=%d parentExecution=%d",
+				dependencyCascadeTriggerBudget, tenantID, parentJobID, parentExecutionID)
+			return nil
+		}
+		budget.remaining--
 		requestID := fmt.Sprintf("%d:%d", parentExecutionID, dependency.Id)
 		if _, err := s.triggerJobTx(ctx, tx, tenantID, dependency.ChildJobId, "parent", requestID,
 			map[string]any{"parentExecutionId": strconv.FormatInt(parentExecutionID, 10)}, parentExecutionID, 0, nil, true); err != nil {
 			if isJobQuotaExceeded(err) {
 				// 依赖触发是尽力而为的软上限：配额检查先于任何写入，跳过子任务不影响父执行的结算、取消和调度事务。
-				g.Log().Warningf(ctx, "任务中心依赖触发超出配额，已跳过子任务 tenant=%s parentJob=%d parentExecution=%d childJob=%d reason=%s",
+				// 配额是租户级的，超出后整条级联剩余的子任务同样会被拒绝，直接跳过，不再逐个做触发前查询。
+				g.Log().Warningf(ctx, "任务中心依赖触发超出配额，已跳过本次级联剩余的子任务 tenant=%s parentJob=%d parentExecution=%d childJob=%d reason=%s",
 					tenantID, parentJobID, parentExecutionID, dependency.ChildJobId, err.Error())
+				budget.remaining = 0
+				return nil
+			}
+			if errors.Is(err, errScriptDependentNotAllowed) {
+				g.Log().Warningf(ctx, "任务中心依赖触发的来源没有脚本任务权限，已跳过脚本或命令类子任务 tenant=%s parentJob=%d parentExecution=%d childJob=%d",
+					tenantID, parentJobID, parentExecutionID, dependency.ChildJobId)
 				continue
 			}
 			if shouldIgnoreDependentTriggerError(err) {
@@ -948,7 +981,7 @@ func (s *Service) triggerDependentJobs(ctx context.Context, tx gdb.TX, tenantID 
 }
 
 func shouldIgnoreDependentTriggerError(err error) bool {
-	return errors.Is(err, errJobUnavailable) || errors.Is(err, errRuntimeEnvironmentUnavailable)
+	return errors.Is(err, errJobUnavailable) || errors.Is(err, errRuntimeEnvironmentUnavailable) || errors.Is(err, errScriptDependentNotAllowed)
 }
 
 func dependencyMatches(condition, parentStatus string) bool {
@@ -972,6 +1005,17 @@ func createAlertEvents(ctx context.Context, tx gdb.TX, tenantID string, executio
 		Order("id ASC").Scan(&rules); err != nil {
 		return err
 	}
+	if len(rules) == 0 {
+		return nil
+	}
+	alertConfig, err := loadAlertRuntimeConfig(ctx)
+	if err != nil {
+		return err
+	}
+	remaining, err := remainingAlertEventCapacityTx(ctx, tx, tenantID, alertConfig.MaxAttempts)
+	if err != nil {
+		return err
+	}
 	for _, rule := range rules {
 		if !jsonArrayContains(rule.EventTypes, eventType) {
 			continue
@@ -981,6 +1025,11 @@ func createAlertEvents(ctx context.Context, tx gdb.TX, tenantID string, executio
 			return receiversErr
 		}
 		for _, receiver := range receivers {
+			if remaining <= 0 {
+				g.Log().Warningf(ctx, "任务中心待投递告警事件已达租户上限 %d，不再生成新事件 tenant=%s job=%d execution=%d",
+					maxTenantPendingAlertEvents, tenantID, jobID, executionID)
+				return nil
+			}
 			eventID := utility.GenID()
 			encryptedReceiver, encryptErr := jobpayload.EncryptText(key, tenantID, eventID, jobpayload.PurposeAlertEventReceiver, receiver)
 			if encryptErr != nil {
@@ -992,7 +1041,7 @@ func createAlertEvents(ctx context.Context, tx gdb.TX, tenantID string, executio
 				"executionId": strconv.FormatInt(executionID, 10), "jobName": execution.JobName, "status": eventType,
 				"occurredAt": occurredAt.UTC().Format(time.RFC3339), "receiverFingerprint": receiverFingerprint,
 			}).MustToJson()
-			if _, err := tx.ExecContext(ctx, `
+			result, err := tx.ExecContext(ctx, `
 					INSERT INTO job_alert_event
 						(id,tenant_id,rule_id,job_id,execution_id,event_type,channel,receiver,dedupe_key,status,payload,retry_count,scheduled_at,created_by,updated_by)
 					SELECT $1::bigint,$2::varchar,$3::bigint,$4::bigint,$5::bigint,$6::varchar,$7::varchar,$8::text,$9::varchar,
@@ -1005,9 +1054,15 @@ func createAlertEvents(ctx context.Context, tx gdb.TX, tenantID string, executio
 					)
 					ON CONFLICT (tenant_id,dedupe_key,channel) WHERE deleted_at IS NULL DO NOTHING
 			`, eventID, tenantID, rule.Id, jobID, executionID, eventType, rule.Channel, encryptedReceiver, dedupeKey,
-				payload, occurredAt, rule.CooldownSeconds, receiverFingerprint); err != nil {
+				payload, occurredAt, rule.CooldownSeconds, receiverFingerprint)
+			if err != nil {
 				return err
 			}
+			inserted, err := result.RowsAffected()
+			if err != nil {
+				return err
+			}
+			remaining -= int(inserted)
 		}
 	}
 	return nil

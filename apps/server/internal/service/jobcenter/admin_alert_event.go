@@ -3,6 +3,7 @@ package jobcenter
 import (
 	"context"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/gogf/gf/v2/os/gtime"
@@ -102,10 +103,13 @@ func (s *Service) AlertEventRetry(ctx context.Context, id int64) error {
 		return err
 	}
 	var event struct {
-		Id     int64  `json:"id"`
-		Status string `json:"status"`
+		Id          int64  `json:"id"`
+		Status      string `json:"status"`
+		RuleId      int64  `json:"rule_id"`
+		Channel     string `json:"channel"`
+		Fingerprint string `json:"fingerprint"`
 	}
-	if err = optionalScanError(model.Fields("event.id,event.status").Scan(&event)); err != nil {
+	if err = optionalScanError(model.Fields("event.id,event.status,event.rule_id,event.channel,COALESCE(event.payload->>'receiverFingerprint','') AS fingerprint").Scan(&event)); err != nil {
 		return err
 	}
 	if event.Id == 0 {
@@ -113,6 +117,21 @@ func (s *Service) AlertEventRetry(ctx context.Context, id int64) error {
 	}
 	if event.Status != alertStatusFailed {
 		return businessError("仅失败的告警投递可以重试")
+	}
+	// 重试要求规则仍在、仍启用、在操作人的规则管理范围内，且接收人还在规则里：删除、停用规则或移除接收人后旧事件不再外发。
+	rule, err := ensureAlertRuleAccess(ctx, event.RuleId)
+	if err != nil {
+		return err
+	}
+	if rule.Status != jobmodel.StatusEnabled {
+		return businessError("告警规则已停用，不能重试")
+	}
+	targets, err := alertRuleTargets(ctx, *rule)
+	if err != nil {
+		return err
+	}
+	if event.Channel != targets.Channel || !slices.Contains(targets.Fingerprints, event.Fingerprint) {
+		return businessError("接收人已不在告警规则中，不能重试")
 	}
 	result, err := dao.JobAlertEvent.Ctx(ctx).
 		Where(do.JobAlertEvent{Id: id, TenantId: tenantId, Status: alertStatusFailed}).

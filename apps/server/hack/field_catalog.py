@@ -349,6 +349,11 @@ role_outputs = ROUTES['GET /admin/role/list']['outputs']
 ROUTES['GET /admin/role/workspace'] = {'resource': 'system:role', 'inputs': {}, 'queries': {}, 'outputs': {'role.' + path.removeprefix('items[].'): ref for path, ref in role_outputs.items() if path.startswith('items[].')}, 'recordKey': 'id', 'operation': 'role-workspace'}
 for route in ['POST /admin/role/permissions', 'GET /admin/role/workspace']:
  EXCLUSIONS.pop(route, None)
+# Shard attempts return the same attempt rows as the execution detail's attempts[]:
+# they must use the detail's attempts.* fields, not the execution's own same-named fields.
+route='GET /admin/job-center/executions/shard-attempts'
+detail_attempts={path.removeprefix('attempts[].'):ref for path,ref in ROUTES['GET /admin/job-center/executions/detail']['outputs'].items() if path.startswith('attempts[].')}
+ROUTES[route]={**ROUTES[route],'outputs':{path:detail_attempts[path.removeprefix('items[].')] for path in ROUTES[route]['outputs']}}
 # Template selection is authorized by notification:send, but still obeys the
 # template's field visibility including variables derived from its content.
 route = 'GET /admin/notification-center/sms-templates'

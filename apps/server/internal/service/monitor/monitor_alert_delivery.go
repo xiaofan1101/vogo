@@ -7,7 +7,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -25,12 +24,13 @@ import (
 	notificationservice "vogo/internal/service/notification"
 	notificationreceiver "vogo/internal/service/notification/receiver"
 	"vogo/internal/tenancy"
+	"vogo/internal/utility/tenantdispatch"
 	"vogo/utility"
 )
 
 const (
-	// monitorAlertDispatchConcurrency 是同时投递告警的租户数上限。每个租户在自己的 worker 内串行投递，
-	// 一个不响应的接收地址最多占住一个 worker，其他租户照常投递；取值与任务中心告警投递一致。
+	// monitorAlertDispatchConcurrency 是同时投递告警的租户数上限。每个租户在自己的 goroutine 内串行投递，同一时间只有一个；
+	// 一个不响应的接收地址只占住这一个名额，其他租户照常投递；取值与任务中心告警投递一致。
 	monitorAlertDispatchConcurrency = 8
 	// monitorAlertTenantDispatchBudget 是单个租户在一轮投递中开始新投递的时间窗口。用尽后把已领取未发送的投递放回队列，
 	// 留给下一轮；单次投递仍受渠道自己的超时约束（webhook 10 秒）。取值与任务中心告警投递一致。
@@ -75,8 +75,10 @@ func createMonitorAlertDeliveriesTx(ctx context.Context, tx gdb.TX, rule entity.
 	return nil
 }
 
-// ProcessAlertDeliveries 投递启用租户到期的告警。最多 monitorAlertDispatchConcurrency 个租户同时投递，
-// 每个租户一轮只在 monitorAlertTenantDispatchBudget 内开始新投递，一个租户的慢接收方拖不住其他租户。
+// ProcessAlertDeliveries 为当前没有在投递的启用租户启动一次投递，立即返回，不等任何租户结束（见 tenantdispatch）。
+// 最多 monitorAlertDispatchConcurrency 个租户同时投递，每个租户一次只在 monitorAlertTenantDispatchBudget 内开始新投递；
+// 一个租户的慢接收方只占住它自己的名额，其他租户在下一次调用时照常开始。投递在定时任务返回后继续，
+// 因此脱离调用方的取消，并以 monitorAlertSendingTimeout 为上限；错误记录日志。
 func (s *sMonitor) ProcessAlertDeliveries(ctx context.Context) error {
 	scopes, err := tenancy.Service().ListTenantScopes(ctx, true)
 	if err != nil {
@@ -86,37 +88,16 @@ func (s *sMonitor) ProcessAlertDeliveries(ctx context.Context) error {
 	for _, scope := range scopes {
 		tenantIds = append(tenantIds, scope.Id)
 	}
-	return runMonitorTenantsConcurrently(tenantIds, monitorAlertDispatchConcurrency, func(tenantId string) error {
-		return processTenantAlertDeliveries(ctx, tenantId, time.Now().Add(monitorAlertTenantDispatchBudget), deliverMonitorAlert)
+	monitorAlertDispatcher.Start(context.WithoutCancel(ctx), tenantIds, func(ctx context.Context, tenantId string) error {
+		runCtx, cancel := context.WithTimeout(ctx, monitorAlertSendingTimeout)
+		defer cancel()
+		return processTenantAlertDeliveries(runCtx, tenantId, time.Now().Add(monitorAlertTenantDispatchBudget), deliverMonitorAlert)
 	})
+	return nil
 }
 
-// runMonitorTenantsConcurrently 最多同时处理 concurrency 个租户，等全部结束后汇总错误。
-// 每个租户在自己的 goroutine 里运行，panic 在这里恢复成该租户的错误：定时任务执行器的 recover 管不到这些 goroutine。
-func runMonitorTenantsConcurrently(tenantIds []string, concurrency int, fn func(string) error) error {
-	concurrency = max(1, min(concurrency, len(tenantIds)))
-	failures := make([]error, len(tenantIds))
-	slots := make(chan struct{}, concurrency)
-	var wg sync.WaitGroup
-	for index, tenantId := range tenantIds {
-		slots <- struct{}{}
-		wg.Add(1)
-		go func(index int, tenantId string) {
-			defer func() {
-				if recovered := recover(); recovered != nil {
-					failures[index] = fmt.Errorf("投递租户 %s 的告警时发生 panic: %v", tenantId, recovered)
-				}
-				<-slots
-				wg.Done()
-			}()
-			if err := fn(tenantId); err != nil {
-				failures[index] = fmt.Errorf("投递租户 %s 的告警失败: %w", tenantId, err)
-			}
-		}(index, tenantId)
-	}
-	wg.Wait()
-	return errors.Join(failures...)
-}
+// monitorAlertDispatcher 记录正在投递监控告警的租户。
+var monitorAlertDispatcher = tenantdispatch.New("monitor alert", monitorAlertDispatchConcurrency)
 
 type monitorAlertDeliverer func(context.Context, entity.MonitorAlertDelivery) error
 

@@ -54,6 +54,12 @@ const (
 	// maxJobDependencies 是单个任务的父任务依赖上限。保存时每条依赖都要锁定父任务并做一次递归成环检查，
 	// 依赖数直接决定保存事务的大小；超过 20 个父任务的编排应拆分为中间任务。
 	maxJobDependencies = 20
+	// maxJobChildDependencies 是单个任务作为父任务时的子任务上限，与父任务上限对称。父任务每结束一次，
+	// 都要对每个子任务做一整套触发前检查（锁行、读配置、路由、配额），子任务数直接决定结算事务的大小。
+	maxJobChildDependencies = 20
+	// dependencyCascadeTriggerBudget 是一次结算引发的依赖级联（含被跳过的子执行当场结算后继续向下触发）最多尝试触发的
+	// 子任务数，沿用调度器每租户每轮最多新建 200 个执行的预算（schedulerTenantExecutionBudget）。
+	dependencyCascadeTriggerBudget = 200
 	// maxHTTPURLBytes 是 HTTP 任务 URL 的字节上限，与常见 Web 服务器和代理接受的请求行长度（8 KiB）一致。
 	maxHTTPURLBytes = 8192
 	// maxCommandBytes 是命令任务 command 的字节上限。command 是可执行文件名或路径，与工作目录同按 Linux PATH_MAX（4096）限制。

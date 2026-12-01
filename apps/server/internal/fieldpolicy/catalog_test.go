@@ -109,3 +109,24 @@ func TestSystemSettingsHaveNoFieldPermissionResource(t *testing.T) {
 		t.Fatal("system:config must not be a field permission resource")
 	}
 }
+
+// 修复前“分片尝试”接口的输出挂在执行本身的同名字段上（job-center:execution.error 等），隐藏了执行详情里尝试的
+// 错误信息和 Agent 标识，这个接口照样返回。两处返回的是同一份尝试数据，必须按同一组字段授权。
+func TestShardAttemptsUseTheSameFieldsAsExecutionDetailAttempts(t *testing.T) {
+	detail := Catalog.Routes["GET /admin/job-center/executions/detail"].Outputs
+	attempts := Catalog.Routes["GET /admin/job-center/executions/shard-attempts"].Outputs
+	if len(attempts) == 0 {
+		t.Fatal("shard attempts route is missing from the field catalog")
+	}
+	for path, ref := range attempts {
+		leaf := strings.TrimPrefix(path, "items[].")
+		want := detail["attempts[]."+leaf]
+		if want == "" {
+			t.Errorf("%s has no counterpart in the execution detail attempts", path)
+			continue
+		}
+		if ref != want {
+			t.Errorf("%s maps to %s, want %s like the execution detail", path, ref, want)
+		}
+	}
+}

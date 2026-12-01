@@ -2,6 +2,7 @@ package jobcenter
 
 import (
 	"context"
+	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
@@ -17,6 +18,15 @@ import (
 // 每条规则最多 20 个接收人、同一接收人冷却不少于 60 秒，规则数有界才能让一次失败产生的事件数有界；
 // 100 条足够按任务逐个配置常用告警，覆盖面更大的需求应使用全局规则。
 const maxTenantAlertRules = 100
+
+// maxTenantPendingAlertEvents 是单个租户待投递告警事件（排队中、发送中、失败但还会重试）的上限。一次失败最多产生
+// 100 条规则 × 20 个接收人 = 2000 条事件，上限够 5 次满额失败的积压；Webhook 和站内信没有发送额度，接收方持续不可用时
+// 积压到上限就不再生成新事件，并记录告警日志。
+const maxTenantPendingAlertEvents = 10000
+
+// staleAlertEventAge 是告警事件从创建起最多等待投递的时间，与执行排队过期（queuedAttemptExpiry）相同。
+// 超过后维护任务把还没发出的事件取消，随后按保留期清理，所属执行也能被回收。
+const staleAlertEventAge = 24 * time.Hour
 
 // ensureTenantAlertRuleCapacityTx 在多出一条有效告警规则（新建或回收站恢复）前检查租户规则数。
 // 统计和写入按租户串行化；保存和恢复都在锁定关联任务行之后才取这把锁，两条路径的加锁顺序一致。
@@ -86,4 +96,15 @@ func cancelClaimedAlertEventsTx(ctx context.Context, tx gdb.TX, tenantID string,
 		Where(do.JobAlertEvent{TenantId: tenantID, Status: alertStatusSending}).WhereIn("id", ids).
 		Data(do.JobAlertEvent{Status: alertStatusCancelled, ErrorMessage: reason}).Update()
 	return err
+}
+
+// remainingAlertEventCapacityTx 返回租户还能新增的待投递告警事件数（见 maxTenantPendingAlertEvents）。计数最多扫描上限条数。
+func remainingAlertEventCapacityTx(ctx context.Context, tx gdb.TX, tenantID string, maxAttempts int) (int, error) {
+	pending, err := tx.Ctx(ctx).GetValue(`SELECT count(*) FROM (SELECT 1 FROM job_alert_event
+		WHERE tenant_id=? AND deleted_at IS NULL AND (status IN ('queued','sending') OR (status='failed' AND retry_count < ?))
+		LIMIT ?) pending`, tenantID, maxAttempts, maxTenantPendingAlertEvents)
+	if err != nil {
+		return 0, err
+	}
+	return maxTenantPendingAlertEvents - pending.Int(), nil
 }

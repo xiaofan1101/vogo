@@ -17,12 +17,15 @@ import (
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/security/jobpayload"
+	systemservice "vogo/internal/service/system"
 	"vogo/utility"
 )
 
 var (
 	errJobUnavailable                = errors.New("job unavailable")
 	errRuntimeEnvironmentUnavailable = errors.New("runtime environment unavailable")
+	// errScriptDependentNotAllowed：依赖链的触发来源不能执行脚本或命令类任务，跳过这个子任务。
+	errScriptDependentNotAllowed = errors.New("script dependent not allowed by the trigger origin")
 )
 
 func normalizedJSONObject(value map[string]any) map[string]any {
@@ -196,6 +199,13 @@ func (s *Service) triggerJobTx(
 	if err := validateTrustedJobExecution(job.HandlerType, configuration.TrustedExecution, true, false); err != nil {
 		return nil, err
 	}
+	scriptDependentsAllowed, err := s.triggerOriginAllowsScripts(ctx, tx, tenantId, triggerType, requestedBy, parentExecutionId)
+	if err != nil {
+		return nil, err
+	}
+	if triggerType == "parent" && requiresTrustedExecution(job.HandlerType) && !scriptDependentsAllowed {
+		return nil, businessErrorWrap(errScriptDependentNotAllowed, "依赖链的触发来源没有脚本任务权限，已跳过脚本或命令类子任务")
+	}
 	blockStrategy := job.BlockStrategy
 	if blockStrategy == "" || blockStrategy == "inherit" {
 		blockStrategy = configuration.BlockStrategy
@@ -262,7 +272,7 @@ func (s *Service) triggerJobTx(
 		}
 	}
 	if len(activeIds) > 0 && blockStrategy == "cover_early" {
-		if _, err := tx.Model(dao.JobExecution.Table()).Ctx(ctx).Where("tenant_id=? AND id IN(?)", tenantId, activeIds).Data(do.JobExecution{Status: jobmodel.ExecutionStatusCancelling}).Update(); err != nil {
+		if _, err := tx.Model(dao.JobExecution.Table()).Ctx(ctx).Where("tenant_id=? AND id IN(?)", tenantId, activeIds).Data(do.JobExecution{Status: jobmodel.ExecutionStatusCancelling, CancelRequestedAt: gtime.Now()}).Update(); err != nil {
 			return nil, err
 		}
 		if _, err := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(ctx).Where("tenant_id=? AND execution_id IN(?)", tenantId, activeIds).WhereIn("status", []string{"dispatching", "running"}).Data(do.JobExecutionAttempt{Status: jobmodel.ExecutionStatusCancelling}).Update(); err != nil {
@@ -310,7 +320,8 @@ func (s *Service) triggerJobTx(
 		JobCode: job.Code, JobName: job.Name, TriggerType: triggerType,
 		TriggerKey: triggerKey, Status: executionStatus, DefinitionSnapshot: gjson.New(snapshot), TriggerParams: gjson.New(encryptedTriggerParams),
 		Result: gjson.New(map[string]any{}), TotalShards: totalShards, TriggeredAt: now, RequestedBy: requestedBy,
-		TraceId: traceIdFromContext(ctx), CreatedBy: requestedBy, UpdatedBy: requestedBy,
+		ScriptDependentsAllowed: scriptDependentsAllowed,
+		TraceId:                 traceIdFromContext(ctx), CreatedBy: requestedBy, UpdatedBy: requestedBy,
 	}
 	if parentExecutionId > 0 {
 		data.ParentExecutionId = parentExecutionId
@@ -465,4 +476,34 @@ func effectiveRouteStrategy(jobRoute, configurationRoute string) string {
 
 func routeAgentEligibleForPlanning(route string, availableSlots int) bool {
 	return route == "sharding_broadcast" || availableSlots > 0
+}
+
+// triggerOriginAllowsScripts 判断这次触发的来源能否经依赖链带起脚本或命令类子任务，结果记在执行的
+// script_dependents_allowed 上并沿依赖链向下传：
+//   - 调度触发：调度由任务编辑人配置，设置或改动带脚本后代的任务的调度需要脚本任务权限（见 ensureScriptDescendantPermissionTx）；
+//   - 手动触发、手动重试：操作人当前有脚本任务权限；
+//   - 开放接口：公开接口没有调用方身份，Token 的授权只针对绑定的那个任务，一律不带起脚本或命令类子任务；
+//   - 依赖触发：沿用父执行的结果。
+func (s *Service) triggerOriginAllowsScripts(ctx context.Context, tx gdb.TX, tenantID, triggerType string, requestedBy, parentExecutionID int64) (bool, error) {
+	switch triggerType {
+	case jobmodel.ScheduleTypeCron, jobmodel.ScheduleTypeFixedInterval, jobmodel.ScheduleTypeFixedDelay:
+		return true, nil
+	case "manual", "retry":
+		if requestedBy <= 0 {
+			return false, nil
+		}
+		return systemservice.Menu().HasAnyAccessCode(ctx, requestedBy, []string{"job-center:job:script"})
+	case "parent":
+		if parentExecutionID <= 0 {
+			return false, nil
+		}
+		value, err := tx.Model(dao.JobExecution.Table()).Ctx(ctx).Fields("script_dependents_allowed").
+			Where(do.JobExecution{Id: parentExecutionID, TenantId: tenantID}).Value()
+		if err != nil {
+			return false, err
+		}
+		return value.Bool(), nil
+	default:
+		return false, nil
+	}
 }

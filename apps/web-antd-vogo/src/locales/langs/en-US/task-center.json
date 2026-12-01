@@ -159,6 +159,7 @@
     "emailReceiverPlaceholder": "Enter an email address and press Enter, for example ops{'@'}example.com",
     "emailReceivers": "Email recipients",
     "emailReceiversHelp": "Up to 20 receivers per rule; email receivers must be enabled users of this tenant",
+    "webhookReceiversHelp": "Up to 20 receivers per rule; webhook URLs show only the scheme and host, keep a masked entry to reuse the saved URL, or remove it and enter a new one",
     "events": "Events",
     "name": "Rule name",
     "receivers": "Receivers",

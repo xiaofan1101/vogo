@@ -17,11 +17,13 @@ import (
 
 const payloadRotationBatchSize = 200
 
+// allTenantIds 返回全部租户，包括已删除、可从回收站恢复的租户；迁移和预检同样覆盖各表已软删除的行，
+// 否则移除旧密钥后再恢复这些数据就无法解密。
 func allTenantIds(ctx context.Context) ([]string, error) {
 	var rows []struct {
 		Id string `json:"id"`
 	}
-	if err := g.DB().Ctx(ctx).Raw(`SELECT id FROM public.tenant WHERE deleted_at IS NULL ORDER BY id ASC`).Scan(&rows); err != nil {
+	if err := g.DB().Ctx(ctx).Raw(`SELECT id FROM public.tenant ORDER BY id ASC`).Scan(&rows); err != nil {
 		return nil, err
 	}
 	ids := make([]string, 0, len(rows))
@@ -62,9 +64,9 @@ func (s *Service) preflightTenantEncryptedPayloads(ctx context.Context, key []by
 	var definitionCursor int64
 	for {
 		processed := 0
-		err := s.withTenant(ctx, tenantId, func(tenantCtx context.Context, tx gdb.TX) error {
+		err := s.withAnyTenant(ctx, tenantId, func(tenantCtx context.Context, tx gdb.TX) error {
 			var definitions []entity.JobDefinition
-			if err := tx.Model(dao.JobDefinition.Table()).Ctx(tenantCtx).Fields("id,handler_params").
+			if err := tx.Model(dao.JobDefinition.Table()).Ctx(tenantCtx).Unscoped().Fields("id,handler_params").
 				Where("tenant_id=? AND id>?", tenantId, definitionCursor).Order("id ASC").Limit(payloadRotationBatchSize).Scan(&definitions); err != nil {
 				return err
 			}
@@ -91,9 +93,9 @@ func (s *Service) preflightTenantEncryptedPayloads(ctx context.Context, key []by
 	var executionCursor int64
 	for {
 		processed := 0
-		err := s.withTenant(ctx, tenantId, func(tenantCtx context.Context, tx gdb.TX) error {
+		err := s.withAnyTenant(ctx, tenantId, func(tenantCtx context.Context, tx gdb.TX) error {
 			var executions []entity.JobExecution
-			if err := tx.Model(dao.JobExecution.Table()).Ctx(tenantCtx).Fields("id,job_id,definition_snapshot,trigger_params").
+			if err := tx.Model(dao.JobExecution.Table()).Ctx(tenantCtx).Unscoped().Fields("id,job_id,definition_snapshot,trigger_params").
 				Where("tenant_id=? AND id>?", tenantId, executionCursor).Order("id ASC").Limit(payloadRotationBatchSize).Scan(&executions); err != nil {
 				return err
 			}
@@ -126,9 +128,9 @@ func (s *Service) preflightTenantEncryptedPayloads(ctx context.Context, key []by
 	var ruleCursor int64
 	for {
 		processed := 0
-		err := s.withTenant(ctx, tenantId, func(tenantCtx context.Context, tx gdb.TX) error {
+		err := s.withAnyTenant(ctx, tenantId, func(tenantCtx context.Context, tx gdb.TX) error {
 			var rules []entity.JobAlertRule
-			if err := tx.Model(dao.JobAlertRule.Table()).Ctx(tenantCtx).Fields("id,receivers").
+			if err := tx.Model(dao.JobAlertRule.Table()).Ctx(tenantCtx).Unscoped().Fields("id,receivers").
 				Where("tenant_id=? AND id>?", tenantId, ruleCursor).Order("id ASC").Limit(payloadRotationBatchSize).Scan(&rules); err != nil {
 				return err
 			}
@@ -154,9 +156,9 @@ func (s *Service) preflightTenantEncryptedPayloads(ctx context.Context, key []by
 	var eventCursor int64
 	for {
 		processed := 0
-		err := s.withTenant(ctx, tenantId, func(tenantCtx context.Context, tx gdb.TX) error {
+		err := s.withAnyTenant(ctx, tenantId, func(tenantCtx context.Context, tx gdb.TX) error {
 			var events []entity.JobAlertEvent
-			if err := tx.Model(dao.JobAlertEvent.Table()).Ctx(tenantCtx).Fields("id,receiver").
+			if err := tx.Model(dao.JobAlertEvent.Table()).Ctx(tenantCtx).Unscoped().Fields("id,receiver").
 				Where("tenant_id=? AND id>?", tenantId, eventCursor).Order("id ASC").Limit(payloadRotationBatchSize).Scan(&events); err != nil {
 				return err
 			}
@@ -196,9 +198,9 @@ func (s *Service) rotateJobDefinitions(ctx context.Context, key []byte, tenantId
 	var cursor int64
 	for {
 		processed := 0
-		err := s.withTenant(ctx, tenantId, func(tenantCtx context.Context, tx gdb.TX) error {
+		err := s.withAnyTenant(ctx, tenantId, func(tenantCtx context.Context, tx gdb.TX) error {
 			var rows []entity.JobDefinition
-			if err := tx.Model(dao.JobDefinition.Table()).Ctx(tenantCtx).Fields("id,tenant_id,handler_params").
+			if err := tx.Model(dao.JobDefinition.Table()).Ctx(tenantCtx).Unscoped().Fields("id,tenant_id,handler_params").
 				Where("tenant_id=? AND id>?", tenantId, cursor).Order("id ASC").Limit(payloadRotationBatchSize).Scan(&rows); err != nil {
 				return err
 			}
@@ -214,7 +216,7 @@ func (s *Service) rotateJobDefinitions(ctx context.Context, key []byte, tenantId
 					return fmt.Errorf("job_definition %d: %w", row.Id, err)
 				}
 				if changed {
-					if _, err = tx.Model(dao.JobDefinition.Table()).Ctx(tenantCtx).Where(do.JobDefinition{Id: row.Id, TenantId: tenantId}).
+					if _, err = tx.Model(dao.JobDefinition.Table()).Ctx(tenantCtx).Unscoped().Where(do.JobDefinition{Id: row.Id, TenantId: tenantId}).
 						Data(do.JobDefinition{HandlerParams: gjson.New(encrypted)}).Update(); err != nil {
 						return err
 					}
@@ -235,9 +237,9 @@ func (s *Service) rotateJobExecutions(ctx context.Context, key []byte, tenantId 
 	var cursor int64
 	for {
 		processed := 0
-		err := s.withTenant(ctx, tenantId, func(tenantCtx context.Context, tx gdb.TX) error {
+		err := s.withAnyTenant(ctx, tenantId, func(tenantCtx context.Context, tx gdb.TX) error {
 			var rows []entity.JobExecution
-			if err := tx.Model(dao.JobExecution.Table()).Ctx(tenantCtx).Fields("id,tenant_id,job_id,definition_snapshot,trigger_params").
+			if err := tx.Model(dao.JobExecution.Table()).Ctx(tenantCtx).Unscoped().Fields("id,tenant_id,job_id,definition_snapshot,trigger_params").
 				Where("tenant_id=? AND id>?", tenantId, cursor).Order("id ASC").Limit(payloadRotationBatchSize).Scan(&rows); err != nil {
 				return err
 			}
@@ -265,7 +267,7 @@ func (s *Service) rotateJobExecutions(ctx context.Context, key []byte, tenantId 
 					return fmt.Errorf("job_execution %d trigger params: %w", row.Id, err)
 				}
 				if snapshotChanged || triggerChanged {
-					if _, err = tx.Model(dao.JobExecution.Table()).Ctx(tenantCtx).Where(do.JobExecution{Id: row.Id, TenantId: tenantId}).Data(do.JobExecution{
+					if _, err = tx.Model(dao.JobExecution.Table()).Ctx(tenantCtx).Unscoped().Where(do.JobExecution{Id: row.Id, TenantId: tenantId}).Data(do.JobExecution{
 						DefinitionSnapshot: gjson.New(snapshot), TriggerParams: gjson.New(encryptedTriggerParams),
 					}).Update(); err != nil {
 						return err
@@ -287,9 +289,9 @@ func (s *Service) rotateAlertRules(ctx context.Context, key []byte, tenantId str
 	var cursor int64
 	for {
 		processed := 0
-		err := s.withTenant(ctx, tenantId, func(tenantCtx context.Context, tx gdb.TX) error {
+		err := s.withAnyTenant(ctx, tenantId, func(tenantCtx context.Context, tx gdb.TX) error {
 			var rows []entity.JobAlertRule
-			if err := tx.Model(dao.JobAlertRule.Table()).Ctx(tenantCtx).Fields("id,tenant_id,receivers").
+			if err := tx.Model(dao.JobAlertRule.Table()).Ctx(tenantCtx).Unscoped().Fields("id,tenant_id,receivers").
 				Where("tenant_id=? AND id>?", tenantId, cursor).Order("id ASC").Limit(payloadRotationBatchSize).Scan(&rows); err != nil {
 				return err
 			}
@@ -306,7 +308,7 @@ func (s *Service) rotateAlertRules(ctx context.Context, key []byte, tenantId str
 					receivers[index], changed = encrypted, changed || receiverChanged
 				}
 				if changed {
-					if _, err := tx.Model(dao.JobAlertRule.Table()).Ctx(tenantCtx).Where(do.JobAlertRule{Id: row.Id, TenantId: tenantId}).
+					if _, err := tx.Model(dao.JobAlertRule.Table()).Ctx(tenantCtx).Unscoped().Where(do.JobAlertRule{Id: row.Id, TenantId: tenantId}).
 						Data(do.JobAlertRule{Receivers: gjson.New(receivers)}).Update(); err != nil {
 						return err
 					}
@@ -327,9 +329,9 @@ func (s *Service) rotateAlertEvents(ctx context.Context, key []byte, tenantId st
 	var cursor int64
 	for {
 		processed := 0
-		err := s.withTenant(ctx, tenantId, func(tenantCtx context.Context, tx gdb.TX) error {
+		err := s.withAnyTenant(ctx, tenantId, func(tenantCtx context.Context, tx gdb.TX) error {
 			var rows []entity.JobAlertEvent
-			if err := tx.Model(dao.JobAlertEvent.Table()).Ctx(tenantCtx).Fields("id,tenant_id,rule_id,execution_id,event_type,channel,receiver,dedupe_key,payload").
+			if err := tx.Model(dao.JobAlertEvent.Table()).Ctx(tenantCtx).Unscoped().Fields("id,tenant_id,rule_id,execution_id,event_type,channel,receiver,dedupe_key,payload").
 				Where("tenant_id=? AND id>?", tenantId, cursor).Order("id ASC").Limit(payloadRotationBatchSize).Scan(&rows); err != nil {
 				return err
 			}
@@ -353,7 +355,7 @@ func (s *Service) rotateAlertEvents(ctx context.Context, key []byte, tenantId st
 				payload["receiverFingerprint"] = fingerprint
 				dedupeKey := fmt.Sprintf("execution:%d:%s:rule:%d:receiver:%s", row.ExecutionId, row.EventType, row.RuleId, fingerprint)
 				if receiverChanged || payloadChanged || row.DedupeKey != dedupeKey {
-					if _, err = tx.Model(dao.JobAlertEvent.Table()).Ctx(tenantCtx).Where(do.JobAlertEvent{Id: row.Id, TenantId: tenantId}).
+					if _, err = tx.Model(dao.JobAlertEvent.Table()).Ctx(tenantCtx).Unscoped().Where(do.JobAlertEvent{Id: row.Id, TenantId: tenantId}).
 						Data(do.JobAlertEvent{Receiver: encrypted, DedupeKey: dedupeKey, Payload: gjson.New(payload)}).Update(); err != nil {
 						return err
 					}

@@ -164,6 +164,7 @@ func (s *Service) cleanupTenantJobData(
 		args []any
 	}{
 		{"logs", buildDeleteExpiredLogsSQL(), []any{tenantID, now.AddDate(0, 0, -retention.LogDays), config.BatchSize}},
+		{"stale-alerts", buildCancelStaleAlertEventsSQL(), []any{tenantID, now.Add(-staleAlertEventAge), config.BatchSize, alertMaxAttempts}},
 		{"alerts", buildDeleteExpiredAlertEventsSQL(), []any{tenantID, now.AddDate(0, 0, -retention.AlertDays), config.BatchSize, alertMaxAttempts}},
 		{"executions", buildDeleteExpiredExecutionsSQL(), []any{tenantID, now.AddDate(0, 0, -retention.ExecutionDays), config.BatchSize}},
 	}
@@ -206,6 +207,25 @@ func buildDeleteExpiredLogsSQL() string {
 			 LIMIT $3
 		)
 		DELETE FROM job_log_chunk target USING victims
+		 WHERE target.tenant_id=$1 AND target.id=victims.id
+	`
+}
+
+// buildCancelStaleAlertEventsSQL 取消创建超过 staleAlertEventAge 仍未发出的告警事件（排队中、失败但还会重试），
+// 之后由告警保留期清理一并删除。
+func buildCancelStaleAlertEventsSQL() string {
+	return `
+		WITH victims AS (
+			SELECT id FROM job_alert_event
+			 WHERE tenant_id=$1 AND created_at<$2 AND deleted_at IS NULL
+			   AND (status='queued' OR (status='failed' AND retry_count < $4))
+			 ORDER BY created_at,id
+			 FOR UPDATE SKIP LOCKED
+			 LIMIT $3
+		)
+		UPDATE job_alert_event target
+		   SET status='cancelled',error_message='超过 24 小时未发出，已取消',updated_at=NOW()
+		  FROM victims
 		 WHERE target.tenant_id=$1 AND target.id=victims.id
 	`
 }

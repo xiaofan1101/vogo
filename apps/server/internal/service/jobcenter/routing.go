@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"math/big"
 	"sort"
+	"time"
 )
 
 type AgentCandidate struct {
@@ -18,6 +19,10 @@ type AgentCandidate struct {
 	DispatchCount  int64
 	LastAssignedAt interface{ UnixNano() int64 }
 }
+
+// preferredAgentClaimWindow 是分片可领取后只让首选节点认领的时间。过了这段时间，环境内任何符合条件的节点都能认领，
+// 首选节点只发心跳、从不领取也钉不住分片。Agent 默认长轮询 25 秒（apps/agent/task 的 config.go），60 秒覆盖两轮。
+const preferredAgentClaimWindow = 60 * time.Second
 
 func SelectAgents(strategy string, candidates []AgentCandidate, hashKey string, cursor uint64) []AgentCandidate {
 	available := make([]AgentCandidate, 0, len(candidates))

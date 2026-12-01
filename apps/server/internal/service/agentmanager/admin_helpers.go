@@ -50,15 +50,21 @@ func traceIDFromContext(ctx context.Context) string {
 }
 
 func (s *Service) withTenant(ctx context.Context, tenantID string, fn func(context.Context, gdb.TX) error) error {
-	return s.withTenantPropagation(ctx, tenantID, gdb.PropagationRequired, fn)
+	return s.withTenantPropagation(ctx, tenantID, gdb.PropagationRequired, false, fn)
 }
 
 func (s *Service) withNewTenant(ctx context.Context, tenantID string, fn func(context.Context, gdb.TX) error) error {
-	return s.withTenantPropagation(ctx, tenantID, gdb.PropagationRequiresNew, fn)
+	return s.withTenantPropagation(ctx, tenantID, gdb.PropagationRequiresNew, false, fn)
 }
 
-func (s *Service) withTenantPropagation(ctx context.Context, tenantID string, propagation gdb.Propagation, fn func(context.Context, gdb.TX) error) error {
-	route, err := loadRuntimeTenantRoute(ctx, tenantID)
+// withAnyTenant 与 withTenant 相同，但已删除（可从回收站恢复）的租户也能进入。只用于密钥迁移这类
+// 必须覆盖全部存量数据的维护任务。
+func (s *Service) withAnyTenant(ctx context.Context, tenantID string, fn func(context.Context, gdb.TX) error) error {
+	return s.withTenantPropagation(ctx, tenantID, gdb.PropagationRequired, true, fn)
+}
+
+func (s *Service) withTenantPropagation(ctx context.Context, tenantID string, propagation gdb.Propagation, includeDeleted bool, fn func(context.Context, gdb.TX) error) error {
+	route, err := loadTenantRoute(ctx, tenantID, includeDeleted)
 	if err != nil {
 		return err
 	}
@@ -99,11 +105,17 @@ func (s *Service) withTenantPropagation(ctx context.Context, tenantID string, pr
 }
 
 func loadRuntimeTenantRoute(ctx context.Context, tenantID string) (runtimeTenantRoute, error) {
+	return loadTenantRoute(ctx, tenantID, false)
+}
+
+// loadTenantRoute 读取租户的 schema 路由；includeDeleted 时已删除的租户也返回。
+func loadTenantRoute(ctx context.Context, tenantID string, includeDeleted bool) (runtimeTenantRoute, error) {
 	var route runtimeTenantRoute
-	err := normalizeOptionalScan(dbmodel.Public(ctx, dao.Tenant).
-		Fields("id,schema_mode,schema_name").
-		Where(do.Tenant{Id: strings.TrimSpace(tenantID)}).
-		Scan(&route))
+	query := dbmodel.Public(ctx, dao.Tenant).Fields("id,schema_mode,schema_name").Where(do.Tenant{Id: strings.TrimSpace(tenantID)})
+	if includeDeleted {
+		query = query.Unscoped()
+	}
+	err := normalizeOptionalScan(query.Scan(&route))
 	return route, err
 }
 

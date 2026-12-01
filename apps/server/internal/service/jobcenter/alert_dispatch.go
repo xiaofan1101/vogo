@@ -18,6 +18,7 @@ import (
 	"vogo/internal/security/jobpayload"
 	"vogo/internal/service/alertmail"
 	notificationservice "vogo/internal/service/notification"
+	"vogo/internal/utility/tenantdispatch"
 )
 
 const (
@@ -27,8 +28,8 @@ const (
 	alertStatusFailed    = "failed"
 	alertStatusCancelled = "cancelled"
 
-	// alertDispatchConcurrency 是同时投递告警的租户数上限。每个租户在自己的 worker 内串行投递，
-	// 一个不响应的接收地址最多占住一个 worker，其他租户照常投递。
+	// alertDispatchConcurrency 是同时投递告警的租户数上限。每个租户在自己的 goroutine 内串行投递，同一时间只有一个；
+	// 一个不响应的接收地址只占住这一个名额，其他租户在下一次扫描时照常开始，不等它结束（见 tenantdispatch）。
 	alertDispatchConcurrency = 8
 	// alertTenantDispatchBudget 是单个租户在一轮投递中开始新投递的时间窗口。用尽后把已领取未发送的事件
 	// 放回队列留给下一轮；单次投递仍受 jobCenter.alert.timeoutSeconds 约束。
@@ -167,10 +168,14 @@ func (s *Service) dispatchAlertEvents(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return runTenantBatchConcurrently(ctx, "alert", tenantIDs, alertDispatchConcurrency, func(tenantID string) error {
+	alertDispatcher.Start(ctx, tenantIDs, func(ctx context.Context, tenantID string) error {
 		return s.dispatchTenantAlertEvents(ctx, tenantID, config, time.Now().Add(alertTenantDispatchBudget), deliverAlertEvent)
 	})
+	return nil
 }
+
+// alertDispatcher 记录正在投递告警的租户：每次扫描只启动空闲的租户，不等上一轮的慢租户结束。
+var alertDispatcher = tenantdispatch.New("job-center alert", alertDispatchConcurrency)
 
 type alertDeliverer func(context.Context, entity.JobAlertEvent, alertRuntimeConfig) error
 

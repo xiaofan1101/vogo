@@ -150,7 +150,13 @@ func PlanMisfire(spec ScheduleSpec, policy string, first, now time.Time, catchUp
 	next := first
 	for advanced := 0; !next.After(now); advanced++ {
 		if advanced >= maxMisfireAdvance {
-			return nil, time.Time{}, businessError("过期调度次数过多，无法在安全上限内推进")
+			// 落后太多（例如租户停用多日后续费）时不再逐次推进，直接从当前时间算下一次触发；
+			// 补跑最多 catchUpLimit 次，前面已经收集够了。
+			jumped, err := NextScheduledAt(spec, now)
+			if err != nil {
+				return nil, time.Time{}, err
+			}
+			return due, jumped, nil
 		}
 		if strings.TrimSpace(policy) == "catch_up" && len(due) < catchUpLimit {
 			due = append(due, next)
@@ -159,9 +165,6 @@ func PlanMisfire(spec ScheduleSpec, policy string, first, now time.Time, catchUp
 		next, err = NextScheduledAt(spec, next)
 		if err != nil {
 			return nil, time.Time{}, err
-		}
-		if next.IsZero() {
-			return due, next, nil
 		}
 		if next.IsZero() {
 			return due, next, nil

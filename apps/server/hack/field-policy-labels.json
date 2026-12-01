@@ -587,5 +587,7 @@
   "leader_user_name": "负责人姓名",
   "keep_alive": "缓存页面",
   "link": "外链地址",
-  "iframe_src": "内嵌页面地址"
+  "iframe_src": "内嵌页面地址",
+  "cancel_requested_at": "请求取消时间",
+  "script_dependents_allowed": "可触发脚本子任务"
 }

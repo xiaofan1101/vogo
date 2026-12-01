@@ -137,6 +137,8 @@ func (h *processHandler) Run(ctx context.Context, task protocol.TaskSpec, logger
 	cmd := exec.Command(command, args...)
 	cmd.Dir = dir
 	cmd.Env = processEnvironment(os.Environ(), env, task)
+	// 主进程退出后最多再等 KillGrace 让输出管道关闭：留在后台、继承了管道的子进程不能让 Wait 一直等下去、占住执行槽位。
+	cmd.WaitDelay = h.options.KillGrace
 	prepareProcess(cmd)
 
 	stdout := newBoundedBuffer(h.options.MaxOutputBytes)
@@ -152,8 +154,13 @@ func (h *processHandler) Run(ctx context.Context, task protocol.TaskSpec, logger
 	var waitErr error
 	select {
 	case waitErr = <-done:
+		reapProcessGroup(cmd)
 	case <-ctx.Done():
 		waitErr = terminateProcess(cmd, done, h.options.KillGrace)
+	}
+	if errors.Is(waitErr, exec.ErrWaitDelay) {
+		// 主进程以 0 退出，只是后台子进程还占着输出管道；管道已在 KillGrace 后关闭，按正常退出结算。
+		waitErr = nil
 	}
 	result := Result{
 		ExitCode:        exitCode(waitErr),

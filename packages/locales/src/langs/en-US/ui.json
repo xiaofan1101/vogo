@@ -180,7 +180,8 @@
       "placeholder": "Enter your login password",
       "unlock": "Click to unlock",
       "backToLogin": "Back to login",
-      "entry": "Enter the system"
+      "entry": "Enter the system",
+      "unlockUnsupported": "This app cannot be unlocked here. Please go back to the login page and sign in again."
     },
     "timezone": {
       "setTimezone": "Set Timezone",

@@ -53,15 +53,13 @@ interface RequestInterceptorConfig {
   fulfilled?: (
     config: ExtendOptions & InternalAxiosRequestConfig,
   ) =>
-    | (ExtendOptions & InternalAxiosRequestConfig<any>)
-    | Promise<ExtendOptions & InternalAxiosRequestConfig<any>>;
+    | (ExtendOptions & InternalAxiosRequestConfig)
+    | Promise<ExtendOptions & InternalAxiosRequestConfig>;
   rejected?: (error: any) => any;
 }
 
 interface ResponseInterceptorConfig<T = any> {
-  fulfilled?: (
-    response: RequestResponse<T>,
-  ) => Promise<RequestResponse> | RequestResponse;
+  fulfilled?: (response: RequestResponse<T>) => Promise<RequestResponse> | RequestResponse;
   rejected?: (error: any) => any;
 }
 

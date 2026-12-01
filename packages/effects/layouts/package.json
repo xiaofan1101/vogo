@@ -19,6 +19,9 @@
       "default": "./src/index.ts"
     }
   },
+  "scripts": {
+    "typecheck": "vue-tsc --noEmit"
+  },
   "dependencies": {
     "@types/sortablejs": "catalog:",
     "@vben-core/composables": "workspace:*",

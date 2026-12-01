@@ -1,10 +1,6 @@
 import type { Router, RouteRecordRaw } from 'vue-router';
 
-import type {
-  ExRouteRecordRaw,
-  MenuRecordRaw,
-  RouteMeta,
-} from '@vben-core/typings';
+import type { ExRouteRecordRaw, MenuRecordRaw, RouteMeta } from '@vben-core/typings';
 
 import { filterTree, mapTree, sortTree } from '@vben-core/shared/utils';
 
@@ -14,10 +10,7 @@ import { filterTree, mapTree, sortTree } from '@vben-core/shared/utils';
  * @param router - Vue Router 实例
  * @returns 生成的菜单列表
  */
-function generateMenus(
-  routes: RouteRecordRaw[],
-  router: Router,
-): MenuRecordRaw[] {
+function generateMenus(routes: RouteRecordRaw[], router: Router): MenuRecordRaw[] {
   // 将路由列表转换为一个以 name 为键的对象映射
   const finalRoutesMap: { [key: string]: string } = Object.fromEntries(
     router.getRoutes().map(({ name, path }) => [name, path]),
@@ -27,12 +20,9 @@ function generateMenus(
     // 获取最终的路由路径
     const path = finalRoutesMap[route.name as string] ?? route.path ?? '';
 
-    const {
-      meta = {} as RouteMeta,
-      name: routeName,
-      redirect,
-      children = [],
-    } = route;
+    const { meta, name: routeName, redirect, children = [] } = route;
+    // vue-router 的 RouteMeta 是宽松索引类型，这里收窄为带字段名的类型再解构。
+    const metaRecord = (meta ?? {}) as RouteMeta;
     const {
       activeIcon,
       badge,
@@ -42,17 +32,15 @@ function generateMenus(
       icon,
       link,
       order,
-      title = '',
+      title,
       query,
-    } = meta;
+    } = metaRecord;
 
     // 确保菜单名称不为空
     const name = (title || routeName || '') as string;
 
     // 处理子菜单
-    const resultChildren = hideChildrenInMenu
-      ? []
-      : ((children as MenuRecordRaw[]) ?? []);
+    const resultChildren = hideChildrenInMenu ? [] : ((children as MenuRecordRaw[]) ?? []);
 
     // 设置子菜单的父子关系
     if (resultChildren.length > 0) {
@@ -77,7 +65,7 @@ function generateMenus(
       parent: route.parent,
       parents: route.parents,
       path: resultPath,
-      show: !meta.hideInMenu,
+      show: !metaRecord.hideInMenu,
       children: resultChildren,
     };
   });

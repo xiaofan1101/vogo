@@ -10,7 +10,7 @@ export async function jsonc(): Promise<Linter.Config[]> {
       files: ['**/*.json', '**/*.json5', '**/*.jsonc', '*.code-workspace'],
       language: 'jsonc/x',
       plugins: {
-        jsonc: pluginJsonc as any,
+        jsonc: pluginJsonc,
       },
       rules: {
         'jsonc/no-bigint-literals': 'error',
@@ -143,23 +143,12 @@ function sortCspellJson(): Linter.Config {
 
 function sortTsconfig(): Linter.Config {
   return {
-    files: [
-      '**/tsconfig.json',
-      '**/tsconfig.*.json',
-      'internal/tsconfig/*.json',
-    ],
+    files: ['**/tsconfig.json', '**/tsconfig.*.json', 'internal/tsconfig/*.json'],
     rules: {
       'jsonc/sort-keys': [
         'error',
         {
-          order: [
-            'extends',
-            'compilerOptions',
-            'references',
-            'files',
-            'include',
-            'exclude',
-          ],
+          order: ['extends', 'compilerOptions', 'references', 'files', 'include', 'exclude'],
           pathPattern: '^$',
         },
         {

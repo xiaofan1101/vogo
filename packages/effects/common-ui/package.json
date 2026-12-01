@@ -27,6 +27,9 @@
       "default": "./src/components/loading/index.ts"
     }
   },
+  "scripts": {
+    "typecheck": "vue-tsc --noEmit"
+  },
   "dependencies": {
     "@vben-core/design": "workspace:*",
     "@vben-core/form-ui": "workspace:*",

@@ -16,6 +16,9 @@
       "default": "./src/index.ts"
     }
   },
+  "scripts": {
+    "typecheck": "vue-tsc --noEmit"
+  },
   "dependencies": {
     "@iconify/json": "catalog:",
     "@vben-core/icons": "workspace:*"

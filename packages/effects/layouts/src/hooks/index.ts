@@ -13,15 +13,10 @@ import { preferences, usePreferences } from '@vben/preferences';
  * @param component
  * @param route
  */
-export function transformComponent(
-  component: VNode,
-  route: RouteLocationNormalizedLoadedGeneric,
-) {
+export function transformComponent(component: VNode, route: RouteLocationNormalizedLoadedGeneric) {
   // 组件视图未找到，如果有设置后备视图，则返回后备视图，如果没有，则抛出错误
   if (!component) {
-    console.error(
-      'Component view not found，please check the route configuration',
-    );
+    console.error('Component view not found，please check the route configuration');
     return undefined;
   }
 
@@ -72,7 +67,7 @@ export function useLayoutHook() {
     const { tabbar, transition } = preferences;
     const transitionName = transition.name;
     if (!transitionName || !transition.enable) {
-      return;
+      return undefined;
     }
 
     // 标签页未启用或者未开启缓存，则使用全局配置动画

@@ -86,7 +86,7 @@ export default function useDependencies(
       throw new Error('formApi is required in useDependencies');
     }
 
-    return controller as unknown as ExtendedFormApi;
+    return controller;
   }
 
   const dependencyState = shallowRef(createDependencyState());

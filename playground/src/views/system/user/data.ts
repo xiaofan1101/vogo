@@ -147,8 +147,11 @@ export function useDescriptionItems(row?: SystemUserApi.SystemUser): Description
   ];
 }
 
-export function useColumns<T = SystemUserApi.SystemUser>(
-  onStatusChange?: (newStatus: any, row: T) => PromiseLike<boolean | undefined>,
+export function useColumns(
+  onStatusChange?: (
+    newStatus: any,
+    row: SystemUserApi.SystemUser,
+  ) => PromiseLike<boolean | undefined>,
 ): VxeTableGridColumns {
   return [
     {

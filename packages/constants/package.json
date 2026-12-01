@@ -19,8 +19,10 @@
       "default": "./src/index.ts"
     }
   },
+  "scripts": {
+    "typecheck": "vue-tsc --noEmit"
+  },
   "dependencies": {
-    "@vben-core/shared": "workspace:*",
-    "@vben-core/typings": "workspace:*"
+    "@vben-core/shared": "workspace:*"
   }
 }

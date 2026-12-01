@@ -30,7 +30,7 @@ function findByName(routes: RouteRecordRaw[], name: string): RouteRecordRaw | un
       return route;
     }
     if (route.children) {
-      const found = findByName(route.children as RouteRecordRaw[], name);
+      const found = findByName(route.children, name);
       if (found) {
         return found;
       }

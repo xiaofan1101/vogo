@@ -14,7 +14,7 @@ const contentMinHeight = computed(() =>
   typeof props.minHeight === 'number' ? `${props.minHeight}px` : props.minHeight,
 );
 const previewClass = computed(() =>
-  cn('vben-tiptap-content', 'text-foreground bg-transparent p-0 leading-7', props.class),
+  cn('vben-tiptap-content', 'bg-transparent p-0 leading-7 text-foreground', props.class),
 );
 </script>
 

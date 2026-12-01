@@ -2,11 +2,7 @@ import type { FormRenderProps } from '../types';
 
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue';
 
-import {
-  breakpointsTailwind,
-  useBreakpoints,
-  useElementVisibility,
-} from '@vueuse/core';
+import { breakpointsTailwind, useBreakpoints, useElementVisibility } from '@vueuse/core';
 
 /**
  * 动态计算行数
@@ -37,6 +33,10 @@ export function useExpandable(props: FormRenderProps) {
       () => breakpoints.active().value,
       () => props.schema?.length,
       () => isVisible.value,
+      () => props.collapsedRows,
+      () => props.wrapperClass,
+      () => props.compact,
+      () => props.layout,
     ],
     async ([val]) => {
       if (val) {
@@ -68,9 +68,8 @@ export function useExpandable(props: FormRenderProps) {
 
     const container = wrapperRef.value;
     const containerStyles = window.getComputedStyle(container);
-    const rowHeights = containerStyles
-      .getPropertyValue('grid-template-rows')
-      .split(' ');
+    const rowHeights = containerStyles.getPropertyValue('grid-template-rows').split(' ');
+    const rowGap = Number.parseFloat(containerStyles.rowGap) || 0;
 
     const containerRect = container?.getBoundingClientRect();
 
@@ -88,6 +87,7 @@ export function useExpandable(props: FormRenderProps) {
           rowStart = i + 1;
           break;
         }
+        cumulativeHeight += rowGap;
       }
       if (rowStart > (props?.collapsedRows ?? 1)) {
         return;
@@ -98,7 +98,7 @@ export function useExpandable(props: FormRenderProps) {
   }
 
   onMounted(() => {
-    calculateRowMapping();
+    void calculateRowMapping();
   });
 
   return { isCalculated, keepFormItemIndex, wrapperRef };

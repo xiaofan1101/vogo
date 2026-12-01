@@ -1,7 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 
-import { i18n } from '@vben/locales';
+import { createApp } from 'vue';
+
+import { changeLocale, i18n } from '@vben/locales';
 
 import dayjs from 'dayjs';
 import { describe, expect, it } from 'vitest';
@@ -122,6 +124,14 @@ function withoutCommentsAndStyles(source: string) {
     .replace(/^\s*\/\/.*$/gm, '');
 }
 
+let appLocalesReady: Promise<void> | undefined;
+
+/** 按应用实际配置初始化一次语言模块（含 antd、dayjs、vxe 语言资源）。 */
+function setupAppLocales(): Promise<void> {
+  appLocalesReady ??= import('../../locales').then(({ setupI18n }) => setupI18n(createApp({})));
+  return appLocalesReady;
+}
+
 describe('locale completeness', () => {
   it('keeps Chinese and English catalogs structurally identical', () => {
     for (const root of localeRoots) {
@@ -197,7 +207,8 @@ describe('locale completeness', () => {
     expect(hardCoded).toEqual([]);
   });
 
-  it('does not fall back from English to Chinese for a missing key', () => {
+  it('does not fall back from English to Chinese for a missing key', async () => {
+    await setupAppLocales();
     expect(i18n.global.fallbackLocale.value).toBe(false);
 
     const previousLocale = i18n.global.locale.value;
@@ -220,18 +231,26 @@ describe('locale completeness', () => {
   it('switches Day.js in both directions', async () => {
     const previousLocale = dayjs.locale();
     try {
-      const localeModule = (await import('../../locales')) as {
-        loadDayjsLocale?: (locale: 'en-US' | 'zh-CN') => Promise<void>;
-      };
-      expect(localeModule.loadDayjsLocale).toBeTypeOf('function');
+      await setupAppLocales();
 
-      await localeModule.loadDayjsLocale?.('zh-CN');
+      expect(await changeLocale('zh-CN')).toBe(true);
       expect(dayjs.locale()).toBe('zh-cn');
 
-      await localeModule.loadDayjsLocale?.('en-US');
+      expect(await changeLocale('en-US')).toBe(true);
       expect(dayjs.locale()).toBe('en');
     } finally {
       dayjs.locale(previousLocale);
     }
+  });
+
+  it('writes a switched language back to preferences for request headers', async () => {
+    const { preferences } = await import('@vben/preferences');
+    await setupAppLocales();
+
+    expect(await changeLocale('zh-CN')).toBe(true);
+    expect(preferences.app.locale).toBe('zh-CN');
+
+    expect(await changeLocale('en-US')).toBe(true);
+    expect(preferences.app.locale).toBe('en-US');
   });
 });

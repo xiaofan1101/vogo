@@ -12,9 +12,7 @@ describe('loadScript', () => {
     // happy-dom v20+ auto-fires 'load' via handleDisabledFileLoadingAsSuccess
     const promise = loadScript('/test-script.js');
 
-    const script = document.querySelector(
-      'script[src="/test-script.js"]',
-    ) as HTMLScriptElement;
+    const script = document.querySelector('script[src="/test-script.js"]') as HTMLScriptElement;
     expect(script).toBeTruthy();
 
     await expect(promise).resolves.toBeUndefined();
@@ -38,29 +36,28 @@ describe('loadScript', () => {
   });
 
   it('should reject when the script fails to load', async () => {
-    let capturedScript: HTMLScriptElement | null = null;
+    // 闭包内赋值对 TS 控制流分析不可见，持有对象属性代替 let 变量
+    const captured: { script?: HTMLScriptElement } = {};
 
     // 拦截 append，捕获 script 元素但不插入 DOM，
     // 防止 happy-dom v20+ 自动触发 load 事件
-    const appendSpy = vi
-      .spyOn(document.head, 'append')
-      .mockImplementation((...nodes) => {
-        for (const node of nodes) {
-          if (node instanceof HTMLScriptElement) {
-            capturedScript = node;
-          }
+    const appendSpy = vi.spyOn(document.head, 'append').mockImplementation((...nodes) => {
+      for (const node of nodes) {
+        if (node instanceof HTMLScriptElement) {
+          captured.script = node;
         }
-      });
+      }
+    });
 
     const promise = loadScript('error.js');
 
     appendSpy.mockRestore();
 
-    expect(capturedScript).toBeTruthy();
-    if (!capturedScript) {
+    expect(captured.script).toBeTruthy();
+    if (!captured.script) {
       throw new Error('Expected the captured script element to exist');
     }
-    capturedScript.dispatchEvent(new Event('error'));
+    captured.script.dispatchEvent(new Event('error'));
 
     await expect(promise).rejects.toThrow('Failed to load script: error.js');
   });
@@ -74,9 +71,7 @@ describe('loadScript', () => {
     await expect(p2).resolves.toBeUndefined();
 
     // 只插入一次
-    const scripts = document.head.querySelectorAll(
-      'script[src="/test-script.js"]',
-    );
+    const scripts = document.head.querySelectorAll('script[src="/test-script.js"]');
     expect(scripts).toHaveLength(1);
   });
 });

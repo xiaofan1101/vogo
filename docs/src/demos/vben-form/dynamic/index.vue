@@ -11,7 +11,7 @@ const [Form] = useVbenForm({
       component: 'Input',
       defaultValue: 'hidden value',
       dependencies: {
-        show: false,
+        resolve: () => ({ show: false }),
         // 随意一个字段改变时，都会触发
         triggerFields: ['field1Switch'],
       },
@@ -45,9 +45,7 @@ const [Form] = useVbenForm({
     {
       component: 'Input',
       dependencies: {
-        if(values) {
-          return !!values.field1Switch;
-        },
+        resolve: ({ values }) => ({ if: !!values.field1Switch }),
         // 只有指定的字段改变时，才会触发
         triggerFields: ['field1Switch'],
       },
@@ -59,9 +57,7 @@ const [Form] = useVbenForm({
     {
       component: 'Input',
       dependencies: {
-        show(values) {
-          return !!values.field2Switch;
-        },
+        resolve: ({ values }) => ({ show: !!values.field2Switch }),
         triggerFields: ['field2Switch'],
       },
       fieldName: 'field2',
@@ -70,9 +66,7 @@ const [Form] = useVbenForm({
     {
       component: 'Input',
       dependencies: {
-        disabled(values) {
-          return !!values.field3Switch;
-        },
+        resolve: ({ values }) => ({ disabled: !!values.field3Switch }),
         triggerFields: ['field3Switch'],
       },
       fieldName: 'field3',
@@ -81,9 +75,7 @@ const [Form] = useVbenForm({
     {
       component: 'Input',
       dependencies: {
-        required(values) {
-          return !!values.field4Switch;
-        },
+        resolve: ({ values }) => ({ required: !!values.field4Switch }),
         triggerFields: ['field4Switch'],
       },
       fieldName: 'field4',
@@ -92,12 +84,7 @@ const [Form] = useVbenForm({
     {
       component: 'Input',
       dependencies: {
-        rules(values) {
-          if (values.field1 === '123') {
-            return 'required';
-          }
-          return null;
-        },
+        resolve: ({ values }) => ({ rules: values.field1 === '123' ? 'required' : null }),
         triggerFields: ['field1'],
       },
       fieldName: 'field5',

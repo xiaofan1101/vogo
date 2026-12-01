@@ -1,27 +1,36 @@
-import type { SupportedLanguagesType } from '@vben-core/typings';
+export type { SupportedLanguagesType } from '@vben-core/typings';
 
-export type { SupportedLanguagesType };
+export type LocaleMessages = Record<string, unknown>;
+export type ImportLocaleFn = () => Promise<{ default: LocaleMessages }>;
+export type LoadMessageFn = (lang: string) => Promise<LocaleMessages | undefined>;
+export type ResourceLoader<T = unknown> = () => Promise<T>;
 
-export type ImportLocaleFn = () => Promise<{ default: Record<string, string> }>;
+export interface LocaleUpdate {
+  apply(): void;
+  restore(): void;
+}
 
-export type LoadMessageFn = (
-  lang: SupportedLanguagesType,
-) => Promise<Record<string, string> | undefined>;
+export interface LocaleAdapter<T = unknown> {
+  prepare(load: ResourceLoader<T>, lang: string): Promise<() => LocaleUpdate>;
+}
+
+export interface LocaleDefinition {
+  label: string;
+  resources?: Record<string, ResourceLoader>;
+}
 
 export interface LocaleSetupOptions {
-  /**
-   * Default language
-   * @default zh-CN
-   */
-  defaultLocale?: SupportedLanguagesType;
-  /**
-   * Load message function
-   * @param lang
-   * @returns
-   */
+  adapters?: Record<string, LocaleAdapter>;
+  defaultLocale?: string;
+  fallbackLocale?: string;
+  initialLocale?: string;
+  languages?: Record<string, LocaleDefinition>;
   loadMessages?: LoadMessageFn;
   /**
-   * Whether to warn when the key is not found
+   * 缺少翻译时是否回退到回退链上的其他语言，默认 true。
+   * 设为 false 时缺失的 key 原样显示，便于发现漏译；组件库资源仍按回退链加载。
    */
+  messageFallback?: boolean;
   missingWarn?: boolean;
+  onLocaleChanged?: (locale: string) => Promise<void> | void;
 }

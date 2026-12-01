@@ -6,7 +6,6 @@ import type { AlertProps, BeforeCloseScope, PromptProps } from './alert';
 
 import { h, nextTick, ref, render } from 'vue';
 
-import { useSimpleLocale } from '@vben-core/composables';
 import { Input, VbenRenderContent } from '@vben-core/shadcn-ui';
 import { isFunction, isString } from '@vben-core/shared/utils';
 
@@ -14,13 +13,8 @@ import Alert from './alert.vue';
 
 const alerts = ref<Array<{ container: HTMLElement; instance: Component }>>([]);
 
-const { $t } = useSimpleLocale();
-
 export function vbenAlert(options: AlertProps): Promise<void>;
-export function vbenAlert(
-  message: string,
-  options?: Partial<AlertProps>,
-): Promise<void>;
+export function vbenAlert(message: string, options?: Partial<AlertProps>): Promise<void>;
 export function vbenAlert(
   message: string,
   title?: string,
@@ -78,7 +72,6 @@ export function vbenAlert(
       },
       ...options,
       open: true,
-      title: options.title ?? $t.value('prompt'),
     };
 
     // 创建Alert组件的VNode
@@ -96,10 +89,7 @@ export function vbenAlert(
 }
 
 export function vbenConfirm(options: AlertProps): Promise<void>;
-export function vbenConfirm(
-  message: string,
-  options?: Partial<AlertProps>,
-): Promise<void>;
+export function vbenConfirm(message: string, options?: Partial<AlertProps>): Promise<void>;
 export function vbenConfirm(
   message: string,
   title?: string,
@@ -115,9 +105,7 @@ export function vbenConfirm(
     showCancel: true,
   };
   if (!arg1) {
-    return isString(arg0)
-      ? vbenAlert(arg0, defaultProps)
-      : vbenAlert({ ...defaultProps, ...arg0 });
+    return isString(arg0) ? vbenAlert(arg0, defaultProps) : vbenAlert({ ...defaultProps, ...arg0 });
   } else if (!arg2) {
     return isString(arg1)
       ? vbenAlert(arg0 as string, arg1, defaultProps)
@@ -129,9 +117,7 @@ export function vbenConfirm(
   });
 }
 
-export async function vbenPrompt<T = any>(
-  options: PromptProps<T>,
-): Promise<T | undefined> {
+export async function vbenPrompt<T = any>(options: PromptProps<T>): Promise<T | undefined> {
   const {
     component: _component,
     componentProps: _componentProps,
@@ -144,9 +130,7 @@ export async function vbenPrompt<T = any>(
 
   const modelValue = ref<T | undefined>(defaultValue);
   const inputComponentRef = ref<null | VNode>(null);
-  const staticContents: Component[] = [
-    h(VbenRenderContent, { content, renderBr: true }),
-  ];
+  const staticContents: Component[] = [h(VbenRenderContent, { content, renderBr: true })];
 
   const modelPropName = _modelPropName || 'modelValue';
   const componentProps = { ..._componentProps };
@@ -166,11 +150,7 @@ export async function vbenPrompt<T = any>(
     // 设置更新处理函数
 
     // 创建输入组件
-    inputComponentRef.value = h(
-      _component || Input,
-      currentProps,
-      componentSlots,
-    );
+    inputComponentRef.value = h(_component || Input, currentProps, componentSlots);
 
     // 返回包含静态内容和输入组件的数组
     return h(
@@ -183,12 +163,10 @@ export async function vbenPrompt<T = any>(
   const props: AlertProps & Recordable<any> = {
     ...delegated,
     async beforeClose(scope: BeforeCloseScope) {
-      if (delegated.beforeClose) {
-        return await delegated.beforeClose({
-          ...scope,
-          value: modelValue.value,
-        });
-      }
+      return await delegated.beforeClose?.({
+        ...scope,
+        value: modelValue.value,
+      });
     },
     // 使用函数形式，每次渲染都会重新计算内容
     content: contentRenderer,
@@ -197,18 +175,13 @@ export async function vbenPrompt<T = any>(
       await nextTick();
       const componentRef: null | VNode = inputComponentRef.value;
       if (componentRef) {
-        if (
-          componentRef.component?.exposed &&
-          isFunction(componentRef.component.exposed.focus)
-        ) {
+        if (componentRef.component?.exposed && isFunction(componentRef.component.exposed.focus)) {
           componentRef.component.exposed.focus();
         } else {
           if (componentRef.el) {
             if (
               isFunction(componentRef.el.focus) &&
-              ['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA'].includes(
-                componentRef.el.tagName,
-              )
+              ['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA'].includes(componentRef.el.tagName)
             ) {
               componentRef.el.focus();
             } else if (isFunction(componentRef.el.querySelector)) {

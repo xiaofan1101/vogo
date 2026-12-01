@@ -20,7 +20,7 @@ type FilteredSlots<T> = {
 export function useVbenVxeGrid<
   T extends Record<string, any> = any,
   D extends BaseFormComponentType = BaseFormComponentType,
-  P extends Record<string, any> = Record<never, never>,
+  P extends Record<string, any> = Record<string, never>,
   TFormValues extends FormValues = FormValues,
   TSubmitValues extends FormValues = TFormValues,
 >(options: VxeGridProps<T, D, P, TFormValues, TSubmitValues>) {
@@ -37,9 +37,7 @@ export function useVbenVxeGrid<
       onBeforeUnmount(() => {
         api.unmount();
       });
-      api.setState({ ...props, ...attrs } as Partial<
-        VxeGridProps<T, D, P, TFormValues, TSubmitValues>
-      >);
+      api.setState({ ...props, ...attrs });
       return () =>
         h(
           VxeGrid,

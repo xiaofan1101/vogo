@@ -10,8 +10,7 @@
     "directory": "packages/@vben-core/base/typings"
   },
   "files": [
-    "dist",
-    "vue-router.d.ts"
+    "dist"
   ],
   "type": "module",
   "main": "./dist/index.mjs",
@@ -23,9 +22,6 @@
       "development": "./src/index.ts",
       "production": "./src/index.ts",
       "default": "./dist/index.mjs"
-    },
-    "./vue-router": {
-      "types": "./vue-router.d.ts"
     }
   },
   "publishConfig": {
@@ -37,7 +33,8 @@
     }
   },
   "scripts": {
-    "build": "pnpm exec tsdown"
+    "build": "pnpm exec tsdown",
+    "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
     "vue": "catalog:",

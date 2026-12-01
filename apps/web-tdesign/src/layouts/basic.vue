@@ -4,7 +4,7 @@ import type { NotificationItem } from '@vben/layouts';
 import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
-import { AuthenticationLoginExpiredModal } from '@vben/common-ui';
+import { alert, AuthenticationLoginExpiredModal } from '@vben/common-ui';
 import { VBEN_DOC_URL, VBEN_GITHUB_URL } from '@vben/constants';
 import { useWatermark } from '@vben/hooks';
 import { BookOpenText, CircleHelp, SvgGithubIcon } from '@vben/icons';
@@ -119,6 +119,13 @@ const avatar = computed(() => {
   return userStore.userInfo?.avatar ?? preferences.app.defaultAvatar;
 });
 
+/** 示例应用没有服务端解锁接口：锁屏后只能返回登录页重新登录。 */
+async function unlockUnsupported(): Promise<void> {
+  const tip = $t('ui.widgets.lockScreen.unlockUnsupported');
+  void alert(tip);
+  throw new Error(tip);
+}
+
 async function handleLogout() {
   await authStore.logout(false);
 }
@@ -154,7 +161,7 @@ const handleClick = (item: NotificationItem) => {
 function navigateTo(link: string, query?: Record<string, any>, state?: Record<string, any>) {
   if (link.startsWith('http://') || link.startsWith('https://')) {
     // 外部链接，在新标签页打开
-    window.open(link, '_blank');
+    openWindow(link);
   } else {
     // 内部路由链接，支持 query 参数和 state
     router.push({
@@ -237,7 +244,7 @@ watch(
       </AuthenticationLoginExpiredModal>
     </template>
     <template #lock-screen>
-      <LockScreen :avatar @to-login="handleLogout" />
+      <LockScreen :avatar :unlock="unlockUnsupported" @to-login="handleLogout" />
     </template>
   </BasicLayout>
 </template>

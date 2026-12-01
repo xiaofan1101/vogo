@@ -1,7 +1,6 @@
 import type { Sortable } from '@vben-core/composables';
-import type { EmitType } from '@vben-core/typings';
 
-import type { TabsProps } from './types';
+import type { TabsEmits, TabsProps } from './types';
 
 import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 
@@ -10,20 +9,22 @@ import { useIsMobile, useSortable } from '@vben-core/composables';
 // 可能会找到拖拽的子元素，这里需要确保拖拽的dom时tab元素
 function findParentElement(element: HTMLElement) {
   const parentCls = 'group';
-  return element.classList.contains(parentCls)
-    ? element
-    : element.closest(`.${parentCls}`);
+  return element.classList.contains(parentCls) ? element : element.closest(`.${parentCls}`);
 }
 
-export function useTabsDrag(props: TabsProps, emit: EmitType) {
+// 只会 emit sortTabs：事件签名从 types.ts 的 TabsEmits 推导（单一真源，
+// 此前的宽泛 EmitType 依赖 helper.d.ts 里未定义的 Name，error-type
+// 掩盖了不兼容）。
+export function useTabsDrag(
+  props: TabsProps,
+  emit: (evt: 'sortTabs', ...args: TabsEmits['sortTabs']) => void,
+) {
   const sortableInstance = ref<null | Sortable>(null);
 
   async function initTabsSortable() {
     await nextTick();
 
-    const el = document.querySelectorAll(
-      `.${props.contentClass}`,
-    )?.[0] as HTMLElement;
+    const el = document.querySelectorAll(`.${props.contentClass}`)?.[0] as HTMLElement;
 
     if (!el) {
       console.warn('Element not found for sortable initialization');
@@ -48,19 +49,19 @@ export function useTabsDrag(props: TabsProps, emit: EmitType) {
         const { srcElement } = (evt as any).originalEvent;
 
         if (!srcElement) {
-          resetElState();
+          void resetElState();
           return;
         }
 
         const srcParent = findParentElement(srcElement);
 
         if (!srcParent) {
-          resetElState();
+          void resetElState();
           return;
         }
 
         if (!srcParent.classList.contains('draggable')) {
-          resetElState();
+          void resetElState();
 
           return;
         }
@@ -74,7 +75,7 @@ export function useTabsDrag(props: TabsProps, emit: EmitType) {
         ) {
           emit('sortTabs', oldIndex, newIndex);
         }
-        resetElState();
+        void resetElState();
       },
       onMove(evt) {
         const parent = findParentElement(evt.related);
@@ -105,7 +106,7 @@ export function useTabsDrag(props: TabsProps, emit: EmitType) {
       return;
     }
     await nextTick();
-    initTabsSortable();
+    await initTabsSortable();
   }
 
   onMounted(init);
@@ -114,7 +115,7 @@ export function useTabsDrag(props: TabsProps, emit: EmitType) {
     () => props.styleType,
     () => {
       sortableInstance.value?.destroy();
-      init();
+      void init();
     },
   );
 

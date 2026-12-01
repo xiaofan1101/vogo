@@ -27,10 +27,8 @@ function traverseTreeValues<T, V>(
     if (!children) {
       return;
     }
-    if (children.length > 0) {
-      for (const child of children) {
-        dfs(child);
-      }
+    for (const child of children) {
+      dfs(child);
     }
   };
 
@@ -113,7 +111,7 @@ function mapTree<T, V extends Record<string, any>>(
     childProps: 'children',
   };
   return tree.map((node) => {
-    const mapperNode: Record<string, any> = mapper(node, parent as null | V);
+    const mapperNode: Record<string, any> = mapper(node, parent);
     if (mapperNode[childProps]) {
       mapperNode[childProps] = mapTree(mapperNode[childProps], mapper, options, mapperNode as V);
     }

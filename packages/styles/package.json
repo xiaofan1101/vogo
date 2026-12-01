@@ -36,6 +36,9 @@
       "default": "./src/global/index.scss"
     }
   },
+  "scripts": {
+    "typecheck": "vue-tsc --noEmit"
+  },
   "dependencies": {
     "@vben-core/design": "workspace:*"
   }

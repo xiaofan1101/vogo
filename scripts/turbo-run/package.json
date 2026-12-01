@@ -19,7 +19,8 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "stub": "pnpm exec tsdown"
+    "stub": "pnpm exec tsdown",
+    "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
     "@clack/prompts": "catalog:",

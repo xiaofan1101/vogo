@@ -41,9 +41,7 @@ async function getShimsUrl(provide: string) {
 
 let generator: Generator;
 
-async function viteImportMapPlugin(
-  pluginOptions?: pluginOptions,
-): Promise<Plugin[]> {
+async function viteImportMapPlugin(pluginOptions?: pluginOptions): Promise<Plugin[]> {
   const { importmap } = pluginOptions || {};
 
   let isSSR = false;
@@ -68,7 +66,7 @@ async function viteImportMapPlugin(
   });
 
   if (options?.debug) {
-    (async () => {
+    void (async () => {
       for await (const { message, type } of generator.logStream()) {
         console.log(`${type}: ${message}`);
       }
@@ -124,9 +122,7 @@ async function viteImportMapPlugin(
         }
         try {
           installed = true;
-          await Promise.allSettled(
-            (installDeps || []).map((dep) => generator.install(dep)),
-          );
+          await Promise.allSettled((installDeps || []).map((dep) => generator.install(dep)));
         } catch (error: any) {
           installError = error;
           installed = false;
@@ -156,14 +152,9 @@ async function viteImportMapPlugin(
             return html;
           }
 
-          const esModuleShimsSrc = await getShimsUrl(
-            options.defaultProvider || DEFAULT_PROVIDER,
-          );
+          const esModuleShimsSrc = await getShimsUrl(options.defaultProvider || DEFAULT_PROVIDER);
 
-          const resultHtml = await injectShimsToHtml(
-            html,
-            esModuleShimsSrc || '',
-          );
+          const resultHtml = await injectShimsToHtml(html, esModuleShimsSrc || '');
           html = await minify(resultHtml || html, {
             collapseWhitespace: true,
             minifyCSS: true,
@@ -180,7 +171,7 @@ async function viteImportMapPlugin(
                 },
                 injectTo: 'head-prepend',
                 tag: 'script',
-                children: `${JSON.stringify(importmapJson)}`,
+                children: JSON.stringify(importmapJson),
               },
             ],
           };
@@ -197,7 +188,8 @@ async function injectShimsToHtml(html: string, esModuleShimUrl: string) {
   const $script = $(`script[type='module']`);
 
   if (!$script) {
-    return;
+    // 无模块脚本时原样返回，保持 transformIndexHtml 返回类型一致
+    return html;
   }
 
   const entry = $script.attr('src');

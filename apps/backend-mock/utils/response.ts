@@ -17,11 +17,7 @@ export function usePageResponseSuccess<T = any>(
   list: T[],
   { message = 'ok' } = {},
 ) {
-  const pageData = pagination(
-    Number.parseInt(`${page}`),
-    Number.parseInt(`${pageSize}`),
-    list,
-  );
+  const pageData = pagination(Number.parseInt(`${page}`), Number.parseInt(`${pageSize}`), list);
 
   return {
     ...useResponseSuccess({
@@ -58,13 +54,9 @@ export function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export function pagination<T = any>(
-  pageNo: number,
-  pageSize: number,
-  array: T[],
-): T[] {
-  const offset = (pageNo - 1) * Number(pageSize);
-  return offset + Number(pageSize) >= array.length
+export function pagination<T = any>(pageNo: number, pageSize: number, array: T[]): T[] {
+  const offset = (pageNo - 1) * pageSize;
+  return offset + pageSize >= array.length
     ? array.slice(offset)
-    : array.slice(offset, offset + Number(pageSize));
+    : array.slice(offset, offset + pageSize);
 }

@@ -36,6 +36,9 @@
       }
     }
   },
+  "scripts": {
+    "typecheck": "vue-tsc --noEmit"
+  },
   "dependencies": {
     "@lucide/vue": "catalog:",
     "@vben-core/composables": "workspace:*",

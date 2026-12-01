@@ -13,10 +13,15 @@ interface Props extends DropdownMenuProps {}
 
 defineOptions({ name: 'DropdownRadioMenu' });
 withDefaults(defineProps<Props>(), {});
+const emit = defineEmits<{ reselect: [value: string] }>();
 
 const modelValue = defineModel<string>();
 
 function handleItemClick(value: string) {
+  if (value === modelValue.value) {
+    emit('reselect', value);
+    return;
+  }
   modelValue.value = value;
 }
 </script>
@@ -29,13 +34,9 @@ function handleItemClick(value: string) {
       <DropdownMenuGroup>
         <template v-for="menu in menus" :key="menu.value">
           <DropdownMenuItem
-            :class="
-              menu.value === modelValue
-                ? 'bg-accent text-accent-foreground'
-                : ''
-            "
+            :class="menu.value === modelValue ? 'bg-accent text-accent-foreground' : ''"
             class="text-foreground/80 data-[state=checked]:bg-accent data-[state=checked]:text-accent-foreground mb-1 cursor-pointer"
-            @click="handleItemClick(menu.value)"
+            @select="handleItemClick(menu.value)"
           >
             <component :is="menu.icon" v-if="menu.icon" class="mr-2 size-4" />
             <span

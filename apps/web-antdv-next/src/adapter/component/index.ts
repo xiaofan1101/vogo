@@ -68,7 +68,7 @@ import { useSortable } from '@vben/hooks';
 import { IconifyIcon } from '@vben/icons';
 import { $t } from '@vben/locales';
 import { VbenTiptap } from '@vben/plugins/tiptap';
-import { isEmpty } from '@vben/utils';
+import { isEmpty, openWindow } from '@vben/utils';
 
 import { message, Modal, notification } from 'antdv-next';
 
@@ -217,16 +217,14 @@ async function previewImage(
   if (!isImageFile(file)) {
     const url = file.url || file.preview;
     if (url) {
-      window.open(url, '_blank');
+      openWindow(url);
     } else if (file.preview) {
-      window.open(file.preview, '_blank');
+      openWindow(file.preview);
     } else {
       message.error($t('ui.formRules.previewWarning'));
     }
     return;
   }
-
-  const [ImageComponent, PreviewGroupComponent] = await Promise.all([Image, PreviewGroup]);
 
   // 过滤图片文件并生成预览
   const imageFiles = (unref(fileList) || []).filter((f) => isImageFile(f));
@@ -248,7 +246,7 @@ async function previewImage(
       return () => {
         if (isUnmounted) return null;
         return h(
-          PreviewGroupComponent,
+          PreviewGroup,
           {
             classes: { popup: { root: '!z-2000' } },
             preview: {
@@ -270,7 +268,7 @@ async function previewImage(
           },
           () =>
             imageFiles.map((imgFile) =>
-              h(ImageComponent, {
+              h(Image, {
                 key: imgFile.uid,
                 src: imgFile.url || imgFile.preview,
               }),
@@ -295,7 +293,9 @@ function cropImage(file: File, aspectRatio: string | undefined) {
     let objectUrl: null | string = null;
 
     const open = ref<boolean>(true);
-    const cropperRef = ref<InstanceType<typeof VCropper> | null>(null);
+    const cropperRef = ref<null | {
+      getCropImage: () => Promise<Blob | string | undefined>;
+    }>(null);
 
     function closeModal() {
       open.value = false;
@@ -664,7 +664,7 @@ async function initComponentAdapter() {
       imageUpload: {
         upload: (file: any, onProgress: any) => {
           return new Promise((resolve, reject) => {
-            upload_file({
+            void upload_file({
               file,
               onProgress({ percent }) {
                 onProgress?.(percent);

@@ -19,9 +19,10 @@
       "types": "./global.d.ts"
     }
   },
+  "scripts": {
+    "typecheck": "vue-tsc --noEmit"
+  },
   "dependencies": {
-    "@vben-core/typings": "workspace:*",
-    "vue": "catalog:",
-    "vue-router": "catalog:"
+    "@vben-core/typings": "workspace:*"
   }
 }

@@ -32,9 +32,7 @@ const BUILT_IN_COMPONENT_MAP: Record<BaseFormComponentType, Component> = {
   VbenSelect,
 };
 
-const BUILT_IN_COMPONENT_BIND_EVENT_MAP: Partial<Record<BaseFormComponentType, string>> = {
-  VbenCheckbox: 'checked',
-};
+const BUILT_IN_COMPONENT_BIND_EVENT_MAP: Partial<Record<BaseFormComponentType, string>> = {};
 
 export const COMPONENT_MAP: Record<BaseFormComponentType, Component> = {
   ...BUILT_IN_COMPONENT_MAP,
@@ -82,7 +80,7 @@ export function setupVbenForm<T extends BaseFormComponentType = BaseFormComponen
   } as Partial<Record<BaseFormComponentType, string>>;
 
   for (const component of Object.keys(components)) {
-    const key = component as BaseFormComponentType;
+    const key = component;
 
     if (baseModelPropName !== DEFAULT_MODEL_PROP_NAME) {
       nextBindEventMap[key] = baseModelPropName;

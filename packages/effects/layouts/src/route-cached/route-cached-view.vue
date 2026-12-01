@@ -6,13 +6,13 @@ import { preferences } from '@vben/preferences';
 import { getTabKey, storeToRefs, useTabbarStore } from '@vben/stores';
 
 import { transformComponent, useLayoutHook } from '../hooks';
+import { getCachedTabKeys } from './cached-tab-keys';
 
 const route = useRoute();
 
 const tabbarStore = useTabbarStore();
 
-const { getTabs, getCachedRoutes, getExcludeCachedTabs } =
-  storeToRefs(tabbarStore);
+const { getTabs, getCachedRoutes, getExcludeCachedTabs } = storeToRefs(tabbarStore);
 const { removeCachedRoute } = tabbarStore;
 
 const { getEnabledTransition, getTransitionName } = useLayoutHook();
@@ -26,9 +26,7 @@ const computedCachedRouteKeys = computed(() => {
   if (!unref(enableTabbar)) {
     return [];
   }
-  return unref(getTabs)
-    .filter((item) => item.meta.domCached)
-    .map((item) => getTabKey(item));
+  return getCachedTabKeys(unref(getTabs));
 });
 
 /**

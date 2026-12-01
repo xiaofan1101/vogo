@@ -24,7 +24,8 @@
     }
   },
   "scripts": {
-    "stub": "pnpm exec tsdown"
+    "stub": "pnpm exec tsdown",
+    "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
     "@eslint-community/eslint-plugin-eslint-comments": "catalog:",

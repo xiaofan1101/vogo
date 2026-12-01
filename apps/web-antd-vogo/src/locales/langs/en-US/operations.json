@@ -322,7 +322,7 @@
     "invalidVariables": "Variables must be a valid JSON object",
     "logTitle": "SMS delivery details",
     "phone": "Phone",
-    "placeholderHint": "Reference an SMS variable with {{variable}}",
+    "placeholderHint": "Reference an SMS variable with {'{{'}variable{'}}'}",
     "previewSend": "Preview and send",
     "provider": "Provider",
     "providerTemplateId": "Provider template ID",

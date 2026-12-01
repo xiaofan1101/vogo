@@ -228,6 +228,31 @@ describe('locale completeness', () => {
     }
   });
 
+  // 构建时 unplugin-vue-i18n 会预编译全部词条，语法错误会让构建失败；
+  // 字面量花括号必须写成 {'{'} 这类字面插值。
+  it('compiles every catalog message with the vue-i18n message syntax', async () => {
+    await setupAppLocales();
+    const keys = [...catalogKeys()];
+    const invalid: string[] = [];
+    try {
+      for (const lang of ['zh-CN', 'en-US']) {
+        expect(await changeLocale(lang)).toBe(true);
+        for (const key of keys) {
+          try {
+            i18n.global.t(key);
+          } catch (error) {
+            invalid.push(`${lang} ${key}: ${String(error).split('\n')[0]}`);
+          }
+        }
+      }
+    } finally {
+      await changeLocale('zh-CN');
+    }
+
+    expect(invalid).toEqual([]);
+    expect(i18n.global.t('operations.sms.placeholderHint')).toBe('使用 {{variable}} 引用短信变量');
+  });
+
   it('switches Day.js in both directions', async () => {
     const previousLocale = dayjs.locale();
     try {

@@ -144,6 +144,9 @@ func (s *Service) AgentConfiguration(ctx context.Context, identity agentmodel.Id
 	if acknowledged {
 		return &agentmodel.ConfigGetResponse{Revision: row.Revision, Changed: false}, nil
 	}
+	if !s.configurationLimiter.Allow(identity.AgentRecordId, time.Now(), configurationResolveMinInterval) {
+		return nil, publicAdmissionError("Agent 配置拉取过于频繁，请稍后重试")
+	}
 	settings, err := jsonObject(row.Settings)
 	if err != nil {
 		return nil, err
@@ -201,6 +204,16 @@ func (s *Service) AgentDiagnostic(ctx context.Context, identity agentmodel.Ident
 		}
 		if node.Id == 0 || node.Status == "disabled" || node.Status == "revoked" {
 			return publicAuthError("Agent 节点不可用")
+		}
+		var configuration entity.AgentConfiguration
+		if err := normalizeOptionalScan(tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).Fields("settings").
+			Where(do.AgentConfiguration{TenantId: identity.TenantId, RuntimeEnvironmentId: identity.RuntimeEnvironmentId,
+				AgentType: identity.AgentType, Status: "enabled"}).
+			Scan(&configuration)); err != nil {
+			return err
+		}
+		if !s.diagnosticLimiter.Allow(node.Id, time.Now(), diagnosticMinimumGap(configuration.Settings)) {
+			return publicAdmissionError("诊断上报过于频繁，请按配置的上报间隔发送")
 		}
 		_, err := tx.Model(dao.AgentDiagnosticSample.Table()).Ctx(txCtx).Data(do.AgentDiagnosticSample{
 			Id: utility.GenID(), TenantId: identity.TenantId, RuntimeEnvironmentId: identity.RuntimeEnvironmentId,

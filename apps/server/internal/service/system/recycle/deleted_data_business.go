@@ -169,8 +169,8 @@ func prepareDeletedBusinessRestorationTx(ctx context.Context, tx gdb.TX, resourc
 	return nil
 }
 
-// SoftDeleteOwnedRelationsTx is used by the owning task and agent modules
-// after they have locked and validated their main record.
-func SoftDeleteOwnedRelationsTx(ctx context.Context, tx gdb.TX, table string, id, actor, batch int64) error {
-	return relations.SoftDeletePermissionRelationsTx(ctx, tx, bizctx.TenantID(ctx), table, id, actor, batch)
+// SoftDeleteOwnedRelationsTx 由任务中心和 Agent 中心在锁定并校验主记录后调用。tenantID 是主记录所属租户，
+// 必须由调用方显式传入：平台管理员操作其他租户的数据时，上下文里的租户是操作者所在的平台租户。
+func SoftDeleteOwnedRelationsTx(ctx context.Context, tx gdb.TX, tenantID, table string, id, actor, batch int64) error {
+	return relations.SoftDeletePermissionRelationsTx(ctx, tx, tenantID, table, id, actor, batch)
 }

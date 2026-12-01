@@ -138,7 +138,7 @@ var routeClasses = map[string]Class{
 	"GET /api/v1/admin/config-center/items/sync-targets":               ClassAdminRead,
 	"GET /api/v1/admin/cron/preview":                                   ClassAdminRead,
 	"GET /api/v1/admin/member/oauth/health":                            ClassAdminRead,
-	"GET /api/v1/admin/agent-manager/configurations/package-readiness": ClassAdminRead,
+	"GET /api/v1/admin/agent-manager/configurations/package-readiness": ClassAdminCostlyRead,
 	"POST /api/v1/admin/notice/inbox/read-batch":                       ClassAdminWrite,
 	"POST /api/v1/admin/notice/inbox/clear":                            ClassAdminWrite,
 	"POST /api/v1/admin/platform/commerce/invoice/apply":               ClassAdminWrite,

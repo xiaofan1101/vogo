@@ -480,7 +480,7 @@ func (s *Service) JobDelete(ctx context.Context, ids []int64) error {
 			if _, err = jobModel.Delete(); err != nil {
 				return err
 			}
-			if err = recycleservice.SoftDeleteOwnedRelationsTx(txCtx, tx, "job_definition", id, userId, batch); err != nil {
+			if err = recycleservice.SoftDeleteOwnedRelationsTx(txCtx, tx, tenantId, "job_definition", id, userId, batch); err != nil {
 				return err
 			}
 

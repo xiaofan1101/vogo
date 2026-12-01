@@ -90,7 +90,7 @@ flowchart LR
 
 - 默认路由策略、阻塞策略、最大并发和受信执行开关。
 - Task Agent 远程 JSON 配置。
-- `diagnosticIntervalSeconds`：Agent 性能采集间隔。
+- `diagnosticIntervalSeconds`：Agent 性能采集间隔，范围 5–3600 秒，默认 30 秒。Server 要求同一节点两次受理的上报至少相隔该间隔的一半，过密的上报被拒绝、不入库。
 - `diagnosticRetentionDays`：诊断数据保留天数，范围 1–365，默认 30 天。
 
 “Agent中心 / Agent 配置”包含：
@@ -100,7 +100,7 @@ flowchart LR
 
 两处 UI 在内部维护同一条“运行环境 + Agent 类型”配置记录，但 API 和权限彼此隔离：任务中心只能修改 Task 执行字段及公开 JSON，Agent中心只能修改接入、证书和敏感字段，任一侧保存都保留另一侧字段。Agent 通过独立 `config` 通道按 revision 拉取配置。Server 在响应 `config.get` 前解密敏感配置，并只把解密后的运行值放入保留字段 `__vogoRuntimeSecrets`；Agent 不加载云 SDK，也不会收到 KMS 密文、云认证材料或 Server 根密钥。
 
-Task Agent 会把同一 revision 中的诊断间隔、环境总并发上限、Handler/命令白名单、HTTP 限制、运行限制和运行时密钥作为一个整体校验并热更新；任一字段无效时整版拒绝并继续使用上一版。首次启动尚未成功应用一个有效 revision 时，Agent 上报零可用槽位且不领取任务。环境的 `maxConcurrency` 是 Server 对该环境全部 Task Agent 的总调度上限；单节点实际并发为“环境上限与该 Agent 二进制内置 `agent.slots` 的较小值”，不会因远程配置扩大本地安全上限。Server 每 10 分钟按租户、运行环境分批清理过期诊断样本。
+Task Agent 会把同一 revision 中的诊断间隔、环境总并发上限、Handler/命令白名单、HTTP 限制、运行限制和运行时密钥作为一个整体校验并热更新；任一字段无效时整版拒绝并继续使用上一版。首次启动尚未成功应用一个有效 revision 时，Agent 上报零可用槽位且不领取任务。环境的 `maxConcurrency` 是 Server 对该环境全部 Task Agent 的总调度上限；单节点实际并发为“环境上限与该 Agent 二进制内置 `agent.slots` 的较小值”，不会因远程配置扩大本地安全上限。Server 每 10 分钟按租户、运行环境清理过期诊断样本：每批 1000 行、各自独立事务，删满一批就继续，每个运行环境每轮最多用 20 秒；删不完的留到下一轮并记录告警日志。
 
 ## mTLS 与 CA 配置
 
@@ -146,7 +146,7 @@ CA 私钥、UI 输入的云认证材料和 `plaintext` 敏感运行值在数据�
 
 “Agent 配置 / 敏感运行配置”中的 `plaintext` 指“不调用外部云 KMS”，不表示明文落库：输入值仍由 Server 根密钥加密保存。选择 `aws/gcp/azure/alibaba/tencent/huawei` 时，KMS 密文（Base64）、Key、Region 或 Vault URL，以及认证方式均在 UI 中保存；认证材料写入即加密，列表接口只返回“已配置”标记。Server 使用相应官方 SDK 解密，然后经 mTLS `config` WebSocket 下发明文运行值。
 
-租户 UI 只允许把该租户自己的显式凭据随配置加密提交：AWS `static`；Google `credentials_json`（仅标准 token URI 的 service account）；Azure `client_secret`、`client_certificate`（证书内容直接提交，Vault URL 仅允许官方域名）；阿里云 `access_key`、`sts`、`ram_role_arn`（均使用显式 AK/SK）；腾讯云 `static`、`role_arn`（显式 SecretId/SecretKey）；华为云 `static`。所有云的自定义 Endpoint，以及默认凭据链、Profile、实例元数据、CLI、Managed/Workload/Web Identity、本地 token 文件和 Credentials URI 均不向租户开放，避免租户借用 Server IAM、读取 Server 文件或把 Server 变成 SSRF 代理。保存、测试和 `config.get` 会执行同一 allowlist；旧的不安全配置必须替换或清除后才能继续下发。
+租户 UI 只允许把该租户自己的显式凭据随配置加密提交：AWS `static`；Google `credentials_json`（仅标准 token URI 的 service account）；Azure `client_secret`、`client_certificate`（证书内容直接提交，Vault URL 仅允许官方域名）；阿里云 `access_key`、`sts`、`ram_role_arn`（均使用显式 AK/SK）；腾讯云 `static`、`role_arn`（显式 SecretId/SecretKey）；华为云 `static`。所有云的自定义 Endpoint，以及默认凭据链、Profile、实例元数据、CLI、Managed/Workload/Web Identity、本地 token 文件和 Credentials URI 均不向租户开放，避免租户借用 Server IAM、读取 Server 文件或把 Server 变成 SSRF 代理。保存、测试和 `config.get` 会执行同一 allowlist；旧的不安全配置必须替换或清除后才能继续下发。AWS、阿里云、腾讯云、华为云的 region 必须是云厂商的 region 标识（小写字母和数字、以连字符分隔，如 `cn-north-4`），部分 SDK 会把 region 拼进请求域名；华为云还必须是 SDK 已知的 KMS region。
 
 根密钥校验、认证材料解密或云 KMS 调用失败时，Server 拒绝返回该配置并让 Agent 保留上一版本，不会把密文当明文继续运行；若这是首次配置同步，Agent 保持零可用槽位。UI 的“测试”操作只验证已经保存的指定密钥，并且永不返回解密明文。
 
@@ -165,6 +165,20 @@ HA 根密钥轮换必须分三次滚动发布：先让所有 Server 仍以旧密
 `spiffe://vogo/tenant/<tenant-id>/environment/<environment-code>/machine/<machine-id>/agent/<agent-type>/<agent-id>`
 
 Server 会同时校验租户、运行环境、机器 ID、Agent 类型、Agent ID、证书指纹、有效期、吊销状态和环境 CA。Bearer Token 会在每条业务消息前重新鉴权，因此待审核节点不能建立业务通道，节点停用、凭证轮换、证书或 CA 吊销后，已有连接也会被关闭。
+
+节点状态与票据的约束：
+
+- 待审核（`pending`）节点只能通过“批准”离开审核状态，启用、停用操作不接受待审核节点；不批准的节点直接删除。
+- 签发一次性票据（含下载带票据安装包）除下载权限外还需要 `agent-manager:node:approve`，因为带票据的节点免审批接入。
+- 删除节点时作废它使用过的票据（状态改为 `revoked`，保留使用记录），同一票据不能再建出新节点。
+- 节点重新接入或证书续期不改变管理员设置的排空（`draining`）状态；排空确认回执只作用于在线、离线或排空中的节点，不会覆盖停用或吊销。
+
+网关准入限制（网关只请求、不在 TLS 层校验客户端证书，证书在认证时按租户 CA 校验，因此认证前先做以下限制）：
+
+- 所有接入请求（首次接入、带票据接入、证书续期）按 TCP 来源限流，默认每分钟 60 次（`agentManager.enrollment.rateLimitPerMinute`）；长连接握手按来源限流，默认每分钟 600 次（`agentManager.connection.rateLimitPerMinute`，每个 Agent 有 6 条长连接）。IPv4 按单个地址、IPv6 按 /64 计数，不信任代理转发头。
+- 网关同时保持的 TCP 连接数上限默认 10000（`agentManager.connection.maxConnections`），超出的新连接在内核队列等待。接入请求体须在 30 秒内读完。
+- 带当前版本号的 `config.get` 只确认版本、不解密，不受限制；需要完整下发（解密运行时密钥，可能调用 KMS）时同一节点至少间隔 10 秒，被拒绝的 Agent 在下一次 5 秒轮询时重试。
+- 同时生成的 Agent 安装包最多 2 个，超出时提示繁忙；安装包就绪检查按后台高成本只读限流，模板摘要按文件大小和修改时间缓存。
 
 ## Agent 协议
 

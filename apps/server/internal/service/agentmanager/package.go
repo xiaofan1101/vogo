@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -29,6 +30,24 @@ import (
 const maxAgentTemplateBytes = 512 * 1024 * 1024
 
 const agentPackageTicketCompensationTimeout = 5 * time.Second
+
+// agentPackageBuildSlots 限制同时生成的安装包数量：每次生成都把模板（最大 maxAgentTemplateBytes）读进内存再打包，
+// 2 个并发时模板约占 1 GiB 内存，另加打包输出；超出时直接提示繁忙，不排队占用请求协程。
+var agentPackageBuildSlots = make(chan struct{}, 2)
+
+// agentTemplateDigestEntry 是模板文件在某个大小和修改时间下的 SHA-256 摘要。
+type agentTemplateDigestEntry struct {
+	size    int64
+	modTime time.Time
+	digest  string
+}
+
+// agentTemplateDigests 按模板路径缓存摘要。就绪检查每次都列出全部目标模板的摘要，不缓存时每次请求要把最多 6 个、
+// 每个最大 512 MiB 的模板完整读一遍；模板被替换（大小或修改时间变化）后重新计算。摘要只用于展示，不参与打包。
+var (
+	agentTemplateDigestMu sync.Mutex
+	agentTemplateDigests  = make(map[string]agentTemplateDigestEntry)
+)
 
 const (
 	packageReasonConfigurationNotFound            = "configuration_not_found"
@@ -76,6 +95,12 @@ func (s *Service) ConfigurationPackage(ctx context.Context, input agentmodel.Con
 	templateName, err := agentTemplateFileName(agentmodel.AgentTypeTask, input.OS, input.Arch)
 	if err != nil {
 		return nil, err
+	}
+	select {
+	case agentPackageBuildSlots <- struct{}{}:
+		defer func() { <-agentPackageBuildSlots }()
+	default:
+		return nil, adminBusinessError("Agent 安装包生成繁忙，请稍后重试")
 	}
 	tenantID := tenantIDFromContext(ctx)
 	var configuration struct {
@@ -489,7 +514,7 @@ func requireAgentPackageTemplate(ctx context.Context, targetOS, targetArch strin
 }
 
 func inspectAgentTemplate(ctx context.Context, name string) ([]byte, string, error) {
-	path, reason, err := validatedAgentTemplatePath(ctx, name)
+	path, _, reason, err := validatedAgentTemplatePath(ctx, name)
 	if err != nil {
 		return nil, reason, err
 	}
@@ -501,9 +526,15 @@ func inspectAgentTemplate(ctx context.Context, name string) ([]byte, string, err
 }
 
 func inspectAgentTemplateSHA256(ctx context.Context, name string) (string, string, error) {
-	path, reason, err := validatedAgentTemplatePath(ctx, name)
+	path, info, reason, err := validatedAgentTemplatePath(ctx, name)
 	if err != nil {
 		return "", reason, err
+	}
+	agentTemplateDigestMu.Lock()
+	cached, exists := agentTemplateDigests[path]
+	agentTemplateDigestMu.Unlock()
+	if exists && cached.size == info.Size() && cached.modTime.Equal(info.ModTime()) {
+		return cached.digest, "", nil
 	}
 	file, err := os.Open(path)
 	if err != nil {
@@ -515,25 +546,29 @@ func inspectAgentTemplateSHA256(ctx context.Context, name string) (string, strin
 	if _, err = io.Copy(digest, file); err != nil {
 		return "", packageReasonTemplateInvalid, gerror.Wrapf(err, "计算 Agent 模板摘要失败: %s", name)
 	}
-	return fmt.Sprintf("%x", digest.Sum(nil)), "", nil
+	sum := fmt.Sprintf("%x", digest.Sum(nil))
+	agentTemplateDigestMu.Lock()
+	agentTemplateDigests[path] = agentTemplateDigestEntry{size: info.Size(), modTime: info.ModTime(), digest: sum}
+	agentTemplateDigestMu.Unlock()
+	return sum, "", nil
 }
 
-func validatedAgentTemplatePath(ctx context.Context, name string) (string, string, error) {
+func validatedAgentTemplatePath(ctx context.Context, name string) (string, os.FileInfo, string, error) {
 	directory := configString(ctx, "agentManager.packaging.templateDir", "./agents")
 	if value, exists := os.LookupEnv("VOGO_AGENT_TEMPLATE_DIR"); exists {
 		directory = strings.TrimSpace(value)
 	}
 	if directory == "" {
 		err := gerror.New("Agent 模板目录未配置")
-		return "", packageReasonTemplateMissing, err
+		return "", nil, packageReasonTemplateMissing, err
 	}
 	path := filepath.Join(directory, name)
 	info, err := os.Lstat(path)
 	if err != nil {
-		return "", packageReasonTemplateMissing, gerror.Wrapf(err, "读取 Agent 模板失败: %s", name)
+		return "", nil, packageReasonTemplateMissing, gerror.Wrapf(err, "读取 Agent 模板失败: %s", name)
 	}
 	if !info.Mode().IsRegular() || info.Size() <= 0 || info.Size() > maxAgentTemplateBytes {
-		return "", packageReasonTemplateInvalid, gerror.Newf("Agent 模板不是有效的常规文件: %s", name)
+		return "", nil, packageReasonTemplateInvalid, gerror.Newf("Agent 模板不是有效的常规文件: %s", name)
 	}
-	return path, "", nil
+	return path, info, "", nil
 }

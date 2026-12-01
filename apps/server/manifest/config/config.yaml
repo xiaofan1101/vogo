@@ -116,8 +116,13 @@ agentManager:
   writeTimeoutSeconds: 10
   pingIntervalSeconds: 25
   shutdownTimeoutSeconds: 10
+  connection:
+    # 每个来源每分钟允许的长连接握手次数（IPv4 按地址、IPv6 按 /64）；每个 Agent 6 条长连接，600 约等于 100 个 Agent 同时重连。
+    rateLimitPerMinute: 600
+    # 网关同时保持的 TCP 连接数上限，超出的新连接在内核队列中等待。
+    maxConnections: 10000
   enrollment:
-    # 无票据首次接入按 TCP 来源地址限流；不信任代理转发头。
+    # 所有接入请求（首次接入、带票据接入、证书续期）按 TCP 来源限流（IPv4 按地址、IPv6 按 /64）；不信任代理转发头。
     rateLimitPerMinute: 60
     # 每个租户最多保留的待人工审批节点数。
     pendingLimitPerTenant: 100

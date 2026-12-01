@@ -481,8 +481,11 @@ func (s *Service) AgentCommandAck(ctx context.Context, identity jobmodel.AgentId
 	return s.withTenant(ctx, identity.TenantId, func(txCtx context.Context, tx gdb.TX) error {
 		if input.CommandId == drainCommandID(identity.AgentRecordId) {
 			if input.Status == "accepted" || input.Status == "completed" {
+				// 节点发起的状态写入只能在 online/offline/draining 之间转换：消息处理前的重新认证和这次更新不在同一事务里，
+				// 不带状态条件时，回执会把管理员刚设置的“停用”覆盖成“排空中”，节点随后就能重新接入。
 				_, err := tx.Model(dao.AgentNode.Table()).Ctx(txCtx).
 					Where(do.AgentNode{Id: identity.AgentRecordId, TenantId: identity.TenantId}).
+					WhereIn("status", []string{"online", "offline", "draining"}).
 					Data(do.AgentNode{Status: "draining", LastSeenAt: gtime.Now()}).Update()
 				return err
 			}

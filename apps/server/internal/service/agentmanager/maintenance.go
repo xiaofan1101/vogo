@@ -11,6 +11,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/model/entity"
+	systemservice "vogo/internal/service/system"
 )
 
 const (
@@ -18,6 +19,16 @@ const (
 	diagnosticCleanupBatchSize     = 1000
 	diagnosticCleanupInterval      = 10 * time.Minute
 )
+
+// diagnosticCleanupTimeBudget 是一次维护运行中，单个运行环境分批清理过期诊断数据可用的时间，沿用任务中心清理的同名预算
+// （jobcenter cleanupCategoryTimeBudget）。每批是独立的短事务；删满一批就继续下一批，直到删不满（已没有过期数据）、
+// 上下文取消或用完预算，剩余数据留到下一轮并记录告警日志。
+//
+// 产生速度上限：服务端要求同一节点两次受理的诊断上报至少相隔配置间隔的一半（见 diagnosticMinimumGap），
+// 配置允许的最短间隔 5 秒时为 2.5 秒，即每个节点每个维护间隔（10 分钟）最多 240 条。保留期只把产生量向后平移，
+// 每轮新过期的量与之相同。20 秒预算在每批 1000 行平均耗时 50 毫秒（估算值，未压测）时可删 40 万行，
+// 约等于一个环境 1600 个满频节点的产生量；按默认 30 秒间隔则约 1 万个节点。
+const diagnosticCleanupTimeBudget = 20 * time.Second
 
 func (s *Service) diagnosticMaintenanceLoop(ctx context.Context) {
 	ticker := time.NewTicker(diagnosticCleanupInterval)
@@ -45,26 +56,52 @@ func (s *Service) cleanupDiagnostics(ctx context.Context, now time.Time) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		if err := s.withTenant(ctx, tenant.Id, func(txCtx context.Context, tx gdb.TX) error {
-			var configurations []entity.AgentConfiguration
-			if err := tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).
-				Fields("runtime_environment_id,settings").Where("tenant_id", tenant.Id).
-				Scan(&configurations); err != nil {
-				return err
-			}
-			for _, configuration := range configurations {
-				cutoff := now.AddDate(0, 0, -diagnosticRetentionDays(configuration.Settings))
-				if _, err := tx.ExecContext(txCtx, buildDeleteExpiredDiagnosticsSQL(), tenant.Id,
-					configuration.RuntimeEnvironmentId, cutoff, diagnosticCleanupBatchSize); err != nil {
-					return err
-				}
-			}
-			return nil
-		}); err != nil {
+		if err := s.cleanupTenantDiagnostics(ctx, tenant.Id, now); err != nil {
 			g.Log().Errorf(ctx, "Agent 诊断租户数据清理失败 tenant=%s error=%s", safeLogValue(tenant.Id), agentManagerLogDetail(err))
 		}
 	}
 	return nil
+}
+
+// cleanupTenantDiagnostics 按每个配置的保留天数，分批清理该运行环境的过期诊断数据，每个环境各有 diagnosticCleanupTimeBudget。
+func (s *Service) cleanupTenantDiagnostics(ctx context.Context, tenantID string, now time.Time) error {
+	var configurations []entity.AgentConfiguration
+	if err := s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
+		return tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).
+			Fields("runtime_environment_id,settings").Where("tenant_id", tenantID).
+			Scan(&configurations)
+	}); err != nil {
+		return err
+	}
+	for _, configuration := range configurations {
+		environmentID := configuration.RuntimeEnvironmentId
+		cutoff := now.AddDate(0, 0, -diagnosticRetentionDays(configuration.Settings))
+		deleted, drained, err := systemservice.DeleteInBatchesWithinBudget(ctx, diagnosticCleanupBatchSize, diagnosticCleanupTimeBudget, func() (int64, error) {
+			return s.deleteExpiredDiagnosticBatch(ctx, tenantID, environmentID, cutoff)
+		})
+		if err != nil {
+			return err
+		}
+		if !drained {
+			g.Log().Warningf(ctx, "Agent 诊断历史数据清理用尽时间预算，剩余数据留到下一轮 tenant=%s environment=%d deleted=%d",
+				safeLogValue(tenantID), environmentID, deleted)
+		}
+	}
+	return nil
+}
+
+// deleteExpiredDiagnosticBatch 在一个独立的租户事务里删除一批过期诊断数据，返回删除的行数。
+func (s *Service) deleteExpiredDiagnosticBatch(ctx context.Context, tenantID string, environmentID int64, cutoff time.Time) (int64, error) {
+	var affected int64
+	err := s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
+		result, err := tx.ExecContext(txCtx, buildDeleteExpiredDiagnosticsSQL(), tenantID, environmentID, cutoff, diagnosticCleanupBatchSize)
+		if err != nil {
+			return err
+		}
+		affected, err = result.RowsAffected()
+		return err
+	})
+	return affected, err
 }
 
 func diagnosticRetentionDays(settings *gjson.Json) int {

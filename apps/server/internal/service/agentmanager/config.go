@@ -19,6 +19,12 @@ const (
 	defaultShutdownPeriod = 10 * time.Second
 	defaultEnrollmentRate = 60
 	defaultPendingLimit   = 100
+	// defaultConnectionRate 是每个来源每分钟允许的长连接握手次数。一个任务 Agent 有 6 个通道，各占一条长连接；
+	// 600 次允许同一出口地址后约 100 个 Agent 在一分钟内全部重连，更多 Agent 共用出口时按部署规模调大。
+	defaultConnectionRate = 600
+	// defaultMaxConnections 是网关同时保持的 TCP 连接数上限（含 TLS 握手中的连接），约 1600 个 Agent 的长连接；
+	// 超出时新连接在内核队列里等待，不再占用文件描述符，避免拖垮同进程的管理接口。
+	defaultMaxConnections = 10000
 )
 
 type Config struct {
@@ -32,6 +38,8 @@ type Config struct {
 	ShutdownPeriod time.Duration
 	EnrollmentRate int
 	PendingLimit   int
+	ConnectionRate int
+	MaxConnections int
 }
 
 func loadConfig(ctx context.Context) (Config, error) {
@@ -46,6 +54,8 @@ func loadConfig(ctx context.Context) (Config, error) {
 		ShutdownPeriod: configDuration(ctx, "agentManager.shutdownTimeoutSeconds", defaultShutdownPeriod),
 		EnrollmentRate: configInt(ctx, "agentManager.enrollment.rateLimitPerMinute", defaultEnrollmentRate),
 		PendingLimit:   configInt(ctx, "agentManager.enrollment.pendingLimitPerTenant", defaultPendingLimit),
+		ConnectionRate: configInt(ctx, "agentManager.connection.rateLimitPerMinute", defaultConnectionRate),
+		MaxConnections: configInt(ctx, "agentManager.connection.maxConnections", defaultMaxConnections),
 	}
 	var err error
 	if value, exists := os.LookupEnv("VOGO_AGENT_MANAGER_ENABLED"); exists {
@@ -119,6 +129,12 @@ func validateConfig(config Config) error {
 	}
 	if config.PendingLimit < 1 || config.PendingLimit > 1000000 {
 		return gerror.New("agentManager.enrollment.pendingLimitPerTenant 必须在 1 到 1000000 之间")
+	}
+	if config.ConnectionRate < 1 || config.ConnectionRate > 1000000 {
+		return gerror.New("agentManager.connection.rateLimitPerMinute 必须在 1 到 1000000 之间")
+	}
+	if config.MaxConnections < 1 || config.MaxConnections > 1000000 {
+		return gerror.New("agentManager.connection.maxConnections 必须在 1 到 1000000 之间")
 	}
 	if !config.Enabled {
 		return nil

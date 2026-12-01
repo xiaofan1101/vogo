@@ -1257,8 +1257,9 @@ CREATE TABLE shared.agent_enrollment_ticket (
     deleted_at timestamp with time zone,
     CONSTRAINT agent_enrollment_ticket_pkey PRIMARY KEY (id),
     CONSTRAINT chk_agent_enrollment_ticket_hash CHECK (token_hash ~ '^[0-9a-f]{64}$'),
+    -- 用过的票据在节点删除时作废（revoked），保留使用记录便于追溯。
     CONSTRAINT chk_agent_enrollment_ticket_usage CHECK (
-        (status = 'consumed' AND used_at IS NOT NULL
+        (status IN ('consumed', 'revoked') AND used_at IS NOT NULL
             AND used_machine_id ~ '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$'
             AND used_agent_id ~ '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$')
         OR (status <> 'consumed' AND used_machine_id = '' AND used_agent_id = '')

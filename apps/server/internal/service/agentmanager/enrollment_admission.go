@@ -7,26 +7,26 @@ import (
 	"time"
 )
 
-type enrollmentRateWindow struct {
+type sourceRateWindow struct {
 	started time.Time
 	count   int
 }
 
-const maxEnrollmentRateSources = 4096
+const maxRateLimitedSources = 4096
 
-type enrollmentRateLimiter struct {
+type sourceRateLimiter struct {
 	mu        sync.Mutex
 	limit     int
 	window    time.Duration
-	sources   map[string]enrollmentRateWindow
+	sources   map[string]sourceRateWindow
 	lastPrune time.Time
 }
 
-func newEnrollmentRateLimiter(limit int, window time.Duration) *enrollmentRateLimiter {
-	return &enrollmentRateLimiter{limit: limit, window: window, sources: make(map[string]enrollmentRateWindow)}
+func newSourceRateLimiter(limit int, window time.Duration) *sourceRateLimiter {
+	return &sourceRateLimiter{limit: limit, window: window, sources: make(map[string]sourceRateWindow)}
 }
 
-func (l *enrollmentRateLimiter) Allow(source string, now time.Time) bool {
+func (l *sourceRateLimiter) Allow(source string, now time.Time) bool {
 	if l == nil || l.limit <= 0 || l.window <= 0 {
 		return false
 	}
@@ -39,10 +39,10 @@ func (l *enrollmentRateLimiter) Allow(source string, now time.Time) bool {
 	l.prune(now)
 	current, exists := l.sources[source]
 	if !exists || !now.Before(current.started.Add(l.window)) {
-		if !exists && len(l.sources) >= maxEnrollmentRateSources {
+		if !exists && len(l.sources) >= maxRateLimitedSources {
 			return false
 		}
-		l.sources[source] = enrollmentRateWindow{started: now, count: 1}
+		l.sources[source] = sourceRateWindow{started: now, count: 1}
 		return true
 	}
 	if current.count >= l.limit {
@@ -53,7 +53,7 @@ func (l *enrollmentRateLimiter) Allow(source string, now time.Time) bool {
 	return true
 }
 
-func (l *enrollmentRateLimiter) prune(now time.Time) {
+func (l *sourceRateLimiter) prune(now time.Time) {
 	if !l.lastPrune.IsZero() && now.Before(l.lastPrune.Add(l.window)) {
 		return
 	}
@@ -63,6 +63,16 @@ func (l *enrollmentRateLimiter) prune(now time.Time) {
 			delete(l.sources, source)
 		}
 	}
+}
+
+// rateLimitSource 返回来源限流使用的键：IPv4 按单个地址；IPv6 按 /64 网段，一个用户通常分到整个 /64，
+// 按单个地址计数既限不住，也会让对方用不同地址占满来源表。
+func rateLimitSource(sourceIP string) string {
+	ip := net.ParseIP(sourceIP)
+	if ip == nil || ip.To4() != nil {
+		return sourceIP
+	}
+	return (&net.IPNet{IP: ip.Mask(net.CIDRMask(64, 128)), Mask: net.CIDRMask(64, 128)}).String()
 }
 
 func enrollmentSourceIP(remoteAddress string) string {

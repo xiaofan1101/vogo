@@ -235,3 +235,37 @@ func TestTenantKMSRejectsAmbientServerCredentialsAndCustomResourceLocations(t *t
 func testServiceAccountCredentialsJSON() string {
 	return `{"type":"service_account","client_email":"kms@example.iam.gserviceaccount.com","private_key":"pem","token_uri":"https://oauth2.googleapis.com/token"}`
 }
+
+// 修复前 region 只检查非空。阿里云、AWS 等 SDK 把 region 拼进请求域名（如 kms.<region>.aliyuncs.com），
+// 租户管理员填入带域名或路径的值，就能让解密请求连同密文和签名发到别的主机。
+func TestKMSRegionMustBeAProviderRegionIdentifier(t *testing.T) {
+	configs := map[string]KMSConfig{
+		"aws":     {Provider: "aws", AuthMethod: "static", Auth: map[string]string{"accessKeyId": "id", "secretAccessKey": "secret"}},
+		"alibaba": {Provider: "alibaba", AuthMethod: "access_key", Auth: map[string]string{"accessKeyId": "id", "accessKeySecret": "secret"}},
+		"tencent": {Provider: "tencent", AuthMethod: "static", Auth: map[string]string{"secretId": "id", "secretKey": "secret"}},
+		"huawei":  {Provider: "huawei", AuthMethod: "static", Auth: map[string]string{"accessKey": "id", "secretKey": "secret"}},
+	}
+	for provider, config := range configs {
+		for _, region := range []string{"evil.example.com#", "cn-hangzhou.evil.example.com", "cn-north-4/../x", " cn-north-4", "CN-NORTH-4", "local"} {
+			config.Region = region
+			if err := ValidateKMSConfig(config); err == nil {
+				t.Errorf("%s accepted region %q", provider, region)
+			}
+		}
+		for _, region := range []string{"us-gov-west-1", "cn-shanghai-finance-1", "cn-north-2-gov-1", "ap-guangzhou", "cn-north-4"} {
+			config.Region = region
+			if err := ValidateKMSConfig(config); err != nil {
+				t.Errorf("%s rejected region %q: %v", provider, region, err)
+			}
+		}
+	}
+}
+
+// 修复前华为云 region 不在 SDK 内置列表时 ValueOf 直接 panic，Agent 拉取配置的处理协程随之崩溃。
+func TestHuaweiUnknownRegionIsAnErrorNotAPanic(t *testing.T) {
+	_, err := decryptHuawei(context.Background(), KMSConfig{Provider: "huawei", Region: "zz-nowhere-9", AuthMethod: "static",
+		Auth: map[string]string{"accessKey": "id", "secretKey": "secret"}}, []byte("ciphertext"))
+	if err == nil {
+		t.Fatal("an unknown Huawei region must be reported as an error")
+	}
+}

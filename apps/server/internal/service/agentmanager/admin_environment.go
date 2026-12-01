@@ -394,7 +394,7 @@ func (s *Service) runtimeEnvironmentDelete(ctx context.Context, tenantID string,
 				}
 				userID := userIDFromContext(ctx)
 				batch := utility.GenID()
-				if err := recycleservice.SoftDeleteOwnedRelationsTx(txCtx, tx, "agent_runtime_environment", id, userID, batch); err != nil {
+				if err := recycleservice.SoftDeleteOwnedRelationsTx(txCtx, tx, tenantID, "agent_runtime_environment", id, userID, batch); err != nil {
 					return err
 				}
 				// Configuration locks also serialize ticket issuance; expired/consumed

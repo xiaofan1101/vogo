@@ -22,6 +22,7 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gorilla/websocket"
+	"golang.org/x/net/netutil"
 
 	"vogo/internal/consts"
 	agentmodel "vogo/internal/model/agentmanager"
@@ -57,7 +58,10 @@ type Service struct {
 	gatewayCertificateRecordVersion string
 	certificateVerifier             func(context.Context, agentmodel.Identity, *x509.Certificate) error
 	certificateStateVerifier        func(context.Context, agentmodel.Identity) error
-	enrollmentLimiter               *enrollmentRateLimiter
+	enrollmentLimiter               *sourceRateLimiter
+	connectionLimiter               *sourceRateLimiter
+	diagnosticLimiter               *nodeIntervalLimiter
+	configurationLimiter            *nodeIntervalLimiter
 }
 
 var agentManager = New()
@@ -69,8 +73,11 @@ func AgentManager() *Service {
 func New() *Service {
 	service := &Service{
 		providers: make(map[string]Provider), registry: NewRegistry(serverNodeName()),
-		enrollmentLimiter: newEnrollmentRateLimiter(defaultEnrollmentRate, time.Minute),
-		gatewayListen:     net.Listen,
+		enrollmentLimiter:    newSourceRateLimiter(defaultEnrollmentRate, time.Minute),
+		connectionLimiter:    newSourceRateLimiter(defaultConnectionRate, time.Minute),
+		diagnosticLimiter:    newNodeIntervalLimiter(maxDiagnosticIntervalSeconds * time.Second / diagnosticIntervalToleranceDivisor),
+		configurationLimiter: newNodeIntervalLimiter(configurationResolveMinInterval),
+		gatewayListen:        net.Listen,
 	}
 	service.gatewayTLSLoader = service.loadManagedMutualTLSConfig
 	service.encryptionMigrator = service.migrateAgentManagerEncryptionKeyring
@@ -124,7 +131,8 @@ func (s *Service) Start(ctx context.Context) error {
 		return gerror.New("Agent Manager 没有已注册的 Provider")
 	}
 	s.config = config
-	s.enrollmentLimiter = newEnrollmentRateLimiter(config.EnrollmentRate, time.Minute)
+	s.enrollmentLimiter = newSourceRateLimiter(config.EnrollmentRate, time.Minute)
+	s.connectionLimiter = newSourceRateLimiter(config.ConnectionRate, time.Minute)
 	s.gatewayEnabled = true
 	s.gatewayInitialized = true
 	s.gatewayContext = ctx
@@ -204,7 +212,7 @@ func (s *Service) startGateway() error {
 	serveContext := s.gatewayContext
 	s.mu.Unlock()
 
-	tlsListener := tls.NewListener(listener, tlsConfig)
+	tlsListener := tls.NewListener(netutil.LimitListener(listener, config.MaxConnections), tlsConfig)
 	go func() {
 		serveErr := server.Serve(tlsListener)
 		if serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
@@ -315,6 +323,13 @@ func (s *Service) handleWebSocket(response http.ResponseWriter, request *http.Re
 	if provider == nil {
 		logAgentHandshakeFailure(request, channel, agentType, agentID, environment, "unsupported_agent_type", nil)
 		http.Error(response, "unsupported agent type", http.StatusBadRequest)
+		return
+	}
+	// 网关只请求、不在 TLS 层校验客户端证书（证书在认证时按租户 CA 校验），任何人都能完成握手；认证前先按来源限流。
+	if !s.connectionLimiter.Allow(rateLimitSource(enrollmentSourceIP(request.RemoteAddr)), time.Now()) {
+		logAgentHandshakeFailure(request, channel, agentType, agentID, environment, "connection_rate_limited", nil)
+		response.Header().Set("Retry-After", "60")
+		http.Error(response, "too many agent connections from this source", http.StatusTooManyRequests)
 		return
 	}
 	bearer := parseBearerToken(request.Header.Get("Authorization"))

@@ -111,13 +111,14 @@ func (s *Service) NodeStatus(ctx context.Context, input agentmodel.NodeStatusInp
 			if node.Id == 0 {
 				return adminBusinessError("Agent 节点不存在")
 			}
+			// 待审核节点只能经“批准”或“删除”离开审核：先停用再启用不能代替批准。
+			if node.Status == "pending" {
+				return adminBusinessError("待审核 Agent 必须通过批准操作启用，不审核的节点请删除")
+			}
 			status, locatorStatus := "disabled", "disabled"
 			if input.Enabled {
 				if node.Status == "revoked" {
 					return adminBusinessError("已撤销的 Agent 节点不能重新启用，请重新创建凭证")
-				}
-				if node.Status == "pending" {
-					return adminBusinessError("待审核 Agent 必须通过批准操作启用")
 				}
 				status, locatorStatus = "offline", "active"
 			} else if err := ensureNoActiveNodeAttempts(txCtx, tx, tenantID, node.Id); err != nil {
@@ -265,6 +266,13 @@ func (s *Service) NodeDelete(ctx context.Context, ids []int64) error {
 				Where(do.AgentIdentityLocator{TokenId: node.TokenId, TenantId: tenantID}).Delete(); err != nil {
 				return err
 			}
+			// 这个节点用过的接入票据一并作废：被删除的机器不能再用安装包里的票据重新接入。
+			if _, err := tx.Model(dao.AgentEnrollmentTicket.Table()).Ctx(txCtx).
+				Where(do.AgentEnrollmentTicket{TenantId: tenantID, RuntimeEnvironmentId: node.RuntimeEnvironmentId,
+					UsedMachineId: node.MachineId, UsedAgentId: node.AgentId, Status: "consumed"}).
+				Data(do.AgentEnrollmentTicket{Status: "revoked"}).Update(); err != nil {
+				return err
+			}
 			now, userID := gtime.Now(), userIDFromContext(ctx)
 			certificateModel := tx.Model(dao.AgentNodeCertificate.Table()).Ctx(txCtx).
 				Where(do.AgentNodeCertificate{TenantId: tenantID, NodeId: node.Id})
@@ -295,6 +303,18 @@ func (s *Service) NodeDelete(ctx context.Context, ids []int64) error {
 		}
 	}
 	return err
+}
+
+// requireNodeApprovalPermission 要求当前账号有“批准节点”权限：签发接入票据等同于预先批准节点。
+func requireNodeApprovalPermission(ctx context.Context) error {
+	allowed, err := systemservice.Menu().HasAnyAccessCode(ctx, userIDFromContext(ctx), []string{"agent-manager:node:approve"})
+	if err != nil {
+		return err
+	}
+	if !allowed {
+		return adminPermissionError("签发免审批的接入票据需要“批准 Agent 节点接入”权限")
+	}
+	return nil
 }
 
 func validateTrustedCredentialPermission(ctx context.Context, trusted bool) error {

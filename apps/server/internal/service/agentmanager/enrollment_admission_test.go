@@ -7,8 +7,8 @@ import (
 	"time"
 )
 
-func TestEnrollmentRateLimiterIsSourceScopedAndResets(t *testing.T) {
-	limiter := newEnrollmentRateLimiter(2, time.Minute)
+func TestSourceRateLimiterIsSourceScopedAndResets(t *testing.T) {
+	limiter := newSourceRateLimiter(2, time.Minute)
 	now := time.Unix(1000, 0)
 	if !limiter.Allow("192.0.2.1", now) || !limiter.Allow("192.0.2.1", now.Add(time.Second)) {
 		t.Fatal("allowed requests were rejected")
@@ -24,10 +24,10 @@ func TestEnrollmentRateLimiterIsSourceScopedAndResets(t *testing.T) {
 	}
 }
 
-func TestEnrollmentRateLimiterBoundsUniqueSourceState(t *testing.T) {
-	limiter := newEnrollmentRateLimiter(1, time.Minute)
+func TestSourceRateLimiterBoundsUniqueSourceState(t *testing.T) {
+	limiter := newSourceRateLimiter(1, time.Minute)
 	now := time.Unix(1000, 0)
-	for index := 0; index < maxEnrollmentRateSources; index++ {
+	for index := 0; index < maxRateLimitedSources; index++ {
 		if !limiter.Allow(fmt.Sprintf("2001:db8::%x", index), now) {
 			t.Fatalf("source %d was rejected before reaching the state cap", index)
 		}
@@ -35,8 +35,8 @@ func TestEnrollmentRateLimiterBoundsUniqueSourceState(t *testing.T) {
 	if limiter.Allow("2001:db8::overflow", now) {
 		t.Fatal("a new source was admitted after the source-state cap")
 	}
-	if len(limiter.sources) > maxEnrollmentRateSources {
-		t.Fatalf("source-state size=%d, max=%d", len(limiter.sources), maxEnrollmentRateSources)
+	if len(limiter.sources) > maxRateLimitedSources {
+		t.Fatalf("source-state size=%d, max=%d", len(limiter.sources), maxRateLimitedSources)
 	}
 	if !limiter.Allow("2001:db8::after-window", now.Add(time.Minute)) {
 		t.Fatal("expired source state was not pruned for a new source")

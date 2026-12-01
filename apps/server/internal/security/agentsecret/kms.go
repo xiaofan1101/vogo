@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 
@@ -85,8 +86,8 @@ func ValidateKMSConfig(config KMSConfig) error {
 	}
 	switch provider {
 	case "aws":
-		if strings.TrimSpace(config.Region) == "" {
-			return fmt.Errorf("AWS KMS region is required")
+		if err := validateKMSRegion("AWS KMS", config.Region); err != nil {
+			return err
 		}
 		return validateExplicitAuthFields(provider, method, config.Auth, map[string]kmsAuthFieldPolicy{
 			"static": {Required: []string{"accessKeyId", "secretAccessKey"}, Optional: []string{"sessionToken"}},
@@ -117,8 +118,8 @@ func ValidateKMSConfig(config KMSConfig) error {
 			},
 		})
 	case "alibaba":
-		if strings.TrimSpace(config.Region) == "" {
-			return fmt.Errorf("Alibaba Cloud KMS region is required")
+		if err := validateKMSRegion("Alibaba Cloud KMS", config.Region); err != nil {
+			return err
 		}
 		return validateExplicitAuthFields(provider, method, config.Auth, map[string]kmsAuthFieldPolicy{
 			"access_key": {Required: []string{"accessKeyId", "accessKeySecret"}},
@@ -129,8 +130,8 @@ func ValidateKMSConfig(config KMSConfig) error {
 			},
 		})
 	case "tencent":
-		if strings.TrimSpace(config.Region) == "" {
-			return fmt.Errorf("Tencent Cloud KMS region is required")
+		if err := validateKMSRegion("Tencent Cloud KMS", config.Region); err != nil {
+			return err
 		}
 		return validateExplicitAuthFields(provider, method, config.Auth, map[string]kmsAuthFieldPolicy{
 			"static": {Required: []string{"secretId", "secretKey"}, Optional: []string{"token"}},
@@ -140,8 +141,8 @@ func ValidateKMSConfig(config KMSConfig) error {
 			},
 		})
 	case "huawei":
-		if strings.TrimSpace(config.Region) == "" {
-			return fmt.Errorf("Huawei Cloud KMS region is required")
+		if err := validateKMSRegion("Huawei Cloud KMS", config.Region); err != nil {
+			return err
 		}
 		return validateExplicitAuthFields(provider, method, config.Auth, map[string]kmsAuthFieldPolicy{
 			"static": {
@@ -151,6 +152,20 @@ func ValidateKMSConfig(config KMSConfig) error {
 	default:
 		return fmt.Errorf("unsupported Agent Manager KMS provider %q", config.Provider)
 	}
+}
+
+// kmsRegionPattern 是云厂商 region 标识的格式：小写字母开头的 2 到 5 段、以连字符分隔，例如 cn-north-4、
+// us-gov-west-1、cn-north-2-gov-1。部分 SDK 把 region 拼进请求域名，不能让它带上点号、斜杠或其他字符改写请求地址。
+var kmsRegionPattern = regexp.MustCompile(`^[a-z]{2,}(-[a-z0-9]+){1,4}$`)
+
+func validateKMSRegion(label, region string) error {
+	if region == "" {
+		return fmt.Errorf("%s region is required", label)
+	}
+	if !kmsRegionPattern.MatchString(region) {
+		return fmt.Errorf("%s region must be a region identifier such as cn-north-4", label)
+	}
+	return nil
 }
 
 type kmsAuthFieldPolicy struct {
@@ -367,7 +382,11 @@ func decryptHuawei(ctx context.Context, config KMSConfig, ciphertext []byte) ([]
 	if config.Endpoint != "" {
 		builder.WithRegion(huaweiregion.NewRegion(config.Region, config.Endpoint))
 	} else {
-		builder.WithRegion(huaweikmsregion.ValueOf(config.Region))
+		kmsRegion, regionErr := huaweikmsregion.SafeValueOf(config.Region)
+		if regionErr != nil {
+			return nil, fmt.Errorf("Huawei Cloud KMS region %q is not supported", config.Region)
+		}
+		builder.WithRegion(kmsRegion)
 	}
 	httpClient, err := builder.SafeBuild()
 	if err != nil {

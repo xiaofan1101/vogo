@@ -36,6 +36,9 @@ const (
 	maxCSRPEMBytes         = 64 * 1024
 )
 
+// enrollmentBodyReadTimeout 是读完接入请求体（最大 maxEnrollmentBodyBytes）的时限；测试中可调短。
+var enrollmentBodyReadTimeout = 30 * time.Second
+
 type agentEnrollmentRequest struct {
 	Name     string `json:"name"`
 	CSRPEM   string `json:"csrPem"`
@@ -85,6 +88,10 @@ func (s *Service) ConfigurationEnrollmentTicket(ctx context.Context, configurati
 			return adminBusinessError("Agent 配置不存在或未启用")
 		}
 		if permissionErr := validateTrustedCredentialPermission(ctx, configuration.TrustedExecution); permissionErr != nil {
+			return permissionErr
+		}
+		// 带票据接入的节点直接可用、能拉取配置的运行时密钥，等于预先批准：签发票据要求“批准节点”权限。
+		if permissionErr := requireNodeApprovalPermission(ctx); permissionErr != nil {
 			return permissionErr
 		}
 		var environment entity.AgentRuntimeEnvironment
@@ -156,10 +163,17 @@ func (s *Service) handleEnrollment(response http.ResponseWriter, request *http.R
 	}
 	bearer := parseBearerToken(request.Header.Get("Authorization"))
 	sourceIP := enrollmentSourceIP(request.RemoteAddr)
-	if bearer == "" && !s.enrollmentLimiter.Allow(sourceIP, time.Now()) {
+	// 所有接入请求（首次接入、带票据接入、证书续期）都先按来源限流：带任意伪造凭据的请求同样要解析票据或查询节点凭证。
+	if !s.enrollmentLimiter.Allow(rateLimitSource(sourceIP), time.Now()) {
 		response.Header().Set("Retry-After", "60")
-		g.Log().Warningf(request.Context(), "Agent 无票据接入触发来源限流 remote=%s", safeLogValue(sourceIP))
+		g.Log().Warningf(request.Context(), "Agent 接入触发来源限流 remote=%s", safeLogValue(sourceIP))
 		writeEnrollmentError(response, publicAdmissionError("Agent 接入请求过于频繁，请稍后重试"))
+		return
+	}
+	// 网关为长连接不设整体 ReadTimeout，接入请求体必须在时限内读完，慢速发送的请求不能长期占用连接和处理协程。
+	if err := http.NewResponseController(response).SetReadDeadline(time.Now().Add(enrollmentBodyReadTimeout)); err != nil {
+		g.Log().Errorf(request.Context(), "Agent 接入请求无法设置读取时限 remote=%s error=%s", safeLogValue(sourceIP), agentManagerLogDetail(err))
+		writeEnrollmentError(response, publicAdmissionError("Agent 接入服务暂不可用，请稍后重试"))
 		return
 	}
 	request.Body = http.MaxBytesReader(response, request.Body, maxEnrollmentBodyBytes)
@@ -273,6 +287,10 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 				AgentType: agentType, AgentId: agentID}).LockUpdate().Scan(&node)); scanErr != nil {
 			return scanErr
 		}
+		// 用过的票据只允许原节点重试接入（随后还要校验公钥一致）；原节点已删除时不能拿它新建节点。
+		if ticketAccepted && ticket.Status == "consumed" && node.Id == 0 {
+			return publicAuthError("Agent 接入票据无效、已过期或已被使用")
+		}
 		if !ticketAccepted && node.Id == 0 {
 			if _, lockErr := tx.ExecContext(txCtx, "SELECT pg_advisory_xact_lock(hashtext($1))", buildEnrollmentAdmissionLockKey(auth.TenantID)); lockErr != nil {
 				return lockErr
@@ -369,12 +387,7 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 			if input.Name != "" {
 				name = input.Name
 			}
-			nextStatus := node.Status
-			if node.Status == "pending" && ticketAccepted {
-				nextStatus = "offline"
-			} else if node.Status != "pending" {
-				nextStatus = "offline"
-			}
+			nextStatus := reEnrolledNodeStatus(node.Status, ticketAccepted)
 			update := do.AgentNode{
 				Name: name, TokenId: credential.TokenID, SecretHash: credential.SecretHash,
 				CredentialExpiresAt: gtime.New(issued.NotAfter), CertificateFingerprint: issued.Fingerprint,
@@ -405,10 +418,8 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 		nodeStatus := node.Status
 		if nodeStatus == "" {
 			nodeStatus, _ = initialEnrollmentStatus(ticketAccepted)
-		} else if nodeStatus == "pending" && ticketAccepted {
-			nodeStatus = "offline"
-		} else if nodeStatus != "pending" {
-			nodeStatus = "offline"
+		} else {
+			nodeStatus = reEnrolledNodeStatus(nodeStatus, ticketAccepted)
 		}
 		locatorStatus := "active"
 		if nodeStatus == "pending" {
@@ -558,5 +569,21 @@ func writeEnrollmentJSON(response http.ResponseWriter, status int, value enrollm
 	response.WriteHeader(status)
 	if err := json.NewEncoder(response).Encode(value); err != nil {
 		g.Log().Errorf(context.Background(), "Agent 自动接入响应编码失败 error=%s", agentManagerLogDetail(err))
+	}
+}
+
+// reEnrolledNodeStatus 是已有节点重新接入（含证书续期）后的状态：带票据的待审核节点转为离线；
+// 管理员设置的排空保持不变，否则节点重新接入就能撤销排空；其余状态回到离线，由心跳恢复在线。
+func reEnrolledNodeStatus(current string, ticketAccepted bool) string {
+	switch current {
+	case "pending":
+		if ticketAccepted {
+			return "offline"
+		}
+		return "pending"
+	case "draining":
+		return "draining"
+	default:
+		return "offline"
 	}
 }

@@ -627,14 +627,18 @@ func TestFlowTransferRejectWithdrawAndRevisionPostgres(t *testing.T) {
 			return e
 		}
 		task := detail.PendingTasks[0]
-		req := fm.ActionInput{ID: id, TaskID: task.ID, Revision: detail.Instance.Revision, Action: "transfer", Comment: "转交测试", TargetUserID: f.actor, RequestKey: fmt.Sprint("transfer_", id)}
+		// 转交目标不能是发起人；给夹具外的用户授予办理权限后转交给他。
+		if _, e = dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: "default", UserId: f.outsider, RoleId: f.role}).Insert(); e != nil {
+			return e
+		}
+		req := fm.ActionInput{ID: id, TaskID: task.ID, Revision: detail.Instance.Revision, Action: "transfer", Comment: "转交测试", TargetUserID: f.outsider, RequestKey: fmt.Sprint("transfer_", id)}
 		if e = FlowCenter().Act(reviewer, req); e != nil {
 			return e
 		}
 		if _, e = actAs(ctx, id, f.reviewer, "approve"); e == nil {
 			return errors.New("previous assignee approved after transfer")
 		}
-		if _, e = actAs(ctx, id, f.actor, "reject"); e != nil {
+		if _, e = actAs(ctx, id, f.outsider, "reject"); e != nil {
 			return e
 		}
 		detail, e = FlowCenter().Detail(ctx, id)

@@ -18,6 +18,9 @@ import (
 	fm "vogo/internal/model/flowcenter"
 )
 
+// maxActionCommentChars 是操作记录意见的上限，与 flow_event.comment 的列宽一致。
+const maxActionCommentChars = 2000
+
 func (s *Service) Act(ctx context.Context, in fm.ActionInput) error {
 	codes := []string{"flow:task:handle"}
 	switch in.Action {
@@ -29,7 +32,7 @@ func (s *Service) Act(ctx context.Context, in fm.ActionInput) error {
 	if e := require(ctx, codes...); e != nil {
 		return e
 	}
-	if !requestPattern.MatchString(in.RequestKey) || len([]rune(in.Comment)) > 2000 {
+	if !requestPattern.MatchString(in.RequestKey) || len([]rune(in.Comment)) > maxActionCommentChars {
 		return invalid("请求标识或审批意见无效")
 	}
 	// 只有 resubmit 会逐字段校验并保存表单，其他动作同样先限制字节数，避免超大表单进入事务和幂等指纹计算。
@@ -112,9 +115,18 @@ func (s *Service) Act(ctx context.Context, in fm.ActionInput) error {
 				if in.TargetUserID == user {
 					return invalid("不能转交给自己")
 				}
+				// 发起人不能审批自己的申请，委托分配时同样排除发起人。
+				if in.TargetUserID == i.InitiatorId {
+					return invalid("不能转交给流程发起人")
+				}
 				target, x := userTx(ctx, tx, in.TargetUserID, true)
 				if x != nil {
 					return x
+				}
+				// 操作记录里的意见会追加接收人姓名，按拼接后的完整意见校验长度。
+				comment := in.Comment + " → " + userName(target)
+				if len([]rune(comment)) > maxActionCommentChars {
+					return invalid("处理意见过长")
 				}
 				count, x := dao.FlowTask.Ctx(ctx).TX(tx).Where(do.FlowTask{TenantId: tenant, InstanceId: i.Id, Round: i.Round, StepIndex: i.StepIndex, AssigneeId: target.Id, Kind: "approval"}).Count()
 				if x != nil {
@@ -127,7 +139,7 @@ func (s *Service) Act(ctx context.Context, in fm.ActionInput) error {
 				if e == nil {
 					e = notifyTx(ctx, tx, i, target.Id, "transfer_"+in.RequestKey, "转交给你的流程", i.Title+" · "+task.StepName)
 				}
-				in.Comment += " → " + userName(target)
+				in.Comment = comment
 				break
 			}
 			status := map[string]string{"approve": "approved", "reject": "rejected", "return": "returned"}[in.Action]

@@ -167,12 +167,15 @@ func recipientsTx(ctx context.Context, tx gdb.TX, step fm.Step, initiator int64)
 		if e := optional(dao.FlowDelegation.Ctx(ctx).TX(tx).Where(do.FlowDelegation{TenantId: tenant, UserId: u.Id, Enabled: true}).WhereLTE("starts_at", gtime.Now()).WhereGT("ends_at", gtime.Now()).Fields("delegate_id").Scan(&delegate)); e != nil {
 			return nil, e
 		}
-		if delegate.DelegateId > 0 {
-			candidate, e := userTx(ctx, tx, delegate.DelegateId, true)
-			if e == nil {
+		// 受托人是发起人时不套用委托，否则发起人能审批自己的申请；受托人已失效时任务留给原处理人，
+		// 不能因为一条失效委托让整个节点（可能是上百人的角色）没有处理人而阻塞。
+		if delegate.DelegateId > 0 && delegate.DelegateId != initiator {
+			var candidate entity.AdminUser
+			if e := optional(userQuery(ctx, tx).Where("id", delegate.DelegateId).Fields("id,username,real_name,dept_id").Lock(gdb.LockForShare).Scan(&candidate)); e != nil {
+				return nil, e
+			}
+			if candidate.Id > 0 {
 				u = candidate
-			} else {
-				return nil, nil
 			}
 		}
 		if !seen[u.Id] {
@@ -195,14 +198,7 @@ func advanceTx(ctx context.Context, tx gdb.TX, i *entity.FlowInstance, c fm.Conf
 		}
 		i.StepIndex = index
 		if len(people) == 0 {
-			i.Status = "blocked"
-			if e := persistInstanceTx(ctx, tx, *i); e != nil {
-				return e
-			}
-			if e := eventTx(ctx, tx, *i, 0, "blocked", step.Name+"没有有效处理人", fmt.Sprintf("blocked_%d_%d", i.Round, index), ""); e != nil {
-				return e
-			}
-			return notifyTx(ctx, tx, *i, i.InitiatorId, fmt.Sprintf("blocked_%d_%d", i.Round, index), "流程待管理员处理", i.Title+"："+step.Name+"没有有效处理人")
+			return blockTx(ctx, tx, i, index, step.Name+"没有有效处理人")
 		}
 		hours := step.DueHours
 		if hours == 0 {
@@ -231,7 +227,35 @@ func advanceTx(ctx context.Context, tx gdb.TX, i *entity.FlowInstance, c fm.Conf
 		}
 	}
 	i.StepIndex = len(c.Steps)
+	// 引擎在每个命中的审批节点停下等待审批，走到这里且表单命中过审批节点，说明本次提交已经过审批。
+	// 一个审批节点都没命中（例如条件字段没填，所有比较都不成立）时不能没人审批就通过：转为阻塞，由管理员终止或发起人撤回。
+	if !matchesAnyApproval(c, i.FormData.Map()) {
+		return blockTx(ctx, tx, i, len(c.Steps), "表单没有命中任何审批节点")
+	}
 	return finishTx(ctx, tx, i, "approved")
+}
+
+// matchesAnyApproval 判断表单是否命中至少一个审批节点的条件。
+func matchesAnyApproval(c fm.Config, data map[string]any) bool {
+	for _, step := range c.Steps {
+		if step.Kind == "approval" && matches(step.Condition, data) {
+			return true
+		}
+	}
+	return false
+}
+
+// blockTx 把实例转为阻塞并通知发起人。事件请求键用系统命名空间，用户提交的请求键无法预先占用。
+func blockTx(ctx context.Context, tx gdb.TX, i *entity.FlowInstance, index int, reason string) error {
+	i.Status = "blocked"
+	if e := persistInstanceTx(ctx, tx, *i); e != nil {
+		return e
+	}
+	key := fm.SystemEventKey("blocked", strconv.Itoa(i.Round), strconv.Itoa(index))
+	if e := eventTx(ctx, tx, *i, 0, "blocked", reason, key, ""); e != nil {
+		return e
+	}
+	return notifyTx(ctx, tx, *i, i.InitiatorId, key, "流程待管理员处理", i.Title+"："+reason)
 }
 func persistInstanceTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance) error {
 	return one(dao.FlowInstance.Ctx(ctx).TX(tx).Where(do.FlowInstance{TenantId: i.TenantId, Id: i.Id, Revision: i.Revision}).Data(do.FlowInstance{Status: i.Status, StepIndex: i.StepIndex, Round: i.Round, FormData: i.FormData, EndedAt: i.EndedAt}).Update())

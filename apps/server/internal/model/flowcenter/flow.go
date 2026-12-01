@@ -173,3 +173,13 @@ type Issue struct {
 	Kind    string `json:"kind"`
 	Message string `json:"message"`
 }
+
+// SystemEventKey 是流程引擎和备份恢复写入流程事件时用的请求键。flow_event 的请求键在实例内唯一，用户提交的请求键
+// 只能含字母、数字、下划线和短横线；系统键以 "sys:" 开头并用冒号分隔，用户无法预先占用，避免系统事件写入时撞键失败。
+func SystemEventKey(parts ...string) string {
+	key := "sys"
+	for _, part := range parts {
+		key += ":" + part
+	}
+	return key
+}

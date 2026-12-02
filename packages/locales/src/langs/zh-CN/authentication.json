@@ -61,5 +61,9 @@
     "center": "居中",
     "alignLeft": "居左",
     "alignRight": "居右"
+  },
+  "toolbar": {
+    "themeColor": "主题色",
+    "layout": "页面布局"
   }
 }

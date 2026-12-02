@@ -2,11 +2,8 @@
 import type { BuiltinThemeType } from '@vben/types';
 
 import { Palette } from '@vben/icons';
-import {
-  COLOR_PRESETS,
-  preferences,
-  updatePreferences,
-} from '@vben/preferences';
+import { $t } from '@vben/locales';
+import { COLOR_PRESETS, preferences, updatePreferences } from '@vben/preferences';
 
 import { VbenIconButton } from '@vben-core/shadcn-ui';
 
@@ -26,9 +23,7 @@ function handleUpdate(colorPrimary: string, type: BuiltinThemeType) {
 
 <template>
   <div class="group relative flex items-center overflow-hidden">
-    <div
-      class="flex w-0 overflow-hidden transition-all duration-500 ease-out group-hover:w-60"
-    >
+    <div class="flex w-0 overflow-hidden transition-all duration-500 ease-out group-hover:w-60">
       <template v-for="preset in COLOR_PRESETS" :key="preset.color">
         <VbenIconButton
           class="flex-center shrink-0"
@@ -57,7 +52,7 @@ function handleUpdate(colorPrimary: string, type: BuiltinThemeType) {
       </template>
     </div>
 
-    <VbenIconButton>
+    <VbenIconButton :tooltip="$t('authentication.toolbar.themeColor')">
       <Palette class="size-4 text-primary" />
     </VbenIconButton>
   </div>

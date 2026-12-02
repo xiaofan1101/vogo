@@ -3,7 +3,10 @@ import type { ToolbarType } from './types';
 
 import { computed } from 'vue';
 
+import { $t } from '@vben/locales';
 import { preferences } from '@vben/preferences';
+
+import { VbenTooltip } from '@vben-core/shadcn-ui';
 
 import {
   AuthenticationColorToggle,
@@ -40,10 +43,28 @@ const showTheme = computed(() => props.toolbarList.includes('theme'));
     <!-- Only show on medium and larger screens -->
     <div class="hidden md:flex">
       <AuthenticationColorToggle v-if="showColor" />
-      <AuthenticationLayoutToggle v-if="showLayout" />
+      <VbenTooltip v-if="showLayout" side="bottom">
+        <template #trigger>
+          <!-- 布局切换的根节点是下拉菜单，本身不渲染元素，需要一层元素给提示定位。 -->
+          <div>
+            <AuthenticationLayoutToggle />
+          </div>
+        </template>
+        {{ $t('authentication.toolbar.layout') }}
+      </VbenTooltip>
     </div>
     <!-- Always show Language and Theme toggles -->
-    <LanguageToggle v-if="showLanguage && preferences.widget.languageToggle" />
-    <ThemeToggle v-if="showTheme && preferences.widget.themeToggle" />
+    <VbenTooltip v-if="showLanguage && preferences.widget.languageToggle" side="bottom">
+      <template #trigger>
+        <LanguageToggle />
+      </template>
+      {{ $t('preferences.widget.languageToggle') }}
+    </VbenTooltip>
+    <VbenTooltip v-if="showTheme && preferences.widget.themeToggle" side="bottom">
+      <template #trigger>
+        <ThemeToggle />
+      </template>
+      {{ $t('preferences.theme.title') }}
+    </VbenTooltip>
   </div>
 </template>

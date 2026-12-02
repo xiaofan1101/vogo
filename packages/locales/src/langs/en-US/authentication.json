@@ -61,5 +61,9 @@
     "center": "Align Center",
     "alignLeft": "Align Left",
     "alignRight": "Align Right"
+  },
+  "toolbar": {
+    "themeColor": "Theme color",
+    "layout": "Page layout"
   }
 }

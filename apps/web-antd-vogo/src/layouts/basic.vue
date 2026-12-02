@@ -24,6 +24,8 @@ import { $t } from '#/locales';
 import { useAuthStore } from '#/store';
 import LoginForm from '#/views/_core/authentication/login.vue';
 
+import { useLockScreenBackground } from './lock-screen-background';
+
 defineOptions({ name: 'BasicLayout' });
 
 const notifications = ref<NotificationItem[]>([]);
@@ -33,6 +35,7 @@ const userStore = useUserStore();
 const authStore = useAuthStore();
 const accessStore = useAccessStore();
 const { destroyWatermark, updateWatermark } = useWatermark();
+const lockScreenBackground = useLockScreenBackground(() => accessStore.isLockScreen);
 
 const menus = computed(() => [
   {
@@ -168,7 +171,12 @@ watch(
       </AuthenticationLoginExpiredModal>
     </template>
     <template #lock-screen>
-      <LockScreen :avatar :unlock="unlockScreenApi" @to-login="handleLogout" />
+      <LockScreen
+        :avatar
+        :background="lockScreenBackground"
+        :unlock="unlockScreenApi"
+        @to-login="handleLogout"
+      />
     </template>
   </BasicLayout>
 </template>

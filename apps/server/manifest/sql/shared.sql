@@ -217,6 +217,7 @@ CREATE TABLE shared.admin_user (
     last_login_at timestamp with time zone,
     delete_batch_id bigint,
     login_failure_reset_at timestamp with time zone,
+    lock_screen_preferences jsonb,
     CONSTRAINT admin_user_pkey PRIMARY KEY (id),
     CONSTRAINT chk_admin_user_local_credential CHECK (NOT local_login_enabled OR (password IS NOT NULL AND length(password)>0)),
     CONSTRAINT chk_admin_user_validity CHECK (valid_from IS NULL OR valid_until IS NULL OR valid_until >= valid_from)
@@ -2188,6 +2189,7 @@ COMMENT ON COLUMN shared.admin_user.avatar IS '头像';
 COMMENT ON COLUMN shared.admin_user.email IS '邮箱';
 COMMENT ON COLUMN shared.admin_user.phone IS '手机号';
 COMMENT ON COLUMN shared.admin_user.notification_preferences IS '站内消息推送偏好';
+COMMENT ON COLUMN shared.admin_user.lock_screen_preferences IS '个人锁屏背景设置，NULL 表示沿用租户设置';
 COMMENT ON COLUMN shared.admin_user.gender IS '性别(0未知 1男 2女)';
 COMMENT ON COLUMN shared.admin_user.dept_id IS '账号所属部门，数据权限依据，0 表示未分配；本地账号与人员主部门一致';
 COMMENT ON COLUMN shared.admin_user.post_ids IS '岗位ID列表(逗号分隔)';
@@ -2357,6 +2359,12 @@ VALUES
   (120052, 'default', 'upload', '上传大小上限 MB', 'upload.maxSizeMb', '100', 'number', 1, 2, '单文件上传大小上限', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120053, 'default', 'upload', '允许文件后缀', 'upload.allowedExt', '.jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip', 'textarea', 1, 3, '逗号分隔，留空表示不限制', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120054, 'default', 'upload', '签名链接有效秒数', 'upload.signUrlExpireSeconds', '300', 'number', 1, 4, '私有文件临时访问链接有效时间，最长 1 小时', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120097, 'default', 'lockScreen', '锁屏背景', 'lockScreen.backgroundMode', 'theme', 'select', 1, 1, '跟随主题色、使用下方的颜色，或播放图库图片', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120098, 'default', 'lockScreen', '锁屏背景色', 'lockScreen.backgroundColor', '', 'color', 1, 2, '锁屏背景为颜色时使用，留空跟随主题色', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120099, 'default', 'lockScreen', '图库播放方式', 'lockScreen.playMode', 'sequential', 'select', 1, 3, '固定一张、按顺序或随机播放图库中启用的图片', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120100, 'default', 'lockScreen', '固定显示的图片', 'lockScreen.imageId', '', 'gallery-image', 1, 4, '播放方式为固定一张时使用；图片停用或删除后改为按顺序播放', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120101, 'default', 'lockScreen', '图片切换间隔秒数', 'lockScreen.intervalSeconds', '30', 'select', 1, 5, '按顺序或随机播放时每张图片停留的时间', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120102, 'default', 'lockScreen', '允许用户自行设置', 'lockScreen.allowUserOverride', 'false', 'boolean', 1, 6, '开启后用户可以在个人中心选择自己的锁屏背景，关闭后统一使用这里的设置', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120061, 'default', 'audit', '操作日志模块', 'sys.log.module', 'auth,user,role,menu,dept,post,dict-type,dict-data,config,config-center,job-center,agent-manager,attachment,cron,notice,member,cms,monitor,sms,export-task,queue,storage-config,identity-source', 'textarea', 1, 1, '按 /admin/ 后的第一段路由匹配，逗号分隔；写操作与文件下载始终记录', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120062, 'default', 'audit', '登录日志保留天数', 'audit.loginLog.retentionDays', '180', 'number', 1, 2, '登录日志清理任务参考值', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120063, 'default', 'audit', '操作日志保留天数', 'audit.operLog.retentionDays', '180', 'number', 1, 3, '操作日志清理任务参考值', NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -4194,5 +4202,49 @@ WHERE r.tenant_id='default' AND r.id IN (1,2) AND m.tenant_id='default' AND m.id
 -- 唯一默认账号为 admin，归属总部；本地账号的所属部门即人员主部门。
 INSERT INTO shared.admin_employee(id,tenant_id,user_id,primary_dept_id,primary_mode)
 VALUES (1,'default',1,1,'manual');
+
+-- 图库：锁屏背景等场景使用的图片。平台租户（default）的图片作为平台内置图片供所有租户只读使用。
+CREATE TABLE shared.sys_gallery_image (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    name character varying(64) NOT NULL,
+    attachment_id bigint NOT NULL,
+    status smallint DEFAULT 1 NOT NULL,
+    sort integer DEFAULT 0 NOT NULL,
+    created_by bigint,
+    updated_by bigint,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT sys_gallery_image_pkey PRIMARY KEY (id),
+    CONSTRAINT ck_sys_gallery_image_status CHECK (status IN (1, 2))
+);
+CREATE INDEX idx_sys_gallery_image_tenant_sort ON shared.sys_gallery_image USING btree (tenant_id, sort, id);
+CREATE UNIQUE INDEX uk_sys_gallery_image_attachment ON shared.sys_gallery_image USING btree (tenant_id, attachment_id);
+ALTER TABLE shared.sys_gallery_image ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_sys_gallery_image ON shared.sys_gallery_image USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.sys_gallery_image FORCE ROW LEVEL SECURITY;
+COMMENT ON TABLE shared.sys_gallery_image IS '图库图片表；平台租户的图片为平台内置图片';
+COMMENT ON COLUMN shared.sys_gallery_image.id IS '主键';
+COMMENT ON COLUMN shared.sys_gallery_image.tenant_id IS '租户标识，default 为平台内置图片';
+COMMENT ON COLUMN shared.sys_gallery_image.name IS '图片名称';
+COMMENT ON COLUMN shared.sys_gallery_image.attachment_id IS '同租户附件 ID';
+COMMENT ON COLUMN shared.sys_gallery_image.status IS '状态：1 启用，2 停用';
+COMMENT ON COLUMN shared.sys_gallery_image.sort IS '排序，越小越靠前';
+COMMENT ON COLUMN shared.sys_gallery_image.created_by IS '创建人';
+COMMENT ON COLUMN shared.sys_gallery_image.updated_by IS '最后操作人';
+COMMENT ON COLUMN shared.sys_gallery_image.created_at IS '创建时间';
+COMMENT ON COLUMN shared.sys_gallery_image.updated_at IS '更新时间';
+
+INSERT INTO shared.admin_menu(id,tenant_id,pid,level,tree_path,name,title,path,component,icon,type,auth_code,status,sort)
+VALUES (2210,'default',200,2,'0/200/','GalleryManagement','图库管理','/system/gallery','#/views/system/gallery/index.vue','lucide:images',2,'',1,10);
+INSERT INTO shared.admin_menu(id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status,sort)
+VALUES (22101,'default',2210,3,'0/200/2210/','GalleryList','查看图库',3,'system:gallery:list',1,0),
+       (22102,'default',2210,3,'0/200/2210/','GalleryAdd','上传图片',3,'system:gallery:add',1,1),
+       (22103,'default',2210,3,'0/200/2210/','GalleryEdit','编辑图片',3,'system:gallery:edit',1,2),
+       (22104,'default',2210,3,'0/200/2210/','GalleryDelete','删除图片',3,'system:gallery:delete',1,3);
+INSERT INTO shared.admin_role_menu(id,tenant_id,role_id,menu_id,created_at)
+SELECT 22100000+m.id,'default',r.id,m.id,NOW()
+FROM shared.admin_menu m JOIN shared.admin_role r ON r.tenant_id='default' AND r.code='superadmin' AND r.deleted_at IS NULL
+WHERE m.tenant_id='default' AND m.id IN (2210,22101,22102,22103,22104);
 
 COMMIT;

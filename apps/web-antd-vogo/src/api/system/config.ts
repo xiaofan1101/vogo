@@ -5,7 +5,15 @@ import { requestClient } from '#/api/request';
 export namespace ConfigApi {
   /** 配置值来源：已自定义、继承平台、默认值。 */
   export type Source = 'custom' | 'default' | 'platform';
-  export type Kind = 'boolean' | 'color' | 'image' | 'number' | 'select' | 'string' | 'textarea';
+  export type Kind =
+    | 'boolean'
+    | 'color'
+    | 'gallery-image'
+    | 'image'
+    | 'number'
+    | 'select'
+    | 'string'
+    | 'textarea';
 
   /** 一项配置；名称、类型与取值范围由服务端定义。 */
   export interface Setting {

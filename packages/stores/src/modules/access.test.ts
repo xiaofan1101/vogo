@@ -1,5 +1,5 @@
 import { createPinia, setActivePinia } from 'pinia';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useAccessStore } from './access';
 
@@ -35,6 +35,23 @@ describe('useAccessStore', () => {
     expect(Object.keys(store.$state).join(',')).not.toMatch(/password/i);
     store.unlockScreen();
     expect(store.isLockScreen).toBe(false);
+  });
+
+  it('records when the screen was locked and clears it on unlock', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-12-01T23:10:00'));
+      const store = useAccessStore();
+      expect(store.lockedAt).toBeNull();
+
+      store.lockScreen();
+      expect(store.lockedAt).toBe(new Date('2026-12-01T23:10:00').getTime());
+
+      store.unlockScreen();
+      expect(store.lockedAt).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   // 测试设置空的访问菜单列表

@@ -419,6 +419,20 @@ var (
 							group.Bind(admin.Attachment.Rename)
 							group.Bind(admin.Attachment.DownloadArchive)
 						})
+						// 图库：平台租户的图片作为平台内置图片供所有租户只读使用。
+						group.Group("/gallery", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.Gallery.List)
+							group.Bind(admin.Gallery.Create)
+							group.Bind(admin.Gallery.Update)
+							group.Bind(admin.Gallery.Delete)
+						})
+						// 锁屏背景：所有登录用户都能读取，锁屏期间也要用。
+						group.Group("/lock-screen", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.LockScreen.Background)
+							group.Bind(admin.LockScreen.Images)
+							group.Bind(admin.LockScreen.Preferences)
+							group.Bind(admin.LockScreen.SavePreferences)
+						})
 						// 定时任务
 						// 存储配置只属于平台。
 						group.Group("/storage-config", func(group *ghttp.RouterGroup) {

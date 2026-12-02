@@ -51,6 +51,7 @@ type AdminUserColumns struct {
 	LastLoginAt             string // 最近一次登录成功的时间；登录不计为修改账号
 	DeleteBatchId           string // 当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示活动记录或独立解绑
 	LoginFailureResetAt     string // 登录失败计数重置点，只由解除锁定写入；之前各 IP 的登录失败不再计入，为空表示从未解除
+	LockScreenPreferences   string // 个人锁屏背景设置，NULL 表示沿用租户设置
 }
 
 // adminUserColumns holds the columns for the table admin_user.
@@ -85,6 +86,7 @@ var adminUserColumns = AdminUserColumns{
 	LastLoginAt:             "last_login_at",
 	DeleteBatchId:           "delete_batch_id",
 	LoginFailureResetAt:     "login_failure_reset_at",
+	LockScreenPreferences:   "lock_screen_preferences",
 }
 
 // NewAdminUserDao creates and returns a new DAO object for table data access.

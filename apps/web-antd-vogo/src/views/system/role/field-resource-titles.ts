@@ -17,6 +17,7 @@ const resourcePages: Record<string, [keyof typeof navigation, subresource?: true
   'system:dict-type': ['DictManagement', true],
   'system:dict-data': ['DictManagement', true],
   'system:attachment': ['AttachmentManagement'],
+  'system:gallery': ['GalleryManagement'],
   'system:export-task': ['ExportTaskManagement'],
   'system:cron': ['CronManagement'],
   'system:cron-log': ['CronManagement', true],

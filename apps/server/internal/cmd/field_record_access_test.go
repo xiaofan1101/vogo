@@ -28,6 +28,7 @@ var recordsWithoutRowScope = map[string]string{
 	"system:cron":               "定时任务是租户级配置",
 	"system:dict-data":          "字典是租户级配置",
 	"system:dict-type":          "字典是租户级配置",
+	"system:gallery":            "图库是租户级配置，平台内置图片对租户只读",
 	"system:menu":               "菜单归属由菜单服务按“已拥有”检查，不是数据范围",
 	"system:notice":             "通知公告是租户级配置",
 	"system:post":               "岗位是租户级配置",

@@ -162,6 +162,11 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/dept/delete": {codes: []string{"system:dept:delete"}},
 	"POST /admin/dept/status": {codes: []string{"system:dept:edit"}},
 
+	"GET /admin/gallery/list":    {codes: []string{"system:gallery:list"}},
+	"POST /admin/gallery/create": {codes: []string{"system:gallery:add"}},
+	"POST /admin/gallery/update": {codes: []string{"system:gallery:edit"}},
+	"POST /admin/gallery/delete": {codes: []string{"system:gallery:delete"}},
+
 	"GET /admin/post/list":    {codes: []string{"system:post:list"}},
 	"POST /admin/post/edit":   {createCode: "system:post:add", updateCode: "system:post:edit"},
 	"POST /admin/post/delete": {codes: []string{"system:post:delete"}},
@@ -498,6 +503,10 @@ func isPermissionExemptRoute(method, path string) bool {
 		"POST /admin/user/profile",
 		"GET /admin/user/notification-preferences",
 		"POST /admin/user/notification-preferences",
+		"GET /admin/lock-screen/background",
+		"GET /admin/lock-screen/images",
+		"GET /admin/lock-screen/preferences",
+		"POST /admin/lock-screen/preferences",
 		"POST /admin/user/change-password",
 		"GET /admin/notice/inbox",
 		"GET /admin/notice/inbox/detail",

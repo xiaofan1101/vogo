@@ -21,6 +21,7 @@ const multipartOverheadBytes = 1 << 20
 // uploadRoutes 是接收文件的接口，请求体上限跟随上传大小上限；其他接口用接口请求大小上限。
 var uploadRoutes = map[string]bool{
 	"POST /admin/attachment/upload":    true,
+	"POST /admin/gallery/create":       true,
 	"POST /admin/user/import":          true,
 	"POST /admin/member/avatar/upload": true,
 	"POST /admin/member/import":        true,

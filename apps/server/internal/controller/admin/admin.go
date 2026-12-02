@@ -62,8 +62,10 @@ var (
 	DictData       = systemController.DictData
 	DictType       = systemController.DictType
 	ExportTask     = systemController.ExportTask
+	Gallery        = systemController.Gallery
 	Gen            = genController.Gen
 	JobCenter      = jobCenterController.JobCenter
+	LockScreen     = systemController.LockScreen
 	LoginLog       = monitorController.LoginLog
 	Member         = memberController.Member
 	Menu           = systemController.Menu

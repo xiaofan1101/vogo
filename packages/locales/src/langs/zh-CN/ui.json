@@ -178,9 +178,18 @@
     "lockScreen": {
       "title": "锁定屏幕",
       "placeholder": "请输入登录密码",
-      "unlock": "点击解锁",
+      "locked": "屏幕已锁定",
+      "lockedJustNow": "刚刚锁定",
+      "lockedMinutes": "已锁定 {minutes} 分钟",
+      "lockedHours": "已锁定 {hours} 小时 {minutes} 分钟",
+      "greeting": {
+        "morning": "早上好，{name}",
+        "noon": "中午好，{name}",
+        "afternoon": "下午好，{name}",
+        "evening": "晚上好，{name}"
+      },
+      "unlock": "解锁",
       "backToLogin": "返回登录",
-      "entry": "进入系统",
       "unlockUnsupported": "当前应用不支持在锁屏页解锁，请返回登录页重新登录"
     },
     "timezone": {

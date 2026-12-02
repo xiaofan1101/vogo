@@ -32,6 +32,10 @@ interface AccessState {
    */
   isLockScreen: boolean;
   /**
+   * 锁屏时刻（毫秒时间戳），锁屏页据此显示已锁定时长；未锁屏时为 null
+   */
+  lockedAt: null | number;
+  /**
    * 登录是否过期
    */
   loginExpired: boolean;
@@ -61,6 +65,7 @@ export const useAccessStore = defineStore('core-access', {
     },
     lockScreen() {
       this.isLockScreen = true;
+      this.lockedAt = Date.now();
     },
     setAccessCodes(codes: string[]) {
       this.accessCodes = codes;
@@ -82,11 +87,12 @@ export const useAccessStore = defineStore('core-access', {
     },
     unlockScreen() {
       this.isLockScreen = false;
+      this.lockedAt = null;
     },
   },
   persist: {
     // 持久化
-    pick: ['accessToken', 'accessCodes', 'isLockScreen'],
+    pick: ['accessToken', 'accessCodes', 'isLockScreen', 'lockedAt'],
   },
   state: (): AccessState => ({
     accessCodes: [],
@@ -95,6 +101,7 @@ export const useAccessStore = defineStore('core-access', {
     accessToken: null,
     isAccessChecked: false,
     isLockScreen: false,
+    lockedAt: null,
     loginExpired: false,
   }),
 });

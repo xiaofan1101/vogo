@@ -103,6 +103,7 @@
   "retry_of": "重试来源",
   "method": "请求方法",
   "url": "访问地址",
+  "source": "来源",
   "ip": "IP 地址",
   "user_agent": "客户端信息",
   "request_body": "请求内容",

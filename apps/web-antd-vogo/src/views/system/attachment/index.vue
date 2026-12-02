@@ -51,6 +51,7 @@ const searchForm = reactive({
 // 引用来源表在界面上的名称；vue-i18n 按点拆分键名，表名里的点换成下划线。
 const REFERENCE_TABLES = [
   'sys_export_task',
+  'sys_gallery_image',
   'tenant_member',
   'public.tenant_contract',
   'public.tenant_invoice',

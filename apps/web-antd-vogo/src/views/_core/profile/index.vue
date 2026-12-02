@@ -8,6 +8,7 @@ import { useUserStore } from '@vben/stores';
 import { $t } from '#/locales';
 
 import ProfileBase from './base-setting.vue';
+import ProfileLockScreenSetting from './lock-screen-setting.vue';
 import ProfileNotificationSetting from './notification-setting.vue';
 import ProfilePasswordSetting from './password-setting.vue';
 
@@ -28,6 +29,10 @@ const tabs = computed(() => [
   {
     label: $t('core.profile.newMessageAlerts'),
     value: 'notice',
+  },
+  {
+    label: $t('core.profile.lockScreenTab'),
+    value: 'lockScreen',
   },
 ]);
 
@@ -51,6 +56,7 @@ watch(
       <ProfileBase v-if="tabsValue === 'basic'" />
       <ProfilePasswordSetting v-if="tabsValue === 'password'" />
       <ProfileNotificationSetting v-if="tabsValue === 'notice'" />
+      <ProfileLockScreenSetting v-if="tabsValue === 'lockScreen'" />
     </template>
   </Profile>
 </template>

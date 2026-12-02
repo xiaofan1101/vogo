@@ -150,9 +150,18 @@
     "lockScreen": {
       "title": "鎖定螢幕",
       "placeholder": "請輸入登入密碼",
-      "unlock": "點選解鎖",
+      "locked": "螢幕已鎖定",
+      "lockedJustNow": "剛剛鎖定",
+      "lockedMinutes": "已鎖定 {minutes} 分鐘",
+      "lockedHours": "已鎖定 {hours} 小時 {minutes} 分鐘",
+      "greeting": {
+        "morning": "早安，{name}",
+        "noon": "午安，{name}",
+        "afternoon": "午安，{name}",
+        "evening": "晚上好，{name}"
+      },
+      "unlock": "解鎖",
       "backToLogin": "返回登入",
-      "entry": "進入系統",
       "unlockUnsupported": "目前應用不支援在鎖定畫面解鎖，請返回登入頁重新登入"
     },
     "timezone": {

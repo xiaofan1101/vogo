@@ -1,0 +1,273 @@
+package system
+
+import (
+	"context"
+	"io"
+	"mime/multipart"
+	"net/http"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/gogf/gf/v2/database/gdb"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/inputerror"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	"vogo/internal/service/audituser"
+	"vogo/internal/tenancy"
+	"vogo/internal/utility/batchids"
+	"vogo/utility"
+)
+
+const (
+	// galleryImageMaxBytes 是单张图库图片的大小上限；锁屏会整张加载，过大的图片会拖慢解锁页。
+	galleryImageMaxBytes = 5 << 20
+	// gallerySniffBytes 是识别图片真实类型时读取的文件头长度。
+	gallerySniffBytes    = 512
+	galleryStatusEnabled = 1
+)
+
+// galleryImageTypes 是允许的扩展名及其文件内容必须对应的类型。
+var galleryImageTypes = map[string]string{
+	".jpg":  "image/jpeg",
+	".jpeg": "image/jpeg",
+	".png":  "image/png",
+	".webp": "image/webp",
+}
+
+type sGallery struct{}
+
+// signGalleryAttachments 为图片生成临时访问地址；测试可替换，避免依赖真实存储。
+var signGalleryAttachments = func(ctx context.Context, tenant string, ids []int64) (map[int64]*model.AttachmentSignURLOutput, error) {
+	return Attachment().SignURLsForTenant(ctx, tenant, ids)
+}
+
+var galleryService = &sGallery{}
+
+// Gallery 图库：租户自建图片可增删改，平台租户的图片作为平台内置图片供所有租户只读使用。
+func Gallery() *sGallery {
+	return galleryService
+}
+
+type galleryRow struct {
+	model.AuditInfo
+	Id           int64  `json:"id"`
+	Name         string `json:"name"`
+	AttachmentId int64  `json:"attachment_id"`
+	Status       int    `json:"status"`
+	Sort         int    `json:"sort"`
+}
+
+// withPlatformGalleryRead 在独立的平台事务里读取平台内置图片，不改变调用方的租户上下文。
+func withPlatformGalleryRead(ctx context.Context, read func(ctx context.Context, tx gdb.TX) error) error {
+	scope, err := tenancy.Service().GetTenantScope(ctx, consts.DefaultTenantId)
+	if err != nil {
+		return err
+	}
+	return tenancy.Service().WithResolvedTenantContext(ctx, scope, gdb.PropagationRequiresNew, read)
+}
+
+// withGalleryReadScope 按图片所属租户选择读取事务：本租户用本租户上下文，平台内置图片用平台上下文。
+func withGalleryReadScope(ctx context.Context, owner string, read func(ctx context.Context, tx gdb.TX) error) error {
+	if owner == bizctx.TenantIDOrDefault(ctx) {
+		return tenancy.Service().WithTenantContext(ctx, owner, read)
+	}
+	return withPlatformGalleryRead(ctx, read)
+}
+
+// List 列出本租户图片，或只读的平台内置图片（平台租户自己的图片就是平台内置图片）。
+func (s *sGallery) List(ctx context.Context, in *model.GalleryListInput) (*model.GalleryListOutput, error) {
+	tenant := bizctx.TenantIDOrDefault(ctx)
+	owner, source := tenant, model.GallerySourceTenant
+	if in.Source == model.GallerySourcePlatform || tenant == consts.DefaultTenantId {
+		owner, source = consts.DefaultTenantId, model.GallerySourcePlatform
+	}
+	editable := owner == tenant
+
+	var rows []galleryRow
+	var total int
+	err := withGalleryReadScope(ctx, owner, func(ctx context.Context, tx gdb.TX) error {
+		query := func() *gdb.Model {
+			m := dao.SysGalleryImage.Ctx(ctx).TX(tx).Where(do.SysGalleryImage{TenantId: owner})
+			if name := strings.TrimSpace(in.Name); name != "" {
+				m = m.WhereLike("name", "%"+name+"%")
+			}
+			if !editable {
+				m = m.Where(do.SysGalleryImage{Status: galleryStatusEnabled})
+			} else if in.Status > 0 {
+				m = m.Where(do.SysGalleryImage{Status: in.Status})
+			}
+			return m
+		}
+		var err error
+		if total, err = query().Count(); err != nil {
+			return err
+		}
+		if err := query().Fields("id,name,attachment_id,status,sort,created_by,updated_by,created_at,updated_at").
+			Order("sort ASC, id ASC").Limit((in.Page-1)*in.PageSize, in.PageSize).Scan(&rows); err != nil {
+			return err
+		}
+		// 平台内置图片的操作人属于平台，不向租户展示。
+		if !editable {
+			return nil
+		}
+		return audituser.FillTx(ctx, tx, tenant, rows, func(row *galleryRow) *model.AuditInfo { return &row.AuditInfo })
+	})
+	if err != nil {
+		return nil, err
+	}
+	signed, err := signGalleryAttachments(ctx, owner, galleryAttachmentIDs(rows))
+	if err != nil {
+		return nil, err
+	}
+	items := make([]model.GalleryItem, 0, len(rows))
+	for _, row := range rows {
+		item := model.GalleryItem{Id: row.Id, Name: row.Name, Status: row.Status, Sort: row.Sort, Source: source, Editable: editable}
+		if url := signed[row.AttachmentId]; url != nil {
+			item.Url, item.ExpiresAt = url.URL, url.ExpiresAt
+		}
+		if editable {
+			item.AuditInfo = row.AuditInfo
+		}
+		items = append(items, item)
+	}
+	return &model.GalleryListOutput{Items: items, Total: total}, nil
+}
+
+func galleryAttachmentIDs(rows []galleryRow) []int64 {
+	ids := make([]int64, 0, len(rows))
+	for _, row := range rows {
+		ids = append(ids, row.AttachmentId)
+	}
+	return ids
+}
+
+// validateGalleryImageFile 只接受 5 MB 以内的 jpg、png、webp，扩展名与文件内容必须一致。
+func validateGalleryImageFile(file *multipart.FileHeader) error {
+	if file == nil {
+		return inputerror.Invalid("请选择要上传的图片")
+	}
+	want, ok := galleryImageTypes[strings.ToLower(filepath.Ext(file.Filename))]
+	if !ok {
+		return inputerror.Invalid("图库只支持 jpg、png、webp 图片")
+	}
+	if file.Size <= 0 || file.Size > galleryImageMaxBytes {
+		return inputerror.Invalid("图库图片不能超过 5 MB")
+	}
+	reader, err := file.Open()
+	if err != nil {
+		return err
+	}
+	defer reader.Close()
+	head := make([]byte, gallerySniffBytes)
+	n, err := io.ReadFull(reader, head)
+	if err != nil && err != io.ErrUnexpectedEOF {
+		return err
+	}
+	if http.DetectContentType(head[:n]) != want {
+		return inputerror.Invalid("图片内容与扩展名不符，请上传真实的 jpg、png 或 webp 图片")
+	}
+	return nil
+}
+
+// Create 上传图片到本租户的文件存储并加入图库；上传沿用租户的上传大小、后缀与存储配额限制。
+func (s *sGallery) Create(ctx context.Context, in *model.GalleryCreateInput) (int64, error) {
+	if err := validateGalleryImageFile(in.File); err != nil {
+		return 0, err
+	}
+	attachmentID, err := Attachment().Upload(ctx, &model.AttachmentUploadInput{File: in.File})
+	if err != nil {
+		return 0, err
+	}
+	tenant := bizctx.TenantIDOrDefault(ctx)
+	id := utility.GenID()
+	err = tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		_, err := dao.SysGalleryImage.Ctx(ctx).TX(tx).Data(do.SysGalleryImage{
+			Id: id, TenantId: tenant, Name: strings.TrimSpace(in.Name), AttachmentId: attachmentID,
+			Status: in.Status, Sort: in.Sort, CreatedBy: bizctx.UserID(ctx), UpdatedBy: bizctx.UserID(ctx),
+		}).Insert()
+		return err
+	})
+	return id, err
+}
+
+// Update 修改本租户图片的名称、排序和状态；平台内置图片只能由平台修改。
+func (s *sGallery) Update(ctx context.Context, in *model.GalleryUpdateInput) error {
+	tenant := bizctx.TenantIDOrDefault(ctx)
+	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		result, err := dao.SysGalleryImage.Ctx(ctx).TX(tx).
+			Where(do.SysGalleryImage{Id: in.Id, TenantId: tenant}).
+			Data(do.SysGalleryImage{Name: strings.TrimSpace(in.Name), Sort: in.Sort, Status: in.Status, UpdatedBy: bizctx.UserID(ctx)}).
+			Update()
+		return requireAllRowsAffected(result, err, 1, "图片不存在或是平台内置图片，不能修改")
+	})
+}
+
+// Delete 从图库移除本租户的图片；图片文件仍保留在文件管理中，不再被引用后可在那里删除。
+func (s *sGallery) Delete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	tenant := bizctx.TenantIDOrDefault(ctx)
+	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		result, err := dao.SysGalleryImage.Ctx(ctx).TX(tx).Where(do.SysGalleryImage{TenantId: tenant}).WhereIn("id", ids).Delete()
+		return requireAllRowsAffected(result, err, len(ids), "部分图片不存在或是平台内置图片，请刷新后重试")
+	})
+}
+
+// lockScreenImageLimit 是锁屏一次取用的图片上限，避免一次签发过多临时地址。
+const lockScreenImageLimit = 50
+
+// enabledImages 返回当前租户可用于锁屏的启用图片：先本租户的，再平台内置的，各自按排序。
+func (s *sGallery) enabledImages(ctx context.Context) ([]model.LockScreenImage, error) {
+	tenant := bizctx.TenantIDOrDefault(ctx)
+	owners := []string{tenant}
+	if tenant != consts.DefaultTenantId {
+		owners = append(owners, consts.DefaultTenantId)
+	}
+	images := make([]model.LockScreenImage, 0)
+	for _, owner := range owners {
+		remaining := lockScreenImageLimit - len(images)
+		if remaining <= 0 {
+			break
+		}
+		var rows []galleryRow
+		if err := withGalleryReadScope(ctx, owner, func(ctx context.Context, tx gdb.TX) error {
+			return dao.SysGalleryImage.Ctx(ctx).TX(tx).
+				Where(do.SysGalleryImage{TenantId: owner, Status: galleryStatusEnabled}).
+				Fields("id,name,attachment_id").Order("sort ASC, id ASC").Limit(remaining).Scan(&rows)
+		}); err != nil {
+			return nil, err
+		}
+		signed, err := signGalleryAttachments(ctx, owner, galleryAttachmentIDs(rows))
+		if err != nil {
+			return nil, err
+		}
+		source := model.GallerySourceTenant
+		if owner != tenant || tenant == consts.DefaultTenantId {
+			source = model.GallerySourcePlatform
+		}
+		for _, row := range rows {
+			url := signed[row.AttachmentId]
+			if url == nil {
+				continue
+			}
+			images = append(images, model.LockScreenImage{Id: row.Id, Name: row.Name, Source: source, Url: url.URL, ExpiresAt: url.ExpiresAt})
+		}
+	}
+	return images, nil
+}
+
+// findImage 返回 id 对应的图片；不存在时 ok 为 false。
+func findImage(images []model.LockScreenImage, id int64) (model.LockScreenImage, bool) {
+	index := slices.IndexFunc(images, func(image model.LockScreenImage) bool { return image.Id == id })
+	if index < 0 {
+		return model.LockScreenImage{}, false
+	}
+	return images[index], true
+}

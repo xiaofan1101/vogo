@@ -28,6 +28,9 @@
     "GET /admin/identity-source/metadata": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/identity-source/organization-units": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/identity-source/runs": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/lock-screen/background": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/lock-screen/images": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/lock-screen/preferences": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/member/oauth/health": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/member/oauth/platform/apps": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/member/oauth/platform/available": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -86,6 +89,7 @@
     "POST /admin/identity-source/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/identity-source/status": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/identity-source/test": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/lock-screen/preferences": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/member/oauth/platform/apps/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/member/oauth/platform/grant": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/member/oauth/providers/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -460,7 +464,8 @@
         "locked_until",
         "last_login_at",
         "delete_batch_id",
-        "login_failure_reset_at"
+        "login_failure_reset_at",
+        "lock_screen_preferences"
       ],
       "owner": "system:user",
       "table": "admin_user"
@@ -2020,6 +2025,23 @@
       "columns": [
         "id",
         "tenant_id",
+        "name",
+        "attachment_id",
+        "status",
+        "sort",
+        "created_by",
+        "updated_by",
+        "created_at",
+        "updated_at"
+      ],
+      "owner": "system:gallery",
+      "table": "sys_gallery_image"
+    },
+    {
+      "classification": "resource",
+      "columns": [
+        "id",
+        "tenant_id",
         "title",
         "method",
         "url",
@@ -3191,6 +3213,20 @@
           "group": "fixed",
           "name": "本地密码登录",
           "nameEn": "Local login enabled",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": [],
+          "code": "lockScreenPreferences",
+          "column": "lock_screen_preferences",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "个人锁屏背景设置",
+          "nameEn": "Lock screen preferences",
           "output": false,
           "sensitive": false,
           "writable": false
@@ -6396,6 +6432,243 @@
       "readOnly": false,
       "schema": "shared",
       "table": "sys_attachment"
+    },
+    {
+      "code": "system:gallery",
+      "fields": [
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "expiresAt",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "到期时间",
+          "nameEn": "Expires at",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly", "editable"],
+          "code": "name",
+          "column": "name",
+          "columnPath": [],
+          "defaultMode": "editable",
+          "fixedReason": "",
+          "group": "business",
+          "name": "名称",
+          "nameEn": "Name",
+          "output": true,
+          "sensitive": false,
+          "sources": [],
+          "writable": true
+        },
+        {
+          "allowedModes": ["hidden", "readonly", "editable"],
+          "code": "sort",
+          "column": "sort",
+          "columnPath": [],
+          "defaultMode": "editable",
+          "fixedReason": "",
+          "group": "business",
+          "name": "排序",
+          "nameEn": "Sort",
+          "output": true,
+          "sensitive": false,
+          "sources": [],
+          "writable": true
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "source",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "来源",
+          "nameEn": "Source",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly", "editable"],
+          "code": "status",
+          "column": "status",
+          "columnPath": [],
+          "defaultMode": "editable",
+          "fixedReason": "",
+          "group": "business",
+          "name": "状态",
+          "nameEn": "Status",
+          "output": true,
+          "sensitive": false,
+          "sources": [],
+          "writable": true
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "url",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "访问地址",
+          "nameEn": "Url",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "createdAt",
+          "column": "created_at",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "audit",
+          "name": "创建时间",
+          "nameEn": "Created at",
+          "output": true,
+          "sensitive": false,
+          "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "createdBy",
+          "column": "created_by",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "audit",
+          "name": "创建人",
+          "nameEn": "Created by",
+          "output": true,
+          "sensitive": false,
+          "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "createdByName",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "audit",
+          "name": "创建人名称",
+          "nameEn": "Created by name",
+          "output": true,
+          "sensitive": false,
+          "sources": ["system:user.realName", "system:user.username"],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "updatedAt",
+          "column": "updated_at",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "audit",
+          "name": "修改时间",
+          "nameEn": "Updated at",
+          "output": true,
+          "sensitive": false,
+          "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "updatedBy",
+          "column": "updated_by",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "audit",
+          "name": "修改人",
+          "nameEn": "Updated by",
+          "output": true,
+          "sensitive": false,
+          "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "updatedByName",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "audit",
+          "name": "修改人名称",
+          "nameEn": "Updated by name",
+          "output": true,
+          "sensitive": false,
+          "sources": ["system:user.realName", "system:user.username"],
+          "writable": false
+        },
+        {
+          "allowedModes": [],
+          "code": "attachmentId",
+          "column": "attachment_id",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "附件",
+          "nameEn": "Attachment id",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": [],
+          "code": "id",
+          "column": "id",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "记录 ID",
+          "nameEn": "Id",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": [],
+          "code": "tenantId",
+          "column": "tenant_id",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "租户标识",
+          "nameEn": "Tenant id",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        }
+      ],
+      "hasTenant": true,
+      "module": "system",
+      "name": "图库图片",
+      "nameEn": "Gallery images",
+      "permissions": [
+        "system:gallery:add",
+        "system:gallery:delete",
+        "system:gallery:edit",
+        "system:gallery:list"
+      ],
+      "readOnly": false,
+      "schema": "shared",
+      "table": "sys_gallery_image"
     },
     {
       "code": "system:export-task",
@@ -29766,6 +30039,31 @@
       "recordKey": "",
       "resource": "system:export-task"
     },
+    "GET /admin/gallery/list": {
+      "inputs": {},
+      "operation": "GalleryList",
+      "outputs": {
+        "items[].createdAt": "system:gallery.createdAt",
+        "items[].createdBy": "system:gallery.createdBy",
+        "items[].createdByName": "system:gallery.createdByName",
+        "items[].expiresAt": "system:gallery.expiresAt",
+        "items[].name": "system:gallery.name",
+        "items[].sort": "system:gallery.sort",
+        "items[].source": "system:gallery.source",
+        "items[].status": "system:gallery.status",
+        "items[].updatedAt": "system:gallery.updatedAt",
+        "items[].updatedBy": "system:gallery.updatedBy",
+        "items[].updatedByName": "system:gallery.updatedByName",
+        "items[].url": "system:gallery.url"
+      },
+      "queries": {
+        "name": "system:gallery.name",
+        "source": "system:gallery.source",
+        "status": "system:gallery.status"
+      },
+      "recordKey": "",
+      "resource": "system:gallery"
+    },
     "GET /admin/job-center/agent-configurations": {
       "inputs": {},
       "operation": "TaskAgentConfigurationList",
@@ -32212,6 +32510,34 @@
       "queries": {},
       "recordKey": "id",
       "resource": "system:export-task"
+    },
+    "POST /admin/gallery/create": {
+      "inputs": {},
+      "operation": "GalleryCreate",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "",
+      "resource": "system:gallery"
+    },
+    "POST /admin/gallery/delete": {
+      "inputs": {},
+      "operation": "GalleryDelete",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
+      "resource": "system:gallery"
+    },
+    "POST /admin/gallery/update": {
+      "inputs": {
+        "name": "system:gallery.name",
+        "sort": "system:gallery.sort",
+        "status": "system:gallery.status"
+      },
+      "operation": "GalleryUpdate",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "id",
+      "resource": "system:gallery"
     },
     "POST /admin/job-center/agent-configurations/save": {
       "inputs": {

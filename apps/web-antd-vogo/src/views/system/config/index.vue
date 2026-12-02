@@ -6,6 +6,7 @@ import { message, Modal } from 'ant-design-vue';
 
 import { type ConfigApi, getConfigSettingsApi, saveConfigSettingsApi } from '#/api/system/config';
 import BusinessDataView from '#/components/business-data-view.vue';
+import LockScreenImagePicker from '#/components/lock-screen-image-picker.vue';
 import { $t } from '#/locales';
 
 import { isPreviewableImage } from '../../cms/site/section-schema';
@@ -333,6 +334,12 @@ onBeforeRouteLeave((_to, _from, next) => {
                   :src="formState[item.key]!.trim()"
                 />
               </div>
+              <LockScreenImagePicker
+                v-else-if="item.kind === 'gallery-image'"
+                :disabled="item.locked"
+                :model-value="formState[item.key]"
+                @update:model-value="(value: string) => (formState[item.key] = value)"
+              />
               <div v-else-if="item.kind === 'color'" class="system-config-inline">
                 <input
                   :aria-label="configLabel(item.key, item.name)"

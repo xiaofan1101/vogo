@@ -22,6 +22,8 @@ const (
 	KindImage Kind = "image"
 	// KindColor 是 #RRGGBB 颜色，空表示使用默认颜色。
 	KindColor Kind = "color"
+	// KindGalleryImage 是图库图片 ID，空表示未指定。
+	KindGalleryImage Kind = "gallery-image"
 )
 
 const (
@@ -32,7 +34,7 @@ const (
 )
 
 // ConfigGroups 是系统配置页的分组顺序。
-var ConfigGroups = []string{"basic", "brand", "footer", "auth", "security", "monitor", "member", "export", "upload", "audit"}
+var ConfigGroups = []string{"basic", "brand", "footer", "auth", "security", "monitor", "member", "export", "upload", LockScreenGroup, "audit"}
 
 // Definition 描述系统配置页维护的一项配置。名称由后端定义，不随界面语言写入数据库。
 type Definition struct {
@@ -122,6 +124,13 @@ var definitions = []Definition{
 	{Key: "upload.allowedExt", Group: "upload", Name: "允许文件后缀", Remark: "逗号分隔，留空表示不限制", Kind: KindText, Default: ".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip", Inherit: true, TenantLimit: LimitSubsetOfPlatform},
 	{Key: "upload.signUrlExpireSeconds", Group: "upload", Name: "签名链接有效秒数", Remark: "私有文件临时访问链接有效时间，最长 1 小时", Kind: KindNumber, Default: "300", Min: 60, Max: 3600, Inherit: true, TenantLimit: LimitAtMostPlatform},
 
+	{Key: LockScreenBackgroundModeKey, Group: LockScreenGroup, Name: "锁屏背景", Remark: "跟随主题色、使用下方的颜色，或播放图库图片", Kind: KindSelect, Default: LockScreenModeTheme, Options: []string{LockScreenModeTheme, LockScreenModeColor, LockScreenModeGallery}, Inherit: true},
+	{Key: LockScreenBackgroundColorKey, Group: LockScreenGroup, Name: "锁屏背景色", Remark: "锁屏背景为颜色时使用，留空跟随主题色", Kind: KindColor, Inherit: true},
+	{Key: LockScreenPlayModeKey, Group: LockScreenGroup, Name: "图库播放方式", Remark: "固定一张、按顺序或随机播放图库中启用的图片", Kind: KindSelect, Default: LockScreenPlaySequential, Options: []string{LockScreenPlayFixed, LockScreenPlaySequential, LockScreenPlayRandom}, Inherit: true},
+	{Key: LockScreenImageIDKey, Group: LockScreenGroup, Name: "固定显示的图片", Remark: "播放方式为固定一张时使用；图片停用或删除后改为按顺序播放", Kind: KindGalleryImage, Inherit: true},
+	{Key: LockScreenIntervalSecondsKey, Group: LockScreenGroup, Name: "图片切换间隔秒数", Remark: "按顺序或随机播放时每张图片停留的时间", Kind: KindSelect, Default: "30", Options: []string{"10", "30", "60", "300"}, Inherit: true},
+	{Key: LockScreenAllowUserOverrideKey, Group: LockScreenGroup, Name: "允许用户自行设置", Remark: "开启后用户可以在个人中心选择自己的锁屏背景，关闭后统一使用这里的设置", Kind: KindBool, Default: "false", Inherit: true},
+
 	{Key: "sys.log.module", Group: "audit", Name: "操作日志模块", Remark: "按 /admin/ 后的第一段路由匹配，逗号分隔；写操作与文件下载始终记录", Kind: KindText, Default: "auth,user,role,menu,dept,post,dict-type,dict-data,config,config-center,job-center,agent-manager,attachment,cron,notice,member,cms,monitor,sms,export-task,queue,storage-config,identity-source", Platform: true},
 	retention("audit.loginLog.retentionDays", "登录日志保留天数", "登录日志清理任务参考值", "180"),
 	retention("audit.operLog.retentionDays", "操作日志保留天数", "操作日志清理任务参考值", "180"),
@@ -202,6 +211,12 @@ func (d Definition) validateKind(value string) error {
 	case KindColor:
 		if value != "" && !colorPattern.MatchString(value) {
 			return inputerror.Invalid(d.Name + "必须是 #RRGGBB 格式的颜色")
+		}
+	case KindGalleryImage:
+		if value != "" {
+			if id, err := strconv.ParseInt(value, 10, 64); err != nil || id <= 0 {
+				return inputerror.Invalid(d.Name + "无效，请重新选择图片")
+			}
 		}
 	}
 	return nil

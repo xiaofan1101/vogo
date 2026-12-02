@@ -17,6 +17,7 @@ vi.mock('#/components/business-data-view.vue', () => ({
         h('div', slots.default?.()),
   }),
 }));
+vi.mock('#/api/core/lock-screen', () => ({ getLockScreenImagesApi: vi.fn(async () => []) }));
 vi.mock('#/api/system/config', () => ({
   getConfigSettingsApi: api.settings,
   saveConfigSettingsApi: api.save,

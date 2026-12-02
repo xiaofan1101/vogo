@@ -15950,6 +15950,207 @@
         },
         "type": "object"
       },
+      "admin.system.GalleryCreateReq": {
+        "properties": {
+          "file": {
+            "description": "jpg、png、webp 图片，不超过 5 MB",
+            "format": "binary",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "sort": {
+            "default": 0,
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "default": 1,
+            "enum": [
+              1,
+              2
+            ],
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "file",
+          "name"
+        ],
+        "type": "object"
+      },
+      "admin.system.GalleryCreateRes": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.GalleryDeleteReq": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "type": "object"
+      },
+      "admin.system.GalleryDeleteRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.GalleryItem": {
+        "properties": {
+          "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
+          "editable": {
+            "description": "false 表示平台内置图片，当前租户只能查看",
+            "type": "boolean"
+          },
+          "expiresAt": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sort": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "source": {
+            "description": "tenant 本租户图片，platform 平台内置图片",
+            "type": "string"
+          },
+          "status": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.GalleryListReq": {
+        "properties": {
+          "name": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "page": {
+            "default": 1,
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "pageSize": {
+            "default": 20,
+            "format": "int32",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "source": {
+            "enum": [
+              "tenant",
+              "platform"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              0,
+              1,
+              2
+            ],
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.GalleryListRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/admin.system.GalleryItem"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.GalleryUpdateReq": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "sort": {
+            "default": 0,
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "default": 1,
+            "enum": [
+              1,
+              2
+            ],
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "admin.system.GalleryUpdateRes": {
+        "properties": {},
+        "type": "object"
+      },
       "admin.system.GetAllMenusReq": {
         "properties": {},
         "type": "object"
@@ -17087,6 +17288,151 @@
       "admin.system.IdentityTestRes": {
         "properties": {
           "message": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.LockScreenBackgroundReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.LockScreenBackgroundRes": {
+        "properties": {
+          "color": {
+            "description": "#RRGGBB，空表示跟随主题色",
+            "maxLength": 7,
+            "type": "string"
+          },
+          "imageId": {
+            "description": "固定显示的图片，0 表示未指定",
+            "type": "string"
+          },
+          "images": {
+            "items": {
+              "$ref": "#/components/schemas/admin.system.LockScreenImage"
+            },
+            "type": "array"
+          },
+          "intervalSeconds": {
+            "description": "10、30、60 或 300",
+            "format": "int32",
+            "type": "integer"
+          },
+          "mode": {
+            "maxLength": 16,
+            "type": "string"
+          },
+          "playMode": {
+            "maxLength": 16,
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.LockScreenImage": {
+        "properties": {
+          "expiresAt": {
+            "description": "临时访问地址的失效时间（秒级时间戳）",
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "description": "tenant 本租户图片，platform 平台内置图片",
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.LockScreenImagesReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.LockScreenImagesRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/admin.system.LockScreenImage"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.LockScreenPreferencesReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.LockScreenPreferencesRes": {
+        "properties": {
+          "allowUserOverride": {
+            "type": "boolean"
+          },
+          "tenant": {
+            "$ref": "#/components/schemas/admin.system.LockScreenSettings"
+          },
+          "user": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/admin.system.LockScreenSettings"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.LockScreenPreferencesSaveReq": {
+        "properties": {
+          "settings": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/admin.system.LockScreenSettings"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.LockScreenPreferencesSaveRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.LockScreenSettings": {
+        "properties": {
+          "color": {
+            "description": "#RRGGBB，空表示跟随主题色",
+            "maxLength": 7,
+            "type": "string"
+          },
+          "imageId": {
+            "description": "固定显示的图片，0 表示未指定",
+            "type": "string"
+          },
+          "intervalSeconds": {
+            "description": "10、30、60 或 300",
+            "format": "int32",
+            "type": "integer"
+          },
+          "mode": {
+            "maxLength": 16,
+            "type": "string"
+          },
+          "playMode": {
+            "maxLength": 16,
             "type": "string"
           }
         },
@@ -38923,6 +39269,420 @@
         "x-response-type": "FlowSaveRuntimeRes"
       }
     },
+    "/api/v1/admin/gallery/create": {
+      "post": {
+        "operationId": "GalleryCreate",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.GalleryCreateReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.GalleryCreateRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "上传图库图片",
+        "tags": [
+          "图库管理"
+        ],
+        "x-permission": "system:gallery:add",
+        "x-request-type": "GalleryCreateReq",
+        "x-response-type": "GalleryCreateRes"
+      }
+    },
+    "/api/v1/admin/gallery/delete": {
+      "post": {
+        "operationId": "GalleryDelete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.GalleryDeleteReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.GalleryDeleteRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "删除图库图片",
+        "tags": [
+          "图库管理"
+        ],
+        "x-permission": "system:gallery:delete",
+        "x-request-type": "GalleryDeleteReq",
+        "x-response-type": "GalleryDeleteRes"
+      }
+    },
+    "/api/v1/admin/gallery/list": {
+      "get": {
+        "operationId": "GalleryList",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "enum": [
+                "tenant",
+                "platform"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "required": false,
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                0,
+                1,
+                2
+              ],
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "format": "int32",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.GalleryListRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "获取图库图片列表",
+        "tags": [
+          "图库管理"
+        ],
+        "x-permission": "system:gallery:list",
+        "x-request-type": "GalleryListReq",
+        "x-response-type": "GalleryListRes"
+      }
+    },
+    "/api/v1/admin/gallery/update": {
+      "post": {
+        "operationId": "GalleryUpdate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.GalleryUpdateReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.GalleryUpdateRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "修改图库图片",
+        "tags": [
+          "图库管理"
+        ],
+        "x-permission": "system:gallery:edit",
+        "x-request-type": "GalleryUpdateReq",
+        "x-response-type": "GalleryUpdateRes"
+      }
+    },
     "/api/v1/admin/identity-source/accounts": {
       "get": {
         "operationId": "IdentityAccounts",
@@ -43244,6 +44004,337 @@
         "x-permission": "job-center:overview:view",
         "x-request-type": "OverviewReq",
         "x-response-type": "OverviewRes"
+      }
+    },
+    "/api/v1/admin/lock-screen/background": {
+      "get": {
+        "operationId": "LockScreenBackground",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.LockScreenBackgroundRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "获取锁屏背景",
+        "tags": [
+          "锁屏"
+        ],
+        "x-permission": "exempt",
+        "x-request-type": "LockScreenBackgroundReq",
+        "x-response-type": "LockScreenBackgroundRes"
+      }
+    },
+    "/api/v1/admin/lock-screen/images": {
+      "get": {
+        "operationId": "LockScreenImages",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.LockScreenImagesRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "获取可选的锁屏图片",
+        "tags": [
+          "锁屏"
+        ],
+        "x-permission": "exempt",
+        "x-request-type": "LockScreenImagesReq",
+        "x-response-type": "LockScreenImagesRes"
+      }
+    },
+    "/api/v1/admin/lock-screen/preferences": {
+      "get": {
+        "operationId": "LockScreenPreferences",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.LockScreenPreferencesRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "获取个人锁屏设置",
+        "tags": [
+          "锁屏"
+        ],
+        "x-permission": "exempt",
+        "x-request-type": "LockScreenPreferencesReq",
+        "x-response-type": "LockScreenPreferencesRes"
+      },
+      "post": {
+        "operationId": "LockScreenPreferencesSave",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.LockScreenPreferencesSaveReq"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.LockScreenPreferencesSaveRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "保存个人锁屏设置",
+        "tags": [
+          "锁屏"
+        ],
+        "x-permission": "exempt",
+        "x-request-type": "LockScreenPreferencesSaveReq",
+        "x-response-type": "LockScreenPreferencesSaveRes"
       }
     },
     "/api/v1/admin/login-log/clean": {

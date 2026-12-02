@@ -43,4 +43,5 @@ type AdminUser struct {
 	LastLoginAt             *gtime.Time // 最近一次登录成功的时间；登录不计为修改账号
 	DeleteBatchId           any         // 当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示活动记录或独立解绑
 	LoginFailureResetAt     *gtime.Time // 登录失败计数重置点，只由解除锁定写入；之前各 IP 的登录失败不再计入，为空表示从未解除
+	LockScreenPreferences   *gjson.Json // 个人锁屏背景设置，NULL 表示沿用租户设置
 }

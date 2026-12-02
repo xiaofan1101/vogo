@@ -133,6 +133,7 @@ var routeClasses = map[string]Class{
 	// 文件上传（multipart）：批量上传时逐个文件请求。CSV 导入虽然也上传文件，按导入归入高成本写。
 	"POST /api/v1/admin/attachment/upload":    ClassAdminUpload,
 	"POST /api/v1/admin/member/avatar/upload": ClassAdminUpload,
+	"POST /api/v1/admin/gallery/create":       ClassAdminUpload,
 
 	// 名称像高成本、实际只是普通读写的后台路由（显式列出，避免被不变量测试当作漏归类）。
 	// 文件管理每次翻页都会同时取存储用量，按普通读计数。

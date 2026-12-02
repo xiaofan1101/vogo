@@ -13,6 +13,7 @@ const resourceGroups = [
       'system:user',
       'system:dict-data',
       'system:dict-type',
+      'system:gallery',
     ],
   ],
   [

@@ -3,6 +3,7 @@ package system
 import (
 	"context"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
@@ -16,6 +17,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemconfig "vogo/internal/service/system/config"
+	"vogo/internal/tenancy"
 )
 
 type sLockScreen struct{}
@@ -46,10 +48,14 @@ func (s *sLockScreen) userSettings(ctx context.Context) (*model.LockScreenSettin
 	var row struct {
 		Preferences *gjson.Json `json:"lock_screen_preferences"`
 	}
-	if err := dao.AdminUser.Ctx(ctx).
-		Fields("lock_screen_preferences").
-		Where(do.AdminUser{Id: bizctx.UserID(ctx), TenantId: bizctx.TenantIDOrDefault(ctx)}).
-		Scan(&row); err != nil {
+	tenant := bizctx.TenantIDOrDefault(ctx)
+	// 显式进入租户事务：有请求事务时加入它，没有时（如服务直接调用）也有租户上下文。
+	if err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		return dao.AdminUser.Ctx(ctx).TX(tx).
+			Fields("lock_screen_preferences").
+			Where(do.AdminUser{Id: bizctx.UserID(ctx), TenantId: tenant}).
+			Scan(&row)
+	}); err != nil {
 		if dbmodel.IsNoRows(err) {
 			return nil, gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
 		}
@@ -163,9 +169,12 @@ func (s *sLockScreen) SavePreferences(ctx context.Context, settings *model.LockS
 		}
 		data[columns.LockScreenPreferences] = gjson.New(settings).MustToJsonString()
 	}
-	_, err = dao.AdminUser.Ctx(ctx).
-		Where(do.AdminUser{Id: bizctx.UserID(ctx), TenantId: bizctx.TenantIDOrDefault(ctx)}).
-		Data(data).
-		Update()
-	return err
+	tenant := bizctx.TenantIDOrDefault(ctx)
+	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		_, err := dao.AdminUser.Ctx(ctx).TX(tx).
+			Where(do.AdminUser{Id: bizctx.UserID(ctx), TenantId: tenant}).
+			Data(data).
+			Update()
+		return err
+	})
 }

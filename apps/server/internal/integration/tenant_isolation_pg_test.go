@@ -1,14 +1,16 @@
 package integration
 
 import (
+	"context"
 	"database/sql"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	_ "github.com/lib/pq"
+
+	"vogo/internal/dbmigrate"
 )
 
 const (
@@ -540,22 +542,11 @@ func assertRestrictedLoginRole(t *testing.T, role string) {
 
 func resetAndMigrate(t *testing.T, db *sql.DB) {
 	t.Helper()
-	execSQL(t, db, `
-		DROP SCHEMA IF EXISTS shared CASCADE;
-		DROP SCHEMA IF EXISTS public CASCADE;
-		CREATE SCHEMA public;
-		GRANT ALL ON SCHEMA public TO public;
-	`)
-
-	for _, filename := range []string{"public.sql", "shared.sql"} {
-		initPath := filepath.Join("..", "..", "manifest", "sql", filename)
-		content, err := os.ReadFile(initPath)
-		if err != nil {
-			t.Fatalf("read init sql %s failed: %v", filename, err)
-		}
-		if _, err = db.Exec(string(content)); err != nil {
-			t.Fatalf("apply init sql %s failed: %v", filename, err)
-		}
+	dropSchemas(t, db)
+	// 与部署时的 vogo-server migrate 走同一条空库初始化路径；不设置角色密码，避免改动共用实例上的 vogo_app、vogo_ddl。
+	runner := dbmigrate.Runner{DB: db, Source: embeddedMigrationSource(t)}
+	if err := runner.Up(context.Background(), nil); err != nil {
+		t.Fatalf("initialize empty database failed: %v", err)
 	}
 	execSQL(t, db, `
 		DO $block$
@@ -567,6 +558,17 @@ func resetAndMigrate(t *testing.T, db *sql.DB) {
 		$block$;
 		GRANT USAGE ON SCHEMA shared TO `+integrationAppRole+`;
 		GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA shared TO `+integrationAppRole+`;
+	`)
+}
+
+// dropSchemas 把测试库清回空库：public、shared 下没有任何表。
+func dropSchemas(t *testing.T, db *sql.DB) {
+	t.Helper()
+	execSQL(t, db, `
+		DROP SCHEMA IF EXISTS shared CASCADE;
+		DROP SCHEMA IF EXISTS public CASCADE;
+		CREATE SCHEMA public;
+		GRANT ALL ON SCHEMA public TO public;
 	`)
 }
 

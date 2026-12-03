@@ -23,5 +23,12 @@ func main() {
 	if keys := configenv.Install(g.Cfg()); len(keys) > 0 {
 		g.Log().Infof(ctx, "以下配置项使用环境变量的值: %v", keys)
 	}
+	migrate, err := cmd.NewMigrateCommand()
+	if err == nil {
+		err = cmd.Main.AddCommand(migrate)
+	}
+	if err != nil {
+		g.Log().Fatalf(ctx, "注册 migrate 命令失败: %v", err)
+	}
 	cmd.Main.Run(ctx)
 }

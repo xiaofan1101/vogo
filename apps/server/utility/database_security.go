@@ -38,7 +38,7 @@ func validateCurrentDatabaseRole(ctx context.Context, mode string) error {
 	// 必须先触发两个连接组解析，随后才能可靠检查解析后的 Pass。
 	defaultDB := g.DB()
 	ddlDB := g.DB("ddl")
-	if err := validateConfiguredDatabasePasswords(mode); err != nil {
+	if err := ValidateConfiguredDatabasePasswords(mode); err != nil {
 		return err
 	}
 	warnUnencryptedDatabaseConnections(ctx, mode)
@@ -58,7 +58,8 @@ func validateCurrentDatabaseRole(ctx context.Context, mode string) error {
 	return validateDDLDatabaseRoleForMode(mode, ddlRole)
 }
 
-func validateConfiguredDatabasePasswords(mode string) error {
+// ValidateConfiguredDatabasePasswords 在生产模式拒绝 Server 两个连接组的空密码和仓库默认密码；调用前先用 g.DB 触发配置解析。
+func ValidateConfiguredDatabasePasswords(mode string) error {
 	if !runmode.IsProduct(mode) {
 		return nil
 	}

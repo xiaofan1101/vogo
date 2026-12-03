@@ -44,6 +44,10 @@ var (
 				g.Log().Errorf(ctx, "启动配置校验失败 error=%s", safelog.DiagnosticError(err))
 				return err
 			}
+			if err := verifyDatabaseVersion(ctx, gmode.Mode()); err != nil {
+				g.Log().Errorf(ctx, "数据库版本核对失败 error=%s", safelog.DiagnosticError(err))
+				return err
+			}
 			if nodeID, err := utility.InitSnowflakeWithDBLease(ctx); err != nil {
 				g.Log().Errorf(ctx, "初始化 Snowflake 节点租约失败 error=%s", safelog.DiagnosticError(err))
 				return err

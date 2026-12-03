@@ -211,6 +211,27 @@ docker compose run --rm migrate status   # 查看数据库版本与镜像版本
   在空库上建立全部结构，按 `.env` 设置两个受限角色的密码。
 - Server 只用受限角色 `vogo_app`（业务）和 `vogo_ddl`（可视化建表）连接数据库；数据库版本与镜像不一致时拒绝启动。
 
+`migrate status` 只读，输出类似：
+
+```text
+程序版本：0
+数据库版本：0（2026-12-03 19:17:00 +08:00 执行）
+待执行：无
+```
+
+「程序版本」是镜像里最大的迁移编号，「数据库版本」是库里已执行的最大编号，「待执行」列出镜像里还没执行的迁移文件。
+空库显示 `数据库版本：无（空库，执行 vogo-server migrate 初始化）`。
+
+`migrate` 的行为：
+
+- **空库**（`public`、`shared` 下没有任何表）：在一个事务里执行内置初始化 SQL、按 `.env` 设置 `vogo_app`、`vogo_ddl` 的密码、
+  记录版本，任何一步失败都整体回滚。密码以 SCRAM 摘要写入，明文不进数据库日志。
+- **已初始化的库**：按编号逐个执行镜像里尚未执行的迁移文件，每个文件一个事务；某个文件失败时它自己回滚，
+  之前的文件已提交，迁移停在失败处。数据库密码不会被改动。
+- **拒绝执行**：另一个 migrate 正在运行（PostgreSQL advisory lock）；库里已有表却没有迁移记录；
+  库里执行过镜像没有的迁移（镜像比数据库旧）；已执行的迁移文件在新镜像里内容变了；
+  有比已执行最高编号还低、却没执行过的迁移。处理方法见第 12 节。
+
 ### 4.7 启动
 
 ```bash
@@ -649,7 +670,12 @@ systemctl list-timers vogo-backup.timer   # 下一次备份
 | `生产模式配置 database.default.pass 不能为空或使用仓库默认密码`（`database.ddl.pass`、`redis.default.pass` 同理） | 对应密码为空或是 `123456` | 检查 `.env` 的 `VOGO_DB_PASSWORD`、`VOGO_DB_DDL_PASSWORD`、`VOGO_REDIS_PASSWORD` |
 | Server 报 `password authentication failed for user "vogo_app"`（或 `vogo_ddl`） | 没执行过 migrate；或 migrate 之后改了 `.env` 的数据库密码 | 首次部署执行 4.6；改过密码按 6.2 同步数据库 |
 | `生产模式的 Server 数据库角色 ... 必须是 NOSUPERUSER ...` 等角色权限错误 | `config.yaml` 把 `database.default`/`ddl` 的 user 改成了 postgres 或其他角色，或角色权限被手工改动 | user 必须是 `vogo_app`、`vogo_ddl`；权限被手工改过时，按初始化 SQL（`public.sql` 开头的角色与授权语句）改回 |
-| 数据库版本与镜像不一致，拒绝启动 | 升级镜像后没有执行 migrate，或恢复了旧版本的备份 | `docker compose run --rm migrate status`，然后 `docker compose run --rm migrate` |
+| Server 日志 `数据库版本核对失败`，原因是 `数据库版本 X 低于程序需要的 Y` | 升级镜像后没有执行 migrate，或恢复了旧版本的备份 | `docker compose run --rm migrate status`，然后 `docker compose run --rm migrate` |
+| Server 或 migrate 报 `数据库版本 X 高于程序版本 Y`、`数据库比程序新` | `.env` 的 `VOGO_IMAGE` 比数据库执行过的版本旧（回退了镜像却没有恢复升级前的备份） | 换回不低于数据库版本的镜像；要回到旧版本只能按 9.1 恢复升级前的备份 |
+| Server 报 `数据库没有迁移记录`；migrate 报 `数据库里已有表，但没有迁移记录` | 库不是用 migrate 建的（例如手工执行了 SQL，或恢复了不含迁移记录的库） | 不要直接运行。只有确认库正是按当前镜像的初始化 SQL 建成的，才执行 `docker compose run --rm migrate baseline` 补记版本；否则换空库重新 migrate 后恢复数据 |
+| migrate 报 `另一个 vogo-server migrate 正在执行` | 另一个 migrate 容器还在运行 | `docker compose ps -a` 找到它，等它结束再执行 |
+| migrate 报 `迁移 ... 执行后文件内容被改过` 或 `编号低于已执行的最高版本 ... 却没有执行过` | 发布的镜像里迁移文件不符合规则（改了已发布的文件，或插入了更小的编号） | 不要绕过；换回上一个镜像，把错误信息交给开发方 |
+| migrate 报 `执行迁移 NNNNN_xxx 失败（第 N 行）` | 该迁移在这个库上执行失败，已整体回滚；之前的迁移已提交 | 不要启动 Server；保留报错，交给开发方修复后用新镜像重跑 migrate，或按 9.1 恢复升级前的备份 |
 | `支付配置 AES Key 未配置`、`生产环境必须替换仓库默认的支付配置 AES Key` | `VOGO_PAYMENT_CONFIG_AES_KEY` 为空或是仓库默认值 | 新部署：`openssl rand -hex 16` 生成；已有数据：必须用原来的值 |
 | `配置中心 AES Key 必须配置为 16、24 或 32 字节`、`生产环境必须替换仓库默认的配置中心 AES Key` | `VOGO_CONFIG_CENTER_AES_KEY` 长度不对或是默认值 | 同上 |
 | `jobCenter.configAesKey must contain 16, 24, or 32 bytes` | `VOGO_JOB_CENTER_AES_KEY` 长度不对 | 同上 |

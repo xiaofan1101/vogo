@@ -2392,7 +2392,7 @@ VALUES
   (601, 'default', 600, 2, '0/600/', 'TenantMemberList', '会员列表', '/member/list', '#/views/member/list/index.vue', 'lucide:user-round', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (602, 'default', 600, 2, '0/600/', 'TenantMemberLevel', '会员等级', '/member/level', '#/views/member/level/index.vue', 'lucide:badge', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (603, 'default', 600, 2, '0/600/', 'TenantMemberPointsLog', '积分流水', '/member/points-log', '#/views/member/points-log/index.vue', 'lucide:coins', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (604, 'default', 600, 2, '0/600/', 'TenantMemberLoginLog', '登陆日志', '/member/login-log', '#/views/member/login-log/index.vue', 'lucide:log-in', 2, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (604, 'default', 600, 2, '0/600/', 'TenantMemberLoginLog', '登录日志', '/member/login-log', '#/views/member/login-log/index.vue', 'lucide:log-in', 2, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (605, 'default', 600, 2, '0/600/', 'TenantMemberGroup', '会员分组', '/member/group', '#/views/member/group/index.vue', 'lucide:users-round', 2, '', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (606, 'default', 600, 2, '0/600/', 'TenantMemberBalanceLog', '资金流水', '/member/balance-log', '#/views/member/balance-log/index.vue', 'lucide:wallet-cards', 2, '', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (607, 'default', 600, 2, '0/600/', 'TenantMemberCheckin', '签到记录', '/member/checkin', '#/views/member/checkin/index.vue', 'lucide:calendar-check', 2, '', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -3567,8 +3567,8 @@ CREATE INDEX IF NOT EXISTS idx_member_identity_provider ON shared.tenant_member_
 
 -- Member authentication menus: only the default tenant template is granted here.
 INSERT INTO shared.admin_menu(id,tenant_id,pid,level,tree_path,name,title,path,component,icon,type,auth_code,status,sort,created_at,updated_at) VALUES
-(2300,'default',600,2,'0/600/','MemberAuth','登陆配置','/member/auth','#/views/member/auth/index.vue','lucide:shield-check',2,'',1,10,NOW(),NOW()),
-(2301,'default',600,2,'0/600/','PlatformMemberOAuthApps','登陆应用','/member/platform-apps','#/views/member/auth/index.vue','lucide:shield-check',2,'platform:member-oauth-app:list',1,11,NOW(),NOW()),
+(2300,'default',600,2,'0/600/','MemberAuth','登录配置','/member/auth','#/views/member/auth/index.vue','lucide:shield-check',2,'',1,10,NOW(),NOW()),
+(2301,'default',600,2,'0/600/','PlatformMemberOAuthApps','登录应用','/member/platform-apps','#/views/member/auth/index.vue','lucide:shield-check',2,'platform:member-oauth-app:list',1,11,NOW(),NOW()),
 (23010,'default',2300,3,'0/600/2300/','MemberAuthPermission0','查看会员登录配置','','','lucide:shield-check',3,'member:oauth-provider:list',1,0,NOW(),NOW()),
 (23011,'default',2300,3,'0/600/2300/','MemberAuthPermission1','管理会员登录配置','','','lucide:shield-check',3,'member:oauth-provider:manage',1,1,NOW(),NOW()),
 (23012,'default',2300,3,'0/600/2300/','MemberAuthPermission2','切换会员登录应用','','','lucide:shield-check',3,'member:oauth-provider:switch',1,2,NOW(),NOW()),

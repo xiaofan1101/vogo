@@ -57,6 +57,7 @@
     "GET /admin/storage-config/usage": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/user/info": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/user/notification-preferences": "dedicated infrastructure or aggregate endpoint",
+    "GET /admin/user/preferences": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/user/profile": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/auth/identity/authorize": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/auth/identity/callback": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -127,6 +128,7 @@
     "POST /admin/storage-config/test": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/user/change-password": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/user/notification-preferences": "dedicated infrastructure or aggregate endpoint",
+    "POST /admin/user/preferences": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/user/profile": "dedicated infrastructure or aggregate endpoint"
   },
   "filterOwners": {
@@ -465,7 +467,8 @@
         "last_login_at",
         "delete_batch_id",
         "login_failure_reset_at",
-        "lock_screen_preferences"
+        "lock_screen_preferences",
+        "preferences"
       ],
       "owner": "system:user",
       "table": "admin_user"
@@ -3297,6 +3300,20 @@
           "group": "fixed",
           "name": "密码凭证",
           "nameEn": "Password",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": [],
+          "code": "preferences",
+          "column": "preferences",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "个人偏好设置（外观、布局、语言等）",
+          "nameEn": "Preferences",
           "output": false,
           "sensitive": false,
           "writable": false

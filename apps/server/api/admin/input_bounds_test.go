@@ -112,6 +112,8 @@ var inputBoundExemptions = mergeInputBoundExemptions(
 			"未选短信渠道时丢弃，选了短信时最多 20 个变量、变量名不超过 64 个字符、变量值不超过 512 个字符",
 		"api/admin/system.NotificationTemplatePreviewReq.Variables": "标签 max-length:30 限制条数；服务层 PreviewTemplate（service/notification/notification_message_templates.go）调用 " +
 			"renderNotificationTemplate，要求键与模板里的 ${变量名} 一一对应（变量名不超过 64 个字符、最多 30 个），值不超过 2000 个字符",
+		"api/admin/system.UserPreferencesSaveReq.Preferences": "服务层 SavePreferences（service/system/user_preferences.go）把整份偏好设置序列化成 JSON 后" +
+			"要求不超过 UserPreferencesMaxBytes（16 KiB），条数、键和值的长度都受这个字节上限约束",
 	},
 	// ---- api/admin/tenant ----
 	map[string]string{},

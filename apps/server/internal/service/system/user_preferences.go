@@ -8,7 +8,6 @@ import (
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
-	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
@@ -67,7 +66,8 @@ func (s *sUser) SavePreferences(ctx context.Context, preferences map[string]any)
 		_, err := dao.AdminUser.Ctx(ctx).TX(tx).Unscoped().
 			Where(do.AdminUser{Id: bizctx.UserID(ctx), TenantId: tenant}).
 			WhereNull(columns.DeletedAt).
-			Data(g.Map{columns.Preferences: value}).
+			// 只写这一列；do 结构体会跳过 nil 字段，清空时写不进 NULL。
+			Data(columns.Preferences, value).
 			Update()
 		return err
 	})

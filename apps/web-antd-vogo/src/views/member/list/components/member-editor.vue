@@ -225,6 +225,15 @@ defineExpose({ open });
       <a-descriptions-item :label="$t('member.list.currentPoints')">
         {{ selectedMember.points }}
       </a-descriptions-item>
+      <a-descriptions-item :label="$t('member.list.termsVersion')">
+        {{ selectedMember.termsVersion || '-' }}
+      </a-descriptions-item>
+      <a-descriptions-item :label="$t('member.list.privacyVersion')">
+        {{ selectedMember.privacyVersion || '-' }}
+      </a-descriptions-item>
+      <a-descriptions-item :label="$t('member.list.legalAcceptedAt')">
+        {{ selectedMember.legalAcceptedAt || '-' }}
+      </a-descriptions-item>
     </a-descriptions>
     <a-form :model="form" layout="vertical">
       <a-divider orientation="left" plain>{{ $t('member.list.accountInfo') }}</a-divider>

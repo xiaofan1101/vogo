@@ -41,3 +41,24 @@ type CmsSiteOutput struct {
 	Seo      CmsSiteSeoInput
 	Sections []CmsSiteSectionItem
 }
+
+// PortalLegalInput 读取官网展示的一份协议：Kind 为 terms（用户协议）或 privacy（隐私政策）。
+type PortalLegalInput struct {
+	TenantId string
+	Host     string
+	Kind     string
+}
+
+// PortalLegalOutput 是官网展示的协议：正文是占位符已替换的 Markdown，版本是正文的最后修改时间。
+type PortalLegalOutput struct {
+	Kind    string
+	Title   string
+	Content string
+	Version string
+}
+
+// PortalLegalVersionsOutput 是租户当前生效的用户协议和隐私政策版本，注册页随注册请求提交。
+type PortalLegalVersionsOutput struct {
+	TermsVersion   string
+	PrivacyVersion string
+}

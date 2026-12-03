@@ -28,6 +28,32 @@ type PortalSiteConfigRes struct {
 	Template               string `json:"template" dc:"官网模板：clean / gradient / midnight"`
 }
 
+type PortalLegalReq struct {
+	g.Meta   `path:"/site/legal" method:"get" tags:"官网" summary:"获取用户协议或隐私政策"`
+	TenantId string `json:"tenantId" v:"max-length:32#租户 ID 不能超过32个字符"`
+	Host     string `json:"host" v:"max-length:255#站点域名不能超过255个字符"`
+	Kind     string `json:"kind" v:"required|in:terms,privacy#协议类型不能为空|协议类型只能是 terms 或 privacy" dc:"terms 为用户协议，privacy 为隐私政策"`
+}
+
+type PortalLegalRes struct {
+	Kind    string `json:"kind"`
+	Title   string `json:"title"`
+	Content string `json:"content" dc:"Markdown 正文，系统名称和客服邮箱的占位符已替换"`
+	Version string `json:"version" dc:"协议版本：正文的最后修改时间（UTC，RFC3339 秒级）；使用内置模板时为模板的发布时间"`
+}
+
+type PortalLegalVersionsReq struct {
+	g.Meta   `path:"/site/legal/versions" method:"get" tags:"官网" summary:"获取当前协议版本"`
+	TenantId string `json:"tenantId" v:"max-length:32#租户 ID 不能超过32个字符"`
+	Host     string `json:"host" v:"max-length:255#站点域名不能超过255个字符"`
+}
+
+// PortalLegalVersionsRes 是注册页展示同意选项时读取的协议版本，随注册请求原样提交。
+type PortalLegalVersionsRes struct {
+	TermsVersion   string `json:"termsVersion"`
+	PrivacyVersion string `json:"privacyVersion"`
+}
+
 type PortalHomeReq struct {
 	g.Meta   `path:"/cms/home" method:"get" tags:"官网" summary:"获取官网首页内容"`
 	TenantId string `json:"tenantId" v:"max-length:32#租户 ID 不能超过32个字符"`

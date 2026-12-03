@@ -53,6 +53,17 @@ describe('config hints', () => {
     ).toBe('system.texts.configPlatformExtensions:.jpg,.png');
   });
 
+  it('does not repeat the whole Markdown template as the default value', () => {
+    expect(
+      configHint({
+        ...base,
+        defaultValue: '## 一、适用范围\n很长的协议模板',
+        kind: 'markdown',
+        remark: '默认文本是通用模板，上线前请由法务审核修改。',
+      }),
+    ).toBe('默认文本是通用模板，上线前请由法务审核修改。');
+  });
+
   it('explains brand settings locked by the package', () => {
     expect(configHint({ ...base, locked: true })).toBe('system.texts.configLockedByPackage');
   });

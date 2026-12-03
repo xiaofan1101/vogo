@@ -28,6 +28,16 @@ describe('portal routes', () => {
     expect(router.resolve('/docs').name).toBe('docs');
   });
 
+  it('serves the user agreement and privacy policy pages', () => {
+    const router = createPortalRouter(createMemoryHistory());
+    const terms = router.resolve('/legal/terms');
+    const privacy = router.resolve('/legal/privacy');
+    expect(terms.name).toBe('legal-terms');
+    expect(privacy.name).toBe('legal-privacy');
+    expect(terms.matched[0]?.props.default).toEqual({ kind: 'terms' });
+    expect(privacy.matched[0]?.props.default).toEqual({ kind: 'privacy' });
+  });
+
   it('returns members to the member page after authorization', () => {
     const source = readFileSync(resolve(__dirname, 'MemberAuthPanel.vue'), 'utf8');
     expect(source).not.toContain('#member');

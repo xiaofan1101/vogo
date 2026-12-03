@@ -93,6 +93,10 @@ func TestConfigDefinitionValidation(t *testing.T) {
 		{"footer.serviceEmail", "help@nova.example.com?subject=hi", false},
 		{"upload.signUrlExpireSeconds", "3600", true},
 		{"upload.signUrlExpireSeconds", "86400", false},
+		{LegalUserAgreementKey, "# 用户协议", true},
+		{LegalUserAgreementKey, " \n", false},
+		{LegalPrivacyPolicyKey, strings.Repeat("政", maxConfigMarkdownLength), true},
+		{LegalPrivacyPolicyKey, strings.Repeat("政", maxConfigMarkdownLength+1), false},
 	} {
 		def, ok := DefinitionFor(tc.key)
 		if !ok {

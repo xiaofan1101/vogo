@@ -9,6 +9,7 @@ func mapPortalMemberRegisterInput(req *v1.PortalMemberRegisterReq, host string) 
 	return &model.MemberPortalRegisterInput{
 		TenantId: req.TenantId, Host: host, Username: req.Username, Password: req.Password,
 		Email: req.Email, Nickname: req.Nickname, RealName: req.RealName, Birthday: req.Birthday,
+		Agreed: req.Agreed, TermsVersion: req.TermsVersion, PrivacyVersion: req.PrivacyVersion,
 	}
 }
 func mapPortalMemberLoginInput(req *v1.PortalMemberLoginReq, host string) *model.MemberPortalLoginInput {

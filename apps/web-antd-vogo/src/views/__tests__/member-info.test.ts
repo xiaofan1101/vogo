@@ -25,6 +25,18 @@ describe('member info', () => {
     expect(viewSource).toContain('selectedMember.registerIp');
   });
 
+  it('shows the agreed legal versions and time read-only in member details', () => {
+    const apiSource = readSource('api/member/member.ts');
+    const editor = readSource('views/member/list/components/member-editor.vue');
+
+    for (const field of ['termsVersion', 'privacyVersion', 'legalAcceptedAt']) {
+      expect(apiSource).toContain(`${field}: string`);
+      expect(editor).toContain(`member.list.${field}`);
+      expect(editor).toContain(`selectedMember.${field}`);
+      expect(editor).not.toContain(`form.${field}`);
+    }
+  });
+
   it('generates user ids and uploads cropped avatar attachments', () => {
     const apiSource = readSource('api/member/member.ts');
     const viewSource = [

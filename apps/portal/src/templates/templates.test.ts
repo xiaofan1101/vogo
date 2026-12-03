@@ -97,6 +97,19 @@ describe.each(TEMPLATES)('%s template', (template) => {
     expect(heroLinks.map((link) => link.getAttribute('href'))).toEqual(['/member', '/member']);
   });
 
+  it('always links the user agreement and privacy policy in the footer', async () => {
+    for (const state of [
+      siteState({ blocks: [], name: 'Nova 教育' }),
+      siteState({ blocks: fullBlocks, name: 'Vogo SaaS 平台', withArticles: true }),
+    ]) {
+      const host = await render(template, state);
+      const links = [...host.querySelectorAll<HTMLAnchorElement>('[data-section="footer"] a')].map(
+        (link) => link.getAttribute('href'),
+      );
+      expect(links).toEqual(expect.arrayContaining(['/legal/terms', '/legal/privacy']));
+    }
+  });
+
   it('applies brand color variable', async () => {
     const host = await render(
       template,

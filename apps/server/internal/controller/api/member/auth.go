@@ -77,7 +77,7 @@ func (c *cMember) AuthComplete(ctx context.Context, req *v1.AuthCompleteReq) (*v
 	}
 	_ = a
 
-	return mapAuthResult(memberservice.MemberAuth().Complete(ctx, model.MemberAuthCompleteInput{Auth: a, Ticket: req.Ticket, Verifier: req.Verifier, Origin: memberOrigin(ctx), Confirm: req.Confirm, TermsVersion: req.TermsVersion}))
+	return mapAuthResult(memberservice.MemberAuth().Complete(ctx, model.MemberAuthCompleteInput{Auth: a, Ticket: req.Ticket, Verifier: req.Verifier, Origin: memberOrigin(ctx), Confirm: req.Confirm, TermsVersion: req.TermsVersion, PrivacyVersion: req.PrivacyVersion}))
 }
 
 func (c *cMember) AuthRegister(ctx context.Context, req *v1.AuthRegisterReq) (*v1.AuthCompleteRes, error) {
@@ -87,7 +87,7 @@ func (c *cMember) AuthRegister(ctx context.Context, req *v1.AuthRegisterReq) (*v
 	}
 	_ = a
 
-	return mapAuthResult(memberservice.MemberAuth().Complete(ctx, model.MemberAuthCompleteInput{Auth: a, Ticket: req.Ticket, Verifier: req.Verifier, Origin: memberOrigin(ctx), Confirm: req.Confirm, TermsVersion: req.TermsVersion}))
+	return mapAuthResult(memberservice.MemberAuth().Complete(ctx, model.MemberAuthCompleteInput{Auth: a, Ticket: req.Ticket, Verifier: req.Verifier, Origin: memberOrigin(ctx), Confirm: req.Confirm, TermsVersion: req.TermsVersion, PrivacyVersion: req.PrivacyVersion}))
 }
 
 func (c *cMember) AuthSecurity(ctx context.Context, req *v1.AuthSecurityReq) (*v1.AuthSecurityRes, error) {
@@ -171,7 +171,7 @@ func (c *cMember) SMSRegister(ctx context.Context, req *v1.SMSRegisterReq) (*v1.
 	}
 	_ = a
 
-	return mapAuthResult(memberservice.MemberAuth().SMSRegister(ctx, model.MemberSMSConfirmInput{Auth: a, ChallengeID: req.ChallengeID, Grant: req.Grant, Verifier: req.Verifier, Confirm: req.Confirm, TermsVersion: req.TermsVersion}))
+	return mapAuthResult(memberservice.MemberAuth().SMSRegister(ctx, model.MemberSMSConfirmInput{Auth: a, ChallengeID: req.ChallengeID, Grant: req.Grant, Verifier: req.Verifier, Confirm: req.Confirm, TermsVersion: req.TermsVersion, PrivacyVersion: req.PrivacyVersion}))
 }
 
 func (c *cMember) PhoneBind(ctx context.Context, req *v1.PhoneBindReq) (*v1.AuthEmptyRes, error) {
@@ -254,7 +254,7 @@ func (c *cMember) QRComplete(ctx context.Context, req *v1.QRCompleteReq) (*v1.Au
 	}
 	_ = a
 
-	return mapAuthResult(memberservice.MemberAuth().QRComplete(ctx, req.ID, model.MemberAuthCompleteInput{Ticket: req.Ticket, Verifier: req.Verifier, Origin: memberOrigin(ctx), Confirm: req.Confirm, TermsVersion: req.TermsVersion}))
+	return mapAuthResult(memberservice.MemberAuth().QRComplete(ctx, req.ID, model.MemberAuthCompleteInput{Ticket: req.Ticket, Verifier: req.Verifier, Origin: memberOrigin(ctx), Confirm: req.Confirm, TermsVersion: req.TermsVersion, PrivacyVersion: req.PrivacyVersion}))
 }
 
 func (c *cMember) QRRegister(ctx context.Context, req *v1.QRRegisterReq) (*v1.AuthCompleteRes, error) {
@@ -264,7 +264,7 @@ func (c *cMember) QRRegister(ctx context.Context, req *v1.QRRegisterReq) (*v1.Au
 	}
 	_ = a
 
-	return mapAuthResult(memberservice.MemberAuth().QRComplete(ctx, req.ID, model.MemberAuthCompleteInput{Ticket: req.Ticket, Verifier: req.Verifier, Origin: memberOrigin(ctx), Confirm: req.Confirm, TermsVersion: req.TermsVersion}))
+	return mapAuthResult(memberservice.MemberAuth().QRComplete(ctx, req.ID, model.MemberAuthCompleteInput{Ticket: req.Ticket, Verifier: req.Verifier, Origin: memberOrigin(ctx), Confirm: req.Confirm, TermsVersion: req.TermsVersion, PrivacyVersion: req.PrivacyVersion}))
 }
 
 func (c *cMember) AuthReauth(ctx context.Context, req *v1.AuthReauthReq) (*v1.AuthGrantRes, error) {

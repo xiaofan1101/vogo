@@ -85,8 +85,12 @@ func (s *sMemberAuth) SMSRegister(ctx context.Context, in model.MemberSMSConfirm
 	if err != nil {
 		return nil, err
 	}
-	if !in.Confirm || in.TermsVersion != "member-v1" || !memberoauth.ValidChallenge(in.Verifier) {
+	if !memberoauth.ValidChallenge(in.Verifier) {
 		return nil, memberAuthError("registration_confirmation_required")
+	}
+	consent := memberLegalConsent{Agreed: in.Confirm, TermsVersion: in.TermsVersion, PrivacyVersion: in.PrivacyVersion}
+	if !consent.given() {
+		return nil, memberAuthError("legal_consent_required")
 	}
 	var member entity.TenantMember
 	var version int64
@@ -122,7 +126,12 @@ func (s *sMemberAuth) SMSRegister(ctx context.Context, in model.MemberSMSConfirm
 			if err := memberContactConflictTx(ctx, tx, tenant, private.Phone, 0); err != nil {
 				return err
 			}
-			member, err = memberCreatePasswordlessTx(ctx, tx, tenant, "", private.Phone)
+			var legal memberLegalAcceptance
+			legal, err = memberLegalAcceptanceTx(ctx, tx, tenant, consent)
+			if err != nil {
+				return err
+			}
+			member, err = memberCreatePasswordlessTx(ctx, tx, tenant, "", private.Phone, legal)
 			if err != nil {
 				return err
 			}

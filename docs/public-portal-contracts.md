@@ -27,6 +27,16 @@
 
 文章和文档同存 `cms_article` 表，以 `type` 区分（`article` / `doc`）。官网文章接口只返回文章，`/cms/articles` 不再接受 `type` 参数；文档只经文档中心接口 `/docs/*` 公开。后台文章接口同样只处理文章：列表、编辑、启停、删除、字段权限和数据范围检查都限定 `type='article'`，不能借文档 ID 操作文档。别名只在同类内唯一（唯一索引 `(tenant_id, type, slug)`），文章与文档可以同名，同类重复时返回“别名已被占用”。
 
+## 用户协议和隐私政策
+
+协议正文是系统参数「协议」分组的两项 Markdown 配置：`legal.userAgreement`（用户协议）和 `legal.privacyPolicy`（隐私政策），每项不超过 30000 个字符。租户没有设置时继承平台的值，平台也没有设置时使用内置的通用模板（`internal/service/system/config/legal/*.md`）。这一分组不受套餐的自定义品牌限制。
+
+- `GET /api/v1/site/legal?kind=terms|privacy`（可带 `tenantId`、`host`，租户解析与 `/site/config` 相同）返回 `kind`、`title`、`content`、`version`。`content` 中的 `{{systemName}}` 换成品牌设置的系统名称，`{{serviceEmail}}` 换成页脚的客服邮箱；客服邮箱为空时，含该占位符的整行不返回。
+- `GET /api/v1/site/legal/versions` 返回 `termsVersion`、`privacyVersion`，注册页展示同意选项时读取。
+- 版本是生效正文所在配置记录的最后修改时间，UTC、RFC3339 秒级（如 `2026-12-03T08:04:05Z`）；使用内置模板时为模板的发布时间 `DefaultLegalVersion`，修改模板正文必须同步更新它和测试里固定的摘要。
+
+门户在 `/legal/terms`、`/legal/privacy` 展示两份协议，三套模板的页脚始终显示这两个链接。所有注册入口（账号密码、短信、第三方登录、扫码）都要勾选「我已阅读并同意《用户协议》《隐私政策》」，请求带上两个版本：账号密码注册提交 `agreed`、`termsVersion`、`privacyVersion`，短信、第三方和扫码注册提交 `confirm`、`termsVersion`、`privacyVersion`。服务端在注册事务里重新读取当前版本：没有同意返回 `legal_consent_required`，版本不一致（页面打开后协议被修改）返回 `legal_version_outdated`，门户提示刷新页面重新阅读；校验通过后会员记录的 `terms_version`、`privacy_version`、`legal_accepted_at` 与会员一起写入。登录和已注册会员不经过这一步，协议修改后已注册会员不需要重新同意。后台会员详情只读显示这三项。
+
 ## 前端入口与深链接
 
 服务端直接托管官网（根路径）和后台（`/admin`）的构建产物。没有匹配到接口和静态文件的请求由 404 处理回退：
@@ -37,4 +47,4 @@
 
 ## Markdown 渲染
 
-官网文章、文档、会员公告和后台文档预览都用 `packages/utils/src/safe-markdown.ts` 渲染后再 `v-html`：原始 HTML 全部转义；链接只允许 `http(s):`、`mailto:`、`#` 和以单个 `/` 开头的站内路径（`//host`、`/\host` 会被浏览器当成外站，按纯文本输出）；链接地址只允许一层成对括号。渲染在浏览器主线程同步执行，正文上限 20 万字符的任意输入都必须线性时间完成：拆行时 Unicode 行分隔符 U+2028 / U+2029 与换行同样处理；行内链接的标签不含 `[`、地址的两种分支首字符互斥；代码块对去掉行尾空白的行匹配；标题和列表用 `[\s\S]+$` 匹配到行尾，空白与正文两段重叠也不会因行尾失败而回溯。测试对每类块级前缀和行内语法都用 20 万字符的病态输入校验耗时。
+官网文章、文档、用户协议和隐私政策、会员公告和后台文档预览都用 `packages/utils/src/safe-markdown.ts` 渲染后再 `v-html`：原始 HTML 全部转义；链接只允许 `http(s):`、`mailto:`、`#` 和以单个 `/` 开头的站内路径（`//host`、`/\host` 会被浏览器当成外站，按纯文本输出）；链接地址只允许一层成对括号。渲染在浏览器主线程同步执行，正文上限 20 万字符的任意输入都必须线性时间完成：拆行时 Unicode 行分隔符 U+2028 / U+2029 与换行同样处理；行内链接的标签不含 `[`、地址的两种分支首字符互斥；代码块对去掉行尾空白的行匹配；标题和列表用 `[\s\S]+$` 匹配到行尾，空白与正文两段重叠也不会因行尾失败而回溯。测试对每类块级前缀和行内语法都用 20 万字符的病态输入校验耗时。

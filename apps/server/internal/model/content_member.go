@@ -190,6 +190,9 @@ type MemberItem struct {
 	RegisterIp         string `json:"register_ip"`
 	LastLoginAt        string `json:"last_login_at"`
 	Remark             string `json:"remark"`
+	TermsVersion       string `json:"terms_version"`
+	PrivacyVersion     string `json:"privacy_version"`
+	LegalAcceptedAt    string `json:"legal_accepted_at"`
 }
 
 type MemberEditInput struct {
@@ -326,6 +329,10 @@ type MemberPortalRegisterInput struct {
 	Nickname string
 	RealName string
 	Birthday string
+	// Agreed 表示已勾选同意《用户协议》《隐私政策》；两个版本是页面展示协议时取得的版本。
+	Agreed         bool
+	TermsVersion   string
+	PrivacyVersion string
 }
 
 type MemberPortalLoginInput struct {

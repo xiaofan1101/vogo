@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import type { LegalVersions } from './api';
+
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 import QRCode from 'qrcode';
 
 import { authError, providerNames, authCopy as t } from './auth-copy';
+import LegalConsent from './components/LegalConsent.vue';
 import {
   type AuthOptions,
   authPost,
@@ -40,7 +43,9 @@ const options = ref<AuthOptions>({
   allowedPrefixes: [],
 });
 const security = ref<SecurityInfo>();
+// 首次注册须勾选同意用户协议和隐私政策；版本在显示同意选项时读取，随注册确认提交。
 const accepted = ref(false);
+const legalVersions = ref<LegalVersions>();
 const busy = ref(false);
 const message = ref('');
 const action = ref('bind');
@@ -257,8 +262,9 @@ async function confirm() {
       changed();
       return;
     }
-    if (!accepted.value) return;
-    const common = { confirm: true, termsVersion: 'member-v1' };
+    const versions = legalVersions.value;
+    if (!accepted.value || !versions) return;
+    const common = { confirm: true, ...versions };
     let result: AuthResult;
     if (confirmationKind.value === 'sms')
       result = await authPost('sms/register/confirm', {
@@ -574,9 +580,15 @@ onUnmounted(() => {
     </div>
     <div v-if="confirmation" class="auth-confirm" role="region" :aria-label="t.confirm">
       <p>{{ confirmation.status === 'binding_required' ? t.bindConfirm : t.registration }}</p>
-      <label v-if="confirmation.status === 'registration_required'" class="checkbox-label"><input v-model="accepted" type="checkbox" />{{ t.terms }}</label>
+      <LegalConsent
+        v-if="confirmation.status === 'registration_required'"
+        v-model:agreed="accepted"
+        v-model:versions="legalVersions"
+      />
       <button
-        :disabled="busy || (confirmation.status === 'registration_required' && !accepted)"
+        :disabled="
+          busy || (confirmation.status === 'registration_required' && (!accepted || !legalVersions))
+        "
         @click="confirm"
       >
         {{ confirmation.status === 'binding_required' ? t.continue : t.confirm }}
@@ -653,12 +665,6 @@ select {
 .auth-muted,
 small {
   color: #617087;
-}
-
-.checkbox-label {
-  display: flex !important;
-  gap: 12px !important;
-  align-items: flex-start;
 }
 
 .qr-card {

@@ -12,7 +12,6 @@ const zh = {
   expired: '登录已过期，请重新发起。',
   failed: '操作失败，请重试。',
   registration: '首次使用此账号，是否为当前网站创建会员？',
-  terms: '我同意为当前网站创建会员，网站将保存登录标识用于账号认证。',
   confirm: '确认注册并登录',
   cancel: '取消',
   unavailable: '当前环境暂不支持此登录方式',
@@ -62,8 +61,6 @@ const en: Record<keyof typeof zh, string> = {
   expired: 'Sign-in expired. Please start again.',
   failed: 'Could not complete the action. Please retry.',
   registration: 'Create a member account for this website with this identity?',
-  terms:
-    'I agree to create a member account for this website and store my sign-in identifier for authentication.',
   confirm: 'Create account and sign in',
   cancel: 'Cancel',
   unavailable: 'This sign-in method is unavailable in this browser',
@@ -122,6 +119,14 @@ const errors: Record<string, [string, string]> = {
     'Too many verification attempts. Please try later.',
   ],
   auth_rate_limited: ['操作过于频繁，请稍后重试。', 'Too many requests. Please try later.'],
+  legal_consent_required: [
+    '请先阅读并同意《用户协议》《隐私政策》。',
+    'Read and agree to the User Agreement and Privacy Policy first.',
+  ],
+  legal_version_outdated: [
+    '用户协议或隐私政策已更新，请刷新页面后重新阅读并同意。',
+    'The User Agreement or Privacy Policy has been updated. Refresh the page, then read and agree again.',
+  ],
   invalid_phone: [
     '请输入已支持国家区号的完整手机号。',
     'Enter a complete phone number with a supported country code.',

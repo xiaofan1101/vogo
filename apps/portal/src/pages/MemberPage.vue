@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import type { MemberNoticeItem } from '../api';
+import type { LegalVersions, MemberNoticeItem } from '../api';
 
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
@@ -14,6 +14,7 @@ import {
   updateProfileApi,
 } from '../api';
 import { authError } from '../auth-copy';
+import LegalConsent from '../components/LegalConsent.vue';
 import { copy, interpolate } from '../copy';
 import { MEMBER_TOKEN_KEY, useMember } from '../member/use-member';
 import MemberAuthPanel from '../MemberAuthPanel.vue';
@@ -53,6 +54,9 @@ const emptyAuthForm = () => ({
   username: '',
 });
 const authForm = reactive(emptyAuthForm());
+// 注册须勾选同意用户协议和隐私政策；版本在显示同意选项时读取，随注册请求提交。
+const legalAgreed = ref(false);
+const legalVersions = ref<LegalVersions>();
 // 联系手机号由后台录入，门户只显示；登录手机号在“账号安全”里经短信验证后绑定。
 const profileForm = reactive({
   birthday: '',
@@ -112,11 +116,17 @@ async function runAction(work: () => Promise<void>) {
 }
 
 async function handleAuth() {
+  const versions = legalVersions.value;
+  if (authMode.value === 'register' && (!legalAgreed.value || !versions)) {
+    setFeedback(authError(new Error('legal_consent_required')), true);
+    return;
+  }
   authLoading.value = true;
   await runAction(async () => {
     try {
-      if (authMode.value === 'register') {
-        await registerApi(authForm);
+      if (authMode.value === 'register' && versions) {
+        await registerApi({ ...authForm, agreed: true, ...versions });
+        legalAgreed.value = false;
         authMode.value = 'login';
         setFeedback(copy.registerHint);
         return;
@@ -320,6 +330,7 @@ onMounted(member.load);
         <input v-model="authForm.realName" :placeholder="copy.realName" />
         <input v-model="authForm.email" :placeholder="copy.email" type="email" />
         <input v-model="authForm.birthday" type="date" />
+        <LegalConsent v-model:agreed="legalAgreed" v-model:versions="legalVersions" />
       </template>
       <button class="primary-btn full" :disabled="authLoading" type="button" @click="handleAuth">
         {{ authLoading ? copy.process : authMode === 'login' ? copy.login : copy.register }}

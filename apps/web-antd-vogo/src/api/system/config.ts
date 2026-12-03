@@ -10,6 +10,7 @@ export namespace ConfigApi {
     | 'color'
     | 'gallery-image'
     | 'image'
+    | 'markdown'
     | 'number'
     | 'select'
     | 'string'

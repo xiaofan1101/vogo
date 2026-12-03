@@ -88,7 +88,7 @@ func TestPortalRegisterIsRateLimitedAndWaitsForASlotPostgres(t *testing.T) {
 	releaseAll := exhaustPasswordSlots(t, systemservice.AcquireMemberPortalPasswordSlot)
 	short, cancel := context.WithTimeout(ctx, 500*time.Millisecond)
 	defer cancel()
-	register := &model.MemberPortalRegisterInput{TenantId: consts.DefaultTenantId, Username: fmt.Sprintf("slot_portal_%d", id), Password: "Portal-Slot-9274!"}
+	register := agreedPortalRegisterInput(t, ctx, model.MemberPortalRegisterInput{TenantId: consts.DefaultTenantId, Username: fmt.Sprintf("slot_portal_%d", id), Password: "Portal-Slot-9274!"})
 	err := Member().PortalRegister(short, register)
 	releaseAll()
 	if err == nil || !strings.Contains(err.Error(), "请求较多") {

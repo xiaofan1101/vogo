@@ -10444,6 +10444,10 @@
           "lastLoginAt": {
             "type": "string"
           },
+          "legalAcceptedAt": {
+            "description": "注册时同意用户协议和隐私政策的时间",
+            "type": "string"
+          },
           "levelId": {
             "type": "string"
           },
@@ -10460,6 +10464,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "privacyVersion": {
+            "description": "注册时同意的隐私政策版本",
+            "type": "string"
+          },
           "realName": {
             "type": "string"
           },
@@ -10475,6 +10483,10 @@
           "status": {
             "format": "int32",
             "type": "integer"
+          },
+          "termsVersion": {
+            "description": "注册时同意的用户协议版本",
+            "type": "string"
           },
           "updatedAt": {
             "type": "string"
@@ -23006,6 +23018,73 @@
         },
         "type": "object"
       },
+      "api.content.v1.PortalLegalReq": {
+        "properties": {
+          "host": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "kind": {
+            "description": "terms 为用户协议，privacy 为隐私政策",
+            "enum": [
+              "terms",
+              "privacy"
+            ],
+            "type": "string"
+          },
+          "tenantId": {
+            "maxLength": 32,
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "api.content.v1.PortalLegalRes": {
+        "properties": {
+          "content": {
+            "description": "Markdown 正文，系统名称和客服邮箱的占位符已替换",
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "version": {
+            "description": "协议版本：正文的最后修改时间（UTC，RFC3339 秒级）；使用内置模板时为模板的发布时间",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "api.content.v1.PortalLegalVersionsReq": {
+        "properties": {
+          "host": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "tenantId": {
+            "maxLength": 32,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "api.content.v1.PortalLegalVersionsRes": {
+        "properties": {
+          "privacyVersion": {
+            "type": "string"
+          },
+          "termsVersion": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "api.content.v1.PortalSiteConfigReq": {
         "properties": {
           "host": {
@@ -23428,9 +23507,16 @@
       "api.member.v1.AuthCompleteBody": {
         "properties": {
           "confirm": {
+            "description": "确认首次注册时为 true，表示已勾选同意《用户协议》《隐私政策》",
             "type": "boolean"
           },
+          "privacyVersion": {
+            "description": "确认注册时必填：页面展示的隐私政策版本",
+            "maxLength": 32,
+            "type": "string"
+          },
           "termsVersion": {
+            "description": "确认注册时必填：页面展示的用户协议版本",
             "maxLength": 32,
             "type": "string"
           },
@@ -23454,9 +23540,16 @@
       "api.member.v1.AuthCompleteReq": {
         "properties": {
           "confirm": {
+            "description": "确认首次注册时为 true，表示已勾选同意《用户协议》《隐私政策》",
             "type": "boolean"
           },
+          "privacyVersion": {
+            "description": "确认注册时必填：页面展示的隐私政策版本",
+            "maxLength": 32,
+            "type": "string"
+          },
           "termsVersion": {
+            "description": "确认注册时必填：页面展示的用户协议版本",
             "maxLength": 32,
             "type": "string"
           },
@@ -23668,9 +23761,16 @@
       "api.member.v1.AuthRegisterReq": {
         "properties": {
           "confirm": {
+            "description": "确认首次注册时为 true，表示已勾选同意《用户协议》《隐私政策》",
             "type": "boolean"
           },
+          "privacyVersion": {
+            "description": "确认注册时必填：页面展示的隐私政策版本",
+            "maxLength": 32,
+            "type": "string"
+          },
           "termsVersion": {
+            "description": "确认注册时必填：页面展示的用户协议版本",
             "maxLength": 32,
             "type": "string"
           },
@@ -24335,6 +24435,10 @@
       },
       "api.member.v1.PortalMemberRegisterReq": {
         "properties": {
+          "agreed": {
+            "description": "已勾选同意《用户协议》《隐私政策》",
+            "type": "boolean"
+          },
           "birthday": {
             "maxLength": 10,
             "type": "string"
@@ -24351,11 +24455,21 @@
             "maxLength": 128,
             "type": "string"
           },
+          "privacyVersion": {
+            "description": "页面展示的隐私政策版本",
+            "maxLength": 32,
+            "type": "string"
+          },
           "realName": {
             "maxLength": 100,
             "type": "string"
           },
           "tenantId": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "termsVersion": {
+            "description": "页面展示的用户协议版本",
             "maxLength": 32,
             "type": "string"
           },
@@ -24412,6 +24526,7 @@
       "api.member.v1.QRCompleteBody": {
         "properties": {
           "confirm": {
+            "description": "确认首次注册时为 true，表示已勾选同意《用户协议》《隐私政策》",
             "type": "boolean"
           },
           "id": {
@@ -24419,7 +24534,13 @@
             "minimum": 1,
             "type": "integer"
           },
+          "privacyVersion": {
+            "description": "确认注册时必填：页面展示的隐私政策版本",
+            "maxLength": 32,
+            "type": "string"
+          },
           "termsVersion": {
+            "description": "确认注册时必填：页面展示的用户协议版本",
             "maxLength": 32,
             "type": "string"
           },
@@ -24442,6 +24563,7 @@
       "api.member.v1.QRCompleteReq": {
         "properties": {
           "confirm": {
+            "description": "确认首次注册时为 true，表示已勾选同意《用户协议》《隐私政策》",
             "type": "boolean"
           },
           "id": {
@@ -24449,7 +24571,13 @@
             "minimum": 1,
             "type": "integer"
           },
+          "privacyVersion": {
+            "description": "确认注册时必填：页面展示的隐私政策版本",
+            "maxLength": 32,
+            "type": "string"
+          },
           "termsVersion": {
+            "description": "确认注册时必填：页面展示的用户协议版本",
             "maxLength": 32,
             "type": "string"
           },
@@ -24504,6 +24632,7 @@
       "api.member.v1.QRRegisterReq": {
         "properties": {
           "confirm": {
+            "description": "确认首次注册时为 true，表示已勾选同意《用户协议》《隐私政策》",
             "type": "boolean"
           },
           "id": {
@@ -24511,7 +24640,13 @@
             "minimum": 1,
             "type": "integer"
           },
+          "privacyVersion": {
+            "description": "确认注册时必填：页面展示的隐私政策版本",
+            "maxLength": 32,
+            "type": "string"
+          },
           "termsVersion": {
+            "description": "确认注册时必填：页面展示的用户协议版本",
             "maxLength": 32,
             "type": "string"
           },
@@ -24621,6 +24756,7 @@
             "type": "integer"
           },
           "confirm": {
+            "description": "为 true 表示已勾选同意《用户协议》《隐私政策》",
             "type": "boolean"
           },
           "grant": {
@@ -24628,7 +24764,13 @@
             "minLength": 43,
             "type": "string"
           },
+          "privacyVersion": {
+            "description": "页面展示的隐私政策版本",
+            "maxLength": 32,
+            "type": "string"
+          },
           "termsVersion": {
+            "description": "页面展示的用户协议版本",
             "maxLength": 32,
             "type": "string"
           },
@@ -24641,7 +24783,6 @@
         "required": [
           "challengeId",
           "grant",
-          "termsVersion",
           "verifier"
         ],
         "type": "object"
@@ -70462,6 +70603,171 @@
         "x-permission": "public",
         "x-request-type": "PortalSiteConfigReq",
         "x-response-type": "PortalSiteConfigRes"
+      }
+    },
+    "/api/v1/site/legal": {
+      "get": {
+        "operationId": "PortalLegal",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tenantId",
+            "required": false,
+            "schema": {
+              "maxLength": 32,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "host",
+            "required": false,
+            "schema": {
+              "maxLength": 255,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "description": "terms 为用户协议，privacy 为隐私政策",
+              "enum": [
+                "terms",
+                "privacy"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.content.v1.PortalLegalRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "获取用户协议或隐私政策",
+        "tags": [
+          "官网"
+        ],
+        "x-permission": "public",
+        "x-request-type": "PortalLegalReq",
+        "x-response-type": "PortalLegalRes"
+      }
+    },
+    "/api/v1/site/legal/versions": {
+      "get": {
+        "operationId": "PortalLegalVersions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tenantId",
+            "required": false,
+            "schema": {
+              "maxLength": 32,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "host",
+            "required": false,
+            "schema": {
+              "maxLength": 255,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.content.v1.PortalLegalVersionsRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "获取当前协议版本",
+        "tags": [
+          "官网"
+        ],
+        "x-permission": "public",
+        "x-request-type": "PortalLegalVersionsReq",
+        "x-response-type": "PortalLegalVersionsRes"
       }
     },
     "/api/v1/tenant/config": {

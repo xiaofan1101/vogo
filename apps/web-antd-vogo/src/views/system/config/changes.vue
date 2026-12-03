@@ -90,13 +90,25 @@ watch(open, (value) => {
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'name'">{{ configLabel(record.key, record.name) }}</template>
-        <template v-else-if="column.key === 'oldValue'">
-          {{ configChangeValue(record.oldValue) }}
-        </template>
-        <template v-else-if="column.key === 'newValue'">
-          {{ configChangeValue(record.newValue) }}
+        <template v-else-if="column.key === 'oldValue' || column.key === 'newValue'">
+          <!-- 协议正文可能有几万字，表格里只显示开头几行。 -->
+          <span class="config-change-value">
+            {{ configChangeValue(column.key === 'oldValue' ? record.oldValue : record.newValue) }}
+          </span>
         </template>
       </template>
     </a-table>
   </a-drawer>
 </template>
+
+<style scoped>
+.config-change-value {
+  display: -webkit-box;
+  max-width: 320px;
+  overflow: hidden;
+  -webkit-line-clamp: 3;
+  word-break: break-all;
+  white-space: pre-wrap;
+  -webkit-box-orient: vertical;
+}
+</style>

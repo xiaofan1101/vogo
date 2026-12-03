@@ -11,6 +11,10 @@ type PortalMemberRegisterReq struct {
 	Nickname string `json:"nickname" v:"max-length:100#昵称不能超过100个字符"`
 	RealName string `json:"realName" v:"max-length:100#姓名不能超过100个字符"`
 	Birthday string `json:"birthday" v:"max-length:10#出生日期格式必须为 YYYY-MM-DD"`
+	// 注册必须勾选同意《用户协议》《隐私政策》，并带上页面展示的两个版本；版本不是当前版本时拒绝。
+	Agreed         bool   `json:"agreed" dc:"已勾选同意《用户协议》《隐私政策》"`
+	TermsVersion   string `json:"termsVersion" v:"max-length:32#用户协议版本不能超过32个字符" dc:"页面展示的用户协议版本"`
+	PrivacyVersion string `json:"privacyVersion" v:"max-length:32#隐私政策版本不能超过32个字符" dc:"页面展示的隐私政策版本"`
 }
 
 type PortalMemberRegisterRes struct{}

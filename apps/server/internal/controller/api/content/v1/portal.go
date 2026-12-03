@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"vogo/api/api/content/v1"
+	"vogo/internal/model"
 	contentservice "vogo/internal/service/content"
 )
 
@@ -17,6 +18,22 @@ func (c *cPortal) SiteConfig(ctx context.Context, req *v1.PortalSiteConfigReq) (
 		return nil, err
 	}
 	return mapTenantPublicConfigOutput(output), nil
+}
+
+func (c *cPortal) Legal(ctx context.Context, req *v1.PortalLegalReq) (res *v1.PortalLegalRes, err error) {
+	output, err := contentservice.Cms().PortalLegal(ctx, &model.PortalLegalInput{TenantId: req.TenantId, Host: req.Host, Kind: req.Kind})
+	if err != nil {
+		return nil, err
+	}
+	return mapPortalLegalOutput(output), nil
+}
+
+func (c *cPortal) LegalVersions(ctx context.Context, req *v1.PortalLegalVersionsReq) (res *v1.PortalLegalVersionsRes, err error) {
+	output, err := contentservice.Cms().PortalLegalVersions(ctx, mapTenantPublicConfigInput(req.TenantId, req.Host))
+	if err != nil {
+		return nil, err
+	}
+	return &v1.PortalLegalVersionsRes{TermsVersion: output.TermsVersion, PrivacyVersion: output.PrivacyVersion}, nil
 }
 
 func (c *cPortal) Home(ctx context.Context, req *v1.PortalHomeReq) (res *v1.PortalHomeRes, err error) {

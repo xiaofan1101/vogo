@@ -65,10 +65,11 @@ type AuthJSAPIRes struct {
 	URL string `json:"url"`
 }
 type AuthCompleteBody struct {
-	Ticket       string `json:"ticket" v:"required|length:43,43"`
-	Verifier     string `json:"verifier" v:"required|length:43,43"`
-	Confirm      bool   `json:"confirm"`
-	TermsVersion string `json:"termsVersion" v:"max-length:32"`
+	Ticket         string `json:"ticket" v:"required|length:43,43"`
+	Verifier       string `json:"verifier" v:"required|length:43,43"`
+	Confirm        bool   `json:"confirm" dc:"确认首次注册时为 true，表示已勾选同意《用户协议》《隐私政策》"`
+	TermsVersion   string `json:"termsVersion" v:"max-length:32" dc:"确认注册时必填：页面展示的用户协议版本"`
+	PrivacyVersion string `json:"privacyVersion" v:"max-length:32" dc:"确认注册时必填：页面展示的隐私政策版本"`
 }
 type AuthCompleteReq struct {
 	g.Meta `path:"/member/oauth/complete" method:"post" tags:"会员认证" summary:"完成本浏览器的会员授权"`
@@ -151,12 +152,13 @@ type SMSVerifyReq struct {
 }
 type SMSVerifyRes = AuthCompleteRes
 type SMSRegisterReq struct {
-	g.Meta       `path:"/member/sms/register/confirm" method:"post" tags:"会员认证" summary:"确认首次短信注册"`
-	ChallengeID  int64  `json:"challengeId" v:"required|min:1"`
-	Grant        string `json:"grant" v:"required|length:43,43"`
-	Verifier     string `json:"verifier" v:"required|length:43,43"`
-	Confirm      bool   `json:"confirm"`
-	TermsVersion string `json:"termsVersion" v:"required|max-length:32"`
+	g.Meta         `path:"/member/sms/register/confirm" method:"post" tags:"会员认证" summary:"确认首次短信注册"`
+	ChallengeID    int64  `json:"challengeId" v:"required|min:1"`
+	Grant          string `json:"grant" v:"required|length:43,43"`
+	Verifier       string `json:"verifier" v:"required|length:43,43"`
+	Confirm        bool   `json:"confirm" dc:"为 true 表示已勾选同意《用户协议》《隐私政策》"`
+	TermsVersion   string `json:"termsVersion" v:"max-length:32" dc:"页面展示的用户协议版本"`
+	PrivacyVersion string `json:"privacyVersion" v:"max-length:32" dc:"页面展示的隐私政策版本"`
 }
 type SMSRegisterRes = AuthCompleteRes
 type PhoneChangeBody struct {
@@ -221,11 +223,12 @@ type QRCancelReq struct {
 	ID     int64 `json:"id" v:"required|min:1"`
 }
 type QRCompleteBody struct {
-	ID           int64  `json:"id" v:"required|min:1"`
-	Verifier     string `json:"verifier" v:"required|length:43,43"`
-	Ticket       string `json:"ticket" v:"max-length:43"`
-	Confirm      bool   `json:"confirm"`
-	TermsVersion string `json:"termsVersion" v:"max-length:32"`
+	ID             int64  `json:"id" v:"required|min:1"`
+	Verifier       string `json:"verifier" v:"required|length:43,43"`
+	Ticket         string `json:"ticket" v:"max-length:43"`
+	Confirm        bool   `json:"confirm" dc:"确认首次注册时为 true，表示已勾选同意《用户协议》《隐私政策》"`
+	TermsVersion   string `json:"termsVersion" v:"max-length:32" dc:"确认注册时必填：页面展示的用户协议版本"`
+	PrivacyVersion string `json:"privacyVersion" v:"max-length:32" dc:"确认注册时必填：页面展示的隐私政策版本"`
 }
 type QRCompleteReq struct {
 	g.Meta `path:"/member/qr/complete" method:"post" tags:"会员认证" summary:"原电脑一次性完成扫码登录"`

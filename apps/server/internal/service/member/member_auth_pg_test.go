@@ -26,6 +26,7 @@ import (
 	notificationservice "vogo/internal/service/notification"
 	smsservice "vogo/internal/service/sms"
 	systemservice "vogo/internal/service/system"
+	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -133,25 +134,38 @@ func TestMemberAuthRegistrationIsExplicitPasswordlessAndOneTimePostgres(t *testi
 		if err != nil {
 			return err
 		}
-		if _, err = MemberAuth().completeExternalTx(ctx, tx, f, model.MemberAuthCompleteInput{Confirm: true, TermsVersion: "incorrect"}); err == nil {
-			t.Fatal("missing terms version accepted")
-		}
-		out, err = MemberAuth().completeExternalTx(ctx, tx, f, model.MemberAuthCompleteInput{Confirm: true, TermsVersion: "member-v1"})
+		docs, err := systemconfig.Config().LegalDocumentsForTenantTx(ctx, tx, "default")
 		if err != nil {
 			return err
 		}
-		row, err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{Id: out.Member.Id, TenantId: "default"}).Fields("password,local_login_enabled").One()
+		current := model.MemberAuthCompleteInput{Confirm: true, TermsVersion: docs.UserAgreement.Version, PrivacyVersion: docs.PrivacyPolicy.Version}
+		for code, in := range map[string]model.MemberAuthCompleteInput{
+			"legal_consent_required": {Confirm: true, TermsVersion: current.TermsVersion},
+			"legal_version_outdated": {Confirm: true, TermsVersion: current.TermsVersion, PrivacyVersion: "2000-01-01T00:00:00Z"},
+		} {
+			if _, err = MemberAuth().completeExternalTx(ctx, tx, f, in); err == nil || !strings.Contains(err.Error(), code) {
+				t.Fatalf("registration without the current agreement and policy was not rejected with %s: %v", code, err)
+			}
+		}
+		out, err = MemberAuth().completeExternalTx(ctx, tx, f, current)
+		if err != nil {
+			return err
+		}
+		row, err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{Id: out.Member.Id, TenantId: "default"}).Fields("password,local_login_enabled,terms_version,privacy_version,legal_accepted_at").One()
 		if err != nil {
 			return err
 		}
 		if row["local_login_enabled"].Bool() || !row["password"].IsNil() {
 			t.Fatal("social registration created a usable password")
 		}
+		if row["terms_version"].String() != current.TermsVersion || row["privacy_version"].String() != current.PrivacyVersion || row["legal_accepted_at"].IsNil() {
+			t.Fatal("social registration did not record the agreed versions and time")
+		}
 		f, err = memberFlowTx(ctx, tx, "default", id, true)
 		if err != nil {
 			return err
 		}
-		if _, err = MemberAuth().completeExternalTx(ctx, tx, f, model.MemberAuthCompleteInput{Confirm: true, TermsVersion: "member-v1"}); err == nil {
+		if _, err = MemberAuth().completeExternalTx(ctx, tx, f, current); err == nil {
 			t.Fatal("completed flow replay succeeded")
 		}
 		// RLS must hold under the non-bypass application role, independently of ORM predicates.
@@ -231,7 +245,7 @@ func TestMemberCredentialProofCannotBeReplayedAndDeletedIdentityCannotReturnPost
 		if err != nil {
 			return err
 		}
-		m, err := memberCreatePasswordlessTx(ctx, tx, "default", "proof", "")
+		m, err := memberCreatePasswordlessTx(ctx, tx, "default", "proof", "", memberLegalAcceptance{})
 		if err != nil {
 			return err
 		}
@@ -338,7 +352,16 @@ func TestMemberSMSSendIsIdempotentRedactedAndRegistersVerifiedPhonePostgres(t *t
 		t.Setenv("VOGO_JOB_CENTER_AES_PREVIOUS_KEYS", `{"v1":"`+strings.Repeat("t", 32)+`"}`)
 		t.Setenv("VOGO_JOB_CENTER_AES_KEY_ID", "rotated")
 		t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("r", 32))
-		authenticated, err := MemberAuth().SMSRegister(ctx, model.MemberSMSConfirmInput{ChallengeID: challenge.Id, Grant: verified.Grant, Verifier: verifier, Confirm: true, TermsVersion: "member-v1"})
+		docs, err := systemconfig.Config().LegalDocumentsForTenantTx(ctx, tx, "default")
+		if err != nil {
+			return err
+		}
+		smsRegister := model.MemberSMSConfirmInput{ChallengeID: challenge.Id, Grant: verified.Grant, Verifier: verifier, Confirm: true, TermsVersion: docs.UserAgreement.Version}
+		if _, err = MemberAuth().SMSRegister(ctx, smsRegister); err == nil || !strings.Contains(err.Error(), "legal_consent_required") {
+			t.Fatalf("SMS registration without the privacy policy version was accepted: %v", err)
+		}
+		smsRegister.PrivacyVersion = docs.PrivacyPolicy.Version
+		authenticated, err := MemberAuth().SMSRegister(ctx, smsRegister)
 		if err != nil {
 			return err
 		}
@@ -375,7 +398,7 @@ func TestMemberAuthSourceDisableCannotReviveOldSessionsPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		m, err := memberCreatePasswordlessTx(ctx, tx, "default", "shared", "")
+		m, err := memberCreatePasswordlessTx(ctx, tx, "default", "shared", "", memberLegalAcceptance{})
 		if err != nil {
 			return err
 		}
@@ -571,7 +594,7 @@ func TestMemberAuthAppleSharedReferenceAndRevocationWorkerPostgres(t *testing.T)
 			}
 			p.Config.TeamID = fmt.Sprint(f.Actor)
 			p.Config.PrimaryAppID = "primary"
-			m, err := memberCreatePasswordlessTx(ctx, tx, "default", "apple", "")
+			m, err := memberCreatePasswordlessTx(ctx, tx, "default", "apple", "", memberLegalAcceptance{})
 			if err != nil {
 				return err
 			}

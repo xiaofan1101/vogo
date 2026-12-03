@@ -24,6 +24,8 @@ const (
 	KindColor Kind = "color"
 	// KindGalleryImage 是图库图片 ID，空表示未指定。
 	KindGalleryImage Kind = "gallery-image"
+	// KindMarkdown 是较长的 Markdown 正文，如用户协议和隐私政策。
+	KindMarkdown Kind = "markdown"
 )
 
 const (
@@ -31,10 +33,12 @@ const (
 	maxConfigTextLength   = 2000
 	maxRetentionDays      = 3650
 	maxConfigImageLength  = 512
+	// maxConfigMarkdownLength 按字符计，足够放下一份完整的用户协议或隐私政策。
+	maxConfigMarkdownLength = 30000
 )
 
 // ConfigGroups 是系统配置页的分组顺序。
-var ConfigGroups = []string{"basic", "brand", "footer", "auth", "security", "monitor", "member", "export", "upload", LockScreenGroup, "audit"}
+var ConfigGroups = []string{"basic", "brand", "footer", LegalGroup, "auth", "security", "monitor", "member", "export", "upload", LockScreenGroup, "audit"}
 
 // Definition 描述系统配置页维护的一项配置。名称由后端定义，不随界面语言写入数据库。
 type Definition struct {
@@ -98,6 +102,9 @@ var definitions = []Definition{
 	{Key: FooterICPKey, Group: FooterGroup, Name: "备案号", Remark: "绑定了自有域名的租户需填写该域名的备案号；没有绑定自有域名时，未填写则显示平台的备案号", Kind: KindString},
 	{Key: FooterServicePhoneKey, Group: FooterGroup, Name: "客服电话", Remark: "显示在官网页脚", Kind: KindString, Inherit: true},
 	{Key: FooterServiceEmailKey, Group: FooterGroup, Name: "客服邮箱", Remark: "显示在官网页脚", Kind: KindString, Inherit: true, check: checkEmail},
+
+	{Key: LegalUserAgreementKey, Group: LegalGroup, Name: "用户协议", Remark: "官网注册时会员需要同意的用户协议，显示在 /legal/terms。" + legalRemarkSuffix, Kind: KindMarkdown, Default: defaultUserAgreement, Required: true, Inherit: true},
+	{Key: LegalPrivacyPolicyKey, Group: LegalGroup, Name: "隐私政策", Remark: "官网注册时会员需要同意的隐私政策，显示在 /legal/privacy。" + legalRemarkSuffix, Kind: KindMarkdown, Default: defaultPrivacyPolicy, Required: true, Inherit: true},
 
 	{Key: "auth.accessTokenExpireMinutes", Group: "auth", Name: "访问令牌有效分钟数", Remark: "后台访问令牌有效时间", Kind: KindNumber, Default: "120", Min: 5, Max: 1440, Inherit: true, TenantLimit: LimitAtMostPlatform},
 	{Key: "auth.singleSessionOnly", Group: "auth", Name: "单账号仅保留一个会话", Remark: "启用后同一账号新登录会挤下旧会话", Kind: KindBool, Default: "false", Inherit: true, TenantLimit: LimitAtLeastPlatform},
@@ -190,10 +197,13 @@ func (d Definition) validateKind(value string) error {
 		if !slices.Contains(d.Options, value) {
 			return inputerror.Invalid(d.Name + "的取值无效")
 		}
-	case KindString, KindText:
+	case KindString, KindText, KindMarkdown:
 		limit := maxConfigStringLength
-		if d.Kind == KindText {
+		switch d.Kind {
+		case KindText:
 			limit = maxConfigTextLength
+		case KindMarkdown:
+			limit = maxConfigMarkdownLength
 		}
 		if d.Required && strings.TrimSpace(value) == "" {
 			return inputerror.Invalid(d.Name + "不能为空")

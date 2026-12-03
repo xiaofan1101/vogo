@@ -94,6 +94,8 @@ var (
 					group.Bind(admin.Commerce.WechatPayCallback)
 				})
 				group.Bind(clientApi.Portal.SiteConfig)
+				group.Bind(clientApi.Portal.Legal)
+				group.Bind(clientApi.Portal.LegalVersions)
 				group.Bind(clientApi.Portal.Home)
 				group.Bind(clientApi.Portal.ArticleList)
 				group.Bind(clientApi.Portal.ArticleDetail)

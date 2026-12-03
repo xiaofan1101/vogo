@@ -24,7 +24,7 @@ func registerPortalMemberForTest(t *testing.T, ctx context.Context, password str
 		_, _ = g.DB().Exec(context.Background(), "DELETE FROM shared.tenant_member_login_log WHERE tenant_id='default' AND username=$1", username)
 		_, _ = g.DB().Exec(context.Background(), "DELETE FROM shared.tenant_member WHERE tenant_id='default' AND username=$1", username)
 	})
-	if err := Member().PortalRegister(ctx, &model.MemberPortalRegisterInput{TenantId: consts.DefaultTenantId, Username: username, Password: password}); err != nil {
+	if err := Member().PortalRegister(ctx, agreedPortalRegisterInput(t, ctx, model.MemberPortalRegisterInput{TenantId: consts.DefaultTenantId, Username: username, Password: password})); err != nil {
 		t.Fatal(err)
 	}
 	login, err := Member().PortalLogin(ctx, &model.MemberPortalLoginInput{TenantId: consts.DefaultTenantId, Username: username, Password: password})

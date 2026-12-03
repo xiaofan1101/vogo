@@ -49,6 +49,10 @@ type TenantMemberItem struct {
 	RegisterIp         string `json:"registerIp"`
 	LastLoginAt        string `json:"lastLoginAt"`
 	Remark             string `json:"remark"`
+	// 注册时同意的协议版本和同意时间，只读；后台创建、导入的会员为空。
+	TermsVersion    string `json:"termsVersion" dc:"注册时同意的用户协议版本"`
+	PrivacyVersion  string `json:"privacyVersion" dc:"注册时同意的隐私政策版本"`
+	LegalAcceptedAt string `json:"legalAcceptedAt" dc:"注册时同意用户协议和隐私政策的时间"`
 }
 
 // TenantMemberEditReq 会员编辑请求。

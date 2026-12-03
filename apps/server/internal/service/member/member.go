@@ -53,8 +53,9 @@ const memberUserIDAlphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
 
 const portalMemberInsertSQL = `
 	INSERT INTO tenant_member
-		(id,tenant_id,user_id,username,phone,email,password,nickname,real_name,birthday,status,register_at,register_ip)
-	VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+		(id,tenant_id,user_id,username,phone,email,password,nickname,real_name,birthday,status,register_at,register_ip,
+		 terms_version,privacy_version,legal_accepted_at)
+	VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
 	ON CONFLICT (tenant_id,user_id) DO NOTHING`
 
 var errGeneratedMemberUserIDConflict = errors.New("generated member user id conflict")
@@ -151,6 +152,7 @@ func insertPortalMemberTx(ctx context.Context, tx gdb.TX, data do.TenantMember) 
 	result, err := tx.ExecContext(ctx, portalMemberInsertSQL,
 		data.Id, data.TenantId, data.UserId, data.Username, data.Phone, data.Email, data.Password,
 		data.Nickname, data.RealName, data.Birthday, data.Status, data.RegisterAt, data.RegisterIp,
+		data.TermsVersion, data.PrivacyVersion, data.LegalAcceptedAt,
 	)
 	if err != nil {
 		return err
@@ -402,6 +404,7 @@ func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *m
 			        COALESCE(m.level_id, 0) AS level_id, COALESCE(l.name, '') AS level_name,
 		        COALESCE(m.group_id, 0) AS group_id, COALESCE(member_group.name, '') AS group_name,
 		        m.points, m.balance, m.status, m.register_at, m.register_ip, m.last_login_at, m.remark,
+		        m.terms_version, m.privacy_version, m.legal_accepted_at,
 		        m.created_by, m.updated_by, m.created_at, m.updated_at`).
 		Order("m.created_at DESC, m.id DESC").
 		Limit(offset, req.PageSize).
@@ -1231,7 +1234,7 @@ func (s *sMember) LoginLogList(ctx context.Context, req *model.MemberLoginLogLis
 // portalRegisterIPLimit 会员门户注册按 IP 限流：同一 IP 每分钟允许的注册请求次数。注册不需要登录，每次都要做 bcrypt。
 const portalRegisterIPLimit = 20
 
-// PortalRegister 会员门户注册：限流和各项输入检查在 bcrypt 之前；哈希前领取会员门户的密码名额，不占后台登录的名额。
+// PortalRegister 会员门户注册：限流、各项输入检查和协议同意检查在 bcrypt 之前；哈希前领取会员门户的密码名额，不占后台登录的名额。
 func (s *sMember) PortalRegister(ctx context.Context, input *model.MemberPortalRegisterInput) error {
 	site, err := tenantruntime.Service().PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
 	if err != nil {
@@ -1251,6 +1254,10 @@ func (s *sMember) PortalRegister(ctx context.Context, input *model.MemberPortalR
 		return err
 	}
 	birthday, err := parseMemberBirthday(input.Birthday)
+	if err != nil {
+		return err
+	}
+	legal, err := memberLegalAcceptanceFor(ctx, site.TenantId, memberLegalConsent{Agreed: input.Agreed, TermsVersion: input.TermsVersion, PrivacyVersion: input.PrivacyVersion})
 	if err != nil {
 		return err
 	}
@@ -1280,6 +1287,10 @@ func (s *sMember) PortalRegister(ctx context.Context, input *model.MemberPortalR
 				Status:     consts.StatusEnabled,
 				RegisterAt: gtime.Now(),
 				RegisterIp: registerClientIpFromContext(ctx),
+				// 会员同意的协议版本和同意时间，与会员记录一起写入。
+				TermsVersion:    legal.TermsVersion,
+				PrivacyVersion:  legal.PrivacyVersion,
+				LegalAcceptedAt: legal.AcceptedAt,
 			})
 		})
 		return err

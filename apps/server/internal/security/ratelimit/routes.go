@@ -169,6 +169,8 @@ var routeClasses = map[string]Class{
 	"GET /api/v1/attachment/download":                       ClassPortal,
 	"GET /api/v1/tenant/config":                             ClassPortal,
 	"GET /api/v1/site/config":                               ClassPortal,
+	"GET /api/v1/site/legal":                                ClassPortal,
+	"GET /api/v1/site/legal/versions":                       ClassPortal,
 	"GET /api/v1/cms/home":                                  ClassPortal,
 	"GET /api/v1/cms/articles":                              ClassPortal,
 	"GET /api/v1/cms/article/detail":                        ClassPortal,

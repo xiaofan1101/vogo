@@ -148,6 +148,29 @@ describe('system config settings', () => {
     expect(document.querySelector('[data-test="restore-setting"]')).toBeNull();
   });
 
+  it('edits a Markdown setting next to an escaped preview', async () => {
+    const agreement = {
+      ...settings[0],
+      defaultValue: '## 模板',
+      group: 'legal',
+      key: 'legal.userAgreement',
+      kind: 'markdown',
+      name: '用户协议',
+      source: 'custom',
+      value: '## 一、适用范围\n<img src=x onerror=alert(1)>',
+    };
+    api.settings.mockResolvedValue({ items: [agreement] });
+    await mountPage();
+    const textarea = document.querySelector<HTMLTextAreaElement>(
+      '.system-config-markdown textarea',
+    )!;
+    expect(textarea.value).toBe(agreement.value);
+    const preview = document.querySelector('[data-test="markdown-preview"]')!;
+    expect(preview.querySelector('h2')?.textContent).toBe('一、适用范围');
+    expect(preview.querySelector('img')).toBeNull();
+    expect(preview.textContent).toContain('<img src=x onerror=alert(1)>');
+  });
+
   it('saves only the changed values in one request', async () => {
     api.settings.mockResolvedValue({ items: settings });
     api.save.mockResolvedValue({});

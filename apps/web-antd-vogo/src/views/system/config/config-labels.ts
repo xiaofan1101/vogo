@@ -25,6 +25,8 @@ const CONFIG_LABELS: Record<string, string> = {
   'footer.icp': 'system.texts.footerIcp',
   'footer.servicePhone': 'system.texts.footerServicePhone',
   'footer.serviceEmail': 'system.texts.footerServiceEmail',
+  'legal.userAgreement': 'system.texts.legalUserAgreement',
+  'legal.privacyPolicy': 'system.texts.legalPrivacyPolicy',
   'auth.accessTokenExpireMinutes': 'system.texts.accessTokenValidityInMinutes',
   'auth.singleSessionOnly': 'system.texts.keepOnlyOneSessionPerAccount',
   'auth.rememberAccountEnabled': 'system.texts.allowAccountRemembering',
@@ -71,6 +73,7 @@ const GROUP_TITLES: Record<string, string> = {
   basic: 'system.texts.basicConfiguration',
   brand: 'system.texts.brandConfiguration',
   footer: 'system.texts.footerConfiguration',
+  legal: 'system.texts.legalConfiguration',
   lockScreen: 'system.texts.lockScreenConfiguration',
   export: 'system.texts.exportConfiguration',
   member: 'system.texts.memberConfiguration',
@@ -152,7 +155,8 @@ export function configHint(item: ConfigHintSource): string {
   if (item.locked) return $t('system.texts.configLockedByPackage');
   const parts: string[] = [];
   if (item.remark) parts.push(item.remark);
-  if (item.defaultValue !== '') {
+  // Markdown 的默认值是整篇协议模板，编辑框里就能看到，不在说明里重复。
+  if (item.defaultValue !== '' && item.kind !== 'markdown') {
     const value =
       item.kind === 'boolean'
         ? $t(item.defaultValue === 'true' ? 'system.texts.yes' : 'system.texts.no')

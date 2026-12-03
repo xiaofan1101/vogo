@@ -20,6 +20,7 @@ func mapMemberListOutput(output *model.MemberListOutput) *v1.TenantMemberListRes
 			AvatarUrl: item.AvatarUrl, Gender: item.Gender, Birthday: item.Birthday, LevelId: item.LevelId,
 			LevelName: item.LevelName, GroupId: item.GroupId, GroupName: item.GroupName, Points: item.Points, Balance: item.Balance, Status: item.Status, RegisterAt: item.RegisterAt,
 			RegisterIp: item.RegisterIp, LastLoginAt: item.LastLoginAt, Remark: item.Remark,
+			TermsVersion: item.TermsVersion, PrivacyVersion: item.PrivacyVersion, LegalAcceptedAt: item.LegalAcceptedAt,
 		})
 	}
 	return &v1.TenantMemberListRes{Items: items, Total: output.Total, SearchableFields: output.SearchableFields}

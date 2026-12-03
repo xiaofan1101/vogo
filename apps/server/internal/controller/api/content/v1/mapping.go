@@ -20,6 +20,10 @@ func mapTenantPublicConfigOutput(output *model.TenantPublicConfigOutput) *v1.Por
 	}
 }
 
+func mapPortalLegalOutput(output *model.PortalLegalOutput) *v1.PortalLegalRes {
+	return &v1.PortalLegalRes{Kind: output.Kind, Title: output.Title, Content: output.Content, Version: output.Version}
+}
+
 func mapPortalHomeInput(req *v1.PortalHomeReq) *model.CmsPortalHomeInput {
 	return &model.CmsPortalHomeInput{TenantId: req.TenantId, Host: req.Host}
 }

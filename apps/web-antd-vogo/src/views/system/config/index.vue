@@ -2,6 +2,8 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { onBeforeRouteLeave } from 'vue-router';
 
+import { renderSafeMarkdown } from '@vben/utils';
+
 import { message, Modal } from 'ant-design-vue';
 
 import { type ConfigApi, getConfigSettingsApi, saveConfigSettingsApi } from '#/api/system/config';
@@ -23,6 +25,8 @@ interface ConfigGroup {
 
 // 颜色选择器不能为空；没有设置颜色时显示默认主色，保存时仍为空。
 const DEFAULT_PICKER_COLOR = '#1677ff';
+// 与服务端 Markdown 配置的长度上限一致。
+const MARKDOWN_MAX_LENGTH = 30_000;
 
 const SOURCE_TAGS: Record<ConfigApi.Source, { color: string; text: string }> = {
   custom: { color: 'blue', text: 'system.texts.customized' },
@@ -318,6 +322,20 @@ onBeforeRouteLeave((_to, _from, next) => {
                 :disabled="item.locked"
                 :rows="4"
               />
+              <div v-else-if="item.kind === 'markdown'" class="system-config-markdown">
+                <a-textarea
+                  v-model:value="formState[item.key]"
+                  :disabled="item.locked"
+                  :maxlength="MARKDOWN_MAX_LENGTH"
+                  :rows="16"
+                  show-count
+                />
+                <article
+                  class="prose system-config-markdown-preview max-w-none"
+                  data-test="markdown-preview"
+                  v-html="renderSafeMarkdown(formState[item.key] ?? '')"
+                ></article>
+              </div>
               <div v-else-if="item.kind === 'image'" class="system-config-inline">
                 <a-input
                   v-model:value="formState[item.key]"
@@ -436,6 +454,20 @@ onBeforeRouteLeave((_to, _from, next) => {
 
 .system-config-form :deep(.ant-form-item) {
   margin-bottom: 18px;
+}
+
+.system-config-markdown {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.system-config-markdown-preview {
+  max-height: 400px;
+  padding: 12px 16px;
+  overflow: auto;
+  border: 1px solid hsl(var(--border));
+  border-radius: 6px;
 }
 
 .system-config-inline {

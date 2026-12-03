@@ -7,8 +7,10 @@ import { copy } from '../copy';
 
 const mocked = vi.hoisted(() => ({
   clear: () => {},
+  getLegalVersionsApi: vi.fn(),
   load: async () => {},
   loginApi: vi.fn(),
+  registerApi: vi.fn(),
   state: undefined as unknown as Record<string, unknown>,
 }));
 
@@ -25,9 +27,10 @@ vi.mock('../member/use-member', () => ({
 vi.mock('../api', () => ({
   changePasswordApi: vi.fn(),
   checkinApi: vi.fn(),
+  getLegalVersionsApi: mocked.getLegalVersionsApi,
   loginApi: mocked.loginApi,
   markMemberNoticesReadApi: vi.fn(),
-  registerApi: vi.fn(),
+  registerApi: mocked.registerApi,
   updateProfileApi: vi.fn(),
 }));
 vi.mock('../MemberAuthPanel.vue', () => ({
@@ -84,9 +87,17 @@ function fakeSession() {
   mocked.load = async () => {};
 }
 
+const LEGAL_VERSIONS = {
+  privacyVersion: '2026-12-01T00:00:00Z',
+  termsVersion: '2026-12-03T08:04:05Z',
+};
+
 beforeEach(() => {
   fakeSession();
   mocked.loginApi.mockReset();
+  mocked.registerApi.mockReset();
+  mocked.getLegalVersionsApi.mockReset();
+  mocked.getLegalVersionsApi.mockResolvedValue(LEGAL_VERSIONS);
 });
 afterEach(() => {
   document.body.replaceChildren();
@@ -139,6 +150,49 @@ describe('portal member page session state', () => {
     await vi.waitFor(() =>
       expect(host.querySelector('[role="alert"]')?.textContent).toContain('账号或密码错误'),
     );
+  });
+
+  it('requires agreeing to the current agreements before registering', async () => {
+    mocked.registerApi.mockResolvedValue({});
+    const { host } = await mountAt('/member');
+    [...host.querySelectorAll<HTMLButtonElement>('.auth-tabs button')]
+      .find((button) => button.textContent?.trim() === copy.register)!
+      .click();
+    await vi.waitFor(() => expect(mocked.getLegalVersionsApi).toHaveBeenCalledTimes(1));
+    const consent = host.querySelector('.legal-consent')!;
+    // 「我已阅读并同意《用户协议》《隐私政策》」各段之间不多出空格。
+    expect(consent.querySelector('label')!.textContent).toBe(
+      copy.legalConsent + copy.legalConsentTerms + copy.legalConsentJoin + copy.legalConsentPrivacy,
+    );
+    expect([...consent.querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual([
+      '/legal/terms',
+      '/legal/privacy',
+    ]);
+    const [username, password] = host.querySelectorAll<HTMLInputElement>('.auth-box input');
+    username!.value = 'alice';
+    username!.dispatchEvent(new Event('input'));
+    password!.value = 'secret-1';
+    password!.dispatchEvent(new Event('input'));
+
+    host.querySelector<HTMLButtonElement>('.auth-box .primary-btn')!.click();
+    await vi.waitFor(() =>
+      expect(host.querySelector('[role="alert"]')?.textContent).toMatch(
+        /《用户协议》|User Agreement/,
+      ),
+    );
+    expect(mocked.registerApi).not.toHaveBeenCalled();
+
+    const checkbox = consent.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    await vi.waitFor(() => expect(checkbox.disabled).toBe(false));
+    checkbox.click();
+    host.querySelector<HTMLButtonElement>('.auth-box .primary-btn')!.click();
+    await vi.waitFor(() => expect(mocked.registerApi).toHaveBeenCalledTimes(1));
+    expect(mocked.registerApi.mock.calls[0]![0]).toMatchObject({
+      agreed: true,
+      password: 'secret-1',
+      username: 'alice',
+      ...LEGAL_VERSIONS,
+    });
   });
 
   it('labels each history column with what it shows', async () => {

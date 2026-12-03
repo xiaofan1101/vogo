@@ -42,11 +42,17 @@ func memberExternalIdentityTx(ctx context.Context, tx gdb.TX, tenant string, p m
 	}
 	return identity, nil
 }
-func memberCreatePasswordlessTx(ctx context.Context, tx gdb.TX, tenant, nickname, phone string) (entity.TenantMember, error) {
+
+// memberCreatePasswordlessTx 创建第三方或短信注册的会员，同一条插入语句写入会员同意的协议版本和同意时间。
+func memberCreatePasswordlessTx(ctx context.Context, tx gdb.TX, tenant, nickname, phone string, legal memberLegalAcceptance) (entity.TenantMember, error) {
 	id := utility.GenID()
 	username := "member_" + strconv.FormatInt(id, 10)
 	uid, err := insertMemberWithGeneratedUserID(generateMemberUserID, func(uid string) error {
-		return insertMemberInNestedTransaction(ctx, tx, do.TenantMember{Id: id, TenantId: tenant, UserId: uid, Username: username, Password: gdb.Raw("NULL"), LocalLoginEnabled: false, Phone: phone, Nickname: nickname, Status: 1, RegisterAt: gtime.Now(), RegisterIp: registerClientIpFromContext(ctx)})
+		return insertMemberInNestedTransaction(ctx, tx, do.TenantMember{
+			Id: id, TenantId: tenant, UserId: uid, Username: username, Password: gdb.Raw("NULL"), LocalLoginEnabled: false,
+			Phone: phone, Nickname: nickname, Status: 1, RegisterAt: gtime.Now(), RegisterIp: registerClientIpFromContext(ctx),
+			TermsVersion: legal.TermsVersion, PrivacyVersion: legal.PrivacyVersion, LegalAcceptedAt: legal.AcceptedAt,
+		})
 	})
 	return entity.TenantMember{Id: id, TenantId: tenant, UserId: uid, Username: username, Nickname: nickname, Status: 1, Phone: phone, LocalLoginEnabled: false}, err
 }
@@ -235,10 +241,15 @@ func (s *sMemberAuth) completeExternalTx(ctx context.Context, tx gdb.TX, f entit
 			out.Result = &model.MemberAuthResult{Status: "registration_required", Grant: grant, FlowID: f.Id}
 			return out, nil
 		}
-		if f.Status != "awaiting_registration_confirmation" || in.TermsVersion != "member-v1" {
+		if f.Status != "awaiting_registration_confirmation" {
 			return out, memberAuthError("registration_confirmation_required")
 		}
-		out.Member, err = memberCreatePasswordlessTx(ctx, tx, f.TenantId, private.Identity.Nickname, "")
+		var legal memberLegalAcceptance
+		legal, err = memberLegalAcceptanceTx(ctx, tx, f.TenantId, memberLegalConsent{Agreed: in.Confirm, TermsVersion: in.TermsVersion, PrivacyVersion: in.PrivacyVersion})
+		if err != nil {
+			return out, err
+		}
+		out.Member, err = memberCreatePasswordlessTx(ctx, tx, f.TenantId, private.Identity.Nickname, "", legal)
 		if err != nil {
 			return out, err
 		}

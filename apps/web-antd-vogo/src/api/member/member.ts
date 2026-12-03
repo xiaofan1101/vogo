@@ -68,6 +68,10 @@ export namespace MemberApi {
     status: number;
     registerAt: string;
     registerIp: string;
+    /** 注册时同意的用户协议、隐私政策版本和同意时间；后台创建、导入的会员为空。 */
+    termsVersion: string;
+    privacyVersion: string;
+    legalAcceptedAt: string;
     lastLoginAt: string;
     remark: string;
   }

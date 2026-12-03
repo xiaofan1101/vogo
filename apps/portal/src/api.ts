@@ -56,6 +56,23 @@ export interface ArticleDetail extends ArticleItem {
   content: string;
 }
 
+/** 官网展示的协议：terms 是用户协议，privacy 是隐私政策。 */
+export type LegalKind = 'privacy' | 'terms';
+
+/** 一份协议：正文是占位符已替换的 Markdown，版本是正文的最后修改时间（UTC，RFC3339）。 */
+export interface LegalDocument {
+  kind: LegalKind;
+  title: string;
+  content: string;
+  version: string;
+}
+
+/** 当前生效的协议版本；注册时随同意一起提交，服务端据此拒绝页面打开后已修改的协议。 */
+export interface LegalVersions {
+  termsVersion: string;
+  privacyVersion: string;
+}
+
 export interface HomeData {
   site: SiteConfig;
   page: PageItem;
@@ -214,7 +231,7 @@ function withTenantQuery(path: string, params: Record<string, string> = {}) {
   return search ? `${path}?${search}` : path;
 }
 
-function withTenantBody<T extends Record<string, unknown>>(data: T) {
+function withTenantBody<T extends object>(data: T) {
   return TENANT_ID ? { ...data, tenantId: TENANT_ID } : data;
 }
 
@@ -232,14 +249,25 @@ export function getArticleDetailApi(slug: string) {
   return request<{ item: ArticleDetail }>(withTenantQuery('/cms/article/detail', { slug }));
 }
 
-export function registerApi(data: {
-  birthday?: string;
-  email?: string;
-  nickname?: string;
-  password: string;
-  realName?: string;
-  username: string;
-}) {
+export function getLegalDocumentApi(kind: LegalKind) {
+  return request<LegalDocument>(withTenantQuery('/site/legal', { kind }));
+}
+
+export function getLegalVersionsApi() {
+  return request<LegalVersions>(withTenantQuery('/site/legal/versions'));
+}
+
+export function registerApi(
+  data: LegalVersions & {
+    agreed: boolean;
+    birthday?: string;
+    email?: string;
+    nickname?: string;
+    password: string;
+    realName?: string;
+    username: string;
+  },
+) {
   return request<unknown>('/member/register', {
     body: JSON.stringify(withTenantBody(data)),
     method: 'POST',

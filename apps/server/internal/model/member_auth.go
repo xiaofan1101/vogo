@@ -93,12 +93,14 @@ type MemberAuthResult struct {
 	FlowID      int64  `json:"flowId,string,omitempty"`
 }
 type MemberAuthCompleteInput struct {
-	Ticket       string
-	Verifier     string
-	Origin       string
-	Confirm      bool
-	TermsVersion string
-	Auth         MemberPortalAuthenticatedInput
+	Ticket   string
+	Verifier string
+	Origin   string
+	// Confirm 为 true 表示确认首次注册，并已勾选同意《用户协议》《隐私政策》；两个版本是页面展示协议时取得的版本。
+	Confirm        bool
+	TermsVersion   string
+	PrivacyVersion string
+	Auth           MemberPortalAuthenticatedInput
 }
 type MemberIdentityItem struct {
 	ID         int64  `json:"id,string"`
@@ -135,12 +137,14 @@ type MemberSMSVerifyInput struct {
 	Auth        MemberPortalAuthenticatedInput
 }
 type MemberSMSConfirmInput struct {
-	ChallengeID  int64
-	Grant        string
-	Verifier     string
-	Confirm      bool
-	TermsVersion string
-	Auth         MemberPortalAuthenticatedInput
+	ChallengeID int64
+	Grant       string
+	Verifier    string
+	// Confirm 为 true 表示确认首次注册，并已勾选同意《用户协议》《隐私政策》；两个版本是页面展示协议时取得的版本。
+	Confirm        bool
+	TermsVersion   string
+	PrivacyVersion string
+	Auth           MemberPortalAuthenticatedInput
 }
 type MemberCredentialInput struct {
 	Verifier         string

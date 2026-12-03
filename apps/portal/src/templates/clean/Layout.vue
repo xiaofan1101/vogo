@@ -69,6 +69,8 @@ const { brandColor, footer, initial, logo, memberLabel, menuOpen, nav, siteName 
           <a v-if="footer.serviceEmail" :href="`mailto:${footer.serviceEmail}`">
             {{ copy.serviceEmail }} {{ footer.serviceEmail }}
           </a>
+          <RouterLink to="/legal/terms">{{ copy.userAgreement }}</RouterLink>
+          <RouterLink to="/legal/privacy">{{ copy.privacyPolicy }}</RouterLink>
         </div>
       </div>
     </footer>

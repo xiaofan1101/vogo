@@ -209,7 +209,24 @@ onBeforeRouteLeave((_to, _from, next) => {
             </button>
           </div>
 
+          <!-- 未保存提示放在工具栏里，出现和消失都不改变下方表单的位置。 -->
           <a-space>
+            <template v-if="isDirty">
+              <a-tooltip
+                :title="
+                  $t(
+                    'system.texts.unsavedChangesWillBeLostAfterLeavingSaveOrDiscardTheChangesFirst',
+                  )
+                "
+              >
+                <span class="system-config-dirty">{{
+                  $t('system.texts.thereAreUnsavedChanges')
+                }}</span>
+              </a-tooltip>
+              <a-button @click="resetLocalChanges">
+                {{ $t('system.texts.discardChanges') }}
+              </a-button>
+            </template>
             <a-button :loading="loading" @click="handleReload">
               {{ $t('system.texts.refresh') }}
             </a-button>
@@ -227,31 +244,6 @@ onBeforeRouteLeave((_to, _from, next) => {
             </a-button>
           </a-space>
         </div>
-
-        <a-alert v-if="isDirty" class="system-config-dirty-alert" show-icon type="warning">
-          <template #message>{{ $t('system.texts.thereAreUnsavedChanges') }}</template>
-          <template #description>
-            {{
-              $t('system.texts.unsavedChangesWillBeLostAfterLeavingSaveOrDiscardTheChangesFirst')
-            }}
-          </template>
-          <template #action>
-            <a-space>
-              <a-button size="small" @click="resetLocalChanges">
-                {{ $t('system.texts.discardChanges') }}
-              </a-button>
-              <a-button
-                v-access:code="'system:config:edit'"
-                :loading="savingAll"
-                size="small"
-                type="primary"
-                @click="saveAllGroups"
-              >
-                {{ $t('system.texts.save') }}
-              </a-button>
-            </a-space>
-          </template>
-        </a-alert>
 
         <a-spin :spinning="loading">
           <a-form
@@ -393,10 +385,21 @@ onBeforeRouteLeave((_to, _from, next) => {
   border-bottom: 1px solid hsl(var(--border));
 }
 
-.system-config-dirty-alert {
-  border-right: 0;
-  border-left: 0;
-  border-radius: 0;
+.system-config-dirty {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: hsl(var(--warning));
+  white-space: nowrap;
+  cursor: default;
+}
+
+.system-config-dirty::before {
+  width: 6px;
+  height: 6px;
+  content: '';
+  background: currentcolor;
+  border-radius: 50%;
 }
 
 .system-config-tabs {

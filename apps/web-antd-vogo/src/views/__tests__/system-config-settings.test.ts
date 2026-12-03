@@ -195,6 +195,26 @@ describe('system config settings', () => {
     expect(confirm).not.toHaveBeenCalled();
   });
 
+  it('shows unsaved changes in the toolbar without pushing the form down', async () => {
+    api.settings.mockResolvedValue({ items: settings });
+    await mountPage();
+    openGroup('system.texts.loginAuthorization');
+    await flush();
+    const toolbar = document.querySelector('.system-config-toolbar')!;
+    expect(toolbar.textContent).not.toContain('system.texts.thereAreUnsavedChanges');
+
+    document.querySelector<HTMLButtonElement>('.ant-switch')!.click();
+    await flush();
+    expect(toolbar.textContent).toContain('system.texts.thereAreUnsavedChanges');
+    expect(document.querySelector('.ant-alert-warning')).toBeNull();
+
+    [...toolbar.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.trim() === 'system.texts.discardChanges')!
+      .click();
+    await flush();
+    expect(toolbar.textContent).not.toContain('system.texts.thereAreUnsavedChanges');
+  });
+
   it('keeps other unsaved edits when restoring one value', async () => {
     api.settings.mockResolvedValue({ items: settings });
     api.save.mockResolvedValue({});

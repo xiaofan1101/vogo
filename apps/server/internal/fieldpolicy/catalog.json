@@ -2228,7 +2228,10 @@
         "updated_at",
         "deleted_at",
         "avatar_attachment_id",
-        "local_login_enabled"
+        "local_login_enabled",
+        "terms_version",
+        "privacy_version",
+        "legal_accepted_at"
       ],
       "owner": "member:tenant-member",
       "table": "tenant_member"
@@ -8346,6 +8349,20 @@
         },
         {
           "allowedModes": [],
+          "code": "legalAcceptedAt",
+          "column": "legal_accepted_at",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "同意协议时间",
+          "nameEn": "Legal accepted at",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": [],
           "code": "localLoginEnabled",
           "column": "local_login_enabled",
           "columnPath": [],
@@ -8374,6 +8391,20 @@
         },
         {
           "allowedModes": [],
+          "code": "privacyVersion",
+          "column": "privacy_version",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "同意的隐私政策版本",
+          "nameEn": "Privacy version",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": [],
           "code": "tenantId",
           "column": "tenant_id",
           "columnPath": [],
@@ -8382,6 +8413,20 @@
           "group": "fixed",
           "name": "租户标识",
           "nameEn": "Tenant id",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": [],
+          "code": "termsVersion",
+          "column": "terms_version",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "同意的用户协议版本",
+          "nameEn": "Terms version",
           "output": false,
           "sensitive": false,
           "writable": false

@@ -949,6 +949,9 @@ CREATE TABLE shared.tenant_member (
     deleted_at timestamp with time zone,
     avatar_attachment_id bigint,
     local_login_enabled boolean NOT NULL DEFAULT true,
+    terms_version character varying(32) DEFAULT ''::character varying NOT NULL,
+    privacy_version character varying(32) DEFAULT ''::character varying NOT NULL,
+    legal_accepted_at timestamp with time zone,
     CONSTRAINT tenant_member_pkey PRIMARY KEY (id),
     CONSTRAINT chk_tenant_member_user_id_format CHECK (user_id ~ '^[a-z0-9]{10}$' AND user_id ~ '[a-z]' AND user_id ~ '[0-9]'),
     CONSTRAINT chk_tenant_member_balance_nonnegative CHECK (balance >= 0),
@@ -3289,6 +3292,9 @@ COMMENT ON COLUMN shared.admin_identity_ticket.payload IS 'SAML 已验证身份�
 -- BEGIN MEMBER AUTHENTICATION
 -- Member authentication: current tenant schema.
 COMMENT ON COLUMN shared.tenant_member.local_login_enabled IS '仅允许已设置本地密码的会员通过密码登录；第三方与短信新会员默认关闭';
+COMMENT ON COLUMN shared.tenant_member.terms_version IS '注册时同意的用户协议版本（协议内容的最后修改时间）；后台创建的会员为空';
+COMMENT ON COLUMN shared.tenant_member.privacy_version IS '注册时同意的隐私政策版本（政策内容的最后修改时间）；后台创建的会员为空';
+COMMENT ON COLUMN shared.tenant_member.legal_accepted_at IS '注册时同意用户协议和隐私政策的时间；后台创建的会员为空';
 
 CREATE TABLE shared.tenant_member_oauth_provider (
 id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL,

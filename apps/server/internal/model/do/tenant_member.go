@@ -40,4 +40,7 @@ type TenantMember struct {
 	DeletedAt          *gtime.Time //
 	AvatarAttachmentId any         // 会员头像附件ID
 	LocalLoginEnabled  any         // 仅允许已设置本地密码的会员通过密码登录；第三方与短信新会员默认关闭
+	TermsVersion       any         // 注册时同意的用户协议版本（协议内容的最后修改时间）；后台创建的会员为空
+	PrivacyVersion     any         // 注册时同意的隐私政策版本（政策内容的最后修改时间）；后台创建的会员为空
+	LegalAcceptedAt    *gtime.Time // 注册时同意用户协议和隐私政策的时间；后台创建的会员为空
 }

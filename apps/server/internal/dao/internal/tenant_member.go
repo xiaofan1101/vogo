@@ -49,6 +49,9 @@ type TenantMemberColumns struct {
 	DeletedAt          string //
 	AvatarAttachmentId string // 会员头像附件ID
 	LocalLoginEnabled  string // 仅允许已设置本地密码的会员通过密码登录；第三方与短信新会员默认关闭
+	TermsVersion       string // 注册时同意的用户协议版本（协议内容的最后修改时间）；后台创建的会员为空
+	PrivacyVersion     string // 注册时同意的隐私政策版本（政策内容的最后修改时间）；后台创建的会员为空
+	LegalAcceptedAt    string // 注册时同意用户协议和隐私政策的时间；后台创建的会员为空
 }
 
 // tenantMemberColumns holds the columns for the table tenant_member.
@@ -81,6 +84,9 @@ var tenantMemberColumns = TenantMemberColumns{
 	DeletedAt:          "deleted_at",
 	AvatarAttachmentId: "avatar_attachment_id",
 	LocalLoginEnabled:  "local_login_enabled",
+	TermsVersion:       "terms_version",
+	PrivacyVersion:     "privacy_version",
+	LegalAcceptedAt:    "legal_accepted_at",
 }
 
 // NewTenantMemberDao creates and returns a new DAO object for table data access.

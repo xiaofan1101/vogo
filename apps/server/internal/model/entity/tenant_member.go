@@ -38,4 +38,7 @@ type TenantMember struct {
 	DeletedAt          *gtime.Time `json:"deleted_at"           orm:"deleted_at"           description:""`
 	AvatarAttachmentId int64       `json:"avatar_attachment_id" orm:"avatar_attachment_id" description:"会员头像附件ID"`
 	LocalLoginEnabled  bool        `json:"local_login_enabled"  orm:"local_login_enabled"  description:"仅允许已设置本地密码的会员通过密码登录；第三方与短信新会员默认关闭"`
+	TermsVersion       string      `json:"terms_version"        orm:"terms_version"        description:"注册时同意的用户协议版本（协议内容的最后修改时间）；后台创建的会员为空"`
+	PrivacyVersion     string      `json:"privacy_version"      orm:"privacy_version"      description:"注册时同意的隐私政策版本（政策内容的最后修改时间）；后台创建的会员为空"`
+	LegalAcceptedAt    *gtime.Time `json:"legal_accepted_at"    orm:"legal_accepted_at"    description:"注册时同意用户协议和隐私政策的时间；后台创建的会员为空"`
 }

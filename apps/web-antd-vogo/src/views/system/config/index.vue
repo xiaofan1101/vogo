@@ -266,7 +266,8 @@ onBeforeRouteLeave((_to, _from, next) => {
               :extra="configHint(item)"
             >
               <template #label>
-                <span class="system-config-label">
+                <!-- 标题渲染在没有 for 的 label 里，点标题文字或来源标签时浏览器会转为点击里面的恢复按钮；阻止 label 的这个默认行为，恢复按钮自己的点击不受影响。 -->
+                <span class="system-config-label" @click.prevent>
                   {{ configLabel(item.key, item.name) }}
                   <a-tag :color="sourceTag(item).color">{{ $t(sourceTag(item).text) }}</a-tag>
                   <a-button

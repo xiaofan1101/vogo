@@ -180,6 +180,21 @@ describe('system config settings', () => {
     expect(api.save).toHaveBeenCalledWith({ reset: ['auth.accessTokenExpireMinutes'], values: {} });
   });
 
+  it('does not ask to restore when clicking the setting name or its source tag', async () => {
+    api.settings.mockResolvedValue({ items: settings });
+    const confirm = vi.spyOn(Modal, 'confirm');
+    await mountPage();
+    openGroup('system.texts.loginAuthorization');
+    await flush();
+    const restore = document.querySelector<HTMLButtonElement>('[data-test="restore-setting"]')!;
+    // 恢复按钮放在表单项标题（label）里，点标题文字时浏览器会把点击转给它。
+    const label = restore.closest<HTMLElement>('.system-config-label')!;
+    label.click();
+    label.querySelector<HTMLElement>('.ant-tag')!.click();
+    await flush();
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
   it('keeps other unsaved edits when restoring one value', async () => {
     api.settings.mockResolvedValue({ items: settings });
     api.save.mockResolvedValue({});

@@ -50,7 +50,7 @@ func (c *cCommerce) OrderCreate(ctx context.Context, req *v1.CommerceOrderCreate
 
 func (c *cCommerce) OrderPay(ctx context.Context, req *v1.CommerceOrderPayReq) (res *v1.CommerceOrderPayRes, err error) {
 	output, err := commerceservice.Commerce().OrderPay(ctx, &model.CommerceOrderPayInput{
-		OrderId: req.OrderId, Provider: req.Provider, ProviderTradeNo: req.ProviderTradeNo,
+		OrderId: req.OrderId, Provider: req.Provider, VoucherNo: req.VoucherNo, Remark: req.Remark,
 	})
 	if err != nil {
 		return nil, err
@@ -280,6 +280,7 @@ func paymentListResponse(output *model.CommercePaymentListOutput) *v1.CommercePa
 			Id: item.Id, TenantId: item.TenantId, OrderId: item.OrderId, OrderNo: item.OrderNo,
 			Provider: item.Provider, ProviderTradeNo: item.ProviderTradeNo, AmountCents: item.AmountCents,
 			Status: item.Status, PaidAt: item.PaidAt, CreatedAt: item.CreatedAt,
+			Remark: item.Remark, ConfirmedByName: item.ConfirmedByName, ConfirmedAt: item.ConfirmedAt,
 		})
 	}
 	return &v1.CommercePaymentListRes{Items: items, Total: output.Total}

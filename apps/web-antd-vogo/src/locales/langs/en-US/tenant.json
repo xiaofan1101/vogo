@@ -92,15 +92,14 @@
     "attachmentUrl": "Attachment URL",
     "autoRenew": "Auto Renew",
     "channel": "Channel",
-    "channelTransaction": "Channel Transaction",
-    "channelTransactionNo": "Channel Transaction No.",
+    "channelTransaction": "Transaction / Voucher No.",
     "close": "Closed",
     "confirmContractTransition": "Move contract {name} to \"{status}\"?",
     "closeOrder": "Close order",
     "closeOrderConfirm": "Close order {orderNo}? Alipay and WeChat Pay trades are closed at the channel first, so the customer can no longer pay. If the channel has already been paid, the order is confirmed as paid instead.",
     "closeOrderSuccess": "Order closed",
     "closeOrderPaid": "The channel had already been paid; the order was confirmed as paid",
-    "confirmPayment": "Confirm Payment",
+    "confirmPayment": "Confirm Receipt",
     "contract": "Contract",
     "contractDefaultName": "{tenant}-{package} Contract",
     "contractName": "Contract Name",
@@ -139,7 +138,7 @@
     "paid": "Paid",
     "paidAt": "Paid At",
     "paymentChannel": "Payment Channel",
-    "paymentConfirmSuccess": "Payment confirmed",
+    "paymentConfirmSuccess": "Payment receipt confirmed",
     "paymentPending": "Pending Payment",
     "payments": "Payments",
     "providerTransactionNo": "Channel Transaction No.",
@@ -188,7 +187,21 @@
       "abnormal": "Resolve this refund in the WeChat merchant portal. Automatic status queries continue."
     },
     "refundSucceeded": "Refund succeeded",
-    "refundQueryFailed": "The latest provider result is unavailable. Automatic retries continue; check the payment channel configuration."
+    "refundQueryFailed": "The latest provider result is unavailable. Automatic retries continue; check the payment channel configuration.",
+    "confirmPaymentHint": "Verify that the funds have arrived before registering the receipt voucher. The order is activated immediately, and each voucher number can be registered only once.",
+    "voucherNo": "Receipt Voucher No.",
+    "voucherNoPlaceholder": "Bank transaction number or transfer reference",
+    "validateVoucherNo": "Enter the receipt voucher number",
+    "confirmedBy": "Confirmed By",
+    "confirmedAt": "Confirmed At",
+    "providerNames": {
+      "alipay": "Alipay",
+      "genericHmac": "Generic HMAC payment",
+      "offline": "Offline payment",
+      "wechatPay": "WeChat Pay"
+    },
+    "offlineRefundHint": "Offline payments are not refunded through a payment channel. Return the funds to the customer offline first, then register the refund here. It is recorded as refunded when submitted; put the transfer reference in the refund reason.",
+    "offlineRefundRecorded": "Offline refund registered"
   },
   "detail": {
     "contact": "Contact",
@@ -332,6 +345,7 @@
     "serviceUrl": "API URL",
     "title": "Payment Settings",
     "unconfigured": "Not Configured",
-    "wechatNotifyPlaceholder": "WeChat Pay notify_url"
+    "wechatNotifyPlaceholder": "WeChat Pay notify_url",
+    "offlineHint": "Offline payments use no third party and have no callback. After verifying the funds, confirm the order in Subscriptions by registering the receipt voucher."
   }
 }

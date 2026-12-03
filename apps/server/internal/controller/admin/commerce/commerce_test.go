@@ -28,17 +28,34 @@ func TestOrderListResponsePreservesAPIContract(t *testing.T) {
 		Id: "1", OrderNo: "O1", TenantId: "tenant-a", TenantName: "Tenant A",
 		PackageId: "package-a", PackageName: "Package A", Subject: "subject",
 		AmountCents: 1200, Currency: "CNY", Months: 2, Status: 2,
-		PayMethod: "mockpay", PaidAt: "paid", CreatedAt: "created",
+		PayMethod: "offline", PaidAt: "paid", CreatedAt: "created",
 	}
 	got := orderListResponse(&model.CommerceOrderListOutput{Items: []model.CommerceOrderItem{item}, Total: 1})
 	want := &v1.CommerceOrderListRes{Items: []v1.CommerceOrderItem{{
 		Id: "1", OrderNo: "O1", TenantId: "tenant-a", TenantName: "Tenant A",
 		PackageId: "package-a", PackageName: "Package A", Subject: "subject",
 		AmountCents: 1200, Currency: "CNY", Months: 2, Status: 2,
-		PayMethod: "mockpay", PaidAt: "paid", CreatedAt: "created",
+		PayMethod: "offline", PaidAt: "paid", CreatedAt: "created",
 	}}, Total: 1}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("orderListResponse() = %#v, want %#v", got, want)
+	}
+}
+
+func TestPaymentListResponseExposesManualConfirmation(t *testing.T) {
+	item := model.CommercePaymentItem{
+		Id: "1", TenantId: "tenant-a", OrderId: "o1", OrderNo: "O1", Provider: "offline",
+		ProviderTradeNo: "BANK-1", AmountCents: 1200, Status: "success", PaidAt: "paid", CreatedAt: "created",
+		Remark: "对公转账", ConfirmedByName: "finance", ConfirmedAt: "confirmed",
+	}
+	got := paymentListResponse(&model.CommercePaymentListOutput{Items: []model.CommercePaymentItem{item}, Total: 1})
+	want := &v1.CommercePaymentListRes{Items: []v1.CommercePaymentItem{{
+		Id: "1", TenantId: "tenant-a", OrderId: "o1", OrderNo: "O1", Provider: "offline",
+		ProviderTradeNo: "BANK-1", AmountCents: 1200, Status: "success", PaidAt: "paid", CreatedAt: "created",
+		Remark: "对公转账", ConfirmedByName: "finance", ConfirmedAt: "confirmed",
+	}}, Total: 1}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("paymentListResponse() = %#v, want %#v", got, want)
 	}
 }
 

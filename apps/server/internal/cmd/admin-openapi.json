@@ -2230,17 +2230,24 @@
             "type": "string"
           },
           "provider": {
-            "default": "mockpay",
+            "default": "offline",
             "maxLength": 32,
             "type": "string"
           },
-          "providerTradeNo": {
+          "remark": {
+            "description": "收款备注，可选",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "voucherNo": {
+            "description": "收款凭证号，如银行流水号、转账单号；去首尾空格后 1-128 个字符",
             "maxLength": 128,
             "type": "string"
           }
         },
         "required": [
-          "orderId"
+          "orderId",
+          "voucherNo"
         ],
         "type": "object"
       },
@@ -2444,6 +2451,12 @@
             "format": "int64",
             "type": "integer"
           },
+          "confirmedAt": {
+            "type": "string"
+          },
+          "confirmedByName": {
+            "type": "string"
+          },
           "createdAt": {
             "type": "string"
           },
@@ -2463,6 +2476,9 @@
             "type": "string"
           },
           "providerTradeNo": {
+            "type": "string"
+          },
+          "remark": {
             "type": "string"
           },
           "status": {
@@ -57050,7 +57066,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "模拟支付租户订单",
+        "summary": "登记收款凭证并确认订单收款",
         "tags": [
           "商业化"
         ],

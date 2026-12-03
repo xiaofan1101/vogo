@@ -75,10 +75,12 @@ type CommerceOrderCloseInput struct {
 	OrderId string
 }
 
+// CommerceOrderPayInput 后台确认收款参数：VoucherNo 是收款凭证号，Remark 是可选备注。
 type CommerceOrderPayInput struct {
-	OrderId         string
-	Provider        string
-	ProviderTradeNo string
+	OrderId   string
+	Provider  string
+	VoucherNo string
+	Remark    string
 }
 
 type CommerceOrderPayOutput struct {
@@ -127,6 +129,9 @@ type CommercePaymentItem struct {
 	Status          string `json:"status"`
 	PaidAt          string `json:"paid_at"`
 	CreatedAt       string `json:"created_at"`
+	Remark          string `json:"remark"`
+	ConfirmedByName string `json:"confirmed_by_name"`
+	ConfirmedAt     string `json:"confirmed_at"`
 }
 
 type CommercePaymentChannelListOutput struct {

@@ -30,7 +30,7 @@ import (
 //   - 渠道没有这笔交易或已关闭：本地订单标为已关闭；
 //   - 渠道已付款：按付款确认履约（金额必须一致），不关单；
 //   - 渠道仍未关闭、已退款或查询失败：拒绝，稍后重试或人工核对。
-// 模拟支付和通用回调渠道没有远端交易，只关闭本地订单。
+// 线下收款和通用回调渠道没有远端交易，只关闭本地订单。
 
 // officialPaymentProviderCodes 是有远端交易、需要先关单的渠道。
 var officialPaymentProviderCodes = []string{"alipay", "wechat_pay"}
@@ -107,7 +107,7 @@ func (s *sCommerce) closeOrder(ctx context.Context, orderId string, configs []pa
 			if tradeNo == "" {
 				tradeNo = order.OrderNo
 			}
-			return s.completeOrderPayment(ctx, order.Id, cfg.Code, tradeNo)
+			return s.completeOrderPayment(ctx, order.Id, cfg.Code, tradeNo, nil)
 		}
 	}
 	status := commerceOrderStatusClosed

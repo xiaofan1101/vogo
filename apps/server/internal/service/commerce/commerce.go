@@ -7,7 +7,6 @@ import (
 	"crypto/subtle"
 	"database/sql"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -423,7 +422,12 @@ func (s *sCommerce) OrderCreate(ctx context.Context, req *model.CommerceOrderCre
 	return &model.CommerceOrderCreateOutput{Id: id, OrderNo: orderNo, AmountCents: amount}, nil
 }
 
+// OrderPay 后台确认订单收款：核实款项到账后登记收款凭证，订单按已支付开通。不向任何第三方发起请求。
 func (s *sCommerce) OrderPay(ctx context.Context, req *model.CommerceOrderPayInput) (*model.CommerceOrderPayOutput, error) {
+	voucherNo, remark, err := normalizeManualPaymentVoucher(req.VoucherNo, req.Remark)
+	if err != nil {
+		return nil, err
+	}
 	providerCfg, err := paymentProviderConfigFromCtx(ctx, req.Provider)
 	if err != nil {
 		return nil, err
@@ -434,22 +438,22 @@ func (s *sCommerce) OrderPay(ctx context.Context, req *model.CommerceOrderPayInp
 	if !providerCfg.ManualConfirm {
 		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "该支付渠道不允许后台手工确认")
 	}
-	providerTradeNo := strings.TrimSpace(req.ProviderTradeNo)
-	if providerTradeNo == "" {
-		providerTradeNo = req.OrderId
-	}
-	result, err := s.completeOrderPayment(ctx, req.OrderId, providerCfg.Code, providerTradeNo)
+	manual := &manualPaymentConfirmation{Remark: remark, ConfirmedBy: bizctx.UserID(ctx), ConfirmedByName: bizctx.Username(ctx)}
+	result, err := s.completeOrderPayment(ctx, req.OrderId, providerCfg.Code, voucherNo, manual)
 	if err != nil {
 		return nil, err
 	}
 	_ = systemservice.Audit().RecordPlatform(ctx, "commerce_order", "pay", req.OrderId, nil, map[string]interface{}{
-		"provider":        providerCfg.Code,
-		"providerTradeNo": providerTradeNo,
+		"provider":  providerCfg.Code,
+		"voucherNo": voucherNo,
+		"remark":    remark,
 	})
 	return result, nil
 }
 
-func (s *sCommerce) completeOrderPayment(ctx context.Context, orderId, provider, providerTradeNo string) (*model.CommerceOrderPayOutput, error) {
+// completeOrderPayment 记录一笔到账并开通订单。manual 非空表示后台登记收款凭证的手工确认：
+// 已支付订单不再重复登记，同一渠道的凭证号已登记过时拒绝；渠道回调传 nil，重复到达的回调按幂等成功返回。
+func (s *sCommerce) completeOrderPayment(ctx context.Context, orderId, provider, providerTradeNo string, manual *manualPaymentConfirmation) (*model.CommerceOrderPayOutput, error) {
 	callbackKey, err := NormalizePaymentCallbackKey(provider, providerTradeNo)
 	if err != nil {
 		return nil, err
@@ -481,6 +485,9 @@ func (s *sCommerce) completeOrderPayment(ctx context.Context, orderId, provider,
 		result.OrderId = order.Id
 		result.Status = order.Status
 		if order.Status == commerceOrderStatusPaid {
+			if manual != nil {
+				return commerceInputError("订单已支付，不能重复确认收款")
+			}
 			result.Status = commerceOrderStatusPaid
 			return nil
 		}
@@ -498,10 +505,10 @@ func (s *sCommerce) completeOrderPayment(ctx context.Context, orderId, provider,
 		}
 
 		now := time.Now().UTC()
-		rawPayload, _ := json.Marshal(map[string]string{
-			"provider":        strings.ToLower(provider),
-			"providerTradeNo": providerTradeNo,
-		})
+		rawPayload, err := orderPaymentRawPayload(provider, providerTradeNo, manual, now)
+		if err != nil {
+			return err
+		}
 		insertResult, err := tx.ExecContext(ctx, `
 			INSERT INTO public.tenant_payment
 				(id, tenant_id, order_id, provider, provider_trade_no, callback_id, amount_cents, status, raw_payload, paid_at, created_at)
@@ -517,6 +524,9 @@ func (s *sCommerce) completeOrderPayment(ctx context.Context, orderId, provider,
 			return err
 		}
 		if affected != 1 {
+			if manual != nil {
+				return commerceInputError("该收款凭证号已登记过，请核对后重新填写")
+			}
 			return gerror.New("支付回调标识已存在但订单尚未完成，请执行支付对账")
 		}
 
@@ -616,7 +626,7 @@ func (s *sCommerce) completeOrderPaymentByOrderNo(ctx context.Context, provider,
 	if order.AmountCents != amountCents {
 		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "支付金额与订单金额不一致")
 	}
-	return s.completeOrderPayment(ctx, order.Id, provider, providerTradeNo)
+	return s.completeOrderPayment(ctx, order.Id, provider, providerTradeNo, nil)
 }
 
 func (s *sCommerce) PaymentChannelList(ctx context.Context, req *model.CommercePaymentChannelListInput) (*model.CommercePaymentChannelListOutput, error) {
@@ -654,7 +664,10 @@ func (s *sCommerce) PaymentList(ctx context.Context, req *model.CommercePaymentL
 		Fields(`p.id, p.tenant_id, p.order_id, COALESCE(o.order_no, '') AS order_no,
 			p.provider, p.provider_trade_no, p.amount_cents, p.status,
 			COALESCE(to_char(p.paid_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS paid_at,
-			COALESCE(to_char(p.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at`).
+			COALESCE(to_char(p.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at,
+			COALESCE(p.raw_payload->>'remark', '') AS remark,
+			COALESCE(p.raw_payload->>'confirmedByName', '') AS confirmed_by_name,
+			COALESCE(p.raw_payload->>'confirmedAt', '') AS confirmed_at`).
 		OrderDesc("p.created_at").
 		Limit(offset, req.PageSize).
 		Scan(&items); err != nil {
@@ -898,6 +911,10 @@ func (s *sCommerce) PaymentCallback(ctx context.Context, req *model.CommercePaym
 	if !providerCfg.Enabled {
 		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "支付渠道未启用")
 	}
+	// 线下收款没有渠道回调，只能由后台登记收款凭证确认，回调入口不能绕过凭证登记。
+	if providerCfg.Code == offlinePaymentProviderCode {
+		return nil, commerceInputError("线下收款只能在后台登记收款凭证确认")
+	}
 	payload := paymentCallbackSignPayload{
 		AmountCents:     req.AmountCents,
 		Nonce:           req.Nonce,
@@ -927,7 +944,7 @@ func (s *sCommerce) PaymentCallback(ctx context.Context, req *model.CommercePaym
 		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "支付金额与订单金额不一致")
 	}
 
-	payRes, err := s.completeOrderPayment(ctx, req.OrderId, providerCfg.Code, req.ProviderTradeNo)
+	payRes, err := s.completeOrderPayment(ctx, req.OrderId, providerCfg.Code, req.ProviderTradeNo, nil)
 	if err != nil {
 		return nil, err
 	}

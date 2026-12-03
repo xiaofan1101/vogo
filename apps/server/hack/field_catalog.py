@@ -241,6 +241,8 @@ SOURCES={
  'deptName':['system:dept.name'], 'categoryName':['cms:doc-category.name'],
  'leaderUserName':['system:user.realName','system:user.username'],
  'createdByName':['system:user.realName','system:user.username'],
+ # 收款确认人是登记时的用户名快照，隐藏用户名的角色同样看不到它。
+ 'confirmedByName':['system:user.username'],
  'updatedByName':['system:user.realName','system:user.username'],
  'deletedByName':['system:user.realName','system:user.username'],
 }

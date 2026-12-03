@@ -82,12 +82,19 @@ const refundForm = reactive({
   requestId: '',
 });
 
+// 线下收款渠道：没有第三方交易，收款确认即登记凭证，退款需线下退回后登记。
+const OFFLINE_PROVIDER = 'offline';
+
+const refundOffline = ref(false);
+
 const payOpen = ref(false);
+const paying = ref(false);
 const payForm = reactive({
   orderId: '',
   orderNo: '',
   provider: '',
-  providerTradeNo: '',
+  remark: '',
+  voucherNo: '',
 });
 const invoiceStatusOpen = ref(false);
 const invoiceStatusForm = reactive({
@@ -133,6 +140,13 @@ const contractStatusMap = computed<Record<string, { color: string; text: string 
 const manualPaymentChannels = computed(() =>
   paymentChannels.value.filter((channel) => channel.manualConfirm),
 );
+
+const paymentProviderLabels = computed<Record<string, string>>(() => ({
+  alipay: $t('tenant.commerce.providerNames.alipay'),
+  generic_hmac: $t('tenant.commerce.providerNames.genericHmac'),
+  offline: $t('tenant.commerce.providerNames.offline'),
+  wechat_pay: $t('tenant.commerce.providerNames.wechatPay'),
+}));
 
 const orderColumns = computed(() => [
   { dataIndex: 'orderNo', title: $t('tenant.commerce.orderNo'), width: 190 },
@@ -187,6 +201,9 @@ const paymentColumns = computed(() => [
   },
   { dataIndex: 'amountCents', title: $t('tenant.commerce.amount'), width: 120 },
   { dataIndex: 'paidAt', title: $t('tenant.commerce.paidAt'), width: 180 },
+  { dataIndex: 'confirmedByName', title: $t('tenant.commerce.confirmedBy'), width: 120 },
+  { dataIndex: 'confirmedAt', title: $t('tenant.commerce.confirmedAt'), width: 180 },
+  { dataIndex: 'remark', title: $t('tenant.common.remark'), width: 220 },
   { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
 ]);
 
@@ -198,6 +215,18 @@ const refundColumns = computed(() => [
   { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
   { key: 'action', title: $t('tenant.common.actions'), width: 100 },
 ]);
+
+function paymentProviderLabel(code: string): string {
+  return paymentProviderLabels.value[code] || code;
+}
+
+function refundStatusHint(refund: CommerceApi.Refund): string {
+  if (refund.lastErrorCode) return $t('tenant.commerce.refundQueryFailed');
+  if (refund.provider === OFFLINE_PROVIDER && refund.status === 'success') {
+    return $t('tenant.commerce.offlineRefundRecorded');
+  }
+  return $t(`tenant.commerce.refundResult.${refund.status}`);
+}
 
 function refundStatusColor(status: CommerceApi.RefundStatus) {
   const colors = {
@@ -324,6 +353,7 @@ function openInvoice(order: CommerceApi.Order) {
 }
 
 function openRefund(order: CommerceApi.Order) {
+  refundOffline.value = order.payMethod === OFFLINE_PROVIDER;
   refundForm.orderId = order.id;
   refundForm.amountCents = order.amountCents;
   refundForm.reason = '';
@@ -332,6 +362,7 @@ function openRefund(order: CommerceApi.Order) {
 }
 
 function retryRefund(refund: CommerceApi.Refund) {
+  refundOffline.value = refund.provider === OFFLINE_PROVIDER;
   refundForm.orderId = refund.orderId;
   refundForm.amountCents = refund.amountCents;
   refundForm.reason = refund.reason;
@@ -346,7 +377,11 @@ async function handleRefund() {
   }
   const result = await createCommerceRefundApi(refundForm);
   if (result.status === 'success') {
-    message.success($t('tenant.commerce.refundSucceeded'));
+    message.success(
+      refundOffline.value
+        ? $t('tenant.commerce.offlineRefundRecorded')
+        : $t('tenant.commerce.refundSucceeded'),
+    );
   } else {
     message.info($t(`tenant.commerce.refundResult.${result.status}`));
   }
@@ -461,15 +496,18 @@ function updateContractStatus(contract: CommerceApi.Contract, status: string) {
 }
 
 function openPay(order: CommerceApi.Order) {
-  const firstChannel = manualPaymentChannels.value[0];
-  if (!firstChannel) {
+  const channels = manualPaymentChannels.value;
+  const defaultChannel =
+    channels.find((channel) => channel.code === OFFLINE_PROVIDER) ?? channels[0];
+  if (!defaultChannel) {
     message.warning($t('tenant.commerce.noManualChannel'));
     return;
   }
   payForm.orderId = order.id;
   payForm.orderNo = order.orderNo;
-  payForm.provider = firstChannel.code;
-  payForm.providerTradeNo = order.orderNo;
+  payForm.provider = defaultChannel.code;
+  payForm.voucherNo = '';
+  payForm.remark = '';
   payOpen.value = true;
 }
 
@@ -494,10 +532,25 @@ async function handlePay() {
     message.warning($t('tenant.commerce.selectPaymentChannel'));
     return;
   }
-  await payCommerceOrderApi(payForm.orderId, payForm.provider, payForm.providerTradeNo);
-  message.success($t('tenant.commerce.paymentConfirmSuccess'));
-  payOpen.value = false;
-  await loadData();
+  const voucherNo = payForm.voucherNo.trim();
+  if (!voucherNo) {
+    message.warning($t('tenant.commerce.validateVoucherNo'));
+    return;
+  }
+  paying.value = true;
+  try {
+    await payCommerceOrderApi({
+      orderId: payForm.orderId,
+      provider: payForm.provider,
+      remark: payForm.remark.trim(),
+      voucherNo,
+    });
+    message.success($t('tenant.commerce.paymentConfirmSuccess'));
+    payOpen.value = false;
+    await loadData();
+  } finally {
+    paying.value = false;
+  }
 }
 
 onMounted(async () => {
@@ -708,6 +761,18 @@ useFieldAccess('tenant:subscription');
                 <template v-if="column.dataIndex === 'amountCents'">
                   {{ money(record.amountCents) }}
                 </template>
+                <template v-if="column.dataIndex === 'provider'">
+                  {{ paymentProviderLabel(record.provider) }}
+                </template>
+                <template
+                  v-if="
+                    ['confirmedAt', 'confirmedByName', 'remark'].includes(
+                      column.dataIndex as string,
+                    )
+                  "
+                >
+                  {{ record[column.dataIndex as string] || '-' }}
+                </template>
               </template>
             </a-table>
           </a-tab-pane>
@@ -726,13 +791,7 @@ useFieldAccess('tenant:subscription');
                   {{ money(record.amountCents) }}
                 </template>
                 <template v-if="column.dataIndex === 'status'">
-                  <a-tooltip
-                    :title="
-                      record.lastErrorCode
-                        ? $t('tenant.commerce.refundQueryFailed')
-                        : $t(`tenant.commerce.refundResult.${record.status}`)
-                    "
-                  >
+                  <a-tooltip :title="refundStatusHint(record as CommerceApi.Refund)">
                     <a-tag :color="refundStatusColor(record.status)">
                       {{ $t(`tenant.commerce.refundStatus.${record.status}`) }}
                     </a-tag>
@@ -925,7 +984,18 @@ useFieldAccess('tenant:subscription');
         </a-form>
       </a-modal>
 
-      <a-modal v-model:open="payOpen" :title="$t('tenant.commerce.confirmPayment')" @ok="handlePay">
+      <a-modal
+        v-model:open="payOpen"
+        :confirm-loading="paying"
+        :title="$t('tenant.commerce.confirmPayment')"
+        @ok="handlePay"
+      >
+        <a-alert
+          class="mb-4"
+          :message="$t('tenant.commerce.confirmPaymentHint')"
+          show-icon
+          type="info"
+        />
         <a-form :label-col="{ span: 6 }">
           <a-form-item :label="$t('tenant.commerce.orderNo')">
             <a-input v-model:value="payForm.orderNo" disabled />
@@ -944,8 +1014,16 @@ useFieldAccess('tenant:subscription');
               </a-select-option>
             </a-select>
           </a-form-item>
-          <a-form-item :label="$t('tenant.commerce.channelTransactionNo')">
-            <a-input v-model:value="payForm.providerTradeNo" allow-clear />
+          <a-form-item :label="$t('tenant.commerce.voucherNo')" required>
+            <a-input
+              v-model:value="payForm.voucherNo"
+              allow-clear
+              :maxlength="128"
+              :placeholder="$t('tenant.commerce.voucherNoPlaceholder')"
+            />
+          </a-form-item>
+          <a-form-item :label="$t('tenant.common.remark')">
+            <a-textarea v-model:value="payForm.remark" :maxlength="500" :rows="3" show-count />
           </a-form-item>
         </a-form>
       </a-modal>
@@ -973,6 +1051,13 @@ useFieldAccess('tenant:subscription');
         :title="$t('tenant.commerce.createRefund')"
         @ok="handleRefund"
       >
+        <a-alert
+          v-if="refundOffline"
+          class="mb-4"
+          :message="$t('tenant.commerce.offlineRefundHint')"
+          show-icon
+          type="info"
+        />
         <a-form :label-col="{ span: 6 }">
           <a-form-item :label="$t('tenant.commerce.refundAmountCents')" required>
             <a-input-number v-model:value="refundForm.amountCents" :min="1" style="width: 100%" />

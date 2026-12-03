@@ -37,11 +37,24 @@ export namespace CommerceApi {
     orderId: string;
     orderNo: string;
     provider: string;
+    /** 渠道交易号；后台手工确认的收款为登记的收款凭证号 */
     providerTradeNo: string;
     amountCents: number;
     status: string;
     paidAt: string;
     createdAt: string;
+    /** 以下三项只在后台手工确认收款时有值 */
+    remark: string;
+    confirmedByName: string;
+    confirmedAt: string;
+  }
+
+  /** 后台确认收款：voucherNo 去首尾空格后 1-128 个字符，remark 不超过 500 个字符 */
+  export interface OrderPayParams {
+    orderId: string;
+    provider: string;
+    remark?: string;
+    voucherNo: string;
   }
 
   export interface PaymentChannel {
@@ -193,16 +206,12 @@ export async function closeCommerceOrderApi(orderId: string) {
   );
 }
 
-export async function payCommerceOrderApi(
-  orderId: string,
-  provider: string,
-  providerTradeNo?: string,
-) {
-  return requestClient.post('/admin/platform/commerce/order/pay', {
-    orderId,
-    provider,
-    providerTradeNo,
-  });
+/** 款项到账后登记收款凭证并确认订单收款，不向任何第三方发起请求 */
+export async function payCommerceOrderApi(data: CommerceApi.OrderPayParams) {
+  return requestClient.post<{ expireAt: string; orderId: string; status: number }>(
+    '/admin/platform/commerce/order/pay',
+    data,
+  );
 }
 
 export async function getCommercePaymentChannelListApi() {

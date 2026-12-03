@@ -13,7 +13,11 @@ import (
 	"vogo/internal/consts"
 )
 
-const defaultPaymentProviderCode = "mockpay"
+// offlinePaymentProviderCode 是线下收款渠道：客户线下转账，平台核实到账后在后台登记收款凭证确认，不对接任何第三方。
+const offlinePaymentProviderCode = "offline"
+
+// defaultPaymentProviderCode 是未指定渠道时使用的渠道。
+const defaultPaymentProviderCode = offlinePaymentProviderCode
 
 type paymentProviderConfig struct {
 	Code               string
@@ -57,9 +61,9 @@ var (
 			DefaultEnabled:       false,
 			DefaultManualConfirm: false,
 		},
-		"mockpay": {
-			Code:                 "mockpay",
-			Name:                 "模拟支付",
+		offlinePaymentProviderCode: {
+			Code:                 offlinePaymentProviderCode,
+			Name:                 "线下收款确认",
 			DefaultEnabled:       true,
 			DefaultManualConfirm: true,
 		},

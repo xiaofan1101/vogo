@@ -62,7 +62,7 @@ func TestOrderPaymentRefreshesTheTenantBrandPostgres(t *testing.T) {
 		t.Fatalf("setup: logo = %q err=%v", profile.Brand.Logo, err)
 	}
 
-	if _, err := (&sCommerce{}).completeOrderPayment(ctx, orderID, "manual", "TN"+suffix); err != nil {
+	if _, err := (&sCommerce{}).completeOrderPayment(ctx, orderID, "manual", "TN"+suffix, nil); err != nil {
 		t.Fatal(err)
 	}
 	profile, err := systemconfig.Config().PublicProfileForTenant(ctx, tenantID)

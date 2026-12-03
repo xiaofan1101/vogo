@@ -1,6 +1,7 @@
 package commerce
 
 import (
+	"encoding/json"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -8,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gogf/gf/v2/test/gtest"
 
@@ -25,14 +27,14 @@ func TestCommerceOrderNoIsDeterministicAndTenantAware(t *testing.T) {
 
 func TestNormalizePaymentCallbackKey(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		key, err := NormalizePaymentCallbackKey(" MockPay ", " TRADE-001 ")
+		key, err := NormalizePaymentCallbackKey(" Offline ", " TRADE-001 ")
 		t.AssertNil(err)
-		t.Assert(key, "mockpay:TRADE-001")
+		t.Assert(key, "offline:TRADE-001")
 
 		_, err = NormalizePaymentCallbackKey("", "TRADE-001")
 		t.AssertNE(err, nil)
 
-		_, err = NormalizePaymentCallbackKey("mockpay", "")
+		_, err = NormalizePaymentCallbackKey("offline", "")
 		t.AssertNE(err, nil)
 	})
 }
@@ -57,7 +59,7 @@ func TestPaymentCallbackSignatureVerification(t *testing.T) {
 			AmountCents:     9900,
 			Nonce:           "n-1",
 			OrderId:         "order-1",
-			Provider:        "mockpay",
+			Provider:        "generic_hmac",
 			ProviderTradeNo: "trade-1",
 			Timestamp:       "2026-05-17T10:00:00Z",
 		}
@@ -71,7 +73,7 @@ func TestPaymentCallbackSignatureVerification(t *testing.T) {
 
 func TestNormalizePaymentProviderCode(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		t.Assert(normalizePaymentProviderCode(""), "mockpay")
+		t.Assert(normalizePaymentProviderCode(""), "offline")
 		t.Assert(normalizePaymentProviderCode(" WeChat-Pay "), "wechat_pay")
 		t.Assert(normalizePaymentProviderCode("generic hmac"), "generic_hmac")
 	})
@@ -79,11 +81,15 @@ func TestNormalizePaymentProviderCode(t *testing.T) {
 
 func TestDefaultPaymentProviderConfig(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		mockpay, err := defaultPaymentProviderConfig("mockpay")
+		offline, err := defaultPaymentProviderConfig("")
 		t.AssertNil(err)
-		t.Assert(mockpay.Code, "mockpay")
-		t.Assert(mockpay.Enabled, true)
-		t.Assert(mockpay.ManualConfirm, true)
+		t.Assert(offline.Code, "offline")
+		t.Assert(offline.Name, "线下收款确认")
+		t.Assert(offline.Enabled, true)
+		t.Assert(offline.ManualConfirm, true)
+
+		_, err = defaultPaymentProviderConfig("mockpay")
+		t.AssertNE(err, nil)
 
 		alipay, err := defaultPaymentProviderConfig("alipay")
 		t.AssertNil(err)
@@ -92,6 +98,53 @@ func TestDefaultPaymentProviderConfig(t *testing.T) {
 
 		_, err = defaultPaymentProviderConfig("unknown")
 		t.AssertNE(err, nil)
+	})
+}
+
+func TestManualPaymentVoucherIsRequiredAndBounded(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		voucherNo, remark, err := normalizeManualPaymentVoucher("  BANK-20261203-001 ", "  对公转账  ")
+		t.AssertNil(err)
+		t.Assert(voucherNo, "BANK-20261203-001")
+		t.Assert(remark, "对公转账")
+
+		for _, blank := range []string{"", "   ", "\t\n"} {
+			_, _, err = normalizeManualPaymentVoucher(blank, "")
+			t.AssertNE(err, nil)
+		}
+
+		// 上限按字符计：128 个汉字可以，129 个不行；首尾空格不计入。
+		voucherNo, _, err = normalizeManualPaymentVoucher(" "+strings.Repeat("流", 128)+" ", "")
+		t.AssertNil(err)
+		t.Assert(utf8.RuneCountInString(voucherNo), 128)
+		_, _, err = normalizeManualPaymentVoucher(strings.Repeat("流", 129), "")
+		t.AssertNE(err, nil)
+
+		_, remark, err = normalizeManualPaymentVoucher("V1", strings.Repeat("备", 500))
+		t.AssertNil(err)
+		t.Assert(utf8.RuneCountInString(remark), 500)
+		_, _, err = normalizeManualPaymentVoucher("V1", strings.Repeat("备", 501))
+		t.AssertNE(err, nil)
+	})
+}
+
+func TestOrderPaymentRawPayloadRecordsManualConfirmation(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		at := time.Date(2026, 12, 3, 8, 9, 10, 123, time.UTC)
+		raw, err := orderPaymentRawPayload("Offline", "BANK-1", &manualPaymentConfirmation{Remark: "到账", ConfirmedBy: 7, ConfirmedByName: "finance"}, at)
+		t.AssertNil(err)
+		var payload map[string]string
+		t.AssertNil(json.Unmarshal(raw, &payload))
+		t.Assert(payload, map[string]string{
+			"provider": "offline", "providerTradeNo": "BANK-1", "remark": "到账",
+			"confirmedBy": "7", "confirmedByName": "finance", "confirmedAt": "2026-12-03T08:09:10Z",
+		})
+
+		raw, err = orderPaymentRawPayload("wechat_pay", "wx-1", nil, at)
+		t.AssertNil(err)
+		payload = nil
+		t.AssertNil(json.Unmarshal(raw, &payload))
+		t.Assert(payload, map[string]string{"provider": "wechat_pay", "providerTradeNo": "wx-1"})
 	})
 }
 

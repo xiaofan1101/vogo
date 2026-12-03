@@ -278,11 +278,11 @@ func TestTenantRestoreRewriterRewritesPublicUniqueKeys(t *testing.T) {
 
 		orders, err := rewriter.rewriteRows("tenant_order", json.RawMessage(`[{"id":"ord_1","tenant_id":"tenant_a","order_no":"ORD001"}]`))
 		t.AssertNil(err)
-		payments, err := rewriter.rewriteRows("tenant_payment", json.RawMessage(`[{"id":"pay_1","tenant_id":"tenant_a","order_id":"ord_1","provider":"mockpay","provider_trade_no":"trade_1","callback_id":"mockpay:trade_1"}]`))
+		payments, err := rewriter.rewriteRows("tenant_payment", json.RawMessage(`[{"id":"pay_1","tenant_id":"tenant_a","order_id":"ord_1","provider":"offline","provider_trade_no":"trade_1","callback_id":"offline:trade_1"}]`))
 		t.AssertNil(err)
 
 		t.Assert(string(orders), `[{"id":"1001","order_no":"ORD001-tenant_b","tenant_id":"tenant_b"}]`)
-		t.Assert(string(payments), `[{"callback_id":"mockpay:trade_1-tenant_b","id":"1002","order_id":"1001","provider":"mockpay","provider_trade_no":"trade_1-tenant_b","tenant_id":"tenant_b"}]`)
+		t.Assert(string(payments), `[{"callback_id":"offline:trade_1-tenant_b","id":"1002","order_id":"1001","provider":"offline","provider_trade_no":"trade_1-tenant_b","tenant_id":"tenant_b"}]`)
 	})
 }
 

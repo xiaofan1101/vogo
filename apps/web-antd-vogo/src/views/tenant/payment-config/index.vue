@@ -22,7 +22,7 @@ const forms = reactive<Record<string, PaymentConfigForm>>({});
 
 const providerTabs = computed(() =>
   configs.value.filter((item) =>
-    ['alipay', 'generic_hmac', 'mockpay', 'wechat_pay'].includes(item.code),
+    ['alipay', 'generic_hmac', 'offline', 'wechat_pay'].includes(item.code),
   ),
 );
 
@@ -252,7 +252,11 @@ onMounted(() => {
           </a-form-item>
         </template>
 
-        <template v-if="activeCode === 'generic_hmac' || activeCode === 'mockpay'">
+        <a-form-item v-if="activeCode === 'offline'" :wrapper-col="{ offset: 5, span: 14 }">
+          <a-alert :message="$t('tenant.paymentConfig.offlineHint')" show-icon type="info" />
+        </a-form-item>
+
+        <template v-if="activeCode === 'generic_hmac'">
           <a-form-item :label="$t('tenant.paymentConfig.callbackSecret')">
             <div class="space-y-2">
               <a-tag :color="secretColor(currentConfig?.callbackSecretConfigured)">

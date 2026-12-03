@@ -83,12 +83,14 @@ type CommerceOrderCreateRes struct {
 	AmountCents int64  `json:"amountCents"`
 }
 
-// CommerceOrderPayReq 订单模拟支付请求
+// CommerceOrderPayReq 后台确认订单收款请求：核实款项到账后登记收款凭证，订单按已支付开通。
+// 凭证号（如银行流水号、转账单号）作为该渠道的交易号保存在支付流水中，同一渠道的凭证号不能重复登记。
 type CommerceOrderPayReq struct {
-	g.Meta          `path:"/order/pay" method:"post" tags:"商业化" summary:"模拟支付租户订单"`
-	OrderId         string `json:"orderId" v:"required|max-length:32#订单ID不能为空|订单ID不能超过32个字符"`
-	Provider        string `json:"provider" v:"max-length:32#支付渠道不能超过32个字符" d:"mockpay"`
-	ProviderTradeNo string `json:"providerTradeNo" v:"max-length:128#支付流水号不能超过128个字符"`
+	g.Meta    `path:"/order/pay" method:"post" tags:"商业化" summary:"登记收款凭证并确认订单收款"`
+	OrderId   string `json:"orderId" v:"required|max-length:32#订单ID不能为空|订单ID不能超过32个字符"`
+	Provider  string `json:"provider" v:"max-length:32#支付渠道不能超过32个字符" d:"offline"`
+	VoucherNo string `json:"voucherNo" v:"required|max-length:128#收款凭证号不能为空|收款凭证号不能超过128个字符" dc:"收款凭证号，如银行流水号、转账单号；去首尾空格后 1-128 个字符"`
+	Remark    string `json:"remark" v:"max-length:500#收款备注不能超过500个字符" dc:"收款备注，可选"`
 }
 
 // CommerceOrderCloseReq 关闭待支付订单请求。官方渠道先关闭渠道交易并查单确认；渠道已付款时按付款确认履约。
@@ -229,7 +231,8 @@ type CommercePaymentConfigSaveReq struct {
 // CommercePaymentConfigSaveRes 保存支付配置响应
 type CommercePaymentConfigSaveRes struct{}
 
-// CommercePaymentItem 支付流水列表项
+// CommercePaymentItem 支付流水列表项。后台手工确认的收款，providerTradeNo 是登记的收款凭证号，
+// remark、confirmedByName、confirmedAt 是登记时的备注、确认人用户名快照和确认时间；渠道回调到账的流水这三项为空。
 type CommercePaymentItem struct {
 	Id              string `json:"id"`
 	TenantId        string `json:"tenantId"`
@@ -241,6 +244,9 @@ type CommercePaymentItem struct {
 	Status          string `json:"status"`
 	PaidAt          string `json:"paidAt"`
 	CreatedAt       string `json:"createdAt"`
+	Remark          string `json:"remark"`
+	ConfirmedByName string `json:"confirmedByName"`
+	ConfirmedAt     string `json:"confirmedAt"`
 }
 
 // CommerceRefundListReq 退款列表请求

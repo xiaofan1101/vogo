@@ -92,15 +92,14 @@
     "attachmentUrl": "附件URL",
     "autoRenew": "自动续费",
     "channel": "渠道",
-    "channelTransaction": "渠道流水",
-    "channelTransactionNo": "渠道流水号",
+    "channelTransaction": "交易号/凭证号",
     "close": "已关闭",
     "confirmContractTransition": "确认将合同 {name} 流转为「{status}」？",
     "closeOrder": "关闭订单",
     "closeOrderConfirm": "关闭订单 {orderNo}？支付宝、微信渠道会先关闭渠道交易，关闭后客户无法再付款；如果渠道上已经付款，会按付款确认开通。",
     "closeOrderSuccess": "订单已关闭",
     "closeOrderPaid": "渠道上已付款，已按付款确认开通",
-    "confirmPayment": "确认支付",
+    "confirmPayment": "确认收款",
     "contract": "合同",
     "contractDefaultName": "{tenant}-{package}-合同",
     "contractName": "合同名称",
@@ -138,7 +137,7 @@
     "orders": "订单",
     "paid": "已支付",
     "paidAt": "支付时间",
-    "paymentConfirmSuccess": "支付确认成功",
+    "paymentConfirmSuccess": "收款已确认",
     "paymentChannel": "支付渠道",
     "paymentPending": "待支付",
     "payments": "支付流水",
@@ -188,7 +187,21 @@
       "abnormal": "请先在微信商户平台处理退款异常，系统将继续查询结果。"
     },
     "refundSucceeded": "退款成功",
-    "refundQueryFailed": "暂未查询到渠道最新结果，系统将继续重试；请检查支付渠道配置。"
+    "refundQueryFailed": "暂未查询到渠道最新结果，系统将继续重试；请检查支付渠道配置。",
+    "confirmPaymentHint": "请先核实款项已到账，再登记收款凭证；确认后订单立即开通，同一凭证号只能登记一次。",
+    "voucherNo": "收款凭证号",
+    "voucherNoPlaceholder": "银行流水号或转账单号",
+    "validateVoucherNo": "请填写收款凭证号",
+    "confirmedBy": "确认人",
+    "confirmedAt": "确认时间",
+    "providerNames": {
+      "alipay": "支付宝",
+      "genericHmac": "通用 HMAC 支付",
+      "offline": "线下收款确认",
+      "wechatPay": "微信支付"
+    },
+    "offlineRefundHint": "线下收款的订单不会原路退回。请先通过线下方式把款项退给客户，再在此登记；提交后直接记为已退款，转账单号可写在退款原因中。",
+    "offlineRefundRecorded": "线下退款已登记"
   },
   "detail": {
     "contact": "联系人",
@@ -332,6 +345,7 @@
     "serviceUrl": "接口地址",
     "title": "支付配置",
     "unconfigured": "未配置",
-    "wechatNotifyPlaceholder": "微信支付 notify_url"
+    "wechatNotifyPlaceholder": "微信支付 notify_url",
+    "offlineHint": "线下收款不对接第三方，也没有回调：平台核实到账后，在“订阅订单”中登记收款凭证确认收款。"
   }
 }

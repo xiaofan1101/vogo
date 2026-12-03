@@ -7446,7 +7446,7 @@
           "defaultMode": "readonly",
           "fixedReason": "",
           "group": "business",
-          "name": "Confirmed at",
+          "name": "确认时间",
           "nameEn": "Confirmed at",
           "output": true,
           "sensitive": false,
@@ -27223,16 +27223,17 @@
         },
         {
           "allowedModes": ["hidden", "readonly", "editable"],
-          "code": "providerTradeNo",
-          "column": "",
+          "code": "remark",
+          "column": "remark",
           "columnPath": [],
           "defaultMode": "editable",
           "fixedReason": "",
           "group": "business",
-          "name": "服务商交易号",
-          "nameEn": "Provider trade no",
+          "name": "备注",
+          "nameEn": "Remark",
           "output": false,
           "sensitive": false,
+          "sources": [],
           "writable": true
         },
         {
@@ -27289,6 +27290,20 @@
           "group": "business",
           "name": "单价（分）",
           "nameEn": "Unit amount cents",
+          "output": false,
+          "sensitive": false,
+          "writable": true
+        },
+        {
+          "allowedModes": ["hidden", "readonly", "editable"],
+          "code": "voucherNo",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "editable",
+          "fixedReason": "",
+          "group": "business",
+          "name": "收款凭证号",
+          "nameEn": "Voucher no",
           "output": false,
           "sensitive": false,
           "writable": true
@@ -27362,20 +27377,6 @@
           "group": "fixed",
           "name": "记录 ID",
           "nameEn": "Id",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "remark",
-          "column": "remark",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "备注",
-          "nameEn": "Remark",
           "output": false,
           "sensitive": false,
           "writable": false
@@ -27826,6 +27827,35 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
+          "code": "confirmedAt",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "确认时间",
+          "nameEn": "Confirmed at",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "confirmedByName",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "确认人",
+          "nameEn": "Confirmed by name",
+          "output": true,
+          "sensitive": false,
+          "sources": ["system:user.username"],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
           "code": "orderId",
           "column": "order_id",
           "columnPath": [],
@@ -27896,6 +27926,20 @@
           "output": true,
           "sensitive": false,
           "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "remark",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "备注",
+          "nameEn": "Remark",
+          "output": true,
+          "sensitive": false,
           "writable": false
         },
         {
@@ -31296,12 +31340,15 @@
       "operation": "CommercePaymentList",
       "outputs": {
         "items[].amountCents": "tenant:payment.amountCents",
+        "items[].confirmedAt": "tenant:payment.confirmedAt",
+        "items[].confirmedByName": "tenant:payment.confirmedByName",
         "items[].createdAt": "tenant:payment.createdAt",
         "items[].orderId": "tenant:payment.orderId",
         "items[].orderNo": "tenant:payment.orderNo",
         "items[].paidAt": "tenant:payment.paidAt",
         "items[].provider": "tenant:payment.provider",
         "items[].providerTradeNo": "tenant:payment.providerTradeNo",
+        "items[].remark": "tenant:payment.remark",
         "items[].status": "tenant:payment.status"
       },
       "queries": {
@@ -33362,7 +33409,8 @@
       "inputs": {
         "orderId": "tenant:order.orderId",
         "provider": "tenant:order.provider",
-        "providerTradeNo": "tenant:order.providerTradeNo"
+        "remark": "tenant:order.remark",
+        "voucherNo": "tenant:order.voucherNo"
       },
       "operation": "CommerceOrderPay",
       "outputs": {

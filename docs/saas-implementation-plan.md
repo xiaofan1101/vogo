@@ -377,13 +377,13 @@
 - 已实现订阅、订单、支付流水、发票、合同表和平台前端页面。
 - 已实现发票 `applied -> issued/rejected -> voided` 状态流转，开具发票必须填写发票号码，非法状态流转由后端拒绝。
 - 已实现合同 `draft/rejected -> reviewing -> approved/rejected -> signed/archived` 审批和归档流转，合同保存接口不能直接绕过审核状态。
-- 已实现模拟支付确认和公开支付回调入口，回调使用 HMAC-SHA256 签名校验，并用 `provider:providerTradeNo` 做幂等键，避免重复支付回调重复续期。
+- 已实现线下收款确认（后台登记收款凭证号与可选备注，凭证号写入支付流水交易号，同一渠道不可重复登记）和公开支付回调入口，回调使用 HMAC-SHA256 签名校验，并用 `provider:providerTradeNo` 做幂等键，避免重复支付回调重复续期。
 - 已新增支付渠道 adapter 配置，后台可查询启用渠道，手工确认只允许 `manualConfirm=true` 的渠道，渠道回调统一走对应渠道密钥验签。
 - 已实现电子发票文件元数据，发票开具时可写入附件 ID 和电子文件 URL，发票列表可查看电子文件入口。
 - 已实现平台退款记录和退款金额校验，防止超过订单可退金额。
 - 已实现支付流水本地对账，按订单金额和支付状态生成 `matched/mismatch` 对账记录。
 - 已实现支付宝/微信官方通道接入：支付宝使用 OpenAPI RSA2 签名请求、支付宝公钥验签响应和异步通知；微信支付使用 API v3 `WECHATPAY2-SHA256-RSA2048` 请求签名、平台公钥验签响应/通知、APIv3 Key 解密通知资源；平台退款会触发原路退款，对账会主动查单。
-- 已实现平台支付配置页面和后端专用接口，支付宝/微信/模拟支付配置写入平台租户 `sys_config`；存储值统一走 AES-GCM 加密，AES Key 暂放配置文件 `payment.configAesKey`，敏感字段保存后仅返回配置状态。
+- 已实现平台支付配置页面和后端专用接口，支付宝/微信/线下收款配置写入平台租户 `sys_config`；存储值统一走 AES-GCM 加密，AES Key 暂放配置文件 `payment.configAesKey`，敏感字段保存后仅返回配置状态。
 - 已把套餐补充 `monthly_price_cents`，订单可使用套餐单价或手动单价。
 - 待联调：支付宝/微信真实商户参数、沙箱/生产环境、公网 `notify_url` 和回包验签材料；生产部署时需要把 `payment.configAesKey` 迁移到 KMS/Secret 管理。
 

@@ -99,7 +99,9 @@ describe('profile lock screen setting', () => {
     const host = await mountSetting(false, 15);
 
     expect(host.textContent).toContain('core.profile.lockScreenManagedByAdmin');
-    expect(host.textContent).toContain('core.profile.autoLockLimit{"minutes":15}');
+    expect(host.textContent).toContain(
+      'core.profile.autoLockLimit{"duration":"system.texts.lockScreenDurationMinutes{\\"value\\":15}"}',
+    );
     expect(host.querySelector('input[type="radio"]')).toBeNull();
 
     host
@@ -109,11 +111,13 @@ describe('profile lock screen setting', () => {
     const labels = [...document.querySelectorAll('.ant-select-item-option')].map(
       (item) => item.textContent,
     );
+    const after = (minutes: number) =>
+      `system.texts.lockScreenAutoLockAfter{"duration":"system.texts.lockScreenDurationMinutes{\\"value\\":${minutes}}"}`;
     expect(labels).toEqual([
-      'core.profile.autoLockFollowTenant{"value":"system.texts.lockScreenAutoLockAfter{\\"minutes\\":15}"}',
-      'system.texts.lockScreenAutoLockAfter{"minutes":5}',
-      'system.texts.lockScreenAutoLockAfter{"minutes":10}',
-      'system.texts.lockScreenAutoLockAfter{"minutes":15}',
+      `core.profile.autoLockFollowTenant{"value":${JSON.stringify(after(15))}}`,
+      after(5),
+      after(10),
+      after(15),
     ]);
     document.querySelectorAll<HTMLElement>('.ant-select-item-option')[1]!.click();
     await settle();

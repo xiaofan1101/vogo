@@ -73,6 +73,7 @@ func TestConfigDefinitionValidation(t *testing.T) {
 		{LockScreenAllowUserOverrideKey, "true", true},
 		{LockScreenAutoLockMinutesKey, "0", true},
 		{LockScreenAutoLockMinutesKey, "15", true},
+		{LockScreenAutoLockMinutesKey, "480", true},
 		{LockScreenAutoLockMinutesKey, "7", false},
 		{"brand.logo", "/static/logo.png", true},
 		{"brand.logo", "", true},

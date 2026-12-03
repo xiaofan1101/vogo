@@ -80,7 +80,7 @@
     "lockScreenCustom": "Choose my own",
     "lockScreenSaved": "Lock screen settings saved",
     "autoLockFollowTenant": "Use the administrator's setting ({value})",
-    "autoLockLimit": "Your administrator requires locking within {minutes} minutes of inactivity. You can only choose a shorter time.",
+    "autoLockLimit": "Your administrator requires locking within {duration} of inactivity. You can only choose a shorter time.",
     "newPassword": "New Password",
     "newPasswordPlaceholder": "Enter a new password",
     "notificationUpdated": "Notification preferences updated",

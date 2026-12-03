@@ -5,7 +5,7 @@ import { onScopeDispose, ref, watch } from 'vue';
 import { $t } from '#/locales';
 
 /** 自动锁屏可选的分钟数，与后端配置项 lockScreen.autoLockMinutes 的选项一致；0 表示不自动锁屏。 */
-export const AUTO_LOCK_MINUTES_OPTIONS = [0, 5, 10, 15, 30, 60] as const;
+export const AUTO_LOCK_MINUTES_OPTIONS = [0, 5, 10, 15, 30, 60, 120, 180, 240, 300, 480] as const;
 
 /** 当前用户生效的自动锁屏分钟数：进入后台时读取，个人中心保存后更新。 */
 export const autoLockMinutes = ref(0);
@@ -18,11 +18,22 @@ const CHECK_INTERVAL_MS = 10_000;
 /** 最近操作时间最多每 5 秒写一次存储，避免鼠标移动时频繁写入。 */
 const SHARE_INTERVAL_MS = 5000;
 const MS_PER_MINUTE = 60_000;
+const MINUTES_PER_HOUR = 60;
+/** 从 2 小时起按小时显示：60 分钟仍写分钟，英文也不用处理 1 hour 的单数。 */
+const MIN_HOURS_SHOWN_IN_HOURS = 2;
 const ACTIVITY_EVENTS = ['keydown', 'pointerdown', 'pointermove', 'scroll', 'touchstart', 'wheel'];
+
+/** 自动锁屏时长的文字：2 小时及以上的整小时写成小时（如 480 写成 8 小时），更短的写成分钟；与后端提示的写法一致。 */
+export function autoLockDurationLabel(minutes: number): string {
+  const hours = minutes / MINUTES_PER_HOUR;
+  return Number.isInteger(hours) && hours >= MIN_HOURS_SHOWN_IN_HOURS
+    ? $t('system.texts.lockScreenDurationHours', { value: hours })
+    : $t('system.texts.lockScreenDurationMinutes', { value: minutes });
+}
 
 export function autoLockMinutesLabel(minutes: number): string {
   return minutes > 0
-    ? $t('system.texts.lockScreenAutoLockAfter', { minutes })
+    ? $t('system.texts.lockScreenAutoLockAfter', { duration: autoLockDurationLabel(minutes) })
     : $t('system.texts.lockScreenAutoLockOff');
 }
 

@@ -2,6 +2,7 @@ package config
 
 import (
 	"context"
+	"fmt"
 	"strconv"
 )
 
@@ -72,6 +73,16 @@ func AutoLockMinutesAllowed(tenantMinutes, minutes int) bool {
 		return false
 	}
 	return tenantMinutes == 0 || (minutes > 0 && minutes <= tenantMinutes)
+}
+
+// AutoLockDurationText 把自动锁屏分钟数写成提示文字，与前端选项的写法一致：
+// 2 小时及以上的整小时写成小时（如 480 分钟写成 8 小时），更短的写成分钟。
+func AutoLockDurationText(minutes int) string {
+	const minutesPerHour = 60
+	if minutes >= 2*minutesPerHour && minutes%minutesPerHour == 0 {
+		return fmt.Sprintf("%d 小时", minutes/minutesPerHour)
+	}
+	return fmt.Sprintf("%d 分钟", minutes)
 }
 
 // ValidateLockScreenSettings 用系统配置页的同一套规则校验用户自己的锁屏背景设置。

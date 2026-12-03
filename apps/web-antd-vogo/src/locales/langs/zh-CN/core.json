@@ -80,7 +80,7 @@
     "lockScreenCustom": "自己设置",
     "lockScreenSaved": "锁屏设置已保存",
     "autoLockFollowTenant": "跟随管理员设置（{value}）",
-    "autoLockLimit": "管理员要求无操作 {minutes} 分钟内锁屏，个人只能设得更短",
+    "autoLockLimit": "管理员要求无操作 {duration}内锁屏，个人只能设得更短",
     "newPassword": "新密码",
     "newPasswordPlaceholder": "请输入新密码",
     "notificationUpdated": "通知偏好已更新",

@@ -124,7 +124,7 @@ var definitions = []Definition{
 	{Key: "upload.allowedExt", Group: "upload", Name: "允许文件后缀", Remark: "逗号分隔，留空表示不限制", Kind: KindText, Default: ".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip", Inherit: true, TenantLimit: LimitSubsetOfPlatform},
 	{Key: "upload.signUrlExpireSeconds", Group: "upload", Name: "签名链接有效秒数", Remark: "私有文件临时访问链接有效时间，最长 1 小时", Kind: KindNumber, Default: "300", Min: 60, Max: 3600, Inherit: true, TenantLimit: LimitAtMostPlatform},
 
-	{Key: LockScreenAutoLockMinutesKey, Group: LockScreenGroup, Name: "无操作自动锁屏", Remark: "超过这段时间没有操作就自动锁屏；用户可以在个人中心改成更短的时间", Kind: KindSelect, Default: "0", Options: []string{"0", "5", "10", "15", "30", "60"}, Inherit: true},
+	{Key: LockScreenAutoLockMinutesKey, Group: LockScreenGroup, Name: "无操作自动锁屏", Remark: "超过这段时间没有操作就自动锁屏；用户可以在个人中心改成更短的时间", Kind: KindSelect, Default: "0", Options: []string{"0", "5", "10", "15", "30", "60", "120", "180", "240", "300", "480"}, Inherit: true},
 	{Key: LockScreenBackgroundModeKey, Group: LockScreenGroup, Name: "锁屏背景", Remark: "跟随主题色、使用下方的颜色，或播放图库图片", Kind: KindSelect, Default: LockScreenModeTheme, Options: []string{LockScreenModeTheme, LockScreenModeColor, LockScreenModeGallery}, Inherit: true},
 	{Key: LockScreenBackgroundColorKey, Group: LockScreenGroup, Name: "锁屏背景色", Remark: "锁屏背景为颜色时使用，留空跟随主题色", Kind: KindColor, Inherit: true},
 	{Key: LockScreenPlayModeKey, Group: LockScreenGroup, Name: "图库播放方式", Remark: "固定一张、按顺序或随机播放图库中启用的图片", Kind: KindSelect, Default: LockScreenPlaySequential, Options: []string{LockScreenPlayFixed, LockScreenPlaySequential, LockScreenPlayRandom}, Inherit: true},

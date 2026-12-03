@@ -7,7 +7,12 @@ import { message } from 'ant-design-vue';
 
 import { getLockScreenPreferencesApi, saveLockScreenPreferencesApi } from '#/api/core/lock-screen';
 import LockScreenImagePicker from '#/components/lock-screen-image-picker.vue';
-import { allowedAutoLockMinutes, autoLockMinutes, autoLockMinutesLabel } from '#/layouts/auto-lock';
+import {
+  allowedAutoLockMinutes,
+  autoLockDurationLabel,
+  autoLockMinutes,
+  autoLockMinutesLabel,
+} from '#/layouts/auto-lock';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'ProfileLockScreenSetting' });
@@ -92,7 +97,9 @@ async function save() {
       <a-form-item
         :extra="
           tenantAutoLock > 0
-            ? $t('core.profile.autoLockLimit', { minutes: tenantAutoLock })
+            ? $t('core.profile.autoLockLimit', {
+                duration: autoLockDurationLabel(tenantAutoLock),
+              })
             : undefined
         "
         :label="$t('system.texts.lockScreenAutoLockMinutes')"

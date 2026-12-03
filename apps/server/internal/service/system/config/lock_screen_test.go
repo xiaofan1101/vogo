@@ -10,7 +10,12 @@ func TestAutoLockMinutesAllowed(t *testing.T) {
 	}{
 		{0, 0, true},
 		{0, 60, true},
+		{0, 480, true},
 		{0, 7, false},
+		{0, 90, false},
+		{240, 180, true},
+		{240, 240, true},
+		{240, 300, false},
 		{15, 5, true},
 		{15, 15, true},
 		{15, 30, false},
@@ -19,6 +24,15 @@ func TestAutoLockMinutesAllowed(t *testing.T) {
 	} {
 		if got := AutoLockMinutesAllowed(tc.tenant, tc.minutes); got != tc.ok {
 			t.Fatalf("tenant=%d minutes=%d: want %v, got %v", tc.tenant, tc.minutes, tc.ok, got)
+		}
+	}
+}
+
+// 提示文字里的时长与前端选项的写法一致：2 小时及以上的整小时写成小时，更短的写成分钟。
+func TestAutoLockDurationText(t *testing.T) {
+	for minutes, want := range map[int]string{5: "5 分钟", 60: "60 分钟", 120: "2 小时", 480: "8 小时"} {
+		if got := AutoLockDurationText(minutes); got != want {
+			t.Fatalf("%d minutes: want %q, got %q", minutes, want, got)
 		}
 	}
 }

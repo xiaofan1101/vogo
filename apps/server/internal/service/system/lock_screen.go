@@ -171,7 +171,7 @@ func (s *sLockScreen) SavePreferences(ctx context.Context, input model.LockScree
 	}
 	if minutes := input.AutoLockMinutes; minutes != nil && !systemconfig.AutoLockMinutesAllowed(tenantSettings.AutoLockMinutes, *minutes) {
 		if tenantSettings.AutoLockMinutes > 0 {
-			return inputerror.Invalid(fmt.Sprintf("自动锁屏时间不能超过管理员设置的 %d 分钟，也不能关闭", tenantSettings.AutoLockMinutes))
+			return inputerror.Invalid(fmt.Sprintf("自动锁屏时间不能超过管理员设置的 %s，也不能关闭", systemconfig.AutoLockDurationText(tenantSettings.AutoLockMinutes)))
 		}
 		return inputerror.Invalid("自动锁屏时间的取值无效")
 	}

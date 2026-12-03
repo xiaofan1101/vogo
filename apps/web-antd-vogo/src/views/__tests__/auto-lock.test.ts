@@ -4,11 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   allowedAutoLockMinutes,
+  autoLockDurationLabel,
   LAST_ACTIVITY_STORAGE_KEY,
   useAutoLock,
 } from '#/layouts/auto-lock';
 
-vi.mock('#/locales', () => ({ $t: (key: string) => key }));
+vi.mock('#/locales', () => ({
+  $t: (key: string, params?: Record<string, unknown>) =>
+    params ? `${key}${JSON.stringify(params)}` : key,
+}));
 
 const MINUTE = 60_000;
 
@@ -90,7 +94,14 @@ describe('auto lock', () => {
   });
 
   it('only offers times within the administrator limit', () => {
-    expect(allowedAutoLockMinutes(0)).toEqual([0, 5, 10, 15, 30, 60]);
+    expect(allowedAutoLockMinutes(0)).toEqual([0, 5, 10, 15, 30, 60, 120, 180, 240, 300, 480]);
     expect(allowedAutoLockMinutes(15)).toEqual([5, 10, 15]);
+    expect(allowedAutoLockMinutes(240)).toEqual([5, 10, 15, 30, 60, 120, 180, 240]);
+  });
+
+  it('shows whole hours from two hours up and shorter times in minutes', () => {
+    expect(autoLockDurationLabel(60)).toBe('system.texts.lockScreenDurationMinutes{"value":60}');
+    expect(autoLockDurationLabel(120)).toBe('system.texts.lockScreenDurationHours{"value":2}');
+    expect(autoLockDurationLabel(480)).toBe('system.texts.lockScreenDurationHours{"value":8}');
   });
 });

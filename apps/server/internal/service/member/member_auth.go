@@ -91,7 +91,7 @@ func memberTenantForHost(ctx context.Context, rawHost string) (string, error) {
 	if dev := memberDevTenant(rawHost); dev != "" {
 		q = q.Where(do.Tenant{Id: dev})
 	} else {
-		q = q.Where("LOWER(domain)", host)
+		q = q.Where("LOWER(domain) = ?", host)
 	}
 	if err := q.Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
 		return "", memberAuthError("member_auth_unavailable")

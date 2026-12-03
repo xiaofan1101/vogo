@@ -81,11 +81,11 @@ afterEach(() => {
 });
 
 describe('gallery upload dialog', () => {
-  it('rejects an image over 5 MB before anything is uploaded', async () => {
+  it('rejects an image over 50 MB before anything is uploaded', async () => {
     const error = vi.spyOn(message, 'error').mockImplementation(() => (() => {}) as never);
     await mountDialog();
 
-    await pick(imageFile('huge.png', 5 * MB + 1));
+    await pick(imageFile('huge.png', 50 * MB + 1));
     await confirm();
 
     expect(error).toHaveBeenCalledWith('gallery.fileTooLarge');

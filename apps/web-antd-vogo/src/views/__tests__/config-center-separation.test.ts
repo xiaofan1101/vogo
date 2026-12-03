@@ -57,7 +57,8 @@ describe('config menu separation', () => {
     const sharedSql = readSource('../../../../../apps/server/manifest/sql/shared.sql');
 
     expect(systemRoute).not.toContain("path: '/system/app-config'");
-    expect(sharedSql).toContain("'auth.accessTokenExpireMinutes'");
+    // 系统配置项不预置记录，没有记录时读取服务端定义里的默认值。
+    expect(sharedSql).not.toContain("'auth.accessTokenExpireMinutes'");
     // 存储位置与凭据移到平台存储配置，系统配置不再保存。
     expect(sharedSql).not.toContain("'upload.localPath'");
     expect(sharedSql).not.toContain("'upload.s3.endpoint'");

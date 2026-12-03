@@ -1,11 +1,16 @@
 package config
 
 import (
-	"github.com/gogf/gf/v2/frame/g"
+	"context"
 	"strings"
 	"testing"
 
+	"github.com/gogf/gf/v2/frame/g"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/consts"
 	"vogo/internal/model"
+	"vogo/utility"
 )
 
 func settingByKey(t *testing.T, settings []model.ConfigSetting, key string) (model.ConfigSetting, bool) {
@@ -20,20 +25,40 @@ func settingByKey(t *testing.T, settings []model.ConfigSetting, key string) (mod
 
 func TestTenantSettingsInheritPlatformValuesPostgres(t *testing.T) {
 	ctx, tenantID := tenantConfigContext(t)
+	const lockKey = "security.login.maxFailedAttempts"
 
-	// 可继承的配置在租户未设置时读取平台值，不可继承的使用定义里的默认值，与页面显示的一致。
-	if got := Config().RuntimeIntForTenant(ctx, tenantID, "security.login.maxFailedAttempts", 99); got != 5 {
-		t.Fatalf("tenant must inherit the platform lock threshold, got %d", got)
+	// 平台和租户都没改过的配置读取定义里的默认值，页面显示「默认值」。
+	if got := Config().RuntimeIntForTenant(ctx, tenantID, lockKey, 99); got != 5 {
+		t.Fatalf("an unset lock threshold must use its definition default, got %d", got)
 	}
 	if got := Config().RuntimeStringForTenant(ctx, tenantID, "tenant.defaultHomePath", "fallback"); got != "/analytics" {
 		t.Fatalf("unset home path must use its definition default, got %q", got)
 	}
-
 	settings, err := Config().Settings(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if setting, ok := settingByKey(t, settings, "security.login.maxFailedAttempts"); !ok || setting.Value != "5" || setting.Source != model.ConfigSourcePlatform {
+	if setting, ok := settingByKey(t, settings, lockKey); !ok || setting.Value != "5" || setting.Source != model.ConfigSourceDefault {
+		t.Fatalf("a setting nobody changed must show the default value, got %+v", setting)
+	}
+
+	// 平台改过的可继承配置，租户未设置时读取平台值，页面标明来自平台。
+	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: utility.GenID()})
+	if err = Config().SaveSettings(platformCtx, model.ConfigSaveInput{Values: map[string]string{lockKey: "4"}}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := Config().SaveSettings(platformCtx, model.ConfigSaveInput{Reset: []string{lockKey}}); err != nil {
+			t.Errorf("reset platform lock threshold: %v", err)
+		}
+	})
+	if got := Config().RuntimeIntForTenant(ctx, tenantID, lockKey, 99); got != 4 {
+		t.Fatalf("tenant must inherit the platform lock threshold, got %d", got)
+	}
+	if settings, err = Config().Settings(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if setting, ok := settingByKey(t, settings, lockKey); !ok || setting.Value != "4" || setting.Source != model.ConfigSourcePlatform {
 		t.Fatalf("inherited setting must show the platform value, got %+v", setting)
 	}
 	if setting, ok := settingByKey(t, settings, "tenant.defaultHomePath"); !ok || setting.Value != "/analytics" || setting.Source != model.ConfigSourceDefault {
@@ -43,16 +68,16 @@ func TestTenantSettingsInheritPlatformValuesPostgres(t *testing.T) {
 		t.Fatal("tenants must not see platform-wide settings")
 	}
 
-	if err := Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{"security.login.maxFailedAttempts": "3"}}); err != nil {
+	if err := Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{lockKey: "3"}}); err != nil {
 		t.Fatal(err)
 	}
-	if got := Config().RuntimeIntForTenant(ctx, tenantID, "security.login.maxFailedAttempts", 99); got != 3 {
+	if got := Config().RuntimeIntForTenant(ctx, tenantID, lockKey, 99); got != 3 {
 		t.Fatalf("tenant value must override the platform value, got %d", got)
 	}
 	if settings, err = Config().Settings(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if setting, _ := settingByKey(t, settings, "security.login.maxFailedAttempts"); setting.Source != model.ConfigSourceCustom || setting.Name != "登录失败锁定次数" {
+	if setting, _ := settingByKey(t, settings, lockKey); setting.Source != model.ConfigSourceCustom || setting.Name != "登录失败锁定次数" {
 		t.Fatalf("saved setting must be marked as customized with the server name, got %+v", setting)
 	}
 
@@ -71,14 +96,14 @@ func TestTenantSettingsInheritPlatformValuesPostgres(t *testing.T) {
 		t.Fatal("undefined settings must be rejected")
 	}
 
-	if err := Config().SaveSettings(ctx, model.ConfigSaveInput{Reset: []string{"security.login.maxFailedAttempts"}}); err != nil {
+	if err := Config().SaveSettings(ctx, model.ConfigSaveInput{Reset: []string{lockKey}}); err != nil {
 		t.Fatal(err)
 	}
-	if got := Config().RuntimeIntForTenant(ctx, tenantID, "security.login.maxFailedAttempts", 99); got != 5 {
+	if got := Config().RuntimeIntForTenant(ctx, tenantID, lockKey, 99); got != 4 {
 		t.Fatalf("reset setting must inherit the platform value again, got %d", got)
 	}
 	// 恢复默认就是不再自定义，不留已删除记录，回收站里也不会出现可「恢复」的旧值。
-	left, err := g.DB().GetValue(ctx, "SELECT COUNT(*) FROM shared.sys_config WHERE tenant_id=$1 AND key=$2", tenantID, "security.login.maxFailedAttempts")
+	left, err := g.DB().GetValue(ctx, "SELECT COUNT(*) FROM shared.sys_config WHERE tenant_id=$1 AND key=$2", tenantID, lockKey)
 	if err != nil {
 		t.Fatal(err)
 	}

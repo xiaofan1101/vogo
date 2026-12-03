@@ -149,3 +149,15 @@ func (c *cUser) UpdateNotificationPreferences(ctx context.Context, req *v1.Notif
 	})
 	return &v1.NotificationPreferencesUpdateRes{}, err
 }
+
+func (c *cUser) GetPreferences(ctx context.Context, req *v1.UserPreferencesReq) (*v1.UserPreferencesRes, error) {
+	preferences, err := systemservice.User().GetPreferences(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.UserPreferencesRes{Preferences: preferences}, nil
+}
+
+func (c *cUser) SavePreferences(ctx context.Context, req *v1.UserPreferencesSaveReq) (*v1.UserPreferencesSaveRes, error) {
+	return &v1.UserPreferencesSaveRes{}, systemservice.User().SavePreferences(ctx, req.Preferences)
+}

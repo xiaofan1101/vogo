@@ -21303,6 +21303,33 @@
         "properties": {},
         "type": "object"
       },
+      "admin.system.UserPreferencesReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.UserPreferencesRes": {
+        "properties": {
+          "preferences": {
+            "additionalProperties": true,
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.UserPreferencesSaveReq": {
+        "properties": {
+          "preferences": {
+            "additionalProperties": true,
+            "description": "与默认值不同的项，JSON 不超过 16KB",
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.UserPreferencesSaveRes": {
+        "properties": {},
+        "type": "object"
+      },
       "admin.system.UserProfileReq": {
         "properties": {},
         "type": "object"
@@ -65252,6 +65279,175 @@
         "x-permission": "exempt",
         "x-request-type": "NotificationPreferencesUpdateReq",
         "x-response-type": "NotificationPreferencesUpdateRes"
+      }
+    },
+    "/api/v1/admin/user/preferences": {
+      "get": {
+        "operationId": "UserPreferences",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.UserPreferencesRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "获取偏好设置",
+        "tags": [
+          "用户"
+        ],
+        "x-permission": "exempt",
+        "x-request-type": "UserPreferencesReq",
+        "x-response-type": "UserPreferencesRes"
+      },
+      "post": {
+        "operationId": "UserPreferencesSave",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.UserPreferencesSaveReq"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.UserPreferencesSaveRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "保存偏好设置",
+        "tags": [
+          "用户"
+        ],
+        "x-permission": "exempt",
+        "x-request-type": "UserPreferencesSaveReq",
+        "x-response-type": "UserPreferencesSaveRes"
       }
     },
     "/api/v1/admin/user/profile": {

@@ -218,6 +218,7 @@ CREATE TABLE shared.admin_user (
     delete_batch_id bigint,
     login_failure_reset_at timestamp with time zone,
     lock_screen_preferences jsonb,
+    preferences jsonb,
     CONSTRAINT admin_user_pkey PRIMARY KEY (id),
     CONSTRAINT chk_admin_user_local_credential CHECK (NOT local_login_enabled OR (password IS NOT NULL AND length(password)>0)),
     CONSTRAINT chk_admin_user_validity CHECK (valid_from IS NULL OR valid_until IS NULL OR valid_until >= valid_from)
@@ -2190,6 +2191,7 @@ COMMENT ON COLUMN shared.admin_user.email IS '邮箱';
 COMMENT ON COLUMN shared.admin_user.phone IS '手机号';
 COMMENT ON COLUMN shared.admin_user.notification_preferences IS '站内消息推送偏好';
 COMMENT ON COLUMN shared.admin_user.lock_screen_preferences IS '个人锁屏背景设置，NULL 表示沿用租户设置';
+COMMENT ON COLUMN shared.admin_user.preferences IS '个人偏好设置（外观、布局、语言等），只记与默认值不同的项；NULL 表示全部使用默认值';
 COMMENT ON COLUMN shared.admin_user.gender IS '性别(0未知 1男 2女)';
 COMMENT ON COLUMN shared.admin_user.dept_id IS '账号所属部门，数据权限依据，0 表示未分配；本地账号与人员主部门一致';
 COMMENT ON COLUMN shared.admin_user.post_ids IS '岗位ID列表(逗号分隔)';

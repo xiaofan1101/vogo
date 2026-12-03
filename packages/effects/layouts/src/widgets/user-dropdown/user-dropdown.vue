@@ -20,7 +20,7 @@ import {
   Settings,
 } from '@vben/icons';
 import { $t } from '@vben/locales';
-import { preferences, updatePreferences, usePreferences } from '@vben/preferences';
+import { preferences, setTemporaryThemeMode, usePreferences } from '@vben/preferences';
 import { useAccessStore } from '@vben/stores';
 import { isWindowsOs } from '@vben/utils';
 
@@ -254,10 +254,10 @@ function handleGlobalSearch() {
   refGlobalSearch.value?.open();
 }
 
-// 主题切换
+// 主题切换：临时切换深浅色，保持到系统下一次切换深浅色；偏好设置里的外观不变。
 function handleThemeToggleSelect(event?: Event) {
   event?.preventDefault();
-  updatePreferences({ theme: { mode: isDark.value ? 'light' : 'dark' } });
+  setTemporaryThemeMode(isDark.value ? 'light' : 'dark');
 }
 
 // 时区

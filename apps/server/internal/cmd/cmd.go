@@ -264,6 +264,8 @@ var (
 							group.Bind(admin.User.UpdateProfile)
 							group.Bind(admin.User.GetNotificationPreferences)
 							group.Bind(admin.User.UpdateNotificationPreferences)
+							group.Bind(admin.User.GetPreferences)
+							group.Bind(admin.User.SavePreferences)
 						})
 
 						group.Group("/menu", func(group *ghttp.RouterGroup) {

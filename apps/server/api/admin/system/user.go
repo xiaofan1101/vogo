@@ -229,3 +229,21 @@ type NotificationPreferencesUpdateReq struct {
 }
 
 type NotificationPreferencesUpdateRes struct{}
+
+// UserPreferencesReq 当前用户的偏好设置（外观、布局、语言等）
+type UserPreferencesReq struct {
+	g.Meta `path:"/preferences" method:"get" tags:"用户" summary:"获取偏好设置"`
+}
+
+// UserPreferencesRes 偏好设置只含与默认值不同的项，内容由前端定义；为空表示全部使用默认值
+type UserPreferencesRes struct {
+	Preferences map[string]any `json:"preferences"`
+}
+
+// UserPreferencesSaveReq 保存偏好设置；为空表示全部恢复默认值
+type UserPreferencesSaveReq struct {
+	g.Meta      `path:"/preferences" method:"post" tags:"用户" summary:"保存偏好设置"`
+	Preferences map[string]any `json:"preferences" dc:"与默认值不同的项，JSON 不超过 16KB"`
+}
+
+type UserPreferencesSaveRes struct{}

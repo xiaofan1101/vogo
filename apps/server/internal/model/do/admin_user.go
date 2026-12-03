@@ -44,4 +44,5 @@ type AdminUser struct {
 	DeleteBatchId           any         // 当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示活动记录或独立解绑
 	LoginFailureResetAt     *gtime.Time // 登录失败计数重置点，只由解除锁定写入；之前各 IP 的登录失败不再计入，为空表示从未解除
 	LockScreenPreferences   *gjson.Json // 个人锁屏背景设置，NULL 表示沿用租户设置
+	Preferences             *gjson.Json // 个人偏好设置（外观、布局、语言等），只记与默认值不同的项；NULL 表示全部使用默认值
 }

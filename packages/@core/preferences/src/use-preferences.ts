@@ -3,7 +3,6 @@ import { computed } from 'vue';
 import { diff, diffStrict } from '@vben-core/shared/utils';
 
 import { preferencesManager } from './preferences';
-import { isDarkTheme } from './update-css-variables';
 
 function usePreferences() {
   const preferences = preferencesManager.getPreferences();
@@ -33,7 +32,7 @@ function usePreferences() {
    * @returns 如果主题为暗黑模式，返回 true，否则返回 false。
    */
   const isDark = computed(() => {
-    return isDarkTheme(preferences.theme.mode);
+    return preferencesManager.isDarkMode();
   });
 
   const locale = computed(() => {

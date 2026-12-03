@@ -8,7 +8,7 @@ import type {
   PreferencesExtension,
 } from './types';
 
-import { markRaw, reactive, readonly, watch } from 'vue';
+import { markRaw, reactive, readonly, shallowRef, watch } from 'vue';
 
 import { MemoryStorageDriver, StorageManager } from '@vben-core/shared/cache';
 import { isMacOs, merge, mergeWithArrayOverride } from '@vben-core/shared/utils';
@@ -23,7 +23,33 @@ const STORAGE_KEYS = {
   MAIN: 'preferences',
   LOCALE: 'preferences-locale',
   THEME: 'preferences-theme',
+  /** 页面加载脚本（inject-app-loading）也按这个键读取临时切换，改名时两边一起改。 */
+  THEME_TEMPORARY: 'preferences-theme-temporary',
 } as const;
+
+const SYSTEM_DARK_QUERY = '(prefers-color-scheme: dark)';
+
+/** 太阳/月亮按钮临时切换的深浅色。 */
+type TemporaryThemeMode = 'dark' | 'light';
+
+/** 保存在本浏览器的临时切换，记下切换时系统是否为深色，用来判断之后系统有没有切换过。 */
+interface TemporaryTheme {
+  mode: TemporaryThemeMode;
+  systemDark: boolean;
+}
+
+function isTemporaryTheme(value: unknown): value is TemporaryTheme {
+  const theme = value as null | Partial<TemporaryTheme>;
+  return (
+    (theme?.mode === 'dark' || theme?.mode === 'light') && typeof theme.systemDark === 'boolean'
+  );
+}
+
+function systemPrefersDark(): boolean {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia(SYSTEM_DARK_QUERY).matches
+    : false;
+}
 
 class PreferenceManager {
   private cache: StorageManager;
@@ -34,6 +60,14 @@ class PreferenceManager {
   private initialPreferences: Preferences = defaultPreferences;
   private isInitialized = false;
   private state: Preferences;
+  /** 系统当前是否为深色，外观为「跟随系统」时按它显示。 */
+  private systemDark = shallowRef(systemPrefersDark());
+  /**
+   * 太阳/月亮按钮临时切换的深浅色，像 macOS 外观设为「自动」时手动切换一样：不改偏好设置，
+   * 保存在本浏览器（刷新、重新打开都保持，同一浏览器的其他标签页一起切换），
+   * 到系统下一次切换深浅色、偏好设置里的外观改成别的、或切回偏好设置本来的样子时结束。
+   */
+  private temporaryThemeMode = shallowRef<null | TemporaryThemeMode>(null);
 
   constructor() {
     this.cache = new StorageManager({ driver: new MemoryStorageDriver() });
@@ -107,6 +141,7 @@ class PreferenceManager {
 
     // 使用命名空间初始化存储管理器
     this.cache = new StorageManager({ prefix: namespace });
+    this.systemDark.value = systemPrefersDark();
 
     // 合并初始偏好设置：前面的对象优先，后面的对象仅补齐缺失字段
     this.initialPreferences = merge({}, overrides, defaultPreferences);
@@ -129,6 +164,7 @@ class PreferenceManager {
 
     // 更新偏好设置
     this.updatePreferences(mergedPreference);
+    await this.loadTemporaryTheme();
 
     const cachedCustom = (await this.loadCustomFromCache()) || {};
     this.replaceCustomPreferences(
@@ -150,11 +186,20 @@ class PreferenceManager {
   };
 
   /**
+   * 当前显示的是否为深色：临时切换优先，其次是偏好设置里的外观，「跟随系统」时按系统的深浅色。
+   */
+  isDarkMode = () => {
+    const mode = this.temporaryThemeMode.value ?? this.state.theme.mode;
+    return mode === 'auto' ? this.systemDark.value : mode === 'dark';
+  };
+
+  /**
    * 重置偏好设置到初始状态
    */
   resetPreferences = async ({ preserveLocale = false } = {}) => {
     // 将状态重置为初始偏好设置
     const initial = this.initialPreferences;
+    const previousMode = this.state.theme.mode;
     if (preserveLocale) {
       Object.assign(this.state, {
         ...initial,
@@ -164,12 +209,31 @@ class PreferenceManager {
       Object.assign(this.state, initial);
     }
     this.replaceCustomPreferences(this.initialCustomPreferences);
+    this.endTemporaryThemeIfModeChanged(previousMode);
 
     // 直接触发 UI 更新
     this.handleUpdates(this.state);
 
     // 保存偏好设置至缓存
     await this.saveToCache();
+  };
+
+  /**
+   * 临时切换深浅色，偏好设置里的外观保持不变；切回偏好设置本来的样子时结束临时切换。
+   * @param mode - 要显示的深浅色
+   */
+  setTemporaryThemeMode = (mode: TemporaryThemeMode) => {
+    const preferenceMode = this.state.theme.mode;
+    const preferenceDark =
+      preferenceMode === 'auto' ? this.systemDark.value : preferenceMode === 'dark';
+    if ((mode === 'dark') === preferenceDark) {
+      this.endTemporaryTheme();
+    } else {
+      this.temporaryThemeMode.value = mode;
+      const saved: TemporaryTheme = { mode, systemDark: this.systemDark.value };
+      void this.cache.setItem(STORAGE_KEYS.THEME_TEMPORARY, saved);
+    }
+    updateCSSVariables(this.displayState());
   };
 
   /**
@@ -204,8 +268,10 @@ class PreferenceManager {
     // 注意：必须用 mergeWithArrayOverride 而不是 merge。
     // defu(merge) 对数组的语义是 concat 追加，会导致 widget.order 等
     // 数组字段在每次 updatePreferences 时被重复追加，指数级膨胀。
+    const previousMode = this.state.theme.mode;
     const mergedState = mergeWithArrayOverride({}, updates, markRaw(this.state));
     Object.assign(this.state, mergedState);
+    this.endTemporaryThemeIfModeChanged(previousMode);
 
     // 根据更新的值执行更新
     this.handleUpdates(updates);
@@ -232,6 +298,28 @@ class PreferenceManager {
   }
 
   /**
+   * 用于渲染页面的偏好设置：外观换成当前实际显示的深浅色（临时切换、跟随系统都已算好）。
+   */
+  private displayState(): Preferences {
+    const mode = this.isDarkMode() ? 'dark' : 'light';
+    return { ...this.state, theme: { ...this.state.theme, mode } };
+  }
+
+  /** 结束临时切换，按偏好设置里的外观显示；调用方负责刷新页面样式。 */
+  private endTemporaryTheme() {
+    if (this.temporaryThemeMode.value === null) return;
+    this.temporaryThemeMode.value = null;
+    void this.cache.removeItem(STORAGE_KEYS.THEME_TEMPORARY);
+  }
+
+  /**
+   * 偏好设置里的外观改成别的时结束临时切换。值没变时保留，例如刷新页面或登录后重新应用同样的外观。
+   */
+  private endTemporaryThemeIfModeChanged(previousMode: string) {
+    if (this.state.theme.mode !== previousMode) this.endTemporaryTheme();
+  }
+
+  /**
    * 处理更新
    * @param updates - 更新的偏好设置
    */
@@ -239,7 +327,7 @@ class PreferenceManager {
     const { theme, app } = updates;
 
     if (theme && (Object.keys(theme).length > 0 || Reflect.has(theme, 'fontSize'))) {
-      updateCSSVariables(this.state);
+      updateCSSVariables(this.displayState());
     }
 
     if (app && (Reflect.has(app, 'colorGrayMode') || Reflect.has(app, 'colorWeakMode'))) {
@@ -318,6 +406,19 @@ class PreferenceManager {
    */
   private async loadFromCache(): Promise<null | Preferences> {
     return this.cache.getItem<Preferences>(STORAGE_KEYS.MAIN);
+  }
+
+  /**
+   * 读取本浏览器保存的临时切换：切换之后系统已经换过深浅色的，作废并删除。
+   */
+  private async loadTemporaryTheme() {
+    const saved = await this.cache.getItem<unknown>(STORAGE_KEYS.THEME_TEMPORARY);
+    const valid = isTemporaryTheme(saved) && saved.systemDark === this.systemDark.value;
+    if (saved !== null && !valid) {
+      await this.cache.removeItem(STORAGE_KEYS.THEME_TEMPORARY);
+    }
+    this.temporaryThemeMode.value = valid ? saved.mode : null;
+    updateCSSVariables(this.displayState());
   }
 
   private replaceCustomPreferences(preferences: CustomPreferencesRecord) {
@@ -425,22 +526,17 @@ class PreferenceManager {
       { immediate: true },
     );
 
-    // 监听系统主题偏好设置变化
-    window
-      .matchMedia('(prefers-color-scheme: dark)')
-      .addEventListener('change', ({ matches: isDark }) => {
-        // 仅在自动模式下跟随系统主题
-        if (this.state.theme.mode === 'auto') {
-          // 先应用实际的主题
-          this.updatePreferences({
-            theme: { mode: isDark ? 'dark' : 'light' },
-          });
-          // 再恢复为 auto 模式，保持跟随系统的状态
-          this.updatePreferences({
-            theme: { mode: 'auto' },
-          });
-        }
-      });
+    // 监听系统深浅色变化：结束临时切换，只更新显示，不改写偏好设置。
+    window.matchMedia(SYSTEM_DARK_QUERY).addEventListener('change', ({ matches }) => {
+      this.systemDark.value = matches;
+      this.endTemporaryTheme();
+      updateCSSVariables(this.displayState());
+    });
+
+    // 同一浏览器的其他标签页临时切换或结束切换后，这里跟着变。
+    window.addEventListener('storage', ({ key }) => {
+      if (key?.endsWith(`-${STORAGE_KEYS.THEME_TEMPORARY}`)) void this.loadTemporaryTheme();
+    });
   }
 
   /**

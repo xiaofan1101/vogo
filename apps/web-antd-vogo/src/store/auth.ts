@@ -12,6 +12,7 @@ import { defineStore } from 'pinia';
 
 import { getAccessCodesApi, getUserInfoApi, loginApi, logoutApi } from '#/api';
 import { type AuthApi, identityCallbackLoginApi, identityPasswordLoginApi } from '#/api/core/auth';
+import { stopAccountPreferences } from '#/composables/account-preferences';
 import { invalidateDictOptions } from '#/composables/use-dict-options';
 import { $t } from '#/locales';
 import { resetRoutes } from '#/router';
@@ -96,6 +97,8 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function logout(redirect: boolean = true) {
+    // 先停止把偏好设置保存到账号：「清空缓存并退出」刚恢复的默认值不覆盖账号里的设置。
+    stopAccountPreferences();
     // 服务端没有确认注销时仍清掉本机登录，不把用户困在页面上、令牌留在浏览器里；
     // 同时明确提示会话在过期前可能仍然有效，不隐藏注销失败。
     const revoked = await logoutApi().then(

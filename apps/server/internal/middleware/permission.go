@@ -503,6 +503,8 @@ func isPermissionExemptRoute(method, path string) bool {
 		"POST /admin/user/profile",
 		"GET /admin/user/notification-preferences",
 		"POST /admin/user/notification-preferences",
+		"GET /admin/user/preferences",
+		"POST /admin/user/preferences",
 		"GET /admin/lock-screen/background",
 		"GET /admin/lock-screen/images",
 		"GET /admin/lock-screen/preferences",
@@ -595,6 +597,7 @@ func isForcePasswordChangeExemptRoute(method, path string) bool {
 		"GET /admin/auth/field-access",
 		"GET /admin/user/info",
 		"GET /admin/user/profile",
+		"GET /admin/user/preferences",
 		"POST /admin/user/change-password",
 		"GET /admin/menu/all":
 		return true

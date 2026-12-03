@@ -124,6 +124,11 @@ describe('tenant brand', () => {
     expect(brandUpdates().at(-1)).not.toHaveProperty('theme');
   });
 
+  it('leaves the appearance to the account preferences after login', () => {
+    applyTenantBrand({ ...base, defaultAppearance: 'dark', tenantId: 'after-login' }, false);
+    expect(appearanceUpdates()).toEqual([]);
+  });
+
   it('applies a default appearance once, then leaves the choice to the user', () => {
     applyTenantBrand({ ...base, defaultAppearance: 'dark' });
     applyTenantBrand({ ...base, defaultAppearance: 'dark' });

@@ -1,0 +1,20 @@
+package system
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"vogo/internal/bizctx"
+)
+
+func TestSavePreferencesRejectsOversizedContentBeforeWriting(t *testing.T) {
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: "default", UserID: 1})
+	oversized := map[string]any{"app": map[string]any{"watermarkContent": strings.Repeat("x", UserPreferencesMaxBytes)}}
+
+	err := User().SavePreferences(ctx, oversized)
+
+	if err == nil || !strings.Contains(err.Error(), "内容过多") {
+		t.Fatalf("preferences over %d bytes must be refused, got %v", UserPreferencesMaxBytes, err)
+	}
+}

@@ -1,6 +1,6 @@
 import type { PreferencesExtension } from '../src/types';
 
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { defaultPreferences } from '../src/config';
 import { isDarkTheme } from '../src/update-css-variables';
@@ -173,6 +173,131 @@ describe('preferences', () => {
       }
     },
   );
+
+  describe('temporary theme switch', () => {
+    const NAMESPACE = 'temporary-theme';
+    const TEMPORARY_KEY = `${NAMESPACE}-preferences-theme-temporary`;
+    const root = document.documentElement;
+    let stored: Map<string, string>;
+    let systemDark: boolean;
+    let systemEvents: EventTarget;
+    let mediaMock: ReturnType<typeof vi.spyOn>;
+
+    // 保存偏好设置有 150ms 防抖，等它结束再观察。
+    const waitForSave = () => new Promise((resolve) => setTimeout(resolve, 200));
+
+    const changeSystem = (dark: boolean) => {
+      systemDark = dark;
+      systemEvents.dispatchEvent(Object.assign(new Event('change'), { matches: dark }));
+    };
+
+    // 模拟打开（或刷新）页面：新建一个偏好设置实例并从本浏览器的存储加载。
+    const openPage = async () => {
+      const manager = new PreferenceManager();
+      await manager.initPreferences({ namespace: NAMESPACE });
+      await waitForSave();
+      return manager;
+    };
+
+    beforeEach(() => {
+      stored = new Map();
+      localStorageMock.getItem.mockImplementation((key: string) => stored.get(key) ?? null);
+      localStorageMock.setItem.mockImplementation((key: string, value: string) => {
+        stored.set(key, value);
+      });
+      localStorageMock.removeItem.mockImplementation((key: string) => {
+        stored.delete(key);
+      });
+      systemDark = false;
+      systemEvents = new EventTarget();
+      mediaMock = vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+        addEventListener: systemEvents.addEventListener.bind(systemEvents),
+        addListener: vi.fn(),
+        dispatchEvent: systemEvents.dispatchEvent.bind(systemEvents),
+        matches: query === '(prefers-color-scheme: dark)' && systemDark,
+        media: query,
+        onchange: null,
+        removeEventListener: systemEvents.removeEventListener.bind(systemEvents),
+        removeListener: vi.fn(),
+      }));
+    });
+
+    afterEach(() => {
+      mediaMock.mockRestore();
+    });
+
+    it('keeps the switch after reloading without touching the theme preference', async () => {
+      const page = await openPage();
+
+      page.setTemporaryThemeMode('dark');
+      await waitForSave();
+      const reloaded = await openPage();
+
+      expect(reloaded.isDarkMode()).toBe(true);
+      expect(root.classList.contains('dark')).toBe(true);
+      expect(reloaded.getPreferences().theme.mode).toBe('auto');
+      expect(JSON.parse(stored.get(`${NAMESPACE}-preferences-theme`)!).value).toBe('auto');
+    });
+
+    it('ends at the next system change while the page is open', async () => {
+      const page = await openPage();
+      page.setTemporaryThemeMode('dark');
+
+      changeSystem(true);
+      changeSystem(false);
+
+      expect(page.isDarkMode()).toBe(false);
+      expect(stored.has(TEMPORARY_KEY)).toBe(false);
+    });
+
+    it('ends when the system changed while the page was closed', async () => {
+      const page = await openPage();
+      page.updatePreferences({ theme: { mode: 'light' } });
+      page.setTemporaryThemeMode('dark');
+      await waitForSave();
+
+      systemDark = true;
+      const reopened = await openPage();
+
+      expect(reopened.isDarkMode()).toBe(false);
+      expect(stored.has(TEMPORARY_KEY)).toBe(false);
+    });
+
+    it('ends when switched back to what the preferences show', async () => {
+      const page = await openPage();
+      page.setTemporaryThemeMode('dark');
+
+      page.setTemporaryThemeMode('light');
+
+      expect(page.isDarkMode()).toBe(false);
+      expect(stored.has(TEMPORARY_KEY)).toBe(false);
+    });
+
+    it('survives re-applying the same appearance but ends when it changes', async () => {
+      const page = await openPage();
+      page.setTemporaryThemeMode('dark');
+
+      page.updatePreferences({ theme: { mode: 'auto' } });
+      expect(page.isDarkMode()).toBe(true);
+
+      page.updatePreferences({ theme: { mode: 'light' } });
+      expect(page.isDarkMode()).toBe(false);
+      expect(root.classList.contains('dark')).toBe(false);
+      expect(stored.has(TEMPORARY_KEY)).toBe(false);
+    });
+
+    it('follows a switch made in another tab of the same browser', async () => {
+      const otherTab = await openPage();
+      const page = await openPage();
+
+      page.setTemporaryThemeMode('dark');
+      await waitForSave();
+      window.dispatchEvent(new StorageEvent('storage', { key: TEMPORARY_KEY }));
+      await waitForSave();
+
+      expect(otherTab.isDarkMode()).toBe(true);
+    });
+  });
 
   it('updates color modes correctly', () => {
     preferenceManager.updatePreferences({

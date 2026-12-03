@@ -8,6 +8,7 @@ import { convertToRgb, updateCSSVariables } from '@vben/utils';
  */
 
 export function useAntdDesignTokens() {
+  const { isDark } = usePreferences();
   const rootStyles = getComputedStyle(document.documentElement);
 
   const tokens = reactive({
@@ -33,8 +34,9 @@ export function useAntdDesignTokens() {
     return isColor ? `hsl(${value})` : value;
   };
 
+  // 偏好设置里的主题变了要重新读取配色；太阳/月亮按钮临时切换、跟随系统时系统切换深浅色不改偏好设置，也要重新读取。
   watch(
-    () => preferences.theme,
+    [() => preferences.theme, isDark],
     () => {
       tokens.colorPrimary = getCssVariableValue('--primary');
 
@@ -74,6 +76,7 @@ export function useAntdDesignTokens() {
 }
 
 export function useNaiveDesignTokens() {
+  const { isDark } = usePreferences();
   const rootStyles = getComputedStyle(document.documentElement);
 
   const commonTokens = reactive({
@@ -111,8 +114,9 @@ export function useNaiveDesignTokens() {
     return isColor ? convertToRgb(`hsl(${value})`) : value;
   };
 
+  // 偏好设置里的主题变了要重新读取配色；太阳/月亮按钮临时切换、跟随系统时系统切换深浅色不改偏好设置，也要重新读取。
   watch(
-    () => preferences.theme,
+    [() => preferences.theme, isDark],
     () => {
       commonTokens.primaryColor = getCssVariableValue('--primary');
       commonTokens.primaryColorHover = getCssVariableValue('--primary-600');
@@ -169,8 +173,9 @@ export function useElementPlusDesignTokens() {
     return isColor ? convertToRgb(`hsl(${value})`) : value;
   };
 
+  // 偏好设置里的主题变了要重新读取配色；太阳/月亮按钮临时切换、跟随系统时系统切换深浅色不改偏好设置，也要重新读取。
   watch(
-    () => preferences.theme,
+    [() => preferences.theme, isDark],
     () => {
       const background = getCssVariableValue('--background');
       const border = getCssVariableValue('--border');
@@ -355,8 +360,9 @@ export function useTDesignDesignTokens() {
     };
   };
 
+  // 偏好设置里的主题变了要重新读取配色；太阳/月亮按钮临时切换、跟随系统时系统切换深浅色不改偏好设置，也要重新读取。
   watch(
-    () => preferences.theme,
+    [() => preferences.theme, isDark],
     () => {
       const variables: Record<string, string> = {
         // 品牌色（主题色）、功能色

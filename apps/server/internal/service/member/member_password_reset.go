@@ -1,0 +1,296 @@
+package member
+
+import (
+	"context"
+	"errors"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/gogf/gf/v2/database/gdb"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
+	"vogo/internal/inputerror"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	"vogo/internal/security/captcha"
+	"vogo/internal/security/passwordcheck"
+	membersessions "vogo/internal/service/member/sessioncache"
+	"vogo/internal/service/passwordreset"
+	systemservice "vogo/internal/service/system"
+	tenantruntime "vogo/internal/service/tenant/runtime"
+	"vogo/internal/tenancy"
+)
+
+// 会员找回密码按来源 IP 段的限额：账号级的 60 秒 / 24 小时限额之外，再挡住同一来源轮换号码批量发送或猜测。
+const (
+	memberPasswordResetSendIPLimit  = 20
+	memberPasswordResetResetIPLimit = 30
+	memberPasswordResetIPWindow     = 10 * time.Minute
+)
+
+var memberPasswordResetCodePattern = regexp.MustCompile(`^[0-9]{6}$`)
+
+// memberPasswordResetDeliver 投递验证码；测试替换为同步记录，生产在后台发送。
+var memberPasswordResetDeliver = passwordreset.Deliver
+
+// memberPasswordResetAccount 是找回密码需要的会员字段；IdentityId 是短信找回时命中的手机号身份。
+type memberPasswordResetAccount struct {
+	Id                int64  `json:"id"`
+	Password          string `json:"password"`
+	Email             string `json:"email"`
+	Status            int    `json:"status"`
+	LocalLoginEnabled bool   `json:"local_login_enabled"`
+	IdentityId        int64  `json:"-"`
+}
+
+// eligible 判断会员能否找回密码：启用且允许账号密码登录。
+func (a memberPasswordResetAccount) eligible() bool {
+	return a.Id > 0 && a.Status == consts.StatusEnabled && a.LocalLoginEnabled
+}
+
+// memberPasswordResetTarget 是一次找回密码针对的账号标识：短信是 E.164 手机号，邮件是会员账号。
+type memberPasswordResetTarget struct {
+	tenant  string
+	channel string
+	phone   string
+	account string
+}
+
+func (t memberPasswordResetTarget) subject() passwordreset.Subject {
+	identifier := t.account
+	if t.channel == passwordreset.ChannelSMS {
+		identifier = t.phone
+	}
+	return passwordreset.Subject{Realm: passwordreset.RealmMember, TenantID: t.tenant, Account: t.channel + ":" + identifier}
+}
+
+// receiver 返回验证码的收件地址：短信发到提交的手机号，邮件发到会员绑定的邮箱。
+func (t memberPasswordResetTarget) receiver(account memberPasswordResetAccount) string {
+	if t.channel == passwordreset.ChannelSMS {
+		return t.phone
+	}
+	return strings.TrimSpace(account.Email)
+}
+
+// memberPasswordResetError 把验证码引擎的错误换成门户使用的错误码。
+func memberPasswordResetError(err error) error {
+	switch {
+	case errors.Is(err, passwordreset.ErrTooFrequent):
+		return memberAuthError("auth_rate_limited")
+	case errors.Is(err, passwordreset.ErrInvalidCode):
+		return memberAuthError("password_reset_code_invalid")
+	case errors.Is(err, passwordreset.ErrUnavailable):
+		return memberAuthError("member_auth_unavailable")
+	}
+	return err
+}
+
+// memberPasswordResetSite 与会员登录一致：按请求的租户 ID 和域名解析租户，并确认会员服务可用。
+func memberPasswordResetSite(ctx context.Context, tenantID, host string) (string, error) {
+	site, err := tenantruntime.Service().PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: tenantID, Host: host})
+	if err != nil {
+		return "", err
+	}
+	if err := ensureMemberTenantUsable(ctx, site.TenantId); err != nil {
+		return "", err
+	}
+	return site.TenantId, nil
+}
+
+// newMemberPasswordResetTarget 规范化找回方式和账号标识。
+func newMemberPasswordResetTarget(tenant, channel, phone, username string) (memberPasswordResetTarget, error) {
+	target := memberPasswordResetTarget{tenant: tenant, channel: channel}
+	switch channel {
+	case passwordreset.ChannelSMS:
+		normalized, err := normalizeMemberPhone(phone)
+		if err != nil {
+			return target, err
+		}
+		target.phone = normalized
+	case passwordreset.ChannelEmail:
+		target.account = normalizeMemberIdentity(username)
+		if target.account == "" {
+			return target, inputerror.Invalid("请输入账号")
+		}
+	default:
+		return target, inputerror.Invalid("找回方式无效")
+	}
+	return target, nil
+}
+
+// findMemberPasswordResetAccountTx 按找回方式查找会员：短信经手机号身份（仅 active）找到会员，邮件按会员账号查找。
+func findMemberPasswordResetAccountTx(ctx context.Context, tx gdb.TX, target memberPasswordResetTarget, lock bool) (memberPasswordResetAccount, error) {
+	var account memberPasswordResetAccount
+	memberQuery := dao.TenantMember.Ctx(ctx).TX(tx).Fields("id, password, email, status, local_login_enabled")
+	if target.channel == passwordreset.ChannelSMS {
+		lookupKey, err := memberIdentityHashKey()
+		if err != nil {
+			return account, err
+		}
+		var identity struct {
+			Id       int64 `json:"id"`
+			MemberId int64 `json:"member_id"`
+		}
+		if err := dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Fields("id, member_id").
+			Where(do.TenantMemberPhoneIdentity{TenantId: target.tenant, PhoneHash: memberPhoneHash(lookupKey, target.tenant, target.phone), Status: "active"}).
+			Scan(&identity); err != nil && !dbmodel.IsNoRows(err) {
+			return account, err
+		}
+		if identity.MemberId == 0 {
+			return account, nil
+		}
+		memberQuery = memberQuery.Where(do.TenantMember{TenantId: target.tenant, Id: identity.MemberId})
+		account.IdentityId = identity.Id
+	} else {
+		memberQuery = memberQuery.Where(do.TenantMember{TenantId: target.tenant, Username: target.account})
+	}
+	if lock {
+		memberQuery = memberQuery.LockUpdate()
+	}
+	identityID := account.IdentityId
+	if err := memberQuery.Scan(&account); err != nil && !dbmodel.IsNoRows(err) {
+		return account, err
+	}
+	account.IdentityId = identityID
+	return account, nil
+}
+
+func findMemberPasswordResetAccount(ctx context.Context, target memberPasswordResetTarget) (memberPasswordResetAccount, error) {
+	var account memberPasswordResetAccount
+	err := tenancy.Service().WithTenantContext(ctx, target.tenant, func(ctx context.Context, tx gdb.TX) error {
+		var err error
+		account, err = findMemberPasswordResetAccountTx(ctx, tx, target, false)
+		return err
+	})
+	return account, err
+}
+
+// PasswordResetOptions 返回会员可用的找回方式，只反映通道是否配置好。
+func (s *sMember) PasswordResetOptions(ctx context.Context, tenantID, host string) (*model.PasswordResetOptionsOutput, error) {
+	tenant, err := memberPasswordResetSite(ctx, tenantID, host)
+	if err != nil {
+		return nil, err
+	}
+	options := passwordreset.ChannelOptions(ctx, tenant)
+	return &model.PasswordResetOptionsOutput{Email: options.Email, SMS: options.SMS}, nil
+}
+
+// verifyMemberPasswordResetCaptcha 校验发送找回密码验证码前的图形验证码，测试可替换。
+// 发送验证码总是要求图形验证码：每次发送都可能产生一封邮件或一条付费短信。
+var verifyMemberPasswordResetCaptcha = captcha.Verify
+
+// SendPasswordResetCode 是会员找回密码第一步。无论会员是否存在、是否停用、是否绑定邮箱，返回都相同；
+// 只有会员可以找回且绑定了该方式时才真正签发并投递验证码。
+func (s *sMember) SendPasswordResetCode(ctx context.Context, in model.MemberPasswordResetSendInput) (*model.PasswordResetSendOutput, error) {
+	tenant, err := memberPasswordResetSite(ctx, in.TenantID, in.Host)
+	if err != nil {
+		return nil, err
+	}
+	target, err := newMemberPasswordResetTarget(tenant, in.Channel, in.Phone, in.Username)
+	if err != nil {
+		return nil, err
+	}
+	if err := verifyMemberPasswordResetCaptcha(ctx, in.CaptchaID, in.CaptchaAnswer); err != nil {
+		return nil, err
+	}
+	if err := passwordreset.LimitIP(ctx, passwordreset.RealmMember, "send", memberPasswordResetSendIPLimit, memberPasswordResetIPWindow); err != nil {
+		return nil, memberPasswordResetError(err)
+	}
+	subject := target.subject()
+	if err := passwordreset.Reserve(ctx, subject); err != nil {
+		return nil, memberPasswordResetError(err)
+	}
+	result := &model.PasswordResetSendOutput{Message: passwordreset.SentMessage, RetryAfterSeconds: int(passwordreset.ResendInterval / time.Second)}
+	account, err := findMemberPasswordResetAccount(ctx, target)
+	if err != nil {
+		return nil, err
+	}
+	receiver := target.receiver(account)
+	if !account.eligible() || receiver == "" {
+		return result, nil
+	}
+	code, err := passwordreset.Issue(ctx, subject, account.Id)
+	if err != nil {
+		return nil, memberPasswordResetError(err)
+	}
+	memberPasswordResetDeliver(ctx, passwordreset.Delivery{Realm: passwordreset.RealmMember, TenantID: tenant, Channel: target.channel, Receiver: receiver, Code: code})
+	return result, nil
+}
+
+// ResetPasswordByCode 是会员找回密码第二步：核对验证码后设置新密码，并让该会员已有的全部会话失效。
+func (s *sMember) ResetPasswordByCode(ctx context.Context, in model.MemberPasswordResetInput) error {
+	tenant, err := memberPasswordResetSite(ctx, in.TenantID, in.Host)
+	if err != nil {
+		return err
+	}
+	target, err := newMemberPasswordResetTarget(tenant, in.Channel, in.Phone, in.Username)
+	if err != nil {
+		return err
+	}
+	if !memberPasswordResetCodePattern.MatchString(in.Code) {
+		return memberAuthError("password_reset_code_invalid")
+	}
+	if err := passwordreset.LimitIP(ctx, passwordreset.RealmMember, "reset", memberPasswordResetResetIPLimit, memberPasswordResetIPWindow); err != nil {
+		return memberPasswordResetError(err)
+	}
+	// 按会员所属租户的密码规则校验；规则不满足时不核对验证码，也不计输错次数。
+	tenantCtx := bizctx.WithValues(ctx, bizctx.Values{TenantID: tenant})
+	if err := systemservice.Auth().ValidatePassword(tenantCtx, in.NewPassword); err != nil {
+		return err
+	}
+	subject := target.subject()
+	account, err := findMemberPasswordResetAccount(ctx, target)
+	if err != nil {
+		return err
+	}
+	// 会员不存在时没有签发过验证码，Verify 一定失败，返回与验证码错误相同的提示。
+	if err := passwordreset.Verify(ctx, subject, account.Id, in.Code); err != nil {
+		return memberPasswordResetError(err)
+	}
+	release, err := systemservice.AcquireMemberPortalPasswordSlot(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+	hash, err := systemservice.Auth().HashPassword(in.NewPassword)
+	if err != nil {
+		return err
+	}
+	err = tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		return applyMemberPasswordResetTx(ctx, tx, target, subject, in, hash)
+	})
+	if err != nil {
+		return memberPasswordResetError(err)
+	}
+	membersessions.Cleanup(ctx, tenant, account.Id)
+	return nil
+}
+
+// applyMemberPasswordResetTx 锁住会员行后复核账号、消费验证码并写入新密码；并发提交同一验证码只有一个能成功。
+func applyMemberPasswordResetTx(ctx context.Context, tx gdb.TX, target memberPasswordResetTarget, subject passwordreset.Subject, in model.MemberPasswordResetInput, hash string) error {
+	account, err := findMemberPasswordResetAccountTx(ctx, tx, target, true)
+	if err != nil {
+		return err
+	}
+	if !account.eligible() {
+		return passwordreset.ErrInvalidCode
+	}
+	if passwordcheck.Matches(account.Password, in.NewPassword) {
+		return inputerror.Invalid("新密码不能与旧密码相同")
+	}
+	if err := passwordreset.Consume(ctx, subject, account.Id, in.Code); err != nil {
+		return err
+	}
+	if _, err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: target.tenant, Id: account.Id}).
+		Data(do.TenantMember{Password: hash}).Update(); err != nil {
+		return err
+	}
+	if err := systemservice.BumpMemberSessionVersionTx(ctx, tx, target.tenant, account.Id); err != nil {
+		return err
+	}
+	return memberAuthAuditTx(ctx, tx, target.tenant, account.Id, account.IdentityId, target.channel, "password_reset", "success")
+}

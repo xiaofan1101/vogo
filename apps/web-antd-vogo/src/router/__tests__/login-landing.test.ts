@@ -202,6 +202,18 @@ describe('login landing with backend menu permissions', () => {
     expect(router.currentRoute.value.query.forcePassword).toBe('1');
   });
 
+  it('sends an account that must bind two-factor verification to the security tab first', async () => {
+    Object.assign(state.user.userInfo, { mfaSetupRequired: true });
+    const router = routerForLogin();
+    await router.push('/auth/login');
+    state.access.accessToken = 'fixture';
+    await router.push('/analytics');
+    expect(router.currentRoute.value.path).toBe('/profile');
+    expect(router.currentRoute.value.query).toMatchObject({ forceMfa: '1', tab: 'security' });
+    await router.push('/analytics');
+    expect(router.currentRoute.value.query.forceMfa).toBe('1');
+  });
+
   it('uses the existing profile page when no business page is granted', async () => {
     state.menus = [];
     state.routes = [];

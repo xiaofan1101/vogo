@@ -11,7 +11,12 @@ import { notification } from 'ant-design-vue';
 import { defineStore } from 'pinia';
 
 import { getAccessCodesApi, getUserInfoApi, loginApi, logoutApi } from '#/api';
-import { type AuthApi, identityCallbackLoginApi, identityPasswordLoginApi } from '#/api/core/auth';
+import {
+  type AuthApi,
+  identityCallbackLoginApi,
+  identityPasswordLoginApi,
+  verifyLoginMfaApi,
+} from '#/api/core/auth';
 import { stopAccountPreferences } from '#/composables/account-preferences';
 import { invalidateDictOptions } from '#/composables/use-dict-options';
 import { $t } from '#/locales';
@@ -24,22 +29,27 @@ export const useAuthStore = defineStore('auth', () => {
 
   const loginLoading = ref(false);
   const forcePasswordPath = '/profile?tab=password&forcePassword=1';
+  const forceMfaPath = '/profile?tab=security&forceMfa=1';
 
   /**
    * 异步处理登录操作
    * Asynchronously handle the login process
    * @param params 登录表单数据
+   * @returns 账号开启了二次验证时没有令牌，返回 mfaTicket，由登录页继续第二步
    */
   async function authLogin(
     params: Recordable<any>,
     onSuccess?: () => Promise<void> | void,
     loginRequest?: () => Promise<AuthApi.LoginResult>,
-  ) {
+  ): Promise<{ mfaTicket?: string; userInfo: null | UserInfo }> {
     // 异步处理用户登录操作并获取 accessToken
     let userInfo: null | UserInfo = null;
     try {
       loginLoading.value = true;
       const loginResult = await (loginRequest ? loginRequest() : loginApi(params));
+      if (loginResult.mfaRequired && loginResult.mfaTicket) {
+        return { mfaTicket: loginResult.mfaTicket, userInfo };
+      }
       const { accessToken } = loginResult;
 
       // 如果成功获取到 accessToken
@@ -60,9 +70,13 @@ export const useAuthStore = defineStore('auth', () => {
         accessStore.setAccessCodes(accessCodes);
 
         const mustChangePassword = loginResult.mustChangePassword || userInfo?.mustChangePassword;
+        const mfaSetupRequired = loginResult.mfaSetupRequired || userInfo?.mfaSetupRequired;
 
         if (mustChangePassword) {
           await router.push(forcePasswordPath);
+        } else if (mfaSetupRequired) {
+          accessStore.setLoginExpired(false);
+          await router.push(forceMfaPath);
         } else if (accessStore.loginExpired) {
           accessStore.setLoginExpired(false);
         } else {
@@ -86,6 +100,11 @@ export const useAuthStore = defineStore('auth', () => {
     return {
       userInfo,
     };
+  }
+
+  /** 登录第二步：凭票据和动态码或恢复码换取令牌，之后与密码登录相同。 */
+  async function authVerifyMfa(data: AuthApi.MfaVerifyParams) {
+    return authLogin({}, undefined, () => verifyLoginMfaApi(data));
   }
 
   async function authIdentityLogin(
@@ -144,6 +163,7 @@ export const useAuthStore = defineStore('auth', () => {
     $reset,
     authLogin,
     authIdentityLogin,
+    authVerifyMfa,
     fetchUserInfo,
     loginLoading,
     logout,

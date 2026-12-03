@@ -38,7 +38,7 @@ const (
 )
 
 // ConfigGroups 是系统配置页的分组顺序。
-var ConfigGroups = []string{"basic", "brand", "footer", LegalGroup, "auth", "security", "monitor", "member", "export", "upload", LockScreenGroup, "audit"}
+var ConfigGroups = []string{"basic", "brand", "footer", LegalGroup, "auth", "security", "monitor", "member", CommerceGroup, "export", "upload", LockScreenGroup, "audit"}
 
 // Definition 描述系统配置页维护的一项配置。名称由后端定义，不随界面语言写入数据库。
 type Definition struct {
@@ -71,6 +71,15 @@ func retention(key, name, remark, value string) Definition {
 }
 
 const (
+	// CommerceGroup 是续费收款相关配置的分组。
+	CommerceGroup = "commerce"
+	// OfflinePaymentInstructionKey 是租户申请续费后看到的线下收款说明（收款账户、转账备注要求、联系人等），只有平台能修改。
+	OfflinePaymentInstructionKey = "commerce.offlinePaymentInstruction"
+)
+
+const (
+	// AdminMfaRequiredKey 表示本租户的本地后台账号必须开启二次验证；每个租户（含平台）各自设置，不继承平台的值。
+	AdminMfaRequiredKey = "security.mfa.requireAdmin"
 	// MemberAccessTokenExpireMinutesKey 是官网会员登录令牌和会话的有效分钟数。
 	MemberAccessTokenExpireMinutesKey = "member.accessTokenExpireMinutes"
 	// 任务中心历史数据保留天数，由任务中心的清理任务按租户读取。
@@ -112,6 +121,7 @@ var definitions = []Definition{
 
 	{Key: "security.login.maxFailedAttempts", Group: "security", Name: "登录失败锁定次数", Remark: "同一 IP 对同一账号在锁定时长内失败达到该次数后，暂停该 IP 登录该账号，0 表示不锁定", Kind: KindNumber, Default: "5", Min: 0, Max: 100, Inherit: true, TenantLimit: LimitAtMostPlatform, ZeroUnlimited: true},
 	{Key: "security.login.lockMinutes", Group: "security", Name: "登录失败锁定分钟数", Remark: "统计登录失败次数的时间范围，也是暂停登录的时长", Kind: KindNumber, Default: "30", Min: 1, Max: 1440, Inherit: true, TenantLimit: LimitAtLeastPlatform},
+	{Key: AdminMfaRequiredKey, Group: "security", Name: "要求后台账号开启二次验证", Remark: "开启后本租户使用本地密码登录的后台账号必须先绑定二次验证（TOTP）才能使用其他功能；企业身份源账号不受影响。平台和每个租户分别设置", Kind: KindBool, Default: "false"},
 	{Key: "security.password.forceChangeOnReset", Group: "security", Name: "重置后强制改密", Remark: "管理员重置密码后要求用户首次登录修改密码", Kind: KindBool, Default: "true", Inherit: true, TenantLimit: LimitAtLeastPlatform},
 	{Key: "security.password.minLength", Group: "security", Name: "密码最小长度", Remark: "后台用户和会员密码最少字符数，最低为8", Kind: KindNumber, Default: "10", Min: 8, Max: 64, Inherit: true, TenantLimit: LimitAtLeastPlatform},
 	{Key: "security.password.requireUppercase", Group: "security", Name: "密码包含大写字母", Remark: "密码必须包含至少一个大写字母", Kind: KindBool, Default: "true", Inherit: true, TenantLimit: LimitAtLeastPlatform},
@@ -124,6 +134,8 @@ var definitions = []Definition{
 
 	{Key: "member.checkinPoints", Group: "member", Name: "每日签到积分", Remark: "会员每日首次签到奖励积分", Kind: KindNumber, Default: "1", Min: 0, Max: 100000, Inherit: true},
 	{Key: MemberAccessTokenExpireMinutesKey, Group: "member", Name: "会员登录有效分钟数", Remark: "官网会员登录后的有效时间", Kind: KindNumber, Default: "120", Min: 5, Max: 1440, Inherit: true, TenantLimit: LimitAtMostPlatform},
+
+	{Key: OfflinePaymentInstructionKey, Group: CommerceGroup, Name: "线下收款说明", Remark: "租户在「我的套餐」申请续费后看到的付款方式，例如收款账户、转账备注要求和联系人；纯文本，留空时提示联系平台", Kind: KindText, Platform: true},
 
 	{Key: "export.retentionDays", Group: "export", Name: "导出保留天数", Remark: "成功导出文件的保留天数", Kind: KindNumber, Default: "7", Min: 1, Max: 90, Inherit: true, TenantLimit: LimitAtMostPlatform},
 

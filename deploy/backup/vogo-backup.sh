@@ -8,11 +8,13 @@
 #
 # 参数（环境变量；systemd 定时任务从 /etc/vogo/backup.env 读取）：
 #   BACKUP_DIR     必填。备份根目录，建议在另一块磁盘或网络存储上。
-#   FILES_DIR      备份时必填。宿主机 Server 数据目录，即 ${VOGO_DATA_DIR}/server。
-#   FILES_SUBDIRS  FILES_DIR 下要打包的子目录，空格分隔，默认 "upload tenant-backups"。
+#   FILES_DIR      备份时必填。宿主机 Server 数据目录：Docker 部署为 ${VOGO_DATA_DIR}/server，物理机部署为 /var/lib/vogo。
+#   FILES_SUBDIRS  FILES_DIR 下要打包的子目录，空格分隔，默认 "upload tenant-backups"（物理机部署为 "resource tenant-backups"）。
 #   PG_CONTAINER   PostgreSQL 容器名，默认 vogo-postgres-1（compose 项目 vogo 的 postgres 服务）。
+#                  设为空（PG_CONTAINER=）表示 PostgreSQL 装在宿主机上（物理机部署），在宿主机上执行 pg_dump。
+#   PG_OS_USER     PG_CONTAINER 为空时执行 pg_dump 的操作系统用户，默认 postgres（需要以 root 运行本脚本）。
 #   PG_DATABASE    要备份的库，默认 vogo。
-#   PG_USER        容器内执行 pg_dump 的数据库用户，默认 postgres（本地套接字，无需密码）。
+#   PG_USER        执行 pg_dump 的数据库用户，默认 postgres（本地套接字，无需密码）。
 #   KEEP_DAILY     每日备份保留几个日期，默认 7，至少 1。
 #   KEEP_WEEKLY    另外保留几个周备份，默认 4，可为 0。
 #   LOG_FILE       日志文件，默认 $BACKUP_DIR/vogo-backup.log。
@@ -33,7 +35,9 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=vogo-backup-lib.sh
 . "$SCRIPT_DIR/vogo-backup-lib.sh"
 
-PG_CONTAINER="${PG_CONTAINER:-vogo-postgres-1}"
+# 没有设置时用 Docker 默认容器名；显式设为空表示宿主机上的 PostgreSQL。
+PG_CONTAINER="${PG_CONTAINER-vogo-postgres-1}"
+PG_OS_USER="${PG_OS_USER:-postgres}"
 PG_DATABASE="${PG_DATABASE:-vogo}"
 PG_USER="${PG_USER:-postgres}"
 FILES_SUBDIRS="${FILES_SUBDIRS:-upload tenant-backups}"
@@ -136,9 +140,9 @@ archive_files() {
 
 dump_database() {
   local work="$1" toc entries version
-  info "导出数据库 $PG_DATABASE（容器 $PG_CONTAINER）"
-  docker exec "$PG_CONTAINER" pg_dump -U "$PG_USER" -d "$PG_DATABASE" --no-password -Fc >"$work/db.dump"
-  toc="$(docker exec -i "$PG_CONTAINER" pg_restore --list <"$work/db.dump")" || die "导出的转储文件无法读取目录"
+  info "导出数据库 $PG_DATABASE（$(pg_location)）"
+  pg_exec pg_dump -U "$PG_USER" -d "$PG_DATABASE" --no-password -Fc </dev/null >"$work/db.dump"
+  toc="$(pg_exec pg_restore --list <"$work/db.dump")" || die "导出的转储文件无法读取目录"
   entries="$(printf '%s\n' "$toc" | grep -c ' TABLE DATA ' || true)"
   ((entries > 0)) || die "转储里没有任何表数据，拒绝把它当作备份"
   # 库级权限（CONNECT/CREATE/TEMPORARY 授权）不在 pg_dump 的库内容里，单独记录供恢复时重放。
@@ -159,7 +163,7 @@ run_backup() {
   local name work final
   validate_files_dir
   require_pg_identifier PG_DATABASE "$PG_DATABASE"
-  require_running_container "$PG_CONTAINER"
+  require_postgres
 
   name="vogo-$(date '+%Y%m%d-%H%M%S')"
   final="$BACKUP_DIR/$name"

@@ -26,17 +26,37 @@ type logoutSessionClaims struct {
 	SessionVersion int64
 }
 
-// Login 用户登录
+// Login 用户登录。账号开启了二次验证时只返回票据，凭票据调用 VerifyMfa 完成登录。
 func (c *cAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, err error) {
-	output, err := systemservice.Auth().Login(ctx, model.LoginInput{Username: req.Username, Password: req.Password, TenantID: req.TenantId})
+	output, err := systemservice.Auth().Login(ctx, model.LoginInput{
+		Username: req.Username, Password: req.Password, TenantID: req.TenantId,
+		CaptchaID: req.CaptchaId, CaptchaAnswer: req.CaptchaAnswer,
+	})
 	if err != nil {
 		return nil, err
+	}
+	return mapLoginOutput(output), nil
+}
+
+// VerifyMfa 登录第二步：提交票据和动态码或恢复码，通过后签发令牌。
+func (c *cAuth) VerifyMfa(ctx context.Context, req *v1.LoginMfaReq) (res *v1.LoginRes, err error) {
+	output, err := systemservice.Auth().VerifyLoginMfa(ctx, model.LoginMfaInput{Ticket: req.Ticket, Code: req.Code})
+	if err != nil {
+		return nil, err
+	}
+	return mapLoginOutput(output), nil
+}
+
+// mapLoginOutput 待二次验证时只返回票据和租户，不返回账号资料。
+func mapLoginOutput(output *model.LoginOutput) *v1.LoginRes {
+	if output.MfaRequired {
+		return &v1.LoginRes{TenantId: output.TenantID, MfaRequired: true, MfaTicket: output.MfaTicket, Roles: []string{}}
 	}
 	return &v1.LoginRes{
 		UserId: output.UserID, TenantId: output.TenantID, Username: output.Username, RealName: output.RealName,
 		Avatar: output.Avatar, Roles: output.Roles, AccessToken: output.AccessToken,
-		MustChangePassword: output.MustChangePassword, SessionId: output.SessionID,
-	}, nil
+		MustChangePassword: output.MustChangePassword, MfaSetupRequired: output.MfaSetupRequired, SessionId: output.SessionID,
+	}
 }
 
 // Logout 退出登录

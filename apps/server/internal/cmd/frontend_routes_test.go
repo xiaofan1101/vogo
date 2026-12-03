@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/os/gres"
 	"github.com/gogf/gf/v2/util/guid"
 
@@ -91,6 +92,12 @@ func TestFrontendDeepLinksServeTheEntryPage(t *testing.T) {
 
 func startFrontendTestServer(t *testing.T, portalHTML string, embedded bool) string {
 	t.Helper()
+	return startFrontendTestServerWith(t, portalHTML, embedded, nil)
+}
+
+// startFrontendTestServerWith 在启动前用 bind 绑定额外的路由（如站点文件）。
+func startFrontendTestServerWith(t *testing.T, portalHTML string, embedded bool, bind func(*ghttp.Server)) string {
+	t.Helper()
 	root := t.TempDir()
 	portalRoot, adminRoot := filepath.Join(root, "portal"), filepath.Join(root, "admin")
 	for _, directory := range []string{portalRoot, adminRoot} {
@@ -119,6 +126,12 @@ func startFrontendTestServer(t *testing.T, portalHTML string, embedded bool) str
 	if err := os.WriteFile(filepath.Join(adminRoot, "index.html"), []byte("<!doctype html><title>Admin</title>"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.Mkdir(filepath.Join(portalRoot, "assets"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(portalRoot, "assets", "app-1a2b3c.js"), []byte("export {}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -129,7 +142,11 @@ func startFrontendTestServer(t *testing.T, portalHTML string, embedded bool) str
 	if err := server.SetListener(listener); err != nil {
 		t.Fatal(err)
 	}
+	bindSecurityHeaders(server)
 	bindFrontendRoutes(server, portalRoot, adminRoot)
+	if bind != nil {
+		bind(server)
+	}
 	server.Use(middleware.ResponseHandler)
 	if err := server.Start(); err != nil {
 		t.Fatal(err)

@@ -320,7 +320,8 @@ func (s *sCommerce) SubscriptionList(ctx context.Context, req *model.CommerceSub
 }
 
 func (s *sCommerce) OrderList(ctx context.Context, req *model.CommerceOrderListInput) (*model.CommerceOrderListOutput, error) {
-	query := dbmodel.Public(ctx, dao.TenantOrder).As("o").WhereNull("o.deleted_at")
+	// 软删除条件在这里显式带上表别名；关联的租户表、套餐表也有 deleted_at，ORM 自动追加的不带别名条件会引起列名歧义。
+	query := dbmodel.Public(ctx, dao.TenantOrder).As("o").Unscoped().WhereNull("o.deleted_at")
 	if req.TenantId != "" {
 		query = query.Where("o.tenant_id", req.TenantId)
 	}
@@ -341,7 +342,7 @@ func (s *sCommerce) OrderList(ctx context.Context, req *model.CommerceOrderListI
 		LeftJoin("public.tenant_package", "tp", "tp.id = o.package_id").
 		Fields(`o.id, o.order_no, o.tenant_id, COALESCE(t.name, '') AS tenant_name,
 			o.package_id, COALESCE(tp.name, '') AS package_name, o.subject,
-			o.amount_cents, o.currency, o.months, o.status, o.pay_method,
+			o.amount_cents, o.currency, o.months, o.status, o.pay_method, o.order_type,
 			COALESCE(to_char(o.paid_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS paid_at,
 			COALESCE(to_char(o.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at`).
 		OrderDesc("o.created_at").
@@ -411,7 +412,7 @@ func (s *sCommerce) OrderCreate(ctx context.Context, req *model.CommerceOrderCre
 		_, err = dbmodel.PublicTX(ctx, tx, dao.TenantOrder).Data(do.TenantOrder{
 			Id: id, OrderNo: orderNo, TenantId: req.TenantId, PackageId: req.PackageId,
 			Subject: subject, AmountCents: amount, Currency: normalizeCommerceCurrency(req.Currency),
-			Months: req.Months, Status: commerceOrderStatusPending, CreatedBy: bizctx.UserID(ctx),
+			Months: req.Months, Status: commerceOrderStatusPending, OrderType: consts.TenantOrderTypePlatform, CreatedBy: bizctx.UserID(ctx),
 		}).Insert()
 		return err
 	})

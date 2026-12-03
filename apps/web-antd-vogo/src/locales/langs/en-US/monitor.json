@@ -16,6 +16,8 @@
   },
   "server": {
     "autoRefresh": "Refresh every 5 seconds",
+    "buildTime": "Build Time",
+    "commit": "Commit",
     "cpuCores": "Logical Cores",
     "cpuSystem": "Process System Time",
     "cpuUser": "Process User Time",
@@ -56,6 +58,7 @@
     "uptimeDays": "{value}d ",
     "uptimeHours": "{value}h ",
     "uptimeMinutes": "{value}m",
+    "version": "Version",
     "waitCount": "Wait Count",
     "waitDuration": "Wait Duration"
   }

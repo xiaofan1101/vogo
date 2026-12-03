@@ -22,6 +22,7 @@ type GetUserInfoRes struct {
 	HomePath           string   `json:"homePath"`
 	Desc               string   `json:"desc"`
 	MustChangePassword bool     `json:"mustChangePassword"`
+	MfaSetupRequired   bool     `json:"mfaSetupRequired" dc:"租户要求开启二次验证而账号尚未绑定，需先到个人中心绑定"`
 }
 
 // UserListReq 用户列表请求
@@ -76,6 +77,7 @@ type UserItem struct {
 	ValidUntil               *gtime.Time `json:"validUntil"`
 	LockedUntil              *gtime.Time `json:"lockedUntil"`
 	IsLocked                 bool        `json:"isLocked"`
+	MfaEnabled               bool        `json:"mfaEnabled" dc:"是否已开启二次验证"`
 	Status                   int         `json:"status"`
 	Sort                     int         `json:"sort"`
 	Remark                   string      `json:"remark"`

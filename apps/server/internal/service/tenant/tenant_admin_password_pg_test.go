@@ -1,0 +1,227 @@
+package tenant
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
+	"golang.org/x/crypto/bcrypt"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
+	systemservice "vogo/internal/service/system"
+	"vogo/internal/tenancy"
+	"vogo/internal/testutil/bizfixture"
+	"vogo/utility"
+)
+
+// resetTargetTenant 在测试事务里建一个租户和若干后台用户；withAdmin 为 true 时给第一个用户绑定内置租户管理员角色。
+// 返回租户 ID 和用户 ID（第一个是管理员候选，第二个是普通用户）。
+func resetTargetTenant(ctx context.Context, tx gdb.TX, withAdmin bool) (string, []int64, error) {
+	tenantID := fmt.Sprintf("pwreset_%d", utility.GenID()%1_000_000_000)
+	if _, err := tx.Exec(`INSERT INTO public.tenant (id, name, status) VALUES ($1, $2, 1)`, tenantID, "重置管理员密码回归"); err != nil {
+		return "", nil, err
+	}
+	users := []int64{utility.GenID(), utility.GenID()}
+	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		for i, id := range users {
+			if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: id, TenantId: tenantID, Username: fmt.Sprintf("u%d_%d", i, id), Password: "unusable-test-hash",
+				RealName: "租户用户", Status: consts.StatusEnabled, LocalLoginEnabled: true, LockedUntil: gtime.New(time.Now().Add(time.Hour))}).Insert(); err != nil {
+				return err
+			}
+		}
+		if !withAdmin {
+			return nil
+		}
+		roleID := utility.GenID()
+		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: roleID, TenantId: tenantID, Name: "租户管理员", Code: consts.RoleCodeTenantAdmin, DataScope: 1, Status: 1, IsBuiltin: true}).Insert(); err != nil {
+			return err
+		}
+		_, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: tenantID, UserId: users[0], RoleId: roleID}).Insert()
+		return err
+	})
+	return tenantID, users, err
+}
+
+// 平台管理员为租户管理员生成临时密码：只显示一次、满足密码规则；账号要求下次改密、解除锁定、旧会话失效，
+// 写平台审计（不含密码）并给该用户发站内信。普通用户不在候选范围内，不能被重置。
+func TestPlatformResetsTenantAdminPasswordPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		tenantID, users, err := resetTargetTenant(ctx, tx, true)
+		if err != nil {
+			return err
+		}
+		candidates, err := Tenant().AdminCandidates(ctx, tenantID)
+		if err != nil {
+			return err
+		}
+		if candidates.FallbackAll || len(candidates.Items) != 1 || candidates.Items[0].UserID != users[0] || !candidates.Items[0].IsTenantAdmin {
+			return fmt.Errorf("candidates must be exactly the tenant admin: %+v", candidates)
+		}
+		if _, err := Tenant().ResetAdminPassword(ctx, tenantID, users[1]); err == nil || !strings.Contains(err.Error(), "只能重置该租户管理员的密码") {
+			return fmt.Errorf("an ordinary user must not be reset while the tenant has an admin, got %v", err)
+		}
+		const versionBefore = 1
+		if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+			_, err := tx.Exec("INSERT INTO shared.auth_session_version (tenant_id, principal_type, principal_id, version) VALUES ($1, 'admin', $2, $3)", tenantID, users[0], versionBefore)
+			return err
+		}); err != nil {
+			return err
+		}
+		out, err := Tenant().ResetAdminPassword(ctx, tenantID, users[0])
+		if err != nil {
+			return err
+		}
+		if len(out.TemporaryPassword) != systemservice.TemporaryPasswordLength || out.UserID != users[0] {
+			return fmt.Errorf("unexpected reset result for user %d, password length %d", out.UserID, len(out.TemporaryPassword))
+		}
+		if err := systemservice.Auth().ValidatePassword(bizctx.WithValues(ctx, bizctx.Values{TenantID: tenantID}), out.TemporaryPassword); err != nil {
+			return fmt.Errorf("temporary password must satisfy the policy: %w", err)
+		}
+		return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+			return assertTenantAdminReset(ctx, tx, tenantID, users[0], versionBefore, out.TemporaryPassword)
+		})
+	})
+}
+
+// 账号开启了二次验证时，平台重置密码一并清除密钥、恢复码和防重放记录，返回值说明已清除，站内信只发一条并提到二次验证。
+// 没有二次验证的账号返回 MfaCleared=false。
+func TestPlatformResetTenantAdminPasswordClearsMfaPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		tenantID, users, err := resetTargetTenant(ctx, tx, true)
+		if err != nil {
+			return err
+		}
+		admin := users[0]
+		if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+			_, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenantID, Id: admin}).
+				Data(g.Map{"mfa_secret": "sealed-test-secret", "mfa_enabled_at": gtime.Now(), "mfa_last_used_step": 42, "mfa_recovery_codes": `["unused-hash"]`}).Update()
+			return err
+		}); err != nil {
+			return err
+		}
+		out, err := Tenant().ResetAdminPassword(ctx, tenantID, admin)
+		if err != nil {
+			return err
+		}
+		if !out.MfaCleared {
+			return errors.New("the result must say the second factor was cleared")
+		}
+		if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+			row, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenantID, Id: admin}).
+				Fields("mfa_secret, mfa_enabled_at, mfa_last_used_step, mfa_recovery_codes::text AS codes").One()
+			if err != nil {
+				return err
+			}
+			if !row["mfa_secret"].IsEmpty() || !row["mfa_enabled_at"].IsNil() || row["mfa_last_used_step"].Int64() != 0 || row["codes"].String() != "[]" {
+				return fmt.Errorf("the second factor must be cleared: %v", row.Map())
+			}
+			notices, err := tx.GetAll(`SELECT n.content FROM admin_notice n JOIN admin_notice_recipient r ON r.tenant_id=n.tenant_id AND r.notice_id=n.id
+				WHERE r.tenant_id=$1 AND r.user_id=$2`, tenantID, admin)
+			if err != nil {
+				return err
+			}
+			if len(notices) != 1 || !strings.Contains(notices[0]["content"].String(), "二次验证") {
+				return fmt.Errorf("one inbox message must mention the cleared second factor: %v", notices)
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
+		again, err := Tenant().ResetAdminPassword(ctx, tenantID, admin)
+		if err != nil {
+			return err
+		}
+		if again.MfaCleared {
+			return errors.New("an account without a second factor must not report it cleared")
+		}
+		return nil
+	})
+}
+
+func assertTenantAdminReset(ctx context.Context, tx gdb.TX, tenantID string, userID, versionBefore int64, password string) error {
+	row, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenantID, Id: userID}).Fields("password,must_change_password,locked_until,login_failure_reset_at").One()
+	if err != nil {
+		return err
+	}
+	if bcrypt.CompareHashAndPassword([]byte(row["password"].String()), []byte(password)) != nil {
+		return errors.New("the temporary password must be stored")
+	}
+	if !row["must_change_password"].Bool() || row["login_failure_reset_at"].IsNil() || row["locked_until"].GTime().After(gtime.Now()) {
+		return fmt.Errorf("reset must require a password change and clear the lock: %v", row.Map())
+	}
+	version, err := tx.GetValue("SELECT version FROM shared.auth_session_version WHERE tenant_id=$1 AND principal_type='admin' AND principal_id=$2", tenantID, userID)
+	if err != nil || version.Int64() <= versionBefore {
+		return fmt.Errorf("reset must revoke existing sessions: %d -> %v (%v)", versionBefore, version, err)
+	}
+	audit, err := tx.GetValue("SELECT after_data::text FROM public.platform_audit_log WHERE module='tenant' AND action='reset-admin-password' AND target_id=$1", tenantID)
+	if err != nil || audit.IsEmpty() {
+		return fmt.Errorf("reset must write a platform audit: %v", err)
+	}
+	if strings.Contains(audit.String(), password) || !strings.Contains(audit.String(), fmt.Sprint(userID)) {
+		return fmt.Errorf("the audit must name the user and must not contain the password: %s", audit.String())
+	}
+	notices, err := dao.AdminNoticeRecipient.Ctx(ctx).TX(tx).Where(do.AdminNoticeRecipient{TenantId: tenantID, UserId: userID}).Count()
+	if err != nil || notices != 1 {
+		return fmt.Errorf("reset must send one inbox message, got %d (%v)", notices, err)
+	}
+	return nil
+}
+
+// 租户里没有可识别的租户管理员时，列出全部启用的本地用户，可以从中选择重置。
+func TestPlatformResetFallsBackToEnabledUsersPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		tenantID, users, err := resetTargetTenant(ctx, tx, false)
+		if err != nil {
+			return err
+		}
+		candidates, err := Tenant().AdminCandidates(ctx, tenantID)
+		if err != nil {
+			return err
+		}
+		if !candidates.FallbackAll || len(candidates.Items) != 2 || candidates.Items[0].IsTenantAdmin {
+			return fmt.Errorf("candidates must fall back to every enabled user: %+v", candidates)
+		}
+		_, err = Tenant().ResetAdminPassword(ctx, tenantID, users[1])
+		return err
+	})
+}
+
+// 只有平台（默认租户）用户、且持有 tenant:admin-password:reset 才能重置；平台租户自己的用户不能在这里重置。
+func TestPlatformResetTenantAdminPasswordRequiresPlatformPermissionPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		tenantID, users, err := resetTargetTenant(ctx, tx, true)
+		if err != nil {
+			return err
+		}
+		tenantActor := bizctx.WithValues(ctx, bizctx.Values{TenantID: tenantID, UserID: users[0]})
+		if _, err := Tenant().ResetAdminPassword(tenantActor, tenantID, users[0]); err == nil || !strings.Contains(err.Error(), "只有平台管理员") {
+			return fmt.Errorf("a tenant user must be rejected, got %v", err)
+		}
+		if _, err := Tenant().AdminCandidates(tenantActor, tenantID); err == nil || !strings.Contains(err.Error(), "只有平台管理员") {
+			return fmt.Errorf("a tenant user must not list admins, got %v", err)
+		}
+		if _, err := Tenant().ResetAdminPassword(ctx, consts.DefaultTenantId, 1); err == nil || !strings.Contains(err.Error(), "平台租户不能") {
+			return fmt.Errorf("the platform tenant itself must be rejected, got %v", err)
+		}
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, 1, []string{"tenant:list"}); err != nil {
+			return err
+		}
+		if _, err := Tenant().ResetAdminPassword(ctx, tenantID, users[0]); err == nil || !strings.Contains(err.Error(), "没有重置租户管理员密码的权限") {
+			return fmt.Errorf("a platform user without the permission code must be rejected, got %v", err)
+		}
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, 1, []string{TenantAdminPasswordResetCode}); err != nil {
+			return err
+		}
+		_, err = Tenant().ResetAdminPassword(ctx, tenantID, users[0])
+		return err
+	})
+}

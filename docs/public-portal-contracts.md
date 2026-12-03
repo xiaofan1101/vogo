@@ -44,6 +44,27 @@
 - `/api/` 下的路径保留统一的 JSON 404。
 - 带静态资源扩展名（`.js`、`.css`、`.map`、图片和字体等）的缺失文件返回 404，不回退成入口页，部署后旧页面请求已删除的分包时浏览器按加载失败处理。
 - 其余路径是前端路由，返回对应入口页 `index.html`：清掉全局中间件已写入的 404 信封，按 `text/html` 返回，带 `Cache-Control: no-cache`，部署后浏览器总能拿到引用新资源的入口。
+- `/robots.txt`、`/sitemap.xml` 是注册的路由（见下文），处理器返回的 404 原样保留，不回退成入口页。
+
+## 404 页面与页面标题
+
+- 门户路由的最后一条 `/:pathMatch(.*)*` 兜底：没有匹配的路径在当前模板（clean、gradient、midnight）的布局里显示 404 视图（`components/NotFoundView.vue`，带「返回首页」），并写入 `<meta name="robots" content="noindex">`。服务端对这些路径仍返回入口页（HTTP 200），由 noindex 阻止收录。
+- 文章详情、文档详情接口回答 400（「文章不存在」「文档不存在」、别名不合法）或 404 时显示同一个 404 视图；网络错误、429 和 5xx 仍提示请求失败。
+- 每个路由页面调用 `usePageMeta`（`apps/portal/src/site/page-meta.ts`）设置 `document.title` 和 `meta description`，离开 404 视图时移除 noindex。站点名称与页头一致（品牌设置的系统名称，缺省为站点名称）。
+  - 首页：后台「首页 SEO」填写了页面标题时原样使用；否则是「站点名称 - 标语」，没有标语时用站点描述。标语是首屏板块的副标题，站点描述是「首页 SEO」的页面描述。
+  - 其他页面：「页面名 - 站点名称」。文章、文档的页面名优先取各自的 SEO 标题，否则取标题；文章列表、文档中心、协议、会员中心（未登录时是登录或注册）用页面名称。
+  - 描述依次取页面自己的描述（文章、文档的 SEO 描述，否则摘要）、站点描述、标语，都为空时移除标签。
+  - `index.html` 的默认标题在站点信息加载前显示，不为空。
+
+## robots.txt 与 sitemap.xml
+
+`GET`、`HEAD` 的 `/robots.txt` 和 `/sitemap.xml` 由 Server 按请求的 Host 动态生成（`internal/controller/api/content/v1/site_files.go`，服务在 `internal/service/content/site_files.go`），不需要登录：
+
+- 租户解析与官网公开接口相同（`PublicConfig`，域名忽略大小写和端口，匹配不到时回退平台租户）；租户不存在或已停用时返回 404（`text/plain`，`Cache-Control: no-store`）。
+- 地址前缀是 `<scheme>://<Host>`。TLS 直连是 `https`；直连地址属于可信代理（`server.trustedProxyCidrs`）时按 `X-Forwarded-Proto` 的最后一跳取值；其余一律 `http`，客户端伪造的转发头不生效。
+- robots.txt（`text/plain; charset=utf-8`）：`Allow: /`，`Disallow` `/admin/`、`/api/`、`/member`（会员中心，登录和注册也在这一页）、`/auth/`（第三方登录回跳），最后一行是 `Sitemap: <前缀>/sitemap.xml`。
+- sitemap.xml（`application/xml; charset=utf-8`）依次收录：首页；有公开文章时的 `/news`、有公开文档时的 `/docs`（`lastmod` 是该类内容最近的更新时间）；`/legal/terms`、`/legal/privacy`（`lastmod` 是协议版本）；然后是已发布的文章 `/news/<别名>` 和启用分类下已发布的文档 `/docs/<别名>`，按更新时间倒序，`lastmod` 是更新时间（UTC）。已删除、未发布、别名为空的内容不收录。内容在租户事务里查询，RLS 和显式的 `tenant_id` 条件只放行当前租户。总数最多 50000 条（单个 sitemap 文件的上限），超出时只保留更新最新的内容。
+- 两个文件都带 `Cache-Control: public, max-age=300`；全局限流按 `ratelimit` 类别表里的站点文件条目计 portal 类，与官网接口相同。路由不在 `/api` 下，不进入接口文档。
 
 ## Markdown 渲染
 

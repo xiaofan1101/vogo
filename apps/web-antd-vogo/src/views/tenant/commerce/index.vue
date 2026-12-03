@@ -121,6 +121,11 @@ const orderStatusMap = computed<Record<number, { color: string; text: string }>>
   3: { color: 'default', text: $t('tenant.commerce.close') },
 }));
 
+const orderTypeMap = computed<Record<string, { color: string; text: string }>>(() => ({
+  platform: { color: 'default', text: $t('tenant.commerce.orderTypePlatform') },
+  renewal: { color: 'blue', text: $t('tenant.commerce.orderTypeRenewal') },
+}));
+
 const invoiceStatusMap = computed<Record<string, { color: string; text: string }>>(() => ({
   applied: { color: 'orange', text: $t('tenant.commerce.invoiceApplied') },
   issued: { color: 'green', text: $t('tenant.commerce.invoiceIssued') },
@@ -150,6 +155,7 @@ const paymentProviderLabels = computed<Record<string, string>>(() => ({
 
 const orderColumns = computed(() => [
   { dataIndex: 'orderNo', title: $t('tenant.commerce.orderNo'), width: 190 },
+  { dataIndex: 'orderType', title: $t('tenant.commerce.orderType'), width: 120 },
   { dataIndex: 'tenantName', title: $t('tenant.common.tenant'), width: 160 },
   { dataIndex: 'packageName', title: $t('tenant.common.package'), width: 120 },
   { dataIndex: 'amountCents', title: $t('tenant.commerce.amount'), width: 110 },
@@ -660,6 +666,11 @@ useFieldAccess('tenant:subscription');
               <template #bodyCell="{ column, record }">
                 <template v-if="column.dataIndex === 'amountCents'">
                   {{ money(record.amountCents) }}
+                </template>
+                <template v-if="column.dataIndex === 'orderType'">
+                  <a-tag :color="orderTypeMap[record.orderType as string]?.color">
+                    {{ orderTypeMap[record.orderType as string]?.text ?? record.orderType }}
+                  </a-tag>
                 </template>
                 <template v-if="column.dataIndex === 'fileUrl'">
                   <a-button

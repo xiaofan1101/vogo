@@ -117,7 +117,8 @@ func TestTenantRestoreRewriterRewritesTenantIdsAndReferences(t *testing.T) {
 		userRoles, err := rewriter.rewriteRows("admin_user_role", json.RawMessage(`[{"id":31,"tenant_id":"tenant_a","user_id":11,"role_id":21}]`))
 		t.AssertNil(err)
 
-		t.Assert(string(users), `[{"id":1001,"tenant_id":"tenant_b","username":"admin"}]`)
+		// 跨租户恢复清空二次验证（见 account_mfa_backup.go），改写后的账号行带着清空后的二次验证字段。
+		t.Assert(string(users), `[{"id":1001,"mfa_enabled_at":null,"mfa_last_used_step":0,"mfa_recovery_codes":[],"mfa_secret":null,"tenant_id":"tenant_b","username":"admin"}]`)
 		t.Assert(string(roles), `[{"id":1002,"name":"管理员","tenant_id":"tenant_b"}]`)
 		t.Assert(string(userRoles), `[{"id":1003,"role_id":1002,"tenant_id":"tenant_b","user_id":1001}]`)
 	})

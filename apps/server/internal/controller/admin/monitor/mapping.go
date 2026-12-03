@@ -67,7 +67,7 @@ func mapServerInfoOutput(output *model.ServerInfoOutput) *v1.ServerInfoRes {
 	}
 	return &v1.ServerInfoRes{
 		Os:           v1.OsInfo{Hostname: output.Os.Hostname, Os: output.Os.Os, Arch: output.Os.Arch},
-		Runtime:      v1.RuntimeInfo{GoVersion: output.Runtime.GoVersion, GoroutineNum: output.Runtime.GoroutineNum, CpuNum: output.Runtime.CpuNum, Uptime: output.Runtime.Uptime},
+		Runtime:      v1.RuntimeInfo{Version: output.Runtime.Version, Commit: output.Runtime.Commit, BuildTime: output.Runtime.BuildTime, GoVersion: output.Runtime.GoVersion, GoroutineNum: output.Runtime.GoroutineNum, CpuNum: output.Runtime.CpuNum, Uptime: output.Runtime.Uptime},
 		Memory:       v1.MemoryInfo{Alloc: output.Memory.Alloc, TotalAlloc: output.Memory.TotalAlloc, Sys: output.Memory.Sys, NumGC: output.Memory.NumGC},
 		Cpu:          v1.CpuInfo{Available: output.Cpu.Available, UsagePercent: output.Cpu.UsagePercent, UserSeconds: output.Cpu.UserSeconds, SystemSeconds: output.Cpu.SystemSeconds},
 		Disk:         v1.DiskInfo{Available: output.Disk.Available, Total: output.Disk.Total, Used: output.Disk.Used, Free: output.Disk.Free, Message: output.Disk.Message},

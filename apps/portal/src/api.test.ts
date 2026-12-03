@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { onMemberUnauthorized, request } from './api';
+import { ApiError, isNotFoundError, onMemberUnauthorized, request } from './api';
 import { copy } from './copy';
 
 afterEach(() => {
@@ -46,5 +46,22 @@ describe('portal request', () => {
     await expect(request('/member/profile')).rejects.toThrow();
 
     expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('keeps the HTTP status so pages can tell a missing item from a failure', async () => {
+    stubFetch(400);
+
+    const error = await request('/cms/article/detail').catch((reason: unknown) => reason);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).status).toBe(400);
+    expect(isNotFoundError(error)).toBe(true);
+  });
+
+  it('treats only 400 and 404 answers as missing content', () => {
+    expect(isNotFoundError(new ApiError('文章不存在', 404))).toBe(true);
+    expect(isNotFoundError(new ApiError('请求过于频繁', 429))).toBe(false);
+    expect(isNotFoundError(new ApiError(copy.requestFailed, 502))).toBe(false);
+    expect(isNotFoundError(new TypeError('Failed to fetch'))).toBe(false);
   });
 });

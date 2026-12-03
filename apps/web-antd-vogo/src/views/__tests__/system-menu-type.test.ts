@@ -52,6 +52,7 @@ const button: MenuApi.Item = {
   keepAlive: false,
   link: '',
   platformOnly: false,
+  tenantBaseline: false,
   updatedAt: '',
   updatedBy: '',
   updatedByName: '',

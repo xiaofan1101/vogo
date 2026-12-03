@@ -153,6 +153,7 @@
   "TenantStatsView": "View Tenant Statistics",
   "TenantRenew": "Renew Tenant",
   "TenantRenewRecordView": "View Renewal Records",
+  "TenantAdminPasswordReset": "Reset Tenant Admin Password",
   "PlatformAuditList": "View Platform Audit",
   "TenantCommerceList": "View Commerce Data",
   "TenantCommerceOrder": "Create Order",
@@ -328,5 +329,10 @@
   "StorageConfigDelete": "Delete Storage",
   "StorageConfigTest": "Test Storage",
   "StorageConfigMigrate": "Migrate Stored Files",
-  "ExportTaskAudit": "View All Exports"
+  "MySubscription": "My Subscription",
+  "MySubscriptionView": "View Subscription and Orders",
+  "MySubscriptionRenew": "Request Renewal",
+  "MySubscriptionCancel": "Cancel Renewal Order",
+  "ExportTaskAudit": "View All Exports",
+  "UserResetMfa": "Reset Two-Factor Verification"
 }

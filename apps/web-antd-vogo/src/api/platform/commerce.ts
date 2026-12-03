@@ -27,6 +27,8 @@ export namespace CommerceApi {
     months: number;
     status: number;
     payMethod: string;
+    /** platform 平台建单，renewal 租户在「我的套餐」申请的续费 */
+    orderType: 'platform' | 'renewal';
     paidAt: string;
     createdAt: string;
   }

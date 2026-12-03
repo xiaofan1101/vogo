@@ -122,15 +122,17 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *model.UserI
 	tenantId := bizctx.TenantID(ctx)
 
 	var user struct {
-		Id                 int64  `json:"id"`
-		Username           string `json:"username"`
-		RealName           string `json:"real_name"`
-		Avatar             string `json:"avatar"`
-		MustChangePassword bool   `json:"must_change_password"`
+		Id                 int64       `json:"id"`
+		Username           string      `json:"username"`
+		RealName           string      `json:"real_name"`
+		Avatar             string      `json:"avatar"`
+		MustChangePassword bool        `json:"must_change_password"`
+		IdentitySourceId   int64       `json:"identity_source_id"`
+		MfaEnabledAt       *gtime.Time `json:"mfa_enabled_at"`
 	}
 
 	err = dao.AdminUser.Ctx(ctx).
-		Fields("id, username, real_name, avatar, must_change_password").
+		Fields("id, username, real_name, avatar, must_change_password, identity_source_id, mfa_enabled_at").
 		Where(do.AdminUser{Id: userId, TenantId: tenantId}).
 		Scan(&user)
 	if err != nil && !dbmodel.IsNoRows(err) {
@@ -169,6 +171,9 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *model.UserI
 		HomePath:           systemconfig.Config().RuntimeString(ctx, "tenant.defaultHomePath", "/analytics"),
 		Desc:               "",
 		MustChangePassword: user.MustChangePassword,
+		MfaSetupRequired: accountMfaSetupRequired(user.IdentitySourceId, user.MfaEnabledAt, func() bool {
+			return systemconfig.Config().RuntimeBoolForTenant(ctx, tenantId, systemconfig.AdminMfaRequiredKey, false)
+		}),
 	}, nil
 }
 
@@ -276,6 +281,7 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 		ValidFrom        *gtime.Time `json:"valid_from"`
 		ValidUntil       *gtime.Time `json:"valid_until"`
 		LockedUntil      *gtime.Time `json:"locked_until"`
+		MfaEnabled       bool        `json:"mfa_enabled"`
 		LastLoginAt      *gtime.Time `json:"last_login_at"`
 		Status           int         `json:"status"`
 		Sort             int         `json:"sort"`
@@ -283,7 +289,7 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 	}
 	var items []userRow
 	if err := buildModel().
-		Fields("u.id, u.username, u.real_name, u.avatar, u.email, u.phone, u.gender, u.identity_source_id, u.dept_id, u.post_ids, u.valid_from, u.valid_until, u.locked_until, u.last_login_at, u.status, u.sort, u.remark, u.created_by, u.updated_by, u.created_at, u.updated_at, COALESCE(d.name, '') as dept_name").
+		Fields("u.id, u.username, u.real_name, u.avatar, u.email, u.phone, u.gender, u.identity_source_id, u.dept_id, u.post_ids, u.valid_from, u.valid_until, u.locked_until, u.last_login_at, u.status, u.sort, u.remark, u.created_by, u.updated_by, u.created_at, u.updated_at, COALESCE(d.name, '') as dept_name, u.mfa_enabled_at IS NOT NULL AS mfa_enabled").
 		Order("u.sort ASC, u.id ASC").
 		Limit(offset, req.PageSize).
 		Scan(&items); err != nil {
@@ -349,6 +355,7 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 			ValidUntil:               item.ValidUntil,
 			LockedUntil:              item.LockedUntil,
 			IsLocked:                 adminUserLockedAt(now, item.LockedUntil),
+			MfaEnabled:               item.MfaEnabled,
 			LastLoginAt:              item.LastLoginAt,
 			Status:                   item.Status,
 			Sort:                     item.Sort,

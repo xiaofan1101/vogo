@@ -6,6 +6,7 @@ import { computed, ref, watch } from 'vue';
 import { renderSafeMarkdown } from '../../../../packages/utils/src/safe-markdown';
 import { getLegalDocumentApi } from '../api';
 import { copy, interpolate } from '../copy';
+import { usePageMeta } from '../site/page-meta';
 
 defineOptions({ name: 'PortalLegalPage' });
 
@@ -19,6 +20,10 @@ const html = computed(() => renderSafeMarkdown(legal.value?.content || ''));
 const updatedAt = computed(() =>
   legal.value ? new Date(legal.value.version).toLocaleDateString() : '',
 );
+
+usePageMeta(() => ({
+  name: legal.value?.title || (props.kind === 'terms' ? copy.userAgreement : copy.privacyPolicy),
+}));
 
 watch(
   () => props.kind,

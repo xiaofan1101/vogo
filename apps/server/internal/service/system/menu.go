@@ -22,6 +22,7 @@ import (
 	"vogo/internal/runmode"
 	"vogo/internal/security/identityaccess"
 	"vogo/internal/service/audituser"
+	"vogo/internal/service/system/platformmenu"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
 	"vogo/internal/utility/weburl"
@@ -164,7 +165,7 @@ func (s *sMenu) GetAllMenus(ctx context.Context, userId int64) (model.MenuTreeOu
 			Scan(&rows); err != nil {
 			return nil, err
 		}
-		return buildFrontendMenuTree(menusVisibleInMode(rows, gmode.Mode())), nil
+		return buildFrontendMenuTree(menusVisibleForTenant(menusVisibleInMode(rows, gmode.Mode()), tenantId)), nil
 	}
 
 	// 2. 获取角色关联的菜单ID
@@ -196,7 +197,7 @@ func (s *sMenu) GetAllMenus(ctx context.Context, userId int64) (model.MenuTreeOu
 		return nil, err
 	}
 
-	return buildFrontendMenuTree(menusVisibleInMode(rows, gmode.Mode())), nil
+	return buildFrontendMenuTree(menusVisibleForTenant(menusVisibleInMode(rows, gmode.Mode()), tenantId)), nil
 }
 
 // devToolMenuPath 是开发工具目录的路由路径，代码生成相关页面都在它下面。
@@ -210,6 +211,21 @@ func menusVisibleInMode(rows []menuRow, mode string) []menuRow {
 	visible := make([]menuRow, 0, len(rows))
 	for _, row := range rows {
 		if row.Path == devToolMenuPath || strings.HasPrefix(row.Path, devToolMenuPath+"/") {
+			continue
+		}
+		visible = append(visible, row)
+	}
+	return visible
+}
+
+// menusVisibleForTenant 对平台租户去掉租户基础菜单「我的套餐」：平台没有套餐和到期，这个页面只给普通租户用。
+func menusVisibleForTenant(rows []menuRow, tenantId string) []menuRow {
+	if tenantId != consts.DefaultTenantId {
+		return rows
+	}
+	visible := make([]menuRow, 0, len(rows))
+	for _, row := range rows {
+		if platformmenu.IsTenantBaselineRow(row.AuthCode, row.Path) {
 			continue
 		}
 		visible = append(visible, row)
@@ -286,7 +302,8 @@ func (s *sMenu) List(ctx context.Context) (model.MenuListOutput, error) {
 			Sort:       row.Sort,
 			Remark:     row.Remark,
 
-			PlatformOnly: IsProtectedPlatformMenuRow(row.AuthCode, row.Path),
+			PlatformOnly:   IsProtectedPlatformMenuRow(row.AuthCode, row.Path),
+			TenantBaseline: platformmenu.IsTenantBaselineRow(row.AuthCode, row.Path),
 		})
 	}
 	if err := audituser.Fill(ctx, tenantId, items, func(item *model.MenuListItem) *model.AuditInfo {

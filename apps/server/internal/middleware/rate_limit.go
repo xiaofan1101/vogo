@@ -24,10 +24,11 @@ var rateLimitTenantScale = tenantruntime.Service().RateLimitScale
 
 // PublicRateLimit 是全局中间件，位于开放接口门禁之前：在校验凭据、查库之前按路由类别计数。
 // 开放接口的凭据先在进程内验签，伪造或改动过的凭据只按 IP 计入“没有有效凭据”的额度，不计到任何凭据名下。
-// 后台已登录接口交给 AdminRateLimit（需要先认证出租户和账号），这里只处理后台未登录的认证入口和其他 /api 路由。
+// 后台已登录接口交给 AdminRateLimit（需要先认证出租户和账号），这里只处理后台未登录的认证入口、其他 /api 路由，
+// 以及站点根路径下动态生成的站点文件（robots.txt、sitemap.xml）。
 func PublicRateLimit(r *ghttp.Request) {
-	method, route, ok := boundAPIRoute(r)
-	if !ok {
+	method, route, ok := boundRoute(r)
+	if !ok || !strings.HasPrefix(route, "/api/") && !ratelimit.IsSiteFileRoute(route) {
 		r.Middleware.Next()
 		return
 	}
@@ -77,6 +78,12 @@ func enforceRateLimit(r *ghttp.Request, class ratelimit.Class, subject ratelimit
 // 方法取路由注册的方法而不是请求方法：GoFrame 为 OPTIONS 请求按 Access-Control-Request-Method 选路由；
 // 只有注册为任意方法（ALL）的路由才用请求方法。
 func boundAPIRoute(r *ghttp.Request) (method, route string, ok bool) {
+	method, route, ok = boundRoute(r)
+	return method, route, ok && strings.HasPrefix(route, "/api/")
+}
+
+// boundRoute 返回本次请求匹配到的路由注册的方法和模板，不限于 /api；没有匹配到路由处理器时 ok 为 false。
+func boundRoute(r *ghttp.Request) (method, route string, ok bool) {
 	handler := r.GetServeHandler()
 	if handler == nil || handler.Handler == nil || handler.Handler.Router == nil {
 		return "", "", false
@@ -86,7 +93,7 @@ func boundAPIRoute(r *ghttp.Request) (method, route string, ok bool) {
 	if method == "" || strings.EqualFold(method, anyRouteMethod) {
 		method = r.Method
 	}
-	return strings.ToUpper(method), router.Uri, strings.HasPrefix(router.Uri, "/api/")
+	return strings.ToUpper(method), router.Uri, true
 }
 
 // anyRouteMethod 是 GoFrame 对未指定方法的路由登记的方法名。

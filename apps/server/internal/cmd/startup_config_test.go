@@ -7,6 +7,8 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gcfg"
+
+	"vogo/internal/security/accountmfa"
 )
 
 const safeStartupConfig = `
@@ -14,6 +16,10 @@ payment:
   configAesKey: "abcdefghijklmnopqrstuvwxyz012345"
 configCenter:
   configAesKey: "zyxwvutsrqponmlkjihgfedcba543210"
+accountMfa:
+  aesKeyId: "v1"
+  aesKey: "mfa0123456789abcdefghijklmnopqrs"
+  aesPreviousKeys: {}
 server:
   cors:
     allowedOrigins: ["https://admin.example.com"]
@@ -21,6 +27,10 @@ server:
 
 func useStartupConfig(t *testing.T, content string) {
 	t.Helper()
+	// 二次验证密钥优先读环境变量；测试只用配置文件里的值。
+	t.Setenv(accountmfa.EnvKey, "")
+	t.Setenv(accountmfa.EnvKeyID, "")
+	t.Setenv(accountmfa.EnvPreviousKeys, "")
 	adapter, err := gcfg.NewAdapterContent(content)
 	if err != nil {
 		t.Fatal(err)
@@ -30,7 +40,7 @@ func useStartupConfig(t *testing.T, content string) {
 	t.Cleanup(func() { g.Cfg().SetAdapter(previous) })
 }
 
-// 支付渠道私钥和配置中心密文都用这两把 AES Key 加密；生产环境用仓库默认值，拿到数据库备份就能解密。
+// 支付渠道私钥、配置中心密文和二次验证密钥都用各自的 AES Key 加密；生产环境用仓库默认值，拿到数据库备份就能解密。
 // 以前只在第一次加解密时报错，现在启动时就拒绝。本机跨域来源同理。
 func TestProductionStartupRejectsRepositoryKeysAndLoopbackOrigins(t *testing.T) {
 	ctx := context.Background()
@@ -45,6 +55,10 @@ func TestProductionStartupRejectsRepositoryKeysAndLoopbackOrigins(t *testing.T) 
 		"config center key": {
 			config: strings.Replace(safeStartupConfig, "zyxwvutsrqponmlkjihgfedcba543210", "12345678901234567890123456789012", 1),
 			want:   "配置中心 AES Key",
+		},
+		"account MFA key": {
+			config: strings.Replace(safeStartupConfig, "mfa0123456789abcdefghijklmnopqrs", "12345678901234567890123456789012", 1),
+			want:   "二次验证 AES Key",
 		},
 		"loopback origin": {
 			config: strings.Replace(safeStartupConfig, "https://admin.example.com", "http://localhost:5666", 1),

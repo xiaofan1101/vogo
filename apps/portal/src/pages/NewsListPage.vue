@@ -5,8 +5,11 @@ import { computed, onMounted, ref } from 'vue';
 
 import { getArticleListApi } from '../api';
 import { copy } from '../copy';
+import { usePageMeta } from '../site/page-meta';
 
 defineOptions({ name: 'PortalNewsListPage' });
+
+usePageMeta(() => ({ name: copy.latestNews }));
 
 const PAGE_SIZE = 12;
 

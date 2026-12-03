@@ -3,6 +3,7 @@ package middleware
 import (
 	"context"
 	"github.com/gogf/gf/v2/frame/g"
+	"net/http"
 	"os"
 	"strings"
 	"sync/atomic"
@@ -32,4 +33,10 @@ func ConfigureClientIP(ctx context.Context) error {
 	}
 	clientIPResolver.Store(resolver)
 	return nil
+}
+
+// RequestScheme 返回客户端访问使用的协议（http 或 https）：只认直连 TLS 或可信代理（与客户端 IP 同一份 CIDR 配置）
+// 写入的 X-Forwarded-Proto，直连客户端自带的转发头不生效。
+func RequestScheme(request *http.Request) string {
+	return clientIPResolver.Load().Scheme(request)
 }

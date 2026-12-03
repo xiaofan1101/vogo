@@ -27,6 +27,8 @@ export namespace MenuApi {
     remark: string;
     /** 只属于平台租户的菜单，不能放进租户套餐。 */
     platformOnly: boolean;
+    /** 所有租户都有的基础菜单（我的套餐），套餐里固定勾选、不能取消。 */
+    tenantBaseline: boolean;
     children?: Item[];
   }
   export interface EditParams {

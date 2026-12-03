@@ -33,7 +33,8 @@ describe('P0/P1 management closure', () => {
 
     expect(coreRoutes).not.toContain('CodeLogin');
     expect(coreRoutes).not.toContain('QrCodeLogin');
-    expect(coreRoutes).not.toContain('ForgetPassword');
+    // 找回密码走后台自己的验证码重置流程，不是框架示例页。
+    expect(coreRoutes).toContain("import('#/views/_core/authentication/forget-password.vue')");
     expect(coreRoutes).not.toContain('Register');
     expect(dashboardRoutes).not.toContain('Workspace');
   });

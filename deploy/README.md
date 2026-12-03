@@ -1,8 +1,12 @@
-# Vogo 生产部署手册（Docker Compose 单实例）
+# Vogo 生产部署手册（单实例：Docker Compose 或物理机 systemd）
 
 本手册从一台空服务器开始，部署可对外服务的 Vogo，并配置每天的整库备份、恢复演练和升级流程。
-仓库 `docs/deployment.md` 指向本文件；发布包（`./scripts/vogo/vogo.sh package`）的 `deploy/` 目录带有同一份手册。
+仓库 `docs/deployment.md` 指向本文件；发布包（GitHub Release 的 `vogo-<版本>-linux-<架构>.tar.gz`，
+或 `./scripts/vogo/vogo.sh package`）的 `deploy/` 目录带有同一份手册。
 服务器上的命令都假定以 root 身份执行（先 `sudo -i`），部署目录是 `/opt/vogo`。
+
+第 1–14 节是 Docker Compose 方案。不用 Docker、把 PostgreSQL、Redis 和 Server 直接装在服务器上的方案见
+[第 15 节](#15-物理机部署systemd)，它与 Docker 方案共用密钥清单（第 5 节）、整库备份（第 7 节）和迁移规则（4.6）。
 
 ## 目录
 
@@ -17,8 +21,10 @@
 9. [正式恢复](#9-正式恢复)
 10. [升级](#10-升级)
 11. [日常运维](#11-日常运维)
-12. [常见启动失败](#12-常见启动失败)
-13. [本方案不包含的内容](#13-本方案不包含的内容)
+12. [上传文件病毒扫描（可选）](#12-上传文件病毒扫描可选)
+13. [常见启动失败](#13-常见启动失败)
+14. [本方案不包含的内容](#14-本方案不包含的内容)
+15. [物理机部署（systemd）](#15-物理机部署systemd)
 
 ## 1. 架构与文件
 
@@ -30,7 +36,7 @@
 
 - **caddy**：唯一对外开放端口的服务。自动申请和续期 Let's Encrypt 证书，把 HTTP 跳转到 HTTPS，全部请求转发给 server。
 - **server**：Vogo Server 镜像。一个二进制同时提供后台、门户和接口，三者同源，所以跨域白名单保持为空。
-  以非 root 用户（uid/gid 10001）运行，`GF_GMODE=product`，启动时执行生产检查（见第 12 节）。
+  以非 root 用户（uid/gid 10001）运行，`GF_GMODE=product`，启动时执行生产检查（见第 13 节）。
 - **postgres**：PostgreSQL 16，只在 compose 私有网络内可达。
 - **redis**：Redis 7.4，只在私有网络内可达，要求密码，开启 AOF 持久化。
 - **migrate**：一次性任务，执行 `vogo-server migrate` 初始化或升级数据库。平时不运行（compose profile `tools`）。
@@ -53,6 +59,12 @@ compose 私有网络使用固定子网（默认 `172.28.0.0/24`），Caddy 固�
 | `backup/vogo-backup-lib.sh` | 上面两个脚本共用的函数 | 是 |
 | `backup/vogo-backup.service`、`.timer` | systemd 定时任务（每天 03:00） | 是 |
 | `backup/vogo-backup.env.example` | 定时任务参数模板 | 是 |
+| `systemd/config.example.yaml` | 物理机部署的 Server 配置模板（监听本机、日志写 `/var/log/vogo`） | 是 |
+| `systemd/vogo.env.example` | 物理机部署的环境变量清单（变量名与 `.env.example` 相同） | 是 |
+| `systemd/vogo-server.service` | 物理机部署的 Server 服务单元（含加固项） | 是 |
+| `systemd/vogo-healthcheck.sh`、`.service`、`.timer` | 外部健康探测：每分钟检查一次，连续失败时执行告警命令 | 是 |
+| `systemd/healthcheck.env.example` | 健康探测与告警命令参数模板 | 是 |
+| `systemd/Caddyfile`、`systemd/nginx-vogo.conf` | 物理机部署的反向代理示例（二选一） | 是 |
 | `Dockerfile`、`Dockerfile.dockerignore` | 在仓库根目录构建镜像 | 否（只在仓库里） |
 
 部署后在部署目录生成、**不提交、不进发布包**的文件：`.env`（全部密钥）、`config.yaml`（实际配置）、`data/`（全部数据）。
@@ -94,10 +106,15 @@ timedatectl status          # System clock synchronized: yes
 （前端构建的 Node 堆上限是 8 GB）。
 
 ```bash
-# 在仓库根目录、要发布的提交上执行；<版本> 例如 2026.12.03
-docker build -f deploy/Dockerfile --build-arg VOGO_VERSION=<版本> -t vogo-server:<版本> .
+# 在仓库根目录、要发布的提交上执行；<版本> 例如 2026.12.03（只能含字母、数字和 . _ + -）
+docker build -f deploy/Dockerfile --build-arg VOGO_VERSION=<版本> --build-arg VOGO_COMMIT="$(git rev-parse HEAD)" \
+  -t vogo-server:<版本> .
 # 构建机与服务器 CPU 架构不同时加 --platform，例如 --platform linux/amd64（跨架构模拟构建很慢）
+docker run --rm vogo-server:<版本> version   # 输出 vogo-server version=<版本> commit=<提交> buildTime=<UTC 时间>
 ```
+
+版本号、提交号和构建时间写进二进制，`vogo-server version`、Server 启动日志第一行（`Vogo Server 启动 version=...`）
+和后台「服务监控」页的「运行环境」都能看到。构建上下文不含 `.git`，不传 `VOGO_COMMIT` 时提交号显示 `unknown`。
 
 构建分三个阶段：
 
@@ -106,7 +123,8 @@ docker build -f deploy/Dockerfile --build-arg VOGO_VERSION=<版本> -t vogo-serv
 2. **server**：把两套 `dist` 放进 GoFrame 资源目录的 `public/admin` 和 `public/portal`，`gf pack` 生成
    `internal/packed` 资源代码，运行 `TestEmbeddedProductFrontends` 校验两个入口页及其引用资源都已内嵌，再编译 Server。
    步骤与 `scripts/vogo/vogo.sh` 的生产构建相同。
-3. **运行镜像**：alpine + 单个二进制 + tini，uid 10001 运行，内置健康检查 `GET /api/v1/health`。镜像不含配置文件和任何密钥。
+3. **运行镜像**：alpine + 单个二进制 + tini，uid 10001 运行，内置存活检查 `GET /api/v1/health/live`（见 11.1）。
+   镜像不含配置文件和任何密钥。
 
 可用 `--build-arg` 覆盖的版本：`NODE_VERSION`、`PNPM_VERSION`、`GO_VERSION`、`GF_VERSION`、`ALPINE_VERSION`，
 以及 Go 模块代理 `GOPROXY`（默认 `https://proxy.golang.org,direct`）。
@@ -184,6 +202,21 @@ chmod 644 config.yaml   # 容器内 uid 10001 要能读；文件里没有密钥
 一般不用改。需要时按注释修改 SMTP 主机、短信网关地址、私网对象存储放行等非敏感项。
 **不要把任何密码或密钥写进 config.yaml**，它们只放 `.env`。
 
+**安全响应头**由 Server 统一发送，Caddy 和 Nginx 示例里不重复设置：
+
+| 响应头 | 值 | 范围 |
+| --- | --- | --- |
+| `X-Content-Type-Options` | `nosniff` | 全部响应 |
+| `X-Frame-Options` | `SAMEORIGIN` | 全部响应 |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` | 全部响应 |
+| `Permissions-Policy` | 关闭摄像头、麦克风、定位、支付、USB 和运动传感器 | 全部响应 |
+| `Strict-Transport-Security` | `max-age=31536000`（不含 `includeSubDomains`） | 只在 HTTPS 访问时：直连 TLS，或可信代理转发的 `X-Forwarded-Proto: https` |
+| `Content-Security-Policy` | 见 `server.securityHeaders.contentSecurityPolicy` 的注释 | 只在后台 `/admin/` 和门户 `/` 的入口页 |
+
+默认 CSP 允许后台菜单内嵌外部 https 页面、显示任意 http/https 图片（租户 Logo、对象存储直链）。需要收紧或放行其他来源时，
+在 config.yaml 写完整策略并保留 `script-src`；Server 会把入口页内联脚本的 sha256 自动追加进去，不要写 `'unsafe-inline'`。
+改完重启 Server，在浏览器开发者工具的控制台确认没有 `Content Security Policy` 拦截报错。
+
 ### 4.5 检查配置
 
 ```bash
@@ -230,14 +263,14 @@ docker compose run --rm migrate status   # 查看数据库版本与镜像版本
   之前的文件已提交，迁移停在失败处。数据库密码不会被改动。
 - **拒绝执行**：另一个 migrate 正在运行（PostgreSQL advisory lock）；库里已有表却没有迁移记录；
   库里执行过镜像没有的迁移（镜像比数据库旧）；已执行的迁移文件在新镜像里内容变了；
-  有比已执行最高编号还低、却没执行过的迁移。处理方法见第 12 节。
+  有比已执行最高编号还低、却没执行过的迁移。处理方法见第 13 节。
 
 ### 4.7 启动
 
 ```bash
 cd /opt/vogo
-docker compose up -d
-docker compose ps                    # server 变为 healthy 需要几十秒
+docker compose up -d                 # caddy 等 server 的存活检查通过后才启动，需要几十秒
+docker compose ps                    # server 显示 healthy
 docker compose logs -f server caddy  # 观察启动日志，Ctrl+C 退出
 ```
 
@@ -245,7 +278,10 @@ docker compose logs -f server caddy  # 观察启动日志，Ctrl+C 退出
 
 ```bash
 curl -fsS https://<主域名>/api/v1/health && echo
+# {"status":"ok","checks":{"database":"ok","redis":"ok"}}
 ```
+
+这是就绪检查：数据库或 Redis 任一不可用时返回 HTTP 503，正文里对应项是 `fail`（规则见 11.1）。
 
 然后用浏览器打开 `https://<主域名>/admin/`。默认超级管理员的账号和初始密码见初始化说明；首次登录会强制修改密码，
 改完才能进行其他操作。门户在 `https://<主域名>/`。
@@ -272,12 +308,13 @@ curl -fsS https://<主域名>/api/v1/health && echo
 | `VOGO_CONFIG_CENTER_AES_KEY` | 加密配置中心的密文配置项 | 同上 | `openssl rand -hex 16` | 已保存的密文配置项无法解密，需要重新录入。不支持轮换，**按永久密钥保管** |
 | `VOGO_JOB_CENTER_AES_KEY` | 加密任务中心敏感配置、附件存储 SecretKey、企业身份源与通知渠道凭据等 | 同上 | `openssl rand -hex 16` | 丢失：这些凭据无法解密，需要重新录入。更换：支持轮换，见 6.3 |
 | `VOGO_AGENT_MANAGER_AES_KEY` | Agent 中心根密钥；本方案不启用网关，但跨租户恢复租户备份时会用到 | 同上 | `openssl rand -hex 16` | 丢失：Agent 中心的 CA 私钥等密文无法解密。网关不启用时影响限于跨租户恢复 |
+| `VOGO_ACCOUNT_MFA_AES_KEY` | 加密后台账号的二次验证（TOTP）密钥，并作为恢复码哈希的密钥 | 同上，生产不能是仓库默认值 | `openssl rand -hex 16` | 丢失：所有已开启二次验证的账号无法完成登录第二步（恢复码也失效），只能由管理员逐个重置二次验证；管理员自己也开启了时需要在数据库清空其 `mfa_*` 列。更换：支持轮换，见 5.4 |
 | `VOGO_DB_PASSWORD` | 数据库角色 `vogo_app`（Server 业务连接）的密码 | 非空，不能是 `123456` | `openssl rand -hex 24`（48 字符） | 丢失：用超级用户重设即可，没有数据损失。更换步骤见 6.2 |
 | `VOGO_DB_DDL_PASSWORD` | 数据库角色 `vogo_ddl`（可视化建表）的密码 | 同上 | `openssl rand -hex 24` | 同上 |
 | `VOGO_DB_ADMIN_PASSWORD` | 超级用户 `postgres` 的密码：PostgreSQL 首次初始化和 `migrate` 使用 | 非空 | `openssl rand -hex 24` | 丢失：在容器内本地重设（6.2）。只改 `.env` 不会改数据库里的密码，migrate 会认证失败 |
 | `VOGO_REDIS_PASSWORD` | Redis `requirepass`，Server 用同一个值连接 | 非空，不能是 `123456` | `openssl rand -hex 24` | 丢失：重新生成后重建 redis 和 server 即可（6.1）；Redis 里只有会话和缓存 |
 
-**整库备份与 .env 的关系**：备份里的支付配置、配置中心密文、任务中心凭据等是用上表 AES Key 加密的密文，
+**整库备份与 .env 的关系**：备份里的支付配置、配置中心密文、任务中心凭据、后台账号的二次验证密钥等是用上表 AES Key 加密的密文，
 会员第三方身份是用哈希密钥计算的。只有备份、没有当时的 `.env`，恢复出的数据库这几类数据不可用。
 所以 `.env` 必须与备份分开、离线保存，并在每次更换密钥后更新离线副本；更换任务中心密钥后，
 旧密钥还要保留到最后一份用旧密钥加密的备份过期为止（约 4 周，见 7.3）。
@@ -310,6 +347,7 @@ curl -fsS https://<主域名>/api/v1/health && echo
 | `VOGO_JOB_CENTER_AES_KEY_ID` | 任务中心当前密钥编号，留空沿用 config.yaml 的 `v1` |
 | `VOGO_JOB_CENTER_AES_PREVIOUS_KEYS` | 任务中心旧密钥，JSON 对象 `{"旧编号":"旧密钥"}`，在 .env 里用单引号括起来 |
 | `VOGO_AGENT_MANAGER_AES_KEY_ID`、`VOGO_AGENT_MANAGER_AES_PREVIOUS_KEYS` | Agent 中心密钥的同类变量，启用网关后才需要轮换 |
+| `VOGO_ACCOUNT_MFA_AES_KEY_ID`、`VOGO_ACCOUNT_MFA_AES_PREVIOUS_KEYS` | 二次验证密钥的同类变量。轮换后账号下次用动态码验证时自动改用新密钥；旧密钥算出的恢复码哈希要等用户重新生成恢复码才会更新，所以旧密钥要一直保留到不再需要为止 |
 
 ### 5.5 由 compose 设置、不需要填写的变量
 
@@ -612,7 +650,7 @@ cd /opt/vogo
 # 1. 读新版本的发布说明；对比新发布包里的部署文件
 diff -u config.yaml /tmp/vogo-release/deploy/config.example.yaml   # 新增的配置项手工合并进 config.yaml
 diff -u .env.example /tmp/vogo-release/deploy/.env.example        # 新增的变量按说明加进 .env
-# 其他部署文件（docker-compose.yml、Caddyfile、backup/*、README.md）直接用新版覆盖；不要覆盖 .env 和 config.yaml
+# 其他部署文件（docker-compose.yml、Caddyfile、backup/*、systemd/*、README.md）直接用新版覆盖；不要覆盖 .env 和 config.yaml
 
 # 2. 导入新镜像（第 3 节），并在升级前做一次备份、改名留存
 gunzip -c vogo-server-<新版本>.tar.gz | docker load
@@ -654,7 +692,184 @@ systemctl list-timers vogo-backup.timer   # 下一次备份
 
 容器日志由 Docker 按每个容器 5 × 50 MB 轮转。需要长期留存或集中检索时，接入你自己的日志采集系统。
 
-## 12. 常见启动失败
+### 11.1 健康检查与版本
+
+Server 提供两个不需要登录、不计入限流的检查接口：
+
+| 接口 | 含义 | 返回 |
+| --- | --- | --- |
+| `GET /api/v1/health/live` | 存活检查：进程能响应 HTTP | 总是 200 `{"status":"ok"}` |
+| `GET /api/v1/health` | 就绪检查：用 Server 自己的连接执行 `SELECT 1` 和 Redis `PING`，各自 2 秒超时 | 都正常时 200 `{"status":"ok","checks":{"database":"ok","redis":"ok"}}`；任一失败时 503 `{"status":"unavailable","checks":{...}}`，失败项为 `fail` |
+
+- 镜像的 Docker 健康检查用存活检查：数据库短暂不可用时不把 server 判为不健康。部署后验证和外部监控用就绪检查。
+- 就绪检查的响应不含错误详情、连接地址或版本；失败原因写在 Server 日志 `就绪检查失败 check=database error=...`。
+- 1 秒内的重复请求复用上一次结果，并发请求只探测一次，频繁探测不会给数据库和 Redis 增加压力。
+- 版本：`docker compose exec server /app/vogo-server version`，或看后台「服务监控」页的「运行环境」。
+- Server 进程之外的告警：内置告警跑在 Server 进程里，Server 退出或卡死时发不出来。`systemd/vogo-healthcheck.*`
+  每分钟请求一次就绪检查，连续失败时执行你配置的告警命令（例如调用 webhook），Docker 方案也可以用：
+  安装步骤见 15.9，把 `HEALTHCHECK_URL` 改成 `https://<主域名>/api/v1/health`。
+
+## 12. 上传文件病毒扫描（可选）
+
+Server 可以在保存用户上传的文件之前，把文件交给 ClamAV 的扫描守护进程 clamd 检查。默认关闭
+（`config.yaml` 的 `upload.antivirus.enabled: false`），关闭时不做任何扫描。
+
+### 12.1 扫描范围和结果
+
+- **扫描**：所有用户上传的文件，包括文件管理上传、图库图片、会员头像。它们都经同一个附件上传服务，
+  在大小、后缀、配额校验之后、写入本地存储或对象存储之前扫描，被拒绝的文件不会落盘或写入对象存储。
+- **不扫描**：导出文件、租户备份等系统生成的文件；存储迁移复制的已有附件；用户和会员的 CSV 导入
+  （只在内存中解析内容，文件本身不保存）。
+- Server 用 clamd 的 `zINSTREAM` 命令把文件分块发过去，不需要 clamd 能读到 Server 的磁盘。
+
+| 情况 | 用户看到的提示 | Server 日志 |
+| --- | --- | --- |
+| clamd 回复 `stream: OK` | 正常上传 | 无 |
+| 检出病毒（`stream: <签名> FOUND`） | 文件包含病毒或恶意内容，已拒绝上传 | WARN `安全事件：上传文件检出病毒`，含 tenantId、userId、fileName、size、signature，不含文件内容 |
+| clamd 连不上、超时、回复异常（包括 `INSTREAM size limit exceeded`） | 文件安全扫描暂不可用，请稍后重试（HTTP 503） | ERROR `上传文件病毒扫描失败` |
+| 文件超过 `maxSizeMb` | 文件超过安全扫描大小上限 | ERROR `上传文件超过病毒扫描大小上限` |
+| `upload.antivirus` 配置无效 | 文件安全扫描暂不可用，请稍后重试 | ERROR `上传文件病毒扫描配置无效` |
+
+开启后无法得到扫描结论时一律拒绝上传（fail-closed）：clamd 停止期间所有上传都会失败，恢复后自动正常，不需要重启 Server。
+Server 启动时：开启扫描则 PING 一次 clamd，失败只记 WARN `启动检查 clamd 不可用`，照常启动
+（地址不通且没有任何响应时，启动最多多等 `timeoutSeconds` 秒）；生产模式下未开启扫描时记一条提示 `上传文件病毒扫描未启用`。
+
+### 12.2 配置项
+
+| 配置项 | 默认值 | 说明 |
+| --- | --- | --- |
+| `upload.antivirus.enabled` | `false` | 是否扫描 |
+| `upload.antivirus.address` | 模板为 `clamav:3310` | TCP 写 `host:port`；unix socket 写 `unix:/path/clamd.ctl` |
+| `upload.antivirus.timeoutSeconds` | `30` | 单次扫描的总超时（连接、发送文件、等待结果） |
+| `upload.antivirus.maxSizeMb` | `100` | 能扫描的最大文件（MB，1～5120），**必须与 clamd 的 `StreamMaxLength` 相同** |
+
+大小相关的三处要一起考虑：
+
+- `maxSizeMb` 大于 clamd 的 `StreamMaxLength` 时，两者之间的文件会被 clamd 以 `INSTREAM size limit exceeded` 中断，
+  用户看到「暂不可用」；小于时，两者之间的文件被 Server 直接拒绝。所以两者设成同一个数。
+- clamd 不扫描超过 `MaxFileSize`（默认 100M）的文件，默认 `AlertExceedsMax no` 时也不报毒。调大 `StreamMaxLength`
+  时同时把 `MaxFileSize`、`MaxScanSize`（默认 400M，压缩包解开后的总扫描量）调到不小于它。也可以设
+  `AlertExceedsMax yes`，超限文件会报 `Heuristics.Limits.Exceeded...`，在 Vogo 里按检出病毒拒绝。
+- 后台系统参数「上传大小上限」（`upload.maxSizeMb`，默认 100 MB）大于 `maxSizeMb` 时，超过 `maxSizeMb` 的文件都无法上传。
+
+clamd 把病毒库常驻内存。ClamAV 官方 Docker 文档给出的数字：加载病毒库占用 1.2 GiB 以上，每天更新病毒库后重新加载时
+短时间可达 2.4 GiB 以上，建议机器至少 3 GiB、最好 4 GiB 内存。部署前确认服务器内存余量。
+
+### 12.3 方式一：在 compose 里加 clamav 服务（推荐）
+
+本目录的 `docker-compose.yml` 不带 clamav 服务，需要时在 `services:` 下自行加入（与 `server` 同级）：
+
+```yaml
+  clamav:
+    # 用功能版本标签，不用 latest/stable，避免未经测试就升级到新的功能版本
+    image: clamav/clamav:1.4
+    restart: unless-stopped
+    volumes:
+      # 病毒库目录，不需要备份（丢失后 freshclam 会重新下载）
+      - ${VOGO_DATA_DIR:-./data}/clamav:/var/lib/clamav
+      # 需要改 StreamMaxLength 等参数时取消注释，见下文
+      # - ./clamav/clamd.conf:/etc/clamav/clamd.conf:ro
+    # 只在 compose 私有网络内可达，不要映射到宿主机端口：clamd 的 TCP 接口没有认证
+    expose:
+      - "3310"
+    logging: *default-logging
+```
+
+- 镜像同时运行 freshclam（默认每天检查一次病毒库更新）和 clamd，clamd 监听容器内 TCP 3310，并自带健康检查。
+- 首次启动要先下载病毒库，几分钟内 clamd 还没就绪；这段时间上传会提示「暂不可用」。不需要让 server 依赖它启动。
+- 镜像默认配置不写 `StreamMaxLength`，即 clamd 默认的 100M，与 `maxSizeMb: 100` 一致。要改时先取出镜像的默认配置再编辑：
+
+```bash
+cd /opt/vogo
+mkdir -p clamav
+docker run --rm --entrypoint cat clamav/clamav:1.4 /etc/clamav/clamd.conf > clamav/clamd.conf
+vi clamav/clamd.conf      # 设置 StreamMaxLength 200M、MaxFileSize 200M、MaxScanSize 400M 等（按 12.2）
+chmod 644 clamav/clamd.conf
+# 在 docker-compose.yml 里取消上面 clamd.conf 挂载行的注释，然后：
+docker compose up -d clamav
+```
+
+然后修改 `config.yaml`：
+
+```yaml
+upload:
+  antivirus:
+    enabled: true
+    address: "clamav:3310"
+    timeoutSeconds: 30
+    maxSizeMb: 100          # 与 StreamMaxLength 相同
+```
+
+```bash
+docker compose up -d clamav server
+docker compose ps clamav                                  # 等到 healthy
+docker compose logs server | grep 病毒扫描                 # 应有「上传文件病毒扫描已启用，clamd 连接正常」
+```
+
+compose 内用 TCP 即可（只在私有网络内可达）。如果一定要用 unix socket，需要在自定义 `clamd.conf` 里把 `LocalSocket`
+放到 clamav 与 server 两个容器共同挂载的卷里，并让 server 的运行用户 uid 10001 能读写这个 socket，
+再把 `address` 写成 `unix:<容器内路径>`。
+
+### 12.4 方式二：在物理机上安装 clamd
+
+适用于 Server 直接运行在主机上，或希望 clamd 由主机的包管理器维护。以 Debian/Ubuntu 为例：
+
+```bash
+apt-get update
+apt-get install -y clamav-daemon clamav-freshclam
+systemctl stop clamav-freshclam
+freshclam                                   # 首次手工下载病毒库；服务运行时手工执行会因为锁冲突失败
+systemctl enable --now clamav-freshclam     # 之后自动更新病毒库
+```
+
+编辑 `/etc/clamav/clamd.conf`（Debian/Ubuntu 也可以用 `dpkg-reconfigure clamav-daemon` 修改）：
+
+```text
+# 与 config.yaml 的 upload.antivirus.maxSizeMb 相同；调大时同时调 MaxFileSize、MaxScanSize（见 12.2）
+StreamMaxLength 100M
+
+# unix socket：Debian/Ubuntu 默认已开启
+LocalSocket /var/run/clamav/clamd.ctl
+LocalSocketMode 666
+
+# TCP：只绑定本机或内网地址，不要监听公网（clamd 的 TCP 接口没有认证）
+TCPSocket 3310
+TCPAddr 127.0.0.1
+```
+
+```bash
+systemctl enable --now clamav-daemon
+systemctl restart clamav-daemon
+ss -lnpx | grep clamd.ctl ; ss -lntp | grep 3310      # 确认 socket 和端口在监听
+```
+
+如果系统用 systemd 套接字激活（存在 `clamav-daemon.socket`），监听地址可能以 socket 单元为准：
+用 `systemctl edit clamav-daemon.socket` 加上相同的 `ListenStream=`，再
+`systemctl daemon-reload && systemctl restart clamav-daemon.socket clamav-daemon`，然后重新用 `ss` 确认。
+
+RHEL/Rocky 等发行版：`dnf install -y epel-release && dnf install -y clamd clamav-update`，clamd 配置在
+`/etc/clamd.d/scan.conf`（`LocalSocket` 等项默认被注释，按需打开），服务名 `clamd@scan`，
+病毒库更新由 `freshclam` 和 `clamav-freshclam` 服务负责；具体以发行版配置文件里的注释为准，其余同上。
+
+Server 的 `address`：
+
+| Server 运行方式 | address |
+| --- | --- |
+| 直接运行在同一台主机 | `127.0.0.1:3310` 或 `unix:/var/run/clamav/clamd.ctl` |
+| 本方案的 server 容器 | 把 socket 目录挂进 server 容器（`/var/run/clamav:/var/run/clamav`），写 `unix:/var/run/clamav/clamd.ctl`，socket 权限要允许 uid 10001 读写（上面的 `LocalSocketMode 666`）。容器里的 `127.0.0.1` 是容器自己，不能用来连主机上的 clamd |
+
+改完 `config.yaml` 后 `docker compose up -d server`（主机直跑时重启 Server 进程），日志里应有
+`上传文件病毒扫描已启用，clamd 连接正常`。
+
+### 12.5 验证
+
+用 EICAR 标准测试文件（从 eicar.org 获取，它不是病毒，所有杀毒软件都按病毒报告）在后台文件管理上传：
+
+- 应提示「文件包含病毒或恶意内容，已拒绝上传」，存储目录里没有新文件；
+- Server 日志有 `安全事件：上传文件检出病毒`，signature 类似 `Eicar-Test-Signature`；
+- 停掉 clamd 后上传普通文件，应提示「文件安全扫描暂不可用，请稍后重试」，恢复 clamd 后正常。
+
+## 13. 常见启动失败
 
 先看 `docker compose ps` 哪个服务不正常，再看它的日志 `docker compose logs <服务>`。Server 的启动检查失败时，
 日志里有 `启动安全配置校验失败` 或 `启动配置校验失败`，后面是具体原因，容器随后退出并不断重启。
@@ -679,6 +894,7 @@ systemctl list-timers vogo-backup.timer   # 下一次备份
 | `支付配置 AES Key 未配置`、`生产环境必须替换仓库默认的支付配置 AES Key` | `VOGO_PAYMENT_CONFIG_AES_KEY` 为空或是仓库默认值 | 新部署：`openssl rand -hex 16` 生成；已有数据：必须用原来的值 |
 | `配置中心 AES Key 必须配置为 16、24 或 32 字节`、`生产环境必须替换仓库默认的配置中心 AES Key` | `VOGO_CONFIG_CENTER_AES_KEY` 长度不对或是默认值 | 同上 |
 | `jobCenter.configAesKey must contain 16, 24, or 32 bytes` | `VOGO_JOB_CENTER_AES_KEY` 长度不对 | 同上 |
+| `二次验证 AES Key（VOGO_ACCOUNT_MFA_AES_KEY）必须是 16、24 或 32 字节`、`生产环境必须替换仓库默认的二次验证 AES Key` | `VOGO_ACCOUNT_MFA_AES_KEY` 为空、长度不对或是仓库默认值 | 同上 |
 | `VOGO_JOB_CENTER_AES_PREVIOUS_KEYS must be a JSON object`、`... contains an invalid key ID` | 轮换变量格式错误，或旧编号与当前编号相同 | 写成 `'{"v1":"<旧密钥>"}'`（单引号），旧编号不能等于 `VOGO_JOB_CENTER_AES_KEY_ID` |
 | `生产模式的跨域白名单 server.cors.allowedOrigins ... 不能包含本机地址` | 在 config.yaml 里加了 localhost 等 Origin | 同源部署保持 `allowedOrigins: []` |
 | `invalid trusted proxy CIDR` | `VOGO_PROXY_IP` 不是合法 IPv4 地址 | 改成子网内的合法地址 |
@@ -687,12 +903,291 @@ systemctl list-timers vogo-backup.timer   # 下一次备份
 | 所有访客显示同一个 IP，或很快触发登录限流 | Caddy 的地址与 `VOGO_PROXY_IP` 不一致，Server 没有信任它转发的客户端 IP | 不要单独修改 compose 里 caddy 的地址；两者都由 `VOGO_PROXY_IP` 决定 |
 | 会员第三方登录报 `login_origin_not_configured` | `VOGO_MEMBER_LOGIN_ORIGIN` 不是合法的 https 地址 | 检查 `VOGO_DOMAIN` 只填域名，不带 `https://` 和路径 |
 | 日志提示 `sslmode=disable` 告警 | 数据库连接不加密 | 本方案数据库只在 compose 私有网络内可达，可以忽略 |
+| `/api/v1/health` 返回 503，正文 `"database":"fail"` 或 `"redis":"fail"` | Server 连不上数据库或 Redis（服务停了、密码不对、连接池耗尽或超过 2 秒没响应） | 看 Server 日志 `就绪检查失败 check=... error=...` 的原因；检查对应服务状态 |
+| 浏览器控制台报 `Refused to ... because it violates the following Content Security Policy directive` | 页面要加载的来源不在 CSP 里（例如自定义了 CSP，或嵌入了 http 页面） | 按 4.4 在 `server.securityHeaders.contentSecurityPolicy` 放行该来源，重启 Server |
+| 物理机：`systemctl status vogo-server` 显示 `status=226/NAMESPACE` | `ReadWritePaths` 里的目录不存在 | 按 15.3 创建 `/var/lib/vogo/resource/upload`、`/var/lib/vogo/tenant-backups`，再 `systemctl restart vogo-server` |
+| 物理机：日志 `permission denied` 或 `read-only file system`（上传附件、租户备份、写日志） | 目录不属于 vogo 用户，或改了路径却没改 service 的 `ReadWritePaths` | `chown -R vogo:vogo` 对应目录；路径改动时同时改 config.yaml 和 `systemctl edit vogo-server` |
+| 物理机：migrate 报 `password authentication failed for user "postgres"` | 没有把 `postgres` 的密码设成 `vogo.env` 里的 `VOGO_DB_ADMIN_PASSWORD`，或 pg_hba.conf 不允许 127.0.0.1 密码登录 | 按 15.5 重新设置密码；pg_hba.conf 里 `host all all 127.0.0.1/32` 要用 `scram-sha-256` |
+| 物理机：所有访客显示 127.0.0.1，或很快触发登录限流 | 反向代理没有设置 `X-Forwarded-For`，或代理不在本机却没改 `VOGO_TRUSTED_PROXY_CIDRS` | 用 `systemd/` 下的 Caddyfile 或 Nginx 示例；代理在其他机器时 `systemctl edit vogo-server` 改成代理地址 |
+| `vogo-healthcheck` 日志一直是 `status=000` | Server 没有在 `HEALTHCHECK_URL` 上监听（服务停了，或改过监听地址） | `systemctl status vogo-server`；改过地址时同步改 `/etc/vogo/healthcheck.env` |
 
-## 13. 本方案不包含的内容
+## 14. 本方案不包含的内容
 
 - **Agent 网关**（`agentManager.enabled`）：需要单独的 mTLS 端口和证书，Caddy 不代理它，本方案保持关闭。
   需要时参考 `scripts/vogo/README.md` 的 Agent 说明另行规划。
 - **多实例与高可用**：本方案是单实例。PostgreSQL、Redis 没有主从，服务器整机故障按 9.2 从备份恢复，
   恢复点是最近一次备份（最多丢失约 24 小时的数据）。
-- **异地备份、监控告警**：备份只写本机 `BACKUP_DIR`；请自行同步到异地，并对 `vogo-backup.service` 失败、
-  磁盘使用率、`docker compose ps` 的健康状态配置告警。
+- **异地备份、完整监控**：备份只写本机 `BACKUP_DIR`；请自行同步到异地，并对 `vogo-backup.service` 失败、
+  磁盘使用率配置告警。`systemd/vogo-healthcheck.*` 只覆盖「Server 能否服务」这一项（11.1）。
+
+## 15. 物理机部署（systemd）
+
+不用 Docker 时，把 PostgreSQL 16、Redis 和 Server 装在同一台服务器上，Server 由 systemd 管理，前面放 Caddy 或 Nginx。
+密钥、配置项、迁移和备份的规则与 Docker 方案相同，本节只写不同的部分。
+
+### 15.1 架构与目录
+
+```text
+浏览器 ──80/443──▶ Caddy 或 Nginx ──▶ 127.0.0.1:8888 vogo-server ──▶ PostgreSQL 16（127.0.0.1:5432）
+                  （HTTPS、反向代理）  （systemd，vogo 用户）    └──▶ Redis（127.0.0.1:6379）
+```
+
+| 路径 | 内容 | 属主与权限 |
+| --- | --- | --- |
+| `/opt/vogo/vogo-server` | 程序 | root，755 |
+| `/opt/vogo/` 其余文件 | 发布包 `deploy/` 目录的全部文件（本手册、`backup/`、`systemd/` 等） | root |
+| `/etc/vogo/config.yaml` | Server 配置，模板 `systemd/config.example.yaml` | root:vogo，640 |
+| `/etc/vogo/vogo.env` | 全部密钥，模板 `systemd/vogo.env.example` | root，600（systemd 读取后注入，vogo 用户读不到文件） |
+| `/var/lib/vogo/` | 工作目录；`resource/upload/` 是本地附件，`tenant-backups/` 是租户备份 | vogo，750 |
+| `/var/log/vogo/` | Server 日志文件（15.11） | vogo，750 |
+
+- Server 只监听 `127.0.0.1:8888`，只信任本机代理转发的 `X-Forwarded-For` 和 `X-Forwarded-Proto`
+  （`vogo-server.service` 里 `VOGO_TRUSTED_PROXY_CIDRS=127.0.0.1/32,::1/128`）。
+- `vogo-server.service` 用 `ProtectSystem=strict` 把整个文件系统设为只读，只放行上传、租户备份和日志三个目录；
+  另有 `NoNewPrivileges`、`PrivateTmp`、空的能力集等加固项，说明见文件里的注释。
+- 数据库超级用户密码 `VOGO_DB_ADMIN_PASSWORD` 只给 migrate：常驻的 Server 用 `UnsetEnvironment` 去掉了它。
+
+### 15.2 服务器准备
+
+| 项目 | 要求 |
+| --- | --- |
+| 系统 | 64 位 Linux（x86_64 或 arm64），systemd 247 及以上（Debian 11、Ubuntu 22.04、RHEL 9 及更新版本） |
+| 软件 | PostgreSQL 16、Redis 7、curl、openssl，以及 Caddy 2 或 Nginx（Nginx 另需 certbot 等证书工具） |
+| 其他 | 配置、磁盘、网络、域名、时间要求同第 2 节；入站只开放 TCP 80、443 |
+
+Ubuntu 24.04 自带 PostgreSQL 16：`apt install -y postgresql-16 redis-server curl openssl`。
+其他发行版先按 <https://www.postgresql.org/download/linux/> 添加 PostgreSQL 官方仓库再安装 16。
+
+### 15.3 用户、目录与程序
+
+```bash
+useradd --system --user-group --home-dir /var/lib/vogo --no-create-home --shell /usr/sbin/nologin vogo
+install -d -m 755 /opt/vogo
+install -d -m 750 -o root -g vogo /etc/vogo
+install -d -m 750 -o vogo -g vogo /var/lib/vogo /var/lib/vogo/resource /var/lib/vogo/resource/upload \
+  /var/lib/vogo/tenant-backups /var/log/vogo
+
+# 发布包：GitHub Release 的 vogo-<版本>-linux-<amd64|arm64>.tar.gz 和 SHA256SUMS 放在同一目录，先核对
+sha256sum -c --ignore-missing SHA256SUMS
+rm -rf /tmp/vogo-release && mkdir -p /tmp/vogo-release
+tar --no-same-owner -xzf vogo-<版本>-linux-amd64.tar.gz -C /tmp/vogo-release
+cp -a /tmp/vogo-release/deploy/. /opt/vogo/
+install -m 755 /tmp/vogo-release/server/vogo-server /opt/vogo/vogo-server
+/opt/vogo/vogo-server version             # vogo-server version=<版本> commit=<提交> buildTime=<UTC 时间>
+```
+
+- `ReadWritePaths` 里的目录必须事先存在，否则 Server 启动失败（`status=226/NAMESPACE`）。
+- `tar --no-same-owner` 让解出的文件属于 root：备份脚本以 root 运行，`/opt/vogo` 下的文件不能属于其他用户。
+- 发布包由推送 `vogo-v*` 标签触发的 `.github/workflows/vogo-release.yml` 生成，版本号是标签去掉 `vogo-` 前缀，
+  只含 Server 和部署文件。也可以在与服务器同架构的 Linux 构建机上执行
+  `VOGO_VERSION=<版本> ./scripts/vogo/vogo.sh package`，包内布局相同（另有 `agents/`、`RUNNING.md`）；
+  它同时构建 Agent 模板，要先按 `scripts/vogo/README.md` 准备 Agent 构建参数。
+
+### 15.4 密钥与配置
+
+```bash
+/opt/vogo/init-env.sh /etc/vogo/vogo.env /opt/vogo/systemd/vogo.env.example   # 生成全部必填密钥，权限 600，不显示任何值
+vi /etc/vogo/vogo.env        # 填 VOGO_MEMBER_LOGIN_ORIGIN=https://<主域名>，以及需要的可选项
+install -m 640 -o root -g vogo /opt/vogo/systemd/config.example.yaml /etc/vogo/config.yaml
+```
+
+变量的含义、长度和丢失后果见第 5 节；`vogo.env` 与 Docker 方案的 `.env` 一样要离线另存一份。
+`config.yaml` 已按本方案填好（监听本机、数据库与 Redis 在 127.0.0.1、日志写 `/var/log/vogo`），一般不用改；
+安全响应头和 CSP 的说明见 4.4。
+
+### 15.5 PostgreSQL 与 Redis
+
+```bash
+# PostgreSQL：发行版默认只监听本机。创建空库 vogo，把超级用户 postgres 的密码设成 vogo.env 的 VOGO_DB_ADMIN_PASSWORD。
+# 密码经标准输入交给 psql，不显示在屏幕上，也不出现在命令行参数和 shell 历史里。
+systemctl enable --now postgresql          # RHEL 系的服务名是 postgresql-16
+runuser -u postgres -- createdb vogo
+( set -a; . /etc/vogo/vogo.env; set +a
+  printf "SET log_statement = 'none';\nALTER ROLE postgres PASSWORD '%s';\n" "$VOGO_DB_ADMIN_PASSWORD" ) |
+  runuser -u postgres -- psql -X -q -v ON_ERROR_STOP=1
+
+# Redis：发行版默认只监听本机。设置访问密码（与 VOGO_REDIS_PASSWORD 相同），开启 AOF 持久化。
+( set -a; . /etc/vogo/vogo.env; set +a
+  printf '\n# Vogo\nrequirepass %s\nappendonly yes\n' "$VOGO_REDIS_PASSWORD" ) >>/etc/redis/redis.conf
+systemctl restart redis-server             # RHEL 系的服务名是 redis
+```
+
+- Server 和 migrate 经 `127.0.0.1` 用密码登录。`pg_hba.conf`（Debian/Ubuntu 在 `/etc/postgresql/16/main/`）里
+  `host all all 127.0.0.1/32` 和 `::1/128` 两行的认证方式要是 `scram-sha-256`，发行版默认如此。
+- Docker 方案的 PostgreSQL 开启了数据页校验和。物理机想同样开启，要在创建集群时加 `--data-checksums`，
+  或停库后执行 `pg_checksums --enable`（可选）。
+
+### 15.6 初始化数据库
+
+migrate 的行为、拒绝执行的情形和 `status` 输出与 4.6 相同。用 `systemd-run` 以 vogo 用户执行：
+systemd 读取只有 root 能读的 `vogo.env`，超级用户密码只出现在这一次 migrate 进程里。
+
+```bash
+# 新开终端时重新定义一次
+vogo_migrate() {
+  systemd-run --pty --wait --collect --uid=vogo --gid=vogo \
+    -p WorkingDirectory=/var/lib/vogo -p EnvironmentFile=/etc/vogo/vogo.env \
+    -E GF_GMODE=product -E GF_GCFG_PATH=/etc/vogo -E TZ=Asia/Shanghai \
+    /opt/vogo/vogo-server migrate "$@"
+}
+vogo_migrate            # 空库：执行内置初始化 SQL，设置 vogo_app/vogo_ddl 的密码，记录数据库版本
+vogo_migrate status     # 查看数据库版本与程序版本
+```
+
+### 15.7 启动 Server
+
+```bash
+install -m 644 /opt/vogo/systemd/vogo-server.service /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now vogo-server
+systemctl status vogo-server --no-pager             # Active: active (running)
+curl -fsS http://127.0.0.1:8888/api/v1/health && echo
+```
+
+- 启动失败时 `journalctl -u vogo-server -n 100 --no-pager` 看原因，对照第 13 节。
+- 改 `config.yaml` 或 `vogo.env` 后 `systemctl restart vogo-server`。
+- 本机定制（例如代理不在本机时改 `VOGO_TRUSTED_PROXY_CIDRS`、调整 `LimitNOFILE`）用 `systemctl edit vogo-server`
+  写进覆盖文件，升级时直接用新版 `vogo-server.service` 覆盖，不用合并。
+
+### 15.8 反向代理
+
+二选一。两份示例都把客户端自带的 `X-Forwarded-For` 换成 TCP 直连地址、设置 `X-Forwarded-Proto`、原样转发 Host，
+去掉 `Server` 响应头（开源版 Nginx 只能去掉版本号，保留 `Server: nginx`），并且不重复设置 Server 已经发送的安全响应头。
+
+**Caddy**（自动申请和续期证书）：按 <https://caddyserver.com/docs/install> 安装后
+
+```bash
+install -m 644 /opt/vogo/systemd/Caddyfile /etc/caddy/Caddyfile
+vi /etc/caddy/Caddyfile       # 换成主域名（其他租户域名用逗号接在后面）和证书通知邮箱
+caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy
+```
+
+**Nginx**：证书要自己申请和续期，例如 `apt install -y nginx certbot python3-certbot-nginx` 后执行
+`certbot certonly --nginx -d <主域名>`（certbot 自带续期定时任务），再放置配置：
+
+```bash
+install -m 644 /opt/vogo/systemd/nginx-vogo.conf /etc/nginx/conf.d/vogo.conf
+vi /etc/nginx/conf.d/vogo.conf   # 换成主域名和证书路径；上传上限 client_max_body_size 跟随后台「上传大小上限」
+nginx -t && systemctl reload nginx
+```
+
+验证：
+
+```bash
+curl -fsS https://<主域名>/api/v1/health && echo
+curl -sI https://<主域名>/admin/ | grep -i -E '^(server|strict-transport-security|content-security-policy|x-frame-options):'
+# 应有 Strict-Transport-Security 和 Content-Security-Policy；Caddy 下没有 Server 头，Nginx 下只有 Server: nginx
+```
+
+然后按 4.8 登录后台和门户。
+
+### 15.9 健康检查与告警
+
+Server 的内置告警跑在 Server 进程里，Server 退出、卡死或数据库不可用时发不出来。`vogo-healthcheck.timer`
+每分钟运行一次 `systemd/vogo-healthcheck.sh`，独立于 Server 请求就绪检查（接口说明见 11.1），规则：
+
+- 返回 200 算成功；其他状态码、连接失败、5 秒超时都算失败。每次结果写进 journal。
+- 连续失败 `FAILURE_THRESHOLD`（默认 3，约 3 分钟）次时执行一次 `ALERT_COMMAND`；仍未恢复时，每再失败
+  `ALERT_REPEAT`（默认 60，约 1 小时）次重复告警，0 表示不重复。
+- 告警命令失败（退出码非 0 或超过 30 秒）不算已告警，下一分钟重试。
+- 告警过之后第一次成功时记一条「已恢复」，并执行 `RECOVERY_COMMAND`（可选）。
+
+```bash
+install -m 600 /opt/vogo/systemd/healthcheck.env.example /etc/vogo/healthcheck.env
+vi /etc/vogo/healthcheck.env   # 填 ALERT_COMMAND，例如调用告警机器人 webhook（文件里有示例），可选 RECOVERY_COMMAND
+install -m 644 /opt/vogo/systemd/vogo-healthcheck.service /opt/vogo/systemd/vogo-healthcheck.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now vogo-healthcheck.timer
+journalctl -u vogo-healthcheck -n 20 --no-pager      # 每分钟一条「就绪检查正常 status=200」
+journalctl -u vogo-healthcheck -p warning --since today   # 只看失败和告警
+```
+
+演练一次：`systemctl stop vogo-server`，3 分钟内应收到告警；`systemctl start vogo-server` 后应收到恢复通知。
+告警命令能用的变量（主机名、HTTP 状态码、响应正文、连续失败次数）见 `vogo-healthcheck.sh` 开头的注释。
+
+### 15.10 整库备份与恢复
+
+备份脚本、保留规则和演练要求与第 7、8 节相同。区别是 PostgreSQL 在宿主机上：`PG_CONTAINER` 设为空时，
+脚本以 root 运行、经 `runuser -u postgres` 在本机执行 `pg_dump`/`pg_restore`/`psql`，不需要数据库密码。
+
+```bash
+install -d -m 700 /var/backups/vogo
+install -m 600 /opt/vogo/backup/vogo-backup.env.example /etc/vogo/backup.env
+vi /etc/vogo/backup.env
+#   BACKUP_DIR=/var/backups/vogo
+#   FILES_DIR=/var/lib/vogo
+#   FILES_SUBDIRS="resource tenant-backups"
+#   PG_CONTAINER=
+install -m 644 /opt/vogo/backup/vogo-backup.service /opt/vogo/backup/vogo-backup.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now vogo-backup.timer
+systemctl start vogo-backup.service && systemctl status vogo-backup.service --no-pager
+```
+
+恢复按 9.1 的顺序，命令换成本机版本：
+
+```bash
+export PG_CONTAINER=
+B=/var/backups/vogo/vogo-20261203-030000
+TS=$(date +%Y%m%d%H%M%S)
+/opt/vogo/backup/vogo-restore.sh database "$B" vogo_restored
+/opt/vogo/backup/vogo-restore.sh files "$B" /var/lib/vogo.restored
+systemctl stop vogo-server
+runuser -u postgres -- psql -d postgres -v ON_ERROR_STOP=1 \
+  -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'vogo' AND pid <> pg_backend_pid()" \
+  -c "ALTER DATABASE vogo RENAME TO vogo_before_restore_$TS" \
+  -c "ALTER DATABASE vogo_restored RENAME TO vogo"
+mv /var/lib/vogo "/var/lib/vogo.before-restore-$TS"
+mv /var/lib/vogo.restored /var/lib/vogo
+chown -R vogo:vogo /var/lib/vogo && chmod 750 /var/lib/vogo
+( set -a; . /etc/vogo/vogo.env; REDISCLI_AUTH="$VOGO_REDIS_PASSWORD" redis-cli FLUSHALL )   # 所有人需要重新登录
+vogo_migrate status && vogo_migrate      # 15.6 定义的函数；备份比当前程序旧时升级到当前版本
+systemctl start vogo-server
+```
+
+### 15.11 日志
+
+- 文件：`/var/log/vogo/YYYY-MM-DD.log`，JSON 每行一条，带 `traceId`、`tenantId`、`userId`。
+  同时输出到 journal：`journalctl -u vogo-server -f`。journal 有自己的容量上限（`journald.conf` 的 `SystemMaxUse`）；
+  磁盘紧张时把 config.yaml 的 `logger.stdout` 改为 `false`，只保留文件。
+- 轮转（config.yaml 的 `logger.rotate*`，开发配置 `manifest/config/config.yaml` 相同）：当天文件超过 100 MB
+  （`rotateSize`）时切出备份；不再写入满 1 天（`rotateExpire`）的按天文件也转为备份，否则旧的按天文件永远不会被清理；
+  备份是同目录下带时间戳的 `.gz` 文件（`rotateBackupCompress`），最多保留 30 个（`rotateBackupLimit`）且不超过 30 天
+  （`rotateBackupExpire`），每小时检查一次（`rotateCheckInterval`）。不需要再配 logrotate。
+- 日志目录改到别处时，同时改 config.yaml 的 `logger.path` 和 `vogo-server.service` 的 `LogsDirectory`、`ReadWritePaths`。
+
+### 15.12 升级
+
+顺序与第 10 节相同：先备份，再停旧 Server、换程序、迁移、启动。
+
+```bash
+# 1. 读新版本的发布说明；核对并解开新发布包，对比部署文件
+sha256sum -c --ignore-missing SHA256SUMS
+rm -rf /tmp/vogo-release && mkdir -p /tmp/vogo-release
+tar --no-same-owner -xzf vogo-<新版本>-linux-amd64.tar.gz -C /tmp/vogo-release
+diff -u /etc/vogo/config.yaml /tmp/vogo-release/deploy/systemd/config.example.yaml            # 新增配置项手工合并
+diff -u /opt/vogo/systemd/vogo.env.example /tmp/vogo-release/deploy/systemd/vogo.env.example   # 新增变量加进 vogo.env
+
+# 2. 升级前备份并改名留存
+systemctl start vogo-backup.service && systemctl status vogo-backup.service --no-pager
+mv /var/backups/vogo/vogo-<刚才的时间> /var/backups/vogo/keep-before-upgrade-<新版本>
+
+# 3. 停止旧 Server，换程序和部署文件，迁移数据库
+systemctl stop vogo-server
+cp -p /opt/vogo/vogo-server /opt/vogo/vogo-server.prev
+cp -a /tmp/vogo-release/deploy/. /opt/vogo/
+install -m 755 /tmp/vogo-release/server/vogo-server /opt/vogo/vogo-server
+install -m 644 /opt/vogo/systemd/vogo-server.service /opt/vogo/systemd/vogo-healthcheck.service \
+  /opt/vogo/systemd/vogo-healthcheck.timer /opt/vogo/backup/vogo-backup.service /opt/vogo/backup/vogo-backup.timer \
+  /etc/systemd/system/
+systemctl daemon-reload
+vogo_migrate status && vogo_migrate
+
+# 4. 启动并验证
+systemctl start vogo-server
+/opt/vogo/vogo-server version
+curl -fsS https://<主域名>/api/v1/health && echo
+```
+
+迁移失败或新版本有严重问题时，换回 `vogo-server.prev`，并用 `keep-before-upgrade-<新版本>` 按 15.10 恢复；
+迁移已执行时不要让旧程序直接连上去运行（它会因数据库比程序新而拒绝启动）。

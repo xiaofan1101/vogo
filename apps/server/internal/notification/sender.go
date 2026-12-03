@@ -120,6 +120,23 @@ func SendEmail(ctx context.Context, receiver, subject, content string) error {
 	return sendEmail(ctx, loadSMTPConfig(ctx), receiver, subject, content, nil)
 }
 
+// PlatformEmailReady 报告平台 SMTP 配置（jobCenter.alert.smtp.*）是否完整，可以用 SendEmail 发信。
+func PlatformEmailReady(ctx context.Context) bool {
+	return loadSMTPConfig(ctx).validate() == nil
+}
+
+// validate 检查发信必需的配置项；只报告缺什么，不带出任何配置值。
+func (c SMTPConfig) validate() error {
+	if c.Host == "" || c.Port < 1 || c.Port > 65535 || c.From == "" ||
+		(c.TLSMode != "tls" && c.TLSMode != "starttls") || (c.Username == "") != (c.Password == "") {
+		return fmt.Errorf("SMTP 配置不完整")
+	}
+	if err := ValidateReceiver("email", c.From); err != nil {
+		return fmt.Errorf("SMTP 发件人地址无效")
+	}
+	return nil
+}
+
 // SendEmailWithConfig uses a tenant-owned, decrypted configuration without
 // changing process-global configuration or keeping a database transaction open.
 func SendEmailWithConfig(ctx context.Context, config SMTPConfig, receiver, subject, content string) error {
@@ -138,12 +155,8 @@ func sendEmail(ctx context.Context, config SMTPConfig, receiver, subject, conten
 	if err := ValidateReceiver("email", receiver); err != nil {
 		return err
 	}
-	if config.Host == "" || config.Port < 1 || config.Port > 65535 || config.From == "" ||
-		(config.TLSMode != "tls" && config.TLSMode != "starttls") || (config.Username == "") != (config.Password == "") {
-		return fmt.Errorf("SMTP 配置不完整")
-	}
-	if err := ValidateReceiver("email", config.From); err != nil {
-		return fmt.Errorf("SMTP 发件人地址无效")
+	if err := config.validate(); err != nil {
+		return err
 	}
 	serverName := config.ServerName
 	if serverName == "" {

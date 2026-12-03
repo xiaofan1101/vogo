@@ -292,6 +292,41 @@ func TestForcePasswordChangeExemptRoutes(t *testing.T) {
 	})
 }
 
+// 重置他人二次验证需要按钮权限；自己的二次验证管理不需要菜单权限，只要登录即可。
+func TestUserMfaRoutePermissions(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		codes, ok := permissionCodesForRoute(http.MethodPost, "/admin/user/mfa/reset", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"system:user:resetMfa"})
+		t.Assert(requiresPermissionRule(http.MethodPost, "/admin/user/mfa/reset"), true)
+		for _, route := range [][2]string{
+			{http.MethodGet, "/admin/user/mfa"},
+			{http.MethodPost, "/admin/user/mfa/setup"},
+			{http.MethodPost, "/admin/user/mfa/enable"},
+			{http.MethodPost, "/admin/user/mfa/disable"},
+			{http.MethodPost, "/admin/user/mfa/recovery-codes"},
+		} {
+			t.Assert(isPermissionExemptRoute(route[0], route[1]), true)
+		}
+	})
+}
+
+// 租户要求二次验证而账号尚未绑定时，只放行页面初始化、退出和绑定二次验证所需的接口，关闭、重置和其他业务接口都被拦截。
+func TestMfaSetupExemptRoutes(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		t.Assert(isMfaSetupExemptRoute(http.MethodGet, "/admin/user/info"), true)
+		t.Assert(isMfaSetupExemptRoute(http.MethodGet, "/admin/menu/all"), true)
+		t.Assert(isMfaSetupExemptRoute(http.MethodPost, "/admin/auth/logout"), true)
+		t.Assert(isMfaSetupExemptRoute(http.MethodGet, "/admin/user/mfa"), true)
+		t.Assert(isMfaSetupExemptRoute(http.MethodPost, "/admin/user/mfa/setup"), true)
+		t.Assert(isMfaSetupExemptRoute(http.MethodPost, "/admin/user/mfa/enable"), true)
+		t.Assert(isMfaSetupExemptRoute(http.MethodPost, "/admin/user/mfa/disable"), false)
+		t.Assert(isMfaSetupExemptRoute(http.MethodPost, "/admin/user/mfa/recovery-codes"), false)
+		t.Assert(isMfaSetupExemptRoute(http.MethodPost, "/admin/user/mfa/reset"), false)
+		t.Assert(isMfaSetupExemptRoute(http.MethodGet, "/admin/user/list"), false)
+	})
+}
+
 // 租户维护时管理员仍要能打开系统参数关掉维护；全局维护只有平台能关，租户只保留页面初始化和退出。
 func TestMaintenanceAllowsOnlyWhatEachModeNeeds(t *testing.T) {
 	tenantMaintenance := systemconfig.Maintenance{Enabled: true, Message: "租户维护中"}

@@ -43,8 +43,11 @@ var firstPartyAPIRoutes = map[string]bool{
 	"POST /api/v1/member/qr/cancel":                true,
 	"POST /api/v1/member/qr/complete":              true,
 	"POST /api/v1/member/qr/register/confirm":      true,
+	"GET /api/v1/member/password/forgot/options":   true,
+	"POST /api/v1/member/password/forgot/send":     true,
+	"POST /api/v1/member/password/forgot/reset":    true,
 
-	"GET /api/v1/health": true, "GET /api/v1/attachment/download": true,
+	"GET /api/v1/health": true, "GET /api/v1/health/live": true, "GET /api/v1/attachment/download": true, "GET /api/v1/captcha": true,
 	"GET /api/v1/tenant/config":     true,
 	"POST /api/v1/payment/callback": true, "POST /api/v1/payment/alipay/callback": true, "POST /api/v1/payment/wechat-pay/callback": true,
 	"GET /api/v1/site/config": true, "GET /api/v1/site/legal": true, "GET /api/v1/site/legal/versions": true, "GET /api/v1/cms/home": true, "GET /api/v1/cms/articles": true, "GET /api/v1/cms/article/detail": true,

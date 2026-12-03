@@ -13,6 +13,7 @@ vi.mock('#/api/system/identity-source', () => ({
   authorizeIdentityApi: vi.fn(),
 }));
 vi.mock('#/store', () => ({ useAuthStore: () => ({ loginLoading: false }) }));
+vi.mock('#/api/core/auth', () => ({ getCaptchaApi: vi.fn() }));
 vi.mock('#/composables/use-tenant-brand', () => ({
   applyTenantBrand: vi.fn(),
   localizedSystemName: (name: string) => name,

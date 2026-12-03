@@ -22,3 +22,26 @@ func TestTenantSeedExcludesPlatformSubtrees(t *testing.T) {
 		t.Fatalf("ordinary menus must still be seeded, got %v", allowed)
 	}
 }
+
+// 「我的套餐」是租户基础菜单：套餐没有勾选、甚至套餐没有任何菜单时也下发，连同上级目录和下面的按钮。
+func TestTenantSeedAlwaysIncludesSubscriptionBaseline(t *testing.T) {
+	rows := []TenantMenuSeedRow{
+		{Id: 200, Path: "/system"},
+		{Id: 216, Pid: 200, Path: "/system/subscription"},
+		{Id: 2160, Pid: 216, AuthCode: "system:subscription:view"},
+		{Id: 2161, Pid: 216, AuthCode: "system:subscription:renew"},
+		{Id: 2162, Pid: 216, AuthCode: "system:subscription:cancel"},
+		{Id: 201, Pid: 200, Path: "/system/user"},
+	}
+	for _, packageMenuIds := range [][]int64{nil, {201}} {
+		allowed := BuildTenantSeedMenuAllowSet(rows, packageMenuIds)
+		for _, id := range []int64{200, 216, 2160, 2161, 2162} {
+			if !allowed[id] {
+				t.Fatalf("baseline menu %d must be seeded for package %v, got %v", id, packageMenuIds, allowed)
+			}
+		}
+		if allowed[201] != (len(packageMenuIds) > 0) {
+			t.Fatalf("ordinary menu must follow the package, package %v got %v", packageMenuIds, allowed)
+		}
+	}
+}

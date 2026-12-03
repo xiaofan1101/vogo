@@ -5,8 +5,15 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import { renderSafeMarkdown } from '../../../../packages/utils/src/safe-markdown';
-import { getDocumentDetailApi, getDocumentTreeApi, searchDocumentsApi } from '../api';
+import {
+  getDocumentDetailApi,
+  getDocumentTreeApi,
+  isNotFoundError,
+  searchDocumentsApi,
+} from '../api';
+import NotFoundView from '../components/NotFoundView.vue';
 import { copy } from '../copy';
+import { notFoundPage, usePageMeta } from '../site/page-meta';
 
 defineOptions({ name: 'PortalDocsPage' });
 
@@ -15,6 +22,8 @@ const router = useRouter();
 const categories = ref<DocumentCategoryItem[]>([]);
 const documents = ref<DocumentItem[]>([]);
 const selected = ref<DocumentItem>();
+/** 地址里的文档不存在（未发布、所在分类停用或别名错误）：显示 404 视图。 */
+const missing = ref(false);
 const categoryId = ref('');
 const keyword = ref('');
 const html = computed(() => renderSafeMarkdown(selected.value?.content || ''));
@@ -30,9 +39,26 @@ async function loadTree() {
   documents.value = data.documents;
 }
 
+usePageMeta(() => {
+  if (missing.value) return notFoundPage();
+  const item = selected.value;
+  return {
+    description: item?.seoDescription || item?.summary,
+    name: item ? item.seoTitle || item.title : copy.docs,
+  };
+});
+
 async function showDocument(slug: string | undefined) {
+  missing.value = false;
   const target = slug || documents.value[0]?.slug;
-  selected.value = target ? (await getDocumentDetailApi(target)).item : undefined;
+  try {
+    selected.value = target ? (await getDocumentDetailApi(target)).item : undefined;
+  } catch (error) {
+    selected.value = undefined;
+    // 只有地址里指定的文档不存在才是 404；默认打开的第一篇读取失败不影响文档列表。
+    if (!slug || !isNotFoundError(error)) throw error;
+    missing.value = true;
+  }
 }
 
 function openDocument(item: DocumentItem) {
@@ -61,7 +87,8 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="page docs-section">
+  <NotFoundView v-if="missing" />
+  <section v-else class="page docs-section">
     <div class="section-heading">
       <div class="page-heading">
         <h1>{{ copy.docs }}</h1>

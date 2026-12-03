@@ -65,8 +65,10 @@ type MenuListItem struct {
 	Sort       int    `json:"sort"`
 	Remark     string `json:"remark"`
 	// PlatformOnly 为 true 的菜单只属于平台租户，套餐不能勾选。
-	PlatformOnly bool           `json:"platformOnly"`
-	Children     []MenuListItem `json:"children,omitempty"`
+	PlatformOnly bool `json:"platformOnly"`
+	// TenantBaseline 为 true 的菜单是所有租户都有的基础菜单（我的套餐），套餐里固定勾选、不能取消。
+	TenantBaseline bool           `json:"tenantBaseline"`
+	Children       []MenuListItem `json:"children,omitempty"`
 }
 
 // MenuEditReq 菜单编辑请求（创建/更新）

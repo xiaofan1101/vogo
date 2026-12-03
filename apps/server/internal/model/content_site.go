@@ -1,5 +1,7 @@
 package model
 
+import "time"
+
 // CmsSiteSectionInput 是官网首页单个板块的写入内容，结构化字段放在 Extra。
 type CmsSiteSectionInput struct {
 	Code     string
@@ -61,4 +63,15 @@ type PortalLegalOutput struct {
 type PortalLegalVersionsOutput struct {
 	TermsVersion   string
 	PrivacyVersion string
+}
+
+// PortalSitemapEntry 是 sitemap.xml 的一条：Path 是门户路由路径（别名已按路径段转义），LastMod 为零值时不输出 lastmod。
+type PortalSitemapEntry struct {
+	Path    string
+	LastMod time.Time
+}
+
+// PortalSitemapOutput 是租户门户应收录的页面：固定页面在前，文章与文档按更新时间倒序，总数不超过 sitemap 的上限。
+type PortalSitemapOutput struct {
+	Entries []PortalSitemapEntry
 }

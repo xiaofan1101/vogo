@@ -1,0 +1,30 @@
+# Vogo 反向代理（物理机部署，Caddy 2 与 Server 在同一台机器）。与 nginx-vogo.conf 二选一。
+#
+# 安装（Caddy 用发行版或官方仓库的软件包安装，自带 caddy.service）：
+#   install -m 644 Caddyfile /etc/caddy/Caddyfile
+#   把下面的 vogo.example.com 换成主域名（其他租户域名用逗号接在后面），ops@example.com 换成证书通知邮箱
+#   caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy
+# Caddy 自动申请和续期 Let's Encrypt 证书，并把 HTTP 跳转到 HTTPS；需要放行 80、443 端口。
+
+{
+	email ops@example.com
+}
+
+vogo.example.com {
+	encode zstd gzip
+
+	# 去掉 Caddy 和 Server（GoFrame）各自带的 Server 响应头，不暴露软件名。
+	# 安全响应头（X-Content-Type-Options、X-Frame-Options、Referrer-Policy、Permissions-Policy、HSTS、
+	# 入口页 CSP）由 Server 统一发送，这里不重复设置，免得出现两份互相矛盾的值。
+	header -Server
+
+	# 后台 /admin/、门户 / 和接口 /api/v1 都由同一个 Server 提供，全部转发到本机回环地址。
+	# vogo-server.service 设置了 VOGO_TRUSTED_PROXY_CIDRS=127.0.0.1/32,::1/128，Server 只信任本机代理的转发头。
+	reverse_proxy 127.0.0.1:8888 {
+		# 用 TCP 直连地址覆盖客户端自带的 X-Forwarded-For，Server 拿到的是真实客户端 IP，伪造的转发头不生效。
+		header_up X-Forwarded-For {remote_host}
+		# 客户端实际使用的协议；Server 据此判断是否 HTTPS 并发送 HSTS。
+		header_up X-Forwarded-Proto {scheme}
+		# Host 原样转发（租户按域名识别）；通知流等 SSE 响应 Caddy 会立即逐条转发，不需要额外配置。
+	}
+}

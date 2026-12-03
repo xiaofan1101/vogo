@@ -52,6 +52,7 @@ type CommerceOrderItem struct {
 	Months      int    `json:"months"`
 	Status      int    `json:"status"`
 	PayMethod   string `json:"pay_method"`
+	OrderType   string `json:"order_type"`
 	PaidAt      string `json:"paid_at"`
 	CreatedAt   string `json:"created_at"`
 }

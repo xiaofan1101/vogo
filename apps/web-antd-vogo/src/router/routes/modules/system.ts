@@ -83,6 +83,12 @@ const routes: RouteRecordRaw[] = [
         meta: { icon: 'lucide:hard-drive', title: 'navigation.StorageConfigManagement' },
       },
       {
+        name: 'MySubscription',
+        path: '/system/subscription',
+        component: () => import('#/views/system/subscription/index.vue'),
+        meta: { icon: 'lucide:badge-check', title: 'navigation.MySubscription' },
+      },
+      {
         name: 'QueueManagement',
         path: '/system/queue',
         component: () => import('#/views/system/queue/index.vue'),

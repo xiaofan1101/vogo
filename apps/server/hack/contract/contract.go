@@ -513,6 +513,7 @@ const (
 	directJSONCallback  directResponseMode = "json-callback"
 	directMemberPage    directResponseMode = "member-page"
 	directMemberEvent   directResponseMode = "member-event"
+	directHealth        directResponseMode = "health"
 )
 
 var directResponseModes = map[string]directResponseMode{
@@ -534,6 +535,8 @@ var directResponseModes = map[string]directResponseMode{
 	"GET /api/v1/notifications/v2":                                   directJSON,
 	"POST /api/v1/payment/alipay/callback":                           directPlainCallback,
 	"POST /api/v1/payment/wechat-pay/callback":                       directJSONCallback,
+	"GET /api/v1/health":                                             directHealth,
+	"GET /api/v1/health/live":                                        directHealth,
 }
 
 func applyDirectRequestContract(operation map[string]interface{}, endpoint Endpoint) {
@@ -632,6 +635,14 @@ func directResponses(endpoint Endpoint, mode directResponseMode) map[string]inte
 		responses["400"] = openAPIRawResponse("回调处理失败", map[string]interface{}{
 			"text/plain": openAPIMediaSchema(map[string]interface{}{"type": "string", "enum": []string{"fail"}}),
 		})
+	case directHealth:
+		body := map[string]interface{}{
+			"application/json": openAPIMediaSchema(map[string]interface{}{"$ref": "#/components/schemas/" + endpoint.responseSchema}),
+		}
+		responses["200"] = openAPIRawResponse("检查通过", body)
+		if endpoint.Path == "/api/v1/health" {
+			responses["503"] = openAPIRawResponse("数据库或 Redis 不可用，正文结构与 200 相同", body)
+		}
 	case directJSONCallback:
 		callbackSchema := map[string]interface{}{
 			"type":     "object",
@@ -809,7 +820,11 @@ func isPublicRoute(key string) bool {
 		"POST /admin/auth/identity/saml/acs",
 		"POST /admin/auth/identity/password",
 		"GET /admin/auth/identity/providers",
-		"POST /admin/auth/login":
+		"POST /admin/auth/login",
+		"POST /admin/auth/mfa/verify",
+		"GET /admin/auth/forgot-password/options",
+		"POST /admin/auth/forgot-password/send-code",
+		"POST /admin/auth/forgot-password/reset":
 		return true
 	default:
 		return false

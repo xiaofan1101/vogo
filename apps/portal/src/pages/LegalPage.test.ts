@@ -55,6 +55,8 @@ describe('legal page', () => {
     const hrefs = [...host.querySelectorAll('a')].map((link) => link.getAttribute('href'));
     expect(hrefs).toEqual(['/member']);
     expect(host.innerHTML).not.toContain('javascript:');
+    // 测试里没有加载站点，标题只有页面名。
+    expect(document.title).toBe('用户协议');
   });
 
   it('switches to the other document when the route changes', async () => {
@@ -63,6 +65,7 @@ describe('legal page', () => {
     current.value = 'privacy';
     await vi.waitFor(() => expect(host.querySelector('h1')?.textContent).toBe('隐私政策'));
     expect(host.textContent).toContain('help@nova.example.com');
+    expect(document.title).toBe('隐私政策');
   });
 
   it('says so when the agreement cannot be loaded', async () => {

@@ -31,6 +31,8 @@ func TestAdminLoginLockLifecyclePostgres(t *testing.T) {
 	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
 		t.Skip("set VOGO_RUN_DB_TESTS=1 and VOGO_PG_INTEGRATION_DSN to run PostgreSQL lock tests")
 	}
+	// 这里只验证失败锁定；同一 IP 失败多次后要求的图形验证码由 auth_captcha_pg_test 覆盖。
+	skipLoginCaptcha(t)
 
 	tenantID := consts.DefaultTenantId
 	userID := utility.GenID()
@@ -121,6 +123,7 @@ func TestLoginFailureLockTreatsUnknownUsernamesTheSamePostgres(t *testing.T) {
 	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
 		t.Skip("set VOGO_RUN_DB_TESTS=1 and VOGO_PG_INTEGRATION_DSN to run PostgreSQL lock tests")
 	}
+	skipLoginCaptcha(t)
 	tenantID := consts.DefaultTenantId
 	username := fmt.Sprintf("lock_unknown_%d", utility.GenID())
 	t.Cleanup(func() {

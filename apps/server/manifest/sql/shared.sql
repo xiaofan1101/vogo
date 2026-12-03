@@ -219,9 +219,16 @@ CREATE TABLE shared.admin_user (
     login_failure_reset_at timestamp with time zone,
     lock_screen_preferences jsonb,
     preferences jsonb,
+    mfa_secret text,
+    mfa_enabled_at timestamp with time zone,
+    mfa_last_used_step bigint DEFAULT 0 NOT NULL,
+    mfa_recovery_codes jsonb DEFAULT '[]'::jsonb NOT NULL,
     CONSTRAINT admin_user_pkey PRIMARY KEY (id),
     CONSTRAINT chk_admin_user_local_credential CHECK (NOT local_login_enabled OR (password IS NOT NULL AND length(password)>0)),
-    CONSTRAINT chk_admin_user_validity CHECK (valid_from IS NULL OR valid_until IS NULL OR valid_until >= valid_from)
+    CONSTRAINT chk_admin_user_validity CHECK (valid_from IS NULL OR valid_until IS NULL OR valid_until >= valid_from),
+    CONSTRAINT chk_admin_user_mfa_enabled CHECK (mfa_enabled_at IS NULL OR mfa_secret IS NOT NULL),
+    CONSTRAINT chk_admin_user_mfa_last_used_step CHECK (mfa_last_used_step >= 0),
+    CONSTRAINT chk_admin_user_mfa_recovery_codes CHECK (jsonb_typeof(mfa_recovery_codes) = 'array')
 );
 -- shared.auth_session_version
 CREATE TABLE shared.auth_session_version (
@@ -1862,6 +1869,7 @@ CREATE INDEX idx_sys_log_tenant_user_created ON shared.sys_log USING btree (tena
 -- shared.sys_login_log indexes
 CREATE INDEX idx_sys_login_log_tenant_login_time ON shared.sys_login_log USING btree (tenant_id, login_time);
 CREATE INDEX idx_sys_login_log_failure_window ON shared.sys_login_log USING btree (tenant_id, username, login_time DESC) WHERE (status = 2);
+CREATE INDEX idx_sys_login_log_failure_ip_window ON shared.sys_login_log USING btree (tenant_id, ip, login_time DESC) WHERE (status = 2);
 CREATE INDEX idx_sys_login_log_tenant_user_time ON shared.sys_login_log USING btree (tenant_id, user_id, login_time DESC);
 
 -- shared.tenant_member indexes
@@ -1877,6 +1885,8 @@ CREATE INDEX idx_tenant_member_level_tenant ON shared.tenant_member_level USING 
 CREATE UNIQUE INDEX uk_tenant_member_level_code ON shared.tenant_member_level USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
 -- shared.tenant_member_login_log indexes
 CREATE INDEX idx_tenant_member_login_log_retention ON shared.tenant_member_login_log USING btree (tenant_id, created_at, id);
+CREATE INDEX idx_tenant_member_login_log_failure_window ON shared.tenant_member_login_log USING btree (tenant_id, username, created_at DESC) WHERE (NOT success);
+CREATE INDEX idx_tenant_member_login_log_failure_ip_window ON shared.tenant_member_login_log USING btree (tenant_id, ip, created_at DESC) WHERE (NOT success);
 -- shared.tenant_member_points_log indexes
 CREATE INDEX idx_tenant_member_points_log_member ON shared.tenant_member_points_log USING btree (member_id);
 CREATE INDEX idx_tenant_member_points_log_tenant ON shared.tenant_member_points_log USING btree (tenant_id);
@@ -2201,9 +2211,13 @@ COMMENT ON COLUMN shared.admin_user.post_ids IS '岗位ID列表(逗号分隔)';
 COMMENT ON COLUMN shared.admin_user.valid_from IS '账号生效时间';
 COMMENT ON COLUMN shared.admin_user.valid_until IS '账号失效时间';
 COMMENT ON COLUMN shared.admin_user.locked_until IS '管理员手动锁定截止时间；为空或早于当前时间表示未锁定，不作为失败计数重置点';
-COMMENT ON COLUMN shared.admin_user.login_failure_reset_at IS '登录失败计数重置点，只由解除锁定写入；之前各 IP 的登录失败不再计入，为空表示从未解除';
+COMMENT ON COLUMN shared.admin_user.login_failure_reset_at IS '登录失败计数重置点，由解除锁定、找回密码和平台重置租户管理员密码写入；之前各 IP 的登录失败不再计入，为空表示从未解除';
 COMMENT ON COLUMN shared.admin_user.last_login_at IS '最近一次登录成功的时间；登录不计为修改账号';
 COMMENT ON COLUMN shared.admin_user.must_change_password IS '是否要求用户下次登录后先修改密码';
+COMMENT ON COLUMN shared.admin_user.mfa_secret IS '二次验证（TOTP）密钥密文，使用二次验证专用 AES Key 加密并绑定租户和账号；NULL 表示没有密钥';
+COMMENT ON COLUMN shared.admin_user.mfa_enabled_at IS '二次验证开启时间；NULL 表示未开启（有密钥时为待确认的绑定）';
+COMMENT ON COLUMN shared.admin_user.mfa_last_used_step IS '最近一次被接受的 TOTP 时间步，同一时间步及更早的动态码不能再用（防重放）';
+COMMENT ON COLUMN shared.admin_user.mfa_recovery_codes IS '尚未使用的二次验证恢复码的带密钥哈希（JSON 数组），用过即删除，不保存明文';
 COMMENT ON TABLE shared.auth_session_version IS '后台用户与会员的数据库权威会话版本；安全状态变更时在同一事务内递增';
 COMMENT ON COLUMN shared.auth_session_version.principal_type IS '主体类型：admin 后台用户，member 前台会员';
 COMMENT ON COLUMN shared.auth_session_version.version IS '单调递增会话版本，JWT 必须与数据库当前值一致';
@@ -2351,6 +2365,7 @@ VALUES
   (210, 'default', 1900, 2, '0/1900/', 'NoticeManagement', '发布通知', '/notification-center/publish', '#/views/notification-center/publish.vue', 'lucide:bell', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (213, 'default', 200, 2, '0/200/', 'ExportTaskManagement', '导出任务', '/system/export-task', '#/views/system/export-task/index.vue', 'lucide:download', 2, '', '', FALSE, FALSE, 1, 17, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (215, 'default', 200, 2, '0/200/', 'StorageConfigManagement', '存储配置', '/system/storage-config', '#/views/system/storage-config/index.vue', 'lucide:hard-drive', 2, '', '', FALSE, FALSE, 1, 19, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (216, 'default', 200, 2, '0/200/', 'MySubscription', '我的套餐', '/system/subscription', '#/views/system/subscription/index.vue', 'lucide:badge-check', 2, '', '', FALSE, FALSE, 1, 20, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (214, 'default', 200, 2, '0/200/', 'QueueManagement', '业务队列', '/system/queue', '#/views/system/queue/index.vue', 'lucide:list-restart', 2, '', '', FALSE, FALSE, 1, 18, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1300, 'default', 0, 1, '0/', 'ConfigCenter', '配置中心', '/config-center', '', 'lucide:radio-tower', 1, '', '/config-center/config', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1301, 'default', 1300, 2, '0/1300/', 'ConfigCenterConfig', '配置管理', '/config-center/config', '#/views/config-center/config/index.vue', 'lucide:sliders-horizontal', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2415,6 +2430,7 @@ VALUES
   (2016, 'default', 201, 3, '0/200/201/', 'UserExport', '导出用户', '', '', '', 3, 'system:user:export', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2017, 'default', 201, 3, '0/200/201/', 'UserUnlock', '解除账号锁定', '', '', '', 3, 'system:user:unlock', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2018, 'default', 201, 3, '0/200/201/', 'UserLock', '锁定账号', '', '', '', 3, 'system:user:lock', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2019, 'default', 201, 3, '0/200/201/', 'UserResetMfa', '重置二次验证', '', '', '', 3, 'system:user:resetMfa', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2020, 'default', 202, 3, '0/200/202/', 'RoleList', '查看角色', '', '', '', 3, 'system:role:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2021, 'default', 202, 3, '0/200/202/', 'RoleAdd', '新增角色', '', '', '', 3, 'system:role:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2022, 'default', 202, 3, '0/200/202/', 'RoleEdit', '编辑角色', '', '', '', 3, 'system:role:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2504,6 +2520,7 @@ VALUES
   (4026, 'default', 402, 3, '0/400/402/', 'TenantStatsView', '查看租户统计', '', '', '', 3, 'tenant:stats', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (4027, 'default', 402, 3, '0/400/402/', 'TenantRenew', '续费租户', '', '', '', 3, 'tenant:renew', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (4028, 'default', 402, 3, '0/400/402/', 'TenantRenewRecordView', '查看续费记录', '', '', '', 3, 'tenant:renew-record:list', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (4029, 'default', 402, 3, '0/400/402/', 'TenantAdminPasswordReset', '重置管理员密码', '', '', '', 3, 'tenant:admin-password:reset', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (4041, 'default', 404, 3, '0/400/404/', 'PlatformAuditList', '查看平台审计', '', '', '', 3, 'platform:audit:list', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (4051, 'default', 405, 3, '0/400/405/', 'TenantCommerceList', '查看商业化数据', '', '', '', 3, 'tenant:commerce:list', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (4052, 'default', 405, 3, '0/400/405/', 'TenantCommerceOrder', '创建订单', '', '', '', 3, 'tenant:commerce:order', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2583,6 +2600,9 @@ VALUES
   (2152, 'default', 215, 3, '0/200/215/', 'StorageConfigDelete', '删除存储配置', '', '', '', 3, 'system:storage-config:delete', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2153, 'default', 215, 3, '0/200/215/', 'StorageConfigTest', '测试存储连通性', '', '', '', 3, 'system:storage-config:test', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2154, 'default', 215, 3, '0/200/215/', 'StorageConfigMigrate', '迁移存储文件', '', '', '', 3, 'system:storage-config:migrate', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2160, 'default', 216, 3, '0/200/216/', 'MySubscriptionView', '查看套餐与订单', '', '', '', 3, 'system:subscription:view', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2161, 'default', 216, 3, '0/200/216/', 'MySubscriptionRenew', '申请续费', '', '', '', 3, 'system:subscription:renew', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2162, 'default', 216, 3, '0/200/216/', 'MySubscriptionCancel', '取消续费订单', '', '', '', 3, 'system:subscription:cancel', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3050, 'default', 305, 3, '0/300/305/', 'MonitorOverviewView', '查看监控大盘', '', '', '', 3, 'monitor:overview:view', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3060, 'default', 306, 3, '0/300/306/', 'MonitorRequestView', '查看请求分析', '', '', '', 3, 'monitor:request:view', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3070, 'default', 307, 3, '0/300/307/', 'MonitorAlertRuleList', '查看系统告警规则', '', '', '', 3, 'monitor:alert-rule:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2746,6 +2766,7 @@ VALUES
   (11034, 'default', 1, 2104, NOW()),
   (11052, 'default', 1, 2017, NOW()),
   (11053, 'default', 1, 2018, NOW()),
+  (11058, 'default', 1, 2019, NOW()),
   (11035, 'default', 1, 3011, NOW()),
   (11036, 'default', 1, 3031, NOW()),
   (11037, 'default', 1, 3032, NOW()),
@@ -2778,6 +2799,7 @@ VALUES
   (12021, 'default', 1, 4026, NOW()),
   (12025, 'default', 1, 4027, NOW()),
   (12026, 'default', 1, 4028, NOW()),
+  (12027, 'default', 1, 4029, NOW()),
   (12022, 'default', 1, 5010, NOW()),
   (12023, 'default', 1, 5015, NOW()),
   (12024, 'default', 1, 5016, NOW()),
@@ -4195,5 +4217,14 @@ INSERT INTO shared.admin_role_menu(id,tenant_id,role_id,menu_id,created_at)
 SELECT 22100000+m.id,'default',r.id,m.id,NOW()
 FROM shared.admin_menu m JOIN shared.admin_role r ON r.tenant_id='default' AND r.code='superadmin' AND r.deleted_at IS NULL
 WHERE m.tenant_id='default' AND m.id IN (2210,22101,22102,22103,22104);
+
+-- 租户到期提醒短信：平台按模板编码 tenant_expiry_reminder 给租户管理员发到期提醒。服务商模板编号和签名由平台填写后启用，
+-- 未启用或平台没有启用短信渠道时只发站内信。
+INSERT INTO shared.sms_variable (id, tenant_id, code, name, example, status, remark)
+VALUES
+  (1, 'default', 'tenant_name', '租户名称', '示例租户', 1, '租户到期提醒使用'),
+  (2, 'default', 'expire_date', '到期时间', '2026-12-31 00:00 UTC', 1, '租户到期提醒使用');
+INSERT INTO shared.sms_template (id, tenant_id, code, name, content, provider_template_id, signature, status, remark)
+VALUES (1, 'default', 'tenant_expiry_reminder', '租户到期提醒', '您的租户「{{tenant_name}}」将于 {{expire_date}} 到期，请及时续费以免影响正常使用。', '', '', 2, '平台给租户管理员发送到期提醒时使用，保持编码不变；填写服务商模板编号和签名后启用');
 
 COMMIT;

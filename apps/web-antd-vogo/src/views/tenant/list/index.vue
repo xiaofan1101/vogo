@@ -18,6 +18,7 @@ import { createAuditColumns } from '#/utils/audit-columns';
 
 import TenantDetail from '../detail/index.vue';
 import TenantEdit from './edit.vue';
+import TenantResetAdminPassword from './reset-admin-password.vue';
 
 defineOptions({ name: 'TenantManagement' });
 
@@ -28,6 +29,8 @@ const editRecord = ref<TenantApi.Item | undefined>();
 const detailOpen = ref(false);
 const detailTenantId = ref<string>();
 const renewOpen = ref(false);
+const resetAdminOpen = ref(false);
+const resetAdminTenant = ref<TenantApi.Item>();
 const renewRecord = ref<TenantApi.Item>();
 const renewRecords = ref<TenantApi.RenewRecord[]>([]);
 const renewForm = reactive({
@@ -63,7 +66,7 @@ const columns = computed(() => [
   { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
   { dataIndex: 'sort', title: $t('tenant.common.sort'), width: 80 },
   ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 230 },
+  { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 330 },
 ]);
 
 const renewColumns = computed(() => [
@@ -167,6 +170,11 @@ async function handleRenew(record: TenantApi.Item) {
   renewOpen.value = true;
   const res = await getTenantRenewRecordsApi(record.id, 1, 5);
   renewRecords.value = res.items;
+}
+
+function handleResetAdminPassword(record: TenantApi.Item) {
+  resetAdminTenant.value = record;
+  resetAdminOpen.value = true;
 }
 
 async function handleRenewSubmit() {
@@ -388,11 +396,21 @@ useFieldAccess('tenant');
             >
               {{ record.status === 1 ? $t('tenant.common.disabled') : $t('tenant.common.enabled') }}
             </a-button>
+            <a-button
+              v-if="record.id !== 'default'"
+              v-access:code="'tenant:admin-password:reset'"
+              size="small"
+              type="link"
+              @click="handleResetAdminPassword(record)"
+            >
+              {{ $t('tenant.list.resetAdminPassword') }}
+            </a-button>
           </template>
         </template>
       </a-table>
 
       <TenantEdit v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
+      <TenantResetAdminPassword v-model:open="resetAdminOpen" :tenant="resetAdminTenant" />
       <TenantDetail
         v-model:open="detailOpen"
         :tenant-id="detailTenantId"

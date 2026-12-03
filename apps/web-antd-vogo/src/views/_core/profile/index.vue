@@ -11,11 +11,19 @@ import ProfileBase from './base-setting.vue';
 import ProfileLockScreenSetting from './lock-screen-setting.vue';
 import ProfileNotificationSetting from './notification-setting.vue';
 import ProfilePasswordSetting from './password-setting.vue';
+import ProfileSecuritySetting from './security-setting.vue';
 
 const userStore = useUserStore();
 const route = useRoute();
 
-const tabsValue = ref<string>(route.query.tab === 'password' ? 'password' : 'basic');
+/** 地址里可以直接指定的标签页：强制改密跳到 password，强制绑定二次验证跳到 security。 */
+const LINKABLE_TABS = new Set(['password', 'security']);
+
+function tabFromQuery(tab: unknown) {
+  return typeof tab === 'string' && LINKABLE_TABS.has(tab) ? tab : undefined;
+}
+
+const tabsValue = ref<string>(tabFromQuery(route.query.tab) ?? 'basic');
 
 const tabs = computed(() => [
   {
@@ -25,6 +33,10 @@ const tabs = computed(() => [
   {
     label: $t('core.profile.passwordTab'),
     value: 'password',
+  },
+  {
+    label: $t('core.profile.securityTab'),
+    value: 'security',
   },
   {
     label: $t('core.profile.newMessageAlerts'),
@@ -39,8 +51,9 @@ const tabs = computed(() => [
 watch(
   () => route.query.tab,
   (tab) => {
-    if (tab === 'password') {
-      tabsValue.value = 'password';
+    const linked = tabFromQuery(tab);
+    if (linked) {
+      tabsValue.value = linked;
     }
   },
 );
@@ -55,6 +68,7 @@ watch(
     <template #content>
       <ProfileBase v-if="tabsValue === 'basic'" />
       <ProfilePasswordSetting v-if="tabsValue === 'password'" />
+      <ProfileSecuritySetting v-if="tabsValue === 'security'" />
       <ProfileNotificationSetting v-if="tabsValue === 'notice'" />
       <ProfileLockScreenSetting v-if="tabsValue === 'lockScreen'" />
     </template>

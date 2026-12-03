@@ -79,6 +79,28 @@ export namespace TenantApi {
   export interface RenewResult {
     expireAt: string;
   }
+  /** 平台可为其重置密码的租户用户 */
+  export interface AdminCandidate {
+    userId: string;
+    username: string;
+    realName: string;
+    status: number;
+    /** 是否持有租户内置的「租户管理员」角色 */
+    isTenantAdmin: boolean;
+  }
+  export interface AdminCandidates {
+    items: AdminCandidate[];
+    /** 租户没有可识别的租户管理员时为 true，列出的是全部启用的本地用户 */
+    fallbackAll: boolean;
+  }
+  /** 重置结果：临时密码只在这次响应里出现 */
+  export interface AdminPasswordResetResult {
+    userId: string;
+    username: string;
+    temporaryPassword: string;
+    /** 账号原来开启了二次验证，已随重置一并清除 */
+    mfaCleared: boolean;
+  }
   export interface RenewRecord {
     id: string;
     tenantId: string;
@@ -162,5 +184,23 @@ export async function getTenantRenewRecordsApi(tenantId: string, page = 1, pageS
     {
       params: { page, pageSize, tenantId },
     },
+  );
+}
+
+/** 列出可重置密码的租户管理员 */
+export async function getTenantAdminsApi(tenantId: string): Promise<TenantApi.AdminCandidates> {
+  return requestClient.get<TenantApi.AdminCandidates>('/admin/platform/tenant/admins', {
+    params: { tenantId },
+  });
+}
+
+/** 为租户管理员生成只显示一次的临时密码 */
+export async function resetTenantAdminPasswordApi(
+  tenantId: string,
+  userId: string,
+): Promise<TenantApi.AdminPasswordResetResult> {
+  return requestClient.post<TenantApi.AdminPasswordResetResult>(
+    '/admin/platform/tenant/admin-password/reset',
+    { tenantId, userId },
   );
 }

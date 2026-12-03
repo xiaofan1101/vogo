@@ -23,7 +23,9 @@ location /api/ {
 }
 ```
 
-多层代理应由可信节点维护 X-Forwarded-For 链，Server 先验证直连节点，再从右向左跳过可信节点，遇到第一个非可信地址立即停止，不能从左侧取值。只处理 X-Forwarded-For；不混用其他头。空项、非 IP、超过 32 跳或 8 KiB 的链一律忽略，回到直连地址。IPv4 映射 IPv6 统一为 IPv4。
+多层代理应由可信节点维护 X-Forwarded-For 链，Server 先验证直连节点，再从右向左跳过可信节点，遇到第一个非可信地址立即停止，不能从左侧取值。客户端 IP 只处理 X-Forwarded-For；不混用其他头。空项、非 IP、超过 32 跳或 8 KiB 的链一律忽略，回到直连地址。IPv4 映射 IPv6 统一为 IPv4。
+
+请求协议由 `clientip.Resolver.Scheme` 判断，以这份可信代理列表为边界：TLS 直连为 `https`；直连地址可信时取最后一个 `X-Forwarded-Proto` 头的最后一项（直连的可信代理写入的值），等于 `https`（不区分大小写）才是 `https`；其余都是 `http`。它决定是否发送 HSTS，以及 robots.txt、sitemap.xml 里绝对地址的协议。代理须覆盖而不是追加该头（Caddy 默认如此；Nginx 写 `proxy_set_header X-Forwarded-Proto $scheme;`），并把 `/robots.txt`、`/sitemap.xml` 一并转发给 Server。
 
 网络仍应限制后端只被预期代理访问。生产代理 CIDR 和网络可达性须按实际部署核验，本地单元测试不能替代网络拓扑验收。
 

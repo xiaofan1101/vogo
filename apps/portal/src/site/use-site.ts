@@ -49,23 +49,6 @@ function applyFavicon(favicon: string | undefined): void {
   link.setAttribute('href', favicon);
 }
 
-function applyDocumentMeta(page: PageItem | undefined, site: SiteConfig): void {
-  document.title = page?.seoTitle || siteName(site);
-  applyFavicon(site.favicon);
-  const description = page?.seoDescription;
-  let meta = document.querySelector<HTMLMetaElement>('meta[name="description"]');
-  if (!description) {
-    meta?.remove();
-    return;
-  }
-  if (!meta) {
-    meta = document.createElement('meta');
-    meta.name = 'description';
-    document.head.append(meta);
-  }
-  meta.content = description;
-}
-
 async function fetchSite(): Promise<void> {
   state.loading = true;
   state.error = '';
@@ -88,7 +71,8 @@ async function fetchSite(): Promise<void> {
       site: home.site,
       template,
     });
-    applyDocumentMeta(state.page, home.site);
+    // 页面标题和描述由各页面按 site/page-meta 设置，这里只设置标签图标。
+    applyFavicon(home.site.favicon);
   } catch (error: unknown) {
     state.error = error instanceof Error ? error.message : String(error);
   } finally {

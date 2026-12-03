@@ -187,6 +187,17 @@ onUnmounted(() => timer && clearInterval(timer));
         <a-col :xs="24" :md="12" :xl="8">
           <a-card :title="$t('monitor.server.runtime')">
             <a-descriptions :column="1" bordered size="small">
+              <a-descriptions-item :label="$t('monitor.server.version')">
+                {{ serverInfo?.runtime.version || '-' }}
+              </a-descriptions-item>
+              <a-descriptions-item :label="$t('monitor.server.commit')">
+                <span :title="serverInfo?.runtime.commit">
+                  {{ serverInfo?.runtime.commit?.slice(0, 12) || '-' }}
+                </span>
+              </a-descriptions-item>
+              <a-descriptions-item :label="$t('monitor.server.buildTime')">
+                {{ serverInfo?.runtime.buildTime || '-' }}
+              </a-descriptions-item>
               <a-descriptions-item :label="$t('monitor.server.operatingSystem')">
                 {{ serverInfo?.os.os }} / {{ serverInfo?.os.arch }}
               </a-descriptions-item>

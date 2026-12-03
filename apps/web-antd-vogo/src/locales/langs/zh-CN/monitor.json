@@ -16,6 +16,8 @@
   },
   "server": {
     "autoRefresh": "每 5 秒自动刷新",
+    "buildTime": "构建时间",
+    "commit": "代码提交",
     "cpuCores": "逻辑核心",
     "cpuSystem": "进程系统态",
     "cpuUser": "进程用户态",
@@ -56,6 +58,7 @@
     "uptimeDays": "{value}天",
     "uptimeHours": "{value}小时",
     "uptimeMinutes": "{value}分钟",
+    "version": "版本",
     "waitCount": "等待次数",
     "waitDuration": "等待耗时"
   }

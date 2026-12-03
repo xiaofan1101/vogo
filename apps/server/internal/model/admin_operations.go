@@ -474,7 +474,9 @@ type MenuListItem struct {
 	Remark     string
 	// PlatformOnly 表示该菜单只属于平台租户，不能放进租户套餐。
 	PlatformOnly bool
-	Children     []MenuListItem
+	// TenantBaseline 表示该菜单是所有租户都有的基础菜单（我的套餐），不由套餐勾选决定。
+	TenantBaseline bool
+	Children       []MenuListItem
 }
 
 type MenuListOutput []MenuListItem
@@ -511,6 +513,8 @@ type UserInfoOutput struct {
 	HomePath           string
 	Desc               string
 	MustChangePassword bool
+	// MfaSetupRequired 表示租户要求开启二次验证而账号尚未绑定。
+	MfaSetupRequired bool
 }
 
 type UserListInput struct {
@@ -555,6 +559,7 @@ type UserItem struct {
 	ValidUntil               *gtime.Time
 	LockedUntil              *gtime.Time
 	IsLocked                 bool
+	MfaEnabled               bool
 	Status                   int
 	Sort                     int
 	Remark                   string
@@ -640,6 +645,9 @@ type OsInfo struct {
 }
 
 type RuntimeInfo struct {
+	Version      string
+	Commit       string
+	BuildTime    string
 	GoVersion    string
 	GoroutineNum int
 	CpuNum       int

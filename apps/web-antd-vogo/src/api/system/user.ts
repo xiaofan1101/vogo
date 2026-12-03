@@ -29,6 +29,8 @@ export namespace UserApi {
     validUntil?: string;
     lockedUntil?: string;
     isLocked: boolean;
+    /** 是否已开启二次验证 */
+    mfaEnabled: boolean;
     status: number;
     sort: number;
     remark: string;

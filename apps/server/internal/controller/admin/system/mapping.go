@@ -102,7 +102,7 @@ func mapMenuItems(items []model.MenuItem) []v1.MenuItem {
 func mapMenuListItems(items []model.MenuListItem) []v1.MenuListItem {
 	result := make([]v1.MenuListItem, 0, len(items))
 	for _, item := range items {
-		result = append(result, v1.MenuListItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Pid: item.Pid, Name: item.Name, Title: item.Title, Path: item.Path, Component: item.Component, Icon: item.Icon, Type: item.Type, AuthCode: item.AuthCode, Redirect: item.Redirect, HideInMenu: item.HideInMenu, AffixTab: item.AffixTab, KeepAlive: item.KeepAlive, Link: item.Link, IframeSrc: item.IframeSrc, Status: item.Status, Sort: item.Sort, Remark: item.Remark, PlatformOnly: item.PlatformOnly, Children: mapMenuListItems(item.Children)})
+		result = append(result, v1.MenuListItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Pid: item.Pid, Name: item.Name, Title: item.Title, Path: item.Path, Component: item.Component, Icon: item.Icon, Type: item.Type, AuthCode: item.AuthCode, Redirect: item.Redirect, HideInMenu: item.HideInMenu, AffixTab: item.AffixTab, KeepAlive: item.KeepAlive, Link: item.Link, IframeSrc: item.IframeSrc, Status: item.Status, Sort: item.Sort, Remark: item.Remark, PlatformOnly: item.PlatformOnly, TenantBaseline: item.TenantBaseline, Children: mapMenuListItems(item.Children)})
 	}
 	return result
 }
@@ -128,7 +128,7 @@ func mapRoleEditInput(req *v1.RoleProfile) *model.RoleEditInput {
 }
 
 func mapUserInfoOutput(output *model.UserInfoOutput) *v1.GetUserInfoRes {
-	return &v1.GetUserInfoRes{UserId: output.UserId, TenantId: output.TenantId, Username: output.Username, RealName: output.RealName, Avatar: output.Avatar, Roles: output.Roles, HomePath: output.HomePath, Desc: output.Desc, MustChangePassword: output.MustChangePassword}
+	return &v1.GetUserInfoRes{UserId: output.UserId, TenantId: output.TenantId, Username: output.Username, RealName: output.RealName, Avatar: output.Avatar, Roles: output.Roles, HomePath: output.HomePath, Desc: output.Desc, MustChangePassword: output.MustChangePassword, MfaSetupRequired: output.MfaSetupRequired}
 }
 
 func mapUserListInput(req *v1.UserListReq) *model.UserListInput {
@@ -138,7 +138,7 @@ func mapUserListInput(req *v1.UserListReq) *model.UserListInput {
 func mapUserListOutput(output *model.UserListOutput) *v1.UserListRes {
 	items := make([]v1.UserItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.UserItem{IdentitySourceId: item.IdentitySourceId, AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Username: item.Username, RealName: item.RealName, Avatar: item.Avatar, Email: item.Email, Phone: item.Phone, Gender: item.Gender, DeptId: item.DeptId, DeptName: item.DeptName, PostIds: item.PostIds, RoleIds: item.RoleIds, RoleNames: item.RoleNames, PostNames: item.PostNames, LastLoginAt: item.LastLoginAt, IsPlatformSuperAdmin: item.IsPlatformSuperAdmin, IsLastPlatformSuperAdmin: item.IsLastPlatformSuperAdmin, DeptScopeIds: item.DeptScopeIds, ValidFrom: item.ValidFrom, ValidUntil: item.ValidUntil, LockedUntil: item.LockedUntil, IsLocked: item.IsLocked, Status: item.Status, Sort: item.Sort, Remark: item.Remark})
+		items = append(items, v1.UserItem{IdentitySourceId: item.IdentitySourceId, AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Username: item.Username, RealName: item.RealName, Avatar: item.Avatar, Email: item.Email, Phone: item.Phone, Gender: item.Gender, DeptId: item.DeptId, DeptName: item.DeptName, PostIds: item.PostIds, RoleIds: item.RoleIds, RoleNames: item.RoleNames, PostNames: item.PostNames, LastLoginAt: item.LastLoginAt, IsPlatformSuperAdmin: item.IsPlatformSuperAdmin, IsLastPlatformSuperAdmin: item.IsLastPlatformSuperAdmin, DeptScopeIds: item.DeptScopeIds, ValidFrom: item.ValidFrom, ValidUntil: item.ValidUntil, LockedUntil: item.LockedUntil, IsLocked: item.IsLocked, MfaEnabled: item.MfaEnabled, Status: item.Status, Sort: item.Sort, Remark: item.Remark})
 	}
 	return &v1.UserListRes{SearchableFields: output.SearchableFields, Items: items, Total: output.Total}
 }

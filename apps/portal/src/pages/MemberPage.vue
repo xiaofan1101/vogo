@@ -14,10 +14,13 @@ import {
   updateProfileApi,
 } from '../api';
 import { authError } from '../auth-copy';
+import ImageCaptchaField from '../components/ImageCaptchaField.vue';
 import LegalConsent from '../components/LegalConsent.vue';
 import { copy, interpolate } from '../copy';
+import { useLoginCaptcha } from '../member/use-login-captcha';
 import { MEMBER_TOKEN_KEY, useMember } from '../member/use-member';
 import MemberAuthPanel from '../MemberAuthPanel.vue';
+import { usePageMeta } from '../site/page-meta';
 
 defineOptions({ name: 'PortalMemberPage' });
 
@@ -38,6 +41,13 @@ const MEMBER_CALLBACK_PATH = '/auth/member/callback';
 
 const member = useMember();
 const route = useRoute();
+const {
+  captcha,
+  handleLoginFailure,
+  params: captchaParams,
+  refresh: refreshCaptcha,
+  required: captchaRequired,
+} = useLoginCaptcha();
 const profile = computed(() => member.state.profile);
 const authMode = ref<'login' | 'register'>('login');
 const authLoading = ref(false);
@@ -71,6 +81,11 @@ const activeNotice = computed(() =>
   member.state.notices.find((item) => item.id === activeNoticeId.value),
 );
 const noticeHtml = computed(() => renderSafeMarkdown(activeNotice.value?.content || ''));
+
+// 未登录时这一页是登录或注册，登录后是会员中心。
+usePageMeta(() => ({
+  name: profile.value ? copy.member : authMode.value === 'register' ? copy.register : copy.login,
+}));
 
 watch(
   profile,
@@ -131,9 +146,15 @@ async function handleAuth() {
         setFeedback(copy.registerHint);
         return;
       }
-      const result = await loginApi(authForm);
-      localStorage.setItem(MEMBER_TOKEN_KEY, result.accessToken);
-      await member.load();
+      try {
+        const result = await loginApi({ ...authForm, ...captchaParams() });
+        localStorage.setItem(MEMBER_TOKEN_KEY, result.accessToken);
+        await member.load();
+      } catch (error) {
+        // 验证码用过即作废：服务端要求验证码时显示，显示着时每次失败都换一张。
+        await handleLoginFailure(error);
+        throw error;
+      }
     } finally {
       // 密码只用于这一次请求，不留在页面状态里。
       authForm.password = '';
@@ -325,6 +346,13 @@ onMounted(member.load);
       </div>
       <input v-model="authForm.username" :placeholder="copy.username" />
       <input v-model="authForm.password" :placeholder="copy.password" type="password" />
+      <ImageCaptchaField
+        v-if="authMode === 'login' && captchaRequired"
+        v-model="captcha.answer"
+        :image="captcha.image"
+        :loading="captcha.loading"
+        @refresh="refreshCaptcha"
+      />
       <template v-if="authMode === 'register'">
         <input v-model="authForm.nickname" :placeholder="copy.nickname" />
         <input v-model="authForm.realName" :placeholder="copy.realName" />

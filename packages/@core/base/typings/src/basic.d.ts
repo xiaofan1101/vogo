@@ -18,6 +18,10 @@ interface BasicUserInfo {
    */
   mustChangePassword?: boolean;
   /**
+   * 租户要求开启二次验证而账号尚未绑定：只能先去个人中心绑定
+   */
+  mfaSetupRequired?: boolean;
+  /**
    * 用户昵称
    */
   realName: string;

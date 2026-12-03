@@ -31,6 +31,9 @@ type OsInfo struct {
 
 // RuntimeInfo 运行时信息
 type RuntimeInfo struct {
+	Version      string `json:"version" dc:"Server 发布版本，构建时注入，未注入为 dev"`
+	Commit       string `json:"commit" dc:"构建所用的 Git 提交哈希，未注入为 dev；镜像构建未传 VOGO_COMMIT 时为 unknown"`
+	BuildTime    string `json:"buildTime" dc:"构建时间（UTC，RFC 3339），未注入为 dev"`
 	GoVersion    string `json:"goVersion"`
 	GoroutineNum int    `json:"goroutineNum"`
 	CpuNum       int    `json:"cpuNum"`

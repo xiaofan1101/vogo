@@ -25,10 +25,10 @@ func main() {
 	}
 	migrate, err := cmd.NewMigrateCommand()
 	if err == nil {
-		err = cmd.Main.AddCommand(migrate)
+		err = cmd.Main.AddCommand(migrate, cmd.NewVersionCommand())
 	}
 	if err != nil {
-		g.Log().Fatalf(ctx, "注册 migrate 命令失败: %v", err)
+		g.Log().Fatalf(ctx, "注册 migrate、version 命令失败: %v", err)
 	}
 	cmd.Main.Run(ctx)
 }

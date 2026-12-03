@@ -13,6 +13,7 @@ const AdminRoutePrefix = "/api/v1/admin/"
 //     其余按方法归类。
 //     高成本只读额度较高，只能放 GET 和不写数据、不对外发送的只读 POST；归类时对照前端的实际调用频率（自动刷新、翻页、防抖预览）。
 //   - 后台以外的 /api 路由：必须逐条列出。未列出的路由在运行时按最严格的匿名入口（portal）计数，不变量测试会报错。
+//   - 站点根路径下动态生成的站点文件（见 siteFileRoutes）：同样逐条列出。
 //
 // internal/middleware/rate_limit_routes_test.go 枚举全部已绑定路由，校验每条都有类别、表中没有失效条目，
 // 要求名称含导出、导入、预览、统计、触发、下载、上传等字样的后台路由在这里显式归类，并限制高成本只读类里的 POST 只能是登记过的只读接口；
@@ -20,12 +21,17 @@ const AdminRoutePrefix = "/api/v1/admin/"
 var routeClasses = map[string]Class{
 	// 后台未登录认证入口。
 	"POST /api/v1/admin/auth/login":              ClassAdminAuth,
+	"POST /api/v1/admin/auth/mfa/verify":         ClassAdminAuth,
 	"POST /api/v1/admin/auth/logout":             ClassAdminAuth,
 	"GET /api/v1/admin/auth/identity/providers":  ClassAdminAuth,
 	"POST /api/v1/admin/auth/identity/authorize": ClassAdminAuth,
 	"POST /api/v1/admin/auth/identity/callback":  ClassAdminAuth,
 	"POST /api/v1/admin/auth/identity/password":  ClassAdminAuth,
 	"POST /api/v1/admin/auth/identity/saml/acs":  ClassAdminAuth,
+	// 后台找回密码：未登录入口，账号级和 IP 级的发送、核对次数另由找回密码服务限制。
+	"GET /api/v1/admin/auth/forgot-password/options":    ClassAdminAuth,
+	"POST /api/v1/admin/auth/forgot-password/send-code": ClassAdminAuth,
+	"POST /api/v1/admin/auth/forgot-password/reset":     ClassAdminAuth,
 
 	// 后台长连接：建立连接计一次。
 	"GET /api/v1/admin/notice/inbox/stream":               ClassAdminStream,
@@ -50,6 +56,10 @@ var routeClasses = map[string]Class{
 	// 高成本写：重置密码（bcrypt）。
 	"POST /api/v1/admin/user/reset-password":   ClassAdminCostlyWrite,
 	"POST /api/v1/admin/member/reset-password": ClassAdminCostlyWrite,
+	// 平台重置租户管理员密码：bcrypt 并撤销该用户全部会话。
+	"POST /api/v1/admin/platform/tenant/admin-password/reset": ClassAdminCostlyWrite,
+	// 高成本写：重置他人的二次验证，要撤销会话、写审计并发站内信。
+	"POST /api/v1/admin/user/mfa/reset": ClassAdminCostlyWrite,
 	// 高成本写：批量操作，每个目标都要做权限检查、撤销会话或重算授权。
 	"POST /api/v1/admin/user/delete":               ClassAdminCostlyWrite,
 	"POST /api/v1/admin/user/status":               ClassAdminCostlyWrite,
@@ -117,8 +127,10 @@ var routeClasses = map[string]Class{
 	"GET /api/v1/admin/monitor/hosts/trend":      ClassAdminCostlyRead,
 	"GET /api/v1/admin/job-center/overview":      ClassAdminCostlyRead,
 	"GET /api/v1/admin/queue/overview":           ClassAdminCostlyRead,
-	"GET /api/v1/admin/flow-center/health":       ClassAdminCostlyRead,
-	"GET /api/v1/admin/config-center/search":     ClassAdminCostlyRead,
+	// 我的套餐概要要统计本租户用户数和附件存储用量，与平台租户统计同类。
+	"GET /api/v1/admin/subscription/overview": ClassAdminCostlyRead,
+	"GET /api/v1/admin/flow-center/health":    ClassAdminCostlyRead,
+	"GET /api/v1/admin/config-center/search":  ClassAdminCostlyRead,
 	// 高成本只读：签名链接，文件管理和发票每次打开文件时签一次。
 	"GET /api/v1/admin/attachment/sign-url": ClassAdminCostlyRead,
 
@@ -162,11 +174,13 @@ var routeClasses = map[string]Class{
 	"POST /api/v1/member/oauth/events/alipay/{appRef}/{scope}": ClassCallback,
 	"POST /api/v1/member/oauth/events/apple/{appRef}/{scope}":  ClassCallback,
 
-	// 健康检查。
-	"GET /api/v1/health": ClassExempt,
+	// 健康检查（就绪、存活）。就绪检查在 1 秒内复用结果，不计数也不会放大成对数据库和 Redis 的压力。
+	"GET /api/v1/health":      ClassExempt,
+	"GET /api/v1/health/live": ClassExempt,
 
 	// 官网与会员门户。
 	"GET /api/v1/attachment/download":                       ClassPortal,
+	"GET /api/v1/captcha":                                   ClassPortal,
 	"GET /api/v1/tenant/config":                             ClassPortal,
 	"GET /api/v1/site/config":                               ClassPortal,
 	"GET /api/v1/site/legal":                                ClassPortal,
@@ -184,6 +198,9 @@ var routeClasses = map[string]Class{
 	"POST /api/v1/member/profile/update":                    ClassPortal,
 	"POST /api/v1/member/password/change":                   ClassPortal,
 	"POST /api/v1/member/password/set":                      ClassPortal,
+	"GET /api/v1/member/password/forgot/options":            ClassPortal,
+	"POST /api/v1/member/password/forgot/send":              ClassPortal,
+	"POST /api/v1/member/password/forgot/reset":             ClassPortal,
 	"POST /api/v1/member/checkin":                           ClassPortal,
 	"GET /api/v1/member/checkin/status":                     ClassPortal,
 	"GET /api/v1/member/points/logs":                        ClassPortal,
@@ -219,6 +236,22 @@ var routeClasses = map[string]Class{
 	"POST /api/v1/member/qr/cancel":                         ClassPortal,
 	"POST /api/v1/member/qr/complete":                       ClassPortal,
 	"POST /api/v1/member/qr/register/confirm":               ClassPortal,
+
+	// 站点根路径下由 Server 按请求域名动态生成的站点文件：要解析租户，sitemap.xml 还要查询全部公开内容，
+	// 与官网接口同样按 portal 计数。GET 和 HEAD 由同一个处理器响应。
+	"GET /robots.txt":   ClassPortal,
+	"HEAD /robots.txt":  ClassPortal,
+	"GET /sitemap.xml":  ClassPortal,
+	"HEAD /sitemap.xml": ClassPortal,
+}
+
+// siteFileRoutes 是站点根路径下动态生成的站点文件。它们不在 /api 下，全局限流同样按类别表计数；
+// internal/cmd 的契约测试核对这里与实际绑定的站点文件一致。
+var siteFileRoutes = map[string]bool{"/robots.txt": true, "/sitemap.xml": true}
+
+// IsSiteFileRoute 判断路由是否是站点根路径下动态生成的站点文件（robots.txt、sitemap.xml）。
+func IsSiteFileRoute(route string) bool {
+	return siteFileRoutes[route]
 }
 
 // routeKey 拼出类别表的键。

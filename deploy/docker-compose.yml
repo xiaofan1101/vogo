@@ -38,6 +38,9 @@ x-server-environment: &server-environment
   VOGO_AGENT_MANAGER_AES_KEY: ${VOGO_AGENT_MANAGER_AES_KEY:?缺少 VOGO_AGENT_MANAGER_AES_KEY，见 .env.example}
   VOGO_AGENT_MANAGER_AES_KEY_ID: ${VOGO_AGENT_MANAGER_AES_KEY_ID:-}
   VOGO_AGENT_MANAGER_AES_PREVIOUS_KEYS: ${VOGO_AGENT_MANAGER_AES_PREVIOUS_KEYS:-}
+  VOGO_ACCOUNT_MFA_AES_KEY: ${VOGO_ACCOUNT_MFA_AES_KEY:?缺少 VOGO_ACCOUNT_MFA_AES_KEY，见 .env.example}
+  VOGO_ACCOUNT_MFA_AES_KEY_ID: ${VOGO_ACCOUNT_MFA_AES_KEY_ID:-}
+  VOGO_ACCOUNT_MFA_AES_PREVIOUS_KEYS: ${VOGO_ACCOUNT_MFA_AES_PREVIOUS_KEYS:-}
   VOGO_DB_PASSWORD: ${VOGO_DB_PASSWORD:?缺少 VOGO_DB_PASSWORD，见 .env.example}
   VOGO_DB_DDL_PASSWORD: ${VOGO_DB_DDL_PASSWORD:?缺少 VOGO_DB_DDL_PASSWORD，见 .env.example}
   VOGO_REDIS_PASSWORD: ${VOGO_REDIS_PASSWORD:?缺少 VOGO_REDIS_PASSWORD，见 .env.example}
@@ -50,8 +53,10 @@ services:
   caddy:
     image: caddy:2
     restart: unless-stopped
+    # 等 Server 存活检查通过再启动，避免刚启动时把请求转给还没监听端口的 Server（返回 502）。
     depends_on:
-      - server
+      server:
+        condition: service_healthy
     ports:
       - "80:80"
       - "443:443"
@@ -84,7 +89,8 @@ services:
       # 宿主机目录须属于 uid/gid 10001（镜像内运行用户），见 README.md「准备目录」。
       - ${VOGO_DATA_DIR:-./data}/server/upload:/app/resource/upload
       - ${VOGO_DATA_DIR:-./data}/server/tenant-backups:/app/storage/backups
-    # 不对外开放端口，只经 Caddy 访问；健康检查定义在镜像里（GET /api/v1/health）。
+    # 不对外开放端口，只经 Caddy 访问。健康检查定义在镜像里，是存活检查（GET /api/v1/health/live）；
+    # 数据库和 Redis 是否可用看就绪检查 GET /api/v1/health（任一不可用返回 503），部署后验证和外部监控用它。
     expose:
       - "8888"
     stop_grace_period: 30s

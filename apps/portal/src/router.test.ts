@@ -38,6 +38,15 @@ describe('portal routes', () => {
     expect(privacy.matched[0]?.props.default).toEqual({ kind: 'privacy' });
   });
 
+  it('sends every other path to the not-found page', () => {
+    const router = createPortalRouter(createMemoryHistory());
+    for (const path of ['/no-such-page', '/news/a/b', '/legal/cookies', '/admin-x']) {
+      expect(router.resolve(path).name).toBe('not-found');
+    }
+    expect(routes.at(-1)?.name).toBe('not-found');
+    expect(router.resolve('/news/abc').name).toBe('news-detail');
+  });
+
   it('returns members to the member page after authorization', () => {
     const source = readFileSync(resolve(__dirname, 'MemberAuthPanel.vue'), 'utf8');
     expect(source).not.toContain('#member');

@@ -50,6 +50,28 @@ func accountSessionUnavailableError(status string) error {
 	return gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), AccountEffectiveStatusMessage(status))
 }
 
+// adminLoginAccount 是登录时读取并加锁的后台账号；登录日志归属到查到的账号，用户名不存在时 Id 保持 0（UnresolvedLoginUserId）。
+type adminLoginAccount struct {
+	Id                 int64       `json:"id"`
+	Username           string      `json:"username"`
+	Password           string      `json:"password"`
+	RealName           string      `json:"real_name"`
+	Avatar             string      `json:"avatar"`
+	Status             int         `json:"status"`
+	TenantId           string      `json:"tenant_id"`
+	MustChangePassword bool        `json:"must_change_password"`
+	LocalLoginEnabled  bool        `json:"local_login_enabled"`
+	IdentitySourceId   int64       `json:"identity_source_id"`
+	ValidFrom          *gtime.Time `json:"valid_from"`
+	ValidUntil         *gtime.Time `json:"valid_until"`
+	LockedUntil        *gtime.Time `json:"locked_until"`
+	FailureResetAt     *gtime.Time `json:"login_failure_reset_at"`
+	MfaEnabledAt       *gtime.Time `json:"mfa_enabled_at"`
+}
+
+// adminLoginAccountFields 是 adminLoginAccount 对应的列。
+const adminLoginAccountFields = "id, username, password, real_name, avatar, status, tenant_id, local_login_enabled, identity_source_id, must_change_password, valid_from, valid_until, locked_until, login_failure_reset_at, mfa_enabled_at"
+
 // Login 用户登录
 func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.LoginOutput, err error) {
 	tenantId := bizctx.NormalizeTenantID(in.TenantID)
@@ -67,23 +89,7 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 		}
 		defer release()
 	}
-	// 登录日志归属到查到的本地账号；用户名不存在时 user.Id 保持 0（UnresolvedLoginUserId）。
-	var user struct {
-		Id                 int64       `json:"id"`
-		Username           string      `json:"username"`
-		Password           string      `json:"password"`
-		RealName           string      `json:"real_name"`
-		Avatar             string      `json:"avatar"`
-		Status             int         `json:"status"`
-		TenantId           string      `json:"tenant_id"`
-		MustChangePassword bool        `json:"must_change_password"`
-		LocalLoginEnabled  bool        `json:"local_login_enabled"`
-		IdentitySourceId   int64       `json:"identity_source_id"`
-		ValidFrom          *gtime.Time `json:"valid_from"`
-		ValidUntil         *gtime.Time `json:"valid_until"`
-		LockedUntil        *gtime.Time `json:"locked_until"`
-		FailureResetAt     *gtime.Time `json:"login_failure_reset_at"`
-	}
+	var user adminLoginAccount
 	loginAuditRecorded := false
 	defer func() {
 		if loginAuditRecorded {
@@ -93,6 +99,8 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 		msg := "登录成功"
 		if !success {
 			msg = adminLoginAuditMessage(err)
+		} else if res != nil && res.MfaRequired {
+			msg = loginMfaPendingMessage
 		}
 		if res != nil && res.TenantID != "" {
 			tenantId = res.TenantID
@@ -103,10 +111,11 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 	}()
 
 	passwordFailed := false
+	mfaPending := false
 
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		err = dao.AdminUser.Ctx(ctx).TX(tx).
-			Fields("id, username, password, real_name, avatar, status, tenant_id, local_login_enabled, identity_source_id, must_change_password, valid_from, valid_until, locked_until, login_failure_reset_at").
+			Fields(adminLoginAccountFields).
 			Where(do.AdminUser{Username: in.Username, TenantId: tenantId}).
 			LockUpdate().
 			Scan(&user)
@@ -121,6 +130,12 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 		if failureLocked {
 			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "登录失败次数过多，请稍后再试")
 		}
+		if in.ExternalIdentityID == 0 {
+			// 失败较多时先校验图形验证码再核对密码，不存在的账号同样要求，提示不能用来判断账号是否存在。
+			if err := checkLoginCaptchaTx(ctx, tx, tenantId, in.Username, bizctx.ClientIP(ctx), user.FailureResetAt, in.CaptchaID, in.CaptchaAnswer); err != nil {
+				return err
+			}
+		}
 		if user.Id == 0 {
 			if in.ExternalIdentityID == 0 {
 				passwordcheck.Matches("", in.Password)
@@ -132,73 +147,17 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 			passwordFailed = true
 			return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), loginCredentialFailureMessage)
 		}
-
-		accountStatus := AccountEffectiveStatusAt(time.Now(), user.Status, user.ValidFrom, user.ValidUntil)
-		if accountStatus != AccountEffectiveStatusActive {
-			return accountLoginUnavailableError(accountStatus)
-		}
-		if adminUserLockedAt(time.Now(), user.LockedUntil) {
-			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "账号已被锁定，请联系管理员")
-		}
-
-		if in.ExternalIdentityID > 0 {
-			count, err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenantId, Id: in.ExternalIdentityID, UserId: user.Id, SourceId: user.IdentitySourceId, Status: "active"}).Count()
-			if err != nil {
-				return err
-			}
-			if count != 1 || user.IdentitySourceId == 0 {
-				return AuthSessionExpiredError()
-			}
-		} else if !user.LocalLoginEnabled || user.IdentitySourceId != 0 {
-			return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "请使用账号所属的企业身份源登录")
-		}
-		if err := ValidateAdminIdentityTx(ctx, tx, tenantId, user.Id, user.IdentitySourceId); err != nil {
+		if err := checkAdminLoginAccountTx(ctx, tx, tenantId, user, in.ExternalIdentityID); err != nil {
 			return err
 		}
-
-		sessionVersion, err := ensureAdminSessionVersionTx(ctx, tx, user.TenantId, user.Id)
-		if err != nil {
-			return gerror.Wrap(err, "读取账号会话版本失败")
+		// 本地密码登录且已开启二次验证：密码和账号状态都已通过，但先不签发令牌，改为返回二次验证票据。
+		// 企业身份源（SSO/LDAP）登录由身份源负责认证强度，不要求本系统的二次验证。
+		if in.ExternalIdentityID == 0 && user.MfaEnabledAt != nil {
+			mfaPending = true
+			return nil
 		}
-
-		roleIds, err := RoleIdsForUserTx(ctx, tx, user.TenantId, user.Id)
-		if err != nil {
-			return err
-		}
-
-		sessionId := fmt.Sprintf("%d", utility.GenID())
-		// 服务端在线会话与访问令牌同时到期：没有刷新令牌，令牌过期后重新登录。
-		accessToken, sessionMaxAge, err := s.generateAccessToken(ctx, tx, user.Id, user.TenantId, user.Username, roleIds, sessionId, sessionVersion, user.ValidUntil)
-		if err != nil {
-			return gerror.Wrap(err, "生成 AccessToken 失败")
-		}
-		singleSessionOnly := systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, user.TenantId, "auth.singleSessionOnly", false)
-
-		roleCodes, err := roleCodesForIdsTx(ctx, tx, user.TenantId, roleIds)
-		if err != nil {
-			return err
-		}
-		// 记录最近登录时间；Unscoped 避免自动刷新修改时间，登录不算修改账号。
-		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Unscoped().Where(do.AdminUser{TenantId: user.TenantId, Id: user.Id}).
-			Data(do.AdminUser{LastLoginAt: gtime.Now()}).Update(); err != nil {
-			return err
-		}
-
-		res = &model.LoginOutput{
-			UserID:             user.Id,
-			TenantID:           user.TenantId,
-			Username:           user.Username,
-			RealName:           user.RealName,
-			Avatar:             user.Avatar,
-			Roles:              roleCodes,
-			AccessToken:        accessToken,
-			SessionMaxAge:      sessionMaxAge,
-			SingleSessionOnly:  singleSessionOnly,
-			MustChangePassword: user.MustChangePassword,
-			SessionID:          sessionId,
-			SessionVersion:     sessionVersion,
-		}
-		return nil
+		res, err = s.issueAdminLoginTx(ctx, tx, user)
+		return err
 	})
 	if passwordFailed {
 		// 失败记录是登录失败锁定的计数依据，写入失败时不能当作普通的密码错误返回。
@@ -210,17 +169,94 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 	if err != nil {
 		return nil, err
 	}
+	if mfaPending {
+		return startLoginMfa(ctx, user)
+	}
 	if res == nil {
 		return nil, gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "用户名或密码错误")
 	}
+	if err = saveAdminLoginSession(ctx, res); err != nil {
+		return nil, err
+	}
+	return res, nil
+}
+
+// checkAdminLoginAccountTx 在凭据通过后检查账号能否登录：有效期和状态、管理员锁定、登录方式与身份源状态。
+func checkAdminLoginAccountTx(ctx context.Context, tx gdb.TX, tenantId string, user adminLoginAccount, externalIdentityID int64) error {
+	accountStatus := AccountEffectiveStatusAt(time.Now(), user.Status, user.ValidFrom, user.ValidUntil)
+	if accountStatus != AccountEffectiveStatusActive {
+		return accountLoginUnavailableError(accountStatus)
+	}
+	if adminUserLockedAt(time.Now(), user.LockedUntil) {
+		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "账号已被锁定，请联系管理员")
+	}
+	if externalIdentityID > 0 {
+		count, err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenantId, Id: externalIdentityID, UserId: user.Id, SourceId: user.IdentitySourceId, Status: "active"}).Count()
+		if err != nil {
+			return err
+		}
+		if count != 1 || user.IdentitySourceId == 0 {
+			return AuthSessionExpiredError()
+		}
+	} else if !user.LocalLoginEnabled || user.IdentitySourceId != 0 {
+		return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "请使用账号所属的企业身份源登录")
+	}
+	return ValidateAdminIdentityTx(ctx, tx, tenantId, user.Id, user.IdentitySourceId)
+}
+
+// issueAdminLoginTx 为已通过全部认证的账号签发访问令牌，并记录最近登录时间。
+func (s *sAuth) issueAdminLoginTx(ctx context.Context, tx gdb.TX, user adminLoginAccount) (*model.LoginOutput, error) {
+	sessionVersion, err := ensureAdminSessionVersionTx(ctx, tx, user.TenantId, user.Id)
+	if err != nil {
+		return nil, gerror.Wrap(err, "读取账号会话版本失败")
+	}
+	roleIds, err := RoleIdsForUserTx(ctx, tx, user.TenantId, user.Id)
+	if err != nil {
+		return nil, err
+	}
+	sessionId := fmt.Sprintf("%d", utility.GenID())
+	// 服务端在线会话与访问令牌同时到期：没有刷新令牌，令牌过期后重新登录。
+	accessToken, sessionMaxAge, err := s.generateAccessToken(ctx, tx, user.Id, user.TenantId, user.Username, roleIds, sessionId, sessionVersion, user.ValidUntil)
+	if err != nil {
+		return nil, gerror.Wrap(err, "生成 AccessToken 失败")
+	}
+	singleSessionOnly := systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, user.TenantId, "auth.singleSessionOnly", false)
+	roleCodes, err := roleCodesForIdsTx(ctx, tx, user.TenantId, roleIds)
+	if err != nil {
+		return nil, err
+	}
+	// 记录最近登录时间；Unscoped 避免自动刷新修改时间，登录不算修改账号。
+	if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Unscoped().Where(do.AdminUser{TenantId: user.TenantId, Id: user.Id}).
+		Data(do.AdminUser{LastLoginAt: gtime.Now()}).Update(); err != nil {
+		return nil, err
+	}
+	return &model.LoginOutput{
+		UserID:             user.Id,
+		TenantID:           user.TenantId,
+		Username:           user.Username,
+		RealName:           user.RealName,
+		Avatar:             user.Avatar,
+		Roles:              roleCodes,
+		AccessToken:        accessToken,
+		SessionMaxAge:      sessionMaxAge,
+		SingleSessionOnly:  singleSessionOnly,
+		MustChangePassword: user.MustChangePassword,
+		MfaSetupRequired:   AccountMfaSetupRequiredTx(ctx, tx, user.TenantId, user.IdentitySourceId, user.MfaEnabledAt),
+		SessionID:          sessionId,
+		SessionVersion:     sessionVersion,
+	}, nil
+}
+
+// saveAdminLoginSession 保存服务端在线会话，与访问令牌同时到期。
+func saveAdminLoginSession(ctx context.Context, res *model.LoginOutput) error {
 	requestContext := bizctx.Current(ctx)
 	if saveErr := Online().SaveSession(
 		ctx, res.TenantID, res.UserID, res.SessionID, res.Username, res.RealName,
 		requestContext.ClientIP, requestContext.UserAgent, res.SessionMaxAge, res.SingleSessionOnly,
 	); saveErr != nil {
-		return nil, gerror.Wrap(saveErr, "保存在线会话失败")
+		return gerror.Wrap(saveErr, "保存在线会话失败")
 	}
-	return
+	return nil
 }
 
 func adminLoginAuditMessage(err error) string {
@@ -228,7 +264,7 @@ func adminLoginAuditMessage(err error) string {
 		return "登录成功"
 	}
 	switch gerror.Code(err).Code() {
-	case consts.CodePasswordWrong, consts.CodeNoPermission, consts.CodeUserNotFound:
+	case consts.CodePasswordWrong, consts.CodeNoPermission, consts.CodeUserNotFound, consts.CodeCaptchaRequired, consts.CodeCaptchaInvalid, consts.CodeMfaTicketInvalid:
 		if current := gerror.Current(err); current != nil {
 			return current.Error()
 		}

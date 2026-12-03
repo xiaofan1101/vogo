@@ -16,7 +16,7 @@ describe('login form field guidance', () => {
     expect(source).toContain('config.rememberAccountEnabled !== false');
     expect(source).toContain(':show-remember-me="rememberAccountEnabled"');
     expect(source).toContain(':show-code-login="false"');
-    expect(source).toContain(':show-forget-password="false"');
+    expect(source).toContain(':show-forget-password="providerId === \'local\'"');
     expect(source).toContain(':show-qrcode-login="false"');
     expect(source).toContain(':show-register="false"');
     expect(source).toContain(':show-third-party-login="false"');

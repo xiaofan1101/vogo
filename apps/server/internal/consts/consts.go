@@ -21,6 +21,12 @@ const (
 	TenantOrderStatusClosed  = 3 // 已关闭
 )
 
+// 租户订单类型
+const (
+	TenantOrderTypePlatform = "platform" // 平台在商业化页面建单
+	TenantOrderTypeRenewal  = "renewal"  // 租户在「我的套餐」申请续费
+)
+
 // 内置租户与角色编码
 const (
 	DefaultTenantId            = "default"

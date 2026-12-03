@@ -7,12 +7,14 @@
 #   vogo-restore.sh counts <库名>                    逐表输出「schema.表名<TAB>行数」，用于核对两个库
 #
 # 参数（环境变量）：
-#   PG_CONTAINER  PostgreSQL 容器名，默认 vogo-postgres-1。
-#   PG_USER       容器内执行恢复的数据库超级用户，默认 postgres（本地套接字，无需密码）。
+#   PG_CONTAINER  PostgreSQL 容器名，默认 vogo-postgres-1；设为空（PG_CONTAINER=）表示 PostgreSQL 装在宿主机上。
+#   PG_OS_USER    PG_CONTAINER 为空时执行 pg_restore 等命令的操作系统用户，默认 postgres（需要以 root 运行）。
+#   PG_USER       执行恢复的数据库超级用户，默认 postgres（本地套接字，无需密码）。
 #   LOG_FILE      database、files 的日志文件，默认写在备份目录的上一级：<备份根目录>/vogo-restore.log。
 #
 # 恢复数据库前，目标 PostgreSQL 中必须已有备份里用到的角色（vogo_app、vogo_ddl、vogo_schema_owner）。
-# 新环境先按 README.md 执行一次 docker compose run --rm migrate 创建角色并设置密码，再恢复到另一个库名后切换。
+# 新环境先按 README.md 执行一次 migrate（Docker 部署：docker compose run --rm migrate；物理机部署见「物理机部署」）
+# 创建角色并设置密码，再恢复到另一个库名后切换。
 
 set -euo pipefail
 umask 077
@@ -21,7 +23,9 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=vogo-backup-lib.sh
 . "$SCRIPT_DIR/vogo-backup-lib.sh"
 
-PG_CONTAINER="${PG_CONTAINER:-vogo-postgres-1}"
+# 没有设置时用 Docker 默认容器名；显式设为空表示宿主机上的 PostgreSQL。
+PG_CONTAINER="${PG_CONTAINER-vogo-postgres-1}"
+PG_OS_USER="${PG_OS_USER:-postgres}"
 PG_USER="${PG_USER:-postgres}"
 CREATED_DATABASE=""
 
@@ -45,7 +49,7 @@ drop_created_database() {
   if ((status != 0)) && [[ -n "$CREATED_DATABASE" ]]; then
     # 只删除本次创建、且恢复事务已回滚的空库。
     warn "恢复失败，删除本次创建的空库 $CREATED_DATABASE"
-    docker exec "$PG_CONTAINER" dropdb -U "$PG_USER" --no-password "$CREATED_DATABASE" || warn "删除 $CREATED_DATABASE 失败，请人工检查"
+    pg_exec dropdb -U "$PG_USER" --no-password "$CREATED_DATABASE" </dev/null || warn "删除 $CREATED_DATABASE 失败，请人工检查"
   fi
   return "$status"
 }
@@ -81,7 +85,7 @@ prepare_target_database() {
     return
   fi
   info "创建目标库 $target"
-  docker exec "$PG_CONTAINER" createdb -U "$PG_USER" --no-password "$target"
+  pg_exec createdb -U "$PG_USER" --no-password "$target" </dev/null
   CREATED_DATABASE="$target"
 }
 
@@ -137,16 +141,16 @@ restore_database() {
   target="$2"
   start_restore_log "$backup_dir"
   require_pg_identifier 目标库名 "$target"
-  require_running_container "$PG_CONTAINER"
+  require_postgres
   verify_backup_dir "$backup_dir"
   info "备份信息：$(tr '\n' ' ' <"$backup_dir/MANIFEST")"
 
   trap drop_created_database EXIT
   prepare_target_database "$target"
   info "恢复数据库到 $target（单事务，任何错误整体回滚）"
-  if ! docker exec -i "$PG_CONTAINER" pg_restore -U "$PG_USER" --no-password -d "$target" \
+  if ! pg_exec pg_restore -U "$PG_USER" --no-password -d "$target" \
     --single-transaction --exit-on-error <"$backup_dir/db.dump"; then
-    die "pg_restore 失败。若提示 role ... does not exist，先在该环境执行 docker compose run --rm migrate 创建数据库角色"
+    die "pg_restore 失败。若提示 role ... does not exist，先在该环境执行一次 migrate 创建数据库角色（见 README.md）"
   fi
   apply_database_acl "$target" "$backup_dir/database-acl.tsv"
   check_restored_tables "$target" "$backup_dir/MANIFEST"
@@ -171,13 +175,13 @@ restore_files() {
   fi
   info "解开附件包到 $target"
   tar --numeric-owner -xzf "$backup_dir/files.tar.gz" -C "$target"
-  info "附件恢复完成：$(find "$target" -type f | wc -l | tr -d ' ') 个文件。以 root 解包时保留原属主（uid 10001）；否则需 chown -R 10001:10001"
+  info "附件恢复完成：$(find "$target" -type f | wc -l | tr -d ' ') 个文件。以 root 解包时保留原属主（Docker 部署为 uid 10001，物理机部署为 vogo 用户）；否则需 chown -R 改回"
 }
 
 table_counts() {
   [[ $# -eq 1 ]] || die "用法：vogo-restore.sh counts <库名>"
   require_pg_identifier 库名 "$1"
-  require_running_container "$PG_CONTAINER"
+  require_postgres
   database_exists "$1" || die "库 $1 不存在"
   # 超级用户不受行级安全策略限制，统计的是全部行。
   pg_query "$1" <<'SQL'

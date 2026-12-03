@@ -30,4 +30,5 @@ type TenantOrder struct {
 	CreatedAt   *gtime.Time //
 	UpdatedAt   *gtime.Time //
 	DeletedAt   *gtime.Time //
+	OrderType   any         // 订单类型: platform平台建单 renewal租户续费申请
 }

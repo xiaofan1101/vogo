@@ -1,6 +1,7 @@
 package clientip
 
 import (
+	"crypto/tls"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -42,6 +43,53 @@ func TestInvalidProxyConfiguration(t *testing.T) {
 		if _, err := New([]string{cidr}); err == nil {
 			t.Errorf("accepted unsafe CIDR %q", cidr)
 		}
+	}
+}
+
+// 协议只信任直连 TLS 或可信代理写入的 X-Forwarded-Proto：直连客户端伪造的转发头不生效。
+func TestSchemeTrustsForwardedProtoOnlyFromTrustedProxies(t *testing.T) {
+	r, err := New([]string{"10.0.0.0/24"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name, peer string
+		proto      []string
+		tls        bool
+		want       string
+	}{
+		{name: "plain direct", peer: "192.0.2.1:1", want: "http"},
+		{name: "direct TLS", peer: "192.0.2.1:1", tls: true, want: "https"},
+		{name: "direct spoof", peer: "192.0.2.1:1", proto: []string{"https"}, want: "http"},
+		{name: "trusted proxy https", peer: "10.0.0.1:1", proto: []string{"https"}, want: "https"},
+		{name: "trusted proxy case", peer: "10.0.0.1:1", proto: []string{"HTTPS"}, want: "https"},
+		{name: "trusted proxy http", peer: "10.0.0.1:1", proto: []string{"http"}, want: "http"},
+		{name: "trusted proxy without header", peer: "10.0.0.1:1", want: "http"},
+		{name: "trusted proxy appended", peer: "10.0.0.1:1", proto: []string{"https, http"}, want: "http"},
+		{name: "trusted proxy last header", peer: "10.0.0.1:1", proto: []string{"http", "https"}, want: "https"},
+		{name: "trusted proxy unknown", peer: "10.0.0.1:1", proto: []string{"wss"}, want: "http"},
+		{name: "invalid peer", peer: "bad", proto: []string{"https"}, want: "http"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest("GET", "http://local", nil)
+			req.RemoteAddr = tt.peer
+			for _, value := range tt.proto {
+				req.Header.Add("X-Forwarded-Proto", value)
+			}
+			if tt.tls {
+				req.TLS = &tls.ConnectionState{}
+			}
+			if got := r.Scheme(req); got != tt.want {
+				t.Fatalf("got %q want %q", got, tt.want)
+			}
+		})
+	}
+	var unconfigured *Resolver
+	req := httptest.NewRequest("GET", "http://local", nil)
+	req.RemoteAddr = "10.0.0.1:1"
+	req.Header.Set("X-Forwarded-Proto", "https")
+	if got := unconfigured.Scheme(req); got != "http" {
+		t.Fatalf("an unconfigured resolver must ignore forwarding headers, got %q", got)
 	}
 }
 

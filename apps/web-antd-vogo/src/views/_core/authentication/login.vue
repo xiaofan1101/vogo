@@ -2,7 +2,7 @@
 import type { VbenFormSchema } from '@vben/common-ui';
 import type { Recordable } from '@vben/types';
 
-import { computed, onMounted, ref, watchEffect } from 'vue';
+import { computed, markRaw, onMounted, ref, watchEffect } from 'vue';
 
 import { AuthenticationLogin, z } from '@vben/common-ui';
 import { $t } from '@vben/locales';
@@ -19,9 +19,22 @@ import {
 } from '#/composables/use-tenant-brand';
 import { useAuthStore } from '#/store';
 
+import ImageCaptchaInput from './image-captcha-input.vue';
+import { MFA_TICKET_INVALID_CODE, responseErrorCode, useLoginCaptcha } from './login-captcha';
+import LoginMfaStep from './login-mfa-step.vue';
+
 defineOptions({ name: 'Login' });
 
+interface LoginFormExpose {
+  getFormApi: () => { setFieldValue: (field: string, value: unknown) => unknown };
+}
+
 const authStore = useAuthStore();
+const captcha = useLoginCaptcha();
+const loginForm = ref<LoginFormExpose>();
+const mfaStep = ref<InstanceType<typeof LoginMfaStep>>();
+/** 密码正确但账号开启了二次验证时的票据；有票据时显示第二步。 */
+const mfaTicket = ref('');
 const providers = ref<IdentityProvider[]>([]);
 const providerId = ref('local');
 const redirecting = ref(false);
@@ -76,20 +89,67 @@ const formSchema = computed<VbenFormSchema[]>(() => {
       rules: z.string().min(1, { message: $t('authentication.passwordTip') }),
     },
   ];
+  // 服务端要求验证码（同一 IP 失败较多）后才显示，点击图片换一张。
+  if (captcha.required.value) {
+    schema.push({
+      component: markRaw(ImageCaptchaInput),
+      componentProps: {
+        image: captcha.image.value,
+        loading: captcha.loading.value,
+        onRefresh: () => captcha.refresh(),
+        placeholder: $t('core.login.captchaPlaceholder'),
+        refreshLabel: $t('core.login.captchaRefresh'),
+      },
+      fieldName: 'captchaAnswer',
+      label: $t('core.login.captcha'),
+      rules: z.string().min(1, { message: $t('core.login.captchaRequired') }),
+    });
+  }
   return schema;
 });
 
-function handleLogin(values: Recordable<any>) {
+async function handleLogin(values: Recordable<any>) {
   if (providerId.value !== 'local')
     return authStore.authIdentityLogin({
       id: providerId.value,
       username: values.username,
       password: values.password,
     });
-  return authStore.authLogin({
-    ...values,
-    tenantId: detectedTenantId.value,
-  });
+  try {
+    const result = await authStore.authLogin({
+      ...values,
+      ...captcha.captchaParams(values.captchaAnswer),
+      tenantId: detectedTenantId.value,
+    });
+    if (result.mfaTicket) {
+      mfaTicket.value = result.mfaTicket;
+    }
+  } catch (error) {
+    // 错误提示由请求层显示；验证码用过即作废，失败后换一张并清空输入。
+    await captcha.handleLoginFailure(error);
+    loginForm.value?.getFormApi().setFieldValue('captchaAnswer', '');
+  }
+}
+
+async function handleVerifyMfa(code: string) {
+  try {
+    await authStore.authVerifyMfa({ code, ticket: mfaTicket.value });
+    mfaTicket.value = '';
+  } catch (error) {
+    mfaStep.value?.clear();
+    // 票据过期或次数用完时回到输入密码。
+    if (responseErrorCode(error) === MFA_TICKET_INVALID_CODE) {
+      backToPassword();
+    }
+  }
+}
+
+function backToPassword() {
+  mfaTicket.value = '';
+  // 第一步提交过的验证码已经作废，重新输入密码时换一张。
+  if (captcha.required.value) {
+    void captcha.refresh();
+  }
 }
 
 onMounted(async () => {
@@ -110,7 +170,7 @@ onMounted(async () => {
 <template>
   <!-- A single root inherits the authentication layout's width and transition attributes. -->
   <div>
-    <div v-if="providers.length" class="mb-6">
+    <div v-if="providers.length && !mfaTicket" class="mb-6">
       <a-select
         v-model:value="providerId"
         style="width: 100%"
@@ -121,8 +181,17 @@ onMounted(async () => {
         ]"
       />
     </div>
+    <LoginMfaStep
+      v-if="mfaTicket"
+      ref="mfaStep"
+      :loading="authStore.loginLoading"
+      @back="backToPassword"
+      @submit="handleVerifyMfa"
+    />
     <template
-      v-if="providerId !== 'local' && providers.find((p) => p.id === providerId)?.kind !== 'ldap'"
+      v-else-if="
+        providerId !== 'local' && providers.find((p) => p.id === providerId)?.kind !== 'ldap'
+      "
     >
       <h2 class="mb-6 text-xl font-semibold">{{ $t('identity.enterpriseLogin') }}</h2>
       <a-button
@@ -137,10 +206,11 @@ onMounted(async () => {
     </template>
     <AuthenticationLogin
       v-else
+      ref="loginForm"
       :form-schema="formSchema"
       :loading="authStore.loginLoading"
       :show-code-login="false"
-      :show-forget-password="false"
+      :show-forget-password="providerId === 'local'"
       :show-qrcode-login="false"
       :show-register="false"
       :show-remember-me="rememberAccountEnabled"

@@ -13,7 +13,7 @@ func mapPortalMemberRegisterInput(req *v1.PortalMemberRegisterReq, host string) 
 	}
 }
 func mapPortalMemberLoginInput(req *v1.PortalMemberLoginReq, host string) *model.MemberPortalLoginInput {
-	return &model.MemberPortalLoginInput{TenantId: req.TenantId, Host: host, Username: req.Username, Password: req.Password}
+	return &model.MemberPortalLoginInput{TenantId: req.TenantId, Host: host, Username: req.Username, Password: req.Password, CaptchaId: req.CaptchaId, CaptchaAnswer: req.CaptchaAnswer}
 }
 func mapPortalMemberLoginOutput(output *model.MemberPortalLoginOutput) *v1.PortalMemberLoginRes {
 	return &v1.PortalMemberLoginRes{

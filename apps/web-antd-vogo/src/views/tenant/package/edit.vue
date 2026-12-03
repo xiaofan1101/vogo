@@ -12,7 +12,7 @@ import {
 import { $t } from '#/locales';
 import { localizeBuiltInMenuTitle } from '#/utils/navigation';
 
-import { buildPackageMenuTree } from './menu-tree';
+import { buildPackageMenuTree, tenantBaselineMenuKeys } from './menu-tree';
 
 defineOptions({ name: 'TenantPackageEdit' });
 
@@ -93,7 +93,7 @@ watch(open, async (val) => {
       // Load the package's existing menu permissions.
       const detail = await getTenantPackageDetailApi(props.record.id);
       // Check only leaf nodes so parent nodes do not select all children.
-      checkedKeys.value = getLeafKeys(allMenuList.value, detail.menuIds);
+      checkedKeys.value = withBaselineKeys(getLeafKeys(allMenuList.value, detail.menuIds));
       halfCheckedKeys.value = [];
     } else {
       formState.value = {
@@ -107,11 +107,16 @@ watch(open, async (val) => {
         status: 1,
         remark: '',
       };
-      checkedKeys.value = [];
+      checkedKeys.value = withBaselineKeys([]);
       halfCheckedKeys.value = [];
     }
   }
 });
+
+/** 租户基础菜单不由套餐决定，固定显示为已勾选。 */
+function withBaselineKeys(keys: number[]): number[] {
+  return [...new Set([...keys, ...tenantBaselineMenuKeys(allMenuList.value)])];
+}
 
 /** Collect fully and partially checked node IDs for submission. */
 function getAllCheckedKeys(checked: number[], halfChecked: number[]): number[] {

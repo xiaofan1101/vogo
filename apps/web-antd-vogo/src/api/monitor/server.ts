@@ -7,6 +7,10 @@ export namespace ServerApi {
     arch: string;
   }
   export interface RuntimeInfo {
+    /** Server 发布版本、提交哈希、构建时间（UTC），构建时注入；本地未注入时为 dev */
+    version: string;
+    commit: string;
+    buildTime: string;
     goVersion: string;
     goroutineNum: number;
     cpuNum: number;

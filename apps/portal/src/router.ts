@@ -26,6 +26,12 @@ export const routes: RouteRecordRaw[] = [
   },
   // 会员第三方授权固定回跳此路径（tenant_member_oauth_flow.return_path 默认值）。
   { component: MemberPage, name: 'member-callback', path: '/auth/member/callback' },
+  // 兜底：其余路径显示 404 视图（在当前模板的布局里，页面设置 noindex）。必须放在最后。
+  {
+    component: () => import('./pages/NotFoundPage.vue'),
+    name: 'not-found',
+    path: '/:pathMatch(.*)*',
+  },
 ];
 
 /** 服务端对非 /api/、/admin/ 路径回退到门户 index.html，因此使用 history 路由。 */

@@ -21,6 +21,16 @@ server:
     # 只有确实有其他域名的前端要跨域调用接口时才填写完整 Origin（如 https://app.example.com）；
     # 禁止 *，生产模式拒绝 localhost、127.0.0.1 等本机地址。
     allowedOrigins: []
+  securityHeaders:
+    # 后台 /admin/ 与门户 / 入口页的 Content-Security-Policy。留空使用内置默认值：
+    #   default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http: https:;
+    #   font-src 'self' data:; connect-src 'self'; frame-src 'self' https:; frame-ancestors 'self'; form-action 'self';
+    #   base-uri 'self'; object-src 'none'
+    # Server 会把入口页内联脚本（后台加载页的主题脚本）的 sha256 自动追加到 script-src。需要放行其他来源时
+    # （例如 CDN 图片之外的脚本、内嵌页面），写完整的策略并保留 script-src，不要在 script-src 里写 'unsafe-inline'。
+    # 其他安全头固定发送：X-Content-Type-Options、X-Frame-Options: SAMEORIGIN、Referrer-Policy、Permissions-Policy，
+    # 以及确认是 HTTPS 访问（Caddy 转发的 X-Forwarded-Proto: https）时的 HSTS。Caddyfile 里不要重复设置这些头。
+    contentSecurityPolicy: ""
 
 database:
   default:
@@ -73,6 +83,13 @@ configCenter:
   # 配置中心密文的 AES Key：VOGO_CONFIG_CENTER_AES_KEY（16/24/32 字节）。
   configAesKey: ""
   longPollTimeoutSeconds: 30
+
+accountMfa:
+  # 后台账号二次验证密钥和恢复码哈希的 AES Key：只从 VOGO_ACCOUNT_MFA_AES_KEY 读取（16/24/32 字节）。
+  # 轮换：VOGO_ACCOUNT_MFA_AES_KEY_ID 换新编号、旧编号和旧密钥放进 VOGO_ACCOUNT_MFA_AES_PREVIOUS_KEYS（JSON），见 README.md。
+  aesKeyId: "v1"
+  aesKey: ""
+  aesPreviousKeys: {}
 
 jobCenter:
   # 任务中心敏感配置的 AES 密钥（也加密附件存储的 SecretKey）：只从 VOGO_JOB_CENTER_AES_KEY 读取（16/24/32 字节）。
@@ -150,6 +167,21 @@ tenant:
     driver: "local"
     path: "/app/storage/backups"
 
+upload:
+  # 上传文件病毒扫描（ClamAV clamd）。用户上传的文件在写入存储之前扫描；导出、备份等系统生成的文件不扫描。
+  # 部署 clamd 的方法见 README.md「上传文件病毒扫描」。
+  antivirus:
+    # 默认关闭，关闭时完全不扫描。开启后无法得到扫描结论时一律拒绝上传：clamd 连不上、超时、回复异常或文件超过 maxSizeMb。
+    enabled: false
+    # clamd 地址：TCP 写 host:port，unix socket 写 unix:/path/clamd.ctl（socket 要挂载进 server 容器）。
+    # 按 README 在 compose 里加名为 clamav 的服务时写 clamav:3310；clamd 在宿主机上时不能写 127.0.0.1（那是容器自己）。
+    address: "clamav:3310"
+    # 单次扫描的总超时秒数，包括连接、发送文件和等待结果。
+    timeoutSeconds: 30
+    # 可扫描的最大文件（MB），与 clamd 的 StreamMaxLength 保持一致（clamd 默认 100M），取值 1～5120。
+    # 超过的文件直接拒绝上传；系统参数「上传大小上限」比这里大时，超过这里的文件都无法上传。
+    maxSizeMb: 100
+
 security:
   outboundHttp:
     # S3/MinIO/OSS 端点默认只能解析到公网地址；私网对象存储在这里显式放行。
@@ -175,9 +207,17 @@ jwt:
 
 logger:
   # 容器内只输出到标准输出，由 Docker 日志驱动按 docker-compose.yml 的大小上限轮转；
-  # 用 docker compose logs server 查看。需要落盘时填容器内目录并挂载宿主机目录。
+  # 用 docker compose logs server 查看。需要落盘时填容器内目录并挂载宿主机目录，下面的轮转项随之生效。
   path: ""
   level: "info"
   format: "json"
   stdout: true
   ctxKeys: ["traceId", "tenantId", "userId"]
+  # 写文件时的轮转（path 为空时不起作用）：单个文件超过 100M 切出备份，前一天的文件不再写入满 1 天后也转为备份；
+  # 备份 gzip 压缩，最多保留 30 个且不超过 30 天，每小时检查一次。
+  rotateSize: "100M"
+  rotateExpire: "1d"
+  rotateBackupLimit: 30
+  rotateBackupExpire: "30d"
+  rotateBackupCompress: 9
+  rotateCheckInterval: "1h"

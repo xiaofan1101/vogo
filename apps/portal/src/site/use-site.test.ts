@@ -20,23 +20,20 @@ vi.mock('../api', () => ({
 }));
 
 describe('site document meta', () => {
-  it('ships a neutral html shell without platform branding', () => {
+  it('ships a neutral html shell with a non-empty default title', () => {
     const html = readFileSync(resolve(__dirname, '../../index.html'), 'utf8');
     expect(html).not.toMatch(/Vogo/i);
+    expect(html).toMatch(/<title>[^<\s][^<]*<\/title>/);
   });
 
-  it('uses the tenant name and drops stale descriptions when SEO is empty', async () => {
-    const meta = document.createElement('meta');
-    meta.name = 'description';
-    meta.content = 'stale platform description';
-    document.head.append(meta);
-    document.title = 'stale';
+  it('leaves the page title and description to the routed pages', async () => {
+    document.title = '文章 - Nova 教育';
 
     const { useSite } = await import('./use-site');
     await useSite().load();
 
-    expect(document.title).toBe('Nova 教育');
-    expect(document.querySelector('meta[name="description"]')).toBeNull();
+    expect(document.title).toBe('文章 - Nova 教育');
+    expect(useSite().siteName()).toBe('Nova 教育');
   });
 
   it('uses the tenant brand color and tab icon', async () => {

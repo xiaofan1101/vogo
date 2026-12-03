@@ -378,8 +378,10 @@ func sanitizeOperationBody(path, body string) string {
 	return string(result)
 }
 
-// operationModuleSensitiveKey 返回按接口所属模块额外脱敏的键：配置中心的配置值、任务中心的参数与输出、Agent 管理的私钥与设置。
+// operationModuleSensitiveKey 返回按接口所属模块额外脱敏的键：配置中心的配置值、任务中心的参数与输出、Agent 管理的私钥与设置，
+// 登录和二次验证接口的动态码、恢复码、绑定链接、票据和图形验证码答案。
 func operationModuleSensitiveKey(normalizedPath string) func(normalizedKey string) bool {
+	accountSecurity := strings.HasPrefix(normalizedPath, "/admin/auth/") || strings.HasPrefix(normalizedPath, "/admin/user/mfa")
 	configCenter := strings.HasPrefix(normalizedPath, "/admin/config-center")
 	jobCenter := strings.HasPrefix(normalizedPath, "/admin/job-center")
 	agentManager := strings.HasPrefix(normalizedPath, "/admin/agent-manager") ||
@@ -388,7 +390,17 @@ func operationModuleSensitiveKey(normalizedPath string) func(normalizedKey strin
 		configSensitive := configCenter && (lower == "value" || lower == "oldvalue" || lower == "newvalue" || lower == "configurations" || lower == "snapshot")
 		jobCenterSensitive := jobCenter && isJobCenterOperationSensitiveKey(lower)
 		agentManagerSensitive := agentManager && (lower == "privatekeypem" || lower == "settings")
-		return configSensitive || jobCenterSensitive || agentManagerSensitive
+		return configSensitive || jobCenterSensitive || agentManagerSensitive || accountSecurity && isAccountSecurityOperationSensitiveKey(lower)
+	}
+}
+
+// isAccountSecurityOperationSensitiveKey 是登录和二次验证接口里不能记录原值的键（密码、密钥、令牌另由通用规则脱敏）。
+func isAccountSecurityOperationSensitiveKey(normalizedKey string) bool {
+	switch normalizedKey {
+	case "code", "recoverycodes", "otpauthuri", "ticket", "mfaticket", "captchaanswer":
+		return true
+	default:
+		return false
 	}
 }
 

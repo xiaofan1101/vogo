@@ -44,6 +44,8 @@ func TestPortalLoginIPLimitCountsAnIPv6SubnetAsOneSourcePostgres(t *testing.T) {
 	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
 		t.Skip("requires PostgreSQL and Redis integration services")
 	}
+	// 这里只验证限流；同一 IP 失败多次后要求的图形验证码由 portal_login_captcha_pg_test 覆盖。
+	skipPortalLoginCaptcha(t)
 	id := utility.GenID()
 	subnet := fmt.Sprintf("2001:db8:%x:%x", id%0xffff, id/0xffff%0xffff)
 	attempt := func(n int) error {

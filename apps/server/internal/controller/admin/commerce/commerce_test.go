@@ -28,14 +28,14 @@ func TestOrderListResponsePreservesAPIContract(t *testing.T) {
 		Id: "1", OrderNo: "O1", TenantId: "tenant-a", TenantName: "Tenant A",
 		PackageId: "package-a", PackageName: "Package A", Subject: "subject",
 		AmountCents: 1200, Currency: "CNY", Months: 2, Status: 2,
-		PayMethod: "offline", PaidAt: "paid", CreatedAt: "created",
+		PayMethod: "offline", OrderType: "renewal", PaidAt: "paid", CreatedAt: "created",
 	}
 	got := orderListResponse(&model.CommerceOrderListOutput{Items: []model.CommerceOrderItem{item}, Total: 1})
 	want := &v1.CommerceOrderListRes{Items: []v1.CommerceOrderItem{{
 		Id: "1", OrderNo: "O1", TenantId: "tenant-a", TenantName: "Tenant A",
 		PackageId: "package-a", PackageName: "Package A", Subject: "subject",
 		AmountCents: 1200, Currency: "CNY", Months: 2, Status: 2,
-		PayMethod: "offline", PaidAt: "paid", CreatedAt: "created",
+		PayMethod: "offline", OrderType: "renewal", PaidAt: "paid", CreatedAt: "created",
 	}}, Total: 1}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("orderListResponse() = %#v, want %#v", got, want)

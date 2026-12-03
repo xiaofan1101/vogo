@@ -37,6 +37,46 @@ func IsProtectedRow(authCode, path string) bool {
 	return false
 }
 
+// tenantBaselinePath 和 tenantBaselineAuthCodePrefix 是所有非平台租户都有的菜单「我的套餐」：
+// 套餐不能取消它（续费入口不能随套餐配置丢失），平台租户自己不显示。
+const (
+	tenantBaselinePath           = "/system/subscription"
+	tenantBaselineAuthCodePrefix = "system:subscription:"
+)
+
+// IsTenantBaselineRow 判断单个菜单行是否属于租户基础菜单「我的套餐」（页面行按路由识别，按钮按权限码识别）。
+func IsTenantBaselineRow(authCode, path string) bool {
+	if strings.HasPrefix(authCode, tenantBaselineAuthCodePrefix) {
+		return true
+	}
+	path = strings.TrimRight(path, "/")
+	return path == tenantBaselinePath || strings.HasPrefix(path, tenantBaselinePath+"/")
+}
+
+// TenantBaselineSet 返回租户基础菜单的 ID：菜单行本身是基础菜单，或它的任一上级是基础菜单。
+func TenantBaselineSet(nodes []Node) map[int64]bool {
+	byId := make(map[int64]Node, len(nodes))
+	for _, node := range nodes {
+		byId[node.Id] = node
+	}
+	result := make(map[int64]bool)
+	for _, node := range nodes {
+		current, depth := node, 0
+		for depth <= len(nodes) {
+			if IsTenantBaselineRow(current.AuthCode, current.Path) {
+				result[node.Id] = true
+				break
+			}
+			parent, ok := byId[current.Pid]
+			if current.Pid == 0 || !ok {
+				break
+			}
+			current, depth = parent, depth+1
+		}
+	}
+	return result
+}
+
 // Node 是判断整棵子树时需要的菜单字段。
 type Node struct {
 	Id       int64

@@ -42,6 +42,15 @@ DEPLOY_FILES=(
   backup/vogo-backup.service
   backup/vogo-backup.timer
   backup/vogo-backup.env.example
+  systemd/config.example.yaml
+  systemd/vogo.env.example
+  systemd/vogo-server.service
+  systemd/vogo-healthcheck.sh
+  systemd/vogo-healthcheck.service
+  systemd/vogo-healthcheck.timer
+  systemd/healthcheck.env.example
+  systemd/Caddyfile
+  systemd/nginx-vogo.conf
 )
 DRY_RUN=false
 ROLLBACK_STARTUP=false
@@ -144,6 +153,18 @@ validate_version() {
   esac
 }
 
+# Linker flags that stamp the Server binary with its version, commit and UTC
+# build time (shown by `vogo-server version`, the startup log and the admin
+# server monitor). Keep the -X targets in sync with deploy/Dockerfile and the
+# vogo-release workflow.
+server_ldflags() {
+  local release_version commit
+  release_version="$(version)"
+  validate_version "$release_version"
+  commit="$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || printf 'unknown')"
+  printf '%s' "-s -w -X vogo/internal/buildinfo.Version=$release_version -X vogo/internal/buildinfo.Commit=$commit -X vogo/internal/buildinfo.BuildTime=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+}
+
 discover_agent_modules() {
   local module_file module_dir
   while IFS= read -r module_file; do
@@ -215,15 +236,16 @@ build_agent_templates() {
 }
 
 build_server_with_frontend() {
-  local description="${1:-build Server with embedded frontend}" stage packed_file
+  local description="${1:-build Server with embedded frontend}" stage packed_file ldflags
   packed_file="$SERVER_DIR/internal/packed/zz_build_pack_data.go"
+  ldflags="$(server_ldflags)" || exit 1
   if "$DRY_RUN"; then
     run_command "stage frontend for GoFrame resources" cp -R "$FRONTEND_DIST/." "<staging>/resource/public/admin/"
     run_command "stage portal for GoFrame resources" cp -R "$PORTAL_DIST/." "<staging>/resource/public/portal/"
     run_command "pack frontend into Server with GoFrame" gf pack "<staging>/resource" "<staging>/zz_build_pack_data.go" -n=packed
     run_command "install generated Server resources" mv -f "<staging>/zz_build_pack_data.go" "$packed_file"
     run_command "verify embedded frontend" env VOGO_VERIFY_PACKED_FRONTEND=1 go -C "$SERVER_DIR" test ./internal/packed -run TestEmbeddedProductFrontends -count=1
-    run_command "$description" env CGO_ENABLED="${CGO_ENABLED:-0}" go -C "$SERVER_DIR" build -trimpath -ldflags "-s -w" -o "$SERVER_BIN" .
+    run_command "$description" env CGO_ENABLED="${CGO_ENABLED:-0}" go -C "$SERVER_DIR" build -trimpath -ldflags "$ldflags" -o "$SERVER_BIN" .
     return
   fi
   [[ -f "$FRONTEND_DIST/index.html" ]] || die "frontend build did not create $FRONTEND_DIST/index.html"
@@ -245,7 +267,7 @@ build_server_with_frontend() {
     run_command "pack frontend into Server with GoFrame" gf pack "$stage/resource" "$stage/zz_build_pack_data.go" -n=packed
     run_command "install generated Server resources" mv -f "$stage/zz_build_pack_data.go" "$packed_file"
     run_command "verify embedded frontend" env VOGO_VERIFY_PACKED_FRONTEND=1 go -C "$SERVER_DIR" test ./internal/packed -run TestEmbeddedProductFrontends -count=1
-    run_command "$description" env CGO_ENABLED="${CGO_ENABLED:-0}" go -C "$SERVER_DIR" build -trimpath -ldflags "-s -w" -o "$SERVER_BIN" .
+    run_command "$description" env CGO_ENABLED="${CGO_ENABLED:-0}" go -C "$SERVER_DIR" build -trimpath -ldflags "$ldflags" -o "$SERVER_BIN" .
   )
 }
 
@@ -407,7 +429,7 @@ activate_development_build() {
 
 copy_deployment_files() {
   local file
-  run_command "prepare deployment directory" mkdir -p "$BUILD_DIR/deploy/backup"
+  run_command "prepare deployment directory" mkdir -p "$BUILD_DIR/deploy/backup" "$BUILD_DIR/deploy/systemd"
   for file in "${DEPLOY_FILES[@]}"; do
     run_command "copy deployment file: $file" cp -p "$DEPLOY_SOURCE_DIR/$file" "$BUILD_DIR/deploy/$file"
   done

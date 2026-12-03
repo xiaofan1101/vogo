@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # deploy/ 部署文件与整库备份脚本的契约测试。
 #
-# 默认只在临时目录里测试：脚本语法、保留策略（伪造日期的备份目录）、拒绝路径、init-env.sh 生成的 .env，
+# 默认只在临时目录里测试：脚本语法、保留策略（伪造日期的备份目录）、拒绝路径、init-env.sh 生成的 .env 与 vogo.env、
+# 物理机模式的备份（伪造的 runuser 与 PostgreSQL 客户端）、外部健康探测的告警规则（伪造的 curl），
 # 以及本机有 docker compose 时用生成的 .env 校验 docker-compose.yml（只校验，不拉取镜像、不启动容器）。
 #
 # 设置 VOGO_BACKUP_IT_CONTAINER=<本机 PostgreSQL 16 容器名> 时追加集成测试：在该容器里新建一次性库
@@ -64,7 +65,7 @@ remaining_backups() {
   find "$1" -mindepth 1 -maxdepth 1 -name 'vogo-*' -type d -print | sed 's#.*/##' | LC_ALL=C sort | tr '\n' ' '
 }
 
-for script in "$DEPLOY_DIR/init-env.sh" "$DEPLOY_DIR"/backup/*.sh; do
+for script in "$DEPLOY_DIR/init-env.sh" "$DEPLOY_DIR"/backup/*.sh "$DEPLOY_DIR"/systemd/*.sh; do
   bash -n "$script"
 done
 assert_contains "$("$BACKUP_SCRIPT" --help)" "vogo-backup.sh prune --dry-run"
@@ -147,7 +148,7 @@ check_length() {
 for name in VOGO_JWT_ACCESS_SECRET VOGO_JWT_MEMBER_ACCESS_SECRET VOGO_OPENAPI_CREDENTIAL_SECRET VOGO_MEMBER_IDENTITY_HASH_KEY; do
   check_length "$name" 64
 done
-for name in VOGO_PAYMENT_CONFIG_AES_KEY VOGO_CONFIG_CENTER_AES_KEY VOGO_JOB_CENTER_AES_KEY VOGO_AGENT_MANAGER_AES_KEY; do
+for name in VOGO_PAYMENT_CONFIG_AES_KEY VOGO_CONFIG_CENTER_AES_KEY VOGO_JOB_CENTER_AES_KEY VOGO_AGENT_MANAGER_AES_KEY VOGO_ACCOUNT_MFA_AES_KEY; do
   check_length "$name" 32
 done
 for name in VOGO_DB_PASSWORD VOGO_DB_DDL_PASSWORD VOGO_DB_ADMIN_PASSWORD VOGO_REDIS_PASSWORD; do
@@ -159,6 +160,21 @@ if "$DEPLOY_DIR/init-env.sh" "$env_file" >/dev/null 2>&1; then
 fi
 [[ "$(grep -c '^VOGO_' "$DEPLOY_DIR/.env.example")" -eq "$(grep -c '^VOGO_' "$env_file")" ]] || fail ".env must keep every variable from .env.example"
 grep -Eq '^[A-Z0-9_]+=.+' "$DEPLOY_DIR/.env.example" && fail ".env.example must not contain values"
+
+# ---- init-env.sh 用物理机模板：同样生成全部必填密钥，站点变量留空 ----
+compose_env_file="$env_file"
+env_file="$WORK/systemd/vogo.env"
+mkdir -p "$WORK/systemd"
+"$DEPLOY_DIR/init-env.sh" "$env_file" "$DEPLOY_DIR/systemd/vogo.env.example" >/dev/null
+[[ "$(ls -l "$env_file" | cut -c1-10)" == "-rw-------" ]] || fail "vogo.env must be created with mode 600"
+check_length VOGO_JWT_ACCESS_SECRET 64
+check_length VOGO_PAYMENT_CONFIG_AES_KEY 32
+check_length VOGO_DB_ADMIN_PASSWORD 48
+[[ "$(sed -n 's/^VOGO_MEMBER_LOGIN_ORIGIN=//p' "$env_file")" == "" ]] || fail "VOGO_MEMBER_LOGIN_ORIGIN must stay empty"
+[[ "$(grep -c '^VOGO_' "$DEPLOY_DIR/systemd/vogo.env.example")" -eq "$(grep -c '^VOGO_' "$env_file")" ]] ||
+  fail "vogo.env must keep every variable from vogo.env.example"
+grep -Eq '^[A-Z0-9_]+=.+' "$DEPLOY_DIR/systemd/vogo.env.example" && fail "vogo.env.example must not contain values"
+env_file="$compose_env_file"
 
 # ---- docker-compose.yml：缺少必填变量时报错；填好后通过（-q 只校验，不输出含密钥的展开结果） ----
 if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
@@ -183,6 +199,101 @@ if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; 
   fi
 else
   printf 'SKIP: docker compose is unavailable; compose validation not run\n'
+fi
+
+# ---- 物理机模式备份：PG_CONTAINER 为空时以 PG_OS_USER 在宿主机上执行 pg_dump，不调用 docker ----
+host_bin="$WORK/host-bin"
+host_files="$WORK/host-files"
+mkdir -p "$host_bin" "$WORK/host-backups" "$host_files/resource/upload/default" "$host_files/tenant-backups"
+printf 'attachment\n' >"$host_files/resource/upload/default/1001.txt"
+cat >"$host_bin/runuser" <<'FAKE'
+#!/usr/bin/env bash
+[[ "$1" == "-u" && "$3" == "--" ]] || { echo "unexpected runuser arguments: $*" >&2; exit 2; }
+printf '%s %s\n' "$2" "$4" >>"$FAKE_CALLS"
+shift 3
+exec "$@"
+FAKE
+cat >"$host_bin/pg_dump" <<'FAKE'
+#!/usr/bin/env bash
+printf 'fake dump'
+FAKE
+cat >"$host_bin/pg_restore" <<'FAKE'
+#!/usr/bin/env bash
+cat >/dev/null
+printf '1; 2615 2 TABLE DATA public tenant postgres\n'
+FAKE
+cat >"$host_bin/psql" <<'FAKE'
+#!/usr/bin/env bash
+[[ "$(cat)" == *server_version* ]] && printf '16.4\n'
+exit 0
+FAKE
+cat >"$host_bin/docker" <<'FAKE'
+#!/usr/bin/env bash
+echo "docker must not be called in host mode" >&2
+exit 9
+FAKE
+chmod +x "$host_bin"/*
+if ! FAKE_CALLS="$WORK/host-calls" PATH="$host_bin:$PATH" PG_CONTAINER='' PG_OS_USER="$(id -un)" \
+  BACKUP_DIR="$WORK/host-backups" FILES_DIR="$host_files" FILES_SUBDIRS="resource tenant-backups" \
+  "$BACKUP_SCRIPT" >"$WORK/host-backup.out" 2>&1; then
+  cat "$WORK/host-backup.out" >&2
+  fail "host-mode backup must succeed"
+fi
+host_backup="$(find "$WORK/host-backups" -mindepth 1 -maxdepth 1 -type d -name 'vogo-*' | head -1)"
+[[ -n "$host_backup" && "$(cat "$host_backup/db.dump")" == "fake dump" ]] || fail "host-mode backup must store the pg_dump output"
+grep -q '^pg_server_version=16.4$' "$host_backup/MANIFEST" || fail "host-mode backup must record the server version"
+tar -tzf "$host_backup/files.tar.gz" | grep -q '^resource/upload/default/1001.txt$' || fail "host-mode backup must pack resource/"
+assert_contains "$(cat "$WORK/host-calls")" "$(id -un) pg_dump"
+assert_contains "$(cat "$WORK/host-backup.out")" "宿主机，用户 $(id -un)"
+
+# ---- 外部健康探测：连续失败达到阈值才告警，未恢复时按 ALERT_REPEAT 重复，告警命令失败下次重试，恢复时通知 ----
+probe_bin="$WORK/probe-bin"
+mkdir -p "$probe_bin" "$WORK/probe-state"
+cat >"$probe_bin/curl" <<'FAKE'
+#!/usr/bin/env bash
+status="$(cat "$FAKE_STATUS_FILE")"
+if [[ "$status" == 200 ]]; then
+  printf '{"status":"ok"}'
+else
+  printf '{"status":"unavailable","checks":{"database":"fail"}}'
+fi
+printf '\n%s' "$status"
+FAKE
+chmod +x "$probe_bin/curl"
+probe_events="$WORK/probe-events"
+# 告警命令把收到的变量记下来；存在 .fail 标记文件时模拟告警通道失败。
+probe_alert='printf "%s %s %s %s\n" "$VOGO_HEALTH_EVENT" "$VOGO_HEALTH_FAILURES" "$VOGO_HEALTH_STATUS" "$VOGO_HEALTH_DETAIL" >>"$PROBE_EVENTS"; [[ ! -e "$PROBE_EVENTS.fail" ]]'
+probe_recovery='printf "%s %s\n" "$VOGO_HEALTH_EVENT" "$VOGO_HEALTH_FAILURES" >>"$PROBE_EVENTS"'
+run_probe() {
+  printf '%s\n' "$1" >"$WORK/probe-status"
+  FAKE_STATUS_FILE="$WORK/probe-status" PATH="$probe_bin:$PATH" STATE_DIRECTORY="$WORK/probe-state" \
+    FAILURE_THRESHOLD=3 ALERT_REPEAT=2 ALERT_COMMAND="$probe_alert" RECOVERY_COMMAND="$probe_recovery" \
+    PROBE_EVENTS="$probe_events" "$DEPLOY_DIR/systemd/vogo-healthcheck.sh" >>"$WORK/probe.out" 2>&1
+}
+probe_event() { sed -n "${1}p" "$probe_events"; }
+touch "$probe_events"
+run_probe 200 || fail "a 200 response must succeed"
+run_probe 503 && fail "a 503 response must exit non-zero"
+run_probe 503 || true
+[[ ! -s "$probe_events" ]] || fail "no alert before FAILURE_THRESHOLD consecutive failures"
+touch "$probe_events.fail"
+run_probe 000 || true
+[[ "$(probe_event 1)" == "alert 3 000 {'status':'unavailable','checks':{'database':'fail'}}" ]] ||
+  fail "the third failure must run ALERT_COMMAND with JSON-safe details, got: $(probe_event 1)"
+rm -f "$probe_events.fail"
+run_probe 503 || true
+[[ "$(probe_event 2 | cut -d' ' -f1-3)" == "alert 4 503" ]] || fail "a failed alert command must be retried on the next failure"
+run_probe 503 || true
+[[ "$(wc -l <"$probe_events" | tr -d ' ')" == 2 ]] || fail "no repeated alert before ALERT_REPEAT more failures"
+run_probe 503 || true
+[[ "$(probe_event 3 | cut -d' ' -f1-2)" == "alert 6" ]] || fail "the alert must repeat every ALERT_REPEAT failures"
+run_probe 200 || fail "a 200 response after failures must succeed"
+[[ "$(probe_event 4)" == "recovery 6" ]] || fail "recovery must run RECOVERY_COMMAND"
+[[ "$(cat "$WORK/probe-state/failures")" == 0 && "$(cat "$WORK/probe-state/alerted-at")" == 0 ]] ||
+  fail "recovery must reset the counters"
+assert_contains "$(cat "$WORK/probe.out")" "就绪检查已恢复"
+if FAILURE_THRESHOLD=0 STATE_DIRECTORY="$WORK/probe-state" "$DEPLOY_DIR/systemd/vogo-healthcheck.sh" >/dev/null 2>&1; then
+  fail "FAILURE_THRESHOLD=0 must be rejected"
 fi
 
 # ---- 可选集成测试：真实 PostgreSQL 备份与恢复 ----

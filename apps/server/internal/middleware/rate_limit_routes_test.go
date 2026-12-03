@@ -48,6 +48,10 @@ func TestEveryBoundRouteHasARateLimitClass(t *testing.T) {
 		}
 	}
 	for _, key := range ratelimit.ListedRoutes() {
+		// 站点文件不是接口契约里的路由，由 internal/cmd 的站点文件契约测试核对它们实际绑定。
+		if _, route, _ := strings.Cut(key, " "); ratelimit.IsSiteFileRoute(route) {
+			continue
+		}
 		if !bound[key] {
 			t.Errorf("rate limit class table lists %s, which is not bound", key)
 		}

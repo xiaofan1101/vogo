@@ -6,7 +6,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { copy } from '../copy';
 
 const mocked = vi.hoisted(() => ({
+  ApiError: class extends Error {
+    constructor(
+      message: string,
+      readonly status: number,
+      readonly code?: number,
+    ) {
+      super(message);
+    }
+  },
   clear: () => {},
+  getCaptchaApi: vi.fn(),
   getLegalVersionsApi: vi.fn(),
   load: async () => {},
   loginApi: vi.fn(),
@@ -25,7 +35,10 @@ vi.mock('../member/use-member', () => ({
   }),
 }));
 vi.mock('../api', () => ({
+  ApiError: mocked.ApiError,
+  CAPTCHA_REQUIRED_CODE: 30006,
   changePasswordApi: vi.fn(),
+  getCaptchaApi: mocked.getCaptchaApi,
   checkinApi: vi.fn(),
   getLegalVersionsApi: mocked.getLegalVersionsApi,
   loginApi: mocked.loginApi,
@@ -96,6 +109,7 @@ beforeEach(() => {
   fakeSession();
   mocked.loginApi.mockReset();
   mocked.registerApi.mockReset();
+  mocked.getCaptchaApi.mockReset();
   mocked.getLegalVersionsApi.mockReset();
   mocked.getLegalVersionsApi.mockResolvedValue(LEGAL_VERSIONS);
 });
@@ -142,6 +156,22 @@ describe('portal member page session state', () => {
     expect(host.querySelector<HTMLInputElement>('.security-form input')!.value).toBe('');
   });
 
+  it('titles the page after what it shows: login, register or the member center', async () => {
+    const { host } = await mountAt('/member');
+    // 测试里没有加载站点，标题只有页面名。
+    expect(document.title).toBe(copy.login);
+
+    [...host.querySelectorAll<HTMLButtonElement>('.auth-tabs button')]
+      .find((button) => button.textContent?.trim() === copy.register)!
+      .click();
+    await nextTick();
+    expect(document.title).toBe(copy.register);
+
+    mocked.state.profile = { ...PROFILE };
+    await nextTick();
+    expect(document.title).toBe(copy.member);
+  });
+
   it('tells the member why a login failed', async () => {
     mocked.loginApi.mockRejectedValue(new Error('账号或密码错误'));
     const { host } = await mountAt('/member');
@@ -150,6 +180,65 @@ describe('portal member page session state', () => {
     await vi.waitFor(() =>
       expect(host.querySelector('[role="alert"]')?.textContent).toContain('账号或密码错误'),
     );
+  });
+
+  it('shows a captcha once the server asks for one and sends it with the next login', async () => {
+    mocked.getCaptchaApi.mockResolvedValue({
+      captchaId: 'c-1',
+      image: 'data:image/png;base64,AAA',
+    });
+    mocked.loginApi
+      .mockRejectedValueOnce(new mocked.ApiError('请输入图形验证码', 400, 30006))
+      .mockResolvedValueOnce({ accessToken: 'token-1' });
+    const { host } = await mountAt('/member');
+    expect(host.querySelector('.captcha-row')).toBeNull();
+    const [username, password] = host.querySelectorAll<HTMLInputElement>('.auth-box input');
+    username!.value = 'alice';
+    username!.dispatchEvent(new Event('input'));
+    password!.value = 'secret-1';
+    password!.dispatchEvent(new Event('input'));
+    host.querySelector<HTMLButtonElement>('.auth-box .primary-btn')!.click();
+
+    await vi.waitFor(() =>
+      expect(host.querySelector('.captcha-image img')?.getAttribute('src')).toBe(
+        'data:image/png;base64,AAA',
+      ),
+    );
+    const answer = host.querySelector<HTMLInputElement>('.captcha-row input')!;
+    answer.value = ' abcde ';
+    answer.dispatchEvent(new Event('input'));
+    password!.value = 'secret-1';
+    password!.dispatchEvent(new Event('input'));
+    host.querySelector<HTMLButtonElement>('.auth-box .primary-btn')!.click();
+
+    await vi.waitFor(() => expect(mocked.loginApi).toHaveBeenCalledTimes(2));
+    expect(mocked.loginApi).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        captchaAnswer: 'abcde',
+        captchaId: 'c-1',
+        password: 'secret-1',
+        username: 'alice',
+      }),
+    );
+  });
+
+  it('changes the captcha after every failed login and when the image is clicked', async () => {
+    mocked.getCaptchaApi.mockResolvedValue({
+      captchaId: 'c-2',
+      image: 'data:image/png;base64,BBB',
+    });
+    mocked.loginApi
+      .mockRejectedValueOnce(new mocked.ApiError('请输入图形验证码', 400, 30006))
+      .mockRejectedValueOnce(new mocked.ApiError('账号或密码错误', 400, 30001));
+    const { host } = await mountAt('/member');
+    const submit = host.querySelector<HTMLButtonElement>('.auth-box .primary-btn')!;
+    submit.click();
+    await vi.waitFor(() => expect(mocked.getCaptchaApi).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(submit.disabled).toBe(false));
+    submit.click();
+    await vi.waitFor(() => expect(mocked.getCaptchaApi).toHaveBeenCalledTimes(2));
+    host.querySelector<HTMLButtonElement>('.captcha-image')!.click();
+    await vi.waitFor(() => expect(mocked.getCaptchaApi).toHaveBeenCalledTimes(3));
   });
 
   it('requires agreeing to the current agreements before registering', async () => {

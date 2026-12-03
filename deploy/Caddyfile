@@ -11,6 +11,11 @@
 {$VOGO_DOMAIN} {$VOGO_EXTRA_DOMAINS} {
 	encode zstd gzip
 
+	# 去掉 Caddy 和 Server（GoFrame）各自带的 Server 响应头，不暴露软件名。
+	# 安全响应头（X-Content-Type-Options、X-Frame-Options、Referrer-Policy、Permissions-Policy、HSTS、
+	# 入口页 CSP）由 Server 统一发送，这里不重复设置，免得出现两份互相矛盾的值。
+	header -Server
+
 	# 后台 /admin/、门户 / 和接口 /api/v1 都由同一个 Server 提供，全部转发。
 	reverse_proxy server:8888 {
 		# 用 TCP 直连地址覆盖客户端自带的 X-Forwarded-For；Server 只信任 Caddy 的固定地址，

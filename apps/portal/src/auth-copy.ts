@@ -46,6 +46,18 @@ const zh = {
   bindConfirm: '第三方账号已验证，请确认绑定到当前会员。',
   contactHint: '个人资料中的联系电话与此处登录手机号分别管理。',
   saved: '已完成',
+  forgot: '忘记密码',
+  forgotHint: '通过已绑定的登录手机号或邮箱获取验证码，然后设置新密码。',
+  forgotChannel: '验证方式',
+  forgotSms: '手机验证码',
+  forgotEmail: '邮箱验证码',
+  forgotAccount: '会员账号',
+  forgotSent: '如果账号存在且已绑定该方式，验证码已发送。',
+  forgotCodeTip: '验证码 10 分钟内有效，只能使用一次；输错 5 次后需要重新获取。',
+  confirmPassword: '确认新密码',
+  passwordMismatch: '两次输入的密码不一致',
+  forgotSubmit: '重置密码',
+  forgotDone: '密码已重置，请使用新密码登录。',
 } as const;
 const en: Record<keyof typeof zh, string> = {
   legacy: 'Previous application',
@@ -96,6 +108,19 @@ const en: Record<keyof typeof zh, string> = {
   bindConfirm: 'The social account is verified. Confirm linking it to this member.',
   contactHint: 'The profile contact number and sign-in phone are managed separately.',
   saved: 'Completed',
+  forgot: 'Forgot password',
+  forgotHint: 'Get a code through your bound sign-in phone or email, then set a new password.',
+  forgotChannel: 'Verify with',
+  forgotSms: 'Phone code',
+  forgotEmail: 'Email code',
+  forgotAccount: 'Member account',
+  forgotSent: 'If the account exists and has this method bound, a code has been sent.',
+  forgotCodeTip:
+    'The code is valid for 10 minutes and can be used once. After 5 wrong attempts, request a new one.',
+  confirmPassword: 'Confirm new password',
+  passwordMismatch: 'The passwords do not match',
+  forgotSubmit: 'Reset password',
+  forgotDone: 'Password reset. Sign in with the new password.',
 };
 export const authCopy = /^zh\b/i.test(navigator.language) ? zh : en;
 export const providerNames: Record<string, string> = {
@@ -119,6 +144,10 @@ const errors: Record<string, [string, string]> = {
     'Too many verification attempts. Please try later.',
   ],
   auth_rate_limited: ['操作过于频繁，请稍后重试。', 'Too many requests. Please try later.'],
+  password_reset_code_invalid: [
+    '验证码错误或已过期，请重新获取。',
+    'The code is incorrect or expired. Request a new one.',
+  ],
   legal_consent_required: [
     '请先阅读并同意《用户协议》《隐私政策》。',
     'Read and agree to the User Agreement and Privacy Policy first.',
@@ -127,7 +156,7 @@ const errors: Record<string, [string, string]> = {
     '用户协议或隐私政策已更新，请刷新页面后重新阅读并同意。',
     'The User Agreement or Privacy Policy has been updated. Refresh the page, then read and agree again.',
   ],
-  invalid_phone: [
+  invalid_phone_number: [
     '请输入已支持国家区号的完整手机号。',
     'Enter a complete phone number with a supported country code.',
   ],

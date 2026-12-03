@@ -5,12 +5,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const mocked = vi.hoisted(() => ({
   authPost: vi.fn(),
+  forgotOptions: vi.fn(),
   legalVersions: { privacyVersion: '2026-12-01T00:00:00Z', termsVersion: '2026-12-03T08:04:05Z' },
 }));
 
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./api')>()),
   getLegalVersionsApi: async () => mocked.legalVersions,
+  getPasswordForgotOptionsApi: mocked.forgotOptions,
 }));
 vi.mock('./member-auth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./member-auth')>()),
@@ -33,6 +35,7 @@ vi.mock('./member-auth', async (importOriginal) => ({
 afterEach(() => {
   document.body.replaceChildren();
   mocked.authPost.mockReset();
+  mocked.forgotOptions.mockReset();
   localStorage.removeItem('portalToken');
 });
 
@@ -42,6 +45,7 @@ async function flush() {
 
 async function mountPanel(signedIn: boolean) {
   const { default: MemberAuthPanel } = await import('./MemberAuthPanel.vue');
+  mocked.forgotOptions.mockResolvedValue({ email: true, sms: false });
   const authenticated = ref(signedIn);
   const router = createRouter({
     history: createMemoryHistory(),
@@ -62,6 +66,18 @@ async function mountPanel(signedIn: boolean) {
 }
 
 describe('member auth panel', () => {
+  it('offers password recovery to visitors only', async () => {
+    const { app, authenticated, host } = await mountPanel(false);
+    expect(mocked.forgotOptions).toHaveBeenCalledTimes(1);
+    expect(host.querySelector('.forgot-entry')).not.toBeNull();
+
+    authenticated.value = true;
+    await flush();
+
+    expect(host.querySelector('.forgot-form')).toBeNull();
+    app.unmount();
+  });
+
   it('drops the previous member phone and password when the member session ends', async () => {
     const { app, authenticated, host } = await mountPanel(true);
     const phone = host.querySelector<HTMLInputElement>('.sms-form input[type="tel"]')!;

@@ -50,9 +50,13 @@ type AdminUserColumns struct {
 	LockedUntil             string // 管理员手动锁定截止时间；为空或早于当前时间表示未锁定，不作为失败计数重置点
 	LastLoginAt             string // 最近一次登录成功的时间；登录不计为修改账号
 	DeleteBatchId           string // 当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示活动记录或独立解绑
-	LoginFailureResetAt     string // 登录失败计数重置点，只由解除锁定写入；之前各 IP 的登录失败不再计入，为空表示从未解除
+	LoginFailureResetAt     string // 登录失败计数重置点，由解除锁定、找回密码和平台重置租户管理员密码写入；之前各 IP 的登录失败不再计入，为空表示从未解除
 	LockScreenPreferences   string // 个人锁屏背景设置，NULL 表示沿用租户设置
 	Preferences             string // 个人偏好设置（外观、布局、语言等），只记与默认值不同的项；NULL 表示全部使用默认值
+	MfaSecret               string // 二次验证（TOTP）密钥密文，使用二次验证专用 AES Key 加密并绑定租户和账号；NULL 表示没有密钥
+	MfaEnabledAt            string // 二次验证开启时间；NULL 表示未开启（有密钥时为待确认的绑定）
+	MfaLastUsedStep         string // 最近一次被接受的 TOTP 时间步，同一时间步及更早的动态码不能再用（防重放）
+	MfaRecoveryCodes        string // 尚未使用的二次验证恢复码的带密钥哈希（JSON 数组），用过即删除，不保存明文
 }
 
 // adminUserColumns holds the columns for the table admin_user.
@@ -89,6 +93,10 @@ var adminUserColumns = AdminUserColumns{
 	LoginFailureResetAt:     "login_failure_reset_at",
 	LockScreenPreferences:   "lock_screen_preferences",
 	Preferences:             "preferences",
+	MfaSecret:               "mfa_secret",
+	MfaEnabledAt:            "mfa_enabled_at",
+	MfaLastUsedStep:         "mfa_last_used_step",
+	MfaRecoveryCodes:        "mfa_recovery_codes",
 }
 
 // NewAdminUserDao creates and returns a new DAO object for table data access.

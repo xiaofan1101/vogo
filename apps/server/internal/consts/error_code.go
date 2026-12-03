@@ -23,6 +23,9 @@ const (
 	CodePasswordWrong      = 30003 // 密码错误
 	CodeQuotaExceeded      = 30004 // 配额超限
 	CodePermissionConflict = 30005 // 权限目录或角色版本冲突
+	CodeCaptchaRequired    = 30006 // 需要图形验证码（captcha_required）
+	CodeCaptchaInvalid     = 30007 // 图形验证码错误或已失效（captcha_invalid）
+	CodeMfaTicketInvalid   = 30008 // 二次验证票据不存在、已过期或已用完，需要重新输入密码登录
 )
 
 // 系统错误 50xxx

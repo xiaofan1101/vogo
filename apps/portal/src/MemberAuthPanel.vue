@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import type { LegalVersions } from './api';
+import type { LegalVersions, PasswordForgotOptions } from './api';
 
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 import QRCode from 'qrcode';
 
+import { getPasswordForgotOptionsApi } from './api';
 import { authError, providerNames, authCopy as t } from './auth-copy';
 import LegalConsent from './components/LegalConsent.vue';
+import MemberPasswordForgot from './components/MemberPasswordForgot.vue';
 import {
   type AuthOptions,
   authPost,
@@ -43,6 +45,9 @@ const options = ref<AuthOptions>({
   allowedPrefixes: [],
 });
 const security = ref<SecurityInfo>();
+// 找回密码只对未登录访客显示；可用方式只反映短信、邮件通道是否配置，与账号无关。
+const forgot = ref<PasswordForgotOptions>({ email: false, sms: false });
+const canForgot = computed(() => !props.authenticated && (forgot.value.sms || forgot.value.email));
 // 首次注册须勾选同意用户协议和隐私政策；版本在显示同意选项时读取，随注册确认提交。
 const accepted = ref(false);
 const legalVersions = ref<LegalVersions>();
@@ -122,6 +127,8 @@ async function refresh() {
   if (props.authenticated) {
     security.value = await getSecurityApi();
     emit('securityLoaded', security.value.hasLocalPassword);
+  } else {
+    forgot.value = await getPasswordForgotOptionsApi();
   }
 }
 function changed() {
@@ -423,7 +430,7 @@ onUnmounted(() => {
 
 <template>
   <section
-    v-if="authenticated || options.sms || options.providers.length || message"
+    v-if="authenticated || options.sms || options.providers.length || canForgot || message"
     class="member-auth-panel"
     :aria-busy="busy"
   >
@@ -569,6 +576,12 @@ onUnmounted(() => {
 /></label><button :disabled="busy">{{ t.verify }}</button>
       </form>
     </div>
+    <MemberPasswordForgot
+      v-if="canForgot"
+      :allowed-prefixes="options.allowedPrefixes"
+      :options="forgot"
+      @reset="message = t.forgotDone"
+    />
     <div v-if="qr" class="qr-card">
       <img :src="qrImage" width="240" height="240" :alt="t.qr" /><strong>{{
         qr.displayCode

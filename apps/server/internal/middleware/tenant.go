@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
@@ -79,12 +80,12 @@ func TenantResolver(r *ghttp.Request) {
 	case consts.TenantStatusEnabled:
 		// 正常通过
 	case consts.TenantStatusExpired: // 已过期（只读模式）
-		if r.Method != "GET" && tenantId != "default" {
+		if r.Method != "GET" && tenantId != "default" && !allowedWhileReadOnly(r.Method, r.URL.Path) {
 			r.SetError(tenantAccessError("租户已过期，请续费后操作"))
 			return
 		}
 	case consts.TenantStatusGrace: // 宽限期（同已过期，只读）
-		if r.Method != "GET" && tenantId != "default" {
+		if r.Method != "GET" && tenantId != "default" && !allowedWhileReadOnly(r.Method, r.URL.Path) {
 			r.SetError(tenantAccessError("租户处于宽限期，请尽快续费"))
 			return
 		}
@@ -120,6 +121,16 @@ func TenantResolver(r *ghttp.Request) {
 		}
 		return
 	}
+}
+
+// readOnlyAllowedRoutes 是已过期、宽限期租户仍可执行的写操作：申请续费和取消自己的续费申请，否则只读的租户无法自助续费。
+var readOnlyAllowedRoutes = map[string]bool{
+	"POST /admin/subscription/renew":        true,
+	"POST /admin/subscription/order/cancel": true,
+}
+
+func allowedWhileReadOnly(method, path string) bool {
+	return readOnlyAllowedRoutes[strings.ToUpper(method)+" "+normalizePermissionPath(path)]
 }
 
 func tenantAccessError(message string) error {

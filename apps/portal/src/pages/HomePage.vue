@@ -1,10 +1,13 @@
 <script lang="ts" setup>
 import { computed } from 'vue';
 
+import { usePageMeta } from '../site/page-meta';
 import { useSite } from '../site/use-site';
 import { templateRegistry } from '../templates/registry';
 
 defineOptions({ name: 'PortalHomePage' });
+
+usePageMeta(() => 'home');
 
 const { state } = useSite();
 const Home = computed(() => templateRegistry[state.template].Home);

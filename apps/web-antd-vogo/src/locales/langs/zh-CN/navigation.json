@@ -153,6 +153,7 @@
   "TenantStatsView": "查看租户统计",
   "TenantRenew": "续费租户",
   "TenantRenewRecordView": "查看续费记录",
+  "TenantAdminPasswordReset": "重置管理员密码",
   "PlatformAuditList": "查看平台审计",
   "TenantCommerceList": "查看商业化数据",
   "TenantCommerceOrder": "创建订单",
@@ -328,5 +329,10 @@
   "StorageConfigDelete": "删除存储配置",
   "StorageConfigTest": "测试存储连通性",
   "StorageConfigMigrate": "迁移存储文件",
-  "ExportTaskAudit": "查看全部导出任务"
+  "MySubscription": "我的套餐",
+  "MySubscriptionView": "查看套餐与订单",
+  "MySubscriptionRenew": "申请续费",
+  "MySubscriptionCancel": "取消续费订单",
+  "ExportTaskAudit": "查看全部导出任务",
+  "UserResetMfa": "重置二次验证"
 }

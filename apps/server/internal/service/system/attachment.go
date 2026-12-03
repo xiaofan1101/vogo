@@ -49,6 +49,7 @@ type attachmentCreatorAccessChecker func(ctx context.Context, tx gdb.TX, tableNa
 
 type sAttachment struct {
 	checkCreatorAccess attachmentCreatorAccessChecker
+	uploadScanner      attachmentUploadScannerFactory
 }
 
 type storedAttachmentObject struct {
@@ -131,7 +132,7 @@ type s3Credentials struct {
 
 var attachmentTenantSegmentPattern = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
-var attachmentService = &sAttachment{checkCreatorAccess: CheckCreatorDataScopeAccessTx}
+var attachmentService = &sAttachment{checkCreatorAccess: CheckCreatorDataScopeAccessTx, uploadScanner: configuredUploadScanner}
 
 func Attachment() *sAttachment {
 	return attachmentService
@@ -629,6 +630,10 @@ func (s *sAttachment) storeAttachmentSource(ctx context.Context, source attachme
 	id := utility.GenID()
 	object, locator, err := driver.Plan(ctx, tenantId, id, source)
 	if err != nil {
+		return 0, err
+	}
+	// 大小、后缀等校验通过后、写入任何存储之前扫描病毒，被拒绝的文件不会落盘或写入对象存储。
+	if err := s.scanUploadedSource(ctx, source); err != nil {
 		return 0, err
 	}
 	locatorSnapshot, err := encodeAttachmentObjectLocator(locator)

@@ -24,6 +24,9 @@ type PortalMemberLoginReq struct {
 	TenantId string `json:"tenantId" v:"max-length:32#租户 ID 不能超过32个字符"`
 	Username string `json:"username" v:"required|max-length:100#账号不能为空|账号不能超过100个字符"`
 	Password string `json:"password" v:"required|max-length:128#密码不能为空|密码不能超过128个字符"`
+	// 同一账号或同一 IP 失败较多后必须提交图形验证码，否则返回 captcha_required。
+	CaptchaId     string `json:"captchaId" v:"max-length:64#验证码编号无效" dc:"图形验证码 ID（GET /api/v1/captcha 返回）"`
+	CaptchaAnswer string `json:"captchaAnswer" v:"max-length:16#验证码不能超过16个字符" dc:"图形验证码答案，不区分大小写"`
 }
 
 type PortalMemberLoginRes struct {

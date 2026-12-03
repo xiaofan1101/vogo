@@ -1,0 +1,250 @@
+package commerce
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strconv"
+	"time"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/lib/pq"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
+	"vogo/internal/inputerror"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	"vogo/internal/security/safelog"
+	notificationservice "vogo/internal/service/notification"
+	"vogo/internal/service/notification/inbox"
+	"vogo/internal/tenancy"
+	tenantvalidation "vogo/internal/tenancy/validation"
+	"vogo/utility"
+)
+
+// 租户自助续费：租户在「我的套餐」查看本租户订单、申请续费、取消自己待支付的续费申请。
+//   - 租户 ID 一律取登录上下文，不接受前端传入；平台租户没有套餐，调用时明确拒绝。
+//   - 金额按当前套餐的单月价格乘月数在服务端计算，前端只传月数。
+//   - 续费申请是待支付订单，支付方式为线下收款，与平台手工建单的待支付订单状态一致；平台核实到账后在商业化页面
+//     登记收款凭证（OrderPay），走现有流程延长到期。
+//   - 同一租户同时只能有一笔待支付的续费申请：事务内先查给出友好提示，并发提交由唯一索引 uk_tenant_order_pending_renewal 兜底。
+
+// RenewalMonthOptions 是租户可选的续费时长（月）。
+var RenewalMonthOptions = []int{1, 3, 6, 12}
+
+// pendingRenewalUniqueIndex 是同一租户待支付续费申请的唯一索引。
+const pendingRenewalUniqueIndex = "uk_tenant_order_pending_renewal"
+
+// RenewalOptions 按套餐单月价格计算每个可选时长的金额。
+func RenewalOptions(monthlyPriceCents int64) []model.TenantRenewalOption {
+	options := make([]model.TenantRenewalOption, 0, len(RenewalMonthOptions))
+	for _, months := range RenewalMonthOptions {
+		amount, err := calculateOrderAmountCents(monthlyPriceCents, months)
+		if err != nil {
+			continue
+		}
+		options = append(options, model.TenantRenewalOption{Months: months, AmountCents: amount})
+	}
+	return options
+}
+
+// currentRenewalTenant 返回当前登录租户；平台租户和缺少租户上下文时拒绝。
+func currentRenewalTenant(ctx context.Context, action string) (string, error) {
+	tenantId := bizctx.TenantID(ctx)
+	if tenantId == "" {
+		return "", inputerror.Invalid("缺少租户上下文")
+	}
+	if err := tenantvalidation.RejectPlatformTenant(tenantId, action); err != nil {
+		return "", err
+	}
+	return tenantId, nil
+}
+
+// TenantOrderList 返回当前租户自己的订单。
+func (s *sCommerce) TenantOrderList(ctx context.Context, req *model.TenantOwnOrderListInput) (*model.CommerceOrderListOutput, error) {
+	tenantId, err := currentRenewalTenant(ctx, "查看套餐订单")
+	if err != nil {
+		return nil, err
+	}
+	return s.OrderList(ctx, &model.CommerceOrderListInput{Page: req.Page, PageSize: req.PageSize, TenantId: tenantId, Status: req.Status})
+}
+
+// TenantPendingRenewal 返回租户当前待支付的续费申请，没有时返回 nil。
+func (s *sCommerce) TenantPendingRenewal(ctx context.Context, tenantId string) (*model.TenantPendingRenewal, error) {
+	var pending model.TenantPendingRenewal
+	if err := dbmodel.Public(ctx, dao.TenantOrder).
+		Fields(`id, order_no, amount_cents, currency, months,
+			COALESCE(to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at`).
+		Where(do.TenantOrder{TenantId: tenantId, OrderType: consts.TenantOrderTypeRenewal, Status: commerceOrderStatusPending}).
+		WhereNull("deleted_at").
+		Scan(&pending); err != nil && !dbmodel.IsNoRows(err) {
+		return nil, err
+	}
+	if pending.OrderId == "" {
+		return nil, nil
+	}
+	return &pending, nil
+}
+
+// TenantRenewalCreate 为当前租户创建待支付的续费申请，金额按当前套餐单月价格乘月数计算。
+func (s *sCommerce) TenantRenewalCreate(ctx context.Context, months int) (*model.TenantRenewalCreateOutput, error) {
+	tenantId, err := currentRenewalTenant(ctx, "申请续费")
+	if err != nil {
+		return nil, err
+	}
+	if !slices.Contains(RenewalMonthOptions, months) {
+		return nil, inputerror.Invalid("续费时长只能选择 1、3、6 或 12 个月")
+	}
+	now := time.Now().UTC()
+	output := &model.TenantRenewalCreateOutput{
+		OrderId: strconv.FormatInt(utility.GenID(), 10),
+		OrderNo: buildCommerceOrderNo(tenantId, now, utility.GenID()%1000000),
+		Months:  months,
+	}
+	var tenantName string
+	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		// 租户行和套餐行加共享锁直到订单写入提交：删除租户、删除套餐都会先加排他锁再检查待支付订单（与平台建单一致）。
+		var tenant struct {
+			Id        string `json:"id"`
+			Name      string `json:"name"`
+			PackageId string `json:"package_id"`
+		}
+		if err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Fields("id, name, COALESCE(package_id, '') AS package_id").
+			Where(do.Tenant{Id: tenantId}).WhereNull("deleted_at").LockShared().Scan(&tenant); err != nil && !dbmodel.IsNoRows(err) {
+			return err
+		}
+		if tenant.Id == "" {
+			return inputerror.Invalid("租户不存在")
+		}
+		if tenant.PackageId == "" {
+			return inputerror.Invalid("当前租户没有套餐，请联系平台开通")
+		}
+		var tenantPackage struct {
+			Id                string `json:"id"`
+			Name              string `json:"name"`
+			MonthlyPriceCents int64  `json:"monthly_price_cents"`
+		}
+		if err := tx.Ctx(ctx).Raw(`SELECT id, name, COALESCE(monthly_price_cents, 0) AS monthly_price_cents
+			FROM public.tenant_package WHERE id=$1 AND deleted_at IS NULL FOR SHARE`, tenant.PackageId).Scan(&tenantPackage); err != nil && !dbmodel.IsNoRows(err) {
+			return err
+		}
+		if tenantPackage.Id == "" {
+			return inputerror.Invalid("当前套餐已不存在，请联系平台续费")
+		}
+		existing, err := dbmodel.PublicTX(ctx, tx, dao.TenantOrder).Fields("order_no").
+			Where(do.TenantOrder{TenantId: tenantId, OrderType: consts.TenantOrderTypeRenewal, Status: commerceOrderStatusPending}).
+			WhereNull("deleted_at").Value()
+		if err != nil && !dbmodel.IsNoRows(err) {
+			return err
+		}
+		if !existing.IsEmpty() {
+			return pendingRenewalExistsError(existing.String())
+		}
+		if output.AmountCents, err = calculateOrderAmountCents(tenantPackage.MonthlyPriceCents, months); err != nil {
+			return err
+		}
+		tenantName = tenant.Name
+		_, err = dbmodel.PublicTX(ctx, tx, dao.TenantOrder).Data(do.TenantOrder{
+			Id: output.OrderId, OrderNo: output.OrderNo, TenantId: tenantId, PackageId: tenantPackage.Id,
+			Subject:     normalizeCommerceSubject("", tenant.Name, tenantPackage.Name, months),
+			AmountCents: output.AmountCents, Currency: normalizeCommerceCurrency(""), Months: months,
+			Status: commerceOrderStatusPending, PayMethod: offlinePaymentProviderCode,
+			OrderType: consts.TenantOrderTypeRenewal, CreatedBy: bizctx.UserID(ctx),
+		}).Insert()
+		return err
+	})
+	if isPendingRenewalConflict(err) {
+		return nil, pendingRenewalExistsError("")
+	}
+	if err != nil {
+		return nil, err
+	}
+	// 请求事务提交后再通知平台管理员：申请回滚时不能留下站内信，平台租户的写入也不能混进租户的请求事务。
+	tenancy.AfterCommit(ctx, func(ctx context.Context) {
+		notifyPlatformRenewalRequested(ctx, tenantId, tenantName, *output)
+	})
+	return output, nil
+}
+
+// TenantRenewalCancel 取消当前租户自己待支付的续费申请；其他租户的订单和平台建的订单一律按不存在处理。
+func (s *sCommerce) TenantRenewalCancel(ctx context.Context, orderId string) (*model.CommerceOrderPayOutput, error) {
+	tenantId, err := currentRenewalTenant(ctx, "取消续费订单")
+	if err != nil {
+		return nil, err
+	}
+	var order struct {
+		Id        string `json:"id"`
+		Status    int    `json:"status"`
+		OrderType string `json:"order_type"`
+	}
+	if err := dbmodel.Public(ctx, dao.TenantOrder).Fields("id, status, order_type").
+		Where(do.TenantOrder{Id: orderId, TenantId: tenantId}).WhereNull("deleted_at").
+		Scan(&order); err != nil && !dbmodel.IsNoRows(err) {
+		return nil, err
+	}
+	switch {
+	case order.Id == "" || order.OrderType != consts.TenantOrderTypeRenewal:
+		return nil, inputerror.Invalid("续费订单不存在")
+	case order.Status != commerceOrderStatusPending:
+		return nil, inputerror.Invalid("只能取消待支付的续费订单")
+	}
+	// 与平台关单相同：官方渠道上可能已有这笔订单的交易，先关闭并确认渠道状态，渠道已付款时按付款确认。
+	configs := make([]paymentProviderConfig, 0, len(officialPaymentProviderCodes))
+	for _, code := range officialPaymentProviderCodes {
+		cfg, err := paymentProviderConfigFromCtx(ctx, code)
+		if err != nil {
+			return nil, err
+		}
+		configs = append(configs, cfg)
+	}
+	return s.closeOrder(ctx, order.Id, configs)
+}
+
+func pendingRenewalExistsError(orderNo string) error {
+	if orderNo == "" {
+		return inputerror.Invalid("已有一笔待支付的续费申请，请先完成付款或取消后再申请")
+	}
+	return inputerror.Invalid(fmt.Sprintf("已有一笔待支付的续费申请（订单号 %s），请先完成付款或取消后再申请", orderNo))
+}
+
+func isPendingRenewalConflict(err error) bool {
+	var pqErr *pq.Error
+	return errors.As(err, &pqErr) && pqErr.Code == "23505" && pqErr.Constraint == pendingRenewalUniqueIndex
+}
+
+// renewalNoticeRoleCodes 是接收续费申请站内信的平台内置角色。
+var renewalNoticeRoleCodes = []string{consts.RoleCodePlatformSuperAdmin, consts.RoleCodePlatformAdmin}
+
+// notifyPlatformRenewalRequested 给平台管理员发站内信，提醒核实线下到账后确认收款。失败只记日志：续费申请已经提交，
+// 平台在商业化订单列表里仍能看到它。
+func notifyPlatformRenewalRequested(ctx context.Context, tenantId, tenantName string, order model.TenantRenewalCreateOutput) {
+	ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId})
+	title := "租户续费申请"
+	content := fmt.Sprintf("租户「%s」（%s）申请续费 %d 个月，订单号 %s，金额 %s 元。请核实线下到账后在「商业化」订单中登记收款凭证。",
+		tenantName, tenantId, order.Months, order.OrderNo, formatCentsAsYuan(order.AmountCents))
+	err := tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+		users, err := inbox.ActiveBuiltinRoleUsers(ctx, tx, consts.DefaultTenantId, renewalNoticeRoleCodes, time.Now().UTC()).Fields("u.id").Array()
+		if err != nil {
+			return err
+		}
+		for _, user := range users {
+			key := fmt.Sprintf("tenant-renewal-order:%s:%d", order.OrderId, user.Int64())
+			if err := notificationservice.Notice().RecordSystemInbox(ctx, consts.DefaultTenantId, "system", key, user.Int64(), title, content); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		g.Log().Warningf(ctx, "租户续费申请通知平台失败 tenant=%s order=%s error=%s", tenantId, order.OrderId, safelog.DiagnosticError(err))
+	}
+}
+
+func formatCentsAsYuan(cents int64) string {
+	return fmt.Sprintf("%d.%02d", cents/100, cents%100)
+}

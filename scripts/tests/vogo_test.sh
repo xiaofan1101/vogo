@@ -63,6 +63,11 @@ assert_contains "$build_output" "resource/public/portal/"
 assert_contains "$build_output" "pack frontend into Server with GoFrame"
 assert_contains "$build_output" "verify embedded frontend"
 assert_contains "$build_output" "build Server with embedded frontend"
+# The Server binary carries its version, commit and build time (vogo-server version).
+assert_contains "$build_output" "vogo/internal/buildinfo.Version="
+assert_contains "$build_output" "vogo/internal/buildinfo.Commit="
+assert_contains "$build_output" "vogo/internal/buildinfo.BuildTime="
+assert_contains "$build_output" "copy deployment file: systemd/vogo-server.service"
 assert_contains "$build_output" "pack immutable Agent resources: task"
 assert_contains "$build_output" "vogo-agent-task-linux-amd64"
 assert_contains "$build_output" "activate release"
@@ -73,6 +78,13 @@ assert_contains "$build_output" "copy deployment file: .env.example"
 while IFS= read -r deploy_file; do
   [[ -f "$REPO_ROOT/deploy/$deploy_file" ]] || fail "release whitelists a missing deployment file: deploy/$deploy_file"
 done < <(printf '%s\n' "$build_output" | sed -n 's/^\[dry-run\] copy deployment file: \([^:]*\):.*/\1/p')
+# .github/workflows/vogo-release.yml packages every deploy/ file except Dockerfile*; keep both releases identical.
+if git -C "$REPO_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  repository_deploy_files="$(git -C "$REPO_ROOT" ls-files --cached --others --exclude-standard -- deploy | sed 's#^deploy/##' | grep -v '^Dockerfile' | LC_ALL=C sort)"
+  whitelisted_deploy_files="$(printf '%s\n' "$build_output" | sed -n 's/^\[dry-run\] copy deployment file: \([^:]*\):.*/\1/p' | LC_ALL=C sort)"
+  [[ "$repository_deploy_files" == "$whitelisted_deploy_files" ]] ||
+    fail "vogo.sh DEPLOY_FILES must list every deploy/ file except Dockerfile* (the release workflow ships them all)"
+fi
 assert_not_contains "$build_output" "deploy/.env "
 assert_not_contains "$build_output" "deploy/config.yaml"
 assert_not_contains "$build_output" "deploy/data"

@@ -34,7 +34,7 @@ func (c *cAuth) IdentityAuthorize(ctx context.Context, in *api.IdentityAuthorize
 	return &api.IdentityAuthorizeRes{Url: location}, nil
 }
 func identityLoginResponse(out *model.LoginOutput) api.LoginRes {
-	return api.LoginRes{UserId: out.UserID, TenantId: out.TenantID, Username: out.Username, RealName: out.RealName, Avatar: out.Avatar, Roles: out.Roles, AccessToken: out.AccessToken, MustChangePassword: out.MustChangePassword, SessionId: out.SessionID}
+	return *mapLoginOutput(out)
 }
 func (c *cAuth) IdentityCallback(ctx context.Context, in *api.IdentityCallbackReq) (*api.IdentityCallbackRes, error) {
 	r := ghttp.RequestFromCtx(ctx)

@@ -12,9 +12,12 @@ import (
 	"github.com/gogf/gf/v2/os/gres"
 	"github.com/gogf/gf/v2/util/gmode"
 
+	"vogo/internal/buildinfo"
 	"vogo/internal/controller/admin"
 	clientApi "vogo/internal/controller/api"
 	"vogo/internal/middleware"
+	"vogo/internal/runmode"
+	"vogo/internal/security/antivirus"
 	"vogo/internal/security/safelog"
 	agentmanagerService "vogo/internal/service/agentmanager"
 	commerceservice "vogo/internal/service/commerce"
@@ -36,6 +39,7 @@ var (
 		Usage: "main",
 		Brief: "Vogo 后台管理系统",
 		Func: func(ctx context.Context, parser *gcmd.Parser) (err error) {
+			g.Log().Infof(ctx, "Vogo Server 启动 %s", buildinfo.Summary())
 			if err := utility.ValidateStartupSecurity(ctx); err != nil {
 				g.Log().Errorf(ctx, "启动安全配置校验失败 error=%s", safelog.DiagnosticError(err))
 				return err
@@ -58,16 +62,24 @@ var (
 			if err := middleware.ConfigureClientIP(ctx); err != nil {
 				return err
 			}
+			if err := middleware.ConfigureSecurityHeaders(ctx); err != nil {
+				g.Log().Errorf(ctx, "安全响应头配置无效 error=%s", safelog.DiagnosticError(err))
+				return err
+			}
 
 			s := g.Server()
 			s.SetDumpRouterMap(false)
 			// 请求体上限由系统配置决定（RequestBodyLimit 中间件），关闭框架固定的 8 MB 上限。
 			s.SetClientMaxBodySize(0)
+			bindSecurityHeaders(s)
 			bindFrontendRoutes(s, "resource/public/portal", "resource/public/admin")
+			bindSiteFileRoutes(s, clientApi.Portal.Robots, clientApi.Portal.Sitemap)
 
 			if err := systemconfig.Config().ApplyRuntime(ctx); err != nil {
 				g.Log().Warningf(ctx, "应用系统运行配置失败 error=%s", safelog.DiagnosticError(err))
 			}
+			// 上传病毒扫描只记录状态不阻止启动：clamd 不可用时上传会直接被拒绝。
+			antivirus.CheckAtStartup(ctx, runmode.IsProduct(gmode.Mode()))
 
 			// 全局中间件
 			s.Use(middleware.TraceID)
@@ -88,6 +100,8 @@ var (
 			// API v1 路由。官网公开接口直接挂在 /api/v1，后台接口挂在 /api/v1/admin。
 			s.Group("/api/v1", func(group *ghttp.RouterGroup) {
 				group.Bind(clientApi.Health.Check)
+				group.Bind(clientApi.Health.Live)
+				group.Bind(clientApi.Captcha.Issue)
 				group.Bind(clientApi.Attachment.Download)
 				group.Group("/tenant", func(group *ghttp.RouterGroup) {
 					group.Bind(admin.TenantPublic.Config)
@@ -108,6 +122,9 @@ var (
 				group.Bind(clientApi.Member.MemberProfile)
 				group.Bind(clientApi.Member.UpdateProfile)
 				group.Bind(clientApi.Member.ChangePassword)
+				group.Bind(clientApi.Member.PasswordForgotOptions)
+				group.Bind(clientApi.Member.PasswordForgotSend)
+				group.Bind(clientApi.Member.PasswordForgotReset)
 				group.Bind(clientApi.Member.Checkin)
 				group.Bind(clientApi.Member.CheckinStatus)
 				group.Bind(clientApi.Member.PointsLogs)
@@ -162,12 +179,16 @@ var (
 						// 未登录的认证接口不经过字段权限守卫，同样拒绝重复参数和别名写法，参数解析与绑定结果一致。
 						group.Middleware(middleware.RejectAmbiguousParams)
 						group.Bind(admin.Auth.Login)
+						group.Bind(admin.Auth.VerifyMfa)
 						group.Bind(admin.Auth.IdentityProviders)
 						group.Bind(admin.Auth.IdentityAuthorize)
 						group.Bind(admin.Auth.IdentityCallback)
 						group.Bind(admin.Auth.IdentitySAMLACS)
 						group.Bind(admin.Auth.IdentityPassword)
 						group.Bind(admin.Auth.Logout)
+						group.Bind(admin.Auth.PasswordResetOptions)
+						group.Bind(admin.Auth.PasswordResetSendCode)
+						group.Bind(admin.Auth.PasswordReset)
 					})
 
 					// 需要登录的路由
@@ -271,6 +292,12 @@ var (
 							group.Bind(admin.User.Unlock)
 							group.Bind(admin.User.ImportCSV)
 							group.Bind(admin.User.ChangePassword)
+							group.Bind(admin.User.MfaStatus)
+							group.Bind(admin.User.MfaSetup)
+							group.Bind(admin.User.MfaEnable)
+							group.Bind(admin.User.MfaDisable)
+							group.Bind(admin.User.MfaRecoveryCodes)
+							group.Bind(admin.User.MfaReset)
 							group.Bind(admin.User.GetProfile)
 							group.Bind(admin.User.UpdateProfile)
 							group.Bind(admin.User.GetNotificationPreferences)
@@ -617,6 +644,13 @@ var (
 							group.Bind(admin.Monitor.AlertIncidentAcknowledge)
 							group.Bind(admin.Monitor.AlertIncidentResolve)
 						})
+						// 我的套餐：普通租户查看本租户套餐、订单并申请续费（平台租户调用时服务端拒绝）
+						group.Group("/subscription", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.TenantSubscription.Overview)
+							group.Bind(admin.TenantSubscription.OrderList)
+							group.Bind(admin.TenantSubscription.Renew)
+							group.Bind(admin.TenantSubscription.OrderCancel)
+						})
 						// 系统管理扩展状态页
 						group.Group("/system", func(group *ghttp.RouterGroup) {
 						})
@@ -673,6 +707,8 @@ var (
 								group.Bind(admin.Tenant.Stats)
 								group.Bind(admin.Tenant.Renew)
 								group.Bind(admin.Tenant.RenewRecords)
+								group.Bind(admin.Tenant.Admins)
+								group.Bind(admin.Tenant.ResetAdminPassword)
 							})
 							group.Group("/audit", func(group *ghttp.RouterGroup) {
 								group.Bind(admin.PlatformAudit.List)
@@ -749,6 +785,12 @@ var (
 	}
 )
 
+// bindSecurityHeaders 用 HookBeforeServe 钩子给所有响应加安全头：静态文件（前端资源、/admin/ 入口页）
+// 不经过 s.Use 注册的中间件，钩子对静态文件和接口同样生效。
+func bindSecurityHeaders(s *ghttp.Server) {
+	s.BindHookHandler("/*", ghttp.HookBeforeServe, middleware.SecurityHeaders)
+}
+
 func bindFrontendRoutes(s *ghttp.Server, portalRoot, adminRoot string) {
 	s.SetServerRoot(portalRoot)
 	s.AddStaticPath("/admin", adminRoot)
@@ -776,10 +818,11 @@ var frontendAssetExtensions = map[string]bool{
 }
 
 // serveFrontendFallback 处理没有匹配到路由和静态文件的请求（404 状态处理，在全局中间件之后执行）。
-// 接口路径保留 ResponseHandler 写好的 JSON 404；缺失的静态资源返回 404；其余是前端路由，返回对应入口页。
+// 接口路径保留 ResponseHandler 写好的 JSON 404，站点文件保留处理器写好的 404；缺失的静态资源返回 404；
+// 其余是前端路由，返回对应入口页。
 func serveFrontendFallback(r *ghttp.Request, portalRoot, adminRoot string) {
 	path := r.URL.Path
-	if strings.HasPrefix(path, "/api/") {
+	if strings.HasPrefix(path, "/api/") || isSiteFilePath(path) {
 		return
 	}
 	if frontendAssetExtensions[strings.ToLower(gfile.Ext(path))] {
@@ -798,15 +841,22 @@ func serveFrontendFallback(r *ghttp.Request, portalRoot, adminRoot string) {
 }
 
 // serveFrontendIndex 按 HTML 返回入口页。先清掉中间件已经写入的内容和响应类型（404 时 ResponseHandler 写的 JSON 信封），
-// 入口页不缓存，部署后浏览器总能拿到引用新资源的入口。
+// 入口页不缓存，部署后浏览器总能拿到引用新资源的入口；入口页带 CSP（含页面内联脚本的哈希）。
 func serveFrontendIndex(r *ghttp.Request, root string) bool {
 	indexPath := gfile.Join(root, "index.html")
-	if !gres.Contains(indexPath) && !gfile.Exists(indexPath) {
+	var page []byte
+	switch {
+	case gres.Contains(indexPath):
+		page = gres.GetContent(indexPath)
+	case gfile.Exists(indexPath):
+		page = gfile.GetBytes(indexPath)
+	default:
 		return false
 	}
 	r.Response.ClearBuffer()
 	r.Response.Header().Del("Content-Type")
 	r.Response.Header().Set("Cache-Control", "no-cache")
+	middleware.SetPageContentSecurityPolicy(r, page)
 	r.Response.ServeFile(indexPath)
 	return true
 }

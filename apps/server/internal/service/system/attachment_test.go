@@ -407,19 +407,6 @@ func TestSaveMultipartFileCreatesDestinationExclusively(t *testing.T) {
 	})
 }
 
-func TestAttachmentServiceDoesNotImplementVirusScanning(t *testing.T) {
-	gtest.C(t, func(t *gtest.T) {
-		source, err := os.ReadFile("attachment.go")
-		t.AssertNil(err)
-
-		text := string(source)
-		t.Assert(strings.Contains(text, "upload.scan.clamav"), false)
-		t.Assert(strings.Contains(text, "clamscan"), false)
-		t.Assert(strings.Contains(strings.ToLower(text), "eicar"), false)
-		t.Assert(strings.Contains(text, "scanUploadContent"), false)
-	})
-}
-
 func TestAttachmentWriteLifecycleUsesExplicitTransactionAndCompensation(t *testing.T) {
 	source, err := os.ReadFile("attachment.go")
 	if err != nil {

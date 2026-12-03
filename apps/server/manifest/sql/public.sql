@@ -227,12 +227,14 @@ CREATE TABLE public.tenant_order (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
+    order_type character varying(16) DEFAULT 'platform'::character varying NOT NULL,
     CONSTRAINT tenant_order_pkey PRIMARY KEY (id),
     CONSTRAINT tenant_order_order_no_key UNIQUE (order_no),
     CONSTRAINT chk_tenant_order_amount CHECK (amount_cents >= 0),
     CONSTRAINT chk_tenant_order_months CHECK (months > 0),
     CONSTRAINT chk_tenant_order_status CHECK (status IN (1, 2, 3)),
     CONSTRAINT chk_tenant_order_currency CHECK (currency <> ''),
+    CONSTRAINT chk_tenant_order_type CHECK (order_type IN ('platform', 'renewal')),
     CONSTRAINT chk_tenant_order_not_platform CHECK (tenant_id <> 'default')
 );
 -- public.tenant_package
@@ -419,6 +421,8 @@ CREATE INDEX idx_tenant_invoice_tenant ON public.tenant_invoice USING btree (ten
 CREATE INDEX idx_tenant_order_package ON public.tenant_order USING btree (package_id);
 CREATE INDEX idx_tenant_order_status ON public.tenant_order USING btree (status);
 CREATE INDEX idx_tenant_order_tenant ON public.tenant_order USING btree (tenant_id);
+-- 同一租户同时只能有一笔待支付的续费申请：并发提交时由这个唯一索引兜底。
+CREATE UNIQUE INDEX uk_tenant_order_pending_renewal ON public.tenant_order USING btree (tenant_id) WHERE (order_type = 'renewal' AND status = 1 AND deleted_at IS NULL);
 -- public.tenant_package indexes
 CREATE UNIQUE INDEX uk_tenant_package_code ON public.tenant_package USING btree (code) WHERE (deleted_at IS NULL);
 -- public.job identity locator indexes
@@ -483,6 +487,7 @@ COMMENT ON COLUMN public.tenant_invoice.attachment_id IS '电子发票附件ID';
 COMMENT ON COLUMN public.tenant_invoice.file_url IS '电子发票文件地址';
 COMMENT ON TABLE public.tenant_order IS '租户订单表';
 COMMENT ON COLUMN public.tenant_order.status IS '状态: 1待支付 2已支付 3已关闭';
+COMMENT ON COLUMN public.tenant_order.order_type IS '订单类型: platform平台建单 renewal租户续费申请';
 COMMENT ON TABLE public.tenant_package IS '租户套餐表';
 COMMENT ON TABLE public.agent_identity_locator IS '通用 Agent Bearer token 租户与运行环境定位索引，仅保存公开 token_id 与路由字段，不保存密钥';
 COMMENT ON COLUMN public.tenant_package.max_users IS '最大用户数，0=不限';

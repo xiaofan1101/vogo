@@ -99,6 +99,10 @@ func startRateLimitServer(t *testing.T) string {
 	handler := func(ctx context.Context) (*rateLimitRes, error) {
 		return &rateLimitRes{Marked: statementTimeoutMarked(ctx)}, nil
 	}
+	// 站点根路径下的站点文件和门户入口页按 cmd.go 的方式直接绑定处理器。
+	for _, path := range []string{"/robots.txt", "/sitemap.xml", "/"} {
+		server.BindHandler("GET:"+path, func(r *ghttp.Request) { r.Response.Write("site file") })
+	}
 	server.Group("/api/v1", func(group *ghttp.RouterGroup) {
 		group.Bind(func(ctx context.Context, _ *rateLimitOpenReq) (*rateLimitRes, error) { return handler(ctx) })
 		group.Bind(func(ctx context.Context, _ *rateLimitHealthReq) (*rateLimitRes, error) { return handler(ctx) })
@@ -214,6 +218,40 @@ func TestRateLimitCountsTheExpectedSubjects(t *testing.T) {
 }
 
 // 后台租户额度按租户倍率缩放：中间件按认证出的租户查倍率，账号额度不变，租户额度 = 默认倍率下的额度 × 倍率 / 默认倍率。
+// robots.txt、sitemap.xml 不在 /api 下，但要解析租户、查询公开内容，同样按 portal 只计来源 IP 桶一个键，超限返回 429；
+// 门户入口页等其他根路径路由不计数。
+func TestRateLimitCountsSiteFilesOutsideAPI(t *testing.T) {
+	store := &stubRateStore{}
+	useRateStore(t, store)
+	base := startRateLimitServer(t)
+	client := http.Client{Timeout: 3 * time.Second}
+	for path, keys := range map[string][]int{"/robots.txt": {1}, "/sitemap.xml": {1}, "/": nil} {
+		before := len(store.calls())
+		response, err := client.Get(base + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = response.Body.Close()
+		if response.StatusCode != http.StatusOK {
+			t.Fatalf("%s: status %d", path, response.StatusCode)
+		}
+		if got := store.calls()[before:]; len(got) != len(keys) || (len(got) == 1 && got[0] != keys[0]) {
+			t.Fatalf("%s: counted keys %v, want %v", path, got, keys)
+		}
+	}
+	store.mu.Lock()
+	store.reject = true
+	store.mu.Unlock()
+	response, err := client.Get(base + "/sitemap.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+	if response.StatusCode != http.StatusTooManyRequests || response.Header.Get("Retry-After") == "" {
+		t.Fatalf("rejected sitemap: status=%d retry=%q", response.StatusCode, response.Header.Get("Retry-After"))
+	}
+}
+
 func TestAdminRateLimitScalesTheTenantLimitByTheTenantScale(t *testing.T) {
 	store := &stubRateStore{}
 	useRateStore(t, store)

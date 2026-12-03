@@ -263,7 +263,7 @@ func orderListResponse(output *model.CommerceOrderListOutput) *v1.CommerceOrderL
 			Id: item.Id, OrderNo: item.OrderNo, TenantId: item.TenantId, TenantName: item.TenantName,
 			PackageId: item.PackageId, PackageName: item.PackageName, Subject: item.Subject,
 			AmountCents: item.AmountCents, Currency: item.Currency, Months: item.Months, Status: item.Status,
-			PayMethod: item.PayMethod, PaidAt: item.PaidAt, CreatedAt: item.CreatedAt,
+			PayMethod: item.PayMethod, OrderType: item.OrderType, PaidAt: item.PaidAt, CreatedAt: item.CreatedAt,
 		})
 	}
 	return &v1.CommerceOrderListRes{Items: items, Total: output.Total}

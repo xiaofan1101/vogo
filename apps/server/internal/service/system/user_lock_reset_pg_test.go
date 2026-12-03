@@ -45,8 +45,10 @@ func TestManualLockCanOnlyBeShortenedWithUnlockPermissionPostgres(t *testing.T) 
 	})
 }
 
-// 失败计数的重置点只由解除锁定写入：已经过期的手动锁定截止时间不能清空之前的登录失败。
+// 失败计数的重置点只由解除锁定或重置密码写入：已经过期的手动锁定截止时间不能清空之前的登录失败。
 func TestExpiredManualLockDoesNotResetLoginFailuresPostgres(t *testing.T) {
+	// 这里只验证失败锁定；同一 IP 失败多次后要求的图形验证码由 auth_captcha_pg_test 覆盖。
+	skipLoginCaptcha(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := consts.DefaultTenantId
 		id := utility.GenID()

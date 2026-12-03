@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # vogo-backup.sh 与 vogo-restore.sh 共用的函数，由它们 source，不单独执行。
 # 兼容 bash 3.2（macOS 自带）与 GNU/BSD 工具，便于在开发机上测试；生产宿主机为 Linux。
-# 这里的函数都不接触数据库密码：pg_dump、pg_restore、psql 在 PostgreSQL 容器内经本地套接字以 postgres 身份执行。
+# 这里的函数都不接触数据库密码：pg_dump、pg_restore、psql 经本地套接字以 postgres 身份执行，
+# 位置由 PG_CONTAINER 决定（见 pg_exec）：Docker Compose 部署在 PostgreSQL 容器内，物理机部署在宿主机上。
 
 # 备份目录命名：vogo-YYYYMMDD-HHMMSS（宿主机本地时间）。保留策略只认这个格式，其他文件和目录一律不碰。
 readonly VOGO_BACKUP_NAME_RE='^vogo-[0-9]{8}-[0-9]{6}$'
@@ -53,11 +54,43 @@ require_running_container() {
   [[ "$running" == "true" ]] || die "容器 $container 不存在或未运行（PG_CONTAINER 指定容器名，docker ps 查看）"
 }
 
-# 在 PostgreSQL 容器内执行 psql；SQL 从标准输入读入，输出为无表头、制表符分隔的纯文本。
+# 执行 PostgreSQL 客户端命令，标准输入原样交给它。PG_CONTAINER 非空时在该容器内执行（Docker Compose 部署）；
+# 为空时在宿主机上以操作系统用户 PG_OS_USER（默认 postgres）执行（物理机部署，peer 认证，不需要密码）。
+pg_exec() {
+  if [[ -n "${PG_CONTAINER:-}" ]]; then
+    docker exec -i "$PG_CONTAINER" "$@"
+  else
+    runuser -u "${PG_OS_USER:-postgres}" -- "$@"
+  fi
+}
+
+# pg_exec 的执行位置，写日志用。
+pg_location() {
+  if [[ -n "${PG_CONTAINER:-}" ]]; then
+    printf '容器 %s' "$PG_CONTAINER"
+  else
+    printf '宿主机，用户 %s' "${PG_OS_USER:-postgres}"
+  fi
+}
+
+# 确认 pg_exec 能执行：容器在运行，或宿主机上有 runuser、PostgreSQL 客户端命令和 PG_OS_USER 用户。
+require_postgres() {
+  local command
+  if [[ -n "${PG_CONTAINER:-}" ]]; then
+    require_running_container "$PG_CONTAINER"
+    return
+  fi
+  for command in runuser psql pg_dump pg_restore; do
+    require_command "$command"
+  done
+  id -u "${PG_OS_USER:-postgres}" >/dev/null 2>&1 ||
+    die "操作系统用户 ${PG_OS_USER:-postgres} 不存在（PG_CONTAINER 为空时在宿主机上以 PG_OS_USER 执行 pg_dump）"
+}
+
+# 执行 psql；SQL 从标准输入读入，输出为无表头、制表符分隔的纯文本。
 pg_query() {
   local database="$1"
-  docker exec -i "$PG_CONTAINER" psql -X -q -A -t -F "$(printf '\t')" -v ON_ERROR_STOP=1 \
-    -U "$PG_USER" -d "$database"
+  pg_exec psql -X -q -A -t -F "$(printf '\t')" -v ON_ERROR_STOP=1 -U "$PG_USER" -d "$database"
 }
 
 sha256_write() {

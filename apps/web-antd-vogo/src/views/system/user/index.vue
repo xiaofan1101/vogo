@@ -23,6 +23,7 @@ import {
   unlockUserApi,
   type UserApi,
 } from '#/api/system/user';
+import { resetUserMfaApi } from '#/api/system/user-mfa';
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
@@ -354,6 +355,18 @@ function handleUnlock(record: UserApi.Item) {
   });
 }
 
+function handleResetMfa(record: UserApi.Item) {
+  Modal.confirm({
+    title: $t('system.texts.resetMfa'),
+    content: $t('system.texts.resetMfaConfirm', { arg0: record.username }),
+    async onOk() {
+      await resetUserMfaApi(record.id);
+      message.success($t('system.texts.mfaReset'));
+      await loadData();
+    },
+  });
+}
+
 async function handleExport() {
   exporting.value = true;
   try {
@@ -673,6 +686,17 @@ onMounted(loadSearchOptions);
               @click="handleUnlock(record)"
             >
               {{ $t('system.texts.unlock') }}
+            </a-button>
+            <!-- 与锁定相同：不能重置自己的，非平台超管不能重置平台超管的；自己的二次验证在个人中心关闭。 -->
+            <a-button
+              v-if="record.mfaEnabled"
+              v-access:code="'system:user:resetMfa'"
+              :disabled="isManualLockDisabled(record)"
+              size="small"
+              type="link"
+              @click="handleResetMfa(record)"
+            >
+              {{ $t('system.texts.resetMfa') }}
             </a-button>
             <a-button
               v-access:code="'system:user:delete'"

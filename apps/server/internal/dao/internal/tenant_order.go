@@ -39,6 +39,7 @@ type TenantOrderColumns struct {
 	CreatedAt   string //
 	UpdatedAt   string //
 	DeletedAt   string //
+	OrderType   string // 订单类型: platform平台建单 renewal租户续费申请
 }
 
 // tenantOrderColumns holds the columns for the table tenant_order.
@@ -61,6 +62,7 @@ var tenantOrderColumns = TenantOrderColumns{
 	CreatedAt:   "created_at",
 	UpdatedAt:   "updated_at",
 	DeletedAt:   "deleted_at",
+	OrderType:   "order_type",
 }
 
 // NewTenantOrderDao creates and returns a new DAO object for table data access.

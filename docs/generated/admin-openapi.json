@@ -2150,6 +2150,9 @@
           "orderNo": {
             "type": "string"
           },
+          "orderType": {
+            "type": "string"
+          },
           "packageId": {
             "type": "string"
           },
@@ -3287,8 +3290,35 @@
         "properties": {},
         "type": "object"
       },
+      "admin.common.LoginMfaReq": {
+        "properties": {
+          "code": {
+            "maxLength": 16,
+            "type": "string"
+          },
+          "ticket": {
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "ticket"
+        ],
+        "type": "object"
+      },
       "admin.common.LoginReq": {
         "properties": {
+          "captchaAnswer": {
+            "description": "图形验证码答案，不区分大小写",
+            "maxLength": 16,
+            "type": "string"
+          },
+          "captchaId": {
+            "description": "图形验证码 ID（GET /api/v1/captcha 返回）",
+            "maxLength": 64,
+            "type": "string"
+          },
           "password": {
             "maxLength": 128,
             "type": "string"
@@ -3315,6 +3345,18 @@
             "type": "string"
           },
           "avatar": {
+            "type": "string"
+          },
+          "mfaRequired": {
+            "description": "密码正确但账号开启了二次验证，需要再提交动态码或恢复码",
+            "type": "boolean"
+          },
+          "mfaSetupRequired": {
+            "description": "租户要求开启二次验证而账号尚未绑定，登录后只能先去绑定",
+            "type": "boolean"
+          },
+          "mfaTicket": {
+            "description": "二次验证票据，5 分钟内有效，最多尝试 5 次",
             "type": "string"
           },
           "mustChangePassword": {
@@ -3347,6 +3389,106 @@
       },
       "admin.common.LogoutRes": {
         "properties": {},
+        "type": "object"
+      },
+      "admin.common.PasswordResetOptionsReq": {
+        "properties": {
+          "tenantId": {
+            "default": "default",
+            "maxLength": 32,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.common.PasswordResetOptionsRes": {
+        "properties": {
+          "email": {
+            "type": "boolean"
+          },
+          "sms": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "admin.common.PasswordResetReq": {
+        "properties": {
+          "code": {
+            "maxLength": 6,
+            "minLength": 6,
+            "type": "string"
+          },
+          "newPassword": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "tenantId": {
+            "default": "default",
+            "maxLength": 32,
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "newPassword",
+          "username"
+        ],
+        "type": "object"
+      },
+      "admin.common.PasswordResetRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.common.PasswordResetSendCodeReq": {
+        "properties": {
+          "captchaAnswer": {
+            "description": "图形验证码答案，不区分大小写",
+            "maxLength": 16,
+            "type": "string"
+          },
+          "captchaId": {
+            "description": "图形验证码 ID（GET /api/v1/captcha 返回）",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "channel": {
+            "enum": [
+              "email",
+              "sms"
+            ],
+            "type": "string"
+          },
+          "tenantId": {
+            "default": "default",
+            "maxLength": 32,
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel",
+          "username"
+        ],
+        "type": "object"
+      },
+      "admin.common.PasswordResetSendCodeRes": {
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "retryAfterSeconds": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
         "type": "object"
       },
       "admin.common.UnlockScreenReq": {
@@ -13453,6 +13595,14 @@
       },
       "admin.monitor.RuntimeInfo": {
         "properties": {
+          "buildTime": {
+            "description": "构建时间（UTC，RFC 3339），未注入为 dev",
+            "type": "string"
+          },
+          "commit": {
+            "description": "构建所用的 Git 提交哈希，未注入为 dev；镜像构建未传 VOGO_COMMIT 时为 unknown",
+            "type": "string"
+          },
           "cpuNum": {
             "format": "int32",
             "type": "integer"
@@ -13467,6 +13617,10 @@
           "uptime": {
             "format": "int64",
             "type": "integer"
+          },
+          "version": {
+            "description": "Server 发布版本，构建时注入，未注入为 dev",
+            "type": "string"
           }
         },
         "type": "object"
@@ -16181,6 +16335,10 @@
           "homePath": {
             "type": "string"
           },
+          "mfaSetupRequired": {
+            "description": "租户要求开启二次验证而账号尚未绑定，需先到个人中心绑定",
+            "type": "boolean"
+          },
           "mustChangePassword": {
             "type": "boolean"
           },
@@ -17691,6 +17849,9 @@
           "status": {
             "format": "int32",
             "type": "integer"
+          },
+          "tenantBaseline": {
+            "type": "boolean"
           },
           "title": {
             "type": "string"
@@ -21189,6 +21350,10 @@
             "nullable": true,
             "type": "string"
           },
+          "mfaEnabled": {
+            "description": "是否已开启二次验证",
+            "type": "boolean"
+          },
           "phone": {
             "type": "string"
           },
@@ -21362,6 +21527,149 @@
         "properties": {},
         "type": "object"
       },
+      "admin.system.UserMfaDisableReq": {
+        "properties": {
+          "code": {
+            "maxLength": 16,
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "password"
+        ],
+        "type": "object"
+      },
+      "admin.system.UserMfaDisableRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.UserMfaEnableReq": {
+        "properties": {
+          "code": {
+            "maxLength": 16,
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "admin.system.UserMfaEnableRes": {
+        "properties": {
+          "recoveryCodes": {
+            "description": "10 个恢复码，每个只能用一次，服务端只保存哈希",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.UserMfaRecoveryCodesReq": {
+        "properties": {
+          "code": {
+            "maxLength": 16,
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "admin.system.UserMfaRecoveryCodesRes": {
+        "properties": {
+          "recoveryCodes": {
+            "description": "10 个恢复码，每个只能用一次，服务端只保存哈希",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.UserMfaResetReq": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "admin.system.UserMfaResetRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.UserMfaSetupReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.UserMfaSetupRes": {
+        "properties": {
+          "account": {
+            "description": "验证器里显示的账号（用户名@租户）",
+            "type": "string"
+          },
+          "issuer": {
+            "description": "验证器里显示的发行方（系统名称）",
+            "type": "string"
+          },
+          "otpauthUri": {
+            "description": "验证器扫码用的 otpauth 链接",
+            "type": "string"
+          },
+          "secret": {
+            "description": "无法扫码时手动输入的 Base32 密钥",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.UserMfaStatusReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.UserMfaStatusRes": {
+        "properties": {
+          "available": {
+            "description": "账号能否使用二次验证；企业身份源账号为 false",
+            "type": "boolean"
+          },
+          "enabled": {
+            "description": "是否已开启",
+            "type": "boolean"
+          },
+          "enabledAt": {
+            "description": "开启时间",
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "recoveryCodesRemaining": {
+            "description": "剩余可用的恢复码个数",
+            "format": "int32",
+            "type": "integer"
+          },
+          "required": {
+            "description": "租户是否要求开启",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "admin.system.UserPreferencesReq": {
         "properties": {},
         "type": "object"
@@ -21531,6 +21839,406 @@
       },
       "admin.tenant.AuditInfo": {
         "$ref": "#/components/schemas/admin.common.AuditInfo"
+      },
+      "admin.tenant.PendingRenewal": {
+        "properties": {
+          "amountCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "months": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "orderNo": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.tenant.RenewalOption": {
+        "properties": {
+          "amountCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "months": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "admin.tenant.SubscriptionModule": {
+        "properties": {
+          "icon": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.tenant.SubscriptionOrderCancelReq": {
+        "properties": {
+          "orderId": {
+            "maxLength": 32,
+            "type": "string"
+          }
+        },
+        "required": [
+          "orderId"
+        ],
+        "type": "object"
+      },
+      "admin.tenant.SubscriptionOrderCancelRes": {
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "status": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "admin.tenant.SubscriptionOrderItem": {
+        "properties": {
+          "amountCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "months": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "orderNo": {
+            "type": "string"
+          },
+          "orderType": {
+            "description": "platform 平台建单、renewal 续费申请",
+            "type": "string"
+          },
+          "packageName": {
+            "type": "string"
+          },
+          "paidAt": {
+            "type": "string"
+          },
+          "payMethod": {
+            "type": "string"
+          },
+          "status": {
+            "description": "1 待支付、2 已支付、3 已关闭",
+            "format": "int32",
+            "type": "integer"
+          },
+          "subject": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.tenant.SubscriptionOrderListReq": {
+        "properties": {
+          "page": {
+            "default": 1,
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "pageSize": {
+            "default": 10,
+            "format": "int32",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "status": {
+            "description": "0 全部、1 待支付、2 已支付、3 已关闭",
+            "enum": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "admin.tenant.SubscriptionOrderListRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/admin.tenant.SubscriptionOrderItem"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "admin.tenant.SubscriptionOverviewReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.tenant.SubscriptionOverviewRes": {
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "expireAt": {
+            "description": "到期时间（UTC，RFC3339），空表示长期有效",
+            "type": "string"
+          },
+          "graceDays": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "graceEndsAt": {
+            "description": "宽限期结束时间，只在宽限期返回",
+            "type": "string"
+          },
+          "lifecycle": {
+            "description": "active 正常、expiring 即将到期（7 天内）、expired 已过期、grace 宽限期、disabled 已停用",
+            "type": "string"
+          },
+          "modules": {
+            "items": {
+              "$ref": "#/components/schemas/admin.tenant.SubscriptionModule"
+            },
+            "type": "array"
+          },
+          "monthlyPriceCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "offlinePaymentInstruction": {
+            "description": "平台填写的线下收款说明（纯文本）",
+            "type": "string"
+          },
+          "packageId": {
+            "type": "string"
+          },
+          "packageName": {
+            "type": "string"
+          },
+          "pendingRenewal": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/admin.tenant.PendingRenewal"
+              }
+            ],
+            "description": "待支付的续费申请，没有时为 null",
+            "nullable": true
+          },
+          "quotas": {
+            "items": {
+              "$ref": "#/components/schemas/admin.tenant.SubscriptionQuota"
+            },
+            "type": "array"
+          },
+          "readOnly": {
+            "description": "已过期和宽限期只读，只能查看和申请续费",
+            "type": "boolean"
+          },
+          "remainingDays": {
+            "description": "剩余天数，向上取整；长期有效时为 null，已过期为 0",
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "renewalOptions": {
+            "description": "可选续费时长和服务端计算的金额；没有套餐时为空",
+            "items": {
+              "$ref": "#/components/schemas/admin.tenant.RenewalOption"
+            },
+            "type": "array"
+          },
+          "status": {
+            "description": "租户状态：1 正常 2 停用 3 已过期 4 宽限期",
+            "format": "int32",
+            "type": "integer"
+          },
+          "tenantId": {
+            "type": "string"
+          },
+          "tenantName": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.tenant.SubscriptionQuota": {
+        "properties": {
+          "currentUsage": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "key": {
+            "description": "max_users 用户数、max_storage 存储 MB、rate_limit_scale 后台限流倍率",
+            "type": "string"
+          },
+          "limit": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "percent": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "warnLevel": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.tenant.SubscriptionRenewReq": {
+        "properties": {
+          "months": {
+            "enum": [
+              1,
+              3,
+              6,
+              12
+            ],
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "months"
+        ],
+        "type": "object"
+      },
+      "admin.tenant.SubscriptionRenewRes": {
+        "properties": {
+          "amountCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "months": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "orderId": {
+            "type": "string"
+          },
+          "orderNo": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.tenant.TenantAdminItem": {
+        "properties": {
+          "isTenantAdmin": {
+            "type": "boolean"
+          },
+          "realName": {
+            "type": "string"
+          },
+          "status": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.tenant.TenantAdminListReq": {
+        "properties": {
+          "tenantId": {
+            "maxLength": 32,
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenantId"
+        ],
+        "type": "object"
+      },
+      "admin.tenant.TenantAdminListRes": {
+        "properties": {
+          "fallbackAll": {
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/admin.tenant.TenantAdminItem"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "admin.tenant.TenantAdminPasswordResetReq": {
+        "properties": {
+          "tenantId": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "userId": {
+            "minimum": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenantId",
+          "userId"
+        ],
+        "type": "object"
+      },
+      "admin.tenant.TenantAdminPasswordResetRes": {
+        "properties": {
+          "mfaCleared": {
+            "description": "账号原来开启了二次验证，已随重置一并清除；需提醒本人登录后重新开启",
+            "type": "boolean"
+          },
+          "temporaryPassword": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "type": "object"
       },
       "admin.tenant.TenantBackupDownloadReq": {
         "properties": {
@@ -22649,6 +23357,23 @@
         "properties": {},
         "type": "object"
       },
+      "api.captcha.v1.CaptchaReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "api.captcha.v1.CaptchaRes": {
+        "properties": {
+          "captchaId": {
+            "description": "验证码 ID，随登录请求一起提交",
+            "type": "string"
+          },
+          "image": {
+            "description": "验证码图片，data:image/png;base64 格式",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "api.config.v1.ClientNotification": {
         "properties": {
           "namespaceName": {
@@ -23316,13 +24041,43 @@
         },
         "type": "object"
       },
+      "api.health.v1.HealthChecks": {
+        "properties": {
+          "database": {
+            "description": "数据库 SELECT 1：ok 或 fail",
+            "type": "string"
+          },
+          "redis": {
+            "description": "Redis PING：ok 或 fail",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "api.health.v1.HealthReq": {
         "properties": {},
         "type": "object"
       },
       "api.health.v1.HealthRes": {
         "properties": {
+          "checks": {
+            "$ref": "#/components/schemas/api.health.v1.HealthChecks"
+          },
           "status": {
+            "description": "ok：全部依赖可用；unavailable：至少一项不可用（HTTP 503）",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "api.health.v1.LiveReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "api.health.v1.LiveRes": {
+        "properties": {
+          "status": {
+            "description": "固定为 ok",
             "type": "string"
           }
         },
@@ -24185,6 +24940,117 @@
         },
         "type": "object"
       },
+      "api.member.v1.PasswordForgotOptionsReq": {
+        "properties": {
+          "tenantId": {
+            "maxLength": 32,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "api.member.v1.PasswordForgotOptionsRes": {
+        "properties": {
+          "email": {
+            "type": "boolean"
+          },
+          "sms": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "api.member.v1.PasswordForgotResetReq": {
+        "properties": {
+          "channel": {
+            "enum": [
+              "sms",
+              "email"
+            ],
+            "type": "string"
+          },
+          "code": {
+            "maxLength": 6,
+            "minLength": 6,
+            "type": "string"
+          },
+          "newPassword": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "phone": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "tenantId": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel",
+          "code",
+          "newPassword"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.PasswordForgotResetRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "api.member.v1.PasswordForgotSendReq": {
+        "properties": {
+          "captchaAnswer": {
+            "description": "图形验证码答案，不区分大小写",
+            "maxLength": 16,
+            "type": "string"
+          },
+          "captchaId": {
+            "description": "图形验证码 ID（GET /api/v1/captcha 返回）",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "channel": {
+            "enum": [
+              "sms",
+              "email"
+            ],
+            "type": "string"
+          },
+          "phone": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "tenantId": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.PasswordForgotSendRes": {
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "retryAfterSeconds": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "api.member.v1.PhoneBindReq": {
         "properties": {
           "challengeId": {
@@ -24321,6 +25187,16 @@
       },
       "api.member.v1.PortalMemberLoginReq": {
         "properties": {
+          "captchaAnswer": {
+            "description": "图形验证码答案，不区分大小写",
+            "maxLength": 16,
+            "type": "string"
+          },
+          "captchaId": {
+            "description": "图形验证码 ID（GET /api/v1/captcha 返回）",
+            "maxLength": 64,
+            "type": "string"
+          },
           "password": {
             "maxLength": 128,
             "type": "string"
@@ -28106,6 +28982,206 @@
         "x-response-type": "FieldAccessRes"
       }
     },
+    "/api/v1/admin/auth/forgot-password/options": {
+      "get": {
+        "operationId": "PasswordResetOptions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tenantId",
+            "required": false,
+            "schema": {
+              "default": "default",
+              "maxLength": 32,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.common.PasswordResetOptionsRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "找回密码可用方式",
+        "tags": [
+          "认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "PasswordResetOptionsReq",
+        "x-response-type": "PasswordResetOptionsRes"
+      }
+    },
+    "/api/v1/admin/auth/forgot-password/reset": {
+      "post": {
+        "operationId": "PasswordReset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.common.PasswordResetReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.common.PasswordResetRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "用验证码重置密码",
+        "tags": [
+          "认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "PasswordResetReq",
+        "x-response-type": "PasswordResetRes"
+      }
+    },
+    "/api/v1/admin/auth/forgot-password/send-code": {
+      "post": {
+        "operationId": "PasswordResetSendCode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.common.PasswordResetSendCodeReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.common.PasswordResetSendCodeRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "发送找回密码验证码",
+        "tags": [
+          "认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "PasswordResetSendCodeReq",
+        "x-response-type": "PasswordResetSendCodeRes"
+      }
+    },
     "/api/v1/admin/auth/identity/authorize": {
       "post": {
         "operationId": "IdentityAuthorize",
@@ -28553,6 +29629,72 @@
         "x-permission": "exempt",
         "x-request-type": "LogoutReq",
         "x-response-type": "LogoutRes"
+      }
+    },
+    "/api/v1/admin/auth/mfa/verify": {
+      "post": {
+        "operationId": "LoginMfa",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.common.LoginMfaReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.common.LoginRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "登录二次验证",
+        "tags": [
+          "认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "LoginMfaReq",
+        "x-response-type": "LoginRes"
       }
     },
     "/api/v1/admin/auth/unlock": {
@@ -59782,6 +60924,189 @@
         "x-response-type": "TenantPackageSyncPreviewRes"
       }
     },
+    "/api/v1/admin/platform/tenant/admin-password/reset": {
+      "post": {
+        "operationId": "TenantAdminPasswordReset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.tenant.TenantAdminPasswordResetReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.tenant.TenantAdminPasswordResetRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "重置租户管理员密码",
+        "tags": [
+          "租户管理"
+        ],
+        "x-permission": "tenant:admin-password:reset",
+        "x-request-type": "TenantAdminPasswordResetReq",
+        "x-response-type": "TenantAdminPasswordResetRes"
+      }
+    },
+    "/api/v1/admin/platform/tenant/admins": {
+      "get": {
+        "operationId": "TenantAdminList",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tenantId",
+            "required": true,
+            "schema": {
+              "maxLength": 32,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.tenant.TenantAdminListRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "列出租户管理员",
+        "tags": [
+          "租户管理"
+        ],
+        "x-permission": "tenant:admin-password:reset",
+        "x-request-type": "TenantAdminListReq",
+        "x-response-type": "TenantAdminListRes"
+      }
+    },
     "/api/v1/admin/platform/tenant/delete": {
       "post": {
         "operationId": "TenantDelete",
@@ -64355,6 +65680,391 @@
         "x-response-type": "StorageConfigUsageRes"
       }
     },
+    "/api/v1/admin/subscription/order/cancel": {
+      "post": {
+        "operationId": "SubscriptionOrderCancel",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.tenant.SubscriptionOrderCancelReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.tenant.SubscriptionOrderCancelRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "取消待支付的续费申请",
+        "tags": [
+          "我的套餐"
+        ],
+        "x-permission": "system:subscription:cancel",
+        "x-request-type": "SubscriptionOrderCancelReq",
+        "x-response-type": "SubscriptionOrderCancelRes"
+      }
+    },
+    "/api/v1/admin/subscription/order/list": {
+      "get": {
+        "operationId": "SubscriptionOrderList",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "format": "int32",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "description": "0 全部、1 待支付、2 已支付、3 已关闭",
+              "enum": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.tenant.SubscriptionOrderListRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "查看本租户的订单",
+        "tags": [
+          "我的套餐"
+        ],
+        "x-permission": "system:subscription:view",
+        "x-request-type": "SubscriptionOrderListReq",
+        "x-response-type": "SubscriptionOrderListRes"
+      }
+    },
+    "/api/v1/admin/subscription/overview": {
+      "get": {
+        "operationId": "SubscriptionOverview",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.tenant.SubscriptionOverviewRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "查看本租户的套餐、到期和配额",
+        "tags": [
+          "我的套餐"
+        ],
+        "x-permission": "system:subscription:view",
+        "x-request-type": "SubscriptionOverviewReq",
+        "x-response-type": "SubscriptionOverviewRes"
+      }
+    },
+    "/api/v1/admin/subscription/renew": {
+      "post": {
+        "operationId": "SubscriptionRenew",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.tenant.SubscriptionRenewReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.tenant.SubscriptionRenewRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "申请续费（创建待支付的线下收款订单）",
+        "tags": [
+          "我的套餐"
+        ],
+        "x-permission": "system:subscription:renew",
+        "x-request-type": "SubscriptionRenewReq",
+        "x-response-type": "SubscriptionRenewRes"
+      }
+    },
     "/api/v1/admin/user/change-password": {
       "post": {
         "operationId": "UserChangePassword",
@@ -65190,6 +66900,532 @@
         "x-permission": "system:user:lock",
         "x-request-type": "UserLockReq",
         "x-response-type": "UserLockRes"
+      }
+    },
+    "/api/v1/admin/user/mfa": {
+      "get": {
+        "operationId": "UserMfaStatus",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.UserMfaStatusRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "查看当前账号的二次验证状态",
+        "tags": [
+          "用户"
+        ],
+        "x-permission": "exempt",
+        "x-request-type": "UserMfaStatusReq",
+        "x-response-type": "UserMfaStatusRes"
+      }
+    },
+    "/api/v1/admin/user/mfa/disable": {
+      "post": {
+        "operationId": "UserMfaDisable",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.UserMfaDisableReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.UserMfaDisableRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "关闭二次验证",
+        "tags": [
+          "用户"
+        ],
+        "x-permission": "exempt",
+        "x-request-type": "UserMfaDisableReq",
+        "x-response-type": "UserMfaDisableRes"
+      }
+    },
+    "/api/v1/admin/user/mfa/enable": {
+      "post": {
+        "operationId": "UserMfaEnable",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.UserMfaEnableReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.UserMfaEnableRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "开启二次验证",
+        "tags": [
+          "用户"
+        ],
+        "x-permission": "exempt",
+        "x-request-type": "UserMfaEnableReq",
+        "x-response-type": "UserMfaEnableRes"
+      }
+    },
+    "/api/v1/admin/user/mfa/recovery-codes": {
+      "post": {
+        "operationId": "UserMfaRecoveryCodes",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.UserMfaRecoveryCodesReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.UserMfaRecoveryCodesRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "重新生成二次验证恢复码",
+        "tags": [
+          "用户"
+        ],
+        "x-permission": "exempt",
+        "x-request-type": "UserMfaRecoveryCodesReq",
+        "x-response-type": "UserMfaRecoveryCodesRes"
+      }
+    },
+    "/api/v1/admin/user/mfa/reset": {
+      "post": {
+        "operationId": "UserMfaReset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.UserMfaResetReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.UserMfaResetRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "重置用户的二次验证",
+        "tags": [
+          "用户管理"
+        ],
+        "x-permission": "system:user:resetMfa",
+        "x-request-type": "UserMfaResetReq",
+        "x-response-type": "UserMfaResetRes"
+      }
+    },
+    "/api/v1/admin/user/mfa/setup": {
+      "post": {
+        "operationId": "UserMfaSetup",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.UserMfaSetupRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "开始绑定二次验证",
+        "tags": [
+          "用户"
+        ],
+        "x-permission": "exempt",
+        "x-request-type": "UserMfaSetupReq",
+        "x-response-type": "UserMfaSetupRes"
       }
     },
     "/api/v1/admin/user/notification-preferences": {
@@ -66029,6 +68265,62 @@
         "x-response-type": "DownloadRes"
       }
     },
+    "/api/v1/captcha": {
+      "get": {
+        "operationId": "Captcha",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.captcha.v1.CaptchaRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "获取图形验证码",
+        "tags": [
+          "认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "CaptchaReq",
+        "x-response-type": "CaptchaRes"
+      }
+    },
     "/api/v1/cms/article/detail": {
       "get": {
         "operationId": "PortalArticleDetail",
@@ -66832,23 +69124,65 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/SuccessResponse"
-                    },
-                    {
-                      "properties": {
-                        "data": {
-                          "$ref": "#/components/schemas/api.health.v1.HealthRes"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
+                  "$ref": "#/components/schemas/api.health.v1.HealthRes"
                 }
               }
             },
-            "description": "请求成功"
+            "description": "检查通过"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.health.v1.HealthRes"
+                }
+              }
+            },
+            "description": "数据库或 Redis 不可用，正文结构与 200 相同"
+          }
+        },
+        "summary": "就绪检查（数据库、Redis）",
+        "tags": [
+          "系统"
+        ],
+        "x-permission": "public",
+        "x-request-type": "HealthReq",
+        "x-response-type": "HealthRes"
+      }
+    },
+    "/api/v1/health/live": {
+      "get": {
+        "operationId": "Live",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.health.v1.LiveRes"
+                }
+              }
+            },
+            "description": "检查通过"
           },
           "400": {
             "content": {
@@ -66871,13 +69205,13 @@
             "description": "服务器内部错误"
           }
         },
-        "summary": "健康检查",
+        "summary": "存活检查",
         "tags": [
           "系统"
         ],
         "x-permission": "public",
-        "x-request-type": "HealthReq",
-        "x-response-type": "HealthRes"
+        "x-request-type": "LiveReq",
+        "x-response-type": "LiveRes"
       }
     },
     "/api/v1/job/trigger": {
@@ -68578,6 +70912,205 @@
         "x-permission": "public",
         "x-request-type": "ChangePasswordReq",
         "x-response-type": "ChangePasswordRes"
+      }
+    },
+    "/api/v1/member/password/forgot/options": {
+      "get": {
+        "operationId": "PasswordForgotOptions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tenantId",
+            "required": false,
+            "schema": {
+              "maxLength": 32,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.PasswordForgotOptionsRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "会员找回密码可用方式",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "PasswordForgotOptionsReq",
+        "x-response-type": "PasswordForgotOptionsRes"
+      }
+    },
+    "/api/v1/member/password/forgot/reset": {
+      "post": {
+        "operationId": "PasswordForgotReset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.member.v1.PasswordForgotResetReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.PasswordForgotResetRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "会员用验证码重置密码",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "PasswordForgotResetReq",
+        "x-response-type": "PasswordForgotResetRes"
+      }
+    },
+    "/api/v1/member/password/forgot/send": {
+      "post": {
+        "operationId": "PasswordForgotSend",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.member.v1.PasswordForgotSendReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.PasswordForgotSendRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "发送会员找回密码验证码",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "PasswordForgotSendReq",
+        "x-response-type": "PasswordForgotSendRes"
       }
     },
     "/api/v1/member/password/set": {

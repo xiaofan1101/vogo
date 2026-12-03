@@ -20,8 +20,9 @@ type SecretBinding struct {
 	Env string
 }
 
-// secretBindings 列出可由环境变量覆盖的配置项。任务中心、Agent 中心的根密钥和会员身份哈希密钥
-// 一直只从各自的环境变量读取（VOGO_JOB_CENTER_AES_KEY、VOGO_AGENT_MANAGER_AES_KEY、VOGO_MEMBER_IDENTITY_HASH_KEY），不在此表。
+// secretBindings 列出可由环境变量覆盖的配置项。任务中心、Agent 中心、二次验证的根密钥和会员身份哈希密钥
+// 一直只从各自的环境变量读取（VOGO_JOB_CENTER_AES_KEY、VOGO_AGENT_MANAGER_AES_KEY、VOGO_ACCOUNT_MFA_AES_KEY、
+// VOGO_MEMBER_IDENTITY_HASH_KEY），不在此表。
 var secretBindings = []SecretBinding{
 	{Key: "jwt.accessSecret", Env: "VOGO_JWT_ACCESS_SECRET"},
 	{Key: "jwt.memberAccessSecret", Env: "VOGO_JWT_MEMBER_ACCESS_SECRET"},

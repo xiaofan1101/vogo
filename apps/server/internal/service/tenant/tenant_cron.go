@@ -16,6 +16,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
 	notificationservice "vogo/internal/service/notification"
+	"vogo/internal/service/notification/inbox"
 	"vogo/internal/tenancy"
 )
 
@@ -115,6 +116,8 @@ type expiryReminderTenant struct {
 func (s *sTenantCron) notifyExpiringTenant(ctx context.Context, tenant expiryReminderTenant, now, deadline time.Time) (bool, error) {
 	handled := false
 	ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: tenant.Id})
+	message := newExpiryReminderMessage(tenant)
+	var firstDelivered []expiryReminderContact
 	err := tenancy.Service().WithTenantContext(ctx, tenant.Id, func(ctx context.Context, tx gdb.TX) error {
 		// Renewal or disablement between discovery and delivery cancels this snapshot.
 		current, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Fields("id").Where(do.Tenant{Id: tenant.Id, Status: consts.TenantStatusEnabled, ExpireAt: tenant.ExpireAt}).WhereGT("expire_at", now).WhereLTE("expire_at", deadline).Lock(gdb.LockForShare).One()
@@ -128,28 +131,45 @@ func (s *sTenantCron) notifyExpiringTenant(ctx context.Context, tenant expiryRem
 		if tenant.Id == consts.DefaultTenantId {
 			codes = []string{consts.RoleCodePlatformSuperAdmin, consts.RoleCodePlatformAdmin}
 		}
-		recipients, err := dao.AdminUser.Ctx(ctx).TX(tx).As("u").Distinct().Fields("u.id").
-			InnerJoin("admin_user_role ur", "ur.tenant_id=u.tenant_id AND ur.user_id=u.id AND ur.deleted_at IS NULL").
-			InnerJoin("admin_role r", "r.tenant_id=ur.tenant_id AND r.id=ur.role_id AND r.deleted_at IS NULL").
-			Where("u.tenant_id", tenant.Id).Where("u.status", 1).Where("r.status", 1).Where("r.is_builtin", true).WhereIn("r.code", codes).
-			Where("(u.valid_from IS NULL OR u.valid_from <= ?)", now).Where("(u.valid_until IS NULL OR u.valid_until > ?)", now).
-			Where("(r.valid_from IS NULL OR r.valid_from <= ?)", now).Where("(r.valid_until IS NULL OR r.valid_until > ?)", now).Order("u.id").Array()
-		if err != nil {
+		var recipients []expiryReminderContact
+		if err = inbox.ActiveBuiltinRoleUsers(ctx, tx, tenant.Id, codes, now).
+			Fields("u.id, u.email, u.phone, u.notification_preferences").Scan(&recipients); err != nil && !dbmodel.IsNoRows(err) {
 			return err
 		}
 		if len(recipients) == 0 {
 			return fmt.Errorf("租户没有可用的管理员接收人")
 		}
+		firstDelivered = firstDelivered[:0]
 		for _, user := range recipients {
-			key := fmt.Sprintf("tenant-expiry:7d:%s:%d", tenant.ExpireAt.Time.UTC().Format(time.RFC3339Nano), user.Int64())
-			title := "租户即将到期提醒"
-			content := fmt.Sprintf("您的租户「%s」将于 %s 到期，请及时续费以免影响正常使用。", tenant.Name, tenant.ExpireAt.Time.UTC().Format("2006-01-02 15:04 UTC"))
-			if err = notificationservice.Notice().RecordSystemInbox(ctx, tenant.Id, "system", key, user.Int64(), title, content); err != nil {
+			key := fmt.Sprintf("tenant-expiry:7d:%s:%d", tenant.ExpireAt.Time.UTC().Format(time.RFC3339Nano), user.Id)
+			created, err := notificationservice.Notice().RecordSystemInboxOnce(ctx, tenant.Id, "system", key, user.Id, message.Title, message.Content)
+			if err != nil {
 				return err
+			}
+			// 只有第一次写入站内信的接收人才发邮件和短信；重试和并发执行遇到已有站内信时不重复发送。
+			if created {
+				firstDelivered = append(firstDelivered, user)
 			}
 		}
 		handled = true
 		return nil
 	})
-	return handled, err
+	if err != nil {
+		return false, err
+	}
+	dispatchExpiryReminder(ctx, tenant.Id, message, firstDelivered)
+	return handled, nil
+}
+
+// newExpiryReminderMessage 生成到期提醒的标题和正文，站内信、邮件、短信共用；时间统一按 UTC 显示。
+func newExpiryReminderMessage(tenant expiryReminderTenant) expiryReminderMessage {
+	expireAt := tenant.ExpireAt.Time.UTC()
+	expireText := expireAt.Format("2006-01-02 15:04 UTC")
+	return expiryReminderMessage{
+		TenantName: tenant.Name,
+		ExpireAt:   expireAt,
+		ExpireText: expireText,
+		Title:      "租户即将到期提醒",
+		Content:    fmt.Sprintf("您的租户「%s」将于 %s 到期，请及时续费以免影响正常使用。", tenant.Name, expireText),
+	}
 }

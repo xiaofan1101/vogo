@@ -336,10 +336,12 @@ type MemberPortalRegisterInput struct {
 }
 
 type MemberPortalLoginInput struct {
-	TenantId string
-	Host     string
-	Username string
-	Password string
+	TenantId      string
+	Host          string
+	Username      string
+	Password      string
+	CaptchaId     string
+	CaptchaAnswer string
 }
 
 type MemberPortalLoginOutput struct {

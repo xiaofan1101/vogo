@@ -15,7 +15,7 @@ const expectations = [
     view: '../tenant/package/index.vue',
   },
   {
-    codes: ['tenant:edit', 'tenant:status', 'tenant:renew'],
+    codes: ['tenant:edit', 'tenant:status', 'tenant:renew', 'tenant:admin-password:reset'],
     view: '../tenant/list/index.vue',
   },
   {

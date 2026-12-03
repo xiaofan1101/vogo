@@ -14,6 +14,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/bizctx"
+	"vogo/internal/buildinfo"
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	systemservice "vogo/internal/service/system"
@@ -63,6 +64,9 @@ func (s *sMonitor) GetServerInfo(ctx context.Context) (*model.ServerInfoOutput, 
 			Arch:     runtime.GOARCH,
 		},
 		Runtime: model.RuntimeInfo{
+			Version:      buildinfo.Version,
+			Commit:       buildinfo.Commit,
+			BuildTime:    buildinfo.BuildTime,
 			GoVersion:    runtime.Version(),
 			GoroutineNum: runtime.NumGoroutine(),
 			CpuNum:       runtime.NumCPU(),

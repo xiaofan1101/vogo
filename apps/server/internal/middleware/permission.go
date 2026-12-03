@@ -87,6 +87,7 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/user/reset-password": {codes: []string{"system:user:resetPwd"}},
 	"POST /admin/user/lock":           {codes: []string{"system:user:lock"}},
 	"POST /admin/user/unlock":         {codes: []string{"system:user:unlock"}},
+	"POST /admin/user/mfa/reset":      {codes: []string{"system:user:resetMfa"}},
 	"POST /admin/user/import":         {codes: []string{"system:user:import"}},
 
 	"POST /admin/role/scope-preview":                    {codes: []string{"system:role:list", "system:role:edit", "system:role:add"}},
@@ -184,9 +185,13 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/dict-data/delete": {codes: []string{"system:dict-data:delete"}},
 	"POST /admin/dict-data/status": {codes: []string{"system:dict-data:status"}},
 
-	"GET /admin/config/settings":  {codes: []string{"system:config:list"}},
-	"POST /admin/config/settings": {codes: []string{"system:config:edit"}},
-	"GET /admin/config/changes":   {codes: []string{"system:config:list"}},
+	"GET /admin/subscription/overview":      {codes: []string{"system:subscription:view"}},
+	"GET /admin/subscription/order/list":    {codes: []string{"system:subscription:view"}},
+	"POST /admin/subscription/renew":        {codes: []string{"system:subscription:renew"}},
+	"POST /admin/subscription/order/cancel": {codes: []string{"system:subscription:cancel"}},
+	"GET /admin/config/settings":            {codes: []string{"system:config:list"}},
+	"POST /admin/config/settings":           {codes: []string{"system:config:edit"}},
+	"GET /admin/config/changes":             {codes: []string{"system:config:list"}},
 
 	"GET /admin/config-center/apps":                    {codes: []string{"config-center:app:list"}},
 	"POST /admin/config-center/apps/save":              {codes: []string{"config-center:app:manage"}},
@@ -403,15 +408,17 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/platform/package/status":      {codes: []string{"tenant:package:status"}},
 	"POST /admin/platform/package/sync":        {codes: []string{"tenant:package:sync"}},
 
-	"GET /admin/platform/tenant/list":          {codes: []string{"tenant:list"}},
-	"GET /admin/platform/tenant/detail":        {codes: []string{"tenant:detail"}},
-	"GET /admin/platform/tenant/stats":         {codes: []string{"tenant:stats"}},
-	"GET /admin/platform/tenant/renew-records": {codes: []string{"tenant:renew-record:list"}},
-	"POST /admin/platform/tenant/edit":         {codes: []string{"tenant:edit"}},
-	"POST /admin/platform/tenant/delete":       {codes: []string{"tenant:delete"}},
-	"POST /admin/platform/tenant/status":       {codes: []string{"tenant:status"}},
-	"POST /admin/platform/tenant/quota":        {codes: []string{"tenant:quota"}},
-	"POST /admin/platform/tenant/renew":        {codes: []string{"tenant:renew"}},
+	"GET /admin/platform/tenant/list":                  {codes: []string{"tenant:list"}},
+	"GET /admin/platform/tenant/detail":                {codes: []string{"tenant:detail"}},
+	"GET /admin/platform/tenant/stats":                 {codes: []string{"tenant:stats"}},
+	"GET /admin/platform/tenant/renew-records":         {codes: []string{"tenant:renew-record:list"}},
+	"POST /admin/platform/tenant/edit":                 {codes: []string{"tenant:edit"}},
+	"POST /admin/platform/tenant/delete":               {codes: []string{"tenant:delete"}},
+	"POST /admin/platform/tenant/status":               {codes: []string{"tenant:status"}},
+	"POST /admin/platform/tenant/quota":                {codes: []string{"tenant:quota"}},
+	"POST /admin/platform/tenant/renew":                {codes: []string{"tenant:renew"}},
+	"GET /admin/platform/tenant/admins":                {codes: []string{"tenant:admin-password:reset"}},
+	"POST /admin/platform/tenant/admin-password/reset": {codes: []string{"tenant:admin-password:reset"}},
 
 	"GET /admin/platform/audit/list": {codes: []string{"platform:audit:list"}},
 
@@ -509,6 +516,11 @@ func isPermissionExemptRoute(method, path string) bool {
 		"GET /admin/lock-screen/preferences",
 		"POST /admin/lock-screen/preferences",
 		"POST /admin/user/change-password",
+		"GET /admin/user/mfa",
+		"POST /admin/user/mfa/setup",
+		"POST /admin/user/mfa/enable",
+		"POST /admin/user/mfa/disable",
+		"POST /admin/user/mfa/recovery-codes",
 		"GET /admin/notice/inbox",
 		"GET /admin/notice/inbox/detail",
 		"POST /admin/notice/inbox/read-batch",
@@ -542,14 +554,19 @@ func AccountGuard(r *ghttp.Request) {
 		ValidUntil         *gtime.Time `json:"valid_until"`
 		MustChangePassword bool        `json:"must_change_password"`
 		IdentitySourceId   int64       `json:"identity_source_id"`
+		MfaEnabledAt       *gtime.Time `json:"mfa_enabled_at"`
 		SessionVersion     int64       `json:"session_version"`
 	}
+	mfaSetupRequired := false
 	if err := tenancy.Service().WithTenantContext(r.GetCtx(), tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := dao.AdminUser.Ctx(ctx).TX(tx).
-			Fields("id, status, identity_source_id, valid_from, valid_until, must_change_password, COALESCE((SELECT version FROM auth_session_version WHERE tenant_id = admin_user.tenant_id AND principal_type = 'admin' AND principal_id = admin_user.id), 0) AS session_version").
+			Fields("id, status, identity_source_id, valid_from, valid_until, must_change_password, mfa_enabled_at, COALESCE((SELECT version FROM auth_session_version WHERE tenant_id = admin_user.tenant_id AND principal_type = 'admin' AND principal_id = admin_user.id), 0) AS session_version").
 			Where(do.AdminUser{Id: userId, TenantId: tenantId}).
 			Scan(&row); err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
+		}
+		if row.Id != 0 && !isMfaSetupExemptRoute(r.Method, r.URL.Path) {
+			mfaSetupRequired = systemservice.AccountMfaSetupRequiredTx(ctx, tx, tenantId, row.IdentitySourceId, row.MfaEnabledAt)
 		}
 		return systemservice.ValidateAdminIdentityTx(ctx, tx, tenantId, userId, row.IdentitySourceId)
 	}); err != nil {
@@ -584,7 +601,25 @@ func AccountGuard(r *ghttp.Request) {
 		r.SetError(gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "请先修改初始密码"))
 		return
 	}
+	// 租户要求后台账号开启二次验证而本地账号尚未绑定：令牌照常签发，但只能使用绑定二次验证需要的接口。
+	if mfaSetupRequired {
+		r.SetError(gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "请先开启二次验证"))
+		return
+	}
 	r.Middleware.Next()
+}
+
+// isMfaSetupExemptRoute 是尚未绑定二次验证时仍可使用的接口：修改密码阶段可用的接口，加上查看、开始绑定和确认二次验证。
+func isMfaSetupExemptRoute(method, path string) bool {
+	if isForcePasswordChangeExemptRoute(method, path) {
+		return true
+	}
+	switch strings.ToUpper(method) + " " + normalizePermissionPath(path) {
+	case "GET /admin/user/mfa", "POST /admin/user/mfa/setup", "POST /admin/user/mfa/enable":
+		return true
+	default:
+		return false
+	}
 }
 
 func isForcePasswordChangeExemptRoute(method, path string) bool {

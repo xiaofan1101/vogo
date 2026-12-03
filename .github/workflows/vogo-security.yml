@@ -1,0 +1,44 @@
+# Vogo 安全检查：用 govulncheck 检查 Server 依赖和标准库中会被实际调用到的已知漏洞。
+# 推送、合并请求时只在 Server 代码或依赖变化时运行；每周一定时全量运行一次，发现新公布的漏洞。
+name: Vogo Security
+
+on:
+  push:
+    branches:
+      - main
+      - 'releases/*'
+    paths:
+      - 'apps/server/**'
+      - 'apps/agent/bundle/**'
+      - '.github/workflows/vogo-security.yml'
+  pull_request:
+    paths:
+      - 'apps/server/**'
+      - 'apps/agent/bundle/**'
+      - '.github/workflows/vogo-security.yml'
+  schedule:
+    # 每周一 01:17 UTC（北京时间 09:17）。
+    - cron: '17 1 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  govulncheck:
+    name: Go Vulnerability Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/server/go.mod
+          cache-dependency-path: apps/server/go.sum
+
+      # 固定 govulncheck 版本，升级时改这里；漏洞库每次运行时在线获取。
+      - name: Run govulncheck
+        working-directory: apps/server
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...

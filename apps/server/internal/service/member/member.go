@@ -1351,10 +1351,14 @@ func (s *sMember) PortalLogin(ctx context.Context, input *model.MemberPortalLogi
 			Scan(&member); err != nil && !dbmodel.IsNoRows(err) {
 			return err
 		}
+		// 失败较多时先校验图形验证码再核对密码；不存在的账号同样要求，提示不能用来判断账号是否存在。
+		if err := checkPortalLoginCaptchaTx(ctx, tx, site.TenantId, username, bizctx.ClientIP(ctx), input.CaptchaId, input.CaptchaAnswer); err != nil {
+			return err
+		}
 		// 账号不存在时 Password 为空，Matches 仍执行一次 bcrypt，避免响应时间暴露账号是否存在。
 		matched := passwordcheck.Matches(member.Password, input.Password)
 		if member.Id == 0 || !member.LocalLoginEnabled || !matched {
-			return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "账号或密码错误")
+			return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), portalLoginFailureMessage)
 		}
 		if member.Status != consts.StatusEnabled {
 			return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "会员已禁用")
@@ -1438,7 +1442,7 @@ func portalLoginAuditMessage(err error) string {
 		return "登录成功"
 	}
 	switch gerror.Code(err).Code() {
-	case consts.CodePasswordWrong, consts.CodeUserNotFound:
+	case consts.CodePasswordWrong, consts.CodeUserNotFound, consts.CodeCaptchaRequired, consts.CodeCaptchaInvalid:
 		if current := gerror.Current(err); current != nil && strings.TrimSpace(current.Error()) != "" {
 			return current.Error()
 		}

@@ -61,8 +61,10 @@ type CommerceOrderItem struct {
 	Months      int    `json:"months"`
 	Status      int    `json:"status"`
 	PayMethod   string `json:"payMethod"`
-	PaidAt      string `json:"paidAt"`
-	CreatedAt   string `json:"createdAt"`
+	// OrderType 是订单类型：platform 平台建单，renewal 租户在「我的套餐」申请的续费。
+	OrderType string `json:"orderType"`
+	PaidAt    string `json:"paidAt"`
+	CreatedAt string `json:"createdAt"`
 }
 
 // CommerceOrderCreateReq 创建订单请求

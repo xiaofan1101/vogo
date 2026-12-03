@@ -219,6 +219,7 @@ flowchart LR
 
 - 商业化：新增 `tenant_subscription`、`tenant_order`、`tenant_payment`、`tenant_invoice`、`tenant_contract`，订单支付支持签名回调和幂等回调键，支付成功后自动续期租户并写入续费记录。
 - 商业化支付：新增支付渠道 adapter 配置，支持 `offline/alipay/wechat_pay/generic_hmac` 渠道启用、回调签名密钥和后台手工确认策略（`offline` 为线下收款确认，后台登记收款凭证后开通，不接受回调）；支付宝/微信已接入官方 RSA2/API v3 请求签名、响应验签、异步通知验签、主动查单和原路退款，前端支付确认改为读取启用渠道。
+- 租户自助续费：普通租户在「系统管理 / 我的套餐」（`/system/subscription`，权限码 `system:subscription:view/renew/cancel`，所有套餐固定包含、平台租户不显示）查看套餐、到期、配额和本租户订单，按套餐单月价格选择 1/3/6/12 个月申请续费；服务端计算金额，生成线下收款的待支付订单（`tenant_order.order_type = 'renewal'`，同一租户最多一笔，唯一索引 `uk_tenant_order_pending_renewal` 兜底），并给平台管理员发站内信。租户可取消自己待支付的续费申请；平台在商业化页登记收款凭证后按现有付款流程延长到期。已过期、宽限期的只读租户仍可申请和取消续费。线下收款说明是平台级系统配置 `commerce.offlinePaymentInstruction`。
 - 支付配置：平台控制面新增支付配置页，配置写入平台租户 `sys_config`，所有支付配置值使用 AES-GCM 加密存储，AES Key 暂由配置文件 `payment.configAesKey` 明文提供，生产模式拒绝仓库默认密钥，密文绑定所属配置项；敏感字段只显示是否已配置，不向前端回显明文。
 - 商业化工作流：发票新增开具/驳回/作废状态流转，合同新增提交审核、通过、驳回、签署和归档状态流转，后端状态机拒绝非法跨状态操作。
 - 电子发票：发票开具支持关联电子文件 URL 和附件 ID，平台前端可查看已开具发票的电子文件入口。

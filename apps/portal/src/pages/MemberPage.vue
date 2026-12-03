@@ -13,6 +13,7 @@ import {
   registerApi,
   updateProfileApi,
 } from '../api';
+import { authError } from '../auth-copy';
 import { copy, interpolate } from '../copy';
 import { MEMBER_TOKEN_KEY, useMember } from '../member/use-member';
 import MemberAuthPanel from '../MemberAuthPanel.vue';
@@ -41,6 +42,7 @@ const authMode = ref<'login' | 'register'>('login');
 const authLoading = ref(false);
 const memberTab = ref<MemberTab>(route.path === MEMBER_CALLBACK_PATH ? 'security' : 'profile');
 const feedback = ref('');
+const feedbackIsError = ref(false);
 const activeNoticeId = ref('');
 const emptyAuthForm = () => ({
   birthday: '',
@@ -92,59 +94,79 @@ watch(
   },
 );
 
-function setFeedback(value: string) {
+function setFeedback(value: string, isError = false) {
   feedback.value = value;
+  feedbackIsError.value = isError;
   window.setTimeout(() => {
     if (feedback.value === value) feedback.value = '';
   }, FEEDBACK_MS);
 }
 
-async function handleAuth() {
-  authLoading.value = true;
+/** 执行会员操作；失败时把原因提示给会员，而不是只留在控制台里。 */
+async function runAction(work: () => Promise<void>) {
   try {
-    if (authMode.value === 'register') {
-      await registerApi(authForm);
-      authMode.value = 'login';
-      setFeedback(copy.registerHint);
-      return;
-    }
-    const result = await loginApi(authForm);
-    localStorage.setItem(MEMBER_TOKEN_KEY, result.accessToken);
-    await member.load();
-  } finally {
-    // 密码只用于这一次请求，不留在页面状态里。
-    authForm.password = '';
-    authLoading.value = false;
+    await work();
+  } catch (error) {
+    setFeedback(authError(error), true);
   }
 }
 
-async function saveProfile() {
-  // 门户没有头像上传入口，保存资料时带上现有头像，否则后端会把头像清空。
-  await updateProfileApi({
-    ...profileForm,
-    avatarAttachmentId: profile.value?.avatarAttachmentId || undefined,
+async function handleAuth() {
+  authLoading.value = true;
+  await runAction(async () => {
+    try {
+      if (authMode.value === 'register') {
+        await registerApi(authForm);
+        authMode.value = 'login';
+        setFeedback(copy.registerHint);
+        return;
+      }
+      const result = await loginApi(authForm);
+      localStorage.setItem(MEMBER_TOKEN_KEY, result.accessToken);
+      await member.load();
+    } finally {
+      // 密码只用于这一次请求，不留在页面状态里。
+      authForm.password = '';
+      authLoading.value = false;
+    }
   });
-  await member.load();
-  setFeedback(copy.profileSaved);
 }
 
-async function changePassword() {
+function saveProfile() {
+  return runAction(async () => {
+    // 门户没有头像上传入口，保存资料时带上现有头像，否则后端会把头像清空。
+    await updateProfileApi({
+      ...profileForm,
+      avatarAttachmentId: profile.value?.avatarAttachmentId || undefined,
+    });
+    await member.load();
+    setFeedback(copy.profileSaved);
+  });
+}
+
+function changePassword() {
   if (!passwordForm.oldPassword || !passwordForm.newPassword) return;
-  await changePasswordApi(passwordForm);
-  member.clear();
-  setFeedback(copy.passwordChanged);
+  return runAction(async () => {
+    await changePasswordApi(passwordForm);
+    member.clear();
+    setFeedback(copy.passwordChanged);
+  });
 }
 
-async function doCheckin() {
-  await checkinApi();
-  await member.load();
+function doCheckin() {
+  return runAction(async () => {
+    await checkinApi();
+    await member.load();
+  });
 }
 
-async function showNotice(notice: MemberNoticeItem) {
+function showNotice(notice: MemberNoticeItem) {
   activeNoticeId.value = notice.id;
   if (notice.isRead) return;
-  await markMemberNoticesReadApi([notice.id]);
-  await member.load();
+  return runAction(async () => {
+    await markMemberNoticesReadApi([notice.id]);
+    await member.load();
+  });
 }
 
 onMounted(member.load);
@@ -152,7 +174,14 @@ onMounted(member.load);
 
 <template>
   <section class="page member-section" :aria-busy="member.state.loading">
-    <div v-if="feedback" class="feedback" role="status">{{ feedback }}</div>
+    <div
+      v-if="feedback"
+      class="feedback"
+      :class="{ 'feedback-error': feedbackIsError }"
+      :role="feedbackIsError ? 'alert' : 'status'"
+    >
+      {{ feedback }}
+    </div>
     <div class="page-heading">
       <h1>{{ copy.member }}</h1>
       <p>{{ copy.authHint }}</p>
@@ -197,8 +226,8 @@ onMounted(member.load);
             {{ copy.gender }}
             <select v-model="profileForm.gender">
               <option :value="0">-</option>
-              <option :value="1">Male</option>
-              <option :value="2">Female</option>
+              <option :value="1">{{ copy.genderMale }}</option>
+              <option :value="2">{{ copy.genderFemale }}</option>
             </select>
           </label>
           <button class="primary-btn" type="submit">{{ copy.save }}</button>
@@ -221,7 +250,7 @@ onMounted(member.load);
         </div>
         <div v-else-if="memberTab === 'points'" class="data-table">
           <div class="table-row table-head">
-            <span>{{ copy.content }}</span><span>{{ copy.points }}</span> <span>{{ copy.pointsBalance }}</span><span>{{ copy.balanceAfter }}</span>
+            <span>{{ copy.content }}</span><span>{{ copy.points }}</span> <span>{{ copy.pointsBalance }}</span><span>{{ copy.time }}</span>
           </div>
           <div v-for="item in member.state.pointsLogs" :key="item.id" class="table-row">
             <span>{{ item.reason || item.changeType }}</span><span>{{ item.points }}</span> <span>{{ item.balance }}</span><span>{{ item.createdAt }}</span>
@@ -230,7 +259,7 @@ onMounted(member.load);
         </div>
         <div v-else-if="memberTab === 'balance'" class="data-table">
           <div class="table-row table-head">
-            <span>{{ copy.content }}</span><span>{{ copy.balanceBefore }}</span> <span>{{ copy.balanceAfter }}</span><span>{{ copy.balance }}</span>
+            <span>{{ copy.content }}</span><span>{{ copy.balanceBefore }}</span> <span>{{ copy.balanceAfter }}</span><span>{{ copy.amount }}</span>
           </div>
           <div v-for="item in member.state.balanceLogs" :key="item.id" class="table-row">
             <span>{{ item.reason || item.changeType }}</span><span>{{ item.beforeBalance }}</span> <span>{{ item.afterBalance }}</span><span>{{ item.amount }}</span>

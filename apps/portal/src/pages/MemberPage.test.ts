@@ -131,6 +131,41 @@ describe('portal member page session state', () => {
     expect(host.querySelector<HTMLInputElement>('.security-form input')!.value).toBe('');
   });
 
+  it('tells the member why a login failed', async () => {
+    mocked.loginApi.mockRejectedValue(new Error('账号或密码错误'));
+    const { host } = await mountAt('/member');
+    host.querySelector<HTMLButtonElement>('.auth-box .primary-btn')!.click();
+
+    await vi.waitFor(() =>
+      expect(host.querySelector('[role="alert"]')?.textContent).toContain('账号或密码错误'),
+    );
+  });
+
+  it('labels each history column with what it shows', async () => {
+    mocked.state.profile = { ...PROFILE };
+    const { host } = await mountAt('/member');
+    const headers = async (tabLabel: string) => {
+      [...host.querySelectorAll<HTMLButtonElement>('.member-sidebar button')]
+        .find((button) => button.textContent?.trim() === tabLabel)!
+        .click();
+      await nextTick();
+      return [...host.querySelectorAll('.table-head span')].map((cell) => cell.textContent);
+    };
+
+    expect(await headers(copy.pointsHistory)).toEqual([
+      copy.content,
+      copy.points,
+      copy.pointsBalance,
+      copy.time,
+    ]);
+    expect(await headers(copy.balanceHistory)).toEqual([
+      copy.content,
+      copy.balanceBefore,
+      copy.balanceAfter,
+      copy.amount,
+    ]);
+  });
+
   it('keeps the security panel mounted for a signed-in member returning from a provider', async () => {
     mocked.state.profile = { ...PROFILE };
     const { host } = await mountAt('/auth/member/callback?flow=1&ticket=t');

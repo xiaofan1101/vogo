@@ -6,6 +6,7 @@
   --text: #17202a;
   --text-muted: #526174;
   --border: #e3e9f0;
+  --danger: #b42318;
 
   font-family:
     Inter,
@@ -148,6 +149,12 @@ textarea {
   border: 1px solid color-mix(in srgb, var(--brand) 40%, var(--surface));
   border-radius: 8px;
   box-shadow: 0 12px 32px rgb(25 47 70 / 12%);
+}
+
+.feedback-error {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
+  border-color: color-mix(in srgb, var(--danger) 40%, var(--surface));
 }
 
 .search-box {

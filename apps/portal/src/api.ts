@@ -1,3 +1,5 @@
+import { copy } from './copy';
+
 const API_BASE = import.meta.env.VITE_API_BASE || '/api/v1';
 const TENANT_ID = import.meta.env.VITE_TENANT_ID || '';
 
@@ -180,11 +182,27 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
   if (response.status === 401 && token) {
     unauthorizedHandler?.();
   }
-  const body = await response.json();
-  if (!response.ok || body.code !== 0) {
-    throw new Error(body.error || body.message || '请求失败');
+  const body = await readResponseBody(response);
+  if (!response.ok || body?.code !== 0) {
+    throw new Error(body?.error || body?.message || copy.requestFailed);
   }
-  return body.data;
+  return body.data as T;
+}
+
+interface ResponseBody {
+  code?: number;
+  data?: unknown;
+  error?: string;
+  message?: string;
+}
+
+/** 网关故障时返回的是 HTML 错误页而不是 JSON，这时按请求失败处理，不把解析错误显示给用户。 */
+async function readResponseBody(response: Response): Promise<ResponseBody | undefined> {
+  try {
+    return (await response.json()) as ResponseBody;
+  } catch {
+    return undefined;
+  }
 }
 
 function withTenantQuery(path: string, params: Record<string, string> = {}) {

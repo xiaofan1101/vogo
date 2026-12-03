@@ -3,6 +3,8 @@
     "account": "Administrator Account",
     "accountPlaceholder": "Enter the administrator account",
     "defaultSystemName": "Vogo SaaS Platform",
+    "pageDesc": "Manage tenants, members, content and operations in one place",
+    "pageTitle": "One platform for every tenant",
     "password": "Password",
     "passwordPlaceholder": "Enter your password",
     "logoutUnconfirmed": "Signed out on this device, but the server did not confirm the logout",

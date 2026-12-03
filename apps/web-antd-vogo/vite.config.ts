@@ -2,7 +2,10 @@ import { defineConfig } from '@vben/vite-config';
 
 export default defineConfig(async () => {
   return {
-    application: {},
+    application: {
+      // 不在入口脚本头部注入上游模板的版权注释（取自根 package.json 的上游作者和主页）。
+      license: false,
+    },
     vite: {
       preview: {
         proxy: {

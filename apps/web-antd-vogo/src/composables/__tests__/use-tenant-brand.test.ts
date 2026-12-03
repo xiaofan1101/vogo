@@ -66,7 +66,7 @@ beforeEach(() => {
       preferences.current.theme.colorPrimary = update.theme.colorPrimary;
   });
   localStorage.clear();
-  document.head.innerHTML = '<link rel="icon" href="/favicon.ico" />';
+  document.head.innerHTML = '<link rel="icon" href="/logo.svg" />';
 });
 
 describe('tenant brand', () => {
@@ -115,7 +115,7 @@ describe('tenant brand', () => {
       logo: { source: '/built-in-logo.webp', sourceDark: '/built-in-logo.webp' },
       theme: { builtinType: 'default', colorPrimary: 'hsl(212 100% 45%)' },
     });
-    expect(favicon()).toBe('/favicon.ico');
+    expect(favicon()).toBe('/logo.svg');
   });
 
   it('keeps the color a user picked when the tenant has no brand color', () => {

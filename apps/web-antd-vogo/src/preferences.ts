@@ -12,6 +12,12 @@ export const overridesPreferences = defineOverridesPreferences({
     defaultAvatar: `${import.meta.env.BASE_URL}avatar.svg`,
     name: import.meta.env.VITE_APP_TITLE,
   },
+  // 登录页版权栏的内置值；读到租户品牌后由 applyTenantBrand 换成租户的版权所有方和备案号。
+  copyright: {
+    companyName: import.meta.env.VITE_APP_TITLE,
+    companySiteLink: '',
+    date: String(new Date().getFullYear()),
+  },
   logo: {
     source: `${import.meta.env.BASE_URL}logo.svg`,
   },

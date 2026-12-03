@@ -11,7 +11,7 @@ const appName = computed(() => preferences.app.name);
 const logo = computed(() => preferences.logo.source);
 const logoDark = computed(() => preferences.logo.sourceDark);
 // 租户设置的登录页标语和配图，没设置时使用内置的。
-const pageTitle = computed(() => tenantBrand.value?.loginSlogan || $t('authentication.pageTitle'));
+const pageTitle = computed(() => tenantBrand.value?.loginSlogan || $t('core.login.pageTitle'));
 const sloganImage = computed(() => tenantBrand.value?.loginImage ?? '');
 </script>
 
@@ -20,7 +20,7 @@ const sloganImage = computed(() => tenantBrand.value?.loginImage ?? '');
     :app-name="appName"
     :logo="logo"
     :logo-dark="logoDark"
-    :page-description="$t('authentication.pageDesc')"
+    :page-description="$t('core.login.pageDesc')"
     :page-title="pageTitle"
     :slogan-image="sloganImage"
   >

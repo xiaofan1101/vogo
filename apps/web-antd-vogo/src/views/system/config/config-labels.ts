@@ -1,5 +1,6 @@
 import type { ConfigApi } from '#/api/system/config';
 
+import { autoLockMinutesLabel } from '#/layouts/auto-lock';
 import { $t } from '#/locales';
 
 /** 配置项在界面上的多语言名称；没有登记的配置显示服务端定义的名称。 */
@@ -49,6 +50,7 @@ const CONFIG_LABELS: Record<string, string> = {
   'lockScreen.imageId': 'system.texts.lockScreenImage',
   'lockScreen.intervalSeconds': 'system.texts.lockScreenIntervalSeconds',
   'lockScreen.allowUserOverride': 'system.texts.lockScreenAllowUserOverride',
+  'lockScreen.autoLockMinutes': 'system.texts.lockScreenAutoLockMinutes',
   'sys.log.module': 'system.texts.operationLogModules',
   'audit.loginLog.retentionDays': 'system.texts.loginLogRetentionDays',
   'audit.operLog.retentionDays': 'system.texts.operationLogRetentionDays',
@@ -103,7 +105,14 @@ const OPTION_LABELS: Record<string, string> = {
   '300': 'system.texts.lockScreenInterval300',
 };
 
-export function configOptionLabel(value: string): string {
+/** 选项取值与其他配置项重复、含义不同的配置项（如分钟数），按配置项单独显示选项名称。 */
+const KEY_OPTION_LABELS: Record<string, (value: string) => string> = {
+  'lockScreen.autoLockMinutes': (value) => autoLockMinutesLabel(Number(value)),
+};
+
+export function configOptionLabel(key: string, value: string): string {
+  const keyLabel = KEY_OPTION_LABELS[key];
+  if (keyLabel) return keyLabel(value);
   const label = OPTION_LABELS[value];
   return label ? $t(label) : value;
 }
@@ -147,7 +156,7 @@ export function configHint(item: ConfigHintSource): string {
     const value =
       item.kind === 'boolean'
         ? $t(item.defaultValue === 'true' ? 'system.texts.yes' : 'system.texts.no')
-        : configOptionLabel(item.defaultValue);
+        : configOptionLabel(item.key, item.defaultValue);
     parts.push($t('system.texts.configDefault', { value }));
   }
   if (item.kind === 'number' && item.max > item.min) {

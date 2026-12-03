@@ -194,7 +194,7 @@ func TestLockScreenUserPreferencesFollowTenantPermissionPostgres(t *testing.T) {
 	mine := model.LockScreenSettings{Mode: systemconfig.LockScreenModeGallery, PlayMode: systemconfig.LockScreenPlayFixed, ImageId: image, IntervalSeconds: 30}
 
 	setTenantLockScreenConfig(t, tenant, map[string]string{systemconfig.LockScreenAllowUserOverrideKey: "false"})
-	if err := LockScreen().SavePreferences(ctx, &mine); err == nil || !strings.Contains(err.Error(), "没有开启") {
+	if err := LockScreen().SavePreferences(ctx, model.LockScreenPreferencesInput{Background: &mine}); err == nil || !strings.Contains(err.Error(), "没有开启") {
 		t.Fatalf("saving must be refused while the administrator controls the lock screen, got %v", err)
 	}
 
@@ -203,15 +203,15 @@ func TestLockScreenUserPreferencesFollowTenantPermissionPostgres(t *testing.T) {
 	}
 	missing := mine
 	missing.ImageId = utility.GenID()
-	if err := LockScreen().SavePreferences(ctx, &missing); err == nil || !strings.Contains(err.Error(), "不存在或已停用") {
+	if err := LockScreen().SavePreferences(ctx, model.LockScreenPreferencesInput{Background: &missing}); err == nil || !strings.Contains(err.Error(), "不存在或已停用") {
 		t.Fatalf("a fixed image the user cannot see must be rejected, got %v", err)
 	}
 	invalid := mine
 	invalid.IntervalSeconds = 15
-	if err := LockScreen().SavePreferences(ctx, &invalid); err == nil {
+	if err := LockScreen().SavePreferences(ctx, model.LockScreenPreferencesInput{Background: &invalid}); err == nil {
 		t.Fatal("an interval outside the allowed options must be rejected")
 	}
-	if err := LockScreen().SavePreferences(ctx, &mine); err != nil {
+	if err := LockScreen().SavePreferences(ctx, model.LockScreenPreferencesInput{Background: &mine}); err != nil {
 		t.Fatal(err)
 	}
 	background, err := LockScreen().Background(ctx)
@@ -235,7 +235,7 @@ func TestLockScreenUserPreferencesFollowTenantPermissionPostgres(t *testing.T) {
 	if _, err := g.DB().Exec(context.Background(), "UPDATE shared.sys_config SET value='true' WHERE tenant_id=$1 AND key=$2", tenant, systemconfig.LockScreenAllowUserOverrideKey); err != nil {
 		t.Fatal(err)
 	}
-	if err := LockScreen().SavePreferences(ctx, nil); err != nil {
+	if err := LockScreen().SavePreferences(ctx, model.LockScreenPreferencesInput{}); err != nil {
 		t.Fatal(err)
 	}
 	preferences, err := LockScreen().Preferences(ctx)
@@ -244,5 +244,69 @@ func TestLockScreenUserPreferencesFollowTenantPermissionPostgres(t *testing.T) {
 	}
 	if !preferences.AllowUserOverride || preferences.User != nil {
 		t.Fatalf("resetting must go back to the tenant setting, got %+v", preferences)
+	}
+}
+
+// 管理员设了自动锁屏时间时，个人只能选更短的时间且不能关闭；管理员后来缩短时间时，超出的个人设置失效；
+// 管理员不允许个人设置背景时，仍能保存自动锁屏时间，且不会清掉之前保存的背景。
+func TestLockScreenAutoLockStaysWithinTenantLimitPostgres(t *testing.T) {
+	tenant := pgtest.NewTenant(t)
+	stubGallerySigning(t)
+	actor := insertGalleryActor(t, tenant)
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenant, UserID: actor})
+	minutes := func(value int) *int { return &value }
+	setTenantLockScreenConfig(t, tenant, map[string]string{
+		systemconfig.LockScreenAllowUserOverrideKey: "true",
+		systemconfig.LockScreenAutoLockMinutesKey:   "15",
+	})
+	color := model.LockScreenSettings{Mode: systemconfig.LockScreenModeColor, Color: "#1d4ed8", PlayMode: systemconfig.LockScreenPlaySequential, IntervalSeconds: 30}
+	if err := LockScreen().SavePreferences(ctx, model.LockScreenPreferencesInput{Background: &color, AutoLockMinutes: minutes(10)}); err != nil {
+		t.Fatal(err)
+	}
+	for _, value := range []int{30, 0, 7} {
+		if err := LockScreen().SavePreferences(ctx, model.LockScreenPreferencesInput{AutoLockMinutes: minutes(value)}); err == nil {
+			t.Fatalf("%d minutes must be rejected while the tenant locks after 15 minutes", value)
+		}
+	}
+	preferences, err := LockScreen().Preferences(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if preferences.AutoLock.Minutes != 10 || preferences.AutoLock.TenantMinutes != 15 || preferences.AutoLock.UserMinutes == nil || preferences.User == nil {
+		t.Fatalf("the user's shorter time and background must be kept, got %+v", preferences)
+	}
+
+	if _, err := g.DB().Exec(context.Background(), "UPDATE shared.sys_config SET value='false' WHERE tenant_id=$1 AND key=$2", tenant, systemconfig.LockScreenAllowUserOverrideKey); err != nil {
+		t.Fatal(err)
+	}
+	if err := LockScreen().SavePreferences(ctx, model.LockScreenPreferencesInput{Background: &color, AutoLockMinutes: minutes(5)}); err == nil || !strings.Contains(err.Error(), "没有开启") {
+		t.Fatalf("a background must be refused while the administrator controls it, got %v", err)
+	}
+	if err := LockScreen().SavePreferences(ctx, model.LockScreenPreferencesInput{AutoLockMinutes: minutes(10)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.DB().Exec(context.Background(), "UPDATE shared.sys_config SET value=CASE key WHEN $2 THEN 'true' ELSE '5' END WHERE tenant_id=$1 AND key IN ($2, $3)",
+		tenant, systemconfig.LockScreenAllowUserOverrideKey, systemconfig.LockScreenAutoLockMinutesKey); err != nil {
+		t.Fatal(err)
+	}
+	if preferences, err = LockScreen().Preferences(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if preferences.User == nil || preferences.User.Color != color.Color {
+		t.Fatalf("saving only the auto-lock time must keep the saved background, got %+v", preferences.User)
+	}
+	if preferences.AutoLock.Minutes != 5 || preferences.AutoLock.UserMinutes != nil {
+		t.Fatalf("10 minutes exceeds the tightened 5-minute limit and must fall back to it, got %+v", preferences.AutoLock)
+	}
+
+	// 3 不是可选的时间：租户取值不合法时沿用平台或默认值（不自动锁屏），个人的 10 分钟重新生效。
+	if _, err := g.DB().Exec(context.Background(), "UPDATE shared.sys_config SET value='3' WHERE tenant_id=$1 AND key=$2", tenant, systemconfig.LockScreenAutoLockMinutesKey); err != nil {
+		t.Fatal(err)
+	}
+	if preferences, err = LockScreen().Preferences(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if preferences.AutoLock.TenantMinutes != 0 || preferences.AutoLock.Minutes != 10 {
+		t.Fatalf("an invalid tenant value must fall back to the default, got %+v", preferences.AutoLock)
 	}
 }

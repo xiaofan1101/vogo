@@ -55,7 +55,13 @@ func (c *cLockScreen) Preferences(ctx context.Context, req *v1.LockScreenPrefere
 	if err != nil {
 		return nil, err
 	}
-	res = &v1.LockScreenPreferencesRes{AllowUserOverride: output.AllowUserOverride, Tenant: mapLockScreenSettings(output.Tenant)}
+	res = &v1.LockScreenPreferencesRes{
+		AllowUserOverride: output.AllowUserOverride,
+		Tenant:            mapLockScreenSettings(output.Tenant),
+		AutoLock: v1.LockScreenAutoLock{
+			Minutes: output.AutoLock.Minutes, TenantMinutes: output.AutoLock.TenantMinutes, UserMinutes: output.AutoLock.UserMinutes,
+		},
+	}
 	if output.User != nil {
 		user := mapLockScreenSettings(*output.User)
 		res.User = &user
@@ -65,13 +71,13 @@ func (c *cLockScreen) Preferences(ctx context.Context, req *v1.LockScreenPrefere
 
 // SavePreferences 保存个人锁屏设置
 func (c *cLockScreen) SavePreferences(ctx context.Context, req *v1.LockScreenPreferencesSaveReq) (res *v1.LockScreenPreferencesSaveRes, err error) {
-	var settings *model.LockScreenSettings
+	input := model.LockScreenPreferencesInput{AutoLockMinutes: req.AutoLockMinutes}
 	if req.Settings != nil {
-		settings = &model.LockScreenSettings{
+		input.Background = &model.LockScreenSettings{
 			Mode: req.Settings.Mode, Color: req.Settings.Color, PlayMode: req.Settings.PlayMode,
 			ImageId: req.Settings.ImageId, IntervalSeconds: req.Settings.IntervalSeconds,
 		}
 	}
-	err = systemservice.LockScreen().SavePreferences(ctx, settings)
+	err = systemservice.LockScreen().SavePreferences(ctx, input)
 	return &v1.LockScreenPreferencesSaveRes{}, err
 }

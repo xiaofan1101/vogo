@@ -48,17 +48,26 @@ type LockScreenPreferencesReq struct {
 	g.Meta `path:"/preferences" method:"get" tags:"锁屏" summary:"获取个人锁屏设置"`
 }
 
-// LockScreenPreferencesRes 个人锁屏设置；user 为空表示沿用租户设置
-type LockScreenPreferencesRes struct {
-	AllowUserOverride bool                `json:"allowUserOverride"`
-	Tenant            LockScreenSettings  `json:"tenant"`
-	User              *LockScreenSettings `json:"user"`
+// LockScreenAutoLock 无操作自动锁屏的分钟数，0 表示不自动锁屏
+type LockScreenAutoLock struct {
+	Minutes       int  `json:"minutes" dc:"当前生效的时间"`
+	TenantMinutes int  `json:"tenantMinutes" dc:"管理员设置的时间；不为 0 时个人只能选更短的时间，不能关闭"`
+	UserMinutes   *int `json:"userMinutes" dc:"个人设置的时间，空表示沿用管理员的设置"`
 }
 
-// LockScreenPreferencesSaveReq 保存个人锁屏设置；settings 为空表示恢复沿用租户设置
+// LockScreenPreferencesRes 个人锁屏设置；user 为空表示锁屏背景沿用租户设置
+type LockScreenPreferencesRes struct {
+	AllowUserOverride bool                `json:"allowUserOverride" dc:"是否允许个人设置锁屏背景"`
+	Tenant            LockScreenSettings  `json:"tenant"`
+	User              *LockScreenSettings `json:"user"`
+	AutoLock          LockScreenAutoLock  `json:"autoLock"`
+}
+
+// LockScreenPreferencesSaveReq 保存个人锁屏设置；字段为空表示该项恢复沿用租户设置
 type LockScreenPreferencesSaveReq struct {
-	g.Meta   `path:"/preferences" method:"post" tags:"锁屏" summary:"保存个人锁屏设置"`
-	Settings *LockScreenSettings `json:"settings"`
+	g.Meta          `path:"/preferences" method:"post" tags:"锁屏" summary:"保存个人锁屏设置"`
+	Settings        *LockScreenSettings `json:"settings" dc:"个人锁屏背景；管理员没有允许个人设置背景时必须为空"`
+	AutoLockMinutes *int                `json:"autoLockMinutes" dc:"个人无操作自动锁屏的分钟数"`
 }
 
 // LockScreenPreferencesSaveRes 保存个人锁屏设置响应

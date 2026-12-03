@@ -28,11 +28,25 @@ export namespace LockScreenApi {
     images: Image[];
   }
 
-  /** 个人锁屏设置；user 为 null 表示沿用管理员的设置。 */
+  /** 无操作自动锁屏的分钟数，0 表示不自动锁屏；userMinutes 为 null 表示沿用管理员的时间。 */
+  export interface AutoLock {
+    minutes: number;
+    tenantMinutes: number;
+    userMinutes: null | number;
+  }
+
+  /** 个人锁屏设置；user 为 null 表示锁屏背景沿用管理员的设置。 */
   export interface Preferences {
     allowUserOverride: boolean;
     tenant: Settings;
     user: null | Settings;
+    autoLock: AutoLock;
+  }
+
+  /** 要保存的个人锁屏设置；字段为 null 表示该项沿用管理员的设置。 */
+  export interface SavePreferences {
+    settings: null | Settings;
+    autoLockMinutes: null | number;
   }
 }
 
@@ -54,7 +68,7 @@ export function getLockScreenPreferencesApi() {
   return requestClient.get<LockScreenApi.Preferences>('/admin/lock-screen/preferences');
 }
 
-/** 保存个人锁屏设置；传 null 恢复沿用管理员的设置 */
-export function saveLockScreenPreferencesApi(settings: LockScreenApi.Settings | null) {
-  return requestClient.post('/admin/lock-screen/preferences', { settings });
+/** 保存个人锁屏设置；管理员没有允许个人设置背景时 settings 传 null，已保存的背景会保留 */
+export function saveLockScreenPreferencesApi(data: LockScreenApi.SavePreferences) {
+  return requestClient.post('/admin/lock-screen/preferences', data);
 }

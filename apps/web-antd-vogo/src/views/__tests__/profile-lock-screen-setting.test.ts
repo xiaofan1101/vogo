@@ -10,7 +10,10 @@ const api = vi.hoisted(() => ({
   saveLockScreenPreferencesApi: vi.fn(async () => undefined),
 }));
 
-vi.mock('#/locales', () => ({ $t: (key: string) => key }));
+vi.mock('#/locales', () => ({
+  $t: (key: string, params?: Record<string, unknown>) =>
+    params ? `${key}${JSON.stringify(params)}` : key,
+}));
 vi.mock('#/api/core/lock-screen', () => api);
 vi.mock('#/components/lock-screen-image-picker.vue', () => ({ default: { render: () => null } }));
 
@@ -38,9 +41,10 @@ async function settle() {
   }
 }
 
-async function mountSetting() {
+async function mountSetting(allowUserOverride = true, tenantMinutes = 0) {
   api.getLockScreenPreferencesApi.mockResolvedValue({
-    allowUserOverride: true,
+    allowUserOverride,
+    autoLock: { minutes: tenantMinutes, tenantMinutes, userMinutes: null },
     tenant,
     user: null,
   });
@@ -75,33 +79,50 @@ describe('profile lock screen setting', () => {
     host.querySelector<HTMLButtonElement>('button.ant-btn-primary')!.click();
     await settle();
 
-    expect(api.saveLockScreenPreferencesApi).toHaveBeenCalledWith(
-      expect.objectContaining({ color: '#0f766e', mode: 'color' }),
-    );
+    expect(api.saveLockScreenPreferencesApi).toHaveBeenCalledWith({
+      autoLockMinutes: null,
+      settings: expect.objectContaining({ color: '#0f766e', mode: 'color' }),
+    });
 
     clickRadio(host, 'core.profile.lockScreenFollowTenant');
     await settle();
     host.querySelector<HTMLButtonElement>('button.ant-btn-primary')!.click();
     await settle();
 
-    expect(api.saveLockScreenPreferencesApi).toHaveBeenLastCalledWith(null);
+    expect(api.saveLockScreenPreferencesApi).toHaveBeenLastCalledWith({
+      autoLockMinutes: null,
+      settings: null,
+    });
   });
 
-  it('only explains the rule when the administrator does not allow personal settings', async () => {
-    api.getLockScreenPreferencesApi.mockResolvedValueOnce({
-      allowUserOverride: false,
-      tenant,
-      user: null,
-    });
-    const host = document.createElement('div');
-    document.body.append(host);
-    const app = createApp(ProfileLockScreenSetting);
-    app.use(Antd);
-    app.mount(host);
-    unmount = () => app.unmount();
-    await settle();
+  it('still saves the auto-lock time when the administrator controls the background', async () => {
+    const host = await mountSetting(false, 15);
 
     expect(host.textContent).toContain('core.profile.lockScreenManagedByAdmin');
-    expect(host.querySelector('button.ant-btn-primary')).toBeNull();
+    expect(host.textContent).toContain('core.profile.autoLockLimit{"minutes":15}');
+    expect(host.querySelector('input[type="radio"]')).toBeNull();
+
+    host
+      .querySelector<HTMLElement>('.ant-select-selector')!
+      .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    await settle();
+    const labels = [...document.querySelectorAll('.ant-select-item-option')].map(
+      (item) => item.textContent,
+    );
+    expect(labels).toEqual([
+      'core.profile.autoLockFollowTenant{"value":"system.texts.lockScreenAutoLockAfter{\\"minutes\\":15}"}',
+      'system.texts.lockScreenAutoLockAfter{"minutes":5}',
+      'system.texts.lockScreenAutoLockAfter{"minutes":10}',
+      'system.texts.lockScreenAutoLockAfter{"minutes":15}',
+    ]);
+    document.querySelectorAll<HTMLElement>('.ant-select-item-option')[1]!.click();
+    await settle();
+    host.querySelector<HTMLButtonElement>('button.ant-btn-primary')!.click();
+    await settle();
+
+    expect(api.saveLockScreenPreferencesApi).toHaveBeenCalledWith({
+      autoLockMinutes: 5,
+      settings: null,
+    });
   });
 });

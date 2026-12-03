@@ -7,17 +7,22 @@ import { message } from 'ant-design-vue';
 
 import { getLockScreenPreferencesApi, saveLockScreenPreferencesApi } from '#/api/core/lock-screen';
 import LockScreenImagePicker from '#/components/lock-screen-image-picker.vue';
+import { allowedAutoLockMinutes, autoLockMinutes, autoLockMinutesLabel } from '#/layouts/auto-lock';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'ProfileLockScreenSetting' });
 
 const INTERVALS = [10, 30, 60, 300] as const;
 const DEFAULT_COLOR = '#1677ff';
+/** 自动锁屏下拉框里「跟随管理员设置」的取值。 */
+const FOLLOW_TENANT = 'tenant';
 
 const loaded = ref(false);
 const saving = ref(false);
 const allowed = ref(false);
 const custom = ref(false);
+const tenantAutoLock = ref(0);
+const autoLockChoice = ref<number | typeof FOLLOW_TENANT>(FOLLOW_TENANT);
 const settings = reactive<LockScreenApi.Settings>({
   color: '',
   imageId: '',
@@ -36,6 +41,18 @@ const playModeOptions = computed(() => [
   { label: $t('system.texts.lockScreenPlayRandom'), value: 'random' },
   { label: $t('system.texts.lockScreenPlayFixed'), value: 'fixed' },
 ]);
+const autoLockOptions = computed(() => [
+  {
+    label: $t('core.profile.autoLockFollowTenant', {
+      value: autoLockMinutesLabel(tenantAutoLock.value),
+    }),
+    value: FOLLOW_TENANT,
+  },
+  ...allowedAutoLockMinutes(tenantAutoLock.value).map((minutes) => ({
+    label: autoLockMinutesLabel(minutes),
+    value: minutes,
+  })),
+]);
 const intervalOptions = computed(() =>
   INTERVALS.map((value) => ({ label: $t(`system.texts.lockScreenInterval${value}`), value })),
 );
@@ -45,6 +62,8 @@ onMounted(async () => {
     const preferences = await getLockScreenPreferencesApi();
     allowed.value = preferences.allowUserOverride;
     custom.value = preferences.user !== null;
+    tenantAutoLock.value = preferences.autoLock.tenantMinutes;
+    autoLockChoice.value = preferences.autoLock.userMinutes ?? FOLLOW_TENANT;
     Object.assign(settings, preferences.user ?? preferences.tenant);
   } finally {
     loaded.value = true;
@@ -54,7 +73,12 @@ onMounted(async () => {
 async function save() {
   saving.value = true;
   try {
-    await saveLockScreenPreferencesApi(custom.value ? { ...settings } : null);
+    const minutes = autoLockChoice.value === FOLLOW_TENANT ? null : autoLockChoice.value;
+    await saveLockScreenPreferencesApi({
+      autoLockMinutes: minutes,
+      settings: allowed.value && custom.value ? { ...settings } : null,
+    });
+    autoLockMinutes.value = minutes ?? tenantAutoLock.value;
     message.success($t('core.profile.lockScreenSaved'));
   } finally {
     saving.value = false;
@@ -64,20 +88,31 @@ async function save() {
 
 <template>
   <div v-if="loaded" class="profile-lock-screen">
-    <a-alert
-      v-if="!allowed"
-      :message="$t('core.profile.lockScreenManagedByAdmin')"
-      show-icon
-      type="info"
-    />
-    <a-form v-else :label-col="{ span: 5 }" :wrapper-col="{ span: 17 }">
+    <a-form :label-col="{ span: 5 }" :wrapper-col="{ span: 17 }">
+      <a-form-item
+        :extra="
+          tenantAutoLock > 0
+            ? $t('core.profile.autoLockLimit', { minutes: tenantAutoLock })
+            : undefined
+        "
+        :label="$t('system.texts.lockScreenAutoLockMinutes')"
+      >
+        <a-select
+          v-model:value="autoLockChoice"
+          :options="autoLockOptions"
+          class="profile-lock-screen__select profile-lock-screen__select--wide"
+        />
+      </a-form-item>
       <a-form-item :label="$t('core.profile.lockScreenSource')">
-        <a-radio-group v-model:value="custom">
+        <span v-if="!allowed" class="profile-lock-screen__hint">
+          {{ $t('core.profile.lockScreenManagedByAdmin') }}
+        </span>
+        <a-radio-group v-else v-model:value="custom">
           <a-radio :value="false">{{ $t('core.profile.lockScreenFollowTenant') }}</a-radio>
           <a-radio :value="true">{{ $t('core.profile.lockScreenCustom') }}</a-radio>
         </a-radio-group>
       </a-form-item>
-      <template v-if="custom">
+      <template v-if="allowed && custom">
         <a-form-item :label="$t('system.texts.lockScreenBackgroundMode')">
           <a-radio-group v-model:value="settings.mode" :options="modeOptions" />
         </a-form-item>
@@ -142,5 +177,14 @@ async function save() {
 
 .profile-lock-screen__select {
   width: 12rem;
+}
+
+.profile-lock-screen__select--wide {
+  width: 18rem;
+  max-width: 100%;
+}
+
+.profile-lock-screen__hint {
+  color: hsl(var(--muted-foreground));
 }
 </style>

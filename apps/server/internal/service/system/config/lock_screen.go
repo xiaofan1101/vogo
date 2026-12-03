@@ -5,9 +5,10 @@ import (
 	"strconv"
 )
 
-// 锁屏背景设置：租户管理员在系统配置页统一设定，平台的设置是租户的默认值。
+// 锁屏设置：租户管理员在系统配置页统一设定，平台的设置是租户的默认值。
 const (
 	LockScreenGroup                = "lockScreen"
+	LockScreenAutoLockMinutesKey   = "lockScreen.autoLockMinutes"
 	LockScreenBackgroundModeKey    = "lockScreen.backgroundMode"
 	LockScreenBackgroundColorKey   = "lockScreen.backgroundColor"
 	LockScreenPlayModeKey          = "lockScreen.playMode"
@@ -35,13 +36,14 @@ type LockScreenSettings struct {
 	IntervalSeconds int
 }
 
-// LockScreenTenantSettings 是租户生效的锁屏背景设置及是否允许用户自行设置。
+// LockScreenTenantSettings 是租户生效的锁屏设置：背景、是否允许用户自行设置背景，以及无操作自动锁屏的分钟数（0 表示不自动锁屏）。
 type LockScreenTenantSettings struct {
 	LockScreenSettings
 	AllowUserOverride bool
+	AutoLockMinutes   int
 }
 
-// LockScreenSettingsForTenant 读取租户生效的锁屏背景设置：租户没有设置的项沿用平台的值，都没有或不合法时用默认值。
+// LockScreenSettingsForTenant 读取租户生效的锁屏设置：租户没有设置的项沿用平台的值，都没有或不合法时用默认值。
 func (s *sConfig) LockScreenSettingsForTenant(ctx context.Context, tenantId string) (LockScreenTenantSettings, error) {
 	values, _, err := s.effectiveValuesForTenant(ctx, tenantId, LockScreenGroup, true)
 	if err != nil {
@@ -49,6 +51,7 @@ func (s *sConfig) LockScreenSettingsForTenant(ctx context.Context, tenantId stri
 	}
 	imageID, _ := strconv.ParseInt(values[LockScreenImageIDKey], 10, 64)
 	interval, _ := strconv.Atoi(values[LockScreenIntervalSecondsKey])
+	autoLock, _ := strconv.Atoi(values[LockScreenAutoLockMinutesKey])
 	return LockScreenTenantSettings{
 		LockScreenSettings: LockScreenSettings{
 			Mode:            values[LockScreenBackgroundModeKey],
@@ -58,7 +61,17 @@ func (s *sConfig) LockScreenSettingsForTenant(ctx context.Context, tenantId stri
 			IntervalSeconds: interval,
 		},
 		AllowUserOverride: values[LockScreenAllowUserOverrideKey] == "true",
+		AutoLockMinutes:   autoLock,
 	}, nil
+}
+
+// AutoLockMinutesAllowed 判断用户能否把自动锁屏设为 minutes 分钟：取值必须是配置项的选项之一；
+// 租户设了自动锁屏时，用户只能选不超过它的时间，不能关闭；租户不自动锁屏时，用户可以任选。
+func AutoLockMinutesAllowed(tenantMinutes, minutes int) bool {
+	if definitionByKey[LockScreenAutoLockMinutesKey].Validate(strconv.Itoa(minutes)) != nil {
+		return false
+	}
+	return tenantMinutes == 0 || (minutes > 0 && minutes <= tenantMinutes)
 }
 
 // ValidateLockScreenSettings 用系统配置页的同一套规则校验用户自己的锁屏背景设置。

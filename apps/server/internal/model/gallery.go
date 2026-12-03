@@ -78,9 +78,24 @@ type LockScreenBackgroundOutput struct {
 	Images []LockScreenImage
 }
 
-// LockScreenPreferencesOutput 个人锁屏设置；User 为 nil 表示沿用租户设置。
+// LockScreenAutoLock 无操作自动锁屏的分钟数，0 表示不自动锁屏：Minutes 是当前用户实际生效的时间，
+// UserMinutes 为 nil 表示沿用租户的时间。
+type LockScreenAutoLock struct {
+	Minutes       int
+	TenantMinutes int
+	UserMinutes   *int
+}
+
+// LockScreenPreferencesOutput 个人锁屏设置；User 为 nil 表示锁屏背景沿用租户设置。
 type LockScreenPreferencesOutput struct {
 	AllowUserOverride bool
 	Tenant            LockScreenSettings
 	User              *LockScreenSettings
+	AutoLock          LockScreenAutoLock
+}
+
+// LockScreenPreferencesInput 要保存的个人锁屏设置；字段为 nil 表示该项恢复沿用租户设置。
+type LockScreenPreferencesInput struct {
+	Background      *LockScreenSettings
+	AutoLockMinutes *int
 }

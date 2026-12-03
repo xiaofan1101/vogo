@@ -310,7 +310,12 @@ onBeforeRouteLeave((_to, _from, next) => {
               <a-select
                 v-else-if="item.kind === 'select'"
                 :disabled="item.locked"
-                :options="item.options.map((value) => ({ label: configOptionLabel(value), value }))"
+                :options="
+                  item.options.map((value) => ({
+                    label: configOptionLabel(item.key, value),
+                    value,
+                  }))
+                "
                 :value="formState[item.key]"
                 @change="(value: string) => (formState[item.key] = value)"
               />

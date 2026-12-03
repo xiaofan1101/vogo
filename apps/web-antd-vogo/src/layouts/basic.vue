@@ -11,6 +11,7 @@ import { preferences } from '@vben/preferences';
 import { useAccessStore, useUserStore } from '@vben/stores';
 
 import { unlockScreenApi } from '#/api/core/auth';
+import { getLockScreenPreferencesApi } from '#/api/core/lock-screen';
 import { createInboxStreamLoop } from '#/api/notification-center/inbox-stream';
 import {
   clearInboxApi,
@@ -24,6 +25,7 @@ import { $t } from '#/locales';
 import { useAuthStore } from '#/store';
 import LoginForm from '#/views/_core/authentication/login.vue';
 
+import { autoLockMinutes, useAutoLock } from './auto-lock';
 import { useLockScreenBackground } from './lock-screen-background';
 
 defineOptions({ name: 'BasicLayout' });
@@ -36,6 +38,12 @@ const authStore = useAuthStore();
 const accessStore = useAccessStore();
 const { destroyWatermark, updateWatermark } = useWatermark();
 const lockScreenBackground = useLockScreenBackground(() => accessStore.isLockScreen);
+useAutoLock({
+  // 关闭了锁屏功能时不自动锁屏。
+  minutes: computed(() => (preferences.widget.lockScreen ? autoLockMinutes.value : 0)),
+  isLocked: () => accessStore.isLockScreen,
+  lock: () => accessStore.lockScreen(),
+});
 
 const menus = computed(() => [
   {
@@ -104,12 +112,19 @@ onMounted(() => {
   inboxRefreshTimer = window.setInterval(reloadInbox, 30000);
   reloadInbox();
   inboxStream.start();
+  // 读取失败时不自动锁屏，请求层已提示错误。
+  getLockScreenPreferencesApi()
+    .then((data) => {
+      autoLockMinutes.value = data.autoLock.minutes;
+    })
+    .catch(() => {});
 });
 
 onBeforeUnmount(() => {
   window.removeEventListener('vogo:inbox-changed', reloadInbox);
   if (inboxRefreshTimer) window.clearInterval(inboxRefreshTimer);
   inboxStream.stop();
+  autoLockMinutes.value = 0;
 });
 
 watch(

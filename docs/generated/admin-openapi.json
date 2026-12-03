@@ -17293,6 +17293,27 @@
         },
         "type": "object"
       },
+      "admin.system.LockScreenAutoLock": {
+        "properties": {
+          "minutes": {
+            "description": "当前生效的时间",
+            "format": "int32",
+            "type": "integer"
+          },
+          "tenantMinutes": {
+            "description": "管理员设置的时间；不为 0 时个人只能选更短的时间，不能关闭",
+            "format": "int32",
+            "type": "integer"
+          },
+          "userMinutes": {
+            "description": "个人设置的时间，空表示沿用管理员的设置",
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "admin.system.LockScreenBackgroundReq": {
         "properties": {},
         "type": "object"
@@ -17378,7 +17399,11 @@
       "admin.system.LockScreenPreferencesRes": {
         "properties": {
           "allowUserOverride": {
+            "description": "是否允许个人设置锁屏背景",
             "type": "boolean"
+          },
+          "autoLock": {
+            "$ref": "#/components/schemas/admin.system.LockScreenAutoLock"
           },
           "tenant": {
             "$ref": "#/components/schemas/admin.system.LockScreenSettings"
@@ -17396,12 +17421,19 @@
       },
       "admin.system.LockScreenPreferencesSaveReq": {
         "properties": {
+          "autoLockMinutes": {
+            "description": "个人无操作自动锁屏的分钟数",
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
           "settings": {
             "allOf": [
               {
                 "$ref": "#/components/schemas/admin.system.LockScreenSettings"
               }
             ],
+            "description": "个人锁屏背景；管理员没有允许个人设置背景时必须为空",
             "nullable": true
           }
         },

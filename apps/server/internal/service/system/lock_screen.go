@@ -2,6 +2,7 @@ package system
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -43,8 +44,14 @@ func lockScreenSettingsToConfig(settings model.LockScreenSettings) systemconfig.
 	}
 }
 
-// userSettings 读取当前用户保存的锁屏设置；没有保存过时返回 nil。
-func (s *sLockScreen) userSettings(ctx context.Context) (*model.LockScreenSettings, error) {
+// lockScreenStored 是保存在 admin_user.lock_screen_preferences 里的个人锁屏设置；字段为 nil 表示该项沿用租户设置。
+type lockScreenStored struct {
+	Background      *model.LockScreenSettings `json:"background,omitempty"`
+	AutoLockMinutes *int                      `json:"autoLockMinutes,omitempty"`
+}
+
+// storedPreferences 读取当前用户保存的锁屏设置；保存后规则收紧或数据被改坏时，不合法的锁屏背景按没有保存处理。
+func (s *sLockScreen) storedPreferences(ctx context.Context) (lockScreenStored, error) {
 	var row struct {
 		Preferences *gjson.Json `json:"lock_screen_preferences"`
 	}
@@ -57,22 +64,30 @@ func (s *sLockScreen) userSettings(ctx context.Context) (*model.LockScreenSettin
 			Scan(&row)
 	}); err != nil {
 		if dbmodel.IsNoRows(err) {
-			return nil, gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
+			return lockScreenStored{}, gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
 		}
-		return nil, err
+		return lockScreenStored{}, err
 	}
+	var stored lockScreenStored
 	if row.Preferences == nil || row.Preferences.IsNil() {
-		return nil, nil
+		return stored, nil
 	}
-	var settings model.LockScreenSettings
-	if err := row.Preferences.Scan(&settings); err != nil {
-		return nil, err
+	if err := row.Preferences.Scan(&stored); err != nil {
+		return lockScreenStored{}, err
 	}
-	// 保存后规则收紧或数据被改坏时，不使用这份设置。
-	if systemconfig.ValidateLockScreenSettings(lockScreenSettingsToConfig(settings)) != nil {
-		return nil, nil
+	if stored.Background != nil && systemconfig.ValidateLockScreenSettings(lockScreenSettingsToConfig(*stored.Background)) != nil {
+		stored.Background = nil
 	}
-	return &settings, nil
+	return stored, nil
+}
+
+// autoLockFor 算出用户实际生效的自动锁屏时间：个人的时间超出租户允许的范围时（如管理员后来缩短了时间）沿用租户的时间。
+func autoLockFor(tenantMinutes int, userMinutes *int) model.LockScreenAutoLock {
+	out := model.LockScreenAutoLock{Minutes: tenantMinutes, TenantMinutes: tenantMinutes}
+	if userMinutes != nil && systemconfig.AutoLockMinutesAllowed(tenantMinutes, *userMinutes) {
+		out.Minutes, out.UserMinutes = *userMinutes, userMinutes
+	}
+	return out
 }
 
 // Background 返回当前用户锁屏时使用的背景。图库模式下附带可播放图片的临时地址：
@@ -88,12 +103,12 @@ func (s *sLockScreen) Background(ctx context.Context) (*model.LockScreenBackgrou
 		Images:             []model.LockScreenImage{},
 	}
 	if tenantSettings.AllowUserOverride {
-		user, err := s.userSettings(ctx)
+		stored, err := s.storedPreferences(ctx)
 		if err != nil {
 			return nil, err
 		}
-		if user != nil {
-			out.LockScreenSettings, out.Source = *user, "user"
+		if stored.Background != nil {
+			out.LockScreenSettings, out.Source = *stored.Background, "user"
 		}
 	}
 	if out.Mode != systemconfig.LockScreenModeGallery {
@@ -122,59 +137,88 @@ func (s *sLockScreen) Images(ctx context.Context) ([]model.LockScreenImage, erro
 	return Gallery().enabledImages(ctx)
 }
 
-// Preferences 返回租户的锁屏设置、是否允许用户自行设置，以及用户自己保存的设置。
+// Preferences 返回租户的锁屏设置、是否允许用户自行设置背景、用户自己保存的背景，以及自动锁屏时间。
 func (s *sLockScreen) Preferences(ctx context.Context) (*model.LockScreenPreferencesOutput, error) {
 	tenantSettings, err := systemconfig.Config().LockScreenSettingsForTenant(ctx, bizctx.TenantIDOrDefault(ctx))
+	if err != nil {
+		return nil, err
+	}
+	stored, err := s.storedPreferences(ctx)
 	if err != nil {
 		return nil, err
 	}
 	out := &model.LockScreenPreferencesOutput{
 		AllowUserOverride: tenantSettings.AllowUserOverride,
 		Tenant:            lockScreenSettingsFromConfig(tenantSettings.LockScreenSettings),
+		AutoLock:          autoLockFor(tenantSettings.AutoLockMinutes, stored.AutoLockMinutes),
 	}
-	if !tenantSettings.AllowUserOverride {
-		return out, nil
-	}
-	if out.User, err = s.userSettings(ctx); err != nil {
-		return nil, err
+	if tenantSettings.AllowUserOverride {
+		out.User = stored.Background
 	}
 	return out, nil
 }
 
-// SavePreferences 保存用户自己的锁屏设置；settings 为 nil 时恢复沿用租户设置。
-// 租户未允许用户自行设置时拒绝保存；固定图片必须是当前可用的图库图片。
-func (s *sLockScreen) SavePreferences(ctx context.Context, settings *model.LockScreenSettings) error {
+// SavePreferences 保存用户自己的锁屏设置，字段为 nil 的项恢复沿用租户设置。
+// 锁屏背景：租户未允许用户自行设置时不能提交，已保存的背景原样保留；固定图片必须是当前可用的图库图片。
+// 自动锁屏：租户设了时间时只能选不超过它的时间。
+func (s *sLockScreen) SavePreferences(ctx context.Context, input model.LockScreenPreferencesInput) error {
 	tenantSettings, err := systemconfig.Config().LockScreenSettingsForTenant(ctx, bizctx.TenantIDOrDefault(ctx))
 	if err != nil {
 		return err
 	}
-	if !tenantSettings.AllowUserOverride {
-		return inputerror.Invalid("管理员没有开启个人锁屏设置，锁屏背景统一由系统配置决定")
+	if err := s.validateBackground(ctx, tenantSettings.AllowUserOverride, input.Background); err != nil {
+		return err
 	}
-	columns := dao.AdminUser.Columns()
-	// 显式写入 NULL 才能恢复沿用租户设置，do 结构体会忽略空值。
-	data := g.Map{columns.LockScreenPreferences: nil, columns.UpdatedBy: bizctx.UserID(ctx)}
-	if settings != nil {
-		if err := systemconfig.ValidateLockScreenSettings(lockScreenSettingsToConfig(*settings)); err != nil {
-			return err
+	if minutes := input.AutoLockMinutes; minutes != nil && !systemconfig.AutoLockMinutesAllowed(tenantSettings.AutoLockMinutes, *minutes) {
+		if tenantSettings.AutoLockMinutes > 0 {
+			return inputerror.Invalid(fmt.Sprintf("自动锁屏时间不能超过管理员设置的 %d 分钟，也不能关闭", tenantSettings.AutoLockMinutes))
 		}
-		if settings.ImageId != 0 {
-			images, err := Gallery().enabledImages(ctx)
-			if err != nil {
-				return err
-			}
-			if _, ok := findImage(images, settings.ImageId); !ok {
-				return inputerror.Invalid("所选图片不存在或已停用，请重新选择")
-			}
-		}
-		data[columns.LockScreenPreferences] = gjson.New(settings).MustToJsonString()
+		return inputerror.Invalid("自动锁屏时间的取值无效")
 	}
 	tenant := bizctx.TenantIDOrDefault(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		stored := lockScreenStored{Background: input.Background, AutoLockMinutes: input.AutoLockMinutes}
+		if !tenantSettings.AllowUserOverride {
+			current, err := s.storedPreferences(ctx)
+			if err != nil {
+				return err
+			}
+			stored.Background = current.Background
+		}
+		columns := dao.AdminUser.Columns()
+		// 显式写入 NULL 才能恢复沿用租户设置，do 结构体会忽略空值。
+		data := g.Map{columns.LockScreenPreferences: nil, columns.UpdatedBy: bizctx.UserID(ctx)}
+		if stored.Background != nil || stored.AutoLockMinutes != nil {
+			data[columns.LockScreenPreferences] = gjson.New(stored).MustToJsonString()
+		}
 		_, err := dao.AdminUser.Ctx(ctx).TX(tx).
 			Where(do.AdminUser{Id: bizctx.UserID(ctx), TenantId: tenant}).
 			Data(data).
 			Update()
 		return err
 	})
+}
+
+// validateBackground 校验用户提交的锁屏背景；background 为 nil 表示沿用租户设置，总是允许。
+func (s *sLockScreen) validateBackground(ctx context.Context, allowed bool, background *model.LockScreenSettings) error {
+	if background == nil {
+		return nil
+	}
+	if !allowed {
+		return inputerror.Invalid("管理员没有开启个人锁屏背景设置，锁屏背景统一由系统配置决定")
+	}
+	if err := systemconfig.ValidateLockScreenSettings(lockScreenSettingsToConfig(*background)); err != nil {
+		return err
+	}
+	if background.ImageId == 0 {
+		return nil
+	}
+	images, err := Gallery().enabledImages(ctx)
+	if err != nil {
+		return err
+	}
+	if _, ok := findImage(images, background.ImageId); !ok {
+		return inputerror.Invalid("所选图片不存在或已停用，请重新选择")
+	}
+	return nil
 }

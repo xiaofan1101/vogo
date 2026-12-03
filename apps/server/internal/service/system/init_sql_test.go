@@ -453,6 +453,27 @@ func TestSharedInitSQLSeedsExplicitPlatformAndTenantRoleIdentities(t *testing.T)
 	})
 }
 
+// 每个部署的默认超管口令都相同、写在仓库里，首次登录必须先改密码才能使用其他功能。
+func TestSharedInitSQLForcesTheSeededAdminToChangeItsPassword(t *testing.T) {
+	content, err := os.ReadFile("../../../manifest/sql/shared.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := string(content)
+	start := strings.Index(source, "-- seed: shared.admin_user\n")
+	if start < 0 {
+		t.Fatal("admin_user seed not found")
+	}
+	block := source[start:]
+	block = block[:strings.Index(block, ";\n")+1]
+	if !strings.Contains(block, "must_change_password)") {
+		t.Fatalf("admin_user seed must list must_change_password as its last column:\n%s", block)
+	}
+	if !strings.HasSuffix(block, ", TRUE);") {
+		t.Fatalf("the seeded admin must be forced to change its password on first login:\n%s", block)
+	}
+}
+
 func TestSharedInitSQLRemovesRetiredMenusAndKeepsRequiredManagementEntries(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		content, err := os.ReadFile("../../../manifest/sql/shared.sql")

@@ -2885,7 +2885,7 @@ WHERE tenant_id = 'default' AND role_id = 1;
 -- seed: shared.admin_user
 INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, avatar, email, phone, notification_preferences, gender, dept_id, post_ids, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at, must_change_password)
 VALUES
-  (1, 'default', 'admin', '$2a$10$Tj1PGFFcD5uYjHV2K58BsOSYqXuE9pRUGr6su28VfQAlWVMvkuhHC', 'Admin', '', '', '', '{"systemMessage": true, "announcement": true}', 0, 1, '', 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL, FALSE);
+  (1, 'default', 'admin', '$2a$10$Tj1PGFFcD5uYjHV2K58BsOSYqXuE9pRUGr6su28VfQAlWVMvkuhHC', 'Admin', '', '', '', '{"systemMessage": true, "announcement": true}', 0, 1, '', 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL, TRUE);
 -- seed: shared.admin_user_role
 INSERT INTO shared.admin_user_role (id, tenant_id, user_id, role_id, created_at)
 VALUES

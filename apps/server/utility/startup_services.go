@@ -1,0 +1,55 @@
+package utility
+
+import (
+	"context"
+	"net/url"
+	"strings"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/frame/g"
+
+	"vogo/internal/runmode"
+)
+
+const redisPasswordConfigKey = "redis.default.pass"
+
+// validateRedisPasswordForMode 在生产模式下拒绝空的或仓库默认的 Redis 密码（可用 VOGO_REDIS_PASSWORD 注入）。
+func validateRedisPasswordForMode(ctx context.Context, mode string) error {
+	if !runmode.IsProduct(mode) {
+		return nil
+	}
+	password, err := jwtConfigString(ctx, redisPasswordConfigKey)
+	if err != nil {
+		return err
+	}
+	return validateServicePasswordForMode(mode, redisPasswordConfigKey, password)
+}
+
+// warnUnencryptedDatabaseConnections 在生产模式下对 sslmode=disable 的数据库连接打告警，不阻止启动：
+// 数据库与 Server 在同一台机器或同一私有网络（如 docker compose 内部网络）时不加密是常见做法。
+// 调用前必须已经通过 g.DB 取过实例，GoFrame 才会解析出连接配置。
+func warnUnencryptedDatabaseConnections(ctx context.Context, mode string) {
+	if !runmode.IsProduct(mode) {
+		return
+	}
+	for _, group := range []string{gdb.DefaultGroupName, "ddl"} {
+		nodes, err := gdb.GetConfigGroup(group)
+		if err != nil {
+			continue
+		}
+		for _, node := range nodes {
+			if sslDisabled(node.Extra) {
+				g.Log().Warningf(ctx, "数据库连接 database.%s 未加密（sslmode=disable）：只有数据库与 Server 在同一台机器或同一私有网络时才可以这样配置，"+
+					"否则改为 sslmode=require 或 verify-full", group)
+			}
+		}
+	}
+}
+
+func sslDisabled(extra string) bool {
+	values, err := url.ParseQuery(extra)
+	if err != nil {
+		return false
+	}
+	return strings.EqualFold(strings.TrimSpace(values.Get("sslmode")), "disable")
+}

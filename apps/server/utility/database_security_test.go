@@ -109,7 +109,7 @@ func TestDatabaseRoleSecurityQueryUsesSingleCharacterLikeEscape(t *testing.T) {
 
 func TestValidateDatabasePasswordForProductRejectsEmptyAndRepositoryDefault(t *testing.T) {
 	for _, password := range []string{"", "   ", "123456", " 123456 "} {
-		err := validateDatabasePasswordForMode("product", "database.default.pass", password)
+		err := validateServicePasswordForMode("product", "database.default.pass", password)
 		if err == nil {
 			t.Fatalf("product mode accepted unsafe database password %q", password)
 		}
@@ -117,10 +117,10 @@ func TestValidateDatabasePasswordForProductRejectsEmptyAndRepositoryDefault(t *t
 			t.Fatalf("database password error must not print the actual password: %v", err)
 		}
 	}
-	if err := validateDatabasePasswordForMode("production", "database.ddl.pass", "a-long-random-password"); err != nil {
+	if err := validateServicePasswordForMode("production", "database.ddl.pass", "a-long-random-password"); err != nil {
 		t.Fatalf("secure product database password was rejected: %v", err)
 	}
-	if err := validateDatabasePasswordForMode("develop", "database.default.pass", "123456"); err != nil {
+	if err := validateServicePasswordForMode("develop", "database.default.pass", "123456"); err != nil {
 		t.Fatalf("development mode must allow the repository-local password: %v", err)
 	}
 }

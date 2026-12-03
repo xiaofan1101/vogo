@@ -58,7 +58,7 @@ type MemberJwtClaims struct {
 	jwt.RegisteredClaims
 }
 
-// ValidateStartupSecurity 校验签名密钥（JWT、开放接口凭据）与数据库角色启动配置。
+// ValidateStartupSecurity 校验签名密钥（JWT、开放接口凭据）、Redis 密码与数据库角色启动配置。
 func ValidateStartupSecurity(ctx context.Context) error {
 	secrets, err := loadStartupSecrets(ctx)
 	if err != nil {
@@ -66,6 +66,9 @@ func ValidateStartupSecurity(ctx context.Context) error {
 	}
 	mode := gmode.Mode()
 	if err = validateStartupSecretsForMode(mode, secrets); err != nil {
+		return err
+	}
+	if err = validateRedisPasswordForMode(ctx, mode); err != nil {
 		return err
 	}
 	return validateCurrentDatabaseRole(ctx, mode)

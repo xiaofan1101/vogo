@@ -6,15 +6,22 @@ import (
 
 	_ "vogo/internal/packed"
 
+	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gctx"
 	"github.com/gogf/gf/v2/os/glog"
 
 	"vogo/internal/cmd"
+	"vogo/internal/configenv"
 )
 
 func main() {
 	// 设置日志输出为 JSON 格式
 	glog.SetDefaultHandler(glog.HandlerJson)
 
-	cmd.Main.Run(gctx.GetInitCtx())
+	ctx := gctx.GetInitCtx()
+	// 环境变量提供的密钥要在任何配置读取（数据库、Redis 连接）之前叠加上去。
+	if keys := configenv.Install(g.Cfg()); len(keys) > 0 {
+		g.Log().Infof(ctx, "以下配置项使用环境变量的值: %v", keys)
+	}
+	cmd.Main.Run(ctx)
 }

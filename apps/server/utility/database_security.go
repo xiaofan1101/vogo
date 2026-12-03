@@ -43,6 +43,7 @@ func validateCurrentDatabaseRole(ctx context.Context, mode string) error {
 	if err := validateConfiguredDatabasePasswords(mode); err != nil {
 		return err
 	}
+	warnUnencryptedDatabaseConnections(ctx, mode)
 
 	role, err := readDatabaseRoleSecurity(ctx, defaultDB)
 	if err != nil {
@@ -74,7 +75,7 @@ func validateConfiguredDatabasePasswords(mode string) error {
 		for _, node := range nodes {
 			// GoFrame 在 SetConfig/加载配置时已把 link 解析回 ConfigNode.Pass，
 			// 因此这里只检查解析结果，不解析或打印包含凭据的原始 link。
-			if err = validateDatabasePasswordForMode(mode, "database."+group+".pass", node.Pass); err != nil {
+			if err = validateServicePasswordForMode(mode, "database."+group+".pass", node.Pass); err != nil {
 				return err
 			}
 		}
@@ -82,7 +83,7 @@ func validateConfiguredDatabasePasswords(mode string) error {
 	return nil
 }
 
-func validateDatabasePasswordForMode(mode, configKey, password string) error {
+func validateServicePasswordForMode(mode, configKey, password string) error {
 	if !runmode.IsProduct(mode) {
 		return nil
 	}

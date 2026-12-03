@@ -10,6 +10,7 @@ import (
 	"github.com/gogf/gf/v2/os/gcmd"
 	"github.com/gogf/gf/v2/os/gfile"
 	"github.com/gogf/gf/v2/os/gres"
+	"github.com/gogf/gf/v2/util/gmode"
 
 	"vogo/internal/controller/admin"
 	clientApi "vogo/internal/controller/api"
@@ -37,6 +38,10 @@ var (
 		Func: func(ctx context.Context, parser *gcmd.Parser) (err error) {
 			if err := utility.ValidateStartupSecurity(ctx); err != nil {
 				g.Log().Errorf(ctx, "启动安全配置校验失败 error=%s", safelog.DiagnosticError(err))
+				return err
+			}
+			if err := validateServiceStartupConfig(ctx, gmode.Mode()); err != nil {
+				g.Log().Errorf(ctx, "启动配置校验失败 error=%s", safelog.DiagnosticError(err))
 				return err
 			}
 			if nodeID, err := utility.InitSnowflakeWithDBLease(ctx); err != nil {

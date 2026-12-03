@@ -39,17 +39,20 @@ func warnUnencryptedDatabaseConnections(ctx context.Context, mode string) {
 		}
 		for _, node := range nodes {
 			if sslDisabled(node.Extra) {
-				g.Log().Warningf(ctx, "数据库连接 database.%s 未加密（sslmode=disable）：只有数据库与 Server 在同一台机器或同一私有网络时才可以这样配置，"+
+				g.Log().Warningf(ctx, "数据库连接 database.%s 未加密（extra 未设置 sslmode 或设为 disable）：只有数据库与 Server 在同一台机器或同一私有网络时才可以这样配置，"+
 					"否则改为 sslmode=require 或 verify-full", group)
 			}
 		}
 	}
 }
 
+// sslDisabled 判断连接是否不加密。GoFrame 的 pgsql 驱动拼连接串时总是先写 sslmode=disable，
+// extra 里的 sslmode 写在后面才会覆盖它，所以 extra 没写 sslmode 也是不加密。
 func sslDisabled(extra string) bool {
 	values, err := url.ParseQuery(extra)
 	if err != nil {
 		return false
 	}
-	return strings.EqualFold(strings.TrimSpace(values.Get("sslmode")), "disable")
+	mode := strings.TrimSpace(values.Get("sslmode"))
+	return mode == "" || strings.EqualFold(mode, "disable")
 }

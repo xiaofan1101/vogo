@@ -47,7 +47,9 @@ func TestDatabaseConnectionWithSSLModeDisableIsReported(t *testing.T) {
 		"connect_timeout=10&sslmode=DISABLE": true,
 		"sslmode=require":                    false,
 		"sslmode=verify-full":                false,
-		"":                                   false,
+		// GoFrame 的 pgsql 驱动拼连接串时总是先写 sslmode=disable，extra 里不写 sslmode 就是不加密。
+		"":                   true,
+		"connect_timeout=10": true,
 	} {
 		if got := sslDisabled(extra); got != want {
 			t.Errorf("sslDisabled(%q) = %v, want %v", extra, got, want)

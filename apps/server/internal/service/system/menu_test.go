@@ -1,6 +1,7 @@
 package system
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/gogf/gf/v2/test/gtest"
@@ -67,5 +68,29 @@ func TestFrontendMenuCarriesPageCacheAndExternalAddresses(t *testing.T) {
 	}
 	if !tree[2].Meta.KeepAlive || tree[2].Component != "/system/user/index" {
 		t.Fatalf("page cache flag must reach the router: %+v", tree[2])
+	}
+}
+
+// 生产模式不下发开发工具菜单：代码生成接口在生产模式一律拒绝，留着菜单只会让人点进去报错。
+func TestDevToolMenusAreHiddenInProductionMode(t *testing.T) {
+	rows := []menuRow{
+		{Id: 500, Path: "/dev"},
+		{Id: 501, Pid: 500, Path: "/dev/gen"},
+		{Id: 502, Pid: 500, Path: "/dev/gen/config/:id"},
+		{Id: 600, Path: "/devices"},
+		{Id: 700, Path: "/system"},
+	}
+	ids := func(rows []menuRow) []int64 {
+		result := make([]int64, 0, len(rows))
+		for _, row := range rows {
+			result = append(result, row.Id)
+		}
+		return result
+	}
+	if got := ids(menusVisibleInMode(rows, "product")); !slices.Equal(got, []int64{600, 700}) {
+		t.Fatalf("product mode must hide dev tool menus, got %v", got)
+	}
+	if got := ids(menusVisibleInMode(rows, "develop")); !slices.Equal(got, []int64{500, 501, 502, 600, 700}) {
+		t.Fatalf("develop mode must keep every menu, got %v", got)
 	}
 }

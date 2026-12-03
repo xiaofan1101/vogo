@@ -630,6 +630,7 @@ var (
 								group.Bind(admin.AgentManager.PlatformGatewayCertificateSave)
 							})
 							group.Group("/gen", func(group *ghttp.RouterGroup) {
+								group.Middleware(middleware.DevToolsOutsideProduction)
 								group.Bind(admin.Gen.SchemaList)
 								group.Bind(admin.Gen.TableList)
 								group.Bind(admin.Gen.ColumnList)

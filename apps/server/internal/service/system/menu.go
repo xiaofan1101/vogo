@@ -8,6 +8,7 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
+	"github.com/gogf/gf/v2/util/gmode"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
@@ -18,6 +19,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/relations"
+	"vogo/internal/runmode"
 	"vogo/internal/security/identityaccess"
 	"vogo/internal/service/audituser"
 	"vogo/internal/tenancy"
@@ -162,7 +164,7 @@ func (s *sMenu) GetAllMenus(ctx context.Context, userId int64) (model.MenuTreeOu
 			Scan(&rows); err != nil {
 			return nil, err
 		}
-		return buildFrontendMenuTree(rows), nil
+		return buildFrontendMenuTree(menusVisibleInMode(rows, gmode.Mode())), nil
 	}
 
 	// 2. 获取角色关联的菜单ID
@@ -194,7 +196,25 @@ func (s *sMenu) GetAllMenus(ctx context.Context, userId int64) (model.MenuTreeOu
 		return nil, err
 	}
 
-	return buildFrontendMenuTree(rows), nil
+	return buildFrontendMenuTree(menusVisibleInMode(rows, gmode.Mode())), nil
+}
+
+// devToolMenuPath 是开发工具目录的路由路径，代码生成相关页面都在它下面。
+const devToolMenuPath = "/dev"
+
+// menusVisibleInMode 在生产模式去掉开发工具菜单：代码生成接口在生产模式一律拒绝，留着菜单只会让人点进去报错。
+func menusVisibleInMode(rows []menuRow, mode string) []menuRow {
+	if !runmode.IsProduct(mode) {
+		return rows
+	}
+	visible := make([]menuRow, 0, len(rows))
+	for _, row := range rows {
+		if row.Path == devToolMenuPath || strings.HasPrefix(row.Path, devToolMenuPath+"/") {
+			continue
+		}
+		visible = append(visible, row)
+	}
+	return visible
 }
 
 // iframeViewComponent 是前端承载外链和内嵌页面的布局组件名。

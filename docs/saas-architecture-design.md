@@ -100,7 +100,7 @@
 - 后端共用同一套 `/admin/user`、`/admin/role`、`/admin/menu`、`/admin/dept`、`/admin/config` 等接口。
 - 数据隔离靠 JWT 中的 `tenantId` 和 `TenantResolver` 设置的事务级租户上下文完成。
 - 权限分配靠租户自己的 `admin_role`、`admin_menu`、`admin_role_menu` 完成。
-- 平台控制功能不是系统管理的一部分，前端通过 `/tenant/*`、`/dev/*` 菜单呈现，后端统一通过 `/admin/platform/*` 接口硬隔离。可视化建表只绑定 `/admin/platform/gen/create-table`。
+- 平台控制功能不是系统管理的一部分，前端通过 `/tenant/*`、`/dev/*` 菜单呈现，后端统一通过 `/admin/platform/*` 接口硬隔离。可视化建表只绑定 `/admin/platform/gen/create-table`。代码生成（`/admin/platform/gen/*`）会改写服务器上的源码、执行 `gf gen dao` 并建表，只在开发环境可用：生产模式（`GF_GMODE` 为 `product` 或 `production`）下接口一律拒绝，`/dev/*` 菜单也不下发，代码在开发环境生成后随版本发布。
 
 也就是说：
 

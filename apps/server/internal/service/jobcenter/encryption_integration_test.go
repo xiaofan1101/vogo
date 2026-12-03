@@ -35,8 +35,8 @@ func TestEncryptedPayloadRotationIsIdempotentAndRejectsWrongKey(t *testing.T) {
 	environmentID, configurationID, jobID, executionID, ruleID, eventID := int64(10), int64(11), int64(1000), int64(1001), int64(1002), int64(1003)
 	code := fmt.Sprintf("enc_it_%d", base)
 	if err = s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
-		_, insertErr := tx.ExecContext(txCtx, `INSERT INTO public.tenant(id,name,schema_mode,schema_name,status)
-			VALUES($1,$1,'shared','shared',1)`, tenantID)
+		_, insertErr := tx.ExecContext(txCtx, `INSERT INTO public.tenant(id,name,status)
+			VALUES($1,$1,1)`, tenantID)
 		return insertErr
 	}); err != nil {
 		t.Fatal(err)
@@ -220,7 +220,7 @@ func TestEncryptedPayloadRotationCoversSoftDeletedRowsAndDeletedTenants(t *testi
 	environmentID, jobID := int64(20), int64(2000)
 	code := fmt.Sprintf("enc_del_%d", base)
 	if err = s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
-		_, insertErr := tx.ExecContext(txCtx, `INSERT INTO public.tenant(id,name,schema_mode,schema_name,status) VALUES($1,$1,'shared','shared',1)`, tenantID)
+		_, insertErr := tx.ExecContext(txCtx, `INSERT INTO public.tenant(id,name,status) VALUES($1,$1,1)`, tenantID)
 		return insertErr
 	}); err != nil {
 		t.Fatal(err)

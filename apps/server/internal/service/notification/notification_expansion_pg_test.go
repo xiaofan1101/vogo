@@ -171,13 +171,13 @@ func TestNotificationMessageTemplatePermissionsAndPersistencePostgres(t *testing
 		}
 
 		foreign := fmt.Sprintf("template-%d", f.User)
-		if err := tenancy.SetTenantScopeTx(ctx, tx, foreign, "shared"); err != nil {
+		if err := tenancy.SetTenantScopeTx(ctx, tx, foreign); err != nil {
 			return err
 		}
 		if _, err := dao.NotificationMessageTemplate.Ctx(ctx).TX(tx).Data(do.NotificationMessageTemplate{Id: f.User, TenantId: foreign, Code: "foreign", Name: "foreign", Title: "foreign", Content: "foreign", Status: 1}).Insert(); err != nil {
 			return err
 		}
-		if err := tenancy.SetTenantScopeTx(ctx, tx, consts.DefaultTenantId, "shared"); err != nil {
+		if err := tenancy.SetTenantScopeTx(ctx, tx, consts.DefaultTenantId); err != nil {
 			return err
 		}
 		// Run the isolation assertion as the application role, even when fixtures use the schema owner.

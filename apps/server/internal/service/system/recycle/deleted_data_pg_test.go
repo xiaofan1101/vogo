@@ -261,7 +261,7 @@ func TestDeletedMemberGroupCannotMakeRestrictedMenuPublicPostgres(t *testing.T) 
 func TestDeletedDataRejectsForeignTenantAndActiveRowsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		otherID := utility.GenID()
-		if err := tenancy.SetTenantScopeTx(ctx, tx, "deleted_foreign_fixture", "shared"); err != nil {
+		if err := tenancy.SetTenantScopeTx(ctx, tx, "deleted_foreign_fixture"); err != nil {
 			return err
 		}
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: otherID, TenantId: "deleted_foreign_fixture", Username: f.Username, Password: "unusable-test-hash", Status: 1, DeleteBatchId: utility.GenID()}).Insert(); err != nil {
@@ -270,7 +270,7 @@ func TestDeletedDataRejectsForeignTenantAndActiveRowsPostgres(t *testing.T) {
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: otherID, TenantId: "deleted_foreign_fixture"}).Delete(); err != nil {
 			return err
 		}
-		if err := tenancy.SetTenantScopeTx(ctx, tx, consts.DefaultTenantId, "shared"); err != nil {
+		if err := tenancy.SetTenantScopeTx(ctx, tx, consts.DefaultTenantId); err != nil {
 			return err
 		}
 		if _, err := tx.Exec("SET LOCAL ROLE vogo_app"); err != nil {
@@ -392,14 +392,14 @@ func TestDeletedMenuPackageValidationPreservesTenantScopePostgres(t *testing.T) 
 		if _, err := dao.TenantPackage.Ctx(ctx).TX(tx).Data(do.TenantPackage{Id: packageID, Name: "删除套餐回归", Code: packageID, Status: 1, MenuIds: gjson.New([]int64{})}).Insert(); err != nil {
 			return err
 		}
-		if _, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Data(do.Tenant{Id: tenantID, Name: "删除范围回归", SchemaMode: "shared", Status: 1, PackageId: packageID}).Insert(); err != nil {
+		if _, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Data(do.Tenant{Id: tenantID, Name: "删除范围回归", Status: 1, PackageId: packageID}).Insert(); err != nil {
 			return err
 		}
 		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{Id: templateID, TenantId: consts.DefaultTenantId, Name: code, Title: "套餐菜单回归", Type: 3, AuthCode: code, Status: 1}).Insert(); err != nil {
 			return err
 		}
 		tenantCtx := bizctx.WithValues(ctx, bizctx.Values{TenantID: tenantID, UserID: f.Actor})
-		if err := tenancy.SetTenantScopeTx(tenantCtx, tx, tenantID, "shared"); err != nil {
+		if err := tenancy.SetTenantScopeTx(tenantCtx, tx, tenantID); err != nil {
 			return err
 		}
 		if _, err := tx.Exec("SET LOCAL ROLE vogo_app"); err != nil {
@@ -435,7 +435,7 @@ func TestDeletedMenuPackageValidationPreservesTenantScopePostgres(t *testing.T) 
 		if current.String() != tenantID {
 			return errors.New("successful package read leaked platform RLS scope")
 		}
-		if err := tenancy.SetTenantScopeTx(ctx, tx, consts.DefaultTenantId, "shared"); err != nil {
+		if err := tenancy.SetTenantScopeTx(ctx, tx, consts.DefaultTenantId); err != nil {
 			return err
 		}
 		return nil

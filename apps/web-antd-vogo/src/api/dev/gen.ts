@@ -7,10 +7,6 @@ export namespace GenApi {
     tableComment: string;
   }
 
-  export interface SchemaItem {
-    schemaName: string;
-  }
-
   // 列信息
   export interface ColumnItem {
     name: string;
@@ -158,7 +154,6 @@ export namespace GenApi {
   }
 
   export interface CreateTableParams {
-    schemaName?: string;
     tableName: string;
     tableComment?: string;
     columns: CreateTableColumn[];
@@ -174,11 +169,6 @@ export async function getGenTableListApi(tableName?: string) {
   return requestClient.get<GenApi.TableItem[]>('/admin/platform/gen/table/list', {
     params: { tableName },
   });
-}
-
-/** 获取数据库 Schema 列表 */
-export async function getGenSchemaListApi() {
-  return requestClient.get<GenApi.SchemaItem[]>('/admin/platform/gen/schema/list');
 }
 
 /** 获取表列信息 */

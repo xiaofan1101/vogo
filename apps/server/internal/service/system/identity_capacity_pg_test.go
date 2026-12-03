@@ -270,7 +270,7 @@ func seedIdentityCapacity(t *testing.T, ctx context.Context, scenario identityCa
 	for i := 0; i < scenario.tenants; i++ {
 		tenant := fmt.Sprintf("cap_%d", utility.GenID())
 		tenants = append(tenants, tenant)
-		if _, err := dbmodel.Public(ctx, dao.Tenant).Data(do.Tenant{Id: tenant, Name: "同步容量测试", SchemaMode: "shared", SchemaName: "shared", Status: 1}).Insert(); err != nil {
+		if _, err := dbmodel.Public(ctx, dao.Tenant).Data(do.Tenant{Id: tenant, Name: "同步容量测试", Status: 1}).Insert(); err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() {

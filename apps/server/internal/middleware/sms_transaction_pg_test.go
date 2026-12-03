@@ -160,7 +160,7 @@ func TestSMSSendCommitsIntentBeforeHTTPAndPreservesOutcomePostgres(t *testing.T)
 			previous := g.Cfg().GetAdapter()
 			g.Cfg().SetAdapter(adapter)
 			t.Cleanup(func() { g.Cfg().SetAdapter(previous) })
-			if _, err := dao.Tenant.Ctx(context.Background()).Data(do.Tenant{Id: tenant, Name: "SMS transaction regression", SchemaMode: "shared", SchemaName: "shared", Status: 1}).Insert(); err != nil {
+			if _, err := dao.Tenant.Ctx(context.Background()).Data(do.Tenant{Id: tenant, Name: "SMS transaction regression", Status: 1}).Insert(); err != nil {
 				t.Fatal(err)
 			}
 			t.Cleanup(func() {

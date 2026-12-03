@@ -3,6 +3,7 @@ package middleware
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"strconv"
 	"testing"
@@ -31,7 +32,7 @@ func TestAfterCommitActionsRunOnceTheRequestTransactionCommitsPostgres(t *testin
 
 	visible := false
 	err = runInRequestTransaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		if _, err := tx.Exec("INSERT INTO public.tenant (id, name, schema_mode, schema_name, status) VALUES ($1, 'after commit', 'shared', 'shared', 1)", tenantID); err != nil {
+		if _, err := tx.Exec("INSERT INTO public.tenant (id, name, status) VALUES ($1, 'after commit', 1)", tenantID); err != nil {
 			return err
 		}
 		tenancy.AfterCommit(ctx, func(context.Context) {
@@ -71,8 +72,15 @@ func TestRequestTransactionSetsStatementTimeoutPostgres(t *testing.T) {
 	show := func(ctx context.Context) string {
 		var timeout string
 		err := runInRequestTransaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-			if err := applyTenantIsolation(ctx, tx, "default", tenantIsolationInfo{Id: "default", SchemaMode: "shared"}); err != nil {
+			if err := tenancy.SetTenantScopeTx(ctx, tx, "default"); err != nil {
 				return err
+			}
+			searchPath, err := tx.GetValue("SHOW search_path")
+			if err != nil {
+				return err
+			}
+			if searchPath.String() != "shared, public" {
+				return fmt.Errorf("tenant search_path = %q, want shared, public", searchPath.String())
 			}
 			value, err := tx.GetValue("SHOW statement_timeout")
 			timeout = value.String()

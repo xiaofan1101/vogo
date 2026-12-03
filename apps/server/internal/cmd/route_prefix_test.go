@@ -29,7 +29,7 @@ func TestPlatformControlRoutesAreMountedOnlyOnce(t *testing.T) {
 		t.AssertNil(err)
 		text := string(source)
 
-		t.Assert(strings.Count(text, `group.Bind(admin.Gen.SchemaList)`), 1)
+		t.Assert(strings.Count(text, `group.Bind(admin.Gen.TableList)`), 1)
 		t.Assert(strings.Count(text, `group.Bind(admin.TenantPackage.List)`), 1)
 		t.Assert(strings.Count(text, `group.Bind(admin.Tenant.List)`), 1)
 		t.Assert(strings.Contains(text, `旧 /tenant 和 /gen 暂保留兼容`), false)

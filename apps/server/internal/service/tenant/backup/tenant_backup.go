@@ -51,10 +51,8 @@ type tenantBackupSnapshot struct {
 }
 
 type restoredTenantMetadata struct {
-	Raw        json.RawMessage
-	SchemaMode string
-	SchemaName string
-	PackageId  string
+	Raw       json.RawMessage
+	PackageId string
 }
 
 type tenantRestoreRewriter struct {
@@ -398,21 +396,18 @@ func (s *sTenantBackup) exportToPath(ctx context.Context, tenantId, path string,
 	// when a background worker has no authenticated HTTP request context.
 	err := g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew, Isolation: sql.LevelRepeatableRead, ReadOnly: true}, func(ctx context.Context, tx gdb.TX) error {
 		var scope tenancy.ScopeInfo
-		if err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Fields("id,schema_mode,schema_name").
+		if err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Fields(dao.Tenant.Columns().Id).
 			Where(do.Tenant{Id: tenantId}).WhereNull("deleted_at").Scan(&scope); err != nil && !dbmodel.IsNoRows(err) {
 			return err
 		}
 		if scope.Id == "" {
 			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "租户不存在")
 		}
-		schema, err := tenancy.ResolveTenantDataSchema(scope.SchemaMode, scope.SchemaName)
-		if err != nil {
+		if err := tenancy.SetTenantScopeTx(ctx, tx, tenantId); err != nil {
 			return err
 		}
-		if err := tenancy.SetTenantScopeTx(ctx, tx, tenantId, schema); err != nil {
-			return err
-		}
-		snapshot, err = collectTenantBackupSnapshot(tx, tenantId, schema, now)
+		var err error
+		snapshot, err = collectTenantBackupSnapshot(tx, tenantId, now)
 		return err
 	})
 	if err != nil {
@@ -425,7 +420,7 @@ func (s *sTenantBackup) exportToPath(ctx context.Context, tenantId, path string,
 	return writeTenantBackupFile(ctx, path, raw)
 }
 
-func collectTenantBackupSnapshot(tx gdb.TX, tenantId, schema string, now time.Time) (tenantBackupSnapshot, error) {
+func collectTenantBackupSnapshot(tx gdb.TX, tenantId string, now time.Time) (tenantBackupSnapshot, error) {
 	snapshot := tenantBackupSnapshot{
 		TenantId:     tenantId,
 		CreatedAt:    now.Format(time.RFC3339),
@@ -457,7 +452,7 @@ func collectTenantBackupSnapshot(tx gdb.TX, tenantId, schema string, now time.Ti
 	}
 
 	for _, table := range tenancy.TenantScopedTableNames() {
-		qualified, err := tenancy.TenantQualifiedTable(schema, table)
+		qualified, err := tenancy.TenantQualifiedTable(table)
 		if err != nil {
 			return snapshot, err
 		}
@@ -590,10 +585,6 @@ func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantI
 	if err != nil {
 		return err
 	}
-	schemaName, err := tenancy.ResolveTenantDataSchema(metadata.SchemaMode, metadata.SchemaName)
-	if err != nil {
-		return err
-	}
 
 	if err := prepareMemberAuthRestore(snapshot.TenantTables); err != nil {
 		return err
@@ -655,11 +646,6 @@ func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantI
 		if err := restoreTenantMetadataTx(ctx, tx, sourceTenantId, targetTenantId, metadata.Raw); err != nil {
 			return err
 		}
-		if sourceTenantId != targetTenantId && schemaName != "shared" {
-			if err := tenancy.InitIsolatedSchemaTx(ctx, tx, schemaName); err != nil {
-				return err
-			}
-		}
 
 		for _, table := range tenantBackupPublicArrayTables {
 			rawRows, ok := publicTables[table]
@@ -680,7 +666,7 @@ func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantI
 			}
 		}
 
-		if err := tenancy.SetTenantScopeTx(ctx, tx, targetTenantId, schemaName); err != nil {
+		if err := tenancy.SetTenantScopeTx(ctx, tx, targetTenantId); err != nil {
 			return err
 		}
 		for _, table := range tenancy.TenantScopedTableNames() {
@@ -688,7 +674,7 @@ func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantI
 			if !ok {
 				continue
 			}
-			qualified, err := tenancy.TenantQualifiedTable(schemaName, table)
+			qualified, err := tenancy.TenantQualifiedTable(table)
 			if err != nil {
 				return err
 			}
@@ -826,12 +812,6 @@ func buildRestoredTenantMetadata(sourceTenantId, targetTenantId, targetName stri
 		return restoredTenantMetadata{}, err
 	}
 
-	schemaMode := tenancy.NormalizeTenantSchemaMode(snapshot.StringFromJSON(row["schema_mode"]))
-	schemaName := snapshot.StringFromJSON(row["schema_name"])
-	if schemaMode == "shared" || schemaName == "" {
-		schemaName = "shared"
-	}
-
 	if sourceTenantId != targetTenantId {
 		row["id"] = targetTenantId
 		if name := strings.TrimSpace(targetName); name != "" {
@@ -841,17 +821,9 @@ func buildRestoredTenantMetadata(sourceTenantId, targetTenantId, targetName stri
 		} else {
 			row["name"] = targetTenantId
 		}
-		if schemaMode == "isolated" {
-			schemaName = "tenant_" + targetTenantId
-		} else {
-			schemaMode = "shared"
-			schemaName = "shared"
-		}
 		row["domain"] = ""
 	}
 
-	row["schema_mode"] = schemaMode
-	row["schema_name"] = schemaName
 	row["deleted_by"] = nil
 	row["deleted_at"] = nil
 	row["archive_status"] = "active"
@@ -859,14 +831,11 @@ func buildRestoredTenantMetadata(sourceTenantId, targetTenantId, targetName stri
 	row["purge_after"] = nil
 	row["updated_at"] = time.Now().UTC().Format(time.RFC3339)
 
-	if _, err := tenancy.ResolveTenantDataSchema(schemaMode, schemaName); err != nil {
-		return restoredTenantMetadata{}, err
-	}
 	raw, err := json.Marshal(row)
 	if err != nil {
 		return restoredTenantMetadata{}, err
 	}
-	return restoredTenantMetadata{Raw: raw, SchemaMode: schemaMode, SchemaName: schemaName, PackageId: snapshot.StringFromJSON(row["package_id"])}, nil
+	return restoredTenantMetadata{Raw: raw, PackageId: snapshot.StringFromJSON(row["package_id"])}, nil
 }
 
 func newTenantRestoreRewriter(oldTenantId, newTenantId string, nextId func() int64) *tenantRestoreRewriter {

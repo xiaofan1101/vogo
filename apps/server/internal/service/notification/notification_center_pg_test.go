@@ -201,7 +201,7 @@ func TestNotificationQueueRLSAndConcurrentClaimPostgres(t *testing.T) {
 	// A private fixture tenant scope is deliberately not registered: live workers
 	// cannot discover these history rows, and no outbound transport is invoked.
 	setup := func(ctx context.Context, tx gdb.TX) error {
-		if err := tenancy.SetTenantScopeTx(ctx, tx, tenant, "shared"); err != nil {
+		if err := tenancy.SetTenantScopeTx(ctx, tx, tenant); err != nil {
 			return err
 		}
 		for _, id := range ids {
@@ -216,7 +216,7 @@ func TestNotificationQueueRLSAndConcurrentClaimPostgres(t *testing.T) {
 	}
 	defer func() {
 		if err := g.DB().Transaction(context.Background(), func(ctx context.Context, tx gdb.TX) error {
-			if err := tenancy.SetTenantScopeTx(ctx, tx, tenant, "shared"); err != nil {
+			if err := tenancy.SetTenantScopeTx(ctx, tx, tenant); err != nil {
 				return err
 			}
 			_, err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: tenant}).WhereIn("id", ids).Delete()
@@ -230,7 +230,7 @@ func TestNotificationQueueRLSAndConcurrentClaimPostgres(t *testing.T) {
 	finished := make(chan error, 1)
 	go func() {
 		finished <- g.DB().Transaction(context.Background(), func(ctx context.Context, tx gdb.TX) error {
-			if err := tenancy.SetTenantScopeTx(ctx, tx, tenant, "shared"); err != nil {
+			if err := tenancy.SetTenantScopeTx(ctx, tx, tenant); err != nil {
 				return err
 			}
 			row, err := nextNotificationDeliveryTx(ctx, tx, tenant)
@@ -255,7 +255,7 @@ func TestNotificationQueueRLSAndConcurrentClaimPostgres(t *testing.T) {
 		t.Fatal("first claim timed out")
 	}
 	err := g.DB().Transaction(context.Background(), func(ctx context.Context, tx gdb.TX) error {
-		if err := tenancy.SetTenantScopeTx(ctx, tx, tenant, "shared"); err != nil {
+		if err := tenancy.SetTenantScopeTx(ctx, tx, tenant); err != nil {
 			return err
 		}
 		row, err := nextNotificationDeliveryTx(ctx, tx, tenant)
@@ -279,7 +279,7 @@ func TestNotificationQueueRLSAndConcurrentClaimPostgres(t *testing.T) {
 		if _, err := tx.ExecContext(ctx, "SET LOCAL ROLE vogo_app"); err != nil {
 			return err
 		}
-		if err := tenancy.SetTenantScopeTx(ctx, tx, "default", "shared"); err != nil {
+		if err := tenancy.SetTenantScopeTx(ctx, tx, "default"); err != nil {
 			return err
 		}
 		count, err := dao.NotificationDelivery.Ctx(ctx).TX(tx).WhereIn("id", ids).Count()

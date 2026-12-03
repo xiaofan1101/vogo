@@ -3,8 +3,6 @@ package tenancy
 import (
 	"context"
 	"fmt"
-	"regexp"
-	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
@@ -16,12 +14,14 @@ import (
 )
 
 type ScopeInfo struct {
-	Id         string `json:"id"`
-	SchemaMode string `json:"schema_mode"`
-	SchemaName string `json:"schema_name"`
+	Id string `json:"id"`
 }
 
-var tenantScopeSchemaPattern = regexp.MustCompile(`^tenant_[a-z0-9_]+$`)
+// sharedSchema 是所有租户业务表所在的 schema，租户之间按 tenant_id + RLS 隔离。
+const sharedSchema = "shared"
+
+// tenantSearchPathSQL 把请求事务的表解析固定到共享 schema，平台表仍从 public 解析。
+const tenantSearchPathSQL = "SET LOCAL search_path TO " + sharedSchema + ", public"
 
 var tenantScopedTables = []string{
 	"admin_identity_source",
@@ -149,58 +149,26 @@ func IsTenantScopedTable(table string) bool {
 	return ok
 }
 
-// IsIsolatedTenantSchema validates an isolated schema identifier.
-func IsIsolatedTenantSchema(name string) bool {
-	return tenantScopeSchemaPattern.MatchString(name)
-}
-
-func NormalizeTenantSchemaMode(schemaMode string) string {
-	schemaMode = strings.TrimSpace(schemaMode)
-	if schemaMode == "" {
-		return "shared"
-	}
-	return schemaMode
-}
-
-func ResolveTenantDataSchema(schemaMode, schemaName string) (string, error) {
-	switch NormalizeTenantSchemaMode(schemaMode) {
-	case "shared":
-		return "shared", nil
-	case "isolated":
-		if !IsIsolatedTenantSchema(schemaName) {
-			return "", fmt.Errorf("无效的租户 schema")
-		}
-		return schemaName, nil
-	default:
-		return "", fmt.Errorf("无效的租户 schema 模式")
-	}
-}
-
 func TenantScopedTableNames() []string {
 	tables := make([]string, len(tenantScopedTables))
 	copy(tables, tenantScopedTables)
 	return tables
 }
 
-func TenantQualifiedTable(schemaName, table string) (string, error) {
+// TenantQualifiedTable 返回白名单内租户业务表在共享 schema 中的限定名。
+func TenantQualifiedTable(table string) (string, error) {
 	if !IsTenantScopedTable(table) {
 		return "", fmt.Errorf("无效的租户数据表: %s", table)
 	}
-	if schemaName != "shared" && !IsIsolatedTenantSchema(schemaName) {
-		return "", fmt.Errorf("无效的租户 schema")
-	}
-	return fmt.Sprintf("%s.%s", schemaName, table), nil
+	return sharedSchema + "." + table, nil
 }
 
-func tenantSearchPathSQL(schemaName string) string {
-	return fmt.Sprintf("SET LOCAL search_path TO %s, public", schemaName)
-}
-
-func SetTenantScopeTx(ctx context.Context, tx gdb.TX, tenantId, schemaName string) error {
+// SetTenantScopeTx 在事务内设置可信租户上下文：RLS 使用的 app.tenant_id、共享 schema 的 search_path 和语句超时。
+func SetTenantScopeTx(ctx context.Context, tx gdb.TX, tenantId string) error {
 	if _, err := tx.ExecContext(ctx, "SELECT set_config('app.tenant_id', $1, true)", tenantId); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, tenantSearchPathSQL(schemaName)); err != nil {
+	if _, err := tx.ExecContext(ctx, tenantSearchPathSQL); err != nil {
 		return err
 	}
 	return ApplyStatementTimeoutTx(ctx, tx)
@@ -211,7 +179,7 @@ func (s *sTenantScope) GetTenantScope(ctx context.Context, tenantId string) (Sco
 	tenantColumns := dao.Tenant.Columns()
 	var scope ScopeInfo
 	err := dbmodel.Public(ctx, dao.Tenant).
-		Fields(tenantColumns.Id, tenantColumns.SchemaMode, tenantColumns.SchemaName).
+		Fields(tenantColumns.Id).
 		Where(tenantColumns.Id, tenantId).
 		WhereNull(tenantColumns.DeletedAt).
 		Scan(&scope)
@@ -224,16 +192,12 @@ func (s *sTenantScope) GetTenantScope(ctx context.Context, tenantId string) (Sco
 	return scope, nil
 }
 
+// QualifiedTable 校验租户存在后返回租户业务表的限定名。
 func (s *sTenantScope) QualifiedTable(ctx context.Context, tenantId, table string) (string, error) {
-	scope, err := Service().GetTenantScope(ctx, tenantId)
-	if err != nil {
+	if _, err := Service().GetTenantScope(ctx, tenantId); err != nil {
 		return "", err
 	}
-	schemaName, err := ResolveTenantDataSchema(scope.SchemaMode, scope.SchemaName)
-	if err != nil {
-		return "", err
-	}
-	return TenantQualifiedTable(schemaName, table)
+	return TenantQualifiedTable(table)
 }
 
 func (s *sTenantScope) WithTenantContext(ctx context.Context, tenantId string, fn func(ctx context.Context, tx gdb.TX) error) error {
@@ -241,12 +205,8 @@ func (s *sTenantScope) WithTenantContext(ctx context.Context, tenantId string, f
 	if err != nil {
 		return err
 	}
-	schemaName, err := ResolveTenantDataSchema(scope.SchemaMode, scope.SchemaName)
-	if err != nil {
-		return err
-	}
 	return g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequired}, func(ctx context.Context, tx gdb.TX) error {
-		if err := SetTenantScopeTx(ctx, tx, scope.Id, schemaName); err != nil {
+		if err := SetTenantScopeTx(ctx, tx, scope.Id); err != nil {
 			return err
 		}
 		return fn(ctx, tx)
@@ -259,13 +219,8 @@ func (s *sTenantScope) WithResolvedTenantContext(
 	propagation gdb.Propagation,
 	fn func(ctx context.Context, tx gdb.TX) error,
 ) error {
-	schemaName, err := ResolveTenantDataSchema(scope.SchemaMode, scope.SchemaName)
-	if err != nil {
-		return err
-	}
-
 	return g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: propagation}, func(ctx context.Context, tx gdb.TX) error {
-		if err := SetTenantScopeTx(ctx, tx, scope.Id, schemaName); err != nil {
+		if err := SetTenantScopeTx(ctx, tx, scope.Id); err != nil {
 			return err
 		}
 		return fn(ctx, tx)
@@ -278,12 +233,8 @@ func (s *sTenantScope) WithNewTenantContext(ctx context.Context, tenantId string
 	if err != nil {
 		return err
 	}
-	schemaName, err := ResolveTenantDataSchema(scope.SchemaMode, scope.SchemaName)
-	if err != nil {
-		return err
-	}
 	return g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
-		if err := SetTenantScopeTx(ctx, tx, scope.Id, schemaName); err != nil {
+		if err := SetTenantScopeTx(ctx, tx, scope.Id); err != nil {
 			return err
 		}
 		return fn(ctx, tx)
@@ -294,7 +245,7 @@ func (s *sTenantScope) ListTenantScopes(ctx context.Context, enabledOnly bool) (
 	tenantColumns := dao.Tenant.Columns()
 	var scopes []ScopeInfo
 	scopeModel := dbmodel.Public(ctx, dao.Tenant).
-		Fields(tenantColumns.Id, tenantColumns.SchemaMode, tenantColumns.SchemaName).
+		Fields(tenantColumns.Id).
 		WhereNull(tenantColumns.DeletedAt)
 	if enabledOnly {
 		scopeModel = scopeModel.Where(do.Tenant{Status: 1})

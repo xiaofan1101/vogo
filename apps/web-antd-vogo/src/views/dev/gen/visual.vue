@@ -216,8 +216,8 @@ async function handleExistingTableChange(tableName: string) {
   await importTable(tableName, 'shared', table?.tableComment || '');
 }
 
-async function handleTableCreated(tableName: string, schemaName: string) {
-  await importTable(tableName, schemaName, '');
+async function handleTableCreated(tableName: string) {
+  await importTable(tableName, 'shared', '');
   sourceMode.value = 'existing';
   sourceForm.tableName = tableName;
   tableOptions.value = await getGenTableListApi();

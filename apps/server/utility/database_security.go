@@ -28,8 +28,6 @@ type databaseRoleSecurity struct {
 	SchemaOwnerHasMembers       bool   `json:"schema_owner_has_members"`
 	VisualTableFunctionExecute  bool   `json:"visual_table_function_execute"`
 	VisualTableFunctionHardened bool   `json:"visual_table_function_hardened"`
-	TenantProvisionExecute      bool   `json:"tenant_provision_execute"`
-	TenantProvisionHardened     bool   `json:"tenant_provision_hardened"`
 }
 
 func validateCurrentDatabaseRole(ctx context.Context, mode string) error {
@@ -108,8 +106,7 @@ func readDatabaseRoleSecurity(ctx context.Context, db gdb.DB) (databaseRoleSecur
 		       EXISTS (
 		           SELECT 1
 		             FROM pg_catalog.pg_namespace managed_schema
-		            WHERE (managed_schema.nspname IN ('public', 'shared')
-		                   OR managed_schema.nspname LIKE 'tenant\_%' ESCAPE '\')
+		            WHERE managed_schema.nspname IN ('public', 'shared')
 		              AND has_schema_privilege(current_user, managed_schema.oid, 'CREATE')
 		       ) AS create_managed_schema,
 		       EXISTS (
@@ -117,8 +114,7 @@ func readDatabaseRoleSecurity(ctx context.Context, db gdb.DB) (databaseRoleSecur
 		             FROM pg_catalog.pg_class business_table
 		             JOIN pg_catalog.pg_namespace business_schema ON business_schema.oid = business_table.relnamespace
 		            WHERE business_table.relkind IN ('r', 'p')
-		              AND (business_schema.nspname = 'shared'
-		                   OR business_schema.nspname LIKE 'tenant\_%' ESCAPE '\')
+		              AND business_schema.nspname = 'shared'
 		              AND (
 		                  has_table_privilege(current_user, business_table.oid, 'SELECT')
 		                  OR has_table_privilege(current_user, business_table.oid, 'INSERT')
@@ -132,8 +128,7 @@ func readDatabaseRoleSecurity(ctx context.Context, db gdb.DB) (databaseRoleSecur
 		             JOIN pg_catalog.pg_namespace managed_schema ON managed_schema.oid = managed_table.relnamespace
 		             JOIN pg_catalog.pg_roles managed_owner ON managed_owner.oid = managed_table.relowner
 		            WHERE managed_table.relkind IN ('r', 'p')
-		              AND (managed_schema.nspname = 'shared'
-		                   OR managed_schema.nspname LIKE 'tenant\_%' ESCAPE '\')
+		              AND managed_schema.nspname = 'shared'
 		              AND pg_has_role(current_user, managed_owner.rolname, 'MEMBER')
 		       ) AS can_alter_or_drop_managed_table,
 		       EXISTS (
@@ -152,7 +147,7 @@ func readDatabaseRoleSecurity(ctx context.Context, db gdb.DB) (databaseRoleSecur
 		       COALESCE(
 		           has_function_privilege(
 		               current_user,
-		               to_regprocedure('public.vogo_create_visual_table(text,text,jsonb,text)'),
+		               to_regprocedure('public.vogo_create_visual_table(text,jsonb,text)'),
 		               'EXECUTE'
 		           ),
 		           false
@@ -193,61 +188,9 @@ func readDatabaseRoleSecurity(ctx context.Context, db gdb.DB) (databaseRoleSecur
 		             FROM pg_catalog.pg_proc visual_function
 		             JOIN pg_catalog.pg_roles visual_owner ON visual_owner.oid = visual_function.proowner
 		            WHERE visual_function.oid = to_regprocedure(
-		                'public.vogo_create_visual_table(text,text,jsonb,text)'
+		                'public.vogo_create_visual_table(text,jsonb,text)'
 		            )
-		       ), false) AS visual_table_function_hardened,
-		       COALESCE(
-		           has_function_privilege(
-		               current_user,
-		               to_regprocedure('public.vogo_provision_tenant_schema(text)'),
-		               'EXECUTE'
-		           ),
-		           false
-		       ) AS tenant_provision_execute,
-		       COALESCE((
-		           SELECT provision_function.prosecdef
-		                  AND provision_owner.rolname = 'vogo_schema_owner'
-		                  AND NOT provision_owner.rolcanlogin
-		                  AND NOT provision_owner.rolsuper
-		                  AND NOT provision_owner.rolbypassrls
-		                  AND NOT provision_owner.rolinherit
-		                  AND NOT provision_owner.rolcreaterole
-		                  AND NOT provision_owner.rolcreatedb
-		                  AND NOT provision_owner.rolreplication
-		                  AND NOT EXISTS (
-		                      SELECT 1
-		                        FROM pg_catalog.pg_auth_members owner_membership
-		                       WHERE owner_membership.roleid = provision_owner.oid
-		                  )
-		                  AND provision_function.proconfig @> ARRAY['search_path=pg_catalog, pg_temp']::text[]
-		                  AND has_function_privilege(
-		                      'vogo_app',
-		                      provision_function.oid,
-		                      'EXECUTE'
-		                  )
-		                  AND NOT has_function_privilege(
-		                      'vogo_ddl',
-		                      provision_function.oid,
-		                      'EXECUTE'
-		                  )
-		                  AND NOT EXISTS (
-		                      SELECT 1
-		                        FROM aclexplode(COALESCE(
-		                            provision_function.proacl,
-		                            acldefault('f', provision_function.proowner)
-		                        )) function_acl
-		                       WHERE function_acl.privilege_type = 'EXECUTE'
-		                         AND function_acl.grantee NOT IN (
-		                             provision_function.proowner,
-		                             (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'vogo_app')
-		                         )
-		                  )
-		             FROM pg_catalog.pg_proc provision_function
-		             JOIN pg_catalog.pg_roles provision_owner ON provision_owner.oid = provision_function.proowner
-		            WHERE provision_function.oid = to_regprocedure(
-		                'public.vogo_provision_tenant_schema(text)'
-		            )
-		       ), false) AS tenant_provision_hardened
+		       ), false) AS visual_table_function_hardened
 		  FROM pg_catalog.pg_roles r
 		 WHERE r.rolname = current_user
 	`).Scan(&role)
@@ -273,8 +216,8 @@ func validateDatabaseRoleForMode(mode string, role databaseRoleSecurity) error {
 	if role.CanAlterOrDropManagedTable {
 		return gerror.Newf("生产模式的 Server 数据库角色 %q 不得拥有托管业务表的 owner/ALTER/DROP 能力", role.Name)
 	}
-	if !role.TenantProvisionExecute || !role.TenantProvisionHardened || role.VisualTableFunctionExecute {
-		return gerror.Newf("生产模式的 Server 数据库角色 %q 必须且只能执行加固的 isolated schema provision 函数", role.Name)
+	if role.VisualTableFunctionExecute {
+		return gerror.Newf("生产模式的 Server 数据库角色 %q 不得执行可视化建表函数", role.Name)
 	}
 	return nil
 }
@@ -303,9 +246,6 @@ func validateDDLDatabaseRoleForMode(mode string, role databaseRoleSecurity) erro
 	}
 	if !role.VisualTableFunctionExecute || !role.VisualTableFunctionHardened {
 		return gerror.Newf("生产模式的 Server DDL 数据库角色 %q 必须且只能通过加固的可视化建表函数执行 DDL", role.Name)
-	}
-	if role.TenantProvisionExecute || !role.TenantProvisionHardened {
-		return gerror.Newf("生产模式的 Server DDL 数据库角色 %q 不得执行 isolated schema provision 函数", role.Name)
 	}
 	return nil
 }

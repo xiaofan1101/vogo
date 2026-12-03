@@ -18,7 +18,7 @@ import (
 
 func withDefaultTenantTx(ctx context.Context, fn func(context.Context, gdb.TX) error) error {
 	return g.DB().Transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
-		if err := tenancy.SetTenantScopeTx(txCtx, tx, consts.DefaultTenantId, "shared"); err != nil {
+		if err := tenancy.SetTenantScopeTx(txCtx, tx, consts.DefaultTenantId); err != nil {
 			return err
 		}
 		return fn(txCtx, tx)

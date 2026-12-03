@@ -318,7 +318,7 @@ func (s *sTenantPackage) Sync(ctx context.Context, req *model.TenantPackageSyncI
 	// 平台租户的菜单是所有租户菜单的模板，不能按套餐同步（带 removeMissing 时会删掉平台菜单）。
 	var tenants []tenancy.ScopeInfo
 	err = dbmodel.Public(ctx, dao.Tenant).
-		Fields("id, schema_mode, schema_name").
+		Fields(dao.Tenant.Columns().Id).
 		Where(do.Tenant{PackageId: req.Id}).
 		WhereNot("id", consts.DefaultTenantId).
 		Order("id ASC").
@@ -345,14 +345,10 @@ func (s *sTenantPackage) Sync(ctx context.Context, req *model.TenantPackageSyncI
 }
 
 func (s *sTenantPackage) syncTenantMenus(ctx context.Context, scope tenancy.ScopeInfo, packageMenuIds []int64, defaultMenus []menuseed.TenantMenuSeedRow, removeMissing bool, actorUserId int64) error {
-	schemaName, err := tenancy.ResolveTenantDataSchema(scope.SchemaMode, scope.SchemaName)
-	if err != nil {
-		return err
-	}
 	allowed := menuseed.BuildTenantSeedMenuAllowSet(defaultMenus, packageMenuIds)
 
 	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		if err := tenancy.SetTenantScopeTx(ctx, tx, scope.Id, schemaName); err != nil {
+		if err := tenancy.SetTenantScopeTx(ctx, tx, scope.Id); err != nil {
 			return err
 		}
 		return s.syncTenantMenusTx(ctx, tx, scope.Id, allowed, defaultMenus, removeMissing, actorUserId)

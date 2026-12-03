@@ -57,10 +57,10 @@ func seedTwoTenantAdmins(t *testing.T) adminTenantSeed {
 	seed := adminTenantSeed{tenant: fmt.Sprintf("adm_%d", utility.GenID()%1e9), role: utility.GenID(), first: utility.GenID(), second: utility.GenID()}
 	t.Cleanup(func() { deleteTenantRows(t, seed.tenant) })
 	err := g.DB().Transaction(context.Background(), func(ctx context.Context, tx gdb.TX) error {
-		if _, err := tx.Exec(`INSERT INTO public.tenant (id, name, schema_mode, schema_name, status) VALUES ($1, $2, 'shared', 'shared', 1)`, seed.tenant, "管理员互删回归"); err != nil {
+		if _, err := tx.Exec(`INSERT INTO public.tenant (id, name, status) VALUES ($1, $2, 1)`, seed.tenant, "管理员互删回归"); err != nil {
 			return err
 		}
-		if err := tenancy.SetTenantScopeTx(ctx, tx, seed.tenant, "shared"); err != nil {
+		if err := tenancy.SetTenantScopeTx(ctx, tx, seed.tenant); err != nil {
 			return err
 		}
 		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: seed.role, TenantId: seed.tenant, Name: "租户管理员", Code: consts.RoleCodeTenantAdmin, IsBuiltin: true, DataScope: DataScopeAll, Status: 1}).Insert(); err != nil {

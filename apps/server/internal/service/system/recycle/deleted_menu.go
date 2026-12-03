@@ -49,7 +49,7 @@ func validateDeletedMenuPackageTx(ctx context.Context, tx gdb.TX, row gdb.Record
 	// The only cross-tenant read is the fixed platform menu template. Rolling
 	// back this savepoint also restores the caller's RLS and schema context.
 	err = tx.Transaction(ctx, func(ctx context.Context, nested gdb.TX) error {
-		if err := tenancy.SetTenantScopeTx(ctx, nested, consts.DefaultTenantId, "shared"); err != nil {
+		if err := tenancy.SetTenantScopeTx(ctx, nested, consts.DefaultTenantId); err != nil {
 			return err
 		}
 		if err := dao.AdminMenu.Ctx(ctx).TX(nested).

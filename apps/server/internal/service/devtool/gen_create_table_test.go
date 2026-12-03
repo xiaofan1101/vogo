@@ -24,10 +24,10 @@ func TestValidateGenIdentifierRejectsUnsafeName(t *testing.T) {
 
 func TestNormalizeGenCreateTableInputReturnsCodedClientErrors(t *testing.T) {
 	for _, input := range []model.GenCreateTableInput{
-		{SchemaName: "bad-schema", TableName: "demo", Columns: []model.GenCreateTableColumn{{Name: "id", SqlType: "bigint"}}},
-		{SchemaName: "shared", TableName: "demo"},
+		{TableName: "bad-table", Columns: []model.GenCreateTableColumn{{Name: "id", SqlType: "bigint"}}},
+		{TableName: "demo"},
 	} {
-		_, _, _, err := normalizeGenCreateTableInput(input)
+		_, _, err := normalizeGenCreateTableInput(input)
 		if gerror.Code(err).Code() != consts.CodeParamInvalid {
 			t.Fatalf("expected coded parameter error, got %v", err)
 		}
@@ -51,8 +51,7 @@ func TestNormalizeGenColumnTypeRejectsUnsafeType(t *testing.T) {
 
 func TestNormalizeGenCreateTableInputKeepsSupportedUIColumns(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		schemaName, tableName, columns, err := normalizeGenCreateTableInput(model.GenCreateTableInput{
-			SchemaName:   "shared",
+		tableName, columns, err := normalizeGenCreateTableInput(model.GenCreateTableInput{
 			TableName:    "demo_order",
 			TableComment: "订单'测试",
 			Columns: []model.GenCreateTableColumn{
@@ -64,37 +63,12 @@ func TestNormalizeGenCreateTableInputKeepsSupportedUIColumns(t *testing.T) {
 		})
 
 		t.AssertNil(err)
-		t.Assert(schemaName, "shared")
 		t.Assert(tableName, "demo_order")
 		t.Assert(len(columns), 4)
 		t.Assert(columns[0].SqlType, "bigserial")
 		t.Assert(columns[1].Name, "tenant_id")
 		t.Assert(columns[2].DefaultValue, "'new'")
 		t.Assert(columns[3].DefaultValue, "now()")
-	})
-}
-
-func TestNormalizeGenCreateTableInputOnlyTargetsManagedSchemas(t *testing.T) {
-	gtest.C(t, func(t *gtest.T) {
-		schemaName, tableName, _, err := normalizeGenCreateTableInput(model.GenCreateTableInput{
-			SchemaName: "tenant_acme_01",
-			TableName:  "demo_order",
-			Columns: []model.GenCreateTableColumn{
-				{Name: "id", SqlType: "bigserial", IsPrimary: true},
-				{Name: "tenant_id", SqlType: "varchar(32)"},
-			},
-		})
-
-		t.AssertNil(err)
-		t.Assert(schemaName, "tenant_acme_01")
-		t.Assert(tableName, "demo_order")
-
-		_, _, _, err = normalizeGenCreateTableInput(model.GenCreateTableInput{
-			SchemaName: "custom_schema",
-			TableName:  "demo_order",
-			Columns:    []model.GenCreateTableColumn{{Name: "id", SqlType: "bigserial", IsPrimary: true}},
-		})
-		t.AssertNE(err, nil)
 	})
 }
 
@@ -122,18 +96,16 @@ func TestVisualTableCreationRequiresPlatformTenantAndDedicatedDDLConnection(t *t
 }
 
 func TestNormalizeGenCreateTableInputRequiresTenantColumn(t *testing.T) {
-	_, _, _, err := normalizeGenCreateTableInput(model.GenCreateTableInput{
-		SchemaName: "shared",
-		TableName:  "demo_order",
-		Columns:    []model.GenCreateTableColumn{{Name: "id", SqlType: "bigserial", IsPrimary: true}},
+	_, _, err := normalizeGenCreateTableInput(model.GenCreateTableInput{
+		TableName: "demo_order",
+		Columns:   []model.GenCreateTableColumn{{Name: "id", SqlType: "bigserial", IsPrimary: true}},
 	})
 	if gerror.Code(err).Code() != consts.CodeParamInvalid {
 		t.Fatalf("shared visual tables without tenant_id must be rejected, got %v", err)
 	}
 
-	_, _, _, err = normalizeGenCreateTableInput(model.GenCreateTableInput{
-		SchemaName: "shared",
-		TableName:  "demo_order",
+	_, _, err = normalizeGenCreateTableInput(model.GenCreateTableInput{
+		TableName: "demo_order",
 		Columns: []model.GenCreateTableColumn{
 			{Name: "id", SqlType: "bigserial", IsPrimary: true},
 			{Name: "tenant_id", SqlType: "varchar(32)", Nullable: true},
@@ -143,9 +115,8 @@ func TestNormalizeGenCreateTableInputRequiresTenantColumn(t *testing.T) {
 		t.Fatalf("nullable shared tenant_id must be rejected, got %v", err)
 	}
 
-	_, _, _, err = normalizeGenCreateTableInput(model.GenCreateTableInput{
-		SchemaName: "shared",
-		TableName:  "demo_order",
+	_, _, err = normalizeGenCreateTableInput(model.GenCreateTableInput{
+		TableName: "demo_order",
 		Columns: []model.GenCreateTableColumn{
 			{Name: "id", SqlType: "bigserial", IsPrimary: true},
 			{Name: "tenant_id", SqlType: "varchar(32)", Nullable: false, DefaultValue: "'default'"},
@@ -155,9 +126,8 @@ func TestNormalizeGenCreateTableInputRequiresTenantColumn(t *testing.T) {
 		t.Fatalf("tenant_id default must be rejected instead of silently rewritten, got %v", err)
 	}
 
-	_, _, columns, err := normalizeGenCreateTableInput(model.GenCreateTableInput{
-		SchemaName: "shared",
-		TableName:  "demo_order",
+	_, columns, err := normalizeGenCreateTableInput(model.GenCreateTableInput{
+		TableName: "demo_order",
 		Columns: []model.GenCreateTableColumn{
 			{Name: "id", SqlType: "bigserial", IsPrimary: true},
 			{Name: "tenant_id", SqlType: "varchar(32)", Nullable: false},
@@ -174,15 +144,14 @@ func TestNormalizeGenCreateTableInputBoundsDDLComplexity(t *testing.T) {
 	for index := 1; index <= maxGenVisualTableColumns; index++ {
 		columns = append(columns, model.GenCreateTableColumn{Name: "field_" + strings.Repeat("x", index%10) + string(rune('A'+index%26)), SqlType: "text"})
 	}
-	if _, _, _, err := normalizeGenCreateTableInput(model.GenCreateTableInput{
-		SchemaName: "shared", TableName: "too_many_fields", Columns: columns,
+	if _, _, err := normalizeGenCreateTableInput(model.GenCreateTableInput{
+		TableName: "too_many_fields", Columns: columns,
 	}); gerror.Code(err).Code() != consts.CodeParamInvalid {
 		t.Fatalf("column-count bound must return a coded parameter error, got %v", err)
 	}
 
-	if _, _, _, err := normalizeGenCreateTableInput(model.GenCreateTableInput{
-		SchemaName: "shared",
-		TableName:  "two_primary_keys",
+	if _, _, err := normalizeGenCreateTableInput(model.GenCreateTableInput{
+		TableName: "two_primary_keys",
 		Columns: []model.GenCreateTableColumn{
 			{Name: "id", SqlType: "bigint", IsPrimary: true},
 			{Name: "other_id", SqlType: "bigint", IsPrimary: true},

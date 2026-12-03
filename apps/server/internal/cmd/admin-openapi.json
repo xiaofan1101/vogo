@@ -6037,11 +6037,6 @@
             "maxItems": 128,
             "type": "array"
           },
-          "schemaName": {
-            "default": "shared",
-            "maxLength": 64,
-            "type": "string"
-          },
           "tableComment": {
             "maxLength": 4096,
             "type": "string"
@@ -6190,24 +6185,6 @@
           }
         },
         "type": "object"
-      },
-      "admin.devtool.GenSchemaItem": {
-        "properties": {
-          "schemaName": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "admin.devtool.GenSchemaListReq": {
-        "properties": {},
-        "type": "object"
-      },
-      "admin.devtool.GenSchemaListRes": {
-        "items": {
-          "$ref": "#/components/schemas/admin.devtool.GenSchemaItem"
-        },
-        "type": "array"
       },
       "admin.devtool.GenSelectOption": {
         "properties": {
@@ -21797,12 +21774,6 @@
           "remark": {
             "type": "string"
           },
-          "schemaMode": {
-            "type": "string"
-          },
-          "schemaName": {
-            "type": "string"
-          },
           "sort": {
             "format": "int32",
             "type": "integer"
@@ -21855,11 +21826,6 @@
           },
           "remark": {
             "maxLength": 500,
-            "type": "string"
-          },
-          "schemaMode": {
-            "default": "shared",
-            "maxLength": 20,
             "type": "string"
           },
           "sort": {
@@ -21925,9 +21891,6 @@
           "packageName": {
             "type": "string"
           },
-          "schemaMode": {
-            "type": "string"
-          },
           "sort": {
             "format": "int32",
             "type": "integer"
@@ -21978,10 +21941,6 @@
             "maximum": 1000,
             "minimum": 1,
             "type": "integer"
-          },
-          "schemaMode": {
-            "maxLength": 20,
-            "type": "string"
           },
           "status": {
             "format": "int32",
@@ -58737,87 +58696,6 @@
         "x-response-type": "GenPreviewRes"
       }
     },
-    "/api/v1/admin/platform/gen/schema/list": {
-      "get": {
-        "operationId": "GenSchemaList",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/SuccessResponse"
-                    },
-                    {
-                      "properties": {
-                        "data": {
-                          "$ref": "#/components/schemas/admin.devtool.GenSchemaListRes"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "请求成功"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "请求参数或业务校验失败"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "身份认证失败"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "权限不足"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "服务器内部错误"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "获取数据库 Schema 列表",
-        "tags": [
-          "代码生成"
-        ],
-        "x-permission": "dev:gen:list",
-        "x-request-type": "GenSchemaListReq",
-        "x-response-type": "GenSchemaListRes"
-      }
-    },
     "/api/v1/admin/platform/gen/selects": {
       "get": {
         "operationId": "GenSelects",
@@ -60098,15 +59976,6 @@
             "schema": {
               "format": "int32",
               "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "schemaMode",
-            "required": false,
-            "schema": {
-              "maxLength": 20,
-              "type": "string"
             }
           },
           {

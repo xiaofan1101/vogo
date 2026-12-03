@@ -23,9 +23,6 @@ type TenantDao struct {
 type TenantColumns struct {
 	Id            string //
 	Name          string //
-	SchemaMode    string //
-	SchemaName    string //
-	DbHost        string //
 	Status        string // 状态: 1启用 2停用 3已过期 4宽限期
 	Remark        string //
 	CreatedAt     string //
@@ -44,16 +41,13 @@ type TenantColumns struct {
 	DeletedAt     string //
 	ArchiveStatus string // 归档状态: active/archived/purging/purged
 	ArchivedAt    string // 归档完成时间
-	PurgeAfter    string // 允许清理租户 schema 的最早时间
+	PurgeAfter    string // 允许清理租户数据的最早时间
 }
 
 // tenantColumns holds the columns for the table tenant.
 var tenantColumns = TenantColumns{
 	Id:            "id",
 	Name:          "name",
-	SchemaMode:    "schema_mode",
-	SchemaName:    "schema_name",
-	DbHost:        "db_host",
 	Status:        "status",
 	Remark:        "remark",
 	CreatedAt:     "created_at",

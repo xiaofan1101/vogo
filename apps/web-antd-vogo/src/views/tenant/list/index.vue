@@ -45,7 +45,6 @@ const searchForm = reactive({
   id: '',
   name: '',
   packageId: undefined as string | undefined,
-  schemaMode: undefined as string | undefined,
   status: undefined as number | undefined,
 });
 
@@ -60,7 +59,6 @@ const columns = computed(() => [
   { dataIndex: 'name', title: $t('tenant.list.name'), width: 240 },
   { dataIndex: 'packageName', title: $t('tenant.common.package'), width: 120 },
   { dataIndex: 'contactName', title: $t('tenant.list.contactName'), width: 150 },
-  { dataIndex: 'schemaMode', title: $t('tenant.schema.label'), width: 110 },
   { dataIndex: 'expireAt', title: $t('tenant.list.expireAt'), width: 160 },
   { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
   { dataIndex: 'sort', title: $t('tenant.common.sort'), width: 80 },
@@ -117,7 +115,6 @@ async function loadData() {
       packageId: searchForm.packageId,
       page: pagination.current,
       pageSize: pagination.pageSize,
-      schemaMode: searchForm.schemaMode,
       status: searchForm.status,
     });
     dataSource.value = data.items;
@@ -143,7 +140,6 @@ function handleReset() {
   searchForm.id = '';
   searchForm.packageId = undefined;
   searchForm.status = undefined;
-  searchForm.schemaMode = undefined;
   searchForm.contactName = '';
   pagination.current = 1;
   loadData();
@@ -265,17 +261,6 @@ useFieldAccess('tenant');
             <a-select-option :value="4">{{ $t('tenant.status.grace') }}</a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item :label="$t('tenant.schema.label')" data-field="schemaMode" data-field-query>
-          <a-select
-            v-model:value="searchForm.schemaMode"
-            :style="{ width: '120px' }"
-            allow-clear
-            :placeholder="$t('tenant.common.select')"
-          >
-            <a-select-option value="shared">{{ $t('tenant.schema.shared') }}</a-select-option>
-            <a-select-option value="isolated">{{ $t('tenant.schema.isolated') }}</a-select-option>
-          </a-select>
-        </a-form-item>
         <a-form-item
           :label="$t('tenant.list.contactName')"
           data-field="contactName"
@@ -345,17 +330,6 @@ useFieldAccess('tenant');
             <div v-if="record.contactPhone" class="text-xs text-gray-400">
               {{ record.contactPhone }}
             </div>
-          </template>
-
-          <!-- Schema mode -->
-          <template v-if="column.dataIndex === 'schemaMode'">
-            <a-tag :color="record.schemaMode === 'shared' ? 'blue' : 'orange'">
-              {{
-                record.schemaMode === 'shared'
-                  ? $t('tenant.schema.shared')
-                  : $t('tenant.schema.isolated')
-              }}
-            </a-tag>
           </template>
 
           <!-- Expiration -->

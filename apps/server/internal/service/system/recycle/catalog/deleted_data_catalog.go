@@ -185,7 +185,7 @@ var DeletedDataResources = map[string]DeletedDataResource{
 	"system:attachment": {Table: "sys_attachment", Fields: []string{"name", "ext", "driver"}, Query: dao.SysAttachment.Ctx, MutationFields: []string{"path", "url", "size"}, ClearAudit: func(ctx context.Context) any {
 		return do.SysAttachment{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
 	}},
-	"tenant": {Table: "tenant", Fields: []string{"name", "schema_mode"}, Query: func(ctx context.Context) *gdb.Model { return dbmodel.Public(ctx, dao.Tenant) }, Platform: true, NoTenant: true, AllScope: true, StringID: true, seedCode: "tenant:list", RestoreReason: "archive", PurgeReason: "archive", ClearAudit: func(ctx context.Context) any {
+	"tenant": {Table: "tenant", Fields: []string{"name"}, Query: func(ctx context.Context) *gdb.Model { return dbmodel.Public(ctx, dao.Tenant) }, Platform: true, NoTenant: true, AllScope: true, StringID: true, seedCode: "tenant:list", RestoreReason: "archive", PurgeReason: "archive", ClearAudit: func(ctx context.Context) any {
 		return do.Tenant{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
 	}},
 	"tenant:package": {Table: "tenant_package", Fields: []string{"name", "code"}, Query: func(ctx context.Context) *gdb.Model { return dbmodel.Public(ctx, dao.TenantPackage) }, Platform: true, NoTenant: true, AllScope: true, StringID: true, seedCode: "tenant:package:list", RestoreReason: "", PurgeReason: "", ClearAudit: func(ctx context.Context) any {

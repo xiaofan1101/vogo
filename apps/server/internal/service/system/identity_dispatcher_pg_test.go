@@ -31,7 +31,7 @@ func TestIdentityAdmissionAcrossWorkersPostgres(t *testing.T) {
 	tenant := fmt.Sprintf("ids_%d", utility.GenID())
 	other := tenant + "b"
 	for _, id := range []string{tenant, other} {
-		if _, err := dbmodel.Public(context.Background(), dao.Tenant).Data(do.Tenant{Id: id, Name: "身份调度测试", SchemaMode: "shared", SchemaName: "shared", Status: 1}).Insert(); err != nil {
+		if _, err := dbmodel.Public(context.Background(), dao.Tenant).Data(do.Tenant{Id: id, Name: "身份调度测试", Status: 1}).Insert(); err != nil {
 			t.Fatal(err)
 		}
 	}

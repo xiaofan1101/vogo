@@ -391,7 +391,6 @@ var tenantPurgePublicTables = []string{
 	"tenant_contract",
 	"tenant_payment",
 	"tenant_order",
-	"tenant_schema_version",
 }
 
 var tenantPurgePublicTableSet = func() map[string]struct{} {
@@ -402,8 +401,8 @@ var tenantPurgePublicTableSet = func() map[string]struct{} {
 	return result
 }()
 
-func buildTenantPurgeDeleteSQL(schemaName, table string) (string, error) {
-	qualified, err := tenancy.TenantQualifiedTable(schemaName, table)
+func buildTenantPurgeDeleteSQL(table string) (string, error) {
+	qualified, err := tenancy.TenantQualifiedTable(table)
 	if err != nil {
 		return "", err
 	}
@@ -452,8 +451,8 @@ func buildPublicTenantPurgeDeleteSQL(table string) (string, error) {
 	`, qualified, qualified), nil
 }
 
-func buildTenantPurgeExistsSQL(schemaName, table string) (string, error) {
-	qualified, err := tenancy.TenantQualifiedTable(schemaName, table)
+func buildTenantPurgeExistsSQL(table string) (string, error) {
+	qualified, err := tenancy.TenantQualifiedTable(table)
 	if err != nil {
 		return "", err
 	}
@@ -490,7 +489,7 @@ func PurgeArchivedTenantsCron(ctx context.Context) error {
 func listTenantPurgeScopes(ctx context.Context) ([]tenancy.ScopeInfo, error) {
 	var scopes []tenancy.ScopeInfo
 	err := g.DB().Ctx(ctx).Raw(`
-		SELECT tenant.id,tenant.schema_mode,tenant.schema_name
+		SELECT tenant.id
 		  FROM public.tenant tenant
 		 WHERE tenant.id<>'default'
 		   AND tenant.deleted_at IS NOT NULL
@@ -584,12 +583,8 @@ func purgeTenantDataBatch(ctx context.Context, scope tenancy.ScopeInfo) (bool, e
 		if state.ArchiveStatus != "purging" {
 			return nil
 		}
-		schemaName, err := tenancy.ResolveTenantDataSchema(scope.SchemaMode, scope.SchemaName)
-		if err != nil {
-			return err
-		}
 		for _, table := range tenancy.TenantScopedTableNames() {
-			query, err := buildTenantPurgeDeleteSQL(schemaName, table)
+			query, err := buildTenantPurgeDeleteSQL(table)
 			if err != nil {
 				return err
 			}
@@ -606,7 +601,7 @@ func purgeTenantDataBatch(ctx context.Context, scope tenancy.ScopeInfo) (bool, e
 				return err
 			}
 		}
-		remaining, err := tenantPurgeHasRemainingRowsTx(ctx, tx, scope.Id, schemaName)
+		remaining, err := tenantPurgeHasRemainingRowsTx(ctx, tx, scope.Id)
 		if err != nil || remaining {
 			return err
 		}
@@ -627,9 +622,9 @@ func purgeTenantDataBatch(ctx context.Context, scope tenancy.ScopeInfo) (bool, e
 	return completed, err
 }
 
-func tenantPurgeHasRemainingRowsTx(ctx context.Context, tx gdb.TX, tenantId, schemaName string) (bool, error) {
+func tenantPurgeHasRemainingRowsTx(ctx context.Context, tx gdb.TX, tenantId string) (bool, error) {
 	for _, table := range tenancy.TenantScopedTableNames() {
-		query, err := buildTenantPurgeExistsSQL(schemaName, table)
+		query, err := buildTenantPurgeExistsSQL(table)
 		if err != nil {
 			return false, err
 		}

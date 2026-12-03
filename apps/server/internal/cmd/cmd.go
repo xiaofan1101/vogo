@@ -636,7 +636,6 @@ var (
 							})
 							group.Group("/gen", func(group *ghttp.RouterGroup) {
 								group.Middleware(middleware.DevToolsOutsideProduction)
-								group.Bind(admin.Gen.SchemaList)
 								group.Bind(admin.Gen.TableList)
 								group.Bind(admin.Gen.ColumnList)
 								group.Bind(admin.Gen.CreateTable)

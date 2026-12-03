@@ -12,9 +12,6 @@ import (
 type Tenant struct {
 	Id            string      `json:"id"             orm:"id"             description:""`
 	Name          string      `json:"name"           orm:"name"           description:""`
-	SchemaMode    string      `json:"schema_mode"    orm:"schema_mode"    description:""`
-	SchemaName    string      `json:"schema_name"    orm:"schema_name"    description:""`
-	DbHost        string      `json:"db_host"        orm:"db_host"        description:""`
 	Status        int         `json:"status"         orm:"status"         description:"状态: 1启用 2停用 3已过期 4宽限期"`
 	Remark        string      `json:"remark"         orm:"remark"         description:""`
 	CreatedAt     *gtime.Time `json:"created_at"     orm:"created_at"     description:""`
@@ -33,5 +30,5 @@ type Tenant struct {
 	DeletedAt     *gtime.Time `json:"deleted_at"     orm:"deleted_at"     description:""`
 	ArchiveStatus string      `json:"archive_status" orm:"archive_status" description:"归档状态: active/archived/purging/purged"`
 	ArchivedAt    *gtime.Time `json:"archived_at"    orm:"archived_at"    description:"归档完成时间"`
-	PurgeAfter    *gtime.Time `json:"purge_after"    orm:"purge_after"    description:"允许清理租户 schema 的最早时间"`
+	PurgeAfter    *gtime.Time `json:"purge_after"    orm:"purge_after"    description:"允许清理租户数据的最早时间"`
 }

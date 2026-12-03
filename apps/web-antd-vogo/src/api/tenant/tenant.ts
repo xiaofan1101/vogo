@@ -8,7 +8,6 @@ export namespace TenantApi {
     name: string;
     packageId: string;
     packageName: string;
-    schemaMode: string;
     contactName: string;
     contactPhone: string;
     domain: string;
@@ -21,8 +20,6 @@ export namespace TenantApi {
     name: string;
     packageId: string;
     packageName: string;
-    schemaMode: string;
-    schemaName: string;
     contactName: string;
     contactPhone: string;
     contactEmail: string;
@@ -51,14 +48,12 @@ export namespace TenantApi {
     id?: string;
     packageId?: string;
     status?: number;
-    schemaMode?: string;
     contactName?: string;
   }
   export interface EditParams {
     id?: string;
     name: string;
     packageId: string;
-    schemaMode?: string;
     contactName: string;
     contactPhone?: string;
     contactEmail?: string;

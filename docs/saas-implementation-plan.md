@@ -119,22 +119,9 @@
 
 ## 3. P1 开发需求
 
-### P1-1 isolated schema 迁移编排
+### P1-1 独立 schema 迁移编排（已取消）
 
-**目标**：所有 isolated 租户 schema 能跟随版本化 SQL 迁移。
-
-**开发范围**：
-
-- 新增 `public.tenant_schema_version`。
-- 迁移执行器按租户 schema 执行 schema-scoped migration。
-- shared migration 和 isolated migration 分开管理。
-- 启动时或发布脚本中检查 schema 版本一致性。
-
-**验收标准**：
-
-- 创建 isolated 租户后记录初始版本。
-- 新增租户表字段时，shared 和所有 isolated schema 都能升级。
-- 迁移失败时记录失败租户和错误，不能静默跳过。
+上线前已下线独立 schema 模式，只支持共享模式：所有租户表都在 `shared` schema，按 `tenant_id` + RLS 隔离，数据库结构只维护一套初始化 SQL，不需要按租户 schema 编排迁移。
 
 ### P1-2 套餐变更传播
 
@@ -180,14 +167,14 @@
 - 到期前通知任务。
 - 到期后进入只读。
 - 宽限期后停用。
-- 删除租户时支持软删除、归档、延迟清理 schema。
+- 删除租户时支持软删除、归档、延迟清理租户数据。
 
 **验收标准**：
 
 - 到期状态下 GET 可访问，写操作拒绝。
 - 续费后恢复启用。
 - default 租户不可删除、不可停用。
-- isolated 租户删除时不会立即误删数据，必须有归档策略。
+- 租户删除时不会立即误删数据，必须有归档策略。
 
 ### P1-5 PostgreSQL 集成测试
 
@@ -196,7 +183,7 @@
 **开发范围**：
 
 - 测试库迁移初始化。
-- 构造 default、shared tenant、isolated tenant。
+- 构造 default 和多个 shared tenant。
 - 覆盖登录、列表、写入、平台接口拒绝、header/token 不一致拒绝。
 - 覆盖 RLS 未设置上下文时的行为。
 
@@ -205,7 +192,6 @@
 - tenant A token 读不到 tenant B 用户、菜单、附件、日志。
 - tenant A token + `X-Tenant-Id: tenant_b` 被拒绝。
 - 普通租户访问 `/admin/platform/tenant/list` 被拒绝。
-- isolated tenant 的查询走自己的 schema。
 
 ## 4. P2 开发需求
 
@@ -338,7 +324,6 @@
 
 - 租户配置导出。
 - 租户业务数据备份任务。
-- isolated schema dump/restore。
 - shared 租户按 `tenant_id` 导出。
 
 **验收标准**：
@@ -402,7 +387,6 @@
 - 跨租户读写隔离通过真实 PostgreSQL 集成测试。
 - token、refresh token、在线会话支持 sessionId/jti 级失效。
 - 用户数、存储空间等核心配额有强制拦截。
-- isolated schema 有迁移策略或明确标记为实验能力。
 - 操作日志不记录密码、token、初始管理员密码等敏感值。
 - 租户删除、停用、到期、续费行为有明确策略和回滚方案。
 

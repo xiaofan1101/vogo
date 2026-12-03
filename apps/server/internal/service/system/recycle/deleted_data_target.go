@@ -66,7 +66,7 @@ func withDeletedDataTenant(ctx context.Context, fn func(context.Context, gdb.TX)
 		}
 		err := tx.Transaction(ctx, fn)
 		// Restore the platform context even when nested inside another transaction.
-		if resetErr := tenancy.SetTenantScopeTx(ctx, tx, consts.DefaultTenantId, "shared"); resetErr != nil {
+		if resetErr := tenancy.SetTenantScopeTx(ctx, tx, consts.DefaultTenantId); resetErr != nil {
 			return resetErr
 		}
 		return err

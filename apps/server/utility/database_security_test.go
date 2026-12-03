@@ -39,26 +39,23 @@ func TestValidateDDLDatabaseRoleForProductRejectsDirectObjectCreation(t *testing
 		Name:                        "vogo_ddl",
 		VisualTableFunctionExecute:  true,
 		VisualTableFunctionHardened: true,
-		TenantProvisionHardened:     true,
 	}
 	for _, role := range []databaseRoleSecurity{
-		{Name: "postgres", Superuser: true, CreateDatabaseAttribute: true, CreateManagedSchema: true, VisualTableFunctionExecute: true, VisualTableFunctionHardened: true, TenantProvisionHardened: true},
-		{Name: "unsafe_ddl", BypassRLS: true, VisualTableFunctionExecute: true, VisualTableFunctionHardened: true, TenantProvisionHardened: true},
-		{Name: "unsafe_ddl", Inherit: true, VisualTableFunctionExecute: true, VisualTableFunctionHardened: true, TenantProvisionHardened: true},
-		{Name: "unsafe_ddl", CreateRole: true, VisualTableFunctionExecute: true, VisualTableFunctionHardened: true, TenantProvisionHardened: true},
-		{Name: "unsafe_ddl", CreateDatabaseAttribute: true, VisualTableFunctionExecute: true, VisualTableFunctionHardened: true, TenantProvisionHardened: true},
-		{Name: "unsafe_ddl", Replication: true, VisualTableFunctionExecute: true, VisualTableFunctionHardened: true, TenantProvisionHardened: true},
-		{Name: "unsafe_ddl", DatabaseCreatePrivilege: true, VisualTableFunctionExecute: true, VisualTableFunctionHardened: true, TenantProvisionHardened: true},
-		{Name: "unsafe_ddl", CreateManagedSchema: true, VisualTableFunctionExecute: true, VisualTableFunctionHardened: true, TenantProvisionHardened: true},
-		{Name: "unsafe_ddl", ExistingBusinessTableDML: true, VisualTableFunctionExecute: true, VisualTableFunctionHardened: true, TenantProvisionHardened: true},
-		{Name: "unsafe_ddl", CanAlterOrDropManagedTable: true, VisualTableFunctionExecute: true, VisualTableFunctionHardened: true, TenantProvisionHardened: true},
-		{Name: "unsafe_ddl", HasAnyRoleMembership: true, VisualTableFunctionExecute: true, VisualTableFunctionHardened: true, TenantProvisionHardened: true},
-		{Name: "unsafe_ddl", MemberOfSchemaOwner: true, VisualTableFunctionExecute: true, VisualTableFunctionHardened: true, TenantProvisionHardened: true},
-		{Name: "unsafe_ddl", SchemaOwnerHasMembers: true, VisualTableFunctionExecute: true, VisualTableFunctionHardened: true, TenantProvisionHardened: true},
-		{Name: "unsafe_ddl", VisualTableFunctionHardened: true, TenantProvisionHardened: true},
-		{Name: "unsafe_ddl", VisualTableFunctionExecute: true, TenantProvisionHardened: true},
-		{Name: "unsafe_ddl", VisualTableFunctionExecute: true, VisualTableFunctionHardened: true},
-		{Name: "unsafe_ddl", VisualTableFunctionExecute: true, VisualTableFunctionHardened: true, TenantProvisionExecute: true, TenantProvisionHardened: true},
+		{Name: "postgres", Superuser: true, CreateDatabaseAttribute: true, CreateManagedSchema: true, VisualTableFunctionExecute: true, VisualTableFunctionHardened: true},
+		{Name: "unsafe_ddl", BypassRLS: true, VisualTableFunctionExecute: true, VisualTableFunctionHardened: true},
+		{Name: "unsafe_ddl", Inherit: true, VisualTableFunctionExecute: true, VisualTableFunctionHardened: true},
+		{Name: "unsafe_ddl", CreateRole: true, VisualTableFunctionExecute: true, VisualTableFunctionHardened: true},
+		{Name: "unsafe_ddl", CreateDatabaseAttribute: true, VisualTableFunctionExecute: true, VisualTableFunctionHardened: true},
+		{Name: "unsafe_ddl", Replication: true, VisualTableFunctionExecute: true, VisualTableFunctionHardened: true},
+		{Name: "unsafe_ddl", DatabaseCreatePrivilege: true, VisualTableFunctionExecute: true, VisualTableFunctionHardened: true},
+		{Name: "unsafe_ddl", CreateManagedSchema: true, VisualTableFunctionExecute: true, VisualTableFunctionHardened: true},
+		{Name: "unsafe_ddl", ExistingBusinessTableDML: true, VisualTableFunctionExecute: true, VisualTableFunctionHardened: true},
+		{Name: "unsafe_ddl", CanAlterOrDropManagedTable: true, VisualTableFunctionExecute: true, VisualTableFunctionHardened: true},
+		{Name: "unsafe_ddl", HasAnyRoleMembership: true, VisualTableFunctionExecute: true, VisualTableFunctionHardened: true},
+		{Name: "unsafe_ddl", MemberOfSchemaOwner: true, VisualTableFunctionExecute: true, VisualTableFunctionHardened: true},
+		{Name: "unsafe_ddl", SchemaOwnerHasMembers: true, VisualTableFunctionExecute: true, VisualTableFunctionHardened: true},
+		{Name: "unsafe_ddl", VisualTableFunctionHardened: true},
+		{Name: "unsafe_ddl", VisualTableFunctionExecute: true},
 	} {
 		if err := validateDDLDatabaseRoleForMode("product", role); err == nil {
 			t.Fatalf("product startup must reject unsafe DDL role %+v", role)
@@ -71,9 +68,7 @@ func TestValidateDDLDatabaseRoleForProductRejectsDirectObjectCreation(t *testing
 }
 
 func TestValidateDatabaseRoleForModeAllowsRestrictedProductRoleAndDevelopment(t *testing.T) {
-	if err := validateDatabaseRoleForMode("production", databaseRoleSecurity{
-		Name: "vogo_app", TenantProvisionExecute: true, TenantProvisionHardened: true,
-	}); err != nil {
+	if err := validateDatabaseRoleForMode("production", databaseRoleSecurity{Name: "vogo_app"}); err != nil {
 		t.Fatalf("restricted product role was rejected: %v", err)
 	}
 	if err := validateDatabaseRoleForMode("develop", databaseRoleSecurity{Name: "postgres", Superuser: true, BypassRLS: true}); err != nil {
@@ -81,29 +76,10 @@ func TestValidateDatabaseRoleForModeAllowsRestrictedProductRoleAndDevelopment(t 
 	}
 }
 
-func TestValidateDatabaseRoleForProductRequiresOnlyProvisionFunction(t *testing.T) {
-	for _, role := range []databaseRoleSecurity{
-		{Name: "unsafe_app", TenantProvisionHardened: true},
-		{Name: "unsafe_app", TenantProvisionExecute: true},
-		{Name: "unsafe_app", TenantProvisionExecute: true, TenantProvisionHardened: true, VisualTableFunctionExecute: true},
-	} {
-		if err := validateDatabaseRoleForMode("product", role); err == nil {
-			t.Fatalf("product startup must reject unsafe app function ACLs: %+v", role)
-		}
-	}
-}
-
-func TestDatabaseRoleSecurityQueryUsesSingleCharacterLikeEscape(t *testing.T) {
-	raw, err := os.ReadFile("database_security.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	source := string(raw)
-	if strings.Contains(source, `LIKE 'tenant\\_%' ESCAPE '\\'`) {
-		t.Fatal("PostgreSQL ESCAPE must be one character, not a doubled backslash in the Go raw string")
-	}
-	if !strings.Contains(source, `LIKE 'tenant\_%' ESCAPE '\'`) {
-		t.Fatal("tenant schema privilege query must escape the LIKE underscore with one backslash")
+func TestValidateDatabaseRoleForProductRejectsVisualTableFunction(t *testing.T) {
+	role := databaseRoleSecurity{Name: "unsafe_app", VisualTableFunctionExecute: true}
+	if err := validateDatabaseRoleForMode("product", role); err == nil {
+		t.Fatalf("product startup must reject an app role that can execute visual table DDL: %+v", role)
 	}
 }
 

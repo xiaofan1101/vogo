@@ -26,11 +26,6 @@
     "time": "时间",
     "unlimited": "不限"
   },
-  "schema": {
-    "isolated": "独立",
-    "label": "Schema模式",
-    "shared": "共享"
-  },
   "status": {
     "expired": "已过期",
     "grace": "宽限期"
@@ -209,7 +204,6 @@
     "daysRemaining": "剩余 {days} 天",
     "domain": "域名",
     "noActivity": "暂无操作记录",
-    "packageMode": "套餐 / 模式",
     "quotaReached": "达到 {percent}%",
     "rateLimitScale": "后台限流倍率",
     "rateLimitScaleValue": "{scale} 倍",

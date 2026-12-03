@@ -78,8 +78,8 @@ describe('visual code generator mode', () => {
 
     const createTableSource = readFileSync(createTablePath, 'utf8');
     expect(createTableSource).toContain('createGenTableApi');
-    expect(createTableSource).toContain('getGenSchemaListApi');
-    expect(createTableSource).toContain('schemaSelectOptions');
+    expect(createTableSource).not.toContain('getGenSchemaListApi');
+    expect(createTableSource).not.toContain('schemaName');
     for (const field of [
       'id',
       'tenant_id',
@@ -95,7 +95,6 @@ describe('visual code generator mode', () => {
     ]) {
       expect(createTableSource).toContain(`name: '${field}'`);
     }
-    expect(createTableSource).toContain('<a-auto-complete');
     expect(createTableSource).toContain('create-table-designer__table');
     expect(createTableSource).toContain('tenantIsolationFieldCannotBeRemoved');
     expect(createTableSource).toContain('tenantIsolationFieldIsRequired');
@@ -103,9 +102,6 @@ describe('visual code generator mode', () => {
     expect(createTableSource).toContain('locked?: boolean');
     expect(createTableSource).toContain('return column.locked === true');
     expect(createTableSource).not.toContain(`defaultValue: "'default'"`);
-    expect(createTableSource).not.toContain(
-      'v-model:value="formState.schemaName" placeholder="shared"',
-    );
     expect(createTableSource).not.toContain(':scroll="{ x:');
 
     const fieldConfigSource = readFileSync(fieldConfigPath, 'utf8');

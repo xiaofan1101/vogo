@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -65,8 +64,6 @@ type Service struct {
 }
 
 var jobCenter = &Service{started: make(chan struct{}), config: defaultRuntimeConfig()}
-
-var tenantSchemaPattern = regexp.MustCompile(`^tenant_[a-z0-9_]+$`)
 
 func JobCenter() *Service {
 	return jobCenter
@@ -160,11 +157,9 @@ func (s *Service) withAnyTenant(ctx context.Context, tenantId string, fn func(co
 
 func (s *Service) withTenantRoute(ctx context.Context, tenantId string, includeDeleted bool, fn func(context.Context, gdb.TX) error) error {
 	var route struct {
-		Id         string `json:"id"`
-		SchemaMode string `json:"schema_mode"`
-		SchemaName string `json:"schema_name"`
+		Id string `json:"id"`
 	}
-	query := dbmodel.Public(ctx, dao.Tenant).Fields("id,schema_mode,schema_name").Where(do.Tenant{Id: tenantId})
+	query := dbmodel.Public(ctx, dao.Tenant).Fields(dao.Tenant.Columns().Id).Where(do.Tenant{Id: tenantId})
 	if includeDeleted {
 		query = query.Unscoped()
 	}
@@ -174,24 +169,9 @@ func (s *Service) withTenantRoute(ctx context.Context, tenantId string, includeD
 	if route.Id == "" {
 		return gerror.New("租户不存在")
 	}
-	schemaName := "shared"
-	if strings.TrimSpace(route.SchemaMode) == "isolated" {
-		if !tenantSchemaPattern.MatchString(route.SchemaName) {
-			return gerror.New("无效的租户 schema")
-		}
-		schemaName = route.SchemaName
-	} else if route.SchemaMode != "" && route.SchemaMode != "shared" {
-		return gerror.New("无效的租户 schema 模式")
-	}
 	return s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
-		if _, err := tx.ExecContext(txCtx, "SELECT set_config('app.tenant_id',$1,true)", route.Id); err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(txCtx, "SET LOCAL search_path TO "+schemaName+", public"); err != nil {
-			return err
-		}
 		// HTTP 请求里开启的租户事务与请求事务一样设置语句超时；调度、告警投递等后台上下文没有标记，不受影响。
-		if err := tenancy.ApplyStatementTimeoutTx(txCtx, tx); err != nil {
+		if err := tenancy.SetTenantScopeTx(txCtx, tx, route.Id); err != nil {
 			return err
 		}
 		return fn(txCtx, tx)

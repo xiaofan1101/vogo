@@ -18,8 +18,8 @@ func NewTenant(t *testing.T) string {
 	}
 	ctx := context.Background()
 	tenantID := "empty_scan_" + strconv.FormatInt(utility.GenID(), 10)
-	if _, err := g.DB().Exec(ctx, `INSERT INTO public.tenant (id, name, schema_mode, schema_name, status)
-		VALUES ($1, $2, 'shared', 'shared', 1)`, tenantID, "empty result regression"); err != nil {
+	if _, err := g.DB().Exec(ctx, `INSERT INTO public.tenant (id, name, status)
+		VALUES ($1, $2, 1)`, tenantID, "empty result regression"); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {

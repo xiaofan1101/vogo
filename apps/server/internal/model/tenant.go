@@ -8,7 +8,6 @@ type TenantListInput struct {
 	Id          string `json:"id"`
 	PackageId   string `json:"packageId"`
 	Status      int    `json:"status"`
-	SchemaMode  string `json:"schemaMode"`
 	ContactName string `json:"contactName"`
 }
 
@@ -23,7 +22,6 @@ type TenantItem struct {
 	Name         string `json:"name"`
 	PackageId    string `json:"package_id"`
 	PackageName  string `json:"package_name"`
-	SchemaMode   string `json:"schema_mode"`
 	ContactName  string `json:"contact_name"`
 	ContactPhone string `json:"contact_phone"`
 	Domain       string `json:"domain"`
@@ -37,8 +35,6 @@ type TenantDetailOutput struct {
 	Name         string `json:"name"`
 	PackageId    string `json:"package_id"`
 	PackageName  string `json:"package_name"`
-	SchemaMode   string `json:"schema_mode"`
-	SchemaName   string `json:"schema_name"`
 	ContactName  string `json:"contact_name"`
 	ContactPhone string `json:"contact_phone"`
 	ContactEmail string `json:"contact_email"`
@@ -95,7 +91,6 @@ type TenantEditInput struct {
 	Id           string `json:"id"`
 	Name         string `json:"name"`
 	PackageId    string `json:"packageId"`
-	SchemaMode   string `json:"schemaMode"`
 	ContactName  string `json:"contactName"`
 	ContactPhone string `json:"contactPhone"`
 	ContactEmail string `json:"contactEmail"`

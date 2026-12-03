@@ -15,6 +15,7 @@ const (
 	integrationDsnEnv   = "VOGO_PG_INTEGRATION_DSN"
 	integrationResetEnv = "VOGO_PG_INTEGRATION_RESET"
 	integrationAppRole  = "vogo_integration_app"
+	sharedSearchPathSQL = "SET LOCAL search_path TO shared, public"
 )
 
 func TestPostgresSharedRLSIsolation(t *testing.T) {
@@ -22,10 +23,10 @@ func TestPostgresSharedRLSIsolation(t *testing.T) {
 	resetAndMigrate(t, db)
 
 	execSQL(t, db, `
-		INSERT INTO public.tenant (id, name, schema_mode, schema_name, status)
+		INSERT INTO public.tenant (id, name, status)
 		VALUES
-			('tenant_it_a', 'Tenant A', 'shared', 'shared', 1),
-			('tenant_it_b', 'Tenant B', 'shared', 'shared', 1)
+			('tenant_it_a', 'Tenant A', 1),
+			('tenant_it_b', 'Tenant B', 1)
 		ON CONFLICT (id) DO NOTHING;
 	`)
 	insertTenantUser(t, db, "tenant_it_a", 900001, "alice")
@@ -48,30 +49,6 @@ func TestPostgresSharedRLSIsolation(t *testing.T) {
 	if count != 0 {
 		t.Fatalf("expected RLS to hide tenant rows without app.tenant_id, got %d rows", count)
 	}
-}
-
-func TestPostgresIsolatedSearchPathUsesTenantSchema(t *testing.T) {
-	db := openIntegrationDB(t)
-	resetAndMigrate(t, db)
-
-	execSQL(t, db, `
-		INSERT INTO public.tenant (id, name, schema_mode, schema_name, status)
-		VALUES ('tenant_it_iso', 'Tenant Isolated', 'isolated', 'tenant_it_iso', 1)
-		ON CONFLICT (id) DO NOTHING;
-
-		CREATE SCHEMA IF NOT EXISTS tenant_it_iso;
-		CREATE TABLE IF NOT EXISTS tenant_it_iso.admin_user (LIKE shared.admin_user INCLUDING ALL);
-		GRANT USAGE ON SCHEMA tenant_it_iso TO `+integrationAppRole+`;
-		GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA tenant_it_iso TO `+integrationAppRole+`;
-	`)
-	insertTenantUser(t, db, "tenant_it_iso", 910001, "shared_user")
-	execInTenantScope(t, db, "tenant_it_iso", "tenant_it_iso", `
-		INSERT INTO admin_user (id, tenant_id, username, password, real_name, status)
-		VALUES (910002, 'tenant_it_iso', 'isolated_user', 'x', 'Isolated User', 1);
-	`)
-
-	assertSearchPathUsers(t, db, "shared", "tenant_it_iso", []string{"shared_user"})
-	assertSearchPathUsers(t, db, "tenant_it_iso", "tenant_it_iso", []string{"isolated_user"})
 }
 
 func TestPostgresSharedTablesForceRLS(t *testing.T) {
@@ -106,7 +83,7 @@ func TestPostgresSharedTablesForceRLS(t *testing.T) {
 	}
 }
 
-func TestPostgresRestrictedDDLRoleAndAtomicIsolatedProvisioning(t *testing.T) {
+func TestPostgresRestrictedDDLRolePrivileges(t *testing.T) {
 	db := openIntegrationDB(t)
 	resetAndMigrate(t, db)
 
@@ -114,6 +91,8 @@ func TestPostgresRestrictedDDLRoleAndAtomicIsolatedProvisioning(t *testing.T) {
 		appCreateDatabase, appCreateSharedSchema bool
 		ddlCreateDatabase, ddlCreateSharedSchema bool
 		ddlExistingBusinessTableDML              bool
+		ownerCreateDatabase, ownerReadsBusiness  bool
+		provisionFunctionExists                  bool
 	)
 	if err := db.QueryRow(`
 		SELECT has_database_privilege('vogo_app', current_database(), 'CREATE'),
@@ -130,6 +109,16 @@ func TestPostgresRestrictedDDLRoleAndAtomicIsolatedProvisioning(t *testing.T) {
 		                  OR has_table_privilege('vogo_ddl', format('%I.%I', business_table.schemaname, business_table.tablename), 'UPDATE')
 		                  OR has_table_privilege('vogo_ddl', format('%I.%I', business_table.schemaname, business_table.tablename), 'DELETE')
 		              )
+		       ),
+		       has_database_privilege('vogo_schema_owner', current_database(), 'CREATE'),
+		       EXISTS (
+		           SELECT 1
+		             FROM pg_catalog.pg_tables business_table
+		            WHERE business_table.schemaname IN ('public', 'shared')
+		              AND has_table_privilege('vogo_schema_owner', format('%I.%I', business_table.schemaname, business_table.tablename), 'SELECT')
+		       ),
+		       EXISTS (
+		           SELECT 1 FROM pg_catalog.pg_proc WHERE proname = 'vogo_provision_tenant_schema'
 		       )
 	`).Scan(
 		&appCreateDatabase,
@@ -137,6 +126,9 @@ func TestPostgresRestrictedDDLRoleAndAtomicIsolatedProvisioning(t *testing.T) {
 		&ddlCreateDatabase,
 		&ddlCreateSharedSchema,
 		&ddlExistingBusinessTableDML,
+		&ownerCreateDatabase,
+		&ownerReadsBusiness,
+		&provisionFunctionExists,
 	); err != nil {
 		t.Fatalf("query restricted database role privileges failed: %v", err)
 	}
@@ -146,134 +138,11 @@ func TestPostgresRestrictedDDLRoleAndAtomicIsolatedProvisioning(t *testing.T) {
 	if ddlCreateDatabase || ddlCreateSharedSchema || ddlExistingBusinessTableDML {
 		t.Fatal("vogo_ddl must not have database/schema CREATE or existing business-table DML")
 	}
-
-	tx, err := db.Begin()
-	if err != nil {
-		t.Fatalf("begin isolated tenant provisioning transaction failed: %v", err)
+	if ownerCreateDatabase || ownerReadsBusiness {
+		t.Fatalf("vogo_schema_owner must not create schemas or read existing tables, create_db=%t select=%t", ownerCreateDatabase, ownerReadsBusiness)
 	}
-	defer tx.Rollback()
-	if _, err = tx.Exec(`SET LOCAL ROLE vogo_app`); err != nil {
-		t.Fatalf("switch to vogo_app failed: %v", err)
-	}
-	if _, err = tx.Exec(`
-		INSERT INTO public.tenant (id, name, schema_mode, schema_name, status)
-		VALUES ('it_atomic', 'Atomic Tenant', 'isolated', 'tenant_it_atomic', 1)
-	`); err != nil {
-		t.Fatalf("insert isolated tenant metadata failed: %v", err)
-	}
-	if _, err = tx.Exec(`SELECT public.vogo_provision_tenant_schema('tenant_it_atomic')`); err != nil {
-		t.Fatalf("provision isolated tenant schema failed: %v", err)
-	}
-
-	var (
-		hasAdminUser, hasAppConfig bool
-		adminUserRLSReady          bool
-	)
-	if err = tx.QueryRow(`
-		SELECT to_regclass('tenant_it_atomic.admin_user') IS NOT NULL,
-		       to_regclass('tenant_it_atomic.app_config') IS NOT NULL,
-		       COALESCE((
-		           SELECT relation.relrowsecurity
-		                  AND relation.relforcerowsecurity
-		                  AND EXISTS (
-		                      SELECT 1
-		                        FROM pg_catalog.pg_policies policy
-		                       WHERE policy.schemaname = 'tenant_it_atomic'
-		                         AND policy.tablename = 'admin_user'
-		                         AND policy.policyname = 'tenant_isolation_admin_user'
-		                  )
-		             FROM pg_catalog.pg_class relation
-		             JOIN pg_catalog.pg_namespace namespace ON namespace.oid = relation.relnamespace
-		            WHERE namespace.nspname = 'tenant_it_atomic'
-		              AND relation.relname = 'admin_user'
-		       ), false)
-	`).Scan(&hasAdminUser, &hasAppConfig, &adminUserRLSReady); err != nil {
-		t.Fatalf("inspect isolated tenant schema failed: %v", err)
-	}
-	if !hasAdminUser || hasAppConfig || !adminUserRLSReady {
-		t.Fatalf("unexpected isolated schema state admin_user=%t app_config=%t rls_ready=%t", hasAdminUser, hasAppConfig, adminUserRLSReady)
-	}
-
-	if err = tx.Rollback(); err != nil {
-		t.Fatalf("rollback isolated tenant provisioning failed: %v", err)
-	}
-	var schemaCount, tenantCount int
-	if err = db.QueryRow(`SELECT COUNT(*) FROM pg_catalog.pg_namespace WHERE nspname = 'tenant_it_atomic'`).Scan(&schemaCount); err != nil {
-		t.Fatalf("query rolled-back schema failed: %v", err)
-	}
-	if err = db.QueryRow(`SELECT COUNT(*) FROM public.tenant WHERE id = 'it_atomic'`).Scan(&tenantCount); err != nil {
-		t.Fatalf("query rolled-back tenant metadata failed: %v", err)
-	}
-	if schemaCount != 0 || tenantCount != 0 {
-		t.Fatalf("tenant metadata and schema must roll back together, schema=%d tenant=%d", schemaCount, tenantCount)
-	}
-
-	execSQL(t, db, `CREATE SCHEMA tenant_it_hostile AUTHORIZATION postgres`)
-	t.Cleanup(func() {
-		_, _ = db.Exec(`DROP SCHEMA IF EXISTS tenant_it_hostile CASCADE`)
-	})
-	hostileTx, err := db.Begin()
-	if err != nil {
-		t.Fatalf("begin hostile schema transaction failed: %v", err)
-	}
-	defer hostileTx.Rollback()
-	if _, err = hostileTx.Exec(`SET LOCAL ROLE vogo_app`); err != nil {
-		t.Fatalf("switch to vogo_app for hostile schema failed: %v", err)
-	}
-	if _, err = hostileTx.Exec(`
-		INSERT INTO public.tenant (id, name, schema_mode, schema_name, status)
-		VALUES ('it_hostile', 'Hostile Tenant', 'isolated', 'tenant_it_hostile', 1)
-	`); err != nil {
-		t.Fatalf("insert hostile tenant metadata failed: %v", err)
-	}
-	if _, err = hostileTx.Exec(`SELECT public.vogo_provision_tenant_schema('tenant_it_hostile')`); err == nil {
-		t.Fatal("provisioning must fail instead of adopting a pre-existing hostile schema")
-	}
-	if err = hostileTx.Rollback(); err != nil {
-		t.Fatalf("rollback hostile schema transaction failed: %v", err)
-	}
-	if err = db.QueryRow(`SELECT COUNT(*) FROM public.tenant WHERE id = 'it_hostile'`).Scan(&tenantCount); err != nil {
-		t.Fatalf("query hostile tenant rollback failed: %v", err)
-	}
-	if tenantCount != 0 {
-		t.Fatalf("hostile schema failure must roll back tenant metadata, count=%d", tenantCount)
-	}
-
-	longSchema := "tenant_" + strings.Repeat("a", 57)
-	lengthTx, err := db.Begin()
-	if err != nil {
-		t.Fatalf("begin overlong schema transaction failed: %v", err)
-	}
-	defer lengthTx.Rollback()
-	if _, err = lengthTx.Exec(`SET LOCAL ROLE vogo_app`); err != nil {
-		t.Fatalf("switch to vogo_app for overlong schema failed: %v", err)
-	}
-	if _, err = lengthTx.Exec(`
-		INSERT INTO public.tenant (id, name, schema_mode, schema_name, status)
-		VALUES ('it_overlong', 'Overlong Tenant', 'isolated', $1, 1)
-	`, longSchema); err != nil {
-		t.Fatalf("insert overlong tenant metadata failed: %v", err)
-	}
-	if _, err = lengthTx.Exec(`SELECT public.vogo_provision_tenant_schema($1)`, longSchema); err == nil {
-		t.Fatal("provisioning must reject schema identifiers longer than 63 bytes")
-	}
-	if err = lengthTx.Rollback(); err != nil {
-		t.Fatalf("rollback overlong schema transaction failed: %v", err)
-	}
-}
-
-func TestPostgresIsolatedTenantSchemaNameIsUnique(t *testing.T) {
-	db := openIntegrationDB(t)
-	resetAndMigrate(t, db)
-	execSQL(t, db, `
-		INSERT INTO public.tenant (id, name, schema_mode, schema_name, status)
-		VALUES ('tenant_unique_a', 'Unique A', 'isolated', 'tenant_unique_schema', 1)
-	`)
-	if _, err := db.Exec(`
-		INSERT INTO public.tenant (id, name, schema_mode, schema_name, status)
-		VALUES ('tenant_unique_b', 'Unique B', 'isolated', 'tenant_unique_schema', 1)
-	`); err == nil {
-		t.Fatal("duplicate active isolated schema_name must be rejected by the database")
+	if provisionFunctionExists {
+		t.Fatal("tenant data must stay in the shared schema without a per-tenant schema provisioning function")
 	}
 }
 
@@ -284,16 +153,14 @@ func TestPostgresVisualTableUsesNoLoginOwnerAndTenantRLS(t *testing.T) {
 	assertRestrictedLoginRole(t, "vogo_ddl")
 
 	execSQL(t, db, `
-		INSERT INTO public.tenant (id, name, schema_mode, schema_name, status)
+		INSERT INTO public.tenant (id, name, status)
 		VALUES
-			('tenant_visual_a', 'Visual A', 'shared', 'shared', 1),
-			('tenant_visual_b', 'Visual B', 'shared', 'shared', 1),
-			('tenant_visual_iso', 'Visual Isolated', 'isolated', 'tenant_it_iso', 1);
+			('tenant_visual_a', 'Visual A', 1),
+			('tenant_visual_b', 'Visual B', 1);
 	`)
 	execAsRoleExpectError(t, db, "vogo_ddl", `CREATE TABLE shared.it_direct_ddl_denied (id bigint)`)
 	execAsRoleExpectError(t, db, "vogo_ddl", `
 		SELECT public.vogo_create_visual_table(
-			'shared',
 			'it_missing_tenant',
 			'[{"name":"id","sqlType":"bigserial","comment":"","isPrimary":true,"nullable":false,"defaultValue":""}]'::jsonb,
 			'must fail'
@@ -301,15 +168,13 @@ func TestPostgresVisualTableUsesNoLoginOwnerAndTenantRLS(t *testing.T) {
 	`)
 	execAsRoleExpectError(t, db, "vogo_ddl", `
 		SELECT public.vogo_create_visual_table(
-			'tenant_not_registered',
-			'it_unregistered',
+			'tenant',
 			'[{"name":"tenant_id","sqlType":"varchar(32)","comment":"","isPrimary":false,"nullable":false,"defaultValue":""}]'::jsonb,
-			'must fail'
+			'must not shadow public.tenant'
 		)
 	`)
 	execAsRoleExpectError(t, db, "vogo_ddl", `
 		SELECT public.vogo_create_visual_table(
-			'shared',
 			'it_malicious_json',
 			'[
 				{"name":"tenant_id","sqlType":"varchar(32)","comment":"","isPrimary":false,"nullable":false,"defaultValue":""},
@@ -325,15 +190,10 @@ func TestPostgresVisualTableUsesNoLoginOwnerAndTenantRLS(t *testing.T) {
 		{"name":"name","sqlType":"varchar(64)","comment":"name","isPrimary":false,"nullable":false,"defaultValue":""}
 	]`
 	execAsRole(t, db, "vogo_ddl", `
-		SELECT public.vogo_create_visual_table('shared', 'it_visual_order', $1::jsonb, 'visual order')
-	`, visualColumns)
-	execAsRole(t, db, "vogo_app", `SELECT public.vogo_provision_tenant_schema('tenant_it_iso')`)
-	execAsRole(t, db, "vogo_ddl", `
-		SELECT public.vogo_create_visual_table('tenant_it_iso', 'it_visual_asset', $1::jsonb, 'visual asset')
+		SELECT public.vogo_create_visual_table('it_visual_order', $1::jsonb, 'visual order')
 	`, visualColumns)
 
-	for _, table := range []string{"shared.it_visual_order", "tenant_it_iso.it_visual_order", "tenant_it_iso.it_visual_asset"} {
-		parts := strings.Split(table, ".")
+	{
 		var (
 			owner                         string
 			rlsEnabled, rlsForced, policy bool
@@ -356,16 +216,15 @@ func TestPostgresVisualTableUsesNoLoginOwnerAndTenantRLS(t *testing.T) {
 			  JOIN pg_catalog.pg_roles table_role ON table_role.oid = relation.relowner
 			 WHERE namespace.nspname = $1
 			   AND relation.relname = $2
-		`, parts[0], parts[1]).Scan(&owner, &rlsEnabled, &rlsForced, &policy); err != nil {
-			t.Fatalf("inspect visual table %s failed: %v", table, err)
+		`, "shared", "it_visual_order").Scan(&owner, &rlsEnabled, &rlsForced, &policy); err != nil {
+			t.Fatalf("inspect visual table failed: %v", err)
 		}
 		if owner != "vogo_schema_owner" || !rlsEnabled || !rlsForced || !policy {
-			t.Fatalf("visual table %s is not hardened owner=%s rls=%t force=%t policy=%t", table, owner, rlsEnabled, rlsForced, policy)
+			t.Fatalf("visual table is not hardened owner=%s rls=%t force=%t policy=%t", owner, rlsEnabled, rlsForced, policy)
 		}
 	}
 
-	for _, table := range []string{"shared.it_visual_order", "tenant_it_iso.it_visual_order"} {
-		parts := strings.Split(table, ".")
+	{
 		var (
 			identityKind   string
 			sequenceSchema string
@@ -387,11 +246,11 @@ func TestPostgresVisualTableUsesNoLoginOwnerAndTenantRLS(t *testing.T) {
 			 WHERE table_namespace.nspname = $1
 			   AND table_relation.relname = $2
 			   AND attribute.attname = 'id'
-		`, parts[0], parts[1]).Scan(&identityKind, &sequenceSchema); err != nil {
-			t.Fatalf("inspect identity sequence for %s failed: %v", table, err)
+		`, "shared", "it_visual_order").Scan(&identityKind, &sequenceSchema); err != nil {
+			t.Fatalf("inspect identity sequence failed: %v", err)
 		}
-		if identityKind != "d" || sequenceSchema != parts[0] {
-			t.Fatalf("table %s must use a schema-local BY DEFAULT identity, kind=%q sequence_schema=%q", table, identityKind, sequenceSchema)
+		if identityKind != "d" || sequenceSchema != "shared" {
+			t.Fatalf("visual table must use a shared-schema BY DEFAULT identity, kind=%q sequence_schema=%q", identityKind, sequenceSchema)
 		}
 	}
 
@@ -436,7 +295,6 @@ func TestPostgresVisualTableUsesNoLoginOwnerAndTenantRLS(t *testing.T) {
 		VALUES ('tenant_visual_b', 'cross tenant')
 	`)
 	execAsRoleExpectError(t, db, "vogo_app", `DROP TABLE shared.it_visual_order`)
-	insertIsolatedVisualOrder(t, db, "tenant_visual_iso", "Isolated Order")
 }
 
 func TestPostgresSeedsProtectedRoleIdentities(t *testing.T) {
@@ -535,28 +393,28 @@ func TestPostgresConfigCenterTenantIsolationAndInstanceIdentity(t *testing.T) {
 	resetAndMigrate(t, db)
 
 	execSQL(t, db, `
-		INSERT INTO public.tenant (id, name, schema_mode, schema_name, status)
+		INSERT INTO public.tenant (id, name, status)
 		VALUES
-			('tenant_cfg_a', 'Config Tenant A', 'shared', 'shared', 1),
-			('tenant_cfg_b', 'Config Tenant B', 'shared', 'shared', 1);
+			('tenant_cfg_a', 'Config Tenant A', 1),
+			('tenant_cfg_b', 'Config Tenant B', 1);
 	`)
-	execInTenantScope(t, db, "tenant_cfg_a", "shared", `
+	execInTenantScope(t, db, "tenant_cfg_a", `
 		INSERT INTO config_app (id, tenant_id, app_id, name, status)
 		VALUES (920001, 'tenant_cfg_a', 'order-service', 'Order A', 1);
 	`)
-	execInTenantScope(t, db, "tenant_cfg_b", "shared", `
+	execInTenantScope(t, db, "tenant_cfg_b", `
 		INSERT INTO config_app (id, tenant_id, app_id, name, status)
 		VALUES (920002, 'tenant_cfg_b', 'order-service', 'Order B', 1);
 	`)
 
 	assertTenantConfigAppNames(t, db, "tenant_cfg_a", []string{"Order A"})
 	assertTenantConfigAppNames(t, db, "tenant_cfg_b", []string{"Order B"})
-	execInTenantScopeExpectError(t, db, "tenant_cfg_a", "shared", `
+	execInTenantScopeExpectError(t, db, "tenant_cfg_a", `
 		INSERT INTO config_app (id, tenant_id, app_id, name, status)
 		VALUES (920003, 'tenant_cfg_a', 'order-service', 'Duplicate', 1);
 	`)
 
-	execInTenantScope(t, db, "tenant_cfg_a", "shared", `
+	execInTenantScope(t, db, "tenant_cfg_a", `
 		INSERT INTO config_environment (id, tenant_id, app_id, code, name, status)
 		VALUES (921001, 'tenant_cfg_a', 920001, 'integration', 'Integration', 1);
 
@@ -566,7 +424,7 @@ func TestPostgresConfigCenterTenantIsolationAndInstanceIdentity(t *testing.T) {
 			(930001, 'tenant_cfg_a', 920001, 921001, 'default', 'dc-a', 'application', 'key-1', '10.0.0.1'),
 			(930002, 'tenant_cfg_a', 920001, 921001, 'default', 'dc-b', 'application', 'key-1', '10.0.0.1');
 	`)
-	execInTenantScopeExpectError(t, db, "tenant_cfg_a", "shared", `
+	execInTenantScopeExpectError(t, db, "tenant_cfg_a", `
 		INSERT INTO config_instance
 			(id, tenant_id, app_id, environment_id, cluster_name, data_center, namespace_name, key_id, client_ip)
 		VALUES
@@ -683,7 +541,6 @@ func assertRestrictedLoginRole(t *testing.T, role string) {
 func resetAndMigrate(t *testing.T, db *sql.DB) {
 	t.Helper()
 	execSQL(t, db, `
-		DROP SCHEMA IF EXISTS tenant_it_iso CASCADE;
 		DROP SCHEMA IF EXISTS shared CASCADE;
 		DROP SCHEMA IF EXISTS public CASCADE;
 		CREATE SCHEMA public;
@@ -715,18 +572,13 @@ func resetAndMigrate(t *testing.T, db *sql.DB) {
 
 func insertTenantUser(t *testing.T, db *sql.DB, tenantId string, id int64, username string) {
 	t.Helper()
-	execInTenantScope(t, db, tenantId, "shared", `
+	execInTenantScope(t, db, tenantId, `
 		INSERT INTO admin_user (id, tenant_id, username, password, real_name, status)
 		VALUES ($1, $2, $3, 'x', $3, 1);
 	`, id, tenantId, username)
 }
 
 func assertVisibleUsers(t *testing.T, db *sql.DB, tenantId string, expected []string) {
-	t.Helper()
-	assertSearchPathUsers(t, db, "shared", tenantId, expected)
-}
-
-func assertSearchPathUsers(t *testing.T, db *sql.DB, schemaName, tenantId string, expected []string) {
 	t.Helper()
 	tx, err := db.Begin()
 	if err != nil {
@@ -737,7 +589,7 @@ func assertSearchPathUsers(t *testing.T, db *sql.DB, schemaName, tenantId string
 	if _, err = tx.Exec(`SELECT set_config('app.tenant_id', $1, true)`, tenantId); err != nil {
 		t.Fatalf("set tenant failed: %v", err)
 	}
-	if _, err = tx.Exec("SET LOCAL search_path TO " + schemaName + ", public"); err != nil {
+	if _, err = tx.Exec(sharedSearchPathSQL); err != nil {
 		t.Fatalf("set search_path failed: %v", err)
 	}
 	rows, err := tx.Query(`SELECT username FROM admin_user WHERE username LIKE '%user' OR username IN ('alice', 'bob') ORDER BY username`)
@@ -759,7 +611,7 @@ func assertSearchPathUsers(t *testing.T, db *sql.DB, schemaName, tenantId string
 	}
 }
 
-func execInTenantScope(t *testing.T, db *sql.DB, tenantId, schemaName, sqlText string, args ...any) {
+func execInTenantScope(t *testing.T, db *sql.DB, tenantId, sqlText string, args ...any) {
 	t.Helper()
 	tx, err := db.Begin()
 	if err != nil {
@@ -770,7 +622,7 @@ func execInTenantScope(t *testing.T, db *sql.DB, tenantId, schemaName, sqlText s
 	if _, err = tx.Exec(`SELECT set_config('app.tenant_id', $1, true)`, tenantId); err != nil {
 		t.Fatalf("set tenant failed: %v", err)
 	}
-	if _, err = tx.Exec("SET LOCAL search_path TO " + schemaName + ", public"); err != nil {
+	if _, err = tx.Exec(sharedSearchPathSQL); err != nil {
 		t.Fatalf("set search_path failed: %v", err)
 	}
 	if _, err = tx.Exec(sqlText, args...); err != nil {
@@ -781,7 +633,7 @@ func execInTenantScope(t *testing.T, db *sql.DB, tenantId, schemaName, sqlText s
 	}
 }
 
-func execInTenantScopeExpectError(t *testing.T, db *sql.DB, tenantId, schemaName, sqlText string, args ...any) {
+func execInTenantScopeExpectError(t *testing.T, db *sql.DB, tenantId, sqlText string, args ...any) {
 	t.Helper()
 	tx, err := db.Begin()
 	if err != nil {
@@ -792,7 +644,7 @@ func execInTenantScopeExpectError(t *testing.T, db *sql.DB, tenantId, schemaName
 	if _, err = tx.Exec(`SELECT set_config('app.tenant_id', $1, true)`, tenantId); err != nil {
 		t.Fatalf("set tenant failed: %v", err)
 	}
-	if _, err = tx.Exec("SET LOCAL search_path TO " + schemaName + ", public"); err != nil {
+	if _, err = tx.Exec(sharedSearchPathSQL); err != nil {
 		t.Fatalf("set search_path failed: %v", err)
 	}
 	if _, err = tx.Exec(sqlText, args...); err == nil {
@@ -916,38 +768,6 @@ func insertVisualOrder(t *testing.T, db *sql.DB, tenantId, name string) {
 	}
 	if err = tx.Commit(); err != nil {
 		t.Fatalf("commit visual insert failed: %v", err)
-	}
-}
-
-func insertIsolatedVisualOrder(t *testing.T, db *sql.DB, tenantId, name string) {
-	t.Helper()
-	tx, err := db.Begin()
-	if err != nil {
-		t.Fatalf("begin isolated visual insert failed: %v", err)
-	}
-	defer tx.Rollback()
-	if _, err = tx.Exec(`SET LOCAL ROLE vogo_app`); err != nil {
-		t.Fatalf("set vogo_app failed: %v", err)
-	}
-	if _, err = tx.Exec(`SELECT set_config('app.tenant_id', $1, true)`, tenantId); err != nil {
-		t.Fatalf("set isolated visual tenant failed: %v", err)
-	}
-	var (
-		id               int64
-		insertedTenantId string
-	)
-	if err = tx.QueryRow(`
-		INSERT INTO tenant_it_iso.it_visual_order (name)
-		VALUES ($1)
-		RETURNING id, tenant_id
-	`, name).Scan(&id, &insertedTenantId); err != nil {
-		t.Fatalf("insert isolated visual order failed: %v", err)
-	}
-	if id <= 0 || insertedTenantId != tenantId {
-		t.Fatalf("unexpected isolated identity result id=%d tenant=%s", id, insertedTenantId)
-	}
-	if err = tx.Commit(); err != nil {
-		t.Fatalf("commit isolated visual insert failed: %v", err)
 	}
 }
 

@@ -2096,9 +2096,6 @@
       "columns": [
         "id",
         "name",
-        "schema_mode",
-        "schema_name",
-        "db_host",
         "status",
         "remark",
         "created_at",
@@ -25845,36 +25842,6 @@
         },
         {
           "allowedModes": ["hidden", "readonly", "editable"],
-          "code": "schemaMode",
-          "column": "schema_mode",
-          "columnPath": [],
-          "defaultMode": "editable",
-          "fixedReason": "",
-          "group": "business",
-          "name": "租户隔离方式",
-          "nameEn": "Schema mode",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": true
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "schemaName",
-          "column": "schema_name",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "business",
-          "name": "数据库命名空间",
-          "nameEn": "Schema name",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly", "editable"],
           "code": "sort",
           "column": "sort",
           "columnPath": [],
@@ -26075,20 +26042,6 @@
           "group": "fixed",
           "name": "归档时间",
           "nameEn": "Archived at",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "dbHost",
-          "column": "db_host",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "数据库连接信息",
-          "nameEn": "Db host",
           "output": false,
           "sensitive": false,
           "writable": false
@@ -31478,16 +31431,6 @@
       "recordKey": "id",
       "resource": "dev:gen"
     },
-    "GET /admin/platform/gen/schema/list": {
-      "inputs": {},
-      "operation": "GenSchemaList",
-      "outputs": {
-        "[].schemaName": "dev:gen.schemaName"
-      },
-      "queries": {},
-      "recordKey": "",
-      "resource": "dev:gen"
-    },
     "GET /admin/platform/gen/selects": {
       "inputs": {},
       "operation": "GenSelects",
@@ -31607,8 +31550,6 @@
         "quotas[].percent": "tenant.quotas.percent",
         "quotas[].warnLevel": "tenant.quotas.warnLevel",
         "remark": "tenant.remark",
-        "schemaMode": "tenant.schemaMode",
-        "schemaName": "tenant.schemaName",
         "sort": "tenant.sort",
         "status": "tenant.status"
       },
@@ -31630,7 +31571,6 @@
         "items[].name": "tenant.name",
         "items[].packageId": "tenant.packageId",
         "items[].packageName": "tenant.packageName",
-        "items[].schemaMode": "tenant.schemaMode",
         "items[].sort": "tenant.sort",
         "items[].status": "tenant.status",
         "items[].updatedAt": "tenant.updatedAt",
@@ -31641,7 +31581,6 @@
         "contactName": "tenant.contactName",
         "name": "tenant.name",
         "packageId": "tenant.packageId",
-        "schemaMode": "tenant.schemaMode",
         "status": "tenant.status"
       },
       "recordKey": "id",
@@ -33456,7 +33395,6 @@
     "POST /admin/platform/gen/create-table": {
       "inputs": {
         "columns": "dev:gen.columns",
-        "schemaName": "dev:gen.schemaName",
         "tableComment": "dev:gen.tableComment",
         "tableName": "dev:gen.tableName"
       },
@@ -33581,7 +33519,6 @@
         "name": "tenant.name",
         "packageId": "tenant.packageId",
         "remark": "tenant.remark",
-        "schemaMode": "tenant.schemaMode",
         "sort": "tenant.sort",
         "status": "tenant.status"
       },

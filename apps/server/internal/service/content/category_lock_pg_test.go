@@ -34,7 +34,7 @@ func TestDocumentCategoryValidationBlocksConcurrentDeletePostgres(t *testing.T) 
 	})
 	blocked := errors.New("delete lock blocked as expected")
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		if err := tenancy.SetTenantScopeTx(ctx, tx, tenantID, "shared"); err != nil {
+		if err := tenancy.SetTenantScopeTx(ctx, tx, tenantID); err != nil {
 			return err
 		}
 		if err := ValidateDocumentCategoryTx(ctx, tx, tenantID, categoryID, false); err != nil {

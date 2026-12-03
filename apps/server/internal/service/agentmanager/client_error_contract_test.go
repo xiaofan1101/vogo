@@ -111,13 +111,3 @@ func TestInfrastructureFailuresRemainGenericOnAgentWire(t *testing.T) {
 		})
 	}
 }
-
-func TestPersistedTenantSchemaCorruptionRemainsInternal(t *testing.T) {
-	_, err := runtimeTenantSchema(runtimeTenantRoute{SchemaMode: "isolated", SchemaName: "tenant_bad;drop"})
-	if err == nil {
-		t.Fatal("invalid persisted tenant schema was accepted")
-	}
-	if code := gerror.Code(err).Code(); code == 30005 || code == consts.CodeParamInvalid || code == consts.CodeNoPermission {
-		t.Fatalf("persisted schema corruption unexpectedly carries client-safe code %d: %v", code, err)
-	}
-}

@@ -36,10 +36,10 @@ func withManagedAPIFixture(t *testing.T, run func(context.Context, gdb.TX, *mana
 	t.Helper()
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, _ bizfixture.Fixture) error {
 		f := &managedAPIFixture{tenant: fmt.Sprintf("api_test_%d", utility.GenID()), actor: utility.GenID(), role: utility.GenID(), app: utility.GenID(), env: utility.GenID()}
-		if _, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Data(do.Tenant{Id: f.tenant, Name: "API test", SchemaMode: "shared", SchemaName: "shared", Status: 1}).Insert(); err != nil {
+		if _, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Data(do.Tenant{Id: f.tenant, Name: "API test", Status: 1}).Insert(); err != nil {
 			return err
 		}
-		if err := tenancy.SetTenantScopeTx(ctx, tx, f.tenant, "shared"); err != nil {
+		if err := tenancy.SetTenantScopeTx(ctx, tx, f.tenant); err != nil {
 			return err
 		}
 		ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: f.tenant, UserID: f.actor})

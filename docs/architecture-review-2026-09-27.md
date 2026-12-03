@@ -70,7 +70,7 @@ flowchart TD
         Workers[Cron / JobCenter / 身份同步 / 通知等 Worker] --> Service
         AgentManager --> Service
     end
-    Service --> PG[(PostgreSQL public / shared / 独立 schema)]
+    Service --> PG[(PostgreSQL public / shared)]
     Service --> Redis[(Redis 会话 / 缓存 / 限流)]
     Service --> External[身份平台 / 支付 / 短信 / 对象存储]
 ```

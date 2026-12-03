@@ -35,7 +35,7 @@ func TestDeletedPlatformEnvironmentUsesExplicitTargetTenantPostgres(t *testing.T
 		}); err != nil {
 			return err
 		}
-		if err := tenancy.SetTenantScopeTx(ctx, tx, consts.DefaultTenantId, "shared"); err != nil {
+		if err := tenancy.SetTenantScopeTx(ctx, tx, consts.DefaultTenantId); err != nil {
 			return err
 		}
 		out, err := DeletedData().List(ctx, &model.DeletedDataListInput{Resource: "agent-manager:environment", TargetTenantId: tenantID, Page: 1, PageSize: 10})

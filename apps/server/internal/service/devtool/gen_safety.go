@@ -194,7 +194,7 @@ func missingDAOError(tableName string) error {
 }
 
 // ensureVisualTableNameAvailable 拒绝与 public、pg_catalog 中任何关系同名的可视化建表：请求事务的 search_path 是
-// “租户 schema, public”，同名表会遮蔽平台表（审计日志、备份记录等）。数据库建表函数里有同样的检查。
+// “shared, public”，同名表会遮蔽平台表（审计日志、备份记录等）。数据库建表函数里有同样的检查。
 func ensureVisualTableNameAvailable(ctx context.Context, tableName string) error {
 	value, err := g.DB().GetValue(ctx, `SELECT COUNT(*) FROM pg_catalog.pg_class c
 		JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace

@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// 请求事务的 search_path 是“租户 schema, public”，public 表的 DAO 不带 schema；租户 schema 里出现同名表时，
+// 请求事务的 search_path 是“shared, public”，public 表的 DAO 不带 schema；shared 里出现同名表时，
 // 不加限定的读写会落到那张表上。public 表一律经 Public/PublicTX 访问。
 func TestPublicTablesAreAccessedWithTheSchemaQualifier(t *testing.T) {
 	sql, err := os.ReadFile("../../manifest/sql/public.sql")

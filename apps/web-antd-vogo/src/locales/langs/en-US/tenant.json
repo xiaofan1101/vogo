@@ -26,11 +26,6 @@
     "time": "Time",
     "unlimited": "Unlimited"
   },
-  "schema": {
-    "isolated": "Isolated",
-    "label": "Schema Mode",
-    "shared": "Shared"
-  },
   "status": {
     "expired": "Expired",
     "grace": "Grace Period"
@@ -209,7 +204,6 @@
     "daysRemaining": "{days} days remaining",
     "domain": "Domain",
     "noActivity": "No activity",
-    "packageMode": "Package / Mode",
     "quotaReached": "Reached {percent}%",
     "rateLimitScale": "Admin Rate Limit Scale",
     "rateLimitScaleValue": "{scale}×",

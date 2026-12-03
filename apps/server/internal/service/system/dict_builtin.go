@@ -24,7 +24,7 @@ const platformDictTypePrefix = "sys_"
 // withPlatformDictScopeTx 在保存点里切到平台租户读取平台字典；回滚保存点即恢复调用方的租户上下文。
 func withPlatformDictScopeTx(ctx context.Context, tx gdb.TX, read func(context.Context, gdb.TX) error) error {
 	err := tx.Transaction(ctx, func(ctx context.Context, nested gdb.TX) error {
-		if err := tenancy.SetTenantScopeTx(ctx, nested, consts.DefaultTenantId, "shared"); err != nil {
+		if err := tenancy.SetTenantScopeTx(ctx, nested, consts.DefaultTenantId); err != nil {
 			return err
 		}
 		if err := read(ctx, nested); err != nil {

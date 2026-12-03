@@ -47,7 +47,7 @@ func TestEncryptionMigrationCoversSoftDeletedConfigurationsOfDeletedTenantsPostg
 		sql  string
 		args []any
 	}{
-		{"INSERT INTO public.tenant (id,name,schema_mode,schema_name,status,deleted_at) VALUES($1,$1,'shared','shared',1,NOW())", []any{tenantID}},
+		{"INSERT INTO public.tenant (id,name,status,deleted_at) VALUES($1,$1,1,NOW())", []any{tenantID}},
 		{"INSERT INTO shared.agent_runtime_environment (id,tenant_id,code,name,status) VALUES($1,$2,$3,'deleted','enabled')", []any{environmentID, tenantID, fmt.Sprintf("del-%d", base)}},
 		{`INSERT INTO shared.agent_configuration (id,tenant_id,runtime_environment_id,agent_type,route_strategy,block_strategy,max_concurrency,settings,status,deleted_at)
 			VALUES($1,$2,$3,'task','round_robin','serial',1,$4::jsonb,'disabled',NOW())`, []any{configurationID, tenantID, environmentID, string(settings)}},

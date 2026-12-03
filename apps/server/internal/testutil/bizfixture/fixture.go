@@ -32,7 +32,7 @@ func With(t *testing.T, test func(context.Context, gdb.TX, Fixture) error) {
 	}
 	rollback := errors.New("rollback deleted-data fixture")
 	err := g.DB().Transaction(context.Background(), func(ctx context.Context, tx gdb.TX) error {
-		if err := tenancy.SetTenantScopeTx(ctx, tx, consts.DefaultTenantId, "shared"); err != nil {
+		if err := tenancy.SetTenantScopeTx(ctx, tx, consts.DefaultTenantId); err != nil {
 			return err
 		}
 		f := Fixture{Actor: utility.GenID(), User: utility.GenID(), Role: utility.GenID(), OldRole: utility.GenID()}

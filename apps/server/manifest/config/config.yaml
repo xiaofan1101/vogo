@@ -148,7 +148,6 @@ payment:
 
 tenant:
   mode: "saas"
-  defaultSchema: "shared"
   defaultTenantId: "default"
   backup:
     driver: "local"

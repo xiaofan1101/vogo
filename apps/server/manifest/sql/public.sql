@@ -36,7 +36,6 @@ BEGIN
     EXECUTE format('REVOKE CREATE ON DATABASE %I FROM vogo_ddl', current_database());
     EXECUTE format('GRANT CONNECT ON DATABASE %I TO vogo_app', current_database());
     EXECUTE format('GRANT CONNECT ON DATABASE %I TO vogo_ddl', current_database());
-    EXECUTE format('GRANT CREATE ON DATABASE %I TO vogo_schema_owner', current_database());
 END
 $vogo_app_database$;
 GRANT USAGE, CREATE ON SCHEMA public TO vogo_schema_owner;
@@ -100,9 +99,6 @@ CREATE TABLE public.monitor_host_sample (
 CREATE TABLE public.tenant (
     id character varying(32) NOT NULL,
     name character varying(100) NOT NULL,
-    schema_mode character varying(20) DEFAULT 'shared'::character varying,
-    schema_name character varying(64) DEFAULT 'shared'::character varying,
-    db_host character varying(255),
     status smallint DEFAULT 1,
     remark text,
     created_at timestamp with time zone DEFAULT now(),
@@ -406,7 +402,6 @@ CREATE INDEX idx_server_node_lease_until ON public.server_node_lease USING btree
 CREATE INDEX idx_tenant_package_id ON public.tenant USING btree (package_id);
 CREATE INDEX idx_tenant_archive_purge ON public.tenant USING btree (purge_after, id) WHERE (deleted_at IS NOT NULL AND archive_status IN ('archived', 'purging') AND purge_after IS NOT NULL);
 CREATE UNIQUE INDEX uk_tenant_domain ON public.tenant USING btree (lower((domain)::text)) WHERE ((domain IS NOT NULL) AND ((domain)::text <> ''::text) AND (deleted_at IS NULL));
-CREATE UNIQUE INDEX uk_tenant_isolated_schema_name ON public.tenant USING btree (schema_name) WHERE (schema_mode = 'isolated' AND deleted_at IS NULL);
 -- public.tenant_backup_record indexes
 CREATE INDEX idx_tenant_backup_queue ON public.tenant_backup_record (next_attempt_at, created_at, id) WHERE status = 'queued' AND type = 'manual';
 CREATE INDEX idx_tenant_backup_lease ON public.tenant_backup_record (lease_until, id) WHERE status = 'running';
@@ -465,7 +460,7 @@ COMMENT ON COLUMN public.tenant.grace_days IS '宽限天数';
 COMMENT ON COLUMN public.tenant.sort IS '排序';
 COMMENT ON COLUMN public.tenant.archive_status IS '归档状态: active/archived/purging/purged';
 COMMENT ON COLUMN public.tenant.archived_at IS '归档完成时间';
-COMMENT ON COLUMN public.tenant.purge_after IS '允许清理租户 schema 的最早时间';
+COMMENT ON COLUMN public.tenant.purge_after IS '允许清理租户数据的最早时间';
 COMMENT ON TABLE public.tenant_backup_record IS '租户备份记录表';
 COMMENT ON COLUMN public.tenant_backup_record.attempts IS '已领取执行次数，恢复重试也计入';
 COMMENT ON COLUMN public.tenant_backup_record.lease_token IS '当前执行租约标识，防止过期执行者覆盖结果';
@@ -516,147 +511,13 @@ COMMENT ON COLUMN public.tenant_renewal_record.old_expire_at IS '续费前到期
 COMMENT ON COLUMN public.tenant_renewal_record.new_expire_at IS '续费后到期时间';
 COMMENT ON TABLE public.tenant_subscription IS '租户订阅表';
 -- seed: public.tenant
-INSERT INTO public.tenant (id, name, schema_mode, schema_name, db_host, status, remark, created_at, updated_at, package_id, contact_name, contact_phone, contact_email, domain, expire_at, grace_days, sort, created_by, updated_by, deleted_by, deleted_at, archive_status, archived_at, purge_after)
+INSERT INTO public.tenant (id, name, status, remark, created_at, updated_at, package_id, contact_name, contact_phone, contact_email, domain, expire_at, grace_days, sort, created_by, updated_by, deleted_by, deleted_at, archive_status, archived_at, purge_after)
 VALUES
-  ('default', '默认租户', 'shared', 'shared', NULL, 1, NULL, NOW(), NOW(), NULL, NULL, NULL, NULL, NULL, NULL, 7, 0, NULL, NULL, NULL, NULL, 'active', NULL, NULL);
-
--- isolated schema 的 DDL 必须与租户元数据处于同一事务。函数 owner 无登录能力，
--- 运行角色只能执行该固定流程，不能直接获得数据库 CREATE 或任意 DDL 权限。
-GRANT SELECT ON public.tenant TO vogo_schema_owner;
-CREATE OR REPLACE FUNCTION public.vogo_provision_tenant_schema(target_schema text)
-RETURNS void
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = pg_catalog, pg_temp
-AS $vogo_provision_tenant_schema$
-DECLARE
-    source_table record;
-    isolation_policy name;
-BEGIN
-    IF target_schema IS NULL OR octet_length(target_schema) > 63 OR target_schema !~ '^tenant_[a-z0-9_]+$' THEN
-        RAISE EXCEPTION 'invalid isolated tenant schema' USING ERRCODE = '22023';
-    END IF;
-    IF NOT EXISTS (
-        SELECT 1
-          FROM public.tenant
-         WHERE schema_mode = 'isolated'
-           AND schema_name = target_schema
-           AND deleted_at IS NULL
-    ) THEN
-        RAISE EXCEPTION 'isolated tenant schema is not registered' USING ERRCODE = '42501';
-    END IF;
-
-    EXECUTE format('CREATE SCHEMA %I AUTHORIZATION vogo_schema_owner', target_schema);
-    IF NOT EXISTS (
-        SELECT 1
-          FROM pg_catalog.pg_namespace namespace
-          JOIN pg_catalog.pg_roles schema_owner ON schema_owner.oid = namespace.nspowner
-         WHERE namespace.nspname = target_schema
-           AND schema_owner.rolname = 'vogo_schema_owner'
-    ) THEN
-        RAISE EXCEPTION 'isolated tenant schema owner verification failed' USING ERRCODE = '42501';
-    END IF;
-    EXECUTE format('GRANT USAGE ON SCHEMA %I TO vogo_app', target_schema);
-    EXECUTE format('REVOKE ALL ON SCHEMA %I FROM vogo_ddl', target_schema);
-
-    FOR source_table IN
-        SELECT table_info.tablename AS table_name
-          FROM pg_catalog.pg_tables table_info
-          JOIN pg_catalog.pg_namespace namespace ON namespace.nspname = table_info.schemaname
-          JOIN pg_catalog.pg_class relation
-            ON relation.relnamespace = namespace.oid
-           AND relation.relname = table_info.tablename
-         WHERE table_info.schemaname = 'shared'
-           AND relation.relrowsecurity
-           AND relation.relforcerowsecurity
-           AND EXISTS (
-               SELECT 1
-                 FROM pg_catalog.pg_policies policy
-                WHERE policy.schemaname = table_info.schemaname
-                  AND policy.tablename = table_info.tablename
-                  AND policy.policyname = ('tenant_isolation_' || table_info.tablename)::name
-           )
-         ORDER BY table_info.tablename
-    LOOP
-        EXECUTE format(
-            'CREATE TABLE %I.%I (LIKE %I.%I INCLUDING ALL)',
-            target_schema,
-            source_table.table_name,
-            'shared',
-            source_table.table_name
-        );
-        IF NOT EXISTS (
-            SELECT 1
-              FROM pg_catalog.pg_attribute attribute
-              JOIN pg_catalog.pg_class relation ON relation.oid = attribute.attrelid
-              JOIN pg_catalog.pg_namespace namespace ON namespace.oid = relation.relnamespace
-             WHERE namespace.nspname = target_schema
-               AND relation.relname = source_table.table_name
-               AND attribute.attname = 'tenant_id'
-               AND attribute.attnum > 0
-               AND NOT attribute.attisdropped
-        ) THEN
-            RAISE EXCEPTION 'isolated tenant table % lacks tenant_id', source_table.table_name USING ERRCODE = '42501';
-        END IF;
-        isolation_policy := ('tenant_isolation_' || source_table.table_name)::name;
-        EXECUTE format('ALTER TABLE %I.%I ENABLE ROW LEVEL SECURITY', target_schema, source_table.table_name);
-        EXECUTE format('ALTER TABLE %I.%I FORCE ROW LEVEL SECURITY', target_schema, source_table.table_name);
-        EXECUTE format(
-            'CREATE POLICY %I ON %I.%I USING ((tenant_id)::text = current_setting(''app.tenant_id''::text, true)) WITH CHECK ((tenant_id)::text = current_setting(''app.tenant_id''::text, true))',
-            isolation_policy,
-            target_schema,
-            source_table.table_name
-        );
-    END LOOP;
-
-    IF EXISTS (
-        SELECT 1
-          FROM pg_catalog.pg_class relation
-          JOIN pg_catalog.pg_namespace namespace ON namespace.oid = relation.relnamespace
-          JOIN pg_catalog.pg_roles table_owner ON table_owner.oid = relation.relowner
-         WHERE namespace.nspname = target_schema
-           AND relation.relkind = 'r'
-           AND (
-               table_owner.rolname <> 'vogo_schema_owner'
-               OR NOT relation.relrowsecurity
-               OR NOT relation.relforcerowsecurity
-               OR NOT EXISTS (
-                   SELECT 1
-                     FROM pg_catalog.pg_attribute attribute
-                    WHERE attribute.attrelid = relation.oid
-                      AND attribute.attname = 'tenant_id'
-                      AND attribute.attnum > 0
-                      AND NOT attribute.attisdropped
-               )
-               OR NOT EXISTS (
-                   SELECT 1
-                     FROM pg_catalog.pg_policies policy
-                    WHERE policy.schemaname = target_schema
-                      AND policy.tablename = relation.relname
-                      AND policy.policyname = ('tenant_isolation_' || relation.relname)::name
-                      AND policy.qual LIKE '%tenant_id%current_setting%app.tenant_id%'
-                      AND policy.with_check LIKE '%tenant_id%current_setting%app.tenant_id%'
-               )
-           )
-    ) THEN
-        RAISE EXCEPTION 'isolated tenant schema security verification failed' USING ERRCODE = '42501';
-    END IF;
-
-    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA %I TO vogo_app', target_schema);
-    EXECUTE format('GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA %I TO vogo_app', target_schema);
-    EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA %I GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO vogo_app', target_schema);
-    EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA %I GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO vogo_app', target_schema);
-END
-$vogo_provision_tenant_schema$;
-ALTER FUNCTION public.vogo_provision_tenant_schema(text) OWNER TO vogo_schema_owner;
-REVOKE ALL ON FUNCTION public.vogo_provision_tenant_schema(text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.vogo_provision_tenant_schema(text) FROM vogo_ddl;
-GRANT EXECUTE ON FUNCTION public.vogo_provision_tenant_schema(text) TO vogo_app;
+  ('default', '默认租户', 1, NULL, NOW(), NOW(), NULL, NULL, NULL, NULL, NULL, NULL, 7, 0, NULL, NULL, NULL, NULL, 'active', NULL, NULL);
 
 -- 可视化建表只接受结构化列定义。登录角色 vogo_ddl 没有任何业务 schema CREATE，
 -- 新表天然归属 NOLOGIN 的 vogo_schema_owner，不能由 DDL 登录凭据 ALTER/DROP 或绕过 RLS。
 CREATE OR REPLACE FUNCTION public.vogo_create_visual_table(
-    target_schema text,
     target_table text,
     column_specs jsonb,
     table_description text
@@ -667,6 +528,8 @@ SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $vogo_create_visual_table$
 DECLARE
+    -- 租户业务表只在共享 schema 中按 tenant_id + RLS 隔离。
+    target_schema constant text := 'shared';
     column_spec jsonb;
     column_name text;
     column_type text;
@@ -686,24 +549,6 @@ DECLARE
     policy_name text;
     sequence_info record;
 BEGIN
-    IF target_schema IS NULL
-       OR octet_length(target_schema) > 63
-       OR target_schema !~ '^[A-Za-z_][A-Za-z0-9_]*$'
-       OR (
-           target_schema <> 'shared'
-           AND (
-               target_schema !~ '^tenant_[a-z0-9_]+$'
-               OR NOT EXISTS (
-                   SELECT 1
-                     FROM public.tenant
-                    WHERE schema_mode = 'isolated'
-                      AND schema_name = target_schema
-                      AND deleted_at IS NULL
-               )
-           )
-       ) THEN
-        RAISE EXCEPTION 'invalid or unmanaged visual table schema' USING ERRCODE = '22023';
-    END IF;
     IF target_table IS NULL
        OR octet_length(target_table) > 46
        OR target_table !~ '^[A-Za-z_][A-Za-z0-9_]*$' THEN
@@ -721,7 +566,7 @@ BEGIN
     IF to_regclass(format('%I.%I', target_schema, target_table)) IS NOT NULL THEN
         RAISE EXCEPTION 'visual table already exists' USING ERRCODE = '42P07';
     END IF;
-    -- 请求事务的 search_path 是“租户 schema, public”：与 public、pg_catalog 中任何关系同名的表会遮蔽平台表。
+    -- 请求事务的 search_path 是“shared, public”：与 public、pg_catalog 中任何关系同名的表会遮蔽平台表。
     IF EXISTS (
         SELECT 1 FROM pg_catalog.pg_class c
         JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
@@ -871,10 +716,10 @@ BEGIN
     END LOOP;
 END
 $vogo_create_visual_table$;
-ALTER FUNCTION public.vogo_create_visual_table(text, text, jsonb, text) OWNER TO vogo_schema_owner;
-REVOKE ALL ON FUNCTION public.vogo_create_visual_table(text, text, jsonb, text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.vogo_create_visual_table(text, text, jsonb, text) FROM vogo_app;
-GRANT EXECUTE ON FUNCTION public.vogo_create_visual_table(text, text, jsonb, text) TO vogo_ddl;
+ALTER FUNCTION public.vogo_create_visual_table(text, jsonb, text) OWNER TO vogo_schema_owner;
+REVOKE ALL ON FUNCTION public.vogo_create_visual_table(text, jsonb, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.vogo_create_visual_table(text, jsonb, text) FROM vogo_app;
+GRANT EXECUTE ON FUNCTION public.vogo_create_visual_table(text, jsonb, text) TO vogo_ddl;
 
 GRANT USAGE ON SCHEMA public TO vogo_app;
 GRANT USAGE ON SCHEMA public TO vogo_ddl;

@@ -56,7 +56,6 @@
     "driver": "存储驱动",
     "export_type": "导出类型",
     "file_name": "文件名",
-    "schema_mode": "隔离模式",
     "quota_key": "配额键",
     "tenant_id": "租户标识",
     "order_no": "订单号",

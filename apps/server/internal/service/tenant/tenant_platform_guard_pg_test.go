@@ -37,7 +37,7 @@ func insertGuardPackageTx(ctx context.Context, tx gdb.TX, status int) (string, e
 func insertGuardTenantTx(ctx context.Context, tx gdb.TX, packageID string, status int) (string, error) {
 	id := fmt.Sprintf("guard_%d", utility.GenID()%1_000_000_000)
 	_, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Data(do.Tenant{
-		Id: id, Name: "守卫租户", SchemaMode: "shared", SchemaName: "shared", PackageId: packageID, Status: status,
+		Id: id, Name: "守卫租户", PackageId: packageID, Status: status,
 		ExpireAt: gtime.New(time.Now().Add(30 * 24 * time.Hour)), GraceDays: 7,
 	}).Insert()
 	return id, err

@@ -384,7 +384,6 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/queue/cancel":        {codes: []string{"system:queue:cancel"}},
 
 	"GET /admin/platform/gen/table/list":    {codes: []string{"dev:gen:list"}},
-	"GET /admin/platform/gen/schema/list":   {codes: []string{"dev:gen:list"}},
 	"GET /admin/platform/gen/column/list":   {codes: []string{"dev:gen:list"}},
 	"GET /admin/platform/gen/list":          {codes: []string{"dev:gen:list"}},
 	"GET /admin/platform/gen/detail":        {codes: []string{"dev:gen:detail"}},

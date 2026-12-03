@@ -220,24 +220,33 @@ func TestSmsRecoverySQLIsBoundedAndNeverResends(t *testing.T) {
 	}
 }
 
+func TestTenantPurgePublicTablesExistInInitSQL(t *testing.T) {
+	publicSQL, err := os.ReadFile("../../../manifest/sql/public.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, table := range tenantPurgePublicTables {
+		if !strings.Contains(string(publicSQL), "CREATE TABLE public."+table+" (") {
+			t.Fatalf("tenant purge target public.%s is missing from public.sql", table)
+		}
+	}
+}
+
 func TestTenantPurgeDeleteSQLIsBoundedAndWhitelisted(t *testing.T) {
-	sql, err := buildTenantPurgeDeleteSQL("shared", "tenant_member")
+	sql, err := buildTenantPurgeDeleteSQL("tenant_member")
 	if err != nil {
 		t.Fatal(err)
 	}
 	lower := strings.ToLower(sql)
 	for _, expected := range []string{
-		"tenant_id=$1", "limit $2", "for update skip locked", "ctid",
+		"shared.tenant_member", "tenant_id=$1", "limit $2", "for update skip locked", "ctid",
 		"archive_status='purging'", "purge_after<=now()",
 	} {
 		if !strings.Contains(lower, expected) {
 			t.Fatalf("tenant purge SQL missing %q", expected)
 		}
 	}
-	if _, err = buildTenantPurgeDeleteSQL("public", "tenant_member"); err == nil {
-		t.Fatal("tenant purge must reject an unexpected schema")
-	}
-	if _, err = buildTenantPurgeDeleteSQL("shared", "unknown_table"); err == nil {
+	if _, err = buildTenantPurgeDeleteSQL("unknown_table"); err == nil {
 		t.Fatal("tenant purge must reject a non-tenant table")
 	}
 	publicSQL, err := buildPublicTenantPurgeDeleteSQL("tenant_order")

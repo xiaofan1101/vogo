@@ -96,10 +96,10 @@ func TestAdministratorsCannotLockThemselvesOutPostgres(t *testing.T) {
 
 		// 租户管理员角色只存在于普通租户。
 		tenant, tenantActor, tenantAdmin, menu := fmt.Sprintf("lock_%d", utility.GenID()%1e9), utility.GenID(), utility.GenID(), utility.GenID()
-		if _, err := tx.Exec(`INSERT INTO public.tenant (id, name, schema_mode, schema_name, status) VALUES ($1, $2, 'shared', 'shared', 1)`, tenant, "自锁回归"); err != nil {
+		if _, err := tx.Exec(`INSERT INTO public.tenant (id, name, status) VALUES ($1, $2, 1)`, tenant, "自锁回归"); err != nil {
 			return err
 		}
-		if err := tenancy.SetTenantScopeTx(ctx, tx, tenant, "shared"); err != nil {
+		if err := tenancy.SetTenantScopeTx(ctx, tx, tenant); err != nil {
 			return err
 		}
 		ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: tenant, UserID: tenantActor})

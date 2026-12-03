@@ -145,15 +145,8 @@ watch(open, (val) => {
         <a-row :gutter="16" class="mb-4">
           <a-col :span="6">
             <a-card size="small">
-              <div class="text-xs text-gray-400">{{ $t('tenant.detail.packageMode') }}</div>
+              <div class="text-xs text-gray-400">{{ $t('tenant.common.package') }}</div>
               <div class="mt-1 font-medium">{{ detail.packageName }}</div>
-              <a-tag :color="detail.schemaMode === 'shared' ? 'blue' : 'orange'" class="mt-1">
-                {{
-                  detail.schemaMode === 'shared'
-                    ? $t('tenant.schema.shared')
-                    : $t('tenant.schema.isolated')
-                }}
-              </a-tag>
             </a-card>
           </a-col>
           <a-col :span="6">

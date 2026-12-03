@@ -11,10 +11,6 @@ type GenTableItem struct {
 	TableComment string
 }
 
-type GenSchemaItem struct {
-	SchemaName string
-}
-
 type GenColumnListInput struct {
 	TableName string
 	Schema    string
@@ -34,7 +30,6 @@ type GenColumnItem struct {
 }
 
 type GenCreateTableInput struct {
-	SchemaName   string
 	TableName    string
 	TableComment string
 	Columns      []GenCreateTableColumn

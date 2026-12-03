@@ -1,16 +1,16 @@
 <script lang="ts" setup>
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 
 import { message } from 'ant-design-vue';
 
-import { createGenTableApi, type GenApi, getGenSchemaListApi } from '#/api/dev/gen';
+import { createGenTableApi, type GenApi } from '#/api/dev/gen';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'CreateTableDesigner' });
 
 const emit = defineEmits<{
-  created: [tableName: string, schemaName: string];
+  created: [tableName: string];
 }>();
 
 interface DesignerColumn {
@@ -24,14 +24,11 @@ interface DesignerColumn {
 }
 
 const formState = reactive({
-  schemaName: 'shared',
   tableComment: '',
   tableName: '',
 });
 
 const loading = ref(false);
-const schemaLoading = ref(false);
-const schemaOptions = ref<GenApi.SchemaItem[]>([]);
 const tenantIsolationColumnName = 'tenant_id';
 const publicColumnPresets: DesignerColumn[] = [
   {
@@ -161,21 +158,6 @@ const sqlTypeOptions = [
 ].map((value) => ({ label: value, value }));
 
 const canSubmit = computed(() => formState.tableName.trim() && columns.value.length > 0);
-const schemaSelectOptions = computed(() =>
-  schemaOptions.value.map((item) => ({
-    label: item.schemaName,
-    value: item.schemaName,
-  })),
-);
-
-async function loadSchemas() {
-  schemaLoading.value = true;
-  try {
-    schemaOptions.value = await getGenSchemaListApi();
-  } finally {
-    schemaLoading.value = false;
-  }
-}
 
 function addColumn() {
   columns.value.push({
@@ -251,13 +233,12 @@ async function handleCreateTable() {
         nullable: column.nullable,
         sqlType: column.sqlType,
       })),
-      schemaName: formState.schemaName || 'shared',
       tableComment: formState.tableComment,
       tableName: formState.tableName,
     };
     const result = await createGenTableApi(params);
     message.success($t('dev.texts.tableCreatedSuccessfully'));
-    emit('created', result.tableName, formState.schemaName || 'shared');
+    emit('created', result.tableName);
   } finally {
     loading.value = false;
   }
@@ -268,9 +249,6 @@ defineExpose({
   formState,
 });
 
-onMounted(() => {
-  loadSchemas();
-});
 useFieldAccess('dev:gen');
 </script>
 
@@ -286,16 +264,7 @@ useFieldAccess('dev:gen');
     />
 
     <a-form layout="vertical">
-      <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <a-form-item label="Schema" required data-field="schemaName">
-          <a-auto-complete
-            v-model:value="formState.schemaName"
-            :options="schemaSelectOptions"
-            :placeholder="
-              schemaLoading ? $t('dev.texts.loadingSchemas') : $t('dev.texts.selectOrEnterASchema')
-            "
-          />
-        </a-form-item>
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
         <a-form-item :label="$t('dev.texts.tableName')" required data-field="tableName">
           <a-input
             v-model:value="formState.tableName"

@@ -107,17 +107,17 @@ func TestTenantAlipayNotificationCannotRevokeAnotherTenantsIdentityPostgres(t *t
 			return err
 		}
 		attacker := fmt.Sprintf("alipay_attacker_%d", utility.GenID()%1_000_000_000)
-		if _, err = tx.ExecContext(ctx, "INSERT INTO public.tenant (id,name,schema_mode,schema_name,status) VALUES($1,$1,'shared','shared',1)", attacker); err != nil {
+		if _, err = tx.ExecContext(ctx, "INSERT INTO public.tenant (id,name,status) VALUES($1,$1,1)", attacker); err != nil {
 			return err
 		}
-		if err = tenancy.SetTenantScopeTx(ctx, tx, attacker, "shared"); err != nil {
+		if err = tenancy.SetTenantScopeTx(ctx, tx, attacker); err != nil {
 			return err
 		}
 		attackerProvider, attackerKey, err := alipayTestProviderTx(ctx, tx, attacker, clientID)
 		if err != nil {
 			return err
 		}
-		if err = tenancy.SetTenantScopeTx(ctx, tx, "default", "shared"); err != nil {
+		if err = tenancy.SetTenantScopeTx(ctx, tx, "default"); err != nil {
 			return err
 		}
 		values, err := signedAlipayRevocation(attackerKey, clientID, "victim-subject")
@@ -127,7 +127,7 @@ func TestTenantAlipayNotificationCannotRevokeAnotherTenantsIdentityPostgres(t *t
 		if err = MemberAuth().AlipayNotification(ctx, attackerProvider, attacker, values); err != nil {
 			return fmt.Errorf("setup: the attacker's own notification should be accepted for its own tenant: %w", err)
 		}
-		if err = tenancy.SetTenantScopeTx(ctx, tx, "default", "shared"); err != nil {
+		if err = tenancy.SetTenantScopeTx(ctx, tx, "default"); err != nil {
 			return err
 		}
 		version, err := dao.TenantMemberIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberIdentity{TenantId: "default", Id: identityID}).Fields("security_version").Value()

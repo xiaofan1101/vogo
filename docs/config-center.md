@@ -16,7 +16,7 @@
 
 ## 租户隔离
 
-配置中心管理表与业务配置均位于租户数据 schema，所有表包含 `tenant_id`，共享 schema 下同时启用并强制执行 PostgreSQL RLS。独立 schema 租户沿用现有租户 `search_path` 机制。
+配置中心管理表与业务配置均位于共享的 `shared` schema，所有表包含 `tenant_id`，并启用、强制执行 PostgreSQL RLS。
 
 客户端令牌只在 `public.config_access_key_locator` 保存 `key_id -> tenant_id/app_id/environment_id` 定位信息。完整令牌不落库，租户表只保存 SHA-256 哈希。请求先根据 Key ID 定位租户，再进入该租户事务并校验令牌哈希、状态、有效期、应用和环境。
 

@@ -80,7 +80,7 @@ func TestFieldGuardDoesNotHoldRecordRowLocksPostgres(t *testing.T) {
 		// 另一个连接立即尝试锁同一角色行：守卫没有持锁时应当马上拿到。
 		probe := errors.New("probe rollback")
 		lockErr := g.DB().Transaction(context.Background(), func(probeCtx context.Context, probeTx gdb.TX) error {
-			if err := tenancy.SetTenantScopeTx(probeCtx, probeTx, consts.DefaultTenantId, "shared"); err != nil {
+			if err := tenancy.SetTenantScopeTx(probeCtx, probeTx, consts.DefaultTenantId); err != nil {
 				return err
 			}
 			if _, err := probeTx.Exec("SELECT id FROM admin_role WHERE id = $1 FOR UPDATE NOWAIT", super["id"].Int64()); err != nil {

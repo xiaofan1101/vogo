@@ -173,7 +173,7 @@ func TestEmployeeRejectsForeignPeopleAndDepartmentsPostgres(t *testing.T) {
 		tenant, foreign := bizctx.TenantID(ctx), "employee_foreign_fixture"
 		userID, deptID := utility.GenID(), utility.GenID()
 		name := fmt.Sprintf("foreign_person_%d", userID)
-		if err := tenancy.SetTenantScopeTx(ctx, tx, foreign, "shared"); err != nil {
+		if err := tenancy.SetTenantScopeTx(ctx, tx, foreign); err != nil {
 			return err
 		}
 		if err := dbmodel.RequireOne(dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{Id: deptID, TenantId: foreign, Name: name, Status: 1}).Insert()); err != nil {
@@ -189,7 +189,7 @@ func TestEmployeeRejectsForeignPeopleAndDepartmentsPostgres(t *testing.T) {
 		if err := dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: foreign, UserId: userID}).Scan(&other); err != nil {
 			return err
 		}
-		if err := tenancy.SetTenantScopeTx(ctx, tx, tenant, "shared"); err != nil {
+		if err := tenancy.SetTenantScopeTx(ctx, tx, tenant); err != nil {
 			return err
 		}
 		people, total, _, err := Employee().List(ctx, model.EmployeeQuery{Keyword: name})

@@ -14,11 +14,7 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
-	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model"
-	"vogo/internal/model/do"
-	"vogo/internal/tenancy"
 )
 
 var (
@@ -46,16 +42,13 @@ type genVisualTableColumnSpec struct {
 	DefaultValue string `json:"defaultValue"`
 }
 
-// CreateTable 根据可视化字段配置创建 PostgreSQL 表。
+// CreateTable 根据可视化字段配置在共享 schema 中创建租户业务表。
 func (s *sGen) CreateTable(ctx context.Context, in model.GenCreateTableInput) (*model.GenCreateTableOutput, error) {
 	if err := validateGenCreateTableAccess(bizctx.TenantID(ctx)); err != nil {
 		return nil, err
 	}
-	schemaName, tableName, columns, err := normalizeGenCreateTableInput(in)
+	tableName, columns, err := normalizeGenCreateTableInput(in)
 	if err != nil {
-		return nil, err
-	}
-	if err = validateGenTargetSchema(ctx, schemaName); err != nil {
 		return nil, err
 	}
 	if err = ensureVisualTableNameAvailable(ctx, tableName); err != nil {
@@ -72,8 +65,7 @@ func (s *sGen) CreateTable(ctx context.Context, in model.GenCreateTableInput) (*
 		}
 		if _, err := tx.ExecContext(
 			ctx,
-			"SELECT public.vogo_create_visual_table($1, $2, $3::jsonb, $4)",
-			schemaName,
+			"SELECT public.vogo_create_visual_table($1, $2::jsonb, $3)",
 			tableName,
 			string(columnsJSON),
 			in.TableComment,
@@ -95,36 +87,16 @@ func validateGenCreateTableAccess(tenantId string) error {
 	return nil
 }
 
-func validateGenTargetSchema(ctx context.Context, schemaName string) error {
-	if schemaName == "shared" {
-		return nil
-	}
-	count, err := dbmodel.Public(ctx, dao.Tenant).
-		Where(do.Tenant{SchemaMode: "isolated", SchemaName: schemaName}).
-		Count()
-	if err != nil {
-		return gerror.Wrap(err, "校验可视化建表目标 schema 失败")
-	}
-	if count == 0 {
-		return newGenParamErrorf("目标 schema 不是已登记的独立租户 schema")
-	}
-	return nil
-}
-
-func normalizeGenCreateTableInput(in model.GenCreateTableInput) (string, string, []genVisualTableColumnSpec, error) {
-	schemaName := strings.TrimSpace(in.SchemaName)
-	if schemaName == "" {
-		schemaName = "shared"
-	}
+func normalizeGenCreateTableInput(in model.GenCreateTableInput) (string, []genVisualTableColumnSpec, error) {
 	tableName := strings.TrimSpace(in.TableName)
-	if !validateManagedGenSchema(schemaName) || !validateGenIdentifier(tableName) || len(tableName) > maxGenTenantTableNameLength {
-		return "", "", nil, newGenParamErrorf("schema 或表名格式不合法")
+	if !validateGenIdentifier(tableName) || len(tableName) > maxGenTenantTableNameLength {
+		return "", nil, newGenParamErrorf("表名格式不合法")
 	}
 	if len(in.TableComment) > maxGenTableCommentBytes {
-		return "", "", nil, newGenParamErrorf("表注释不能超过 %d 字节", maxGenTableCommentBytes)
+		return "", nil, newGenParamErrorf("表注释不能超过 %d 字节", maxGenTableCommentBytes)
 	}
 	if len(in.Columns) == 0 || len(in.Columns) > maxGenVisualTableColumns {
-		return "", "", nil, newGenParamErrorf("字段数量必须在 1 到 %d 之间", maxGenVisualTableColumns)
+		return "", nil, newGenParamErrorf("字段数量必须在 1 到 %d 之间", maxGenVisualTableColumns)
 	}
 
 	var (
@@ -136,39 +108,39 @@ func normalizeGenCreateTableInput(in model.GenCreateTableInput) (string, string,
 	for _, column := range in.Columns {
 		name := strings.TrimSpace(column.Name)
 		if !validateGenIdentifier(name) {
-			return "", "", nil, newGenParamErrorf("字段名 %s 格式不合法", column.Name)
+			return "", nil, newGenParamErrorf("字段名 %s 格式不合法", column.Name)
 		}
 		if _, exists := seenNames[name]; exists {
-			return "", "", nil, newGenParamErrorf("字段名 %s 重复", name)
+			return "", nil, newGenParamErrorf("字段名 %s 重复", name)
 		}
 		seenNames[name] = struct{}{}
 		if len(column.Comment) > maxGenColumnCommentBytes {
-			return "", "", nil, newGenParamErrorf("字段 %s 注释不能超过 %d 字节", name, maxGenColumnCommentBytes)
+			return "", nil, newGenParamErrorf("字段 %s 注释不能超过 %d 字节", name, maxGenColumnCommentBytes)
 		}
 		if len(column.DefaultValue) > maxGenDefaultValueBytes {
-			return "", "", nil, newGenParamErrorf("字段 %s 默认值不能超过 %d 字节", name, maxGenDefaultValueBytes)
+			return "", nil, newGenParamErrorf("字段 %s 默认值不能超过 %d 字节", name, maxGenDefaultValueBytes)
 		}
 		if column.IsPrimary {
 			primaryCount++
 			if primaryCount > 1 {
-				return "", "", nil, newGenParamErrorf("最多只能配置一个主键字段")
+				return "", nil, newGenParamErrorf("最多只能配置一个主键字段")
 			}
 		}
 
 		sqlType, err := normalizeGenColumnType(column.SqlType)
 		if err != nil {
-			return "", "", nil, err
+			return "", nil, err
 		}
 		defaultValue, err := normalizeGenDefaultValue(column.DefaultValue)
 		if err != nil {
-			return "", "", nil, newGenParamErrorf("字段 %s 默认值不合法: %v", name, err)
+			return "", nil, newGenParamErrorf("字段 %s 默认值不合法: %v", name, err)
 		}
 		if name == "tenant_id" {
 			if sqlType != "varchar(32)" || column.Nullable || column.IsPrimary {
-				return "", "", nil, newGenParamErrorf("tenant_id 必须是 varchar(32) NOT NULL 且不能作为主键")
+				return "", nil, newGenParamErrorf("tenant_id 必须是 varchar(32) NOT NULL 且不能作为主键")
 			}
 			if defaultValue != "" {
-				return "", "", nil, newGenParamErrorf("tenant_id 不能设置默认值，必须由受信租户上下文写入")
+				return "", nil, newGenParamErrorf("tenant_id 不能设置默认值，必须由受信租户上下文写入")
 			}
 			hasTenantId = true
 		}
@@ -182,14 +154,9 @@ func normalizeGenCreateTableInput(in model.GenCreateTableInput) (string, string,
 		})
 	}
 	if !hasTenantId {
-		return "", "", nil, newGenParamErrorf("租户业务表必须包含 tenant_id varchar(32) NOT NULL 字段")
+		return "", nil, newGenParamErrorf("租户业务表必须包含 tenant_id varchar(32) NOT NULL 字段")
 	}
-	return schemaName, tableName, columns, nil
-}
-
-func validateManagedGenSchema(name string) bool {
-	name = strings.TrimSpace(name)
-	return name == "shared" || tenancy.IsIsolatedTenantSchema(name)
+	return tableName, columns, nil
 }
 
 func validateGenIdentifier(name string) bool {

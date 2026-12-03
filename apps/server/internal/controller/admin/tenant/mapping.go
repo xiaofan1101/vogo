@@ -9,8 +9,7 @@ import (
 func tenantListInput(req *v1.TenantListReq) *model.TenantListInput {
 	return &model.TenantListInput{
 		Page: req.Page, PageSize: req.PageSize, Name: req.Name, Id: req.Id,
-		PackageId: req.PackageId, Status: req.Status, SchemaMode: req.SchemaMode,
-		ContactName: req.ContactName,
+		PackageId: req.PackageId, Status: req.Status, ContactName: req.ContactName,
 	}
 }
 
@@ -21,8 +20,8 @@ func tenantListResponse(output *model.TenantListOutput) *v1.TenantListRes {
 			AuditInfo: commonController.MapAuditInfo(item.AuditInfo),
 			Id:        item.Id, Name: item.Name,
 			PackageId: item.PackageId, PackageName: item.PackageName,
-			SchemaMode: item.SchemaMode, ContactName: item.ContactName,
-			ContactPhone: item.ContactPhone, Domain: item.Domain, ExpireAt: item.ExpireAt,
+			ContactName: item.ContactName, ContactPhone: item.ContactPhone,
+			Domain: item.Domain, ExpireAt: item.ExpireAt,
 			Status: item.Status, Sort: item.Sort,
 		}
 	}
@@ -41,7 +40,6 @@ func tenantDetailResponse(output *model.TenantDetailOutput) *v1.TenantDetailRes 
 	return &v1.TenantDetailRes{
 		Id: output.Id, Name: output.Name,
 		PackageId: output.PackageId, PackageName: output.PackageName,
-		SchemaMode: output.SchemaMode, SchemaName: output.SchemaName,
 		ContactName: output.ContactName, ContactPhone: output.ContactPhone,
 		ContactEmail: output.ContactEmail, Domain: output.Domain,
 		ExpireAt: output.ExpireAt, GraceDays: output.GraceDays,
@@ -53,7 +51,7 @@ func tenantDetailResponse(output *model.TenantDetailOutput) *v1.TenantDetailRes 
 func tenantEditInput(req *v1.TenantEditReq) *model.TenantEditInput {
 	return &model.TenantEditInput{
 		Id: req.Id, Name: req.Name, PackageId: req.PackageId,
-		SchemaMode: req.SchemaMode, ContactName: req.ContactName, ContactPhone: req.ContactPhone,
+		ContactName: req.ContactName, ContactPhone: req.ContactPhone,
 		ContactEmail: req.ContactEmail, Domain: req.Domain,
 		ExpireAt: req.ExpireAt, GraceDays: req.GraceDays, Status: req.Status,
 		Sort: req.Sort, Remark: req.Remark,

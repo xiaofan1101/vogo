@@ -21,7 +21,7 @@ func seedTenantRoles(t *testing.T, seed adminTenantSeed, count, nonMember int) [
 	t.Helper()
 	roles := make([]int64, count)
 	err := g.DB().Transaction(context.Background(), func(ctx context.Context, tx gdb.TX) error {
-		if err := tenancy.SetTenantScopeTx(ctx, tx, seed.tenant, "shared"); err != nil {
+		if err := tenancy.SetTenantScopeTx(ctx, tx, seed.tenant); err != nil {
 			return err
 		}
 		for i := range roles {
@@ -104,7 +104,7 @@ func TestIdentitySourceSaveQueuesOnTheTenantGrantLockPostgres(t *testing.T) {
 	ctx := context.Background()
 	// 保存身份源要求身份源管理和映射权限，给测试租户的管理员角色补上这两个按钮。
 	if err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		if err := tenancy.SetTenantScopeTx(ctx, tx, seed.tenant, "shared"); err != nil {
+		if err := tenancy.SetTenantScopeTx(ctx, tx, seed.tenant); err != nil {
 			return err
 		}
 		for _, code := range []string{"system:identity-source:manage", "system:identity-source:mapping"} {

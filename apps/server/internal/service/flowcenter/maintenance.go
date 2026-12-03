@@ -64,11 +64,6 @@ func (s *Service) Start(ctx context.Context) {
 	})
 }
 func maintenanceTx(ctx context.Context, tx gdb.TX) error {
-	// Isolated schemas must be explicitly migrated before the worker touches them.
-	ready, e := tx.GetValue("SELECT to_regclass('flow_instance') IS NOT NULL")
-	if e != nil || !ready.Bool() {
-		return e
-	}
 	runtime, e := configTx(ctx, tx)
 	if e != nil {
 		return e

@@ -157,7 +157,7 @@ func TestEmptyBackgroundClaimsPostgres(t *testing.T) {
 	if claimed, err := claimTenantPurge(ctx, tenantID); err != nil || claimed {
 		t.Errorf("active tenant is not purgeable: claimed=%v err=%v", claimed, err)
 	}
-	if completed, err := purgeTenantDataBatch(ctx, tenancy.ScopeInfo{Id: tenantID, SchemaMode: "shared", SchemaName: "shared"}); err != nil || completed {
+	if completed, err := purgeTenantDataBatch(ctx, tenancy.ScopeInfo{Id: tenantID}); err != nil || completed {
 		t.Errorf("active tenant is not purged: completed=%v err=%v", completed, err)
 	}
 }

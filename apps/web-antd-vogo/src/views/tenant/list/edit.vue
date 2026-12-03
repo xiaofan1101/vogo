@@ -52,7 +52,6 @@ const formState = ref<TenantApi.EditParams>({
   name: '',
   packageId: '',
   remark: '',
-  schemaMode: 'shared',
   sort: 0,
   status: 1,
 });
@@ -244,7 +243,6 @@ watch(open, async (val) => {
         name: props.record.name,
         packageId: props.record.packageId,
         remark: '',
-        schemaMode: props.record.schemaMode,
         sort: 0,
         status: props.record.status,
       };
@@ -265,7 +263,6 @@ watch(open, async (val) => {
         name: '',
         packageId: '',
         remark: '',
-        schemaMode: 'shared',
         sort: 0,
         status: 1,
       };
@@ -354,14 +351,6 @@ async function handleOk() {
                     {{ pkg.name }}
                   </a-select-option>
                 </a-select>
-              </a-form-item>
-            </a-col>
-            <a-col :span="12">
-              <a-form-item :label="$t('tenant.schema.label')" name="schemaMode">
-                <a-radio-group v-model:value="formState.schemaMode" :disabled="isEditing">
-                  <a-radio value="shared">{{ $t('tenant.schema.shared') }}</a-radio>
-                  <a-radio value="isolated">{{ $t('tenant.schema.isolated') }}</a-radio>
-                </a-radio-group>
               </a-form-item>
             </a-col>
             <a-col :span="12">

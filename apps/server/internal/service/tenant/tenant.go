@@ -63,9 +63,6 @@ func (s *sTenant) List(ctx context.Context, req *model.TenantListInput) (*model.
 		if req.Status > 0 {
 			query = query.Where("t.status", req.Status)
 		}
-		if req.SchemaMode != "" {
-			query = query.Where("t.schema_mode", req.SchemaMode)
-		}
 		if req.ContactName != "" {
 			query = query.Where(fieldpolicy.KeywordSQL(ctx, "t.contact_name ILIKE ?"), "%"+req.ContactName+"%")
 		}
@@ -80,7 +77,7 @@ func (s *sTenant) List(ctx context.Context, req *model.TenantListInput) (*model.
 	var result []model.TenantItem
 	if err = buildModel().
 		Fields(`t.id,t.name,t.package_id,
-			COALESCE(tp.name,'') AS package_name,t.schema_mode,t.contact_name,t.contact_phone,
+			COALESCE(tp.name,'') AS package_name,t.contact_name,t.contact_phone,
 			t.domain,t.expire_at,t.status,t.sort,t.created_by,t.updated_by,t.created_at,t.updated_at`).
 		Order("t.sort ASC,t.created_at DESC").
 		Page(req.Page, req.PageSize).
@@ -104,7 +101,7 @@ func (s *sTenant) Detail(ctx context.Context, id string) (*model.TenantDetailOut
 	var result model.TenantDetailOutput
 	err := dbmodel.Public(ctx, dao.Tenant).As("t").
 		LeftJoin("public."+dao.TenantPackage.Table()+" tp", "tp.id=t.package_id AND tp.deleted_at IS NULL").
-		Fields(`t.id,t.name,t.package_id,COALESCE(tp.name,'') AS package_name,t.schema_mode,t.schema_name,
+		Fields(`t.id,t.name,t.package_id,COALESCE(tp.name,'') AS package_name,
 			t.contact_name,t.contact_phone,t.contact_email,t.domain,t.expire_at,
 			t.grace_days,t.status,t.sort,t.remark,t.created_at`).
 		Where("t.id", id).
@@ -211,8 +208,8 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 	}
 
 	if isUpdate {
-		// 编辑只改资料、套餐和宽限天数：到期时间走续费，状态走改状态接口，各有自己的权限码和并发控制；
-		// 不允许修改 schema_mode。平台租户没有套餐。
+		// 编辑只改资料、套餐和宽限天数：到期时间走续费，状态走改状态接口，各有自己的权限码和并发控制。
+		// 平台租户没有套餐。
 		data := do.Tenant{
 			Name: req.Name, ContactName: req.ContactName,
 			ContactPhone: req.ContactPhone, ContactEmail: req.ContactEmail, Domain: req.Domain,
@@ -257,16 +254,6 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 	if expireAt == nil {
 		return nil, inputerror.Invalid("到期时间不能为空")
 	}
-	req.SchemaMode = tenancy.NormalizeTenantSchemaMode(req.SchemaMode)
-	if _, err := tenancy.ResolveTenantDataSchema(req.SchemaMode, "tenant_"+tenantId); err != nil && req.SchemaMode != "shared" {
-		return nil, err
-	}
-
-	schemaName := "shared"
-	if req.SchemaMode == "isolated" {
-		schemaName = fmt.Sprintf("tenant_%s", tenantId)
-	}
-
 	packageMenuIds, err := s.getPackageMenuIds(ctx, req.PackageId)
 	if err != nil {
 		return nil, err
@@ -287,7 +274,7 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 			return err
 		}
 		_, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Data(do.Tenant{
-			Id: tenantId, Name: req.Name, SchemaMode: req.SchemaMode, SchemaName: schemaName,
+			Id: tenantId, Name: req.Name,
 			PackageId: req.PackageId, ContactName: req.ContactName, ContactPhone: req.ContactPhone,
 			ContactEmail: req.ContactEmail, Domain: req.Domain,
 			ExpireAt: expireAt, GraceDays: req.GraceDays, Status: req.Status, Sort: req.Sort,
@@ -297,13 +284,7 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 			return err
 		}
 
-		if req.SchemaMode == "isolated" {
-			if err := tenancy.InitIsolatedSchemaTx(ctx, tx, schemaName); err != nil {
-				return fmt.Errorf("创建租户 schema 失败: %v", err)
-			}
-		}
-
-		if err = tenancy.SetTenantScopeTx(ctx, tx, tenantId, schemaName); err != nil {
+		if err = tenancy.SetTenantScopeTx(ctx, tx, tenantId); err != nil {
 			return err
 		}
 		if err = s.initTenantAgentRuntime(ctx, tx, tenantId, userId); err != nil {

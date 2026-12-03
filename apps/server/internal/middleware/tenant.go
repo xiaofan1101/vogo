@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"regexp"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
@@ -21,13 +20,9 @@ import (
 	"vogo/internal/tenancy"
 )
 
-var schemaNamePattern = regexp.MustCompile(`^tenant_[a-z0-9_]+$`)
-
 type tenantIsolationInfo struct {
-	Id         string `json:"id"`
-	SchemaMode string `json:"schema_mode"`
-	SchemaName string `json:"schema_name"`
-	Status     int    `json:"status"`
+	Id     string `json:"id"`
+	Status int    `json:"status"`
 }
 
 // TenantResolver 租户解析中间件
@@ -65,7 +60,7 @@ func TenantResolver(r *ghttp.Request) {
 	var tenant tenantIsolationInfo
 	tenantColumns := dao.Tenant.Columns()
 	err := dbmodel.Public(ctx, dao.Tenant).
-		Fields(tenantColumns.Id, tenantColumns.SchemaMode, tenantColumns.SchemaName, tenantColumns.Status).
+		Fields(tenantColumns.Id, tenantColumns.Status).
 		Where(tenantColumns.Id, tenantId).
 		WhereNull(tenantColumns.DeletedAt).
 		Scan(&tenant)
@@ -100,10 +95,6 @@ func TenantResolver(r *ghttp.Request) {
 		}
 	}
 
-	if _, err := resolveTenantSearchPath(tenant.SchemaMode, tenant.SchemaName); err != nil {
-		r.SetError(tenantResolverInternalError(ctx, "解析租户 schema 失败", err))
-		return
-	}
 	useRequestTransaction, err := tenantRequestTransaction(r)
 	if err != nil {
 		r.SetError(tenantResolverInternalError(ctx, "解析接口事务归属失败", err))
@@ -116,7 +107,7 @@ func TenantResolver(r *ghttp.Request) {
 	}
 
 	err = runInRequestTransaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		if err := applyTenantIsolation(ctx, tx, tenantId, tenant); err != nil {
+		if err := tenancy.SetTenantScopeTx(ctx, tx, tenantId); err != nil {
 			return err
 		}
 		r.SetCtx(ctx)
@@ -156,38 +147,6 @@ func tenantRequestTransaction(r *ghttp.Request) (bool, error) {
 	default:
 		return false, fmt.Errorf("无效的接口事务归属声明")
 	}
-}
-
-func applyTenantIsolation(ctx context.Context, tx gdb.TX, tenantId string, tenant tenantIsolationInfo) error {
-	schemaName, err := resolveTenantSearchPath(tenant.SchemaMode, tenant.SchemaName)
-	if err != nil {
-		return err
-	}
-
-	if _, err := tx.ExecContext(ctx, "SELECT set_config('app.tenant_id', $1, true)", tenantId); err != nil {
-		return err
-	}
-	if _, err = tx.ExecContext(ctx, buildSearchPathSQL(schemaName)); err != nil {
-		return err
-	}
-	return tenancy.ApplyStatementTimeoutTx(ctx, tx)
-}
-
-func resolveTenantSearchPath(schemaMode, schemaName string) (string, error) {
-	if schemaMode == "" || schemaMode == "shared" {
-		return "shared", nil
-	}
-	if schemaMode != "isolated" {
-		return "", fmt.Errorf("无效的租户 schema 模式")
-	}
-	if !schemaNamePattern.MatchString(schemaName) {
-		return "", fmt.Errorf("无效的租户 schema")
-	}
-	return schemaName, nil
-}
-
-func buildSearchPathSQL(schemaName string) string {
-	return fmt.Sprintf("SET LOCAL search_path TO %s, public", schemaName)
 }
 
 func resolveRequestTenantId(tenantMode, tokenTenantId, headerTenantId, defaultTenantId string) (string, error) {

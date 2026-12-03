@@ -74,7 +74,7 @@ func TestUserListFiltersRetainTenantIsolationPostgres(t *testing.T) {
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where("id", f.User).Data(do.AdminUser{Phone: phone}).Update(); err != nil {
 			return err
 		}
-		if err := tenancy.SetTenantScopeTx(ctx, tx, "filter_foreign_fixture", "shared"); err != nil {
+		if err := tenancy.SetTenantScopeTx(ctx, tx, "filter_foreign_fixture"); err != nil {
 			return err
 		}
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: foreignUser, TenantId: "filter_foreign_fixture", Username: f.Username, Password: "unusable-test-hash", Phone: phone, Status: 1}).Insert(); err != nil {
@@ -83,7 +83,7 @@ func TestUserListFiltersRetainTenantIsolationPostgres(t *testing.T) {
 		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: foreignRole, TenantId: "filter_foreign_fixture", Name: "Foreign filter role", Code: fmt.Sprintf("filter_%d", foreignRole), Status: 1}).Insert(); err != nil {
 			return err
 		}
-		if err := tenancy.SetTenantScopeTx(ctx, tx, consts.DefaultTenantId, "shared"); err != nil {
+		if err := tenancy.SetTenantScopeTx(ctx, tx, consts.DefaultTenantId); err != nil {
 			return err
 		}
 		// Simulate a legacy inconsistent binding: a foreign role must not match it.

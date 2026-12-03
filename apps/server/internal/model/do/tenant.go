@@ -14,9 +14,6 @@ type Tenant struct {
 	g.Meta        `orm:"table:tenant, do:true"`
 	Id            any         //
 	Name          any         //
-	SchemaMode    any         //
-	SchemaName    any         //
-	DbHost        any         //
 	Status        any         // 状态: 1启用 2停用 3已过期 4宽限期
 	Remark        any         //
 	CreatedAt     *gtime.Time //
@@ -35,5 +32,5 @@ type Tenant struct {
 	DeletedAt     *gtime.Time //
 	ArchiveStatus any         // 归档状态: active/archived/purging/purged
 	ArchivedAt    *gtime.Time // 归档完成时间
-	PurgeAfter    *gtime.Time // 允许清理租户 schema 的最早时间
+	PurgeAfter    *gtime.Time // 允许清理租户数据的最早时间
 }

@@ -23,15 +23,10 @@ import (
 	"vogo/internal/tenancy"
 )
 
-var (
-	runtimeSchemaPattern       = regexp.MustCompile(`^tenant_[a-z0-9_]+$`)
-	safeEnvironmentCodePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
-)
+var safeEnvironmentCodePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
 
 type runtimeTenantRoute struct {
-	Id         string `json:"id"`
-	SchemaMode string `json:"schema_mode"`
-	SchemaName string `json:"schema_name"`
+	Id string `json:"id"`
 }
 
 func tenantIDFromContext(ctx context.Context) string {
@@ -71,13 +66,9 @@ func (s *Service) withTenantPropagation(ctx context.Context, tenantID string, pr
 	if route.Id == "" {
 		return adminBusinessError("租户不存在")
 	}
-	schemaName, err := runtimeTenantSchema(route)
-	if err != nil {
-		return err
-	}
 	originTenantID := tenantIDFromContext(ctx)
-	var originSchemaName string
-	if originTenantID != route.Id {
+	restoreOrigin := originTenantID != route.Id
+	if restoreOrigin {
 		originRoute, routeErr := loadRuntimeTenantRoute(ctx, originTenantID)
 		if routeErr != nil {
 			return routeErr
@@ -85,20 +76,17 @@ func (s *Service) withTenantPropagation(ctx context.Context, tenantID string, pr
 		if originRoute.Id == "" {
 			return adminBusinessError("当前租户不存在")
 		}
-		originSchemaName, routeErr = runtimeTenantSchema(originRoute)
-		if routeErr != nil {
-			return routeErr
-		}
 	}
 	return g.DB().Ctx(ctx).TransactionWithOptions(ctx, gdb.TxOptions{Propagation: propagation}, func(txCtx context.Context, tx gdb.TX) error {
-		if err := applyRuntimeTenantScope(txCtx, tx, route.Id, schemaName); err != nil {
+		// 后台 HTTP 请求里开启的事务与其他租户事务一样设置语句超时；Agent 网关和 worker 的上下文没有标记，不受影响。
+		if err := tenancy.SetTenantScopeTx(txCtx, tx, route.Id); err != nil {
 			return err
 		}
 		if err := fn(txCtx, tx); err != nil {
 			return err
 		}
-		if originSchemaName != "" {
-			return applyRuntimeTenantScope(txCtx, tx, originTenantID, originSchemaName)
+		if restoreOrigin {
+			return tenancy.SetTenantScopeTx(txCtx, tx, originTenantID)
 		}
 		return nil
 	})
@@ -108,39 +96,15 @@ func loadRuntimeTenantRoute(ctx context.Context, tenantID string) (runtimeTenant
 	return loadTenantRoute(ctx, tenantID, false)
 }
 
-// loadTenantRoute 读取租户的 schema 路由；includeDeleted 时已删除的租户也返回。
+// loadTenantRoute 确认租户存在；includeDeleted 时已删除的租户也返回。
 func loadTenantRoute(ctx context.Context, tenantID string, includeDeleted bool) (runtimeTenantRoute, error) {
 	var route runtimeTenantRoute
-	query := dbmodel.Public(ctx, dao.Tenant).Fields("id,schema_mode,schema_name").Where(do.Tenant{Id: strings.TrimSpace(tenantID)})
+	query := dbmodel.Public(ctx, dao.Tenant).Fields(dao.Tenant.Columns().Id).Where(do.Tenant{Id: strings.TrimSpace(tenantID)})
 	if includeDeleted {
 		query = query.Unscoped()
 	}
 	err := normalizeOptionalScan(query.Scan(&route))
 	return route, err
-}
-
-func runtimeTenantSchema(route runtimeTenantRoute) (string, error) {
-	if strings.TrimSpace(route.SchemaMode) == "isolated" {
-		if !runtimeSchemaPattern.MatchString(route.SchemaName) {
-			return "", fmt.Errorf("invalid persisted tenant schema")
-		}
-		return route.SchemaName, nil
-	}
-	if route.SchemaMode != "" && route.SchemaMode != "shared" {
-		return "", fmt.Errorf("invalid persisted tenant schema mode")
-	}
-	return "shared", nil
-}
-
-func applyRuntimeTenantScope(ctx context.Context, tx gdb.TX, tenantID, schemaName string) error {
-	if _, err := tx.ExecContext(ctx, "SELECT set_config('app.tenant_id',$1,true)", tenantID); err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx, "SET LOCAL search_path TO "+schemaName+", public"); err != nil {
-		return err
-	}
-	// 后台 HTTP 请求里开启的事务与其他租户事务一样设置语句超时；Agent 网关和 worker 的上下文没有标记，不受影响。
-	return tenancy.ApplyStatementTimeoutTx(ctx, tx)
 }
 
 func requireAllDataScope(ctx context.Context) error {

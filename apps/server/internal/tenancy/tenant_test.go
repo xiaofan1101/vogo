@@ -6,21 +6,9 @@ import (
 	"github.com/gogf/gf/v2/test/gtest"
 )
 
-func TestResolveTenantDataSchema(t *testing.T) {
+func TestTenantSearchPathUsesTransactionLocalSharedSchema(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		schemaName, err := ResolveTenantDataSchema("", "")
-		t.AssertNil(err)
-		t.Assert(schemaName, "shared")
-
-		schemaName, err = ResolveTenantDataSchema("isolated", "tenant_acme_01")
-		t.AssertNil(err)
-		t.Assert(schemaName, "tenant_acme_01")
-
-		_, err = ResolveTenantDataSchema("isolated", "shared")
-		t.AssertNE(err, nil)
-
-		_, err = ResolveTenantDataSchema("invalid", "shared")
-		t.AssertNE(err, nil)
+		t.Assert(tenantSearchPathSQL, "SET LOCAL search_path TO shared, public")
 	})
 }
 
@@ -68,32 +56,16 @@ func TestTenantScopedTablesIncludeFeatureTables(t *testing.T) {
 	})
 }
 
-func TestJobCenterTenantMigrationTablesStayTenantScoped(t *testing.T) {
-	gtest.C(t, func(t *gtest.T) {
-		t.Assert(len(tenantJobCenterTables), 15)
-		seen := map[string]bool{}
-		for _, table := range tenantJobCenterTables {
-			t.Assert(seen[table], false)
-			seen[table] = true
-			t.Assert(IsTenantScopedTable(table), true)
-		}
-	})
-}
-
 func TestTenantQualifiedTable(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		table, err := TenantQualifiedTable("shared", "admin_user")
+		table, err := TenantQualifiedTable("admin_user")
 		t.AssertNil(err)
 		t.Assert(table, "shared.admin_user")
 
-		table, err = TenantQualifiedTable("tenant_acme_01", "admin_user")
-		t.AssertNil(err)
-		t.Assert(table, "tenant_acme_01.admin_user")
-
-		_, err = TenantQualifiedTable("tenant_bad;drop", "admin_user")
+		_, err = TenantQualifiedTable("public.tenant")
 		t.AssertNE(err, nil)
 
-		_, err = TenantQualifiedTable("shared", "public.tenant")
+		_, err = TenantQualifiedTable("admin_user;drop")
 		t.AssertNE(err, nil)
 	})
 }
@@ -107,15 +79,5 @@ func TestTenantMetadataQueriesDoNotExposeMutableRules(t *testing.T) {
 	tables[0] = "public.tenant"
 	if !IsTenantScopedTable(original) || IsTenantScopedTable(tables[0]) || TenantScopedTableNames()[0] != original {
 		t.Fatal("mutating the returned names must not change the whitelist")
-	}
-	for name, want := range map[string]bool{
-		"tenant_acme_01":  true,
-		"shared":          false,
-		"public":          false,
-		"tenant_bad;drop": false,
-	} {
-		if got := IsIsolatedTenantSchema(name); got != want {
-			t.Fatalf("isolated schema %q=%t want %t", name, got, want)
-		}
 	}
 }

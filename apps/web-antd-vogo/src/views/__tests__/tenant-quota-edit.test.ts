@@ -36,7 +36,6 @@ const record = {
   id: 't_large',
   name: 'Large tenant',
   packageId: 'pkg_1',
-  schemaMode: 'shared',
   status: 1,
 };
 

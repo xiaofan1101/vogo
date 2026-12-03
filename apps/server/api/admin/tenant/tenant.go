@@ -11,7 +11,6 @@ type TenantListReq struct {
 	Id          string `json:"id" v:"max-length:32#租户ID不能超过32个字符"`
 	PackageId   string `json:"packageId" v:"max-length:32#套餐ID不能超过32个字符"`
 	Status      int    `json:"status"`
-	SchemaMode  string `json:"schemaMode" v:"max-length:20#隔离模式不能超过20个字符"`
 	ContactName string `json:"contactName" v:"max-length:50#联系人姓名不能超过50个字符"`
 }
 
@@ -28,7 +27,6 @@ type TenantItem struct {
 	Name         string `json:"name"`
 	PackageId    string `json:"packageId"`
 	PackageName  string `json:"packageName"`
-	SchemaMode   string `json:"schemaMode"`
 	ContactName  string `json:"contactName"`
 	ContactPhone string `json:"contactPhone"`
 	Domain       string `json:"domain"`
@@ -49,8 +47,6 @@ type TenantDetailRes struct {
 	Name         string `json:"name"`
 	PackageId    string `json:"packageId"`
 	PackageName  string `json:"packageName"`
-	SchemaMode   string `json:"schemaMode"`
-	SchemaName   string `json:"schemaName"`
 	ContactName  string `json:"contactName"`
 	ContactPhone string `json:"contactPhone"`
 	ContactEmail string `json:"contactEmail"`
@@ -85,7 +81,6 @@ type TenantEditReq struct {
 	Id           string `json:"id" v:"max-length:32#租户ID不能超过32个字符"`
 	Name         string `json:"name" v:"required|max-length:100#租户名称不能为空|租户名称不能超过100个字符"`
 	PackageId    string `json:"packageId" v:"max-length:32#套餐ID不能超过32个字符"`
-	SchemaMode   string `json:"schemaMode" v:"max-length:20#隔离模式不能超过20个字符" d:"shared"`
 	ContactName  string `json:"contactName" v:"required|max-length:50#联系人姓名不能为空|联系人姓名不能超过50个字符"`
 	ContactPhone string `json:"contactPhone" v:"max-length:20#联系电话不能超过20个字符"`
 	ContactEmail string `json:"contactEmail" v:"max-length:100#联系邮箱不能超过100个字符"`

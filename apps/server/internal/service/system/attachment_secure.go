@@ -386,16 +386,7 @@ func withAttachmentTenantTransaction(ctx context.Context, tenantID string, propa
 	if err != nil {
 		return err
 	}
-	schemaName, err := tenancy.ResolveTenantDataSchema(scope.SchemaMode, scope.SchemaName)
-	if err != nil {
-		return err
-	}
-	return g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: propagation}, func(ctx context.Context, tx gdb.TX) error {
-		if err := tenancy.SetTenantScopeTx(ctx, tx, scope.Id, schemaName); err != nil {
-			return err
-		}
-		return fn(ctx, tx)
-	})
+	return tenancy.Service().WithResolvedTenantContext(ctx, scope, propagation, fn)
 }
 
 // ensureTenantObjectKey 对象键按「租户 ID/日期/文件」生成。删除前确认对象属于当前租户，

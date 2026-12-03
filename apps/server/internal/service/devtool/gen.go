@@ -111,36 +111,6 @@ func (s *sGen) GetTableList(ctx context.Context, in model.GenTableListInput) ([]
 	return result, nil
 }
 
-// GetSchemaList 获取当前数据库可用于代码生成的 Schema 列表。
-func (s *sGen) GetSchemaList(ctx context.Context) ([]model.GenSchemaItem, error) {
-	query := `
-		SELECT schema_name
-		FROM information_schema.schemata
-		WHERE schema_name <> 'information_schema'
-		  AND schema_name NOT LIKE 'pg_%'
-		ORDER BY
-		  CASE
-		    WHEN schema_name = 'shared' THEN 0
-		    WHEN schema_name = 'public' THEN 1
-		    ELSE 2
-		  END,
-		  schema_name
-	`
-	type schemaRow struct {
-		SchemaName string `json:"schema_name"`
-	}
-	var rows []schemaRow
-	if err := g.DB().Ctx(ctx).Raw(query).Scan(&rows); err != nil {
-		return nil, err
-	}
-
-	result := make([]model.GenSchemaItem, 0, len(rows))
-	for _, row := range rows {
-		result = append(result, model.GenSchemaItem{SchemaName: row.SchemaName})
-	}
-	return result, nil
-}
-
 // GetColumnList 获取表的列信息
 func (s *sGen) GetColumnList(ctx context.Context, in model.GenColumnListInput) ([]model.GenColumnItem, error) {
 	tableInfo, err := genTableColumns(ctx, in.Schema, in.TableName)

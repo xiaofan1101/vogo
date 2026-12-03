@@ -56,7 +56,6 @@
     "driver": "Driver",
     "export_type": "Export type",
     "file_name": "File name",
-    "schema_mode": "Schema mode",
     "quota_key": "Quota key",
     "tenant_id": "Tenant id",
     "order_no": "Order no",

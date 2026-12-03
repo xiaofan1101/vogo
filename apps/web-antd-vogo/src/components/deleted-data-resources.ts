@@ -37,7 +37,7 @@ const fields: Record<string, string[]> = {
   'job-center:log': ['stream', 'level'],
   'job-center:alert-event': ['event_type', 'channel', 'status'],
   'system:attachment': ['name', 'ext', 'driver'],
-  tenant: ['name', 'schema_mode'],
+  tenant: ['name'],
   'tenant:package': ['name', 'code'],
   'tenant:quota': ['quota_key', 'tenant_id'],
   'tenant:subscription': ['tenant_id', 'status'],

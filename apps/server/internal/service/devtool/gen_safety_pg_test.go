@@ -66,7 +66,7 @@ func TestGeneratedMenuNeverRewritesOtherMenusPostgres(t *testing.T) {
 	}
 }
 
-// 可视化建表不能和 public、pg_catalog 里的关系同名：请求事务的 search_path 是“租户 schema, public”，同名表会遮蔽平台表。
+// 可视化建表不能和 public、pg_catalog 里的关系同名：请求事务的 search_path 是“shared, public”，同名表会遮蔽平台表。
 func TestVisualTableNamesCannotShadowPlatformTablesPostgres(t *testing.T) {
 	pgtest.NewTenant(t)
 	for _, name := range []string{"platform_audit_log", "tenant", "pg_class"} {

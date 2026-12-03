@@ -31,7 +31,7 @@ func TestOperationAuditFinalOutcomePostgres(t *testing.T) {
 	t.Cleanup(func() { _ = restore() })
 	tenant := "audit_" + guid.S()[:15]
 	ctx := context.Background()
-	if _, err = g.DB().Exec(ctx, "INSERT INTO public.tenant (id,name,schema_mode,status) VALUES ($1,$1,'shared',1)", tenant); err != nil {
+	if _, err = g.DB().Exec(ctx, "INSERT INTO public.tenant (id,name,status) VALUES ($1,$1,1)", tenant); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
@@ -163,7 +163,7 @@ func TestOperationAuditDoesNotStoreReadResponsesPostgres(t *testing.T) {
 	t.Cleanup(func() { _ = restore() })
 	tenant := "audit_" + guid.S()[:15]
 	ctx := context.Background()
-	if _, err = g.DB().Exec(ctx, "INSERT INTO public.tenant (id,name,schema_mode,status) VALUES ($1,$1,'shared',1)", tenant); err != nil {
+	if _, err = g.DB().Exec(ctx, "INSERT INTO public.tenant (id,name,status) VALUES ($1,$1,1)", tenant); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {

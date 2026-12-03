@@ -25,19 +25,6 @@ func (c *cGen) TableList(ctx context.Context, req *v1.GenTableListReq) (res v1.G
 	return res, nil
 }
 
-// SchemaList 获取数据库 Schema 列表
-func (c *cGen) SchemaList(ctx context.Context, req *v1.GenSchemaListReq) (res v1.GenSchemaListRes, err error) {
-	items, err := devtoolservice.Gen().GetSchemaList(ctx)
-	if err != nil {
-		return nil, err
-	}
-	res = make(v1.GenSchemaListRes, 0, len(items))
-	for _, item := range items {
-		res = append(res, v1.GenSchemaItem{SchemaName: item.SchemaName})
-	}
-	return res, nil
-}
-
 // ColumnList 获取表列信息
 func (c *cGen) ColumnList(ctx context.Context, req *v1.GenColumnListReq) (res v1.GenColumnListRes, err error) {
 	items, err := devtoolservice.Gen().GetColumnList(ctx, model.GenColumnListInput{TableName: req.TableName, Schema: req.Schema})
@@ -65,7 +52,7 @@ func (c *cGen) CreateTable(ctx context.Context, req *v1.GenCreateTableReq) (res 
 		})
 	}
 	output, err := devtoolservice.Gen().CreateTable(ctx, model.GenCreateTableInput{
-		SchemaName: req.SchemaName, TableName: req.TableName, TableComment: req.TableComment, Columns: columns,
+		TableName: req.TableName, TableComment: req.TableComment, Columns: columns,
 	})
 	if err != nil {
 		return nil, err

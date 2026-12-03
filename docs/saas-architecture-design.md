@@ -4,13 +4,13 @@
 
 ## 1. 结论
 
-当前 Vogo 已经具备 SaaS 后台管理系统的基础骨架：租户注册表、共享 schema + 独立 schema 混合隔离、JWT 携带租户标识、租户中间件设置 PostgreSQL RLS 上下文、租户套餐与配额、租户初始化账号与菜单、平台专属菜单权限保护。这条主线是合理的，可以继续作为 SaaS 化基础。
+当前 Vogo 已经具备 SaaS 后台管理系统的基础骨架：租户注册表、共享 schema + `tenant_id` + RLS 隔离、JWT 携带租户标识、租户中间件设置 PostgreSQL RLS 上下文、租户套餐与配额、租户初始化账号与菜单、平台专属菜单权限保护。这条主线是合理的，可以继续作为 SaaS 化基础。
 
 但当前还不是生产级 SaaS 设计闭环，主要问题集中在四类：
 
 - 平台控制面和租户后台仍共用 `/admin` 路由组和部分前端静态路由，依赖硬编码保护规则兜底，长期维护容易漏。
 - 权限模型只覆盖部分写接口，GET 查询、数据范围、平台级统计等还没有完整授权矩阵。
-- 数据隔离实现方向正确，但 isolated schema 的迁移、RLS 回归测试、跨租户统计边界还缺生产保障。
+- 数据隔离实现方向正确，但 RLS 回归测试、跨租户统计边界还缺生产保障。
 - 商业化与运维闭环不足，包括套餐变更传播、配额执行、续费、计费、审计、备份恢复和分布式定时任务。
 
 ## 2. 当前实现概览
@@ -43,18 +43,17 @@
 
 ### 2.3 数据库
 
-- `public.tenant` 记录租户元数据和 schema 模式。
-- `shared` schema 存放共享模式租户表，表级 RLS 通过 `tenant_id = current_setting('app.tenant_id', true)` 隔离。
-- `tenant_xxx` schema 用于独立租户，创建租户时复制 shared 表结构。
+- `public.tenant` 记录租户元数据。
+- 只支持共享模式：所有租户业务表都在 `shared` schema，表级 RLS 通过 `tenant_id = current_setting('app.tenant_id', true)` 隔离；不再为租户创建独立 schema。
 - `public.tenant_package` 保存套餐、配额默认值和可用菜单。
 - `public.tenant_quota` 保存单租户配额覆盖：`max_users`、`max_storage`（0 表示不限），以及后台限流倍率 `rate_limit_scale`。全站请求限流（`internal/security/ratelimit`）对后台按“租户 + 账号”和“租户”两级计数，租户额度 = 每账号额度 × 倍率；倍率不来自套餐，未配置时为 10（约十个管理员同时满额操作），平台在租户编辑的“配额设置”里可改为 1–1000。倍率在每个服务进程缓存 60 秒（最多 1 万个租户），保存配额后本进程立即失效、其他实例最多晚 60 秒生效；读取失败时按默认倍率计数。
 - Server 的 `database.default` 固定使用 `vogo_app` 运行角色。该角色是 `NOSUPERUSER NOBYPASSRLS NOINHERIT NOCREATEROLE NOCREATEDB NOREPLICATION`，因此 shared 表的强制 RLS 对真实请求生效。
-- `database.ddl` 使用 `vogo_ddl` 专用登录角色。该角色不能直接创建任何数据库对象，只能执行接收结构化字段定义的 `public.vogo_create_visual_table`；它没有数据库/public/shared/isolated schema `CREATE`、现有业务表 DML、角色继承或 `SET ROLE` 能力。
+- `database.ddl` 使用 `vogo_ddl` 专用登录角色。该角色不能直接创建任何数据库对象，只能执行接收结构化字段定义的 `public.vogo_create_visual_table`；它没有数据库/public/shared schema `CREATE`、现有业务表 DML、角色继承或 `SET ROLE` 能力。
 - `database.admin` 保留独立的 PostgreSQL 管理账号，只用于离线初始化和迁移，不能作为请求默认连接或在线 DDL 连接。
 - `public.sql`、`shared.sql` 必须由管理账号执行；`vogo_app` 只有 public/shared 数据权限，不再具有数据库或 schema `CREATE`。生产启动会同时校验 `vogo_app`、`vogo_ddl` 的角色属性、对象权限和角色成员关系，发现可继承或可 `SET ROLE` 的额外权限时拒绝启动。
 - 生产启动还会拒绝空的或仓库默认的 `database.default.pass`、`database.ddl.pass`；GoFrame `link` 配置先由框架解析为连接节点后检查 `Pass`，错误信息只标识配置键，不回显密码或原始连接串。
-- isolated schema 通过 `vogo_schema_owner`（`NOLOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT`）拥有的 `SECURITY DEFINER` 函数，在原租户事务内初始化。函数固定安全 `search_path`、校验已登记租户，并撤销 `PUBLIC EXECUTE`，因此元数据和 schema DDL 仍保持原子性。
-- 可视化建表函数独立校验 schema、标识符、字段类型和默认值白名单，强制唯一的 `tenant_id varchar(32) NOT NULL`、`ENABLE/FORCE RLS` 及 `USING/WITH CHECK` 租户策略；新表归无登录 owner 所有，`vogo_ddl` 不能后续 `ALTER/DROP`。shared 新表会被之后创建的 isolated 租户复制；已经存在的 isolated 租户需显式选择其 schema 建表。请求事务的 search_path 是“租户 schema, public”，所以可视化建表拒绝与 public、pg_catalog 中任何关系同名的表名（建表函数与服务端各检查一次），public 表的读写一律经 `dbmodel.Public/PublicTX` 写明 schema，契约测试禁止直接用 public 表的 DAO。
+- `vogo_schema_owner`（`NOLOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT`）只拥有可视化建表的 `SECURITY DEFINER` 函数和它新建的表：没有数据库 `CREATE`，也没有既有业务表的读写权限。函数固定安全 `search_path` 并撤销 `PUBLIC EXECUTE`。
+- 可视化建表函数固定在 `shared` schema 建表，独立校验标识符、字段类型和默认值白名单，强制唯一的 `tenant_id varchar(32) NOT NULL`、`ENABLE/FORCE RLS` 及 `USING/WITH CHECK` 租户策略；新表归无登录 owner 所有，`vogo_ddl` 不能后续 `ALTER/DROP`。请求事务的 search_path 是 `shared, public`，所以可视化建表拒绝与 public、pg_catalog 中任何关系同名的表名（建表函数与服务端各检查一次），public 表的读写一律经 `dbmodel.Public/PublicTX` 写明 schema，契约测试禁止直接用 public 表的 DAO。
 
 ## 3. 租户模型
 
@@ -64,22 +63,20 @@
 | ----------------- | ---------------- | ------------------------------------------------------ | -------------------------------------------------- |
 | `default`         | 平台运营方       | shared schema 中 `tenant_id='default'` + public 全局表 | 可管理租户、套餐、代码生成、平台统计               |
 | 普通租户 shared   | 标准 SaaS 租户   | shared schema + RLS                                    | 管理自己租户内用户、角色、菜单、系统配置和业务数据 |
-| 普通租户 isolated | 高隔离 SaaS 租户 | `tenant_xxx` schema                                    | 同普通租户，物理 schema 隔离                       |
 | private 模式      | 私有化部署       | 默认租户                                               | 单租户部署，忽略外部租户选择                       |
 
 ### 3.2 创建租户流程
 
 当前创建租户的实现位于 `apps/server/internal/service/tenant/tenant.go`：
 
-1. 平台管理员提交租户信息、套餐、schema 模式。
+1. 平台管理员提交租户信息和套餐。
 2. 后端写入 `public.tenant`。
-3. isolated 模式下在同一事务调用受限 `SECURITY DEFINER` 函数，创建 `tenant_xxx` schema、复制 shared 表结构并启用强制 RLS。
-4. 切换到新租户上下文。
-5. 创建租户管理员账号。
-6. 按套餐菜单初始化租户菜单、角色和角色菜单关系。
-7. 返回初始管理员密码。
+3. 切换到新租户上下文（`shared` schema + `app.tenant_id`）。
+4. 创建租户管理员账号。
+5. 按套餐菜单初始化租户菜单、角色和角色菜单关系。
+6. 返回初始管理员密码。
 
-这个流程合理，但需要补齐后续闭环：初始密码强制修改、套餐变更同步、schema 版本迁移、删除归档、备份恢复。
+这个流程合理，但需要补齐后续闭环：初始密码强制修改、套餐变更同步、删除归档、备份恢复。
 
 ### 3.3 平台租户与租户生命周期约束
 
@@ -166,28 +163,9 @@ SET LOCAL search_path TO shared, public;
 
 这是合理的安全边界，关键是业务查询必须在该事务上下文内执行，并且测试要覆盖“没有设置租户上下文时读不到其他租户数据”。
 
-### 6.2 Isolated 模式
+### 6.2 不支持独立 schema
 
-isolated 模式创建 `tenant_xxx` schema，并设置：
-
-```sql
-SET LOCAL search_path TO tenant_xxx, public;
-```
-
-当前创建 schema 时通过：
-
-```sql
-CREATE TABLE IF NOT EXISTS tenant_xxx.table (LIKE shared.table INCLUDING ALL)
-```
-
-这个实现能快速复制表结构，但仍有几个生产问题：
-
-- 新迁移需要同步应用到所有 isolated schema。
-- 表注释、策略、触发器、扩展对象、未来外键关系需要明确复制策略。
-- schema 删除、归档、备份和恢复没有流程。
-- 跨租户统计不能依赖当前 search_path，需要平台专用查询层。
-
-建议把 isolated schema 看成“每租户一套可迁移数据库对象”，引入 `tenant_schema_version` 表和迁移执行器。
+系统上线前已下线独立 schema 模式，只支持共享模式：租户表、迁移、备份恢复和数据清理都只面向 `shared` schema，不再按租户创建或遍历 `tenant_xxx` schema。跨租户统计不能依赖当前 search_path，需要平台专用查询层。
 
 ## 7. 平台控制面设计建议
 
@@ -223,7 +201,6 @@ flowchart LR
 | --------------- | -------- | ------------------------------------------------------ |
 | 租户识别        | 基本完成 | token 租户和 header 租户一致性已加固                   |
 | Shared RLS 隔离 | 基本完成 | PostgreSQL 集成测试覆盖强制 RLS 与受限数据库角色       |
-| Isolated schema | 部分完成 | 创建可用，迁移和生命周期未闭环                         |
 | 租户套餐        | 部分完成 | 创建租户时生效，后续套餐变更未传播                     |
 | 租户配额        | 基本完成 | 用户数和存储空间可统计，并在关键写操作中强制执行       |
 | 租户状态        | 部分完成 | 到期/宽限只读已有中间件思路，需要续费、通知、测试      |
@@ -246,7 +223,7 @@ flowchart LR
 - 商业化工作流：发票新增开具/驳回/作废状态流转，合同新增提交审核、通过、驳回、签署和归档状态流转，后端状态机拒绝非法跨状态操作。
 - 电子发票：发票开具支持关联电子文件 URL 和附件 ID，平台前端可查看已开具发票的电子文件入口。
 - 商业化风控：新增退款记录和可退金额校验，新增支付本地对账记录，平台可触发对账并查看异常数量。
-- 备份恢复：新增 `tenant_backup_record`，支持平台按租户导出 shared/isolated 核心管理数据到 JSON；恢复可覆盖原租户，也可恢复为新租户并重写 `tenant_id`、主键和核心关联字段。
+- 备份恢复：新增 `tenant_backup_record`，支持平台按租户导出 shared schema 中的核心管理数据到 JSON；恢复可覆盖原租户，也可恢复为新租户并重写 `tenant_id`、主键和核心关联字段。
 - 备份文件：备份导出改为 `queued/running/success/failed` 异步任务，备份文件可同步到 `local/s3/minio/oss`，下载统一走平台权限保护接口。
 - 附件下载：新增附件临时访问地址接口，local 返回受租户权限保护的访问地址，S3/MinIO/OSS 返回带过期时间的预签名下载 URL。
 - 删除归档：删除租户前会先生成自动归档备份，避免软删除后缺少可恢复快照。
@@ -280,6 +257,5 @@ flowchart LR
 3. 每张租户表都要有 `tenant_id`，shared 表必须启用 RLS。
 4. 所有读写接口都要进入同一套权限矩阵。
 5. 数据范围必须在 Service 查询层统一收口，不能散落在页面或 controller。
-6. isolated schema 不是复制一次就结束，必须纳入迁移、备份、删除和版本检查。
-7. Dashboard、监控、统计必须区分平台视角和租户视角。
-8. 会话、Token、在线用户必须能精确失效，不能只判断用户是否在线。
+6. Dashboard、监控、统计必须区分平台视角和租户视角。
+7. 会话、Token、在线用户必须能精确失效，不能只判断用户是否在线。

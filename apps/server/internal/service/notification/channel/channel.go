@@ -33,7 +33,7 @@ func ValidateNotificationChannel(in model.NotificationChannelInput) error {
 			return inputerror.Invalid("SMTP 用户名无效")
 		}
 	case "sms":
-		if err := notification.ValidateHTTPSAddress(in.Endpoint); err != nil {
+		if err := validateSMSChannel(in); err != nil {
 			return inputerror.Invalid(err.Error())
 		}
 	case "telegram", "lark", "wecom", "dingtalk", "webhook":

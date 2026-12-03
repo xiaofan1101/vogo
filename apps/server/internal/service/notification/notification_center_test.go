@@ -49,7 +49,7 @@ func TestNotificationChannelConfigurationValidation(t *testing.T) {
 	if err := notificationchannel.ValidateNotificationChannel(valid); err == nil {
 		t.Fatal("unencrypted SMTP accepted")
 	}
-	if err := notificationchannel.ValidateNotificationChannel(model.NotificationChannelInput{Channel: "sms", Status: 1, Endpoint: "http://example.com"}); err == nil {
+	if err := notificationchannel.ValidateNotificationChannel(model.NotificationChannelInput{Channel: "sms", Status: 1, Provider: "http", Endpoint: "http://example.com"}); err == nil {
 		t.Fatal("insecure SMS gateway accepted")
 	}
 }

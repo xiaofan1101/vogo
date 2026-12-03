@@ -4,7 +4,7 @@
 
 公告发布可选择站内、Email、短信、Telegram、Lark/飞书、企业微信、钉钉和 Webhook。站内消息仍使用 `admin_notice_recipient`；外部渠道先在同一业务事务写入持久化投递队列，提交后由工作进程发送。每条消息、收件人、渠道只创建一次投递，重新启用或编辑公告不会重复群发；确需新通知时创建新公告。短信沿用原模板、变量和发送日志，统一从通知中心管理。
 
-渠道配置由独立的通知渠道管理权限控制，按租户加密保存 SMTP、短信网关、机器人及 Webhook 配置，密钥和完整网关 URL 不回显。通知发布的外部发送、渠道配置、投递记录查看和失败重试分别由功能权限控制。未配置或已停用的渠道拒绝发布，用户未填邮箱/手机号记录为失败，不影响其他收件人的站内消息。
+渠道配置由独立的通知渠道管理权限控制，按租户加密保存 SMTP、短信服务商（HTTP 网关、阿里云、腾讯云）、机器人及 Webhook 配置，密钥和完整网关 URL 不回显。通知发布的外部发送、渠道配置、投递记录查看和失败重试分别由功能权限控制。未配置或已停用的渠道拒绝发布，用户未填邮箱/手机号记录为失败，不影响其他收件人的站内消息。
 
 队列保存加密的收件地址和发送载荷快照；通知、用户及短信模板 ID 为可失联的历史引用，记录保留标题和脱敏接收人。实际发送前再次检查租户、消息、接收用户和渠道有效性。删除/停用消息取消尚未领取的排队及失败投递；已经开始发送的记录无法撤回。备份恢复取消待发送记录，避免恢复后重新群发。克隆租户时重新加密渠道和载荷，重映射短信模板与任务告警收件人；已消失的投递历史引用清零，保留脱敏快照。
 
@@ -16,9 +16,19 @@
 
 验收覆盖：收件人和租户隔离、批量已读边界、发布幂等、并发领取、事务回滚、状态机、停用撤销、敏感配置不回显、保留与恢复策略。测试使用回滚数据和模拟发送器，不发送真实邮件或短信。
 
+## 短信服务商
+
+短信渠道配置先选服务商：通用 HTTP 网关（`http`，协议见下一节）、阿里云短信（`aliyun`）或腾讯云短信（`tencent`）。配置与其他渠道一样整体加密保存在 `notification_channel.settings`，按租户维护。阿里云 AccessKey Secret、腾讯云 SecretKey 只写不回显，渠道列表只返回 `hasSecret`；AccessKey ID（SecretId）、阿里云接入地址、腾讯云 SdkAppId 和地域正常返回。留空的密钥沿用已保存的值，但切换服务商后旧服务商的凭据一律不沿用，改了 AccessKey ID（SecretId）或阿里云接入地址后也要重新填写密钥。
+
+- 阿里云：调用 `SendSms`（API 版本 2017-05-25），V3 签名 `ACS3-HMAC-SHA256`，参数按官方示例放在查询串、请求体为空。`PhoneNumbers` 为不带 `+` 的国家区号加号码，`SignName` 取模板签名，`TemplateCode` 取模板的服务商模板编号（阿里云模板 CODE），`TemplateParam` 为变量 JSON 对象，`OutId` 为发送请求标识。接入地址留空为 `dysmsapi.aliyuncs.com`，只能填写 `aliyuncs.com` 下的域名。响应 `Code=OK` 才算成功，`BizId` 记为消息 ID。[签名文档](https://help.aliyun.com/zh/sdk/product-overview/v3-request-structure-and-signature)、[SendSms](https://help.aliyun.com/zh/sms/developer-reference/api-dysmsapi-2017-05-25-sendsms)
+- 腾讯云：固定访问 `sms.tencentcloudapi.com` 的 `SendSms`（Version 2021-01-11），签名方法 v3 `TC3-HMAC-SHA256`，地域留空为 `ap-guangzhou`。`PhoneNumberSet` 为 E.164 号码，`TemplateId` 取模板的服务商模板编号，`SignName` 取模板签名（国内短信必填），`TemplateParamSet` 按变量在模板内容里首次出现的顺序排列，对应腾讯云模板的第 1、2… 个参数，`SessionContext` 为发送请求标识。`SendStatusSet[0].Code=Ok` 才算成功，`SerialNo` 记为消息 ID。[签名文档](https://cloud.tencent.com/document/api/382/52072)、[SendSms](https://cloud.tencent.com/document/api/382/55981)
+- 号码：带 `+` 的按原样，`00` 开头视为国际冠码，11 位且以 1 开头的视为中国大陆手机号并补 `+86`；其他写法无法确定国家区号，不发送。阿里云缺模板 CODE 或签名、腾讯云缺模板 ID、号码无法换算时，在写发送记录前明确失败，不调用服务商。
+- 结果：与 HTTP 网关一致，网络错误、超时、5xx 和无法解析的响应记为结果待确认；服务商明确返回的失败码记为失败。阿里云 `isp.SYSTEM_ERROR`、`InternalError`、`ServiceUnavailable` 和腾讯云 `InternalError`、`InternalError.Timeout`、`InternalError.SendAndRecvFail`、`InternalError.UnknownError` 表示服务端超时或内部错误，也记为结果待确认。发送记录只写服务商错误码，不写服务商返回的说明文字（其中可能带有请求参数）。
+- 测试：签名按两家官方文档的示例输入和输出校验；请求构造与响应判定用本机模拟服务器，不访问真实云服务。
+
 ## 短信网关接入
 
-在渠道配置中登记 HTTPS 地址和 Bearer Token。请求为 POST JSON，鉴权头为 `Authorization: Bearer <token>`，`Idempotency-Key` 为 `sms-` 加发送请求标识：通知投递为 `sms-sys:notification:<投递ID>:<尝试次数>`，会员验证码为 `sms-sys:auth:<ID>`，后台手动发送为 `sms-<操作人提交的请求标识>`。接入方应按该键处理幂等。
+服务商选择通用 HTTP 网关时，在渠道配置中登记 HTTPS 地址和 Bearer Token。请求为 POST JSON，鉴权头为 `Authorization: Bearer <token>`，`Idempotency-Key` 为 `sms-` 加发送请求标识：通知投递为 `sms-sys:notification:<投递ID>:<尝试次数>`，会员验证码为 `sms-sys:auth:<ID>`，后台手动发送为 `sms-<操作人提交的请求标识>`。接入方应按该键处理幂等。
 
 ```json
 {

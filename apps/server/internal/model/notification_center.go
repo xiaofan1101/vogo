@@ -21,6 +21,15 @@ type NotificationChannelInput struct {
 	ChatID      string
 	TargetName  string
 	ClearSecret bool
+	// 以下仅短信渠道使用：Provider 选择服务商（http 通用 HTTP 网关、aliyun 阿里云、tencent 腾讯云）。
+	// AccessKeyId 是阿里云 AccessKey ID 或腾讯云 SecretId；AccessKeySecret 是对应的密钥，只写不回显；
+	// ApiHost 是阿里云短信接入地址；SdkAppId、Region 是腾讯云短信应用 ID 和地域。
+	Provider        string
+	AccessKeyId     string
+	AccessKeySecret string
+	ApiHost         string
+	SdkAppId        string
+	Region          string
 }
 
 type NotificationChannelItem struct {
@@ -37,6 +46,11 @@ type NotificationChannelItem struct {
 	HasSigningSecret bool
 	ChatID           string
 	TargetName       string
+	Provider         string
+	AccessKeyId      string
+	ApiHost          string
+	SdkAppId         string
+	Region           string
 }
 
 type NotificationDeliveryInput struct {

@@ -66,7 +66,12 @@ func (s *sNotificationCenter) Channels(ctx context.Context) ([]model.Notificatio
 				item.TargetName = config.TargetName
 				item.ChatID = config.ChatID
 				item.HasSigningSecret = config.Secret != ""
-				item.HasSecret = config.Password != "" || config.Token != ""
+				item.HasSecret = config.Password != "" || config.Token != "" || config.AccessKeySecret != ""
+				item.Provider = config.Provider
+				item.AccessKeyId = config.AccessKeyId
+				item.ApiHost = config.ApiHost
+				item.SdkAppId = config.SdkAppId
+				item.Region = config.Region
 			}
 			result = append(result, item)
 		}
@@ -81,6 +86,7 @@ func (s *sNotificationCenter) SaveChannel(ctx context.Context, input model.Notif
 	input.Host = strings.TrimSpace(input.Host)
 	input.From = strings.TrimSpace(input.From)
 	input.Endpoint = strings.TrimSpace(input.Endpoint)
+	input = notificationchannel.NormalizeSMSProviderFields(input)
 	tenant := bizctx.TenantIDOrDefault(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		// Tenant row serializes channel creation and configuration changes.
@@ -102,7 +108,7 @@ func (s *sNotificationCenter) SaveChannel(ctx context.Context, input model.Notif
 		if err := notificationchannel.ValidateNotificationChannel(input); err != nil {
 			return err
 		}
-		if input.Status == 1 && ((input.Channel == "email" && (input.Username == "") != (input.Password == "")) || (input.Channel == "sms" && input.Token == "")) {
+		if input.Status == 1 && ((input.Channel == "email" && (input.Username == "") != (input.Password == "")) || (input.Channel == "sms" && !notificationchannel.SMSCredentialsComplete(input))) {
 			return inputerror.Invalid("渠道认证信息不完整")
 		}
 		if strings.ContainsAny(input.Token, "\r\n") {
@@ -169,8 +175,18 @@ func (s *sNotificationCenter) ChannelOptions(ctx context.Context) ([]model.Notif
 }
 
 // inheritNotificationChannelSecrets 未填写的密钥沿用已保存的值；改了发送地址或邮件服务器后必须重新填写，
-// 否则不知道密钥的管理员可以把它发往自己的服务器。
+// 否则不知道密钥的管理员可以把它发往自己的服务器。换了短信服务商时旧服务商的凭据一律不沿用；
+// 云短信改了 AccessKey ID（SecretId）或接入地址后也要重新填写密钥。
 func inheritNotificationChannelSecrets(input, previous model.NotificationChannelInput) (model.NotificationChannelInput, error) {
+	if input.Channel == "sms" && input.Provider != previous.Provider {
+		return input, nil
+	}
+	if input.AccessKeySecret == "" && previous.AccessKeySecret != "" {
+		if input.AccessKeyId != previous.AccessKeyId || input.ApiHost != previous.ApiHost {
+			return input, inputerror.Invalid("修改 AccessKey ID（SecretId）或接入地址后请重新填写密钥")
+		}
+		input.AccessKeySecret = previous.AccessKeySecret
+	}
 	endpointChanged := input.Endpoint != "" && input.Endpoint != previous.Endpoint
 	if input.Endpoint == "" {
 		input.Endpoint = previous.Endpoint

@@ -16,6 +16,11 @@ type NotificationChannelItem struct {
 	HasSigningSecret bool   `json:"hasSigningSecret"`
 	ChatID           string `json:"chatId"`
 	TargetName       string `json:"targetName"`
+	Provider         string `json:"provider" dc:"短信服务商：http 通用 HTTP 网关、aliyun 阿里云、tencent 腾讯云；其他渠道为空"`
+	AccessKeyId      string `json:"accessKeyId" dc:"阿里云 AccessKey ID 或腾讯云 SecretId；对应密钥只返回是否已配置（hasSecret）"`
+	ApiHost          string `json:"apiHost" dc:"阿里云短信接入地址"`
+	SdkAppId         string `json:"sdkAppId" dc:"腾讯云短信应用 SdkAppId"`
+	Region           string `json:"region" dc:"腾讯云地域"`
 }
 type NotificationChannelsReq struct {
 	g.Meta `path:"/channels" method:"get" tags:"通知中心" summary:"查询租户通知渠道；不返回密钥"`
@@ -39,6 +44,13 @@ type NotificationChannelSaveReq struct {
 	TLSMode     string `json:"tlsMode" v:"max-length:20"`
 	Endpoint    string `json:"endpoint" v:"max-length:2000"`
 	Token       string `json:"token" v:"max-length:4000" dc:"留空保留现有网关密钥，不回显"`
+	// 以下仅短信渠道使用，按服务商填写；切换服务商后须重新填写全部凭据。
+	Provider        string `json:"provider" v:"in:http,aliyun,tencent" dc:"短信服务商：http 通用 HTTP 网关、aliyun 阿里云、tencent 腾讯云"`
+	AccessKeyId     string `json:"accessKeyId" v:"max-length:128" dc:"阿里云 AccessKey ID 或腾讯云 SecretId"`
+	AccessKeySecret string `json:"accessKeySecret" v:"max-length:256" dc:"阿里云 AccessKey Secret 或腾讯云 SecretKey；留空保留现有密钥，不回显"`
+	ApiHost         string `json:"apiHost" v:"max-length:255" dc:"阿里云短信接入地址，留空使用 dysmsapi.aliyuncs.com"`
+	SdkAppId        string `json:"sdkAppId" v:"max-length:32" dc:"腾讯云短信应用 SdkAppId"`
+	Region          string `json:"region" v:"max-length:32" dc:"腾讯云地域，留空使用 ap-guangzhou"`
 }
 type NotificationChannelSaveRes struct{}
 type NotificationDeliveriesReq struct {

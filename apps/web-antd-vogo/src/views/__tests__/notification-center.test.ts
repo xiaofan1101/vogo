@@ -58,6 +58,7 @@ vi.mock('#/api/notification-center', () => ({
     'dingtalk',
     'webhook',
   ],
+  smsProviders: ['http', 'aliyun', 'tencent'],
 }));
 const cleanup: (() => void)[] = [];
 async function flush() {
@@ -202,6 +203,75 @@ it('shows all eight channels and runs a clearly identified simulation without sa
   );
   expect(document.querySelector('.ant-modal-body')?.textContent).toContain('结果待确认');
   expect(api.save).not.toHaveBeenCalled();
+});
+it('configures cloud SMS providers with write-only secrets and re-entry after switching provider', async () => {
+  api.channels.mockResolvedValue({
+    items: [
+      {
+        channel: 'sms',
+        status: 1,
+        provider: 'aliyun',
+        accessKeyId: 'LTAIfixtureAccessKey',
+        apiHost: 'dysmsapi.aliyuncs.com',
+        sdkAppId: '',
+        region: '',
+        hasSecret: true,
+        hasEndpoint: false,
+      },
+    ],
+  });
+  const host = await mount(Channels);
+  expect(host.textContent).toContain('阿里云短信');
+  button(host, '配置渠道').click();
+  await flush();
+  const modal = () => document.querySelector<HTMLElement>('.ant-modal')!;
+  expect(modal().textContent).toContain('AccessKey Secret');
+  expect(modal().textContent).not.toContain('短信 HTTP 网关地址');
+  const secret = modal().querySelector<HTMLInputElement>('input[type="password"]')!;
+  expect(secret.value).toBe('');
+  expect(secret.placeholder).toContain('留空保持');
+  const accessKeyId = modal().querySelector<HTMLInputElement>(
+    'input.ant-input[autocomplete="off"]',
+  )!;
+  expect(accessKeyId.value).toBe('LTAIfixtureAccessKey');
+  document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
+  await flush();
+  expect(api.save).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      channel: 'sms',
+      provider: 'aliyun',
+      accessKeyId: 'LTAIfixtureAccessKey',
+      accessKeySecret: '',
+      apiHost: 'dysmsapi.aliyuncs.com',
+    }),
+  );
+
+  button(host, '配置渠道').click();
+  await flush();
+  modal()
+    .querySelector<HTMLElement>('.ant-select-selector')!
+    .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  await flush();
+  [...document.querySelectorAll<HTMLElement>('.ant-select-item-option')]
+    .find((option) => option.textContent?.includes('腾讯云短信'))!
+    .click();
+  await flush();
+  expect(modal().textContent).toContain('SecretKey');
+  expect(modal().textContent).toContain('短信应用 SdkAppId');
+  const tencentSecret = modal().querySelector<HTMLInputElement>('input[type="password"]')!;
+  expect(tencentSecret.placeholder).not.toContain('留空保持');
+  const secretId = modal().querySelector<HTMLInputElement>('input.ant-input[autocomplete="off"]')!;
+  expect(secretId.value).toBe('');
+  document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
+  await flush();
+  expect(api.save).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      channel: 'sms',
+      provider: 'tencent',
+      accessKeyId: '',
+      accessKeySecret: '',
+    }),
+  );
 });
 it('previews template variables as text and keeps management unavailable to read-only roles', async () => {
   api.manage = false;

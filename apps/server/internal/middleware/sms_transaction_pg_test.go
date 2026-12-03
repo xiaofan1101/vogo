@@ -181,7 +181,7 @@ func TestSMSSendCommitsIntentBeforeHTTPAndPreservesOutcomePostgres(t *testing.T)
 			if err != nil {
 				t.Fatal(err)
 			}
-			settings, err := jobpayload.EncryptJSONObject(key, tenant, channelID, "notification_channel.settings", map[string]any{"endpoint": endpoint, "token": "test-gateway-token"})
+			settings, err := jobpayload.EncryptJSONObject(key, tenant, channelID, "notification_channel.settings", map[string]any{"provider": "http", "endpoint": endpoint, "token": "test-gateway-token"})
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -124,7 +124,11 @@ func TestSmsSendUsesTenantScopedIdempotencyAndConditionalFinalize(t *testing.T) 
 			t.Fatalf("SMS send must enforce idempotent state transitions; missing %q", expected)
 		}
 	}
-	if !strings.Contains(string(source), `Idempotency-Key", "sms-"+prepared.RequestID`) {
+	gateway, err := os.ReadFile("provider_http.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(gateway), `Idempotency-Key", "sms-"+prepared.RequestID`) {
 		t.Fatal("SMS provider request must use the stable caller request id as idempotency key")
 	}
 }

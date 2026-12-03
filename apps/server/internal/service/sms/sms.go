@@ -1,16 +1,11 @@
 package sms
 
 import (
-	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
-	"errors"
 	"fmt"
-	"io"
-	"net/http"
 	"regexp"
 	"sort"
 	"strconv"
@@ -35,8 +30,6 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/jobpayload"
-	"vogo/internal/security/outboundhttp"
-	"vogo/internal/security/safelog"
 	"vogo/internal/service/audituser"
 	notificationchannel "vogo/internal/service/notification/channel"
 	"vogo/internal/tenancy"
@@ -47,15 +40,19 @@ import (
 )
 
 const (
-	SmsProviderHTTP       = "http"
 	smsResponseMaxSize    = 64 * 1024
 	SmsSendingRecoveryAge = 15 * time.Minute
+	// smsProviderTimeout 是调用短信服务商的超时时间。
+	smsProviderTimeout = 10 * time.Second
 )
 
 var (
 	smsCodePattern        = regexp.MustCompile(`^[a-z][a-z0-9_.-]{0,63}$`)
 	smsRequestIDPattern   = regexp.MustCompile(`^[A-Za-z0-9_-]{16,64}$`)
 	smsTemplateTokenRegex = regexp.MustCompile(`\{\{\s*([a-z][a-z0-9_.-]{0,63})\s*\}\}`)
+
+	// 系统发送的请求标识格式，与 sms_send_log 的 chk_sms_send_log_request_id 约束一致。
+	smsSystemRequestIDPattern = regexp.MustCompile(`^sys:[a-z]+(:[0-9]+)+$`)
 )
 
 type sSMS struct{}
@@ -396,15 +393,23 @@ func (s *sSMS) VariableStatus(ctx context.Context, ids []int64, status int) erro
 }
 
 func SmsTemplateVariables(content string) []string {
-	seen := map[string]struct{}{}
-	for _, match := range smsTemplateTokenRegex.FindAllStringSubmatch(content, -1) {
-		seen[match[1]] = struct{}{}
-	}
-	result := make([]string, 0, len(seen))
-	for code := range seen {
-		result = append(result, code)
-	}
+	result := SmsTemplateVariablesInOrder(content)
 	sort.Strings(result)
+	return result
+}
+
+// SmsTemplateVariablesInOrder 按变量在模板内容里首次出现的顺序返回变量编码（去重）。
+// 腾讯云短信模板用 {1}、{2} 按位置引用变量，发送时按这个顺序填 TemplateParamSet。
+func SmsTemplateVariablesInOrder(content string) []string {
+	seen := map[string]struct{}{}
+	result := make([]string, 0)
+	for _, match := range smsTemplateTokenRegex.FindAllStringSubmatch(content, -1) {
+		if _, ok := seen[match[1]]; ok {
+			continue
+		}
+		seen[match[1]] = struct{}{}
+		result = append(result, match[1])
+	}
 	return result
 }
 
@@ -546,8 +551,10 @@ type SmsPreparedSend struct {
 	Signature          string
 	Content            string
 	Variables          map[string]string
-	Status             string
-	SkipProvider       bool
+	// VariableOrder 是模板内容里变量首次出现的顺序，腾讯云按此顺序填 TemplateParamSet。
+	VariableOrder []string
+	Status        string
+	SkipProvider  bool
 }
 
 func (s *sSMS) Send(ctx context.Context, input *model.SmsSendInput) (*model.SmsSendOutput, error) {
@@ -560,8 +567,13 @@ func (s *sSMS) SendForNotification(ctx context.Context, input *model.SmsSendInpu
 		return nil, fmt.Errorf("SMS delivery cannot run inside a transaction")
 	}
 	requestID := strings.TrimSpace(input.RequestId)
-	if err := ValidateSmsRequestID(requestID); err != nil {
-		return nil, err
+	// 后台手动发送（channel 为空）只接受手动请求标识；通知投递传入渠道配置，使用 sys: 开头的系统请求标识。
+	if channel == nil {
+		if err := ValidateSmsRequestID(requestID); err != nil {
+			return nil, err
+		}
+	} else if !smsSystemRequestIDPattern.MatchString(requestID) {
+		return nil, smsInputError("短信发送幂等键格式无效")
 	}
 	phone := strings.TrimSpace(input.Phone)
 	if err := phonevalidation.ValidateOptionalPhone(phone); err != nil {
@@ -641,9 +653,14 @@ func (s *sSMS) SendForNotification(ctx context.Context, input *model.SmsSendInpu
 			}
 			channel = &config
 		}
-		prepared.Provider = SmsProviderHTTP
+		// 服务商要求的模板编号、签名和号码格式在写发送记录前检查，不满足时明确失败、不调用服务商。
+		if err := ValidateSmsProviderSend(channel.Provider, template.ProviderTemplateId, template.Signature, phone); err != nil {
+			return err
+		}
+		prepared.Provider = channel.Provider
 		prepared.TemplateCode, prepared.ProviderTemplateID = template.Code, template.ProviderTemplateId
 		prepared.Signature, prepared.Content = template.Signature, rendered
+		prepared.VariableOrder = SmsTemplateVariablesInOrder(template.Content)
 		insertResult, err := dao.SmsSendLog.Ctx(ctx).TX(tx).Data(do.SmsSendLog{Id: prepared.LogID, TenantId: tenantID,
 			RequestId: requestID, TemplateId: template.Id, TemplateCode: template.Code, PhoneMasked: MaskSMSPhone(phone), PhoneHash: phoneHash,
 			TemplateSnapshot: rendered, Variables: gjson.New(prepared.Variables), Provider: prepared.Provider, Status: "sending",
@@ -680,7 +697,7 @@ func (s *sSMS) SendForNotification(ctx context.Context, input *model.SmsSendInpu
 		return &model.SmsSendOutput{LogId: prepared.LogID, Status: prepared.Status}, nil
 	}
 
-	messageID, sendErr := SendSMSHTTPWithConfig(ctx, prepared, phone, channel.Endpoint, channel.Token, 10*time.Second)
+	messageID, sendErr := SendSMSWithChannel(ctx, prepared, phone, *channel, smsProviderTimeout)
 	status := "sent"
 	publicError := ""
 	if sendErr != nil {
@@ -688,7 +705,7 @@ func (s *sSMS) SendForNotification(ctx context.Context, input *model.SmsSendInpu
 		if SmsDeliveryOutcomeUnknown(sendErr) {
 			status = "unknown"
 		}
-		publicError = smsSafeError(sendErr)
+		publicError = SmsPublicError(sendErr)
 	}
 	// Persist the outcome even if the client disconnects while the gateway is
 	// responding. Keep tracing/tenant values, but bound this independent cleanup.
@@ -767,77 +784,6 @@ func smsSendPayloadMatches(existing *entity.SmsSendLog, templateID int64, phoneH
 		}
 	}
 	return true
-}
-
-type smsDeliveryUnknownError struct {
-	err error
-}
-
-func (e *smsDeliveryUnknownError) Error() string { return e.err.Error() }
-func (e *smsDeliveryUnknownError) Unwrap() error { return e.err }
-
-func smsUnknownDelivery(err error) error {
-	return &smsDeliveryUnknownError{err: err}
-}
-
-func SmsDeliveryOutcomeUnknown(err error) bool {
-	var unknown *smsDeliveryUnknownError
-	return errors.As(err, &unknown)
-}
-
-func SendSMSHTTPWithConfig(ctx context.Context, prepared SmsPreparedSend, phone, endpoint, token string, timeout time.Duration) (string, error) {
-	if endpoint == "" || token == "" {
-		return "", fmt.Errorf("SMS HTTP provider configuration is incomplete")
-	}
-	policy, err := outboundhttp.NewPolicy(
-		g.Cfg().MustGet(ctx, "security.outboundHttp.allowedPrivateOrigins").Strings(),
-		g.Cfg().MustGet(ctx, "security.outboundHttp.allowedPrivateCidrs").Strings(),
-	)
-	if err != nil {
-		return "", err
-	}
-	if err = policy.ValidateURL(ctx, endpoint); err != nil {
-		return "", fmt.Errorf("SMS endpoint is unsafe")
-	}
-	return sendSMSHTTPRequest(ctx, outboundhttp.NewClient(policy, timeout), prepared, phone, endpoint, token)
-}
-
-func sendSMSHTTPRequest(ctx context.Context, client *http.Client, prepared SmsPreparedSend, phone, endpoint, token string) (string, error) {
-	payload, err := json.Marshal(map[string]any{"phone": phone, "templateCode": prepared.TemplateCode,
-		"providerTemplateId": prepared.ProviderTemplateID, "signature": prepared.Signature,
-		"content": prepared.Content, "variables": prepared.Variables})
-	if err != nil {
-		return "", fmt.Errorf("encode SMS request: %w", err)
-	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
-	if err != nil {
-		return "", fmt.Errorf("create SMS request: %w", err)
-	}
-	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("Authorization", "Bearer "+token)
-	request.Header.Set("Idempotency-Key", "sms-"+prepared.RequestID)
-	response, err := client.Do(request)
-	if err != nil {
-		return "", smsUnknownDelivery(fmt.Errorf("SMS HTTP request failed"))
-	}
-	defer response.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(response.Body, smsResponseMaxSize+1))
-	if err != nil || len(body) > smsResponseMaxSize {
-		return "", smsUnknownDelivery(fmt.Errorf("SMS HTTP response is invalid"))
-	}
-	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		if response.StatusCode >= http.StatusInternalServerError {
-			return "", smsUnknownDelivery(fmt.Errorf("SMS HTTP provider returned non-success status"))
-		}
-		return "", fmt.Errorf("SMS HTTP provider returned non-success status")
-	}
-	var result struct {
-		MessageID string `json:"messageId"`
-	}
-	if len(body) > 0 && json.Unmarshal(body, &result) != nil {
-		return "", smsUnknownDelivery(fmt.Errorf("SMS HTTP response is invalid"))
-	}
-	return strings.TrimSpace(result.MessageID), nil
 }
 
 func (s *sSMS) LogList(ctx context.Context, input *model.SmsLogListInput) (*model.SmsLogListOutput, error) {
@@ -934,9 +880,4 @@ func HashSMSPhone(key []byte, phone string) string {
 	mac := hmac.New(sha256.New, key)
 	_, _ = mac.Write([]byte(normalizeSMSPhone(phone)))
 	return hex.EncodeToString(mac.Sum(nil))
-}
-
-// smsSafeError 是写入发送记录、展示给前端的错误：不带堆栈和 SQL，单行，最多 500 个字符。
-func smsSafeError(err error) string {
-	return safelog.PublicError(err, 500)
 }

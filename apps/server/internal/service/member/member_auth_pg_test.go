@@ -278,7 +278,7 @@ func TestMemberSMSSendIsIdempotentRedactedAndRegistersVerifiedPhonePostgres(t *t
 	memberAuthTestEnvironment(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{Host: "localhost:5178", ClientIP: fmt.Sprintf("sms-send-%d", f.Actor)})
-		if err := notificationservice.NotificationCenter().SaveChannel(ctx, model.NotificationChannelInput{Channel: "sms", Status: 1, Endpoint: "https://sms.example.invalid/send", Token: "test-channel-token"}); err != nil {
+		if err := notificationservice.NotificationCenter().SaveChannel(ctx, model.NotificationChannelInput{Channel: "sms", Status: 1, Provider: "http", Endpoint: "https://sms.example.invalid/send", Token: "test-channel-token"}); err != nil {
 			return err
 		}
 		templateID := utility.GenID()
@@ -292,10 +292,10 @@ func TestMemberSMSSendIsIdempotentRedactedAndRegistersVerifiedPhonePostgres(t *t
 		requestID, _ := memberoauth.Random()
 		code := ""
 		calls := 0
-		send := func(_ context.Context, p smsservice.SmsPreparedSend, phone, endpoint, token string, _ time.Duration) (string, error) {
+		send := func(_ context.Context, p smsservice.SmsPreparedSend, phone string, channel model.NotificationChannelInput, _ time.Duration) (string, error) {
 			calls++
 			code = p.Variables["code"]
-			if len(code) != 6 || !strings.Contains(p.Content, code) || phone != "+8613800006789" || endpoint != "https://sms.example.invalid/send" || token != "test-channel-token" {
+			if len(code) != 6 || !strings.Contains(p.Content, code) || phone != "+8613800006789" || channel.Provider != "http" || channel.Endpoint != "https://sms.example.invalid/send" || channel.Token != "test-channel-token" {
 				t.Fatal("SMS dispatch lost the rendered OTP or channel")
 			}
 			return "test-message", nil

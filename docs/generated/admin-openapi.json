@@ -18305,6 +18305,14 @@
       },
       "admin.system.NotificationChannelItem": {
         "properties": {
+          "accessKeyId": {
+            "description": "阿里云 AccessKey ID 或腾讯云 SecretId；对应密钥只返回是否已配置（hasSecret）",
+            "type": "string"
+          },
+          "apiHost": {
+            "description": "阿里云短信接入地址",
+            "type": "string"
+          },
           "channel": {
             "type": "string"
           },
@@ -18332,6 +18340,18 @@
           "port": {
             "format": "int32",
             "type": "integer"
+          },
+          "provider": {
+            "description": "短信服务商：http 通用 HTTP 网关、aliyun 阿里云、tencent 腾讯云；其他渠道为空",
+            "type": "string"
+          },
+          "region": {
+            "description": "腾讯云地域",
+            "type": "string"
+          },
+          "sdkAppId": {
+            "description": "腾讯云短信应用 SdkAppId",
+            "type": "string"
           },
           "status": {
             "format": "int32",
@@ -18381,6 +18401,21 @@
       },
       "admin.system.NotificationChannelSaveReq": {
         "properties": {
+          "accessKeyId": {
+            "description": "阿里云 AccessKey ID 或腾讯云 SecretId",
+            "maxLength": 128,
+            "type": "string"
+          },
+          "accessKeySecret": {
+            "description": "阿里云 AccessKey Secret 或腾讯云 SecretKey；留空保留现有密钥，不回显",
+            "maxLength": 256,
+            "type": "string"
+          },
+          "apiHost": {
+            "description": "阿里云短信接入地址，留空使用 dysmsapi.aliyuncs.com",
+            "maxLength": 255,
+            "type": "string"
+          },
           "channel": {
             "enum": [
               "email",
@@ -18421,6 +18456,25 @@
           "port": {
             "format": "int32",
             "type": "integer"
+          },
+          "provider": {
+            "description": "短信服务商：http 通用 HTTP 网关、aliyun 阿里云、tencent 腾讯云",
+            "enum": [
+              "http",
+              "aliyun",
+              "tencent"
+            ],
+            "type": "string"
+          },
+          "region": {
+            "description": "腾讯云地域，留空使用 ap-guangzhou",
+            "maxLength": 32,
+            "type": "string"
+          },
+          "sdkAppId": {
+            "description": "腾讯云短信应用 SdkAppId",
+            "maxLength": 32,
+            "type": "string"
           },
           "secret": {
             "description": "加签密钥，留空保留",

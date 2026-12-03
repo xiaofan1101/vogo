@@ -330,15 +330,25 @@ useFieldAccess('sms:template');
             <a-input v-model:value="form.code" />
 </a-form-item><a-form-item :label="$t('operations.sms.templateName')" required>
             <a-input v-model:value="form.name" />
-</a-form-item><a-form-item :label="$t('operations.sms.content')" required>
+</a-form-item><a-form-item
+            :extra="$t('operations.sms.contentProviderHint')"
+            :label="$t('operations.sms.content')"
+            required
+          >
             <a-textarea
               v-model:value="form.content"
               :placeholder="$t('operations.sms.placeholderHint')"
               :rows="6"
             />
-</a-form-item><a-form-item :label="$t('operations.sms.providerTemplateId')">
+</a-form-item><a-form-item
+            :extra="$t('operations.sms.providerTemplateIdHint')"
+            :label="$t('operations.sms.providerTemplateId')"
+          >
             <a-input v-model:value="form.providerTemplateId" />
-</a-form-item><a-form-item :label="$t('operations.sms.signature')">
+</a-form-item><a-form-item
+            :extra="$t('operations.sms.signatureHint')"
+            :label="$t('operations.sms.signature')"
+          >
             <a-input v-model:value="form.signature" />
 </a-form-item><a-form-item :label="$t('operations.common.status')">
             <a-select v-model:value="form.status">

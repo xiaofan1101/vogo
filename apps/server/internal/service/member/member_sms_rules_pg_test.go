@@ -112,7 +112,7 @@ func TestMemberSMSRulesControlSendVerifyAndExpiryPostgres(t *testing.T) {
 	memberAuthTestEnvironment(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{Host: "localhost:5178", ClientIP: fmt.Sprintf("sms-rules-%d", f.Actor)})
-		if err := notificationservice.NotificationCenter().SaveChannel(ctx, model.NotificationChannelInput{Channel: "sms", Status: 1, Endpoint: "https://sms.example.invalid/send", Token: "test-channel-token"}); err != nil {
+		if err := notificationservice.NotificationCenter().SaveChannel(ctx, model.NotificationChannelInput{Channel: "sms", Status: 1, Provider: "http", Endpoint: "https://sms.example.invalid/send", Token: "test-channel-token"}); err != nil {
 			return err
 		}
 		templateID := utility.GenID()
@@ -125,7 +125,7 @@ func TestMemberSMSRulesControlSendVerifyAndExpiryPostgres(t *testing.T) {
 			return err
 		}
 		code, calls := "", 0
-		send := func(_ context.Context, prepared smsservice.SmsPreparedSend, _, _, _ string, _ time.Duration) (string, error) {
+		send := func(_ context.Context, prepared smsservice.SmsPreparedSend, _ string, _ model.NotificationChannelInput, _ time.Duration) (string, error) {
 			code, calls = prepared.Variables["code"], calls+1
 			return "test-message", nil
 		}

@@ -12,6 +12,8 @@ export const notificationChannels = [
 ] as const;
 export type NotificationChannel = (typeof notificationChannels)[number];
 export type DeliveryStatus = 'cancelled' | 'failed' | 'queued' | 'sending' | 'sent' | 'unknown';
+export const smsProviders = ['http', 'aliyun', 'tencent'] as const;
+export type SmsProvider = (typeof smsProviders)[number];
 export interface ChannelConfiguration {
   channel: NotificationChannel;
   status: number;
@@ -26,6 +28,16 @@ export interface ChannelConfiguration {
   hasSigningSecret: boolean;
   chatId: string;
   targetName: string;
+  /** 短信服务商；其他渠道为空字符串。 */
+  provider: '' | SmsProvider;
+  /** 阿里云 AccessKey ID 或腾讯云 SecretId；对应密钥只返回 hasSecret。 */
+  accessKeyId: string;
+  /** 阿里云短信接入地址。 */
+  apiHost: string;
+  /** 腾讯云短信应用 SdkAppId。 */
+  sdkAppId: string;
+  /** 腾讯云地域。 */
+  region: string;
 }
 export interface DeliveryRecord {
   id: string;
@@ -53,6 +65,7 @@ export async function getNotificationChannelsApi() {
 }
 export async function saveNotificationChannelApi(
   data: Omit<ChannelConfiguration, 'hasSecret'> & {
+    accessKeySecret?: string;
     clearSecret?: boolean;
     password?: string;
     secret?: string;

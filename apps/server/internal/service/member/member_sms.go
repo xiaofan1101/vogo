@@ -73,7 +73,7 @@ func memberSMSBudgetTx(ctx context.Context, tx gdb.TX, tenant, kind, key string,
 	return budget, err
 }
 
-type memberSMSSender func(context.Context, smsservice.SmsPreparedSend, string, string, string, time.Duration) (string, error)
+type memberSMSSender func(context.Context, smsservice.SmsPreparedSend, string, model.NotificationChannelInput, time.Duration) (string, error)
 
 func memberSMSSendResult(challenge entity.TenantMemberSmsChallenge, status string, interval int) *model.MemberSMSSendOutput {
 	retryAfter := 0
@@ -84,7 +84,7 @@ func memberSMSSendResult(challenge entity.TenantMemberSmsChallenge, status strin
 }
 
 func (s *sMemberAuth) SMSSend(ctx context.Context, in model.MemberSMSSendInput) (*model.MemberSMSSendOutput, error) {
-	return s.smsSend(ctx, in, smsservice.SendSMSHTTPWithConfig)
+	return s.smsSend(ctx, in, smsservice.SendSMSWithChannel)
 }
 func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, send memberSMSSender) (*model.MemberSMSSendOutput, error) {
 	tenant, err := memberPublicTenant(ctx)
@@ -192,6 +192,10 @@ func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, 
 		if channel.Status != 1 || notificationchannel.ValidateNotificationChannel(channel) != nil {
 			return memberAuthError("sms_channel_unavailable")
 		}
+		// 会员号码已是 E.164 格式，这里不通过只会是模板缺少服务商要求的模板编号或签名。
+		if smsservice.ValidateSmsProviderSend(channel.Provider, template.ProviderTemplateId, template.Signature, phone) != nil {
+			return memberAuthError("invalid_sms_template")
+		}
 		now := time.Now().UTC()
 		hour := now.Truncate(time.Hour)
 		day := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
@@ -240,8 +244,8 @@ func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, 
 		if err != nil {
 			return memberAuthError("invalid_sms_template")
 		}
-		prepared = smsservice.SmsPreparedSend{LogID: logID, RequestID: in.RequestID, TemplateCode: template.Code, ProviderTemplateID: template.ProviderTemplateId, Signature: template.Signature, Content: rendered, Variables: map[string]string{"code": code}}
-		return dbmodel.RequireOne(dao.SmsSendLog.Ctx(ctx).TX(tx).Data(do.SmsSendLog{Id: logID, TenantId: tenant, RequestId: smsservice.SystemSmsRequestID("auth", id), TemplateId: template.Id, TemplateCode: template.Code, PhoneMasked: smsservice.MaskSMSPhone(phone), PhoneHash: smsservice.HashSMSPhone(key, phone), TemplateSnapshot: redacted, Variables: gjson.New(map[string]string{"code": "[REDACTED]"}), Provider: smsservice.SmsProviderHTTP, Status: "sending"}).Insert())
+		prepared = smsservice.SmsPreparedSend{LogID: logID, RequestID: in.RequestID, Provider: channel.Provider, TemplateCode: template.Code, ProviderTemplateID: template.ProviderTemplateId, Signature: template.Signature, Content: rendered, Variables: map[string]string{"code": code}, VariableOrder: smsservice.SmsTemplateVariablesInOrder(template.Content)}
+		return dbmodel.RequireOne(dao.SmsSendLog.Ctx(ctx).TX(tx).Data(do.SmsSendLog{Id: logID, TenantId: tenant, RequestId: smsservice.SystemSmsRequestID("auth", id), TemplateId: template.Id, TemplateCode: template.Code, PhoneMasked: smsservice.MaskSMSPhone(phone), PhoneHash: smsservice.HashSMSPhone(key, phone), TemplateSnapshot: redacted, Variables: gjson.New(map[string]string{"code": "[REDACTED]"}), Provider: channel.Provider, Status: "sending"}).Insert())
 	})
 	if err != nil {
 		return nil, err
@@ -250,7 +254,7 @@ func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, 
 		return memberSMSSendResult(challenge, challenge.DeliveryStatus, resendIntervalSeconds), nil
 	}
 	prepared.RequestID = smsservice.SystemSmsRequestID("auth", id)
-	_, sendErr := send(ctx, prepared, phone, channel.Endpoint, channel.Token, 10*time.Second)
+	messageID, sendErr := send(ctx, prepared, phone, channel, 10*time.Second)
 	status := "sent"
 	if sendErr != nil {
 		status = "failed"
@@ -259,7 +263,7 @@ func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, 
 		}
 	}
 	finishErr := withMemberAuthTenant(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
-		if err := dbmodel.RequireOne(dao.SmsSendLog.Ctx(ctx).TX(tx).Where(do.SmsSendLog{TenantId: tenant, Id: logID, Status: "sending"}).Data(do.SmsSendLog{Status: status, Error: map[bool]string{true: "sms_delivery_failed"}[sendErr != nil]}).Update()); err != nil {
+		if err := dbmodel.RequireOne(dao.SmsSendLog.Ctx(ctx).TX(tx).Where(do.SmsSendLog{TenantId: tenant, Id: logID, Status: "sending"}).Data(do.SmsSendLog{Status: status, ProviderMessageId: messageID, Error: smsservice.SmsPublicError(sendErr)}).Update()); err != nil {
 			return err
 		}
 		data := do.TenantMemberSmsChallenge{DeliveryStatus: status}

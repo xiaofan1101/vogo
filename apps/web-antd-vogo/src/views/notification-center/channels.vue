@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import type { ChannelConfiguration, NotificationChannel } from '#/api/notification-center';
+import type {
+  ChannelConfiguration,
+  NotificationChannel,
+  SmsProvider,
+} from '#/api/notification-center';
 
 import { computed, onDeactivated, onMounted, ref } from 'vue';
 
@@ -12,6 +16,7 @@ import {
   getNotificationChannelsApi,
   saveNotificationChannelApi,
   simulateNotificationApi,
+  smsProviders,
 } from '#/api/notification-center';
 import { $t } from '#/locales';
 defineOptions({ name: 'NotificationChannels' });
@@ -35,12 +40,37 @@ const saving = ref(false);
 const open = ref(false);
 const form = ref<
   ChannelConfiguration & {
+    accessKeySecret?: string;
     clearSecret?: boolean;
     password?: string;
     secret?: string;
     token?: string;
   }
 >();
+// 打开配置框时已保存的渠道配置：切换回已保存的短信服务商时恢复其非密钥字段，切到其他服务商需重新填写全部凭据。
+const saved = ref<ChannelConfiguration>();
+const smsProviderLabels: Record<SmsProvider, string> = {
+  http: 'smsProviderHttp',
+  aliyun: 'smsProviderAliyun',
+  tencent: 'smsProviderTencent',
+};
+const smsProviderOptions = computed(() =>
+  smsProviders.map((value) => ({ value, label: t(smsProviderLabels[value]) })),
+);
+const smsHintKeys: Record<SmsProvider, string> = {
+  http: 'smsHttpConfigHint',
+  aliyun: 'smsAliyunConfigHint',
+  tencent: 'smsTencentConfigHint',
+};
+// 已保存的地址和密钥只对同一服务商有效：切换服务商后提示重新输入。
+const sameSmsProvider = computed(
+  () => !!form.value && !!saved.value && form.value.provider === saved.value.provider,
+);
+function channelSummary(item: ChannelConfiguration) {
+  if (item.channel === 'inbox') return t('inboxReady');
+  if (item.channel === 'sms' && item.provider) return t(smsProviderLabels[item.provider]);
+  return item.targetName || item.from || (item.hasEndpoint ? t('configured') : t('notConfigured'));
+}
 const icons: Record<NotificationChannel, string> = {
   inbox: 'lucide:inbox',
   email: 'lucide:mail',
@@ -73,8 +103,33 @@ async function load() {
   }
 }
 function edit(item: ChannelConfiguration) {
-  form.value = { ...item, endpoint: '', password: '', token: '', secret: '', clearSecret: false };
+  saved.value = item;
+  form.value = {
+    ...item,
+    provider: item.channel === 'sms' ? item.provider || 'http' : '',
+    endpoint: '',
+    password: '',
+    token: '',
+    secret: '',
+    accessKeySecret: '',
+    clearSecret: false,
+  };
   open.value = true;
+}
+function changeSmsProvider(provider: SmsProvider) {
+  if (!form.value) return;
+  const same = saved.value?.provider === provider;
+  form.value = {
+    ...form.value,
+    provider,
+    endpoint: '',
+    token: '',
+    accessKeySecret: '',
+    accessKeyId: same ? (saved.value?.accessKeyId ?? '') : '',
+    apiHost: same ? (saved.value?.apiHost ?? '') : '',
+    sdkAppId: same ? (saved.value?.sdkAppId ?? '') : '',
+    region: same ? (saved.value?.region ?? '') : '',
+  };
 }
 async function save() {
   if (!form.value) return;
@@ -84,6 +139,7 @@ async function save() {
     message.success(t('saved'));
     open.value = false;
     form.value = undefined;
+    saved.value = undefined;
     await load();
   } finally {
     saving.value = false;
@@ -182,13 +238,7 @@ onMounted(load);
               {{ t(`${item.channel}Description`) }}
             </p>
             <p class="mb-4 truncate text-sm" :title="item.targetName || item.from">
-              {{
-                item.channel === 'inbox'
-                  ? t('inboxReady')
-                  : item.targetName ||
-                    item.from ||
-                    (item.hasEndpoint ? t('configured') : t('notConfigured'))
-              }}
+              {{ channelSummary(item) }}
             </p>
             <a-space v-if="canManage" class="mt-auto">
               <a-button v-if="item.channel !== 'inbox'" @click="edit(item)">
@@ -207,7 +257,10 @@ onMounted(load);
       :confirm-loading="saving"
       :width="620"
       @ok="save"
-      @after-close="form = undefined"
+      @after-close="
+        form = undefined;
+        saved = undefined;
+      "
     >
       <a-form v-if="form" layout="vertical" :model="form" class="mt-5">
         <a-form-item :label="t('status')">
@@ -247,6 +300,81 @@ onMounted(load);
             />
           </a-form-item>
         </template>
+        <template v-else-if="form.channel === 'sms'">
+          <a-form-item :label="t('smsProvider')" required>
+            <a-select
+              :value="form.provider || undefined"
+              :options="smsProviderOptions"
+              @change="(value: unknown) => changeSmsProvider(value as SmsProvider)"
+            />
+          </a-form-item>
+          <template v-if="form.provider === 'http'">
+            <a-form-item :label="t('smsEndpoint')" required>
+              <a-input-password
+                v-model:value="form.endpoint"
+                autocomplete="new-password"
+                :placeholder="sameSmsProvider && form.hasEndpoint ? t('keepEndpoint') : 'https://'"
+              />
+            </a-form-item>
+            <a-form-item :label="t('gatewayToken')" required>
+              <a-input-password
+                v-model:value="form.token"
+                autocomplete="new-password"
+                :placeholder="
+                  sameSmsProvider && form.hasSecret ? t('keepSecret') : t('enterSecret')
+                "
+              />
+            </a-form-item>
+          </template>
+          <template v-else>
+            <a-form-item
+              :label="t(form.provider === 'aliyun' ? 'aliyunAccessKeyId' : 'tencentSecretId')"
+              required
+            >
+              <a-input v-model:value="form.accessKeyId" autocomplete="off" :maxlength="128" />
+            </a-form-item>
+            <a-form-item
+              :label="t(form.provider === 'aliyun' ? 'aliyunAccessKeySecret' : 'tencentSecretKey')"
+              required
+            >
+              <a-input-password
+                v-model:value="form.accessKeySecret"
+                autocomplete="new-password"
+                :maxlength="256"
+                :placeholder="
+                  sameSmsProvider && form.hasSecret ? t('keepSecret') : t('enterSecret')
+                "
+              />
+            </a-form-item>
+            <a-form-item v-if="form.provider === 'aliyun'" :label="t('aliyunApiHost')">
+              <a-input
+                v-model:value="form.apiHost"
+                autocomplete="off"
+                :maxlength="255"
+                placeholder="dysmsapi.aliyuncs.com"
+              />
+            </a-form-item>
+            <template v-else>
+              <a-form-item :label="t('tencentSdkAppId')" required>
+                <a-input v-model:value="form.sdkAppId" autocomplete="off" :maxlength="32" />
+              </a-form-item>
+              <a-form-item :label="t('tencentRegion')">
+                <a-input
+                  v-model:value="form.region"
+                  autocomplete="off"
+                  :maxlength="32"
+                  placeholder="ap-guangzhou"
+                />
+              </a-form-item>
+            </template>
+          </template>
+          <a-alert
+            v-if="form.provider"
+            type="info"
+            :message="t(smsHintKeys[form.provider])"
+            show-icon
+          />
+        </template>
         <template v-else>
           <a-form-item v-if="shared(form.channel)" :label="t('targetName')" required>
             <a-input
@@ -258,11 +386,7 @@ onMounted(load);
           <a-form-item v-if="form.channel === 'telegram'" label="Chat ID" required>
             <a-input v-model:value="form.chatId" placeholder="-100… / @channel" />
           </a-form-item>
-          <a-form-item
-            v-else
-            :label="form.channel === 'sms' ? t('smsEndpoint') : t('webhookEndpoint')"
-            required
-          >
+          <a-form-item v-else :label="t('webhookEndpoint')" required>
             <a-input-password
               v-model:value="form.endpoint"
               autocomplete="new-password"
@@ -270,7 +394,7 @@ onMounted(load);
             />
           </a-form-item>
           <a-form-item
-            v-if="['sms', 'telegram', 'webhook'].includes(form.channel)"
+            v-if="['telegram', 'webhook'].includes(form.channel)"
             :label="form.channel === 'telegram' ? 'Bot Token' : t('gatewayToken')"
             :required="form.channel !== 'webhook'"
           >

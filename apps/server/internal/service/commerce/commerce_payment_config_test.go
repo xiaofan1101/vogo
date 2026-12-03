@@ -47,9 +47,12 @@ func TestPaymentConfigAesEncryptRequiresKey(t *testing.T) {
 // 生产环境不能使用仓库配置文件里的默认密钥，否则拿到数据库备份就能解出支付私钥。
 func TestPaymentConfigKeyRejectsTheRepositoryDefaultInProduction(t *testing.T) {
 	gtest.C(t, func(gt *gtest.T) {
-		_, err := paymentConfigKeyForMode("product", "12345678901234567890123456789012")
-		gt.AssertNE(err, nil)
-		_, err = paymentConfigKeyForMode("product", "")
+		// GF_GMODE 写成 production 也是生产模式，不能借这种写法绕过默认密钥检查。
+		for _, mode := range []string{"product", "production", "Production"} {
+			_, err := paymentConfigKeyForMode(mode, "12345678901234567890123456789012")
+			gt.AssertNE(err, nil)
+		}
+		_, err := paymentConfigKeyForMode("product", "")
 		gt.AssertNE(err, nil)
 		key, err := paymentConfigKeyForMode("product", "abcdefghijklmnopqrstuvwxyz012345")
 		gt.AssertNil(err)

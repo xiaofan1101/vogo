@@ -138,8 +138,11 @@ func TestJobPayloadRejectsVersionlessEnvelope(t *testing.T) {
 
 func TestJobPayloadProductionKeyringRejectsRepositoryDefaultKey(t *testing.T) {
 	ring := Keyring{PrimaryID: "v1", Primary: []byte(repositoryDefaultAESKey)}
-	if err := validateKeyringForMode("product", ring); err == nil {
-		t.Fatal("product mode accepted the repository default job payload key")
+	// GF_GMODE 写成 production 也是生产模式，不能借这种写法绕过默认密钥检查。
+	for _, mode := range []string{"product", "production", "Production"} {
+		if err := validateKeyringForMode(mode, ring); err == nil {
+			t.Fatalf("%s mode accepted the repository default job payload key", mode)
+		}
 	}
 }
 

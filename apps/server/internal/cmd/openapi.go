@@ -2,10 +2,11 @@ package cmd
 
 import (
 	_ "embed"
-	"strings"
 
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/util/gmode"
+
+	"vogo/internal/runmode"
 )
 
 const (
@@ -44,21 +45,11 @@ func bindAPIReference(server *ghttp.Server) {
 }
 
 func bindAPIReferenceForMode(server *ghttp.Server, mode string) {
-	if isProductionMode(mode) {
+	if runmode.IsProduct(mode) {
 		return
 	}
 	server.BindHandler(openAPIPath, serveRuntimeOpenAPI)
 	server.BindHandler(swaggerPath, serveRuntimeAPIReference)
-}
-
-// isProductionMode 与启动安全校验（utility.ValidateStartupSecurity 拒绝默认 JWT 密钥）使用同一生产模式判断。
-func isProductionMode(mode string) bool {
-	switch strings.ToLower(strings.TrimSpace(mode)) {
-	case gmode.PRODUCT, "production":
-		return true
-	default:
-		return false
-	}
 }
 
 func serveRuntimeOpenAPI(request *ghttp.Request) {

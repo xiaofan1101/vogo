@@ -11,6 +11,8 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/util/gmode"
 	"github.com/golang-jwt/jwt/v5"
+
+	"vogo/internal/runmode"
 )
 
 const (
@@ -108,7 +110,7 @@ func validateStartupSecretsForMode(mode string, secrets startupSecrets) error {
 			return fmt.Errorf("%s 不能为空", item.key)
 		}
 	}
-	if !isProductMode(mode) {
+	if !runmode.IsProduct(mode) {
 		return nil
 	}
 	for _, item := range configured {
@@ -127,15 +129,6 @@ func validateStartupSecretsForMode(mode string, secrets startupSecrets) error {
 		}
 	}
 	return nil
-}
-
-func isProductMode(mode string) bool {
-	switch strings.ToLower(strings.TrimSpace(mode)) {
-	case "product", "production":
-		return true
-	default:
-		return false
-	}
 }
 
 func jwtSigningSecret(ctx context.Context, key string) ([]byte, error) {

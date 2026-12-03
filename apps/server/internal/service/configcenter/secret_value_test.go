@@ -25,8 +25,11 @@ func TestConfigCenterSecretIsBoundToTenantAndKey(t *testing.T) {
 
 // 生产环境不能使用仓库配置文件里的默认密钥。
 func TestConfigCenterKeyRejectsTheRepositoryDefaultInProduction(t *testing.T) {
-	if _, err := configCenterKeyForMode("product", "12345678901234567890123456789012"); err == nil {
-		t.Fatal("the repository default key must be rejected in production")
+	// GF_GMODE 写成 production 也是生产模式，不能借这种写法绕过默认密钥检查。
+	for _, mode := range []string{"product", "production", "Production"} {
+		if _, err := configCenterKeyForMode(mode, "12345678901234567890123456789012"); err == nil {
+			t.Fatalf("the repository default key must be rejected in %s mode", mode)
+		}
 	}
 	if _, err := configCenterKeyForMode("product", "abcdefghijklmnopqrstuvwxyz012345"); err != nil {
 		t.Fatalf("a configured key must be accepted, got %v", err)

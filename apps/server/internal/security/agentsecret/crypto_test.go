@@ -62,8 +62,11 @@ func TestKeyringRejectsVersionlessEnvelope(t *testing.T) {
 
 func TestProductionKeyringRejectsRepositoryDefaultKey(t *testing.T) {
 	ring := Keyring{PrimaryID: "v1", Primary: []byte(repositoryDefaultAESKey)}
-	if err := validateKeyringForMode("product", ring); err == nil {
-		t.Fatal("product mode accepted the repository default AES key")
+	// GF_GMODE 写成 production 也是生产模式，不能借这种写法绕过默认密钥检查。
+	for _, mode := range []string{"product", "production", "Production"} {
+		if err := validateKeyringForMode(mode, ring); err == nil {
+			t.Fatalf("%s mode accepted the repository default AES key", mode)
+		}
 	}
 	if err := validateKeyringForMode("develop", ring); err != nil {
 		t.Fatalf("development mode should retain local compatibility: %v", err)

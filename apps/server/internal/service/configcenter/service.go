@@ -20,6 +20,7 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/runmode"
 )
 
 const encryptedValuePrefix = "aesgcm:v1:"
@@ -90,7 +91,7 @@ func configCenterKeyForMode(mode, key string) ([]byte, error) {
 	default:
 		return nil, configCenterError("配置中心 AES Key 必须配置为 16、24 或 32 字节")
 	}
-	if mode == gmode.PRODUCT && key == repositoryDefaultAESKey {
+	if runmode.IsProduct(mode) && key == repositoryDefaultAESKey {
 		return nil, configCenterError("生产环境必须替换仓库默认的配置中心 AES Key")
 	}
 	return []byte(key), nil

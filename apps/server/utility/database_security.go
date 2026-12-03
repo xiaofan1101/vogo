@@ -7,6 +7,8 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
+
+	"vogo/internal/runmode"
 )
 
 type databaseRoleSecurity struct {
@@ -31,7 +33,7 @@ type databaseRoleSecurity struct {
 }
 
 func validateCurrentDatabaseRole(ctx context.Context, mode string) error {
-	if !isProductMode(mode) {
+	if !runmode.IsProduct(mode) {
 		return nil
 	}
 	// g.DB 首次取实例时才会让 GoFrame 把文件/link 配置解析为 gdb.ConfigNode。
@@ -58,7 +60,7 @@ func validateCurrentDatabaseRole(ctx context.Context, mode string) error {
 }
 
 func validateConfiguredDatabasePasswords(mode string) error {
-	if !isProductMode(mode) {
+	if !runmode.IsProduct(mode) {
 		return nil
 	}
 	for _, group := range []string{gdb.DefaultGroupName, "ddl"} {
@@ -81,7 +83,7 @@ func validateConfiguredDatabasePasswords(mode string) error {
 }
 
 func validateDatabasePasswordForMode(mode, configKey, password string) error {
-	if !isProductMode(mode) {
+	if !runmode.IsProduct(mode) {
 		return nil
 	}
 	normalized := strings.TrimSpace(password)
@@ -252,7 +254,7 @@ func readDatabaseRoleSecurity(ctx context.Context, db gdb.DB) (databaseRoleSecur
 }
 
 func validateDatabaseRoleForMode(mode string, role databaseRoleSecurity) error {
-	if !isProductMode(mode) {
+	if !runmode.IsProduct(mode) {
 		return nil
 	}
 	if strings.TrimSpace(role.Name) == "" {
@@ -277,7 +279,7 @@ func validateDatabaseRoleForMode(mode string, role databaseRoleSecurity) error {
 }
 
 func validateDDLDatabaseRoleForMode(mode string, role databaseRoleSecurity) error {
-	if !isProductMode(mode) {
+	if !runmode.IsProduct(mode) {
 		return nil
 	}
 	if strings.TrimSpace(role.Name) == "" {

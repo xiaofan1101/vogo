@@ -21,6 +21,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/model"
+	"vogo/internal/runmode"
 	"vogo/internal/security/safelog"
 	systemservice "vogo/internal/service/system"
 	"vogo/utility"
@@ -226,7 +227,7 @@ func paymentConfigKeyForMode(mode, key string) (string, error) {
 	if key == "" {
 		return "", paymentConfigError("支付配置 AES Key 未配置")
 	}
-	if mode == gmode.PRODUCT && key == repositoryDefaultAESKey {
+	if runmode.IsProduct(mode) && key == repositoryDefaultAESKey {
 		return "", paymentConfigError("生产环境必须替换仓库默认的支付配置 AES Key")
 	}
 	return key, nil

@@ -9,6 +9,8 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/util/gmode"
+
+	"vogo/internal/runmode"
 )
 
 const repositoryDefaultAESKey = "12345678901234567890123456789012"
@@ -65,7 +67,7 @@ func validateKeyringForMode(mode string, keyring Keyring) error {
 	if err := validateKeyring(keyring); err != nil {
 		return fmt.Errorf("invalid agentManager encryption keyring: %w", err)
 	}
-	if mode == "product" {
+	if runmode.IsProduct(mode) {
 		if string(keyring.Primary) == repositoryDefaultAESKey {
 			return fmt.Errorf("production must override the repository default agentManager.encryption.aesKey")
 		}

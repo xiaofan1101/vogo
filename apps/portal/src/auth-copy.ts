@@ -58,6 +58,25 @@ const zh = {
   passwordMismatch: '两次输入的密码不一致',
   forgotSubmit: '重置密码',
   forgotDone: '密码已重置，请使用新密码登录。',
+  emailTitle: '邮箱',
+  emailNone: '未绑定邮箱',
+  emailVerified: '已验证',
+  emailUnverified: '未验证，不能用于找回密码',
+  emailUnavailable: '网站尚未配置邮件服务，暂时不能更换邮箱。',
+  bindEmail: '绑定邮箱',
+  changeEmail: '更换邮箱',
+  unbindEmail: '解除邮箱',
+  newEmail: '新邮箱',
+  emailCodeSent: '验证码已发送到新邮箱，{minutes} 分钟内有效。',
+  emailSubmit: '验证并保存邮箱',
+  emailChanged: '邮箱已更换并验证。',
+  emailRemoved: '邮箱已解除。',
+  deleteTitle: '注销账号',
+  deleteConsequences:
+    '注销后，积分 {points} 将清零，余额 {balance} 将清除；登录记录、签到记录和消息记录将被删除，账号资料将被清除，登录手机号和第三方账号将解除绑定。注销立即生效，无法恢复。',
+  deleteBlocked: '账户还有余额 {balance}，不能注销。请先联系商家结清余额后再注销账号。',
+  deleteConfirm: '请输入当前账号 {username} 确认注销',
+  deleteSubmit: '确认注销账号',
 } as const;
 const en: Record<keyof typeof zh, string> = {
   legacy: 'Previous application',
@@ -121,6 +140,27 @@ const en: Record<keyof typeof zh, string> = {
   passwordMismatch: 'The passwords do not match',
   forgotSubmit: 'Reset password',
   forgotDone: 'Password reset. Sign in with the new password.',
+  emailTitle: 'Email',
+  emailNone: 'No email',
+  emailVerified: 'Verified',
+  emailUnverified: 'Not verified, so it cannot be used to reset your password',
+  emailUnavailable:
+    'Email service is not configured for this site, so the email cannot be changed now.',
+  bindEmail: 'Add email',
+  changeEmail: 'Change email',
+  unbindEmail: 'Remove email',
+  newEmail: 'New email',
+  emailCodeSent: 'A code was sent to the new email. It is valid for {minutes} minutes.',
+  emailSubmit: 'Verify and save email',
+  emailChanged: 'Email changed and verified.',
+  emailRemoved: 'Email removed.',
+  deleteTitle: 'Delete account',
+  deleteConsequences:
+    'After deletion, your {points} points are cleared and your balance of {balance} is removed; sign-in records, check-ins and messages are deleted, your profile is erased, and your sign-in phone and social accounts are unlinked. Deletion takes effect immediately and cannot be undone.',
+  deleteBlocked:
+    'Your account still has a balance of {balance}, so it cannot be deleted. Contact the merchant to settle the balance first.',
+  deleteConfirm: 'Enter your account name {username} to confirm',
+  deleteSubmit: 'Delete my account',
 };
 export const authCopy = /^zh\b/i.test(navigator.language) ? zh : en;
 export const providerNames: Record<string, string> = {
@@ -144,6 +184,14 @@ const errors: Record<string, [string, string]> = {
     'Too many verification attempts. Please try later.',
   ],
   auth_rate_limited: ['操作过于频繁，请稍后重试。', 'Too many requests. Please try later.'],
+  email_code_invalid: [
+    '验证码错误或已过期，请重新获取。',
+    'The code is incorrect or expired. Request a new one.',
+  ],
+  reauthentication_required: [
+    '身份验证已失效，请重新验证后再操作。',
+    'Your verification has expired. Verify again before continuing.',
+  ],
   password_reset_code_invalid: [
     '验证码错误或已过期，请重新获取。',
     'The code is incorrect or expired. Request a new one.',

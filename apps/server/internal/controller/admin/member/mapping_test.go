@@ -25,7 +25,7 @@ func TestMemberMappingPreservesPublicContract(t *testing.T) {
 
 	response := mapMemberListOutput(&model.MemberListOutput{Items: []model.MemberItem{{
 		AuditInfo: model.AuditInfo{CreatedAt: "created"},
-		Id:        7, UserId: "u1", Username: "alice", Phone: "123", Email: "a@example.com",
+		Id:        7, UserId: "u1", Username: "alice", Phone: "123", Email: "a@example.com", EmailVerified: true,
 		Nickname: "Ali", RealName: "Alice", AvatarAttachmentId: 11, AvatarUrl: "https://example/avatar",
 		Gender: 2, Birthday: "2000-01-02", LevelId: 3, LevelName: "Gold", Points: 99,
 		Status: 1, RegisterAt: "register", RegisterIp: "127.0.0.1", LastLoginAt: "last",
@@ -35,7 +35,7 @@ func TestMemberMappingPreservesPublicContract(t *testing.T) {
 		t.Fatalf("unexpected member response: %+v", response)
 	}
 	item := response.Items[0]
-	if item.Id != 7 || item.UserId != "u1" || item.AvatarAttachmentId != 11 || item.AvatarUrl != "https://example/avatar" || item.LevelName != "Gold" || item.LastLoginAt != "last" {
+	if item.Id != 7 || item.UserId != "u1" || item.AvatarAttachmentId != 11 || item.AvatarUrl != "https://example/avatar" || item.LevelName != "Gold" || item.LastLoginAt != "last" || !item.EmailVerified {
 		t.Fatalf("member output mapping lost fields: %+v", item)
 	}
 }

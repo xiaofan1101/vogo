@@ -603,7 +603,7 @@
       "grace": "Grace period (read-only)",
       "disabled": "Disabled"
     },
-    "readOnlyHint": "This tenant is read-only. You can view data and request a renewal; normal access resumes after the platform confirms payment.",
+    "readOnlyHint": "This tenant is read-only. You can view data, export all data and request a renewal; normal access resumes after the platform confirms payment.",
     "expireAt": "Expires at",
     "permanent": "Never expires",
     "remainingDays": "Days remaining",
@@ -647,5 +647,32 @@
     "paidAt": "Paid at",
     "actions": "Actions",
     "allStatus": "All statuses"
+  },
+  "dataExport": {
+    "title": "Data Export",
+    "description": "Package all of this tenant's data and attachments into one zip file to keep or to move to another system.",
+    "noticeTitle": "About the export",
+    "includes": "Included: the data of every business table of this tenant (one JSON file per table, taken from a single point-in-time snapshot), all attachment files that are not deleted, and a README.md that lists row counts, removed columns and missing attachments.",
+    "stripped": "Not included: passwords, two-step verification secrets, tokens and API secrets, third-party sign-in credentials, provider secrets in settings, and other sensitive values. These columns are removed entirely, and encrypted configuration values are blanked.",
+    "notBackup": "The export is for reading and migration. It is not a backup and cannot be used to restore the tenant.",
+    "retention": "Export files are kept for {days} days and then deleted automatically. Export again if you need a new copy.",
+    "limit": "Only one export can be in progress at a time. Exports run in the background; download them from the list below when they finish.",
+    "fieldAccess": "Only roles that can see every field can export or download. Roles with hidden fields are refused.",
+    "create": "Export All Data",
+    "confirmTitle": "Export All Data",
+    "confirmContent": "All data and attachments of this tenant will be exported in the background. Large tenants can take a while. Start the export?",
+    "created": "Export started. Download it from the list when it finishes.",
+    "activeHint": "An export is already in progress. Wait for it to finish before starting another.",
+    "size": "File Size",
+    "expiresAt": "File Expires At",
+    "submittedBy": "Submitted By",
+    "submittedAt": "Submitted At",
+    "statuses": {
+      "queued": "Queued",
+      "running": "Exporting",
+      "success": "Completed",
+      "failed": "Failed",
+      "expired": "Expired"
+    }
   }
 }

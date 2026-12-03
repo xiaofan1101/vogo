@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { LegalVersions, PasswordForgotOptions } from './api';
+import type { LegalVersions, MemberProfile, PasswordForgotOptions } from './api';
 
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
@@ -10,6 +10,7 @@ import { getPasswordForgotOptionsApi } from './api';
 import { authError, providerNames, authCopy as t } from './auth-copy';
 import LegalConsent from './components/LegalConsent.vue';
 import MemberPasswordForgot from './components/MemberPasswordForgot.vue';
+import { interpolate } from './copy';
 import {
   type AuthOptions,
   authPost,
@@ -30,9 +31,12 @@ import {
 } from './member-auth';
 
 defineOptions({ name: 'MemberAuthPanel' });
-const props = defineProps<{ authenticated: boolean }>();
+// profile 提供邮箱状态、积分和余额，用于更换邮箱和注销账号；未登录时为空。
+const props = defineProps<{ authenticated: boolean; profile?: MemberProfile }>();
 const emit = defineEmits<{
+  accountDeleted: [];
   credentialsChanged: [];
+  profileChanged: [];
   securityLoaded: [hasLocalPassword: boolean];
   signedIn: [];
 }>();
@@ -71,6 +75,10 @@ const sms = reactive({
   until: 0,
   remaining: 0,
 });
+// 更换邮箱：新邮箱、收到的验证码和重新获取的倒计时；注销账号：会员输入的本人账号。
+const email = reactive({ address: '', code: '', sent: false, until: 0, remaining: 0 });
+const deleteUsername = ref('');
+const deleteBlocked = computed(() => (props.profile?.balance ?? 0) > 0);
 const qr = ref<QRState>();
 const qrImage = ref('');
 const qrProof = ref('');
@@ -95,6 +103,13 @@ const actionOptions = computed(() => [
   },
   ...(security.value?.phone ? [{ value: 'unbind_phone', label: t.unbindPhone }] : []),
   ...(!security.value?.hasLocalPassword ? [{ value: 'set_password', label: t.setPassword }] : []),
+  {
+    value: 'change_email',
+    label: props.profile?.email ? t.changeEmail : t.bindEmail,
+    disabled: !props.profile?.emailChangeAvailable,
+  },
+  ...(props.profile?.email ? [{ value: 'unbind_email', label: t.unbindEmail }] : []),
+  { value: 'delete_account', label: t.deleteTitle, disabled: deleteBlocked.value },
 ]);
 function resetAction(value: string) {
   const [next, id] = value.split(':');
@@ -105,6 +120,8 @@ function resetAction(value: string) {
   password.value = '';
   sms.id = '';
   sms.code = '';
+  Object.assign(email, { address: '', code: '', sent: false });
+  deleteUsername.value = '';
   message.value = '';
 }
 function showError(error: unknown) {
@@ -257,6 +274,46 @@ async function finishCredential(newGrant?: string) {
   newPassword.value = '';
   changed();
 }
+async function sendEmailCode() {
+  await run(async () => {
+    if (Date.now() < email.until) return;
+    const result = await authPost<{ expiresIn: number; retryAfter: number }>('email/code', {
+      grant: grant.value,
+      email: email.address,
+    });
+    email.sent = true;
+    email.code = '';
+    email.until = Date.now() + result.retryAfter * 1000;
+    email.remaining = result.retryAfter;
+    message.value = interpolate(t.emailCodeSent, { minutes: Math.round(result.expiresIn / 60) });
+  });
+}
+// 邮箱改动不影响登录会话：完成后回到默认操作并刷新资料。
+function finishProfileAction(done: string) {
+  resetAction('bind');
+  message.value = done;
+  emit('profileChanged');
+}
+async function changeEmail() {
+  await run(async () => {
+    await authPost('email/change', { grant: grant.value, email: email.address, code: email.code });
+    finishProfileAction(t.emailChanged);
+  });
+}
+async function unbindEmail() {
+  await run(async () => {
+    await authPost('email/unbind', { grant: grant.value });
+    finishProfileAction(t.emailRemoved);
+  });
+}
+async function deleteAccount() {
+  await run(async () => {
+    await authPost('account/delete', { grant: grant.value, username: deleteUsername.value });
+    clearPending();
+    endSession();
+    emit('accountDeleted');
+  });
+}
 async function confirm() {
   await run(async () => {
     if (!confirmation.value) return;
@@ -375,6 +432,8 @@ function endSession() {
   newPassword.value = '';
   qr.value = undefined;
   qrImage.value = '';
+  Object.assign(email, { address: '', code: '', sent: false, until: 0, remaining: 0 });
+  deleteUsername.value = '';
   Object.assign(sms, {
     phone: '',
     code: '',
@@ -395,6 +454,7 @@ watch(
 onMounted(async () => {
   ticker = window.setInterval(() => {
     sms.remaining = Math.max(0, Math.ceil((sms.until - Date.now()) / 1000));
+    email.remaining = Math.max(0, Math.ceil((email.until - Date.now()) / 1000));
   }, 1000);
   const query = new URLSearchParams(location.search);
   // 处理完回调后地址仍停在回跳路径（只去掉参数）；会话结束后面板重建时不再把它当成一次新的回调。
@@ -448,12 +508,38 @@ onUnmounted(() => {
           <span v-if="!identity.available">({{ t.unavailableSource }})</span>
         </li>
       </ul>
+      <div v-if="profile" class="account-section">
+        <h4>{{ t.emailTitle }}</h4>
+        <p>
+          {{ profile.email || t.emailNone }}
+          <span v-if="profile.email" class="auth-tag" :class="{ verified: profile.emailVerified }">
+            {{ profile.emailVerified ? t.emailVerified : t.emailUnverified }}
+          </span>
+        </p>
+        <p v-if="!profile.emailChangeAvailable" class="auth-muted">{{ t.emailUnavailable }}</p>
+      </div>
+      <div v-if="profile" class="account-section danger-zone">
+        <h4>{{ t.deleteTitle }}</h4>
+        <p>
+          {{
+            interpolate(t.deleteConsequences, { points: profile.points, balance: profile.balance })
+          }}
+        </p>
+        <p v-if="deleteBlocked" class="auth-warning">
+          {{ interpolate(t.deleteBlocked, { balance: profile.balance }) }}
+        </p>
+      </div>
       <label>{{ t.selectAction
         }}<select
           :value="action + (target ? `:${target}` : '')"
           @change="resetAction(($event.target as HTMLSelectElement).value)"
         >
-          <option v-for="item in actionOptions" :key="item.value" :value="item.value">
+          <option
+            v-for="item in actionOptions"
+            :key="item.value"
+            :value="item.value"
+            :disabled="item.disabled"
+          >
             {{ item.label }}
           </option>
         </select></label>
@@ -512,6 +598,52 @@ onUnmounted(() => {
             maxlength="128"
             required
 /></label><button :disabled="busy">{{ t.setPassword }}</button>
+      </form>
+      <div v-else-if="action === 'change_email' && grant" class="email-form">
+        <label>{{ t.newEmail
+          }}<input
+            v-model="email.address"
+            type="email"
+            autocomplete="email"
+            maxlength="160"
+            required
+            :disabled="busy"
+        /></label>
+        <button :disabled="busy || email.remaining > 0 || !email.address" @click="sendEmailCode">
+          {{ email.remaining > 0 ? `${email.remaining} ${t.cooldown}` : t.send }}
+        </button>
+        <form v-if="email.sent" @submit.prevent="changeEmail">
+          <label>{{ t.code
+            }}<input
+              v-model="email.code"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              pattern="[0-9]{6}"
+              maxlength="6"
+              required
+/></label><button :disabled="busy">{{ t.emailSubmit }}</button>
+        </form>
+      </div>
+      <button v-else-if="action === 'unbind_email' && grant" :disabled="busy" @click="unbindEmail">
+        {{ t.unbindEmail }}
+      </button>
+      <form
+        v-else-if="action === 'delete_account' && grant && profile"
+        class="danger-zone"
+        @submit.prevent="deleteAccount"
+      >
+        <label>{{ interpolate(t.deleteConfirm, { username: profile.username })
+          }}<input v-model="deleteUsername" autocomplete="off" maxlength="100" required /></label>
+        <button
+          class="danger"
+          :disabled="
+            busy ||
+            deleteBlocked ||
+            deleteUsername.trim().toLowerCase() !== profile.username.toLowerCase()
+          "
+        >
+          {{ t.deleteSubmit }}
+        </button>
       </form>
       <button
         v-else-if="(action === 'unbind' || action === 'unbind_phone') && grant"
@@ -678,6 +810,40 @@ select {
 .auth-muted,
 small {
   color: #617087;
+}
+
+.account-section {
+  padding-top: 12px;
+  margin-top: 16px;
+  border-top: 1px solid #dce3ef;
+}
+
+.account-section h4 {
+  margin: 0 0 8px;
+}
+
+.auth-tag {
+  padding: 2px 8px;
+  margin-left: 6px;
+  font-size: 13px;
+  color: #8a5a00;
+  background: #fff4dc;
+  border-radius: 999px;
+}
+
+.auth-tag.verified {
+  color: #1d6b3a;
+  background: #e3f5e9;
+}
+
+.auth-warning {
+  color: #a3261b;
+}
+
+.member-auth-panel button.danger {
+  color: white;
+  background: #c2372b;
+  border-color: #c2372b;
 }
 
 .qr-card {

@@ -266,22 +266,22 @@ useFieldAccess('dev:gen');
               <!-- Basic settings -->
               <a-divider orientation="left">{{ $t('dev.texts.basicSettings') }}</a-divider>
               <a-row :gutter="16">
-                <a-col :span="6">
+                <a-col :sm="6" :xs="12">
                   <a-form-item :label="$t('dev.texts.generationType')" data-field="genType">
                     <a-select v-model:value="formData.genType" :options="selects.genTypes" />
                   </a-form-item>
                 </a-col>
-                <a-col :span="6">
+                <a-col :sm="6" :xs="12">
                   <a-form-item :label="$t('dev.texts.entityName')" data-field="varName">
                     <a-input v-model:value="formData.varName" />
                   </a-form-item>
                 </a-col>
-                <a-col :span="6">
+                <a-col :sm="6" :xs="12">
                   <a-form-item :label="$t('dev.texts.database')">
                     <a-input :value="formData.dbName" disabled />
                   </a-form-item>
                 </a-col>
-                <a-col :span="6">
+                <a-col :sm="6" :xs="12">
                   <a-form-item :label="$t('dev.texts.databaseTable2')">
                     <a-input :value="`${formData.tableName} (${formData.tableComment})`" disabled />
                   </a-form-item>
@@ -294,7 +294,7 @@ useFieldAccess('dev:gen');
                   {{ $t('dev.texts.treeTableConfiguration') }}
                 </a-divider>
                 <a-row :gutter="16">
-                  <a-col :span="6">
+                  <a-col :sm="6" :xs="12">
                     <a-form-item :label="$t('dev.texts.treeTitleField')">
                       <a-select
                         v-model:value="formData.options.tree.titleColumn"
@@ -303,7 +303,7 @@ useFieldAccess('dev:gen');
                       />
                     </a-form-item>
                   </a-col>
-                  <a-col :span="6">
+                  <a-col :sm="6" :xs="12">
                     <a-form-item :label="$t('dev.texts.treeTableStyle')">
                       <a-radio-group v-model:value="formData.options.tree.styleType">
                         <a-radio :value="1">{{ $t('dev.texts.standardTreeTable') }}</a-radio>
@@ -324,7 +324,7 @@ useFieldAccess('dev:gen');
               <!-- Menu configuration -->
               <a-divider orientation="left">{{ $t('dev.texts.menuConfiguration') }}</a-divider>
               <a-row :gutter="16">
-                <a-col :span="6">
+                <a-col :sm="6" :xs="12">
                   <a-form-item :label="$t('dev.texts.parentMenu')">
                     <a-tree-select
                       v-model:value="formData.options.menu.pid"
@@ -338,12 +338,12 @@ useFieldAccess('dev:gen');
                     />
                   </a-form-item>
                 </a-col>
-                <a-col :span="6">
+                <a-col :sm="6" :xs="12">
                   <a-form-item :label="$t('dev.texts.menuName')">
                     <a-input v-model:value="formData.options.menu.name" />
                   </a-form-item>
                 </a-col>
-                <a-col :span="6">
+                <a-col :sm="6" :xs="12">
                   <a-form-item :label="$t('dev.texts.menuIcon')">
                     <IconPicker
                       v-model="formData.options.menu.icon"
@@ -352,7 +352,7 @@ useFieldAccess('dev:gen');
                     />
                   </a-form-item>
                 </a-col>
-                <a-col :span="6">
+                <a-col :sm="6" :xs="12">
                   <a-form-item :label="$t('dev.texts.menuOrder')">
                     <a-input-number
                       v-model:value="formData.options.menu.sort"

@@ -46,7 +46,7 @@ func (c *cMember) UpdateProfile(ctx context.Context, req *v1.UpdateProfileReq) (
 		return nil, err
 	}
 	err = memberservice.Member().PortalUpdateProfile(ctx, &model.MemberPortalUpdateProfileInput{MemberPortalAuthenticatedInput: auth,
-		Email: req.Email, Nickname: req.Nickname, RealName: req.RealName,
+		Nickname: req.Nickname, RealName: req.RealName,
 		AvatarAttachmentId: req.AvatarAttachmentId, Gender: req.Gender, Birthday: req.Birthday})
 	return &v1.UpdateProfileRes{}, err
 }

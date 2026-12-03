@@ -49,6 +49,8 @@
     "deleteConfirm": "Delete member \"{name}\"?",
     "disabledSuffix": " (Disabled)",
     "email": "Email",
+    "emailUnverified": "Unverified",
+    "emailVerified": "Verified",
     "export": "Export",
     "gender": "Gender",
     "import": "Import",

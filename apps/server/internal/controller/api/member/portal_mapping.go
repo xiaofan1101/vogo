@@ -8,7 +8,7 @@ import (
 func mapPortalMemberRegisterInput(req *v1.PortalMemberRegisterReq, host string) *model.MemberPortalRegisterInput {
 	return &model.MemberPortalRegisterInput{
 		TenantId: req.TenantId, Host: host, Username: req.Username, Password: req.Password,
-		Email: req.Email, Nickname: req.Nickname, RealName: req.RealName, Birthday: req.Birthday,
+		Nickname: req.Nickname, RealName: req.RealName, Birthday: req.Birthday,
 		Agreed: req.Agreed, TermsVersion: req.TermsVersion, PrivacyVersion: req.PrivacyVersion,
 	}
 }
@@ -24,7 +24,8 @@ func mapPortalMemberLoginOutput(output *model.MemberPortalLoginOutput) *v1.Porta
 func mapPortalMemberProfileOutput(output *model.MemberPortalProfileOutput) *v1.PortalMemberProfileRes {
 	return &v1.PortalMemberProfileRes{
 		Id: output.Id, TenantId: output.TenantId, UserId: output.UserId, Username: output.Username,
-		Phone: output.Phone, Email: output.Email, Nickname: output.Nickname, RealName: output.RealName,
+		Phone: output.Phone, Email: output.Email, EmailVerified: output.EmailVerified, EmailChangeAvailable: output.EmailChangeAvailable,
+		Nickname: output.Nickname, RealName: output.RealName,
 		AvatarAttachmentId: output.AvatarAttachmentId, AvatarUrl: output.AvatarUrl,
 		Gender: output.Gender, Birthday: output.Birthday, LevelId: output.LevelId, GroupId: output.GroupId,
 		Points: output.Points, Balance: output.Balance, Status: output.Status, RegisterAt: output.RegisterAt, RegisterIp: output.RegisterIp,

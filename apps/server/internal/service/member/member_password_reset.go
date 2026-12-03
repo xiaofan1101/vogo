@@ -42,6 +42,7 @@ type memberPasswordResetAccount struct {
 	Id                int64  `json:"id"`
 	Password          string `json:"password"`
 	Email             string `json:"email"`
+	EmailVerified     bool   `json:"email_verified"`
 	Status            int    `json:"status"`
 	LocalLoginEnabled bool   `json:"local_login_enabled"`
 	IdentityId        int64  `json:"-"`
@@ -68,10 +69,14 @@ func (t memberPasswordResetTarget) subject() passwordreset.Subject {
 	return passwordreset.Subject{Realm: passwordreset.RealmMember, TenantID: t.tenant, Account: t.channel + ":" + identifier}
 }
 
-// receiver 返回验证码的收件地址：短信发到提交的手机号，邮件发到会员绑定的邮箱。
+// receiver 返回验证码的收件地址：短信发到提交的手机号，邮件只发到会员已验证的邮箱；邮箱未验证时返回空，
+// 与账号不存在的处理相同。
 func (t memberPasswordResetTarget) receiver(account memberPasswordResetAccount) string {
 	if t.channel == passwordreset.ChannelSMS {
 		return t.phone
+	}
+	if !account.EmailVerified {
+		return ""
 	}
 	return strings.TrimSpace(account.Email)
 }
@@ -125,7 +130,7 @@ func newMemberPasswordResetTarget(tenant, channel, phone, username string) (memb
 // findMemberPasswordResetAccountTx 按找回方式查找会员：短信经手机号身份（仅 active）找到会员，邮件按会员账号查找。
 func findMemberPasswordResetAccountTx(ctx context.Context, tx gdb.TX, target memberPasswordResetTarget, lock bool) (memberPasswordResetAccount, error) {
 	var account memberPasswordResetAccount
-	memberQuery := dao.TenantMember.Ctx(ctx).TX(tx).Fields("id, password, email, status, local_login_enabled")
+	memberQuery := dao.TenantMember.Ctx(ctx).TX(tx).Fields("id, password, email, email_verified_at IS NOT NULL AS email_verified, status, local_login_enabled")
 	if target.channel == passwordreset.ChannelSMS {
 		lookupKey, err := memberIdentityHashKey()
 		if err != nil {
@@ -183,8 +188,8 @@ func (s *sMember) PasswordResetOptions(ctx context.Context, tenantID, host strin
 // 发送验证码总是要求图形验证码：每次发送都可能产生一封邮件或一条付费短信。
 var verifyMemberPasswordResetCaptcha = captcha.Verify
 
-// SendPasswordResetCode 是会员找回密码第一步。无论会员是否存在、是否停用、是否绑定邮箱，返回都相同；
-// 只有会员可以找回且绑定了该方式时才真正签发并投递验证码。
+// SendPasswordResetCode 是会员找回密码第一步。无论会员是否存在、是否停用、是否绑定邮箱、邮箱是否已验证，返回都相同；
+// 只有会员可以找回且绑定了该方式（邮件要求邮箱已验证）时才真正签发并投递验证码。
 func (s *sMember) SendPasswordResetCode(ctx context.Context, in model.MemberPasswordResetSendInput) (*model.PasswordResetSendOutput, error) {
 	tenant, err := memberPasswordResetSite(ctx, in.TenantID, in.Host)
 	if err != nil {
@@ -276,7 +281,8 @@ func applyMemberPasswordResetTx(ctx context.Context, tx gdb.TX, target memberPas
 	if err != nil {
 		return err
 	}
-	if !account.eligible() {
+	// 签发后邮箱被后台改掉（验证状态清除）时，这次找回不再有效。
+	if !account.eligible() || target.receiver(account) == "" {
 		return passwordreset.ErrInvalidCode
 	}
 	if passwordcheck.Matches(account.Password, in.NewPassword) {

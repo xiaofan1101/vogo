@@ -8,10 +8,10 @@
 #
 # 参数（环境变量；systemd 定时任务从 /etc/vogo/backup.env 读取）：
 #   BACKUP_DIR     必填。备份根目录，建议在另一块磁盘或网络存储上。
-#   FILES_DIR      备份时必填。宿主机 Server 数据目录：Docker 部署为 ${VOGO_DATA_DIR}/server，物理机部署为 /var/lib/vogo。
-#   FILES_SUBDIRS  FILES_DIR 下要打包的子目录，空格分隔，默认 "upload tenant-backups"（物理机部署为 "resource tenant-backups"）。
-#   PG_CONTAINER   PostgreSQL 容器名，默认 vogo-postgres-1（compose 项目 vogo 的 postgres 服务）。
-#                  设为空（PG_CONTAINER=）表示 PostgreSQL 装在宿主机上（物理机部署），在宿主机上执行 pg_dump。
+#   FILES_DIR      备份时必填。宿主机 Server 数据目录：物理机部署为 /var/lib/vogo，Docker 部署为 ${VOGO_DATA_DIR}/server。
+#   FILES_SUBDIRS  FILES_DIR 下要打包的子目录，空格分隔，默认 "resource tenant-backups"（Docker 部署为 "upload tenant-backups"）。
+#   PG_CONTAINER   默认为空：PostgreSQL 装在宿主机上（物理机部署），在宿主机上执行 pg_dump。
+#                  Docker Compose 部署设为 PostgreSQL 容器名 vogo-postgres-1（compose 项目 vogo 的 postgres 服务）。
 #   PG_OS_USER     PG_CONTAINER 为空时执行 pg_dump 的操作系统用户，默认 postgres（需要以 root 运行本脚本）。
 #   PG_DATABASE    要备份的库，默认 vogo。
 #   PG_USER        执行 pg_dump 的数据库用户，默认 postgres（本地套接字，无需密码）。
@@ -35,12 +35,12 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=vogo-backup-lib.sh
 . "$SCRIPT_DIR/vogo-backup-lib.sh"
 
-# 没有设置时用 Docker 默认容器名；显式设为空表示宿主机上的 PostgreSQL。
-PG_CONTAINER="${PG_CONTAINER-vogo-postgres-1}"
+# 没有设置时表示宿主机上的 PostgreSQL；Docker Compose 部署设为容器名。
+PG_CONTAINER="${PG_CONTAINER:-}"
 PG_OS_USER="${PG_OS_USER:-postgres}"
 PG_DATABASE="${PG_DATABASE:-vogo}"
 PG_USER="${PG_USER:-postgres}"
-FILES_SUBDIRS="${FILES_SUBDIRS:-upload tenant-backups}"
+FILES_SUBDIRS="${FILES_SUBDIRS:-resource tenant-backups}"
 KEEP_DAILY="${KEEP_DAILY:-7}"
 KEEP_WEEKLY="${KEEP_WEEKLY:-4}"
 FILES_SUBDIR_LIST=()

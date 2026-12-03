@@ -58,21 +58,3 @@ func TestPortalChangePasswordLimitsOldPasswordGuessesPostgres(t *testing.T) {
 		t.Fatalf("guesses beyond the limit must be throttled even with the right password, got %v", err)
 	}
 }
-
-// 修复前会员资料里的邮箱有唯一索引：改资料时填别人的邮箱返回 500、否则返回 200，任一会员都能逐个确认某邮箱是不是本租户会员。
-// 邮箱只是联系方式、不是登录凭据，现在不再要求唯一。（联系手机号已不能在门户修改，只能由后台录入。）
-func TestPortalProfileUpdateDoesNotRevealOtherMembersEmailPostgres(t *testing.T) {
-	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
-		t.Skip("requires PostgreSQL and Redis integration services")
-	}
-	ctx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("198.51.100.%d", utility.GenID()%250)})
-	owner := registerPortalMemberForTest(t, ctx, "Portal-Owner-5182!")
-	email := fmt.Sprintf("owner-%d@example.com", utility.GenID())
-	if _, err := g.DB().Exec(ctx, "UPDATE shared.tenant_member SET email=$1 WHERE tenant_id='default' AND id=$2", email, owner.MemberId); err != nil {
-		t.Fatal(err)
-	}
-	prober := registerPortalMemberForTest(t, ctx, "Portal-Probe-5182!")
-	if err := Member().PortalUpdateProfile(ctx, &model.MemberPortalUpdateProfileInput{MemberPortalAuthenticatedInput: prober, Email: email, Nickname: "probe"}); err != nil {
-		t.Fatalf("saving an email another member also uses must not fail and reveal that member: %v", err)
-	}
-}

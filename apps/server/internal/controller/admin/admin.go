@@ -81,6 +81,7 @@ var (
 	SMS                = smsController.SMS
 	Tenant             = tenantController.Tenant
 	TenantBackup       = tenantController.TenantBackup
+	TenantDataExport   = tenantController.TenantDataExport
 	TenantPackage      = tenantController.TenantPackage
 	TenantPublic       = tenantController.TenantPublic
 	TenantSubscription = tenantController.TenantSubscription

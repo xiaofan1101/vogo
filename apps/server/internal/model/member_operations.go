@@ -200,10 +200,9 @@ type MemberPortalAuthenticatedInput struct {
 }
 
 // MemberPortalUpdateProfileInput 是会员在门户可改的资料。联系手机号不在其中：它由后台录入，
-// 会员的登录手机号经短信验证后单独绑定（见短信认证）。
+// 会员的登录手机号经短信验证后单独绑定（见短信认证）；邮箱也不在其中，要在账号安全里用验证码更换。
 type MemberPortalUpdateProfileInput struct {
 	MemberPortalAuthenticatedInput
-	Email              string
 	Nickname           string
 	RealName           string
 	AvatarAttachmentId int64

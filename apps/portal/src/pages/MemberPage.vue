@@ -57,7 +57,6 @@ const feedbackIsError = ref(false);
 const activeNoticeId = ref('');
 const emptyAuthForm = () => ({
   birthday: '',
-  email: '',
   nickname: '',
   password: '',
   realName: '',
@@ -68,9 +67,9 @@ const authForm = reactive(emptyAuthForm());
 const legalAgreed = ref(false);
 const legalVersions = ref<LegalVersions>();
 // 联系手机号由后台录入，门户只显示；登录手机号在“账号安全”里经短信验证后绑定。
+// 邮箱也只显示，在“账号安全”里用验证码更换或解除。
 const profileForm = reactive({
   birthday: '',
-  email: '',
   gender: 0,
   nickname: '',
   realName: '',
@@ -93,7 +92,6 @@ watch(
     if (!value) return;
     Object.assign(profileForm, {
       birthday: value.birthday || '',
-      email: value.email || '',
       gender: value.gender,
       nickname: value.nickname || '',
       realName: value.realName || '',
@@ -184,6 +182,12 @@ function changePassword() {
   });
 }
 
+// 注销立即生效，服务端会话已全部失效：清掉本地登录状态并提示。
+function accountDeleted() {
+  member.clear();
+  setFeedback(copy.accountDeleted);
+}
+
 function doCheckin() {
   return runAction(async () => {
     await checkinApi();
@@ -251,7 +255,15 @@ onMounted(member.load);
             {{ copy.phone
             }}<input :value="profile?.phone || ''" readonly :title="copy.contactPhoneHint" />
           </label>
-          <label>{{ copy.email }}<input v-model="profileForm.email" type="email" /></label>
+          <label>
+            <span>
+              {{ copy.email }}
+              <small v-if="profile?.email" class="email-state">
+                {{ profile.emailVerified ? copy.emailVerified : copy.emailUnverified }}
+              </small>
+            </span>
+            <input :value="profile?.email || ''" readonly :title="copy.emailHint" />
+          </label>
           <label>{{ copy.birthday }}<input v-model="profileForm.birthday" type="date" /></label>
           <label>
             {{ copy.gender }}
@@ -356,7 +368,6 @@ onMounted(member.load);
       <template v-if="authMode === 'register'">
         <input v-model="authForm.nickname" :placeholder="copy.nickname" />
         <input v-model="authForm.realName" :placeholder="copy.realName" />
-        <input v-model="authForm.email" :placeholder="copy.email" type="email" />
         <input v-model="authForm.birthday" type="date" />
         <LegalConsent v-model:agreed="legalAgreed" v-model:versions="legalVersions" />
       </template>
@@ -367,7 +378,10 @@ onMounted(member.load);
     <MemberAuthPanel
       v-if="!profile || memberTab === 'security'"
       :authenticated="!!profile"
+      :profile="profile"
+      @account-deleted="accountDeleted"
       @credentials-changed="member.clear"
+      @profile-changed="member.load"
       @security-loaded="member.setHasLocalPassword"
       @signed-in="member.load"
     />

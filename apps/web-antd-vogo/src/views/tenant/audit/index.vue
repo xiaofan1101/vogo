@@ -179,7 +179,7 @@ onMounted(loadList);
           {{ detailRecord?.traceId || '-' }}
         </a-descriptions-item>
       </a-descriptions>
-      <div class="mt-4 grid grid-cols-2 gap-4">
+      <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <div class="mb-2 font-medium">{{ $t('tenant.audit.before') }}</div>
           <pre class="max-h-80 overflow-auto rounded bg-gray-50 p-3 text-xs">{{

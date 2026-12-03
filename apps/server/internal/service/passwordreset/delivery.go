@@ -12,7 +12,7 @@ import (
 	smsservice "vogo/internal/service/sms"
 )
 
-// 找回密码验证码的投递方式。
+// 验证码的投递方式。
 const (
 	ChannelEmail = "email"
 	ChannelSMS   = "sms"
@@ -30,7 +30,8 @@ type Options struct {
 	SMS   bool
 }
 
-// Delivery 是一次验证码投递：Receiver 是邮箱或手机号，Code 是验证码明文。两者都不得写日志。
+// Delivery 是一次验证码投递：Realm 决定邮件内容（找回密码或验证邮箱），Receiver 是邮箱或手机号，Code 是验证码明文。
+// Receiver 和 Code 都不得写日志。
 type Delivery struct {
 	Realm    string
 	TenantID string
@@ -57,26 +58,37 @@ func Deliver(ctx context.Context, delivery Delivery) {
 		sendCtx, cancel := context.WithTimeout(detached, deliveryTimeout)
 		defer cancel()
 		if err := Send(sendCtx, delivery); err != nil {
-			g.Log().Errorf(sendCtx, "找回密码验证码投递失败 realm=%s tenant=%s channel=%s: %s",
+			g.Log().Errorf(sendCtx, "验证码投递失败 realm=%s tenant=%s channel=%s: %s",
 				delivery.Realm, delivery.TenantID, delivery.Channel, safelog.PublicError(err, 300))
 		}
 	}()
 }
 
-// Send 同步发送一条找回密码验证码。
+// Send 同步发送一条验证码。
 func Send(ctx context.Context, delivery Delivery) error {
 	switch delivery.Channel {
 	case ChannelEmail:
-		subject, content := emailMessage(delivery.Code)
+		subject, content := emailMessage(delivery.Realm, delivery.Code)
 		return notification.SendEmail(ctx, delivery.Receiver, subject, content)
 	case ChannelSMS:
+		if delivery.Realm == RealmMemberEmail {
+			return fmt.Errorf("验证邮箱只能发送邮件")
+		}
 		return smsservice.SendVerificationCode(ctx, delivery.TenantID, smsRequestKind, smsservice.PasswordResetTemplateCode, delivery.Receiver, delivery.Code)
 	}
 	return fmt.Errorf("不支持的找回方式")
 }
 
-// emailMessage 生成找回密码邮件的标题和正文。
-func emailMessage(code string) (string, string) {
+// EmailReady 返回平台邮件服务是否可用：找回密码的邮件方式和会员验证邮箱都依赖它。
+func EmailReady(ctx context.Context) bool {
+	return notification.PlatformEmailReady(ctx)
+}
+
+// emailMessage 按用途生成验证码邮件的标题和正文。
+func emailMessage(realm, code string) (string, string) {
 	minutes := int(CodeTTL / time.Minute)
+	if realm == RealmMemberEmail {
+		return "验证邮箱", fmt.Sprintf("您正在把这个邮箱设为会员账号的邮箱，验证码是 %s，%d 分钟内有效，只能使用一次。\n验证通过后，可以用这个邮箱找回登录密码。如果不是您本人操作，请忽略本邮件。", code, minutes)
+	}
 	return "找回密码验证码", fmt.Sprintf("您正在找回登录密码，验证码是 %s，%d 分钟内有效，只能使用一次。\n如果不是您本人操作，请忽略本邮件，并留意账号安全。", code, minutes)
 }

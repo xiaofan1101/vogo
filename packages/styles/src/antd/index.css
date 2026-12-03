@@ -22,6 +22,11 @@
   }
 }
 
+/* 抽屉不超过屏幕宽度：页面里按像素写死宽度的抽屉在手机上也不会溢出屏幕 */
+.ant-drawer-content-wrapper {
+  max-width: 100vw;
+}
+
 .ant-tag {
   > svg {
     display: inline-block;

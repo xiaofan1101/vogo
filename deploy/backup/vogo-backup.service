@@ -2,8 +2,7 @@
 # 安装见 README.md「整库备份」。部署目录不是 /opt/vogo 时修改 ExecStart 的路径。
 [Unit]
 Description=Vogo 整库备份（PostgreSQL + 本地附件）
-# Docker 部署需要 docker.service，物理机部署需要宿主机上的 PostgreSQL；不存在的服务名会被忽略，两种部署共用本文件。
-Wants=docker.service
+# 排在宿主机 PostgreSQL（物理机部署）或 Docker（Docker Compose 部署）之后启动；不存在的服务名会被忽略，两种部署共用本文件。
 After=docker.service postgresql.service postgresql-16.service
 
 [Service]

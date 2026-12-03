@@ -126,6 +126,12 @@ if (preferences.shortcutKeys.enable) {
  */
 type SlotItem = { index: number; name: string };
 
+/**
+ * 手机屏幕放不下顶栏全部按钮，用户菜单（个人中心、退出登录）会被挤出屏幕。
+ * 这几个在手机上用处不大，手机上不放进顶栏：全屏、时区，以及标签栏里已有的刷新。
+ */
+const MOBILE_HIDDEN_WIDGETS = new Set(['fullscreen', 'refresh', 'timezone']);
+
 const rightSlots = computed(() => {
   const list: Array<SlotItem> = [];
 
@@ -184,6 +190,9 @@ const rightSlots = computed(() => {
   };
 
   for (const key of preferences.widget.order) {
+    if (preferences.app.isMobile && MOBILE_HIDDEN_WIDGETS.has(key)) {
+      continue;
+    }
     const check = widgetChecks[key];
     if (check?.visible) {
       list.push({ index: REFERENCE_VALUE + list.length, name: check.slotName });

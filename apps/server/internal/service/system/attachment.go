@@ -37,6 +37,7 @@ import (
 	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/relations"
 	"vogo/internal/security/safelog"
 	systemconfig "vogo/internal/service/system/config"
 	tenantruntime "vogo/internal/service/tenant/runtime"
@@ -464,6 +465,24 @@ func (s *sAttachment) DeleteGeneratedForTenant(ctx context.Context, tenantId str
 	}
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		return deleteAttachmentsTx(ctx, tx, tenantId, systemAttachmentDeleterID, ids)
+	})
+}
+
+// PurgeUnreferencedForTenant 永久删除一个不再被任何记录引用的附件（会员注销后清理头像使用），不进回收站。
+// 仍有记录引用（其他会员头像、图库、合同、发票等）或附件已不存在时返回错误、不删除。
+func (s *sAttachment) PurgeUnreferencedForTenant(ctx context.Context, tenantId string, id int64) error {
+	if strings.TrimSpace(tenantId) == "" {
+		return gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "租户上下文不能为空")
+	}
+	ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: tenantId})
+	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := relations.RestrictDeletedDataChildrenTx(ctx, tx, "sys_attachment", id); err != nil {
+			return err
+		}
+		if err := validateAttachmentPublicReferencesTx(ctx, tx, id); err != nil {
+			return err
+		}
+		return deleteAttachmentsTx(ctx, tx, tenantId, systemAttachmentDeleterID, []int64{id})
 	})
 }
 

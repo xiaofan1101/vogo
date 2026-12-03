@@ -7,7 +7,7 @@
 #   vogo-restore.sh counts <库名>                    逐表输出「schema.表名<TAB>行数」，用于核对两个库
 #
 # 参数（环境变量）：
-#   PG_CONTAINER  PostgreSQL 容器名，默认 vogo-postgres-1；设为空（PG_CONTAINER=）表示 PostgreSQL 装在宿主机上。
+#   PG_CONTAINER  默认为空，表示 PostgreSQL 装在宿主机上（物理机部署）；Docker Compose 部署设为容器名 vogo-postgres-1。
 #   PG_OS_USER    PG_CONTAINER 为空时执行 pg_restore 等命令的操作系统用户，默认 postgres（需要以 root 运行）。
 #   PG_USER       执行恢复的数据库超级用户，默认 postgres（本地套接字，无需密码）。
 #   LOG_FILE      database、files 的日志文件，默认写在备份目录的上一级：<备份根目录>/vogo-restore.log。
@@ -23,8 +23,8 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=vogo-backup-lib.sh
 . "$SCRIPT_DIR/vogo-backup-lib.sh"
 
-# 没有设置时用 Docker 默认容器名；显式设为空表示宿主机上的 PostgreSQL。
-PG_CONTAINER="${PG_CONTAINER-vogo-postgres-1}"
+# 没有设置时表示宿主机上的 PostgreSQL；Docker Compose 部署设为容器名。
+PG_CONTAINER="${PG_CONTAINER:-}"
 PG_OS_USER="${PG_OS_USER:-postgres}"
 PG_USER="${PG_USER:-postgres}"
 CREATED_DATABASE=""

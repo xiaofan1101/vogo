@@ -32,6 +32,7 @@ type TenantMemberItem struct {
 	Username           string `json:"username"`
 	Phone              string `json:"phone"`
 	Email              string `json:"email"`
+	EmailVerified      bool   `json:"emailVerified" dc:"邮箱是否已由会员在会员中心用验证码验证；后台或导入改邮箱后变为未验证"`
 	Nickname           string `json:"nickname"`
 	RealName           string `json:"realName"`
 	AvatarAttachmentId int64  `json:"avatarAttachmentId,string"`

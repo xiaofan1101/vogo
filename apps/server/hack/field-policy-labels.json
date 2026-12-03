@@ -13,6 +13,7 @@
   "real_name": "真实姓名",
   "phone": "手机号",
   "email": "邮箱",
+  "email_verified": "邮箱已验证",
   "gender": "性别",
   "birthday": "出生日期",
   "level_id": "会员等级",

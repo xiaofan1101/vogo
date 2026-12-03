@@ -228,3 +228,20 @@ logger:
   rotateBackupExpire: "30d"
   rotateBackupCompress: 9
   rotateCheckInterval: "1h"
+
+metrics:
+  # Prometheus 指标端点 GET /metrics：HTTP 请求数与耗时（按路由）、Go 运行时、进程。单独监听，不经过 server.address
+  # 和反向代理。监听非回环地址时必须设置环境变量 VOGO_METRICS_TOKEN（至少 32 个字符），抓取方带
+  # Authorization: Bearer <令牌>；回环地址设置了令牌同样校验。说明见 deploy/README.md「15.13 监控与链路追踪」。
+  enabled: false
+  address: "127.0.0.1:9464"
+
+tracing:
+  # OpenTelemetry 链路追踪，经 OTLP/HTTP 发给 OpenTelemetry Collector 或 Jaeger。只采样 HTTP 请求链路，
+  # 导出前去掉请求头、Cookie、查询参数、baggage、SQL、Redis 参数和错误详情。
+  enabled: false
+  endpoint: "http://127.0.0.1:4318/v1/traces"
+  # 按 traceId 抽样的请求比例，0 到 1；0.1 约为十分之一的请求。
+  sampleRatio: 0.1
+  # 上报的 service.name，也是指标 target_info 的 service_name。
+  serviceName: "vogo-server"

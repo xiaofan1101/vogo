@@ -163,10 +163,41 @@ func TestLimitIPRejectsBeyondTheLimitRedis(t *testing.T) {
 	}
 }
 
-// 邮件正文带验证码和有效期，不带账号信息。
+// 邮件正文带验证码和有效期，不带账号信息；验证邮箱的邮件不用找回密码的措辞。
 func TestEmailMessageCarriesTheCodeAndValidity(t *testing.T) {
-	subject, content := emailMessage("123456")
+	subject, content := emailMessage(RealmMember, "123456")
 	if subject == "" || !strings.Contains(content, "123456") || !strings.Contains(content, "10 分钟") {
 		t.Fatalf("unexpected email message: %q / %q", subject, content)
+	}
+	subject, content = emailMessage(RealmMemberEmail, "654321")
+	if subject != "验证邮箱" || !strings.Contains(content, "654321") || !strings.Contains(content, "10 分钟") ||
+		strings.Contains(subject+content, "找回登录密码，验证码") || strings.Contains(subject, "找回密码") {
+		t.Fatalf("email verification must have its own wording: %q / %q", subject, content)
+	}
+}
+
+// 验证邮箱的验证码绑定目标邮箱：换一个邮箱不能通过；同一账号为另一个邮箱重新获取后，旧验证码作废。
+func TestCodeIsBoundToTheTargetRedis(t *testing.T) {
+	ctx, subject := newCodeTestSubject(t)
+	subject.Realm = RealmMemberEmail
+	subject.Target = "first@example.com"
+	first, err := Issue(ctx, subject, 11)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := subject
+	other.Target = "second@example.com"
+	if err := Verify(ctx, other, 11, first); !errors.Is(err, ErrInvalidCode) {
+		t.Fatalf("a code issued for another address must be rejected, got %v", err)
+	}
+	second, err := Issue(ctx, other, 11)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Verify(ctx, subject, 11, first); !errors.Is(err, ErrInvalidCode) {
+		t.Fatalf("a new code for another address must replace the earlier one, got %v", err)
+	}
+	if err := Consume(ctx, other, 11, second); err != nil {
+		t.Fatalf("the latest code must work for its own address: %v", err)
 	}
 }

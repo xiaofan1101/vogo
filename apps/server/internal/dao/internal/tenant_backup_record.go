@@ -23,8 +23,8 @@ type TenantBackupRecordDao struct {
 type TenantBackupRecordColumns struct {
 	Id            string //
 	TenantId      string //
-	Type          string //
-	Status        string // 状态: queued/running/success/failed
+	Type          string // 类型: manual 平台人工备份/archive 删除前归档/data_export 租户自助数据导出
+	Status        string // 状态: queued/running/success/failed/expired（expired 仅数据导出，文件已按保留期清理）
 	Path          string //
 	Size          string //
 	Error         string //
@@ -41,6 +41,7 @@ type TenantBackupRecordColumns struct {
 	NextAttemptAt string // 下一次可领取时间
 	StartedAt     string // 最近一次执行开始时间
 	FinishedAt    string // 最终完成时间
+	ExpiresAt     string // 数据导出文件和下载资格的到期时间；仅 data_export 有值
 }
 
 // tenantBackupRecordColumns holds the columns for the table tenant_backup_record.
@@ -65,6 +66,7 @@ var tenantBackupRecordColumns = TenantBackupRecordColumns{
 	NextAttemptAt: "next_attempt_at",
 	StartedAt:     "started_at",
 	FinishedAt:    "finished_at",
+	ExpiresAt:     "expires_at",
 }
 
 // NewTenantBackupRecordDao creates and returns a new DAO object for table data access.

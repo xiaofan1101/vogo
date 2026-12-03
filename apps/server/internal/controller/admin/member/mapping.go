@@ -15,7 +15,7 @@ func mapMemberListOutput(output *model.MemberListOutput) *v1.TenantMemberListRes
 	for _, item := range output.Items {
 		items = append(items, v1.TenantMemberItem{
 			AuditInfo: commonController.MapAuditInfo(item.AuditInfo),
-			Id:        item.Id, UserId: item.UserId, Username: item.Username, Phone: item.Phone, Email: item.Email,
+			Id:        item.Id, UserId: item.UserId, Username: item.Username, Phone: item.Phone, Email: item.Email, EmailVerified: item.EmailVerified,
 			Nickname: item.Nickname, RealName: item.RealName, AvatarAttachmentId: item.AvatarAttachmentId,
 			AvatarUrl: item.AvatarUrl, Gender: item.Gender, Birthday: item.Birthday, LevelId: item.LevelId,
 			LevelName: item.LevelName, GroupId: item.GroupId, GroupName: item.GroupName, Points: item.Points, Balance: item.Balance, Status: item.Status, RegisterAt: item.RegisterAt,

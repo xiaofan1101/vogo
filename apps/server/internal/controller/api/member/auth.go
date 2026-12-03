@@ -207,6 +207,45 @@ func (c *cMember) PhoneUnbind(ctx context.Context, req *v1.PhoneUnbindReq) (*v1.
 	return &v1.AuthEmptyRes{}, err
 }
 
+func (c *cMember) EmailCode(ctx context.Context, req *v1.EmailCodeReq) (*v1.EmailCodeRes, error) {
+	a, err := memberBoundary(ctx, false, true, true)
+	if err != nil {
+		return nil, err
+	}
+	out, err := memberservice.MemberAuth().SendEmailCode(ctx, model.MemberEmailCodeInput{Auth: a, Grant: req.Grant, Email: req.Email})
+	if err != nil {
+		return nil, err
+	}
+	return &v1.EmailCodeRes{RetryAfter: out.RetryAfter, ExpiresIn: out.ExpiresIn}, nil
+}
+
+func (c *cMember) EmailChange(ctx context.Context, req *v1.EmailChangeReq) (*v1.AuthEmptyRes, error) {
+	a, err := memberBoundary(ctx, false, true, true)
+	if err != nil {
+		return nil, err
+	}
+	err = memberservice.MemberAuth().ChangeEmail(ctx, model.MemberEmailChangeInput{Auth: a, Grant: req.Grant, Email: req.Email, Code: req.Code})
+	return &v1.AuthEmptyRes{}, err
+}
+
+func (c *cMember) EmailUnbind(ctx context.Context, req *v1.EmailUnbindReq) (*v1.AuthEmptyRes, error) {
+	a, err := memberBoundary(ctx, false, true, true)
+	if err != nil {
+		return nil, err
+	}
+	err = memberservice.MemberAuth().UnbindEmail(ctx, model.MemberCredentialInput{Auth: a, Grant: req.Grant})
+	return &v1.AuthEmptyRes{}, err
+}
+
+func (c *cMember) AccountDelete(ctx context.Context, req *v1.AccountDeleteReq) (*v1.AuthEmptyRes, error) {
+	a, err := memberBoundary(ctx, false, true, true)
+	if err != nil {
+		return nil, err
+	}
+	err = memberservice.MemberAuth().DeleteAccount(ctx, model.MemberAccountDeleteInput{Auth: a, Grant: req.Grant, Username: req.Username})
+	return &v1.AuthEmptyRes{}, err
+}
+
 func (c *cMember) QRStart(ctx context.Context, req *v1.QRStartReq) (*v1.QRRes, error) {
 	a, err := memberBoundary(ctx, false, true, false)
 	if err != nil {

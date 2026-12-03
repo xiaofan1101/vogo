@@ -324,7 +324,7 @@ async function handleOk() {
       <a-tab-pane key="basic" :tab="$t('tenant.list.tabBasic')">
         <a-form ref="formRef" :label-col="{ span: 6 }" :model="formState" :rules="rules">
           <a-row :gutter="16">
-            <a-col :span="12">
+            <a-col :sm="12" :xs="24">
               <a-form-item :label="$t('tenant.list.name')" name="name">
                 <a-input
                   v-model:value="formState.name"
@@ -332,7 +332,7 @@ async function handleOk() {
                 />
               </a-form-item>
             </a-col>
-            <a-col :span="12">
+            <a-col :sm="12" :xs="24">
               <a-form-item :label="$t('tenant.common.tenantId')" name="id">
                 <a-input
                   v-model:value="formState.id"
@@ -341,7 +341,7 @@ async function handleOk() {
                 />
               </a-form-item>
             </a-col>
-            <a-col v-if="!isPlatformTenant" :span="12">
+            <a-col v-if="!isPlatformTenant" :sm="12" :xs="24">
               <a-form-item :label="$t('tenant.common.package')" name="packageId">
                 <a-select
                   v-model:value="formState.packageId"
@@ -353,7 +353,7 @@ async function handleOk() {
                 </a-select>
               </a-form-item>
             </a-col>
-            <a-col :span="12">
+            <a-col :sm="12" :xs="24">
               <a-form-item :label="$t('tenant.list.contactName')" name="contactName">
                 <a-input
                   v-model:value="formState.contactName"
@@ -361,7 +361,7 @@ async function handleOk() {
                 />
               </a-form-item>
             </a-col>
-            <a-col :span="12">
+            <a-col :sm="12" :xs="24">
               <a-form-item :label="$t('tenant.list.contactPhone')" name="contactPhone">
                 <a-input
                   v-model:value="formState.contactPhone"
@@ -369,7 +369,7 @@ async function handleOk() {
                 />
               </a-form-item>
             </a-col>
-            <a-col :span="12">
+            <a-col :sm="12" :xs="24">
               <a-form-item :label="$t('tenant.list.contactEmail')" name="contactEmail">
                 <a-input
                   v-model:value="formState.contactEmail"
@@ -377,7 +377,7 @@ async function handleOk() {
                 />
               </a-form-item>
             </a-col>
-            <a-col v-if="!isEditing" :span="12">
+            <a-col v-if="!isEditing" :sm="12" :xs="24">
               <a-form-item :label="$t('tenant.list.expireAt')" name="expireAt">
                 <a-date-picker
                   v-model:value="formState.expireAt"
@@ -388,7 +388,7 @@ async function handleOk() {
                 />
               </a-form-item>
             </a-col>
-            <a-col :span="12">
+            <a-col :sm="12" :xs="24">
               <a-form-item :label="$t('tenant.list.graceDays')" name="graceDays">
                 <a-input-number
                   v-model:value="formState.graceDays"
@@ -399,7 +399,7 @@ async function handleOk() {
                 />
               </a-form-item>
             </a-col>
-            <a-col v-if="!isEditing" :span="12">
+            <a-col v-if="!isEditing" :sm="12" :xs="24">
               <a-form-item :label="$t('tenant.common.status')" name="status">
                 <a-select
                   v-model:value="formState.status"
@@ -410,7 +410,7 @@ async function handleOk() {
                 </a-select>
               </a-form-item>
             </a-col>
-            <a-col :span="12">
+            <a-col :sm="12" :xs="24">
               <a-form-item :label="$t('tenant.common.sort')" name="sort">
                 <a-input-number
                   v-model:value="formState.sort"

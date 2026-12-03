@@ -41,4 +41,5 @@ type TenantMember struct {
 	TermsVersion       string      `json:"terms_version"        orm:"terms_version"        description:"注册时同意的用户协议版本（协议内容的最后修改时间）；后台创建的会员为空"`
 	PrivacyVersion     string      `json:"privacy_version"      orm:"privacy_version"      description:"注册时同意的隐私政策版本（政策内容的最后修改时间）；后台创建的会员为空"`
 	LegalAcceptedAt    *gtime.Time `json:"legal_accepted_at"    orm:"legal_accepted_at"    description:"注册时同意用户协议和隐私政策的时间；后台创建的会员为空"`
+	EmailVerifiedAt    *gtime.Time `json:"email_verified_at"    orm:"email_verified_at"    description:"会员在会员中心用邮箱验证码验证当前邮箱的时间；为空表示未验证，后台或导入修改邮箱时清空"`
 }

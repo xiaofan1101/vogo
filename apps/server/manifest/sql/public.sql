@@ -149,10 +149,13 @@ CREATE TABLE public.tenant_backup_record (
     next_attempt_at timestamp with time zone DEFAULT now() NOT NULL,
     started_at timestamp with time zone,
     finished_at timestamp with time zone,
+    expires_at timestamp with time zone,
     CONSTRAINT tenant_backup_record_pkey PRIMARY KEY (id),
     CONSTRAINT chk_tenant_backup_attempts CHECK (attempts >= 0),
-    CONSTRAINT chk_tenant_backup_type CHECK (type IN ('manual', 'archive')),
-    CONSTRAINT chk_tenant_backup_status CHECK (status IN ('queued', 'running', 'success', 'failed')),
+    CONSTRAINT chk_tenant_backup_type CHECK (type IN ('manual', 'archive', 'data_export')),
+    CONSTRAINT chk_tenant_backup_status CHECK (status IN ('queued', 'running', 'success', 'failed', 'expired')),
+    CONSTRAINT chk_tenant_backup_data_export_expiry CHECK ((type = 'data_export') = (expires_at IS NOT NULL)),
+    CONSTRAINT chk_tenant_backup_expired_status CHECK (status <> 'expired' OR type = 'data_export'),
     CONSTRAINT chk_tenant_backup_lease CHECK (
         (status = 'running' AND lease_token <> '' AND lease_until IS NOT NULL)
         OR (status <> 'running' AND lease_token = '' AND lease_until IS NULL)
@@ -411,6 +414,9 @@ CREATE INDEX idx_tenant_backup_created ON public.tenant_backup_record USING btre
 CREATE INDEX idx_tenant_backup_status_created ON public.tenant_backup_record USING btree (status, created_at DESC);
 CREATE INDEX idx_tenant_backup_tenant_created ON public.tenant_backup_record USING btree (tenant_id, created_at DESC);
 CREATE INDEX idx_tenant_backup_archive_success ON public.tenant_backup_record USING btree (tenant_id) WHERE (type = 'archive' AND status = 'success');
+CREATE UNIQUE INDEX uk_tenant_data_export_unfinished ON public.tenant_backup_record (tenant_id) WHERE type = 'data_export' AND status IN ('queued', 'running');
+CREATE INDEX idx_tenant_data_export_queue ON public.tenant_backup_record (next_attempt_at, created_at, id) WHERE status = 'queued' AND type = 'data_export';
+CREATE INDEX idx_tenant_data_export_expiry ON public.tenant_backup_record (expires_at, id) WHERE type = 'data_export' AND status IN ('success', 'failed');
 -- public.tenant_contract indexes
 CREATE INDEX idx_tenant_contract_order ON public.tenant_contract USING btree (order_id);
 CREATE INDEX idx_tenant_contract_tenant ON public.tenant_contract USING btree (tenant_id);
@@ -472,7 +478,9 @@ COMMENT ON COLUMN public.tenant_backup_record.lease_until IS '当前执行租约
 COMMENT ON COLUMN public.tenant_backup_record.next_attempt_at IS '下一次可领取时间';
 COMMENT ON COLUMN public.tenant_backup_record.started_at IS '最近一次执行开始时间';
 COMMENT ON COLUMN public.tenant_backup_record.finished_at IS '最终完成时间';
-COMMENT ON COLUMN public.tenant_backup_record.status IS '状态: queued/running/success/failed';
+COMMENT ON COLUMN public.tenant_backup_record.type IS '类型: manual 平台人工备份/archive 删除前归档/data_export 租户自助数据导出';
+COMMENT ON COLUMN public.tenant_backup_record.status IS '状态: queued/running/success/failed/expired（expired 仅数据导出，文件已按保留期清理）';
+COMMENT ON COLUMN public.tenant_backup_record.expires_at IS '数据导出文件和下载资格的到期时间；仅 data_export 有值';
 COMMENT ON COLUMN public.tenant_backup_record.driver IS '备份文件存储驱动: local/s3/minio/oss';
 COMMENT ON COLUMN public.tenant_backup_record.object_key IS '对象存储 Key，本地存储时为本地路径';
 COMMENT ON TABLE public.tenant_contract IS '租户合同表';

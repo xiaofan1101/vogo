@@ -12,7 +12,7 @@ import (
 // Public auth contracts own every nested type. Internal field additions must
 // not silently become API responses or generated OpenAPI properties.
 func TestAuthResponseTypesBelongToAPI(t *testing.T) {
-	roots := []any{AuthOptionsRes{}, AuthStartRes{}, AuthCompleteRes{}, AuthSecurityRes{}, SMSSendRes{}, SMSVerifyRes{}, QRRes{}}
+	roots := []any{AuthOptionsRes{}, AuthStartRes{}, AuthCompleteRes{}, AuthSecurityRes{}, SMSSendRes{}, SMSVerifyRes{}, QRRes{}, EmailCodeRes{}}
 	seen := map[reflect.Type]bool{}
 	var visit func(reflect.Type)
 	visit = func(typ reflect.Type) {
@@ -54,6 +54,10 @@ func TestAuthFixedLengthCredentialsAcceptExactLength(t *testing.T) {
 		"qr start":     QRStartReq{ProviderID: 1, PollChallenge: token, CompletionChallenge: token},
 		"qr approve":   QRApproveReq{Verifier: token, Ticket: token},
 		"phone bind":   PhoneBindReq{PhoneChangeBody: PhoneChangeBody{Grant: token}},
+		"email code":   EmailCodeReq{Grant: token, Email: "member@example.com"},
+		"email change": EmailChangeReq{Grant: token, Email: "member@example.com", Code: "123456"},
+		"email unbind": EmailUnbindReq{Grant: token},
+		"delete":       AccountDeleteReq{Grant: token, Username: "member"},
 	}
 	for name, req := range valid {
 		if err := g.Validator().Data(req).Run(ctx); err != nil {
@@ -61,10 +65,13 @@ func TestAuthFixedLengthCredentialsAcceptExactLength(t *testing.T) {
 		}
 	}
 	for name, req := range map[string]any{
-		"short ticket": AuthEntryReq{Ticket: token[:42]},
-		"long ticket":  AuthEntryReq{Ticket: token + "a"},
-		"short code":   SMSVerifyReq{ChallengeID: 1, Code: "12345", Verifier: token},
-		"long code":    SMSVerifyReq{ChallengeID: 1, Code: "1234567", Verifier: token},
+		"short ticket":           AuthEntryReq{Ticket: token[:42]},
+		"long ticket":            AuthEntryReq{Ticket: token + "a"},
+		"short code":             SMSVerifyReq{ChallengeID: 1, Code: "12345", Verifier: token},
+		"long code":              SMSVerifyReq{ChallengeID: 1, Code: "1234567", Verifier: token},
+		"bad email":              EmailCodeReq{Grant: token, Email: "not-an-email"},
+		"short email code":       EmailChangeReq{Grant: token, Email: "member@example.com", Code: "12345"},
+		"no delete confirmation": AccountDeleteReq{Grant: token},
 	} {
 		if err := g.Validator().Data(req).Run(ctx); err == nil {
 			t.Errorf("%s accepted", name)
@@ -77,7 +84,7 @@ func TestPortalMemberRequestsBoundAnonymousInput(t *testing.T) {
 	ctx := context.Background()
 	valid := PortalMemberRegisterReq{
 		TenantId: strings.Repeat("t", 32), Username: strings.Repeat("u", 100), Password: strings.Repeat("p", 128),
-		Email: strings.Repeat("e", 160), Nickname: strings.Repeat("昵", 100),
+		Nickname: strings.Repeat("昵", 100),
 		RealName: strings.Repeat("名", 100), Birthday: "2000-01-01",
 	}
 	if err := g.Validator().Data(valid).Run(ctx); err != nil {
@@ -87,7 +94,6 @@ func TestPortalMemberRequestsBoundAnonymousInput(t *testing.T) {
 		"tenant":   func(req *PortalMemberRegisterReq) { req.TenantId += "t" },
 		"username": func(req *PortalMemberRegisterReq) { req.Username += "u" },
 		"password": func(req *PortalMemberRegisterReq) { req.Password += "p" },
-		"email":    func(req *PortalMemberRegisterReq) { req.Email += "e" },
 		"birthday": func(req *PortalMemberRegisterReq) { req.Birthday = "2000-01-011" },
 	} {
 		req := valid

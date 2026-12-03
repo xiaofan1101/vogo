@@ -955,7 +955,7 @@ func (s *sMember) PortalUpdateProfile(ctx context.Context, input *model.MemberPo
 			return err
 		}
 		if _, err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{Id: input.MemberId, TenantId: input.TenantId}).
-			Data(do.TenantMember{Email: normalizeMemberIdentity(input.Email), Nickname: input.Nickname,
+			Data(do.TenantMember{Nickname: input.Nickname,
 				RealName: strings.TrimSpace(input.RealName), AvatarAttachmentId: nilMemberAvatarAttachmentId(input.AvatarAttachmentId), Gender: input.Gender}).Update(); err != nil {
 			return err
 		}

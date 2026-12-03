@@ -1,4 +1,5 @@
 // Package passwordreset 实现后台用户和会员共用的找回密码验证码：生成、限频、核对和一次性消费。
+// 会员在会员中心验证新邮箱时也使用同一套验证码规则（RealmMemberEmail）。
 // 验证码只以 HMAC 的形式存在 Redis，明文只出现在发给用户的邮件或短信里。
 package passwordreset
 
@@ -33,10 +34,11 @@ const (
 // SentMessage 是发送验证码后的统一提示：无论账号是否存在、是否绑定该方式都相同。
 const SentMessage = "如果账号存在且已绑定该方式，验证码已发送"
 
-// Realm 区分后台用户和会员；两边的验证码和发送计数互不相通。
+// Realm 区分验证码的用途：后台用户找回密码、会员找回密码、会员验证新邮箱；各 Realm 的验证码和发送计数互不相通。
 const (
-	RealmAdmin  = "admin"
-	RealmMember = "member"
+	RealmAdmin       = "admin"
+	RealmMember      = "member"
+	RealmMemberEmail = "member_email"
 )
 
 var (
@@ -48,11 +50,14 @@ var (
 	ErrUnavailable = errors.New("password reset is unavailable")
 )
 
-// Subject 是一次找回密码针对的账号标识：Account 是用户提交并规范化后的用户名或手机号。
+// Subject 是验证码针对的账号标识：Account 是用户提交并规范化后的用户名或手机号（验证邮箱时是会员 ID）。
+// Target 是验证码绑定的目标（验证邮箱时是待验证的新邮箱）：只参与验证码 MAC，不影响发送计数和验证码的存放位置，
+// 所以同一账号换一个目标重新获取验证码，旧验证码随之作废。
 type Subject struct {
 	Realm    string
 	TenantID string
 	Account  string
+	Target   string
 }
 
 const keyPrefix = "vogo:pwreset:"
@@ -120,9 +125,9 @@ func subjectKey(key []byte, kind string, subject Subject) string {
 	return keyPrefix + kind + ":" + memberoauth.MAC(key, "password-reset-subject", subject.Realm, subject.TenantID, subject.Account)
 }
 
-// codeMAC 把验证码绑定到账号标识和账号 ID：账号被删除后重建，旧验证码不能用于新账号。
+// codeMAC 把验证码绑定到账号标识、目标和账号 ID：账号被删除后重建，旧验证码不能用于新账号；换了目标的验证码也不能通过。
 func codeMAC(key []byte, subject Subject, principalID int64, code string) string {
-	return memberoauth.MAC(key, "password-reset-code", subject.Realm, subject.TenantID, subject.Account, strconv.FormatInt(principalID, 10), code)
+	return memberoauth.MAC(key, "password-reset-code", subject.Realm, subject.TenantID, subject.Account, subject.Target, strconv.FormatInt(principalID, 10), code)
 }
 
 // Reserve 占用一次发送名额：同一账号标识 ResendInterval 内只能发一次，DailyWindow 内最多 DailyLimit 次。

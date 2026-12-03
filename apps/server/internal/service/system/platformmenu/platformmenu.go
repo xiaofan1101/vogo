@@ -37,20 +37,32 @@ func IsProtectedRow(authCode, path string) bool {
 	return false
 }
 
-// tenantBaselinePath 和 tenantBaselineAuthCodePrefix 是所有非平台租户都有的菜单「我的套餐」：
-// 套餐不能取消它（续费入口不能随套餐配置丢失），平台租户自己不显示。
-const (
-	tenantBaselinePath           = "/system/subscription"
-	tenantBaselineAuthCodePrefix = "system:subscription:"
-)
+// tenantBaselineMenu 是所有非平台租户都有的租户基础菜单：套餐不能取消它，平台租户自己不显示。
+type tenantBaselineMenu struct {
+	path           string
+	authCodePrefix string
+}
 
-// IsTenantBaselineRow 判断单个菜单行是否属于租户基础菜单「我的套餐」（页面行按路由识别，按钮按权限码识别）。
+// tenantBaselineMenus 列出租户基础菜单：
+//   - 「我的套餐」：续费入口不能随套餐配置丢失；
+//   - 「数据导出」：租户随时能导出自己的全部数据，不受套餐限制。
+var tenantBaselineMenus = []tenantBaselineMenu{
+	{path: "/system/subscription", authCodePrefix: "system:subscription:"},
+	{path: "/system/data-export", authCodePrefix: "system:data-export:"},
+}
+
+// IsTenantBaselineRow 判断单个菜单行是否属于租户基础菜单（页面行按路由识别，按钮按权限码识别）。
 func IsTenantBaselineRow(authCode, path string) bool {
-	if strings.HasPrefix(authCode, tenantBaselineAuthCodePrefix) {
-		return true
-	}
 	path = strings.TrimRight(path, "/")
-	return path == tenantBaselinePath || strings.HasPrefix(path, tenantBaselinePath+"/")
+	for _, menu := range tenantBaselineMenus {
+		if strings.HasPrefix(authCode, menu.authCodePrefix) {
+			return true
+		}
+		if path == menu.path || strings.HasPrefix(path, menu.path+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 // TenantBaselineSet 返回租户基础菜单的 ID：菜单行本身是基础菜单，或它的任一上级是基础菜单。

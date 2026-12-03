@@ -14,10 +14,10 @@ import (
 // 内置模板的版本是模板的发布时间常量：改了模板正文却没改版本，会员同意的版本就分不清新旧内容。
 // 正文的摘要固定在这里，改模板时测试失败，提醒同时更新 DefaultLegalVersion 和这里的摘要。
 func TestDefaultLegalTemplatesArePinnedToTheirVersion(t *testing.T) {
-	const pinnedVersion = "2026-12-03T00:00:00Z"
+	const pinnedVersion = "2026-12-04T00:00:00Z"
 	pinned := map[string]string{
-		"user-agreement": "53d7991f684041ef977137d8c1c4f046608f6d640be05304cea09c4be1f3b226",
-		"privacy-policy": "3305c5a596d9551a56c756148732e11ef7d298ebb31d24581abd7a70816a25e6",
+		"user-agreement": "080facc539aa41d1939f7a492063da0e815fff20148524ec8fc44f3f2d2f3ee3",
+		"privacy-policy": "a724306865b6ef75e3097a3fe71af378507b1c869dd8f98c7dbe3c566de4693c",
 	}
 	for name, content := range map[string]string{"user-agreement": defaultUserAgreement, "privacy-policy": defaultPrivacyPolicy} {
 		sum := sha256.Sum256([]byte(content))

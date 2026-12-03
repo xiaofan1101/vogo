@@ -7,7 +7,6 @@ type PortalMemberRegisterReq struct {
 	TenantId string `json:"tenantId" v:"max-length:32#租户 ID 不能超过32个字符"`
 	Username string `json:"username" v:"required|max-length:100#账号不能为空|账号不能超过100个字符"`
 	Password string `json:"password" v:"required|max-length:128#密码不能为空|密码不能超过128个字符"`
-	Email    string `json:"email" v:"max-length:160#邮箱不能超过160个字符"`
 	Nickname string `json:"nickname" v:"max-length:100#昵称不能超过100个字符"`
 	RealName string `json:"realName" v:"max-length:100#姓名不能超过100个字符"`
 	Birthday string `json:"birthday" v:"max-length:10#出生日期格式必须为 YYYY-MM-DD"`
@@ -43,23 +42,26 @@ type PortalMemberProfileReq struct {
 }
 
 type PortalMemberProfileRes struct {
-	Id                 int64  `json:"id,string"`
-	TenantId           string `json:"tenantId"`
-	UserId             string `json:"userId"`
-	Username           string `json:"username"`
-	Phone              string `json:"phone"`
-	Email              string `json:"email"`
-	Nickname           string `json:"nickname"`
-	RealName           string `json:"realName"`
-	AvatarAttachmentId int64  `json:"avatarAttachmentId,string"`
-	AvatarUrl          string `json:"avatarUrl"`
-	Gender             int    `json:"gender"`
-	Birthday           string `json:"birthday"`
-	LevelId            int64  `json:"levelId,string"`
-	GroupId            int64  `json:"groupId,string"`
-	Points             int64  `json:"points"`
-	Balance            int64  `json:"balance"`
-	Status             int    `json:"status"`
-	RegisterAt         string `json:"registerAt"`
-	RegisterIp         string `json:"registerIp"`
+	Id            int64  `json:"id,string"`
+	TenantId      string `json:"tenantId"`
+	UserId        string `json:"userId"`
+	Username      string `json:"username"`
+	Phone         string `json:"phone"`
+	Email         string `json:"email"`
+	EmailVerified bool   `json:"emailVerified" dc:"邮箱是否已在会员中心用验证码验证；找回密码只发到已验证的邮箱"`
+	// EmailChangeAvailable 为 false 时平台邮件服务未配置，会员中心的更换邮箱入口置灰并说明原因。
+	EmailChangeAvailable bool   `json:"emailChangeAvailable" dc:"平台邮件服务可用，可以在会员中心更换邮箱"`
+	Nickname             string `json:"nickname"`
+	RealName             string `json:"realName"`
+	AvatarAttachmentId   int64  `json:"avatarAttachmentId,string"`
+	AvatarUrl            string `json:"avatarUrl"`
+	Gender               int    `json:"gender"`
+	Birthday             string `json:"birthday"`
+	LevelId              int64  `json:"levelId,string"`
+	GroupId              int64  `json:"groupId,string"`
+	Points               int64  `json:"points"`
+	Balance              int64  `json:"balance"`
+	Status               int    `json:"status"`
+	RegisterAt           string `json:"registerAt"`
+	RegisterIp           string `json:"registerIp"`
 }

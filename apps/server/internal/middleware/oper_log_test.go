@@ -45,7 +45,7 @@ func TestDefaultAuditModulesMatchAdminRoutes(t *testing.T) {
 
 // 下载文件可能带走业务数据，无论模块配置如何都记操作日志。
 func TestDownloadsAreAuditedWhateverTheModuleSettings(t *testing.T) {
-	for _, path := range []string{"/admin/export-task/download", "/admin/platform/backup/download"} {
+	for _, path := range []string{"/admin/export-task/download", "/admin/platform/backup/download", "/admin/data-export/download"} {
 		if !alwaysAuditedRead(path) {
 			t.Fatalf("%s must always be audited", path)
 		}

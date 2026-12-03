@@ -160,16 +160,16 @@ onMounted(loadData);
           @click="selectQueue(item.queue)"
         >
           <a-row :gutter="8">
-            <a-col :span="6">
+            <a-col :sm="6" :xs="12">
               <a-statistic :title="$t('operations.queue.total')" :value="item.total" />
-</a-col><a-col :span="6">
+</a-col><a-col :sm="6" :xs="12">
               <a-statistic :title="$t('operations.queue.pending')" :value="item.pending" />
-</a-col><a-col :span="6">
+</a-col><a-col :sm="6" :xs="12">
               <a-statistic
                 :title="$t('operations.queue.processing')"
                 :value="item.processing"
               />
-</a-col><a-col :span="6">
+</a-col><a-col :sm="6" :xs="12">
               <a-statistic :title="$t('operations.queue.failed')" :value="item.failed" />
             </a-col>
           </a-row>

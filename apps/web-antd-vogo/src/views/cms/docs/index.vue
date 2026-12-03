@@ -471,11 +471,11 @@ useFieldAccess('cms:doc');
       >
         <a-form layout="vertical">
           <a-row :gutter="16">
-            <a-col :span="12">
+            <a-col :sm="12" :xs="24">
               <a-form-item :label="$t('operations.docs.documentTitle')" required>
                 <a-input v-model:value="documentForm.title" />
               </a-form-item>
-</a-col><a-col :span="6">
+</a-col><a-col :sm="6" :xs="12">
               <a-form-item :label="$t('operations.docs.category')" required>
                 <a-select v-model:value="documentForm.categoryId">
                   <a-select-option
@@ -487,7 +487,7 @@ useFieldAccess('cms:doc');
                   </a-select-option>
                 </a-select>
               </a-form-item>
-</a-col><a-col :span="6">
+</a-col><a-col :sm="6" :xs="12">
               <a-form-item :label="$t('operations.common.status')">
                 <a-select v-model:value="documentForm.status" :disabled="!canPublish">
                   <a-select-option :value="0">{{ $t('operations.docs.draft') }}</a-select-option><a-select-option :value="1">
@@ -503,11 +503,11 @@ useFieldAccess('cms:doc');
 </a-form-item><a-form-item :label="$t('operations.docs.summary')">
             <a-textarea v-model:value="documentForm.summary" :rows="2" />
 </a-form-item><a-row :gutter="16">
-            <a-col :span="12">
+            <a-col :sm="12" :xs="24">
               <a-form-item :label="$t('operations.docs.markdown')">
                 <a-textarea v-model:value="documentForm.content" :rows="20" />
               </a-form-item>
-</a-col><a-col :span="12">
+</a-col><a-col :sm="12" :xs="24">
               <a-form-item :label="$t('operations.common.preview')">
                 <article
                   class="prose h-[480px] max-w-none overflow-auto rounded border p-4"

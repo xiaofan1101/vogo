@@ -149,6 +149,8 @@ func TestExternalSideEffectAPIsDeclareServiceTransactions(t *testing.T) {
 		{"POST /admin/cron/log/retry", monitorAPI.CronLogRetryReq{}},
 		{"POST /admin/sms/send", smsAPI.SendReq{}},
 		{"POST /admin/platform/backup/export", tenantAPI.TenantBackupExportReq{}},
+		{"POST /admin/data-export/create", tenantAPI.TenantDataExportCreateReq{}},
+		{"GET /admin/data-export/download", tenantAPI.TenantDataExportDownloadReq{}},
 		{"POST /admin/platform/tenant/delete", tenantAPI.TenantDeleteReq{}},
 	} {
 		t.Run(test.route, func(t *testing.T) {

@@ -99,6 +99,10 @@ export interface MemberProfile {
   username: string;
   phone: string;
   email: string;
+  /** 邮箱已在账号安全里用验证码验证；找回密码只发到已验证的邮箱。 */
+  emailVerified: boolean;
+  /** 平台邮件服务可用；为 false 时更换邮箱入口置灰。 */
+  emailChangeAvailable: boolean;
   nickname: string;
   realName: string;
   avatarAttachmentId: string;
@@ -300,7 +304,6 @@ export function registerApi(
   data: LegalVersions & {
     agreed: boolean;
     birthday?: string;
-    email?: string;
     nickname?: string;
     password: string;
     realName?: string;
@@ -380,10 +383,10 @@ export function getProfileApi() {
   return request<MemberProfile>('/member/profile');
 }
 
+/** 保存会员资料；邮箱不在其中，要在账号安全里用验证码更换。 */
 export function updateProfileApi(data: {
   avatarAttachmentId?: string;
   birthday?: string;
-  email?: string;
   gender?: number;
   nickname?: string;
   realName?: string;

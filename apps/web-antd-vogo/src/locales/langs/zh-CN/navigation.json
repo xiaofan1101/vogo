@@ -333,6 +333,10 @@
   "MySubscriptionView": "查看套餐与订单",
   "MySubscriptionRenew": "申请续费",
   "MySubscriptionCancel": "取消续费订单",
+  "TenantDataExport": "数据导出",
+  "TenantDataExportList": "查看数据导出",
+  "TenantDataExportCreate": "导出全部数据",
+  "TenantDataExportDownload": "下载数据导出文件",
   "ExportTaskAudit": "查看全部导出任务",
   "UserResetMfa": "重置二次验证"
 }

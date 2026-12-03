@@ -9,12 +9,7 @@
   --danger: #b42318;
 
   font-family:
-    Inter,
-    'PingFang SC',
-    'Microsoft YaHei',
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
+    Inter, 'PingFang SC', 'Microsoft YaHei', system-ui, -apple-system, BlinkMacSystemFont,
     sans-serif;
   line-height: 1.5;
   color: var(--text);
@@ -379,6 +374,11 @@ textarea {
   color: var(--text-muted);
 }
 
+.form-grid .email-state {
+  margin-left: 6px;
+  color: var(--text-muted);
+}
+
 .form-grid .primary-btn {
   grid-column: 1 / -1;
   justify-self: start;
@@ -450,10 +450,12 @@ textarea {
 }
 
 @media (max-width: 900px) {
+  /* 改成单列后各栏上下排开，不再需要撑满整块的最小高度，否则空的栏会留下大片空白。 */
   .docs-layout,
   .member-center,
   .notice-layout {
     grid-template-columns: 1fr;
+    min-height: 0;
   }
 
   .docs-sidebar,
@@ -532,6 +534,14 @@ textarea {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 12px;
+}
+
+/* 放在 .news-detail 之后：两者都写了 padding，后写的才生效。 */
+@media (max-width: 640px) {
+  /* 手机上正文（文档、文章、协议）左右留白收窄，让每行能放下更多字。 */
+  .markdown-body {
+    padding: 20px 16px;
+  }
 }
 
 .pager {

@@ -377,11 +377,15 @@ func (s *sTenant) getDefaultMenuSeedRows(ctx context.Context) ([]menuseed.Tenant
 	return rows, nil
 }
 
+// tenantAdminFieldPermissions 是新租户内置管理员角色的字段权限：字段目录里默认隐藏的员工邮箱、手机号对管理员可见可编辑，
+// 管理员没有隐藏字段，开箱就能导出全部数据，不依赖套餐里有没有角色管理菜单。
+var tenantAdminFieldPermissions = []string{"system:user.email:editable", "system:user.phone:editable"}
+
 func (s *sTenant) initTenantAccess(ctx context.Context, tx gdb.TX, tenantId string, packageMenuIds []int64, defaultMenus []menuseed.TenantMenuSeedRow, adminUserId, actorUserId int64) error {
 	roleId := utility.GenID()
 	if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{
 		Id: roleId, TenantId: tenantId, Name: "租户管理员", Code: consts.RoleCodeTenantAdmin,
-		IsBuiltin: true, DataScope: 1, Status: 1, Sort: 1,
+		IsBuiltin: true, DataScope: 1, FieldPermissions: gjson.New(tenantAdminFieldPermissions), Status: 1, Sort: 1,
 		Remark: "租户初始化默认管理员角色", CreatedBy: actorUserId,
 	}).Insert(); err != nil {
 		return fmt.Errorf("创建租户管理员角色失败: %w", err)

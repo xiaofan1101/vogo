@@ -50,11 +50,12 @@ func replaceMemberPasswordResetCaptcha(t *testing.T, verify func(context.Context
 }
 
 type memberResetFixture struct {
-	status       int
-	localLogin   bool
-	email        string
-	phone        string
-	identityStat string
+	status        int
+	localLogin    bool
+	email         string
+	emailVerified bool
+	phone         string
+	identityStat  string
 }
 
 // createMemberResetFixture 在默认租户建一个会员；phone 非空时再建一条手机号身份。返回会员 ID 和用户名。
@@ -69,8 +70,12 @@ func createMemberResetFixture(ctx context.Context, tx gdb.TX, in memberResetFixt
 		return 0, "", err
 	}
 	username := fmt.Sprintf("reset_member_%d", id)
-	if _, err := dao.TenantMember.Ctx(ctx).TX(tx).Data(do.TenantMember{Id: id, TenantId: consts.DefaultTenantId, UserId: userID, Username: username,
-		Password: string(hash), Email: in.email, Status: in.status, LocalLoginEnabled: in.localLogin}).Insert(); err != nil {
+	data := do.TenantMember{Id: id, TenantId: consts.DefaultTenantId, UserId: userID, Username: username,
+		Password: string(hash), Email: in.email, Status: in.status, LocalLoginEnabled: in.localLogin}
+	if in.emailVerified {
+		data.EmailVerifiedAt = gtime.Now()
+	}
+	if _, err := dao.TenantMember.Ctx(ctx).TX(tx).Data(data).Insert(); err != nil {
 		return 0, "", err
 	}
 	if in.phone == "" {
@@ -118,7 +123,8 @@ func TestMemberPasswordResetSendDoesNotRevealMembersPostgres(t *testing.T) {
 			{"sms disabled member", passwordreset.ChannelSMS, &memberResetFixture{status: consts.StatusDisabled, localLogin: true, phone: memberResetPhone()}, false},
 			{"sms no password login", passwordreset.ChannelSMS, &memberResetFixture{status: consts.StatusEnabled, localLogin: false, phone: memberResetPhone()}, false},
 			{"sms unlinked phone", passwordreset.ChannelSMS, &memberResetFixture{status: consts.StatusEnabled, localLogin: true, phone: memberResetPhone(), identityStat: "unlinked"}, false},
-			{"email eligible", passwordreset.ChannelEmail, &memberResetFixture{status: consts.StatusEnabled, localLogin: true, email: "member-reset@example.com"}, true},
+			{"email eligible", passwordreset.ChannelEmail, &memberResetFixture{status: consts.StatusEnabled, localLogin: true, email: "member-reset@example.com", emailVerified: true}, true},
+			{"email unverified", passwordreset.ChannelEmail, &memberResetFixture{status: consts.StatusEnabled, localLogin: true, email: "member-unverified@example.com"}, false},
 			{"email not bound", passwordreset.ChannelEmail, &memberResetFixture{status: consts.StatusEnabled, localLogin: true}, false},
 			{"email unknown account", passwordreset.ChannelEmail, nil, false},
 		}
@@ -204,7 +210,7 @@ func TestMemberPasswordResetByCodePostgres(t *testing.T) {
 		ctx = memberResetContext(ctx)
 		for _, channel := range []string{passwordreset.ChannelSMS, passwordreset.ChannelEmail} {
 			phone := memberResetPhone()
-			memberID, username, err := createMemberResetFixture(ctx, tx, memberResetFixture{status: consts.StatusEnabled, localLogin: true, phone: phone, email: "member-flow@example.com"})
+			memberID, username, err := createMemberResetFixture(ctx, tx, memberResetFixture{status: consts.StatusEnabled, localLogin: true, phone: phone, email: "member-flow@example.com", emailVerified: true})
 			if err != nil {
 				return err
 			}

@@ -143,13 +143,13 @@ watch(open, (val) => {
 
         <!-- Basic information cards -->
         <a-row :gutter="16" class="mb-4">
-          <a-col :span="6">
+          <a-col :sm="6" :xs="12">
             <a-card size="small">
               <div class="text-xs text-gray-400">{{ $t('tenant.common.package') }}</div>
               <div class="mt-1 font-medium">{{ detail.packageName }}</div>
             </a-card>
           </a-col>
-          <a-col :span="6">
+          <a-col :sm="6" :xs="12">
             <a-card size="small">
               <div class="text-xs text-gray-400">{{ $t('tenant.list.expireAt') }}</div>
               <div class="mt-1 font-medium">{{ detail.expireAt }}</div>
@@ -166,14 +166,14 @@ watch(open, (val) => {
               </div>
             </a-card>
           </a-col>
-          <a-col :span="6">
+          <a-col :sm="6" :xs="12">
             <a-card size="small">
               <div class="text-xs text-gray-400">{{ $t('tenant.detail.contact') }}</div>
               <div class="mt-1 font-medium">{{ detail.contactName }}</div>
               <div class="mt-1 text-xs text-gray-500">{{ detail.contactPhone || '\u2014' }}</div>
             </a-card>
           </a-col>
-          <a-col :span="6">
+          <a-col :sm="6" :xs="12">
             <a-card size="small">
               <div class="text-xs text-gray-400">{{ $t('tenant.detail.domain') }}</div>
               <div class="mt-1 font-medium">{{ detail.domain || '\u2014' }}</div>
@@ -184,7 +184,7 @@ watch(open, (val) => {
 
         <!-- Quota progress -->
         <a-row v-if="detail.quotas?.length" :gutter="16" class="mb-4">
-          <a-col v-for="quota in detail.quotas" :key="quota.key" :span="8">
+          <a-col v-for="quota in detail.quotas" :key="quota.key" :sm="8" :xs="24">
             <a-card size="small">
               <div class="flex items-center justify-between">
                 <div class="text-xs text-gray-400">{{ quotaLabelMap[quota.key] || quota.key }}</div>

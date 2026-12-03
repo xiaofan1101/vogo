@@ -22,6 +22,7 @@ const mocked = vi.hoisted(() => ({
   loginApi: vi.fn(),
   registerApi: vi.fn(),
   state: undefined as unknown as Record<string, unknown>,
+  updateProfileApi: vi.fn(),
 }));
 
 vi.mock('../member/use-member', () => ({
@@ -44,16 +45,39 @@ vi.mock('../api', () => ({
   loginApi: mocked.loginApi,
   markMemberNoticesReadApi: vi.fn(),
   registerApi: mocked.registerApi,
-  updateProfileApi: vi.fn(),
+  updateProfileApi: mocked.updateProfileApi,
 }));
 vi.mock('../MemberAuthPanel.vue', () => ({
   default: defineComponent({
     name: 'MemberAuthPanel',
-    setup: () => () => h('div', { class: 'auth-panel-stub' }),
+    props: { authenticated: Boolean, profile: { type: Object, default: undefined } },
+    emits: ['accountDeleted'],
+    setup:
+      (props, { emit }) =>
+      () =>
+        h(
+          'button',
+          {
+            class: 'auth-panel-stub',
+            'data-username': (props.profile as undefined | { username: string })?.username || '',
+            onClick: () => emit('accountDeleted'),
+            type: 'button',
+          },
+          'stub',
+        ),
   }),
 }));
 
-const PROFILE = { balance: 0, points: 0, userId: '1', username: 'alice' };
+const PROFILE = {
+  avatarAttachmentId: '',
+  balance: 0,
+  email: '',
+  emailChangeAvailable: true,
+  emailVerified: false,
+  points: 0,
+  userId: '1',
+  username: 'alice',
+};
 
 async function mountAt(path: string) {
   const { default: MemberPage } = await import('./MemberPage.vue');
@@ -109,6 +133,7 @@ beforeEach(() => {
   fakeSession();
   mocked.loginApi.mockReset();
   mocked.registerApi.mockReset();
+  mocked.updateProfileApi.mockReset();
   mocked.getCaptchaApi.mockReset();
   mocked.getLegalVersionsApi.mockReset();
   mocked.getLegalVersionsApi.mockResolvedValue(LEGAL_VERSIONS);
@@ -282,6 +307,39 @@ describe('portal member page session state', () => {
       username: 'alice',
       ...LEGAL_VERSIONS,
     });
+    // 注册不收集邮箱：邮箱在登录后的账号安全里用验证码绑定。
+    expect(host.querySelector('.auth-box input[type="email"]')).toBeNull();
+    expect(mocked.registerApi.mock.calls[0]![0]).not.toHaveProperty('email');
+  });
+
+  it('shows the email read-only with its verification state and never saves it with the profile', async () => {
+    mocked.updateProfileApi.mockResolvedValue({});
+    mocked.state.profile = { ...PROFILE, email: 'alice@example.com', emailVerified: true };
+    const { host } = await mountAt('/member');
+    const email = host.querySelector<HTMLInputElement>(
+      'input[readonly][title="' + copy.emailHint + '"]',
+    )!;
+    expect(email.value).toBe('alice@example.com');
+    expect(host.querySelector('.email-state')!.textContent?.trim()).toBe(copy.emailVerified);
+
+    host.querySelector('form.form-grid')!.dispatchEvent(new Event('submit'));
+    await vi.waitFor(() => expect(mocked.updateProfileApi).toHaveBeenCalledTimes(1));
+    expect(mocked.updateProfileApi.mock.calls[0]![0]).not.toHaveProperty('email');
+  });
+
+  it('signs the member out and says the account is deleted after self-service deletion', async () => {
+    mocked.state.profile = { ...PROFILE };
+    const { host } = await mountAt('/member');
+    securityTab(host).click();
+    await nextTick();
+    const panel = host.querySelector<HTMLButtonElement>('.auth-panel-stub')!;
+    expect(panel.dataset.username).toBe('alice');
+
+    panel.click();
+    await nextTick();
+
+    expect(mocked.state.profile).toBeUndefined();
+    expect(host.querySelector('.feedback')!.textContent?.trim()).toBe(copy.accountDeleted);
   });
 
   it('labels each history column with what it shows', async () => {

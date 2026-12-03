@@ -1,0 +1,307 @@
+package backup
+
+import (
+	"archive/zip"
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/consts"
+	"vogo/internal/model"
+	"vogo/utility"
+)
+
+func dataExportList(t *testing.T, ctx context.Context) *model.TenantDataExportListOutput {
+	t.Helper()
+	output, err := TenantDataExport().List(ctx, &model.TenantDataExportListInput{Page: 1, PageSize: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return output
+}
+
+func dataExportCreate(t *testing.T, ctx context.Context) string {
+	t.Helper()
+	output, err := TenantDataExport().Create(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if output.Id == "" || output.Status != "queued" {
+		t.Fatalf("a new data export must be queued, got %+v", output)
+	}
+	return output.Id
+}
+
+func requireErrorContains(t *testing.T, err error, want string) {
+	t.Helper()
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("error %v must mention %q", err, want)
+	}
+}
+
+// 租户 A 的导出记录对租户 B 不可见，B 拿到 A 的记录 ID 也不能下载，且提示与记录不存在相同。
+func TestDataExportIsIsolatedBetweenTenantsPostgres(t *testing.T) {
+	f := newDataExportFixture(t)
+	owner := f.user(t, f.tenant, dataExportAllCodes, `["*"]`)
+	id := dataExportCreate(t, owner)
+	f.runQueuedExport(t, id)
+	if got := dataExportList(t, owner); got.Total != 1 || got.Items[0].Id != id || !got.Items[0].Downloadable {
+		t.Fatalf("the owner must see its downloadable export, got %+v", got)
+	}
+	if file, err := TenantDataExport().Download(owner, id); err != nil || file.Path == "" || !strings.HasSuffix(file.FileName, ".zip") {
+		t.Fatalf("the owner must download its export, got %+v %v", file, err)
+	}
+
+	other := f.user(t, f.newTenant(t), dataExportAllCodes, `["*"]`)
+	if got := dataExportList(t, other); got.Total != 0 || len(got.Items) != 0 {
+		t.Fatalf("another tenant must not list the export, got %+v", got)
+	}
+	_, err := TenantDataExport().Download(other, id)
+	requireErrorContains(t, err, "数据导出不存在")
+}
+
+// 三个接口在服务里各自复核按钮权限，不只依赖路由中间件。
+func TestDataExportRequiresItsPermissionCodesPostgres(t *testing.T) {
+	f := newDataExportFixture(t)
+	owner := f.user(t, f.tenant, dataExportAllCodes, `["*"]`)
+	id := dataExportCreate(t, owner)
+	f.runQueuedExport(t, id)
+
+	listOnly := f.user(t, f.tenant, []string{"system:data-export:list"}, `["*"]`)
+	if _, err := TenantDataExport().Create(listOnly); err == nil {
+		t.Fatal("creating a data export requires system:data-export:create")
+	}
+	if _, err := TenantDataExport().Download(listOnly, id); err == nil {
+		t.Fatal("downloading a data export requires system:data-export:download")
+	}
+	nothing := f.user(t, f.tenant, nil, `["*"]`)
+	if _, err := TenantDataExport().List(nothing, &model.TenantDataExportListInput{Page: 1, PageSize: 10}); err == nil {
+		t.Fatal("listing data exports requires system:data-export:list")
+	}
+}
+
+// 平台租户不能使用数据导出：平台数据用数据库级备份保护，导出会带走全部平台管理员的数据。
+func TestDataExportRejectsThePlatformTenantPostgres(t *testing.T) {
+	f := newDataExportFixture(t)
+	platform := bizctx.WithValues(f.ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1})
+	_, err := TenantDataExport().Create(platform)
+	requireErrorContains(t, err, "平台租户")
+	_, err = TenantDataExport().List(platform, &model.TenantDataExportListInput{Page: 1, PageSize: 10})
+	requireErrorContains(t, err, "平台租户")
+	_, err = TenantDataExport().Download(platform, "1")
+	requireErrorContains(t, err, "平台租户")
+}
+
+// 每个租户同时最多一个排队或执行中的导出；完成后可以再导出。数据库唯一索引兜底并发创建。
+func TestDataExportAllowsOneUnfinishedExportPerTenantPostgres(t *testing.T) {
+	f := newDataExportFixture(t)
+	owner := f.user(t, f.tenant, dataExportAllCodes, `["*"]`)
+	id := dataExportCreate(t, owner)
+	_, err := TenantDataExport().Create(owner)
+	requireErrorContains(t, err, "已有进行中的数据导出")
+	_, err = insertSecondDataExportRecord(f, f.tenant)
+	if err == nil {
+		t.Fatal("the unique index must reject a second unfinished export of the same tenant")
+	}
+	f.runQueuedExport(t, id)
+	dataExportCreate(t, owner)
+}
+
+func insertSecondDataExportRecord(f *dataExportFixture, tenant string) (string, error) {
+	id := fmt.Sprint(utility.GenID())
+	_, err := (&sTenantBackup{}).insertDataExportRecord(f.ctx, tenant, id, filepath.Join(f.backupRoot, tenant, id+".zip"), 0, 7)
+	return id, err
+}
+
+// 全平台最多 2 个导出同时执行，其余排队；执行中的完成后下一个才被领取。
+func TestDataExportRunsAtMostTwoAtOncePostgres(t *testing.T) {
+	f := newDataExportFixture(t)
+	ids := []string{}
+	for _, tenant := range []string{f.tenant, f.newTenant(t), f.newTenant(t)} {
+		ids = append(ids, dataExportCreate(t, f.user(t, tenant, dataExportAllCodes, `["*"]`)))
+	}
+	var running []tenantBackupExportJob
+	for range 2 {
+		job, err := (&sTenantBackup{}).claimDataExportJob(f.ctx)
+		if err != nil || job.id == "" {
+			t.Fatalf("a free slot must be claimed: %+v %v", job, err)
+		}
+		running = append(running, job)
+	}
+	if job, err := (&sTenantBackup{}).claimDataExportJob(f.ctx); err != nil || job.id != "" {
+		t.Fatalf("a third export must wait while two are running: %+v %v", job, err)
+	}
+	if _, err := (&sTenantBackup{}).executeExportJob(f.ctx, running[0]); err != nil {
+		t.Fatal(err)
+	}
+	third, err := (&sTenantBackup{}).claimDataExportJob(f.ctx)
+	if err != nil || third.id == "" || third.id == running[0].id || third.id == running[1].id {
+		t.Fatalf("the waiting export must start after a slot frees up: %+v %v (ids %v)", third, err, ids)
+	}
+	for _, job := range []tenantBackupExportJob{running[1], third} {
+		if _, err := (&sTenantBackup{}).executeExportJob(f.ctx, job); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// 到期或宽限期只读的租户仍能创建导出，把自己的数据带走。
+func TestDataExportAllowsExpiredTenantsPostgres(t *testing.T) {
+	f := newDataExportFixture(t)
+	f.exec(t, `UPDATE public.tenant SET expire_at=NOW()-INTERVAL '30 days', grace_days=0 WHERE id=$1`, f.tenant)
+	owner := f.user(t, f.tenant, dataExportAllCodes, `["*"]`)
+	dataExportCreate(t, owner)
+}
+
+// 角色有隐藏字段时不能导出也不能下载：导出包含所有字段，会绕过字段权限。
+func TestDataExportRejectsCallersWithHiddenFieldsPostgres(t *testing.T) {
+	f := newDataExportFixture(t)
+	owner := f.user(t, f.tenant, dataExportAllCodes, `["*"]`)
+	id := dataExportCreate(t, owner)
+	f.runQueuedExport(t, id)
+	hidden := f.user(t, f.tenant, dataExportAllCodes, `[]`)
+	_, err := TenantDataExport().Create(hidden)
+	requireErrorContains(t, err, "隐藏字段")
+	_, err = TenantDataExport().Download(hidden, id)
+	requireErrorContains(t, err, "隐藏字段")
+}
+
+// 导出文件是一个 zip：说明文件、每张表一个 JSON 文件和全部附件原文件；密码哈希、MFA 密钥和令牌哈希不出现在任何文件里，
+// 丢失的附件不影响导出，在说明文件里列出。
+func TestDataExportArchiveContainsTablesAttachmentsAndNoSecretsPostgres(t *testing.T) {
+	f := newDataExportFixture(t)
+	owner := f.user(t, f.tenant, dataExportAllCodes, `["*"]`)
+	secrets := []string{
+		fmt.Sprintf("$2a$10$exportPasswordHash%d", utility.GenID()),
+		fmt.Sprintf("EXPORTMFASECRET%d", utility.GenID()),
+		fmt.Sprintf("exporttokenhash%d", utility.GenID()),
+	}
+	f.exec(t, `INSERT INTO shared.admin_user (id,tenant_id,username,password,real_name,status,mfa_secret,mfa_enabled_at)
+		VALUES ($1,$2,$3,$4,'带密钥的账号',1,$5,NOW())`, utility.GenID(), f.tenant, fmt.Sprintf("secret_%d", utility.GenID()), secrets[0], secrets[1])
+	f.exec(t, `INSERT INTO shared.open_api_token (id,tenant_id,name,token_key,secret_hash,role_id) VALUES ($1,$2,'导出测试令牌',$3,$4,1)`,
+		utility.GenID(), f.tenant, fmt.Sprintf("tk%d", utility.GenID()), secrets[2])
+	content := []byte("attachment bytes for the data export")
+	present := f.attachment(t, "合同.txt", content, true)
+	missing := f.attachment(t, "lost-file.txt", []byte("gone"), false)
+
+	id := dataExportCreate(t, owner)
+	job := f.runQueuedExport(t, id)
+	record := backupTestRecord(t, f.ctx, job)
+	if record.Status != "success" || record.Size <= 0 || record.ExpiresAt == nil {
+		t.Fatalf("the export must succeed with a size and an expiry, got %+v", record)
+	}
+	entries := readDataExportZip(t, record.Path)
+
+	readme := string(entries["README.md"])
+	for _, want := range []string{f.tenant, "不能用于恢复", "lost-file.txt", "shared.admin_user", "password"} {
+		if !strings.Contains(readme, want) {
+			t.Fatalf("README must mention %q:\n%s", want, readme)
+		}
+	}
+	for _, name := range []string{"tables/public.tenant.json", "tables/public.tenant_order.json", "tables/shared.admin_user.json", "tables/shared.sys_attachment.json"} {
+		var rows []map[string]any
+		if err := json.Unmarshal(entries[name], &rows); err != nil {
+			t.Fatalf("%s must be a JSON array: %v", name, err)
+		}
+	}
+	var users []map[string]any
+	_ = json.Unmarshal(entries["tables/shared.admin_user.json"], &users)
+	if len(users) != 2 {
+		t.Fatalf("both tenant users must be exported, got %d", len(users))
+	}
+	for _, user := range users {
+		for _, column := range []string{"password", "mfa_secret", "mfa_recovery_codes"} {
+			if _, ok := user[column]; ok {
+				t.Fatalf("stripped column %s is still present", column)
+			}
+		}
+	}
+	attachment := entries[fmt.Sprintf("attachments/%d_合同.txt", present)]
+	if !bytes.Equal(attachment, content) {
+		t.Fatalf("attachment bytes must be copied as-is, got %q (entries %v)", attachment, entryNames(entries))
+	}
+	for name := range entries {
+		if strings.HasPrefix(name, fmt.Sprintf("attachments/%d_", missing)) {
+			t.Fatalf("a missing attachment must not produce an entry: %s", name)
+		}
+	}
+	for name, data := range entries {
+		for _, secret := range secrets {
+			if bytes.Contains(data, []byte(secret)) {
+				t.Fatalf("secret value leaked into %s", name)
+			}
+		}
+	}
+}
+
+// 过了保留期的导出由清理任务删除文件，记录标记为已过期，不能再下载。
+func TestDataExportCleanupRemovesExpiredFilesPostgres(t *testing.T) {
+	f := newDataExportFixture(t)
+	owner := f.user(t, f.tenant, dataExportAllCodes, `["*"]`)
+	id := dataExportCreate(t, owner)
+	job := f.runQueuedExport(t, id)
+	path := backupTestRecord(t, f.ctx, job).Path
+	if _, err := os.Stat(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := TenantDataExport().CleanupExpired(f.ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatal("an export inside its retention period must be kept")
+	}
+	f.exec(t, `UPDATE public.tenant_backup_record SET expires_at=NOW()-INTERVAL '1 minute' WHERE id=$1`, id)
+	if _, err := TenantDataExport().Download(owner, id); err == nil || !strings.Contains(err.Error(), "过期") {
+		t.Fatalf("an export past its retention period must not be downloaded: %v", err)
+	}
+	if err := TenantDataExport().CleanupExpired(f.ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("the expired file must be deleted: %v", err)
+	}
+	if record := backupTestRecord(t, f.ctx, job); record.Status != "expired" {
+		t.Fatalf("the record must be marked expired, got %s", record.Status)
+	}
+	if got := dataExportList(t, owner); got.Total != 1 || got.Items[0].Status != "expired" || got.Items[0].Downloadable {
+		t.Fatalf("the list must show the expired export, got %+v", got)
+	}
+}
+
+func readDataExportZip(t *testing.T, path string) map[string][]byte {
+	t.Helper()
+	reader, err := zip.OpenReader(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	entries := map[string][]byte{}
+	for _, file := range reader.File {
+		stream, err := file.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := io.ReadAll(stream)
+		_ = stream.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		entries[file.Name] = data
+	}
+	return entries
+}
+
+func entryNames(entries map[string][]byte) []string {
+	names := make([]string, 0, len(entries))
+	for name := range entries {
+		names = append(names, name)
+	}
+	return names
+}

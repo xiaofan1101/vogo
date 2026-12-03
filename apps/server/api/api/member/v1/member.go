@@ -3,8 +3,7 @@ package v1
 import "github.com/gogf/gf/v2/frame/g"
 
 type UpdateProfileReq struct {
-	g.Meta             `path:"/member/profile/update" method:"post" tags:"会员中心" summary:"更新会员资料"`
-	Email              string `json:"email" v:"max-length:160#邮箱不能超过160个字符"`
+	g.Meta             `path:"/member/profile/update" method:"post" tags:"会员中心" summary:"更新会员资料（邮箱在账号安全里用验证码更换）"`
 	Nickname           string `json:"nickname" v:"max-length:100"`
 	RealName           string `json:"realName" v:"max-length:100"`
 	AvatarAttachmentId int64  `json:"avatarAttachmentId"`

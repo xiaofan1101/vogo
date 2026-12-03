@@ -48,7 +48,7 @@ SECRET = {'password','passwordHash','secretHash','token','accessToken','refreshT
 AUDIT = {'createdAt','updatedAt','deletedAt','createdBy','updatedBy','deletedBy','createdByName','updatedByName','deletedByName'}
 # Transport parameters are not business field writes/queries.
 CONTROL = {'filters','keyword','query','search','sortBy','sortOrder','orderBy','order','limit','offset','cursor','format','strategy','force','action','mode','nameLike','targetEnvironmentId','sourceNamespaceId','file','confirm','requestId','operation','waitSeconds'}
-COLUMN_ALIAS = {'enabled':'status','environmentId':'runtime_environment_id','avatarAttachmentId':'avatar_attachment_id','triggerType':'schedule_type','until':'silenced_until','draining':'status'}
+COLUMN_ALIAS = {'emailVerified':'email_verified_at','enabled':'status','environmentId':'runtime_environment_id','avatarAttachmentId':'avatar_attachment_id','triggerType':'schedule_type','until':'silenced_until','draining':'status'}
 FIELD_DEFAULTS = {('system:user','email'):'hidden',('system:user','phone'):'hidden'}
 SENSITIVE = {'email','phone','realName','birthday','balance','points','address','registerIp','ip','clientIp','userAgent','requestBody','responseBody','content','payload','handlerParams','configurations','snapshot','diff','beforeData','afterData'}
 
@@ -245,6 +245,8 @@ SOURCES={
  'confirmedByName':['system:user.username'],
  'updatedByName':['system:user.realName','system:user.username'],
  'deletedByName':['system:user.realName','system:user.username'],
+ # 邮箱是否已验证跟随邮箱：看不到邮箱的角色也看不到它的验证状态。
+ 'emailVerified':['member:tenant-member.email'],
 }
 for owner,info in RESOURCES.items():
  for key,field in info['fields'].items():

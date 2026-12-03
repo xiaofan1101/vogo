@@ -89,6 +89,12 @@ const routes: RouteRecordRaw[] = [
         meta: { icon: 'lucide:badge-check', title: 'navigation.MySubscription' },
       },
       {
+        name: 'TenantDataExport',
+        path: '/system/data-export',
+        component: () => import('#/views/system/data-export/index.vue'),
+        meta: { icon: 'lucide:database-backup', title: 'navigation.TenantDataExport' },
+      },
+      {
         name: 'QueueManagement',
         path: '/system/queue',
         component: () => import('#/views/system/queue/index.vue'),

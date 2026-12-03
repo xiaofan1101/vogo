@@ -348,7 +348,20 @@ async function reloadAfterGroup() {
           </template>
           <template v-else-if="column.key === 'contactInfo'">
             <div>{{ record.phone || '—' }}</div>
-            <div class="text-xs text-gray-500">{{ record.email || '—' }}</div>
+            <div class="text-xs text-gray-500">
+              {{ record.email || '—' }}
+              <a-tag
+                v-if="record.email"
+                :color="record.emailVerified ? 'green' : 'default'"
+                class="ml-1"
+              >
+                {{
+                  record.emailVerified
+                    ? $t('member.list.emailVerified')
+                    : $t('member.list.emailUnverified')
+                }}
+              </a-tag>
+            </div>
           </template>
           <template v-else-if="column.dataIndex === 'status'">
             <TableStatusSwitch

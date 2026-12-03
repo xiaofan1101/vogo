@@ -173,6 +173,7 @@ type MemberItem struct {
 	Username           string `json:"username"`
 	Phone              string `json:"phone"`
 	Email              string `json:"email"`
+	EmailVerified      bool   `json:"email_verified"`
 	Nickname           string `json:"nickname"`
 	RealName           string `json:"real_name"`
 	AvatarAttachmentId int64  `json:"avatar_attachment_id"`
@@ -325,7 +326,6 @@ type MemberPortalRegisterInput struct {
 	Host     string
 	Username string
 	Password string
-	Email    string
 	Nickname string
 	RealName string
 	Birthday string
@@ -368,6 +368,7 @@ type MemberPortalProfileOutput struct {
 	Username           string `json:"username"`
 	Phone              string `json:"phone"`
 	Email              string `json:"email"`
+	EmailVerified      bool   `json:"email_verified"`
 	Nickname           string `json:"nickname"`
 	RealName           string `json:"real_name"`
 	AvatarAttachmentId int64  `json:"avatar_attachment_id"`
@@ -382,4 +383,6 @@ type MemberPortalProfileOutput struct {
 	RegisterAt         string `json:"register_at"`
 	RegisterIp         string `json:"register_ip"`
 	SessionVersion     int64  `json:"-"`
+	// EmailChangeAvailable 表示平台邮件服务可用，会员中心可以更换邮箱。
+	EmailChangeAvailable bool `json:"-"`
 }

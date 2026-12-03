@@ -53,6 +53,8 @@ export namespace MemberApi {
     username: string;
     phone: string;
     email: string;
+    /** 邮箱是否经会员验证；后台修改邮箱后需要会员重新验证。 */
+    emailVerified: boolean;
     nickname: string;
     realName: string;
     avatarAttachmentId: string;

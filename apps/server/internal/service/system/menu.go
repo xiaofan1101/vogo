@@ -218,7 +218,7 @@ func menusVisibleInMode(rows []menuRow, mode string) []menuRow {
 	return visible
 }
 
-// menusVisibleForTenant 对平台租户去掉租户基础菜单「我的套餐」：平台没有套餐和到期，这个页面只给普通租户用。
+// menusVisibleForTenant 对平台租户去掉租户基础菜单（「我的套餐」「数据导出」）：平台没有套餐和到期，平台数据用数据库级备份保护，这些页面只给普通租户用。
 func menusVisibleForTenant(rows []menuRow, tenantId string) []menuRow {
 	if tenantId != consts.DefaultTenantId {
 		return rows

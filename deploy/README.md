@@ -455,7 +455,7 @@ docker compose up -d server             # 换的是 vogo_app 或 vogo_ddl 时
 cd /opt/vogo
 install -d -m 700 /etc/vogo /var/backups/vogo
 install -m 600 backup/vogo-backup.env.example /etc/vogo/backup.env
-vi /etc/vogo/backup.env      # 确认 BACKUP_DIR 和 FILES_DIR（默认 /var/backups/vogo、/opt/vogo/data/server）
+vi /etc/vogo/backup.env      # Docker 部署：启用文件中 FILES_DIR、FILES_SUBDIRS、PG_CONTAINER 三行（见下表）
 install -m 644 backup/vogo-backup.service backup/vogo-backup.timer /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now vogo-backup.timer
@@ -479,11 +479,12 @@ systemctl list-timers vogo-backup.timer    # 下一次触发时间
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
 | `BACKUP_DIR` | 必填 | 备份根目录 |
-| `FILES_DIR` | 必填 | Server 数据目录，即 `<数据目录>/server` |
-| `FILES_SUBDIRS` | `upload tenant-backups` | `FILES_DIR` 下要打包的子目录，必须都存在 |
-| `PG_CONTAINER` | `vogo-postgres-1` | PostgreSQL 容器名（compose 项目名 `vogo` + 服务名 `postgres` + 序号） |
+| `FILES_DIR` | 必填 | Server 数据目录：Docker 部署是 `<数据目录>/server`（`/opt/vogo/data/server`），物理机是 `/var/lib/vogo` |
+| `FILES_SUBDIRS` | `resource tenant-backups` | `FILES_DIR` 下要打包的子目录，必须都存在。Docker 部署设为 `upload tenant-backups` |
+| `PG_CONTAINER` | 空 | PostgreSQL 容器名。空表示宿主机上的 PostgreSQL（物理机部署，见 15.10）；Docker 部署设为 `vogo-postgres-1`（compose 项目名 `vogo` + 服务名 `postgres` + 序号） |
+| `PG_OS_USER` | `postgres` | `PG_CONTAINER` 为空时，经 `runuser` 执行 `pg_dump` 等命令的操作系统用户 |
 | `PG_DATABASE` | `vogo` | 要备份的库 |
-| `PG_USER` | `postgres` | 容器内本地连接的数据库用户，不需要密码 |
+| `PG_USER` | `postgres` | 经本地套接字连接的数据库用户，不需要密码 |
 | `KEEP_DAILY` | `7` | 每日备份保留几个日期，至少 1 |
 | `KEEP_WEEKLY` | `4` | 另外保留几个周备份，可为 0 |
 | `LOG_FILE` | `$BACKUP_DIR/vogo-backup.log` | 日志文件 |
@@ -548,6 +549,7 @@ mv /var/backups/vogo/vogo-20261203-101500 /var/backups/vogo/keep-before-upgrade-
 
 ```bash
 cd /opt/vogo
+export PG_CONTAINER=vogo-postgres-1   # 数据库在容器里；脚本默认连宿主机上的 PostgreSQL
 B=$(ls -d /var/backups/vogo/vogo-[0-9]* | sort | tail -n 1); echo "$B"   # 最新一份（不匹配日志文件）
 D=vogo_drill_$(date +%Y%m%d)
 
@@ -581,6 +583,7 @@ rm -rf /var/tmp/vogo-drill-files /tmp/drill-counts.tsv /tmp/live-counts.tsv
 
 ```bash
 cd /opt/vogo
+export PG_CONTAINER=vogo-postgres-1   # 数据库在容器里；脚本默认连宿主机上的 PostgreSQL
 B=/var/backups/vogo/vogo-20261203-030000           # 选定要恢复的备份
 TS=$(date +%Y%m%d%H%M%S)
 
@@ -626,6 +629,7 @@ docker compose up -d
 
    ```bash
    cd /opt/vogo
+   export PG_CONTAINER=vogo-postgres-1   # 数据库在容器里；脚本默认连宿主机上的 PostgreSQL
    B=/var/backups/vogo/vogo-20261203-030000
    ./backup/vogo-restore.sh database "$B" vogo_restored
    docker compose exec postgres psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
@@ -1107,17 +1111,14 @@ journalctl -u vogo-healthcheck -p warning --since today   # 只看失败和告�
 
 ### 15.10 整库备份与恢复
 
-备份脚本、保留规则和演练要求与第 7、8 节相同。区别是 PostgreSQL 在宿主机上：`PG_CONTAINER` 设为空时，
-脚本以 root 运行、经 `runuser -u postgres` 在本机执行 `pg_dump`/`pg_restore`/`psql`，不需要数据库密码。
+备份脚本、保留规则和演练要求与第 7、8 节相同。区别是 PostgreSQL 在宿主机上，这正是脚本的默认设置：`PG_CONTAINER`
+为空，脚本以 root 运行、经 `runuser -u postgres` 在本机执行 `pg_dump`/`pg_restore`/`psql`，不需要数据库密码；
+附件目录默认打包 `resource` 和 `tenant-backups`。第 8、9 节命令里的 `export PG_CONTAINER=vogo-postgres-1` 在物理机上不要执行。
 
 ```bash
 install -d -m 700 /var/backups/vogo
 install -m 600 /opt/vogo/backup/vogo-backup.env.example /etc/vogo/backup.env
-vi /etc/vogo/backup.env
-#   BACKUP_DIR=/var/backups/vogo
-#   FILES_DIR=/var/lib/vogo
-#   FILES_SUBDIRS="resource tenant-backups"
-#   PG_CONTAINER=
+vi /etc/vogo/backup.env      # 模板默认就是物理机部署：BACKUP_DIR=/var/backups/vogo、FILES_DIR=/var/lib/vogo
 install -m 644 /opt/vogo/backup/vogo-backup.service /opt/vogo/backup/vogo-backup.timer /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now vogo-backup.timer
@@ -1127,7 +1128,6 @@ systemctl start vogo-backup.service && systemctl status vogo-backup.service --no
 恢复按 9.1 的顺序，命令换成本机版本：
 
 ```bash
-export PG_CONTAINER=
 B=/var/backups/vogo/vogo-20261203-030000
 TS=$(date +%Y%m%d%H%M%S)
 /opt/vogo/backup/vogo-restore.sh database "$B" vogo_restored
@@ -1191,3 +1191,110 @@ curl -fsS https://<主域名>/api/v1/health && echo
 
 迁移失败或新版本有严重问题时，换回 `vogo-server.prev`，并用 `keep-before-upgrade-<新版本>` 按 15.10 恢复；
 迁移已执行时不要让旧程序直接连上去运行（它会因数据库比程序新而拒绝启动）。
+
+### 15.13 监控与链路追踪
+
+两项都在 `config.yaml` 里配置：Prometheus 指标端点（`metrics`）在模板里已开启、只监听本机；OpenTelemetry
+链路追踪（`tracing`）默认关闭。配置有误（地址格式、抽样比例、令牌长度等）时 Server 拒绝启动，原因写在 journal 里。
+
+**指标端点**
+
+`metrics.address`（默认 `127.0.0.1:9464`）是单独的监听，提供 `GET /metrics`：不在 8888 上，不经过 Caddy/Nginx，
+防火墙也不用放行（入站仍只开 80、443）。端口被占用时 Server 启动失败（「指标端点监听 … 失败」）。
+
+```bash
+curl -fsS http://127.0.0.1:9464/metrics | grep -E '^(http_server_request_total|go_goroutines|process_resident_memory_bytes)'
+```
+
+| 指标 | 含义 |
+| --- | --- |
+| `http_server_request_total` | 处理完的请求数，标签 `http_route`、`http_request_method`、`http_response_status_code`、`error_code` 等 |
+| `http_server_request_duration_milliseconds_total` | 请求耗时合计（毫秒），标签同上；除以请求数得到按路由的平均耗时 |
+| `http_server_request_duration_milliseconds_bucket` | 请求耗时直方图（毫秒），用于算分位数；GoFrame 的直方图不带路由标签，只有整体分布 |
+| `http_server_request_active` | 正在处理的请求数 |
+| `http_server_request_body_size_bytes_total`、`http_server_response_body_size_bytes_total` | 请求、响应字节数 |
+| `go_*` | Go 运行时：协程数、GC 暂停、堆内存等 |
+| `process_*` | 进程：CPU 时间、常驻内存、打开的文件数、启动时间 |
+| `target_info` | `service_name`（`tracing.serviceName`）和 `service_version`（程序版本） |
+
+`http_route` 是注册路由的模式串（例如 `/api/v1/member/profile`）；静态文件（前端资源）记为 `static`，
+没有匹配路由的请求（前端页面回退、接口 404、缺失的静态资源）记为 `unmatched`。非标准的请求方法记为 `_OTHER`，
+请求头 Host 不进标签，因此扫描器请求再多随机路径、Host 和方法名也不会产生新序列。
+指标端点自己的请求不经过主 Server，不计入上面的 HTTP 指标。
+
+本机 Prometheus 的抓取配置（`prometheus.yml`）和常用查询：
+
+```yaml
+scrape_configs:
+  - job_name: vogo
+    static_configs:
+      - targets: ["127.0.0.1:9464"]
+```
+
+```promql
+sum by (http_route) (rate(http_server_request_total[5m]))                                        # 每秒请求数
+sum by (http_route) (rate(http_server_request_total{http_response_status_code=~"5.."}[5m]))      # 每秒 5xx
+sum by (http_route) (rate(http_server_request_duration_milliseconds_total[5m]))
+  / sum by (http_route) (rate(http_server_request_total[5m]))                                    # 平均耗时（毫秒）
+histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_milliseconds_bucket[5m])))  # 整体 P95
+```
+
+由其他机器上的 Prometheus 抓取时，端点必须带令牌：
+
+1. `openssl rand -hex 32` 生成令牌，写进 `/etc/vogo/vogo.env` 的 `VOGO_METRICS_TOKEN=`。
+2. `config.yaml` 的 `metrics.address` 改成本机的内网地址，例如 `10.0.0.5:9464`。不要监听公网地址：令牌经 HTTP 明文传输，
+   跨公网抓取要走 VPN 或专线。
+3. 防火墙只放行 Prometheus 所在机器访问该端口，例如 `ufw allow from <Prometheus 地址> to any port 9464 proto tcp`。
+4. `systemctl restart vogo-server`。监听地址不是 `127.0.0.1`、`::1` 而没有设置令牌，或令牌不足 32 个字符时，Server 拒绝启动。
+5. Prometheus 带上令牌（令牌文件只放令牌本身，属主 prometheus，权限 600）：
+
+```yaml
+scrape_configs:
+  - job_name: vogo
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/vogo-metrics-token
+    static_configs:
+      - targets: ["10.0.0.5:9464"]
+```
+
+设置了令牌时，本机抓取也要带上。令牌不写日志，比对耗时与令牌内容无关；不带或带错返回 401。
+
+**链路追踪**
+
+Server 经 OTLP/HTTP 把 span 发给本机的 OpenTelemetry Collector 或 Jaeger（两者都接收 OTLP/HTTP，默认端口 4318）：
+
+1. 在本机安装并启动 Collector 或 Jaeger，让它的 OTLP/HTTP 接收端监听 `127.0.0.1:4318`；Jaeger 的界面（16686）同样只监听本机
+   或用防火墙挡住，用 SSH 隧道查看：`ssh -L 16686:127.0.0.1:16686 <服务器>`。
+2. `config.yaml` 设 `tracing.enabled: true`；`tracing.endpoint` 默认 `http://127.0.0.1:4318/v1/traces`，接收端在别处时改成它的完整地址。
+3. `systemctl restart vogo-server`，journal 里出现「OpenTelemetry 链路追踪已开启」。上报失败只记警告日志，不影响请求。
+
+要转发到云厂商的链路服务时，推荐由本机 Collector 持有厂商的地址和密钥再转发。也可以让 Server 直接上报：`tracing.endpoint`
+填厂商的 OTLP/HTTP 地址，鉴权请求头写进 `/etc/vogo/vogo.env`，例如 `OTEL_EXPORTER_OTLP_TRACES_HEADERS=authorization=Bearer%20<令牌>`
+（OpenTelemetry 标准变量，值里的空格写成 `%20`）。
+
+采样和范围：
+
+- 只记录 HTTP 请求链路：请求入口按 `tracing.sampleRatio`（默认 0.1，约十分之一的请求）抽样，同一请求里的数据库、Redis
+  操作跟随入口的决定。定时任务、队列等后台任务不产生 trace。
+- 不读取请求带来的 `traceparent`、`baggage` 请求头：每个请求都从新的 trace 开始，客户端不能强制采样，也不能指定 traceId。
+- 退出时（`systemctl stop`）最多等 5 秒把还没发出的 span 发完。
+
+导出前按白名单脱敏（`apps/server/internal/observability/redact.go`），不在白名单里的属性一律去掉：
+
+| 内容 | 处理 |
+| --- | --- |
+| 请求头、响应头（`Authorization`、`Cookie`、`Set-Cookie` 等） | 去掉 |
+| 请求 URL、作为 span 名的 URL | 只保留路径，去掉查询参数、片段和主机 |
+| baggage | 去掉 |
+| SQL（`db.statement`，带参数）、连接串（`db.link`） | 去掉；保留 `db.type`、`db.host`、`db.port`、`db.name`、`db.user`、耗时和影响行数 |
+| Redis 命令参数 | 去掉；保留命令名和耗时 |
+| 错误详情（span 状态描述；数据库错误里带 SQL 和参数） | 去掉，只保留「出错」状态 |
+| 请求体、响应体 | GoFrame 不记录；即使将来记录，也不在白名单里 |
+
+日志里的两个 trace id：
+
+- `traceId`：请求的 `X-Request-Id`。客户端带了合法的值就沿用，否则由 Server 生成，并在响应头 `X-Request-Id` 里返回，
+  用来对照用户报障和反向代理日志。
+- `TraceId`：OpenTelemetry 的 traceId（32 位十六进制），GoFrame 自动写进日志。开启链路追踪后，被抽中的请求可以用它在
+  Jaeger 或链路后端里查到对应的 trace；没被抽中的请求也有 `TraceId`，但后端里查不到。

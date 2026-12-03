@@ -123,10 +123,12 @@ func TenantResolver(r *ghttp.Request) {
 	}
 }
 
-// readOnlyAllowedRoutes 是已过期、宽限期租户仍可执行的写操作：申请续费和取消自己的续费申请，否则只读的租户无法自助续费。
+// readOnlyAllowedRoutes 是已过期、宽限期租户仍可执行的写操作：申请续费和取消自己的续费申请，否则只读的租户无法自助续费；
+// 创建数据导出，到期不续费的租户也能把自己的数据带走（下载是 GET，本来就不受只读限制）。
 var readOnlyAllowedRoutes = map[string]bool{
 	"POST /admin/subscription/renew":        true,
 	"POST /admin/subscription/order/cancel": true,
+	"POST /admin/data-export/create":        true,
 }
 
 func allowedWhileReadOnly(method, path string) bool {

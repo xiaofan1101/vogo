@@ -201,7 +201,8 @@ else
   printf 'SKIP: docker compose is unavailable; compose validation not run\n'
 fi
 
-# ---- 物理机模式备份：PG_CONTAINER 为空时以 PG_OS_USER 在宿主机上执行 pg_dump，不调用 docker ----
+# ---- 物理机模式备份：不设 PG_CONTAINER、FILES_SUBDIRS 时默认就是宿主机 PostgreSQL（以 PG_OS_USER 执行 pg_dump）
+# 和 resource、tenant-backups 两个目录，不调用 docker ----
 host_bin="$WORK/host-bin"
 host_files="$WORK/host-files"
 mkdir -p "$host_bin" "$WORK/host-backups" "$host_files/resource/upload/default" "$host_files/tenant-backups"
@@ -233,8 +234,8 @@ echo "docker must not be called in host mode" >&2
 exit 9
 FAKE
 chmod +x "$host_bin"/*
-if ! FAKE_CALLS="$WORK/host-calls" PATH="$host_bin:$PATH" PG_CONTAINER='' PG_OS_USER="$(id -un)" \
-  BACKUP_DIR="$WORK/host-backups" FILES_DIR="$host_files" FILES_SUBDIRS="resource tenant-backups" \
+if ! env -u PG_CONTAINER -u FILES_SUBDIRS FAKE_CALLS="$WORK/host-calls" PATH="$host_bin:$PATH" PG_OS_USER="$(id -un)" \
+  BACKUP_DIR="$WORK/host-backups" FILES_DIR="$host_files" \
   "$BACKUP_SCRIPT" >"$WORK/host-backup.out" 2>&1; then
   cat "$WORK/host-backup.out" >&2
   fail "host-mode backup must succeed"

@@ -12,8 +12,8 @@ import (
 type TenantBackupRecord struct {
 	Id            string      `json:"id"              orm:"id"              description:""`
 	TenantId      string      `json:"tenant_id"       orm:"tenant_id"       description:""`
-	Type          string      `json:"type"            orm:"type"            description:""`
-	Status        string      `json:"status"          orm:"status"          description:"状态: queued/running/success/failed"`
+	Type          string      `json:"type"            orm:"type"            description:"类型: manual 平台人工备份/archive 删除前归档/data_export 租户自助数据导出"`
+	Status        string      `json:"status"          orm:"status"          description:"状态: queued/running/success/failed/expired（expired 仅数据导出，文件已按保留期清理）"`
 	Path          string      `json:"path"            orm:"path"            description:""`
 	Size          int64       `json:"size"            orm:"size"            description:""`
 	Error         string      `json:"error"           orm:"error"           description:""`
@@ -30,4 +30,5 @@ type TenantBackupRecord struct {
 	NextAttemptAt *gtime.Time `json:"next_attempt_at" orm:"next_attempt_at" description:"下一次可领取时间"`
 	StartedAt     *gtime.Time `json:"started_at"      orm:"started_at"      description:"最近一次执行开始时间"`
 	FinishedAt    *gtime.Time `json:"finished_at"     orm:"finished_at"     description:"最终完成时间"`
+	ExpiresAt     *gtime.Time `json:"expires_at"      orm:"expires_at"      description:"数据导出文件和下载资格的到期时间；仅 data_export 有值"`
 }

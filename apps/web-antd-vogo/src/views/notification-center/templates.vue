@@ -193,7 +193,7 @@ onMounted(load);
       @after-close="form = undefined"
     >
       <a-form v-if="form" layout="vertical" class="mt-4">
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <a-form-item :label="t('templateName')" required>
             <a-input v-model:value="form.name" :maxlength="100" />
 </a-form-item><a-form-item :label="t('templateCode')" required>

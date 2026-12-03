@@ -242,6 +242,7 @@ describe('list display consistency', () => {
       'views/member/notice/index.vue': 'operations.member.sentAt',
       'views/member/points-log/index.vue': 'operations.member.changedAt',
       'views/notification-center/sms-log.vue': 'operations.sms.requestedAt',
+      'views/system/data-export/index.vue': 'system.dataExport.submittedAt',
       'views/system/export-task/index.vue': 'operations.export.submittedAt',
       'views/tenant/backup/index.vue': 'tenant.backup.submittedAt',
     };

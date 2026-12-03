@@ -269,7 +269,7 @@ onMounted(load);
           </a-radio-group>
         </a-form-item>
         <template v-if="form.channel === 'email'">
-          <div class="grid grid-cols-2 gap-x-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
             <a-form-item :label="t('smtpHost')" required>
               <a-input v-model:value="form.host" autocomplete="off" />
             </a-form-item>

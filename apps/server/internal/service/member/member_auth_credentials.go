@@ -22,7 +22,7 @@ import (
 
 func memberOperationAction(action string) bool {
 	switch action {
-	case "bind", "unbind", "bind_phone", "change_phone", "unbind_phone", "set_password":
+	case "bind", "unbind", "bind_phone", "change_phone", "unbind_phone", "set_password", "change_email", "unbind_email", "delete_account":
 		return true
 	}
 	return false
@@ -38,7 +38,23 @@ func memberIssueOperationTx(ctx context.Context, tx gdb.TX, auth model.MemberPor
 	err = dbmodel.RequireOne(dao.TenantMemberOperationGrant.Ctx(ctx).TX(tx).Data(do.TenantMemberOperationGrant{Id: utility.GenID(), TenantId: auth.TenantId, MemberId: auth.MemberId, SessionVersion: auth.SessionVersion, SessionHash: memberoauth.Hash(auth.SessionId), ProofHash: memberoauth.Hash(proof), Action: action, SourceKind: source, SourceId: sourceID, TargetHash: target, ExpiresAt: memberSafeExpiry(time.Now(), 300)}).Insert())
 	return proof, err
 }
+
+// memberConsumeOperationTx 核对并消费一次性操作许可。
 func memberConsumeOperationTx(ctx context.Context, tx gdb.TX, auth model.MemberPortalAuthenticatedInput, proof, action string) (entity.TenantMemberOperationGrant, error) {
+	grant, err := memberCheckOperationTx(ctx, tx, auth, proof, action)
+	if err != nil {
+		return grant, err
+	}
+	return grant, memberMarkOperationConsumedTx(ctx, tx, auth.TenantId, grant.Id)
+}
+
+// memberMarkOperationConsumedTx 把已由 memberCheckOperationTx 核对并锁住的许可记为已使用。
+func memberMarkOperationConsumedTx(ctx context.Context, tx gdb.TX, tenant string, grantID int64) error {
+	return dbmodel.RequireOne(dao.TenantMemberOperationGrant.Ctx(ctx).TX(tx).Where(do.TenantMemberOperationGrant{TenantId: tenant, Id: grantID}).WhereNull("consumed_at").Data(do.TenantMemberOperationGrant{ConsumedAt: gtime.Now()}).Update())
+}
+
+// memberCheckOperationTx 锁住并核对一次性操作许可：属于当前会话、用途一致、未过期未消费，且再验证所用的方式仍然可用。不消费。
+func memberCheckOperationTx(ctx context.Context, tx gdb.TX, auth model.MemberPortalAuthenticatedInput, proof, action string) (entity.TenantMemberOperationGrant, error) {
 	var grant entity.TenantMemberOperationGrant
 	if !memberOperationAction(action) || !memberoauth.ValidChallenge(proof) {
 		return grant, memberAuthError("reauthentication_required")
@@ -84,8 +100,7 @@ func memberConsumeOperationTx(ctx context.Context, tx gdb.TX, auth model.MemberP
 	} else {
 		return grant, memberAuthError("reauthentication_required")
 	}
-	err = dbmodel.RequireOne(dao.TenantMemberOperationGrant.Ctx(ctx).TX(tx).Where(do.TenantMemberOperationGrant{TenantId: auth.TenantId, Id: grant.Id}).WhereNull("consumed_at").Data(do.TenantMemberOperationGrant{ConsumedAt: gtime.Now()}).Update())
-	return grant, err
+	return grant, nil
 }
 func (s *sMemberAuth) ReauthenticatePassword(ctx context.Context, in model.MemberCredentialInput) (string, error) {
 	a := in.Auth

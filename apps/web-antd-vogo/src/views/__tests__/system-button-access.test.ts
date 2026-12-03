@@ -66,6 +66,10 @@ const expectations: Record<string, Record<string, string>> = {
     handleEdit: 'system:role:edit',
   },
   'config/index.vue': { saveAllGroups: 'system:config:edit' },
+  'data-export/index.vue': {
+    download: 'system:data-export:download',
+    handleCreate: 'system:data-export:create',
+  },
   'attachment/index.vue': {
     handleBatchDownload: 'system:attachment:list',
     handleDelete: 'system:attachment:delete',

@@ -38,17 +38,26 @@ type tenantBackupAttemptResult struct {
 	storage tenantBackupStorageResult
 }
 
-// Start resumes persisted manual jobs, including attempts interrupted by a
-// process restart. The database lease arbitrates ownership across replicas.
+// Start resumes persisted manual jobs and tenant data exports, including
+// attempts interrupted by a process restart. The database lease arbitrates
+// ownership across replicas.
 func (s *sTenantBackup) Start(ctx context.Context) {
 	s.start.Do(func() {
 		for i := 0; i < tenantBackupWorkers; i++ {
 			go s.exportWorker(ctx)
 		}
+		for i := 0; i < tenantDataExportWorkers; i++ {
+			go s.runExportWorker(ctx, s.claimDataExportJob)
+		}
 	})
 }
 
+// exportWorker 领取并执行人工备份。
 func (s *sTenantBackup) exportWorker(ctx context.Context) {
+	s.runExportWorker(ctx, func(ctx context.Context) (tenantBackupExportJob, error) { return s.claimExportJob(ctx, "", "") })
+}
+
+func (s *sTenantBackup) runExportWorker(ctx context.Context, claim func(context.Context) (tenantBackupExportJob, error)) {
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
 	for {
@@ -57,7 +66,7 @@ func (s *sTenantBackup) exportWorker(ctx context.Context) {
 			return
 		default:
 		}
-		job, err := s.claimExportJob(ctx, "", "")
+		job, err := claim(ctx)
 		if err == nil && job.id != "" {
 			_, err = s.executeExportJob(ctx, job)
 		}
@@ -113,35 +122,9 @@ func (s *sTenantBackup) claimExportJob(ctx context.Context, id, tenant string) (
 			}
 			return nil
 		}
-		var nonce [16]byte
-		if _, err := rand.Read(nonce[:]); err != nil {
-			return err
-		}
-		token := hex.EncodeToString(nonce[:])
-		path, err := tenantBackupAttemptPath(row.Path, row.Id, row.Attempts+1, token)
-		if err == nil {
-			root := g.Cfg().MustGet(ctx, "tenant.backup.path", "./storage/backups").String()
-			_, err = validateTenantBackupDownloadPath(root, path)
-		}
-		if err != nil {
-			// Reject a task whose persisted path no longer fits the configured root.
-			// Commit its terminal state before reporting the error, otherwise every
-			// worker would repeatedly pick this same row and starve healthy jobs.
-			job = tenantBackupExportJob{id: row.Id, tenantId: row.TenantId}
-			rejected = errors.New("备份路径不可用，请检查存储配置后重新创建备份")
-			return failTenantBackupAttemptTx(tx, row, rejected.Error())
-		}
-		result, err := tx.Exec(`UPDATE public.tenant_backup_record
-			SET status='running', attempts=attempts+1, lease_token=?,
-			    lease_until=NOW() + ? * INTERVAL '1 second', started_at=NOW(), finished_at=NULL,
-			    path=?, error='', updated_at=NOW()
-			WHERE id=? AND tenant_id=? AND status=? AND attempts=?`,
-			token, int(tenantBackupLeaseDuration/time.Second), path, row.Id, row.TenantId, row.Status, row.Attempts)
-		if err = tenantBackupChangedOne(result, err); err != nil {
-			return err
-		}
-		job = tenantBackupExportJob{id: row.Id, tenantId: row.TenantId, path: path, driver: row.Driver, kind: row.Type, attempt: row.Attempts + 1, lease: token}
-		return nil
+		var err error
+		job, rejected, err = startTenantBackupAttemptTx(ctx, tx, row)
+		return err
 	})
 	if err == nil {
 		err = rejected
@@ -149,16 +132,54 @@ func (s *sTenantBackup) claimExportJob(ctx context.Context, id, tenant string) (
 	return job, err
 }
 
+// startTenantBackupAttemptTx 为已锁定的记录开始一次新尝试：新的租约标识、递增的尝试次数和独立的文件名。
+// 记录里保存的路径已不在当前备份目录内时，提交失败状态并通过 rejected 返回原因。
+func startTenantBackupAttemptTx(ctx context.Context, tx gdb.TX, row entity.TenantBackupRecord) (job tenantBackupExportJob, rejected error, err error) {
+	var nonce [16]byte
+	if _, err := rand.Read(nonce[:]); err != nil {
+		return job, nil, err
+	}
+	token := hex.EncodeToString(nonce[:])
+	path, err := tenantBackupAttemptPath(row.Path, row.Id, row.Attempts+1, token)
+	if err == nil {
+		root := g.Cfg().MustGet(ctx, "tenant.backup.path", "./storage/backups").String()
+		_, err = validateTenantBackupDownloadPath(root, path)
+	}
+	if err != nil {
+		// Reject a task whose persisted path no longer fits the configured root.
+		// Commit its terminal state before reporting the error, otherwise every
+		// worker would repeatedly pick this same row and starve healthy jobs.
+		job = tenantBackupExportJob{id: row.Id, tenantId: row.TenantId}
+		rejected = errors.New("备份路径不可用，请检查存储配置后重新创建备份")
+		return job, rejected, failTenantBackupAttemptTx(tx, row, rejected.Error())
+	}
+	result, err := tx.Exec(`UPDATE public.tenant_backup_record
+		SET status='running', attempts=attempts+1, lease_token=?,
+		    lease_until=NOW() + ? * INTERVAL '1 second', started_at=NOW(), finished_at=NULL,
+		    path=?, error='', updated_at=NOW()
+		WHERE id=? AND tenant_id=? AND status=? AND attempts=?`,
+		token, int(tenantBackupLeaseDuration/time.Second), path, row.Id, row.TenantId, row.Status, row.Attempts)
+	if err = tenantBackupChangedOne(result, err); err != nil {
+		return job, nil, err
+	}
+	job = tenantBackupExportJob{id: row.Id, tenantId: row.TenantId, path: path, driver: row.Driver, kind: row.Type, attempt: row.Attempts + 1, lease: token}
+	return job, nil, nil
+}
+
 func failExpiredBackupAttemptsTx(ctx context.Context, tx gdb.TX) error {
 	var rows []entity.TenantBackupRecord
-	err := dbmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).Fields("id,tenant_id,status").
+	err := dbmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).Fields("id,tenant_id,type,status").
 		Where("(status='running' AND lease_until<=NOW() AND (type='archive' OR attempts>=?)) OR (type='archive' AND status='queued' AND created_at < NOW() - INTERVAL '30 minutes')", tenantBackupMaxAttempts).
 		Order("lease_until,id").Limit(100).LockUpdateSkipLocked().Scan(&rows)
 	if err != nil {
 		return err
 	}
 	for _, row := range rows {
-		if err := failTenantBackupAttemptTx(tx, row, "备份执行中断且已达到恢复上限，或同步归档已中断，请重新创建备份"); err != nil {
+		reason := "备份执行中断且已达到恢复上限，或同步归档已中断，请重新创建备份"
+		if row.Type == tenantDataExportType {
+			reason = "数据导出执行中断且已达到重试上限，请重新导出"
+		}
+		if err := failTenantBackupAttemptTx(tx, row, reason); err != nil {
 			return err
 		}
 	}
@@ -204,7 +225,7 @@ func (s *sTenantBackup) executeExportJob(ctx context.Context, job tenantBackupEx
 	result, workErr := withTenantBackupLease(workCtx, tenantBackupHeartbeat, func(ctx context.Context) error {
 		return s.renewExportLease(ctx, job)
 	}, func(ctx context.Context) (tenantBackupAttemptResult, error) {
-		size, err := s.exportToPath(ctx, job.tenantId, job.path, time.Now().UTC())
+		size, err := s.writeExportArtifact(ctx, job, time.Now().UTC())
 		if err != nil {
 			return tenantBackupAttemptResult{size: size}, err
 		}
@@ -222,25 +243,52 @@ func (s *sTenantBackup) executeExportJob(ctx context.Context, job tenantBackupEx
 	return result.size, errors.Join(workErr, finishErr)
 }
 
+// writeExportArtifact 按记录类型生成本次尝试的文件：备份是可恢复的 JSON 快照，数据导出是剔除密钥后的 zip。
+func (s *sTenantBackup) writeExportArtifact(ctx context.Context, job tenantBackupExportJob, now time.Time) (int64, error) {
+	if job.kind == tenantDataExportType {
+		return writeTenantDataExport(ctx, job.tenantId, job.path, now)
+	}
+	return s.exportToPath(ctx, job.tenantId, job.path, now)
+}
+
 func (s *sTenantBackup) finishExportJob(ctx context.Context, job tenantBackupExportJob, output tenantBackupAttemptResult, workErr error) error {
-	status, text := "success", ""
-	if workErr != nil {
-		status, text = "failed", "备份生成失败，请检查服务日志后重新创建备份"
-		if job.kind == "manual" && job.attempt < tenantBackupMaxAttempts {
-			status, text = "queued", "备份执行中断，等待自动重试"
-		}
+	status, text := exportJobOutcome(job, workErr)
+	// 数据导出成功时从完成时间起重新计算保留期；失败的记录沿用创建时的到期时间，由清理任务删除残留文件。
+	retentionDays := 0
+	if job.kind == tenantDataExportType && status == "success" {
+		retentionDays = dataExportRetentionDays(ctx, job.tenantId)
 	}
 	return g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
 		return tenantBackupChangedOne(tx.Exec(`UPDATE public.tenant_backup_record
 			SET status=?, lease_token='', lease_until=NULL, error=?, updated_at=NOW(),
 			    finished_at=CASE WHEN ? THEN NULL ELSE NOW() END,
 			    next_attempt_at=CASE WHEN ? THEN NOW() + ? * INTERVAL '1 second' ELSE next_attempt_at END,
+			    expires_at=CASE WHEN ? THEN NOW() + ? * INTERVAL '1 day' ELSE expires_at END,
 			    path=?, size=?, driver=?, object_key=?
 			WHERE id=? AND tenant_id=? AND status='running' AND lease_token=? AND attempts=? AND lease_until>NOW()`,
 			status, text, status == "queued", status == "queued", job.attempt*5,
+			retentionDays > 0, retentionDays,
 			job.path, output.size, job.driver, output.storage.ObjectKey,
 			job.id, job.tenantId, job.lease, job.attempt))
 	})
+}
+
+// exportJobOutcome 决定一次尝试结束后的状态：人工备份和数据导出失败后自动重试，最多 3 次；删除前归档不重试。
+func exportJobOutcome(job tenantBackupExportJob, workErr error) (status, text string) {
+	if workErr == nil {
+		return "success", ""
+	}
+	retry := job.kind != "archive" && job.attempt < tenantBackupMaxAttempts
+	switch {
+	case job.kind == tenantDataExportType && retry:
+		return "queued", "数据导出执行中断，等待自动重试"
+	case job.kind == tenantDataExportType:
+		return "failed", "数据导出失败，请稍后重新导出"
+	case retry:
+		return "queued", "备份执行中断，等待自动重试"
+	default:
+		return "failed", "备份生成失败，请检查服务日志后重新创建备份"
+	}
 }
 
 func withTenantBackupLease(ctx context.Context, interval time.Duration, renew func(context.Context) error, work func(context.Context) (tenantBackupAttemptResult, error)) (tenantBackupAttemptResult, error) {
@@ -300,7 +348,12 @@ func tenantBackupAttemptPath(base, id string, attempt int, token string) (string
 	if _, err = hex.DecodeString(token); err != nil {
 		return "", errors.New("备份租约标识无效")
 	}
-	return filepath.Join(filepath.Dir(base), fmt.Sprintf("%s-attempt-%d-%s.json", id, attempt, token)), nil
+	// 备份是 JSON 快照，数据导出是 zip：尝试文件沿用初始路径的扩展名。
+	ext := ".json"
+	if filepath.Ext(base) == ".zip" {
+		ext = ".zip"
+	}
+	return filepath.Join(filepath.Dir(base), fmt.Sprintf("%s-attempt-%d-%s%s", id, attempt, token, ext)), nil
 }
 
 // Each lease owns a distinct artifact and publishes only through a fenced DB

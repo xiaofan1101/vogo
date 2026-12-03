@@ -1,0 +1,278 @@
+package backup
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/errors/gcode"
+	"github.com/gogf/gf/v2/errors/gerror"
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
+	"github.com/lib/pq"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	systemservice "vogo/internal/service/system"
+	systemconfig "vogo/internal/service/system/config"
+	"vogo/internal/tenancy"
+	tenantvalidation "vogo/internal/tenancy/validation"
+	"vogo/utility"
+)
+
+// 租户自助数据导出复用备份任务表和 worker（类型 data_export）：同一套租约、重试、超时、快照和对象存储上传。
+// 与备份的区别：租户自己发起，内容剔除凭据和密文、附带全部附件原文件，按保留期自动清理，不能用于恢复。
+const (
+	tenantDataExportType               = "data_export"
+	tenantDataExportListCode           = "system:data-export:list"
+	tenantDataExportCreateCode         = "system:data-export:create"
+	tenantDataExportDownloadCode       = "system:data-export:download"
+	tenantDataExportRetentionKey       = "export.retentionDays"
+	tenantDataExportDefaultRetention   = 7
+	tenantDataExportMaxRetention       = 90
+	tenantDataExportUnfinishedIndex    = "uk_tenant_data_export_unfinished"
+	tenantDataExportUnfinishedMessage  = "已有进行中的数据导出，请等它完成后再导出"
+	tenantDataExportHiddenFieldMessage = "当前角色有隐藏字段，不能导出或下载全部数据；请先在角色的字段权限里把所有字段设为可见"
+)
+
+type sTenantDataExport struct{}
+
+var tenantDataExportService = &sTenantDataExport{}
+
+// TenantDataExport 返回租户自助全量数据导出服务：只处理当前登录租户自己的导出记录。
+func TenantDataExport() *sTenantDataExport {
+	return tenantDataExportService
+}
+
+type tenantDataExportRecord struct {
+	Id           string      `json:"id"`
+	TenantId     string      `json:"tenant_id"`
+	Status       string      `json:"status"`
+	Driver       string      `json:"driver"`
+	Path         string      `json:"path"`
+	ObjectKey    string      `json:"object_key"`
+	ExpiresAt    *gtime.Time `json:"expires_at"`
+	Downloadable bool        `json:"downloadable"`
+}
+
+// dataExportRetentionDays 读取租户的导出文件保留天数，与异步导出任务共用 export.retentionDays，收敛到 1～90 天。
+func dataExportRetentionDays(ctx context.Context, tenantId string) int {
+	days := systemconfig.Config().RuntimeIntForTenant(ctx, tenantId, tenantDataExportRetentionKey, tenantDataExportDefaultRetention)
+	return min(max(days, 1), tenantDataExportMaxRetention)
+}
+
+// tenantDataExportPath 是导出文件的初始路径，实际文件按尝试另起名字（见 tenantBackupAttemptPath）。
+func tenantDataExportPath(root, tenantId, exportId string, now time.Time) (string, error) {
+	if err := tenantvalidation.ValidateTenantId(tenantId); err != nil {
+		return "", err
+	}
+	if parsed, err := strconv.ParseInt(exportId, 10, 64); err != nil || parsed <= 0 {
+		return "", gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "导出记录ID无效")
+	}
+	return filepath.Join(root, tenantId, fmt.Sprintf("%s-data-export-%s-%s.zip", tenantId, now.UTC().Format("20060102150405"), exportId)), nil
+}
+
+// currentDataExportTenant 返回当前登录的租户；平台租户不能使用数据导出（平台数据用数据库级备份保护）。
+func currentDataExportTenant(ctx context.Context) (string, error) {
+	tenantId := bizctx.TenantID(ctx)
+	if err := tenantvalidation.ValidateTenantId(tenantId); err != nil {
+		return "", err
+	}
+	if err := tenantvalidation.RejectPlatformTenant(tenantId, "使用数据导出"); err != nil {
+		return "", err
+	}
+	return tenantId, nil
+}
+
+// authorizeDataExport 在服务里复核当前租户、按钮权限，以及创建、下载时的字段权限；不只依赖路由中间件。
+func authorizeDataExport(ctx context.Context, code string, needAllFields bool) (string, error) {
+	tenantId, err := currentDataExportTenant(ctx)
+	if err != nil {
+		return "", err
+	}
+	if err := systemservice.RequireAccessCode(ctx, code, "没有数据导出的操作权限"); err != nil {
+		return "", err
+	}
+	if !needAllFields {
+		return tenantId, nil
+	}
+	policy, err := systemservice.Role().CurrentFieldPolicy(ctx)
+	if err != nil {
+		return "", err
+	}
+	// 导出包含每张表的所有字段，角色有隐藏字段时导出会绕过字段权限：沿用备份的同一校验。
+	if validateBackupFieldAccess(policy, false) != nil {
+		return "", gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), tenantDataExportHiddenFieldMessage)
+	}
+	return tenantId, nil
+}
+
+func (s *sTenantDataExport) List(ctx context.Context, in *model.TenantDataExportListInput) (*model.TenantDataExportListOutput, error) {
+	tenantId, err := authorizeDataExport(ctx, tenantDataExportListCode, false)
+	if err != nil {
+		return nil, err
+	}
+	output := &model.TenantDataExportListOutput{Items: []model.TenantDataExportItem{}, RetentionDays: dataExportRetentionDays(ctx, tenantId)}
+	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		query := func() *gdb.Model {
+			return dbmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).Where(do.TenantBackupRecord{TenantId: tenantId, Type: tenantDataExportType})
+		}
+		total, err := query().Count()
+		if err != nil {
+			return err
+		}
+		output.Total = total
+		if err := query().Fields(`id, size, created_by,
+			CASE WHEN status = 'success' AND expires_at <= NOW() THEN 'expired' ELSE status END AS status,
+			status = 'success' AND expires_at > NOW() AS downloadable,
+			CASE WHEN status = 'failed' THEN error ELSE '' END AS error,
+			COALESCE(to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at,
+			COALESCE(to_char(finished_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS finished_at,
+			COALESCE(to_char(expires_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS expires_at`).
+			Order("created_at DESC, id DESC").Page(in.Page, in.PageSize).Scan(&output.Items); err != nil && !dbmodel.IsNoRows(err) {
+			return err
+		}
+		return fillDataExportCreatorNames(ctx, tx, tenantId, output.Items)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return output, nil
+}
+
+func fillDataExportCreatorNames(ctx context.Context, tx gdb.TX, tenantId string, items []model.TenantDataExportItem) error {
+	ids := make([]int64, 0, len(items))
+	for _, item := range items {
+		if item.CreatedBy > 0 {
+			ids = append(ids, item.CreatedBy)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	var users []struct {
+		Id       int64  `json:"id"`
+		Username string `json:"username"`
+		RealName string `json:"real_name"`
+	}
+	if err := dao.AdminUser.Ctx(ctx).TX(tx).Unscoped().Fields("id, username, real_name").
+		Where(do.AdminUser{TenantId: tenantId}).WhereIn("id", ids).Scan(&users); err != nil && !dbmodel.IsNoRows(err) {
+		return err
+	}
+	names := make(map[int64]string, len(users))
+	for _, user := range users {
+		names[user.Id] = user.RealName
+		if strings.TrimSpace(user.RealName) == "" {
+			names[user.Id] = user.Username
+		}
+	}
+	for i := range items {
+		items[i].CreatedByName = names[items[i].CreatedBy]
+	}
+	return nil
+}
+
+// Create 为当前租户排队一个全量数据导出；每个租户同时只能有一个排队或执行中的导出。
+func (s *sTenantDataExport) Create(ctx context.Context) (*model.TenantDataExportCreateOutput, error) {
+	if err := ensureBackupOutsideTransaction(ctx); err != nil {
+		return nil, err
+	}
+	tenantId, err := authorizeDataExport(ctx, tenantDataExportCreateCode, true)
+	if err != nil {
+		return nil, err
+	}
+	unfinished, err := dbmodel.Public(ctx, dao.TenantBackupRecord).
+		Where(do.TenantBackupRecord{TenantId: tenantId, Type: tenantDataExportType}).
+		WhereIn("status", []string{"queued", "running"}).Count()
+	if err != nil {
+		return nil, err
+	}
+	if unfinished > 0 {
+		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), tenantDataExportUnfinishedMessage)
+	}
+	exportId := strconv.FormatInt(utility.GenID(), 10)
+	root := g.Cfg().MustGet(ctx, "tenant.backup.path", "./storage/backups").String()
+	path, err := tenantDataExportPath(root, tenantId, exportId, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	if _, err := tenantBackupService.insertDataExportRecord(ctx, tenantId, exportId, path, bizctx.UserID(ctx), dataExportRetentionDays(ctx, tenantId)); err != nil {
+		if isDataExportUnfinishedConflict(err) {
+			return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), tenantDataExportUnfinishedMessage)
+		}
+		return nil, err
+	}
+	return &model.TenantDataExportCreateOutput{Id: exportId, Status: "queued"}, nil
+}
+
+// insertDataExportRecord 在独立短事务里登记排队的导出。到期时间先按创建时间计算（导出失败时用它清理残留文件），
+// 成功时再从完成时间起重新计算。
+func (s *sTenantBackup) insertDataExportRecord(ctx context.Context, tenantId, exportId, path string, createdBy int64, retentionDays int) (tenantBackupExportJob, error) {
+	job := tenantBackupExportJob{id: exportId, tenantId: tenantId, path: path, driver: tenantBackupStorageDriver(ctx), kind: tenantDataExportType}
+	err := g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
+		_, err := dbmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).Data(do.TenantBackupRecord{
+			Id: job.id, TenantId: tenantId, Type: tenantDataExportType, Status: "queued", Driver: job.driver, Path: path,
+			CreatedBy: createdBy, ExpiresAt: gtime.NewFromTime(time.Now().Add(time.Duration(retentionDays) * 24 * time.Hour)),
+		}).Insert()
+		return err
+	})
+	return job, err
+}
+
+func isDataExportUnfinishedConflict(err error) bool {
+	var pqErr *pq.Error
+	return errors.As(err, &pqErr) && pqErr.Code == "23505" && pqErr.Constraint == tenantDataExportUnfinishedIndex
+}
+
+// Download 只允许下载本租户已成功且未过保留期的导出；本地文件走受控的文件下载，对象存储签 300 秒的临时地址。
+func (s *sTenantDataExport) Download(ctx context.Context, id string) (model.TenantBackupDownloadOutput, error) {
+	if err := ensureBackupOutsideTransaction(ctx); err != nil {
+		return model.TenantBackupDownloadOutput{}, err
+	}
+	tenantId, err := authorizeDataExport(ctx, tenantDataExportDownloadCode, true)
+	if err != nil {
+		return model.TenantBackupDownloadOutput{}, err
+	}
+	record, err := loadTenantDataExportRecord(ctx, tenantId, strings.TrimSpace(id))
+	if err != nil {
+		return model.TenantBackupDownloadOutput{}, err
+	}
+	switch {
+	case record.Id == "":
+		// 别的租户的记录与不存在的记录返回同一提示，不暴露记录是否存在。
+		return model.TenantBackupDownloadOutput{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "数据导出不存在")
+	case record.Status == "success" && !record.Downloadable, record.Status == "expired":
+		return model.TenantBackupDownloadOutput{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "数据导出文件已过期，请重新导出")
+	case record.Status != "success":
+		return model.TenantBackupDownloadOutput{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "数据导出未成功完成，不能下载")
+	}
+	return resolveTenantBackupTransfer(ctx, tenantBackupTransferRecord{
+		TenantId: record.TenantId, Status: record.Status, Driver: record.Driver, Path: record.Path, ObjectKey: record.ObjectKey,
+	}, fmt.Sprintf("%s-data-export-%s.zip", tenantId, record.Id))
+}
+
+// loadTenantDataExportRecord 按 ID、当前租户和类型读取记录：服务层校验归属，不依赖调用方传入的租户。
+func loadTenantDataExportRecord(ctx context.Context, tenantId, id string) (record tenantDataExportRecord, err error) {
+	if id == "" {
+		return record, nil
+	}
+	err = g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
+		err := dbmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).
+			Fields("id, tenant_id, status, driver, path, object_key, expires_at, expires_at > NOW() AS downloadable").
+			Where(do.TenantBackupRecord{Id: id, TenantId: tenantId, Type: tenantDataExportType}).Scan(&record)
+		if dbmodel.IsNoRows(err) {
+			return nil
+		}
+		return err
+	})
+	return record, err
+}

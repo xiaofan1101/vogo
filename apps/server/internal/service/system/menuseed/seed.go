@@ -40,7 +40,7 @@ func BuildTenantSeedMenuAllowSet(rows []TenantMenuSeedRow, packageMenuIds []int6
 	}
 	// 平台专属的菜单及其整棵子树不下发给租户：套餐里即使留有这样的 ID（保存后菜单被改了路由或权限码），也在这里过滤掉。
 	protected := platformmenu.ProtectedSet(nodes)
-	// 租户基础菜单「我的套餐」不由套餐勾选决定，所有租户都下发（连同上级目录），保证续费入口始终存在。
+	// 租户基础菜单（「我的套餐」「数据导出」）不由套餐勾选决定，所有租户都下发（连同上级目录），保证续费和数据导出入口始终存在。
 	baseline := platformmenu.TenantBaselineSet(nodes)
 	grantIds := append([]int64{}, packageMenuIds...)
 	for _, row := range rows {

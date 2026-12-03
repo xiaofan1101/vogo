@@ -53,9 +53,9 @@ const memberUserIDAlphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
 
 const portalMemberInsertSQL = `
 	INSERT INTO tenant_member
-		(id,tenant_id,user_id,username,phone,email,password,nickname,real_name,birthday,status,register_at,register_ip,
+		(id,tenant_id,user_id,username,phone,password,nickname,real_name,birthday,status,register_at,register_ip,
 		 terms_version,privacy_version,legal_accepted_at)
-	VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+	VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
 	ON CONFLICT (tenant_id,user_id) DO NOTHING`
 
 var errGeneratedMemberUserIDConflict = errors.New("generated member user id conflict")
@@ -150,7 +150,7 @@ func insertMemberInNestedTransaction(ctx context.Context, tx gdb.TX, data do.Ten
 
 func insertPortalMemberTx(ctx context.Context, tx gdb.TX, data do.TenantMember) error {
 	result, err := tx.ExecContext(ctx, portalMemberInsertSQL,
-		data.Id, data.TenantId, data.UserId, data.Username, data.Phone, data.Email, data.Password,
+		data.Id, data.TenantId, data.UserId, data.Username, data.Phone, data.Password,
 		data.Nickname, data.RealName, data.Birthday, data.Status, data.RegisterAt, data.RegisterIp,
 		data.TermsVersion, data.PrivacyVersion, data.LegalAcceptedAt,
 	)
@@ -398,7 +398,7 @@ func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *m
 	offset := (req.Page - 1) * req.PageSize
 	var items []model.MemberItem
 	if err := buildModel().
-		Fields(`m.id, m.user_id, m.username, m.phone, m.email, m.nickname, m.real_name,
+		Fields(`m.id, m.user_id, m.username, m.phone, m.email, m.email_verified_at IS NOT NULL AS email_verified, m.nickname, m.real_name,
 				COALESCE(m.avatar_attachment_id, 0) AS avatar_attachment_id, m.gender,
 			        COALESCE(TO_CHAR(m.birthday, 'YYYY-MM-DD'), '') AS birthday,
 			        COALESCE(m.level_id, 0) AS level_id, COALESCE(l.name, '') AS level_name,
@@ -420,6 +420,7 @@ func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *m
 		}
 		if !fieldPermissions.CanView("member:tenant-member", "email") {
 			items[index].Email = ""
+			items[index].EmailVerified = false
 		}
 		if !fieldPermissions.CanView("member:tenant-member", "realName") {
 			items[index].RealName = ""
@@ -691,6 +692,12 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 			}
 			if err := validateMemberGroup(ctx, tx, tenantId, req.GroupId); err != nil {
 				return err
+			}
+			// 后台改了邮箱（包括清空），原来的验证不再代表新地址：先清除验证时间再写新邮箱，满足「已验证的邮箱不能为空」约束。
+			if current.Email != email {
+				if err := clearMemberEmailVerificationTx(ctx, tx, tenantId, req.Id); err != nil {
+					return err
+				}
 			}
 			data := do.TenantMember{
 				Username:           username,
@@ -1278,8 +1285,7 @@ func (s *sMember) PortalRegister(ctx context.Context, input *model.MemberPortalR
 				TenantId:   site.TenantId,
 				UserId:     memberUserID,
 				Username:   username,
-				Phone:      "", // 联系手机号由后台录入；登录手机号经短信验证后单独绑定。
-				Email:      normalizeMemberIdentity(input.Email),
+				Phone:      "", // 联系手机号由后台录入；登录手机号经短信验证后单独绑定。邮箱注册后在会员中心验证绑定。
 				Password:   hash,
 				Nickname:   input.Nickname,
 				RealName:   strings.TrimSpace(input.RealName),
@@ -1403,7 +1409,7 @@ func (s *sMember) PortalProfile(ctx context.Context, input *model.MemberPortalPr
 	var profile model.MemberPortalProfileOutput
 	err := tenancy.Service().WithTenantContext(ctx, input.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := dao.TenantMember.Ctx(ctx).TX(tx).
-			Fields("id, tenant_id, user_id, username, phone, email, nickname, real_name, COALESCE(avatar_attachment_id, 0) AS avatar_attachment_id, gender, COALESCE(TO_CHAR(birthday, 'YYYY-MM-DD'), '') AS birthday, COALESCE(level_id, 0) AS level_id, COALESCE(group_id, 0) AS group_id, points, balance, status, register_at, register_ip, COALESCE((SELECT version FROM auth_session_version WHERE tenant_id = tenant_member.tenant_id AND principal_type = 'member' AND principal_id = tenant_member.id), 0) AS session_version").
+			Fields("id, tenant_id, user_id, username, phone, email, email_verified_at IS NOT NULL AS email_verified, nickname, real_name, COALESCE(avatar_attachment_id, 0) AS avatar_attachment_id, gender, COALESCE(TO_CHAR(birthday, 'YYYY-MM-DD'), '') AS birthday, COALESCE(level_id, 0) AS level_id, COALESCE(group_id, 0) AS group_id, points, balance, status, register_at, register_ip, COALESCE((SELECT version FROM auth_session_version WHERE tenant_id = tenant_member.tenant_id AND principal_type = 'member' AND principal_id = tenant_member.id), 0) AS session_version").
 			Where(do.TenantMember{Id: input.MemberId, TenantId: input.TenantId}).
 			Scan(&profile); err != nil && !dbmodel.IsNoRows(err) {
 			return err
@@ -1418,6 +1424,7 @@ func (s *sMember) PortalProfile(ctx context.Context, input *model.MemberPortalPr
 		return nil, gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "会员会话已失效，请重新登录")
 	}
 	profile.AvatarUrl = memberAvatarURL(ctx, input.TenantId, profile.AvatarAttachmentId)
+	profile.EmailChangeAvailable = memberEmailReady(ctx)
 	return &profile, nil
 }
 

@@ -49,6 +49,8 @@
     "deleteConfirm": "确定要删除会员\"{name}\"吗？",
     "disabledSuffix": "（已停用）",
     "email": "邮箱",
+    "emailUnverified": "未验证",
+    "emailVerified": "已验证",
     "export": "导出",
     "gender": "性别",
     "import": "导入",

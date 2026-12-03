@@ -25,7 +25,7 @@ const (
 	LegalPrivacyPolicyKey = "legal.privacyPolicy"
 	// DefaultLegalVersion 是内置模板的发布时间，也是使用内置模板时的协议版本。修改 legal 目录下的模板正文时必须同步更新，
 	// 否则新模板会沿用旧版本号，会员同意的版本无法区分新旧内容。
-	DefaultLegalVersion = "2026-12-03T00:00:00Z"
+	DefaultLegalVersion = "2026-12-04T00:00:00Z"
 	// 协议正文在展示时替换的占位符：系统名称（品牌设置）和客服邮箱（页脚信息）。
 	LegalSystemNamePlaceholder   = "{{systemName}}"
 	LegalServiceEmailPlaceholder = "{{serviceEmail}}"

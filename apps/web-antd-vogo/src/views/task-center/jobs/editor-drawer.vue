@@ -480,7 +480,7 @@ async function submit() {
               />
             </a-form-item>
             <a-row :gutter="16">
-              <a-col :span="12">
+              <a-col :sm="12" :xs="24">
                 <a-form-item
                   :extra="$t('task-center.jobs.shardCountHelp')"
                   :label="$t('task-center.jobs.shardCount')"
@@ -494,7 +494,7 @@ async function submit() {
                   />
                 </a-form-item>
               </a-col>
-              <a-col :span="12">
+              <a-col :sm="12" :xs="24">
                 <a-form-item
                   :label="$t('task-center.jobs.maxConcurrency')"
                   :label-col="{ span: 12 }"
@@ -508,7 +508,7 @@ async function submit() {
 
           <a-tab-pane key="alert" :tab="$t('task-center.editor.alert')">
             <a-row :gutter="16">
-              <a-col :span="12">
+              <a-col :sm="12" :xs="24">
                 <a-form-item
                   :label="$t('task-center.jobs.timeoutSeconds')"
                   :label-col="{ span: 12 }"
@@ -517,7 +517,7 @@ async function submit() {
                   <a-input-number v-model:value="formState.timeoutSeconds" :min="1" />
                 </a-form-item>
               </a-col>
-              <a-col :span="12">
+              <a-col :sm="12" :xs="24">
                 <a-form-item
                   :label="$t('task-center.jobs.retryCount')"
                   :label-col="{ span: 12 }"

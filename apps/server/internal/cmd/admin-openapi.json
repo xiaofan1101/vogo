@@ -10565,6 +10565,10 @@
           "email": {
             "type": "string"
           },
+          "emailVerified": {
+            "description": "邮箱是否已由会员在会员中心用验证码验证；后台或导入改邮箱后变为未验证",
+            "type": "boolean"
+          },
           "gender": {
             "enum": [
               0,
@@ -22417,6 +22421,110 @@
         },
         "type": "object"
       },
+      "admin.tenant.TenantDataExportCreateReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.tenant.TenantDataExportCreateRes": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.tenant.TenantDataExportDownloadReq": {
+        "properties": {
+          "id": {
+            "maxLength": 32,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "admin.tenant.TenantDataExportDownloadRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.tenant.TenantDataExportItem": {
+        "properties": {
+          "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
+          "downloadable": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "finishedAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "size": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.tenant.TenantDataExportListReq": {
+        "properties": {
+          "page": {
+            "default": 1,
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "pageSize": {
+            "default": 10,
+            "format": "int32",
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "admin.tenant.TenantDataExportListRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/admin.tenant.TenantDataExportItem"
+            },
+            "type": "array"
+          },
+          "retentionDays": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "admin.tenant.TenantDeleteReq": {
         "properties": {
           "ids": {
@@ -24116,6 +24224,26 @@
         },
         "type": "object"
       },
+      "api.member.v1.AccountDeleteReq": {
+        "properties": {
+          "grant": {
+            "description": "注销账号（delete_account）的再验证许可",
+            "maxLength": 43,
+            "minLength": 43,
+            "type": "string"
+          },
+          "username": {
+            "description": "会员输入的本人账号，与当前账号一致才注销",
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "grant",
+          "username"
+        ],
+        "type": "object"
+      },
       "api.member.v1.AlipayNotificationReq": {
         "properties": {
           "appRef": {
@@ -24498,7 +24626,10 @@
               "bind_phone",
               "change_phone",
               "unbind_phone",
-              "set_password"
+              "set_password",
+              "change_email",
+              "unbind_email",
+              "delete_account"
             ],
             "type": "string"
           },
@@ -24802,6 +24933,81 @@
       },
       "api.member.v1.CheckinStatusRes": {
         "$ref": "#/components/schemas/api.member.v1.CheckinRes"
+      },
+      "api.member.v1.EmailChangeReq": {
+        "properties": {
+          "code": {
+            "maxLength": 6,
+            "minLength": 6,
+            "type": "string"
+          },
+          "email": {
+            "format": "email",
+            "maxLength": 160,
+            "type": "string"
+          },
+          "grant": {
+            "description": "更换邮箱（change_email）的再验证许可",
+            "maxLength": 43,
+            "minLength": 43,
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "email",
+          "grant"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.EmailCodeReq": {
+        "properties": {
+          "email": {
+            "format": "email",
+            "maxLength": 160,
+            "type": "string"
+          },
+          "grant": {
+            "description": "更换邮箱（change_email）的再验证许可",
+            "maxLength": 43,
+            "minLength": 43,
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "grant"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.EmailCodeRes": {
+        "properties": {
+          "expiresIn": {
+            "description": "验证码多少秒内有效",
+            "format": "int32",
+            "type": "integer"
+          },
+          "retryAfter": {
+            "description": "多少秒后可以重新获取",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "api.member.v1.EmailUnbindReq": {
+        "properties": {
+          "grant": {
+            "description": "解除邮箱（unbind_email）的再验证许可",
+            "maxLength": 43,
+            "minLength": 43,
+            "type": "string"
+          }
+        },
+        "required": [
+          "grant"
+        ],
+        "type": "object"
       },
       "api.member.v1.MenuItem": {
         "properties": {
@@ -25261,6 +25467,14 @@
           "email": {
             "type": "string"
           },
+          "emailChangeAvailable": {
+            "description": "平台邮件服务可用，可以在会员中心更换邮箱",
+            "type": "boolean"
+          },
+          "emailVerified": {
+            "description": "邮箱是否已在会员中心用验证码验证；找回密码只发到已验证的邮箱",
+            "type": "boolean"
+          },
           "gender": {
             "format": "int32",
             "type": "integer"
@@ -25317,10 +25531,6 @@
           },
           "birthday": {
             "maxLength": 10,
-            "type": "string"
-          },
-          "email": {
-            "maxLength": 160,
             "type": "string"
           },
           "nickname": {
@@ -25760,10 +25970,6 @@
           "birthday": {
             "maxLength": 10,
             "minLength": 0,
-            "type": "string"
-          },
-          "email": {
-            "maxLength": 160,
             "type": "string"
           },
           "gender": {
@@ -36166,6 +36372,285 @@
         "x-permission": "dashboard:stats:view",
         "x-request-type": "DashboardStatsReq",
         "x-response-type": "DashboardStatsRes"
+      }
+    },
+    "/api/v1/admin/data-export/create": {
+      "post": {
+        "operationId": "TenantDataExportCreate",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.tenant.TenantDataExportCreateRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "导出本租户全部数据",
+        "tags": [
+          "数据导出"
+        ],
+        "x-permission": "system:data-export:create",
+        "x-request-type": "TenantDataExportCreateReq",
+        "x-response-type": "TenantDataExportCreateRes"
+      }
+    },
+    "/api/v1/admin/data-export/download": {
+      "get": {
+        "operationId": "TenantDataExportDownload",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "maxLength": 32,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.tenant.TenantDataExportDownloadRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "下载本租户数据导出文件",
+        "tags": [
+          "数据导出"
+        ],
+        "x-permission": "system:data-export:download",
+        "x-request-type": "TenantDataExportDownloadReq",
+        "x-response-type": "TenantDataExportDownloadRes"
+      }
+    },
+    "/api/v1/admin/data-export/list": {
+      "get": {
+        "operationId": "TenantDataExportList",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "format": "int32",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "format": "int32",
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.tenant.TenantDataExportListRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "获取本租户的数据导出记录",
+        "tags": [
+          "数据导出"
+        ],
+        "x-permission": "system:data-export:list",
+        "x-request-type": "TenantDataExportListReq",
+        "x-response-type": "TenantDataExportListRes"
       }
     },
     "/api/v1/admin/deleted-data/list": {
@@ -69305,6 +69790,72 @@
         "x-response-type": "TriggerRes"
       }
     },
+    "/api/v1/member/account/delete": {
+      "post": {
+        "operationId": "AccountDelete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.member.v1.AccountDeleteReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.AuthEmptyRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "注销会员账号",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "AccountDeleteReq",
+        "x-response-type": "AuthEmptyRes"
+      }
+    },
     "/api/v1/member/auth/options": {
       "get": {
         "operationId": "AuthOptions",
@@ -69552,6 +70103,204 @@
         "x-permission": "public",
         "x-request-type": "CheckinStatusReq",
         "x-response-type": "CheckinStatusRes"
+      }
+    },
+    "/api/v1/member/email/change": {
+      "post": {
+        "operationId": "EmailChange",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.member.v1.EmailChangeReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.AuthEmptyRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "验证新邮箱并更换",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "EmailChangeReq",
+        "x-response-type": "AuthEmptyRes"
+      }
+    },
+    "/api/v1/member/email/code": {
+      "post": {
+        "operationId": "EmailCode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.member.v1.EmailCodeReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.EmailCodeRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "向新邮箱发送验证码",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "EmailCodeReq",
+        "x-response-type": "EmailCodeRes"
+      }
+    },
+    "/api/v1/member/email/unbind": {
+      "post": {
+        "operationId": "EmailUnbind",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.member.v1.EmailUnbindReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.AuthEmptyRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "解除邮箱",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "EmailUnbindReq",
+        "x-response-type": "AuthEmptyRes"
       }
     },
     "/api/v1/member/identities/bind/confirm": {
@@ -71695,7 +72444,7 @@
             "description": "服务器内部错误"
           }
         },
-        "summary": "更新会员资料",
+        "summary": "更新会员资料（邮箱在账号安全里用验证码更换）",
         "tags": [
           "会员中心"
         ],

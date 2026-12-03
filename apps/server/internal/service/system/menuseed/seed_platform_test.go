@@ -45,3 +45,23 @@ func TestTenantSeedAlwaysIncludesSubscriptionBaseline(t *testing.T) {
 		}
 	}
 }
+
+// 「数据导出」也是租户基础菜单：不管套餐勾选了什么，页面和三个按钮都下发给每个租户。
+func TestTenantSeedAlwaysIncludesDataExportBaseline(t *testing.T) {
+	rows := []TenantMenuSeedRow{
+		{Id: 200, Path: "/system"},
+		{Id: 217, Pid: 200, Path: "/system/data-export"},
+		{Id: 2170, Pid: 217, AuthCode: "system:data-export:list"},
+		{Id: 2171, Pid: 217, AuthCode: "system:data-export:create"},
+		{Id: 2172, Pid: 217, AuthCode: "system:data-export:download"},
+		{Id: 201, Pid: 200, Path: "/system/user"},
+	}
+	for _, packageMenuIds := range [][]int64{nil, {201}} {
+		allowed := BuildTenantSeedMenuAllowSet(rows, packageMenuIds)
+		for _, id := range []int64{200, 217, 2170, 2171, 2172} {
+			if !allowed[id] {
+				t.Fatalf("baseline menu %d must be seeded for package %v, got %v", id, packageMenuIds, allowed)
+			}
+		}
+	}
+}

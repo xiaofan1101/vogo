@@ -959,6 +959,7 @@ CREATE TABLE shared.tenant_member (
     terms_version character varying(32) DEFAULT ''::character varying NOT NULL,
     privacy_version character varying(32) DEFAULT ''::character varying NOT NULL,
     legal_accepted_at timestamp with time zone,
+    email_verified_at timestamp with time zone,
     CONSTRAINT tenant_member_pkey PRIMARY KEY (id),
     CONSTRAINT chk_tenant_member_user_id_format CHECK (user_id ~ '^[a-z0-9]{10}$' AND user_id ~ '[a-z]' AND user_id ~ '[0-9]'),
     CONSTRAINT chk_tenant_member_balance_nonnegative CHECK (balance >= 0),
@@ -966,7 +967,8 @@ CREATE TABLE shared.tenant_member (
     CONSTRAINT chk_tenant_member_gender CHECK (gender IN (0, 1, 2)),
     CONSTRAINT chk_tenant_member_status CHECK (status IN (1, 2)),
     CONSTRAINT chk_tenant_member_avatar CHECK (avatar_attachment_id IS NULL OR avatar_attachment_id >= 0),
-    CONSTRAINT chk_tenant_member_local_credential CHECK(NOT local_login_enabled OR (password IS NOT NULL AND length(password)>0))
+    CONSTRAINT chk_tenant_member_local_credential CHECK(NOT local_login_enabled OR (password IS NOT NULL AND length(password)>0)),
+    CONSTRAINT chk_tenant_member_email_verified CHECK (email_verified_at IS NULL OR email <> '')
 );
 -- shared.tenant_member_level
 CREATE TABLE shared.tenant_member_level (
@@ -2366,6 +2368,7 @@ VALUES
   (213, 'default', 200, 2, '0/200/', 'ExportTaskManagement', '导出任务', '/system/export-task', '#/views/system/export-task/index.vue', 'lucide:download', 2, '', '', FALSE, FALSE, 1, 17, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (215, 'default', 200, 2, '0/200/', 'StorageConfigManagement', '存储配置', '/system/storage-config', '#/views/system/storage-config/index.vue', 'lucide:hard-drive', 2, '', '', FALSE, FALSE, 1, 19, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (216, 'default', 200, 2, '0/200/', 'MySubscription', '我的套餐', '/system/subscription', '#/views/system/subscription/index.vue', 'lucide:badge-check', 2, '', '', FALSE, FALSE, 1, 20, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (217, 'default', 200, 2, '0/200/', 'TenantDataExport', '数据导出', '/system/data-export', '#/views/system/data-export/index.vue', 'lucide:database-backup', 2, '', '', FALSE, FALSE, 1, 21, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (214, 'default', 200, 2, '0/200/', 'QueueManagement', '业务队列', '/system/queue', '#/views/system/queue/index.vue', 'lucide:list-restart', 2, '', '', FALSE, FALSE, 1, 18, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1300, 'default', 0, 1, '0/', 'ConfigCenter', '配置中心', '/config-center', '', 'lucide:radio-tower', 1, '', '/config-center/config', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1301, 'default', 1300, 2, '0/1300/', 'ConfigCenterConfig', '配置管理', '/config-center/config', '#/views/config-center/config/index.vue', 'lucide:sliders-horizontal', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2603,6 +2606,9 @@ VALUES
   (2160, 'default', 216, 3, '0/200/216/', 'MySubscriptionView', '查看套餐与订单', '', '', '', 3, 'system:subscription:view', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2161, 'default', 216, 3, '0/200/216/', 'MySubscriptionRenew', '申请续费', '', '', '', 3, 'system:subscription:renew', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2162, 'default', 216, 3, '0/200/216/', 'MySubscriptionCancel', '取消续费订单', '', '', '', 3, 'system:subscription:cancel', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2170, 'default', 217, 3, '0/200/217/', 'TenantDataExportList', '查看数据导出', '', '', '', 3, 'system:data-export:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2171, 'default', 217, 3, '0/200/217/', 'TenantDataExportCreate', '导出全部数据', '', '', '', 3, 'system:data-export:create', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2172, 'default', 217, 3, '0/200/217/', 'TenantDataExportDownload', '下载数据导出文件', '', '', '', 3, 'system:data-export:download', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3050, 'default', 305, 3, '0/300/305/', 'MonitorOverviewView', '查看监控大盘', '', '', '', 3, 'monitor:overview:view', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3060, 'default', 306, 3, '0/300/306/', 'MonitorRequestView', '查看请求分析', '', '', '', 3, 'monitor:request:view', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3070, 'default', 307, 3, '0/300/307/', 'MonitorAlertRuleList', '查看系统告警规则', '', '', '', 3, 'monitor:alert-rule:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2937,7 +2943,7 @@ VALUES
   (804, 'default', '监控宿主机采样', 'monitor', 'monitor_collect', '0 * * * * *', 1, FALSE, 1, 1, '全局保存一分钟宿主机和依赖健康样本', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (805, 'default', '系统告警评估', 'monitor', 'monitor_alert_evaluate', '5 * * * * *', 1, FALSE, 1, 2, '评估遥测与宿主机规则并推进告警生命周期', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (806, 'default', '异步导出任务处理', 'system', 'export_task_process', '*/5 * * * * *', 1, FALSE, 1, 3, '领取并处理待执行的租户导出任务', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (807, 'default', '运维历史数据清理', 'system', 'ops_retention_cleanup', '0 15 * * * *', 1, FALSE, 1, 4, '清理到期遥测、监控样本、终态队列、系统任务日志、离线实例、套餐同步记录、导出文件，以及超出保留数的配置发布记录和过期发布通知', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (807, 'default', '运维历史数据清理', 'system', 'ops_retention_cleanup', '0 15 * * * *', 1, FALSE, 1, 4, '清理到期遥测、监控样本、终态队列、系统任务日志、离线实例、套餐同步记录、导出文件、到期的租户数据导出文件，以及超出保留数的配置发布记录和过期发布通知', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (808, 'default', '系统日志保留清理', 'system', 'cleanExpiredLogs', '0 30 2 * * *', 1, FALSE, 1, 5, '按租户配置分批清理后台、会员、短信日志与平台审计记录', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (809, 'default', '短信发送结果恢复', 'system', 'sms_send_recovery', '0 */5 * * * *', 1, FALSE, 1, 6, '将长时间未确认的发送中记录标记为未知，禁止自动重发', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (810, 'default', '租户归档到期清理', 'tenant', 'tenant_archive_purge', '0 0 3 * * *', 1, FALSE, 1, 7, '仅清理已成功归档且超过保留期的租户数据', NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -3315,6 +3321,7 @@ COMMENT ON COLUMN shared.tenant_member.local_login_enabled IS '仅允许已设�
 COMMENT ON COLUMN shared.tenant_member.terms_version IS '注册时同意的用户协议版本（协议内容的最后修改时间）；后台创建的会员为空';
 COMMENT ON COLUMN shared.tenant_member.privacy_version IS '注册时同意的隐私政策版本（政策内容的最后修改时间）；后台创建的会员为空';
 COMMENT ON COLUMN shared.tenant_member.legal_accepted_at IS '注册时同意用户协议和隐私政策的时间；后台创建的会员为空';
+COMMENT ON COLUMN shared.tenant_member.email_verified_at IS '会员在会员中心用邮箱验证码验证当前邮箱的时间；为空表示未验证，后台或导入修改邮箱时清空';
 
 CREATE TABLE shared.tenant_member_oauth_provider (
 id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL,

@@ -333,6 +333,10 @@
   "MySubscriptionView": "View Subscription and Orders",
   "MySubscriptionRenew": "Request Renewal",
   "MySubscriptionCancel": "Cancel Renewal Order",
+  "TenantDataExport": "Data Export",
+  "TenantDataExportList": "View Data Exports",
+  "TenantDataExportCreate": "Export All Data",
+  "TenantDataExportDownload": "Download Data Export Files",
   "ExportTaskAudit": "View All Exports",
   "UserResetMfa": "Reset Two-Factor Verification"
 }

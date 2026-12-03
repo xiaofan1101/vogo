@@ -16,6 +16,7 @@ import (
 	"vogo/internal/controller/admin"
 	clientApi "vogo/internal/controller/api"
 	"vogo/internal/middleware"
+	"vogo/internal/observability"
 	"vogo/internal/runmode"
 	"vogo/internal/security/antivirus"
 	"vogo/internal/security/safelog"
@@ -48,6 +49,13 @@ var (
 				g.Log().Errorf(ctx, "启动配置校验失败 error=%s", safelog.DiagnosticError(err))
 				return err
 			}
+			// 指标端点和链路追踪在其他启动步骤之前开启，Server 退出（含后续启动步骤失败）时关闭并发完剩余 span。
+			stopObservability, err := observability.Start(ctx)
+			if err != nil {
+				g.Log().Errorf(ctx, "启动指标与链路追踪失败 error=%s", safelog.DiagnosticError(err))
+				return err
+			}
+			defer stopObservability()
 			if err := verifyDatabaseVersion(ctx, gmode.Mode()); err != nil {
 				g.Log().Errorf(ctx, "数据库版本核对失败 error=%s", safelog.DiagnosticError(err))
 				return err
@@ -149,6 +157,10 @@ var (
 				group.Bind(clientApi.Member.PhoneBind)
 				group.Bind(clientApi.Member.PhoneChange)
 				group.Bind(clientApi.Member.PhoneUnbind)
+				group.Bind(clientApi.Member.EmailCode)
+				group.Bind(clientApi.Member.EmailChange)
+				group.Bind(clientApi.Member.EmailUnbind)
+				group.Bind(clientApi.Member.AccountDelete)
 				group.Bind(clientApi.Member.QRStart)
 				group.Bind(clientApi.Member.QRMobileStart)
 				group.Bind(clientApi.Member.QRStatus)
@@ -650,6 +662,12 @@ var (
 							group.Bind(admin.TenantSubscription.OrderList)
 							group.Bind(admin.TenantSubscription.Renew)
 							group.Bind(admin.TenantSubscription.OrderCancel)
+						})
+						// 数据导出：普通租户导出本租户的全部数据和附件（平台租户调用时服务端拒绝）
+						group.Group("/data-export", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.TenantDataExport.List)
+							group.Bind(admin.TenantDataExport.Create)
+							group.Bind(admin.TenantDataExport.Download)
 						})
 						// 系统管理扩展状态页
 						group.Group("/system", func(group *ghttp.RouterGroup) {

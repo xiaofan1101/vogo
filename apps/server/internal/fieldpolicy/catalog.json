@@ -11,6 +11,8 @@
     "GET /admin/config/settings": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/cron/handlers": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/cron/preview": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/data-export/download": "dedicated infrastructure or aggregate endpoint",
+    "GET /admin/data-export/list": "dedicated infrastructure or aggregate endpoint",
     "GET /admin/deleted-data/list": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/dept/members": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/dict-data/options": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -79,6 +81,7 @@
     "POST /admin/cms/site/seo": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/config/settings": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/cron/log/confirm": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/data-export/create": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/deleted-data/preview": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/deleted-data/purge": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/deleted-data/restore": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -2160,7 +2163,8 @@
         "lease_until",
         "next_attempt_at",
         "started_at",
-        "finished_at"
+        "finished_at",
+        "expires_at"
       ],
       "owner": "tenant:backup",
       "table": "tenant_backup_record"
@@ -2247,7 +2251,8 @@
         "local_login_enabled",
         "terms_version",
         "privacy_version",
-        "legal_accepted_at"
+        "legal_accepted_at",
+        "email_verified_at"
       ],
       "owner": "member:tenant-member",
       "table": "tenant_member"
@@ -7976,6 +7981,21 @@
           "sensitive": true,
           "sources": [],
           "writable": true
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "emailVerified",
+          "column": "email_verified_at",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "邮箱已验证",
+          "nameEn": "Email verified",
+          "output": true,
+          "sensitive": false,
+          "sources": ["member:tenant-member.email"],
+          "writable": false
         },
         {
           "allowedModes": ["hidden", "readonly"],
@@ -26415,6 +26435,20 @@
         },
         {
           "allowedModes": [],
+          "code": "expiresAt",
+          "column": "expires_at",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "到期时间",
+          "nameEn": "Expires at",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": [],
           "code": "id",
           "column": "id",
           "columnPath": [],
@@ -30727,6 +30761,7 @@
         "items[].createdBy": "member:tenant-member.createdBy",
         "items[].createdByName": "member:tenant-member.createdByName",
         "items[].email": "member:tenant-member.email",
+        "items[].emailVerified": "member:tenant-member.emailVerified",
         "items[].gender": "member:tenant-member.gender",
         "items[].groupId": "member:tenant-member.groupId",
         "items[].groupName": "member:tenant-member.groupName",

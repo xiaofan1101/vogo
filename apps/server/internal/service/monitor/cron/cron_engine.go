@@ -2,6 +2,7 @@ package cron
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -19,6 +20,7 @@ import (
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/service/system/exporttask"
 	tenantservice "vogo/internal/service/tenant"
+	tenantbackup "vogo/internal/service/tenant/backup"
 	"vogo/internal/tenancy"
 )
 
@@ -72,12 +74,18 @@ func builtInCronFuncs() map[string]CronFunc {
 		"monitor_collect":           monitorservice.CollectHostSamplesCron,
 		"monitor_alert_evaluate":    monitorservice.EvaluateMonitorAlertsCron,
 		"export_task_process":       exporttask.ProcessExportTasksCron,
-		"ops_retention_cleanup":     exporttask.CleanupOperationsRetentionCron,
+		"ops_retention_cleanup":     cleanupOperationsRetention,
 		"sms_send_recovery":         systemservice.RecoverStaleSmsSendsCron,
 		"tenant_archive_purge":      systemservice.PurgeArchivedTenantsCron,
 		"orphan_integrity_scan":     systemservice.ScanOrphanDataCron,
 		"storage_migration_process": systemservice.ProcessStorageMigrationsCron,
 	}
+}
+
+// cleanupOperationsRetention 是每小时的运维历史数据清理，顺带删除过了保留期的租户数据导出文件；
+// 两部分互不影响，最后汇总报错。
+func cleanupOperationsRetention(ctx context.Context) error {
+	return errors.Join(exporttask.CleanupOperationsRetentionCron(ctx), tenantbackup.TenantDataExport().CleanupExpired(ctx))
 }
 
 // ValidateTask 表达式和调用目标都是使用者能改正的输入，返回明确提示而不是内部错误。

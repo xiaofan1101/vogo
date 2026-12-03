@@ -24,8 +24,9 @@ import (
 )
 
 const (
-	// galleryImageMaxBytes 是单张图库图片的大小上限；锁屏会整张加载，过大的图片会拖慢解锁页。
-	galleryImageMaxBytes = 5 << 20
+	// galleryImageMaxBytes 是单张图库图片的大小上限，按动图需要放宽到 50 MB；锁屏会整张加载，越大的图片锁屏出现得越慢。
+	// 实际上限还受租户的上传大小上限约束（upload.maxSizeMb，默认 100 MB）。
+	galleryImageMaxBytes = 50 << 20
 	// gallerySniffBytes 是识别图片真实类型时读取的文件头长度。
 	gallerySniffBytes    = 512
 	galleryStatusEnabled = 1
@@ -37,6 +38,7 @@ var galleryImageTypes = map[string]string{
 	".jpeg": "image/jpeg",
 	".png":  "image/png",
 	".webp": "image/webp",
+	".gif":  "image/gif",
 }
 
 type sGallery struct{}
@@ -146,17 +148,17 @@ func galleryAttachmentIDs(rows []galleryRow) []int64 {
 	return ids
 }
 
-// validateGalleryImageFile 只接受 5 MB 以内的 jpg、png、webp，扩展名与文件内容必须一致。
+// validateGalleryImageFile 只接受 50 MB 以内的 jpg、png、webp、gif，扩展名与文件内容必须一致；动态 webp、gif 会在锁屏上播放。
 func validateGalleryImageFile(file *multipart.FileHeader) error {
 	if file == nil {
 		return inputerror.Invalid("请选择要上传的图片")
 	}
 	want, ok := galleryImageTypes[strings.ToLower(filepath.Ext(file.Filename))]
 	if !ok {
-		return inputerror.Invalid("图库只支持 jpg、png、webp 图片")
+		return inputerror.Invalid("图库只支持 jpg、png、webp、gif 图片")
 	}
 	if file.Size <= 0 || file.Size > galleryImageMaxBytes {
-		return inputerror.Invalid("图库图片不能超过 5 MB")
+		return inputerror.Invalid("图库图片不能超过 50 MB")
 	}
 	reader, err := file.Open()
 	if err != nil {
@@ -169,7 +171,7 @@ func validateGalleryImageFile(file *multipart.FileHeader) error {
 		return err
 	}
 	if http.DetectContentType(head[:n]) != want {
-		return inputerror.Invalid("图片内容与扩展名不符，请上传真实的 jpg、png 或 webp 图片")
+		return inputerror.Invalid("图片内容与扩展名不符，请上传真实的 jpg、png、webp 或 gif 图片")
 	}
 	return nil
 }

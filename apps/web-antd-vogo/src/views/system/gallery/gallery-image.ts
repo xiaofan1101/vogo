@@ -8,9 +8,15 @@ export const PLATFORM_TENANT_ID = 'default';
 export const GALLERY_STATUS_ENABLED = 1;
 export const GALLERY_STATUS_DISABLED = 2;
 
-/** 以下限制与服务端一致：锁屏会整张加载图片，过大的图片会拖慢解锁页。 */
-export const GALLERY_IMAGE_MAX_MB = 5;
-export const GALLERY_IMAGE_EXTENSIONS: readonly string[] = ['.jpg', '.jpeg', '.png', '.webp'];
+/** 以下限制与服务端一致：上限按动图需要放宽到 50 MB；锁屏会整张加载，越大的图片锁屏出现得越慢。 */
+export const GALLERY_IMAGE_MAX_MB = 50;
+export const GALLERY_IMAGE_EXTENSIONS: readonly string[] = [
+  '.jpg',
+  '.jpeg',
+  '.png',
+  '.webp',
+  '.gif',
+];
 export const GALLERY_IMAGE_ACCEPT = GALLERY_IMAGE_EXTENSIONS.join(',');
 export const GALLERY_NAME_MAX_LENGTH = 64;
 export const GALLERY_SORT_MAX = 9999;

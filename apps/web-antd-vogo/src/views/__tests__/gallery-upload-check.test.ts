@@ -11,18 +11,17 @@ vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 const MB = 1024 * 1024;
 
 describe('gallery upload precheck', () => {
-  it('accepts jpg, jpeg, png and webp images up to exactly 5 MB', () => {
-    for (const name of ['a.jpg', 'b.JPEG', 'c.png', 'd.WebP']) {
-      expect(galleryUploadProblem({ name, size: 5 * MB }), name).toBeUndefined();
+  it('accepts jpg, jpeg, png, webp and gif images up to exactly 50 MB', () => {
+    for (const name of ['a.jpg', 'b.JPEG', 'c.png', 'd.WebP', 'e.GIF']) {
+      expect(galleryUploadProblem({ name, size: 50 * MB }), name).toBeUndefined();
     }
   });
 
-  it('rejects images larger than 5 MB', () => {
-    expect(galleryUploadProblem({ name: 'big.png', size: 5 * MB + 1 })).toBe('tooLarge');
+  it('rejects images larger than 50 MB', () => {
+    expect(galleryUploadProblem({ name: 'big.gif', size: 50 * MB + 1 })).toBe('tooLarge');
   });
 
   it('rejects other formats and files without an extension', () => {
-    expect(galleryUploadProblem({ name: 'anim.gif', size: 10 })).toBe('extension');
     expect(galleryUploadProblem({ name: 'photo.png.svg', size: 10 })).toBe('extension');
     expect(galleryUploadProblem({ name: 'noext', size: 10 })).toBe('extension');
   });

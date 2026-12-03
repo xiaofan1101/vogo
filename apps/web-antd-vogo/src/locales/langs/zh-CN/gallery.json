@@ -9,7 +9,7 @@
   "enterImageName": "请输入图片名称",
   "selectImage": "选择图片",
   "selectImageRequired": "请选择要上传的图片",
-  "uploadHint": "支持 JPG、PNG、WebP 格式，单张不超过 {size} MB。",
+  "uploadHint": "支持 JPG、PNG、WebP、GIF 格式（动图会在锁屏上播放），单张不超过 {size} MB。",
   "upload": "上传图片",
   "editImage": "编辑图片",
   "enabled": "启用",

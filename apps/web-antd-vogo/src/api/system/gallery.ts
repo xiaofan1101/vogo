@@ -52,7 +52,7 @@ export async function getGalleryListApi(params: GalleryApi.ListParams) {
   });
 }
 
-/** 上传图库图片：jpg、png、webp，不超过 5 MB */
+/** 上传图库图片：jpg、png、webp、gif，不超过 50 MB */
 export async function createGalleryImageApi(data: GalleryApi.CreateParams) {
   const formData = new FormData();
   formData.append('file', data.file);

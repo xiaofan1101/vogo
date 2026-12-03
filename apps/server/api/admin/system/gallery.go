@@ -34,10 +34,10 @@ type GalleryListRes struct {
 	Total int           `json:"total"`
 }
 
-// GalleryCreateReq 上传一张图库图片：jpg、png、webp，不超过 5 MB
+// GalleryCreateReq 上传一张图库图片：jpg、png、webp、gif，不超过 50 MB
 type GalleryCreateReq struct {
 	g.Meta `path:"/create" method:"post" tags:"图库管理" summary:"上传图库图片" transaction:"service"`
-	File   *ghttp.UploadFile `json:"file" type:"file" v:"required#请选择要上传的图片" dc:"jpg、png、webp 图片，不超过 5 MB"`
+	File   *ghttp.UploadFile `json:"file" type:"file" v:"required#请选择要上传的图片" dc:"jpg、png、webp、gif 图片，不超过 50 MB"`
 	Name   string            `json:"name" v:"required|max-length:64#图片名称不能为空|图片名称不能超过64个字符"`
 	Sort   int               `json:"sort" d:"0" v:"between:0,9999#排序必须在 0 到 9999 之间"`
 	Status int               `json:"status" d:"1" v:"in:1,2#状态值无效"`

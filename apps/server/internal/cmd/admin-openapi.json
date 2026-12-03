@@ -15953,7 +15953,7 @@
       "admin.system.GalleryCreateReq": {
         "properties": {
           "file": {
-            "description": "jpg、png、webp 图片，不超过 5 MB",
+            "description": "jpg、png、webp、gif 图片，不超过 50 MB",
             "format": "binary",
             "type": "string"
           },

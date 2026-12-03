@@ -9,7 +9,7 @@
   "enterImageName": "Enter an image name",
   "selectImage": "Select image",
   "selectImageRequired": "Select an image to upload",
-  "uploadHint": "JPG, PNG, or WebP, up to {size} MB each.",
+  "uploadHint": "JPG, PNG, WebP, or GIF (animations play on the lock screen), up to {size} MB each.",
   "upload": "Upload image",
   "editImage": "Edit image",
   "enabled": "Enabled",

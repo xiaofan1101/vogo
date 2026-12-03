@@ -56,6 +56,20 @@ func TestTenantReadsPlatformConfigPostgres(t *testing.T) {
 	}
 }
 
+// 没有保存过的配置项读取定义里的默认值，与系统配置页显示的值一致；调用方的兜底值只用于没有定义的配置项。
+func TestUnsavedConfigReadsDefinitionDefaultPostgres(t *testing.T) {
+	ctx, tenantID := tenantConfigContext(t)
+
+	value, err := Config().RuntimeStringForTenantStrict(ctx, tenantID, "tenant.defaultHomePath", "caller-fallback")
+	if err != nil || value != "/analytics" {
+		t.Fatalf("an unsaved setting must read its definition default, got %q err=%v", value, err)
+	}
+	value, err = Config().RuntimeStringForTenantStrict(ctx, tenantID, "no.such.key", "caller-fallback")
+	if err != nil || value != "caller-fallback" {
+		t.Fatalf("an undefined key must keep the caller fallback, got %q err=%v", value, err)
+	}
+}
+
 func TestTenantCannotWritePlatformConfigPostgres(t *testing.T) {
 	ctx, tenantID := tenantConfigContext(t)
 

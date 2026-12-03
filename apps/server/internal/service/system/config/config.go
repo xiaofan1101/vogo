@@ -82,11 +82,17 @@ func (s *sConfig) RuntimeValueForTenantTx(ctx context.Context, tx gdb.TX, tenant
 	if row.Id > 0 {
 		return s.limitedTenantValue(ctx, tenantId, key, row.Value)
 	}
+	def, defined := DefinitionFor(key)
+	if !defined {
+		return "", false, nil
+	}
 	// 租户没有设置的可继承配置使用平台的值。
-	if def, ok := DefinitionFor(key); ok && def.Inherit && tenantId != consts.DefaultTenantId {
+	if def.Inherit && tenantId != consts.DefaultTenantId {
 		return s.platformRuntimeValue(ctx, key)
 	}
-	return "", false, nil
+	// 没有保存过的配置使用定义里的默认值，与系统配置页显示的一致；受平台约束的配置同样不能比平台宽松。
+	// 调用方传入的兜底值只用于没有定义的配置项。
+	return s.limitedTenantValue(ctx, tenantId, key, def.Default)
 }
 
 // platformRuntimeValue 在独立的平台事务中读取平台级配置，不改变调用方事务的租户上下文。

@@ -21,12 +21,12 @@ func settingByKey(t *testing.T, settings []model.ConfigSetting, key string) (mod
 func TestTenantSettingsInheritPlatformValuesPostgres(t *testing.T) {
 	ctx, tenantID := tenantConfigContext(t)
 
-	// 可继承的配置在租户未设置时读取平台值，不可继承的使用调用方兜底值。
+	// 可继承的配置在租户未设置时读取平台值，不可继承的使用定义里的默认值，与页面显示的一致。
 	if got := Config().RuntimeIntForTenant(ctx, tenantID, "security.login.maxFailedAttempts", 99); got != 5 {
 		t.Fatalf("tenant must inherit the platform lock threshold, got %d", got)
 	}
-	if got := Config().RuntimeStringForTenant(ctx, tenantID, "tenant.defaultHomePath", "fallback"); got != "fallback" {
-		t.Fatalf("home path must not be inherited from the platform, got %q", got)
+	if got := Config().RuntimeStringForTenant(ctx, tenantID, "tenant.defaultHomePath", "fallback"); got != "/analytics" {
+		t.Fatalf("unset home path must use its definition default, got %q", got)
 	}
 
 	settings, err := Config().Settings(ctx)

@@ -104,8 +104,9 @@ func TestConfigDefinitionValidation(t *testing.T) {
 	}
 }
 
-// 初始化 SQL 里的平台配置必须与后端定义一致：名称、分组、默认值都以定义为准。
-func TestSeededConfigMatchesDefinitions(t *testing.T) {
+// 系统配置页有定义的配置项不在初始化 SQL 里预置：没有记录时读取定义里的默认值，页面显示「默认值」；
+// 预置一条与默认值相同的记录，页面会把从没改过的配置显示成「已自定义」。
+func TestSeedLeavesDefinedConfigUnset(t *testing.T) {
 	sql, err := os.ReadFile("../../../../manifest/sql/shared.sql")
 	if err != nil {
 		t.Fatal(err)
@@ -116,29 +117,14 @@ func TestSeededConfigMatchesDefinitions(t *testing.T) {
 	}
 	block := string(sql[start:])
 	block = block[:strings.Index(block, ";\n")]
-	row := regexp.MustCompile(`\(\d+, 'default', '([^']*)', '([^']*)', '([^']*)', '((?:[^']|'')*)', '([^']*)'`)
+	row := regexp.MustCompile(`\(\d+, 'default', '[^']*', '[^']*', '([^']*)', `)
 	matches := row.FindAllStringSubmatch(block, -1)
 	if len(matches) == 0 {
 		t.Fatal("no seeded config rows parsed")
 	}
-	seeded := map[string]bool{}
 	for _, m := range matches {
-		group, name, key, value, kind := m[1], m[2], m[3], strings.ReplaceAll(m[4], "''", "'"), m[5]
-		seeded[key] = true
-		if key == SiteTemplateKey {
-			continue
-		}
-		def, ok := DefinitionFor(key)
-		if !ok {
-			t.Fatalf("seeded key %s has no definition", key)
-		}
-		if def.Group != group || def.Name != name || def.Default != value || string(def.Kind) != kind {
-			t.Fatalf("seed for %s differs from its definition: group=%s name=%s value=%s kind=%s", key, group, name, value, kind)
-		}
-	}
-	for _, def := range Definitions() {
-		if !seeded[def.Key] {
-			t.Fatalf("definition %s is not seeded for the platform", def.Key)
+		if _, ok := DefinitionFor(m[1]); ok {
+			t.Fatalf("config %s has a definition and must not be seeded; its default comes from the definition", m[1])
 		}
 	}
 }

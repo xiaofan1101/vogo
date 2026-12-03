@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/gogf/gf/v2/test/gtest"
+
+	systemconfig "vogo/internal/service/system/config"
 )
 
 func TestSharedInitSQLBusinessTablesKeepSuitableCommonFields(t *testing.T) {
@@ -308,6 +310,7 @@ func TestSharedInitSQLSeedsDatabaseMaintenanceCronJobs(t *testing.T) {
 		content, err := os.ReadFile("../../../manifest/sql/shared.sql")
 		t.AssertNil(err)
 		source := string(content)
+		// 保留天数配置不在初始化 SQL 里预置，没有保存过时读取配置定义里的默认值。
 		for _, configKey := range []string{
 			"audit.memberLoginLog.retentionDays",
 			"audit.smsSendLog.retentionDays",
@@ -315,8 +318,8 @@ func TestSharedInitSQLSeedsDatabaseMaintenanceCronJobs(t *testing.T) {
 			"audit.configInstance.retentionDays",
 			"audit.packageSync.retentionDays",
 		} {
-			if !strings.Contains(source, "'"+configKey+"'") {
-				t.Fatalf("shared.sql missing maintenance config seed %s", configKey)
+			if def, ok := systemconfig.DefinitionFor(configKey); !ok || def.Default == "" {
+				t.Fatalf("maintenance config %s must have a definition with a default", configKey)
 			}
 		}
 		for _, invokeTarget := range []string{
@@ -501,7 +504,8 @@ func TestSharedInitSQLDefaultHomePathMatchesAnalyticsRoute(t *testing.T) {
 		t.AssertNil(err)
 		source := string(content)
 
-		t.Assert(strings.Contains(source, "'tenant.defaultHomePath', '/analytics'"), true)
+		def, ok := systemconfig.DefinitionFor("tenant.defaultHomePath")
+		t.Assert(ok && def.Default == "/analytics", true)
 		t.Assert(strings.Contains(source, "'tenant.defaultHomePath', '/dashboard/analytics'"), false)
 	})
 }

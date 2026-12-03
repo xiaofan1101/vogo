@@ -35,6 +35,10 @@ logs
 *.log
 /.vogo/
 /.dev/
+# Production deployment files generated on the server (secrets and data)
+/deploy/.env
+/deploy/config.yaml
+/deploy/data/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*

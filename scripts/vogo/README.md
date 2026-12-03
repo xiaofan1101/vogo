@@ -51,9 +51,12 @@ Server 的管理后台入口为 `/admin/`，会员门户入口为 `/`。统一�
    `VOGO_AGENT_SERVER_CA` 指定的公开 Server 根 CA 编入模板，再按
    `VOGO_AGENT_TARGETS` 交叉编译为 `agents/vogo-agent-<类型>-<os>-<arch>`。
    `bundle`、`client`、`common`、`shared` 和 `pkg` 等无 `main.go` 的模块不会成为可执行模板。
-4. 写入 `VERSION` 和本运行说明，并将 `dist/vogo/current` 原子切换到最新构建的符号链接。
+4. 写入 `VERSION` 和本运行说明，按白名单复制生产部署文件到 `deploy/`（compose、Caddyfile、配置与环境变量模板、
+   备份恢复脚本和部署手册；不含 `Dockerfile` 和部署者本地的 `.env`、`config.yaml`、`data/`），并将
+   `dist/vogo/current` 原子切换到最新构建的符号链接。
    每次构建使用新目录，因此不会把上一版本已经删除的静态资源或 Agent 混入新包。
-   `package` 再将当前这次构建压缩为发布包；历史构建由部署侧按保留策略清理。
+   `package` 再将当前这次构建（`server/`、`agents/`、`VERSION`、`RUNNING.md`、`deploy/`）压缩为发布包；
+   历史构建由部署侧按保留策略清理。
 
 新 Agent 使用 `apps/agent/<agent-name>/go.mod` 和目录根 `main.go`，并提供同样的
 GoFrame 资源入口，脚本即可发现；共享模块不会成为可执行模板。
@@ -153,8 +156,9 @@ Bearer Token 或客户端私钥。下载时选择“内置票据”的成品二�
 在本地 `.dev` 和 `build/package` 产生的二进制中，前端静态文件和 `/api/v1` 都由同一个 Server 进程提供；
 启动后不会再运行独立 Vite 进程。本地编译产物由脚本显式设置 `GF_GMODE=develop`，生产发布不会继承该设置；
 构建阶段仍需要 Node、pnpm 和 GoFrame CLI。
-对外发布时仍应由 Nginx、Ingress 或等价网关提供 TLS 和反向代理；该脚本不是
-生产进程守护器，生产环境应由 systemd、Kubernetes 或容器平台运行 Server 二进制。
+该脚本不是生产进程守护器。生产部署使用 Docker Compose 方案：镜像由 `deploy/Dockerfile` 在仓库根目录构建，
+Caddy 提供 TLS 和反向代理，步骤、密钥清单和整库备份见 [deploy/README.md](../../deploy/README.md)
+（发布包里是 `deploy/README.md`）。
 
 ## 进程和日志
 
@@ -192,6 +196,7 @@ Bearer Token 或客户端私钥。下载时选择“内置票据”的成品二�
 ```bash
 bash scripts/tests/vogo_test.sh
 bash scripts/tests/generate_agent_pki_test.sh
+bash scripts/tests/deploy_backup_test.sh
 ```
 
 第一项测试通过 `--dry-run` 和隔离的假进程验证组件发现、构建、打包、启动、状态和停止契约，
@@ -199,6 +204,10 @@ bash scripts/tests/generate_agent_pki_test.sh
 构建失败保留旧服务、停止失败拒绝启动及 Agent 身份数据保留；不会真正构建项目产物。
 第二项会在临时目录生成短期测试证书，验证证书链、SAN、用途、权限、
 防覆盖和参数边界，退出时删除全部测试密钥。
+第三项在临时目录验证整库备份的保留规则（用假日期的空备份）、参数校验、`init-env.sh` 和 `docker compose config`
+（不拉取镜像、不启动容器）。设置 `VOGO_BACKUP_IT_CONTAINER=<本机 PostgreSQL 容器名>` 时，另在该容器里创建一次性库
+`vogo_deleted_test_bak`，真实备份后恢复到 `vogo_deleted_test_bak_restore`，逐表核对行数、属主、权限和 RLS 策略，
+结束时删除这两个库；两个库已存在时拒绝运行。
 
 CI 在两个前端生产构建后运行 `scripts/ci/test-embedded-frontends.sh`，使用真实 GoFrame 资源打包、校验两个首页及其 JS/CSS 引用，并编译 Server。该检查不启动 Server、不需要业务数据库或 Agent 密钥；临时资源代码与二进制在退出时清理。
 

@@ -1,0 +1,183 @@
+# Vogo 生产配置模板（docker compose 单实例部署）。
+#
+# 用法：在部署目录执行 cp config.example.yaml config.yaml，按注释改需要改的项；
+# compose 把 config.yaml 只读挂载为容器内 /app/config/config.yaml（GF_GCFG_PATH=/app/config）。
+#
+# 本文件只放非敏感项。所有密码、密钥在这里一律留空，由 .env 中的环境变量注入（变量名见各项注释，
+# 说明和生成命令见 .env.example 与 README.md「密钥清单」）。生产模式（GF_GMODE=product）启动时会拒绝：
+# 空的或仓库默认的 JWT / 开放接口 / 支付 / 配置中心 / 任务中心密钥，空的或默认的数据库与 Redis 密码，
+# 跨域白名单里的本机地址，以及权限不符合要求的数据库角色。
+
+server:
+  address: ":8888"
+  # 可信反向代理地址。docker-compose.yml 用 VOGO_TRUSTED_PROXY_CIDRS 注入 Caddy 的固定地址（只信任它），
+  # 环境变量存在时完整覆盖这里，所以这里保持空。
+  trustedProxyCidrs: []
+  # 生产模式不提供 /api.json 与 /swagger。
+  openapiPath: ""
+  swaggerPath: ""
+  cors:
+    # 后台 /admin/、门户 / 与接口 /api/v1 同源部署，同源请求不需要列入，保持空列表。
+    # 只有确实有其他域名的前端要跨域调用接口时才填写完整 Origin（如 https://app.example.com）；
+    # 禁止 *，生产模式拒绝 localhost、127.0.0.1 等本机地址。
+    allowedOrigins: []
+
+database:
+  default:
+    # Server 业务请求使用的受限角色。密码：VOGO_DB_PASSWORD。
+    type: "pgsql"
+    host: "postgres"
+    port: "5432"
+    user: "vogo_app"
+    pass: ""
+    name: "vogo"
+    timezone: "Asia/Shanghai"
+    # 数据库与 Server 在同一 compose 私有网络，不走公网；启动时会对 sslmode=disable 打一条告警，不影响启动。
+    extra: "sslmode=disable"
+    createdAt: "created_at"
+    updatedAt: "updated_at"
+    deletedAt: "deleted_at"
+    # 不设 maxOpen：并发由统一限流和语句超时控制（原因见仓库 manifest/config/config.yaml 的注释）。
+    maxIdle: 10
+    maxLifeTime: "30m"
+  ddl:
+    # 可视化建表专用的受限角色。密码：VOGO_DB_DDL_PASSWORD。
+    type: "pgsql"
+    host: "postgres"
+    port: "5432"
+    user: "vogo_ddl"
+    pass: ""
+    name: "vogo"
+    timezone: "Asia/Shanghai"
+    extra: "sslmode=disable"
+  admin:
+    # 超级用户，只供 vogo-server migrate 初始化和升级数据库使用，Server 运行时不用。
+    # 密码：VOGO_DB_ADMIN_PASSWORD（compose 只把它传给 migrate 服务，不传给常驻的 server）。
+    type: "pgsql"
+    host: "postgres"
+    port: "5432"
+    user: "postgres"
+    pass: ""
+    name: "vogo"
+    timezone: "Asia/Shanghai"
+    extra: "sslmode=disable"
+
+redis:
+  default:
+    # 密码：VOGO_REDIS_PASSWORD（compose 同时用它启动 Redis 的 requirepass）。
+    address: "redis:6379"
+    pass: ""
+    db: 0
+
+configCenter:
+  # 配置中心密文的 AES Key：VOGO_CONFIG_CENTER_AES_KEY（16/24/32 字节）。
+  configAesKey: ""
+  longPollTimeoutSeconds: 30
+
+jobCenter:
+  # 任务中心敏感配置的 AES 密钥（也加密附件存储的 SecretKey）：只从 VOGO_JOB_CENTER_AES_KEY 读取（16/24/32 字节）。
+  # 轮换：VOGO_JOB_CENTER_AES_KEY_ID 换新编号、旧编号和旧密钥放进 VOGO_JOB_CENTER_AES_PREVIOUS_KEYS（JSON），见 README.md。
+  configAesKeyId: "v1"
+  configAesKey: ""
+  configAesPreviousKeys: {}
+  schedulerIntervalMs: 1000
+  misfireGraceMs: 2000
+  schedulerBatchSize: 50
+  leaseSeconds: 60
+  heartbeatTimeoutSeconds: 45
+  longPollTimeoutSeconds: 25
+  misfireCatchUpLimit: 20
+  logChunkMaxBytes: 65536
+  terminalLogGraceSeconds: 300
+  cleanup:
+    intervalMinutes: 10
+    batchSize: 1000
+  alert:
+    batchSize: 20
+    maxAttempts: 5
+    baseRetrySeconds: 10
+    maxRetrySeconds: 900
+    timeoutSeconds: 10
+    responseMaxBytes: 65536
+    maxRedirects: 3
+    smtp:
+      # 告警邮件。password：VOGO_SMTP_PASSWORD；不用邮件告警时全部留空（Email 事件会进入 failed 重试）。
+      host: ""
+      port: 587
+      username: ""
+      password: ""
+      from: ""
+      # starttls（587）或 tls（465），不支持明文 SMTP 认证。
+      tlsMode: "starttls"
+      serverName: ""
+
+# Agent 独立 mTLS WebSocket 网关。本部署方案不启用（Caddy 只代理 HTTP 8888），保持 enabled: false。
+agentManager:
+  enabled: false
+  address: ":8443"
+  tls:
+    certFile: ""
+    keyFile: ""
+  readTimeoutSeconds: 75
+  writeTimeoutSeconds: 10
+  pingIntervalSeconds: 25
+  shutdownTimeoutSeconds: 10
+  connection:
+    rateLimitPerMinute: 600
+    maxConnections: 10000
+  enrollment:
+    rateLimitPerMinute: 60
+    pendingLimitPerTenant: 100
+  packaging:
+    templateDir: "./agents"
+    version: ""
+  encryption:
+    # Agent 中心根密钥：只从 VOGO_AGENT_MANAGER_AES_KEY 读取（16/24/32 字节）。网关不启用时，
+    # 跨租户恢复租户备份也会用到它，所以部署时一并生成。
+    keyId: "v1"
+    aesKey: ""
+    previousKeys: {}
+
+payment:
+  # 支付渠道配置的 AES Key：VOGO_PAYMENT_CONFIG_AES_KEY（16/24/32 字节）。
+  configAesKey: ""
+
+tenant:
+  mode: "saas"
+  defaultTenantId: "default"
+  backup:
+    # 租户备份文件目录（容器内路径），compose 挂载宿主机 ${VOGO_DATA_DIR}/server/tenant-backups。
+    driver: "local"
+    path: "/app/storage/backups"
+
+security:
+  outboundHttp:
+    # S3/MinIO/OSS 端点默认只能解析到公网地址；私网对象存储在这里显式放行。
+    allowedPrivateOrigins: []
+    allowedPrivateCidrs: []
+    timeoutSeconds: 30
+
+sms:
+  http:
+    # HTTP 短信网关。token：VOGO_SMS_HTTP_TOKEN；不用短信时留空。
+    endpoint: ""
+    token: ""
+    timeoutSeconds: 10
+
+openApi:
+  # 开放接口凭据签名密钥：VOGO_OPENAPI_CREDENTIAL_SECRET（至少 32 字节，与两个 JWT 密钥互不相同）。
+  credentialSecret: ""
+
+jwt:
+  # 后台与会员的 JWT 签名密钥：VOGO_JWT_ACCESS_SECRET、VOGO_JWT_MEMBER_ACCESS_SECRET（各至少 32 字节，互不相同）。
+  accessSecret: ""
+  memberAccessSecret: ""
+
+logger:
+  # 容器内只输出到标准输出，由 Docker 日志驱动按 docker-compose.yml 的大小上限轮转；
+  # 用 docker compose logs server 查看。需要落盘时填容器内目录并挂载宿主机目录。
+  path: ""
+  level: "info"
+  format: "json"
+  stdout: true
+  ctxKeys: ["traceId", "tenantId", "userId"]

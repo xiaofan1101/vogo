@@ -50,6 +50,8 @@ database:
     user: "postgres"
     pass: "123456"
     name: "vogo"
+    timezone: "Asia/Shanghai"
+    extra: "sslmode=disable"
 
 redis:
   default:

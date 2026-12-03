@@ -25,6 +25,24 @@ PORTAL_PACKAGE="@vben/portal"
 PORTAL_DIST="$REPO_ROOT/apps/portal/dist"
 SERVER_DIR="$REPO_ROOT/apps/server"
 SERVER_BIN="$BUILD_DIR/server/vogo-server"
+DEPLOY_SOURCE_DIR="$REPO_ROOT/deploy"
+# Production deployment files shipped with every release. Copy an explicit list
+# so an operator's local deploy/.env, config.yaml or data directory never leaks
+# into a package.
+DEPLOY_FILES=(
+  README.md
+  docker-compose.yml
+  Caddyfile
+  config.example.yaml
+  .env.example
+  init-env.sh
+  backup/vogo-backup.sh
+  backup/vogo-backup-lib.sh
+  backup/vogo-restore.sh
+  backup/vogo-backup.service
+  backup/vogo-backup.timer
+  backup/vogo-backup.env.example
+)
 DRY_RUN=false
 ROLLBACK_STARTUP=false
 DEVELOPMENT_BUILD_STAGE=""
@@ -36,7 +54,7 @@ Usage: ./scripts/vogo/vogo.sh [--dry-run] [command]
 Commands:
   (none)      Rebuild Server+admin+portal and every Agent, then restart managed services.
   build       Build one Server+admin+portal binary and every Agent executable.
-  package     Run build and create dist/vogo/packages/vogo-<platform>.tar.gz.
+  package     Run build and create dist/vogo/packages/vogo-<platform>.tar.gz (includes deploy/).
   run         Explicit alias for the default .dev rebuild-and-restart behavior.
   stop        Stop all processes started by this script.
   status      Show the managed process status.
@@ -387,6 +405,14 @@ activate_development_build() {
   DEVELOPMENT_BUILD_STAGE=""
 }
 
+copy_deployment_files() {
+  local file
+  run_command "prepare deployment directory" mkdir -p "$BUILD_DIR/deploy/backup"
+  for file in "${DEPLOY_FILES[@]}"; do
+    run_command "copy deployment file: $file" cp -p "$DEPLOY_SOURCE_DIR/$file" "$BUILD_DIR/deploy/$file"
+  done
+}
+
 build_all() {
   local release_version build_id agent_dir
   release_version="$(version)"
@@ -408,6 +434,7 @@ build_all() {
   done < <(discover_agent_modules)
 
   run_command "copy runtime configuration guide" cp "$REPO_ROOT/scripts/vogo/README.md" "$BUILD_DIR/RUNNING.md"
+  copy_deployment_files
   run_command "write release metadata" bash -c 'printf "%s\n" "$1" > "$2"' _ "$release_version" "$BUILD_DIR/VERSION"
   run_command "activate release" ln -sfn "builds/$build_id" "$CURRENT_RELEASE"
   log "release directory: $BUILD_DIR"
@@ -420,7 +447,7 @@ package_all() {
   platform="$(go env GOOS 2>/dev/null || uname -s | tr '[:upper:]' '[:lower:]')-$(go env GOARCH 2>/dev/null || uname -m)"
   archive_name="vogo-${release_id}-${platform}.tar.gz"
   run_command "prepare package directory" mkdir -p "$ARCHIVE_DIR"
-  run_command "create package $archive_name" tar -C "$BUILD_DIR" -czf "$ARCHIVE_DIR/$archive_name" server/vogo-server agents VERSION RUNNING.md
+  run_command "create package $archive_name" tar -C "$BUILD_DIR" -czf "$ARCHIVE_DIR/$archive_name" server/vogo-server agents VERSION RUNNING.md deploy
   log "package: $ARCHIVE_DIR/$archive_name"
 }
 

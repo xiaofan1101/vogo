@@ -1,0 +1,150 @@
+package cmd
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"testing"
+
+	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gcfg"
+
+	"vogo/internal/configenv"
+)
+
+// deploy/ 是生产部署文件（相对本包目录在仓库根的 deploy/）。生产配置模板只放非敏感项，密钥全部由 .env 注入；
+// 按部署手册复制模板、注入密钥后必须一次通过生产启动检查。新增配置项或环境变量绑定时，这里的测试提醒同步部署文件。
+var deployDir = filepath.Join("..", "..", "..", "..", "deploy")
+
+// standaloneSecretEnvs 是不经 configenv 绑定、由各模块直接读取的必填密钥环境变量。
+var standaloneSecretEnvs = []string{"VOGO_JOB_CENTER_AES_KEY", "VOGO_AGENT_MANAGER_AES_KEY", "VOGO_MEMBER_IDENTITY_HASH_KEY"}
+
+func readDeployFile(t *testing.T, name string) []byte {
+	t.Helper()
+	content, err := os.ReadFile(filepath.Join(deployDir, name))
+	if err != nil {
+		t.Fatalf("read deploy/%s: %v", name, err)
+	}
+	return content
+}
+
+func loadDeployTemplate(t *testing.T) *gjson.Json {
+	t.Helper()
+	template, err := gjson.LoadContent(readDeployFile(t, "config.example.yaml"))
+	if err != nil {
+		t.Fatalf("parse deploy/config.example.yaml: %v", err)
+	}
+	return template
+}
+
+func collectLeafPaths(prefix string, node map[string]any, paths *[]string) {
+	for key, value := range node {
+		path := key
+		if prefix != "" {
+			path = prefix + "." + key
+		}
+		if child, ok := value.(map[string]any); ok && len(child) > 0 {
+			collectLeafPaths(path, child, paths)
+			continue
+		}
+		*paths = append(*paths, path)
+	}
+}
+
+// 仓库开发配置里的每一项都要出现在生产模板里，避免模板漏掉新配置而在生产悄悄使用代码默认值。
+func TestDeployConfigTemplateCoversRepositoryConfig(t *testing.T) {
+	development, err := gjson.Load(filepath.Join("..", "..", "manifest", "config", "config.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	template := loadDeployTemplate(t)
+	var paths []string
+	collectLeafPaths("", development.Map(), &paths)
+	sort.Strings(paths)
+	for _, path := range paths {
+		if !template.Contains(path) {
+			t.Errorf("deploy/config.example.yaml 缺少配置项 %s", path)
+		}
+	}
+}
+
+// 模板里也不能留仓库配置已经删掉的配置项，否则运维会以为它还起作用。
+func TestDeployConfigTemplateHasNoRemovedKeys(t *testing.T) {
+	development, err := gjson.Load(filepath.Join("..", "..", "manifest", "config", "config.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var paths []string
+	collectLeafPaths("", loadDeployTemplate(t).Map(), &paths)
+	sort.Strings(paths)
+	for _, path := range paths {
+		if !development.Contains(path) {
+			t.Errorf("deploy/config.example.yaml 的 %s 不在仓库配置 manifest/config/config.yaml 里", path)
+		}
+	}
+}
+
+// 模板不能带任何密钥；同源部署不需要跨域白名单，可信代理由 compose 的环境变量注入。
+func TestDeployConfigTemplateHoldsNoSecrets(t *testing.T) {
+	template := loadDeployTemplate(t)
+	keys := []string{"jobCenter.configAesKey", "agentManager.encryption.aesKey"}
+	for _, binding := range configenv.SecretBindings() {
+		keys = append(keys, binding.Key)
+	}
+	for _, key := range keys {
+		if !template.Contains(key) {
+			t.Errorf("deploy/config.example.yaml 缺少 %s（留空，由环境变量注入）", key)
+		} else if value := template.Get(key).String(); value != "" {
+			t.Errorf("deploy/config.example.yaml 的 %s 必须留空，由环境变量注入", key)
+		}
+	}
+	for _, key := range []string{"server.cors.allowedOrigins", "server.trustedProxyCidrs", "jobCenter.configAesPreviousKeys", "agentManager.encryption.previousKeys"} {
+		if !template.Get(key).IsEmpty() {
+			t.Errorf("deploy/config.example.yaml 的 %s 必须为空", key)
+		}
+	}
+}
+
+// 每个密钥环境变量都要列在 .env.example，并由 docker-compose.yml 传给容器。
+func TestDeployFilesInjectEverySecret(t *testing.T) {
+	envExample := string(readDeployFile(t, ".env.example"))
+	compose := string(readDeployFile(t, "docker-compose.yml"))
+	names := append([]string(nil), standaloneSecretEnvs...)
+	for _, binding := range configenv.SecretBindings() {
+		names = append(names, binding.Env)
+	}
+	for _, name := range names {
+		if !strings.Contains(envExample, "\n"+name+"=\n") {
+			t.Errorf("deploy/.env.example 缺少变量 %s", name)
+		}
+		if !strings.Contains(compose, name+": ${"+name) {
+			t.Errorf("deploy/docker-compose.yml 没有把 %s 传给容器", name)
+		}
+	}
+}
+
+// 按部署手册：模板 + .env 注入的随机密钥，必须通过支付、配置中心密钥和跨域白名单的生产启动检查。
+func TestDeployConfigTemplatePassesProductionChecks(t *testing.T) {
+	base, err := gcfg.NewAdapterContent(string(readDeployFile(t, "config.example.yaml")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	environment := map[string]string{
+		"VOGO_PAYMENT_CONFIG_AES_KEY": "0123456789abcdef0123456789abcdef",
+		"VOGO_CONFIG_CENTER_AES_KEY":  "fedcba9876543210fedcba9876543210",
+	}
+	adapter := configenv.NewAdapter(base, func(name string) (string, bool) {
+		value, ok := environment[name]
+		return value, ok
+	})
+	previous := g.Cfg().GetAdapter()
+	g.Cfg().SetAdapter(adapter)
+	t.Cleanup(func() { g.Cfg().SetAdapter(previous) })
+
+	if err = validateServiceStartupConfig(context.Background(), "product"); err != nil {
+		t.Fatalf("部署模板加 .env 密钥未通过生产启动检查: %v", err)
+	}
+}

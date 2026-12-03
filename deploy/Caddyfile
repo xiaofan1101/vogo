@@ -1,0 +1,21 @@
+# Vogo 反向代理（Caddy 2）。域名和邮箱来自 .env，由 docker-compose.yml 传入：
+#   VOGO_DOMAIN         主域名
+#   VOGO_EXTRA_DOMAINS  其他租户域名，空格分隔，可为空
+#   ACME_EMAIL          Let's Encrypt 账号邮箱
+# Caddy 自动申请和续期证书，并把 HTTP 跳转到 HTTPS；证书保存在 ${VOGO_DATA_DIR}/caddy/data。
+
+{
+	email {$ACME_EMAIL}
+}
+
+{$VOGO_DOMAIN} {$VOGO_EXTRA_DOMAINS} {
+	encode zstd gzip
+
+	# 后台 /admin/、门户 / 和接口 /api/v1 都由同一个 Server 提供，全部转发。
+	reverse_proxy server:8888 {
+		# 用 TCP 直连地址覆盖客户端自带的 X-Forwarded-For；Server 只信任 Caddy 的固定地址，
+		# 因此拿到的是真实客户端 IP，客户端伪造的转发头不会生效。
+		# Host 原样转发（租户按域名识别），X-Forwarded-Proto 由 Caddy 自动设为 https。
+		header_up X-Forwarded-For {remote_host}
+	}
+}

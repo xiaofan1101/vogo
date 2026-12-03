@@ -1,0 +1,16 @@
+# Vogo 整库备份（systemd 服务，由 vogo-backup.timer 每天触发）。
+# 安装见 README.md「整库备份」。部署目录不是 /opt/vogo 时修改 ExecStart 的路径。
+[Unit]
+Description=Vogo 整库备份（PostgreSQL + 本地附件）
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+# BACKUP_DIR、FILES_DIR 等参数，模板见 vogo-backup.env.example。
+EnvironmentFile=/etc/vogo/backup.env
+ExecStart=/opt/vogo/backup/vogo-backup.sh
+# 低优先级运行，减少对线上请求的影响。
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

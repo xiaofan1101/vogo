@@ -15,6 +15,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/observability"
 	"vogo/internal/tenancy"
+	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
 )
 
@@ -27,6 +28,7 @@ var observabilityKeys = []string{
 // 测试结束时恢复全部监控配置的默认值。
 func platformObservabilityContext(t *testing.T) (context.Context, *[]observability.Settings) {
 	t.Helper()
+	pgtest.RequireDB(t)
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: utility.GenID()})
 	applied := &[]observability.Settings{}
 	previous := applyObservabilitySettings

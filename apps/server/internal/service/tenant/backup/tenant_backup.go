@@ -77,6 +77,8 @@ type tenantBackupTransferRecord struct {
 	Driver    string `json:"driver"`
 	Path      string `json:"path"`
 	ObjectKey string `json:"object_key"`
+	// StorageConfigId 是文件同步到的存储配置，0 表示只存本地备份目录。
+	StorageConfigId int64 `json:"storage_config_id"`
 }
 
 type tenantBackupExportOptions struct {
@@ -91,9 +93,11 @@ type tenantBackupExportJob struct {
 	tenantId string
 	path     string
 	driver   string
-	kind     string
-	attempt  int
-	lease    string
+	// storageConfigId 是创建时选中的备份存放位置，0 表示只存本地备份目录。
+	storageConfigId int64
+	kind            string
+	attempt         int
+	lease           string
 }
 
 var tenantBackupService = &sTenantBackup{}
@@ -182,16 +186,46 @@ func validateTenantBackupDownloadPath(root, path string) (string, error) {
 // tenantBackupDownloadURLSeconds 是对象存储备份下载地址的有效期，与附件下载默认值一致。
 const tenantBackupDownloadURLSeconds = 300
 
-func tenantBackupStorageDriver(ctx context.Context) string {
-	driver := strings.ToLower(strings.TrimSpace(g.Cfg().MustGet(ctx, "tenant.backup.driver", "local").String()))
-	if driver == "" {
-		return "local"
+// currentBackupStorage 返回新备份和数据导出的存放位置：系统配置没有选存储配置时只存本地备份目录（返回 nil）。
+func currentBackupStorage(ctx context.Context) (*systemservice.BackupStorageTarget, error) {
+	id, err := systemconfig.Config().TenantBackupStorageConfigId(ctx)
+	if err != nil || id == 0 {
+		return nil, err
 	}
-	return driver
+	target, err := systemservice.LoadBackupStorageTarget(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return &target, nil
 }
 
-func tenantBackupStorageConfig(ctx context.Context, driver, key, fallback string) string {
-	return strings.TrimSpace(g.Cfg().MustGet(ctx, "tenant.backup."+driver+"."+key, fallback).String())
+// newExportJob 按当前的备份存放位置准备一个排队的任务；insert 在同一个事务里写记录，选了存储配置时把它标记为已使用。
+func newExportJob(ctx context.Context, id, tenantId, path, kind string, insert func(ctx context.Context, tx gdb.TX, job tenantBackupExportJob) error) (tenantBackupExportJob, error) {
+	target, err := currentBackupStorage(ctx)
+	if err != nil {
+		return tenantBackupExportJob{}, err
+	}
+	job := tenantBackupExportJob{id: id, tenantId: tenantId, path: path, driver: "local", kind: kind}
+	if target != nil {
+		job.driver, job.storageConfigId = target.Driver, target.Id
+	}
+	err = g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
+		if target != nil {
+			if err := systemservice.MarkBackupStorageInUseTx(ctx, tx, *target); err != nil {
+				return err
+			}
+		}
+		return insert(ctx, tx, job)
+	})
+	return job, err
+}
+
+// storageConfigIdValue 把 0 换成 nil，让记录里的 storage_config_id 为 NULL（只存本地）。
+func storageConfigIdValue(id int64) any {
+	if id == 0 {
+		return nil
+	}
+	return id
 }
 
 func (s *sTenantBackup) List(ctx context.Context, req *model.TenantBackupListInput) (*model.TenantBackupListOutput, error) {
@@ -293,18 +327,14 @@ func (s *sTenantBackup) createExportJob(ctx context.Context, options tenantBacku
 	if err != nil {
 		return tenantBackupExportJob{}, err
 	}
-	job := tenantBackupExportJob{id: backupId, tenantId: options.tenantId, path: path, driver: tenantBackupStorageDriver(ctx), kind: options.backupType}
-	err = g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
+	return newExportJob(ctx, backupId, options.tenantId, path, options.backupType, func(ctx context.Context, tx gdb.TX, job tenantBackupExportJob) error {
 		_, err := dbmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).Data(do.TenantBackupRecord{
 			Id: job.id, TenantId: job.tenantId, Type: options.backupType, Status: "queued",
-			Driver: job.driver, Path: job.path, Remark: options.remark, CreatedBy: options.createdBy,
+			Driver: job.driver, StorageConfigId: storageConfigIdValue(job.storageConfigId), Path: job.path,
+			Remark: options.remark, CreatedBy: options.createdBy,
 		}).Insert()
 		return err
 	})
-	if err != nil {
-		return tenantBackupExportJob{}, err
-	}
-	return job, nil
 }
 
 func (s *sTenantBackup) Restore(ctx context.Context, req *model.TenantBackupRestoreInput) (*model.TenantBackupRestoreOutput, error) {
@@ -365,11 +395,13 @@ func (s *sTenantBackup) Download(ctx context.Context, id string) (model.TenantBa
 // resolveTenantBackupTransfer 返回已完成授权校验的备份或数据导出文件的下载方式：对象存储里的私有对象签一个
 // 300 秒的临时地址，本地文件先确认仍在备份目录内再交给受控的文件下载。
 func resolveTenantBackupTransfer(ctx context.Context, record tenantBackupTransferRecord, fileName string) (model.TenantBackupDownloadOutput, error) {
-	if driver := strings.ToLower(strings.TrimSpace(record.Driver)); driver != "" && driver != "local" && strings.TrimSpace(record.ObjectKey) != "" {
-		signed, err := systemservice.PresignObjectGetURL(driver,
-			tenantBackupStorageConfig(ctx, driver, "endpoint", ""), tenantBackupStorageConfig(ctx, driver, "bucket", ""), record.ObjectKey,
-			tenantBackupStorageConfig(ctx, driver, "region", "us-east-1"), tenantBackupStorageConfig(ctx, driver, "accessKey", ""),
-			tenantBackupStorageConfig(ctx, driver, "secretKey", ""), tenantBackupDownloadURLSeconds, time.Now().UTC())
+	if record.StorageConfigId > 0 && strings.TrimSpace(record.ObjectKey) != "" {
+		target, err := systemservice.LoadBackupStorageTarget(ctx, record.StorageConfigId)
+		if err != nil {
+			return model.TenantBackupDownloadOutput{}, err
+		}
+		signed, err := systemservice.PresignObjectGetURL(target.Driver, strings.TrimRight(target.Endpoint, "/"), target.Bucket, record.ObjectKey,
+			target.Region, target.AccessKey, target.SecretKey, tenantBackupDownloadURLSeconds, time.Now().UTC())
 		if err != nil {
 			return model.TenantBackupDownloadOutput{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份对象存储配置不完整，无法生成下载地址")
 		}
@@ -392,7 +424,7 @@ var tenantBackupRecordTypes = []string{"manual", "archive"}
 func loadTenantBackupRecordInShortTransaction(ctx context.Context, id string) (record tenantBackupTransferRecord, err error) {
 	err = g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
 		if err := dbmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).
-			Fields("tenant_id, status, driver, path, object_key").
+			Fields("tenant_id, status, driver, path, object_key, COALESCE(storage_config_id, 0) AS storage_config_id").
 			Where(do.TenantBackupRecord{Id: id}).WhereIn("type", tenantBackupRecordTypes).
 			Scan(&record); err != nil && !dbmodel.IsNoRows(err) {
 			return err
@@ -487,19 +519,27 @@ func collectTenantBackupSnapshot(tx gdb.TX, tenantId string, now time.Time) (ten
 	return snapshot, nil
 }
 
-func syncTenantBackupObject(ctx context.Context, tenantId, localPath, driver string) (tenantBackupStorageResult, error) {
-	if driver == "" || driver == "local" {
+// syncTenantBackupObject 把本次尝试的文件上传到创建时选中的存储配置；没有选（0）时只存本地备份目录。
+func syncTenantBackupObject(ctx context.Context, tenantId, localPath string, storageConfigId int64) (tenantBackupStorageResult, error) {
+	if storageConfigId == 0 {
 		return tenantBackupStorageResult{Driver: "local", ObjectKey: localPath}, nil
 	}
-	switch driver {
+	target, err := systemservice.LoadBackupStorageTarget(ctx, storageConfigId)
+	if err != nil {
+		return tenantBackupStorageResult{}, err
+	}
+	switch target.Driver {
 	case "s3", "minio":
-		return putTenantBackupS3Object(ctx, driver, tenantId, localPath)
+		return putTenantBackupS3Object(ctx, target, tenantId, localPath)
 	case "oss":
-		return putTenantBackupOssObject(ctx, tenantId, localPath)
+		return putTenantBackupOssObject(ctx, target, tenantId, localPath)
 	default:
-		return tenantBackupStorageResult{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "未知的备份存储驱动")
+		return tenantBackupStorageResult{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份存放位置不是对象存储")
 	}
 }
+
+// tenantBackupObjectClient 返回上传备份对象用的 HTTP 客户端（受出站地址策略保护）；测试替换成能连本机假对象存储的客户端。
+var tenantBackupObjectClient = systemservice.AttachmentOutboundHTTPClient
 
 // tenantBackupMaxObjectPutBytes 是对象存储单次 PUT 的上限（S3、OSS 均为 5 GB）；更大的文件需要分片上传，目前不支持。
 const tenantBackupMaxObjectPutBytes int64 = 5 << 30
@@ -538,7 +578,7 @@ func fileSHA256(file *os.File) (string, error) {
 	return hex.EncodeToString(hash.Sum(nil)), nil
 }
 
-func putTenantBackupS3Object(ctx context.Context, driver, tenantId, localPath string) (tenantBackupStorageResult, error) {
+func putTenantBackupS3Object(ctx context.Context, target systemservice.BackupStorageTarget, tenantId, localPath string) (tenantBackupStorageResult, error) {
 	body, size, contentType, err := openTenantBackupUpload(localPath)
 	if err != nil {
 		return tenantBackupStorageResult{}, err
@@ -552,13 +592,10 @@ func putTenantBackupS3Object(ctx context.Context, driver, tenantId, localPath st
 	if err != nil {
 		return tenantBackupStorageResult{}, err
 	}
-	endpoint := strings.TrimRight(tenantBackupStorageConfig(ctx, driver, "endpoint", ""), "/")
-	bucket := tenantBackupStorageConfig(ctx, driver, "bucket", "")
-	region := tenantBackupStorageConfig(ctx, driver, "region", "us-east-1")
-	accessKey := tenantBackupStorageConfig(ctx, driver, "accessKey", "")
-	secretKey := tenantBackupStorageConfig(ctx, driver, "secretKey", "")
+	endpoint, bucket, region := strings.TrimRight(target.Endpoint, "/"), target.Bucket, target.Region
+	accessKey, secretKey := target.AccessKey, target.SecretKey
 	if endpoint == "" || bucket == "" || accessKey == "" || secretKey == "" {
-		return tenantBackupStorageResult{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份对象存储配置不完整")
+		return tenantBackupStorageResult{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份存放位置的对象存储配置不完整（需要 Endpoint、Bucket、AccessKey 和 SecretKey）")
 	}
 	targetURL := fmt.Sprintf("%s/%s/%s", endpoint, bucket, systemservice.EscapeObjectKey(key))
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPut, targetURL, body)
@@ -568,7 +605,7 @@ func putTenantBackupS3Object(ctx context.Context, driver, tenantId, localPath st
 	httpReq.ContentLength = size
 	httpReq.Header.Set("Content-Type", contentType)
 	systemservice.SignS3RequestWithPayloadSHA256(httpReq, payloadHash, region, accessKey, secretKey, time.Now().UTC())
-	client, err := systemservice.AttachmentOutboundHTTPClient(ctx)
+	client, err := tenantBackupObjectClient(ctx)
 	if err != nil {
 		return tenantBackupStorageResult{}, err
 	}
@@ -580,10 +617,10 @@ func putTenantBackupS3Object(ctx context.Context, driver, tenantId, localPath st
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
 		return tenantBackupStorageResult{}, fmt.Errorf("备份对象存储同步失败: %s", resp.Status)
 	}
-	return tenantBackupStorageResult{Driver: driver, ObjectKey: key}, nil
+	return tenantBackupStorageResult{Driver: target.Driver, ObjectKey: key}, nil
 }
 
-func putTenantBackupOssObject(ctx context.Context, tenantId, localPath string) (tenantBackupStorageResult, error) {
+func putTenantBackupOssObject(ctx context.Context, target systemservice.BackupStorageTarget, tenantId, localPath string) (tenantBackupStorageResult, error) {
 	body, size, contentType, err := openTenantBackupUpload(localPath)
 	if err != nil {
 		return tenantBackupStorageResult{}, err
@@ -593,12 +630,10 @@ func putTenantBackupOssObject(ctx context.Context, tenantId, localPath string) (
 	if err != nil {
 		return tenantBackupStorageResult{}, err
 	}
-	endpoint := strings.TrimRight(tenantBackupStorageConfig(ctx, "oss", "endpoint", ""), "/")
-	bucket := tenantBackupStorageConfig(ctx, "oss", "bucket", "")
-	accessKey := tenantBackupStorageConfig(ctx, "oss", "accessKey", "")
-	secretKey := tenantBackupStorageConfig(ctx, "oss", "secretKey", "")
+	endpoint, bucket := strings.TrimRight(target.Endpoint, "/"), target.Bucket
+	accessKey, secretKey := target.AccessKey, target.SecretKey
 	if endpoint == "" || bucket == "" || accessKey == "" || secretKey == "" {
-		return tenantBackupStorageResult{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份 OSS 配置不完整")
+		return tenantBackupStorageResult{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份存放位置的 OSS 配置不完整（需要 Endpoint、Bucket、AccessKey 和 SecretKey）")
 	}
 	targetURL := fmt.Sprintf("%s/%s/%s", endpoint, bucket, systemservice.EscapeObjectKey(key))
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPut, targetURL, body)
@@ -610,7 +645,7 @@ func putTenantBackupOssObject(ctx context.Context, tenantId, localPath string) (
 	date := time.Now().UTC().Format(http.TimeFormat)
 	httpReq.Header.Set("Date", date)
 	systemservice.SignOssRequest(httpReq, bucket, key, contentType, date, accessKey, secretKey)
-	client, err := systemservice.AttachmentOutboundHTTPClient(ctx)
+	client, err := tenantBackupObjectClient(ctx)
 	if err != nil {
 		return tenantBackupStorageResult{}, err
 	}

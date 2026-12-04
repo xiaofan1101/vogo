@@ -54,14 +54,16 @@ func TenantDataExport() *sTenantDataExport {
 }
 
 type tenantDataExportRecord struct {
-	Id           string      `json:"id"`
-	TenantId     string      `json:"tenant_id"`
-	Status       string      `json:"status"`
-	Driver       string      `json:"driver"`
-	Path         string      `json:"path"`
-	ObjectKey    string      `json:"object_key"`
-	ExpiresAt    *gtime.Time `json:"expires_at"`
-	Downloadable bool        `json:"downloadable"`
+	Id        string `json:"id"`
+	TenantId  string `json:"tenant_id"`
+	Status    string `json:"status"`
+	Driver    string `json:"driver"`
+	Path      string `json:"path"`
+	ObjectKey string `json:"object_key"`
+	// StorageConfigId 是文件同步到的存储配置，0 表示只存本地备份目录。
+	StorageConfigId int64       `json:"storage_config_id"`
+	ExpiresAt       *gtime.Time `json:"expires_at"`
+	Downloadable    bool        `json:"downloadable"`
 }
 
 // dataExportRetentionDays 读取租户的导出文件保留天数，与异步导出任务共用 export.retentionDays，收敛到 1～90 天。
@@ -217,15 +219,14 @@ func (s *sTenantDataExport) Create(ctx context.Context) (*model.TenantDataExport
 // insertDataExportRecord 在独立短事务里登记排队的导出。到期时间先按创建时间计算（导出失败时用它清理残留文件），
 // 成功时再从完成时间起重新计算。
 func (s *sTenantBackup) insertDataExportRecord(ctx context.Context, tenantId, exportId, path string, createdBy int64, retentionDays int) (tenantBackupExportJob, error) {
-	job := tenantBackupExportJob{id: exportId, tenantId: tenantId, path: path, driver: tenantBackupStorageDriver(ctx), kind: tenantDataExportType}
-	err := g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
+	return newExportJob(ctx, exportId, tenantId, path, tenantDataExportType, func(ctx context.Context, tx gdb.TX, job tenantBackupExportJob) error {
 		_, err := dbmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).Data(do.TenantBackupRecord{
-			Id: job.id, TenantId: tenantId, Type: tenantDataExportType, Status: "queued", Driver: job.driver, Path: path,
+			Id: job.id, TenantId: tenantId, Type: tenantDataExportType, Status: "queued", Driver: job.driver,
+			StorageConfigId: storageConfigIdValue(job.storageConfigId), Path: path,
 			CreatedBy: createdBy, ExpiresAt: gtime.NewFromTime(time.Now().Add(time.Duration(retentionDays) * 24 * time.Hour)),
 		}).Insert()
 		return err
 	})
-	return job, err
 }
 
 func isDataExportUnfinishedConflict(err error) bool {
@@ -257,6 +258,7 @@ func (s *sTenantDataExport) Download(ctx context.Context, id string) (model.Tena
 	}
 	return resolveTenantBackupTransfer(ctx, tenantBackupTransferRecord{
 		TenantId: record.TenantId, Status: record.Status, Driver: record.Driver, Path: record.Path, ObjectKey: record.ObjectKey,
+		StorageConfigId: record.StorageConfigId,
 	}, fmt.Sprintf("%s-data-export-%s.zip", tenantId, record.Id))
 }
 
@@ -267,7 +269,7 @@ func loadTenantDataExportRecord(ctx context.Context, tenantId, id string) (recor
 	}
 	err = g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
 		err := dbmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).
-			Fields("id, tenant_id, status, driver, path, object_key, expires_at, expires_at > NOW() AS downloadable").
+			Fields("id, tenant_id, status, driver, path, object_key, COALESCE(storage_config_id, 0) AS storage_config_id, expires_at, expires_at > NOW() AS downloadable").
 			Where(do.TenantBackupRecord{Id: id, TenantId: tenantId, Type: tenantDataExportType}).Scan(&record)
 		if dbmodel.IsNoRows(err) {
 			return nil

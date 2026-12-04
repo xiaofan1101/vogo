@@ -616,7 +616,9 @@
     "antivirusAddress": "clamd address",
     "antivirusTimeoutSeconds": "Virus scan timeout (seconds)",
     "antivirusMaxSizeMb": "Virus scan file size limit (MB)",
-    "antivirusSizeBelowUploadLimit": "The virus scan limit ({scan} MB) is below the upload size limit ({upload} MB): files over {scan} MB will be rejected."
+    "antivirusSizeBelowUploadLimit": "The virus scan limit ({scan} MB) is below the upload size limit ({upload} MB): files over {scan} MB will be rejected.",
+    "backupStorageLocation": "Tenant backup and data export location",
+    "backupStorageLocalDirectory": "Local directory (tenant backup directory on the server)"
   },
   "subscription": {
     "title": "My Subscription",

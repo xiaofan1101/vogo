@@ -14,6 +14,7 @@ export namespace ConfigApi {
     | 'number'
     | 'secret'
     | 'select'
+    | 'storage-config'
     | 'string'
     | 'textarea';
 

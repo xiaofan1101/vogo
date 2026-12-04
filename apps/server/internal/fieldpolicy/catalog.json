@@ -2164,7 +2164,8 @@
         "next_attempt_at",
         "started_at",
         "finished_at",
-        "expires_at"
+        "expires_at",
+        "storage_config_id"
       ],
       "owner": "tenant:backup",
       "table": "tenant_backup_record"
@@ -26513,6 +26514,20 @@
           "group": "fixed",
           "name": "路径",
           "nameEn": "Path",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": [],
+          "code": "storageConfigId",
+          "column": "storage_config_id",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "文件同步到的平台存储配置（sys_storage_config.id）",
+          "nameEn": "Storage config id",
           "output": false,
           "sensitive": false,
           "writable": false

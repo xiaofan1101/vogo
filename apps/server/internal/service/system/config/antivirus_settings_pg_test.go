@@ -12,6 +12,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/model"
+	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
 )
 
@@ -20,6 +21,7 @@ var antivirusKeys = []string{UploadAntivirusEnabledKey, UploadAntivirusAddressKe
 // platformAntivirusContext 返回平台管理员上下文，测试结束时恢复病毒扫描配置的默认值。
 func platformAntivirusContext(t *testing.T) context.Context {
 	t.Helper()
+	pgtest.RequireDB(t)
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: utility.GenID()})
 	t.Cleanup(func() {
 		if err := Config().SaveSettings(ctx, model.ConfigSaveInput{Reset: antivirusKeys}); err != nil {

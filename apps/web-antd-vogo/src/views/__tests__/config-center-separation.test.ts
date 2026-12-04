@@ -45,7 +45,8 @@ describe('config menu separation', () => {
     expect(systemConfigPage).not.toContain("'system.texts.deleteConfiguration'");
     expect(systemConfigPage).not.toContain('dataIndex: "key"');
     expect(systemConfigPage).not.toContain('高级配置项');
-    expect(systemConfigPage).not.toContain('病毒扫描');
+    // 病毒扫描设置由服务端定义（上传配置），页面只按配置值提醒扫描上限，不能写死扫描的表单项。
+    expect(systemConfigPage).not.toContain("'upload.antivirus.address'");
     expect(systemConfigPage).not.toContain('ClamAV');
     expect(systemConfigPage).not.toContain('upload.scan.clamav');
 

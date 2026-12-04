@@ -167,10 +167,8 @@ payment:
 
 tenant:
   mode: "saas"
-  defaultTenantId: "default"
   backup:
     # 租户备份文件目录，属于 vogo 用户；vogo-server.service 的 ReadWritePaths 放行写入，整库备份一起打包。
-    driver: "local"
     path: "/var/lib/vogo/tenant-backups"
 
 security:

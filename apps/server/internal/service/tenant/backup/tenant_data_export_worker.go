@@ -42,7 +42,7 @@ func (s *sTenantBackup) claimDataExportJob(ctx context.Context) (job tenantBacku
 		}
 		var row entity.TenantBackupRecord
 		if err := dbmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).
-			Fields("id,tenant_id,type,status,path,driver,attempts").
+			Fields("id,tenant_id,type,status,path,driver,attempts,storage_config_id").
 			Where("type", tenantDataExportType).WhereLT("attempts", tenantBackupMaxAttempts).
 			Where("(status = 'queued' AND next_attempt_at <= NOW()) OR (status = 'running' AND lease_until <= NOW())").
 			Order("next_attempt_at,created_at,id").Limit(1).LockUpdateSkipLocked().Scan(&row); err != nil && !dbmodel.IsNoRows(err) {

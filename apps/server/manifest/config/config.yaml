@@ -168,9 +168,7 @@ payment:
 
 tenant:
   mode: "saas"
-  defaultTenantId: "default"
   backup:
-    driver: "local"
     path: "./storage/backups"
 
 security:

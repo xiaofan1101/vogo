@@ -105,7 +105,7 @@ func (s *sTenantBackup) claimExportJob(ctx context.Context, id, tenant string) (
 			}
 		}
 		query := dbmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).
-			Fields("id,tenant_id,type,status,path,driver,attempts").
+			Fields("id,tenant_id,type,status,path,driver,attempts,storage_config_id").
 			WhereLT("attempts", tenantBackupMaxAttempts)
 		if id != "" {
 			query = query.Where(do.TenantBackupRecord{Id: id, TenantId: tenant, Type: "archive", Status: "queued"})
@@ -162,7 +162,7 @@ func startTenantBackupAttemptTx(ctx context.Context, tx gdb.TX, row entity.Tenan
 	if err = tenantBackupChangedOne(result, err); err != nil {
 		return job, nil, err
 	}
-	job = tenantBackupExportJob{id: row.Id, tenantId: row.TenantId, path: path, driver: row.Driver, kind: row.Type, attempt: row.Attempts + 1, lease: token}
+	job = tenantBackupExportJob{id: row.Id, tenantId: row.TenantId, path: path, driver: row.Driver, storageConfigId: row.StorageConfigId, kind: row.Type, attempt: row.Attempts + 1, lease: token}
 	return job, nil, nil
 }
 
@@ -229,7 +229,7 @@ func (s *sTenantBackup) executeExportJob(ctx context.Context, job tenantBackupEx
 		if err != nil {
 			return tenantBackupAttemptResult{size: size}, err
 		}
-		storage, err := syncTenantBackupObject(ctx, job.tenantId, job.path, job.driver)
+		storage, err := syncTenantBackupObject(ctx, job.tenantId, job.path, job.storageConfigId)
 		return tenantBackupAttemptResult{size: size, storage: storage}, err
 	})
 	finishCtx, finishCancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)

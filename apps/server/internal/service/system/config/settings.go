@@ -118,12 +118,21 @@ func (s *sConfig) SaveSettings(ctx context.Context, in model.ConfigSaveInput) er
 	if err := s.checkAntivirusSettings(ctx, tenant, in); err != nil {
 		return err
 	}
+	backupStorage, err := s.prepareBackupStorageSetting(ctx, tenant, in)
+	if err != nil {
+		return err
+	}
 	stored, err := encryptSecretValues(ctx, tenant, in.Values)
 	if err != nil {
 		return err
 	}
 	userId := bizctx.UserID(ctx)
 	err = tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		if backupStorage != nil {
+			if err := backupStorageGuard.CheckTx(ctx, tx, backupStorage.id, backupStorage.fingerprint); err != nil {
+				return err
+			}
+		}
 		if err := recordConfigChangesTx(ctx, tx, tenant, in); err != nil {
 			return err
 		}

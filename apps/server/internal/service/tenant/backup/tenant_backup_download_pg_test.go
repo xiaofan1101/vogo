@@ -13,6 +13,8 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/model"
+	systemservice "vogo/internal/service/system"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
 )
@@ -21,8 +23,8 @@ import (
 // 只有“查看备份”权限的人也能匿名下载全量备份。现在对象私有，下载时校验权限后再签一个 300 秒的临时地址。
 func TestObjectStorageBackupDownloadUsesAShortLivedSignedURLPostgres(t *testing.T) {
 	tenant := pgtest.NewTenant(t)
-	raw, _ := json.Marshal(map[string]any{"tenant": map[string]any{"backup": map[string]any{"path": t.TempDir(), "driver": "s3",
-		"s3": map[string]any{"endpoint": "https://s3.example.com", "bucket": "backups", "region": "us-east-1", "accessKey": "AKID", "secretKey": "SECRET", "publicBaseUrl": "https://public.example.com"}}}})
+	t.Setenv("VOGO_JOB_CENTER_AES_KEY", backupStorageTestAESKey)
+	raw, _ := json.Marshal(map[string]any{"tenant": map[string]any{"backup": map[string]any{"path": t.TempDir()}}})
 	adapter, err := gcfg.NewAdapterContent(string(raw))
 	if err != nil {
 		t.Fatal(err)
@@ -31,10 +33,20 @@ func TestObjectStorageBackupDownloadUsesAShortLivedSignedURLPostgres(t *testing.
 	g.Cfg().SetAdapter(adapter)
 	t.Cleanup(func() { g.Cfg().SetAdapter(previous) })
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1})
+	storageId, err := systemservice.StorageConfig().Edit(ctx, model.StorageConfigEditInput{
+		Name: "备份下载测试", Driver: "s3", Endpoint: "https://s3.example.com", Bucket: "backups", Region: "us-east-1",
+		AccessKey: "AKID", SecretKey: "SECRET", PublicBaseUrl: "https://public.example.com", Status: consts.StatusEnabled,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = g.DB().Exec(context.Background(), "DELETE FROM public.sys_storage_config WHERE id=$1", storageId)
+	})
 	id := fmt.Sprint(utility.GenID())
 	key := tenant + "/" + tenant + "-backup.json"
-	if _, err = g.DB().Exec(ctx, `INSERT INTO public.tenant_backup_record (id,tenant_id,type,status,path,driver,object_key) VALUES ($1,$2,'manual','success',$3,'s3',$4)`,
-		id, tenant, "/var/backups/"+tenant+"-backup.json", key); err != nil {
+	if _, err = g.DB().Exec(ctx, `INSERT INTO public.tenant_backup_record (id,tenant_id,type,status,path,driver,object_key,storage_config_id) VALUES ($1,$2,'manual','success',$3,'s3',$4,$5)`,
+		id, tenant, "/var/backups/"+tenant+"-backup.json", key, storageId); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {

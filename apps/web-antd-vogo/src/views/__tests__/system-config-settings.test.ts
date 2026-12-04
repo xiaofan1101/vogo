@@ -26,6 +26,8 @@ vi.mock('#/api/system/config', () => ({
   getConfigSettingsApi: api.settings,
   saveConfigSettingsApi: api.save,
 }));
+const storageApi = vi.hoisted(() => ({ list: vi.fn() }));
+vi.mock('#/api/system/storage-config', () => ({ getStorageConfigListApi: storageApi.list }));
 
 const settings = [
   {
@@ -360,5 +362,46 @@ describe('system config settings', () => {
     document.querySelector<HTMLButtonElement>('.ant-switch')!.click();
     await flush();
     expect(document.querySelector('[data-test="antivirus-size-warning"]')).toBeNull();
+  });
+
+  it('chooses where tenant backups go from the enabled object storage configs', async () => {
+    const location = {
+      ...settings[0],
+      defaultValue: '',
+      group: 'export',
+      inherit: false,
+      key: 'export.backupStorageConfigId',
+      kind: 'storage-config',
+      name: '租户备份和数据导出存放位置',
+      source: 'default',
+      value: '',
+    };
+    api.settings.mockResolvedValue({ items: [location] });
+    api.save.mockResolvedValue({});
+    storageApi.list.mockResolvedValue({
+      items: [
+        { driver: 's3', id: '11', name: '备份桶', status: 1 },
+        { driver: 'oss', id: '12', name: '停用的桶', status: 2 },
+        { driver: 'local', id: '13', name: '本地附件', status: 1 },
+      ],
+    });
+    await mountPage();
+    document
+      .querySelector<HTMLElement>('.system-config-form .ant-select-selector')!
+      .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    await flush();
+    const options = [...document.querySelectorAll('.ant-select-item-option')].map((option) =>
+      option.textContent?.trim(),
+    );
+    expect(options).toEqual(['system.texts.backupStorageLocalDirectory', '备份桶（s3）']);
+
+    [...document.querySelectorAll<HTMLElement>('.ant-select-item-option')][1]!.click();
+    await flush();
+    saveButton().click();
+    await flush();
+    expect(api.save).toHaveBeenCalledWith({
+      reset: [],
+      values: { 'export.backupStorageConfigId': '11' },
+    });
   });
 });

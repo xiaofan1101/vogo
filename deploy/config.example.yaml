@@ -161,10 +161,8 @@ payment:
 
 tenant:
   mode: "saas"
-  defaultTenantId: "default"
   backup:
     # 租户备份文件目录（容器内路径），compose 挂载宿主机 ${VOGO_DATA_DIR}/server/tenant-backups。
-    driver: "local"
     path: "/app/storage/backups"
 
 security:

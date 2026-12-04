@@ -35,7 +35,7 @@ func TestMissingRecordsFailClosedWithBusinessCodesPostgres(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	adapter, err := gcfg.NewAdapterContent(`{"tenant":{"mode":"saas","defaultTenantId":"default"}}`)
+	adapter, err := gcfg.NewAdapterContent(`{"tenant":{"mode":"saas"}}`)
 	if err != nil {
 		t.Fatal(err)
 	}

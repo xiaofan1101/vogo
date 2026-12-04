@@ -7,6 +7,7 @@ import { renderSafeMarkdown } from '@vben/utils';
 import { message, Modal } from 'ant-design-vue';
 
 import { type ConfigApi, getConfigSettingsApi, saveConfigSettingsApi } from '#/api/system/config';
+import { getStorageConfigListApi, type StorageConfigApi } from '#/api/system/storage-config';
 import BusinessDataView from '#/components/business-data-view.vue';
 import LockScreenImagePicker from '#/components/lock-screen-image-picker.vue';
 import { $t } from '#/locales';
@@ -40,6 +41,29 @@ const changesOpen = ref(false);
 const savingAll = ref(false);
 const settings = ref<ConfigApi.Setting[]>([]);
 const observability = ref<ConfigApi.ObservabilityStatus | null>(null);
+const storageConfigs = ref<StorageConfigApi.Item[]>([]);
+
+// 存储配置类的配置项（租户备份存放位置）只能选启用的对象存储；空值是只存本地目录。
+// 当前选中的配置即使已停用或不在列表里也列出来，避免下拉框只显示一个 ID。
+function storageConfigOptions(current: string) {
+  const options = storageConfigs.value
+    .filter((item) => item.driver !== 'local' && (item.status === 1 || item.id === current))
+    .map((item) => ({ label: `${item.name}（${item.driver}）`, value: item.id }));
+  if (current && !options.some((option) => option.value === current)) {
+    options.push({ label: current, value: current });
+  }
+  return [{ label: $t('system.texts.backupStorageLocalDirectory'), value: '' }, ...options];
+}
+
+async function loadStorageConfigs() {
+  if (!settings.value.some((item) => item.kind === 'storage-config')) return;
+  try {
+    storageConfigs.value = (await getStorageConfigListApi()).items;
+  } catch {
+    // 没有查看存储配置的权限时只显示当前值，不影响页面其他配置。
+    storageConfigs.value = [];
+  }
+}
 const activeGroupKey = ref('');
 const savedState = ref<Record<string, string>>({});
 const formState = reactive<Record<string, string>>({});
@@ -117,6 +141,7 @@ async function loadData() {
     const data = await getConfigSettingsApi();
     settings.value = data.items;
     observability.value = data.observability ?? null;
+    await loadStorageConfigs();
     savedState.value = Object.fromEntries(data.items.map((item) => [item.key, item.value]));
     resetLocalChanges();
     if (!configGroups.value.some((group) => group.group === activeGroupKey.value)) {
@@ -348,6 +373,13 @@ onBeforeRouteLeave((_to, _from, next) => {
                   }))
                 "
                 :value="formState[item.key]"
+                @change="(value: string) => (formState[item.key] = value)"
+              />
+              <a-select
+                v-else-if="item.kind === 'storage-config'"
+                :disabled="item.locked"
+                :options="storageConfigOptions(formState[item.key] ?? '')"
+                :value="formState[item.key] ?? ''"
                 @change="(value: string) => (formState[item.key] = value)"
               />
               <!-- 密文只显示是否设置；输入的新值保存后替换，留空不提交。 -->

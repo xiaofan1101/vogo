@@ -1,0 +1,47 @@
+package config
+
+import (
+	"context"
+	"testing"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/consts"
+	"vogo/internal/model"
+	"vogo/internal/testutil/pgtest"
+	"vogo/utility"
+)
+
+func platformBackupStorageContext(t *testing.T) context.Context {
+	t.Helper()
+	pgtest.RequireDB(t)
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: utility.GenID()})
+	t.Cleanup(func() {
+		if err := Config().SaveSettings(ctx, model.ConfigSaveInput{Reset: []string{TenantBackupStorageKey}}); err != nil {
+			t.Errorf("reset backup storage setting: %v", err)
+		}
+	})
+	return ctx
+}
+
+// 没有选过时，备份和数据导出只存本地备份目录。
+func TestBackupStorageDefaultsToTheLocalDirectoryPostgres(t *testing.T) {
+	ctx := platformBackupStorageContext(t)
+
+	id, err := Config().TenantBackupStorageConfigId(ctx)
+
+	if err != nil || id != 0 {
+		t.Fatalf("TenantBackupStorageConfigId() = %d, %v; want 0 (local)", id, err)
+	}
+}
+
+func TestTenantsCannotChooseTheBackupStoragePostgres(t *testing.T) {
+	ctx, _ := tenantConfigContext(t)
+
+	settings, err := Config().Settings(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := settingByKey(t, settings, TenantBackupStorageKey); ok {
+		t.Fatal("租户不应看到备份存放位置")
+	}
+}

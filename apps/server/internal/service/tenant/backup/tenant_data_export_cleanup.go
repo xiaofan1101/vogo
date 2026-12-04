@@ -30,7 +30,7 @@ func (s *sTenantDataExport) CleanupExpired(ctx context.Context) error {
 		failed []string
 	)
 	for range tenantDataExportCleanupMaxBatches {
-		query := dbmodel.Public(ctx, dao.TenantBackupRecord).Fields("id, tenant_id, status, driver, path, object_key").
+		query := dbmodel.Public(ctx, dao.TenantBackupRecord).Fields("id, tenant_id, status, driver, path, object_key, COALESCE(storage_config_id, 0) AS storage_config_id").
 			Where(do.TenantBackupRecord{Type: tenantDataExportType}).WhereIn("status", []string{"success", "failed"}).
 			Where("expires_at <= NOW()")
 		if len(failed) > 0 {
@@ -65,7 +65,7 @@ func expireTenantDataExport(ctx context.Context, row tenantDataExportRecord) err
 }
 
 // removeTenantDataExportFiles 删除记录指向的文件和同一导出各次尝试留下的文件；路径不在备份目录内时拒绝删除。
-// 对象存储只删除记录指向的对象。
+// 对象存储只删除记录指向的对象，用记录创建时选中的存储配置。
 func removeTenantDataExportFiles(ctx context.Context, row tenantDataExportRecord) error {
 	if _, err := strconv.ParseInt(row.Id, 10, 64); err != nil {
 		return errors.New("导出记录ID无效")
@@ -84,12 +84,13 @@ func removeTenantDataExportFiles(ctx context.Context, row tenantDataExportRecord
 			return err
 		}
 	}
-	driver := strings.ToLower(strings.TrimSpace(row.Driver))
-	if driver == "" || driver == "local" || strings.TrimSpace(row.ObjectKey) == "" {
+	if row.StorageConfigId == 0 || strings.TrimSpace(row.ObjectKey) == "" {
 		return nil
 	}
-	return systemservice.DeletePrivateObject(ctx, driver,
-		tenantBackupStorageConfig(ctx, driver, "endpoint", ""), tenantBackupStorageConfig(ctx, driver, "bucket", ""), row.ObjectKey,
-		tenantBackupStorageConfig(ctx, driver, "region", "us-east-1"), tenantBackupStorageConfig(ctx, driver, "accessKey", ""),
-		tenantBackupStorageConfig(ctx, driver, "secretKey", ""))
+	target, err := systemservice.LoadBackupStorageTarget(ctx, row.StorageConfigId)
+	if err != nil {
+		return err
+	}
+	return systemservice.DeletePrivateObject(ctx, target.Driver, strings.TrimRight(target.Endpoint, "/"), target.Bucket, row.ObjectKey,
+		target.Region, target.AccessKey, target.SecretKey)
 }

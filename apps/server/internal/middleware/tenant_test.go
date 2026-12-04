@@ -59,22 +59,22 @@ func TestTenantResolverErrorsUseSafeCodesAndMessages(t *testing.T) {
 
 func TestResolveRequestTenantIdRequiresHeaderToMatchToken(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		tenantId, err := resolveRequestTenantId("saas", "tenant_a", "", "default")
+		tenantId, err := resolveRequestTenantId("saas", "tenant_a", "")
 		t.AssertNil(err)
 		t.Assert(tenantId, "tenant_a")
 
-		tenantId, err = resolveRequestTenantId("saas", "tenant_a", "tenant_a", "default")
+		tenantId, err = resolveRequestTenantId("saas", "tenant_a", "tenant_a")
 		t.AssertNil(err)
 		t.Assert(tenantId, "tenant_a")
 
-		_, err = resolveRequestTenantId("saas", "tenant_a", "tenant_b", "default")
+		_, err = resolveRequestTenantId("saas", "tenant_a", "tenant_b")
 		t.AssertNE(err, nil)
 	})
 }
 
 func TestResolveRequestTenantIdPrivateModeUsesDefaultTenant(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		tenantId, err := resolveRequestTenantId("private", "tenant_a", "tenant_b", "default")
+		tenantId, err := resolveRequestTenantId("private", "tenant_a", "tenant_b")
 		t.AssertNil(err)
 		t.Assert(tenantId, "default")
 	})

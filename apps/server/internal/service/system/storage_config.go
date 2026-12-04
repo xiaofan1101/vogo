@@ -146,7 +146,7 @@ func defaultStorageConfig(ctx context.Context) (storageConfig, error) {
 	return decodeStorageConfig(ctx, row)
 }
 
-// markStorageConfigInUseTx 记录配置已有附件使用；之后不能删除，也不能改存储位置。
+// markStorageConfigInUseTx 记录配置已有附件或备份使用；之后不能删除，也不能改存储位置。
 // 上传在事务外写文件，记录前锁住配置行并确认它仍存在、存储位置没变，否则这次上传失败。
 func markStorageConfigInUseTx(ctx context.Context, tx gdb.TX, used storageConfig) error {
 	var row storageConfigRow
@@ -235,6 +235,11 @@ func (s *sStorageConfig) Edit(ctx context.Context, in model.StorageConfigEditInp
 			if current.IsDefault && !probedDefault {
 				return inputerror.Invalid("该存储配置刚被设为默认，请重新保存")
 			}
+			if in.Status != consts.StatusEnabled {
+				if err := rejectBackupStorageInUseTx(ctx, tx, id, "停用"); err != nil {
+					return err
+				}
+			}
 			if err := validateStorageConfigChange(current, in); err != nil {
 				return err
 			}
@@ -308,7 +313,7 @@ func (s *sStorageConfig) SetDefault(ctx context.Context, id int64) error {
 	})
 }
 
-// Delete 删除从未被附件使用的非默认配置；已使用的配置只能停用。
+// Delete 删除从未被附件或备份使用的非默认配置；已使用的配置只能停用。正被选为备份存放位置的配置不能删除。
 func (s *sStorageConfig) Delete(ctx context.Context, id int64) error {
 	if err := ensurePlatformStorageAccess(ctx); err != nil {
 		return err
@@ -322,7 +327,10 @@ func (s *sStorageConfig) Delete(ctx context.Context, id int64) error {
 			return inputerror.Invalid("默认存储配置不能删除，请先指定其他默认配置")
 		}
 		if config.InUse {
-			return inputerror.Invalid("已有附件使用该存储配置，只能停用不能删除")
+			return inputerror.Invalid("已有附件或备份使用该存储配置，只能停用不能删除")
+		}
+		if err := rejectBackupStorageInUseTx(ctx, tx, id, "删除"); err != nil {
+			return err
 		}
 		return dbmodel.RequireOne(dbmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: id}).Delete())
 	})

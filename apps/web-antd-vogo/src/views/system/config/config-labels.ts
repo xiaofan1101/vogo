@@ -52,6 +52,7 @@ const CONFIG_LABELS: Record<string, string> = {
   'member.accessTokenExpireMinutes': 'system.texts.memberLoginValidityInMinutes',
   'commerce.offlinePaymentInstruction': 'system.texts.offlinePaymentInstruction',
   'export.retentionDays': 'system.texts.exportRetentionDays',
+  'export.backupStorageConfigId': 'system.texts.backupStorageLocation',
   'upload.maxSizeMb': 'system.texts.uploadSizeLimitMb',
   'upload.allowedExt': 'system.texts.allowedFileExtensions',
   'upload.signUrlExpireSeconds': 'system.texts.signedUrlValidityInSeconds',

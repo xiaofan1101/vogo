@@ -150,12 +150,14 @@ CREATE TABLE public.tenant_backup_record (
     started_at timestamp with time zone,
     finished_at timestamp with time zone,
     expires_at timestamp with time zone,
+    storage_config_id bigint,
     CONSTRAINT tenant_backup_record_pkey PRIMARY KEY (id),
     CONSTRAINT chk_tenant_backup_attempts CHECK (attempts >= 0),
     CONSTRAINT chk_tenant_backup_type CHECK (type IN ('manual', 'archive', 'data_export')),
     CONSTRAINT chk_tenant_backup_status CHECK (status IN ('queued', 'running', 'success', 'failed', 'expired')),
     CONSTRAINT chk_tenant_backup_data_export_expiry CHECK ((type = 'data_export') = (expires_at IS NOT NULL)),
     CONSTRAINT chk_tenant_backup_expired_status CHECK (status <> 'expired' OR type = 'data_export'),
+    CONSTRAINT chk_tenant_backup_storage CHECK ((driver = 'local') = (storage_config_id IS NULL)),
     CONSTRAINT chk_tenant_backup_lease CHECK (
         (status = 'running' AND lease_token <> '' AND lease_until IS NOT NULL)
         OR (status <> 'running' AND lease_token = '' AND lease_until IS NULL)
@@ -481,8 +483,9 @@ COMMENT ON COLUMN public.tenant_backup_record.finished_at IS '最终完成时间
 COMMENT ON COLUMN public.tenant_backup_record.type IS '类型: manual 平台人工备份/archive 删除前归档/data_export 租户自助数据导出';
 COMMENT ON COLUMN public.tenant_backup_record.status IS '状态: queued/running/success/failed/expired（expired 仅数据导出，文件已按保留期清理）';
 COMMENT ON COLUMN public.tenant_backup_record.expires_at IS '数据导出文件和下载资格的到期时间；仅 data_export 有值';
-COMMENT ON COLUMN public.tenant_backup_record.driver IS '备份文件存储驱动: local/s3/minio/oss';
+COMMENT ON COLUMN public.tenant_backup_record.driver IS '备份文件存储驱动: local/s3/minio/oss，非 local 时与 storage_config_id 对应的存储配置一致';
 COMMENT ON COLUMN public.tenant_backup_record.object_key IS '对象存储 Key，本地存储时为本地路径';
+COMMENT ON COLUMN public.tenant_backup_record.storage_config_id IS '文件同步到的平台存储配置（sys_storage_config.id）；NULL 表示只存本地备份目录。创建时按系统配置的备份存放位置记下，之后的上传、下载和清理都用这一套';
 COMMENT ON TABLE public.tenant_contract IS '租户合同表';
 COMMENT ON COLUMN public.tenant_contract.status IS '状态: draft草稿 reviewing审核中 approved已通过 rejected已驳回 signed已签署 archived已归档';
 COMMENT ON COLUMN public.tenant_contract.reviewed_at IS '审核时间';

@@ -35,17 +35,16 @@ func TenantResolver(r *ghttp.Request) {
 
 	var tenantId string
 
-	defaultTenantId, _ := g.Cfg().Get(ctx, "tenant.defaultTenantId", "default")
 	tokenTenantId := ""
 	if v := r.GetCtxVar(consts.CtxKeyTenantId); !v.IsEmpty() {
 		tokenTenantId = v.String()
 	}
 	if tenantMode.String() == "private" {
-		// 私有化部署：使用固定租户 ID
-		tenantId = defaultTenantId.String()
+		// 私有化部署：固定使用平台租户
+		tenantId = consts.DefaultTenantId
 	} else {
 		var err error
-		tenantId, err = resolveRequestTenantId(tenantMode.String(), tokenTenantId, r.GetHeader("X-Tenant-Id"), defaultTenantId.String())
+		tenantId, err = resolveRequestTenantId(tenantMode.String(), tokenTenantId, r.GetHeader("X-Tenant-Id"))
 		if err != nil {
 			r.SetError(gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "租户标识与登录凭证不一致"))
 			return
@@ -162,9 +161,10 @@ func tenantRequestTransaction(r *ghttp.Request) (bool, error) {
 	}
 }
 
-func resolveRequestTenantId(tenantMode, tokenTenantId, headerTenantId, defaultTenantId string) (string, error) {
+// resolveRequestTenantId 按登录凭证和 X-Tenant-Id 请求头确定租户；都没有时用平台租户（consts.DefaultTenantId）。
+func resolveRequestTenantId(tenantMode, tokenTenantId, headerTenantId string) (string, error) {
 	if tenantMode == "private" {
-		return defaultTenantId, nil
+		return consts.DefaultTenantId, nil
 	}
 	if tokenTenantId != "" {
 		if headerTenantId != "" && headerTenantId != tokenTenantId {
@@ -175,7 +175,7 @@ func resolveRequestTenantId(tenantMode, tokenTenantId, headerTenantId, defaultTe
 	if headerTenantId != "" {
 		return headerTenantId, nil
 	}
-	return defaultTenantId, nil
+	return consts.DefaultTenantId, nil
 }
 
 // runInRequestTransaction 在请求事务里处理请求；事务提交成功后执行请求中登记的提交后动作（tenancy.AfterCommit），

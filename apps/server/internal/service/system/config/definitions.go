@@ -28,6 +28,8 @@ const (
 	KindGalleryImage Kind = "gallery-image"
 	// KindMarkdown 是较长的 Markdown 正文，如用户协议和隐私政策。
 	KindMarkdown Kind = "markdown"
+	// KindStorageConfig 是平台「存储配置」里的一项（存配置 ID），空表示不用存储配置（例如只存本地目录）。
+	KindStorageConfig Kind = "storage-config"
 	// KindSecret 是密钥、令牌这类敏感值：加密保存，页面和变更记录只显示是否设置，不显示内容；「清除」（恢复默认）即删除。
 	KindSecret Kind = "secret"
 )
@@ -149,6 +151,7 @@ var definitions = []Definition{
 	{Key: OfflinePaymentInstructionKey, Group: CommerceGroup, Name: "线下收款说明", Remark: "租户在「我的套餐」申请续费后看到的付款方式，例如收款账户、转账备注要求和联系人；纯文本，留空时提示联系平台", Kind: KindText, Platform: true},
 
 	{Key: "export.retentionDays", Group: "export", Name: "导出保留天数", Remark: "成功导出文件的保留天数", Kind: KindNumber, Default: "7", Min: 1, Max: 90, Inherit: true, TenantLimit: LimitAtMostPlatform},
+	{Key: TenantBackupStorageKey, Group: "export", Name: "租户备份和数据导出存放位置", Remark: "默认只存服务器上的租户备份目录；选一个启用的对象存储配置后，新的租户备份和数据导出同时上传到那里。已有文件仍按各自创建时的位置下载和清理；被选中的存储配置不能停用或删除", Kind: KindStorageConfig, Platform: true},
 
 	{Key: "upload.maxSizeMb", Group: "upload", Name: "上传大小上限 MB", Remark: "单文件上传大小上限；S3、OSS 单次上传最大 5 GB", Kind: KindNumber, Default: "100", Min: 1, Max: 5120, Inherit: true, TenantLimit: LimitAtMostPlatform},
 	{Key: "upload.allowedExt", Group: "upload", Name: "允许文件后缀", Remark: "逗号分隔，留空表示不限制", Kind: KindText, Default: ".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip", Inherit: true, TenantLimit: LimitSubsetOfPlatform},
@@ -249,6 +252,12 @@ func (d Definition) validateKind(value string) error {
 	case KindColor:
 		if value != "" && !colorPattern.MatchString(value) {
 			return inputerror.Invalid(d.Name + "必须是 #RRGGBB 格式的颜色")
+		}
+	case KindStorageConfig:
+		if value != "" {
+			if id, err := strconv.ParseInt(value, 10, 64); err != nil || id <= 0 {
+				return inputerror.Invalid(d.Name + "必须选择一个存储配置")
+			}
 		}
 	case KindSecret:
 		// 页面上留空表示不修改，不会提交空值；清除走恢复默认。

@@ -26,7 +26,9 @@ func TestTenantBackupObjectStorageUsesSSRFSafeHTTPClient(t *testing.T) {
 	if strings.Contains(text, "http.DefaultClient.Do(httpReq)") {
 		t.Fatal("tenant-configured backup endpoints must not use the default HTTP client")
 	}
-	if strings.Count(text, "AttachmentOutboundHTTPClient(ctx)") < 2 {
+	// 上传经 tenantBackupObjectClient 取客户端，它默认就是受出站地址策略保护的客户端（只有测试会替换）。
+	if !strings.Contains(text, "var tenantBackupObjectClient = systemservice.AttachmentOutboundHTTPClient") ||
+		strings.Count(text, "tenantBackupObjectClient(ctx)") < 2 {
 		t.Fatal("both S3-compatible and OSS backup uploads must use the SSRF-safe client")
 	}
 }
@@ -37,12 +39,13 @@ func TestTenantBackupUsesOnlyNestedFormalConfigurationKeys(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(source)
-	for _, removedKey := range []string{`tenant.backupDriver`, `tenant.backupPath`} {
+	// 备份存放位置改由系统配置选择存储配置，不再读配置文件里的 tenant.backup.driver 和各对象存储子项。
+	for _, removedKey := range []string{`tenant.backupDriver`, `tenant.backupPath`, `tenant.backup.driver`, `"tenant.backup."+driver`} {
 		if strings.Contains(text, removedKey) {
 			t.Fatalf("tenant backup must not read removed configuration key %q", removedKey)
 		}
 	}
-	for _, formalKey := range []string{`tenant.backup.driver`, `tenant.backup.path`} {
+	for _, formalKey := range []string{`tenant.backup.path`} {
 		if !strings.Contains(text, formalKey) {
 			t.Fatalf("tenant backup must read formal configuration key %q", formalKey)
 		}

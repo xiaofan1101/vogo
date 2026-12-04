@@ -42,7 +42,7 @@ const columns = computed(() => [
 ]);
 
 const isLocal = computed(() => form.value.driver === 'local');
-// 已有附件使用的配置不能修改存储位置，只能改名称、状态、凭据和公开域名。
+// 已有附件或租户备份使用的配置不能修改存储位置，只能改名称、状态、凭据和公开域名。
 const locationLocked = computed(() => Boolean(editing.value?.inUse));
 
 const rules = computed(() => ({

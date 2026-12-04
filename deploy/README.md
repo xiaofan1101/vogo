@@ -715,8 +715,8 @@ Server 提供两个不需要登录、不计入限流的检查接口：
 
 ## 12. 上传文件病毒扫描（可选）
 
-Server 可以在保存用户上传的文件之前，把文件交给 ClamAV 的扫描守护进程 clamd 检查。默认关闭
-（`config.yaml` 的 `upload.antivirus.enabled: false`），关闭时不做任何扫描。
+Server 可以在保存用户上传的文件之前，把文件交给 ClamAV 的扫描守护进程 clamd 检查。在后台「系统配置 → 上传配置」
+开启（平台级，只有平台能看、能改，租户不能关掉），默认关闭，关闭时不做任何扫描。保存后立即生效，不用重启 Server。
 
 ### 12.1 扫描范围和结果
 
@@ -731,30 +731,32 @@ Server 可以在保存用户上传的文件之前，把文件交给 ClamAV 的�
 | clamd 回复 `stream: OK` | 正常上传 | 无 |
 | 检出病毒（`stream: <签名> FOUND`） | 文件包含病毒或恶意内容，已拒绝上传 | WARN `安全事件：上传文件检出病毒`，含 tenantId、userId、fileName、size、signature，不含文件内容 |
 | clamd 连不上、超时、回复异常（包括 `INSTREAM size limit exceeded`） | 文件安全扫描暂不可用，请稍后重试（HTTP 503） | ERROR `上传文件病毒扫描失败` |
-| 文件超过 `maxSizeMb` | 文件超过安全扫描大小上限 | ERROR `上传文件超过病毒扫描大小上限` |
-| `upload.antivirus` 配置无效 | 文件安全扫描暂不可用，请稍后重试 | ERROR `上传文件病毒扫描配置无效` |
+| 文件超过「病毒扫描文件上限」 | 文件超过安全扫描大小上限 | ERROR `上传文件超过病毒扫描大小上限` |
+| 读取病毒扫描配置失败 | 文件安全扫描暂不可用，请稍后重试 | ERROR `上传文件病毒扫描配置无效` |
 
 开启后无法得到扫描结论时一律拒绝上传（fail-closed）：clamd 停止期间所有上传都会失败，恢复后自动正常，不需要重启 Server。
 Server 启动时：开启扫描则 PING 一次 clamd，失败只记 WARN `启动检查 clamd 不可用`，照常启动
-（地址不通且没有任何响应时，启动最多多等 `timeoutSeconds` 秒）；生产模式下未开启扫描时记一条提示 `上传文件病毒扫描未启用`。
+（地址不通且没有任何响应时，启动最多多等「病毒扫描超时秒数」）；生产模式下未开启扫描时记一条提示 `上传文件病毒扫描未开启`。
 
 ### 12.2 配置项
 
+后台「系统配置 → 上传配置」里的四项：
+
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
-| `upload.antivirus.enabled` | `false` | 是否扫描 |
-| `upload.antivirus.address` | 模板为 `clamav:3310` | TCP 写 `host:port`；unix socket 写 `unix:/path/clamd.ctl` |
-| `upload.antivirus.timeoutSeconds` | `30` | 单次扫描的总超时（连接、发送文件、等待结果） |
-| `upload.antivirus.maxSizeMb` | `100` | 能扫描的最大文件（MB，1～5120），**必须与 clamd 的 `StreamMaxLength` 相同** |
+| 开启上传病毒扫描 | 关闭 | 是否扫描。开启或改 clamd 地址时，保存前先连一次 clamd，连不上不能保存（提示里有原因） |
+| clamd 地址 | `127.0.0.1:3310` | TCP 写 `host:port`；unix socket 写 `unix:/path/clamd.ctl`。按 12.3 在 compose 里加 clamav 服务时写 `clamav:3310` |
+| 病毒扫描超时秒数 | `30` | 单次扫描的总超时（连接、发送文件、等待结果），1～300 |
+| 病毒扫描文件上限 MB | `100` | 能扫描的最大文件（1～5120），**必须与 clamd 的 `StreamMaxLength` 相同** |
 
 大小相关的三处要一起考虑：
 
-- `maxSizeMb` 大于 clamd 的 `StreamMaxLength` 时，两者之间的文件会被 clamd 以 `INSTREAM size limit exceeded` 中断，
+- 「病毒扫描文件上限」大于 clamd 的 `StreamMaxLength` 时，两者之间的文件会被 clamd 以 `INSTREAM size limit exceeded` 中断，
   用户看到「暂不可用」；小于时，两者之间的文件被 Server 直接拒绝。所以两者设成同一个数。
 - clamd 不扫描超过 `MaxFileSize`（默认 100M）的文件，默认 `AlertExceedsMax no` 时也不报毒。调大 `StreamMaxLength`
   时同时把 `MaxFileSize`、`MaxScanSize`（默认 400M，压缩包解开后的总扫描量）调到不小于它。也可以设
   `AlertExceedsMax yes`，超限文件会报 `Heuristics.Limits.Exceeded...`，在 Vogo 里按检出病毒拒绝。
-- 后台系统参数「上传大小上限」（`upload.maxSizeMb`，默认 100 MB）大于 `maxSizeMb` 时，超过 `maxSizeMb` 的文件都无法上传。
+- 后台「上传大小上限」（默认 100 MB）大于「病毒扫描文件上限」时，超过扫描上限的文件都无法上传；上传配置页会提醒，但不拦截保存。
 
 clamd 把病毒库常驻内存。ClamAV 官方 Docker 文档给出的数字：加载病毒库占用 1.2 GiB 以上，每天更新病毒库后重新加载时
 短时间可达 2.4 GiB 以上，建议机器至少 3 GiB、最好 4 GiB 内存。部署前确认服务器内存余量。
@@ -781,7 +783,7 @@ clamd 把病毒库常驻内存。ClamAV 官方 Docker 文档给出的数字：�
 
 - 镜像同时运行 freshclam（默认每天检查一次病毒库更新）和 clamd，clamd 监听容器内 TCP 3310，并自带健康检查。
 - 首次启动要先下载病毒库，几分钟内 clamd 还没就绪；这段时间上传会提示「暂不可用」。不需要让 server 依赖它启动。
-- 镜像默认配置不写 `StreamMaxLength`，即 clamd 默认的 100M，与 `maxSizeMb: 100` 一致。要改时先取出镜像的默认配置再编辑：
+- 镜像默认配置不写 `StreamMaxLength`，即 clamd 默认的 100M，与「病毒扫描文件上限」默认的 100 一致。要改时先取出镜像的默认配置再编辑：
 
 ```bash
 cd /opt/vogo
@@ -793,22 +795,13 @@ chmod 644 clamav/clamd.conf
 docker compose up -d clamav
 ```
 
-然后修改 `config.yaml`：
-
-```yaml
-upload:
-  antivirus:
-    enabled: true
-    address: "clamav:3310"
-    timeoutSeconds: 30
-    maxSizeMb: 100          # 与 StreamMaxLength 相同
-```
-
 ```bash
-docker compose up -d clamav server
+docker compose up -d clamav
 docker compose ps clamav                                  # 等到 healthy
-docker compose logs server | grep 病毒扫描                 # 应有「上传文件病毒扫描已启用，clamd 连接正常」
 ```
+
+然后在后台「系统配置 → 上传配置」：「clamd 地址」填 `clamav:3310`，「病毒扫描文件上限」与 `StreamMaxLength` 相同，
+打开「开启上传病毒扫描」后保存。保存时会先连一次 clamd，连不上会提示原因并且不保存；保存成功即生效，不用重启 server。
 
 compose 内用 TCP 即可（只在私有网络内可达）。如果一定要用 unix socket，需要在自定义 `clamd.conf` 里把 `LocalSocket`
 放到 clamav 与 server 两个容器共同挂载的卷里，并让 server 的运行用户 uid 10001 能读写这个 socket，
@@ -829,7 +822,7 @@ systemctl enable --now clamav-freshclam     # 之后自动更新病毒库
 编辑 `/etc/clamav/clamd.conf`（Debian/Ubuntu 也可以用 `dpkg-reconfigure clamav-daemon` 修改）：
 
 ```text
-# 与 config.yaml 的 upload.antivirus.maxSizeMb 相同；调大时同时调 MaxFileSize、MaxScanSize（见 12.2）
+# 与后台「病毒扫描文件上限」相同；调大时同时调 MaxFileSize、MaxScanSize（见 12.2）
 StreamMaxLength 100M
 
 # unix socket：Debian/Ubuntu 默认已开启
@@ -855,15 +848,15 @@ RHEL/Rocky 等发行版：`dnf install -y epel-release && dnf install -y clamd c
 `/etc/clamd.d/scan.conf`（`LocalSocket` 等项默认被注释，按需打开），服务名 `clamd@scan`，
 病毒库更新由 `freshclam` 和 `clamav-freshclam` 服务负责；具体以发行版配置文件里的注释为准，其余同上。
 
-Server 的 `address`：
+后台的「clamd 地址」：
 
-| Server 运行方式 | address |
+| Server 运行方式 | clamd 地址 |
 | --- | --- |
 | 直接运行在同一台主机 | `127.0.0.1:3310` 或 `unix:/var/run/clamav/clamd.ctl` |
 | 本方案的 server 容器 | 把 socket 目录挂进 server 容器（`/var/run/clamav:/var/run/clamav`），写 `unix:/var/run/clamav/clamd.ctl`，socket 权限要允许 uid 10001 读写（上面的 `LocalSocketMode 666`）。容器里的 `127.0.0.1` 是容器自己，不能用来连主机上的 clamd |
 
-改完 `config.yaml` 后 `docker compose up -d server`（主机直跑时重启 Server 进程），日志里应有
-`上传文件病毒扫描已启用，clamd 连接正常`。
+在后台填好地址、打开扫描并保存即可，不用重启 Server；之后 Server 每次启动时日志里有
+`上传文件病毒扫描已开启，clamd 连接正常`。
 
 ### 12.5 验证
 

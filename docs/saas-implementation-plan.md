@@ -287,9 +287,9 @@
 - 已实现附件软删除和 `sys_attachment_delete_queue` 延迟删除队列。
 - 已实现 `attachment_delete_queue` 定时任务，支持 local/S3/MinIO/OSS 对象删除和失败重试记录。
 - 已实现附件临时访问地址接口，S3/MinIO 使用 V4 GET 预签名 URL，OSS 使用带过期时间的签名 URL，前端文件管理和发票文件查看已改为走签名入口。
-- 已实现可选的 ClamAV 病毒扫描：启动配置 `upload.antivirus.enabled` 打开后，用户上传的文件（文件管理、图库、会员头像，
+- 已实现可选的 ClamAV 病毒扫描：后台「系统配置 → 上传配置」（平台级）开启后，用户上传的文件（文件管理、图库、会员头像，
   都经附件上传服务）在写入 local/S3/MinIO/OSS 之前通过 clamd 的 `zINSTREAM` 扫描。感染文件拒绝上传并记安全日志；
-  clamd 不可用、超时或文件超过 `upload.antivirus.maxSizeMb` 时同样拒绝上传（fail-closed）。默认关闭，关闭时不做任何扫描；
+  clamd 不可用、超时或文件超过「病毒扫描文件上限」时同样拒绝上传（fail-closed）；开启或改 clamd 地址时保存前先测试连接。默认关闭，关闭时不做任何扫描；
   导出、备份等系统生成的文件和存储迁移复制的已有附件不扫描。部署方法见 `deploy/README.md`「上传文件病毒扫描」。
 - 待补：云厂商内容安全服务的深度对接。
 

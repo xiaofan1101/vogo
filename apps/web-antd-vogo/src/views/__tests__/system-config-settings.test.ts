@@ -330,4 +330,35 @@ describe('system config settings', () => {
     expect(status.textContent).toContain('http://127.0.0.1:4318');
     expect(status.textContent).toContain('connection refused');
   });
+
+  it('warns when the virus scan limit is below the upload size limit', async () => {
+    const upload = (key: string, kind: string, value: string, name: string) => ({
+      ...settings[0],
+      defaultValue: value,
+      group: 'upload',
+      inherit: false,
+      key,
+      kind,
+      name,
+      source: 'custom',
+      value,
+    });
+    api.settings.mockResolvedValue({
+      items: [
+        upload('upload.maxSizeMb', 'number', '200', '上传大小上限 MB'),
+        upload('upload.antivirus.enabled', 'boolean', 'true', '开启上传病毒扫描'),
+        upload('upload.antivirus.maxSizeMb', 'number', '100', '病毒扫描文件上限 MB'),
+      ],
+    });
+    await mountPage();
+    const warning = document.querySelector('[data-test="antivirus-size-warning"]')!;
+    expect(warning.textContent).toContain('system.texts.antivirusSizeBelowUploadLimit');
+    expect(warning.textContent).toContain('100');
+    expect(warning.textContent).toContain('200');
+
+    // 关闭扫描后不再提醒。
+    document.querySelector<HTMLButtonElement>('.ant-switch')!.click();
+    await flush();
+    expect(document.querySelector('[data-test="antivirus-size-warning"]')).toBeNull();
+  });
 });

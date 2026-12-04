@@ -8,6 +8,7 @@ import (
 
 	"vogo/internal/inputerror"
 	"vogo/internal/observability"
+	"vogo/internal/security/antivirus"
 )
 
 // Kind 是配置值的类型，决定页面控件和保存时的校验。
@@ -152,6 +153,10 @@ var definitions = []Definition{
 	{Key: "upload.maxSizeMb", Group: "upload", Name: "上传大小上限 MB", Remark: "单文件上传大小上限；S3、OSS 单次上传最大 5 GB", Kind: KindNumber, Default: "100", Min: 1, Max: 5120, Inherit: true, TenantLimit: LimitAtMostPlatform},
 	{Key: "upload.allowedExt", Group: "upload", Name: "允许文件后缀", Remark: "逗号分隔，留空表示不限制", Kind: KindText, Default: ".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip", Inherit: true, TenantLimit: LimitSubsetOfPlatform},
 	{Key: "upload.signUrlExpireSeconds", Group: "upload", Name: "签名链接有效秒数", Remark: "私有文件临时访问链接有效时间，最长 1 小时", Kind: KindNumber, Default: "300", Min: 60, Max: 3600, Inherit: true, TenantLimit: LimitAtMostPlatform},
+	{Key: UploadAntivirusEnabledKey, Group: "upload", Name: "开启上传病毒扫描", Remark: "用户上传的文件写入存储前交给 ClamAV（clamd）扫描，有病毒的拒绝；开启后拿不到扫描结论（clamd 连不上、超时、文件超过扫描上限）时一律拒绝上传。开启或改 clamd 地址时会先测试连接，连不上不能保存", Kind: KindBool, Default: "false", Platform: true},
+	{Key: UploadAntivirusAddressKey, Group: "upload", Name: "clamd 地址", Remark: "TCP 写 host:port，unix socket 写 unix:/path/clamd.ctl。clamd 与服务在同一台主机时用 127.0.0.1:3310；Docker 部署按部署文档加 clamav 服务时写 clamav:3310", Kind: KindString, Default: antivirus.DefaultAddress, Required: true, Platform: true, check: checkAntivirusAddress},
+	{Key: UploadAntivirusTimeoutSecondsKey, Group: "upload", Name: "病毒扫描超时秒数", Remark: "单次扫描的总时限，包括连接、发送文件和等待结果；超时的上传被拒绝", Kind: KindNumber, Default: strconv.Itoa(antivirus.DefaultTimeoutSeconds), Min: 1, Max: antivirus.MaxTimeoutSeconds, Platform: true},
+	{Key: UploadAntivirusMaxSizeMbKey, Group: "upload", Name: "病毒扫描文件上限 MB", Remark: "能扫描的最大文件，必须与服务器上 clamd 的 StreamMaxLength 相同（clamd 默认 100M）；超过的文件直接拒绝上传，所以不要小于上传大小上限", Kind: KindNumber, Default: strconv.Itoa(antivirus.DefaultMaxSizeMb), Min: 1, Max: antivirus.MaxSizeMbLimit, Platform: true},
 
 	{Key: LockScreenAutoLockMinutesKey, Group: LockScreenGroup, Name: "无操作自动锁屏", Remark: "超过这段时间没有操作就自动锁屏；用户可以在个人中心改成更短的时间", Kind: KindSelect, Default: "0", Options: []string{"0", "5", "10", "15", "30", "60", "120", "180", "240", "300", "480"}, Inherit: true},
 	{Key: LockScreenBackgroundModeKey, Group: LockScreenGroup, Name: "锁屏背景", Remark: "跟随主题色、使用下方的颜色，或播放图库图片", Kind: KindSelect, Default: LockScreenModeTheme, Options: []string{LockScreenModeTheme, LockScreenModeColor, LockScreenModeGallery}, Inherit: true},

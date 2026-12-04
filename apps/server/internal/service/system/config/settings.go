@@ -115,6 +115,9 @@ func (s *sConfig) SaveSettings(ctx context.Context, in model.ConfigSaveInput) er
 	if err := s.checkObservabilitySettings(ctx, tenant, in); err != nil {
 		return err
 	}
+	if err := s.checkAntivirusSettings(ctx, tenant, in); err != nil {
+		return err
+	}
 	stored, err := encryptSecretValues(ctx, tenant, in.Values)
 	if err != nil {
 		return err

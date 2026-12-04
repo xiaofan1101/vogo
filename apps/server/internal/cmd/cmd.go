@@ -83,7 +83,8 @@ var (
 				g.Log().Warningf(ctx, "应用系统运行配置失败 error=%s", safelog.DiagnosticError(err))
 			}
 			// 上传病毒扫描只记录状态不阻止启动：clamd 不可用时上传会直接被拒绝。
-			antivirus.CheckAtStartup(ctx, runmode.IsProduct(gmode.Mode()))
+			antivirusConfig, antivirusErr := systemconfig.Config().AntivirusConfig(ctx)
+			antivirus.CheckAtStartup(ctx, antivirusConfig, antivirusErr, runmode.IsProduct(gmode.Mode()))
 
 			// 全局中间件
 			s.Use(middleware.TraceID)

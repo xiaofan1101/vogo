@@ -74,6 +74,15 @@ const changedValues = computed(() =>
 
 const isDirty = computed(() => Object.keys(changedValues.value).length > 0);
 
+// 平台开启了病毒扫描、扫描上限却小于上传大小上限时，超过扫描上限的文件都传不上去；只提醒，不拦截保存。
+const antivirusSizeWarning = computed(() => {
+  if (formState['upload.antivirus.enabled'] !== 'true') return '';
+  const scan = Number(formState['upload.antivirus.maxSizeMb']);
+  const upload = Number(formState['upload.maxSizeMb']);
+  if (!scan || !upload || scan >= upload) return '';
+  return $t('system.texts.antivirusSizeBelowUploadLimit', { scan, upload });
+});
+
 const SECRET_TAGS = {
   set: { color: 'blue', text: 'system.texts.secretConfigured' },
   unset: { color: 'default', text: 'system.texts.secretNotSet' },
@@ -278,6 +287,14 @@ onBeforeRouteLeave((_to, _from, next) => {
             <ObservabilityStatus
               v-if="activeGroup.group === 'monitor' && observability"
               :status="observability"
+            />
+            <a-alert
+              v-if="activeGroup.group === 'upload' && antivirusSizeWarning"
+              class="mb-4"
+              data-test="antivirus-size-warning"
+              :message="antivirusSizeWarning"
+              show-icon
+              type="warning"
             />
             <a-form-item
               v-for="item in activeGroup.items"

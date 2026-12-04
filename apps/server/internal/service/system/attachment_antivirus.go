@@ -12,6 +12,7 @@ import (
 	"vogo/internal/inputerror"
 	"vogo/internal/security/antivirus"
 	"vogo/internal/security/safelog"
+	systemconfig "vogo/internal/service/system/config"
 )
 
 // attachmentUploadScannerFactory 返回本次上传使用的病毒扫描器；未启用扫描时返回 nil。
@@ -23,9 +24,9 @@ var (
 	errUploadScanUnavailable = gerror.NewCode(gcode.CodeServerBusy, "文件安全扫描暂不可用，请稍后重试")
 )
 
-// configuredUploadScanner 按启动配置 upload.antivirus 创建 clamd 扫描器。
+// configuredUploadScanner 按系统配置里的病毒扫描设置（平台级）创建 clamd 扫描器；每次上传时读取，改了立即生效。
 func configuredUploadScanner(ctx context.Context) (antivirus.Scanner, error) {
-	config, err := antivirus.LoadConfig(ctx)
+	config, err := systemconfig.Config().AntivirusConfig(ctx)
 	if err != nil || !config.Enabled {
 		return nil, err
 	}

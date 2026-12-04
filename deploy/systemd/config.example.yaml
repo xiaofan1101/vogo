@@ -173,20 +173,6 @@ tenant:
     driver: "local"
     path: "/var/lib/vogo/tenant-backups"
 
-upload:
-  # 上传文件病毒扫描（ClamAV clamd）。用户上传的文件在写入存储之前扫描；导出、备份等系统生成的文件不扫描。
-  # 在本机安装 clamd 的方法见 README.md 12.4。
-  antivirus:
-    # 默认关闭，关闭时完全不扫描。开启后无法得到扫描结论时一律拒绝上传：clamd 连不上、超时、回复异常或文件超过 maxSizeMb。
-    enabled: false
-    # clamd 地址：TCP 写 host:port，unix socket 写 unix:/path/clamd.ctl。clamd 与 Server 在同一台主机时用本机地址。
-    address: "127.0.0.1:3310"
-    # 单次扫描的总超时秒数，包括连接、发送文件和等待结果。
-    timeoutSeconds: 30
-    # 可扫描的最大文件（MB），与 clamd 的 StreamMaxLength 保持一致（clamd 默认 100M），取值 1～5120。
-    # 超过的文件直接拒绝上传；系统参数「上传大小上限」比这里大时，超过这里的文件都无法上传。
-    maxSizeMb: 100
-
 security:
   outboundHttp:
     # S3/MinIO/OSS 端点默认只能解析到公网地址；私网对象存储在这里显式放行。

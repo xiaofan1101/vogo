@@ -611,7 +611,12 @@
     "metricsTokenNotRequired": "抓取不需要令牌",
     "tracingExportingTo": "上报到 {collector}，采样 {percent}%",
     "observabilityApplyFailed": "未按配置生效：{error}",
-    "tracingLastExportFailed": "最近一次发送失败（{time}）：{error}"
+    "tracingLastExportFailed": "最近一次发送失败（{time}）：{error}",
+    "antivirusEnabled": "开启上传病毒扫描",
+    "antivirusAddress": "clamd 地址",
+    "antivirusTimeoutSeconds": "病毒扫描超时（秒）",
+    "antivirusMaxSizeMb": "病毒扫描文件上限（MB）",
+    "antivirusSizeBelowUploadLimit": "病毒扫描文件上限 {scan} MB 小于上传大小上限 {upload} MB：超过 {scan} MB 的文件都会被拒绝上传。"
   },
   "subscription": {
     "title": "我的套餐",

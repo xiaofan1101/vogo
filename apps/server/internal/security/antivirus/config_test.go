@@ -3,68 +3,61 @@ package antivirus
 import (
 	"bufio"
 	"context"
-	"fmt"
+	"errors"
 	"io"
 	"net"
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/os/gcfg"
 )
 
-// useConfig 把启动配置换成 content（JSON），测试结束后恢复。
-func useConfig(t *testing.T, content string) {
-	t.Helper()
-	adapter, err := gcfg.NewAdapterContent(content)
-	if err != nil {
-		t.Fatal(err)
+func enabledSettings(address string, timeoutSeconds, maxSizeMb int64) Settings {
+	return Settings{Enabled: true, Address: address, TimeoutSeconds: timeoutSeconds, MaxSizeMb: maxSizeMb}
+}
+
+// 后台没有保存过时扫描关闭，地址、超时和上限取默认值。
+func TestDefaultSettingsKeepScanningOff(t *testing.T) {
+	got := DefaultSettings()
+
+	if got != (Settings{Address: DefaultAddress, TimeoutSeconds: DefaultTimeoutSeconds, MaxSizeMb: DefaultMaxSizeMb}) {
+		t.Fatalf("DefaultSettings() = %+v", got)
 	}
-	previous := g.Cfg().GetAdapter()
-	g.Cfg().SetAdapter(adapter)
-	t.Cleanup(func() { g.Cfg().SetAdapter(previous) })
+	if config, err := NewConfig(got); err != nil || config.Enabled {
+		t.Fatalf("默认设置不扫描, got %+v err=%v", config, err)
+	}
 }
 
-func antivirusConfig(enabled bool, address string, timeoutSeconds, maxSizeMb int) string {
-	return fmt.Sprintf(`{"upload":{"antivirus":{"enabled":%t,"address":%q,"timeoutSeconds":%d,"maxSizeMb":%d}}}`, enabled, address, timeoutSeconds, maxSizeMb)
-}
-
-func TestLoadConfigIgnoresOtherSettingsWhenDisabled(t *testing.T) {
-	useConfig(t, antivirusConfig(false, "", 0, 0))
-
-	config, err := LoadConfig(context.Background())
+func TestNewConfigIgnoresOtherSettingsWhenDisabled(t *testing.T) {
+	config, err := NewConfig(Settings{})
 
 	if err != nil || config.Enabled {
 		t.Fatalf("disabled scanning must not validate other settings, got %+v err=%v", config, err)
 	}
 }
 
-func TestLoadConfigUsesDefaultsForMissingTimeoutAndSize(t *testing.T) {
-	useConfig(t, `{"upload":{"antivirus":{"enabled":true,"address":"clamav:3310"}}}`)
-
-	config, err := LoadConfig(context.Background())
+func TestNewConfigConvertsEnabledSettings(t *testing.T) {
+	config, err := NewConfig(enabledSettings("clamav:3310", 30, 100))
 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if config.Timeout != DefaultTimeoutSeconds*time.Second || config.MaxBytes != DefaultMaxSizeMb*bytesPerMegabyte {
-		t.Fatalf("missing settings must fall back to 30s and 100 MB, got %+v", config)
+	if !config.Enabled || config.Address != "clamav:3310" || config.Timeout != 30*time.Second || config.MaxBytes != 100*bytesPerMegabyte {
+		t.Fatalf("NewConfig() = %+v", config)
 	}
 }
 
-func TestLoadConfigRejectsInvalidSettings(t *testing.T) {
-	for name, content := range map[string]string{
-		"missing address":        antivirusConfig(true, "", 30, 100),
-		"address without port":   antivirusConfig(true, "clamav", 30, 100),
-		"empty unix socket path": antivirusConfig(true, "unix:", 30, 100),
-		"zero timeout":           antivirusConfig(true, "clamav:3310", 0, 100),
-		"zero size":              antivirusConfig(true, "clamav:3310", 30, 0),
-		"size above upload max":  antivirusConfig(true, "clamav:3310", 30, maxSizeMbLimit+1),
+func TestNewConfigRejectsInvalidSettings(t *testing.T) {
+	for name, settings := range map[string]Settings{
+		"missing address":        enabledSettings("", 30, 100),
+		"address without port":   enabledSettings("clamav", 30, 100),
+		"empty unix socket path": enabledSettings("unix:", 30, 100),
+		"zero timeout":           enabledSettings("clamav:3310", 0, 100),
+		"timeout above limit":    enabledSettings("clamav:3310", MaxTimeoutSeconds+1, 100),
+		"zero size":              enabledSettings("clamav:3310", 30, 0),
+		"size above upload max":  enabledSettings("clamav:3310", 30, MaxSizeMbLimit+1),
 	} {
 		t.Run(name, func(t *testing.T) {
-			useConfig(t, content)
-			if _, err := LoadConfig(context.Background()); err == nil {
+			if _, err := NewConfig(settings); err == nil {
 				t.Fatal("invalid settings must be rejected")
 			}
 		})
@@ -86,13 +79,11 @@ func TestParseAddress(t *testing.T) {
 }
 
 func TestStartupCheckNotesDisabledScanningOnlyInProduction(t *testing.T) {
-	useConfig(t, antivirusConfig(false, "", 30, 100))
-
-	if _, ok := checkStartup(context.Background(), false); ok {
+	if _, ok := checkStartup(context.Background(), Config{}, nil, false); ok {
 		t.Fatal("development mode must not log anything when scanning is disabled")
 	}
-	note, ok := checkStartup(context.Background(), true)
-	if !ok || note.warning || !strings.Contains(note.message, "未启用") {
+	note, ok := checkStartup(context.Background(), Config{}, nil, true)
+	if !ok || note.warning || !strings.Contains(note.message, "未开启") {
 		t.Fatalf("production must note that scanning is disabled, got %+v %v", note, ok)
 	}
 }
@@ -103,18 +94,23 @@ func TestStartupCheckPingsClamdAndOnlyWarnsOnFailure(t *testing.T) {
 			_, _ = io.WriteString(conn, "PONG\x00")
 		}
 	})
-	useConfig(t, antivirusConfig(true, pong, 5, 100))
-	if note, ok := checkStartup(context.Background(), true); !ok || note.warning {
+	reachable, err := NewConfig(enabledSettings(pong, 5, 100))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if note, ok := checkStartup(context.Background(), reachable, nil, true); !ok || note.warning {
 		t.Fatalf("a reachable clamd must not warn, got %+v %v", note, ok)
 	}
 
-	useConfig(t, antivirusConfig(true, closedTCPAddress(t), 2, 100))
-	if note, ok := checkStartup(context.Background(), true); !ok || !note.warning || !strings.Contains(note.message, "clamd 不可用") {
+	unreachable, err := NewConfig(enabledSettings(closedTCPAddress(t), 2, 100))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if note, ok := checkStartup(context.Background(), unreachable, nil, true); !ok || !note.warning || !strings.Contains(note.message, "clamd 不可用") {
 		t.Fatalf("an unreachable clamd must only warn, got %+v %v", note, ok)
 	}
 
-	useConfig(t, antivirusConfig(true, "clamav", 30, 100))
-	if note, ok := checkStartup(context.Background(), false); !ok || !note.warning || !strings.Contains(note.message, "配置无效") {
-		t.Fatalf("invalid settings must only warn, got %+v %v", note, ok)
+	if note, ok := checkStartup(context.Background(), Config{}, errors.New("读取系统配置失败"), false); !ok || !note.warning || !strings.Contains(note.message, "配置无效") {
+		t.Fatalf("a settings error must only warn, got %+v %v", note, ok)
 	}
 }

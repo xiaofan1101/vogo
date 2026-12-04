@@ -167,21 +167,6 @@ tenant:
     driver: "local"
     path: "/app/storage/backups"
 
-upload:
-  # 上传文件病毒扫描（ClamAV clamd）。用户上传的文件在写入存储之前扫描；导出、备份等系统生成的文件不扫描。
-  # 部署 clamd 的方法见 README.md「上传文件病毒扫描」。
-  antivirus:
-    # 默认关闭，关闭时完全不扫描。开启后无法得到扫描结论时一律拒绝上传：clamd 连不上、超时、回复异常或文件超过 maxSizeMb。
-    enabled: false
-    # clamd 地址：TCP 写 host:port，unix socket 写 unix:/path/clamd.ctl（socket 要挂载进 server 容器）。
-    # 按 README 在 compose 里加名为 clamav 的服务时写 clamav:3310；clamd 在宿主机上时不能写 127.0.0.1（那是容器自己）。
-    address: "clamav:3310"
-    # 单次扫描的总超时秒数，包括连接、发送文件和等待结果。
-    timeoutSeconds: 30
-    # 可扫描的最大文件（MB），与 clamd 的 StreamMaxLength 保持一致（clamd 默认 100M），取值 1～5120。
-    # 超过的文件直接拒绝上传；系统参数「上传大小上限」比这里大时，超过这里的文件都无法上传。
-    maxSizeMb: 100
-
 security:
   outboundHttp:
     # S3/MinIO/OSS 端点默认只能解析到公网地址；私网对象存储在这里显式放行。

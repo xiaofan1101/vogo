@@ -611,7 +611,12 @@
     "metricsTokenNotRequired": "No token required to scrape",
     "tracingExportingTo": "Exporting to {collector}, sampling {percent}%",
     "observabilityApplyFailed": "Not applied: {error}",
-    "tracingLastExportFailed": "Last export failed ({time}): {error}"
+    "tracingLastExportFailed": "Last export failed ({time}): {error}",
+    "antivirusEnabled": "Scan uploads for viruses",
+    "antivirusAddress": "clamd address",
+    "antivirusTimeoutSeconds": "Virus scan timeout (seconds)",
+    "antivirusMaxSizeMb": "Virus scan file size limit (MB)",
+    "antivirusSizeBelowUploadLimit": "The virus scan limit ({scan} MB) is below the upload size limit ({upload} MB): files over {scan} MB will be rejected."
   },
   "subscription": {
     "title": "My Subscription",

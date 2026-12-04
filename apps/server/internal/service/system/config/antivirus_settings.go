@@ -1,0 +1,109 @@
+package config
+
+import (
+	"context"
+	"maps"
+	"slices"
+	"strconv"
+	"time"
+
+	"vogo/internal/consts"
+	"vogo/internal/inputerror"
+	"vogo/internal/model"
+	"vogo/internal/security/antivirus"
+	"vogo/internal/security/safelog"
+)
+
+// 上传文件病毒扫描的配置（「系统配置 → 上传配置」，平台级）。每次上传时读取，改了立即生效。
+const (
+	UploadAntivirusEnabledKey        = "upload.antivirus.enabled"
+	UploadAntivirusAddressKey        = "upload.antivirus.address"
+	UploadAntivirusTimeoutSecondsKey = "upload.antivirus.timeoutSeconds"
+	UploadAntivirusMaxSizeMbKey      = "upload.antivirus.maxSizeMb"
+)
+
+// antivirusPingTimeout 是保存设置前测试连接 clamd 的时限，避免 clamd 卡住时保存一直不返回。
+const antivirusPingTimeout = 10 * time.Second
+
+var antivirusSettingKeys = []string{UploadAntivirusEnabledKey, UploadAntivirusAddressKey, UploadAntivirusTimeoutSecondsKey, UploadAntivirusMaxSizeMbKey}
+
+func isAntivirusKey(key string) bool {
+	return slices.Contains(antivirusSettingKeys, key)
+}
+
+func checkAntivirusAddress(value string) error {
+	if err := antivirus.ValidateAddress(value); err != nil {
+		return inputerror.Invalid(err.Error())
+	}
+	return nil
+}
+
+// AntivirusConfig 读取平台的病毒扫描配置（没有保存过的用定义里的默认值），换成 clamd 客户端配置；未开启时 Enabled 为 false。
+func (s *sConfig) AntivirusConfig(ctx context.Context) (antivirus.Config, error) {
+	values, err := s.platformValues(ctx, antivirusSettingKeys)
+	if err != nil {
+		return antivirus.Config{}, err
+	}
+	return antivirus.NewConfig(antivirusSettingsFrom(values))
+}
+
+// antivirusSettingsFrom 把配置值换成设置，缺少的键用定义里的默认值；数字格式已在保存时校验。
+func antivirusSettingsFrom(values map[string]string) antivirus.Settings {
+	value := func(key string) string {
+		if stored, ok := values[key]; ok {
+			return stored
+		}
+		def, _ := DefinitionFor(key)
+		return def.Default
+	}
+	timeout, _ := strconv.ParseInt(value(UploadAntivirusTimeoutSecondsKey), 10, 64)
+	maxSize, _ := strconv.ParseInt(value(UploadAntivirusMaxSizeMbKey), 10, 64)
+	return antivirus.Settings{
+		Enabled: value(UploadAntivirusEnabledKey) == "true", Address: value(UploadAntivirusAddressKey),
+		TimeoutSeconds: timeout, MaxSizeMb: maxSize,
+	}
+}
+
+// checkAntivirusSettings 按保存后的整体设置校验病毒扫描配置；开启扫描或改 clamd 地址时，保存前先连一次 clamd，
+// 连不上就不保存，避免误开后全平台的上传都被拒绝。关闭扫描、只改超时或上限时不连 clamd。
+func (s *sConfig) checkAntivirusSettings(ctx context.Context, tenant string, in model.ConfigSaveInput) error {
+	if tenant != consts.DefaultTenantId || !slices.ContainsFunc(append(slices.Collect(maps.Keys(in.Values)), in.Reset...), isAntivirusKey) {
+		return nil
+	}
+	values, err := s.platformValues(ctx, antivirusSettingKeys)
+	if err != nil {
+		return err
+	}
+	for _, key := range in.Reset {
+		delete(values, key)
+	}
+	for key, value := range in.Values {
+		if isAntivirusKey(key) {
+			values[key] = value
+		}
+	}
+	config, err := antivirus.NewConfig(antivirusSettingsFrom(values))
+	if err != nil {
+		return inputerror.Invalid(err.Error())
+	}
+	_, enabling := in.Values[UploadAntivirusEnabledKey]
+	_, addressChanged := in.Values[UploadAntivirusAddressKey]
+	if !config.Enabled || !(enabling || addressChanged || slices.Contains(in.Reset, UploadAntivirusAddressKey)) {
+		return nil
+	}
+	return pingClamd(ctx, config)
+}
+
+func pingClamd(ctx context.Context, config antivirus.Config) error {
+	if config.Timeout > antivirusPingTimeout {
+		config.Timeout = antivirusPingTimeout
+	}
+	client, err := antivirus.NewClamd(config)
+	if err == nil {
+		err = client.Ping(ctx)
+	}
+	if err != nil {
+		return inputerror.Invalid("连不上 clamd（" + config.Address + "），没有保存：请先确认服务器上的 clamd 已运行、地址填写正确。原因：" + safelog.DiagnosticError(err))
+	}
+	return nil
+}

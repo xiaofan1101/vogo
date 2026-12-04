@@ -168,10 +168,6 @@ func fieldRecordModel(ctx context.Context, tx gdb.TX, resource string) *gdb.Mode
 		query = dbmodel.PublicTX(ctx, tx, dao.TenantRenewalRecord)
 	case "tenant:quota":
 		query = dbmodel.PublicTX(ctx, tx, dao.TenantQuota)
-	case "tenant:subscription":
-		query = dbmodel.PublicTX(ctx, tx, dao.TenantSubscription)
-	case "tenant:package-sync":
-		query = dbmodel.PublicTX(ctx, tx, dao.TenantPackageSyncRecord)
 	default:
 		return nil
 	}

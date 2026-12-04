@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"vogo/internal/security/agentsecret"
+	systemconfig "vogo/internal/service/system/config"
 )
 
 func TestGatewayCertificateRecordEncryptsPrivateKeyAndSupportsHotReload(t *testing.T) {
@@ -500,9 +501,10 @@ func TestEncryptionMigrationSkipsUnreadableGatewayRecordOnlyAfterFileFallback(t 
 	}
 }
 
-func TestGatewayCertificateStorageUsesSharedSchema(t *testing.T) {
-	if gatewayCertificateAppConfigTable != "shared.app_config" {
-		t.Fatalf("Gateway certificate table=%q, want shared.app_config", gatewayCertificateAppConfigTable)
+// 网关证书存在平台租户的系统配置里，用的是配置定义之外的内部键：系统配置页不显示，通用保存也改不了它。
+func TestGatewayCertificateUsesAnInternalSystemConfigKey(t *testing.T) {
+	if _, defined := systemconfig.DefinitionFor(gatewayCertificateConfigKey); defined {
+		t.Fatalf("gateway certificate key %q must not be a system config definition", gatewayCertificateConfigKey)
 	}
 }
 

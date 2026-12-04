@@ -51,7 +51,7 @@ describe('config menu separation', () => {
     expect(systemConfigPage).not.toContain('upload.scan.clamav');
 
     expect(existsSync(routePath('../../router/routes/modules/config-center.ts'))).toBe(true);
-    // 应用配置管理已删除；app_config 表只作为平台内部存储保留。
+    // 应用配置管理和 app_config 表都已删除；Agent 网关证书改存平台租户的系统配置内部键。
     expect(existsSync(routePath('../../api/system/app-config.ts'))).toBe(false);
     expect(existsSync(routePath('../system/app-config/index.vue'))).toBe(false);
 
@@ -63,8 +63,7 @@ describe('config menu separation', () => {
     // 存储位置与凭据移到平台存储配置，系统配置不再保存。
     expect(sharedSql).not.toContain("'upload.localPath'");
     expect(sharedSql).not.toContain("'upload.s3.endpoint'");
-    expect(sharedSql).toContain('CREATE TABLE shared.app_config');
-    expect(sharedSql).toContain('uk_app_config_key ON shared.app_config USING btree (config_key)');
+    expect(sharedSql).not.toContain('shared.app_config');
     expect(sharedSql).toContain('CREATE TABLE shared.config_app');
     expect(sharedSql).toContain('CREATE TABLE shared.config_namespace');
     expect(sharedSql).toContain('CREATE TABLE shared.config_release');

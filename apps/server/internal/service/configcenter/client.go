@@ -472,10 +472,8 @@ func loadClientNamespaceIDs(ctx context.Context, tx gdb.TX, identity model.Confi
 	return ids, nil
 }
 
-// latestReleaseMessageFields 对每个命名空间沿 (tenant_id, namespace_id, id) 索引倒序只取一行最新通知；
-// 按命名空间分组求 MAX 要扫过保留期内的全部通知，变更观察者每秒都会执行。
-const latestReleaseMessageFields = "n.id AS namespace_id," +
-	"(SELECT m.id FROM config_release_message m WHERE m.tenant_id=n.tenant_id AND m.namespace_id=n.id ORDER BY m.id DESC LIMIT 1) AS latest_id"
+// latestReleaseMessageFields 读命名空间上的最新发布通知 ID；变更观察者每秒都会执行。
+const latestReleaseMessageFields = "n.id AS namespace_id, n.notification_id AS latest_id"
 
 // loadLatestReleaseMessageIDs 取这些命名空间各自最新的发布通知 ID。
 func loadLatestReleaseMessageIDs(ctx context.Context, tx gdb.TX, tenantID string, namespaceIDs []int64) (map[int64]int64, error) {

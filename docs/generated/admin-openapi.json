@@ -2770,82 +2770,6 @@
         },
         "type": "object"
       },
-      "admin.commerce.CommerceSubscriptionItem": {
-        "properties": {
-          "autoRenew": {
-            "type": "boolean"
-          },
-          "createdAt": {
-            "type": "string"
-          },
-          "expireAt": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "packageId": {
-            "type": "string"
-          },
-          "packageName": {
-            "type": "string"
-          },
-          "startAt": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          },
-          "tenantId": {
-            "type": "string"
-          },
-          "tenantName": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "admin.commerce.CommerceSubscriptionListReq": {
-        "properties": {
-          "page": {
-            "default": 1,
-            "format": "int32",
-            "minimum": 1,
-            "type": "integer"
-          },
-          "pageSize": {
-            "default": 10,
-            "format": "int32",
-            "maximum": 100,
-            "minimum": 1,
-            "type": "integer"
-          },
-          "status": {
-            "maxLength": 16,
-            "type": "string"
-          },
-          "tenantId": {
-            "maxLength": 32,
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "admin.commerce.CommerceSubscriptionListRes": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/admin.commerce.CommerceSubscriptionItem"
-            },
-            "type": "array"
-          },
-          "total": {
-            "format": "int32",
-            "type": "integer"
-          }
-        },
-        "type": "object"
-      },
       "admin.commerce.CommerceWechatPayCallbackReq": {
         "properties": {},
         "type": "object"
@@ -7157,41 +7081,6 @@
         "properties": {},
         "type": "object"
       },
-      "admin.flowcenter.FlowRuntimeReq": {
-        "properties": {},
-        "type": "object"
-      },
-      "admin.flowcenter.FlowRuntimeRes": {
-        "properties": {
-          "defaultDueHours": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "historyDays": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "maxActive": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "reminderMinutes": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "revision": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "timeoutEnabled": {
-            "type": "boolean"
-          }
-        },
-        "type": "object"
-      },
       "admin.flowcenter.FlowSaveDefinitionReq": {
         "properties": {
           "category": {
@@ -7267,41 +7156,6 @@
         "type": "object"
       },
       "admin.flowcenter.FlowSaveDelegationRes": {
-        "properties": {},
-        "type": "object"
-      },
-      "admin.flowcenter.FlowSaveRuntimeReq": {
-        "properties": {
-          "defaultDueHours": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "historyDays": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "maxActive": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "reminderMinutes": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "revision": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "timeoutEnabled": {
-            "type": "boolean"
-          }
-        },
-        "type": "object"
-      },
-      "admin.flowcenter.FlowSaveRuntimeRes": {
         "properties": {},
         "type": "object"
       },
@@ -7489,37 +7343,6 @@
           "view": {
             "maxLength": 32,
             "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "admin.flowcenter.Runtime": {
-        "properties": {
-          "defaultDueHours": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "historyDays": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "maxActive": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "reminderMinutes": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "revision": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "timeoutEnabled": {
-            "type": "boolean"
           }
         },
         "type": "object"
@@ -23779,42 +23602,13 @@
             "additionalProperties": true,
             "type": "object"
           },
-          "id": {
-            "type": "string"
-          },
           "image": {
             "type": "string"
           },
           "linkUrl": {
             "type": "string"
           },
-          "pageSlug": {
-            "type": "string"
-          },
           "subtitle": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "api.content.v1.CmsPageItem": {
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "seoDescription": {
-            "type": "string"
-          },
-          "seoKeywords": {
-            "type": "string"
-          },
-          "seoTitle": {
-            "type": "string"
-          },
-          "slug": {
             "type": "string"
           },
           "title": {
@@ -23924,11 +23718,25 @@
             },
             "type": "array"
           },
-          "page": {
-            "$ref": "#/components/schemas/api.content.v1.CmsPageItem"
+          "seo": {
+            "$ref": "#/components/schemas/api.content.v1.PortalHomeSeo"
           },
           "site": {
             "$ref": "#/components/schemas/api.content.v1.PortalSiteConfigRes"
+          }
+        },
+        "type": "object"
+      },
+      "api.content.v1.PortalHomeSeo": {
+        "properties": {
+          "seoDescription": {
+            "type": "string"
+          },
+          "seoKeywords": {
+            "type": "string"
+          },
+          "seoTitle": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -36877,7 +36685,7 @@
         "tags": [
           "已删除数据"
         ],
-        "x-permission": "agent-manager:ca:deleted:list,agent-manager:certificate:deleted:list,agent-manager:configuration:deleted:list,agent-manager:enrollment:deleted:list,agent-manager:environment:deleted:list,agent-manager:node:deleted:list,cms:article:deleted:list,cms:doc:deleted:list,cms:doc-category:deleted:list,config-center:app:deleted:list,config-center:cluster:deleted:list,config-center:environment:deleted:list,config-center:item:deleted:list,config-center:link:deleted:list,config-center:namespace:deleted:list,dev:gen:deleted:list,job-center:alert:deleted:list,job-center:alert-event:deleted:list,job-center:attempt:deleted:list,job-center:dependency:deleted:list,job-center:execution:deleted:list,job-center:job:deleted:list,job-center:log:deleted:list,job-center:shard:deleted:list,member:group:deleted:list,member:level:deleted:list,member:menu:deleted:list,member:notice:deleted:list,member:tenant-member:deleted:list,monitor:alert-incident:deleted:list,monitor:alert-rule:deleted:list,sms:template:deleted:list,sms:variable:deleted:list,system:attachment:deleted:list,system:cron:deleted:list,system:dept:deleted:list,system:dict-data:deleted:list,system:dict-type:deleted:list,system:menu:deleted:list,system:notice:deleted:list,system:post:deleted:list,system:role:deleted:list,system:user:deleted:list,tenant:deleted:list,tenant:contract:deleted:list,tenant:invoice:deleted:list,tenant:order:deleted:list,tenant:package:deleted:list,tenant:quota:deleted:list,tenant:subscription:deleted:list",
+        "x-permission": "agent-manager:ca:deleted:list,agent-manager:certificate:deleted:list,agent-manager:configuration:deleted:list,agent-manager:enrollment:deleted:list,agent-manager:environment:deleted:list,agent-manager:node:deleted:list,cms:article:deleted:list,cms:doc:deleted:list,cms:doc-category:deleted:list,config-center:app:deleted:list,config-center:cluster:deleted:list,config-center:environment:deleted:list,config-center:item:deleted:list,config-center:link:deleted:list,config-center:namespace:deleted:list,dev:gen:deleted:list,job-center:alert:deleted:list,job-center:alert-event:deleted:list,job-center:attempt:deleted:list,job-center:dependency:deleted:list,job-center:execution:deleted:list,job-center:job:deleted:list,job-center:log:deleted:list,job-center:shard:deleted:list,member:group:deleted:list,member:level:deleted:list,member:menu:deleted:list,member:notice:deleted:list,member:tenant-member:deleted:list,monitor:alert-incident:deleted:list,monitor:alert-rule:deleted:list,sms:template:deleted:list,sms:variable:deleted:list,system:attachment:deleted:list,system:cron:deleted:list,system:dept:deleted:list,system:dict-data:deleted:list,system:dict-type:deleted:list,system:menu:deleted:list,system:notice:deleted:list,system:post:deleted:list,system:role:deleted:list,system:user:deleted:list,tenant:deleted:list,tenant:contract:deleted:list,tenant:invoice:deleted:list,tenant:order:deleted:list,tenant:package:deleted:list,tenant:quota:deleted:list",
         "x-request-type": "DeletedDataListReq",
         "x-response-type": "DeletedDataListRes"
       }
@@ -36968,7 +36776,7 @@
         "tags": [
           "已删除数据"
         ],
-        "x-permission": "agent-manager:ca:deleted:list,agent-manager:certificate:deleted:list,agent-manager:configuration:deleted:list,agent-manager:enrollment:deleted:list,agent-manager:environment:deleted:list,agent-manager:node:deleted:list,cms:article:deleted:list,cms:doc:deleted:list,cms:doc-category:deleted:list,config-center:app:deleted:list,config-center:cluster:deleted:list,config-center:environment:deleted:list,config-center:item:deleted:list,config-center:link:deleted:list,config-center:namespace:deleted:list,dev:gen:deleted:list,job-center:alert:deleted:list,job-center:alert-event:deleted:list,job-center:attempt:deleted:list,job-center:dependency:deleted:list,job-center:execution:deleted:list,job-center:job:deleted:list,job-center:log:deleted:list,job-center:shard:deleted:list,member:group:deleted:list,member:level:deleted:list,member:menu:deleted:list,member:notice:deleted:list,member:tenant-member:deleted:list,monitor:alert-incident:deleted:list,monitor:alert-rule:deleted:list,sms:template:deleted:list,sms:variable:deleted:list,system:attachment:deleted:list,system:cron:deleted:list,system:dept:deleted:list,system:dict-data:deleted:list,system:dict-type:deleted:list,system:menu:deleted:list,system:notice:deleted:list,system:post:deleted:list,system:role:deleted:list,system:user:deleted:list,tenant:deleted:list,tenant:contract:deleted:list,tenant:invoice:deleted:list,tenant:order:deleted:list,tenant:package:deleted:list,tenant:quota:deleted:list,tenant:subscription:deleted:list",
+        "x-permission": "agent-manager:ca:deleted:list,agent-manager:certificate:deleted:list,agent-manager:configuration:deleted:list,agent-manager:enrollment:deleted:list,agent-manager:environment:deleted:list,agent-manager:node:deleted:list,cms:article:deleted:list,cms:doc:deleted:list,cms:doc-category:deleted:list,config-center:app:deleted:list,config-center:cluster:deleted:list,config-center:environment:deleted:list,config-center:item:deleted:list,config-center:link:deleted:list,config-center:namespace:deleted:list,dev:gen:deleted:list,job-center:alert:deleted:list,job-center:alert-event:deleted:list,job-center:attempt:deleted:list,job-center:dependency:deleted:list,job-center:execution:deleted:list,job-center:job:deleted:list,job-center:log:deleted:list,job-center:shard:deleted:list,member:group:deleted:list,member:level:deleted:list,member:menu:deleted:list,member:notice:deleted:list,member:tenant-member:deleted:list,monitor:alert-incident:deleted:list,monitor:alert-rule:deleted:list,sms:template:deleted:list,sms:variable:deleted:list,system:attachment:deleted:list,system:cron:deleted:list,system:dept:deleted:list,system:dict-data:deleted:list,system:dict-type:deleted:list,system:menu:deleted:list,system:notice:deleted:list,system:post:deleted:list,system:role:deleted:list,system:user:deleted:list,tenant:deleted:list,tenant:contract:deleted:list,tenant:invoice:deleted:list,tenant:order:deleted:list,tenant:package:deleted:list,tenant:quota:deleted:list",
         "x-request-type": "DeletedDataPreviewReq",
         "x-response-type": "DeletedDataPreviewRes"
       }
@@ -37059,7 +36867,7 @@
         "tags": [
           "已删除数据"
         ],
-        "x-permission": "agent-manager:ca:deleted:purge,agent-manager:certificate:deleted:purge,agent-manager:configuration:deleted:purge,agent-manager:enrollment:deleted:purge,agent-manager:environment:deleted:purge,agent-manager:node:deleted:purge,cms:article:deleted:purge,cms:doc:deleted:purge,cms:doc-category:deleted:purge,config-center:app:deleted:purge,config-center:cluster:deleted:purge,config-center:environment:deleted:purge,config-center:item:deleted:purge,config-center:link:deleted:purge,config-center:namespace:deleted:purge,dev:gen:deleted:purge,job-center:alert:deleted:purge,job-center:alert-event:deleted:purge,job-center:attempt:deleted:purge,job-center:dependency:deleted:purge,job-center:execution:deleted:purge,job-center:job:deleted:purge,job-center:log:deleted:purge,job-center:shard:deleted:purge,member:group:deleted:purge,member:level:deleted:purge,member:menu:deleted:purge,member:notice:deleted:purge,member:tenant-member:deleted:purge,monitor:alert-incident:deleted:purge,monitor:alert-rule:deleted:purge,sms:template:deleted:purge,sms:variable:deleted:purge,system:attachment:deleted:purge,system:cron:deleted:purge,system:dept:deleted:purge,system:dict-data:deleted:purge,system:dict-type:deleted:purge,system:menu:deleted:purge,system:notice:deleted:purge,system:post:deleted:purge,system:role:deleted:purge,system:user:deleted:purge,tenant:deleted:purge,tenant:contract:deleted:purge,tenant:invoice:deleted:purge,tenant:order:deleted:purge,tenant:package:deleted:purge,tenant:quota:deleted:purge,tenant:subscription:deleted:purge",
+        "x-permission": "agent-manager:ca:deleted:purge,agent-manager:certificate:deleted:purge,agent-manager:configuration:deleted:purge,agent-manager:enrollment:deleted:purge,agent-manager:environment:deleted:purge,agent-manager:node:deleted:purge,cms:article:deleted:purge,cms:doc:deleted:purge,cms:doc-category:deleted:purge,config-center:app:deleted:purge,config-center:cluster:deleted:purge,config-center:environment:deleted:purge,config-center:item:deleted:purge,config-center:link:deleted:purge,config-center:namespace:deleted:purge,dev:gen:deleted:purge,job-center:alert:deleted:purge,job-center:alert-event:deleted:purge,job-center:attempt:deleted:purge,job-center:dependency:deleted:purge,job-center:execution:deleted:purge,job-center:job:deleted:purge,job-center:log:deleted:purge,job-center:shard:deleted:purge,member:group:deleted:purge,member:level:deleted:purge,member:menu:deleted:purge,member:notice:deleted:purge,member:tenant-member:deleted:purge,monitor:alert-incident:deleted:purge,monitor:alert-rule:deleted:purge,sms:template:deleted:purge,sms:variable:deleted:purge,system:attachment:deleted:purge,system:cron:deleted:purge,system:dept:deleted:purge,system:dict-data:deleted:purge,system:dict-type:deleted:purge,system:menu:deleted:purge,system:notice:deleted:purge,system:post:deleted:purge,system:role:deleted:purge,system:user:deleted:purge,tenant:deleted:purge,tenant:contract:deleted:purge,tenant:invoice:deleted:purge,tenant:order:deleted:purge,tenant:package:deleted:purge,tenant:quota:deleted:purge",
         "x-request-type": "DeletedDataPurgeReq",
         "x-response-type": "DeletedDataPurgeRes"
       }
@@ -37150,7 +36958,7 @@
         "tags": [
           "已删除数据"
         ],
-        "x-permission": "agent-manager:ca:deleted:restore,agent-manager:certificate:deleted:restore,agent-manager:configuration:deleted:restore,agent-manager:enrollment:deleted:restore,agent-manager:environment:deleted:restore,agent-manager:node:deleted:restore,cms:article:deleted:restore,cms:doc:deleted:restore,cms:doc-category:deleted:restore,config-center:app:deleted:restore,config-center:cluster:deleted:restore,config-center:environment:deleted:restore,config-center:item:deleted:restore,config-center:link:deleted:restore,config-center:namespace:deleted:restore,dev:gen:deleted:restore,job-center:alert:deleted:restore,job-center:alert-event:deleted:restore,job-center:attempt:deleted:restore,job-center:dependency:deleted:restore,job-center:execution:deleted:restore,job-center:job:deleted:restore,job-center:log:deleted:restore,job-center:shard:deleted:restore,member:group:deleted:restore,member:level:deleted:restore,member:menu:deleted:restore,member:notice:deleted:restore,member:tenant-member:deleted:restore,monitor:alert-incident:deleted:restore,monitor:alert-rule:deleted:restore,sms:template:deleted:restore,sms:variable:deleted:restore,system:attachment:deleted:restore,system:cron:deleted:restore,system:dept:deleted:restore,system:dict-data:deleted:restore,system:dict-type:deleted:restore,system:menu:deleted:restore,system:notice:deleted:restore,system:post:deleted:restore,system:role:deleted:restore,system:user:deleted:restore,tenant:deleted:restore,tenant:contract:deleted:restore,tenant:invoice:deleted:restore,tenant:order:deleted:restore,tenant:package:deleted:restore,tenant:quota:deleted:restore,tenant:subscription:deleted:restore",
+        "x-permission": "agent-manager:ca:deleted:restore,agent-manager:certificate:deleted:restore,agent-manager:configuration:deleted:restore,agent-manager:enrollment:deleted:restore,agent-manager:environment:deleted:restore,agent-manager:node:deleted:restore,cms:article:deleted:restore,cms:doc:deleted:restore,cms:doc-category:deleted:restore,config-center:app:deleted:restore,config-center:cluster:deleted:restore,config-center:environment:deleted:restore,config-center:item:deleted:restore,config-center:link:deleted:restore,config-center:namespace:deleted:restore,dev:gen:deleted:restore,job-center:alert:deleted:restore,job-center:alert-event:deleted:restore,job-center:attempt:deleted:restore,job-center:dependency:deleted:restore,job-center:execution:deleted:restore,job-center:job:deleted:restore,job-center:log:deleted:restore,job-center:shard:deleted:restore,member:group:deleted:restore,member:level:deleted:restore,member:menu:deleted:restore,member:notice:deleted:restore,member:tenant-member:deleted:restore,monitor:alert-incident:deleted:restore,monitor:alert-rule:deleted:restore,sms:template:deleted:restore,sms:variable:deleted:restore,system:attachment:deleted:restore,system:cron:deleted:restore,system:dept:deleted:restore,system:dict-data:deleted:restore,system:dict-type:deleted:restore,system:menu:deleted:restore,system:notice:deleted:restore,system:post:deleted:restore,system:role:deleted:restore,system:user:deleted:restore,tenant:deleted:restore,tenant:contract:deleted:restore,tenant:invoice:deleted:restore,tenant:order:deleted:restore,tenant:package:deleted:restore,tenant:quota:deleted:restore",
         "x-request-type": "DeletedDataRestoreReq",
         "x-response-type": "DeletedDataRestoreRes"
       }
@@ -41047,177 +40855,6 @@
         "x-permission": "flow:definition:list,flow:definition:manage,flow:task:handle,flow:instance:manage",
         "x-request-type": "FlowOptionsReq",
         "x-response-type": "FlowOptionsRes"
-      }
-    },
-    "/api/v1/admin/flow-center/runtime": {
-      "get": {
-        "operationId": "FlowRuntime",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/SuccessResponse"
-                    },
-                    {
-                      "properties": {
-                        "data": {
-                          "$ref": "#/components/schemas/admin.flowcenter.FlowRuntimeRes"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "请求成功"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "请求参数或业务校验失败"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "身份认证失败"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "权限不足"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "服务器内部错误"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "查询租户流程运行配置",
-        "tags": [
-          "流程中心"
-        ],
-        "x-permission": "flow:runtime:list",
-        "x-request-type": "FlowRuntimeReq",
-        "x-response-type": "FlowRuntimeRes"
-      }
-    },
-    "/api/v1/admin/flow-center/runtime/save": {
-      "post": {
-        "operationId": "FlowSaveRuntime",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/admin.flowcenter.FlowSaveRuntimeReq"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/SuccessResponse"
-                    },
-                    {
-                      "properties": {
-                        "data": {
-                          "$ref": "#/components/schemas/admin.flowcenter.FlowSaveRuntimeRes"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "请求成功"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "请求参数或业务校验失败"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "身份认证失败"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "权限不足"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "服务器内部错误"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "并发安全地保存租户流程运行配置",
-        "tags": [
-          "流程中心"
-        ],
-        "x-permission": "flow:runtime:manage",
-        "x-request-type": "FlowSaveRuntimeReq",
-        "x-response-type": "FlowSaveRuntimeRes"
       }
     },
     "/api/v1/admin/gallery/create": {
@@ -59649,130 +59286,6 @@
         "x-permission": "tenant:commerce:pay",
         "x-request-type": "CommerceRefundListReq",
         "x-response-type": "CommerceRefundListRes"
-      }
-    },
-    "/api/v1/admin/platform/commerce/subscription/list": {
-      "get": {
-        "operationId": "CommerceSubscriptionList",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "page",
-            "required": false,
-            "schema": {
-              "default": 1,
-              "format": "int32",
-              "minimum": 1,
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "pageSize",
-            "required": false,
-            "schema": {
-              "default": 10,
-              "format": "int32",
-              "maximum": 100,
-              "minimum": 1,
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "tenantId",
-            "required": false,
-            "schema": {
-              "maxLength": 32,
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "status",
-            "required": false,
-            "schema": {
-              "maxLength": 16,
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/SuccessResponse"
-                    },
-                    {
-                      "properties": {
-                        "data": {
-                          "$ref": "#/components/schemas/admin.commerce.CommerceSubscriptionListRes"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "请求成功"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "请求参数或业务校验失败"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "身份认证失败"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "权限不足"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "服务器内部错误"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "获取租户订阅列表",
-        "tags": [
-          "商业化"
-        ],
-        "x-permission": "tenant:commerce:list",
-        "x-request-type": "CommerceSubscriptionListReq",
-        "x-response-type": "CommerceSubscriptionListRes"
       }
     },
     "/api/v1/admin/platform/gen/column/list": {

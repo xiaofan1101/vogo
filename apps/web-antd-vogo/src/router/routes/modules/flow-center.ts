@@ -35,12 +35,6 @@ const routes: RouteRecordRaw[] = [
         component: () => import('#/views/flow-center/health.vue'),
         meta: { title: 'navigation.FlowHealth', icon: 'lucide:heart-pulse' },
       },
-      {
-        name: 'FlowRuntime',
-        path: '/flow-center/runtime',
-        component: () => import('#/views/flow-center/runtime.vue'),
-        meta: { title: 'navigation.FlowRuntime', icon: 'lucide:settings' },
-      },
     ],
   },
 ];

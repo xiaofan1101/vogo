@@ -159,7 +159,6 @@ func TestTenantRestoreRewriterRewritesStrongTenantReferences(t *testing.T) {
 		"config_namespace_link":    json.RawMessage(`[{"id":45,"tenant_id":"tenant_a","target_cluster_id":43,"source_namespace_id":44}]`),
 		"config_item":              json.RawMessage(`[{"id":46,"tenant_id":"tenant_a","namespace_id":44}]`),
 		"config_release":           json.RawMessage(`[{"id":47,"tenant_id":"tenant_a","namespace_id":44,"base_release_id":null}]`),
-		"config_release_message":   json.RawMessage(`[{"id":48,"tenant_id":"tenant_a","app_id":41,"environment_id":42,"cluster_id":43,"namespace_id":44,"release_id":47}]`),
 		"config_instance":          json.RawMessage(`[{"id":50,"tenant_id":"tenant_a","app_id":41,"environment_id":42}]`),
 	}
 
@@ -200,32 +199,30 @@ func TestTenantRestoreRewriterRewritesStrongTenantReferences(t *testing.T) {
 	assertRef("config_namespace", 0, "current_release_id", "config_release", 0)
 	assertRef("config_namespace_link", 0, "source_namespace_id", "config_namespace", 0)
 	assertRef("config_item", 0, "namespace_id", "config_namespace", 0)
-	assertRef("config_release_message", 0, "release_id", "config_release", 0)
 	assertRef("config_instance", 0, "app_id", "config_app", 0)
 }
 
+// 官网模板、首页 SEO 和板块都存在系统配置里，租户备份导出系统配置即可随恢复一起回来。
 func TestTenantBackupCoversSiteSettings(t *testing.T) {
-	for _, table := range []string{"sys_config", "cms_page", "cms_block"} {
-		if !tenancy.IsTenantScopedTable(table) {
-			t.Fatalf("tenant backup must export %s so site template and sections survive restore", table)
-		}
+	if !tenancy.IsTenantScopedTable("sys_config") {
+		t.Fatal("tenant backup must export sys_config so site template, SEO and sections survive restore")
 	}
 }
 
-func TestTenantRestoreValidatesCmsBlockNaturalPageReference(t *testing.T) {
+func TestTenantRestoreValidatesDictDataNaturalTypeReference(t *testing.T) {
 	missingParent := map[string]json.RawMessage{
-		"cms_page":  json.RawMessage(`[]`),
-		"cms_block": json.RawMessage(`[{"id":1,"tenant_id":"tenant_a","page_slug":"home","deleted_at":null}]`),
+		"sys_dict_type": json.RawMessage(`[]`),
+		"sys_dict_data": json.RawMessage(`[{"id":1,"tenant_id":"tenant_a","dict_type":"gender","deleted_at":null}]`),
 	}
 	if err := validateTenantRestoreNaturalReferences(missingParent); err == nil {
-		t.Fatal("restore must reject a CMS block whose page slug is absent from the snapshot")
+		t.Fatal("restore must reject dictionary data whose type is absent from the snapshot")
 	}
 	valid := map[string]json.RawMessage{
-		"cms_page":  json.RawMessage(`[{"id":2,"tenant_id":"tenant_a","slug":"home","deleted_at":null}]`),
-		"cms_block": missingParent["cms_block"],
+		"sys_dict_type": json.RawMessage(`[{"id":2,"tenant_id":"tenant_a","type":"gender","deleted_at":null}]`),
+		"sys_dict_data": missingParent["sys_dict_data"],
 	}
 	if err := validateTenantRestoreNaturalReferences(valid); err != nil {
-		t.Fatalf("valid CMS page/block snapshot was rejected: %v", err)
+		t.Fatalf("valid dictionary snapshot was rejected: %v", err)
 	}
 }
 

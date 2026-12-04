@@ -22,6 +22,7 @@ type ConfigNamespace struct {
 	CurrentReleaseId     any         //
 	CurrentGrayReleaseId any         //
 	DraftVersion         any         //
+	NotificationId       any         // 发布通知 ID：发布、回滚、审批通过、停止灰度时换新值，长轮询客户端看到变化就重新拉取配置；0 表示还没有发布
 	Status               any         //
 	Remark               any         //
 	CreatedBy            any         //

@@ -22,7 +22,7 @@ vi.mock('../site/use-site', () => ({
   useSite: () => ({
     load: async () => {},
     siteName: () => 'Nova 教育',
-    state: { page: undefined, sections: {} },
+    state: { sections: {}, seo: undefined },
   }),
 }));
 

@@ -5,7 +5,6 @@ import (
 	"os"
 	"reflect"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -38,51 +37,62 @@ func splitSQLTuple(t *testing.T, row string) []string {
 	return append(fields, strings.TrimSpace(current.String()))
 }
 
-func platformSiteSeedRows(t *testing.T) [][]string {
+// platformSiteSeedRows 返回平台租户系统配置种子里官网首页的配置行：键以 site. 开头、由官网设置维护的 JSON 值。
+func platformSiteSeedRows(t *testing.T) map[string]string {
 	t.Helper()
 	source, err := os.ReadFile("../../../manifest/sql/shared.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
 	lines := strings.Split(string(source), "\n")
-	start := slices.IndexFunc(lines, func(line string) bool { return strings.HasPrefix(line, "INSERT INTO shared.cms_block ") })
+	start := slices.IndexFunc(lines, func(line string) bool { return strings.HasPrefix(line, "INSERT INTO shared.sys_config ") })
 	if start < 0 {
-		t.Fatal("cms_block seed missing")
+		t.Fatal("sys_config seed missing")
 	}
-	var rows [][]string
+	values := map[string]string{}
 	for _, line := range lines[start+2:] {
-		rows = append(rows, splitSQLTuple(t, line))
+		row := splitSQLTuple(t, line)
+		if len(row) != 16 || row[1] != "default" {
+			t.Fatalf("unexpected sys_config seed row: %q", row)
+		}
+		if row[6] == "json" && strings.HasPrefix(row[4], "site.") {
+			values[row[4]] = row[5]
+		}
 		if strings.HasSuffix(strings.TrimSpace(line), ";") {
 			break
 		}
 	}
-	return rows
+	return values
 }
 
 func TestPlatformSiteSeedSectionsAreValid(t *testing.T) {
+	seeds := platformSiteSeedRows(t)
+	var seo model.CmsSiteSeoInput
+	if err := json.Unmarshal([]byte(seeds[siteSeoKey]), &seo); err != nil || seo.SeoTitle == "" || seo.SeoDescription == "" {
+		t.Fatalf("platform SEO seed = %q (%v)", seeds[siteSeoKey], err)
+	}
 	var codes []string
-	for _, row := range platformSiteSeedRows(t) {
-		if len(row) != 18 || row[1] != "default" || row[2] != "home" {
-			t.Fatalf("unexpected seed row: %q", row)
+	for _, code := range SiteSectionCodes {
+		raw, ok := seeds[siteSectionKey(code)]
+		if !ok {
+			continue
 		}
-		extraJSON := strings.TrimSuffix(row[9], "::jsonb")
-		var extra map[string]interface{}
-		if err := json.Unmarshal([]byte(extraJSON), &extra); err != nil {
-			t.Fatalf("%s extra is not JSON: %v", row[3], err)
+		var value siteSectionValue
+		if err := json.Unmarshal([]byte(raw), &value); err != nil {
+			t.Fatalf("%s seed is not JSON: %v", code, err)
 		}
-		status, _ := strconv.Atoi(row[10])
-		in := &model.CmsSiteSectionInput{Code: row[3], Title: row[4], Subtitle: row[5], Content: row[6], Image: row[7], LinkUrl: row[8], Extra: extra, Status: status}
+		in := &model.CmsSiteSectionInput{Code: code, Title: value.Title, Subtitle: value.Subtitle, Content: value.Content, Image: value.Image, LinkUrl: value.LinkUrl, Extra: value.Extra, Status: value.Status}
 		out, err := NormalizeSiteSection(in)
 		if err != nil {
-			t.Fatalf("%s seed invalid: %v", row[3], err)
+			t.Fatalf("%s seed invalid: %v", code, err)
 		}
-		if !reflect.DeepEqual(out.Extra, extra) {
-			t.Fatalf("%s seed extra is not normalized:\n got %#v\nwant %#v", row[3], extra, out.Extra)
+		if !reflect.DeepEqual(out.Extra, value.Extra) {
+			t.Fatalf("%s seed extra is not normalized:\n got %#v\nwant %#v", code, value.Extra, out.Extra)
 		}
 		if !SiteSectionVisible(out.Code, out.Status, out.Title, out.Extra) {
-			t.Fatalf("%s seed would be hidden", row[3])
+			t.Fatalf("%s seed would be hidden", code)
 		}
-		codes = append(codes, row[3])
+		codes = append(codes, code)
 	}
 	if want := []string{"hero", "features", "showcase", "cta", "footer"}; !reflect.DeepEqual(codes, want) {
 		t.Fatalf("platform seed codes = %v, want %v", codes, want)

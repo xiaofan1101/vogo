@@ -617,9 +617,6 @@ func (s *Service) deleteNamespaceTx(ctx context.Context, tx gdb.TX, tenantID str
 	if err := relations.RestrictDeletedDataChildrenTx(ctx, tx, "config_namespace", id); err != nil {
 		return err
 	}
-	if _, err := tx.Model(dao.ConfigReleaseMessage.Table()).Where(do.ConfigReleaseMessage{TenantId: tenantID, NamespaceId: id}).Delete(); err != nil {
-		return err
-	}
 	if err := deleteNamespaceInstancesTx(ctx, tx, tenantID, id); err != nil {
 		return err
 	}

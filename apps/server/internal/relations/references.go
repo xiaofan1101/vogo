@@ -45,7 +45,6 @@ var TenantRestoreReferenceColumns = map[string]map[string]string{
 	"notification_delivery":     {"notice_id": "admin_notice", "user_id": "admin_user"},
 	"open_api_token":            {"role_id": "admin_role", "config_app_id": "config_app", "config_environment_id": "config_environment", "job_id": "job_definition"},
 	"sys_dict_data":             {"delete_parent_id": "sys_dict_type"},
-	"cms_block":                 {"delete_parent_id": "cms_page"},
 	"admin_user": {
 		"identity_source_id": "admin_identity_source",
 		"dept_id":            "admin_dept",
@@ -155,13 +154,6 @@ var TenantRestoreReferenceColumns = map[string]map[string]string{
 	"config_release": {
 		"namespace_id":    "config_namespace",
 		"base_release_id": "config_release",
-	},
-	"config_release_message": {
-		"app_id":         "config_app",
-		"environment_id": "config_environment",
-		"cluster_id":     "config_cluster",
-		"namespace_id":   "config_namespace",
-		"release_id":     "config_release",
 	},
 	"config_instance": {
 		"app_id":         "config_app",

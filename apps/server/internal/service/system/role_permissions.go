@@ -195,7 +195,6 @@ var roleReadActions = map[string]bool{
 	"tenant:quota:deleted:list":                true,
 	"tenant:renew-record:list":                 true,
 	"tenant:stats":                             true,
-	"tenant:subscription:deleted:list":         true,
 }
 
 func rolePermissionCatalogTx(ctx context.Context, tx gdb.TX, tenantID string) (*model.RolePermissionWorkspace, error) {

@@ -44,7 +44,7 @@ const (
 )
 
 // ConfigGroups 是系统配置页的分组顺序。
-var ConfigGroups = []string{"basic", "brand", "footer", LegalGroup, "auth", "security", "monitor", "member", CommerceGroup, "export", "upload", LockScreenGroup, "audit"}
+var ConfigGroups = []string{"basic", "brand", "footer", LegalGroup, "auth", "security", "monitor", "member", FlowGroup, CommerceGroup, "export", "upload", LockScreenGroup, "audit"}
 
 // Definition 描述系统配置页维护的一项配置。名称由后端定义，不随界面语言写入数据库。
 type Definition struct {
@@ -88,6 +88,15 @@ const (
 	AdminMfaRequiredKey = "security.mfa.requireAdmin"
 	// MemberAccessTokenExpireMinutesKey 是官网会员登录令牌和会话的有效分钟数。
 	MemberAccessTokenExpireMinutesKey = "member.accessTokenExpireMinutes"
+	// FlowGroup 是流程中心运行参数的分组，每个租户各自设置，不继承平台的值。
+	FlowGroup = "flow"
+	// 流程中心运行参数，由流程引擎在流程事务里按租户读取。
+	FlowEnabledKey         = "flow.enabled"
+	FlowMaxActiveKey       = "flow.maxActive"
+	FlowDefaultDueHoursKey = "flow.defaultDueHours"
+	FlowReminderMinutesKey = "flow.reminderMinutes"
+	FlowHistoryDaysKey     = "flow.historyDays"
+	FlowTimeoutEnabledKey  = "flow.timeoutEnabled"
 	// MemberDeletedRetentionYearsKey 是删除的会员（本人注销或后台删除）保留的年数，满期后由后台任务清除个人数据。
 	MemberDeletedRetentionYearsKey = "member.deletedRetentionYears"
 	// 任务中心历史数据保留天数，由任务中心的清理任务按租户读取。
@@ -149,6 +158,12 @@ var definitions = []Definition{
 
 	{Key: "member.checkinPoints", Group: "member", Name: "每日签到积分", Remark: "会员每日首次签到奖励积分", Kind: KindNumber, Default: "1", Min: 0, Max: 100000, Inherit: true},
 	{Key: MemberAccessTokenExpireMinutesKey, Group: "member", Name: "会员登录有效分钟数", Remark: "官网会员登录后的有效时间", Kind: KindNumber, Default: "120", Min: 5, Max: 1440, Inherit: true, TenantLimit: LimitAtMostPlatform},
+	{Key: FlowEnabledKey, Group: FlowGroup, Name: "允许发起流程", Remark: "关闭后不能发起新流程，进行中的流程照常处理", Kind: KindBool, Default: "true"},
+	{Key: FlowMaxActiveKey, Group: FlowGroup, Name: "每人进行中的流程上限", Remark: "同一个人发起的、还在审批中（含退回、阻塞）的流程数达到上限后不能再发起", Kind: KindNumber, Default: "50", Min: 1, Max: 500},
+	{Key: FlowDefaultDueHoursKey, Group: FlowGroup, Name: "默认处理时限小时数", Remark: "节点没有单独设置时限时，待办的处理时限", Kind: KindNumber, Default: "24", Min: 1, Max: 8760},
+	{Key: FlowReminderMinutesKey, Group: FlowGroup, Name: "催办间隔分钟数", Remark: "同一个待办两次提醒（手动催办或超时提醒）之间的最短间隔", Kind: KindNumber, Default: "240", Min: 5, Max: 10080},
+	{Key: FlowHistoryDaysKey, Group: FlowGroup, Name: "已结束流程保留天数", Remark: "已结束的流程实例、待办和处理记录的保留天数", Kind: KindNumber, Default: "180", Min: 30, Max: 3650},
+	{Key: FlowTimeoutEnabledKey, Group: FlowGroup, Name: "超时提醒", Remark: "开启后定时检查超过处理时限的待办并提醒处理人；关闭时不做超时提醒", Kind: KindBool, Default: "true"},
 	{Key: MemberDeletedRetentionYearsKey, Group: "member", Name: "删除会员保留年数", Remark: "本人注销或后台删除的会员保留这么多年，期间资料完整，可以恢复（本人注销的用原来的登录方式重新登录即恢复）；满期后清除个人数据：资料匿名化、积分清零、释放登录手机号和第三方账号，不能再恢复", Kind: KindNumber, Default: "10", Min: 1, Max: 30, Platform: true},
 
 	{Key: OfflinePaymentInstructionKey, Group: CommerceGroup, Name: "线下收款说明", Remark: "租户在「我的套餐」申请续费后看到的付款方式，例如收款账户、转账备注要求和联系人；纯文本，留空时提示联系平台", Kind: KindText, Platform: true},
@@ -183,7 +198,6 @@ var definitions = []Definition{
 	retention(JobLogRetentionDaysKey, "任务日志保留天数", "任务中心执行日志的保留天数", "30"),
 	retention(JobExecutionRetentionDaysKey, "任务执行记录保留天数", "已结束的任务执行记录及分片、尝试记录的保留天数", "90"),
 	retention(JobAlertRetentionDaysKey, "任务告警保留天数", "已结束的任务告警事件保留天数", "90"),
-	{Key: "audit.packageSync.retentionDays", Group: "audit", Name: "套餐同步历史保留天数", Remark: "平台套餐菜单同步记录保留天数", Kind: KindNumber, Default: "365", Min: 1, Max: maxRetentionDays, Platform: true},
 }
 
 var definitionByKey = func() map[string]Definition {

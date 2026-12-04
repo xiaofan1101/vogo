@@ -53,16 +53,17 @@ func TestConfigurationSecretTestRunsKMSOutsideTenantTransaction(t *testing.T) {
 
 func TestGatewayCertificateAdminIOFollowsIndependentDatabaseTransactions(t *testing.T) {
 	source := readAgentManagerSource(t, "gateway_certificate.go")
+	// 网关证书存在平台租户的系统配置里：读写都走 withGatewayCertificateTx，它开一个独立的平台租户短事务。
+	if helper := agentManagerFunctionBody(t, source, "withGatewayCertificateTx"); !strings.Contains(helper, "gdb.PropagationRequiresNew") || !strings.Contains(helper, "consts.DefaultTenantId") {
+		t.Fatal("gateway certificate storage must use an independent platform-tenant transaction")
+	}
 	for _, functionName := range []string{
 		"loadGatewayCertificateRecord",
 		"storeGatewayCertificateRecord",
 		"rotateGatewayCertificateRecord",
 	} {
-		body := agentManagerFunctionBody(t, source, functionName)
-		for _, expected := range []string{"TransactionWithOptions", "gdb.PropagationRequiresNew"} {
-			if !strings.Contains(body, expected) {
-				t.Fatalf("%s must use an independent short transaction, missing %s", functionName, expected)
-			}
+		if body := agentManagerFunctionBody(t, source, functionName); !strings.Contains(body, "withGatewayCertificateTx(") {
+			t.Fatalf("%s must use an independent short transaction through withGatewayCertificateTx", functionName)
 		}
 	}
 

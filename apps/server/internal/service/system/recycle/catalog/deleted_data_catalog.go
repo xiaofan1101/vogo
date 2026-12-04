@@ -194,9 +194,7 @@ var DeletedDataResources = map[string]DeletedDataResource{
 	"tenant:quota": {Table: "tenant_quota", Fields: []string{"quota_key", "tenant_id"}, Query: func(ctx context.Context) *gdb.Model { return dbmodel.Public(ctx, dao.TenantQuota) }, Platform: true, NoTenant: true, AllScope: true, StringID: true, seedCode: "tenant:list", RestoreReason: "", PurgeReason: "", ClearAudit: func(ctx context.Context) any {
 		return do.TenantQuota{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
 	}},
-	"tenant:subscription": {Table: "tenant_subscription", Fields: []string{"tenant_id", "status"}, Query: func(ctx context.Context) *gdb.Model { return dbmodel.Public(ctx, dao.TenantSubscription) }, Platform: true, NoTenant: true, AllScope: true, StringID: true, seedCode: "tenant:commerce:list", RestoreReason: "", PurgeReason: "history", ClearAudit: func(ctx context.Context) any {
-		return do.TenantSubscription{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
-	}},
+
 	"tenant:order": {Table: "tenant_order", Fields: []string{"order_no", "subject", "tenant_id"}, Query: func(ctx context.Context) *gdb.Model { return dbmodel.Public(ctx, dao.TenantOrder) }, Platform: true, NoTenant: true, AllScope: true, StringID: true, seedCode: "tenant:commerce:list", RestoreReason: "history", PurgeReason: "history", ClearAudit: func(ctx context.Context) any {
 		return do.TenantOrder{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
 	}},

@@ -255,6 +255,3 @@ func matches(p *fm.Condition, data map[string]any) bool {
 func stageComplete(mode string, approved, total int) bool {
 	return total > 0 && ((mode == "all" && approved == total) || (mode == "any" && approved > 0))
 }
-func defaultRuntime() fm.Runtime {
-	return fm.Runtime{Enabled: true, MaxActive: 50, DefaultDueHours: 24, ReminderMinutes: 240, HistoryDays: 180, TimeoutEnabled: true}
-}

@@ -1,4 +1,4 @@
-import type { ArticleItem, PageItem, SiteConfig } from '../api';
+import type { ArticleItem, HomeSeo, SiteConfig } from '../api';
 import type { SectionMap } from './content';
 import type { SiteTemplate } from './templates';
 
@@ -15,8 +15,8 @@ export interface SiteState {
   hasDocs: boolean;
   loaded: boolean;
   loading: boolean;
-  page?: PageItem;
   sections: SectionMap;
+  seo?: HomeSeo;
   site?: SiteConfig;
   template: SiteTemplate;
 }
@@ -66,8 +66,8 @@ async function fetchSite(): Promise<void> {
       brandColor: resolveBrandColor(home.site.primaryColor, template),
       hasDocs: (docs?.documents.length ?? 0) > 0,
       loaded: true,
-      page: home.page?.id ? home.page : undefined,
       sections: toSectionMap(home.blocks),
+      seo: home.seo,
       site: home.site,
       template,
     });

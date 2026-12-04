@@ -40,7 +40,6 @@ const fields: Record<string, string[]> = {
   tenant: ['name'],
   'tenant:package': ['name', 'code'],
   'tenant:quota': ['quota_key', 'tenant_id'],
-  'tenant:subscription': ['tenant_id', 'status'],
   'tenant:order': ['order_no', 'subject', 'tenant_id'],
   'tenant:contract': ['name', 'tenant_id'],
   'tenant:invoice': ['title', 'invoice_no', 'tenant_id'],

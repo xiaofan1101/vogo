@@ -1,19 +1,6 @@
 import { requestClient } from '#/api/request';
 
 export namespace CommerceApi {
-  export interface Subscription {
-    id: string;
-    tenantId: string;
-    tenantName: string;
-    packageId: string;
-    packageName: string;
-    status: string;
-    startAt: string;
-    expireAt: string;
-    autoRenew: boolean;
-    createdAt: string;
-  }
-
   export interface Order {
     id: string;
     orderNo: string;
@@ -177,13 +164,6 @@ export namespace CommerceApi {
     archivedAt: string;
     createdAt: string;
   }
-}
-
-export async function getSubscriptionListApi(params: Record<string, any>) {
-  return requestClient.get<{ items: CommerceApi.Subscription[]; total: number }>(
-    '/admin/platform/commerce/subscription/list',
-    { params },
-  );
 }
 
 export async function getCommerceOrderListApi(params: Record<string, any>) {

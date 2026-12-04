@@ -72,7 +72,6 @@ var tenantDataExportAllowedColumns = map[string]map[string]string{
 	"shared.admin_user":                      {"mfa_enabled_at": "启用两步验证的时间", "mfa_last_used_step": "两步验证防重放计数", "must_change_password": "是否须修改密码的标志"},
 	"shared.agent_node":                      {"token_id": "节点凭据的公开编号", "credential_expires_at": "节点凭据到期时间"},
 	"shared.cms_article":                     {"seo_keywords": "页面关键词"},
-	"shared.cms_page":                        {"seo_keywords": "页面关键词"},
 	"shared.config_instance":                 {"key_id": "客户端访问凭据的公开编号", "release_key": "配置发布编号"},
 	"shared.config_item":                     {"key": "配置项名称（密文配置项的值另外置空）", "is_secret": "是否密文配置项的标志"},
 	"shared.config_release":                  {"release_key": "配置发布编号"},

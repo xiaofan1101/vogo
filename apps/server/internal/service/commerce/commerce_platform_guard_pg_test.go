@@ -38,7 +38,7 @@ func commercePaidOrderFixture(t *testing.T) (context.Context, string, string, st
 		for _, query := range []string{
 			"DELETE FROM public.tenant_invoice WHERE tenant_id=$1", "DELETE FROM public.tenant_contract WHERE tenant_id=$1",
 			"DELETE FROM public.tenant_refund WHERE tenant_id=$1", "DELETE FROM public.tenant_payment WHERE tenant_id=$1",
-			"DELETE FROM public.tenant_renewal_record WHERE tenant_id=$1", "DELETE FROM public.tenant_subscription WHERE tenant_id=$1",
+			"DELETE FROM public.tenant_renewal_record WHERE tenant_id=$1",
 			"DELETE FROM public.tenant_order WHERE tenant_id=$1",
 		} {
 			if _, err := g.DB().Exec(context.Background(), query, tenant); err != nil {

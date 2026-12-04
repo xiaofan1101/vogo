@@ -72,7 +72,6 @@ const resourcePages: Record<string, [keyof typeof navigation, subresource?: true
   'tenant:payment': ['TenantCommerce', true],
   'tenant:reconcile': ['TenantCommerce', true],
   'tenant:refund': ['TenantCommerce', true],
-  'tenant:subscription': ['TenantCommerce', true],
 };
 
 export function fieldItemName(item: { name: string; nameEn?: string }) {

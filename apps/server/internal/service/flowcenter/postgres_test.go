@@ -17,8 +17,10 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
+	"vogo/internal/model"
 	"vogo/internal/model/do"
 	fm "vogo/internal/model/flowcenter"
+	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
 )
@@ -234,7 +236,10 @@ func TestFlowPermissionRevocationMissingAssigneeAndLimitsPostgres(t *testing.T) 
 		if e != nil {
 			return e
 		}
-		if e = FlowCenter().SaveRuntime(ctx, fm.Runtime{Enabled: true, MaxActive: 1, DefaultDueHours: 1, ReminderMinutes: 5, HistoryDays: 30, TimeoutEnabled: true}); e != nil {
+		// 流程运行参数在系统配置「流程中心」分组里按租户设置，流程引擎在流程事务里读取。
+		if e = systemconfig.Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{
+			systemconfig.FlowMaxActiveKey: "1", systemconfig.FlowDefaultDueHoursKey: "1", systemconfig.FlowReminderMinutesKey: "5", systemconfig.FlowHistoryDaysKey: "30",
+		}}); e != nil {
 			return e
 		}
 		if _, e = dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: "default", Id: f.reviewer}).Data(do.AdminUser{Status: 2}).Update(); e != nil {

@@ -51,14 +51,10 @@ var tenantRetentionTargets = map[string]tenantRetentionTarget{
 	"monitor_alert_delivery": {TimeColumn: "updated_at", Predicate: "status IN ('sent','cancelled') OR (status='failed' AND retry_count >= 5)"},
 	"sys_export_task":        {TimeColumn: "updated_at", Predicate: "status IN ('failed','cancelled','expired') AND attachment_id=0"},
 	"config_instance":        {TimeColumn: "last_seen_at"},
-	// 长轮询只取每个命名空间最新的通知 ID（MAX(id)），已被同一命名空间更新通知取代的旧消息不再被读取；
-	// 每个命名空间最新的一条无论多旧都保留，长期没有发布的命名空间在首次订阅（-1）时仍能拿到当前通知 ID。
-	"config_release_message": {TimeColumn: "created_at", Predicate: "EXISTS (SELECT 1 FROM config_release_message newer WHERE newer.tenant_id=config_release_message.tenant_id AND newer.namespace_id=config_release_message.namespace_id AND newer.id>config_release_message.id)"},
 }
 
 var globalRetentionTargets = map[string]string{
-	"monitor_host_sample":        "sampled_at",
-	"tenant_package_sync_record": "created_at",
+	"monitor_host_sample": "sampled_at",
 }
 
 func buildTenantRetentionDeleteSQL(table, timeColumn string) (string, error) {
@@ -384,7 +380,6 @@ var tenantPurgePublicTables = []string{
 	"agent_identity_locator",
 	"tenant_quota",
 	"tenant_renewal_record",
-	"tenant_subscription",
 	"tenant_payment_reconcile",
 	"tenant_refund",
 	"tenant_invoice",

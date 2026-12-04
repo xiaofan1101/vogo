@@ -97,16 +97,25 @@ func TestClientNotificationStateQueryCountIsIndependentOfNamespacesPostgres(t *t
 			clientFixtureRow{dao.ConfigNamespaceLink.Table(), do.ConfigNamespaceLink{Id: utility.GenID(), TenantId: tenantID, TargetClusterId: clusterID, SourceNamespaceId: sharedID, NamespaceName: "application", Status: 1}},
 			clientFixtureRow{dao.ConfigNamespaceLink.Table(), do.ConfigNamespaceLink{Id: utility.GenID(), TenantId: tenantID, TargetClusterId: clusterID, SourceNamespaceId: sharedID, NamespaceName: "linked-only", Status: 1}},
 		)
-		message := func(namespaceID int64, name string) (int64, clientFixtureRow) {
-			id := utility.GenID()
-			return id, clientFixtureRow{dao.ConfigReleaseMessage.Table(), do.ConfigReleaseMessage{Id: id, TenantId: tenantID, AppId: appID, EnvironmentId: environmentID, ClusterId: clusterID, NamespaceId: namespaceID, NamespaceName: name, ReleaseId: utility.GenID()}}
-		}
-		_, localMessage := message(namespaceIDs["application"], "application")
-		ns1Old, ns1OldMessage := message(namespaceIDs["ns-1"], "ns-1")
-		ns1Latest, ns1LatestMessage := message(namespaceIDs["ns-1"], "ns-1")
-		sharedLatest, sharedMessage := message(sharedID, "common")
-		rows = append(rows, localMessage, ns1OldMessage, ns1LatestMessage, sharedMessage)
 		if err := insertClientFixtures(ctx, tx, rows); err != nil {
+			return err
+		}
+		// 每个命名空间的最新发布通知 ID 记在命名空间上；ns1Old 是客户端手里已经过期的 ID。
+		notify := func(namespaceID int64) (int64, error) {
+			id := utility.GenID()
+			_, err := tx.Model(dao.ConfigNamespace.Table()).Where(do.ConfigNamespace{TenantId: tenantID, Id: namespaceID}).Data(do.ConfigNamespace{NotificationId: id}).Update()
+			return id, err
+		}
+		ns1Old := utility.GenID()
+		if _, err := notify(namespaceIDs["application"]); err != nil {
+			return err
+		}
+		ns1Latest, err := notify(namespaceIDs["ns-1"])
+		if err != nil {
+			return err
+		}
+		sharedLatest, err := notify(sharedID)
+		if err != nil {
 			return err
 		}
 

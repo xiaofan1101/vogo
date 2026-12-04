@@ -233,31 +233,6 @@ func (s *Service) Detail(ctx context.Context, id int64, pages ...fm.DetailPages)
 	})
 	return
 }
-func (s *Service) Runtime(ctx context.Context) (out fm.Runtime, err error) {
-	if err = require(ctx, "flow:runtime:list"); err != nil {
-		return
-	}
-	err = transaction(ctx, func(ctx context.Context, tx gdb.TX) error { var e error; out, e = configTx(ctx, tx); return e })
-	return
-}
-func (s *Service) SaveRuntime(ctx context.Context, in fm.Runtime) error {
-	if e := require(ctx, "flow:runtime:manage"); e != nil {
-		return e
-	}
-	if in.MaxActive < 1 || in.MaxActive > 500 || in.DefaultDueHours < 1 || in.DefaultDueHours > 8760 || in.ReminderMinutes < 5 || in.ReminderMinutes > 10080 || in.HistoryDays < 30 || in.HistoryDays > 3650 {
-		return invalid("运行参数超出允许范围")
-	}
-	return transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		tenant := bizctx.TenantID(ctx)
-		data := do.FlowRuntime{Enabled: in.Enabled, MaxActive: in.MaxActive, DefaultDueHours: in.DefaultDueHours, ReminderMinutes: in.ReminderMinutes, HistoryDays: in.HistoryDays, TimeoutEnabled: in.TimeoutEnabled, Revision: in.Revision + 1, UpdatedBy: bizctx.UserID(ctx)}
-		if in.Revision == 0 {
-			data.Id = utility.GenID()
-			data.TenantId = tenant
-			return one(dao.FlowRuntime.Ctx(ctx).TX(tx).Data(data).InsertIgnore())
-		}
-		return one(dao.FlowRuntime.Ctx(ctx).TX(tx).Where(do.FlowRuntime{TenantId: tenant, Revision: in.Revision}).Data(data).Update())
-	})
-}
 func (s *Service) Delegation(ctx context.Context) (out fm.Delegation, err error) {
 	if err = require(ctx, "flow:task:handle"); err != nil {
 		return

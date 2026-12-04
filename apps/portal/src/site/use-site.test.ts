@@ -8,7 +8,7 @@ vi.mock('../api', () => ({
   getHomeDataApi: async () => ({
     articles: [],
     blocks: [],
-    page: { id: '', seoDescription: '', seoTitle: '' },
+    seo: { seoDescription: '', seoKeywords: '', seoTitle: '' },
     site: {
       favicon: '/nova.ico',
       name: 'Nova 教育',

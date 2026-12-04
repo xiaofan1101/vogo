@@ -278,19 +278,6 @@ CREATE TABLE public.agent_identity_locator (
     CONSTRAINT chk_agent_identity_locator_type CHECK (agent_type IN ('task')),
     CONSTRAINT chk_agent_identity_locator_status CHECK (status IN ('active', 'disabled', 'revoked'))
 );
--- public.tenant_package_sync_record
-CREATE TABLE public.tenant_package_sync_record (
-    id character varying(32) NOT NULL,
-    package_id character varying(32) NOT NULL,
-    package_version integer NOT NULL,
-    tenant_count integer DEFAULT 0 NOT NULL,
-    add_only boolean DEFAULT true NOT NULL,
-    operator_id bigint,
-    status character varying(16) DEFAULT 'success'::character varying NOT NULL,
-    error text DEFAULT ''::text NOT NULL,
-    created_at timestamp with time zone DEFAULT now(),
-    CONSTRAINT tenant_package_sync_record_pkey PRIMARY KEY (id)
-);
 -- public.tenant_payment
 CREATE TABLE public.tenant_payment (
     id character varying(32) NOT NULL,
@@ -376,24 +363,6 @@ CREATE TABLE public.tenant_renewal_record (
     created_at timestamp with time zone DEFAULT now(),
     CONSTRAINT tenant_renewal_record_pkey PRIMARY KEY (id)
 );
--- public.tenant_subscription
-CREATE TABLE public.tenant_subscription (
-    id character varying(32) NOT NULL,
-    tenant_id character varying(32) NOT NULL,
-    package_id character varying(32) NOT NULL,
-    status character varying(16) DEFAULT 'active'::character varying NOT NULL,
-    start_at timestamp with time zone,
-    expire_at timestamp with time zone,
-    auto_renew boolean DEFAULT false NOT NULL,
-    remark text DEFAULT ''::text NOT NULL,
-    created_by bigint,
-    updated_by bigint,
-    deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now(),
-    deleted_at timestamp with time zone,
-    CONSTRAINT tenant_subscription_pkey PRIMARY KEY (id)
-);
 -- public.platform_audit_log indexes
 CREATE INDEX idx_platform_audit_created ON public.platform_audit_log USING btree (created_at);
 CREATE INDEX idx_platform_audit_module ON public.platform_audit_log USING btree (module, action);
@@ -435,9 +404,6 @@ CREATE UNIQUE INDEX uk_tenant_order_pending_renewal ON public.tenant_order USING
 CREATE UNIQUE INDEX uk_tenant_package_code ON public.tenant_package USING btree (code) WHERE (deleted_at IS NULL);
 -- public.job identity locator indexes
 CREATE INDEX idx_agent_identity_locator_tenant ON public.agent_identity_locator USING btree (tenant_id, runtime_environment_id, node_id);
--- public.tenant_package_sync_record indexes
-CREATE INDEX idx_tenant_package_sync_created ON public.tenant_package_sync_record USING btree (created_at);
-CREATE INDEX idx_tenant_package_sync_package ON public.tenant_package_sync_record USING btree (package_id);
 -- public.tenant_payment indexes
 CREATE INDEX idx_tenant_payment_order ON public.tenant_payment USING btree (order_id);
 CREATE INDEX idx_tenant_payment_tenant ON public.tenant_payment USING btree (tenant_id);
@@ -454,10 +420,6 @@ CREATE INDEX idx_tenant_refund_tenant ON public.tenant_refund USING btree (tenan
 -- public.tenant_renewal_record indexes
 CREATE INDEX idx_tenant_renewal_created_at ON public.tenant_renewal_record USING btree (created_at);
 CREATE INDEX idx_tenant_renewal_tenant ON public.tenant_renewal_record USING btree (tenant_id);
--- public.tenant_subscription indexes
-CREATE INDEX idx_tenant_subscription_expire ON public.tenant_subscription USING btree (expire_at);
-CREATE INDEX idx_tenant_subscription_package ON public.tenant_subscription USING btree (package_id);
-CREATE UNIQUE INDEX uk_tenant_subscription_active ON public.tenant_subscription USING btree (tenant_id) WHERE (deleted_at IS NULL);
 COMMENT ON TABLE public.server_node_lease IS 'Server 分布式 Snowflake 节点租约表';
 COMMENT ON TABLE public.platform_audit_log IS '平台控制面审计日志';
 COMMENT ON TABLE public.monitor_host_sample IS 'Server 宿主机、进程与依赖健康全局历史采样';
@@ -507,7 +469,6 @@ COMMENT ON COLUMN public.tenant_package.menu_ids IS '可用菜单ID列表';
 COMMENT ON COLUMN public.tenant_package.version IS '套餐版本号，菜单或配额变更时递增';
 COMMENT ON COLUMN public.tenant_package.monthly_price_cents IS '套餐单月价格，单位分，0=免费或线下定价';
 COMMENT ON COLUMN public.tenant_package.allow_custom_brand IS '是否允许租户自定义品牌（系统名称、Logo、主色等），关闭时使用平台品牌';
-COMMENT ON TABLE public.tenant_package_sync_record IS '租户套餐菜单同步记录表';
 COMMENT ON TABLE public.tenant_payment IS '租户支付流水表';
 COMMENT ON TABLE public.tenant_payment_reconcile IS '租户支付对账记录表';
 COMMENT ON TABLE public.tenant_quota IS '租户配额覆盖表';
@@ -525,7 +486,6 @@ COMMENT ON TABLE public.tenant_renewal_record IS '租户续费记录表';
 COMMENT ON COLUMN public.tenant_renewal_record.months IS '续费月数';
 COMMENT ON COLUMN public.tenant_renewal_record.old_expire_at IS '续费前到期时间';
 COMMENT ON COLUMN public.tenant_renewal_record.new_expire_at IS '续费后到期时间';
-COMMENT ON TABLE public.tenant_subscription IS '租户订阅表';
 -- seed: public.tenant
 INSERT INTO public.tenant (id, name, status, remark, created_at, updated_at, package_id, contact_name, contact_phone, contact_email, domain, expire_at, grace_days, sort, created_by, updated_by, deleted_by, deleted_at, archive_status, archived_at, purge_after)
 VALUES

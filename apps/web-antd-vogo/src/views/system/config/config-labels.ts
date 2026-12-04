@@ -51,6 +51,12 @@ const CONFIG_LABELS: Record<string, string> = {
   'member.checkinPoints': 'system.texts.dailyCheckinPoints',
   'member.accessTokenExpireMinutes': 'system.texts.memberLoginValidityInMinutes',
   'member.deletedRetentionYears': 'system.texts.memberDeletedRetentionYears',
+  'flow.enabled': 'system.texts.flowEnabled',
+  'flow.maxActive': 'system.texts.flowMaxActive',
+  'flow.defaultDueHours': 'system.texts.flowDefaultDueHours',
+  'flow.reminderMinutes': 'system.texts.flowReminderMinutes',
+  'flow.historyDays': 'system.texts.flowHistoryDays',
+  'flow.timeoutEnabled': 'system.texts.flowTimeoutEnabled',
   'commerce.offlinePaymentInstruction': 'system.texts.offlinePaymentInstruction',
   'export.retentionDays': 'system.texts.exportRetentionDays',
   'export.backupStorageConfigId': 'system.texts.backupStorageLocation',
@@ -79,7 +85,6 @@ const CONFIG_LABELS: Record<string, string> = {
   'audit.jobLog.retentionDays': 'system.texts.jobLogRetentionDays',
   'audit.jobExecution.retentionDays': 'system.texts.jobExecutionRetentionDays',
   'audit.jobAlert.retentionDays': 'system.texts.jobAlertRetentionDays',
-  'audit.packageSync.retentionDays': 'system.texts.packageSyncHistoryRetentionDays',
 };
 
 const GROUP_TITLES: Record<string, string> = {
@@ -88,6 +93,7 @@ const GROUP_TITLES: Record<string, string> = {
   basic: 'system.texts.basicConfiguration',
   brand: 'system.texts.brandConfiguration',
   commerce: 'system.texts.commerceConfiguration',
+  flow: 'system.texts.flowConfiguration',
   footer: 'system.texts.footerConfiguration',
   legal: 'system.texts.legalConfiguration',
   lockScreen: 'system.texts.lockScreenConfiguration',

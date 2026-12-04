@@ -31,6 +31,7 @@ type ConfigNamespaceColumns struct {
 	CurrentReleaseId     string //
 	CurrentGrayReleaseId string //
 	DraftVersion         string //
+	NotificationId       string // 发布通知 ID：发布、回滚、审批通过、停止灰度时换新值，长轮询客户端看到变化就重新拉取配置；0 表示还没有发布
 	Status               string //
 	Remark               string //
 	CreatedBy            string //
@@ -53,6 +54,7 @@ var configNamespaceColumns = ConfigNamespaceColumns{
 	CurrentReleaseId:     "current_release_id",
 	CurrentGrayReleaseId: "current_gray_release_id",
 	DraftVersion:         "draft_version",
+	NotificationId:       "notification_id",
 	Status:               "status",
 	Remark:               "remark",
 	CreatedBy:            "created_by",

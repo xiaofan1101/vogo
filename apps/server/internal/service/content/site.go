@@ -2,36 +2,87 @@ package content
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/errors/gerror"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
-	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
-	"vogo/internal/model/do"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/tenancy"
-	"vogo/utility"
 )
 
-const siteHomeSlug = "home"
+// 官网首页的 SEO 和 8 个板块存在本租户的系统配置里：SEO 一个键，每个板块一个键，值都是 JSON。
+// 这些键不在系统配置定义里，系统配置页不显示，只由官网设置读写；和官网模板 site.template 的做法一致。
+const (
+	siteSeoKey           = "site.seo"
+	siteSectionKeyPrefix = "site.section."
+)
 
-type siteHomePageRef struct {
-	Id   int64  `json:"id"`
-	Slug string `json:"slug"`
+// siteSectionValue 是一个首页板块存进系统配置的内容。
+type siteSectionValue struct {
+	Title    string                 `json:"title"`
+	Subtitle string                 `json:"subtitle"`
+	Content  string                 `json:"content"`
+	Image    string                 `json:"image"`
+	LinkUrl  string                 `json:"linkUrl"`
+	Extra    map[string]interface{} `json:"extra"`
+	Status   int                    `json:"status"`
 }
 
-type siteHomePage struct {
-	Id             int64  `json:"id"`
-	SeoTitle       string `json:"seo_title"`
-	SeoKeywords    string `json:"seo_keywords"`
-	SeoDescription string `json:"seo_description"`
+func siteSectionKey(code string) string {
+	return siteSectionKeyPrefix + code
+}
+
+// loadSiteSeoTx 读首页 SEO；没有保存过时三项都为空。
+func loadSiteSeoTx(ctx context.Context, tx gdb.TX, tenantId string) (model.CmsSiteSeoInput, error) {
+	var seo model.CmsSiteSeoInput
+	raw := systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, tenantId, siteSeoKey, "")
+	if strings.TrimSpace(raw) == "" {
+		return seo, nil
+	}
+	if err := json.Unmarshal([]byte(raw), &seo); err != nil {
+		return seo, gerror.Wrapf(err, "官网首页 SEO 配置格式无效")
+	}
+	return seo, nil
+}
+
+// loadSiteSectionsTx 读已保存的首页板块，按板块编码返回；没有保存过的板块不在结果里。
+func loadSiteSectionsTx(ctx context.Context, tx gdb.TX, tenantId string) (map[string]model.CmsBlockItem, error) {
+	blocks := make(map[string]model.CmsBlockItem, len(SiteSectionCodes))
+	for _, code := range SiteSectionCodes {
+		raw := systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, tenantId, siteSectionKey(code), "")
+		if strings.TrimSpace(raw) == "" {
+			continue
+		}
+		var value siteSectionValue
+		if err := json.Unmarshal([]byte(raw), &value); err != nil {
+			return nil, gerror.Wrapf(err, "官网首页板块 %s 配置格式无效", code)
+		}
+		if value.Extra == nil {
+			value.Extra = map[string]interface{}{}
+		}
+		blocks[code] = model.CmsBlockItem{Code: code, Title: value.Title, Subtitle: value.Subtitle, Content: value.Content,
+			Image: value.Image, LinkUrl: value.LinkUrl, Extra: value.Extra, Status: value.Status}
+	}
+	return blocks, nil
+}
+
+// saveSiteConfigTx 把一个官网设置项写进本租户的系统配置。
+func saveSiteConfigTx(ctx context.Context, tx gdb.TX, tenantId, key, name string, value any) error {
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	return systemconfig.Config().UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{
+		TenantId: tenantId, Key: key, Value: string(raw), Name: name, Group: "site", Type: "json",
+		Remark: "官网设置保存，系统配置页不显示", UserId: bizctx.UserID(ctx),
+	})
 }
 
 // SiteGet 返回当前租户的官网设置。官网是租户单例，只按 cms:site 权限控制，不走创建人数据范围。
@@ -40,18 +91,13 @@ func (s *sCms) SiteGet(ctx context.Context) (*model.CmsSiteOutput, error) {
 	output := &model.CmsSiteOutput{}
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		output.Template = systemconfig.NormalizeSiteTemplate(systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, tenantId, systemconfig.SiteTemplateKey, systemconfig.DefaultSiteTemplate))
-		var page siteHomePage
-		if err := dao.CmsPage.Ctx(ctx).TX(tx).Fields("id,seo_title,seo_keywords,seo_description").
-			Where(do.CmsPage{TenantId: tenantId, Slug: siteHomeSlug}).WhereNull("deleted_at").
-			Scan(&page); err != nil && !dbmodel.IsNoRows(err) {
+		seo, err := loadSiteSeoTx(ctx, tx, tenantId)
+		if err != nil {
 			return err
 		}
-		output.Seo = model.CmsSiteSeoInput{SeoTitle: page.SeoTitle, SeoKeywords: page.SeoKeywords, SeoDescription: page.SeoDescription}
-		var blocks []model.CmsBlockItem
-		if err := dao.CmsBlock.Ctx(ctx).TX(tx).
-			Fields("id, page_slug, code, title, subtitle, content, image, link_url, extra, status, sort").
-			Where(do.CmsBlock{TenantId: tenantId, PageSlug: siteHomeSlug}).WhereNull("deleted_at").
-			Scan(&blocks); err != nil && !dbmodel.IsNoRows(err) {
+		output.Seo = seo
+		blocks, err := loadSiteSectionsTx(ctx, tx, tenantId)
+		if err != nil {
 			return err
 		}
 		output.Sections = buildSiteSections(blocks)
@@ -84,78 +130,28 @@ func (s *sCms) SiteSeoSave(ctx context.Context, in *model.CmsSiteSeoInput) error
 		return inputerror.Invalid("SEO 信息超过长度限制")
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
-	userId := bizctx.UserID(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		page, err := ensureHomePageTx(ctx, tx, tenantId, userId)
-		if err != nil {
-			return err
-		}
-		_, err = dao.CmsPage.Ctx(ctx).TX(tx).Where(do.CmsPage{Id: page.Id, TenantId: tenantId}).Data(do.CmsPage{
-			SeoTitle: seo.SeoTitle, SeoKeywords: seo.SeoKeywords, SeoDescription: seo.SeoDescription, UpdatedBy: userId,
-		}).Update()
-		return err
+		return saveSiteConfigTx(ctx, tx, tenantId, siteSeoKey, "官网首页 SEO", seo)
 	})
 }
 
-// SiteSectionSave 按 code 写入首页板块，存在则更新，否则新建。
+// SiteSectionSave 按板块编码保存首页板块，整块覆盖。
 func (s *sCms) SiteSectionSave(ctx context.Context, in *model.CmsSiteSectionInput) error {
 	section, err := NormalizeSiteSection(in)
 	if err != nil {
 		return err
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
-	userId := bizctx.UserID(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		if _, err := ensureHomePageTx(ctx, tx, tenantId, userId); err != nil {
-			return err
-		}
-		var existing struct {
-			Id int64 `json:"id"`
-		}
-		if err := dao.CmsBlock.Ctx(ctx).TX(tx).Fields("id").
-			Where(do.CmsBlock{TenantId: tenantId, PageSlug: siteHomeSlug, Code: section.Code}).WhereNull("deleted_at").
-			LockUpdate().Scan(&existing); err != nil && !dbmodel.IsNoRows(err) {
-			return err
-		}
-		data := do.CmsBlock{
+		return saveSiteConfigTx(ctx, tx, tenantId, siteSectionKey(section.Code), "官网首页板块 "+section.Code, siteSectionValue{
 			Title: section.Title, Subtitle: section.Subtitle, Content: section.Content, Image: section.Image,
-			LinkUrl: section.LinkUrl, Extra: gjson.New(section.Extra), Status: section.Status, Sort: siteSectionSort(section.Code),
-		}
-		if existing.Id > 0 {
-			data.UpdatedBy = userId
-			_, err := dao.CmsBlock.Ctx(ctx).TX(tx).Where(do.CmsBlock{Id: existing.Id, TenantId: tenantId}).Data(data).Update()
-			return err
-		}
-		data.Id, data.TenantId, data.PageSlug, data.Code, data.CreatedBy = utility.GenID(), tenantId, siteHomeSlug, section.Code, userId
-		_, err := dao.CmsBlock.Ctx(ctx).TX(tx).Data(data).Insert()
-		return err
+			LinkUrl: section.LinkUrl, Extra: section.Extra, Status: section.Status,
+		})
 	})
 }
 
-// ensureHomePageTx 返回当前租户的首页记录，不存在时创建启用的首页。
-func ensureHomePageTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64) (siteHomePageRef, error) {
-	var page siteHomePageRef
-	if err := dao.CmsPage.Ctx(ctx).TX(tx).Fields("id,slug").
-		Where(do.CmsPage{TenantId: tenantId, Slug: siteHomeSlug}).WhereNull("deleted_at").
-		LockUpdate().Scan(&page); err != nil && !dbmodel.IsNoRows(err) {
-		return siteHomePageRef{}, err
-	}
-	if page.Id > 0 {
-		return page, nil
-	}
-	page = siteHomePageRef{Id: utility.GenID(), Slug: siteHomeSlug}
-	_, err := dao.CmsPage.Ctx(ctx).TX(tx).Data(do.CmsPage{
-		Id: page.Id, TenantId: tenantId, Title: "首页", Slug: siteHomeSlug, Status: consts.StatusEnabled, CreatedBy: userId,
-	}).Insert()
-	return page, err
-}
-
 // buildSiteSections 按固定顺序返回全部板块，未配置的板块以默认启用状态占位。
-func buildSiteSections(blocks []model.CmsBlockItem) []model.CmsSiteSectionItem {
-	byCode := make(map[string]model.CmsBlockItem, len(blocks))
-	for _, block := range blocks {
-		byCode[block.Code] = block
-	}
+func buildSiteSections(byCode map[string]model.CmsBlockItem) []model.CmsSiteSectionItem {
 	sections := make([]model.CmsSiteSectionItem, 0, len(SiteSectionCodes))
 	for _, code := range SiteSectionCodes {
 		block, configured := byCode[code]
@@ -174,13 +170,4 @@ func buildSiteSections(blocks []model.CmsBlockItem) []model.CmsSiteSectionItem {
 		})
 	}
 	return sections
-}
-
-func siteSectionSort(code string) int {
-	for index, item := range SiteSectionCodes {
-		if item == code {
-			return index + 1
-		}
-	}
-	return len(SiteSectionCodes) + 1
 }

@@ -105,7 +105,6 @@
     "tenant": "Tenant",
     "tenant:package": "Tenant package",
     "tenant:quota": "Tenant quota",
-    "tenant:subscription": "Tenant subscription",
     "tenant:order": "Tenant order",
     "tenant:contract": "Tenant contract",
     "tenant:invoice": "Tenant invoice",

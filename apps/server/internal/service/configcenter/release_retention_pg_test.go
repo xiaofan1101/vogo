@@ -46,7 +46,7 @@ func newReleaseRetentionTenant(t *testing.T) tenancy.ScopeInfo {
 	}
 	t.Cleanup(func() {
 		err := withReleaseRetentionTx(scope, func(ctx context.Context, tx gdb.TX) error {
-			for _, table := range []string{"config_release_message", "config_release", "config_namespace"} {
+			for _, table := range []string{"config_release", "config_namespace"} {
 				if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE tenant_id=$1", tenantID); err != nil {
 					return err
 				}
@@ -109,22 +109,6 @@ func seedRetentionNamespace(t *testing.T, scope tenancy.ScopeInfo, releases []re
 	return ns
 }
 
-func seedRetentionMessage(t *testing.T, scope tenancy.ScopeInfo, namespaceID, releaseID int64, age time.Duration) int64 {
-	t.Helper()
-	id := utility.GenID()
-	err := withReleaseRetentionTx(scope, func(ctx context.Context, tx gdb.TX) error {
-		_, err := tx.ExecContext(ctx, `
-			INSERT INTO config_release_message (id, tenant_id, app_id, environment_id, cluster_id, namespace_id, namespace_name, release_id, created_at)
-			VALUES ($1, $2, 0, 0, 0, $3, 'application', $4, NOW() - make_interval(secs => $5))
-		`, id, scope.Id, namespaceID, releaseID, age.Seconds())
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return id
-}
-
 // remainingReleases 返回命名空间剩余记录的标签到对比基线 ID 的映射。
 func (ns retentionNamespace) remainingReleases(t *testing.T, scope tenancy.ScopeInfo) map[string]int64 {
 	t.Helper()
@@ -167,22 +151,6 @@ func (ns retentionNamespace) assertRemaining(t *testing.T, scope tenancy.ScopeIn
 	}
 }
 
-func remainingMessageIDs(t *testing.T, scope tenancy.ScopeInfo) map[int64]bool {
-	t.Helper()
-	ids := map[int64]bool{}
-	err := withReleaseRetentionTx(scope, func(ctx context.Context, tx gdb.TX) error {
-		rows, err := tx.GetAll(`SELECT id FROM config_release_message WHERE tenant_id=$1`, scope.Id)
-		for _, row := range rows {
-			ids[row["id"].Int64()] = true
-		}
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return ids
-}
-
 // assertNoDanglingReleaseReferences 清理不能留下指向已删除发布记录的引用，否则数据完整性巡检会把它们报成孤儿。
 func assertNoDanglingReleaseReferences(t *testing.T, scope tenancy.ScopeInfo) {
 	t.Helper()
@@ -190,8 +158,6 @@ func assertNoDanglingReleaseReferences(t *testing.T, scope tenancy.ScopeInfo) {
 		for name, query := range map[string]string{
 			"config_release.base_release_id": `SELECT COUNT(*) FROM config_release child WHERE child.tenant_id=$1 AND COALESCE(child.base_release_id,0)<>0
 				AND NOT EXISTS (SELECT 1 FROM config_release parent WHERE parent.tenant_id=child.tenant_id AND parent.id=child.base_release_id)`,
-			"config_release_message.release_id": `SELECT COUNT(*) FROM config_release_message child WHERE child.tenant_id=$1
-				AND NOT EXISTS (SELECT 1 FROM config_release parent WHERE parent.tenant_id=child.tenant_id AND parent.id=child.release_id)`,
 			"config_namespace.current_release_id": `SELECT COUNT(*) FROM config_namespace child WHERE child.tenant_id=$1 AND COALESCE(child.current_release_id,0)<>0
 				AND NOT EXISTS (SELECT 1 FROM config_release parent WHERE parent.tenant_id=child.tenant_id AND parent.id=child.current_release_id)`,
 			"config_namespace.current_gray_release_id": `SELECT COUNT(*) FROM config_namespace child WHERE child.tenant_id=$1 AND COALESCE(child.current_gray_release_id,0)<>0
@@ -255,14 +221,6 @@ func TestReleaseRetentionKeepsWindowAndReferencedReleasesPostgres(t *testing.T) 
 		{"v6", "stopped", "gray", "v1"},
 	}, "v1", "v2")
 	other := seedRetentionNamespace(t, tenantB, releaseChain(4), "v4", "")
-	staleMessages := []int64{
-		seedRetentionMessage(t, tenantA, busy.id, busy.ids["v1"], time.Minute),
-		seedRetentionMessage(t, tenantA, busy.id, busy.ids["v4"], time.Minute),
-	}
-	liveMessages := []int64{
-		seedRetentionMessage(t, tenantA, busy.id, busy.ids["v3"], time.Minute),
-		seedRetentionMessage(t, tenantA, busy.id, busy.ids["v8"], time.Minute),
-	}
 
 	deleted, drained, err := cleanupTenantReleases(context.Background(), tenantA, policy)
 	if err != nil {
@@ -281,17 +239,6 @@ func TestReleaseRetentionKeepsWindowAndReferencedReleasesPostgres(t *testing.T) 
 	pinned.assertRemaining(t, tenantA, map[string]string{
 		"v1": "", "v2": "v1", "v3": "v1", "v5": "v1", "v6": "v1",
 	})
-	messages := remainingMessageIDs(t, tenantA)
-	for _, id := range staleMessages {
-		if messages[id] {
-			t.Errorf("release message %d points at a deleted release and must be removed with it", id)
-		}
-	}
-	for _, id := range liveMessages {
-		if !messages[id] {
-			t.Errorf("release message %d points at a retained release and must be kept", id)
-		}
-	}
 	assertNoDanglingReleaseReferences(t, tenantA)
 
 	// 清理租户 A 不影响租户 B；轮到租户 B 时按它自己的记录计数。
@@ -342,50 +289,4 @@ func TestReleaseRetentionDrainsBacklogInBatchesPostgres(t *testing.T) {
 		t.Fatalf("the kept base %s must no longer point at a deleted release", oldestKept)
 	}
 	assertNoDanglingReleaseReferences(t, scope)
-}
-
-// 长轮询只取每个命名空间最新的通知 ID：超过保留期且已被同一命名空间更新通知取代的消息才删除，
-// 每个命名空间最新的一条无论多旧都保留，租户之间互不影响。
-func TestReleaseMessageRetentionKeepsNewestPerNamespacePostgres(t *testing.T) {
-	requireReleaseRetentionDB(t)
-	tenantA, tenantB := newReleaseRetentionTenant(t), newReleaseRetentionTenant(t)
-	day := 24 * time.Hour
-	busy, idle, quiet, other := utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID()
-	release := utility.GenID()
-	expired := []int64{
-		seedRetentionMessage(t, tenantA, busy, release, 10*day),
-		seedRetentionMessage(t, tenantA, busy, release, 9*day),
-		seedRetentionMessage(t, tenantA, quiet, release, 10*day),
-	}
-	kept := []int64{
-		seedRetentionMessage(t, tenantA, busy, release, day),
-		// 长期没有发布的命名空间只有一条旧通知，删掉后首次订阅（-1）拿不到当前通知 ID。
-		seedRetentionMessage(t, tenantA, idle, release, 30*day),
-		seedRetentionMessage(t, tenantA, quiet, release, 8*day),
-	}
-	otherTenant := []int64{
-		seedRetentionMessage(t, tenantB, other, release, 10*day),
-		seedRetentionMessage(t, tenantB, other, release, day),
-	}
-
-	if err := cleanupTenantReleaseMessages(context.Background(), tenantA, time.Now().Add(-configReleaseMessageRetention)); err != nil {
-		t.Fatal(err)
-	}
-	remaining := remainingMessageIDs(t, tenantA)
-	for _, id := range expired {
-		if remaining[id] {
-			t.Errorf("superseded release message %d older than the retention must be deleted", id)
-		}
-	}
-	for _, id := range kept {
-		if !remaining[id] {
-			t.Errorf("release message %d is recent or the newest of its namespace and must be kept", id)
-		}
-	}
-	remainingOther := remainingMessageIDs(t, tenantB)
-	for _, id := range otherTenant {
-		if !remainingOther[id] {
-			t.Errorf("cleaning one tenant must not delete release message %d of another tenant", id)
-		}
-	}
 }

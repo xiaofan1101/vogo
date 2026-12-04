@@ -92,7 +92,7 @@ describe('field resource navigation', () => {
       ['system', 8],
       ['member', 9],
       ['cms', 3],
-      ['tenant', 13],
+      ['tenant', 11],
       ['config-center', 8],
       ['job-center', 7],
       ['agent-manager', 7],

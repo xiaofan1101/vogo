@@ -97,7 +97,7 @@ describe('page titles and descriptions', () => {
 
   it('follows reactive page data and site content', async () => {
     mocked.state = reactive({
-      page: { seoDescription: '', seoTitle: '' },
+      seo: { seoDescription: '', seoTitle: '' },
       sections: { hero: { subtitle: '让每一堂课更高效' } },
       site: { systemName: 'Nova 教育' },
     });
@@ -115,7 +115,7 @@ describe('page titles and descriptions', () => {
     expect(metaContent('description')).toBe('让每一堂课更高效');
 
     name.value = '版本发布';
-    (mocked.state.page as { seoDescription: string }).seoDescription = '站点描述';
+    (mocked.state.seo as { seoDescription: string }).seoDescription = '站点描述';
     await nextTick();
     expect(document.title).toBe('版本发布 - Nova 教育');
     expect(metaContent('description')).toBe('站点描述');

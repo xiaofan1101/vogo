@@ -68,15 +68,6 @@ type FlowActionReq struct {
 	ActionInput
 }
 type FlowActionRes struct{}
-type FlowRuntimeReq struct {
-	g.Meta `path:"/runtime" method:"get" tags:"流程中心" summary:"查询租户流程运行配置"`
-}
-type FlowRuntimeRes struct{ Runtime }
-type FlowSaveRuntimeReq struct {
-	g.Meta `path:"/runtime/save" method:"post" tags:"流程中心" summary:"并发安全地保存租户流程运行配置"`
-	Runtime
-}
-type FlowSaveRuntimeRes struct{}
 type FlowDelegationReq struct {
 	g.Meta `path:"/delegation" method:"get" tags:"流程中心" summary:"查看本人的审批委托"`
 }

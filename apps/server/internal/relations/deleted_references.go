@@ -36,7 +36,7 @@ func ValidateDeletedDataReferences(ctx context.Context, tx gdb.TX, table string,
 		if activeOnly && !relation.ParentMustBeActive {
 			continue
 		}
-		if activeOnly && (relation.ChildTable == "config_release_message" || relation.ChildTable == "config_instance") {
+		if activeOnly && relation.ChildTable == "config_instance" {
 			continue
 		}
 		var value any = id

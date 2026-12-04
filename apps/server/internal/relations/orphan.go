@@ -22,8 +22,7 @@ var tenantSoftDeleteTables = map[string]bool{
 	"admin_post": true, "admin_role": true, "admin_user": true,
 	"agent_certificate_authority": true, "agent_configuration": true,
 	"agent_enrollment_ticket": true, "agent_node": true, "agent_node_certificate": true,
-	"agent_runtime_environment": true, "cms_article": true, "cms_block": true,
-	"cms_category": true, "cms_page": true,
+	"agent_runtime_environment": true, "cms_article": true, "cms_category": true,
 	"config_app": true, "config_cluster": true, "config_environment": true,
 	"config_item": true, "config_namespace": true, "config_namespace_link": true,
 	"gen_codes": true, "job_alert_event": true, "job_alert_rule": true,
@@ -103,11 +102,6 @@ func TenantOrphanRelations() []TenantOrphanRelation {
 	relations = append(relations, TenantOrphanRelation{
 		ChildTable: "sys_dict_data", ChildColumn: "dict_type", ParentTable: "sys_dict_type", ParentColumn: "type", TextReference: true,
 		ChildSoftDelete: true, ParentMustBeActive: true,
-	})
-	relations = append(relations, TenantOrphanRelation{
-		ChildTable: "cms_block", ChildColumn: "page_slug", ParentTable: "cms_page", ParentColumn: "slug", TextReference: true,
-		ChildSoftDelete:    tenantSoftDeleteTables["cms_block"],
-		ParentMustBeActive: TenantOrphanParentMustBeActive("cms_block", "page_slug", "cms_page"),
 	})
 	sort.Slice(relations, func(i, j int) bool {
 		left := relations[i].ChildTable + "." + relations[i].ChildColumn

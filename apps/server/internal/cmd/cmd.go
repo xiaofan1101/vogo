@@ -221,8 +221,6 @@ var (
 							group.Bind(admin.FlowCenter.Detail)
 							group.Bind(admin.FlowCenter.Start)
 							group.Bind(admin.FlowCenter.Action)
-							group.Bind(admin.FlowCenter.Runtime)
-							group.Bind(admin.FlowCenter.SaveRuntime)
 							group.Bind(admin.FlowCenter.Delegation)
 							group.Bind(admin.FlowCenter.SaveDelegation)
 							group.Bind(admin.FlowCenter.Health)
@@ -729,7 +727,6 @@ var (
 								group.Bind(admin.PlatformAudit.List)
 							})
 							group.Group("/commerce", func(group *ghttp.RouterGroup) {
-								group.Bind(admin.Commerce.SubscriptionList)
 								group.Bind(admin.Commerce.OrderList)
 								group.Bind(admin.Commerce.OrderCreate)
 								group.Bind(admin.Commerce.OrderPay)

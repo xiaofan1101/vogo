@@ -32,9 +32,6 @@ const (
 	// 正常租户每小时新超出保留数的记录远少于一批；按每批 0.1～1 秒估算，10 秒每小时至少能删 1000 条。
 	// 预算用尽仍有积压时记录告警日志，剩余记录留到下一轮。
 	configReleaseCleanupTimeBudget = 10 * time.Second
-	// configReleaseMessageRetention 是已被同一命名空间更新通知取代的发布通知的保留时间。长轮询只读取每个命名空间最新的通知 ID，
-	// 旧通知只用于排查最近一周的变更推送；每个命名空间最新的一条不受保留期限制。
-	configReleaseMessageRetention = 7 * 24 * time.Hour
 )
 
 // releaseRetentionPolicy 是发布记录清理的保留数和分批参数，生产使用 defaultReleaseRetentionPolicy。
@@ -54,7 +51,7 @@ func defaultReleaseRetentionPolicy() releaseRetentionPolicy {
 	}
 }
 
-// CleanupReleaseHistoryCron 按保留策略清理各租户的配置发布记录和发布通知，由每小时的运维历史数据清理任务调用。
+// CleanupReleaseHistoryCron 按保留策略清理各租户的配置发布记录，由每小时的运维历史数据清理任务调用。
 // 单个租户失败不影响其他租户，最后汇总报错。
 func CleanupReleaseHistoryCron(ctx context.Context) error {
 	scopes, err := tenancy.Service().ListTenantScopes(ctx, false)
@@ -62,7 +59,6 @@ func CleanupReleaseHistoryCron(ctx context.Context) error {
 		return err
 	}
 	policy := defaultReleaseRetentionPolicy()
-	messageCutoff := time.Now().Add(-configReleaseMessageRetention)
 	var errs []error
 	for _, scope := range scopes {
 		if err := ctx.Err(); err != nil {
@@ -73,9 +69,6 @@ func CleanupReleaseHistoryCron(ctx context.Context) error {
 			errs = append(errs, fmt.Errorf("清理租户 %s 的配置发布记录失败: %w", scope.Id, err))
 		} else if !drained {
 			g.Log().Warningf(ctx, "配置发布记录清理用尽时间预算，剩余记录留到下一轮 tenant=%s deleted=%d", scope.Id, deleted)
-		}
-		if err := cleanupTenantReleaseMessages(ctx, scope, messageCutoff); err != nil {
-			errs = append(errs, fmt.Errorf("清理租户 %s 的配置发布通知失败: %w", scope.Id, err))
 		}
 	}
 	return errors.Join(errs...)
@@ -96,14 +89,6 @@ func cleanupTenantReleases(ctx context.Context, scope tenancy.ScopeInfo, policy 
 			return err
 		})
 		return affected, err
-	})
-}
-
-// cleanupTenantReleaseMessages 在一个短事务里删除早于 cutoff、且已被同一命名空间更新通知取代的发布通知，
-// 沿用运维数据保留清理的有界分批写法（每批 1000 行，最多 10 批）。
-func cleanupTenantReleaseMessages(ctx context.Context, scope tenancy.ScopeInfo, cutoff time.Time) error {
-	return withReleaseCleanupTenant(ctx, scope, func(ctx context.Context, tx gdb.TX) error {
-		return systemservice.DeleteTenantRetentionBatchesTx(ctx, tx, "config_release_message", "created_at", scope.Id, cutoff)
 	})
 }
 
@@ -181,9 +166,6 @@ func deleteExcessReleasesSQL(namespaceScoped bool) string {
 			  FROM victims
 			 WHERE target.tenant_id=$1 AND target.base_release_id=victims.id` + targetFilter + `
 			   AND NOT EXISTS (SELECT 1 FROM victims doomed WHERE doomed.id=target.id)
-		), deleted_messages AS (
-			DELETE FROM config_release_message msg USING victims
-			 WHERE msg.tenant_id=$1 AND msg.release_id=victims.id
 		)
 		DELETE FROM config_release target USING victims
 		 WHERE target.tenant_id=$1 AND target.id=victims.id

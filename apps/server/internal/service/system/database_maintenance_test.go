@@ -26,7 +26,6 @@ func TestTenantRetentionDeleteSQLIsBoundedAndTenantScoped(t *testing.T) {
 		{"sys_attachment_delete_queue", "processed_at"},
 		{"monitor_alert_delivery", "updated_at"},
 		{"config_instance", "last_seen_at"},
-		{"config_release_message", "created_at"},
 	} {
 		sql, err := buildTenantRetentionDeleteSQL(target.table, target.timeColumn)
 		if err != nil {
@@ -87,25 +86,6 @@ func TestTenantRetentionDeleteSQLKeepsActionableQueueRows(t *testing.T) {
 	}
 }
 
-// 长轮询按命名空间取最新通知 ID：超过保留期的通知只有在同一命名空间已有更新的通知时才删除，
-// 否则长期没有发布的命名空间会丢掉当前通知 ID，首次订阅（-1）拿不到它。
-func TestReleaseMessageRetentionKeepsNewestNotificationPerNamespace(t *testing.T) {
-	sql, err := buildTenantRetentionDeleteSQL("config_release_message", "created_at")
-	if err != nil {
-		t.Fatal(err)
-	}
-	lower := strings.ToLower(sql)
-	for _, expected := range []string{
-		"newer.tenant_id=config_release_message.tenant_id",
-		"newer.namespace_id=config_release_message.namespace_id",
-		"newer.id>config_release_message.id",
-	} {
-		if !strings.Contains(lower, expected) {
-			t.Fatalf("release message retention must keep the newest notification per namespace; missing %q", expected)
-		}
-	}
-}
-
 func TestDeleteInBatchesWithinBudgetDrainsBacklog(t *testing.T) {
 	ctx := context.Background()
 	backlog := 250
@@ -151,7 +131,6 @@ func TestGlobalRetentionDeleteSQLIsBoundedWithoutTenantFanout(t *testing.T) {
 		timeColumn string
 	}{
 		{"monitor_host_sample", "sampled_at"},
-		{"tenant_package_sync_record", "created_at"},
 	} {
 		sql, err := buildGlobalRetentionDeleteSQL(target.table, target.timeColumn)
 		if err != nil {
@@ -282,30 +261,30 @@ func TestOrphanProbeSQLIsReadOnlyAndTenantScoped(t *testing.T) {
 	}
 }
 
-func TestCmsBlockNaturalPageReferenceIsIncludedInOrphanScan(t *testing.T) {
+func TestDictDataNaturalTypeReferenceIsIncludedInOrphanScan(t *testing.T) {
 	var relation *relations.TenantOrphanRelation
 	for _, candidate := range relations.TenantOrphanRelations() {
-		if candidate.ChildTable == "cms_block" && candidate.ChildColumn == "page_slug" {
+		if candidate.ChildTable == "sys_dict_data" && candidate.ChildColumn == "dict_type" {
 			copy := candidate
 			relation = &copy
 			break
 		}
 	}
 	if relation == nil {
-		t.Fatal("cms_block.page_slug relation is missing from orphan scan metadata")
+		t.Fatal("sys_dict_data.dict_type relation is missing from orphan scan metadata")
 	}
 	query, err := buildTenantOrphanProbeSQL(*relation)
 	if err != nil {
 		t.Fatal(err)
 	}
 	lower := strings.ToLower(query)
-	for _, expected := range []string{"parent.slug=child.page_slug", "child.page_slug is not null", "parent.id is null"} {
+	for _, expected := range []string{"parent.type=child.dict_type", "child.dict_type is not null", "parent.id is null"} {
 		if !strings.Contains(lower, expected) {
-			t.Fatalf("CMS natural-key orphan probe missing %q", expected)
+			t.Fatalf("dictionary natural-key orphan probe missing %q", expected)
 		}
 	}
-	if strings.Contains(lower, "child.page_slug<>0") {
-		t.Fatal("text natural-key orphan probe must not compare the page slug to a numeric zero")
+	if strings.Contains(lower, "child.dict_type<>0") {
+		t.Fatal("text natural-key orphan probe must not compare the dictionary type to a numeric zero")
 	}
 }
 

@@ -944,20 +944,9 @@ func CleanupOperationsRetentionCron(ctx context.Context) error {
 	if globalRetentionDays < 1 {
 		globalRetentionDays = 30
 	}
-	packageSyncRetentionDays := systemconfig.Config().RuntimeIntForTenant(ctx, "default", "audit.packageSync.retentionDays", 365)
-	if packageSyncRetentionDays < 1 {
-		packageSyncRetentionDays = 365
-	}
-	now := time.Now()
-	var (
-		globalCutoff      = now.Add(-time.Duration(globalRetentionDays) * 24 * time.Hour)
-		packageSyncCutoff = now.Add(-time.Duration(packageSyncRetentionDays) * 24 * time.Hour)
-	)
+	globalCutoff := time.Now().Add(-time.Duration(globalRetentionDays) * 24 * time.Hour)
 	errs = append(errs, g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
-		if err := systemservice.DeleteGlobalRetentionBatchesTx(ctx, tx, "monitor_host_sample", "sampled_at", globalCutoff); err != nil {
-			return err
-		}
-		return systemservice.DeleteGlobalRetentionBatchesTx(ctx, tx, "tenant_package_sync_record", "created_at", packageSyncCutoff)
+		return systemservice.DeleteGlobalRetentionBatchesTx(ctx, tx, "monitor_host_sample", "sampled_at", globalCutoff)
 	}))
 	return errors.Join(errs...)
 }

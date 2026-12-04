@@ -105,7 +105,6 @@
     "tenant": "租户",
     "tenant:package": "租户套餐",
     "tenant:quota": "租户配额",
-    "tenant:subscription": "订阅",
     "tenant:order": "订单",
     "tenant:contract": "合同",
     "tenant:invoice": "发票",

@@ -53,7 +53,7 @@ func (r *tenantRestoreRewriter) rewriteFlowConfig(table string, row map[string]i
 func prepareFlowRestore(tables map[string]json.RawMessage) error {
 	rowsByTable := map[string][]map[string]interface{}{}
 	ids := map[string]map[string]bool{}
-	for _, table := range []string{"flow_definition", "flow_version", "flow_definition_role", "flow_instance", "flow_task", "flow_event", "flow_delegation", "flow_runtime"} {
+	for _, table := range []string{"flow_definition", "flow_version", "flow_definition_role", "flow_instance", "flow_task", "flow_event", "flow_delegation"} {
 		rows := []map[string]interface{}{}
 		if raw, ok := tables[table]; ok {
 			decoder := json.NewDecoder(bytes.NewReader(raw))

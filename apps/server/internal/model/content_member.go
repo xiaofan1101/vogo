@@ -86,23 +86,8 @@ type CmsArticleEditInput struct {
 	SeoDescription string
 }
 
-type CmsPageItem struct {
-	AuditInfo
-	Id             int64  `json:"id"`
-	Title          string `json:"title"`
-	Slug           string `json:"slug"`
-	Status         int    `json:"status"`
-	Sort           int    `json:"sort"`
-	SeoTitle       string `json:"seo_title"`
-	SeoKeywords    string `json:"seo_keywords"`
-	SeoDescription string `json:"seo_description"`
-	Remark         string `json:"remark"`
-}
-
+// CmsBlockItem 是官网首页的一个板块，按板块编码存在租户的系统配置里。
 type CmsBlockItem struct {
-	AuditInfo
-	Id       int64                  `json:"id"`
-	PageSlug string                 `json:"page_slug"`
 	Code     string                 `json:"code"`
 	Title    string                 `json:"title"`
 	Subtitle string                 `json:"subtitle"`
@@ -111,7 +96,6 @@ type CmsBlockItem struct {
 	LinkUrl  string                 `json:"link_url"`
 	Extra    map[string]interface{} `json:"extra"`
 	Status   int                    `json:"status"`
-	Sort     int                    `json:"sort"`
 }
 
 type CmsPortalHomeInput struct {
@@ -121,7 +105,7 @@ type CmsPortalHomeInput struct {
 
 type CmsPortalHomeOutput struct {
 	Site     TenantPublicConfigOutput
-	Page     CmsPageItem
+	Seo      CmsSiteSeoInput
 	Blocks   []CmsBlockItem
 	Articles []CmsArticleItem
 }

@@ -59,7 +59,7 @@ func clientSnapshotReads(sqls []string) []string {
 	reads := make([]string, 0)
 	for _, sql := range sqls {
 		lower := strings.ToLower(sql)
-		if !strings.Contains(lower, "config_release") || strings.Contains(lower, "config_release_message") {
+		if !strings.Contains(lower, "config_release") {
 			continue
 		}
 		if strings.Contains(lower, "snapshot") || strings.Contains(lower, "select *") {

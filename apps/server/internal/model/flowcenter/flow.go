@@ -158,7 +158,6 @@ type Runtime struct {
 	ReminderMinutes int  `json:"reminderMinutes"`
 	HistoryDays     int  `json:"historyDays"`
 	TimeoutEnabled  bool `json:"timeoutEnabled"`
-	Revision        int  `json:"revision"`
 }
 type Delegation struct {
 	DelegateID int64  `json:"delegateId,string"`

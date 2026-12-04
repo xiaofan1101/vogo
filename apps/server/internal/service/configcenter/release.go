@@ -311,7 +311,7 @@ func (s *Service) StopGrayRelease(ctx context.Context, releaseID int64) error {
 				return err
 			}
 		}
-		if err = insertReleaseMessageTx(ctx, tx, tenantID, scope, scope.CurrentReleaseId); err != nil {
+		if err = bumpNamespaceNotificationTx(ctx, tx, tenantID, release.NamespaceId, scope.CurrentReleaseId); err != nil {
 			return err
 		}
 		return trimNamespaceReleasesTx(ctx, tx, tenantID, release.NamespaceId)
@@ -500,7 +500,7 @@ func activateReleaseTx(ctx context.Context, tx gdb.TX, tenantID string, release 
 	if _, err = tx.Model(dao.ConfigNamespace.Table()).Where(do.ConfigNamespace{TenantId: tenantID, Id: release.NamespaceId}).Data(namespaceUpdate).Update(); err != nil {
 		return err
 	}
-	if err := insertReleaseMessageTx(ctx, tx, tenantID, scope, release.Id); err != nil {
+	if err := bumpNamespaceNotificationTx(ctx, tx, tenantID, release.NamespaceId, release.Id); err != nil {
 		return err
 	}
 	return trimNamespaceReleasesTx(ctx, tx, tenantID, release.NamespaceId)
@@ -554,15 +554,14 @@ func replaceWorkspaceSnapshotTx(ctx context.Context, tx gdb.TX, tenantID string,
 	return nil
 }
 
-func insertReleaseMessageTx(ctx context.Context, tx gdb.TX, tenantID string, scope configCenterReleaseScope, releaseID int64) error {
+// bumpNamespaceNotificationTx 给命名空间换一个新的发布通知 ID，长轮询的客户端看到 ID 变了就重新拉取配置。
+// 发布、回滚、审批通过和停止灰度都在同一事务里调用；命名空间还没有当前发布（releaseID 为 0）时不通知。
+func bumpNamespaceNotificationTx(ctx context.Context, tx gdb.TX, tenantID string, namespaceID, releaseID int64) error {
 	if releaseID == 0 {
 		return nil
 	}
-	_, err := tx.Model(dao.ConfigReleaseMessage.Table()).Data(do.ConfigReleaseMessage{
-		Id: utility.GenID(), TenantId: tenantID, AppId: scope.AppId, EnvironmentId: scope.EnvironmentId,
-		ClusterId: scope.ClusterId, NamespaceId: scope.NamespaceId, NamespaceName: scope.NamespaceName,
-		ReleaseId: releaseID,
-	}).Insert()
+	_, err := tx.Model(dao.ConfigNamespace.Table()).Where(do.ConfigNamespace{TenantId: tenantID, Id: namespaceID}).
+		Data(do.ConfigNamespace{NotificationId: utility.GenID()}).Update()
 	return err
 }
 

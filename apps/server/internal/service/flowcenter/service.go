@@ -21,6 +21,7 @@ import (
 	"vogo/internal/security/identityaccess"
 	notificationservice "vogo/internal/service/notification"
 	systemservice "vogo/internal/service/system"
+	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/tenancy"
 	"vogo/utility"
 )
@@ -428,14 +429,26 @@ func (s *Service) Options(ctx context.Context, kind, keyword string) (items []fm
 	})
 	return
 }
+
+// configTx 在流程事务里读本租户的流程运行参数（系统配置「流程中心」分组）；没有设置的用配置定义里的默认值。
 func configTx(ctx context.Context, tx gdb.TX) (fm.Runtime, error) {
-	out := defaultRuntime()
-	var row entity.FlowRuntime
-	e := optional(dao.FlowRuntime.Ctx(ctx).TX(tx).Where(do.FlowRuntime{TenantId: bizctx.TenantID(ctx)}).Fields("enabled,max_active,default_due_hours,reminder_minutes,history_days,timeout_enabled,revision").Scan(&row))
-	if e == nil && row.Revision > 0 {
-		e = gconv.Struct(row, &out)
+	tenant, config := bizctx.TenantID(ctx), systemconfig.Config()
+	number := func(key string) int {
+		def, _ := systemconfig.DefinitionFor(key)
+		return config.RuntimeIntForTenantTx(ctx, tx, tenant, key, gconv.Int(def.Default))
 	}
-	return out, e
+	flag := func(key string) bool {
+		def, _ := systemconfig.DefinitionFor(key)
+		return config.RuntimeBoolForTenantTx(ctx, tx, tenant, key, def.Default == "true")
+	}
+	return fm.Runtime{
+		Enabled:         flag(systemconfig.FlowEnabledKey),
+		MaxActive:       number(systemconfig.FlowMaxActiveKey),
+		DefaultDueHours: number(systemconfig.FlowDefaultDueHoursKey),
+		ReminderMinutes: number(systemconfig.FlowReminderMinutesKey),
+		HistoryDays:     number(systemconfig.FlowHistoryDaysKey),
+		TimeoutEnabled:  flag(systemconfig.FlowTimeoutEnabledKey),
+	}, nil
 }
 func eventTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, task int64, action, comment, key, hash string) error {
 	name := bizctx.Username(ctx)

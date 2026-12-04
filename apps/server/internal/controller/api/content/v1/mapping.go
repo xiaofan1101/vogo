@@ -29,7 +29,7 @@ func mapPortalHomeInput(req *v1.PortalHomeReq) *model.CmsPortalHomeInput {
 }
 
 func mapPortalHomeOutput(output *model.CmsPortalHomeOutput) *v1.PortalHomeRes {
-	return &v1.PortalHomeRes{Site: *mapTenantPublicConfigOutput(&output.Site), Page: mapCmsPageItem(output.Page), Blocks: mapCmsBlockItems(output.Blocks), Articles: mapCmsArticleSummaryItems(output.Articles)}
+	return &v1.PortalHomeRes{Site: *mapTenantPublicConfigOutput(&output.Site), Seo: v1.PortalHomeSeo{SeoTitle: output.Seo.SeoTitle, SeoKeywords: output.Seo.SeoKeywords, SeoDescription: output.Seo.SeoDescription}, Blocks: mapCmsBlockItems(output.Blocks), Articles: mapCmsArticleSummaryItems(output.Articles)}
 }
 
 func mapPortalArticleListInput(req *v1.PortalArticleListReq) *model.CmsPortalArticleListInput {
@@ -63,18 +63,11 @@ func mapCmsArticleSummaryItem(item model.CmsArticleItem) v1.CmsArticleSummaryIte
 	}
 }
 
-func mapCmsPageItem(item model.CmsPageItem) v1.CmsPageItem {
-	return v1.CmsPageItem{
-		Id: item.Id, Title: item.Title, Slug: item.Slug,
-		SeoTitle: item.SeoTitle, SeoKeywords: item.SeoKeywords, SeoDescription: item.SeoDescription,
-	}
-}
-
 func mapCmsBlockItems(items []model.CmsBlockItem) []v1.CmsBlockItem {
 	result := make([]v1.CmsBlockItem, 0, len(items))
 	for _, item := range items {
 		result = append(result, v1.CmsBlockItem{
-			Id: item.Id, PageSlug: item.PageSlug, Code: item.Code, Title: item.Title,
+			Code: item.Code, Title: item.Title,
 			Subtitle: item.Subtitle, Content: item.Content, Image: item.Image, LinkUrl: item.LinkUrl, Extra: item.Extra,
 		})
 	}

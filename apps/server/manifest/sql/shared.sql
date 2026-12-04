@@ -294,34 +294,6 @@ CREATE TABLE shared.cms_article (
     CONSTRAINT chk_cms_article_category CHECK (category_id >= 0),
     CONSTRAINT chk_cms_article_status CHECK (status IN (0, 1, 2))
 );
--- shared.cms_block
-CREATE TABLE shared.cms_block (
-    id bigint NOT NULL,
-    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
-    page_slug character varying(120) DEFAULT 'home'::character varying NOT NULL,
-    code character varying(120) NOT NULL,
-    title character varying(160) NOT NULL,
-    subtitle character varying(255) DEFAULT ''::character varying NOT NULL,
-    content text DEFAULT ''::text NOT NULL,
-    image character varying(512) DEFAULT ''::character varying NOT NULL,
-    link_url character varying(512) DEFAULT ''::character varying NOT NULL,
-    extra jsonb DEFAULT '{}'::jsonb NOT NULL,
-    status smallint DEFAULT 1 NOT NULL,
-    sort integer DEFAULT 0 NOT NULL,
-    remark text DEFAULT ''::text NOT NULL,
-    created_by bigint,
-    updated_by bigint,
-    deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now(),
-    deleted_at timestamp with time zone,
-    delete_parent_id bigint,
-    CONSTRAINT cms_block_pkey PRIMARY KEY (id),
-    CONSTRAINT chk_cms_block_status CHECK (status IN (1, 2)),
-    CONSTRAINT chk_cms_block_extra CHECK (jsonb_typeof(extra) = 'object')
-);
-COMMENT ON COLUMN shared.cms_block.delete_parent_id IS '软删除时的原父记录 ID，防止同名父记录重建后关联错位';
-CREATE INDEX idx_cms_block_deleted_parent ON shared.cms_block (tenant_id,delete_parent_id) WHERE deleted_at IS NOT NULL;
 -- shared.cms_category
 CREATE TABLE shared.cms_category (
     id bigint NOT NULL,
@@ -342,27 +314,6 @@ CREATE TABLE shared.cms_category (
     CONSTRAINT cms_category_pkey PRIMARY KEY (id),
     CONSTRAINT chk_cms_category_parent CHECK (pid >= 0),
     CONSTRAINT chk_cms_category_status CHECK (status IN (1, 2))
-);
--- shared.cms_page
-CREATE TABLE shared.cms_page (
-    id bigint NOT NULL,
-    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
-    title character varying(160) NOT NULL,
-    slug character varying(120) NOT NULL,
-    status smallint DEFAULT 1 NOT NULL,
-    sort integer DEFAULT 0 NOT NULL,
-    remark text DEFAULT ''::text NOT NULL,
-    seo_title character varying(200) DEFAULT ''::character varying NOT NULL,
-    seo_keywords character varying(255) DEFAULT ''::character varying NOT NULL,
-    seo_description character varying(500) DEFAULT ''::character varying NOT NULL,
-    created_by bigint,
-    updated_by bigint,
-    deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now(),
-    deleted_at timestamp with time zone,
-    CONSTRAINT cms_page_pkey PRIMARY KEY (id),
-    CONSTRAINT chk_cms_page_status CHECK (status IN (1, 2))
 );
 -- shared.gen_codes
 CREATE TABLE shared.gen_codes (
@@ -505,23 +456,6 @@ CREATE TABLE shared.sys_config_change (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT sys_config_change_pkey PRIMARY KEY (id)
 );
--- shared.app_config
-CREATE TABLE shared.app_config (
-    id bigint NOT NULL,
-    config_key character varying(128) NOT NULL,
-    config_value text DEFAULT ''::text,
-    value_type character varying(32) DEFAULT 'string'::character varying,
-    status smallint DEFAULT 1,
-    sort integer DEFAULT 0,
-    remark text,
-    created_by bigint,
-    updated_by bigint,
-    deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now(),
-    deleted_at timestamp with time zone,
-    CONSTRAINT app_config_pkey PRIMARY KEY (id)
-);
 -- shared.config_app
 CREATE TABLE shared.config_app (
     id bigint NOT NULL,
@@ -587,6 +521,7 @@ CREATE TABLE shared.config_namespace (
     current_release_id bigint,
     current_gray_release_id bigint,
     draft_version bigint DEFAULT 0 NOT NULL,
+    notification_id bigint DEFAULT 0 NOT NULL,
     status smallint DEFAULT 1 NOT NULL,
     remark text DEFAULT ''::text NOT NULL,
     created_by bigint,
@@ -658,19 +593,6 @@ CREATE TABLE shared.config_release (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     CONSTRAINT config_release_pkey PRIMARY KEY (id)
-);
--- shared.config_release_message
-CREATE TABLE shared.config_release_message (
-    id bigint NOT NULL,
-    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
-    app_id bigint NOT NULL,
-    environment_id bigint NOT NULL,
-    cluster_id bigint NOT NULL,
-    namespace_id bigint NOT NULL,
-    namespace_name character varying(128) NOT NULL,
-    release_id bigint NOT NULL,
-    created_at timestamp with time zone DEFAULT now(),
-    CONSTRAINT config_release_message_pkey PRIMARY KEY (id)
 );
 -- shared.config_instance
 CREATE TABLE shared.config_instance (
@@ -1785,17 +1707,9 @@ CREATE INDEX idx_cms_article_status ON shared.cms_article USING btree (status);
 CREATE INDEX idx_cms_article_tenant ON shared.cms_article USING btree (tenant_id);
 CREATE INDEX idx_cms_article_category ON shared.cms_article USING btree (tenant_id, category_id, created_at DESC) WHERE (deleted_at IS NULL);
 CREATE UNIQUE INDEX uk_cms_article_slug ON shared.cms_article USING btree (tenant_id, type, slug) WHERE (deleted_at IS NULL);
--- shared.cms_block indexes
-CREATE INDEX idx_cms_block_page ON shared.cms_block USING btree (tenant_id, page_slug, sort, id) WHERE (deleted_at IS NULL);
-CREATE INDEX idx_cms_block_tenant ON shared.cms_block USING btree (tenant_id);
-CREATE UNIQUE INDEX uk_cms_block_code ON shared.cms_block USING btree (tenant_id, page_slug, code) WHERE (deleted_at IS NULL);
 -- shared.cms_category indexes
 CREATE INDEX idx_cms_category_tenant ON shared.cms_category USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_cms_category_slug ON shared.cms_category USING btree (tenant_id, slug) WHERE (deleted_at IS NULL);
--- shared.cms_page indexes
-CREATE INDEX idx_cms_page_tenant ON shared.cms_page USING btree (tenant_id);
-CREATE INDEX idx_cms_page_status ON shared.cms_page USING btree (tenant_id, status, sort, id) WHERE (deleted_at IS NULL);
-CREATE UNIQUE INDEX uk_cms_page_slug ON shared.cms_page USING btree (tenant_id, slug) WHERE (deleted_at IS NULL);
 -- shared.gen_codes indexes
 CREATE INDEX idx_gen_codes_tenant ON shared.gen_codes USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_gen_codes_table ON shared.gen_codes USING btree (tenant_id, table_name) WHERE (deleted_at IS NULL);
@@ -1817,8 +1731,6 @@ CREATE INDEX idx_sys_config_group ON shared.sys_config USING btree (group_name);
 CREATE INDEX idx_sys_config_tenant_id ON shared.sys_config USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_sys_config_key ON shared.sys_config USING btree (tenant_id, key) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_sys_config_change_tenant_time ON shared.sys_config_change USING btree (tenant_id, created_at DESC, id DESC);
--- shared.app_config indexes
-CREATE UNIQUE INDEX uk_app_config_key ON shared.app_config USING btree (config_key) WHERE (deleted_at IS NULL);
 -- shared.config_app indexes
 CREATE INDEX idx_config_app_tenant_id ON shared.config_app USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_config_app_id ON shared.config_app USING btree (tenant_id, app_id) WHERE (deleted_at IS NULL);
@@ -1844,10 +1756,6 @@ CREATE INDEX idx_config_release_namespace ON shared.config_release USING btree (
 CREATE INDEX idx_config_release_status ON shared.config_release USING btree (tenant_id, status, created_at DESC);
 CREATE UNIQUE INDEX uk_config_release_key ON shared.config_release USING btree (tenant_id, release_key);
 CREATE UNIQUE INDEX uk_config_release_version ON shared.config_release USING btree (tenant_id, namespace_id, version);
--- shared.config_release_message indexes
-CREATE INDEX idx_config_release_message_scope ON shared.config_release_message USING btree (tenant_id, app_id, environment_id, cluster_id, id);
-CREATE INDEX idx_config_release_message_namespace ON shared.config_release_message USING btree (tenant_id, namespace_id, id);
-CREATE INDEX idx_config_release_message_created ON shared.config_release_message USING btree (tenant_id, created_at);
 -- shared.config_instance indexes
 CREATE INDEX idx_config_instance_seen ON shared.config_instance USING btree (tenant_id, last_seen_at DESC);
 CREATE UNIQUE INDEX uk_config_instance_client ON shared.config_instance USING btree (tenant_id, app_id, environment_id, cluster_name, data_center, namespace_name, key_id, client_ip);
@@ -2010,15 +1918,9 @@ ALTER TABLE shared.admin_user_data_scope FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.cms_article ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_cms_article ON shared.cms_article USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.cms_article FORCE ROW LEVEL SECURITY;
-ALTER TABLE shared.cms_block ENABLE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation_cms_block ON shared.cms_block USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
-ALTER TABLE shared.cms_block FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.cms_category ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_cms_category ON shared.cms_category USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.cms_category FORCE ROW LEVEL SECURITY;
-ALTER TABLE shared.cms_page ENABLE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation_cms_page ON shared.cms_page USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
-ALTER TABLE shared.cms_page FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.gen_codes ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_gen_codes ON shared.gen_codes USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.gen_codes FORCE ROW LEVEL SECURITY;
@@ -2055,9 +1957,6 @@ ALTER TABLE shared.config_item FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.config_release ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_config_release ON shared.config_release USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.config_release FORCE ROW LEVEL SECURITY;
-ALTER TABLE shared.config_release_message ENABLE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation_config_release_message ON shared.config_release_message USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
-ALTER TABLE shared.config_release_message FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.config_instance ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_config_instance ON shared.config_instance USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.config_instance FORCE ROW LEVEL SECURITY;
@@ -2228,9 +2127,7 @@ COMMENT ON COLUMN shared.auth_session_version.version IS '单调递增会话版�
 COMMENT ON TABLE shared.admin_user_role IS '用户角色关联表';
 COMMENT ON TABLE shared.admin_user_data_scope IS '用户可见部门数据权限表';
 COMMENT ON TABLE shared.cms_article IS 'CMS 文章表';
-COMMENT ON TABLE shared.cms_block IS 'CMS 页面区块表';
 COMMENT ON TABLE shared.cms_category IS 'CMS 文档分类表';
-COMMENT ON TABLE shared.cms_page IS 'CMS 页面表';
 COMMENT ON TABLE shared.gen_codes IS '代码生成配置表';
 COMMENT ON COLUMN shared.gen_codes.gen_type IS '生成类型: 10=增删改查列表 11=关系树列表';
 COMMENT ON COLUMN shared.gen_codes.gen_template IS '生成模板: 0=default';
@@ -2252,7 +2149,6 @@ COMMENT ON TABLE shared.sys_config IS '系统配置表';
 COMMENT ON TABLE shared.sys_config_change IS '系统配置变更记录；只记录值实际变化的配置';
 COMMENT ON COLUMN shared.sys_config_change.old_value IS '修改前的自定义值；NULL 表示修改前使用默认值或平台值';
 COMMENT ON COLUMN shared.sys_config_change.new_value IS '修改后的自定义值；NULL 表示恢复默认';
-COMMENT ON TABLE shared.app_config IS '应用配置表';
 COMMENT ON TABLE shared.config_app IS '租户配置中心应用表';
 COMMENT ON TABLE shared.config_environment IS '配置中心应用环境表';
 COMMENT ON COLUMN shared.config_environment.require_approval IS '发布是否必须由另一名管理员审批';
@@ -2260,6 +2156,7 @@ COMMENT ON TABLE shared.config_cluster IS '配置中心环境集群表';
 COMMENT ON COLUMN shared.config_cluster.data_center IS '数据中心标识，空值表示默认数据中心';
 COMMENT ON TABLE shared.config_namespace IS '配置中心命名空间表';
 COMMENT ON COLUMN shared.config_namespace.is_public IS '是否允许同租户其他应用关联';
+COMMENT ON COLUMN shared.config_namespace.notification_id IS '发布通知 ID：发布、回滚、审批通过、停止灰度时换新值，长轮询客户端看到变化就重新拉取配置；0 表示还没有发布';
 COMMENT ON TABLE shared.config_namespace_link IS '同租户共享命名空间关联表';
 COMMENT ON TABLE shared.config_item IS '配置中心工作区草稿配置项';
 COMMENT ON COLUMN shared.config_item.is_secret IS '配置值是否加密存储并在管理端遮蔽';
@@ -2267,7 +2164,6 @@ COMMENT ON TABLE shared.config_release IS '配置中心不可变发布快照';
 COMMENT ON COLUMN shared.config_release.release_type IS '发布类型: normal/gray/rollback';
 COMMENT ON COLUMN shared.config_release.source_draft_version IS '创建发布时的草稿版本，用于避免回滚覆盖后续编辑';
 COMMENT ON COLUMN shared.config_release.status IS '状态: pending/published/rejected/stopped';
-COMMENT ON TABLE shared.config_release_message IS '客户端长轮询发布通知消息';
 COMMENT ON TABLE shared.config_instance IS '配置客户端实例与版本上报';
 COMMENT ON COLUMN shared.config_instance.data_center IS '实际命中集群的数据中心标识，回退到默认集群时为空';
 COMMENT ON TABLE shared.sys_cron IS '定时任务表';
@@ -2345,7 +2241,13 @@ VALUES
 -- seed: shared.sys_config
 INSERT INTO shared.sys_config (id, tenant_id, group_name, name, key, value, type, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
-  (120078, 'default', 'basic', '官网模板', 'site.template', 'clean', 'string', 1, 2, '官网使用的模板：clean / gradient / midnight', NULL, NULL, NULL, NOW(), NOW(), NULL);
+  (120078, 'default', 'basic', '官网模板', 'site.template', 'clean', 'string', 1, 2, '官网使用的模板：clean / gradient / midnight', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120079, 'default', 'site', '官网首页 SEO', 'site.seo', '{"seoTitle":"Vogo SaaS 平台","seoKeywords":"","seoDescription":"Vogo 是面向多租户业务的 SaaS 运营底座，提供租户、会员、官网内容、配置、任务与监控能力。"}', 'json', 1, 0, '官网设置保存，系统配置页不显示', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120080, 'default', 'site', '官网首页板块 hero', 'site.section.hero', '{"title":"一套系统，交付每一个租户","subtitle":"租户隔离、会员、内容、配置与运维一体化的 SaaS 底座。开箱即用，按套餐授权给每个租户。","content":"","image":"","linkUrl":"","extra":{"primaryAction":{"text":"免费试用","url":"/member"},"secondaryAction":{"text":"查看文档","url":"/docs"},"highlights":["数据库行级隔离","LDAP / SAML 企业登录","支持私有化部署"]},"status":1}', 'json', 1, 0, '官网设置保存，系统配置页不显示', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120081, 'default', 'site', '官网首页板块 features', 'site.section.features', '{"title":"平台核心能力","subtitle":"从租户开通到日常运营，一个后台全部完成","content":"","image":"","linkUrl":"","extra":{"items":[{"icon":"layers","title":"多租户与套餐","description":"每个租户独立的数据边界，套餐决定可用功能。","points":["租户开通与到期提醒","套餐授权与订阅订单","租户备份与恢复"]},{"icon":"users","title":"统一会员体系","description":"前台会员按租户隔离，与后台账号相互独立。","points":["密码、短信、扫码与第三方登录","等级、分组、积分与签到","资金流水与会员通知"]},{"icon":"file-text","title":"官网与内容","description":"平台与每个租户都能维护自己的官网和文档。","points":["文章发布与官网模板","Markdown 文档中心","每个租户独立官网"]},{"icon":"sliders","title":"配置中心","description":"面向租户自有服务的多环境配置管理。","points":["按应用、环境与命名空间管理","版本化发布","客户端实时感知变更"]},{"icon":"cpu","title":"任务与 Agent","description":"独立部署的 Agent 主动连接平台领取任务。","points":["远程 Agent 安全接入","定时调度与失败重试","执行日志与告警"]},{"icon":"activity","title":"监控与告警","description":"请求、主机与告警集中查看，异常及时通知。","points":["服务监控与请求分析","告警规则与事件处理","操作审计与登录日志"]}]},"status":1}', 'json', 1, 0, '官网设置保存，系统配置页不显示', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120082, 'default', 'site', '官网首页板块 showcase', 'site.section.showcase', '{"title":"核心场景","subtitle":"","content":"","image":"","linkUrl":"","extra":{"items":[{"kicker":"配置中心","title":"多环境配置，统一发布","description":"按应用、环境、集群和命名空间管理配置，客户端通过长轮询实时感知变更。","points":[{"title":"版本化发布","text":"每次发布都有记录，变更可追溯"},{"title":"实例可观测","text":"查看每个客户端当前加载的配置"}],"link":{"text":"了解配置中心","url":"/docs"}},{"kicker":"任务中心","title":"任务交给 Agent，结果尽在掌握","description":"独立部署的 Agent 主动连接平台领取任务，失败自动重试并触发告警。","points":[{"title":"证书双向认证","text":"每个 Agent 独立身份，按运行环境隔离"},{"title":"失败即告警","text":"邮件、飞书、钉钉、企业微信等多渠道通知"}],"link":{"text":"了解任务中心","url":"/docs"}}]},"status":1}', 'json', 1, 0, '官网设置保存，系统配置页不显示', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120083, 'default', 'site', '官网首页板块 cta', 'site.section.cta', '{"title":"准备好交付你的第一个租户了吗？","subtitle":"后台、官网与 API 由同一个服务提供，部署简单。","content":"","image":"","linkUrl":"","extra":{"primaryAction":{"text":"开始使用","url":"/member"},"secondaryAction":{"text":"阅读文档","url":"/docs"}},"status":1}', 'json', 1, 0, '官网设置保存，系统配置页不显示', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120084, 'default', 'site', '官网首页板块 footer', 'site.section.footer', '{"title":"","subtitle":"","content":"面向多租户业务的 SaaS 运营底座。","image":"","linkUrl":"","extra":{"columns":[{"title":"产品","links":[{"text":"首页","url":"/"},{"text":"会员中心","url":"/member"},{"text":"后台登录","url":"/admin/"}]},{"title":"资源","links":[{"text":"文档中心","url":"/docs"},{"text":"最新动态","url":"/news"}]}]},"status":1}', 'json', 1, 0, '官网设置保存，系统配置页不显示', NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.agent_runtime_environment
 INSERT INTO shared.agent_runtime_environment (id, tenant_id, code, name, description, is_default, status, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
@@ -2927,18 +2829,6 @@ INSERT INTO shared.admin_user_role (id, tenant_id, user_id, role_id, created_at)
 VALUES
   (1, 'default', 1, 1, NOW());
 
--- seed: shared.cms_block
-INSERT INTO shared.cms_block (id, tenant_id, page_slug, code, title, subtitle, content, image, link_url, extra, status, sort, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
-VALUES
-  (720001, 'default', 'home', 'hero', '一套系统，交付每一个租户', '租户隔离、会员、内容、配置与运维一体化的 SaaS 底座。开箱即用，按套餐授权给每个租户。', '', '', '', '{"primaryAction":{"text":"免费试用","url":"/member"},"secondaryAction":{"text":"查看文档","url":"/docs"},"highlights":["数据库行级隔离","LDAP / SAML 企业登录","支持私有化部署"]}'::jsonb, 1, 2, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (720002, 'default', 'home', 'features', '平台核心能力', '从租户开通到日常运营，一个后台全部完成', '', '', '', '{"items":[{"icon":"layers","title":"多租户与套餐","description":"每个租户独立的数据边界，套餐决定可用功能。","points":["租户开通与到期提醒","套餐授权与订阅订单","租户备份与恢复"]},{"icon":"users","title":"统一会员体系","description":"前台会员按租户隔离，与后台账号相互独立。","points":["密码、短信、扫码与第三方登录","等级、分组、积分与签到","资金流水与会员通知"]},{"icon":"file-text","title":"官网与内容","description":"平台与每个租户都能维护自己的官网和文档。","points":["文章发布与官网模板","Markdown 文档中心","每个租户独立官网"]},{"icon":"sliders","title":"配置中心","description":"面向租户自有服务的多环境配置管理。","points":["按应用、环境与命名空间管理","版本化发布","客户端实时感知变更"]},{"icon":"cpu","title":"任务与 Agent","description":"独立部署的 Agent 主动连接平台领取任务。","points":["远程 Agent 安全接入","定时调度与失败重试","执行日志与告警"]},{"icon":"activity","title":"监控与告警","description":"请求、主机与告警集中查看，异常及时通知。","points":["服务监控与请求分析","告警规则与事件处理","操作审计与登录日志"]}]}'::jsonb, 1, 3, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (720003, 'default', 'home', 'showcase', '核心场景', '', '', '', '', '{"items":[{"kicker":"配置中心","title":"多环境配置，统一发布","description":"按应用、环境、集群和命名空间管理配置，客户端通过长轮询实时感知变更。","points":[{"title":"版本化发布","text":"每次发布都有记录，变更可追溯"},{"title":"实例可观测","text":"查看每个客户端当前加载的配置"}],"link":{"text":"了解配置中心","url":"/docs"}},{"kicker":"任务中心","title":"任务交给 Agent，结果尽在掌握","description":"独立部署的 Agent 主动连接平台领取任务，失败自动重试并触发告警。","points":[{"title":"证书双向认证","text":"每个 Agent 独立身份，按运行环境隔离"},{"title":"失败即告警","text":"邮件、飞书、钉钉、企业微信等多渠道通知"}],"link":{"text":"了解任务中心","url":"/docs"}}]}'::jsonb, 1, 4, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (720004, 'default', 'home', 'cta', '准备好交付你的第一个租户了吗？', '后台、官网与 API 由同一个服务提供，部署简单。', '', '', '', '{"primaryAction":{"text":"开始使用","url":"/member"},"secondaryAction":{"text":"阅读文档","url":"/docs"}}'::jsonb, 1, 7, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (720005, 'default', 'home', 'footer', '', '', '面向多租户业务的 SaaS 运营底座。', '', '', '{"columns":[{"title":"产品","links":[{"text":"首页","url":"/"},{"text":"会员中心","url":"/member"},{"text":"后台登录","url":"/admin/"}]},{"title":"资源","links":[{"text":"文档中心","url":"/docs"},{"text":"最新动态","url":"/news"}]}]}'::jsonb, 1, 8, NULL, NULL, NULL, NOW(), NOW(), NULL);
--- seed: shared.cms_page
-INSERT INTO shared.cms_page (id, tenant_id, title, slug, status, seo_title, seo_keywords, seo_description, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
-VALUES
-  (710001, 'default', '首页', 'home', 1, 'Vogo SaaS 平台', '', 'Vogo 是面向多租户业务的 SaaS 运营底座，提供租户、会员、官网内容、配置、任务与监控能力。', NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.sys_cron
 INSERT INTO shared.sys_cron (id, tenant_id, name, group_name, invoke_target, cron_expression, misfire_policy, concurrent, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
@@ -2948,7 +2838,7 @@ VALUES
   (804, 'default', '监控宿主机采样', 'monitor', 'monitor_collect', '0 * * * * *', 1, FALSE, 1, 1, '全局保存一分钟宿主机和依赖健康样本', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (805, 'default', '系统告警评估', 'monitor', 'monitor_alert_evaluate', '5 * * * * *', 1, FALSE, 1, 2, '评估遥测与宿主机规则并推进告警生命周期', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (806, 'default', '异步导出任务处理', 'system', 'export_task_process', '*/5 * * * * *', 1, FALSE, 1, 3, '领取并处理待执行的租户导出任务', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (807, 'default', '运维历史数据清理', 'system', 'ops_retention_cleanup', '0 15 * * * *', 1, FALSE, 1, 4, '清理到期遥测、监控样本、终态队列、系统任务日志、离线实例、套餐同步记录、导出文件、到期的租户数据导出文件，以及超出保留数的配置发布记录和过期发布通知', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (807, 'default', '运维历史数据清理', 'system', 'ops_retention_cleanup', '0 15 * * * *', 1, FALSE, 1, 4, '清理到期遥测、监控样本、终态队列、系统任务日志、离线实例、导出文件、到期的租户数据导出文件，以及超出保留数的配置发布记录', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (808, 'default', '系统日志保留清理', 'system', 'cleanExpiredLogs', '0 30 2 * * *', 1, FALSE, 1, 5, '按租户配置分批清理后台、会员、短信日志与平台审计记录', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (809, 'default', '短信发送结果恢复', 'system', 'sms_send_recovery', '0 */5 * * * *', 1, FALSE, 1, 6, '将长时间未确认的发送中记录标记为未知，禁止自动重发', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (810, 'default', '租户归档到期清理', 'tenant', 'tenant_archive_purge', '0 0 3 * * *', 1, FALSE, 1, 7, '仅清理已成功归档且超过保留期的租户数据', NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -3022,8 +2912,7 @@ WITH resources(prefix, seed_code, label, base_id) AS (
   ('tenant:invoice','tenant:commerce:invoice','发票',823112097235010),
   ('tenant:order','tenant:commerce:list','订单',823444348268510),
   ('tenant:package','tenant:package:list','租户套餐',823408327768430),
-  ('tenant:quota','tenant:list','租户配额',823722306006320),
-  ('tenant:subscription','tenant:commerce:list','订阅',823909347133620)
+  ('tenant:quota','tenant:list','租户配额',823722306006320)
 ), actions(action, title, ordinal) AS (
   VALUES ('list', '查询已删除', 1), ('restore', '恢复', 2), ('purge', '永久删除', 3)
 )
@@ -3983,26 +3872,6 @@ ALTER TABLE shared.flow_delegation ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.flow_delegation FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_flow_delegation ON shared.flow_delegation USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true));
 GRANT SELECT,INSERT,UPDATE,DELETE ON shared.flow_delegation TO vogo_app;
-CREATE TABLE shared.flow_runtime (
-    id bigint PRIMARY KEY,
-    tenant_id varchar(32) NOT NULL,
-    enabled boolean DEFAULT true NOT NULL,
-    max_active integer DEFAULT 50 NOT NULL CHECK(max_active BETWEEN 1 AND 500),
-    default_due_hours integer DEFAULT 24 NOT NULL CHECK(default_due_hours BETWEEN 1 AND 8760),
-    reminder_minutes integer DEFAULT 240 NOT NULL CHECK(reminder_minutes BETWEEN 5 AND 10080),
-    history_days integer DEFAULT 180 NOT NULL CHECK(history_days BETWEEN 30 AND 3650),
-    timeout_enabled boolean DEFAULT true NOT NULL,
-    revision integer DEFAULT 1 NOT NULL CHECK(revision>0),
-    updated_by bigint DEFAULT 0 NOT NULL,
-    updated_at timestamptz DEFAULT now() NOT NULL,
-    UNIQUE(tenant_id)
-);
-COMMENT ON TABLE shared.flow_runtime IS '流程中心；关系及保留规则见 docs/design/flow-center.md';
-COMMENT ON COLUMN shared.flow_runtime.updated_by IS '同租户身份或历史快照引用；配置写入时校验，历史允许原对象失联';
-ALTER TABLE shared.flow_runtime ENABLE ROW LEVEL SECURITY;
-ALTER TABLE shared.flow_runtime FORCE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation_flow_runtime ON shared.flow_runtime USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true));
-GRANT SELECT,INSERT,UPDATE,DELETE ON shared.flow_runtime TO vogo_app;
 CREATE INDEX IF NOT EXISTS flow_definition_list_idx ON shared.flow_definition(tenant_id,updated_at DESC,id DESC);
 CREATE INDEX IF NOT EXISTS flow_instance_list_idx ON shared.flow_instance(tenant_id,created_at DESC,id DESC);
 CREATE INDEX IF NOT EXISTS flow_instance_creator_idx ON shared.flow_instance(tenant_id,initiator_id,status);
@@ -4022,7 +3891,6 @@ INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,path,
 (2003,'default',2000,2,'0/2000/','FlowInstances','流程实例','/flow-center/instances','#/views/flow-center/instances.vue','lucide:git-pull-request',2,'flow:instance:list',1,3),
 (2004,'default',2000,2,'0/2000/','FlowDefinitions','流程定义','/flow-center/definitions','#/views/flow-center/definitions.vue','lucide:workflow',2,'flow:definition:list',1,4),
 (2005,'default',2000,2,'0/2000/','FlowHealth','流程体检','/flow-center/health','#/views/flow-center/health.vue','lucide:heart-pulse',2,'flow:health',1,5),
-(2006,'default',2000,2,'0/2000/','FlowRuntime','运行配置','/flow-center/runtime','#/views/flow-center/runtime.vue','lucide:settings',2,'flow:runtime:list',1,6),
 (20010,'default',2001,3,'0/2000/2001/','FlowTaskList','查看我的待办','','','',3,'flow:task:list',1,0),
 (20011,'default',2001,3,'0/2000/2001/','FlowTaskHandle','办理审批和设置委托','','','',3,'flow:task:handle',1,1),
 (20020,'default',2002,3,'0/2000/2002/','FlowStart','发起及撤回本人的流程','','','',3,'flow:start',1,0),
@@ -4031,10 +3899,8 @@ INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,path,
 (20040,'default',2004,3,'0/2000/2004/','FlowDefinitionList','查看流程定义','','','',3,'flow:definition:list',1,0),
 (20041,'default',2004,3,'0/2000/2004/','FlowDefinitionManage','编辑流程及发起授权','','','',3,'flow:definition:manage',1,1),
 (20042,'default',2004,3,'0/2000/2004/','FlowDefinitionPublish','发布流程版本','','','',3,'flow:definition:publish',1,2),
-(20050,'default',2005,3,'0/2000/2005/','FlowHealthCheck','检查流程问题','','','',3,'flow:health',1,0),
-(20060,'default',2006,3,'0/2000/2006/','FlowRuntimeList','查看流程运行配置','','','',3,'flow:runtime:list',1,0),
-(20061,'default',2006,3,'0/2000/2006/','FlowRuntimeManage','修改流程运行配置','','','',3,'flow:runtime:manage',1,1);
-INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at) SELECT 2000000+m.id,'default',r.id,m.id,CURRENT_TIMESTAMP FROM shared.admin_menu m JOIN shared.admin_role r ON r.tenant_id='default' AND r.code='superadmin' AND r.deleted_at IS NULL WHERE m.tenant_id='default' AND m.id IN (2000,2001,2002,2003,2004,2005,2006,20010,20011,20020,20030,20031,20040,20041,20042,20050,20060,20061);
+(20050,'default',2005,3,'0/2000/2005/','FlowHealthCheck','检查流程问题','','','',3,'flow:health',1,0);
+INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at) SELECT 2000000+m.id,'default',r.id,m.id,CURRENT_TIMESTAMP FROM shared.admin_menu m JOIN shared.admin_role r ON r.tenant_id='default' AND r.code='superadmin' AND r.deleted_at IS NULL WHERE m.tenant_id='default' AND m.id IN (2000,2001,2002,2003,2004,2005,20010,20011,20020,20030,20031,20040,20041,20042,20050);
 -- END FLOW CENTER
 
 CREATE TABLE shared.notification_message_template (

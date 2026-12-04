@@ -46,9 +46,6 @@ func TestNamespaceDeletePreservesImmutableReleaseHistory(t *testing.T) {
 	if strings.Contains(body, "dao.ConfigRelease.Table()") {
 		t.Fatal("normal namespace deletion must retain immutable config release history")
 	}
-	if !strings.Contains(body, "dao.ConfigReleaseMessage.Table()") {
-		t.Fatal("namespace deletion must still remove the ephemeral release notification stream")
-	}
 }
 
 func TestMaintenanceJobsCoverUnboundedOperationalHistory(t *testing.T) {
@@ -77,11 +74,9 @@ func TestMaintenanceJobsCoverUnboundedOperationalHistory(t *testing.T) {
 		`"sys_attachment_delete_queue"`,
 		`"monitor_alert_delivery"`,
 		`"config_instance"`,
-		`"tenant_package_sync_record"`,
 		"RuntimeIntForTenantTx",
 		`"audit.queue.retentionDays"`,
 		`"audit.configInstance.retentionDays"`,
-		`"audit.packageSync.retentionDays"`,
 		// 配置中心发布记录和发布通知随每小时的运维清理按保留策略分批删除。
 		"configcenter.CleanupReleaseHistoryCron(ctx)",
 	} {

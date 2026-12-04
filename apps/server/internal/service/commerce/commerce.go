@@ -67,10 +67,9 @@ type paymentCallbackSignPayload struct {
 }
 
 var (
-	commerceService          = &sCommerce{}
-	orderNoTenantSanitizer   = regexp.MustCompile(`[^A-Za-z0-9]+`)
-	refundRequestIDPattern   = regexp.MustCompile(`^[A-Za-z0-9_-]{16,32}$`)
-	commerceDefaultStartTime = time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC)
+	commerceService        = &sCommerce{}
+	orderNoTenantSanitizer = regexp.MustCompile(`[^A-Za-z0-9]+`)
+	refundRequestIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{16,32}$`)
 )
 
 func Commerce() *sCommerce {
@@ -284,39 +283,6 @@ func canTransitCommerceContractStatus(from, to string) bool {
 	default:
 		return false
 	}
-}
-
-func (s *sCommerce) SubscriptionList(ctx context.Context, req *model.CommerceSubscriptionListInput) (*model.CommerceSubscriptionListOutput, error) {
-	query := dbmodel.Public(ctx, dao.TenantSubscription).As("ts").WhereNull("ts.deleted_at")
-	if req.TenantId != "" {
-		query = query.Where("ts.tenant_id", req.TenantId)
-	}
-	if req.Status != "" {
-		query = query.Where("ts.status", req.Status)
-	}
-	total, err := query.Count()
-	if err != nil {
-		return nil, err
-	}
-	offset := (req.Page - 1) * req.PageSize
-	var items []model.CommerceSubscriptionItem
-	if err = query.
-		LeftJoin("public.tenant", "t", "t.id = ts.tenant_id").
-		LeftJoin("public.tenant_package", "tp", "tp.id = ts.package_id").
-		Fields(`ts.id, ts.tenant_id, COALESCE(t.name, '') AS tenant_name,
-			ts.package_id, COALESCE(tp.name, '') AS package_name, ts.status,
-			COALESCE(to_char(ts.start_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS start_at,
-			COALESCE(to_char(ts.expire_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS expire_at,
-			ts.auto_renew, COALESCE(to_char(ts.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at`).
-		OrderDesc("ts.created_at").
-		Limit(offset, req.PageSize).
-		Scan(&items); err != nil {
-		return nil, err
-	}
-	if items == nil {
-		items = []model.CommerceSubscriptionItem{}
-	}
-	return &model.CommerceSubscriptionListOutput{Items: items, Total: total}, nil
 }
 
 func (s *sCommerce) OrderList(ctx context.Context, req *model.CommerceOrderListInput) (*model.CommerceOrderListOutput, error) {
@@ -579,19 +545,6 @@ func (s *sCommerce) completeOrderPayment(ctx context.Context, orderId, provider,
 				(id, tenant_id, months, old_expire_at, new_expire_at, operator_id, remark, created_at)
 			VALUES ($1, $2, $3, NULLIF($4, '')::timestamptz, $5, $6, $7, $8)
 		`, fmt.Sprintf("%d", utility.GenID()), order.TenantId, order.Months, tenantRow.ExpireAt, newExpireAt, bizctx.UserID(ctx), "订单支付: "+order.OrderNo, now); err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO public.tenant_subscription
-				(id, tenant_id, package_id, status, start_at, expire_at, created_by, updated_by, created_at, updated_at)
-			VALUES ($1, $2, $3, 'active', $4, $5, $6, $6, $7, $7)
-			ON CONFLICT (tenant_id) WHERE deleted_at IS NULL
-			DO UPDATE SET package_id = EXCLUDED.package_id,
-			              status = 'active',
-			              expire_at = EXCLUDED.expire_at,
-			              updated_by = EXCLUDED.updated_by,
-			              updated_at = EXCLUDED.updated_at
-		`, fmt.Sprintf("%d", utility.GenID()), order.TenantId, order.PackageId, commerceDefaultStartTime, newExpireAt, bizctx.UserID(ctx), now); err != nil {
 			return err
 		}
 		result.Status = commerceOrderStatusPaid

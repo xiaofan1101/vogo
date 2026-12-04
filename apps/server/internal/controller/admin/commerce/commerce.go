@@ -17,16 +17,6 @@ var Commerce = cCommerce{}
 
 type cCommerce struct{}
 
-func (c *cCommerce) SubscriptionList(ctx context.Context, req *v1.CommerceSubscriptionListReq) (res *v1.CommerceSubscriptionListRes, err error) {
-	output, err := commerceservice.Commerce().SubscriptionList(ctx, &model.CommerceSubscriptionListInput{
-		Page: req.Page, PageSize: req.PageSize, TenantId: req.TenantId, Status: req.Status,
-	})
-	if err != nil {
-		return nil, err
-	}
-	return subscriptionListResponse(output), nil
-}
-
 func (c *cCommerce) OrderList(ctx context.Context, req *v1.CommerceOrderListReq) (res *v1.CommerceOrderListRes, err error) {
 	output, err := commerceservice.Commerce().OrderList(ctx, &model.CommerceOrderListInput{
 		Page: req.Page, PageSize: req.PageSize, TenantId: req.TenantId, Status: req.Status, OrderNo: req.OrderNo,
@@ -242,18 +232,6 @@ func (c *cCommerce) ContractStatus(ctx context.Context, req *v1.CommerceContract
 		return nil, err
 	}
 	return &v1.CommerceContractStatusRes{Id: output.Id, Status: output.Status}, nil
-}
-
-func subscriptionListResponse(output *model.CommerceSubscriptionListOutput) *v1.CommerceSubscriptionListRes {
-	items := make([]v1.CommerceSubscriptionItem, 0, len(output.Items))
-	for _, item := range output.Items {
-		items = append(items, v1.CommerceSubscriptionItem{
-			Id: item.Id, TenantId: item.TenantId, TenantName: item.TenantName,
-			PackageId: item.PackageId, PackageName: item.PackageName, Status: item.Status,
-			StartAt: item.StartAt, ExpireAt: item.ExpireAt, AutoRenew: item.AutoRenew, CreatedAt: item.CreatedAt,
-		})
-	}
-	return &v1.CommerceSubscriptionListRes{Items: items, Total: output.Total}
 }
 
 func orderListResponse(output *model.CommerceOrderListOutput) *v1.CommerceOrderListRes {

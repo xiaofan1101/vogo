@@ -28,16 +28,6 @@ describe('Flow API contract', () => {
         formData: {},
       }),
       api.actFlowApi({ id: '1', revision: 1, action: 'approve', requestKey: 'action_test' }),
-      api.getFlowRuntimeApi(),
-      api.saveFlowRuntimeApi({
-        enabled: true,
-        revision: 1,
-        maxActive: 50,
-        defaultDueHours: 24,
-        reminderMinutes: 240,
-        historyDays: 180,
-        timeoutEnabled: true,
-      }),
       api.getFlowDelegationApi(),
       api.saveFlowDelegationApi({
         enabled: false,
@@ -59,7 +49,7 @@ describe('Flow API contract', () => {
         expect(endpoint['x-permission']).toContain('flow:');
       }
     }
-    expect(new Set(routes).size).toBe(14);
+    expect(new Set(routes).size).toBe(12);
     expect(client.get).toHaveBeenCalledWith('/admin/flow-center/instances/detail', {
       params: { id: '1', taskPage: 2, eventPage: 3 },
     });

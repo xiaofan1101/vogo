@@ -15,7 +15,6 @@ import {
   getCommercePaymentChannelListApi,
   getCommercePaymentListApi,
   getCommerceRefundListApi,
-  getSubscriptionListApi,
   payCommerceOrderApi,
   reconcileCommercePaymentApi,
   saveCommerceContractApi,
@@ -47,7 +46,6 @@ const pagination = reactive({
   total: 0,
 });
 
-const subscriptions = ref<CommerceApi.Subscription[]>([]);
 const orders = ref<CommerceApi.Order[]>([]);
 const payments = ref<CommerceApi.Payment[]>([]);
 const paymentChannels = ref<CommerceApi.PaymentChannel[]>([]);
@@ -188,15 +186,6 @@ const contractColumns = computed(() => [
   { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 230 },
 ]);
 
-const subscriptionColumns = computed(() => [
-  { dataIndex: 'tenantName', title: $t('tenant.common.tenant'), width: 180 },
-  { dataIndex: 'packageName', title: $t('tenant.common.package'), width: 150 },
-  { dataIndex: 'expireAt', title: $t('tenant.list.expireAt'), width: 180 },
-  { dataIndex: 'autoRenew', title: $t('tenant.commerce.autoRenew'), width: 100 },
-  { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
-  { dataIndex: 'createdAt', title: $t('tenant.common.createdAt'), width: 180 },
-]);
-
 const paymentColumns = computed(() => [
   { dataIndex: 'orderNo', title: $t('tenant.commerce.orderNo'), width: 190 },
   { dataIndex: 'provider', title: $t('tenant.commerce.channel'), width: 120 },
@@ -304,13 +293,6 @@ async function loadData() {
       case 'refunds': {
         const res = await getCommerceRefundListApi(params);
         refunds.value = res.items;
-        pagination.total = res.total;
-
-        break;
-      }
-      case 'subscriptions': {
-        const res = await getSubscriptionListApi(params);
-        subscriptions.value = res.items;
         pagination.total = res.total;
 
         break;
@@ -569,14 +551,14 @@ function handleDataViewChange() {
   void loadData();
 }
 
-useFieldAccess('tenant:subscription');
+useFieldAccess('tenant:order');
 </script>
 
 <template>
   <BusinessDataView
     :title="$t('tenant.commerce.title')"
-    resource="tenant:subscription"
-    :resources="['tenant:subscription', 'tenant:order', 'tenant:contract', 'tenant:invoice']"
+    resource="tenant:order"
+    :resources="['tenant:order', 'tenant:contract', 'tenant:invoice']"
     @restored="loadData"
     @change="handleDataViewChange"
   >
@@ -734,26 +716,6 @@ useFieldAccess('tenant:subscription');
                   >
                     {{ $t('tenant.commerce.refunds') }}
                   </a-button>
-                </template>
-              </template>
-            </a-table>
-          </a-tab-pane>
-          <a-tab-pane key="subscriptions" :tab="$t('tenant.commerce.subscriptions')">
-            <a-table
-              :scroll="{ x: 'max-content' }"
-              :columns="subscriptionColumns"
-              data-field-resource="tenant:subscription"
-              :data-source="subscriptions"
-              :loading="loading"
-              :pagination="false"
-              row-key="id"
-            >
-              <template #bodyCell="{ column, record }">
-                <template v-if="column.dataIndex === 'status'">
-                  <a-tag color="green">{{ record.status }}</a-tag>
-                </template>
-                <template v-if="column.dataIndex === 'autoRenew'">
-                  {{ record.autoRenew ? $t('tenant.commerce.yes') : $t('tenant.commerce.no') }}
                 </template>
               </template>
             </a-table>

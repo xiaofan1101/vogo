@@ -18,17 +18,20 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/consts"
+	"vogo/internal/dao"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/agentsecret"
 	systemservice "vogo/internal/service/system"
+	"vogo/internal/tenancy"
 	"vogo/utility"
 )
 
 const (
-	gatewayCertificateAppConfigKey    = "__vogo.internal.agent_manager.gateway_tls"
-	gatewayCertificateAppConfigTable  = "shared.app_config"
+	// gatewayCertificateConfigKey 是网关证书在平台租户系统配置里的内部键。它不在配置定义里：系统配置页不显示，
+	// 通用保存也会拒绝这个键，只能通过网关证书接口维护。值是证书和加密私钥组成的 JSON。
+	gatewayCertificateConfigKey       = "internal.agentManager.gatewayTls"
 	gatewayTrustStatusOperatorCheck   = "operator_verification_required"
 	gatewayTrustRequirement           = "certificate_chain_must_match_embedded_agent_server_root"
 	gatewayCertificateRefreshInterval = 30 * time.Second
@@ -282,11 +285,23 @@ func (s *Service) loadManagedMutualTLSConfig(ctx context.Context, config Config)
 	return managedMutualTLSConfig(s.gatewayCertificateForHandshake), nil
 }
 
+// withGatewayCertificateTx 在独立的平台租户事务里读写网关证书：不加入调用方的事务，并按平台租户通过行级安全。
+func withGatewayCertificateTx(ctx context.Context, fn func(context.Context, gdb.TX) error) error {
+	scope, err := tenancy.Service().GetTenantScope(ctx, consts.DefaultTenantId)
+	if err != nil {
+		return err
+	}
+	return tenancy.Service().WithResolvedTenantContext(ctx, scope, gdb.PropagationRequiresNew, fn)
+}
+
+func gatewayCertificateConfig(ctx context.Context, tx gdb.TX) *gdb.Model {
+	return dao.SysConfig.Ctx(ctx).TX(tx).Where(do.SysConfig{TenantId: consts.DefaultTenantId, Key: gatewayCertificateConfigKey})
+}
+
 func loadGatewayCertificateRecord(ctx context.Context) (gatewayCertificateRecord, bool, error) {
-	var row entity.AppConfig
-	err := g.DB().Ctx(ctx).TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(txCtx context.Context, tx gdb.TX) error {
-		return normalizeOptionalScan(tx.Model(gatewayCertificateAppConfigTable).Safe().Ctx(txCtx).
-			Where(do.AppConfig{ConfigKey: gatewayCertificateAppConfigKey, Status: 1}).Scan(&row))
+	var row entity.SysConfig
+	err := withGatewayCertificateTx(ctx, func(txCtx context.Context, tx gdb.TX) error {
+		return normalizeOptionalScan(gatewayCertificateConfig(txCtx, tx).Where(do.SysConfig{Status: 1}).Scan(&row))
 	})
 	if err != nil {
 		return gatewayCertificateRecord{}, false, err
@@ -295,7 +310,7 @@ func loadGatewayCertificateRecord(ctx context.Context) (gatewayCertificateRecord
 		return gatewayCertificateRecord{}, false, nil
 	}
 	var record gatewayCertificateRecord
-	if err := json.Unmarshal([]byte(row.ConfigValue), &record); err != nil {
+	if err := json.Unmarshal([]byte(row.Value), &record); err != nil {
 		return gatewayCertificateRecord{}, true, fmt.Errorf("invalid Agent Gateway TLS database record: %w", err)
 	}
 	return record, true, nil
@@ -306,24 +321,20 @@ func storeGatewayCertificateRecord(ctx context.Context, record gatewayCertificat
 	if err != nil {
 		return err
 	}
-	return g.DB().Ctx(ctx).TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(txCtx context.Context, tx gdb.TX) error {
-		var existing entity.AppConfig
-		if scanErr := normalizeOptionalScan(tx.Model(gatewayCertificateAppConfigTable).Ctx(txCtx).
-			Where(do.AppConfig{ConfigKey: gatewayCertificateAppConfigKey}).LockUpdate().Scan(&existing)); scanErr != nil {
+	return withGatewayCertificateTx(ctx, func(txCtx context.Context, tx gdb.TX) error {
+		var existing entity.SysConfig
+		if scanErr := normalizeOptionalScan(gatewayCertificateConfig(txCtx, tx).LockUpdate().Scan(&existing)); scanErr != nil {
 			return scanErr
 		}
 		if existing.Id > 0 {
-			_, updateErr := tx.Model(gatewayCertificateAppConfigTable).Ctx(txCtx).Where(do.AppConfig{Id: existing.Id}).Data(do.AppConfig{
-				ConfigValue: string(raw), ValueType: "encrypted-json", Status: 1,
-				Remark: "Internal Agent Gateway TLS material; hidden from generic AppConfig APIs", UpdatedBy: userID,
-			}).Update()
+			_, updateErr := gatewayCertificateConfig(txCtx, tx).Where(do.SysConfig{Id: existing.Id}).
+				Data(do.SysConfig{Value: string(raw), Status: 1, UpdatedBy: userID}).Update()
 			return updateErr
 		}
-		_, insertErr := tx.Model(gatewayCertificateAppConfigTable).Ctx(txCtx).Data(do.AppConfig{
-			Id: utility.GenID(), ConfigKey: gatewayCertificateAppConfigKey, ConfigValue: string(raw),
-			ValueType: "encrypted-json", Status: 1,
-			Remark:    "Internal Agent Gateway TLS material; hidden from generic AppConfig APIs",
-			CreatedBy: userID, UpdatedBy: userID,
+		_, insertErr := dao.SysConfig.Ctx(txCtx).TX(tx).Data(do.SysConfig{
+			Id: utility.GenID(), TenantId: consts.DefaultTenantId, GroupName: "internal", Name: "Agent 网关 TLS 证书",
+			Key: gatewayCertificateConfigKey, Value: string(raw), Type: "internal", Status: 1,
+			Remark: "内部配置：网关证书和加密私钥，只能通过网关证书接口维护", CreatedBy: userID, UpdatedBy: userID,
 		}).Insert()
 		return insertErr
 	})
@@ -335,26 +346,22 @@ func rotateGatewayCertificateRecord(ctx context.Context, expected, rotated gatew
 		return false, err
 	}
 	stored := false
-	err = g.DB().Ctx(ctx).TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(txCtx context.Context, tx gdb.TX) error {
-		var existing entity.AppConfig
-		if scanErr := normalizeOptionalScan(tx.Model(gatewayCertificateAppConfigTable).Ctx(txCtx).
-			Where(do.AppConfig{ConfigKey: gatewayCertificateAppConfigKey, Status: 1}).
-			LockUpdate().Scan(&existing)); scanErr != nil {
+	err = withGatewayCertificateTx(ctx, func(txCtx context.Context, tx gdb.TX) error {
+		var existing entity.SysConfig
+		if scanErr := normalizeOptionalScan(gatewayCertificateConfig(txCtx, tx).Where(do.SysConfig{Status: 1}).LockUpdate().Scan(&existing)); scanErr != nil {
 			return scanErr
 		}
 		if existing.Id == 0 {
 			return nil
 		}
 		var persisted gatewayCertificateRecord
-		if unmarshalErr := json.Unmarshal([]byte(existing.ConfigValue), &persisted); unmarshalErr != nil {
+		if unmarshalErr := json.Unmarshal([]byte(existing.Value), &persisted); unmarshalErr != nil {
 			return fmt.Errorf("invalid Agent Gateway TLS database record during key rotation: %w", unmarshalErr)
 		}
 		if persisted != expected {
 			return nil
 		}
-		result, updateErr := tx.Model(gatewayCertificateAppConfigTable).Ctx(txCtx).
-			Where(do.AppConfig{Id: existing.Id, ConfigKey: gatewayCertificateAppConfigKey}).
-			Data(do.AppConfig{ConfigValue: string(raw)}).Update()
+		result, updateErr := gatewayCertificateConfig(txCtx, tx).Where(do.SysConfig{Id: existing.Id}).Data(do.SysConfig{Value: string(raw)}).Update()
 		if updateErr != nil {
 			return updateErr
 		}

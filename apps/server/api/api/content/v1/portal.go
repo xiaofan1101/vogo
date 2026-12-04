@@ -62,7 +62,7 @@ type PortalHomeReq struct {
 
 type PortalHomeRes struct {
 	Site     PortalSiteConfigRes     `json:"site"`
-	Page     CmsPageItem             `json:"page"`
+	Seo      PortalHomeSeo           `json:"seo"`
 	Blocks   []CmsBlockItem          `json:"blocks"`
 	Articles []CmsArticleSummaryItem `json:"articles"`
 }
@@ -114,18 +114,14 @@ type CmsArticleItem struct {
 	Content string `json:"content"`
 }
 
-type CmsPageItem struct {
-	Id             int64  `json:"id,string"`
-	Title          string `json:"title"`
-	Slug           string `json:"slug"`
+// PortalHomeSeo 是官网首页的 SEO 设置；都为空时用站点名称和默认描述。
+type PortalHomeSeo struct {
 	SeoTitle       string `json:"seoTitle"`
 	SeoKeywords    string `json:"seoKeywords"`
 	SeoDescription string `json:"seoDescription"`
 }
 
 type CmsBlockItem struct {
-	Id       int64                  `json:"id,string"`
-	PageSlug string                 `json:"pageSlug"`
 	Code     string                 `json:"code"`
 	Title    string                 `json:"title"`
 	Subtitle string                 `json:"subtitle"`

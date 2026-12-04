@@ -40,7 +40,7 @@ type clientSubscriptionFixture struct {
 
 // clientSubscriptionTables 按清理顺序列出夹具写入的表，结束时按租户硬删除。
 var clientSubscriptionTables = []string{
-	"config_release_message", "config_namespace", "config_cluster", "config_environment", "config_app",
+	"config_namespace", "config_cluster", "config_environment", "config_app",
 	"open_api_token", "open_api_registration", "open_api_group", "admin_role",
 }
 
@@ -89,8 +89,7 @@ func newClientSubscriptionFixture(t *testing.T) clientSubscriptionFixture {
 		{dao.ConfigApp.Table(), do.ConfigApp{Id: fx.appID, TenantId: fx.tenantID, AppId: "poll-test", Name: "poll test", Status: 1}},
 		{dao.ConfigEnvironment.Table(), do.ConfigEnvironment{Id: fx.environment, TenantId: fx.tenantID, AppId: fx.appID, Code: "DEV", Name: "dev", Status: 1}},
 		{dao.ConfigCluster.Table(), do.ConfigCluster{Id: fx.cluster, TenantId: fx.tenantID, EnvironmentId: fx.environment, Code: "default", Name: "default", Status: 1}},
-		{dao.ConfigNamespace.Table(), do.ConfigNamespace{Id: fx.namespace, TenantId: fx.tenantID, AppId: fx.appID, ClusterId: fx.cluster, Name: "application", Format: "properties", Status: 1}},
-		fx.releaseMessage(fx.latest),
+		{dao.ConfigNamespace.Table(), do.ConfigNamespace{Id: fx.namespace, TenantId: fx.tenantID, AppId: fx.appID, ClusterId: fx.cluster, Name: "application", Format: "properties", NotificationId: fx.latest, Status: 1}},
 		{dao.AdminRole.Table(), do.AdminRole{Id: role, TenantId: fx.tenantID, Name: "poll test", Code: key, Status: 1, ApiPermissions: gjson.New([]string{systemservice.OpenAPIConfigSubscribe})}},
 		{dao.OpenApiGroup.Table(), do.OpenApiGroup{Id: group, TenantId: fx.tenantID, Code: key, Name: "poll test", Status: 1}},
 		{dao.OpenApiRegistration.Table(), do.OpenApiRegistration{Id: registration, TenantId: fx.tenantID, Code: systemservice.OpenAPIConfigSubscribe, Name: "Subscribe", GroupId: group, Status: 1, AuthMode: "token", PublicKey: key}},
@@ -109,11 +108,10 @@ func newClientSubscriptionFixture(t *testing.T) clientSubscriptionFixture {
 	return fx
 }
 
-func (fx clientSubscriptionFixture) releaseMessage(id int64) clientFixtureRow {
-	return clientFixtureRow{dao.ConfigReleaseMessage.Table(), do.ConfigReleaseMessage{
-		Id: id, TenantId: fx.tenantID, AppId: fx.appID, EnvironmentId: fx.environment, ClusterId: fx.cluster,
-		NamespaceId: fx.namespace, NamespaceName: "application", ReleaseId: utility.GenID(),
-	}}
+// notify 把命名空间的发布通知 ID 改成 id，模拟一次发布。
+func (fx clientSubscriptionFixture) notify(tx gdb.TX, id int64) error {
+	_, err := tx.Model(dao.ConfigNamespace.Table()).Where(do.ConfigNamespace{TenantId: fx.tenantID, Id: fx.namespace}).Data(do.ConfigNamespace{NotificationId: id}).Update()
+	return err
 }
 
 // update 在独立的已提交事务里改数据，模拟另一个后端进程或后台操作。
@@ -239,7 +237,7 @@ func TestClientNotificationsWakeAllWaitersOnReleaseFromAnotherProcessPostgres(t 
 
 	next := utility.GenID()
 	fx.update(t, func(ctx context.Context, tx gdb.TX) error {
-		return insertClientFixtures(ctx, tx, []clientFixtureRow{fx.releaseMessage(next)})
+		return fx.notify(tx, next)
 	})
 	for _, result := range results {
 		got := <-result

@@ -37,7 +37,7 @@ func renewalTenantFixture(t *testing.T) (context.Context, string, string, time.T
 		ctx := context.Background()
 		for _, query := range []string{
 			"DELETE FROM public.tenant_payment WHERE tenant_id=$1", "DELETE FROM public.tenant_renewal_record WHERE tenant_id=$1",
-			"DELETE FROM public.tenant_subscription WHERE tenant_id=$1", "DELETE FROM public.tenant_order WHERE tenant_id=$1",
+			"DELETE FROM public.tenant_order WHERE tenant_id=$1",
 			"UPDATE public.tenant SET package_id=NULL WHERE id=$1",
 		} {
 			if _, err := g.DB().Exec(ctx, query, tenant); err != nil {

@@ -21,11 +21,11 @@ func TestPortalMappingPreservesSiteAndContent(t *testing.T) {
 			TenantId: "tenant-a", Name: "Tenant A", SystemName: "Vogo", Domain: "a.example.com",
 			PrimaryColor: "#1677ff", AdminEntryEnabled: true,
 		},
-		Page:     model.CmsPageItem{Id: 3, Title: "Home", Slug: "home", SeoTitle: "Tenant Home"},
-		Blocks:   []model.CmsBlockItem{{Id: 1, PageSlug: "home", Code: "hero", Title: "Hero", Extra: map[string]interface{}{"style": "wide"}}},
+		Seo:      model.CmsSiteSeoInput{SeoTitle: "Tenant Home"},
+		Blocks:   []model.CmsBlockItem{{Code: "hero", Title: "Hero", Extra: map[string]interface{}{"style": "wide"}}},
 		Articles: []model.CmsArticleItem{{Id: 2, Title: "Article", Slug: "article"}},
 	})
-	if response.Site.TenantId != "tenant-a" || response.Site.SystemName != "Vogo" || response.Page.Slug != "home" || response.Page.SeoTitle != "Tenant Home" || len(response.Blocks) != 1 || len(response.Articles) != 1 {
+	if response.Site.TenantId != "tenant-a" || response.Site.SystemName != "Vogo" || response.Seo.SeoTitle != "Tenant Home" || len(response.Blocks) != 1 || len(response.Articles) != 1 {
 		t.Fatalf("portal home mapping lost fields: %+v", response)
 	}
 	if response.Blocks[0].Extra["style"] != "wide" || response.Articles[0].Slug != "article" {
@@ -40,8 +40,7 @@ func TestPortalResponsesOmitManagementFields(t *testing.T) {
 	article := model.CmsArticleItem{AuditInfo: audit, Id: 2, Title: "Article", Slug: "article", Type: "article", Status: 1, Sort: 3}
 	responses := map[string]any{
 		"home": mapPortalHomeOutput(&model.CmsPortalHomeOutput{
-			Page:     model.CmsPageItem{AuditInfo: audit, Id: 3, Title: "Home", Slug: "home", Status: 1, Sort: 1, Remark: "内部备注"},
-			Blocks:   []model.CmsBlockItem{{AuditInfo: audit, Id: 1, Code: "hero", Status: 1, Sort: 1}},
+			Blocks:   []model.CmsBlockItem{{Code: "hero", Status: 1}},
 			Articles: []model.CmsArticleItem{article},
 		}),
 		"list":   mapPortalArticleListOutput(&model.CmsArticleListOutput{Items: []model.CmsArticleItem{article}, Total: 1}),

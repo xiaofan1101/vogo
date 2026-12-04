@@ -192,23 +192,16 @@ func (s *sCms) PortalHome(ctx context.Context, input *model.CmsPortalHomeInput) 
 	if err != nil {
 		return nil, err
 	}
-	var page model.CmsPageItem
-	var blocks []model.CmsBlockItem
+	var seo model.CmsSiteSeoInput
+	var blocks map[string]model.CmsBlockItem
 	var articles []model.CmsArticleItem
 	err = tenancy.Service().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
-		if err := dao.CmsPage.Ctx(ctx).TX(tx).
-			Fields("id,title,slug,status,sort,seo_title,seo_keywords,seo_description,remark,created_at").
-			Where(do.CmsPage{TenantId: site.TenantId, Slug: "home", Status: consts.StatusEnabled}).
-			WhereNull("deleted_at").Scan(&page); err != nil && !dbmodel.IsNoRows(err) {
+		var err error
+		if seo, err = loadSiteSeoTx(ctx, tx, site.TenantId); err != nil {
 			return err
 		}
-		if page.Id > 0 {
-			if err := dao.CmsBlock.Ctx(ctx).TX(tx).
-				Fields("id, page_slug, code, title, subtitle, content, image, link_url, extra, status, sort, created_at").
-				Where(do.CmsBlock{TenantId: site.TenantId, PageSlug: "home", Status: consts.StatusEnabled}).
-				WhereNull("deleted_at").Order("sort ASC, id ASC").Scan(&blocks); err != nil {
-				return err
-			}
+		if blocks, err = loadSiteSectionsTx(ctx, tx, site.TenantId); err != nil {
+			return err
 		}
 		list, err := s.articleListForTenant(ctx, tx, site.TenantId, 1, 6, "", contentschema.ArticleType, 0, 1, true, listfilter.ListCreatedRange{})
 		if err != nil {
@@ -220,8 +213,7 @@ func (s *sCms) PortalHome(ctx context.Context, input *model.CmsPortalHomeInput) 
 	if err != nil {
 		return nil, err
 	}
-	normalizeCmsBlockItems(blocks)
-	return &model.CmsPortalHomeOutput{Site: *site, Page: page, Blocks: filterPortalSiteBlocks(blocks), Articles: articles}, nil
+	return &model.CmsPortalHomeOutput{Site: *site, Seo: seo, Blocks: filterPortalSiteBlocks(blocks), Articles: articles}, nil
 }
 
 func (s *sCms) PortalArticleList(ctx context.Context, input *model.CmsPortalArticleListInput) (*model.CmsArticleListOutput, error) {
@@ -391,14 +383,6 @@ func softDeleteCmsArticleTx(ctx context.Context, tx gdb.TX, tenantId string, use
 	}
 	_, err := dao.CmsArticle.Ctx(ctx).TX(tx).Where(do.CmsArticle{Id: id, TenantId: tenantId}).Delete()
 	return err
-}
-
-func normalizeCmsBlockItems(items []model.CmsBlockItem) {
-	for i := range items {
-		if items[i].Extra == nil {
-			items[i].Extra = map[string]interface{}{}
-		}
-	}
 }
 
 // slugConflictError 把别名唯一索引冲突转成参数错误。别名在文章、文档各自类型内唯一（uk_cms_article_slug 含 type），

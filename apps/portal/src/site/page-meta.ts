@@ -46,8 +46,8 @@ export function joinTitle(...parts: (string | undefined)[]): string {
 /** 从站点状态取出标题和描述需要的站点信息；name 是站点名称（useSite().siteName()，与页头显示的一致）。 */
 export function siteMetaSource(state: DeepReadonly<SiteState>, name: string): SiteMetaSource {
   return {
-    description: state.page?.seoDescription?.trim() ?? '',
-    homeTitle: state.page?.seoTitle?.trim() ?? '',
+    description: state.seo?.seoDescription?.trim() ?? '',
+    homeTitle: state.seo?.seoTitle?.trim() ?? '',
     name,
     slogan: state.sections.hero?.subtitle?.trim() ?? '',
   };

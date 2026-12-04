@@ -8,7 +8,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import labels from '../../locales/langs/zh-CN/flow-center.json';
 import ActorSelect from '../flow-center/components/actor-select.vue';
 import Instances from '../flow-center/instances.vue';
-import Runtime from '../flow-center/runtime.vue';
 import Launch from '../flow-center/start.vue';
 const api = vi.hoisted(() => ({
   list: vi.fn(),
@@ -16,8 +15,6 @@ const api = vi.hoisted(() => ({
   definition: vi.fn(),
   start: vi.fn(),
   detail: vi.fn(),
-  runtime: vi.fn(),
-  saveRuntime: vi.fn(),
   manage: false,
 }));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => api.manage }) }));
@@ -33,8 +30,6 @@ vi.mock('#/api/flow-center', () => ({
   getFlowDefinitionApi: api.definition,
   startFlowApi: api.start,
   getFlowDetailApi: api.detail,
-  getFlowRuntimeApi: api.runtime,
-  saveFlowRuntimeApi: api.saveRuntime,
   getFlowOptionsApi: vi.fn(async () => ({ items: [] })),
   getFlowDelegationApi: vi.fn(),
   saveFlowDelegationApi: vi.fn(),
@@ -71,15 +66,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   api.manage = false;
   api.list.mockResolvedValue({ items: [], total: 0 });
-  api.runtime.mockResolvedValue({
-    enabled: true,
-    maxActive: 50,
-    defaultDueHours: 24,
-    reminderMinutes: 240,
-    historyDays: 180,
-    timeoutEnabled: true,
-    revision: 9,
-  });
 });
 afterEach(() => {
   clean.splice(0).forEach((fn) => fn());
@@ -111,23 +97,6 @@ describe('Flow center', () => {
     await flush();
     expect(api.list).toHaveBeenLastCalledWith(
       expect.objectContaining({ view: 'related', keyword: 'FLOW-precise', page: 1 }),
-    );
-  });
-  it('keeps runtime settings read only without management permission', async () => {
-    const host = await mount(Runtime);
-    expect([...host.querySelectorAll('button')].some((b) => b.textContent?.trim() === '保存')).toBe(
-      false,
-    );
-    expect(host.querySelector<HTMLInputElement>('input')?.disabled).toBe(true);
-  });
-  it('saves runtime revision for concurrent editing protection', async () => {
-    api.manage = true;
-    api.saveRuntime.mockResolvedValue({});
-    const host = await mount(Runtime);
-    button(host, '保存').click();
-    await flush();
-    expect(api.saveRuntime).toHaveBeenCalledWith(
-      expect.objectContaining({ revision: 9, maxActive: 50, historyDays: 180 }),
     );
   });
   it('starts only the authorized published form and keeps 64-bit ids as strings', async () => {

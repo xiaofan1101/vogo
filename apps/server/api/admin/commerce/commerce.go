@@ -2,35 +2,6 @@ package commerce
 
 import "github.com/gogf/gf/v2/frame/g"
 
-// CommerceSubscriptionListReq 订阅列表请求
-type CommerceSubscriptionListReq struct {
-	g.Meta   `path:"/subscription/list" method:"get" tags:"商业化" summary:"获取租户订阅列表"`
-	Page     int    `json:"page" d:"1" v:"min:1"`
-	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	TenantId string `json:"tenantId" v:"max-length:32#租户ID不能超过32个字符"`
-	Status   string `json:"status" v:"max-length:16#订阅状态不能超过16个字符"`
-}
-
-// CommerceSubscriptionListRes 订阅列表响应
-type CommerceSubscriptionListRes struct {
-	Items []CommerceSubscriptionItem `json:"items"`
-	Total int                        `json:"total"`
-}
-
-// CommerceSubscriptionItem 订阅列表项
-type CommerceSubscriptionItem struct {
-	Id          string `json:"id"`
-	TenantId    string `json:"tenantId"`
-	TenantName  string `json:"tenantName"`
-	PackageId   string `json:"packageId"`
-	PackageName string `json:"packageName"`
-	Status      string `json:"status"`
-	StartAt     string `json:"startAt"`
-	ExpireAt    string `json:"expireAt"`
-	AutoRenew   bool   `json:"autoRenew"`
-	CreatedAt   string `json:"createdAt"`
-}
-
 // CommerceOrderListReq 订单列表请求
 type CommerceOrderListReq struct {
 	g.Meta   `path:"/order/list" method:"get" tags:"商业化" summary:"获取租户订单列表"`

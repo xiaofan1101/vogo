@@ -109,7 +109,6 @@ func TenantBackup() *sTenantBackup {
 var tenantBackupPublicArrayTables = []string{
 	"tenant_quota",
 	"tenant_renewal_record",
-	"tenant_subscription",
 	"tenant_order",
 	"tenant_payment",
 	"tenant_refund",
@@ -125,9 +124,6 @@ type tenantRestoreNaturalReference struct {
 
 var tenantRestoreNaturalReferenceColumns = map[string]map[string]tenantRestoreNaturalReference{
 	"sys_dict_data": {"dict_type": {ParentTable: "sys_dict_type", ParentColumn: "type"}},
-	"cms_block": {
-		"page_slug": {ParentTable: "cms_page", ParentColumn: "slug"},
-	},
 }
 
 func tenantBackupFileName(tenantId, backupId string, now time.Time) (string, error) {

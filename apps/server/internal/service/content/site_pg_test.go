@@ -16,7 +16,7 @@ func newSiteTestTenant(t *testing.T) (string, context.Context) {
 	t.Helper()
 	tenantID := pgtest.NewTenant(t)
 	t.Cleanup(func() {
-		for _, table := range []string{"shared.cms_block", "shared.cms_page", "shared.sys_config"} {
+		for _, table := range []string{"shared.sys_config"} {
 			if _, err := g.DB().Exec(context.Background(), "DELETE FROM "+table+" WHERE tenant_id=$1", tenantID); err != nil {
 				t.Errorf("cleanup %s: %v", table, err)
 			}
@@ -36,14 +36,15 @@ func siteSection(t *testing.T, output *model.CmsSiteOutput, code string) model.C
 	return model.CmsSiteSectionItem{}
 }
 
-func TestSiteSectionSaveCreatesHomePagePostgres(t *testing.T) {
+// 首页板块存在本租户的系统配置里，每个板块一个键。
+func TestSiteSectionSaveStoresTheSectionInSystemConfigPostgres(t *testing.T) {
 	tenantID, ctx := newSiteTestTenant(t)
 	if err := Cms().SiteSectionSave(ctx, validSiteSection("features")); err != nil {
 		t.Fatal(err)
 	}
-	count, err := g.DB().GetCount(ctx, "SELECT 1 FROM shared.cms_page WHERE tenant_id=$1 AND slug='home' AND status=1 AND deleted_at IS NULL", tenantID)
+	count, err := g.DB().GetCount(ctx, "SELECT 1 FROM shared.sys_config WHERE tenant_id=$1 AND key='site.section.features' AND deleted_at IS NULL", tenantID)
 	if err != nil || count != 1 {
-		t.Fatalf("home page count = %d, err = %v", count, err)
+		t.Fatalf("features config rows = %d, err = %v", count, err)
 	}
 	output, err := Cms().SiteGet(ctx)
 	if err != nil {
@@ -65,7 +66,7 @@ func TestSiteSectionSaveUpsertsByCodePostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	count, err := g.DB().GetCount(ctx, "SELECT 1 FROM shared.cms_block WHERE tenant_id=$1 AND page_slug='home' AND code='hero' AND deleted_at IS NULL", tenantID)
+	count, err := g.DB().GetCount(ctx, "SELECT 1 FROM shared.sys_config WHERE tenant_id=$1 AND key='site.section.hero' AND deleted_at IS NULL", tenantID)
 	if err != nil || count != 1 {
 		t.Fatalf("hero rows = %d, err = %v", count, err)
 	}

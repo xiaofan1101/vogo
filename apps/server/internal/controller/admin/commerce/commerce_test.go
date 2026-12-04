@@ -79,9 +79,6 @@ func TestPaymentConfigResponsePreservesConfiguredFlags(t *testing.T) {
 }
 
 func TestListResponsesKeepEmptyItemsNonNil(t *testing.T) {
-	if got := subscriptionListResponse(&model.CommerceSubscriptionListOutput{}); got.Items == nil {
-		t.Fatal("subscription items must be an empty array, not null")
-	}
 	if got := invoiceListResponse(&model.CommerceInvoiceListOutput{}); got.Items == nil {
 		t.Fatal("invoice items must be an empty array, not null")
 	}

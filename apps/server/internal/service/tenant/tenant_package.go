@@ -327,20 +327,21 @@ func (s *sTenantPackage) Sync(ctx context.Context, req *model.TenantPackageSyncI
 		return nil, err
 	}
 
-	for _, scope := range tenants {
-		if err := s.syncTenantMenus(ctx, scope, detail.MenuIds, defaultMenus, req.RemoveMissing, userId); err != nil {
-			_ = s.recordSync(ctx, req.Id, detail.Version, len(tenants), !req.RemoveMissing, userId, "failed", err.Error())
-			return nil, err
-		}
-	}
-	if err := s.recordSync(ctx, req.Id, detail.Version, len(tenants), !req.RemoveMissing, userId, "success", ""); err != nil {
-		return nil, err
-	}
-	_ = systemservice.Audit().RecordPlatform(ctx, "tenant_package", "sync", req.Id, nil, map[string]interface{}{
+	// 同步结果只记平台审计：成功和失败各一条，失败带上出错的租户和原因。
+	summary := map[string]interface{}{
 		"tenantCount":   len(tenants),
 		"removeMissing": req.RemoveMissing,
 		"version":       detail.Version,
-	})
+	}
+	for _, scope := range tenants {
+		if err := s.syncTenantMenus(ctx, scope, detail.MenuIds, defaultMenus, req.RemoveMissing, userId); err != nil {
+			summary["tenantId"] = scope.Id
+			summary["error"] = err.Error()
+			_ = systemservice.Audit().RecordPlatform(ctx, "tenant_package", "sync_failed", req.Id, nil, summary)
+			return nil, err
+		}
+	}
+	_ = systemservice.Audit().RecordPlatform(ctx, "tenant_package", "sync", req.Id, nil, summary)
 	return &model.TenantPackageSyncOutput{TenantCount: len(tenants)}, nil
 }
 
@@ -466,18 +467,4 @@ func (s *sTenantPackage) syncTenantMenusTx(ctx context.Context, tx gdb.TX, tenan
 		}
 	}
 	return nil
-}
-
-func (s *sTenantPackage) recordSync(ctx context.Context, packageId string, version, tenantCount int, addOnly bool, operatorId int64, status, errText string) error {
-	_, err := dbmodel.Public(ctx, dao.TenantPackageSyncRecord).Data(do.TenantPackageSyncRecord{
-		Id:             fmt.Sprintf("%d", utility.GenID()),
-		PackageId:      packageId,
-		PackageVersion: version,
-		TenantCount:    tenantCount,
-		AddOnly:        addOnly,
-		OperatorId:     operatorId,
-		Status:         status,
-		Error:          errText,
-	}).Insert()
-	return err
 }

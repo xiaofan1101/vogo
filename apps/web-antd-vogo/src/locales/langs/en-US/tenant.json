@@ -85,7 +85,6 @@
     "attachmentId": "Attachment ID",
     "attachmentIdPlaceholder": "Enter an attachment ID",
     "attachmentUrl": "Attachment URL",
-    "autoRenew": "Auto Renew",
     "channel": "Channel",
     "channelTransaction": "Transaction / Voucher No.",
     "close": "Closed",
@@ -123,7 +122,6 @@
     "markSigned": "Mark Signed",
     "monthlyAmount": "Monthly Amount (cents)",
     "noManualChannel": "No payment channel supports manual confirmation",
-    "no": "No",
     "orderCreated": "Order created",
     "orderNo": "Order No.",
     "orderType": "Order Type",
@@ -160,16 +158,14 @@
     "statusApproved": "Approved",
     "statusArchived": "Archived",
     "statusReviewing": "Under Review",
-    "subscriptions": "Subscriptions",
     "targetStatus": "Target Status",
     "taxNo": "Tax ID",
-    "title": "Subscriptions & Orders",
+    "title": "Subscription Orders",
     "unit": "Monthly Price",
     "validateInvoiceNo": "Enter an invoice number",
     "validateRefundAmount": "Enter a refund amount",
     "view": "View",
     "void": "Void",
-    "yes": "Yes",
     "refundStatus": {
       "pending": "Unconfirmed",
       "processing": "Processing",
@@ -356,6 +352,6 @@
     "title": "Payment Settings",
     "unconfigured": "Not Configured",
     "wechatNotifyPlaceholder": "WeChat Pay notify_url",
-    "offlineHint": "Offline payments use no third party and have no callback. After verifying the funds, confirm the order in Subscriptions by registering the receipt voucher."
+    "offlineHint": "Offline payments use no third party and have no callback. After verifying the funds, confirm the order in Subscription Orders by registering the receipt voucher."
   }
 }

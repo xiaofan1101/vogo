@@ -22,8 +22,6 @@ export interface SiteConfig {
 }
 
 export interface BlockItem {
-  id: string;
-  pageSlug: string;
   code: string;
   title: string;
   subtitle: string;
@@ -33,10 +31,8 @@ export interface BlockItem {
   extra: Record<string, unknown>;
 }
 
-export interface PageItem {
-  id: string;
-  title: string;
-  slug: string;
+/** 官网首页的 SEO 设置；都为空时首页用站点名称和默认描述。 */
+export interface HomeSeo {
   seoTitle: string;
   seoKeywords: string;
   seoDescription: string;
@@ -78,7 +74,7 @@ export interface LegalVersions {
 
 export interface HomeData {
   site: SiteConfig;
-  page: PageItem;
+  seo: HomeSeo;
   blocks: BlockItem[];
   articles: ArticleItem[];
 }

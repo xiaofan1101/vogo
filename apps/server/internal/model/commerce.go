@@ -1,31 +1,5 @@
 package model
 
-// CommerceSubscriptionListInput 订阅列表查询参数。
-type CommerceSubscriptionListInput struct {
-	Page     int
-	PageSize int
-	TenantId string
-	Status   string
-}
-
-type CommerceSubscriptionListOutput struct {
-	Items []CommerceSubscriptionItem
-	Total int
-}
-
-type CommerceSubscriptionItem struct {
-	Id          string `json:"id"`
-	TenantId    string `json:"tenant_id"`
-	TenantName  string `json:"tenant_name"`
-	PackageId   string `json:"package_id"`
-	PackageName string `json:"package_name"`
-	Status      string `json:"status"`
-	StartAt     string `json:"start_at"`
-	ExpireAt    string `json:"expire_at"`
-	AutoRenew   bool   `json:"auto_renew"`
-	CreatedAt   string `json:"created_at"`
-}
-
 type CommerceOrderListInput struct {
 	Page     int
 	PageSize int

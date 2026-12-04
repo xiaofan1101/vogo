@@ -92,15 +92,6 @@ export interface FlowDetail {
   eventTotal: number;
   canManage: boolean;
 }
-export interface FlowRuntime {
-  enabled: boolean;
-  maxActive: number;
-  defaultDueHours: number;
-  reminderMinutes: number;
-  historyDays: number;
-  timeoutEnabled: boolean;
-  revision: number;
-}
 export interface FlowDelegation {
   delegateId: string;
   startsAt: string;
@@ -155,9 +146,6 @@ export const actFlowApi = (data: {
   targetUserId?: string;
   taskId?: string;
 }) => requestClient.post(`${base}/instances/action`, data);
-export const getFlowRuntimeApi = () => requestClient.get<FlowRuntime>(`${base}/runtime`);
-export const saveFlowRuntimeApi = (data: FlowRuntime) =>
-  requestClient.post(`${base}/runtime/save`, data);
 export const getFlowDelegationApi = () => requestClient.get<FlowDelegation>(`${base}/delegation`);
 export const saveFlowDelegationApi = (data: FlowDelegation) =>
   requestClient.post(`${base}/delegation/save`, data);

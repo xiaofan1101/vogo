@@ -77,13 +77,6 @@ func (c *Controller) Action(ctx context.Context, r *api.FlowActionReq) (*api.Flo
 	}
 	return &api.FlowActionRes{}, service.FlowCenter().Act(ctx, in)
 }
-func (c *Controller) Runtime(ctx context.Context, _ *api.FlowRuntimeReq) (*api.FlowRuntimeRes, error) {
-	d, e := service.FlowCenter().Runtime(ctx)
-	return reply[api.FlowRuntimeRes](d, e)
-}
-func (c *Controller) SaveRuntime(ctx context.Context, r *api.FlowSaveRuntimeReq) (*api.FlowSaveRuntimeRes, error) {
-	return &api.FlowSaveRuntimeRes{}, service.FlowCenter().SaveRuntime(ctx, fm.Runtime(r.Runtime))
-}
 func (c *Controller) Delegation(ctx context.Context, _ *api.FlowDelegationReq) (*api.FlowDelegationRes, error) {
 	d, e := service.FlowCenter().Delegation(ctx)
 	return reply[api.FlowDelegationRes](d, e)

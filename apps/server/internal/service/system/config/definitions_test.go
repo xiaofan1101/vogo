@@ -140,14 +140,6 @@ func TestSeedLeavesDefinedConfigUnset(t *testing.T) {
 	}
 }
 
-// 套餐同步记录只在平台清理，租户填写的值不会生效。
-func TestPackageSyncRetentionIsPlatformWide(t *testing.T) {
-	def, ok := DefinitionFor("audit.packageSync.retentionDays")
-	if !ok || !def.Platform || def.Inherit {
-		t.Fatalf("package sync retention must be a platform setting, got %+v", def)
-	}
-}
-
 // 会员头像允许 webp，默认的上传后缀也要包含，否则默认配置下上传 webp 头像会失败。
 func TestDefaultUploadExtensionsAllowWebp(t *testing.T) {
 	def, _ := DefinitionFor("upload.allowedExt")

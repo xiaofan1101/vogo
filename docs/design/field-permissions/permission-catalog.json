@@ -2052,24 +2052,6 @@
           "name": "永久删除订单",
           "read": false,
           "sensitive": true
-        },
-        {
-          "code": "tenant:subscription:deleted:list",
-          "name": "查询已删除订阅",
-          "read": true,
-          "sensitive": false
-        },
-        {
-          "code": "tenant:subscription:deleted:restore",
-          "name": "恢复订阅",
-          "read": false,
-          "sensitive": true
-        },
-        {
-          "code": "tenant:subscription:deleted:purge",
-          "name": "永久删除订阅",
-          "read": false,
-          "sensitive": true
         }
       ],
       "platformOnly": true

@@ -15,8 +15,6 @@ func TestSharedInitSQLBusinessTablesKeepSuitableCommonFields(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		tables := map[string][]string{
 			"shared.cms_article": {"remark"},
-			"shared.cms_block":   {"remark"},
-			"shared.cms_page":    {"sort", "remark"},
 			"shared.tenant_member": {
 				"avatar_attachment_id",
 				"user_id",
@@ -282,8 +280,6 @@ func TestInitSQLContainsCriticalBusinessChecksAndJoinIndexes(t *testing.T) {
 		for _, fragment := range []string{
 			"CONSTRAINT chk_cms_category_status CHECK (status IN (1, 2))",
 			"CONSTRAINT chk_cms_article_status CHECK (status IN (0, 1, 2))",
-			"CONSTRAINT chk_cms_block_status CHECK (status IN (1, 2))",
-			"CONSTRAINT chk_cms_page_status CHECK (status IN (1, 2))",
 			"CONSTRAINT chk_tenant_member_gender CHECK (gender IN (0, 1, 2))",
 			"CONSTRAINT chk_tenant_member_points_nonnegative CHECK (points >= 0)",
 			"CONSTRAINT chk_tenant_member_status CHECK (status IN (1, 2))",
@@ -316,7 +312,6 @@ func TestSharedInitSQLSeedsDatabaseMaintenanceCronJobs(t *testing.T) {
 			"audit.smsSendLog.retentionDays",
 			"audit.queue.retentionDays",
 			"audit.configInstance.retentionDays",
-			"audit.packageSync.retentionDays",
 		} {
 			if def, ok := systemconfig.DefinitionFor(configKey); !ok || def.Default == "" {
 				t.Fatalf("maintenance config %s must have a definition with a default", configKey)
@@ -344,7 +339,6 @@ func TestInitSQLContainsMaintenanceQueryIndexes(t *testing.T) {
 		"CREATE INDEX idx_tenant_archive_purge ON public.tenant USING btree (purge_after, id) WHERE (deleted_at IS NOT NULL AND archive_status IN ('archived', 'purging') AND purge_after IS NOT NULL);",
 		"CREATE INDEX idx_tenant_backup_tenant_created ON public.tenant_backup_record USING btree (tenant_id, created_at DESC);",
 		"CREATE INDEX idx_tenant_backup_archive_success ON public.tenant_backup_record USING btree (tenant_id) WHERE (type = 'archive' AND status = 'success');",
-		"CREATE INDEX idx_tenant_package_sync_created ON public.tenant_package_sync_record USING btree (created_at);",
 	} {
 		if !strings.Contains(string(publicContent), fragment) {
 			t.Fatalf("public.sql missing maintenance index %q", fragment)

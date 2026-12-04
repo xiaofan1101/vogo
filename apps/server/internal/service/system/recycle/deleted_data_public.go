@@ -56,8 +56,6 @@ func (s *sDeletedData) mutatePublic(ctx context.Context, input *model.DeletedDat
 				fields += ",d.max_users,d.max_storage,d.monthly_price_cents,d.menu_ids"
 			case "tenant_quota":
 				fields += ",d.tenant_id,d.quota_value,d.quota_key"
-			case "tenant_subscription":
-				fields += ",d.tenant_id,d.package_id,d.expire_at,d.start_at,d.status"
 			}
 			rows, err := deletedDataQuery(ctx, tx, resource, scope).WhereIn("d.id", keys).Fields(fields).Order("d.id ASC").LockUpdate().All()
 			if err != nil {
@@ -76,7 +74,7 @@ func (s *sDeletedData) mutatePublic(ctx context.Context, input *model.DeletedDat
 					}
 				} else {
 					if resource.Table == "tenant_package" {
-						for _, table := range []string{"tenant", "tenant_order", "tenant_subscription", "tenant_package_sync_record"} {
+						for _, table := range []string{"tenant", "tenant_order"} {
 							// Fixed platform catalog, only reachable with a trusted default-tenant permission.
 							found, err := tx.Model("?", gdb.Raw("public."+table)).Unscoped().Where("package_id", row["id"].String()).Fields("id").Limit(1).LockUpdate().One()
 							if err != nil {
@@ -135,9 +133,6 @@ func restorePublicDeletedRowTx(ctx context.Context, tx gdb.TX, table string, row
 		query = `UPDATE public.tenant_package SET deleted_at=NULL, deleted_by=NULL, updated_by=$1, updated_at=now(), status=2 WHERE id=$2 AND deleted_at IS NOT NULL`
 	case "tenant_quota":
 		query = `UPDATE public.tenant_quota SET deleted_at=NULL, deleted_by=NULL, updated_by=$1, updated_at=now() WHERE id=$2 AND tenant_id=$3 AND deleted_at IS NOT NULL`
-		args = append(args, row["tenant_id"].String())
-	case "tenant_subscription":
-		query = `UPDATE public.tenant_subscription SET deleted_at=NULL, deleted_by=NULL, updated_by=$1, updated_at=now() WHERE id=$2 AND tenant_id=$3 AND deleted_at IS NOT NULL`
 		args = append(args, row["tenant_id"].String())
 	default:
 		return inputerror.Invalid("该平台资源不允许通用恢复")

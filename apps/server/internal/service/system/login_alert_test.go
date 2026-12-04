@@ -8,10 +8,11 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 )
 
-// 新设备：回看期内成功登录过的设备里没有它；新地点：回看期内登录过的地点里没有它（内网不算地点）。
-// 账号第一次登录、或之前的记录都没有设备或地点信息（功能上线前的记录）时不判断，避免误报。
+// 新设备：回看期内成功登录过的设备里没有它；新地点：回看期内登录过的地区里没有它，按「国家 + 省」比较，
+// 同省换城市、只解析到省都不算新地点（内网不算地点）。账号第一次登录、或之前的记录都没有设备或地点信息
+// （功能上线前的记录）时不判断，避免误报。
 func TestUnfamiliarLogin(t *testing.T) {
-	home := LoginSighting{DeviceHash: "d-home", Location: "中国 江苏省 南京市"}
+	home := LoginSighting{DeviceHash: "d-home", IP: "114.114.114.114"} // 江苏 南京
 	cases := []struct {
 		name                   string
 		previous               []LoginSighting
@@ -20,12 +21,15 @@ func TestUnfamiliarLogin(t *testing.T) {
 	}{
 		{"first login", nil, home, false, false},
 		{"same device and place", []LoginSighting{home}, home, false, false},
-		{"new device same place", []LoginSighting{home}, LoginSighting{DeviceHash: "d-new", Location: home.Location}, true, false},
-		{"same device new place", []LoginSighting{home}, LoginSighting{DeviceHash: "d-home", Location: "中国 广东省 深圳市"}, false, true},
-		{"no device id this time", []LoginSighting{home}, LoginSighting{Location: home.Location}, false, false},
-		{"unknown place this time", []LoginSighting{home}, LoginSighting{DeviceHash: "d-home"}, false, false},
-		{"internal network", []LoginSighting{home}, LoginSighting{DeviceHash: "d-home", Location: "内网"}, false, false},
-		{"records before the feature", []LoginSighting{{}, {}}, LoginSighting{DeviceHash: "d-x", Location: "中国 北京市"}, false, false},
+		{"new device same place", []LoginSighting{home}, LoginSighting{DeviceHash: "d-new", IP: home.IP}, true, false},
+		{"another city in the same province", []LoginSighting{home}, LoginSighting{DeviceHash: "d-home", IP: "114.217.110.86"}, false, false},
+		{"same province resolved only to the province", []LoginSighting{home}, LoginSighting{DeviceHash: "d-home", IP: "36.152.194.218"}, false, false},
+		{"another province", []LoginSighting{home}, LoginSighting{DeviceHash: "d-home", IP: "202.96.128.86"}, false, true},
+		{"another country", []LoginSighting{home}, LoginSighting{DeviceHash: "d-home", IP: "8.8.8.8"}, false, true},
+		{"no device id this time", []LoginSighting{home}, LoginSighting{IP: home.IP}, false, false},
+		{"unknown place this time", []LoginSighting{home}, LoginSighting{DeviceHash: "d-home", IP: "not-an-ip"}, false, false},
+		{"internal network", []LoginSighting{home}, LoginSighting{DeviceHash: "d-home", IP: "192.168.1.10"}, false, false},
+		{"records before the feature", []LoginSighting{{IP: "192.168.1.10"}, {}}, LoginSighting{DeviceHash: "d-x", IP: "36.112.0.1"}, false, false},
 	}
 	for _, c := range cases {
 		newDevice, newLocation := UnfamiliarLogin(c.previous, c.current)

@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -17,10 +18,10 @@ const LoginAlertLookback = 90 * 24 * time.Hour
 // loginAlertHistoryLimit 是回看时最多读取的成功登录记录数，频繁登录的账号也只读最近这些。
 const loginAlertHistoryLimit = 500
 
-// LoginSighting 是一次成功登录留下的设备标识哈希和归属地。
+// LoginSighting 是一次成功登录留下的设备标识哈希和 IP；新地点按 IP 重新解析出的国家和省比较。
 type LoginSighting struct {
 	DeviceHash string `json:"device_hash"`
-	Location   string `json:"location"`
+	IP         string `json:"ip"`
 }
 
 // LoginAlertDetail 是提醒里展示的这次登录的信息。
@@ -42,32 +43,34 @@ func LoginDeviceHash(deviceID string) string {
 }
 
 // UnfamiliarLogin 判断这次成功登录是否来自新设备、新地点。previous 是回看期内之前的成功登录（不含这次）。
-// 之前的记录里一条设备（或地点）信息都没有时不判断该项：账号第一次登录、或只有功能上线前的记录，都没有可比的基准。
-// 这次取不到设备标识或地点、或地点是内网时，也不判断该项。
+// 新地点按「国家 + 省」比较（iplocation.Region.SameArea）：同省换城市、同一个地方有时只解析到省都不算，
+// 避免 IP 归属地精度不一致造成误报；代价是同省内换城市不提醒。
+// 之前的记录里一条设备（或可解析的地点）都没有时不判断该项：账号第一次登录、或只有功能上线前的记录，都没有可比的基准。
+// 这次取不到设备标识、地点是内网或查不到时，也不判断该项。
 func UnfamiliarLogin(previous []LoginSighting, current LoginSighting) (newDevice, newLocation bool) {
 	devices := make(map[string]struct{}, len(previous))
-	locations := make(map[string]struct{}, len(previous))
+	regions := make([]iplocation.Region, 0, len(previous))
+	seenIPs := make(map[string]struct{}, len(previous))
 	for _, sighting := range previous {
 		if sighting.DeviceHash != "" {
 			devices[sighting.DeviceHash] = struct{}{}
 		}
-		if knownLoginLocation(sighting.Location) {
-			locations[sighting.Location] = struct{}{}
+		if _, done := seenIPs[sighting.IP]; done {
+			continue
+		}
+		seenIPs[sighting.IP] = struct{}{}
+		if region := iplocation.LookupRegion(sighting.IP); region.Known() {
+			regions = append(regions, region)
 		}
 	}
 	if current.DeviceHash != "" && len(devices) > 0 {
 		_, seen := devices[current.DeviceHash]
 		newDevice = !seen
 	}
-	if knownLoginLocation(current.Location) && len(locations) > 0 {
-		_, seen := locations[current.Location]
-		newLocation = !seen
+	if region := iplocation.LookupRegion(current.IP); region.Known() && len(regions) > 0 {
+		newLocation = !slices.ContainsFunc(regions, region.SameArea)
 	}
 	return newDevice, newLocation
-}
-
-func knownLoginLocation(location string) bool {
-	return location != "" && location != iplocation.Internal
 }
 
 // LoginAlertMessage 返回异常登录提醒的标题和正文，后台账号和会员共用。

@@ -74,7 +74,7 @@ func (s *sLoginLog) recordTx(ctx context.Context, tx gdb.TX, tenantId string, us
 	var previous []LoginSighting
 	if completed {
 		deviceHash = LoginDeviceHash(bizctx.DeviceID(ctx))
-		if err := dao.SysLoginLog.Ctx(ctx).TX(tx).Fields("device_hash, location").
+		if err := dao.SysLoginLog.Ctx(ctx).TX(tx).Fields("device_hash, ip").
 			Where(do.SysLoginLog{TenantId: tenantId, UserId: userId, Status: loginLogStatus(true)}).
 			WhereGTE("login_time", gtime.New(now.Add(-LoginAlertLookback))).
 			OrderDesc("login_time").Limit(loginAlertHistoryLimit).Scan(&previous); err != nil && !dbmodel.IsNoRows(err) {
@@ -101,7 +101,7 @@ func (s *sLoginLog) recordTx(ctx context.Context, tx gdb.TX, tenantId string, us
 	if !completed {
 		return nil
 	}
-	newDevice, newLocation := UnfamiliarLogin(previous, LoginSighting{DeviceHash: deviceHash, Location: location})
+	newDevice, newLocation := UnfamiliarLogin(previous, LoginSighting{DeviceHash: deviceHash, IP: ip})
 	if !newDevice && !newLocation {
 		return nil
 	}

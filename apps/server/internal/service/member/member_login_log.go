@@ -48,7 +48,7 @@ func recordMemberLogin(ctx context.Context, tenantId string, memberId int64, use
 		var previous []systemservice.LoginSighting
 		if completed {
 			deviceHash = systemservice.LoginDeviceHash(bizctx.DeviceID(ctx))
-			if err := dao.TenantMemberLoginLog.Ctx(ctx).TX(tx).Fields("device_hash, location").
+			if err := dao.TenantMemberLoginLog.Ctx(ctx).TX(tx).Fields("device_hash, ip").
 				Where(do.TenantMemberLoginLog{TenantId: tenantId, MemberId: memberId, Success: true}).
 				WhereGTE("created_at", gtime.New(now.Add(-systemservice.LoginAlertLookback))).
 				OrderDesc("created_at").Limit(500).Scan(&previous); err != nil && !dbmodel.IsNoRows(err) {
@@ -72,7 +72,7 @@ func recordMemberLogin(ctx context.Context, tenantId string, memberId int64, use
 		if !completed {
 			return nil
 		}
-		newDevice, newLocation := systemservice.UnfamiliarLogin(previous, systemservice.LoginSighting{DeviceHash: deviceHash, Location: location})
+		newDevice, newLocation := systemservice.UnfamiliarLogin(previous, systemservice.LoginSighting{DeviceHash: deviceHash, IP: ip})
 		if !newDevice && !newLocation {
 			return nil
 		}

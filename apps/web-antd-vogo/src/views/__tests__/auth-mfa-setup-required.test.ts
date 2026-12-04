@@ -52,11 +52,11 @@ describe('requireMfaSetup', () => {
     await useAuthStore().requireMfaSetup();
 
     expect(mocks.user.userInfo.mfaSetupRequired).toBe(true);
-    expect(mocks.replace).toHaveBeenCalledWith('/profile?tab=security&forceMfa=1');
+    expect(mocks.replace).toHaveBeenCalledWith('/auth/account-setup');
   });
 
   it('stays on the binding page when it is already open', async () => {
-    mocks.route = { path: '/profile', query: { forceMfa: '1', tab: 'security' } };
+    mocks.route = { path: '/auth/account-setup', query: {} };
 
     await useAuthStore().requireMfaSetup();
 

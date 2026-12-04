@@ -177,7 +177,7 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *model.UserI
 		MustChangePassword: user.MustChangePassword || passwordExpired,
 		PasswordExpired:    passwordExpired,
 		MfaSetupRequired: accountMfaSetupRequired(user.IdentitySourceId, user.MfaEnabledAt, func() bool {
-			return systemconfig.Config().RuntimeBoolForTenant(ctx, tenantId, systemconfig.AdminMfaRequiredKey, true)
+			return systemconfig.Config().RuntimeBoolForTenant(ctx, tenantId, systemconfig.AdminMfaRequiredKey, false)
 		}),
 	}, nil
 }
@@ -817,7 +817,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			}
 
 			targetUserId = utility.GenID()
-			mustChangePassword := systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, tenantId, "security.password.forceChangeOnReset", true)
+			mustChangePassword := systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, tenantId, "security.password.forceChangeOnReset", false)
 			if _, err = dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{
 				Id:                 targetUserId,
 				TenantId:           tenantId,
@@ -1368,7 +1368,7 @@ func (s *sUser) ResetPassword(ctx context.Context, ids []int64, password string)
 		if err := checkTargets(ctx, tx); err != nil {
 			return err
 		}
-		mustChange := systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, tenantId, "security.password.forceChangeOnReset", true)
+		mustChange := systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, tenantId, "security.password.forceChangeOnReset", false)
 		for _, id := range ids {
 			if err := resetUserPasswordTx(ctx, tx, tenantId, userId, id, hash, mustChange); err != nil {
 				return err

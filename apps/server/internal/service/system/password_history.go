@@ -19,7 +19,7 @@ import (
 // PasswordHistoryCountTx 返回历史密码检查个数（security.password.historyCount）：自己设置新密码时，不能与最近这么多个
 // 用过的密码相同，含当前密码；0 表示不检查。后台账号和会员共用。
 func PasswordHistoryCountTx(ctx context.Context, tx gdb.TX, tenantId string) int {
-	return max(0, systemconfig.Config().RuntimeIntForTenantTx(ctx, tx, tenantId, systemconfig.PasswordHistoryCountKey, 4))
+	return max(0, systemconfig.Config().RuntimeIntForTenantTx(ctx, tx, tenantId, systemconfig.PasswordHistoryCountKey, 0))
 }
 
 // PasswordHistoryHashes 读出 password_history 列里的旧密码哈希（新的在前）；列为空或格式不对时当作没有历史。

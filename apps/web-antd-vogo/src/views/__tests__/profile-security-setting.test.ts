@@ -85,8 +85,7 @@ function typeInto(testId: string, value: string) {
 }
 
 describe('profile two-factor verification', () => {
-  it('binds an authenticator, shows the recovery codes once and returns home when MFA was required', async () => {
-    routing.query = { forceMfa: '1', tab: 'security' };
+  it('binds an authenticator and shows the recovery codes once', async () => {
     api.getMfaStatusApi
       .mockResolvedValueOnce({
         available: true,
@@ -138,7 +137,6 @@ describe('profile two-factor verification', () => {
     await settle();
     expect(byTestId('mfa-recovery-codes')).toBeNull();
     expect(byTestId('mfa-recovery-remaining')!.textContent).toContain('"count":10');
-    expect(routing.replace).toHaveBeenCalledWith('/workspace');
   });
 
   it('explains that enterprise identity accounts cannot enable MFA here', async () => {

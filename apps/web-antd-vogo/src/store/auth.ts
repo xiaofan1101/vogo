@@ -21,6 +21,7 @@ import { stopAccountPreferences } from '#/composables/account-preferences';
 import { invalidateDictOptions } from '#/composables/use-dict-options';
 import { $t } from '#/locales';
 import { resetRoutes } from '#/router';
+import { ACCOUNT_SETUP_PATH } from '#/router/account-setup';
 
 export const useAuthStore = defineStore('auth', () => {
   const accessStore = useAccessStore();
@@ -28,8 +29,9 @@ export const useAuthStore = defineStore('auth', () => {
   const router = useRouter();
 
   const loginLoading = ref(false);
-  const forcePasswordPath = '/profile?tab=password&forcePassword=1';
-  const forceMfaPath = '/profile?tab=security&forceMfa=1';
+  // 刚登录时输入的密码，只放在内存里：首次登录要修改初始密码时用作「当前密码」，不用再输一遍。
+  // 不需要做账号安全设置、设置完成或退出登录时清掉。
+  let pendingPassword = '';
 
   /**
    * 异步处理登录操作
@@ -44,6 +46,9 @@ export const useAuthStore = defineStore('auth', () => {
   ): Promise<{ mfaTicket?: string; userInfo: null | UserInfo }> {
     // 异步处理用户登录操作并获取 accessToken
     let userInfo: null | UserInfo = null;
+    if (typeof params.password === 'string' && params.password) {
+      pendingPassword = params.password;
+    }
     try {
       loginLoading.value = true;
       const loginResult = await (loginRequest ? loginRequest() : loginApi(params));
@@ -72,17 +77,19 @@ export const useAuthStore = defineStore('auth', () => {
         const mustChangePassword = loginResult.mustChangePassword || userInfo?.mustChangePassword;
         const mfaSetupRequired = loginResult.mfaSetupRequired || userInfo?.mfaSetupRequired;
 
-        if (mustChangePassword) {
-          await router.push(forcePasswordPath);
-        } else if (mfaSetupRequired) {
+        if (mustChangePassword || mfaSetupRequired) {
+          // 首次登录改密、密码过期、被要求绑定二次验证：留在登录页的布局里完成，再进入后台。
           accessStore.setLoginExpired(false);
-          await router.push(forceMfaPath);
-        } else if (accessStore.loginExpired) {
-          accessStore.setLoginExpired(false);
+          await router.push(ACCOUNT_SETUP_PATH);
         } else {
-          await (onSuccess
-            ? onSuccess()
-            : router.push(userInfo.homePath || preferences.app.defaultHomePath));
+          pendingPassword = '';
+          if (accessStore.loginExpired) {
+            accessStore.setLoginExpired(false);
+          } else {
+            await (onSuccess
+              ? onSuccess()
+              : router.push(userInfo.homePath || preferences.app.defaultHomePath));
+          }
         }
 
         if (userInfo?.realName) {
@@ -115,7 +122,15 @@ export const useAuthStore = defineStore('auth', () => {
     );
   }
 
+  /** 取出登录时输入的密码（只能取一次），首次登录修改初始密码时用作「当前密码」；没有时返回空串。 */
+  function takePendingPassword(): string {
+    const password = pendingPassword;
+    pendingPassword = '';
+    return password;
+  }
+
   async function logout(redirect: boolean = true) {
+    pendingPassword = '';
     // 先停止把偏好设置保存到账号：「清空缓存并退出」刚恢复的默认值不覆盖账号里的设置。
     stopAccountPreferences();
     // 服务端没有确认注销时仍清掉本机登录，不把用户困在页面上、令牌留在浏览器里；
@@ -151,17 +166,16 @@ export const useAuthStore = defineStore('auth', () => {
 
   /**
    * 会话中途被要求绑定二次验证（例如管理员刚打开「要求后台账号开启二次验证」）：后端只放行绑定需要的接口，
-   * 这里标记账号需要绑定并转到绑定页；已经在绑定页时不重复跳转。
+   * 这里标记账号需要绑定并转到账号安全设置页；已经在那个页面时不重复跳转。
    */
   async function requireMfaSetup() {
     if (userStore.userInfo && !userStore.userInfo.mfaSetupRequired) {
       userStore.setUserInfo({ ...userStore.userInfo, mfaSetupRequired: true });
     }
-    const { path, query } = router.currentRoute.value;
-    if (path === '/profile' && query.forceMfa === '1') {
+    if (router.currentRoute.value.path === ACCOUNT_SETUP_PATH) {
       return;
     }
-    await router.replace(forceMfaPath);
+    await router.replace(ACCOUNT_SETUP_PATH);
   }
 
   async function fetchUserInfo() {
@@ -183,5 +197,6 @@ export const useAuthStore = defineStore('auth', () => {
     loginLoading,
     logout,
     requireMfaSetup,
+    takePendingPassword,
   };
 });

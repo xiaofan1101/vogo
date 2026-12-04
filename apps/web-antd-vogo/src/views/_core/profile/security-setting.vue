@@ -1,34 +1,26 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
 
-import { QrCodeImage } from '@vben/common-ui';
-import { preferences } from '@vben/preferences';
 import { useUserStore } from '@vben/stores';
 
 import { message } from 'ant-design-vue';
 
 import {
   disableMfaApi,
-  enableMfaApi,
   getMfaStatusApi,
   regenerateRecoveryCodesApi,
-  setupMfaApi,
   type UserMfaApi,
 } from '#/api/system/user-mfa';
 import { $t } from '#/locales';
 
-import { groupSecret, MFA_CODE_PATTERN } from './mfa-recovery';
+import { MFA_CODE_PATTERN } from './mfa-recovery';
 import MfaRecoveryCodes from './mfa-recovery-codes.vue';
+import MfaSetupFlow from './mfa-setup-flow.vue';
 
-const route = useRoute();
-const router = useRouter();
 const userStore = useUserStore();
 
 const loading = ref(true);
 const status = ref<UserMfaApi.Status>();
-const setup = ref<UserMfaApi.Setup>();
-const enableCode = ref('');
 const submitting = ref(false);
 const recoveryCodes = ref<string[]>([]);
 const recoveryAccount = ref('');
@@ -57,52 +49,14 @@ function setMfaSetupRequired(required: boolean) {
   }
 }
 
-async function startSetup() {
-  submitting.value = true;
-  try {
-    setup.value = await setupMfaApi();
-    enableCode.value = '';
-  } finally {
-    submitting.value = false;
-  }
-}
-
-async function copySecret() {
-  try {
-    await navigator.clipboard.writeText(setup.value?.secret ?? '');
-    message.success($t('core.mfa.copied'));
-  } catch {
-    message.error($t('core.mfa.copyFailed'));
-  }
-}
-
-async function confirmEnable() {
-  const code = enableCode.value.trim();
-  if (!MFA_CODE_PATTERN.test(code)) {
-    message.warning($t('core.mfa.codeRequired'));
-    return;
-  }
-  submitting.value = true;
-  try {
-    const result = await enableMfaApi(code);
-    recoveryAccount.value = setup.value?.account ?? '';
-    recoveryCodes.value = result.recoveryCodes;
-    setup.value = undefined;
-    setMfaSetupRequired(false);
-    message.success($t('core.mfa.enabledSuccess'));
-    await loadStatus();
-  } finally {
-    enableCode.value = '';
-    submitting.value = false;
-  }
+// 绑定确认后账号不再需要强制绑定；恢复码看完后再刷新状态，否则状态一变就看不到恢复码了。
+function onMfaEnabled() {
+  setMfaSetupRequired(false);
 }
 
 async function finishRecoveryCodes() {
   recoveryCodes.value = [];
-  // 被要求绑定而跳到这里的，保存恢复码后回到首页继续使用。
-  if (route.query.forceMfa === '1') {
-    await router.replace(userStore.userInfo?.homePath || preferences.app.defaultHomePath);
-  }
+  await loadStatus();
 }
 
 async function submitDisable() {
@@ -197,51 +151,7 @@ onMounted(loadStatus);
             </a-button>
           </a-space>
         </template>
-        <div v-else-if="setup" data-testid="mfa-setup">
-          <h4 class="mb-2 font-medium">{{ $t('core.mfa.scanTitle') }}</h4>
-          <QrCodeImage :value="setup.otpauthUri" :alt="setup.issuer" :size="180" />
-          <p class="mb-1 mt-3 text-sm">{{ $t('core.mfa.manualHint') }}</p>
-          <a-space class="mb-4">
-            <code class="rounded border px-2 py-1 font-mono" data-testid="mfa-secret">
-              {{ groupSecret(setup.secret) }}
-            </code>
-            <a-button size="small" @click="copySecret">{{ $t('core.mfa.copySecret') }}</a-button>
-          </a-space>
-          <h4 class="mb-2 font-medium">{{ $t('core.mfa.confirmTitle') }}</h4>
-          <a-space>
-            <a-input
-              v-model:value="enableCode"
-              autocomplete="one-time-code"
-              inputmode="numeric"
-              :maxlength="6"
-              :placeholder="$t('core.mfa.codePlaceholder')"
-              data-testid="mfa-enable-code"
-              @press-enter="confirmEnable"
-            />
-            <a-button
-              type="primary"
-              :loading="submitting"
-              data-testid="mfa-confirm-enable"
-              @click="confirmEnable"
-            >
-              {{ $t('core.mfa.confirmEnable') }}
-            </a-button>
-            <a-button @click="setup = undefined">{{ $t('common.cancel') }}</a-button>
-          </a-space>
-        </div>
-        <template v-else>
-          <p class="mb-4">
-            <a-tag data-testid="mfa-status">{{ $t('core.mfa.statusDisabled') }}</a-tag>
-          </p>
-          <a-button
-            type="primary"
-            :loading="submitting"
-            data-testid="mfa-start"
-            @click="startSetup"
-          >
-            {{ $t('core.mfa.start') }}
-          </a-button>
-        </template>
+        <MfaSetupFlow v-else @done="finishRecoveryCodes" @enabled="onMfaEnabled" />
       </template>
     </a-card>
 

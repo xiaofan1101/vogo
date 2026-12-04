@@ -145,7 +145,7 @@ func clearedAccountMfaColumns() g.Map {
 
 // AdminMfaRequiredTx 返回租户是否要求本地后台账号开启二次验证（security.mfa.requireAdmin，平台和每个租户分别设置）。
 func AdminMfaRequiredTx(ctx context.Context, tx gdb.TX, tenantId string) bool {
-	return systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, tenantId, systemconfig.AdminMfaRequiredKey, true)
+	return systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, tenantId, systemconfig.AdminMfaRequiredKey, false)
 }
 
 // AccountMfaSetupRequiredTx 判断账号是否必须先绑定二次验证：租户开启了要求、账号使用本地密码登录且尚未开启。

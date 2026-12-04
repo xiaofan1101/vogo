@@ -63,6 +63,14 @@ const coreRoutes: RouteRecordRaw[] = [
         },
       },
       {
+        name: 'AccountSetup',
+        path: 'account-setup',
+        component: () => import('#/views/_core/authentication/account-setup.vue'),
+        meta: {
+          title: $t('core.accountSetup.title'),
+        },
+      },
+      {
         name: 'ForgetPassword',
         path: 'forget-password',
         component: () => import('#/views/_core/authentication/forget-password.vue'),

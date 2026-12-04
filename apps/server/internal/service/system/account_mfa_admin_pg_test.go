@@ -41,11 +41,11 @@ func setFixtureUserPassword(ctx context.Context, tx gdb.TX, userID int64, passwo
 	return err
 }
 
-// 「要求后台账号开启二次验证」默认开启：未绑定的本地账号仍拿到令牌，但带着必须先绑定的标记；
-// 已开启的账号和企业身份源账号不受影响。配置按平台和每个租户分别设置，不继承，租户可以关掉。
+// 「要求后台账号开启二次验证」默认关闭（新装系统偏宽松），开启后未绑定的本地账号仍拿到令牌，但带着必须先绑定的标记；
+// 已开启的账号和企业身份源账号不受影响。配置按平台和每个租户分别设置，不继承。
 func TestAdminMfaRequirementFlagsUnboundAccountsPostgres(t *testing.T) {
-	if def, ok := systemconfig.DefinitionFor(systemconfig.AdminMfaRequiredKey); !ok || def.Inherit || def.Default != "true" {
-		t.Fatalf("security.mfa.requireAdmin must default to on and be set per tenant, got %+v", def)
+	if def, ok := systemconfig.DefinitionFor(systemconfig.AdminMfaRequiredKey); !ok || def.Inherit || def.Default != "false" {
+		t.Fatalf("security.mfa.requireAdmin must default to off and be set per tenant, got %+v", def)
 	}
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := consts.DefaultTenantId
@@ -53,14 +53,8 @@ func TestAdminMfaRequirementFlagsUnboundAccountsPostgres(t *testing.T) {
 		if err := setFixtureUserPassword(ctx, tx, f.User, password); err != nil {
 			return err
 		}
-		if !AdminMfaRequiredTx(ctx, tx, tenant) {
-			return errors.New("MFA must be required by default")
-		}
-		if err := systemconfig.Config().UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{TenantId: tenant, Key: systemconfig.AdminMfaRequiredKey, Value: "false", Name: "要求后台账号开启二次验证", Group: "security", Type: "boolean"}); err != nil {
-			return err
-		}
 		if AdminMfaRequiredTx(ctx, tx, tenant) || AccountMfaSetupRequiredTx(ctx, tx, tenant, 0, nil) {
-			return errors.New("a tenant that turns the requirement off must not ask accounts to bind MFA")
+			return errors.New("MFA must not be required by default")
 		}
 		if err := requireAdminMfaTx(ctx, tx, tenant); err != nil {
 			return err

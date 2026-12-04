@@ -13,6 +13,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/sourcecheck"
 	"vogo/utility"
@@ -85,6 +86,10 @@ func TestBatchDeptChangeFollowsUserEditRulesPostgres(t *testing.T) {
 // 批量重置密码对每个账号都按单个重置的规则处理。
 func TestBatchPasswordResetPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		// 「重置后强制改密」默认关闭（新装系统偏宽松），这里打开，验证重置后必须修改。
+		if err := systemconfig.Config().UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{TenantId: consts.DefaultTenantId, Key: "security.password.forceChangeOnReset", Value: "true", Name: "重置后强制改密", Group: "security", Type: "boolean"}); err != nil {
+			return err
+		}
 		ids, err := createBatchUsers(ctx, f, 2)
 		if err != nil {
 			return err

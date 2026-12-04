@@ -79,6 +79,7 @@ function routerForLogin() {
         children: [{ path: '/profile', name: 'Profile', component }],
       },
       { path: '/auth/login', name: 'Login', component },
+      { path: '/auth/account-setup', name: 'AccountSetup', component },
       { path: '/:path(.*)*', name: 'FallbackNotFound', component },
     ],
   });
@@ -192,26 +193,25 @@ describe('login landing with backend menu permissions', () => {
     expect(router.currentRoute.value.fullPath).toBe('/flow-center/start?priority=high');
   });
 
-  it('preserves the mandatory first password change', async () => {
+  // 首次登录要修改初始密码、被要求绑定二次验证时，进后台的任何页面都转到登录页布局里的账号安全设置页。
+  it('sends an account that must change the initial password to the account setup page', async () => {
     state.user.userInfo.mustChangePassword = true;
     const router = routerForLogin();
     await router.push('/auth/login');
     state.access.accessToken = 'fixture';
     await router.push('/analytics');
-    expect(router.currentRoute.value.path).toBe('/profile');
-    expect(router.currentRoute.value.query.forcePassword).toBe('1');
+    expect(router.currentRoute.value.path).toBe('/auth/account-setup');
+    await router.push('/profile');
+    expect(router.currentRoute.value.path).toBe('/auth/account-setup');
   });
 
-  it('sends an account that must bind two-factor verification to the security tab first', async () => {
+  it('sends an account that must bind two-factor verification to the account setup page', async () => {
     Object.assign(state.user.userInfo, { mfaSetupRequired: true });
     const router = routerForLogin();
     await router.push('/auth/login');
     state.access.accessToken = 'fixture';
     await router.push('/analytics');
-    expect(router.currentRoute.value.path).toBe('/profile');
-    expect(router.currentRoute.value.query).toMatchObject({ forceMfa: '1', tab: 'security' });
-    await router.push('/analytics');
-    expect(router.currentRoute.value.query.forceMfa).toBe('1');
+    expect(router.currentRoute.value.path).toBe('/auth/account-setup');
   });
 
   it('uses the existing profile page when no business page is granted', async () => {

@@ -35,11 +35,11 @@ const maxPasswordBytes = 72
 
 func passwordPolicyFromContext(ctx context.Context) passwordPolicy {
 	return passwordPolicy{
-		MinLength:        systemconfig.Config().RuntimeInt(ctx, "security.password.minLength", 10),
-		RequireUppercase: systemconfig.Config().RuntimeBool(ctx, "security.password.requireUppercase", true),
-		RequireLowercase: systemconfig.Config().RuntimeBool(ctx, "security.password.requireLowercase", true),
-		RequireNumber:    systemconfig.Config().RuntimeBool(ctx, "security.password.requireNumber", true),
-		RequireSpecial:   systemconfig.Config().RuntimeBool(ctx, "security.password.requireSpecial", true),
+		MinLength:        systemconfig.Config().RuntimeInt(ctx, "security.password.minLength", 8),
+		RequireUppercase: systemconfig.Config().RuntimeBool(ctx, "security.password.requireUppercase", false),
+		RequireLowercase: systemconfig.Config().RuntimeBool(ctx, "security.password.requireLowercase", false),
+		RequireNumber:    systemconfig.Config().RuntimeBool(ctx, "security.password.requireNumber", false),
+		RequireSpecial:   systemconfig.Config().RuntimeBool(ctx, "security.password.requireSpecial", false),
 	}
 }
 

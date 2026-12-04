@@ -11,33 +11,13 @@ import { accessRoutes, coreRouteNames } from '#/router/routes';
 import { useAuthStore } from '#/store';
 
 import { generateAccess } from './access';
+import { accountSetupRoute } from './account-setup';
 import {
   canOpenPage,
   decodeInAppPath,
   resolveAccessibleHomePath,
   resolveLoginRedirect,
 } from './login-landing';
-
-const FORCE_PASSWORD_PATH = '/profile';
-const FORCE_PASSWORD_QUERY = { forcePassword: '1', tab: 'password' };
-const FORCE_MFA_QUERY = { forceMfa: '1', tab: 'security' };
-
-/**
- * 必须先处理的账号要求：初始密码要先修改，租户要求二次验证时要先绑定。只放行个人中心，后端同样拦截其他接口。
- */
-export function forcedProfileRoute(
-  userInfo: null | undefined | { mfaSetupRequired?: boolean; mustChangePassword?: boolean },
-  toPath: string,
-) {
-  if (toPath === FORCE_PASSWORD_PATH) return null;
-  if (userInfo?.mustChangePassword) {
-    return { path: FORCE_PASSWORD_PATH, query: FORCE_PASSWORD_QUERY, replace: true };
-  }
-  if (userInfo?.mfaSetupRequired) {
-    return { path: FORCE_PASSWORD_PATH, query: FORCE_MFA_QUERY, replace: true };
-  }
-  return null;
-}
 
 /**
  * 通用守卫配置
@@ -132,7 +112,7 @@ function setupAccessGuard(router: Router) {
 
     // 是否已经生成过动态路由
     if (accessStore.isAccessChecked) {
-      const forced = forcedProfileRoute(userStore.userInfo, to.path);
+      const forced = accountSetupRoute(userStore.userInfo, to.path);
       if (forced) {
         return forced;
       }
@@ -185,7 +165,7 @@ function setupAccessGuard(router: Router) {
       preferences.app.defaultHomePath,
     );
     userStore.setUserInfo({ ...userInfo, homePath });
-    const forced = forcedProfileRoute(userInfo, to.path);
+    const forced = accountSetupRoute(userInfo, to.path);
     if (forced) {
       return forced;
     }

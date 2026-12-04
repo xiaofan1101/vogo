@@ -8,12 +8,31 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
+	"vogo/internal/bizctx"
+	"vogo/internal/consts"
 	"vogo/internal/model"
 	"vogo/internal/tenancy"
+	"vogo/utility"
 )
+
+// requirePlatformPasswordRules 让平台要求更严的密码规则（新装系统的默认值偏宽松），测试结束恢复默认。
+func requirePlatformPasswordRules(t *testing.T) {
+	t.Helper()
+	platform := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: utility.GenID()})
+	keys := []string{"security.password.minLength", "security.password.requireUppercase"}
+	if err := Config().SaveSettings(platform, model.ConfigSaveInput{Values: map[string]string{keys[0]: "10", keys[1]: "true"}}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := Config().SaveSettings(platform, model.ConfigSaveInput{Reset: keys}); err != nil {
+			t.Errorf("restore platform password rules: %v", err)
+		}
+	})
+}
 
 // 租户只能把安全配置改得更严、把成本配置改得更小，放宽时整页拒绝。
 func TestTenantSettingsCannotLoosenPlatformLimitsPostgres(t *testing.T) {
+	requirePlatformPasswordRules(t)
 	ctx, tenantID := tenantConfigContext(t)
 	for key, value := range map[string]string{
 		"security.password.minLength":        "8",
@@ -42,6 +61,7 @@ func TestTenantSettingsCannotLoosenPlatformLimitsPostgres(t *testing.T) {
 
 // 平台收紧后，租户之前保存的宽松值按平台的值生效，设置页显示生效值和平台要求。
 func TestPlatformLimitsApplyToSavedTenantValuesPostgres(t *testing.T) {
+	requirePlatformPasswordRules(t)
 	ctx, tenantID := tenantConfigContext(t)
 	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		for key, value := range map[string]string{"upload.maxSizeMb": "500", "security.password.requireUppercase": "false"} {

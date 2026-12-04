@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"vogo/internal/inputerror"
+	"vogo/internal/observability"
 )
 
 // Kind 是配置值的类型，决定页面控件和保存时的校验。
@@ -26,6 +27,8 @@ const (
 	KindGalleryImage Kind = "gallery-image"
 	// KindMarkdown 是较长的 Markdown 正文，如用户协议和隐私政策。
 	KindMarkdown Kind = "markdown"
+	// KindSecret 是密钥、令牌这类敏感值：加密保存，页面和变更记录只显示是否设置，不显示内容；「清除」（恢复默认）即删除。
+	KindSecret Kind = "secret"
 )
 
 const (
@@ -131,6 +134,13 @@ var definitions = []Definition{
 
 	{Key: "monitor.slowRequestThresholdMs", Group: "monitor", Name: "慢请求阈值毫秒", Remark: "服务监控中判定慢请求的耗时阈值", Kind: KindNumber, Default: "1000", Min: 100, Max: 60000, Inherit: true},
 	{Key: "monitor.telemetryRetentionDays", Group: "monitor", Name: "遥测保留天数", Remark: "请求聚合桶和宿主机采样保留天数", Kind: KindNumber, Default: "30", Min: 1, Max: 365, Inherit: true, TenantLimit: LimitAtMostPlatform},
+	{Key: MetricsEnabledKey, Group: "monitor", Name: "开启指标端点", Remark: "供 Prometheus 抓取请求数、耗时、Go 运行时和进程指标（路径 /metrics），保存后立即生效", Kind: KindBool, Default: strconv.FormatBool(observability.DefaultSettings().Metrics.Enabled), Platform: true},
+	{Key: MetricsAddressKey, Group: "monitor", Name: "指标端点监听地址", Remark: "host:port。只让本机 Prometheus 抓取时用 127.0.0.1；让其他机器抓取时填内网地址，并设置指标访问令牌", Kind: KindString, Default: observability.DefaultMetricsAddress, Required: true, Platform: true, check: checkMetricsAddress},
+	{Key: MetricsTokenKey, Group: "monitor", Name: "指标访问令牌", Remark: "抓取时带 Authorization: Bearer <令牌>，至少 32 个字符；监听地址不是本机时必填。加密保存，页面不显示内容；留空表示不修改，点「清除」删除", Kind: KindSecret, Platform: true, check: checkMetricsToken},
+	{Key: TracingEnabledKey, Group: "monitor", Name: "开启链路追踪", Remark: "把抽样到的请求链路发给本机的 OpenTelemetry Collector 或 Jaeger，保存后立即生效", Kind: KindBool, Default: strconv.FormatBool(observability.DefaultSettings().Tracing.Enabled), Platform: true},
+	{Key: TracingEndpointKey, Group: "monitor", Name: "链路上报地址", Remark: "OTLP/HTTP 地址，http:// 或 https:// 开头", Kind: KindString, Default: observability.DefaultTracingEndpoint, Required: true, Platform: true, check: checkTracingEndpoint},
+	{Key: TracingSamplePercentKey, Group: "monitor", Name: "链路采样百分比", Remark: "按请求抽样的比例，100 表示记录全部请求；比例越高越容易查到问题，收集程序的存储和服务开销也越大", Kind: KindNumber, Default: strconv.Itoa(observability.DefaultSamplePercent), Min: 0, Max: 100, Platform: true},
+	{Key: TracingServiceNameKey, Group: "monitor", Name: "链路追踪服务名", Remark: "在链路追踪和指标里标识本服务；指标里的服务名在第一次开启指标端点后要重启服务才会更新", Kind: KindString, Default: observability.DefaultServiceName, Required: true, Platform: true},
 
 	{Key: "member.checkinPoints", Group: "member", Name: "每日签到积分", Remark: "会员每日首次签到奖励积分", Kind: KindNumber, Default: "1", Min: 0, Max: 100000, Inherit: true},
 	{Key: MemberAccessTokenExpireMinutesKey, Group: "member", Name: "会员登录有效分钟数", Remark: "官网会员登录后的有效时间", Kind: KindNumber, Default: "120", Min: 5, Max: 1440, Inherit: true, TenantLimit: LimitAtMostPlatform},
@@ -234,6 +244,14 @@ func (d Definition) validateKind(value string) error {
 	case KindColor:
 		if value != "" && !colorPattern.MatchString(value) {
 			return inputerror.Invalid(d.Name + "必须是 #RRGGBB 格式的颜色")
+		}
+	case KindSecret:
+		// 页面上留空表示不修改，不会提交空值；清除走恢复默认。
+		if value == "" {
+			return inputerror.Invalid(d.Name + "不能保存为空；要删除请点「清除」")
+		}
+		if len([]rune(value)) > maxConfigStringLength {
+			return inputerror.Invalid(d.Name + "不能超过 " + strconv.Itoa(maxConfigStringLength) + " 个字符")
 		}
 	case KindGalleryImage:
 		if value != "" {

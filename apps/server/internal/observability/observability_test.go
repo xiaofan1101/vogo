@@ -11,7 +11,6 @@ import (
 
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/net/ghttp"
-	"go.opentelemetry.io/otel"
 )
 
 // otlpReceiver 记录收到的 OTLP/HTTP 请求体（protobuf 里的字符串是原样字节，可以直接查找）。
@@ -39,21 +38,14 @@ func (o *otlpReceiver) received() []byte {
 	return bytes.Join(o.bodies, nil)
 }
 
-// 端到端：按配置开启链路追踪，真实的 GoFrame 请求经 OTLP/HTTP 发出，退出时发完剩余 span，发出的内容里没有敏感值。
+// 端到端：按设置开启链路追踪，真实的 GoFrame 请求经 OTLP/HTTP 发出，退出时发完剩余 span，发出的内容里没有敏感值。
 func TestStartExportsRedactedSpansOverOTLPAndFlushesOnStop(t *testing.T) {
 	receiver := &otlpReceiver{}
 	collector := httptest.NewServer(receiver)
 	t.Cleanup(collector.Close)
-	useConfig(t, "tracing:\n  enabled: true\n  sampleRatio: 1\n  endpoint: \""+collector.URL+"/v1/traces\"\n", "")
-	previousProvider, previousPropagator, previousHandler := otel.GetTracerProvider(), otel.GetTextMapPropagator(), otel.GetErrorHandler()
-	t.Cleanup(func() {
-		otel.SetTracerProvider(previousProvider)
-		otel.SetTextMapPropagator(previousPropagator)
-		otel.SetErrorHandler(previousHandler)
-	})
-
-	stop, err := Start(context.Background())
-	if err != nil {
+	r := newTestRuntime(t)
+	useSwitchTracer(t, r)
+	if err := r.apply(context.Background(), tracingOn(collector.URL+"/v1/traces", 100)); err != nil {
 		t.Fatal(err)
 	}
 	address := startTestServer(t, func(s *ghttp.Server) {
@@ -65,7 +57,7 @@ func TestStartExportsRedactedSpansOverOTLPAndFlushesOnStop(t *testing.T) {
 		"Authorization": {"Bearer secret-jwt"},
 		"Cookie":        {"session=secret-cookie"},
 	})
-	stop()
+	r.shutdown(context.Background())
 
 	body := receiver.received()
 	if !bytes.Contains(body, []byte("/api/v1/member/login")) {

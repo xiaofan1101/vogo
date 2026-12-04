@@ -13,7 +13,6 @@ import (
 	"github.com/gogf/gf/v2/os/gcfg"
 
 	"vogo/internal/configenv"
-	"vogo/internal/observability"
 )
 
 // deploy/ 是生产部署文件（相对本包目录在仓库根的 deploy/）。生产配置模板只放非敏感项，密钥全部由环境变量注入；
@@ -164,31 +163,6 @@ func TestDeployConfigTemplatePassesProductionChecks(t *testing.T) {
 		}))
 		if err = validateServiceStartupConfig(context.Background(), "product"); err != nil {
 			t.Fatalf("部署模板 deploy/%s 加环境变量密钥未通过生产启动检查: %v", name, err)
-		}
-	}
-}
-
-// 物理机模板开启只监听本机的指标端点（本机 Prometheus 抓取，不需要令牌）、关闭链路追踪；Docker 模板两项都关闭：
-// 容器里的回环地址宿主机访问不到。两份模板都要通过启动时的指标与链路追踪配置检查。
-func TestDeployConfigTemplatesConfigureObservability(t *testing.T) {
-	t.Setenv(observability.MetricsTokenEnv, "")
-	previous := g.Cfg().GetAdapter()
-	t.Cleanup(func() { g.Cfg().SetAdapter(previous) })
-	for name, wantMetrics := range map[string]bool{
-		"config.example.yaml":                           false,
-		filepath.Join("systemd", "config.example.yaml"): true,
-	} {
-		adapter, err := gcfg.NewAdapterContent(string(readDeployFile(t, name)))
-		if err != nil {
-			t.Fatal(err)
-		}
-		g.Cfg().SetAdapter(adapter)
-		config, err := observability.LoadConfig(context.Background())
-		if err != nil {
-			t.Fatalf("deploy/%s 未通过指标与链路追踪配置检查: %v", name, err)
-		}
-		if config.Metrics.Enabled != wantMetrics || config.Tracing.Enabled {
-			t.Errorf("deploy/%s metrics.enabled=%t tracing.enabled=%t, want %t/false", name, config.Metrics.Enabled, config.Tracing.Enabled, wantMetrics)
 		}
 	}
 }

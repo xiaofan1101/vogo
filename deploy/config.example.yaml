@@ -221,16 +221,3 @@ logger:
   rotateBackupExpire: "30d"
   rotateBackupCompress: 9
   rotateCheckInterval: "1h"
-
-metrics:
-  # Prometheus 指标端点。Docker 方案保持关闭：容器里的 127.0.0.1 在宿主机上访问不到，docker-compose.yml
-  # 也没有映射端口、没有传入 VOGO_METRICS_TOKEN（监听非回环地址时必填）。物理机方案见 README.md 15.13。
-  enabled: false
-  address: "127.0.0.1:9464"
-
-tracing:
-  # OpenTelemetry 链路追踪，默认关闭；开启时 endpoint 填 Collector 在容器网络里的 OTLP/HTTP 地址。
-  enabled: false
-  endpoint: "http://127.0.0.1:4318/v1/traces"
-  sampleRatio: 0.1
-  serviceName: "vogo-server"

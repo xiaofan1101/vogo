@@ -18,6 +18,11 @@ describe('config change history', () => {
     expect(configChangeValue('5')).toBe('5');
   });
 
+  it('shows only whether a secret was set, never its content', () => {
+    expect(configChangeValue('', true)).toBe('system.texts.secretConfigured');
+    expect(configChangeValue(null, true)).toBe('system.texts.secretNotSet');
+  });
+
   it('opens the change history from the settings page', () => {
     const api = readSource('../../api/system/config.ts');
     const page = readSource('../system/config/index.vue');

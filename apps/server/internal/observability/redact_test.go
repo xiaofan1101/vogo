@@ -68,7 +68,7 @@ func eventAttribute(span tracetest.SpanStub, event string, key attribute.Key) (s
 
 // 按 GoFrame v2.10.4 源码里的键名构造数据库、Redis、HTTP 客户端的 span（这几类不需要真实连接）。
 func TestRedactingExporterRemovesSecretsFromFrameworkSpans(t *testing.T) {
-	provider, exporter := newTestTracerProvider(t, 1)
+	provider, exporter := newTestTracerProvider(t, 100)
 	tracer := provider.Tracer("test")
 	ctx, request := tracer.Start(context.Background(), "/api/v1/member/password", trace.WithSpanKind(trace.SpanKindServer))
 
@@ -137,7 +137,7 @@ func TestRedactingExporterRemovesSecretsFromFrameworkSpans(t *testing.T) {
 
 // 真实的 GoFrame HTTP Server：请求头、Cookie、查询参数、baggage、响应头和错误详情都会写进 span。
 func TestRedactingExporterRemovesSecretsFromHTTPServerSpans(t *testing.T) {
-	provider, exporter := newTestTracerProvider(t, 1)
+	provider, exporter := newTestTracerProvider(t, 100)
 	previousProvider, previousPropagator := otel.GetTracerProvider(), otel.GetTextMapPropagator()
 	otel.SetTracerProvider(provider)
 	otel.SetTextMapPropagator(outboundTraceContext{})

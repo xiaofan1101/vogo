@@ -2,6 +2,7 @@ package config
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"strings"
 	"time"
@@ -58,6 +59,10 @@ func (s *sConfig) RuntimeValueForTenantTx(ctx context.Context, tx gdb.TX, tenant
 	tenantId = bizctx.NormalizeTenantID(tenantId)
 	if tenantId != consts.DefaultTenantId && IsPlatformConfigKey(key) {
 		return s.platformRuntimeValue(ctx, key)
+	}
+	// 密文配置库里存的是密文，不经通用读取返回；各自的读取方解密（见 ObservabilitySettings）。
+	if def, ok := DefinitionFor(key); ok && def.Kind == KindSecret {
+		return "", false, nil
 	}
 	// 套餐不允许自定义品牌时，租户自己的品牌设置不生效，使用平台的品牌。
 	if def, ok := DefinitionFor(key); ok && def.Group == BrandGroup && tenantId != consts.DefaultTenantId {
@@ -212,7 +217,7 @@ func (s *sConfig) RuntimeInt64ForTenant(ctx context.Context, tenantId, key strin
 	return fallback
 }
 
-// runtimeRefreshInterval 决定平台修改时区、日志模块等进程级配置后，其他节点最迟多久生效。
+// runtimeRefreshInterval 决定平台修改时区、日志模块、指标与链路追踪等进程级配置后，其他节点最迟多久生效（保存的节点立即生效）。
 const runtimeRefreshInterval = time.Minute
 
 // StartRuntimeRefresh 在当前节点后台周期性重新应用进程级配置，ctx 结束时停止。
@@ -233,8 +238,9 @@ func (s *sConfig) StartRuntimeRefresh(ctx context.Context) {
 	}()
 }
 
+// ApplyRuntime 应用进程级配置：系统时区，以及指标端点和链路追踪。启动时和每次定时刷新时调用。
 func (s *sConfig) ApplyRuntime(ctx context.Context) error {
-	return s.applySystemTimezone(ctx)
+	return errors.Join(s.applySystemTimezone(ctx), s.applyObservability(ctx))
 }
 
 func (s *sConfig) applySystemTimezone(ctx context.Context) error {
@@ -257,6 +263,8 @@ func (s *sConfig) ApplyRuntimeChange(ctx context.Context, key string) error {
 	case RequestMaxBodyMbKey, UploadMaxSizeMbKey:
 		refreshBodyLimits()
 		return nil
+	case MetricsEnabledKey, MetricsAddressKey, MetricsTokenKey, TracingEnabledKey, TracingEndpointKey, TracingSamplePercentKey, TracingServiceNameKey:
+		return s.applyObservability(ctx)
 	default:
 		return nil
 	}

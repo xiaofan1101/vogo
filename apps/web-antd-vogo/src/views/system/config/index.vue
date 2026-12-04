@@ -14,6 +14,7 @@ import { $t } from '#/locales';
 import { isPreviewableImage } from '../../cms/site/section-schema';
 import ConfigChanges from './changes.vue';
 import { configGroupTitle, configHint, configLabel, configOptionLabel } from './config-labels';
+import ObservabilityStatus from './observability-status.vue';
 
 defineOptions({ name: 'ConfigManagement' });
 
@@ -38,6 +39,7 @@ const loading = ref(false);
 const changesOpen = ref(false);
 const savingAll = ref(false);
 const settings = ref<ConfigApi.Setting[]>([]);
+const observability = ref<ConfigApi.ObservabilityStatus | null>(null);
 const activeGroupKey = ref('');
 const savedState = ref<Record<string, string>>({});
 const formState = reactive<Record<string, string>>({});
@@ -72,8 +74,28 @@ const changedValues = computed(() =>
 
 const isDirty = computed(() => Object.keys(changedValues.value).length > 0);
 
+const SECRET_TAGS = {
+  set: { color: 'blue', text: 'system.texts.secretConfigured' },
+  unset: { color: 'default', text: 'system.texts.secretNotSet' },
+};
+
 function sourceTag(item: ConfigApi.Setting) {
+  if (item.kind === 'secret') {
+    return item.secretSet ? SECRET_TAGS.set : SECRET_TAGS.unset;
+  }
   return SOURCE_TAGS[item.source];
+}
+
+function restoreLabel(item: ConfigApi.Setting): string {
+  if (item.kind === 'secret') return 'system.texts.clearSecret';
+  return item.inherit ? 'system.texts.restoreInheritance' : 'system.texts.restoreDefault';
+}
+
+function restoreConfirm(item: ConfigApi.Setting): string {
+  if (item.kind === 'secret') return 'system.texts.clearSecretConfirm';
+  return item.inherit
+    ? 'system.texts.restoreInheritanceConfirm'
+    : 'system.texts.restoreDefaultConfirm';
 }
 
 function resetLocalChanges() {
@@ -85,6 +107,7 @@ async function loadData() {
   try {
     const data = await getConfigSettingsApi();
     settings.value = data.items;
+    observability.value = data.observability ?? null;
     savedState.value = Object.fromEntries(data.items.map((item) => [item.key, item.value]));
     resetLocalChanges();
     if (!configGroups.value.some((group) => group.group === activeGroupKey.value)) {
@@ -108,11 +131,7 @@ async function saveAllGroups() {
 
 function restoreSetting(item: ConfigApi.Setting) {
   Modal.confirm({
-    content: $t(
-      item.inherit
-        ? 'system.texts.restoreInheritanceConfirm'
-        : 'system.texts.restoreDefaultConfirm',
-    ),
+    content: $t(restoreConfirm(item)),
     title: configLabel(item.key, item.name),
     async onOk() {
       // 只恢复这一项；其他还没保存的修改在重新加载后放回表单。
@@ -256,6 +275,10 @@ onBeforeRouteLeave((_to, _from, next) => {
             class="system-config-form"
             layout="vertical"
           >
+            <ObservabilityStatus
+              v-if="activeGroup.group === 'monitor' && observability"
+              :status="observability"
+            />
             <a-form-item
               v-for="item in activeGroup.items"
               :key="item.key"
@@ -274,13 +297,7 @@ onBeforeRouteLeave((_to, _from, next) => {
                     type="link"
                     @click="restoreSetting(item)"
                   >
-                    {{
-                      $t(
-                        item.inherit
-                          ? 'system.texts.restoreInheritance'
-                          : 'system.texts.restoreDefault',
-                      )
-                    }}
+                    {{ $t(restoreLabel(item)) }}
                   </a-button>
                 </span>
               </template>
@@ -315,6 +332,20 @@ onBeforeRouteLeave((_to, _from, next) => {
                 "
                 :value="formState[item.key]"
                 @change="(value: string) => (formState[item.key] = value)"
+              />
+              <!-- 密文只显示是否设置；输入的新值保存后替换，留空不提交。 -->
+              <a-input-password
+                v-else-if="item.kind === 'secret'"
+                v-model:value="formState[item.key]"
+                autocomplete="new-password"
+                :disabled="item.locked"
+                :placeholder="
+                  $t(
+                    item.secretSet
+                      ? 'system.texts.secretSetPlaceholder'
+                      : 'system.texts.secretNotSetPlaceholder',
+                  )
+                "
               />
               <a-textarea
                 v-else-if="item.kind === 'textarea'"

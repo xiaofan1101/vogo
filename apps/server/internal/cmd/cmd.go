@@ -49,13 +49,9 @@ var (
 				g.Log().Errorf(ctx, "启动配置校验失败 error=%s", safelog.DiagnosticError(err))
 				return err
 			}
-			// 指标端点和链路追踪在其他启动步骤之前开启，Server 退出（含后续启动步骤失败）时关闭并发完剩余 span。
-			stopObservability, err := observability.Start(ctx)
-			if err != nil {
-				g.Log().Errorf(ctx, "启动指标与链路追踪失败 error=%s", safelog.DiagnosticError(err))
-				return err
-			}
-			defer stopObservability()
+			// 指标端点和链路追踪按后台「系统配置 → 监控」开启：数据库可用后由 ApplyRuntime 应用，之后随定时刷新和保存生效。
+			// Server 退出（含后续启动步骤失败）时关闭指标端点、发完剩余 span。
+			defer observability.Start(ctx)()
 			if err := verifyDatabaseVersion(ctx, gmode.Mode()); err != nil {
 				g.Log().Errorf(ctx, "数据库版本核对失败 error=%s", safelog.DiagnosticError(err))
 				return err

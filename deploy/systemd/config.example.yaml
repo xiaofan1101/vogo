@@ -228,18 +228,3 @@ logger:
   rotateBackupExpire: "30d"
   rotateBackupCompress: 9
   rotateCheckInterval: "1h"
-
-metrics:
-  # Prometheus 指标端点 GET /metrics（本机 Prometheus 抓取），只监听本机，不经过 Caddy/Nginx，不需要令牌。
-  # 由其他机器抓取时改成内网地址，并在 vogo.env 设置 VOGO_METRICS_TOKEN（至少 32 个字符）、防火墙只放行 Prometheus。
-  # 说明见 README.md「15.13 监控与链路追踪」。
-  enabled: true
-  address: "127.0.0.1:9464"
-
-tracing:
-  # OpenTelemetry 链路追踪，默认关闭。开启前先在本机运行 OpenTelemetry Collector 或 Jaeger（OTLP/HTTP 4318 端口）。
-  enabled: false
-  endpoint: "http://127.0.0.1:4318/v1/traces"
-  # 按 traceId 抽样的请求比例，0 到 1。
-  sampleRatio: 0.1
-  serviceName: "vogo-server"

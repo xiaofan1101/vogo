@@ -2,6 +2,7 @@ package observability
 
 import (
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"io"
 	"net"
@@ -221,20 +222,6 @@ func TestMetricsEndpointServesPrometheusTextOnlyAtMetricsPath(t *testing.T) {
 	}
 }
 
-func TestStartMetricsFailsWhenTheAddressIsTaken(t *testing.T) {
-	occupied, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = occupied.Close() })
-
-	_, err = startMetrics(context.Background(), MetricsConfig{Enabled: true, Address: occupied.Addr().String()}, resource.Empty())
-
-	if err == nil || !strings.Contains(err.Error(), "监听") {
-		t.Fatalf("startMetrics() error = %v, want a listen error", err)
-	}
-}
-
 // serveTestMetrics 在随机端口上提供与生产相同的 Registry（Go 运行时、进程指标），返回 /metrics 的地址。
 func serveTestMetrics(t *testing.T, token string) string {
 	t.Helper()
@@ -247,7 +234,8 @@ func serveTestMetrics(t *testing.T, token string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := serveMetrics(context.Background(), listener, token, registry)
+	digest := tokenDigest(token)
+	server := serveMetrics(context.Background(), listener, func() *[sha256.Size]byte { return digest }, registry)
 	t.Cleanup(func() { _ = server.Close() })
 	return "http://" + listener.Addr().String() + metricsPath
 }

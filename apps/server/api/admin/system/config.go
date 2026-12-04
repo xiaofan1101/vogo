@@ -1,6 +1,9 @@
 package system
 
-import "github.com/gogf/gf/v2/frame/g"
+import (
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
+)
 
 // ConfigSettingsReq 读取当前租户在系统配置页可维护的配置
 type ConfigSettingsReq struct {
@@ -29,11 +32,39 @@ type ConfigSetting struct {
 	PlatformValue string `json:"platformValue"`
 	// Locked 为 true 时当前套餐不允许租户修改这一项（品牌设置），Value 是平台的值。
 	Locked bool `json:"locked"`
+	// SecretSet 为 true 时密文配置（kind 为 secret）已经设置；密文配置的 value 总是空，不返回内容。
+	SecretSet bool `json:"secretSet"`
 }
 
 // ConfigSettingsRes 系统配置
 type ConfigSettingsRes struct {
 	Items []ConfigSetting `json:"items"`
+	// Observability 是处理本次请求的服务进程里，指标端点和链路追踪的实际状态；只返回给平台，租户为 null。
+	Observability *ObservabilityStatus `json:"observability"`
+}
+
+// ObservabilityStatus 指标端点和链路追踪的实际状态
+type ObservabilityStatus struct {
+	Metrics MetricsEndpointStatus `json:"metrics"`
+	Tracing TracingExportStatus   `json:"tracing"`
+}
+
+// MetricsEndpointStatus 指标端点的实际状态；error 是最近一次按配置开启或换地址失败的原因，失败时保留原来的端点。
+type MetricsEndpointStatus struct {
+	Running       bool   `json:"running"`
+	Address       string `json:"address"`
+	TokenRequired bool   `json:"tokenRequired"`
+	Error         string `json:"error"`
+}
+
+// TracingExportStatus 链路追踪的实际状态；collector 只含上报地址的协议和主机，lastExportError 是开启后最近一次发送失败的原因。
+type TracingExportStatus struct {
+	Running           bool        `json:"running"`
+	Collector         string      `json:"collector"`
+	SamplePercent     int         `json:"samplePercent"`
+	Error             string      `json:"error"`
+	LastExportError   string      `json:"lastExportError"`
+	LastExportErrorAt *gtime.Time `json:"lastExportErrorAt"`
 }
 
 // ConfigSaveReq 在一个事务里保存整页配置，任一项无效时全部不写入
@@ -63,6 +94,8 @@ type ConfigChangeItem struct {
 	Name     string  `json:"name"`
 	OldValue *string `json:"oldValue"`
 	NewValue *string `json:"newValue"`
+	// Secret 为 true 时是密文配置：oldValue、newValue 为空串表示「已设置」，不记内容。
+	Secret bool `json:"secret"`
 }
 
 // ConfigChangeListRes 系统配置变更记录响应

@@ -38,6 +38,21 @@ describe('config hints', () => {
     expect(configHint({ ...base, remark: '留空表示不限制' })).toBe('留空表示不限制');
   });
 
+  it('shows a number default as the number, not as a same-valued option label', () => {
+    // 10、30 也是锁屏轮播间隔的选项值（显示为「10 秒」），数字配置的默认值不能套用它们。
+    expect(configHint({ ...base, defaultValue: '30', kind: 'number', max: 365, min: 1 })).toBe(
+      'system.texts.configDefault:30；system.texts.configRange:1,365',
+    );
+    expect(
+      configHint({
+        ...base,
+        defaultValue: '10',
+        key: 'lockScreen.intervalSeconds',
+        kind: 'select',
+      }),
+    ).toBe('system.texts.configDefault:system.texts.lockScreenInterval10');
+  });
+
   it('states what the platform requires of the tenant', () => {
     expect(
       configHint({ ...base, kind: 'number', limit: 'max', max: 100, min: 1, platformValue: '100' }),

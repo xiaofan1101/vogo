@@ -26,6 +26,17 @@ func recordConfigChangesTx(ctx context.Context, tx gdb.TX, tenant string, in mod
 	}
 	for key, value := range in.Values {
 		old, customized := previous[key]
+		if def, _ := DefinitionFor(key); def.Kind == KindSecret {
+			// 密文配置只记「已设置」（空串），不记内容；每次提交都是新值，总是记一条。
+			change := do.SysConfigChange{NewValue: ""}
+			if customized {
+				change.OldValue = ""
+			}
+			if err := insertConfigChangeTx(ctx, tx, tenant, key, change); err != nil {
+				return err
+			}
+			continue
+		}
 		if customized && old == value {
 			continue
 		}
@@ -41,6 +52,9 @@ func recordConfigChangesTx(ctx context.Context, tx gdb.TX, tenant string, in mod
 		old, customized := previous[key]
 		if !customized {
 			continue
+		}
+		if def, _ := DefinitionFor(key); def.Kind == KindSecret {
+			old = ""
 		}
 		if err := insertConfigChangeTx(ctx, tx, tenant, key, do.SysConfigChange{OldValue: old}); err != nil {
 			return err
@@ -86,6 +100,7 @@ func (s *sConfig) Changes(ctx context.Context, in model.ConfigChangeListInput) (
 			output.Items = append(output.Items, model.ConfigChangeItem{
 				AuditInfo: model.AuditInfo{CreatedBy: row.CreatedBy, CreatedAt: row.CreatedAt},
 				Id:        row.Id, Key: row.ConfigKey, Name: def.Name, OldValue: row.OldValue, NewValue: row.NewValue,
+				Secret: def.Kind == KindSecret,
 			})
 		}
 		return audituser.Fill(ctx, tenant, output.Items, func(item *model.ConfigChangeItem) *model.AuditInfo {

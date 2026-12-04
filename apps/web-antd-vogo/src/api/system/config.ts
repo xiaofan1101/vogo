@@ -12,6 +12,7 @@ export namespace ConfigApi {
     | 'image'
     | 'markdown'
     | 'number'
+    | 'secret'
     | 'select'
     | 'string'
     | 'textarea';
@@ -37,6 +38,38 @@ export namespace ConfigApi {
     platformValue: string;
     /** 当前套餐不允许租户修改这一项（品牌设置），显示的是平台的值。 */
     locked: boolean;
+    /** 密文配置（kind 为 secret）是否已设置；密文配置的 value 总是空，不返回内容。 */
+    secretSet: boolean;
+  }
+
+  /** 指标端点的实际状态；error 是最近一次按配置开启或换地址失败的原因，失败时保留原来的端点。 */
+  export interface MetricsEndpointStatus {
+    running: boolean;
+    address: string;
+    tokenRequired: boolean;
+    error: string;
+  }
+
+  /** 链路追踪的实际状态；collector 只含上报地址的协议和主机。 */
+  export interface TracingExportStatus {
+    running: boolean;
+    collector: string;
+    samplePercent: number;
+    error: string;
+    /** 开启后最近一次发送失败的原因和时间。 */
+    lastExportError: string;
+    lastExportErrorAt: null | string;
+  }
+
+  /** 处理本次请求的服务进程里，指标端点和链路追踪的实际状态；只返回给平台。 */
+  export interface ObservabilityStatus {
+    metrics: MetricsEndpointStatus;
+    tracing: TracingExportStatus;
+  }
+
+  export interface SettingsResult {
+    items: Setting[];
+    observability: null | ObservabilityStatus;
   }
 
   /** 一次配置变更；oldValue 为 null 表示修改前使用默认值或平台值，newValue 为 null 表示恢复默认 */
@@ -46,6 +79,8 @@ export namespace ConfigApi {
     name: string;
     oldValue: null | string;
     newValue: null | string;
+    /** 密文配置：oldValue、newValue 为空串表示已设置，不记内容。 */
+    secret: boolean;
   }
   export interface SaveParams {
     values: Record<string, string>;
@@ -56,7 +91,7 @@ export namespace ConfigApi {
 
 /** 获取系统配置 */
 export async function getConfigSettingsApi() {
-  return requestClient.get<{ items: ConfigApi.Setting[] }>('/admin/config/settings');
+  return requestClient.get<ConfigApi.SettingsResult>('/admin/config/settings');
 }
 
 /** 保存系统配置；任一项无效时整页都不保存 */

@@ -249,6 +249,8 @@ type ConfigSetting struct {
 	PlatformValue string
 	// Locked 表示当前套餐不允许租户修改这一项（品牌设置），显示的是平台的值。
 	Locked bool
+	// SecretSet 表示密文配置已经设置；密文配置的 Value 总是空，不返回内容。
+	SecretSet bool
 }
 
 // ConfigSaveInput 一次保存整页配置；Reset 中的配置删除租户自己的值，恢复继承或默认值。
@@ -272,6 +274,8 @@ type ConfigChangeItem struct {
 	Name     string
 	OldValue *string
 	NewValue *string
+	// Secret 表示这是密文配置：OldValue、NewValue 为空串表示「已设置」，不记内容。
+	Secret bool
 }
 
 type ConfigChangeListOutput struct {

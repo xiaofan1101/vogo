@@ -14467,6 +14467,9 @@
             "nullable": true,
             "type": "string"
           },
+          "secret": {
+            "type": "boolean"
+          },
           "updatedAt": {
             "type": "string"
           },
@@ -14585,6 +14588,9 @@
           "remark": {
             "type": "string"
           },
+          "secretSet": {
+            "type": "boolean"
+          },
           "source": {
             "type": "string"
           },
@@ -14605,6 +14611,14 @@
               "$ref": "#/components/schemas/admin.system.ConfigSetting"
             },
             "type": "array"
+          },
+          "observability": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/admin.system.ObservabilityStatus"
+              }
+            ],
+            "nullable": true
           }
         },
         "type": "object"
@@ -17973,6 +17987,23 @@
         "properties": {},
         "type": "object"
       },
+      "admin.system.MetricsEndpointStatus": {
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "tokenRequired": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "admin.system.NoticeDeleteReq": {
         "properties": {
           "ids": {
@@ -19117,6 +19148,17 @@
               "$ref": "#/components/schemas/admin.system.NotificationTemplateItem"
             },
             "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.ObservabilityStatus": {
+        "properties": {
+          "metrics": {
+            "$ref": "#/components/schemas/admin.system.MetricsEndpointStatus"
+          },
+          "tracing": {
+            "$ref": "#/components/schemas/admin.system.TracingExportStatus"
           }
         },
         "type": "object"
@@ -21091,6 +21133,32 @@
       },
       "admin.system.StorageMigrationStopRes": {
         "properties": {},
+        "type": "object"
+      },
+      "admin.system.TracingExportStatus": {
+        "properties": {
+          "collector": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "lastExportError": {
+            "type": "string"
+          },
+          "lastExportErrorAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "samplePercent": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
         "type": "object"
       },
       "admin.system.UserCSVImportReq": {

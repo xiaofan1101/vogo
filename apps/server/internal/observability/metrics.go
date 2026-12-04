@@ -30,26 +30,6 @@ const (
 	metricsIdleTimeout       = 60 * time.Second
 )
 
-// startMetrics 先监听指标端点（端口被占用时启动失败），再把 GoFrame 框架指标接到专用的 Prometheus Registry。
-func startMetrics(ctx context.Context, config MetricsConfig, res *resource.Resource) (func(context.Context) error, error) {
-	registry, provider, err := newMetricsRegistry(res)
-	if err != nil {
-		return nil, err
-	}
-	listener, err := net.Listen("tcp", config.Address)
-	if err != nil {
-		return nil, errors.Join(gerror.Wrapf(err, "指标端点监听 %s 失败", config.Address), provider.Shutdown(ctx))
-	}
-	server := serveMetrics(ctx, listener, config.token, registry)
-	if err = provider.install(); err != nil {
-		return nil, errors.Join(err, server.Close(), provider.Shutdown(ctx))
-	}
-	g.Log().Infof(ctx, "Prometheus 指标端点已启动 address=%s path=%s bearerToken=%t", config.Address, metricsPath, config.token != "")
-	return func(ctx context.Context) error {
-		return errors.Join(server.Shutdown(ctx), provider.Shutdown(ctx))
-	}, nil
-}
-
 // newMetricsRegistry 创建专用 Registry（不用 prometheus 的全局默认 Registry，第三方库注册的指标不会混进来），
 // 注册 Go 运行时、进程指标和 OpenTelemetry 导出器。
 func newMetricsRegistry(res *resource.Resource) (*prometheus.Registry, *gmetricProvider, error) {
@@ -71,7 +51,8 @@ func newMetricsRegistry(res *resource.Resource) (*prometheus.Registry, *gmetricP
 }
 
 // serveMetrics 在单独的 net/http 监听上提供 GET /metrics，不挂在主 Server 上，因此不经过反向代理。
-func serveMetrics(ctx context.Context, listener net.Listener, token string, gatherer prometheus.Gatherer) *http.Server {
+// token 每次请求时取当前的令牌摘要，改令牌不用重新监听。
+func serveMetrics(ctx context.Context, listener net.Listener, token func() *[sha256.Size]byte, gatherer prometheus.Gatherer) *http.Server {
 	mux := http.NewServeMux()
 	mux.Handle("GET "+metricsPath, requireBearerToken(token, promhttp.HandlerFor(gatherer, promhttp.HandlerOpts{})))
 	server := &http.Server{
@@ -91,12 +72,13 @@ func serveMetrics(ctx context.Context, listener net.Listener, token string, gath
 
 // requireBearerToken 在设置了令牌时要求 Authorization: Bearer <令牌>。比较的是两边的 SHA-256 摘要，
 // 耗时与令牌内容和长度无关。
-func requireBearerToken(token string, next http.Handler) http.Handler {
-	if token == "" {
-		return next
-	}
-	want := sha256.Sum256([]byte(token))
+func requireBearerToken(token func() *[sha256.Size]byte, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		want := token()
+		if want == nil {
+			next.ServeHTTP(w, r)
+			return
+		}
 		presented, isBearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		got := sha256.Sum256([]byte(presented))
 		if !isBearer || subtle.ConstantTimeCompare(got[:], want[:]) != 1 {
@@ -106,4 +88,13 @@ func requireBearerToken(token string, next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// tokenDigest 返回令牌的 SHA-256 摘要，空令牌返回 nil（不校验）。
+func tokenDigest(token string) *[sha256.Size]byte {
+	if token == "" {
+		return nil
+	}
+	digest := sha256.Sum256([]byte(token))
+	return &digest
 }

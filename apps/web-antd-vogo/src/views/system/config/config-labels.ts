@@ -41,6 +41,13 @@ const CONFIG_LABELS: Record<string, string> = {
   'security.password.requireSpecial': 'system.texts.passwordMustContainASpecialCharacter',
   'monitor.slowRequestThresholdMs': 'system.texts.slowRequestThresholdMilliseconds',
   'monitor.telemetryRetentionDays': 'system.texts.telemetryRetentionDays',
+  'monitor.metricsEnabled': 'system.texts.metricsEnabled',
+  'monitor.metricsAddress': 'system.texts.metricsAddress',
+  'monitor.metricsToken': 'system.texts.metricsToken',
+  'monitor.tracingEnabled': 'system.texts.tracingEnabled',
+  'monitor.tracingEndpoint': 'system.texts.tracingEndpoint',
+  'monitor.tracingSamplePercent': 'system.texts.tracingSamplePercent',
+  'monitor.tracingServiceName': 'system.texts.tracingServiceName',
   'member.checkinPoints': 'system.texts.dailyCheckinPoints',
   'member.accessTokenExpireMinutes': 'system.texts.memberLoginValidityInMinutes',
   'commerce.offlinePaymentInstruction': 'system.texts.offlinePaymentInstruction',
@@ -160,10 +167,13 @@ export function configHint(item: ConfigHintSource): string {
   if (item.remark) parts.push(item.remark);
   // Markdown 的默认值是整篇协议模板，编辑框里就能看到，不在说明里重复。
   if (item.defaultValue !== '' && item.kind !== 'markdown') {
-    const value =
-      item.kind === 'boolean'
-        ? $t(item.defaultValue === 'true' ? 'system.texts.yes' : 'system.texts.no')
-        : configOptionLabel(item.key, item.defaultValue);
+    // 只有下拉配置的默认值换成选项名称；数字等直接显示，避免与同值的选项（如锁屏间隔「10 秒」）混淆。
+    let value = item.defaultValue;
+    if (item.kind === 'boolean') {
+      value = $t(item.defaultValue === 'true' ? 'system.texts.yes' : 'system.texts.no');
+    } else if (item.kind === 'select') {
+      value = configOptionLabel(item.key, item.defaultValue);
+    }
     parts.push($t('system.texts.configDefault', { value }));
   }
   if (item.kind === 'number' && item.max > item.min) {

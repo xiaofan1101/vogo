@@ -3,9 +3,12 @@ package system
 import (
 	"context"
 
+	"github.com/gogf/gf/v2/os/gtime"
+
 	v1 "vogo/api/admin/system"
 	commonController "vogo/internal/controller/admin/common"
 	"vogo/internal/model"
+	"vogo/internal/observability"
 	systemconfig "vogo/internal/service/system/config"
 )
 
@@ -25,10 +28,28 @@ func (c *cConfig) Settings(ctx context.Context, req *v1.ConfigSettingsReq) (res 
 			Key: item.Key, Group: item.Group, Name: item.Name, Remark: item.Remark, Kind: item.Kind,
 			Value: item.Value, DefaultValue: item.DefaultValue, Min: item.Min, Max: item.Max,
 			Options: item.Options, Inherit: item.Inherit, Source: item.Source,
-			Limit: item.Limit, PlatformValue: item.PlatformValue, Locked: item.Locked,
+			Limit: item.Limit, PlatformValue: item.PlatformValue, Locked: item.Locked, SecretSet: item.SecretSet,
 		})
 	}
-	return &v1.ConfigSettingsRes{Items: items}, nil
+	return &v1.ConfigSettingsRes{Items: items, Observability: mapObservabilityStatus(systemconfig.Config().ObservabilityStatus(ctx))}, nil
+}
+
+func mapObservabilityStatus(status *observability.Status) *v1.ObservabilityStatus {
+	if status == nil {
+		return nil
+	}
+	metrics, tracing := status.Metrics, status.Tracing
+	res := &v1.ObservabilityStatus{
+		Metrics: v1.MetricsEndpointStatus{Running: metrics.Running, Address: metrics.Address, TokenRequired: metrics.TokenRequired, Error: metrics.Error},
+		Tracing: v1.TracingExportStatus{
+			Running: tracing.Running, Collector: tracing.Collector, SamplePercent: tracing.SamplePercent,
+			Error: tracing.Error, LastExportError: tracing.LastExportError,
+		},
+	}
+	if !tracing.LastExportErrorAt.IsZero() {
+		res.Tracing.LastExportErrorAt = gtime.New(tracing.LastExportErrorAt)
+	}
+	return res
 }
 
 // Save 保存系统配置
@@ -47,7 +68,7 @@ func (c *cConfig) Changes(ctx context.Context, req *v1.ConfigChangeListReq) (res
 	for _, item := range output.Items {
 		items = append(items, v1.ConfigChangeItem{
 			AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Key: item.Key, Name: item.Name,
-			OldValue: item.OldValue, NewValue: item.NewValue,
+			OldValue: item.OldValue, NewValue: item.NewValue, Secret: item.Secret,
 		})
 	}
 	return &v1.ConfigChangeListRes{Items: items, Total: output.Total}, nil

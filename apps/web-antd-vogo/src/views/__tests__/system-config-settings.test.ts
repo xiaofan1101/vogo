@@ -6,7 +6,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import ConfigPage from '../system/config/index.vue';
 
 const api = vi.hoisted(() => ({ save: vi.fn(), settings: vi.fn() }));
-vi.mock('#/locales', () => ({ $t: (key: string) => key }));
+// 带参数的文案把参数值附在键后面，便于断言插进文案里的地址、原因等。
+vi.mock('#/locales', () => ({
+  $t: (key: string, params?: Record<string, unknown>) =>
+    params ? [key, ...Object.values(params)].join(' ') : key,
+}));
 vi.mock('vue-router', () => ({ onBeforeRouteLeave: vi.fn() }));
 vi.mock('#/composables/use-field-access', () => ({ useFieldAccess: vi.fn() }));
 vi.mock('#/components/business-data-view.vue', () => ({
@@ -258,5 +262,72 @@ describe('system config settings', () => {
       reset: [],
       values: { 'auth.singleSessionOnly': 'false' },
     });
+  });
+
+  it('never shows a secret and saves only a newly typed value', async () => {
+    const token = {
+      ...settings[0],
+      defaultValue: '',
+      group: 'monitor',
+      inherit: false,
+      key: 'monitor.metricsToken',
+      kind: 'secret',
+      name: '指标访问令牌',
+      secretSet: true,
+      source: 'custom',
+      value: '',
+    };
+    api.settings.mockResolvedValue({ items: [token] });
+    api.save.mockResolvedValue({});
+    await mountPage();
+    const input = document.querySelector<HTMLInputElement>('.system-config-form input')!;
+    expect(input.type).toBe('password');
+    expect(input.value).toBe('');
+    expect(input.placeholder).toBe('system.texts.secretSetPlaceholder');
+    expect(saveButton().disabled).toBe(true);
+    expect(document.body.textContent).toContain('system.texts.clearSecret');
+
+    input.value = 'n'.repeat(32);
+    input.dispatchEvent(new Event('input'));
+    await flush();
+    saveButton().click();
+    await flush();
+    expect(api.save).toHaveBeenCalledWith({
+      reset: [],
+      values: { 'monitor.metricsToken': 'n'.repeat(32) },
+    });
+  });
+
+  it('shows the live metrics and tracing status on the monitoring tab', async () => {
+    const enabled = {
+      ...settings[2],
+      group: 'monitor',
+      inherit: false,
+      key: 'monitor.metricsEnabled',
+      name: '开启指标端点',
+    };
+    api.settings.mockResolvedValue({
+      items: [settings[0], enabled],
+      observability: {
+        metrics: { address: '127.0.0.1:9464', error: '', running: true, tokenRequired: false },
+        tracing: {
+          collector: 'http://127.0.0.1:4318',
+          error: '',
+          lastExportError: 'connection refused',
+          lastExportErrorAt: '2026-12-04 10:00:00',
+          running: true,
+          samplePercent: 10,
+        },
+      },
+    });
+    await mountPage();
+    expect(document.querySelector('[data-test="observability-status"]')).toBeNull();
+
+    openGroup('system.texts.monitoringConfiguration');
+    await flush();
+    const status = document.querySelector('[data-test="observability-status"]')!;
+    expect(status.textContent).toContain('127.0.0.1:9464');
+    expect(status.textContent).toContain('http://127.0.0.1:4318');
+    expect(status.textContent).toContain('connection refused');
   });
 });

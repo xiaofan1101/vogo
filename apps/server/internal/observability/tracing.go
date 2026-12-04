@@ -3,48 +3,40 @@ package observability
 import (
 	"context"
 	"fmt"
-	"net/url"
+	"sync/atomic"
 
 	"github.com/gogf/gf/v2/errors/gerror"
-	"github.com/gogf/gf/v2/frame/g"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/trace"
-
-	"vogo/internal/security/safelog"
+	"go.opentelemetry.io/otel/trace/embedded"
+	"go.opentelemetry.io/otel/trace/noop"
 )
 
-// startTracing 把全局 TracerProvider 换成导出到 OTLP/HTTP 的 SDK 实现。之后 GoFrame 的 HTTP Server、数据库和 Redis
-// 会在 span 里记录详细内容，全部经 redactingExporter 脱敏后再发出。
-func startTracing(ctx context.Context, config TracingConfig, res *resource.Resource) (func(context.Context) error, error) {
-	// 鉴权请求头（厂商的 API Key 等）用 OpenTelemetry 标准环境变量 OTEL_EXPORTER_OTLP_TRACES_HEADERS 提供，导出器自动读取。
-	exporter, err := otlptracehttp.New(ctx, otlptracehttp.WithEndpointURL(config.Endpoint))
+// newTracerProvider 创建导出到 OTLP/HTTP 的 SDK provider，导出前经 redactingExporter 脱敏；采样规则见 requestSampler。
+func newTracerProvider(ctx context.Context, settings TracingSettings, res *resource.Resource) (*sdktrace.TracerProvider, *requestSampler, error) {
+	// 不传鉴权请求头：上报给本机的 OpenTelemetry Collector 或 Jaeger。
+	exporter, err := otlptracehttp.New(ctx, otlptracehttp.WithEndpointURL(settings.Endpoint))
 	if err != nil {
-		return nil, gerror.Wrap(err, "创建 OTLP 链路导出器失败")
+		return nil, nil, gerror.Wrap(err, "创建 OTLP 链路导出器失败")
 	}
-	provider := newTracerProvider(redactingExporter{next: exporter}, config.SampleRatio, res)
-	otel.SetErrorHandler(otel.ErrorHandlerFunc(func(err error) {
-		g.Log().Warningf(ctx, "OpenTelemetry 链路导出失败 error=%s", safelog.DiagnosticError(err))
-	}))
-	otel.SetTracerProvider(provider)
-	otel.SetTextMapPropagator(outboundTraceContext{})
-	g.Log().Infof(ctx, "OpenTelemetry 链路追踪已开启 collector=%s sampleRatio=%g", endpointHost(config.Endpoint), config.SampleRatio)
-	return provider.Shutdown, nil
+	provider, sampler := newSampledProvider(redactingExporter{next: exporter}, settings.SamplePercent, res)
+	return provider, sampler, nil
 }
 
-// newTracerProvider 用批量处理器导出；采样规则见 requestSampler。
-func newTracerProvider(exporter sdktrace.SpanExporter, sampleRatio float64, res *resource.Resource) *sdktrace.TracerProvider {
-	sampler := &requestSampler{ratio: sdktrace.TraceIDRatioBased(sampleRatio)}
+// newSampledProvider 用批量处理器导出，返回 provider 和可以在运行中改比例的采样器。
+func newSampledProvider(exporter sdktrace.SpanExporter, samplePercent int, res *resource.Resource) (*sdktrace.TracerProvider, *requestSampler) {
+	sampler := &requestSampler{}
+	sampler.setPercent(samplePercent)
 	provider := sdktrace.NewTracerProvider(
 		sdktrace.WithResource(res),
 		sdktrace.WithSampler(sampler),
 		sdktrace.WithBatcher(exporter),
 	)
 	sampler.owner = provider
-	return provider
+	return provider, sampler
 }
 
 // requestSampler 只采样 HTTP 请求链路：
@@ -54,9 +46,18 @@ func newTracerProvider(exporter sdktrace.SpanExporter, sampleRatio float64, res 
 //   - 其余 span 不采样，主要是后台任务：它们挂在启动上下文上（GoFrame 默认 TracerProvider 创建的 span），
 //     共用启动时的 traceId，按比例抽中一次就会把所有后台查询一直堆进同一条 trace。
 type requestSampler struct {
-	ratio sdktrace.Sampler
+	// ratio 是按比例抽样的 sdktrace.Sampler，改采样百分比时整体替换。
+	ratio atomic.Value
 	// owner 是使用本采样器的 provider，用来分辨父 span 是否来自本 provider。
 	owner *sdktrace.TracerProvider
+}
+
+func (s *requestSampler) setPercent(percent int) {
+	s.ratio.Store(sdktrace.TraceIDRatioBased(float64(percent) / 100))
+}
+
+func (s *requestSampler) ratioSampler() sdktrace.Sampler {
+	return s.ratio.Load().(sdktrace.Sampler)
 }
 
 func (s *requestSampler) ShouldSample(parameters sdktrace.SamplingParameters) sdktrace.SamplingResult {
@@ -68,11 +69,11 @@ func (s *requestSampler) ShouldSample(parameters sdktrace.SamplingParameters) sd
 	if parameters.Kind != trace.SpanKindServer {
 		return samplingResult(false, parentContext.TraceState())
 	}
-	return s.ratio.ShouldSample(parameters)
+	return s.ratioSampler().ShouldSample(parameters)
 }
 
 func (s *requestSampler) Description() string {
-	return fmt.Sprintf("RequestSampler{%s}", s.ratio.Description())
+	return fmt.Sprintf("RequestSampler{%s}", s.ratioSampler().Description())
 }
 
 func samplingResult(sampled bool, state trace.TraceState) sdktrace.SamplingResult {
@@ -80,6 +81,37 @@ func samplingResult(sampled bool, state trace.TraceState) sdktrace.SamplingResul
 		return sdktrace.SamplingResult{Decision: sdktrace.RecordAndSample, Tracestate: state}
 	}
 	return sdktrace.SamplingResult{Decision: sdktrace.Drop, Tracestate: state}
+}
+
+// switchTracerProvider 是进程启动时设为全局的 TracerProvider，每次开始 span 时转给当前的 SDK provider；
+// 链路追踪关闭时用 noop。GoFrame 等调用方缓存的 tracer 因此也能跟着后台设置开关，不用重启。
+type switchTracerProvider struct {
+	embedded.TracerProvider
+	current atomic.Pointer[sdktrace.TracerProvider]
+}
+
+var noopTracerProvider = noop.NewTracerProvider()
+
+func (p *switchTracerProvider) Tracer(name string, options ...trace.TracerOption) trace.Tracer {
+	return &switchTracer{provider: p, name: name, options: options}
+}
+
+func (p *switchTracerProvider) delegate() trace.TracerProvider {
+	if current := p.current.Load(); current != nil {
+		return current
+	}
+	return noopTracerProvider
+}
+
+type switchTracer struct {
+	embedded.Tracer
+	provider *switchTracerProvider
+	name     string
+	options  []trace.TracerOption
+}
+
+func (t *switchTracer) Start(ctx context.Context, spanName string, options ...trace.SpanStartOption) (context.Context, trace.Span) {
+	return t.provider.delegate().Tracer(t.name, t.options...).Start(ctx, spanName, options...)
 }
 
 // outboundTraceContext 只在本进程发出的请求里写 W3C traceparent，不读取入站请求头：公网客户端带来的 traceparent
@@ -90,13 +122,4 @@ type outboundTraceContext struct {
 
 func (outboundTraceContext) Extract(ctx context.Context, _ propagation.TextMapCarrier) context.Context {
 	return ctx
-}
-
-// endpointHost 只返回协议和主机，日志不记录路径（厂商的上报地址可能带鉴权路径）。
-func endpointHost(endpoint string) string {
-	parsed, err := url.Parse(endpoint)
-	if err != nil {
-		return ""
-	}
-	return parsed.Scheme + "://" + parsed.Host
 }

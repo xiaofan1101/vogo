@@ -13,28 +13,28 @@ import (
 
 const attackerTraceParent = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
 
-func newTestTracerProvider(t *testing.T, sampleRatio float64) (*sdktrace.TracerProvider, *tracetest.InMemoryExporter) {
+func newTestTracerProvider(t *testing.T, samplePercent int) (*sdktrace.TracerProvider, *tracetest.InMemoryExporter) {
 	t.Helper()
 	exporter := tracetest.NewInMemoryExporter()
-	provider := newTracerProvider(redactingExporter{next: exporter}, sampleRatio, resource.Empty())
+	provider, _ := newSampledProvider(redactingExporter{next: exporter}, samplePercent, resource.Empty())
 	t.Cleanup(func() { _ = provider.Shutdown(context.Background()) })
 	return provider, exporter
 }
 
 func TestRequestSamplerSamplesRequestsByRatio(t *testing.T) {
 	for _, tc := range []struct {
-		ratio float64
-		want  bool
-	}{{ratio: 1, want: true}, {ratio: 0, want: false}} {
-		provider, _ := newTestTracerProvider(t, tc.ratio)
+		percent int
+		want    bool
+	}{{percent: 100, want: true}, {percent: 0, want: false}} {
+		provider, _ := newTestTracerProvider(t, tc.percent)
 		tracer := provider.Tracer("test")
 
 		ctx, request := tracer.Start(context.Background(), "/api/v1/health", trace.WithSpanKind(trace.SpanKindServer))
 		_, query := tracer.Start(ctx, "Query", trace.WithSpanKind(trace.SpanKindClient))
 
 		if request.SpanContext().IsSampled() != tc.want || query.SpanContext().IsSampled() != tc.want {
-			t.Fatalf("ratio %v: request sampled=%v, query sampled=%v, want both %v",
-				tc.ratio, request.SpanContext().IsSampled(), query.SpanContext().IsSampled(), tc.want)
+			t.Fatalf("percent %d: request sampled=%v, query sampled=%v, want both %v",
+				tc.percent, request.SpanContext().IsSampled(), query.SpanContext().IsSampled(), tc.want)
 		}
 	}
 }
@@ -42,7 +42,7 @@ func TestRequestSamplerSamplesRequestsByRatio(t *testing.T) {
 // 后台任务挂在启动上下文上：那里的 span 来自 GoFrame 默认的 TracerProvider。即使比例为 1 也不采样，
 // 否则所有后台查询共用启动时的 traceId，堆进同一条 trace。
 func TestRequestSamplerDropsSpansOutsideRequests(t *testing.T) {
-	provider, _ := newTestTracerProvider(t, 1)
+	provider, _ := newTestTracerProvider(t, 100)
 	tracer := provider.Tracer("test")
 	startup := sdktrace.NewTracerProvider()
 	t.Cleanup(func() { _ = startup.Shutdown(context.Background()) })
@@ -67,7 +67,7 @@ func TestOutboundTraceContextIgnoresIncomingHeaders(t *testing.T) {
 	if trace.SpanContextFromContext(ctx).IsValid() {
 		t.Fatal("入站 traceparent 不应被读取")
 	}
-	provider, _ := newTestTracerProvider(t, 1)
+	provider, _ := newTestTracerProvider(t, 100)
 	ctx, span := provider.Tracer("test").Start(context.Background(), "/api/v1/health", trace.WithSpanKind(trace.SpanKindServer))
 	defer span.End()
 	carrier := propagation.MapCarrier{}

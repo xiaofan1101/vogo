@@ -1194,13 +1194,17 @@ curl -fsS https://<主域名>/api/v1/health && echo
 
 ### 15.13 监控与链路追踪
 
-两项都在 `config.yaml` 里配置：Prometheus 指标端点（`metrics`）在模板里已开启、只监听本机；OpenTelemetry
-链路追踪（`tracing`）默认关闭。配置有误（地址格式、抽样比例、令牌长度等）时 Server 拒绝启动，原因写在 journal 里。
+两项都在后台「系统配置 → 监控」里配置（平台级，只有平台能看、能改），不在 `config.yaml` 里，也不用环境变量。
+没有保存过时按默认值：Prometheus 指标端点开启、只监听本机；OpenTelemetry 链路追踪关闭。保存后处理这次保存的 Server
+进程立即生效，其他进程最迟 1 分钟内生效，不用重启；保存时会校验地址格式、令牌长度等，不合格的保存不了。
+「监控」页顶部的「当前生效状态」显示指标端点实际监听的地址、链路追踪上报到哪里，以及没能生效的原因。
+读取配置失败时（例如数据库暂时不可用），刚启动的进程按默认值开启，已经在运行的进程保持原样。
 
 **指标端点**
 
-`metrics.address`（默认 `127.0.0.1:9464`）是单独的监听，提供 `GET /metrics`：不在 8888 上，不经过 Caddy/Nginx，
-防火墙也不用放行（入站仍只开 80、443）。端口被占用时 Server 启动失败（「指标端点监听 … 失败」）。
+「指标端点监听地址」（默认 `127.0.0.1:9464`）是单独的监听，提供 `GET /metrics`：不在 8888 上，不经过 Caddy/Nginx，
+防火墙也不用放行（入站仍只开 80、443）。端口被占用时不影响 Server 运行：继续用原来的端点（刚启动时则不开端点），
+「当前生效状态」和 journal 里写明「指标端点监听 … 失败」。
 
 ```bash
 curl -fsS http://127.0.0.1:9464/metrics | grep -E '^(http_server_request_total|go_goroutines|process_resident_memory_bytes)'
@@ -1215,7 +1219,7 @@ curl -fsS http://127.0.0.1:9464/metrics | grep -E '^(http_server_request_total|g
 | `http_server_request_body_size_bytes_total`、`http_server_response_body_size_bytes_total` | 请求、响应字节数 |
 | `go_*` | Go 运行时：协程数、GC 暂停、堆内存等 |
 | `process_*` | 进程：CPU 时间、常驻内存、打开的文件数、启动时间 |
-| `target_info` | `service_name`（`tracing.serviceName`）和 `service_version`（程序版本） |
+| `target_info` | `service_name`（「链路追踪服务名」，第一次开启指标端点时的值，改了要重启才更新）和 `service_version`（程序版本） |
 
 `http_route` 是注册路由的模式串（例如 `/api/v1/member/profile`）；静态文件（前端资源）记为 `static`，
 没有匹配路由的请求（前端页面回退、接口 404、缺失的静态资源）记为 `unmatched`。非标准的请求方法记为 `_OTHER`，
@@ -1241,12 +1245,12 @@ histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_millisec
 
 由其他机器上的 Prometheus 抓取时，端点必须带令牌：
 
-1. `openssl rand -hex 32` 生成令牌，写进 `/etc/vogo/vogo.env` 的 `VOGO_METRICS_TOKEN=`。
-2. `config.yaml` 的 `metrics.address` 改成本机的内网地址，例如 `10.0.0.5:9464`。不要监听公网地址：令牌经 HTTP 明文传输，
-   跨公网抓取要走 VPN 或专线。
+1. `openssl rand -hex 32` 生成令牌，填进「指标访问令牌」。令牌加密保存，页面和配置变更记录只显示「已设置」，不显示内容；
+   点「清除」即删除。
+2. 「指标端点监听地址」改成本机的内网地址，例如 `10.0.0.5:9464`，和令牌一起保存。不要监听公网地址：令牌经 HTTP 明文传输，
+   跨公网抓取要走 VPN 或专线。监听地址不是 `127.0.0.1`、`::1` 而没有令牌，或令牌不足 32 个字符时保存不了。
 3. 防火墙只放行 Prometheus 所在机器访问该端口，例如 `ufw allow from <Prometheus 地址> to any port 9464 proto tcp`。
-4. `systemctl restart vogo-server`。监听地址不是 `127.0.0.1`、`::1` 而没有设置令牌，或令牌不足 32 个字符时，Server 拒绝启动。
-5. Prometheus 带上令牌（令牌文件只放令牌本身，属主 prometheus，权限 600）：
+4. Prometheus 带上令牌（令牌文件只放令牌本身，属主 prometheus，权限 600）：
 
 ```yaml
 scrape_configs:
@@ -1266,16 +1270,15 @@ Server 经 OTLP/HTTP 把 span 发给本机的 OpenTelemetry Collector 或 Jaeger
 
 1. 在本机安装并启动 Collector 或 Jaeger，让它的 OTLP/HTTP 接收端监听 `127.0.0.1:4318`；Jaeger 的界面（16686）同样只监听本机
    或用防火墙挡住，用 SSH 隧道查看：`ssh -L 16686:127.0.0.1:16686 <服务器>`。
-2. `config.yaml` 设 `tracing.enabled: true`；`tracing.endpoint` 默认 `http://127.0.0.1:4318/v1/traces`，接收端在别处时改成它的完整地址。
-3. `systemctl restart vogo-server`，journal 里出现「OpenTelemetry 链路追踪已开启」。上报失败只记警告日志，不影响请求。
+2. 后台打开「开启链路追踪」；「链路上报地址」默认 `http://127.0.0.1:4318/v1/traces`，接收端在别处时改成它的完整地址。
+3. 保存后 journal 里出现「OpenTelemetry 链路追踪已开启」。上报失败只记警告日志，不影响请求；「当前生效状态」显示最近一次
+   发送失败的时间和原因（例如本机没有运行 Collector）。
 
-要转发到云厂商的链路服务时，推荐由本机 Collector 持有厂商的地址和密钥再转发。也可以让 Server 直接上报：`tracing.endpoint`
-填厂商的 OTLP/HTTP 地址，鉴权请求头写进 `/etc/vogo/vogo.env`，例如 `OTEL_EXPORTER_OTLP_TRACES_HEADERS=authorization=Bearer%20<令牌>`
-（OpenTelemetry 标准变量，值里的空格写成 `%20`）。
+要转发到云厂商的链路服务时，由本机 Collector 持有厂商的地址和密钥再转发；Server 只向不需要鉴权的接收端上报。
 
 采样和范围：
 
-- 只记录 HTTP 请求链路：请求入口按 `tracing.sampleRatio`（默认 0.1，约十分之一的请求）抽样，同一请求里的数据库、Redis
+- 只记录 HTTP 请求链路：请求入口按「链路采样百分比」（默认 10，约十分之一的请求）抽样，同一请求里的数据库、Redis
   操作跟随入口的决定。定时任务、队列等后台任务不产生 trace。
 - 不读取请求带来的 `traceparent`、`baggage` 请求头：每个请求都从新的 trace 开始，客户端不能强制采样，也不能指定 traceId。
 - 退出时（`systemctl stop`）最多等 5 秒把还没发出的 span 发完。

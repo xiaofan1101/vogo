@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
@@ -12,6 +13,7 @@ import (
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/security/safelog"
 	"vogo/internal/tenancy"
 )
 
@@ -68,6 +70,11 @@ func (s *sConfig) Settings(ctx context.Context) ([]model.ConfigSetting, error) {
 		if tenant != consts.DefaultTenantId && def.TenantLimit != "" {
 			setting = def.withTenantLimit(setting, def.platformValue(platform))
 		}
+		if def.Kind == KindSecret {
+			// 密文配置只说明是否设置，不返回内容（库里是密文，也不返回）。
+			setting.SecretSet = setting.Source == model.ConfigSourceCustom
+			setting.Value, setting.DefaultValue = "", ""
+		}
 		settings = append(settings, setting)
 	}
 	return settings, nil
@@ -105,12 +112,19 @@ func (s *sConfig) SaveSettings(ctx context.Context, in model.ConfigSaveInput) er
 	if err := s.checkCustomBrandAllowed(ctx, tenant, in.Values); err != nil {
 		return err
 	}
+	if err := s.checkObservabilitySettings(ctx, tenant, in); err != nil {
+		return err
+	}
+	stored, err := encryptSecretValues(ctx, tenant, in.Values)
+	if err != nil {
+		return err
+	}
 	userId := bizctx.UserID(ctx)
-	err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		if err := recordConfigChangesTx(ctx, tx, tenant, in); err != nil {
 			return err
 		}
-		for key, value := range in.Values {
+		for key, value := range stored {
 			def, _ := DefinitionFor(key)
 			if err := s.UpsertForTenantTx(ctx, tx, UpsertRuntimeValueInput{
 				TenantId: tenant, Key: key, Value: value, Name: def.Name, Group: def.Group,
@@ -130,8 +144,17 @@ func (s *sConfig) SaveSettings(ctx context.Context, in model.ConfigSaveInput) er
 		return err
 	}
 	for _, key := range changed {
+		if isObservabilityKey(key) {
+			continue
+		}
 		if err := s.ApplyRuntimeChange(ctx, key); err != nil {
 			return err
+		}
+	}
+	if slices.ContainsFunc(changed, isObservabilityKey) {
+		// 配置已经保存：端口被占用等原因没能生效时不算保存失败，原因显示在页面的「当前生效状态」里。
+		if err := s.applyObservability(ctx); err != nil {
+			g.Log().Warningf(ctx, "应用指标与链路追踪配置失败 error=%s", safelog.DiagnosticError(err))
 		}
 	}
 	for _, key := range changed {
@@ -141,6 +164,22 @@ func (s *sConfig) SaveSettings(ctx context.Context, in model.ConfigSaveInput) er
 		}
 	}
 	return nil
+}
+
+// encryptSecretValues 返回要写进库里的值：密文配置换成密文，其余原样。
+func encryptSecretValues(ctx context.Context, tenant string, values map[string]string) (map[string]string, error) {
+	stored := make(map[string]string, len(values))
+	for key, value := range values {
+		if def, _ := DefinitionFor(key); def.Kind == KindSecret {
+			cipher, err := encryptConfigSecret(ctx, tenant, key, value)
+			if err != nil {
+				return nil, err
+			}
+			value = cipher
+		}
+		stored[key] = value
+	}
+	return stored, nil
 }
 
 func visibleDefinitions(tenant string) []Definition {

@@ -27,6 +27,13 @@ func TestConfigDefinitionsAreConsistent(t *testing.T) {
 		if def.Platform && def.Inherit {
 			t.Fatalf("%s is platform-wide and cannot be inherited per tenant", def.Key)
 		}
+		if def.Kind == KindSecret {
+			// 密文配置没有默认值：没有设置就是空，恢复默认即清除。
+			if def.Default != "" {
+				t.Fatalf("%s is a secret and must not have a default value", def.Key)
+			}
+			continue
+		}
 		if err := def.Validate(def.Default); err != nil {
 			t.Fatalf("%s default %q is invalid: %v", def.Key, def.Default, err)
 		}

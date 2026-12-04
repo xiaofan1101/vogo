@@ -93,7 +93,12 @@ watch(open, (value) => {
         <template v-else-if="column.key === 'oldValue' || column.key === 'newValue'">
           <!-- 协议正文可能有几万字，表格里只显示开头几行。 -->
           <span class="config-change-value">
-            {{ configChangeValue(column.key === 'oldValue' ? record.oldValue : record.newValue) }}
+            {{
+              configChangeValue(
+                column.key === 'oldValue' ? record.oldValue : record.newValue,
+                record.secret,
+              )
+            }}
           </span>
         </template>
       </template>

@@ -3,20 +3,27 @@ package system
 import (
 	"context"
 	"fmt"
+	"mime"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 )
 
-// PresignObjectGetURL 为私有对象签一个限时 GET 地址：s3、minio 用 SigV4 查询串签名，oss 用 OSS 查询串签名。
-// 有效期按附件下载的同一规则收敛（默认 300 秒，最长 3600 秒）。
-func PresignObjectGetURL(driver, endpoint, bucket, key, region, accessKey, secretKey string, expires int64, now time.Time) (string, error) {
+// PresignObjectDownloadURL 为私有对象签一个限时下载地址（s3、minio 用 SigV4 查询串签名，oss 用 OSS 查询串签名，
+// 有效期按附件下载的同一规则收敛：默认 300 秒，最长 3600 秒），要求对象存储按附件下载并使用 fileName 作为文件名，
+// 内容类型固定为 application/octet-stream：浏览器直接打开这个地址时只会下载，不会显示或执行文件内容。
+func PresignObjectDownloadURL(driver, endpoint, bucket, key, region, accessKey, secretKey, fileName string, expires int64, now time.Time) (string, error) {
+	response := url.Values{
+		"response-content-disposition": {mime.FormatMediaType(attachmentDispositionDownload, map[string]string{"filename": fileName})},
+		"response-content-type":        {attachmentDownloadContentType},
+	}
 	expires = normalizeAttachmentSignExpires(expires)
 	switch strings.ToLower(strings.TrimSpace(driver)) {
 	case "s3", "minio":
-		return buildS3PresignedGetURL(endpoint, bucket, key, region, accessKey, secretKey, expires, now)
+		return buildS3PresignedGetURLWithResponse(endpoint, bucket, key, region, accessKey, secretKey, "", response, expires, now)
 	case "oss":
-		return buildOssPresignedGetURL(endpoint, bucket, key, accessKey, secretKey, expires, now)
+		return buildOssPresignedGetURLWithResponse(endpoint, bucket, key, accessKey, secretKey, response, expires, now)
 	default:
 		return "", fmt.Errorf("不支持签名下载的存储驱动")
 	}

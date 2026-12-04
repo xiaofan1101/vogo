@@ -314,6 +314,7 @@ func (s *sMemberAuth) SMSVerify(ctx context.Context, in model.MemberSMSVerifyInp
 	}
 	var result *model.MemberAuthResult
 	var member entity.TenantMember
+	var restored bool
 	var version int64
 	var source memberSessionSource
 	var failure error
@@ -375,7 +376,7 @@ func (s *sMemberAuth) SMSVerify(ctx context.Context, in model.MemberSMSVerifyInp
 		if identity.Id > 0 && identity.Status != "active" {
 			failure = memberAuthError("identity_unavailable")
 		} else if c.Purpose == "login" && identity.Id > 0 {
-			member, err = memberActiveTx(ctx, tx, tenant, identity.MemberId)
+			member, restored, err = memberLoginMemberTx(ctx, tx, tenant, identity.MemberId)
 			if err != nil {
 				failure = memberAuthError("member_unavailable")
 			} else {
@@ -431,5 +432,5 @@ func (s *sMemberAuth) SMSVerify(ctx context.Context, in model.MemberSMSVerifyInp
 	if result != nil {
 		return result, nil
 	}
-	return issueMemberAuthSession(ctx, tenant, member, version, source)
+	return issueMemberAuthSession(ctx, tenant, member, version, source, restored)
 }

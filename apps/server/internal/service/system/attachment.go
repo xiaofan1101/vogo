@@ -468,21 +468,25 @@ func (s *sAttachment) DeleteGeneratedForTenant(ctx context.Context, tenantId str
 	})
 }
 
-// PurgeUnreferencedForTenant 永久删除一个不再被任何记录引用的附件（会员注销后清理头像使用），不进回收站。
+// SoftDeleteUnreferencedForTenant 软删除一个不再被任何记录引用的附件（会员注销后清理头像使用）：进回收站，文件保留，
+// 管理员可以恢复或永久删除。deleted_by 留空：这是系统代会员删除的，不记在某个管理员名下；也不能记为 0，0 表示系统生成的文件，不进回收站。
 // 仍有记录引用（其他会员头像、图库、合同、发票等）或附件已不存在时返回错误、不删除。
-func (s *sAttachment) PurgeUnreferencedForTenant(ctx context.Context, tenantId string, id int64) error {
+func (s *sAttachment) SoftDeleteUnreferencedForTenant(ctx context.Context, tenantId string, id int64) error {
 	if strings.TrimSpace(tenantId) == "" {
 		return gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "租户上下文不能为空")
 	}
 	ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: tenantId})
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := denySystemGeneratedAttachmentTx(ctx, tx, tenantId, id); err != nil {
+			return err
+		}
 		if err := relations.RestrictDeletedDataChildrenTx(ctx, tx, "sys_attachment", id); err != nil {
 			return err
 		}
 		if err := validateAttachmentPublicReferencesTx(ctx, tx, id); err != nil {
 			return err
 		}
-		return deleteAttachmentsTx(ctx, tx, tenantId, systemAttachmentDeleterID, []int64{id})
+		return dbmodel.RequireOne(dao.SysAttachment.Ctx(ctx).TX(tx).Where(do.SysAttachment{TenantId: tenantId, Id: id}).Delete())
 	})
 }
 

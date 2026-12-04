@@ -19,6 +19,7 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
+	"github.com/gogf/gf/v2/util/gconv"
 	"github.com/lib/pq"
 
 	"vogo/internal/bizctx"
@@ -29,11 +30,13 @@ import (
 	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/model/entity"
 	"vogo/internal/security/passwordcheck"
 	"vogo/internal/security/safelog"
 	"vogo/internal/service/audituser"
 	membersessions "vogo/internal/service/member/sessioncache"
 	systemservice "vogo/internal/service/system"
+	systemconfig "vogo/internal/service/system/config"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
@@ -770,7 +773,7 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 		return err
 	})
 	if err != nil {
-		return err
+		return memberUniqueConflictError(err, true)
 	}
 	if invalidateSessions {
 		membersessions.Cleanup(ctx, tenantId, req.Id)
@@ -853,21 +856,11 @@ func (s *sMember) Delete(ctx context.Context, ids []int64) error {
 			if err := checkMemberDataScopeTx(ctx, tx, id); err != nil {
 				return err
 			}
-			if err := memberDeleteCredentialsTx(ctx, tx, tenantId, id); err != nil {
+			// 只打删除标记，登录方式不动：在回收站恢复后会员照常使用；本人登录不能撤销管理员的删除。
+			if err := softDeleteMemberTx(ctx, tx, tenantId, id, userId); err != nil {
 				return err
 			}
 			if err := systemservice.BumpMemberSessionVersionTx(ctx, tx, tenantId, id); err != nil {
-				return err
-			}
-			if _, err := dao.TenantMember.Ctx(ctx).TX(tx).
-				Where(do.TenantMember{Id: id, TenantId: tenantId}).
-				Data(do.TenantMember{DeletedBy: userId}).
-				Update(); err != nil {
-				return err
-			}
-			if _, err := dao.TenantMember.Ctx(ctx).TX(tx).
-				Where(do.TenantMember{Id: id, TenantId: tenantId}).
-				Delete(); err != nil {
 				return err
 			}
 		}
@@ -1299,7 +1292,7 @@ func (s *sMember) PortalRegister(ctx context.Context, input *model.MemberPortalR
 				LegalAcceptedAt: legal.AcceptedAt,
 			})
 		})
-		return err
+		return memberUniqueConflictError(err, false)
 	})
 }
 
@@ -1332,15 +1325,8 @@ func (s *sMember) PortalLogin(ctx context.Context, input *model.MemberPortalLogi
 		return nil, err
 	}
 	defer release()
-	var member struct {
-		Id                int64  `json:"id"`
-		UserId            string `json:"user_id"`
-		Username          string `json:"username"`
-		Password          string `json:"password"`
-		LocalLoginEnabled bool   `json:"local_login_enabled"`
-		Nickname          string `json:"nickname"`
-		Status            int    `json:"status"`
-	}
+	var member entity.TenantMember
+	var restored bool
 	defer func() {
 		success := err == nil
 		message := portalLoginAuditMessage(err)
@@ -1350,8 +1336,9 @@ func (s *sMember) PortalLogin(ctx context.Context, input *model.MemberPortalLogi
 	}()
 	var sessionVersion int64
 	err = tenancy.Service().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
-		if err := dao.TenantMember.Ctx(ctx).TX(tx).
-			Fields("id, user_id, username, password, nickname, status, local_login_enabled").
+		// 账号名唯一索引包含已删除的会员，按账号名最多查到一个；已删除的也要查到，本人注销的会员登录即恢复。
+		if err := dao.TenantMember.Ctx(ctx).TX(tx).Unscoped().
+			Fields("id, user_id, username, password, nickname, status, local_login_enabled, deleted_at, deleted_by, anonymized_at").
 			Where(do.TenantMember{TenantId: site.TenantId, Username: username}).
 			LockUpdate().
 			Scan(&member); err != nil && !dbmodel.IsNoRows(err) {
@@ -1366,8 +1353,18 @@ func (s *sMember) PortalLogin(ctx context.Context, input *model.MemberPortalLogi
 		if member.Id == 0 || !member.LocalLoginEnabled || !matched {
 			return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), portalLoginFailureMessage)
 		}
+		// 密码核对通过后才区分删除状态，不能用来判断账号是否存在。
+		if member.DeletedAt != nil && !memberSelfDeletedRestorable(member) {
+			return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "账号不可用，请联系商家")
+		}
 		if member.Status != consts.StatusEnabled {
 			return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "会员已禁用")
+		}
+		if member.DeletedAt != nil {
+			if err := restoreSelfDeletedMemberTx(ctx, tx, site.TenantId, member.Id); err != nil {
+				return err
+			}
+			restored = true
 		}
 		sessionVersion, err = systemservice.EnsureMemberSessionVersionTx(ctx, tx, site.TenantId, member.Id)
 		if err != nil {
@@ -1399,6 +1396,7 @@ func (s *sMember) PortalLogin(ctx context.Context, input *model.MemberPortalLogi
 		UserId:      member.UserId,
 		Username:    member.Username,
 		Nickname:    member.Nickname,
+		Restored:    restored,
 	}, nil
 }
 
@@ -1425,6 +1423,8 @@ func (s *sMember) PortalProfile(ctx context.Context, input *model.MemberPortalPr
 	}
 	profile.AvatarUrl = memberAvatarURL(ctx, input.TenantId, profile.AvatarAttachmentId)
 	profile.EmailChangeAvailable = memberEmailReady(ctx)
+	def, _ := systemconfig.DefinitionFor(systemconfig.MemberDeletedRetentionYearsKey)
+	profile.DeletedRetentionYears = systemconfig.Config().RuntimeIntForTenant(ctx, consts.DefaultTenantId, def.Key, gconv.Int(def.Default))
 	return &profile, nil
 }
 

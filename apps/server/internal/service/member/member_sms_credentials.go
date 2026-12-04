@@ -57,7 +57,8 @@ func memberContactConflictTx(ctx context.Context, tx gdb.TX, tenant, phone strin
 		aliases = append(aliases, strings.TrimPrefix(phone, "+86"))
 	}
 	var existing []entity.TenantMember
-	q := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: tenant}).WhereNot("phone", "").WhereIn("regexp_replace(phone, '[^+0-9]', '', 'g')", aliases).Fields("id").Limit(2).LockUpdate()
+	// 已删除、还没清除个人数据的会员也占用联系电话：保留期内可以恢复，不能让新会员拿走。
+	q := dao.TenantMember.Ctx(ctx).TX(tx).Unscoped().Where(do.TenantMember{TenantId: tenant}).WhereNot("phone", "").WhereIn("regexp_replace(phone, '[^+0-9]', '', 'g')", aliases).Fields("id").Limit(2).LockUpdate()
 	if exclude > 0 {
 		q = q.WhereNot("id", exclude)
 	}
@@ -93,6 +94,7 @@ func (s *sMemberAuth) SMSRegister(ctx context.Context, in model.MemberSMSConfirm
 		return nil, memberAuthError("legal_consent_required")
 	}
 	var member entity.TenantMember
+	var restored bool
 	var version int64
 	var source memberSessionSource
 	err = withMemberAuthTenant(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
@@ -118,7 +120,7 @@ func (s *sMemberAuth) SMSRegister(ctx context.Context, in model.MemberSMSConfirm
 			if identity.Status != "active" {
 				return memberAuthError("identity_unavailable")
 			}
-			member, err = memberActiveTx(ctx, tx, tenant, identity.MemberId)
+			member, restored, err = memberLoginMemberTx(ctx, tx, tenant, identity.MemberId)
 			if err != nil {
 				return err
 			}
@@ -153,7 +155,7 @@ func (s *sMemberAuth) SMSRegister(ctx context.Context, in model.MemberSMSConfirm
 	if err != nil {
 		return nil, err
 	}
-	return issueMemberAuthSession(ctx, tenant, member, version, source)
+	return issueMemberAuthSession(ctx, tenant, member, version, source, restored)
 }
 
 func (s *sMemberAuth) PhoneChange(ctx context.Context, in model.MemberCredentialInput) error {

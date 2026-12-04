@@ -53,6 +53,7 @@ func mapAuthResult(out *model.MemberAuthResult, err error) (*v1.AuthCompleteRes,
 		Nickname:    out.Nickname,
 		Grant:       out.Grant,
 		FlowID:      out.FlowID,
+		Restored:    out.Restored,
 	}
 	return res, nil
 }

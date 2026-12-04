@@ -1208,6 +1208,22 @@ func (s *sMember) PortalMenus(ctx context.Context, auth model.MemberPortalAuthen
 	return items, err
 }
 
+// memberUniqueConflictError 把账号名、联系电话的唯一冲突换成提示。已删除的会员保留期内也占用账号名和联系电话；
+// 后台提示里说明这一点，方便到回收站查找，会员端只提示被占用。
+func memberUniqueConflictError(err error, admin bool) error {
+	hint := ""
+	if admin {
+		hint = "（含回收站里已删除的会员）"
+	}
+	switch {
+	case isUniqueConstraint(err, "uk_tenant_member_username"):
+		return inputerror.Invalid("账号名已被占用" + hint)
+	case isUniqueConstraint(err, "uk_tenant_member_phone"):
+		return inputerror.Invalid("联系电话已被其他会员使用" + hint)
+	}
+	return err
+}
+
 func isUniqueConstraint(err error, constraint string) bool {
 	var pqErr *pq.Error
 	return errors.As(err, &pqErr) && string(pqErr.Code) == "23505" && (constraint == "" || pqErr.Constraint == constraint)

@@ -42,11 +42,10 @@ func (c *cTenantBackup) Download(ctx context.Context, req *v1.TenantBackupDownlo
 	if err != nil {
 		return nil, err
 	}
-	r := ghttp.RequestFromCtx(ctx)
+	// 对象存储里的文件返回签名地址，由前端在浏览器里直接打开：后台用 XHR 下载，跳转到其他域名需要存储桶配置 CORS。
 	if file.Url != "" {
-		r.Response.RedirectTo(file.Url)
-		return nil, nil
+		return &v1.TenantBackupDownloadRes{Url: file.Url, FileName: file.FileName}, nil
 	}
-	r.Response.ServeFileDownload(file.Path, file.FileName)
+	ghttp.RequestFromCtx(ctx).Response.ServeFileDownload(file.Path, file.FileName)
 	return nil, nil
 }

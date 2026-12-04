@@ -201,8 +201,8 @@ func (s *sMemberAuth) applyUpstreamEvent(ctx context.Context, cfg memberoauth.Co
 							if grant.ActiveReferenceCount > 0 {
 								data := do.PlatformMemberOauthGrant{ActiveReferenceCount: grant.ActiveReferenceCount - 1}
 								if grant.ActiveReferenceCount == 1 {
-									data.Status = "revoked"
-									data.CredentialCipher = ""
+									data = memberRevokedGrantData(grant.Id)
+									data.ActiveReferenceCount = 0
 								}
 								if err = dbmodel.RequireOne(dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Where(do.PlatformMemberOauthGrant{Id: grant.Id, ActiveReferenceCount: grant.ActiveReferenceCount}).Data(data).Update()); err != nil {
 									return err

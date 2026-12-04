@@ -50,5 +50,9 @@ type TenantDataExportDownloadReq struct {
 	Id     string `json:"id" v:"required|max-length:32#导出记录ID不能为空|导出记录ID不能超过32个字符"`
 }
 
-// TenantDataExportDownloadRes 下载本租户数据导出文件响应
-type TenantDataExportDownloadRes struct{}
+// TenantDataExportDownloadRes 下载本租户数据导出文件响应：文件在本地时直接返回文件内容（没有这个 JSON）；
+// 在对象存储里时返回 300 秒有效的签名地址，前端在浏览器里直接打开它下载。
+type TenantDataExportDownloadRes struct {
+	Url      string `json:"url"`
+	FileName string `json:"fileName"`
+}

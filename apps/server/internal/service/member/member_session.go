@@ -142,7 +142,8 @@ func validateMemberSourceTx(ctx context.Context, tx gdb.TX, tenant string, membe
 	return nil
 }
 
-func issueMemberAuthSession(ctx context.Context, tenant string, member entity.TenantMember, version int64, source memberSessionSource) (*model.MemberAuthResult, error) {
+// issueMemberAuthSession 发放会员会话；restored 表示这次登录恢复了本人注销的账号，会员端据此提示。
+func issueMemberAuthSession(ctx context.Context, tenant string, member entity.TenantMember, version int64, source memberSessionSource, restored bool) (*model.MemberAuthResult, error) {
 	sid, err := memberoauth.Random()
 	if err != nil {
 		return nil, memberAuthError("member_auth_unavailable")
@@ -155,7 +156,7 @@ func issueMemberAuthSession(ctx context.Context, tenant string, member entity.Te
 	if err = saveMemberSourceSession(ctx, tenant, member.Id, sid, maxAge, source); err != nil {
 		return nil, memberAuthError("member_auth_unavailable")
 	}
-	return &model.MemberAuthResult{Status: "authenticated", AccessToken: token, TenantID: tenant, MemberID: member.Id, Username: member.Username, Nickname: member.Nickname}, nil
+	return &model.MemberAuthResult{Status: "authenticated", AccessToken: token, TenantID: tenant, MemberID: member.Id, Username: member.Username, Nickname: member.Nickname, Restored: restored}, nil
 }
 
 func (s *sMemberAuth) Logout(ctx context.Context, auth model.MemberPortalAuthenticatedInput) error {

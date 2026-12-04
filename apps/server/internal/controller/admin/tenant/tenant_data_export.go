@@ -33,18 +33,17 @@ func (c *cTenantDataExport) Create(ctx context.Context, req *v1.TenantDataExport
 	return &v1.TenantDataExportCreateRes{Id: output.Id, Status: output.Status}, nil
 }
 
-// Download 下载本租户的数据导出文件：本地文件直接返回，对象存储跳转到临时签名地址
+// Download 下载本租户的数据导出文件：本地文件直接返回，对象存储返回临时签名地址
 func (c *cTenantDataExport) Download(ctx context.Context, req *v1.TenantDataExportDownloadReq) (res *v1.TenantDataExportDownloadRes, err error) {
 	file, err := tenantbackup.TenantDataExport().Download(ctx, req.Id)
 	if err != nil {
 		return nil, err
 	}
-	r := ghttp.RequestFromCtx(ctx)
+	// 对象存储里的文件返回签名地址，由前端在浏览器里直接打开：后台用 XHR 下载，跳转到其他域名需要存储桶配置 CORS。
 	if file.Url != "" {
-		r.Response.RedirectTo(file.Url)
-		return nil, nil
+		return &v1.TenantDataExportDownloadRes{Url: file.Url, FileName: file.FileName}, nil
 	}
-	r.Response.ServeFileDownload(file.Path, file.FileName)
+	ghttp.RequestFromCtx(ctx).Response.ServeFileDownload(file.Path, file.FileName)
 	return nil, nil
 }
 

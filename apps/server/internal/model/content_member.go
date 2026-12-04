@@ -351,6 +351,8 @@ type MemberPortalLoginOutput struct {
 	UserId      string
 	Username    string
 	Nickname    string
+	// Restored 表示这次登录恢复了本人注销的账号。
+	Restored bool
 }
 
 type MemberPortalProfileInput struct {
@@ -385,4 +387,6 @@ type MemberPortalProfileOutput struct {
 	SessionVersion     int64  `json:"-"`
 	// EmailChangeAvailable 表示平台邮件服务可用，会员中心可以更换邮箱。
 	EmailChangeAvailable bool `json:"-"`
+	// DeletedRetentionYears 是注销后账号保留的年数，注销说明里告诉会员。
+	DeletedRetentionYears int `json:"-"`
 }

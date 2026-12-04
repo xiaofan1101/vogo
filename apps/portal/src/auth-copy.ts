@@ -73,7 +73,7 @@ const zh = {
   emailRemoved: '邮箱已解除。',
   deleteTitle: '注销账号',
   deleteConsequences:
-    '注销后，积分 {points} 将清零，余额 {balance} 将清除；登录记录、签到记录和消息记录将被删除，账号资料将被清除，登录手机号和第三方账号将解除绑定。注销立即生效，无法恢复。',
+    '注销后账号立即停用，所有登录失效。账号会保留 {years} 年，资料、积分 {points} 和登录方式都不变，期间用原来的账号密码、手机号或第三方账号重新登录即可恢复；满 {years} 年后个人数据将被清除、积分清零，无法再恢复。',
   deleteBlocked: '账户还有余额 {balance}，不能注销。请先联系商家结清余额后再注销账号。',
   deleteConfirm: '请输入当前账号 {username} 确认注销',
   deleteSubmit: '确认注销账号',
@@ -156,7 +156,7 @@ const en: Record<keyof typeof zh, string> = {
   emailRemoved: 'Email removed.',
   deleteTitle: 'Delete account',
   deleteConsequences:
-    'After deletion, your {points} points are cleared and your balance of {balance} is removed; sign-in records, check-ins and messages are deleted, your profile is erased, and your sign-in phone and social accounts are unlinked. Deletion takes effect immediately and cannot be undone.',
+    'Deletion takes effect immediately and signs you out everywhere. Your account is kept for {years} years with your profile, {points} points and sign-in methods unchanged; signing in again the same way during that time restores it. After {years} years your personal data is erased, your points are cleared, and the account can no longer be restored.',
   deleteBlocked:
     'Your account still has a balance of {balance}, so it cannot be deleted. Contact the merchant to settle the balance first.',
   deleteConfirm: 'Enter your account name {username} to confirm',
@@ -219,6 +219,10 @@ const errors: Record<string, [string, string]> = {
   last_login_method: [
     '请先绑定并验证另一种可用登录方式。',
     'Link and verify another available sign-in method first.',
+  ],
+  member_unavailable: [
+    '账号不可用，请联系商家。',
+    'This account is unavailable. Please contact the merchant.',
   ],
   provider_unavailable: [
     '此登录方式暂不可用，请选择其他方式。',

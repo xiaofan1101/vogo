@@ -90,6 +90,8 @@ export interface LoginResult {
   userId: string;
   username: string;
   nickname: string;
+  /** 这次登录恢复了本人注销的账号。 */
+  restored: boolean;
 }
 
 export interface MemberProfile {
@@ -116,6 +118,8 @@ export interface MemberProfile {
   status: number;
   registerAt: string;
   registerIp: string;
+  /** 注销后账号保留的年数。 */
+  deletedRetentionYears: number;
 }
 
 export interface CheckinStatus {

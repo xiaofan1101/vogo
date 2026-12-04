@@ -63,4 +63,11 @@ func TestObjectStorageBackupDownloadUsesAShortLivedSignedURLPostgres(t *testing.
 	if strings.Contains(file.Url, "public.example.com") {
 		t.Fatal("the download must not use the public base URL")
 	}
+	// 前端直接在浏览器里打开这个地址：必须让对象存储按附件下载并带上文件名，备份是 JSON 也不能在浏览器里直接显示。
+	if disposition := signed.Query().Get("response-content-disposition"); !strings.HasPrefix(disposition, "attachment") || !strings.Contains(disposition, file.FileName) {
+		t.Fatalf("the signed URL must download as %q, got %q", file.FileName, disposition)
+	}
+	if signed.Query().Get("response-content-type") != "application/octet-stream" {
+		t.Fatalf("the signed URL must not let the browser render the file, got %q", signed.Query().Get("response-content-type"))
+	}
 }

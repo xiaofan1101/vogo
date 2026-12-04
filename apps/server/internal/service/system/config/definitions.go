@@ -88,6 +88,8 @@ const (
 	AdminMfaRequiredKey = "security.mfa.requireAdmin"
 	// MemberAccessTokenExpireMinutesKey 是官网会员登录令牌和会话的有效分钟数。
 	MemberAccessTokenExpireMinutesKey = "member.accessTokenExpireMinutes"
+	// MemberDeletedRetentionYearsKey 是删除的会员（本人注销或后台删除）保留的年数，满期后由后台任务清除个人数据。
+	MemberDeletedRetentionYearsKey = "member.deletedRetentionYears"
 	// 任务中心历史数据保留天数，由任务中心的清理任务按租户读取。
 	JobLogRetentionDaysKey       = "audit.jobLog.retentionDays"
 	JobExecutionRetentionDaysKey = "audit.jobExecution.retentionDays"
@@ -147,6 +149,7 @@ var definitions = []Definition{
 
 	{Key: "member.checkinPoints", Group: "member", Name: "每日签到积分", Remark: "会员每日首次签到奖励积分", Kind: KindNumber, Default: "1", Min: 0, Max: 100000, Inherit: true},
 	{Key: MemberAccessTokenExpireMinutesKey, Group: "member", Name: "会员登录有效分钟数", Remark: "官网会员登录后的有效时间", Kind: KindNumber, Default: "120", Min: 5, Max: 1440, Inherit: true, TenantLimit: LimitAtMostPlatform},
+	{Key: MemberDeletedRetentionYearsKey, Group: "member", Name: "删除会员保留年数", Remark: "本人注销或后台删除的会员保留这么多年，期间资料完整，可以恢复（本人注销的用原来的登录方式重新登录即恢复）；满期后清除个人数据：资料匿名化、积分清零、释放登录手机号和第三方账号，不能再恢复", Kind: KindNumber, Default: "10", Min: 1, Max: 30, Platform: true},
 
 	{Key: OfflinePaymentInstructionKey, Group: CommerceGroup, Name: "线下收款说明", Remark: "租户在「我的套餐」申请续费后看到的付款方式，例如收款账户、转账备注要求和联系人；纯文本，留空时提示联系平台", Kind: KindText, Platform: true},
 

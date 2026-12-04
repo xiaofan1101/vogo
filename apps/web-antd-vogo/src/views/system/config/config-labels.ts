@@ -50,6 +50,7 @@ const CONFIG_LABELS: Record<string, string> = {
   'monitor.tracingServiceName': 'system.texts.tracingServiceName',
   'member.checkinPoints': 'system.texts.dailyCheckinPoints',
   'member.accessTokenExpireMinutes': 'system.texts.memberLoginValidityInMinutes',
+  'member.deletedRetentionYears': 'system.texts.memberDeletedRetentionYears',
   'commerce.offlinePaymentInstruction': 'system.texts.offlinePaymentInstruction',
   'export.retentionDays': 'system.texts.exportRetentionDays',
   'export.backupStorageConfigId': 'system.texts.backupStorageLocation',

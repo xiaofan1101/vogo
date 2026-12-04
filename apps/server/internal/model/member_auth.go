@@ -91,6 +91,8 @@ type MemberAuthResult struct {
 	Nickname    string `json:"nickname,omitempty"`
 	Grant       string `json:"grant,omitempty"`
 	FlowID      int64  `json:"flowId,string,omitempty"`
+	// Restored 表示这次登录恢复了本人注销的账号。
+	Restored bool `json:"restored,omitempty"`
 }
 type MemberAuthCompleteInput struct {
 	Ticket   string

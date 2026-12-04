@@ -960,6 +960,7 @@ CREATE TABLE shared.tenant_member (
     privacy_version character varying(32) DEFAULT ''::character varying NOT NULL,
     legal_accepted_at timestamp with time zone,
     email_verified_at timestamp with time zone,
+    anonymized_at timestamp with time zone,
     CONSTRAINT tenant_member_pkey PRIMARY KEY (id),
     CONSTRAINT chk_tenant_member_user_id_format CHECK (user_id ~ '^[a-z0-9]{10}$' AND user_id ~ '[a-z]' AND user_id ~ '[0-9]'),
     CONSTRAINT chk_tenant_member_balance_nonnegative CHECK (balance >= 0),
@@ -968,7 +969,8 @@ CREATE TABLE shared.tenant_member (
     CONSTRAINT chk_tenant_member_status CHECK (status IN (1, 2)),
     CONSTRAINT chk_tenant_member_avatar CHECK (avatar_attachment_id IS NULL OR avatar_attachment_id >= 0),
     CONSTRAINT chk_tenant_member_local_credential CHECK(NOT local_login_enabled OR (password IS NOT NULL AND length(password)>0)),
-    CONSTRAINT chk_tenant_member_email_verified CHECK (email_verified_at IS NULL OR email <> '')
+    CONSTRAINT chk_tenant_member_email_verified CHECK (email_verified_at IS NULL OR email <> ''),
+    CONSTRAINT chk_tenant_member_anonymized CHECK (anonymized_at IS NULL OR deleted_at IS NOT NULL)
 );
 -- shared.tenant_member_level
 CREATE TABLE shared.tenant_member_level (
@@ -1879,9 +1881,9 @@ CREATE INDEX idx_tenant_member_status ON shared.tenant_member USING btree (statu
 CREATE INDEX idx_tenant_member_tenant ON shared.tenant_member USING btree (tenant_id);
 CREATE INDEX idx_tenant_member_group ON shared.tenant_member USING btree (tenant_id, group_id) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_tenant_member_level ON shared.tenant_member USING btree (tenant_id, level_id) WHERE (level_id IS NOT NULL AND deleted_at IS NULL);
-CREATE UNIQUE INDEX uk_tenant_member_phone ON shared.tenant_member USING btree (tenant_id, phone) WHERE ((deleted_at IS NULL) AND ((phone)::text <> ''::text));
+CREATE UNIQUE INDEX uk_tenant_member_phone ON shared.tenant_member USING btree (tenant_id, phone) WHERE ((phone)::text <> ''::text);
 CREATE UNIQUE INDEX uk_tenant_member_user_id ON shared.tenant_member USING btree (tenant_id, user_id);
-CREATE UNIQUE INDEX uk_tenant_member_username ON shared.tenant_member USING btree (tenant_id, lower((username)::text)) WHERE (deleted_at IS NULL);
+CREATE UNIQUE INDEX uk_tenant_member_username ON shared.tenant_member USING btree (tenant_id, lower((username)::text));
 -- shared.tenant_member_level indexes
 CREATE INDEX idx_tenant_member_level_tenant ON shared.tenant_member_level USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_tenant_member_level_code ON shared.tenant_member_level USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
@@ -2303,6 +2305,9 @@ COMMENT ON COLUMN shared.tenant_member.user_id IS '租户内唯一且不可复�
 COMMENT ON COLUMN shared.tenant_member.real_name IS '会员真实姓名';
 COMMENT ON COLUMN shared.tenant_member.birthday IS '会员出生日期';
 COMMENT ON COLUMN shared.tenant_member.avatar_attachment_id IS '会员头像附件ID';
+COMMENT ON COLUMN shared.tenant_member.anonymized_at IS '删除满保留年数后清除个人数据的时间；为空表示资料完整，本人注销的会员可以用原登录方式恢复';
+COMMENT ON INDEX shared.uk_tenant_member_username IS '账号名在租户内唯一，已删除的会员也占用：删除后可以恢复，期间别人不能注册同名账号；保留期满清除个人数据时改为 deleted_用户ID 释放原名';
+COMMENT ON INDEX shared.uk_tenant_member_phone IS '联系电话在租户内唯一，已删除的会员也占用，保留期满清除个人数据时清空释放';
 COMMENT ON TABLE shared.tenant_member_level IS '租户会员等级表';
 COMMENT ON TABLE shared.tenant_member_login_log IS '租户会员登录日志表';
 COMMENT ON TABLE shared.tenant_member_points_log IS '租户会员积分流水表';

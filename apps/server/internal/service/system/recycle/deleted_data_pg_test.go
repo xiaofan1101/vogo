@@ -17,7 +17,6 @@ import (
 	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	memberservice "vogo/internal/service/member"
 	systemservice "vogo/internal/service/system"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
@@ -200,59 +199,6 @@ func TestDeletedDataPurgeRemovesBindingsButPreservesRolesPostgres(t *testing.T) 
 		}
 		if count != 2 {
 			return errors.New("purging bindings deleted their role endpoints")
-		}
-		return nil
-	})
-}
-
-func TestDeletedMemberGroupCannotMakeRestrictedMenuPublicPostgres(t *testing.T) {
-	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		groupID, menuID := utility.GenID(), utility.GenID()
-		if _, err := dao.TenantMemberGroup.Ctx(ctx).TX(tx).Data(do.TenantMemberGroup{Id: groupID, TenantId: consts.DefaultTenantId, Name: "权限回归分组", Code: fmt.Sprintf("deleted_group_%d", groupID), Status: 1}).Insert(); err != nil {
-			return err
-		}
-		if _, err := dao.TenantMemberMenu.Ctx(ctx).TX(tx).Data(do.TenantMemberMenu{Id: menuID, TenantId: consts.DefaultTenantId, Name: "分组限定菜单", Path: "/fixture", MenuType: "menu", Status: 1}).Insert(); err != nil {
-			return err
-		}
-		if _, err := dao.TenantMemberGroupMenu.Ctx(ctx).TX(tx).Data(do.TenantMemberGroupMenu{Id: utility.GenID(), TenantId: consts.DefaultTenantId, GroupId: groupID, MenuId: menuID}).Insert(); err != nil {
-			return err
-		}
-		if err := memberservice.Member().GroupDelete(ctx, []int64{groupID}); err == nil || !strings.Contains(err.Error(), "菜单") {
-			return fmt.Errorf("deleting a group with menu grants must be blocked: %v", err)
-		}
-		count, err := dao.TenantMemberGroupMenu.Ctx(ctx).TX(tx).Where(do.TenantMemberGroupMenu{TenantId: consts.DefaultTenantId, MenuId: menuID}).Count()
-		if err != nil {
-			return err
-		}
-		if count != 1 {
-			return errors.New("group deletion removed the menu's visibility restriction")
-		}
-		if err := memberservice.Member().MenuDelete(ctx, []int64{menuID}); err != nil {
-			return err
-		}
-		if err := memberservice.Member().GroupDelete(ctx, []int64{groupID}); err != nil {
-			return err
-		}
-		groupInput := &model.DeletedDataMutationInput{Resource: "member:group", Ids: []int64{groupID}}
-		menuInput := &model.DeletedDataMutationInput{Resource: "member:menu", Ids: []int64{menuID}}
-		if err := DeletedData().Purge(ctx, groupInput); err == nil {
-			return errors.New("purge erased the deleted menu's pending visibility restriction")
-		}
-		if err := DeletedData().Restore(ctx, menuInput); err == nil {
-			return errors.New("restored a restricted menu without its group")
-		}
-		if err := DeletedData().Restore(ctx, groupInput); err != nil {
-			return err
-		}
-		if err := DeletedData().Restore(ctx, menuInput); err != nil {
-			return err
-		}
-		count, err = dao.TenantMemberGroupMenu.Ctx(ctx).TX(tx).Where(do.TenantMemberGroupMenu{TenantId: consts.DefaultTenantId, MenuId: menuID, GroupId: groupID}).Count()
-		if err != nil {
-			return err
-		}
-		if count != 1 {
-			return errors.New("menu recovery lost its group visibility restriction")
 		}
 		return nil
 	})

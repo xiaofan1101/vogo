@@ -38,7 +38,7 @@ const emit = defineEmits<{
   credentialsChanged: [];
   profileChanged: [];
   securityLoaded: [hasLocalPassword: boolean];
-  signedIn: [];
+  signedIn: [restored: boolean];
 }>();
 const router = useRouter();
 const userAgent = navigator.userAgent;
@@ -163,7 +163,7 @@ async function receive(result: AuthResult, kind: 'oauth' | 'qr' | 'sms') {
     stopPoll();
     qr.value = undefined;
     void router.replace('/member');
-    emit('signedIn');
+    emit('signedIn', !!result.restored);
     return;
   }
   if (result.status === 'reauthenticated') {
@@ -522,7 +522,10 @@ onUnmounted(() => {
         <h4>{{ t.deleteTitle }}</h4>
         <p>
           {{
-            interpolate(t.deleteConsequences, { points: profile.points, balance: profile.balance })
+            interpolate(t.deleteConsequences, {
+              points: profile.points,
+              years: profile.deletedRetentionYears,
+            })
           }}
         </p>
         <p v-if="deleteBlocked" class="auth-warning">

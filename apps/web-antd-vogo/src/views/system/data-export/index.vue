@@ -1,8 +1,6 @@
 <script lang="ts" setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 
-import { downloadFileFromBlob } from '@vben/utils';
-
 import { message } from 'ant-design-vue';
 
 import {
@@ -12,6 +10,7 @@ import {
   getDataExportListApi,
 } from '#/api/system/data-export';
 import { $t } from '#/locales';
+import { saveStoredFileDownload } from '#/utils/stored-file-download';
 
 defineOptions({ name: 'TenantDataExport' });
 
@@ -143,7 +142,7 @@ async function submitCreate() {
 
 async function download(record: DataExportApi.Item) {
   const blob = await downloadDataExportApi(record.id);
-  downloadFileFromBlob({ fileName: `data-export-${record.id}.zip`, source: blob });
+  await saveStoredFileDownload(blob, `data-export-${record.id}.zip`);
 }
 
 onMounted(() => loadData());

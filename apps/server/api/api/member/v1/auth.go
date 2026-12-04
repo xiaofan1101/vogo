@@ -84,6 +84,7 @@ type AuthCompleteRes struct {
 	Nickname    string `json:"nickname,omitempty"`
 	Grant       string `json:"grant,omitempty"`
 	FlowID      int64  `json:"flowId,string,omitempty"`
+	Restored    bool   `json:"restored,omitempty" dc:"这次登录恢复了本人注销的账号"`
 }
 
 type AuthRegisterReq struct {

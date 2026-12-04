@@ -35,6 +35,7 @@ type PortalMemberLoginRes struct {
 	UserId      string `json:"userId"`
 	Username    string `json:"username"`
 	Nickname    string `json:"nickname"`
+	Restored    bool   `json:"restored" dc:"这次登录恢复了本人注销的账号"`
 }
 
 type PortalMemberProfileReq struct {
@@ -64,4 +65,6 @@ type PortalMemberProfileRes struct {
 	Status               int    `json:"status"`
 	RegisterAt           string `json:"registerAt"`
 	RegisterIp           string `json:"registerIp"`
+	// DeletedRetentionYears 是注销后账号保留的年数：期间用原来的登录方式重新登录即恢复，满期后清除个人数据。
+	DeletedRetentionYears int `json:"deletedRetentionYears" dc:"注销后账号保留的年数"`
 }

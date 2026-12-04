@@ -68,7 +68,7 @@ func uniqueDeletedDataColumns(fields []string) []string {
 
 func RegisterDeletedRestoreHook(table string, hook func(context.Context, gdb.TX, gdb.Record) error) {
 	switch table {
-	case "config_app", "config_environment", "config_cluster", "config_namespace", "config_namespace_link", "config_item", "agent_configuration", "job_definition", "job_dependency", "job_alert_rule", "monitor_alert_rule":
+	case "config_app", "config_environment", "config_cluster", "config_namespace", "config_namespace_link", "config_item", "agent_configuration", "job_definition", "job_dependency", "job_alert_rule", "monitor_alert_rule", "tenant_member":
 		if hook == nil || deletedRestoreHooks[table] != nil {
 			panic("invalid deleted lifecycle hook registration")
 		}
@@ -158,7 +158,7 @@ func prepareDeletedBusinessRestorationTx(ctx context.Context, tx gdb.TX, resourc
 				return contentservice.ValidateDocumentCategoryTx(ctx, tx, bizctx.TenantID(ctx), parentID, true)
 			}
 		}
-	case "config_app", "config_environment", "config_cluster", "config_namespace", "config_namespace_link", "config_item", "agent_configuration", "job_definition", "job_dependency", "job_alert_rule", "monitor_alert_rule":
+	case "config_app", "config_environment", "config_cluster", "config_namespace", "config_namespace_link", "config_item", "agent_configuration", "job_definition", "job_dependency", "job_alert_rule", "monitor_alert_rule", "tenant_member":
 		if hook := deletedRestoreHooks[resource.Table]; hook != nil {
 			return hook(ctx, tx, row)
 		}

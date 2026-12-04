@@ -148,6 +148,7 @@ async function handleAuth() {
         const result = await loginApi({ ...authForm, ...captchaParams() });
         localStorage.setItem(MEMBER_TOKEN_KEY, result.accessToken);
         await member.load();
+        if (result.restored) setFeedback(copy.accountRestored);
       } catch (error) {
         // 验证码用过即作废：服务端要求验证码时显示，显示着时每次失败都换一张。
         await handleLoginFailure(error);
@@ -186,6 +187,12 @@ function changePassword() {
 function accountDeleted() {
   member.clear();
   setFeedback(copy.accountDeleted);
+}
+
+// 短信、第三方或扫码登录成功；恢复了本人注销的账号时提示。
+async function signedIn(restored: boolean) {
+  await member.load();
+  if (restored) setFeedback(copy.accountRestored);
 }
 
 function doCheckin() {
@@ -383,7 +390,7 @@ onMounted(member.load);
       @credentials-changed="member.clear"
       @profile-changed="member.load"
       @security-loaded="member.setHasLocalPassword"
-      @signed-in="member.load"
+      @signed-in="signedIn"
     />
   </section>
 </template>

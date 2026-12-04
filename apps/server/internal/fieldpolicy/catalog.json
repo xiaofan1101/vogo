@@ -2253,7 +2253,8 @@
         "terms_version",
         "privacy_version",
         "legal_accepted_at",
-        "email_verified_at"
+        "email_verified_at",
+        "anonymized_at"
       ],
       "owner": "member:tenant-member",
       "table": "tenant_member"
@@ -8485,6 +8486,20 @@
           "output": true,
           "sensitive": false,
           "sources": ["system:user.realName", "system:user.username"],
+          "writable": false
+        },
+        {
+          "allowedModes": [],
+          "code": "anonymizedAt",
+          "column": "anonymized_at",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "删除满保留年数后清除个人数据的时间",
+          "nameEn": "Anonymized at",
+          "output": false,
+          "sensitive": false,
           "writable": false
         },
         {

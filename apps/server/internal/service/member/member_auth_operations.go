@@ -17,7 +17,8 @@ import (
 func memberAuthOrphansTx(ctx context.Context, tx gdb.TX, tenant string) (int, error) {
 	total := 0
 	for _, q := range []*gdb.Model{dao.TenantMemberIdentity.Ctx(ctx).TX(tx), dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx)} {
-		count, err := q.As("i").LeftJoin(dao.TenantMember.Table()+" m", "m.tenant_id=i.tenant_id AND m.id=i.member_id AND m.deleted_at IS NULL").Where("i.tenant_id", tenant).Where("i.status", "active").WhereNull("m.id").Count()
+		// 删除的会员保留登录方式（保留期内可以恢复），只有会员行已不存在的在用登录方式才是异常关联。
+		count, err := q.Unscoped().As("i").LeftJoin(dao.TenantMember.Table()+" m", "m.tenant_id=i.tenant_id AND m.id=i.member_id").Where("i.tenant_id", tenant).Where("i.status", "active").WhereNull("m.id").Count()
 		if err != nil {
 			return 0, err
 		}

@@ -332,6 +332,7 @@
     "systemTimezone": "System timezone",
     "requestMaxBodyMb": "Request size limit (MB)",
     "memberLoginValidityInMinutes": "Member login validity (minutes)",
+    "memberDeletedRetentionYears": "Deleted member retention (years)",
     "jobLogRetentionDays": "Job log retention days",
     "jobExecutionRetentionDays": "Job execution retention days",
     "jobAlertRetentionDays": "Job alert retention days",

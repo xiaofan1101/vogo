@@ -332,6 +332,7 @@
     "systemTimezone": "系统时区",
     "requestMaxBodyMb": "接口请求大小上限 MB",
     "memberLoginValidityInMinutes": "会员登录有效分钟数",
+    "memberDeletedRetentionYears": "删除会员保留年数",
     "jobLogRetentionDays": "任务日志保留天数",
     "jobExecutionRetentionDays": "任务执行记录保留天数",
     "jobAlertRetentionDays": "任务告警保留天数",

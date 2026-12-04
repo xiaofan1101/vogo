@@ -1,8 +1,6 @@
 <script lang="ts" setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 
-import { downloadFileFromBlob } from '@vben/utils';
-
 import { message } from 'ant-design-vue';
 
 import {
@@ -22,6 +20,7 @@ import {
   type ListFilterValues,
   resetListFilters,
 } from '#/utils/list-filters';
+import { saveStoredFileDownload } from '#/utils/stored-file-download';
 
 defineOptions({ name: 'TenantBackup' });
 const extraFilters = reactive<ListFilterValues>({});
@@ -169,7 +168,7 @@ async function submitRestore() {
 async function handleDownload(record: TenantBackupApi.Item) {
   const blob = await downloadTenantBackupApi(record.id);
   const fileName = record.fileName || `${record.id}.json`;
-  downloadFileFromBlob({ fileName, source: blob });
+  await saveStoredFileDownload(blob, fileName);
 }
 
 onMounted(async () => {

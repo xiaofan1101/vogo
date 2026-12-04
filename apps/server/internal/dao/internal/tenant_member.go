@@ -53,6 +53,7 @@ type TenantMemberColumns struct {
 	PrivacyVersion     string // 注册时同意的隐私政策版本（政策内容的最后修改时间）；后台创建的会员为空
 	LegalAcceptedAt    string // 注册时同意用户协议和隐私政策的时间；后台创建的会员为空
 	EmailVerifiedAt    string // 会员在会员中心用邮箱验证码验证当前邮箱的时间；为空表示未验证，后台或导入修改邮箱时清空
+	AnonymizedAt       string // 删除满保留年数后清除个人数据的时间；为空表示资料完整，本人注销的会员可以用原登录方式恢复
 }
 
 // tenantMemberColumns holds the columns for the table tenant_member.
@@ -89,6 +90,7 @@ var tenantMemberColumns = TenantMemberColumns{
 	PrivacyVersion:     "privacy_version",
 	LegalAcceptedAt:    "legal_accepted_at",
 	EmailVerifiedAt:    "email_verified_at",
+	AnonymizedAt:       "anonymized_at",
 }
 
 // NewTenantMemberDao creates and returns a new DAO object for table data access.

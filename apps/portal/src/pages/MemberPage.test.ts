@@ -197,6 +197,17 @@ describe('portal member page session state', () => {
     expect(document.title).toBe(copy.member);
   });
 
+  // 本人注销的账号用原账号密码登录即恢复，页面告诉会员账号已恢复。
+  it('tells the member when signing in restored a deleted account', async () => {
+    mocked.loginApi.mockResolvedValue({ accessToken: 'token-1', restored: true });
+    const { host } = await mountAt('/member');
+    host.querySelector<HTMLButtonElement>('.auth-box .primary-btn')!.click();
+
+    await vi.waitFor(() =>
+      expect(host.querySelector('.feedback')?.textContent).toContain(copy.accountRestored),
+    );
+  });
+
   it('tells the member why a login failed', async () => {
     mocked.loginApi.mockRejectedValue(new Error('账号或密码错误'));
     const { host } = await mountAt('/member');

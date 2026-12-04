@@ -22325,7 +22325,14 @@
         "type": "object"
       },
       "admin.tenant.TenantBackupDownloadRes": {
-        "properties": {},
+        "properties": {
+          "fileName": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "admin.tenant.TenantBackupExportReq": {
@@ -22517,7 +22524,14 @@
         "type": "object"
       },
       "admin.tenant.TenantDataExportDownloadRes": {
-        "properties": {},
+        "properties": {
+          "fileName": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "admin.tenant.TenantDataExportItem": {
@@ -24538,6 +24552,10 @@
           "nickname": {
             "type": "string"
           },
+          "restored": {
+            "description": "这次登录恢复了本人注销的账号",
+            "type": "boolean"
+          },
           "status": {
             "type": "string"
           },
@@ -25501,6 +25519,10 @@
           "nickname": {
             "type": "string"
           },
+          "restored": {
+            "description": "这次登录恢复了本人注销的账号",
+            "type": "boolean"
+          },
           "tenantId": {
             "type": "string"
           },
@@ -25531,6 +25553,11 @@
           },
           "birthday": {
             "type": "string"
+          },
+          "deletedRetentionYears": {
+            "description": "注销后账号保留的年数",
+            "format": "int32",
+            "type": "integer"
           },
           "email": {
             "type": "string"

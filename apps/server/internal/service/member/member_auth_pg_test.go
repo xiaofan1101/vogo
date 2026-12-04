@@ -274,15 +274,15 @@ func TestMemberCredentialProofCannotBeReplayedAndDeletedIdentityCannotReturnPost
 		if err != nil {
 			return err
 		}
-		if err = memberDeleteCredentialsTx(ctx, tx, "default", m.Id); err != nil {
+		// 后台删除的会员：第三方账号仍绑在它上面，不能拿来注册新会员，也不能靠这个账号登录把删除撤销。
+		if err = softDeleteMemberTx(ctx, tx, "default", m.Id, utility.GenID()); err != nil {
 			return err
 		}
-		if _, err = memberExternalIdentityTx(ctx, tx, "default", p, identity.Subject); err == nil {
-			t.Fatal("deleted member identity can register again")
+		if bound, err := memberExternalIdentityTx(ctx, tx, "default", p, identity.Subject); err != nil || bound.MemberId != m.Id {
+			t.Fatalf("deleted member identity must stay bound, got %d (%v)", bound.MemberId, err)
 		}
-		source := memberSessionSource{Method: "social", IdentityID: identity.Id, IdentityVersion: 1, ProviderID: p.Row.Id, SourceVersion: 1}
-		if err = validateMemberSourceTx(ctx, tx, "default", m.Id, source); err == nil {
-			t.Fatal("deleted member source still authenticates")
+		if _, _, err = memberLoginMemberTx(ctx, tx, "default", m.Id); err == nil {
+			t.Fatal("deleted member identity still signs in")
 		}
 		return nil
 	})
@@ -646,11 +646,15 @@ func TestMemberAuthAppleSharedReferenceAndRevocationWorkerPostgres(t *testing.T)
 			t.Fatal("completed task claimed twice")
 		}
 		var grant entity.PlatformMemberOauthGrant
-		if err = dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Where(do.PlatformMemberOauthGrant{Id: identities[0].UpstreamGrantId}).Fields("status,active_reference_count,credential_cipher").Scan(&grant); err != nil {
+		if err = dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Where(do.PlatformMemberOauthGrant{Id: identities[0].UpstreamGrantId}).Fields("status,active_reference_count,credential_cipher,subject_hash").Scan(&grant); err != nil {
 			return err
 		}
 		if grant.Status != "revoked" || grant.ActiveReferenceCount != 0 || grant.CredentialCipher != "" {
 			t.Fatal("revocation did not clear shared token")
+		}
+		// 撤销完成后不再保留第三方账号的摘要：同一账号再次授权时建一条新的授权记录。
+		if grant.SubjectHash != fmt.Sprintf("revoked:%d", identities[0].UpstreamGrantId) {
+			t.Fatalf("revoked grant must drop the account hash, got %q", grant.SubjectHash)
 		}
 		return nil
 	})

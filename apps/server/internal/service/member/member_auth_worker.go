@@ -47,6 +47,9 @@ func (s *sMemberAuth) StartWorker(ctx context.Context) {
 						child, cancel := context.WithTimeout(bizctx.WithValues(ctx, bizctx.Values{TenantID: tenant.Id}), 25*time.Second)
 						err = s.cleanupAuth(child, tenant.Id)
 						if err == nil {
+							err = s.cleanupExpiredDeletedMembers(child, tenant.Id)
+						}
+						if err == nil {
 							_, err = s.processRevoke(child, tenant.Id, memberoauth.NewClient().RevokeApple)
 						}
 						cancel()
@@ -118,7 +121,7 @@ func (s *sMemberAuth) processRevoke(ctx context.Context, tenant string, send mem
 			return err
 		}
 		if sendErr == nil && row.GrantId > 0 {
-			return dbmodel.RequireOne(dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Where(do.PlatformMemberOauthGrant{Id: row.GrantId, Status: "revoking", Generation: row.Generation, ActiveReferenceCount: 0}).Data(do.PlatformMemberOauthGrant{Status: "revoked", CredentialCipher: ""}).Update())
+			return dbmodel.RequireOne(dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Where(do.PlatformMemberOauthGrant{Id: row.GrantId, Status: "revoking", Generation: row.Generation, ActiveReferenceCount: 0}).Data(memberRevokedGrantData(row.GrantId)).Update())
 		}
 		return nil
 	})

@@ -16,6 +16,8 @@ export interface AuthOptions {
 export interface AuthResult {
   status: string;
   accessToken?: string;
+  /** 这次登录恢复了本人注销的账号。 */
+  restored?: boolean;
   grant?: string;
   flowId?: string;
 }

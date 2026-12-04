@@ -31,6 +31,28 @@ func memberActiveTx(ctx context.Context, tx gdb.TX, tenant string, id int64) (en
 	}
 	return m, nil
 }
+
+// memberLoginMemberTx 登录时锁住并取出会员：本人注销、还没清除个人数据的会员去掉删除标记后照常登录，restored 为 true；
+// 后台删除的会员不能自己恢复，要商家在回收站恢复；不存在、已清除个人数据或已停用的会员不能登录。
+func memberLoginMemberTx(ctx context.Context, tx gdb.TX, tenant string, id int64) (entity.TenantMember, bool, error) {
+	var m entity.TenantMember
+	if err := dao.TenantMember.Ctx(ctx).TX(tx).Unscoped().Where(do.TenantMember{TenantId: tenant, Id: id}).
+		Fields(memberCredentialFields + ",deleted_at,deleted_by,anonymized_at").LockUpdate().Scan(&m); err != nil && !dbmodel.IsNoRows(err) {
+		return m, false, err
+	}
+	if m.Id == 0 || m.Status != 1 || (m.DeletedAt != nil && !memberSelfDeletedRestorable(m)) {
+		return m, false, memberAuthError("member_unavailable")
+	}
+	if m.DeletedAt == nil {
+		return m, false, nil
+	}
+	if err := restoreSelfDeletedMemberTx(ctx, tx, tenant, m.Id); err != nil {
+		return m, false, err
+	}
+	m.DeletedAt = nil
+	return m, true, nil
+}
+
 func memberExternalIdentityTx(ctx context.Context, tx gdb.TX, tenant string, p memberResolvedProvider, subject string) (entity.TenantMemberIdentity, error) {
 	var identity entity.TenantMemberIdentity
 	err := dao.TenantMemberIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberIdentity{TenantId: tenant, Provider: p.Row.Provider, IdentityNamespace: p.Row.IdentityNamespace, Subject: subject}).WhereNot("status", "unlinked").Fields(memberIdentityFields).Scan(&identity)
@@ -82,6 +104,12 @@ func memberAttachExternalTx(ctx context.Context, tx gdb.TX, tenant string, membe
 	return row, memberAuthAuditTx(ctx, tx, tenant, member.Id, id, p.Row.Provider, "bind", "success")
 }
 
+// memberRevokedGrantData 第三方授权撤销完成时的写入：清除撤销用的令牌，把第三方账号摘要换成按记录编号生成的占位值，
+// 不再保留能对应到第三方账号的数据。同一账号再次授权时按摘要查不到这条记录，新建一条授权记录。
+func memberRevokedGrantData(grantID int64) do.PlatformMemberOauthGrant {
+	return do.PlatformMemberOauthGrant{Status: "revoked", CredentialCipher: "", SubjectHash: "revoked:" + strconv.FormatInt(grantID, 10)}
+}
+
 func memberUpstreamGrantTx(ctx context.Context, tx gdb.TX, p memberResolvedProvider, identity memberoauth.Identity, add bool) (entity.PlatformMemberOauthGrant, error) {
 	var grant entity.PlatformMemberOauthGrant
 	key, err := memberIdentityHashKey()
@@ -112,10 +140,6 @@ func memberUpstreamGrantTx(ctx context.Context, tx gdb.TX, p memberResolvedProvi
 		err = dbmodel.RequireOne(dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Data(do.PlatformMemberOauthGrant{Id: grant.Id, AppId: p.App.Id, AuthorizationNamespace: namespace, SubjectHash: hash, Status: "active", Generation: 1, ActiveReferenceCount: grant.ActiveReferenceCount, CredentialCipher: cipher}).Insert())
 		return grant, err
 	}
-	if grant.Status == "revoked" {
-		grant.Generation++
-		grant.Status = "active"
-	}
 	if add {
 		grant.ActiveReferenceCount++
 	}
@@ -135,6 +159,8 @@ type memberCompletion struct {
 	Member  entity.TenantMember
 	Version int64
 	Source  memberSessionSource
+	// Restored 表示这次登录恢复了本人注销的账号。
+	Restored bool
 }
 
 func (s *sMemberAuth) Complete(ctx context.Context, in model.MemberAuthCompleteInput) (*model.MemberAuthResult, error) {
@@ -172,7 +198,7 @@ func (s *sMemberAuth) Complete(ctx context.Context, in model.MemberAuthCompleteI
 		}
 		return output.Result, nil
 	}
-	return issueMemberAuthSession(ctx, tenant, output.Member, output.Version, output.Source)
+	return issueMemberAuthSession(ctx, tenant, output.Member, output.Version, output.Source, output.Restored)
 }
 
 func (s *sMemberAuth) completeExternalTx(ctx context.Context, tx gdb.TX, f entity.TenantMemberOauthFlow, in model.MemberAuthCompleteInput) (memberCompletion, error) {
@@ -258,7 +284,7 @@ func (s *sMemberAuth) completeExternalTx(ctx context.Context, tx gdb.TX, f entit
 			return out, err
 		}
 	} else {
-		out.Member, err = memberActiveTx(ctx, tx, f.TenantId, identity.MemberId)
+		out.Member, out.Restored, err = memberLoginMemberTx(ctx, tx, f.TenantId, identity.MemberId)
 		if err != nil {
 			return out, err
 		}

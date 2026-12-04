@@ -400,8 +400,8 @@ func resolveTenantBackupTransfer(ctx context.Context, record tenantBackupTransfe
 		if err != nil {
 			return model.TenantBackupDownloadOutput{}, err
 		}
-		signed, err := systemservice.PresignObjectGetURL(target.Driver, strings.TrimRight(target.Endpoint, "/"), target.Bucket, record.ObjectKey,
-			target.Region, target.AccessKey, target.SecretKey, tenantBackupDownloadURLSeconds, time.Now().UTC())
+		signed, err := systemservice.PresignObjectDownloadURL(target.Driver, strings.TrimRight(target.Endpoint, "/"), target.Bucket, record.ObjectKey,
+			target.Region, target.AccessKey, target.SecretKey, fileName, tenantBackupDownloadURLSeconds, time.Now().UTC())
 		if err != nil {
 			return model.TenantBackupDownloadOutput{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份对象存储配置不完整，无法生成下载地址")
 		}

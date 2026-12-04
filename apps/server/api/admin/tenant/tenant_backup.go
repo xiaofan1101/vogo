@@ -72,5 +72,9 @@ type TenantBackupDownloadReq struct {
 	Id     string `json:"id" v:"required|max-length:32#备份ID不能为空|备份ID不能超过32个字符"`
 }
 
-// TenantBackupDownloadRes 下载租户备份响应
-type TenantBackupDownloadRes struct{}
+// TenantBackupDownloadRes 下载租户备份响应：文件在本地时直接返回文件内容（没有这个 JSON）；
+// 在对象存储里时返回 300 秒有效的签名地址，前端在浏览器里直接打开它下载。
+type TenantBackupDownloadRes struct {
+	Url      string `json:"url"`
+	FileName string `json:"fileName"`
+}

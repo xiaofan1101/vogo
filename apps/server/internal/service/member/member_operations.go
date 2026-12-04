@@ -1003,8 +1003,7 @@ func (s *sMember) PortalChangePassword(ctx context.Context, input *model.MemberP
 		if err != nil {
 			return err
 		}
-		if _, err = dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{Id: member.Id, TenantId: input.TenantId}).
-			Data(do.TenantMember{Password: hash}).Update(); err != nil {
+		if err = setMemberPasswordTx(ctx, tx, input.TenantId, do.TenantMember{Id: member.Id, TenantId: input.TenantId}, input.NewPassword, hash, true, do.TenantMember{}); err != nil {
 			return err
 		}
 		return systemservice.BumpMemberSessionVersionTx(ctx, tx, input.TenantId, member.Id)

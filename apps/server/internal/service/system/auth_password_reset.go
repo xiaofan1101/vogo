@@ -225,8 +225,8 @@ func applyAdminPasswordResetTx(ctx context.Context, tx gdb.TX, tenant, username 
 		return err
 	}
 	now := gtime.Now()
-	if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: account.Id}).
-		Data(do.AdminUser{Password: hash, MustChangePassword: false, LockedUntil: now, LoginFailureResetAt: now, UpdatedBy: account.Id}).Update(); err != nil {
+	if err := SetAdminPasswordTx(ctx, tx, tenant, account.Id, in.NewPassword, hash, true,
+		do.AdminUser{MustChangePassword: false, LockedUntil: now, LoginFailureResetAt: now, UpdatedBy: account.Id}); err != nil {
 		return err
 	}
 	if err := BumpAdminSessionVersionTx(ctx, tx, tenant, account.Id); err != nil {

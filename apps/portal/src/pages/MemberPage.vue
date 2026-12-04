@@ -13,10 +13,12 @@ import {
   registerApi,
   updateProfileApi,
 } from '../api';
-import { authError } from '../auth-copy';
+import { authCopy, authError } from '../auth-copy';
 import ImageCaptchaField from '../components/ImageCaptchaField.vue';
 import LegalConsent from '../components/LegalConsent.vue';
+import MemberMfaVerify from '../components/MemberMfaVerify.vue';
 import { copy, interpolate } from '../copy';
+import { MFA_TICKET_INVALID } from '../member-auth';
 import { useLoginCaptcha } from '../member/use-login-captcha';
 import { MEMBER_TOKEN_KEY, useMember } from '../member/use-member';
 import MemberAuthPanel from '../MemberAuthPanel.vue';
@@ -55,6 +57,8 @@ const memberTab = ref<MemberTab>(route.path === MEMBER_CALLBACK_PATH ? 'security
 const feedback = ref('');
 const feedbackIsError = ref(false);
 const activeNoticeId = ref('');
+// 第一步（密码、短信、第三方或扫码）通过但会员开启了二次验证时的票据；有值时显示第二步，代替登录表单。
+const mfaTicket = ref('');
 const emptyAuthForm = () => ({
   birthday: '',
   nickname: '',
@@ -108,6 +112,7 @@ watch(
     Object.assign(passwordForm, emptyPasswordForm());
     activeNoticeId.value = '';
     memberTab.value = 'profile';
+    mfaTicket.value = '';
   },
 );
 
@@ -146,6 +151,10 @@ async function handleAuth() {
       }
       try {
         const result = await loginApi({ ...authForm, ...captchaParams() });
+        if (result.mfaRequired) {
+          startMfa(result.mfaTicket);
+          return;
+        }
         localStorage.setItem(MEMBER_TOKEN_KEY, result.accessToken);
         await member.load();
         if (result.restored) setFeedback(copy.accountRestored);
@@ -189,10 +198,32 @@ function accountDeleted() {
   setFeedback(copy.accountDeleted);
 }
 
-// 短信、第三方或扫码登录成功；恢复了本人注销的账号时提示。
+// 短信、第三方、扫码登录或二次验证成功，令牌已保存；恢复了本人注销的账号时提示。
 async function signedIn(restored: boolean) {
   await member.load();
   if (restored) setFeedback(copy.accountRestored);
+}
+
+// 任一登录方式的第一步要求二次验证：进入第二步。没有票据时无法继续，按登录失败处理。
+function startMfa(ticket: string | undefined) {
+  if (!ticket) {
+    setFeedback(authCopy.failed, true);
+    return;
+  }
+  mfaTicket.value = ticket;
+}
+
+// 二次验证通过：保存令牌，按登录成功处理。
+async function mfaVerified(accessToken: string, restored: boolean) {
+  mfaTicket.value = '';
+  localStorage.setItem(MEMBER_TOKEN_KEY, accessToken);
+  await signedIn(restored);
+}
+
+// 票据失效：回到第一步，告诉会员要重新登录。
+function mfaExpired() {
+  mfaTicket.value = '';
+  setFeedback(authError(new Error(MFA_TICKET_INVALID)), true);
 }
 
 function doCheckin() {
@@ -350,6 +381,13 @@ onMounted(member.load);
         </form>
       </div>
     </div>
+    <MemberMfaVerify
+      v-else-if="mfaTicket"
+      :ticket="mfaTicket"
+      @cancel="mfaTicket = ''"
+      @expired="mfaExpired"
+      @verified="mfaVerified"
+    />
     <div v-else class="auth-box">
       <div class="auth-tabs">
         <button :class="{ active: authMode === 'login' }" type="button" @click="authMode = 'login'">
@@ -383,11 +421,12 @@ onMounted(member.load);
       </button>
     </div>
     <MemberAuthPanel
-      v-if="!profile || memberTab === 'security'"
+      v-if="!mfaTicket && (!profile || memberTab === 'security')"
       :authenticated="!!profile"
       :profile="profile"
       @account-deleted="accountDeleted"
       @credentials-changed="member.clear"
+      @mfa-required="startMfa"
       @profile-changed="member.load"
       @security-loaded="member.setHasLocalPassword"
       @signed-in="signedIn"

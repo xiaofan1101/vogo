@@ -77,6 +77,42 @@ const zh = {
   deleteBlocked: '账户还有余额 {balance}，不能注销。请先联系商家结清余额后再注销账号。',
   deleteConfirm: '请输入当前账号 {username} 确认注销',
   deleteSubmit: '确认注销账号',
+  mfaVerifyTitle: '二次验证',
+  mfaVerifyHint: '你的账号已开启二次验证。请输入验证器 App 里的 6 位动态码，或一个未用过的恢复码。',
+  mfaVerifyTip: '本次验证 5 分钟内有效，最多可尝试 5 次；超过后需要重新登录。',
+  mfaCodeOrRecovery: '动态码或恢复码',
+  mfaVerifySubmit: '验证并登录',
+  mfaBackToLogin: '返回重新登录',
+  mfaTitle: '二次验证',
+  mfaOn: '已开启',
+  mfaOff: '未开启',
+  mfaIntro:
+    '开启后，用密码、短信验证码、第三方账号或扫码登录时，都要再输入验证器 App（如 Google Authenticator、Microsoft Authenticator）里的 6 位动态码。',
+  mfaLostHint: '请妥善保存恢复码。手机丢失又没有恢复码时，需要联系商家在后台重置二次验证。',
+  mfaRecoveryLeft: '剩余恢复码 {count} 个',
+  mfaStart: '开启二次验证',
+  mfaScanHint: '用验证器 App 扫描二维码；无法扫码时，手动输入下面的密钥。',
+  mfaQrAlt: '验证器绑定二维码',
+  mfaSecret: '密钥',
+  mfaAccount: '账号',
+  mfaCopySecret: '复制密钥',
+  mfaTotp: '验证器里的 6 位动态码',
+  mfaEnableSubmit: '确认开启',
+  mfaAttemptsTip: '同一账号每 5 分钟最多尝试 5 次。',
+  mfaEnabledDone: '二次验证已开启。',
+  mfaRecoveryTitle: '恢复码',
+  mfaRecoveryOnce:
+    '恢复码只显示这一次，请立即复制或抄写并妥善保存。每个恢复码只能用一次，手机不在身边时可代替动态码登录。',
+  mfaCopyCodes: '复制恢复码',
+  mfaSavedCodes: '我已保存',
+  mfaCopied: '已复制',
+  mfaCopyFailed: '复制失败，请手动抄写。',
+  mfaRegenerate: '重新生成恢复码',
+  mfaRegenerateHint: '输入验证器里的动态码确认；重新生成后，旧的恢复码全部作废。',
+  mfaRegenerated: '恢复码已重新生成，旧的恢复码已作废。',
+  mfaDisable: '关闭二次验证',
+  mfaDisableHint: '输入动态码或一个恢复码确认。关闭后所有已登录的设备都会退出，需要重新登录。',
+  mfaDisabledRelogin: '二次验证已关闭，请重新登录。',
 } as const;
 const en: Record<keyof typeof zh, string> = {
   legacy: 'Previous application',
@@ -161,6 +197,47 @@ const en: Record<keyof typeof zh, string> = {
     'Your account still has a balance of {balance}, so it cannot be deleted. Contact the merchant to settle the balance first.',
   deleteConfirm: 'Enter your account name {username} to confirm',
   deleteSubmit: 'Delete my account',
+  mfaVerifyTitle: 'Two-step verification',
+  mfaVerifyHint:
+    'Two-step verification is on for your account. Enter the 6-digit code from your authenticator app, or an unused recovery code.',
+  mfaVerifyTip:
+    'This step is valid for 5 minutes with up to 5 attempts. After that, sign in again.',
+  mfaCodeOrRecovery: 'Code or recovery code',
+  mfaVerifySubmit: 'Verify and sign in',
+  mfaBackToLogin: 'Back to sign in',
+  mfaTitle: 'Two-step verification',
+  mfaOn: 'On',
+  mfaOff: 'Off',
+  mfaIntro:
+    'When it is on, signing in with a password, SMS code, social account or QR code also asks for the 6-digit code from an authenticator app (such as Google Authenticator or Microsoft Authenticator).',
+  mfaLostHint:
+    'Keep your recovery codes safe. If you lose your phone and have no recovery code, contact the merchant to reset two-step verification.',
+  mfaRecoveryLeft: '{count} recovery codes left',
+  mfaStart: 'Turn on two-step verification',
+  mfaScanHint: 'Scan the QR code with your authenticator app, or enter the key below by hand.',
+  mfaQrAlt: 'Authenticator setup QR code',
+  mfaSecret: 'Key',
+  mfaAccount: 'Account',
+  mfaCopySecret: 'Copy key',
+  mfaTotp: '6-digit code from your authenticator',
+  mfaEnableSubmit: 'Turn on',
+  mfaAttemptsTip: 'Up to 5 attempts every 5 minutes per account.',
+  mfaEnabledDone: 'Two-step verification is on.',
+  mfaRecoveryTitle: 'Recovery codes',
+  mfaRecoveryOnce:
+    'These recovery codes are shown only once. Copy or write them down now and keep them safe. Each code works once and can replace the authenticator code when your phone is not at hand.',
+  mfaCopyCodes: 'Copy recovery codes',
+  mfaSavedCodes: 'I have saved them',
+  mfaCopied: 'Copied',
+  mfaCopyFailed: 'Could not copy. Please write them down.',
+  mfaRegenerate: 'Generate new recovery codes',
+  mfaRegenerateHint:
+    'Confirm with the code from your authenticator. Your previous recovery codes will stop working.',
+  mfaRegenerated: 'New recovery codes generated. The previous ones no longer work.',
+  mfaDisable: 'Turn off two-step verification',
+  mfaDisableHint:
+    'Confirm with a code or a recovery code. Turning it off signs you out on every device.',
+  mfaDisabledRelogin: 'Two-step verification is off. Please sign in again.',
 };
 export const authCopy = /^zh\b/i.test(navigator.language) ? zh : en;
 export const providerNames: Record<string, string> = {
@@ -243,6 +320,24 @@ const errors: Record<string, [string, string]> = {
   browser_mismatch: [
     '请在发起登录的浏览器标签页继续。',
     'Continue in the browser tab that started sign-in.',
+  ],
+  member_auth_unavailable: [
+    '登录服务暂时不可用，请稍后重试。',
+    'Sign-in is temporarily unavailable. Please try later.',
+  ],
+  mfa_code_invalid: [
+    '动态码或恢复码不正确，请核对后重新输入。',
+    'The code or recovery code is incorrect. Check it and try again.',
+  ],
+  mfa_ticket_invalid: [
+    '二次验证已失效（超过 5 分钟、尝试次数过多或账号状态有变），请重新登录。',
+    'Two-step verification expired (over 5 minutes, too many attempts, or the account changed). Please sign in again.',
+  ],
+  mfa_already_enabled: ['二次验证已经开启，无需重复开启。', 'Two-step verification is already on.'],
+  mfa_not_enabled: ['二次验证尚未开启。', 'Two-step verification is not on.'],
+  mfa_setup_required: [
+    '绑定已失效，请重新点击开启二次验证。',
+    'The setup has expired. Start turning on two-step verification again.',
   ],
 };
 export function authError(error: unknown) {

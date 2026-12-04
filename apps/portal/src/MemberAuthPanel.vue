@@ -9,6 +9,7 @@ import QRCode from 'qrcode';
 import { getPasswordForgotOptionsApi } from './api';
 import { authError, providerNames, authCopy as t } from './auth-copy';
 import LegalConsent from './components/LegalConsent.vue';
+import MemberMfaSettings from './components/MemberMfaSettings.vue';
 import MemberPasswordForgot from './components/MemberPasswordForgot.vue';
 import { interpolate } from './copy';
 import {
@@ -36,6 +37,8 @@ const props = defineProps<{ authenticated: boolean; profile?: MemberProfile }>()
 const emit = defineEmits<{
   accountDeleted: [];
   credentialsChanged: [];
+  /** 登录第一步通过但会员开启了二次验证：由会员页进入第二步。 */
+  mfaRequired: [ticket: string];
   profileChanged: [];
   securityLoaded: [hasLocalPassword: boolean];
   signedIn: [restored: boolean];
@@ -148,22 +151,33 @@ async function refresh() {
     forgot.value = await getPasswordForgotOptionsApi();
   }
 }
-function changed() {
+// 凭据变了或关闭了二次验证，服务端让本人所有会话失效：按会话失效处理，提示重新登录。
+function changed(notice: string = t.relogin) {
   clearPending();
   grant.value = '';
   confirmation.value = undefined;
-  message.value = t.relogin;
+  message.value = notice;
   emit('credentialsChanged');
+}
+// 登录流程的第一步走完（已签发令牌或转入二次验证）：清掉本浏览器的授权凭据、确认框和扫码状态，回到会员页。
+function leaveLoginFlow() {
+  clearPending();
+  confirmation.value = undefined;
+  stopPoll();
+  qr.value = undefined;
+  void router.replace('/member');
 }
 async function receive(result: AuthResult, kind: 'oauth' | 'qr' | 'sms') {
   if (result.accessToken) {
     localStorage.setItem('portalToken', result.accessToken);
-    clearPending();
-    confirmation.value = undefined;
-    stopPoll();
-    qr.value = undefined;
-    void router.replace('/member');
+    leaveLoginFlow();
     emit('signedIn', !!result.restored);
+    return;
+  }
+  if (result.status === 'mfa_required') {
+    if (!result.mfaTicket) throw Error(t.failed);
+    leaveLoginFlow();
+    emit('mfaRequired', result.mfaTicket);
     return;
   }
   if (result.status === 'reauthenticated') {
@@ -508,6 +522,7 @@ onUnmounted(() => {
           <span v-if="!identity.available">({{ t.unavailableSource }})</span>
         </li>
       </ul>
+      <MemberMfaSettings class="account-section" @mfa-disabled="changed(t.mfaDisabledRelogin)" />
       <div v-if="profile" class="account-section">
         <h4>{{ t.emailTitle }}</h4>
         <p>

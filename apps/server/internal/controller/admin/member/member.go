@@ -51,6 +51,10 @@ func (c *cMember) ResetPassword(ctx context.Context, req *v1.TenantMemberResetPa
 	return &v1.TenantMemberResetPasswordRes{}, err
 }
 
+func (c *cMember) ResetMfa(ctx context.Context, req *v1.TenantMemberResetMfaReq) (res *v1.TenantMemberResetMfaRes, err error) {
+	return &v1.TenantMemberResetMfaRes{}, memberservice.Member().ResetMfa(ctx, req.Id)
+}
+
 func (c *cMember) ImportCSV(ctx context.Context, req *v1.TenantMemberCSVImportReq) (*v1.TenantMemberCSVImportRes, error) {
 	if req.File == nil {
 		return nil, gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "请选择 CSV 文件")

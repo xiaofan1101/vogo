@@ -131,7 +131,9 @@ func TestMemberSMSRulesControlSendVerifyAndExpiryPostgres(t *testing.T) {
 		}
 		verifier, _ := memberoauth.Random()
 		requestID, _ := memberoauth.Random()
-		input := model.MemberSMSSendInput{Phone: "+8613800006790", Purpose: "login", RequestID: requestID, Challenge: memberoauth.Hash(verifier)}
+		// 每次用不同的号码：同一号码每小时输错次数的计数在 Redis 里，不随测试事务回滚，反复运行会累计到上限。
+		phone := fmt.Sprintf("+86138%08d", utility.GenID()%100000000)
+		input := model.MemberSMSSendInput{Phone: phone, Purpose: "login", RequestID: requestID, Challenge: memberoauth.Hash(verifier)}
 		result, err := MemberAuth().smsSend(ctx, input, send)
 		if err != nil {
 			return err

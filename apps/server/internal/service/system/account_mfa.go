@@ -2,9 +2,6 @@ package system
 
 import (
 	"context"
-	"slices"
-	"strings"
-	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -83,57 +80,24 @@ func accountMfaUnavailableError() error {
 	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "二次验证服务暂不可用，请联系管理员")
 }
 
-// matchAccountTotp 核对动态码：只接受上次用过的时间步之后的码（防重放）。密文由旧密钥加密时一并改用主密钥重新加密。
-// 返回需要写回的列；不匹配时 ok 为 false。密钥无法解密时只写诊断日志，接口返回通用错误。
+// subject 返回后台账号的二次验证主体：密文绑定租户和账号 ID。
+func (s accountMfaState) subject() MfaSubject {
+	return MfaSubject{AADTenant: s.TenantId, Id: s.Id, MfaSecret: s.MfaSecret, MfaEnabledAt: s.MfaEnabledAt, MfaLastUsedStep: s.MfaLastUsedStep, MfaRecoveryCodes: s.MfaRecoveryCodes}
+}
+
+// matchAccountTotp 核对后台账号的动态码，规则见 MatchMfaTotp。
 func matchAccountTotp(ctx context.Context, keyring accountmfa.Keyring, state accountMfaState, code string) (data g.Map, ok bool, err error) {
-	if state.MfaSecret == "" || !accountmfa.LooksLikeCode(code) {
-		return nil, false, nil
-	}
-	secret, rotate, err := accountmfa.DecryptSecret(keyring, state.TenantId, state.Id, state.MfaSecret)
-	if err != nil {
-		g.Log().Errorf(ctx, "二次验证密钥无法解密 tenant=%s user=%d error=%s", state.TenantId, state.Id, safelog.DiagnosticError(err))
-		return nil, false, accountMfaUnavailableError()
-	}
-	step, ok := accountmfa.Verify(secret, code, time.Now(), state.MfaLastUsedStep)
-	if !ok {
-		return nil, false, nil
-	}
-	columns := dao.AdminUser.Columns()
-	data = g.Map{columns.MfaLastUsedStep: step}
-	if rotate {
-		sealed, encryptErr := accountmfa.EncryptSecret(keyring, state.TenantId, state.Id, secret)
-		if encryptErr != nil {
-			return nil, false, encryptErr
-		}
-		data[columns.MfaSecret] = sealed
-	}
-	return data, true, nil
+	return MatchMfaTotp(ctx, keyring, state.subject(), code)
 }
 
 // verifyAccountMfaCodeTx 校验已开启账号提交的动态码，allowRecovery 时也接受恢复码；通过后在同一事务里记下用过的时间步，
 // 或删除用掉的恢复码，保证同一个码只能用一次。usedRecovery 表示用的是恢复码。
 func verifyAccountMfaCodeTx(ctx context.Context, tx gdb.TX, keyring accountmfa.Keyring, state accountMfaState, code string, allowRecovery bool) (usedRecovery, ok bool, err error) {
-	code = strings.TrimSpace(code)
-	if !state.enabled() || code == "" {
-		return false, false, nil
-	}
-	data, matched, err := matchAccountTotp(ctx, keyring, state, code)
-	if err != nil {
+	data, usedRecovery, ok, err := MatchMfaCode(ctx, keyring, state.subject(), code, allowRecovery)
+	if err != nil || !ok {
 		return false, false, err
 	}
-	if matched {
-		return false, true, updateAccountMfaTx(ctx, tx, state, data)
-	}
-	if !allowRecovery {
-		return false, false, nil
-	}
-	hashes := state.recoveryHashes()
-	index, matched := accountmfa.MatchRecoveryCode(keyring, state.TenantId, state.Id, hashes, code)
-	if !matched {
-		return false, false, nil
-	}
-	remaining := slices.Delete(slices.Clone(hashes), index, index+1)
-	return true, true, updateAccountMfaTx(ctx, tx, state, g.Map{dao.AdminUser.Columns().MfaRecoveryCodes: recoveryCodesJSON(remaining)})
+	return usedRecovery, true, updateAccountMfaTx(ctx, tx, state, data)
 }
 
 // hashRecoveryCodes 生成一组新的恢复码，返回明文（只给用户看一次）和要保存的哈希。
@@ -181,7 +145,7 @@ func clearedAccountMfaColumns() g.Map {
 
 // AdminMfaRequiredTx 返回租户是否要求本地后台账号开启二次验证（security.mfa.requireAdmin，平台和每个租户分别设置）。
 func AdminMfaRequiredTx(ctx context.Context, tx gdb.TX, tenantId string) bool {
-	return systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, tenantId, systemconfig.AdminMfaRequiredKey, false)
+	return systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, tenantId, systemconfig.AdminMfaRequiredKey, true)
 }
 
 // AccountMfaSetupRequiredTx 判断账号是否必须先绑定二次验证：租户开启了要求、账号使用本地密码登录且尚未开启。

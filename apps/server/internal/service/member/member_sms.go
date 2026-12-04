@@ -433,5 +433,5 @@ func (s *sMemberAuth) SMSVerify(ctx context.Context, in model.MemberSMSVerifyInp
 	if result != nil {
 		return result, nil
 	}
-	return issueMemberAuthSession(ctx, tenant, member, version, source, restored)
+	return beginMemberLogin(ctx, tenant, member, version, source, restored)
 }

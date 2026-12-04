@@ -262,7 +262,7 @@ func (s *sMemberAuth) QRComplete(ctx context.Context, id int64, in model.MemberA
 		return out.Result, nil
 	}
 	out.Source.Scene = "broker_qr"
-	return issueMemberAuthSession(ctx, tenant, out.Member, out.Version, out.Source, out.Restored)
+	return beginMemberLogin(ctx, tenant, out.Member, out.Version, out.Source, out.Restored)
 }
 
 func (s *sMemberAuth) JSAPIEntry(ctx context.Context, ticket, browser string) (memberoauth.Config, string, error) {

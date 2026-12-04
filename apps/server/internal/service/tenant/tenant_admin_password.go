@@ -21,6 +21,7 @@ import (
 	"vogo/internal/security/safelog"
 	"vogo/internal/service/notification/inbox"
 	systemservice "vogo/internal/service/system"
+	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/tenancy"
 	tenantvalidation "vogo/internal/tenancy/validation"
 	"vogo/utility"
@@ -117,7 +118,7 @@ func (s *sTenant) AdminCandidates(ctx context.Context, tenantID string) (*model.
 // 并给该用户发站内信。临时密码只在返回值里出现一次，不写日志和审计。
 // 一并清除二次验证：来找平台重置密码的管理员常常连验证器也丢了，只换密码仍然登录不了；平台本来就能接管租户，
 // 清除不扩大平台的权限。账号原来开启了二次验证时，返回值和站内信都会说明，提醒本人登录后重新开启。
-func (s *sTenant) ResetAdminPassword(ctx context.Context, tenantID string, userID int64) (*model.TenantAdminPasswordResetOutput, error) {
+func (s *sTenant) ResetAdminPassword(ctx context.Context, tenantID string, userID int64, clearIPAllowlist bool) (*model.TenantAdminPasswordResetOutput, error) {
 	if err := ensureTenantAdminPasswordPermission(ctx); err != nil {
 		return nil, err
 	}
@@ -145,14 +146,15 @@ func (s *sTenant) ResetAdminPassword(ctx context.Context, tenantID string, userI
 	}
 	var target tenantAdminCandidateRow
 	mfaCleared := false
+	ipAllowlistCleared := false
 	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		target, err = lockResetTargetTx(ctx, tx, tenantID, userID)
 		if err != nil {
 			return err
 		}
 		now := gtime.Now()
-		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenantID, Id: target.Id}).
-			Data(do.AdminUser{Password: hash, MustChangePassword: true, LockedUntil: now, LoginFailureResetAt: now}).Update(); err != nil {
+		if err := systemservice.SetAdminPasswordTx(ctx, tx, tenantID, target.Id, "", hash, false,
+			do.AdminUser{MustChangePassword: true, LockedUntil: now, LoginFailureResetAt: now}); err != nil {
 			return err
 		}
 		if mfaCleared, err = systemservice.ResetUserMfaTx(ctx, tx, tenantID, target.Id); err != nil {
@@ -161,12 +163,20 @@ func (s *sTenant) ResetAdminPassword(ctx context.Context, tenantID string, userI
 		if err := systemservice.BumpAdminSessionVersionTx(ctx, tx, tenantID, target.Id); err != nil {
 			return err
 		}
+		if clearIPAllowlist {
+			if ipAllowlistCleared, err = systemconfig.Config().ClearAdminIPAllowlistTx(ctx, tx, tenantID); err != nil {
+				return err
+			}
+		}
 		if target.Status != consts.StatusEnabled {
 			return nil
 		}
 		content := "平台管理员已重置您的登录密码，所有已登录的会话均已退出。请使用平台提供的临时密码登录，并按提示设置新密码。"
 		if mfaCleared {
 			content += "您账号的二次验证也已一并清除，登录后请重新开启。"
+		}
+		if ipAllowlistCleared {
+			content += "本租户的后台登录 IP 白名单也已清空，现在不限制登录地址，请登录后按需重新设置。"
 		}
 		return inbox.RecordSystemTx(ctx, tx, tenantID, "system", "platform-password-reset:"+strconv.FormatInt(utility.GenID(), 10), target.Id,
 			"登录密码已被平台重置", content)
@@ -178,11 +188,11 @@ func (s *sTenant) ResetAdminPassword(ctx context.Context, tenantID string, userI
 	if mfaCleared {
 		g.Log().Infof(ctx, "平台重置租户管理员密码时清除了二次验证 tenant=%s user=%d operator=%d", tenantID, target.Id, bizctx.UserID(ctx))
 	}
-	audit := map[string]any{"tenantId": tenantID, "userId": strconv.FormatInt(target.Id, 10), "username": target.Username, "mfaCleared": mfaCleared}
+	audit := map[string]any{"tenantId": tenantID, "userId": strconv.FormatInt(target.Id, 10), "username": target.Username, "mfaCleared": mfaCleared, "ipAllowlistCleared": ipAllowlistCleared}
 	if err := systemservice.Audit().RecordPlatform(ctx, "tenant", "reset-admin-password", tenantID, nil, audit); err != nil {
 		g.Log().Errorf(ctx, "写入重置租户管理员密码审计失败 tenant=%s userId=%d error=%s", tenantID, target.Id, safelog.DiagnosticError(err))
 	}
-	return &model.TenantAdminPasswordResetOutput{UserID: target.Id, Username: target.Username, TemporaryPassword: password, MfaCleared: mfaCleared}, nil
+	return &model.TenantAdminPasswordResetOutput{UserID: target.Id, Username: target.Username, TemporaryPassword: password, MfaCleared: mfaCleared, IPAllowlistCleared: ipAllowlistCleared}, nil
 }
 
 // lockResetTargetTx 锁定目标用户并确认其仍在候选范围内：租户管理员，或租户没有管理员时的启用本地用户。

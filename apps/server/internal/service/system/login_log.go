@@ -2,16 +2,21 @@ package system
 
 import (
 	"context"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
 	"vogo/internal/fieldpolicy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/security/iplocation"
+	"vogo/internal/service/notification/inbox"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
@@ -61,21 +66,52 @@ func (s *sLoginLog) recordTx(ctx context.Context, tx gdb.TX, tenantId string, us
 	ip := bizctx.ClientIP(ctx)
 	userAgent := bizctx.UserAgent(ctx)
 	browser, osName := parseLoginUserAgent(userAgent)
+	location := iplocation.Lookup(ip)
+	now := time.Now()
+	// 只有真正完成的登录（不含密码正确、还差二次验证的那一步）记设备并判断是否异常，否则同一次登录会提醒两次。
+	completed := success && userId != UnresolvedLoginUserId && msg != loginMfaPendingMessage
+	deviceHash := ""
+	var previous []LoginSighting
+	if completed {
+		deviceHash = LoginDeviceHash(bizctx.DeviceID(ctx))
+		if err := dao.SysLoginLog.Ctx(ctx).TX(tx).Fields("device_hash, location").
+			Where(do.SysLoginLog{TenantId: tenantId, UserId: userId, Status: loginLogStatus(true)}).
+			WhereGTE("login_time", gtime.New(now.Add(-LoginAlertLookback))).
+			OrderDesc("login_time").Limit(loginAlertHistoryLimit).Scan(&previous); err != nil && !dbmodel.IsNoRows(err) {
+			return err
+		}
+	}
+	logID := utility.GenID()
+	if _, err := dao.SysLoginLog.Ctx(ctx).TX(tx).Data(do.SysLoginLog{
+		Id:         logID,
+		TenantId:   tenantId,
+		UserId:     userId,
+		Username:   username,
+		Ip:         ip,
+		Location:   location,
+		Browser:    browser,
+		Os:         osName,
+		Status:     loginLogStatus(success),
+		Msg:        msg,
+		LoginTime:  gtime.New(now),
+		DeviceHash: deviceHash,
+	}).Insert(); err != nil {
+		return err
+	}
+	if !completed {
+		return nil
+	}
+	newDevice, newLocation := UnfamiliarLogin(previous, LoginSighting{DeviceHash: deviceHash, Location: location})
+	if !newDevice && !newLocation {
+		return nil
+	}
+	title, content := LoginAlertMessage(newDevice, newLocation, LoginAlertDetail{Time: now.Format("2006-01-02 15:04"), IP: ip, Location: location, Browser: browser, OS: osName})
+	return inbox.RecordSystemTx(ctx, tx, tenantId, "system", "login-alert:"+strconv.FormatInt(logID, 10), userId, title, content)
+}
 
-	_, err := dao.SysLoginLog.Ctx(ctx).TX(tx).Data(do.SysLoginLog{
-		Id:        utility.GenID(),
-		TenantId:  tenantId,
-		UserId:    userId,
-		Username:  username,
-		Ip:        ip,
-		Location:  "",
-		Browser:   browser,
-		Os:        osName,
-		Status:    loginLogStatus(success),
-		Msg:       msg,
-		LoginTime: gtime.Now(),
-	}).Insert()
-	return err
+// ParseLoginUserAgent 从 User-Agent 里粗略取出浏览器和系统名称，后台和会员的登录日志、登录提醒共用。
+func ParseLoginUserAgent(userAgent string) (browser, osName string) {
+	return parseLoginUserAgent(userAgent)
 }
 
 func parseLoginUserAgent(userAgent string) (browser, osName string) {

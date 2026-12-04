@@ -90,7 +90,7 @@ describe('platform reset of a tenant admin password', () => {
     confirm.click();
     await flush();
 
-    expect(api.reset).toHaveBeenCalledWith('t_acme', '9001');
+    expect(api.reset).toHaveBeenCalledWith('t_acme', '9001', false);
     const password = query<HTMLInputElement>('temporary-password')!;
     expect(password.value).toBe('Tmp-Pass-1234567');
     expect(password.readOnly).toBe(true);
@@ -101,6 +101,34 @@ describe('platform reset of a tenant admin password', () => {
     await flush();
     expect(open.value).toBe(false);
     expect(document.body.textContent).not.toContain('Tmp-Pass-1234567');
+  });
+
+  // 租户把后台登录 IP 白名单设错、管理员换了网络进不了后台时，平台重置密码可以勾选一并清空名单。
+  it('can clear the tenant IP allowlist together with the reset', async () => {
+    api.admins.mockResolvedValue({
+      fallbackAll: false,
+      items: [
+        { isTenantAdmin: true, realName: '管理员', status: 1, userId: '9001', username: 'admin' },
+      ],
+    });
+    api.reset.mockResolvedValue({
+      ipAllowlistCleared: true,
+      mfaCleared: false,
+      temporaryPassword: 'Tmp-Pass-7654321',
+      userId: '9001',
+      username: 'admin',
+    });
+    await mountModal();
+
+    const option = query<HTMLElement>('clear-ip-allowlist')!;
+    const checkbox = option.tagName === 'INPUT' ? option : option.querySelector('input')!;
+    checkbox.click();
+    await flush();
+    query<HTMLButtonElement>('confirm-reset')!.click();
+    await flush();
+
+    expect(api.reset).toHaveBeenCalledWith('t_acme', '9001', true);
+    expect(query('ip-allowlist-cleared')).not.toBeNull();
   });
 
   it('asks the operator to choose when the tenant has no recognizable admin', async () => {

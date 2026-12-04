@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
@@ -42,6 +43,28 @@ func portalLoginCaptchaRequiredTx(ctx context.Context, tx gdb.TX, tenantId, user
 		return false, err
 	}
 	return ipFailures >= systemservice.LoginCaptchaFailureThreshold, nil
+}
+
+// portalLoginLockedMessage 是失败锁定期间的提示，不计入失败次数（只有账号或密码错误、二次验证码错误计入），否则锁会被一直续上。
+const portalLoginLockedMessage = "登录失败次数过多，请稍后再试"
+
+// portalLoginFailureLockedTx 与后台登录相同的失败锁定规则（security.login.maxFailedAttempts、security.login.lockMinutes）：
+// 锁定时长内同一 IP 对同一账号的账号或密码错误达到次数后，暂停这个 IP 登录这个账号；其他 IP 不受影响，匿名请求锁不住别人的账号。
+// resetAt 是会员的失败计数重置点（找回密码、管理员重置密码时写入），之前的失败不再计入。不存在的账号同样计数，提示不能用来判断账号是否存在。
+func portalLoginFailureLockedTx(ctx context.Context, tx gdb.TX, tenantId, username, ip string, resetAt *gtime.Time) (bool, error) {
+	maxAttempts := systemservice.LoginFailureLockThresholdTx(ctx, tx, tenantId)
+	if maxAttempts <= 0 {
+		return false, nil
+	}
+	query := dao.TenantMemberLoginLog.Ctx(ctx).TX(tx).
+		Where(do.TenantMemberLoginLog{TenantId: tenantId, Username: username, Success: false}).
+		WhereIn(dao.TenantMemberLoginLog.Columns().Message, []string{portalLoginFailureMessage, memberMfaFailureMessage}).
+		WhereGTE(dao.TenantMemberLoginLog.Columns().CreatedAt, systemservice.LoginFailureCountingStartTx(ctx, tx, tenantId, resetAt))
+	failures, err := systemservice.WhereSameLoginSource(query, ip).Count()
+	if err != nil {
+		return false, err
+	}
+	return failures >= maxAttempts, nil
 }
 
 // checkPortalLoginCaptchaTx 需要验证码时校验并作废提交的验证码：没有提交返回 captcha_required，错误或过期返回 captcha_invalid。

@@ -100,6 +100,8 @@ export namespace TenantApi {
     temporaryPassword: string;
     /** 账号原来开启了二次验证，已随重置一并清除 */
     mfaCleared: boolean;
+    /** 租户原来设了后台登录 IP 白名单，已按请求清空 */
+    ipAllowlistCleared?: boolean;
   }
   export interface RenewRecord {
     id: string;
@@ -195,12 +197,14 @@ export async function getTenantAdminsApi(tenantId: string): Promise<TenantApi.Ad
 }
 
 /** 为租户管理员生成只显示一次的临时密码 */
+/** clearIpAllowlist：同时清空租户的后台登录 IP 白名单（名单设错、管理员进不了后台时用）。 */
 export async function resetTenantAdminPasswordApi(
   tenantId: string,
   userId: string,
+  clearIpAllowlist = false,
 ): Promise<TenantApi.AdminPasswordResetResult> {
   return requestClient.post<TenantApi.AdminPasswordResetResult>(
     '/admin/platform/tenant/admin-password/reset',
-    { tenantId, userId },
+    { clearIpAllowlist, tenantId, userId },
   );
 }

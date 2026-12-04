@@ -47,4 +47,6 @@ type AdminUser struct {
 	MfaEnabledAt            *gtime.Time `json:"mfa_enabled_at"           orm:"mfa_enabled_at"           description:"二次验证开启时间；NULL 表示未开启（有密钥时为待确认的绑定）"`
 	MfaLastUsedStep         int64       `json:"mfa_last_used_step"       orm:"mfa_last_used_step"       description:"最近一次被接受的 TOTP 时间步，同一时间步及更早的动态码不能再用（防重放）"`
 	MfaRecoveryCodes        *gjson.Json `json:"mfa_recovery_codes"       orm:"mfa_recovery_codes"       description:"尚未使用的二次验证恢复码的带密钥哈希（JSON 数组），用过即删除，不保存明文"`
+	PasswordChangedAt       *gtime.Time `json:"password_changed_at"      orm:"password_changed_at"      description:"本地密码最近一次设置的时间（建号、改密、重置、找回时写入），密码有效天数从这里起算"`
+	PasswordHistory         *gjson.Json `json:"password_history"         orm:"password_history"         description:"之前用过的密码的 bcrypt 哈希（JSON 数组，新的在前），只保留历史密码检查需要的个数"`
 }

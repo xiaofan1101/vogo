@@ -46,6 +46,9 @@ func createLoginTestUser(t *testing.T, password string, row do.AdminUser) string
 	t.Cleanup(func() {
 		cleanupCtx := context.Background()
 		CleanupAdminSessionCache(cleanupCtx, tenantID, userID)
+		if err := deleteLoginAlertNotices(cleanupCtx, tenantID, userID); err != nil {
+			t.Errorf("cleanup login alerts: %v", err)
+		}
 		for _, statement := range []string{
 			"DELETE FROM shared.sys_login_log WHERE tenant_id=$1 AND username=$2",
 			"DELETE FROM shared.admin_user WHERE tenant_id=$1 AND username=$2",

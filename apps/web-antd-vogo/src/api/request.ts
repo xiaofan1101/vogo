@@ -18,6 +18,8 @@ import { message } from 'ant-design-vue';
 import { fieldAwarePayload } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 import { useAuthStore } from '#/store';
+import { getDeviceId } from '#/utils/device-id';
+import { MFA_SETUP_REQUIRED_CODE, responseErrorCode } from '#/utils/response-error-code';
 import { rateLimitRetryAfterMs } from '#/utils/retry-after';
 
 // 只传用到的变量：把整个 import.meta.env 传进去会让构建把全部 VITE_ 变量内联进产物。
@@ -151,6 +153,9 @@ function createRequestClient(baseURL: string, options?: RequestClientOptions) {
 
       config.headers.Authorization = formatToken(accessStore.accessToken);
       config.headers['Accept-Language'] = preferences.app.locale;
+      // 设备标识只用于识别新设备登录（异常登录提醒）。
+      const deviceId = getDeviceId();
+      if (deviceId) config.headers['X-Device-Id'] = deviceId;
       config.data = fieldAwarePayload(config.method || 'GET', config.url || '', config.data);
       return config;
     },
@@ -178,6 +183,11 @@ function createRequestClient(baseURL: string, options?: RequestClientOptions) {
   const shouldNotify = createRateLimitNoticeFilter();
   client.addResponseInterceptor(
     errorMessageResponseInterceptor((msg: string, error) => {
+      // 会话中途被要求绑定二次验证：不在当前页面逐个报错，直接转到绑定页。
+      if (responseErrorCode(error) === MFA_SETUP_REQUIRED_CODE) {
+        void useAuthStore().requireMfaSetup();
+        return;
+      }
       if (!shouldNotify(error)) return;
       message.error(resolveResponseErrorMessage(msg, error));
     }),

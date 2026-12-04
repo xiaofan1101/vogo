@@ -198,7 +198,7 @@ func (s *sMemberAuth) Complete(ctx context.Context, in model.MemberAuthCompleteI
 		}
 		return output.Result, nil
 	}
-	return issueMemberAuthSession(ctx, tenant, output.Member, output.Version, output.Source, output.Restored)
+	return beginMemberLogin(ctx, tenant, output.Member, output.Version, output.Source, output.Restored)
 }
 
 func (s *sMemberAuth) completeExternalTx(ctx context.Context, tx gdb.TX, f entity.TenantMemberOauthFlow, in model.MemberAuthCompleteInput) (memberCompletion, error) {

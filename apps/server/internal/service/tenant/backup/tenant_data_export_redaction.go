@@ -17,10 +17,18 @@ var tenantDataExportStrippedColumns = map[string]map[string]string{
 	"public.tenant_payment": {"raw_payload": "支付渠道回调原文，含平台商户信息和签名"},
 	"shared.admin_user": {
 		"password":           "登录密码哈希",
+		"password_history":   "历史密码哈希",
 		"mfa_secret":         "两步验证密钥",
 		"mfa_recovery_codes": "两步验证恢复码",
 	},
-	"shared.tenant_member":                   {"password": "会员登录密码哈希"},
+	"shared.tenant_member": {
+		"password":           "会员登录密码哈希",
+		"password_history":   "会员历史密码哈希",
+		"mfa_secret":         "会员两步验证密钥",
+		"mfa_recovery_codes": "会员两步验证恢复码",
+	},
+	"shared.sys_login_log":                   {"device_hash": "登录设备标识哈希"},
+	"shared.tenant_member_login_log":         {"device_hash": "会员登录设备标识哈希"},
 	"shared.open_api_token":                  {"secret_hash": "开放接口令牌密钥哈希"},
 	"shared.agent_node":                      {"secret_hash": "执行节点凭据哈希"},
 	"shared.agent_enrollment_ticket":         {"token_hash": "执行节点注册令牌哈希"},
@@ -67,7 +75,8 @@ var tenantDataExportStrippedColumns = map[string]map[string]string{
 // tenantDataExportAllowedColumns 是名字命中上面的规则、但内容不是秘密的列（表 → 列 → 保留原因），导出时原样保留。
 var tenantDataExportAllowedColumns = map[string]map[string]string{
 	"shared.admin_notice":                    {"source_key": "公告来源编码", "delivery_settings": "公告投递渠道和短信模板变量"},
-	"shared.admin_user":                      {"mfa_enabled_at": "启用两步验证的时间", "mfa_last_used_step": "两步验证防重放计数", "must_change_password": "是否须修改密码的标志"},
+	"shared.admin_user":                      {"mfa_enabled_at": "启用两步验证的时间", "mfa_last_used_step": "两步验证防重放计数", "must_change_password": "是否须修改密码的标志", "password_changed_at": "最近设置密码的时间"},
+	"shared.tenant_member":                   {"mfa_enabled_at": "启用两步验证的时间", "mfa_last_used_step": "两步验证防重放计数"},
 	"shared.agent_node":                      {"token_id": "节点凭据的公开编号", "credential_expires_at": "节点凭据到期时间"},
 	"shared.cms_article":                     {"seo_keywords": "页面关键词"},
 	"shared.config_instance":                 {"key_id": "客户端访问凭据的公开编号", "release_key": "配置发布编号"},

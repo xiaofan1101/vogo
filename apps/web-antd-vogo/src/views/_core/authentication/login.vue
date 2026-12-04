@@ -18,9 +18,10 @@ import {
   localizedSystemName as localizeSystemName,
 } from '#/composables/use-tenant-brand';
 import { useAuthStore } from '#/store';
+import { responseErrorCode } from '#/utils/response-error-code';
 
 import ImageCaptchaInput from './image-captcha-input.vue';
-import { MFA_TICKET_INVALID_CODE, responseErrorCode, useLoginCaptcha } from './login-captcha';
+import { MFA_TICKET_INVALID_CODE, useLoginCaptcha } from './login-captcha';
 import LoginMfaStep from './login-mfa-step.vue';
 
 defineOptions({ name: 'Login' });

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
@@ -291,8 +292,8 @@ func applyMemberPasswordResetTx(ctx context.Context, tx gdb.TX, target memberPas
 	if err := passwordreset.Consume(ctx, subject, account.Id, in.Code); err != nil {
 		return err
 	}
-	if _, err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: target.tenant, Id: account.Id}).
-		Data(do.TenantMember{Password: hash}).Update(); err != nil {
+	if err := setMemberPasswordTx(ctx, tx, target.tenant, do.TenantMember{TenantId: target.tenant, Id: account.Id}, in.NewPassword, hash, true,
+		do.TenantMember{LoginFailureResetAt: gtime.Now()}); err != nil {
 		return err
 	}
 	if err := systemservice.BumpMemberSessionVersionTx(ctx, tx, target.tenant, account.Id); err != nil {

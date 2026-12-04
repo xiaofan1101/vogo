@@ -24,6 +24,8 @@ type LoginOutput struct {
 	SessionMaxAge      int // 访问令牌与服务端在线会话共用的有效秒数
 	SingleSessionOnly  bool
 	MustChangePassword bool
+	// PasswordExpired 表示本地密码超过了有效天数；此时 MustChangePassword 也为 true，登录后只能先修改密码。
+	PasswordExpired bool
 	// MfaRequired 表示密码正确但账号开启了二次验证：此时不签发令牌，只返回 MfaTicket，凭它和验证码完成第二步。
 	MfaRequired bool
 	MfaTicket   string

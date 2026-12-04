@@ -955,11 +955,8 @@ func (s *sMember) ResetPassword(ctx context.Context, id int64, password string) 
 		if err := checkTarget(ctx, tx); err != nil {
 			return err
 		}
-		_, err = dao.TenantMember.Ctx(ctx).TX(tx).
-			Where(do.TenantMember{Id: id, TenantId: tenantId}).
-			Data(do.TenantMember{Password: hash, LocalLoginEnabled: true, UpdatedBy: bizctx.UserID(ctx)}).
-			Update()
-		if err != nil {
+		if err := setMemberPasswordTx(ctx, tx, tenantId, do.TenantMember{Id: id, TenantId: tenantId}, "", hash, false,
+			do.TenantMember{LocalLoginEnabled: true, LoginFailureResetAt: gtime.Now(), UpdatedBy: bizctx.UserID(ctx)}); err != nil {
 			return err
 		}
 		return systemservice.BumpMemberSessionVersionTx(ctx, tx, tenantId, id)
@@ -1327,10 +1324,12 @@ func (s *sMember) PortalLogin(ctx context.Context, input *model.MemberPortalLogi
 	defer release()
 	var member entity.TenantMember
 	var restored bool
+	// 失败在这里记登录日志；成功（含待二次验证）由 beginMemberLogin 记录。
 	defer func() {
-		success := err == nil
-		message := portalLoginAuditMessage(err)
-		if logErr := s.recordPortalLogin(ctx, site.TenantId, member.Id, username, success, message); logErr != nil {
+		if err == nil {
+			return
+		}
+		if logErr := recordMemberLogin(ctx, site.TenantId, member.Id, username, false, false, portalLoginAuditMessage(err)); logErr != nil {
 			g.Log().Warningf(ctx, "写入会员登录日志失败: %s", safelog.DiagnosticError(logErr))
 		}
 	}()
@@ -1338,11 +1337,19 @@ func (s *sMember) PortalLogin(ctx context.Context, input *model.MemberPortalLogi
 	err = tenancy.Service().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		// 账号名唯一索引包含已删除的会员，按账号名最多查到一个；已删除的也要查到，本人注销的会员登录即恢复。
 		if err := dao.TenantMember.Ctx(ctx).TX(tx).Unscoped().
-			Fields("id, user_id, username, password, nickname, status, local_login_enabled, deleted_at, deleted_by, anonymized_at").
+			Fields("id, user_id, username, password, nickname, status, local_login_enabled, deleted_at, deleted_by, anonymized_at, login_failure_reset_at").
 			Where(do.TenantMember{TenantId: site.TenantId, Username: username}).
 			LockUpdate().
 			Scan(&member); err != nil && !dbmodel.IsNoRows(err) {
 			return err
+		}
+		// 同一 IP 对这个账号失败过多时暂停登录，在验证码和密码之前判断；不存在的账号同样检查。
+		failureLocked, lockErr := portalLoginFailureLockedTx(ctx, tx, site.TenantId, username, bizctx.ClientIP(ctx), member.LoginFailureResetAt)
+		if lockErr != nil {
+			return lockErr
+		}
+		if failureLocked {
+			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), portalLoginLockedMessage)
 		}
 		// 失败较多时先校验图形验证码再核对密码；不存在的账号同样要求，提示不能用来判断账号是否存在。
 		if err := checkPortalLoginCaptchaTx(ctx, tx, site.TenantId, username, bizctx.ClientIP(ctx), input.CaptchaId, input.CaptchaAnswer); err != nil {
@@ -1379,18 +1386,16 @@ func (s *sMember) PortalLogin(ctx context.Context, input *model.MemberPortalLogi
 	if err != nil {
 		return nil, err
 	}
-	sessionId := fmt.Sprintf("%d", utility.GenID())
-	maxAge := memberAccessTokenMaxAgeSeconds(ctx, site.TenantId)
-	token, err := utility.GenerateMemberAccessTokenWithSessionVersion(ctx, member.Id, site.TenantId, member.Username, sessionId, sessionVersion, maxAge)
+	// 开启了二次验证的会员先不签发令牌，返回第二步票据。
+	result, err := beginMemberLogin(ctx, site.TenantId, member, sessionVersion, memberSessionSource{Method: "password"}, restored)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.savePortalMemberSession(ctx, site.TenantId, member.Id, sessionId, maxAge); err != nil {
-		g.Log().Errorf(ctx, "保存会员会话失败: %s", safelog.DiagnosticError(err))
-		return nil, gerror.NewCode(gcode.CodeServerBusy, "会员登录暂不可用")
+	if result.Status == "mfa_required" {
+		return &model.MemberPortalLoginOutput{TenantId: site.TenantId, MfaRequired: true, MfaTicket: result.MfaTicket}, nil
 	}
 	return &model.MemberPortalLoginOutput{
-		AccessToken: token,
+		AccessToken: result.AccessToken,
 		TenantId:    site.TenantId,
 		MemberId:    member.Id,
 		UserId:      member.UserId,
@@ -1426,22 +1431,6 @@ func (s *sMember) PortalProfile(ctx context.Context, input *model.MemberPortalPr
 	def, _ := systemconfig.DefinitionFor(systemconfig.MemberDeletedRetentionYearsKey)
 	profile.DeletedRetentionYears = systemconfig.Config().RuntimeIntForTenant(ctx, consts.DefaultTenantId, def.Key, gconv.Int(def.Default))
 	return &profile, nil
-}
-
-func (s *sMember) recordPortalLogin(ctx context.Context, tenantId string, memberId int64, username string, success bool, message string) error {
-	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		_, err := dao.TenantMemberLoginLog.Ctx(ctx).TX(tx).Data(do.TenantMemberLoginLog{
-			Id:        utility.GenID(),
-			TenantId:  tenantId,
-			MemberId:  nilMemberId(memberId),
-			Username:  username,
-			Ip:        bizctx.ClientIP(ctx),
-			UserAgent: bizctx.UserAgent(ctx),
-			Success:   success,
-			Message:   message,
-		}).Insert()
-		return err
-	})
 }
 
 func portalLoginAuditMessage(err error) string {

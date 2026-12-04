@@ -3236,6 +3236,10 @@
           "mustChangePassword": {
             "type": "boolean"
           },
+          "passwordExpired": {
+            "description": "本地密码超过有效天数，登录后只能先修改密码",
+            "type": "boolean"
+          },
           "realName": {
             "type": "string"
           },
@@ -11393,6 +11397,22 @@
         },
         "type": "object"
       },
+      "admin.member.TenantMemberResetMfaReq": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "admin.member.TenantMemberResetMfaRes": {
+        "properties": {},
+        "type": "object"
+      },
       "admin.member.TenantMemberResetPasswordReq": {
         "properties": {
           "id": {
@@ -15935,6 +15955,10 @@
             "type": "boolean"
           },
           "mustChangePassword": {
+            "type": "boolean"
+          },
+          "passwordExpired": {
+            "description": "本地密码超过有效天数，需先修改密码",
             "type": "boolean"
           },
           "realName": {
@@ -21725,6 +21749,10 @@
       },
       "admin.tenant.TenantAdminPasswordResetReq": {
         "properties": {
+          "clearIpAllowlist": {
+            "description": "同时清空租户的后台登录 IP 白名单",
+            "type": "boolean"
+          },
           "tenantId": {
             "maxLength": 32,
             "type": "string"
@@ -21742,6 +21770,10 @@
       },
       "admin.tenant.TenantAdminPasswordResetRes": {
         "properties": {
+          "ipAllowlistCleared": {
+            "description": "租户原来设了后台登录 IP 白名单，已按请求清空",
+            "type": "boolean"
+          },
           "mfaCleared": {
             "description": "账号原来开启了二次验证，已随重置一并清除；需提醒本人登录后重新开启",
             "type": "boolean"
@@ -23980,6 +24012,10 @@
           "memberId": {
             "type": "string"
           },
+          "mfaTicket": {
+            "description": "status 为 mfa_required 时返回：会员开启了二次验证，凭它和动态码调用 /member/mfa/verify 完成登录",
+            "type": "string"
+          },
           "nickname": {
             "type": "string"
           },
@@ -24571,6 +24607,112 @@
         },
         "type": "object"
       },
+      "api.member.v1.MfaDisableReq": {
+        "properties": {
+          "code": {
+            "maxLength": 16,
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.MfaEnableReq": {
+        "properties": {
+          "code": {
+            "maxLength": 16,
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.MfaRecoveryCodesReq": {
+        "properties": {
+          "code": {
+            "maxLength": 16,
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.MfaRecoveryCodesRes": {
+        "properties": {
+          "recoveryCodes": {
+            "description": "恢复码明文，只显示这一次",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "api.member.v1.MfaSetupReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "api.member.v1.MfaSetupRes": {
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "issuer": {
+            "type": "string"
+          },
+          "otpauthUri": {
+            "description": "验证器 App 扫码用的 otpauth 链接",
+            "type": "string"
+          },
+          "secret": {
+            "description": "可手动输入验证器的密钥，只在这次响应里出现",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "api.member.v1.MfaStatusReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "api.member.v1.MfaStatusRes": {
+        "properties": {
+          "enabled": {
+            "description": "已开启二次验证",
+            "type": "boolean"
+          },
+          "recoveryCodesLeft": {
+            "description": "剩余可用的恢复码个数",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "api.member.v1.MfaVerifyReq": {
+        "properties": {
+          "code": {
+            "maxLength": 16,
+            "type": "string"
+          },
+          "ticket": {
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "ticket"
+        ],
+        "type": "object"
+      },
       "api.member.v1.NoticeItem": {
         "properties": {
           "content": {
@@ -24945,6 +25087,14 @@
             "type": "string"
           },
           "memberId": {
+            "type": "string"
+          },
+          "mfaRequired": {
+            "description": "密码正确但会员开启了二次验证：没有签发令牌，凭 mfaTicket 和动态码调用 /member/mfa/verify 完成登录",
+            "type": "boolean"
+          },
+          "mfaTicket": {
+            "description": "二次验证票据，5 分钟内有效",
             "type": "string"
           },
           "nickname": {
@@ -49778,6 +49928,97 @@
         "x-response-type": "TenantMemberPointsAdjustRes"
       }
     },
+    "/api/v1/admin/member/reset-mfa": {
+      "post": {
+        "operationId": "TenantMemberResetMfa",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.member.TenantMemberResetMfaReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.member.TenantMemberResetMfaRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "重置会员二次验证",
+        "tags": [
+          "会员管理"
+        ],
+        "x-permission": "member:tenant-member:reset-mfa",
+        "x-request-type": "TenantMemberResetMfaReq",
+        "x-response-type": "TenantMemberResetMfaRes"
+      }
+    },
     "/api/v1/admin/member/reset-password": {
       "post": {
         "operationId": "TenantMemberResetPassword",
@@ -69130,6 +69371,382 @@
         "x-permission": "public",
         "x-request-type": "MenusReq",
         "x-response-type": "MenusRes"
+      }
+    },
+    "/api/v1/member/mfa": {
+      "get": {
+        "operationId": "MfaStatus",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.MfaStatusRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "本人二次验证状态",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "MfaStatusReq",
+        "x-response-type": "MfaStatusRes"
+      }
+    },
+    "/api/v1/member/mfa/disable": {
+      "post": {
+        "operationId": "MfaDisable",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.member.v1.MfaDisableReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.AuthEmptyRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "关闭二次验证",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "MfaDisableReq",
+        "x-response-type": "AuthEmptyRes"
+      }
+    },
+    "/api/v1/member/mfa/enable": {
+      "post": {
+        "operationId": "MfaEnable",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.member.v1.MfaEnableReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.MfaRecoveryCodesRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "确认开启二次验证",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "MfaEnableReq",
+        "x-response-type": "MfaRecoveryCodesRes"
+      }
+    },
+    "/api/v1/member/mfa/recovery-codes": {
+      "post": {
+        "operationId": "MfaRecoveryCodes",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.member.v1.MfaRecoveryCodesReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.MfaRecoveryCodesRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "重新生成二次验证恢复码",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "MfaRecoveryCodesReq",
+        "x-response-type": "MfaRecoveryCodesRes"
+      }
+    },
+    "/api/v1/member/mfa/setup": {
+      "post": {
+        "operationId": "MfaSetup",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.MfaSetupRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "开始绑定二次验证",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "MfaSetupReq",
+        "x-response-type": "MfaSetupRes"
+      }
+    },
+    "/api/v1/member/mfa/verify": {
+      "post": {
+        "operationId": "MfaVerify",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.member.v1.MfaVerifyReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.AuthCompleteRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "会员登录二次验证",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "MfaVerifyReq",
+        "x-response-type": "AuthCompleteRes"
       }
     },
     "/api/v1/member/notices": {

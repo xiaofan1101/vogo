@@ -67,10 +67,11 @@ type adminLoginAccount struct {
 	LockedUntil        *gtime.Time `json:"locked_until"`
 	FailureResetAt     *gtime.Time `json:"login_failure_reset_at"`
 	MfaEnabledAt       *gtime.Time `json:"mfa_enabled_at"`
+	PasswordChangedAt  *gtime.Time `json:"password_changed_at"`
 }
 
 // adminLoginAccountFields 是 adminLoginAccount 对应的列。
-const adminLoginAccountFields = "id, username, password, real_name, avatar, status, tenant_id, local_login_enabled, identity_source_id, must_change_password, valid_from, valid_until, locked_until, login_failure_reset_at, mfa_enabled_at"
+const adminLoginAccountFields = "id, username, password, real_name, avatar, status, tenant_id, local_login_enabled, identity_source_id, must_change_password, valid_from, valid_until, locked_until, login_failure_reset_at, mfa_enabled_at, password_changed_at"
 
 // Login 用户登录
 func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.LoginOutput, err error) {
@@ -114,6 +115,10 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 	mfaPending := false
 
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		// 名单外的 IP 在查账号和核对密码之前拒绝，不能用来试密码。
+		if !AdminIPAllowedTx(ctx, tx, tenantId, bizctx.ClientIP(ctx)) {
+			return adminIPNotAllowedLoginError()
+		}
 		err = dao.AdminUser.Ctx(ctx).TX(tx).
 			Fields(adminLoginAccountFields).
 			Where(do.AdminUser{Username: in.Username, TenantId: tenantId}).
@@ -206,6 +211,10 @@ func checkAdminLoginAccountTx(ctx context.Context, tx gdb.TX, tenantId string, u
 
 // issueAdminLoginTx 为已通过全部认证的账号签发访问令牌，并记录最近登录时间。
 func (s *sAuth) issueAdminLoginTx(ctx context.Context, tx gdb.TX, user adminLoginAccount) (*model.LoginOutput, error) {
+	// 所有登录方式（本地密码、二次验证第二步、企业身份源）签发令牌前都再检查一次后台登录 IP 白名单。
+	if !AdminIPAllowedTx(ctx, tx, user.TenantId, bizctx.ClientIP(ctx)) {
+		return nil, adminIPNotAllowedLoginError()
+	}
 	sessionVersion, err := ensureAdminSessionVersionTx(ctx, tx, user.TenantId, user.Id)
 	if err != nil {
 		return nil, gerror.Wrap(err, "读取账号会话版本失败")
@@ -221,6 +230,7 @@ func (s *sAuth) issueAdminLoginTx(ctx context.Context, tx gdb.TX, user adminLogi
 		return nil, gerror.Wrap(err, "生成 AccessToken 失败")
 	}
 	singleSessionOnly := systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, user.TenantId, "auth.singleSessionOnly", false)
+	passwordExpired := AdminPasswordExpiredTx(ctx, tx, user.TenantId, user.PasswordChangedAt, user.LocalLoginEnabled, user.IdentitySourceId)
 	roleCodes, err := roleCodesForIdsTx(ctx, tx, user.TenantId, roleIds)
 	if err != nil {
 		return nil, err
@@ -240,7 +250,8 @@ func (s *sAuth) issueAdminLoginTx(ctx context.Context, tx gdb.TX, user adminLogi
 		AccessToken:        accessToken,
 		SessionMaxAge:      sessionMaxAge,
 		SingleSessionOnly:  singleSessionOnly,
-		MustChangePassword: user.MustChangePassword,
+		MustChangePassword: user.MustChangePassword || passwordExpired,
+		PasswordExpired:    passwordExpired,
 		MfaSetupRequired:   AccountMfaSetupRequiredTx(ctx, tx, user.TenantId, user.IdentitySourceId, user.MfaEnabledAt),
 		SessionID:          sessionId,
 		SessionVersion:     sessionVersion,

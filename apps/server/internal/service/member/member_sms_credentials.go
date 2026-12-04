@@ -155,7 +155,7 @@ func (s *sMemberAuth) SMSRegister(ctx context.Context, in model.MemberSMSConfirm
 	if err != nil {
 		return nil, err
 	}
-	return issueMemberAuthSession(ctx, tenant, member, version, source, restored)
+	return beginMemberLogin(ctx, tenant, member, version, source, restored)
 }
 
 func (s *sMemberAuth) PhoneChange(ctx context.Context, in model.MemberCredentialInput) error {

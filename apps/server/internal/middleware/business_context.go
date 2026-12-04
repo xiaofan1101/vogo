@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"regexp"
 	"strings"
 
 	"github.com/gogf/gf/v2/net/ghttp"
@@ -26,7 +27,21 @@ func businessContextValues(r *ghttp.Request) bizctx.Values {
 		ClientIP:  clientIPResolver.Load().Resolve(r.Request),
 		UserAgent: truncateUserAgent(strings.TrimSpace(r.UserAgent())),
 		Host:      strings.TrimSpace(r.Host),
+		DeviceID:  deviceIDFromHeader(r.Header.Get(deviceIDHeader)),
 	}
+}
+
+// deviceIDHeader 是浏览器随请求带上的设备标识；格式不对时当作没有，不影响请求。
+const deviceIDHeader = "X-Device-Id"
+
+var deviceIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{16,64}$`)
+
+func deviceIDFromHeader(value string) string {
+	value = strings.TrimSpace(value)
+	if !deviceIDPattern.MatchString(value) {
+		return ""
+	}
+	return value
 }
 
 // truncateUserAgent 保留 User-Agent 的前 maxUserAgentChars 个字符，按字符截断不会切开多字节字符。

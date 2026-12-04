@@ -277,6 +277,8 @@
     "resetAdminPasswordConfirm": "Reset",
     "resetAdminPasswordDone": "Password reset for {username}",
     "resetAdminPasswordMfaCleared": "This account had two-factor verification turned on; it has been cleared too. Remind the user to turn it on again after signing in.",
+    "resetAdminPasswordClearIpAllowlist": "Also clear this tenant's admin sign-in IP allowlist (use it when a wrong list keeps the admin out)",
+    "resetAdminPasswordIpAllowlistCleared": "This tenant's admin sign-in IP allowlist has been cleared, so sign-ins are no longer limited by address. Remind the admin to set it again after signing in.",
     "tenantAdmin": "Tenant admin",
     "temporaryPassword": "Temporary password",
     "temporaryPasswordOnce": "The temporary password is shown only this once and cannot be viewed after closing. Copy it now and hand it over through a secure channel.",

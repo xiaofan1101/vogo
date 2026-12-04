@@ -63,6 +63,9 @@ func TestAdminLoginLockLifecyclePostgres(t *testing.T) {
 	t.Cleanup(func() {
 		cleanupCtx := context.Background()
 		CleanupAdminSessionCache(cleanupCtx, tenantID, userID)
+		if err := deleteLoginAlertNotices(cleanupCtx, tenantID, userID); err != nil {
+			t.Errorf("cleanup login alerts: %v", err)
+		}
 		if _, err := g.DB().Exec(cleanupCtx, "DELETE FROM shared.sys_login_log WHERE tenant_id=$1 AND username=$2", tenantID, username); err != nil {
 			t.Errorf("cleanup login logs: %v", err)
 		}

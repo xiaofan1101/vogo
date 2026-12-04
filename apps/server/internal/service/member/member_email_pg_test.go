@@ -60,7 +60,7 @@ func createMemberAccountFixture(t *testing.T, ctx context.Context, tx gdb.TX, in
 		return entity.TenantMember{}, model.MemberPortalAuthenticatedInput{}, err
 	}
 	sessionID := fmt.Sprintf("account-session-%d", id)
-	if err := Member().savePortalMemberSession(ctx, consts.DefaultTenantId, id, sessionID, 600); err != nil {
+	if err := saveMemberSourceSession(ctx, consts.DefaultTenantId, id, sessionID, 600, memberSessionSource{Method: "password"}); err != nil {
 		return entity.TenantMember{}, model.MemberPortalAuthenticatedInput{}, err
 	}
 	t.Cleanup(func() {

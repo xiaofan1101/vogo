@@ -3,14 +3,17 @@ import type { MemberProfile } from './api';
 import { createApp, defineComponent, h, nextTick, ref } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { authCopy } from './auth-copy';
 import { interpolate } from './copy';
+import { newProof, storePending } from './member-auth';
 
 const mocked = vi.hoisted(() => ({
   authPost: vi.fn(),
+  disableMfa: vi.fn(),
   forgotOptions: vi.fn(),
+  mfaStatus: vi.fn(),
   legalVersions: { privacyVersion: '2026-12-01T00:00:00Z', termsVersion: '2026-12-03T08:04:05Z' },
 }));
 
@@ -35,13 +38,22 @@ vi.mock('./member-auth', async (importOriginal) => ({
     phone: '+86 138****0000',
     phoneId: '1',
   }),
+  disableMfaApi: mocked.disableMfa,
+  getMfaStatusApi: mocked.mfaStatus,
 }));
 
+beforeEach(() => {
+  mocked.mfaStatus.mockResolvedValue({ enabled: false, recoveryCodesLeft: 0 });
+});
 afterEach(() => {
   document.body.replaceChildren();
   mocked.authPost.mockReset();
+  mocked.disableMfa.mockReset();
   mocked.forgotOptions.mockReset();
+  mocked.mfaStatus.mockReset();
   localStorage.removeItem('portalToken');
+  sessionStorage.clear();
+  history.replaceState(null, '', '/');
 });
 
 async function flush() {
@@ -79,14 +91,22 @@ function memberProfile(overrides: Partial<MemberProfile> = {}): MemberProfile {
 async function mountPanel(
   signedIn: boolean,
   profile?: MemberProfile,
-  events: { onAccountDeleted?: () => void; onProfileChanged?: () => void } = {},
+  events: {
+    onAccountDeleted?: () => void;
+    onCredentialsChanged?: () => void;
+    onMfaRequired?: (ticket: string) => void;
+    onProfileChanged?: () => void;
+  } = {},
 ) {
   const { default: MemberAuthPanel } = await import('./MemberAuthPanel.vue');
   mocked.forgotOptions.mockResolvedValue({ email: true, sms: false });
   const authenticated = ref(signedIn);
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ component: { render: () => null }, path: '/member' }],
+    routes: [
+      { component: { render: () => null }, path: '/member' },
+      { component: { render: () => null }, name: 'member-callback', path: '/auth/member/callback' },
+    ],
   });
   await router.push('/member');
   const host = document.createElement('div');
@@ -315,6 +335,75 @@ describe('member auth panel', () => {
       grant: 'g-delete',
       username: ' Alice ',
     });
+    app.unmount();
+  });
+
+  // 开启了二次验证的会员短信验证通过后没有令牌，交给会员页进入第二步。
+  it('hands a SMS sign-in that needs two-step verification to the second step', async () => {
+    mocked.authPost.mockImplementation(async (path: string) => {
+      if (path === 'sms/send') return { challengeId: 'c1', deliveryStatus: 'sent', retryAfter: 60 };
+      if (path === 'sms/verify') return { mfaTicket: 't-sms', status: 'mfa_required' };
+      return {};
+    });
+    const mfaRequired = vi.fn();
+    const { app, host } = await mountPanel(false, undefined, { onMfaRequired: mfaRequired });
+    typeInto(
+      host.querySelector<HTMLInputElement>('.sms-form input[type="tel"]')!,
+      '+86 13800000000',
+    );
+    await flush();
+    host.querySelector<HTMLButtonElement>('.sms-form > button')!.click();
+    await vi.waitFor(() => expect(host.querySelector('.sms-form form')).not.toBeNull());
+    typeInto(host.querySelector<HTMLInputElement>('.sms-form form input')!, '123456');
+    host.querySelector('.sms-form form')!.dispatchEvent(new Event('submit'));
+
+    await vi.waitFor(() => expect(mfaRequired).toHaveBeenCalledWith('t-sms'));
+    expect(localStorage.getItem('portalToken')).toBeNull();
+    app.unmount();
+  });
+
+  it('hands a social sign-in that needs two-step verification to the same second step', async () => {
+    const verifier = newProof();
+    storePending({
+      action: 'bind',
+      createdAt: Date.now(),
+      flowId: '100',
+      purpose: 'login',
+      verifier,
+    });
+    history.replaceState(null, '', '/auth/member/callback?flow=100&ticket=oauth-ticket');
+    mocked.authPost.mockResolvedValue({ mfaTicket: 't-oauth', status: 'mfa_required' });
+    const mfaRequired = vi.fn();
+    const { app } = await mountPanel(false, undefined, { onMfaRequired: mfaRequired });
+
+    await vi.waitFor(() => expect(mfaRequired).toHaveBeenCalledWith('t-oauth'));
+    expect(mocked.authPost).toHaveBeenCalledWith('oauth/complete', {
+      ticket: 'oauth-ticket',
+      verifier,
+    });
+    expect(localStorage.getItem('portalToken')).toBeNull();
+    app.unmount();
+  });
+
+  // 关闭二次验证后服务端让本人所有会话失效：面板提示重新登录，会员页结束本地会话。
+  it('ends the member session after two-step verification is turned off', async () => {
+    mocked.mfaStatus.mockResolvedValue({ enabled: true, recoveryCodesLeft: 9 });
+    mocked.disableMfa.mockResolvedValue({});
+    const credentialsChanged = vi.fn();
+    const { app, host } = await mountPanel(true, memberProfile(), {
+      onCredentialsChanged: credentialsChanged,
+    });
+    await vi.waitFor(() => expect(host.textContent).toContain(authCopy.mfaDisable));
+    [...host.querySelectorAll<HTMLButtonElement>('.mfa-settings button')]
+      .find((button) => button.textContent?.trim() === authCopy.mfaDisable)!
+      .click();
+    await flush();
+    typeInto(host.querySelector<HTMLInputElement>('.mfa-disable input')!, 'ABCD-EFGH');
+    host.querySelector('.mfa-disable')!.dispatchEvent(new Event('submit'));
+
+    await vi.waitFor(() => expect(credentialsChanged).toHaveBeenCalledTimes(1));
+    expect(mocked.disableMfa).toHaveBeenCalledWith('ABCD-EFGH');
+    expect(host.querySelector('[role="status"]')!.textContent).toBe(authCopy.mfaDisabledRelogin);
     app.unmount();
   });
 });

@@ -26,6 +26,7 @@ const (
 	CodeCaptchaRequired    = 30006 // 需要图形验证码（captcha_required）
 	CodeCaptchaInvalid     = 30007 // 图形验证码错误或已失效（captcha_invalid）
 	CodeMfaTicketInvalid   = 30008 // 二次验证票据不存在、已过期或已用完，需要重新输入密码登录
+	CodeMfaSetupRequired   = 30009 // 租户要求开启二次验证而本地账号还没绑定：只能使用绑定需要的接口，前端转到绑定页
 )
 
 // 系统错误 50xxx

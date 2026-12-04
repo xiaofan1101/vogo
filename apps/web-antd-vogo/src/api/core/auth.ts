@@ -22,6 +22,8 @@ export namespace AuthApi {
     /** 二次验证票据，5 分钟内有效 */
     mfaTicket?: string;
     mustChangePassword: boolean;
+    /** 本地密码超过有效天数，登录后只能先修改密码 */
+    passwordExpired?: boolean;
     tenantId: string;
   }
 

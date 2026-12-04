@@ -128,11 +128,13 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *model.UserI
 		Avatar             string      `json:"avatar"`
 		MustChangePassword bool        `json:"must_change_password"`
 		IdentitySourceId   int64       `json:"identity_source_id"`
+		LocalLoginEnabled  bool        `json:"local_login_enabled"`
 		MfaEnabledAt       *gtime.Time `json:"mfa_enabled_at"`
+		PasswordChangedAt  *gtime.Time `json:"password_changed_at"`
 	}
 
 	err = dao.AdminUser.Ctx(ctx).
-		Fields("id, username, real_name, avatar, must_change_password, identity_source_id, mfa_enabled_at").
+		Fields("id, username, real_name, avatar, must_change_password, identity_source_id, local_login_enabled, mfa_enabled_at, password_changed_at").
 		Where(do.AdminUser{Id: userId, TenantId: tenantId}).
 		Scan(&user)
 	if err != nil && !dbmodel.IsNoRows(err) {
@@ -161,6 +163,8 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *model.UserI
 		}
 	}
 
+	passwordExpired := AdminPasswordExpired(user.PasswordChangedAt, user.LocalLoginEnabled, user.IdentitySourceId,
+		systemconfig.Config().RuntimeIntForTenant(ctx, tenantId, systemconfig.PasswordMaxAgeDaysKey, 0), time.Now())
 	return &model.UserInfoOutput{
 		UserId:             user.Id,
 		TenantId:           tenantId,
@@ -170,9 +174,10 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *model.UserI
 		Roles:              roleCodes,
 		HomePath:           systemconfig.Config().RuntimeString(ctx, "tenant.defaultHomePath", "/analytics"),
 		Desc:               "",
-		MustChangePassword: user.MustChangePassword,
+		MustChangePassword: user.MustChangePassword || passwordExpired,
+		PasswordExpired:    passwordExpired,
 		MfaSetupRequired: accountMfaSetupRequired(user.IdentitySourceId, user.MfaEnabledAt, func() bool {
-			return systemconfig.Config().RuntimeBoolForTenant(ctx, tenantId, systemconfig.AdminMfaRequiredKey, false)
+			return systemconfig.Config().RuntimeBoolForTenant(ctx, tenantId, systemconfig.AdminMfaRequiredKey, true)
 		}),
 	}, nil
 }
@@ -1396,15 +1401,7 @@ func ensurePasswordResettableTx(ctx context.Context, tx gdb.TX, tenantId string,
 }
 
 func resetUserPasswordTx(ctx context.Context, tx gdb.TX, tenantId string, actorId, id int64, hash string, mustChange bool) error {
-	_, err := dao.AdminUser.Ctx(ctx).TX(tx).
-		Where(do.AdminUser{Id: id, TenantId: tenantId}).
-		Data(do.AdminUser{
-			Password:           hash,
-			MustChangePassword: mustChange,
-			UpdatedBy:          actorId,
-		}).
-		Update()
-	return err
+	return SetAdminPasswordTx(ctx, tx, tenantId, id, "", hash, false, do.AdminUser{MustChangePassword: mustChange, UpdatedBy: actorId})
 }
 
 // unassignedDeptId 账号的所属部门为 0 表示未分配部门。
@@ -1663,11 +1660,7 @@ func (s *sUser) ChangePassword(ctx context.Context, oldPassword, newPassword str
 		if oldPassword == newPassword {
 			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "新密码不能与旧密码相同")
 		}
-		_, err := dao.AdminUser.Ctx(ctx).TX(tx).
-			Where(do.AdminUser{Id: userId, TenantId: tenantId}).
-			Data(do.AdminUser{Password: hash, MustChangePassword: false, UpdatedBy: userId}).
-			Update()
-		if err != nil {
+		if err := SetAdminPasswordTx(ctx, tx, tenantId, userId, newPassword, hash, true, do.AdminUser{MustChangePassword: false, UpdatedBy: userId}); err != nil {
 			return err
 		}
 		return BumpAdminSessionVersionTx(ctx, tx, tenantId, userId)

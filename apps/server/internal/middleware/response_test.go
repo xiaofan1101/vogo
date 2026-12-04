@@ -178,6 +178,17 @@ func TestHttpStatusForBusinessErrorCode(t *testing.T) {
 	})
 }
 
+// 需要先绑定二次验证的账号访问其他接口时返回专用错误码，前端据此转到绑定页；HTTP 状态与无权限相同。
+func TestMfaSetupRequiredIsForbiddenWithItsOwnCode(t *testing.T) {
+	err := mfaSetupRequiredError()
+	if gerror.Code(err).Code() != consts.CodeMfaSetupRequired {
+		t.Fatalf("mfa setup error code = %d", gerror.Code(err).Code())
+	}
+	if status := clientErrorHTTPStatus(consts.CodeMfaSetupRequired); status != http.StatusForbidden {
+		t.Fatalf("mfa setup required status = %d", status)
+	}
+}
+
 func TestResponseHandlerSkipsExplicitNoBodyStatuses(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		t.Assert(shouldSkipResponseBody(http.StatusNotModified, 0, 0, ""), true)

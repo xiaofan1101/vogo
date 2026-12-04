@@ -9,6 +9,7 @@ import (
 	"vogo/internal/inputerror"
 	"vogo/internal/observability"
 	"vogo/internal/security/antivirus"
+	"vogo/internal/security/ipallowlist"
 )
 
 // Kind 是配置值的类型，决定页面控件和保存时的校验。
@@ -86,6 +87,12 @@ const (
 const (
 	// AdminMfaRequiredKey 表示本租户的本地后台账号必须开启二次验证；每个租户（含平台）各自设置，不继承平台的值。
 	AdminMfaRequiredKey = "security.mfa.requireAdmin"
+	// AdminIPAllowlistKey 是后台登录 IP 白名单：每行一个 IP 或网段，只有这些地址能登录和使用后台；每个租户（含平台）各自设置。
+	AdminIPAllowlistKey = "security.login.adminIpAllowlist"
+	// PasswordHistoryCountKey 是历史密码检查个数：自己设置新密码时不能与最近这么多个用过的密码（含当前密码）相同。
+	PasswordHistoryCountKey = "security.password.historyCount"
+	// PasswordMaxAgeDaysKey 是后台账号本地密码的有效天数，满期后下次登录要先修改密码；0 表示不过期。
+	PasswordMaxAgeDaysKey = "security.password.maxAgeDays"
 	// MemberAccessTokenExpireMinutesKey 是官网会员登录令牌和会话的有效分钟数。
 	MemberAccessTokenExpireMinutesKey = "member.accessTokenExpireMinutes"
 	// FlowGroup 是流程中心运行参数的分组，每个租户各自设置，不继承平台的值。
@@ -136,15 +143,18 @@ var definitions = []Definition{
 	{Key: "auth.singleSessionOnly", Group: "auth", Name: "单账号仅保留一个会话", Remark: "启用后同一账号新登录会挤下旧会话", Kind: KindBool, Default: "false", Inherit: true, TenantLimit: LimitAtLeastPlatform},
 	{Key: "auth.rememberAccountEnabled", Group: "auth", Name: "允许记住账号", Remark: "后台登录页是否允许记住账号，永不保存密码", Kind: KindBool, Default: "true", Inherit: true},
 
-	{Key: "security.login.maxFailedAttempts", Group: "security", Name: "登录失败锁定次数", Remark: "同一 IP 对同一账号在锁定时长内失败达到该次数后，暂停该 IP 登录该账号，0 表示不锁定", Kind: KindNumber, Default: "5", Min: 0, Max: 100, Inherit: true, TenantLimit: LimitAtMostPlatform, ZeroUnlimited: true},
+	{Key: "security.login.maxFailedAttempts", Group: "security", Name: "登录失败锁定次数", Remark: "后台账号和会员的密码登录共用：同一 IP 对同一账号在锁定时长内失败达到该次数后，暂停该 IP 登录该账号，0 表示不锁定", Kind: KindNumber, Default: "5", Min: 0, Max: 100, Inherit: true, TenantLimit: LimitAtMostPlatform, ZeroUnlimited: true},
 	{Key: "security.login.lockMinutes", Group: "security", Name: "登录失败锁定分钟数", Remark: "统计登录失败次数的时间范围，也是暂停登录的时长", Kind: KindNumber, Default: "30", Min: 1, Max: 1440, Inherit: true, TenantLimit: LimitAtLeastPlatform},
-	{Key: AdminMfaRequiredKey, Group: "security", Name: "要求后台账号开启二次验证", Remark: "开启后本租户使用本地密码登录的后台账号必须先绑定二次验证（TOTP）才能使用其他功能；企业身份源账号不受影响。平台和每个租户分别设置", Kind: KindBool, Default: "false"},
+	{Key: AdminMfaRequiredKey, Group: "security", Name: "要求后台账号开启二次验证", Remark: "开启后本租户使用本地密码登录的后台账号必须先绑定二次验证（TOTP）才能使用其他功能；企业身份源账号不受影响。平台和每个租户分别设置", Kind: KindBool, Default: "true"},
 	{Key: "security.password.forceChangeOnReset", Group: "security", Name: "重置后强制改密", Remark: "管理员重置密码后要求用户首次登录修改密码", Kind: KindBool, Default: "true", Inherit: true, TenantLimit: LimitAtLeastPlatform},
 	{Key: "security.password.minLength", Group: "security", Name: "密码最小长度", Remark: "后台用户和会员密码最少字符数，最低为8", Kind: KindNumber, Default: "10", Min: 8, Max: 64, Inherit: true, TenantLimit: LimitAtLeastPlatform},
 	{Key: "security.password.requireUppercase", Group: "security", Name: "密码包含大写字母", Remark: "密码必须包含至少一个大写字母", Kind: KindBool, Default: "true", Inherit: true, TenantLimit: LimitAtLeastPlatform},
 	{Key: "security.password.requireLowercase", Group: "security", Name: "密码包含小写字母", Remark: "密码必须包含至少一个小写字母", Kind: KindBool, Default: "true", Inherit: true, TenantLimit: LimitAtLeastPlatform},
 	{Key: "security.password.requireNumber", Group: "security", Name: "密码包含数字", Remark: "密码必须包含至少一个数字", Kind: KindBool, Default: "true", Inherit: true, TenantLimit: LimitAtLeastPlatform},
 	{Key: "security.password.requireSpecial", Group: "security", Name: "密码包含特殊字符", Remark: "密码必须包含至少一个特殊字符", Kind: KindBool, Default: "true", Inherit: true, TenantLimit: LimitAtLeastPlatform},
+	{Key: PasswordHistoryCountKey, Group: "security", Name: "历史密码检查个数", Remark: "后台用户和会员自己设置新密码（修改密码、首次改密、找回密码）时，不能与最近这么多个用过的密码相同，含当前密码；管理员设置的临时密码不检查；0 表示不检查", Kind: KindNumber, Default: "4", Min: 0, Max: 24, Inherit: true, TenantLimit: LimitAtLeastPlatform},
+	{Key: PasswordMaxAgeDaysKey, Group: "security", Name: "密码有效天数", Remark: "后台账号的本地密码设置满这么多天后，下次登录要先修改密码；企业身份源账号和会员不受影响；0 表示不过期", Kind: KindNumber, Default: "0", Min: 0, Max: 3650, Inherit: true, TenantLimit: LimitAtMostPlatform, ZeroUnlimited: true},
+	{Key: AdminIPAllowlistKey, Group: "security", Name: "后台登录 IP 白名单", Remark: "每行一个 IP 或网段（如 203.0.113.0/24），只有这些地址能登录和使用后台，为空表示不限制；会员和开放接口不受影响；保存时必须包含你当前的 IP；平台和每个租户分别设置", Kind: KindText, Default: "", check: checkIPAllowlist},
 
 	{Key: "monitor.slowRequestThresholdMs", Group: "monitor", Name: "慢请求阈值毫秒", Remark: "服务监控中判定慢请求的耗时阈值", Kind: KindNumber, Default: "1000", Min: 100, Max: 60000, Inherit: true},
 	{Key: "monitor.telemetryRetentionDays", Group: "monitor", Name: "遥测保留天数", Remark: "请求聚合桶和宿主机采样保留天数", Kind: KindNumber, Default: "30", Min: 1, Max: 365, Inherit: true, TenantLimit: LimitAtMostPlatform},
@@ -290,6 +300,14 @@ func (d Definition) validateKind(value string) error {
 				return inputerror.Invalid(d.Name + "无效，请重新选择图片")
 			}
 		}
+	}
+	return nil
+}
+
+// checkIPAllowlist 校验后台登录 IP 白名单的格式；是否包含保存人当前的 IP 由保存配置时检查。
+func checkIPAllowlist(value string) error {
+	if _, err := ipallowlist.Parse(value); err != nil {
+		return inputerror.Invalid(err.Error())
 	}
 	return nil
 }

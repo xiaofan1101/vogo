@@ -178,6 +178,7 @@
   "TenantMemberDelete": "删除会员",
   "TenantMemberStatus": "启停会员",
   "TenantMemberResetPassword": "重置会员密码",
+  "TenantMemberResetMfa": "重置会员二次验证",
   "TenantMemberPointsAdjust": "调整积分",
   "TenantMemberImport": "导入会员",
   "TenantMemberExport": "导出会员",

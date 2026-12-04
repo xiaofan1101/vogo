@@ -22,6 +22,7 @@ type GetUserInfoRes struct {
 	HomePath           string   `json:"homePath"`
 	Desc               string   `json:"desc"`
 	MustChangePassword bool     `json:"mustChangePassword"`
+	PasswordExpired    bool     `json:"passwordExpired" dc:"本地密码超过有效天数，需先修改密码"`
 	MfaSetupRequired   bool     `json:"mfaSetupRequired" dc:"租户要求开启二次验证而账号尚未绑定，需先到个人中心绑定"`
 }
 

@@ -3,7 +3,6 @@ package member
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
@@ -45,13 +44,6 @@ func decodeMemberSession(raw, sid string) (memberSessionSource, bool) {
 		return source, source.IdentityID == 0 && source.ProviderID == 0
 	}
 	return source, (source.Method == "social" || source.Method == "sms") && source.IdentityID > 0 && source.IdentityVersion > 0 && source.SourceVersion > 0
-}
-
-func (s *sMember) savePortalMemberSession(ctx context.Context, tenantId string, memberId int64, sessionId string, ttlSeconds int) error {
-	if tenantId == "" || memberId <= 0 || sessionId == "" || ttlSeconds <= 0 {
-		return fmt.Errorf("会员会话参数无效")
-	}
-	return saveMemberSourceSession(ctx, tenantId, memberId, sessionId, ttlSeconds, memberSessionSource{Method: "password"})
 }
 
 func saveMemberSourceSession(ctx context.Context, tenant string, member int64, sid string, ttl int, source memberSessionSource) error {
@@ -142,8 +134,9 @@ func validateMemberSourceTx(ctx context.Context, tx gdb.TX, tenant string, membe
 	return nil
 }
 
-// issueMemberAuthSession 发放会员会话；restored 表示这次登录恢复了本人注销的账号，会员端据此提示。
-func issueMemberAuthSession(ctx context.Context, tenant string, member entity.TenantMember, version int64, source memberSessionSource, restored bool) (*model.MemberAuthResult, error) {
+// issueMemberSession 发放会员会话；restored 表示这次登录恢复了本人注销的账号，会员端据此提示。
+// 登录流程不直接调用它，而是经 beginMemberLogin（先判断二次验证）和 finishMemberLogin（记录登录）。
+func issueMemberSession(ctx context.Context, tenant string, member entity.TenantMember, version int64, source memberSessionSource, restored bool) (*model.MemberAuthResult, error) {
 	sid, err := memberoauth.Random()
 	if err != nil {
 		return nil, memberAuthError("member_auth_unavailable")

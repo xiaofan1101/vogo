@@ -113,6 +113,14 @@ type TenantMemberResetPasswordReq struct {
 
 type TenantMemberResetPasswordRes struct{}
 
+// TenantMemberResetMfaReq 重置会员二次验证：会员丢了验证器又没有恢复码时使用，清空后会员的全部会话失效。
+type TenantMemberResetMfaReq struct {
+	g.Meta `path:"/reset-mfa" method:"post" tags:"会员管理" summary:"重置会员二次验证" transaction:"service"`
+	Id     int64 `json:"id" v:"required#会员ID不能为空"`
+}
+
+type TenantMemberResetMfaRes struct{}
+
 type TenantMemberCSVImportReq struct {
 	g.Meta `path:"/import" method:"post" tags:"会员管理" summary:"导入会员 CSV" mime:"multipart/form-data" transaction:"service"`
 	File   *ghttp.UploadFile `json:"file" type:"file" v:"required#请选择 CSV 文件"`

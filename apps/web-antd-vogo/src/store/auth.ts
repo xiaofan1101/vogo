@@ -149,6 +149,21 @@ export const useAuthStore = defineStore('auth', () => {
     });
   }
 
+  /**
+   * 会话中途被要求绑定二次验证（例如管理员刚打开「要求后台账号开启二次验证」）：后端只放行绑定需要的接口，
+   * 这里标记账号需要绑定并转到绑定页；已经在绑定页时不重复跳转。
+   */
+  async function requireMfaSetup() {
+    if (userStore.userInfo && !userStore.userInfo.mfaSetupRequired) {
+      userStore.setUserInfo({ ...userStore.userInfo, mfaSetupRequired: true });
+    }
+    const { path, query } = router.currentRoute.value;
+    if (path === '/profile' && query.forceMfa === '1') {
+      return;
+    }
+    await router.replace(forceMfaPath);
+  }
+
   async function fetchUserInfo() {
     const userInfo = await getUserInfoApi();
     userStore.setUserInfo(userInfo);
@@ -167,5 +182,6 @@ export const useAuthStore = defineStore('auth', () => {
     fetchUserInfo,
     loginLoading,
     logout,
+    requireMfaSetup,
   };
 });

@@ -17,6 +17,7 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/gconv"
 
+	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/fieldpolicy"
@@ -287,6 +288,7 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/member/delete":            {codes: []string{"member:tenant-member:delete"}},
 	"POST /admin/member/status":            {codes: []string{"member:tenant-member:status"}},
 	"POST /admin/member/reset-password":    {codes: []string{"member:tenant-member:reset-password"}},
+	"POST /admin/member/reset-mfa":         {codes: []string{"member:tenant-member:reset-mfa"}},
 	"POST /admin/member/import":            {codes: []string{"member:tenant-member:import"}},
 	"POST /admin/member/points/adjust":     {codes: []string{"member:tenant-member:points"}},
 	"GET /admin/member/level/list":         {codes: []string{"member:level:list", "member:tenant-member:list", "member:tenant-member:add", "member:tenant-member:edit"}},
@@ -547,19 +549,27 @@ func AccountGuard(r *ghttp.Request) {
 		ValidUntil         *gtime.Time `json:"valid_until"`
 		MustChangePassword bool        `json:"must_change_password"`
 		IdentitySourceId   int64       `json:"identity_source_id"`
+		LocalLoginEnabled  bool        `json:"local_login_enabled"`
 		MfaEnabledAt       *gtime.Time `json:"mfa_enabled_at"`
+		PasswordChangedAt  *gtime.Time `json:"password_changed_at"`
 		SessionVersion     int64       `json:"session_version"`
 	}
 	mfaSetupRequired := false
+	passwordExpired := false
+	ipAllowed := true
 	if err := tenancy.Service().WithTenantContext(r.GetCtx(), tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := dao.AdminUser.Ctx(ctx).TX(tx).
-			Fields("id, status, identity_source_id, valid_from, valid_until, must_change_password, mfa_enabled_at, COALESCE((SELECT version FROM auth_session_version WHERE tenant_id = admin_user.tenant_id AND principal_type = 'admin' AND principal_id = admin_user.id), 0) AS session_version").
+			Fields("id, status, identity_source_id, local_login_enabled, valid_from, valid_until, must_change_password, mfa_enabled_at, password_changed_at, COALESCE((SELECT version FROM auth_session_version WHERE tenant_id = admin_user.tenant_id AND principal_type = 'admin' AND principal_id = admin_user.id), 0) AS session_version").
 			Where(do.AdminUser{Id: userId, TenantId: tenantId}).
 			Scan(&row); err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
+		ipAllowed = systemservice.AdminIPAllowedTx(ctx, tx, tenantId, bizctx.ClientIP(ctx))
 		if row.Id != 0 && !isMfaSetupExemptRoute(r.Method, r.URL.Path) {
 			mfaSetupRequired = systemservice.AccountMfaSetupRequiredTx(ctx, tx, tenantId, row.IdentitySourceId, row.MfaEnabledAt)
+		}
+		if row.Id != 0 && !row.MustChangePassword && !isForcePasswordChangeExemptRoute(r.Method, r.URL.Path) {
+			passwordExpired = systemservice.AdminPasswordExpiredTx(ctx, tx, tenantId, row.PasswordChangedAt, row.LocalLoginEnabled, row.IdentitySourceId)
 		}
 		return systemservice.ValidateAdminIdentityTx(ctx, tx, tenantId, userId, row.IdentitySourceId)
 	}); err != nil {
@@ -568,6 +578,11 @@ func AccountGuard(r *ghttp.Request) {
 	}
 	if row.Id == 0 {
 		r.SetError(gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "会话已过期，请重新登录"))
+		return
+	}
+	// 后台登录 IP 白名单对每个请求都生效：令牌被带到名单外的网络也不能用，回到登录页后在允许的网络下重新登录。
+	if !ipAllowed {
+		r.SetError(gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), systemservice.AdminIPNotAllowedMessage))
 		return
 	}
 	if !systemservice.SessionVersionsMatch(row.SessionVersion, r.GetCtxVar(consts.CtxKeySessionVersion).Int64()) {
@@ -594,12 +609,23 @@ func AccountGuard(r *ghttp.Request) {
 		r.SetError(gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "请先修改初始密码"))
 		return
 	}
+	// 本地密码超过有效天数：与首次改密相同，只能使用修改密码需要的接口。
+	if passwordExpired {
+		r.SetError(gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "密码已超过有效期，请先修改密码"))
+		return
+	}
 	// 租户要求后台账号开启二次验证而本地账号尚未绑定：令牌照常签发，但只能使用绑定二次验证需要的接口。
 	if mfaSetupRequired {
-		r.SetError(gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "请先开启二次验证"))
+		r.SetError(mfaSetupRequiredError())
 		return
 	}
 	r.Middleware.Next()
+}
+
+// mfaSetupRequiredError 是尚未绑定二次验证的账号访问其他接口时的错误；专用错误码让前端转到绑定页，
+// 包括会话中途才被要求绑定的情况（例如刚在系统配置里打开「要求后台账号开启二次验证」）。
+func mfaSetupRequiredError() error {
+	return gerror.NewCode(gcode.New(consts.CodeMfaSetupRequired, "", nil), "请先开启二次验证")
 }
 
 // isMfaSetupExemptRoute 是尚未绑定二次验证时仍可使用的接口：修改密码阶段可用的接口，加上查看、开始绑定和确认二次验证。

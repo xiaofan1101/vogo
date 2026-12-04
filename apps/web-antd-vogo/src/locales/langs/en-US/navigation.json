@@ -178,6 +178,7 @@
   "TenantMemberDelete": "Delete Member",
   "TenantMemberStatus": "Enable or Disable Members",
   "TenantMemberResetPassword": "Reset Member Password",
+  "TenantMemberResetMfa": "Reset Member 2FA",
   "TenantMemberPointsAdjust": "Adjust Points",
   "TenantMemberImport": "Import Members",
   "TenantMemberExport": "Export Members",

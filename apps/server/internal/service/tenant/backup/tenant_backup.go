@@ -1126,7 +1126,7 @@ func (r *tenantRestoreRewriter) rewriteReferences(table string, rows []map[strin
 			}
 			row["principal_id"] = newValue
 		}
-		if table == "admin_user" {
+		if table == "admin_user" || table == "tenant_member" {
 			clearRestoredAccountMfa(row)
 			if postIds, ok := row["post_ids"].(string); ok {
 				rewritten, err := r.rewriteCSVReferences("admin_post", postIds)

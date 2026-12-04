@@ -223,12 +223,15 @@ CREATE TABLE shared.admin_user (
     mfa_enabled_at timestamp with time zone,
     mfa_last_used_step bigint DEFAULT 0 NOT NULL,
     mfa_recovery_codes jsonb DEFAULT '[]'::jsonb NOT NULL,
+    password_changed_at timestamp with time zone DEFAULT now() NOT NULL,
+    password_history jsonb DEFAULT '[]'::jsonb NOT NULL,
     CONSTRAINT admin_user_pkey PRIMARY KEY (id),
     CONSTRAINT chk_admin_user_local_credential CHECK (NOT local_login_enabled OR (password IS NOT NULL AND length(password)>0)),
     CONSTRAINT chk_admin_user_validity CHECK (valid_from IS NULL OR valid_until IS NULL OR valid_until >= valid_from),
     CONSTRAINT chk_admin_user_mfa_enabled CHECK (mfa_enabled_at IS NULL OR mfa_secret IS NOT NULL),
     CONSTRAINT chk_admin_user_mfa_last_used_step CHECK (mfa_last_used_step >= 0),
-    CONSTRAINT chk_admin_user_mfa_recovery_codes CHECK (jsonb_typeof(mfa_recovery_codes) = 'array')
+    CONSTRAINT chk_admin_user_mfa_recovery_codes CHECK (jsonb_typeof(mfa_recovery_codes) = 'array'),
+    CONSTRAINT chk_admin_user_password_history CHECK (jsonb_typeof(password_history) = 'array')
 );
 -- shared.auth_session_version
 CREATE TABLE shared.auth_session_version (
@@ -744,6 +747,7 @@ CREATE TABLE shared.sys_login_log (
     status smallint DEFAULT 1,
     msg character varying(255) DEFAULT ''::character varying,
     login_time timestamp with time zone DEFAULT now(),
+    device_hash character varying(64) DEFAULT ''::character varying NOT NULL,
     CONSTRAINT sys_login_log_pkey PRIMARY KEY (id)
 );
 
@@ -883,6 +887,12 @@ CREATE TABLE shared.tenant_member (
     legal_accepted_at timestamp with time zone,
     email_verified_at timestamp with time zone,
     anonymized_at timestamp with time zone,
+    login_failure_reset_at timestamp with time zone,
+    password_history jsonb DEFAULT '[]'::jsonb NOT NULL,
+    mfa_secret text,
+    mfa_enabled_at timestamp with time zone,
+    mfa_last_used_step bigint DEFAULT 0 NOT NULL,
+    mfa_recovery_codes jsonb DEFAULT '[]'::jsonb NOT NULL,
     CONSTRAINT tenant_member_pkey PRIMARY KEY (id),
     CONSTRAINT chk_tenant_member_user_id_format CHECK (user_id ~ '^[a-z0-9]{10}$' AND user_id ~ '[a-z]' AND user_id ~ '[0-9]'),
     CONSTRAINT chk_tenant_member_balance_nonnegative CHECK (balance >= 0),
@@ -892,7 +902,11 @@ CREATE TABLE shared.tenant_member (
     CONSTRAINT chk_tenant_member_avatar CHECK (avatar_attachment_id IS NULL OR avatar_attachment_id >= 0),
     CONSTRAINT chk_tenant_member_local_credential CHECK(NOT local_login_enabled OR (password IS NOT NULL AND length(password)>0)),
     CONSTRAINT chk_tenant_member_email_verified CHECK (email_verified_at IS NULL OR email <> ''),
-    CONSTRAINT chk_tenant_member_anonymized CHECK (anonymized_at IS NULL OR deleted_at IS NOT NULL)
+    CONSTRAINT chk_tenant_member_anonymized CHECK (anonymized_at IS NULL OR deleted_at IS NOT NULL),
+    CONSTRAINT chk_tenant_member_password_history CHECK (jsonb_typeof(password_history) = 'array'),
+    CONSTRAINT chk_tenant_member_mfa_enabled CHECK (mfa_enabled_at IS NULL OR mfa_secret IS NOT NULL),
+    CONSTRAINT chk_tenant_member_mfa_last_used_step CHECK (mfa_last_used_step >= 0),
+    CONSTRAINT chk_tenant_member_mfa_recovery_codes CHECK (jsonb_typeof(mfa_recovery_codes) = 'array')
 );
 -- shared.tenant_member_level
 CREATE TABLE shared.tenant_member_level (
@@ -926,6 +940,8 @@ CREATE TABLE shared.tenant_member_login_log (
     success boolean DEFAULT false NOT NULL,
     message character varying(255) DEFAULT ''::character varying NOT NULL,
     created_at timestamp with time zone DEFAULT now(),
+    location character varying(128) DEFAULT ''::character varying NOT NULL,
+    device_hash character varying(64) DEFAULT ''::character varying NOT NULL,
     CONSTRAINT tenant_member_login_log_pkey PRIMARY KEY (id)
 );
 -- shared.tenant_member_points_log
@@ -1781,6 +1797,7 @@ CREATE UNIQUE INDEX uk_tenant_member_level_code ON shared.tenant_member_level US
 CREATE INDEX idx_tenant_member_login_log_retention ON shared.tenant_member_login_log USING btree (tenant_id, created_at, id);
 CREATE INDEX idx_tenant_member_login_log_failure_window ON shared.tenant_member_login_log USING btree (tenant_id, username, created_at DESC) WHERE (NOT success);
 CREATE INDEX idx_tenant_member_login_log_failure_ip_window ON shared.tenant_member_login_log USING btree (tenant_id, ip, created_at DESC) WHERE (NOT success);
+CREATE INDEX idx_tenant_member_login_log_member_success ON shared.tenant_member_login_log USING btree (tenant_id, member_id, created_at DESC) WHERE success;
 -- shared.tenant_member_points_log indexes
 CREATE INDEX idx_tenant_member_points_log_member ON shared.tenant_member_points_log USING btree (member_id);
 CREATE INDEX idx_tenant_member_points_log_tenant ON shared.tenant_member_points_log USING btree (tenant_id);
@@ -2098,6 +2115,8 @@ COMMENT ON COLUMN shared.admin_user.mfa_secret IS '二次验证（TOTP）密钥�
 COMMENT ON COLUMN shared.admin_user.mfa_enabled_at IS '二次验证开启时间；NULL 表示未开启（有密钥时为待确认的绑定）';
 COMMENT ON COLUMN shared.admin_user.mfa_last_used_step IS '最近一次被接受的 TOTP 时间步，同一时间步及更早的动态码不能再用（防重放）';
 COMMENT ON COLUMN shared.admin_user.mfa_recovery_codes IS '尚未使用的二次验证恢复码的带密钥哈希（JSON 数组），用过即删除，不保存明文';
+COMMENT ON COLUMN shared.admin_user.password_changed_at IS '本地密码最近一次设置的时间（建号、改密、重置、找回时写入），密码有效天数从这里起算';
+COMMENT ON COLUMN shared.admin_user.password_history IS '之前用过的密码的 bcrypt 哈希（JSON 数组，新的在前），只保留历史密码检查需要的个数';
 COMMENT ON TABLE shared.auth_session_version IS '后台用户与会员的数据库权威会话版本；安全状态变更时在同一事务内递增';
 COMMENT ON COLUMN shared.auth_session_version.principal_type IS '主体类型：admin 后台用户，member 前台会员';
 COMMENT ON COLUMN shared.auth_session_version.version IS '单调递增会话版本，JWT 必须与数据库当前值一致';
@@ -2167,6 +2186,7 @@ COMMENT ON COLUMN shared.sys_dict_type.is_builtin IS '系统内置字典：页�
 COMMENT ON TABLE shared.sys_log IS '操作日志表';
 COMMENT ON TABLE shared.sys_login_log IS '登录日志表';
 COMMENT ON COLUMN shared.sys_login_log.user_id IS '登录账号 ID：登录时对应到本地账号才写入，否则为 0；弱关系，账号删除后日志保留。“仅本人”数据范围按它过滤，不按会被修改的用户名';
+COMMENT ON COLUMN shared.sys_login_log.device_hash IS '登录设备标识的哈希（浏览器首次登录时生成的随机标识），只在登录成功时写入，用于识别新设备登录；空表示没有设备标识';
 COMMENT ON TABLE shared.monitor_request_bucket IS '租户请求遥测一分钟聚合桶';
 COMMENT ON TABLE shared.monitor_alert_rule IS '系统监控告警规则';
 COMMENT ON TABLE shared.monitor_alert_incident IS '系统监控告警生命周期事件';
@@ -2179,10 +2199,18 @@ COMMENT ON COLUMN shared.tenant_member.real_name IS '会员真实姓名';
 COMMENT ON COLUMN shared.tenant_member.birthday IS '会员出生日期';
 COMMENT ON COLUMN shared.tenant_member.avatar_attachment_id IS '会员头像附件ID';
 COMMENT ON COLUMN shared.tenant_member.anonymized_at IS '删除满保留年数后清除个人数据的时间；为空表示资料完整，本人注销的会员可以用原登录方式恢复';
+COMMENT ON COLUMN shared.tenant_member.login_failure_reset_at IS '登录失败计数重置点，由找回密码和管理员重置密码写入；之前各 IP 的密码登录失败不再计入，为空表示从未重置';
+COMMENT ON COLUMN shared.tenant_member.password_history IS '之前用过的密码的 bcrypt 哈希（JSON 数组，新的在前），只保留历史密码检查需要的个数';
+COMMENT ON COLUMN shared.tenant_member.mfa_secret IS '二次验证（TOTP）密钥密文，使用二次验证专用 AES Key 加密并绑定租户和会员；NULL 表示没有密钥';
+COMMENT ON COLUMN shared.tenant_member.mfa_enabled_at IS '二次验证开启时间；NULL 表示未开启（有密钥时为待确认的绑定）';
+COMMENT ON COLUMN shared.tenant_member.mfa_last_used_step IS '最近一次被接受的 TOTP 时间步，同一时间步及更早的动态码不能再用（防重放）';
+COMMENT ON COLUMN shared.tenant_member.mfa_recovery_codes IS '尚未使用的二次验证恢复码的带密钥哈希（JSON 数组），用过即删除，不保存明文';
 COMMENT ON INDEX shared.uk_tenant_member_username IS '账号名在租户内唯一，已删除的会员也占用：删除后可以恢复，期间别人不能注册同名账号；保留期满清除个人数据时改为 deleted_用户ID 释放原名';
 COMMENT ON INDEX shared.uk_tenant_member_phone IS '联系电话在租户内唯一，已删除的会员也占用，保留期满清除个人数据时清空释放';
 COMMENT ON TABLE shared.tenant_member_level IS '租户会员等级表';
 COMMENT ON TABLE shared.tenant_member_login_log IS '租户会员登录日志表';
+COMMENT ON COLUMN shared.tenant_member_login_log.location IS '按登录 IP 解析的归属地（国家、省、市），内网地址为“内网”，解析不到时为空';
+COMMENT ON COLUMN shared.tenant_member_login_log.device_hash IS '登录设备标识的哈希（浏览器首次登录时生成的随机标识），只在登录成功时写入，用于识别新设备登录；空表示没有设备标识';
 COMMENT ON TABLE shared.tenant_member_points_log IS '租户会员积分流水表';
 COMMENT ON COLUMN shared.tenant_member_points_log.request_id IS '管理员积分调整的租户级幂等标识，系统积分事件无需填写';
 COMMENT ON TABLE shared.tenant_member_group IS '租户会员分组表';
@@ -2433,6 +2461,7 @@ VALUES
   (6016, 'default', 601, 3, '0/600/601/', 'TenantMemberPointsAdjust', '调整积分', '', '', '', 3, 'member:tenant-member:points', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (6017, 'default', 601, 3, '0/600/601/', 'TenantMemberImport', '导入会员', '', '', '', 3, 'member:tenant-member:import', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (6018, 'default', 601, 3, '0/600/601/', 'TenantMemberExport', '导出会员', '', '', '', 3, 'member:tenant-member:export', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (6019, 'default', 601, 3, '0/600/601/', 'TenantMemberResetMfa', '重置会员二次验证', '', '', '', 3, 'member:tenant-member:reset-mfa', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (6020, 'default', 602, 3, '0/600/602/', 'TenantMemberLevelList', '查看会员等级', '', '', '', 3, 'member:level:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (6021, 'default', 602, 3, '0/600/602/', 'TenantMemberLevelAdd', '新增会员等级', '', '', '', 3, 'member:level:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (6022, 'default', 602, 3, '0/600/602/', 'TenantMemberLevelEdit', '编辑会员等级', '', '', '', 3, 'member:level:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2705,6 +2734,7 @@ VALUES
   (13020, 'default', 1, 6016, NOW()),
   (13045, 'default', 1, 6017, NOW()),
   (13046, 'default', 1, 6018, NOW()),
+  (13047, 'default', 1, 6019, NOW()),
   (13021, 'default', 1, 6020, NOW()),
   (13022, 'default', 1, 6021, NOW()),
   (13023, 'default', 1, 6022, NOW()),

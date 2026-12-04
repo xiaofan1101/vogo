@@ -277,6 +277,8 @@
     "resetAdminPasswordConfirm": "确认重置",
     "resetAdminPasswordDone": "已重置 {username} 的密码",
     "resetAdminPasswordMfaCleared": "该账号原来开启了二次验证，已一并清除。请提醒对方登录后重新开启。",
+    "resetAdminPasswordClearIpAllowlist": "同时清空本租户的后台登录 IP 白名单（名单设错、管理员换了网络进不了后台时勾选）",
+    "resetAdminPasswordIpAllowlistCleared": "本租户的后台登录 IP 白名单已清空，现在不限制登录地址。请提醒对方登录后按需重新设置。",
     "tenantAdmin": "租户管理员",
     "temporaryPassword": "临时密码",
     "temporaryPasswordOnce": "临时密码只显示这一次，关闭后无法再次查看。请立即复制，并通过安全渠道交给对方。",

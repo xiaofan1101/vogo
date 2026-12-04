@@ -28,12 +28,15 @@ type TenantAdminPasswordResetReq struct {
 	g.Meta   `path:"/admin-password/reset" method:"post" tags:"租户管理" summary:"重置租户管理员密码" transaction:"service"`
 	TenantId string `json:"tenantId" v:"required|max-length:32#租户ID不能为空|租户ID不能超过32个字符"`
 	UserId   int64  `json:"userId,string" v:"required|min:1#请选择用户|请选择用户"`
+	// ClearIpAllowlist 同时清空租户的后台登录 IP 白名单：租户名单设错、管理员换了网络进不了后台时用。
+	ClearIpAllowlist bool `json:"clearIpAllowlist" dc:"同时清空租户的后台登录 IP 白名单"`
 }
 
 // TenantAdminPasswordResetRes 返回只显示一次的临时密码。
 type TenantAdminPasswordResetRes struct {
-	UserId            int64  `json:"userId,string"`
-	Username          string `json:"username"`
-	TemporaryPassword string `json:"temporaryPassword"`
-	MfaCleared        bool   `json:"mfaCleared" dc:"账号原来开启了二次验证，已随重置一并清除；需提醒本人登录后重新开启"`
+	UserId             int64  `json:"userId,string"`
+	Username           string `json:"username"`
+	TemporaryPassword  string `json:"temporaryPassword"`
+	MfaCleared         bool   `json:"mfaCleared" dc:"账号原来开启了二次验证，已随重置一并清除；需提醒本人登录后重新开启"`
+	IpAllowlistCleared bool   `json:"ipAllowlistCleared" dc:"租户原来设了后台登录 IP 白名单，已按请求清空"`
 }

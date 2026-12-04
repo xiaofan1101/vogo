@@ -13,6 +13,7 @@ import {
   getMemberListApi,
   importMembersApi,
   type MemberApi,
+  resetMemberMfaApi,
   setMemberStatusApi,
 } from '#/api/member/member';
 import { createExportTaskApi } from '#/api/system/operations';
@@ -135,6 +136,18 @@ function handleDelete(record: MemberApi.MemberItem) {
       await deleteMemberApi([record.id]);
       message.success($t('member.common.operationSuccess'));
       await loadData();
+    },
+  });
+}
+
+// 会员丢了验证器又没有恢复码时，由商家重置二次验证；会员的全部会话随之失效。
+function handleResetMfa(record: MemberApi.MemberItem) {
+  Modal.confirm({
+    content: $t('member.list.resetMfaConfirm', { name: record.username }),
+    title: $t('member.list.resetMfa'),
+    async onOk() {
+      await resetMemberMfaApi(record.id);
+      message.success($t('member.list.resetMfaDone'));
     },
   });
 }
@@ -402,6 +415,14 @@ async function reloadAfterGroup() {
               @click="passwordDialog?.open(record)"
             >
               {{ $t('member.list.resetPassword') }}
+            </a-button>
+            <a-button
+              v-access:code="'member:tenant-member:reset-mfa'"
+              size="small"
+              type="link"
+              @click="handleResetMfa(record)"
+            >
+              {{ $t('member.list.resetMfa') }}
             </a-button>
             <a-button
               v-access:code="'member:tenant-member:delete'"

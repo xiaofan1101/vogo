@@ -253,6 +253,11 @@ export async function resetMemberPasswordApi(id: string, password: string) {
   return requestClient.post('/admin/member/reset-password', { id, password });
 }
 
+/** 重置会员二次验证：会员丢了验证器又没有恢复码时使用，会员的全部会话随之失效。 */
+export async function resetMemberMfaApi(id: string) {
+  return requestClient.post('/admin/member/reset-mfa', { id });
+}
+
 export async function importMembersApi(file: File) {
   const formData = new FormData();
   formData.append('file', file);

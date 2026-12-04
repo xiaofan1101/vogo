@@ -118,6 +118,9 @@ func (s *sConfig) SaveSettings(ctx context.Context, in model.ConfigSaveInput) er
 	if err := s.checkAntivirusSettings(ctx, tenant, in); err != nil {
 		return err
 	}
+	if err := checkIPAllowlistSetting(ctx, in); err != nil {
+		return err
+	}
 	backupStorage, err := s.prepareBackupStorageSetting(ctx, tenant, in)
 	if err != nil {
 		return err

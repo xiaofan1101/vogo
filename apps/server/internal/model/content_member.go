@@ -337,6 +337,9 @@ type MemberPortalLoginOutput struct {
 	Nickname    string
 	// Restored 表示这次登录恢复了本人注销的账号。
 	Restored bool
+	// MfaRequired 表示密码正确但会员开启了二次验证：没有签发令牌，凭 MfaTicket 和动态码完成登录。
+	MfaRequired bool
+	MfaTicket   string
 }
 
 type MemberPortalProfileInput struct {

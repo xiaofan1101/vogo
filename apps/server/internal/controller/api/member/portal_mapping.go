@@ -19,6 +19,7 @@ func mapPortalMemberLoginOutput(output *model.MemberPortalLoginOutput) *v1.Porta
 	return &v1.PortalMemberLoginRes{
 		AccessToken: output.AccessToken, TenantId: output.TenantId, MemberId: output.MemberId,
 		UserId: output.UserId, Username: output.Username, Nickname: output.Nickname, Restored: output.Restored,
+		MfaRequired: output.MfaRequired, MfaTicket: output.MfaTicket,
 	}
 }
 func mapPortalMemberProfileOutput(output *model.MemberPortalProfileOutput) *v1.PortalMemberProfileRes {

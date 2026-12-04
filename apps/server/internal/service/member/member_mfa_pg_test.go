@@ -1,0 +1,166 @@
+package member
+
+import (
+	"context"
+	"encoding/base32"
+	"fmt"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gogf/gf/v2/database/gdb"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	"vogo/internal/model/entity"
+	"vogo/internal/security/accountmfa"
+	systemservice "vogo/internal/service/system"
+	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/testutil/pgtest"
+	"vogo/utility"
+)
+
+// memberTotpAt 用绑定时返回的密钥算出第 offset 个时间步之后的动态码（防重放要求每次用更新的时间步）。
+func memberTotpAt(t *testing.T, secret string, offset int64) string {
+	t.Helper()
+	raw, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return accountmfa.CodeAt(raw, accountmfa.StepAt(time.Now())+offset)
+}
+
+// 会员开启二次验证后，密码登录不再直接签发令牌，而是返回第二步票据；错误的动态码不能完成登录，
+// 恢复码可以完成登录且只能用一次；关闭二次验证要提交动态码，关闭后密码登录照常签发令牌。
+func TestMemberMfaGuardsPasswordLoginPostgres(t *testing.T) {
+	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
+		t.Skip("requires PostgreSQL and Redis integration services")
+	}
+	skipPortalLoginCaptcha(t)
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("198.51.%d.%d", utility.GenID()%250, utility.GenID()/250%250)})
+	const password = "Member-Mfa-Pass-1!"
+	auth := registerPortalMemberForTest(t, ctx, password)
+
+	setup, err := MemberAuth().MfaSetup(ctx, auth)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := MemberAuth().MfaEnable(ctx, auth, "000000"); err == nil || !strings.Contains(err.Error(), "mfa_code_invalid") {
+		t.Fatalf("a wrong code must not turn the second factor on, got %v", err)
+	}
+	recovery, err := MemberAuth().MfaEnable(ctx, auth, memberTotpAt(t, setup.Secret, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(recovery) != 10 {
+		t.Fatalf("enabling must return 10 recovery codes, got %d", len(recovery))
+	}
+	login := func() (*model.MemberPortalLoginOutput, error) {
+		return Member().PortalLogin(ctx, &model.MemberPortalLoginInput{TenantId: consts.DefaultTenantId, Username: auth.Username, Password: password})
+	}
+	first, err := login()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !first.MfaRequired || first.MfaTicket == "" || first.AccessToken != "" {
+		t.Fatalf("a member with the second factor on must get a ticket instead of a token, got %+v", first)
+	}
+	verify := func(ticket, code string) (*model.MemberAuthResult, error) {
+		return MemberAuth().VerifyMfaLogin(ctx, model.MemberMfaVerifyInput{Ticket: ticket, Code: code})
+	}
+	if _, err := verify(first.MfaTicket, "123456"); err == nil || !strings.Contains(err.Error(), "mfa_code_invalid") {
+		t.Fatalf("a wrong code must not complete the login, got %v", err)
+	}
+	done, err := verify(first.MfaTicket, recovery[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if done.Status != "authenticated" || done.AccessToken == "" {
+		t.Fatalf("a recovery code must complete the login, got %+v", done)
+	}
+	if _, err := verify(first.MfaTicket, recovery[1]); err == nil || !strings.Contains(err.Error(), "mfa_ticket_invalid") {
+		t.Fatalf("a used ticket must not be accepted again, got %v", err)
+	}
+	second, err := login()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := verify(second.MfaTicket, recovery[0]); err == nil || !strings.Contains(err.Error(), "mfa_code_invalid") {
+		t.Fatalf("a used recovery code must not work twice, got %v", err)
+	}
+	session := portalSessionFromToken(t, ctx, done.AccessToken)
+	if err := MemberAuth().MfaDisable(ctx, session, memberTotpAt(t, setup.Secret, 1)); err != nil {
+		t.Fatal(err)
+	}
+	third, err := login()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if third.MfaRequired || third.AccessToken == "" {
+		t.Fatalf("after turning the second factor off the password must sign in directly, got %+v", third)
+	}
+}
+
+func portalSessionFromToken(t *testing.T, ctx context.Context, token string) model.MemberPortalAuthenticatedInput {
+	t.Helper()
+	claims, err := utility.ParseMemberAccessToken(ctx, token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return model.MemberPortalAuthenticatedInput{TenantId: claims.TenantId, MemberId: claims.MemberId, Username: claims.Username, SessionId: claims.SessionId, SessionVersion: claims.SessionVersion}
+}
+
+// 短信、第三方、扫码登录确认身份后同样经过二次验证；商家重置会员二次验证后不再要求。
+func TestMemberMfaGuardsOtherLoginMethodsAndCanBeResetPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: fmt.Sprintf("198.51.%d.%d", utility.GenID()%250, utility.GenID()/250%250)})
+		username := fmt.Sprintf("mfa_sms_%d", utility.GenID())
+		if err := Member().Edit(ctx, &model.MemberEditInput{Username: username, Password: "Member-Mfa-Sms-2!", Status: consts.StatusEnabled}); err != nil {
+			return err
+		}
+		var member entity.TenantMember
+		if err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: consts.DefaultTenantId, Username: username}).Scan(&member); err != nil {
+			return err
+		}
+		keyring, err := systemservice.MfaKeyring(ctx)
+		if err != nil {
+			return err
+		}
+		_, sealed, err := systemservice.NewMfaSecret(keyring, systemservice.MemberMfaTenant(consts.DefaultTenantId), member.Id)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`UPDATE tenant_member SET mfa_secret=$1, mfa_enabled_at=now() WHERE tenant_id=$2 AND id=$3`, sealed, consts.DefaultTenantId, member.Id); err != nil {
+			return err
+		}
+		begin := func() (*model.MemberAuthResult, error) {
+			return beginMemberLogin(ctx, consts.DefaultTenantId, member, 1, memberSessionSource{Method: "sms", IdentityID: 1, IdentityVersion: 1, SourceVersion: 1}, false)
+		}
+		pending, err := begin()
+		if err != nil {
+			return err
+		}
+		if pending.Status != "mfa_required" || pending.MfaTicket == "" || pending.AccessToken != "" {
+			return fmt.Errorf("an SMS login must stop at the second factor, got %+v", pending)
+		}
+		if err := Member().ResetMfa(ctx, member.Id); err != nil {
+			return err
+		}
+		direct, err := begin()
+		if err != nil {
+			return err
+		}
+		if direct.Status != "authenticated" || direct.AccessToken == "" {
+			return fmt.Errorf("after a reset the member must sign in without the second factor, got %+v", direct)
+		}
+		message, err := tx.GetValue(`SELECT message FROM tenant_member_login_log WHERE tenant_id=$1 AND member_id=$2 ORDER BY created_at DESC, id DESC LIMIT 1`, consts.DefaultTenantId, member.Id)
+		if err != nil || message.String() != "短信登录成功" {
+			return fmt.Errorf("the SMS login must be recorded, got %q %v", message.String(), err)
+		}
+		return nil
+	})
+}

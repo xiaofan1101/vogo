@@ -2,6 +2,8 @@
 
 默认以 TCP 直连地址作为客户端 IP，忽略 X-Forwarded-For、X-Real-IP 和 Forwarded。审计、会员短信与企业登录限流、配置中心客户端信息统一使用 BusinessContext 中的已解析 IP。后台登录限流、登录失败锁定和全站统一请求限流（`internal/security/ratelimit`）按来源计数时，IPv6 聚合到所在 /64（`clientip.Bucket`），IPv4 不变；登录日志仍记录完整地址。一个站点或免费隧道通常拿到整个 /48（65536 个 /64），开放接口公开凭据的额度和配置长轮询的公开名额在 /64 之外再按网络桶计数（`clientip.NetworkBucket`：IPv6 按所在 /48，IPv4 就是单个地址本身），一个网络桶最多占 `clientip.NetworkBucketIPShares`（4）个 IP 桶的份额，IPv4 行为不变。
 
+后台登录 IP 白名单、登录日志的归属地和异常登录提醒也使用这个已解析的 IP（见 [登录安全](design/login-security.md)）：没有配置可信代理时，所有请求的 IP 都是代理地址，白名单要么全放、要么全挡。
+
 反向代理部署时，在启动配置 `server.trustedProxyCidrs` 填写 **Server 实际看到的代理出口地址**，或设置环境变量 `VOGO_TRUSTED_PROXY_CIDRS`（逗号分隔）。例如仅本机 Nginx 访问 Server：
 
 ```yaml

@@ -26,7 +26,6 @@ import (
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
 )
 
 var recoveryCodePattern = regexp.MustCompile(`^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}$`)
@@ -354,9 +353,7 @@ func seedAccountMfaTx(ctx context.Context, tx gdb.TX, tenantID string, userID in
 }
 
 func requireAdminMfaTx(ctx context.Context, tx gdb.TX, tenantID string) error {
-	_, err := dao.SysConfig.Ctx(ctx).TX(tx).Data(do.SysConfig{
-		Id: utility.GenID(), TenantId: tenantID, GroupName: "security", Name: "要求后台账号开启二次验证",
-		Key: systemconfig.AdminMfaRequiredKey, Value: "true", Type: "bool", Status: 1,
-	}).Insert()
-	return err
+	return systemconfig.Config().UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{
+		TenantId: tenantID, Key: systemconfig.AdminMfaRequiredKey, Value: "true", Name: "要求后台账号开启二次验证", Group: "security", Type: "boolean",
+	})
 }

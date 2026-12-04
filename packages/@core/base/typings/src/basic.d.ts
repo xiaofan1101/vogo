@@ -17,6 +17,8 @@ interface BasicUserInfo {
    * 是否必须先修改初始密码
    */
   mustChangePassword?: boolean;
+  /** 本地密码超过有效天数，需要先修改密码 */
+  passwordExpired?: boolean;
   /**
    * 租户要求开启二次验证而账号尚未绑定：只能先去个人中心绑定
    */

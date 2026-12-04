@@ -76,4 +76,6 @@ type TenantAdminPasswordResetOutput struct {
 	TemporaryPassword string
 	// MfaCleared 表示账号原来开启了二次验证，已随重置一并清除。
 	MfaCleared bool
+	// IPAllowlistCleared 表示租户原来设了后台登录 IP 白名单，已按请求清空。
+	IPAllowlistCleared bool
 }

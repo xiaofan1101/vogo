@@ -78,7 +78,7 @@ func CORS(r *ghttp.Request) {
 		ExposeHeaders:    corsExposeHeaders,
 		MaxAge:           600,
 		AllowMethods:     "GET,POST,PUT,PATCH,DELETE,OPTIONS",
-		AllowHeaders:     "Authorization,Content-Type,Accept,Accept-Language,X-Tenant-Id,X-Request-Id",
+		AllowHeaders:     "Authorization,Content-Type,Accept,Accept-Language,X-Tenant-Id,X-Request-Id,X-Device-Id",
 	})
 	if preflight {
 		// GoFrame 的 CORS 对 OPTIONS 已经以 200 结束请求；这里显式结束，不依赖框架行为。

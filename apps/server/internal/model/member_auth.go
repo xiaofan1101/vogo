@@ -93,6 +93,28 @@ type MemberAuthResult struct {
 	FlowID      int64  `json:"flowId,string,omitempty"`
 	// Restored 表示这次登录恢复了本人注销的账号。
 	Restored bool `json:"restored,omitempty"`
+	// MfaTicket 在 Status 为 mfa_required 时返回：会员开启了二次验证，凭它和动态码完成登录。
+	MfaTicket string `json:"mfaTicket,omitempty"`
+}
+
+// MemberMfaStatus 是会员自己的二次验证状态。
+type MemberMfaStatus struct {
+	Enabled           bool
+	RecoveryCodesLeft int
+}
+
+// MemberMfaSetup 是开始绑定时返回给会员的验证器信息；密钥只在这次响应里出现。
+type MemberMfaSetup struct {
+	OtpauthURI string
+	Secret     string
+	Issuer     string
+	Account    string
+}
+
+// MemberMfaVerifyInput 是会员登录第二步：第一步返回的票据，加 6 位动态码或一个恢复码。
+type MemberMfaVerifyInput struct {
+	Ticket string
+	Code   string
 }
 type MemberAuthCompleteInput struct {
 	Ticket   string

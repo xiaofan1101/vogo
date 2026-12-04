@@ -1,0 +1,50 @@
+package member
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"strings"
+	"testing"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/consts"
+	"vogo/internal/model"
+	"vogo/internal/testutil/pgtest"
+	"vogo/utility"
+)
+
+// 会员修改密码与后台共用历史密码检查个数（默认 4，含当前密码）：最近用过的密码不能再用，更早的可以。
+func TestPortalChangePasswordRejectsRecentlyUsedPasswordsPostgres(t *testing.T) {
+	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
+		t.Skip("requires PostgreSQL and Redis integration services")
+	}
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("198.51.100.%d", utility.GenID()%250)})
+	const first = "Member-History-1!"
+	auth := registerPortalMemberForTest(t, ctx, first)
+	// 改密后旧会话失效，每次用新密码重新登录拿到新的会话。
+	change := func(oldPassword, newPassword string) error {
+		login, err := Member().PortalLogin(ctx, &model.MemberPortalLoginInput{TenantId: consts.DefaultTenantId, Username: auth.Username, Password: oldPassword})
+		if err != nil {
+			return err
+		}
+		claims, err := utility.ParseMemberAccessToken(ctx, login.AccessToken)
+		if err != nil {
+			return err
+		}
+		session := model.MemberPortalAuthenticatedInput{TenantId: claims.TenantId, MemberId: claims.MemberId, Username: claims.Username, SessionId: claims.SessionId, SessionVersion: claims.SessionVersion}
+		return Member().PortalChangePassword(ctx, &model.MemberPortalChangePasswordInput{MemberPortalAuthenticatedInput: session, OldPassword: oldPassword, NewPassword: newPassword})
+	}
+	if err := change(first, "Member-History-2!"); err != nil {
+		t.Fatal(err)
+	}
+	if err := change("Member-History-2!", "Member-History-3!"); err != nil {
+		t.Fatal(err)
+	}
+	if err := change("Member-History-3!", first); err == nil || !strings.Contains(err.Error(), "最近 4 次") {
+		t.Fatalf("a password used 2 changes ago must be rejected, got %v", err)
+	}
+	if err := change("Member-History-3!", "Member-History-4!"); err != nil {
+		t.Fatal(err)
+	}
+}

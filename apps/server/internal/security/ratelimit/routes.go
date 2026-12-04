@@ -58,6 +58,7 @@ var routeClasses = map[string]Class{
 	// 高成本写：重置密码（bcrypt）。
 	"POST /api/v1/admin/user/reset-password":   ClassAdminCostlyWrite,
 	"POST /api/v1/admin/member/reset-password": ClassAdminCostlyWrite,
+	"POST /api/v1/admin/member/reset-mfa":      ClassAdminCostlyWrite,
 	// 平台重置租户管理员密码：bcrypt 并撤销该用户全部会话。
 	"POST /api/v1/admin/platform/tenant/admin-password/reset": ClassAdminCostlyWrite,
 	// 高成本写：重置他人的二次验证，要撤销会话、写审计并发站内信。
@@ -220,6 +221,12 @@ var routeClasses = map[string]Class{
 	"GET /api/v1/member/oauth/callback/{provider}/{appRef}": ClassPortal,
 	"POST /api/v1/member/oauth/callback/apple/{appRef}":     ClassPortal,
 	"GET /api/v1/member/security":                           ClassPortal,
+	"GET /api/v1/member/mfa":                                ClassPortal,
+	"POST /api/v1/member/mfa/setup":                         ClassPortal,
+	"POST /api/v1/member/mfa/enable":                        ClassPortal,
+	"POST /api/v1/member/mfa/disable":                       ClassPortal,
+	"POST /api/v1/member/mfa/recovery-codes":                ClassPortal,
+	"POST /api/v1/member/mfa/verify":                        ClassPortal,
 	"POST /api/v1/member/security/reauth/password":          ClassPortal,
 	"POST /api/v1/member/identities/bind/confirm":           ClassPortal,
 	"POST /api/v1/member/identities/unbind":                 ClassPortal,

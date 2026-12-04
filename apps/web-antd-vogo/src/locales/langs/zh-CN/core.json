@@ -103,6 +103,7 @@
     "oldPassword": "旧密码",
     "oldPasswordPlaceholder": "请输入旧密码",
     "passwordChanged": "密码修改成功，请重新登录",
+    "passwordExpiredNotice": "登录密码已超过有效期，请先修改密码后再继续使用",
     "passwordMismatch": "两次输入的密码不一致",
     "passwordTab": "修改密码",
     "phone": "手机号",

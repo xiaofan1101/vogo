@@ -1,4 +1,5 @@
 import { copy } from './copy';
+import { DEVICE_ID_HEADER, getDeviceId } from './device-id';
 
 const API_BASE = import.meta.env.VITE_API_BASE || '/api/v1';
 const TENANT_ID = import.meta.env.VITE_TENANT_ID || '';
@@ -80,6 +81,7 @@ export interface HomeData {
 }
 
 export interface LoginResult {
+  /** mfaRequired 为 true 时为空：还要完成二次验证才签发令牌。 */
   accessToken: string;
   tenantId: string;
   memberId: string;
@@ -88,6 +90,10 @@ export interface LoginResult {
   nickname: string;
   /** 这次登录恢复了本人注销的账号。 */
   restored: boolean;
+  /** 密码正确但会员开启了二次验证：凭 mfaTicket 和动态码调用 /member/mfa/verify 完成登录。 */
+  mfaRequired: boolean;
+  /** 二次验证票据，5 分钟内有效，最多尝试 5 次。 */
+  mfaTicket?: string;
 }
 
 export interface MemberProfile {
@@ -208,6 +214,11 @@ export function onMemberUnauthorized(handler: () => void): void {
 export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers);
   headers.set('Content-Type', 'application/json');
+  // 所有请求都带设备标识，服务端据此识别新设备登录；取不到时不带。
+  const deviceId = getDeviceId();
+  if (deviceId) {
+    headers.set(DEVICE_ID_HEADER, deviceId);
+  }
   const token = localStorage.getItem('portalToken');
   if (token) {
     headers.set('Authorization', `Bearer ${token}`);

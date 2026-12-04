@@ -25,6 +25,7 @@ const submitting = ref(false);
 const candidates = ref<TenantApi.AdminCandidate[]>([]);
 const fallbackAll = ref(false);
 const selectedUserId = ref<string>();
+const clearIpAllowlist = ref(false);
 const result = ref<TenantApi.AdminPasswordResetResult>();
 
 const title = computed(() =>
@@ -37,6 +38,7 @@ function clearState() {
   candidates.value = [];
   fallbackAll.value = false;
   selectedUserId.value = undefined;
+  clearIpAllowlist.value = false;
   // 临时密码只保留到弹窗关闭为止。
   result.value = undefined;
 }
@@ -73,7 +75,11 @@ async function handleReset() {
   if (!props.tenant || !selectedUserId.value || submitting.value) return;
   submitting.value = true;
   try {
-    result.value = await resetTenantAdminPasswordApi(props.tenant.id, selectedUserId.value);
+    result.value = await resetTenantAdminPasswordApi(
+      props.tenant.id,
+      selectedUserId.value,
+      clearIpAllowlist.value,
+    );
     message.success($t('tenant.list.resetAdminPasswordDone', { username: result.value.username }));
   } catch {
     // 请求层已提示错误，保留选择便于重试。
@@ -113,6 +119,14 @@ function candidateLabel(item: TenantApi.AdminCandidate) {
         show-icon
         type="info"
         :message="$t('tenant.list.resetAdminPasswordMfaCleared')"
+      />
+      <a-alert
+        v-if="result.ipAllowlistCleared"
+        class="mb-4"
+        data-test="ip-allowlist-cleared"
+        show-icon
+        type="info"
+        :message="$t('tenant.list.resetAdminPasswordIpAllowlistCleared')"
       />
       <a-form layout="vertical">
         <a-form-item :label="$t('tenant.list.temporaryPassword')">
@@ -168,6 +182,9 @@ function candidateLabel(item: TenantApi.AdminCandidate) {
           </a-radio>
         </a-radio-group>
       </a-spin>
+      <a-checkbox v-model:checked="clearIpAllowlist" class="mt-4" data-test="clear-ip-allowlist">
+        {{ $t('tenant.list.resetAdminPasswordClearIpAllowlist') }}
+      </a-checkbox>
     </template>
     <template #footer>
       <a-button v-if="result" data-test="close-result" type="primary" @click="close">

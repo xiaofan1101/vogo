@@ -103,6 +103,7 @@
     "oldPassword": "Current Password",
     "oldPasswordPlaceholder": "Enter your current password",
     "passwordChanged": "Password changed. Please sign in again.",
+    "passwordExpiredNotice": "Your password has expired. Change it before you continue.",
     "passwordMismatch": "The passwords do not match",
     "passwordTab": "Change Password",
     "phone": "Phone",

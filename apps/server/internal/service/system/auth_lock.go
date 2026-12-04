@@ -31,7 +31,7 @@ const loginCredentialFailureMessage = "用户名或密码错误"
 // 手动锁定的截止时间不参与计算，缩短或等待锁定过期都不会清空失败次数。重置点不会在将来，万一出现也不能把统计起点推到将来，
 // 否则之后的失败都不计入，可以不受限地试密码。
 func loginFailureLockedTx(ctx context.Context, tx gdb.TX, tenantId, username, ip string, resetAt *gtime.Time) (bool, error) {
-	maxAttempts := systemconfig.Config().RuntimeIntForTenantTx(ctx, tx, tenantId, "security.login.maxFailedAttempts", 5)
+	maxAttempts := LoginFailureLockThresholdTx(ctx, tx, tenantId)
 	if maxAttempts <= 0 {
 		return false, nil
 	}
@@ -42,12 +42,24 @@ func loginFailureLockedTx(ctx context.Context, tx gdb.TX, tenantId, username, ip
 	return failures >= maxAttempts, nil
 }
 
-// accountLoginFailuresTx 统计锁定时长内这个 IP 对这个账号的失败次数，起点不早于账号的失败计数重置点（规则见 loginFailureLockedTx）。
-func accountLoginFailuresTx(ctx context.Context, tx gdb.TX, tenantId, username, ip string, resetAt *gtime.Time) (int, error) {
+// LoginFailureLockThresholdTx 返回登录失败锁定次数（security.login.maxFailedAttempts），后台账号和会员共用；0 表示不锁定。
+func LoginFailureLockThresholdTx(ctx context.Context, tx gdb.TX, tenantId string) int {
+	return systemconfig.Config().RuntimeIntForTenantTx(ctx, tx, tenantId, "security.login.maxFailedAttempts", 5)
+}
+
+// LoginFailureCountingStartTx 返回失败锁定的统计起点：锁定时长（security.login.lockMinutes）之前，且不早于账号的失败计数重置点。
+// 重置点在将来时不采用，否则之后的失败都不计入，可以不受限地试密码。后台账号和会员共用这条规则。
+func LoginFailureCountingStartTx(ctx context.Context, tx gdb.TX, tenantId string, resetAt *gtime.Time) *gtime.Time {
 	windowStart := loginFailureWindowStartTx(ctx, tx, tenantId)
 	if resetAt != nil && resetAt.Time.After(windowStart.Time) && !resetAt.Time.After(time.Now()) {
-		windowStart = resetAt
+		return resetAt
 	}
+	return windowStart
+}
+
+// accountLoginFailuresTx 统计锁定时长内这个 IP 对这个账号的失败次数，起点不早于账号的失败计数重置点（规则见 loginFailureLockedTx）。
+func accountLoginFailuresTx(ctx context.Context, tx gdb.TX, tenantId, username, ip string, resetAt *gtime.Time) (int, error) {
+	windowStart := LoginFailureCountingStartTx(ctx, tx, tenantId, resetAt)
 	return sameLoginSource(whereLockCountingLoginFailures(dao.SysLoginLog.Ctx(ctx).TX(tx).
 		Where(do.SysLoginLog{TenantId: tenantId, Username: username}), "", windowStart), ip).
 		Count()

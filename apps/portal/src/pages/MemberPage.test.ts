@@ -3,6 +3,7 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { authError } from '../auth-copy';
 import { copy } from '../copy';
 
 const mocked = vi.hoisted(() => ({
@@ -23,6 +24,7 @@ const mocked = vi.hoisted(() => ({
   registerApi: vi.fn(),
   state: undefined as unknown as Record<string, unknown>,
   updateProfileApi: vi.fn(),
+  verifyMfaApi: vi.fn(),
 }));
 
 vi.mock('../member/use-member', () => ({
@@ -47,24 +49,40 @@ vi.mock('../api', () => ({
   registerApi: mocked.registerApi,
   updateProfileApi: mocked.updateProfileApi,
 }));
+vi.mock('../member-auth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../member-auth')>()),
+  verifyMfaApi: mocked.verifyMfaApi,
+}));
+// 安全面板的替身：一个按钮模拟注销完成，另一个模拟短信或第三方登录的第一步要求二次验证。
 vi.mock('../MemberAuthPanel.vue', () => ({
   default: defineComponent({
     name: 'MemberAuthPanel',
     props: { authenticated: Boolean, profile: { type: Object, default: undefined } },
-    emits: ['accountDeleted'],
+    emits: ['accountDeleted', 'mfaRequired'],
     setup:
       (props, { emit }) =>
       () =>
-        h(
-          'button',
-          {
-            class: 'auth-panel-stub',
-            'data-username': (props.profile as undefined | { username: string })?.username || '',
-            onClick: () => emit('accountDeleted'),
-            type: 'button',
-          },
-          'stub',
-        ),
+        h('div', [
+          h(
+            'button',
+            {
+              class: 'auth-panel-stub',
+              'data-username': (props.profile as undefined | { username: string })?.username || '',
+              onClick: () => emit('accountDeleted'),
+              type: 'button',
+            },
+            'stub',
+          ),
+          h(
+            'button',
+            {
+              class: 'auth-panel-mfa-stub',
+              onClick: () => emit('mfaRequired', 't-sms'),
+              type: 'button',
+            },
+            'mfa',
+          ),
+        ]),
   }),
 }));
 
@@ -96,6 +114,16 @@ async function mountAt(path: string) {
   app.mount(host);
   await nextTick();
   return { app, host };
+}
+
+function typeInto(input: HTMLInputElement, value: string) {
+  input.value = value;
+  input.dispatchEvent(new Event('input'));
+}
+
+function submitMfaCode(host: HTMLElement, value: string) {
+  typeInto(host.querySelector<HTMLInputElement>('.mfa-verify input')!, value);
+  host.querySelector('.mfa-verify form')!.dispatchEvent(new Event('submit'));
 }
 
 function securityTab(host: HTMLElement): HTMLButtonElement {
@@ -131,6 +159,7 @@ const LEGAL_VERSIONS = {
 
 beforeEach(() => {
   fakeSession();
+  mocked.verifyMfaApi.mockReset();
   mocked.loginApi.mockReset();
   mocked.registerApi.mockReset();
   mocked.updateProfileApi.mockReset();
@@ -140,6 +169,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   document.body.replaceChildren();
+  localStorage.removeItem('portalToken');
 });
 
 describe('portal member page session state', () => {
@@ -383,5 +413,72 @@ describe('portal member page session state', () => {
     const { host } = await mountAt('/auth/member/callback?flow=1&ticket=t');
 
     expect(host.querySelector('.auth-panel-stub')).not.toBeNull();
+  });
+  it('asks for the second step after the password and signs in with /member/mfa/verify', async () => {
+    mocked.loginApi.mockResolvedValue({
+      accessToken: '',
+      mfaRequired: true,
+      mfaTicket: 't-pwd',
+      restored: false,
+    });
+    mocked.verifyMfaApi.mockResolvedValue({
+      accessToken: 'token-mfa',
+      restored: true,
+      status: 'authenticated',
+    });
+    const { host } = await mountAt('/member');
+    // 页面挂载时会读取一次会员资料；之后只在拿到令牌后再读取。
+    const load = vi.fn(async () => {});
+    mocked.load = load;
+    const [username, password] = host.querySelectorAll<HTMLInputElement>('.auth-box input');
+    typeInto(username!, 'alice');
+    typeInto(password!, 'secret-1');
+    host.querySelector<HTMLButtonElement>('.auth-box .primary-btn')!.click();
+
+    await vi.waitFor(() => expect(host.querySelector('.mfa-verify')).not.toBeNull());
+    expect(localStorage.getItem('portalToken')).toBeNull();
+    expect(load).not.toHaveBeenCalled();
+    expect(host.querySelector('.auth-tabs')).toBeNull();
+    expect(host.querySelector('.auth-panel-stub')).toBeNull();
+
+    submitMfaCode(host, '123456');
+    await vi.waitFor(() => expect(localStorage.getItem('portalToken')).toBe('token-mfa'));
+    expect(mocked.verifyMfaApi).toHaveBeenCalledWith('t-pwd', '123456');
+    await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(1));
+    expect(host.querySelector('.mfa-verify')).toBeNull();
+    await vi.waitFor(() =>
+      expect(host.querySelector('.feedback')?.textContent).toContain(copy.accountRestored),
+    );
+  });
+
+  it('finishes a SMS or social sign-in that needs the second step in the same place', async () => {
+    mocked.verifyMfaApi.mockResolvedValue({ accessToken: 'token-sms', status: 'authenticated' });
+    const { host } = await mountAt('/member');
+
+    host.querySelector<HTMLButtonElement>('.auth-panel-mfa-stub')!.click();
+    await nextTick();
+    expect(host.querySelector('.mfa-verify')).not.toBeNull();
+    submitMfaCode(host, 'ABCD-EFGH');
+
+    await vi.waitFor(() => expect(localStorage.getItem('portalToken')).toBe('token-sms'));
+    expect(mocked.verifyMfaApi).toHaveBeenCalledWith('t-sms', 'ABCD-EFGH');
+  });
+
+  it('goes back to the first step when the second-step ticket is no longer valid', async () => {
+    mocked.loginApi.mockResolvedValue({ accessToken: '', mfaRequired: true, mfaTicket: 't-pwd' });
+    mocked.verifyMfaApi.mockRejectedValue(new Error('mfa_ticket_invalid'));
+    const { host } = await mountAt('/member');
+    host.querySelector<HTMLButtonElement>('.auth-box .primary-btn')!.click();
+    await vi.waitFor(() => expect(host.querySelector('.mfa-verify')).not.toBeNull());
+
+    submitMfaCode(host, '123456');
+
+    await vi.waitFor(() => expect(host.querySelector('.mfa-verify')).toBeNull());
+    expect(host.querySelector('.auth-tabs')).not.toBeNull();
+    expect(host.querySelector('.auth-panel-stub')).not.toBeNull();
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+      authError(new Error('mfa_ticket_invalid')),
+    );
+    expect(localStorage.getItem('portalToken')).toBeNull();
   });
 });

@@ -517,6 +517,8 @@ type UserInfoOutput struct {
 	HomePath           string
 	Desc               string
 	MustChangePassword bool
+	// PasswordExpired 表示本地密码超过了有效天数；此时 MustChangePassword 也为 true。
+	PasswordExpired bool
 	// MfaSetupRequired 表示租户要求开启二次验证而账号尚未绑定。
 	MfaSetupRequired bool
 }

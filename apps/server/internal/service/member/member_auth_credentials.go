@@ -242,7 +242,7 @@ func (s *sMemberAuth) SetPassword(ctx context.Context, in model.MemberCredential
 		if err != nil {
 			return err
 		}
-		if err = dbmodel.RequireOne(dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: a.TenantId, Id: a.MemberId, LocalLoginEnabled: false}).Data(do.TenantMember{Password: hash, LocalLoginEnabled: true}).Update()); err != nil {
+		if err = setMemberPasswordTx(ctx, tx, a.TenantId, do.TenantMember{TenantId: a.TenantId, Id: a.MemberId, LocalLoginEnabled: false}, in.NewPassword, hash, true, do.TenantMember{LocalLoginEnabled: true}); err != nil {
 			return err
 		}
 		return systemservice.BumpMemberSessionVersionTx(ctx, tx, a.TenantId, a.MemberId)

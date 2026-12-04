@@ -79,6 +79,7 @@ async function handleSubmit(values: Recordable<any>) {
     userStore.setUserInfo({
       ...userStore.userInfo,
       mustChangePassword: false,
+      passwordExpired: false,
     });
   }
   message.success($t('core.profile.passwordChanged'));
@@ -87,6 +88,13 @@ async function handleSubmit(values: Recordable<any>) {
 </script>
 <template>
   <a-alert v-if="directoryManaged" type="info" :message="$t('identity.managedPassword')" />
+  <a-alert
+    v-if="!directoryManaged && userStore.userInfo?.passwordExpired"
+    class="mb-4 w-1/3"
+    show-icon
+    type="warning"
+    :message="$t('core.profile.passwordExpiredNotice')"
+  />
   <ProfilePasswordSetting
     v-else-if="loaded"
     class="w-1/3"

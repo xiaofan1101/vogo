@@ -2,10 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError, isNotFoundError, onMemberUnauthorized, request } from './api';
 import { copy } from './copy';
+import { DEVICE_ID_KEY } from './device-id';
 
 afterEach(() => {
-  localStorage.clear();
   vi.unstubAllGlobals();
+  localStorage.clear();
 });
 
 function stubFetch(status: number) {
@@ -56,6 +57,42 @@ describe('portal request', () => {
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).status).toBe(400);
     expect(isNotFoundError(error)).toBe(true);
+  });
+
+  it('sends the same device id with every request', async () => {
+    const fetchMock = vi.fn(
+      async (_url: string, _init?: RequestInit) =>
+        new Response(JSON.stringify({ code: 0, data: {} }), { status: 200 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await request('/site/config');
+    await request('/member/profile');
+
+    const ids = fetchMock.mock.calls.map(([, init]) =>
+      new Headers(init?.headers).get('X-Device-Id'),
+    );
+    expect(ids[0]).toMatch(/^[\w-]{32}$/);
+    expect(ids[1]).toBe(ids[0]);
+    expect(localStorage.getItem(DEVICE_ID_KEY)).toBe(ids[0]);
+  });
+
+  it('sends requests without a device id when it cannot be saved', async () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => null,
+      setItem: () => {
+        throw new DOMException('quota exceeded', 'QuotaExceededError');
+      },
+    });
+    const fetchMock = vi.fn(
+      async (_url: string, _init?: RequestInit) =>
+        new Response(JSON.stringify({ code: 0, data: {} }), { status: 200 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(request('/site/config')).resolves.toEqual({});
+
+    expect(new Headers(fetchMock.mock.calls[0]![1]?.headers).has('X-Device-Id')).toBe(false);
   });
 
   it('treats only 400 and 404 answers as missing content', () => {

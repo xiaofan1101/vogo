@@ -23,6 +23,7 @@ type LoginRes struct {
 	Roles              []string `json:"roles"`
 	AccessToken        string   `json:"accessToken"`
 	MustChangePassword bool     `json:"mustChangePassword"`
+	PasswordExpired    bool     `json:"passwordExpired" dc:"本地密码超过有效天数，登录后只能先修改密码"`
 	MfaRequired        bool     `json:"mfaRequired" dc:"密码正确但账号开启了二次验证，需要再提交动态码或恢复码"`
 	MfaTicket          string   `json:"mfaTicket,omitempty" dc:"二次验证票据，5 分钟内有效，最多尝试 5 次"`
 	MfaSetupRequired   bool     `json:"mfaSetupRequired" dc:"租户要求开启二次验证而账号尚未绑定，登录后只能先去绑定"`

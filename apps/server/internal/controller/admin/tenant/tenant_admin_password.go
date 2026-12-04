@@ -23,9 +23,9 @@ func (c *cTenant) Admins(ctx context.Context, req *v1.TenantAdminListReq) (res *
 
 // ResetAdminPassword 为租户管理员生成只显示一次的临时密码。
 func (c *cTenant) ResetAdminPassword(ctx context.Context, req *v1.TenantAdminPasswordResetReq) (res *v1.TenantAdminPasswordResetRes, err error) {
-	output, err := tenantservice.Tenant().ResetAdminPassword(ctx, req.TenantId, req.UserId)
+	output, err := tenantservice.Tenant().ResetAdminPassword(ctx, req.TenantId, req.UserId, req.ClearIpAllowlist)
 	if err != nil {
 		return nil, err
 	}
-	return &v1.TenantAdminPasswordResetRes{UserId: output.UserID, Username: output.Username, TemporaryPassword: output.TemporaryPassword, MfaCleared: output.MfaCleared}, nil
+	return &v1.TenantAdminPasswordResetRes{UserId: output.UserID, Username: output.Username, TemporaryPassword: output.TemporaryPassword, MfaCleared: output.MfaCleared, IpAllowlistCleared: output.IPAllowlistCleared}, nil
 }

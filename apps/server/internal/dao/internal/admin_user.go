@@ -57,6 +57,8 @@ type AdminUserColumns struct {
 	MfaEnabledAt            string // 二次验证开启时间；NULL 表示未开启（有密钥时为待确认的绑定）
 	MfaLastUsedStep         string // 最近一次被接受的 TOTP 时间步，同一时间步及更早的动态码不能再用（防重放）
 	MfaRecoveryCodes        string // 尚未使用的二次验证恢复码的带密钥哈希（JSON 数组），用过即删除，不保存明文
+	PasswordChangedAt       string // 本地密码最近一次设置的时间（建号、改密、重置、找回时写入），密码有效天数从这里起算
+	PasswordHistory         string // 之前用过的密码的 bcrypt 哈希（JSON 数组，新的在前），只保留历史密码检查需要的个数
 }
 
 // adminUserColumns holds the columns for the table admin_user.
@@ -97,6 +99,8 @@ var adminUserColumns = AdminUserColumns{
 	MfaEnabledAt:            "mfa_enabled_at",
 	MfaLastUsedStep:         "mfa_last_used_step",
 	MfaRecoveryCodes:        "mfa_recovery_codes",
+	PasswordChangedAt:       "password_changed_at",
+	PasswordHistory:         "password_history",
 }
 
 // NewAdminUserDao creates and returns a new DAO object for table data access.

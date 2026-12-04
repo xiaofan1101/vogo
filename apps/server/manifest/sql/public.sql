@@ -303,21 +303,6 @@ CREATE TABLE public.tenant_payment (
     CONSTRAINT chk_tenant_payment_status CHECK (status IN ('success')),
     CONSTRAINT chk_tenant_payment_payload CHECK (jsonb_typeof(raw_payload) = 'object')
 );
--- public.tenant_payment_reconcile
-CREATE TABLE public.tenant_payment_reconcile (
-    id character varying(32) NOT NULL,
-    tenant_id character varying(32) NOT NULL,
-    payment_id character varying(32) NOT NULL,
-    order_id character varying(32) NOT NULL,
-    provider character varying(32) DEFAULT ''::character varying NOT NULL,
-    provider_trade_no character varying(128) DEFAULT ''::character varying NOT NULL,
-    status character varying(16) DEFAULT 'matched'::character varying NOT NULL,
-    diff_cents bigint DEFAULT 0 NOT NULL,
-    checked_at timestamp with time zone DEFAULT now(),
-    created_at timestamp with time zone DEFAULT now(),
-    CONSTRAINT tenant_payment_reconcile_pkey PRIMARY KEY (id),
-    CONSTRAINT chk_tenant_payment_reconcile_status CHECK (status IN ('matched', 'mismatch'))
-);
 -- public.tenant_refund
 CREATE TABLE public.tenant_refund (
     id character varying(32) NOT NULL,
@@ -396,9 +381,6 @@ CREATE INDEX idx_agent_identity_locator_tenant ON public.agent_identity_locator 
 -- public.tenant_payment indexes
 CREATE INDEX idx_tenant_payment_order ON public.tenant_payment USING btree (order_id);
 CREATE INDEX idx_tenant_payment_tenant ON public.tenant_payment USING btree (tenant_id);
--- public.tenant_payment_reconcile indexes
-CREATE INDEX idx_tenant_payment_reconcile_payment ON public.tenant_payment_reconcile USING btree (payment_id);
-CREATE INDEX idx_tenant_payment_reconcile_tenant ON public.tenant_payment_reconcile USING btree (tenant_id);
 -- public.tenant_refund indexes
 CREATE INDEX idx_tenant_refund_query ON public.tenant_refund (provider, next_query_at, id) WHERE status IN ('pending', 'processing', 'abnormal');
 CREATE INDEX idx_tenant_refund_order ON public.tenant_refund USING btree (order_id);
@@ -459,7 +441,6 @@ COMMENT ON COLUMN public.tenant_package.version IS '套餐版本号，菜单或�
 COMMENT ON COLUMN public.tenant_package.monthly_price_cents IS '套餐单月价格，单位分，0=免费或线下定价';
 COMMENT ON COLUMN public.tenant_package.allow_custom_brand IS '是否允许租户自定义品牌（系统名称、Logo、主色等），关闭时使用平台品牌';
 COMMENT ON TABLE public.tenant_payment IS '租户支付流水表';
-COMMENT ON TABLE public.tenant_payment_reconcile IS '租户支付对账记录表';
 COMMENT ON TABLE public.tenant_refund IS '租户退款记录表';
 COMMENT ON COLUMN public.tenant_refund.status IS '退款状态: pending/processing/success/closed/abnormal';
 COMMENT ON COLUMN public.tenant_refund.provider IS '退款申请时的支付渠道快照';

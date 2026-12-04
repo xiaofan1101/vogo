@@ -41,7 +41,6 @@ const resourceGroups = [
       'tenant:order',
       'tenant:package',
       'tenant:payment',
-      'tenant:reconcile',
       'tenant:refund',
       'tenant:renew-record',
     ],

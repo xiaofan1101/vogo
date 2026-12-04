@@ -209,21 +209,6 @@ type CommerceRefundCreateOutput struct {
 	Status string
 }
 
-type CommercePaymentReconcileInput struct {
-	Provider string
-	Offset   int
-	Limit    int
-}
-
-type CommercePaymentReconcileOutput struct {
-	Checked       int
-	Mismatch      int
-	NextOffset    int
-	HasMore       bool
-	RefundChecked int
-	RefundErrors  int
-}
-
 type CommerceInvoiceListInput struct {
 	Page     int
 	PageSize int

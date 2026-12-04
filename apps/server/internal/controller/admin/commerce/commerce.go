@@ -157,21 +157,6 @@ func (c *cCommerce) RefundCreate(ctx context.Context, req *v1.CommerceRefundCrea
 	return &v1.CommerceRefundCreateRes{Id: output.Id, Status: output.Status}, nil
 }
 
-func (c *cCommerce) PaymentReconcile(ctx context.Context, req *v1.CommercePaymentReconcileReq) (res *v1.CommercePaymentReconcileRes, err error) {
-	output, err := commerceservice.Commerce().PaymentReconcile(ctx, &model.CommercePaymentReconcileInput{
-		Provider: req.Provider,
-		Offset:   req.Offset,
-		Limit:    req.Limit,
-	})
-	if err != nil {
-		return nil, err
-	}
-	return &v1.CommercePaymentReconcileRes{
-		Checked: output.Checked, Mismatch: output.Mismatch, RefundChecked: output.RefundChecked, RefundErrors: output.RefundErrors,
-		NextOffset: output.NextOffset, HasMore: output.HasMore,
-	}, nil
-}
-
 func (c *cCommerce) InvoiceList(ctx context.Context, req *v1.CommerceInvoiceListReq) (res *v1.CommerceInvoiceListRes, err error) {
 	output, err := commerceservice.Commerce().InvoiceList(ctx, &model.CommerceInvoiceListInput{
 		Page: req.Page, PageSize: req.PageSize, TenantId: req.TenantId, Status: req.Status,

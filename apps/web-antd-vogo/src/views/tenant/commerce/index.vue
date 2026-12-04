@@ -16,7 +16,6 @@ import {
   getCommercePaymentListApi,
   getCommerceRefundListApi,
   payCommerceOrderApi,
-  reconcileCommercePaymentApi,
   saveCommerceContractApi,
   updateCommerceContractStatusApi,
   updateCommerceInvoiceStatusApi,
@@ -50,8 +49,6 @@ const orders = ref<CommerceApi.Order[]>([]);
 const payments = ref<CommerceApi.Payment[]>([]);
 const paymentChannels = ref<CommerceApi.PaymentChannel[]>([]);
 const refunds = ref<CommerceApi.Refund[]>([]);
-const reconcileOffset = ref(0);
-const reconciling = ref(false);
 const invoices = ref<CommerceApi.Invoice[]>([]);
 const contracts = ref<CommerceApi.Contract[]>([]);
 
@@ -377,30 +374,6 @@ async function handleRefund() {
   await loadData();
 }
 
-async function handleReconcile() {
-  if (reconciling.value) return;
-  reconciling.value = true;
-  try {
-    const res = await reconcileCommercePaymentApi({ limit: 20, offset: reconcileOffset.value });
-    const params = {
-      checked: res.checked,
-      mismatch: res.mismatch,
-      refundChecked: res.refundChecked,
-      refundErrors: res.refundErrors,
-    };
-    await loadData();
-    if (res.hasMore) {
-      reconcileOffset.value = res.nextOffset;
-      message.info($t('tenant.commerce.reconcileBatchComplete', params));
-      return;
-    }
-    reconcileOffset.value = 0;
-    message.success($t('tenant.commerce.reconcileComplete', params));
-  } finally {
-    reconciling.value = false;
-  }
-}
-
 async function handleInvoiceApply() {
   await applyCommerceInvoiceApi(invoiceForm);
   message.success($t('tenant.commerce.invoiceApplySubmitted'));
@@ -607,14 +580,6 @@ useFieldAccess('tenant:order');
     </template>
     <template #actions>
       <div>
-        <a-button
-          v-access:code="'tenant:commerce:pay'"
-          class="mr-2"
-          :loading="reconciling"
-          @click="handleReconcile"
-        >
-          {{ $t('tenant.commerce.reconcile') }}
-        </a-button>
         <a-button v-access:code="'tenant:commerce:order'" type="primary" @click="orderOpen = true">
           {{ $t('tenant.commerce.createOrder') }}
         </a-button>

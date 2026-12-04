@@ -134,7 +134,6 @@ func TestExternalSideEffectAPIsDeclareServiceTransactions(t *testing.T) {
 		{"GET /admin/platform/agent-manager/gateway-certificate", agentmanagerAPI.PlatformGatewayCertificateStatusReq{}},
 		{"POST /admin/platform/agent-manager/gateway-certificate/save", agentmanagerAPI.PlatformGatewayCertificateSaveReq{}},
 		{"POST /admin/platform/commerce/refund/create", commerceAPI.CommerceRefundCreateReq{}},
-		{"POST /admin/platform/commerce/payment/reconcile", commerceAPI.CommercePaymentReconcileReq{}},
 		{"GET /admin/dashboard/stats", dashboardAPI.DashboardStatsReq{}},
 		{"GET /admin/monitor/info", monitorAPI.ServerInfoReq{}},
 		{"GET /admin/platform/backup/download", tenantAPI.TenantBackupDownloadReq{}},

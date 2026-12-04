@@ -178,25 +178,6 @@ func validateRefundRequestID(requestID string) error {
 	return nil
 }
 
-func reconcilePaymentStatus(orderAmount, paymentAmount int64, orderStatus int) string {
-	if orderStatus == commerceOrderStatusPaid && orderAmount == paymentAmount {
-		return "matched"
-	}
-	return "mismatch"
-}
-
-func normalizeCommerceReconcileWindow(offset, limit int) (int, int) {
-	if offset < 0 {
-		offset = 0
-	}
-	if limit <= 0 {
-		limit = 20
-	} else if limit > 100 {
-		limit = 100
-	}
-	return offset, limit
-}
-
 func normalizeCommerceInvoiceStatus(status string) (string, error) {
 	status = strings.ToLower(strings.TrimSpace(status))
 	switch status {
@@ -494,7 +475,7 @@ func (s *sCommerce) completeOrderPayment(ctx context.Context, orderId, provider,
 			if manual != nil {
 				return commerceInputError("该收款凭证号已登记过，请核对后重新填写")
 			}
-			return gerror.New("支付回调标识已存在但订单尚未完成，请执行支付对账")
+			return gerror.New("支付回调标识已存在但订单尚未完成，需要人工核查这笔支付")
 		}
 
 		var tenantRow struct {
@@ -767,94 +748,6 @@ func prepareCommerceRefund(ctx context.Context, req *model.CommerceRefundCreateI
 		return requireSingleCommerceRow(insertResult, "退款申请写入失败")
 	})
 	return plan, err
-}
-
-func (s *sCommerce) PaymentReconcile(ctx context.Context, req *model.CommercePaymentReconcileInput) (*model.CommercePaymentReconcileOutput, error) {
-	offset, limit := normalizeCommerceReconcileWindow(req.Offset, req.Limit)
-	query := dbmodel.Public(ctx, dao.TenantPayment).As("p").Where("p.status", "success")
-	if strings.TrimSpace(req.Provider) != "" {
-		query = query.Where("p.provider", strings.ToLower(strings.TrimSpace(req.Provider)))
-	}
-	var rows []struct {
-		Id            string `json:"id"`
-		TenantId      string `json:"tenant_id"`
-		OrderId       string `json:"order_id"`
-		AmountCents   int64  `json:"amount_cents"`
-		OrderAmount   int64  `json:"order_amount"`
-		OrderStatus   int    `json:"order_status"`
-		Provider      string `json:"provider"`
-		ProviderTrade string `json:"provider_trade_no"`
-		OrderNo       string `json:"order_no"`
-	}
-	if err := query.
-		LeftJoin("public.tenant_order", "o", "o.id = p.order_id").
-		Fields(`p.id, p.tenant_id, p.order_id, p.amount_cents,
-			COALESCE(o.amount_cents, 0) AS order_amount,
-			COALESCE(o.status, 0) AS order_status,
-			p.provider, p.provider_trade_no,
-			COALESCE(o.order_no, '') AS order_no`).
-		Order("p.created_at DESC, p.id DESC").
-		Limit(offset, limit+1).
-		Scan(&rows); err != nil {
-		return nil, err
-	}
-	hasMore := len(rows) > limit
-	if hasMore {
-		rows = rows[:limit]
-	}
-	result := &model.CommercePaymentReconcileOutput{
-		Checked: len(rows),
-		HasMore: hasMore,
-	}
-	if hasMore {
-		result.NextOffset = offset + len(rows)
-	}
-	for _, row := range rows {
-		status := reconcilePaymentStatus(row.OrderAmount, row.AmountCents, row.OrderStatus)
-		diffCents := row.AmountCents - row.OrderAmount
-		if isOfficialPaymentProvider(row.Provider) && row.OrderNo != "" {
-			providerCfg, err := paymentProviderConfigFromCtx(ctx, row.Provider)
-			if err != nil {
-				g.Log().Errorf(ctx, "加载对账渠道配置失败 provider=%s payment_id=%s error=%s", row.Provider, row.Id, safelog.DiagnosticError(err))
-				status = "mismatch"
-			} else if !providerCfg.Enabled {
-				status = "mismatch"
-			} else {
-				remote, queryErr := queryPaymentProvider(ctx, providerCfg, row.OrderNo)
-				if queryErr != nil {
-					g.Log().Errorf(ctx, "调用支付渠道对账失败 provider=%s payment_id=%s error=%s", row.Provider, row.Id, safelog.DiagnosticError(queryErr))
-					status = "mismatch"
-				} else if !remote.Paid {
-					status = "mismatch"
-				} else {
-					diffCents = row.AmountCents - remote.AmountCents
-					if diffCents != 0 || (row.ProviderTrade != "" && remote.ProviderTradeNo != "" && row.ProviderTrade != remote.ProviderTradeNo) {
-						status = "mismatch"
-					}
-				}
-			}
-		}
-		if status == "mismatch" {
-			result.Mismatch++
-		}
-		_, err := dbmodel.Public(ctx, dao.TenantPaymentReconcile).Data(do.TenantPaymentReconcile{
-			Id: fmt.Sprintf("%d", utility.GenID()), TenantId: row.TenantId, PaymentId: row.Id,
-			OrderId: row.OrderId, Provider: row.Provider, ProviderTradeNo: row.ProviderTrade,
-			Status: status, DiffCents: diffCents,
-		}).Insert()
-		if err != nil {
-			return nil, err
-		}
-	}
-	if req.Provider == "" || normalizePaymentProviderCode(req.Provider) == "wechat_pay" {
-		var err error
-		result.RefundChecked, result.RefundErrors, err = reconcileCommerceRefunds(ctx, 5)
-		if err != nil {
-			return nil, err
-		}
-	}
-	_ = systemservice.Audit().RecordPlatform(ctx, "commerce_payment", "reconcile", "", nil, result)
-	return result, nil
 }
 
 func (s *sCommerce) PaymentCallback(ctx context.Context, req *model.CommercePaymentCallbackInput) (*model.CommercePaymentCallbackOutput, error) {

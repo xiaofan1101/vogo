@@ -379,7 +379,6 @@ var tenantPurgePublicTables = []string{
 	"open_api_access_locator",
 	"agent_identity_locator",
 	"tenant_renewal_record",
-	"tenant_payment_reconcile",
 	"tenant_refund",
 	"tenant_invoice",
 	"tenant_contract",
@@ -749,14 +748,13 @@ func formatOrphanCount(count int64) string {
 
 func scanPublicOrphanRelations(ctx context.Context) ([]string, error) {
 	queries := map[string]string{
-		"tenant.package_id->tenant_package":                   `SELECT COUNT(*) FROM (SELECT 1 FROM public.tenant child LEFT JOIN public.tenant_package parent ON parent.id=child.package_id AND parent.deleted_at IS NULL WHERE child.deleted_at IS NULL AND child.package_id IS NOT NULL AND parent.id IS NULL LIMIT $1) orphan_rows`,
-		"tenant_order.tenant_id->tenant":                      `SELECT COUNT(*) FROM (SELECT 1 FROM public.tenant_order child LEFT JOIN public.tenant parent ON parent.id=child.tenant_id WHERE child.deleted_at IS NULL AND parent.id IS NULL LIMIT $1) orphan_rows`,
-		"tenant_order.package_id->tenant_package":             `SELECT COUNT(*) FROM (SELECT 1 FROM public.tenant_order child LEFT JOIN public.tenant_package parent ON parent.id=child.package_id AND parent.deleted_at IS NULL WHERE child.deleted_at IS NULL AND parent.id IS NULL LIMIT $1) orphan_rows`,
-		"tenant_payment.order_id->tenant_order":               `SELECT COUNT(*) FROM (SELECT 1 FROM public.tenant_payment child LEFT JOIN public.tenant_order parent ON parent.id=child.order_id AND parent.tenant_id=child.tenant_id WHERE parent.id IS NULL LIMIT $1) orphan_rows`,
-		"tenant_refund.order_id->tenant_order":                `SELECT COUNT(*) FROM (SELECT 1 FROM public.tenant_refund child LEFT JOIN public.tenant_order parent ON parent.id=child.order_id AND parent.tenant_id=child.tenant_id WHERE parent.id IS NULL LIMIT $1) orphan_rows`,
-		"tenant_invoice.order_id->tenant_order":               `SELECT COUNT(*) FROM (SELECT 1 FROM public.tenant_invoice child LEFT JOIN public.tenant_order parent ON parent.id=child.order_id AND parent.tenant_id=child.tenant_id WHERE child.deleted_at IS NULL AND parent.id IS NULL LIMIT $1) orphan_rows`,
-		"tenant_contract.order_id->tenant_order":              `SELECT COUNT(*) FROM (SELECT 1 FROM public.tenant_contract child LEFT JOIN public.tenant_order parent ON parent.id=child.order_id AND parent.tenant_id=child.tenant_id WHERE child.deleted_at IS NULL AND parent.id IS NULL LIMIT $1) orphan_rows`,
-		"tenant_payment_reconcile.payment_id->tenant_payment": `SELECT COUNT(*) FROM (SELECT 1 FROM public.tenant_payment_reconcile child LEFT JOIN public.tenant_payment parent ON parent.id=child.payment_id AND parent.tenant_id=child.tenant_id WHERE parent.id IS NULL LIMIT $1) orphan_rows`,
+		"tenant.package_id->tenant_package":       `SELECT COUNT(*) FROM (SELECT 1 FROM public.tenant child LEFT JOIN public.tenant_package parent ON parent.id=child.package_id AND parent.deleted_at IS NULL WHERE child.deleted_at IS NULL AND child.package_id IS NOT NULL AND parent.id IS NULL LIMIT $1) orphan_rows`,
+		"tenant_order.tenant_id->tenant":          `SELECT COUNT(*) FROM (SELECT 1 FROM public.tenant_order child LEFT JOIN public.tenant parent ON parent.id=child.tenant_id WHERE child.deleted_at IS NULL AND parent.id IS NULL LIMIT $1) orphan_rows`,
+		"tenant_order.package_id->tenant_package": `SELECT COUNT(*) FROM (SELECT 1 FROM public.tenant_order child LEFT JOIN public.tenant_package parent ON parent.id=child.package_id AND parent.deleted_at IS NULL WHERE child.deleted_at IS NULL AND parent.id IS NULL LIMIT $1) orphan_rows`,
+		"tenant_payment.order_id->tenant_order":   `SELECT COUNT(*) FROM (SELECT 1 FROM public.tenant_payment child LEFT JOIN public.tenant_order parent ON parent.id=child.order_id AND parent.tenant_id=child.tenant_id WHERE parent.id IS NULL LIMIT $1) orphan_rows`,
+		"tenant_refund.order_id->tenant_order":    `SELECT COUNT(*) FROM (SELECT 1 FROM public.tenant_refund child LEFT JOIN public.tenant_order parent ON parent.id=child.order_id AND parent.tenant_id=child.tenant_id WHERE parent.id IS NULL LIMIT $1) orphan_rows`,
+		"tenant_invoice.order_id->tenant_order":   `SELECT COUNT(*) FROM (SELECT 1 FROM public.tenant_invoice child LEFT JOIN public.tenant_order parent ON parent.id=child.order_id AND parent.tenant_id=child.tenant_id WHERE child.deleted_at IS NULL AND parent.id IS NULL LIMIT $1) orphan_rows`,
+		"tenant_contract.order_id->tenant_order":  `SELECT COUNT(*) FROM (SELECT 1 FROM public.tenant_contract child LEFT JOIN public.tenant_order parent ON parent.id=child.order_id AND parent.tenant_id=child.tenant_id WHERE child.deleted_at IS NULL AND parent.id IS NULL LIMIT $1) orphan_rows`,
 	}
 	names := make([]string, 0, len(queries))
 	for name := range queries {

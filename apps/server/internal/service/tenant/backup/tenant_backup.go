@@ -111,7 +111,6 @@ var tenantBackupPublicArrayTables = []string{
 	"tenant_order",
 	"tenant_payment",
 	"tenant_refund",
-	"tenant_payment_reconcile",
 	"tenant_invoice",
 	"tenant_contract",
 }

@@ -261,7 +261,6 @@ func TestInitSQLContainsCriticalBusinessChecksAndJoinIndexes(t *testing.T) {
 			"CONSTRAINT chk_tenant_payment_status CHECK (status IN ('success'))",
 			"CONSTRAINT chk_tenant_refund_amount CHECK (amount_cents > 0)",
 			"CONSTRAINT chk_tenant_refund_status CHECK (status IN ('pending', 'processing', 'success', 'closed', 'abnormal'))",
-			"CONSTRAINT chk_tenant_payment_reconcile_status CHECK (status IN ('matched', 'mismatch'))",
 			"CONSTRAINT chk_tenant_invoice_amount CHECK (amount_cents >= 0)",
 			"CONSTRAINT chk_tenant_invoice_status CHECK (status IN ('applied', 'issued', 'rejected', 'voided'))",
 			"CONSTRAINT chk_tenant_contract_status CHECK (status IN ('draft', 'reviewing', 'approved', 'rejected', 'signed', 'archived'))",

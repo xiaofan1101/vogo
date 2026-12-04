@@ -33,20 +33,4 @@ describe('commerce refund recovery contract', () => {
     expect(zhLocale.commerce.retryRefund).toBeTruthy();
     expect(enLocale.commerce.retryRefund).toBeTruthy();
   });
-
-  it('continues payment reconciliation in bounded batches', () => {
-    const api = source('src/api/platform/commerce.ts');
-    const page = source('src/views/tenant/commerce/index.vue');
-    const zhLocale = JSON.parse(source('src/locales/langs/zh-CN/tenant.json'));
-    const enLocale = JSON.parse(source('src/locales/langs/en-US/tenant.json'));
-
-    expect(api).toContain('offset?: number');
-    expect(api).toContain('hasMore: boolean');
-    expect(page).toContain('reconcileOffset.value = res.nextOffset');
-    expect(page).toContain('res.hasMore');
-    expect(page).toContain('const reconciling = ref(false)');
-    expect(page).toContain(':loading="reconciling"');
-    expect(zhLocale.commerce.reconcileBatchComplete).toBeTruthy();
-    expect(enLocale.commerce.reconcileBatchComplete).toBeTruthy();
-  });
 });

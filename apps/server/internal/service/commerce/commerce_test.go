@@ -270,45 +270,6 @@ func TestRefundPreparationRequiresSuccessfulPaymentRecord(t *testing.T) {
 	}
 }
 
-func TestReconcilePaymentStatus(t *testing.T) {
-	gtest.C(t, func(t *gtest.T) {
-		t.Assert(reconcilePaymentStatus(1000, 1000, commerceOrderStatusPaid), "matched")
-		t.Assert(reconcilePaymentStatus(1000, 900, commerceOrderStatusPaid), "mismatch")
-		t.Assert(reconcilePaymentStatus(1000, 1000, commerceOrderStatusPending), "mismatch")
-	})
-}
-
-func TestNormalizeCommerceReconcileWindow(t *testing.T) {
-	gtest.C(t, func(t *gtest.T) {
-		offset, limit := normalizeCommerceReconcileWindow(-1, 0)
-		t.Assert(offset, 0)
-		t.Assert(limit, 20)
-
-		offset, limit = normalizeCommerceReconcileWindow(40, 500)
-		t.Assert(offset, 40)
-		t.Assert(limit, 100)
-	})
-}
-
-func TestPaymentReconcileUsesBoundedDeterministicWindow(t *testing.T) {
-	source, err := os.ReadFile("commerce.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	body := sourcecheck.MethodBody(t, string(source), "PaymentReconcile")
-	for _, expected := range []string{
-		"normalizeCommerceReconcileWindow",
-		`Order("p.created_at DESC, p.id DESC")`,
-		"Limit(offset, limit+1)",
-		"HasMore",
-		"NextOffset",
-	} {
-		if !strings.Contains(body, expected) {
-			t.Fatalf("payment reconciliation must use a bounded continuation window; missing %s", expected)
-		}
-	}
-}
-
 func TestCommerceStateTransitionsScopeWritesAndCheckAffectedRows(t *testing.T) {
 	source, err := os.ReadFile("commerce.go")
 	if err != nil {

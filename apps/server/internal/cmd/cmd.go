@@ -728,7 +728,6 @@ var (
 								group.Bind(admin.Commerce.PaymentChannelList)
 								group.Bind(admin.Commerce.PaymentConfig)
 								group.Bind(admin.Commerce.PaymentConfigSave)
-								group.Bind(admin.Commerce.PaymentReconcile)
 								group.Bind(admin.Commerce.RefundList)
 								group.Bind(admin.Commerce.RefundCreate)
 								group.Bind(admin.Commerce.InvoiceList)

@@ -269,24 +269,6 @@ type CommerceRefundCreateRes struct {
 	Status string `json:"status"`
 }
 
-// CommercePaymentReconcileReq 支付对账请求
-type CommercePaymentReconcileReq struct {
-	g.Meta   `path:"/payment/reconcile" method:"post" tags:"商业化" summary:"执行支付对账" transaction:"service"`
-	Provider string `json:"provider" v:"max-length:32#支付渠道不能超过32个字符"`
-	Offset   int    `json:"offset" d:"0" v:"min:0"`
-	Limit    int    `json:"limit" d:"20" v:"min:1|max:100"`
-}
-
-// CommercePaymentReconcileRes 支付对账响应
-type CommercePaymentReconcileRes struct {
-	Checked       int  `json:"checked"`
-	Mismatch      int  `json:"mismatch"`
-	NextOffset    int  `json:"nextOffset"`
-	HasMore       bool `json:"hasMore"`
-	RefundChecked int  `json:"refundChecked"`
-	RefundErrors  int  `json:"refundErrors"`
-}
-
 // CommerceInvoiceListReq 发票列表请求
 type CommerceInvoiceListReq struct {
 	g.Meta   `path:"/invoice/list" method:"get" tags:"商业化" summary:"获取发票列表"`

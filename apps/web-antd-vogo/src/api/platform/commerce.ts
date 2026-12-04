@@ -92,21 +92,6 @@ export namespace CommerceApi {
     privateKey?: string;
   }
 
-  export interface PaymentReconcileParams {
-    limit?: number;
-    offset?: number;
-    provider?: string;
-  }
-
-  export interface PaymentReconcileResult {
-    refundChecked: number;
-    refundErrors: number;
-    checked: number;
-    hasMore: boolean;
-    mismatch: number;
-    nextOffset: number;
-  }
-
   export type RefundStatus = 'abnormal' | 'closed' | 'pending' | 'processing' | 'success';
 
   export interface Refund {
@@ -216,13 +201,6 @@ export async function getCommercePaymentListApi(params: Record<string, any>) {
   return requestClient.get<{ items: CommerceApi.Payment[]; total: number }>(
     '/admin/platform/commerce/payment/list',
     { params },
-  );
-}
-
-export async function reconcileCommercePaymentApi(data: CommerceApi.PaymentReconcileParams = {}) {
-  return requestClient.post<CommerceApi.PaymentReconcileResult>(
-    '/admin/platform/commerce/payment/reconcile',
-    data,
   );
 }
 

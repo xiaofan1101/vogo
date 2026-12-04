@@ -168,10 +168,6 @@ var TenantRestoreReferenceColumns = map[string]map[string]string{
 	"tenant_refund": {
 		"order_id": "tenant_order",
 	},
-	"tenant_payment_reconcile": {
-		"order_id":   "tenant_order",
-		"payment_id": "tenant_payment",
-	},
 	"tenant_contract": {
 		"order_id": "tenant_order",
 	},

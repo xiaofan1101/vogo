@@ -68,7 +68,6 @@ const resourcePages: Record<string, [keyof typeof navigation, subresource?: true
   'tenant:invoice': ['TenantCommerce', true],
   'tenant:order': ['TenantCommerce', true],
   'tenant:payment': ['TenantCommerce', true],
-  'tenant:reconcile': ['TenantCommerce', true],
   'tenant:refund': ['TenantCommerce', true],
 };
 

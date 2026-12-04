@@ -204,7 +204,7 @@ func (s *sCommerce) StartRefundReconciler(ctx context.Context) {
 					return
 				case <-ticker.C:
 					if _, _, err := reconcileCommerceRefunds(ctx, 5); err != nil {
-						g.Log().Warningf(ctx, "退款对账任务失败 error=%s", safelog.DiagnosticError(err))
+						g.Log().Warningf(ctx, "退款查询任务失败 error=%s", safelog.DiagnosticError(err))
 					}
 				}
 			}

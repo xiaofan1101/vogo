@@ -158,8 +158,6 @@ func fieldRecordModel(ctx context.Context, tx gdb.TX, resource string) *gdb.Mode
 		query = dbmodel.PublicTX(ctx, tx, dao.TenantPackage)
 	case "tenant:payment":
 		query = dbmodel.PublicTX(ctx, tx, dao.TenantPayment)
-	case "tenant:reconcile":
-		query = dbmodel.PublicTX(ctx, tx, dao.TenantPaymentReconcile)
 	case "tenant:refund":
 		query = dbmodel.PublicTX(ctx, tx, dao.TenantRefund)
 	case "tenant:renew-record":

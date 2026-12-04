@@ -119,13 +119,6 @@ type paymentProviderRefundRequest struct {
 	OrderAmountCents int64
 }
 
-type paymentProviderQueryResult struct {
-	Paid            bool
-	AmountCents     int64
-	ProviderTradeNo string
-	Raw             string
-}
-
 func isOfficialPaymentProvider(provider string) bool {
 	switch normalizePaymentProviderCode(provider) {
 	case "alipay", "wechat_pay":
@@ -338,39 +331,6 @@ func buildWechatPayRefundRequest(cfg paymentProviderConfig, req paymentProviderR
 	}, nil
 }
 
-func queryPaymentProvider(ctx context.Context, cfg paymentProviderConfig, orderNo string) (paymentProviderQueryResult, error) {
-	switch normalizePaymentProviderCode(cfg.Code) {
-	case "alipay":
-		req, err := buildAlipayQueryRequest(cfg, orderNo)
-		if err != nil {
-			return paymentProviderQueryResult{}, err
-		}
-		resp, err := doPaymentProviderHTTPRequest(ctx, req)
-		if err != nil {
-			return paymentProviderQueryResult{}, err
-		}
-		if err := verifyAlipayGatewayResponse(cfg, resp.Body, "alipay_trade_query_response"); err != nil {
-			return paymentProviderQueryResult{}, err
-		}
-		return parseAlipayTradeQueryResponse(resp.Body)
-	case "wechat_pay":
-		req, err := buildWechatPayQueryRequest(cfg, orderNo, newPaymentProviderNonce(), strconv.FormatInt(time.Now().Unix(), 10))
-		if err != nil {
-			return paymentProviderQueryResult{}, err
-		}
-		resp, err := doPaymentProviderHTTPRequest(ctx, req)
-		if err != nil {
-			return paymentProviderQueryResult{}, err
-		}
-		if err := verifyWechatPayResponse(cfg, resp); err != nil {
-			return paymentProviderQueryResult{}, err
-		}
-		return parseWechatPayTradeQueryResponse(resp.Body)
-	default:
-		return paymentProviderQueryResult{}, nil
-	}
-}
-
 func refundPaymentProvider(ctx context.Context, cfg paymentProviderConfig, req paymentProviderRefundRequest) (paymentProviderRefundResult, error) {
 	req.Currency = normalizeCommerceCurrency(req.Currency)
 	req.Nonce = strings.TrimSpace(req.Nonce)
@@ -554,37 +514,6 @@ func exchangePaymentProviderHTTP(ctx context.Context, req paymentProviderHTTPReq
 	return paymentProviderHTTPResponse{StatusCode: resp.StatusCode, Body: body, Header: resp.Header}, nil
 }
 
-func parseAlipayTradeQueryResponse(body []byte) (paymentProviderQueryResult, error) {
-	var res struct {
-		Response struct {
-			Code        string `json:"code"`
-			Msg         string `json:"msg"`
-			SubCode     string `json:"sub_code"`
-			SubMsg      string `json:"sub_msg"`
-			TradeNo     string `json:"trade_no"`
-			TradeStatus string `json:"trade_status"`
-			TotalAmount string `json:"total_amount"`
-		} `json:"alipay_trade_query_response"`
-	}
-	if err := json.Unmarshal(body, &res); err != nil {
-		return paymentProviderQueryResult{}, err
-	}
-	if res.Response.Code != "10000" {
-		return paymentProviderQueryResult{}, paymentProviderRemoteError(alipayBusinessErrorMessage(res.Response.Msg, res.Response.SubCode, res.Response.SubMsg))
-	}
-	amountCents, err := yuanToCents(res.Response.TotalAmount)
-	if err != nil {
-		return paymentProviderQueryResult{}, err
-	}
-	paid := res.Response.TradeStatus == "TRADE_SUCCESS" || res.Response.TradeStatus == "TRADE_FINISHED"
-	return paymentProviderQueryResult{
-		Paid:            paid,
-		AmountCents:     amountCents,
-		ProviderTradeNo: res.Response.TradeNo,
-		Raw:             string(body),
-	}, nil
-}
-
 func assertAlipayTradeRefundResponse(body []byte) error {
 	var res struct {
 		Response struct {
@@ -601,25 +530,6 @@ func assertAlipayTradeRefundResponse(body []byte) error {
 		return paymentProviderRemoteError(alipayBusinessErrorMessage(res.Response.Msg, res.Response.SubCode, res.Response.SubMsg))
 	}
 	return nil
-}
-
-func parseWechatPayTradeQueryResponse(body []byte) (paymentProviderQueryResult, error) {
-	var res struct {
-		TransactionId string `json:"transaction_id"`
-		TradeState    string `json:"trade_state"`
-		Amount        struct {
-			Total int64 `json:"total"`
-		} `json:"amount"`
-	}
-	if err := json.Unmarshal(body, &res); err != nil {
-		return paymentProviderQueryResult{}, err
-	}
-	return paymentProviderQueryResult{
-		Paid:            res.TradeState == "SUCCESS",
-		AmountCents:     res.Amount.Total,
-		ProviderTradeNo: res.TransactionId,
-		Raw:             string(body),
-	}, nil
 }
 
 // verifyAlipayGatewayResponse 校验支付宝网关响应的签名；公钥未配置时拒绝，不采信未验签的结果。

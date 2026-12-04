@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { configHint } from '../system/config/config-labels';
+import { configHint, configOptionLabel } from '../system/config/config-labels';
 
 vi.mock('#/locales', () => ({
   $t: (key: string, params?: Record<string, unknown>) =>
@@ -81,5 +81,20 @@ describe('config hints', () => {
 
   it('explains brand settings locked by the package', () => {
     expect(configHint({ ...base, locked: true })).toBe('system.texts.configLockedByPackage');
+  });
+});
+
+// 后台登录图形验证码的三个选项按配置项单独显示名称，不和其他下拉配置的同名取值混用。
+describe('admin login captcha options', () => {
+  it('names each mode', () => {
+    expect(configOptionLabel('security.login.captchaMode', 'off')).toBe(
+      'system.texts.loginCaptchaOff',
+    );
+    expect(configOptionLabel('security.login.captchaMode', 'failures')).toBe(
+      'system.texts.loginCaptchaAfterFailures',
+    );
+    expect(configOptionLabel('security.login.captchaMode', 'always')).toBe(
+      'system.texts.loginCaptchaAlways',
+    );
   });
 });

@@ -1,6 +1,5 @@
-// Package iplocation 把 IP 解析成归属地（国家、省、市），数据来自 ip2region 的离线库（Apache-2.0，随程序打包）。
-// 只打包了 IPv4 数据（约 11MB）；IPv6 地址暂不解析，返回空串。数据要定期手动更新：替换 data/ip2region_v4.xdb，
-// 来源和版本记录在 data/README.md。
+// Package iplocation 把 IP 解析成归属地（国家、省、市），数据来自 ip2region 的离线库（Apache-2.0，随程序打包）：
+// IPv4 数据约 11MB，IPv6 数据约 37MB。数据要定期手动更新：替换 data 目录里的 xdb 文件，来源和版本记录在 data/README.md。
 package iplocation
 
 import (
@@ -14,10 +13,13 @@ import (
 //go:embed data/ip2region_v4.xdb
 var v4Data []byte
 
+//go:embed data/ip2region_v6.xdb
+var v6Data []byte
+
 // Internal 是内网、本机和保留地址的归属地。
 const Internal = "内网"
 
-// Lookup 返回 IP 的归属地，如“中国 江苏省 南京市”；内网和保留地址返回“内网”，IPv6、格式错误或查不到时返回空串。
+// Lookup 返回 IP 的归属地，如“中国 江苏省 南京市”；内网和保留地址返回“内网”，格式错误或查不到时返回空串。
 // 每次查询新建一个只读的查询器（共用打包的数据），可以并发调用。
 func Lookup(ip string) string {
 	addr, err := netip.ParseAddr(strings.TrimSpace(ip))
@@ -28,10 +30,11 @@ func Lookup(ip string) string {
 	if addr.IsLoopback() || addr.IsPrivate() || addr.IsLinkLocalUnicast() || addr.IsUnspecified() {
 		return Internal
 	}
+	version, data := xdb.IPv4, v4Data
 	if !addr.Is4() {
-		return ""
+		version, data = xdb.IPv6, v6Data
 	}
-	searcher, err := xdb.NewWithBuffer(xdb.IPv4, v4Data)
+	searcher, err := xdb.NewWithBuffer(version, data)
 	if err != nil {
 		return ""
 	}

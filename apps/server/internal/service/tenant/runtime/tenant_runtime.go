@@ -358,6 +358,7 @@ func (s *sTenantRuntime) applyPublicSystemConfig(ctx context.Context, result *mo
 		result.AdminEntryEnabled = systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, result.TenantId, "site.adminEntryEnabled", true)
 		result.DefaultHomePath = systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, "tenant.defaultHomePath", "/analytics")
 		result.RememberAccountEnabled = systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, result.TenantId, "auth.rememberAccountEnabled", true)
+		result.LoginCaptchaRequired = systemconfig.AdminLoginCaptchaModeTx(ctx, tx, result.TenantId) == systemconfig.LoginCaptchaAlways
 		// 备份恢复等路径可能绕过写入校验，读取时把非法模板回退为默认模板。
 		result.Template = systemconfig.NormalizeSiteTemplate(systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, systemconfig.SiteTemplateKey, systemconfig.DefaultSiteTemplate))
 		return nil

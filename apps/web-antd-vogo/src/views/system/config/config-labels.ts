@@ -42,6 +42,7 @@ const CONFIG_LABELS: Record<string, string> = {
   'security.password.historyCount': 'system.texts.passwordHistoryCount',
   'security.password.maxAgeDays': 'system.texts.passwordMaxAgeDays',
   'security.login.adminIpAllowlist': 'system.texts.adminIpAllowlist',
+  'security.login.captchaMode': 'system.texts.adminLoginCaptcha',
   'monitor.slowRequestThresholdMs': 'system.texts.slowRequestThresholdMilliseconds',
   'monitor.telemetryRetentionDays': 'system.texts.telemetryRetentionDays',
   'monitor.metricsEnabled': 'system.texts.metricsEnabled',
@@ -134,8 +135,18 @@ const OPTION_LABELS: Record<string, string> = {
 };
 
 /** 选项取值与其他配置项重复、含义不同的配置项（如分钟数），按配置项单独显示选项名称。 */
+const LOGIN_CAPTCHA_MODE_LABELS: Record<string, string> = {
+  always: 'system.texts.loginCaptchaAlways',
+  failures: 'system.texts.loginCaptchaAfterFailures',
+  off: 'system.texts.loginCaptchaOff',
+};
+
 const KEY_OPTION_LABELS: Record<string, (value: string) => string> = {
   'lockScreen.autoLockMinutes': (value) => autoLockMinutesLabel(Number(value)),
+  'security.login.captchaMode': (value) => {
+    const label = LOGIN_CAPTCHA_MODE_LABELS[value];
+    return label ? $t(label) : value;
+  },
 };
 
 export function configOptionLabel(key: string, value: string): string {

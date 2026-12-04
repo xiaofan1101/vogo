@@ -22745,6 +22745,10 @@
             "description": "备案号",
             "type": "string"
           },
+          "loginCaptchaRequired": {
+            "description": "后台登录每次都要图形验证码，登录页一打开就显示验证码",
+            "type": "boolean"
+          },
           "loginImage": {
             "description": "登录页配图，空表示使用内置配图",
             "type": "string"

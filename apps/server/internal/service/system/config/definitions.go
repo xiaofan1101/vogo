@@ -87,6 +87,15 @@ const (
 const (
 	// AdminMfaRequiredKey 表示本租户的本地后台账号必须开启二次验证；每个租户（含平台）各自设置，不继承平台的值。
 	AdminMfaRequiredKey = "security.mfa.requireAdmin"
+	// AdminLoginCaptchaKey 是后台账号密码登录的图形验证码：关闭、失败多次后要求（默认）、每次都要求；与二次验证互不影响。
+	// 每个租户（含平台）各自设置，不继承平台的值。
+	AdminLoginCaptchaKey = "security.login.captchaMode"
+	// LoginCaptchaOff 不要求图形验证码（失败锁定和频率限制照常生效）。
+	LoginCaptchaOff = "off"
+	// LoginCaptchaAfterFailures 同一 IP 对同一账号或在本租户内失败满 3 次后要求图形验证码。
+	LoginCaptchaAfterFailures = "failures"
+	// LoginCaptchaAlways 每次登录都要求图形验证码。
+	LoginCaptchaAlways = "always"
 	// AdminIPAllowlistKey 是后台登录 IP 白名单：每行一个 IP 或网段，只有这些地址能登录和使用后台；每个租户（含平台）各自设置。
 	AdminIPAllowlistKey = "security.login.adminIpAllowlist"
 	// PasswordHistoryCountKey 是历史密码检查个数：自己设置新密码时不能与最近这么多个用过的密码（含当前密码）相同。
@@ -145,6 +154,7 @@ var definitions = []Definition{
 
 	{Key: "security.login.maxFailedAttempts", Group: "security", Name: "登录失败锁定次数", Remark: "后台账号和会员的密码登录共用：同一 IP 对同一账号在锁定时长内失败达到该次数后，暂停该 IP 登录该账号，0 表示不锁定", Kind: KindNumber, Default: "5", Min: 0, Max: 100, Inherit: true, TenantLimit: LimitAtMostPlatform, ZeroUnlimited: true},
 	{Key: "security.login.lockMinutes", Group: "security", Name: "登录失败锁定分钟数", Remark: "统计登录失败次数的时间范围，也是暂停登录的时长", Kind: KindNumber, Default: "30", Min: 1, Max: 1440, Inherit: true, TenantLimit: LimitAtLeastPlatform},
+	{Key: AdminLoginCaptchaKey, Group: "security", Name: "后台登录图形验证码", Remark: "后台账号密码登录时的图形验证码：关闭、失败多次后要求（同一 IP 对同一账号或在本租户内失败满 3 次）或每次都要求；与二次验证互不影响，可以都开、只开一个或都不开；关闭后失败锁定和频率限制照常生效；平台和每个租户分别设置", Kind: KindSelect, Default: LoginCaptchaAfterFailures, Options: []string{LoginCaptchaOff, LoginCaptchaAfterFailures, LoginCaptchaAlways}},
 	{Key: AdminMfaRequiredKey, Group: "security", Name: "要求后台账号开启二次验证", Remark: "开启后本租户使用本地密码登录的后台账号必须先绑定二次验证（TOTP）才能使用其他功能；企业身份源账号不受影响。平台和每个租户分别设置", Kind: KindBool, Default: "true"},
 	{Key: "security.password.forceChangeOnReset", Group: "security", Name: "重置后强制改密", Remark: "管理员重置密码后要求用户首次登录修改密码", Kind: KindBool, Default: "true", Inherit: true, TenantLimit: LimitAtLeastPlatform},
 	{Key: "security.password.minLength", Group: "security", Name: "密码最小长度", Remark: "后台用户和会员密码最少字符数，最低为8", Kind: KindNumber, Default: "10", Min: 8, Max: 64, Inherit: true, TenantLimit: LimitAtLeastPlatform},

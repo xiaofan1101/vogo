@@ -114,6 +114,7 @@ func tenantPublicConfigResponse(output *model.TenantPublicConfigOutput) *v1.Tena
 		CopyrightOwner: output.CopyrightOwner, ICP: output.ICP,
 		AdminEntryEnabled: output.AdminEntryEnabled, DefaultHomePath: output.DefaultHomePath,
 		RememberAccountEnabled: output.RememberAccountEnabled,
+		LoginCaptchaRequired:   output.LoginCaptchaRequired,
 		MaintenanceEnabled:     output.MaintenanceEnabled,
 		MaintenanceMessage:     output.MaintenanceMessage,
 	}

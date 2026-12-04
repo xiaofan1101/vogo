@@ -27,6 +27,7 @@ type TenantPublicConfigRes struct {
 	AdminEntryEnabled      bool   `json:"adminEntryEnabled"`
 	DefaultHomePath        string `json:"defaultHomePath"`
 	RememberAccountEnabled bool   `json:"rememberAccountEnabled"`
+	LoginCaptchaRequired   bool   `json:"loginCaptchaRequired" dc:"后台登录每次都要图形验证码，登录页一打开就显示验证码"`
 	MaintenanceEnabled     bool   `json:"maintenanceEnabled"`
 	MaintenanceMessage     string `json:"maintenanceMessage"`
 }

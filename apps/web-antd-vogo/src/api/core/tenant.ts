@@ -22,6 +22,8 @@ export namespace TenantPublicApi {
     maintenanceEnabled: boolean;
     maintenanceMessage: string;
     rememberAccountEnabled: boolean;
+    /** 租户要求每次后台登录都填图形验证码，登录页一打开就显示 */
+    loginCaptchaRequired?: boolean;
   }
 }
 

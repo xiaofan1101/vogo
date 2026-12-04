@@ -54,6 +54,12 @@ export function useLoginCaptcha(fetchCaptcha: () => Promise<AuthApi.Captcha> = g
     return required.value;
   }
 
+  /** 租户要求每次都填验证码时，登录页一打开就显示并取一张。 */
+  async function requireUpfront(): Promise<void> {
+    required.value = true;
+    await refresh();
+  }
+
   /** 随登录请求提交的验证码 ID；没有显示验证码时不提交。 */
   function captchaParams(
     answer: unknown,
@@ -65,5 +71,14 @@ export function useLoginCaptcha(fetchCaptcha: () => Promise<AuthApi.Captcha> = g
     };
   }
 
-  return { captchaId, captchaParams, handleLoginFailure, image, loading, refresh, required };
+  return {
+    captchaId,
+    captchaParams,
+    handleLoginFailure,
+    image,
+    loading,
+    refresh,
+    required,
+    requireUpfront,
+  };
 }

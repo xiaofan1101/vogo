@@ -162,6 +162,10 @@ onMounted(async () => {
     }
     rememberAccountEnabled.value = config.rememberAccountEnabled !== false;
     applyTenantBrand(config);
+    // 租户要求每次后台登录都填图形验证码（系统配置 → 安全策略 → 后台登录图形验证码）。
+    if (config.loginCaptchaRequired) {
+      await captcha.requireUpfront();
+    }
   } catch {
     detectedTenantId.value = 'default';
   }

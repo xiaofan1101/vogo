@@ -24,6 +24,10 @@ const auth = vi.hoisted(() => ({
   loginLoading: false,
 }));
 
+const tenantConfig = vi.hoisted(() => ({
+  value: { tenantId: 'default' } as Record<string, unknown>,
+}));
+
 const api = vi.hoisted(() => ({
   getCaptchaApi: vi.fn(async () => ({
     captchaId: 'captcha-1',
@@ -35,7 +39,7 @@ vi.mock('@vben/locales', () => ({ $t: (key: string) => key }));
 vi.mock('#/store', () => ({ useAuthStore: () => auth }));
 vi.mock('#/api/core/auth', () => api);
 vi.mock('#/api/core/tenant', () => ({
-  getTenantPublicConfigApi: vi.fn(async () => ({ tenantId: 'default' })),
+  getTenantPublicConfigApi: vi.fn(async () => tenantConfig.value),
 }));
 vi.mock('#/api/system/identity-source', () => ({
   authorizeIdentityApi: vi.fn(),
@@ -114,6 +118,27 @@ function typeInto(host: HTMLElement, testId: string, value: string) {
 }
 
 describe('login captcha and two-factor step', () => {
+  // 租户把后台登录图形验证码设为「每次都要求」：登录页一打开就显示验证码，第一次提交就带上。
+  it('shows the captcha up front when the tenant always requires it', async () => {
+    tenantConfig.value = { loginCaptchaRequired: true, tenantId: 'default' };
+    auth.authLogin.mockResolvedValueOnce({ userInfo: {} });
+    try {
+      const host = await mountLogin();
+      expect(api.getCaptchaApi).toHaveBeenCalledTimes(1);
+      expect(host.querySelector('[data-field="captchaAnswer"]')).not.toBeNull();
+
+      state.formValues = { captchaAnswer: 'abcde', password: 'secret', username: 'admin' };
+      click(host, 'login-submit');
+      await settle();
+
+      expect(auth.authLogin).toHaveBeenLastCalledWith(
+        expect.objectContaining({ captchaAnswer: 'abcde', captchaId: 'captcha-1' }),
+      );
+    } finally {
+      tenantConfig.value = { tenantId: 'default' };
+    }
+  });
+
   it('shows the captcha after the server asks for one and submits it with the next login', async () => {
     auth.authLogin.mockRejectedValueOnce(apiError(30006)).mockResolvedValueOnce({ userInfo: {} });
     const host = await mountLogin();

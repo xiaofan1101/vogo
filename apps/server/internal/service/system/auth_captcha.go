@@ -10,6 +10,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
 	"vogo/internal/security/captcha"
+	systemconfig "vogo/internal/service/system/config"
 )
 
 // LoginCaptchaFailureThreshold 是登录失败锁定窗口（security.login.lockMinutes）内的失败次数：
@@ -24,6 +25,12 @@ var verifyLoginCaptcha = captcha.Verify
 // 账号计数与失败锁定相同（起点不早于账号的失败计数重置点）；IP 计数不分账号，换用户名试密码同样会被要求验证码。
 // 取不到客户端 IP 时不按 IP 统计，避免所有未知来源的请求共用一份计数。
 func loginCaptchaRequiredTx(ctx context.Context, tx gdb.TX, tenantId, username, ip string, resetAt *gtime.Time) (bool, error) {
+	switch systemconfig.AdminLoginCaptchaModeTx(ctx, tx, tenantId) {
+	case systemconfig.LoginCaptchaOff:
+		return false, nil
+	case systemconfig.LoginCaptchaAlways:
+		return true, nil
+	}
 	accountFailures, err := accountLoginFailuresTx(ctx, tx, tenantId, username, ip, resetAt)
 	if err != nil {
 		return false, err
@@ -41,6 +48,11 @@ func loginCaptchaRequiredTx(ctx context.Context, tx gdb.TX, tenantId, username, 
 		return false, err
 	}
 	return ipFailures >= LoginCaptchaFailureThreshold, nil
+}
+
+// AdminLoginCaptchaAlwaysTx 表示租户要求每次后台登录都填图形验证码，登录页据此一打开就显示验证码。
+func AdminLoginCaptchaAlwaysTx(ctx context.Context, tx gdb.TX, tenantId string) bool {
+	return systemconfig.AdminLoginCaptchaModeTx(ctx, tx, tenantId) == systemconfig.LoginCaptchaAlways
 }
 
 // checkLoginCaptchaTx 需要验证码时校验并作废提交的验证码：没有提交返回 captcha_required，错误或过期返回 captcha_invalid。

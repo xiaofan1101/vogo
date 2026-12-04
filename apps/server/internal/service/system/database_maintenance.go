@@ -378,7 +378,6 @@ func RecoverStaleSmsSendsCron(ctx context.Context) error {
 var tenantPurgePublicTables = []string{
 	"open_api_access_locator",
 	"agent_identity_locator",
-	"tenant_quota",
 	"tenant_renewal_record",
 	"tenant_payment_reconcile",
 	"tenant_refund",

@@ -9,7 +9,6 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
-	"vogo/internal/model/do"
 	"vogo/internal/security/ratelimit"
 	"vogo/internal/security/safelog"
 )
@@ -46,13 +45,12 @@ func (s *sTenantRuntime) InvalidateRateLimitScale(tenantID string) {
 }
 
 func loadRateLimitScale(ctx context.Context, tenantID string) (int64, bool, error) {
-	value, err := dbmodel.Public(ctx, dao.TenantQuota).
-		Where(do.TenantQuota{TenantId: tenantID, QuotaKey: RateLimitScaleQuotaKey}).
-		Value(dao.TenantQuota.Columns().QuotaValue)
-	if err != nil || value.IsNil() {
+	overrides, err := LoadQuotaOverrides(ctx, dbmodel.Public(ctx, dao.Tenant), tenantID)
+	if err != nil {
 		return 0, false, err
 	}
-	return value.Int64(), true, nil
+	value, ok := overrides[RateLimitScaleQuotaKey]
+	return value, ok, nil
 }
 
 // rateLimitScaleCache 是按租户缓存的倍率，带 TTL 和条目上限。

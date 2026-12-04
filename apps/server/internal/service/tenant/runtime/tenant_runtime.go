@@ -44,21 +44,9 @@ func (s *sTenantRuntime) GetQuotas(ctx context.Context, tenantId, packageId stri
 		}
 	}
 
-	// 查询覆盖值
-	type quotaRow struct {
-		QuotaKey   string `json:"quotaKey"`
-		QuotaValue int64  `json:"quotaValue"`
-	}
-	var overrides []quotaRow
-	quotaCols := dao.TenantQuota.Columns()
-	_ = dbmodel.Public(ctx, dao.TenantQuota).
-		Fields(quotaCols.QuotaKey, quotaCols.QuotaValue).
-		Where(do.TenantQuota{TenantId: tenantId}).
-		Scan(&overrides)
-
-	overrideMap := make(map[string]int64)
-	for _, o := range overrides {
-		overrideMap[o.QuotaKey] = o.QuotaValue
+	overrideMap, err := LoadQuotaOverrides(ctx, dbmodel.Public(ctx, dao.Tenant), tenantId)
+	if err != nil {
+		return nil, err
 	}
 
 	// 查询当前用量
@@ -156,6 +144,45 @@ func ValidateQuotaValue(key string, value int64) error {
 	return nil
 }
 
+// quotaOverrideColumns 是配额项在 tenant 表上的覆盖值列；列为空表示没有覆盖，用套餐的值或默认倍率。
+var quotaOverrideColumns = map[string]string{
+	"max_users":            "quota_max_users",
+	"max_storage":          "quota_max_storage",
+	RateLimitScaleQuotaKey: "quota_rate_limit_scale",
+}
+
+// QuotaOverrideData 返回把一个配额项的覆盖值写进 tenant 表的数据；value 为空表示清除覆盖。
+func QuotaOverrideData(key string, value *int64) (do.Tenant, error) {
+	var stored any = gdb.Raw("NULL")
+	if value != nil {
+		stored = *value
+	}
+	switch key {
+	case "max_users":
+		return do.Tenant{QuotaMaxUsers: stored}, nil
+	case "max_storage":
+		return do.Tenant{QuotaMaxStorage: stored}, nil
+	case RateLimitScaleQuotaKey:
+		return do.Tenant{QuotaRateLimitScale: stored}, nil
+	}
+	return do.Tenant{}, inputerror.Invalid("配额类型无效")
+}
+
+// LoadQuotaOverrides 读租户的配额覆盖值，只返回设置了覆盖的配额项。tenants 是 tenant 表的查询（可带事务和行锁）。
+func LoadQuotaOverrides(ctx context.Context, tenants *gdb.Model, tenantId string) (map[string]int64, error) {
+	row, err := tenants.Where(do.Tenant{Id: tenantId}).Fields("quota_max_users, quota_max_storage, quota_rate_limit_scale").One()
+	if err != nil {
+		return nil, err
+	}
+	overrides := map[string]int64{}
+	for key, column := range quotaOverrideColumns {
+		if value, ok := row[column]; ok && !value.IsNil() {
+			overrides[key] = value.Int64()
+		}
+	}
+	return overrides, nil
+}
+
 // QuotaColumn 返回配额项在套餐表里对应的默认值列；只有来自套餐的配额项（用户数、存储）有对应的列。
 func QuotaColumn(key string) (string, error) {
 	switch key {
@@ -186,14 +213,12 @@ func (s *sTenantRuntime) getEffectiveQuotaLimit(ctx context.Context, tenantId, k
 		return 0, err
 	}
 
-	overrideVal, err := dbmodel.Public(ctx, dao.TenantQuota).
-		Where(do.TenantQuota{TenantId: tenantId, QuotaKey: key}).
-		Value(dao.TenantQuota.Columns().QuotaValue)
+	overrides, err := LoadQuotaOverrides(ctx, dbmodel.Public(ctx, dao.Tenant), tenantId)
 	if err != nil {
 		return 0, err
 	}
-	if !overrideVal.IsNil() {
-		return overrideVal.Int64(), nil
+	if value, ok := overrides[key]; ok {
+		return value, nil
 	}
 
 	// 平台租户没有套餐，用户数和存储不限（覆盖值仍然生效）。

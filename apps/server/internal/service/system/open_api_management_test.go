@@ -62,13 +62,12 @@ func utilitySecret(t *testing.T, ctx context.Context) []byte {
 
 func TestManagedAPIAccessDefaultsToDeny(t *testing.T) {
 	now := time.Now()
-	base := managedAPIGate{Registered: true, GroupActive: true, EndpointActive: true, Mode: "token", TokenActive: true, RoleAllowed: true}
+	base := managedAPIGate{Registered: true, EndpointActive: true, Mode: "token", TokenActive: true, RoleAllowed: true}
 	if !base.allows(now) {
 		t.Fatal("explicitly authorized request denied")
 	}
 	for _, mutate := range []func(*managedAPIGate){
 		func(g *managedAPIGate) { g.Registered = false },
-		func(g *managedAPIGate) { g.GroupActive = false },
 		func(g *managedAPIGate) { g.EndpointActive = false },
 		func(g *managedAPIGate) { g.Mode = "unknown" },
 		func(g *managedAPIGate) { g.TokenActive = false },
@@ -87,8 +86,8 @@ func TestManagedAPIAccessDefaultsToDeny(t *testing.T) {
 	if !base.allows(now) {
 		t.Fatal("explicit public registration should not require a token")
 	}
-	base.GroupActive = false
+	base.EndpointActive = false
 	if base.allows(now) {
-		t.Fatal("public mode bypassed a disabled group")
+		t.Fatal("public mode bypassed a disabled registration")
 	}
 }

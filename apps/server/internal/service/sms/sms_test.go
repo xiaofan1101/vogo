@@ -24,29 +24,6 @@ func TestSmsTemplateVariablesAreStrictUniqueAndSorted(t *testing.T) {
 	}
 }
 
-func TestSmsVariableReferencesUseRowLocks(t *testing.T) {
-	source, err := os.ReadFile("sms.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	validator := sourcecheck.FunctionBody(t, string(source), "ValidateSmsTemplateVariablesTx")
-	if !strings.Contains(validator, "LockUpdate()") {
-		t.Fatal("template save must lock every referenced SMS variable")
-	}
-	variableDelete := sourcecheck.MethodBody(t, string(source), "VariableDelete")
-	for _, expected := range []string{"LockUpdate()", "smsVariableReferencedTx"} {
-		if !strings.Contains(variableDelete, expected) {
-			t.Fatalf("SMS variable delete must lock the variable and parse dependent templates; missing %q", expected)
-		}
-	}
-	variableSave := sourcecheck.MethodBody(t, string(source), "VariableSave")
-	for _, expected := range []string{"LockUpdate()", "smsVariableReferencedTx"} {
-		if !strings.Contains(variableSave, expected) {
-			t.Fatalf("SMS variable rename/disable must lock and reject referenced variables; missing %q", expected)
-		}
-	}
-}
-
 func TestRenderSmsTemplateEnforcesExactVariableWhitelist(t *testing.T) {
 	content, variables, err := RenderSmsTemplate("你好 {{name}}，验证码 {{code}}", map[string]string{"name": "Alice", "code": "123456"})
 	if err != nil || content != "你好 Alice，验证码 123456" || strings.Join(variables, ",") != "code,name" {

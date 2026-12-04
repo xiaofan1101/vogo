@@ -92,7 +92,6 @@ func TestInitSQLMatchesCurrentRuntimeSchema(t *testing.T) {
 			"CREATE TABLE shared.tenant_member_checkin",
 			"CREATE TABLE shared.tenant_member_notice",
 			"CREATE TABLE shared.sms_template",
-			"CREATE TABLE shared.sms_variable",
 			"CREATE TABLE shared.sms_send_log",
 			"CREATE TABLE shared.cms_article",
 			"'admin'",

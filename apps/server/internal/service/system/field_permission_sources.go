@@ -138,8 +138,6 @@ func fieldRecordModel(ctx context.Context, tx gdb.TX, resource string) *gdb.Mode
 		query = dao.MonitorAlertDelivery.Ctx(ctx).TX(tx)
 	case "sms:template":
 		query = dao.SmsTemplate.Ctx(ctx).TX(tx)
-	case "sms:variable":
-		query = dao.SmsVariable.Ctx(ctx).TX(tx)
 	case "sms:log":
 		query = dao.SmsSendLog.Ctx(ctx).TX(tx)
 	case "platform:audit":
@@ -166,8 +164,6 @@ func fieldRecordModel(ctx context.Context, tx gdb.TX, resource string) *gdb.Mode
 		query = dbmodel.PublicTX(ctx, tx, dao.TenantRefund)
 	case "tenant:renew-record":
 		query = dbmodel.PublicTX(ctx, tx, dao.TenantRenewalRecord)
-	case "tenant:quota":
-		query = dbmodel.PublicTX(ctx, tx, dao.TenantQuota)
 	default:
 		return nil
 	}

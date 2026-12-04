@@ -1086,24 +1086,6 @@ CREATE TABLE shared.sms_template (
     CONSTRAINT sms_template_pkey PRIMARY KEY (id),
     CONSTRAINT chk_sms_template_status CHECK (status IN (1, 2))
 );
--- shared.sms_variable
-CREATE TABLE shared.sms_variable (
-    id bigint NOT NULL,
-    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
-    code character varying(64) NOT NULL,
-    name character varying(128) NOT NULL,
-    example character varying(255) DEFAULT ''::character varying NOT NULL,
-    status smallint DEFAULT 1 NOT NULL,
-    remark text DEFAULT ''::text NOT NULL,
-    created_by bigint,
-    updated_by bigint,
-    deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    deleted_at timestamp with time zone,
-    CONSTRAINT sms_variable_pkey PRIMARY KEY (id),
-    CONSTRAINT chk_sms_variable_status CHECK (status IN (1, 2))
-);
 -- shared.sms_send_log
 CREATE TABLE shared.sms_send_log (
     id bigint NOT NULL,
@@ -1825,8 +1807,6 @@ CREATE INDEX idx_tenant_member_notice_recipient_inbox ON shared.tenant_member_no
 -- shared.sms_template indexes
 CREATE UNIQUE INDEX uk_sms_template_code ON shared.sms_template USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_sms_template_status ON shared.sms_template USING btree (tenant_id, status) WHERE (deleted_at IS NULL);
--- shared.sms_variable indexes
-CREATE UNIQUE INDEX uk_sms_variable_code ON shared.sms_variable USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
 -- shared.sms_send_log indexes
 CREATE UNIQUE INDEX uk_sms_send_log_request ON shared.sms_send_log USING btree (tenant_id, request_id);
 CREATE INDEX idx_sms_send_log_created ON shared.sms_send_log USING btree (tenant_id, created_at DESC);
@@ -1873,9 +1853,6 @@ ALTER TABLE shared.tenant_member_notice_recipient FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.sms_template ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_sms_template ON shared.sms_template USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.sms_template FORCE ROW LEVEL SECURITY;
-ALTER TABLE shared.sms_variable ENABLE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation_sms_variable ON shared.sms_variable USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
-ALTER TABLE shared.sms_variable FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.sms_send_log ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_sms_send_log ON shared.sms_send_log USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.sms_send_log FORCE ROW LEVEL SECURITY;
@@ -2216,7 +2193,6 @@ COMMENT ON TABLE shared.tenant_member_checkin IS '租户会员每日签到记录
 COMMENT ON TABLE shared.tenant_member_notice IS '租户会员通知表';
 COMMENT ON TABLE shared.tenant_member_notice_recipient IS '租户会员通知收件人表';
 COMMENT ON TABLE shared.sms_template IS '租户短信模板表';
-COMMENT ON TABLE shared.sms_variable IS '租户短信模板变量表';
 COMMENT ON TABLE shared.sms_send_log IS '租户短信发送日志表';
 -- seed: shared.admin_dept
 INSERT INTO shared.admin_dept (id, tenant_id, pid, level, tree_path, name, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
@@ -2293,7 +2269,6 @@ VALUES
   (1503, 'default', 1500, 2, '0/1500/', 'AgentConfiguration', 'Agent 配置', '/agent-manager/configuration', '#/views/agent-manager/configuration/index.vue', 'lucide:sliders-horizontal', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1504, 'default', 1500, 2, '0/1500/', 'AgentDiagnostics', '性能诊断', '/agent-manager/diagnostics', '#/views/agent-manager/diagnostics/index.vue', 'lucide:activity', 2, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1601, 'default', 1906, 3, '0/1900/1906/', 'SmsTemplate', '短信模板', '/notification-center/templates/sms', '#/views/notification-center/sms-template.vue', 'lucide:file-text', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1602, 'default', 1906, 3, '0/1900/1906/', 'SmsVariable', '短信变量', '/notification-center/templates/variables', '#/views/notification-center/sms-variable.vue', 'lucide:braces', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1603, 'default', 1907, 3, '0/1900/1907/', 'SmsLog', '短信明细', '/notification-center/deliveries/sms', '#/views/notification-center/sms-log.vue', 'lucide:history', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (300, 'default', 0, 1, '0/', 'Monitor', '系统监控', '/monitor', '', 'lucide:activity', 1, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (301, 'default', 300, 2, '0/300/', 'OnlineUser', '在线用户', '/monitor/online', '#/views/monitor/online/index.vue', 'lucide:users', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2547,8 +2522,6 @@ VALUES
   (7061, 'default', 706, 3, '0/700/706/', 'CmsSiteEdit', '修改官网设置', '', '', '', 3, 'cms:site:edit', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (16010, 'default', 1601, 4, '0/1900/1906/1601/', 'SmsTemplateList', '查看短信模板', '', '', '', 3, 'sms:template:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (16011, 'default', 1601, 4, '0/1900/1906/1601/', 'SmsTemplateManage', '管理短信模板', '', '', '', 3, 'sms:template:manage', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (16020, 'default', 1602, 4, '0/1900/1906/1602/', 'SmsVariableList', '查看短信变量', '', '', '', 3, 'sms:variable:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (16021, 'default', 1602, 4, '0/1900/1906/1602/', 'SmsVariableManage', '管理短信变量', '', '', '', 3, 'sms:variable:manage', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (16030, 'default', 1603, 4, '0/1900/1907/1603/', 'SmsLogList', '查看短信发送日志', '', '', '', 3, 'sms:log:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (16031, 'default', 1603, 4, '0/1900/1907/1603/', 'SmsSend', '发送短信', '', '', '', 3, 'sms:send', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.admin_post
@@ -2806,13 +2779,13 @@ FROM shared.admin_menu
 WHERE tenant_id = 'default'
   AND id IN (
     213, 214, 215, 305, 306, 307, 308, 605, 606, 607, 608, 609, 704, 706,
-    1601, 1602, 1603,
+    1601, 1603,
     2130, 2131, 2132, 2133, 2134, 2135, 2140, 2141, 2142, 2150, 2151, 2152, 2153,
     3050, 3060, 3070, 3071, 3080, 3081, 3082, 3083,
     6050, 6051, 6052, 6053, 6060, 6061, 6070,
     6080, 6081, 6082, 6083, 6084, 6090, 6091,
     7040, 7041, 7042, 7043, 7044, 7060, 7061,
-    16010, 16011, 16020, 16021, 16030, 16031
+    16010, 16011, 16030, 16031
   );
 -- 平台管理员默认继承原有模块的菜单基线，仍受超级管理员账号保护等后端权限边界约束。
 -- 下文新增的 API、通知及流程功能仅预授超管；归入通知中心的旧公告与短信仍继承既有授权。
@@ -2896,7 +2869,6 @@ WITH resources(prefix, seed_code, label, base_id) AS (
   ('monitor:alert-incident','monitor:alert:list','监控告警事件',823032198612850),
   ('monitor:alert-rule','monitor:alert-rule:list','监控告警规则',823954532747080),
   ('sms:template','sms:template:list','短信模板',823685073537330),
-  ('sms:variable','sms:variable:list','短信变量',823202286402800),
   ('system:attachment','system:attachment:list','附件',823912401680960),
   ('system:cron','system:cron:list','系统任务',823435326438540),
   ('system:dept','system:dept:list','部门',0),
@@ -2911,8 +2883,7 @@ WITH resources(prefix, seed_code, label, base_id) AS (
   ('tenant:contract','tenant:commerce:contract','合同',823989733288610),
   ('tenant:invoice','tenant:commerce:invoice','发票',823112097235010),
   ('tenant:order','tenant:commerce:list','订单',823444348268510),
-  ('tenant:package','tenant:package:list','租户套餐',823408327768430),
-  ('tenant:quota','tenant:list','租户配额',823722306006320)
+  ('tenant:package','tenant:package:list','租户套餐',823408327768430)
 ), actions(action, title, ordinal) AS (
   VALUES ('list', '查询已删除', 1), ('restore', '恢复', 2), ('purge', '永久删除', 3)
 )
@@ -3381,34 +3352,6 @@ END IF; END $$;
 
 GRANT SELECT,INSERT,UPDATE,DELETE ON shared.tenant_member_phone_identity TO vogo_app;
 
-CREATE TABLE shared.tenant_member_sms_config (
-id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL UNIQUE,
-enabled boolean NOT NULL DEFAULT false, allow_registration boolean NOT NULL DEFAULT false,
-template_id bigint NOT NULL DEFAULT 0,
-config_version bigint NOT NULL DEFAULT 1 CHECK(config_version>0), security_version bigint NOT NULL DEFAULT 1 CHECK(security_version>0),
-allowed_prefixes jsonb NOT NULL DEFAULT '["+86"]' CHECK(jsonb_typeof(allowed_prefixes)='array'),
-hour_limit integer NOT NULL DEFAULT 5 CHECK(hour_limit BETWEEN 1 AND 20),
-day_limit integer NOT NULL DEFAULT 10 CHECK(day_limit BETWEEN 1 AND 100),
-tenant_day_limit integer NOT NULL DEFAULT 1000 CHECK(tenant_day_limit BETWEEN 1 AND 100000),
-code_expire_minutes integer NOT NULL DEFAULT 5 CHECK(code_expire_minutes BETWEEN 1 AND 30),
-max_attempts integer NOT NULL DEFAULT 5 CHECK(max_attempts BETWEEN 1 AND 10),
-resend_interval_seconds integer NOT NULL DEFAULT 60 CHECK(resend_interval_seconds BETWEEN 30 AND 300),
-updated_at timestamptz NOT NULL DEFAULT now()
-);
-COMMENT ON TABLE shared.tenant_member_sms_config IS '租户会员短信认证配置；模板和通知通道为启用时校验的强引用';
-COMMENT ON COLUMN shared.tenant_member_sms_config.code_expire_minutes IS '验证码有效期（分钟）；签发时写入过期时间，修改配置使旧版本验证码失效';
-COMMENT ON COLUMN shared.tenant_member_sms_config.max_attempts IS '单条验证码最多错误验证次数；配置版本必须一致';
-COMMENT ON COLUMN shared.tenant_member_sms_config.resend_interval_seconds IS '同一租户同一手机号两次发送的最短间隔（秒）';
-
-COMMENT ON COLUMN shared.tenant_member_sms_config.tenant_id IS '可信租户；ORM 显式携带并使用事务 RLS';
-ALTER TABLE shared.tenant_member_sms_config ENABLE ROW LEVEL SECURITY;
-ALTER TABLE shared.tenant_member_sms_config FORCE ROW LEVEL SECURITY;
-DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='tenant_member_sms_config' AND policyname='tenant_isolation_tenant_member_sms_config') THEN
-CREATE POLICY tenant_isolation_tenant_member_sms_config ON shared.tenant_member_sms_config USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
-END IF; END $$;
-
-GRANT SELECT,INSERT,UPDATE,DELETE ON shared.tenant_member_sms_config TO vogo_app;
-
 CREATE TABLE shared.tenant_member_sms_challenge (
 id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL,
 phone_hash varchar(64) NOT NULL, key_version varchar(64) NOT NULL,
@@ -3436,26 +3379,6 @@ END IF; END $$;
 
 GRANT SELECT,INSERT,UPDATE,DELETE ON shared.tenant_member_sms_challenge TO vogo_app;
 
-CREATE TABLE shared.tenant_member_sms_budget (
-id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL,
-bucket_kind varchar(24) NOT NULL, bucket_key_hash varchar(64) NOT NULL,
-window_start timestamptz NOT NULL,
-reserved_count bigint NOT NULL DEFAULT 0 CHECK(reserved_count>=0),
-generation bigint NOT NULL DEFAULT 0 CHECK(generation>=0), last_sent_at timestamptz,
-expires_at timestamptz NOT NULL,
-UNIQUE(tenant_id,bucket_kind,bucket_key_hash,window_start)
-);
-COMMENT ON TABLE shared.tenant_member_sms_budget IS '持久化短信额度与号码发送代次互斥；失败或未知发送不自动返还费用预算';
-
-COMMENT ON COLUMN shared.tenant_member_sms_budget.tenant_id IS '可信租户；ORM 显式携带并使用事务 RLS';
-ALTER TABLE shared.tenant_member_sms_budget ENABLE ROW LEVEL SECURITY;
-ALTER TABLE shared.tenant_member_sms_budget FORCE ROW LEVEL SECURITY;
-DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='tenant_member_sms_budget' AND policyname='tenant_isolation_tenant_member_sms_budget') THEN
-CREATE POLICY tenant_isolation_tenant_member_sms_budget ON shared.tenant_member_sms_budget USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
-END IF; END $$;
-
-GRANT SELECT,INSERT,UPDATE,DELETE ON shared.tenant_member_sms_budget TO vogo_app;
-
 CREATE TABLE shared.tenant_member_operation_grant (
 id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL,
 member_id bigint NOT NULL, session_version bigint NOT NULL, session_hash varchar(64) NOT NULL,
@@ -3482,7 +3405,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS uk_member_phone_account ON shared.tenant_membe
 CREATE INDEX IF NOT EXISTS idx_tenant_member_oauth_flow_expiry ON shared.tenant_member_oauth_flow(tenant_id,expires_at,id);
 CREATE INDEX IF NOT EXISTS idx_tenant_member_qr_session_expiry ON shared.tenant_member_qr_session(tenant_id,expires_at,id);
 CREATE INDEX IF NOT EXISTS idx_tenant_member_sms_challenge_expiry ON shared.tenant_member_sms_challenge(tenant_id,expires_at,id);
-CREATE INDEX IF NOT EXISTS idx_tenant_member_sms_budget_expiry ON shared.tenant_member_sms_budget(tenant_id,expires_at,id);
 CREATE INDEX IF NOT EXISTS idx_tenant_member_operation_grant_expiry ON shared.tenant_member_operation_grant(tenant_id,expires_at,id);
 CREATE INDEX IF NOT EXISTS idx_member_identity_events_retention ON shared.tenant_member_identity_event(tenant_id,created_at,id);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_member_identity_event_watermark ON shared.tenant_member_identity_event(tenant_id,provider,action,result_code) WHERE identity_id=0 AND action IN ('consent_watermark','deleted_watermark');
@@ -3511,26 +3433,10 @@ INSERT INTO shared.admin_role_menu(id,tenant_id,role_id,menu_id,created_at) SELE
 
 -- BEGIN OPEN API MANAGEMENT
 -- APIs remain closed until explicitly registered and enabled in the admin UI.
-CREATE TABLE shared.open_api_group (
-    id bigint PRIMARY KEY,
-    tenant_id varchar(64) NOT NULL,
-    code varchar(64) NOT NULL CHECK (code ~ '^[a-z][a-z0-9_-]*$'),
-    name varchar(100) NOT NULL,
-    name_en varchar(150) NOT NULL DEFAULT '',
-    status smallint NOT NULL DEFAULT 1 CHECK (status IN (1,2)),
-    sort integer NOT NULL DEFAULT 0,
-    remark varchar(500) NOT NULL DEFAULT '',
-    created_by bigint NOT NULL DEFAULT 0,
-    updated_by bigint NOT NULL DEFAULT 0,
-    created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE (tenant_id, code)
-);
 CREATE TABLE shared.open_api_registration (
     id bigint PRIMARY KEY,
     tenant_id varchar(64) NOT NULL,
     code varchar(128) NOT NULL,
-    group_id bigint NOT NULL CHECK (group_id > 0),
     name varchar(100) NOT NULL,
     name_en varchar(150) NOT NULL DEFAULT '',
     status smallint NOT NULL DEFAULT 2 CHECK (status IN (1,2)),
@@ -3548,7 +3454,6 @@ CREATE TABLE shared.open_api_registration (
     UNIQUE (tenant_id, code),
     UNIQUE (tenant_id, public_key)
 );
-CREATE INDEX idx_open_api_registration_group ON shared.open_api_registration (tenant_id, group_id);
 CREATE TABLE shared.open_api_token (
     id bigint PRIMARY KEY,
     tenant_id varchar(64) NOT NULL,
@@ -3572,21 +3477,11 @@ CREATE TABLE shared.open_api_token (
 );
 CREATE INDEX idx_open_api_token_list ON shared.open_api_token (tenant_id, created_at DESC, id DESC);
 CREATE INDEX idx_open_api_token_role ON shared.open_api_token (tenant_id, role_id);
-COMMENT ON TABLE shared.open_api_group IS '开放 API 业务分组；仍被注册接口引用时禁止删除';
 COMMENT ON TABLE shared.open_api_registration IS '本租户开放接口发布记录；未注册或停用时默认拒绝调用';
 COMMENT ON TABLE shared.open_api_token IS '统一 API Token；明文仅签发时展示，停用和轮换实时生效';
-COMMENT ON COLUMN shared.open_api_registration.group_id IS '同租户分组强关系，事务内校验并锁定分组；禁止删除仍有接口的分组';
 COMMENT ON COLUMN shared.open_api_token.role_id IS '同租户可撤销权限引用；角色失效或失联立即拒绝调用';
 COMMENT ON COLUMN shared.open_api_token.secret_hash IS '高熵随机 Token 的 SHA-256 摘要，禁止向接口返回';
 COMMENT ON COLUMN shared.open_api_registration.public_key IS '公开地址选择器，不是凭证；仅公开并启用时允许使用';
-ALTER TABLE shared.open_api_group ENABLE ROW LEVEL SECURITY;
-ALTER TABLE shared.open_api_group FORCE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation_open_api_group ON shared.open_api_group
-    USING (tenant_id = current_setting('app.tenant_id', true))
-    WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
-COMMENT ON COLUMN shared.open_api_group.created_by IS '操作人弱引用；允许系统值 0 或人员删除后失联';
-COMMENT ON COLUMN shared.open_api_group.updated_by IS '最后操作人弱引用；允许系统值 0 或人员删除后失联';
-GRANT SELECT, INSERT, UPDATE, DELETE ON shared.open_api_group TO vogo_app;
 ALTER TABLE shared.open_api_registration ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.open_api_registration FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_open_api_registration ON shared.open_api_registration
@@ -3614,21 +3509,16 @@ COMMENT ON COLUMN shared.open_api_token.job_id IS '同租户任务权限引用�
 INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,path,component,icon,type,auth_code,status,sort) VALUES
 (1800,'default',0,1,'0/','APIManagement','API 管理','/api-management','','lucide:plug-zap',1,'',1,10),
 (1801,'default',1800,2,'0/1800/','APIRegistry','接口注册','/api-management/apis','#/views/api-management/index.vue','lucide:code-xml',2,'open-api:api:list',1,1),
-(1802,'default',1800,2,'0/1800/','APIGroups','API 分组','/api-management/groups','#/views/api-management/index.vue','lucide:folders',2,'open-api:group:list',1,2),
 (1803,'default',1800,2,'0/1800/','APITokens','API Token','/api-management/tokens','#/views/api-management/index.vue','lucide:key-round',2,'open-api:token:list',1,3),
 (18011,'default',1801,3,'0/1800/1801/','APIManage','管理接口','','','',3,'open-api:api:manage',1,1),
 (18012,'default',1801,3,'0/1800/1801/','APIPublish','发布公开接口','','','',3,'open-api:api:publish',1,2),
-(18021,'default',1802,3,'0/1800/1802/','APIGroupManage','管理 API 分组','','','',3,'open-api:group:manage',1,1),
 (18031,'default',1803,3,'0/1800/1803/','APITokenManage','管理 API Token','','','',3,'open-api:token:manage',1,1);
 INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at)
-SELECT 1800000+m.id, 'default', r.id, m.id, CURRENT_TIMESTAMP FROM shared.admin_menu m JOIN shared.admin_role r ON r.tenant_id='default' AND r.code='superadmin' AND r.deleted_at IS NULL WHERE m.tenant_id='default' AND m.id IN (1800,1801,1802,1803,18011,18012,18021,18031);
+SELECT 1800000+m.id, 'default', r.id, m.id, CURRENT_TIMESTAMP FROM shared.admin_menu m JOIN shared.admin_role r ON r.tenant_id='default' AND r.code='superadmin' AND r.deleted_at IS NULL WHERE m.tenant_id='default' AND m.id IN (1800,1801,1803,18011,18012,18031);
 -- END OPEN API MANAGEMENT
 
 INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status,sort) VALUES (18010,'default',1801,3,'0/1800/1801/','APIList','查询接口',3,'open-api:api:list',1,0);
 INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at) SELECT 1818010,'default',id,18010,CURRENT_TIMESTAMP FROM shared.admin_role WHERE tenant_id='default' AND code='superadmin' AND deleted_at IS NULL;
-
-INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status,sort) VALUES (18020,'default',1802,3,'0/1800/1802/','APIGroupList','查询 API 分组',3,'open-api:group:list',1,0);
-INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at) SELECT 1818020,'default',id,18020,CURRENT_TIMESTAMP FROM shared.admin_role WHERE tenant_id='default' AND code='superadmin' AND deleted_at IS NULL;
 
 INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status,sort) VALUES (18030,'default',1803,3,'0/1800/1803/','APITokenList','查询 API Token',3,'open-api:token:list',1,0);
 INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at) SELECT 1818030,'default',id,18030,CURRENT_TIMESTAMP FROM shared.admin_role WHERE tenant_id='default' AND code='superadmin' AND deleted_at IS NULL;
@@ -4098,10 +3988,6 @@ WHERE m.tenant_id='default' AND m.id IN (2210,22101,22102,22103,22104);
 
 -- 租户到期提醒短信：平台按模板编码 tenant_expiry_reminder 给租户管理员发到期提醒。服务商模板编号和签名由平台填写后启用，
 -- 未启用或平台没有启用短信渠道时只发站内信。
-INSERT INTO shared.sms_variable (id, tenant_id, code, name, example, status, remark)
-VALUES
-  (1, 'default', 'tenant_name', '租户名称', '示例租户', 1, '租户到期提醒使用'),
-  (2, 'default', 'expire_date', '到期时间', '2026-12-31 00:00 UTC', 1, '租户到期提醒使用');
 INSERT INTO shared.sms_template (id, tenant_id, code, name, content, provider_template_id, signature, status, remark)
 VALUES (1, 'default', 'tenant_expiry_reminder', '租户到期提醒', '您的租户「{{tenant_name}}」将于 {{expire_date}} 到期，请及时续费以免影响正常使用。', '', '', 2, '平台给租户管理员发送到期提醒时使用，保持编码不变；填写服务商模板编号和签名后启用');
 

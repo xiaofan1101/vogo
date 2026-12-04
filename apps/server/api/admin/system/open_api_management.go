@@ -9,27 +9,13 @@ type OpenAPIScope struct {
 	JobId               int64    `json:"jobId,string"`
 }
 
-type OpenAPIGroupItem struct {
-	Id       int64  `json:"id,string"`
-	Code     string `json:"code"`
-	Name     string `json:"name"`
-	NameEn   string `json:"nameEn"`
-	Status   int    `json:"status"`
-	Sort     int    `json:"sort"`
-	Remark   string `json:"remark"`
-	APICount int    `json:"apiCount"`
-}
-
 type OpenAPIRegistrationItem struct {
 	OpenAPIPermission
-	Id          int64  `json:"id,string"`
-	GroupId     int64  `json:"groupId,string"`
-	GroupName   string `json:"groupName"`
-	GroupStatus int    `json:"groupStatus"`
-	Status      int    `json:"status"`
-	AuthMode    string `json:"authMode"`
-	PublicKey   string `json:"publicKey"`
-	Remark      string `json:"remark"`
+	Id        int64  `json:"id,string"`
+	Status    int    `json:"status"`
+	AuthMode  string `json:"authMode"`
+	PublicKey string `json:"publicKey"`
+	Remark    string `json:"remark"`
 	OpenAPIScope
 }
 
@@ -58,34 +44,9 @@ type OpenAPIListReq struct {
 type OpenAPIListRes struct {
 	Items []OpenAPIRegistrationItem `json:"items"`
 }
-type OpenAPIGroupListReq struct {
-	g.Meta `path:"/groups" method:"get" tags:"API 管理" summary:"本租户 API 分组"`
-}
-type OpenAPIGroupListRes struct {
-	Items []OpenAPIGroupItem `json:"items"`
-}
-type OpenAPIGroupSaveReq struct {
-	g.Meta `path:"/groups/save" method:"post" tags:"API 管理" summary:"新增或修改 API 分组"`
-	Id     int64  `json:"id" v:"min:0"`
-	Code   string `json:"code" v:"required|max-length:64"`
-	Name   string `json:"name" v:"required|max-length:100"`
-	NameEn string `json:"nameEn" v:"max-length:150"`
-	Status int    `json:"status" v:"required|in:1,2"`
-	Sort   int    `json:"sort"`
-	Remark string `json:"remark" v:"max-length:500"`
-}
-type OpenAPIGroupSaveRes struct {
-	Id int64 `json:"id,string"`
-}
-type OpenAPIGroupDeleteReq struct {
-	g.Meta `path:"/groups/delete" method:"post" tags:"API 管理" summary:"删除没有注册接口的分组"`
-	Id     int64 `json:"id" v:"required|min:1"`
-}
-type OpenAPIGroupDeleteRes struct{}
 type OpenAPISaveReq struct {
 	g.Meta   `path:"/apis/save" method:"post" tags:"API 管理" summary:"注册、分组或调整开放接口发布状态"`
 	Id       int64  `json:"id" v:"min:0"`
-	GroupId  int64  `json:"groupId" v:"required|min:1"`
 	Code     string `json:"code" v:"required|max-length:128"`
 	Name     string `json:"name" v:"required|max-length:100"`
 	NameEn   string `json:"nameEn" v:"max-length:150"`

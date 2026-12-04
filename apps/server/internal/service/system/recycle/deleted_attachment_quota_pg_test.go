@@ -21,7 +21,7 @@ import (
 func TestRestoringAnAttachmentDoesNotCountItTwiceAgainstTheQuotaPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := bizctx.TenantID(ctx)
-		if _, err := dbmodel.PublicTX(ctx, tx, dao.TenantQuota).Data(do.TenantQuota{Id: fmt.Sprint(utility.GenID()), TenantId: tenant, QuotaKey: "max_storage", QuotaValue: 1}).Insert(); err != nil {
+		if _, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: tenant}).Data(do.Tenant{QuotaMaxStorage: 1}).Update(); err != nil {
 			return err
 		}
 		id := utility.GenID()

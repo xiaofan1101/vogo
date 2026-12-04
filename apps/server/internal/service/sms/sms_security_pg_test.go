@@ -29,16 +29,13 @@ func newSmsSecurityFixture(t *testing.T) smsSecurityFixture {
 	t.Helper()
 	tenantID := pgtest.NewTenant(t)
 	t.Cleanup(func() {
-		for _, table := range []string{"shared.sms_send_log", "shared.sms_template", "shared.sms_variable"} {
+		for _, table := range []string{"shared.sms_send_log", "shared.sms_template"} {
 			if _, err := g.DB().Exec(context.Background(), "DELETE FROM "+table+" WHERE tenant_id=$1", tenantID); err != nil {
 				t.Errorf("cleanup %s: %v", table, err)
 			}
 		}
 	})
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
-	if _, err := SMS().VariableSave(ctx, &model.SmsVariableSaveInput{Code: "name", Name: "姓名", Example: "张三", Status: 1}); err != nil {
-		t.Fatal(err)
-	}
 	templateID, err := SMS().TemplateSave(ctx, &model.SmsTemplateSaveInput{Code: "notice", Name: "通知", Content: "您好 {{name}}", Signature: "测试", Status: 1})
 	if err != nil {
 		t.Fatal(err)
@@ -117,25 +114,10 @@ func TestSmsLogPhoneFilterMatchesTheMaskedNumberPostgres(t *testing.T) {
 	}
 }
 
-// 模板和变量的 ID 只能由服务端生成：负数 ID 新建的记录之后任何接口都改不了、停不了、删不了。
+// 模板的 ID 只能由服务端生成：负数 ID 新建的记录之后任何接口都改不了、停不了、删不了。
 func TestSmsSaveRejectsNegativeIDsPostgres(t *testing.T) {
 	fx := newSmsSecurityFixture(t)
 	if _, err := SMS().TemplateSave(fx.ctx, &model.SmsTemplateSaveInput{Id: -1, Code: "negative", Name: "负数", Content: "固定内容", Signature: "测试", Status: 1}); err == nil {
 		t.Fatal("a template was created with a negative id")
-	}
-	if _, err := SMS().VariableSave(fx.ctx, &model.SmsVariableSaveInput{Id: -1, Code: "negative", Name: "负数", Status: 1}); err == nil {
-		t.Fatal("a variable was created with a negative id")
-	}
-}
-
-// 启停接口和保存接口一样：被模板引用的变量不能停用，否则引用它的模板和排队中的通知短信都会失败。
-func TestSmsVariableStatusRejectsDisablingReferencedVariablesPostgres(t *testing.T) {
-	fx := newSmsSecurityFixture(t)
-	list, err := SMS().VariableList(fx.ctx, &model.SmsVariableListInput{Page: 1, PageSize: 10})
-	if err != nil || len(list.Items) != 1 {
-		t.Fatalf("variables = %+v, err = %v", list, err)
-	}
-	if err := SMS().VariableStatus(fx.ctx, []int64{list.Items[0].Id}, 2); err == nil {
-		t.Fatal("a variable referenced by a template was disabled")
 	}
 }

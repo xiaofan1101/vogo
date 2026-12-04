@@ -66,15 +66,11 @@ func TestManagedAPIConfigTokenAndPublicReadRecheckPublicationPostgres(t *testing
 				return err
 			}
 		}
-		group, err := systemservice.OpenAPIManagement().SaveGroup(ctx, model.OpenAPIGroupInput{Code: code, Name: code, Status: 1})
-		if err != nil {
-			return err
-		}
 		existing, err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: consts.DefaultTenantId, Code: systemservice.OpenAPIConfigRead}).Fields("id").Value()
 		if err != nil {
 			return err
 		}
-		registration, err := systemservice.OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{Id: existing.Int64(), Code: systemservice.OpenAPIConfigRead, Name: "Read test", GroupId: group, Status: 1, AuthMode: "token"})
+		registration, err := systemservice.OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{Id: existing.Int64(), Code: systemservice.OpenAPIConfigRead, Name: "Read test", Status: 1, AuthMode: "token"})
 		if err != nil {
 			return err
 		}
@@ -102,7 +98,7 @@ func TestManagedAPIConfigTokenAndPublicReadRecheckPublicationPostgres(t *testing
 		if result.Configurations["db.password"] != "s3cret-value" {
 			return errors.New("a managed token must receive the decrypted value of an encrypted item")
 		}
-		if _, err := systemservice.OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{Id: registration, Code: systemservice.OpenAPIConfigRead, Name: "Public test", GroupId: group, Status: 1, AuthMode: "public", OpenAPIScope: scope}); err != nil {
+		if _, err := systemservice.OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{Id: registration, Code: systemservice.OpenAPIConfigRead, Name: "Public test", Status: 1, AuthMode: "public", OpenAPIScope: scope}); err != nil {
 			return err
 		}
 		if _, err := ConfigCenter().ClientConfig(ctx, identity, input); err == nil {
@@ -132,11 +128,11 @@ func TestManagedAPIConfigTokenAndPublicReadRecheckPublicationPostgres(t *testing
 			return errors.New("public client could choose another application")
 		}
 		input.AppCode = code
-		if _, err := systemservice.OpenAPIManagement().SaveGroup(ctx, model.OpenAPIGroupInput{Id: group, Code: code, Name: code, Status: 2}); err != nil {
+		if _, err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: consts.DefaultTenantId, Id: registration}).Data(do.OpenApiRegistration{Status: 2}).Update(); err != nil {
 			return err
 		}
 		if _, err := ConfigCenter().ClientConfig(ctx, publicClient, input); err == nil {
-			return errors.New("public config read ignored group revocation")
+			return errors.New("public config read ignored registration suspension")
 		}
 		return rollback
 	})

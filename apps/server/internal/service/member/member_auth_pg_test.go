@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
@@ -194,7 +193,9 @@ func TestMemberSMSFailedAttemptsCommitAndReplayFailsPostgres(t *testing.T) {
 	memberAuthTestEnvironment(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{Host: "localhost:5178", ClientIP: fmt.Sprintf("sms-fixture-%d", f.Actor)})
-		if err := dbmodel.RequireOne(dao.TenantMemberSmsConfig.Ctx(ctx).TX(tx).Data(do.TenantMemberSmsConfig{Id: utility.GenID(), TenantId: "default", Enabled: true, AllowRegistration: true, TemplateId: 1, AllowedPrefixes: gjson.New([]string{"+86"}), ConfigVersion: 1, SecurityVersion: 1}).Insert()); err != nil {
+		sms := defaultMemberSMSSettings()
+		sms.Enabled, sms.AllowRegistration, sms.TemplateId, sms.ConfigVersion, sms.SecurityVersion = true, true, 1, 1, 1
+		if err := saveMemberSMSConfigTx(ctx, tx, "default", sms); err != nil {
 			return err
 		}
 		key, err := jobpayload.Key(ctx)

@@ -53,7 +53,6 @@ var tenantDataExportStrippedColumns = map[string]map[string]string{
 	"shared.tenant_member_operation_grant": {"proof_hash": "会员敏感操作授权凭证哈希", "session_hash": "会员敏感操作会话哈希", "target_hash": "会员敏感操作目标哈希"},
 	"shared.tenant_member_phone_identity":  {"phone_cipher": "会员手机号密文", "phone_hash": "会员手机号查找哈希"},
 	"shared.tenant_member_qr_session":      {"completion_challenge": "扫码登录完成校验值", "poll_proof_hash": "扫码登录轮询凭证哈希", "scan_ticket_hash": "扫码登录票据哈希"},
-	"shared.tenant_member_sms_budget":      {"bucket_key_hash": "短信限额计数键哈希"},
 	"shared.tenant_member_sms_challenge": {
 		"browser_challenge": "短信验证浏览器校验值",
 		"operation_hash":    "短信验证操作哈希",
@@ -67,7 +66,6 @@ var tenantDataExportStrippedColumns = map[string]map[string]string{
 
 // tenantDataExportAllowedColumns 是名字命中上面的规则、但内容不是秘密的列（表 → 列 → 保留原因），导出时原样保留。
 var tenantDataExportAllowedColumns = map[string]map[string]string{
-	"public.tenant_quota":                    {"quota_key": "配额项编码"},
 	"shared.admin_notice":                    {"source_key": "公告来源编码", "delivery_settings": "公告投递渠道和短信模板变量"},
 	"shared.admin_user":                      {"mfa_enabled_at": "启用两步验证的时间", "mfa_last_used_step": "两步验证防重放计数", "must_change_password": "是否须修改密码的标志"},
 	"shared.agent_node":                      {"token_id": "节点凭据的公开编号", "credential_expires_at": "节点凭据到期时间"},

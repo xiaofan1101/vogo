@@ -59,15 +59,11 @@ func TestManagedAPIJobTriggerIsIdempotentAndRechecksRevocationPostgres(t *testin
 				return err
 			}
 		}
-		group, err := systemservice.OpenAPIManagement().SaveGroup(ctx, model.OpenAPIGroupInput{Code: code, Name: code, Status: 1})
-		if err != nil {
-			return err
-		}
 		existing, err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: consts.DefaultTenantId, Code: systemservice.OpenAPIJobTrigger}).Fields("id").Value()
 		if err != nil {
 			return err
 		}
-		if _, err := systemservice.OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{Id: existing.Int64(), GroupId: group, Code: systemservice.OpenAPIJobTrigger, Name: "Job trigger", AuthMode: "token", Status: 1}); err != nil {
+		if _, err := systemservice.OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{Id: existing.Int64(), Code: systemservice.OpenAPIJobTrigger, Name: "Job trigger", AuthMode: "token", Status: 1}); err != nil {
 			return err
 		}
 		tokenID, token, err := systemservice.OpenAPIManagement().SaveToken(ctx, model.OpenAPITokenInput{Name: code, RoleId: role, Status: 1, OpenAPIScope: model.OpenAPIScope{JobId: job}})

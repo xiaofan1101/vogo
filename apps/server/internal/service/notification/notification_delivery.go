@@ -103,9 +103,6 @@ func validateNoticeExternalSettingsTx(ctx context.Context, tx gdb.TX, tenant str
 			if template.Id == 0 {
 				return inputerror.Invalid("请选择当前租户有效的短信模板")
 			}
-			if err := smsservice.ValidateSmsTemplateVariablesTx(ctx, tx, tenant, template.Content, true); err != nil {
-				return err
-			}
 			if _, _, err := smsservice.RenderSmsTemplate(template.Content, settings.SMSVariables); err != nil {
 				return err
 			}

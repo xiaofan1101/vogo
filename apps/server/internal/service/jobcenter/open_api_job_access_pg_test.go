@@ -34,7 +34,7 @@ func insertDeptsTx(ctx context.Context, tx gdb.TX, actor int64) (int64, int64, e
 }
 
 type openAPIJobFixture struct {
-	group, registration, role                              int64
+	registration, role                                     int64
 	scriptOther, scriptOwn, httpOwn, httpOther, unassigned int64
 }
 
@@ -64,10 +64,6 @@ func prepareOpenAPIJobFixtureTx(ctx context.Context, tx gdb.TX, f bizfixture.Fix
 	if _, err = dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: fixture.role, TenantId: consts.DefaultTenantId, Name: "r7e token role", Code: fmt.Sprintf("r7e-token-%d", fixture.role), Status: 1, ApiPermissions: gjson.New([]string{systemservice.OpenAPIJobTrigger})}).Insert(); err != nil {
 		return fixture, err
 	}
-	// 分组用超级管理员身份创建，之后切换为只有本部门数据范围的操作人。
-	if fixture.group, err = systemservice.OpenAPIManagement().SaveGroup(ctx, model.OpenAPIGroupInput{Code: fmt.Sprintf("r7e-%d", fixture.role), Name: "r7e", Status: 1}); err != nil {
-		return fixture, err
-	}
 	existing, err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: consts.DefaultTenantId, Code: systemservice.OpenAPIJobTrigger}).Fields("id").Value()
 	if err != nil {
 		return fixture, err
@@ -78,7 +74,7 @@ func prepareOpenAPIJobFixtureTx(ctx context.Context, tx gdb.TX, f bizfixture.Fix
 
 func publishJobTrigger(ctx context.Context, fixture *openAPIJobFixture, jobID int64) error {
 	id, err := systemservice.OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{
-		Id: fixture.registration, GroupId: fixture.group, Code: systemservice.OpenAPIJobTrigger, Name: "r7e public trigger",
+		Id: fixture.registration, Code: systemservice.OpenAPIJobTrigger, Name: "r7e public trigger",
 		AuthMode: "public", Status: 1, OpenAPIScope: model.OpenAPIScope{JobId: jobID, NamespaceScopes: []string{}},
 	})
 	if err == nil {

@@ -11,12 +11,6 @@ export namespace SmsApi {
     requestId?: string;
   }
 
-  export interface VariableListParams extends ListDateParams {
-    keyword?: string;
-    status?: number;
-    example?: string;
-  }
-
   export interface TemplateListParams extends ListDateParams {
     keyword?: string;
     status?: number;
@@ -31,15 +25,6 @@ export namespace SmsApi {
     content: string;
     providerTemplateId: string;
     signature: string;
-    status: number;
-    remark: string;
-  }
-
-  export interface VariableItem extends AuditInfo {
-    id: string;
-    code: string;
-    name: string;
-    example: string;
     status: number;
     remark: string;
   }
@@ -78,25 +63,6 @@ export function deleteSmsTemplateApi(ids: string[]) {
 
 export function setSmsTemplateStatusApi(ids: string[], status: number) {
   return requestClient.post('/admin/sms/template/status', { ids, status });
-}
-
-export function getSmsVariableListApi(params: SmsApi.VariableListParams) {
-  return requestClient.get<{ items: SmsApi.VariableItem[]; total: number }>(
-    '/admin/sms/variable/list',
-    { params },
-  );
-}
-
-export function saveSmsVariableApi(data: Partial<SmsApi.VariableItem>) {
-  return requestClient.post<{ id: string }>('/admin/sms/variable/save', data);
-}
-
-export function deleteSmsVariableApi(ids: string[]) {
-  return requestClient.post('/admin/sms/variable/delete', { ids });
-}
-
-export function setSmsVariableStatusApi(ids: string[], status: number) {
-  return requestClient.post('/admin/sms/variable/status', { ids, status });
 }
 
 export function previewSmsApi(templateId: string, variables: Record<string, string>) {

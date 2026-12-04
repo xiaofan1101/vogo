@@ -67,7 +67,6 @@ func TestEditableBinaryStatusRequestsAreBatchNative(t *testing.T) {
 		monitor.AlertRuleStatusReq{},
 		monitor.CronStatusReq{},
 		sms.TemplateStatusReq{},
-		sms.VariableStatusReq{},
 		system.DeptStatusReq{},
 		system.DictDataStatusReq{},
 		system.DictTypeStatusReq{},

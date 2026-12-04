@@ -29,7 +29,7 @@ var tenantSoftDeleteTables = map[string]bool{
 	"job_definition": true, "job_dependency": true, "job_execution": true,
 	"job_execution_attempt": true, "job_execution_shard": true, "job_log_chunk": true,
 	"monitor_alert_incident": true, "monitor_alert_rule": true, "sms_template": true,
-	"sms_variable": true, "sys_attachment": true, "sys_config": true, "sys_cron": true,
+	"sys_attachment": true, "sys_config": true, "sys_cron": true,
 	"sys_dict_data": true, "sys_dict_type": true, "sys_export_task": true,
 	"tenant_member": true, "tenant_member_group": true, "tenant_member_group_menu": true,
 	"tenant_member_level": true, "tenant_member_menu": true, "tenant_member_notice": true,

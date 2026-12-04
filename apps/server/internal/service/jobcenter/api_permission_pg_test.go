@@ -26,7 +26,7 @@ func TestTriggerRechecksRoleAfterCredentialAuthenticationPostgres(t *testing.T) 
 	s := JobCenter()
 	rollback := errors.New("rollback trigger permission fixtures")
 	err := s.withTenant(context.Background(), consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
-		role, job, env, group, registration, token := utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID()
+		role, job, env, registration, token := utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID()
 		key := fmt.Sprintf("api-test-%d", token)
 		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: role, TenantId: consts.DefaultTenantId, Name: "Trigger regression", Code: fmt.Sprintf("trigger-%d", role), Status: 1, ApiPermissions: gjson.New([]string{systemservice.OpenAPIJobTrigger})}).Insert(); err != nil {
 			return err
@@ -39,8 +39,7 @@ func TestTriggerRechecksRoleAfterCredentialAuthenticationPostgres(t *testing.T) 
 			data  any
 		}{
 			{dao.AgentRuntimeEnvironment.Table(), do.AgentRuntimeEnvironment{Id: env, TenantId: consts.DefaultTenantId, Code: key, Name: "API test", Status: "enabled"}},
-			{dao.OpenApiGroup.Table(), do.OpenApiGroup{Id: group, TenantId: consts.DefaultTenantId, Code: key, Name: "API test", Status: 1}},
-			{dao.OpenApiRegistration.Table(), do.OpenApiRegistration{Id: registration, TenantId: consts.DefaultTenantId, Code: systemservice.OpenAPIJobTrigger, Name: "Trigger", GroupId: group, Status: 1, AuthMode: "token", PublicKey: key}},
+			{dao.OpenApiRegistration.Table(), do.OpenApiRegistration{Id: registration, TenantId: consts.DefaultTenantId, Code: systemservice.OpenAPIJobTrigger, Name: "Trigger", Status: 1, AuthMode: "token", PublicKey: key}},
 			{dao.OpenApiToken.Table(), do.OpenApiToken{Id: token, TenantId: consts.DefaultTenantId, TokenKey: key, Name: "test", SecretHash: "unusable-test-hash", RoleId: role, Status: 1, JobId: job}},
 		} {
 			if _, err := tx.Model(fixture.table).Ctx(ctx).Data(fixture.data).Insert(); err != nil {

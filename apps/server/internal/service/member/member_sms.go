@@ -11,7 +11,6 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/os/gtime"
-	"github.com/gogf/gf/v2/util/gconv"
 
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
@@ -55,22 +54,21 @@ func memberSMSTemplate(content string) bool {
 	return len(variables) == 1 && variables[0] == "code"
 }
 
-// A tenant configuration lock serializes reservations. The database counters survive Redis restarts.
-func memberSMSBudgetTx(ctx context.Context, tx gdb.TX, tenant, kind, key string, start, expiry time.Time, limit int) (entity.TenantMemberSmsBudget, error) {
-	var budget entity.TenantMemberSmsBudget
-	_, err := tx.ExecContext(ctx, `INSERT INTO tenant_member_sms_budget(id,tenant_id,bucket_kind,bucket_key_hash,window_start,expires_at) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(tenant_id,bucket_kind,bucket_key_hash,window_start) DO NOTHING`, utility.GenID(), tenant, kind, key, start, expiry)
-	if err != nil {
-		return budget, err
+// memberSMSVerifyFailureLimit 是同一号码每小时最多输错验证码的次数；每个验证码本身另有最多输错次数。
+const memberSMSVerifyFailureLimit = 30
+
+// memberAuthSMSRequestPrefix 是会员验证码短信在发送记录里的请求编号前缀（smsservice.SystemSmsRequestID("auth", ...)）。
+const memberAuthSMSRequestPrefix = "sys:auth:"
+
+// countMemberAuthSMSTx 数 since 之后发出的会员验证码短信；smsPhoneHash 不为空时只数发到这个号码的。
+// 发送额度直接按短信发送记录统计，不另设计数表；调用方持有租户的会员认证锁，并发发送按顺序计数。
+func countMemberAuthSMSTx(ctx context.Context, tx gdb.TX, tenant, smsPhoneHash string, since time.Time) (int, error) {
+	query := dao.SmsSendLog.Ctx(ctx).TX(tx).Where(do.SmsSendLog{TenantId: tenant}).
+		WhereLike("request_id", memberAuthSMSRequestPrefix+"%").WhereGTE("created_at", gtime.New(since))
+	if smsPhoneHash != "" {
+		query = query.Where(do.SmsSendLog{PhoneHash: smsPhoneHash})
 	}
-	err = dao.TenantMemberSmsBudget.Ctx(ctx).TX(tx).Where(do.TenantMemberSmsBudget{TenantId: tenant, BucketKind: kind, BucketKeyHash: key, WindowStart: gtime.New(start)}).Fields("id,reserved_count,generation,last_sent_at").LockUpdate().Scan(&budget)
-	if err != nil {
-		return budget, err
-	}
-	if budget.Id == 0 || budget.ReservedCount >= int64(limit) {
-		return budget, memberAuthError("sms_rate_limited")
-	}
-	err = dbmodel.RequireOne(dao.TenantMemberSmsBudget.Ctx(ctx).TX(tx).Where(do.TenantMemberSmsBudget{TenantId: tenant, Id: budget.Id, ReservedCount: budget.ReservedCount}).Data(do.TenantMemberSmsBudget{ReservedCount: budget.ReservedCount + 1}).Update())
-	return budget, err
+	return query.Count()
 }
 
 type memberSMSSender func(context.Context, smsservice.SmsPreparedSend, string, model.NotificationChannelInput, time.Duration) (string, error)
@@ -134,7 +132,7 @@ func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, 
 	var resendIntervalSeconds int
 	skip := false
 	err = withMemberAuthTenant(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
-		cfg, err := memberSMSConfigTx(ctx, tx, tenant, true)
+		cfg, err := memberSMSConfigTx(ctx, tx, tenant)
 		if err != nil {
 			return err
 		}
@@ -144,7 +142,7 @@ func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, 
 		resendIntervalSeconds = cfg.ResendIntervalSeconds
 		allowed := false
 		if cfg.AllowedPrefixes != nil {
-			for _, prefix := range gconv.Strings(cfg.AllowedPrefixes.Array()) {
+			for _, prefix := range cfg.AllowedPrefixes {
 				if strings.HasPrefix(phone, prefix) {
 					allowed = true
 					break
@@ -197,8 +195,6 @@ func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, 
 			return memberAuthError("invalid_sms_template")
 		}
 		now := time.Now().UTC()
-		hour := now.Truncate(time.Hour)
-		day := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 		var latest entity.TenantMemberSmsChallenge
 		if err := dao.TenantMemberSmsChallenge.Ctx(ctx).TX(tx).Where(do.TenantMemberSmsChallenge{TenantId: tenant, PhoneHash: phoneHash}).Fields("id,generation,created_at").Order("created_at DESC,id DESC").Limit(1).Scan(&latest); err != nil && !dbmodel.IsNoRows(err) {
 			return err
@@ -206,16 +202,22 @@ func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, 
 		if latest.Id > 0 && latest.CreatedAt != nil && now.Sub(latest.CreatedAt.Time) < time.Duration(cfg.ResendIntervalSeconds)*time.Second {
 			return memberAuthError("sms_rate_limited")
 		}
+		// 发送额度按过去 1 小时、过去 24 小时的发送记录统计；发送失败或结果未知的也计入，不退还。
+		smsPhoneHash := smsservice.HashSMSPhone(key, phone)
 		for _, budget := range []struct {
-			kind, key     string
-			start, expiry time.Time
-			limit         int
-		}{{"phone-hour", phoneHash, hour, hour.Add(time.Hour), cfg.HourLimit}, {"phone-day", phoneHash, day, day.Add(24 * time.Hour), cfg.DayLimit}, {"tenant-day", memberoauth.Hash(tenant), day, day.Add(24 * time.Hour), cfg.TenantDayLimit}} {
-			if _, err := memberSMSBudgetTx(ctx, tx, tenant, budget.kind, budget.key, budget.start, budget.expiry, budget.limit); err != nil {
+			phoneHash string
+			since     time.Time
+			limit     int
+		}{{smsPhoneHash, now.Add(-time.Hour), cfg.HourLimit}, {smsPhoneHash, now.Add(-24 * time.Hour), cfg.DayLimit}, {"", now.Add(-24 * time.Hour), cfg.TenantDayLimit}} {
+			sent, err := countMemberAuthSMSTx(ctx, tx, tenant, budget.phoneHash, budget.since)
+			if err != nil {
 				return err
 			}
+			if sent >= budget.limit {
+				return memberAuthError("sms_rate_limited")
+			}
 		}
-		// The config row lock prevents another sender from advancing this tenant's generation concurrently.
+		// 事务开头已持有租户的会员认证锁，同一租户的发送按顺序推进 generation。
 		generation := latest.Generation + 1
 		if _, err := dao.TenantMemberSmsChallenge.Ctx(ctx).TX(tx).Where(do.TenantMemberSmsChallenge{TenantId: tenant, PhoneHash: phoneHash, Purpose: in.Purpose}).WhereIn("status", []string{"active", "verified"}).Data(do.TenantMemberSmsChallenge{Status: "expired", CodeMac: "", OperationHash: "", PhoneCipher: ""}).Update(); err != nil {
 			return err
@@ -319,7 +321,7 @@ func (s *sMemberAuth) SMSVerify(ctx context.Context, in model.MemberSMSVerifyInp
 	var source memberSessionSource
 	var failure error
 	err = withMemberAuthTenant(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
-		cfg, err := memberSMSConfigTx(ctx, tx, tenant, true)
+		cfg, err := memberSMSConfigTx(ctx, tx, tenant)
 		if err != nil {
 			return err
 		}
@@ -345,11 +347,10 @@ func (s *sMemberAuth) SMSVerify(ctx context.Context, in model.MemberSMSVerifyInp
 			}
 		}
 		if !memberoauth.Equal(c.CodeMac, memberSMSMAC(key, c, in.Code)) {
-			now := time.Now().UTC()
-			_, budgetErr := memberSMSBudgetTx(ctx, tx, tenant, "verify-failure", c.PhoneHash, now.Truncate(time.Hour), now.Truncate(time.Hour).Add(time.Hour), 30)
-			if budgetErr != nil {
-				if budgetErr.Error() != "sms_rate_limited" {
-					return budgetErr
+			// 同一号码每小时输错的次数记在 Redis；Redis 重启清零也无妨，每个验证码本身最多只能输错 MaxAttempts 次。
+			if rateErr := memberAuthRate(ctx, tenant, "sms-verify-failure", c.PhoneHash, memberSMSVerifyFailureLimit, 3600); rateErr != nil {
+				if rateErr.Error() != "auth_rate_limited" {
+					return rateErr
 				}
 				failure = memberAuthError("sms_rate_limited")
 				return nil

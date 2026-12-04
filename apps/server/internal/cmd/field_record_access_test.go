@@ -24,7 +24,6 @@ var recordsWithoutRowScope = map[string]string{
 	"member:notice":             "会员公告是租户级配置",
 	"monitor:alert-rule":        "监控告警规则是租户级配置",
 	"sms:template":              "短信模板是租户级配置",
-	"sms:variable":              "短信变量是租户级配置",
 	"system:cron":               "定时任务是租户级配置",
 	"system:dict-data":          "字典是租户级配置",
 	"system:dict-type":          "字典是租户级配置",

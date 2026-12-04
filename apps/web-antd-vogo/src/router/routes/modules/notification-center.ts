@@ -37,12 +37,6 @@ const routes: RouteRecordRaw[] = [
             component: () => import('#/views/notification-center/sms-template.vue'),
             meta: { title: 'navigation.SmsTemplate', icon: 'lucide:message-square-text' },
           },
-          {
-            name: 'SmsVariable',
-            path: '/notification-center/templates/variables',
-            component: () => import('#/views/notification-center/sms-variable.vue'),
-            meta: { title: 'navigation.SmsVariable', icon: 'lucide:braces' },
-          },
         ],
       },
       {

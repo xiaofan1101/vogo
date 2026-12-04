@@ -170,7 +170,7 @@ func (s *sMemberAuth) cleanupAuth(ctx context.Context, tenant string) error {
 		dayAgo := gtime.New(time.Now().Add(-24 * time.Hour))
 		for _, q := range []*gdb.Model{
 			dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx), dao.TenantMemberQrSession.Ctx(ctx).TX(tx),
-			dao.TenantMemberSmsChallenge.Ctx(ctx).TX(tx), dao.TenantMemberSmsBudget.Ctx(ctx).TX(tx),
+			dao.TenantMemberSmsChallenge.Ctx(ctx).TX(tx),
 			dao.TenantMemberOperationGrant.Ctx(ctx).TX(tx),
 		} {
 			q = q.Where("tenant_id", tenant).WhereLT("expires_at", dayAgo)

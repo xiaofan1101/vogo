@@ -5,19 +5,16 @@ import (
 	"encoding/json"
 	"errors"
 	"sort"
-	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemservice "vogo/internal/service/system"
-	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
 )
@@ -54,8 +51,6 @@ func (s *sDeletedData) mutatePublic(ctx context.Context, input *model.DeletedDat
 			switch resource.Table {
 			case "tenant_package":
 				fields += ",d.max_users,d.max_storage,d.monthly_price_cents,d.menu_ids"
-			case "tenant_quota":
-				fields += ",d.tenant_id,d.quota_value,d.quota_key"
 			}
 			rows, err := deletedDataQuery(ctx, tx, resource, scope).WhereIn("d.id", keys).Fields(fields).Order("d.id ASC").LockUpdate().All()
 			if err != nil {
@@ -131,9 +126,6 @@ func restorePublicDeletedRowTx(ctx context.Context, tx gdb.TX, table string, row
 	switch table {
 	case "tenant_package":
 		query = `UPDATE public.tenant_package SET deleted_at=NULL, deleted_by=NULL, updated_by=$1, updated_at=now(), status=2 WHERE id=$2 AND deleted_at IS NOT NULL`
-	case "tenant_quota":
-		query = `UPDATE public.tenant_quota SET deleted_at=NULL, deleted_by=NULL, updated_by=$1, updated_at=now() WHERE id=$2 AND tenant_id=$3 AND deleted_at IS NOT NULL`
-		args = append(args, row["tenant_id"].String())
 	default:
 		return inputerror.Invalid("该平台资源不允许通用恢复")
 	}
@@ -147,11 +139,6 @@ func restorePublicDeletedRowTx(ctx context.Context, tx gdb.TX, table string, row
 	}
 	if n != 1 {
 		return inputerror.Invalid("记录状态已变化")
-	}
-	if table == "tenant_quota" {
-		// 恢复的配额可能是限流倍率：提交后立即失效本进程缓存，与配额编辑一致。
-		tenantID := row["tenant_id"].String()
-		tenancy.AfterCommit(ctx, func(context.Context) { tenantruntime.Service().InvalidateRateLimitScale(tenantID) })
 	}
 	return nil
 }
@@ -183,31 +170,5 @@ func validatePublicDeletedRestorationTx(ctx context.Context, tx gdb.TX, table st
 		}
 		return nil
 	}
-	tenant, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: row["tenant_id"].String(), Status: consts.TenantStatusEnabled}).Fields("id,package_id,archive_status").LockUpdate().One()
-	if err != nil {
-		return err
-	}
-	if tenant.IsEmpty() || tenant["archive_status"].String() != "active" {
-		return inputerror.Invalid("所属租户不可用或已归档")
-	}
-	if table == "tenant_quota" {
-		return tenantruntime.ValidateQuotaValue(row["quota_key"].String(), row["quota_value"].Int64())
-	}
-	if row["expire_at"].IsNil() || !row["expire_at"].Time().After(time.Now()) || row["start_at"].Time().After(row["expire_at"].Time()) {
-		return inputerror.Invalid("订阅已过期或有效期无效")
-	}
-	if row["status"].String() != "active" {
-		return inputerror.Invalid("只能恢复仍在有效期内的活动订阅")
-	}
-	if tenant["package_id"].String() != row["package_id"].String() {
-		return inputerror.Invalid("租户当前套餐已变化，不能恢复旧订阅")
-	}
-	item, err := dbmodel.PublicTX(ctx, tx, dao.TenantPackage).Where(do.TenantPackage{Id: row["package_id"].String(), Status: 1}).Fields("id").LockUpdate().One()
-	if err != nil {
-		return err
-	}
-	if item.IsEmpty() {
-		return inputerror.Invalid("订阅套餐不存在或已停用")
-	}
-	return nil
+	return inputerror.Invalid("该平台资源不允许通用恢复")
 }

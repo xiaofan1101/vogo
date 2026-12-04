@@ -397,18 +397,8 @@ func TestDeletedUserRestoreRespectsQuotaPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		override, err := dbmodel.PublicTX(ctx, tx, dao.TenantQuota).Where(do.TenantQuota{TenantId: consts.DefaultTenantId, QuotaKey: "max_users"}).One()
-		if err != nil {
+		if _, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: consts.DefaultTenantId}).Data(do.Tenant{QuotaMaxUsers: usage}).Update(); err != nil {
 			return err
-		}
-		if override.IsEmpty() {
-			if _, err := dbmodel.PublicTX(ctx, tx, dao.TenantQuota).Data(do.TenantQuota{Id: fmt.Sprint(utility.GenID()), TenantId: consts.DefaultTenantId, QuotaKey: "max_users", QuotaValue: usage}).Insert(); err != nil {
-				return err
-			}
-		} else {
-			if _, err := dbmodel.PublicTX(ctx, tx, dao.TenantQuota).Where(do.TenantQuota{Id: override["id"].String()}).Data(do.TenantQuota{QuotaValue: usage}).Update(); err != nil {
-				return err
-			}
 		}
 		if err := DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:user", Ids: []int64{f.User}}); err == nil || !strings.Contains(err.Error(), "配额") {
 			return fmt.Errorf("restoration ignored quota: %v", err)

@@ -26,10 +26,10 @@ import (
 )
 
 type managedAPIFixture struct {
-	tenant                                            string
-	actor, role, app, env, group, registration, token int64
-	scope                                             model.OpenAPIScope
-	plain                                             string
+	tenant                                     string
+	actor, role, app, env, registration, token int64
+	scope                                      model.OpenAPIScope
+	plain                                      string
 }
 
 func withManagedAPIFixture(t *testing.T, run func(context.Context, gdb.TX, *managedAPIFixture) error) {
@@ -58,7 +58,7 @@ func withManagedAPIFixture(t *testing.T, run func(context.Context, gdb.TX, *mana
 			}
 		}
 		// 签发开放 API 访问能力要求操作人自己有对应的后台业务权限。
-		for _, code := range []string{"open-api:group:manage", "open-api:api:manage", "open-api:api:publish", "open-api:token:manage", "config-center:release:list", "config-center:secret:read", "job-center:job:trigger"} {
+		for _, code := range []string{"open-api:api:manage", "open-api:api:publish", "open-api:token:manage", "config-center:release:list", "config-center:secret:read", "job-center:job:trigger"} {
 			id := utility.GenID()
 			if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{Id: id, TenantId: f.tenant, Name: code, Title: code, AuthCode: code, Type: 3, Status: 1, Pid: 0, Level: 1, TreePath: "0/"}).Insert(); err != nil {
 				return err
@@ -73,11 +73,7 @@ func withManagedAPIFixture(t *testing.T, run func(context.Context, gdb.TX, *mana
 }
 func (f *managedAPIFixture) register(ctx context.Context) error {
 	var err error
-	f.group, err = OpenAPIManagement().SaveGroup(ctx, model.OpenAPIGroupInput{Code: "testing", Name: "Test", Status: 1})
-	if err != nil {
-		return err
-	}
-	f.registration, err = OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{GroupId: f.group, Code: OpenAPIConfigRead, Name: "Read", AuthMode: "token", Status: 1})
+	f.registration, err = OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{Code: OpenAPIConfigRead, Name: "Read", AuthMode: "token", Status: 1})
 	return err
 }
 func (f *managedAPIFixture) issue(ctx context.Context) error {
@@ -140,9 +136,6 @@ func TestManagedAPITokenRegistrationRevocationAndIsolationPostgres(t *testing.T)
 		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIConfigRead, f.plain, ""); err == nil {
 			return errors.New("expired token accepted")
 		}
-		if err := OpenAPIManagement().DeleteGroup(ctx, f.group); err == nil {
-			return errors.New("referenced group deleted")
-		}
 		// Cross-tenant identifiers must fail without mutating foreign records.
 		in := model.OpenAPITokenInput{Name: "Cross tenant", RoleId: 1, Status: 1, OpenAPIScope: f.scope}
 		if _, _, err := OpenAPIManagement().SaveToken(ctx, in); err == nil {
@@ -173,12 +166,12 @@ func TestManagedAPITokenRegistrationRevocationAndIsolationPostgres(t *testing.T)
 		return nil
 	})
 }
-func TestManagedAPIPublicScopeAndGroupRevocationPostgres(t *testing.T) {
+func TestManagedAPIPublicScopeAndSuspensionPostgres(t *testing.T) {
 	withManagedAPIFixture(t, func(ctx context.Context, tx gdb.TX, f *managedAPIFixture) error {
 		if err := f.register(ctx); err != nil {
 			return fmt.Errorf("register API: %w", err)
 		}
-		input := model.OpenAPIRegistrationInput{Id: f.registration, GroupId: f.group, Code: OpenAPIConfigRead, Name: "Public read", AuthMode: "public", Status: 1, OpenAPIScope: f.scope}
+		input := model.OpenAPIRegistrationInput{Id: f.registration, Code: OpenAPIConfigRead, Name: "Public read", AuthMode: "public", Status: 1, OpenAPIScope: f.scope}
 		wildcard := input
 		wildcard.NamespaceScopes = []string{"*"}
 		if _, err := OpenAPIManagement().SaveAPI(ctx, wildcard); err == nil {
@@ -210,20 +203,18 @@ func TestManagedAPIPublicScopeAndGroupRevocationPostgres(t *testing.T) {
 		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIConfigRaw, "", key); err == nil {
 			return errors.New("public locator granted another API")
 		}
-		if _, err := OpenAPIManagement().SaveGroup(ctx, model.OpenAPIGroupInput{Id: f.group, Code: "renamed", Name: "Renamed", Status: 2}); err != nil {
+		input.Status = 2
+		if _, err := OpenAPIManagement().SaveAPI(ctx, input); err != nil {
 			return err
 		}
 		if _, err := RefreshManagedOpenAPIAccessTx(ctx, tx, access, OpenAPIConfigRead); err == nil {
-			return errors.New("public call survived group suspension")
+			return errors.New("public call survived registration suspension")
 		}
 		if err := OpenAPIManagement().DeleteAPI(ctx, f.registration); err != nil {
 			return err
 		}
 		if _, err := AuthorizeManagedOpenAPI(ctx, OpenAPIConfigRead, "", key); err == nil {
 			return errors.New("unregistered public address accepted")
-		}
-		if err := OpenAPIManagement().DeleteGroup(ctx, f.group); err != nil {
-			return err
 		}
 		return nil
 	})
@@ -237,7 +228,7 @@ func TestManagedAPISuspensionStillWorksAfterBusinessScopeRevocationPostgres(t *t
 		if err := f.issue(ctx); err != nil {
 			return err
 		}
-		publication := model.OpenAPIRegistrationInput{Id: f.registration, GroupId: f.group, Code: OpenAPIConfigRead, Name: "Public", AuthMode: "public", Status: 1, OpenAPIScope: f.scope}
+		publication := model.OpenAPIRegistrationInput{Id: f.registration, Code: OpenAPIConfigRead, Name: "Public", AuthMode: "public", Status: 1, OpenAPIScope: f.scope}
 		if _, err := OpenAPIManagement().SaveAPI(ctx, publication); err != nil {
 			return err
 		}
@@ -259,36 +250,6 @@ func TestManagedAPISuspensionStillWorksAfterBusinessScopeRevocationPostgres(t *t
 		publication.Status = 1
 		if _, err := OpenAPIManagement().SaveAPI(ctx, publication); err == nil {
 			return errors.New("re-enabled public API with inactive business scope")
-		}
-		return nil
-	})
-}
-
-func TestManagedAPIGroupCannotBypassPublicPublicationPermissionPostgres(t *testing.T) {
-	withManagedAPIFixture(t, func(ctx context.Context, tx gdb.TX, f *managedAPIFixture) error {
-		if err := f.register(ctx); err != nil {
-			return err
-		}
-		if _, err := OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{Id: f.registration, GroupId: f.group, Code: OpenAPIConfigRead, Name: "Public", AuthMode: "public", Status: 1, OpenAPIScope: f.scope}); err != nil {
-			return err
-		}
-		group := model.OpenAPIGroupInput{Id: f.group, Code: "testing", Name: "Test", Status: 2}
-		if _, err := OpenAPIManagement().SaveGroup(ctx, group); err != nil {
-			return err
-		}
-		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: f.tenant, AuthCode: "open-api:api:publish"}).Data(do.AdminMenu{Status: 2}).Update(); err != nil {
-			return err
-		}
-		group.Status = 1
-		if _, err := OpenAPIManagement().SaveGroup(ctx, group); gerror.Code(err).Code() != consts.CodeNoPermission {
-			return errors.New("group manager re-published a public API without publication permission")
-		}
-		status, err := dao.OpenApiGroup.Ctx(ctx).TX(tx).Where(do.OpenApiGroup{Id: f.group, TenantId: f.tenant}).Fields("status").Value()
-		if err != nil {
-			return err
-		}
-		if status.Int() != 2 {
-			return errors.New("denied group update changed publication status")
 		}
 		return nil
 	})

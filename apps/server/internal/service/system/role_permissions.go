@@ -156,8 +156,6 @@ var roleReadActions = map[string]bool{
 	"sms:log:list":                             true,
 	"sms:template:deleted:list":                true,
 	"sms:template:list":                        true,
-	"sms:variable:deleted:list":                true,
-	"sms:variable:list":                        true,
 	"system:attachment:deleted:list":           true,
 	"system:attachment:list":                   true,
 	"system:config:list":                       true,
@@ -192,7 +190,6 @@ var roleReadActions = map[string]bool{
 	"tenant:package:deleted:list":              true,
 	"tenant:package:detail":                    true,
 	"tenant:package:list":                      true,
-	"tenant:quota:deleted:list":                true,
 	"tenant:renew-record:list":                 true,
 	"tenant:stats":                             true,
 }

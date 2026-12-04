@@ -29,7 +29,7 @@ func memberVerifiedSMSTx(ctx context.Context, tx gdb.TX, tenant string, id int64
 	if c.Status != "verified" || !memberoauth.ValidChallenge(grant) || !memberoauth.Equal(c.OperationHash, memberoauth.Hash(grant)) {
 		return c, private, memberAuthError("sms_code_invalid_or_expired")
 	}
-	cfg, err := memberSMSConfigTx(ctx, tx, tenant, false)
+	cfg, err := memberSMSConfigTx(ctx, tx, tenant)
 	if err != nil {
 		return c, private, err
 	}
@@ -98,7 +98,7 @@ func (s *sMemberAuth) SMSRegister(ctx context.Context, in model.MemberSMSConfirm
 	var version int64
 	var source memberSessionSource
 	err = withMemberAuthTenant(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
-		cfg, err := memberSMSConfigTx(ctx, tx, tenant, true)
+		cfg, err := memberSMSConfigTx(ctx, tx, tenant)
 		if err != nil {
 			return err
 		}
@@ -168,7 +168,7 @@ func (s *sMemberAuth) PhoneChange(ctx context.Context, in model.MemberCredential
 	}
 	err := withMemberAuthTenant(ctx, a.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		// Shared ordering with SMS send/verification: configuration, challenge, member, identity.
-		if _, err := memberSMSConfigTx(ctx, tx, a.TenantId, true); err != nil {
+		if _, err := memberSMSConfigTx(ctx, tx, a.TenantId); err != nil {
 			return err
 		}
 		var challenge entity.TenantMemberSmsChallenge

@@ -39,23 +39,3 @@ func TestMissingSingleRecordsReturnBusinessErrorsPostgres(t *testing.T) {
 		})
 	}
 }
-
-func TestMissingDeletesAreIdempotentPostgres(t *testing.T) {
-	tenantID := pgtest.NewTenant(t)
-	missingID := utility.GenID()
-	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID})
-	for _, test := range []struct {
-		name string
-		run  func(context.Context) error
-	}{
-
-		{"sms variable", func(ctx context.Context) error { return SMS().VariableDelete(ctx, []int64{missingID}) }},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error { return test.run(ctx) })
-			if err != nil {
-				t.Fatalf("deleting an absent record must be a no-op: %v", err)
-			}
-		})
-	}
-}

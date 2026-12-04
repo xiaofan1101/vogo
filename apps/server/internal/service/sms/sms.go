@@ -68,7 +68,7 @@ func smsInputError(message string) error {
 }
 
 // 后台手动发送的额度：同一号码每小时最多 5 条、每天最多 10 条，整个租户每天最多 1000 条。数值沿用会员验证码短信配置的默认值
-// （tenant_member_sms_config 的 hour_limit、day_limit、tenant_day_limit），按滚动窗口统计手动发送的记录。
+// （会员短信登录配置的每号码每小时、每号码每天、每租户每天上限），按滚动窗口统计手动发送的记录。
 const (
 	manualSmsPhoneHourLimit = 5
 	manualSmsPhoneDayLimit  = 10
@@ -155,9 +155,6 @@ func (s *sSMS) TemplateSave(ctx context.Context, input *model.SmsTemplateSaveInp
 		templateID = utility.GenID()
 	}
 	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		if err := ValidateSmsTemplateVariablesTx(ctx, tx, tenantID, input.Content, false); err != nil {
-			return err
-		}
 		data := do.SmsTemplate{Code: input.Code, Name: input.Name, Content: input.Content,
 			ProviderTemplateId: strings.TrimSpace(input.ProviderTemplateId), Signature: strings.TrimSpace(input.Signature),
 			Status: input.Status, Remark: input.Remark, UpdatedBy: bizctx.UserID(ctx)}
@@ -222,176 +219,6 @@ func (s *sSMS) TemplateStatus(ctx context.Context, ids []int64, status int) erro
 	})
 }
 
-func (s *sSMS) VariableList(ctx context.Context, input *model.SmsVariableListInput) (*model.SmsVariableListOutput, error) {
-	createdRange, err := listfilter.ParseListCreatedRange(input.CreatedFrom, input.CreatedTo)
-	if err != nil {
-		return nil, err
-	}
-	tenantID := bizctx.TenantIDOrDefault(ctx)
-	output := &model.SmsVariableListOutput{Items: []model.SmsVariableItem{}}
-	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		query := dao.SmsVariable.Ctx(ctx).TX(tx).Where(do.SmsVariable{TenantId: tenantID})
-		if keyword := strings.TrimSpace(input.Keyword); keyword != "" {
-			query = query.Where(fieldpolicy.KeywordSQL(ctx, "name ILIKE ? OR code ILIKE ?"), "%"+keyword+"%", "%"+keyword+"%")
-		}
-		if input.Status > 0 {
-			query = query.Where(do.SmsVariable{Status: input.Status})
-		}
-		query = createdRange.Apply(query, "created_at")
-		if input.Example != "" {
-			query = query.Where(fieldpolicy.KeywordSQL(ctx, "example ILIKE ?"), "%"+strings.TrimSpace(input.Example)+"%")
-		}
-		filters, err := listfilter.Prepare(ctx, tx, tenantID, "smsVariable", input.Filters, nil)
-		if err != nil {
-			return err
-		}
-		query = filters.Apply(query)
-		total, err := query.Count()
-		if err != nil {
-			return err
-		}
-		output.Total = total
-		if err := query.Fields("id,code,name,example,status,remark,created_by,updated_by,created_at,updated_at").Order("created_at DESC,id DESC").
-			Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&output.Items); err != nil {
-			return err
-		}
-		return audituser.FillTx(ctx, tx, tenantID, output.Items, func(item *model.SmsVariableItem) *model.AuditInfo {
-			return &item.AuditInfo
-		})
-	})
-	return output, err
-}
-
-func (s *sSMS) VariableSave(ctx context.Context, input *model.SmsVariableSaveInput) (int64, error) {
-	input.Code = strings.ToLower(strings.TrimSpace(input.Code))
-	input.Name = strings.TrimSpace(input.Name)
-	if !smsCodePattern.MatchString(input.Code) || input.Name == "" || len(input.Example) > 255 {
-		return 0, smsInputError("短信变量编码、名称或示例无效")
-	}
-	if input.Id < 0 {
-		return 0, smsInputError("短信变量 ID 无效")
-	}
-	if input.Status != consts.StatusEnabled && input.Status != consts.StatusDisabled {
-		return 0, smsInputError("短信变量状态无效")
-	}
-	tenantID := bizctx.TenantIDOrDefault(ctx)
-	variableID := input.Id
-	if variableID == 0 {
-		variableID = utility.GenID()
-	}
-	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		data := do.SmsVariable{Code: input.Code, Name: input.Name, Example: input.Example, Status: input.Status,
-			Remark: input.Remark, UpdatedBy: bizctx.UserID(ctx)}
-		if input.Id > 0 {
-			var current entity.SmsVariable
-			if err := dao.SmsVariable.Ctx(ctx).TX(tx).Where(do.SmsVariable{Id: input.Id, TenantId: tenantID}).
-				LockUpdate().Scan(&current); err != nil && !dbmodel.IsNoRows(err) {
-				return err
-			}
-			if current.Id == 0 {
-				return smsInputError("短信变量不存在")
-			}
-			if current.Code != input.Code || (current.Status == consts.StatusEnabled && input.Status == consts.StatusDisabled) {
-				referenced, err := smsVariableReferencedTx(ctx, tx, tenantID, current.Code)
-				if err != nil {
-					return err
-				}
-				if referenced {
-					return smsInputError("短信变量仍被模板引用，不能修改编码或停用")
-				}
-			}
-			result, err := dao.SmsVariable.Ctx(ctx).TX(tx).Where(do.SmsVariable{Id: input.Id, TenantId: tenantID}).Data(data).Update()
-			if err != nil {
-				return err
-			}
-			affected, _ := result.RowsAffected()
-			if affected == 0 {
-				return smsInputError("短信变量不存在")
-			}
-			return nil
-		}
-		data.Id, data.TenantId, data.CreatedBy = variableID, tenantID, bizctx.UserID(ctx)
-		_, err := dao.SmsVariable.Ctx(ctx).TX(tx).Data(data).Insert()
-		return err
-	})
-	return variableID, err
-}
-
-func (s *sSMS) VariableDelete(ctx context.Context, ids []int64) error {
-	ids, err := batchids.NormalizeInt64(ids)
-	if err != nil {
-		return err
-	}
-	tenantID := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		for _, id := range batchids.UniqueInt64s(ids) {
-			var variable entity.SmsVariable
-			if err := dao.SmsVariable.Ctx(ctx).TX(tx).Where(do.SmsVariable{Id: id, TenantId: tenantID}).
-				LockUpdate().Scan(&variable); err != nil && !dbmodel.IsNoRows(err) {
-				return err
-			}
-			if variable.Id == 0 {
-				continue
-			}
-			referenced, err := smsVariableReferencedTx(ctx, tx, tenantID, variable.Code)
-			if err != nil {
-				return err
-			}
-			if referenced {
-				return smsInputError("短信变量仍被模板引用，不能删除")
-			}
-			if _, err = dao.SmsVariable.Ctx(ctx).TX(tx).Where(do.SmsVariable{Id: id, TenantId: tenantID}).
-				Data(do.SmsVariable{DeletedBy: bizctx.UserID(ctx)}).Update(); err != nil {
-				return err
-			}
-			if _, err = dao.SmsVariable.Ctx(ctx).TX(tx).Where(do.SmsVariable{Id: id, TenantId: tenantID}).Delete(); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-}
-
-func (s *sSMS) VariableStatus(ctx context.Context, ids []int64, status int) error {
-	if status != consts.StatusEnabled && status != consts.StatusDisabled {
-		return smsInputError("短信变量状态无效")
-	}
-	ids, err := batchids.NormalizeInt64(ids)
-	if err != nil {
-		return err
-	}
-	tenantID := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		// 与保存接口一致：被模板引用的变量不能停用。锁住变量行后再检查，模板保存时也锁同一行，两者互斥。
-		if status == consts.StatusDisabled {
-			var variables []entity.SmsVariable
-			if err := dao.SmsVariable.Ctx(ctx).TX(tx).Fields("id,code").Where(do.SmsVariable{TenantId: tenantID}).WhereIn("id", ids).
-				LockUpdate().Scan(&variables); err != nil && !dbmodel.IsNoRows(err) {
-				return err
-			}
-			for _, variable := range variables {
-				referenced, err := smsVariableReferencedTx(ctx, tx, tenantID, variable.Code)
-				if err != nil {
-					return err
-				}
-				if referenced {
-					return smsInputError("短信变量仍被模板引用，不能停用：" + variable.Code)
-				}
-			}
-		}
-		result, err := dao.SmsVariable.Ctx(ctx).TX(tx).Where(do.SmsVariable{TenantId: tenantID}).WhereIn("id", ids).
-			Data(do.SmsVariable{Status: status, UpdatedBy: bizctx.UserID(ctx)}).Update()
-		if err != nil {
-			return err
-		}
-		affected, _ := result.RowsAffected()
-		if affected != int64(len(ids)) {
-			return smsInputError("部分短信变量不存在")
-		}
-		return nil
-	})
-}
-
 func SmsTemplateVariables(content string) []string {
 	result := SmsTemplateVariablesInOrder(content)
 	sort.Strings(result)
@@ -411,45 +238,6 @@ func SmsTemplateVariablesInOrder(content string) []string {
 		result = append(result, match[1])
 	}
 	return result
-}
-
-func ValidateSmsTemplateVariablesTx(ctx context.Context, tx gdb.TX, tenantID, content string, enabledOnly bool) error {
-	codes := SmsTemplateVariables(content)
-	if len(codes) == 0 {
-		return nil
-	}
-	query := dao.SmsVariable.Ctx(ctx).TX(tx).Where(do.SmsVariable{TenantId: tenantID}).WhereIn("code", codes)
-	if enabledOnly {
-		query = query.Where(do.SmsVariable{Status: consts.StatusEnabled})
-	}
-	var variables []struct {
-		Code string `json:"code"`
-	}
-	if err := query.Fields("code").Order("code").LockUpdate().Scan(&variables); err != nil {
-		return err
-	}
-	if len(variables) != len(codes) {
-		return smsInputError("模板包含未登记或已停用的变量")
-	}
-	return nil
-}
-
-func smsVariableReferencedTx(ctx context.Context, tx gdb.TX, tenantID, code string) (bool, error) {
-	var templates []struct {
-		Content string `json:"content"`
-	}
-	if err := dao.SmsTemplate.Ctx(ctx).TX(tx).Fields("content").
-		Where(do.SmsTemplate{TenantId: tenantID}).Where("content LIKE ?", "%"+code+"%").Scan(&templates); err != nil {
-		return false, err
-	}
-	for _, template := range templates {
-		for _, variable := range SmsTemplateVariables(template.Content) {
-			if variable == code {
-				return true, nil
-			}
-		}
-	}
-	return false, nil
 }
 
 // smsVariableValueMaxBytes 是单个变量值的上限。
@@ -518,19 +306,12 @@ func (s *sSMS) Preview(ctx context.Context, input *model.SmsPreviewInput) (*mode
 		if template.Id == 0 {
 			return smsInputError("短信模板不存在")
 		}
+		// 没有填的变量在预览里显示为 [变量名]，提示发送时要填。
 		values := copyStringMap(input.Variables)
 		for _, code := range SmsTemplateVariables(template.Content) {
-			if _, ok := values[code]; ok {
-				continue
+			if _, ok := values[code]; !ok {
+				values[code] = "[" + code + "]"
 			}
-			var variable entity.SmsVariable
-			if err := dao.SmsVariable.Ctx(ctx).TX(tx).Where(do.SmsVariable{TenantId: tenantID, Code: code}).Scan(&variable); err != nil && !dbmodel.IsNoRows(err) {
-				return err
-			}
-			if variable.Id == 0 {
-				return smsInputError("模板包含未登记变量：" + code)
-			}
-			values[code] = variable.Example
 		}
 		rendered, variables, err := RenderSmsTemplate(template.Content, values)
 		if err != nil {
@@ -629,9 +410,6 @@ func (s *sSMS) SendForNotification(ctx context.Context, input *model.SmsSendInpu
 		}
 		if template.Id == 0 {
 			return smsInputError("短信模板不存在或已停用")
-		}
-		if err := ValidateSmsTemplateVariablesTx(ctx, tx, tenantID, template.Content, true); err != nil {
-			return err
 		}
 		rendered, _, err := RenderSmsTemplate(template.Content, prepared.Variables)
 		if err != nil {

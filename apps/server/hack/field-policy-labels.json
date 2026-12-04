@@ -1,6 +1,7 @@
 {
   "id": "记录 ID",
   "tenant_id": "租户标识",
+  "quota_overrides": "配额覆盖值",
   "identity_source_id": "企业身份源",
   "local_login_enabled": "本地密码登录",
   "terms_version": "同意的用户协议版本",

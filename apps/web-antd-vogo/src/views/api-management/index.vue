@@ -1,25 +1,23 @@
 <script setup lang="ts">
-import type { APIGroup, APIOption, APIRegistration, APIScope, APIToken } from '#/api/open-api';
+import type { APIOption, APIRegistration, APIScope, APIToken } from '#/api/open-api';
 
 import { computed, onDeactivated, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
 import { useAccess } from '@vben/access';
 import { IconifyIcon } from '@vben/icons';
+import { preferences } from '@vben/preferences';
 
 import { message, Modal } from 'ant-design-vue';
 import dayjs from 'dayjs';
 
 import {
-  deleteAPIGroupApi,
   deleteAPITokenApi,
   deleteManagedAPIApi,
   getAPIBindingOptionsApi,
-  getAPIGroupsApi,
   getAPITokensApi,
   getManagedAPIsApi,
   rotateAPITokenApi,
-  saveAPIGroupApi,
   saveAPITokenApi,
   saveManagedAPIApi,
 } from '#/api/open-api';
@@ -30,25 +28,21 @@ import ScopeFields from './scope-fields.vue';
 defineOptions({ name: 'OpenAPIManagement' });
 const route = useRoute();
 const { hasAccessByCodes } = useAccess();
-const mode = computed<'apis' | 'groups' | 'tokens'>(() =>
-  route.path.endsWith('/groups') ? 'groups' : route.path.endsWith('/tokens') ? 'tokens' : 'apis',
+const mode = computed<'apis' | 'tokens'>(() =>
+  route.path.endsWith('/tokens') ? 'tokens' : 'apis',
 );
 const t = (key: string) => $t(`api-management.${key}`);
 const canManage = computed(() =>
-  hasAccessByCodes([
-    `open-api:${mode.value === 'apis' ? 'api' : mode.value === 'groups' ? 'group' : 'token'}:manage`,
-  ]),
+  hasAccessByCodes([`open-api:${mode.value === 'apis' ? 'api' : 'token'}:manage`]),
 );
 const canPublish = computed(() => hasAccessByCodes(['open-api:api:publish']));
 const apis = ref<APIRegistration[]>([]);
-const groups = ref<APIGroup[]>([]);
 const tokens = ref<APIToken[]>([]);
 const roles = ref<APIOption[]>([]);
 const loading = ref(false);
 const saving = ref(false);
 const open = ref(false);
 const secret = ref('');
-const groupFilter = ref<string>();
 const keyword = ref('');
 const statusFilter = ref<number>();
 const pagination = reactive({ current: 1, pageSize: 20, total: 0, showSizeChanger: true });
@@ -59,7 +53,6 @@ const scopeDefaults = (): APIScope => ({
   jobId: '0',
 });
 const apiForm = reactive<APIScope & Partial<APIRegistration>>({ ...scopeDefaults() });
-const groupForm = reactive<Partial<APIGroup>>({});
 const tokenForm = reactive<APIScope & Partial<APIToken>>({ ...scopeDefaults() });
 const expiry = ref<ReturnType<typeof dayjs>>();
 // 过期时间要明确选择：永不过期，或用时间选择器指定一个晚于现在的时间。
@@ -71,14 +64,8 @@ async function load() {
   loading.value = true;
   try {
     if (mode.value === 'apis') {
-      const [apiResult, groupResult] = await Promise.all([getManagedAPIsApi(), getAPIGroupsApi()]);
-      if (version === loadVersion) {
-        apis.value = apiResult.items;
-        groups.value = groupResult.items;
-      }
-    } else if (mode.value === 'groups') {
-      const result = await getAPIGroupsApi();
-      if (version === loadVersion) groups.value = result.items;
+      const result = await getManagedAPIsApi();
+      if (version === loadVersion) apis.value = result.items;
     } else {
       const result = await getAPITokensApi({
         page: pagination.current,
@@ -96,33 +83,26 @@ async function load() {
 }
 const rows = computed(() => {
   if (mode.value === 'tokens') return tokens.value;
-  const source = mode.value === 'apis' ? apis.value : groups.value;
-  return source.filter(
+  return apis.value.filter(
     (row) =>
-      [row.name, 'code' in row ? row.code : '', 'path' in row ? row.path : '']
+      [row.name, row.code, row.path]
         .join(' ')
         .toLowerCase()
         .includes(keyword.value.trim().toLowerCase()) &&
-      (statusFilter.value === undefined || row.status === statusFilter.value) &&
-      (!groupFilter.value || ('groupId' in row && row.groupId === groupFilter.value)),
+      (statusFilter.value === undefined || row.status === statusFilter.value),
   );
 });
+// 接口分类来自代码目录里的所属服务，英文界面优先显示英文服务名。
+const serviceName = (api: APIRegistration) =>
+  (preferences.app.locale === 'en-US' ? api.serviceNameEn || api.serviceName : api.serviceName) ||
+  api.service;
 const apiColumns = computed(() => [
   { title: t('api'), key: 'name', width: 240 },
   { title: t('route'), key: 'route', width: 360 },
-  { title: t('group'), dataIndex: 'groupName', width: 140 },
+  { title: t('service'), key: 'service', width: 140 },
   { title: t('accessMode'), key: 'authMode', width: 130 },
   { title: t('status'), key: 'status', width: 120 },
   { title: t('actions'), key: 'action', fixed: 'right' as const, width: 155 },
-]);
-const groupColumns = computed(() => [
-  { title: t('groupName'), dataIndex: 'name', width: 230 },
-  { title: t('code'), dataIndex: 'code', width: 190 },
-  { title: t('apiCount'), dataIndex: 'apiCount', width: 110 },
-  { title: t('remark'), dataIndex: 'remark', width: 260 },
-  { title: t('status'), key: 'status', width: 100 },
-  { title: t('sort'), dataIndex: 'sort', width: 90 },
-  { title: t('actions'), key: 'action', fixed: 'right' as const, width: 150 },
 ]);
 const tokenColumns = computed(() => [
   { title: t('tokenName'), dataIndex: 'name', width: 220 },
@@ -133,13 +113,7 @@ const tokenColumns = computed(() => [
   { title: t('status'), key: 'status', width: 100 },
   { title: t('actions'), key: 'action', fixed: 'right' as const, width: 195 },
 ]);
-const columns = computed(() =>
-  mode.value === 'apis'
-    ? apiColumns.value
-    : mode.value === 'groups'
-      ? groupColumns.value
-      : tokenColumns.value,
-);
+const columns = computed(() => (mode.value === 'apis' ? apiColumns.value : tokenColumns.value));
 // 过期时间只能选将来的时间，预设也只保留将来的选项。
 const expiryPresets = computed(() =>
   createDatePickerPresets(dayjs(), $t).filter((preset) => preset.value.isAfter(dayjs())),
@@ -174,14 +148,13 @@ const codeName = (code: string) => {
     apiForm.nameEn = item.nameEn;
   }
 };
-async function edit(record?: APIGroup | APIRegistration | APIToken) {
+async function edit(record?: APIRegistration | APIToken) {
   if (mode.value === 'apis')
     Object.assign(
       apiForm,
       {
         ...scopeDefaults(),
         id: '0',
-        groupId: undefined,
         code: undefined,
         name: '',
         nameEn: '',
@@ -192,12 +165,6 @@ async function edit(record?: APIGroup | APIRegistration | APIToken) {
       record && 'registered' in record && !record.registered
         ? { code: record.code, name: record.name, nameEn: record.nameEn }
         : (record ?? {}),
-    );
-  else if (mode.value === 'groups')
-    Object.assign(
-      groupForm,
-      { id: '0', code: '', name: '', nameEn: '', status: 1, sort: 0, remark: '' },
-      record ?? {},
     );
   else {
     Object.assign(
@@ -239,7 +206,6 @@ async function performSave() {
   saving.value = true;
   try {
     if (mode.value === 'apis') await saveManagedAPIApi(apiForm);
-    else if (mode.value === 'groups') await saveAPIGroupApi(groupForm);
     else {
       const result = await saveAPITokenApi({
         ...tokenForm,
@@ -254,20 +220,13 @@ async function performSave() {
     saving.value = false;
   }
 }
-function remove(record: APIGroup | APIRegistration | APIToken) {
+function remove(record: APIRegistration | APIToken) {
   Modal.confirm({
-    title: t(
-      mode.value === 'apis'
-        ? 'unregisterTitle'
-        : mode.value === 'tokens'
-          ? 'deleteTokenTitle'
-          : 'deleteGroupTitle',
-    ),
-    content: t(mode.value === 'groups' ? 'deleteGroupHelp' : 'revokeHelp'),
+    title: t(mode.value === 'apis' ? 'unregisterTitle' : 'deleteTokenTitle'),
+    content: t('revokeHelp'),
     okButtonProps: { danger: true },
     onOk: async () => {
       if (mode.value === 'apis') await deleteManagedAPIApi(record.id);
-      else if (mode.value === 'groups') await deleteAPIGroupApi(record.id);
       else await deleteAPITokenApi(record.id);
       message.success(t('saved'));
       await load();
@@ -304,7 +263,6 @@ function search() {
 }
 watch(mode, () => {
   keyword.value = '';
-  groupFilter.value = undefined;
   statusFilter.value = undefined;
   open.value = false;
   pagination.current = 1;
@@ -340,19 +298,13 @@ onMounted(load);
           @search="search"
         /><a-select
           v-if="mode === 'apis'"
-          v-model:value="groupFilter"
-          allow-clear
-          :placeholder="t('allGroups')"
-          :options="groups.map((group) => ({ label: group.name, value: group.id }))"
-        /><a-select
-          v-if="mode !== 'tokens'"
           v-model:value="statusFilter"
           allow-clear
           :placeholder="t('allStatus')"
           :options="[
             { label: t('enabled'), value: 1 },
             { label: t('disabled'), value: 2 },
-            ...(mode === 'apis' ? [{ label: t('unregistered'), value: 0 }] : []),
+            { label: t('unregistered'), value: 0 },
           ]"
         />
       </div>
@@ -360,9 +312,7 @@ onMounted(load);
         <a-button :loading="loading" @click="load">
           <IconifyIcon icon="lucide:refresh-cw" />{{ t('refresh') }}
 </a-button><a-button v-if="canManage" type="primary" @click="edit()">
-          <IconifyIcon icon="lucide:plus" />{{
-            t(mode === 'apis' ? 'registerAPI' : mode === 'groups' ? 'newGroup' : 'newToken')
-          }}
+          <IconifyIcon icon="lucide:plus" />{{ t(mode === 'apis' ? 'registerAPI' : 'newToken') }}
         </a-button>
       </div>
     </div>
@@ -387,6 +337,9 @@ onMounted(load);
         <template v-if="column.key === 'name'">
           <strong>{{ record.name }}</strong><small class="api-subtext">{{ record.code }}</small>
         </template>
+        <template v-else-if="column.key === 'service'">
+          {{ serviceName(record) }}
+        </template>
         <template v-else-if="column.key === 'route'">
           <a-tag color="blue">{{ record.method }}</a-tag><code>{{ record.path }}</code>
         </template>
@@ -396,16 +349,14 @@ onMounted(load);
 </a-tag><span v-else>—</span>
         </template>
         <template v-else-if="column.key === 'status'">
-          <a-tag :color="record.status === 1 && record.groupStatus !== 2 ? 'green' : undefined">
+          <a-tag :color="record.status === 1 ? 'green' : undefined">
             {{
               t(
                 mode === 'apis' && !record.registered
                   ? 'unregistered'
-                  : record.status === 1 && record.groupStatus === 2
-                    ? 'groupDisabled'
-                    : record.status === 1
-                      ? 'enabled'
-                      : 'disabled',
+                  : record.status === 1
+                    ? 'enabled'
+                    : 'disabled',
               )
             }}
           </a-tag>
@@ -449,45 +400,11 @@ onMounted(load);
     <a-drawer
       :open="open"
       width="min(560px, 96vw)"
-      :title="
-        t(
-          mode === 'apis'
-            ? 'registrationSettings'
-            : mode === 'groups'
-              ? 'groupSettings'
-              : 'tokenSettings',
-        )
-      "
+      :title="t(mode === 'apis' ? 'registrationSettings' : 'tokenSettings')"
       destroy-on-close
       @close="open = false"
     >
-      <a-form v-if="mode === 'groups'" ref="formRef" :model="groupForm" layout="vertical">
-        <a-form-item :label="t('groupName')" name="name" :rules="[rules]">
-          <a-input v-model:value="groupForm.name" :maxlength="100" />
-        </a-form-item>
-        <a-form-item :label="t('englishName')">
-          <a-input v-model:value="groupForm.nameEn" :maxlength="150" />
-        </a-form-item>
-        <a-form-item :label="t('code')" name="code" :rules="[rules]">
-          <a-input
-            v-model:value="groupForm.code"
-            :maxlength="64"
-            :placeholder="t('groupCodeHint')"
-          />
-        </a-form-item>
-        <a-form-item :label="t('status')">
-          <a-radio-group v-model:value="groupForm.status">
-            <a-radio :value="1">{{ t('enabled') }}</a-radio><a-radio :value="2">{{ t('disabled') }}</a-radio>
-          </a-radio-group>
-        </a-form-item>
-        <a-form-item :label="t('sort')">
-          <a-input-number v-model:value="groupForm.sort" :precision="0" />
-        </a-form-item>
-        <a-form-item :label="t('remark')">
-          <a-textarea v-model:value="groupForm.remark" :maxlength="500" />
-        </a-form-item>
-      </a-form>
-      <a-form v-else-if="mode === 'apis'" ref="formRef" :model="apiForm" layout="vertical">
+      <a-form v-if="mode === 'apis'" ref="formRef" :model="apiForm" layout="vertical">
         <a-form-item
           :label="t('codeDirectory')"
           name="code"
@@ -508,17 +425,6 @@ onMounted(load);
         </a-form-item>
         <a-form-item :label="t('englishName')">
           <a-input v-model:value="apiForm.nameEn" :maxlength="150" />
-        </a-form-item>
-        <a-form-item
-          :label="t('group')"
-          name="groupId"
-          :rules="[rules]"
-          :extra="groups.length ? '' : t('createGroupFirst')"
-        >
-          <a-select
-            v-model:value="apiForm.groupId"
-            :options="groups.map((group) => ({ label: group.name, value: group.id }))"
-          />
         </a-form-item>
         <a-form-item :label="t('accessMode')">
           <a-radio-group v-model:value="apiForm.authMode">

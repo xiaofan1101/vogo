@@ -107,7 +107,7 @@ func validateMemberSourceTx(ctx context.Context, tx gdb.TX, tenant string, membe
 		if err := dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberPhoneIdentity{TenantId: tenant, Id: source.IdentityID, MemberId: member, Status: "active", SecurityVersion: source.IdentityVersion}).Fields("id").Scan(&identity); err != nil && !dbmodel.IsNoRows(err) {
 			return err
 		}
-		cfg, err := memberSMSConfigTx(ctx, tx, tenant, false)
+		cfg, err := memberSMSConfigTx(ctx, tx, tenant)
 		if err != nil {
 			return err
 		}

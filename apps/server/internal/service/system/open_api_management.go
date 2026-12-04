@@ -3,7 +3,6 @@ package system
 import (
 	"context"
 	"database/sql"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -77,142 +76,28 @@ func apiTime(value *gtime.Time) string {
 	return value.Format("c")
 }
 
-func (s *sOpenAPIManagement) Groups(ctx context.Context) ([]model.OpenAPIGroupItem, error) {
-	items := []model.OpenAPIGroupItem{}
-	err := ownAPITx(ctx, func(ctx context.Context, tx gdb.TX) error {
-		return dao.OpenApiGroup.Ctx(ctx).TX(tx).As("g").
-			LeftJoin("open_api_registration r", "r.tenant_id=g.tenant_id AND r.group_id=g.id").
-			Fields("g.id,g.code,g.name,g.name_en,g.status,g.sort,g.remark,COUNT(r.id) AS api_count").
-			Where("g.tenant_id", bizctx.TenantID(ctx)).Group("g.id").Order("g.sort,g.id").Limit(500).Scan(&items)
-	})
-	return items, err
-}
-func (s *sOpenAPIManagement) SaveGroup(ctx context.Context, in model.OpenAPIGroupInput) (int64, error) {
-	if err := requireManagedAPIPermission(ctx, "open-api:group:manage"); err != nil {
-		return 0, err
-	}
-	if !regexp.MustCompile(`^[a-z][a-z0-9_-]{0,63}$`).MatchString(in.Code) || strings.TrimSpace(in.Name) == "" || (in.Status != 1 && in.Status != 2) {
-		return 0, managedAPIInvalid("分组编码、名称或状态无效")
-	}
-	id := in.Id
-	err := ownAPITx(ctx, func(ctx context.Context, tx gdb.TX) error {
-		data := do.OpenApiGroup{Code: in.Code, Name: strings.TrimSpace(in.Name), NameEn: strings.TrimSpace(in.NameEn), Status: in.Status, Sort: in.Sort, Remark: in.Remark, UpdatedBy: bizctx.UserID(ctx)}
-		duplicate, err := dao.OpenApiGroup.Ctx(ctx).TX(tx).Where(do.OpenApiGroup{TenantId: bizctx.TenantID(ctx), Code: in.Code}).WhereNot("id", id).Count()
-		if err != nil {
-			return err
-		}
-		if duplicate > 0 {
-			return managedAPIInvalid("分组编码已存在")
-		}
-		if id > 0 {
-			previous, err := lockAPIGroup(ctx, tx, id)
-			if err != nil {
-				return err
-			}
-			// 重新启用分组会让组内已启用的公开接口恢复对外，按单独发布公开接口的规则逐个检查。
-			if previous.Status != 1 && in.Status == 1 {
-				var publicAPIs []entity.OpenApiRegistration
-				if err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: bizctx.TenantID(ctx), GroupId: id, AuthMode: "public", Status: 1}).Fields("code,job_id").Scan(&publicAPIs); err != nil && !dbmodel.IsNoRows(err) {
-					return err
-				}
-				if len(publicAPIs) > 0 {
-					if err := requireManagedAPIPermission(ctx, "open-api:api:publish"); err != nil {
-						return err
-					}
-				}
-				for _, api := range publicAPIs {
-					if err := ensurePublicOpenAPIGrantable(ctx, api.Code); err != nil {
-						return err
-					}
-					if err := authorizeOpenAPIJobScopeTx(ctx, tx, bizctx.TenantID(ctx), model.OpenAPIScope{JobId: api.JobId}, true); err != nil {
-						return err
-					}
-				}
-			}
-			return apiAffected(dao.OpenApiGroup.Ctx(ctx).TX(tx).Where(do.OpenApiGroup{TenantId: bizctx.TenantID(ctx), Id: id}).Data(data).Update())
-		}
-		n, err := dao.OpenApiGroup.Ctx(ctx).TX(tx).Where(do.OpenApiGroup{TenantId: bizctx.TenantID(ctx)}).Count()
-		if err != nil {
-			return err
-		}
-		if n >= 500 {
-			return managedAPIInvalid("分组数量已达上限")
-		}
-		id = utility.GenID()
-		data.Id = id
-		data.TenantId = bizctx.TenantID(ctx)
-		data.CreatedBy = bizctx.UserID(ctx)
-		_, err = dao.OpenApiGroup.Ctx(ctx).TX(tx).Data(data).Insert()
-		return err
-	})
-	return id, err
-}
-func lockAPIGroup(ctx context.Context, tx gdb.TX, id int64) (entity.OpenApiGroup, error) {
-	var group entity.OpenApiGroup
-	err := dao.OpenApiGroup.Ctx(ctx).TX(tx).Fields("id,code,name,name_en,status").Where(do.OpenApiGroup{TenantId: bizctx.TenantID(ctx), Id: id}).LockUpdate().Scan(&group)
-	if err != nil && !dbmodel.IsNoRows(err) {
-		return group, err
-	}
-	if group.Id == 0 {
-		return group, managedAPIInvalid("API 分组不存在或不属于当前租户")
-	}
-	return group, nil
-}
-func (s *sOpenAPIManagement) DeleteGroup(ctx context.Context, id int64) error {
-	if err := requireManagedAPIPermission(ctx, "open-api:group:manage"); err != nil {
-		return err
-	}
-	return ownAPITx(ctx, func(ctx context.Context, tx gdb.TX) error {
-		if _, err := lockAPIGroup(ctx, tx, id); err != nil {
-			return err
-		}
-		n, err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: bizctx.TenantID(ctx), GroupId: id}).Count()
-		if err != nil {
-			return err
-		}
-		if n > 0 {
-			return managedAPIInvalid("分组仍包含接口，请先移动或注销接口")
-		}
-		return apiAffected(dao.OpenApiGroup.Ctx(ctx).TX(tx).Where(do.OpenApiGroup{TenantId: bizctx.TenantID(ctx), Id: id}).Delete())
-	})
-}
-
-const apiRegistrationFields = "id,tenant_id,code,group_id,name,name_en,status,auth_mode,public_key,config_app_id,config_environment_id,namespace_scopes,job_id,remark"
+const apiRegistrationFields = "id,tenant_id,code,name,name_en,status,auth_mode,public_key,config_app_id,config_environment_id,namespace_scopes,job_id,remark"
 
 func registeredAPIsTx(ctx context.Context, tx gdb.TX, tenant string) ([]model.OpenAPIRegistrationItem, error) {
 	rows := []entity.OpenApiRegistration{}
 	if err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Fields(apiRegistrationFields).Where(do.OpenApiRegistration{TenantId: tenant}).Limit(2000).Scan(&rows); err != nil {
 		return nil, err
 	}
-	groups := []entity.OpenApiGroup{}
-	if err := dao.OpenApiGroup.Ctx(ctx).TX(tx).Fields("id,code,name,name_en,status").Where(do.OpenApiGroup{TenantId: tenant}).Limit(500).Scan(&groups); err != nil {
-		return nil, err
-	}
 	byCode := map[string]entity.OpenApiRegistration{}
-	byGroup := map[int64]entity.OpenApiGroup{}
 	for _, row := range rows {
 		byCode[row.Code] = row
-	}
-	for _, group := range groups {
-		byGroup[group.Id] = group
 	}
 	out := make([]model.OpenAPIRegistrationItem, 0, len(openAPICatalog))
 	for _, spec := range openAPICatalog {
 		row := byCode[spec.Code]
-		group := byGroup[row.GroupId]
-		item := model.OpenAPIRegistrationItem{OpenAPIPermission: spec, Id: row.Id, GroupId: row.GroupId, GroupName: group.Name, GroupStatus: group.Status, Status: row.Status, AuthMode: row.AuthMode, PublicKey: row.PublicKey, Remark: row.Remark, OpenAPIScope: apiScope(row.ConfigAppId, row.ConfigEnvironmentId, row.JobId, row.NamespaceScopes)}
-		item.Service = ""
-		item.ServiceName = ""
-		item.ServiceNameEn = ""
+		// 接口按代码目录里的业务（配置中心、任务中心）分类。
+		item := model.OpenAPIRegistrationItem{OpenAPIPermission: spec, Id: row.Id, Status: row.Status, AuthMode: row.AuthMode, PublicKey: row.PublicKey, Remark: row.Remark, OpenAPIScope: apiScope(row.ConfigAppId, row.ConfigEnvironmentId, row.JobId, row.NamespaceScopes)}
 		item.Registered = row.Id > 0
-		item.Enabled = row.Status == 1 && group.Status == 1
+		item.Enabled = row.Status == 1
 		item.Credential = "api"
 		if row.Id > 0 {
 			item.Name = row.Name
 			item.NameEn = row.NameEn
-			item.Service = group.Code
-			item.ServiceName = group.Name
-			item.ServiceNameEn = group.NameEn
 		}
 		out = append(out, item)
 	}
@@ -255,9 +140,6 @@ func (s *sOpenAPIManagement) SaveAPI(ctx context.Context, in model.OpenAPIRegist
 	id := in.Id
 	err := ownAPITx(ctx, func(ctx context.Context, tx gdb.TX) error {
 		tenant := bizctx.TenantID(ctx)
-		if _, err := lockAPIGroup(ctx, tx, in.GroupId); err != nil {
-			return err
-		}
 		var existing entity.OpenApiRegistration
 		if id > 0 {
 			if err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Fields(apiRegistrationFields).Where(do.OpenApiRegistration{TenantId: tenant, Id: id}).LockUpdate().Scan(&existing); err != nil && !dbmodel.IsNoRows(err) {
@@ -289,7 +171,7 @@ func (s *sOpenAPIManagement) SaveAPI(ctx context.Context, in model.OpenAPIRegist
 				}
 			}
 		}
-		data := do.OpenApiRegistration{GroupId: in.GroupId, Name: strings.TrimSpace(in.Name), NameEn: strings.TrimSpace(in.NameEn), Status: in.Status, AuthMode: in.AuthMode, ConfigAppId: scope.ConfigAppId, ConfigEnvironmentId: scope.ConfigEnvironmentId, NamespaceScopes: gjson.New(scope.NamespaceScopes), JobId: scope.JobId, Remark: in.Remark, UpdatedBy: bizctx.UserID(ctx)}
+		data := do.OpenApiRegistration{Name: strings.TrimSpace(in.Name), NameEn: strings.TrimSpace(in.NameEn), Status: in.Status, AuthMode: in.AuthMode, ConfigAppId: scope.ConfigAppId, ConfigEnvironmentId: scope.ConfigEnvironmentId, NamespaceScopes: gjson.New(scope.NamespaceScopes), JobId: scope.JobId, Remark: in.Remark, UpdatedBy: bizctx.UserID(ctx)}
 		if id > 0 {
 			return apiAffected(dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: tenant, Id: id}).Data(data).Update())
 		}

@@ -37,17 +37,6 @@ func (c *cOpenAPI) List(ctx context.Context, req *api.OpenAPIListReq) (*api.Open
 	}
 	return &api.OpenAPIListRes{Items: values}, nil
 }
-func (c *cOpenAPI) Groups(ctx context.Context, req *api.OpenAPIGroupListReq) (*api.OpenAPIGroupListRes, error) {
-	items, err := systemservice.OpenAPIManagement().Groups(ctx)
-	if err != nil {
-		return nil, err
-	}
-	values, err := openAPIListItems[api.OpenAPIGroupItem](items)
-	if err != nil {
-		return nil, err
-	}
-	return &api.OpenAPIGroupListRes{Items: values}, nil
-}
 func (c *cOpenAPI) Options(ctx context.Context, req *api.OpenAPIOptionsReq) (*api.OpenAPIOptionsRes, error) {
 	items, err := systemservice.OpenAPIManagement().Options(ctx, req.Kind, req.Keyword, req.ParentId)
 	if err != nil {
@@ -59,17 +48,6 @@ func (c *cOpenAPI) Options(ctx context.Context, req *api.OpenAPIOptionsReq) (*ap
 	}
 	return &api.OpenAPIOptionsRes{Items: values}, nil
 }
-func (c *cOpenAPI) SaveGroup(ctx context.Context, req *api.OpenAPIGroupSaveReq) (*api.OpenAPIGroupSaveRes, error) {
-	var in model.OpenAPIGroupInput
-	if err := gconv.Scan(req, &in); err != nil {
-		return nil, err
-	}
-	id, err := systemservice.OpenAPIManagement().SaveGroup(ctx, in)
-	if err != nil {
-		return nil, err
-	}
-	return &api.OpenAPIGroupSaveRes{Id: id}, nil
-}
 func (c *cOpenAPI) Save(ctx context.Context, req *api.OpenAPISaveReq) (*api.OpenAPISaveRes, error) {
 	var in model.OpenAPIRegistrationInput
 	if err := gconv.Scan(req, &in); err != nil {
@@ -80,12 +58,6 @@ func (c *cOpenAPI) Save(ctx context.Context, req *api.OpenAPISaveReq) (*api.Open
 		return nil, err
 	}
 	return &api.OpenAPISaveRes{Id: id}, nil
-}
-func (c *cOpenAPI) DeleteGroup(ctx context.Context, req *api.OpenAPIGroupDeleteReq) (*api.OpenAPIGroupDeleteRes, error) {
-	if err := systemservice.OpenAPIManagement().DeleteGroup(ctx, req.Id); err != nil {
-		return nil, err
-	}
-	return &api.OpenAPIGroupDeleteRes{}, nil
 }
 func (c *cOpenAPI) Delete(ctx context.Context, req *api.OpenAPIDeleteReq) (*api.OpenAPIDeleteRes, error) {
 	if err := systemservice.OpenAPIManagement().DeleteAPI(ctx, req.Id); err != nil {

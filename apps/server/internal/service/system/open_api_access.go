@@ -108,11 +108,7 @@ func RefreshManagedOpenAPIAccessTx(ctx context.Context, tx gdb.TX, identity mode
 	if registration.Id == 0 {
 		return identity, managedAPIDenied()
 	}
-	var group entity.OpenApiGroup
-	if err := dao.OpenApiGroup.Ctx(ctx).TX(tx).Fields("id,status").Where(do.OpenApiGroup{TenantId: identity.TenantId, Id: registration.GroupId}).Scan(&group); err != nil && !dbmodel.IsNoRows(err) {
-		return identity, err
-	}
-	gate := managedAPIGate{Registered: true, GroupActive: group.Id > 0 && group.Status == 1, EndpointActive: registration.Status == 1, Mode: registration.AuthMode}
+	gate := managedAPIGate{Registered: true, EndpointActive: registration.Status == 1, Mode: registration.AuthMode}
 	if identity.Public {
 		if registration.AuthMode != "public" || registration.PublicKey != identity.Key {
 			return identity, managedAPIDenied()

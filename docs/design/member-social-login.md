@@ -338,9 +338,8 @@ JSAPI 返回授权码给页面，不一定重定向到服务端回调。中央�
 | `shared.tenant_member_oauth_revoke_task` | `tenant_id/identity_id/grant_id/idempotency_key/status/credential_cipher/attempts/next_attempt_at/lease_until/last_error_code`；解绑后可靠执行供应商撤销。公共授权由平台租户任务处理，自有授权由所属租户处理 |
 | `shared.tenant_member_qr_session` | `tenant_id/provider_id/app_version/scan_ticket_hash/poll_proof_hash/completion_challenge/approved_flow_id/status/origin/expires_at/consumed_at`；公开核对码与目标设备提示，关联独立手机 flow；不保存可直接登录的明文票据 |
 | `shared.tenant_member_phone_identity` | `tenant_id/member_id/phone_cipher/phone_hash/hash_key_version/phone_masked/status/verified_at/security_version`；已验证登录手机号；历史拒绝复用语义与第三方身份一致 |
-| `shared.tenant_member_sms_config` | `tenant_id/enabled/allow_registration/channel_ref/template_ref/config_version/security_version/allowed_regions/limit_policy/code_expire_minutes/max_attempts/resend_interval_seconds`；引用现有租户短信通道，认证专用模板与阈值，不复制明文密钥 |
+| 系统配置内部键 `member.smsLogin` | 每租户一份 JSON：启用、允许注册、认证模板、允许的国家区号、额度、验证码有效期、最多输错次数、重发间隔，以及 `configVersion`（保存后作废未用验证码）和 `securityVersion`（启停后旧短信登录会话失效）；只由会员认证页维护，系统配置页不显示，租户备份恢复不回滚；发送额度按短信发送记录统计过去 1 小时、24 小时的条数，不另设计数表 |
 | `shared.tenant_member_sms_challenge` | `tenant_id/phone_hash/phone_hash_version/purpose/generation/code_mac/mac_key_version/browser_challenge/member_id/session_version/config_version/attempts/send_log_id/delivery_status/status/expires_at/consumed_at`；必要手机号短期密文、后续操作许可摘要，无明文验证码 |
-| `shared.tenant_member_sms_budget` | `tenant_id/bucket_kind/bucket_key_hash/window_start/reserved_count/limit_version`；持久化号码/租户/日期额度预占，同窗口唯一；平台总预算只由受限平台路径统计和维护 |
 
 `tenant_member` 增加 `local_login_enabled boolean NOT NULL DEFAULT true`，允许 `password=NULL`；约束本地登录开启时密码必须非空。旧会员保持现有密码登录，新第三方/短信会员显式写入 `local_login_enabled=false, password=NULL`。密码登录、后台重置密码、会员改密、设置初始密码、导出、备份恢复都检查新语义；不能只改表后任由旧接口绕过。
 

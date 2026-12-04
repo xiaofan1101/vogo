@@ -3,10 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('#/api/request', () => ({ requestClient: { get: mocks.get } }));
 
-import { getAPIBindingOptionsApi, getAPIGroupsApi, getAPITokensApi, getManagedAPIsApi } from '.';
+import { getAPIBindingOptionsApi, getAPITokensApi, getManagedAPIsApi } from '.';
 
 const lists = [
-  ['groups', () => getAPIGroupsApi()],
   ['apis', () => getManagedAPIsApi()],
   ['tokens', () => getAPITokensApi({ keyword: '', page: 1, pageSize: 20 })],
   ['options', () => getAPIBindingOptionsApi('role')],
@@ -23,7 +22,7 @@ describe('API management list transport', () => {
   });
 
   it.each(lists)('preserves populated %s lists and request failures', async (_name, load) => {
-    const result = { items: [{ id: '9007199254740999', name: '验收分组' }], total: 1 };
+    const result = { items: [{ id: '9007199254740999', name: '验收接口' }], total: 1 };
     mocks.get.mockResolvedValue(result);
     expect(await load()).toEqual(result);
     mocks.get.mockRejectedValue(new Error('permission denied'));

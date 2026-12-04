@@ -7,13 +7,16 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gcfg"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/model"
+	systemconfig "vogo/internal/service/system/config"
 	tenantbackup "vogo/internal/service/tenant/backup"
+	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
 )
@@ -88,8 +91,14 @@ func TestSameTenantRestoreFollowsTheCurrentPackagePostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	quota := fmt.Sprint(utility.GenID())
-	if _, err = g.DB().Exec(ctx, "INSERT INTO public.tenant_quota (id,tenant_id,quota_key,quota_value) VALUES ($1,$2,'max_users',9)", quota, tenantID); err != nil {
+	if _, err = g.DB().Exec(ctx, "UPDATE public.tenant SET quota_max_users=9 WHERE id=$1", tenantID); err != nil {
+		t.Fatal(err)
+	}
+	// 备份之后才保存的会员短信登录配置：恢复不回滚认证状态，这一行要保留。
+	smsLogin := `{"enabled":false,"configVersion":3}`
+	if err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		return systemconfig.Config().UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{TenantId: tenantID, Key: systemconfig.MemberSMSLoginKey, Value: smsLogin, Name: "会员短信登录", Group: "member", Type: "json"})
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = Tenant().Edit(ctx, &model.TenantEditInput{Id: tenantID, Name: "恢复租户", ContactName: "联系人", PackageId: reducedID, GraceDays: 7}); err != nil {
@@ -108,11 +117,18 @@ func TestSameTenantRestoreFollowsTheCurrentPackagePostgres(t *testing.T) {
 	if roleMenus.Int() != 0 {
 		t.Fatal("restoring an old backup must not bring back menus outside the tenant's current package")
 	}
-	quotas, err := g.DB().GetValue(ctx, "SELECT COUNT(*) FROM public.tenant_quota WHERE id=$1", quota)
+	var kept string
+	if err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		kept = systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, tenantID, systemconfig.MemberSMSLoginKey, "")
+		return nil
+	}); err != nil || kept != smsLogin {
+		t.Fatalf("restoring a backup must keep the current SMS login setting, got %q (%v)", kept, err)
+	}
+	quota, err := g.DB().GetValue(ctx, "SELECT quota_max_users FROM public.tenant WHERE id=$1", tenantID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if quotas.Int() != 1 {
+	if quota.Int() != 9 {
 		t.Fatal("restoring a backup must not roll back the platform's quota overrides")
 	}
 }

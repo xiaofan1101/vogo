@@ -189,7 +189,6 @@ describe('list display consistency', () => {
       'views/member/notice/index.vue': ['columns'],
       'views/monitor/alert-rule/index.vue': ['columns'],
       'views/notification-center/sms-template.vue': ['columns'],
-      'views/notification-center/sms-variable.vue': ['columns'],
       'views/system/cron/index.vue': ['columns'],
       'views/system/dict/data.vue': ['columns'],
       'views/system/dict/index.vue': ['columns'],

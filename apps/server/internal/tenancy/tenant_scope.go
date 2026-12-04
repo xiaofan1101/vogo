@@ -43,7 +43,6 @@ var tenantScopedTables = []string{
 	"flow_event",
 	"flow_delegation",
 
-	"open_api_group",
 	"open_api_registration",
 	"open_api_token",
 	"notification_channel",
@@ -88,9 +87,7 @@ var tenantScopedTables = []string{
 	"tenant_member_oauth_revoke_task",
 	"tenant_member_qr_session",
 	"tenant_member_phone_identity",
-	"tenant_member_sms_config",
 	"tenant_member_sms_challenge",
-	"tenant_member_sms_budget",
 	"tenant_member_operation_grant",
 
 	"tenant_member_group",
@@ -101,7 +98,6 @@ var tenantScopedTables = []string{
 	"tenant_member_notice",
 	"tenant_member_notice_recipient",
 	"sms_template",
-	"sms_variable",
 	"sms_send_log",
 	"cms_category",
 	"cms_article",

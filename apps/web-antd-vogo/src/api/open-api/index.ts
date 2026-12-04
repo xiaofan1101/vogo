@@ -7,21 +7,8 @@ export interface APIScope {
   namespaceScopes: string[];
   jobId: string;
 }
-export interface APIGroup {
-  id: string;
-  code: string;
-  name: string;
-  nameEn: string;
-  status: number;
-  sort: number;
-  remark: string;
-  apiCount: number;
-}
 export interface APIRegistration extends APIScope, RoleApi.OpenAPI {
   id: string;
-  groupId: string;
-  groupName: string;
-  groupStatus: number;
   status: number;
   authMode: '' | 'public' | 'token';
   publicKey: string;
@@ -47,20 +34,11 @@ const base = '/admin/open-api';
 export function getManagedAPIsApi() {
   return requestClient.get<{ items: APIRegistration[] }>(`${base}/apis`);
 }
-export function getAPIGroupsApi() {
-  return requestClient.get<{ items: APIGroup[] }>(`${base}/groups`);
-}
 export function saveManagedAPIApi(data: Partial<APIRegistration>) {
   return requestClient.post<{ id: string }>(`${base}/apis/save`, data);
 }
-export function saveAPIGroupApi(data: Partial<APIGroup>) {
-  return requestClient.post<{ id: string }>(`${base}/groups/save`, data);
-}
 export function deleteManagedAPIApi(id: string) {
   return requestClient.post(`${base}/apis/delete`, { id });
-}
-export function deleteAPIGroupApi(id: string) {
-  return requestClient.post(`${base}/groups/delete`, { id });
 }
 export function getAPITokensApi(params: { keyword: string; page: number; pageSize: number }) {
   return requestClient.get<{ items: APIToken[]; total: number }>(`${base}/tokens`, { params });

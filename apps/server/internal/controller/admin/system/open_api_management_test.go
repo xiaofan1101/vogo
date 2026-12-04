@@ -10,14 +10,14 @@ import (
 )
 
 func TestOpenAPIEmptyListsSerializeAsArrays(t *testing.T) {
-	for _, input := range []any{nil, []model.OpenAPIGroupItem(nil), []model.OpenAPIGroupItem{}} {
-		groups, err := openAPIListItems[api.OpenAPIGroupItem](input)
+	for _, input := range []any{nil, []model.OpenAPIRegistrationItem(nil), []model.OpenAPIRegistrationItem{}} {
+		registrations, err := openAPIListItems[api.OpenAPIRegistrationItem](input)
 		if err != nil {
 			t.Fatal(err)
 		}
-		raw, err := json.Marshal(api.OpenAPIGroupListRes{Items: groups})
+		raw, err := json.Marshal(api.OpenAPIListRes{Items: registrations})
 		if err != nil || string(raw) != `{"items":[]}` {
-			t.Fatalf("empty groups must serialize as an array: %s, %v", raw, err)
+			t.Fatalf("empty registrations must serialize as an array: %s, %v", raw, err)
 		}
 	}
 	apis, err := openAPIListItems[api.OpenAPIRegistrationItem]([]model.OpenAPIRegistrationItem{})
@@ -45,15 +45,15 @@ func TestOpenAPIEmptyListsSerializeAsArrays(t *testing.T) {
 }
 
 func TestOpenAPIListConversionPreservesValuesAndStringIDs(t *testing.T) {
-	items, err := openAPIListItems[api.OpenAPIGroupItem]([]model.OpenAPIGroupItem{{Id: 9007199254740999, Name: "验收分组", APICount: 2}})
+	items, err := openAPIListItems[api.OpenAPITokenItem]([]model.OpenAPITokenItem{{Id: 9007199254740999, Name: "验收令牌", RoleName: "验收角色"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := json.Marshal(api.OpenAPIGroupListRes{Items: items})
+	raw, err := json.Marshal(api.OpenAPITokenListRes{Items: items, Total: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(items) != 1 || items[0].Name != "验收分组" || items[0].APICount != 2 || !strings.Contains(string(raw), `"id":"9007199254740999"`) {
+	if len(items) != 1 || items[0].Name != "验收令牌" || items[0].RoleName != "验收角色" || !strings.Contains(string(raw), `"id":"9007199254740999"`) {
 		t.Fatalf("list conversion changed populated values: %s", raw)
 	}
 }

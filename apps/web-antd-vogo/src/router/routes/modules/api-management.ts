@@ -12,12 +12,6 @@ const routes: RouteRecordRaw[] = [
         meta: { title: 'navigation.APIRegistry', icon: 'lucide:code-xml' },
       },
       {
-        name: 'APIGroups',
-        path: '/api-management/groups',
-        component: () => import('#/views/api-management/index.vue'),
-        meta: { title: 'navigation.APIGroups', icon: 'lucide:folders' },
-      },
-      {
         name: 'APITokens',
         path: '/api-management/tokens',
         component: () => import('#/views/api-management/index.vue'),

@@ -21,3 +21,18 @@ func TestMemberAuthRestoreKeepsSecurityStateCurrent(t *testing.T) {
 		t.Fatal("member restore session version was reused")
 	}
 }
+
+// 会员短信登录配置存在系统配置里：恢复时备份里的旧值去掉，其他系统配置照常恢复。
+func TestMemberAuthRestoreDropsTheBackedUpSMSLoginSetting(t *testing.T) {
+	tables := map[string]json.RawMessage{"sys_config": json.RawMessage(`[{"key":"member.smsLogin","value":"{\"enabled\":true}"},{"key":"site.template","value":"midnight"}]`)}
+	if err := prepareMemberAuthRestore(tables); err != nil {
+		t.Fatal(err)
+	}
+	var rows []map[string]any
+	if err := json.Unmarshal(tables["sys_config"], &rows); err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || rows[0]["key"] != "site.template" {
+		t.Fatalf("restore must keep other settings and drop the SMS login setting, got %v", rows)
+	}
+}

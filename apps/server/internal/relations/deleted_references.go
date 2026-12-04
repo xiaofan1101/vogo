@@ -2,7 +2,6 @@ package relations
 
 import (
 	"context"
-	"regexp"
 	"strconv"
 	"strings"
 
@@ -62,23 +61,6 @@ func ValidateDeletedDataReferences(ctx context.Context, tx gdb.TX, table string,
 		}
 		if !found.IsEmpty() {
 			return inputerror.Invalid("仍有依赖该记录的数据，请先处理关联记录")
-		}
-	}
-	if table == "sms_variable" {
-		variable, err := dao.SmsVariable.Ctx(ctx).TX(tx).Unscoped().Where(do.SmsVariable{TenantId: bizctx.TenantID(ctx), Id: id}).Fields("code").One()
-		if err != nil {
-			return err
-		}
-		query := dao.SmsTemplate.Ctx(ctx).TX(tx).Unscoped().Where(do.SmsTemplate{TenantId: bizctx.TenantID(ctx)}).Where("content ~ ?", `\{\{[[:space:]]*`+regexp.QuoteMeta(variable["code"].String())+`[[:space:]]*\}\}`).Fields("id").Limit(1).LockUpdate()
-		if activeOnly {
-			query = query.WhereNull("deleted_at")
-		}
-		found, err := query.One()
-		if err != nil {
-			return err
-		}
-		if !found.IsEmpty() {
-			return inputerror.Invalid("短信变量仍被模板或可恢复模板使用")
 		}
 	}
 	if table == "admin_post" {

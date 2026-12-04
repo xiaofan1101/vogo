@@ -33,7 +33,6 @@ describe('status column consistency', () => {
       'views/member/menu/index.vue': 1,
       'views/monitor/alert-rule/index.vue': 1,
       'views/notification-center/sms-template.vue': 1,
-      'views/notification-center/sms-variable.vue': 1,
       'views/system/cron/index.vue': 1,
       'views/system/dept/index.vue': 1,
       'views/system/dict/data.vue': 1,

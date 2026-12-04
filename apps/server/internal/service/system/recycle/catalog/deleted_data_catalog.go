@@ -109,9 +109,7 @@ var DeletedDataResources = map[string]DeletedDataResource{
 	"sms:template": {Table: "sms_template", Fields: []string{"code", "name"}, Query: dao.SmsTemplate.Ctx, MutationFields: []string{"content"}, ClearAudit: func(ctx context.Context) any {
 		return do.SmsTemplate{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
 	}},
-	"sms:variable": {Table: "sms_variable", Fields: []string{"code", "name"}, Query: dao.SmsVariable.Ctx, ClearAudit: func(ctx context.Context) any {
-		return do.SmsVariable{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
-	}},
+
 	"system:cron": {Table: "sys_cron", Fields: []string{"name", "group_name", "invoke_target"}, Query: dao.SysCron.Ctx, ClearAudit: func(ctx context.Context) any {
 		return do.SysCron{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL"), Status: 2}
 	}},
@@ -190,9 +188,6 @@ var DeletedDataResources = map[string]DeletedDataResource{
 	}},
 	"tenant:package": {Table: "tenant_package", Fields: []string{"name", "code"}, Query: func(ctx context.Context) *gdb.Model { return dbmodel.Public(ctx, dao.TenantPackage) }, Platform: true, NoTenant: true, AllScope: true, StringID: true, seedCode: "tenant:package:list", RestoreReason: "", PurgeReason: "", ClearAudit: func(ctx context.Context) any {
 		return do.TenantPackage{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL"), Status: 2}
-	}},
-	"tenant:quota": {Table: "tenant_quota", Fields: []string{"quota_key", "tenant_id"}, Query: func(ctx context.Context) *gdb.Model { return dbmodel.Public(ctx, dao.TenantQuota) }, Platform: true, NoTenant: true, AllScope: true, StringID: true, seedCode: "tenant:list", RestoreReason: "", PurgeReason: "", ClearAudit: func(ctx context.Context) any {
-		return do.TenantQuota{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
 	}},
 
 	"tenant:order": {Table: "tenant_order", Fields: []string{"order_no", "subject", "tenant_id"}, Query: func(ctx context.Context) *gdb.Model { return dbmodel.Public(ctx, dao.TenantOrder) }, Platform: true, NoTenant: true, AllScope: true, StringID: true, seedCode: "tenant:commerce:list", RestoreReason: "history", PurgeReason: "history", ClearAudit: func(ctx context.Context) any {

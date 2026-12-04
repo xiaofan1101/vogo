@@ -118,7 +118,13 @@ CREATE TABLE public.tenant (
     archive_status character varying(16) DEFAULT 'active'::character varying NOT NULL,
     archived_at timestamp with time zone,
     purge_after timestamp with time zone,
+    quota_max_users bigint,
+    quota_max_storage bigint,
+    quota_rate_limit_scale integer,
     CONSTRAINT tenant_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_tenant_quota_max_users CHECK (quota_max_users IS NULL OR quota_max_users >= 0),
+    CONSTRAINT chk_tenant_quota_max_storage CHECK (quota_max_storage IS NULL OR quota_max_storage >= 0),
+    CONSTRAINT chk_tenant_quota_rate_limit_scale CHECK (quota_rate_limit_scale IS NULL OR quota_rate_limit_scale BETWEEN 1 AND 1000),
     CONSTRAINT chk_tenant_archive_status CHECK (archive_status IN ('active', 'archived', 'purging', 'purged')),
     CONSTRAINT chk_tenant_platform CHECK (id <> 'default' OR (package_id IS NULL AND expire_at IS NULL AND status = 1)),
     CONSTRAINT chk_tenant_grace_days CHECK (grace_days BETWEEN 0 AND 365),
@@ -312,23 +318,6 @@ CREATE TABLE public.tenant_payment_reconcile (
     CONSTRAINT tenant_payment_reconcile_pkey PRIMARY KEY (id),
     CONSTRAINT chk_tenant_payment_reconcile_status CHECK (status IN ('matched', 'mismatch'))
 );
--- public.tenant_quota
-CREATE TABLE public.tenant_quota (
-    id character varying(32) NOT NULL,
-    tenant_id character varying(32) NOT NULL,
-    quota_key character varying(50) NOT NULL,
-    quota_value bigint DEFAULT 0 NOT NULL,
-    status smallint DEFAULT 1,
-    sort integer DEFAULT 0,
-    remark text,
-    created_by bigint,
-    updated_by bigint,
-    deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now(),
-    deleted_at timestamp with time zone,
-    CONSTRAINT tenant_quota_pkey PRIMARY KEY (id)
-);
 -- public.tenant_refund
 CREATE TABLE public.tenant_refund (
     id character varying(32) NOT NULL,
@@ -410,9 +399,6 @@ CREATE INDEX idx_tenant_payment_tenant ON public.tenant_payment USING btree (ten
 -- public.tenant_payment_reconcile indexes
 CREATE INDEX idx_tenant_payment_reconcile_payment ON public.tenant_payment_reconcile USING btree (payment_id);
 CREATE INDEX idx_tenant_payment_reconcile_tenant ON public.tenant_payment_reconcile USING btree (tenant_id);
--- public.tenant_quota indexes
-CREATE INDEX idx_tenant_quota_tenant ON public.tenant_quota USING btree (tenant_id);
-CREATE UNIQUE INDEX uk_tenant_quota ON public.tenant_quota USING btree (tenant_id, quota_key) WHERE (deleted_at IS NULL);
 -- public.tenant_refund indexes
 CREATE INDEX idx_tenant_refund_query ON public.tenant_refund (provider, next_query_at, id) WHERE status IN ('pending', 'processing', 'abnormal');
 CREATE INDEX idx_tenant_refund_order ON public.tenant_refund USING btree (order_id);
@@ -431,6 +417,9 @@ COMMENT ON COLUMN public.tenant.contact_email IS '联系人邮箱';
 COMMENT ON COLUMN public.tenant.domain IS '独立域名';
 COMMENT ON COLUMN public.tenant.expire_at IS '到期时间';
 COMMENT ON COLUMN public.tenant.grace_days IS '宽限天数';
+COMMENT ON COLUMN public.tenant.quota_max_users IS '用户数配额覆盖值；为空时用套餐的值，0 表示不限';
+COMMENT ON COLUMN public.tenant.quota_max_storage IS '存储配额覆盖值；为空时用套餐的值，0 表示不限';
+COMMENT ON COLUMN public.tenant.quota_rate_limit_scale IS '后台限流倍率（1-1000，租户额度=每账号额度×倍率）；为空时用默认倍率 10';
 COMMENT ON COLUMN public.tenant.sort IS '排序';
 COMMENT ON COLUMN public.tenant.archive_status IS '归档状态: active/archived/purging/purged';
 COMMENT ON COLUMN public.tenant.archived_at IS '归档完成时间';
@@ -471,9 +460,6 @@ COMMENT ON COLUMN public.tenant_package.monthly_price_cents IS '套餐单月价�
 COMMENT ON COLUMN public.tenant_package.allow_custom_brand IS '是否允许租户自定义品牌（系统名称、Logo、主色等），关闭时使用平台品牌';
 COMMENT ON TABLE public.tenant_payment IS '租户支付流水表';
 COMMENT ON TABLE public.tenant_payment_reconcile IS '租户支付对账记录表';
-COMMENT ON TABLE public.tenant_quota IS '租户配额覆盖表';
-COMMENT ON COLUMN public.tenant_quota.quota_key IS '配额项: max_users/max_storage/rate_limit_scale';
-COMMENT ON COLUMN public.tenant_quota.quota_value IS '覆盖值：max_users/max_storage 为 0 表示不限制；rate_limit_scale 为后台限流倍率（1-1000，租户额度=每账号额度×倍率）';
 COMMENT ON TABLE public.tenant_refund IS '租户退款记录表';
 COMMENT ON COLUMN public.tenant_refund.status IS '退款状态: pending/processing/success/closed/abnormal';
 COMMENT ON COLUMN public.tenant_refund.provider IS '退款申请时的支付渠道快照';

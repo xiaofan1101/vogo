@@ -27,17 +27,3 @@ func TestRoleCodeDuplicatesAreReportedPostgres(t *testing.T) {
 		return nil
 	})
 }
-
-func TestOpenAPIGroupCodeDuplicatesAreReportedPostgres(t *testing.T) {
-	withManagedAPIFixture(t, func(ctx context.Context, tx gdb.TX, f *managedAPIFixture) error {
-		group := model.OpenAPIGroupInput{Code: "duplicate_group", Name: "分组", Status: 1}
-		if _, err := OpenAPIManagement().SaveGroup(ctx, group); err != nil {
-			return err
-		}
-		group.Name = "重复分组"
-		if _, err := OpenAPIManagement().SaveGroup(ctx, group); err == nil || !strings.Contains(err.Error(), "分组编码已存在") {
-			return fmt.Errorf("a duplicate group code must be reported, got %v", err)
-		}
-		return nil
-	})
-}

@@ -1515,45 +1515,6 @@
       "platformOnly": false
     },
     {
-      "id": "1602",
-      "name": "短信变量",
-      "module": "短信中心",
-      "path": "/sms/variable",
-      "actions": [
-        {
-          "code": "sms:variable:list",
-          "name": "查看短信变量",
-          "read": true,
-          "sensitive": false
-        },
-        {
-          "code": "sms:variable:manage",
-          "name": "管理短信变量",
-          "read": false,
-          "sensitive": false
-        },
-        {
-          "code": "sms:variable:deleted:list",
-          "name": "查询已删除短信变量",
-          "read": true,
-          "sensitive": false
-        },
-        {
-          "code": "sms:variable:deleted:restore",
-          "name": "恢复短信变量",
-          "read": false,
-          "sensitive": true
-        },
-        {
-          "code": "sms:variable:deleted:purge",
-          "name": "永久删除短信变量",
-          "read": false,
-          "sensitive": true
-        }
-      ],
-      "platformOnly": false
-    },
-    {
       "id": "1603",
       "name": "发送日志",
       "module": "短信中心",
@@ -1916,24 +1877,6 @@
         {
           "code": "tenant:deleted:purge",
           "name": "永久删除租户",
-          "read": false,
-          "sensitive": true
-        },
-        {
-          "code": "tenant:quota:deleted:list",
-          "name": "查询已删除租户配额",
-          "read": true,
-          "sensitive": false
-        },
-        {
-          "code": "tenant:quota:deleted:restore",
-          "name": "恢复租户配额",
-          "read": false,
-          "sensitive": true
-        },
-        {
-          "code": "tenant:quota:deleted:purge",
-          "name": "永久删除租户配额",
           "read": false,
           "sensitive": true
         }

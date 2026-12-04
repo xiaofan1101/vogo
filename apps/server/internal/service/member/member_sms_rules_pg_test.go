@@ -83,11 +83,11 @@ func TestMemberSMSRulesConfigurationPostgres(t *testing.T) {
 		if err = MemberAuth().SMSSave(bizctx.WithValues(ctx, bizctx.Values{UserID: f.User}), input); err == nil {
 			return fmt.Errorf("user without SMS manage permission changed the rules")
 		}
-		other, err := memberSMSConfigTx(ctx, tx, "other-tenant", false)
+		other, err := memberSMSConfigTx(ctx, tx, "other-tenant")
 		if err != nil {
 			return err
 		}
-		if other.Id != 0 {
+		if other.Configured {
 			return fmt.Errorf("another tenant can read these SMS rules")
 		}
 		for _, limits := range [][3]int{{1, 1, 30}, {30, 10, 300}} {

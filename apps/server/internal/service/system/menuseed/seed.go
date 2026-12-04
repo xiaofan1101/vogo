@@ -86,7 +86,7 @@ func TenantMenuBusinessKey(row TenantMenuSeedRow) string {
 	// Notification consolidation moves routes without changing the business page.
 	// Stable names also distinguish a page from its same-code permission button.
 	switch row.Name {
-	case "NoticeManagement", "SmsTemplate", "SmsVariable", "SmsLog", "NotificationCenter", "NotificationTemplateCenter", "NotificationDeliveryCenter", "NotificationInbox", "NotificationChannels", "NotificationDeliveries", "NotificationTemplates":
+	case "NoticeManagement", "SmsTemplate", "SmsLog", "NotificationCenter", "NotificationTemplateCenter", "NotificationDeliveryCenter", "NotificationInbox", "NotificationChannels", "NotificationDeliveries", "NotificationTemplates":
 		return "name:" + row.Name
 	}
 	if row.AuthCode != "" {

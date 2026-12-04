@@ -14,7 +14,6 @@ type OpenApiRegistration struct {
 	Id                  int64       `json:"id"                    orm:"id"                    description:""`
 	TenantId            string      `json:"tenant_id"             orm:"tenant_id"             description:""`
 	Code                string      `json:"code"                  orm:"code"                  description:""`
-	GroupId             int64       `json:"group_id"              orm:"group_id"              description:"同租户分组强关系，事务内校验并锁定分组；禁止删除仍有接口的分组"`
 	Name                string      `json:"name"                  orm:"name"                  description:""`
 	NameEn              string      `json:"name_en"               orm:"name_en"               description:""`
 	Status              int         `json:"status"                orm:"status"                description:""`

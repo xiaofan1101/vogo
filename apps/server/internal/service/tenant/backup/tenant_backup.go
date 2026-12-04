@@ -107,7 +107,6 @@ func TenantBackup() *sTenantBackup {
 }
 
 var tenantBackupPublicArrayTables = []string{
-	"tenant_quota",
 	"tenant_renewal_record",
 	"tenant_order",
 	"tenant_payment",
@@ -772,7 +771,12 @@ func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantI
 			if err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(ctx, fmt.Sprintf("DELETE FROM %s WHERE tenant_id = $1", qualified), targetTenantId); err != nil {
+			deleteSQL, args := fmt.Sprintf("DELETE FROM %s WHERE tenant_id = $1", qualified), []any{targetTenantId}
+			if table == "sys_config" {
+				// 恢复不回滚认证状态：会员短信登录配置保留目标租户现有的值，备份里的旧值已在 prepareMemberAuthRestore 去掉。
+				deleteSQL, args = deleteSQL+" AND key <> $2", append(args, systemconfig.MemberSMSLoginKey)
+			}
+			if _, err := tx.ExecContext(ctx, deleteSQL, args...); err != nil {
 				return err
 			}
 			if string(rawRows) == "[]" {

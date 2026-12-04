@@ -14,7 +14,6 @@ import (
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/os/gtime"
-	"github.com/gogf/gf/v2/util/gconv"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
@@ -240,14 +239,14 @@ func (s *sMemberAuth) Options(ctx context.Context) (*model.MemberAuthOptions, er
 			}
 			out.Providers = append(out.Providers, model.MemberAuthProvider{ID: r.Id, Provider: r.Provider, Mode: r.Mode, Scenes: memberScenes(r.Provider), AllowRegistration: r.AllowRegistration, MigrationUntil: viewtime.Format(r.MigrationUntil)})
 		}
-		var sms entity.TenantMemberSmsConfig
-		if err := dao.TenantMemberSmsConfig.Ctx(ctx).TX(tx).Where(do.TenantMemberSmsConfig{TenantId: tenant}).Fields("enabled,allow_registration,allowed_prefixes").Scan(&sms); err != nil && !dbmodel.IsNoRows(err) {
+		sms, err := memberSMSConfigTx(ctx, tx, tenant)
+		if err != nil {
 			return err
 		}
 		out.SMS = sms.Enabled
 		out.SMSRegistration = sms.AllowRegistration
-		if sms.AllowedPrefixes != nil {
-			out.AllowedPrefixes = gconv.Strings(sms.AllowedPrefixes.Array())
+		if sms.Configured {
+			out.AllowedPrefixes = sms.AllowedPrefixes
 		}
 		return nil
 	})

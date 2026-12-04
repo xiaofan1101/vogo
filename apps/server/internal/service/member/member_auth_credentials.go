@@ -79,7 +79,7 @@ func memberCheckOperationTx(ctx context.Context, tx gdb.TX, auth model.MemberPor
 		if err := dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberPhoneIdentity{TenantId: auth.TenantId, MemberId: auth.MemberId, Id: grant.SourceId, Status: "active"}).Fields("id").LockUpdate().Scan(&phone); err != nil && !dbmodel.IsNoRows(err) {
 			return grant, err
 		}
-		cfg, err := memberSMSConfigTx(ctx, tx, auth.TenantId, false)
+		cfg, err := memberSMSConfigTx(ctx, tx, auth.TenantId)
 		if err != nil {
 			return grant, err
 		}

@@ -9,12 +9,14 @@ import APIManagement from '../api-management/index.vue';
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
-  route: { path: '/api-management/groups' },
+  route: { path: '/api-management/apis' },
+  preferences: { app: { locale: 'zh-CN' } },
 }));
 vi.mock('#/api/request', () => ({ requestClient: { get: mocks.get, post: mocks.post } }));
 vi.mock('vue-router', () => ({ useRoute: () => mocks.route }));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
 vi.mock('@vben/icons', () => ({ IconifyIcon: { render: () => null } }));
+vi.mock('@vben/preferences', () => ({ preferences: mocks.preferences }));
 vi.mock('#/locales', () => ({
   $t: (key: string) => labels[key.replace('api-management.', '') as keyof typeof labels] || key,
 }));
@@ -29,29 +31,35 @@ async function flush() {
 beforeEach(() => {
   mocks.get.mockReset().mockResolvedValue({ items: [], total: 0 });
   mocks.post.mockReset().mockResolvedValue({ id: '1', token: '' });
+  mocks.preferences.app.locale = 'zh-CN';
 });
 afterEach(() => {
   cleanup.splice(0).forEach((close) => close());
   document.body.innerHTML = '';
 });
 
+async function mountPage(path: string) {
+  mocks.route.path = path;
+  const errors: unknown[] = [];
+  const host = document.createElement('div');
+  document.body.append(host);
+  const app = createApp({ render: () => h(APIManagement) });
+  app.config.errorHandler = (error) => errors.push(error);
+  app.use(Antd);
+  app.mount(host);
+  cleanup.push(() => {
+    app.unmount();
+    host.remove();
+  });
+  await flush();
+  return { errors, host };
+}
+
 describe('empty API management pages', () => {
-  it.each(['groups', 'apis', 'tokens'] as const)(
+  it.each(['apis', 'tokens'] as const)(
     'keeps the %s page and creation drawer usable with the current empty array response',
     async (mode) => {
-      mocks.route.path = `/api-management/${mode}`;
-      const errors: unknown[] = [];
-      const host = document.createElement('div');
-      document.body.append(host);
-      const app = createApp({ render: () => h(APIManagement) });
-      app.config.errorHandler = (error) => errors.push(error);
-      app.use(Antd);
-      app.mount(host);
-      cleanup.push(() => {
-        app.unmount();
-        host.remove();
-      });
-      await flush();
+      const { errors, host } = await mountPage(`/api-management/${mode}`);
       expect(errors).toEqual([]);
       expect(host.querySelector('h1')?.textContent).toBe(labels[mode]);
       expect(host.querySelector('.ant-empty')).not.toBeNull();
@@ -59,24 +67,71 @@ describe('empty API management pages', () => {
       await flush();
       expect(errors).toEqual([]);
       expect(document.querySelector('.ant-drawer-body form')).not.toBeNull();
-      if (mode === 'apis') expect(document.body.textContent).toContain(labels.createGroupFirst);
     },
   );
 });
 
+describe('API registrations', () => {
+  const registration = {
+    id: '9007199254740993',
+    code: 'openapi:config:read',
+    service: 'config',
+    serviceName: '配置中心',
+    serviceNameEn: 'Configuration center',
+    name: '读取配置',
+    nameEn: 'Read configuration',
+    method: 'GET',
+    path: '/openapi/config',
+    kind: 'read',
+    credential: 'api',
+    registered: true,
+    enabled: true,
+    status: 1,
+    authMode: 'token',
+    publicKey: '',
+    remark: '',
+    configAppId: '0',
+    configEnvironmentId: '0',
+    namespaceScopes: [],
+    jobId: '0',
+  };
+
+  // 接口分类直接取代码目录里的所属服务，按当前语言显示服务名。
+  it.each([
+    ['zh-CN', '配置中心'],
+    ['en-US', 'Configuration center'],
+  ])('shows the service of each API in %s and loads only the registry', async (locale, name) => {
+    mocks.preferences.app.locale = locale;
+    mocks.get.mockResolvedValue({ items: [registration] });
+    const { errors, host } = await mountPage('/api-management/apis');
+    expect(errors).toEqual([]);
+    expect(mocks.get.mock.calls.map(([url]) => url)).toEqual(['/admin/open-api/apis']);
+    expect(host.querySelector('.ant-table-thead')?.textContent).toContain(labels.service);
+    expect(host.querySelector('.ant-table-tbody .ant-table-row')?.textContent).toContain(name);
+  });
+
+  it('saves a registration without choosing a group', async () => {
+    mocks.get.mockResolvedValue({ items: [registration] });
+    const { errors, host } = await mountPage('/api-management/apis');
+    [...host.querySelectorAll<HTMLButtonElement>('.api-row-actions button')]
+      .find((button) => button.textContent?.includes(labels.edit))!
+      .click();
+    await flush();
+    expect(document.querySelector('.ant-drawer-body')?.textContent).not.toContain('分组');
+    document.querySelector<HTMLButtonElement>('.api-drawer-footer .ant-btn-primary')!.click();
+    await flush();
+    expect(errors).toEqual([]);
+    expect(mocks.post).toHaveBeenCalledTimes(1);
+    const [url, payload] = mocks.post.mock.calls[0]!;
+    expect(url).toBe('/admin/open-api/apis/save');
+    expect(payload).toMatchObject({ id: registration.id, code: registration.code, status: 1 });
+    expect(payload).not.toHaveProperty('groupId');
+  });
+});
+
 describe('token expiry', () => {
   async function openTokenDrawer() {
-    mocks.route.path = '/api-management/tokens';
-    const host = document.createElement('div');
-    document.body.append(host);
-    const app = createApp({ render: () => h(APIManagement) });
-    app.use(Antd);
-    app.mount(host);
-    cleanup.push(() => {
-      app.unmount();
-      host.remove();
-    });
-    await flush();
+    const { host } = await mountPage('/api-management/tokens');
     host.querySelector<HTMLButtonElement>('.api-actions .ant-btn-primary')!.click();
     await flush();
   }

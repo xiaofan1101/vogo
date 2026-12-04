@@ -37,7 +37,7 @@ func TestOpenAPIGrantsCannotExceedTheOperatorsBusinessPermissionsPostgres(t *tes
 		if err := f.register(ctx); err != nil {
 			return err
 		}
-		if _, err := OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{GroupId: f.group, Code: OpenAPIConfigRaw, Name: "Raw", AuthMode: "token", Status: 1}); err != nil {
+		if _, err := OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{Code: OpenAPIConfigRaw, Name: "Raw", AuthMode: "token", Status: 1}); err != nil {
 			return err
 		}
 		if err := f.issue(ctx); err != nil {
@@ -77,7 +77,7 @@ func TestOpenAPIGrantsCannotExceedTheOperatorsBusinessPermissionsPostgres(t *tes
 			return fmt.Errorf("keeping an existing open API grant must be allowed, got %v", err)
 		}
 
-		publish := model.OpenAPIRegistrationInput{Id: f.registration, GroupId: f.group, Code: OpenAPIConfigRead, Name: "Read", AuthMode: "public", Status: 1, OpenAPIScope: f.scope}
+		publish := model.OpenAPIRegistrationInput{Id: f.registration, Code: OpenAPIConfigRead, Name: "Read", AuthMode: "public", Status: 1, OpenAPIScope: f.scope}
 		if _, err := OpenAPIManagement().SaveAPI(ctx, publish); err != nil {
 			return fmt.Errorf("a public endpoint never returns encrypted items, publishing it only needs the release view permission, got %v", err)
 		}
@@ -89,42 +89,6 @@ func TestOpenAPIGrantsCannotExceedTheOperatorsBusinessPermissionsPostgres(t *tes
 		}
 		if err := OpenAPIManagement().DeleteToken(ctx, f.token); err != nil {
 			return fmt.Errorf("deleting a token must always be allowed, got %v", err)
-		}
-		return nil
-	})
-}
-
-// 重新启用分组会让组内已启用的公开接口恢复对外，与单独发布公开接口一样要求操作人有对应的后台业务权限。
-func TestReenablingAPIGroupCannotExceedTheOperatorsBusinessPermissionsPostgres(t *testing.T) {
-	withManagedAPIFixture(t, func(ctx context.Context, tx gdb.TX, f *managedAPIFixture) error {
-		if err := f.register(ctx); err != nil {
-			return err
-		}
-		if _, err := OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{Id: f.registration, GroupId: f.group, Code: OpenAPIConfigRead, Name: "Public", AuthMode: "public", Status: 1, OpenAPIScope: f.scope}); err != nil {
-			return err
-		}
-		group := model.OpenAPIGroupInput{Id: f.group, Code: "testing", Name: "Test", Status: 2}
-		if _, err := OpenAPIManagement().SaveGroup(ctx, group); err != nil {
-			return err
-		}
-		if err := revokeFixtureBusinessCode(ctx, tx, f, "config-center:release:list"); err != nil {
-			return err
-		}
-		group.Status = 1
-		if _, err := OpenAPIManagement().SaveGroup(ctx, group); !isGrantCeilingError(err) {
-			return fmt.Errorf("re-enabling a group with a public API the operator cannot use must be rejected, got %v", err)
-		}
-		status, err := dao.OpenApiGroup.Ctx(ctx).TX(tx).Where(do.OpenApiGroup{TenantId: f.tenant, Id: f.group}).Fields("status").Value()
-		if err != nil {
-			return err
-		}
-		if status.Int() != 2 {
-			return fmt.Errorf("denied group re-enable changed the group status to %d", status.Int())
-		}
-		group.Status = 2
-		group.Name = "Renamed"
-		if _, err := OpenAPIManagement().SaveGroup(ctx, group); err != nil {
-			return fmt.Errorf("editing a disabled group must still be allowed, got %v", err)
 		}
 		return nil
 	})

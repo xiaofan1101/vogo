@@ -21,11 +21,11 @@ TABLES = {
  'agent-manager:environment':'agent_runtime_environment','agent-manager:configuration':'agent_configuration','agent-manager:enrollment':'agent_enrollment_ticket','agent-manager:node':'agent_node','agent-manager:ca':'agent_certificate_authority','agent-manager:certificate':'agent_node_certificate','agent-manager:diagnostic':'agent_diagnostic_sample',
  'job-center:job':'job_definition','job-center:execution':'job_execution','job-center:shard':'job_execution_shard','job-center:attempt':'job_execution_attempt','job-center:log':'job_log_chunk','job-center:alert':'job_alert_rule','job-center:alert-event':'job_alert_event',
  'monitor:oper-log':'sys_log','monitor:login-log':'sys_login_log','monitor:server':'monitor_host_sample','monitor:request':'monitor_request_bucket','monitor:alert-rule':'monitor_alert_rule','monitor:alert-incident':'monitor_alert_incident','monitor:alert-delivery':'monitor_alert_delivery',
- 'sms:template':'sms_template','sms:variable':'sms_variable','sms:log':'sms_send_log','platform:audit':'platform_audit_log','dev:gen':'gen_codes',
- 'tenant':'tenant','tenant:backup':'tenant_backup_record','tenant:contract':'tenant_contract','tenant:invoice':'tenant_invoice','tenant:order':'tenant_order','tenant:package':'tenant_package','tenant:payment':'tenant_payment','tenant:reconcile':'tenant_payment_reconcile','tenant:refund':'tenant_refund','tenant:renew-record':'tenant_renewal_record','tenant:quota':'tenant_quota',
+ 'sms:template':'sms_template','sms:log':'sms_send_log','platform:audit':'platform_audit_log','dev:gen':'gen_codes',
+ 'tenant':'tenant','tenant:backup':'tenant_backup_record','tenant:contract':'tenant_contract','tenant:invoice':'tenant_invoice','tenant:order':'tenant_order','tenant:package':'tenant_package','tenant:payment':'tenant_payment','tenant:reconcile':'tenant_payment_reconcile','tenant:refund':'tenant_refund','tenant:renew-record':'tenant_renewal_record',
 }
 ASSOCIATIONS = {'admin_role_menu':'system:role','admin_role_dept':'system:role','admin_user_role':'system:user','admin_user_data_scope':'system:user','tenant_member_group_menu':'member:group','job_dependency':'job-center:job','admin_notice_recipient':'system:notice','tenant_member_notice_recipient':'member:notice'}
-INTERNAL = {'sys_storage_config','sys_storage_migration','sys_config','sys_config_change','admin_employee','admin_employee_department','platform_member_oauth_app','platform_member_oauth_app_tenant','platform_member_oauth_grant','tenant_member_oauth_provider','tenant_member_identity','tenant_member_oauth_flow','tenant_member_identity_event','tenant_member_oauth_revoke_task','tenant_member_qr_session','tenant_member_phone_identity','tenant_member_sms_config','tenant_member_sms_challenge','tenant_member_sms_budget','tenant_member_operation_grant','admin_identity_source','admin_external_identity','admin_identity_org_unit','admin_identity_mapping','admin_identity_role_grant','admin_identity_sync_run','admin_identity_sync_item','admin_identity_ticket','flow_definition','flow_version','flow_definition_role','flow_instance','flow_task','flow_event','flow_delegation','notification_channel','notification_message_template','notification_delivery','open_api_access_locator','open_api_group','open_api_registration','open_api_token','server_node_lease','agent_identity_locator','auth_session_version','sys_attachment_delete_queue'}
+INTERNAL = {'sys_storage_config','sys_storage_migration','sys_config','sys_config_change','admin_employee','admin_employee_department','platform_member_oauth_app','platform_member_oauth_app_tenant','platform_member_oauth_grant','tenant_member_oauth_provider','tenant_member_identity','tenant_member_oauth_flow','tenant_member_identity_event','tenant_member_oauth_revoke_task','tenant_member_qr_session','tenant_member_phone_identity','tenant_member_sms_challenge','tenant_member_operation_grant','admin_identity_source','admin_external_identity','admin_identity_org_unit','admin_identity_mapping','admin_identity_role_grant','admin_identity_sync_run','admin_identity_sync_item','admin_identity_ticket','flow_definition','flow_version','flow_definition_role','flow_instance','flow_task','flow_event','flow_delegation','notification_channel','notification_message_template','notification_delivery','open_api_access_locator','open_api_registration','open_api_token','server_node_lease','agent_identity_locator','auth_session_version','sys_attachment_delete_queue'}
 READONLY_TABLES = {'sys_cron_log','sys_log','sys_login_log','platform_audit_log','monitor_host_sample','monitor_request_bucket','monitor_alert_delivery','tenant_member_login_log','tenant_member_points_log','tenant_member_balance_log','tenant_member_checkin','config_release','config_instance','agent_diagnostic_sample','job_execution','job_execution_shard','job_execution_attempt','job_log_chunk','job_alert_event','tenant_payment','tenant_payment_reconcile','sms_send_log','tenant_renewal_record'}
 # Route owners that differ from their operation permission family.
 OVERRIDES = {
@@ -137,19 +137,19 @@ RESOURCE_LABELS = {
  'monitor:alert-rule': ('监控告警规则', 'Monitoring alert rules'),
  'monitor:alert-incident': ('监控告警事件', 'Monitoring incidents'),
  'monitor:alert-delivery': ('告警投递记录', 'Alert deliveries'),
- 'sms:template': ('短信模板', 'SMS templates'), 'sms:variable': ('短信变量', 'SMS variables'),
+ 'sms:template': ('短信模板', 'SMS templates'),
  'sms:log': ('短信明细', 'SMS delivery details'), 'platform:audit': ('平台审计', 'Platform audit'),
  'dev:gen': ('代码生成', 'Code generation'), 'tenant': ('租户', 'Tenants'),
  'tenant:backup': ('租户备份', 'Tenant backups'), 'tenant:contract': ('合同', 'Contracts'),
  'tenant:invoice': ('发票', 'Invoices'), 'tenant:order': ('订单', 'Orders'),
  'tenant:package': ('套餐', 'Packages'), 'tenant:payment': ('支付流水', 'Payments'),
  'tenant:reconcile': ('支付对账', 'Payment reconciliations'), 'tenant:refund': ('退款记录', 'Refunds'),
- 'tenant:renew-record': ('续费记录', 'Renewals'), 'tenant:quota': ('租户配额', 'Tenant quotas'),
+ 'tenant:renew-record': ('续费记录', 'Renewals'),
 }
 assert set(RESOURCE_LABELS) == set(RESOURCES), 'Every resource needs a business-facing label'
 for code, names in RESOURCE_LABELS.items():
  RESOURCES[code]['name'], RESOURCES[code]['nameEn'] = names
-for code in ('system:notice','sms:template','sms:variable','sms:log'):
+for code in ('system:notice','sms:template','sms:log'):
  RESOURCES[code]['module']='notification-center'
 ROUTES={}; EXCLUSIONS={}
 
@@ -224,7 +224,7 @@ FILTER_OWNERS = {
  'member':'member:tenant-member','memberGroup':'member:group','memberMenu':'member:menu','memberLevel':'member:level','memberNotice':'member:notice','memberCheckin':'member:checkin','memberPointsLog':'member:points-log','memberBalanceLog':'member:balance-log','memberLoginLog':'member:login-log',
  'cmsArticle':'cms:article','configApp':'config-center:app','configEnvironment':'config-center:environment','configCluster':'config-center:cluster','configNamespace':'config-center:namespace','configLink':'config-center:link','configItem':'config-center:item','configRelease':'config-center:release','configInstance':'config-center:instance',
  'taskEnvironment':'agent-manager:environment','taskConfiguration':'agent-manager:configuration','taskNode':'agent-manager:node','taskCA':'agent-manager:ca','taskEnrollment':'agent-manager:enrollment','taskCertificate':'agent-manager:certificate','taskDiagnostic':'agent-manager:diagnostic','job':'job-center:job','jobExecution':'job-center:execution','jobAlert':'job-center:alert','jobAlertEvent':'job-center:alert-event',
- 'monitorAlert':'monitor:alert-rule','monitorIncident':'monitor:alert-incident','smsTemplate':'sms:template','smsVariable':'sms:variable','smsLog':'sms:log','tenant':'tenant','tenantPackage':'tenant:package','tenantBackup':'tenant:backup','tenantOrder':'tenant:order','tenantPayment':'tenant:payment','tenantRefund':'tenant:refund','tenantInvoice':'tenant:invoice','tenantContract':'tenant:contract','gen':'dev:gen','audit':'platform:audit',
+ 'monitorAlert':'monitor:alert-rule','monitorIncident':'monitor:alert-incident','smsTemplate':'sms:template','smsLog':'sms:log','tenant':'tenant','tenantPackage':'tenant:package','tenantBackup':'tenant:backup','tenantOrder':'tenant:order','tenantPayment':'tenant:payment','tenantRefund':'tenant:refund','tenantInvoice':'tenant:invoice','tenantContract':'tenant:contract','gen':'dev:gen','audit':'platform:audit',
 }
 filter_catalog=json.loads((SERVER/'internal/listfilter/catalog.json').read_text())
 for alias,config in filter_catalog.items():
@@ -258,8 +258,8 @@ for owner,info in RESOURCES.items():
 # Preserve the twelve original field permissions independent of route ownership.
 for res,fields in {'system:user':['email','phone','realName','validFrom','validUntil'],'member:tenant-member':['phone','email','realName','birthday','balance','points','remark']}.items():
  for field in fields:add_field(res,field,output=True,writable=True)
-add_field('tenant:quota','quotaKey',output=True)
-add_field('tenant:quota','quotaValue',output=True,writable=True)
+# 配额覆盖值存在 tenant 表的 3 列上，作为租户的一个字段授权：能改它才能改配额，看不到它时租户详情里隐藏覆盖值。
+add_field('tenant','quotaOverrides',output=True,writable=True)
 for resource, info in RESOURCES.items():
  for column in ['deleted_at','deleted_by']:
   if column in TABLEINFO[info['table']]['columns']:add_field(resource,camel(column),output=True)
@@ -301,14 +301,14 @@ for owner,info in RESOURCES.items():
    source='config-center:environment' if owner.startswith('config-center:') else 'agent-manager:environment'
    sources.append(source+'.'+('name' if key.endswith('Name') else 'code'))
   if key in {'clusterName','clusterCode'} and owner.startswith('config-center:'):sources.append('config-center:cluster.'+('name' if key.endswith('Name') else 'code'))
-  if owner=='tenant' and key.startswith('quotas.') and leaf in {'overrideVal','effectiveValue'}:sources.append('tenant:quota.quotaValue')
+  if owner=='tenant' and key.startswith('quotas.') and leaf in {'overrideVal','effectiveValue'}:sources.append('tenant.quotaOverrides')
   # 服务监控的慢请求明细读的是操作日志，操作日志里隐藏的用户名和访问地址在这里也要隐藏。
   if owner=='monitor:server' and key in {'slowRequests.username','slowRequests.url'}:sources.append('monitor:oper-log.'+leaf)
   if sources:field['sources']=sorted(set(sources))
 # Source columns for API projections of managed JSON settings.
 for info in RESOURCES.values():
  for field in info['fields']:
-  if (info['code'],field['code']) in {('sms:template','variables'),('dev:gen','columns'),('tenant:quota','quotas')}:
+  if (info['code'],field['code']) in {('sms:template','variables'),('dev:gen','columns'),('tenant','quotas')}:
    field.update(fixedReason='structure',group='fixed',allowedModes=[])
   if info['code']=='agent-manager:configuration' and field['code'] in {'certificateAuthorityId','certificateValidityDays'}:
    field['column']='settings';field['columnPath']=['__vogo'+field['code'][0].upper()+field['code'][1:]]

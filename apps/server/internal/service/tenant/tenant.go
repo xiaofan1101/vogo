@@ -635,41 +635,28 @@ func (s *sTenant) QuotaEdit(ctx context.Context, req *model.TenantQuotaEditInput
 		if err != nil {
 			return err
 		}
-		var existing []entity.TenantQuota
-		if err := dbmodel.PublicTX(ctx, tx, dao.TenantQuota).Where(do.TenantQuota{TenantId: req.TenantId}).Order("id ASC").LockUpdate().Scan(&existing); err != nil && !dbmodel.IsNoRows(err) {
+		// 配额覆盖值存在 tenant 表的 3 列上；锁住租户行再比对和写入，列为空表示用套餐的值。
+		overrides, err := tenantruntime.LoadQuotaOverrides(ctx, dbmodel.PublicTX(ctx, tx, dao.Tenant).LockUpdate(), req.TenantId)
+		if err != nil {
 			return err
 		}
-		previous := map[string]*int64{}
-		for i := range existing {
-			previous[existing[i].QuotaKey] = &existing[i].QuotaValue
-		}
 		for _, quota := range req.Quotas {
-			if err := fieldpolicy.ValidateChanged(policy, "tenant:quota.quotaValue", quota.Value, previous[quota.Key]); err != nil {
+			var previous *int64
+			if value, ok := overrides[quota.Key]; ok {
+				previous = &value
+			}
+			if err := fieldpolicy.ValidateChanged(policy, "tenant.quotaOverrides", quota.Value, previous); err != nil {
 				return err
 			}
 		}
-		userID := bizctx.UserID(ctx)
 		for _, quota := range req.Quotas {
-			query := dbmodel.PublicTX(ctx, tx, dao.TenantQuota).Where(do.TenantQuota{TenantId: req.TenantId, QuotaKey: quota.Key})
-			if quota.Value == nil {
-				if _, err := query.Clone().Data(do.TenantQuota{DeletedBy: userID}).Update(); err != nil {
-					return err
-				}
-				if _, err := query.Delete(); err != nil {
-					return err
-				}
-			} else if previous[quota.Key] != nil {
-				if _, err := query.Data(do.TenantQuota{QuotaValue: *quota.Value, UpdatedBy: userID}).Update(); err != nil {
-					return err
-				}
-			} else {
-				if _, err := dbmodel.PublicTX(ctx, tx, dao.TenantQuota).Data(do.TenantQuota{
-					Id: fmt.Sprint(utility.GenID()), TenantId: req.TenantId, QuotaKey: quota.Key,
-					QuotaValue: *quota.Value, CreatedBy: userID,
-				}).Insert(); err != nil {
-					return err
-				}
-				previous[quota.Key] = quota.Value
+			data, err := tenantruntime.QuotaOverrideData(quota.Key, quota.Value)
+			if err != nil {
+				return err
+			}
+			data.UpdatedBy = bizctx.UserID(ctx)
+			if err := dbmodel.RequireOne(dbmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: req.TenantId}).Data(data).Update()); err != nil {
+				return err
 			}
 		}
 		return systemservice.Audit().RecordPlatform(ctx, "tenant", "quota", req.TenantId, nil, req.Quotas)

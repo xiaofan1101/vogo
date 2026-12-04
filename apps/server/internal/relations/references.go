@@ -41,7 +41,7 @@ var TenantRestoreReferenceColumns = map[string]map[string]string{
 	"flow_task":                 {"instance_id": "flow_instance", "assignee_id": "admin_user", "original_user_id": "admin_user"},
 	"flow_event":                {"instance_id": "flow_instance", "task_id": "flow_task", "actor_id": "admin_user"},
 	"flow_delegation":           {"user_id": "admin_user", "delegate_id": "admin_user"},
-	"open_api_registration":     {"group_id": "open_api_group", "config_app_id": "config_app", "config_environment_id": "config_environment", "job_id": "job_definition"},
+	"open_api_registration":     {"config_app_id": "config_app", "config_environment_id": "config_environment", "job_id": "job_definition"},
 	"notification_delivery":     {"notice_id": "admin_notice", "user_id": "admin_user"},
 	"open_api_token":            {"role_id": "admin_role", "config_app_id": "config_app", "config_environment_id": "config_environment", "job_id": "job_definition"},
 	"sys_dict_data":             {"delete_parent_id": "sys_dict_type"},

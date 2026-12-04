@@ -45,7 +45,6 @@
     "GET /admin/notification-center/templates": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/online/list": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/open-api/apis": "dedicated authority, personal identity, infrastructure or dynamic resource",
-    "GET /admin/open-api/groups": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/open-api/options": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/open-api/tokens": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/platform/agent-manager/gateway-certificate": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -114,8 +113,6 @@
     "POST /admin/online/kick": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/open-api/apis/delete": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/open-api/apis/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
-    "POST /admin/open-api/groups/delete": "dedicated authority, personal identity, infrastructure or dynamic resource",
-    "POST /admin/open-api/groups/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/open-api/tokens/delete": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/open-api/tokens/rotate": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/open-api/tokens/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -186,7 +183,6 @@
     "role": "system:role",
     "smsLog": "sms:log",
     "smsTemplate": "sms:template",
-    "smsVariable": "sms:variable",
     "taskCA": "agent-manager:ca",
     "taskCertificate": "agent-manager:certificate",
     "taskConfiguration": "agent-manager:configuration",
@@ -1553,26 +1549,6 @@
         "name",
         "name_en",
         "status",
-        "sort",
-        "remark",
-        "created_by",
-        "updated_by",
-        "created_at",
-        "updated_at"
-      ],
-      "owner": "",
-      "table": "open_api_group"
-    },
-    {
-      "classification": "internal",
-      "columns": [
-        "id",
-        "tenant_id",
-        "code",
-        "group_id",
-        "name",
-        "name_en",
-        "status",
         "auth_mode",
         "public_key",
         "config_app_id",
@@ -1709,26 +1685,6 @@
       ],
       "owner": "sms:template",
       "table": "sms_template"
-    },
-    {
-      "classification": "resource",
-      "columns": [
-        "id",
-        "tenant_id",
-        "code",
-        "name",
-        "example",
-        "status",
-        "remark",
-        "created_by",
-        "updated_by",
-        "deleted_by",
-        "created_at",
-        "updated_at",
-        "deleted_at"
-      ],
-      "owner": "sms:variable",
-      "table": "sms_variable"
     },
     {
       "classification": "resource",
@@ -2031,7 +1987,10 @@
         "deleted_at",
         "archive_status",
         "archived_at",
-        "purge_after"
+        "purge_after",
+        "quota_max_users",
+        "quota_max_storage",
+        "quota_rate_limit_scale"
       ],
       "owner": "tenant",
       "table": "tenant"
@@ -2387,19 +2346,7 @@
       "classification": "internal",
       "columns": [],
       "owner": "",
-      "table": "tenant_member_sms_budget"
-    },
-    {
-      "classification": "internal",
-      "columns": [],
-      "owner": "",
       "table": "tenant_member_sms_challenge"
-    },
-    {
-      "classification": "internal",
-      "columns": [],
-      "owner": "",
-      "table": "tenant_member_sms_config"
     },
     {
       "classification": "resource",
@@ -2486,26 +2433,6 @@
       ],
       "owner": "tenant:reconcile",
       "table": "tenant_payment_reconcile"
-    },
-    {
-      "classification": "resource",
-      "columns": [
-        "id",
-        "tenant_id",
-        "quota_key",
-        "quota_value",
-        "status",
-        "sort",
-        "remark",
-        "created_by",
-        "updated_by",
-        "deleted_by",
-        "created_at",
-        "updated_at",
-        "deleted_at"
-      ],
-      "owner": "tenant:quota",
-      "table": "tenant_quota"
     },
     {
       "classification": "resource",
@@ -24180,242 +24107,6 @@
       "table": "sms_template"
     },
     {
-      "code": "sms:variable",
-      "fields": [
-        {
-          "allowedModes": ["hidden", "readonly", "editable"],
-          "code": "code",
-          "column": "code",
-          "columnPath": [],
-          "defaultMode": "editable",
-          "fixedReason": "",
-          "group": "business",
-          "name": "编码",
-          "nameEn": "Code",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": true
-        },
-        {
-          "allowedModes": ["hidden", "readonly", "editable"],
-          "code": "example",
-          "column": "example",
-          "columnPath": [],
-          "defaultMode": "editable",
-          "fixedReason": "",
-          "group": "business",
-          "name": "示例",
-          "nameEn": "Example",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": true
-        },
-        {
-          "allowedModes": ["hidden", "readonly", "editable"],
-          "code": "name",
-          "column": "name",
-          "columnPath": [],
-          "defaultMode": "editable",
-          "fixedReason": "",
-          "group": "business",
-          "name": "名称",
-          "nameEn": "Name",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": true
-        },
-        {
-          "allowedModes": ["hidden", "readonly", "editable"],
-          "code": "remark",
-          "column": "remark",
-          "columnPath": [],
-          "defaultMode": "editable",
-          "fixedReason": "",
-          "group": "business",
-          "name": "备注",
-          "nameEn": "Remark",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": true
-        },
-        {
-          "allowedModes": ["hidden", "readonly", "editable"],
-          "code": "status",
-          "column": "status",
-          "columnPath": [],
-          "defaultMode": "editable",
-          "fixedReason": "",
-          "group": "business",
-          "name": "状态",
-          "nameEn": "Status",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": true
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "createdAt",
-          "column": "created_at",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "创建时间",
-          "nameEn": "Created at",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "createdBy",
-          "column": "created_by",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "创建人",
-          "nameEn": "Created by",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "createdByName",
-          "column": "",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "创建人名称",
-          "nameEn": "Created by name",
-          "output": true,
-          "sensitive": false,
-          "sources": ["system:user.realName", "system:user.username"],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "deletedAt",
-          "column": "deleted_at",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "删除时间",
-          "nameEn": "Deleted at",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "deletedBy",
-          "column": "deleted_by",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "删除人",
-          "nameEn": "Deleted by",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "updatedAt",
-          "column": "updated_at",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "修改时间",
-          "nameEn": "Updated at",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "updatedBy",
-          "column": "updated_by",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "修改人",
-          "nameEn": "Updated by",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "updatedByName",
-          "column": "",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "修改人名称",
-          "nameEn": "Updated by name",
-          "output": true,
-          "sensitive": false,
-          "sources": ["system:user.realName", "system:user.username"],
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "id",
-          "column": "id",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "记录 ID",
-          "nameEn": "Id",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "tenantId",
-          "column": "tenant_id",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "租户标识",
-          "nameEn": "Tenant id",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        }
-      ],
-      "hasTenant": true,
-      "module": "notification-center",
-      "name": "短信变量",
-      "nameEn": "SMS variables",
-      "permissions": ["sms:variable:list", "sms:variable:manage"],
-      "readOnly": false,
-      "schema": "shared",
-      "table": "sms_variable"
-    },
-    {
       "code": "sms:log",
       "fields": [
         {
@@ -25758,6 +25449,34 @@
           "writable": false
         },
         {
+          "allowedModes": ["hidden", "readonly", "editable"],
+          "code": "quotaOverrides",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "editable",
+          "fixedReason": "",
+          "group": "business",
+          "name": "配额覆盖值",
+          "nameEn": "Quota overrides",
+          "output": true,
+          "sensitive": false,
+          "writable": true
+        },
+        {
+          "allowedModes": [],
+          "code": "quotas",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "editable",
+          "fixedReason": "structure",
+          "group": "fixed",
+          "name": "配额列表",
+          "nameEn": "Quotas",
+          "output": false,
+          "sensitive": false,
+          "writable": true
+        },
+        {
           "allowedModes": ["hidden", "readonly"],
           "code": "quotas.currentUsage",
           "column": "",
@@ -26103,6 +25822,48 @@
           "output": false,
           "sensitive": false,
           "writable": false
+        },
+        {
+          "allowedModes": [],
+          "code": "quotaMaxStorage",
+          "column": "quota_max_storage",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "存储配额覆盖值",
+          "nameEn": "Quota max storage",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": [],
+          "code": "quotaMaxUsers",
+          "column": "quota_max_users",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "用户数配额覆盖值",
+          "nameEn": "Quota max users",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": [],
+          "code": "quotaRateLimitScale",
+          "column": "quota_rate_limit_scale",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "后台限流倍率（1-1000",
+          "nameEn": "Quota rate limit scale",
+          "output": false,
+          "sensitive": false,
+          "writable": false
         }
       ],
       "hasTenant": false,
@@ -26116,6 +25877,7 @@
         "tenant:detail",
         "tenant:edit",
         "tenant:list",
+        "tenant:quota",
         "tenant:renew",
         "tenant:stats",
         "tenant:status"
@@ -28692,219 +28454,6 @@
       "readOnly": true,
       "schema": "public",
       "table": "tenant_renewal_record"
-    },
-    {
-      "code": "tenant:quota",
-      "fields": [
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "quotaKey",
-          "column": "quota_key",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "business",
-          "name": "配额类型",
-          "nameEn": "Quota key",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly", "editable"],
-          "code": "quotaValue",
-          "column": "quota_value",
-          "columnPath": [],
-          "defaultMode": "editable",
-          "fixedReason": "",
-          "group": "business",
-          "name": "配额上限",
-          "nameEn": "Quota value",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": true
-        },
-        {
-          "allowedModes": [],
-          "code": "quotas",
-          "column": "",
-          "columnPath": [],
-          "defaultMode": "editable",
-          "fixedReason": "structure",
-          "group": "fixed",
-          "name": "配额列表",
-          "nameEn": "Quotas",
-          "output": false,
-          "sensitive": false,
-          "writable": true
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "deletedAt",
-          "column": "deleted_at",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "删除时间",
-          "nameEn": "Deleted at",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "deletedBy",
-          "column": "deleted_by",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "删除人",
-          "nameEn": "Deleted by",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "createdAt",
-          "column": "created_at",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "创建时间",
-          "nameEn": "Created at",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "createdBy",
-          "column": "created_by",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "创建人",
-          "nameEn": "Created by",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "id",
-          "column": "id",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "记录 ID",
-          "nameEn": "Id",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "remark",
-          "column": "remark",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "备注",
-          "nameEn": "Remark",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "sort",
-          "column": "sort",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "排序",
-          "nameEn": "Sort",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "status",
-          "column": "status",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "状态",
-          "nameEn": "Status",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "tenantId",
-          "column": "tenant_id",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "租户标识",
-          "nameEn": "Tenant id",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "updatedAt",
-          "column": "updated_at",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "修改时间",
-          "nameEn": "Updated at",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "updatedBy",
-          "column": "updated_by",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "修改人",
-          "nameEn": "Updated by",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        }
-      ],
-      "hasTenant": true,
-      "module": "tenant",
-      "name": "租户配额",
-      "nameEn": "Tenant quotas",
-      "permissions": ["tenant:quota"],
-      "readOnly": false,
-      "schema": "public",
-      "table": "tenant_quota"
     }
   ],
   "routes": {
@@ -31427,31 +30976,6 @@
       "recordKey": "",
       "resource": "sms:template"
     },
-    "GET /admin/sms/variable/list": {
-      "inputs": {},
-      "operation": "VariableList",
-      "outputs": {
-        "items[].code": "sms:variable.code",
-        "items[].createdAt": "sms:variable.createdAt",
-        "items[].createdBy": "sms:variable.createdBy",
-        "items[].createdByName": "sms:variable.createdByName",
-        "items[].example": "sms:variable.example",
-        "items[].name": "sms:variable.name",
-        "items[].remark": "sms:variable.remark",
-        "items[].status": "sms:variable.status",
-        "items[].updatedAt": "sms:variable.updatedAt",
-        "items[].updatedBy": "sms:variable.updatedBy",
-        "items[].updatedByName": "sms:variable.updatedByName"
-      },
-      "queries": {
-        "createdFrom": "sms:variable.createdAt",
-        "createdTo": "sms:variable.createdAt",
-        "example": "sms:variable.example",
-        "status": "sms:variable.status"
-      },
-      "recordKey": "",
-      "resource": "sms:variable"
-    },
     "GET /admin/user/list": {
       "inputs": {},
       "operation": "UserList",
@@ -33209,13 +32733,13 @@
     },
     "POST /admin/platform/tenant/quota": {
       "inputs": {
-        "quotas": "tenant:quota.quotas"
+        "quotas": "tenant.quotas"
       },
       "operation": "TenantQuotaEdit",
       "outputs": {},
       "queries": {},
       "recordKey": "",
-      "resource": "tenant:quota"
+      "resource": "tenant"
     },
     "POST /admin/platform/tenant/renew": {
       "inputs": {
@@ -33358,38 +32882,6 @@
       "queries": {},
       "recordKey": "ids",
       "resource": "sms:template"
-    },
-    "POST /admin/sms/variable/delete": {
-      "inputs": {},
-      "operation": "VariableDelete",
-      "outputs": {},
-      "queries": {},
-      "recordKey": "ids",
-      "resource": "sms:variable"
-    },
-    "POST /admin/sms/variable/save": {
-      "inputs": {
-        "code": "sms:variable.code",
-        "example": "sms:variable.example",
-        "name": "sms:variable.name",
-        "remark": "sms:variable.remark",
-        "status": "sms:variable.status"
-      },
-      "operation": "VariableSave",
-      "outputs": {},
-      "queries": {},
-      "recordKey": "id",
-      "resource": "sms:variable"
-    },
-    "POST /admin/sms/variable/status": {
-      "inputs": {
-        "status": "sms:variable.status"
-      },
-      "operation": "VariableStatus",
-      "outputs": {},
-      "queries": {},
-      "recordKey": "ids",
-      "resource": "sms:variable"
     },
     "POST /admin/user/delete": {
       "inputs": {},

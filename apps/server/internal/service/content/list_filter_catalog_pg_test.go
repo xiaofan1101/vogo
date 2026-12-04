@@ -23,7 +23,7 @@ func TestCompleteListFilterCatalogPostgres(t *testing.T) {
 			"role": dao.AdminRole.Ctx(ctx).TX(tx).As("r"), "post": dao.AdminPost.Ctx(ctx).TX(tx), "dictType": dao.SysDictType.Ctx(ctx).TX(tx), "dictData": dao.SysDictData.Ctx(ctx).TX(tx), "cron": dao.SysCron.Ctx(ctx).TX(tx), "notice": dao.AdminNotice.Ctx(ctx).TX(tx),
 			"cmsArticle": buildCmsArticleModel(ctx, tx, consts.DefaultTenantId, false),
 			"member":     dao.TenantMember.Ctx(ctx).TX(tx).As("m"), "memberLevel": dao.TenantMemberLevel.Ctx(ctx).TX(tx), "memberGroup": dao.TenantMemberGroup.Ctx(ctx).TX(tx), "memberNotice": dao.TenantMemberNotice.Ctx(ctx).TX(tx).As("n"), "memberPointsLog": dao.TenantMemberPointsLog.Ctx(ctx).TX(tx).As("l"), "memberBalanceLog": dao.TenantMemberBalanceLog.Ctx(ctx).TX(tx).As("b"), "memberLoginLog": dao.TenantMemberLoginLog.Ctx(ctx).TX(tx), "memberCheckin": dao.TenantMemberCheckin.Ctx(ctx).TX(tx).As("c").LeftJoin("tenant_member m", "m.id=c.member_id AND m.tenant_id=c.tenant_id"),
-			"smsTemplate": dao.SmsTemplate.Ctx(ctx).TX(tx), "smsVariable": dao.SmsVariable.Ctx(ctx).TX(tx), "smsLog": dao.SmsSendLog.Ctx(ctx).TX(tx), "tenantBackup": dao.TenantBackupRecord.Ctx(ctx).TX(tx),
+			"smsTemplate": dao.SmsTemplate.Ctx(ctx).TX(tx), "smsLog": dao.SmsSendLog.Ctx(ctx).TX(tx), "tenantBackup": dao.TenantBackupRecord.Ctx(ctx).TX(tx),
 			"job": dao.JobDefinition.Ctx(ctx).TX(tx).As("j"), "taskConfiguration": dao.AgentConfiguration.Ctx(ctx).TX(tx).As("c").LeftJoin("agent_runtime_environment e", "e.id=c.runtime_environment_id AND e.tenant_id=c.tenant_id"),
 		}
 		for resource, base := range bases {

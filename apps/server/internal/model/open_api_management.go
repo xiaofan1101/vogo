@@ -7,14 +7,8 @@ type OpenAPIScope struct {
 	JobId               int64    `json:"jobId,string"`
 }
 
-type OpenAPIGroupInput struct {
-	Id                         int64
-	Code, Name, NameEn, Remark string
-	Status, Sort               int
-}
-
 type OpenAPIRegistrationInput struct {
-	Id, GroupId                          int64
+	Id                                   int64
 	Code, Name, NameEn, AuthMode, Remark string
 	Status                               int
 	OpenAPIScope
@@ -27,27 +21,13 @@ type OpenAPITokenInput struct {
 	OpenAPIScope
 }
 
-type OpenAPIGroupItem struct {
-	Id       int64  `json:"id,string"`
-	Code     string `json:"code"`
-	Name     string `json:"name"`
-	NameEn   string `json:"nameEn"`
-	Status   int    `json:"status"`
-	Sort     int    `json:"sort"`
-	Remark   string `json:"remark"`
-	APICount int    `json:"apiCount"`
-}
-
 type OpenAPIRegistrationItem struct {
 	OpenAPIPermission
-	Id          int64  `json:"id,string"`
-	GroupId     int64  `json:"groupId,string"`
-	GroupName   string `json:"groupName"`
-	GroupStatus int    `json:"groupStatus"`
-	Status      int    `json:"status"`
-	AuthMode    string `json:"authMode"`
-	PublicKey   string `json:"publicKey"`
-	Remark      string `json:"remark"`
+	Id        int64  `json:"id,string"`
+	Status    int    `json:"status"`
+	AuthMode  string `json:"authMode"`
+	PublicKey string `json:"publicKey"`
+	Remark    string `json:"remark"`
 	OpenAPIScope
 }
 

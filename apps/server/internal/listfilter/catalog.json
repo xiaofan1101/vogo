@@ -524,24 +524,7 @@
       }
     ]
   },
-  "smsVariable": {
-    "alias": "",
-    "audit": true,
-    "fields": [
-      {
-        "key": "name",
-        "kind": "text"
-      },
-      {
-        "key": "code",
-        "kind": "text"
-      },
-      {
-        "key": "remark",
-        "kind": "text"
-      }
-    ]
-  },
+
   "smsLog": {
     "alias": "",
     "audit": false,

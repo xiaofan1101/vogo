@@ -41,7 +41,7 @@ type clientSubscriptionFixture struct {
 // clientSubscriptionTables 按清理顺序列出夹具写入的表，结束时按租户硬删除。
 var clientSubscriptionTables = []string{
 	"config_namespace", "config_cluster", "config_environment", "config_app",
-	"open_api_token", "open_api_registration", "open_api_group", "admin_role",
+	"open_api_token", "open_api_registration", "admin_role",
 }
 
 func newClientSubscriptionFixture(t *testing.T) clientSubscriptionFixture {
@@ -83,7 +83,7 @@ func newClientSubscriptionFixture(t *testing.T) clientSubscriptionFixture {
 			t.Error(err)
 		}
 	})
-	role, group, registration := utility.GenID(), utility.GenID(), utility.GenID()
+	role, registration := utility.GenID(), utility.GenID()
 	key := "poll-" + strconv.FormatInt(fx.tokenID, 10)
 	rows := []clientFixtureRow{
 		{dao.ConfigApp.Table(), do.ConfigApp{Id: fx.appID, TenantId: fx.tenantID, AppId: "poll-test", Name: "poll test", Status: 1}},
@@ -91,8 +91,7 @@ func newClientSubscriptionFixture(t *testing.T) clientSubscriptionFixture {
 		{dao.ConfigCluster.Table(), do.ConfigCluster{Id: fx.cluster, TenantId: fx.tenantID, EnvironmentId: fx.environment, Code: "default", Name: "default", Status: 1}},
 		{dao.ConfigNamespace.Table(), do.ConfigNamespace{Id: fx.namespace, TenantId: fx.tenantID, AppId: fx.appID, ClusterId: fx.cluster, Name: "application", Format: "properties", NotificationId: fx.latest, Status: 1}},
 		{dao.AdminRole.Table(), do.AdminRole{Id: role, TenantId: fx.tenantID, Name: "poll test", Code: key, Status: 1, ApiPermissions: gjson.New([]string{systemservice.OpenAPIConfigSubscribe})}},
-		{dao.OpenApiGroup.Table(), do.OpenApiGroup{Id: group, TenantId: fx.tenantID, Code: key, Name: "poll test", Status: 1}},
-		{dao.OpenApiRegistration.Table(), do.OpenApiRegistration{Id: registration, TenantId: fx.tenantID, Code: systemservice.OpenAPIConfigSubscribe, Name: "Subscribe", GroupId: group, Status: 1, AuthMode: "token", PublicKey: key}},
+		{dao.OpenApiRegistration.Table(), do.OpenApiRegistration{Id: registration, TenantId: fx.tenantID, Code: systemservice.OpenAPIConfigSubscribe, Name: "Subscribe", Status: 1, AuthMode: "token", PublicKey: key}},
 		{dao.OpenApiToken.Table(), do.OpenApiToken{Id: fx.tokenID, TenantId: fx.tenantID, TokenKey: key, Name: "poll test", SecretHash: "unusable-test-hash", RoleId: role, Status: 1,
 			ConfigAppId: fx.appID, ConfigEnvironmentId: fx.environment, NamespaceScopes: gjson.New([]string{"application"})}},
 	}

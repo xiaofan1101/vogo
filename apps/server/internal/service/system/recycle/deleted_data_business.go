@@ -12,7 +12,6 @@ import (
 	"vogo/internal/relations"
 	contentservice "vogo/internal/service/content"
 	contentschema "vogo/internal/service/content/schema"
-	smsservice "vogo/internal/service/sms"
 	systemservice "vogo/internal/service/system"
 	recyclecatalog "vogo/internal/service/system/recycle/catalog"
 )
@@ -146,8 +145,6 @@ func validateDeletedNaturalParentsTx(ctx context.Context, tx gdb.TX, table strin
 
 func prepareDeletedBusinessRestorationTx(ctx context.Context, tx gdb.TX, resource recyclecatalog.DeletedDataResource, row gdb.Record) error {
 	switch resource.Table {
-	case "sms_template":
-		return smsservice.ValidateSmsTemplateVariablesTx(ctx, tx, bizctx.TenantID(ctx), row["content"].String(), false)
 	case "cms_article", "cms_category":
 		if row["type"].String() == contentschema.DocumentType {
 			parentID := row["category_id"].Int64()

@@ -2,13 +2,13 @@ package member
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/os/gtime"
-	"github.com/gogf/gf/v2/util/gconv"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
@@ -18,6 +18,7 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/memberoauth"
 	notificationchannel "vogo/internal/service/notification/channel"
+	systemconfig "vogo/internal/service/system/config"
 	"vogo/utility"
 )
 
@@ -312,39 +313,70 @@ func (s *sMemberAuth) AvailableApps(ctx context.Context) ([]model.MemberAuthConf
 	return out, err
 }
 
-func memberSMSConfigTx(ctx context.Context, tx gdb.TX, tenant string, lock bool) (entity.TenantMemberSmsConfig, error) {
-	var row entity.TenantMemberSmsConfig
-	q := dao.TenantMemberSmsConfig.Ctx(ctx).TX(tx).Where(do.TenantMemberSmsConfig{TenantId: tenant}).Fields("id,tenant_id,enabled,allow_registration,template_id,config_version,security_version,allowed_prefixes,hour_limit,day_limit,tenant_day_limit,code_expire_minutes,max_attempts,resend_interval_seconds")
-	if lock {
-		q = q.LockUpdate()
-	}
-	err := q.Scan(&row)
-	if dbmodel.IsNoRows(err) {
-		err = nil
-	}
-	return row, err
+// memberSMSLoginKey 是会员短信登录配置在本租户系统配置里的内部键，值是 JSON。它不在配置定义里：系统配置页不显示，
+// 只由「会员认证 → 短信登录」读写，查看、管理、启停三个权限照旧；备份恢复不回滚它（见 backup/member_restore.go）。
+const memberSMSLoginKey = systemconfig.MemberSMSLoginKey
+
+// memberSMSSettings 是会员短信登录配置。ConfigVersion 每次保存加 1：签发的验证码记下它，保存后没用完的验证码作废；
+// SecurityVersion 在启停时加 1：短信登录会话记下它，停用再启用后旧会话不会恢复。Configured 表示保存过。
+type memberSMSSettings struct {
+	Configured            bool     `json:"-"`
+	Enabled               bool     `json:"enabled"`
+	AllowRegistration     bool     `json:"allowRegistration"`
+	TemplateId            int64    `json:"templateId"`
+	ConfigVersion         int64    `json:"configVersion"`
+	SecurityVersion       int64    `json:"securityVersion"`
+	AllowedPrefixes       []string `json:"allowedPrefixes"`
+	HourLimit             int      `json:"hourLimit"`
+	DayLimit              int      `json:"dayLimit"`
+	TenantDayLimit        int      `json:"tenantDayLimit"`
+	CodeExpireMinutes     int      `json:"codeExpireMinutes"`
+	MaxAttempts           int      `json:"maxAttempts"`
+	ResendIntervalSeconds int      `json:"resendIntervalSeconds"`
 }
+
+// defaultMemberSMSSettings 是没有保存过时的配置：不启用，额度和验证码规则用默认值。
+func defaultMemberSMSSettings() memberSMSSettings {
+	return memberSMSSettings{AllowedPrefixes: []string{"+86"}, HourLimit: 5, DayLimit: 10, TenantDayLimit: 1000, CodeExpireMinutes: 5, MaxAttempts: 5, ResendIntervalSeconds: 60}
+}
+
+// memberSMSConfigTx 在会员认证事务里读本租户的短信登录配置。调用方持有租户的会员认证锁，保存和使用按顺序进行。
+func memberSMSConfigTx(ctx context.Context, tx gdb.TX, tenant string) (memberSMSSettings, error) {
+	raw := systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, tenant, memberSMSLoginKey, "")
+	if strings.TrimSpace(raw) == "" {
+		return defaultMemberSMSSettings(), nil
+	}
+	var settings memberSMSSettings
+	if err := json.Unmarshal([]byte(raw), &settings); err != nil {
+		return settings, gerror.Wrap(err, "会员短信登录配置格式无效")
+	}
+	settings.Configured = true
+	return settings, nil
+}
+
+// saveMemberSMSConfigTx 把短信登录配置写进本租户的系统配置。
+func saveMemberSMSConfigTx(ctx context.Context, tx gdb.TX, tenant string, settings memberSMSSettings) error {
+	raw, err := json.Marshal(settings)
+	if err != nil {
+		return err
+	}
+	return systemconfig.Config().UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{
+		TenantId: tenant, Key: memberSMSLoginKey, Value: string(raw), Name: "会员短信登录", Group: "member", Type: "json",
+		Remark: "会员认证页保存，系统配置页不显示", UserId: bizctx.UserID(ctx),
+	})
+}
+
 func (s *sMemberAuth) SMSConfig(ctx context.Context) (model.MemberSMSConfig, error) {
 	var out model.MemberSMSConfig
 	if err := memberAuthPermission(ctx, "member:sms-login:view", false); err != nil {
 		return out, err
 	}
 	err := withMemberAuthTenant(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
-		r, err := memberSMSConfigTx(ctx, tx, bizctx.TenantID(ctx), false)
+		r, err := memberSMSConfigTx(ctx, tx, bizctx.TenantID(ctx))
 		if err != nil {
 			return err
 		}
-		out = model.MemberSMSConfig{Enabled: r.Enabled, AllowRegistration: r.AllowRegistration, TemplateID: r.TemplateId, Version: r.ConfigVersion, HourLimit: r.HourLimit, DayLimit: r.DayLimit, TenantDayLimit: r.TenantDayLimit, CodeExpireMinutes: r.CodeExpireMinutes, MaxAttempts: r.MaxAttempts, ResendIntervalSeconds: r.ResendIntervalSeconds, AllowedPrefixes: []string{"+86"}}
-		if r.Id == 0 {
-			out.HourLimit = 5
-			out.DayLimit = 10
-			out.TenantDayLimit = 1000
-			out.CodeExpireMinutes = 5
-			out.MaxAttempts = 5
-			out.ResendIntervalSeconds = 60
-		} else if r.AllowedPrefixes != nil {
-			out.AllowedPrefixes = gconv.Strings(r.AllowedPrefixes.Array())
-		}
+		out = model.MemberSMSConfig{Enabled: r.Enabled, AllowRegistration: r.AllowRegistration, TemplateID: r.TemplateId, Version: r.ConfigVersion, HourLimit: r.HourLimit, DayLimit: r.DayLimit, TenantDayLimit: r.TenantDayLimit, CodeExpireMinutes: r.CodeExpireMinutes, MaxAttempts: r.MaxAttempts, ResendIntervalSeconds: r.ResendIntervalSeconds, AllowedPrefixes: r.AllowedPrefixes}
 		return nil
 	})
 	return out, err
@@ -366,11 +398,11 @@ func (s *sMemberAuth) SMSSave(ctx context.Context, in model.MemberSMSConfig) err
 	}
 	tenant := bizctx.TenantID(ctx)
 	return withMemberAuthTenant(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
-		r, err := memberSMSConfigTx(ctx, tx, tenant, true)
+		r, err := memberSMSConfigTx(ctx, tx, tenant)
 		if err != nil {
 			return err
 		}
-		if r.Id > 0 && r.ConfigVersion != in.Version {
+		if r.Configured && r.ConfigVersion != in.Version {
 			return memberAuthError("config_changed")
 		}
 		if in.Enabled {
@@ -389,16 +421,17 @@ func (s *sMemberAuth) SMSSave(ctx context.Context, in model.MemberSMSConfig) err
 				return memberAuthError("sms_channel_unavailable")
 			}
 		}
-		if r.Id == 0 {
-			return dbmodel.RequireOne(dao.TenantMemberSmsConfig.Ctx(ctx).TX(tx).Data(do.TenantMemberSmsConfig{Id: utility.GenID(), TenantId: tenant, Enabled: in.Enabled, AllowRegistration: in.AllowRegistration, TemplateId: in.TemplateID, AllowedPrefixes: gjson.New(in.AllowedPrefixes), HourLimit: in.HourLimit, DayLimit: in.DayLimit, TenantDayLimit: in.TenantDayLimit, CodeExpireMinutes: in.CodeExpireMinutes, MaxAttempts: in.MaxAttempts, ResendIntervalSeconds: in.ResendIntervalSeconds, ConfigVersion: 1, SecurityVersion: 1}).Insert())
-		}
 		security := r.SecurityVersion
-		if r.Enabled != in.Enabled {
+		if !r.Configured {
+			security = 1
+		} else if r.Enabled != in.Enabled {
 			if err := memberAuthPermission(ctx, "member:sms-login:status", false); err != nil {
 				return err
 			}
 			security++
 		}
-		return dbmodel.RequireOne(dao.TenantMemberSmsConfig.Ctx(ctx).TX(tx).Where(do.TenantMemberSmsConfig{TenantId: tenant, Id: r.Id, ConfigVersion: r.ConfigVersion}).Data(do.TenantMemberSmsConfig{Enabled: in.Enabled, AllowRegistration: in.AllowRegistration, TemplateId: in.TemplateID, AllowedPrefixes: gjson.New(in.AllowedPrefixes), HourLimit: in.HourLimit, DayLimit: in.DayLimit, TenantDayLimit: in.TenantDayLimit, CodeExpireMinutes: in.CodeExpireMinutes, MaxAttempts: in.MaxAttempts, ResendIntervalSeconds: in.ResendIntervalSeconds, ConfigVersion: r.ConfigVersion + 1, SecurityVersion: security}).Update())
+		return saveMemberSMSConfigTx(ctx, tx, tenant, memberSMSSettings{Enabled: in.Enabled, AllowRegistration: in.AllowRegistration, TemplateId: in.TemplateID,
+			ConfigVersion: r.ConfigVersion + 1, SecurityVersion: security, AllowedPrefixes: in.AllowedPrefixes, HourLimit: in.HourLimit, DayLimit: in.DayLimit,
+			TenantDayLimit: in.TenantDayLimit, CodeExpireMinutes: in.CodeExpireMinutes, MaxAttempts: in.MaxAttempts, ResendIntervalSeconds: in.ResendIntervalSeconds})
 	})
 }

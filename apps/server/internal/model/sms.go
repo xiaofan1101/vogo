@@ -41,42 +41,6 @@ type SmsTemplateSaveInput struct {
 	Remark             string
 }
 
-type SmsVariableListInput struct {
-	Filters     string
-	Example     string
-	CreatedFrom string
-	CreatedTo   string
-
-	Page     int
-	PageSize int
-	Keyword  string
-	Status   int
-}
-
-type SmsVariableItem struct {
-	AuditInfo
-	Id      int64  `json:"id"`
-	Code    string `json:"code"`
-	Name    string `json:"name"`
-	Example string `json:"example"`
-	Status  int    `json:"status"`
-	Remark  string `json:"remark"`
-}
-
-type SmsVariableListOutput struct {
-	Items []SmsVariableItem
-	Total int
-}
-
-type SmsVariableSaveInput struct {
-	Id      int64
-	Code    string
-	Name    string
-	Example string
-	Status  int
-	Remark  string
-}
-
 type SmsPreviewInput struct {
 	TemplateId int64
 	Variables  map[string]string

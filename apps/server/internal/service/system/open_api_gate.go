@@ -20,14 +20,14 @@ import (
 )
 
 type managedAPIGate struct {
-	Registered, GroupActive, EndpointActive bool
-	Mode                                    string
-	TokenActive, RoleAllowed                bool
-	ExpiresAt                               *time.Time
+	Registered, EndpointActive bool
+	Mode                       string
+	TokenActive, RoleAllowed   bool
+	ExpiresAt                  *time.Time
 }
 
 func (g managedAPIGate) allows(now time.Time) bool {
-	if !g.Registered || !g.GroupActive || !g.EndpointActive {
+	if !g.Registered || !g.EndpointActive {
 		return false
 	}
 	if g.Mode == "public" {

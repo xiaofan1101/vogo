@@ -14,8 +14,10 @@ import (
 
 const (
 	// BrandSystemNameKey 是登录页和官网显示的系统名称，租户没设置时使用平台的名称。
-	BrandSystemNameKey  = "brand.systemName"
-	SiteTemplateKey     = "site.template"
+	BrandSystemNameKey = "brand.systemName"
+	SiteTemplateKey    = "site.template"
+	// MemberSMSLoginKey 是会员短信登录配置的内部键（JSON），由会员认证服务读写，不在配置定义里；租户备份恢复不回滚它。
+	MemberSMSLoginKey   = "member.smsLogin"
 	DefaultSiteTemplate = "clean"
 )
 

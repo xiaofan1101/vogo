@@ -38,7 +38,6 @@ describe('table batch operation consistency', () => {
       'views/member/notice/index.vue',
       'views/monitor/alert-rule/index.vue',
       'views/notification-center/sms-template.vue',
-      'views/notification-center/sms-variable.vue',
       'views/system/attachment/index.vue',
       'views/system/cron/index.vue',
       'views/system/cron/log-drawer.vue',

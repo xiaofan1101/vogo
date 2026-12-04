@@ -16,7 +16,6 @@ type OpenApiRegistration struct {
 	Id                  any         //
 	TenantId            any         //
 	Code                any         //
-	GroupId             any         // 同租户分组强关系，事务内校验并锁定分组；禁止删除仍有接口的分组
 	Name                any         //
 	NameEn              any         //
 	Status              any         //

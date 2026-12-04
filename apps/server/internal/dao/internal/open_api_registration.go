@@ -24,7 +24,6 @@ type OpenApiRegistrationColumns struct {
 	Id                  string //
 	TenantId            string //
 	Code                string //
-	GroupId             string // 同租户分组强关系，事务内校验并锁定分组；禁止删除仍有接口的分组
 	Name                string //
 	NameEn              string //
 	Status              string //
@@ -46,7 +45,6 @@ var openApiRegistrationColumns = OpenApiRegistrationColumns{
 	Id:                  "id",
 	TenantId:            "tenant_id",
 	Code:                "code",
-	GroupId:             "group_id",
 	Name:                "name",
 	NameEn:              "name_en",
 	Status:              "status",

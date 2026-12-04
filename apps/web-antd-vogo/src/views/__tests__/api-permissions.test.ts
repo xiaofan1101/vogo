@@ -75,7 +75,7 @@ async function mount(apis: RoleApi.OpenAPI[], value: string[] = []) {
 }
 
 describe('registered API permissions', () => {
-  it('uses registered group names, keeps grants across renames and resets a removed group filter', async () => {
+  it('uses catalog service names, keeps grants across renames and resets a removed service filter', async () => {
     const { host, state, button } = await mount(
       [api('stock', 'warehouse', '仓储服务'), api('invoice', 'billing', '开票服务')],
       ['stock'],

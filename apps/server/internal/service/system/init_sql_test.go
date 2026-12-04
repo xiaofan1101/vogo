@@ -132,9 +132,6 @@ func TestSharedInitSQLContainsP0P2GapCompletionSchema(t *testing.T) {
 				"tenant_id", "code", "name", "content", "provider_template_id", "signature",
 				"status", "remark",
 			},
-			"shared.sms_variable": {
-				"tenant_id", "code", "name", "example", "status", "remark",
-			},
 			"shared.sms_send_log": {
 				"tenant_id", "request_id", "template_id", "template_code", "phone_masked", "phone_hash",
 				"template_snapshot", "variables", "provider", "provider_message_id", "status",

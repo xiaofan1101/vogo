@@ -50,15 +50,11 @@ func TestRoleWorkspaceRejectsRetiredFieldGrantsPostgres(t *testing.T) {
 
 func TestRoleWorkspaceAtomicSaveAndStaleVersionPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		group, err := OpenAPIManagement().SaveGroup(ctx, model.OpenAPIGroupInput{Code: fmt.Sprintf("workspace-%d", f.Role), Name: "Workspace test", Status: 1})
-		if err != nil {
-			return err
-		}
 		existing, err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: consts.DefaultTenantId, Code: OpenAPIConfigRead}).Fields("id").Value()
 		if err != nil {
 			return err
 		}
-		if _, err := OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{Id: existing.Int64(), Code: OpenAPIConfigRead, Name: "Workspace test", GroupId: group, AuthMode: "token", Status: 1}); err != nil {
+		if _, err := OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{Id: existing.Int64(), Code: OpenAPIConfigRead, Name: "Workspace test", AuthMode: "token", Status: 1}); err != nil {
 			return err
 		}
 		workspace, err := Role().PermissionWorkspace(ctx, f.Role)

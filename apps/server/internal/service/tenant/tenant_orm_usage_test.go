@@ -23,12 +23,10 @@ func TestTenantServiceSwitchedCrudUsesGoFrameOrm(t *testing.T) {
 	// 切换后应出现的 dao/do 用法。
 	required := []string{
 		"dbmodel.Public(ctx, dao.TenantPackage)",       // getQuotas 套餐默认值
-		"dbmodel.Public(ctx, dao.TenantQuota)",         // getQuotas 覆盖值 / getEffectiveQuotaLimit / QuotaEdit
 		"dao.AdminNotice.Ctx(ctx)",                     // NotifyQuotaThreshold 去重计数 + 通知写入
 		"dbmodel.Public(ctx, dao.Tenant)",              // Edit 存在性计数 / SetStatus
 		"dbmodel.Public(ctx, dao.TenantRenewalRecord)", // RenewRecords 计数
 		"do.TenantPackage{",
-		"do.TenantQuota{",
 		"do.AdminNotice{",
 		"do.Tenant{",
 		"do.TenantRenewalRecord{",
@@ -43,15 +41,11 @@ func TestTenantServiceSwitchedCrudUsesGoFrameOrm(t *testing.T) {
 	// 这些片段为被切换操作独有，不会与仍保留的合理 Raw SQL 冲突。
 	removed := []string{
 		"SELECT max_users, max_storage FROM public.tenant_package", // getQuotas 套餐默认值
-		"SELECT quota_key, quota_value FROM public.tenant_quota",   // getQuotas 覆盖值
-		"SELECT quota_value FROM public.tenant_quota WHERE",        // getEffectiveQuotaLimit 覆盖值
 		"SELECT COUNT(*) FROM admin_notice",                        // NotifyQuotaThreshold 去重计数
 		"INSERT INTO admin_notice",                                 // NotifyQuotaThreshold 通知写入
 		"SELECT COUNT(*) FROM public.tenant WHERE id",              // Edit 存在性判断
 		"UPDATE public.tenant SET status=",                         // SetStatus
 		"SELECT COUNT(*) FROM public.tenant_renewal_record",        // RenewRecords 计数
-		"UPDATE public.tenant_quota SET quota_value",               // QuotaEdit 更新覆盖
-		"INSERT INTO public.tenant_quota",                          // QuotaEdit 新增覆盖
 	}
 	for _, bad := range removed {
 		if strings.Contains(source, bad) {

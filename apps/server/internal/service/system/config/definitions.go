@@ -31,6 +31,8 @@ const (
 	KindMarkdown Kind = "markdown"
 	// KindStorageConfig 是平台「存储配置」里的一项（存配置 ID），空表示不用存储配置（例如只存本地目录）。
 	KindStorageConfig Kind = "storage-config"
+	// KindTimezone 是 IANA 时区名（如 Asia/Shanghai），页面从时区列表里选；保存时按服务器的时区数据校验。
+	KindTimezone Kind = "timezone"
 	// KindSecret 是密钥、令牌这类敏感值：加密保存，页面和变更记录只显示是否设置，不显示内容；「清除」（恢复默认）即删除。
 	KindSecret Kind = "secret"
 )
@@ -128,7 +130,7 @@ var definitions = []Definition{
 	{Key: TenantMaintenanceMessageKey, Group: "basic", Name: "维护提示文案", Remark: "本租户维护时对用户展示的提示", Kind: KindText, Default: defaultMaintenanceMessage},
 	{Key: PlatformMaintenanceEnabledKey, Group: "basic", Name: "全局维护模式", Remark: "开启后平台租户以外的所有租户都进入维护，只有平台能关闭", Kind: KindBool, Default: "false", Platform: true},
 	{Key: PlatformMaintenanceMessageKey, Group: "basic", Name: "全局维护提示文案", Remark: "全局维护时对租户用户展示的提示", Kind: KindText, Default: defaultMaintenanceMessage, Platform: true},
-	{Key: "system.timezone", Group: "basic", Name: "系统时区", Remark: "系统默认时区", Kind: KindString, Default: "Asia/Shanghai", Required: true, Platform: true, check: checkTimezone},
+	{Key: "system.timezone", Group: "basic", Name: "系统时区", Remark: "系统默认时区", Kind: KindTimezone, Default: "Asia/Shanghai", Required: true, Platform: true, check: checkTimezone},
 	{Key: RequestMaxBodyMbKey, Group: "basic", Name: "接口请求大小上限 MB", Remark: "上传以外的接口单次请求的大小上限；上传接口跟随上传大小上限", Kind: KindNumber, Default: "8", Min: 1, Max: 100, Platform: true},
 
 	{Key: BrandSystemNameKey, Group: BrandGroup, Name: "系统名称", Remark: "登录页和官网显示的名称，未设置时使用平台的名称", Kind: KindString, Default: "Vogo SaaS 平台", Required: true, Inherit: true},
@@ -264,7 +266,7 @@ func (d Definition) validateKind(value string) error {
 		if !slices.Contains(d.Options, value) {
 			return inputerror.Invalid(d.Name + "的取值无效")
 		}
-	case KindString, KindText, KindMarkdown:
+	case KindString, KindText, KindMarkdown, KindTimezone:
 		limit := maxConfigStringLength
 		switch d.Kind {
 		case KindText:

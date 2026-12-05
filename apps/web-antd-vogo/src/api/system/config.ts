@@ -16,7 +16,8 @@ export namespace ConfigApi {
     | 'select'
     | 'storage-config'
     | 'string'
-    | 'textarea';
+    | 'textarea'
+    | 'timezone';
 
   /** 一项配置；名称、类型与取值范围由服务端定义。 */
   export interface Setting {

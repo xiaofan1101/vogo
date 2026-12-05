@@ -46,6 +46,14 @@ func TestConfigDefinitionsAreConsistent(t *testing.T) {
 	}
 }
 
+// 系统时区在页面上从时区列表里选，不手动输入。
+func TestSystemTimezoneIsChosenFromTimezoneList(t *testing.T) {
+	def, ok := DefinitionFor("system.timezone")
+	if !ok || def.Kind != KindTimezone {
+		t.Fatalf("system.timezone kind = %q, want %q", def.Kind, KindTimezone)
+	}
+}
+
 func TestConfigDefinitionValidation(t *testing.T) {
 	for _, tc := range []struct {
 		key, value string
@@ -60,6 +68,8 @@ func TestConfigDefinitionValidation(t *testing.T) {
 		{"auth.singleSessionOnly", "true", true},
 		{"system.timezone", "Mars/Base", false},
 		{"system.timezone", "Asia/Shanghai", true},
+		{"system.timezone", "UTC", true},
+		{"system.timezone", " ", false},
 		{BrandSystemNameKey, " ", false},
 		{"tenant.defaultHomePath", "analytics", false},
 		{"member.checkinPoints", "5", true},

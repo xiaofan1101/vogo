@@ -364,6 +364,46 @@ describe('system config settings', () => {
     expect(document.querySelector('[data-test="antivirus-size-warning"]')).toBeNull();
   });
 
+  it('picks the system timezone from a searchable list instead of typing it', async () => {
+    const timezone = {
+      ...settings[0],
+      defaultValue: 'Asia/Shanghai',
+      group: 'basic',
+      inherit: false,
+      key: 'system.timezone',
+      kind: 'timezone',
+      name: '系统时区',
+      source: 'default',
+      value: 'Asia/Shanghai',
+    };
+    api.settings.mockResolvedValue({ items: [timezone] });
+    api.save.mockResolvedValue({});
+    await mountPage();
+    expect(document.querySelector('.system-config-form input:not([role="combobox"])')).toBeNull();
+    expect(
+      document.querySelector('.system-config-form .ant-select-selection-item')?.textContent,
+    ).toBe('(UTC+08:00) Asia/Shanghai');
+
+    const search = document.querySelector<HTMLInputElement>(
+      '.system-config-form input[role="combobox"]',
+    )!;
+    search.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    search.value = 'tokyo';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
+    const options = [...document.querySelectorAll<HTMLElement>('.ant-select-item-option')];
+    expect(options.map((option) => option.textContent?.trim())).toEqual(['(UTC+09:00) Asia/Tokyo']);
+
+    options[0]!.click();
+    await flush();
+    saveButton().click();
+    await flush();
+    expect(api.save).toHaveBeenCalledWith({
+      reset: [],
+      values: { 'system.timezone': 'Asia/Tokyo' },
+    });
+  });
+
   it('chooses where tenant backups go from the enabled object storage configs', async () => {
     const location = {
       ...settings[0],

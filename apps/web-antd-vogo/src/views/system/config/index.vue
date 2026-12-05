@@ -16,6 +16,7 @@ import { isPreviewableImage } from '../../cms/site/section-schema';
 import ConfigChanges from './changes.vue';
 import { configGroupTitle, configHint, configLabel, configOptionLabel } from './config-labels';
 import ObservabilityStatus from './observability-status.vue';
+import { matchesTimezone, timezoneOptions, withTimezone } from './timezone-options';
 
 defineOptions({ name: 'ConfigManagement' });
 
@@ -42,6 +43,8 @@ const savingAll = ref(false);
 const settings = ref<ConfigApi.Setting[]>([]);
 const observability = ref<ConfigApi.ObservabilityStatus | null>(null);
 const storageConfigs = ref<StorageConfigApi.Item[]>([]);
+// 时区列表约 400 项，打开页面时算一次；已保存的时区不在列表里时由 withTimezone 补上。
+const timezoneChoices = timezoneOptions();
 
 // 存储配置类的配置项（租户备份存放位置）只能选启用的对象存储；空值是只存本地目录。
 // 当前选中的配置即使已停用或不在列表里也列出来，避免下拉框只显示一个 ID。
@@ -380,6 +383,15 @@ onBeforeRouteLeave((_to, _from, next) => {
                 :disabled="item.locked"
                 :options="storageConfigOptions(formState[item.key] ?? '')"
                 :value="formState[item.key] ?? ''"
+                @change="(value: string) => (formState[item.key] = value)"
+              />
+              <a-select
+                v-else-if="item.kind === 'timezone'"
+                :disabled="item.locked"
+                :filter-option="matchesTimezone"
+                :options="withTimezone(timezoneChoices, formState[item.key] ?? '')"
+                :value="formState[item.key]"
+                show-search
                 @change="(value: string) => (formState[item.key] = value)"
               />
               <!-- 密文只显示是否设置；输入的新值保存后替换，留空不提交。 -->

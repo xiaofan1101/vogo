@@ -46,9 +46,7 @@ func (s *sOperLog) ListTx(ctx context.Context, tx gdb.TX, tenantId string, req *
 
 	buildModel := func() *gdb.Model {
 		model := dao.SysLog.Ctx(ctx).TX(tx).As("l").Where("l.tenant_id", tenantId)
-		if req.Title != "" {
-			model = model.Where(fieldpolicy.KeywordSQL(ctx, "l.title ILIKE ?"), "%"+req.Title+"%")
-		}
+		model = applyOperationLogTitleFilter(ctx, model, req.Title)
 		if req.Username != "" {
 			model = model.Where(fieldpolicy.KeywordSQL(ctx, "l.username ILIKE ?"), "%"+req.Username+"%")
 		}
@@ -75,7 +73,7 @@ func (s *sOperLog) ListTx(ctx context.Context, tx gdb.TX, tenantId string, req *
 	offset := (req.Page - 1) * req.PageSize
 	var result []model.OperLogItem
 	if err := buildModel().
-		Fields("l.id, l.title, l.method, l.url, l.ip, l.user_agent, l.request_body, l.response_body, l.status, l.duration, l.user_id, l.username, l.created_at").
+		Fields("l.id, l.title, l.text_params, l.method, l.url, l.ip, l.user_agent, l.request_body, l.response_body, l.status, l.duration, l.user_id, l.username, l.created_at").
 		Order("l.created_at DESC, l.id DESC").
 		Limit(offset, req.PageSize).
 		Scan(&result); err != nil {
@@ -84,6 +82,7 @@ func (s *sOperLog) ListTx(ctx context.Context, tx gdb.TX, tenantId string, req *
 	if result == nil {
 		result = []model.OperLogItem{}
 	}
+	localizeOperationLogItems(ctx, result)
 
 	return &model.OperLogListOutput{Items: result, Total: total}, nil
 }

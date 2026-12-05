@@ -26,17 +26,18 @@ const (
 // antivirusPingTimeout 是保存设置前测试连接 clamd 的时限，避免 clamd 卡住时保存一直不返回。
 const antivirusPingTimeout = 10 * time.Second
 
+// clamdErrorMaxRunes 是连不上 clamd 的提示里，系统报错原文（例如 dial tcp …）的最多字符数。
+const clamdErrorMaxRunes = 500
+
 var antivirusSettingKeys = []string{UploadAntivirusEnabledKey, UploadAntivirusAddressKey, UploadAntivirusTimeoutSecondsKey, UploadAntivirusMaxSizeMbKey}
 
 func isAntivirusKey(key string) bool {
 	return slices.Contains(antivirusSettingKeys, key)
 }
 
+// checkAntivirusAddress 的报错是 antivirus 按编码创建的提示，原样返回。
 func checkAntivirusAddress(value string) error {
-	if err := antivirus.ValidateAddress(value); err != nil {
-		return inputerror.Invalid(err.Error())
-	}
-	return nil
+	return antivirus.ValidateAddress(value)
 }
 
 // AntivirusConfig 读取平台的病毒扫描配置（没有保存过的用定义里的默认值），换成 clamd 客户端配置；未开启时 Enabled 为 false。
@@ -85,7 +86,7 @@ func (s *sConfig) checkAntivirusSettings(ctx context.Context, tenant string, in 
 	}
 	config, err := antivirus.NewConfig(antivirusSettingsFrom(values))
 	if err != nil {
-		return inputerror.Invalid(err.Error())
+		return err
 	}
 	_, enabling := in.Values[UploadAntivirusEnabledKey]
 	_, addressChanged := in.Values[UploadAntivirusAddressKey]
@@ -95,6 +96,8 @@ func (s *sConfig) checkAntivirusSettings(ctx context.Context, tenant string, in 
 	return pingClamd(ctx, config)
 }
 
+// pingClamd 保存前测试连接 clamd。失败原因是 antivirus 按编码创建的报错，转成待翻译的文字作为参数，
+// 其中的系统报错原文去敏、截断后原样带出。
 func pingClamd(ctx context.Context, config antivirus.Config) error {
 	if config.Timeout > antivirusPingTimeout {
 		config.Timeout = antivirusPingTimeout
@@ -104,7 +107,7 @@ func pingClamd(ctx context.Context, config antivirus.Config) error {
 		err = client.Ping(ctx)
 	}
 	if err != nil {
-		return inputerror.Invalid("config.clamd_unreachable", i18n.Params{"address": config.Address, "error": safelog.DiagnosticError(err)})
+		return inputerror.Invalid("config.clamd_unreachable", i18n.Params{"address": config.Address, "error": safelog.PublicMessage(err, clamdErrorMaxRunes)})
 	}
 	return nil
 }

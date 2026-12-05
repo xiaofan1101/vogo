@@ -1,0 +1,11 @@
+{
+  "maintenance.global_retention_target_invalid": "This global retention cleanup target is not allowed.",
+  "maintenance.orphan_child_invalid": "The orphan scan child table is invalid.",
+  "maintenance.orphan_identifier_invalid": "The orphan scan identifier is invalid.",
+  "maintenance.orphan_parent_invalid": "The orphan scan parent table is invalid.",
+  "maintenance.orphans_found": "Found {count} kinds of orphaned relations. Fix them manually: {items}",
+  "maintenance.purge_claim_failed": "Could not move tenant {tenant} into the purging state: {error}",
+  "maintenance.purge_failed": "Could not purge the data of tenant {tenant}: {error}",
+  "maintenance.purge_target_invalid": "This public tenant cleanup target is not allowed.",
+  "maintenance.retention_target_invalid": "This retention cleanup target is not allowed."
+}

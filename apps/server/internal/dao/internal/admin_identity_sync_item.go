@@ -29,6 +29,7 @@ type AdminIdentitySyncItemColumns struct {
 	Name       string // 显示名称
 	Action     string // create、update、revoke、conflict、skip
 	Reason     string // 脱敏后的冲突或状态原因
+	TextParams string // reason 的参数：说明存翻译编码，读出时按查看人的语言渲染
 	CreatedAt  string // 创建时间
 }
 
@@ -42,6 +43,7 @@ var adminIdentitySyncItemColumns = AdminIdentitySyncItemColumns{
 	Name:       "name",
 	Action:     "action",
 	Reason:     "reason",
+	TextParams: "text_params",
 	CreatedAt:  "created_at",
 }
 

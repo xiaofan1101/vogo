@@ -1,4 +1,19 @@
 {
+  "operlog.actions.clean": "清空",
+  "operlog.actions.delete": "删除",
+  "operlog.actions.edit": "新增/编辑",
+  "operlog.actions.forgot-password": "找回密码",
+  "operlog.actions.kick": "踢出用户",
+  "operlog.actions.list": "查询列表",
+  "operlog.actions.login": "登录",
+  "operlog.actions.logout": "登出",
+  "operlog.actions.permissions": "权限变更",
+  "operlog.actions.preview": "恢复/永久删除预检",
+  "operlog.actions.purge": "永久删除数据",
+  "operlog.actions.refresh": "刷新 Token",
+  "operlog.actions.restore": "恢复已删除数据",
+  "operlog.actions.status": "状态变更",
+  "operlog.actions.upload": "上传",
   "operlog.modules.agent-manager": "Agent 管理",
   "operlog.modules.attachment": "文件管理",
   "operlog.modules.auth": "登录认证",
@@ -8,6 +23,7 @@
   "operlog.modules.cron": "定时任务",
   "operlog.modules.dashboard": "工作台",
   "operlog.modules.data-export": "数据导出",
+  "operlog.modules.deleted-data": "已删除数据",
   "operlog.modules.dept": "部门管理",
   "operlog.modules.dict-data": "字典数据",
   "operlog.modules.dict-type": "字典类型",
@@ -22,6 +38,7 @@
   "operlog.modules.menu": "菜单管理",
   "operlog.modules.monitor": "系统监控与告警",
   "operlog.modules.notice": "消息与通知公告",
+  "operlog.modules.notification-center": "通知中心",
   "operlog.modules.online": "在线用户",
   "operlog.modules.open-api": "API 管理",
   "operlog.modules.oper-log": "操作日志",
@@ -32,5 +49,6 @@
   "operlog.modules.sms": "短信",
   "operlog.modules.storage-config": "存储配置",
   "operlog.modules.subscription": "我的套餐",
-  "operlog.modules.user": "用户管理"
+  "operlog.modules.user": "用户管理",
+  "operlog.title": "{module} - {action}"
 }

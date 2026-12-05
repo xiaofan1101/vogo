@@ -18,6 +18,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -31,16 +32,16 @@ import (
 // 租户自助数据导出复用备份任务表和 worker（类型 data_export）：同一套租约、重试、超时、快照和对象存储上传。
 // 与备份的区别：租户自己发起，内容剔除凭据和密文、附带全部附件原文件，按保留期自动清理，不能用于恢复。
 const (
-	tenantDataExportType               = "data_export"
-	tenantDataExportListCode           = "system:data-export:list"
-	tenantDataExportCreateCode         = "system:data-export:create"
-	tenantDataExportDownloadCode       = "system:data-export:download"
-	tenantDataExportRetentionKey       = "export.retentionDays"
-	tenantDataExportDefaultRetention   = 7
-	tenantDataExportMaxRetention       = 90
-	tenantDataExportUnfinishedIndex    = "uk_tenant_data_export_unfinished"
-	tenantDataExportUnfinishedKey  = "backup.data_export_in_progress"
-	tenantDataExportHiddenFieldKey = "backup.data_export_hidden_fields"
+	tenantDataExportType             = "data_export"
+	tenantDataExportListCode         = "system:data-export:list"
+	tenantDataExportCreateCode       = "system:data-export:create"
+	tenantDataExportDownloadCode     = "system:data-export:download"
+	tenantDataExportRetentionKey     = "export.retentionDays"
+	tenantDataExportDefaultRetention = 7
+	tenantDataExportMaxRetention     = 90
+	tenantDataExportUnfinishedIndex  = "uk_tenant_data_export_unfinished"
+	tenantDataExportUnfinishedKey    = "backup.data_export_in_progress"
+	tenantDataExportHiddenFieldKey   = "backup.data_export_hidden_fields"
 )
 
 type sTenantDataExport struct{}
@@ -147,6 +148,10 @@ func (s *sTenantDataExport) List(ctx context.Context, in *model.TenantDataExport
 	if err != nil {
 		return nil, err
 	}
+	// 失败原因存编码（见 exportJobOutcome），按查看人的语言渲染。
+	for i := range output.Items {
+		output.Items[i].Error = i18n.T(ctx, output.Items[i].Error, nil)
+	}
 	return output, nil
 }
 
@@ -216,12 +221,13 @@ func (s *sTenantDataExport) Create(ctx context.Context) (*model.TenantDataExport
 }
 
 // insertDataExportRecord 在独立短事务里登记排队的导出。到期时间先按创建时间计算（导出失败时用它清理残留文件），
-// 成功时再从完成时间起重新计算。
+// 成功时再从完成时间起重新计算。记下发起人的界面语言，后台生成导出包时说明文件按这个语言写。
 func (s *sTenantBackup) insertDataExportRecord(ctx context.Context, tenantId, exportId, path string, createdBy int64, retentionDays int) (tenantBackupExportJob, error) {
+	language := string(i18n.FromContext(ctx))
 	return newExportJob(ctx, exportId, tenantId, path, tenantDataExportType, func(ctx context.Context, tx gdb.TX, job tenantBackupExportJob) error {
 		_, err := dbmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).Data(do.TenantBackupRecord{
 			Id: job.id, TenantId: tenantId, Type: tenantDataExportType, Status: "queued", Driver: job.driver,
-			StorageConfigId: storageConfigIdValue(job.storageConfigId), Path: path,
+			StorageConfigId: storageConfigIdValue(job.storageConfigId), Path: path, Language: language,
 			CreatedBy: createdBy, ExpiresAt: gtime.NewFromTime(time.Now().Add(time.Duration(retentionDays) * 24 * time.Hour)),
 		}).Insert()
 		return err

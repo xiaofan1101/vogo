@@ -7,7 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/gogf/gf/v2/errors/gerror"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 )
 
 // 后台「系统配置 → 监控」没有保存过、或读取失败时使用的默认值。
@@ -61,7 +62,7 @@ func (m MetricsSettings) String() string {
 	return fmt.Sprintf("{Enabled:%t Address:%s Token:%t}", m.Enabled, m.Address, m.Token != "")
 }
 
-// Validate 校验设置，错误信息用后台的配置项名称，不含令牌。
+// Validate 校验设置。报错按编码创建（提示里用后台的配置项名称，不含令牌），保存配置时原样返回给页面。
 func (s Settings) Validate() error {
 	if s.Metrics.Enabled {
 		if err := s.Metrics.validate(); err != nil {
@@ -82,8 +83,7 @@ func (m MetricsSettings) validate() error {
 		return err
 	}
 	if m.Token == "" && !isLoopbackHost(host) {
-		return gerror.Newf("指标端点监听地址不是本机地址（127.0.0.1 或 ::1）时必须设置指标访问令牌（至少 %d 个字符），抓取时带 Authorization: Bearer <令牌>",
-			MinMetricsTokenLength)
+		return inputerror.Invalid("observability.metrics_token_required", i18n.Params{"min": MinMetricsTokenLength})
 	}
 	return nil
 }
@@ -92,27 +92,27 @@ func (m MetricsSettings) validate() error {
 func ValidateMetricsAddress(address string) (string, error) {
 	host, port, err := net.SplitHostPort(address)
 	if err != nil {
-		return "", gerror.Newf("指标端点监听地址必须是 host:port，例如 %s", DefaultMetricsAddress)
+		return "", inputerror.Invalid("observability.metrics_address_invalid", i18n.Params{"example": DefaultMetricsAddress})
 	}
 	if number, err := strconv.Atoi(port); err != nil || number < 1 || number > 65535 {
-		return "", gerror.New("指标端点监听地址的端口必须在 1 到 65535 之间")
+		return "", inputerror.Invalid("observability.metrics_port_out_of_range")
 	}
 	return host, nil
 }
 
 func validateToken(token string) error {
 	if token != "" && len(token) < MinMetricsTokenLength {
-		return gerror.Newf("指标访问令牌至少 %d 个字符", MinMetricsTokenLength)
+		return inputerror.Invalid("observability.metrics_token_too_short", i18n.Params{"min": MinMetricsTokenLength})
 	}
 	return nil
 }
 
 func (t TracingSettings) validate() error {
 	if t.SamplePercent < 0 || t.SamplePercent > 100 {
-		return gerror.New("链路采样百分比必须在 0 到 100 之间")
+		return inputerror.Invalid("observability.tracing_sample_percent_out_of_range")
 	}
 	if strings.TrimSpace(t.ServiceName) == "" {
-		return gerror.New("链路追踪服务名不能为空")
+		return inputerror.Invalid("observability.tracing_service_name_required")
 	}
 	if t.Enabled {
 		return ValidateTracingEndpoint(t.Endpoint)
@@ -124,7 +124,7 @@ func (t TracingSettings) validate() error {
 func ValidateTracingEndpoint(endpoint string) error {
 	parsed, err := url.Parse(endpoint)
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-		return gerror.Newf("链路上报地址必须是 http:// 或 https:// 开头的完整地址，例如 %s", DefaultTracingEndpoint)
+		return inputerror.Invalid("observability.tracing_endpoint_invalid", i18n.Params{"example": DefaultTracingEndpoint})
 	}
 	return nil
 }

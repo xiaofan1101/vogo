@@ -223,11 +223,11 @@ func (s *Service) Detail(ctx context.Context, id int64, pages ...fm.DetailPages)
 			out.PendingTasks = append(out.PendingTasks, taskOutput(task))
 		}
 		var events []entity.FlowEvent
-		if e = eventQuery.Fields("id,actor_name,action,comment,created_at").OrderDesc("created_at,id").Page(eventPage, 50).Scan(&events); e != nil {
+		if e = eventQuery.Fields("id,actor_id,actor_name,action,comment,text_params,created_at").OrderDesc("created_at,id").Page(eventPage, 50).Scan(&events); e != nil {
 			return e
 		}
 		for _, v := range events {
-			out.Events = append(out.Events, fm.Event{ID: v.Id, ActorName: v.ActorName, Action: v.Action, Comment: v.Comment, CreatedAt: stamp(v.CreatedAt)})
+			out.Events = append(out.Events, eventOutput(ctx, v))
 		}
 		return nil
 	})

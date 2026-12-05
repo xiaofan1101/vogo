@@ -479,8 +479,9 @@ func validateItemForNamespace(format, key, valueType, value string, secret, keep
 	if err := validateConfigItemValueSize(value); err != nil {
 		return err
 	}
+	// validateConfigCenterValue 返回的已经是按编码创建的报错，原样返回。
 	if err := validateConfigCenterValue(valueType, value); err != nil {
-		return configCenterError(err.Error())
+		return err
 	}
 	switch format {
 	case "json":

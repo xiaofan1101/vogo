@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
@@ -19,6 +18,7 @@ import (
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/resource"
 
+	"vogo/internal/inputerror"
 	"vogo/internal/security/safelog"
 )
 
@@ -39,12 +39,12 @@ func newMetricsRegistry(res *resource.Resource) (*prometheus.Registry, *gmetricP
 		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
 	} {
 		if err := registry.Register(collector); err != nil {
-			return nil, nil, gerror.Wrap(err, "注册 Go 运行时与进程指标失败")
+			return nil, nil, inputerror.Wrap(err, "observability.runtime_metrics_register_failed")
 		}
 	}
 	exporter, err := otelprom.New(otelprom.WithRegisterer(registry))
 	if err != nil {
-		return nil, nil, gerror.Wrap(err, "创建 Prometheus 导出器失败")
+		return nil, nil, inputerror.Wrap(err, "observability.prometheus_exporter_failed")
 	}
 	provider := &gmetricProvider{sdk: sdkmetric.NewMeterProvider(sdkmetric.WithReader(exporter), sdkmetric.WithResource(res))}
 	return registry, provider, nil

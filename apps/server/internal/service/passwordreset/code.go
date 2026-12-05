@@ -12,6 +12,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/bizctx"
+	"vogo/internal/i18n"
 	"vogo/internal/security/clientip"
 	"vogo/internal/security/jobpayload"
 	"vogo/internal/security/memberoauth"
@@ -31,8 +32,10 @@ const (
 	DailyWindow = 24 * time.Hour
 )
 
-// SentMessage 是发送验证码后的统一提示：无论账号是否存在、是否绑定该方式都相同。
-const SentMessage = "如果账号存在且已绑定该方式，验证码已发送"
+// SentMessage 返回发送验证码后的统一提示（按请求语言）：无论账号是否存在、是否绑定该方式都相同。
+func SentMessage(ctx context.Context) string {
+	return i18n.T(ctx, "password_reset.code_sent", nil)
+}
 
 // Realm 区分验证码的用途：后台用户找回密码、会员找回密码、会员验证新邮箱；各 Realm 的验证码和发送计数互不相通。
 const (

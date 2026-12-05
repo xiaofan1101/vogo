@@ -10,7 +10,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
-	"vogo/internal/model"
+	"vogo/internal/i18n"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
@@ -36,7 +36,7 @@ func requireOrganizationManager(ctx context.Context, tx gdb.TX) error {
 // on save and again inside the apply transaction; configuration alone is not proof.
 func validateOrganizationTx(ctx context.Context, tx gdb.TX, sourceID int64, cfg directory.Config) error {
 	if err := cfg.ValidateOrganization(); err != nil {
-		return identityError(err.Error())
+		return err
 	}
 	if cfg.LoginOnly() {
 		return nil
@@ -135,7 +135,8 @@ func applyMappedOrganizationTx(ctx context.Context, tx gdb.TX, source *entity.Ad
 	return ids, dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: source.TenantId, Id: source.Id}).Data(do.AdminIdentitySource{RootDeptId: source.RootDeptId}).Update())
 }
 
-func annotateOrganizationPlan(snap directory.Snapshot, cfg directory.Config, items []model.IdentitySyncItem) {
+// annotateOrganizationPlan 补充组织同步的说明：映射模式下部门项的处理方式，人员项的员工任职说明（接在已有说明之后）。
+func annotateOrganizationPlan(snap directory.Snapshot, cfg directory.Config, items []identityPlanItem) {
 	users := map[string]directory.User{}
 	for _, u := range snap.Users {
 		users[u.ID] = u
@@ -148,13 +149,13 @@ func annotateOrganizationPlan(snap directory.Snapshot, cfg directory.Config, ite
 		item := &items[i]
 		if item.ObjectType == "department" && cfg.Organization.Mapped() {
 			if item.Action == "revoke" {
-				item.Reason = "来源部门移除，仅结束该来源映射，不修改目标组织"
+				item.Reasons = identityReasons("identity.reason_mapped_dept_removed")
 			} else if mapped[item.ExternalId] == 0 {
 				item.Action = "conflict"
-				item.Reason = "未配置部门映射，保留来源部门与员工任职，等待管理员处理"
+				item.Reasons = identityReasons("identity.reason_dept_unmapped")
 			} else {
 				item.Action = "update"
-				item.Reason = "映射到本地部门 " + StrconvIdentity(mapped[item.ExternalId]) + "，不修改主来源结构"
+				item.Reasons = identityReasons("identity.reason_dept_mapped", i18n.Params{"deptId": StrconvIdentity(mapped[item.ExternalId])})
 			}
 		}
 		if item.ObjectType == "user" {
@@ -162,20 +163,15 @@ func annotateOrganizationPlan(snap directory.Snapshot, cfg directory.Config, ite
 			if !ok {
 				continue
 			}
-			reason := "保存完整员工与任职，后台授权部门保持不变"
+			reasons := append([]i18n.Message{}, item.Reasons...)
+			reasons = append(reasons, i18n.M("identity.reason_employee_saved"))
 			if len(u.UnresolvedDepartmentIDs) > 0 {
-				reason += "；存在未解析的部门"
+				reasons = append(reasons, i18n.M("identity.reason_unresolved_depts"))
 			}
 			if len(u.DepartmentIDs) > 1 && u.PrimaryDepartmentID == "" {
-				reason += "；多部门需确认主部门"
+				reasons = append(reasons, i18n.M("identity.reason_primary_dept_pending"))
 			}
-			if item.Reason != "" {
-				reason = item.Reason + "；" + reason
-			}
-			if len([]rune(reason)) > 250 {
-				reason = string([]rune(reason)[:250])
-			}
-			item.Reason = reason
+			item.Reasons = reasons
 		}
 	}
 }

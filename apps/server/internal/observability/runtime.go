@@ -51,6 +51,9 @@ type TracingStatus struct {
 	LastExportErrorAt time.Time
 }
 
+// statusErrorMaxRunes 是状态里失败原因中第三方报错原文的最多字符数。
+const statusErrorMaxRunes = 500
+
 // runtime 持有本进程当前的指标端点和链路追踪，按设置的变化开关或替换。
 type runtime struct {
 	mu        sync.Mutex
@@ -137,7 +140,7 @@ func (r *runtime) applyMetrics(ctx context.Context, settings MetricsSettings, se
 			err = provider.install()
 		}
 		if err != nil {
-			m.err = i18n.M("observability.metrics_start_failed", i18n.Params{"error": err.Error()})
+			m.err = metricsStartFailure(err)
 			return err
 		}
 		m.registry, m.provider = registry, provider
@@ -157,6 +160,12 @@ func (r *runtime) applyMetrics(ctx context.Context, settings MetricsSettings, se
 	m.configured, m.listening, m.err = settings.Address, listener.Addr().String(), i18n.Message{}
 	g.Log().Infof(ctx, "Prometheus 指标端点已启动 address=%s path=%s bearerToken=%t", m.listening, metricsPath, settings.Token != "")
 	return nil
+}
+
+// metricsStartFailure 是指标端点启动失败时状态里的原因：底层是按编码创建的报错，转成待翻译的文字，
+// 第三方库的报错原文去敏、截断后原样带出。
+func metricsStartFailure(err error) i18n.Message {
+	return i18n.M("observability.metrics_start_failed", i18n.Params{"error": safelog.PublicMessage(err, statusErrorMaxRunes)})
 }
 
 func (m *metricsRuntime) closeServer(ctx context.Context) {

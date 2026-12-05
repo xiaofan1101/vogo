@@ -13,6 +13,7 @@ import (
 	"github.com/gogf/gf/v2/errors/gcode"
 
 	"vogo/internal/consts"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 )
 
@@ -125,15 +126,15 @@ func New(cfg Config) (Provider, error) {
 
 func (c Config) Validate() error {
 	if len(c.DepartmentValues) > 2000 {
-		return errors.New("LDAP 部门映射数量超过上限")
+		return inputerror.Invalid("identity.ldap_dept_mappings_too_many")
 	}
 	for value, id := range c.DepartmentValues {
 		if value == "" || id == "" || len(value) > 450 || len(id) > 512 {
-			return errors.New("LDAP 部门映射值或部门 ID 无效")
+			return inputerror.Invalid("directory.ldap_dept_mapping_invalid")
 		}
 	}
 	if c.Kind == "ldap" && c.DepartmentAttribute != "" && c.DeptBase == "" {
-		return errors.New("属性归属模式仍需配置部门查询范围，用于读取稳定部门 ID")
+		return inputerror.Invalid("directory.ldap_dept_base_required")
 	}
 
 	if err := c.ValidateOrganization(); err != nil {
@@ -147,48 +148,48 @@ func (c Config) Validate() error {
 	case "ldap":
 		u, e := url.Parse(c.LDAPURL)
 		if e != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Path != "" {
-			return errors.New("LDAP 地址无效")
+			return inputerror.Invalid("directory.ldap_url_invalid")
 		}
 		if u.Scheme != "ldaps" && (u.Scheme != "ldap" || c.TLSMode != "starttls") {
-			return errors.New("LDAP 必须使用 LDAPS 或 StartTLS")
+			return inputerror.Invalid("directory.ldap_tls_required")
 		}
 		if c.BindDN == "" || c.Secret == "" || c.UserBase == "" || c.IDAttr == "" || c.LoginAttr == "" {
-			return errors.New("请填写目录服务账号、查询范围和身份属性")
+			return inputerror.Invalid("directory.ldap_bind_required")
 		}
 		if strings.Count(c.UserFilter, "{username}") != 1 {
-			return errors.New("登录过滤器必须包含一个 {username} 占位符")
+			return inputerror.Invalid("directory.ldap_filter_placeholder_required", i18n.Params{"placeholder": "{username}"})
 		}
 		attribute := regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9;-]*$`)
 		for _, name := range []string{c.IDAttr, c.LoginAttr, c.NameAttr, c.EmailAttr, c.PhoneAttr, c.DisabledAttr, c.DepartmentAttribute} {
 			if name != "" && !attribute.MatchString(name) {
-				return errors.New("目录属性名无效")
+				return inputerror.Invalid("directory.ldap_attribute_invalid")
 			}
 		}
 		if c.Flavor != "ad" && c.Flavor != "openldap" {
-			return errors.New("请选择 AD 或 OpenLDAP 类型")
+			return inputerror.Invalid("directory.ldap_flavor_required")
 		}
 		if c.Flavor == "openldap" && (c.DisabledAttr == "" || c.DisabledValue == "") {
-			return errors.New("OpenLDAP 需要配置可读取的停用属性")
+			return inputerror.Invalid("directory.openldap_disabled_attr_required")
 		}
 	case "wecom", "feishu", "lark", "dingtalk":
 		if (c.Kind != "wecom" && c.AppID == "") || c.Secret == "" {
-			return errors.New("请填写企业应用标识和密钥")
+			return inputerror.Invalid("directory.cloud_app_required")
 		}
 		if (c.Kind == "wecom" || c.Kind == "dingtalk") && c.CorpID == "" {
-			return errors.New("请填写企业标识")
+			return inputerror.Invalid("directory.corp_id_required")
 		}
 		if c.Kind == "wecom" && c.AgentID == "" {
-			return errors.New("请填写企业微信应用 Agent ID")
+			return inputerror.Invalid("directory.wecom_agent_id_required")
 		}
 		u, e := url.Parse(c.RedirectURL)
 		if e != nil || u.Hostname() == "" || u.User != nil || u.Fragment != "" || u.RawQuery != "" || !strings.HasSuffix(u.Path, "/auth/identity-callback") {
-			return errors.New("回调地址必须是本站的 /auth/identity-callback 页面")
+			return inputerror.Invalid("directory.callback_url_invalid")
 		}
 		if u.Scheme != "https" && !(u.Scheme == "http" && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1")) {
-			return errors.New("登录回调地址必须使用 HTTPS")
+			return inputerror.Invalid("directory.callback_https_required")
 		}
 	default:
-		return errors.New("不支持的身份源类型")
+		return inputerror.Invalid("directory.kind_unsupported")
 	}
 	return nil
 }

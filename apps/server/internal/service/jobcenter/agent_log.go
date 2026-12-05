@@ -3,7 +3,6 @@ package jobcenter
 import (
 	"cmp"
 	"context"
-	"fmt"
 	"slices"
 	"time"
 
@@ -29,10 +28,21 @@ const (
 	// attemptLogTruncatedSeq 是截断提示的序号。Agent 上报的序号从 1 开始，0 留给服务端；
 	// (tenant_id, attempt_id, seq) 唯一索引保证一个尝试只有一条截断提示。
 	attemptLogTruncatedSeq int64 = 0
+	// attemptLogSystemStream 是服务端写的日志行的流名；Agent 只能上报 stdout、stderr。
+	attemptLogSystemStream = "system"
+	// attemptLogTruncatedNotice 是尝试日志超出上限后写入的提示，存编码；读出时按查看人的语言渲染，上限数值由常量算出
+	// （见 executionLogContent）。
+	attemptLogTruncatedNotice = "job.log_truncated_notice"
 )
 
-// attemptLogTruncatedNotice 是尝试日志超出上限后写入的提示。
-var attemptLogTruncatedNotice = fmt.Sprintf("本次尝试的日志超过 %d MiB 上限，后续输出已丢弃", maxAttemptLogBytes>>20)
+// executionLogContent 返回日志行给页面显示的内容：服务端写的截断提示（stream=system、seq=0）存的是编码，
+// 按查看人的语言渲染；其余是 Agent 上报的输出，原样返回。
+func executionLogContent(ctx context.Context, stream string, seq int64, content string) string {
+	if stream != attemptLogSystemStream || seq != attemptLogTruncatedSeq {
+		return content
+	}
+	return i18n.T(ctx, attemptLogTruncatedNotice, i18n.Params{"max": maxAttemptLogBytes >> 20})
+}
 
 // attemptLogChargeBytes 是一个日志块计入尝试累计上限的字节数。
 func attemptLogChargeBytes(content string) int64 {
@@ -151,7 +161,7 @@ func appendUnchargedAttemptLogTx(
 	if err != nil || duplicates > 0 {
 		return false, err
 	}
-	return insertAttemptLogChunkTx(ctx, tx, identity.TenantId, chunk, attemptLogTruncatedSeq, "system", "warn", attemptLogTruncatedNotice, loggedAt)
+	return insertAttemptLogChunkTx(ctx, tx, identity.TenantId, chunk, attemptLogTruncatedSeq, attemptLogSystemStream, "warn", attemptLogTruncatedNotice, loggedAt)
 }
 
 func checkAttemptLogAppendable(attempt entity.JobExecutionAttempt, attemptId int64, terminalGrace time.Duration) error {

@@ -2,10 +2,12 @@
 package ipallowlist
 
 import (
-	"fmt"
 	"net/netip"
 	"strings"
 	"unicode/utf8"
+
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 )
 
 // MaxEntries 是名单最多的行数，避免每个请求都在超长名单里逐条比较。
@@ -20,7 +22,7 @@ type List struct {
 }
 
 // Parse 解析名单文本：每行「IP 或网段 # 备注」，备注可省略；忽略空行和首尾空白，单个地址按 /32 或 /128 处理。
-// 格式错误、只有备注、备注太长、与前面的行重复（网段去掉主机位后相同）时报出行号。
+// 格式错误、只有备注、备注太长、与前面的行重复（网段去掉主机位后相同）时报出行号；报错按编码创建，调用方原样返回给页面。
 func Parse(text string) (List, error) {
 	prefixes := make([]netip.Prefix, 0)
 	seen := make(map[netip.Prefix]int)
@@ -29,25 +31,25 @@ func Parse(text string) (List, error) {
 		line, lineNo := strings.TrimSpace(entry), index+1
 		if line == "" {
 			if hasNote {
-				return List{}, fmt.Errorf("第 %d 行缺少 IP 或网段", lineNo)
+				return List{}, inputerror.Invalid("ip_allowlist.address_missing", i18n.Params{"line": lineNo})
 			}
 			continue
 		}
 		if utf8.RuneCountInString(strings.TrimSpace(note)) > MaxNoteLength {
-			return List{}, fmt.Errorf("第 %d 行的备注不能超过 %d 个字", lineNo, MaxNoteLength)
+			return List{}, inputerror.Invalid("ip_allowlist.note_too_long", i18n.Params{"line": lineNo, "max": MaxNoteLength})
 		}
 		prefix, ok := parseEntry(line)
 		if !ok {
-			return List{}, fmt.Errorf("第 %d 行不是有效的 IP 或网段：%s", lineNo, line)
+			return List{}, inputerror.Invalid("ip_allowlist.entry_invalid", i18n.Params{"line": lineNo, "entry": line})
 		}
 		if first, duplicated := seen[prefix]; duplicated {
-			return List{}, fmt.Errorf("第 %d 行与第 %d 行重复：%s", lineNo, first, formatPrefix(prefix))
+			return List{}, inputerror.Invalid("ip_allowlist.entry_duplicated", i18n.Params{"line": lineNo, "first": first, "entry": formatPrefix(prefix)})
 		}
 		seen[prefix] = lineNo
 		prefixes = append(prefixes, prefix)
 	}
 	if len(prefixes) > MaxEntries {
-		return List{}, fmt.Errorf("最多填写 %d 个 IP 或网段", MaxEntries)
+		return List{}, inputerror.Invalid("ip_allowlist.too_many_entries", i18n.Params{"max": MaxEntries})
 	}
 	return List{prefixes: prefixes}, nil
 }

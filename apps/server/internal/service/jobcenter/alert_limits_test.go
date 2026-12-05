@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"mime"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +15,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/i18n"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
@@ -52,9 +54,41 @@ func TestAlertEmailBodyExcludesAgentReportedText(t *testing.T) {
 	if strings.Contains(body, "\r\nBcc:") || !strings.Contains(body, "Nightly  Bcc: victim@example.net") {
 		t.Fatalf("job name must be a single sanitized line: %q", body)
 	}
-	for _, expected := range []string{"执行 ID: 9", "执行状态: failed", "发生时间: 2026-11-25T08:00:00Z"} {
+	for _, expected := range []string{"执行 ID: 9\r\n", "执行状态: 执行失败\r\n", "发生时间: 2026-11-25T08:00:00Z\r\n"} {
 		if !strings.Contains(body, expected) {
 			t.Fatalf("alert email body missing %q: %q", expected, body)
+		}
+	}
+	// 收件人的语言无从得知，邮件用默认语言。
+	if !strings.Contains(message, "Subject: "+mime.QEncoding.Encode("UTF-8", "[Vogo] 任务执行告警: 执行失败")+"\r\n") {
+		t.Fatalf("alert email subject is not in the default language: %q", message)
+	}
+}
+
+// 任务告警站内信存编码和参数，同一条记录按查看人的语言读出；执行状态按语言翻译，任务名是数据，原样显示。
+func TestAlertInboxTextRendersInEachLanguage(t *testing.T) {
+	event := entity.JobAlertEvent{
+		Id: 7, ExecutionId: 9, EventType: jobmodel.ExecutionStatusTimedOut,
+		Payload: gjson.New(map[string]any{"jobName": "Nightly 备份", "occurredAt": "2026-11-25T08:00:00Z"}),
+	}
+	text := alertMessageFromEvent(event).inboxText()
+	stored := i18n.DecodeParams(gjson.New(i18n.EncodeParams(text.Params)).MustToJsonString())
+	if got := i18n.Text(i18n.ZhCN, text.TitleKey, stored); got != "任务执行告警" {
+		t.Fatalf("zh title = %q", got)
+	}
+	if got := i18n.Text(i18n.EnUS, text.TitleKey, stored); got != "Job execution alert" {
+		t.Fatalf("en title = %q", got)
+	}
+	zh := i18n.Text(i18n.ZhCN, text.ContentKey, stored)
+	en := i18n.Text(i18n.EnUS, text.ContentKey, stored)
+	for _, expected := range []string{"任务名称: Nightly 备份\n", "执行 ID: 9\n", "执行状态: 执行超时\n", "发生时间: 2026-11-25T08:00:00Z\n"} {
+		if !strings.Contains(zh, expected) {
+			t.Fatalf("zh content missing %q: %q", expected, zh)
+		}
+	}
+	for _, expected := range []string{"Job: Nightly 备份\n", "Execution ID: 9\n", "Status: Timed out\n", "Time: 2026-11-25T08:00:00Z\n"} {
+		if !strings.Contains(en, expected) {
+			t.Fatalf("en content missing %q: %q", expected, en)
 		}
 	}
 }

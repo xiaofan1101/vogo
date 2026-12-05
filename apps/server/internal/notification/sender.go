@@ -25,7 +25,11 @@ import (
 
 const maxResponseBytes = 64 * 1024
 
+// uncertainDeliveryError 标记结果未确认的投递（邮件可能已经送达），调用方不能当成失败重发。
 type uncertainDeliveryError struct{ error }
+
+// Unwrap 让写进表的原因（safelog.PublicMessage）取到里面按编码创建的报错。
+func (e *uncertainDeliveryError) Unwrap() error { return e.error }
 
 func IsUncertainDelivery(err error) bool {
 	var target *uncertainDeliveryError
@@ -69,30 +73,30 @@ func SendWebhook(ctx context.Context, receiver, idempotencyKey string, payload m
 		return err
 	}
 	if err = policy.ValidateURL(ctx, receiver); err != nil {
-		return fmt.Errorf("Webhook 地址不安全")
+		return inputerror.Internal("notification.webhook_unsafe")
 	}
 	body, err := json.Marshal(payload)
 	if err != nil {
-		return fmt.Errorf("Webhook 正文序列化失败")
+		return inputerror.Internal("notification.webhook_marshal_failed")
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, receiver, strings.NewReader(string(body)))
 	if err != nil {
-		return fmt.Errorf("Webhook 请求创建失败")
+		return inputerror.Internal("notification.webhook_request_invalid")
 	}
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("User-Agent", "Vogo-Monitor/1.0")
 	request.Header.Set("Idempotency-Key", idempotencyKey)
 	response, err := outboundhttp.NewClient(policy, 10*time.Second).Do(request)
 	if err != nil {
-		return fmt.Errorf("Webhook 请求失败")
+		return inputerror.Internal("notification.webhook_request_failed")
 	}
 	defer response.Body.Close()
 	read, err := io.Copy(io.Discard, io.LimitReader(response.Body, maxResponseBytes+1))
 	if err != nil || read > maxResponseBytes {
-		return fmt.Errorf("Webhook 响应读取失败")
+		return inputerror.Internal("notification.webhook_response_unreadable")
 	}
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		return fmt.Errorf("Webhook 返回非成功状态码")
+		return inputerror.Internal("notification.webhook_status_failed")
 	}
 	return nil
 }
@@ -131,10 +135,10 @@ func PlatformEmailReady(ctx context.Context) bool {
 func (c SMTPConfig) validate() error {
 	if c.Host == "" || c.Port < 1 || c.Port > 65535 || c.From == "" ||
 		(c.TLSMode != "tls" && c.TLSMode != "starttls") || (c.Username == "") != (c.Password == "") {
-		return fmt.Errorf("SMTP 配置不完整")
+		return inputerror.Internal("notification.smtp_config_incomplete")
 	}
 	if err := ValidateReceiver("email", c.From); err != nil {
-		return fmt.Errorf("SMTP 发件人地址无效")
+		return inputerror.Internal("notification.smtp_sender_invalid")
 	}
 	return nil
 }
@@ -176,30 +180,30 @@ func sendEmail(ctx context.Context, config SMTPConfig, receiver, subject, conten
 	}
 	connection, err := dial(ctx, "tcp", address)
 	if err != nil {
-		return fmt.Errorf("SMTP 地址不可用或不符合出站策略")
+		return inputerror.Internal("notification.smtp_address_unavailable")
 	}
 	_ = connection.SetDeadline(deadline)
 	if config.TLSMode == "tls" {
 		secure := tls.Client(connection, tlsConfig)
 		if err := secure.HandshakeContext(ctx); err != nil {
 			_ = connection.Close()
-			return fmt.Errorf("SMTP TLS 握手失败")
+			return inputerror.Internal("notification.smtp_tls_handshake_failed")
 		}
 		connection = secure
 	}
 	client, err := smtp.NewClient(connection, config.Host)
 	if err != nil {
 		_ = connection.Close()
-		return fmt.Errorf("SMTP 会话创建失败")
+		return inputerror.Internal("notification.smtp_session_failed")
 	}
 	if config.TLSMode == "starttls" {
 		if supported, _ := client.Extension("STARTTLS"); !supported {
 			_ = client.Close()
-			return fmt.Errorf("SMTP 服务端不支持 STARTTLS")
+			return inputerror.Internal("notification.smtp_starttls_unsupported")
 		}
 		if err := client.StartTLS(tlsConfig); err != nil {
 			_ = client.Close()
-			return fmt.Errorf("SMTP STARTTLS 握手失败")
+			return inputerror.Internal("notification.smtp_starttls_failed")
 		}
 	}
 
@@ -210,27 +214,27 @@ func sendEmail(ctx context.Context, config SMTPConfig, receiver, subject, conten
 func deliverSMTP(client *smtp.Client, config SMTPConfig, receiver, subject, content string) error {
 	if config.Username != "" {
 		if err := client.Auth(smtp.PlainAuth("", config.Username, config.Password, config.Host)); err != nil {
-			return fmt.Errorf("SMTP 认证失败")
+			return inputerror.Internal("notification.smtp_auth_failed")
 		}
 	}
 	if err := client.Mail(config.From); err != nil {
-		return fmt.Errorf("SMTP 发件人被拒绝")
+		return inputerror.Internal("notification.smtp_sender_rejected")
 	}
 	if err := client.Rcpt(receiver); err != nil {
-		return fmt.Errorf("SMTP 收件人被拒绝")
+		return inputerror.Internal("notification.smtp_recipient_rejected")
 	}
 	writer, err := client.Data()
 	if err != nil {
-		return fmt.Errorf("SMTP 邮件正文传输失败")
+		return inputerror.Internal("notification.smtp_data_failed")
 	}
 	message := fmt.Sprintf("From: %s\r\nTo: %s\r\nSubject: %s\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n%s\r\n",
 		config.From, receiver, mime.QEncoding.Encode("UTF-8", subject), content)
 	if _, err = io.WriteString(writer, message); err != nil {
 		_ = writer.Close()
-		return &uncertainDeliveryError{fmt.Errorf("SMTP 邮件正文传输结果未确认")}
+		return &uncertainDeliveryError{inputerror.Internal("notification.smtp_data_unconfirmed")}
 	}
 	if err = writer.Close(); err != nil {
-		return &uncertainDeliveryError{fmt.Errorf("SMTP 邮件提交结果未确认")}
+		return &uncertainDeliveryError{inputerror.Internal("notification.smtp_submit_unconfirmed")}
 	}
 	_ = client.Quit()
 	return nil

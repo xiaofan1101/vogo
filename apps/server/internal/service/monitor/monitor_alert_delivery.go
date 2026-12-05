@@ -3,13 +3,13 @@ package monitor
 import (
 	"context"
 	"errors"
-	"fmt"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
@@ -24,6 +24,7 @@ import (
 	"vogo/internal/security/safelog"
 	"vogo/internal/service/alertmail"
 	notificationservice "vogo/internal/service/notification"
+	"vogo/internal/service/notification/inbox"
 	notificationreceiver "vogo/internal/service/notification/receiver"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/tenantdispatch"
@@ -45,6 +46,24 @@ const (
 	// monitorAlertTestIncidentID 标记测试渠道发出的邮件。测试邮件也经平台发件账户发出，登记成投递记录才能计入发信额度；
 	// 它不属于任何告警事件，不会被投递任务领取。
 	monitorAlertTestIncidentID = 0
+	// monitorDeliveryErrorLimit 是投递失败原因里第三方原文的最大字符数（与原来的错误列上限一致）。
+	monitorDeliveryErrorLimit = 255
+)
+
+// 投递记录的 error 列存编码、text_params 存参数，读出时按查看人的语言渲染。
+const (
+	monitorDeliveryFailedKey          = "monitor.delivery_failed"
+	monitorTestEmailTimeoutKey        = "monitor.test_email_timeout"
+	monitorDeliveryTimeoutRequeuedKey = "monitor.delivery_timeout_requeued"
+)
+
+// 系统监控告警和测试通知的站内信编码（标题、正文）。站内信存编码，按查看人的语言显示；
+// 邮件、Webhook 发到系统外，收件人的语言无法确定，按默认语言渲染同一段文字。
+const (
+	monitorAlertTitleKey   = "monitor.inbox_alert_title"
+	monitorAlertContentKey = "monitor.inbox_alert_content"
+	monitorTestTitleKey    = "monitor.inbox_test_title"
+	monitorTestContentKey  = "monitor.inbox_test_content"
 )
 
 func createMonitorAlertDeliveriesTx(ctx context.Context, tx gdb.TX, rule entity.MonitorAlertRule, incident entity.MonitorAlertIncident) error {
@@ -131,9 +150,10 @@ func claimMonitorAlertDeliveries(ctx context.Context, tenantId string) ([]entity
 		if _, err := tx.ExecContext(ctx, `UPDATE monitor_alert_delivery
 			SET status=CASE WHEN incident_id=$3 THEN 'cancelled' ELSE 'failed' END,
 				retry_count=CASE WHEN incident_id=$3 THEN retry_count ELSE retry_count+1 END,
-				error=CASE WHEN incident_id=$3 THEN '测试邮件发送超时，结果未知' ELSE '发送超时，已重新排队' END, updated_at=NOW()
+				error=CASE WHEN incident_id=$3 THEN $4 ELSE $5 END, text_params='{}'::jsonb, updated_at=NOW()
 			WHERE tenant_id=$1 AND status='sending' AND updated_at < $2`,
-			tenantId, time.Now().Add(-monitorAlertSendingTimeout), monitorAlertTestIncidentID); err != nil {
+			tenantId, time.Now().Add(-monitorAlertSendingTimeout), monitorAlertTestIncidentID,
+			monitorTestEmailTimeoutKey, monitorDeliveryTimeoutRequeuedKey); err != nil {
 			return err
 		}
 		if err := alertmail.LockTenantBudgetTx(ctx, tx, tenantId); err != nil {
@@ -169,7 +189,8 @@ func sortMonitorAlertDeliveries(deliveries []entity.MonitorAlertDelivery) {
 	})
 }
 
-// screenMonitorAlertEmailsTx 按 alertmail.ScreenTx 复核已领取的邮件，不再发送的取消并写明原因；日志只记数量，不记邮箱。
+// screenMonitorAlertEmailsTx 按 alertmail.ScreenTx 复核已领取的邮件，不再发送的取消并写明原因（alertmail 给的原因原样写入，
+// 读出时按编码渲染，没登记的原样显示）；日志只记数量，不记邮箱。
 func screenMonitorAlertEmailsTx(ctx context.Context, tx gdb.TX, tenantId string, deliveries []entity.MonitorAlertDelivery, used int) ([]entity.MonitorAlertDelivery, error) {
 	key, err := jobpayload.Key(ctx)
 	if err != nil {
@@ -213,7 +234,7 @@ func cancelClaimedMonitorDeliveriesTx(ctx context.Context, tx gdb.TX, tenantId s
 		ids = append(ids, id)
 	}
 	_, err := dao.MonitorAlertDelivery.Ctx(ctx).TX(tx).Where(do.MonitorAlertDelivery{TenantId: tenantId, Status: "sending"}).WhereIn("id", ids).
-		Data(do.MonitorAlertDelivery{Status: "cancelled", Error: reason}).Update()
+		Data(do.MonitorAlertDelivery{Status: "cancelled", Error: reason, TextParams: i18n.ParamsJSON(nil)}).Update()
 	return err
 }
 
@@ -252,42 +273,73 @@ func deliverMonitorAlert(ctx context.Context, delivery entity.MonitorAlertDelive
 		return err
 	}
 	if incident.Id == 0 {
-		return fmt.Errorf("告警事件不存在")
+		return inputerror.Internal("monitor.incident_not_found")
 	}
-	subject := "[Vogo] 系统监控告警"
-	content := incident.Summary
+	text := monitorAlertText(incident)
 	switch delivery.Channel {
 	case "inbox":
 		userId, err := strconv.ParseInt(receiver, 10, 64)
 		if err != nil || userId <= 0 {
-			return fmt.Errorf("站内信接收人无效")
+			return inputerror.Internal("monitor.inbox_receiver_invalid")
 		}
-		return createMonitorInboxNotice(ctx, delivery.TenantId, userId, subject, content)
+		return createMonitorInboxNotice(ctx, delivery.TenantId, userId, text)
 	case "email":
+		subject, content := outboundMonitorText(text)
 		return notification.SendEmail(ctx, receiver, subject, content)
 	case "webhook":
 		return notification.SendWebhook(ctx, receiver, strconv.FormatInt(delivery.Id, 10), map[string]any{
 			"incidentId": strconv.FormatInt(incident.Id, 10), "metric": incident.Metric, "status": incident.Status,
-			"currentValue": incident.CurrentValue, "threshold": incident.ThresholdValue, "summary": incident.Summary,
+			"currentValue": incident.CurrentValue, "threshold": incident.ThresholdValue,
+			"summary": i18n.Text(i18n.Default, incident.Summary, storedParams(incident.TextParams)),
 		})
 	default:
-		return fmt.Errorf("不支持的告警渠道")
+		return inputerror.Internal("monitor.channel_unsupported")
 	}
 }
 
-func createMonitorInboxNotice(ctx context.Context, tenantId string, userId int64, title, content string) error {
-	return notificationservice.Notice().RecordSystemInbox(ctx, tenantId, "system", "", userId, title, content)
+// monitorAlertText 是告警通知的标题和正文：正文是事件摘要（编码和参数，见 monitorAlertSummary）。
+func monitorAlertText(incident entity.MonitorAlertIncident) inbox.SystemText {
+	summary := i18n.M(incident.Summary, storedParams(incident.TextParams))
+	return inbox.SystemText{TitleKey: monitorAlertTitleKey, ContentKey: monitorAlertContentKey, Params: i18n.Params{"summary": summary}}
+}
+
+// monitorTestText 是告警规则页「测试」发出的通知。
+func monitorTestText() inbox.SystemText {
+	return inbox.SystemText{TitleKey: monitorTestTitleKey, ContentKey: monitorTestContentKey}
+}
+
+// outboundMonitorText 按默认语言渲染发到系统外（邮件、Webhook）的标题和正文：收件人的语言无法确定。
+func outboundMonitorText(text inbox.SystemText) (subject, content string) {
+	return i18n.Text(i18n.Default, text.TitleKey, text.Params), i18n.Text(i18n.Default, text.ContentKey, text.Params)
+}
+
+// storedParams 取出写在 text_params 列里的参数，列为空时返回 nil。
+func storedParams(params *gjson.Json) i18n.Params {
+	return i18n.DecodeParams(storedParamsJSON(params))
+}
+
+// storedParamsJSON 返回 text_params 列的 JSON 文本，交给 i18n.Stored 渲染；列为空时返回空串。
+func storedParamsJSON(params *gjson.Json) string {
+	if params == nil {
+		return ""
+	}
+	return params.MustToJsonString()
+}
+
+func createMonitorInboxNotice(ctx context.Context, tenantId string, userId int64, text inbox.SystemText) error {
+	return notificationservice.Notice().RecordSystemInbox(ctx, tenantId, "system", "", userId, text)
 }
 
 func updateMonitorAlertDelivery(ctx context.Context, tenantId string, delivery entity.MonitorAlertDelivery, deliveryErr error) error {
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		data := do.MonitorAlertDelivery{Status: "sent", SentAt: gtime.Now(), Error: ""}
+		data := do.MonitorAlertDelivery{Status: "sent", SentAt: gtime.Now(), Error: "", TextParams: i18n.ParamsJSON(nil)}
 		if deliveryErr != nil {
 			retryCount := delivery.RetryCount + 1
+			reason := monitorDeliveryError(deliveryErr)
 			data.Status = "failed"
 			data.RetryCount = retryCount
 			data.ScheduledAt = gtime.NewFromTime(time.Now().Add(time.Duration(min(900, 10*(1<<min(retryCount-1, 6)))) * time.Second))
-			data.Error = sanitizeMonitorDeliveryError(deliveryErr)
+			data.Error, data.TextParams = reason.Key, i18n.ParamsJSON(reason.Params)
 		}
 		_, err := dao.MonitorAlertDelivery.Ctx(ctx).TX(tx).Where(do.MonitorAlertDelivery{Id: delivery.Id, TenantId: tenantId, Status: "sending"}).Data(data).Update()
 		return err
@@ -330,9 +382,10 @@ func reserveMonitorTestEmail(ctx context.Context, tenantId, receiver string) (in
 
 // finishMonitorTestEmail 记录测试邮件的发送结果：成功计为已发送（计入额度），失败计为已取消。
 func finishMonitorTestEmail(ctx context.Context, tenantId string, deliveryId int64, sendErr error) error {
-	data := do.MonitorAlertDelivery{Status: "sent", SentAt: gtime.Now(), Error: ""}
+	data := do.MonitorAlertDelivery{Status: "sent", SentAt: gtime.Now(), Error: "", TextParams: i18n.ParamsJSON(nil)}
 	if sendErr != nil {
-		data = do.MonitorAlertDelivery{Status: "cancelled", Error: sanitizeMonitorDeliveryError(sendErr)}
+		reason := monitorDeliveryError(sendErr)
+		data = do.MonitorAlertDelivery{Status: "cancelled", Error: reason.Key, TextParams: i18n.ParamsJSON(reason.Params)}
 	}
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		_, err := dao.MonitorAlertDelivery.Ctx(ctx).TX(tx).Where(do.MonitorAlertDelivery{Id: deliveryId, TenantId: tenantId, Status: "sending"}).Data(data).Update()
@@ -340,14 +393,17 @@ func finishMonitorTestEmail(ctx context.Context, tenantId string, deliveryId int
 	})
 }
 
-// sanitizeMonitorDeliveryError 是写入投递记录、展示给前端的错误。外部接收方返回的多行或过长内容可能夹带对方的响应正文，
-// 只展示通用文案；其余按 safelog.PublicError 去掉堆栈、SQL 和凭据。
-func sanitizeMonitorDeliveryError(err error) string {
+// monitorDeliveryError 把投递失败转成写进投递记录的编码和参数，读出时按查看人的语言渲染。按编码创建的报错
+// 由 safelog.PublicMessage 转换（其中的底层原文去掉堆栈、SQL 和凭据）；其余是外部接收方或底层库的原文，
+// 多行或过长时可能夹带对方的响应正文，只记通用原因。
+func monitorDeliveryError(err error) i18n.Message {
 	if err == nil {
-		return ""
+		return i18n.Message{}
 	}
-	if raw := strings.TrimSpace(err.Error()); raw == "" || len(raw) > 255 || strings.ContainsAny(raw, "\r\n") {
-		return "告警发送失败"
+	if _, coded := inputerror.Message(err); !coded {
+		if raw := strings.TrimSpace(err.Error()); raw == "" || len(raw) > monitorDeliveryErrorLimit || strings.ContainsAny(raw, "\r\n") {
+			return i18n.M(monitorDeliveryFailedKey)
+		}
 	}
-	return safelog.PublicError(err, 255)
+	return safelog.PublicMessage(err, monitorDeliveryErrorLimit)
 }

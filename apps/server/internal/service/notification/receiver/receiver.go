@@ -20,13 +20,15 @@ func MonitorReceiverChannel(receiver string) string {
 	return ""
 }
 
+// MaskMonitorReceiver 返回接收人的脱敏写法，写进投递记录并直接返回给页面。写法与语言无关（站内信接收人写成
+// 「ID ***」加用户 ID 末 4 位），不用翻译，业务队列也能按它原样搜索。
 func MaskMonitorReceiver(receiver string) string {
 	switch MonitorReceiverChannel(receiver) {
 	case "inbox":
 		if len(receiver) > 4 {
-			return "用户 ***" + receiver[len(receiver)-4:]
+			return "ID ***" + receiver[len(receiver)-4:]
 		}
-		return "用户 ***"
+		return "ID ***"
 	case "email":
 		parts := strings.SplitN(receiver, "@", 2)
 		if len(parts) == 2 {

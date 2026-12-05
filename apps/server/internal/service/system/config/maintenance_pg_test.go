@@ -18,7 +18,7 @@ func TestGlobalMaintenanceStopsEveryTenantButThePlatformPostgres(t *testing.T) {
 	otherTenant := pgtest.NewTenant(t)
 	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: utility.GenID()})
 	t.Cleanup(func() {
-		if err := Config().SaveSettings(platformCtx, model.ConfigSaveInput{Values: map[string]string{PlatformMaintenanceEnabledKey: "false", PlatformMaintenanceMessageKey: defaultMaintenanceMessage}}); err != nil {
+		if err := Config().SaveSettings(platformCtx, model.ConfigSaveInput{Values: map[string]string{PlatformMaintenanceEnabledKey: "false"}, Reset: []string{PlatformMaintenanceMessageKey}}); err != nil {
 			t.Errorf("turn global maintenance off: %v", err)
 		}
 	})

@@ -1,0 +1,14 @@
+{
+  "inbox.account_mfa_reset_content": "An administrator reset your two-factor verification. Your previous authenticator and recovery codes no longer work, and all sessions were signed out. After you sign in again, set it up again under Profile > Account security as soon as possible. If you didn't expect this, contact your administrator right away.",
+  "inbox.account_mfa_reset_title": "Your two-factor verification was reset",
+  "inbox.login_alert_content": "Your account was just signed in from {reason}: time {time}, IP {ip}, location {location}, browser {browser}, OS {os}. If this was you, you can ignore this alert. If not, change your password right away and sign out of your other sessions.",
+  "inbox.login_alert_location_unknown": "Unknown",
+  "inbox.login_alert_new_device": "a new device",
+  "inbox.login_alert_new_device_and_location": "a new device and location",
+  "inbox.login_alert_new_location": "a new location",
+  "inbox.login_alert_title": "New sign-in from {reason}",
+  "inbox.member_mfa_reset_content": "The merchant reset two-step verification for your account, and all signed-in sessions were signed out. After you sign in, you can turn it on again in Security settings. If you didn't request this, contact the merchant right away.",
+  "inbox.member_mfa_reset_title": "Your two-step verification was reset",
+  "inbox.password_reset_content": "Your sign-in password was reset through password recovery, and all signed-in sessions were signed out. If this wasn't you, contact your administrator right away.",
+  "inbox.password_reset_title": "Your sign-in password was reset"
+}

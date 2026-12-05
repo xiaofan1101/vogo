@@ -3,11 +3,13 @@ package directory
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"net/url"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 )
 
 const googleDirectory = "https://admin.googleapis.com/admin/directory/v1/"
@@ -16,11 +18,11 @@ const googleTokenURL = "https://oauth2.googleapis.com/token"
 func googleServiceAccount(raw string) (object, error) {
 	var v object
 	if json.Unmarshal([]byte(raw), &v) != nil || str(v["type"]) != "service_account" || str(v["client_email"]) == "" || str(v["token_uri"]) != googleTokenURL {
-		return nil, errors.New("请填写 Google 服务账号 JSON（使用官方 Token 地址）")
+		return nil, inputerror.Invalid("directory.google_service_account_invalid")
 	}
 	key, err := jwt.ParseRSAPrivateKeyFromPEM([]byte(str(v["private_key"])))
 	if err != nil || key.N.BitLen() < 2048 {
-		return nil, errors.New("Google 服务账号 RSA 私钥无效")
+		return nil, inputerror.Invalid("directory.google_private_key_invalid")
 	}
 	return v, nil
 }
@@ -97,7 +99,8 @@ func (p *enterpriseProvider) googleDepartments(ctx context.Context) ([]Departmen
 	}
 	// "/" is an implicit Workspace OU and is not included by orgunits.list.
 	paths := map[string]string{"/": "root"}
-	depts := []Department{{ID: "root", Name: "根组织"}}
+	// 根 OU 没有名称，用占位名。部门名同步后是数据，按默认语言写，不随触发同步的人的语言变化，避免每次同步来回改名。
+	depts := []Department{{ID: "root", Name: i18n.Text(i18n.Default, "directory.google_root_ou_name", nil)}}
 	for _, v := range rows {
 		path, id := str(v["orgUnitPath"]), str(v["orgUnitId"])
 		if path == "" || id == "" || paths[path] != "" {

@@ -116,7 +116,7 @@ func claimNotificationDeliveryTx(ctx context.Context, tx gdb.TX, tenant string) 
 		return row, err
 	}
 	if len(stale) > 0 {
-		if _, err = dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: tenant, Status: "sending"}).WhereIn("id", stale).Data(do.NotificationDelivery{Status: "unknown", Error: "发送进程中断或结果超时，请与渠道核对后处理"}).Update(); err != nil {
+		if _, err = dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: tenant, Status: "sending"}).WhereIn("id", stale).Data(do.NotificationDelivery{Status: "unknown", Error: deliveryReasonSendingInterrupted}).Update(); err != nil {
 			return row, err
 		}
 	}
@@ -131,7 +131,7 @@ func claimNotificationDeliveryTx(ctx context.Context, tx gdb.TX, tenant string) 
 		if gerror.Code(err).Code() != consts.CodeParamInvalid {
 			return row, err
 		}
-		result, updateErr := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: tenant, Id: row.Id, Status: "queued"}).Data(do.NotificationDelivery{Status: "cancelled", Error: "消息、接收用户或渠道已失效"}).Update()
+		result, updateErr := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: tenant, Id: row.Id, Status: "queued"}).Data(do.NotificationDelivery{Status: "cancelled", Error: deliveryReasonTargetInactive}).Update()
 		if updateErr != nil {
 			return row, updateErr
 		}
@@ -182,10 +182,10 @@ func (s *sNotificationCenter) processOne(ctx context.Context, tenant string, sen
 	}
 	publicError := ""
 	if status == "failed" {
-		publicError = "渠道发送失败，请检查渠道配置或接收地址"
+		publicError = deliveryReasonChannelFailed
 	}
 	if status == "unknown" {
-		publicError = "发送结果待确认，请勿重复发送"
+		publicError = deliveryReasonUnconfirmed
 	}
 	if sendErr != nil {
 		g.Log().Warningf(ctx, "通知渠道投递失败 id=%d channel=%s status=%s", row.Id, row.Channel, status)

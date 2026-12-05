@@ -14,6 +14,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -86,11 +87,14 @@ func TestExportCompletionNotifiesTheSubmitterPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		task := entity.SysExportTask{Id: utility.GenID(), TenantId: consts.DefaultTenantId, ExportType: "user", CreatedBy: f.User}
 		notifyExportFinished(ctx, task, exportOutcome{Succeeded: true, RowCount: 3, RetentionDays: 7})
-		notice, err := dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{TenantId: consts.DefaultTenantId, SourceKind: "task", SourceKey: exportNoticeKey(task)}).One()
+		notice, err := dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{TenantId: consts.DefaultTenantId, SourceKind: "task", SourceKey: exportNoticeKey(task)}).
+			Fields("id,title,content,text_params::text AS text_params").One()
 		if err != nil {
 			return err
 		}
-		if notice.IsEmpty() || !strings.Contains(notice["title"].String(), "导出完成") || !strings.Contains(notice["content"].String(), "3") {
+		params := notice["text_params"].String()
+		if notice.IsEmpty() || notice["title"].String() != "export.inbox_succeeded_title" ||
+			i18n.Stored(ctx, notice["title"].String(), params) != "导出完成：用户" || !strings.Contains(i18n.Stored(ctx, notice["content"].String(), params), "3") {
 			t.Fatalf("the submitter must get a completion notice, got %v", notice)
 		}
 		recipients, err := dao.AdminNoticeRecipient.Ctx(ctx).TX(tx).Where(do.AdminNoticeRecipient{TenantId: consts.DefaultTenantId, NoticeId: notice["id"].Int64(), UserId: f.User}).Count()
@@ -104,7 +108,7 @@ func TestExportCompletionNotifiesTheSubmitterPostgres(t *testing.T) {
 func TestExportRetryOutcomeIsNotifiedAgainPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		task := entity.SysExportTask{Id: utility.GenID(), TenantId: consts.DefaultTenantId, ExportType: "user", CreatedBy: f.User, StartedAt: gtime.NewFromTime(time.Now().Add(-time.Minute))}
-		notifyExportFinished(ctx, task, exportOutcome{Error: "磁盘已满"})
+		notifyExportFinished(ctx, task, exportOutcome{Reason: i18n.M("export.failed_retry_later")})
 		// 重试后同一任务再次执行，结果仍要通知提交人。
 		task.StartedAt = gtime.Now()
 		notifyExportFinished(ctx, task, exportOutcome{Succeeded: true, RowCount: 2, RetentionDays: 7})

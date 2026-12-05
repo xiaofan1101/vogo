@@ -32,6 +32,7 @@ type MonitorAlertDeliveryColumns struct {
 	ScheduledAt        string //
 	SentAt             string //
 	Error              string //
+	TextParams         string // error 的参数：系统写的原因和失败原因存翻译编码，读出时按查看人的语言渲染
 	CreatedAt          string //
 	UpdatedAt          string //
 }
@@ -49,6 +50,7 @@ var monitorAlertDeliveryColumns = MonitorAlertDeliveryColumns{
 	ScheduledAt:        "scheduled_at",
 	SentAt:             "sent_at",
 	Error:              "error",
+	TextParams:         "text_params",
 	CreatedAt:          "created_at",
 	UpdatedAt:          "updated_at",
 }

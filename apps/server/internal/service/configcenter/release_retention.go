@@ -3,13 +3,14 @@ package configcenter
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/bizctx"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	systemservice "vogo/internal/service/system"
 	"vogo/internal/tenancy"
 )
@@ -66,7 +67,7 @@ func CleanupReleaseHistoryCron(ctx context.Context) error {
 		}
 		deleted, drained, err := cleanupTenantReleases(ctx, scope, policy)
 		if err != nil {
-			errs = append(errs, fmt.Errorf("清理租户 %s 的配置发布记录失败: %w", scope.Id, err))
+			errs = append(errs, inputerror.Wrap(err, "config_center.release_cleanup_failed", i18n.Params{"tenant": scope.Id}))
 		} else if !drained {
 			g.Log().Warningf(ctx, "配置发布记录清理用尽时间预算，剩余记录留到下一轮 tenant=%s deleted=%d", scope.Id, deleted)
 		}

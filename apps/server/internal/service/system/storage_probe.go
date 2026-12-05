@@ -5,13 +5,14 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"path"
 	"path/filepath"
 	"regexp"
-	"strings"
 	"time"
 
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/i18n"
@@ -63,46 +64,52 @@ func deleteProbeObject(ctx context.Context, config storageConfig, key string) er
 	return executeS3Delete(ctx, config.Endpoint, config.Bucket, config.Region, key, creds)
 }
 
-// storageConnectivityError 把探测失败整理成「连通性测试未通过：原因」。原因是按编码创建的报错时按请求语言翻译，
-// 内部错误只写服务端日志，提示改为「无法访问存储」。
+// storageConnectivityError 把探测失败整理成「连通性测试未通过：原因」。原因是能告诉调用方的报错时用它的编码和参数，
+// 按请求语言翻译；内部错误只写服务端日志，提示改为「无法访问存储」。
 func storageConnectivityError(ctx context.Context, err error) error {
-	text, ok := inputerror.ClientMessage(err)
-	if !ok {
+	if !inputerror.IsClientErrorCode(gerror.Code(err).Code()) {
 		g.Log().Warningf(ctx, "存储连通性测试失败 error=%s", safelog.DiagnosticError(err))
 		return inputerror.Invalid("storage.connectivity_failed", i18n.Params{"reason": i18n.M("storage.unreachable")})
 	}
-	var reason any = text
-	if message, keyed := inputerror.Message(err); keyed {
-		reason = message
-	}
-	return inputerror.Invalid("storage.connectivity_failed", i18n.Params{"reason": reason})
+	return inputerror.Invalid("storage.connectivity_failed", i18n.Params{"reason": safelog.PublicMessage(err, storageProbeReasonMaxRunes)})
 }
 
-// storageProbeReasonMaxRunes 是探测失败时存储服务原因的最大长度。
+// storageProbeReasonMaxRunes 是探测失败原因里原文（系统、网络或存储服务返回的、没有登记编码的文字）的最大长度。
 const storageProbeReasonMaxRunes = 180
+
+// storageResponseBodyLimit 是读取存储服务失败响应的最大字节数。
+const storageResponseBodyLimit = 2048
 
 var (
 	storageErrorCodePattern    = regexp.MustCompile(`<Code>([^<]*)</Code>`)
 	storageErrorMessagePattern = regexp.MustCompile(`<Message>([^<]*)</Message>`)
-	storageErrorXMLPattern     = regexp.MustCompile(`(?s)<\?xml.*`)
 )
 
-// storageProbeError 把存储服务返回的 XML 错误整理成一行「错误码: 说明」，前面加上失败的步骤（stepKey 是步骤的编码）；
-// 原因保持单行并截断，避免把存储服务的长篇响应原样返回。
-func storageProbeError(stepKey string, err error) error {
-	reason := err.Error()
-	if code := storageErrorCodePattern.FindStringSubmatch(reason); code != nil {
-		detail := code[1]
-		if message := storageErrorMessagePattern.FindStringSubmatch(reason); message != nil {
-			detail += ": " + message[1]
+// storageResponseSummary 把存储服务的失败响应整理成一行摘要：XML 错误取「错误码: 说明」，其余原样；
+// 去掉凭据和 URL 的查询串、合并空白并截断，避免把存储服务的长篇响应（AccessKeyId、桶地址等）原样带出。
+func storageResponseSummary(raw []byte) string {
+	text := string(raw)
+	if code := storageErrorCodePattern.FindStringSubmatch(text); code != nil {
+		summary := code[1]
+		if message := storageErrorMessagePattern.FindStringSubmatch(text); message != nil {
+			summary += ": " + message[1]
 		}
-		reason = storageErrorXMLPattern.ReplaceAllString(reason, detail)
+		text = summary
 	}
-	reason = strings.Join(strings.Fields(reason), " ")
-	if runes := []rune(reason); len(runes) > storageProbeReasonMaxRunes {
-		reason = string(runes[:storageProbeReasonMaxRunes])
-	}
-	return inputerror.Invalid("storage.probe_step_failed", i18n.Params{"step": i18n.M(stepKey), "reason": reason})
+	return safelog.PublicText(text, storageProbeReasonMaxRunes)
+}
+
+// storageRejectedError 把对象存储返回的失败响应转成按编码创建的内部报错（key 区分上传、删除），
+// HTTP 状态码和响应摘要作为参数：连通性测试把它作为原因返回给平台管理员，业务队列只取状态码。
+func storageRejectedError(key string, resp *http.Response) error {
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, storageResponseBodyLimit))
+	return inputerror.Internal(key, i18n.Params{"status": resp.StatusCode, "detail": storageResponseSummary(raw)})
+}
+
+// storageProbeError 在失败的步骤（stepKey 是步骤的编码）后面附上原因：按编码创建的报错用它的编码和参数，按请求语言翻译；
+// 系统、网络返回的原文不翻译，去掉凭据、合并成一行并截断，避免把长篇响应原样返回。
+func storageProbeError(stepKey string, err error) error {
+	return inputerror.Invalid("storage.probe_step_failed", i18n.Params{"step": i18n.M(stepKey), "reason": safelog.PublicMessage(err, storageProbeReasonMaxRunes)})
 }
 
 func probeLocalStorage(config storageConfig, key string, source attachmentUploadSource) error {

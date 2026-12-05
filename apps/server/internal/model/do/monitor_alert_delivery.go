@@ -5,6 +5,7 @@
 package do
 
 import (
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 )
@@ -23,6 +24,7 @@ type MonitorAlertDelivery struct {
 	ScheduledAt        *gtime.Time //
 	SentAt             *gtime.Time //
 	Error              any         //
+	TextParams         *gjson.Json // error 的参数：系统写的原因和失败原因存翻译编码，读出时按查看人的语言渲染
 	CreatedAt          *gtime.Time //
 	UpdatedAt          *gtime.Time //
 }

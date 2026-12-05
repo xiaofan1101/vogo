@@ -10,7 +10,6 @@ import (
 	"encoding/base64"
 	"encoding/pem"
 	"encoding/xml"
-	"errors"
 	"io"
 	"math/big"
 	"net/url"
@@ -19,6 +18,8 @@ import (
 	"time"
 
 	"github.com/crewjam/saml"
+
+	"vogo/internal/inputerror"
 )
 
 const SAMLACSPath = "/api/v1/admin/auth/identity/saml/acs"
@@ -41,7 +42,7 @@ func PrepareSAML(c *Config) error {
 		return nil
 	}
 	if c.Federation.SAML.Certificate != "" {
-		return errors.New("SP 证书需要对应私钥")
+		return inputerror.Invalid("directory.saml_sp_key_required")
 	}
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
@@ -66,27 +67,27 @@ func PrepareSAML(c *Config) error {
 func (c Config) validateSAML() error {
 	f := c.Federation
 	if c.IssuerURL == "" || len(c.IssuerURL) > 1024 || strings.TrimSpace(c.IssuerURL) != c.IssuerURL {
-		return errors.New("请填写 IdP Entity ID")
+		return inputerror.Invalid("directory.saml_entity_id_required")
 	}
 	if _, err := secureURL(f.SAML.SSOURL); err != nil {
-		return errors.New("IdP SSO 地址必须使用 HTTPS")
+		return inputerror.Invalid("directory.saml_sso_https_required")
 	}
 	u, err := url.Parse(f.SAML.ACSURL)
 	callback, _ := url.Parse(c.RedirectURL)
 	if err != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Path != SAMLACSPath ||
 		(u.Scheme != "https" && !(u.Scheme == "http" && callback.Scheme == "http" && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1"))) {
-		return errors.New("请填写本站的 SAML ACS 接收地址")
+		return inputerror.Invalid("directory.saml_acs_invalid")
 	}
 	if !slices.Contains([]string{"", "persistent", "unspecified", "emailAddress"}, f.SAML.NameIDFormat) {
-		return errors.New("不支持的 NameID 格式")
+		return inputerror.Invalid("directory.saml_name_id_format_unsupported")
 	}
 	for _, field := range []string{f.Fields.Subject, f.Fields.Username, f.Fields.Name, f.Fields.Email, f.Fields.Phone, f.Fields.Groups, f.Fields.Active} {
 		if len(field) > 512 {
-			return errors.New("SAML 属性名称过长")
+			return inputerror.Invalid("directory.saml_attribute_too_long")
 		}
 	}
 	if f.Fields.Active != "" && f.Fields.ActiveValue == "" {
-		return errors.New("请填写启用状态对应值")
+		return inputerror.Invalid("directory.active_value_required")
 	}
 	_, err = c.samlProvider()
 	return err
@@ -101,27 +102,27 @@ func (c Config) samlProvider() (*saml.ServiceProvider, error) {
 	f := c.Federation.SAML
 	pair, err := tls.X509KeyPair([]byte(f.Certificate), []byte(c.Secret))
 	if err != nil || len(pair.Certificate) == 0 {
-		return nil, errors.New("SP 证书和私钥不匹配")
+		return nil, inputerror.Invalid("directory.saml_sp_key_mismatch")
 	}
 	cert, err := x509.ParseCertificate(pair.Certificate[0])
 	key, ok := pair.PrivateKey.(*rsa.PrivateKey)
 	if err != nil || !ok || !validRSACert(cert) {
-		return nil, errors.New("SP 需要有效的 RSA 2048 位以上证书")
+		return nil, inputerror.Invalid("directory.saml_sp_cert_invalid")
 	}
 	if len(f.IDPCert) > 65536 {
-		return nil, errors.New("IdP 证书过大")
+		return nil, inputerror.Invalid("directory.saml_idp_cert_too_large")
 	}
 	data := []byte(strings.TrimSpace(f.IDPCert))
 	descriptor := saml.IDPSSODescriptor{SSODescriptor: saml.SSODescriptor{RoleDescriptor: saml.RoleDescriptor{ProtocolSupportEnumeration: "urn:oasis:names:tc:SAML:2.0:protocol"}}}
 	for count := 0; len(bytes.TrimSpace(data)) > 0; count++ {
 		block, rest := pem.Decode(data)
 		if block == nil || block.Type != "CERTIFICATE" || count >= 4 {
-			return nil, errors.New("IdP 证书必须是 PEM 格式，最多四张")
+			return nil, inputerror.Invalid("directory.saml_idp_cert_format_invalid")
 		}
 		data = rest
 		idpCert, err := x509.ParseCertificate(block.Bytes)
 		if err != nil {
-			return nil, errors.New("IdP 证书无效")
+			return nil, inputerror.Invalid("directory.saml_idp_cert_invalid")
 		}
 		if !validRSACert(idpCert) {
 			continue
@@ -129,7 +130,7 @@ func (c Config) samlProvider() (*saml.ServiceProvider, error) {
 		descriptor.KeyDescriptors = append(descriptor.KeyDescriptors, saml.KeyDescriptor{Use: "signing", KeyInfo: saml.KeyInfo{X509Data: saml.X509Data{X509Certificates: []saml.X509Certificate{{Data: base64.StdEncoding.EncodeToString(block.Bytes)}}}}})
 	}
 	if len(descriptor.KeyDescriptors) == 0 {
-		return nil, errors.New("至少需要一张当前有效的 RSA IdP 签名证书")
+		return nil, inputerror.Invalid("directory.saml_idp_cert_required")
 	}
 	descriptor.SingleSignOnServices = []saml.Endpoint{{Binding: saml.HTTPRedirectBinding, Location: f.SSOURL}}
 	acs, _ := url.Parse(f.ACSURL)

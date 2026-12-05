@@ -6,6 +6,7 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/i18n"
 )
 
 const (
@@ -16,14 +17,25 @@ const (
 	TenantMaintenanceEnabledKey = "system.maintenance.enabled"
 	TenantMaintenanceMessageKey = "system.maintenance.message"
 
-	defaultMaintenanceMessage = "系统维护中，请稍后再试"
+	// DefaultMaintenanceMessageKey 是管理员没有填写维护提示时给用户看的提示，按请求语言翻译。
+	// 维护提示配置项的默认值留空，管理员填写的提示是数据，原样显示。
+	DefaultMaintenanceMessageKey = "config.maintenance_default_message"
 )
 
 // Maintenance 是租户当前生效的维护状态；Global 表示来自平台的全局维护。
+// Message 是管理员填写的维护提示（去掉首尾空白），没有填写时为空。
 type Maintenance struct {
 	Enabled bool
 	Global  bool
 	Message string
+}
+
+// DisplayMessage 返回给用户看的维护提示：管理员填写的原样返回，没有填写时按请求语言返回默认提示。
+func (m Maintenance) DisplayMessage(ctx context.Context) string {
+	if m.Message != "" {
+		return m.Message
+	}
+	return i18n.T(ctx, DefaultMaintenanceMessageKey, nil)
 }
 
 // MaintenanceStrict 返回租户当前生效的维护状态：平台租户以外先看平台的全局维护，再看租户自己的维护。
@@ -45,12 +57,9 @@ func (s *sConfig) maintenanceStrict(ctx context.Context, tenantId, enabledKey, m
 	if err != nil || !parseRuntimeBool(enabled, false) {
 		return Maintenance{}, err
 	}
-	message, err := s.RuntimeStringForTenantStrict(ctx, tenantId, messageKey, defaultMaintenanceMessage)
+	message, err := s.RuntimeStringForTenantStrict(ctx, tenantId, messageKey, "")
 	if err != nil {
 		return Maintenance{}, err
 	}
-	if message = strings.TrimSpace(message); message == "" {
-		message = defaultMaintenanceMessage
-	}
-	return Maintenance{Enabled: true, Message: message}, nil
+	return Maintenance{Enabled: true, Message: strings.TrimSpace(message)}, nil
 }

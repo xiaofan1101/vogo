@@ -5,6 +5,7 @@
 package do
 
 import (
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 )
@@ -20,6 +21,7 @@ type FlowEvent struct {
 	ActorName   any         //
 	Action      any         //
 	Comment     any         //
+	TextParams  *gjson.Json // comment 的参数：系统写的意见（流程阻塞原因等）存翻译编码，读出时按查看人的语言渲染；审批人填写的意见不用这一列
 	RequestKey  any         //
 	RequestHash any         //
 	CreatedAt   *gtime.Time //

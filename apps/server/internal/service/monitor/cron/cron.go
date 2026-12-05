@@ -14,6 +14,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/listfilter"
 	"vogo/internal/model"
@@ -33,7 +34,20 @@ func Cron() *sCron {
 }
 
 // cronLogItemFields 是任务日志列表和详情共用的字段。
-const cronLogItemFields = "id, tenant_id, task_id, task_name, invoke_target, trigger_kind, status, error, duration, created_at, started_at, finished_at, retry_of, confirmed_by, confirmed_at, confirm_remark"
+const cronLogItemFields = "id, tenant_id, task_id, task_name, invoke_target, trigger_kind, status, error, text_params, duration, created_at, started_at, finished_at, retry_of, confirmed_by, confirmed_at, confirm_remark"
+
+// cronLogRow 是读出的任务日志：error 存编码，TextParams 是它的参数，只用来渲染，不返回给接口。
+type cronLogRow struct {
+	model.CronLogItem
+	TextParams string
+}
+
+// item 按查看人的语言渲染失败原因。
+func (row cronLogRow) item(ctx context.Context) model.CronLogItem {
+	item := row.CronLogItem
+	item.Error = i18n.Stored(ctx, item.Error, row.TextParams)
+	return item
+}
 
 func (s *sCron) LogList(ctx context.Context, req *model.CronLogListInput) (*model.CronLogListOutput, error) {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
@@ -61,32 +75,34 @@ func (s *sCron) LogList(ctx context.Context, req *model.CronLogListInput) (*mode
 		return nil, err
 	}
 	offset := (req.Page - 1) * req.PageSize
-	var items []model.CronLogItem
+	var rows []cronLogRow
 	if err := buildModel().
 		Fields(cronLogItemFields).
 		Order("created_at DESC, id DESC").
 		Limit(offset, req.PageSize).
-		Scan(&items); err != nil {
+		Scan(&rows); err != nil {
 		return nil, err
 	}
-	if items == nil {
-		items = []model.CronLogItem{}
+	items := make([]model.CronLogItem, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, row.item(ctx))
 	}
 	return &model.CronLogListOutput{Items: items, Total: total}, nil
 }
 
 func (s *sCron) LogDetail(ctx context.Context, id int64) (*model.CronLogItem, error) {
-	item := &model.CronLogItem{}
+	var row cronLogRow
 	if err := dao.SysCronLog.Ctx(ctx).
 		Fields(cronLogItemFields).
 		Where(do.SysCronLog{Id: id, TenantId: bizctx.TenantIDOrDefault(ctx)}).
-		Scan(item); err != nil && !dbmodel.IsNoRows(err) {
+		Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
 		return nil, err
 	}
-	if item.Id == 0 {
+	if row.Id == 0 {
 		return nil, inputerror.New(consts.CodeParamInvalid, "cron.log_not_found")
 	}
-	return item, nil
+	item := row.item(ctx)
+	return &item, nil
 }
 
 func (s *sCron) ClearLogs(ctx context.Context, ids []int64) error {
@@ -188,12 +204,13 @@ func fillCronLastRuns(ctx context.Context, tenantId string, items []model.CronIt
 		TaskId     int64  `json:"task_id"`
 		Status     int    `json:"status"`
 		Error      string `json:"error"`
+		TextParams string `json:"text_params"`
 		CreatedAt  string `json:"created_at"`
 		StartedAt  string `json:"started_at"`
 		FinishedAt string `json:"finished_at"`
 	}
 	if err := dao.SysCronLog.Ctx(ctx).Where(do.SysCronLog{TenantId: tenantId}).WhereIn("id", latest).
-		Fields("task_id, status, error, created_at, started_at, finished_at").Scan(&runs); err != nil {
+		Fields("task_id, status, error, text_params, created_at, started_at, finished_at").Scan(&runs); err != nil {
 		return err
 	}
 	for _, run := range runs {
@@ -204,7 +221,7 @@ func fillCronLastRuns(ctx context.Context, tenantId string, items []model.CronIt
 		status := run.Status
 		items[index].LastRunStatus = &status
 		items[index].LastRunAt = cmp.Or(run.FinishedAt, run.StartedAt, run.CreatedAt)
-		items[index].LastRunError = run.Error
+		items[index].LastRunError = i18n.Stored(ctx, run.Error, run.TextParams)
 	}
 	return nil
 }

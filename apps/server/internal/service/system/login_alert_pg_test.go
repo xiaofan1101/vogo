@@ -10,6 +10,7 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/i18n"
 	"vogo/internal/testutil/bizfixture"
 )
 
@@ -21,11 +22,12 @@ func TestAdminLoginAlertsOnNewDeviceOrLocationPostgres(t *testing.T) {
 			return LoginLog().Record(at, consts.DefaultTenantId, f.Actor, "alert-test", true, "auth.login_succeeded")
 		}
 		alerts := func() ([]string, error) {
-			rows, err := tx.GetAll(`SELECT n.title FROM admin_notice n JOIN admin_notice_recipient r ON r.tenant_id=n.tenant_id AND r.notice_id=n.id
-				WHERE r.tenant_id=$1 AND r.user_id=$2 AND n.title LIKE '账号在%登录' ORDER BY n.created_at, n.id`, consts.DefaultTenantId, f.Actor)
+			// 提醒存编码和参数，按中文读出后再核对原因。
+			rows, err := tx.GetAll(`SELECT n.title, n.text_params::text AS text_params FROM admin_notice n JOIN admin_notice_recipient r ON r.tenant_id=n.tenant_id AND r.notice_id=n.id
+				WHERE r.tenant_id=$1 AND r.user_id=$2 AND n.title='inbox.login_alert_title' ORDER BY n.created_at, n.id`, consts.DefaultTenantId, f.Actor)
 			titles := make([]string, 0, len(rows))
 			for _, row := range rows {
-				titles = append(titles, row["title"].String())
+				titles = append(titles, i18n.Text(i18n.ZhCN, row["title"].String(), i18n.DecodeParams(row["text_params"].String())))
 			}
 			return titles, err
 		}

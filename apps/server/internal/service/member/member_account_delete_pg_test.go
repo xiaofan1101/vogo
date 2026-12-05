@@ -143,7 +143,7 @@ func seedMemberForDeletion(t *testing.T, ctx context.Context, tx gdb.TX) (member
 	if _, err := dao.TenantMemberNoticeRecipient.Ctx(ctx).TX(tx).Data(do.TenantMemberNoticeRecipient{Id: utility.GenID(), TenantId: tenant, NoticeId: noticeID, MemberId: member.Id}).Insert(); err != nil {
 		return fx, err
 	}
-	if _, err := dao.TenantMemberPointsLog.Ctx(ctx).TX(tx).Data(do.TenantMemberPointsLog{Id: utility.GenID(), TenantId: tenant, MemberId: member.Id, ChangeType: "checkin", Points: 30, Balance: 30, Reason: "每日签到奖励"}).Insert(); err != nil {
+	if _, err := dao.TenantMemberPointsLog.Ctx(ctx).TX(tx).Data(do.TenantMemberPointsLog{Id: utility.GenID(), TenantId: tenant, MemberId: member.Id, ChangeType: memberPointsChangeCheckin, Points: 30, Balance: 30, Reason: memberPointsReasonCheckin}).Insert(); err != nil {
 		return fx, err
 	}
 	// 短信发送记录：发到登录手机号的、发到旧号国内写法的、会员短信验证发出的（号码不同）、发给别人的。
@@ -408,8 +408,8 @@ func TestExpiredDeletedMemberPersonalDataIsClearedPostgres(t *testing.T) {
 			row.RegisterIp != "" || row.Remark != "" || row.Points != 0 {
 			return fmt.Errorf("the expired member must be anonymized, got %+v", row)
 		}
-		clearing, err := dao.TenantMemberPointsLog.Ctx(ctx).TX(tx).Where(do.TenantMemberPointsLog{TenantId: tenant, MemberId: fx.member.Id, ChangeType: "data_cleared"}).Fields("points, balance").One()
-		if err != nil || clearing.IsEmpty() || clearing["points"].Int64() != -30 || clearing["balance"].Int64() != 0 {
+		clearing, err := dao.TenantMemberPointsLog.Ctx(ctx).TX(tx).Where(do.TenantMemberPointsLog{TenantId: tenant, MemberId: fx.member.Id, ChangeType: memberPointsChangeDataCleared}).Fields("points, balance, reason").One()
+		if err != nil || clearing.IsEmpty() || clearing["points"].Int64() != -30 || clearing["balance"].Int64() != 0 || clearing["reason"].String() != memberPointsReasonDataCleared {
 			return fmt.Errorf("clearing the points must be recorded once, got %v (%v)", clearing, err)
 		}
 		if count, err := memberRowCount(ctx, dao.TenantMemberPointsLog.Ctx(ctx).TX(tx).Where(do.TenantMemberPointsLog{TenantId: tenant, MemberId: fx.member.Id})); err != nil || count != 2 {

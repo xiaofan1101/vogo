@@ -19,6 +19,7 @@ import (
 	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/service/notification/inbox"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
@@ -98,9 +99,9 @@ func TestAdminMfaRequirementFlagsUnboundAccountsPostgres(t *testing.T) {
 func TestResetUserMfaPostgres(t *testing.T) {
 	var notices []int64
 	previous := accountSecurityNotifier
-	accountSecurityNotifier = func(_ context.Context, _ string, userId int64, sourceKey, title, _ string) error {
-		if !strings.HasPrefix(sourceKey, "account-mfa-reset:") || title != accountMfaResetNoticeTitle {
-			return fmt.Errorf("unexpected notice %q %q", sourceKey, title)
+	accountSecurityNotifier = func(_ context.Context, _ string, userId int64, sourceKey string, text inbox.SystemText) error {
+		if !strings.HasPrefix(sourceKey, "account-mfa-reset:") || text.TitleKey != accountMfaResetNotice.TitleKey {
+			return fmt.Errorf("unexpected notice %q %q", sourceKey, text.TitleKey)
 		}
 		notices = append(notices, userId)
 		return nil

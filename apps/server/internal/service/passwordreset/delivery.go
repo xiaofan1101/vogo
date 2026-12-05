@@ -7,6 +7,7 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
+	"vogo/internal/i18n"
 	"vogo/internal/notification"
 	"vogo/internal/security/safelog"
 	smsservice "vogo/internal/service/sms"
@@ -68,7 +69,7 @@ func Deliver(ctx context.Context, delivery Delivery) {
 func Send(ctx context.Context, delivery Delivery) error {
 	switch delivery.Channel {
 	case ChannelEmail:
-		subject, content := emailMessage(delivery.Realm, delivery.Code)
+		subject, content := emailMessage(ctx, delivery.Realm, delivery.Code)
 		return notification.SendEmail(ctx, delivery.Receiver, subject, content)
 	case ChannelSMS:
 		if delivery.Realm == RealmMemberEmail {
@@ -84,11 +85,12 @@ func EmailReady(ctx context.Context) bool {
 	return notification.PlatformEmailReady(ctx)
 }
 
-// emailMessage 按用途生成验证码邮件的标题和正文。
-func emailMessage(realm, code string) (string, string) {
-	minutes := int(CodeTTL / time.Minute)
+// emailMessage 按用途生成验证码邮件的标题和正文。收件人就是发起请求的人，按请求语言生成
+// （Deliver 在后台投递时保留了请求上下文里的语言）。
+func emailMessage(ctx context.Context, realm, code string) (string, string) {
+	params := i18n.Params{"code": code, "minutes": int(CodeTTL / time.Minute)}
 	if realm == RealmMemberEmail {
-		return "验证邮箱", fmt.Sprintf("您正在把这个邮箱设为会员账号的邮箱，验证码是 %s，%d 分钟内有效，只能使用一次。\n验证通过后，可以用这个邮箱找回登录密码。如果不是您本人操作，请忽略本邮件。", code, minutes)
+		return i18n.T(ctx, "password_reset.email_verify_subject", nil), i18n.T(ctx, "password_reset.email_verify_content", params)
 	}
-	return "找回密码验证码", fmt.Sprintf("您正在找回登录密码，验证码是 %s，%d 分钟内有效，只能使用一次。\n如果不是您本人操作，请忽略本邮件，并留意账号安全。", code, minutes)
+	return i18n.T(ctx, "password_reset.email_reset_subject", nil), i18n.T(ctx, "password_reset.email_reset_content", params)
 }

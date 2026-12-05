@@ -2,8 +2,10 @@
   "common.batch_limit": "A single batch operation supports at most 100 items.",
   "common.created_from_invalid": "The start time format is invalid.",
   "common.created_to_invalid": "The end time format is invalid.",
+  "common.database_error": "A database operation failed. See the server logs for details.",
   "common.email_invalid": "The email address is invalid.",
   "common.email_too_long": "The email address cannot exceed 160 characters.",
+  "common.errors_joined": "{errors}",
   "common.filters_too_long": "The filters cannot exceed 8192 characters.",
   "common.internal_error": "Internal server error. Please try again later.",
   "common.keyword_too_long": "The search keyword cannot exceed 100 characters.",
@@ -21,6 +23,7 @@
   "common.status_required": "Choose a status.",
   "common.tenant_id_required": "The tenant ID is required.",
   "common.tenant_id_too_long": "The tenant ID cannot exceed 32 characters.",
+  "common.text": "{text}",
   "common.too_frequent": "Too many attempts. Try again later.",
   "common.untrusted_origin": "The request origin is not trusted."
 }

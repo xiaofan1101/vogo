@@ -5,6 +5,7 @@
 package entity
 
 import (
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/os/gtime"
 )
 
@@ -29,5 +30,6 @@ type MonitorHostSample struct {
 	DatabaseAvailable    bool        `json:"database_available"     orm:"database_available"     description:""`
 	RedisAvailable       bool        `json:"redis_available"        orm:"redis_available"        description:""`
 	Message              string      `json:"message"                orm:"message"                description:""`
+	TextParams           *gjson.Json `json:"text_params"            orm:"text_params"            description:"message 的参数：采集说明存翻译编码，读出时按查看人的语言渲染"`
 	CreatedAt            *gtime.Time `json:"created_at"             orm:"created_at"             description:""`
 }

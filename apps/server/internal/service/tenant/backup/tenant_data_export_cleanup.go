@@ -3,7 +3,6 @@ package backup
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -13,6 +12,8 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	systemservice "vogo/internal/service/system"
 )
@@ -23,7 +24,8 @@ const (
 )
 
 // CleanupExpired 删除过了保留期的数据导出文件（本地文件、各次尝试留下的文件、对象存储里的对象），再把记录标记为
-// expired。随每小时的运维历史数据清理执行；某条记录的文件删除失败时跳过它，下次再试，最后汇总报错。
+// expired。随每小时的运维历史数据清理执行；某条记录的文件删除失败时跳过它，下次再试，最后汇总报错
+// （报错按编码创建，写进定时任务日志后按查看人的语言渲染）。
 func (s *sTenantDataExport) CleanupExpired(ctx context.Context) error {
 	var (
 		errs   []error
@@ -43,7 +45,7 @@ func (s *sTenantDataExport) CleanupExpired(ctx context.Context) error {
 		for _, row := range rows {
 			if err := expireTenantDataExport(ctx, row); err != nil {
 				failed = append(failed, row.Id)
-				errs = append(errs, fmt.Errorf("清理租户 %s 的过期数据导出 %s 失败: %w", row.TenantId, row.Id, err))
+				errs = append(errs, inputerror.Wrap(err, "backup.data_export_cleanup_failed", i18n.Params{"tenant": row.TenantId, "id": row.Id}))
 			}
 		}
 		if len(rows) < tenantDataExportCleanupBatch {
@@ -68,7 +70,7 @@ func expireTenantDataExport(ctx context.Context, row tenantDataExportRecord) err
 // 对象存储只删除记录指向的对象，用记录创建时选中的存储配置。
 func removeTenantDataExportFiles(ctx context.Context, row tenantDataExportRecord) error {
 	if _, err := strconv.ParseInt(row.Id, 10, 64); err != nil {
-		return errors.New("导出记录ID无效")
+		return inputerror.Internal("backup.export_id_invalid")
 	}
 	root := g.Cfg().MustGet(ctx, "tenant.backup.path", "./storage/backups").String()
 	path, err := validateTenantBackupDownloadPath(root, row.Path)

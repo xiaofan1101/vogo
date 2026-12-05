@@ -16,6 +16,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/i18n"
 	"vogo/internal/model/do"
 	systemservice "vogo/internal/service/system"
 	systemconfig "vogo/internal/service/system/config"
@@ -129,13 +130,22 @@ func TestPlatformResetTenantAdminPasswordClearsMfaPostgres(t *testing.T) {
 			if !row["mfa_secret"].IsEmpty() || !row["mfa_enabled_at"].IsNil() || row["mfa_last_used_step"].Int64() != 0 || row["codes"].String() != "[]" {
 				return fmt.Errorf("the second factor must be cleared: %v", row.Map())
 			}
-			notices, err := tx.GetAll(`SELECT n.content FROM admin_notice n JOIN admin_notice_recipient r ON r.tenant_id=n.tenant_id AND r.notice_id=n.id
+			notices, err := tx.GetAll(`SELECT n.content, n.text_params::text AS params FROM admin_notice n JOIN admin_notice_recipient r ON r.tenant_id=n.tenant_id AND r.notice_id=n.id
 				WHERE r.tenant_id=$1 AND r.user_id=$2`, tenantID, admin)
 			if err != nil {
 				return err
 			}
-			if len(notices) != 1 || !strings.Contains(notices[0]["content"].String(), "二次验证") || !strings.Contains(notices[0]["content"].String(), "IP 白名单") {
-				return fmt.Errorf("one inbox message must mention the cleared second factor and IP allowlist: %v", notices)
+			// 站内信存编码和参数，按查看人的语言读出。
+			if len(notices) != 1 {
+				return fmt.Errorf("exactly one inbox message expected: %v", notices)
+			}
+			content := i18n.Stored(ctx, notices[0]["content"].String(), notices[0]["params"].String())
+			if !strings.Contains(content, "二次验证") || !strings.Contains(content, "IP 白名单") {
+				return fmt.Errorf("one inbox message must mention the cleared second factor and IP allowlist: %q", content)
+			}
+			english := i18n.Stored(bizctx.WithValues(ctx, bizctx.Values{Language: string(i18n.EnUS)}), notices[0]["content"].String(), notices[0]["params"].String())
+			if !strings.Contains(english, "Two-factor verification") || !strings.Contains(english, "IP allowlist") {
+				return fmt.Errorf("the English reading must mention both too: %q", english)
 			}
 			if systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, tenantID, systemconfig.AdminIPAllowlistKey, "") != "" {
 				return errors.New("the tenant's IP allowlist must be cleared")

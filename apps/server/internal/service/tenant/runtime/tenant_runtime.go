@@ -348,7 +348,8 @@ func (s *sTenantRuntime) PublicConfig(ctx context.Context, req *model.TenantPubl
 	if maintenance, err := systemconfig.Config().MaintenanceStrict(ctx, result.TenantId); err != nil {
 		g.Log().Warningf(ctx, "加载租户维护状态失败 error=%s", safelog.DiagnosticError(err))
 	} else {
-		result.MaintenanceEnabled, result.MaintenanceMessage = maintenance.Enabled, maintenance.Message
+		// 管理员填写的维护提示原样返回，没有填写时按请求语言返回默认提示。
+		result.MaintenanceEnabled, result.MaintenanceMessage = maintenance.Enabled, maintenance.DisplayMessage(ctx)
 	}
 	return &result, nil
 }
@@ -416,8 +417,7 @@ func (s *sTenantRuntime) NotifyQuotaThreshold(ctx context.Context, tenantId, key
 	}
 
 	remark := fmt.Sprintf("quota:%s:%s", key, level)
-	title := fmt.Sprintf("配额使用已达到 %s%%", level)
-	content := fmt.Sprintf("租户 %s 的 %s 配额使用量已达到 %s%%（%d/%d），请及时处理。", tenantId, quotaDisplayName(key), level, usage, limit)
+	params := quotaNoticeParams(tenantId, key, level, usage, limit)
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		count, err := dao.AdminNotice.Ctx(ctx).TX(tx).
 			Where(do.AdminNotice{TenantId: tenantId, Remark: remark}).
@@ -426,7 +426,8 @@ func (s *sTenantRuntime) NotifyQuotaThreshold(ctx context.Context, tenantId, key
 			return err
 		}
 		noticeId := utility.GenID()
-		result, err := dao.AdminNotice.Ctx(ctx).TX(tx).Data(do.AdminNotice{Id: noticeId, TenantId: tenantId, Title: title, Content: content, SourceKind: "system", SourceKey: remark, Type: 2, Status: 1, Sort: 0, Remark: remark, PublishedAt: gtime.Now()}).InsertIgnore()
+		// 系统站内信（source_kind=system）：标题和正文存编码，参数存 text_params，收件箱按查看人的语言渲染。
+		result, err := dao.AdminNotice.Ctx(ctx).TX(tx).Data(do.AdminNotice{Id: noticeId, TenantId: tenantId, Title: quotaNoticeTitleKey, Content: quotaNoticeContentKey, TextParams: i18n.ParamsJSON(params), SourceKind: "system", SourceKey: remark, Type: 2, Status: 1, Sort: 0, Remark: remark, PublishedAt: gtime.Now()}).InsertIgnore()
 		if err != nil {
 			return err
 		}
@@ -439,12 +440,24 @@ func (s *sTenantRuntime) NotifyQuotaThreshold(ctx context.Context, tenantId, key
 	})
 }
 
-func quotaDisplayName(key string) string {
+// 配额提醒站内信的标题和正文编码。
+const (
+	quotaNoticeTitleKey   = "tenant.inbox_quota_title"
+	quotaNoticeContentKey = "tenant.inbox_quota_content"
+)
+
+// quotaNoticeParams 是配额提醒标题和正文共用的参数：配额名称是待翻译的编码，用量和上限原样代入。
+func quotaNoticeParams(tenantId, key, level string, usage, limit int64) i18n.Params {
+	return i18n.Params{"tenant": tenantId, "quota": quotaDisplayName(key), "level": level, "usage": usage, "limit": limit}
+}
+
+// quotaDisplayName 返回配额名称：登记过的配额是待翻译的编码，其余原样显示配额键。
+func quotaDisplayName(key string) any {
 	switch key {
 	case "max_users":
-		return "用户数"
+		return i18n.M("tenant.quota_name_users")
 	case "max_storage":
-		return "存储空间"
+		return i18n.M("tenant.quota_name_storage")
 	default:
 		return key
 	}

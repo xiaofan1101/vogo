@@ -1,8 +1,9 @@
 package directory
 
 import (
-	"errors"
 	"sort"
+
+	"vogo/internal/inputerror"
 )
 
 // Local department IDs are tenant-bound by the service before saving and applying.
@@ -19,21 +20,21 @@ type OrganizationConfig struct {
 func (c OrganizationConfig) Mapped() bool { return c.Mode == "mapped" }
 func (c OrganizationConfig) Validate() error {
 	if c.Mode != "independent" && c.Mode != "mapped" {
-		return errors.New("请选择独立组织或映射到现有组织")
+		return inputerror.Invalid("directory.org_mode_required")
 	}
 	if c.Mappings == nil {
-		return errors.New("请提交部门对应关系列表；没有对应关系时使用空列表")
+		return inputerror.Invalid("directory.org_mappings_required")
 	}
 	if len(c.Mappings) > MaxObjects || c.Mapped() && c.RootDeptID <= 0 {
-		return errors.New("请选择目标组织根部门")
+		return inputerror.Invalid("directory.org_root_required")
 	}
 	if !c.Mapped() && (c.RootDeptID != 0 || len(c.Mappings) > 0) {
-		return errors.New("独立组织不能同时配置目标部门映射")
+		return inputerror.Invalid("directory.org_independent_mappings_forbidden")
 	}
 	seen := map[string]bool{}
 	for _, m := range c.Mappings {
 		if m.ExternalID == "" || len(m.ExternalID) > 512 || m.DeptID <= 0 || seen[m.ExternalID] {
-			return errors.New("部门映射不能为空或重复")
+			return inputerror.Invalid("directory.org_mapping_invalid")
 		}
 		seen[m.ExternalID] = true
 	}
@@ -43,12 +44,12 @@ func (c OrganizationConfig) Validate() error {
 func (c Config) ValidateOrganization() error {
 	if c.LoginOnly() {
 		if c.Organization != nil {
-			return errors.New("纯登录身份源不能配置组织同步")
+			return inputerror.Invalid("directory.org_login_only_forbidden")
 		}
 		return nil
 	}
 	if c.Organization == nil {
-		return errors.New("目录身份源必须配置组织归属")
+		return inputerror.Invalid("directory.org_required")
 	}
 	return c.Organization.Validate()
 }

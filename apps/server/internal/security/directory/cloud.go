@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"net/http"
 	"net/url"
 	"strconv"
 	"time"
+
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 )
 
 type cloudProvider struct {
@@ -250,7 +252,7 @@ func (p *cloudProvider) User(ctx context.Context, id string) (User, error) {
 }
 
 func (p *cloudProvider) Authenticate(context.Context, string, string) (User, error) {
-	return User{}, errors.New("请使用企业平台授权登录")
+	return User{}, inputerror.Invalid("directory.password_login_unsupported")
 }
 func (p *cloudProvider) Exchange(ctx context.Context, code string) (User, error) {
 	if code == "" {
@@ -373,7 +375,8 @@ func (p *cloudProvider) Snapshot(ctx context.Context) (Snapshot, error) {
 				d := obj(obj(raw["data"])["department"])
 				depts[root] = Department{ID: root, Name: str(d["name"])}
 			} else {
-				depts[root] = Department{ID: root, Name: "组织根目录"}
+				// 根部门（ID 为 0）不查名称，用占位名；按默认语言写，理由同 Google 根 OU。
+				depts[root] = Department{ID: root, Name: i18n.Text(i18n.Default, "directory.lark_root_dept_name", nil)}
 			}
 			list, err := p.larkList(ctx, "/contact/v3/departments/"+url.PathEscape(root)+"/children", url.Values{"department_id_type": {"open_department_id"}, "fetch_child": {"true"}, "page_size": {"50"}})
 			if err != nil {

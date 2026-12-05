@@ -21,6 +21,12 @@ import (
 	"vogo/utility"
 )
 
+// 阻塞策略结束执行时写进 error_message 的原因编码（见 scheduler.go 的说明）。
+const (
+	coveredByLaterExecutionReason = "job.reason_covered_by_later"
+	discardLaterReason            = "job.reason_discard_later"
+)
+
 var (
 	errJobUnavailable                = errors.New("job unavailable")
 	errRuntimeEnvironmentUnavailable = errors.New("runtime environment unavailable")
@@ -280,23 +286,23 @@ func (s *Service) triggerJobTx(
 		}
 		if _, err := tx.Model(dao.JobExecutionShard.Table()).Ctx(ctx).Where("tenant_id=? AND execution_id IN(?)", tenantId, activeIds).
 			WhereIn("status", []string{jobmodel.ExecutionStatusDispatching, jobmodel.ExecutionStatusRunning}).Data(do.JobExecutionShard{
-			Status: jobmodel.ExecutionStatusCancelling, ErrorMessage: "covered by a later execution",
+			Status: jobmodel.ExecutionStatusCancelling, ErrorMessage: coveredByLaterExecutionReason,
 		}).Update(); err != nil {
 			return nil, err
 		}
 		if _, err := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(ctx).Where("tenant_id=? AND execution_id IN(?)", tenantId, activeIds).Where("status", jobmodel.ExecutionStatusQueued).Data(do.JobExecutionAttempt{
-			Status: jobmodel.ExecutionStatusCancelled, FinishedAt: gtime.Now(), ErrorMessage: "covered by a later execution",
+			Status: jobmodel.ExecutionStatusCancelled, FinishedAt: gtime.Now(), ErrorMessage: coveredByLaterExecutionReason,
 		}).Update(); err != nil {
 			return nil, err
 		}
 		if _, err := tx.Model(dao.JobExecutionShard.Table()).Ctx(ctx).Where("tenant_id=? AND execution_id IN(?)", tenantId, activeIds).
 			Where("status", jobmodel.ExecutionStatusQueued).Data(do.JobExecutionShard{
-			Status: jobmodel.ExecutionStatusCancelled, FinishedAt: gtime.Now(), ErrorMessage: "covered by a later execution",
+			Status: jobmodel.ExecutionStatusCancelled, FinishedAt: gtime.Now(), ErrorMessage: coveredByLaterExecutionReason,
 		}).Update(); err != nil {
 			return nil, err
 		}
 		for _, activeID := range activeIds {
-			if _, _, err := s.finalizeTerminalExecution(ctx, tx, tenantId, activeID, "covered by a later execution", time.Now().UTC()); err != nil {
+			if _, _, err := s.finalizeTerminalExecution(ctx, tx, tenantId, activeID, coveredByLaterExecutionReason, time.Now().UTC()); err != nil {
 				return nil, err
 			}
 		}
@@ -331,7 +337,7 @@ func (s *Service) triggerJobTx(
 	}
 	if executionStatus == jobmodel.ExecutionStatusSkipped {
 		data.Status = jobmodel.ExecutionStatusQueued
-		data.ErrorMessage = "blocked by discard_later strategy"
+		data.ErrorMessage = discardLaterReason
 	}
 	if _, err := tx.Model(dao.JobExecution.Table()).Ctx(ctx).Data(data).Insert(); err != nil {
 		return nil, err
@@ -354,7 +360,7 @@ func (s *Service) triggerJobTx(
 		}).Insert(); err != nil {
 			return nil, err
 		}
-		if _, _, err := s.finalizeTerminalExecution(ctx, tx, tenantId, output.ExecutionId, "blocked by discard_later strategy", now.Time); err != nil {
+		if _, _, err := s.finalizeTerminalExecution(ctx, tx, tenantId, output.ExecutionId, discardLaterReason, now.Time); err != nil {
 			return nil, err
 		}
 		return output, nil

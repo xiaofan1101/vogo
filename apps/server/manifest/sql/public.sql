@@ -91,6 +91,7 @@ CREATE TABLE public.monitor_host_sample (
     database_available boolean DEFAULT false NOT NULL,
     redis_available boolean DEFAULT false NOT NULL,
     message character varying(255) DEFAULT ''::character varying NOT NULL,
+    text_params jsonb DEFAULT '{}'::jsonb NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT monitor_host_sample_pkey PRIMARY KEY (id),
     CONSTRAINT chk_monitor_host_sample_values CHECK (cpu_percent >= 0 AND memory_total >= 0 AND memory_used >= 0 AND memory_percent >= 0 AND disk_total >= 0 AND disk_used >= 0 AND disk_percent >= 0 AND network_received_bytes >= 0 AND network_sent_bytes >= 0 AND process_cpu_percent >= 0 AND process_memory_bytes >= 0 AND goroutine_num >= 0)
@@ -143,6 +144,7 @@ CREATE TABLE public.tenant_backup_record (
     size bigint DEFAULT 0 NOT NULL,
     error text DEFAULT ''::text NOT NULL,
     remark text DEFAULT ''::text NOT NULL,
+    language character varying(16) DEFAULT 'zh-CN'::character varying NOT NULL,
     created_by bigint,
     updated_by bigint,
     created_at timestamp with time zone DEFAULT now(),
@@ -391,6 +393,7 @@ CREATE INDEX idx_tenant_renewal_tenant ON public.tenant_renewal_record USING btr
 COMMENT ON TABLE public.server_node_lease IS 'Server 分布式 Snowflake 节点租约表';
 COMMENT ON TABLE public.platform_audit_log IS '平台控制面审计日志';
 COMMENT ON TABLE public.monitor_host_sample IS 'Server 宿主机、进程与依赖健康全局历史采样';
+COMMENT ON COLUMN public.monitor_host_sample.text_params IS 'message 的参数：采集说明存翻译编码，读出时按查看人的语言渲染';
 COMMENT ON COLUMN public.tenant.status IS '状态: 1启用 2停用 3已过期 4宽限期';
 COMMENT ON COLUMN public.tenant.package_id IS '关联套餐ID';
 COMMENT ON COLUMN public.tenant.contact_name IS '联系人姓名';
@@ -419,6 +422,7 @@ COMMENT ON COLUMN public.tenant_backup_record.expires_at IS '数据导出文件�
 COMMENT ON COLUMN public.tenant_backup_record.driver IS '备份文件存储驱动: local/s3/minio/oss，非 local 时与 storage_config_id 对应的存储配置一致';
 COMMENT ON COLUMN public.tenant_backup_record.object_key IS '对象存储 Key，本地存储时为本地路径';
 COMMENT ON COLUMN public.tenant_backup_record.storage_config_id IS '文件同步到的平台存储配置（sys_storage_config.id）；NULL 表示只存本地备份目录。创建时按系统配置的备份存放位置记下，之后的上传、下载和清理都用这一套';
+COMMENT ON COLUMN public.tenant_backup_record.language IS '发起数据导出的人的界面语言（zh-CN、en-US），导出包里的说明文件按这个语言生成；备份和归档用默认语言';
 COMMENT ON TABLE public.tenant_contract IS '租户合同表';
 COMMENT ON COLUMN public.tenant_contract.status IS '状态: draft草稿 reviewing审核中 approved已通过 rejected已驳回 signed已签署 archived已归档';
 COMMENT ON COLUMN public.tenant_contract.reviewed_at IS '审核时间';
@@ -727,6 +731,7 @@ failed_count integer NOT NULL DEFAULT 0,
 cursor_tenant_id varchar(32) NOT NULL DEFAULT '',
 cursor_attachment_id bigint NOT NULL DEFAULT 0,
 last_error text NOT NULL DEFAULT '',
+text_params jsonb NOT NULL DEFAULT '{}'::jsonb,
 consecutive_failures integer NOT NULL DEFAULT 0,
 created_by bigint,
 created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), finished_at timestamptz,
@@ -738,6 +743,7 @@ COMMENT ON COLUMN public.sys_storage_migration.status IS 'running 进行中；do
 COMMENT ON COLUMN public.sys_storage_migration.consecutive_failures IS '连续写入目标存储失败的次数；成功一次清零，达到上限后停止迁移';
 COMMENT ON COLUMN public.sys_storage_migration.cursor_tenant_id IS '按租户编号顺序处理，记录正在处理的租户';
 COMMENT ON COLUMN public.sys_storage_migration.cursor_attachment_id IS '当前租户已处理到的附件编号，失败的文件跳过并计入 failed_count';
+COMMENT ON COLUMN public.sys_storage_migration.text_params IS 'last_error 的参数：失败原因存翻译编码，读出时按查看人的语言渲染';
 GRANT SELECT,INSERT,UPDATE,DELETE ON public.sys_storage_migration TO vogo_app;
 -- END STORAGE CONFIG
 

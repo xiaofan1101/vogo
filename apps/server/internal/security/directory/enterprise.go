@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+
+	"vogo/internal/inputerror"
 	"vogo/internal/security/outboundhttp"
 )
 
@@ -50,67 +52,67 @@ func secureURL(raw string) (*url.URL, error) {
 
 func (c Config) validateEnterprise() error {
 	if c.AppID == "" || c.Secret == "" {
-		return errors.New("请填写应用标识和密钥")
+		return inputerror.Invalid("directory.app_credentials_required")
 	}
 	if len(c.Secret) > 32768 || len(c.DirectorySecret) > 32768 {
-		return errors.New("身份源密钥过长")
+		return inputerror.Invalid("directory.secret_too_long")
 	}
 	if c.CAPEM != "" {
-		return errors.New("HTTPS 身份源的自签名 CA 请安装到服务器系统信任库")
+		return inputerror.Invalid("directory.custom_ca_unsupported")
 	}
 	if c.OIDC() {
 		u, err := secureURL(c.issuer())
 		if err != nil || strings.HasSuffix(c.issuer(), "/") {
-			return errors.New("请填写准确的 OIDC Issuer，不带末尾斜杠")
+			return inputerror.Invalid("directory.oidc_issuer_trailing_slash")
 		}
 		callback, err := url.Parse(c.RedirectURL)
 		if err != nil || callback.Hostname() == "" || callback.User != nil || callback.RawQuery != "" ||
 			callback.Fragment != "" || !strings.HasSuffix(callback.Path, "/auth/identity-callback") ||
 			(callback.Scheme != "https" && !(callback.Scheme == "http" && (callback.Hostname() == "localhost" || callback.Hostname() == "127.0.0.1"))) {
-			return errors.New("回调地址必须是本站的 /auth/identity-callback 页面")
+			return inputerror.Invalid("directory.callback_url_invalid")
 		}
 		if c.Kind == "okta" && u.Path != "" {
-			return errors.New("Okta 请使用组织授权服务器 Issuer（仅域名），不使用 /oauth2/default")
+			return inputerror.Invalid("directory.okta_issuer_invalid")
 		}
 		if c.Kind == "keycloak" && !regexp.MustCompile("/realms/[^/]+$").MatchString(u.Path) {
-			return errors.New("Keycloak Issuer 必须包含 /realms/实际 Realm 名称")
+			return inputerror.Invalid("directory.keycloak_issuer_invalid")
 		}
 	}
 	switch c.Kind {
 	case "okta":
 		if c.DirectorySecret == "" {
-			return errors.New("请填写 Okta 只读目录 API Token")
+			return inputerror.Invalid("directory.okta_token_required")
 		}
 	case "authing":
 		if c.CorpID == "" || c.DirectorySecret == "" {
-			return errors.New("请填写 Authing 用户池 ID 和管理密钥")
+			return inputerror.Invalid("directory.authing_credentials_required")
 		}
 	case "entra":
 		if !regexp.MustCompile("(?i)^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$").MatchString(c.CorpID) {
-			return errors.New("Entra ID 必须配置单一目录的 Tenant ID（UUID）")
+			return inputerror.Invalid("directory.entra_tenant_invalid")
 		}
 	case "google_workspace":
 		if c.CorpID == "" || c.CorpID == "my_customer" || c.DirectoryUser == "" {
-			return errors.New("请填写 Google Workspace 实际 Customer ID 和委派管理员邮箱")
+			return inputerror.Invalid("directory.google_customer_required")
 		}
 		if _, err := googleServiceAccount(c.DirectorySecret); err != nil {
 			return err
 		}
 	case "keycloak":
 		if c.DirectoryAppID == "" || c.DirectorySecret == "" {
-			return errors.New("请填写 Keycloak 目录服务账号 Client ID 和 Secret")
+			return inputerror.Invalid("directory.keycloak_client_required")
 		}
 	case "moka":
 		if c.CorpID == "" || c.AgentID == "" {
-			return errors.New("请填写 Moka entCode 和组织接口编码")
+			return inputerror.Invalid("directory.moka_codes_required")
 		}
 		key, err := jwt.ParseRSAPrivateKeyFromPEM([]byte(c.DirectorySecret))
 		if err != nil || key.N.BitLen() < 2048 {
-			return errors.New("Moka 签名需要至少 2048 位 RSA 私钥")
+			return inputerror.Invalid("directory.moka_key_invalid")
 		}
 	case "beisen":
 		if len(c.RootIDs) != 1 || !regexp.MustCompile("^[1-9][0-9]*$").MatchString(c.RootIDs[0]) {
-			return errors.New("北森需要配置一个根组织 OId")
+			return inputerror.Invalid("directory.beisen_root_required")
 		}
 	}
 	return nil

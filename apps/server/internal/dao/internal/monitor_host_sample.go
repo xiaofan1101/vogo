@@ -40,6 +40,7 @@ type MonitorHostSampleColumns struct {
 	DatabaseAvailable    string //
 	RedisAvailable       string //
 	Message              string //
+	TextParams           string // message 的参数：采集说明存翻译编码，读出时按查看人的语言渲染
 	CreatedAt            string //
 }
 
@@ -64,6 +65,7 @@ var monitorHostSampleColumns = MonitorHostSampleColumns{
 	DatabaseAvailable:    "database_available",
 	RedisAvailable:       "redis_available",
 	Message:              "message",
+	TextParams:           "text_params",
 	CreatedAt:            "created_at",
 }
 

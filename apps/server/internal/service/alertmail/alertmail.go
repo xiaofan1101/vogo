@@ -23,9 +23,10 @@ const (
 	// BudgetWindow 是统计租户邮件发送量的滑动窗口。
 	BudgetWindow = time.Hour
 
-	// BudgetExceededReason 和 ReceiverInvalidReason 写入被取消的投递记录，前端展示。
-	BudgetExceededReason  = "超过租户每小时告警邮件上限，已丢弃"
-	ReceiverInvalidReason = "接收人已不是本租户启用用户的邮箱，已丢弃"
+	// BudgetExceededReason 和 ReceiverInvalidReason 是写入被取消的投递记录的原因编码（没有参数），
+	// 读出时按查看人的语言渲染。
+	BudgetExceededReason  = "notification.alert_email_budget_exceeded"
+	ReceiverInvalidReason = "notification.alert_email_receiver_dropped"
 )
 
 // Normalize 是比较告警邮箱时使用的规范形式。

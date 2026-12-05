@@ -73,6 +73,7 @@ CREATE TABLE shared.admin_notice (
     tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
     title character varying(128) NOT NULL,
     content text DEFAULT ''::text,
+    text_params jsonb DEFAULT '{}'::jsonb NOT NULL CHECK (jsonb_typeof(text_params)='object'),
     type smallint DEFAULT 1,
     status smallint DEFAULT 1,
     target_type character varying(16) DEFAULT 'all'::character varying NOT NULL,
@@ -90,6 +91,7 @@ CREATE TABLE shared.admin_notice (
     delete_batch_id bigint
 );
 COMMENT ON COLUMN shared.admin_notice.delete_batch_id IS '所属主记录删除批次；独立删除为空';
+COMMENT ON COLUMN shared.admin_notice.text_params IS '系统站内信（source_kind 为 system、task）标题和正文共用的参数：这两类的 title、content 存翻译编码，读出时按查看人的语言渲染；公告是用户填写的内容，不用这一列';
 -- shared.admin_notice_recipient
 CREATE TABLE shared.admin_notice_recipient (
     id bigint NOT NULL,
@@ -389,6 +391,7 @@ CREATE TABLE shared.sys_attachment_delete_queue (
     url text DEFAULT ''::text NOT NULL,
     status character varying(16) DEFAULT 'pending'::character varying NOT NULL,
     error text DEFAULT ''::text NOT NULL,
+    text_params jsonb DEFAULT '{}'::jsonb NOT NULL,
     retry_count integer DEFAULT 0 NOT NULL,
     created_at timestamp with time zone DEFAULT now(),
     queued_at timestamp with time zone DEFAULT now() NOT NULL,
@@ -411,6 +414,7 @@ CREATE TABLE shared.sys_export_task (
     file_name character varying(255) DEFAULT ''::character varying NOT NULL,
     attachment_id bigint DEFAULT 0 NOT NULL,
     error text DEFAULT ''::text NOT NULL,
+    text_params jsonb DEFAULT '{}'::jsonb NOT NULL,
     expires_at timestamp with time zone,
     started_at timestamp with time zone,
     finished_at timestamp with time zone,
@@ -649,6 +653,7 @@ CREATE TABLE shared.sys_cron_log (
     invoke_target character varying(255) NOT NULL,
     status smallint DEFAULT 3 NOT NULL,
     error text DEFAULT ''::text NOT NULL,
+    text_params jsonb DEFAULT '{}'::jsonb NOT NULL,
     duration integer DEFAULT 0 NOT NULL,
     started_at timestamp with time zone,
     finished_at timestamp with time zone,
@@ -721,6 +726,7 @@ CREATE TABLE shared.sys_log (
     id bigint NOT NULL,
     tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
     title character varying(128) DEFAULT ''::character varying,
+    text_params jsonb DEFAULT '{}'::jsonb NOT NULL,
     method character varying(16) DEFAULT ''::character varying,
     url character varying(512) DEFAULT ''::character varying,
     ip character varying(64) DEFAULT ''::character varying,
@@ -823,6 +829,7 @@ CREATE TABLE shared.monitor_alert_incident (
     resolved_at timestamp with time zone,
     occurrence_count integer DEFAULT 1 NOT NULL,
     summary character varying(255) DEFAULT ''::character varying NOT NULL,
+    text_params jsonb DEFAULT '{}'::jsonb NOT NULL,
     detail jsonb DEFAULT '{}'::jsonb NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
@@ -845,6 +852,7 @@ CREATE TABLE shared.monitor_alert_delivery (
     scheduled_at timestamp with time zone DEFAULT now() NOT NULL,
     sent_at timestamp with time zone,
     error text DEFAULT ''::text NOT NULL,
+    text_params jsonb DEFAULT '{}'::jsonb NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT monitor_alert_delivery_pkey PRIMARY KEY (id),
@@ -1047,6 +1055,8 @@ CREATE TABLE shared.tenant_member_notice (
     tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
     title character varying(200) NOT NULL,
     content text DEFAULT ''::text NOT NULL,
+    text_params jsonb DEFAULT '{}'::jsonb NOT NULL,
+    source_kind character varying(16) DEFAULT 'announcement'::character varying NOT NULL CHECK (source_kind IN ('announcement','system')),
     target_type character varying(16) DEFAULT 'all'::character varying NOT NULL,
     target_ids jsonb DEFAULT '[]'::jsonb NOT NULL,
     status smallint DEFAULT 0 NOT NULL,
@@ -1117,6 +1127,7 @@ CREATE TABLE shared.sms_send_log (
     provider_message_id character varying(128) DEFAULT ''::character varying NOT NULL,
     status character varying(16) DEFAULT 'queued'::character varying NOT NULL,
     error text DEFAULT ''::text NOT NULL,
+    text_params jsonb DEFAULT '{}'::jsonb NOT NULL,
     sent_at timestamp with time zone,
     created_by bigint,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
@@ -1556,6 +1567,7 @@ CREATE TABLE shared.job_alert_event (
     scheduled_at timestamp with time zone DEFAULT now() NOT NULL,
     sent_at timestamp with time zone,
     error_message text DEFAULT ''::text NOT NULL,
+    text_params jsonb DEFAULT '{}'::jsonb NOT NULL,
     created_by bigint,
     updated_by bigint,
     deleted_by bigint,
@@ -2050,6 +2062,7 @@ COMMENT ON TABLE shared.job_log_chunk IS '可增量拉取的执行日志块';
 COMMENT ON TABLE shared.job_alert_rule IS '任务失败等事件的告警规则';
 COMMENT ON COLUMN shared.job_alert_rule.job_id IS '关联任务 ID；0 表示全局规则，匹配本租户所有任务';
 COMMENT ON TABLE shared.job_alert_event IS '告警发送事件与幂等记录';
+COMMENT ON COLUMN shared.job_alert_event.text_params IS 'error_message 的参数：系统写的原因和失败原因存翻译编码，读出时按查看人的语言渲染';
 COMMENT ON TABLE shared.admin_dept IS '部门表';
 COMMENT ON COLUMN shared.admin_dept.pid IS '父级ID';
 COMMENT ON COLUMN shared.admin_dept.level IS '层级深度';
@@ -2141,6 +2154,7 @@ COMMENT ON COLUMN shared.gen_codes.menu_id IS '本配置生成并登记的页面
 COMMENT ON TABLE shared.sys_attachment IS '附件表';
 COMMENT ON COLUMN shared.sys_attachment.storage_config_id IS '上传时使用的平台存储配置 sys_storage_config.id';
 COMMENT ON TABLE shared.sys_attachment_delete_queue IS '附件对象上传补偿与延迟删除队列表';
+COMMENT ON COLUMN shared.sys_attachment_delete_queue.text_params IS 'error 的参数：失败原因存翻译编码，读出时按查看人的语言渲染';
 COMMENT ON TABLE shared.sys_config IS '系统配置表';
 COMMENT ON TABLE shared.sys_config_change IS '系统配置变更记录；只记录值实际变化的配置';
 COMMENT ON COLUMN shared.sys_config_change.old_value IS '修改前的自定义值；NULL 表示修改前使用默认值或平台值';
@@ -2178,21 +2192,27 @@ COMMENT ON COLUMN shared.sys_cron_log.lease_owner IS '当前执行租约标识';
 COMMENT ON COLUMN shared.sys_cron_log.lease_until IS '当前执行租约到期时间';
 COMMENT ON COLUMN shared.sys_cron_log.timeout_at IS '本次执行截止时间';
 COMMENT ON COLUMN shared.sys_cron_log.cancel_requested IS '等待执行者观察的取消请求';
+COMMENT ON COLUMN shared.sys_cron_log.text_params IS 'error 的参数：失败原因存翻译编码，读出时按查看人的语言渲染';
 COMMENT ON TABLE shared.sys_dict_data IS '字典数据表';
 COMMENT ON TABLE shared.sys_dict_type IS '字典类型表';
 COMMENT ON COLUMN shared.sys_dict_type.name IS '字典名称';
 COMMENT ON COLUMN shared.sys_dict_type.type IS '字典类型编码';
 COMMENT ON COLUMN shared.sys_dict_type.is_builtin IS '系统内置字典：页面按固定值使用，不能删除、改编码或停用，字典项只能改显示';
 COMMENT ON TABLE shared.sys_log IS '操作日志表';
+COMMENT ON COLUMN shared.sys_log.title IS '操作标题的翻译编码，读出时按查看人的语言渲染';
+COMMENT ON COLUMN shared.sys_log.text_params IS '标题的参数（模块、操作），与标题编码一起渲染';
 COMMENT ON TABLE shared.sys_login_log IS '登录日志表';
 COMMENT ON COLUMN shared.sys_login_log.user_id IS '登录账号 ID：登录时对应到本地账号才写入，否则为 0；弱关系，账号删除后日志保留。“仅本人”数据范围按它过滤，不按会被修改的用户名';
 COMMENT ON COLUMN shared.sys_login_log.device_hash IS '登录设备标识的哈希（浏览器首次登录时生成的随机标识），只在登录成功时写入，用于识别新设备登录；空表示没有设备标识';
 COMMENT ON TABLE shared.monitor_request_bucket IS '租户请求遥测一分钟聚合桶';
 COMMENT ON TABLE shared.monitor_alert_rule IS '系统监控告警规则';
 COMMENT ON TABLE shared.monitor_alert_incident IS '系统监控告警生命周期事件';
+COMMENT ON COLUMN shared.monitor_alert_incident.text_params IS 'summary 的参数：摘要存翻译编码，读出时按查看人的语言渲染';
 COMMENT ON TABLE shared.monitor_alert_delivery IS '系统监控告警投递记录';
+COMMENT ON COLUMN shared.monitor_alert_delivery.text_params IS 'error 的参数：系统写的原因和失败原因存翻译编码，读出时按查看人的语言渲染';
 COMMENT ON TABLE shared.sys_export_task IS '租户异步导出任务及受保护附件引用';
 COMMENT ON COLUMN shared.sys_export_task.queued_at IS '开始排队的时间；人工重试时更新，用于计算积压时长';
+COMMENT ON COLUMN shared.sys_export_task.text_params IS 'error 的参数：失败原因存翻译编码，读出时按查看人的语言渲染';
 COMMENT ON TABLE shared.tenant_member IS '租户业务会员表';
 COMMENT ON COLUMN shared.tenant_member.user_id IS '租户内唯一且不可复用的业务用户ID';
 COMMENT ON COLUMN shared.tenant_member.real_name IS '会员真实姓名';
@@ -2219,9 +2239,12 @@ COMMENT ON TABLE shared.tenant_member_group_menu IS '租户会员分组菜单关
 COMMENT ON TABLE shared.tenant_member_balance_log IS '租户会员资金流水表';
 COMMENT ON TABLE shared.tenant_member_checkin IS '租户会员每日签到记录表';
 COMMENT ON TABLE shared.tenant_member_notice IS '租户会员通知表';
+COMMENT ON COLUMN shared.tenant_member_notice.text_params IS '系统消息（source_kind 为 system）标题和正文共用的参数：这类消息的 title、content 存翻译编码，读出时按查看人的语言渲染；商家发布的通知是用户填写的内容，不用这一列';
+COMMENT ON COLUMN shared.tenant_member_notice.source_kind IS '消息来源：announcement 是商家发布的通知（用户填写的内容），system 是系统写的安全提醒等（title、content 存翻译编码）';
 COMMENT ON TABLE shared.tenant_member_notice_recipient IS '租户会员通知收件人表';
 COMMENT ON TABLE shared.sms_template IS '租户短信模板表';
 COMMENT ON TABLE shared.sms_send_log IS '租户短信发送日志表';
+COMMENT ON COLUMN shared.sms_send_log.text_params IS 'error 的参数：失败原因存翻译编码，读出时按查看人的语言渲染';
 -- seed: shared.admin_dept
 INSERT INTO shared.admin_dept (id, tenant_id, pid, level, tree_path, name, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
@@ -3092,6 +3115,7 @@ external_id varchar(512) NOT NULL,
 name varchar(128) NOT NULL DEFAULT '',
 action varchar(16) NOT NULL CHECK(action IN ('create','update','revoke','conflict','skip')),
 reason varchar(256) NOT NULL DEFAULT '',
+text_params jsonb NOT NULL DEFAULT '{}'::jsonb,
 created_at timestamptz NOT NULL DEFAULT now(),
 UNIQUE(tenant_id,run_id,object_type,external_id)
 );
@@ -3200,6 +3224,7 @@ COMMENT ON COLUMN shared.admin_identity_sync_item.name IS '显示名称';
 COMMENT ON COLUMN shared.admin_identity_sync_item.action IS 'create、update、revoke、conflict、skip';
 COMMENT ON COLUMN shared.admin_identity_sync_item.reason IS '脱敏后的冲突或状态原因';
 COMMENT ON COLUMN shared.admin_identity_sync_item.created_at IS '创建时间';
+COMMENT ON COLUMN shared.admin_identity_sync_item.text_params IS 'reason 的参数：说明存翻译编码，读出时按查看人的语言渲染';
 COMMENT ON COLUMN shared.admin_identity_ticket.source_id IS '同租户 admin_identity_source.id；随未同步过账号和部门的身份源一起删除';
 COMMENT ON COLUMN shared.admin_identity_ticket.source_version IS '本次身份验证或同步绑定的来源配置版本';
 COMMENT ON COLUMN shared.admin_identity_ticket.state_hash IS 'OAuth/OIDC state 或 SAML RelayState 的 SHA-256 摘要';
@@ -3758,6 +3783,7 @@ CREATE TABLE shared.flow_event (
     actor_name varchar(100) DEFAULT '' NOT NULL,
     action varchar(32) NOT NULL,
     comment varchar(2000) DEFAULT '' NOT NULL,
+    text_params jsonb DEFAULT '{}'::jsonb NOT NULL,
     request_key varchar(80) NOT NULL,
     request_hash varchar(64) DEFAULT '' NOT NULL,
     created_at timestamptz DEFAULT now() NOT NULL,
@@ -3767,6 +3793,7 @@ COMMENT ON TABLE shared.flow_event IS '流程中心；关系及保留规则见 d
 COMMENT ON COLUMN shared.flow_event.instance_id IS '同租户强关系，写入时验证，随父记录清理';
 COMMENT ON COLUMN shared.flow_event.task_id IS '同租户身份或历史快照引用；配置写入时校验，历史允许原对象失联';
 COMMENT ON COLUMN shared.flow_event.actor_id IS '同租户身份或历史快照引用；配置写入时校验，历史允许原对象失联';
+COMMENT ON COLUMN shared.flow_event.text_params IS 'comment 的参数：系统写的意见（流程阻塞原因等）存翻译编码，读出时按查看人的语言渲染；审批人填写的意见不用这一列';
 ALTER TABLE shared.flow_event ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.flow_event FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_flow_event ON shared.flow_event USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true));

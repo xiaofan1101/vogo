@@ -210,7 +210,7 @@ func (s *sMember) SendPasswordResetCode(ctx context.Context, in model.MemberPass
 	if err := passwordreset.Reserve(ctx, subject); err != nil {
 		return nil, memberPasswordResetError(err)
 	}
-	result := &model.PasswordResetSendOutput{Message: passwordreset.SentMessage, RetryAfterSeconds: int(passwordreset.ResendInterval / time.Second)}
+	result := &model.PasswordResetSendOutput{Message: passwordreset.SentMessage(ctx), RetryAfterSeconds: int(passwordreset.ResendInterval / time.Second)}
 	account, err := findMemberPasswordResetAccount(ctx, target)
 	if err != nil {
 		return nil, err

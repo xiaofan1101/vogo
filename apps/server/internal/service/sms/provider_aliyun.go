@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 )
 
@@ -109,7 +110,7 @@ func acs3Authorization(accessKeyID, accessKeySecret string, req acs3Request) str
 
 func sendAliyunSMSWithConfig(ctx context.Context, prepared SmsPreparedSend, phone string, channel model.NotificationChannelInput, timeout time.Duration) (string, error) {
 	if channel.AccessKeyId == "" || channel.AccessKeySecret == "" || channel.ApiHost == "" {
-		return "", fmt.Errorf("阿里云短信配置不完整")
+		return "", smsProviderError("sms.provider_config_incomplete", smsProviderNameAliyun)
 	}
 	baseURL := "https://" + channel.ApiHost + "/"
 	client, err := smsOutboundClient(ctx, baseURL, timeout)
@@ -131,7 +132,7 @@ func aliyunSendSmsQuery(prepared SmsPreparedSend, phone string) (map[string]stri
 	if len(prepared.Variables) > 0 {
 		param, err := json.Marshal(prepared.Variables)
 		if err != nil {
-			return nil, fmt.Errorf("encode SMS template parameters: %w", err)
+			return nil, inputerror.Wrap(err, "sms.request_build_failed")
 		}
 		query["TemplateParam"] = string(param)
 	}
@@ -149,7 +150,7 @@ func sendAliyunSMSRequest(ctx context.Context, client *http.Client, baseURL, acc
 	}
 	endpoint, err := url.Parse(baseURL)
 	if err != nil {
-		return "", fmt.Errorf("阿里云短信接入地址无效")
+		return "", smsProviderError("sms.provider_endpoint_invalid", smsProviderNameAliyun)
 	}
 	nonce, err := smsSignatureNonce()
 	if err != nil {
@@ -163,7 +164,7 @@ func sendAliyunSMSRequest(ctx context.Context, client *http.Client, baseURL, acc
 	requestURL := url.URL{Scheme: endpoint.Scheme, Host: endpoint.Host, Path: "/", RawQuery: acs3CanonicalQuery(query)}
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, requestURL.String(), nil)
 	if err != nil {
-		return "", fmt.Errorf("create SMS request: %w", err)
+		return "", inputerror.Wrap(err, "sms.request_build_failed")
 	}
 	for key, value := range signed.Headers {
 		request.Header.Set(key, value)
@@ -171,11 +172,11 @@ func sendAliyunSMSRequest(ctx context.Context, client *http.Client, baseURL, acc
 	request.Header.Set("Authorization", authorization)
 	response, err := client.Do(request)
 	if err != nil {
-		return "", smsUnknownDelivery(fmt.Errorf("阿里云短信请求失败或超时"))
+		return "", smsUnknownDelivery(smsProviderError("sms.provider_request_failed", smsProviderNameAliyun))
 	}
 	body, err := readSMSResponse(response)
 	if err != nil {
-		return "", smsUnknownDelivery(fmt.Errorf("阿里云短信响应无效"))
+		return "", smsUnknownDelivery(smsProviderError("sms.provider_response_invalid", smsProviderNameAliyun))
 	}
 	return parseAliyunSendSmsResponse(response.StatusCode, body)
 }
@@ -184,7 +185,7 @@ func sendAliyunSMSRequest(ctx context.Context, client *http.Client, baseURL, acc
 // 5xx、无法解析的响应和服务端内部错误码记为结果未确认。
 func parseAliyunSendSmsResponse(status int, body []byte) (string, error) {
 	if status >= http.StatusInternalServerError {
-		return "", smsUnknownDelivery(fmt.Errorf("阿里云短信服务返回 HTTP %d", status))
+		return "", smsUnknownDelivery(smsProviderHTTPStatus(smsProviderNameAliyun, status))
 	}
 	var result struct {
 		Code  string `json:"Code"`
@@ -194,27 +195,27 @@ func parseAliyunSendSmsResponse(status int, body []byte) (string, error) {
 	code := strings.TrimSpace(result.Code)
 	if status < http.StatusOK || status >= http.StatusMultipleChoices {
 		if parseErr == nil && code != "" {
-			return "", fmt.Errorf("阿里云短信发送失败：%s", smsProviderCode(code))
+			return "", smsSendFailed(smsProviderNameAliyun, smsProviderCode(code))
 		}
-		return "", fmt.Errorf("阿里云短信发送失败：HTTP %d", status)
+		return "", smsSendFailedHTTP(smsProviderNameAliyun, status)
 	}
 	if parseErr != nil || code == "" {
-		return "", smsUnknownDelivery(fmt.Errorf("阿里云短信响应无法解析"))
+		return "", smsUnknownDelivery(smsProviderError("sms.provider_response_unparsable", smsProviderNameAliyun))
 	}
 	if code == aliyunSMSSuccessCode {
 		return strings.TrimSpace(result.BizId), nil
 	}
 	if aliyunSMSUncertainCodes[code] {
-		return "", smsUnknownDelivery(fmt.Errorf("阿里云短信返回结果未确认：%s", code))
+		return "", smsUnknownDelivery(smsResultUnconfirmed(smsProviderNameAliyun, code))
 	}
-	return "", fmt.Errorf("阿里云短信发送失败：%s", smsProviderCode(code))
+	return "", smsSendFailed(smsProviderNameAliyun, smsProviderCode(code))
 }
 
 // smsSignatureNonce 生成签名用的一次性随机数（32 位十六进制）。
 func smsSignatureNonce() (string, error) {
 	buffer := make([]byte, 16)
 	if _, err := rand.Read(buffer); err != nil {
-		return "", fmt.Errorf("generate SMS signature nonce: %w", err)
+		return "", inputerror.Wrap(err, "sms.request_build_failed")
 	}
 	return hex.EncodeToString(buffer), nil
 }

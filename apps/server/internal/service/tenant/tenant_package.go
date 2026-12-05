@@ -14,9 +14,11 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/security/safelog"
 	"vogo/internal/service/audituser"
 	systemservice "vogo/internal/service/system"
 	systemconfig "vogo/internal/service/system/config"
@@ -336,13 +338,27 @@ func (s *sTenantPackage) Sync(ctx context.Context, req *model.TenantPackageSyncI
 	for _, scope := range tenants {
 		if err := s.syncTenantMenus(ctx, scope, detail.MenuIds, defaultMenus, req.RemoveMissing, userId); err != nil {
 			summary["tenantId"] = scope.Id
-			summary["error"] = err.Error()
+			summary["error"] = auditErrorPayload(err)
 			_ = systemservice.Audit().RecordPlatform(ctx, "tenant_package", "sync_failed", req.Id, nil, summary)
 			return nil, err
 		}
 	}
 	_ = systemservice.Audit().RecordPlatform(ctx, "tenant_package", "sync", req.Id, nil, summary)
 	return &model.TenantPackageSyncOutput{TenantCount: len(tenants)}, nil
+}
+
+// tenantPackageAuditErrorLimit 是审计里失败原因的原文（第三方返回的文字）最多保留的字符数。
+const tenantPackageAuditErrorLimit = 500
+
+// auditErrorPayload 把失败原因转成写进平台审计的编码和参数（{"key": 编码, "params": 参数}）：审计快照按原样显示给
+// 平台管理员，不能带数据库错误原文（SQL、参数），也不存中文成句，查看时按编码对照译文；完整报错只写服务端日志。
+func auditErrorPayload(err error) map[string]any {
+	message := safelog.PublicMessage(err, tenantPackageAuditErrorLimit)
+	payload := map[string]any{"key": message.Key}
+	if len(message.Params) > 0 {
+		payload["params"] = i18n.EncodeParams(message.Params)
+	}
+	return payload
 }
 
 func (s *sTenantPackage) syncTenantMenus(ctx context.Context, scope tenancy.ScopeInfo, packageMenuIds []int64, defaultMenus []menuseed.TenantMenuSeedRow, removeMissing bool, actorUserId int64) error {

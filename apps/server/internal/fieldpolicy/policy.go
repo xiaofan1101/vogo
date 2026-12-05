@@ -91,6 +91,7 @@ func DefaultMode(resource, field string) string {
 	}
 	return "editable"
 }
+
 // Denied 返回当前角色不能访问或修改所选字段的报错。
 func Denied() error {
 	return inputerror.New(consts.CodeNoPermission, "field_permission.denied")
@@ -252,14 +253,27 @@ func KeywordSQL(ctx context.Context, sql string) string {
 	}
 	return keywordOperand.ReplaceAllStringFunc(sql, func(part string) string {
 		match := keywordOperand.FindStringSubmatch(part)
-		column := match[2]
-		for _, f := range resources[resource].Fields {
-			if f.Column == column && !p.CanView(resource, f.Code) {
-				return "NULL ILIKE"
-			}
+		if !columnVisible(p, resource, match[2]) {
+			return "NULL ILIKE"
 		}
 		return part
 	})
+}
+
+// KeywordColumnVisible 判断当前资源的这一列能否参与关键字搜索，规则与 KeywordSQL 相同；
+// 用于不能写成「列 ILIKE ?」的搜索条件（如按翻译后的文字搜索存编码的列）。
+func KeywordColumnVisible(ctx context.Context, column string) bool {
+	p, resource, ok := Current(ctx)
+	return !ok || columnVisible(p, resource, column)
+}
+
+func columnVisible(p Policy, resource, column string) bool {
+	for _, f := range resources[resource].Fields {
+		if f.Column == column && !p.CanView(resource, f.Code) {
+			return false
+		}
+	}
+	return true
 }
 
 // Equivalent compares API and stored representations without float conversion;

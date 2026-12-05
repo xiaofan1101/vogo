@@ -5,10 +5,12 @@
 package antivirus
 
 import (
-	"fmt"
 	"net"
 	"strings"
 	"time"
+
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 )
 
 const (
@@ -52,15 +54,16 @@ type Config struct {
 }
 
 // NewConfig 校验设置并换成客户端配置。未开启时不校验其他项；开启时地址、超时和大小上限必须有效。
+// 报错按编码创建，保存设置时原样返回给页面。
 func NewConfig(settings Settings) (Config, error) {
 	if !settings.Enabled {
 		return Config{}, nil
 	}
 	if settings.TimeoutSeconds <= 0 || settings.TimeoutSeconds > MaxTimeoutSeconds {
-		return Config{}, fmt.Errorf("病毒扫描超时秒数必须在 1 到 %d 之间", MaxTimeoutSeconds)
+		return Config{}, inputerror.Invalid("antivirus.timeout_out_of_range", i18n.Params{"max": MaxTimeoutSeconds})
 	}
 	if settings.MaxSizeMb <= 0 || settings.MaxSizeMb > MaxSizeMbLimit {
-		return Config{}, fmt.Errorf("病毒扫描文件上限必须在 1 到 %d MB 之间", MaxSizeMbLimit)
+		return Config{}, inputerror.Invalid("antivirus.max_size_out_of_range", i18n.Params{"max": MaxSizeMbLimit})
 	}
 	address := strings.TrimSpace(settings.Address)
 	if err := ValidateAddress(address); err != nil {
@@ -74,7 +77,7 @@ func NewConfig(settings Settings) (Config, error) {
 	}, nil
 }
 
-// ValidateAddress 校验 clamd 地址的格式。
+// ValidateAddress 校验 clamd 地址的格式，报错按编码创建。
 func ValidateAddress(address string) error {
 	_, _, err := parseAddress(address)
 	return err
@@ -86,13 +89,13 @@ func parseAddress(address string) (network, target string, err error) {
 	if path, ok := strings.CutPrefix(address, unixAddressPrefix); ok {
 		path = strings.TrimSpace(path)
 		if path == "" {
-			return "", "", fmt.Errorf("clamd 地址的 unix socket 路径不能为空")
+			return "", "", inputerror.Invalid("antivirus.unix_socket_path_required")
 		}
 		return "unix", path, nil
 	}
 	host, port, splitErr := net.SplitHostPort(address)
 	if splitErr != nil || strings.TrimSpace(host) == "" || strings.TrimSpace(port) == "" {
-		return "", "", fmt.Errorf("clamd 地址必须是 host:port 或 unix:/path/clamd.ctl")
+		return "", "", inputerror.Invalid("antivirus.address_invalid")
 	}
 	return "tcp", address, nil
 }

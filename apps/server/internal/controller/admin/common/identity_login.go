@@ -7,6 +7,7 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	api "vogo/api/admin/common"
+	"vogo/internal/i18n"
 	"vogo/internal/model"
 	systemservice "vogo/internal/service/system"
 )
@@ -70,6 +71,7 @@ func (c *cAuth) IdentitySAMLACS(ctx context.Context, in *api.IdentitySAMLACSReq)
 	r.Response.Header().Set("Cache-Control", "no-store")
 	r.Response.Header().Set("Referrer-Policy", "no-referrer")
 	r.Response.Header().Set("Location", target)
-	r.Response.WriteStatus(http.StatusSeeOther, "正在返回登录页面")
+	// 浏览器直接跟随 Location 跳转，一般看不到正文；正文按请求语言写。
+	r.Response.WriteStatus(http.StatusSeeOther, i18n.T(ctx, "identity.saml_redirecting", nil))
 	return nil, nil
 }

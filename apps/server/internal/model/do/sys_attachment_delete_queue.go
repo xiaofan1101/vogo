@@ -5,6 +5,7 @@
 package do
 
 import (
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 )
@@ -20,6 +21,7 @@ type SysAttachmentDeleteQueue struct {
 	Url            any         //
 	Status         any         //
 	Error          any         //
+	TextParams     *gjson.Json // error 的参数：失败原因存翻译编码，读出时按查看人的语言渲染
 	RetryCount     any         //
 	CreatedAt      *gtime.Time //
 	QueuedAt       *gtime.Time // 开始等待处理的时间；人工重试或重新申请清理时更新，用于计算积压时长

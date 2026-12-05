@@ -1,0 +1,14 @@
+{
+  "inbox.account_mfa_reset_content": "管理员重置了你的二次验证，原验证器和恢复码已失效，所有登录会话已退出。重新登录后请尽快在「个人中心 - 账号安全」重新绑定；如非本人知情，请立即联系管理员。",
+  "inbox.account_mfa_reset_title": "你的二次验证已被重置",
+  "inbox.login_alert_content": "您的账号刚刚在{reason}登录：时间 {time}，IP {ip}，地点 {location}，浏览器 {browser}，系统 {os}。如果是您本人操作，可以忽略这条提醒；如果不是，请立即修改密码，并退出其他已登录的会话。",
+  "inbox.login_alert_location_unknown": "未知",
+  "inbox.login_alert_new_device": "新设备",
+  "inbox.login_alert_new_device_and_location": "新设备、新地点",
+  "inbox.login_alert_new_location": "新地点",
+  "inbox.login_alert_title": "账号在{reason}登录",
+  "inbox.member_mfa_reset_content": "商家已重置您账号的二次验证，所有已登录的会话均已退出。登录后可以在「安全设置」里重新开启。如果不是您本人申请的，请立即联系商家。",
+  "inbox.member_mfa_reset_title": "二次验证已被重置",
+  "inbox.password_reset_content": "您的登录密码已通过找回密码重置，所有已登录的会话均已退出。如果不是您本人操作，请立即联系管理员。",
+  "inbox.password_reset_title": "登录密码已重置"
+}

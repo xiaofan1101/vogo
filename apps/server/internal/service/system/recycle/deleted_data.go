@@ -17,6 +17,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -140,6 +141,15 @@ func (s *sDeletedData) List(ctx context.Context, input *model.DeletedDataListInp
 		if keyword := strings.TrimSpace(input.Keyword); keyword != "" {
 			parts, args := []string{}, []any{}
 			for _, field := range resource.Fields {
+				if paramsColumn, translated := resource.TextParams[field]; translated {
+					if paramsColumn != "" {
+						paramsColumn = "d." + paramsColumn
+					}
+					condition, conditionArgs := i18n.SearchCondition(ctx, "d."+field, paramsColumn, i18n.Keys(nil), keyword)
+					parts = append(parts, condition)
+					args = append(args, conditionArgs...)
+					continue
+				}
 				parts = append(parts, "d."+field+" ILIKE ?")
 				args = append(args, "%"+keyword+"%")
 			}
@@ -165,6 +175,9 @@ func (s *sDeletedData) List(ctx context.Context, input *model.DeletedDataListInp
 		}
 		for _, field := range resource.Fields {
 			fields = append(fields, "d."+field)
+			if paramsColumn := resource.TextParams[field]; paramsColumn != "" {
+				fields = append(fields, "d."+paramsColumn+" AS "+field+"_text_params")
+			}
 		}
 		rows, err := query.Fields(strings.Join(fields, ",")).Order("d.deleted_at DESC, d.id DESC").
 			Limit((input.Page-1)*input.PageSize, input.PageSize).All()
@@ -215,6 +228,9 @@ func (s *sDeletedData) List(ctx context.Context, input *model.DeletedDataListInp
 			}
 			for _, field := range resource.Fields {
 				item.Values[field] = row[field].String()
+				if _, translated := resource.TextParams[field]; translated {
+					item.Values[field] = i18n.Stored(ctx, row[field].String(), row[field+"_text_params"].String())
+				}
 			}
 			output.Items = append(output.Items, item)
 		}

@@ -29,6 +29,7 @@ type SysAttachmentDeleteQueueColumns struct {
 	Url            string //
 	Status         string //
 	Error          string //
+	TextParams     string // error 的参数：失败原因存翻译编码，读出时按查看人的语言渲染
 	RetryCount     string //
 	CreatedAt      string //
 	QueuedAt       string // 开始等待处理的时间；人工重试或重新申请清理时更新，用于计算积压时长
@@ -46,6 +47,7 @@ var sysAttachmentDeleteQueueColumns = SysAttachmentDeleteQueueColumns{
 	Url:            "url",
 	Status:         "status",
 	Error:          "error",
+	TextParams:     "text_params",
 	RetryCount:     "retry_count",
 	CreatedAt:      "created_at",
 	QueuedAt:       "queued_at",

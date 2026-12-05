@@ -14,8 +14,9 @@ import (
 )
 
 const (
-	queuedAttemptExpiredReason        = "queued attempt expired: queued over 24 hours with no agent able to claim it"
-	untrustedExecutionCancelReason    = "trusted execution is disabled for the runtime environment"
+	// queuedAttemptExpiredReason、untrustedExecutionCancelReason 是写进 error_message 的原因编码（见 scheduler.go 的说明）。
+	queuedAttemptExpiredReason        = "job.reason_queued_attempt_expired"
+	untrustedExecutionCancelReason    = "job.reason_trusted_execution_disabled"
 	untrustedExecutionCancelBatchSize = maxPollAssignments
 )
 

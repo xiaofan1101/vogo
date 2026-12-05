@@ -4,11 +4,13 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/os/gmetric"
 	"go.opentelemetry.io/otel/attribute"
 	otelmetric "go.opentelemetry.io/otel/metric"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
+
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 )
 
 // gmetricProvider 把 GoFrame 的 gmetric 指标接到 OpenTelemetry SDK 上。
@@ -21,9 +23,10 @@ type gmetricProvider struct {
 }
 
 // install 用本 provider 初始化已注册的框架指标（ghttp、gclient 在包初始化时注册）并设为全局，之后 gmetric.IsEnabled 为真。
+// 报错按编码创建：失败原因作为参数放进监控状态，后台按查看人的语言显示。
 func (p *gmetricProvider) install() error {
 	if callbacks := gmetric.GetRegisteredCallbacks(); len(callbacks) > 0 {
-		return gerror.Newf("不支持 gmetric 异步指标回调（已注册 %d 个）", len(callbacks))
+		return inputerror.Internal("observability.gmetric_callbacks_registered", i18n.Params{"count": len(callbacks)})
 	}
 	for _, metric := range gmetric.GetAllMetrics() {
 		initializer, ok := metric.(gmetric.MetricInitializer)
@@ -31,7 +34,7 @@ func (p *gmetricProvider) install() error {
 			continue
 		}
 		if err := initializer.Init(p); err != nil {
-			return gerror.Wrapf(err, "初始化指标 %s 失败", metric.Info().Name())
+			return inputerror.Wrap(err, "observability.metric_init_failed", i18n.Params{"name": metric.Info().Name()})
 		}
 	}
 	p.SetAsGlobal()
@@ -73,7 +76,7 @@ func (m *meterPerformer) labels(option gmetric.MetricOption) labelSet {
 func (m *meterPerformer) CounterPerformer(name string, option gmetric.MetricOption) (gmetric.CounterPerformer, error) {
 	counter, err := m.meter.Float64Counter(name, otelmetric.WithDescription(option.Help), otelmetric.WithUnit(option.Unit))
 	if err != nil {
-		return nil, gerror.Wrapf(err, "创建指标 %s 失败", name)
+		return nil, inputerror.Wrap(err, "observability.metric_create_failed", i18n.Params{"name": name})
 	}
 	return &counterPerformer{counter: counter, labels: m.labels(option)}, nil
 }
@@ -81,7 +84,7 @@ func (m *meterPerformer) CounterPerformer(name string, option gmetric.MetricOpti
 func (m *meterPerformer) UpDownCounterPerformer(name string, option gmetric.MetricOption) (gmetric.UpDownCounterPerformer, error) {
 	counter, err := m.meter.Float64UpDownCounter(name, otelmetric.WithDescription(option.Help), otelmetric.WithUnit(option.Unit))
 	if err != nil {
-		return nil, gerror.Wrapf(err, "创建指标 %s 失败", name)
+		return nil, inputerror.Wrap(err, "observability.metric_create_failed", i18n.Params{"name": name})
 	}
 	return &upDownCounterPerformer{counter: counter, labels: m.labels(option)}, nil
 }
@@ -93,7 +96,7 @@ func (m *meterPerformer) HistogramPerformer(name string, option gmetric.MetricOp
 	}
 	histogram, err := m.meter.Float64Histogram(name, options...)
 	if err != nil {
-		return nil, gerror.Wrapf(err, "创建指标 %s 失败", name)
+		return nil, inputerror.Wrap(err, "observability.metric_create_failed", i18n.Params{"name": name})
 	}
 	return &histogramPerformer{histogram: histogram, labels: m.labels(option)}, nil
 }
@@ -112,11 +115,11 @@ func (m *meterPerformer) ObservableGaugePerformer(name string, _ gmetric.MetricO
 }
 
 func (m *meterPerformer) RegisterCallback(gmetric.Callback, ...gmetric.ObservableMetric) error {
-	return gerror.New("不支持 gmetric 异步指标回调")
+	return inputerror.Internal("observability.gmetric_callback_unsupported")
 }
 
 func unsupportedObservable(name string) error {
-	return gerror.Newf("不支持 gmetric 异步指标 %s", name)
+	return inputerror.Internal("observability.gmetric_observable_unsupported", i18n.Params{"name": name})
 }
 
 type counterPerformer struct {

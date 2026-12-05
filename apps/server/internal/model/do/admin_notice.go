@@ -20,6 +20,7 @@ type AdminNotice struct {
 	TenantId         any         //
 	Title            any         //
 	Content          any         //
+	TextParams       *gjson.Json // 系统站内信（source_kind 为 system、task）标题和正文共用的参数：这两类的 title、content 存翻译编码，读出时按查看人的语言渲染；公告是用户填写的内容，不用这一列
 	Type             any         // 类型(1通知 2公告)
 	Status           any         //
 	TargetType       any         // 接收范围(all全部 users指定用户)

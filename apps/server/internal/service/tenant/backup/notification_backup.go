@@ -23,7 +23,8 @@ func prepareNotificationRestore(tables map[string]json.RawMessage) error {
 				row["status"] = 2
 			} else if status := snapshot.StringFromJSON(row["status"]); status != "sent" {
 				row["status"] = "cancelled"
-				row["error"] = "备份恢复取消外部通知投递"
+				// 存编码，投递记录列表按查看人的语言渲染（status=cancelled 区分系统写的说明与渠道返回的原文）。
+				row["error"] = "backup.restore_notification_cancelled"
 				row["lease_until"] = nil
 			}
 		}

@@ -223,7 +223,7 @@ func TestOperationLogParamsAreShortenedPerValue(t *testing.T) {
 	if len(got) > operationLogStoreLimitBytes || strings.Contains(got, "must-not-enter-log") {
 		t.Fatalf("the record must be bounded and redacted, got %d bytes: %.200q", len(got), got)
 	}
-	for _, want := range []string{`"username":"kept"`, "共 300 项", "共 196608 字节"} {
+	for _, want := range []string{`"username":"kept"`, "…[300]", "…[196608 B]"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("the record must keep %s, got %q", want, got)
 		}

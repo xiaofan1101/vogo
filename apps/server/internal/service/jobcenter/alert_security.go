@@ -20,7 +20,10 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
+	"vogo/internal/i18n"
 	"vogo/internal/model/entity"
+	jobmodel "vogo/internal/model/jobcenter"
+	notificationinbox "vogo/internal/service/notification/inbox"
 )
 
 const (
@@ -261,9 +264,9 @@ func (r *safeWebhookRoundTripper) RoundTrip(request *http.Request) (*http.Respon
 	if err != nil {
 		transport.CloseIdleConnections()
 		if errors.Is(err, context.DeadlineExceeded) {
-			return nil, internalError("Webhook 请求超时")
+			return nil, internalError("job.alert_webhook_timeout")
 		}
-		return nil, internalError("Webhook 安全连接失败")
+		return nil, internalError("job.alert_webhook_connect_failed")
 	}
 	response.Body = &closeTransportBody{ReadCloser: response.Body, closeTransport: transport.CloseIdleConnections}
 	return response, nil
@@ -290,11 +293,11 @@ func sendWebhookAlert(ctx context.Context, event entity.JobAlertEvent, config al
 		"payload":     event.Payload,
 	})
 	if err != nil {
-		return internalError("Webhook 告警序列化失败")
+		return internalError("job.alert_webhook_marshal_failed")
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, event.Receiver, strings.NewReader(string(body)))
 	if err != nil {
-		return internalError("Webhook 请求创建失败")
+		return internalError("notification.webhook_request_invalid")
 	}
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("User-Agent", "Vogo-JobCenter/1.0")
@@ -305,7 +308,7 @@ func sendWebhookAlert(ctx context.Context, event entity.JobAlertEvent, config al
 		Timeout:   config.SendTimeout,
 		CheckRedirect: func(_ *http.Request, via []*http.Request) error {
 			if len(via) >= config.MaxRedirects {
-				return internalError("Webhook 重定向次数超限")
+				return internalError("job.alert_webhook_redirect_limit")
 			}
 			return nil
 		},
@@ -313,20 +316,20 @@ func sendWebhookAlert(ctx context.Context, event entity.JobAlertEvent, config al
 	response, err := client.Do(request)
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) {
-			return internalError("Webhook 请求超时")
+			return internalError("job.alert_webhook_timeout")
 		}
-		return internalError("Webhook 请求失败")
+		return internalError("notification.webhook_request_failed")
 	}
 	defer response.Body.Close()
 	readBytes, err := io.Copy(io.Discard, io.LimitReader(response.Body, config.ResponseMaxBytes+1))
 	if err != nil {
-		return internalError("Webhook 响应读取失败")
+		return internalError("notification.webhook_response_unreadable")
 	}
 	if readBytes > config.ResponseMaxBytes {
-		return internalError("Webhook 响应体超过限制")
+		return internalError("job.alert_webhook_response_too_large")
 	}
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		return internalError("Webhook 返回非成功状态码")
+		return internalError("notification.webhook_status_failed")
 	}
 	return nil
 }
@@ -356,17 +359,17 @@ func loadSMTPAlertConfig(ctx context.Context) smtpAlertConfig {
 
 func (c smtpAlertConfig) Validate() error {
 	if c.Host == "" || c.Port < 1 || c.Port > 65535 || c.From == "" {
-		return internalError("SMTP 告警配置不完整")
+		return internalError("job.alert_smtp_config_incomplete")
 	}
 	if c.TLSMode != "starttls" && c.TLSMode != "tls" {
-		return internalError("SMTP 必须配置 TLS 或 STARTTLS")
+		return internalError("job.alert_smtp_tls_required")
 	}
 	if (c.Username == "") != (c.Password == "") {
-		return internalError("SMTP 用户名和密码必须同时配置")
+		return internalError("job.alert_smtp_credentials_incomplete")
 	}
 	address, err := mail.ParseAddress(c.From)
 	if err != nil || address.Name != "" || address.Address != c.From || strings.ContainsAny(c.From, "\r\n") {
-		return internalError("SMTP 发件人地址无效")
+		return internalError("notification.smtp_sender_invalid")
 	}
 	return nil
 }
@@ -377,7 +380,7 @@ func sendSMTPAlert(ctx context.Context, event entity.JobAlertEvent, runtimeConfi
 		return err
 	}
 	if !alertReceiverMatchesChannel(alertChannelEmail, event.Receiver) {
-		return internalError("邮件告警接收人无效")
+		return internalError("job.alert_email_receiver_invalid")
 	}
 	serverName := config.ServerName
 	if serverName == "" {
@@ -394,58 +397,58 @@ func sendSMTPAlert(ctx context.Context, event entity.JobAlertEvent, runtimeConfi
 		dialer := &tls.Dialer{Config: tlsConfig, NetDialer: &net.Dialer{Timeout: runtimeConfig.SendTimeout}}
 		connection, err := dialer.DialContext(ctx, "tcp", address)
 		if err != nil {
-			return internalError("SMTP TLS 连接失败")
+			return internalError("job.alert_smtp_tls_connect_failed")
 		}
 		_ = connection.SetDeadline(deadline)
 		client, err = smtp.NewClient(connection, config.Host)
 		if err != nil {
 			_ = connection.Close()
-			return internalError("SMTP 会话创建失败")
+			return internalError("notification.smtp_session_failed")
 		}
 	} else {
 		dialer := &net.Dialer{Timeout: runtimeConfig.SendTimeout}
 		connection, err := dialer.DialContext(ctx, "tcp", address)
 		if err != nil {
-			return internalError("SMTP 连接失败")
+			return internalError("job.alert_smtp_connect_failed")
 		}
 		_ = connection.SetDeadline(deadline)
 		client, err = smtp.NewClient(connection, config.Host)
 		if err != nil {
 			_ = connection.Close()
-			return internalError("SMTP 会话创建失败")
+			return internalError("notification.smtp_session_failed")
 		}
 		if supported, _ := client.Extension("STARTTLS"); !supported {
 			_ = client.Close()
-			return internalError("SMTP 服务端不支持 STARTTLS")
+			return internalError("notification.smtp_starttls_unsupported")
 		}
 		if err = client.StartTLS(tlsConfig); err != nil {
 			_ = client.Close()
-			return internalError("SMTP STARTTLS 握手失败")
+			return internalError("notification.smtp_starttls_failed")
 		}
 	}
 	defer client.Close()
 	if config.Username != "" {
 		if err := client.Auth(smtp.PlainAuth("", config.Username, config.Password, config.Host)); err != nil {
-			return internalError("SMTP 认证失败")
+			return internalError("notification.smtp_auth_failed")
 		}
 	}
 	if err := client.Mail(config.From); err != nil {
-		return internalError("SMTP 发件人被拒绝")
+		return internalError("notification.smtp_sender_rejected")
 	}
 	if err := client.Rcpt(event.Receiver); err != nil {
-		return internalError("SMTP 收件人被拒绝")
+		return internalError("notification.smtp_recipient_rejected")
 	}
 	writer, err := client.Data()
 	if err != nil {
-		return internalError("SMTP 邮件正文传输失败")
+		return internalError("notification.smtp_data_failed")
 	}
 	message := buildAlertEmail(config.From, event)
 	if _, err = io.WriteString(writer, message); err != nil {
 		_ = writer.Close()
-		return internalError("SMTP 邮件正文传输失败")
+		return internalError("notification.smtp_data_failed")
 	}
 	if err = writer.Close(); err != nil {
-		return internalError("SMTP 邮件提交失败")
+		return internalError("job.alert_smtp_submit_failed")
 	}
 	_ = client.Quit()
 	return nil
@@ -489,19 +492,42 @@ func sanitizeAlertText(value string, maxRunes int) string {
 	return strings.TrimSpace(string(runes))
 }
 
-// body 按给定换行符生成正文；邮件使用 CRLF，站内信使用 LF。
-func (m alertMessage) body(lineBreak string) string {
-	return strings.Join([]string{
-		"任务名称: " + m.JobName,
-		"执行 ID: " + strconv.FormatInt(m.ExecutionId, 10),
-		"执行状态: " + m.Status,
-		"发生时间: " + m.OccurredAt,
-		"请登录后台在“任务中心 / 执行记录”中查看执行详情。",
-	}, lineBreak) + lineBreak
+// 任务告警站内信的标题和正文编码（正文同时用作告警邮件正文），参数见 alertMessage.params。
+const (
+	alertInboxTitleKey   = "job.inbox_alert_title"
+	alertInboxContentKey = "job.inbox_alert_content"
+)
+
+// params 是站内信、邮件标题和正文共用的参数。执行状态是事件类型，已知的类型按查看人的语言翻译，其余原样显示。
+func (m alertMessage) params() i18n.Params {
+	return i18n.Params{
+		"jobName": m.JobName, "executionId": strconv.FormatInt(m.ExecutionId, 10),
+		"status": alertEventTypeText(m.Status), "occurredAt": m.OccurredAt,
+	}
 }
 
+func alertEventTypeText(eventType string) any {
+	switch eventType {
+	case jobmodel.ExecutionStatusFailed:
+		return i18n.M("job.alert_event_type_failed")
+	case jobmodel.ExecutionStatusTimedOut:
+		return i18n.M("job.alert_event_type_timed_out")
+	default:
+		return eventType
+	}
+}
+
+// inboxText 是任务告警站内信：存编码和参数，读出时按查看人的语言渲染。
+func (m alertMessage) inboxText() notificationinbox.SystemText {
+	return notificationinbox.SystemText{TitleKey: alertInboxTitleKey, ContentKey: alertInboxContentKey, Params: m.params()}
+}
+
+// buildAlertEmail 生成告警邮件。收件人的语言无从得知，邮件用默认语言；正文与站内信相同，换行用 CRLF。
 func buildAlertEmail(from string, event entity.JobAlertEvent) string {
-	subject := mime.QEncoding.Encode("UTF-8", fmt.Sprintf("[Vogo] 任务执行告警: %s", event.EventType))
+	message := alertMessageFromEvent(event)
+	params := message.params()
+	subject := mime.QEncoding.Encode("UTF-8", i18n.Text(i18n.Default, "job.alert_email_subject", params))
+	body := strings.ReplaceAll(i18n.Text(i18n.Default, alertInboxContentKey, params), "\n", "\r\n") + "\r\n"
 	return fmt.Sprintf("From: %s\r\nTo: %s\r\nSubject: %s\r\nMessage-ID: <vogo-alert-%d@vogo.local>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n%s",
-		from, event.Receiver, subject, event.Id, alertMessageFromEvent(event).body("\r\n"))
+		from, event.Receiver, subject, event.Id, body)
 }

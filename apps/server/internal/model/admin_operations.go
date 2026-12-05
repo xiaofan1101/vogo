@@ -47,8 +47,10 @@ type OperLogListInput struct {
 }
 
 type OperLogItem struct {
-	Id           int64
-	Title        string
+	Id    int64
+	Title string
+	// TextParams 是标题参数列的原始 JSON，只用于渲染标题，不返回给接口。
+	TextParams   string
 	Method       string
 	Url          string
 	Ip           string

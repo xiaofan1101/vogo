@@ -5,13 +5,14 @@ import (
 	"context"
 	"encoding/hex"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 )
 
@@ -68,7 +69,7 @@ func tc3Authorization(secretID, secretKey string, req tc3Request) string {
 
 func sendTencentSMSWithConfig(ctx context.Context, prepared SmsPreparedSend, phone string, channel model.NotificationChannelInput, timeout time.Duration) (string, error) {
 	if channel.AccessKeyId == "" || channel.AccessKeySecret == "" || channel.SdkAppId == "" || channel.Region == "" {
-		return "", fmt.Errorf("腾讯云短信配置不完整")
+		return "", smsProviderError("sms.provider_config_incomplete", smsProviderNameTencent)
 	}
 	baseURL := "https://" + tencentSMSHost + "/"
 	client, err := smsOutboundClient(ctx, baseURL, timeout)
@@ -85,13 +86,13 @@ func tencentSendSmsPayload(prepared SmsPreparedSend, phone, sdkAppID string) ([]
 		return nil, err
 	}
 	if len(prepared.VariableOrder) != len(prepared.Variables) {
-		return nil, fmt.Errorf("短信模板变量与模板内容不一致")
+		return nil, inputerror.Internal("sms.template_variables_mismatch")
 	}
 	params := make([]string, 0, len(prepared.VariableOrder))
 	for _, code := range prepared.VariableOrder {
 		value, ok := prepared.Variables[code]
 		if !ok {
-			return nil, fmt.Errorf("缺少短信模板变量：%s", code)
+			return nil, inputerror.Internal("sms.variable_missing", i18n.Params{"name": code})
 		}
 		params = append(params, value)
 	}
@@ -105,7 +106,7 @@ func tencentSendSmsPayload(prepared SmsPreparedSend, phone, sdkAppID string) ([]
 		SessionContext string `json:"SessionContext,omitempty"`
 	}{[]string{e164}, sdkAppID, prepared.Signature, prepared.ProviderTemplateID, params, prepared.RequestID})
 	if err != nil {
-		return nil, fmt.Errorf("encode SMS request: %w", err)
+		return nil, inputerror.Wrap(err, "sms.request_build_failed")
 	}
 	return payload, nil
 }
@@ -117,13 +118,13 @@ func sendTencentSMSRequest(ctx context.Context, client *http.Client, baseURL str
 	}
 	endpoint, err := url.Parse(baseURL)
 	if err != nil {
-		return "", fmt.Errorf("腾讯云短信接入地址无效")
+		return "", smsProviderError("sms.provider_endpoint_invalid", smsProviderNameTencent)
 	}
 	signed := tc3Request{Service: tencentSMSService, Host: endpoint.Host, Action: tencentSMSAction,
 		ContentType: tencentSMSContentType, Payload: payload, Timestamp: time.Now().Unix()}
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL, bytes.NewReader(payload))
 	if err != nil {
-		return "", fmt.Errorf("create SMS request: %w", err)
+		return "", inputerror.Wrap(err, "sms.request_build_failed")
 	}
 	request.Header.Set("Content-Type", tencentSMSContentType)
 	request.Header.Set("X-TC-Action", tencentSMSAction)
@@ -133,11 +134,11 @@ func sendTencentSMSRequest(ctx context.Context, client *http.Client, baseURL str
 	request.Header.Set("Authorization", tc3Authorization(channel.AccessKeyId, channel.AccessKeySecret, signed))
 	response, err := client.Do(request)
 	if err != nil {
-		return "", smsUnknownDelivery(fmt.Errorf("腾讯云短信请求失败或超时"))
+		return "", smsUnknownDelivery(smsProviderError("sms.provider_request_failed", smsProviderNameTencent))
 	}
 	body, err := readSMSResponse(response)
 	if err != nil {
-		return "", smsUnknownDelivery(fmt.Errorf("腾讯云短信响应无效"))
+		return "", smsUnknownDelivery(smsProviderError("sms.provider_response_invalid", smsProviderNameTencent))
 	}
 	return parseTencentSendSmsResponse(response.StatusCode, body)
 }
@@ -146,7 +147,7 @@ func sendTencentSMSRequest(ctx context.Context, client *http.Client, baseURL str
 // 明确的错误码记为失败，5xx、无法解析的响应和超时类错误码记为结果未确认。
 func parseTencentSendSmsResponse(status int, body []byte) (string, error) {
 	if status >= http.StatusInternalServerError {
-		return "", smsUnknownDelivery(fmt.Errorf("腾讯云短信服务返回 HTTP %d", status))
+		return "", smsUnknownDelivery(smsProviderHTTPStatus(smsProviderNameTencent, status))
 	}
 	var result struct {
 		Response struct {
@@ -162,12 +163,12 @@ func parseTencentSendSmsResponse(status int, body []byte) (string, error) {
 	parseErr := json.Unmarshal(body, &result)
 	if status < http.StatusOK || status >= http.StatusMultipleChoices {
 		if parseErr == nil && result.Response.Error != nil && strings.TrimSpace(result.Response.Error.Code) != "" {
-			return "", fmt.Errorf("腾讯云短信发送失败：%s", smsProviderCode(result.Response.Error.Code))
+			return "", smsSendFailed(smsProviderNameTencent, smsProviderCode(result.Response.Error.Code))
 		}
-		return "", fmt.Errorf("腾讯云短信发送失败：HTTP %d", status)
+		return "", smsSendFailedHTTP(smsProviderNameTencent, status)
 	}
 	if parseErr != nil {
-		return "", smsUnknownDelivery(fmt.Errorf("腾讯云短信响应无法解析"))
+		return "", smsUnknownDelivery(smsProviderError("sms.provider_response_unparsable", smsProviderNameTencent))
 	}
 	code := ""
 	serialNo := ""
@@ -179,13 +180,13 @@ func parseTencentSendSmsResponse(status int, body []byte) (string, error) {
 		serialNo = strings.TrimSpace(result.Response.SendStatusSet[0].SerialNo)
 	}
 	if code == "" {
-		return "", smsUnknownDelivery(fmt.Errorf("腾讯云短信响应无法解析"))
+		return "", smsUnknownDelivery(smsProviderError("sms.provider_response_unparsable", smsProviderNameTencent))
 	}
 	if code == tencentSMSSuccessCode && result.Response.Error == nil {
 		return serialNo, nil
 	}
 	if tencentSMSUncertainCodes[code] {
-		return "", smsUnknownDelivery(fmt.Errorf("腾讯云短信返回结果未确认：%s", code))
+		return "", smsUnknownDelivery(smsResultUnconfirmed(smsProviderNameTencent, code))
 	}
-	return "", fmt.Errorf("腾讯云短信发送失败：%s", smsProviderCode(code))
+	return "", smsSendFailed(smsProviderNameTencent, smsProviderCode(code))
 }

@@ -13,6 +13,8 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
 	notificationservice "vogo/internal/service/notification"
@@ -47,7 +49,7 @@ func (s *sTenantCron) CheckExpire(ctx context.Context) error {
 		Data(do.Tenant{Status: consts.TenantStatusExpired}).
 		Update()
 	if err != nil {
-		return fmt.Errorf("更新租户到期状态失败: %w", err)
+		return inputerror.Wrap(err, "tenant.expire_status_update_failed")
 	}
 	if n, _ := res1.RowsAffected(); n > 0 {
 		g.Log().Infof(ctx, "定时任务[tenant_expire_check]: %d 个租户已标记为过期", n)
@@ -62,7 +64,7 @@ func (s *sTenantCron) CheckExpire(ctx context.Context) error {
 		Data(do.Tenant{Status: consts.TenantStatusDisabled}).
 		Update()
 	if err != nil {
-		return fmt.Errorf("更新租户宽限期状态失败: %w", err)
+		return inputerror.Wrap(err, "tenant.grace_status_update_failed")
 	}
 	if n, _ := res2.RowsAffected(); n > 0 {
 		g.Log().Infof(ctx, "定时任务[tenant_expire_check]: %d 个租户宽限期结束，已停用", n)
@@ -82,7 +84,7 @@ func (s *sTenantCron) NotifyExpiring(ctx context.Context) error {
 		var tenants []expiryReminderTenant
 		err := dbmodel.Public(ctx, dao.Tenant).Fields("id,name,expire_at").Where(do.Tenant{Status: consts.TenantStatusEnabled}).WhereGT("id", cursor).WhereGT("expire_at", now).WhereLTE("expire_at", deadline).Order("id").Limit(100).Scan(&tenants)
 		if err != nil {
-			return fmt.Errorf("查询即将到期租户失败: %w", err)
+			return inputerror.Wrap(err, "tenant.expiring_query_failed")
 		}
 		if len(tenants) == 0 {
 			break
@@ -102,7 +104,8 @@ func (s *sTenantCron) NotifyExpiring(ctx context.Context) error {
 	}
 	g.Log().Infof(ctx, "定时任务[tenant_expire_notify]: 已处理 %d 个租户，失败 %d 个（重复事件不重复投递）", processed, failed)
 	if failed > 0 {
-		return fmt.Errorf("到期提醒处理失败：%d 个租户", failed)
+		// 报错写进定时任务日志，按编码创建，日志页按查看人的语言渲染；各租户的具体原因见上面的服务端日志。
+		return inputerror.Internal("tenant.expiry_reminder_failed", i18n.Params{"count": failed})
 	}
 	return nil
 }
@@ -142,7 +145,7 @@ func (s *sTenantCron) notifyExpiringTenant(ctx context.Context, tenant expiryRem
 		firstDelivered = firstDelivered[:0]
 		for _, user := range recipients {
 			key := fmt.Sprintf("tenant-expiry:7d:%s:%d", tenant.ExpireAt.Time.UTC().Format(time.RFC3339Nano), user.Id)
-			created, err := notificationservice.Notice().RecordSystemInboxOnce(ctx, tenant.Id, "system", key, user.Id, message.Title, message.Content)
+			created, err := notificationservice.Notice().RecordSystemInboxOnce(ctx, tenant.Id, "system", key, user.Id, message.Notice)
 			if err != nil {
 				return err
 			}
@@ -169,7 +172,6 @@ func newExpiryReminderMessage(tenant expiryReminderTenant) expiryReminderMessage
 		TenantName: tenant.Name,
 		ExpireAt:   expireAt,
 		ExpireText: expireText,
-		Title:      "租户即将到期提醒",
-		Content:    fmt.Sprintf("您的租户「%s」将于 %s 到期，请及时续费以免影响正常使用。", tenant.Name, expireText),
+		Notice:     expiryReminderNotice(tenant.Name, expireText),
 	}
 }

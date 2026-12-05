@@ -351,7 +351,8 @@ func recordRolePermissionAuditTx(ctx context.Context, tx gdb.TX, before, after *
 	if err != nil {
 		return err
 	}
-	_, err = dao.SysLog.Ctx(ctx).TX(tx).Data(do.SysLog{Id: utility.GenID(), TenantId: bizctx.TenantID(ctx), UserId: bizctx.UserID(ctx), Username: bizctx.Current(ctx).Username, Title: "角色权限变更", Method: "POST", Url: "/admin/role/permissions", RequestBody: string(data), Status: 1}).Insert()
+	title, titleParams := OperationLogTitle("role", "permissions")
+	_, err = dao.SysLog.Ctx(ctx).TX(tx).Data(do.SysLog{Id: utility.GenID(), TenantId: bizctx.TenantID(ctx), UserId: bizctx.UserID(ctx), Username: bizctx.Current(ctx).Username, Title: title, TextParams: operationLogTitleParams(titleParams), Method: "POST", Url: "/admin/role/permissions", RequestBody: string(data), Status: 1}).Insert()
 	return err
 }
 

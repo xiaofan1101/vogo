@@ -13,6 +13,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemservice "vogo/internal/service/system"
@@ -281,6 +282,7 @@ func (s *sMonitor) HostTrend(ctx context.Context, input *model.MonitorRangeInput
 			DatabaseAvailable  bool        `json:"database_available"`
 			RedisAvailable     bool        `json:"redis_available"`
 			Message            string      `json:"message"`
+			TextParams         string      `json:"text_params"`
 		}
 		limit := spec.MaxPoints * 4
 		if limit < 120 {
@@ -288,7 +290,7 @@ func (s *sMonitor) HostTrend(ctx context.Context, input *model.MonitorRangeInput
 		}
 		if err := tx.Model("public."+dao.MonitorHostSample.Table()).Ctx(ctx).
 			Where("sampled_at >= ? AND sampled_at < ?", spec.Since, spec.Until).
-			Fields("sampled_at,instance_id,available,cpu_percent,memory_percent,disk_percent,process_cpu_percent,process_memory_bytes,database_available,redis_available,message").
+			Fields("sampled_at,instance_id,available,cpu_percent,memory_percent,disk_percent,process_cpu_percent,process_memory_bytes,database_available,redis_available,message,text_params").
 			Order("sampled_at DESC").Limit(limit).Scan(&rows); err != nil {
 			return err
 		}
@@ -297,7 +299,8 @@ func (s *sMonitor) HostTrend(ctx context.Context, input *model.MonitorRangeInput
 			output.Items = append(output.Items, model.MonitorHostTrendItem{At: viewtime.Format(row.SampledAt), InstanceId: row.InstanceId,
 				Available: row.Available, CpuPercent: row.CpuPercent, MemoryPercent: row.MemoryPercent, DiskPercent: row.DiskPercent,
 				ProcessCpuPercent: row.ProcessCpuPercent, ProcessMemory: row.ProcessMemoryBytes,
-				DatabaseAvailable: row.DatabaseAvailable, RedisAvailable: row.RedisAvailable, Message: row.Message})
+				DatabaseAvailable: row.DatabaseAvailable, RedisAvailable: row.RedisAvailable,
+				Message: i18n.Stored(ctx, row.Message, row.TextParams)})
 		}
 		return nil
 	}); err != nil {

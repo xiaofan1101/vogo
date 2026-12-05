@@ -32,6 +32,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/listfilter"
 	"vogo/internal/model"
@@ -218,7 +219,7 @@ func (s *sAttachment) claimAttachmentDeleteQueueItem(ctx context.Context, tenant
 		if locatorErr != nil {
 			_, updateErr := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).
 				Where(do.SysAttachmentDeleteQueue{Id: item.Id, TenantId: tenantId}).
-				Data(do.SysAttachmentDeleteQueue{Status: "failed", Error: attachmentDeleteQueueError(ctx, locatorErr), ProcessedAt: gtime.Now()}).
+				Data(attachmentDeleteQueueFailure(ctx, do.SysAttachmentDeleteQueue{Status: "failed", ProcessedAt: gtime.Now()}, locatorErr)).
 				Update()
 			return updateErr
 		}
@@ -254,14 +255,11 @@ func (s *sAttachment) claimAttachmentDeleteQueueItem(ctx context.Context, tenant
 
 func (s *sAttachment) finishAttachmentDeleteQueueItem(ctx context.Context, tenantId string, queueId int64, leaseAt *gtime.Time, deleteErr error) error {
 	return withAttachmentTenantTransaction(ctx, tenantId, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
-		data := do.SysAttachmentDeleteQueue{ProcessedAt: gtime.Now()}
-		if deleteErr == nil {
-			data.Status = AttachmentQueueStatusDone
-			data.Error = ""
-		} else {
-			data.Status = gdb.Raw("CASE WHEN retry_count >= 4 THEN 'failed' ELSE 'processing' END")
-			data.RetryCount = gdb.Raw("retry_count + 1")
-			data.Error = attachmentDeleteQueueError(ctx, deleteErr)
+		data := do.SysAttachmentDeleteQueue{ProcessedAt: gtime.Now(), Status: AttachmentQueueStatusDone, Error: "", TextParams: i18n.ParamsJSON(nil)}
+		if deleteErr != nil {
+			data = attachmentDeleteQueueFailure(ctx, do.SysAttachmentDeleteQueue{ProcessedAt: gtime.Now(),
+				Status:     gdb.Raw("CASE WHEN retry_count >= 4 THEN 'failed' ELSE 'processing' END"),
+				RetryCount: gdb.Raw("retry_count + 1")}, deleteErr)
 		}
 		result, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).
 			Where(do.SysAttachmentDeleteQueue{Id: queueId, TenantId: tenantId, Status: attachmentQueueStatusProcessing}).
@@ -760,10 +758,7 @@ func markAttachmentCompensationPending(ctx context.Context, tenantId string, que
 	return withAttachmentTenantTransaction(ctx, tenantId, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
 		_, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).
 			Where(do.SysAttachmentDeleteQueue{Id: queueId, TenantId: tenantId}).
-			Data(do.SysAttachmentDeleteQueue{
-				Status: attachmentQueueStatusPending,
-				Error:  attachmentDeleteQueueError(ctx, cause),
-			}).
+			Data(attachmentDeleteQueueFailure(ctx, do.SysAttachmentDeleteQueue{Status: attachmentQueueStatusPending}, cause)).
 			Update()
 		return err
 	})
@@ -1173,11 +1168,11 @@ func saveMultipartFile(file *multipart.FileHeader, destinationPath string) (err 
 
 func saveAttachmentSource(source attachmentUploadSource, destinationPath string) (err error) {
 	if err = os.MkdirAll(filepath.Dir(destinationPath), 0o750); err != nil {
-		return gerror.Wrap(err, "创建本地附件目录失败")
+		return inputerror.Wrap(err, "attachment.local_dir_create_failed")
 	}
 	reader, err := source.open()
 	if err != nil {
-		return gerror.Wrap(err, "打开上传文件失败")
+		return inputerror.Wrap(err, "attachment.upload_open_failed")
 	}
 	defer reader.Close()
 
@@ -1199,7 +1194,7 @@ func saveAttachmentSource(source attachmentUploadSource, destinationPath string)
 			_ = destination.Close()
 			_ = os.Remove(writePath)
 		}
-		return gerror.Wrap(err, "创建本地附件失败")
+		return inputerror.Wrap(err, "attachment.local_create_failed")
 	}
 	completed := false
 	defer func() {
@@ -1210,17 +1205,17 @@ func saveAttachmentSource(source attachmentUploadSource, destinationPath string)
 	}()
 	written, err := io.Copy(destination, io.LimitReader(reader, source.size+1))
 	if err != nil {
-		return gerror.Wrap(err, "保存本地附件失败")
+		return inputerror.Wrap(err, "attachment.local_save_failed")
 	}
 	if written != source.size {
 		return inputerror.New(consts.CodeParamInvalid, "upload.size_mismatch")
 	}
 	if err = destination.Close(); err != nil {
-		return gerror.Wrap(err, "关闭本地附件失败")
+		return inputerror.Wrap(err, "attachment.local_close_failed")
 	}
 	if writePath != destinationPath {
 		if err = os.Rename(writePath, destinationPath); err != nil {
-			return gerror.Wrap(err, "保存本地附件失败")
+			return inputerror.Wrap(err, "attachment.local_save_failed")
 		}
 	}
 	completed = true
@@ -1280,8 +1275,7 @@ func (s s3AttachmentStorage) Save(ctx context.Context, object *storedAttachmentO
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
-		return fmt.Errorf("对象存储上传失败: %s %s", resp.Status, string(raw))
+		return storageRejectedError("storage.object_upload_rejected", resp)
 	}
 	return nil
 }
@@ -1341,8 +1335,7 @@ func (s ossAttachmentStorage) Save(ctx context.Context, object *storedAttachment
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
-		return fmt.Errorf("OSS 上传失败: %s %s", resp.Status, string(raw))
+		return storageRejectedError("storage.object_upload_rejected", resp)
 	}
 	return nil
 }
@@ -1670,24 +1663,31 @@ func SignOssRequest(req *http.Request, bucket, key, contentType, date, accessKey
 	req.Header.Set("Authorization", "OSS "+accessKey+":"+signature)
 }
 
-// attachmentDeleteQueueError 返回在业务队列里展示的简短原因。队列对租户可见，存储服务的原始响应
-// （AccessKeyId、桶地址）和本地路径只写服务端日志。
-func attachmentDeleteQueueError(ctx context.Context, err error) string {
+// attachmentDeleteQueueError 返回在业务队列里展示的简短原因（编码和参数），读出时按查看人的语言渲染。队列对租户可见，
+// 只按报错的编码分类、带上存储服务的 HTTP 状态码；存储服务的原始响应（AccessKeyId、桶地址）和本地路径只写服务端日志。
+func attachmentDeleteQueueError(ctx context.Context, err error) i18n.Message {
 	if err == nil {
-		return ""
+		return i18n.Message{}
 	}
 	g.Log().Warningf(ctx, "附件清理失败 error=%s", safelog.DiagnosticError(err))
-	message := err.Error()
-	if match := attachmentStorageStatusPattern.FindStringSubmatch(message); match != nil {
-		return "存储服务拒绝删除（HTTP " + match[1] + "），详情见服务端日志"
+	if message, ok := inputerror.Message(err); ok {
+		switch message.Key {
+		case "storage.object_delete_rejected":
+			return i18n.M("attachment.delete_queue_storage_rejected", i18n.Params{"status": message.Params["status"]})
+		case "attachment.local_delete_failed":
+			return i18n.M("attachment.delete_queue_local_failed")
+		}
 	}
-	if strings.Contains(message, "删除本地附件失败") {
-		return "本地文件删除失败，详情见服务端日志"
-	}
-	return "文件清理失败，详情见服务端日志"
+	return i18n.M("attachment.delete_queue_failed")
 }
 
-var attachmentStorageStatusPattern = regexp.MustCompile(`删除失败: (\d{3})\b`)
+// attachmentDeleteQueueFailure 在删除队列要写入的数据上附上失败原因的编码和参数。
+func attachmentDeleteQueueFailure(ctx context.Context, data do.SysAttachmentDeleteQueue, err error) do.SysAttachmentDeleteQueue {
+	reason := attachmentDeleteQueueError(ctx, err)
+	data.Error = reason.Key
+	data.TextParams = i18n.ParamsJSON(reason.Params)
+	return data
+}
 
 func deleteLocalAttachmentObject(path, uploadRoot string) error {
 	if strings.TrimSpace(uploadRoot) == "" {
@@ -1695,24 +1695,24 @@ func deleteLocalAttachmentObject(path, uploadRoot string) error {
 	}
 	rootPath, err := canonicalAttachmentPath(uploadRoot)
 	if err != nil {
-		return gerror.Wrap(err, "解析本地附件存储目录失败")
+		return inputerror.Wrap(err, "attachment.local_root_resolve_failed")
 	}
 	if filepath.Dir(rootPath) == rootPath {
 		return inputerror.New(consts.CodeParamInvalid, "storage.local_root_forbidden")
 	}
 	targetPath, err := canonicalAttachmentPath(path)
 	if err != nil {
-		return gerror.Wrap(err, "解析本地附件路径失败")
+		return inputerror.Wrap(err, "attachment.local_path_resolve_failed")
 	}
 	relativePath, err := filepath.Rel(rootPath, targetPath)
 	if err != nil {
-		return gerror.Wrap(err, "校验本地附件路径失败")
+		return inputerror.Wrap(err, "attachment.local_path_check_failed")
 	}
 	if relativePath == "." || relativePath == ".." || strings.HasPrefix(relativePath, ".."+string(filepath.Separator)) {
 		return inputerror.New(consts.CodeParamInvalid, "attachment.local_path_outside_root")
 	}
 	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
-		return gerror.Wrap(err, "删除本地附件失败")
+		return inputerror.Wrap(err, "attachment.local_delete_failed")
 	}
 	return nil
 }
@@ -1770,8 +1770,7 @@ func executeS3Delete(ctx context.Context, endpoint, bucket, region, key string, 
 	if resp.StatusCode == http.StatusNotFound || (resp.StatusCode >= 200 && resp.StatusCode < 300) {
 		return nil
 	}
-	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
-	return fmt.Errorf("对象存储删除失败: %s %s", resp.Status, string(raw))
+	return storageRejectedError("storage.object_delete_rejected", resp)
 }
 
 func executeOssDelete(ctx context.Context, endpoint, bucket, key, accessKey, secretKey string) error {
@@ -1795,8 +1794,7 @@ func executeOssDelete(ctx context.Context, endpoint, bucket, key, accessKey, sec
 	if resp.StatusCode == http.StatusNotFound || (resp.StatusCode >= 200 && resp.StatusCode < 300) {
 		return nil
 	}
-	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
-	return fmt.Errorf("OSS 删除失败: %s %s", resp.Status, string(raw))
+	return storageRejectedError("storage.object_delete_rejected", resp)
 }
 
 func ValidateRemoteDeleteTarget(endpoint, bucket, key string) error {

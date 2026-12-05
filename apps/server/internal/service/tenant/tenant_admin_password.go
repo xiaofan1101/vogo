@@ -169,15 +169,8 @@ func (s *sTenant) ResetAdminPassword(ctx context.Context, tenantID string, userI
 		if target.Status != consts.StatusEnabled {
 			return nil
 		}
-		content := "平台管理员已重置您的登录密码，所有已登录的会话均已退出。请使用平台提供的临时密码登录，并按提示设置新密码。"
-		if mfaCleared {
-			content += "您账号的二次验证也已一并清除，登录后请重新开启。"
-		}
-		if ipAllowlistCleared {
-			content += "本租户的后台登录 IP 白名单也已清空，现在不限制登录地址，请登录后按需重新设置。"
-		}
 		return inbox.RecordSystemTx(ctx, tx, tenantID, "system", "platform-password-reset:"+strconv.FormatInt(utility.GenID(), 10), target.Id,
-			"登录密码已被平台重置", content)
+			platformPasswordResetNotice(mfaCleared, ipAllowlistCleared))
 	})
 	if err != nil {
 		return nil, err

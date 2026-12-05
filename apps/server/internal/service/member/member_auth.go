@@ -33,6 +33,7 @@ type sMemberAuth struct{}
 var memberAuthService = &sMemberAuth{}
 
 func MemberAuth() *sMemberAuth { return memberAuthService }
+
 // memberAuthError 创建会员认证流程的报错；key 是翻译表里的编码（member_auth.*），官网按返回的 reason 分支处理。
 func memberAuthError(key string) error {
 	return inputerror.Invalid(key)

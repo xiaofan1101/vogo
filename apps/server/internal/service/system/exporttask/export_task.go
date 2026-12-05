@@ -11,6 +11,7 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/gconv"
@@ -190,7 +191,7 @@ func ensureExportTaskCapacityTx(ctx context.Context, tx gdb.TX, tenantID string,
 }
 
 // exportTaskFields 是列表和详情共用的查询字段。
-const exportTaskFields = "t.id,t.tenant_id,t.export_type,t.query,t.status,t.progress,t.row_count,t.file_name,t.error,t.expires_at,t.started_at,t.finished_at,t.created_by,t.created_at,t.updated_at,COALESCE(artifact.size,0) AS file_size,COALESCE(NULLIF(creator.real_name,''),creator.username,'') AS created_by_name"
+const exportTaskFields = "t.id,t.tenant_id,t.export_type,t.query,t.status,t.progress,t.row_count,t.file_name,t.error,t.text_params,t.expires_at,t.started_at,t.finished_at,t.created_by,t.created_at,t.updated_at,COALESCE(artifact.size,0) AS file_size,COALESCE(NULLIF(creator.real_name,''),creator.username,'') AS created_by_name"
 
 type exportTaskRow struct {
 	entity.SysExportTask
@@ -205,13 +206,15 @@ func exportTaskQuery(ctx context.Context, tx gdb.TX, tenantID string) *gdb.Model
 		Where("t.tenant_id", tenantID)
 }
 
-func exportTaskItem(row exportTaskRow) (model.ExportTaskItem, error) {
+// exportTaskItem 组装列表和详情的一项；失败原因存的是编码和参数，按查看人的语言渲染，参数不返回给前端。
+func exportTaskItem(ctx context.Context, row exportTaskRow) (model.ExportTaskItem, error) {
 	envelope, err := decodeExportTaskEnvelope(row.Query)
 	if err != nil {
 		return model.ExportTaskItem{}, err
 	}
 	return model.ExportTaskItem{Id: row.Id, ExportType: row.ExportType, Query: envelope.Filters, Status: row.Status,
-		Progress: row.Progress, RowCount: row.RowCount, FileName: row.FileName, FileSize: row.FileSize, Error: row.Error,
+		Progress: row.Progress, RowCount: row.RowCount, FileName: row.FileName, FileSize: row.FileSize,
+		Error:     i18n.Stored(ctx, row.Error, storedTextParams(row.TextParams)),
 		ExpiresAt: viewtime.Format(row.ExpiresAt), StartedAt: viewtime.Format(row.StartedAt), FinishedAt: viewtime.Format(row.FinishedAt),
 		CreatedBy: row.CreatedBy, CreatedByName: row.CreatedByName, CreatedAt: viewtime.Format(row.CreatedAt), UpdatedAt: viewtime.Format(row.UpdatedAt)}, nil
 }
@@ -254,7 +257,7 @@ func (s *sExportTask) List(ctx context.Context, input *model.ExportTaskListInput
 			return err
 		}
 		for _, row := range rows {
-			item, err := exportTaskItem(row)
+			item, err := exportTaskItem(ctx, row)
 			if err != nil {
 				return err
 			}
@@ -290,7 +293,7 @@ func (s *sExportTask) Detail(ctx context.Context, id int64) (*model.ExportTaskIt
 			return nil, exportTaskInputError("export.task_not_found")
 		}
 	}
-	item, err := exportTaskItem(row)
+	item, err := exportTaskItem(ctx, row)
 	if err != nil {
 		return nil, err
 	}
@@ -352,7 +355,7 @@ func (s *sExportTask) Retry(ctx context.Context, id, sessionVersion int64) error
 			return err
 		}
 		if _, err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: id, TenantId: tenantID, Status: "failed"}).Data(do.SysExportTask{Query: gjson.New(envelope), Status: "queued", Progress: 0, RowCount: 0, FileName: "",
-			AttachmentId: 0, Error: "", QueuedAt: gtime.Now(), UpdatedBy: userID}).Update(); err != nil {
+			AttachmentId: 0, Error: "", TextParams: i18n.ParamsJSON(nil), QueuedAt: gtime.Now(), UpdatedBy: userID}).Update(); err != nil {
 			return err
 		}
 		// do 结构里的 nil 不会写入，清空上次的执行时间要用普通结构。
@@ -454,7 +457,7 @@ func (s *sExportTask) ProcessQueued(ctx context.Context) error {
 			}
 			if err = s.processClaimed(ctx, task); err != nil {
 				if finishErr := s.failClaimed(ctx, task, err); finishErr != nil {
-					return fmt.Errorf("export task %d failed (%v) and status update failed: %w", task.Id, err, finishErr)
+					return inputerror.Wrap(finishErr, "export.task_fail_record_failed", i18n.Params{"task": task.Id, "cause": err})
 				}
 			}
 		}
@@ -467,13 +470,13 @@ func (s *sExportTask) claimNext(ctx context.Context, tenantID string) (entity.Sy
 	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{TenantId: tenantID, Status: "running"}).
 			Where("started_at < ?", time.Now().Add(-30*time.Minute)).Data(do.SysExportTask{Status: "queued", Progress: 0,
-			StartedAt: nil, Error: "执行租约超时，已重新排队"}).Update(); err != nil {
+			StartedAt: nil, Error: "export.lease_expired_requeued", TextParams: i18n.ParamsJSON(nil)}).Update(); err != nil {
 			return err
 		}
 		// Use TX.GetScan: Model.Scan into a struct appends LIMIT 1 to the UPDATE.
 		if err := tx.Ctx(ctx).GetScan(&task, `
 			UPDATE sys_export_task
-			   SET status='running', progress=5, started_at=NOW(), finished_at=NULL, error='', updated_at=NOW()
+			   SET status='running', progress=5, started_at=NOW(), finished_at=NULL, error='', text_params='{}', updated_at=NOW()
 			 WHERE id = (
 			       SELECT id FROM sys_export_task
 			        WHERE tenant_id=$1 AND status='queued' AND deleted_at IS NULL
@@ -547,7 +550,7 @@ func (s *sExportTask) processClaimed(ctx context.Context, task entity.SysExportT
 		result, err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: task.Id, TenantId: task.TenantId, Status: "running"}).
 			Data(do.SysExportTask{Query: gjson.New(envelope), Status: "succeeded", Progress: 100, RowCount: artifact.RowCount, FileName: artifact.FileName,
 				AttachmentId: attachmentID, ExpiresAt: gtime.NewFromTime(time.Now().Add(time.Duration(retentionDays) * 24 * time.Hour)),
-				FinishedAt: gtime.Now(), Error: ""}).Update()
+				FinishedAt: gtime.Now(), Error: "", TextParams: i18n.ParamsJSON(nil)}).Update()
 		if err != nil {
 			return err
 		}
@@ -576,11 +579,11 @@ func deleteUnlinkedExportFile(ctx context.Context, tenantID string, attachmentID
 }
 
 func (s *sExportTask) failClaimed(ctx context.Context, task entity.SysExportTask, cause error) error {
-	message := exportFailureReason(ctx, task, cause)
+	reason := exportFailureReason(ctx, task, cause)
 	var failed bool
 	err := tenancy.Service().WithTenantContext(ctx, task.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		result, err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: task.Id, TenantId: task.TenantId, Status: "running"}).
-			Data(do.SysExportTask{Status: "failed", Progress: 0, Error: message, FinishedAt: gtime.Now()}).Update()
+			Data(do.SysExportTask{Status: "failed", Progress: 0, Error: reason.Key, TextParams: i18n.ParamsJSON(reason.Params), FinishedAt: gtime.Now()}).Update()
 		if err != nil {
 			return err
 		}
@@ -589,18 +592,30 @@ func (s *sExportTask) failClaimed(ctx context.Context, task entity.SysExportTask
 		return err
 	})
 	if err == nil && failed {
-		notifyExportFinished(ctx, task, exportOutcome{Error: message})
+		notifyExportFinished(ctx, task, exportOutcome{Reason: reason})
 	}
 	return err
 }
 
-// exportFailureReason 只保留可以给用户看的原因（单行、长度有限）；堆栈、SQL 等内部细节写服务端日志。
-func exportFailureReason(ctx context.Context, task entity.SysExportTask, cause error) string {
-	if message, ok := inputerror.ClientMessage(cause); ok {
-		return message
+// exportFailureReasonMaxRunes 是失败原因里原文（没有登记编码的报错文字）的最大字符数，与队列、短信记录的错误一致。
+const exportFailureReasonMaxRunes = 500
+
+// exportFailureReason 返回写进导出任务的失败原因（编码和参数），读出时按查看人的语言渲染。只保留可以给用户看的原因：
+// 能告诉调用方的报错用它自己的编码和参数；其余是内部错误，堆栈、SQL 等细节写服务端日志，原因改为通用提示。
+func exportFailureReason(ctx context.Context, task entity.SysExportTask, cause error) i18n.Message {
+	if inputerror.IsClientErrorCode(gerror.Code(cause).Code()) {
+		return safelog.PublicMessage(cause, exportFailureReasonMaxRunes)
 	}
 	g.Log().Warningf(ctx, "导出任务失败 tenant=%s task=%d error=%s", task.TenantId, task.Id, safelog.DiagnosticError(cause))
-	return "导出失败，请稍后重试；如仍失败请联系管理员"
+	return i18n.M("export.failed_retry_later")
+}
+
+// storedTextParams 返回参数列的 JSON 文本，没有参数时为空。
+func storedTextParams(params *gjson.Json) string {
+	if params == nil {
+		return ""
+	}
+	return params.MustToJsonString()
 }
 
 type exportTaskArtifact struct {
@@ -834,7 +849,7 @@ func (s *sExportTask) cleanupExpiredArtifactsForTenant(ctx context.Context, tena
 		}
 		for _, artifact := range artifacts {
 			if err := clearExpiredExportArtifact(ctx, tenantID, artifact); err != nil {
-				errs = append(errs, fmt.Errorf("清理租户 %s 的过期导出 %d 失败: %w", tenantID, artifact.Id, err))
+				errs = append(errs, inputerror.Wrap(err, "export.cleanup_expired_failed", i18n.Params{"tenant": tenantID, "task": artifact.Id}))
 			}
 		}
 		if len(artifacts) < systemservice.DatabaseMaintenanceBatchSize {
@@ -855,14 +870,14 @@ func cleanupOrphanGeneratedFilesForTenant(ctx context.Context, tenantID string) 
 		ids, err = systemservice.ListOrphanGeneratedAttachmentsTx(ctx, tx, tenantID, createdBefore, systemservice.DatabaseMaintenanceBatchSize)
 		return err
 	}); err != nil {
-		return fmt.Errorf("查找租户 %s 的孤儿导出文件失败: %w", tenantID, err)
+		return inputerror.Wrap(err, "export.cleanup_orphan_list_failed", i18n.Params{"tenant": tenantID})
 	}
 	var errs []error
 	for _, id := range ids {
 		if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 			return systemservice.PurgeOrphanGeneratedAttachmentTx(ctx, tx, tenantID, createdBefore, id)
 		}); err != nil {
-			errs = append(errs, fmt.Errorf("清理租户 %s 的孤儿导出文件 %d 失败: %w", tenantID, id, err))
+			errs = append(errs, inputerror.Wrap(err, "export.cleanup_orphan_failed", i18n.Params{"tenant": tenantID, "attachment": id}))
 		}
 	}
 	return errors.Join(errs...)
@@ -935,7 +950,7 @@ func CleanupOperationsRetentionCron(ctx context.Context) error {
 			}
 			return systemservice.DeleteTenantRetentionBatchesTx(ctx, tx, "config_instance", "last_seen_at", scope.Id, instanceCutoff)
 		}); err != nil {
-			errs = append(errs, fmt.Errorf("清理租户 %s 的运维数据失败: %w", scope.Id, err))
+			errs = append(errs, inputerror.Wrap(err, "export.cleanup_operations_failed", i18n.Params{"tenant": scope.Id}))
 		}
 	}
 	// 发布记录每条带完整快照，按批独立提交，不放进上面每个租户的单个事务。

@@ -138,9 +138,9 @@ var definitions = []Definition{
 	{Key: "site.adminEntryEnabled", Group: "basic", Kind: KindBool, Default: "true"},
 	{Key: "tenant.defaultHomePath", Group: "basic", Kind: KindString, Default: "/analytics", Required: true, check: checkHomePath},
 	{Key: TenantMaintenanceEnabledKey, Group: "basic", Kind: KindBool, Default: "false"},
-	{Key: TenantMaintenanceMessageKey, Group: "basic", Kind: KindText, Default: defaultMaintenanceMessage},
+	{Key: TenantMaintenanceMessageKey, Group: "basic", Kind: KindText},
 	{Key: PlatformMaintenanceEnabledKey, Group: "basic", Kind: KindBool, Default: "false", Platform: true},
-	{Key: PlatformMaintenanceMessageKey, Group: "basic", Kind: KindText, Default: defaultMaintenanceMessage, Platform: true},
+	{Key: PlatformMaintenanceMessageKey, Group: "basic", Kind: KindText, Platform: true},
 	{Key: "system.timezone", Group: "basic", Kind: KindTimezone, Default: "Asia/Shanghai", Required: true, Platform: true, check: checkTimezone},
 	{Key: RequestMaxBodyMbKey, Group: "basic", Kind: KindNumber, Default: "8", Min: 1, Max: 100, Platform: true},
 
@@ -348,12 +348,10 @@ func (d Definition) validateKind(value string) error {
 	return nil
 }
 
-// checkIPAllowlist 校验后台登录 IP 白名单的格式；是否包含保存人当前的 IP 由保存配置时检查。
+// checkIPAllowlist 校验后台登录 IP 白名单的格式，报错是 ipallowlist 按编码创建的提示；是否包含保存人当前的 IP 由保存配置时检查。
 func checkIPAllowlist(value string) error {
-	if _, err := ipallowlist.Parse(value); err != nil {
-		return inputerror.Invalid(err.Error())
-	}
-	return nil
+	_, err := ipallowlist.Parse(value)
+	return err
 }
 
 func checkTimezone(value string) error {

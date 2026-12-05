@@ -164,6 +164,8 @@
   "member.points_insufficient": "会员积分不足",
   "member.points_min_negative": "最低积分不能小于0",
   "member.points_out_of_range": "会员积分超过允许范围",
+  "member.points_reason_checkin": "每日签到奖励",
+  "member.points_reason_data_cleared": "删除满保留年数，清除个人数据时积分清零",
   "member.points_request_id_invalid": "调整幂等标识须为16到64位字母、数字、下划线或短横线",
   "member.points_request_id_required": "请提供调整幂等标识",
   "member.points_request_id_too_long": "调整幂等标识不能超过64个字符",

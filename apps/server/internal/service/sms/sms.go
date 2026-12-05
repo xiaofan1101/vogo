@@ -384,7 +384,7 @@ func (s *sSMS) SendForNotification(ctx context.Context, input *model.SmsSendInpu
 				existing.CreatedAt.Before(gtime.New(time.Now().Add(-SmsSendingRecoveryAge))) {
 				result, updateErr := dao.SmsSendLog.Ctx(ctx).TX(tx).
 					Where(do.SmsSendLog{Id: existing.Id, TenantId: tenantID, RequestId: requestID, Status: "sending"}).
-					Data(do.SmsSendLog{Status: "unknown", Error: "短信发送结果超时未确认，需要与供应商对账"}).Update()
+					Data(do.SmsSendLog{Status: "unknown", Error: "sms.send_result_timeout_unconfirmed", TextParams: i18n.ParamsJSON(nil)}).Update()
 				if updateErr != nil {
 					return updateErr
 				}
@@ -479,20 +479,19 @@ func (s *sSMS) SendForNotification(ctx context.Context, input *model.SmsSendInpu
 
 	messageID, sendErr := SendSMSWithChannel(ctx, prepared, phone, *channel, smsProviderTimeout)
 	status := "sent"
-	publicError := ""
 	if sendErr != nil {
 		status = "failed"
 		if SmsDeliveryOutcomeUnknown(sendErr) {
 			status = "unknown"
 		}
-		publicError = SmsPublicError(sendErr)
 	}
+	publicError := SmsPublicMessage(sendErr)
 	// Persist the outcome even if the client disconnects while the gateway is
 	// responding. Keep tracing/tenant values, but bound this independent cleanup.
 	finishCtx, cancelFinish := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancelFinish()
 	finishErr := tenancy.Service().WithTenantContext(finishCtx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		data := do.SmsSendLog{Status: status, ProviderMessageId: messageID, Error: publicError}
+		data := do.SmsSendLog{Status: status, ProviderMessageId: messageID, Error: publicError.Key, TextParams: i18n.ParamsJSON(publicError.Params)}
 		if status == "sent" {
 			data.SentAt = gtime.Now()
 		}
@@ -607,11 +606,23 @@ func (s *sSMS) LogList(ctx context.Context, input *model.SmsLogListInput) (*mode
 			output.Items = append(output.Items, model.SmsLogItem{Id: row.Id, RequestId: row.RequestId, TemplateId: row.TemplateId,
 				TemplateCode: row.TemplateCode, PhoneMasked: row.PhoneMasked, TemplateSnapshot: row.TemplateSnapshot,
 				Variables: smsVariablesFromJSON(row.Variables), Provider: row.Provider, ProviderMessageId: row.ProviderMessageId,
-				Status: row.Status, Error: row.Error, SentAt: viewtime.Format(row.SentAt), CreatedAt: viewtime.Format(row.CreatedAt)})
+				Status: row.Status, Error: smsLogErrorText(ctx, row), SentAt: viewtime.Format(row.SentAt), CreatedAt: viewtime.Format(row.CreatedAt)})
 		}
 		return nil
 	})
 	return output, err
+}
+
+// smsLogErrorText 按查看人的语言渲染发送记录的报错：error 列存编码，text_params 列存参数。
+func smsLogErrorText(ctx context.Context, row entity.SmsSendLog) string {
+	if row.Error == "" {
+		return ""
+	}
+	params := ""
+	if row.TextParams != nil {
+		params = row.TextParams.MustToJsonString()
+	}
+	return i18n.Stored(ctx, row.Error, params)
 }
 
 func copyStringMap(values map[string]string) map[string]string {

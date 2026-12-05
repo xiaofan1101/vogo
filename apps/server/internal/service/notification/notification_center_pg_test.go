@@ -22,6 +22,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
+	notificationinbox "vogo/internal/service/notification/inbox"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
@@ -129,7 +130,7 @@ func TestNotificationTaskSourceDedupeAndPermissionPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		key := fmt.Sprintf("task-fixture:%d", f.User)
 		for range 2 {
-			if err := Notice().RecordSystemInbox(ctx, consts.DefaultTenantId, "task", key, f.User, "任务告警", "任务执行失败"); err != nil {
+			if err := Notice().RecordSystemInbox(ctx, consts.DefaultTenantId, "task", key, f.User, notificationinbox.SystemText{TitleKey: "inbox.password_reset_title", ContentKey: "inbox.password_reset_content"}); err != nil {
 				return err
 			}
 		}

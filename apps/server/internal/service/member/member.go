@@ -1154,10 +1154,7 @@ func (s *sMember) PointsLogList(ctx context.Context, req *model.MemberPointsLogL
 		if req.ChangeType != "" {
 			model = model.Where("l.change_type", strings.TrimSpace(req.ChangeType))
 		}
-		if req.Reason != "" {
-			model = model.Where(fieldpolicy.KeywordSQL(ctx, "l.reason ILIKE ?"), "%"+strings.TrimSpace(req.Reason)+"%")
-		}
-		return model
+		return applyMemberPointsReasonKeyword(ctx, model, req.Reason)
 	}
 	buildModel := func() *gdb.Model { return filters.Apply(baseModel()) }
 	total, err := buildModel().Count()
@@ -1173,10 +1170,7 @@ func (s *sMember) PointsLogList(ctx context.Context, req *model.MemberPointsLogL
 		Scan(&items); err != nil {
 		return nil, err
 	}
-	if items == nil {
-		items = []model.MemberPointsLogItem{}
-	}
-	return &model.MemberPointsLogListOutput{Items: items, Total: total}, nil
+	return &model.MemberPointsLogListOutput{Items: localizeMemberPointsLogItems(ctx, items), Total: total}, nil
 }
 
 func (s *sMember) LoginLogList(ctx context.Context, req *model.MemberLoginLogListInput) (*model.MemberLoginLogListOutput, error) {

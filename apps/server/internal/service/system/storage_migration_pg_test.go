@@ -16,6 +16,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -179,13 +180,14 @@ func findMigration(items []model.StorageMigrationItem, id int64) (model.StorageM
 	return model.StorageMigrationItem{}, false
 }
 
+// migrationStatus 返回迁移状态和按默认语言（中文）渲染的进度说明：说明存的是编码和参数。
 func migrationStatus(t *testing.T, id int64) (string, string) {
 	t.Helper()
-	row, err := g.DB().GetOne(context.Background(), `SELECT status, last_error FROM public.sys_storage_migration WHERE id=$1`, id)
+	row, err := g.DB().GetOne(context.Background(), `SELECT status, last_error, text_params::text AS text_params FROM public.sys_storage_migration WHERE id=$1`, id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return row["status"].String(), row["last_error"].String()
+	return row["status"].String(), i18n.Stored(context.Background(), row["last_error"].String(), row["text_params"].String())
 }
 
 // 删除队列还在处理（待删除、失败待重试、已请求永久删除）的文件不迁移，避免删除流程与迁移互相覆盖。

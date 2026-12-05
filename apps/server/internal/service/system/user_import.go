@@ -232,7 +232,7 @@ func validateUserImportProfile(ctx context.Context, username, realName, email, p
 		Email    string `v:"email|max-length:128#common.email_invalid|user.email_too_long"`
 		Phone    string `v:"regex:^[0-9+() -]*$|max-length:20#common.phone_invalid|user.phone_too_long"`
 	}{Username: username, RealName: realName, Email: email, Phone: phone}
-	// 校验标签里写的是提示编码，转成按编码翻译的报错；导入报告里显示的是 err.Error() 的中文文案。
+	// 校验标签里写的是提示编码，转成按编码翻译的报错；导入报告按请求语言显示（见 AppendCSVImportFailure）。
 	if err := g.Validator().Data(profile).Run(ctx); err != nil {
 		return inputerror.Invalid(err.FirstError().Error())
 	}

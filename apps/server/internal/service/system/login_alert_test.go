@@ -2,8 +2,10 @@ package system
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
+	"vogo/internal/i18n"
 
 	"github.com/gogf/gf/v2/frame/g"
 )
@@ -50,17 +52,32 @@ func deleteLoginAlertNotices(ctx context.Context, tenantID string, userID int64)
 	return err
 }
 
-// 提醒内容写明是新设备还是新地点，带上时间、IP、地点、浏览器和系统，以及不是本人时该做什么。
+// 提醒内容写明是新设备还是新地点，带上时间、IP、地点、浏览器和系统，以及不是本人时该做什么；存编码，按查看人语言渲染。
 func TestLoginAlertContent(t *testing.T) {
-	title, content := LoginAlertMessage(true, true, LoginAlertDetail{Time: "2026-12-05 09:30", IP: "203.0.113.9", Location: "中国 广东省 深圳市", Browser: "Chrome", OS: "macOS"})
-	for _, want := range []string{"新设备", "新地点"} {
-		if !strings.Contains(title+content, want) {
-			t.Errorf("message must mention %s: %s %s", want, title, content)
+	text := LoginAlertMessage(true, true, LoginAlertDetail{Time: "2026-12-05 09:30", IP: "203.0.113.9", Location: "中国 广东省 深圳市", Browser: "Chrome", OS: "macOS"})
+	render := func(lang i18n.Lang) (string, string) {
+		raw, err := json.Marshal(i18n.EncodeParams(text.Params))
+		if err != nil {
+			t.Fatal(err)
 		}
+		params := i18n.DecodeParams(string(raw))
+		return i18n.Text(lang, text.TitleKey, params), i18n.Text(lang, text.ContentKey, params)
+	}
+	title, content := render(i18n.ZhCN)
+	if title != "账号在新设备、新地点登录" {
+		t.Errorf("zh title = %q", title)
 	}
 	for _, want := range []string{"2026-12-05 09:30", "203.0.113.9", "中国 广东省 深圳市", "Chrome", "macOS", "修改密码"} {
 		if !strings.Contains(content, want) {
 			t.Errorf("content must contain %q: %s", want, content)
 		}
+	}
+	title, content = render(i18n.EnUS)
+	if title != "New sign-in from a new device and location" || !strings.Contains(content, "change your password") || !strings.Contains(content, "203.0.113.9") {
+		t.Errorf("en = %q / %q", title, content)
+	}
+	if text := LoginAlertMessage(true, false, LoginAlertDetail{}); i18n.Text(i18n.EnUS, text.ContentKey, text.Params) == "" ||
+		!strings.Contains(i18n.Text(i18n.EnUS, text.ContentKey, text.Params), "location Unknown") {
+		t.Errorf("unknown location must render as Unknown: %s", i18n.Text(i18n.EnUS, text.ContentKey, text.Params))
 	}
 }

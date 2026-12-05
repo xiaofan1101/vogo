@@ -29,6 +29,7 @@ type MonitorAlertIncident struct {
 	ResolvedAt      *gtime.Time //
 	OccurrenceCount any         //
 	Summary         any         //
+	TextParams      *gjson.Json // summary 的参数：摘要存翻译编码，读出时按查看人的语言渲染
 	Detail          *gjson.Json //
 	CreatedAt       *gtime.Time //
 	UpdatedAt       *gtime.Time //

@@ -3,12 +3,12 @@ package system
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
 	"slices"
-	"strings"
 	"time"
 
+	"vogo/internal/i18n"
 	"vogo/internal/security/iplocation"
+	"vogo/internal/service/notification/inbox"
 )
 
 // LoginAlertLookback 是判断新设备、新地点时回看的时长：这段时间内成功登录过的设备和地点都算见过。
@@ -73,21 +73,24 @@ func UnfamiliarLogin(previous []LoginSighting, current LoginSighting) (newDevice
 	return newDevice, newLocation
 }
 
-// LoginAlertMessage 返回异常登录提醒的标题和正文，后台账号和会员共用。
-func LoginAlertMessage(newDevice, newLocation bool, detail LoginAlertDetail) (string, string) {
-	reasons := make([]string, 0, 2)
-	if newDevice {
-		reasons = append(reasons, "新设备")
+// LoginAlertMessage 返回异常登录提醒的标题和正文（编码和参数），后台账号的站内信和会员消息共用，读出时按查看人的语言渲染。
+// 地点是 IP 归属地库查出的地名（数据，不翻译）；内网等登记过编码的地点按编码翻译，查不到时显示「未知」。
+func LoginAlertMessage(newDevice, newLocation bool, detail LoginAlertDetail) inbox.SystemText {
+	reason := "inbox.login_alert_new_device_and_location"
+	switch {
+	case !newLocation:
+		reason = "inbox.login_alert_new_device"
+	case !newDevice:
+		reason = "inbox.login_alert_new_location"
 	}
-	if newLocation {
-		reasons = append(reasons, "新地点")
+	var location any = detail.Location
+	switch {
+	case detail.Location == "":
+		location = i18n.M("inbox.login_alert_location_unknown")
+	case i18n.Has(detail.Location):
+		location = i18n.M(detail.Location)
 	}
-	reason := strings.Join(reasons, "、")
-	location := detail.Location
-	if location == "" {
-		location = "未知"
-	}
-	content := fmt.Sprintf("您的账号刚刚在%s登录：时间 %s，IP %s，地点 %s，浏览器 %s，系统 %s。如果是您本人操作，可以忽略这条提醒；如果不是，请立即修改密码，并退出其他已登录的会话。",
-		reason, detail.Time, detail.IP, location, detail.Browser, detail.OS)
-	return "账号在" + reason + "登录", content
+	return inbox.SystemText{TitleKey: "inbox.login_alert_title", ContentKey: "inbox.login_alert_content", Params: i18n.Params{
+		"reason": i18n.M(reason), "time": detail.Time, "ip": detail.IP, "location": location, "browser": detail.Browser, "os": detail.OS,
+	}}
 }

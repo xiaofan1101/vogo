@@ -13,6 +13,7 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/i18n"
 	coreModel "vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -301,13 +302,13 @@ func (s *Service) AlertRuleSave(ctx context.Context, input jobmodel.AlertRuleSav
 				return businessError("job.alert_rule_not_found")
 			}
 			if !input.Enabled {
-				return cancelAlertRuleEventsTx(ctx, tx, tenantId, []int64{input.Id}, nil, "告警规则已停用")
+				return cancelAlertRuleEventsTx(ctx, tx, tenantId, []int64{input.Id}, nil, alertReasonRuleDisabled)
 			}
 			keep := &alertEventTargets{Channel: channel, Fingerprints: make([]string, 0, len(receivers))}
 			for _, receiver := range receivers {
 				keep.Fingerprints = append(keep.Fingerprints, alertReceiverFingerprint(key, tenantId, input.Id, channel, receiver))
 			}
-			return cancelAlertRuleEventsTx(ctx, tx, tenantId, []int64{input.Id}, keep, "接收人已从告警规则中移除")
+			return cancelAlertRuleEventsTx(ctx, tx, tenantId, []int64{input.Id}, keep, alertReasonReceiverRemoved)
 		}
 		data.Id, data.CreatedBy = input.Id, userId
 		_, err := dao.JobAlertRule.Ctx(ctx).TX(tx).Data(data).Insert()
@@ -341,7 +342,7 @@ func (s *Service) AlertRuleDelete(ctx context.Context, ids []int64) error {
 			if _, err = model.Delete(); err != nil {
 				return err
 			}
-			if err = cancelAlertRuleEventsTx(txCtx, tx, tenantID, []int64{id}, nil, "告警规则已删除"); err != nil {
+			if err = cancelAlertRuleEventsTx(txCtx, tx, tenantID, []int64{id}, nil, alertReasonRuleDeleted); err != nil {
 				return err
 			}
 		}
@@ -372,7 +373,7 @@ func (s *Service) AlertRuleStatus(ctx context.Context, ids []int64, enabled bool
 		if enabled {
 			return nil
 		}
-		return cancelAlertRuleEventsTx(txCtx, tx, tenantID, ids, nil, "告警规则已停用")
+		return cancelAlertRuleEventsTx(txCtx, tx, tenantID, ids, nil, alertReasonRuleDisabled)
 	})
 }
 
@@ -384,14 +385,14 @@ type alertEventTargets struct {
 
 // cancelAlertRuleEventsTx 取消规则排队中和等待重试的事件：规则删除、停用后，或接收人被移出规则后，旧事件不再对外发送
 // （与系统监控的 cancelMonitorRuleDeliveriesTx 一致）。keep 不为空时只取消渠道不同或接收人已不在规则里的事件。
-// 正在发送的事件不动。
+// 正在发送的事件不动。reason 是取消原因的编码（alertReason*）。
 func cancelAlertRuleEventsTx(ctx context.Context, tx gdb.TX, tenantID string, ruleIDs []int64, keep *alertEventTargets, reason string) error {
 	model := tx.Model(dao.JobAlertEvent.Table()).Ctx(ctx).Where(do.JobAlertEvent{TenantId: tenantID}).
 		WhereIn("rule_id", ruleIDs).WhereIn("status", []string{alertStatusQueued, alertStatusFailed})
 	if keep != nil {
 		model = model.Where("(channel<>? OR COALESCE(payload->>'receiverFingerprint','') NOT IN(?))", keep.Channel, keep.Fingerprints)
 	}
-	_, err := model.Data(do.JobAlertEvent{Status: alertStatusCancelled, ErrorMessage: reason, UpdatedBy: userIdFromContext(ctx)}).Update()
+	_, err := model.Data(do.JobAlertEvent{Status: alertStatusCancelled, ErrorMessage: reason, TextParams: i18n.ParamsJSON(nil), UpdatedBy: userIdFromContext(ctx)}).Update()
 	return err
 }
 

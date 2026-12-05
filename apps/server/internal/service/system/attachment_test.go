@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"mime/multipart"
+	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
@@ -23,12 +24,13 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/test/gtest"
 
 	commonv1 "vogo/api/admin/common"
 	"vogo/internal/bizctx"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/testutil/uploadtest"
 )
@@ -514,25 +516,37 @@ func TestRemoteDeleteValidationRejectsMissingConfiguration(t *testing.T) {
 	}
 }
 
-// 业务队列对租户可见，只保存简短原因；存储服务的原始响应（AccessKeyId、桶地址）和本地路径只写服务端日志。
+// storageRejectedResponse 模拟存储服务返回的失败响应。
+func storageRejectedResponse(status int, body string) *http.Response {
+	return &http.Response{StatusCode: status, Status: http.StatusText(status), Body: io.NopCloser(strings.NewReader(body))}
+}
+
+// 业务队列对租户可见，只保存简短原因（编码和参数）；存储服务的原始响应（AccessKeyId、桶地址）和本地路径只写服务端日志。
+// 同一条原因按中文、英文读出各是什么。
 func TestAttachmentDeleteQueueErrorHidesStorageDetails(t *testing.T) {
 	ctx := context.Background()
 	for _, test := range []struct {
-		err  error
-		want string
+		err    error
+		zh, en string
 	}{
-		{fmt.Errorf("对象存储删除失败: 403 Forbidden <Error><AWSAccessKeyId>AKIAEXAMPLE</AWSAccessKeyId><BucketName>platform-bucket</BucketName></Error>"), "存储服务拒绝删除（HTTP 403）"},
-		{fmt.Errorf("OSS 删除失败: 503 Service Unavailable <OSSAccessKeyId>LTAIEXAMPLE</OSSAccessKeyId>"), "存储服务拒绝删除（HTTP 503）"},
-		{gerror.Wrap(errors.New("remove /srv/vogo/storage/tenant/a.bin: permission denied"), "删除本地附件失败"), "本地文件删除失败"},
-		{errors.New("delete failed password=storage-secret host=objects.internal"), "文件清理失败"},
+		{storageRejectedError("storage.object_delete_rejected", storageRejectedResponse(403, "<Error><AWSAccessKeyId>AKIAEXAMPLE</AWSAccessKeyId><BucketName>platform-bucket</BucketName></Error>")),
+			"存储服务拒绝删除（HTTP 403），详情见服务端日志", "The storage service rejected the deletion (HTTP 403). See the server log for details."},
+		{storageRejectedError("storage.object_delete_rejected", storageRejectedResponse(503, "<OSSAccessKeyId>LTAIEXAMPLE</OSSAccessKeyId>")),
+			"存储服务拒绝删除（HTTP 503），详情见服务端日志", "The storage service rejected the deletion (HTTP 503). See the server log for details."},
+		{inputerror.Wrap(errors.New("remove /srv/vogo/storage/tenant/a.bin: permission denied"), "attachment.local_delete_failed"),
+			"本地文件删除失败，详情见服务端日志", "Could not delete the local file. See the server log for details."},
+		{errors.New("delete failed password=storage-secret host=objects.internal"),
+			"文件清理失败，详情见服务端日志", "Could not clean up the file. See the server log for details."},
 	} {
 		got := attachmentDeleteQueueError(ctx, test.err)
-		if !strings.HasPrefix(got, test.want) {
-			t.Fatalf("queue error for %q = %q, want it to start with %q", test.err, got, test.want)
+		stored := i18n.ParamsJSON(got.Params).MustToJsonString()
+		zh, en := i18n.Stored(ctx, got.Key, stored), i18n.Text(i18n.EnUS, got.Key, i18n.DecodeParams(stored))
+		if zh != test.zh || en != test.en {
+			t.Fatalf("queue error for %q = %q / %q, want %q / %q", test.err, zh, en, test.zh, test.en)
 		}
 		for _, secret := range []string{"AKIAEXAMPLE", "LTAIEXAMPLE", "platform-bucket", "/srv/vogo", "storage-secret", "objects.internal"} {
-			if strings.Contains(got, secret) {
-				t.Fatalf("queue error %q must not show %q", got, secret)
+			if strings.Contains(got.Key+stored, secret) {
+				t.Fatalf("queue error %q %s must not keep %q", got.Key, stored, secret)
 			}
 		}
 	}

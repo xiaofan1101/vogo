@@ -256,7 +256,8 @@ func (s *Service) Rollback(ctx context.Context, in model.ConfigCenterRollbackInp
 		releaseID = utility.GenID()
 		title := strings.TrimSpace(in.Title)
 		if title == "" {
-			title = fmt.Sprintf("回滚至版本 %d", target.Version)
+			// 没填标题时按回滚人的请求语言生成默认标题；写进去之后是数据，读出不再翻译。
+			title = i18n.T(ctx, "config_center.rollback_title_default", i18n.Params{"version": target.Version})
 		}
 		if scope.RequireApproval {
 			status = "pending"

@@ -23,7 +23,8 @@ type SysLogDao struct {
 type SysLogColumns struct {
 	Id           string //
 	TenantId     string //
-	Title        string //
+	Title        string // 操作标题的翻译编码，读出时按查看人的语言渲染
+	TextParams   string // 标题的参数（模块、操作），与标题编码一起渲染
 	Method       string //
 	Url          string //
 	Ip           string //
@@ -42,6 +43,7 @@ var sysLogColumns = SysLogColumns{
 	Id:           "id",
 	TenantId:     "tenant_id",
 	Title:        "title",
+	TextParams:   "text_params",
 	Method:       "method",
 	Url:          "url",
 	Ip:           "ip",

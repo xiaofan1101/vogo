@@ -24,6 +24,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/listfilter"
 	"vogo/internal/model"
@@ -97,6 +98,8 @@ type tenantBackupExportJob struct {
 	kind            string
 	attempt         int
 	lease           string
+	// language 是数据导出说明文件的语言（发起导出的人的界面语言）；备份和归档不用。
+	language i18n.Lang
 }
 
 var tenantBackupService = &sTenantBackup{}
@@ -262,7 +265,19 @@ func (s *sTenantBackup) List(ctx context.Context, req *model.TenantBackupListInp
 	if items == nil {
 		items = []model.TenantBackupItem{}
 	}
+	for i := range items {
+		localizeTenantBackupItem(ctx, &items[i])
+	}
 	return &model.TenantBackupListOutput{Items: items, Total: total}, nil
+}
+
+// localizeTenantBackupItem 按查看人的语言渲染系统写的文字：失败原因全部由系统写入（存编码）；备注只有删除前归档
+// （type=archive）是系统写的，人工备份的备注是用户填写的内容，原样返回。没有登记的值原样返回。
+func localizeTenantBackupItem(ctx context.Context, item *model.TenantBackupItem) {
+	item.Error = i18n.T(ctx, item.Error, nil)
+	if item.Type == "archive" {
+		item.Remark = i18n.T(ctx, item.Remark, nil)
+	}
 }
 
 func (s *sTenantBackup) Export(ctx context.Context, req *model.TenantBackupExportInput) (*model.TenantBackupExportOutput, error) {
@@ -672,7 +687,7 @@ func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantI
 		return err
 	}
 
-	metadata, err := buildRestoredTenantMetadata(sourceTenantId, targetTenantId, targetName, snapshot.PublicTables["tenant"])
+	metadata, err := buildRestoredTenantMetadata(ctx, sourceTenantId, targetTenantId, targetName, snapshot.PublicTables["tenant"])
 	if err != nil {
 		return err
 	}
@@ -907,7 +922,9 @@ func restoredDomainConflict(err error) error {
 	return err
 }
 
-func buildRestoredTenantMetadata(sourceTenantId, targetTenantId, targetName string, rawTenant json.RawMessage) (restoredTenantMetadata, error) {
+// buildRestoredTenantMetadata 生成恢复后的租户行。恢复成另一个租户且没填新名称时，名称用「原名称（恢复）」，
+// 后缀按发起恢复的平台管理员的界面语言写入：写进去之后就是租户名称数据，可以再改，读出不翻译。
+func buildRestoredTenantMetadata(ctx context.Context, sourceTenantId, targetTenantId, targetName string, rawTenant json.RawMessage) (restoredTenantMetadata, error) {
 	if len(rawTenant) == 0 || string(rawTenant) == "{}" {
 		return restoredTenantMetadata{}, inputerror.New(consts.CodeParamInvalid, "backup.tenant_metadata_missing")
 	}
@@ -921,7 +938,7 @@ func buildRestoredTenantMetadata(sourceTenantId, targetTenantId, targetName stri
 		if name := strings.TrimSpace(targetName); name != "" {
 			row["name"] = name
 		} else if oldName := strings.TrimSpace(snapshot.StringFromJSON(row["name"])); oldName != "" {
-			row["name"] = oldName + "（恢复）"
+			row["name"] = i18n.T(ctx, "backup.restored_tenant_name", i18n.Params{"name": oldName})
 		} else {
 			row["name"] = targetTenantId
 		}
@@ -1051,7 +1068,7 @@ func (r *tenantRestoreRewriter) rewriteReferences(table string, rows []map[strin
 		if table == "admin_identity_sync_run" {
 			row["status"] = "failed"
 			row["snapshot"] = map[string]any{}
-			row["error_message"] = "备份恢复后请重新预览"
+			row["error_message"] = identityRestoreSyncRunMessage
 		}
 
 		for column, refTable := range refs {

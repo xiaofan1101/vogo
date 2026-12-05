@@ -1,9 +1,13 @@
 package queueops
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/i18n"
 )
 
 func TestQueueActionCapabilitiesFollowSourceStateMachines(t *testing.T) {
@@ -24,8 +28,8 @@ func TestQueueActionCapabilitiesFollowSourceStateMachines(t *testing.T) {
 	}
 }
 
-func TestSafeQueueErrorRemovesCredentialsAndURLQuery(t *testing.T) {
-	got := safeQueueError("request https://user:secret@example.com/hook?token=secret#fragment failed with token=abc")
+func TestQueueErrorTextRemovesCredentialsAndURLQuery(t *testing.T) {
+	got := queueErrorText(context.Background(), "request https://user:secret@example.com/hook?token=secret#fragment failed with token=abc", "")
 	for _, secret := range []string{"user:secret", "token=secret", "#fragment", "token=abc"} {
 		if strings.Contains(got, secret) {
 			t.Fatalf("safe error leaked %q: %q", secret, got)
@@ -46,5 +50,25 @@ func TestQueueCancelRulesMatchWorkerBehavior(t *testing.T) {
 	}
 	if !slices.Equal(cancellableQueueStatuses(QueueMonitorDelivery), []string{"queued", "sending", "failed"}) {
 		t.Fatalf("cancel must use the same statuses as the capability check, got %v", cancellableQueueStatuses(QueueMonitorDelivery))
+	}
+}
+
+// 队列项的错误存编码和参数：同一条记录按查看人的语言分别读出中文、英文；没登记的原文原样显示。
+func TestQueueErrorTextRendersStoredKeysForTheViewer(t *testing.T) {
+	zh := bizctx.WithValues(context.Background(), bizctx.Values{Language: string(i18n.ZhCN)})
+	en := bizctx.WithValues(context.Background(), bizctx.Values{Language: string(i18n.EnUS)})
+	for _, item := range []struct{ key, params, zh, en string }{
+		{queueDeliveryCancelledKey, "{}", "已由管理员取消", "Cancelled by an administrator."},
+		{queueAttachmentWithdrawnKey, "{}", "已由管理员撤回永久删除，文件保留在回收站",
+			"An administrator withdrew the permanent deletion. The file remains in the recycle bin."},
+		{"common.text", `{"text":"smtp: 550 mailbox unavailable"}`, "smtp: 550 mailbox unavailable", "smtp: 550 mailbox unavailable"},
+		{"第三方原文", "", "第三方原文", "第三方原文"},
+	} {
+		if got := queueErrorText(zh, item.key, item.params); got != item.zh {
+			t.Errorf("zh %s = %q, want %q", item.key, got, item.zh)
+		}
+		if got := queueErrorText(en, item.key, item.params); got != item.en {
+			t.Errorf("en %s = %q, want %q", item.key, got, item.en)
+		}
 	}
 }

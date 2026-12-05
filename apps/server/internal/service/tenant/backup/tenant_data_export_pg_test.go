@@ -14,6 +14,7 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/utility"
 )
@@ -238,6 +239,26 @@ func TestDataExportArchiveContainsTablesAttachmentsAndNoSecretsPostgres(t *testi
 				t.Fatalf("secret value leaked into %s", name)
 			}
 		}
+	}
+}
+
+// 发起导出的人用英文界面：记录记下 en-US，后台生成的说明文件是英文；失败原因按查看人的语言读出。
+func TestDataExportReadmeUsesTheRequesterLanguagePostgres(t *testing.T) {
+	f := newDataExportFixture(t)
+	owner := bizctx.WithValues(f.user(t, f.tenant, dataExportAllCodes, `["*"]`), bizctx.Values{Language: string(i18n.EnUS)})
+	id := dataExportCreate(t, owner)
+	job := f.runQueuedExport(t, id)
+	record := backupTestRecord(t, f.ctx, job)
+	if record.Status != "success" || record.Language != string(i18n.EnUS) {
+		t.Fatalf("the export must remember the requester language, got status=%s language=%q", record.Status, record.Language)
+	}
+	readme := string(readDataExportZip(t, record.Path)["README.md"])
+	if !strings.Contains(readme, "cannot be used for restoring") || strings.Contains(readme, "不能用于恢复") {
+		t.Fatalf("README must follow the requester language:\n%s", readme)
+	}
+	f.exec(t, `UPDATE public.tenant_backup_record SET status='failed', error='backup.data_export_failed' WHERE id=$1`, id)
+	if got := dataExportList(t, owner); got.Items[0].Error != "The data export failed. Export again later." {
+		t.Fatalf("the failure reason must be rendered for the viewer, got %q", got.Items[0].Error)
 	}
 }
 

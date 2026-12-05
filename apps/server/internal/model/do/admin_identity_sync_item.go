@@ -5,6 +5,7 @@
 package do
 
 import (
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 )
@@ -20,5 +21,6 @@ type AdminIdentitySyncItem struct {
 	Name       any         // 显示名称
 	Action     any         // create、update、revoke、conflict、skip
 	Reason     any         // 脱敏后的冲突或状态原因
+	TextParams *gjson.Json // reason 的参数：说明存翻译编码，读出时按查看人的语言渲染
 	CreatedAt  *gtime.Time // 创建时间
 }

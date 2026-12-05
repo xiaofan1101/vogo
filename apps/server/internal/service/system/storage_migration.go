@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/lib/pq"
@@ -19,6 +21,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -222,7 +225,7 @@ func sameObjectStore(a, b storageConfig) bool {
 	return strings.EqualFold(strings.TrimRight(a.Endpoint, "/"), strings.TrimRight(b.Endpoint, "/")) && a.Bucket == b.Bucket
 }
 
-// Migrations 返回最近的存储迁移及其进度。
+// Migrations 返回最近的存储迁移及其进度；进度说明存的是编码和参数，按查看人的语言渲染。
 func (s *sStorageConfig) Migrations(ctx context.Context) ([]model.StorageMigrationItem, error) {
 	if err := ensurePlatformStorageAccess(ctx); err != nil {
 		return nil, err
@@ -237,10 +240,18 @@ func (s *sStorageConfig) Migrations(ctx context.Context) ([]model.StorageMigrati
 		items = append(items, model.StorageMigrationItem{
 			Id: row.Id, SourceConfigId: row.SourceConfigId, TargetConfigId: row.TargetConfigId, Status: row.Status,
 			TotalCount: row.TotalCount, MigratedCount: row.MigratedCount, FailedCount: row.FailedCount,
-			LastError: row.LastError, CreatedAt: formatOptionalTime(row.CreatedAt), FinishedAt: formatOptionalTime(row.FinishedAt),
+			LastError: i18n.Stored(ctx, row.LastError, storageMigrationTextParams(row.TextParams)), CreatedAt: formatOptionalTime(row.CreatedAt), FinishedAt: formatOptionalTime(row.FinishedAt),
 		})
 	}
 	return items, nil
+}
+
+// storageMigrationTextParams 返回进度说明参数列的 JSON 文本，没有参数时为空。
+func storageMigrationTextParams(params *gjson.Json) string {
+	if params == nil {
+		return ""
+	}
+	return params.MustToJsonString()
 }
 
 // StopMigration 停止进行中的迁移；已迁移的文件保持在目标存储，未迁移的仍在源存储。
@@ -250,7 +261,7 @@ func (s *sStorageConfig) StopMigration(ctx context.Context, id int64) error {
 	}
 	result, err := dbmodel.Public(ctx, dao.SysStorageMigration).
 		Where(do.SysStorageMigration{Id: id, Status: storageMigrationRunning}).
-		Data(do.SysStorageMigration{Status: storageMigrationStopped, LastError: "已由管理员停止", FinishedAt: gtime.Now()}).Update()
+		Data(do.SysStorageMigration{Status: storageMigrationStopped, LastError: "storage.migration_stopped_by_admin", TextParams: i18n.ParamsJSON(nil), FinishedAt: gtime.Now()}).Update()
 	if err != nil {
 		return err
 	}
@@ -321,12 +332,12 @@ func processStorageMigration(ctx context.Context, migration entity.SysStorageMig
 	target, err := loadStorageConfig(ctx, migration.TargetConfigId)
 	if err != nil {
 		if _, ok := inputerror.ClientMessage(err); ok {
-			return stopStorageMigration(ctx, migration.Id, "迁移目标存储配置已不存在，迁移已停止")
+			return stopStorageMigration(ctx, migration.Id, i18n.M("storage.migration_target_missing_stopped"))
 		}
 		return err
 	}
 	if target.Status != consts.StatusEnabled {
-		return stopStorageMigration(ctx, migration.Id, "迁移目标存储已停用，迁移已停止；启用后可重新发起迁移")
+		return stopStorageMigration(ctx, migration.Id, i18n.M("storage.migration_target_disabled_stopped"))
 	}
 	driver, err := attachmentDriverFor(target)
 	if err != nil {
@@ -385,28 +396,39 @@ func storageMigrationRunningNow(ctx context.Context, id int64) (bool, error) {
 	return count > 0, err
 }
 
-func stopStorageMigration(ctx context.Context, id int64, reason string) error {
+// stopStorageMigration 停止迁移并写下原因（编码和参数），读出时按查看人的语言渲染。
+func stopStorageMigration(ctx context.Context, id int64, reason i18n.Message) error {
 	_, err := dbmodel.Public(ctx, dao.SysStorageMigration).
 		Where(do.SysStorageMigration{Id: id, Status: storageMigrationRunning}).
-		Data(do.SysStorageMigration{Status: storageMigrationStopped, LastError: reason, FinishedAt: gtime.Now()}).Update()
+		Data(do.SysStorageMigration{Status: storageMigrationStopped, LastError: reason.Key, TextParams: i18n.ParamsJSON(reason.Params), FinishedAt: gtime.Now()}).Update()
 	return err
+}
+
+// storageMigrationReasonMaxRunes 是进度说明里原文（没有登记编码的报错文字）的最大字符数。
+const storageMigrationReasonMaxRunes = 500
+
+// storageMigrationFailureReason 返回写进迁移记录的失败原因：能告诉调用方的报错用它自己的编码和参数；
+// 其余是内部错误（数据库、网络、存储服务的原始响应），细节只写服务端日志，原因用 fallbackKey 的通用提示。
+func storageMigrationFailureReason(cause error, fallbackKey string) i18n.Message {
+	if inputerror.IsClientErrorCode(gerror.Code(cause).Code()) {
+		return safelog.PublicMessage(cause, storageMigrationReasonMaxRunes)
+	}
+	return i18n.M(fallbackKey)
 }
 
 // pauseStorageMigration 记录一次写不进目标的失败，不推进进度；连续失败达到上限时停止迁移。
 func pauseStorageMigration(ctx context.Context, migration entity.SysStorageMigration, tenantId string, attachmentId int64, cause error) error {
 	g.Log().Warningf(ctx, "存储迁移写入目标失败 tenant=%s attachment=%d error=%s", tenantId, attachmentId, safelog.DiagnosticError(cause))
-	message, ok := inputerror.ClientMessage(cause)
-	if !ok {
-		message = "详情见服务端日志"
-	}
+	reason := i18n.Params{"reason": storageMigrationFailureReason(cause, "storage.migration_see_server_log")}
 	if migration.ConsecutiveFailures+1 >= storageMigrationMaxRetries {
-		return stopStorageMigration(ctx, migration.Id, "目标存储连续写入失败，迁移已停止："+message)
+		return stopStorageMigration(ctx, migration.Id, i18n.M("storage.migration_write_failed_stopped", reason))
 	}
 	_, err := dbmodel.Public(ctx, dao.SysStorageMigration).
 		Where(do.SysStorageMigration{Id: migration.Id, Status: storageMigrationRunning}).
 		Data(do.SysStorageMigration{
 			ConsecutiveFailures: gdb.Raw("consecutive_failures+1"),
-			LastError:           "目标存储暂时写入失败，稍后自动重试：" + message,
+			LastError:           "storage.migration_write_failed_retrying",
+			TextParams:          i18n.ParamsJSON(reason),
 		}).Update()
 	return err
 }
@@ -417,13 +439,13 @@ func recordStorageMigrationProgress(ctx context.Context, id int64, tenantId stri
 		data.MigratedCount = gdb.Raw("migrated_count+1")
 		data.ConsecutiveFailures = 0
 	} else {
-		message, ok := inputerror.ClientMessage(copyErr)
-		if !ok {
+		if !inputerror.IsClientErrorCode(gerror.Code(copyErr).Code()) {
 			g.Log().Warningf(ctx, "存储迁移复制文件失败 tenant=%s attachment=%d error=%s", tenantId, attachmentId, safelog.DiagnosticError(copyErr))
-			message = "复制文件失败，详情见服务端日志"
 		}
 		data.FailedCount = gdb.Raw("failed_count+1")
-		data.LastError = "附件 " + strconv.FormatInt(attachmentId, 10) + "：" + message
+		data.LastError = "storage.migration_attachment_failed"
+		data.TextParams = i18n.ParamsJSON(i18n.Params{"id": strconv.FormatInt(attachmentId, 10),
+			"reason": storageMigrationFailureReason(copyErr, "storage.migration_copy_failed_see_log")})
 	}
 	// 停止后的记录保持停止时的进度。
 	_, err := dbmodel.Public(ctx, dao.SysStorageMigration).Where(do.SysStorageMigration{Id: id, Status: storageMigrationRunning}).Data(data).Update()

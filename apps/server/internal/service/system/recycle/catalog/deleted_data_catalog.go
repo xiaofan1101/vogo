@@ -31,6 +31,9 @@ type DeletedDataResource struct {
 	RestoreReason  string
 	PurgeReason    string
 	StringID       bool
+	// TextParams 是存翻译编码的展示列及其参数列（同一行的 text_params，没有参数列时为空串）：列表按查看人的语言渲染，
+	// 关键字按页面上看到的文字搜索。用户填写的内容不是编码，原样显示。
+	TextParams map[string]string
 }
 
 // Registration is deliberately explicit: an existing deleted_at column alone
@@ -88,7 +91,7 @@ var DeletedDataResources = map[string]DeletedDataResource{
 	"system:notice": {Table: "admin_notice", Fields: []string{"title"}, Query: dao.AdminNotice.Ctx, Batch: true, ClearAudit: func(ctx context.Context) any {
 		return do.AdminNotice{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL"), DeleteBatchId: gdb.Raw("NULL")}
 	}},
-	"member:notice": {Table: "tenant_member_notice", Fields: []string{"title"}, Query: dao.TenantMemberNotice.Ctx, Batch: true, ClearAudit: func(ctx context.Context) any {
+	"member:notice": {Table: "tenant_member_notice", Fields: []string{"title"}, TextParams: map[string]string{"title": "text_params"}, Query: dao.TenantMemberNotice.Ctx, Batch: true, ClearAudit: func(ctx context.Context) any {
 		return do.TenantMemberNotice{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL"), DeleteBatchId: gdb.Raw("NULL")}
 	}},
 	"member:level": {Table: "tenant_member_level", Fields: []string{"name", "code"}, Query: dao.TenantMemberLevel.Ctx, ClearAudit: func(ctx context.Context) any {
@@ -116,7 +119,7 @@ var DeletedDataResources = map[string]DeletedDataResource{
 	"monitor:alert-rule": {Table: "monitor_alert_rule", Fields: []string{"name", "metric"}, Query: dao.MonitorAlertRule.Ctx, ClearAudit: func(ctx context.Context) any {
 		return do.MonitorAlertRule{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL"), Status: 2, CurrentHits: 0}
 	}},
-	"monitor:alert-incident": {seedCode: "monitor:alert:list", Table: "monitor_alert_incident", Fields: []string{"metric", "summary"}, Query: dao.MonitorAlertIncident.Ctx, NoAudit: true, AllScope: true, RestoreReason: "history", PurgeReason: "history", ClearAudit: func(ctx context.Context) any { return do.MonitorAlertIncident{} }},
+	"monitor:alert-incident": {seedCode: "monitor:alert:list", Table: "monitor_alert_incident", Fields: []string{"metric", "summary"}, TextParams: map[string]string{"summary": "text_params"}, Query: dao.MonitorAlertIncident.Ctx, NoAudit: true, AllScope: true, RestoreReason: "history", PurgeReason: "history", ClearAudit: func(ctx context.Context) any { return do.MonitorAlertIncident{} }},
 	"dev:gen": {Platform: true, Table: "gen_codes", Fields: []string{"table_name", "module_name"}, Query: dao.GenCodes.Ctx, ClearAudit: func(ctx context.Context) any {
 		return do.GenCodes{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
 	}},

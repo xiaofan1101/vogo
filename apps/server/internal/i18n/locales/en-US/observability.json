@@ -1,5 +1,19 @@
 {
+  "observability.gmetric_callback_unsupported": "GoFrame gmetric asynchronous metric callbacks are not supported.",
+  "observability.gmetric_callbacks_registered": "GoFrame gmetric asynchronous metric callbacks are not supported ({count} registered).",
+  "observability.gmetric_observable_unsupported": "The GoFrame gmetric asynchronous metric {name} is not supported.",
+  "observability.metric_create_failed": "Failed to create the metric {name}: {error}",
+  "observability.metric_init_failed": "Failed to initialize the metric {name}: {error}",
+  "observability.metrics_address_invalid": "The metrics endpoint listen address must be host:port, for example {example}.",
   "observability.metrics_listen_failed": "The metrics endpoint could not listen on {address}: {error}",
+  "observability.metrics_port_out_of_range": "The metrics endpoint port must be between 1 and 65535.",
   "observability.metrics_start_failed": "The metrics endpoint could not start: {error}",
+  "observability.metrics_token_required": "When the metrics endpoint listens on an address other than the local host (127.0.0.1 or ::1), set a metrics access token of at least {min} characters. Scrapers must send Authorization: Bearer <token>.",
+  "observability.metrics_token_too_short": "The metrics access token must be at least {min} characters.",
+  "observability.prometheus_exporter_failed": "Failed to create the Prometheus exporter: {error}",
+  "observability.runtime_metrics_register_failed": "Failed to register the Go runtime and process metrics: {error}",
+  "observability.tracing_endpoint_invalid": "The trace export endpoint must be a full address starting with http:// or https://, for example {example}.",
+  "observability.tracing_sample_percent_out_of_range": "The trace sampling percentage must be between 0 and 100.",
+  "observability.tracing_service_name_required": "Enter the tracing service name.",
   "observability.tracing_start_failed": "Tracing could not start: {error}"
 }

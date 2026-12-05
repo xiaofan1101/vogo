@@ -152,7 +152,7 @@ func (s *sCommerce) TenantRenewalCreate(ctx context.Context, months int) (*model
 		tenantName = tenant.Name
 		_, err = dbmodel.PublicTX(ctx, tx, dao.TenantOrder).Data(do.TenantOrder{
 			Id: output.OrderId, OrderNo: output.OrderNo, TenantId: tenantId, PackageId: tenantPackage.Id,
-			Subject:     normalizeCommerceSubject("", tenant.Name, tenantPackage.Name, months),
+			Subject:     normalizeCommerceSubject(ctx, "", tenant.Name, tenantPackage.Name, months),
 			AmountCents: output.AmountCents, Currency: normalizeCommerceCurrency(""), Months: months,
 			Status: commerceOrderStatusPending, PayMethod: offlinePaymentProviderCode,
 			OrderType: consts.TenantOrderTypeRenewal, CreatedBy: bizctx.UserID(ctx),
@@ -225,9 +225,7 @@ var renewalNoticeRoleCodes = []string{consts.RoleCodePlatformSuperAdmin, consts.
 // 平台在商业化订单列表里仍能看到它。
 func notifyPlatformRenewalRequested(ctx context.Context, tenantId, tenantName string, order model.TenantRenewalCreateOutput) {
 	ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId})
-	title := "租户续费申请"
-	content := fmt.Sprintf("租户「%s」（%s）申请续费 %d 个月，订单号 %s，金额 %s 元。请核实线下到账后在「商业化」订单中登记收款凭证。",
-		tenantName, tenantId, order.Months, order.OrderNo, formatCentsAsYuan(order.AmountCents))
+	text := renewalRequestedNotice(tenantId, tenantName, order)
 	err := tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		users, err := inbox.ActiveBuiltinRoleUsers(ctx, tx, consts.DefaultTenantId, renewalNoticeRoleCodes, time.Now().UTC()).Fields("u.id").Array()
 		if err != nil {
@@ -235,7 +233,7 @@ func notifyPlatformRenewalRequested(ctx context.Context, tenantId, tenantName st
 		}
 		for _, user := range users {
 			key := fmt.Sprintf("tenant-renewal-order:%s:%d", order.OrderId, user.Int64())
-			if err := notificationservice.Notice().RecordSystemInbox(ctx, consts.DefaultTenantId, "system", key, user.Int64(), title, content); err != nil {
+			if err := notificationservice.Notice().RecordSystemInbox(ctx, consts.DefaultTenantId, "system", key, user.Int64(), text); err != nil {
 				return err
 			}
 		}
@@ -244,6 +242,13 @@ func notifyPlatformRenewalRequested(ctx context.Context, tenantId, tenantName st
 	if err != nil {
 		g.Log().Warningf(ctx, "租户续费申请通知平台失败 tenant=%s order=%s error=%s", tenantId, order.OrderId, safelog.DiagnosticError(err))
 	}
+}
+
+// renewalRequestedNotice 是续费申请的站内信。申请人和接收人不是同一人：存编码和参数，读出时按查看人的语言渲染。
+func renewalRequestedNotice(tenantId, tenantName string, order model.TenantRenewalCreateOutput) inbox.SystemText {
+	return inbox.SystemText{TitleKey: "commerce.inbox_renewal_requested_title", ContentKey: "commerce.inbox_renewal_requested_content", Params: i18n.Params{
+		"tenantName": tenantName, "tenantId": tenantId, "months": order.Months, "orderNo": order.OrderNo, "amount": formatCentsAsYuan(order.AmountCents),
+	}}
 }
 
 func formatCentsAsYuan(cents int64) string {

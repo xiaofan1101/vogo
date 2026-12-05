@@ -18,6 +18,7 @@ type TenantBackupRecord struct {
 	Size            int64       `json:"size"              orm:"size"              description:""`
 	Error           string      `json:"error"             orm:"error"             description:""`
 	Remark          string      `json:"remark"            orm:"remark"            description:""`
+	Language        string      `json:"language"          orm:"language"          description:"发起数据导出的人的界面语言（zh-CN、en-US），导出包里的说明文件按这个语言生成；备份和归档用默认语言"`
 	CreatedBy       int64       `json:"created_by"        orm:"created_by"        description:""`
 	UpdatedBy       int64       `json:"updated_by"        orm:"updated_by"        description:""`
 	CreatedAt       *gtime.Time `json:"created_at"        orm:"created_at"        description:""`

@@ -143,7 +143,7 @@ func TestAdminPasswordResetSendDoesNotRevealAccountsPostgres(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: send must answer like every other account, got %v", tc.name, err)
 		}
-		if out.Message != passwordreset.SentMessage || out.RetryAfterSeconds != 60 {
+		if out.Message != passwordreset.SentMessage(ctx) || out.RetryAfterSeconds != 60 {
 			t.Fatalf("%s: response must be the uniform one, got %+v", tc.name, out)
 		}
 		sent := (*deliveries)[before:]
@@ -274,7 +274,7 @@ func TestAdminPasswordResetByCodePostgres(t *testing.T) {
 	if after := adminSessionVersionForTest(t, tenant, userID); after <= versionBefore {
 		t.Fatalf("reset must revoke existing sessions: version %d -> %d", versionBefore, after)
 	}
-	audit, err := g.DB().GetValue(context.Background(), "SELECT request_body FROM shared.sys_log WHERE tenant_id=$1 AND user_id=$2 AND title='找回密码'", tenant, userID)
+	audit, err := g.DB().GetValue(context.Background(), "SELECT request_body FROM shared.sys_log WHERE tenant_id=$1 AND user_id=$2 AND title='operlog.title' AND text_params->'action'->>'key'='operlog.actions.forgot-password'", tenant, userID)
 	if err != nil || audit.IsEmpty() {
 		t.Fatalf("reset must write an operation log: %v", err)
 	}

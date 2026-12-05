@@ -9,6 +9,9 @@ import (
 	"vogo/internal/snapshot"
 )
 
+// identityRestoreSyncRunMessage 是恢复后同步记录的错误说明（编码，同步记录列表按查看人的语言渲染）。
+const identityRestoreSyncRunMessage = "backup.restore_identity_sync_preview_again"
+
 // Even a same-tenant restore must not re-enable old login assertions or queued sync work.
 func prepareIdentityRestore(tables map[string]json.RawMessage) error {
 	for _, table := range []string{"admin_identity_source", "admin_external_identity", "admin_identity_ticket", "admin_identity_sync_run"} {
@@ -33,7 +36,7 @@ func prepareIdentityRestore(tables map[string]json.RawMessage) error {
 			case "admin_identity_sync_run":
 				row["status"] = "failed"
 				row["snapshot"] = map[string]any{}
-				row["error_message"] = "备份恢复后请重新预览"
+				row["error_message"] = identityRestoreSyncRunMessage
 			}
 		}
 		encoded, err := json.Marshal(rows)

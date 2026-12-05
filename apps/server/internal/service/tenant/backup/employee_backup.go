@@ -2,10 +2,17 @@ package backup
 
 import (
 	"encoding/json"
-	"fmt"
 
+	"vogo/internal/consts"
+	"vogo/internal/inputerror"
 	"vogo/internal/snapshot"
 )
+
+// invalidEmployeeRestore 是备份里人员与账号关联不完整时返回给恢复请求的报错：备份内容有问题，提示平台管理员，
+// 不当作服务器内部错误。
+func invalidEmployeeRestore(key string) error {
+	return inputerror.New(consts.CodeParamInvalid, key)
+}
 
 // Restore accepts the current personnel contract. Missing account/person links
 // are rejected before any database write instead of being synthesized on restore.
@@ -37,7 +44,7 @@ func validateEmployeeRestoreLinks(tables map[string]json.RawMessage) error {
 	}
 	for _, row := range employees {
 		if _, ok := row["user_id"]; !ok {
-			return fmt.Errorf("备份人员记录缺少当前账号关联字段")
+			return invalidEmployeeRestore("backup.restore_employee_user_link_missing")
 		}
 		if snapshot.RestoreInt64(row["merged_into_id"]) > 0 {
 			continue
@@ -45,21 +52,21 @@ func validateEmployeeRestoreLinks(tables map[string]json.RawMessage) error {
 		id, userID, primary := snapshot.RestoreInt64(row["id"]), snapshot.RestoreInt64(row["user_id"]), snapshot.RestoreInt64(row["primary_identity_id"])
 		if userID > 0 {
 			if !byUser[userID] || linked[userID] {
-				return fmt.Errorf("备份人员与后台账号关联无效或重复")
+				return invalidEmployeeRestore("backup.restore_employee_user_link_invalid")
 			}
 			linked[userID] = true
 		}
 		if primary == 0 {
 			if userID == 0 {
-				return fmt.Errorf("备份本地人员缺少后台账号")
+				return invalidEmployeeRestore("backup.restore_employee_local_user_missing")
 			}
 		} else if identity := byIdentity[primary]; identity == nil || snapshot.RestoreInt64(identity["employee_id"]) != id {
-			return fmt.Errorf("备份人员资料主身份关联无效")
+			return invalidEmployeeRestore("backup.restore_employee_primary_identity_invalid")
 		}
 	}
 	for id := range byUser {
 		if !linked[id] {
-			return fmt.Errorf("备份后台账号缺少人员记录")
+			return invalidEmployeeRestore("backup.restore_user_employee_missing")
 		}
 	}
 	for _, row := range identities {
@@ -69,11 +76,11 @@ func validateEmployeeRestoreLinks(tables map[string]json.RawMessage) error {
 		}
 		employee := byEmployee[id]
 		if employee == nil || snapshot.RestoreInt64(employee["merged_into_id"]) > 0 || snapshot.RestoreInt64(employee["primary_identity_id"]) == 0 {
-			return fmt.Errorf("备份目录身份未关联有效目录人员")
+			return invalidEmployeeRestore("backup.restore_identity_employee_invalid")
 		}
 		userID := snapshot.RestoreInt64(row["user_id"])
 		if userID > 0 && userID != snapshot.RestoreInt64(employee["user_id"]) {
-			return fmt.Errorf("备份目录身份与人员账号不一致")
+			return invalidEmployeeRestore("backup.restore_identity_user_mismatch")
 		}
 	}
 	return nil

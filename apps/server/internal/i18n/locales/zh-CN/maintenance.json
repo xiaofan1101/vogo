@@ -1,0 +1,11 @@
+{
+  "maintenance.global_retention_target_invalid": "不允许的全局保留策略清理目标",
+  "maintenance.orphan_child_invalid": "无效的孤儿巡检子表",
+  "maintenance.orphan_identifier_invalid": "无效的孤儿巡检标识符",
+  "maintenance.orphan_parent_invalid": "无效的孤儿巡检父表",
+  "maintenance.orphans_found": "发现 {count} 类孤儿关系，请人工修复：{items}",
+  "maintenance.purge_claim_failed": "租户 {tenant} 进入清理状态失败：{error}",
+  "maintenance.purge_failed": "租户 {tenant} 数据清理失败：{error}",
+  "maintenance.purge_target_invalid": "不允许的 public 租户清理目标",
+  "maintenance.retention_target_invalid": "不允许的保留策略清理目标"
+}

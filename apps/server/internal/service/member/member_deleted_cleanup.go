@@ -141,7 +141,7 @@ func clearMemberPointsForCleanupTx(ctx context.Context, tx gdb.TX, member entity
 		return nil
 	}
 	return dbmodel.RequireOne(dao.TenantMemberPointsLog.Ctx(ctx).TX(tx).Data(do.TenantMemberPointsLog{Id: utility.GenID(), TenantId: member.TenantId, MemberId: member.Id,
-		ChangeType: "data_cleared", Points: -member.Points, Balance: 0, Reason: "删除满保留年数，清除个人数据时积分清零"}).Insert())
+		ChangeType: memberPointsChangeDataCleared, Points: -member.Points, Balance: 0, Reason: memberPointsReasonDataCleared}).Insert())
 }
 
 // clearMemberSmsLogPhonesTx 清除短信发送记录里这个会员的号码掩码和号码摘要，记录本身保留。发到会员联系电话、

@@ -53,7 +53,7 @@ func (s *sMember) AdjustPoints(ctx context.Context, req *model.MemberPointsAdjus
 			return err
 		}
 		if previous.Id != 0 {
-			if previous.MemberId != req.MemberId || previous.Points != req.Points || previous.Reason != req.Reason || previous.CreatedBy != actor || previous.ChangeType != "adjust" {
+			if previous.MemberId != req.MemberId || previous.Points != req.Points || previous.Reason != req.Reason || previous.CreatedBy != actor || previous.ChangeType != memberPointsChangeAdjust {
 				return membermenu.MemberOperationInputError("member.points_request_reused")
 			}
 			output = model.MemberPointsAdjustOutput{LogID: previous.Id, Balance: previous.Balance}
@@ -83,7 +83,7 @@ func (s *sMember) AdjustPoints(ctx context.Context, req *model.MemberPointsAdjus
 		}
 		output = model.MemberPointsAdjustOutput{LogID: utility.GenID(), Balance: balance + req.Points}
 		_, err = dao.TenantMemberPointsLog.Ctx(ctx).TX(tx).Data(do.TenantMemberPointsLog{
-			Id: output.LogID, TenantId: tenantID, MemberId: req.MemberId, ChangeType: "adjust", Points: req.Points, Balance: output.Balance, Reason: req.Reason, CreatedBy: actor, RequestId: req.RequestID,
+			Id: output.LogID, TenantId: tenantID, MemberId: req.MemberId, ChangeType: memberPointsChangeAdjust, Points: req.Points, Balance: output.Balance, Reason: req.Reason, CreatedBy: actor, RequestId: req.RequestID,
 		}).Insert()
 		return err
 	})

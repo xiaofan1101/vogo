@@ -28,6 +28,7 @@ type AdminNoticeColumns struct {
 	TenantId         string //
 	Title            string //
 	Content          string //
+	TextParams       string // 系统站内信（source_kind 为 system、task）标题和正文共用的参数：这两类的 title、content 存翻译编码，读出时按查看人的语言渲染；公告是用户填写的内容，不用这一列
 	Type             string // 类型(1通知 2公告)
 	Status           string //
 	TargetType       string // 接收范围(all全部 users指定用户)
@@ -53,6 +54,7 @@ var adminNoticeColumns = AdminNoticeColumns{
 	TenantId:         "tenant_id",
 	Title:            "title",
 	Content:          "content",
+	TextParams:       "text_params",
 	Type:             "type",
 	Status:           "status",
 	TargetType:       "target_type",

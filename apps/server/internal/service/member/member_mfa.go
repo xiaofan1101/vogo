@@ -18,6 +18,7 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/accountmfa"
 	membersessions "vogo/internal/service/member/sessioncache"
+	"vogo/internal/service/notification/inbox"
 	systemservice "vogo/internal/service/system"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/tenancy"
@@ -247,8 +248,7 @@ func (s *sMember) ResetMfa(ctx context.Context, id int64) error {
 			return err
 		}
 		cleared = true
-		return recordMemberSecurityNoticeTx(ctx, tx, tenantId, id, "二次验证已被重置",
-			"商家已重置您账号的二次验证，所有已登录的会话均已退出。登录后可以在「安全设置」里重新开启。如果不是您本人申请的，请立即联系商家。")
+		return recordMemberSecurityNoticeTx(ctx, tx, tenantId, id, inbox.SystemText{TitleKey: "inbox.member_mfa_reset_title", ContentKey: "inbox.member_mfa_reset_content"})
 	})
 	if err == nil && cleared {
 		membersessions.Cleanup(ctx, tenantId, id)

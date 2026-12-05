@@ -29,6 +29,7 @@ type FlowEventColumns struct {
 	ActorName   string //
 	Action      string //
 	Comment     string //
+	TextParams  string // comment 的参数：系统写的意见（流程阻塞原因等）存翻译编码，读出时按查看人的语言渲染；审批人填写的意见不用这一列
 	RequestKey  string //
 	RequestHash string //
 	CreatedAt   string //
@@ -44,6 +45,7 @@ var flowEventColumns = FlowEventColumns{
 	ActorName:   "actor_name",
 	Action:      "action",
 	Comment:     "comment",
+	TextParams:  "text_params",
 	RequestKey:  "request_key",
 	RequestHash: "request_hash",
 	CreatedAt:   "created_at",

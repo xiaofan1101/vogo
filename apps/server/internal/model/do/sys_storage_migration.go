@@ -5,6 +5,7 @@
 package do
 
 import (
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 )
@@ -22,6 +23,7 @@ type SysStorageMigration struct {
 	CursorTenantId      any         // 按租户编号顺序处理，记录正在处理的租户
 	CursorAttachmentId  any         // 当前租户已处理到的附件编号，失败的文件跳过并计入 failed_count
 	LastError           any         //
+	TextParams          *gjson.Json // last_error 的参数：失败原因存翻译编码，读出时按查看人的语言渲染
 	ConsecutiveFailures any         // 连续写入目标存储失败的次数；成功一次清零，达到上限后停止迁移
 	CreatedBy           any         //
 	CreatedAt           *gtime.Time //

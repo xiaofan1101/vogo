@@ -3,7 +3,6 @@ package cron
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"sync"
 	"time"
@@ -133,16 +132,16 @@ func cleanExpiredLogs(ctx context.Context) error {
 				smsSendCutoff     = retentionCutoffTx(ctx, tx, scope.Id, "audit.smsSendLog.retentionDays", 180)
 			)
 			if err := systemservice.DeleteTenantRetentionBatchesTx(ctx, tx, "sys_log", "created_at", scope.Id, operCutoff); err != nil {
-				return fmt.Errorf("清理操作日志失败: %w", err)
+				return inputerror.Wrap(err, "cron.clean_oper_log_failed")
 			}
 			if err := systemservice.DeleteTenantRetentionBatchesTx(ctx, tx, "sys_login_log", "login_time", scope.Id, loginCutoff); err != nil {
-				return fmt.Errorf("清理登录日志失败: %w", err)
+				return inputerror.Wrap(err, "cron.clean_login_log_failed")
 			}
 			if err := systemservice.DeleteTenantRetentionBatchesTx(ctx, tx, "tenant_member_login_log", "created_at", scope.Id, memberLoginCutoff); err != nil {
-				return fmt.Errorf("清理会员登录日志失败: %w", err)
+				return inputerror.Wrap(err, "cron.clean_member_login_log_failed")
 			}
 			if err := systemservice.DeleteTenantRetentionBatchesTx(ctx, tx, "sms_send_log", "created_at", scope.Id, smsSendCutoff); err != nil {
-				return fmt.Errorf("清理短信发送日志失败: %w", err)
+				return inputerror.Wrap(err, "cron.clean_sms_log_failed")
 			}
 			return nil
 		}); err != nil {
@@ -151,7 +150,7 @@ func cleanExpiredLogs(ctx context.Context) error {
 	}
 
 	if err := systemservice.Audit().CleanBefore(ctx, time.Now().AddDate(0, 0, -180)); err != nil {
-		return fmt.Errorf("清理平台审计日志失败: %w", err)
+		return inputerror.Wrap(err, "cron.clean_platform_audit_log_failed")
 	}
 
 	return nil

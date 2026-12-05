@@ -13,6 +13,7 @@ import (
 	"vogo/internal/dbmodel"
 	"vogo/internal/model/do"
 	"vogo/internal/security/iplocation"
+	"vogo/internal/service/notification/inbox"
 	systemservice "vogo/internal/service/system"
 	"vogo/internal/tenancy"
 	"vogo/utility"
@@ -77,24 +78,25 @@ func recordMemberLogin(ctx context.Context, tenantId string, memberId int64, use
 			return nil
 		}
 		browser, osName := systemservice.ParseLoginUserAgent(bizctx.UserAgent(ctx))
-		title, content := systemservice.LoginAlertMessage(newDevice, newLocation, systemservice.LoginAlertDetail{
+		text := systemservice.LoginAlertMessage(newDevice, newLocation, systemservice.LoginAlertDetail{
 			Time: now.Format("2006-01-02 15:04"), IP: ip, Location: location, Browser: browser, OS: osName,
 		})
-		return recordMemberSecurityNoticeTx(ctx, tx, tenantId, memberId, title, content)
+		return recordMemberSecurityNoticeTx(ctx, tx, tenantId, memberId, text)
 	})
 }
 
-// recordMemberSecurityNoticeTx 给一个会员发一条系统安全提醒（会员站内消息）：只发给这个会员，立即发布，备注标明是系统发出。
-func recordMemberSecurityNoticeTx(ctx context.Context, tx gdb.TX, tenantId string, memberId int64, title, content string) error {
+// recordMemberSecurityNoticeTx 给一个会员发一条系统安全提醒（会员站内消息）：只发给这个会员，立即发布。
+// 来源记为 system，标题和正文存编码和参数，读出时按查看人的语言渲染。
+func recordMemberSecurityNoticeTx(ctx context.Context, tx gdb.TX, tenantId string, memberId int64, text inbox.SystemText) error {
 	noticeId := utility.GenID()
 	if _, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Data(do.TenantMemberNotice{
-		Id: noticeId, TenantId: tenantId, Title: title, Content: content, TargetType: "members",
-		TargetIds: gjson.New([]int64{memberId}), Status: 1, PublishedAt: gtime.Now(), Remark: memberSecurityNoticeRemark,
+		Id: noticeId, TenantId: tenantId, Title: text.TitleKey, Content: text.ContentKey, TextParams: text.StoredParams(),
+		SourceKind: memberNoticeSourceSystem, TargetType: "members", TargetIds: gjson.New([]int64{memberId}), Status: 1, PublishedAt: gtime.Now(),
 	}).Insert(); err != nil {
 		return err
 	}
 	return syncMemberNoticeRecipientsTx(ctx, tx, tenantId, noticeId, "members", []int64{memberId})
 }
 
-// memberSecurityNoticeRemark 标明会员通知是系统自动发出的安全提醒，不是商家发布的公告。
-const memberSecurityNoticeRemark = "系统安全提醒"
+// memberNoticeSourceSystem 标明会员消息是系统发出的安全提醒，不是商家发布的通知（announcement）。
+const memberNoticeSourceSystem = "system"

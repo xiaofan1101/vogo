@@ -26,6 +26,7 @@ type SmsSendLog struct {
 	ProviderMessageId any         //
 	Status            any         //
 	Error             any         //
+	TextParams        *gjson.Json // error 的参数：失败原因存翻译编码，读出时按查看人的语言渲染
 	SentAt            *gtime.Time //
 	CreatedBy         any         //
 	CreatedAt         *gtime.Time //

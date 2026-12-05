@@ -32,7 +32,15 @@ func MaintenanceGuard(r *ghttp.Request) {
 		r.Middleware.Next()
 		return
 	}
-	r.SetError(gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), state.Message))
+	r.SetError(maintenanceError(state))
+}
+
+// maintenanceError 是维护期间拒绝请求的报错：管理员填写的提示是数据，原样返回；没有填写时返回按请求语言翻译的默认提示。
+func maintenanceError(state systemconfig.Maintenance) error {
+	if state.Message == "" {
+		return inputerror.New(consts.CodeNoPermission, systemconfig.DefaultMaintenanceMessageKey)
+	}
+	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), state.Message)
 }
 
 // maintenanceAllows 判断维护期间这个请求能否继续：页面初始化和退出始终放行；

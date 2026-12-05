@@ -5,6 +5,7 @@
 package entity
 
 import (
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/os/gtime"
 )
 
@@ -16,6 +17,7 @@ type SysCronLog struct {
 	InvokeTarget      string      `json:"invoke_target"      orm:"invoke_target"      description:""`
 	Status            int         `json:"status"             orm:"status"             description:"执行状态: 0运行中/1成功/2失败/3排队中/4已取消/5结果未知"`
 	Error             string      `json:"error"              orm:"error"              description:""`
+	TextParams        *gjson.Json `json:"text_params"        orm:"text_params"        description:"error 的参数：失败原因存翻译编码，读出时按查看人的语言渲染"`
 	Duration          int         `json:"duration"           orm:"duration"           description:""`
 	StartedAt         *gtime.Time `json:"started_at"         orm:"started_at"         description:""`
 	FinishedAt        *gtime.Time `json:"finished_at"        orm:"finished_at"        description:""`

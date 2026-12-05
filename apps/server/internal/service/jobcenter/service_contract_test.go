@@ -263,9 +263,9 @@ func TestBlockStrategiesHaveCompleteTerminalShapes(t *testing.T) {
 		`if blockStrategy == "serial"`,
 		"job.MaxConcurrency = 1",
 		`Where("status", jobmodel.ExecutionStatusQueued)`,
-		"covered by a later execution",
+		"ErrorMessage: coveredByLaterExecutionReason",
 		"Status: jobmodel.ExecutionStatusSkipped",
-		`s.finalizeTerminalExecution(ctx, tx, tenantId, output.ExecutionId, "blocked by discard_later strategy"`,
+		`s.finalizeTerminalExecution(ctx, tx, tenantId, output.ExecutionId, discardLaterReason`,
 	} {
 		if !strings.Contains(source, expected) {
 			t.Fatalf("block strategy invariant missing %q", expected)

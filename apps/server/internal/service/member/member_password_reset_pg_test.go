@@ -147,7 +147,7 @@ func TestMemberPasswordResetSendDoesNotRevealMembersPostgres(t *testing.T) {
 			if err != nil {
 				return fmt.Errorf("%s: send must answer like every other member, got %w", tc.name, err)
 			}
-			if out.Message != passwordreset.SentMessage {
+			if out.Message != passwordreset.SentMessage(ctx) {
 				return fmt.Errorf("%s: response must be the uniform one, got %+v", tc.name, out)
 			}
 			sent := (*deliveries)[before:]

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -13,6 +14,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
@@ -108,6 +110,10 @@ func (s *sAudit) List(ctx context.Context, req *model.PlatformAuditListInput) (*
 	if items == nil {
 		items = []model.PlatformAuditItem{}
 	}
+	for index := range items {
+		items[index].BeforeData = localizeAuditPayload(ctx, items[index].BeforeData)
+		items[index].AfterData = localizeAuditPayload(ctx, items[index].AfterData)
+	}
 	return &model.PlatformAuditListOutput{Items: items, Total: total}, nil
 }
 
@@ -140,4 +146,33 @@ func (s *sAudit) CleanBefore(ctx context.Context, before time.Time) error {
 		}
 	}
 	return nil
+}
+
+// localizeAuditPayload 把审计快照里存成编码的失败原因（"error": {"key": 编码, "params": 参数}）按查看人的语言渲染成文字，
+// 其余内容原样返回；快照不是 JSON 对象或没有这样的失败原因时不改动。
+func localizeAuditPayload(ctx context.Context, raw string) string {
+	decoder := json.NewDecoder(strings.NewReader(raw))
+	decoder.UseNumber()
+	var data map[string]any
+	if err := decoder.Decode(&data); err != nil {
+		return raw
+	}
+	reason, ok := data["error"].(map[string]any)
+	if !ok {
+		return raw
+	}
+	key, ok := reason["key"].(string)
+	if !ok || !i18n.Has(key) {
+		return raw
+	}
+	params, err := json.Marshal(reason["params"])
+	if err != nil {
+		return raw
+	}
+	data["error"] = i18n.Stored(ctx, key, string(params))
+	localized, err := json.Marshal(data)
+	if err != nil {
+		return raw
+	}
+	return string(localized)
 }

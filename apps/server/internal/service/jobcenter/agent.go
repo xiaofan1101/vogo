@@ -877,7 +877,7 @@ func aggregateExecution(ctx context.Context, tx gdb.TX, tenantID string, executi
 		}
 	}
 	if total == 0 {
-		return "", false, internalError("执行记录没有分片")
+		return "", false, errors.New("执行记录没有分片")
 	}
 	progress := (total - active) * 100 / total
 	if active > 0 {

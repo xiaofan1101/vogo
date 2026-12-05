@@ -6,6 +6,7 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/i18n"
 	"vogo/internal/model"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/testutil/pgtest"
@@ -18,7 +19,7 @@ func TestPublicConfigShowsGlobalMaintenancePostgres(t *testing.T) {
 	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: utility.GenID()})
 	t.Cleanup(func() {
 		if err := systemconfig.Config().SaveSettings(platformCtx, model.ConfigSaveInput{Values: map[string]string{
-			systemconfig.PlatformMaintenanceEnabledKey: "false", systemconfig.PlatformMaintenanceMessageKey: "系统维护中，请稍后再试",
+			systemconfig.PlatformMaintenanceEnabledKey: "false", systemconfig.PlatformMaintenanceMessageKey: "",
 		}}); err != nil {
 			t.Errorf("turn global maintenance off: %v", err)
 		}
@@ -42,5 +43,18 @@ func TestPublicConfigShowsGlobalMaintenancePostgres(t *testing.T) {
 	}
 	if platform.MaintenanceEnabled {
 		t.Fatal("global maintenance must not stop the platform tenant")
+	}
+
+	// 没有填写维护提示时按请求语言给默认提示。
+	if err := systemconfig.Config().SaveSettings(platformCtx, model.ConfigSaveInput{Values: map[string]string{systemconfig.PlatformMaintenanceMessageKey: ""}}); err != nil {
+		t.Fatal(err)
+	}
+	english := bizctx.WithValues(context.Background(), bizctx.Values{Language: string(i18n.EnUS)})
+	tenant, err = Service().PublicConfig(english, &model.TenantPublicConfigInput{TenantId: tenantID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !tenant.MaintenanceEnabled || tenant.MaintenanceMessage != i18n.Text(i18n.EnUS, systemconfig.DefaultMaintenanceMessageKey, nil) {
+		t.Fatalf("an unset maintenance message must fall back to the default in the request language, got %q", tenant.MaintenanceMessage)
 	}
 }

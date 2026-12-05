@@ -20,6 +20,7 @@ type TenantBackupRecord struct {
 	Size            any         //
 	Error           any         //
 	Remark          any         //
+	Language        any         // 发起数据导出的人的界面语言（zh-CN、en-US），导出包里的说明文件按这个语言生成；备份和归档用默认语言
 	CreatedBy       any         //
 	UpdatedBy       any         //
 	CreatedAt       *gtime.Time //

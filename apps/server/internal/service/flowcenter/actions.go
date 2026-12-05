@@ -137,7 +137,7 @@ func (s *Service) Act(ctx context.Context, in fm.ActionInput) error {
 				}
 				e = one(dao.FlowTask.Ctx(ctx).TX(tx).Where(do.FlowTask{TenantId: tenant, Id: task.Id, Status: "pending"}).Data(do.FlowTask{AssigneeId: target.Id, AssigneeName: userName(target)}).Update())
 				if e == nil {
-					e = notifyTx(ctx, tx, i, target.Id, "transfer_"+in.RequestKey, "转交给你的流程", i.Title+" · "+task.StepName)
+					e = notifyTx(ctx, tx, i, target.Id, "transfer_"+in.RequestKey, taskNotice("flow.inbox_transfer_title", i, task.StepName))
 				}
 				in.Comment = comment
 				break
@@ -155,7 +155,7 @@ func (s *Service) Act(ctx context.Context, in fm.ActionInput) error {
 				}
 				i.Status = "returned"
 				if e = persistInstanceTx(ctx, tx, i); e == nil {
-					e = notifyTx(ctx, tx, i, i.InitiatorId, "return_"+strconv.Itoa(i.Round), "流程已退回", i.Title+"："+in.Comment)
+					e = notifyTx(ctx, tx, i, i.InitiatorId, "return_"+strconv.Itoa(i.Round), returnedNotice(i, in.Comment))
 				}
 			case "approve":
 				m := dao.FlowTask.Ctx(ctx).TX(tx).Where(do.FlowTask{TenantId: tenant, InstanceId: i.Id, Round: i.Round, StepIndex: i.StepIndex, Kind: "approval"})
@@ -210,7 +210,7 @@ func (s *Service) Act(ctx context.Context, in fm.ActionInput) error {
 		if e != nil {
 			return e
 		}
-		return eventTx(ctx, tx, i, in.TaskID, in.Action, in.Comment, in.RequestKey, hash)
+		return eventTx(ctx, tx, i, in.TaskID, in.Action, in.Comment, nil, in.RequestKey, hash)
 	})
 }
 func remindInstanceTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, runtime fm.Runtime, overdue bool) error {
@@ -228,7 +228,7 @@ func remindInstanceTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, run
 			continue
 		}
 		key := fmt.Sprintf("remind_%d_%d", t.Id, time.Now().Unix()/60)
-		if e := notifyTx(ctx, tx, i, t.AssigneeId, key, "流程催办提醒", i.Title+" · "+t.StepName); e != nil {
+		if e := notifyTx(ctx, tx, i, t.AssigneeId, key, taskNotice("flow.inbox_remind_title", i, t.StepName)); e != nil {
 			return e
 		}
 		if e := one(dao.FlowTask.Ctx(ctx).TX(tx).Where(do.FlowTask{TenantId: i.TenantId, Id: t.Id, Status: "pending"}).Data(do.FlowTask{RemindedAt: gtime.Now()}).Update()); e != nil {

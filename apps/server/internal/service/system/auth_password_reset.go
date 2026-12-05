@@ -148,7 +148,7 @@ func (s *sAuth) SendPasswordResetCode(ctx context.Context, in model.AdminPasswor
 	if err := passwordreset.Reserve(ctx, subject); err != nil {
 		return nil, adminPasswordResetError(err)
 	}
-	result := &model.PasswordResetSendOutput{Message: passwordreset.SentMessage, RetryAfterSeconds: int(passwordreset.ResendInterval / time.Second)}
+	result := &model.PasswordResetSendOutput{Message: passwordreset.SentMessage(ctx), RetryAfterSeconds: int(passwordreset.ResendInterval / time.Second)}
 	account, err := findAdminPasswordResetAccount(ctx, tenant, username)
 	if err != nil {
 		return nil, err
@@ -236,7 +236,7 @@ func applyAdminPasswordResetTx(ctx context.Context, tx gdb.TX, tenant, username 
 		return err
 	}
 	return inbox.RecordSystemTx(ctx, tx, tenant, "system", "password-reset:"+strconv.FormatInt(utility.GenID(), 10), account.Id,
-		"登录密码已重置", "您的登录密码已通过找回密码重置，所有已登录的会话均已退出。如果不是您本人操作，请立即联系管理员。")
+		inbox.SystemText{TitleKey: "inbox.password_reset_title", ContentKey: "inbox.password_reset_content"})
 }
 
 // recordAdminPasswordResetAuditTx 写一条操作日志：记录谁、从哪里找回了密码，不记录验证码和密码。
@@ -245,8 +245,9 @@ func recordAdminPasswordResetAuditTx(ctx context.Context, tx gdb.TX, tenant stri
 	if err != nil {
 		return err
 	}
+	title, titleParams := OperationLogTitle("auth", "forgot-password")
 	_, err = dao.SysLog.Ctx(ctx).TX(tx).Data(do.SysLog{Id: utility.GenID(), TenantId: tenant, UserId: account.Id, Username: account.Username,
-		Title: "找回密码", Method: "POST", Url: "/admin/auth/forgot-password/reset", Ip: bizctx.ClientIP(ctx),
+		Title: title, TextParams: operationLogTitleParams(titleParams), Method: "POST", Url: "/admin/auth/forgot-password/reset", Ip: bizctx.ClientIP(ctx),
 		UserAgent: bizctx.Current(ctx).UserAgent, RequestBody: string(detail), Status: 1}).Insert()
 	if err != nil {
 		g.Log().Errorf(ctx, "写入找回密码操作日志失败 tenant=%s userId=%d", tenant, account.Id)

@@ -17,7 +17,6 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
 	"vogo/internal/tenancy"
-	"vogo/utility"
 )
 
 var identityStart sync.Once
@@ -59,7 +58,7 @@ func (s *sIdentitySource) processIdentitySyncWithReader(ctx context.Context, sou
 			return err
 		}
 		// Expired leases become failed. An interrupted directory read is never a complete snapshot.
-		if _, err := dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, Status: "running"}).WhereLT("lease_until", gtime.Now()).Data(do.AdminIdentitySyncRun{Status: "failed", ErrorMessage: "目录读取中断，请重新预览", FinishedAt: gtime.Now(), Snapshot: gjson.New(map[string]any{})}).Update(); err != nil {
+		if _, err := dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, Status: "running"}).WhereLT("lease_until", gtime.Now()).Data(do.AdminIdentitySyncRun{Status: "failed", ErrorMessage: "identity.run_read_interrupted", FinishedAt: gtime.Now(), Snapshot: gjson.New(map[string]any{})}).Update(); err != nil {
 			return err
 		}
 		running, err := dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, Status: "running"}).Count()
@@ -134,10 +133,10 @@ func (s *sIdentitySource) processIdentitySyncWithReader(ctx context.Context, sou
 			readErr = identityError("identity.config_changed_preview")
 		}
 		if readErr != nil {
-			if _, err = dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: tenant, Id: source.Id}).Data(do.AdminIdentitySource{LastError: "目录读取失败，请检查连接、应用权限或配置版本"}).Update(); err != nil {
+			if _, err = dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: tenant, Id: source.Id}).Data(do.AdminIdentitySource{LastError: "identity.run_read_failed"}).Update(); err != nil {
 				return err
 			}
-			return dbmodel.RequireOne(dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, Id: run.Id, Status: "running"}).Where("lease_until>clock_timestamp()").Data(do.AdminIdentitySyncRun{Status: "failed", ErrorMessage: "目录读取失败，请检查连接、应用权限或配置版本", FinishedAt: gtime.Now()}).Update())
+			return dbmodel.RequireOne(dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, Id: run.Id, Status: "running"}).Where("lease_until>clock_timestamp()").Data(do.AdminIdentitySyncRun{Status: "failed", ErrorMessage: "identity.run_read_failed", FinishedAt: gtime.Now()}).Update())
 		}
 		users, orgs, err := identityRowsTx(ctx, tx, source)
 		if err != nil {
@@ -159,7 +158,7 @@ func (s *sIdentitySource) processIdentitySyncWithReader(ctx context.Context, sou
 			return err
 		}
 		for _, item := range items {
-			if err = dbmodel.RequireOne(dao.AdminIdentitySyncItem.Ctx(ctx).TX(tx).Data(do.AdminIdentitySyncItem{Id: utility.GenID(), TenantId: tenant, RunId: run.Id, ObjectType: item.ObjectType, ExternalId: item.ExternalId, Name: item.Name, Action: item.Action, Reason: item.Reason}).Insert()); err != nil {
+			if err = dbmodel.RequireOne(dao.AdminIdentitySyncItem.Ctx(ctx).TX(tx).Data(identitySyncItemData(tenant, run.Id, item)).Insert()); err != nil {
 				return err
 			}
 		}
@@ -172,7 +171,7 @@ func (s *sIdentitySource) processIdentitySyncWithReader(ctx context.Context, sou
 		applyErr := tenancy.Service().WithTenantContext(finish, tenant, func(ctx context.Context, tx gdb.TX) error { return applyIdentityRunTx(ctx, tx, run.Id, true) })
 		if applyErr != nil {
 			return tenancy.Service().WithTenantContext(finish, tenant, func(ctx context.Context, tx gdb.TX) error {
-				_, err := dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, Id: run.Id, Status: "ready"}).Data(do.AdminIdentitySyncRun{ErrorMessage: "自动应用未完成，请检查变更预览后人工确认"}).Update()
+				_, err := dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, Id: run.Id, Status: "ready"}).Data(do.AdminIdentitySyncRun{ErrorMessage: "identity.run_auto_apply_incomplete"}).Update()
 				return err
 			})
 		}
@@ -198,7 +197,7 @@ func cleanupIdentityHistoryTx(ctx context.Context, tx gdb.TX, tenant string) err
 		return err
 	}
 	if len(expired) > 0 {
-		if _, err = dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, Status: "ready"}).WhereIn("id", expired).Data(do.AdminIdentitySyncRun{Status: "failed", Snapshot: gjson.New(map[string]any{}), ErrorMessage: "同步预览已过期，请重新生成"}).Update(); err != nil {
+		if _, err = dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, Status: "ready"}).WhereIn("id", expired).Data(do.AdminIdentitySyncRun{Status: "failed", Snapshot: gjson.New(map[string]any{}), ErrorMessage: "identity.preview_expired"}).Update(); err != nil {
 			return err
 		}
 	}

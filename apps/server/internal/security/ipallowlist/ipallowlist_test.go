@@ -3,6 +3,9 @@ package ipallowlist
 import (
 	"strings"
 	"testing"
+
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 )
 
 // 名单每行一个 IP 或网段；空名单不限制；IPv4 映射的 IPv6 地址按 IPv4 比较；格式错误的行报出行号。
@@ -73,5 +76,23 @@ func TestParseAcceptsTheSameAddressFormsAsTheAdminPage(t *testing.T) {
 	}
 	if _, err := Parse("203.0.113.0/24\n::ffff:203.0.113.1/120"); err == nil {
 		t.Error("an IPv4-mapped IPv6 network covering the same IPv4 network must count as a duplicate")
+	}
+}
+
+// 报错按编码创建，保存配置时原样返回给页面：行号、填写的内容作为参数，英文界面看到英文。
+func TestParseErrorsAreKeyedForTheRequestLanguage(t *testing.T) {
+	for text, want := range map[string]struct{ key, english string }{
+		"192.0.2.1\n # 只有备注":             {"ip_allowlist.address_missing", "Line 2 is missing an IP address or network."},
+		"10.0.0.300":                     {"ip_allowlist.entry_invalid", "Line 1 is not a valid IP address or network: 10.0.0.300"},
+		"203.0.113.0/24\n203.0.113.9/24": {"ip_allowlist.entry_duplicated", "Line 2 duplicates line 1: 203.0.113.0/24"},
+	} {
+		_, err := Parse(text)
+		message, ok := inputerror.Message(err)
+		if !ok || message.Key != want.key {
+			t.Fatalf("Parse(%q) error = %v, want the keyed error %s", text, err, want.key)
+		}
+		if got := i18n.Text(i18n.EnUS, message.Key, message.Params); got != want.english {
+			t.Errorf("Parse(%q) English = %q, want %q", text, got, want.english)
+		}
 	}
 }

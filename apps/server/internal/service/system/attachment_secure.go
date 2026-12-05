@@ -282,7 +282,7 @@ func encodeAttachmentObjectLocator(locator AttachmentObjectLocator) (string, err
 
 func decodeAttachmentObjectLocator(raw string) (AttachmentObjectLocator, error) {
 	if len(raw) == 0 || len(raw) > attachmentLocatorMaxBytes {
-		return AttachmentObjectLocator{}, gerror.New("附件存储定位快照无效")
+		return AttachmentObjectLocator{}, inputerror.Internal("attachment.locator_invalid")
 	}
 	var locator AttachmentObjectLocator
 	decoder := json.NewDecoder(strings.NewReader(raw))
@@ -291,7 +291,7 @@ func decodeAttachmentObjectLocator(raw string) (AttachmentObjectLocator, error) 
 		return AttachmentObjectLocator{}, err
 	}
 	if decoder.Decode(&struct{}{}) != io.EOF {
-		return AttachmentObjectLocator{}, gerror.New("附件存储定位快照无效")
+		return AttachmentObjectLocator{}, inputerror.Internal("attachment.locator_invalid")
 	}
 	if err := validateAttachmentObjectLocator(locator); err != nil {
 		return AttachmentObjectLocator{}, err

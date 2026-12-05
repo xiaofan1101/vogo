@@ -14,6 +14,8 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/i18n"
+	"vogo/internal/service/notification/inbox"
 )
 
 // Catalog is shared with the frontend so every displayed additional field has a
@@ -125,6 +127,25 @@ func SchemaFor(ctx context.Context, tx gdb.TX, tenantID, resource string) (Schem
 		rule.Apply = apply
 		schema[key] = rule
 	}
+	// setTranslated 用于存编码的文字列（系统写的原因、提示）：按查看人语言下看到的文字搜索，
+	// 用户填写的原文照常匹配；paramsColumn 是同一行的参数列（没有时为空），candidates 是这一列可能存的编码（nil 表示全部）。
+	inboxTextKeys := inbox.TextKeys
+	setTranslated := func(key, paramsColumn string, candidates func() []string) {
+		column := schema[key].Column
+		setApply(key, func(query *gdb.Model, value any) *gdb.Model {
+			var keys []string
+			if candidates != nil {
+				keys = candidates()
+			} else {
+				keys = i18n.Keys(nil)
+			}
+			condition, args := i18n.SearchCondition(ctx, column, paramsColumn, keys, value.(string))
+			if condition == "" {
+				return query
+			}
+			return query.Where(condition, args...)
+		})
+	}
 	switch resource {
 	case "user", "role":
 		now := time.Now()
@@ -185,12 +206,21 @@ func SchemaFor(ctx context.Context, tx gdb.TX, tenantID, resource string) (Schem
 				Where("menu_filter.tenant_id", tenantID).Where("menu_filter.menu_id", value))
 		})
 	case "memberNotice":
+		// 系统发出的会员消息（安全提醒）标题和正文存编码，按查看人语言下的文字搜索。
+		setTranslated("title", "n.text_params", inboxTextKeys)
+		setTranslated("content", "n.text_params", inboxTextKeys)
 		setColumn("recipientCount", "(SELECT COUNT(*) FROM tenant_member_notice_recipient filter_recipient WHERE filter_recipient.tenant_id=n.tenant_id AND filter_recipient.notice_id=n.id AND filter_recipient.deleted_at IS NULL)")
 		setColumn("readCount", "(SELECT COUNT(*) FROM tenant_member_notice_recipient filter_recipient WHERE filter_recipient.tenant_id=n.tenant_id AND filter_recipient.notice_id=n.id AND filter_recipient.deleted_at IS NULL AND filter_recipient.is_read=true)")
 	case "memberCheckin":
 		setColumn("username", "m.username")
 	case "smsLog":
 		setColumn("variables", "variables::text")
+		// 失败原因存编码和参数（短信服务商返回的原文放在参数里）。
+		setTranslated("error", "text_params", nil)
+	case "tenantBackup":
+		// 失败原因和自动归档的备注存编码；人工备份的备注是用户填写的内容，按原文匹配。
+		setTranslated("error", "", nil)
+		setTranslated("remark", "", nil)
 	case "taskConfiguration":
 		setColumn("environmentCode", "e.code")
 		setColumn("environmentName", "e.name")

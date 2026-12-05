@@ -85,6 +85,7 @@ func screenClaimedAlertEmailsTx(ctx context.Context, tx gdb.TX, tenantID string,
 	return deliverable, nil
 }
 
+// cancelClaimedAlertEventsTx 取消已领取的事件，reason 是取消原因的编码（alertmail.*Reason）。
 func cancelClaimedAlertEventsTx(ctx context.Context, tx gdb.TX, tenantID string, idSet map[int64]struct{}, reason string) error {
 	if len(idSet) == 0 {
 		return nil
@@ -95,7 +96,7 @@ func cancelClaimedAlertEventsTx(ctx context.Context, tx gdb.TX, tenantID string,
 	}
 	_, err := tx.Model(dao.JobAlertEvent.Table()).Ctx(ctx).
 		Where(do.JobAlertEvent{TenantId: tenantID, Status: alertStatusSending}).WhereIn("id", ids).
-		Data(do.JobAlertEvent{Status: alertStatusCancelled, ErrorMessage: reason}).Update()
+		Data(do.JobAlertEvent{Status: alertStatusCancelled, ErrorMessage: reason, TextParams: i18n.ParamsJSON(nil)}).Update()
 	return err
 }
 

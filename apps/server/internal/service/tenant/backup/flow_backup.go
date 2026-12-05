@@ -116,7 +116,8 @@ func prepareFlowRestore(tables map[string]json.RawMessage) error {
 		case "running", "returned", "blocked":
 			row["status"] = "cancelled"
 			row["ended_at"] = now
-			rowsByTable["flow_event"] = append(rowsByTable["flow_event"], map[string]interface{}{"id": utility.GenID(), "tenant_id": row["tenant_id"], "instance_id": row["id"], "task_id": 0, "actor_id": 0, "actor_name": "系统", "action": "restore_cancelled", "comment": "备份恢复后终止在途副本，防止重复审批和派发", "request_key": fm.SystemEventKey("restore", snapshot.StringFromJSON(row["id"])), "request_hash": "", "created_at": now})
+			// 系统写的记录：操作人留空（actor_id=0 读出时按查看人的语言显示为「系统」），意见存编码，读出时渲染。
+			rowsByTable["flow_event"] = append(rowsByTable["flow_event"], map[string]interface{}{"id": utility.GenID(), "tenant_id": row["tenant_id"], "instance_id": row["id"], "task_id": 0, "actor_id": 0, "actor_name": "", "action": "restore_cancelled", "comment": "backup.restore_flow_cancelled", "request_key": fm.SystemEventKey("restore", snapshot.StringFromJSON(row["id"])), "request_hash": "", "created_at": now})
 		}
 	}
 	for _, row := range rowsByTable["flow_task"] {

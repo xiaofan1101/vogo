@@ -15,6 +15,8 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/security/outboundhttp"
 	"vogo/internal/security/safelog"
@@ -38,7 +40,7 @@ func SendSMSWithChannel(ctx context.Context, prepared SmsPreparedSend, phone str
 	case notificationchannel.SMSProviderTencent:
 		return sendTencentSMSWithConfig(ctx, prepared, phone, channel, timeout)
 	}
-	return "", fmt.Errorf("短信服务商未配置")
+	return "", inputerror.Internal("sms.provider_not_configured")
 }
 
 // ValidateSmsProviderSend 检查模板和号码是否满足服务商的要求：阿里云要求模板 CODE 和签名，
@@ -81,13 +83,47 @@ func smsE164Phone(phone string) (string, error) {
 	return candidate, nil
 }
 
-// smsProviderCode 返回可以写进发送记录的服务商错误码。
-func smsProviderCode(code string) string {
+// 服务商在发送记录报错里的名称，作为报错文案的 provider 参数。
+var (
+	smsProviderNameHTTP    = i18n.M("sms.provider_name_http")
+	smsProviderNameAliyun  = i18n.M("sms.provider_name_aliyun")
+	smsProviderNameTencent = i18n.M("sms.provider_name_tencent")
+)
+
+// smsProviderCode 返回可以写进发送记录的服务商错误码，作为报错文案的 code 参数：
+// 格式不对的换成「无法识别的错误码」（按查看人的语言渲染），不把服务商返回的其他内容写进记录。
+func smsProviderCode(code string) any {
 	code = strings.TrimSpace(code)
 	if !smsProviderCodePattern.MatchString(code) {
-		return "无法识别的错误码"
+		return i18n.M("sms.provider_code_unrecognized")
 	}
 	return code
+}
+
+// smsSendFailed 是服务商明确拒绝发送的报错：code 是 smsProviderCode 处理过的错误码。
+func smsSendFailed(provider i18n.Message, code any) error {
+	return inputerror.Internal("sms.provider_send_failed", i18n.Params{"provider": provider, "code": code})
+}
+
+// smsSendFailedHTTP 是服务商返回非成功的 HTTP 状态、又没有可用错误码时的报错。
+func smsSendFailedHTTP(provider i18n.Message, status int) error {
+	return inputerror.Internal("sms.provider_send_failed_http", i18n.Params{"provider": provider, "status": status})
+}
+
+// smsProviderHTTPStatus 是服务商返回 5xx 的报错，调用方再标记为结果未确认。
+func smsProviderHTTPStatus(provider i18n.Message, status int) error {
+	return inputerror.Internal("sms.provider_http_status", i18n.Params{"provider": provider, "status": status})
+}
+
+// smsResultUnconfirmed 是服务商返回超时、内部错误类错误码的报错，调用方再标记为结果未确认。
+// code 取自预先列出的错误码，不是服务商的原文。
+func smsResultUnconfirmed(provider i18n.Message, code string) error {
+	return inputerror.Internal("sms.provider_result_unconfirmed", i18n.Params{"provider": provider, "code": code})
+}
+
+// smsProviderError 是只带服务商名称的发送报错（配置不完整、请求失败、响应无效等）。
+func smsProviderError(key string, provider i18n.Message) error {
+	return inputerror.Internal(key, i18n.Params{"provider": provider})
 }
 
 type smsDeliveryUnknownError struct {
@@ -116,7 +152,7 @@ func smsOutboundClient(ctx context.Context, rawURL string, timeout time.Duration
 		return nil, err
 	}
 	if err = policy.ValidateURL(ctx, rawURL); err != nil {
-		return nil, fmt.Errorf("SMS endpoint is unsafe")
+		return nil, inputerror.Internal("sms.endpoint_unsafe")
 	}
 	return outboundhttp.NewClient(policy, timeout), nil
 }
@@ -134,10 +170,11 @@ func readSMSResponse(response *http.Response) ([]byte, error) {
 	return body, nil
 }
 
-// SmsPublicError 是写入发送记录、展示给前端的错误：不带堆栈和 SQL，单行，最多 500 个字符。
-// 服务商的失败只记错误码，不记服务商返回的说明文字（其中可能带有请求参数）。
-func SmsPublicError(err error) string {
-	return safelog.PublicError(err, 500)
+// SmsPublicMessage 把发送报错转成写入发送记录的编码和参数（error、text_params 两列），读出时按查看人的语言渲染：
+// 不带堆栈和 SQL，第三方原文单行、最多 500 个字符。服务商的失败只记错误码，不记服务商返回的说明文字（其中可能带有请求参数）。
+// 没有报错时返回空编码和空参数。
+func SmsPublicMessage(err error) i18n.Message {
+	return safelog.PublicMessage(err, 500)
 }
 
 func sha256Hex(data []byte) string {

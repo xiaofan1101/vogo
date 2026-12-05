@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"vogo/internal/i18n"
 	"vogo/internal/model"
 )
 
@@ -108,7 +109,7 @@ func TestTencentSendSmsOutcomes(t *testing.T) {
 			if SmsDeliveryOutcomeUnknown(err) != test.unknown {
 				t.Fatalf("unknown = %v, want %v (%v)", SmsDeliveryOutcomeUnknown(err), test.unknown, err)
 			}
-			public := SmsPublicError(err)
+			public := smsRecordedErrorText(SmsPublicMessage(err), i18n.ZhCN)
 			if !strings.Contains(public, test.wantError) {
 				t.Fatalf("recorded error %q does not contain %q", public, test.wantError)
 			}

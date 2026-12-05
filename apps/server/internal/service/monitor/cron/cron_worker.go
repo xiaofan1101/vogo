@@ -11,6 +11,8 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	"vogo/internal/security/safelog"
 	"vogo/internal/tenancy"
 )
@@ -139,7 +141,7 @@ func (s *sCronEngine) executeCronRun(parent context.Context, run cronExecution) 
 	var runErr error
 	fn, ok := s.handler(run.InvokeTarget)
 	if !ok {
-		runErr = fmt.Errorf("未注册的任务函数")
+		runErr = inputerror.Internal("cron.handler_not_registered", i18n.Params{"target": run.InvokeTarget})
 	} else if runErr = validateCronInvocationScope(run.TenantId, run.InvokeTarget); runErr == nil {
 		// Recheck after committing the claim; configuration may have changed before
 		// this worker was scheduled. No external side effect precedes this check.
@@ -147,10 +149,11 @@ func (s *sCronEngine) executeCronRun(parent context.Context, run cronExecution) 
 			runErr = runCronHandlerWithLease(ctx, fn, 10*time.Second, func(ctx context.Context) error { return renewCronExecution(ctx, run) })
 		}
 	}
-	// 入库的错误会经任务列表和日志详情返回前端，只存 safelog.PublicError（不带堆栈和 SQL）；完整诊断只写服务端日志。
-	status, publicError := cronSucceeded, ""
+	// 入库的错误会经任务列表和日志详情返回前端，只存 safelog.PublicMessage 转成的编码和参数（不带堆栈和 SQL），
+	// 读出时按查看人的语言渲染；完整诊断只写服务端日志。
+	status, reason := cronSucceeded, i18n.Message{}
 	if runErr != nil {
-		status, publicError = cronFailed, safelog.PublicError(runErr, cronPublicErrorLimit)
+		status, reason = cronFailed, safelog.PublicMessage(runErr, cronPublicErrorLimit)
 		if ctx.Err() != nil || errors.Is(runErr, errCronLeaseLost) {
 			status = cronUnknown
 		}
@@ -158,16 +161,17 @@ func (s *sCronEngine) executeCronRun(parent context.Context, run cronExecution) 
 	}
 	finish, done := context.WithTimeout(context.WithoutCancel(parent), 10*time.Second)
 	defer done()
-	err := finishCronExecution(finish, run, status, publicError, time.Since(started).Milliseconds())
+	err := finishCronExecution(finish, run, status, reason, time.Since(started).Milliseconds())
 	if err != nil {
 		g.Log().Errorf(parent, "定时任务结果落库失败 id=%d error=%s", run.Id, safelog.DiagnosticError(err))
 	}
 }
 
-// cronPublicErrorLimit 是执行日志里错误文本的最大字符数，与队列、短信记录的错误一致。
+// cronPublicErrorLimit 是执行日志里错误原文（第三方返回的文字）的最大字符数，与队列、短信记录的错误一致。
 const cronPublicErrorLimit = 500
 
-func finishCronExecution(ctx context.Context, run cronExecution, status int, publicError string, duration int64) error {
+// finishCronExecution 写入执行结果；reason 是失败原因的编码和参数，成功时为空。
+func finishCronExecution(ctx context.Context, run cronExecution, status int, reason i18n.Message, duration int64) error {
 	return tenancy.Service().WithTenantContext(ctx, run.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		// Keep the same definition -> execution lock order as edit/claim. Include
 		// soft-deleted definitions so a concurrent edit cannot race finalization.
@@ -175,13 +179,13 @@ func finishCronExecution(ctx context.Context, run cronExecution, status int, pub
 			return err
 		}
 		result, err := tx.ExecContext(ctx, `UPDATE sys_cron_log l
-			SET status=$4,error=$5,duration=$6,finished_at=NOW(),lease_until=NULL
+			SET status=$4,error=$5,text_params=$6::jsonb,duration=$7,finished_at=NOW(),lease_until=NULL
 			WHERE l.tenant_id=$1 AND l.id=$2 AND l.lease_owner=$3 AND l.status=0 AND NOT l.cancel_requested
 			AND l.lease_until>clock_timestamp() AND l.timeout_at>clock_timestamp()
 			AND EXISTS (SELECT 1 FROM sys_cron c WHERE c.tenant_id=l.tenant_id AND c.id=l.task_id AND c.deleted_at IS NULL
 			AND c.definition_version=l.definition_version AND (l.trigger_kind<>'scheduled' OR c.status=1))
 			AND EXISTS (SELECT 1 FROM public.tenant t WHERE t.id=l.tenant_id AND t.status=1 AND t.deleted_at IS NULL)`,
-			run.TenantId, run.Id, run.LeaseOwner, status, publicError, duration)
+			run.TenantId, run.Id, run.LeaseOwner, status, reason.Key, i18n.ParamsJSON(reason.Params).MustToJsonString(), duration)
 		if err != nil {
 			return err
 		}
@@ -193,7 +197,7 @@ func finishCronExecution(ctx context.Context, run cronExecution, status int, pub
 		// became invalid. Do not publish a success or retryable failure then. If
 		// recovery already finalized this run, its result remains untouched.
 		return cronRequireOne(tx.ExecContext(ctx, `UPDATE sys_cron_log
-			SET status=5,error='租约或任务定义已失效，执行结果无法确认',duration=$4,finished_at=NOW(),lease_until=NULL
-			WHERE tenant_id=$1 AND id=$2 AND lease_owner=$3 AND status=0`, run.TenantId, run.Id, run.LeaseOwner, duration))
+			SET status=5,error=$5,text_params='{}'::jsonb,duration=$4,finished_at=NOW(),lease_until=NULL
+			WHERE tenant_id=$1 AND id=$2 AND lease_owner=$3 AND status=0`, run.TenantId, run.Id, run.LeaseOwner, duration, cronRunResultUnconfirmedKey))
 	})
 }

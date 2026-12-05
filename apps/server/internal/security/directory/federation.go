@@ -5,12 +5,13 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
 	"strings"
+
+	"vogo/internal/inputerror"
 )
 
 // Federation providers authenticate one person; they cannot enumerate a directory.
@@ -42,13 +43,13 @@ func (c Config) LoginOnly() bool { return slices.Contains([]string{"oauth2", "oi
 
 func (c Config) validateFederation() error {
 	if c.Federation == nil || c.AppID == "" || len(c.AppID) > 512 || len(c.Secret) > 32768 {
-		return errors.New("请填写协议配置与应用标识")
+		return inputerror.Invalid("directory.federation_required")
 	}
 	u, err := url.Parse(c.RedirectURL)
 	if err != nil || u.Hostname() == "" || u.User != nil || u.Fragment != "" || u.RawQuery != "" ||
 		!strings.HasSuffix(u.Path, "/auth/identity-callback") ||
 		(u.Scheme != "https" && !(u.Scheme == "http" && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1"))) {
-		return errors.New("回调地址必须是本站的 /auth/identity-callback 页面")
+		return inputerror.Invalid("directory.callback_url_invalid")
 	}
 	f := c.Federation
 	if c.Kind == "saml" {
@@ -56,42 +57,42 @@ func (c Config) validateFederation() error {
 	}
 	if c.Kind == "oidc" {
 		if _, err := secureURL(c.IssuerURL); err != nil {
-			return errors.New("请填写准确的 OIDC Issuer")
+			return inputerror.Invalid("directory.oidc_issuer_invalid")
 		}
 		if f.Fields.Subject != "" && f.Fields.Subject != "/sub" {
-			return errors.New("OIDC 稳定身份固定使用 sub")
+			return inputerror.Invalid("directory.oidc_subject_fixed")
 		}
 	} else if f.AuthorizationURL == "" || f.TokenURL == "" || f.UserInfoURL == "" || f.Fields.Subject == "" {
-		return errors.New("OAuth 2.0 需要授权、令牌、用户信息地址及稳定用户 ID 映射")
+		return inputerror.Invalid("directory.oauth2_endpoints_required")
 	}
 	for _, endpoint := range []string{f.AuthorizationURL, f.TokenURL, f.UserInfoURL, f.JWKSURL} {
 		if endpoint != "" {
 			if _, err := secureURL(endpoint); err != nil {
-				return errors.New("协议端点必须使用无查询参数的 HTTPS 地址")
+				return inputerror.Invalid("directory.endpoint_https_required")
 			}
 		}
 	}
 	if !slices.Contains([]string{"", "client_secret_basic", "client_secret_post", "none"}, f.TokenAuthMethod) {
-		return errors.New("不支持的客户端认证方式")
+		return inputerror.Invalid("directory.token_auth_method_unsupported")
 	}
 	if f.TokenAuthMethod != "none" && c.Secret == "" || f.TokenAuthMethod == "none" && c.Secret != "" {
-		return errors.New("客户端密钥与认证方式不匹配")
+		return inputerror.Invalid("directory.client_secret_mismatch")
 	}
 	if len(f.Scopes) > 32 {
-		return errors.New("Scope 数量过多")
+		return inputerror.Invalid("directory.scopes_too_many")
 	}
 	for _, scope := range f.Scopes {
 		if scope == "" || len(scope) > 256 || strings.IndexFunc(scope, func(r rune) bool { return r < 0x21 || r > 0x7e || r == '"' || r == '\\' }) >= 0 {
-			return errors.New("Scope 格式无效")
+			return inputerror.Invalid("directory.scope_invalid")
 		}
 	}
 	for _, path := range []string{f.Fields.Subject, f.Fields.Username, f.Fields.Name, f.Fields.Email, f.Fields.Phone, f.Fields.Groups, f.Fields.Active} {
 		if path != "" && (!strings.HasPrefix(path, "/") || len(path) > 512 || !validPointer(path)) {
-			return errors.New("字段映射需使用 JSON Pointer，例如 /sub 或 /data/id")
+			return inputerror.Invalid("directory.claim_pointer_invalid")
 		}
 	}
 	if f.Fields.Active != "" && f.Fields.ActiveValue == "" {
-		return errors.New("请填写启用状态对应值")
+		return inputerror.Invalid("directory.active_value_required")
 	}
 	return nil
 }

@@ -4,7 +4,6 @@ import (
 	"context"
 	"sort"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -13,9 +12,11 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
+	"vogo/internal/i18n"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/safelog"
 	"vogo/internal/service/alertmail"
 	notificationservice "vogo/internal/service/notification"
 	"vogo/internal/utility/tenantdispatch"
@@ -34,6 +35,19 @@ const (
 	// alertTenantDispatchBudget 是单个租户在一轮投递中开始新投递的时间窗口。用尽后把已领取未发送的事件
 	// 放回队列留给下一轮；单次投递仍受 jobCenter.alert.timeoutSeconds 约束。
 	alertTenantDispatchBudget = 15 * time.Second
+	// maxAlertErrorRunes 是投递失败原因里第三方原文（不翻译的报错文字）的字符上限，写入和读出都按它截断或替换。
+	maxAlertErrorRunes = 256
+)
+
+// 写进 job_alert_event.error_message 的系统原因：存编码（没有参数），读出时按查看人的语言渲染（见 alertEventErrorText）。
+const (
+	alertReasonSendingInterrupted = "job.alert_sending_interrupted"
+	alertReasonStaleCancelled     = "job.alert_stale_cancelled"
+	alertReasonCancelledByAdmin   = "job.alert_cancelled_by_admin"
+	alertReasonRuleDisabled       = "job.alert_rule_disabled"
+	alertReasonRuleDeleted        = "job.alert_rule_deleted"
+	alertReasonReceiverRemoved    = "job.alert_receiver_removed"
+	alertReasonDeliveryFailed     = "job.alert_delivery_failed"
 )
 
 type alertRuntimeConfig struct {
@@ -109,12 +123,13 @@ func buildClaimAlertEventsSQL() string {
 	`
 }
 
+// alertDeliveryState 是一次投递后的状态。ErrorMessage 是失败原因的编码和参数，分别写进 error_message 和 text_params。
 type alertDeliveryState struct {
 	Status       string
 	RetryCount   int
 	ScheduledAt  time.Time
 	SentAt       *time.Time
-	ErrorMessage string
+	ErrorMessage i18n.Message
 	Terminal     bool
 }
 
@@ -148,13 +163,12 @@ func nextAlertDeliveryState(currentRetryCount int, deliveryErr error, now time.T
 	}
 }
 
-func sanitizeAlertDeliveryError(err error) string {
-	message := "告警发送失败"
-	if err != nil {
-		candidate := strings.TrimSpace(err.Error())
-		if candidate != "" && len(candidate) <= 256 && !strings.ContainsAny(candidate, "\r\n") {
-			message = candidate
-		}
+// sanitizeAlertDeliveryError 把投递失败转成可写进表的原因：按编码创建的报错存编码和参数，第三方原文去敏、截断后
+// 作为不翻译的参数，数据库错误换成通用提示（见 safelog.PublicMessage）；没有可显示的内容时用通用的「告警发送失败」。
+func sanitizeAlertDeliveryError(err error) i18n.Message {
+	message := safelog.PublicMessage(err, maxAlertErrorRunes)
+	if message.Key == "" || (message.Key == safelog.RawTextKey && message.Params["text"] == "") {
+		return i18n.M(alertReasonDeliveryFailed)
 	}
 	return message
 }
@@ -230,9 +244,10 @@ func (s *Service) claimAlertEvents(ctx context.Context, tenantID string, config 
 		if _, err := tx.ExecContext(tenantCtx, `UPDATE job_alert_event
 			SET status='failed',retry_count=retry_count+1,
 				scheduled_at=NOW()+(LEAST($4, $5*POWER(2,retry_count)) * INTERVAL '1 second'),
-				error_message='告警发送进程中断，等待重试',updated_at=NOW()
+				error_message=$6,text_params='{}'::jsonb,updated_at=NOW()
 			WHERE tenant_id=$1 AND status='sending' AND updated_at<NOW()-($2*INTERVAL '1 second')
-			AND retry_count<$3 AND deleted_at IS NULL`, tenantID, staleAfterSeconds, config.MaxAttempts, config.MaxRetrySeconds, config.BaseRetrySeconds); err != nil {
+			AND retry_count<$3 AND deleted_at IS NULL`, tenantID, staleAfterSeconds, config.MaxAttempts, config.MaxRetrySeconds, config.BaseRetrySeconds,
+			alertReasonSendingInterrupted); err != nil {
 			return err
 		}
 		if err := alertmail.LockTenantBudgetTx(tenantCtx, tx, tenantID); err != nil {
@@ -277,27 +292,28 @@ func deliverAlertEvent(ctx context.Context, event entity.JobAlertEvent, config a
 	}
 	event.Receiver = receiver
 	if !alertReceiverMatchesChannel(event.Channel, event.Receiver) {
-		return gerror.New("告警渠道或接收人无效")
+		return internalError("job.alert_target_invalid")
 	}
 	switch event.Channel {
 	case alertChannelInbox:
 		userID, _ := strconv.ParseInt(event.Receiver, 10, 64)
-		return notificationservice.Notice().RecordSystemInbox(ctx, event.TenantId, "task", "job-alert:"+strconv.FormatInt(event.Id, 10), userID, "任务执行告警", alertMessageFromEvent(event).body("\n"))
+		return notificationservice.Notice().RecordSystemInbox(ctx, event.TenantId, "task", "job-alert:"+strconv.FormatInt(event.Id, 10), userID, alertMessageFromEvent(event).inboxText())
 	case alertChannelEmail:
 		return sendSMTPAlert(ctx, event, config)
 	case alertChannelWebhook:
 		return sendWebhookAlert(ctx, event, config)
 	default:
-		return gerror.New("不支持的告警渠道")
+		return internalError("job.alert_channel_unsupported")
 	}
 }
 
 func (s *Service) updateAlertDeliveryState(ctx context.Context, tenantID string, event entity.JobAlertEvent, state alertDeliveryState) error {
 	return s.withTenant(ctx, tenantID, func(tenantCtx context.Context, tx gdb.TX) error {
 		result, err := tx.ExecContext(tenantCtx, `UPDATE job_alert_event
-			SET status=$4,retry_count=$5,scheduled_at=$6,sent_at=$7,error_message=$8,updated_at=NOW()
+			SET status=$4,retry_count=$5,scheduled_at=$6,sent_at=$7,error_message=$8,text_params=$9::jsonb,updated_at=NOW()
 			WHERE tenant_id=$1 AND id=$2 AND status='sending' AND retry_count=$3 AND deleted_at IS NULL`,
-			tenantID, event.Id, event.RetryCount, state.Status, state.RetryCount, gtime.New(state.ScheduledAt), state.SentAt, state.ErrorMessage)
+			tenantID, event.Id, event.RetryCount, state.Status, state.RetryCount, gtime.New(state.ScheduledAt), state.SentAt,
+			state.ErrorMessage.Key, i18n.ParamsJSON(state.ErrorMessage.Params).MustToJsonString())
 		if err != nil {
 			return err
 		}

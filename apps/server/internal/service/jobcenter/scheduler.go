@@ -19,7 +19,12 @@ import (
 	"vogo/utility"
 )
 
-const executionTimeoutError = "execution timeout exceeded"
+// 系统写进执行、分片和尝试 error_message 的原因存 job 领域的编码，读出时按查看人的语言渲染（见 executionErrorText）；
+// 同一列还存 Agent 上报的错误和管理员填写的取消原因，这些没有登记，按原样显示。
+const (
+	executionTimeoutError   = "job.reason_execution_timeout"
+	agentLeaseExpiredReason = "job.reason_agent_lease_expired"
+)
 
 // Start validates runtime configuration before starting the horizontally safe
 // scheduler. Due jobs and expired leases are claimed with row locks per tenant.
@@ -281,8 +286,8 @@ func (s *Service) recoverExpiredAttemptTx(ctx context.Context, tx gdb.TX, tenant
 	}
 	finished := gtime.New(finishedAt)
 	if _, err := tx.ExecContext(ctx, `UPDATE job_execution_attempt SET status=$3,retryable=$4,finished_at=$5,
-		lease_expires_at=NULL,error_message=CASE WHEN error_message='' THEN 'agent lease expired' ELSE error_message END,updated_at=NOW()
-		WHERE tenant_id=$1 AND id=$2`, tenantID, attempt.Id, terminalStatus, retryable, finishedAt); err != nil {
+		lease_expires_at=NULL,error_message=CASE WHEN error_message='' THEN $6::text ELSE error_message END,updated_at=NOW()
+		WHERE tenant_id=$1 AND id=$2`, tenantID, attempt.Id, terminalStatus, retryable, finishedAt, agentLeaseExpiredReason); err != nil {
 		return err
 	}
 	var execution entity.JobExecution
@@ -308,20 +313,20 @@ func (s *Service) recoverExpiredAttemptTx(ctx context.Context, tx gdb.TX, tenant
 		}
 		if _, err := tx.Model(dao.JobExecutionShard.Table()).Ctx(ctx).Where(do.JobExecutionShard{Id: attempt.ShardId, TenantId: tenantID}).Data(do.JobExecutionShard{
 			Status: jobmodel.ExecutionStatusQueued, CurrentAttempt: attempt.AttemptNo + 1, PreferredAgentId: retryPreferredAgentID,
-			AssignedAgentId: 0, ErrorMessage: "agent lease expired",
+			AssignedAgentId: 0, ErrorMessage: agentLeaseExpiredReason,
 		}).Update(); err != nil {
 			return err
 		}
 		_, err = tx.ExecContext(ctx, `UPDATE job_execution SET status='queued',timeout_at=NULL,error_message=$3,updated_at=NOW()
-			WHERE tenant_id=$1 AND id=$2`, tenantID, execution.Id, "agent lease expired")
+			WHERE tenant_id=$1 AND id=$2`, tenantID, execution.Id, agentLeaseExpiredReason)
 		return err
 	}
 	if _, err := tx.Model(dao.JobExecutionShard.Table()).Ctx(ctx).Where(do.JobExecutionShard{Id: attempt.ShardId, TenantId: tenantID}).Data(do.JobExecutionShard{
-		Status: terminalStatus, ErrorMessage: "agent lease expired", FinishedAt: finished,
+		Status: terminalStatus, ErrorMessage: agentLeaseExpiredReason, FinishedAt: finished,
 	}).Update(); err != nil {
 		return err
 	}
-	_, _, err := s.finalizeTerminalExecution(ctx, tx, tenantID, execution.Id, "agent lease expired", finishedAt)
+	_, _, err := s.finalizeTerminalExecution(ctx, tx, tenantID, execution.Id, agentLeaseExpiredReason, finishedAt)
 	return err
 }
 

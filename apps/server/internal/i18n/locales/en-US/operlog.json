@@ -1,4 +1,19 @@
 {
+  "operlog.actions.clean": "Clear",
+  "operlog.actions.delete": "Delete",
+  "operlog.actions.edit": "Create/Edit",
+  "operlog.actions.forgot-password": "Password recovery",
+  "operlog.actions.kick": "Force sign-out",
+  "operlog.actions.list": "List",
+  "operlog.actions.login": "Sign in",
+  "operlog.actions.logout": "Sign out",
+  "operlog.actions.permissions": "Change permissions",
+  "operlog.actions.preview": "Check before restore/permanent deletion",
+  "operlog.actions.purge": "Permanently delete data",
+  "operlog.actions.refresh": "Refresh token",
+  "operlog.actions.restore": "Restore deleted data",
+  "operlog.actions.status": "Change status",
+  "operlog.actions.upload": "Upload",
   "operlog.modules.agent-manager": "Agent manager",
   "operlog.modules.attachment": "Files",
   "operlog.modules.auth": "Sign-in",
@@ -8,6 +23,7 @@
   "operlog.modules.cron": "Scheduled tasks",
   "operlog.modules.dashboard": "Dashboard",
   "operlog.modules.data-export": "Data export",
+  "operlog.modules.deleted-data": "Deleted data",
   "operlog.modules.dept": "Departments",
   "operlog.modules.dict-data": "Dictionary data",
   "operlog.modules.dict-type": "Dictionary types",
@@ -22,6 +38,7 @@
   "operlog.modules.menu": "Menus",
   "operlog.modules.monitor": "Monitoring and alerts",
   "operlog.modules.notice": "Messages and notices",
+  "operlog.modules.notification-center": "Notification center",
   "operlog.modules.online": "Online users",
   "operlog.modules.open-api": "API management",
   "operlog.modules.oper-log": "Operation logs",
@@ -32,5 +49,6 @@
   "operlog.modules.sms": "SMS",
   "operlog.modules.storage-config": "Storage",
   "operlog.modules.subscription": "My plan",
-  "operlog.modules.user": "Users"
+  "operlog.modules.user": "Users",
+  "operlog.title": "{module} - {action}"
 }

@@ -2,8 +2,10 @@
   "common.batch_limit": "单次批量操作最多支持 100 项",
   "common.created_from_invalid": "开始时间格式无效",
   "common.created_to_invalid": "结束时间格式无效",
+  "common.database_error": "数据库操作失败，详见服务端日志",
   "common.email_invalid": "邮箱格式不正确",
   "common.email_too_long": "邮箱不能超过160个字符",
+  "common.errors_joined": "{errors}",
   "common.filters_too_long": "筛选条件不能超过 8192 个字符",
   "common.internal_error": "系统内部错误，请稍后重试",
   "common.keyword_too_long": "搜索关键字不能超过 100 个字符",
@@ -21,6 +23,7 @@
   "common.status_required": "状态不能为空",
   "common.tenant_id_required": "租户ID不能为空",
   "common.tenant_id_too_long": "租户 ID 不能超过 32 个字符",
+  "common.text": "{text}",
   "common.too_frequent": "操作过于频繁，请稍后再试",
   "common.untrusted_origin": "跨域来源不受信任"
 }

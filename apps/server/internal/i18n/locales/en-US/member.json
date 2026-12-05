@@ -164,6 +164,8 @@
   "member.points_insufficient": "The member points are insufficient.",
   "member.points_min_negative": "The minimum points cannot be less than 0.",
   "member.points_out_of_range": "The member points would exceed the allowed range.",
+  "member.points_reason_checkin": "Daily check-in reward",
+  "member.points_reason_data_cleared": "Points cleared when personal data was removed after the deleted-member retention period",
   "member.points_request_id_invalid": "The idempotency key must be 16 to 64 letters, digits, underscores, or hyphens.",
   "member.points_request_id_required": "Provide an idempotency key for the adjustment.",
   "member.points_request_id_too_long": "The idempotency key cannot exceed 64 characters.",

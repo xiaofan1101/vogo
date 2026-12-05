@@ -40,11 +40,10 @@ func isObservabilityKey(key string) bool {
 	return slices.Contains(observabilitySettingKeys, key)
 }
 
+// checkMetricsAddress、checkTracingEndpoint 的报错是 observability 按编码创建的提示，原样返回。
 func checkMetricsAddress(value string) error {
-	if _, err := observability.ValidateMetricsAddress(value); err != nil {
-		return inputerror.Invalid(err.Error())
-	}
-	return nil
+	_, err := observability.ValidateMetricsAddress(value)
+	return err
 }
 
 func checkMetricsToken(value string) error {
@@ -55,10 +54,7 @@ func checkMetricsToken(value string) error {
 }
 
 func checkTracingEndpoint(value string) error {
-	if err := observability.ValidateTracingEndpoint(value); err != nil {
-		return inputerror.Invalid(err.Error())
-	}
-	return nil
+	return observability.ValidateTracingEndpoint(value)
 }
 
 // ObservabilitySettings 读取平台的监控配置（没有保存过的用定义里的默认值），令牌解密成明文。
@@ -119,10 +115,7 @@ func (s *sConfig) checkObservabilitySettings(ctx context.Context, tenant string,
 	for key, value := range in.Values {
 		applySubmittedObservabilityValue(&settings, key, value)
 	}
-	if err := settings.Validate(); err != nil {
-		return inputerror.Invalid(err.Error())
-	}
-	return nil
+	return settings.Validate()
 }
 
 // applySubmittedObservabilityValue 把本次提交的一项（明文）放进设置；单项格式已由定义校验过。

@@ -36,6 +36,7 @@ type JobAlertEventColumns struct {
 	ScheduledAt  string //
 	SentAt       string //
 	ErrorMessage string //
+	TextParams   string // error_message 的参数：系统写的原因和失败原因存翻译编码，读出时按查看人的语言渲染
 	CreatedBy    string //
 	UpdatedBy    string //
 	DeletedBy    string //
@@ -61,6 +62,7 @@ var jobAlertEventColumns = JobAlertEventColumns{
 	ScheduledAt:  "scheduled_at",
 	SentAt:       "sent_at",
 	ErrorMessage: "error_message",
+	TextParams:   "text_params",
 	CreatedBy:    "created_by",
 	UpdatedBy:    "updated_by",
 	DeletedBy:    "deleted_by",

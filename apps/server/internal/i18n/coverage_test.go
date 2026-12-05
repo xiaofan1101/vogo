@@ -27,8 +27,8 @@ var keyPattern = regexp.MustCompile(`^[a-z][a-z0-9_]*\.[A-Za-z0-9_.-]+$`)
 var keyFamilies = []string{
 	// 系统配置：配置项名称和说明、分组标题、选项名称，由 service/system/config 的测试检查每项都登记了。
 	"config.items.", "config.groups.", "config.options.",
-	// 操作日志模块名：按模块拼编码。
-	"operlog.modules.",
+	// 操作日志标题里的模块名和操作名：按路由的第一段、最后一段拼编码，没有登记的显示路由原文。
+	"operlog.modules.", "operlog.actions.",
 	// 内置开放 API 的默认名称和所属服务名：按接口编码、服务拼编码，由 service/system 的测试检查每个都登记了。
 	"openapi.apis.", "openapi.services.",
 }
@@ -50,6 +50,8 @@ type messageCall struct {
 var directMessageCalls = []messageCall{
 	{"vogo/internal/inputerror", "New", 1},
 	{"vogo/internal/inputerror", "Invalid", 0},
+	{"vogo/internal/inputerror", "Internal", 0},
+	{"vogo/internal/inputerror", "Wrap", 1},
 	{"vogo/internal/i18n", "T", 1},
 	{"vogo/internal/i18n", "Text", 1},
 	{"vogo/internal/i18n", "M", 0},
@@ -66,6 +68,7 @@ var directMessageCalls = []messageCall{
 // keyCalls 是参数必须是编码（不能是中文原文）的函数。
 var keyCalls = map[string]bool{
 	"vogo/internal/inputerror.New": true, "vogo/internal/inputerror.Invalid": true,
+	"vogo/internal/inputerror.Internal": true, "vogo/internal/inputerror.Wrap": true,
 	"vogo/internal/i18n.T": true, "vogo/internal/i18n.Text": true, "vogo/internal/i18n.M": true,
 }
 
@@ -263,6 +266,7 @@ type coverage struct {
 	keys      []finding // 必须登记在翻译表里的编码
 	legacy    []finding // 直接写的中文提示
 	noMessage []finding // 没写提示的校验规则
+	errorText []finding // 把报错原文（err.Error()）当提示或编码传入
 	literals  map[string]bool
 }
 
@@ -291,6 +295,10 @@ func (scan *sourceScan) collect() coverage {
 						return true
 					}
 					position := scan.fset.Position(n.Args[arg].Pos()).String()
+					if isErrorText(n.Args[arg]) {
+						result.errorText = append(result.errorText, finding{pkg.path, position, callee})
+						return true
+					}
 					if value, ok := scan.constString(pkg, file, n.Args[arg], 0); ok {
 						switch {
 						case hanText.MatchString(value):
@@ -372,6 +380,11 @@ func TestCodeUsesRegisteredKeysAndLegacyTextOnlyShrinks(t *testing.T) {
 			t.Errorf("%s: 编码 %q 没有登记在翻译表里", f.position, f.text)
 		}
 	}
+	// 报错原文不是编码：按编码查不到时原样返回，英文界面也会收到中文，reason 为空。底层包要返回按编码创建的报错，
+	// 调用方原样返回或把 inputerror.Message 的结果作为参数。
+	for _, f := range result.errorText {
+		t.Errorf("%s: %s 的提示参数是报错原文（err.Error()），应改为按编码创建的报错", f.position, f.text)
+	}
 	compareCounts(t, "直接写中文的提示", countByPackage(result.legacy), legacyMessages, result.legacy)
 	compareCounts(t, "没写提示编码的校验规则", countByPackage(result.noMessage), rulesWithoutMessage, result.noMessage)
 }
@@ -418,4 +431,22 @@ func TestCatalogHasNoUnusedKeys(t *testing.T) {
 		}
 		t.Errorf("翻译表里的编码 %s 没有被代码用到", key)
 	}
+}
+
+// isErrorText 判断表达式是否为 x.Error() 调用。校验结果的 FirstError().Error() 是校验标签里写的提示编码，不算原文。
+func isErrorText(expr ast.Expr) bool {
+	call, ok := expr.(*ast.CallExpr)
+	if !ok || len(call.Args) != 0 {
+		return false
+	}
+	selector, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok || selector.Sel.Name != "Error" {
+		return false
+	}
+	if inner, ok := selector.X.(*ast.CallExpr); ok {
+		if innerSelector, ok := inner.Fun.(*ast.SelectorExpr); ok && innerSelector.Sel.Name == "FirstError" {
+			return false
+		}
+	}
+	return true
 }

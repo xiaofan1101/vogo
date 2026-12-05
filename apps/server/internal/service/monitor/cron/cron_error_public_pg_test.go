@@ -14,7 +14,7 @@ import (
 )
 
 // 修复前执行失败的错误按 DiagnosticError（%+v）原样入库，再经列表和日志详情返回前端：
-// 数据库错误带完整 SQL 和数值参数，gerror 还带 Go 堆栈和构建机路径。现在入库的是前端可见的单行文本，完整诊断只写服务端日志。
+// 数据库错误带完整 SQL 和数值参数，gerror 还带 Go 堆栈和构建机路径。现在入库的是通用原因的编码，完整诊断只写服务端日志。
 func TestCronFailureStoresAPublicErrorPostgres(t *testing.T) {
 	ctx, tenant, id, handler := newCronQueueFixture(t)
 	engine := &sCronEngine{registry: map[string]CronFunc{handler: func(context.Context) error {
@@ -40,8 +40,8 @@ func TestCronFailureStoresAPublicErrorPostgres(t *testing.T) {
 		stored = value.String()
 		return err
 	})
-	if stored != safelog.DatabaseErrorMessage {
-		t.Fatalf("stored cron error = %q, want %q", stored, safelog.DatabaseErrorMessage)
+	if stored != safelog.DatabaseErrorKey {
+		t.Fatalf("stored cron error = %q, want %q", stored, safelog.DatabaseErrorKey)
 	}
 	for _, leaked := range []string{"SELECT", "4242", "Stack", ".go:"} {
 		if strings.Contains(stored, leaked) {

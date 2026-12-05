@@ -16,6 +16,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/i18n"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	systemservice "vogo/internal/service/system"
@@ -40,7 +41,7 @@ func TestExportRetryUsesTheCurrentSessionPostgres(t *testing.T) {
 		id := utility.GenID()
 		stale := exportTaskEnvelope{ActorUserId: f.Actor, ActorSessionVersion: version - 1, Filters: map[string]any{}}
 		if _, err := dao.SysExportTask.Ctx(ctx).TX(tx).Data(do.SysExportTask{Id: id, TenantId: consts.DefaultTenantId, ExportType: "user",
-			Query: gjson.New(stale), Status: "failed", Error: "登录状态已失效", StartedAt: gtime.Now(), FinishedAt: gtime.Now(), CreatedBy: f.Actor}).Insert(); err != nil {
+			Query: gjson.New(stale), Status: "failed", Error: "export.login_expired", StartedAt: gtime.Now(), FinishedAt: gtime.Now(), CreatedBy: f.Actor}).Insert(); err != nil {
 			return err
 		}
 		if err := ExportTask().Retry(ctx, id, version); err != nil {
@@ -62,7 +63,7 @@ func TestExportRetryUsesTheCurrentSessionPostgres(t *testing.T) {
 	})
 }
 
-// 失败原因只保存可以给用户看的说明，堆栈和 SQL 只进服务端日志；很长的原因不会被截坏中文导致保存失败。
+// 失败原因只保存可以给用户看的说明（编码和参数），堆栈和 SQL 只进服务端日志；很长的原因不会被截坏中文导致保存失败。
 func TestExportFailureReasonIsSafeForUsersPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		internal := utility.GenID()
@@ -81,17 +82,20 @@ func TestExportFailureReasonIsSafeForUsersPostgres(t *testing.T) {
 		if err := ExportTask().failClaimed(ctx, task, exportTaskInputError(strings.Repeat("导", 600))); err != nil {
 			return err
 		}
-		reasons, err := dao.SysExportTask.Ctx(ctx).TX(tx).WhereIn("id", []int64{internal, long}).OrderAsc("id").Fields("id,error").All()
+		reasons, err := dao.SysExportTask.Ctx(ctx).TX(tx).WhereIn("id", []int64{internal, long}).Fields("id,error,text_params::text AS text_params").All()
 		if err != nil {
 			return err
 		}
 		for _, row := range reasons {
-			reason := row["error"].String()
+			reason := i18n.Stored(ctx, row["error"].String(), row["text_params"].String())
 			if strings.Contains(reason, "SELECT") || strings.Contains(reason, ".go:") {
 				return fmt.Errorf("internal details must not be shown to users, got %q", reason)
 			}
-			if !utf8.ValidString(reason) || len(reason) > 1000 {
+			if !utf8.ValidString(reason) || len(reason) > 2000 {
 				return fmt.Errorf("the saved reason must be short valid text, got %d bytes", len(reason))
+			}
+			if row["id"].Int64() == internal && row["error"].String() != "export.failed_retry_later" {
+				return fmt.Errorf("internal errors must be saved as the generic reason, got %q", row["error"].String())
 			}
 		}
 		return nil

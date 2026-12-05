@@ -1,0 +1,7 @@
+{
+  "ip_allowlist.address_missing": "Line {line} is missing an IP address or network.",
+  "ip_allowlist.entry_duplicated": "Line {line} duplicates line {first}: {entry}",
+  "ip_allowlist.entry_invalid": "Line {line} is not a valid IP address or network: {entry}",
+  "ip_allowlist.note_too_long": "The note on line {line} cannot exceed {max} characters.",
+  "ip_allowlist.too_many_entries": "You can enter at most {max} IP addresses or networks."
+}

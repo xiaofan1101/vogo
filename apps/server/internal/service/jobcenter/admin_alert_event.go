@@ -2,6 +2,7 @@ package jobcenter
 
 import (
 	"context"
+	"fmt"
 	"net/url"
 	"slices"
 	"strings"
@@ -9,9 +10,11 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
+	"vogo/internal/i18n"
 	"vogo/internal/model/do"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/safelog"
 )
 
 func (s *Service) AlertEventList(ctx context.Context, input jobmodel.AlertEventListInput) (*jobmodel.AlertEventListOutput, error) {
@@ -60,11 +63,12 @@ func (s *Service) AlertEventList(ctx context.Context, input jobmodel.AlertEventL
 		ScheduledAt  string `json:"scheduled_at"`
 		SentAt       string `json:"sent_at"`
 		ErrorMessage string `json:"error_message"`
+		TextParams   string `json:"text_params"`
 		CreatedAt    string `json:"created_at"`
 	}
 	err = model.Fields(`event.id,event.rule_id,COALESCE(rule.name,'') AS rule_name,event.job_id,e.job_code,e.job_name,
 		event.execution_id,event.event_type,event.channel,event.receiver,event.status,event.retry_count,event.scheduled_at,
-		event.sent_at,event.error_message,event.created_at`).
+		event.sent_at,event.error_message,event.text_params,event.created_at`).
 		Order("event.created_at DESC,event.id DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows)
 	if err != nil {
 		return nil, err
@@ -86,7 +90,7 @@ func (s *Service) AlertEventList(ctx context.Context, input jobmodel.AlertEventL
 			Id: row.Id, RuleId: row.RuleId, RuleName: row.RuleName, JobId: row.JobId, JobCode: row.JobCode, JobName: row.JobName,
 			ExecutionId: row.ExecutionId, EventType: row.EventType, Channel: row.Channel, Receiver: receiver,
 			Status: row.Status, RetryCount: row.RetryCount, ScheduledAt: row.ScheduledAt, SentAt: row.SentAt,
-			ErrorMessage: safeAlertEventError(row.ErrorMessage), CreatedAt: row.CreatedAt,
+			ErrorMessage: alertEventErrorText(ctx, row.ErrorMessage, row.TextParams), CreatedAt: row.CreatedAt,
 		})
 	}
 	return &jobmodel.AlertEventListOutput{Items: items, Total: total}, nil
@@ -135,7 +139,7 @@ func (s *Service) AlertEventRetry(ctx context.Context, id int64) error {
 	}
 	result, err := dao.JobAlertEvent.Ctx(ctx).
 		Where(do.JobAlertEvent{Id: id, TenantId: tenantId, Status: alertStatusFailed}).
-		Data(do.JobAlertEvent{Status: alertStatusQueued, RetryCount: 0, ScheduledAt: gtime.Now(), ErrorMessage: "", UpdatedBy: userIdFromContext(ctx)}).Update()
+		Data(do.JobAlertEvent{Status: alertStatusQueued, RetryCount: 0, ScheduledAt: gtime.Now(), ErrorMessage: "", TextParams: i18n.ParamsJSON(nil), UpdatedBy: userIdFromContext(ctx)}).Update()
 	if err != nil {
 		return err
 	}
@@ -170,7 +174,7 @@ func (s *Service) AlertEventCancel(ctx context.Context, id int64) error {
 	}
 	result, err := dao.JobAlertEvent.Ctx(ctx).
 		Where(do.JobAlertEvent{Id: id, TenantId: tenantId}).WhereIn("status", []string{alertStatusQueued, alertStatusSending}).
-		Data(do.JobAlertEvent{Status: alertStatusCancelled, ErrorMessage: "已由管理员取消", UpdatedBy: userIdFromContext(ctx)}).Update()
+		Data(do.JobAlertEvent{Status: alertStatusCancelled, ErrorMessage: alertReasonCancelledByAdmin, TextParams: i18n.ParamsJSON(nil), UpdatedBy: userIdFromContext(ctx)}).Update()
 	if err != nil {
 		return err
 	}
@@ -204,19 +208,56 @@ func displayAlertEventReceiver(key []byte, tenantId string, eventId int64, chann
 	return "***", nil
 }
 
-func safeAlertEventError(message string) string {
-	message = strings.TrimSpace(message)
-	if message == "" {
+// alertEventErrorText 按查看人的语言渲染投递记录的原因：error_message 存编码，text_params 存参数。
+// 系统原因是登记过的编码，照常渲染；其中不翻译的原文（第三方报错、没登记的值）过长、多行或可能带地址、凭据时，
+// 整条换成「告警发送失败」，不把这类文字返回给页面。
+func alertEventErrorText(ctx context.Context, key, rawParams string) string {
+	key = strings.TrimSpace(key)
+	if key == "" {
 		return ""
 	}
-	lower := strings.ToLower(message)
-	if len([]byte(message)) > 256 || strings.ContainsAny(message, "\r\n@") {
-		return "告警发送失败"
+	params := i18n.DecodeParams(rawParams)
+	if !alertErrorRawTextSafe(i18n.Message{Key: key, Params: params}) {
+		return i18n.T(ctx, alertReasonDeliveryFailed, nil)
 	}
-	for _, unsafe := range []string{"http://", "https://", "authorization", "bearer ", "token", "secret", "password", "cookie", "api_key", "apikey", "key="} {
-		if strings.Contains(lower, unsafe) {
-			return "告警发送失败"
+	return i18n.Text(i18n.FromContext(ctx), key, params)
+}
+
+// alertErrorRawTextSafe 检查原因里不翻译的原文：没登记的编码本身，以及 safelog.RawTextKey 的 text 参数（含嵌套的原因）。
+func alertErrorRawTextSafe(message i18n.Message) bool {
+	if !i18n.Has(message.Key) {
+		return safeRawAlertError(message.Key)
+	}
+	for name, value := range message.Params {
+		switch typed := value.(type) {
+		case i18n.Message:
+			if !alertErrorRawTextSafe(typed) {
+				return false
+			}
+		case i18n.List:
+			for _, item := range typed {
+				if nested, ok := item.(i18n.Message); ok && !alertErrorRawTextSafe(nested) {
+					return false
+				}
+			}
+		default:
+			if message.Key == safelog.RawTextKey && name == "text" && !safeRawAlertError(fmt.Sprint(typed)) {
+				return false
+			}
 		}
 	}
-	return message
+	return true
+}
+
+func safeRawAlertError(text string) bool {
+	if len([]rune(text)) > maxAlertErrorRunes || strings.ContainsAny(text, "\r\n@") {
+		return false
+	}
+	lower := strings.ToLower(text)
+	for _, unsafe := range []string{"http://", "https://", "authorization", "bearer ", "token", "secret", "password", "cookie", "api_key", "apikey", "key="} {
+		if strings.Contains(lower, unsafe) {
+			return false
+		}
+	}
+	return true
 }

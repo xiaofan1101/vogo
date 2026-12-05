@@ -14,6 +14,7 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
+	"vogo/internal/i18n"
 	"vogo/internal/model/do"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/security/jobpayload"
@@ -65,7 +66,16 @@ func (s *Service) ExecutionList(ctx context.Context, input jobmodel.ExecutionLis
 	items := make([]jobmodel.ExecutionItem, 0)
 	err = model.Fields(executionItemFields).
 		Order("e.created_at DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&items)
+	for index := range items {
+		items[index].Error = executionErrorText(ctx, items[index].Error)
+	}
 	return &jobmodel.ExecutionListOutput{Items: items, Total: total}, err
+}
+
+// executionErrorText 按查看人的语言显示执行、分片和尝试的 error_message：系统写的原因存编码（见 scheduler.go），
+// 按语言渲染；Agent 上报的错误和管理员填写的取消原因没有登记，原样返回。
+func executionErrorText(ctx context.Context, stored string) string {
+	return i18n.T(ctx, stored, nil)
 }
 
 func (s *Service) executionWithAccess(ctx context.Context, id int64) (*jobmodel.ExecutionItem, error) {
@@ -92,6 +102,7 @@ func (s *Service) ExecutionDetail(ctx context.Context, id int64) (*jobmodel.Exec
 	if err != nil {
 		return nil, err
 	}
+	item.Error = executionErrorText(ctx, item.Error)
 	output := &jobmodel.ExecutionDetailOutput{ExecutionItem: *item, TriggerParams: json.RawMessage(`{}`), Result: json.RawMessage(`{}`), Shards: []jobmodel.ExecutionShardItem{}, Attempts: []jobmodel.ExecutionAttemptItem{}}
 	var payload struct {
 		TriggerParams *gjson.Json `json:"trigger_params"`
@@ -119,6 +130,9 @@ func (s *Service) ExecutionDetail(ctx context.Context, id int64) (*jobmodel.Exec
 			(SELECT COUNT(*) FROM job_execution_attempt c WHERE c.tenant_id=s.tenant_id AND c.shard_id=s.id AND c.deleted_at IS NULL) AS attempt_count`, maxListedErrorRunes)).
 		Where("s.tenant_id", tenantIdFromContext(ctx)).Where("s.execution_id", id).Where("s.deleted_at IS NULL").Order("s.shard_index ASC").Scan(&output.Shards); err != nil {
 		return nil, err
+	}
+	for index := range output.Shards {
+		output.Shards[index].Error = executionErrorText(ctx, output.Shards[index].Error)
 	}
 	output.Attempts, err = recentExecutionAttempts(ctx, tenantIdFromContext(ctx), id)
 	return output, err
@@ -287,7 +301,8 @@ func (s *Service) ExecutionLogs(ctx context.Context, input jobmodel.ExecutionLog
 		return nil, err
 	}
 	for _, row := range rows {
-		output.Items = append(output.Items, jobmodel.ExecutionLogItem{Seq: row.Seq, ShardIndex: row.ShardIndex, AttemptNo: row.AttemptNo, Stream: row.Stream, Level: row.Level, Content: row.Content, LoggedAt: row.LoggedAt})
+		content := executionLogContent(ctx, row.Stream, row.Seq, row.Content)
+		output.Items = append(output.Items, jobmodel.ExecutionLogItem{Seq: row.Seq, ShardIndex: row.ShardIndex, AttemptNo: row.AttemptNo, Stream: row.Stream, Level: row.Level, Content: content, LoggedAt: row.LoggedAt})
 	}
 	// 游标按选中的最后一块推进：即使该块随后被清理、没有出现在结果里，下一页也不会重复读取。
 	output.NextCursor = encodeLogCursor(ids[len(ids)-1])

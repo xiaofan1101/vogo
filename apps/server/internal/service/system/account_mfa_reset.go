@@ -13,13 +13,14 @@ import (
 	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
+	"vogo/internal/service/notification/inbox"
 	"vogo/internal/tenancy"
 	"vogo/utility"
 )
 
 // AccountSecurityNotifier 给后台账号发送账号安全相关的站内消息。system 不能直接依赖站内消息模块（会循环引用），
 // 由站内消息模块在启动时注册；sourceKey 是这次事件的唯一键。
-type AccountSecurityNotifier func(ctx context.Context, tenantId string, userId int64, sourceKey, title, content string) error
+type AccountSecurityNotifier func(ctx context.Context, tenantId string, userId int64, sourceKey string, text inbox.SystemText) error
 
 var accountSecurityNotifier AccountSecurityNotifier
 
@@ -31,10 +32,8 @@ func RegisterAccountSecurityNotifier(notifier AccountSecurityNotifier) {
 	accountSecurityNotifier = notifier
 }
 
-const (
-	accountMfaResetNoticeTitle   = "你的二次验证已被重置"
-	accountMfaResetNoticeContent = "管理员重置了你的二次验证，原验证器和恢复码已失效，所有登录会话已退出。重新登录后请尽快在「个人中心 - 账号安全」重新绑定；如非本人知情，请立即联系管理员。"
-)
+// accountMfaResetNotice 是管理员重置二次验证后发给本人的站内信。
+var accountMfaResetNotice = inbox.SystemText{TitleKey: "inbox.account_mfa_reset_title", ContentKey: "inbox.account_mfa_reset_content"}
 
 // ResetMfa 是用户管理里的「重置二次验证」：与重置密码相同的租户、数据范围和可管理检查，不能重置自己的。
 func (s *sUser) ResetMfa(ctx context.Context, id int64) error {
@@ -121,7 +120,7 @@ func afterUserMfaReset(ctx context.Context, tenantId string, userId int64) {
 		return
 	}
 	sourceKey := "account-mfa-reset:" + strconv.FormatInt(userId, 10) + ":" + strconv.FormatInt(utility.GenID(), 10)
-	if err := accountSecurityNotifier(ctx, tenantId, userId, sourceKey, accountMfaResetNoticeTitle, accountMfaResetNoticeContent); err != nil {
+	if err := accountSecurityNotifier(ctx, tenantId, userId, sourceKey, accountMfaResetNotice); err != nil {
 		g.Log().Warningf(ctx, "发送二次验证重置通知失败 tenant=%s user=%d error=%s", tenantId, userId, safelog.DiagnosticError(err))
 	}
 }

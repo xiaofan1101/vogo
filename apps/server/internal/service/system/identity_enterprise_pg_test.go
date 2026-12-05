@@ -130,7 +130,7 @@ func TestIdentityAutoCreationRequiresMatchedRolePostgres(t *testing.T) {
 		if err := annotateIdentityPlanTx(ctx, tx, directory.Snapshot{Users: []directory.User{u}}, nil, true, mappings, plan); err != nil {
 			return err
 		}
-		if !strings.Contains(plan[0].Reason, "不创建后台账号") {
+		if reason := plan[0].storedReason(); reason.Key != "identity.reason_no_role_mapping" {
 			return fmt.Errorf("preview promises unauthorized account creation")
 		}
 		id, err := applyIdentityUserTx(ctx, tx, source, cfg, u, nil, mappings, true)

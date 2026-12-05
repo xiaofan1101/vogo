@@ -31,7 +31,7 @@ func TestMemberLoginAlertsOnNewDeviceOrLocationPostgres(t *testing.T) {
 			return recordMemberLogin(at, consts.DefaultTenantId, memberID.Int64(), username, true, true, "member.login_succeeded")
 		}
 		alerts := func() (int, error) {
-			return dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{TenantId: consts.DefaultTenantId, Remark: memberSecurityNoticeRemark}).
+			return dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{TenantId: consts.DefaultTenantId, SourceKind: memberNoticeSourceSystem, Title: "inbox.login_alert_title"}).
 				WhereLike("target_ids::text", fmt.Sprintf("%%%d%%", memberID.Int64())).Count()
 		}
 		const home, other = "member-home-0123456789", "member-other-0123456789"

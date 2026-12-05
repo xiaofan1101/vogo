@@ -13,12 +13,14 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/notification"
 	"vogo/internal/security/safelog"
 	notificationchannel "vogo/internal/service/notification/channel"
+	"vogo/internal/service/notification/inbox"
 	smsservice "vogo/internal/service/sms"
 	"vogo/internal/tenancy"
 	phonevalidation "vogo/internal/validation/phone"
@@ -55,13 +57,22 @@ func (c expiryReminderContact) wantsSystemMessage() bool {
 	return value.Bool()
 }
 
-// expiryReminderMessage 是一次到期提醒的内容，站内信、邮件、短信使用同一份。
+// expiryReminderMessage 是一次到期提醒的内容，站内信、邮件、短信使用同一份。站内信存编码，读出时按查看人的语言渲染；
+// 邮件发出后不能再改，收件人的界面语言也无从得知（后台任务、账号没有语言偏好），按默认语言渲染。
 type expiryReminderMessage struct {
 	TenantName string
 	ExpireAt   time.Time
 	ExpireText string
-	Title      string
-	Content    string
+	Notice     inbox.SystemText
+}
+
+// emailSubject、emailBody 是邮件的标题和正文，按默认语言渲染。
+func (m expiryReminderMessage) emailSubject() string {
+	return i18n.Text(i18n.Default, m.Notice.TitleKey, m.Notice.Params)
+}
+
+func (m expiryReminderMessage) emailBody() string {
+	return i18n.Text(i18n.Default, m.Notice.ContentKey, m.Notice.Params)
 }
 
 // expiryReminderChannels 是平台可用的站外渠道；nil 表示未配置或未启用，跳过该渠道。
@@ -165,7 +176,7 @@ func sendExpiryReminderEmailTo(ctx context.Context, tenantId string, channel mod
 		return
 	}
 	config := notification.SMTPConfig{Host: channel.Host, Port: channel.Port, Username: channel.Username, Password: channel.Password, From: channel.From, TLSMode: channel.TLSMode}
-	if err := sendExpiryReminderEmail(ctx, config, receiver, message.Title, message.Content); err != nil {
+	if err := sendExpiryReminderEmail(ctx, config, receiver, message.emailSubject(), message.emailBody()); err != nil {
 		g.Log().Warningf(ctx, "租户到期提醒: 邮件发送失败 tenant=%s user=%d error=%s", tenantId, contact.Id, safelog.DiagnosticError(err))
 	}
 }

@@ -2,11 +2,16 @@ package sms
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
 
+	"vogo/internal/bizctx"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
+	"vogo/internal/model/entity"
 )
 
 // 云短信要求带国家区号的号码：带 + 的按原样，00 开头视为国际冠码，11 位 1 开头视为中国大陆手机号，其他写法不发送。
@@ -89,8 +94,50 @@ func TestSmsProviderCodeKeepsOnlySafeCodes(t *testing.T) {
 		t.Fatalf("code = %q", got)
 	}
 	for _, code := range []string{"", "bad code", "13800000000:secret=abc", strings.Repeat("a", 65)} {
-		if got := smsProviderCode(code); got != "无法识别的错误码" {
-			t.Fatalf("code %q was kept as %q", code, got)
+		if got, ok := smsProviderCode(code).(i18n.Message); !ok || got.Key != "sms.provider_code_unrecognized" {
+			t.Fatalf("code %q was kept as %v", code, smsProviderCode(code))
 		}
+	}
+}
+
+// smsRecordedErrorText 模拟发送记录的写入和读出：报错转成编码和参数写进 error、text_params 两列，再按查看人的语言渲染。
+func smsRecordedErrorText(message i18n.Message, lang i18n.Lang) string {
+	row := entity.SmsSendLog{Error: message.Key, TextParams: i18n.ParamsJSON(message.Params)}
+	return smsLogErrorText(bizctx.WithValues(context.Background(), bizctx.Values{Language: string(lang)}), row)
+}
+
+// 同一条发送记录的报错按查看人的语言显示：服务商名称、错误码、HTTP 状态都随记录保存。
+func TestSmsRecordedErrorFollowsViewerLanguage(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		err    error
+		zh, en string
+	}{
+		{"provider-code", smsSendFailed(smsProviderNameTencent, smsProviderCode("LimitExceeded.PhoneNumberDailyLimit")),
+			"腾讯云短信发送失败：LimitExceeded.PhoneNumberDailyLimit", "Sending through Tencent Cloud SMS failed: LimitExceeded.PhoneNumberDailyLimit."},
+		{"unrecognized-code", smsSendFailed(smsProviderNameAliyun, smsProviderCode("bad code")),
+			"阿里云短信发送失败：无法识别的错误码", "Sending through Alibaba Cloud SMS failed: unrecognized error code."},
+		{"unknown-http-status", smsUnknownDelivery(smsProviderHTTPStatus(smsProviderNameHTTP, 503)),
+			"短信 HTTP 网关服务返回 HTTP 503", "The SMS HTTP gateway service returned HTTP 503."},
+		{"missing-variable", inputerror.Internal("sms.variable_missing", i18n.Params{"name": "code"}),
+			"缺少短信模板变量：code", "The SMS template variable code is missing."},
+		{"third-party-text", errors.New("dial tcp: i/o timeout"), "dial tcp: i/o timeout", "dial tcp: i/o timeout"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			message := SmsPublicMessage(test.err)
+			if zh := smsRecordedErrorText(message, i18n.ZhCN); zh != test.zh {
+				t.Fatalf("中文读出 = %q，期望 %q", zh, test.zh)
+			}
+			if en := smsRecordedErrorText(message, i18n.EnUS); en != test.en {
+				t.Fatalf("English = %q, want %q", en, test.en)
+			}
+		})
+	}
+	if got := smsRecordedErrorText(SmsPublicMessage(nil), i18n.EnUS); got != "" {
+		t.Fatalf("a successful send must have no error, got %q", got)
+	}
+	timeout := smsRecordedErrorText(i18n.M("sms.send_result_timeout_unconfirmed"), i18n.EnUS)
+	if timeout != "The SMS send result was not confirmed in time. Reconcile it with the provider." {
+		t.Fatalf("timeout reason = %q", timeout)
 	}
 }

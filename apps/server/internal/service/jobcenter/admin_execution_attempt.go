@@ -32,7 +32,15 @@ func recentExecutionAttempts(ctx context.Context, tenantId string, executionId i
 	err = dao.JobExecutionAttempt.Ctx(ctx).As("a").Fields(executionAttemptItemFields).
 		Where("a.tenant_id", tenantId).Where("a.execution_id", executionId).WhereIn("a.id", ids).Where("a.deleted_at IS NULL").
 		Order("a.shard_id ASC,a.attempt_no ASC").Scan(&items)
-	return items, err
+	return renderAttemptErrors(ctx, items), err
+}
+
+// renderAttemptErrors 按查看人的语言显示尝试的 error_message（见 executionErrorText）。
+func renderAttemptErrors(ctx context.Context, items []jobmodel.ExecutionAttemptItem) []jobmodel.ExecutionAttemptItem {
+	for index := range items {
+		items[index].Error = executionErrorText(ctx, items[index].Error)
+	}
+	return items
 }
 
 // recentShardAttemptIds 返回执行每个分片最近 perShard 次未删除尝试的 ID。LATERAL 子查询沿 (tenant_id, shard_id, attempt_no)
@@ -78,7 +86,7 @@ func (s *Service) ExecutionShardAttempts(ctx context.Context, input jobmodel.Exe
 	}
 	items := make([]jobmodel.ExecutionAttemptItem, 0)
 	err = model.Fields(executionAttemptItemFields).Order("a.attempt_no ASC").Limit((page-1)*pageSize, pageSize).Scan(&items)
-	return &jobmodel.ExecutionShardAttemptsOutput{Items: items, Total: total}, err
+	return &jobmodel.ExecutionShardAttemptsOutput{Items: renderAttemptErrors(ctx, items), Total: total}, err
 }
 
 // executionShardAttemptPage 把页码和每页条数收进接口允许的范围。

@@ -593,9 +593,7 @@ func (s *sMember) NoticeList(ctx context.Context, input *model.MemberNoticeListI
 	output := &model.MemberNoticeListOutput{Items: []model.MemberNoticeItem{}}
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		query := dao.TenantMemberNotice.Ctx(ctx).TX(tx).As("n").Where("n.tenant_id", tenantId)
-		if input.Keyword != "" {
-			query = query.Where(fieldpolicy.KeywordSQL(ctx, "n.title ILIKE ?"), "%"+strings.TrimSpace(input.Keyword)+"%")
-		}
+		query = applyMemberNoticeKeyword(ctx, query, input.Keyword)
 		if input.Status >= 0 {
 			query = query.Where("n.status", input.Status)
 		}
@@ -628,7 +626,7 @@ func (s *sMember) NoticeList(ctx context.Context, input *model.MemberNoticeListI
 			output.Items = append(output.Items, model.MemberNoticeItem{
 				AuditInfo: model.AuditInfo{CreatedBy: row.CreatedBy, UpdatedBy: row.UpdatedBy,
 					CreatedAt: viewtime.Format(row.CreatedAt), UpdatedAt: viewtime.Format(row.UpdatedAt)},
-				Id: row.Id, Title: row.Title, Content: row.Content, TargetType: row.TargetType,
+				Id: row.Id, Title: memberNoticeText(ctx, row.SourceKind, row.Title, row.TextParams), Content: memberNoticeText(ctx, row.SourceKind, row.Content, row.TextParams), TargetType: row.TargetType,
 				TargetIds: notificationinbox.Int64sFromJSON(row.TargetIds), Status: row.Status,
 				PublishedAt: viewtime.Format(row.PublishedAt), Sort: row.Sort, Remark: row.Remark,
 				RecipientCount: row.RecipientCount, ReadCount: row.ReadCount,
@@ -1070,7 +1068,7 @@ func (s *sMember) PortalCheckin(ctx context.Context, auth model.MemberPortalAuth
 		}
 		if reward > 0 {
 			if _, err = dao.TenantMemberPointsLog.Ctx(ctx).TX(tx).Data(do.TenantMemberPointsLog{Id: utility.GenID(), TenantId: auth.TenantId,
-				MemberId: member.Id, ChangeType: "checkin", Points: reward, Balance: after, Reason: "每日签到奖励"}).Insert(); err != nil {
+				MemberId: member.Id, ChangeType: memberPointsChangeCheckin, Points: reward, Balance: after, Reason: memberPointsReasonCheckin}).Insert(); err != nil {
 				return err
 			}
 		}
@@ -1121,8 +1119,13 @@ func (s *sMember) PortalPointsLogs(ctx context.Context, auth model.MemberPortalA
 			return err
 		}
 		output.Total = total
-		return query.Fields("id,member_id,change_type,points,balance,reason,created_at").Order("created_at DESC,id DESC").
-			Limit((page-1)*pageSize, pageSize).Scan(&output.Items)
+		var items []model.MemberPointsLogItem
+		if err := query.Fields("id,member_id,change_type,points,balance,reason,created_at").Order("created_at DESC,id DESC").
+			Limit((page-1)*pageSize, pageSize).Scan(&items); err != nil {
+			return err
+		}
+		output.Items = localizeMemberPointsLogItems(ctx, items)
+		return nil
 	})
 	return output, err
 }
@@ -1166,8 +1169,22 @@ func (s *sMember) PortalNotices(ctx context.Context, auth model.MemberPortalAuth
 			return err
 		}
 		output.Total = total
-		return query.Fields("n.id,n.title,n.content,r.is_read,r.read_at,n.published_at").Order("n.published_at DESC,n.id DESC").
-			Limit((page-1)*pageSize, pageSize).Scan(&output.Items)
+		var rows []struct {
+			model.MemberPortalNoticeItem
+			SourceKind string
+			TextParams string
+		}
+		if err := query.Fields("n.id,n.title,n.content,n.source_kind,n.text_params,r.is_read,r.read_at,n.published_at").Order("n.published_at DESC,n.id DESC").
+			Limit((page-1)*pageSize, pageSize).Scan(&rows); err != nil {
+			return err
+		}
+		for _, row := range rows {
+			item := row.MemberPortalNoticeItem
+			item.Title = memberNoticeText(ctx, row.SourceKind, item.Title, row.TextParams)
+			item.Content = memberNoticeText(ctx, row.SourceKind, item.Content, row.TextParams)
+			output.Items = append(output.Items, item)
+		}
+		return nil
 	})
 	return output, err
 }

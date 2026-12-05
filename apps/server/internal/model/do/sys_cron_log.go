@@ -5,6 +5,7 @@
 package do
 
 import (
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 )
@@ -18,6 +19,7 @@ type SysCronLog struct {
 	InvokeTarget      any         //
 	Status            any         // 执行状态: 0运行中/1成功/2失败/3排队中/4已取消/5结果未知
 	Error             any         //
+	TextParams        *gjson.Json // error 的参数：失败原因存翻译编码，读出时按查看人的语言渲染
 	Duration          any         //
 	StartedAt         *gtime.Time //
 	FinishedAt        *gtime.Time //

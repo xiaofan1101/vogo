@@ -5,6 +5,7 @@
 package do
 
 import (
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 )
@@ -31,5 +32,6 @@ type MonitorHostSample struct {
 	DatabaseAvailable    any         //
 	RedisAvailable       any         //
 	Message              any         //
+	TextParams           *gjson.Json // message 的参数：采集说明存翻译编码，读出时按查看人的语言渲染
 	CreatedAt            *gtime.Time //
 }

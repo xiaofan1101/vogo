@@ -25,6 +25,8 @@ type TenantMemberNoticeColumns struct {
 	TenantId      string //
 	Title         string //
 	Content       string //
+	TextParams    string // 系统消息（source_kind 为 system）标题和正文共用的参数：这类消息的 title、content 存翻译编码，读出时按查看人的语言渲染；商家发布的通知是用户填写的内容，不用这一列
+	SourceKind    string // 消息来源：announcement 是商家发布的通知（用户填写的内容），system 是系统写的安全提醒等（title、content 存翻译编码）
 	TargetType    string //
 	TargetIds     string //
 	Status        string //
@@ -46,6 +48,8 @@ var tenantMemberNoticeColumns = TenantMemberNoticeColumns{
 	TenantId:      "tenant_id",
 	Title:         "title",
 	Content:       "content",
+	TextParams:    "text_params",
+	SourceKind:    "source_kind",
 	TargetType:    "target_type",
 	TargetIds:     "target_ids",
 	Status:        "status",

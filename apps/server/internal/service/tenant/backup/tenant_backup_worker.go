@@ -18,6 +18,8 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/safelog"
@@ -32,6 +34,9 @@ const (
 )
 
 var errTenantBackupLeaseLost = errors.New("备份任务租约已失效")
+
+// tenantBackupPathUnavailableKey 是记录里保存的路径不在当前备份目录内时写进记录的失败原因。
+const tenantBackupPathUnavailableKey = "backup.record_path_unavailable"
 
 type tenantBackupAttemptResult struct {
 	size    int64
@@ -150,8 +155,8 @@ func startTenantBackupAttemptTx(ctx context.Context, tx gdb.TX, row entity.Tenan
 		// Commit its terminal state before reporting the error, otherwise every
 		// worker would repeatedly pick this same row and starve healthy jobs.
 		job = tenantBackupExportJob{id: row.Id, tenantId: row.TenantId}
-		rejected = errors.New("备份路径不可用，请检查存储配置后重新创建备份")
-		return job, rejected, failTenantBackupAttemptTx(tx, row, rejected.Error())
+		rejected = inputerror.Internal(tenantBackupPathUnavailableKey)
+		return job, rejected, failTenantBackupAttemptTx(tx, row, tenantBackupPathUnavailableKey)
 	}
 	result, err := tx.Exec(`UPDATE public.tenant_backup_record
 		SET status='running', attempts=attempts+1, lease_token=?,
@@ -162,7 +167,7 @@ func startTenantBackupAttemptTx(ctx context.Context, tx gdb.TX, row entity.Tenan
 	if err = tenantBackupChangedOne(result, err); err != nil {
 		return job, nil, err
 	}
-	job = tenantBackupExportJob{id: row.Id, tenantId: row.TenantId, path: path, driver: row.Driver, storageConfigId: row.StorageConfigId, kind: row.Type, attempt: row.Attempts + 1, lease: token}
+	job = tenantBackupExportJob{id: row.Id, tenantId: row.TenantId, path: path, driver: row.Driver, storageConfigId: row.StorageConfigId, kind: row.Type, attempt: row.Attempts + 1, lease: token, language: i18n.Lang(row.Language)}
 	return job, nil, nil
 }
 
@@ -175,9 +180,9 @@ func failExpiredBackupAttemptsTx(ctx context.Context, tx gdb.TX) error {
 		return err
 	}
 	for _, row := range rows {
-		reason := "备份执行中断且已达到恢复上限，或同步归档已中断，请重新创建备份"
+		reason := "backup.record_interrupted_limit"
 		if row.Type == tenantDataExportType {
-			reason = "数据导出执行中断且已达到重试上限，请重新导出"
+			reason = "backup.data_export_interrupted_limit"
 		}
 		if err := failTenantBackupAttemptTx(tx, row, reason); err != nil {
 			return err
@@ -186,6 +191,7 @@ func failExpiredBackupAttemptsTx(ctx context.Context, tx gdb.TX) error {
 	return nil
 }
 
+// failTenantBackupAttemptTx 把记录标记为失败；reason 是失败原因的编码，列表按查看人的语言渲染。
 func failTenantBackupAttemptTx(tx gdb.TX, row entity.TenantBackupRecord, reason string) error {
 	return tenantBackupChangedOne(tx.Exec(`UPDATE public.tenant_backup_record
 		SET status='failed', lease_token='', lease_until=NULL, finished_at=NOW(), error=?, updated_at=NOW()
@@ -246,7 +252,7 @@ func (s *sTenantBackup) executeExportJob(ctx context.Context, job tenantBackupEx
 // writeExportArtifact 按记录类型生成本次尝试的文件：备份是可恢复的 JSON 快照，数据导出是剔除密钥后的 zip。
 func (s *sTenantBackup) writeExportArtifact(ctx context.Context, job tenantBackupExportJob, now time.Time) (int64, error) {
 	if job.kind == tenantDataExportType {
-		return writeTenantDataExport(ctx, job.tenantId, job.path, now)
+		return writeTenantDataExport(ctx, job.tenantId, job.path, now, job.language)
 	}
 	return s.exportToPath(ctx, job.tenantId, job.path, now)
 }
@@ -274,6 +280,7 @@ func (s *sTenantBackup) finishExportJob(ctx context.Context, job tenantBackupExp
 }
 
 // exportJobOutcome 决定一次尝试结束后的状态：人工备份和数据导出失败后自动重试，最多 3 次；删除前归档不重试。
+// text 是写进记录的说明的编码（具体报错只记日志），列表按查看人的语言渲染。
 func exportJobOutcome(job tenantBackupExportJob, workErr error) (status, text string) {
 	if workErr == nil {
 		return "success", ""
@@ -281,13 +288,13 @@ func exportJobOutcome(job tenantBackupExportJob, workErr error) (status, text st
 	retry := job.kind != "archive" && job.attempt < tenantBackupMaxAttempts
 	switch {
 	case job.kind == tenantDataExportType && retry:
-		return "queued", "数据导出执行中断，等待自动重试"
+		return "queued", "backup.data_export_retrying"
 	case job.kind == tenantDataExportType:
-		return "failed", "数据导出失败，请稍后重新导出"
+		return "failed", "backup.data_export_failed"
 	case retry:
-		return "queued", "备份执行中断，等待自动重试"
+		return "queued", "backup.record_retrying"
 	default:
-		return "failed", "备份生成失败，请检查服务日志后重新创建备份"
+		return "failed", "backup.record_failed"
 	}
 }
 

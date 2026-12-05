@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/bizctx"
@@ -42,12 +43,21 @@ func QueueOps() *Service {
 	return service
 }
 
+// 管理员在业务队列里取消、撤回时写进队列项 error 列的原因编码，text_params 写空对象。
+const (
+	queueDeliveryCancelledKey   = "queue_ops.delivery_cancelled_by_admin"
+	queueAttachmentWithdrawnKey = "queue_ops.attachment_purge_withdrawn"
+)
+
+// queueErrorLimit 是展示的错误文字的最大字符数。
+const queueErrorLimit = 500
+
 // inputError 创建队列运维的输入报错；key 是翻译表里的编码（queue_ops.*）。
 func inputError(key string) error {
 	return inputerror.Invalid(key)
 }
 
-// queueStats 是单个队列的概览统计。
+// queueStats 是单个队列的概览统计。LatestError 是最近一条失败的原因（编码或原文），LatestErrorParams 是它的参数。
 type queueStats struct {
 	Total                int
 	Pending              int
@@ -55,7 +65,12 @@ type queueStats struct {
 	Failed               int
 	OldestPendingSeconds int64
 	LatestError          string
+	LatestErrorParams    string
 }
+
+// queueLatestErrorColumns 取 latest（各队列的查询用 WITH latest AS (...) 给出的最近一条失败）的原因和参数。
+const queueLatestErrorColumns = `COALESCE((SELECT error FROM latest),'') AS latest_error,
+				COALESCE((SELECT text_params::text FROM latest),'') AS latest_error_params`
 
 func (s *Service) Overview(ctx context.Context) (*model.QueueOverviewOutput, error) {
 	output := &model.QueueOverviewOutput{Items: make([]model.QueueOverviewItem, 0, len(businessQueues))}
@@ -66,7 +81,7 @@ func (s *Service) Overview(ctx context.Context) (*model.QueueOverviewOutput, err
 		}
 		output.Items = append(output.Items, model.QueueOverviewItem{Queue: queue,
 			Total: stats.Total, Pending: stats.Pending, Processing: stats.Processing, Failed: stats.Failed,
-			OldestPendingSeconds: stats.OldestPendingSeconds, LatestError: safeQueueError(stats.LatestError)})
+			OldestPendingSeconds: stats.OldestPendingSeconds, LatestError: queueErrorText(ctx, stats.LatestError, stats.LatestErrorParams)})
 	}
 	return output, nil
 }
@@ -78,30 +93,36 @@ func (s *Service) queueStats(ctx context.Context, queue string) (queueStats, err
 		var query string
 		switch queue {
 		case QueueAttachment:
-			query = `SELECT COUNT(*) AS total,
+			query = `WITH latest AS (SELECT error,text_params FROM sys_attachment_delete_queue f
+				WHERE f.tenant_id=$1 AND f.status='failed' ORDER BY f.created_at DESC,f.id DESC LIMIT 1)
+			SELECT COUNT(*) AS total,
 				COUNT(*) FILTER (WHERE status IN ('pending','provisioning')) AS pending,
 				COUNT(*) FILTER (WHERE status='processing') AS processing,
 				COUNT(*) FILTER (WHERE status='failed') AS failed,
 				COALESCE(EXTRACT(EPOCH FROM (NOW()-MIN(queued_at) FILTER (WHERE status IN ('pending','provisioning'))))::bigint,0) AS oldest_pending_seconds,
-				COALESCE((SELECT error FROM sys_attachment_delete_queue f WHERE f.tenant_id=$1 AND f.status='failed' ORDER BY f.created_at DESC,f.id DESC LIMIT 1),'') AS latest_error
+				` + queueLatestErrorColumns + `
 			 FROM sys_attachment_delete_queue WHERE tenant_id=$1`
 		case QueueExport:
-			query = `SELECT COUNT(*) AS total,
+			query = `WITH latest AS (SELECT error,text_params FROM sys_export_task f
+				WHERE f.tenant_id=$1 AND f.created_by=$2 AND f.status='failed' AND f.deleted_at IS NULL ORDER BY f.created_at DESC,f.id DESC LIMIT 1)
+			SELECT COUNT(*) AS total,
 				COUNT(*) FILTER (WHERE status='queued') AS pending,
 				COUNT(*) FILTER (WHERE status='running') AS processing,
 				COUNT(*) FILTER (WHERE status='failed') AS failed,
 				COALESCE(EXTRACT(EPOCH FROM (NOW()-MIN(queued_at) FILTER (WHERE status='queued')))::bigint,0) AS oldest_pending_seconds,
-				COALESCE((SELECT error FROM sys_export_task f WHERE f.tenant_id=$1 AND f.created_by=$2 AND f.status='failed' AND f.deleted_at IS NULL ORDER BY f.created_at DESC,f.id DESC LIMIT 1),'') AS latest_error
+				` + queueLatestErrorColumns + `
 			 FROM sys_export_task WHERE tenant_id=$1 AND created_by=$2 AND deleted_at IS NULL`
 			// 导出文件含业务数据，与导出任务页一致只统计本人创建的任务。
 			return tx.Ctx(ctx).Raw(query, tenantID, bizctx.UserID(ctx)).Scan(&stats)
 		case QueueMonitorDelivery:
-			query = `SELECT COUNT(*) AS total,
+			query = `WITH latest AS (SELECT error,text_params FROM monitor_alert_delivery f
+				WHERE f.tenant_id=$1 AND f.status='failed' ORDER BY f.created_at DESC,f.id DESC LIMIT 1)
+			SELECT COUNT(*) AS total,
 				COUNT(*) FILTER (WHERE status='queued') AS pending,
 				COUNT(*) FILTER (WHERE status='sending') AS processing,
 				COUNT(*) FILTER (WHERE status='failed') AS failed,
 				COALESCE(EXTRACT(EPOCH FROM (NOW()-MIN(scheduled_at) FILTER (WHERE status='queued' AND scheduled_at<=NOW())))::bigint,0) AS oldest_pending_seconds,
-				COALESCE((SELECT error FROM monitor_alert_delivery f WHERE f.tenant_id=$1 AND f.status='failed' ORDER BY f.created_at DESC,f.id DESC LIMIT 1),'') AS latest_error
+				` + queueLatestErrorColumns + `
 			 FROM monitor_alert_delivery WHERE tenant_id=$1`
 		default:
 			return inputError("queue_ops.queue_unsupported")
@@ -141,12 +162,13 @@ func (s *Service) listCoreQueue(ctx context.Context, input *model.QueueListInput
 				AttachmentId   int64       `json:"attachment_id"`
 				Status         string      `json:"status"`
 				Error          string      `json:"error"`
+				TextParams     string      `json:"text_params"`
 				RetryCount     int         `json:"retry_count"`
 				PurgeRequested bool        `json:"purge_requested"`
 				CreatedAt      *gtime.Time `json:"created_at"`
 				ProcessedAt    *gtime.Time `json:"processed_at"`
 			}
-			if err = query.Fields("id,attachment_id,status,error,retry_count,purge_requested,created_at,processed_at").Order("created_at DESC,id DESC").
+			if err = query.Fields("id,attachment_id,status,error,text_params,retry_count,purge_requested,created_at,processed_at").Order("created_at DESC,id DESC").
 				Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows); err != nil {
 				return err
 			}
@@ -163,7 +185,7 @@ func (s *Service) listCoreQueue(ctx context.Context, input *model.QueueListInput
 			}
 			for _, row := range rows {
 				item := queueItem(input.Queue, row.Id, i18n.T(ctx, "queue_ops.attachment_subject", i18n.Params{"id": row.AttachmentId}), row.Status,
-					row.RetryCount, row.Error, formatTime(row.CreatedAt), formatTime(row.ProcessedAt))
+					row.RetryCount, queueErrorText(ctx, row.Error, row.TextParams), formatTime(row.CreatedAt), formatTime(row.ProcessedAt))
 				canRetry, cancelErr := attachmentQueueActions(row.PurgeRequested, accesses[row.AttachmentId])
 				item.CanCancel = item.CanCancel && cancelErr == nil
 				item.CanRetry = item.CanRetry && canRetry
@@ -189,10 +211,11 @@ func (s *Service) listCoreQueue(ctx context.Context, input *model.QueueListInput
 				FileName   string      `json:"file_name"`
 				Status     string      `json:"status"`
 				Error      string      `json:"error"`
+				TextParams string      `json:"text_params"`
 				CreatedAt  *gtime.Time `json:"created_at"`
 				UpdatedAt  *gtime.Time `json:"updated_at"`
 			}
-			if err = query.Fields("id,export_type,file_name,status,error,created_at,updated_at").Order("created_at DESC,id DESC").
+			if err = query.Fields("id,export_type,file_name,status,error,text_params,created_at,updated_at").Order("created_at DESC,id DESC").
 				Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows); err != nil {
 				return err
 			}
@@ -201,13 +224,15 @@ func (s *Service) listCoreQueue(ctx context.Context, input *model.QueueListInput
 				if row.FileName != "" {
 					subject += " / " + row.FileName
 				}
-				output.Items = append(output.Items, queueItem(input.Queue, row.Id, subject, row.Status, 0, row.Error, formatTime(row.CreatedAt), formatTime(row.UpdatedAt)))
+				output.Items = append(output.Items, queueItem(input.Queue, row.Id, subject, row.Status, 0, queueErrorText(ctx, row.Error, row.TextParams),
+					formatTime(row.CreatedAt), formatTime(row.UpdatedAt)))
 			}
 		case QueueMonitorDelivery:
 			query := dao.MonitorAlertDelivery.Ctx(ctx).TX(tx).Where(do.MonitorAlertDelivery{TenantId: tenantID})
 			if input.Status != "" {
 				query = query.Where(do.MonitorAlertDelivery{Status: input.Status})
 			}
+			// 接收人的脱敏写法与语言无关（见 MaskMonitorReceiver），按原样匹配。
 			if keyword := strings.TrimSpace(input.Keyword); keyword != "" {
 				pattern := "%" + keyword + "%"
 				query = query.Where("(incident_id::text = ? OR channel ILIKE ? OR receiver_masked ILIKE ?)", keyword, pattern, pattern)
@@ -225,17 +250,18 @@ func (s *Service) listCoreQueue(ctx context.Context, input *model.QueueListInput
 				Status         string      `json:"status"`
 				RetryCount     int         `json:"retry_count"`
 				Error          string      `json:"error"`
+				TextParams     string      `json:"text_params"`
 				CreatedAt      *gtime.Time `json:"created_at"`
 				UpdatedAt      *gtime.Time `json:"updated_at"`
 			}
-			if err = query.Fields("id,incident_id,channel,receiver_masked,status,retry_count,error,created_at,updated_at").
+			if err = query.Fields("id,incident_id,channel,receiver_masked,status,retry_count,error,text_params,created_at,updated_at").
 				Order("created_at DESC,id DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows); err != nil {
 				return err
 			}
 			for _, row := range rows {
 				subject := i18n.T(ctx, "queue_ops.incident_subject", i18n.Params{"id": row.IncidentId, "channel": row.Channel, "receiver": row.ReceiverMasked})
-				output.Items = append(output.Items, queueItem(input.Queue, row.Id, subject, row.Status, row.RetryCount, row.Error,
-					formatTime(row.CreatedAt), formatTime(row.UpdatedAt)))
+				output.Items = append(output.Items, queueItem(input.Queue, row.Id, subject, row.Status, row.RetryCount,
+					queueErrorText(ctx, row.Error, row.TextParams), formatTime(row.CreatedAt), formatTime(row.UpdatedAt)))
 			}
 		}
 		return nil
@@ -274,11 +300,13 @@ func (s *Service) retryOne(ctx context.Context, queue string, id, sessionVersion
 			Status      string      `orm:"status"`
 			RetryCount  int         `orm:"retry_count"`
 			Error       string      `orm:"error"`
+			TextParams  *gjson.Json `orm:"text_params"`
 			ProcessedAt any         `orm:"processed_at"`
 			QueuedAt    *gtime.Time `orm:"queued_at"`
-		}{Status: "pending", QueuedAt: gtime.Now()})
+		}{Status: "pending", TextParams: i18n.ParamsJSON(nil), QueuedAt: gtime.Now()})
 	case QueueMonitorDelivery:
-		return s.updateCoreStatus(ctx, queue, id, []string{"failed"}, do.MonitorAlertDelivery{Status: "queued", RetryCount: 0, Error: "", ScheduledAt: gtime.Now()})
+		return s.updateCoreStatus(ctx, queue, id, []string{"failed"}, do.MonitorAlertDelivery{Status: "queued", RetryCount: 0, Error: "",
+			TextParams: i18n.ParamsJSON(nil), ScheduledAt: gtime.Now()})
 	default:
 		return inputError("queue_ops.queue_unsupported")
 	}
@@ -291,7 +319,8 @@ func (s *Service) Cancel(ctx context.Context, queue string, id int64) error {
 	case QueueAttachment:
 		return s.cancelAttachmentQueueItem(ctx, id)
 	case QueueMonitorDelivery:
-		return s.updateCoreStatus(ctx, queue, id, cancellableQueueStatuses(queue), do.MonitorAlertDelivery{Status: "cancelled", Error: "已由管理员取消"})
+		return s.updateCoreStatus(ctx, queue, id, cancellableQueueStatuses(queue), do.MonitorAlertDelivery{Status: "cancelled",
+			Error: queueDeliveryCancelledKey, TextParams: i18n.ParamsJSON(nil)})
 	default:
 		return inputError("queue_ops.queue_unsupported")
 	}
@@ -310,7 +339,8 @@ func (s *Service) cancelAttachmentQueueItem(ctx context.Context, id int64) error
 			return cancelErr
 		}
 		_, err = dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{Id: id, TenantId: tenantID}).
-			Data(do.SysAttachmentDeleteQueue{Status: systemservice.AttachmentQueueStatusDone, PurgeRequested: false, Error: "已由管理员撤回永久删除，文件保留在回收站", ProcessedAt: gtime.Now()}).Update()
+			Data(do.SysAttachmentDeleteQueue{Status: systemservice.AttachmentQueueStatusDone, PurgeRequested: false,
+				Error: queueAttachmentWithdrawnKey, TextParams: i18n.ParamsJSON(nil), ProcessedAt: gtime.Now()}).Update()
 		return err
 	})
 }
@@ -400,9 +430,10 @@ func (s *Service) updateCoreStatus(ctx context.Context, queue string, id int64, 
 	})
 }
 
+// queueItem 组装队列项；errorText 是已按查看人语言渲染的错误（见 queueErrorText）。
 func queueItem(queue string, id int64, subject, status string, retries int, errorText, createdAt, updatedAt string) model.QueueItem {
 	return model.QueueItem{Queue: queue, Id: id, Subject: subject, Status: status, RetryCount: retries,
-		Error: safeQueueError(errorText), CreatedAt: createdAt, UpdatedAt: updatedAt,
+		Error: errorText, CreatedAt: createdAt, UpdatedAt: updatedAt,
 		CanRetry: canRetryQueueStatus(queue, status), CanCancel: canCancelQueueStatus(queue, status)}
 }
 
@@ -435,9 +466,10 @@ func cancellableQueueStatuses(queue string) []string {
 	}
 }
 
-// safeQueueError 处理各模块存下的错误文本后再展示：去掉凭据、URL 查询串，压成一行，截断到 500 个字符。
-func safeQueueError(err string) string {
-	return safelog.PublicText(err, 500)
+// queueErrorText 按查看人的语言渲染各模块存下的错误（error 列存编码或原文，params 是 text_params 列的 JSON），
+// 再去掉凭据、URL 查询串，压成一行，截断到 queueErrorLimit 个字符。
+func queueErrorText(ctx context.Context, key, params string) string {
+	return safelog.PublicText(i18n.Stored(ctx, key, params), queueErrorLimit)
 }
 
 func formatTime(value *gtime.Time) string {

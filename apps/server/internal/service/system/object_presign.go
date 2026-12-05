@@ -2,12 +2,13 @@ package system
 
 import (
 	"context"
-	"fmt"
 	"mime"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
+
+	"vogo/internal/inputerror"
 )
 
 // PresignObjectDownloadURL 为私有对象签一个限时下载地址（s3、minio 用 SigV4 查询串签名，oss 用 OSS 查询串签名，
@@ -25,7 +26,7 @@ func PresignObjectDownloadURL(driver, endpoint, bucket, key, region, accessKey, 
 	case "oss":
 		return buildOssPresignedGetURLWithResponse(endpoint, bucket, key, accessKey, secretKey, response, expires, now)
 	default:
-		return "", fmt.Errorf("不支持签名下载的存储驱动")
+		return "", inputerror.Internal("storage.driver_sign_unsupported")
 	}
 }
 
@@ -47,6 +48,6 @@ func DeletePrivateObject(ctx context.Context, driver, endpoint, bucket, key, reg
 	case "oss":
 		return executeOssDelete(ctx, endpoint, bucket, key, accessKey, secretKey)
 	default:
-		return fmt.Errorf("不支持删除的存储驱动")
+		return inputerror.Internal("storage.driver_delete_unsupported")
 	}
 }

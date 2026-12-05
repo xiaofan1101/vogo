@@ -32,6 +32,24 @@ import (
 	"vogo/utility"
 )
 
+// 写进 notification_delivery.error 的原因存编码（没有参数），读出时按查看人的语言渲染（见 deliveryErrorText）。
+// 备份恢复等其他模块写进这一列的原因也是各自领域的编码。
+const (
+	deliveryReasonAddressMissing     = "notification.delivery_address_missing"
+	deliveryReasonEmailInvalid       = "notification.delivery_email_invalid"
+	deliveryReasonPhoneInvalid       = "notification.delivery_phone_invalid"
+	deliveryReasonNoticeWithdrawn    = "notification.delivery_notice_withdrawn"
+	deliveryReasonSendingInterrupted = "notification.delivery_sending_interrupted"
+	deliveryReasonTargetInactive     = "notification.delivery_target_inactive"
+	deliveryReasonChannelFailed      = "notification.delivery_channel_failed"
+	deliveryReasonUnconfirmed        = "notification.delivery_unconfirmed"
+)
+
+// deliveryErrorText 按查看人的语言渲染投递记录的原因。
+func deliveryErrorText(ctx context.Context, stored string) string {
+	return i18n.T(ctx, stored, nil)
+}
+
 func lockNotificationTenantTx(ctx context.Context, tx gdb.TX, tenant string) error {
 	row, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: tenant}).Fields("id").LockUpdate().One()
 	if err != nil {
@@ -178,15 +196,15 @@ func enqueueNoticeDeliveriesTx(ctx context.Context, tx gdb.TX, tenant string, no
 			status, publicError := "queued", ""
 			if receiver == "" {
 				status = "failed"
-				publicError = "接收用户未配置该渠道的接收地址"
+				publicError = deliveryReasonAddressMissing
 			} else if channel == "email" {
 				if notification.ValidateReceiver("email", receiver) != nil {
 					status = "failed"
-					publicError = "接收邮箱格式无效"
+					publicError = deliveryReasonEmailInvalid
 				}
 			} else if phonevalidation.ValidateOptionalPhone(receiver) != nil {
 				status = "failed"
-				publicError = "接收手机号格式无效"
+				publicError = deliveryReasonPhoneInvalid
 			}
 			id := utility.GenID()
 			payload := map[string]any{"receiver": receiver, "content": notice.Content, "smsTemplateId": settings.SMSTemplateId, "smsVariables": settings.SMSVariables}
@@ -211,7 +229,7 @@ func cancelNoticeDeliveriesTx(ctx context.Context, tx gdb.TX, tenant string, ids
 	if len(ids) == 0 {
 		return nil
 	}
-	_, err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: tenant}).WhereIn("notice_id", ids).WhereIn("status", []string{"queued", "failed"}).Data(do.NotificationDelivery{Status: "cancelled", Error: "消息已停用或删除"}).Update()
+	_, err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: tenant}).WhereIn("notice_id", ids).WhereIn("status", []string{"queued", "failed"}).Data(do.NotificationDelivery{Status: "cancelled", Error: deliveryReasonNoticeWithdrawn}).Update()
 	return err
 }
 func (s *sNotificationCenter) Deliveries(ctx context.Context, input model.NotificationDeliveryInput) ([]model.NotificationDeliveryItem, int, error) {
@@ -252,6 +270,9 @@ func (s *sNotificationCenter) Deliveries(ctx context.Context, input model.Notifi
 		}
 		return q.Fields("id,notice_id,title,user_name,receiver_masked,channel,status,attempts,error,created_at,sent_at").Order("created_at DESC,id DESC").Page(input.Page, input.PageSize).Scan(&result)
 	})
+	for index := range result {
+		result[index].Error = deliveryErrorText(ctx, result[index].Error)
+	}
 	return result, total, err
 }
 func (s *sNotificationCenter) Retry(ctx context.Context, id int64) error {

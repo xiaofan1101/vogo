@@ -115,11 +115,30 @@ func Text(lang Lang, key string, params Params) string {
 		if !ok {
 			return token
 		}
-		if message, isMessage := value.(Message); isMessage {
-			return Text(lang, message.Key, message.Params)
-		}
-		return fmt.Sprint(value)
+		return renderValue(lang, value)
 	})
+}
+
+// List 是一组文字，渲染时按语言用分隔符连接（中文「；」，英文「; 」），元素可以是 Message。
+type List []any
+
+var listSeparators = map[Lang]string{ZhCN: "；", EnUS: "; "}
+
+func renderValue(lang Lang, value any) string {
+	switch typed := value.(type) {
+	case Message:
+		return Text(lang, typed.Key, typed.Params)
+	case List:
+		parts := make([]string, 0, len(typed))
+		for _, item := range typed {
+			if text := renderValue(lang, item); text != "" {
+				parts = append(parts, text)
+			}
+		}
+		return strings.Join(parts, listSeparators[lang])
+	default:
+		return fmt.Sprint(value)
+	}
 }
 
 // Pick 从数据里存的中英文两份文字里按请求语言选一份：英文界面且有英文时用英文，否则用中文。用于用户填写的双语数据。

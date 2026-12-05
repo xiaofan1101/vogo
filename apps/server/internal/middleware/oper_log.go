@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
@@ -19,30 +20,15 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
+	systemservice "vogo/internal/service/system"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/tenancy"
 	"vogo/utility"
 )
-
-// 操作名映射表
-var operTitleMap = map[string]string{
-	"list":    "查询列表",
-	"edit":    "新增/编辑",
-	"delete":  "删除",
-	"status":  "状态变更",
-	"clean":   "清空",
-	"upload":  "上传",
-	"kick":    "踢出用户",
-	"login":   "登录",
-	"logout":  "登出",
-	"refresh": "刷新Token",
-	"preview": "恢复/永久删除预检",
-	"restore": "恢复已删除数据",
-	"purge":   "永久删除数据",
-}
 
 const (
 	operationLogReadLimitBytes  = 64 * 1024
@@ -59,6 +45,7 @@ type operationLogEntry struct {
 	Id           int64
 	TenantId     string
 	Title        string
+	TextParams   i18n.Params
 	Method       string
 	Url          string
 	Ip           string
@@ -97,14 +84,11 @@ func OperLog(r *ghttp.Request) {
 		r.Middleware.Next()
 		return
 	}
-	title := operTitleMap[action]
-	if title == "" {
-		title = action
-	}
+	title, titleParams := systemservice.OperationLogTitle(parts[0], action)
 	audit := &operationAudit{started: time.Now(), critical: critical, entry: operationLogEntry{
 		Id: utility.GenID(), TenantId: values.TenantID, UserId: values.UserID, Username: values.Username,
 		Ip: values.ClientIP, UserAgent: values.UserAgent, TraceId: responseTraceId(r),
-		Title: parts[0] + " - " + title, Method: r.Method, Url: path, Status: 3,
+		Title: title, TextParams: titleParams, Method: r.Method, Url: path, Status: 3,
 		RequestBody: operationLogRequestBody(r, path),
 	}}
 	if critical {
@@ -207,13 +191,15 @@ func operationLogParamsBody(path string, params map[string]any) string {
 	return truncateOperationLogBody(string(encoded), operationLogStoreLimitBytes)
 }
 
+// shortenOperationLogValue 逐值截断请求参数。请求参数是原样记录的数据，不按查看人语言翻译，截断标记用不分语言的写法：
+// 字符串截断后接「…[总字节数 B]」，数组截断后在末尾追加一项「…[总项数]」。
 func shortenOperationLogValue(value any) any {
 	switch typed := value.(type) {
 	case string:
 		if len(typed) <= operationLogValueLimitBytes {
 			return typed
 		}
-		return fmt.Sprintf("%s…(共 %d 字节)", truncateOperationLogBody(typed, operationLogValueLimitBytes), len(typed))
+		return fmt.Sprintf("%s…[%d B]", truncateOperationLogBody(typed, operationLogValueLimitBytes), len(typed))
 	case []any:
 		items := typed
 		if len(items) > operationLogArrayLimit {
@@ -224,7 +210,7 @@ func shortenOperationLogValue(value any) any {
 			shortened = append(shortened, shortenOperationLogValue(item))
 		}
 		if len(typed) > operationLogArrayLimit {
-			shortened = append(shortened, fmt.Sprintf("…(共 %d 项)", len(typed)))
+			shortened = append(shortened, fmt.Sprintf("…[%d]", len(typed)))
 		}
 		return shortened
 	case map[string]any:
@@ -314,7 +300,7 @@ func persistOperationLog(entry operationLogEntry, finalize bool) error {
 			return nil
 		}
 		_, err := dao.SysLog.Ctx(ctx).TX(tx).Data(do.SysLog{
-			Id: entry.Id, TenantId: entry.TenantId, Title: entry.Title, Method: entry.Method,
+			Id: entry.Id, TenantId: entry.TenantId, Title: entry.Title, TextParams: gjson.New(i18n.EncodeParams(entry.TextParams)), Method: entry.Method,
 			Url: entry.Url, Ip: entry.Ip, UserAgent: entry.UserAgent,
 			RequestBody: entry.RequestBody, ResponseBody: entry.ResponseBody,
 			Status: entry.Status, Duration: entry.Duration, UserId: entry.UserId, Username: entry.Username,

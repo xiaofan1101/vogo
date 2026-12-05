@@ -10,6 +10,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/bizctx"
+	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/jobpayload"
@@ -90,13 +91,14 @@ func insertQueuedMonitorEmail(t *testing.T, tenant, receiver string) int64 {
 	return delivery
 }
 
+// deliveryState 返回投递状态和按默认语言（中文）渲染的原因：error 列存编码，参数在 text_params。
 func deliveryState(t *testing.T, id int64) (string, string) {
 	t.Helper()
-	row, err := g.DB().GetOne(context.Background(), "SELECT status,error FROM shared.monitor_alert_delivery WHERE id=$1", id)
+	row, err := g.DB().GetOne(context.Background(), "SELECT status,error,text_params::text AS text_params FROM shared.monitor_alert_delivery WHERE id=$1", id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return row["status"].String(), row["error"].String()
+	return row["status"].String(), i18n.Stored(context.Background(), row["error"].String(), row["text_params"].String())
 }
 
 // 修复前监控告警的邮件接收人只校验格式：规则和测试渠道都能把平台发件账户的邮件发往任意外部地址。

@@ -1,5 +1,19 @@
 {
+  "observability.gmetric_callback_unsupported": "不支持 gmetric 异步指标回调",
+  "observability.gmetric_callbacks_registered": "不支持 gmetric 异步指标回调（已注册 {count} 个）",
+  "observability.gmetric_observable_unsupported": "不支持 gmetric 异步指标 {name}",
+  "observability.metric_create_failed": "创建指标 {name} 失败：{error}",
+  "observability.metric_init_failed": "初始化指标 {name} 失败：{error}",
+  "observability.metrics_address_invalid": "指标端点监听地址必须是 host:port，例如 {example}",
   "observability.metrics_listen_failed": "指标端点监听 {address} 失败：{error}",
+  "observability.metrics_port_out_of_range": "指标端点监听地址的端口必须在 1 到 65535 之间",
   "observability.metrics_start_failed": "指标端点启动失败：{error}",
+  "observability.metrics_token_required": "指标端点监听地址不是本机地址（127.0.0.1 或 ::1）时必须设置指标访问令牌（至少 {min} 个字符），抓取时带 Authorization: Bearer <令牌>",
+  "observability.metrics_token_too_short": "指标访问令牌至少 {min} 个字符",
+  "observability.prometheus_exporter_failed": "创建 Prometheus 导出器失败：{error}",
+  "observability.runtime_metrics_register_failed": "注册 Go 运行时与进程指标失败：{error}",
+  "observability.tracing_endpoint_invalid": "链路上报地址必须是 http:// 或 https:// 开头的完整地址，例如 {example}",
+  "observability.tracing_sample_percent_out_of_range": "链路采样百分比必须在 0 到 100 之间",
+  "observability.tracing_service_name_required": "链路追踪服务名不能为空",
   "observability.tracing_start_failed": "链路追踪启动失败：{error}"
 }

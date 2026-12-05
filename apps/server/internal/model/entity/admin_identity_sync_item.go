@@ -5,6 +5,7 @@
 package entity
 
 import (
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/os/gtime"
 )
 
@@ -18,5 +19,6 @@ type AdminIdentitySyncItem struct {
 	Name       string      `json:"name"        orm:"name"        description:"显示名称"`
 	Action     string      `json:"action"      orm:"action"      description:"create、update、revoke、conflict、skip"`
 	Reason     string      `json:"reason"      orm:"reason"      description:"脱敏后的冲突或状态原因"`
+	TextParams *gjson.Json `json:"text_params" orm:"text_params" description:"reason 的参数：说明存翻译编码，读出时按查看人的语言渲染"`
 	CreatedAt  *gtime.Time `json:"created_at"  orm:"created_at"  description:"创建时间"`
 }

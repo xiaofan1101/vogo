@@ -15,11 +15,13 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
+	"vogo/internal/i18n"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	fm "vogo/internal/model/flowcenter"
 	"vogo/internal/security/identityaccess"
 	notificationservice "vogo/internal/service/notification"
+	notificationinbox "vogo/internal/service/notification/inbox"
 	systemservice "vogo/internal/service/system"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/tenancy"
@@ -450,7 +452,10 @@ func configTx(ctx context.Context, tx gdb.TX) (fm.Runtime, error) {
 		TimeoutEnabled:  flag(systemconfig.FlowTimeoutEnabledKey),
 	}, nil
 }
-func eventTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, task int64, action, comment, key, hash string) error {
+
+// eventTx 写一条操作记录。params 非空时 comment 是系统写的编码（见 systemCommentActions），参数存 text_params；
+// 审批人填写的意见 params 传 nil。
+func eventTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, task int64, action, comment string, params i18n.Params, key, hash string) error {
 	name := bizctx.Username(ctx)
 	if bizctx.UserID(ctx) > 0 {
 		u, e := userTx(ctx, tx, bizctx.UserID(ctx), false)
@@ -459,16 +464,22 @@ func eventTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, task int64, 
 		}
 		name = userName(u)
 	}
-	_, e := dao.FlowEvent.Ctx(ctx).TX(tx).Data(do.FlowEvent{Id: utility.GenID(), TenantId: i.TenantId, InstanceId: i.Id, TaskId: task, ActorId: bizctx.UserID(ctx), ActorName: name, Action: action, Comment: comment, RequestKey: key, RequestHash: hash}).Insert()
+	data := do.FlowEvent{Id: utility.GenID(), TenantId: i.TenantId, InstanceId: i.Id, TaskId: task, ActorId: bizctx.UserID(ctx), ActorName: name, Action: action, Comment: comment, RequestKey: key, RequestHash: hash}
+	if len(params) > 0 {
+		data.TextParams = i18n.ParamsJSON(params)
+	}
+	_, e := dao.FlowEvent.Ctx(ctx).TX(tx).Data(data).Insert()
 	return e
 }
-func notifyTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, user int64, key, title, content string) error {
+
+// notifyTx 给流程相关的人写一条系统站内信，标题和正文是 flow.inbox_* 编码，读出时按查看人的语言渲染。
+func notifyTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, user int64, key string, text notificationinbox.SystemText) error {
 	// A deleted/inactive historical recipient must not prevent a state transition.
 	count, e := userQuery(ctx, tx).Where("id", user).Count()
 	if e != nil || count == 0 {
 		return e
 	}
-	return notificationservice.Notice().RecordSystemInbox(ctx, i.TenantId, "system", "flow:"+strconv.FormatInt(i.Id, 10)+":"+fingerprint(key)+":"+strconv.FormatInt(user, 10), user, title, content)
+	return notificationservice.Notice().RecordSystemInbox(ctx, i.TenantId, "system", "flow:"+strconv.FormatInt(i.Id, 10)+":"+fingerprint(key)+":"+strconv.FormatInt(user, 10), user, text)
 }
 func instanceOutput(r entity.FlowInstance) fm.Instance {
 	return fm.Instance{ID: r.Id, DefinitionID: r.DefinitionId, Version: r.Version, FlowName: r.FlowName, Number: r.Number, Title: r.Title, InitiatorID: r.InitiatorId, InitiatorName: r.InitiatorName, DeptID: r.DeptId, BusinessKey: r.BusinessKey, Priority: r.Priority, Status: r.Status, StepIndex: r.StepIndex, Round: r.Round, Revision: r.Revision, CreatedAt: stamp(r.CreatedAt), EndedAt: stamp(r.EndedAt)}

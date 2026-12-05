@@ -12,6 +12,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/bizctx"
+	"vogo/internal/i18n"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
 )
@@ -165,15 +166,39 @@ func TestLimitIPRejectsBeyondTheLimitRedis(t *testing.T) {
 
 // 邮件正文带验证码和有效期，不带账号信息；验证邮箱的邮件不用找回密码的措辞。
 func TestEmailMessageCarriesTheCodeAndValidity(t *testing.T) {
-	subject, content := emailMessage(RealmMember, "123456")
-	if subject == "" || !strings.Contains(content, "123456") || !strings.Contains(content, "10 分钟") {
+	zh := withLanguage(i18n.ZhCN)
+	subject, content := emailMessage(zh, RealmMember, "123456")
+	if subject != "找回密码验证码" || !strings.Contains(content, "123456") || !strings.Contains(content, "10 分钟") {
 		t.Fatalf("unexpected email message: %q / %q", subject, content)
 	}
-	subject, content = emailMessage(RealmMemberEmail, "654321")
+	subject, content = emailMessage(zh, RealmMemberEmail, "654321")
 	if subject != "验证邮箱" || !strings.Contains(content, "654321") || !strings.Contains(content, "10 分钟") ||
 		strings.Contains(subject+content, "找回登录密码，验证码") || strings.Contains(subject, "找回密码") {
 		t.Fatalf("email verification must have its own wording: %q / %q", subject, content)
 	}
+}
+
+// 收件人就是发起请求的人：邮件和统一提示按请求语言生成。
+func TestEmailMessageAndSentMessageFollowTheRequestLanguage(t *testing.T) {
+	en := withLanguage(i18n.EnUS)
+	subject, content := emailMessage(en, RealmMember, "123456")
+	if subject != "Password reset verification code" || !strings.Contains(content, "123456") || !strings.Contains(content, "10 minutes") {
+		t.Fatalf("unexpected English email message: %q / %q", subject, content)
+	}
+	subject, content = emailMessage(en, RealmMemberEmail, "654321")
+	if subject != "Verify your email" || !strings.Contains(content, "654321") || !strings.Contains(content, "10 minutes") {
+		t.Fatalf("unexpected English verification email: %q / %q", subject, content)
+	}
+	if got := SentMessage(withLanguage(i18n.ZhCN)); got != "如果账号存在且已绑定该方式，验证码已发送" {
+		t.Fatalf("中文统一提示 = %q", got)
+	}
+	if got := SentMessage(en); got != "If the account exists and has this method linked, a verification code has been sent." {
+		t.Fatalf("English uniform message = %q", got)
+	}
+}
+
+func withLanguage(lang i18n.Lang) context.Context {
+	return bizctx.WithValues(context.Background(), bizctx.Values{Language: string(lang)})
 }
 
 // 验证邮箱的验证码绑定目标邮箱：换一个邮箱不能通过；同一账号为另一个邮箱重新获取后，旧验证码作废。

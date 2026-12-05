@@ -3,7 +3,6 @@ package cron
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -38,7 +37,16 @@ const (
 var (
 	cronScheduleParser   = cron.NewParser(cron.Second | cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow | cron.Descriptor)
 	cronRequestIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{16,80}$`)
-	errCronLeaseLost     = errors.New("任务执行权已失效，结果需要人工核对")
+	// errCronLeaseLost 表示执行权已失效；写进执行日志时存编码，读出时按查看人的语言渲染。
+	errCronLeaseLost = inputerror.Internal("cron.lease_lost")
+)
+
+// 系统写进执行日志 error 列的原因编码，text_params 写空对象。
+const (
+	cronRunInterruptedKey       = "cron.run_interrupted"
+	cronRunTaskChangedKey       = "cron.run_cancelled_task_changed"
+	cronRunDefinitionChangedKey = "cron.run_cancelled_definition_changed"
+	cronRunResultUnconfirmedKey = "cron.result_unconfirmed"
 )
 
 type cronDefinition struct {
@@ -196,8 +204,8 @@ func recoverCronExecutionsTx(ctx context.Context, tx gdb.TX, tenant string) erro
 	_, err := tx.ExecContext(ctx, `WITH expired AS (
 		SELECT id FROM sys_cron_log WHERE tenant_id=$1 AND status=0 AND lease_until<=NOW()
 		ORDER BY lease_until,id FOR UPDATE SKIP LOCKED LIMIT $2)
-		UPDATE sys_cron_log l SET status=5,error='执行进程中断或租约失效，结果未知，请人工核对',finished_at=NOW(),lease_until=NULL
-		FROM expired e WHERE l.tenant_id=$1 AND l.id=e.id AND l.status=0`, tenant, cronBatchLimit)
+		UPDATE sys_cron_log l SET status=5,error=$3,text_params='{}'::jsonb,finished_at=NOW(),lease_until=NULL
+		FROM expired e WHERE l.tenant_id=$1 AND l.id=e.id AND l.status=0`, tenant, cronBatchLimit, cronRunInterruptedKey)
 	if err != nil {
 		return err
 	}
@@ -206,8 +214,8 @@ func recoverCronExecutionsTx(ctx context.Context, tx gdb.TX, tenant string) erro
 		(l.cancel_requested OR NOT EXISTS (SELECT 1 FROM sys_cron c WHERE c.tenant_id=l.tenant_id AND c.id=l.task_id
 		AND c.deleted_at IS NULL AND c.definition_version=l.definition_version AND (l.trigger_kind<>'scheduled' OR c.status=1)))
 		ORDER BY l.created_at,l.id FOR UPDATE SKIP LOCKED LIMIT $2)
-		UPDATE sys_cron_log l SET status=4,error='任务已停用、删除或配置已变化',finished_at=NOW()
-		FROM stale s WHERE l.tenant_id=$1 AND l.id=s.id AND l.status=3`, tenant, cronBatchLimit)
+		UPDATE sys_cron_log l SET status=4,error=$3,text_params='{}'::jsonb,finished_at=NOW()
+		FROM stale s WHERE l.tenant_id=$1 AND l.id=s.id AND l.status=3`, tenant, cronBatchLimit, cronRunTaskChangedKey)
 	return err
 }
 
@@ -236,7 +244,8 @@ func claimCronExecutionTx(ctx context.Context, tx gdb.TX, tenant string) (cronEx
 		return run, nil
 	}
 	if !cronRunMatchesDefinition(run, task) {
-		err = cronRequireOne(tx.ExecContext(ctx, `UPDATE sys_cron_log SET status=4,error='任务定义已变化',finished_at=NOW() WHERE tenant_id=$1 AND id=$2 AND status=3`, tenant, run.Id))
+		err = cronRequireOne(tx.ExecContext(ctx, `UPDATE sys_cron_log SET status=4,error=$3,text_params='{}'::jsonb,finished_at=NOW()
+			WHERE tenant_id=$1 AND id=$2 AND status=3`, tenant, run.Id, cronRunDefinitionChangedKey))
 		return cronExecution{}, err
 	}
 	run.LeaseOwner = fmt.Sprint(utility.GenID())
@@ -250,9 +259,10 @@ func claimCronExecutionTx(ctx context.Context, tx gdb.TX, tenant string) (cronEx
 func cancelCronExecutionsTx(ctx context.Context, tx gdb.TX, tenant string, taskID int64) error {
 	_, err := tx.ExecContext(ctx, `UPDATE sys_cron_log SET cancel_requested=true,
 		status=CASE WHEN status=3 THEN 4 ELSE status END,
-		error=CASE WHEN status=3 THEN '任务已停用、删除或配置已变化' ELSE error END,
+		error=CASE WHEN status=3 THEN $3 ELSE error END,
+		text_params=CASE WHEN status=3 THEN '{}'::jsonb ELSE text_params END,
 		finished_at=CASE WHEN status=3 THEN NOW() ELSE finished_at END
-		WHERE tenant_id=$1 AND task_id=$2 AND status IN(0,3)`, tenant, taskID)
+		WHERE tenant_id=$1 AND task_id=$2 AND status IN(0,3)`, tenant, taskID, cronRunTaskChangedKey)
 	return err
 }
 

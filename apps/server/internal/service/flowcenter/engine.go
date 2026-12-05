@@ -14,6 +14,7 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
+	"vogo/internal/i18n"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	fm "vogo/internal/model/flowcenter"
@@ -107,7 +108,7 @@ func (s *Service) StartInstance(ctx context.Context, in fm.StartInput) (id int64
 		if e != nil {
 			return e
 		}
-		if e = eventTx(ctx, tx, i, 0, "start", "", in.RequestKey, hash); e != nil {
+		if e = eventTx(ctx, tx, i, 0, "start", "", nil, in.RequestKey, hash); e != nil {
 			return e
 		}
 		return advanceTx(ctx, tx, &i, c, 0, runtime)
@@ -198,7 +199,7 @@ func advanceTx(ctx context.Context, tx gdb.TX, i *entity.FlowInstance, c fm.Conf
 		}
 		i.StepIndex = index
 		if len(people) == 0 {
-			return blockTx(ctx, tx, i, index, step.Name+"没有有效处理人")
+			return blockTx(ctx, tx, i, index, i18n.M("flow.blocked_no_assignee", i18n.Params{"step": step.Name}))
 		}
 		hours := step.DueHours
 		if hours == 0 {
@@ -213,11 +214,11 @@ func advanceTx(ctx context.Context, tx gdb.TX, i *entity.FlowInstance, c fm.Conf
 			if _, e := dao.FlowTask.Ctx(ctx).TX(tx).Data(data).Insert(); e != nil {
 				return e
 			}
-			title := "新的流程待办"
+			titleKey := "flow.inbox_todo_title"
 			if step.Kind == "cc" {
-				title = "流程抄送"
+				titleKey = "flow.inbox_cc_title"
 			}
-			if e := notifyTx(ctx, tx, *i, p.user.Id, strconv.FormatInt(id, 10), title, i.Title+" · "+step.Name); e != nil {
+			if e := notifyTx(ctx, tx, *i, p.user.Id, strconv.FormatInt(id, 10), taskNotice(titleKey, *i, step.Name)); e != nil {
 				return e
 			}
 		}
@@ -230,7 +231,7 @@ func advanceTx(ctx context.Context, tx gdb.TX, i *entity.FlowInstance, c fm.Conf
 	// 引擎在每个命中的审批节点停下等待审批，走到这里且表单命中过审批节点，说明本次提交已经过审批。
 	// 一个审批节点都没命中（例如条件字段没填，所有比较都不成立）时不能没人审批就通过：转为阻塞，由管理员终止或发起人撤回。
 	if !matchesAnyApproval(c, i.FormData.Map()) {
-		return blockTx(ctx, tx, i, len(c.Steps), "表单没有命中任何审批节点")
+		return blockTx(ctx, tx, i, len(c.Steps), i18n.M("flow.blocked_no_matching_step"))
 	}
 	return finishTx(ctx, tx, i, "approved")
 }
@@ -246,16 +247,17 @@ func matchesAnyApproval(c fm.Config, data map[string]any) bool {
 }
 
 // blockTx 把实例转为阻塞并通知发起人。事件请求键用系统命名空间，用户提交的请求键无法预先占用。
-func blockTx(ctx context.Context, tx gdb.TX, i *entity.FlowInstance, index int, reason string) error {
+// 阻塞原因存编码和参数，操作记录和站内信读出时按查看人的语言渲染。
+func blockTx(ctx context.Context, tx gdb.TX, i *entity.FlowInstance, index int, reason i18n.Message) error {
 	i.Status = "blocked"
 	if e := persistInstanceTx(ctx, tx, *i); e != nil {
 		return e
 	}
 	key := fm.SystemEventKey("blocked", strconv.Itoa(i.Round), strconv.Itoa(index))
-	if e := eventTx(ctx, tx, *i, 0, "blocked", reason, key, ""); e != nil {
+	if e := eventTx(ctx, tx, *i, 0, "blocked", reason.Key, reason.Params, key, ""); e != nil {
 		return e
 	}
-	return notifyTx(ctx, tx, *i, i.InitiatorId, key, "流程待管理员处理", i.Title+"："+reason)
+	return notifyTx(ctx, tx, *i, i.InitiatorId, key, blockedNotice(*i, reason))
 }
 func persistInstanceTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance) error {
 	return one(dao.FlowInstance.Ctx(ctx).TX(tx).Where(do.FlowInstance{TenantId: i.TenantId, Id: i.Id, Revision: i.Revision}).Data(do.FlowInstance{Status: i.Status, StepIndex: i.StepIndex, Round: i.Round, FormData: i.FormData, EndedAt: i.EndedAt}).Update())
@@ -269,5 +271,5 @@ func finishTx(ctx context.Context, tx gdb.TX, i *entity.FlowInstance, status str
 	if e := persistInstanceTx(ctx, tx, *i); e != nil {
 		return e
 	}
-	return notifyTx(ctx, tx, *i, i.InitiatorId, fmt.Sprintf("result_%d_%s", i.Round, status), "流程处理结果", i.Title+"："+map[string]string{"approved": "已通过", "rejected": "已拒绝", "cancelled": "已终止"}[status])
+	return notifyTx(ctx, tx, *i, i.InitiatorId, fmt.Sprintf("result_%d_%s", i.Round, status), resultNotice(*i, status))
 }

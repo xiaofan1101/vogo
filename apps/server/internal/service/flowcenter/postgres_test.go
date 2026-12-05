@@ -328,7 +328,7 @@ func TestFlowTimeoutRetentionAndRLSPostgres(t *testing.T) {
 		if e = maintenanceTx(ctx, tx); e != nil {
 			return e
 		}
-		count, e := dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{TenantId: "default", Title: "流程催办提醒"}).WhereLike("source_key", fmt.Sprintf("flow:%d:%%", instance)).Count()
+		count, e := dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{TenantId: "default", Title: "flow.inbox_remind_title"}).WhereLike("source_key", fmt.Sprintf("flow:%d:%%", instance)).Count()
 		if e != nil {
 			return e
 		}

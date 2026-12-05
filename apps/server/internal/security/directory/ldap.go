@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"github.com/go-ldap/ldap/v3"
+
+	"vogo/internal/inputerror"
 )
 
 type ldapProvider struct{ cfg Config }
@@ -39,14 +41,14 @@ func (p *ldapProvider) connect(ctx context.Context) (*ldap.Conn, error) {
 		}
 	}
 	if !allowed {
-		return nil, errors.New("LDAP 地址未列入部署的 VOGO_IDENTITY_LDAP_ALLOWED_ADDRS 白名单")
+		return nil, inputerror.Invalid("directory.ldap_address_not_allowed")
 	}
 	roots, err := x509.SystemCertPool()
 	if err != nil {
 		roots = x509.NewCertPool()
 	}
 	if p.cfg.CAPEM != "" && !roots.AppendCertsFromPEM([]byte(p.cfg.CAPEM)) {
-		return nil, errors.New("目录 CA 证书无效")
+		return nil, inputerror.Invalid("directory.ldap_ca_invalid")
 	}
 	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12, ServerName: u.Hostname(), RootCAs: roots}
 	ips, err := net.DefaultResolver.LookupIPAddr(ctx, u.Hostname())
@@ -94,7 +96,7 @@ func (p *ldapProvider) reader(ctx context.Context) (*ldap.Conn, error) {
 
 func searchLDAP(ctx context.Context, c *ldap.Conn, base, filter string, attrs []string, maximum int) ([]*ldap.Entry, error) {
 	if _, err := ldap.CompileFilter(filter); err != nil {
-		return nil, errors.New("目录查询过滤器无效")
+		return nil, inputerror.Invalid("directory.ldap_filter_invalid")
 	}
 	stop := context.AfterFunc(ctx, func() { c.Close() })
 	defer stop()

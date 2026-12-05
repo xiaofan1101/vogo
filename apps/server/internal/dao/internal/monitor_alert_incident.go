@@ -37,6 +37,7 @@ type MonitorAlertIncidentColumns struct {
 	ResolvedAt      string //
 	OccurrenceCount string //
 	Summary         string //
+	TextParams      string // summary 的参数：摘要存翻译编码，读出时按查看人的语言渲染
 	Detail          string //
 	CreatedAt       string //
 	UpdatedAt       string //
@@ -61,6 +62,7 @@ var monitorAlertIncidentColumns = MonitorAlertIncidentColumns{
 	ResolvedAt:      "resolved_at",
 	OccurrenceCount: "occurrence_count",
 	Summary:         "summary",
+	TextParams:      "text_params",
 	Detail:          "detail",
 	CreatedAt:       "created_at",
 	UpdatedAt:       "updated_at",

@@ -14,6 +14,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -89,8 +90,8 @@ func identityRowsTx(ctx context.Context, tx gdb.TX, source entity.AdminIdentityS
 	}
 	return users, orgs, err
 }
-func buildIdentityPlan(snap directory.Snapshot, users []entity.AdminExternalIdentity, orgs []entity.AdminIdentityOrgUnit, cfg directory.Config) ([]model.IdentitySyncItem, int, int) {
-	items := []model.IdentitySyncItem{}
+func buildIdentityPlan(snap directory.Snapshot, users []entity.AdminExternalIdentity, orgs []entity.AdminIdentityOrgUnit, cfg directory.Config) ([]identityPlanItem, int, int) {
+	items := []identityPlanItem{}
 	known := map[string]entity.AdminExternalIdentity{}
 	seen := map[string]bool{}
 	revoked, active := 0, 0
@@ -103,35 +104,36 @@ func buildIdentityPlan(snap directory.Snapshot, users []entity.AdminExternalIden
 	for _, u := range snap.Users {
 		seen[u.ID] = true
 		old, exists := known[u.ID]
-		action, reason := "create", ""
+		action := "create"
+		var reasons []i18n.Message
 		if exists {
 			action = "update"
 		}
 		if !u.Eligible(cfg) && !cfg.DataOnly() {
 			action = "revoke"
-			reason = "账号停用或不在准入范围"
+			reasons = identityReasons("identity.reason_not_admitted")
 		}
 		if old.Status == "revoked" || old.Status == "conflict" {
 			action = "skip"
-			reason = "需要人工绑定或重新准入"
+			reasons = identityReasons("identity.reason_rebind_required")
 		}
 		if cfg.DataOnly() {
-			reason = "仅同步员工记录，后台登录及权限保持不变"
+			reasons = identityReasons("identity.reason_hr_employee_only")
 			if !u.Active {
-				reason = "同步已停用或离职的员工记录，后台登录及权限保持不变"
+				reasons = identityReasons("identity.reason_hr_employee_inactive")
 			}
 		}
 		if action == "revoke" && old.UserId > 0 && old.Status == "active" {
 			revoked++
 		}
-		items = append(items, model.IdentitySyncItem{ObjectType: "user", ExternalId: u.ID, Name: u.Name, Action: action, Reason: reason})
+		items = append(items, identityPlanItem{ObjectType: "user", ExternalId: u.ID, Name: u.Name, Action: action, Reasons: reasons})
 	}
 	for _, u := range users {
 		if !seen[u.ExternalId] && u.Status == "active" {
 			if u.UserId > 0 {
 				revoked++
 			}
-			items = append(items, model.IdentitySyncItem{ObjectType: "user", ExternalId: u.ExternalId, Name: u.DisplayName, Action: "revoke", Reason: "完整目录中已不存在"})
+			items = append(items, identityPlanItem{ObjectType: "user", ExternalId: u.ExternalId, Name: u.DisplayName, Action: "revoke", Reasons: identityReasons("identity.reason_missing_from_directory")})
 		}
 	}
 	knownOrg := map[string]bool{}
@@ -145,21 +147,21 @@ func buildIdentityPlan(snap directory.Snapshot, users []entity.AdminExternalIden
 		if knownOrg[d.ID] {
 			action = "update"
 		}
-		reason := ""
+		var reasons []i18n.Message
 		if d.Disabled {
-			reason = "来源部门已停用，保留结构并同步停用状态"
+			reasons = identityReasons("identity.reason_dept_disabled")
 		}
-		items = append(items, model.IdentitySyncItem{ObjectType: "department", ExternalId: d.ID, Name: d.Name, Action: action, Reason: reason})
+		items = append(items, identityPlanItem{ObjectType: "department", ExternalId: d.ID, Name: d.Name, Action: action, Reasons: reasons})
 	}
 	for _, d := range orgs {
 		if !seenOrg[d.ExternalId] {
-			items = append(items, model.IdentitySyncItem{ObjectType: "department", ExternalId: d.ExternalId, Action: "revoke", Reason: "目录部门已移除，保留本地历史结构并停用"})
+			items = append(items, identityPlanItem{ObjectType: "department", ExternalId: d.ExternalId, Action: "revoke", Reasons: identityReasons("identity.reason_dept_removed")})
 		}
 	}
 	return items, revoked, active
 }
 
-func annotateIdentityPlanTx(ctx context.Context, tx gdb.TX, snap directory.Snapshot, known []entity.AdminExternalIdentity, create bool, mappings []model.IdentityMapping, items []model.IdentitySyncItem) error {
+func annotateIdentityPlanTx(ctx context.Context, tx gdb.TX, snap directory.Snapshot, known []entity.AdminExternalIdentity, create bool, mappings []model.IdentityMapping, items []identityPlanItem) error {
 	bound := map[string]bool{}
 	for _, u := range known {
 		bound[u.ExternalId] = u.UserId > 0
@@ -195,12 +197,12 @@ func annotateIdentityPlanTx(ctx context.Context, tx gdb.TX, snap directory.Snaps
 			continue
 		}
 		if !create {
-			item.Reason = "仅保存目录身份，需人工绑定后台账号"
+			item.Reasons = identityReasons("identity.reason_manual_bind_required")
 		} else if !matched[item.ExternalId] {
-			item.Reason = "未匹配角色映射，仅保存目录身份，不创建后台账号"
+			item.Reasons = identityReasons("identity.reason_no_role_mapping")
 		} else if taken[byID[item.ExternalId]] {
 			item.Action = "conflict"
-			item.Reason = "本地用户名冲突，不会自动接管，请人工绑定"
+			item.Reasons = identityReasons("identity.reason_username_taken")
 		}
 	}
 	return nil
@@ -299,7 +301,7 @@ func applyIdentityRunTx(ctx context.Context, tx gdb.TX, runID int64, scheduled b
 			if old.Status == "revoked" {
 				continue
 			}
-			if err = revokeIdentityTx(ctx, tx, tenant, old, "missing", "完整目录中已不存在"); err != nil {
+			if err = revokeIdentityTx(ctx, tx, tenant, old, "missing", "identity.reason_missing_from_directory"); err != nil {
 				return err
 			}
 		}
@@ -413,6 +415,9 @@ func applyIdentityDepartmentsTx(ctx context.Context, tx gdb.TX, source *entity.A
 	}
 	return ids, nil
 }
+
+// revokeIdentityTx 停用目录身份并收回其授予的角色；reason 是写进 admin_external_identity.reason 的编码（identity.reason_*），
+// 读出时按查看人的语言渲染。
 func revokeIdentityTx(ctx context.Context, tx gdb.TX, tenant string, row entity.AdminExternalIdentity, status, reason string) error {
 	if err := dbmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, Id: row.Id, SourceId: row.SourceId}).Data(do.AdminExternalIdentity{Status: status, Reason: reason, ValidUntil: gtime.Now()}).Update()); err != nil {
 		return err
@@ -468,7 +473,7 @@ func applyIdentityUserTx(ctx context.Context, tx gdb.TX, source entity.AdminIden
 		}
 	}
 	if !u.Eligible(cfg) {
-		return 0, revokeIdentityTx(ctx, tx, tenant, old, "disabled", "账号停用或不在准入范围")
+		return 0, revokeIdentityTx(ctx, tx, tenant, old, "disabled", "identity.reason_not_admitted")
 	}
 	var account entity.AdminUser
 	var previousRoles []int64
@@ -483,7 +488,7 @@ func applyIdentityUserTx(ctx context.Context, tx gdb.TX, source entity.AdminIden
 			return 0, err
 		}
 		if account.Id == 0 || account.IdentitySourceId != source.Id {
-			return 0, revokeIdentityTx(ctx, tx, tenant, old, "revoked", "本地账号已删除或已解除绑定")
+			return 0, revokeIdentityTx(ctx, tx, tenant, old, "revoked", "identity.reason_account_unbound")
 		}
 		grants, err := dao.AdminIdentityRoleGrant.Ctx(ctx).TX(tx).Where(do.AdminIdentityRoleGrant{TenantId: tenant, IdentityId: old.Id}).Fields("role_id").Array()
 		if err != nil {
@@ -509,7 +514,7 @@ func applyIdentityUserTx(ctx context.Context, tx gdb.TX, source entity.AdminIden
 			return 0, err
 		}
 		if count > 0 {
-			return 0, revokeIdentityTx(ctx, tx, tenant, old, "conflict", "本地用户名冲突，请人工绑定或更名")
+			return 0, revokeIdentityTx(ctx, tx, tenant, old, "conflict", "identity.reason_username_conflict")
 		}
 		if err := EnsureUserQuotaAvailableTx(ctx, tx, tenant, 1); err != nil {
 			return 0, err

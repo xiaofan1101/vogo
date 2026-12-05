@@ -1,12 +1,14 @@
 package monitor
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
 	"time"
 	"unicode/utf8"
 
+	"vogo/internal/i18n"
 	notificationreceiver "vogo/internal/service/notification/receiver"
 )
 
@@ -57,8 +59,8 @@ func TestMonitorAlertReceiverAndDeliveryErrorsAreMasked(t *testing.T) {
 	if got := notificationreceiver.MaskMonitorReceiver("https://example.com/hook?token=secret"); got != "https://example.com/***" {
 		t.Fatalf("masked webhook=%q", got)
 	}
-	if got := sanitizeMonitorDeliveryError(errors.New("line one\nsecret")); got != "告警发送失败" {
-		t.Fatalf("multiline delivery error=%q", got)
+	if got := monitorDeliveryError(errors.New("line one\nsecret")); got.Key != monitorDeliveryFailedKey || len(got.Params) != 0 {
+		t.Fatalf("multiline delivery error=%+v", got)
 	}
 }
 
@@ -154,10 +156,11 @@ func TestMonitorAlertHitAndNotificationState(t *testing.T) {
 }
 
 func TestMonitorAvailabilityNeverRepresentsCollectionFailureAsHealthy(t *testing.T) {
-	if available, message := monitorAvailability(nil); !available || message != "" {
+	ctx := context.Background()
+	if available, message := monitorAvailability(ctx, nil); !available || message != "" {
 		t.Fatalf("complete sample=(%v,%q), want healthy", available, message)
 	}
-	if available, message := monitorAvailability([]string{"", "CPU 信息不可用"}); available || message != "CPU 信息不可用" {
+	if available, message := monitorAvailability(ctx, i18n.List{i18n.M("monitor.cpu_unavailable")}); available || message != "CPU 信息不可用" {
 		t.Fatalf("failed sample=(%v,%q), want explicit unavailable state", available, message)
 	}
 }

@@ -56,6 +56,18 @@ const (
 var monitorAlertComparators = map[string]struct{}{">": {}, ">=": {}, "<": {}, "<=": {}, "=": {}, "!=": {}}
 var monitorAlertChannels = map[string]struct{}{"inbox": {}, "email": {}, "webhook": {}}
 
+// 告警事件摘要存编码和参数（指标、比较符、阈值、当前值），读出时按查看人的语言渲染。
+const (
+	monitorAlertSummaryKey       = "monitor.alert_summary"
+	monitorAlertSummaryRepeatKey = "monitor.alert_summary_repeat"
+)
+
+// 规则停用、删除时取消投递写进投递记录的原因。
+const (
+	monitorDeliveryRuleDisabledKey = "monitor.delivery_cancelled_rule_disabled"
+	monitorDeliveryRuleDeletedKey  = "monitor.delivery_cancelled_rule_deleted"
+)
+
 // monitorAlertInputError 创建系统告警的输入报错；key 是翻译表里的编码（monitor.*）。
 func monitorAlertInputError(key string) error {
 	return inputerror.Invalid(key)
@@ -229,7 +241,7 @@ func (s *sMonitor) AlertRuleSave(ctx context.Context, input *model.MonitorAlertR
 				return monitorAlertInputError("monitor.rule_not_found")
 			}
 			if input.Status != 1 {
-				return cancelMonitorRuleDeliveriesTx(ctx, tx, tenantId, []int64{input.Id}, "告警规则已停用，已取消")
+				return cancelMonitorRuleDeliveriesTx(ctx, tx, tenantId, []int64{input.Id}, monitorDeliveryRuleDisabledKey)
 			}
 			return nil
 		}
@@ -272,7 +284,7 @@ func (s *sMonitor) AlertRuleDelete(ctx context.Context, ids []int64) error {
 				return err
 			}
 		}
-		return cancelMonitorRuleDeliveriesTx(ctx, tx, tenantId, ids, "告警规则已删除，已取消")
+		return cancelMonitorRuleDeliveriesTx(ctx, tx, tenantId, ids, monitorDeliveryRuleDeletedKey)
 	})
 }
 
@@ -296,7 +308,7 @@ func (s *sMonitor) AlertRuleStatus(ctx context.Context, ids []int64, status int)
 			return monitorAlertInputError("monitor.rules_partially_missing")
 		}
 		if status != 1 {
-			return cancelMonitorRuleDeliveriesTx(ctx, tx, tenantId, ids, "告警规则已停用，已取消")
+			return cancelMonitorRuleDeliveriesTx(ctx, tx, tenantId, ids, monitorDeliveryRuleDisabledKey)
 		}
 		return nil
 	})
@@ -329,15 +341,16 @@ func (s *sMonitor) AlertChannelTest(ctx context.Context, channel, receiver strin
 	}
 	channel, receiver = channels[0], receivers[0]
 	tenantId := bizctx.TenantIDOrDefault(ctx)
-	subject := "[Vogo] 系统监控测试通知"
-	content := "这是一条由系统监控告警规则页面发送的测试通知。"
+	// 站内信存编码，按收信人的语言显示；邮件、Webhook 的收件人不一定是操作人，按默认语言发出。
+	text := monitorTestText()
+	subject, content := outboundMonitorText(text)
 	switch channel {
 	case "inbox":
 		userID, parseErr := strconv.ParseInt(receiver, 10, 64)
 		if parseErr != nil || userID <= 0 {
 			return "", monitorAlertInputError("monitor.inbox_receiver_invalid")
 		}
-		err = createMonitorInboxNotice(ctx, tenantId, userID, subject, content)
+		err = createMonitorInboxNotice(ctx, tenantId, userID, text)
 	case "email":
 		var reserved int64
 		if reserved, err = reserveMonitorTestEmail(ctx, tenantId, receiver); err != nil {
@@ -392,12 +405,13 @@ func ensureMonitorAlertRuleCapacityTx(ctx context.Context, tx gdb.TX, tenantId s
 }
 
 // cancelMonitorRuleDeliveriesTx 取消规则排队中和等待重试的投递：规则删除或停用后不再对外发送。正在发送的投递不动。
-func cancelMonitorRuleDeliveriesTx(ctx context.Context, tx gdb.TX, tenantId string, ruleIds []int64, reason string) error {
+// reasonKey 是写进投递记录的原因编码。
+func cancelMonitorRuleDeliveriesTx(ctx context.Context, tx gdb.TX, tenantId string, ruleIds []int64, reasonKey string) error {
 	incidents := dao.MonitorAlertIncident.Ctx(ctx).TX(tx).Unscoped().Fields("id").
 		Where(do.MonitorAlertIncident{TenantId: tenantId}).WhereIn("rule_id", ruleIds)
 	_, err := dao.MonitorAlertDelivery.Ctx(ctx).TX(tx).Where(do.MonitorAlertDelivery{TenantId: tenantId}).
 		WhereIn("status", []string{"queued", "failed"}).WhereIn("incident_id", incidents).
-		Data(do.MonitorAlertDelivery{Status: "cancelled", Error: reason}).Update()
+		Data(do.MonitorAlertDelivery{Status: "cancelled", Error: reasonKey, TextParams: i18n.ParamsJSON(nil)}).Update()
 	return err
 }
 
@@ -470,7 +484,7 @@ func (s *sMonitor) AlertIncidentList(ctx context.Context, input *model.MonitorAl
 			return err
 		}
 		for _, row := range rows {
-			output.Items = append(output.Items, monitorIncidentItem(row.MonitorAlertIncident, row.RuleName))
+			output.Items = append(output.Items, monitorIncidentItem(ctx, row.MonitorAlertIncident, row.RuleName))
 		}
 		return nil
 	})
@@ -492,7 +506,7 @@ func (s *sMonitor) AlertIncidentDetail(ctx context.Context, id int64) (*model.Mo
 		if row.Id == 0 {
 			return monitorAlertInputError("monitor.incident_not_found")
 		}
-		item = monitorIncidentItem(row.MonitorAlertIncident, row.RuleName)
+		item = monitorIncidentItem(ctx, row.MonitorAlertIncident, row.RuleName)
 		var deliveries []entity.MonitorAlertDelivery
 		if err := dao.MonitorAlertDelivery.Ctx(ctx).TX(tx).Where(do.MonitorAlertDelivery{TenantId: tenantId, IncidentId: id}).
 			Order("created_at DESC,id DESC").Limit(monitorAlertDetailDeliveryLimit).Scan(&deliveries); err != nil {
@@ -501,19 +515,21 @@ func (s *sMonitor) AlertIncidentDetail(ctx context.Context, id int64) (*model.Mo
 		for _, delivery := range deliveries {
 			item.Deliveries = append(item.Deliveries, model.MonitorAlertDeliveryItem{Id: delivery.Id, Channel: delivery.Channel,
 				ReceiverMasked: delivery.ReceiverMasked, Status: delivery.Status, RetryCount: delivery.RetryCount,
-				ScheduledAt: viewtime.Format(delivery.ScheduledAt), SentAt: viewtime.Format(delivery.SentAt), Error: delivery.Error})
+				ScheduledAt: viewtime.Format(delivery.ScheduledAt), SentAt: viewtime.Format(delivery.SentAt),
+				Error: i18n.Stored(ctx, delivery.Error, storedParamsJSON(delivery.TextParams))})
 		}
 		return nil
 	})
 	return &item, err
 }
 
-func monitorIncidentItem(row entity.MonitorAlertIncident, ruleName string) model.MonitorAlertIncidentItem {
+// monitorIncidentItem 组装告警事件，摘要按查看人的语言渲染。
+func monitorIncidentItem(ctx context.Context, row entity.MonitorAlertIncident, ruleName string) model.MonitorAlertIncidentItem {
 	return model.MonitorAlertIncidentItem{Id: row.Id, RuleId: row.RuleId, RuleName: ruleName, Metric: row.Metric,
 		Status: row.Status, CurrentValue: row.CurrentValue, ThresholdValue: row.ThresholdValue,
 		StartedAt: viewtime.Format(row.StartedAt), LastSeenAt: viewtime.Format(row.LastSeenAt), AcknowledgedBy: row.AcknowledgedBy,
 		AcknowledgedAt: viewtime.Format(row.AcknowledgedAt), ResolvedBy: row.ResolvedBy, ResolvedAt: viewtime.Format(row.ResolvedAt),
-		OccurrenceCount: row.OccurrenceCount, Summary: row.Summary, CreatedAt: viewtime.Format(row.CreatedAt), UpdatedAt: viewtime.Format(row.UpdatedAt),
+		OccurrenceCount: row.OccurrenceCount, Summary: i18n.Stored(ctx, row.Summary, storedParamsJSON(row.TextParams)), CreatedAt: viewtime.Format(row.CreatedAt), UpdatedAt: viewtime.Format(row.UpdatedAt),
 		Deliveries: []model.MonitorAlertDeliveryItem{}}
 }
 
@@ -564,14 +580,14 @@ func (s *sMonitor) EvaluateAlerts(ctx context.Context) error {
 			return dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{TenantId: scope.Id, Status: 1}).
 				Order("sort ASC,id ASC").Scan(&rules)
 		}); err != nil {
-			errs = append(errs, fmt.Errorf("读取租户 %s 的告警规则失败: %w", scope.Id, err))
+			errs = append(errs, inputerror.Wrap(err, "monitor.alert_rules_load_failed", i18n.Params{"tenant": scope.Id}))
 			continue
 		}
 		for _, rule := range rules {
 			if err := tenancy.Service().WithTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
 				return evaluateMonitorAlertRuleTx(ctx, tx, rule)
 			}); err != nil {
-				errs = append(errs, fmt.Errorf("评估规则 %d 失败: %w", rule.Id, err))
+				errs = append(errs, inputerror.Wrap(err, "monitor.alert_rule_evaluate_failed", i18n.Params{"rule": rule.Id}))
 			}
 		}
 	}
@@ -642,15 +658,16 @@ func evaluateMonitorAlertRuleTx(ctx context.Context, tx gdb.TX, rule entity.Moni
 		return err
 	}
 	newIncident := incident.Id == 0
+	summaryKey, summaryParams := monitorAlertSummary(rule, value, !newIncident)
 	if newIncident {
 		incident = entity.MonitorAlertIncident{Id: utility.GenID(), TenantId: rule.TenantId, RuleId: rule.Id, DedupeKey: dedupeKey,
 			Metric: rule.Metric, Status: "firing", CurrentValue: value, ThresholdValue: rule.Threshold,
 			StartedAt: gtime.NewFromTime(now), LastSeenAt: gtime.NewFromTime(now), OccurrenceCount: 1,
-			Summary: fmt.Sprintf("%s %s %.4f，当前值 %.4f", rule.Metric, rule.Comparator, rule.Threshold, value)}
+			Summary: summaryKey, TextParams: i18n.ParamsJSON(summaryParams)}
 		if _, err = dao.MonitorAlertIncident.Ctx(ctx).TX(tx).Data(do.MonitorAlertIncident{Id: incident.Id, TenantId: incident.TenantId,
 			RuleId: incident.RuleId, DedupeKey: incident.DedupeKey, Metric: incident.Metric, Status: incident.Status,
 			CurrentValue: incident.CurrentValue, ThresholdValue: incident.ThresholdValue, StartedAt: incident.StartedAt,
-			LastSeenAt: incident.LastSeenAt, OccurrenceCount: incident.OccurrenceCount, Summary: incident.Summary,
+			LastSeenAt: incident.LastSeenAt, OccurrenceCount: incident.OccurrenceCount, Summary: incident.Summary, TextParams: incident.TextParams,
 			Detail: gjson.New(map[string]any{"metric": rule.Metric, "value": value})}).Insert(); err != nil {
 			return err
 		}
@@ -661,7 +678,7 @@ func evaluateMonitorAlertRuleTx(ctx context.Context, tx gdb.TX, rule entity.Moni
 		}
 		if _, err = dao.MonitorAlertIncident.Ctx(ctx).TX(tx).Where(do.MonitorAlertIncident{Id: incident.Id, TenantId: rule.TenantId}).
 			Data(do.MonitorAlertIncident{Status: status, CurrentValue: value, LastSeenAt: gtime.NewFromTime(now),
-				OccurrenceCount: incident.OccurrenceCount + 1, Summary: fmt.Sprintf("%s 当前值 %.4f", rule.Metric, value)}).Update(); err != nil {
+				OccurrenceCount: incident.OccurrenceCount + 1, Summary: summaryKey, TextParams: i18n.ParamsJSON(summaryParams)}).Update(); err != nil {
 			return err
 		}
 	}
@@ -679,6 +696,17 @@ func evaluateMonitorAlertRuleTx(ctx context.Context, tx gdb.TX, rule entity.Moni
 	_, err = dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{Id: rule.Id, TenantId: rule.TenantId}).
 		Data(do.MonitorAlertRule{LastNotifiedAt: gtime.NewFromTime(now)}).Update()
 	return err
+}
+
+// monitorAlertSummary 返回告警事件摘要的编码和参数：新事件写明规则条件和当前值，再次命中只更新当前值。
+// 阈值和当前值保留 4 位小数，存成文字，渲染时原样代入。
+func monitorAlertSummary(rule entity.MonitorAlertRule, value float64, repeated bool) (string, i18n.Params) {
+	current := fmt.Sprintf("%.4f", value)
+	if repeated {
+		return monitorAlertSummaryRepeatKey, i18n.Params{"metric": rule.Metric, "value": current}
+	}
+	return monitorAlertSummaryKey, i18n.Params{"metric": rule.Metric, "comparator": rule.Comparator,
+		"threshold": fmt.Sprintf("%.4f", rule.Threshold), "value": current}
 }
 
 func monitorAlertMetricValueTx(ctx context.Context, tx gdb.TX, rule entity.MonitorAlertRule, now time.Time) (float64, bool, error) {

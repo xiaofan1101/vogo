@@ -38,3 +38,19 @@ func Message(err error) (i18n.Message, bool) {
 	params, _ := code.Detail().(i18n.Params)
 	return i18n.Message{Key: key, Params: params}, true
 }
+
+// Internal 创建不返回给调用方的报错（接口统一返回内部错误），用于后台任务、定时任务把失败原因写进表：
+// 写入前经 safelog.PublicMessage 转成编码和参数，读出时按查看人的语言渲染。
+func Internal(key string, params ...i18n.Params) error {
+	return newSkip(gcode.CodeInternalError.Code(), key, params)
+}
+
+// Wrap 用编码包住一个底层报错，同 Internal 不返回给调用方。底层报错放在参数 error 里，
+// 写进表时由 safelog.PublicMessage 转换（数据库错误换成通用提示，其余去掉敏感内容）；errors.Is/As 仍能找到底层报错。
+func Wrap(err error, key string, params ...i18n.Params) error {
+	if err == nil {
+		return nil
+	}
+	merged := i18n.Merge(append(params, i18n.Params{"error": err})...)
+	return gerror.WrapCodeSkip(gcode.New(gcode.CodeInternalError.Code(), key, merged), 1, err, i18n.Text(i18n.Default, key, merged))
+}

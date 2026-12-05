@@ -325,9 +325,7 @@ func (s *sNotice) InboxList(ctx context.Context, input model.NoticeInboxListInpu
 		if input.Category != "" {
 			query = query.Where("n.source_kind", input.Category)
 		}
-		if input.Keyword != "" {
-			query = query.Where(fieldpolicy.KeywordSQL(ctx, "(n.title ILIKE ? OR n.content ILIKE ?)"), "%"+input.Keyword+"%", "%"+input.Keyword+"%")
-		}
+		query = applyInboxKeywordFilter(ctx, query, input.Keyword)
 		query = span.Apply(query, "COALESCE(n.published_at,n.created_at)")
 		return query
 	}
@@ -337,11 +335,14 @@ func (s *sNotice) InboxList(ctx context.Context, input model.NoticeInboxListInpu
 	}
 	items := make([]model.NoticeInboxItem, 0)
 	if err := buildModel().
-		Fields("r.id, r.notice_id, n.title, n.content, n.type, n.source_kind, r.is_read, COALESCE(n.published_at, n.created_at) AS created_at").
+		Fields("r.id, r.notice_id, n.title, n.content, n.text_params, n.type, n.source_kind, r.is_read, COALESCE(n.published_at, n.created_at) AS created_at").
 		Order("COALESCE(n.published_at, n.created_at) DESC, r.id DESC").
 		Limit((input.Page-1)*input.PageSize, input.PageSize).
 		Scan(&items); err != nil {
 		return nil, err
+	}
+	for index := range items {
+		localizeInboxItem(ctx, &items[index])
 	}
 	unreadCount, err := dao.AdminNoticeRecipient.Ctx(ctx).
 		As("r").
@@ -406,13 +407,14 @@ func (s *sNotice) ValidateInboxStream(ctx context.Context, sessionId string, ses
 
 func (s *sNotice) InboxDetail(ctx context.Context, id int64) (*model.NoticeInboxItem, error) {
 	var item model.NoticeInboxItem
-	err := dao.AdminNoticeRecipient.Ctx(ctx).As("r").InnerJoin("admin_notice n", "n.id=r.notice_id AND n.tenant_id=r.tenant_id").Where("r.tenant_id", bizctx.TenantIDOrDefault(ctx)).Where("r.user_id", bizctx.UserID(ctx)).Where("r.id", id).WhereNull("r.dismissed_at").Where("n.status", 1).WhereNull("n.deleted_at").Fields("r.id,r.notice_id,n.title,n.content,n.type,n.source_kind,r.is_read,COALESCE(n.published_at,n.created_at) AS created_at").Scan(&item)
+	err := dao.AdminNoticeRecipient.Ctx(ctx).As("r").InnerJoin("admin_notice n", "n.id=r.notice_id AND n.tenant_id=r.tenant_id").Where("r.tenant_id", bizctx.TenantIDOrDefault(ctx)).Where("r.user_id", bizctx.UserID(ctx)).Where("r.id", id).WhereNull("r.dismissed_at").Where("n.status", 1).WhereNull("n.deleted_at").Fields("r.id,r.notice_id,n.title,n.content,n.text_params,n.type,n.source_kind,r.is_read,COALESCE(n.published_at,n.created_at) AS created_at").Scan(&item)
 	if err != nil && !dbmodel.IsNoRows(err) {
 		return nil, err
 	}
 	if item.Id == 0 {
 		return nil, inputerror.Invalid("notification.inbox_item_not_found")
 	}
+	localizeInboxItem(ctx, &item)
 	return &item, nil
 }
 func (s *sNotice) MarkInboxReadBatch(ctx context.Context, ids []int64) error {

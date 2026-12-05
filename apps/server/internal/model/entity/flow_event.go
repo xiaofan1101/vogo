@@ -5,6 +5,7 @@
 package entity
 
 import (
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/os/gtime"
 )
 
@@ -18,6 +19,7 @@ type FlowEvent struct {
 	ActorName   string      `json:"actor_name"   orm:"actor_name"   description:""`
 	Action      string      `json:"action"       orm:"action"       description:""`
 	Comment     string      `json:"comment"      orm:"comment"      description:""`
+	TextParams  *gjson.Json `json:"text_params"  orm:"text_params"  description:"comment 的参数：系统写的意见（流程阻塞原因等）存翻译编码，读出时按查看人的语言渲染；审批人填写的意见不用这一列"`
 	RequestKey  string      `json:"request_key"  orm:"request_key"  description:""`
 	RequestHash string      `json:"request_hash" orm:"request_hash" description:""`
 	CreatedAt   *gtime.Time `json:"created_at"   orm:"created_at"   description:""`

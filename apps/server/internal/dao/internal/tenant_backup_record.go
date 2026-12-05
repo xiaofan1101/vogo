@@ -29,6 +29,7 @@ type TenantBackupRecordColumns struct {
 	Size            string //
 	Error           string //
 	Remark          string //
+	Language        string // 发起数据导出的人的界面语言（zh-CN、en-US），导出包里的说明文件按这个语言生成；备份和归档用默认语言
 	CreatedBy       string //
 	UpdatedBy       string //
 	CreatedAt       string //
@@ -55,6 +56,7 @@ var tenantBackupRecordColumns = TenantBackupRecordColumns{
 	Size:            "size",
 	Error:           "error",
 	Remark:          "remark",
+	Language:        "language",
 	CreatedBy:       "created_by",
 	UpdatedBy:       "updated_by",
 	CreatedAt:       "created_at",

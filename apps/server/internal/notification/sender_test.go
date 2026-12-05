@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"vogo/internal/security/safelog"
 )
 
 func TestSMTPDeliveryOutcomes(t *testing.T) {
@@ -82,6 +84,11 @@ func TestSMTPDeliveryOutcomes(t *testing.T) {
 			}
 			if IsUncertainDelivery(err) != (outcome == "lost-ack") {
 				t.Fatalf("wrong uncertainty classification: %v", err)
+			}
+			// 失败原因写进投递记录时存编码（safelog.PublicMessage），读出时按查看人的语言渲染。
+			wantKey := map[string]string{"reject": "notification.smtp_recipient_rejected", "lost-ack": "notification.smtp_submit_unconfirmed"}[outcome]
+			if stored := safelog.PublicMessage(err, 255); stored.Key != wantKey {
+				t.Fatalf("stored reason = %#v, want key %q", stored, wantKey)
 			}
 			if serverErr := <-done; serverErr != nil {
 				t.Fatal(serverErr)

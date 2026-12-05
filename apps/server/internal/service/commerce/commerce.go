@@ -126,12 +126,23 @@ func normalizeCommerceCurrency(currency string) string {
 	return currency
 }
 
-func normalizeCommerceSubject(subject, tenantName, packageName string, months int) string {
+// normalizeCommerceSubject 返回订单标题：没填时按建单人的请求语言生成默认标题。写进去之后是可以修改的数据，读出不再翻译。
+func normalizeCommerceSubject(ctx context.Context, subject, tenantName, packageName string, months int) string {
 	subject = strings.TrimSpace(subject)
 	if subject != "" {
 		return subject
 	}
-	return fmt.Sprintf("%s - %s x %d个月", tenantName, packageName, months)
+	return i18n.T(ctx, "commerce.order_subject_default", i18n.Params{"tenantName": tenantName, "packageName": packageName, "months": months})
+}
+
+// orderPaidRenewalRemark 是订单支付后写进续费记录的备注，写入后是数据。后台登记收款按登记人的请求语言写；
+// 支付回调来自支付平台，没有查看人的语言，用默认语言。
+func orderPaidRenewalRemark(ctx context.Context, orderNo string, manual bool) string {
+	lang := i18n.Default
+	if manual {
+		lang = i18n.FromContext(ctx)
+	}
+	return i18n.Text(lang, "commerce.renewal_remark_order_paid", i18n.Params{"orderNo": orderNo})
 }
 
 func paymentCallbackCanonicalString(payload paymentCallbackSignPayload) string {
@@ -357,7 +368,7 @@ func (s *sCommerce) OrderCreate(ctx context.Context, req *model.CommerceOrderCre
 		if amount, err = calculateOrderAmountCents(unitAmount, req.Months); err != nil {
 			return err
 		}
-		subject := normalizeCommerceSubject(req.Subject, tenant.Name, tenantPackage.Name, req.Months)
+		subject := normalizeCommerceSubject(ctx, req.Subject, tenant.Name, tenantPackage.Name, req.Months)
 		_, err = dbmodel.PublicTX(ctx, tx, dao.TenantOrder).Data(do.TenantOrder{
 			Id: id, OrderNo: orderNo, TenantId: req.TenantId, PackageId: req.PackageId,
 			Subject: subject, AmountCents: amount, Currency: normalizeCommerceCurrency(req.Currency),
@@ -527,7 +538,7 @@ func (s *sCommerce) completeOrderPayment(ctx context.Context, orderId, provider,
 			INSERT INTO public.tenant_renewal_record
 				(id, tenant_id, months, old_expire_at, new_expire_at, operator_id, remark, created_at)
 			VALUES ($1, $2, $3, NULLIF($4, '')::timestamptz, $5, $6, $7, $8)
-		`, fmt.Sprintf("%d", utility.GenID()), order.TenantId, order.Months, tenantRow.ExpireAt, newExpireAt, bizctx.UserID(ctx), "订单支付: "+order.OrderNo, now); err != nil {
+		`, fmt.Sprintf("%d", utility.GenID()), order.TenantId, order.Months, tenantRow.ExpireAt, newExpireAt, bizctx.UserID(ctx), orderPaidRenewalRemark(ctx, order.OrderNo, manual != nil), now); err != nil {
 			return err
 		}
 		result.Status = commerceOrderStatusPaid

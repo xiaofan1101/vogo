@@ -1,0 +1,12 @@
+{
+  "antivirus.address_invalid": "clamd 地址必须是 host:port 或 unix:/path/clamd.ctl",
+  "antivirus.client_limits_invalid": "clamd 客户端的超时和扫描大小上限必须大于 0",
+  "antivirus.connect_deadline_failed": "设置 clamd 连接截止时间失败：{error}",
+  "antivirus.connect_failed": "连接 clamd 失败：{error}",
+  "antivirus.max_size_out_of_range": "病毒扫描文件上限必须在 1 到 {max} MB 之间",
+  "antivirus.ping_read_failed": "读取 clamd 的 PING 回复失败：{error}",
+  "antivirus.ping_reply_unexpected": "clamd 对 PING 的回复不是 PONG：{reply}",
+  "antivirus.ping_send_failed": "向 clamd 发送 PING 失败：{error}",
+  "antivirus.timeout_out_of_range": "病毒扫描超时秒数必须在 1 到 {max} 之间",
+  "antivirus.unix_socket_path_required": "clamd 地址的 unix socket 路径不能为空"
+}

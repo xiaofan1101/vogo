@@ -24,7 +24,7 @@ func checkIPAllowlistSetting(ctx context.Context, in model.ConfigSaveInput) erro
 	}
 	list, err := ipallowlist.Parse(value)
 	if err != nil {
-		return inputerror.Invalid(err.Error())
+		return err
 	}
 	clientIP := bizctx.ClientIP(ctx)
 	if list.Allows(clientIP) {

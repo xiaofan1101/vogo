@@ -11,11 +11,12 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/relations"
 	smsservice "vogo/internal/service/sms"
@@ -61,7 +62,7 @@ func buildTenantRetentionDeleteSQL(table, timeColumn string) (string, error) {
 	target, ok := tenantRetentionTargets[table]
 	if !ok || target.TimeColumn != timeColumn || !maintenanceIdentifierPattern.MatchString(table) ||
 		!maintenanceIdentifierPattern.MatchString(timeColumn) {
-		return "", fmt.Errorf("不允许的保留策略清理目标")
+		return "", inputerror.Internal("maintenance.retention_target_invalid")
 	}
 	predicate := ""
 	if target.Predicate != "" {
@@ -85,7 +86,7 @@ func buildGlobalRetentionDeleteSQL(table, timeColumn string) (string, error) {
 	allowedColumn, ok := globalRetentionTargets[table]
 	if !ok || allowedColumn != timeColumn || !maintenanceIdentifierPattern.MatchString(table) ||
 		!maintenanceIdentifierPattern.MatchString(timeColumn) {
-		return "", fmt.Errorf("不允许的全局保留策略清理目标")
+		return "", inputerror.Internal("maintenance.global_retention_target_invalid")
 	}
 	return fmt.Sprintf(`
 		WITH victims AS (
@@ -239,6 +240,10 @@ func normalizeMaintenanceBatchSize(limit int) int {
 	return limit
 }
 
+// expiredExportReasonKey 是过期导出任务写进 error 的说明（编码，没有参数），读出时按查看人的语言渲染。
+const expiredExportReasonKey = "export.file_expired"
+
+// buildExpiredExportUpdateSQL 把过期的导出任务标为已过期；$3 是写进 error 的说明编码。
 func buildExpiredExportUpdateSQL() string {
 	return `
 		WITH victims AS (
@@ -252,7 +257,7 @@ func buildExpiredExportUpdateSQL() string {
 		)
 		UPDATE sys_export_task target
 		   SET status='expired',progress=100,
-		       error='导出文件已按保留策略清理',updated_at=NOW()
+		       error=$3,text_params='{}',updated_at=NOW()
 		  FROM victims
 		 WHERE target.tenant_id=$1 AND target.id=victims.id
 		 RETURNING target.id,victims.attachment_id
@@ -266,13 +271,13 @@ type ExpiredExportTaskArtifact struct {
 
 func ClaimExpiredExportArtifactsTx(ctx context.Context, tx gdb.TX, tenantId string, limit int) ([]ExpiredExportTaskArtifact, error) {
 	artifacts := []ExpiredExportTaskArtifact{}
-	err := tx.Ctx(ctx).Raw(buildExpiredExportUpdateSQL(), tenantId, normalizeMaintenanceBatchSize(limit)).Scan(&artifacts)
+	err := tx.Ctx(ctx).Raw(buildExpiredExportUpdateSQL(), tenantId, normalizeMaintenanceBatchSize(limit), expiredExportReasonKey).Scan(&artifacts)
 	return artifacts, err
 }
 
 func ClearExpiredExportAttachmentTx(ctx context.Context, tx gdb.TX, tenantID string, artifact ExpiredExportTaskArtifact) error {
 	if artifact.Id <= 0 {
-		return fmt.Errorf("导出任务标识无效")
+		return inputerror.Internal("export.expired_task_id_invalid")
 	}
 	result, err := dao.SysExportTask.Ctx(ctx).TX(tx).
 		Where(do.SysExportTask{TenantId: tenantID, Id: artifact.Id, Status: "expired", AttachmentId: artifact.AttachmentId}).
@@ -286,7 +291,7 @@ func ClearExpiredExportAttachmentTx(ctx context.Context, tx gdb.TX, tenantID str
 		return err
 	}
 	if affected == 0 {
-		return fmt.Errorf("导出任务附件引用已变化")
+		return inputerror.Internal("export.expired_attachment_changed")
 	}
 	return nil
 }
@@ -341,6 +346,10 @@ func PurgeOrphanGeneratedAttachmentTx(ctx context.Context, tx gdb.TX, tenantID s
 	return deleteAttachmentsTx(ctx, tx, tenantID, systemAttachmentDeleterID, ids)
 }
 
+// smsRecoveryReasonKey 是发送结果超时未确认的短信写进 error 的说明（编码，没有参数），短信记录读出时按查看人的语言渲染。
+const smsRecoveryReasonKey = "sms.send_result_timeout_unconfirmed"
+
+// buildSmsRecoverySQL 把超时仍在发送中的短信标为结果未知；$4 是写进 error 的说明编码。
 func buildSmsRecoverySQL() string {
 	return `
 		WITH victims AS (
@@ -351,7 +360,7 @@ func buildSmsRecoverySQL() string {
 			 LIMIT $3
 		)
 		UPDATE sms_send_log target
-		   SET status='unknown',error='短信发送结果超时未确认，需要与供应商对账'
+		   SET status='unknown',error=$4,text_params='{}'
 		  FROM victims
 		 WHERE target.tenant_id=$1 AND target.id=victims.id AND target.status='sending'
 	`
@@ -366,7 +375,7 @@ func RecoverStaleSmsSendsCron(ctx context.Context) error {
 	for _, scope := range scopes {
 		scope := scope
 		if err := tenancy.Service().WithTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
-			_, err := tx.ExecContext(ctx, buildSmsRecoverySQL(), scope.Id, cutoff, smsRecoveryBatchSize)
+			_, err := tx.ExecContext(ctx, buildSmsRecoverySQL(), scope.Id, cutoff, smsRecoveryBatchSize, smsRecoveryReasonKey)
 			return err
 		}); err != nil {
 			return err
@@ -421,7 +430,7 @@ func buildTenantPurgeDeleteSQL(table string) (string, error) {
 
 func buildPublicTenantPurgeDeleteSQL(table string) (string, error) {
 	if _, ok := tenantPurgePublicTableSet[table]; !ok || !maintenanceIdentifierPattern.MatchString(table) {
-		return "", fmt.Errorf("不允许的 public 租户清理目标")
+		return "", inputerror.Internal("maintenance.purge_target_invalid")
 	}
 	qualified := "public." + table
 	return fmt.Sprintf(`
@@ -454,7 +463,7 @@ func buildTenantPurgeExistsSQL(table string) (string, error) {
 
 func buildPublicTenantPurgeExistsSQL(table string) (string, error) {
 	if _, ok := tenantPurgePublicTableSet[table]; !ok || !maintenanceIdentifierPattern.MatchString(table) {
-		return "", fmt.Errorf("不允许的 public 租户清理目标")
+		return "", inputerror.Internal("maintenance.purge_target_invalid")
 	}
 	return fmt.Sprintf("SELECT EXISTS(SELECT 1 FROM public.%s WHERE tenant_id=$1 LIMIT 1)", table), nil
 }
@@ -467,13 +476,13 @@ func PurgeArchivedTenantsCron(ctx context.Context) error {
 	for _, scope := range scopes {
 		claimed, err := claimTenantPurge(ctx, scope.Id)
 		if err != nil {
-			return fmt.Errorf("租户 %s 进入清理状态失败: %w", scope.Id, err)
+			return inputerror.Wrap(err, "maintenance.purge_claim_failed", i18n.Params{"tenant": scope.Id})
 		}
 		if !claimed {
 			continue
 		}
 		if _, err := purgeTenantDataBatch(ctx, scope); err != nil {
-			return fmt.Errorf("租户 %s 数据清理失败: %w", scope.Id, err)
+			return inputerror.Wrap(err, "maintenance.purge_failed", i18n.Params{"tenant": scope.Id})
 		}
 	}
 	return nil
@@ -652,14 +661,14 @@ func buildTenantOrphanProbeSQL(relation relations.TenantOrphanRelation) (string,
 	}
 	for _, identifier := range []string{relation.ChildTable, relation.ChildColumn, relation.ParentTable, parentColumn} {
 		if !maintenanceIdentifierPattern.MatchString(identifier) {
-			return "", fmt.Errorf("无效的孤儿巡检标识符")
+			return "", inputerror.Internal("maintenance.orphan_identifier_invalid")
 		}
 	}
 	if !tenancy.IsTenantScopedTable(relation.ChildTable) {
-		return "", fmt.Errorf("无效的孤儿巡检子表")
+		return "", inputerror.Internal("maintenance.orphan_child_invalid")
 	}
 	if !tenancy.IsTenantScopedTable(relation.ParentTable) {
-		return "", fmt.Errorf("无效的孤儿巡检父表")
+		return "", inputerror.Internal("maintenance.orphan_parent_invalid")
 	}
 	parentJoin := ""
 	if relation.ParentMustBeActive {
@@ -736,7 +745,7 @@ func ScanOrphanDataCron(ctx context.Context) error {
 	if len(reported) > maxReported {
 		reported = reported[:maxReported]
 	}
-	return gerror.Newf("发现 %d 类孤儿关系，请人工修复：%s", len(found), strings.Join(reported, ", "))
+	return inputerror.Internal("maintenance.orphans_found", i18n.Params{"count": len(found), "items": strings.Join(reported, ", ")})
 }
 
 func formatOrphanCount(count int64) string {

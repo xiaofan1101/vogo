@@ -17,6 +17,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -390,7 +391,8 @@ func (s *sIdentitySource) Accounts(ctx context.Context, q model.IdentityQuery) (
 			return err
 		}
 		for _, row := range rows {
-			item := names.present(model.IdentityAccount{EmployeeId: row.EmployeeId, Id: row.Id, SourceId: row.SourceId, UserId: row.UserId, ExternalId: row.ExternalId, Username: row.Username, DisplayName: row.DisplayName, Status: row.Status, Reason: row.Reason, VerifiedAt: row.VerifiedAt, ValidUntil: row.ValidUntil})
+			// 原因存的是编码，按查看人的语言渲染。
+			item := names.present(model.IdentityAccount{EmployeeId: row.EmployeeId, Id: row.Id, SourceId: row.SourceId, UserId: row.UserId, ExternalId: row.ExternalId, Username: row.Username, DisplayName: row.DisplayName, Status: row.Status, Reason: i18n.T(ctx, row.Reason, nil), VerifiedAt: row.VerifiedAt, ValidUntil: row.ValidUntil})
 			if hr {
 				if err = employeeFields(ctx, row, &item); err != nil {
 					return err
@@ -474,7 +476,7 @@ func (s *sIdentitySource) Bind(ctx context.Context, identityID, userID int64) er
 		if err = dbmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: userID}).Data(do.AdminUser{IdentitySourceId: row.SourceId, LocalLoginEnabled: false, MustChangePassword: false}).Update()); err != nil {
 			return err
 		}
-		if err = dbmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, Id: identityID}).Data(do.AdminExternalIdentity{UserId: userID, Status: "disabled", Reason: "等待目录重新验证", SourceVersion: 0, ValidUntil: gtime.Now()}).Update()); err != nil {
+		if err = dbmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, Id: identityID}).Data(do.AdminExternalIdentity{UserId: userID, Status: "disabled", Reason: "identity.reason_pending_verification", SourceVersion: 0, ValidUntil: gtime.Now()}).Update()); err != nil {
 			return err
 		}
 		return BumpAdminSessionVersionTx(ctx, tx, tenant, userID)
@@ -514,7 +516,7 @@ func (s *sIdentitySource) Revoke(ctx context.Context, id int64) error {
 				return err
 			}
 		}
-		return revokeIdentityTx(ctx, tx, tenant, row, "revoked", "管理员撤销，必须人工重新绑定")
+		return revokeIdentityTx(ctx, tx, tenant, row, "revoked", "identity.reason_revoked_by_admin")
 	})
 }
 func (s *sIdentitySource) Runs(ctx context.Context, q model.IdentityQuery) ([]model.IdentitySyncRun, int, error) {
@@ -531,7 +533,14 @@ func (s *sIdentitySource) Runs(ctx context.Context, q model.IdentityQuery) ([]mo
 			return err
 		}
 		page, size := identityPage(q)
-		return query.Fields("id,source_id,source_version,mode,status,error_message,created_at,finished_at,summary").OrderDesc("id").Page(page, size).Scan(&items)
+		if err = query.Fields("id,source_id,source_version,mode,status,error_message,created_at,finished_at,summary").OrderDesc("id").Page(page, size).Scan(&items); err != nil {
+			return err
+		}
+		// 错误说明存的是编码（同步写 identity 领域的，备份恢复写 backup 领域的），按查看人的语言渲染。
+		for i := range items {
+			items[i].ErrorMessage = i18n.T(ctx, items[i].ErrorMessage, nil)
+		}
+		return nil
 	})
 	return items, total, err
 }
@@ -567,9 +576,11 @@ func (s *sIdentitySource) Items(ctx context.Context, q model.IdentityQuery) ([]m
 			return err
 		}
 		page, size := identityPage(q)
-		if err := query.Fields("id,object_type,external_id,name,action,reason").Order("object_type,id").Page(page, size).Scan(&items); err != nil {
+		var rows []identitySyncItemRow
+		if err := query.Fields("id,object_type,external_id,name,action,reason,text_params").Order("object_type,id").Page(page, size).Scan(&rows); err != nil {
 			return err
 		}
+		items = presentIdentitySyncItems(ctx, rows)
 		// 人员明细的名称是目录账号的显示名，与账号姓名同一个值，按操作人对账号姓名的字段权限隐藏。
 		fields, err := currentFieldPermissionsTx(ctx, tx, tenant, bizctx.UserID(ctx))
 		if err != nil {

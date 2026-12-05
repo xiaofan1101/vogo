@@ -27,6 +27,7 @@ type MonitorAlertIncident struct {
 	ResolvedAt      *gtime.Time `json:"resolved_at"      orm:"resolved_at"      description:""`
 	OccurrenceCount int         `json:"occurrence_count" orm:"occurrence_count" description:""`
 	Summary         string      `json:"summary"          orm:"summary"          description:""`
+	TextParams      *gjson.Json `json:"text_params"      orm:"text_params"      description:"summary 的参数：摘要存翻译编码，读出时按查看人的语言渲染"`
 	Detail          *gjson.Json `json:"detail"           orm:"detail"           description:""`
 	CreatedAt       *gtime.Time `json:"created_at"       orm:"created_at"       description:""`
 	UpdatedAt       *gtime.Time `json:"updated_at"       orm:"updated_at"       description:""`

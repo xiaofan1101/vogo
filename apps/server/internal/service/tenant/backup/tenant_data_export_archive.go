@@ -15,6 +15,7 @@ import (
 	"time"
 	"unicode"
 
+	"vogo/internal/i18n"
 	systemservice "vogo/internal/service/system"
 	"vogo/internal/tenancy"
 )
@@ -30,8 +31,9 @@ type dataExportTableSummary struct {
 }
 
 type dataExportAttachmentIssue struct {
-	Id     int64
-	Name   string
+	Id   int64
+	Name string
+	// Reason 是原因的编码，写说明文件时按导出语言渲染。
 	Reason string
 }
 
@@ -43,8 +45,9 @@ type dataExportAttachmentResult struct {
 	Issues []dataExportAttachmentIssue
 }
 
-// dataExportSummary 是写进说明文件的统计：各表行数和附件情况。
+// dataExportSummary 是写进说明文件的统计：各表行数和附件情况；Language 是说明文件的语言。
 type dataExportSummary struct {
+	Language    i18n.Lang
 	TenantId    string
 	TenantName  string
 	ExportedAt  time.Time
@@ -60,8 +63,8 @@ type dataExportAttachment struct {
 
 // writeTenantDataExport 生成一个 zip：tables/ 下每张表一个 JSON 数组（来自同一个数据库快照、已剔除密钥列），
 // attachments/ 下是全部未删除附件的原文件（逐个流式写入，不整份读入内存），最后写说明文件 README.md。
-// 附件缺失或读取失败不影响导出，记在说明文件里；写文件失败或任务被取消时删除半成品。
-func writeTenantDataExport(ctx context.Context, tenantId, path string, now time.Time) (size int64, err error) {
+// 附件缺失或读取失败不影响导出，记在说明文件里；写文件失败或任务被取消时删除半成品。说明文件按 lang 生成。
+func writeTenantDataExport(ctx context.Context, tenantId, path string, now time.Time, lang i18n.Lang) (size int64, err error) {
 	snapshot, err := readTenantBackupSnapshot(ctx, tenantId, now)
 	if err != nil {
 		return 0, err
@@ -83,7 +86,7 @@ func writeTenantDataExport(ctx context.Context, tenantId, path string, now time.
 	}()
 	buffered := bufio.NewWriterSize(file, dataExportWriteBuffer)
 	archive := zip.NewWriter(buffered)
-	summary := dataExportSummary{TenantId: tenantId, TenantName: dataExportTenantName(snapshot), ExportedAt: now}
+	summary := dataExportSummary{Language: lang, TenantId: tenantId, TenantName: dataExportTenantName(snapshot), ExportedAt: now}
 	if summary.Tables, err = writeDataExportTables(archive, snapshot, now); err != nil {
 		return 0, err
 	}
@@ -207,7 +210,7 @@ func writeDataExportAttachments(ctx context.Context, archive *zip.Writer, tenant
 			if ctx.Err() != nil {
 				return result, ctx.Err()
 			}
-			result.Issues = append(result.Issues, dataExportAttachmentIssue{Id: item.Id, Name: item.Name, Reason: "文件不存在或无法读取，未导出"})
+			result.Issues = append(result.Issues, dataExportAttachmentIssue{Id: item.Id, Name: item.Name, Reason: "backup.export_attachment_missing"})
 			continue
 		}
 		written, issue, err := copyDataExportAttachment(ctx, archive, dataExportAttachmentEntryName(item.Id, item.Name), now, stream.Reader, stream.Size)
@@ -224,7 +227,7 @@ func writeDataExportAttachments(ctx context.Context, archive *zip.Writer, tenant
 	return result, nil
 }
 
-// copyDataExportAttachment 把一个附件流写进 zip 并关闭流。返回的 issue 是读取方面的问题（写进说明文件），
+// copyDataExportAttachment 把一个附件流写进 zip 并关闭流。返回的 issue 是读取方面问题的编码（写进说明文件），
 // err 是写 zip 失败或任务取消（导出失败）。
 func copyDataExportAttachment(ctx context.Context, archive *zip.Writer, name string, now time.Time, reader io.ReadCloser, size int64) (int64, string, error) {
 	defer reader.Close()
@@ -240,9 +243,9 @@ func copyDataExportAttachment(ctx context.Context, archive *zip.Writer, name str
 	case ctx.Err() != nil:
 		return written, "", ctx.Err()
 	case copyErr != nil:
-		return written, "读取中断，压缩包里的文件不完整", nil
+		return written, "backup.export_attachment_interrupted", nil
 	case written != size:
-		return written, "文件大小与附件记录不一致，压缩包里的文件可能不完整", nil
+		return written, "backup.export_attachment_size_mismatch", nil
 	}
 	return written, "", nil
 }

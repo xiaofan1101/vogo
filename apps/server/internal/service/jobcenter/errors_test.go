@@ -59,7 +59,7 @@ func TestWrappedBusinessErrorRendersInRequestLanguage(t *testing.T) {
 }
 
 func TestInternalJobCenterFailureDoesNotCarryClientSafeCode(t *testing.T) {
-	err := internalError("Webhook 请求失败")
+	err := internalError("notification.webhook_request_failed")
 	if code := gerror.Code(err).Code(); code == consts.CodeDbError || code == consts.CodeParamInvalid || code == jobCenterBusinessErrorCode {
 		t.Fatalf("internal failure unexpectedly carries client-safe code %d: %v", code, err)
 	}

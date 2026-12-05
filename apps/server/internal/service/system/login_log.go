@@ -106,8 +106,8 @@ func (s *sLoginLog) recordTx(ctx context.Context, tx gdb.TX, tenantId string, us
 	if !newDevice && !newLocation {
 		return nil
 	}
-	title, content := LoginAlertMessage(newDevice, newLocation, LoginAlertDetail{Time: now.Format("2006-01-02 15:04"), IP: ip, Location: location, Browser: browser, OS: osName})
-	return inbox.RecordSystemTx(ctx, tx, tenantId, "system", "login-alert:"+strconv.FormatInt(logID, 10), userId, title, content)
+	text := LoginAlertMessage(newDevice, newLocation, LoginAlertDetail{Time: now.Format("2006-01-02 15:04"), IP: ip, Location: location, Browser: browser, OS: osName})
+	return inbox.RecordSystemTx(ctx, tx, tenantId, "system", "login-alert:"+strconv.FormatInt(logID, 10), userId, text)
 }
 
 // ParseLoginUserAgent 从 User-Agent 里粗略取出浏览器和系统名称，后台和会员的登录日志、登录提醒共用。

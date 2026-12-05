@@ -26,6 +26,7 @@ type JobAlertEvent struct {
 	ScheduledAt  *gtime.Time `json:"scheduled_at"  orm:"scheduled_at"  description:""`
 	SentAt       *gtime.Time `json:"sent_at"       orm:"sent_at"       description:""`
 	ErrorMessage string      `json:"error_message" orm:"error_message" description:""`
+	TextParams   *gjson.Json `json:"text_params"   orm:"text_params"   description:"error_message 的参数：系统写的原因和失败原因存翻译编码，读出时按查看人的语言渲染"`
 	CreatedBy    int64       `json:"created_by"    orm:"created_by"    description:""`
 	UpdatedBy    int64       `json:"updated_by"    orm:"updated_by"    description:""`
 	DeletedBy    int64       `json:"deleted_by"    orm:"deleted_by"    description:""`

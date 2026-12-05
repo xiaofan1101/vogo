@@ -271,7 +271,7 @@ func (s *sIdentitySource) List(ctx context.Context, q model.IdentityQuery) ([]mo
 			return err
 		}
 		for _, r := range rows {
-			items = append(items, identitySourceItem(r))
+			items = append(items, identitySourceItem(ctx, r))
 		}
 		return nil
 	})
@@ -290,8 +290,10 @@ func identityPage(q model.IdentityQuery) (int, int) {
 	}
 	return page, size
 }
-func identitySourceItem(r entity.AdminIdentitySource) model.IdentitySourceItem {
-	return model.IdentitySourceItem{IdentitySourceInput: model.IdentitySourceInput{Id: r.Id, Version: r.Version, Name: r.Name, Kind: r.Kind, Status: r.Status, AutoCreate: r.AutoCreate, SyncInterval: r.SyncInterval, StaleSeconds: r.StaleSeconds, MaxRevokePercent: r.MaxRevokePercent}, RootDeptId: r.RootDeptId, LastSyncAt: r.LastSyncAt, LastError: r.LastError}
+
+// identitySourceItem 组装身份源列表、详情的一项。最近错误（last_error）存的是编码，按查看人的语言渲染。
+func identitySourceItem(ctx context.Context, r entity.AdminIdentitySource) model.IdentitySourceItem {
+	return model.IdentitySourceItem{IdentitySourceInput: model.IdentitySourceInput{Id: r.Id, Version: r.Version, Name: r.Name, Kind: r.Kind, Status: r.Status, AutoCreate: r.AutoCreate, SyncInterval: r.SyncInterval, StaleSeconds: r.StaleSeconds, MaxRevokePercent: r.MaxRevokePercent}, RootDeptId: r.RootDeptId, LastSyncAt: r.LastSyncAt, LastError: i18n.T(ctx, r.LastError, nil)}
 }
 func (s *sIdentitySource) Detail(ctx context.Context, id int64) (model.IdentitySourceItem, error) {
 	var out model.IdentitySourceItem
@@ -307,7 +309,7 @@ func (s *sIdentitySource) Detail(ctx context.Context, id int64) (model.IdentityS
 		if err != nil {
 			return err
 		}
-		out = identitySourceItem(row)
+		out = identitySourceItem(ctx, row)
 		out.HasSecret = cfg.Secret != ""
 		out.HasDirectorySecret = cfg.DirectorySecret != ""
 		cfg.Secret = ""
@@ -416,11 +418,12 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 		if in.Kind == "saml" && in.Config.AppID == "" {
 			in.Config.AppID = "urn:vogo:saml:" + tenant + ":" + StrconvIdentity(id)
 		}
+		// 目录包的配置校验返回按编码创建的报错，原样返回，按请求语言渲染。
 		if err := directory.PrepareSAML(&in.Config); err != nil {
-			return identityError(err.Error())
+			return err
 		}
 		if err := in.Config.Validate(); err != nil {
-			return identityError(err.Error())
+			return err
 		}
 		// 保存、发起登录、SAML 跳转共用同一份回调列表（identitySourceCallbacks），三处的校验口径不会分叉。
 		for _, target := range identitySourceCallbacks(in.Config) {
@@ -580,15 +583,16 @@ func (s *sIdentitySource) Test(ctx context.Context, id int64, username, password
 	if err != nil {
 		return "", err
 	}
+	// 目录包的报错（配置无效、连不上、读取不完整等）都是按编码创建的，原样返回给管理员，按请求语言渲染。
 	provider, err := directory.New(cfg)
 	if err != nil {
-		return "", identityError(err.Error())
+		return "", err
 	}
 	bounded, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
 	if cfg.LoginOnly() {
 		if err := directory.TestFederationConnection(bounded, cfg); err != nil {
-			return "", identityError(err.Error())
+			return "", err
 		}
 		if cfg.Kind == "oidc" {
 			return i18n.T(ctx, "identity.test_oidc_passed", nil), nil
@@ -602,18 +606,19 @@ func (s *sIdentitySource) Test(ctx context.Context, id int64, username, password
 		return i18n.T(ctx, "identity.test_directory_passed", nil), nil
 	}
 	if _, err = provider.Snapshot(bounded); err != nil {
-		return "", identityError(err.Error())
+		return "", err
 	}
 	return i18n.T(ctx, "identity.test_directory_passed", nil), nil
 }
 
 // identityTestAuthenticate 带账号密码的测试同样在核对目录密码：与企业密码登录共用限流、失败锁定和失败记录
-// （见 identityPasswordAuthenticate），管理员不能借测试接口无限次猜密码。凭据错误和目录不可用把目录的说明返回给管理员。
+// （见 identityPasswordAuthenticate），管理员不能借测试接口无限次猜密码。凭据错误和目录不可用把目录给的说明返回给管理员：
+// 目录包的报错都是按编码创建的，目录不可用时取出被包住的原始报错返回。
 func identityTestAuthenticate(ctx context.Context, source entity.AdminIdentitySource, provider directory.Provider, username, password string) error {
 	_, _, err := identityPasswordAuthenticate(ctx, source, provider, username, password)
 	var unavailable *identityDirectoryUnavailableError
-	if errors.Is(err, directory.ErrCredentials) || errors.As(err, &unavailable) {
-		return identityError(err.Error())
+	if errors.As(err, &unavailable) {
+		return unavailable.cause
 	}
 	return err
 }
@@ -687,7 +692,7 @@ func RevokeUserIdentitiesTx(ctx context.Context, tx gdb.TX, tenant string, id in
 	if _, err := dao.AdminIdentityRoleGrant.Ctx(ctx).TX(tx).Where(do.AdminIdentityRoleGrant{TenantId: tenant, UserId: id}).Delete(); err != nil {
 		return err
 	}
-	values := do.AdminExternalIdentity{Status: "revoked", Reason: "本地账号已删除", ValidUntil: gtime.Now()}
+	values := do.AdminExternalIdentity{Status: "revoked", Reason: "identity.reason_local_account_deleted", ValidUntil: gtime.Now()}
 	if purge {
 		values.UserId = gdb.Raw("NULL")
 	}

@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"vogo/internal/security/safelog"
 )
 
 func TestAlertReceiverFingerprintIsStableTenantScopedAndOpaque(t *testing.T) {
@@ -133,7 +135,7 @@ func TestAlertDeliveryStateTransitions(t *testing.T) {
 	now := time.Date(2026, 8, 13, 1, 2, 3, 0, time.UTC)
 
 	success := nextAlertDeliveryState(2, nil, now, config)
-	if success.Status != alertStatusSent || success.RetryCount != 2 || success.SentAt == nil || success.ErrorMessage != "" {
+	if success.Status != alertStatusSent || success.RetryCount != 2 || success.SentAt == nil || success.ErrorMessage.Key != "" {
 		t.Fatalf("unexpected success state: %#v", success)
 	}
 
@@ -145,6 +147,21 @@ func TestAlertDeliveryStateTransitions(t *testing.T) {
 	terminal := nextAlertDeliveryState(2, errors.New("permanent failure"), now, config)
 	if terminal.Status != alertStatusFailed || terminal.RetryCount != 3 || !terminal.Terminal {
 		t.Fatalf("unexpected terminal state: %#v", terminal)
+	}
+}
+
+// 投递失败原因写进表时存编码和参数：我们自己的报错存编码，第三方原文作为不翻译的参数，空报错换成通用原因。
+func TestAlertDeliveryErrorIsStoredAsCode(t *testing.T) {
+	coded := sanitizeAlertDeliveryError(internalError("notification.smtp_auth_failed"))
+	if coded.Key != "notification.smtp_auth_failed" {
+		t.Fatalf("coded delivery error = %#v", coded)
+	}
+	raw := sanitizeAlertDeliveryError(errors.New("temporary\nfailure"))
+	if raw.Key != safelog.RawTextKey || raw.Params["text"] != "temporary failure" {
+		t.Fatalf("raw delivery error = %#v", raw)
+	}
+	if empty := sanitizeAlertDeliveryError(errors.New(" ")); empty.Key != alertReasonDeliveryFailed {
+		t.Fatalf("empty delivery error = %#v", empty)
 	}
 }
 

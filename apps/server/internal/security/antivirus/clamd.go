@@ -8,8 +8,12 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"strconv"
 	"strings"
 	"time"
+
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 )
 
 const (
@@ -66,12 +70,13 @@ func NewClamd(config Config) (*Clamd, error) {
 		return nil, err
 	}
 	if config.Timeout <= 0 || config.MaxBytes <= 0 {
-		return nil, errors.New("clamd 客户端的超时和扫描大小上限必须大于 0")
+		return nil, inputerror.Invalid("antivirus.client_limits_invalid")
 	}
 	return &Clamd{network: network, target: target, timeout: config.Timeout, maxBytes: config.MaxBytes}, nil
 }
 
-// Ping 发送 zPING，clamd 正常时回复 PONG。
+// Ping 发送 zPING，clamd 正常时回复 PONG。失败时的报错按编码创建（保存设置前测试连接失败时显示给管理员），
+// errors.Is(err, ErrUnavailable) 为真。
 func (c *Clamd) Ping(ctx context.Context) error {
 	conn, release, err := c.connect(ctx)
 	if err != nil {
@@ -79,14 +84,14 @@ func (c *Clamd) Ping(ctx context.Context) error {
 	}
 	defer release()
 	if _, err := io.WriteString(conn, commandPing); err != nil {
-		return unavailable("发送 PING 失败", err)
+		return keyedUnavailable(inputerror.Wrap(err, "antivirus.ping_send_failed"))
 	}
 	reply, err := readReply(conn)
 	if err != nil {
-		return unavailable("读取 PING 回复失败", err)
+		return keyedUnavailable(inputerror.Wrap(err, "antivirus.ping_read_failed"))
 	}
 	if reply != replyPong {
-		return fmt.Errorf("%w: PING 回复 %q", ErrUnavailable, preview(reply))
+		return keyedUnavailable(inputerror.Internal("antivirus.ping_reply_unexpected", i18n.Params{"reply": strconv.Quote(preview(reply))}))
 	}
 	return nil
 }
@@ -116,6 +121,7 @@ func (c *Clamd) Scan(ctx context.Context, reader io.Reader, size int64) (Verdict
 }
 
 // connect 连接 clamd，并给整个会话设置截止时间：取配置超时与 ctx 截止时间中较早的一个；ctx 取消时立即中断读写。
+// 扫描和 PING 共用，报错按编码创建（同 Ping）。
 func (c *Clamd) connect(ctx context.Context) (net.Conn, func(), error) {
 	deadline := time.Now().Add(c.timeout)
 	if ctxDeadline, ok := ctx.Deadline(); ok && ctxDeadline.Before(deadline) {
@@ -124,11 +130,11 @@ func (c *Clamd) connect(ctx context.Context) (net.Conn, func(), error) {
 	dialer := net.Dialer{Deadline: deadline}
 	conn, err := dialer.DialContext(ctx, c.network, c.target)
 	if err != nil {
-		return nil, nil, unavailable("连接 clamd 失败", err)
+		return nil, nil, keyedUnavailable(inputerror.Wrap(err, "antivirus.connect_failed"))
 	}
 	if err := conn.SetDeadline(deadline); err != nil {
 		_ = conn.Close()
-		return nil, nil, unavailable("设置 clamd 连接截止时间失败", err)
+		return nil, nil, keyedUnavailable(inputerror.Wrap(err, "antivirus.connect_deadline_failed"))
 	}
 	stop := context.AfterFunc(ctx, func() { _ = conn.SetDeadline(time.Now()) })
 	release := func() {
@@ -200,9 +206,22 @@ func parseScanReply(reply string) (Verdict, error) {
 	return Verdict{}, fmt.Errorf("%w: clamd 回复 %q", ErrUnavailable, preview(reply))
 }
 
+// unavailable 是扫描路径上没有得到扫描结论的报错，只进日志（上传时换成 upload.scan_unavailable）。
 func unavailable(action string, cause error) error {
 	return fmt.Errorf("%w: %s: %w", ErrUnavailable, action, cause)
 }
+
+// keyedUnavailable 把按编码创建的报错标记为 ErrUnavailable：errors.Is(err, ErrUnavailable) 为真，
+// inputerror.Message 仍取得到编码和参数，底层报错仍可用 errors.Is/As 取到。用于连接 clamd 和 PING。
+func keyedUnavailable(err error) error {
+	return unavailableError{err}
+}
+
+type unavailableError struct{ error }
+
+func (e unavailableError) Unwrap() error { return e.error }
+
+func (e unavailableError) Is(target error) bool { return target == ErrUnavailable }
 
 func preview(reply string) string {
 	if len(reply) > replyPreviewBytes {

@@ -2,24 +2,31 @@ package exporttask
 
 import (
 	"context"
-	"fmt"
 	"strconv"
 
 	"github.com/gogf/gf/v2/frame/g"
 
+	"vogo/internal/i18n"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/safelog"
 	notificationservice "vogo/internal/service/notification"
+	notificationinbox "vogo/internal/service/notification/inbox"
 )
 
-// exportTypeNames 是站内信里显示的导出数据名称。
-var exportTypeNames = map[string]string{"user": "用户", "member": "会员", "oper_log": "操作日志", "login_log": "登录日志"}
+// exportTypeNameKeys 是站内信里显示的导出数据名称的编码，读出时按查看人的语言翻译。
+var exportTypeNameKeys = map[string]string{
+	"user":      "export.type_name_user",
+	"member":    "export.type_name_member",
+	"oper_log":  "export.type_name_oper_log",
+	"login_log": "export.type_name_login_log",
+}
 
 type exportOutcome struct {
 	Succeeded     bool
 	RowCount      int
 	RetentionDays int
-	Error         string
+	// Reason 是失败原因，与导出任务里存的编码和参数相同。
+	Reason i18n.Message
 }
 
 // exportNoticeKey 按每次执行去重：重试会让同一任务再次执行，执行开始时间区分不同的执行。
@@ -31,19 +38,28 @@ func exportNoticeKey(task entity.SysExportTask) string {
 	return key
 }
 
+// exportTypeName 返回导出数据名称：已知类型用编码，未知类型显示原类型。
+func exportTypeName(exportType string) any {
+	if key, ok := exportTypeNameKeys[exportType]; ok {
+		return i18n.M(key)
+	}
+	return exportType
+}
+
+// exportNoticeText 生成导出完成或失败站内信的编码和参数；失败原因作为嵌套参数，读出时按查看人的语言一并翻译。
+func exportNoticeText(task entity.SysExportTask, outcome exportOutcome) notificationinbox.SystemText {
+	name := exportTypeName(task.ExportType)
+	if !outcome.Succeeded {
+		return notificationinbox.SystemText{TitleKey: "export.inbox_failed_title", ContentKey: "export.inbox_failed_content",
+			Params: i18n.Params{"name": name, "reason": outcome.Reason}}
+	}
+	return notificationinbox.SystemText{TitleKey: "export.inbox_succeeded_title", ContentKey: "export.inbox_succeeded_content",
+		Params: i18n.Params{"name": name, "rows": outcome.RowCount, "days": outcome.RetentionDays}}
+}
+
 // notifyExportFinished 给提交人发站内信；通知失败只记日志，不影响导出结果。
 func notifyExportFinished(ctx context.Context, task entity.SysExportTask, outcome exportOutcome) {
-	name := exportTypeNames[task.ExportType]
-	if name == "" {
-		name = task.ExportType
-	}
-	title := "导出完成：" + name
-	content := fmt.Sprintf("共 %d 行，可在「导出任务」中下载，文件保留 %d 天。", outcome.RowCount, outcome.RetentionDays)
-	if !outcome.Succeeded {
-		title = "导出失败：" + name
-		content = "失败原因：" + outcome.Error + "。可在「导出任务」中重试。"
-	}
-	if err := notificationservice.Notice().RecordSystemInbox(ctx, task.TenantId, "task", exportNoticeKey(task), task.CreatedBy, title, content); err != nil {
+	if err := notificationservice.Notice().RecordSystemInbox(ctx, task.TenantId, "task", exportNoticeKey(task), task.CreatedBy, exportNoticeText(task, outcome)); err != nil {
 		g.Log().Warningf(ctx, "发送导出完成通知失败 task=%d error=%s", task.Id, safelog.DiagnosticError(err))
 	}
 }

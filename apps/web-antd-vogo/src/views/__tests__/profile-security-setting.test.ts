@@ -85,7 +85,8 @@ function typeInto(testId: string, value: string) {
 }
 
 describe('profile two-factor verification', () => {
-  it('binds an authenticator and shows the recovery codes once', async () => {
+  // 绑定分三步，每步一屏：扫描二维码 → 输入动态码 → 保存恢复码。
+  it('binds an authenticator step by step and shows the recovery codes once', async () => {
     api.getMfaStatusApi
       .mockResolvedValueOnce({
         available: true,
@@ -116,6 +117,20 @@ describe('profile two-factor verification', () => {
       'otpauth://totp/',
     );
     expect(byTestId('mfa-secret')!.textContent!.trim()).toBe('JBSW Y3DP EHPK 3PXP');
+    expect(byTestId('mfa-enable-code')).toBeNull();
+
+    // 用鼠标点「下一步」时按钮先获得焦点；进入下一步后焦点要落到动态码输入框，可以直接输入。
+    byTestId('mfa-next')!.focus();
+    byTestId('mfa-next')!.click();
+    await settle();
+    expect(byTestId('mfa-step-scan')).toBeNull();
+    expect(byTestId('mfa-enable-code')).not.toBeNull();
+    expect(document.activeElement).toBe(byTestId('mfa-enable-code'));
+    byTestId('mfa-back')!.click();
+    await settle();
+    expect(byTestId('mfa-secret')).not.toBeNull();
+    byTestId('mfa-next')!.click();
+    await settle();
 
     typeInto('mfa-enable-code', '12345');
     await settle();
@@ -128,6 +143,7 @@ describe('profile two-factor verification', () => {
     byTestId('mfa-confirm-enable')!.click();
     await settle();
     expect(api.enableMfaApi).toHaveBeenCalledWith('123456');
+    expect(byTestId('mfa-step-verify')).toBeNull();
     expect(document.querySelectorAll('[data-testid="recovery-code"]')).toHaveLength(10);
     expect(user.setUserInfo).toHaveBeenCalledWith(
       expect.objectContaining({ mfaSetupRequired: false }),

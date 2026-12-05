@@ -41,7 +41,7 @@ const tabsValue = defineModel<string | undefined>('modelValue', {
               v-for="tab in tabs"
               :key="tab.value"
               :value="tab.value"
-              class="h-12 justify-start data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+              class="h-12 justify-start data-[state=active]:bg-primary/15 data-[state=active]:text-primary data-[state=active]:shadow-none dark:data-[state=active]:bg-primary/15 dark:data-[state=active]:text-primary"
             >
               {{ tab.label }}
             </TabsTrigger>

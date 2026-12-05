@@ -245,6 +245,14 @@ func (s *sGen) Edit(ctx context.Context, in model.GenCodesEditInput) (*model.Gen
 	if err := validateGenColumnsText(columns); err != nil {
 		return nil, err
 	}
+	// 生成的菜单和按钮要写进 admin_menu：名称由表名拼成，标题是菜单名称（没填时是表注释）加按钮文字，保存时就按请求语言检查长度。
+	menuData, err := generator.BuildTplDataV2(in.TableName, in.ModuleName, in.TableComment, in.SchemaName, in.GenType, options.String(), in.MasterColumns)
+	if err != nil {
+		return nil, err
+	}
+	if err := validateGeneratedMenu(ctx, menuData); err != nil {
+		return nil, err
+	}
 
 	if in.Id > 0 {
 		_, err := dao.GenCodes.Ctx(ctx).
@@ -573,6 +581,10 @@ func (s *sGen) Execute(ctx context.Context, id int64) (*model.GenExecuteOutput, 
 	if err != nil {
 		return nil, err
 	}
+	// 写文件之前检查菜单和按钮的长度：按钮标题按这次请求的语言生成，保存时的语言可能不同。
+	if err := validateGeneratedMenu(ctx, data); err != nil {
+		return nil, err
+	}
 	artifacts, err := renderGenerationArtifacts(data)
 	if err != nil {
 		return nil, err
@@ -667,16 +679,10 @@ const generatedMenuTypeButton = 3
 func ensureGeneratedMenuTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64, data generator.TplDataV2, menuId int64) (int64, error) {
 	menuOptions, _ := data.Options["menu"].(map[string]interface{})
 	pid := gconv.Int64(menuOptions["pid"])
-	title := strings.TrimSpace(gconv.String(menuOptions["name"]))
-	if title == "" {
-		title = data.Comment
-	}
-	if title == "" {
-		title = data.EntityName
-	}
+	title := generatedMenuTitle(data)
 	icon := strings.TrimSpace(gconv.String(menuOptions["icon"]))
 	sort := gconv.Int(menuOptions["sort"])
-	name := data.EntityName + "Management"
+	name := generatedMenuName(data)
 	path := "/" + data.ModulePath + "/" + data.ShortTable
 	component := "#/views/" + data.ModulePath + "/" + data.ShortTable + "/index.vue"
 
@@ -730,25 +736,7 @@ func ensureGeneratedMenuTx(ctx context.Context, tx gdb.TX, tenantId string, user
 	if conflict.Int64() > 0 {
 		return 0, newGenParamError("devtool.menu_conflict", i18n.Params{"name": name, "path": path})
 	}
-	permissions := []struct {
-		Name  string
-		Title string
-		Code  string
-		Sort  int
-	}{
-		{Name: data.EntityName + "List", Title: "查看" + title, Code: data.ModulePath + ":" + data.ShortTable + ":list", Sort: 0},
-		{Name: data.EntityName + "Add", Title: "新增" + title, Code: data.ModulePath + ":" + data.ShortTable + ":add", Sort: 1},
-		{Name: data.EntityName + "Edit", Title: "编辑" + title, Code: data.ModulePath + ":" + data.ShortTable + ":edit", Sort: 2},
-		{Name: data.EntityName + "Delete", Title: "删除" + title, Code: data.ModulePath + ":" + data.ShortTable + ":delete", Sort: 3},
-	}
-	if data.HasStatus {
-		permissions = append(permissions, struct {
-			Name  string
-			Title string
-			Code  string
-			Sort  int
-		}{Name: data.EntityName + "Status", Title: "修改" + title + "状态", Code: data.ModulePath + ":" + data.ShortTable + ":status", Sort: 4})
-	}
+	permissions := generatedMenuButtons(ctx, data, title)
 	// 先检查全部按钮的权限码，再写入任何菜单：已被其他菜单使用的权限码一律拒绝。
 	existingButtons := make(map[string]int64, len(permissions))
 	for _, permission := range permissions {

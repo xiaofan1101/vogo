@@ -2,8 +2,6 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { onBeforeRouteLeave } from 'vue-router';
 
-import { renderSafeMarkdown } from '@vben/utils';
-
 import { message, Modal } from 'ant-design-vue';
 
 import { type ConfigApi, getConfigSettingsApi, saveConfigSettingsApi } from '#/api/system/config';
@@ -15,6 +13,7 @@ import { $t } from '#/locales';
 import { isPreviewableImage } from '../../cms/site/section-schema';
 import ConfigChanges from './changes.vue';
 import { configGroupTitle, configHint, configLabel, configOptionLabel } from './config-labels';
+import MarkdownSettingEditor from './markdown-setting-editor.vue';
 import ObservabilityStatus from './observability-status.vue';
 import { matchesTimezone, timezoneOptions, withTimezone } from './timezone-options';
 
@@ -28,8 +27,6 @@ interface ConfigGroup {
 
 // 颜色选择器不能为空；没有设置颜色时显示默认主色，保存时仍为空。
 const DEFAULT_PICKER_COLOR = '#1677ff';
-// 与服务端 Markdown 配置的长度上限一致。
-const MARKDOWN_MAX_LENGTH = 30_000;
 
 const SOURCE_TAGS: Record<ConfigApi.Source, { color: string; text: string }> = {
   custom: { color: 'blue', text: 'system.texts.customized' },
@@ -327,11 +324,16 @@ onBeforeRouteLeave((_to, _from, next) => {
             <a-form-item
               v-for="item in activeGroup.items"
               :key="item.key"
+              :class="{ 'system-config-section-item': item.kind === 'markdown' }"
               :extra="configHint(item)"
             >
               <template #label>
                 <!-- 标题渲染在没有 for 的 label 里，点标题文字或来源标签时浏览器会转为点击里面的恢复按钮；阻止 label 的这个默认行为，恢复按钮自己的点击不受影响。 -->
-                <span class="system-config-label" @click.prevent>
+                <span
+                  class="system-config-label"
+                  :class="{ 'system-config-label--section': item.kind === 'markdown' }"
+                  @click.prevent
+                >
                   {{ configLabel(item.key, item.name) }}
                   <a-tag :color="sourceTag(item).color">{{ $t(sourceTag(item).text) }}</a-tag>
                   <a-button
@@ -414,30 +416,11 @@ onBeforeRouteLeave((_to, _from, next) => {
                 :disabled="item.locked"
                 :rows="4"
               />
-              <div v-else-if="item.kind === 'markdown'" class="system-config-markdown">
-                <div class="system-config-markdown-pane">
-                  <span class="system-config-markdown-caption">
-                    {{ $t('system.texts.markdownSource') }}
-                  </span>
-                  <a-textarea
-                    v-model:value="formState[item.key]"
-                    :disabled="item.locked"
-                    :maxlength="MARKDOWN_MAX_LENGTH"
-                    :rows="16"
-                    show-count
-                  />
-                </div>
-                <div class="system-config-markdown-pane">
-                  <span class="system-config-markdown-caption">
-                    {{ $t('system.texts.markdownPreview') }}
-                  </span>
-                  <article
-                    class="prose system-config-markdown-preview max-w-none"
-                    data-test="markdown-preview"
-                    v-html="renderSafeMarkdown(formState[item.key] ?? '')"
-                  ></article>
-                </div>
-              </div>
+              <MarkdownSettingEditor
+                v-else-if="item.kind === 'markdown'"
+                v-model:value="formState[item.key]"
+                :disabled="item.locked"
+              />
               <div v-else-if="item.kind === 'image'" class="system-config-inline">
                 <a-input
                   v-model:value="formState[item.key]"
@@ -558,50 +541,6 @@ onBeforeRouteLeave((_to, _from, next) => {
   margin-bottom: 18px;
 }
 
-.system-config-markdown {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 12px;
-}
-
-.system-config-markdown-pane {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.system-config-markdown-caption {
-  font-size: 12px;
-  color: hsl(var(--muted-foreground));
-}
-
-/* 编辑区被拉到和预览一样高时，antd 让文本域占满 100% 高度，用 ::after 浮动显示的字数
- * 就被挤到框外、压在下方说明上。改成上下排列：文本域占剩余高度，字数留在框内右下角；
- * 拖动改变文本域高度时整块跟着变高。 */
-.system-config-markdown :deep(.ant-input-textarea-show-count) {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-}
-
-.system-config-markdown :deep(.ant-input-textarea-show-count > .ant-input) {
-  flex: 1 1 auto;
-  height: auto;
-}
-
-.system-config-markdown :deep(.ant-input-textarea-show-count)::after {
-  align-self: flex-end;
-}
-
-.system-config-markdown-preview {
-  max-height: 400px;
-  padding: 12px 16px;
-  overflow: auto;
-  border: 1px solid hsl(var(--border));
-  border-radius: 6px;
-}
-
 .system-config-inline {
   display: flex;
   gap: 8px;
@@ -632,6 +571,17 @@ onBeforeRouteLeave((_to, _from, next) => {
   display: inline-flex;
   gap: 8px;
   align-items: center;
+}
+
+/* Markdown 正文（用户协议、隐私政策）各是一大块内容：名称按分区标题显示，和编辑、预览小标题及说明文字区分开。 */
+.system-config-label--section {
+  font-size: 16px;
+  font-weight: 600;
+  color: hsl(var(--foreground));
+}
+
+.system-config-form :deep(.ant-form-item.system-config-section-item) {
+  margin-bottom: 32px;
 }
 
 .system-config-form :deep(.ant-input-number),

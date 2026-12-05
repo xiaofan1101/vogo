@@ -60,4 +60,19 @@ describe('safe Markdown rendering', () => {
     expect(html).toContain('<ul><li>列表项</li></ul>');
     expect(html).toContain('<ol><li>第一项</li></ol>');
   });
+
+  // 编辑器把预览和原文对齐滚动时，需要知道每块内容从原文第几行开始（从 0 数）。
+  it('marks where each block starts in the source when asked', () => {
+    const source = '# 标题\n\n第一段\n续行\n\n1. 一\n2. 二\n\n> 引用\n```\ncode\n```';
+    const html = renderSafeMarkdown(source, { sourceLines: true });
+
+    expect(html).toContain('<h1 data-source-line="0">标题</h1>');
+    expect(html).toContain('<p data-source-line="2">第一段<br>续行</p>');
+    expect(html).toContain(
+      '<ol data-source-line="5"><li data-source-line="5">一</li><li data-source-line="6">二</li></ol>',
+    );
+    expect(html).toContain('<blockquote data-source-line="8">引用</blockquote>');
+    expect(html).toContain('<pre data-source-line="9"><code>code</code></pre>');
+    expect(renderSafeMarkdown(source)).not.toContain('data-source-line');
+  });
 });

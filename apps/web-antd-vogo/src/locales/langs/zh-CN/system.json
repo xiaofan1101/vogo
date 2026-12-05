@@ -610,6 +610,8 @@
     "tracingServiceName": "链路追踪服务名",
     "secretSetPlaceholder": "已设置；输入新值替换，留空保持不变",
     "secretNotSetPlaceholder": "未设置",
+    "markdownSource": "编辑（Markdown）",
+    "markdownPreview": "预览",
     "secretConfigured": "已设置",
     "secretNotSet": "未设置",
     "clearSecret": "清除",

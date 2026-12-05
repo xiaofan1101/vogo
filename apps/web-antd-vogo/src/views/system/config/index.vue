@@ -403,18 +403,28 @@ onBeforeRouteLeave((_to, _from, next) => {
                 :rows="4"
               />
               <div v-else-if="item.kind === 'markdown'" class="system-config-markdown">
-                <a-textarea
-                  v-model:value="formState[item.key]"
-                  :disabled="item.locked"
-                  :maxlength="MARKDOWN_MAX_LENGTH"
-                  :rows="16"
-                  show-count
-                />
-                <article
-                  class="prose system-config-markdown-preview max-w-none"
-                  data-test="markdown-preview"
-                  v-html="renderSafeMarkdown(formState[item.key] ?? '')"
-                ></article>
+                <div class="system-config-markdown-pane">
+                  <span class="system-config-markdown-caption">
+                    {{ $t('system.texts.markdownSource') }}
+                  </span>
+                  <a-textarea
+                    v-model:value="formState[item.key]"
+                    :disabled="item.locked"
+                    :maxlength="MARKDOWN_MAX_LENGTH"
+                    :rows="16"
+                    show-count
+                  />
+                </div>
+                <div class="system-config-markdown-pane">
+                  <span class="system-config-markdown-caption">
+                    {{ $t('system.texts.markdownPreview') }}
+                  </span>
+                  <article
+                    class="prose system-config-markdown-preview max-w-none"
+                    data-test="markdown-preview"
+                    v-html="renderSafeMarkdown(formState[item.key] ?? '')"
+                  ></article>
+                </div>
               </div>
               <div v-else-if="item.kind === 'image'" class="system-config-inline">
                 <a-input
@@ -540,6 +550,36 @@ onBeforeRouteLeave((_to, _from, next) => {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 12px;
+}
+
+.system-config-markdown-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.system-config-markdown-caption {
+  font-size: 12px;
+  color: hsl(var(--muted-foreground));
+}
+
+/* 编辑区被拉到和预览一样高时，antd 让文本域占满 100% 高度，用 ::after 浮动显示的字数
+ * 就被挤到框外、压在下方说明上。改成上下排列：文本域占剩余高度，字数留在框内右下角；
+ * 拖动改变文本域高度时整块跟着变高。 */
+.system-config-markdown :deep(.ant-input-textarea-show-count) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.system-config-markdown :deep(.ant-input-textarea-show-count > .ant-input) {
+  flex: 1 1 auto;
+  height: auto;
+}
+
+.system-config-markdown :deep(.ant-input-textarea-show-count)::after {
+  align-self: flex-end;
 }
 
 .system-config-markdown-preview {

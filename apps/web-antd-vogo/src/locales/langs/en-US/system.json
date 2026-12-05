@@ -610,6 +610,8 @@
     "tracingServiceName": "Tracing service name",
     "secretSetPlaceholder": "Set. Type a new value to replace it, or leave empty to keep it",
     "secretNotSetPlaceholder": "Not set",
+    "markdownSource": "Edit (Markdown)",
+    "markdownPreview": "Preview",
     "secretConfigured": "Set",
     "secretNotSet": "Not set",
     "clearSecret": "Clear",

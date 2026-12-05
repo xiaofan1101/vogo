@@ -1,10 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { computed } from 'vue';
-
-import { i18n } from '@vben/locales';
-
 import { describe, expect, it } from 'vitest';
 
 function source(relativePath: string) {
@@ -48,88 +44,49 @@ describe('navigation localization', () => {
     expect(Object.values(en).join('')).not.toMatch(/[\u3400-\u9fff]/u);
   });
 
-  it('covers every built-in menu and permission seeded by the server', () => {
-    const sql = readFileSync(join(process.cwd(), 'apps/server/manifest/sql/shared.sql'), 'utf8');
-    const seedBlock = sql
-      .split('-- seed: shared.admin_menu')[1]
-      ?.split('-- seed: shared.admin_post')[0];
-    expect(seedBlock).toBeTruthy();
-
-    const names = [
-      ...(seedBlock ?? '').matchAll(
-        /^\s*\(\d+,\s*'default',\s*\d+,\s*\d+,\s*'[^']*',\s*'([^']+)',\s*'[^']*'/gm,
-      ),
-    ]
-      .map((match) => match[1])
-      .filter((name): name is string => Boolean(name));
+  it('defines every navigation key used by frontend routes and pages in both languages', () => {
     const zh = JSON.parse(source('../../locales/langs/zh-CN/navigation.json'));
     const en = JSON.parse(source('../../locales/langs/en-US/navigation.json'));
-
-    expect(names).toHaveLength(289);
-    expect(new Set(names).size).toBe(names.length);
-    for (const name of names) {
-      expect(zh[name], `zh-CN navigation.${name}`).toBeTruthy();
-      expect(en[name], `en-US navigation.${name}`).toBeTruthy();
-      expect(en[name], `en-US navigation.${name}`).not.toMatch(/[\u3400-\u9fff]/u);
-    }
-    expect(en.UserDelete).toBe('Delete User');
-    expect(en.JobCenterAlertManage).toBe('Manage Alert Rules and Failed Retries');
-    expect(zh.AgentManager).toBe('Agent中心');
-    expect(en.AgentManager).toBe('Agent Center');
-    expect(zh.AgentNodes).toBe('Agent管理');
-    expect(en.AgentNodes).toBe('Agent Management');
-  });
-
-  it('localizes built-in titles reactively and preserves custom menu titles', async () => {
-    const { getBuiltInMenuLocaleKey, localizeBuiltInMenuTitle } =
-      await import('../../utils/navigation');
-    const previousLocale = i18n.global.locale.value;
-    const previousEn = i18n.global.getLocaleMessage('en-US');
-    const previousZh = i18n.global.getLocaleMessage('zh-CN');
-    const zh = JSON.parse(source('../../locales/langs/zh-CN/navigation.json'));
-    const en = JSON.parse(source('../../locales/langs/en-US/navigation.json'));
-
-    try {
-      i18n.global.setLocaleMessage('zh-CN', { navigation: zh });
-      i18n.global.setLocaleMessage('en-US', { navigation: en });
-      expect(getBuiltInMenuLocaleKey('UserDelete')).toBe('navigation.UserDelete');
-      expect(getBuiltInMenuLocaleKey('CustomReport')).toBeUndefined();
-
-      const builtInTitle = computed(() =>
-        localizeBuiltInMenuTitle({ name: 'UserDelete', title: '删除用户' }),
-      );
-      i18n.global.locale.value = 'zh-CN';
-      expect(builtInTitle.value).toBe('删除用户');
-      i18n.global.locale.value = 'en-US';
-      expect(builtInTitle.value).toBe('Delete User');
-      expect(localizeBuiltInMenuTitle({ name: 'CustomReport', title: '客户自定义报表' })).toBe(
-        '客户自定义报表',
-      );
-    } finally {
-      i18n.global.setLocaleMessage('en-US', previousEn);
-      i18n.global.setLocaleMessage('zh-CN', previousZh);
-      i18n.global.locale.value = previousLocale;
+    const files = [
+      ...routeModules.map((name) => `../../router/routes/modules/${name}.ts`),
+      '../notification-center/publish.vue',
+      '../config-center/instances/index.vue',
+      '../config-center/config/index.vue',
+      '../system/gallery/index.vue',
+      '../system/storage-config/index.vue',
+      '../system/config/index.vue',
+    ];
+    for (const file of files) {
+      for (const [, name] of source(file).matchAll(/navigation\.([A-Za-z][A-Za-z0-9]*)/g)) {
+        expect(zh[name ?? ''], `${file}: zh-CN navigation.${name}`).toBeTruthy();
+        expect(en[name ?? ''], `${file}: en-US navigation.${name}`).toBeTruthy();
+      }
     }
   });
 
-  it('maps known backend menu names to locale keys without rewriting custom titles', () => {
+  // 内置菜单标题由后端按界面语言返回（翻译表 menu.titles.<菜单名>，后端测试对照初始化 SQL 检查覆盖），前端不再按菜单名翻译。
+  it('shows the menu titles returned by the server without translating them again', () => {
     const access = source('../../router/access.ts');
-    expect(access).toContain('localizeBuiltInMenuRoutes(await getAllMenusApi())');
-  });
-
-  it('localizes every system menu presentation from the raw menu name', () => {
-    const menuList = source('../system/menu/index.vue');
-    const menuEdit = source('../system/menu/edit.vue');
-    const roleEdit = source('../system/role/function-permissions.vue');
-    const packageEdit = source('../tenant/package/edit.vue');
-
-    expect(menuList).toContain('localizeBuiltInMenuTitle(record)');
-    expect(menuEdit).toContain('title: localizeBuiltInMenuTitle(item)');
-    expect(roleEdit).toContain('localizeBuiltInMenuTitle(item)');
-    expect(packageEdit).toContain(
-      'buildPackageMenuTree(allMenuList.value, localizeBuiltInMenuTitle)',
+    expect(access).toContain('withNotificationCenterLanding(await getAllMenusApi())');
+    expect(source('../system/menu/index.vue')).toContain('{{ record.title }}');
+    expect(source('../system/menu/edit.vue')).toContain('title: item.title,');
+    expect(source('../system/role/function-permissions.vue')).toContain(
+      'const title = (item: RoleApi.PermissionMenu) => item.title;',
     );
-    expect(menuEdit).toContain("const menuTree = computed<TreeSelectProps['treeData']>");
-    expect(packageEdit).toContain('const menuTreeData = computed(');
+    expect(source('../tenant/package/edit.vue')).toContain(
+      'buildPackageMenuTree(allMenuList.value)',
+    );
+    for (const file of [
+      '../../router/access.ts',
+      '../system/menu/index.vue',
+      '../system/menu/edit.vue',
+      '../system/role/edit.vue',
+      '../system/role/function-permissions.vue',
+      '../system/role/field-resource-titles.ts',
+      '../system/subscription/index.vue',
+      '../tenant/package/edit.vue',
+    ]) {
+      expect(source(file), file).not.toContain('utils/navigation');
+    }
   });
 });

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { applyTenantBrand, BUILT_IN_SYSTEM_NAME } from '../use-tenant-brand';
+import { applyTenantBrand } from '../use-tenant-brand';
 
 const preferences = vi.hoisted(() => ({
   current: { theme: { colorPrimary: 'hsl(212 100% 45%)' } },
@@ -39,7 +39,7 @@ const base = {
   name: 'Nova',
   primaryColor: '',
   rememberAccountEnabled: true,
-  systemName: BUILT_IN_SYSTEM_NAME,
+  systemName: 'Vogo SaaS',
   tenantId: 'nova',
 };
 
@@ -103,9 +103,9 @@ describe('tenant brand', () => {
     applyTenantBrand({ ...base, favicon: '/nova.ico', primaryColor: '#10b981' });
     applyTenantBrand(base);
     expect(brandUpdates().at(-1)).toEqual({
-      app: { name: 'core.login.defaultSystemName' },
+      app: { name: 'Vogo SaaS' },
       copyright: {
-        companyName: 'core.login.defaultSystemName',
+        companyName: 'Vogo SaaS',
         companySiteLink: '',
         date: String(new Date().getFullYear()),
         enable: true,

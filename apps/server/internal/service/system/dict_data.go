@@ -45,9 +45,7 @@ func (s *sDictData) List(ctx context.Context, req *model.DictDataListInput) (*mo
 		if req.DictType != "" {
 			model = model.Where("dict_type", req.DictType)
 		}
-		if req.Label != "" {
-			model = model.Where(fieldpolicy.KeywordSQL(ctx, "label ILIKE ?"), "%"+req.Label+"%")
-		}
+		model = applyDictTextKeyword(ctx, model, "label", req.Label)
 		if req.Status > 0 {
 			model = model.Where("status", req.Status)
 		}
@@ -85,6 +83,7 @@ func (s *sDictData) List(ctx context.Context, req *model.DictDataListInput) (*mo
 	if err != nil {
 		return nil, err
 	}
+	localizeDictDataItems(ctx, output.Items)
 	return output, nil
 }
 

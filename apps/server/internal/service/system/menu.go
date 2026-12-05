@@ -164,7 +164,7 @@ func (s *sMenu) GetAllMenus(ctx context.Context, userId int64) (model.MenuTreeOu
 			Scan(&rows); err != nil {
 			return nil, err
 		}
-		return buildFrontendMenuTree(menusVisibleForTenant(menusVisibleInMode(rows, gmode.Mode()), tenantId)), nil
+		return buildFrontendMenuTree(ctx, menusVisibleForTenant(menusVisibleInMode(rows, gmode.Mode()), tenantId)), nil
 	}
 
 	// 2. 获取角色关联的菜单ID
@@ -196,7 +196,7 @@ func (s *sMenu) GetAllMenus(ctx context.Context, userId int64) (model.MenuTreeOu
 		return nil, err
 	}
 
-	return buildFrontendMenuTree(menusVisibleForTenant(menusVisibleInMode(rows, gmode.Mode()), tenantId)), nil
+	return buildFrontendMenuTree(ctx, menusVisibleForTenant(menusVisibleInMode(rows, gmode.Mode()), tenantId)), nil
 }
 
 // devToolMenuPath 是开发工具目录的路由路径，代码生成相关页面都在它下面。
@@ -235,7 +235,7 @@ func menusVisibleForTenant(rows []menuRow, tenantId string) []menuRow {
 // iframeViewComponent 是前端承载外链和内嵌页面的布局组件名。
 const iframeViewComponent = "IFrameView"
 
-func buildFrontendMenuTree(rows []menuRow) model.MenuTreeOutput {
+func buildFrontendMenuTree(ctx context.Context, rows []menuRow) model.MenuTreeOutput {
 	items := make([]model.MenuItem, 0, len(rows))
 	for _, row := range rows {
 		component := row.Component
@@ -250,7 +250,7 @@ func buildFrontendMenuTree(rows []menuRow) model.MenuTreeOutput {
 			Component: component,
 			Redirect:  row.Redirect,
 			Meta: model.MenuMeta{
-				Title:      row.Title,
+				Title:      platformmenu.Title(ctx, row.Name, row.Title),
 				Icon:       row.Icon,
 				HideInMenu: row.HideInMenu,
 				AffixTab:   row.AffixTab,
@@ -285,7 +285,7 @@ func (s *sMenu) List(ctx context.Context) (model.MenuListOutput, error) {
 			Id:         row.Id,
 			Pid:        row.Pid,
 			Name:       row.Name,
-			Title:      row.Title,
+			Title:      platformmenu.Title(ctx, row.Name, row.Title),
 			Path:       row.Path,
 			Component:  row.Component,
 			Icon:       row.Icon,

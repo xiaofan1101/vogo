@@ -55,7 +55,7 @@ vi.mock('#/api/system/storage-config', () => ({ getStorageConfigListApi: storage
 
 const settings = [
   {
-    defaultValue: 'Vogo SaaS 平台',
+    defaultValue: 'Vogo SaaS',
     group: 'brand',
     inherit: true,
     key: 'brand.systemName',
@@ -65,7 +65,7 @@ const settings = [
     name: '系统名称',
     options: [],
     source: 'platform',
-    value: 'Vogo SaaS 平台',
+    value: 'Vogo SaaS',
   },
   {
     defaultValue: '120',

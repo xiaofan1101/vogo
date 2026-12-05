@@ -14,15 +14,12 @@ function menu(
 
 describe('tenant package menu tree', () => {
   it('keeps platform-only menus visible but not selectable', () => {
-    const tree = buildPackageMenuTree(
-      [
-        menu('200', '系统管理', false, [
-          menu('201', '用户管理', false),
-          menu('209', '定时任务', true, [menu('2090', '查看定时任务', true)]),
-        ]),
-      ],
-      (item) => item.title,
-    );
+    const tree = buildPackageMenuTree([
+      menu('200', '系统管理', false, [
+        menu('201', '用户管理', false),
+        menu('209', '定时任务', true, [menu('2090', '查看定时任务', true)]),
+      ]),
+    ]);
     expect(tree).toEqual([
       {
         children: [
@@ -56,7 +53,7 @@ describe('tenant package menu tree', () => {
         ),
       ]),
     ];
-    const tree = buildPackageMenuTree(list, (item) => item.title);
+    const tree = buildPackageMenuTree(list);
     const system = tree[0]!;
     expect(system.disableCheckbox).toBe(false);
     expect(system.children?.[0]?.disableCheckbox).toBe(false);

@@ -13,10 +13,7 @@ import {
   getIdentityProvidersApi,
   type IdentityProvider,
 } from '#/api/system/identity-source';
-import {
-  applyTenantBrand,
-  localizedSystemName as localizeSystemName,
-} from '#/composables/use-tenant-brand';
+import { applyTenantBrand } from '#/composables/use-tenant-brand';
 import { useAuthStore } from '#/store';
 import { responseErrorCode } from '#/utils/response-error-code';
 
@@ -61,11 +58,9 @@ const detectedTenantId = ref('default');
 const rememberAccountEnabled = ref(true);
 const systemName = ref('');
 
-const localizedSystemName = computed(() => localizeSystemName(systemName.value));
-
 watchEffect(() => {
-  if (localizedSystemName.value) {
-    document.title = localizedSystemName.value;
+  if (systemName.value) {
+    document.title = systemName.value;
   }
 });
 
@@ -220,7 +215,7 @@ onMounted(async () => {
       :show-register="false"
       :show-remember-me="rememberAccountEnabled"
       :show-third-party-login="false"
-      :title="localizedSystemName"
+      :title="systemName"
       @submit="handleLogin"
     />
   </div>

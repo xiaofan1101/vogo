@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
-import { dictLabel, useDictOptions } from '#/composables/use-dict-options';
+import { useDictOptions } from '#/composables/use-dict-options';
 
 defineOptions({ name: 'DictSelect' });
 
@@ -22,7 +22,7 @@ const value = defineModel<number | string | undefined>('value');
 const options = useDictOptions(() => props.type);
 const selectOptions = computed(() =>
   options.value.map((item) => ({
-    label: dictLabel(item.label),
+    label: item.label,
     value: props.valueType === 'number' ? Number(item.value) : item.value,
   })),
 );

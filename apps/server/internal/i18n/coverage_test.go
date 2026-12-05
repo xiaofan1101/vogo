@@ -31,6 +31,8 @@ var keyFamilies = []string{
 	"operlog.modules.", "operlog.actions.",
 	// 内置开放 API 的默认名称和所属服务名：按接口编码、服务拼编码，由 service/system 的测试检查每个都登记了。
 	"openapi.apis.", "openapi.services.",
+	// 初始化 SQL 写入的内置菜单标题（按菜单名）和内置字典的名称、备注、标签，由 service/system 的测试对照初始化 SQL 检查。
+	"menu.titles.", "dict.seed.",
 }
 
 // messageCall 描述一个把提示当参数的函数：参数位置。
@@ -357,7 +359,6 @@ func (scan *sourceScan) collect() coverage {
 	return result
 }
 
-
 // 代码里用到的编码都登记在翻译表里；不允许直接写中文的提示、没写提示编码的校验规则和把报错原文当编码。
 func TestCodeUsesOnlyRegisteredKeys(t *testing.T) {
 	result := scanSource(t).collect()
@@ -379,7 +380,6 @@ func TestCodeUsesOnlyRegisteredKeys(t *testing.T) {
 		t.Errorf("%s: 校验规则 %q 没写提示编码", f.position, f.text)
 	}
 }
-
 
 // 翻译表里的编码都被代码用到：作为字符串出现在代码或校验标签里，或属于登记的编码族。
 func TestCatalogHasNoUnusedKeys(t *testing.T) {

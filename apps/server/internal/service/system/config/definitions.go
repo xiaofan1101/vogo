@@ -144,7 +144,7 @@ var definitions = []Definition{
 	{Key: "system.timezone", Group: "basic", Kind: KindTimezone, Default: "Asia/Shanghai", Required: true, Platform: true, check: checkTimezone},
 	{Key: RequestMaxBodyMbKey, Group: "basic", Kind: KindNumber, Default: "8", Min: 1, Max: 100, Platform: true},
 
-	{Key: BrandSystemNameKey, Group: BrandGroup, Kind: KindString, Default: "Vogo SaaS 平台", Required: true, Inherit: true},
+	{Key: BrandSystemNameKey, Group: BrandGroup, Kind: KindString, Default: "Vogo SaaS", Required: true, Inherit: true},
 	{Key: BrandLogoKey, Group: BrandGroup, Kind: KindImage, Inherit: true},
 	{Key: BrandLogoDarkKey, Group: BrandGroup, Kind: KindImage, Inherit: true},
 	{Key: BrandFaviconKey, Group: BrandGroup, Kind: KindImage, Inherit: true},

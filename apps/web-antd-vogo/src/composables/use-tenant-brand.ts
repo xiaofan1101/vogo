@@ -6,10 +6,6 @@ import { ref } from 'vue';
 import { preferences, preferencesManager, updatePreferences } from '@vben/preferences';
 
 import { getTenantPublicConfigApi, type TenantPublicApi } from '#/api/core/tenant';
-import { $t } from '#/locales';
-
-/** 平台内置的系统名称，显示时换成当前语言的写法。 */
-export const BUILT_IN_SYSTEM_NAME = 'Vogo SaaS 平台';
 
 const APPEARANCES = new Set<ThemeModeType>(['auto', 'dark', 'light']);
 const APPEARANCE_STORAGE_KEY = 'vogo-brand-appearance';
@@ -20,10 +16,6 @@ const ICP_LOOKUP_URL = 'https://beian.miit.gov.cn/';
 export const tenantBrand = ref<null | TenantPublicApi.Config>(null);
 
 let builtInFavicon: null | string | undefined;
-
-export function localizedSystemName(name: string): string {
-  return name === BUILT_IN_SYSTEM_NAME ? $t('core.login.defaultSystemName') : name;
-}
 
 /**
  * 把租户生效的品牌和页脚信息应用到后台；租户没有设置的项恢复为内置值，切换租户时不会留下上一个租户的品牌。
@@ -38,10 +30,10 @@ export function applyTenantBrand(
   const logo = config.logo || initial.logo.source;
   const theme = brandTheme(config.primaryColor, initial);
   updatePreferences({
-    app: { name: localizedSystemName(config.systemName) || initial.app.name },
+    app: { name: config.systemName || initial.app.name },
     // 登录页版权栏：版权所有方、当年年份和备案号，备案号链接到工信部备案查询。
     copyright: {
-      companyName: localizedSystemName(config.copyrightOwner || config.systemName),
+      companyName: config.copyrightOwner || config.systemName,
       companySiteLink: '',
       date: String(new Date().getFullYear()),
       enable: true,

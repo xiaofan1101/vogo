@@ -8,7 +8,6 @@ import { computed, ref, watch } from 'vue';
 import { IconifyIcon } from '@vben/icons';
 
 import { $t } from '#/locales';
-import { localizeBuiltInMenuTitle } from '#/utils/navigation';
 
 import { changeMenuGrant, grantPages } from './permission-draft';
 import { buildPermissionMenuIndex } from './permission-menu-index';
@@ -28,7 +27,7 @@ const expanded = ref(new Set<string>());
 const searchCollapsed = ref(new Set<string>());
 const scrollContainer = ref<HTMLDivElement>();
 const text = (key: string) => $t(`role-permissions.${key}`);
-const title = (item: RoleApi.PermissionMenu) => localizeBuiltInMenuTitle(item);
+const title = (item: RoleApi.PermissionMenu) => item.title;
 const index = computed(() => buildPermissionMenuIndex(props.menus));
 const pages = computed(() => index.value.navigationPages);
 const granted = computed(() => new Set(props.value));

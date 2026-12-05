@@ -7,7 +7,6 @@ import { createApp, h, nextTick, reactive } from 'vue';
 import { Input, Select } from 'ant-design-vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import navigation from '../../locales/langs/zh-CN/navigation.json';
 import labels from '../../locales/langs/zh-CN/role-permissions.json';
 import { groupFieldResources } from '../system/role/field-resource-groups';
 import FieldResources from '../system/role/field-resource-navigation.vue';
@@ -16,13 +15,34 @@ vi.mock('@vben/icons', () => ({ IconifyIcon: { render: () => null } }));
 vi.mock('@vben/preferences', () => ({ preferences: { app: { locale: 'zh-CN' } } }));
 vi.mock('#/locales', () => ({
   $t: (key: string) =>
-    key.startsWith('navigation.')
-      ? navigation[key.slice('navigation.'.length) as keyof typeof navigation]
-      : key
-          .split('.')
-          .slice(1)
-          .reduce((value: any, part) => value?.[part], labels),
+    key
+      .split('.')
+      .slice(1)
+      .reduce((value: any, part) => value?.[part], labels),
 }));
+
+/** 服务端按界面语言翻译好内置菜单标题后返回。 */
+const menuTitles: Record<string, string> = JSON.parse(
+  readFileSync('apps/server/internal/i18n/locales/zh-CN/menu.json', 'utf8'),
+);
+const menus = Object.entries(menuTitles)
+  .filter(([key]) => key.startsWith('menu.titles.'))
+  .map(
+    ([key, title], index) =>
+      ({
+        assignable: true,
+        authCode: '',
+        id: String(index + 1),
+        name: key.slice('menu.titles.'.length),
+        path: '',
+        pid: '0',
+        readOnly: false,
+        reason: '',
+        status: 1,
+        title,
+        type: 2,
+      }) as RoleApi.PermissionMenu,
+  );
 
 const resource = (code: string, name: string, module = code.split(':')[0]) =>
   ({
@@ -51,7 +71,7 @@ async function mountNavigation() {
   const host = document.createElement('div');
   document.body.append(host);
   const app = createApp({
-    render: () => h(FieldResources, { resources, ...state, onSelect: select }),
+    render: () => h(FieldResources, { resources, menus, ...state, onSelect: select }),
   });
   app.component('AInput', Input).component('ASelect', Select);
   app.mount(host);

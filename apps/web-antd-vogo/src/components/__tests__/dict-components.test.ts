@@ -8,10 +8,7 @@ import DictTag from '../dict-tag.vue';
 
 const api = vi.hoisted(() => ({ options: vi.fn() }));
 vi.mock('#/api/system/dict-data', () => ({ getDictOptionsApi: api.options }));
-vi.mock('#/locales', () => ({
-  $t: (key: string) => ({ 'dict.userGender.male': '男' })[key] ?? key,
-  $te: (key: string) => key === 'dict.userGender.male',
-}));
+vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 
 const cleanup: (() => void)[] = [];
 
@@ -40,14 +37,15 @@ afterEach(() => {
 });
 
 describe('dictionary components', () => {
-  it('shows the translated label and color of a value', async () => {
+  // 字典标签由后端按界面语言翻译好返回，组件原样显示。
+  it('shows the label returned by the server and the color of a value', async () => {
     api.options.mockResolvedValue({
       items: {
         tag_gender: [
           {
             cssClass: '',
             isDefault: true,
-            label: 'dict.userGender.male',
+            label: '男',
             listClass: 'blue',
             value: '1',
           },
@@ -75,7 +73,7 @@ describe('dictionary components', () => {
           {
             cssClass: '',
             isDefault: false,
-            label: 'dict.userGender.male',
+            label: '男',
             listClass: '',
             value: '1',
           },

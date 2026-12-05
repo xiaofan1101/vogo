@@ -1,11 +1,8 @@
 import type { RoleApi } from '#/api/system/role';
-import type navigation from '#/locales/langs/en-US/navigation.json';
-
-import { localizeBuiltInMenuTitle } from '#/utils/navigation';
 
 // A resource can be used by several pages, so operation permissions alone do not
 // identify its owning page. These bindings affect labels only, never authorization.
-const resourcePages: Record<string, [keyof typeof navigation, subresource?: true]> = {
+const resourcePages: Record<string, [menuName: string, subresource?: true]> = {
   'system:user': ['UserManagement'],
   'system:role': ['RoleManagement'],
   'system:menu': ['MenuManagement'],
@@ -78,7 +75,8 @@ export function fieldResourceTitle(
   if (!binding) return name;
   const [menuName, subresource] = binding;
   const menu = menus.find((item) => item.type === 2 && item.name === menuName);
-  const title = localizeBuiltInMenuTitle(menu || { name: menuName });
+  // 菜单标题由后端按界面语言翻译好返回；找不到页面菜单时用字段资源自己的名称。
+  const title = menu?.title || name;
   return subresource && title !== name ? `${title} / ${name}` : title;
 }
 

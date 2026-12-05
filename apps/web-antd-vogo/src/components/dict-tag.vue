@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
-import { dictLabel, useDictOptions } from '#/composables/use-dict-options';
+import { useDictOptions } from '#/composables/use-dict-options';
 
 defineOptions({ name: 'DictTag' });
 
@@ -23,7 +23,7 @@ const color = computed(() => {
 
 <template>
   <a-tag v-if="option" :class="option.cssClass || undefined" :color="color">
-    {{ dictLabel(option.label) }}
+    {{ option.label }}
   </a-tag>
   <span v-else>{{ value ?? '' }}</span>
 </template>

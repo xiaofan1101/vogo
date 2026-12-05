@@ -217,6 +217,9 @@ func SchemaFor(ctx context.Context, tx gdb.TX, tenantID, resource string) (Schem
 		setColumn("variables", "variables::text")
 		// 失败原因存编码和参数（短信服务商返回的原文放在参数里）。
 		setTranslated("error", "text_params", nil)
+	case "dictType":
+		// 内置字典的备注存翻译编码，按查看人语言下的文字搜索。
+		setTranslated("remark", "", func() []string { return i18n.KeysWithPrefix("dict.seed.") })
 	case "tenantBackup":
 		// 失败原因和自动归档的备注存编码；人工备份的备注是用户填写的内容，按原文匹配。
 		setTranslated("error", "", nil)

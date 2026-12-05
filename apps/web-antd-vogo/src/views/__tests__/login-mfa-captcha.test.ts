@@ -47,7 +47,6 @@ vi.mock('#/api/system/identity-source', () => ({
 }));
 vi.mock('#/composables/use-tenant-brand', () => ({
   applyTenantBrand: vi.fn(),
-  localizedSystemName: (name: string) => name,
 }));
 vi.mock('@vben/common-ui', async (importOriginal) => {
   const original = await importOriginal<typeof import('@vben/common-ui')>();

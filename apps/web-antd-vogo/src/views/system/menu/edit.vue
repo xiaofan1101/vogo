@@ -5,7 +5,6 @@ import { message, type TreeSelectProps } from 'ant-design-vue';
 
 import { editMenuApi, getMenuListApi, type MenuApi } from '#/api/system/menu';
 import { $t } from '#/locales';
-import { localizeBuiltInMenuTitle } from '#/utils/navigation';
 
 import { isWebAddress, menuEditPayload, type MenuPageMode, menuPageMode } from './menu-page-mode';
 import { MENU_TYPE } from './menu-type';
@@ -90,7 +89,7 @@ function buildTreeData(list: MenuApi.Item[]): TreeSelectProps['treeData'] {
     .filter((item) => item.type !== MENU_TYPE.button)
     .map((item) => ({
       children: item.children ? buildTreeData(item.children) : [],
-      title: localizeBuiltInMenuTitle(item),
+      title: item.title,
       value: item.id,
     }));
 }

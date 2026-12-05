@@ -21,7 +21,6 @@ import { getRoleWorkspaceApi, type RoleApi, saveRolePermissionsApi } from '#/api
 import { refreshFieldAccess, useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 import { createFutureDateRangePresets } from '#/utils/date-picker-presets';
-import { localizeBuiltInMenuTitle } from '#/utils/navigation';
 
 import { fieldChangeTitle } from './field-resource-titles';
 import {
@@ -283,7 +282,7 @@ function changeLabel(change: PermissionChange) {
     return text(`basicFields.${change.key}`);
   if (change.section === 'features') {
     const menu = workspace.value?.menus.find((item) => item.id === change.key);
-    if (menu) return localizeBuiltInMenuTitle(menu);
+    if (menu) return menu.title;
   }
   if (change.section === 'fields' && workspace.value) {
     return (

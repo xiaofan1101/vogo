@@ -13,7 +13,7 @@ import ListMoreFilters from '#/components/list-more-filters.vue';
 import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
-import { dictLabel, invalidateDictOptions } from '#/composables/use-dict-options';
+import { invalidateDictOptions } from '#/composables/use-dict-options';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
@@ -288,7 +288,6 @@ onMounted(() => {
       @change="handleTableChange"
     >
       <template #bodyCell="{ column, record }">
-        <template v-if="column.dataIndex === 'label'">{{ dictLabel(record.label) }}</template>
         <template v-if="column.dataIndex === 'listClass'">
           <a-tag v-if="record.listClass" :color="record.listClass">{{ record.listClass }}</a-tag>
           <span v-else>-</span>

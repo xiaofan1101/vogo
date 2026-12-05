@@ -1,18 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { dictLabel, invalidateDictOptions, loadDictOptions } from '../use-dict-options';
+import { invalidateDictOptions, loadDictOptions } from '../use-dict-options';
 
 const api = vi.hoisted(() => ({ options: vi.fn() }));
 vi.mock('#/api/system/dict-data', () => ({ getDictOptionsApi: api.options }));
-vi.mock('#/locales', () => ({
-  $t: (key: string) => `t:${key}`,
-  $te: (key: string) => key === 'dict.userGender.male',
-}));
 
 const male = {
   cssClass: '',
   isDefault: true,
-  label: 'dict.userGender.male',
+  label: 'Male',
   listClass: 'blue',
   value: '1',
 };
@@ -45,11 +41,5 @@ describe('dictionary options', () => {
       .mockResolvedValueOnce({ items: { sys_common_status: [] } });
     await expect(loadDictOptions('sys_common_status')).rejects.toThrow('offline');
     await expect(loadDictOptions('sys_common_status')).resolves.toEqual([]);
-  });
-
-  it('translates built-in labels and keeps labels typed by administrators', () => {
-    expect(dictLabel('dict.userGender.male')).toBe('t:dict.userGender.male');
-    expect(dictLabel('dict.notTranslated')).toBe('dict.notTranslated');
-    expect(dictLabel('保密')).toBe('保密');
   });
 });

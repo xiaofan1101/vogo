@@ -16,7 +16,6 @@ vi.mock('#/store', () => ({ useAuthStore: () => ({ loginLoading: false }) }));
 vi.mock('#/api/core/auth', () => ({ getCaptchaApi: vi.fn() }));
 vi.mock('#/composables/use-tenant-brand', () => ({
   applyTenantBrand: vi.fn(),
-  localizedSystemName: (name: string) => name,
 }));
 vi.mock('@vben/locales', () => ({ $t: (key: string) => key }));
 vi.mock('@vben/common-ui', () => ({

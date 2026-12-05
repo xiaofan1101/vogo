@@ -30,6 +30,7 @@
 - 只在初始化 SQL `apps/server/manifest/sql/shared.sql` 中定义：`tenant_id = 'default'`，`is_builtin = TRUE`，编码以 `sys_` 开头。
 - 运行中不能删除、停用或改编码。字典项不能新增、删除、停用或改值，只能改名称、排序、样式和备注。
 - 测试 `TestBuiltinDictionariesUsePlatformPrefixPostgres` 检查所有内置字典的编码都以 `sys_` 开头。
+- 名称、备注和字典项标签写翻译编码 `dict.seed.*`，中英文文案登记在后端翻译表 `apps/server/internal/i18n/locales/<语言>/dict.json`；字典接口按请求语言返回，前端原样显示。管理员改过的名称和标签是数据，原样返回。测试 `TestBuiltInDictTextsCoverTheSeededDictionaries` 对照初始化 SQL 检查编码都已登记。
 
 ## 代码引用
 

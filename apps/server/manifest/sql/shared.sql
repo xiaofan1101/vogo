@@ -2252,19 +2252,19 @@ VALUES
   (2, 'default', 1, 2, '0/1/', '技术部', 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3, 'default', 1, 2, '0/1/', '市场部', 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.sys_dict_type
--- 平台内置字典对所有租户可见，租户建立同编码字典即可覆盖；标签以 dict. 开头时由界面按语言翻译。
+-- 平台内置字典对所有租户可见，租户建立同编码字典即可覆盖；内置字典的名称、备注和标签存翻译编码（dict.seed.*），接口按请求语言返回。
 INSERT INTO shared.sys_dict_type (id, tenant_id, name, type, status, sort, remark, is_builtin, created_at, updated_at)
 VALUES
-  (1, 'default', '用户性别', 'sys_user_gender', 1, 1, '平台内置字典', TRUE, NOW(), NOW()),
-  (2, 'default', '通用状态', 'sys_common_status', 1, 2, '平台内置字典', TRUE, NOW(), NOW());
+  (1, 'default', 'dict.seed.types.sys_user_gender', 'sys_user_gender', 1, 1, 'dict.seed.builtin_remark', TRUE, NOW(), NOW()),
+  (2, 'default', 'dict.seed.types.sys_common_status', 'sys_common_status', 1, 2, 'dict.seed.builtin_remark', TRUE, NOW(), NOW());
 -- seed: shared.sys_dict_data
 INSERT INTO shared.sys_dict_data (id, tenant_id, dict_type, label, value, list_class, is_default, status, sort, created_at, updated_at)
 VALUES
-  (11, 'default', 'sys_user_gender', 'dict.userGender.unknown', '0', 'default', false, 1, 1, NOW(), NOW()),
-  (12, 'default', 'sys_user_gender', 'dict.userGender.male', '1', 'blue', true, 1, 2, NOW(), NOW()),
-  (13, 'default', 'sys_user_gender', 'dict.userGender.female', '2', 'magenta', false, 1, 3, NOW(), NOW()),
-  (21, 'default', 'sys_common_status', 'dict.commonStatus.enabled', '1', 'green', true, 1, 1, NOW(), NOW()),
-  (22, 'default', 'sys_common_status', 'dict.commonStatus.disabled', '2', 'default', false, 1, 2, NOW(), NOW());
+  (11, 'default', 'sys_user_gender', 'dict.seed.user_gender.unknown', '0', 'default', false, 1, 1, NOW(), NOW()),
+  (12, 'default', 'sys_user_gender', 'dict.seed.user_gender.male', '1', 'blue', true, 1, 2, NOW(), NOW()),
+  (13, 'default', 'sys_user_gender', 'dict.seed.user_gender.female', '2', 'magenta', false, 1, 3, NOW(), NOW()),
+  (21, 'default', 'sys_common_status', 'dict.seed.common_status.enabled', '1', 'green', true, 1, 1, NOW(), NOW()),
+  (22, 'default', 'sys_common_status', 'dict.seed.common_status.disabled', '2', 'default', false, 1, 2, NOW(), NOW());
 -- seed: shared.sys_config
 INSERT INTO shared.sys_config (id, tenant_id, group_name, name, key, value, type, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES

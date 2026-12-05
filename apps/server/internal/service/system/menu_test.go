@@ -1,6 +1,7 @@
 package system
 
 import (
+	"context"
 	"slices"
 	"testing"
 
@@ -55,7 +56,7 @@ func TestMenuExternalAddressesAcceptOnlyWebPages(t *testing.T) {
 }
 
 func TestFrontendMenuCarriesPageCacheAndExternalAddresses(t *testing.T) {
-	tree := buildFrontendMenuTree([]menuRow{
+	tree := buildFrontendMenuTree(context.Background(), []menuRow{
 		{Id: 1, Name: "Docs", Path: "/docs", Type: menuTypeMenu, Link: "https://example.com/docs"},
 		{Id: 2, Name: "Grafana", Path: "/grafana", Type: menuTypeMenu, IframeSrc: "https://grafana.example.com"},
 		{Id: 3, Name: "Users", Path: "/system/user", Component: "/system/user/index", Type: menuTypeMenu, KeepAlive: true},

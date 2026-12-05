@@ -26,7 +26,6 @@ import {
 } from '#/utils/complete-list-filter-fields';
 import { type ListFilterValues, resetListFilters } from '#/utils/list-filters';
 import { filterListTree } from '#/utils/list-filters';
-import { localizeBuiltInMenuTitle } from '#/utils/navigation';
 
 import MenuEdit from './edit.vue';
 import { moveMenu } from './menu-sort';
@@ -104,7 +103,7 @@ function handleEdit(record: MenuApi.Item) {
 function handleDelete(record: MenuApi.Item) {
   Modal.confirm({
     content: $t('system.texts.deleteMenuArg0', {
-      arg0: localizeBuiltInMenuTitle(record),
+      arg0: record.title,
     }),
     title: $t('system.texts.confirmDeletion'),
     async onOk() {
@@ -176,19 +175,11 @@ const filteredList = computed(() =>
   filterListTree(dataSource.value, (item) => {
     const keyword = appliedListSearch.value.keyword.trim().toLocaleLowerCase();
     return (
-      matchesCompleteListFilters(
-        { ...item, title: localizeBuiltInMenuTitle(item) },
-        appliedExtraFilters.value,
-      ) &&
+      matchesCompleteListFilters(item, appliedExtraFilters.value) &&
       (!keyword ||
-        [
-          item.title,
-          localizeBuiltInMenuTitle(item),
-          item.name,
-          item.path,
-          item.authCode,
-          item.component,
-        ].some((value) => value?.toLocaleLowerCase().includes(keyword))) &&
+        [item.title, item.name, item.path, item.authCode, item.component].some((value) =>
+          value?.toLocaleLowerCase().includes(keyword),
+        )) &&
       (appliedListSearch.value.status === undefined ||
         item.status === appliedListSearch.value.status) &&
       (appliedListSearch.value.type === undefined || item.type === appliedListSearch.value.type)
@@ -300,7 +291,7 @@ function handleListReset() {
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'title'">
-            {{ localizeBuiltInMenuTitle(record) }}
+            {{ record.title }}
           </template>
           <template v-else-if="column.dataIndex === 'type'">
             <a-tag

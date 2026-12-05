@@ -2,7 +2,6 @@
   "login": {
     "account": "管理员账号",
     "accountPlaceholder": "请输入管理员账号",
-    "defaultSystemName": "Vogo SaaS 平台",
     "pageDesc": "租户、会员、内容与运维，在同一个后台管理",
     "pageTitle": "一套系统，交付每一个租户",
     "password": "登录密码",

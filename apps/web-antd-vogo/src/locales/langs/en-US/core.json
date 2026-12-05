@@ -2,7 +2,6 @@
   "login": {
     "account": "Administrator Account",
     "accountPlaceholder": "Enter the administrator account",
-    "defaultSystemName": "Vogo SaaS Platform",
     "pageDesc": "Manage tenants, members, content and operations in one place",
     "pageTitle": "One platform for every tenant",
     "password": "Password",

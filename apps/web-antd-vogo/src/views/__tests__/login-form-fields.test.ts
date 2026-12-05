@@ -22,12 +22,8 @@ describe('login form field guidance', () => {
     expect(source).toContain(':show-third-party-login="false"');
     expect(source).toContain("placeholder: $t('core.login.accountPlaceholder')");
     expect(source).toContain("placeholder: $t('core.login.passwordPlaceholder')");
-    expect(source).toContain('localizeSystemName(systemName.value)');
     expect(source).toContain('applyTenantBrand(config)');
-    expect(readSource('../../composables/use-tenant-brand.ts')).toContain(
-      "$t('core.login.defaultSystemName')",
-    );
-    expect(source).toContain(':title="localizedSystemName"');
+    expect(source).toContain(':title="systemName"');
     expect(source).not.toContain('MOCK_USER_OPTIONS');
     expect(source).not.toContain('selectAccount');
     expect(source).not.toContain('fieldName: "tenantId"');

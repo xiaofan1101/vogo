@@ -43,9 +43,7 @@ func (s *sDictType) List(ctx context.Context, req *model.DictTypeListInput) (*mo
 	}
 	query := func(ctx context.Context, tx gdb.TX, scope string) *gdb.Model {
 		model := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: scope})
-		if req.Name != "" {
-			model = model.Where(fieldpolicy.KeywordSQL(ctx, "name ILIKE ?"), "%"+req.Name+"%")
-		}
+		model = applyDictTextKeyword(ctx, model, "name", req.Name)
 		if req.Type != "" {
 			model = model.Where(fieldpolicy.KeywordSQL(ctx, "type ILIKE ?"), "%"+req.Type+"%")
 		}
@@ -85,6 +83,7 @@ func (s *sDictType) List(ctx context.Context, req *model.DictTypeListInput) (*mo
 	if err != nil {
 		return nil, err
 	}
+	localizeDictTypeItems(ctx, output.Items)
 	return output, nil
 }
 

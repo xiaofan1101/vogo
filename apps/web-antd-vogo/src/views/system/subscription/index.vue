@@ -11,7 +11,6 @@ import {
   type SubscriptionApi,
 } from '#/api/system/subscription';
 import { $t } from '#/locales';
-import { localizeBuiltInMenuTitle } from '#/utils/navigation';
 
 defineOptions({ name: 'MySubscription' });
 
@@ -246,7 +245,7 @@ onMounted(reload);
               <div class="mt-2 text-xs text-gray-400">{{ $t('system.subscription.modules') }}</div>
               <div class="mt-1 flex flex-wrap gap-1">
                 <a-tag v-for="module in overview.modules" :key="module.name">
-                  {{ localizeBuiltInMenuTitle(module) }}
+                  {{ module.title }}
                 </a-tag>
                 <span v-if="!overview.modules.length" class="text-xs text-gray-400">
                   {{ $t('system.subscription.noModules') }}

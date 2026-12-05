@@ -53,7 +53,7 @@ func (s *sDictData) Options(ctx context.Context, types []string) (map[string][]m
 		missing = append(missing, dictType)
 	}
 	if len(missing) == 0 {
-		return result, nil
+		return localizeDictOptions(ctx, result), nil
 	}
 	loaded, defined, err := loadDictOptions(ctx, tenant, missing)
 	if err != nil {
@@ -69,7 +69,7 @@ func (s *sDictData) Options(ctx context.Context, types []string) (map[string][]m
 			cacheDictOptions(ctx, dictOptionsCacheKey(scope, dictType), options)
 		}
 	}
-	return result, nil
+	return localizeDictOptions(ctx, result), nil
 }
 
 func normalizeDictTypes(types []string) ([]string, error) {

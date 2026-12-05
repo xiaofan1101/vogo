@@ -1,17 +1,9 @@
 import { ref, watch } from 'vue';
 
 import { type DictDataApi, getDictOptionsApi } from '#/api/system/dict-data';
-import { $t, $te } from '#/locales';
-
-/** 内置字典的标签是以 dict. 开头的多语言键，管理员自己填写的标签原样显示。 */
-const BUILT_IN_LABEL_PREFIX = 'dict.';
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
 const cache = new Map<string, { expiresAt: number; options: Promise<DictDataApi.DictOption[]> }>();
-
-export function dictLabel(label: string): string {
-  return label.startsWith(BUILT_IN_LABEL_PREFIX) && $te(label) ? $t(label) : label;
-}
 
 /** 按类型读取字典选项；同一类型在缓存期内只请求一次，失败的请求不缓存。 */
 export function loadDictOptions(type: string): Promise<DictDataApi.DictOption[]> {

@@ -10,7 +10,6 @@ import {
   type TenantPackageApi,
 } from '#/api/tenant/package';
 import { $t } from '#/locales';
-import { localizeBuiltInMenuTitle } from '#/utils/navigation';
 
 import { buildPackageMenuTree, tenantBaselineMenuKeys } from './menu-tree';
 
@@ -64,9 +63,7 @@ function getLeafKeys(list: MenuApi.Item[], checkedIds: number[]): number[] {
 }
 
 const allMenuList = ref<MenuApi.Item[]>([]);
-const menuTreeData = computed(() =>
-  buildPackageMenuTree(allMenuList.value, localizeBuiltInMenuTitle),
-);
+const menuTreeData = computed(() => buildPackageMenuTree(allMenuList.value));
 
 /** Load the menu tree. */
 async function loadMenuTree() {

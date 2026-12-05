@@ -309,11 +309,13 @@ func SafeCSVWriteError(ctx context.Context, err error) error {
 	if err == nil {
 		return nil
 	}
-	if message, ok := inputerror.ClientMessage(err); ok {
+	if inputerror.IsClientError(err) {
+		code := gerror.Code(err).Code()
 		if keyed, isKeyed := inputerror.Message(err); isKeyed {
-			return inputerror.New(gerror.Code(err).Code(), keyed.Key, keyed.Params)
+			return inputerror.New(code, keyed.Key, keyed.Params)
 		}
-		return errors.New(message)
+		// 提示是数据（不是编码）的客户端报错：只保留最外层的提示和错误码，去掉内层细节。
+		return gerror.NewCode(gcode.New(code, "", nil), strings.TrimSpace(gerror.Current(err).Error()))
 	}
 	g.Log().Warningf(ctx, "导入写入失败 error=%s", safelog.DiagnosticError(err))
 	return inputerror.Invalid("export.csv_write_failed")

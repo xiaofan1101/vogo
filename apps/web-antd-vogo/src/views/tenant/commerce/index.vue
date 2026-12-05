@@ -202,7 +202,7 @@ const refundColumns = computed(() => [
 ]);
 
 function refundStatusHint(refund: CommerceApi.Refund): string {
-  if (refund.lastErrorCode) return $t('tenant.commerce.refundQueryFailed');
+  if (refund.lastError) return refund.lastError;
   if (refund.provider === OFFLINE_PROVIDER && refund.status === 'success') {
     return $t('tenant.commerce.offlineRefundRecorded');
   }

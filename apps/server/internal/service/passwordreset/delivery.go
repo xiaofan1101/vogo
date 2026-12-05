@@ -60,7 +60,7 @@ func Deliver(ctx context.Context, delivery Delivery) {
 		defer cancel()
 		if err := Send(sendCtx, delivery); err != nil {
 			g.Log().Errorf(sendCtx, "验证码投递失败 realm=%s tenant=%s channel=%s: %s",
-				delivery.Realm, delivery.TenantID, delivery.Channel, safelog.PublicError(err, 300))
+				delivery.Realm, delivery.TenantID, delivery.Channel, safelog.DiagnosticError(err))
 		}
 	}()
 }

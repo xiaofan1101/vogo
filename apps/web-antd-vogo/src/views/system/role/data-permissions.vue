@@ -7,6 +7,7 @@ import { IconifyIcon } from '@vben/icons';
 import { previewRoleScopeApi, type RoleApi, type RoleScopePreview } from '#/api/system/role';
 import { getUserListApi } from '#/api/system/user';
 import { $t } from '#/locales';
+import { joinList } from '#/utils/list-text';
 
 import { descendants, normalizeDepartments } from './permission-draft';
 defineOptions({ name: 'RoleDataPermissions' });
@@ -214,7 +215,7 @@ async function findAccounts(username = '') {
             </div>
             <div>
               <dt>{{ text('extraDepartments') }}</dt>
-              <dd>{{ deptIds.map(deptName).join('、') || text('none') }}</dd>
+              <dd>{{ joinList(deptIds.map(deptName)) || text('none') }}</dd>
             </div>
           </dl>
           <div class="preview-result">

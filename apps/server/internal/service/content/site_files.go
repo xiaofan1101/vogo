@@ -44,7 +44,7 @@ func (s *sCms) PortalSiteForHost(ctx context.Context, host string) (*model.Tenan
 	if err == nil {
 		return site, nil
 	}
-	if _, ok := inputerror.ClientMessage(err); ok {
+	if inputerror.IsClientError(err) {
 		return nil, inputerror.New(gcode.CodeNotFound.Code(), "content.portal_site_not_found")
 	}
 	return nil, err

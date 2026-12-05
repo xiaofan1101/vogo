@@ -48,7 +48,6 @@ describe('resolveResponseErrorMessage', () => {
           statusText: 'Not Found',
         },
       },
-      'zh-CN',
       translate,
     );
 
@@ -93,27 +92,25 @@ describe('resolveResponseErrorMessage', () => {
           status: 400,
         },
       },
-      'en-US',
       translate,
     );
 
     expect(message).toBe('Incorrect username or password.');
   });
 
-  it('uses a localized safe fallback for unknown Chinese backend messages', () => {
+  it('shows data messages as returned, such as an administrator-written maintenance notice', () => {
     const message = resolveResponseErrorMessage(
       'Request failed',
       {
         response: {
-          data: { code: 20_002, message: '这是一条尚未本地化的服务端错误' },
-          status: 400,
+          data: { code: 10_003, message: '今晚 22:00 起停机维护一小时' },
+          status: 403,
         },
       },
-      'en-US',
       translate,
     );
 
-    expect(message).toBe('Request failed. Please try again later.');
+    expect(message).toBe('今晚 22:00 起停机维护一小时');
   });
 
   it('shows the translated Agent Manager message with its diagnostic reference', () => {
@@ -131,7 +128,6 @@ describe('resolveResponseErrorMessage', () => {
           status: 400,
         },
       },
-      'en-US',
       translate,
     );
 
@@ -151,7 +147,6 @@ describe('resolveResponseErrorMessage', () => {
           status: 400,
         },
       },
-      'en-US',
       translate,
     );
     const unsafe = resolveResponseErrorMessage(
@@ -167,7 +162,6 @@ describe('resolveResponseErrorMessage', () => {
           status: 400,
         },
       },
-      'en-US',
       translate,
     );
 
@@ -175,24 +169,5 @@ describe('resolveResponseErrorMessage', () => {
       'The runtime environment does not exist. Diagnostic reference: request-1',
     );
     expect(unsafe).toBe('The runtime environment does not exist.');
-  });
-
-  it('uses the localized fallback for untranslated Agent Manager messages', () => {
-    const message = resolveResponseErrorMessage(
-      'Request failed',
-      {
-        config: { url: '/admin/agent-manager/configurations/package' },
-        response: {
-          data: { code: 30_005, message: '尚未改成编码的提示', traceId: 'trace-safe' },
-          status: 400,
-        },
-      },
-      'en-US',
-      translate,
-    );
-
-    expect(message).toBe(
-      'Request failed. Please try again later. Diagnostic reference: trace-safe',
-    );
   });
 });

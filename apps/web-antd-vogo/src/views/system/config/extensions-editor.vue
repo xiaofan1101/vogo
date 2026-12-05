@@ -4,6 +4,7 @@ import { computed, ref } from 'vue';
 import { message } from 'ant-design-vue';
 
 import { $t } from '#/locales';
+import { joinList } from '#/utils/list-text';
 
 import { normalizeExtensions, splitExtensions } from './extensions';
 
@@ -45,7 +46,7 @@ function save(values: string[]) {
   const allowed = allowedList.value;
   const outside = allowed ? values.filter((extension) => !allowed.includes(extension)) : [];
   if (outside.length > 0) {
-    message.warning($t('system.texts.extensionsOutsidePlatform', { list: outside.join('、') }));
+    message.warning($t('system.texts.extensionsOutsidePlatform', { list: joinList(outside) }));
   }
   emit('update:value', values.filter((extension) => !outside.includes(extension)).join(','));
 }
@@ -54,7 +55,7 @@ function save(values: string[]) {
 function addTyped(text: string) {
   const { invalid, valid } = normalizeExtensions(text.split(SEPARATORS));
   if (invalid.length > 0) {
-    message.warning($t('system.texts.extensionsIgnored', { list: invalid.join('、') }));
+    message.warning($t('system.texts.extensionsIgnored', { list: joinList(invalid) }));
   }
   const added = valid.filter((extension) => !selected.value.includes(extension));
   if (added.length > 0) save([...selected.value, ...added]);

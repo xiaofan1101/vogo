@@ -128,6 +128,7 @@
   "commerce.refund_amount_required": "退款金额不能为空",
   "commerce.refund_or_order_not_found": "退款或原订单不存在",
   "commerce.refund_payment_missing": "订单缺少成功支付记录，无法发起退款",
+  "commerce.refund_query_failed": "暂未查询到渠道最新结果，系统将继续重试；请检查支付渠道配置。",
   "commerce.refund_reason_too_long": "退款原因不能超过500个字符",
   "commerce.refund_record_mismatch": "退款记录与渠道响应不匹配",
   "commerce.refund_request_id_conflict": "退款请求号已被其他请求使用",

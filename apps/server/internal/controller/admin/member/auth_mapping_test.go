@@ -36,9 +36,9 @@ func TestOAuthConfigContract(t *testing.T) {
 	if reflect.TypeOf(v1.OAuthHealthRes{}).PkgPath() == "vogo/internal/model" || reflect.TypeOf(items[0]).PkgPath() == "vogo/internal/model" {
 		t.Fatal("API exposes internal model")
 	}
-	health, _ := mapOAuthHealth(&model.MemberAuthHealth{OrphanCredentials: 2, FailedRevocations: []model.MemberRevokeItem{{ID: 3, Attempts: 1, ErrorCode: "provider_error"}}}, nil)
+	health, _ := mapOAuthHealth(&model.MemberAuthHealth{OrphanCredentials: 2, FailedRevocations: []model.MemberRevokeItem{{ID: 3, Attempts: 1, ErrorCode: "provider_error", Error: "failed"}}}, nil)
 	raw, _ = json.Marshal(health)
-	if string(raw) != `{"orphanCredentials":2,"failedRevocations":[{"id":"3","attempts":1,"errorCode":"provider_error"}]}` {
+	if string(raw) != `{"orphanCredentials":2,"failedRevocations":[{"id":"3","attempts":1,"errorCode":"provider_error","error":"failed"}]}` {
 		t.Fatalf("health contract: %s", raw)
 	}
 }

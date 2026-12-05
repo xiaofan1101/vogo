@@ -6,6 +6,7 @@ import { computed, ref, watch } from 'vue';
 import { IconifyIcon } from '@vben/icons';
 
 import { $t } from '#/locales';
+import { joinList } from '#/utils/list-text';
 
 import {
   type FieldPermissionMode,
@@ -38,13 +39,13 @@ const hasFunctionAccess = computed(() =>
   ),
 );
 const sourceLabel = (field: RoleApi.FieldPermissionField) =>
-  (field.sources || [])
-    .map((ref) => {
+  joinList(
+    (field.sources || []).map((ref) => {
       const resource = props.resources.find((item) => ref.startsWith(item.code + '.'));
       const source = resource?.fields.find((item) => ref === resource.code + '.' + item.code);
       return resource && source ? `${resourceName(resource)} / ${source.name}` : ref;
-    })
-    .join('、');
+    }),
+  );
 const resource = computed(
   () => props.resources.find((item) => item.code === resourceId.value) || props.resources[0],
 );

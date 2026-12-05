@@ -40,6 +40,7 @@ import {
   type ListFilterValues,
   resetListFilters,
 } from '#/utils/list-filters';
+import { joinList } from '#/utils/list-text';
 
 import UserBatchActions from './batch-actions.vue';
 import UserDetail from './detail.vue';
@@ -640,7 +641,7 @@ onMounted(loadSearchOptions);
             {{ record.lastLoginAt || $t('system.texts.neverSignedIn') }}
           </template>
           <template v-if="column.key === 'postNames'">
-            {{ record.postNames?.join('、') || '—' }}
+            {{ joinList(record.postNames ?? []) || '—' }}
           </template>
           <template v-if="column.key === 'action'">
             <a-button size="small" type="link" @click="showDetail(record)">

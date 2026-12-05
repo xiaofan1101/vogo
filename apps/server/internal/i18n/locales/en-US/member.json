@@ -145,6 +145,8 @@
   "member.oauth_provider_required": "Choose a provider.",
   "member.oauth_public_key_too_long": "The verification public key cannot exceed 16384 characters.",
   "member.oauth_revocation_required": "Choose the revocation to retry.",
+  "member.oauth_revoke_credential_unavailable": "The revocation credential is no longer available, so access cannot be revoked with the provider.",
+  "member.oauth_revoke_upstream_failed": "Revoking access with the provider failed repeatedly. Automatic retries have stopped.",
   "member.oauth_subject_type_invalid": "The identifier type is invalid.",
   "member.oauth_team_id_too_long": "The team ID cannot exceed 128 characters.",
   "member.oauth_tenant_id_too_long": "The tenant ID cannot exceed 100 characters.",

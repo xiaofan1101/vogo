@@ -565,7 +565,8 @@
     "observabilityApplyFailed": "未按配置生效：{error}",
     "tracingLastExportFailed": "最近一次发送失败（{time}）：{error}",
     "antivirusSizeBelowUploadLimit": "病毒扫描文件上限 {scan} MB 小于上传大小上限 {upload} MB：超过 {scan} MB 的文件都会被拒绝上传。",
-    "backupStorageLocalDirectory": "本地目录（服务器上的租户备份目录）"
+    "backupStorageLocalDirectory": "本地目录（服务器上的租户备份目录）",
+    "referenceIds": "ID：{ids}"
   },
   "subscription": {
     "title": "我的套餐",

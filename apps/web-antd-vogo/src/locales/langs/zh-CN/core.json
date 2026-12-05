@@ -207,5 +207,8 @@
     "recoveryFileAccount": "账号：{account}",
     "recoveryFileCreatedAt": "生成时间：{time}",
     "recoveryFileNote": "每个恢复码只能使用一次；重新生成后旧恢复码全部作废。"
+  },
+  "list": {
+    "separator": "、"
   }
 }

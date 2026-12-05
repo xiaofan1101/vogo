@@ -63,7 +63,7 @@ func memoryUploadSource(name string, content []byte) attachmentUploadSource {
 // assertClientError 检查错误会原样展示给用户，并带有期望的错误码。
 func assertClientError(t *testing.T, err error, code int, message string) {
 	t.Helper()
-	shown, ok := inputerror.ClientMessage(err)
+	_, shown, ok := inputerror.ClientText(context.Background(), err)
 	if !ok || shown != message || gerror.Code(err).Code() != code {
 		t.Fatalf("want client error %d %q, got code=%d shown=%q ok=%v err=%v", code, message, gerror.Code(err).Code(), shown, ok, err)
 	}
@@ -150,7 +150,7 @@ func TestUploadRejectsInfectedFileWithoutWritingStoragePostgres(t *testing.T) {
 
 		_, uploadErr := attachmentServiceWithScanner(scanner, nil).Upload(ctx, &model.AttachmentUploadInput{File: file})
 
-		shown, ok := inputerror.ClientMessage(uploadErr)
+		_, shown, ok := inputerror.ClientText(context.Background(), uploadErr)
 		if !ok || shown != "文件包含病毒或恶意内容，已拒绝上传" {
 			return fmt.Errorf("infected upload must be rejected with the virus message, got %q ok=%v err=%v", shown, ok, uploadErr)
 		}

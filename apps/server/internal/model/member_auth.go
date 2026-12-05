@@ -203,6 +203,8 @@ type MemberRevokeItem struct {
 	ID        int64  `json:"id,string"`
 	Attempts  int    `json:"attempts"`
 	ErrorCode string `json:"errorCode"`
+	// Error 是按请求语言翻译的失败说明。
+	Error string `json:"error"`
 }
 type MemberAuthHealth struct {
 	OrphanCredentials int                `json:"orphanCredentials"`

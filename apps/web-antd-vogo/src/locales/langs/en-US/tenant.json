@@ -178,7 +178,6 @@
       "abnormal": "Resolve this refund in the WeChat merchant portal. Automatic status queries continue."
     },
     "refundSucceeded": "Refund succeeded",
-    "refundQueryFailed": "The latest provider result is unavailable. Automatic retries continue; check the payment channel configuration.",
     "confirmPaymentHint": "Verify that the funds have arrived before registering the receipt voucher. The order is activated immediately, and each voucher number can be registered only once.",
     "voucherNo": "Receipt Voucher No.",
     "voucherNoPlaceholder": "Bank transaction number or transfer reference",

@@ -51,7 +51,7 @@ export const saveMemberProviderApi = (data: MemberProviderSave, platform = false
   );
 export const getMemberAvailableAppsApi = () =>
   requestClient.get<{ items: MemberProviderConfig[] }>('/admin/member/oauth/platform/available');
-export const grantMemberAppApi = (data: { appId: string; enabled: boolean; tenantId: string; }) =>
+export const grantMemberAppApi = (data: { appId: string; enabled: boolean; tenantId: string }) =>
   requestClient.post('/admin/member/oauth/platform/grant', data);
 export const getMemberSMSConfigApi = () =>
   requestClient.get<MemberSMSConfig>('/admin/member/sms-login/config');
@@ -60,7 +60,7 @@ export const saveMemberSMSConfigApi = (data: MemberSMSConfig) =>
 
 export interface MemberAuthHealth {
   orphanCredentials: number;
-  failedRevocations: { attempts: number; errorCode: string; id: string; }[];
+  failedRevocations: { attempts: number; error: string; errorCode: string; id: string }[];
 }
 export const getMemberAuthHealthApi = () =>
   requestClient.get<MemberAuthHealth>('/admin/member/oauth/health');

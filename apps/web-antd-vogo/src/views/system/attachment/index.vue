@@ -25,6 +25,7 @@ import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { formatFileSize } from '#/utils/format-file-size';
+import { joinList } from '#/utils/list-text';
 
 import { ATTACHMENT_DRIVERS, uploadedRangeParams } from './attachment-filters';
 import { renamedFileName, splitFileName } from './attachment-rename';
@@ -512,7 +513,9 @@ useFieldAccess('system:attachment');
           <li v-for="item in references" :key="`${item.table}.${item.column}`">
             <strong>{{ referenceTableName(item.table) }}</strong>
             <span>{{ $t('system.texts.arg0Items', { arg0: item.count }) }}</span>
-            <span class="attachment-reference-ids">ID：{{ item.recordIds.join('、') }}</span>
+            <span class="attachment-reference-ids">{{
+              $t('system.texts.referenceIds', { ids: joinList(item.recordIds) })
+            }}</span>
           </li>
         </ul>
       </a-spin>

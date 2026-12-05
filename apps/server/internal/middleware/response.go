@@ -22,7 +22,7 @@ import (
 const internalErrorKey = "common.internal_error"
 
 // JsonResponse 统一响应结构。出错时 Message 是按请求语言渲染的提示，Reason 是提示的编码（见 internal/i18n），
-// 调用方需要按错误分支处理时认 Reason；还没改成编码的报错 Reason 为空。
+// 调用方需要按错误分支处理时认 Reason；提示是数据（如管理员填写的维护提示）时 Reason 为空。
 type JsonResponse struct {
 	Code      int         `json:"code"`
 	Reason    string      `json:"reason,omitempty"`

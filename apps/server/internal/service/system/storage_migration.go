@@ -331,7 +331,7 @@ func processRunningStorageMigration(ctx context.Context) error {
 func processStorageMigration(ctx context.Context, migration entity.SysStorageMigration) error {
 	target, err := loadStorageConfig(ctx, migration.TargetConfigId)
 	if err != nil {
-		if _, ok := inputerror.ClientMessage(err); ok {
+		if inputerror.IsClientError(err) {
 			return stopStorageMigration(ctx, migration.Id, i18n.M("storage.migration_target_missing_stopped"))
 		}
 		return err
@@ -512,7 +512,7 @@ func relocateAttachment(ctx context.Context, tenantId string, sourceId int64, ta
 
 // retryUnlessClientError 业务校验失败（快照损坏、文件已进入删除流程等）跳过该文件，其余按暂时性失败重试。
 func retryUnlessClientError(err error) error {
-	if _, ok := inputerror.ClientMessage(err); ok {
+	if inputerror.IsClientError(err) {
 		return err
 	}
 	return storageMigrationRetryError{err: err}

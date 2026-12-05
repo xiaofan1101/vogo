@@ -42,7 +42,7 @@ func (s *sMemberAuth) Health(ctx context.Context) (*model.MemberAuthHealth, erro
 			return err
 		}
 		for _, row := range rows {
-			out.FailedRevocations = append(out.FailedRevocations, model.MemberRevokeItem{ID: row.Id, Attempts: row.Attempts, ErrorCode: row.LastErrorCode})
+			out.FailedRevocations = append(out.FailedRevocations, model.MemberRevokeItem{ID: row.Id, Attempts: row.Attempts, ErrorCode: row.LastErrorCode, Error: memberRevokeErrorText(ctx, row.LastErrorCode)})
 		}
 		return nil
 	})

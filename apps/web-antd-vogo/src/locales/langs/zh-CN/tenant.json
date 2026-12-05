@@ -178,7 +178,6 @@
       "abnormal": "请先在微信商户平台处理退款异常，系统将继续查询结果。"
     },
     "refundSucceeded": "退款成功",
-    "refundQueryFailed": "暂未查询到渠道最新结果，系统将继续重试；请检查支付渠道配置。",
     "confirmPaymentHint": "请先核实款项已到账，再登记收款凭证；确认后订单立即开通，同一凭证号只能登记一次。",
     "voucherNo": "收款凭证号",
     "voucherNoPlaceholder": "银行流水号或转账单号",

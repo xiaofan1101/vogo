@@ -6,28 +6,30 @@ import (
 	"strings"
 	"testing"
 	"unicode/utf8"
+	"vogo/internal/i18n"
 
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 )
 
 // 修复前定时任务、队列、短信和告警投递把 DiagnosticError（%+v）原样存库并返回前端：
-// 内容带 Go 堆栈和构建机路径，数据库错误还带完整 SQL 和数值参数，长度不限。
-func TestPublicErrorHidesStackSQLAndQueryStrings(t *testing.T) {
+// 内容带 Go 堆栈和构建机路径，数据库错误还带完整 SQL 和数值参数，长度不限。现在存的是 PublicMessage 的编码和参数。
+func TestPublicMessageHidesStackSQLAndQueryStrings(t *testing.T) {
 	dbErr := gerror.WrapCode(gcode.CodeDbOperationError, errors.New(`pq: duplicate key value violates unique constraint "uk_x"`),
 		`UPDATE "sys_cron" SET "status"=1 WHERE "tenant_id"='default' AND "id"=42`)
+	databaseText := i18n.Text(i18n.ZhCN, DatabaseErrorKey, nil)
 	for name, test := range map[string]struct {
 		err       error
 		want      string
 		forbidden []string
 	}{
 		"database error": {
-			err: fmt.Errorf("评估规则 7 失败: %w", dbErr), want: DatabaseErrorMessage,
+			err: fmt.Errorf("评估规则 7 失败: %w", dbErr), want: databaseText,
 			forbidden: []string{"UPDATE", "sys_cron", "42", "Stack"},
 		},
 		"joined errors": {
 			err:       errors.Join(gerror.New("投递失败"), dbErr),
-			want:      "投递失败；" + DatabaseErrorMessage,
+			want:      "投递失败；" + databaseText,
 			forbidden: []string{"UPDATE", ".go:", "Stack"},
 		},
 		"stack trace": {err: gerror.New("任务执行失败"), want: "任务执行失败", forbidden: []string{"Stack", ".go:"}},
@@ -39,13 +41,14 @@ func TestPublicErrorHidesStackSQLAndQueryStrings(t *testing.T) {
 		"secret fields": {err: errors.New(`password=hunter2 failed`), forbidden: []string{"hunter2"}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			got := PublicError(test.err, 500)
+			message := PublicMessage(test.err, 500)
+			got := i18n.Text(i18n.ZhCN, message.Key, message.Params)
 			if test.want != "" && got != test.want {
-				t.Fatalf("PublicError = %q, want %q", got, test.want)
+				t.Fatalf("PublicMessage = %q, want %q", got, test.want)
 			}
 			for _, value := range test.forbidden {
 				if strings.Contains(got, value) {
-					t.Fatalf("PublicError leaked %q: %q", value, got)
+					t.Fatalf("PublicMessage leaked %q: %q", value, got)
 				}
 			}
 		})
@@ -57,7 +60,7 @@ func TestPublicTextIsSingleLineAndTruncatedByRune(t *testing.T) {
 	if !utf8.ValidString(got) || utf8.RuneCountInString(got) > 500 || strings.ContainsAny(got, "\r\n") {
 		t.Fatalf("PublicText must return a valid single line of at most 500 characters, got %d characters", utf8.RuneCountInString(got))
 	}
-	if PublicText("  ", 500) != "" || PublicError(nil, 500) != "" {
+	if PublicText("  ", 500) != "" || PublicMessage(nil, 500).Key != "" {
 		t.Fatal("empty input must stay empty")
 	}
 }

@@ -2,6 +2,7 @@
 import type { UserApi } from '#/api/system/user';
 
 import { $t } from '#/locales';
+import { joinList } from '#/utils/list-text';
 
 defineOptions({ name: 'UserDetail' });
 
@@ -34,7 +35,7 @@ function validityText(record: UserApi.Item) {
         <span v-if="!record.roleNames?.length">—</span>
       </a-descriptions-item>
       <a-descriptions-item :label="$t('system.texts.post')">
-        {{ record.postNames?.join('、') || '—' }}
+        {{ joinList(record.postNames ?? []) || '—' }}
       </a-descriptions-item>
       <a-descriptions-item :label="$t('system.texts.email')">
         {{ record.email || '—' }}

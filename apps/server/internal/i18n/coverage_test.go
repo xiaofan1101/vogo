@@ -33,13 +33,6 @@ var keyFamilies = []string{
 	"openapi.apis.", "openapi.services.",
 }
 
-// legacyMessages 是每个包里还没改成编码、直接写中文的报错和校验提示的条数。迁移一个包就把它的数字改小，迁完删掉；
-// 不允许新增中文提示，也不允许数字比实际多（改完要记得同步这里）。
-var legacyMessages = map[string]int{}
-
-// rulesWithoutMessage 是每个包里没写提示编码的校验规则条数（会用 GoFrame 自带的英文默认提示），规则同上。
-var rulesWithoutMessage = map[string]int{}
-
 // messageCall 描述一个把提示当参数的函数：参数位置。
 type messageCall struct {
 	pkg, name string
@@ -364,16 +357,9 @@ func (scan *sourceScan) collect() coverage {
 	return result
 }
 
-func countByPackage(findings []finding) map[string]int {
-	counts := map[string]int{}
-	for _, f := range findings {
-		counts[f.pkg]++
-	}
-	return counts
-}
 
-// 代码里用到的编码都登记在翻译表里；直接写中文的提示和没写提示的校验规则只能减少，迁完一个包就同步数字。
-func TestCodeUsesRegisteredKeysAndLegacyTextOnlyShrinks(t *testing.T) {
+// 代码里用到的编码都登记在翻译表里；不允许直接写中文的提示、没写提示编码的校验规则和把报错原文当编码。
+func TestCodeUsesOnlyRegisteredKeys(t *testing.T) {
 	result := scanSource(t).collect()
 	for _, f := range result.keys {
 		if !Has(f.text) {
@@ -385,42 +371,15 @@ func TestCodeUsesRegisteredKeysAndLegacyTextOnlyShrinks(t *testing.T) {
 	for _, f := range result.errorText {
 		t.Errorf("%s: %s 的提示参数是报错原文（err.Error()），应改为按编码创建的报错", f.position, f.text)
 	}
-	compareCounts(t, "直接写中文的提示", countByPackage(result.legacy), legacyMessages, result.legacy)
-	compareCounts(t, "没写提示编码的校验规则", countByPackage(result.noMessage), rulesWithoutMessage, result.noMessage)
-}
-
-func compareCounts(t *testing.T, what string, actual, allowed map[string]int, findings []finding) {
-	t.Helper()
-	packages := slices.Sorted(func(yield func(string) bool) {
-		seen := map[string]bool{}
-		for pkg := range actual {
-			if !seen[pkg] && !yield(pkg) {
-				return
-			}
-			seen[pkg] = true
-		}
-		for pkg := range allowed {
-			if !seen[pkg] && !yield(pkg) {
-				return
-			}
-			seen[pkg] = true
-		}
-	})
-	for _, pkg := range packages {
-		if actual[pkg] == allowed[pkg] {
-			continue
-		}
-		if actual[pkg] > allowed[pkg] {
-			for _, f := range findings {
-				if f.pkg == pkg {
-					t.Logf("%s: %s", f.position, f.text)
-				}
-			}
-		}
-		t.Errorf("%s：%s 实际 %d 条，登记 %d 条。新提示要用编码；迁移后把登记的数字改成实际数字（为 0 时删掉这一行）",
-			what, pkg, actual[pkg], allowed[pkg])
+	// 报错和校验提示一律写编码：直接写中文会在英文界面显示中文；校验规则不写编码会显示 GoFrame 自带的英文默认提示。
+	for _, f := range result.legacy {
+		t.Errorf("%s: 提示 %q 直接写了中文，应改为登记在翻译表里的编码", f.position, f.text)
+	}
+	for _, f := range result.noMessage {
+		t.Errorf("%s: 校验规则 %q 没写提示编码", f.position, f.text)
 	}
 }
+
 
 // 翻译表里的编码都被代码用到：作为字符串出现在代码或校验标签里，或属于登记的编码族。
 func TestCatalogHasNoUnusedKeys(t *testing.T) {

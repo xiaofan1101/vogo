@@ -42,12 +42,7 @@ function agentManagerDiagnosticReference(error: any, responseData: any) {
   );
 }
 
-export function resolveResponseErrorMessage(
-  msg: string,
-  error: any,
-  locale = preferences.app.locale,
-  translate: typeof $t = $t,
-) {
+export function resolveResponseErrorMessage(msg: string, error: any, translate: typeof $t = $t) {
   const status = error?.response?.status;
   const responseData =
     error?.response?.data ??
@@ -60,12 +55,8 @@ export function resolveResponseErrorMessage(
   if (status >= 400 && bodyMessage === 'success') {
     return error?.response?.statusText || msg;
   }
-  // 服务端按请求语言（Accept-Language）翻译好提示；英文界面仍收到中文时（还没改成编码的提示）改用通用提示。
-  const resolved = bodyMessage || msg;
-  const message =
-    locale === 'en-US' && /[\u3400-\u9fff]/u.test(resolved)
-      ? translate('core.errors.requestFailed')
-      : resolved;
+  // 服务端已按请求语言（Accept-Language）翻译好提示，直接显示；提示是数据（如管理员填写的维护提示）时原样显示。
+  const message = bodyMessage || msg;
   // 代理管理的报错附带诊断参考号，便于管理员按追踪编号查服务端日志。
   const requestUrl = error?.config?.url ?? error?.response?.config?.url ?? '';
   if (typeof requestUrl === 'string' && requestUrl.includes('/agent-manager/')) {

@@ -602,5 +602,6 @@
   "confirmed_by_name": "确认人",
   "confirmed_at": "确认时间",
   "provider_type_name": "支付渠道类型",
-  "pay_method_type_name": "支付渠道类型"
+  "pay_method_type_name": "支付渠道类型",
+  "last_error": "最近查询失败说明"
 }

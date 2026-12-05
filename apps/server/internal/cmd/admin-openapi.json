@@ -2654,6 +2654,9 @@
           "id": {
             "type": "string"
           },
+          "lastError": {
+            "type": "string"
+          },
           "lastErrorCode": {
             "type": "string"
           },
@@ -9504,6 +9507,9 @@
           "attempts": {
             "format": "int32",
             "type": "integer"
+          },
+          "error": {
+            "type": "string"
           },
           "errorCode": {
             "type": "string"

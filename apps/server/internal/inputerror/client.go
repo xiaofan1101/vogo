@@ -16,9 +16,10 @@ const clientMessageMaxBytes = 512
 const RequestFailedKey = "common.request_failed"
 
 // ClientText 返回可以告诉调用方的报错：编码（reason）和按请求语言渲染的提示。按编码创建的报错和校验标签里写的编码都翻译；
-// 还没改成编码的报错原样返回提示、编码为空。数据库等内部错误返回 false，调用方应改用通用提示并在服务端记录原始错误。
+// 带客户端错误码、但提示是数据的报错（如管理员填写的维护提示）原样返回提示、编码为空。数据库等内部错误返回 false，
+// 调用方应改用通用提示并在服务端记录原始错误。
 func ClientText(ctx context.Context, err error) (reason, message string, ok bool) {
-	if err == nil || !IsClientErrorCode(gerror.Code(err).Code()) {
+	if !IsClientError(err) {
 		return "", "", false
 	}
 	if keyed, found := Message(err); found {
@@ -37,11 +38,9 @@ func ClientText(ctx context.Context, err error) (reason, message string, ok bool
 	return RequestFailedKey, i18n.T(ctx, RequestFailedKey, nil), true
 }
 
-// ClientMessage 返回可以展示给调用方的默认语言（中文）提示，用于写进表里或日志；直接返回给调用方的报错用 ClientText 按请求语言渲染。
-// 数据库等内部错误返回 false。
-func ClientMessage(err error) (string, bool) {
-	_, message, ok := ClientText(context.Background(), err)
-	return message, ok
+// IsClientError 判断报错能否告诉调用方（带客户端错误码）；数据库等内部错误返回 false。
+func IsClientError(err error) bool {
+	return err != nil && IsClientErrorCode(gerror.Code(err).Code())
 }
 
 // SafeMessage 拒绝空白、过长或多行的信息，避免把诊断内容原样返回给调用方；不能返回时为空。

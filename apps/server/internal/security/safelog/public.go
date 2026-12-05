@@ -19,9 +19,6 @@ const (
 	RawTextKey       = "common.text"
 )
 
-// DatabaseErrorMessage 替换展示给前端的数据库错误。数据库错误带 SQL 语句和参数，完整内容只写服务端日志。
-var DatabaseErrorMessage = i18n.Text(i18n.Default, DatabaseErrorKey, nil)
-
 // PublicMessage 把错误转成可以写进表、读出时按查看人语言渲染的文字（编码和参数），原文最多 limit 个字符：
 //   - errors.Join 汇总的多个错误逐个转换，放进 JoinedErrorsKey 的列表参数；
 //   - 按编码创建的报错（inputerror，含 Internal、Wrap）用它的编码，参数里的底层报错按本规则转换；
@@ -84,16 +81,6 @@ var (
 	publicWhitespacePattern = regexp.MustCompile(`\s+`)
 )
 
-// PublicError 把错误转成可以存库并展示给前端的单行文本，最多 limit 个字符。
-// 与 DiagnosticError 不同：只取错误消息，不带堆栈；错误链中含数据库错误时整段换成 DatabaseErrorMessage；
-// errors.Join 汇总的多个错误逐个处理后用“；”连接；其余按 PublicText 处理。完整诊断仍应另用 DiagnosticError 写日志。
-func PublicError(err error, limit int) string {
-	if err == nil {
-		return ""
-	}
-	return PublicText(publicErrorMessage(err), limit)
-}
-
 // PublicText 把已有的错误文本处理成可以展示给前端的单行文本：去掉凭据、URL 的口令、查询串和片段，
 // 合并空白和换行，按字符截断到 limit 个字符。
 func PublicText(text string, limit int) string {
@@ -113,25 +100,6 @@ func PublicText(text string, limit int) string {
 		}
 	}
 	return text
-}
-
-func publicErrorMessage(err error) string {
-	if joined, ok := err.(interface{ Unwrap() []error }); ok {
-		parts := make([]string, 0)
-		for _, item := range joined.Unwrap() {
-			if item == nil {
-				continue
-			}
-			if message := publicErrorMessage(item); message != "" {
-				parts = append(parts, message)
-			}
-		}
-		return strings.Join(parts, "；")
-	}
-	if containsDatabaseError(err) {
-		return DatabaseErrorMessage
-	}
-	return err.Error()
 }
 
 // containsDatabaseError 判断错误链中是否有 GoFrame 数据库错误（gcode.CodeDbOperationError）。

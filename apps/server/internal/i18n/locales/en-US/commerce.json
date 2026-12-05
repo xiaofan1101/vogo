@@ -128,6 +128,7 @@
   "commerce.refund_amount_required": "Enter the refund amount.",
   "commerce.refund_or_order_not_found": "The refund or the original order does not exist.",
   "commerce.refund_payment_missing": "The order has no successful payment record, so it cannot be refunded.",
+  "commerce.refund_query_failed": "The latest provider result is unavailable. Automatic retries continue; check the payment channel configuration.",
   "commerce.refund_reason_too_long": "The refund reason cannot exceed 500 characters.",
   "commerce.refund_record_mismatch": "The refund record does not match the payment channel response.",
   "commerce.refund_request_id_conflict": "The refund request ID is already used by another request.",

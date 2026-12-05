@@ -294,6 +294,7 @@ func refundListResponse(ctx context.Context, output *model.CommerceRefundListOut
 			RefundedAt: item.RefundedAt, CreatedAt: item.CreatedAt, Provider: item.Provider,
 			ProviderTypeName: commerceservice.PaymentProviderTypeName(ctx, item.Provider),
 			ProviderRefundNo: item.ProviderRefundNo, LastErrorCode: item.LastErrorCode,
+			LastError: commerceservice.RefundErrorText(ctx, item.LastErrorCode),
 		})
 	}
 	return &v1.CommerceRefundListRes{Items: items, Total: output.Total}

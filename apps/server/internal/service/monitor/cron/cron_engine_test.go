@@ -17,7 +17,7 @@ func TestValidateCronTaskRejectsInvalidScheduleAndUnknownHandler(t *testing.T) {
 	// 这两类都是使用者能改正的输入问题，要返回明确提示，不能变成“系统内部错误”。
 	for _, attempt := range []struct{ target, expression string }{{"known", "not-a-cron"}, {"known", "0 0 0 30 2 *"}, {"unknown", "0 * * * * *"}} {
 		err := engine.ValidateTask(context.Background(), attempt.target, attempt.expression)
-		if _, ok := inputerror.ClientMessage(err); !ok {
+		if !inputerror.IsClientError(err) {
 			t.Fatalf("%+v must be rejected with a client message, got %v", attempt, err)
 		}
 	}

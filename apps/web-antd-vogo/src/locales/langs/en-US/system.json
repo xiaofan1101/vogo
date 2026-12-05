@@ -565,7 +565,8 @@
     "observabilityApplyFailed": "Not applied: {error}",
     "tracingLastExportFailed": "Last export failed ({time}): {error}",
     "antivirusSizeBelowUploadLimit": "The virus scan limit ({scan} MB) is below the upload size limit ({upload} MB): files over {scan} MB will be rejected.",
-    "backupStorageLocalDirectory": "Local directory (tenant backup directory on the server)"
+    "backupStorageLocalDirectory": "Local directory (tenant backup directory on the server)",
+    "referenceIds": "IDs: {ids}"
   },
   "subscription": {
     "title": "My Subscription",

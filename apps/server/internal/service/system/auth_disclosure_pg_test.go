@@ -170,7 +170,7 @@ func TestEnterprisePasswordLoginChecksTheFailureLockFirstPostgres(t *testing.T) 
 // 企业身份登录的错误要告诉用户原因，不能变成“系统内部错误”。
 func TestEnterpriseLoginErrorsAreClientErrors(t *testing.T) {
 	for _, err := range []error{directory.ErrCredentials, directory.ErrUnavailable, directory.ErrIncomplete} {
-		if message, ok := inputerror.ClientMessage(err); !ok || message != err.Error() {
+		if _, message, ok := inputerror.ClientText(context.Background(), err); !ok || message != err.Error() {
 			t.Fatalf("%v must be shown to the client, got %q %v", err, message, ok)
 		}
 	}

@@ -207,5 +207,8 @@
     "recoveryFileAccount": "Account: {account}",
     "recoveryFileCreatedAt": "Generated at: {time}",
     "recoveryFileNote": "Each recovery code works only once. Regenerating invalidates all old codes."
+  },
+  "list": {
+    "separator": ", "
   }
 }

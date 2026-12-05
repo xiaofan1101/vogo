@@ -389,9 +389,7 @@ onMounted(() => {
           {{ t('failedRevocations') }} ({{ health.failedRevocations.length }})
         </p>
         <div v-for="task in health.failedRevocations" :key="task.id" class="revoke-task">
-          <span>
-            {{ task.id }} · {{ t('attempts') }}: {{ task.attempts }} · {{ task.errorCode }}
-          </span>
+          <span> {{ task.id }} · {{ t('attempts') }}: {{ task.attempts }} · {{ task.error }} </span>
           <a-button v-if="can('manage')" @click="retryRevoke(task.id)">
             {{ t('retry') }}
           </a-button>

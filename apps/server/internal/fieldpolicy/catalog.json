@@ -28207,6 +28207,20 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
+          "code": "lastError",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "最近查询失败说明",
+          "nameEn": "Last error",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
           "code": "lastErrorCode",
           "column": "last_error_code",
           "columnPath": [],
@@ -30701,6 +30715,7 @@
       "outputs": {
         "items[].amountCents": "tenant:refund.amountCents",
         "items[].createdAt": "tenant:refund.createdAt",
+        "items[].lastError": "tenant:refund.lastError",
         "items[].lastErrorCode": "tenant:refund.lastErrorCode",
         "items[].orderId": "tenant:refund.orderId",
         "items[].orderNo": "tenant:refund.orderNo",

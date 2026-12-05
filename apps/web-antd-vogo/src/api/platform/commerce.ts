@@ -106,6 +106,8 @@ export namespace CommerceApi {
     providerTypeName: string;
     providerRefundNo: string;
     lastErrorCode: string;
+    /** 最近一次查询渠道结果失败的说明，后端按界面语言翻译；没有失败时为空 */
+    lastError: string;
     id: string;
     tenantId: string;
     orderId: string;

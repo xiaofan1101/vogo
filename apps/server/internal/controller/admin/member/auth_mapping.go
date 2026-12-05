@@ -19,6 +19,7 @@ func mapOAuthHealth(out *model.MemberAuthHealth, err error) (*v1.OAuthHealthRes,
 				ID:        item.ID,
 				Attempts:  item.Attempts,
 				ErrorCode: item.ErrorCode,
+				Error:     item.Error,
 			})
 		}
 	}

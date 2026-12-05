@@ -145,6 +145,8 @@
   "member.oauth_provider_required": "请选择登录平台",
   "member.oauth_public_key_too_long": "验签公钥不能超过16384个字符",
   "member.oauth_revocation_required": "请选择要重试的撤销记录",
+  "member.oauth_revoke_credential_unavailable": "解绑凭据已不可用，无法向第三方平台发起解绑。",
+  "member.oauth_revoke_upstream_failed": "向第三方平台发起解绑多次失败，已停止自动重试。",
   "member.oauth_subject_type_invalid": "身份标识类型无效",
   "member.oauth_team_id_too_long": "Team ID 不能超过128个字符",
   "member.oauth_tenant_id_too_long": "租户 ID 不能超过100个字符",

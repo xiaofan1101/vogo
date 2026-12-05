@@ -459,4 +459,25 @@ describe('layer order statement sync', () => {
     expect(declared).toBeDefined();
     expect(declared).toBe(LAYER_ORDER_STATEMENT);
   });
+
+  /**
+   * ant-design-vue 和 @ant-design/icons-vue 的补丁把运行时样式包进 antd 层，并在每段样式里
+   * 带上到 antd 为止的层序（这些样式插在 <head> 最前面，先于 HTML 入口的层序声明）。
+   * 这段层序必须是 LAYER_ORDER_STATEMENT 的前缀，否则 antd 会落到错误的层位置。
+   */
+  it('antd patches declare the layer order prefix up to antd', () => {
+    const root = findMonorepoRoot(dirname(fileURLToPath(import.meta.url)));
+    const readPatch = (name: string) => readFileSync(join(root, 'patches', name), 'utf8');
+    const layers = LAYER_ORDER_STATEMENT.replace(/^@layer\s+/, '')
+      .replace(/;$/, '')
+      .split(',')
+      .map((name) => name.trim());
+    const prefix = layers.slice(0, layers.indexOf('antd') + 1).join(', ');
+
+    expect(layers).toContain('antd');
+    expect(readPatch('ant-design-vue@4.2.6.patch')).toContain(`+  layer: '${prefix}'`);
+    expect(readPatch('@ant-design__icons-vue@7.0.1.patch')).toContain(
+      `"@layer ${prefix};@layer antd{"`,
+    );
+  });
 });

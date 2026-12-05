@@ -1,0 +1,32 @@
+diff --git a/es/utils.js b/es/utils.js
+index 4d8a1d8d8f569d0f99caf40ff79e6193bf77f0d9..949c53d6618c17ac26cc7eef83d7a55bac9a92c9 100644
+--- a/es/utils.js
++++ b/es/utils.js
+@@ -118,6 +118,11 @@ export var useInsertStyles = function useInsertStyles() {
+     mergedStyleStr = mergedStyleStr.replace(/anticon/g, prefixCls.value);
+   }
+ 
++  // vogo 补丁：图标的全局样式和 ant-design-vue 组件样式一样包进 @layer antd，否则这段不在层里的
++  // .anticon { color: inherit; display: inline-block } 会压过 antd 层里给图标设的颜色和布局。
++  // 层序与 ant-design-vue 补丁里的 layer 相同，见 internal/vite-config/src/plugins/css-layer.ts。
++  mergedStyleStr = "@layer properties, theme, __vitepress_base, base, antd;@layer antd{" + mergedStyleStr + "}";
++
+   nextTick(function () {
+     if (!canUseDom()) {
+       return;
+diff --git a/lib/utils.js b/lib/utils.js
+index 7f2426d161a25a0354b8caafe3458e5a3114f92e..dd3a51c78db53dc59549e26f023868405e6d7736 100644
+--- a/lib/utils.js
++++ b/lib/utils.js
+@@ -144,6 +144,11 @@ var useInsertStyles = function useInsertStyles() {
+     mergedStyleStr = mergedStyleStr.replace(/anticon/g, prefixCls.value);
+   }
+ 
++  // vogo 补丁：图标的全局样式和 ant-design-vue 组件样式一样包进 @layer antd，否则这段不在层里的
++  // .anticon { color: inherit; display: inline-block } 会压过 antd 层里给图标设的颜色和布局。
++  // 层序与 ant-design-vue 补丁里的 layer 相同，见 internal/vite-config/src/plugins/css-layer.ts。
++  mergedStyleStr = "@layer properties, theme, __vitepress_base, base, antd;@layer antd{" + mergedStyleStr + "}";
++
+   (0, _vue.nextTick)(function () {
+     if (!(0, _dynamicCSS.canUseDom)()) {
+       return;

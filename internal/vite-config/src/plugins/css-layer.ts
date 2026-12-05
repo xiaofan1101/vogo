@@ -79,6 +79,8 @@ const THIRD_PARTY_CSS_LAYER_RULES: CssLayerRule[] = [
  * 会按首现顺序落到 utilities 之后，其中的 * 重置（padding/margin/border
  * 归零）将反压 antd 层与工具类（docs 的输入框会掉边框、表单控件塌高）。
  * 应用侧不存在该层，声明空层无副作用。
+ * antd 层由 patches/ 下 ant-design-vue 与 @ant-design/icons-vue 的补丁注入，补丁里写着本声明到 antd 为止的
+ * 部分；改动 antd 及其之前的层序时要同步修改补丁（css-layer.test.ts 会校验）。
  */
 export const LAYER_ORDER_STATEMENT =
   '@layer properties, theme, __vitepress_base, base, antd, el, td, vxe, lib, components, utilities;';

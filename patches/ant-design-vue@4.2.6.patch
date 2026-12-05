@@ -1,0 +1,62 @@
+diff --git a/es/_util/cssinjs/StyleContext.js b/es/_util/cssinjs/StyleContext.js
+index 78806038804dc1b5cc667c95df2762b7eba69907..e4a584d48608386cd1328968e513026ca70294b3 100644
+--- a/es/_util/cssinjs/StyleContext.js
++++ b/es/_util/cssinjs/StyleContext.js
+@@ -64,7 +64,11 @@ const getCache = () => {
+ const defaultStyleContext = {
+   cache: createCache(),
+   defaultCache: true,
+-  hashPriority: 'low'
++  hashPriority: 'low',
++  // vogo 补丁：组件样式包进 @layer antd，让 Tailwind 工具类能覆盖 antd 的普通声明（如直接写在组件上的 mb-4）。
++  // 列表依次声明层序、最后一项是样式所在的层：antd 样式插在 <head> 最前面，带上层序才不会让 antd 先注册成最低层。
++  // 必须与 internal/vite-config/src/plugins/css-layer.ts 中 LAYER_ORDER_STATEMENT 到 antd 为止的部分一致。
++  layer: 'properties, theme, __vitepress_base, base, antd'
+ };
+ // fix: https://github.com/vueComponent/ant-design-vue/issues/6912
+ export const useStyleInject = () => {
+diff --git a/es/_util/cssinjs/hooks/useStyleRegister/index.js b/es/_util/cssinjs/hooks/useStyleRegister/index.js
+index 41786fbfdcd865c476f112221cb54c078f6c0e71..157c02d960de507de07f14c934730c699be9b067 100644
+--- a/es/_util/cssinjs/hooks/useStyleRegister/index.js
++++ b/es/_util/cssinjs/hooks/useStyleRegister/index.js
+@@ -219,7 +219,8 @@ export default function useStyleRegister(info, styleFn) {
+     const {
+       path,
+       hashId,
+-      layer,
++      // vogo 补丁：组件没有单独指定层时，用样式上下文的层（见 StyleContext 的 defaultStyleContext）
++      layer = styleContext.value.layer,
+       nonce,
+       clientOnly,
+       order = 0
+diff --git a/lib/_util/cssinjs/StyleContext.js b/lib/_util/cssinjs/StyleContext.js
+index d7dfe3d4461e5eb022f33eba2605ac20fdc0a566..b4284be31b17a001ddbbc168ea1057c22e91d8ba 100644
+--- a/lib/_util/cssinjs/StyleContext.js
++++ b/lib/_util/cssinjs/StyleContext.js
+@@ -73,7 +73,11 @@ const getCache = () => {
+ const defaultStyleContext = {
+   cache: createCache(),
+   defaultCache: true,
+-  hashPriority: 'low'
++  hashPriority: 'low',
++  // vogo 补丁：组件样式包进 @layer antd，让 Tailwind 工具类能覆盖 antd 的普通声明（如直接写在组件上的 mb-4）。
++  // 列表依次声明层序、最后一项是样式所在的层：antd 样式插在 <head> 最前面，带上层序才不会让 antd 先注册成最低层。
++  // 必须与 internal/vite-config/src/plugins/css-layer.ts 中 LAYER_ORDER_STATEMENT 到 antd 为止的部分一致。
++  layer: 'properties, theme, __vitepress_base, base, antd'
+ };
+ // fix: https://github.com/vueComponent/ant-design-vue/issues/6912
+ const useStyleInject = () => {
+diff --git a/lib/_util/cssinjs/hooks/useStyleRegister/index.js b/lib/_util/cssinjs/hooks/useStyleRegister/index.js
+index af411295a9f43c3cc31e53af40ad0b44ff822af7..8af032cdf4a441f6f2845e5e7cc26bfc428e868e 100644
+--- a/lib/_util/cssinjs/hooks/useStyleRegister/index.js
++++ b/lib/_util/cssinjs/hooks/useStyleRegister/index.js
+@@ -232,7 +232,8 @@ function useStyleRegister(info, styleFn) {
+     const {
+       path,
+       hashId,
+-      layer,
++      // vogo 补丁：组件没有单独指定层时，用样式上下文的层（见 StyleContext 的 defaultStyleContext）
++      layer = styleContext.value.layer,
+       nonce,
+       clientOnly,
+       order = 0

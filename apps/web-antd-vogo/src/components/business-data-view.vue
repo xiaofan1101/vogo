@@ -24,6 +24,8 @@ defineOptions({ name: 'BusinessDataView' });
 const props = defineProps<{
   description?: string;
   fields?: { key: string; title: string }[];
+  /** 卡片撑满内容区高度：内容不够高时也延伸到底部，切换内容时底边不跟着上下跳。 */
+  fill?: boolean;
   /** 不传时只作为页面外框，没有回收站入口。 */
   resource?: string;
   resources?: string[];
@@ -249,8 +251,8 @@ watch([deleted, canView, resource, () => props.targetTenantId], () => {
 </script>
 
 <template>
-  <div class="p-4">
-    <section class="rounded-lg border bg-card">
+  <div class="p-4" :class="{ 'business-data-view--fill flex min-h-full flex-col': props.fill }">
+    <section class="rounded-lg border bg-card" :class="{ 'flex flex-1 flex-col': props.fill }">
       <header class="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
         <div class="flex min-w-0 items-center gap-3">
           <a-button
@@ -424,5 +426,15 @@ watch([deleted, canView, resource, () => props.targetTenantId], () => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+</style>
+
+<style>
+/*
+ * 撑满高度的页面切换内容时，会在「需要滚动」和「不需要滚动」之间来回变；滚动条一出一收，内容区就窄一截又宽回来，
+ * 居中的内容跟着左右跳。这类页面打开时给布局的滚动容器固定留出滚动条的位置。
+ */
+[data-layout-region='scroll']:has(.business-data-view--fill) {
+  scrollbar-gutter: stable;
 }
 </style>

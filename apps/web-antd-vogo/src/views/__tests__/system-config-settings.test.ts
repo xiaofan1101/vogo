@@ -16,10 +16,14 @@ vi.mock('vue-router', () => ({ onBeforeRouteLeave: vi.fn() }));
 vi.mock('#/composables/use-field-access', () => ({ useFieldAccess: vi.fn() }));
 vi.mock('#/components/business-data-view.vue', () => ({
   default: defineComponent({
+    props: { description: { default: '', type: String } },
     setup:
-      (_props, { slots }) =>
+      (props, { slots }) =>
       () =>
-        h('div', slots.default?.()),
+        h('div', [
+          h('p', { 'data-test': 'page-description' }, props.description),
+          slots.default?.(),
+        ]),
   }),
 }));
 vi.mock('#/api/core/lock-screen', () => ({ getLockScreenImagesApi: vi.fn(async () => []) }));
@@ -110,6 +114,17 @@ function saveButton() {
   )!;
 }
 
+const NOTICE =
+  'system.texts.systemConfigurationAffectsPlatformBehaviorConfirmEachSettingBeforeSaving';
+
+/** 确认框都直接点「确定」：保存、恢复默认都要先确认。 */
+function autoConfirm() {
+  vi.spyOn(Modal, 'confirm').mockImplementation((config) => {
+    void config.onOk?.();
+    return { destroy: vi.fn(), update: vi.fn() };
+  });
+}
+
 afterEach(() => {
   cleanup.splice(0).forEach((dispose) => dispose());
   vi.restoreAllMocks();
@@ -186,6 +201,7 @@ describe('system config settings', () => {
     await flush();
     document.querySelector<HTMLButtonElement>('.ant-switch')!.click();
     await flush();
+    autoConfirm();
     saveButton().click();
     await flush();
     expect(api.save).toHaveBeenCalledTimes(1);
@@ -195,13 +211,44 @@ describe('system config settings', () => {
     });
   });
 
+  it('asks for confirmation with the usage notice before saving', async () => {
+    api.settings.mockResolvedValue({ items: settings });
+    api.save.mockResolvedValue({});
+    const confirm = vi
+      .spyOn(Modal, 'confirm')
+      .mockReturnValue({ destroy: vi.fn(), update: vi.fn() });
+    await mountPage();
+    openGroup('system.texts.loginAuthorization');
+    await flush();
+    document.querySelector<HTMLButtonElement>('.ant-switch')!.click();
+    await flush();
+    saveButton().click();
+    await flush();
+    expect(api.save).not.toHaveBeenCalled();
+    expect(confirm).toHaveBeenCalledTimes(1);
+    const config = confirm.mock.calls[0]![0];
+    expect(config.title).toBe('system.texts.saveChangesConfirm');
+    expect(config.content).toBe(NOTICE);
+
+    await config.onOk?.();
+    await flush();
+    expect(api.save).toHaveBeenCalledWith({
+      reset: [],
+      values: { 'auth.singleSessionOnly': 'false' },
+    });
+  });
+
+  it('explains the page under its title instead of an alert above the groups', async () => {
+    api.settings.mockResolvedValue({ items: settings });
+    await mountPage();
+    expect(document.querySelector('[data-test="page-description"]')?.textContent).toBe(NOTICE);
+    expect(document.querySelector('.system-config-layout > .ant-alert')).toBeNull();
+  });
+
   it('restores inheritance for a customized value', async () => {
     api.settings.mockResolvedValue({ items: settings });
     api.save.mockResolvedValue({});
-    vi.spyOn(Modal, 'confirm').mockImplementation((config) => {
-      config.onOk?.();
-      return { destroy: vi.fn(), update: vi.fn() };
-    });
+    autoConfirm();
     await mountPage();
     openGroup('system.texts.loginAuthorization');
     await flush();
@@ -248,10 +295,7 @@ describe('system config settings', () => {
   it('keeps other unsaved edits when restoring one value', async () => {
     api.settings.mockResolvedValue({ items: settings });
     api.save.mockResolvedValue({});
-    vi.spyOn(Modal, 'confirm').mockImplementation((config) => {
-      config.onOk?.();
-      return { destroy: vi.fn(), update: vi.fn() };
-    });
+    autoConfirm();
     await mountPage();
     openGroup('system.texts.loginAuthorization');
     await flush();
@@ -293,6 +337,7 @@ describe('system config settings', () => {
     input.value = 'n'.repeat(32);
     input.dispatchEvent(new Event('input'));
     await flush();
+    autoConfirm();
     saveButton().click();
     await flush();
     expect(api.save).toHaveBeenCalledWith({
@@ -397,6 +442,7 @@ describe('system config settings', () => {
 
     options[0]!.click();
     await flush();
+    autoConfirm();
     saveButton().click();
     await flush();
     expect(api.save).toHaveBeenCalledWith({
@@ -445,6 +491,7 @@ describe('system config settings', () => {
     await flush();
     await typeInto(field(rows()[2]!, 'address'), '10.0.0.300');
     expect(rows()[2]!.textContent).toContain('system.texts.ipAllowlistInvalidAddress');
+    autoConfirm();
     saveButton().click();
     await flush();
     expect(api.save).not.toHaveBeenCalled();
@@ -518,6 +565,7 @@ describe('system config settings', () => {
     expect(document.querySelector('[data-test="extensions-empty"]')?.textContent).toContain(
       'system.texts.extensionsUnrestricted',
     );
+    autoConfirm();
     saveButton().click();
     await flush();
     expect(api.save).toHaveBeenCalledWith({ reset: [], values: { 'upload.allowedExt': '' } });
@@ -575,6 +623,7 @@ describe('system config settings', () => {
 
     boxes()[1]!.click();
     await flush();
+    autoConfirm();
     saveButton().click();
     await flush();
     expect(api.save).toHaveBeenLastCalledWith({
@@ -620,6 +669,7 @@ describe('system config settings', () => {
 
     [...document.querySelectorAll<HTMLElement>('.ant-select-item-option')][1]!.click();
     await flush();
+    autoConfirm();
     saveButton().click();
     await flush();
     expect(api.save).toHaveBeenCalledWith({

@@ -105,6 +105,18 @@ function toggle(option: string, checked: boolean) {
   margin-inline-start: 0;
 }
 
+/*
+ * antd 把方框放在整项的垂直中间：名称折成两行，或同一行里别的项折行把这一项撑高时，方框会往下掉、和文字错开。
+ * 改成方框占一行文字的高度、在这一行里居中，始终和第一行文字对齐。
+ */
+.config-checklist-grid :deep(.ant-checkbox) {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  height: 1lh;
+  line-height: inherit;
+}
+
 .config-checklist-code {
   margin-left: 6px;
   font-size: 12px;

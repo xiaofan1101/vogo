@@ -84,7 +84,7 @@ func TestTenantLimitsOnlyApplyToInheritedSettings(t *testing.T) {
 		if def.ZeroUnlimited && (def.Kind != KindNumber || def.TenantLimit != LimitAtMostPlatform) {
 			t.Fatalf("%s: zero can only mean unlimited for numbers limited to the platform maximum", def.Key)
 		}
-		if def.TenantLimit == LimitSubsetOfPlatform && def.Kind != KindText {
+		if def.TenantLimit == LimitSubsetOfPlatform && def.Kind != KindExtensions {
 			t.Fatalf("%s: only extension lists can be limited to a subset", def.Key)
 		}
 	}

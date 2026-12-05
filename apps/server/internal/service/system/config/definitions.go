@@ -33,6 +33,12 @@ const (
 	KindStorageConfig Kind = "storage-config"
 	// KindTimezone 是 IANA 时区名（如 Asia/Shanghai），页面从时区列表里选；保存时按服务器的时区数据校验。
 	KindTimezone Kind = "timezone"
+	// KindExtensions 是逗号分隔的文件后缀（如 .pdf,.docx），页面按标签录入；空表示不限制。
+	KindExtensions Kind = "extensions"
+	// KindMultiSelect 是逗号分隔的若干选项，只能从 Options 里选，页面逐项勾选；空表示一项都不选。
+	KindMultiSelect Kind = "multi-select"
+	// KindIPAllowlist 是后台登录 IP 白名单：每行「IP 或网段 # 备注」，页面逐条录入；格式由 ipallowlist.Parse 校验。
+	KindIPAllowlist Kind = "ip-allowlist"
 	// KindSecret 是密钥、令牌这类敏感值：加密保存，页面和变更记录只显示是否设置，不显示内容；「清除」（恢复默认）即删除。
 	KindSecret Kind = "secret"
 )
@@ -40,8 +46,11 @@ const (
 const (
 	maxConfigStringLength = 255
 	maxConfigTextLength   = 2000
-	maxRetentionDays      = 3650
-	maxConfigImageLength  = 512
+	// maxConfigIPAllowlistLength 是 IP 白名单的总字符数上限：每条最长约 103 个字符（带内嵌 IPv4 写法的完整 IPv6 网段
+	// 49 个、「 # 」、50 字备注、换行），按 128 留出空格余量，乘以最多条数。
+	maxConfigIPAllowlistLength = ipallowlist.MaxEntries * 128
+	maxRetentionDays           = 3650
+	maxConfigImageLength       = 512
 	// maxConfigMarkdownLength 按字符计，足够放下一份完整的用户协议或隐私政策。
 	maxConfigMarkdownLength = 30000
 )
@@ -166,7 +175,7 @@ var definitions = []Definition{
 	{Key: "security.password.requireSpecial", Group: "security", Name: "密码包含特殊字符", Remark: "密码必须包含至少一个特殊字符", Kind: KindBool, Default: "false", Inherit: true, TenantLimit: LimitAtLeastPlatform},
 	{Key: PasswordHistoryCountKey, Group: "security", Name: "历史密码检查个数", Remark: "后台用户和会员自己设置新密码（修改密码、首次改密、找回密码）时，不能与最近这么多个用过的密码相同，含当前密码；管理员设置的临时密码不检查；0 表示不检查", Kind: KindNumber, Default: "0", Min: 0, Max: 24, Inherit: true, TenantLimit: LimitAtLeastPlatform},
 	{Key: PasswordMaxAgeDaysKey, Group: "security", Name: "密码有效天数", Remark: "后台账号的本地密码设置满这么多天后，下次登录要先修改密码；企业身份源账号和会员不受影响；0 表示不过期", Kind: KindNumber, Default: "0", Min: 0, Max: 3650, Inherit: true, TenantLimit: LimitAtMostPlatform, ZeroUnlimited: true},
-	{Key: AdminIPAllowlistKey, Group: "security", Name: "后台登录 IP 白名单", Remark: "每行一个 IP 或网段（如 203.0.113.0/24），只有这些地址能登录和使用后台，为空表示不限制；会员和开放接口不受影响；保存时必须包含你当前的 IP；平台和每个租户分别设置", Kind: KindText, Default: "", check: checkIPAllowlist},
+	{Key: AdminIPAllowlistKey, Group: "security", Name: "后台登录 IP 白名单", Remark: "只有名单里的 IP 或网段（如 203.0.113.0/24）能登录和使用后台，为空表示不限制；每条可写备注；会员和开放接口不受影响；保存时必须包含你当前的 IP；平台和每个租户分别设置", Kind: KindIPAllowlist, Default: "", check: checkIPAllowlist},
 
 	{Key: "monitor.slowRequestThresholdMs", Group: "monitor", Name: "慢请求阈值毫秒", Remark: "服务监控中判定慢请求的耗时阈值", Kind: KindNumber, Default: "1000", Min: 100, Max: 60000, Inherit: true},
 	{Key: "monitor.telemetryRetentionDays", Group: "monitor", Name: "遥测保留天数", Remark: "请求聚合桶和宿主机采样保留天数", Kind: KindNumber, Default: "30", Min: 1, Max: 365, Inherit: true, TenantLimit: LimitAtMostPlatform},
@@ -194,7 +203,7 @@ var definitions = []Definition{
 	{Key: TenantBackupStorageKey, Group: "export", Name: "租户备份和数据导出存放位置", Remark: "默认只存服务器上的租户备份目录；选一个启用的对象存储配置后，新的租户备份和数据导出同时上传到那里。已有文件仍按各自创建时的位置下载和清理；被选中的存储配置不能停用或删除", Kind: KindStorageConfig, Platform: true},
 
 	{Key: "upload.maxSizeMb", Group: "upload", Name: "上传大小上限 MB", Remark: "单文件上传大小上限；S3、OSS 单次上传最大 5 GB", Kind: KindNumber, Default: "100", Min: 1, Max: 5120, Inherit: true, TenantLimit: LimitAtMostPlatform},
-	{Key: "upload.allowedExt", Group: "upload", Name: "允许文件后缀", Remark: "逗号分隔，留空表示不限制", Kind: KindText, Default: ".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip", Inherit: true, TenantLimit: LimitSubsetOfPlatform},
+	{Key: "upload.allowedExt", Group: "upload", Name: "允许文件后缀", Remark: "只能上传这些后缀的文件，留空表示不限制", Kind: KindExtensions, Default: ".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip", Inherit: true, TenantLimit: LimitSubsetOfPlatform},
 	{Key: "upload.signUrlExpireSeconds", Group: "upload", Name: "签名链接有效秒数", Remark: "私有文件临时访问链接有效时间，最长 1 小时", Kind: KindNumber, Default: "300", Min: 60, Max: 3600, Inherit: true, TenantLimit: LimitAtMostPlatform},
 	{Key: UploadAntivirusEnabledKey, Group: "upload", Name: "开启上传病毒扫描", Remark: "用户上传的文件写入存储前交给 ClamAV（clamd）扫描，有病毒的拒绝；开启后拿不到扫描结论（clamd 连不上、超时、文件超过扫描上限）时一律拒绝上传。开启或改 clamd 地址时会先测试连接，连不上不能保存", Kind: KindBool, Default: "false", Platform: true},
 	{Key: UploadAntivirusAddressKey, Group: "upload", Name: "clamd 地址", Remark: "TCP 写 host:port，unix socket 写 unix:/path/clamd.ctl。clamd 与服务在同一台主机时用 127.0.0.1:3310；Docker 部署按部署文档加 clamav 服务时写 clamav:3310", Kind: KindString, Default: antivirus.DefaultAddress, Required: true, Platform: true, check: checkAntivirusAddress},
@@ -209,7 +218,7 @@ var definitions = []Definition{
 	{Key: LockScreenIntervalSecondsKey, Group: LockScreenGroup, Name: "图片切换间隔秒数", Remark: "按顺序或随机播放时每张图片停留的时间", Kind: KindSelect, Default: "30", Options: []string{"10", "30", "60", "300"}, Inherit: true},
 	{Key: LockScreenAllowUserOverrideKey, Group: LockScreenGroup, Name: "允许用户自行设置背景", Remark: "开启后用户可以在个人中心选择自己的锁屏背景，关闭后统一使用这里的背景", Kind: KindBool, Default: "false", Inherit: true},
 
-	{Key: "sys.log.module", Group: "audit", Name: "操作日志模块", Remark: "按 /admin/ 后的第一段路由匹配，逗号分隔；写操作与文件下载始终记录", Kind: KindText, Default: "auth,user,role,menu,dept,post,dict-type,dict-data,config,config-center,job-center,agent-manager,attachment,cron,notice,member,cms,monitor,sms,export-task,queue,storage-config,identity-source", Platform: true},
+	{Key: "sys.log.module", Group: "audit", Name: "操作日志模块", Remark: "勾选的模块连查看操作也记操作日志；所有模块的新增、修改、删除和文件下载，以及已删除数据、通知中心的全部操作始终记录", Kind: KindMultiSelect, Options: OperationLogModules, Default: "auth,user,role,menu,dept,post,dict-type,dict-data,config,config-center,job-center,agent-manager,attachment,cron,notice,member,cms,monitor,sms,export-task,queue,storage-config,identity-source", Platform: true},
 	retention("audit.loginLog.retentionDays", "登录日志保留天数", "登录日志清理任务参考值", "180"),
 	retention("audit.operLog.retentionDays", "操作日志保留天数", "操作日志清理任务参考值", "180"),
 	retention("audit.cronLog.retentionDays", "任务日志保留天数", "定时任务日志清理任务参考值", "180"),
@@ -291,6 +300,27 @@ func (d Definition) validateKind(value string) error {
 	case KindColor:
 		if value != "" && !colorPattern.MatchString(value) {
 			return inputerror.Invalid(d.Name + "必须是 #RRGGBB 格式的颜色")
+		}
+	case KindExtensions:
+		if len([]rune(value)) > maxConfigTextLength {
+			return inputerror.Invalid(d.Name + "不能超过 " + strconv.Itoa(maxConfigTextLength) + " 个字符")
+		}
+		for _, part := range strings.Split(value, ",") {
+			part = strings.TrimSpace(part)
+			if part != "" && !extensionPattern.MatchString(normalizeExtension(part)) {
+				return inputerror.Invalid(d.Name + "里的「" + part + "」不是有效的后缀：只能是 1 到 16 个字母或数字，如 .pdf")
+			}
+		}
+	case KindMultiSelect:
+		for _, part := range strings.Split(value, ",") {
+			part = strings.TrimSpace(part)
+			if part != "" && !slices.Contains(d.Options, part) {
+				return inputerror.Invalid(d.Name + "的取值无效：" + part)
+			}
+		}
+	case KindIPAllowlist:
+		if len([]rune(value)) > maxConfigIPAllowlistLength {
+			return inputerror.Invalid(d.Name + "不能超过 " + strconv.Itoa(maxConfigIPAllowlistLength) + " 个字符")
 		}
 	case KindStorageConfig:
 		if value != "" {

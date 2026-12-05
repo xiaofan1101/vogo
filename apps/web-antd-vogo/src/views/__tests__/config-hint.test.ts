@@ -5,6 +5,7 @@ import { configHint, configOptionLabel } from '../system/config/config-labels';
 vi.mock('#/locales', () => ({
   $t: (key: string, params?: Record<string, unknown>) =>
     params ? `${key}:${Object.values(params).join(',')}` : key,
+  $te: (key: string) => key !== 'system.logModules.new-group',
 }));
 
 const base = {
@@ -77,6 +78,22 @@ describe('config hints', () => {
         remark: '默认文本是通用模板，上线前请由法务审核修改。',
       }),
     ).toBe('默认文本是通用模板，上线前请由法务审核修改。');
+  });
+
+  it('does not list the default choices of a checklist in the hint', () => {
+    expect(
+      configHint({
+        ...base,
+        defaultValue: 'auth,user,role',
+        kind: 'multi-select',
+        remark: '勾选的模块记录查看操作',
+      }),
+    ).toBe('勾选的模块记录查看操作');
+  });
+
+  it('names operation log modules and falls back to the route name for new ones', () => {
+    expect(configOptionLabel('sys.log.module', 'dict-type')).toBe('system.logModules.dict-type');
+    expect(configOptionLabel('sys.log.module', 'new-group')).toBe('new-group');
   });
 
   it('explains brand settings locked by the package', () => {

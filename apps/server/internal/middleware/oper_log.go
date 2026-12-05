@@ -333,11 +333,14 @@ func alwaysAuditedRead(path string) bool {
 	return strings.HasSuffix(normalizePermissionPath(path), "/download")
 }
 
+// alwaysAuditedModule 已删除数据的恢复会改变实际权限、彻底删除不可撤销，通知中心改的是通知渠道凭据：
+// 这两个模块的所有操作（含查看）都记录，不受操作日志模块配置影响，也不在配置页的可选列表里。
+func alwaysAuditedModule(module string) bool {
+	return module == "deleted-data" || module == "notification-center"
+}
+
 func isOperationLogModuleEnabled(ctx context.Context, module string) bool {
-	// Recovery changes effective permissions and purge is irreversible. These
-	// lifecycle operations and notification channel changes retain an audit trail
-	// regardless of optional modules.
-	if module == "deleted-data" || module == "notification-center" {
+	if alwaysAuditedModule(module) {
 		return true
 	}
 	def, _ := systemconfig.DefinitionFor("sys.log.module")

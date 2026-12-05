@@ -1,7 +1,7 @@
 import type { ConfigApi } from '#/api/system/config';
 
 import { autoLockMinutesLabel } from '#/layouts/auto-lock';
-import { $t } from '#/locales';
+import { $t, $te } from '#/locales';
 
 /** 配置项在界面上的多语言名称；没有登记的配置显示服务端定义的名称。 */
 const CONFIG_LABELS: Record<string, string> = {
@@ -143,6 +143,9 @@ const LOGIN_CAPTCHA_MODE_LABELS: Record<string, string> = {
 
 const KEY_OPTION_LABELS: Record<string, (value: string) => string> = {
   'lockScreen.autoLockMinutes': (value) => autoLockMinutesLabel(Number(value)),
+  // 操作日志模块是后台接口的路由分组；还没有登记名称的新分组直接显示路由名。
+  'sys.log.module': (value) =>
+    $te(`system.logModules.${value}`) ? $t(`system.logModules.${value}`) : value,
   'security.login.captchaMode': (value) => {
     const label = LOGIN_CAPTCHA_MODE_LABELS[value];
     return label ? $t(label) : value;
@@ -191,8 +194,8 @@ export function configHint(item: ConfigHintSource): string {
   if (item.locked) return $t('system.texts.configLockedByPackage');
   const parts: string[] = [];
   if (item.remark) parts.push(item.remark);
-  // Markdown 的默认值是整篇协议模板，编辑框里就能看到，不在说明里重复。
-  if (item.defaultValue !== '' && item.kind !== 'markdown') {
+  // Markdown 的默认值是整篇协议模板，编辑框里就能看到；多选的默认值是一串取值，用「恢复默认」查看更直观。都不在说明里重复。
+  if (item.defaultValue !== '' && item.kind !== 'markdown' && item.kind !== 'multi-select') {
     // 只有下拉配置的默认值换成选项名称；数字等直接显示，避免与同值的选项（如锁屏间隔「10 秒」）混淆。
     let value = item.defaultValue;
     if (item.kind === 'boolean') {

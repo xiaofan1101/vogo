@@ -153,12 +153,9 @@ func limitExtensions(tenantValue, platformValue string) string {
 func normalizeExtensions(value string) []string {
 	result := []string{}
 	for _, part := range strings.Split(value, ",") {
-		ext := strings.ToLower(strings.TrimSpace(part))
+		ext := normalizeExtension(part)
 		if ext == "" {
 			continue
-		}
-		if !strings.HasPrefix(ext, ".") {
-			ext = "." + ext
 		}
 		if !slices.Contains(result, ext) {
 			result = append(result, ext)

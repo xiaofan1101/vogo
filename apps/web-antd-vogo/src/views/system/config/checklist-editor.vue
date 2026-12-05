@@ -1,0 +1,113 @@
+<script lang="ts" setup>
+import { computed } from 'vue';
+
+import { $t } from '#/locales';
+
+interface Props {
+  disabled?: boolean;
+  /** 选项的显示名称。 */
+  label: (option: string) => string;
+  options: string[];
+  value?: string;
+}
+
+/**
+ * 多选配置逐项勾选（如操作日志模块）：每项显示名称和取值，可以全选或全部取消。
+ * 配置值是逗号分隔的取值，按选项列表的顺序保存，不认识的取值丢弃。
+ */
+const props = defineProps<Props>();
+const emit = defineEmits<{ 'update:value': [value: string] }>();
+
+const selected = computed(() => new Set((props.value ?? '').split(',').map((item) => item.trim())));
+const selectedCount = computed(
+  () => props.options.filter((option) => selected.value.has(option)).length,
+);
+
+function emitSelection(chosen: Set<string>) {
+  emit('update:value', props.options.filter((option) => chosen.has(option)).join(','));
+}
+
+function toggle(option: string, checked: boolean) {
+  const chosen = new Set(selected.value);
+  if (checked) {
+    chosen.add(option);
+  } else {
+    chosen.delete(option);
+  }
+  emitSelection(chosen);
+}
+</script>
+
+<template>
+  <div class="config-checklist">
+    <div class="config-checklist-actions">
+      <a-button
+        data-test="checklist-all"
+        :disabled="props.disabled"
+        size="small"
+        type="link"
+        @click="emitSelection(new Set(props.options))"
+      >
+        {{ $t('system.texts.checklistAll') }}
+      </a-button>
+      <a-button
+        data-test="checklist-none"
+        :disabled="props.disabled"
+        size="small"
+        type="link"
+        @click="emitSelection(new Set())"
+      >
+        {{ $t('system.texts.checklistNone') }}
+      </a-button>
+      <span class="config-checklist-count">
+        {{
+          $t('system.texts.checklistCount', { count: selectedCount, total: props.options.length })
+        }}
+      </span>
+    </div>
+    <div class="config-checklist-grid">
+      <a-checkbox
+        v-for="option in props.options"
+        :key="option"
+        :checked="selected.has(option)"
+        :disabled="props.disabled"
+        @change="(event: { target: { checked: boolean } }) => toggle(option, event.target.checked)"
+      >
+        <span>{{ props.label(option) }}</span>
+        <span class="config-checklist-code">{{ option }}</span>
+      </a-checkbox>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.config-checklist-actions {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.config-checklist-count {
+  margin-left: 8px;
+  font-size: 12px;
+  color: hsl(var(--muted-foreground));
+}
+
+.config-checklist-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px 16px;
+}
+
+/* antd 的复选框之间默认有左边距，网格里由 gap 统一留间距。 */
+.config-checklist-grid :deep(.ant-checkbox-wrapper) {
+  margin-inline-start: 0;
+}
+
+.config-checklist-code {
+  margin-left: 6px;
+  font-size: 12px;
+  color: hsl(var(--muted-foreground));
+}
+</style>

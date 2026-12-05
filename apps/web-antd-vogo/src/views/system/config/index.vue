@@ -12,7 +12,10 @@ import { $t } from '#/locales';
 
 import { isPreviewableImage } from '../../cms/site/section-schema';
 import ConfigChanges from './changes.vue';
+import ChecklistEditor from './checklist-editor.vue';
 import { configGroupTitle, configHint, configLabel, configOptionLabel } from './config-labels';
+import ExtensionsEditor from './extensions-editor.vue';
+import IpAllowlistEditor from './ip-allowlist-editor.vue';
 import MarkdownSettingEditor from './markdown-setting-editor.vue';
 import ObservabilityStatus from './observability-status.vue';
 import { matchesTimezone, timezoneOptions, withTimezone } from './timezone-options';
@@ -39,6 +42,10 @@ const changesOpen = ref(false);
 const savingAll = ref(false);
 const settings = ref<ConfigApi.Setting[]>([]);
 const observability = ref<ConfigApi.ObservabilityStatus | null>(null);
+// 服务端识别到的当前请求 IP，IP 白名单编辑时提示它在不在名单里。
+const clientIp = ref('');
+// IP 白名单里有填错的条目时不能保存；服务端返回的已保存值总是有效的，重新加载或放弃修改时清除。
+const allowlistInvalid = ref(false);
 const storageConfigs = ref<StorageConfigApi.Item[]>([]);
 // 时区列表约 400 项，打开页面时算一次；已保存的时区不在列表里时由 withTimezone 补上。
 const timezoneChoices = timezoneOptions();
@@ -133,6 +140,7 @@ function restoreConfirm(item: ConfigApi.Setting): string {
 
 function resetLocalChanges() {
   Object.assign(formState, savedState.value);
+  allowlistInvalid.value = false;
 }
 
 async function loadData() {
@@ -141,6 +149,7 @@ async function loadData() {
     const data = await getConfigSettingsApi();
     settings.value = data.items;
     observability.value = data.observability ?? null;
+    clientIp.value = data.clientIp ?? '';
     await loadStorageConfigs();
     savedState.value = Object.fromEntries(data.items.map((item) => [item.key, item.value]));
     resetLocalChanges();
@@ -153,6 +162,10 @@ async function loadData() {
 }
 
 async function saveAllGroups() {
+  if (allowlistInvalid.value) {
+    message.error($t('system.texts.ipAllowlistHasErrors'));
+    return;
+  }
   savingAll.value = true;
   try {
     await saveConfigSettingsApi({ reset: [], values: changedValues.value });
@@ -395,6 +408,27 @@ onBeforeRouteLeave((_to, _from, next) => {
                 :value="formState[item.key]"
                 show-search
                 @change="(value: string) => (formState[item.key] = value)"
+              />
+              <ExtensionsEditor
+                v-else-if="item.kind === 'extensions'"
+                v-model:value="formState[item.key]"
+                :allowed="item.limit === 'subset' ? item.platformValue : undefined"
+                :disabled="item.locked"
+                :suggestions="item.defaultValue"
+              />
+              <ChecklistEditor
+                v-else-if="item.kind === 'multi-select'"
+                v-model:value="formState[item.key]"
+                :disabled="item.locked"
+                :label="(option: string) => configOptionLabel(item.key, option)"
+                :options="item.options"
+              />
+              <IpAllowlistEditor
+                v-else-if="item.kind === 'ip-allowlist'"
+                v-model:value="formState[item.key]"
+                :client-ip="clientIp"
+                :disabled="item.locked"
+                @update:invalid="(invalid: boolean) => (allowlistInvalid = invalid)"
               />
               <!-- 密文只显示是否设置；输入的新值保存后替换，留空不提交。 -->
               <a-input-password

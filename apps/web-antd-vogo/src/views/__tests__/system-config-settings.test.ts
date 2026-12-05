@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({ save: vi.fn(), settings: vi.fn() }));
 vi.mock('#/locales', () => ({
   $t: (key: string, params?: Record<string, unknown>) =>
     params ? [key, ...Object.values(params)].join(' ') : key,
+  $te: () => true,
 }));
 vi.mock('vue-router', () => ({ onBeforeRouteLeave: vi.fn() }));
 vi.mock('#/composables/use-field-access', () => ({ useFieldAccess: vi.fn() }));
@@ -402,6 +403,188 @@ describe('system config settings', () => {
       reset: [],
       values: { 'system.timezone': 'Asia/Tokyo' },
     });
+  });
+
+  it('edits the admin sign-in IP allowlist entry by entry', async () => {
+    const allowlist = {
+      ...settings[0],
+      defaultValue: '',
+      group: 'security',
+      inherit: false,
+      key: 'security.login.adminIpAllowlist',
+      kind: 'ip-allowlist',
+      name: '后台登录 IP 白名单',
+      source: 'custom',
+      value: '203.0.113.0/24 # 上海办公室',
+    };
+    api.settings.mockResolvedValue({ clientIp: '198.51.100.7', items: [allowlist] });
+    api.save.mockResolvedValue({});
+    await mountPage();
+    const rows = () => [...document.querySelectorAll('[data-test="ip-allowlist-row"]')];
+    const field = (row: Element, name: string) =>
+      row.querySelector<HTMLInputElement>(`[data-test="ip-allowlist-${name}"]`)!;
+    const status = () => document.querySelector('[data-test="ip-allowlist-status"]')!.textContent;
+    const typeInto = async (input: HTMLInputElement, value: string) => {
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await flush();
+    };
+
+    expect(rows()).toHaveLength(1);
+    expect(field(rows()[0]!, 'address').value).toBe('203.0.113.0/24');
+    expect(field(rows()[0]!, 'note').value).toBe('上海办公室');
+    expect(status()).toContain('system.texts.ipAllowlistCurrentMissing 198.51.100.7');
+
+    document.querySelector<HTMLButtonElement>('[data-test="ip-allowlist-add-current"]')!.click();
+    await flush();
+    expect(rows()).toHaveLength(2);
+    expect(field(rows()[1]!, 'address').value).toBe('198.51.100.7');
+    expect(status()).toContain('system.texts.ipAllowlistCurrentIncluded 198.51.100.7');
+
+    document.querySelector<HTMLButtonElement>('[data-test="ip-allowlist-add"]')!.click();
+    await flush();
+    await typeInto(field(rows()[2]!, 'address'), '10.0.0.300');
+    expect(rows()[2]!.textContent).toContain('system.texts.ipAllowlistInvalidAddress');
+    saveButton().click();
+    await flush();
+    expect(api.save).not.toHaveBeenCalled();
+
+    rows()[2]!.querySelector<HTMLButtonElement>('[data-test="ip-allowlist-remove"]')!.click();
+    await flush();
+    await typeInto(field(rows()[1]!, 'note'), 'VPN 出口');
+    saveButton().click();
+    await flush();
+    expect(api.save).toHaveBeenCalledWith({
+      reset: [],
+      values: {
+        'security.login.adminIpAllowlist': '203.0.113.0/24 # 上海办公室\n198.51.100.7 # VPN 出口',
+      },
+    });
+  });
+
+  it('edits allowed upload extensions as tags and says when nothing is restricted', async () => {
+    const extensions = {
+      ...settings[0],
+      defaultValue: '.jpg,.png,.pdf',
+      group: 'upload',
+      inherit: true,
+      key: 'upload.allowedExt',
+      kind: 'extensions',
+      name: '允许文件后缀',
+      source: 'custom',
+      value: '.jpg,.pdf',
+    };
+    api.settings.mockResolvedValue({ clientIp: '', items: [extensions] });
+    api.save.mockResolvedValue({});
+    await mountPage();
+    const tags = () =>
+      [...document.querySelectorAll('.system-config-form .ant-select-selection-item')].map((tag) =>
+        tag.textContent?.trim(),
+      );
+    expect(tags()).toEqual(['.jpg', '.pdf']);
+
+    const search = document.querySelector<HTMLInputElement>(
+      '.system-config-form input[role="combobox"]',
+    )!;
+    const typeText = async (text: string) => {
+      search.value = text;
+      search.dispatchEvent(new Event('input', { bubbles: true }));
+      await flush();
+    };
+    search.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    // 逗号前的内容立刻成为标签（大写转小写、补上点、重复的合并），逗号后的留在输入框里。
+    await typeText('DOCX, PDF, zip');
+    expect(tags()).toEqual(['.jpg', '.pdf', '.docx']);
+    expect(search.value).toBe('zip');
+    // 回车只把输入的内容加成标签，不会切换下拉里已选的选项。
+    search.dispatchEvent(
+      new KeyboardEvent('keydown', { bubbles: true, key: 'Enter', keyCode: 13 }),
+    );
+    await flush();
+    expect(tags()).toEqual(['.jpg', '.pdf', '.docx', '.zip']);
+    search.dispatchEvent(
+      new KeyboardEvent('keydown', { bubbles: true, key: 'Enter', keyCode: 13 }),
+    );
+    await flush();
+    expect(tags()).toEqual(['.jpg', '.pdf', '.docx', '.zip']);
+
+    for (const remove of document.querySelectorAll<HTMLElement>(
+      '.ant-select-selection-item-remove',
+    )) {
+      remove.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await flush();
+    }
+    expect(tags()).toEqual([]);
+    expect(document.querySelector('[data-test="extensions-empty"]')?.textContent).toContain(
+      'system.texts.extensionsUnrestricted',
+    );
+    saveButton().click();
+    await flush();
+    expect(api.save).toHaveBeenCalledWith({ reset: [], values: { 'upload.allowedExt': '' } });
+  });
+
+  it('lets a tenant pick allowed extensions only from the platform list', async () => {
+    const extensions = {
+      ...settings[0],
+      defaultValue: '.jpg,.png,.pdf',
+      group: 'upload',
+      inherit: true,
+      key: 'upload.allowedExt',
+      kind: 'extensions',
+      limit: 'subset',
+      name: '允许文件后缀',
+      platformValue: '.jpg,.pdf',
+      source: 'custom',
+      value: '.jpg',
+    };
+    api.settings.mockResolvedValue({ clientIp: '', items: [extensions] });
+    await mountPage();
+    document
+      .querySelector<HTMLElement>('.system-config-form .ant-select-selector')!
+      .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    await flush();
+    const options = [...document.querySelectorAll('.ant-select-item-option')].map((option) =>
+      option.textContent?.trim(),
+    );
+    expect(options).toEqual(['.jpg', '.pdf']);
+  });
+
+  it('chooses the operation log modules from a checklist', async () => {
+    const modules = {
+      ...settings[0],
+      defaultValue: 'auth,user',
+      group: 'audit',
+      inherit: false,
+      key: 'sys.log.module',
+      kind: 'multi-select',
+      name: '操作日志模块',
+      options: ['auth', 'user', 'role'],
+      source: 'custom',
+      value: 'auth,role',
+    };
+    api.settings.mockResolvedValue({ clientIp: '', items: [modules] });
+    api.save.mockResolvedValue({});
+    await mountPage();
+    const boxes = () => [
+      ...document.querySelectorAll<HTMLInputElement>('.config-checklist input[type="checkbox"]'),
+    ];
+    expect(document.querySelector('.config-checklist')!.textContent).toContain(
+      'system.logModules.role',
+    );
+    expect(boxes().map((box) => box.checked)).toEqual([true, false, true]);
+
+    boxes()[1]!.click();
+    await flush();
+    saveButton().click();
+    await flush();
+    expect(api.save).toHaveBeenLastCalledWith({
+      reset: [],
+      values: { 'sys.log.module': 'auth,user,role' },
+    });
+
+    document.querySelector<HTMLButtonElement>('[data-test="checklist-none"]')!.click();
+    await flush();
+    expect(boxes().map((box) => box.checked)).toEqual([false, false, false]);
   });
 
   it('chooses where tenant backups go from the enabled object storage configs', async () => {

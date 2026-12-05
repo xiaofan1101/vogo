@@ -1,11 +1,14 @@
 package config
 
 import (
+	"fmt"
 	"os"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
+
+	"vogo/internal/security/ipallowlist"
 )
 
 func TestConfigDefinitionsAreConsistent(t *testing.T) {
@@ -46,6 +49,66 @@ func TestConfigDefinitionsAreConsistent(t *testing.T) {
 	}
 }
 
+// 后台登录 IP 白名单在页面上逐条录入：每条一个 IP 或网段，可带备注；最长的名单（200 条带内嵌 IPv4 写法的完整 IPv6 网段，
+// 每条 50 字备注）也能保存。
+func TestAdminIPAllowlistIsEditedEntryByEntry(t *testing.T) {
+	def, ok := DefinitionFor(AdminIPAllowlistKey)
+	if !ok || def.Kind != KindIPAllowlist {
+		t.Fatalf("%s kind = %q, want %q", AdminIPAllowlistKey, def.Kind, KindIPAllowlist)
+	}
+	lines := make([]string, 0, ipallowlist.MaxEntries)
+	for index := range ipallowlist.MaxEntries {
+		lines = append(lines, fmt.Sprintf("0000:0000:0000:0000:0000:ffff:192.0.%d.%d/128 # %s", index/256, index%256, strings.Repeat("备", ipallowlist.MaxNoteLength)))
+	}
+	if err := def.Validate(strings.Join(lines, "\n")); err != nil {
+		t.Fatalf("the longest allowed list must be accepted: %v", err)
+	}
+	if err := def.Validate(strings.Repeat("\n", maxConfigIPAllowlistLength+1)); err == nil {
+		t.Fatal("a value longer than the length limit must be rejected")
+	}
+}
+
+// 允许文件后缀在页面上按标签录入：每个后缀写成 .pdf 这样，大小写和漏写的点由页面补齐；服务端只接受字母数字组成的后缀。
+func TestUploadExtensionsAreEditedAsTags(t *testing.T) {
+	def, _ := DefinitionFor("upload.allowedExt")
+	if def.Kind != KindExtensions {
+		t.Fatalf("upload.allowedExt kind = %q, want %q", def.Kind, KindExtensions)
+	}
+	for value, ok := range map[string]bool{
+		"":                            true,
+		".pdf,.docx,.7z":              true,
+		"PDF, docx":                   true,
+		".tar.gz":                     false,
+		".p df":                       false,
+		"*":                           false,
+		"." + strings.Repeat("a", 17): false,
+	} {
+		if err := def.Validate(value); (err == nil) != ok {
+			t.Errorf("Validate(%q) error = %v, want ok=%v", value, err, ok)
+		}
+	}
+}
+
+// 操作日志模块在页面上勾选：只能从服务端列出的模块里选，默认值也必须都在列表里。
+func TestOperationLogModulesAreChosenFromList(t *testing.T) {
+	def, _ := DefinitionFor("sys.log.module")
+	if def.Kind != KindMultiSelect || len(def.Options) == 0 {
+		t.Fatalf("sys.log.module kind = %q with %d options, want a multi-select list", def.Kind, len(def.Options))
+	}
+	seen := map[string]bool{}
+	for _, option := range def.Options {
+		if seen[option] {
+			t.Fatalf("duplicate module option %q", option)
+		}
+		seen[option] = true
+	}
+	for value, ok := range map[string]bool{"": true, "user,role": true, "user,unknown": false} {
+		if err := def.Validate(value); (err == nil) != ok {
+			t.Errorf("Validate(%q) error = %v, want ok=%v", value, err, ok)
+		}
+	}
+}
+
 // 系统时区在页面上从时区列表里选，不手动输入。
 func TestSystemTimezoneIsChosenFromTimezoneList(t *testing.T) {
 	def, ok := DefinitionFor("system.timezone")
@@ -70,6 +133,10 @@ func TestConfigDefinitionValidation(t *testing.T) {
 		{"system.timezone", "Asia/Shanghai", true},
 		{"system.timezone", "UTC", true},
 		{"system.timezone", " ", false},
+		{AdminIPAllowlistKey, "", true},
+		{AdminIPAllowlistKey, "203.0.113.0/24 # 上海办公室\n198.51.100.7", true},
+		{AdminIPAllowlistKey, "198.51.100.7\n198.51.100.7", false},
+		{AdminIPAllowlistKey, "# 只有备注", false},
 		{BrandSystemNameKey, " ", false},
 		{"tenant.defaultHomePath", "analytics", false},
 		{"member.checkinPoints", "5", true},

@@ -1,32 +1,49 @@
-// Package ipallowlist 解析和匹配后台登录 IP 白名单：每行一个 IP 地址或 CIDR 网段，空名单表示不限制。
+// Package ipallowlist 解析和匹配后台登录 IP 白名单：每行一个 IP 地址或 CIDR 网段，可在 # 后写备注；空名单表示不限制。
 package ipallowlist
 
 import (
 	"fmt"
 	"net/netip"
 	"strings"
+	"unicode/utf8"
 )
 
 // MaxEntries 是名单最多的行数，避免每个请求都在超长名单里逐条比较。
 const MaxEntries = 200
+
+// MaxNoteLength 是每条备注最多的字数，够写「上海办公室」「运维 VPN 出口」这类说明。
+const MaxNoteLength = 50
 
 // List 是解析后的名单；零值是空名单，允许所有地址。
 type List struct {
 	prefixes []netip.Prefix
 }
 
-// Parse 解析名单文本：忽略空行和行首尾空白，单个地址按 /32 或 /128 处理；任一行格式错误时报出行号。
+// Parse 解析名单文本：每行「IP 或网段 # 备注」，备注可省略；忽略空行和首尾空白，单个地址按 /32 或 /128 处理。
+// 格式错误、只有备注、备注太长、与前面的行重复（网段去掉主机位后相同）时报出行号。
 func Parse(text string) (List, error) {
 	prefixes := make([]netip.Prefix, 0)
+	seen := make(map[netip.Prefix]int)
 	for index, raw := range strings.Split(text, "\n") {
-		line := strings.TrimSpace(raw)
+		entry, note, hasNote := strings.Cut(raw, "#")
+		line, lineNo := strings.TrimSpace(entry), index+1
 		if line == "" {
+			if hasNote {
+				return List{}, fmt.Errorf("第 %d 行缺少 IP 或网段", lineNo)
+			}
 			continue
+		}
+		if utf8.RuneCountInString(strings.TrimSpace(note)) > MaxNoteLength {
+			return List{}, fmt.Errorf("第 %d 行的备注不能超过 %d 个字", lineNo, MaxNoteLength)
 		}
 		prefix, ok := parseEntry(line)
 		if !ok {
-			return List{}, fmt.Errorf("第 %d 行不是有效的 IP 或网段：%s", index+1, line)
+			return List{}, fmt.Errorf("第 %d 行不是有效的 IP 或网段：%s", lineNo, line)
 		}
+		if first, duplicated := seen[prefix]; duplicated {
+			return List{}, fmt.Errorf("第 %d 行与第 %d 行重复：%s", lineNo, first, formatPrefix(prefix))
+		}
+		seen[prefix] = lineNo
 		prefixes = append(prefixes, prefix)
 	}
 	if len(prefixes) > MaxEntries {
@@ -82,4 +99,12 @@ func (l List) Allows(ip string) bool {
 		}
 	}
 	return false
+}
+
+// formatPrefix 单个地址只显示地址本身，网段显示去掉主机位后的写法。
+func formatPrefix(prefix netip.Prefix) string {
+	if prefix.IsSingleIP() {
+		return prefix.Addr().String()
+	}
+	return prefix.String()
 }

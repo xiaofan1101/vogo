@@ -6,6 +6,7 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	v1 "vogo/api/admin/system"
+	"vogo/internal/bizctx"
 	commonController "vogo/internal/controller/admin/common"
 	"vogo/internal/model"
 	"vogo/internal/observability"
@@ -31,7 +32,11 @@ func (c *cConfig) Settings(ctx context.Context, req *v1.ConfigSettingsReq) (res 
 			Limit: item.Limit, PlatformValue: item.PlatformValue, Locked: item.Locked, SecretSet: item.SecretSet,
 		})
 	}
-	return &v1.ConfigSettingsRes{Items: items, Observability: mapObservabilityStatus(systemconfig.Config().ObservabilityStatus(ctx))}, nil
+	return &v1.ConfigSettingsRes{
+		Items:         items,
+		Observability: mapObservabilityStatus(systemconfig.Config().ObservabilityStatus(ctx)),
+		ClientIP:      bizctx.ClientIP(ctx),
+	}, nil
 }
 
 func mapObservabilityStatus(status *observability.Status) *v1.ObservabilityStatus {

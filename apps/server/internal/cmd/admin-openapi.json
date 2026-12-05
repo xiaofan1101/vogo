@@ -14203,6 +14203,9 @@
       },
       "admin.system.ConfigSettingsRes": {
         "properties": {
+          "clientIp": {
+            "type": "string"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/admin.system.ConfigSetting"

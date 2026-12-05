@@ -31,7 +31,8 @@ func TestDefaultAuditModulesMatchAdminRoutes(t *testing.T) {
 			t.Fatalf("default audit modules must include %s", required)
 		}
 	}
-	routes := map[string]bool{"auth": true} // 登录相关路由免权限，不在权限表里。
+	// 登录相关、锁屏图片和偏好的路由免权限（isPermissionExemptRoute），不在权限表里。
+	routes := map[string]bool{"auth": true, "lock-screen": true}
 	for route := range permissionRules {
 		path := strings.TrimPrefix(strings.SplitN(route, " ", 2)[1], "/admin/")
 		routes[strings.Split(path, "/")[0]] = true
@@ -39,6 +40,19 @@ func TestDefaultAuditModulesMatchAdminRoutes(t *testing.T) {
 	for module := range modules {
 		if !routes[module] {
 			t.Fatalf("default audit module %q matches no admin route", module)
+		}
+	}
+	// 页面上可勾选的模块与真实路由一一对应：新增的路由分组要加进列表（并在前端补上名称），始终记录的模块不列出。
+	options := map[string]bool{}
+	for _, option := range def.Options {
+		options[option] = true
+		if !routes[option] {
+			t.Errorf("audit module option %q matches no admin route", option)
+		}
+	}
+	for route := range routes {
+		if !options[route] && !alwaysAuditedModule(route) {
+			t.Errorf("admin route group %q is missing from the audit module options", route)
 		}
 	}
 }

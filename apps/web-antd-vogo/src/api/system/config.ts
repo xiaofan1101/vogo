@@ -8,9 +8,12 @@ export namespace ConfigApi {
   export type Kind =
     | 'boolean'
     | 'color'
+    | 'extensions'
     | 'gallery-image'
     | 'image'
+    | 'ip-allowlist'
     | 'markdown'
+    | 'multi-select'
     | 'number'
     | 'secret'
     | 'select'
@@ -72,6 +75,8 @@ export namespace ConfigApi {
   export interface SettingsResult {
     items: Setting[];
     observability: null | ObservabilityStatus;
+    /** 服务端识别到的本次请求的客户端 IP，与保存后台登录 IP 白名单时检查的是同一个地址；取不到时为空。 */
+    clientIp: string;
   }
 
   /** 一次配置变更；oldValue 为 null 表示修改前使用默认值或平台值，newValue 为 null 表示恢复默认 */

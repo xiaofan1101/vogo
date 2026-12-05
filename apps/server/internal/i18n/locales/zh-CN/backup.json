@@ -25,6 +25,7 @@
   "backup.storage_oss_incomplete": "备份存放位置的 OSS 配置不完整（需要 Endpoint、Bucket、AccessKey 和 SecretKey）",
   "backup.storage_s3_incomplete": "备份存放位置的对象存储配置不完整（需要 Endpoint、Bucket、AccessKey 和 SecretKey）",
   "backup.target_tenant_exists": "目标租户已存在",
+  "backup.tenant_domain_taken": "租户原来的域名已被其他租户使用，请先修改那个租户的域名，或恢复成新租户",
   "backup.tenant_metadata_missing": "备份缺少租户元数据",
   "backup.tenant_mismatch": "备份租户与来源租户不一致",
   "backup.tenant_purging": "租户正在执行到期清理，不能并发恢复",

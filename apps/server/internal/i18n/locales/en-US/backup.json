@@ -25,6 +25,7 @@
   "backup.storage_oss_incomplete": "The OSS configuration of the backup location is incomplete. Endpoint, Bucket, AccessKey, and SecretKey are required.",
   "backup.storage_s3_incomplete": "The object storage configuration of the backup location is incomplete. Endpoint, Bucket, AccessKey, and SecretKey are required.",
   "backup.target_tenant_exists": "The target tenant already exists.",
+  "backup.tenant_domain_taken": "The tenant's original domain is now used by another tenant. Change that tenant's domain first, or restore as a new tenant.",
   "backup.tenant_metadata_missing": "The backup has no tenant metadata.",
   "backup.tenant_mismatch": "The backup tenant does not match the source tenant.",
   "backup.tenant_purging": "The tenant is being purged after expiration and cannot be restored at the same time.",

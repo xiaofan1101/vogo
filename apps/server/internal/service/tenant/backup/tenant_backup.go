@@ -881,7 +881,7 @@ func restoreTenantMetadataTx(ctx context.Context, tx gdb.TX, sourceTenantId, tar
 			INSERT INTO public.tenant
 			SELECT * FROM jsonb_populate_record(NULL::public.tenant, $1::jsonb)
 		`, string(rawTenant))
-		return err
+		return restoredDomainConflict(err)
 	}
 	if existing.ArchiveStatus == "purging" {
 		return inputerror.New(consts.CodeParamInvalid, "backup.tenant_purging")
@@ -896,6 +896,14 @@ func restoreTenantMetadataTx(ctx context.Context, tx gdb.TX, sourceTenantId, tar
 		       updated_at = NOW()
 		 WHERE id = $1
 	`, targetTenantId)
+	return restoredDomainConflict(err)
+}
+
+// restoredDomainConflict 把恢复租户时撞上域名唯一索引的报错换成可以告诉操作人的编码：租户删除后，原来的域名可能已被别的租户使用。
+func restoredDomainConflict(err error) error {
+	if tenantvalidation.IsDomainConflict(err) {
+		return inputerror.New(consts.CodeParamInvalid, "backup.tenant_domain_taken")
+	}
 	return err
 }
 

@@ -3,6 +3,7 @@ package tenant
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/grand"
+	"github.com/lib/pq"
 	"golang.org/x/crypto/bcrypt"
 
 	"vogo/internal/bizctx"
@@ -197,9 +199,13 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 	isUpdate := false
 	currentPackageId := ""
 	if req.Id != "" {
-		current, err := dbmodel.Public(ctx, dao.Tenant).Fields("id,package_id").Where(do.Tenant{Id: req.Id}).WhereNull("deleted_at").One()
+		// 删除租户是软删除，彻底清除后这一行也保留：编号和已删除的租户相同时既不能编辑也不能新建。
+		current, err := dbmodel.Public(ctx, dao.Tenant).Unscoped().Fields("id,package_id,deleted_at").Where(do.Tenant{Id: req.Id}).One()
 		if err != nil {
 			return nil, err
+		}
+		if !current.IsEmpty() && !current["deleted_at"].IsNil() {
+			return nil, inputerror.Invalid("tenant.id_used_by_deleted_tenant")
 		}
 		isUpdate = !current.IsEmpty()
 		currentPackageId = current["package_id"].String()
@@ -225,6 +231,9 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 				data.PackageId = req.PackageId
 			}
 			_, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: req.Id}).WhereNull("deleted_at").Data(data).Update()
+			if tenantvalidation.IsDomainConflict(err) {
+				return inputerror.Invalid("tenant.domain_taken")
+			}
 			return err
 		}); err != nil {
 			return nil, err
@@ -278,6 +287,12 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 			ExpireAt: expireAt, GraceDays: req.GraceDays, Status: req.Status, Sort: req.Sort,
 			Remark: req.Remark, CreatedBy: userId,
 		}).Insert()
+		if isTenantIdConflict(err) {
+			return inputerror.Invalid("tenant.id_taken")
+		}
+		if tenantvalidation.IsDomainConflict(err) {
+			return inputerror.Invalid("tenant.domain_taken")
+		}
 		if err != nil {
 			return err
 		}
@@ -293,7 +308,7 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 			Id: adminId, TenantId: tenantId, Username: "admin", Password: hashedPwd,
 			RealName: req.ContactName, Status: 1, MustChangePassword: forcePasswordChange, CreatedBy: userId,
 		}).Insert(); err != nil {
-			return fmt.Errorf("创建租户管理员失败: %v", err)
+			return fmt.Errorf("创建租户管理员失败: %w", err)
 		}
 
 		if err := systemservice.CreateLocalEmployeeTx(ctx, tx, tenantId, adminId); err != nil {
@@ -307,6 +322,13 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 	_ = systemservice.Audit().RecordPlatform(ctx, "tenant", "create", tenantId, nil, req)
 
 	return &model.TenantEditOutput{Id: tenantId, AdminPassword: adminPassword}, nil
+}
+
+// isTenantIdConflict 判断新建租户是否撞上编号主键：两个人同时用同一个新编号建租户时，开头的检查都查不到这个编号，
+// 后插入的一方等先插入的一方提交后在这里失败。
+func isTenantIdConflict(err error) bool {
+	var pqErr *pq.Error
+	return errors.As(err, &pqErr) && pqErr.Code == "23505" && pqErr.Constraint == "tenant_pkey"
 }
 
 func (s *sTenant) initTenantAgentRuntime(

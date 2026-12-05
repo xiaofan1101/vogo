@@ -86,11 +86,11 @@ func (t memberPasswordResetTarget) receiver(account memberPasswordResetAccount) 
 func memberPasswordResetError(err error) error {
 	switch {
 	case errors.Is(err, passwordreset.ErrTooFrequent):
-		return memberAuthError("auth_rate_limited")
+		return memberAuthError("member_auth.auth_rate_limited")
 	case errors.Is(err, passwordreset.ErrInvalidCode):
-		return memberAuthError("password_reset_code_invalid")
+		return memberAuthError("member_auth.password_reset_code_invalid")
 	case errors.Is(err, passwordreset.ErrUnavailable):
-		return memberAuthError("member_auth_unavailable")
+		return memberAuthError("member_auth.member_auth_unavailable")
 	}
 	return err
 }
@@ -120,10 +120,10 @@ func newMemberPasswordResetTarget(tenant, channel, phone, username string) (memb
 	case passwordreset.ChannelEmail:
 		target.account = normalizeMemberIdentity(username)
 		if target.account == "" {
-			return target, inputerror.Invalid("请输入账号")
+			return target, inputerror.Invalid("member.reset_account_required")
 		}
 	default:
-		return target, inputerror.Invalid("找回方式无效")
+		return target, inputerror.Invalid("auth.reset_channel_invalid")
 	}
 	return target, nil
 }
@@ -238,7 +238,7 @@ func (s *sMember) ResetPasswordByCode(ctx context.Context, in model.MemberPasswo
 		return err
 	}
 	if !memberPasswordResetCodePattern.MatchString(in.Code) {
-		return memberAuthError("password_reset_code_invalid")
+		return memberAuthError("member_auth.password_reset_code_invalid")
 	}
 	if err := passwordreset.LimitIP(ctx, passwordreset.RealmMember, "reset", memberPasswordResetResetIPLimit, memberPasswordResetIPWindow); err != nil {
 		return memberPasswordResetError(err)
@@ -287,7 +287,7 @@ func applyMemberPasswordResetTx(ctx context.Context, tx gdb.TX, target memberPas
 		return passwordreset.ErrInvalidCode
 	}
 	if passwordcheck.Matches(account.Password, in.NewPassword) {
-		return inputerror.Invalid("新密码不能与旧密码相同")
+		return inputerror.Invalid("auth.new_password_same")
 	}
 	if err := passwordreset.Consume(ctx, subject, account.Id, in.Code); err != nil {
 		return err

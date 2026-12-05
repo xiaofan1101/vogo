@@ -11,14 +11,13 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -34,8 +33,9 @@ type sMemberAuth struct{}
 var memberAuthService = &sMemberAuth{}
 
 func MemberAuth() *sMemberAuth { return memberAuthService }
-func memberAuthError(code string) error {
-	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), code)
+// memberAuthError 创建会员认证流程的报错；key 是翻译表里的编码（member_auth.*），官网按返回的 reason 分支处理。
+func memberAuthError(key string) error {
+	return inputerror.Invalid(key)
 }
 
 func memberAuthPermission(ctx context.Context, code string, platform bool) error {
@@ -57,14 +57,14 @@ func memberRequestHost(ctx context.Context) string { return bizctx.Host(ctx) }
 
 func memberHost(host string) (string, error) {
 	if strings.ContainsAny(host, "/\\@\r\n\x00") || strings.TrimSpace(host) != host {
-		return "", memberAuthError("unknown_member_site")
+		return "", memberAuthError("member_auth.unknown_member_site")
 	}
 	if parsed, _, err := net.SplitHostPort(host); err == nil {
 		host = parsed
 	}
 	host = strings.ToLower(strings.TrimSuffix(host, "."))
 	if host == "" || strings.Contains(host, ":") {
-		return "", memberAuthError("unknown_member_site")
+		return "", memberAuthError("member_auth.unknown_member_site")
 	}
 	return host, nil
 }
@@ -93,10 +93,10 @@ func memberTenantForHost(ctx context.Context, rawHost string) (string, error) {
 		q = q.Where("LOWER(domain) = ?", host)
 	}
 	if err := q.Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
-		return "", memberAuthError("member_auth_unavailable")
+		return "", memberAuthError("member_auth.member_auth_unavailable")
 	}
 	if !memberTenantUsable(row) {
-		return "", memberAuthError("unknown_member_site")
+		return "", memberAuthError("member_auth.unknown_member_site")
 	}
 	return row.Id, nil
 }
@@ -106,14 +106,14 @@ func memberPublicTenant(ctx context.Context) (string, error) {
 func memberValidateOrigin(ctx context.Context, origin, tenant string) error {
 	u, err := url.Parse(origin)
 	if err != nil || u.User != nil || u.Host == "" || u.RawQuery != "" || u.Fragment != "" || u.Path != "" || (u.Scheme != "https" && !(u.Scheme == "http" && memberDevTenant(u.Host) != "")) {
-		return memberAuthError("invalid_member_origin")
+		return memberAuthError("member_auth.invalid_member_origin")
 	}
 	id, err := memberTenantForHost(ctx, u.Host)
 	if err != nil || id != tenant {
-		return memberAuthError("invalid_member_origin")
+		return memberAuthError("member_auth.invalid_member_origin")
 	}
 	if !strings.EqualFold(u.Host, memberRequestHost(ctx)) && !(memberDevTenant(u.Host) == tenant && memberDevTenant(memberRequestHost(ctx)) == tenant) {
-		return memberAuthError("invalid_member_origin")
+		return memberAuthError("member_auth.invalid_member_origin")
 	}
 	return nil
 }
@@ -121,7 +121,7 @@ func memberLoginOrigin() (string, error) {
 	raw := strings.TrimRight(strings.TrimSpace(os.Getenv("VOGO_MEMBER_LOGIN_ORIGIN")), "/")
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.Path != "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
-		return "", memberAuthError("login_origin_not_configured")
+		return "", memberAuthError("member_auth.login_origin_not_configured")
 	}
 	return raw, nil
 }
@@ -145,7 +145,7 @@ func memberScenes(provider string) []string {
 func memberSeal(ctx context.Context, tenant string, id int64, purpose string, value any) (string, error) {
 	key, err := jobpayload.Key(ctx)
 	if err != nil {
-		return "", memberAuthError("member_auth_unavailable")
+		return "", memberAuthError("member_auth.member_auth_unavailable")
 	}
 	raw, err := json.Marshal(value)
 	if err != nil {
@@ -156,11 +156,11 @@ func memberSeal(ctx context.Context, tenant string, id int64, purpose string, va
 func memberOpen(ctx context.Context, tenant string, id int64, purpose, raw string, out any) error {
 	key, err := jobpayload.Key(ctx)
 	if err != nil {
-		return memberAuthError("member_auth_unavailable")
+		return memberAuthError("member_auth.member_auth_unavailable")
 	}
 	plain, _, err := jobpayload.DecryptText(key, tenant, id, "member_auth."+purpose, raw)
 	if err != nil || json.Unmarshal([]byte(plain), out) != nil {
-		return memberAuthError("member_auth_unavailable")
+		return memberAuthError("member_auth.member_auth_unavailable")
 	}
 	return nil
 }
@@ -185,7 +185,7 @@ func memberProviderTx(ctx context.Context, tx gdb.TX, tenant string, id int64, a
 	}
 	r := out.Row
 	if r.Id == 0 || (active && (r.Mode == "disabled" || r.Status != 1 || (!r.IsPrimary && (r.MigrationUntil == nil || r.MigrationUntil.Before(gtime.Now()))))) {
-		return out, memberAuthError("provider_unavailable")
+		return out, memberAuthError("member_auth.provider_unavailable")
 	}
 	if r.Mode == "platform" {
 		q := dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthApp).Where(do.PlatformMemberOauthApp{Id: r.PlatformAppId}).Fields(memberAppFields)
@@ -204,7 +204,7 @@ func memberProviderTx(ctx context.Context, tx gdb.TX, tenant string, id int64, a
 			return out, err
 		}
 		if out.App.Id == 0 || grant.Id == 0 || out.App.Provider != r.Provider || (active && (out.App.Status != 1 || grant.Status != 1)) {
-			return out, memberAuthError("provider_unavailable")
+			return out, memberAuthError("member_auth.provider_unavailable")
 		}
 		if err := memberOpen(ctx, "platform", out.App.Id, "app", out.App.CredentialsCipher, &out.Config); err != nil {
 			return out, err
@@ -273,7 +273,7 @@ func memberIdentityNamespace(cfg memberoauth.Config) string {
 func memberIdentityHashKey() ([]byte, error) {
 	key := []byte(os.Getenv("VOGO_MEMBER_IDENTITY_HASH_KEY"))
 	if len(key) < 32 || len(key) > 128 {
-		return nil, memberAuthError("identity_hash_key_not_configured")
+		return nil, memberAuthError("member_auth.identity_hash_key_not_configured")
 	}
 	return key, nil
 }
@@ -292,18 +292,18 @@ func memberConfigInput(in model.MemberAuthConfigInput, old memberoauth.Config) m
 }
 func memberValidateCredentials(cfg memberoauth.Config) error {
 	if cfg.ValidateCredentials() != nil {
-		return memberAuthError("invalid_provider_config")
+		return memberAuthError("member_auth.invalid_provider_config")
 	}
 	if cfg.Provider == "apple" {
 		if cfg.PrimaryAppID == "" || cfg.TeamID == "" || cfg.KeyID == "" || cfg.PrivateKey == "" {
-			return memberAuthError("invalid_provider_config")
+			return memberAuthError("member_auth.invalid_provider_config")
 		}
 	} else if cfg.Provider == "alipay" {
 		if cfg.PrivateKey == "" || cfg.PublicKey == "" || (cfg.SubjectType != "open_id" && cfg.SubjectType != "user_id") {
-			return memberAuthError("invalid_provider_config")
+			return memberAuthError("member_auth.invalid_provider_config")
 		}
 	} else if cfg.ClientSecret == "" {
-		return memberAuthError("invalid_provider_config")
+		return memberAuthError("member_auth.invalid_provider_config")
 	}
 	return nil
 }

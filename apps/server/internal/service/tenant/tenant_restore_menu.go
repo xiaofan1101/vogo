@@ -19,7 +19,7 @@ func init() {
 // 返回在恢复事务内执行的完整同步：补齐套餐内的菜单，删除套餐外的模板菜单及其授权。
 func (s *sTenantPackage) prepareRestoredMenuSync(ctx context.Context, tenantId, packageId string) (func(context.Context, gdb.TX) error, error) {
 	if err := ensureTenantPackageAssignable(ctx, packageId, false); err != nil {
-		return nil, inputerror.Invalid("租户的套餐不存在或已删除，请先恢复套餐再恢复租户")
+		return nil, inputerror.Invalid("tenant.restore_package_missing")
 	}
 	packageMenuIds, err := Tenant().getPackageMenuIds(ctx, packageId)
 	if err != nil {

@@ -1,0 +1,5 @@
+{
+  "observability.metrics_listen_failed": "指标端点监听 {address} 失败：{error}",
+  "observability.metrics_start_failed": "指标端点启动失败：{error}",
+  "observability.tracing_start_failed": "链路追踪启动失败：{error}"
+}

@@ -52,7 +52,7 @@ func TestIdentitySourceCredentialTestUsesTheLoginGatePostgres(t *testing.T) {
 				return fmt.Errorf("attempt %d must fail as a credential error, got %v", attempt, err)
 			}
 		}
-		failures, err := dao.SysLoginLog.Ctx(ctx).TX(tx).Where(do.SysLoginLog{TenantId: consts.DefaultTenantId, Username: username, Ip: ip, Status: 2, Msg: identityLoginFailureMessage}).Count()
+		failures, err := dao.SysLoginLog.Ctx(ctx).TX(tx).Where(do.SysLoginLog{TenantId: consts.DefaultTenantId, Username: username, Ip: ip, Status: 2, Msg: identityLoginFailureKey}).Count()
 		if err != nil {
 			return err
 		}
@@ -273,7 +273,7 @@ func TestIdentityPasswordLoginCountsOnlyCredentialFailuresPostgres(t *testing.T)
 		if _, err := IdentitySource().PasswordLogin(ctx, sourceID, username, ""); err == nil || !strings.Contains(err.Error(), "登录失败次数过多") {
 			return fmt.Errorf("the sixth attempt must be rejected by the failure lock, got %v", err)
 		}
-		if failures, err := countLogs(username, identityLoginFailureMessage); err != nil || failures != 5 {
+		if failures, err := countLogs(username, identityLoginFailureKey); err != nil || failures != 5 {
 			return fmt.Errorf("attempts rejected by the lock must not extend it, want 5 counted failures, got %d (%v)", failures, err)
 		}
 
@@ -281,10 +281,10 @@ func TestIdentityPasswordLoginCountsOnlyCredentialFailuresPostgres(t *testing.T)
 		if _, err := IdentitySource().PasswordLogin(ctx, sourceID, unreachable, "Correct-9274!"); err == nil || !strings.Contains(err.Error(), "暂时不可用") {
 			return fmt.Errorf("an unreachable directory must be reported as unavailable, got %v", err)
 		}
-		if failures, err := countLogs(unreachable, identityLoginFailureMessage); err != nil || failures != 0 {
+		if failures, err := countLogs(unreachable, identityLoginFailureKey); err != nil || failures != 0 {
 			return fmt.Errorf("directory outages must not count toward the failure lock, got %d (%v)", failures, err)
 		}
-		if outages, err := countLogs(unreachable, identityUnavailableMessage); err != nil || outages != 1 {
+		if outages, err := countLogs(unreachable, identityUnavailableKey); err != nil || outages != 1 {
 			return fmt.Errorf("directory outages must still be recorded, got %d (%v)", outages, err)
 		}
 		return nil

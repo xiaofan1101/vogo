@@ -39,7 +39,7 @@ type enrollmentTicketClaims struct {
 func issueEnrollmentTicketToken(tenantID string, configurationID, ticketID int64, expiresAt time.Time) (string, string, error) {
 	tenantID = strings.TrimSpace(tenantID)
 	if tenantID == "" || configurationID <= 0 || ticketID <= 0 || !expiresAt.After(time.Now().UTC()) {
-		return "", "", adminInputError("Agent 接入票据范围或有效期无效")
+		return "", "", adminInputError("agent.ticket_scope_invalid")
 	}
 	nonce := make([]byte, 32)
 	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
@@ -60,26 +60,26 @@ func parseEnrollmentTicketToken(token string) (enrollmentTicketClaims, error) {
 	var claims enrollmentTicketClaims
 	token = strings.TrimSpace(token)
 	if len(token) == 0 || len(token) > maxEnrollmentTicketBytes || !strings.HasPrefix(token, enrollmentTicketPrefix) {
-		return claims, publicAuthError("Agent 接入票据无效")
+		return claims, publicAuthError("agent.ticket_invalid")
 	}
 	raw, err := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(token, enrollmentTicketPrefix))
 	if err != nil {
-		return claims, publicAuthError("Agent 接入票据无效")
+		return claims, publicAuthError("agent.ticket_invalid")
 	}
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
 	if err = decoder.Decode(&claims); err != nil {
-		return claims, publicAuthError("Agent 接入票据无效")
+		return claims, publicAuthError("agent.ticket_invalid")
 	}
 	if err = ensureJSONEOF(decoder); err != nil {
-		return claims, publicAuthError("Agent 接入票据无效")
+		return claims, publicAuthError("agent.ticket_invalid")
 	}
 	if strings.TrimSpace(claims.TenantID) == "" || claims.ConfigurationID <= 0 || claims.TicketID <= 0 || claims.ExpiresAt <= 0 {
-		return claims, publicAuthError("Agent 接入票据无效")
+		return claims, publicAuthError("agent.ticket_invalid")
 	}
 	nonce, err := base64.RawURLEncoding.DecodeString(claims.Nonce)
 	if err != nil || len(nonce) != 32 {
-		return claims, publicAuthError("Agent 接入票据无效")
+		return claims, publicAuthError("agent.ticket_invalid")
 	}
 	return claims, nil
 }

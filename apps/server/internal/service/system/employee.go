@@ -4,13 +4,12 @@ import (
 	"context"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -25,14 +24,14 @@ func Employee() *sEmployee { return employeeService }
 
 func employeePermission(ctx context.Context, action string) error {
 	if bizctx.TenantID(ctx) == "" || bizctx.UserID(ctx) <= 0 {
-		return identityError("缺少人员管理上下文")
+		return identityError("employee.context_missing")
 	}
 	allowed, err := Menu().HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{"system:dept:" + action})
 	if err != nil {
 		return err
 	}
 	if !allowed {
-		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "没有部门人员管理权限")
+		return inputerror.New(consts.CodeNoPermission, "employee.manage_denied")
 	}
 	return nil
 }
@@ -45,7 +44,7 @@ func requireEmployeeManager(ctx context.Context, tx gdb.TX) error {
 		return err
 	}
 	if scope.Scope != DataScopeAll {
-		return identityError("调整人员归属需要全部部门的数据范围")
+		return identityError("employee.reassign_requires_all")
 	}
 	return nil
 }
@@ -80,7 +79,7 @@ func (s *sEmployee) List(ctx context.Context, q model.EmployeeQuery) ([]model.Em
 		return nil, 0, false, err
 	}
 	if q.Unassigned && q.DeptId > 0 {
-		return nil, 0, false, identityError("未分配部门不能同时指定部门")
+		return nil, 0, false, identityError("employee.unassigned_with_dept")
 	}
 	out := []model.EmployeeItem{}
 	total := 0
@@ -169,7 +168,7 @@ func (s *sEmployee) List(ctx context.Context, q model.EmployeeQuery) ([]model.Em
 
 func (s *sEmployee) SetPrimary(ctx context.Context, id, version, deptID int64) error {
 	if id <= 0 || version <= 0 || deptID < 0 {
-		return identityError("人员或部门参数无效")
+		return identityError("employee.params_invalid")
 	}
 	var movedAccount int64
 	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
@@ -185,7 +184,7 @@ func (s *sEmployee) SetPrimary(ctx context.Context, id, version, deptID int64) e
 			return err
 		}
 		if employee.Id == 0 || employee.Version != version {
-			return identityError("员工记录已变化，请刷新后重试")
+			return identityError("employee.record_changed")
 		}
 		if employee.PrimaryIdentityId == 0 {
 			// 本地人员的主部门就是账号的部门，也是数据权限的依据：两者一起改，账号旧会话失效。
@@ -194,7 +193,7 @@ func (s *sEmployee) SetPrimary(ctx context.Context, id, version, deptID int64) e
 				return err
 			}
 			if account.IsEmpty() {
-				return identityError("账号已删除，不能调整人员归属")
+				return identityError("employee.account_deleted")
 			}
 			if account["dept_id"].Int64() != deptID {
 				if err := ensureAccountDeptChangeAllowedTx(ctx, tx, tenant, employee.UserId); err != nil {
@@ -217,7 +216,7 @@ func (s *sEmployee) SetPrimary(ctx context.Context, id, version, deptID int64) e
 				return err
 			}
 			if count == 0 {
-				return identityError("主部门必须来自员工当前有效的任职关系")
+				return identityError("employee.primary_dept_invalid")
 			}
 		}
 		return dbmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: id, Version: version}).Data(do.AdminEmployee{PrimaryDeptId: deptID, PrimaryMode: localEmployeePrimaryMode(deptID), Version: version + 1, UpdatedBy: bizctx.UserID(ctx)}).Update())
@@ -230,7 +229,7 @@ func (s *sEmployee) SetPrimary(ctx context.Context, id, version, deptID int64) e
 
 func (s *sEmployee) Associate(ctx context.Context, from, to, fromVersion, toVersion int64) error {
 	if from == to || from <= 0 || to <= 0 {
-		return identityError("请选择两个不同的员工记录")
+		return identityError("employee.link_same_record")
 	}
 	return tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		if err := requireEmployeeManager(ctx, tx); err != nil {
@@ -245,12 +244,12 @@ func (s *sEmployee) Associate(ctx context.Context, from, to, fromVersion, toVers
 			return err
 		}
 		if len(employees) != 2 {
-			return identityError("员工不存在、已关联或不属于当前租户")
+			return identityError("employee.link_unavailable")
 		}
 		var fromEmployee, toEmployee entity.AdminEmployee
 		for _, e := range employees {
 			if e.PrimaryIdentityId == 0 {
-				return identityError("本地人员请通过身份源的账号绑定建立关联")
+				return identityError("employee.local_use_binding")
 			}
 			if e.Id == from {
 				fromEmployee = e
@@ -262,7 +261,7 @@ func (s *sEmployee) Associate(ctx context.Context, from, to, fromVersion, toVers
 				expected = toVersion
 			}
 			if e.Version != expected {
-				return identityError("员工记录已变化，请刷新后重试")
+				return identityError("employee.record_changed")
 			}
 		}
 		var identities []entity.AdminExternalIdentity
@@ -281,12 +280,12 @@ func (s *sEmployee) Associate(ctx context.Context, from, to, fromVersion, toVers
 				users[i.UserId] = true
 			}
 			if sources[i.SourceId] {
-				return identityError("同一来源的两个身份不能关联为同一员工")
+				return identityError("employee.same_source_link")
 			}
 			sources[i.SourceId] = true
 		}
 		if len(users) > 1 {
-			return identityError("这两个员工已关联不同的后台账号，请先人工处理账号绑定")
+			return identityError("employee.accounts_conflict")
 		}
 		if _, err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, EmployeeId: from}).Data(do.AdminExternalIdentity{EmployeeId: to}).Update(); err != nil {
 			return err

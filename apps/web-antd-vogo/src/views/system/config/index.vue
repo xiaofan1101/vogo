@@ -13,7 +13,7 @@ import { $t } from '#/locales';
 import { isPreviewableImage } from '../../cms/site/section-schema';
 import ConfigChanges from './changes.vue';
 import ChecklistEditor from './checklist-editor.vue';
-import { configGroupTitle, configHint, configLabel, configOptionLabel } from './config-labels';
+import { configHint } from './config-labels';
 import ExtensionsEditor from './extensions-editor.vue';
 import IpAllowlistEditor from './ip-allowlist-editor.vue';
 import MarkdownSettingEditor from './markdown-setting-editor.vue';
@@ -68,6 +68,7 @@ const loading = ref(false);
 const changesOpen = ref(false);
 const savingAll = ref(false);
 const settings = ref<ConfigApi.Setting[]>([]);
+const groups = ref<ConfigApi.Group[]>([]);
 const observability = ref<ConfigApi.ObservabilityStatus | null>(null);
 // 服务端识别到的当前请求 IP，IP 白名单编辑时提示它在不在名单里。
 const clientIp = ref('');
@@ -102,19 +103,14 @@ const activeGroupKey = ref('');
 const savedState = ref<Record<string, string>>({});
 const formState = reactive<Record<string, string>>({});
 
-// 分组顺序沿用服务端返回的配置顺序。
-const configGroups = computed<ConfigGroup[]>(() => {
-  const groups: ConfigGroup[] = [];
-  for (const item of settings.value) {
-    let group = groups.find((entry) => entry.group === item.group);
-    if (!group) {
-      group = { group: item.group, items: [], title: configGroupTitle(item.group) };
-      groups.push(group);
-    }
-    group.items.push(item);
-  }
-  return groups;
-});
+// 分组顺序和标题由服务端返回（标题按界面语言翻译）。
+const configGroups = computed<ConfigGroup[]>(() =>
+  groups.value.map((group) => ({
+    group: group.key,
+    items: settings.value.filter((item) => item.group === group.key),
+    title: group.title,
+  })),
+);
 
 const activeGroup = computed(
   () =>
@@ -175,6 +171,7 @@ async function loadData() {
   try {
     const data = await getConfigSettingsApi();
     settings.value = data.items;
+    groups.value = data.groups;
     observability.value = data.observability ?? null;
     clientIp.value = data.clientIp ?? '';
     await loadStorageConfigs();
@@ -216,7 +213,7 @@ function saveAllGroups() {
 function restoreSetting(item: ConfigApi.Setting) {
   Modal.confirm({
     content: $t(restoreConfirm(item)),
-    title: configLabel(item.key, item.name),
+    title: item.name,
     async onOk() {
       // 只恢复这一项；其他还没保存的修改在重新加载后放回表单。
       const pending = Object.fromEntries(
@@ -381,7 +378,7 @@ onBeforeRouteLeave((_to, _from, next) => {
                       :class="{ 'system-config-label--section': item.kind === 'markdown' }"
                       @click.prevent
                     >
-                      {{ configLabel(item.key, item.name) }}
+                      {{ item.name }}
                       <a-tag :color="sourceTag(item).color">{{ $t(sourceTag(item).text) }}</a-tag>
                       <a-button
                         v-if="item.source === 'custom' && !item.locked"
@@ -418,12 +415,7 @@ onBeforeRouteLeave((_to, _from, next) => {
                   <a-select
                     v-else-if="item.kind === 'select'"
                     :disabled="item.locked"
-                    :options="
-                      item.options.map((value) => ({
-                        label: configOptionLabel(item.key, value),
-                        value,
-                      }))
-                    "
+                    :options="item.options"
                     :value="formState[item.key]"
                     @change="(value: string) => (formState[item.key] = value)"
                   />
@@ -454,7 +446,6 @@ onBeforeRouteLeave((_to, _from, next) => {
                     v-else-if="item.kind === 'multi-select'"
                     v-model:value="formState[item.key]"
                     :disabled="item.locked"
-                    :label="(option: string) => configOptionLabel(item.key, option)"
                     :options="item.options"
                   />
                   <IpAllowlistEditor
@@ -511,7 +502,7 @@ onBeforeRouteLeave((_to, _from, next) => {
                   />
                   <div v-else-if="item.kind === 'color'" class="system-config-inline">
                     <input
-                      :aria-label="configLabel(item.key, item.name)"
+                      :aria-label="item.name"
                       :disabled="item.locked"
                       :value="formState[item.key] || DEFAULT_PICKER_COLOR"
                       class="system-config-color"

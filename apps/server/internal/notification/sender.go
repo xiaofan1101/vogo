@@ -19,6 +19,7 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
+	"vogo/internal/inputerror"
 	"vogo/internal/security/outboundhttp"
 )
 
@@ -31,29 +32,30 @@ func IsUncertainDelivery(err error) bool {
 	return errors.As(err, &target)
 }
 
+// ValidateReceiver 校验接收人是否符合渠道格式；不合格时返回按编码创建的输入错误（notification.*），调用方可原样返回给前端。
 func ValidateReceiver(channel, receiver string) error {
 	receiver = strings.TrimSpace(receiver)
 	if receiver == "" || strings.ContainsAny(receiver, "\r\n") {
-		return fmt.Errorf("通知接收人格式无效")
+		return inputerror.Invalid("notification.receiver_invalid")
 	}
 	switch channel {
 	case "inbox":
 		id, err := strconv.ParseInt(receiver, 10, 64)
 		if err != nil || id <= 0 {
-			return fmt.Errorf("站内信接收人必须是有效用户 ID")
+			return inputerror.Invalid("notification.inbox_receiver_invalid")
 		}
 	case "email":
 		address, err := mail.ParseAddress(receiver)
 		if err != nil || address.Name != "" || address.Address != receiver || !strings.Contains(receiver, "@") {
-			return fmt.Errorf("邮件接收人必须是规范邮箱地址")
+			return inputerror.Invalid("notification.email_receiver_invalid")
 		}
 	case "webhook":
 		parsed, err := url.Parse(receiver)
 		if err != nil || parsed.Scheme != "https" || parsed.Hostname() == "" || parsed.User != nil || parsed.Fragment != "" {
-			return fmt.Errorf("Webhook 必须是无用户信息和片段的 HTTPS URL")
+			return inputerror.Invalid("notification.webhook_receiver_invalid")
 		}
 	default:
-		return fmt.Errorf("不支持的通知渠道")
+		return inputerror.Invalid("notification.channel_unsupported")
 	}
 	return nil
 }

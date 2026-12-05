@@ -24,13 +24,6 @@ const environmentOptions = computed(() =>
 );
 
 const saving = ref(false);
-const secretTestErrorCodes = new Set([
-  'configuration_not_found',
-  'kms_authentication_failed',
-  'kms_decryption_failed',
-  'kms_provider_unavailable',
-  'secret_not_found',
-]);
 
 const configurationAuthorities = ref<AgentManagerApi.CertificateAuthority[]>([]);
 
@@ -117,9 +110,8 @@ async function testSecret(item: AgentManagerApi.SecretSettingSaveParams) {
   try {
     const result = await testAgentSecretApi({ id: configurationForm.id, key: item.key });
     if (!result.success) {
-      const errorCode =
-        result.code && secretTestErrorCodes.has(result.code) ? result.code : 'unknown';
-      const errorText = $t(`agent-manager.errors.${errorCode}`);
+      // 失败提示由服务端按界面语言翻译，只说明失败类别，不含云 SDK 原始报错。
+      const errorText = result.message || $t('core.errors.requestFailed');
       const reference = diagnosticReference(result.traceId || result.requestId);
       message.error(
         reference

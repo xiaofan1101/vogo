@@ -5,7 +5,6 @@ import (
 	"encoding/base32"
 	"fmt"
 	"os"
-	"strings"
 	"testing"
 	"time"
 
@@ -49,7 +48,7 @@ func TestMemberMfaGuardsPasswordLoginPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := MemberAuth().MfaEnable(ctx, auth, "000000"); err == nil || !strings.Contains(err.Error(), "mfa_code_invalid") {
+	if _, err := MemberAuth().MfaEnable(ctx, auth, "000000"); err == nil || !hasErrorKey(err, "member_auth.mfa_code_invalid") {
 		t.Fatalf("a wrong code must not turn the second factor on, got %v", err)
 	}
 	recovery, err := MemberAuth().MfaEnable(ctx, auth, memberTotpAt(t, setup.Secret, 0))
@@ -72,7 +71,7 @@ func TestMemberMfaGuardsPasswordLoginPostgres(t *testing.T) {
 	verify := func(ticket, code string) (*model.MemberAuthResult, error) {
 		return MemberAuth().VerifyMfaLogin(ctx, model.MemberMfaVerifyInput{Ticket: ticket, Code: code})
 	}
-	if _, err := verify(first.MfaTicket, "123456"); err == nil || !strings.Contains(err.Error(), "mfa_code_invalid") {
+	if _, err := verify(first.MfaTicket, "123456"); err == nil || !hasErrorKey(err, "member_auth.mfa_code_invalid") {
 		t.Fatalf("a wrong code must not complete the login, got %v", err)
 	}
 	done, err := verify(first.MfaTicket, recovery[0])
@@ -82,14 +81,14 @@ func TestMemberMfaGuardsPasswordLoginPostgres(t *testing.T) {
 	if done.Status != "authenticated" || done.AccessToken == "" {
 		t.Fatalf("a recovery code must complete the login, got %+v", done)
 	}
-	if _, err := verify(first.MfaTicket, recovery[1]); err == nil || !strings.Contains(err.Error(), "mfa_ticket_invalid") {
+	if _, err := verify(first.MfaTicket, recovery[1]); err == nil || !hasErrorKey(err, "member_auth.mfa_ticket_invalid") {
 		t.Fatalf("a used ticket must not be accepted again, got %v", err)
 	}
 	second, err := login()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := verify(second.MfaTicket, recovery[0]); err == nil || !strings.Contains(err.Error(), "mfa_code_invalid") {
+	if _, err := verify(second.MfaTicket, recovery[0]); err == nil || !hasErrorKey(err, "member_auth.mfa_code_invalid") {
 		t.Fatalf("a used recovery code must not work twice, got %v", err)
 	}
 	session := portalSessionFromToken(t, ctx, done.AccessToken)
@@ -158,7 +157,7 @@ func TestMemberMfaGuardsOtherLoginMethodsAndCanBeResetPostgres(t *testing.T) {
 			return fmt.Errorf("after a reset the member must sign in without the second factor, got %+v", direct)
 		}
 		message, err := tx.GetValue(`SELECT message FROM tenant_member_login_log WHERE tenant_id=$1 AND member_id=$2 ORDER BY created_at DESC, id DESC LIMIT 1`, consts.DefaultTenantId, member.Id)
-		if err != nil || message.String() != "短信登录成功" {
+		if err != nil || message.String() != "member.login_succeeded_sms" {
 			return fmt.Errorf("the SMS login must be recorded, got %q %v", message.String(), err)
 		}
 		return nil

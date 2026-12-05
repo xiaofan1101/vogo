@@ -9,8 +9,6 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
@@ -52,7 +50,7 @@ func (s *sUser) GetCurrentProfile(ctx context.Context) (*model.CurrentUserProfil
 		return nil, err
 	}
 	if profile.UserId == 0 {
-		return nil, gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
+		return nil, inputerror.New(consts.CodeUserNotFound, "user.not_found")
 	}
 	return profile, nil
 }
@@ -94,7 +92,7 @@ func (s *sUser) GetNotificationPreferences(ctx context.Context) (model.Notificat
 		Where(do.AdminUser{Id: bizctx.UserID(ctx), TenantId: bizctx.TenantIDOrDefault(ctx)}).
 		Scan(&row); err != nil {
 		if dbmodel.IsNoRows(err) {
-			return preferences, gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
+			return preferences, inputerror.New(consts.CodeUserNotFound, "user.not_found")
 		}
 		return preferences, err
 	}
@@ -521,7 +519,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 	userId := requestContext.UserID
 	// 新建只认 id=0：负数会走到新建分支，却跳过只对 id=0 做的部门范围、字段权限和密码必填检查。
 	if req.Id < 0 {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "用户 ID 无效")
+		return inputerror.New(consts.CodeParamInvalid, "user.id_invalid")
 	}
 	if err := ValidateAccountRemark(req.Remark); err != nil {
 		return err
@@ -553,11 +551,11 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 		return err
 	}
 	if req.Id == 0 && req.Password == "" {
-		return gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "创建用户时密码不能为空")
+		return inputerror.New(consts.CodeParamMissing, "user.password_required_on_create")
 	}
 	// 修改已有账号的密码有单独的「重置密码」权限，编辑接口不处理。
 	if req.Id > 0 && req.Password != "" {
-		return inputerror.Invalid("修改已有账号的密码请使用「重置密码」")
+		return inputerror.Invalid("user.password_use_reset")
 	}
 	// 新建账号的密码在开事务之前、在本租户的管理名额内哈希：名额只包住 bcrypt，等待租户授权锁和各项检查时不占名额，
 	// 也不在持锁的事务里做 bcrypt。检查不通过时这次哈希作废，代价受本租户名额和接口限流约束。
@@ -611,14 +609,14 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			}
 			id, err := strconv.ParseInt(strings.TrimSpace(postID), 10, 64)
 			if err != nil || id <= 0 {
-				return inputerror.Invalid("岗位关联无效")
+				return inputerror.Invalid("user.post_link_invalid")
 			}
 			post, err := dao.AdminPost.Ctx(ctx).TX(tx).Where(do.AdminPost{Id: id, TenantId: tenantId}).Fields("id").LockUpdate().One()
 			if err != nil {
 				return err
 			}
 			if post.IsEmpty() {
-				return inputerror.Invalid("岗位不存在或已删除")
+				return inputerror.Invalid("post.not_found_or_deleted")
 			}
 		}
 		if req.RoleIds != nil {
@@ -656,7 +654,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 		if req.Id > 0 {
 			// 有效期没到或已过也会让账号失效，与停用同样处理。
 			if req.Id == userId && !activeAt(time.Now(), req.Status, req.ValidFrom, req.ValidUntil) {
-				return inputerror.Invalid("不能停用当前登录账号")
+				return inputerror.Invalid("user.disable_self")
 			}
 			if err := checkUserDataScopeAccess(ctx, req.Id); err != nil {
 				return err
@@ -688,11 +686,11 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 				return err
 			}
 			if currentAccess.Id == 0 {
-				return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
+				return inputerror.New(consts.CodeUserNotFound, "user.not_found")
 			}
 			// 缩短有效期会把自己锁在外面，延长等于给自己续期，自己的有效期只能由别人修改。
 			if req.Id == userId && (!sameOptionalGTime(currentAccess.ValidFrom, req.ValidFrom) || !sameOptionalGTime(currentAccess.ValidUntil, req.ValidUntil)) {
-				return inputerror.Invalid("不能修改自己账号的有效期")
+				return inputerror.Invalid("user.validity_self")
 			}
 			for _, check := range []struct {
 				field   string
@@ -759,7 +757,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 					return err
 				}
 				if duplicate > 0 {
-					return gerror.NewCode(gcode.New(consts.CodeUserExists, "", nil), "用户名已存在")
+					return inputerror.New(consts.CodeUserExists, "user.username_exists")
 				}
 			}
 			accountAccessChanged = currentAccess.DeptId != req.DeptId || currentAccess.Username != req.Username ||
@@ -805,7 +803,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 				return err
 			}
 			if count > 0 {
-				return gerror.NewCode(gcode.New(consts.CodeUserExists, "", nil), "用户名已存在")
+				return inputerror.New(consts.CodeUserExists, "user.username_exists")
 			}
 			if err = ValidatePlatformSuperAdminMutationActor(
 				ctx, tenantId, userId, superRoleId, containsInt64(req.RoleIds, superRoleId),
@@ -997,7 +995,7 @@ func platformSuperAdminRoleIdTx(ctx context.Context, tx gdb.TX, tenantId string,
 		return 0, err
 	}
 	if row.Id == 0 {
-		return 0, gerror.NewCode(gcode.New(consts.CodeError, "", nil), "平台超级管理员角色不存在")
+		return 0, inputerror.New(consts.CodeError, "role.super_admin_missing")
 	}
 	return row.Id, nil
 }
@@ -1098,14 +1096,14 @@ func validatePlatformSuperAdminMutationActorTx(
 		return err
 	}
 	if !allowed {
-		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "只有平台超级管理员可以管理超级管理员账号")
+		return inputerror.New(consts.CodeNoPermission, "user.super_admin_manage_only")
 	}
 	return nil
 }
 
 func validateLastPlatformSuperAdmin(currentPermanent, nextPermanent bool, otherPermanentCount int) error {
 	if currentPermanent && !nextPermanent && otherPermanentCount == 0 {
-		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "必须至少保留一个永久有效的平台超级管理员账号")
+		return inputerror.New(consts.CodeNoPermission, "user.super_admin_keep_one")
 	}
 	return nil
 }
@@ -1129,7 +1127,7 @@ func loadUserProtectionState(ctx context.Context, tenantId string, userId int64,
 		return userProtectionState{}, err
 	}
 	if state.Id == 0 {
-		return userProtectionState{}, gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
+		return userProtectionState{}, inputerror.New(consts.CodeUserNotFound, "user.not_found")
 	}
 	return state, nil
 }
@@ -1153,7 +1151,7 @@ func ensureTenantRoleIdsAssignable(ctx context.Context, tenantId string, roleIds
 		allowed = append(allowed, value.Int64())
 	}
 	if !requestedIDsAllowed(roleIds, allowed) {
-		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "存在不可分配的角色")
+		return inputerror.New(consts.CodeNoPermission, "user.roles_not_assignable")
 	}
 	return nil
 }
@@ -1179,7 +1177,7 @@ func (s *sUser) Delete(ctx context.Context, ids []int64) error {
 
 		for _, id := range ids {
 			if id == userId {
-				return inputerror.Invalid("不能删除当前登录账号")
+				return inputerror.Invalid("user.delete_self")
 			}
 			if err := checkUserDataScopeAccess(ctx, id); err != nil {
 				return err
@@ -1242,7 +1240,7 @@ func (s *sUser) Delete(ctx context.Context, ids []int64) error {
 // SetStatus 修改用户状态
 func (s *sUser) SetStatus(ctx context.Context, ids []int64, status int) error {
 	if status != consts.StatusEnabled && status != consts.StatusDisabled {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "用户状态无效")
+		return inputerror.New(consts.CodeParamInvalid, "user.status_invalid")
 	}
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
@@ -1266,7 +1264,7 @@ func (s *sUser) SetStatus(ctx context.Context, ids []int64, status int) error {
 		}
 		for _, id := range ids {
 			if id == userId && status != consts.StatusEnabled {
-				return inputerror.Invalid("不能停用当前登录账号")
+				return inputerror.Invalid("user.disable_self")
 			}
 			if err = checkUserDataScopeAccess(ctx, id); err != nil {
 				return err
@@ -1299,7 +1297,7 @@ func (s *sUser) SetStatus(ctx context.Context, ids []int64, status int) error {
 				return updateErr
 			}
 			if affected, _ := result.RowsAffected(); affected != 1 {
-				return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "用户不存在")
+				return inputerror.New(consts.CodeParamInvalid, "user.not_found")
 			}
 			if status != consts.StatusEnabled {
 				if err = BumpAdminSessionVersionTx(ctx, tx, tenantId, id); err != nil {
@@ -1333,13 +1331,13 @@ func (s *sUser) ResetPassword(ctx context.Context, ids []int64, password string)
 		return err
 	}
 	if len(ids) > resetPasswordMaxTargets {
-		return inputerror.Invalid("一次最多重置 " + strconv.Itoa(resetPasswordMaxTargets) + " 个账号的密码")
+		return inputerror.Invalid("user.reset_password_too_many")
 	}
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
 	if slices.Contains(ids, userId) {
-		return inputerror.Invalid("不能重置自己的密码，请使用修改密码")
+		return inputerror.Invalid("user.reset_password_self")
 	}
 	if err := Auth().ValidatePassword(ctx, password); err != nil {
 		return err
@@ -1411,14 +1409,14 @@ const unassignedDeptId int64 = 0
 // 只有全部数据范围的操作人能设置：否则账号会脱离操作人和上级的部门管辖，只剩全部数据范围的人看得到。负数不是有效部门。
 func ensureAccountDeptAssignableTx(ctx context.Context, tx gdb.TX, tenantId string, deptId int64) error {
 	if deptId < unassignedDeptId {
-		return inputerror.Invalid("所属部门无效")
+		return inputerror.Invalid("user.account_dept_invalid")
 	}
 	if deptId == unassignedDeptId {
 		scope, err := Role().CurrentDataScopeTx(ctx, tx)
 		if err != nil || scope.Scope == DataScopeAll {
 			return err
 		}
-		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "数据范围不是全部数据时，账号必须放进你数据范围内的部门")
+		return inputerror.New(consts.CodeNoPermission, "user.dept_outside_scope")
 	}
 	if err := ensureTenantDeptIdsAssignableTx(ctx, tx, tenantId, []int64{deptId}); err != nil {
 		return err
@@ -1466,7 +1464,7 @@ func setUserDeptTx(ctx context.Context, tx gdb.TX, tenantId string, id, deptId i
 		return err
 	}
 	if current.IsEmpty() {
-		return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
+		return inputerror.New(consts.CodeUserNotFound, "user.not_found")
 	}
 	if current["dept_id"].Int64() == deptId {
 		return nil
@@ -1489,10 +1487,10 @@ func setUserDeptTx(ctx context.Context, tx gdb.TX, tenantId string, id, deptId i
 
 func validateManualUserLock(now time.Time, actorUserId, targetUserId int64, lockedUntil *gtime.Time) error {
 	if actorUserId == targetUserId {
-		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "不能锁定当前登录账号")
+		return inputerror.New(consts.CodeNoPermission, "user.lock_self")
 	}
 	if lockedUntil == nil || !lockedUntil.Time.After(now) {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "锁定截止时间必须晚于当前时间")
+		return inputerror.New(consts.CodeParamInvalid, "user.locked_until_past")
 	}
 	return nil
 }
@@ -1507,7 +1505,7 @@ func ensureLockNotShortenedTx(ctx context.Context, tx gdb.TX, tenantId string, a
 		return err
 	}
 	if current.Id == 0 {
-		return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
+		return inputerror.New(consts.CodeUserNotFound, "user.not_found")
 	}
 	if !adminUserLockedAt(time.Now(), current.LockedUntil) || !lockedUntil.Time.Before(current.LockedUntil.Time) {
 		return nil
@@ -1517,7 +1515,7 @@ func ensureLockNotShortenedTx(ctx context.Context, tx gdb.TX, tenantId string, a
 		return err
 	}
 	if !allowed {
-		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "缩短锁定时间需要解除锁定权限")
+		return inputerror.New(consts.CodeNoPermission, "user.shorten_lock_needs_unlock")
 	}
 	return nil
 }
@@ -1563,7 +1561,7 @@ func (s *sUser) Lock(ctx context.Context, id int64, lockedUntil *gtime.Time) err
 			return err
 		}
 		if affected != 1 {
-			return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
+			return inputerror.New(consts.CodeUserNotFound, "user.not_found")
 		}
 		if err := admins.ensureRemainTx(ctx, tx); err != nil {
 			return err
@@ -1607,7 +1605,7 @@ func (s *sUser) Unlock(ctx context.Context, id int64) error {
 			return err
 		}
 		if affected != 1 {
-			return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
+			return inputerror.New(consts.CodeUserNotFound, "user.not_found")
 		}
 		return nil
 	})
@@ -1652,13 +1650,13 @@ func (s *sUser) ChangePassword(ctx context.Context, oldPassword, newPassword str
 			return err
 		}
 		if user.Id == 0 {
-			return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
+			return inputerror.New(consts.CodeUserNotFound, "user.not_found")
 		}
 		if err := Auth().VerifyPassword(user.Password, oldPassword); err != nil {
 			return err
 		}
 		if oldPassword == newPassword {
-			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "新密码不能与旧密码相同")
+			return inputerror.Invalid("auth.new_password_same")
 		}
 		if err := SetAdminPasswordTx(ctx, tx, tenantId, userId, newPassword, hash, true, do.AdminUser{MustChangePassword: false, UpdatedBy: userId}); err != nil {
 			return err
@@ -1678,7 +1676,7 @@ func EnsureUserQuotaAvailableTx(ctx context.Context, tx gdb.TX, tenantID string,
 		return err
 	}
 	if row.IsEmpty() {
-		return inputerror.Invalid("当前租户不可用")
+		return inputerror.Invalid("user.tenant_unavailable")
 	}
 	return tenantruntime.Service().EnsureQuotaAvailable(ctx, tenantID, "max_users", count)
 }

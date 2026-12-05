@@ -1,0 +1,14 @@
+{
+  "gallery.content_mismatch": "The image content does not match its extension. Upload a real JPG, PNG, WebP, or GIF image.",
+  "gallery.delete_required": "Choose the images to delete.",
+  "gallery.image_required": "Choose an image.",
+  "gallery.name_required": "Enter the image name.",
+  "gallery.name_too_long": "The image name cannot exceed 64 characters.",
+  "gallery.not_editable": "The image does not exist or is a built-in platform image, so it cannot be changed.",
+  "gallery.some_not_editable": "Some images do not exist or are built-in platform images. Refresh and try again.",
+  "gallery.sort_out_of_range": "The sort order must be between 0 and 9999.",
+  "gallery.source_invalid": "The image source is invalid.",
+  "gallery.too_large": "Gallery images cannot exceed 50 MB.",
+  "gallery.type_unsupported": "The gallery only supports JPG, PNG, WebP, and GIF images.",
+  "gallery.upload_required": "Choose an image to upload."
+}

@@ -6,12 +6,11 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/util/gconv"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
@@ -34,7 +33,7 @@ func SyncNoticeRecipients(ctx context.Context, tx gdb.TX, tenantId string, notic
 		resolved = append(resolved, value.Int64())
 	}
 	if targetType == "users" && len(resolved) != len(targetIds) {
-		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "接收用户不存在或已禁用")
+		return nil, inputerror.New(consts.CodeParamInvalid, "notification.recipient_unavailable")
 	}
 
 	existingValues, err := dao.AdminNoticeRecipient.Ctx(ctx).TX(tx).

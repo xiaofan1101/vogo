@@ -16,7 +16,6 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
@@ -25,6 +24,8 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -63,8 +64,9 @@ func SMS() *sSMS {
 	return smsService
 }
 
-func smsInputError(message string) error {
-	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
+// smsInputError 创建短信模块的输入报错；key 是翻译表里的编码（sms.*）。
+func smsInputError(key string, params ...i18n.Params) error {
+	return inputerror.Invalid(key, params...)
 }
 
 // 后台手动发送的额度：同一号码每小时最多 5 条、每天最多 10 条，整个租户每天最多 1000 条。数值沿用会员验证码短信配置的默认值
@@ -87,7 +89,7 @@ func SystemSmsRequestID(kind string, ids ...int64) string {
 
 func ValidateSmsRequestID(requestID string) error {
 	if !smsRequestIDPattern.MatchString(requestID) {
-		return smsInputError("短信发送幂等键格式无效")
+		return smsInputError("sms.request_id_invalid")
 	}
 	return nil
 }
@@ -140,14 +142,14 @@ func (s *sSMS) TemplateSave(ctx context.Context, input *model.SmsTemplateSaveInp
 	input.Name = strings.TrimSpace(input.Name)
 	input.Content = strings.TrimSpace(input.Content)
 	if !smsCodePattern.MatchString(input.Code) || input.Name == "" || input.Content == "" {
-		return 0, smsInputError("短信模板编码、名称或内容无效")
+		return 0, smsInputError("sms.template_input_invalid")
 	}
 	// 新建只认 id=0：负数会走新建分支、用客户端给的主键入库，之后启停、删除都因 ID 无效被拒，记录无法清理。
 	if input.Id < 0 {
-		return 0, smsInputError("短信模板 ID 无效")
+		return 0, smsInputError("sms.template_id_invalid")
 	}
 	if input.Status != consts.StatusEnabled && input.Status != consts.StatusDisabled {
-		return 0, smsInputError("短信模板状态无效")
+		return 0, smsInputError("sms.template_status_invalid")
 	}
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	templateID := input.Id
@@ -165,7 +167,7 @@ func (s *sSMS) TemplateSave(ctx context.Context, input *model.SmsTemplateSaveInp
 			}
 			affected, _ := result.RowsAffected()
 			if affected == 0 {
-				return smsInputError("短信模板不存在")
+				return smsInputError("sms.template_not_found")
 			}
 			return nil
 		}
@@ -198,7 +200,7 @@ func (s *sSMS) TemplateDelete(ctx context.Context, ids []int64) error {
 
 func (s *sSMS) TemplateStatus(ctx context.Context, ids []int64, status int) error {
 	if status != consts.StatusEnabled && status != consts.StatusDisabled {
-		return smsInputError("短信模板状态无效")
+		return smsInputError("sms.template_status_invalid")
 	}
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
@@ -213,7 +215,7 @@ func (s *sSMS) TemplateStatus(ctx context.Context, ids []int64, status int) erro
 		}
 		affected, _ := result.RowsAffected()
 		if affected != int64(len(ids)) {
-			return smsInputError("部分短信模板不存在")
+			return smsInputError("sms.templates_partially_missing")
 		}
 		return nil
 	})
@@ -251,17 +253,17 @@ var smsVariableLinkMarkers = []string{"http://", "https://", "www."}
 // 发出任意正文或冒充第二个签名。
 func ValidateSmsVariableValue(code, value string) error {
 	if len(value) > smsVariableValueMaxBytes {
-		return smsInputError("短信模板变量值过长：" + code)
+		return smsInputError("sms.variable_value_too_long", i18n.Params{"name": code})
 	}
 	for _, char := range value {
 		if unicode.IsControl(char) || unicode.Is(unicode.Cf, char) {
-			return smsInputError("短信模板变量值不能包含换行或控制字符：" + code)
+			return smsInputError("sms.variable_value_control_chars", i18n.Params{"name": code})
 		}
 	}
 	lower := strings.ToLower(value)
 	for _, marker := range smsVariableLinkMarkers {
 		if strings.Contains(lower, marker) {
-			return smsInputError("短信模板变量值不能包含链接，链接请写在模板正文中：" + code)
+			return smsInputError("sms.variable_value_link", i18n.Params{"name": code})
 		}
 	}
 	return nil
@@ -274,7 +276,7 @@ func RenderSmsTemplate(content string, values map[string]string) (string, []stri
 		allowed[code] = struct{}{}
 		value, ok := values[code]
 		if !ok {
-			return "", nil, smsInputError("缺少短信模板变量：" + code)
+			return "", nil, smsInputError("sms.variable_missing", i18n.Params{"name": code})
 		}
 		if err := ValidateSmsVariableValue(code, value); err != nil {
 			return "", nil, err
@@ -282,7 +284,7 @@ func RenderSmsTemplate(content string, values map[string]string) (string, []stri
 	}
 	for code := range values {
 		if _, ok := allowed[code]; !ok {
-			return "", nil, smsInputError("短信参数包含模板未使用的变量：" + code)
+			return "", nil, smsInputError("sms.variable_unused", i18n.Params{"name": code})
 		}
 	}
 	rendered := smsTemplateTokenRegex.ReplaceAllStringFunc(content, func(token string) string {
@@ -290,7 +292,7 @@ func RenderSmsTemplate(content string, values map[string]string) (string, []stri
 		return values[match[1]]
 	})
 	if len([]rune(rendered)) > 1000 {
-		return "", nil, smsInputError("渲染后的短信内容过长")
+		return "", nil, smsInputError("sms.rendered_too_long")
 	}
 	return rendered, variables, nil
 }
@@ -304,7 +306,7 @@ func (s *sSMS) Preview(ctx context.Context, input *model.SmsPreviewInput) (*mode
 			return err
 		}
 		if template.Id == 0 {
-			return smsInputError("短信模板不存在")
+			return smsInputError("sms.template_not_found")
 		}
 		// 没有填的变量在预览里显示为 [变量名]，提示发送时要填。
 		values := copyStringMap(input.Variables)
@@ -354,14 +356,14 @@ func (s *sSMS) SendForNotification(ctx context.Context, input *model.SmsSendInpu
 			return nil, err
 		}
 	} else if !smsSystemRequestIDPattern.MatchString(requestID) {
-		return nil, smsInputError("短信发送幂等键格式无效")
+		return nil, smsInputError("sms.request_id_invalid")
 	}
 	phone := strings.TrimSpace(input.Phone)
 	if err := phonevalidation.ValidateOptionalPhone(phone); err != nil {
 		return nil, err
 	}
 	if phone == "" {
-		return nil, smsInputError("手机号不能为空")
+		return nil, smsInputError("sms.phone_required")
 	}
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	prepared := SmsPreparedSend{LogID: utility.GenID(), RequestID: requestID, Variables: copyStringMap(input.Variables)}
@@ -376,7 +378,7 @@ func (s *sSMS) SendForNotification(ctx context.Context, input *model.SmsSendInpu
 			// 就能从“复用成功”和“被拒”判断该号码是否收过短信。系统发送（通知、会员）的操作人都是 0。
 			if existing.CreatedBy != bizctx.UserID(ctx) ||
 				!smsSendPayloadMatches(existing, input.TemplateId, phoneHash, prepared.Variables) {
-				return smsInputError("短信发送幂等键已被其他请求使用")
+				return smsInputError("sms.request_id_used")
 			}
 			if existing.Status == "sending" && existing.CreatedAt != nil &&
 				existing.CreatedAt.Before(gtime.New(time.Now().Add(-SmsSendingRecoveryAge))) {
@@ -386,7 +388,7 @@ func (s *sSMS) SendForNotification(ctx context.Context, input *model.SmsSendInpu
 				if updateErr != nil {
 					return updateErr
 				}
-				if updateErr = dbmodel.RequireSingleRow(result, "短信发送状态已变化，请重新查询"); updateErr != nil {
+				if updateErr = dbmodel.RequireSingleRow(result, "sms.send_status_changed"); updateErr != nil {
 					return updateErr
 				}
 				existing.Status = "unknown"
@@ -409,7 +411,7 @@ func (s *sSMS) SendForNotification(ctx context.Context, input *model.SmsSendInpu
 			return err
 		}
 		if template.Id == 0 {
-			return smsInputError("短信模板不存在或已停用")
+			return smsInputError("sms.template_unavailable")
 		}
 		rendered, _, err := RenderSmsTemplate(template.Content, prepared.Variables)
 		if err != nil {
@@ -424,7 +426,7 @@ func (s *sSMS) SendForNotification(ctx context.Context, input *model.SmsSendInpu
 				return err
 			}
 			if config.Status != consts.StatusEnabled {
-				return smsInputError("请先在通知中心配置并启用短信渠道")
+				return smsInputError("sms.channel_not_enabled")
 			}
 			if err := notificationchannel.ValidateNotificationChannel(config); err != nil {
 				return err
@@ -459,7 +461,7 @@ func (s *sSMS) SendForNotification(ctx context.Context, input *model.SmsSendInpu
 			return err
 		}
 		if existing.Id == 0 {
-			return smsInputError("短信发送请求冲突，请稍后重试")
+			return smsInputError("sms.send_conflict")
 		}
 		return useExisting(&existing)
 	})
@@ -500,16 +502,16 @@ func (s *sSMS) SendForNotification(ctx context.Context, input *model.SmsSendInpu
 		if err != nil {
 			return err
 		}
-		return dbmodel.RequireSingleRow(result, "短信发送状态已变化，请重新查询")
+		return dbmodel.RequireSingleRow(result, "sms.send_status_changed")
 	})
 	if finishErr != nil {
 		return nil, finishErr
 	}
 	if sendErr != nil {
 		if status == "unknown" {
-			return &model.SmsSendOutput{LogId: prepared.LogID, Status: status}, gerror.NewCode(gcode.CodeInternalError, "短信发送结果未确认，请勿重复提交，请在发送日志中对账")
+			return &model.SmsSendOutput{LogId: prepared.LogID, Status: status}, inputerror.New(gcode.CodeInternalError.Code(), "sms.send_result_unknown")
 		}
-		return &model.SmsSendOutput{LogId: prepared.LogID, Status: status}, gerror.NewCode(gcode.CodeInternalError, "短信发送失败，请在发送日志中查看")
+		return &model.SmsSendOutput{LogId: prepared.LogID, Status: status}, inputerror.New(gcode.CodeInternalError.Code(), "sms.send_failed")
 	}
 	return &model.SmsSendOutput{LogId: prepared.LogID, Status: status}, nil
 }
@@ -542,7 +544,7 @@ func reserveManualSmsQuotaTx(ctx context.Context, tx gdb.TX, tenantID, phoneHash
 			return err
 		}
 		if count >= quota.limit {
-			return smsInputError("短信发送过于频繁，请稍后再试")
+			return smsInputError("sms.too_frequent")
 		}
 	}
 	return nil

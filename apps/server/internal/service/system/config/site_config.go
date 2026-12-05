@@ -28,13 +28,13 @@ var SiteTemplates = []string{"clean", "gradient", "midnight"}
 var runtimeValueValidators = map[string]func(string) error{
 	SiteTemplateKey: func(value string) error {
 		if !slices.Contains(SiteTemplates, value) {
-			return inputerror.Invalid("官网模板无效")
+			return inputerror.Invalid("config.site_template_invalid")
 		}
 		return nil
 	},
 	"system.timezone": func(value string) error {
 		if _, err := time.LoadLocation(value); err != nil {
-			return inputerror.Invalid("配置中的时区无效")
+			return inputerror.Invalid("config.stored_timezone_invalid")
 		}
 		return nil
 	},

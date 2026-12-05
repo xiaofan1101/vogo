@@ -13,7 +13,7 @@ import {
   setFieldPermissionMode,
 } from './field-permission-matrix';
 import FieldResourceNavigation from './field-resource-navigation.vue';
-import { fieldResourceTitle, fieldItemName as name } from './field-resource-titles';
+import { fieldResourceTitle } from './field-resource-titles';
 defineOptions({ name: 'RoleFieldPermissions' });
 const props = defineProps<{
   disabled?: boolean;
@@ -42,7 +42,7 @@ const sourceLabel = (field: RoleApi.FieldPermissionField) =>
     .map((ref) => {
       const resource = props.resources.find((item) => ref.startsWith(item.code + '.'));
       const source = resource?.fields.find((item) => ref === resource.code + '.' + item.code);
-      return resource && source ? `${resourceName(resource)} / ${name(source)}` : ref;
+      return resource && source ? `${resourceName(resource)} / ${source.name}` : ref;
     })
     .join('、');
 const resource = computed(
@@ -59,7 +59,7 @@ const visible = computed(() =>
     (field) =>
       (!sensitive.value || field.sensitive) &&
       (!customized.value || explicit(field)) &&
-      `${name(field)} ${field.code}`.toLowerCase().includes(search.value.trim().toLowerCase()),
+      `${field.name} ${field.code}`.toLowerCase().includes(search.value.trim().toLowerCase()),
   ),
 );
 const selectable = computed(() =>
@@ -172,7 +172,7 @@ function change(codes: string[], mode?: FieldPermissionMode) {
           >
             <a-checkbox
               :checked="selected.includes(field.code)"
-              :aria-label="name(field)"
+              :aria-label="field.name"
               :disabled="disabled || !!field.fixedReason"
               @change="
                 (event: any) =>
@@ -182,7 +182,7 @@ function change(codes: string[], mode?: FieldPermissionMode) {
               "
             />
             <div class="field-name">
-              <strong>{{ name(field) }}</strong><code>{{ field.code }}</code>
+              <strong>{{ field.name }}</strong><code>{{ field.code }}</code>
             </div>
             <span class="field-nature"><a-tag :color="field.sensitive ? 'orange' : undefined">{{
                 text(field.fixedReason ? 'fixed' : field.sensitive ? 'sensitive' : 'normal')

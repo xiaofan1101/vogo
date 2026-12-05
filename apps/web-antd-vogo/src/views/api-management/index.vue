@@ -6,7 +6,6 @@ import { useRoute } from 'vue-router';
 
 import { useAccess } from '@vben/access';
 import { IconifyIcon } from '@vben/icons';
-import { preferences } from '@vben/preferences';
 
 import { message, Modal } from 'ant-design-vue';
 import dayjs from 'dayjs';
@@ -92,10 +91,8 @@ const rows = computed(() => {
       (statusFilter.value === undefined || row.status === statusFilter.value),
   );
 });
-// 接口分类来自代码目录里的所属服务，英文界面优先显示英文服务名。
-const serviceName = (api: APIRegistration) =>
-  (preferences.app.locale === 'en-US' ? api.serviceNameEn || api.serviceName : api.serviceName) ||
-  api.service;
+// 接口分类和接口名称由服务端按界面语言翻译或选好；没有服务名时显示服务编码。
+const serviceName = (api: APIRegistration) => api.serviceName || api.service;
 const apiColumns = computed(() => [
   { title: t('api'), key: 'name', width: 240 },
   { title: t('route'), key: 'route', width: 360 },
@@ -144,7 +141,7 @@ const availableAPIs = computed(() =>
 const codeName = (code: string) => {
   const item = apis.value.find((api) => api.code === code);
   if (item) {
-    apiForm.name = item.name;
+    apiForm.name = item.nameZh;
     apiForm.nameEn = item.nameEn;
   }
 };
@@ -162,8 +159,10 @@ async function edit(record?: APIRegistration | APIToken) {
         status: 2,
         remark: '',
       },
-      record && 'registered' in record && !record.registered
-        ? { code: record.code, name: record.name, nameEn: record.nameEn }
+      record && 'registered' in record
+        ? record.registered
+          ? { ...record, name: record.nameZh }
+          : { code: record.code, name: record.nameZh, nameEn: record.nameEn }
         : (record ?? {}),
     );
   else {

@@ -127,24 +127,24 @@ func (s *sStorageConfig) StartMigration(ctx context.Context, sourceId, targetId 
 		return 0, err
 	}
 	if sourceId == targetId {
-		return 0, inputerror.Invalid("请选择另一个存储配置作为迁移目标")
+		return 0, inputerror.Invalid("storage.migration_target_same")
 	}
 	source, err := loadStorageConfig(ctx, sourceId)
 	if err != nil {
 		return 0, err
 	}
 	if source.IsDefault {
-		return 0, inputerror.Invalid("新上传仍写入默认配置，请先把其他配置设为默认再迁移")
+		return 0, inputerror.Invalid("storage.migration_source_is_default")
 	}
 	target, err := loadStorageConfig(ctx, targetId)
 	if err != nil {
 		return 0, err
 	}
 	if target.Status != consts.StatusEnabled {
-		return 0, inputerror.Invalid("迁移目标必须是启用的存储配置")
+		return 0, inputerror.Invalid("storage.migration_target_disabled")
 	}
 	if sameObjectStore(source, target) {
-		return 0, inputerror.Invalid("迁移目标与源配置是同一个存储位置，请选择其他存储")
+		return 0, inputerror.Invalid("storage.migration_same_location")
 	}
 	if err := probeStorage(ctx, target); err != nil {
 		return 0, storageConnectivityError(ctx, err)
@@ -154,7 +154,7 @@ func (s *sStorageConfig) StartMigration(ctx context.Context, sourceId, targetId 
 		return 0, err
 	}
 	if total == 0 {
-		return 0, inputerror.Invalid("该存储配置下没有需要迁移的文件")
+		return 0, inputerror.Invalid("storage.migration_nothing")
 	}
 	id := utility.GenID()
 	// 目标随迁移开始标为已使用，之后不能删除或修改存储位置。
@@ -169,7 +169,7 @@ func (s *sStorageConfig) StartMigration(ctx context.Context, sourceId, targetId 
 	})
 	var pqErr *pq.Error
 	if errors.As(err, &pqErr) && string(pqErr.Code) == "23505" && pqErr.Constraint == storageMigrationRunningUniq {
-		return 0, inputerror.Invalid("已有存储迁移正在进行，请等待完成")
+		return 0, inputerror.Invalid("storage.migration_running")
 	}
 	return id, err
 }
@@ -255,7 +255,7 @@ func (s *sStorageConfig) StopMigration(ctx context.Context, id int64) error {
 		return err
 	}
 	if affected, _ := result.RowsAffected(); affected != 1 {
-		return inputerror.Invalid("迁移已结束或不存在")
+		return inputerror.Invalid("storage.migration_not_running")
 	}
 	return nil
 }
@@ -505,7 +505,7 @@ func repointAttachmentTx(ctx context.Context, tx gdb.TX, tenantId string, source
 	}
 	for _, row := range queue {
 		if row["status"].String() != AttachmentQueueStatusDone || row["purge_requested"].Bool() {
-			return inputerror.Invalid("文件在迁移期间进入删除流程，已跳过")
+			return inputerror.Invalid("storage.migration_file_deleting")
 		}
 	}
 	result, err := dao.SysAttachment.Ctx(ctx).TX(tx).Unscoped().
@@ -515,7 +515,7 @@ func repointAttachmentTx(ctx context.Context, tx gdb.TX, tenantId string, source
 		return err
 	}
 	if affected, _ := result.RowsAffected(); affected != 1 {
-		return inputerror.Invalid("附件在迁移期间被修改，已跳过")
+		return inputerror.Invalid("storage.migration_file_changed")
 	}
 	if _, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Data(do.SysAttachmentDeleteQueue{
 		Id: utility.GenID(), TenantId: tenantId, AttachmentId: id, Driver: locator.Driver, Path: locator.Path,

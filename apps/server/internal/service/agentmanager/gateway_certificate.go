@@ -140,38 +140,38 @@ func parseGatewayCertificatePair(certificatePEM, privateKeyPEM string) (*tls.Cer
 	certificatePEM = strings.TrimSpace(certificatePEM)
 	privateKeyPEM = strings.TrimSpace(privateKeyPEM)
 	if certificatePEM == "" || privateKeyPEM == "" {
-		return nil, nil, adminInputError("Agent Gateway 服务端证书和私钥不能为空")
+		return nil, nil, adminInputError("agent.gateway_certificate_and_key_required")
 	}
 	pair, err := tls.X509KeyPair([]byte(certificatePEM), []byte(privateKeyPEM))
 	if err != nil {
-		return nil, nil, publicInputWrap("Agent Gateway 服务端证书与私钥不匹配或 PEM 格式无效", err)
+		return nil, nil, publicInputWrap("agent.gateway_key_pair_invalid", err)
 	}
 	if len(pair.Certificate) < 2 {
-		return nil, nil, adminInputError("Agent Gateway 服务端证书必须包含从叶子证书到根 CA 的完整证书链")
+		return nil, nil, adminInputError("agent.gateway_chain_incomplete")
 	}
 	certificates := make([]*x509.Certificate, 0, len(pair.Certificate))
 	for _, raw := range pair.Certificate {
 		certificate, parseErr := x509.ParseCertificate(raw)
 		if parseErr != nil {
-			return nil, nil, publicInputWrap("Agent Gateway 服务端证书链无法解析", parseErr)
+			return nil, nil, publicInputWrap("agent.gateway_chain_unparsable", parseErr)
 		}
 		certificates = append(certificates, certificate)
 	}
 	leaf := certificates[0]
 	now := time.Now().UTC()
 	if now.Before(leaf.NotBefore) || !now.Before(leaf.NotAfter) {
-		return nil, nil, adminInputError("Agent Gateway 服务端证书尚未生效或已过期")
+		return nil, nil, adminInputError("agent.gateway_certificate_not_current")
 	}
 	if len(leaf.ExtKeyUsage) > 0 && !gatewayCertificateAllowsServerAuth(leaf.ExtKeyUsage) {
-		return nil, nil, adminInputError("Agent Gateway 证书不允许用于 TLS Server Authentication")
+		return nil, nil, adminInputError("agent.gateway_certificate_usage_invalid")
 	}
 	root := certificates[len(certificates)-1]
 	if !root.IsCA || !root.BasicConstraintsValid || root.CheckSignatureFrom(root) != nil {
-		return nil, nil, adminInputError("Agent Gateway fullchain 的最后一张证书必须是有效的自签根 CA")
+		return nil, nil, adminInputError("agent.gateway_chain_root_invalid")
 	}
 	for index := 0; index < len(certificates)-1; index++ {
 		if err = certificates[index].CheckSignatureFrom(certificates[index+1]); err != nil {
-			return nil, nil, publicInputWrap("Agent Gateway fullchain 不是按叶子证书到根 CA 的顺序组成", err)
+			return nil, nil, publicInputWrap("agent.gateway_chain_order_invalid", err)
 		}
 	}
 	roots := x509.NewCertPool()
@@ -184,7 +184,7 @@ func parseGatewayCertificatePair(certificatePEM, privateKeyPEM string) (*tls.Cer
 		Roots: roots, Intermediates: intermediates, CurrentTime: now,
 		KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
 	}); err != nil {
-		return nil, nil, publicInputWrap("Agent Gateway fullchain 无法完成 Server Authentication 验证", err)
+		return nil, nil, publicInputWrap("agent.gateway_chain_verification_failed", err)
 	}
 	pair.Leaf = leaf
 	return &pair, leaf, nil

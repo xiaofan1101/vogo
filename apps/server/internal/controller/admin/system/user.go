@@ -3,12 +3,11 @@ package system
 import (
 	"context"
 
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	v1 "vogo/api/admin/system"
 	"vogo/internal/consts"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	systemservice "vogo/internal/service/system"
 )
@@ -81,7 +80,7 @@ func (c *cUser) Unlock(ctx context.Context, req *v1.UserUnlockReq) (res *v1.User
 
 func (c *cUser) ImportCSV(ctx context.Context, req *v1.UserCSVImportReq) (*v1.UserCSVImportRes, error) {
 	if req.File == nil {
-		return nil, gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "请选择 CSV 文件")
+		return nil, inputerror.New(consts.CodeParamMissing, "user.import_file_required")
 	}
 	file, err := req.File.Open()
 	if err != nil {

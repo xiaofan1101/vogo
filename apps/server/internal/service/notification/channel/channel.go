@@ -19,32 +19,32 @@ import (
 
 func ValidateNotificationChannel(in model.NotificationChannelInput) error {
 	if in.Status != 1 && in.Status != 2 {
-		return inputerror.Invalid("渠道状态无效")
+		return inputerror.Invalid("notification.channel_status_invalid")
 	}
 	switch in.Channel {
 	case "email":
 		if in.Host == "" || strings.ContainsAny(in.Host, "/\r\n\t ") || in.Port < 1 || in.Port > 65535 || (in.TLSMode != "tls" && in.TLSMode != "starttls") {
-			return inputerror.Invalid("请填写有效的 SMTP 主机、端口与 TLS 模式")
+			return inputerror.Invalid("notification.smtp_server_invalid")
 		}
 		if err := notification.ValidateReceiver("email", in.From); err != nil {
-			return inputerror.Invalid("发件邮箱无效")
+			return inputerror.Invalid("notification.smtp_from_invalid")
 		}
 		if strings.ContainsAny(in.Username, "\r\n") {
-			return inputerror.Invalid("SMTP 用户名无效")
+			return inputerror.Invalid("notification.smtp_username_invalid")
 		}
 	case "sms":
 		if err := validateSMSChannel(in); err != nil {
-			return inputerror.Invalid(err.Error())
+			return err
 		}
 	case "telegram", "lark", "wecom", "dingtalk", "webhook":
 		if strings.TrimSpace(in.TargetName) == "" {
-			return inputerror.Invalid("请填写共享接收目标名称")
+			return inputerror.Invalid("notification.target_name_required")
 		}
 		if err := notification.ValidateBotConfig(NotificationBotConfig(in)); err != nil {
-			return inputerror.Invalid(err.Error())
+			return err
 		}
 	default:
-		return inputerror.Invalid("不支持的通知渠道")
+		return inputerror.Invalid("notification.channel_unsupported")
 	}
 	return nil
 }

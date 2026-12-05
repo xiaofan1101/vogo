@@ -21,7 +21,7 @@ func EnsureAttachmentQuotaAvailableTx(ctx context.Context, tx gdb.TX, tenantID s
 		return err
 	}
 	if tenant.IsEmpty() {
-		return inputerror.Invalid("当前租户不可用")
+		return inputerror.Invalid("attachment.tenant_unavailable")
 	}
 	return tenantruntime.Service().EnsureQuotaAvailable(ctx, tenantID, "max_storage", bytesToMegabytes(size))
 }
@@ -53,7 +53,7 @@ func validateAttachmentPublicReferencesTx(ctx context.Context, tx gdb.TX, id int
 			return err
 		}
 		if !found.IsEmpty() {
-			return inputerror.Invalid("文件仍被合同或发票引用")
+			return inputerror.Invalid("attachment.referenced")
 		}
 	}
 	return nil
@@ -69,10 +69,10 @@ func RequestAttachmentPurgeTx(ctx context.Context, tx gdb.TX, id int64) error {
 		return err
 	}
 	if row.IsEmpty() {
-		return inputerror.Invalid("缺少文件清理定位信息，不能请求永久删除")
+		return inputerror.Invalid("attachment.purge_locator_missing")
 	}
 	if _, err := AttachmentLocatorFromSnapshot(row["url"].String(), row["driver"].String(), row["path"].String()); err != nil {
-		return inputerror.Invalid("文件定位快照无效")
+		return inputerror.Invalid("attachment.file_locator_invalid")
 	}
 	if row["purge_requested"].Bool() && (row["status"].String() == attachmentQueueStatusPending || row["status"].String() == attachmentQueueStatusProcessing) {
 		return nil
@@ -103,7 +103,7 @@ func finalizeAttachmentPurgeTx(ctx context.Context, tx gdb.TX, tenantID string, 
 		return err
 	}
 	if !state.IsEmpty() && state["deleted_at"].IsNil() {
-		return inputerror.Invalid("附件状态已变化，不能清除定位快照")
+		return inputerror.Invalid("attachment.state_changed")
 	}
 	root := dao.SysAttachment.Ctx(ctx).TX(tx).Unscoped().Where(do.SysAttachment{TenantId: tenantID, Id: id}).WhereNotNull("deleted_at")
 	if _, err := root.Delete(); err != nil {

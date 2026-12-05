@@ -1,0 +1,21 @@
+{
+  "dept.capacity_reached": "租户部门数已达上限 {max} 个，请删除不再使用的部门后再试",
+  "dept.delete_ids_required": "请选择要删除的部门",
+  "dept.has_local_people": "部门仍有本地人员，请先调整人员归属",
+  "dept.has_source_links": "部门仍有来源映射或有效任职，请先调整归属后再删除",
+  "dept.ids_required": "请选择部门",
+  "dept.leader_not_found": "负责人不存在或已删除",
+  "dept.move_into_self": "不能将部门移到自身或下级部门",
+  "dept.name_required": "部门名称不能为空",
+  "dept.name_too_long": "部门名称不能超过64个字符",
+  "dept.not_found": "部门不存在",
+  "dept.not_found_or_deleted": "部门不存在或已删除",
+  "dept.parent_invalid": "上级部门无效",
+  "dept.parent_not_found": "上级部门不存在",
+  "dept.some_not_found": "部分部门不存在",
+  "dept.status_changed": "部门状态已变化",
+  "dept.status_invalid": "部门状态无效",
+  "dept.synced_from_identity_source": "此部门由身份源同步，请在来源系统维护组织结构",
+  "dept.top_level_requires_all": "只有全部数据权限可以新建顶级部门或把部门移到顶级",
+  "dept.user_is_leader": "用户仍是部门负责人，请先更换部门负责人"
+}

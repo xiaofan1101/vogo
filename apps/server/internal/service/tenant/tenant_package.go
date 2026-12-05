@@ -122,7 +122,7 @@ func (s *sTenantPackage) Detail(ctx context.Context, id string) (*model.TenantPa
 		return nil, err
 	}
 	if result.Id == "" {
-		return nil, inputerror.Invalid("套餐不存在")
+		return nil, inputerror.Invalid("tenant.package_not_found")
 	}
 	// 解析 menu_ids JSON
 	if result.MenuIds == nil {
@@ -217,14 +217,14 @@ func deleteTenantPackage(ctx context.Context, id string, userId int64) error {
 			return err
 		}
 		if locked.IsEmpty() {
-			return inputerror.Invalid("套餐不存在或已删除")
+			return inputerror.Invalid("tenant.package_not_found_or_deleted")
 		}
 		tenants, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Unscoped().Where(do.Tenant{PackageId: id}).WhereNot("archive_status", "purged").Count()
 		if err != nil {
 			return err
 		}
 		if tenants > 0 {
-			return inputerror.Invalid("套餐下还有租户（含已删除未清除的租户），无法删除")
+			return inputerror.Invalid("tenant.package_has_tenants")
 		}
 		pending, err := dbmodel.PublicTX(ctx, tx, dao.TenantOrder).
 			Where(do.TenantOrder{PackageId: id, Status: consts.TenantOrderStatusPending}).WhereNull("deleted_at").
@@ -233,7 +233,7 @@ func deleteTenantPackage(ctx context.Context, id string, userId int64) error {
 			return err
 		}
 		if pending > 0 {
-			return inputerror.Invalid("套餐还有待支付的订单，无法删除")
+			return inputerror.Invalid("tenant.package_has_pending_orders")
 		}
 		if _, err = dbmodel.PublicTX(ctx, tx, dao.TenantPackage).Where(do.TenantPackage{Id: id}).Data(do.TenantPackage{DeletedBy: userId}).Update(); err != nil {
 			return err
@@ -246,7 +246,7 @@ func deleteTenantPackage(ctx context.Context, id string, userId int64) error {
 // SetStatus 修改套餐状态
 func (s *sTenantPackage) SetStatus(ctx context.Context, ids []string, status int) error {
 	if status != consts.StatusEnabled && status != consts.StatusDisabled {
-		return inputerror.Invalid("套餐状态无效")
+		return inputerror.Invalid("tenant.package_status_invalid")
 	}
 	ids, err := batchids.NormalizeStrings(ids)
 	if err != nil {
@@ -263,7 +263,7 @@ func (s *sTenantPackage) SetStatus(ctx context.Context, ids []string, status int
 			return err
 		}
 		if count > 0 {
-			return inputerror.Invalid("套餐下存在启用中的租户，请先处理后再停用")
+			return inputerror.Invalid("tenant.package_has_enabled_tenants")
 		}
 	}
 
@@ -275,7 +275,7 @@ func (s *sTenantPackage) SetStatus(ctx context.Context, ids []string, status int
 		return err
 	}
 	if affected, _ := result.RowsAffected(); affected != int64(len(ids)) {
-		return inputerror.Invalid("部分套餐不存在")
+		return inputerror.Invalid("tenant.packages_partially_missing")
 	}
 	for _, id := range ids {
 		_ = systemservice.Audit().RecordPlatform(ctx, "tenant_package", "status", id, nil, map[string]interface{}{"status": status})

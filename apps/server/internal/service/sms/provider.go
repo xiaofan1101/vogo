@@ -49,14 +49,14 @@ func ValidateSmsProviderSend(provider, providerTemplateID, signature, phone stri
 		return nil
 	case notificationchannel.SMSProviderAliyun:
 		if strings.TrimSpace(providerTemplateID) == "" || strings.TrimSpace(signature) == "" {
-			return smsInputError("阿里云短信需要在模板中填写模板 CODE 和已审核的签名名称")
+			return smsInputError("sms.aliyun_template_required")
 		}
 	case notificationchannel.SMSProviderTencent:
 		if strings.TrimSpace(providerTemplateID) == "" {
-			return smsInputError("腾讯云短信需要在模板中填写模板 ID")
+			return smsInputError("sms.tencent_template_required")
 		}
 	default:
-		return smsInputError("请先在通知中心选择短信服务商")
+		return smsInputError("sms.provider_required")
 	}
 	_, err := smsE164Phone(phone)
 	return err
@@ -76,7 +76,7 @@ func smsE164Phone(phone string) (string, error) {
 		candidate = "+86" + digits
 	}
 	if !smsE164Pattern.MatchString(candidate) {
-		return "", smsInputError("手机号需带国家或地区区号，例如 +8613800000000")
+		return "", smsInputError("sms.phone_country_code_required")
 	}
 	return candidate, nil
 }

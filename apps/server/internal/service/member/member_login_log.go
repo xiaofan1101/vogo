@@ -20,19 +20,19 @@ import (
 
 // 会员登录日志里的说明：待二次验证和二次验证码错误不是完成的登录；二次验证码错误与密码错误一样计入失败锁定。
 const (
-	memberMfaPendingMessage = "身份已验证，待二次验证"
-	memberMfaFailureMessage = "二次验证码错误"
+	memberMfaPendingKey = "member.login_mfa_pending"
+	memberMfaFailureKey = "member.login_mfa_code_wrong"
 )
 
-// memberLoginSuccessMessage 按登录方式写登录成功的说明。
-func memberLoginSuccessMessage(method string) string {
+// memberLoginSuccessKey 按登录方式写登录成功的说明。
+func memberLoginSuccessKey(method string) string {
 	switch method {
 	case "sms":
-		return "短信登录成功"
+		return "member.login_succeeded_sms"
 	case "social":
-		return "第三方登录成功"
+		return "member.login_succeeded_social"
 	default:
-		return "登录成功"
+		return "member.login_succeeded"
 	}
 }
 

@@ -1,6 +1,7 @@
 package agentmanager
 
 import (
+	"context"
 	"errors"
 	"go/ast"
 	"go/parser"
@@ -12,7 +13,10 @@ import (
 
 	"github.com/gogf/gf/v2/errors/gerror"
 
+	"vogo/internal/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 )
 
 func TestClientSafeHelpersNeverExposeRawErrorMessages(t *testing.T) {
@@ -78,7 +82,7 @@ func containsRawErrorMessage(node ast.Node) bool {
 
 func TestAdminInputWrapKeepsSafeMessageAndDiagnosticCause(t *testing.T) {
 	cause := errors.New("KMS AccessDenied requestId=req-1 secret=must-not-reach-client")
-	err := adminInputWrap("云 KMS 认证配置无效", cause)
+	err := adminInputWrap("agent.kms_auth_invalid", cause)
 	if gerror.Code(err).Code() != consts.CodeParamInvalid {
 		t.Fatalf("coded input error lost parameter code: %v", err)
 	}
@@ -88,6 +92,55 @@ func TestAdminInputWrapKeepsSafeMessageAndDiagnosticCause(t *testing.T) {
 	if !errors.Is(err, cause) {
 		t.Fatal("wrapped diagnostic cause was lost")
 	}
+	reason, message, ok := inputerror.ClientText(englishContext(), err)
+	if !ok || reason != "agent.kms_auth_invalid" || message != "The cloud KMS authentication settings are invalid." {
+		t.Fatalf("admin error was not translated for the request language: %q %q %v", reason, message, ok)
+	}
+}
+
+// 带参数的提示：ID 名称按同一语言翻译后代入；服务器日志和 Agent 通道里是中文。
+func TestInvalidIDErrorsTranslateTheIDName(t *testing.T) {
+	_, err := parsePositiveID("not-a-number", "agent.name_execution_id")
+	if current := gerror.Current(err); current == nil || current.Error() != "执行记录 ID 无效" {
+		t.Fatalf("default language message = %v", err)
+	}
+	reason, message, ok := inputerror.ClientText(englishContext(), err)
+	if !ok || reason != "agent.id_invalid" || message != "Execution ID is invalid." {
+		t.Fatalf("ClientText = %q %q %v", reason, message, ok)
+	}
+	if wire := safeWireError(err); wire.Message != "执行记录 ID 无效" || strings.Contains(wire.Message, "not-a-number") {
+		t.Fatalf("Agent wire message = %#v", wire)
+	}
+	_, message, _ = inputerror.ClientText(englishContext(), ensurePositiveID(0, "agent.name_node_id"))
+	if message != "Agent node ID is invalid." {
+		t.Fatalf("node ID message = %q", message)
+	}
+}
+
+// 安装包未就绪的每种原因都有登记的提示，没有登记的原因用通用提示。
+func TestPackageReadinessReasonsHaveRegisteredMessages(t *testing.T) {
+	for _, reason := range []string{
+		packageReasonConfigurationNotFound, packageReasonConfigurationDisabled, packageReasonEnvironmentUnavailable,
+		packageReasonCertificateAuthorityMissing, packageReasonCertificateAuthorityUnavailable,
+		packageReasonCertificatePrivateKeyUnavailable, packageReasonNoAvailableTarget,
+	} {
+		key := packageReadinessErrorKeys[reason]
+		if !i18n.Has(key) {
+			t.Fatalf("readiness reason %s has no registered message: %q", reason, key)
+		}
+		if got, _, _ := inputerror.ClientText(englishContext(), packageReadinessError([]string{reason})); got != key {
+			t.Fatalf("readiness reason %s returned %q", reason, got)
+		}
+	}
+	for _, reasons := range [][]string{nil, {packageReasonTemplateMissing}} {
+		if got, _, _ := inputerror.ClientText(englishContext(), packageReadinessError(reasons)); got != "agent.package_not_ready" {
+			t.Fatalf("reasons %v returned %q", reasons, got)
+		}
+	}
+}
+
+func englishContext() context.Context {
+	return bizctx.WithValues(context.Background(), bizctx.Values{Language: string(i18n.EnUS)})
 }
 
 func TestInfrastructureFailuresRemainGenericOnAgentWire(t *testing.T) {

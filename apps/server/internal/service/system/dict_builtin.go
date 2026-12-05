@@ -11,6 +11,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/tenancy"
@@ -51,7 +52,7 @@ func isBuiltinDictTypeTx(ctx context.Context, tx gdb.TX, tenant, dictType string
 // 租户因此不能用同编码字典覆盖它们、绕开内置字典的限制改值或停用。
 func ensureDictTypeCodeAllowed(tenant, dictType string) error {
 	if tenant != consts.DefaultTenantId && strings.HasPrefix(dictType, platformDictTypePrefix) {
-		return inputerror.Invalid(platformDictTypePrefix + " 开头的编码留给平台字典，请换一个编码")
+		return inputerror.Invalid("dict.platform_prefix_reserved", i18n.Params{"prefix": platformDictTypePrefix})
 	}
 	return nil
 }
@@ -65,7 +66,7 @@ func ensureDictItemsNotBuiltinTx(ctx context.Context, tx gdb.TX, tenant string, 
 		return err
 	}
 	if count > 0 {
-		return inputerror.Invalid("系统内置字典的字典项不能删除或停用")
+		return inputerror.Invalid("dict.builtin_item_locked")
 	}
 	return nil
 }
@@ -95,21 +96,21 @@ func ensureBuiltinDictItemEditTx(ctx context.Context, tx gdb.TX, tenant string, 
 		return nil
 	}
 	if id == 0 {
-		return inputerror.Invalid("系统内置字典不能新增字典项")
+		return inputerror.Invalid("dict.builtin_cannot_add_item")
 	}
 	if current.DictType != dictType || current.Value != value || status != consts.StatusEnabled {
-		return inputerror.Invalid("系统内置字典的字典项只能修改显示名称、排序和样式")
+		return inputerror.Invalid("dict.builtin_item_edit_limited")
 	}
 	return nil
 }
 
-// requireAllRowsAffected 更新的行数少于请求的记录数时，说明有记录已被删除，提示刷新而不是假装成功。
-func requireAllRowsAffected(result sql.Result, err error, want int, message string) error {
+// requireAllRowsAffected 更新的行数少于请求的记录数时，说明有记录已被删除，提示刷新而不是假装成功；key 是翻译表里的编码。
+func requireAllRowsAffected(result sql.Result, err error, want int, key string) error {
 	if err != nil {
 		return err
 	}
 	if affected, _ := result.RowsAffected(); affected != int64(want) {
-		return inputerror.Invalid(message)
+		return inputerror.Invalid(key)
 	}
 	return nil
 }

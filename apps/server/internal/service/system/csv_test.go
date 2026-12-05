@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/gogf/gf/v2/errors/gcode"
 	"io"
 	"os"
 	"path/filepath"
@@ -14,9 +13,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gogf/gf/v2/errors/gcode"
+
 	"github.com/gogf/gf/v2/errors/gerror"
 
+	"vogo/internal/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/i18n"
 	"vogo/internal/model"
 )
 
@@ -340,10 +343,31 @@ func TestParseCSVOptionalTime(t *testing.T) {
 func TestCSVImportKeepsEveryFailure(t *testing.T) {
 	result := model.CSVImportResult{Errors: []string{}}
 	for line := 2; line < 72; line++ {
-		AppendCSVImportFailure(&result, line, fmt.Errorf("invalid"))
+		AppendCSVImportFailure(context.Background(), &result, line, fmt.Errorf("invalid"))
 	}
 	if result.Failed != 70 || len(result.Errors) != 70 {
 		t.Fatalf("every failed row must be reported, got failed=%d errors=%d", result.Failed, len(result.Errors))
+	}
+}
+
+// 导入报告按请求语言显示：「第 N 行」和按编码创建的原因都翻译；写入时的业务报错保留编码，不带内层细节。
+func TestCSVImportReportUsesTheRequestLanguage(t *testing.T) {
+	english := bizctx.WithValues(context.Background(), bizctx.Values{Language: string(i18n.EnUS)})
+	result := model.CSVImportResult{Errors: []string{}}
+	_, statusErr := ParseCSVStatus("0", 1)
+	AppendCSVImportFailure(english, &result, 3, statusErr)
+	business := gerror.WrapCode(gcode.New(consts.CodeParamInvalid, "export.csv_status_invalid", nil), errors.New("inner detail"), "状态只能是 1 或 2")
+	AppendCSVImportFailure(english, &result, 4, SafeCSVWriteError(english, business))
+	AppendCSVImportFailure(english, &result, 5, SafeCSVWriteError(english, errors.New("pq: value too long")))
+	AppendCSVImportFailure(context.Background(), &result, 6, statusErr)
+	want := []string{
+		"Row 3: The status must be 1 or 2.",
+		"Row 4: The status must be 1 or 2.",
+		"Row 5: The row could not be saved.",
+		"第 6 行: 状态只能是 1 或 2",
+	}
+	if !slices.Equal(result.Errors, want) {
+		t.Fatalf("import report = %q, want %q", result.Errors, want)
 	}
 }
 

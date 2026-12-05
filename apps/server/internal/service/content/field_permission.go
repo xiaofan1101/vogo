@@ -4,13 +4,12 @@ import (
 	"context"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	contentschema "vogo/internal/service/content/schema"
 	systemservice "vogo/internal/service/system"
@@ -36,7 +35,7 @@ func validateArticleRecordTx(ctx context.Context, tx gdb.TX, tenantID string, id
 		return err
 	}
 	if count != 1 {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "文章不存在")
+		return inputerror.New(consts.CodeParamInvalid, "content.article_not_found")
 	}
 	return checkArticleDataScopeTx(ctx, tx, id)
 }

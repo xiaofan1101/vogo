@@ -113,10 +113,10 @@ func (s *Service) AlertEventRetry(ctx context.Context, id int64) error {
 		return err
 	}
 	if event.Id == 0 {
-		return permissionError("告警投递记录不存在或无权访问")
+		return permissionError("job.alert_event_not_found_or_forbidden")
 	}
 	if event.Status != alertStatusFailed {
-		return businessError("仅失败的告警投递可以重试")
+		return businessError("job.alert_event_retry_failed_only")
 	}
 	// 重试要求规则仍在、仍启用、在操作人的规则管理范围内，且接收人还在规则里：删除、停用规则或移除接收人后旧事件不再外发。
 	rule, err := ensureAlertRuleAccess(ctx, event.RuleId)
@@ -124,14 +124,14 @@ func (s *Service) AlertEventRetry(ctx context.Context, id int64) error {
 		return err
 	}
 	if rule.Status != jobmodel.StatusEnabled {
-		return businessError("告警规则已停用，不能重试")
+		return businessError("job.alert_rule_disabled_cannot_retry")
 	}
 	targets, err := alertRuleTargets(ctx, *rule)
 	if err != nil {
 		return err
 	}
 	if event.Channel != targets.Channel || !slices.Contains(targets.Fingerprints, event.Fingerprint) {
-		return businessError("接收人已不在告警规则中，不能重试")
+		return businessError("job.alert_receiver_removed_cannot_retry")
 	}
 	result, err := dao.JobAlertEvent.Ctx(ctx).
 		Where(do.JobAlertEvent{Id: id, TenantId: tenantId, Status: alertStatusFailed}).
@@ -140,7 +140,7 @@ func (s *Service) AlertEventRetry(ctx context.Context, id int64) error {
 		return err
 	}
 	if affected, _ := result.RowsAffected(); affected != 1 {
-		return businessError("告警投递状态已变化，请刷新后重试")
+		return businessError("job.alert_event_status_changed")
 	}
 	return nil
 }
@@ -163,10 +163,10 @@ func (s *Service) AlertEventCancel(ctx context.Context, id int64) error {
 		return err
 	}
 	if event.Id == 0 {
-		return permissionError("告警投递记录不存在或无权访问")
+		return permissionError("job.alert_event_not_found_or_forbidden")
 	}
 	if event.Status != alertStatusQueued && event.Status != alertStatusSending {
-		return businessError("仅待发送或发送中的告警投递可以取消")
+		return businessError("job.alert_event_cancel_pending_only")
 	}
 	result, err := dao.JobAlertEvent.Ctx(ctx).
 		Where(do.JobAlertEvent{Id: id, TenantId: tenantId}).WhereIn("status", []string{alertStatusQueued, alertStatusSending}).
@@ -175,7 +175,7 @@ func (s *Service) AlertEventCancel(ctx context.Context, id int64) error {
 		return err
 	}
 	if affected, _ := result.RowsAffected(); affected != 1 {
-		return businessError("告警投递状态已变化，请刷新后重试")
+		return businessError("job.alert_event_status_changed")
 	}
 	return nil
 }

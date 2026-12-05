@@ -10,8 +10,6 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/lib/pq"
@@ -20,6 +18,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemservice "vogo/internal/service/system"
@@ -40,8 +39,8 @@ const (
 	tenantDataExportDefaultRetention   = 7
 	tenantDataExportMaxRetention       = 90
 	tenantDataExportUnfinishedIndex    = "uk_tenant_data_export_unfinished"
-	tenantDataExportUnfinishedMessage  = "已有进行中的数据导出，请等它完成后再导出"
-	tenantDataExportHiddenFieldMessage = "当前角色有隐藏字段，不能导出或下载全部数据；请先在角色的字段权限里把所有字段设为可见"
+	tenantDataExportUnfinishedKey  = "backup.data_export_in_progress"
+	tenantDataExportHiddenFieldKey = "backup.data_export_hidden_fields"
 )
 
 type sTenantDataExport struct{}
@@ -78,7 +77,7 @@ func tenantDataExportPath(root, tenantId, exportId string, now time.Time) (strin
 		return "", err
 	}
 	if parsed, err := strconv.ParseInt(exportId, 10, 64); err != nil || parsed <= 0 {
-		return "", gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "导出记录ID无效")
+		return "", inputerror.New(consts.CodeParamInvalid, "backup.export_id_invalid")
 	}
 	return filepath.Join(root, tenantId, fmt.Sprintf("%s-data-export-%s-%s.zip", tenantId, now.UTC().Format("20060102150405"), exportId)), nil
 }
@@ -89,7 +88,7 @@ func currentDataExportTenant(ctx context.Context) (string, error) {
 	if err := tenantvalidation.ValidateTenantId(tenantId); err != nil {
 		return "", err
 	}
-	if err := tenantvalidation.RejectPlatformTenant(tenantId, "使用数据导出"); err != nil {
+	if err := tenantvalidation.RejectPlatformTenant(tenantId, "tenant.platform_tenant_cannot_data_export"); err != nil {
 		return "", err
 	}
 	return tenantId, nil
@@ -101,7 +100,7 @@ func authorizeDataExport(ctx context.Context, code string, needAllFields bool) (
 	if err != nil {
 		return "", err
 	}
-	if err := systemservice.RequireAccessCode(ctx, code, "没有数据导出的操作权限"); err != nil {
+	if err := systemservice.RequireAccessCode(ctx, code, "backup.data_export_forbidden"); err != nil {
 		return "", err
 	}
 	if !needAllFields {
@@ -113,7 +112,7 @@ func authorizeDataExport(ctx context.Context, code string, needAllFields bool) (
 	}
 	// 导出包含每张表的所有字段，角色有隐藏字段时导出会绕过字段权限：沿用备份的同一校验。
 	if validateBackupFieldAccess(policy, false) != nil {
-		return "", gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), tenantDataExportHiddenFieldMessage)
+		return "", inputerror.New(consts.CodeNoPermission, tenantDataExportHiddenFieldKey)
 	}
 	return tenantId, nil
 }
@@ -199,7 +198,7 @@ func (s *sTenantDataExport) Create(ctx context.Context) (*model.TenantDataExport
 		return nil, err
 	}
 	if unfinished > 0 {
-		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), tenantDataExportUnfinishedMessage)
+		return nil, inputerror.New(consts.CodeParamInvalid, tenantDataExportUnfinishedKey)
 	}
 	exportId := strconv.FormatInt(utility.GenID(), 10)
 	root := g.Cfg().MustGet(ctx, "tenant.backup.path", "./storage/backups").String()
@@ -209,7 +208,7 @@ func (s *sTenantDataExport) Create(ctx context.Context) (*model.TenantDataExport
 	}
 	if _, err := tenantBackupService.insertDataExportRecord(ctx, tenantId, exportId, path, bizctx.UserID(ctx), dataExportRetentionDays(ctx, tenantId)); err != nil {
 		if isDataExportUnfinishedConflict(err) {
-			return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), tenantDataExportUnfinishedMessage)
+			return nil, inputerror.New(consts.CodeParamInvalid, tenantDataExportUnfinishedKey)
 		}
 		return nil, err
 	}
@@ -250,11 +249,11 @@ func (s *sTenantDataExport) Download(ctx context.Context, id string) (model.Tena
 	switch {
 	case record.Id == "":
 		// 别的租户的记录与不存在的记录返回同一提示，不暴露记录是否存在。
-		return model.TenantBackupDownloadOutput{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "数据导出不存在")
+		return model.TenantBackupDownloadOutput{}, inputerror.New(consts.CodeParamInvalid, "backup.data_export_not_found")
 	case record.Status == "success" && !record.Downloadable, record.Status == "expired":
-		return model.TenantBackupDownloadOutput{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "数据导出文件已过期，请重新导出")
+		return model.TenantBackupDownloadOutput{}, inputerror.New(consts.CodeParamInvalid, "backup.data_export_expired")
 	case record.Status != "success":
-		return model.TenantBackupDownloadOutput{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "数据导出未成功完成，不能下载")
+		return model.TenantBackupDownloadOutput{}, inputerror.New(consts.CodeParamInvalid, "backup.data_export_unfinished")
 	}
 	return resolveTenantBackupTransfer(ctx, tenantBackupTransferRecord{
 		TenantId: record.TenantId, Status: record.Status, Driver: record.Driver, Path: record.Path, ObjectKey: record.ObjectKey,

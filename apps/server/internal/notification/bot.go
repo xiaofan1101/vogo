@@ -19,6 +19,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	"vogo/internal/security/outboundhttp"
 )
 
@@ -39,24 +41,24 @@ var telegramChatPattern = regexp.MustCompile(`^(-?[1-9][0-9]*|@[A-Za-z][A-Za-z0-
 func ValidateHTTPSAddress(address string) error {
 	u, err := url.Parse(address)
 	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Fragment != "" || strings.ContainsAny(address, "\r\n\t ") {
-		return fmt.Errorf("接收地址必须是规范 HTTPS URL")
+		return inputerror.Invalid("notification.address_https_required")
 	}
 	if ip := net.ParseIP(u.Hostname()); ip != nil && (!ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast()) {
-		return fmt.Errorf("接收地址不能使用内网地址")
+		return inputerror.Invalid("notification.address_private")
 	}
 	if strings.EqualFold(u.Hostname(), "localhost") {
-		return fmt.Errorf("接收地址不能使用本机地址")
+		return inputerror.Invalid("notification.address_localhost")
 	}
 	return nil
 }
 
 func ValidateBotConfig(c BotConfig) error {
 	if strings.ContainsAny(c.Token+c.Secret, "\r\n") {
-		return fmt.Errorf("渠道密钥格式无效")
+		return inputerror.Invalid("notification.bot_secret_invalid")
 	}
 	if c.Channel == "telegram" {
 		if !telegramTokenPattern.MatchString(c.Token) || !telegramChatPattern.MatchString(c.ChatID) {
-			return fmt.Errorf("请填写有效的 Bot Token 和 Chat ID")
+			return inputerror.Invalid("notification.telegram_config_invalid")
 		}
 		return nil
 	}
@@ -77,7 +79,7 @@ func ValidateBotConfig(c BotConfig) error {
 		return nil
 	}
 	if !valid || !standardPort {
-		return fmt.Errorf("请使用该平台提供的官方机器人 Webhook 地址")
+		return inputerror.Invalid("notification.bot_webhook_unofficial")
 	}
 	return nil
 }
@@ -86,16 +88,16 @@ func ValidateBotContent(channel, title, content string) error {
 	text := title + "\n\n" + content
 	limit := 20000
 	if channel == "telegram" && utf8.RuneCountInString(text) > 4096 {
-		return fmt.Errorf("Telegram 消息超过 4096 字符")
+		return inputerror.Invalid("notification.telegram_message_too_long")
 	}
 	if channel == "wecom" {
 		limit = 2048
 	}
 	if len(text) > limit {
-		return fmt.Errorf("消息超过 %s 渠道文本长度限制", channel)
+		return inputerror.Invalid("notification.message_too_long", i18n.Params{"channel": channel})
 	}
 	if strings.TrimSpace(content) == "" {
-		return fmt.Errorf("消息内容不能为空")
+		return inputerror.Invalid("notification.message_content_required")
 	}
 	return nil
 }

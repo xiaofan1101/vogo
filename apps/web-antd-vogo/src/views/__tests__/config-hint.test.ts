@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { configHint, configOptionLabel } from '../system/config/config-labels';
+import { configHint } from '../system/config/config-labels';
 
+// 说明的分隔符随界面语言变化。
+const locale = vi.hoisted(() => ({ separator: '；' }));
 vi.mock('#/locales', () => ({
-  $t: (key: string, params?: Record<string, unknown>) =>
-    params ? `${key}:${Object.values(params).join(',')}` : key,
-  $te: (key: string) => key !== 'system.logModules.new-group',
+  $t: (key: string, params?: Record<string, unknown>) => {
+    if (key === 'system.texts.configHintSeparator') return locale.separator;
+    return params ? `${key}:${Object.values(params).join(',')}` : key;
+  },
 }));
 
 const base = {
@@ -16,7 +19,7 @@ const base = {
   locked: false,
   max: 0,
   min: 0,
-  options: [],
+  options: [] as { label: string; value: string }[],
   platformValue: '',
   remark: '',
 };
@@ -39,6 +42,24 @@ describe('config hints', () => {
     expect(configHint({ ...base, remark: '留空表示不限制' })).toBe('留空表示不限制');
   });
 
+  it('joins the parts with the separator of the current language', () => {
+    locale.separator = '; ';
+    try {
+      expect(
+        configHint({
+          ...base,
+          defaultValue: '5',
+          kind: 'number',
+          max: 100,
+          min: 0,
+          remark: '0 means no lock',
+        }),
+      ).toBe('0 means no lock; system.texts.configDefault:5; system.texts.configRange:0,100');
+    } finally {
+      locale.separator = '；';
+    }
+  });
+
   it('shows a number default as the number, not as a same-valued option label', () => {
     // 10、30 也是锁屏轮播间隔的选项值（显示为「10 秒」），数字配置的默认值不能套用它们。
     expect(configHint({ ...base, defaultValue: '30', kind: 'number', max: 365, min: 1 })).toBe(
@@ -48,10 +69,13 @@ describe('config hints', () => {
       configHint({
         ...base,
         defaultValue: '10',
-        key: 'lockScreen.intervalSeconds',
         kind: 'select',
+        options: [
+          { label: '10 秒', value: '10' },
+          { label: '30 秒', value: '30' },
+        ],
       }),
-    ).toBe('system.texts.configDefault:system.texts.lockScreenInterval10');
+    ).toBe('system.texts.configDefault:10 秒');
   });
 
   it('states what the platform requires of the tenant', () => {
@@ -91,27 +115,7 @@ describe('config hints', () => {
     ).toBe('勾选的模块记录查看操作');
   });
 
-  it('names operation log modules and falls back to the route name for new ones', () => {
-    expect(configOptionLabel('sys.log.module', 'dict-type')).toBe('system.logModules.dict-type');
-    expect(configOptionLabel('sys.log.module', 'new-group')).toBe('new-group');
-  });
-
   it('explains brand settings locked by the package', () => {
     expect(configHint({ ...base, locked: true })).toBe('system.texts.configLockedByPackage');
-  });
-});
-
-// 后台登录图形验证码的三个选项按配置项单独显示名称，不和其他下拉配置的同名取值混用。
-describe('admin login captcha options', () => {
-  it('names each mode', () => {
-    expect(configOptionLabel('security.login.captchaMode', 'off')).toBe(
-      'system.texts.loginCaptchaOff',
-    );
-    expect(configOptionLabel('security.login.captchaMode', 'failures')).toBe(
-      'system.texts.loginCaptchaAfterFailures',
-    );
-    expect(configOptionLabel('security.login.captchaMode', 'always')).toBe(
-      'system.texts.loginCaptchaAlways',
-    );
   });
 });

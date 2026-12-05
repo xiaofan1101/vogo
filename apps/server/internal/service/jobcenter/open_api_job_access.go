@@ -26,7 +26,7 @@ func (openAPIJobAuthorizer) AuthorizeJobBindingTx(ctx context.Context, _ gdb.TX,
 	}
 	// 公开接口没有调用方身份，脚本或命令任务只允许通过有角色约束的 Token 触发。
 	if public && requiresTrustedExecution(job.HandlerType) {
-		return permissionError("脚本或命令任务不能发布为公开接口")
+		return permissionError("job.script_open_api_forbidden")
 	}
 	return nil
 }

@@ -8,12 +8,13 @@ import (
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 )
 
@@ -82,7 +83,7 @@ func (s *sGen) CreateTable(ctx context.Context, in model.GenCreateTableInput) (*
 
 func validateGenCreateTableAccess(tenantId string) error {
 	if tenantId != consts.DefaultTenantId {
-		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "只有平台管理员可以执行可视化建表")
+		return inputerror.New(consts.CodeNoPermission, "devtool.create_table_forbidden")
 	}
 	return nil
 }
@@ -90,13 +91,13 @@ func validateGenCreateTableAccess(tenantId string) error {
 func normalizeGenCreateTableInput(in model.GenCreateTableInput) (string, []genVisualTableColumnSpec, error) {
 	tableName := strings.TrimSpace(in.TableName)
 	if !validateGenIdentifier(tableName) || len(tableName) > maxGenTenantTableNameLength {
-		return "", nil, newGenParamErrorf("表名格式不合法")
+		return "", nil, newGenParamError("devtool.table_name_invalid")
 	}
 	if len(in.TableComment) > maxGenTableCommentBytes {
-		return "", nil, newGenParamErrorf("表注释不能超过 %d 字节", maxGenTableCommentBytes)
+		return "", nil, newGenParamError("devtool.table_comment_too_long", i18n.Params{"max": maxGenTableCommentBytes})
 	}
 	if len(in.Columns) == 0 || len(in.Columns) > maxGenVisualTableColumns {
-		return "", nil, newGenParamErrorf("字段数量必须在 1 到 %d 之间", maxGenVisualTableColumns)
+		return "", nil, newGenParamError("devtool.column_count_invalid", i18n.Params{"max": maxGenVisualTableColumns})
 	}
 
 	var (
@@ -108,22 +109,22 @@ func normalizeGenCreateTableInput(in model.GenCreateTableInput) (string, []genVi
 	for _, column := range in.Columns {
 		name := strings.TrimSpace(column.Name)
 		if !validateGenIdentifier(name) {
-			return "", nil, newGenParamErrorf("字段名 %s 格式不合法", column.Name)
+			return "", nil, newGenParamError("devtool.column_name_invalid", i18n.Params{"name": column.Name})
 		}
 		if _, exists := seenNames[name]; exists {
-			return "", nil, newGenParamErrorf("字段名 %s 重复", name)
+			return "", nil, newGenParamError("devtool.column_name_duplicate", i18n.Params{"name": name})
 		}
 		seenNames[name] = struct{}{}
 		if len(column.Comment) > maxGenColumnCommentBytes {
-			return "", nil, newGenParamErrorf("字段 %s 注释不能超过 %d 字节", name, maxGenColumnCommentBytes)
+			return "", nil, newGenParamError("devtool.column_comment_too_long", i18n.Params{"name": name, "max": maxGenColumnCommentBytes})
 		}
 		if len(column.DefaultValue) > maxGenDefaultValueBytes {
-			return "", nil, newGenParamErrorf("字段 %s 默认值不能超过 %d 字节", name, maxGenDefaultValueBytes)
+			return "", nil, newGenParamError("devtool.column_default_too_long", i18n.Params{"name": name, "max": maxGenDefaultValueBytes})
 		}
 		if column.IsPrimary {
 			primaryCount++
 			if primaryCount > 1 {
-				return "", nil, newGenParamErrorf("最多只能配置一个主键字段")
+				return "", nil, newGenParamError("devtool.primary_key_too_many")
 			}
 		}
 
@@ -133,14 +134,16 @@ func normalizeGenCreateTableInput(in model.GenCreateTableInput) (string, []genVi
 		}
 		defaultValue, err := normalizeGenDefaultValue(column.DefaultValue)
 		if err != nil {
-			return "", nil, newGenParamErrorf("字段 %s 默认值不合法: %v", name, err)
+			// normalizeGenDefaultValue 只返回按编码创建的报错，原因按同一语言翻译后代入。
+			reason, _ := inputerror.Message(err)
+			return "", nil, newGenParamError("devtool.column_default_invalid", i18n.Params{"name": name, "reason": reason})
 		}
 		if name == "tenant_id" {
 			if sqlType != "varchar(32)" || column.Nullable || column.IsPrimary {
-				return "", nil, newGenParamErrorf("tenant_id 必须是 varchar(32) NOT NULL 且不能作为主键")
+				return "", nil, newGenParamError("devtool.tenant_id_column_invalid")
 			}
 			if defaultValue != "" {
-				return "", nil, newGenParamErrorf("tenant_id 不能设置默认值，必须由受信租户上下文写入")
+				return "", nil, newGenParamError("devtool.tenant_id_default_forbidden")
 			}
 			hasTenantId = true
 		}
@@ -154,7 +157,7 @@ func normalizeGenCreateTableInput(in model.GenCreateTableInput) (string, []genVi
 		})
 	}
 	if !hasTenantId {
-		return "", nil, newGenParamErrorf("租户业务表必须包含 tenant_id varchar(32) NOT NULL 字段")
+		return "", nil, newGenParamError("devtool.tenant_id_column_required")
 	}
 	return tableName, columns, nil
 }
@@ -176,17 +179,17 @@ func normalizeGenColumnType(sqlType string) (string, error) {
 	if matches := genNumericPattern.FindStringSubmatch(normalized); matches != nil {
 		precision, _ := strconv.Atoi(matches[1])
 		if precision > 38 {
-			return "", newGenParamErrorf("numeric 精度不能超过 38")
+			return "", newGenParamError("devtool.numeric_precision_too_large")
 		}
 		if matches[3] != "" {
 			scale, _ := strconv.Atoi(matches[3])
 			if scale > precision {
-				return "", newGenParamErrorf("numeric 小数位不能大于精度")
+				return "", newGenParamError("devtool.numeric_scale_too_large")
 			}
 		}
 		return normalized, nil
 	}
-	return "", newGenParamErrorf("不支持的字段类型: %s", sqlType)
+	return "", newGenParamError("devtool.column_type_unsupported", i18n.Params{"type": sqlType})
 }
 
 func normalizeGenDefaultValue(value string) (string, error) {
@@ -208,15 +211,16 @@ func normalizeGenDefaultValue(value string) (string, error) {
 	if strings.HasPrefix(normalized, "'") && strings.HasSuffix(normalized, "'") && len(normalized) >= 2 {
 		inner := strings.Trim(normalized, "'")
 		if strings.ContainsAny(inner, ";\n\r\\") {
-			return "", newGenParamErrorf("字符串默认值包含非法字符")
+			return "", newGenParamError("devtool.default_string_invalid")
 		}
 		return quotePgLiteral(inner), nil
 	}
-	return "", newGenParamErrorf("仅支持数字、布尔值、now()、CURRENT_TIMESTAMP 或单引号字符串")
+	return "", newGenParamError("devtool.default_value_unsupported")
 }
 
-func newGenParamErrorf(format string, args ...interface{}) error {
-	return gerror.NewCodef(gcode.New(consts.CodeParamInvalid, "", nil), format, args...)
+// newGenParamError 创建代码生成的输入报错；key 是翻译表里的编码（devtool.*）。
+func newGenParamError(key string, params ...i18n.Params) error {
+	return inputerror.Invalid(key, params...)
 }
 
 func quotePgLiteral(value string) string {

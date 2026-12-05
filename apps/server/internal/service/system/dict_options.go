@@ -81,13 +81,13 @@ func normalizeDictTypes(types []string) ([]string, error) {
 			continue
 		}
 		if !dictTypeCodePattern.MatchString(dictType) {
-			return nil, inputerror.Invalid("字典类型无效")
+			return nil, inputerror.Invalid("dict.type_invalid")
 		}
 		seen[dictType] = true
 		result = append(result, dictType)
 	}
 	if len(result) == 0 || len(result) > maxDictOptionTypes {
-		return nil, inputerror.Invalid("请指定 1 到 20 个字典类型")
+		return nil, inputerror.Invalid("dict.types_count_invalid")
 	}
 	return result, nil
 }

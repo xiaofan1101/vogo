@@ -29,7 +29,7 @@ func memberOperationAction(action string) bool {
 }
 func memberIssueOperationTx(ctx context.Context, tx gdb.TX, auth model.MemberPortalAuthenticatedInput, action, source string, sourceID int64, target string) (string, error) {
 	if !memberOperationAction(action) {
-		return "", memberAuthError("invalid_auth_action")
+		return "", memberAuthError("member_auth.invalid_auth_action")
 	}
 	proof, err := memberoauth.Random()
 	if err != nil {
@@ -57,14 +57,14 @@ func memberMarkOperationConsumedTx(ctx context.Context, tx gdb.TX, tenant string
 func memberCheckOperationTx(ctx context.Context, tx gdb.TX, auth model.MemberPortalAuthenticatedInput, proof, action string) (entity.TenantMemberOperationGrant, error) {
 	var grant entity.TenantMemberOperationGrant
 	if !memberOperationAction(action) || !memberoauth.ValidChallenge(proof) {
-		return grant, memberAuthError("reauthentication_required")
+		return grant, memberAuthError("member_auth.reauthentication_required")
 	}
 	err := dao.TenantMemberOperationGrant.Ctx(ctx).TX(tx).Where(do.TenantMemberOperationGrant{TenantId: auth.TenantId, MemberId: auth.MemberId, ProofHash: memberoauth.Hash(proof), Action: action, SessionVersion: auth.SessionVersion, SessionHash: memberoauth.Hash(auth.SessionId)}).WhereNull("consumed_at").WhereGT("expires_at", gtime.Now()).Fields("id,source_kind,source_id,target_hash").LockUpdate().Scan(&grant)
 	if err != nil && !dbmodel.IsNoRows(err) {
 		return grant, err
 	}
 	if grant.Id == 0 {
-		return grant, memberAuthError("reauthentication_required")
+		return grant, memberAuthError("member_auth.reauthentication_required")
 	}
 	if grant.SourceKind == "password" {
 		m, err := memberActiveTx(ctx, tx, auth.TenantId, auth.MemberId)
@@ -72,7 +72,7 @@ func memberCheckOperationTx(ctx context.Context, tx gdb.TX, auth model.MemberPor
 			return grant, err
 		}
 		if !m.LocalLoginEnabled || m.Password == "" {
-			return grant, memberAuthError("reauthentication_required")
+			return grant, memberAuthError("member_auth.reauthentication_required")
 		}
 	} else if grant.SourceKind == "sms" {
 		var phone entity.TenantMemberPhoneIdentity
@@ -84,7 +84,7 @@ func memberCheckOperationTx(ctx context.Context, tx gdb.TX, auth model.MemberPor
 			return grant, err
 		}
 		if phone.Id == 0 || !cfg.Enabled {
-			return grant, memberAuthError("reauthentication_required")
+			return grant, memberAuthError("member_auth.reauthentication_required")
 		}
 	} else if grant.SourceKind == "social" {
 		var identity entity.TenantMemberIdentity
@@ -92,13 +92,13 @@ func memberCheckOperationTx(ctx context.Context, tx gdb.TX, auth model.MemberPor
 			return grant, err
 		}
 		if identity.Id == 0 {
-			return grant, memberAuthError("reauthentication_required")
+			return grant, memberAuthError("member_auth.reauthentication_required")
 		}
 		if _, err := memberProviderTx(ctx, tx, auth.TenantId, identity.LastProviderId, true, false); err != nil {
 			return grant, err
 		}
 	} else {
-		return grant, memberAuthError("reauthentication_required")
+		return grant, memberAuthError("member_auth.reauthentication_required")
 	}
 	return grant, nil
 }
@@ -117,7 +117,7 @@ func (s *sMemberAuth) ReauthenticatePassword(ctx context.Context, in model.Membe
 			return err
 		}
 		if !m.LocalLoginEnabled || bcrypt.CompareHashAndPassword([]byte(m.Password), []byte(in.Password)) != nil {
-			return memberAuthError("reauthentication_failed")
+			return memberAuthError("member_auth.reauthentication_failed")
 		}
 		grant, err = memberIssueOperationTx(ctx, tx, a, in.Action, "password", 0, "")
 		return err
@@ -161,7 +161,7 @@ func (s *sMemberAuth) Bind(ctx context.Context, in model.MemberCredentialInput) 
 	}
 	loc, err := memberGetRoute(ctx, "result", in.NewGrant)
 	if err != nil || loc.Tenant != a.TenantId {
-		return memberAuthError("authorization_expired")
+		return memberAuthError("member_auth.authorization_expired")
 	}
 	err = withMemberAuthTenant(ctx, a.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		f, err := memberFlowTx(ctx, tx, a.TenantId, loc.ID, true)
@@ -169,7 +169,7 @@ func (s *sMemberAuth) Bind(ctx context.Context, in model.MemberCredentialInput) 
 			return err
 		}
 		if !memberoauth.Equal(f.CompletionChallenge, memberoauth.Hash(in.Verifier)) || f.Purpose != "bind" || f.Status != "verified" || f.QrSessionId != 0 || f.MemberId != a.MemberId || f.SessionVersion != a.SessionVersion || !memberoauth.Equal(f.SessionHash, memberoauth.Hash(a.SessionId)) || !memberoauth.Equal(f.ResultHash, memberoauth.Hash(in.NewGrant)) || f.ResultExpiresAt == nil || f.ResultExpiresAt.Before(gtime.Now()) {
-			return memberAuthError("authorization_expired")
+			return memberAuthError("member_auth.authorization_expired")
 		}
 		p, err := memberProviderTx(ctx, tx, a.TenantId, f.ProviderId, true, true)
 		if err != nil {
@@ -197,7 +197,7 @@ func (s *sMemberAuth) Bind(ctx context.Context, in model.MemberCredentialInput) 
 			return err
 		}
 		if identity.Id > 0 {
-			return memberAuthError("identity_conflict")
+			return memberAuthError("member_auth.identity_conflict")
 		}
 		if _, err = memberAttachExternalTx(ctx, tx, a.TenantId, m, p, private.Identity); err != nil {
 			return err
@@ -233,7 +233,7 @@ func (s *sMemberAuth) SetPassword(ctx context.Context, in model.MemberCredential
 			return err
 		}
 		if m.LocalLoginEnabled {
-			return memberAuthError("local_password_already_set")
+			return memberAuthError("member_auth.local_password_already_set")
 		}
 		if _, err = memberConsumeOperationTx(ctx, tx, a, in.Grant, "set_password"); err != nil {
 			return err
@@ -272,7 +272,7 @@ func memberRevokeIdentityTx(ctx context.Context, tx gdb.TX, tenant string, ident
 				return err
 			}
 			if grant.Id == 0 || grant.ActiveReferenceCount < 1 {
-				return memberAuthError("grant_reference_conflict")
+				return memberAuthError("member_auth.grant_reference_conflict")
 			}
 			remaining := grant.ActiveReferenceCount - 1
 			grantStatus := "active"
@@ -325,14 +325,14 @@ func (s *sMemberAuth) Unbind(ctx context.Context, in model.MemberCredentialInput
 			return err
 		}
 		if grant.SourceKind == "social" && grant.SourceId == in.IdentityID {
-			return memberAuthError("last_login_method")
+			return memberAuthError("member_auth.last_login_method")
 		}
 		var identity entity.TenantMemberIdentity
 		if err := dao.TenantMemberIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberIdentity{TenantId: a.TenantId, MemberId: a.MemberId, Id: in.IdentityID, Status: "active"}).Fields(memberIdentityFields).LockUpdate().Scan(&identity); err != nil && !dbmodel.IsNoRows(err) {
 			return err
 		}
 		if identity.Id == 0 {
-			return memberAuthError("identity_unavailable")
+			return memberAuthError("member_auth.identity_unavailable")
 		}
 		p, err := memberProviderTx(ctx, tx, a.TenantId, identity.LastProviderId, false, true)
 		if err != nil {

@@ -30,11 +30,11 @@ func TestGenerationNamesRejectPathTraversal(t *testing.T) {
 // 字段说明、表注释、菜单名原样拼进 Go 和 Vue 源码：拒绝能打破字符串、结构体标签或 Vue 插值的字符。
 func TestGenerationDisplayTextRejectsCodeBreakingCharacters(t *testing.T) {
 	for _, text := range []string{"标题` }; func init() {", "备注' + fetch('x') + '", `说明"`, `a\b`, "<script>", "{{x}}", "${x}", "换\n行"} {
-		if err := validateGenDisplayText("字段说明", text); err == nil {
+		if err := validateGenDisplayText("devtool.label_column_comment", text); err == nil {
 			t.Errorf("display text %q was accepted", text)
 		}
 	}
-	if err := validateGenDisplayText("字段说明", "用户名称（必填）"); err != nil {
+	if err := validateGenDisplayText("devtool.label_column_comment", "用户名称（必填）"); err != nil {
 		t.Fatalf("a plain label was rejected: %v", err)
 	}
 }

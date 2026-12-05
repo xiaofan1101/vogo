@@ -1,0 +1,6 @@
+{
+  "field_permission.denied": "当前角色无权访问或修改所选字段",
+  "field_permission.field_not_writable": "当前角色无权修改字段：{field}",
+  "field_permission.param_key_duplicate": "参数中的键 {key} 重复",
+  "field_permission.param_name_invalid": "参数名 {name} 写法无效"
+}

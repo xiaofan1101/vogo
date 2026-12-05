@@ -75,11 +75,11 @@ func adminPasswordResetSubject(tenant, username string) passwordreset.Subject {
 func adminPasswordResetError(err error) error {
 	switch {
 	case errors.Is(err, passwordreset.ErrTooFrequent):
-		return inputerror.Invalid("操作过于频繁，请稍后再试")
+		return inputerror.Invalid("common.too_frequent")
 	case errors.Is(err, passwordreset.ErrInvalidCode):
-		return inputerror.Invalid("验证码错误或已过期")
+		return inputerror.Invalid("auth.reset_code_invalid")
 	case errors.Is(err, passwordreset.ErrUnavailable):
-		return inputerror.Invalid("找回密码服务暂不可用，请稍后再试")
+		return inputerror.Invalid("auth.reset_unavailable")
 	}
 	return err
 }
@@ -133,10 +133,10 @@ func (s *sAuth) SendPasswordResetCode(ctx context.Context, in model.AdminPasswor
 	tenant := bizctx.NormalizeTenantID(in.TenantID)
 	username := strings.TrimSpace(in.Username)
 	if username == "" {
-		return nil, inputerror.Invalid("请输入用户名")
+		return nil, inputerror.Invalid("auth.username_required")
 	}
 	if in.Channel != passwordreset.ChannelEmail && in.Channel != passwordreset.ChannelSMS {
-		return nil, inputerror.Invalid("找回方式无效")
+		return nil, inputerror.Invalid("auth.reset_channel_invalid")
 	}
 	if err := verifyPasswordResetCaptcha(ctx, in.CaptchaID, in.CaptchaAnswer); err != nil {
 		return nil, err
@@ -170,7 +170,7 @@ func (s *sAuth) ResetPasswordByCode(ctx context.Context, in model.AdminPasswordR
 	tenant := bizctx.NormalizeTenantID(in.TenantID)
 	username := strings.TrimSpace(in.Username)
 	if username == "" || !passwordResetCodePattern.MatchString(in.Code) {
-		return inputerror.Invalid("验证码错误或已过期")
+		return inputerror.Invalid("auth.reset_code_invalid")
 	}
 	if err := passwordreset.LimitIP(ctx, passwordreset.RealmAdmin, "reset", adminPasswordResetResetIPLimit, adminPasswordResetIPWindow); err != nil {
 		return adminPasswordResetError(err)
@@ -219,7 +219,7 @@ func applyAdminPasswordResetTx(ctx context.Context, tx gdb.TX, tenant, username 
 		return passwordreset.ErrInvalidCode
 	}
 	if passwordcheck.Matches(account.Password, in.NewPassword) {
-		return inputerror.Invalid("新密码不能与旧密码相同")
+		return inputerror.Invalid("auth.new_password_same")
 	}
 	if err := passwordreset.Consume(ctx, subject, account.Id, in.Code); err != nil {
 		return err

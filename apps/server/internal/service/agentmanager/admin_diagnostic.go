@@ -42,14 +42,14 @@ func (s *Service) DiagnosticList(ctx context.Context, input agentmodel.Diagnosti
 	if value := strings.TrimSpace(input.CollectedFrom); value != "" {
 		parsed, err := time.Parse(time.RFC3339, value)
 		if err != nil {
-			return nil, adminInputError("诊断开始时间格式无效")
+			return nil, adminInputError("agent.diagnostic_from_invalid")
 		}
 		model = model.WhereGTE("d.collected_at", parsed)
 	}
 	if value := strings.TrimSpace(input.CollectedTo); value != "" {
 		parsed, err := time.Parse(time.RFC3339, value)
 		if err != nil {
-			return nil, adminInputError("诊断结束时间格式无效")
+			return nil, adminInputError("agent.diagnostic_to_invalid")
 		}
 		model = model.WhereLTE("d.collected_at", parsed)
 	}
@@ -139,13 +139,13 @@ func (s *Service) AgentConfiguration(ctx context.Context, identity agentmodel.Id
 		return nil, err
 	}
 	if row.Id == 0 {
-		return nil, publicAuthError("Agent 配置不存在或未启用")
+		return nil, publicAuthError("agent.configuration_unavailable")
 	}
 	if acknowledged {
 		return &agentmodel.ConfigGetResponse{Revision: row.Revision, Changed: false}, nil
 	}
 	if !s.configurationLimiter.Allow(identity.AgentRecordId, time.Now(), configurationResolveMinInterval) {
-		return nil, publicAdmissionError("Agent 配置拉取过于频繁，请稍后重试")
+		return nil, publicAdmissionError("agent.configuration_pull_too_frequent")
 	}
 	settings, err := jsonObject(row.Settings)
 	if err != nil {
@@ -187,10 +187,10 @@ func (s *Service) AgentDiagnostic(ctx context.Context, identity agentmodel.Ident
 	if value := strings.TrimSpace(report.CollectedAt); value != "" {
 		parsed, err := time.Parse(time.RFC3339Nano, value)
 		if err != nil {
-			return publicInputError("诊断采集时间格式无效")
+			return publicInputError("agent.diagnostic_collected_at_invalid")
 		}
 		if parsed.Before(time.Now().Add(-10*time.Minute)) || parsed.After(time.Now().Add(5*time.Minute)) {
-			return publicInputError("诊断采集时间超出允许范围")
+			return publicInputError("agent.diagnostic_collected_at_out_of_range")
 		}
 		collectedAt = parsed.UTC()
 	}
@@ -203,7 +203,7 @@ func (s *Service) AgentDiagnostic(ctx context.Context, identity agentmodel.Ident
 			return err
 		}
 		if node.Id == 0 || node.Status == "disabled" || node.Status == "revoked" {
-			return publicAuthError("Agent 节点不可用")
+			return publicAuthError("agent.node_unavailable")
 		}
 		var configuration entity.AgentConfiguration
 		if err := normalizeOptionalScan(tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).Fields("settings").
@@ -213,7 +213,7 @@ func (s *Service) AgentDiagnostic(ctx context.Context, identity agentmodel.Ident
 			return err
 		}
 		if !s.diagnosticLimiter.Allow(node.Id, time.Now(), diagnosticMinimumGap(configuration.Settings)) {
-			return publicAdmissionError("诊断上报过于频繁，请按配置的上报间隔发送")
+			return publicAdmissionError("agent.diagnostic_report_too_frequent")
 		}
 		_, err := tx.Model(dao.AgentDiagnosticSample.Table()).Ctx(txCtx).Data(do.AgentDiagnosticSample{
 			Id: utility.GenID(), TenantId: identity.TenantId, RuntimeEnvironmentId: identity.RuntimeEnvironmentId,
@@ -245,16 +245,16 @@ func diagnosticMetricsForStorage(report agentmodel.DiagnosticReport) (map[string
 		(report.OpenFds != nil && *report.OpenFds < 0) ||
 		report.RunningTasks < 0 || report.QueueDepth < 0 || report.SpoolBytes < 0 || report.OutboxItems < 0 ||
 		report.DeadLetterItems < 0 || report.ReconnectCount < 0 || (report.WebsocketRttMs != nil && *report.WebsocketRttMs < 0) {
-		return nil, publicInputError("诊断指标不能为负数，CPU 使用率不能超过 100")
+		return nil, publicInputError("agent.diagnostic_metrics_out_of_range")
 	}
 	unavailable := make(map[string]struct{}, len(report.UnavailableMetrics))
 	for _, name := range report.UnavailableMetrics {
 		name = strings.TrimSpace(name)
 		if !containsDiagnosticMetric(diagnosticOptionalMetrics, name) {
-			return nil, publicInputError("诊断不可用指标名称无效")
+			return nil, publicInputError("agent.diagnostic_unavailable_metric_invalid")
 		}
 		if _, duplicated := unavailable[name]; duplicated {
-			return nil, publicInputError("诊断不可用指标不能重复")
+			return nil, publicInputError("agent.diagnostic_unavailable_metric_duplicate")
 		}
 		unavailable[name] = struct{}{}
 	}
@@ -266,13 +266,13 @@ func diagnosticMetricsForStorage(report agentmodel.DiagnosticReport) (map[string
 	for _, name := range diagnosticOptionalMetrics {
 		_, markedUnavailable := unavailable[name]
 		if availability[name] == markedUnavailable {
-			return nil, publicInputError("诊断可选指标必须在数值与 unavailableMetrics 之间二选一")
+			return nil, publicInputError("agent.diagnostic_optional_metric_conflict")
 		}
 	}
 	metrics := make(map[string]any, len(report.HandlerMetrics)+1)
 	for key, value := range report.HandlerMetrics {
 		if key == diagnosticUnavailableMetricsKey {
-			return nil, publicInputError("处理器诊断指标包含 Server 保留字段")
+			return nil, publicInputError("agent.diagnostic_processor_reserved_field")
 		}
 		metrics[key] = value
 	}
@@ -284,7 +284,7 @@ func diagnosticMetricsForStorage(report agentmodel.DiagnosticReport) (map[string
 	metrics[diagnosticUnavailableMetricsKey] = names
 	raw, err := json.Marshal(metrics)
 	if err != nil || len(raw) > 64*1024 {
-		return nil, publicInputError("处理器诊断指标必须是不超过 64 KiB 的 JSON 对象")
+		return nil, publicInputError("agent.diagnostic_processor_metrics_invalid")
 	}
 	return metrics, nil
 }

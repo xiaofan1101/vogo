@@ -8,6 +8,7 @@ import (
 	v1 "vogo/api/admin/system"
 	"vogo/internal/bizctx"
 	commonController "vogo/internal/controller/admin/common"
+	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/observability"
 	systemconfig "vogo/internal/service/system/config"
@@ -25,30 +26,39 @@ func (c *cConfig) Settings(ctx context.Context, req *v1.ConfigSettingsReq) (res 
 	}
 	items := make([]v1.ConfigSetting, 0, len(settings))
 	for _, item := range settings {
+		options := make([]v1.ConfigOption, 0, len(item.Options))
+		for _, option := range item.Options {
+			options = append(options, v1.ConfigOption{Value: option.Value, Label: option.Label})
+		}
 		items = append(items, v1.ConfigSetting{
 			Key: item.Key, Group: item.Group, Name: item.Name, Remark: item.Remark, Kind: item.Kind,
 			Value: item.Value, DefaultValue: item.DefaultValue, Min: item.Min, Max: item.Max,
-			Options: item.Options, Inherit: item.Inherit, Source: item.Source,
+			Options: options, Inherit: item.Inherit, Source: item.Source,
 			Limit: item.Limit, PlatformValue: item.PlatformValue, Locked: item.Locked, SecretSet: item.SecretSet,
 		})
 	}
+	groups := make([]v1.ConfigGroup, 0)
+	for _, group := range systemconfig.Config().Groups(ctx, settings) {
+		groups = append(groups, v1.ConfigGroup{Key: group.Key, Title: group.Title})
+	}
 	return &v1.ConfigSettingsRes{
 		Items:         items,
-		Observability: mapObservabilityStatus(systemconfig.Config().ObservabilityStatus(ctx)),
+		Groups:        groups,
+		Observability: mapObservabilityStatus(ctx, systemconfig.Config().ObservabilityStatus(ctx)),
 		ClientIP:      bizctx.ClientIP(ctx),
 	}, nil
 }
 
-func mapObservabilityStatus(status *observability.Status) *v1.ObservabilityStatus {
+func mapObservabilityStatus(ctx context.Context, status *observability.Status) *v1.ObservabilityStatus {
 	if status == nil {
 		return nil
 	}
 	metrics, tracing := status.Metrics, status.Tracing
 	res := &v1.ObservabilityStatus{
-		Metrics: v1.MetricsEndpointStatus{Running: metrics.Running, Address: metrics.Address, TokenRequired: metrics.TokenRequired, Error: metrics.Error},
+		Metrics: v1.MetricsEndpointStatus{Running: metrics.Running, Address: metrics.Address, TokenRequired: metrics.TokenRequired, Error: statusErrorText(ctx, metrics.Error)},
 		Tracing: v1.TracingExportStatus{
 			Running: tracing.Running, Collector: tracing.Collector, SamplePercent: tracing.SamplePercent,
-			Error: tracing.Error, LastExportError: tracing.LastExportError,
+			Error: statusErrorText(ctx, tracing.Error), LastExportError: tracing.LastExportError,
 		},
 	}
 	if !tracing.LastExportErrorAt.IsZero() {
@@ -77,4 +87,12 @@ func (c *cConfig) Changes(ctx context.Context, req *v1.ConfigChangeListReq) (res
 		})
 	}
 	return &v1.ConfigChangeListRes{Items: items, Total: output.Total}, nil
+}
+
+// statusErrorText 按请求语言渲染监控状态里的失败原因；没有失败时为空。
+func statusErrorText(ctx context.Context, message i18n.Message) string {
+	if message.Key == "" {
+		return ""
+	}
+	return i18n.Render(ctx, message)
 }

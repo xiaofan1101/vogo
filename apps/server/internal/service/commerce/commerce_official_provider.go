@@ -22,10 +22,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
-
 	"vogo/internal/consts"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	"vogo/internal/security/outboundhttp"
 )
 
@@ -56,7 +55,7 @@ func validatePaymentProviderURL(code, raw string) error {
 			}
 		}
 	}
-	return paymentProviderConfigError("支付渠道地址只能是该渠道官方的 https 地址")
+	return paymentProviderConfigError("commerce.provider_url_not_official")
 }
 
 func alipayGatewayURL(cfg paymentProviderConfig) (string, error) {
@@ -168,7 +167,7 @@ func alipayNotifyCanonicalString(values map[string]string) string {
 
 func buildAlipayGatewayRequest(cfg paymentProviderConfig, method, bizContent string, now time.Time) (string, url.Values, error) {
 	if strings.TrimSpace(cfg.AppId) == "" || strings.TrimSpace(cfg.PrivateKey) == "" {
-		return "", nil, paymentProviderConfigError("支付宝配置不完整")
+		return "", nil, paymentProviderConfigError("commerce.alipay_config_incomplete")
 	}
 	gatewayURL, err := alipayGatewayURL(cfg)
 	if err != nil {
@@ -249,7 +248,7 @@ func buildAlipayRefundRequest(cfg paymentProviderConfig, req paymentProviderRefu
 
 func buildWechatPayAuthorization(cfg paymentProviderConfig, method, canonicalURL, body, nonce, timestamp string) (string, error) {
 	if strings.TrimSpace(cfg.MchId) == "" || strings.TrimSpace(cfg.MerchantSerialNo) == "" || strings.TrimSpace(cfg.MerchantPrivateKey) == "" {
-		return "", paymentProviderConfigError("微信支付配置不完整")
+		return "", paymentProviderConfigError("commerce.wechat_pay_config_incomplete")
 	}
 	method = strings.ToUpper(strings.TrimSpace(method))
 	message := method + "\n" + canonicalURL + "\n" + timestamp + "\n" + nonce + "\n" + body + "\n"
@@ -361,7 +360,7 @@ func refundPaymentProvider(ctx context.Context, cfg paymentProviderConfig, req p
 		return successfulRefundResult(req), nil
 	case "wechat_pay":
 		if strings.TrimSpace(cfg.PlatformPublicKey) == "" {
-			return paymentProviderRefundResult{}, paymentProviderConfigError("微信支付平台公钥未配置")
+			return paymentProviderRefundResult{}, paymentProviderConfigError("commerce.wechat_pay_platform_key_missing")
 		}
 		httpReq, err := buildWechatPayRefundRequest(cfg, req)
 		if err != nil {
@@ -386,18 +385,18 @@ func (s *sCommerce) AlipayCallback(ctx context.Context, form map[string]string) 
 		return err
 	}
 	if !cfg.Enabled {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "支付渠道未启用")
+		return inputerror.New(consts.CodeParamInvalid, "commerce.provider_disabled")
 	}
 	if strings.TrimSpace(cfg.AlipayPublicKey) == "" {
-		return paymentProviderConfigError("支付宝公钥未配置")
+		return paymentProviderConfigError("commerce.alipay_public_key_missing")
 	}
 	if strings.TrimSpace(cfg.AppId) != "" && strings.TrimSpace(form["app_id"]) != strings.TrimSpace(cfg.AppId) {
-		return paymentProviderRemoteError("支付宝通知 app_id 不匹配")
+		return paymentProviderRemoteError("commerce.alipay_notify_app_id_mismatch")
 	}
 	if strings.ToUpper(strings.TrimSpace(form["sign_type"])) != "RSA2" {
-		return paymentProviderRemoteError("支付宝通知签名算法不支持")
+		return paymentProviderRemoteError("commerce.alipay_notify_sign_type_unsupported")
 	}
-	if err := verifySHA256WithRSA(cfg.AlipayPublicKey, alipayNotifyCanonicalString(form), form["sign"], "支付宝通知签名无效"); err != nil {
+	if err := verifySHA256WithRSA(cfg.AlipayPublicKey, alipayNotifyCanonicalString(form), form["sign"], "commerce.alipay_notify_signature_invalid"); err != nil {
 		return err
 	}
 	tradeStatus := strings.TrimSpace(form["trade_status"])
@@ -418,9 +417,9 @@ func (s *sCommerce) WechatPayCallback(ctx context.Context, header http.Header, b
 		return err
 	}
 	if strings.TrimSpace(cfg.PlatformPublicKey) == "" {
-		return paymentProviderConfigError("微信支付平台公钥未配置")
+		return paymentProviderConfigError("commerce.wechat_pay_platform_key_missing")
 	}
-	if err := verifyWechatPaySignedMessage(cfg.PlatformPublicKey, header, body, "微信支付通知签名无效"); err != nil {
+	if err := verifyWechatPaySignedMessage(cfg.PlatformPublicKey, header, body, "commerce.wechat_pay_notify_signature_invalid"); err != nil {
 		return err
 	}
 
@@ -437,13 +436,13 @@ func (s *sCommerce) WechatPayCallback(ctx context.Context, header http.Header, b
 		return err
 	}
 	if !cfg.Enabled && notification.EventType == "TRANSACTION.SUCCESS" {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "支付渠道未启用")
+		return inputerror.New(consts.CodeParamInvalid, "commerce.provider_disabled")
 	}
 	if notification.EventType != "TRANSACTION.SUCCESS" && notification.EventType != "REFUND.SUCCESS" && notification.EventType != "REFUND.CLOSED" && notification.EventType != "REFUND.ABNORMAL" {
 		return nil
 	}
 	if notification.Resource.Algorithm != "AEAD_AES_256_GCM" {
-		return paymentProviderRemoteError("微信支付通知加密算法不支持")
+		return paymentProviderRemoteError("commerce.wechat_pay_notify_algorithm_unsupported")
 	}
 	plainBody, err := decryptWechatPayResource(cfg.ApiV3Key, notification.Resource.Ciphertext, notification.Resource.Nonce, notification.Resource.AssociatedData)
 	if err != nil {
@@ -481,7 +480,8 @@ func doPaymentProviderHTTPRequest(ctx context.Context, req paymentProviderHTTPRe
 		return paymentProviderHTTPResponse{}, err
 	}
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		return paymentProviderHTTPResponse{}, paymentProviderRemoteError(fmt.Sprintf("支付渠道返回异常状态: %d, %s", resp.StatusCode, truncatePaymentProviderBody(resp.Body)))
+		return paymentProviderHTTPResponse{}, paymentProviderRemoteError("commerce.provider_http_status",
+			i18n.Params{"status": resp.StatusCode, "body": truncatePaymentProviderBody(resp.Body)})
 	}
 	return resp, nil
 }
@@ -503,7 +503,7 @@ func exchangePaymentProviderHTTP(ctx context.Context, req paymentProviderHTTPReq
 
 	resp, err := paymentProviderHTTPClient.Do(httpReq)
 	if err != nil {
-		return paymentProviderHTTPResponse{}, paymentProviderRemoteError("支付渠道请求失败")
+		return paymentProviderHTTPResponse{}, paymentProviderRemoteError("commerce.provider_request_failed")
 	}
 	defer resp.Body.Close()
 
@@ -527,7 +527,7 @@ func assertAlipayTradeRefundResponse(body []byte) error {
 		return err
 	}
 	if res.Response.Code != "10000" {
-		return paymentProviderRemoteError(alipayBusinessErrorMessage(res.Response.Msg, res.Response.SubCode, res.Response.SubMsg))
+		return alipayBusinessError(res.Response.Msg, res.Response.SubCode, res.Response.SubMsg)
 	}
 	return nil
 }
@@ -535,7 +535,7 @@ func assertAlipayTradeRefundResponse(body []byte) error {
 // verifyAlipayGatewayResponse 校验支付宝网关响应的签名；公钥未配置时拒绝，不采信未验签的结果。
 func verifyAlipayGatewayResponse(cfg paymentProviderConfig, body []byte, responseKey string) error {
 	if strings.TrimSpace(cfg.AlipayPublicKey) == "" {
-		return paymentProviderConfigError("支付宝公钥未配置")
+		return paymentProviderConfigError("commerce.alipay_public_key_missing")
 	}
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal(body, &raw); err != nil {
@@ -543,36 +543,36 @@ func verifyAlipayGatewayResponse(cfg paymentProviderConfig, body []byte, respons
 	}
 	responseBody, ok := raw[responseKey]
 	if !ok || len(responseBody) == 0 {
-		return paymentProviderRemoteError("支付宝响应缺少业务报文")
+		return paymentProviderRemoteError("commerce.alipay_response_body_missing")
 	}
 	signBody, ok := raw["sign"]
 	if !ok || len(signBody) == 0 {
-		return paymentProviderRemoteError("支付宝响应缺少签名")
+		return paymentProviderRemoteError("commerce.alipay_response_sign_missing")
 	}
 	var signature string
 	if err := json.Unmarshal(signBody, &signature); err != nil {
 		return err
 	}
-	return verifySHA256WithRSA(cfg.AlipayPublicKey, string(responseBody), signature, "支付宝响应签名无效")
+	return verifySHA256WithRSA(cfg.AlipayPublicKey, string(responseBody), signature, "commerce.alipay_response_signature_invalid")
 }
 
 // verifyWechatPayResponse 校验微信支付响应的签名；平台公钥未配置时拒绝，不采信未验签的结果。
 func verifyWechatPayResponse(cfg paymentProviderConfig, resp paymentProviderHTTPResponse) error {
 	if strings.TrimSpace(cfg.PlatformPublicKey) == "" {
-		return paymentProviderConfigError("微信支付平台公钥未配置")
+		return paymentProviderConfigError("commerce.wechat_pay_platform_key_missing")
 	}
-	return verifyWechatPaySignedMessage(cfg.PlatformPublicKey, resp.Header, resp.Body, "微信支付响应签名无效")
+	return verifyWechatPaySignedMessage(cfg.PlatformPublicKey, resp.Header, resp.Body, "commerce.wechat_pay_response_signature_invalid")
 }
 
-func verifyWechatPaySignedMessage(publicKey string, header http.Header, body []byte, errorMessage string) error {
+func verifyWechatPaySignedMessage(publicKey string, header http.Header, body []byte, errorKey string) error {
 	timestamp := strings.TrimSpace(header.Get("Wechatpay-Timestamp"))
 	nonce := strings.TrimSpace(header.Get("Wechatpay-Nonce"))
 	signature := strings.TrimSpace(header.Get("Wechatpay-Signature"))
 	if timestamp == "" || nonce == "" || signature == "" {
-		return paymentProviderRemoteError(errorMessage)
+		return paymentProviderRemoteError(errorKey)
 	}
 	message := timestamp + "\n" + nonce + "\n" + string(body) + "\n"
-	return verifySHA256WithRSA(publicKey, message, signature, errorMessage)
+	return verifySHA256WithRSA(publicKey, message, signature, errorKey)
 }
 
 func signSHA256WithRSA(rawKey, message string) (string, error) {
@@ -588,18 +588,18 @@ func signSHA256WithRSA(rawKey, message string) (string, error) {
 	return base64.StdEncoding.EncodeToString(signature), nil
 }
 
-func verifySHA256WithRSA(rawKey, message, rawSignature, errorMessage string) error {
+func verifySHA256WithRSA(rawKey, message, rawSignature, errorKey string) error {
 	publicKey, err := parseRSAPublicKey(rawKey)
 	if err != nil {
 		return err
 	}
 	signature, err := base64.StdEncoding.DecodeString(strings.TrimSpace(rawSignature))
 	if err != nil {
-		return paymentProviderRemoteError(errorMessage)
+		return paymentProviderRemoteError(errorKey)
 	}
 	digest := sha256.Sum256([]byte(message))
 	if err := rsa.VerifyPKCS1v15(publicKey, crypto.SHA256, digest[:], signature); err != nil {
-		return paymentProviderRemoteError(errorMessage)
+		return paymentProviderRemoteError(errorKey)
 	}
 	return nil
 }
@@ -607,7 +607,7 @@ func verifySHA256WithRSA(rawKey, message, rawSignature, errorMessage string) err
 func parseRSAPrivateKey(rawKey string) (*rsa.PrivateKey, error) {
 	rawKey = strings.TrimSpace(rawKey)
 	if rawKey == "" {
-		return nil, paymentProviderConfigError("支付私钥不能为空")
+		return nil, paymentProviderConfigError("commerce.private_key_required")
 	}
 	var keyBytes []byte
 	if block, _ := pem.Decode([]byte(rawKey)); block != nil {
@@ -616,7 +616,7 @@ func parseRSAPrivateKey(rawKey string) (*rsa.PrivateKey, error) {
 		compact := strings.NewReplacer("\r", "", "\n", "", "\t", "", " ", "").Replace(rawKey)
 		decoded, err := base64.StdEncoding.DecodeString(compact)
 		if err != nil {
-			return nil, paymentProviderConfigError("支付私钥格式无效")
+			return nil, paymentProviderConfigError("commerce.private_key_invalid")
 		}
 		keyBytes = decoded
 	}
@@ -626,11 +626,11 @@ func parseRSAPrivateKey(rawKey string) (*rsa.PrivateKey, error) {
 	}
 	key, err := x509.ParsePKCS8PrivateKey(keyBytes)
 	if err != nil {
-		return nil, paymentProviderConfigError("支付私钥格式无效")
+		return nil, paymentProviderConfigError("commerce.private_key_invalid")
 	}
 	rsaKey, ok := key.(*rsa.PrivateKey)
 	if !ok {
-		return nil, paymentProviderConfigError("支付私钥必须是 RSA 私钥")
+		return nil, paymentProviderConfigError("commerce.private_key_not_rsa")
 	}
 	return rsaKey, nil
 }
@@ -638,7 +638,7 @@ func parseRSAPrivateKey(rawKey string) (*rsa.PrivateKey, error) {
 func parseRSAPublicKey(rawKey string) (*rsa.PublicKey, error) {
 	rawKey = strings.TrimSpace(rawKey)
 	if rawKey == "" {
-		return nil, paymentProviderConfigError("支付平台公钥不能为空")
+		return nil, paymentProviderConfigError("commerce.platform_public_key_required")
 	}
 	var keyBytes []byte
 	var blockType string
@@ -649,41 +649,41 @@ func parseRSAPublicKey(rawKey string) (*rsa.PublicKey, error) {
 		compact := strings.NewReplacer("\r", "", "\n", "", "\t", "", " ", "").Replace(rawKey)
 		decoded, err := base64.StdEncoding.DecodeString(compact)
 		if err != nil {
-			return nil, paymentProviderConfigError("支付平台公钥格式无效")
+			return nil, paymentProviderConfigError("commerce.platform_public_key_invalid")
 		}
 		keyBytes = decoded
 	}
 	if blockType == "CERTIFICATE" {
 		cert, err := x509.ParseCertificate(keyBytes)
 		if err != nil {
-			return nil, paymentProviderConfigError("支付平台证书格式无效")
+			return nil, paymentProviderConfigError("commerce.platform_certificate_invalid")
 		}
 		publicKey, ok := cert.PublicKey.(*rsa.PublicKey)
 		if !ok {
-			return nil, paymentProviderConfigError("支付平台证书必须是 RSA 证书")
+			return nil, paymentProviderConfigError("commerce.platform_certificate_not_rsa")
 		}
 		return publicKey, nil
 	}
 	if key, err := x509.ParsePKIXPublicKey(keyBytes); err == nil {
 		publicKey, ok := key.(*rsa.PublicKey)
 		if !ok {
-			return nil, paymentProviderConfigError("支付平台公钥必须是 RSA 公钥")
+			return nil, paymentProviderConfigError("commerce.platform_public_key_not_rsa")
 		}
 		return publicKey, nil
 	}
 	if key, err := x509.ParsePKCS1PublicKey(keyBytes); err == nil {
 		return key, nil
 	}
-	return nil, paymentProviderConfigError("支付平台公钥格式无效")
+	return nil, paymentProviderConfigError("commerce.platform_public_key_invalid")
 }
 
 func decryptWechatPayResource(apiV3Key, ciphertext, nonce, associatedData string) ([]byte, error) {
 	if len([]byte(apiV3Key)) != 32 {
-		return nil, paymentProviderConfigError("微信支付 APIv3 密钥长度必须为32字节")
+		return nil, paymentProviderConfigError("commerce.wechat_pay_api_v3_key_length")
 	}
 	cipherBytes, err := base64.StdEncoding.DecodeString(strings.TrimSpace(ciphertext))
 	if err != nil {
-		return nil, paymentProviderRemoteError("微信支付通知密文格式无效")
+		return nil, paymentProviderRemoteError("commerce.wechat_pay_notify_ciphertext_invalid")
 	}
 	block, err := aes.NewCipher([]byte(apiV3Key))
 	if err != nil {
@@ -695,7 +695,7 @@ func decryptWechatPayResource(apiV3Key, ciphertext, nonce, associatedData string
 	}
 	plain, err := aesGCM.Open(nil, []byte(nonce), cipherBytes, []byte(associatedData))
 	if err != nil {
-		return nil, paymentProviderRemoteError("微信支付通知解密失败")
+		return nil, paymentProviderRemoteError("commerce.wechat_pay_notify_decrypt_failed")
 	}
 	return plain, nil
 }
@@ -707,26 +707,26 @@ func centsToYuan(cents int64) string {
 func yuanToCents(amount string) (int64, error) {
 	amount = strings.TrimSpace(amount)
 	if amount == "" {
-		return 0, paymentProviderRemoteError("支付渠道金额为空")
+		return 0, paymentProviderRemoteError("commerce.provider_amount_empty")
 	}
 	parts := strings.Split(amount, ".")
 	if len(parts) > 2 {
-		return 0, paymentProviderRemoteError("支付渠道金额格式无效")
+		return 0, paymentProviderRemoteError("commerce.provider_amount_invalid")
 	}
 	yuan, err := strconv.ParseInt(parts[0], 10, 64)
 	if err != nil {
-		return 0, paymentProviderRemoteError("支付渠道金额格式无效")
+		return 0, paymentProviderRemoteError("commerce.provider_amount_invalid")
 	}
 	centPart := "00"
 	if len(parts) == 2 {
 		if len(parts[1]) > 2 {
-			return 0, paymentProviderRemoteError("支付渠道金额精度超过分")
+			return 0, paymentProviderRemoteError("commerce.provider_amount_precision")
 		}
 		centPart = parts[1] + strings.Repeat("0", 2-len(parts[1]))
 	}
 	cents, err := strconv.ParseInt(centPart, 10, 64)
 	if err != nil {
-		return 0, paymentProviderRemoteError("支付渠道金额格式无效")
+		return 0, paymentProviderRemoteError("commerce.provider_amount_invalid")
 	}
 	return yuan*100 + cents, nil
 }
@@ -739,26 +739,29 @@ func newPaymentProviderNonce() string {
 	return fmt.Sprintf("%x", buf)
 }
 
-func paymentProviderConfigError(message string) error {
-	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
+// paymentProviderConfigError 创建支付渠道配置不对的报错；key 是翻译表里的编码（commerce.*）。
+func paymentProviderConfigError(key string) error {
+	return inputerror.Invalid(key)
 }
 
-func paymentProviderRemoteError(message string) error {
-	return gerror.NewCode(gcode.New(consts.CodeError, "", nil), message)
+// paymentProviderRemoteError 创建支付渠道返回异常的报错；key 是翻译表里的编码（commerce.*），params 是文案参数。
+// 这类报错不返回给调用方（按内部错误处理），只进服务器日志。
+func paymentProviderRemoteError(key string, params ...i18n.Params) error {
+	return inputerror.New(consts.CodeError, key, params...)
 }
 
-func alipayBusinessErrorMessage(msg, subCode, subMsg string) string {
-	parts := []string{"支付宝返回失败"}
-	if strings.TrimSpace(msg) != "" {
-		parts = append(parts, strings.TrimSpace(msg))
+// alipayBusinessError 把支付宝的业务失败（msg、sub_code、sub_msg）放进报错参数。
+func alipayBusinessError(msg, subCode, subMsg string) error {
+	parts := make([]string, 0, 3)
+	for _, part := range []string{msg, subCode, subMsg} {
+		if strings.TrimSpace(part) != "" {
+			parts = append(parts, strings.TrimSpace(part))
+		}
 	}
-	if strings.TrimSpace(subCode) != "" {
-		parts = append(parts, strings.TrimSpace(subCode))
+	if len(parts) == 0 {
+		return paymentProviderRemoteError("commerce.alipay_failed")
 	}
-	if strings.TrimSpace(subMsg) != "" {
-		parts = append(parts, strings.TrimSpace(subMsg))
-	}
-	return strings.Join(parts, ": ")
+	return paymentProviderRemoteError("commerce.alipay_failed_detail", i18n.Params{"detail": strings.Join(parts, ": ")})
 }
 
 func truncatePaymentProviderBody(body []byte) string {

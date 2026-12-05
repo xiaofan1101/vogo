@@ -4,12 +4,11 @@ import (
 	"context"
 	"strings"
 
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	"vogo/api/api/member/v1"
 	"vogo/internal/consts"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	memberservice "vogo/internal/service/member"
 	"vogo/utility"
@@ -37,7 +36,7 @@ func memberAuthInput(ctx context.Context) (model.MemberPortalAuthenticatedInput,
 }
 
 func memberAuthError() error {
-	return gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "未登录")
+	return inputerror.New(consts.CodeNotLoggedIn, "auth.not_logged_in")
 }
 
 func (c *cMember) UpdateProfile(ctx context.Context, req *v1.UpdateProfileReq) (*v1.UpdateProfileRes, error) {

@@ -233,6 +233,7 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
       body?.error || body?.message || copy.requestFailed,
       response.status,
       body?.code,
+      body?.reason || undefined,
     );
   }
   return body.data as T;
@@ -242,13 +243,16 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
 /** 接口错误：status 是 HTTP 状态码，code 是响应体里的业务错误码（如 30006 要求图形验证码）。 */
 export class ApiError extends Error {
   readonly code?: number;
+  /** 提示的编码（如 member_auth.mfa_ticket_invalid）：需要按错误分支处理时认它；message 已由服务端按浏览器语言翻译。 */
+  readonly reason?: string;
   readonly status: number;
 
-  constructor(message: string, status: number, code?: number) {
+  constructor(message: string, status: number, code?: number, reason?: string) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
+    this.reason = reason;
   }
 }
 
@@ -265,6 +269,7 @@ interface ResponseBody {
   data?: unknown;
   error?: string;
   message?: string;
+  reason?: string;
 }
 
 /** 网关故障时返回的是 HTML 错误页而不是 JSON，这时按请求失败处理，不把解析错误显示给用户。 */

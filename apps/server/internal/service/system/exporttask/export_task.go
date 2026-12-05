@@ -11,8 +11,6 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/gconv"
@@ -21,6 +19,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -73,8 +72,9 @@ func ExportTask() *sExportTask {
 	return exportTaskService
 }
 
-func exportTaskInputError(message string) error {
-	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
+// exportTaskInputError 创建导出任务的参数报错；key 是翻译表里的编码。
+func exportTaskInputError(key string, params ...i18n.Params) error {
+	return inputerror.Invalid(key, params...)
 }
 
 // exportStatusRanges 与各列表页可选的状态一致；操作日志多一个「结果待确认」（3）。
@@ -90,37 +90,37 @@ func normalizeExportTaskQuery(exportType string, query map[string]any) (map[stri
 	}
 	allowed, ok := allowedByType[exportType]
 	if !ok {
-		return nil, exportTaskInputError("不支持的导出类型")
+		return nil, exportTaskInputError("export.type_unsupported")
 	}
 	result := map[string]any{}
 	for key, value := range query {
 		if _, ok := allowed[key]; !ok {
-			return nil, exportTaskInputError("导出查询包含不支持的字段：" + key)
+			return nil, exportTaskInputError("export.query_field_unsupported", i18n.Params{"field": key})
 		}
 		switch key {
 		case "filters":
 			raw := strings.TrimSpace(gconv.String(value))
 			if len(raw) > 8192 || (raw != "" && !json.Valid([]byte(raw))) {
-				return nil, exportTaskInputError("筛选条件格式无效")
+				return nil, exportTaskInputError("export.filters_invalid")
 			}
 			result[key] = raw
 		case "deptId", "levelId", "groupId", "roleId":
 			parsed := gconv.Int64(value)
 			if parsed < 0 {
-				return nil, exportTaskInputError("导出查询 ID 无效")
+				return nil, exportTaskInputError("export.query_id_invalid")
 			}
 			result[key] = parsed
 		case "status":
 			parsed := gconv.Int(value)
 			statusRange := exportStatusRanges[exportType]
 			if parsed < statusRange[0] || parsed > statusRange[1] {
-				return nil, exportTaskInputError("导出查询状态无效")
+				return nil, exportTaskInputError("export.query_status_invalid")
 			}
 			result[key] = parsed
 		default:
 			text := strings.TrimSpace(gconv.String(value))
 			if len([]rune(text)) > 200 {
-				return nil, exportTaskInputError("导出查询条件过长")
+				return nil, exportTaskInputError("export.query_value_too_long")
 			}
 			result[key] = text
 		}
@@ -132,17 +132,17 @@ func (s *sExportTask) Create(ctx context.Context, input *model.ExportTaskCreateI
 	input.ExportType = strings.ToLower(strings.TrimSpace(input.ExportType))
 	permission, ok := exportTypePermission[input.ExportType]
 	if !ok {
-		return 0, exportTaskInputError("不支持的导出类型")
+		return 0, exportTaskInputError("export.type_unsupported")
 	}
 	if input.ActorUserId <= 0 || input.ActorUserId != bizctx.UserID(ctx) || input.ActorSessionVersion <= 0 {
-		return 0, gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "登录状态已失效")
+		return 0, inputerror.New(consts.CodeNotLoggedIn, "export.login_expired")
 	}
 	allowed, err := systemservice.Menu().HasAnyAccessCode(ctx, input.ActorUserId, []string{permission})
 	if err != nil {
 		return 0, err
 	}
 	if !allowed {
-		return 0, gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "无该数据类型的导出权限")
+		return 0, inputerror.New(consts.CodeNoPermission, "export.type_forbidden")
 	}
 	filters, err := normalizeExportTaskQuery(input.ExportType, input.Query)
 	if err != nil {
@@ -184,7 +184,7 @@ func ensureExportTaskCapacityTx(ctx context.Context, tx gdb.TX, tenantID string,
 		return err
 	}
 	if tenantCount >= maxUnfinishedExportTasksPerTenant || userCount >= maxUnfinishedExportTasksPerUser {
-		return exportTaskInputError("进行中的导出任务过多，请等待完成后再试")
+		return exportTaskInputError("export.too_many_running")
 	}
 	return nil
 }
@@ -229,7 +229,7 @@ func (s *sExportTask) List(ctx context.Context, input *model.ExportTaskListInput
 			return nil, err
 		}
 		if !allowed {
-			return nil, gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "没有查看全部导出任务的权限")
+			return nil, inputerror.New(consts.CodeNoPermission, "export.view_all_forbidden")
 		}
 	}
 	output := &model.ExportTaskListOutput{Items: []model.ExportTaskItem{}}
@@ -279,7 +279,7 @@ func (s *sExportTask) Detail(ctx context.Context, id int64) (*model.ExportTaskIt
 		return nil, err
 	}
 	if row.Id == 0 {
-		return nil, exportTaskInputError("导出任务不存在")
+		return nil, exportTaskInputError("export.task_not_found")
 	}
 	if row.CreatedBy != bizctx.UserID(ctx) {
 		allowed, err := canAuditExports(ctx)
@@ -287,7 +287,7 @@ func (s *sExportTask) Detail(ctx context.Context, id int64) (*model.ExportTaskIt
 			return nil, err
 		}
 		if !allowed {
-			return nil, exportTaskInputError("导出任务不存在")
+			return nil, exportTaskInputError("export.task_not_found")
 		}
 	}
 	item, err := exportTaskItem(row)
@@ -308,7 +308,7 @@ func (s *sExportTask) Cancel(ctx context.Context, id int64) error {
 		}
 		affected, _ := result.RowsAffected()
 		if affected == 0 {
-			return exportTaskInputError("只能取消自己创建的待处理或执行中的导出任务")
+			return exportTaskInputError("export.cancel_not_allowed")
 		}
 		return nil
 	})
@@ -326,25 +326,25 @@ func (s *sExportTask) Retry(ctx context.Context, id, sessionVersion int64) error
 			return err
 		}
 		if task.Id == 0 {
-			return exportTaskInputError("只能重试自己创建的失败导出任务")
+			return exportTaskInputError("export.retry_not_allowed")
 		}
 		permission, ok := exportTypePermission[task.ExportType]
 		if !ok {
-			return exportTaskInputError("导出任务类型无效")
+			return exportTaskInputError("export.task_type_invalid")
 		}
 		allowed, err := systemservice.Menu().HasAnyAccessCode(ctx, userID, []string{permission})
 		if err != nil {
 			return err
 		}
 		if !allowed {
-			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "无该数据类型的导出权限")
+			return inputerror.New(consts.CodeNoPermission, "export.type_forbidden")
 		}
 		if err := systemservice.ValidateAdminCSVExportActorTx(ctx, tx, tenantID, userID, sessionVersion); err != nil {
 			return err
 		}
 		envelope, err := decodeExportTaskEnvelope(task.Query)
 		if err != nil {
-			return exportTaskInputError("导出任务内容无效，请重新发起导出")
+			return exportTaskInputError("export.task_payload_invalid")
 		}
 		envelope.ActorSessionVersion = sessionVersion
 		// 重新排队同样占用导出名额。
@@ -384,7 +384,7 @@ func (s *sExportTask) Download(ctx context.Context, id int64) (*model.ExportTask
 			return err
 		}
 		if row.Status != "succeeded" || row.AttachmentId <= 0 || row.ExpiresAt == nil || row.ExpiresAt.Time.Before(time.Now()) {
-			return exportTaskInputError("导出文件不存在、尚未完成或已过期")
+			return exportTaskInputError("export.file_unavailable")
 		}
 		exportType, fileName, attachmentID = row.ExportType, row.FileName, row.AttachmentId
 		envelope, err := decodeExportTaskEnvelope(row.Query)
@@ -405,14 +405,14 @@ func (s *sExportTask) Download(ctx context.Context, id int64) (*model.ExportTask
 	}
 	permission, ok := exportTypePermission[exportType]
 	if !ok {
-		return nil, exportTaskInputError("导出任务类型无效")
+		return nil, exportTaskInputError("export.task_type_invalid")
 	}
 	allowed, err := systemservice.Menu().HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{permission})
 	if err != nil {
 		return nil, err
 	}
 	if !allowed {
-		return nil, gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "导出数据权限已失效")
+		return nil, inputerror.New(consts.CodeNoPermission, "export.data_permission_revoked")
 	}
 	if err := systemservice.CheckExportFieldRefs(ctx, artifactFields); err != nil {
 		return nil, err
@@ -495,7 +495,7 @@ func (s *sExportTask) processClaimed(ctx context.Context, task entity.SysExportT
 	}
 	permission, ok := exportTypePermission[task.ExportType]
 	if !ok {
-		return exportTaskInputError("不支持的导出类型")
+		return exportTaskInputError("export.type_unsupported")
 	}
 	workerCtx := bizctx.WithValues(ctx, bizctx.Values{TenantID: task.TenantId, UserID: envelope.ActorUserId})
 	if err = systemservice.ValidateAdminCSVExportActor(workerCtx, task.TenantId, envelope.ActorUserId, envelope.ActorSessionVersion); err != nil {
@@ -506,7 +506,7 @@ func (s *sExportTask) processClaimed(ctx context.Context, task entity.SysExportT
 		return err
 	}
 	if !allowed {
-		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "导出权限已失效")
+		return inputerror.New(consts.CodeNoPermission, "export.permission_revoked")
 	}
 	// 生成前记下数据范围：文件内容不超出这个范围，下载时据此复核。
 	dataScope, err := currentExportDataScope(workerCtx, task.ExportType)
@@ -553,7 +553,7 @@ func (s *sExportTask) processClaimed(ctx context.Context, task entity.SysExportT
 		}
 		affected, _ := result.RowsAffected()
 		if affected == 0 {
-			return exportTaskInputError("导出任务已取消或状态已变化")
+			return exportTaskInputError("export.task_state_changed")
 		}
 		return nil
 	})
@@ -623,7 +623,7 @@ func buildExportTaskFile(ctx context.Context, exportType string, envelope export
 			return nil, err
 		}
 		if first.Total > maxExportTaskRows {
-			return nil, exportTaskInputError("导出数据超过 50000 行，请缩小查询范围")
+			return nil, exportTaskInputError("export.too_many_rows")
 		}
 		download, size, err := systemservice.User().ExportCSV(ctx, input)
 		return preparedExportTaskArtifact(download, size, err, first.Total, "users.csv")
@@ -634,14 +634,14 @@ func buildExportTaskFile(ctx context.Context, exportType string, envelope export
 			return nil, err
 		}
 		if first.Total > maxExportTaskRows {
-			return nil, exportTaskInputError("导出数据超过 50000 行，请缩小查询范围")
+			return nil, exportTaskInputError("export.too_many_rows")
 		}
 		download, size, err := memberservice.Member().ExportCSV(ctx, input)
 		return preparedExportTaskArtifact(download, size, err, first.Total, "members.csv")
 	case "oper_log", "login_log":
 		return buildLogExportTaskFile(ctx, exportType, envelope)
 	default:
-		return nil, exportTaskInputError("不支持的导出类型")
+		return nil, exportTaskInputError("export.type_unsupported")
 	}
 }
 
@@ -667,7 +667,7 @@ func preparedExportTaskArtifact(download *systemservice.CSVDownload, size int64,
 		if download != nil {
 			_ = download.Close()
 		}
-		return nil, exportTaskInputError("导出文件过大或无效")
+		return nil, exportTaskInputError("export.file_too_large")
 	}
 	return &exportTaskArtifact{Download: download, Size: size, RowCount: rowCount, FileName: fileName}, nil
 }
@@ -698,7 +698,7 @@ func buildLogExportTaskFile(ctx context.Context, exportType string, envelope exp
 				}
 				total = result.Total
 				if total > maxExportTaskRows {
-					return exportTaskInputError("导出数据超过 50000 行，请缩小查询范围")
+					return exportTaskInputError("export.too_many_rows")
 				}
 				for _, item := range result.Items {
 					if err := writer.Write([]string{strconv.FormatInt(item.Id, 10), item.Title, item.Method, item.Url, item.Ip,
@@ -729,7 +729,7 @@ func buildLogExportTaskFile(ctx context.Context, exportType string, envelope exp
 			}
 			total = result.Total
 			if total > maxExportTaskRows {
-				return exportTaskInputError("导出数据超过 50000 行，请缩小查询范围")
+				return exportTaskInputError("export.too_many_rows")
 			}
 			for _, item := range result.Items {
 				if err := writer.Write([]string{strconv.FormatInt(item.Id, 10), item.Username, item.Ip, item.Location,

@@ -13,11 +13,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/consts"
+	"vogo/internal/inputerror"
 	"vogo/internal/security/safelog"
 )
 
@@ -67,7 +67,7 @@ func resolveS3CredentialsFallback(ctx context.Context, storageID int64, creds s3
 	if creds, err := s3RoleCredentials.get(ctx, storageID); err == nil {
 		return creds, nil
 	}
-	return s3Credentials{}, gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "S3 凭证不存在，请配置 AK/SK 或使用云上 Role")
+	return s3Credentials{}, inputerror.New(consts.CodeParamMissing, "storage.s3_credentials_missing")
 }
 
 func s3CredentialsFromEnv() s3Credentials {

@@ -6,8 +6,6 @@ import (
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
@@ -44,18 +42,18 @@ type tenantAdminCandidateRow struct {
 // 路由已经过平台和权限中间件，这里再校验一次，服务被其他入口调用时也不能绕过。
 func ensureTenantAdminPasswordPermission(ctx context.Context) error {
 	if bizctx.TenantID(ctx) != consts.DefaultTenantId || bizctx.UserID(ctx) <= 0 {
-		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "只有平台管理员可以重置租户管理员密码")
+		return inputerror.New(consts.CodeNoPermission, "tenant.reset_password_platform_only")
 	}
-	return systemservice.RequireAccessCode(ctx, TenantAdminPasswordResetCode, "没有重置租户管理员密码的权限")
+	return systemservice.RequireAccessCode(ctx, TenantAdminPasswordResetCode, "tenant.reset_password_forbidden")
 }
 
 // normalizeResetTargetTenant 校验目标租户：不能是平台租户本身，平台用户的密码在用户管理里重置。
 func normalizeResetTargetTenant(tenantID string) (string, error) {
 	tenantID = strings.TrimSpace(tenantID)
 	if tenantID == "" {
-		return "", inputerror.Invalid("请选择租户")
+		return "", inputerror.Invalid("tenant.tenant_required")
 	}
-	if err := tenantvalidation.RejectPlatformTenant(tenantID, "在这里重置密码，请在用户管理中操作"); err != nil {
+	if err := tenantvalidation.RejectPlatformTenant(tenantID, "tenant.platform_tenant_cannot_reset_password"); err != nil {
 		return "", err
 	}
 	return tenantID, nil
@@ -127,7 +125,7 @@ func (s *sTenant) ResetAdminPassword(ctx context.Context, tenantID string, userI
 		return nil, err
 	}
 	if userID <= 0 {
-		return nil, inputerror.Invalid("请选择要重置密码的用户")
+		return nil, inputerror.Invalid("tenant.reset_password_user_required")
 	}
 	// 临时密码按目标租户的密码规则生成，bcrypt 在租户的管理名额内、事务之外执行。
 	targetCtx := bizctx.WithValues(ctx, bizctx.Values{TenantID: tenantID})
@@ -204,7 +202,7 @@ func lockResetTargetTx(ctx context.Context, tx gdb.TX, tenantID string, userID i
 		return target, err
 	}
 	if target.Id == 0 {
-		return target, inputerror.Invalid("用户不存在")
+		return target, inputerror.Invalid("user.not_found")
 	}
 	candidates, _, err := tenantAdminCandidatesTx(ctx, tx, tenantID)
 	if err != nil {
@@ -215,9 +213,9 @@ func lockResetTargetTx(ctx context.Context, tx gdb.TX, tenantID string, userID i
 			continue
 		}
 		if !target.LocalLoginEnabled || target.IdentitySourceId != 0 {
-			return target, inputerror.Invalid("企业账号的密码由身份源管理，不能在这里重置")
+			return target, inputerror.Invalid("tenant.reset_password_directory_account")
 		}
 		return target, nil
 	}
-	return target, inputerror.Invalid("只能重置该租户管理员的密码")
+	return target, inputerror.Invalid("tenant.reset_password_admin_only")
 }

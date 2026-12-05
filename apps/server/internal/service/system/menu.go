@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/util/gmode"
 
@@ -83,7 +82,7 @@ func loadMenuMutationStateTx(ctx context.Context, tx gdb.TX, tenantId string, id
 		return menuMutationState{}, err
 	}
 	if state.Id == 0 {
-		return menuMutationState{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "菜单不存在或已删除")
+		return menuMutationState{}, inputerror.New(consts.CodeParamInvalid, "menu.not_found")
 	}
 	return state, nil
 }
@@ -325,22 +324,22 @@ const (
 // validateMenuEditInput 校验接口层无法表达的组合规则。
 func validateMenuEditInput(req *model.MenuEditInput) error {
 	if req.Type == menuTypeButton && strings.TrimSpace(req.AuthCode) == "" {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "按钮必须填写权限标识")
+		return inputerror.New(consts.CodeParamInvalid, "menu.button_auth_code_required")
 	}
 	link, iframeSrc := strings.TrimSpace(req.Link), strings.TrimSpace(req.IframeSrc)
 	if link == "" && iframeSrc == "" {
 		return nil
 	}
 	if req.Type != menuTypeMenu {
-		return inputerror.Invalid("只有菜单页面可以设置外链或内嵌页面")
+		return inputerror.Invalid("menu.link_page_only")
 	}
 	if link != "" && iframeSrc != "" {
-		return inputerror.Invalid("外链和内嵌页面只能选择一种")
+		return inputerror.Invalid("menu.link_or_iframe")
 	}
-	if err := weburl.Validate(link, "外链地址"); err != nil {
+	if err := weburl.Validate(link, "menu.link_url_invalid"); err != nil {
 		return err
 	}
-	return weburl.Validate(iframeSrc, "内嵌页面地址")
+	return weburl.Validate(iframeSrc, "menu.iframe_src_url_invalid")
 }
 
 // ensureMenuIdentityUniqueTx 路由名称在租户内唯一；按钮权限标识在租户的按钮之间唯一，页面可与其按钮共用。
@@ -358,7 +357,7 @@ func ensureMenuIdentityUniqueTx(ctx context.Context, tx gdb.TX, tenantId string,
 		return err
 	}
 	if count > 0 {
-		return inputerror.Invalid("路由名称已存在")
+		return inputerror.Invalid("menu.name_exists")
 	}
 	if req.Type != menuTypeButton {
 		return nil
@@ -371,7 +370,7 @@ func ensureMenuIdentityUniqueTx(ctx context.Context, tx gdb.TX, tenantId string,
 		return err
 	}
 	if count > 0 {
-		return inputerror.Invalid("权限标识已存在")
+		return inputerror.Invalid("menu.auth_code_exists")
 	}
 	return nil
 }
@@ -390,7 +389,7 @@ func (s *sMenu) Edit(ctx context.Context, input *model.MenuEditInput) error {
 		return NewProtectedPlatformPermissionError()
 	}
 	if req.Id > 0 && req.Pid == req.Id {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "菜单不能将自身设为上级")
+		return inputerror.New(consts.CodeParamInvalid, "menu.parent_self")
 	}
 
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -425,7 +424,7 @@ func (s *sMenu) Edit(ctx context.Context, input *model.MenuEditInput) error {
 					return err
 				}
 				if children > 0 {
-					return inputerror.Invalid("下面还有下级菜单或按钮，不能改为按钮")
+					return inputerror.Invalid("menu.has_children_to_button")
 				}
 			}
 		}
@@ -441,12 +440,12 @@ func (s *sMenu) Edit(ctx context.Context, input *model.MenuEditInput) error {
 				return NewProtectedPlatformPermissionError()
 			}
 			if parent.Type == menuTypeButton {
-				return inputerror.Invalid("按钮下不能再添加菜单或按钮")
+				return inputerror.Invalid("menu.button_no_children")
 			}
 			if req.Id > 0 {
 				currentPrefix := fmt.Sprintf("%s%d/", current.TreePath, current.Id)
 				if strings.HasPrefix(parent.TreePath, currentPrefix) {
-					return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "菜单不能移动到自身的下级")
+					return inputerror.New(consts.CodeParamInvalid, "menu.move_into_child")
 				}
 			}
 			level = parent.Level + 1
@@ -549,7 +548,7 @@ func (s *sMenu) Delete(ctx context.Context, ids []int64) error {
 			return err
 		}
 		if len(menus) != len(menuIds) {
-			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "菜单不存在或已删除")
+			return inputerror.New(consts.CodeParamInvalid, "menu.not_found")
 		}
 		for _, menu := range menus {
 			if tenantId != consts.DefaultTenantId && IsProtectedPlatformMenuRow(menu.AuthCode, menu.Path) {
@@ -576,7 +575,7 @@ func (s *sMenu) Delete(ctx context.Context, ids []int64) error {
 			return err
 		}
 		if child.Id > 0 {
-			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "请先删除下级菜单")
+			return inputerror.New(consts.CodeParamInvalid, "menu.delete_children_first")
 		}
 
 		batchID := utility.GenID()
@@ -609,7 +608,7 @@ func (s *sMenu) Delete(ctx context.Context, ids []int64) error {
 // SetStatus 修改菜单状态
 func (s *sMenu) SetStatus(ctx context.Context, ids []int64, status int) error {
 	if status != consts.StatusEnabled && status != consts.StatusDisabled {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "菜单状态无效")
+		return inputerror.New(consts.CodeParamInvalid, "menu.status_invalid")
 	}
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
@@ -673,7 +672,7 @@ func (s *sMenu) Sort(ctx context.Context, pid int64, ids []int64) error {
 			return err
 		}
 		if len(siblings) != len(ids) {
-			return inputerror.Invalid("菜单已被修改，请刷新后重试")
+			return inputerror.Invalid("menu.changed")
 		}
 		sortById := make(map[int64]int, len(ids))
 		for index, id := range ids {
@@ -681,7 +680,7 @@ func (s *sMenu) Sort(ctx context.Context, pid int64, ids []int64) error {
 		}
 		for _, sibling := range siblings {
 			if _, ok := sortById[sibling["id"].Int64()]; !ok {
-				return inputerror.Invalid("菜单已被修改，请刷新后重试")
+				return inputerror.Invalid("menu.changed")
 			}
 			if tenantId != consts.DefaultTenantId && IsProtectedPlatformMenuRow(sibling["auth_code"].String(), sibling["path"].String()) {
 				return NewProtectedPlatformPermissionError()
@@ -758,15 +757,15 @@ func (s *sMenu) HasAnyAccessCode(ctx context.Context, userId int64, requiredCode
 	return allowed, err
 }
 
-// RequireAccessCode 要求当前操作人持有 code，否则返回无权限错误 message。保存接口能顺带改变发布、启停状态时，
+// RequireAccessCode 要求当前操作人持有 code，否则返回提示编码为 key 的无权限错误。保存接口能顺带改变发布、启停状态时，
 // 用它补上状态接口单独要求的权限码，不能让只有新增或编辑权限的账号借保存绕过。
-func RequireAccessCode(ctx context.Context, code, message string) error {
+func RequireAccessCode(ctx context.Context, code, key string) error {
 	allowed, err := Menu().HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{code})
 	if err != nil {
 		return err
 	}
 	if !allowed {
-		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), message)
+		return inputerror.New(consts.CodeNoPermission, key)
 	}
 	return nil
 }

@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
@@ -24,6 +23,8 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -99,20 +100,20 @@ func NormalizePaymentCallbackKey(provider, providerTradeNo string) (string, erro
 	provider = strings.ToLower(strings.TrimSpace(provider))
 	providerTradeNo = strings.TrimSpace(providerTradeNo)
 	if provider == "" {
-		return "", gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "支付渠道不能为空")
+		return "", inputerror.New(consts.CodeParamMissing, "commerce.provider_required")
 	}
 	if providerTradeNo == "" {
-		return "", gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "支付流水号不能为空")
+		return "", inputerror.New(consts.CodeParamMissing, "commerce.provider_trade_no_required")
 	}
 	return provider + ":" + providerTradeNo, nil
 }
 
 func calculateOrderAmountCents(unitAmountCents int64, months int) (int64, error) {
 	if unitAmountCents < 0 {
-		return 0, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "单月金额不能小于0")
+		return 0, inputerror.New(consts.CodeParamInvalid, "commerce.unit_amount_negative")
 	}
 	if months <= 0 {
-		return 0, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "订阅月数必须大于0")
+		return 0, inputerror.New(consts.CodeParamInvalid, "commerce.months_not_positive")
 	}
 	return unitAmountCents * int64(months), nil
 }
@@ -163,17 +164,17 @@ func verifyPaymentCallbackSignature(secret string, payload paymentCallbackSignPa
 
 func validateRefundAmountCents(amount, paidAmount, refundedAmount int64) error {
 	if amount <= 0 {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "退款金额必须大于0")
+		return inputerror.New(consts.CodeParamInvalid, "commerce.refund_amount_not_positive")
 	}
 	if amount > paidAmount-refundedAmount {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "退款金额超过可退金额")
+		return inputerror.New(consts.CodeParamInvalid, "commerce.refund_amount_exceeds_refundable")
 	}
 	return nil
 }
 
 func validateRefundRequestID(requestID string) error {
 	if !refundRequestIDPattern.MatchString(strings.TrimSpace(requestID)) {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "退款请求号格式无效")
+		return inputerror.New(consts.CodeParamInvalid, "commerce.refund_request_id_invalid")
 	}
 	return nil
 }
@@ -187,7 +188,7 @@ func normalizeCommerceInvoiceStatus(status string) (string, error) {
 		commerceInvoiceStatusVoided:
 		return status, nil
 	default:
-		return "", gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "发票状态无效")
+		return "", inputerror.New(consts.CodeParamInvalid, "commerce.invoice_status_invalid")
 	}
 }
 
@@ -203,31 +204,32 @@ func canTransitCommerceInvoiceStatus(from, to string) bool {
 	}
 }
 
-func normalizeCommerceAttachmentID(value string, fieldName string) (int64, error) {
+// normalizeCommerceAttachmentID 解析附件 ID；field 是报错里的字段名称（编码），按请求语言翻译。
+func normalizeCommerceAttachmentID(value string, field i18n.Message) (int64, error) {
 	value = strings.TrimSpace(value)
 	if value == "" {
 		return 0, nil
 	}
 	attachmentId, err := strconv.ParseInt(value, 10, 64)
 	if err != nil {
-		return 0, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), fieldName+"格式不正确")
+		return 0, inputerror.Invalid("commerce.attachment_field_invalid", i18n.Params{"field": field})
 	}
 	if attachmentId < 0 {
-		return 0, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), fieldName+"不能小于0")
+		return 0, inputerror.Invalid("commerce.attachment_field_negative", i18n.Params{"field": field})
 	}
 	return attachmentId, nil
 }
 
 func normalizeCommerceInvoiceFile(attachmentIDValue string, fileURL string) (int64, string, error) {
-	attachmentId, err := normalizeCommerceAttachmentID(attachmentIDValue, "发票附件ID")
+	attachmentId, err := normalizeCommerceAttachmentID(attachmentIDValue, i18n.M("commerce.invoice_attachment_id"))
 	if err != nil {
 		return 0, "", err
 	}
 	fileURL = strings.TrimSpace(fileURL)
 	if len(fileURL) > 512 {
-		return 0, "", gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "电子发票文件地址不能超过512个字符")
+		return 0, "", inputerror.New(consts.CodeParamInvalid, "commerce.invoice_file_url_too_long")
 	}
-	if err = weburl.Validate(fileURL, "电子发票文件地址"); err != nil {
+	if err = weburl.Validate(fileURL, "commerce.invoice_file_url_invalid"); err != nil {
 		return 0, "", err
 	}
 	return attachmentId, fileURL, nil
@@ -244,7 +246,7 @@ func normalizeCommerceContractStatus(status string) (string, error) {
 		commerceContractStatusArchived:
 		return status, nil
 	default:
-		return "", gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "合同状态无效")
+		return "", inputerror.New(consts.CodeParamInvalid, "commerce.contract_status_invalid")
 	}
 }
 
@@ -304,7 +306,7 @@ func (s *sCommerce) OrderList(ctx context.Context, req *model.CommerceOrderListI
 }
 
 func (s *sCommerce) OrderCreate(ctx context.Context, req *model.CommerceOrderCreateInput) (*model.CommerceOrderCreateOutput, error) {
-	if err := tenantvalidation.RejectPlatformTenant(req.TenantId, "下单"); err != nil {
+	if err := tenantvalidation.RejectPlatformTenant(req.TenantId, "tenant.platform_tenant_cannot_order"); err != nil {
 		return nil, err
 	}
 	var tenant struct {
@@ -319,7 +321,7 @@ func (s *sCommerce) OrderCreate(ctx context.Context, req *model.CommerceOrderCre
 		return nil, err
 	}
 	if tenant.Id == "" {
-		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "租户或套餐不存在")
+		return nil, inputerror.New(consts.CodeParamInvalid, "commerce.tenant_or_package_not_found")
 	}
 
 	now := time.Now().UTC()
@@ -334,7 +336,7 @@ func (s *sCommerce) OrderCreate(ctx context.Context, req *model.CommerceOrderCre
 			return err
 		}
 		if lockedTenant.IsEmpty() {
-			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "租户或套餐不存在")
+			return inputerror.New(consts.CodeParamInvalid, "commerce.tenant_or_package_not_found")
 		}
 		var tenantPackage struct {
 			Id                string `json:"id"`
@@ -346,7 +348,7 @@ func (s *sCommerce) OrderCreate(ctx context.Context, req *model.CommerceOrderCre
 			return err
 		}
 		if tenantPackage.Id == "" {
-			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "租户或套餐不存在")
+			return inputerror.New(consts.CodeParamInvalid, "commerce.tenant_or_package_not_found")
 		}
 		unitAmount := req.UnitAmountCents
 		if unitAmount == 0 {
@@ -381,10 +383,10 @@ func (s *sCommerce) OrderPay(ctx context.Context, req *model.CommerceOrderPayInp
 		return nil, err
 	}
 	if !providerCfg.Enabled {
-		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "支付渠道未启用")
+		return nil, inputerror.New(consts.CodeParamInvalid, "commerce.provider_disabled")
 	}
 	if !providerCfg.ManualConfirm {
-		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "该支付渠道不允许后台手工确认")
+		return nil, inputerror.New(consts.CodeParamInvalid, "commerce.provider_manual_confirm_not_allowed")
 	}
 	manual := &manualPaymentConfirmation{Remark: remark, ConfirmedBy: bizctx.UserID(ctx), ConfirmedByName: bizctx.Username(ctx)}
 	result, err := s.completeOrderPayment(ctx, req.OrderId, providerCfg.Code, voucherNo, manual)
@@ -428,19 +430,19 @@ func (s *sCommerce) completeOrderPayment(ctx context.Context, orderId, provider,
 			return err
 		}
 		if order.Id == "" {
-			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "订单不存在")
+			return inputerror.New(consts.CodeParamInvalid, "commerce.order_not_found")
 		}
 		result.OrderId = order.Id
 		result.Status = order.Status
 		if order.Status == commerceOrderStatusPaid {
 			if manual != nil {
-				return commerceInputError("订单已支付，不能重复确认收款")
+				return commerceInputError("commerce.order_already_paid")
 			}
 			result.Status = commerceOrderStatusPaid
 			return nil
 		}
 		// 平台租户没有套餐和到期时间；订单的套餐必须仍然存在（删除套餐时会检查待支付订单），否则付款后租户配额无法计算。
-		if err := tenantvalidation.RejectPlatformTenant(order.TenantId, "开通套餐"); err != nil {
+		if err := tenantvalidation.RejectPlatformTenant(order.TenantId, "tenant.platform_tenant_cannot_activate_package"); err != nil {
 			return err
 		}
 		// 套餐行加共享锁：删除套餐会等这笔付款提交，且待支付订单存在时删除会被拒绝，正常情况下这里总能找到套餐。
@@ -449,7 +451,7 @@ func (s *sCommerce) completeOrderPayment(ctx context.Context, orderId, provider,
 			return err
 		}
 		if lockedPackage.IsEmpty() {
-			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "订单的套餐不存在或已删除")
+			return inputerror.New(consts.CodeParamInvalid, "commerce.order_package_not_found")
 		}
 
 		now := time.Now().UTC()
@@ -473,7 +475,7 @@ func (s *sCommerce) completeOrderPayment(ctx context.Context, orderId, provider,
 		}
 		if affected != 1 {
 			if manual != nil {
-				return commerceInputError("该收款凭证号已登记过，请核对后重新填写")
+				return commerceInputError("commerce.voucher_no_duplicate")
 			}
 			return gerror.New("支付回调标识已存在但订单尚未完成，需要人工核查这笔支付")
 		}
@@ -491,7 +493,7 @@ func (s *sCommerce) completeOrderPayment(ctx context.Context, orderId, provider,
 			return err
 		}
 		if tenantRow.Id == "" {
-			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "订单所属租户不存在或已删除")
+			return inputerror.New(consts.CodeParamInvalid, "commerce.order_tenant_not_found")
 		}
 		newExpireAt, err := tenantrenewal.CalculateRenewExpireAt(tenantRow.ExpireAt, order.Months, now)
 		if err != nil {
@@ -556,10 +558,10 @@ func (s *sCommerce) completeOrderPaymentByOrderNo(ctx context.Context, provider,
 		return nil, err
 	}
 	if order.Id == "" {
-		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "订单不存在")
+		return nil, inputerror.New(consts.CodeParamInvalid, "commerce.order_not_found")
 	}
 	if order.AmountCents != amountCents {
-		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "支付金额与订单金额不一致")
+		return nil, inputerror.New(consts.CodeParamInvalid, "commerce.payment_amount_mismatch")
 	}
 	return s.completeOrderPayment(ctx, order.Id, provider, providerTradeNo, nil)
 }
@@ -679,7 +681,7 @@ func (s *sCommerce) RefundCreate(ctx context.Context, req *model.CommerceRefundC
 			return nil, err
 		}
 		if !providerCfg.Enabled {
-			return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "支付渠道未启用")
+			return nil, inputerror.New(consts.CodeParamInvalid, "commerce.provider_disabled")
 		}
 		result, err = refundPaymentProvider(ctx, providerCfg, plan.providerRequest())
 		if err != nil {
@@ -709,7 +711,7 @@ func prepareCommerceRefund(ctx context.Context, req *model.CommerceRefundCreateI
 			return err
 		}
 		if order.Id == "" || order.Status != commerceOrderStatusPaid {
-			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "只能退款已支付订单")
+			return inputerror.New(consts.CodeParamInvalid, "commerce.refund_requires_paid_order")
 		}
 		plan.TenantId, plan.OrderNo, plan.Currency, plan.OrderAmountCents = order.TenantId, order.OrderNo, order.Currency, order.AmountCents
 		var existing entity.TenantRefund
@@ -718,7 +720,7 @@ func prepareCommerceRefund(ctx context.Context, req *model.CommerceRefundCreateI
 		}
 		if existing.Id != "" {
 			if existing.OrderId != plan.OrderId || existing.AmountCents != plan.AmountCents || strings.TrimSpace(existing.Reason) != plan.Reason {
-				return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "退款请求号已被其他请求使用")
+				return inputerror.New(consts.CodeParamInvalid, "commerce.refund_request_id_conflict")
 			}
 			plan.Status, plan.Provider, plan.ProviderTradeNo, plan.ProviderRefundNo = existing.Status, existing.Provider, existing.ProviderTradeNo, existing.ProviderRefundNo
 			if existing.CreatedAt != nil {
@@ -738,7 +740,7 @@ func prepareCommerceRefund(ctx context.Context, req *model.CommerceRefundCreateI
 			return err
 		}
 		if strings.TrimSpace(payment.Provider) == "" {
-			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "订单缺少成功支付记录，无法发起退款")
+			return inputerror.New(consts.CodeParamInvalid, "commerce.refund_payment_missing")
 		}
 		plan.Provider, plan.ProviderTradeNo, plan.CreatedAt = payment.Provider, payment.ProviderTradeNo, time.Now().UTC()
 		insertResult, err := dbmodel.PublicTX(ctx, tx, dao.TenantRefund).Data(do.TenantRefund{Id: plan.Id, TenantId: plan.TenantId, OrderId: plan.OrderId, AmountCents: plan.AmountCents, Status: plan.Status, Reason: plan.Reason, Provider: plan.Provider, ProviderTradeNo: plan.ProviderTradeNo, CreatedBy: bizctx.UserID(ctx), NextQueryAt: gtime.New(plan.CreatedAt.Add(time.Minute))}).Insert()
@@ -756,11 +758,11 @@ func (s *sCommerce) PaymentCallback(ctx context.Context, req *model.CommercePaym
 		return nil, err
 	}
 	if !providerCfg.Enabled {
-		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "支付渠道未启用")
+		return nil, inputerror.New(consts.CodeParamInvalid, "commerce.provider_disabled")
 	}
 	// 线下收款没有渠道回调，只能由后台登记收款凭证确认，回调入口不能绕过凭证登记。
 	if providerCfg.Code == offlinePaymentProviderCode {
-		return nil, commerceInputError("线下收款只能在后台登记收款凭证确认")
+		return nil, commerceInputError("commerce.offline_payment_manual_only")
 	}
 	payload := paymentCallbackSignPayload{
 		AmountCents:     req.AmountCents,
@@ -771,7 +773,7 @@ func (s *sCommerce) PaymentCallback(ctx context.Context, req *model.CommercePaym
 		Timestamp:       req.Timestamp,
 	}
 	if !verifyPaymentCallbackSignature(providerCfg.CallbackSecret, payload, req.Signature) {
-		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "支付回调签名无效")
+		return nil, inputerror.New(consts.CodeParamInvalid, "commerce.callback_signature_invalid")
 	}
 	var order struct {
 		Id          string `json:"id"`
@@ -785,10 +787,10 @@ func (s *sCommerce) PaymentCallback(ctx context.Context, req *model.CommercePaym
 		return nil, err
 	}
 	if order.Id == "" {
-		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "订单不存在")
+		return nil, inputerror.New(consts.CodeParamInvalid, "commerce.order_not_found")
 	}
 	if order.AmountCents != req.AmountCents {
-		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "支付金额与订单金额不一致")
+		return nil, inputerror.New(consts.CodeParamInvalid, "commerce.payment_amount_mismatch")
 	}
 
 	payRes, err := s.completeOrderPayment(ctx, req.OrderId, providerCfg.Code, req.ProviderTradeNo, nil)
@@ -852,7 +854,7 @@ func (s *sCommerce) InvoiceApply(ctx context.Context, req *model.CommerceInvoice
 			return err
 		}
 		if order.Id == "" || order.Status != commerceOrderStatusPaid {
-			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "只能为已支付订单申请发票")
+			return inputerror.New(consts.CodeParamInvalid, "commerce.invoice_requires_paid_order")
 		}
 		// 订单行锁与退款创建串行：可开票金额 = 订单金额 - 有效发票（已申请、已开具） - 已退款和退款中的金额。
 		invoiced, err := dbmodel.PublicTX(ctx, tx, dao.TenantInvoice).Where(do.TenantInvoice{TenantId: order.TenantId, OrderId: order.Id}).
@@ -869,7 +871,7 @@ func (s *sCommerce) InvoiceApply(ctx context.Context, req *model.CommerceInvoice
 		}
 		available := order.AmountCents - invoiced.Int64() - refunded.Int64()
 		if available <= 0 {
-			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "订单已无可开票金额")
+			return inputerror.New(consts.CodeParamInvalid, "commerce.invoice_amount_exhausted")
 		}
 		_, err = dbmodel.PublicTX(ctx, tx, dao.TenantInvoice).Data(do.TenantInvoice{
 			Id: id, TenantId: order.TenantId, OrderId: order.Id, Title: req.Title,
@@ -892,7 +894,7 @@ func (s *sCommerce) InvoiceStatus(ctx context.Context, req *model.CommerceInvoic
 	}
 	invoiceNo := strings.TrimSpace(req.InvoiceNo)
 	if status == commerceInvoiceStatusIssued && invoiceNo == "" {
-		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "开具发票必须填写发票号码")
+		return nil, inputerror.New(consts.CodeParamInvalid, "commerce.invoice_no_required")
 	}
 	attachmentId, fileURL, err := normalizeCommerceInvoiceFile(req.AttachmentId, req.FileUrl)
 	if err != nil {
@@ -916,10 +918,10 @@ func (s *sCommerce) InvoiceStatus(ctx context.Context, req *model.CommerceInvoic
 			return err
 		}
 		if invoice.Id == "" {
-			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "发票不存在")
+			return inputerror.New(consts.CodeParamInvalid, "commerce.invoice_not_found")
 		}
 		if !canTransitCommerceInvoiceStatus(invoice.Status, status) {
-			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "发票状态流转不合法")
+			return inputerror.New(consts.CodeParamInvalid, "commerce.invoice_transition_invalid")
 		}
 
 		now := time.Now().UTC()
@@ -997,13 +999,13 @@ func (s *sCommerce) ContractSave(ctx context.Context, req *model.CommerceContrac
 		return nil, err
 	}
 	if status != commerceContractStatusDraft {
-		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "合同保存只能保存草稿，状态流转请使用审核接口")
+		return nil, inputerror.New(consts.CodeParamInvalid, "commerce.contract_save_draft_only")
 	}
-	attachmentId, err := normalizeCommerceAttachmentID(req.AttachmentId, "合同附件ID")
+	attachmentId, err := normalizeCommerceAttachmentID(req.AttachmentId, i18n.M("commerce.contract_attachment_id"))
 	if err != nil {
 		return nil, err
 	}
-	if err = weburl.Validate(req.AttachmentUrl, "合同附件地址"); err != nil {
+	if err = weburl.Validate(req.AttachmentUrl, "commerce.contract_attachment_url_invalid"); err != nil {
 		return nil, err
 	}
 	if id == "" {
@@ -1019,7 +1021,7 @@ func (s *sCommerce) ContractSave(ctx context.Context, req *model.CommerceContrac
 			return err
 		}
 		if order.Id == "" {
-			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "订单不存在")
+			return inputerror.New(consts.CodeParamInvalid, "commerce.order_not_found")
 		}
 		if req.Id == "" {
 			_, err := dbmodel.PublicTX(ctx, tx, dao.TenantContract).Data(do.TenantContract{
@@ -1040,10 +1042,10 @@ func (s *sCommerce) ContractSave(ctx context.Context, req *model.CommerceContrac
 			return err
 		}
 		if current.Id == "" {
-			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "合同不存在或不属于指定订单")
+			return inputerror.New(consts.CodeParamInvalid, "commerce.contract_order_mismatch")
 		}
 		if current.Status != commerceContractStatusDraft && current.Status != commerceContractStatusRejected {
-			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "只有草稿或已驳回合同可以编辑")
+			return inputerror.New(consts.CodeParamInvalid, "commerce.contract_not_editable")
 		}
 		updateResult, err := dbmodel.PublicTX(ctx, tx, dao.TenantContract).
 			Data(do.TenantContract{
@@ -1070,7 +1072,7 @@ func (s *sCommerce) ContractStatus(ctx context.Context, req *model.CommerceContr
 		return nil, err
 	}
 	if status == commerceContractStatusDraft {
-		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "合同状态不能回退为草稿")
+		return nil, inputerror.New(consts.CodeParamInvalid, "commerce.contract_cannot_revert_draft")
 	}
 
 	var result model.CommerceContractStatusOutput
@@ -1092,13 +1094,13 @@ func (s *sCommerce) ContractStatus(ctx context.Context, req *model.CommerceContr
 			return err
 		}
 		if contract.Id == "" {
-			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "合同不存在")
+			return inputerror.New(consts.CodeParamInvalid, "commerce.contract_not_found")
 		}
 		if status == commerceContractStatusReviewing && contract.AttachmentId == 0 && strings.TrimSpace(contract.AttachmentUrl) == "" {
-			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "提交合同审核必须先上传附件")
+			return inputerror.New(consts.CodeParamInvalid, "commerce.contract_attachment_required")
 		}
 		if !canTransitCommerceContractStatus(contract.Status, status) {
-			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "合同状态流转不合法")
+			return inputerror.New(consts.CodeParamInvalid, "commerce.contract_transition_invalid")
 		}
 
 		now := time.Now().UTC()

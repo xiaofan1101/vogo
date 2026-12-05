@@ -10,8 +10,6 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/os/gtime"
@@ -21,6 +19,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
 	systemservice "vogo/internal/service/system"
@@ -463,7 +462,7 @@ func RegisterPermissionRule(method, path string, codes []string, createCode, upd
 func Permission(r *ghttp.Request) {
 	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
 	if !canAccessPlatformControlPath(tenantId, r.URL.Path) {
-		r.SetError(gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "无平台管理权限"))
+		r.SetError(inputerror.New(consts.CodeNoPermission, "access.platform_admin_required"))
 		return
 	}
 
@@ -474,18 +473,18 @@ func Permission(r *ghttp.Request) {
 
 	codes, ok := permissionCodesForRoute(r.Method, r.URL.Path, isUpdatePermissionRequest(r))
 	if !ok {
-		r.SetError(gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "接口未配置权限规则"))
+		r.SetError(inputerror.New(consts.CodeNoPermission, "access.route_permission_missing"))
 		return
 	}
 
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
 	allowed, err := systemservice.Menu().HasAnyAccessCode(r.GetCtx(), userId, codes)
 	if err != nil {
-		r.SetError(gerror.NewCode(gcode.New(consts.CodeDbError, "", nil), "权限校验失败"))
+		r.SetError(inputerror.New(consts.CodeDbError, "access.permission_check_failed"))
 		return
 	}
 	if !allowed {
-		r.SetError(gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "无操作权限"))
+		r.SetError(inputerror.New(consts.CodeNoPermission, "access.forbidden"))
 		return
 	}
 
@@ -573,16 +572,16 @@ func AccountGuard(r *ghttp.Request) {
 		}
 		return systemservice.ValidateAdminIdentityTx(ctx, tx, tenantId, userId, row.IdentitySourceId)
 	}); err != nil {
-		r.SetError(gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "账号或身份源状态失效，请重新登录"))
+		r.SetError(inputerror.New(consts.CodeNotLoggedIn, "access.account_inactive"))
 		return
 	}
 	if row.Id == 0 {
-		r.SetError(gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "会话已过期，请重新登录"))
+		r.SetError(inputerror.New(consts.CodeNotLoggedIn, "auth.session_expired"))
 		return
 	}
 	// 后台登录 IP 白名单对每个请求都生效：令牌被带到名单外的网络也不能用，回到登录页后在允许的网络下重新登录。
 	if !ipAllowed {
-		r.SetError(gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), systemservice.AdminIPNotAllowedMessage))
+		r.SetError(inputerror.New(consts.CodeNotLoggedIn, systemservice.AdminIPNotAllowedKey))
 		return
 	}
 	if !systemservice.SessionVersionsMatch(row.SessionVersion, r.GetCtxVar(consts.CtxKeySessionVersion).Int64()) {
@@ -590,7 +589,7 @@ func AccountGuard(r *ghttp.Request) {
 		if cleanupErr := systemservice.Online().RemoveStaleSession(r.GetCtx(), tenantId, userId, r.GetCtxVar(consts.CtxKeySessionId).String()); cleanupErr != nil {
 			g.Log().Warningf(r.GetCtx(), "清理过期账号会话失败 error=%s", safelog.DiagnosticError(cleanupErr))
 		}
-		r.SetError(gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "会话已过期，请重新登录"))
+		r.SetError(inputerror.New(consts.CodeNotLoggedIn, "auth.session_expired"))
 		return
 	}
 	accountStatus := systemservice.AccountEffectiveStatusAt(time.Now(), row.Status, row.ValidFrom, row.ValidUntil)
@@ -598,7 +597,7 @@ func AccountGuard(r *ghttp.Request) {
 		if removeErr := systemservice.Online().CleanupSession(r.GetCtx(), tenantId, userId); removeErr != nil {
 			g.Log().Warningf(r.GetCtx(), "清理失效账号会话失败 error=%s", safelog.DiagnosticError(removeErr))
 		}
-		r.SetError(gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), systemservice.AccountEffectiveStatusMessage(accountStatus)))
+		r.SetError(inputerror.New(consts.CodeNotLoggedIn, systemservice.AccountEffectiveStatusKey(accountStatus)))
 		return
 	}
 	if isForcePasswordChangeExemptRoute(r.Method, r.URL.Path) {
@@ -606,12 +605,12 @@ func AccountGuard(r *ghttp.Request) {
 		return
 	}
 	if row.MustChangePassword {
-		r.SetError(gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "请先修改初始密码"))
+		r.SetError(inputerror.New(consts.CodeNoPermission, "access.initial_password_change_required"))
 		return
 	}
 	// 本地密码超过有效天数：与首次改密相同，只能使用修改密码需要的接口。
 	if passwordExpired {
-		r.SetError(gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "密码已超过有效期，请先修改密码"))
+		r.SetError(inputerror.New(consts.CodeNoPermission, "access.password_expired"))
 		return
 	}
 	// 租户要求后台账号开启二次验证而本地账号尚未绑定：令牌照常签发，但只能使用绑定二次验证需要的接口。
@@ -625,7 +624,7 @@ func AccountGuard(r *ghttp.Request) {
 // mfaSetupRequiredError 是尚未绑定二次验证的账号访问其他接口时的错误；专用错误码让前端转到绑定页，
 // 包括会话中途才被要求绑定的情况（例如刚在系统配置里打开「要求后台账号开启二次验证」）。
 func mfaSetupRequiredError() error {
-	return gerror.NewCode(gcode.New(consts.CodeMfaSetupRequired, "", nil), "请先开启二次验证")
+	return inputerror.New(consts.CodeMfaSetupRequired, "access.mfa_setup_required")
 }
 
 // isMfaSetupExemptRoute 是尚未绑定二次验证时仍可使用的接口：修改密码阶段可用的接口，加上查看、开始绑定和确认二次验证。

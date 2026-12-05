@@ -47,7 +47,7 @@ func parseWechatPayRefundResponse(body []byte, notification bool) (paymentProvid
 		} `json:"amount"`
 	}
 	if err := json.Unmarshal(body, &raw); err != nil {
-		return paymentProviderRefundResult{}, paymentProviderRemoteError("微信退款响应格式无效")
+		return paymentProviderRefundResult{}, paymentProviderRemoteError("commerce.wechat_refund_response_invalid")
 	}
 	status := raw.Status
 	if notification {
@@ -56,10 +56,10 @@ func parseWechatPayRefundResponse(body []byte, notification bool) (paymentProvid
 	switch status {
 	case "PROCESSING", "SUCCESS", "CLOSED", "ABNORMAL":
 	default:
-		return paymentProviderRefundResult{}, paymentProviderRemoteError("微信退款状态无效")
+		return paymentProviderRefundResult{}, paymentProviderRemoteError("commerce.wechat_refund_status_invalid")
 	}
 	if raw.RefundNo == "" || raw.ProviderRefundNo == "" || raw.OrderNo == "" || raw.ProviderTradeNo == "" || raw.Amount.Refund <= 0 || raw.Amount.Total < raw.Amount.Refund {
-		return paymentProviderRefundResult{}, paymentProviderRemoteError("微信退款响应缺少有效订单与金额")
+		return paymentProviderRefundResult{}, paymentProviderRemoteError("commerce.wechat_refund_response_incomplete")
 	}
 	// Refund notifications do not include amount.currency; this merchant API only
 	// supports CNY. Query/create responses explicitly carry that currency.
@@ -67,13 +67,13 @@ func parseWechatPayRefundResponse(body []byte, notification bool) (paymentProvid
 		raw.Amount.Currency = "CNY"
 	}
 	if raw.Amount.Currency != "CNY" {
-		return paymentProviderRefundResult{}, paymentProviderRemoteError("微信退款币种无效")
+		return paymentProviderRefundResult{}, paymentProviderRemoteError("commerce.wechat_refund_currency_invalid")
 	}
 	result := paymentProviderRefundResult{Status: strings.ToLower(status), RefundNo: raw.RefundNo, ProviderRefundNo: raw.ProviderRefundNo, OrderNo: raw.OrderNo, ProviderTradeNo: raw.ProviderTradeNo, Currency: raw.Amount.Currency, AmountCents: raw.Amount.Refund, OrderAmountCents: raw.Amount.Total, MerchantID: raw.MerchantID}
 	if status == "SUCCESS" {
 		parsed, err := time.Parse(time.RFC3339, raw.SuccessTime)
 		if err != nil {
-			return paymentProviderRefundResult{}, paymentProviderRemoteError("微信退款成功时间无效")
+			return paymentProviderRefundResult{}, paymentProviderRemoteError("commerce.wechat_refund_success_time_invalid")
 		}
 		result.SuccessAt = parsed.UTC()
 	}
@@ -82,13 +82,13 @@ func parseWechatPayRefundResponse(body []byte, notification bool) (paymentProvid
 
 func validateRefundResult(plan commerceRefundPlan, result paymentProviderRefundResult) error {
 	if result.RefundNo != plan.Id || result.OrderNo != plan.OrderNo || result.ProviderTradeNo != plan.ProviderTradeNo || result.AmountCents != plan.AmountCents || result.OrderAmountCents != plan.OrderAmountCents || result.Currency != normalizeCommerceCurrency(plan.Currency) {
-		return paymentProviderRemoteError("退款结果与原订单、交易或金额不匹配")
+		return paymentProviderRemoteError("commerce.refund_result_mismatch")
 	}
 	if plan.Provider == "wechat_pay" && result.ProviderRefundNo == "" {
-		return paymentProviderRemoteError("微信退款单号缺失")
+		return paymentProviderRemoteError("commerce.wechat_refund_no_missing")
 	}
 	if result.Status == commerceRefundSuccess && result.SuccessAt.IsZero() {
-		return paymentProviderRemoteError("退款成功时间缺失")
+		return paymentProviderRemoteError("commerce.refund_success_time_missing")
 	}
 	return nil
 }
@@ -99,7 +99,7 @@ func parseWechatRefundNotification(cfg paymentProviderConfig, event string, body
 		return paymentProviderRefundResult{}, err
 	}
 	if result.MerchantID != cfg.MchId || "REFUND."+strings.ToUpper(result.Status) != event {
-		return paymentProviderRefundResult{}, paymentProviderRemoteError("微信退款通知商户或状态不匹配")
+		return paymentProviderRefundResult{}, paymentProviderRemoteError("commerce.wechat_refund_notify_mismatch")
 	}
 	return result, nil
 }
@@ -108,7 +108,7 @@ func nextCommerceRefundStatus(current, incoming string) (string, error) {
 	switch incoming {
 	case commerceRefundProcessing, commerceRefundSuccess, commerceRefundClosed, commerceRefundAbnormal:
 	default:
-		return "", paymentProviderRemoteError("退款状态无效")
+		return "", paymentProviderRemoteError("commerce.refund_status_invalid")
 	}
 	// Terminal states are absorbing; delayed notifications and queries cannot
 	// reopen them or release/reserve the amount for a second time.
@@ -136,7 +136,7 @@ func buildWechatPayRefundQueryRequest(cfg paymentProviderConfig, refundNo string
 
 func queryWechatPayRefund(ctx context.Context, cfg paymentProviderConfig, refundNo string) (paymentProviderRefundResult, error) {
 	if strings.TrimSpace(cfg.PlatformPublicKey) == "" {
-		return paymentProviderRefundResult{}, paymentProviderConfigError("微信支付平台公钥未配置")
+		return paymentProviderRefundResult{}, paymentProviderConfigError("commerce.wechat_pay_platform_key_missing")
 	}
 	req, err := buildWechatPayRefundQueryRequest(cfg, refundNo)
 	if err != nil {

@@ -10,6 +10,7 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/inputerror"
 	"vogo/internal/security/safelog"
 	systemconfig "vogo/internal/service/system/config"
 )
@@ -24,7 +25,7 @@ func MaintenanceGuard(r *ghttp.Request) {
 	state, err := systemconfig.Config().MaintenanceStrict(r.GetCtx(), bizctx.TenantIDOrDefault(r.GetCtx()))
 	if err != nil {
 		g.Log().Errorf(r.GetCtx(), "读取系统维护配置失败 error=%s", safelog.DiagnosticError(err))
-		r.SetError(gerror.NewCode(gcode.New(consts.CodeDbError, "", nil), "系统配置暂时不可用，请稍后重试"))
+		r.SetError(inputerror.New(consts.CodeDbError, "access.config_unavailable"))
 		return
 	}
 	if maintenanceAllows(state, r.Method, r.URL.Path) {

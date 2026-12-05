@@ -32,7 +32,7 @@ func (s *sMemberAuth) eventConfig(ctx context.Context, provider string, appID in
 			return cfg, err
 		}
 		if app.Id == 0 {
-			return cfg, memberAuthError("invalid_provider_event")
+			return cfg, memberAuthError("member_auth.invalid_provider_event")
 		}
 		err := memberOpen(ctx, "platform", app.Id, "app", app.CredentialsCipher, &cfg)
 		return cfg, err
@@ -43,7 +43,7 @@ func (s *sMemberAuth) eventConfig(ctx context.Context, provider string, appID in
 			return err
 		}
 		if p.Row.Provider != provider || p.Row.Mode != "custom" {
-			return memberAuthError("invalid_provider_event")
+			return memberAuthError("member_auth.invalid_provider_event")
 		}
 		cfg = p.Config
 		return nil
@@ -58,15 +58,15 @@ func (s *sMemberAuth) AppleNotification(ctx context.Context, appID int64, scope,
 	}
 	claims, err := memberoauth.NewClient().AppleEvent(ctx, cfg, payload)
 	if err != nil {
-		return memberAuthError("invalid_provider_event")
+		return memberAuthError("member_auth.invalid_provider_event")
 	}
 	issued, err := claims.GetIssuedAt()
 	if err != nil || issued == nil {
-		return memberAuthError("invalid_provider_event")
+		return memberAuthError("member_auth.invalid_provider_event")
 	}
 	raw, err := json.Marshal(claims["events"])
 	if err != nil {
-		return memberAuthError("invalid_provider_event")
+		return memberAuthError("member_auth.invalid_provider_event")
 	}
 	if text, ok := claims["events"].(string); ok {
 		raw = []byte(text)
@@ -77,17 +77,17 @@ func (s *sMemberAuth) AppleNotification(ctx context.Context, appID int64, scope,
 		Time int64  `json:"event_time"`
 	}
 	if json.Unmarshal(raw, &event) != nil || event.Sub == "" || len(event.Sub) > 512 || event.Time <= 0 || event.Time > issued.Unix()+30 {
-		return memberAuthError("invalid_provider_event")
+		return memberAuthError("member_auth.invalid_provider_event")
 	}
 	id, _ := claims["jti"].(string)
 	if id == "" || len(id) > 512 {
-		return memberAuthError("invalid_provider_event")
+		return memberAuthError("member_auth.invalid_provider_event")
 	}
 	if event.Type != "consent-revoked" && event.Type != "account-deleted" && event.Type != "account-delete" {
 		if event.Type == "email-enabled" || event.Type == "email-disabled" {
 			return nil
 		}
-		return memberAuthError("invalid_provider_event")
+		return memberAuthError("member_auth.invalid_provider_event")
 	}
 	return s.applyUpstreamEvent(ctx, cfg, scope, memberUpstreamEvent{ID: id, Subject: event.Sub, Kind: event.Type, At: time.Unix(event.Time, 0)})
 }
@@ -98,11 +98,11 @@ func (s *sMemberAuth) AlipayNotification(ctx context.Context, appID int64, scope
 	}
 	for _, v := range values {
 		if len(v) != 1 {
-			return memberAuthError("invalid_provider_event")
+			return memberAuthError("member_auth.invalid_provider_event")
 		}
 	}
 	if !memberoauth.VerifyAlipayEvent(cfg, values) || values.Get("msg_method") != "alipay.open.auth.userauth.cancelled" {
-		return memberAuthError("invalid_provider_event")
+		return memberAuthError("member_auth.invalid_provider_event")
 	}
 	var content struct {
 		AppID      string `json:"app_id"`
@@ -111,11 +111,11 @@ func (s *sMemberAuth) AlipayNotification(ctx context.Context, appID int64, scope
 		CancelTime string `json:"cancel_time"`
 	}
 	if json.Unmarshal([]byte(values.Get("biz_content")), &content) != nil || content.AppID != cfg.ClientID {
-		return memberAuthError("invalid_provider_event")
+		return memberAuthError("member_auth.invalid_provider_event")
 	}
 	ms, err := strconv.ParseInt(content.CancelTime, 10, 64)
 	if err != nil || ms <= 0 || ms > time.Now().Add(30*time.Second).UnixMilli() {
-		return memberAuthError("invalid_provider_event")
+		return memberAuthError("member_auth.invalid_provider_event")
 	}
 	subject := content.OpenID
 	if cfg.SubjectType == "user_id" {
@@ -123,7 +123,7 @@ func (s *sMemberAuth) AlipayNotification(ctx context.Context, appID int64, scope
 	}
 	id := values.Get("notify_id")
 	if id == "" || len(id) > 128 || subject == "" || len(subject) > 512 {
-		return memberAuthError("invalid_provider_event")
+		return memberAuthError("member_auth.invalid_provider_event")
 	}
 	return s.applyUpstreamEvent(ctx, cfg, scope, memberUpstreamEvent{ID: id, Subject: subject, Kind: "consent-revoked", At: time.UnixMilli(ms)})
 }
@@ -322,7 +322,7 @@ func memberCheckEventWatermarkTx(ctx context.Context, tx gdb.TX, f entity.Tenant
 	}
 	for _, row := range rows {
 		if row.Action == "deleted_watermark" || f.CreatedAt == nil || row.EventAt == nil || !f.CreatedAt.Time.After(row.EventAt.Time.Add(time.Second)) {
-			return memberAuthError("authorization_revoked")
+			return memberAuthError("member_auth.authorization_revoked")
 		}
 	}
 	return nil

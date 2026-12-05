@@ -14,10 +14,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
-	"github.com/gogf/gf/v2/util/gconv"
 	"vogo/internal/consts"
+	"vogo/internal/inputerror"
+
+	"github.com/gogf/gf/v2/util/gconv"
 )
 
 //go:embed catalog.json
@@ -91,8 +91,9 @@ func DefaultMode(resource, field string) string {
 	}
 	return "editable"
 }
+// Denied 返回当前角色不能访问或修改所选字段的报错。
 func Denied() error {
-	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "当前角色无权访问或修改所选字段")
+	return inputerror.New(consts.CodeNoPermission, "field_permission.denied")
 }
 func Validate(codes []string) error {
 	seen := map[string]bool{}

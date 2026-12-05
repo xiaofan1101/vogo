@@ -108,10 +108,10 @@ func TestFailureLockCountsOnlyCredentialFailuresPostgres(t *testing.T) {
 	}
 	rollback := fmt.Errorf("rollback")
 	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
-		if err := insert(txCtx, tx, "登录失败次数过多，请稍后再试", 10); err != nil {
+		if err := insert(txCtx, tx, "auth.too_many_failures", 10); err != nil {
 			return err
 		}
-		if err := insert(txCtx, tx, "系统内部错误", 10); err != nil {
+		if err := insert(txCtx, tx, "auth.login_failed", 10); err != nil {
 			return err
 		}
 		locked, err := loginFailureLockedTx(txCtx, tx, tenantID, username, ip, nil)
@@ -121,7 +121,7 @@ func TestFailureLockCountsOnlyCredentialFailuresPostgres(t *testing.T) {
 		if locked {
 			return fmt.Errorf("non-credential failures must not lock the account")
 		}
-		if err := insert(txCtx, tx, "用户名或密码错误", 10); err != nil {
+		if err := insert(txCtx, tx, loginCredentialFailureKey, 10); err != nil {
 			return err
 		}
 		if locked, err = loginFailureLockedTx(txCtx, tx, tenantID, username, ip, nil); err != nil || !locked {
@@ -150,7 +150,7 @@ func TestEnterprisePasswordLoginChecksTheFailureLockFirstPostgres(t *testing.T) 
 	})
 	if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		for i := 0; i < 5; i++ {
-			if _, err := dao.SysLoginLog.Ctx(txCtx).TX(tx).Data(do.SysLoginLog{Id: utility.GenID(), TenantId: tenantID, Username: username, Ip: ip, Status: 2, Msg: identityLoginFailureMessage, LoginTime: gtime.Now()}).Insert(); err != nil {
+			if _, err := dao.SysLoginLog.Ctx(txCtx).TX(tx).Data(do.SysLoginLog{Id: utility.GenID(), TenantId: tenantID, Username: username, Ip: ip, Status: 2, Msg: identityLoginFailureKey, LoginTime: gtime.Now()}).Insert(); err != nil {
 				return err
 			}
 		}

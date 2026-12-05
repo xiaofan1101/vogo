@@ -11,8 +11,6 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/util/gconv"
 	"github.com/lib/pq"
 
@@ -40,7 +38,7 @@ func DeletedData() *sDeletedData { return deletedDataService }
 func authorizeDeletedData(ctx context.Context, key, action string) (recyclecatalog.DeletedDataResource, error) {
 	resource, ok := recyclecatalog.DeletedDataResources[key]
 	if !ok || (action != "list" && action != "restore" && action != "purge") {
-		return recyclecatalog.DeletedDataResource{}, inputerror.Invalid("不支持的已删除数据操作")
+		return recyclecatalog.DeletedDataResource{}, inputerror.Invalid("recycle.action_unsupported")
 	}
 	if bizctx.TenantID(ctx) == "" || bizctx.UserID(ctx) <= 0 {
 		return recyclecatalog.DeletedDataResource{}, systemservice.AuthSessionExpiredError()
@@ -57,7 +55,7 @@ func authorizeDeletedData(ctx context.Context, key, action string) (recyclecatal
 			return recyclecatalog.DeletedDataResource{}, err
 		}
 		if !allowed {
-			return recyclecatalog.DeletedDataResource{}, gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "无已删除数据操作权限")
+			return recyclecatalog.DeletedDataResource{}, inputerror.New(consts.CodeNoPermission, "recycle.forbidden")
 		}
 	}
 	return resource, nil
@@ -110,7 +108,7 @@ func deletedDataQuery(ctx context.Context, tx gdb.TX, resource recyclecatalog.De
 
 func (s *sDeletedData) List(ctx context.Context, input *model.DeletedDataListInput) (*model.DeletedDataListOutput, error) {
 	if input == nil || input.Page < 1 || input.PageSize < 1 || input.PageSize > 100 || len([]rune(input.Keyword)) > 200 {
-		return nil, inputerror.Invalid("分页或查询条件无效")
+		return nil, inputerror.Invalid("recycle.query_invalid")
 	}
 	output := &model.DeletedDataListOutput{Items: []model.DeletedDataItem{}}
 	ctx, err := deletedTargetContext(ctx, input.Resource, "list", input.TargetTenantId)
@@ -247,7 +245,7 @@ func (s *sDeletedData) Purge(ctx context.Context, input *model.DeletedDataMutati
 
 func (s *sDeletedData) mutate(ctx context.Context, input *model.DeletedDataMutationInput, action string, preview bool) (*model.DeletedDataPreviewOutput, error) {
 	if input == nil || len(input.Ids)+len(input.Keys) > 100 || (action != "restore" && action != "purge") {
-		return nil, inputerror.Invalid("操作参数无效")
+		return nil, inputerror.Invalid("recycle.params_invalid")
 	}
 	ctx, targetErr := deletedTargetContext(ctx, input.Resource, action, input.TargetTenantId)
 	if targetErr != nil {
@@ -258,14 +256,14 @@ func (s *sDeletedData) mutate(ctx context.Context, input *model.DeletedDataMutat
 	}
 	if len(input.Keys) > 0 {
 		if len(input.Ids) > 0 {
-			return nil, inputerror.Invalid("不能混用两种记录标识")
+			return nil, inputerror.Invalid("recycle.mixed_ids")
 		}
 		copyInput := *input
 		copyInput.Ids = []int64{}
 		for _, key := range input.Keys {
 			id, err := strconv.ParseInt(key, 10, 64)
 			if err != nil || id <= 0 {
-				return nil, inputerror.Invalid("记录标识无效")
+				return nil, inputerror.Invalid("recycle.record_id_invalid")
 			}
 			copyInput.Ids = append(copyInput.Ids, id)
 		}
@@ -308,7 +306,7 @@ func (s *sDeletedData) mutate(ctx context.Context, input *model.DeletedDataMutat
 				return err
 			}
 			if len(rows) != len(ids) {
-				return inputerror.Invalid("部分记录不存在、未删除或不在授权范围内，请刷新后重试")
+				return inputerror.Invalid("recycle.records_unavailable_refresh")
 			}
 			if action == "restore" && resource.Table == "admin_user" {
 				if err := systemservice.EnsureUserQuotaAvailableTx(ctx, tx, bizctx.TenantID(ctx), int64(len(rows))); err != nil {
@@ -322,7 +320,7 @@ func (s *sDeletedData) mutate(ctx context.Context, input *model.DeletedDataMutat
 				}
 				if action == "restore" {
 					if resource.Batch && row["delete_batch_id"].Int64() <= 0 {
-						return inputerror.Invalid("旧删除记录缺少关联批次，无法保证完整恢复，请从备份恢复或重新配置")
+						return inputerror.Invalid("recycle.batch_missing")
 					}
 					if err := validateDeletedDataParents(ctx, tx, resource.Table, row); err != nil {
 						return err
@@ -405,7 +403,7 @@ func (s *sDeletedData) mutate(ctx context.Context, input *model.DeletedDataMutat
 						return err
 					}
 					if n != 1 {
-						return inputerror.Invalid("记录状态已变化，请刷新")
+						return inputerror.Invalid("recycle.record_changed_refresh")
 					}
 				}
 				output.Records++
@@ -477,19 +475,19 @@ func prepareDeletedDataRestorationTx(ctx context.Context, tx gdb.TX, resource re
 		var permissions []string
 		if !row["field_permissions"].IsNil() {
 			if err := json.Unmarshal([]byte(row["field_permissions"].String()), &permissions); err != nil {
-				return inputerror.Invalid("原角色字段权限无效")
+				return inputerror.Invalid("recycle.role_field_permissions_invalid")
 			}
 		}
 		if err := systemservice.ValidateFieldPermissionCodes(permissions); err != nil {
 			return err
 		}
 		if systemservice.HasFieldPermissionWildcard(permissions) {
-			return inputerror.Invalid("通配字段权限仅允许平台超级管理员角色")
+			return inputerror.Invalid("recycle.wildcard_field_permission_forbidden")
 		}
 		var apiPermissions []string
 		if !row["api_permissions"].IsNil() {
 			if err := json.Unmarshal([]byte(row["api_permissions"].String()), &apiPermissions); err != nil {
-				return inputerror.Invalid("原角色开放 API 权限无效")
+				return inputerror.Invalid("recycle.role_open_api_permissions_invalid")
 			}
 		}
 		if err := systemservice.ValidateRoleRestoreGrantsTx(ctx, tx, permissions, apiPermissions); err != nil {
@@ -520,7 +518,7 @@ func prepareDeletedDataRestorationTx(ctx context.Context, tx gdb.TX, resource re
 			return err
 		}
 		if parent.IsEmpty() {
-			return inputerror.Invalid("上级记录已删除，请先恢复上级")
+			return inputerror.Invalid("recycle.parent_deleted")
 		}
 		level = parent["level"].Int() + 1
 		path = fmt.Sprintf("%s%d/", parent["tree_path"].String(), pid)
@@ -551,7 +549,7 @@ func clearDeletedDataRow(ctx context.Context, tx gdb.TX, query func(context.Cont
 		return err
 	}
 	if n != 1 {
-		return inputerror.Invalid("记录状态已变化，请刷新")
+		return inputerror.Invalid("recycle.record_changed_refresh")
 	}
 	return nil
 }
@@ -569,7 +567,7 @@ func validateDeletedDataParents(ctx context.Context, tx gdb.TX, table string, ro
 		}
 		parent := relations.TenantRestoreReferenceColumns[table][column]
 		if !tenancy.IsTenantScopedTable(parent) {
-			return inputerror.Invalid("恢复依赖尚未配置")
+			return inputerror.Invalid("recycle.dependency_unconfigured")
 		}
 		m := tx.Model(parent).Unscoped().Where("tenant_id", bizctx.TenantID(ctx)).Where("id", id).Fields("id").LockUpdate()
 		if relations.TenantOrphanParentMustBeActive(table, column, parent) {
@@ -580,7 +578,7 @@ func validateDeletedDataParents(ctx context.Context, tx gdb.TX, table string, ro
 			return err
 		}
 		if found.IsEmpty() {
-			return inputerror.Invalid("关联对象不存在或已删除，请先处理依赖后再恢复")
+			return inputerror.Invalid("recycle.dependency_missing")
 		}
 	}
 	if err := validateDeletedNaturalParentsTx(ctx, tx, table, row); err != nil {
@@ -593,14 +591,14 @@ func validateDeletedDataParents(ctx context.Context, tx gdb.TX, table string, ro
 			}
 			id, err := strconv.ParseInt(strings.TrimSpace(part), 10, 64)
 			if err != nil || id <= 0 {
-				return inputerror.Invalid("原岗位关联无效，请先处理")
+				return inputerror.Invalid("recycle.post_link_invalid")
 			}
 			found, err := dao.AdminPost.Ctx(ctx).TX(tx).Where(do.AdminPost{Id: id, TenantId: bizctx.TenantID(ctx)}).Fields("id").LockUpdate().One()
 			if err != nil {
 				return err
 			}
 			if found.IsEmpty() {
-				return inputerror.Invalid("原岗位不存在或已删除")
+				return inputerror.Invalid("recycle.post_missing")
 			}
 		}
 	}
@@ -619,7 +617,7 @@ func validateDeletedRelationPurgeTx(ctx context.Context, tx gdb.TX, resource rec
 			return err
 		}
 		if !found.IsEmpty() {
-			return inputerror.Invalid("仍有有效关联或其他记录待恢复的关联，请先处理另一端记录")
+			return inputerror.Invalid("recycle.relation_conflict")
 		}
 	}
 	return nil
@@ -645,7 +643,7 @@ func validateDeletedDataProtection(ctx context.Context, tx gdb.TX, resource recy
 	}
 	if resource.Table == "admin_role" {
 		if row["is_builtin"].Bool() || systemservice.IsReservedRoleCode(row["code"].String()) {
-			return inputerror.Invalid("系统内置角色需通过专用管理流程处理")
+			return inputerror.Invalid("recycle.builtin_role")
 		}
 		if err := systemservice.EnsureRoleDataScopeAssignable(ctx, row["data_scope"].Int(), nil); err != nil {
 			return err
@@ -703,7 +701,7 @@ func restoreDeletedPermissionRelations(ctx context.Context, tx gdb.TX, parent st
 					return 0, err
 				}
 			} else if relation.Table == "agent_configuration" || relation.Table == "job_dependency" {
-				return 0, inputerror.Invalid("所属业务恢复处理器尚未加载")
+				return 0, inputerror.Invalid("recycle.module_handler_missing")
 			}
 
 			if roleID := row["role_id"].Int64(); relation.Table == "admin_user_role" && roleID > 0 {
@@ -737,7 +735,7 @@ func deletedDataDBError(err error) error {
 	var pgError *pq.Error
 	if errors.As(err, &pgError) {
 		if pgError.Code == "23505" {
-			return inputerror.Invalid("业务标识或关联关系已被占用，无法恢复；请先处理冲突")
+			return inputerror.Invalid("recycle.unique_conflict")
 		}
 		return &deletedDataDatabaseError{cause: err}
 	}

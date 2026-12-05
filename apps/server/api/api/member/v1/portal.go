@@ -4,28 +4,28 @@ import "github.com/gogf/gf/v2/frame/g"
 
 type PortalMemberRegisterReq struct {
 	g.Meta   `path:"/member/register" method:"post" tags:"官网会员" summary:"官网会员注册"`
-	TenantId string `json:"tenantId" v:"max-length:32#租户 ID 不能超过32个字符"`
-	Username string `json:"username" v:"required|max-length:100#账号不能为空|账号不能超过100个字符"`
-	Password string `json:"password" v:"required|max-length:128#密码不能为空|密码不能超过128个字符"`
-	Nickname string `json:"nickname" v:"max-length:100#昵称不能超过100个字符"`
-	RealName string `json:"realName" v:"max-length:100#姓名不能超过100个字符"`
-	Birthday string `json:"birthday" v:"max-length:10#出生日期格式必须为 YYYY-MM-DD"`
+	TenantId string `json:"tenantId" v:"max-length:32#common.tenant_id_too_long"`
+	Username string `json:"username" v:"required|max-length:100#member.account_required|member.account_too_long"`
+	Password string `json:"password" v:"required|max-length:128#auth.password_empty|auth.password_input_too_long"`
+	Nickname string `json:"nickname" v:"max-length:100#member.nickname_too_long"`
+	RealName string `json:"realName" v:"max-length:100#member.name_too_long"`
+	Birthday string `json:"birthday" v:"max-length:10#member.birthday_format_invalid"`
 	// 注册必须勾选同意《用户协议》《隐私政策》，并带上页面展示的两个版本；版本不是当前版本时拒绝。
 	Agreed         bool   `json:"agreed" dc:"已勾选同意《用户协议》《隐私政策》"`
-	TermsVersion   string `json:"termsVersion" v:"max-length:32#用户协议版本不能超过32个字符" dc:"页面展示的用户协议版本"`
-	PrivacyVersion string `json:"privacyVersion" v:"max-length:32#隐私政策版本不能超过32个字符" dc:"页面展示的隐私政策版本"`
+	TermsVersion   string `json:"termsVersion" v:"max-length:32#member.terms_version_too_long" dc:"页面展示的用户协议版本"`
+	PrivacyVersion string `json:"privacyVersion" v:"max-length:32#member.privacy_version_too_long" dc:"页面展示的隐私政策版本"`
 }
 
 type PortalMemberRegisterRes struct{}
 
 type PortalMemberLoginReq struct {
 	g.Meta   `path:"/member/login" method:"post" tags:"官网会员" summary:"官网会员登录"`
-	TenantId string `json:"tenantId" v:"max-length:32#租户 ID 不能超过32个字符"`
-	Username string `json:"username" v:"required|max-length:100#账号不能为空|账号不能超过100个字符"`
-	Password string `json:"password" v:"required|max-length:128#密码不能为空|密码不能超过128个字符"`
+	TenantId string `json:"tenantId" v:"max-length:32#common.tenant_id_too_long"`
+	Username string `json:"username" v:"required|max-length:100#member.account_required|member.account_too_long"`
+	Password string `json:"password" v:"required|max-length:128#auth.password_empty|auth.password_input_too_long"`
 	// 同一账号或同一 IP 失败较多后必须提交图形验证码，否则返回 captcha_required。
-	CaptchaId     string `json:"captchaId" v:"max-length:64#验证码编号无效" dc:"图形验证码 ID（GET /api/v1/captcha 返回）"`
-	CaptchaAnswer string `json:"captchaAnswer" v:"max-length:16#验证码不能超过16个字符" dc:"图形验证码答案，不区分大小写"`
+	CaptchaId     string `json:"captchaId" v:"max-length:64#captcha.id_invalid" dc:"图形验证码 ID（GET /api/v1/captcha 返回）"`
+	CaptchaAnswer string `json:"captchaAnswer" v:"max-length:16#captcha.answer_too_long" dc:"图形验证码答案，不区分大小写"`
 }
 
 type PortalMemberLoginRes struct {

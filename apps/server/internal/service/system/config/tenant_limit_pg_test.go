@@ -10,6 +10,7 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/tenancy"
 	"vogo/utility"
@@ -67,7 +68,7 @@ func TestPlatformLimitsApplyToSavedTenantValuesPostgres(t *testing.T) {
 		for key, value := range map[string]string{"upload.maxSizeMb": "500", "security.password.requireUppercase": "false"} {
 			def, _ := DefinitionFor(key)
 			if err := Config().UpsertForTenantTx(ctx, tx, UpsertRuntimeValueInput{
-				TenantId: tenantID, Key: key, Value: value, Name: def.Name, Group: def.Group, Type: string(def.Kind),
+				TenantId: tenantID, Key: key, Value: value, Name: i18n.Text(i18n.Default, NameKey(def.Key), nil), Group: def.Group, Type: string(def.Kind),
 			}); err != nil {
 				return err
 			}

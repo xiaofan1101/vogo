@@ -139,7 +139,7 @@ func validateMemberSourceTx(ctx context.Context, tx gdb.TX, tenant string, membe
 func issueMemberSession(ctx context.Context, tenant string, member entity.TenantMember, version int64, source memberSessionSource, restored bool) (*model.MemberAuthResult, error) {
 	sid, err := memberoauth.Random()
 	if err != nil {
-		return nil, memberAuthError("member_auth_unavailable")
+		return nil, memberAuthError("member_auth.member_auth_unavailable")
 	}
 	maxAge := memberAccessTokenMaxAgeSeconds(ctx, tenant)
 	token, err := utility.GenerateMemberAccessTokenWithSessionVersion(ctx, member.Id, tenant, member.Username, sid, version, maxAge)
@@ -147,7 +147,7 @@ func issueMemberSession(ctx context.Context, tenant string, member entity.Tenant
 		return nil, err
 	}
 	if err = saveMemberSourceSession(ctx, tenant, member.Id, sid, maxAge, source); err != nil {
-		return nil, memberAuthError("member_auth_unavailable")
+		return nil, memberAuthError("member_auth.member_auth_unavailable")
 	}
 	return &model.MemberAuthResult{Status: "authenticated", AccessToken: token, TenantID: tenant, MemberID: member.Id, Username: member.Username, Nickname: member.Nickname, Restored: restored}, nil
 }

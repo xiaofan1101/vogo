@@ -7,6 +7,7 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
+	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
@@ -25,7 +26,7 @@ func TestCustomBrandRequiresPackagePostgres(t *testing.T) {
 	// 套餐降级前保存的值：不再生效，改用平台的品牌。
 	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		def, _ := DefinitionFor("brand.logo")
-		return Config().UpsertForTenantTx(ctx, tx, UpsertRuntimeValueInput{TenantId: tenantID, Key: def.Key, Value: tenantLogo, Name: def.Name, Group: def.Group, Type: string(def.Kind)})
+		return Config().UpsertForTenantTx(ctx, tx, UpsertRuntimeValueInput{TenantId: tenantID, Key: def.Key, Value: tenantLogo, Name: i18n.Text(i18n.Default, NameKey(def.Key), nil), Group: def.Group, Type: string(def.Kind)})
 	})
 	if err != nil {
 		t.Fatal(err)

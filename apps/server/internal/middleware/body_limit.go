@@ -4,14 +4,13 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"strconv"
 	"strings"
 
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	"vogo/internal/consts"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	systemconfig "vogo/internal/service/system/config"
 )
 
@@ -54,5 +53,5 @@ func RequestBodyLimit(limits func(context.Context) systemconfig.BodyLimits) ghtt
 }
 
 func rejectBodyTooLarge(r *ghttp.Request, limit int64) {
-	r.SetError(gerror.NewCode(gcode.New(consts.CodeBodyTooLarge, "", nil), "请求内容超过 "+strconv.FormatInt(limit>>20, 10)+" MB 上限"))
+	r.SetError(inputerror.New(consts.CodeBodyTooLarge, "validation.body_too_large", i18n.Params{"max": limit >> 20}))
 }

@@ -5,13 +5,12 @@ import (
 	"slices"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/util/gconv"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/utility/batchids"
@@ -36,7 +35,7 @@ func ensureMappedRolesExpandableTx(ctx context.Context, tx gdb.TX, tenantId stri
 	if mapped.Int64() == 0 {
 		return nil
 	}
-	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "该角色被身份源映射引用，会授予该身份源所有匹配的账号，扩大或重新启用它需要全部数据范围")
+	return inputerror.New(consts.CodeNoPermission, "role.identity_mapping_requires_all")
 }
 
 // EnsureMappedRolesExpandableTx 回收站恢复角色或角色的菜单、部门关联同样会扩大角色，按当前操作人的数据范围检查。

@@ -1,0 +1,5 @@
+{
+  "directory.credentials_invalid": "Enterprise account verification failed.",
+  "directory.incomplete": "The organization directory was read incompletely, so this sync was not applied.",
+  "directory.unavailable": "The enterprise identity source is temporarily unavailable. Contact your administrator."
+}

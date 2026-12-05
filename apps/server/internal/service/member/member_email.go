@@ -43,13 +43,13 @@ func memberEmailSubject(tenant string, memberID int64, email string) passwordres
 func normalizeMemberEmail(ctx context.Context, email string) (string, error) {
 	normalized := normalizeMemberIdentity(email)
 	if normalized == "" {
-		return "", inputerror.Invalid("请输入邮箱")
+		return "", inputerror.Invalid("member.email_required")
 	}
 	if len(normalized) > memberEmailMaxLength {
-		return "", inputerror.Invalid("邮箱不能超过160个字符")
+		return "", inputerror.Invalid("common.email_too_long")
 	}
-	if err := g.Validator().Data(normalized).Rules("email").Messages("邮箱格式不正确").Run(ctx); err != nil {
-		return "", inputerror.Invalid("邮箱格式不正确")
+	if err := g.Validator().Data(normalized).Rules("email").Messages("common.email_invalid").Run(ctx); err != nil {
+		return "", inputerror.Invalid("common.email_invalid")
 	}
 	return normalized, nil
 }
@@ -58,11 +58,11 @@ func normalizeMemberEmail(ctx context.Context, email string) (string, error) {
 func memberEmailCodeError(err error) error {
 	switch {
 	case errors.Is(err, passwordreset.ErrTooFrequent):
-		return memberAuthError("auth_rate_limited")
+		return memberAuthError("member_auth.auth_rate_limited")
 	case errors.Is(err, passwordreset.ErrInvalidCode):
-		return memberAuthError("email_code_invalid")
+		return memberAuthError("member_auth.email_code_invalid")
 	case errors.Is(err, passwordreset.ErrUnavailable):
-		return memberAuthError("member_auth_unavailable")
+		return memberAuthError("member_auth.member_auth_unavailable")
 	}
 	return err
 }
@@ -74,7 +74,7 @@ func rejectCurrentVerifiedEmail(ctx context.Context, tx gdb.TX, auth model.Membe
 		return err
 	}
 	if count > 0 {
-		return inputerror.Invalid("新邮箱与当前已验证的邮箱相同")
+		return inputerror.Invalid("member.email_same_as_current")
 	}
 	return nil
 }
@@ -86,7 +86,7 @@ func (s *sMemberAuth) SendEmailCode(ctx context.Context, in model.MemberEmailCod
 		return nil, memberSessionExpiredError()
 	}
 	if !memberEmailReady(ctx) {
-		return nil, inputerror.Invalid("平台邮件服务未配置，暂时不能更换邮箱")
+		return nil, inputerror.Invalid("member.email_service_unavailable")
 	}
 	email, err := normalizeMemberEmail(ctx, in.Email)
 	if err != nil {
@@ -130,7 +130,7 @@ func (s *sMemberAuth) ChangeEmail(ctx context.Context, in model.MemberEmailChang
 		return err
 	}
 	if !memberPasswordResetCodePattern.MatchString(in.Code) {
-		return memberAuthError("email_code_invalid")
+		return memberAuthError("member_auth.email_code_invalid")
 	}
 	if err := passwordreset.LimitIP(ctx, passwordreset.RealmMemberEmail, "verify", memberEmailVerifyIPLimit, memberEmailIPWindow); err != nil {
 		return memberEmailCodeError(err)
@@ -176,7 +176,7 @@ func (s *sMemberAuth) UnbindEmail(ctx context.Context, in model.MemberCredential
 			return err
 		}
 		if member.Email == "" {
-			return inputerror.Invalid("当前账号未绑定邮箱")
+			return inputerror.Invalid("member.email_not_bound")
 		}
 		if err := clearMemberEmailVerificationTx(ctx, tx, a.TenantId, a.MemberId); err != nil {
 			return err

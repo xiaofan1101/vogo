@@ -1,0 +1,9 @@
+{
+  "lock_screen.auto_lock_exceeds_limit": "自动锁屏时间不能超过管理员设置的 {duration}，也不能关闭",
+  "lock_screen.auto_lock_invalid": "自动锁屏时间的取值无效",
+  "lock_screen.background_override_disabled": "管理员没有开启个人锁屏背景设置，锁屏背景统一由系统配置决定",
+  "lock_screen.color_invalid": "锁屏背景颜色无效",
+  "lock_screen.image_unavailable": "所选图片不存在或已停用，请重新选择",
+  "lock_screen.mode_invalid": "锁屏背景方式无效",
+  "lock_screen.play_mode_invalid": "图片播放方式无效"
+}

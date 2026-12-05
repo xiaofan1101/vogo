@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"regexp"
 	"strings"
 
@@ -17,6 +16,8 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/security/identityaccess"
 	systemservice "vogo/internal/service/system"
@@ -64,7 +65,7 @@ func (s *Service) withTenantPropagation(ctx context.Context, tenantID string, pr
 		return err
 	}
 	if route.Id == "" {
-		return adminBusinessError("租户不存在")
+		return adminBusinessError("agent.tenant_not_found")
 	}
 	originTenantID := tenantIDFromContext(ctx)
 	restoreOrigin := originTenantID != route.Id
@@ -74,7 +75,7 @@ func (s *Service) withTenantPropagation(ctx context.Context, tenantID string, pr
 			return routeErr
 		}
 		if originRoute.Id == "" {
-			return adminBusinessError("当前租户不存在")
+			return adminBusinessError("agent.current_tenant_not_found")
 		}
 	}
 	return g.DB().Ctx(ctx).TransactionWithOptions(ctx, gdb.TxOptions{Propagation: propagation}, func(txCtx context.Context, tx gdb.TX) error {
@@ -133,7 +134,7 @@ func requireAllDataScope(ctx context.Context) error {
 		return err
 	}
 	if !hasAllDataScope {
-		return adminPermissionError("该操作仅允许全数据范围用户执行")
+		return adminPermissionError("agent.all_data_scope_required")
 	}
 	return nil
 }
@@ -144,14 +145,14 @@ func resolvePlatformRuntimeTenant(currentTenantID, targetTenantID string) (strin
 	}
 	targetTenantID = strings.TrimSpace(targetTenantID)
 	if targetTenantID == "" {
-		return "", adminInputError("请选择租户")
+		return "", adminInputError("agent.tenant_required")
 	}
 	return targetTenantID, nil
 }
 
 func requirePlatformRuntimeAccess(currentTenantID string) error {
 	if strings.TrimSpace(currentTenantID) != consts.DefaultTenantId {
-		return adminPermissionError("仅平台租户可指定目标租户")
+		return adminPermissionError("agent.platform_only_target_tenant")
 	}
 	return nil
 }
@@ -160,23 +161,34 @@ func platformRuntimeTenantFromContext(ctx context.Context, targetTenantID string
 	return resolvePlatformRuntimeTenant(tenantIDFromContext(ctx), targetTenantID)
 }
 
-func adminInputError(message string) error {
-	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
+// agentBusinessErrorCode 是代理管理业务状态不允许操作时的报错码。
+const agentBusinessErrorCode = 30005
+
+// 以下报错辅助函数的 key 是翻译表 agent.json 里的编码，提示按请求语言渲染；不能传入 err.Error() 等原始错误信息。
+
+func adminInputError(key string, params ...i18n.Params) error {
+	return inputerror.New(consts.CodeParamInvalid, key, params...)
 }
 
-func adminInputWrap(message string, cause error) error {
+func adminInputWrap(key string, cause error, params ...i18n.Params) error {
+	return keyedWrap(consts.CodeParamInvalid, key, cause, params)
+}
+
+func adminBusinessError(key string, params ...i18n.Params) error {
+	return inputerror.New(agentBusinessErrorCode, key, params...)
+}
+
+func adminPermissionError(key string, params ...i18n.Params) error {
+	return inputerror.New(consts.CodeNoPermission, key, params...)
+}
+
+// keyedWrap 创建按编码翻译的报错并保留诊断原因：调用方只看到编码对应的提示，原因只写服务器日志。
+func keyedWrap(code int, key string, cause error, params []i18n.Params) error {
 	if cause == nil {
-		return adminInputError(message)
+		return inputerror.New(code, key, params...)
 	}
-	return gerror.WrapCode(gcode.New(consts.CodeParamInvalid, "", nil), cause, message)
-}
-
-func adminBusinessError(message string) error {
-	return gerror.NewCode(gcode.New(30005, "", nil), message)
-}
-
-func adminPermissionError(message string) error {
-	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), message)
+	merged := i18n.Merge(params...)
+	return gerror.WrapCode(gcode.New(code, key, merged), cause, i18n.Text(i18n.Default, key, merged))
 }
 
 func normalizeOptionalScan(err error) error {
@@ -199,9 +211,10 @@ func normalizePage(page, pageSize int) (int, int) {
 	return page, pageSize
 }
 
-func ensurePositiveID(id int64, name string) error {
+// ensurePositiveID 校验 ID 为正数；nameKey 是 ID 名称的编码（如 agent.name_node_id）。
+func ensurePositiveID(id int64, nameKey string) error {
 	if id <= 0 {
-		return adminInputError(fmt.Sprintf("%s 无效", name))
+		return adminInputError("agent.id_invalid", i18n.Params{"name": i18n.M(nameKey)})
 	}
 	return nil
 }

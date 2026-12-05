@@ -77,8 +77,8 @@ describe('API registrations', () => {
     code: 'openapi:config:read',
     service: 'config',
     serviceName: '配置中心',
-    serviceNameEn: 'Configuration center',
     name: '读取配置',
+    nameZh: '读取配置',
     nameEn: 'Read configuration',
     method: 'GET',
     path: '/openapi/config',
@@ -96,18 +96,18 @@ describe('API registrations', () => {
     jobId: '0',
   };
 
-  // 接口分类直接取代码目录里的所属服务，按当前语言显示服务名。
-  it.each([
-    ['zh-CN', '配置中心'],
-    ['en-US', 'Configuration center'],
-  ])('shows the service of each API in %s and loads only the registry', async (locale, name) => {
-    mocks.preferences.app.locale = locale;
-    mocks.get.mockResolvedValue({ items: [registration] });
+  // 接口分类和接口名称由服务端按界面语言翻译或选好，页面原样显示。
+  it('shows the service and name the server chose and loads only the registry', async () => {
+    mocks.get.mockResolvedValue({
+      items: [{ ...registration, name: 'Read configuration', serviceName: 'Configuration center' }],
+    });
     const { errors, host } = await mountPage('/api-management/apis');
     expect(errors).toEqual([]);
     expect(mocks.get.mock.calls.map(([url]) => url)).toEqual(['/admin/open-api/apis']);
     expect(host.querySelector('.ant-table-thead')?.textContent).toContain(labels.service);
-    expect(host.querySelector('.ant-table-tbody .ant-table-row')?.textContent).toContain(name);
+    const row = host.querySelector('.ant-table-tbody .ant-table-row')?.textContent ?? '';
+    expect(row).toContain('Configuration center');
+    expect(row).toContain('Read configuration');
   });
 
   it('saves a registration without choosing a group', async () => {

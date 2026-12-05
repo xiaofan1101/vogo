@@ -5,12 +5,11 @@ import (
 	"fmt"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/util/gconv"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 )
 
@@ -95,8 +94,7 @@ func (s *menuEffectSnapshot) ensureChangesOwnedTx(ctx context.Context, tx gdb.TX
 		if after[menuId] == s.effective[menuId] || s.owned[menuId] || s.unheld[menuId] {
 			continue
 		}
-		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil),
-			"不能启停或移动自己没有生效的菜单或按钮：已停用（或上级已停用）的菜单只能由内置管理员重新启用")
+		return inputerror.New(consts.CodeNoPermission, "menu.inactive_change_denied")
 	}
 	return nil
 }

@@ -12,15 +12,15 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/gconv"
 
 	"vogo/internal/bizctx"
-	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -56,8 +56,9 @@ const (
 var monitorAlertComparators = map[string]struct{}{">": {}, ">=": {}, "<": {}, "<=": {}, "=": {}, "!=": {}}
 var monitorAlertChannels = map[string]struct{}{"inbox": {}, "email": {}, "webhook": {}}
 
-func monitorAlertInputError(message string) error {
-	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
+// monitorAlertInputError 创建系统告警的输入报错；key 是翻译表里的编码（monitor.*）。
+func monitorAlertInputError(key string) error {
+	return inputerror.Invalid(key)
 }
 
 func normalizeMonitorAlertTargets(channels, receivers []string) ([]string, []string, error) {
@@ -66,7 +67,7 @@ func normalizeMonitorAlertTargets(channels, receivers []string) ([]string, []str
 	for _, channel := range channels {
 		channel = strings.ToLower(strings.TrimSpace(channel))
 		if _, ok := monitorAlertChannels[channel]; !ok {
-			return nil, nil, monitorAlertInputError("告警渠道不支持")
+			return nil, nil, monitorAlertInputError("monitor.channel_unsupported")
 		}
 		if _, ok := channelSeen[channel]; ok {
 			continue
@@ -75,7 +76,7 @@ func normalizeMonitorAlertTargets(channels, receivers []string) ([]string, []str
 		normalizedChannels = append(normalizedChannels, channel)
 	}
 	if len(normalizedChannels) == 0 {
-		return nil, nil, monitorAlertInputError("至少选择一个告警渠道")
+		return nil, nil, monitorAlertInputError("monitor.channel_required")
 	}
 
 	receiverSeen := map[string]struct{}{}
@@ -85,13 +86,13 @@ func normalizeMonitorAlertTargets(channels, receivers []string) ([]string, []str
 		receiver = strings.TrimSpace(receiver)
 		channel := notificationreceiver.MonitorReceiverChannel(receiver)
 		if channel == "" {
-			return nil, nil, monitorAlertInputError("告警接收人格式无效")
+			return nil, nil, monitorAlertInputError("monitor.receiver_invalid")
 		}
 		if _, selected := channelSeen[channel]; !selected {
-			return nil, nil, monitorAlertInputError("接收人与已选择的告警渠道不匹配")
+			return nil, nil, monitorAlertInputError("monitor.receiver_channel_mismatch")
 		}
 		if err := notification.ValidateReceiver(channel, receiver); err != nil {
-			return nil, nil, monitorAlertInputError(err.Error())
+			return nil, nil, err
 		}
 		key := channel + "\x00" + strings.ToLower(receiver)
 		if _, ok := receiverSeen[key]; ok {
@@ -103,7 +104,7 @@ func normalizeMonitorAlertTargets(channels, receivers []string) ([]string, []str
 	}
 	for _, channel := range normalizedChannels {
 		if !matched[channel] {
-			return nil, nil, monitorAlertInputError("每个告警渠道都必须配置至少一个接收人")
+			return nil, nil, monitorAlertInputError("monitor.channel_receiver_missing")
 		}
 	}
 	sort.Strings(normalizedChannels)
@@ -121,7 +122,7 @@ func parseMonitorAlertTime(value string) (*gtime.Time, error) {
 		parsed, err = time.ParseInLocation("2006-01-02 15:04:05", value, time.Local)
 	}
 	if err != nil {
-		return nil, monitorAlertInputError("静默时间格式无效")
+		return nil, monitorAlertInputError("monitor.silenced_until_invalid")
 	}
 	return gtime.NewFromTime(parsed), nil
 }
@@ -171,17 +172,17 @@ func (s *sMonitor) AlertRuleSave(ctx context.Context, input *model.MonitorAlertR
 	input.Metric = strings.TrimSpace(input.Metric)
 	input.Comparator = strings.TrimSpace(input.Comparator)
 	if input.Name == "" {
-		return 0, monitorAlertInputError("规则名称不能为空")
+		return 0, monitorAlertInputError("monitor.rule_name_required")
 	}
 	if _, ok := monitorAlertMetrics[input.Metric]; !ok {
-		return 0, monitorAlertInputError("告警指标不支持")
+		return 0, monitorAlertInputError("monitor.metric_unsupported")
 	}
 	if _, ok := monitorAlertComparators[input.Comparator]; !ok {
-		return 0, monitorAlertInputError("比较符不支持")
+		return 0, monitorAlertInputError("monitor.comparator_unsupported")
 	}
 	if input.WindowMinutes < 1 || input.WindowMinutes > 1440 || input.ConsecutiveHits < 1 || input.ConsecutiveHits > 60 ||
 		input.CooldownSeconds < minMonitorAlertCooldownSeconds || input.CooldownSeconds > 604800 {
-		return 0, monitorAlertInputError("规则窗口、连续命中或冷却时间超出允许范围")
+		return 0, monitorAlertInputError("monitor.rule_range_invalid")
 	}
 	channels, receivers, err := normalizeMonitorAlertTargets(input.Channels, input.Receivers)
 	if err != nil {
@@ -192,7 +193,7 @@ func (s *sMonitor) AlertRuleSave(ctx context.Context, input *model.MonitorAlertR
 		return 0, err
 	}
 	if input.Status != 1 && input.Status != 2 {
-		return 0, monitorAlertInputError("规则状态无效")
+		return 0, monitorAlertInputError("monitor.rule_status_invalid")
 	}
 
 	tenantId := bizctx.TenantIDOrDefault(ctx)
@@ -225,7 +226,7 @@ func (s *sMonitor) AlertRuleSave(ctx context.Context, input *model.MonitorAlertR
 			}
 			affected, _ := result.RowsAffected()
 			if affected == 0 {
-				return monitorAlertInputError("告警规则不存在")
+				return monitorAlertInputError("monitor.rule_not_found")
 			}
 			if input.Status != 1 {
 				return cancelMonitorRuleDeliveriesTx(ctx, tx, tenantId, []int64{input.Id}, "告警规则已停用，已取消")
@@ -260,7 +261,7 @@ func (s *sMonitor) AlertRuleDelete(ctx context.Context, ids []int64) error {
 			}
 			affected, _ := result.RowsAffected()
 			if affected == 0 {
-				return monitorAlertInputError("告警规则不存在")
+				return monitorAlertInputError("monitor.rule_not_found")
 			}
 			if _, err = dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{Id: id, TenantId: tenantId}).Delete(); err != nil {
 				return err
@@ -277,7 +278,7 @@ func (s *sMonitor) AlertRuleDelete(ctx context.Context, ids []int64) error {
 
 func (s *sMonitor) AlertRuleStatus(ctx context.Context, ids []int64, status int) error {
 	if status != 1 && status != 2 {
-		return monitorAlertInputError("规则状态无效")
+		return monitorAlertInputError("monitor.rule_status_invalid")
 	}
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
@@ -292,7 +293,7 @@ func (s *sMonitor) AlertRuleStatus(ctx context.Context, ids []int64, status int)
 		}
 		affected, _ := result.RowsAffected()
 		if affected != int64(len(ids)) {
-			return monitorAlertInputError("部分告警规则不存在")
+			return monitorAlertInputError("monitor.rules_partially_missing")
 		}
 		if status != 1 {
 			return cancelMonitorRuleDeliveriesTx(ctx, tx, tenantId, ids, "告警规则已停用，已取消")
@@ -315,7 +316,7 @@ func (s *sMonitor) AlertRuleSilence(ctx context.Context, id int64, until string)
 		}
 		affected, _ := result.RowsAffected()
 		if affected == 0 {
-			return monitorAlertInputError("告警规则不存在")
+			return monitorAlertInputError("monitor.rule_not_found")
 		}
 		return nil
 	})
@@ -334,7 +335,7 @@ func (s *sMonitor) AlertChannelTest(ctx context.Context, channel, receiver strin
 	case "inbox":
 		userID, parseErr := strconv.ParseInt(receiver, 10, 64)
 		if parseErr != nil || userID <= 0 {
-			return "", monitorAlertInputError("站内信接收人无效")
+			return "", monitorAlertInputError("monitor.inbox_receiver_invalid")
 		}
 		err = createMonitorInboxNotice(ctx, tenantId, userID, subject, content)
 	case "email":
@@ -358,7 +359,7 @@ func (s *sMonitor) AlertChannelTest(ctx context.Context, channel, receiver strin
 	}
 	if err != nil {
 		g.Log().Warningf(ctx, "测试系统告警渠道失败 channel=%s receiver=%s error=%s", channel, notificationreceiver.MaskMonitorReceiver(receiver), safelog.DiagnosticError(err))
-		return "", gerror.NewCode(gcode.CodeInternalError, "测试通知发送失败，请检查渠道配置")
+		return "", inputerror.New(gcode.CodeInternalError.Code(), "monitor.test_send_failed")
 	}
 	return notificationreceiver.MaskMonitorReceiver(receiver), nil
 }
@@ -385,7 +386,7 @@ func ensureMonitorAlertRuleCapacityTx(ctx context.Context, tx gdb.TX, tenantId s
 		return err
 	}
 	if count >= maxTenantMonitorAlertRules {
-		return monitorAlertInputError(fmt.Sprintf("租户告警规则已达上限 %d 条，请删除不再使用的规则后再试", maxTenantMonitorAlertRules))
+		return inputerror.Invalid("monitor.rule_limit_reached", i18n.Params{"max": maxTenantMonitorAlertRules})
 	}
 	return nil
 }
@@ -489,7 +490,7 @@ func (s *sMonitor) AlertIncidentDetail(ctx context.Context, id int64) (*model.Mo
 			return err
 		}
 		if row.Id == 0 {
-			return monitorAlertInputError("告警事件不存在")
+			return monitorAlertInputError("monitor.incident_not_found")
 		}
 		item = monitorIncidentItem(row.MonitorAlertIncident, row.RuleName)
 		var deliveries []entity.MonitorAlertDelivery
@@ -542,7 +543,7 @@ func (s *sMonitor) updateAlertIncidentStatus(ctx context.Context, id int64, stat
 		}
 		affected, _ := result.RowsAffected()
 		if affected == 0 {
-			return monitorAlertInputError("告警事件不存在或状态已变化")
+			return monitorAlertInputError("monitor.incident_changed")
 		}
 		return nil
 	})
@@ -740,7 +741,7 @@ func monitorAlertMetricValueTx(ctx context.Context, tx gdb.TX, rule entity.Monit
 	case "queue.backlog_seconds":
 		return monitorQueueBacklogSecondsTx(ctx, tx, rule.TenantId, now)
 	default:
-		return 0, false, monitorAlertInputError("告警指标不支持")
+		return 0, false, monitorAlertInputError("monitor.metric_unsupported")
 	}
 }
 

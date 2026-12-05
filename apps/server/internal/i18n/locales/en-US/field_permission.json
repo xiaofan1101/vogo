@@ -1,0 +1,6 @@
+{
+  "field_permission.denied": "Your role cannot access or change the selected fields.",
+  "field_permission.field_not_writable": "Your role cannot change the field {field}.",
+  "field_permission.param_key_duplicate": "The parameter key {key} is repeated.",
+  "field_permission.param_name_invalid": "The parameter name {name} is invalid."
+}

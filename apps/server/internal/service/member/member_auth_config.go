@@ -86,10 +86,10 @@ func (s *sMemberAuth) ConfigSave(ctx context.Context, in model.MemberAuthConfigI
 		return 0, err
 	}
 	if in.Status != 1 && in.Status != 2 {
-		return 0, memberAuthError("invalid_provider_config")
+		return 0, memberAuthError("member_auth.invalid_provider_config")
 	}
 	if len(memberScenes(in.Provider)) == 0 {
-		return 0, memberAuthError("invalid_provider_config")
+		return 0, memberAuthError("member_auth.invalid_provider_config")
 	}
 	tenant := bizctx.TenantID(ctx)
 	id := in.ID
@@ -101,7 +101,7 @@ func (s *sMemberAuth) ConfigSave(ctx context.Context, in model.MemberAuthConfigI
 			return s.savePlatformAppTx(ctx, tx, id, in)
 		}
 		if in.Mode != "disabled" && in.Mode != "custom" && in.Mode != "platform" {
-			return memberAuthError("invalid_provider_config")
+			return memberAuthError("member_auth.invalid_provider_config")
 		}
 		var current entity.TenantMemberOauthProvider
 		var previous memberoauth.Config
@@ -113,10 +113,10 @@ func (s *sMemberAuth) ConfigSave(ctx context.Context, in model.MemberAuthConfigI
 			current = p.Row
 			previous = p.Config
 			if current.Version != in.Version || current.Provider != in.Provider {
-				return memberAuthError("config_changed")
+				return memberAuthError("member_auth.config_changed")
 			}
 			if current.Mode != in.Mode && current.Mode != "disabled" && in.Mode != "disabled" {
-				return memberAuthError("application_migration_required")
+				return memberAuthError("member_auth.application_migration_required")
 			}
 		}
 		cfg := memberConfigInput(in, previous)
@@ -132,7 +132,7 @@ func (s *sMemberAuth) ConfigSave(ctx context.Context, in model.MemberAuthConfigI
 			}
 			namespace = memberIdentityNamespace(cfg)
 			if current.IdentityNamespace != "" && (current.IdentityNamespace != namespace || (in.Provider == "apple" && previous.PrimaryAppID != cfg.PrimaryAppID)) {
-				return memberAuthError("application_migration_required")
+				return memberAuthError("member_auth.application_migration_required")
 			}
 			// 平台公共应用的通知按平台范围分发：租户用同一应用自建配置会与它混淆，应改用平台公共应用。
 			shared, err := dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthApp).Where(do.PlatformMemberOauthApp{Provider: in.Provider, IdentityNamespace: namespace}).Count()
@@ -140,7 +140,7 @@ func (s *sMemberAuth) ConfigSave(ctx context.Context, in model.MemberAuthConfigI
 				return err
 			}
 			if shared > 0 {
-				return memberAuthError("platform_application_conflict")
+				return memberAuthError("member_auth.platform_application_conflict")
 			}
 			cipher, err = memberSeal(ctx, tenant, id, "provider", cfg)
 			if err != nil {
@@ -156,12 +156,12 @@ func (s *sMemberAuth) ConfigSave(ctx context.Context, in model.MemberAuthConfigI
 				return err
 			}
 			if app.Id == 0 || grant.Id == 0 {
-				return memberAuthError("provider_unavailable")
+				return memberAuthError("member_auth.provider_unavailable")
 			}
 			namespace = app.IdentityNamespace
 			cfg.ClientID = app.ClientId
 			if current.IdentityNamespace != "" && current.IdentityNamespace != namespace {
-				return memberAuthError("application_migration_required")
+				return memberAuthError("member_auth.application_migration_required")
 			}
 		} else {
 			cipher = current.CredentialsCipher
@@ -179,7 +179,7 @@ func (s *sMemberAuth) ConfigSave(ctx context.Context, in model.MemberAuthConfigI
 					return err
 				}
 				if in.MigrationDays < 1 || in.MigrationDays > 30 {
-					return memberAuthError("application_migration_required")
+					return memberAuthError("member_auth.application_migration_required")
 				}
 				if err := dbmodel.RequireOne(dao.TenantMemberOauthProvider.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthProvider{TenantId: tenant, Id: old.Id, Version: old.Version}).Data(do.TenantMemberOauthProvider{IsPrimary: false, MigrationUntil: gtime.New(time.Now().Add(time.Duration(in.MigrationDays) * 24 * time.Hour)), Version: old.Version + 1, AllowRegistration: false}).Update()); err != nil {
 					return err
@@ -211,14 +211,14 @@ func (s *sMemberAuth) savePlatformAppTx(ctx context.Context, tx gdb.TX, id int64
 			return err
 		}
 		if app.Id == 0 || app.Version != in.Version || app.Provider != in.Provider {
-			return memberAuthError("config_changed")
+			return memberAuthError("member_auth.config_changed")
 		}
 		if err := memberOpen(ctx, "platform", id, "app", app.CredentialsCipher, &previous); err != nil {
 			return err
 		}
 	}
 	if strings.TrimSpace(in.Name) == "" || len([]rune(in.Name)) > 100 {
-		return memberAuthError("invalid_provider_config")
+		return memberAuthError("member_auth.invalid_provider_config")
 	}
 	cfg := memberConfigInput(in, previous)
 	var err error
@@ -231,7 +231,7 @@ func (s *sMemberAuth) savePlatformAppTx(ctx context.Context, tx gdb.TX, id int64
 	}
 	namespace := memberIdentityNamespace(cfg)
 	if app.Id > 0 && (app.IdentityNamespace != namespace || (cfg.Provider == "apple" && previous.PrimaryAppID != cfg.PrimaryAppID)) {
-		return memberAuthError("application_migration_required")
+		return memberAuthError("member_auth.application_migration_required")
 	}
 	cipher, err := memberSeal(ctx, "platform", id, "app", cfg)
 	if err != nil {
@@ -264,7 +264,7 @@ func (s *sMemberAuth) GrantApp(ctx context.Context, appID int64, tenant string, 
 			return err
 		}
 		if app.Id == 0 || target.Id == "" {
-			return memberAuthError("provider_unavailable")
+			return memberAuthError("member_auth.provider_unavailable")
 		}
 		var grant entity.PlatformMemberOauthAppTenant
 		if err := dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthAppTenant).Where(do.PlatformMemberOauthAppTenant{TenantId: tenant, AppId: appID}).Fields("id,version,status").LockUpdate().Scan(&grant); err != nil && !dbmodel.IsNoRows(err) {
@@ -386,14 +386,14 @@ func (s *sMemberAuth) SMSSave(ctx context.Context, in model.MemberSMSConfig) err
 		return err
 	}
 	if in.HourLimit < 1 || in.HourLimit > 20 || in.DayLimit < 1 || in.DayLimit > 100 || in.TenantDayLimit < 1 || in.TenantDayLimit > 100000 || len(in.AllowedPrefixes) == 0 || len(in.AllowedPrefixes) > 50 {
-		return memberAuthError("invalid_sms_config")
+		return memberAuthError("member_auth.invalid_sms_config")
 	}
 	if in.CodeExpireMinutes < 1 || in.CodeExpireMinutes > 30 || in.MaxAttempts < 1 || in.MaxAttempts > 10 || in.ResendIntervalSeconds < 30 || in.ResendIntervalSeconds > 300 {
-		return memberAuthError("invalid_sms_config")
+		return memberAuthError("member_auth.invalid_sms_config")
 	}
 	for _, p := range in.AllowedPrefixes {
 		if len(p) < 2 || len(p) > 5 || p[0] != '+' || strings.Trim(p[1:], "0123456789") != "" || p[1] == '0' {
-			return memberAuthError("invalid_sms_config")
+			return memberAuthError("member_auth.invalid_sms_config")
 		}
 	}
 	tenant := bizctx.TenantID(ctx)
@@ -403,7 +403,7 @@ func (s *sMemberAuth) SMSSave(ctx context.Context, in model.MemberSMSConfig) err
 			return err
 		}
 		if r.Configured && r.ConfigVersion != in.Version {
-			return memberAuthError("config_changed")
+			return memberAuthError("member_auth.config_changed")
 		}
 		if in.Enabled {
 			var template entity.SmsTemplate
@@ -411,14 +411,14 @@ func (s *sMemberAuth) SMSSave(ctx context.Context, in model.MemberSMSConfig) err
 				return err
 			}
 			if template.Id == 0 || !memberSMSTemplate(template.Content) {
-				return memberAuthError("invalid_sms_template")
+				return memberAuthError("member_auth.invalid_sms_template")
 			}
 			_, channel, err := notificationchannel.NotificationChannelTx(ctx, tx, tenant, "sms")
 			if err != nil {
 				return err
 			}
 			if channel.Status != 1 || notificationchannel.ValidateNotificationChannel(channel) != nil {
-				return memberAuthError("sms_channel_unavailable")
+				return memberAuthError("member_auth.sms_channel_unavailable")
 			}
 		}
 		security := r.SecurityVersion

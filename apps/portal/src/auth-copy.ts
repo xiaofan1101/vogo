@@ -1,3 +1,4 @@
+import { ApiError } from './api';
 const zh = {
   legacy: '旧应用迁移入口',
   title: '更多登录方式',
@@ -251,98 +252,21 @@ export const providerNames: Record<string, string> = {
   apple: 'Apple',
 };
 
-const errors: Record<string, [string, string]> = {
-  sms_code_invalid_or_expired: [
-    '验证码错误或已过期，请重新验证。',
-    'The code is incorrect or expired.',
-  ],
-  sms_rate_limited: [
-    '验证码尝试过多，请稍后重试。',
-    'Too many verification attempts. Please try later.',
-  ],
-  auth_rate_limited: ['操作过于频繁，请稍后重试。', 'Too many requests. Please try later.'],
-  email_code_invalid: [
-    '验证码错误或已过期，请重新获取。',
-    'The code is incorrect or expired. Request a new one.',
-  ],
-  reauthentication_required: [
-    '身份验证已失效，请重新验证后再操作。',
-    'Your verification has expired. Verify again before continuing.',
-  ],
-  password_reset_code_invalid: [
-    '验证码错误或已过期，请重新获取。',
-    'The code is incorrect or expired. Request a new one.',
-  ],
+/** 页面自己判断出的情况（没勾选协议、二次验证票据失效后回到第一步）的提示；接口报错由服务端按浏览器语言翻译好。 */
+const localErrors: Record<string, [string, string]> = {
   legal_consent_required: [
     '请先阅读并同意《用户协议》《隐私政策》。',
     'Read and agree to the User Agreement and Privacy Policy first.',
-  ],
-  legal_version_outdated: [
-    '用户协议或隐私政策已更新，请刷新页面后重新阅读并同意。',
-    'The User Agreement or Privacy Policy has been updated. Refresh the page, then read and agree again.',
-  ],
-  invalid_phone_number: [
-    '请输入已支持国家区号的完整手机号。',
-    'Enter a complete phone number with a supported country code.',
-  ],
-  registration_disabled: [
-    '网站尚未开放此方式注册，请登录已有会员后绑定。',
-    'Registration is disabled. Sign in to an existing member account to link this method.',
-  ],
-  identity_conflict: [
-    '该登录方式已有关联，请使用原账号登录。',
-    'This sign-in method is already linked. Please use the existing account.',
-  ],
-  last_login_method: [
-    '请先绑定并验证另一种可用登录方式。',
-    'Link and verify another available sign-in method first.',
-  ],
-  member_unavailable: [
-    '账号不可用，请联系商家。',
-    'This account is unavailable. Please contact the merchant.',
-  ],
-  provider_unavailable: [
-    '此登录方式暂不可用，请选择其他方式。',
-    'This sign-in method is unavailable. Please choose another.',
-  ],
-  config_changed: [
-    '网站登录配置已更新，请重新发起登录。',
-    'Sign-in settings changed. Please start again.',
-  ],
-  authorization_revoked: [
-    '授权已撤销，请重新发起登录。',
-    'Authorization was revoked. Please start again.',
-  ],
-  authorization_expired: [
-    '授权已过期，请重新发起登录。',
-    'Authorization expired. Please start again.',
-  ],
-  browser_mismatch: [
-    '请在发起登录的浏览器标签页继续。',
-    'Continue in the browser tab that started sign-in.',
-  ],
-  member_auth_unavailable: [
-    '登录服务暂时不可用，请稍后重试。',
-    'Sign-in is temporarily unavailable. Please try later.',
-  ],
-  mfa_code_invalid: [
-    '动态码或恢复码不正确，请核对后重新输入。',
-    'The code or recovery code is incorrect. Check it and try again.',
   ],
   mfa_ticket_invalid: [
     '二次验证已失效（超过 5 分钟、尝试次数过多或账号状态有变），请重新登录。',
     'Two-step verification expired (over 5 minutes, too many attempts, or the account changed). Please sign in again.',
   ],
-  mfa_already_enabled: ['二次验证已经开启，无需重复开启。', 'Two-step verification is already on.'],
-  mfa_not_enabled: ['二次验证尚未开启。', 'Two-step verification is not on.'],
-  mfa_setup_required: [
-    '绑定已失效，请重新点击开启二次验证。',
-    'The setup has expired. Start turning on two-step verification again.',
-  ],
 };
 export function authError(error: unknown) {
+  if (error instanceof ApiError) return error.message || authCopy.failed;
   const text = error instanceof Error ? error.message : '';
-  const item = errors[text];
+  const item = localErrors[text];
   if (item) return item[/^zh\b/i.test(navigator.language) ? 0 : 1];
   return /^[a-z_]+$/.test(text) || !text ? authCopy.failed : text;
 }

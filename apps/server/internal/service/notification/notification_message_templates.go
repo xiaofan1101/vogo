@@ -13,6 +13,7 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -39,7 +40,7 @@ func notificationTemplateVariables(title, content string) ([]string, error) {
 		seen[match[1]] = true
 	}
 	if len(seen) > 30 || strings.Contains(notificationVariablePattern.ReplaceAllString(text, ""), "${") {
-		return nil, inputerror.Invalid("模板仅支持 ${变量名}，最多30个变量")
+		return nil, inputerror.Invalid("notification.template_variables_invalid")
 	}
 	result := make([]string, 0, len(seen))
 	for name := range seen {
@@ -52,24 +53,24 @@ func notificationTemplateVariables(title, content string) ([]string, error) {
 func renderNotificationTemplate(title, content string, values map[string]string) (string, string, error) {
 	// 预览直接接收调用方的标题和正文，与保存模板同样的原文上限先挡住超长输入。
 	if utf8.RuneCountInString(title) > notificationTitleMaxRunes || utf8.RuneCountInString(content) > notificationContentMaxRunes {
-		return "", "", inputerror.Invalid("通知标题或正文过长")
+		return "", "", inputerror.Invalid("notification.content_too_long")
 	}
 	variables, err := notificationTemplateVariables(title, content)
 	if err != nil {
 		return "", "", err
 	}
 	if len(values) != len(variables) {
-		return "", "", inputerror.Invalid("请完整填写模板变量")
+		return "", "", inputerror.Invalid("notification.template_values_incomplete")
 	}
 	for _, name := range variables {
 		value, ok := values[name]
 		if !ok || strings.TrimSpace(value) == "" || utf8.RuneCountInString(value) > notificationValueMaxRunes {
-			return "", "", inputerror.Invalid("模板变量缺失或过长：" + name)
+			return "", "", inputerror.Invalid("notification.template_value_invalid", i18n.Params{"name": name})
 		}
 	}
 	// 先按“字面量长度 + 每个变量出现次数 × 值长度”估算渲染结果，超过上限直接拒绝，不分配超大字符串。
 	if renderedNotificationRunes(title, values) > notificationTitleMaxRunes || renderedNotificationRunes(content, values) > notificationContentMaxRunes {
-		return "", "", inputerror.Invalid("渲染后的通知标题或正文过长")
+		return "", "", inputerror.Invalid("notification.rendered_too_long")
 	}
 	// One pass only: values are plain text and cannot introduce executable templates.
 	render := func(s string) string {
@@ -145,7 +146,7 @@ func (s *sNotificationCenter) SaveMessageTemplate(ctx context.Context, in model.
 		return err
 	}
 	if !notificationTemplateCodePattern.MatchString(in.Code) || strings.TrimSpace(in.Name) == "" || strings.TrimSpace(in.Title) == "" || strings.TrimSpace(in.Content) == "" || utf8.RuneCountInString(in.Name) > 100 || utf8.RuneCountInString(in.Title) > notificationTitleMaxRunes || utf8.RuneCountInString(in.Content) > notificationContentMaxRunes || utf8.RuneCountInString(in.Remark) > 500 || (in.Status != 1 && in.Status != 2) {
-		return inputerror.Invalid("模板编码、名称、内容或状态无效")
+		return inputerror.Invalid("notification.template_input_invalid")
 	}
 	channels, err := normalizeNotificationChannels(in.Channels)
 	if err != nil {
@@ -165,7 +166,7 @@ func (s *sNotificationCenter) SaveMessageTemplate(ctx context.Context, in model.
 				return err
 			}
 			if count == 0 {
-				return inputerror.Invalid("模板不存在")
+				return inputerror.Invalid("notification.template_not_found")
 			}
 		}
 		count, err := dao.NotificationMessageTemplate.Ctx(ctx).TX(tx).Where(do.NotificationMessageTemplate{TenantId: tenant, Code: in.Code}).WhereNot("id", in.Id).Count()
@@ -173,7 +174,7 @@ func (s *sNotificationCenter) SaveMessageTemplate(ctx context.Context, in model.
 			return err
 		}
 		if count > 0 {
-			return inputerror.Invalid("模板编码已存在")
+			return inputerror.Invalid("notification.template_code_exists")
 		}
 		data := do.NotificationMessageTemplate{TenantId: tenant, Code: in.Code, Name: in.Name, Title: in.Title, Content: in.Content, Channels: gjson.New(channels), Status: in.Status, Remark: in.Remark, UpdatedBy: bizctx.UserID(ctx)}
 		if in.Id > 0 {

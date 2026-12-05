@@ -37,7 +37,7 @@ func ensureMemberTenantUsable(ctx context.Context, tenantId string) error {
 		return err
 	}
 	if !usable {
-		return inputerror.Invalid("网站会员服务暂不可用")
+		return inputerror.Invalid("member.portal_unavailable")
 	}
 	return nil
 }

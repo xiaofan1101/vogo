@@ -75,11 +75,11 @@ const cronExecutionFields = "id,tenant_id,task_id,definition_version,task_name,i
 // restart only initializes unscheduled definitions; it never invents a run.
 func planCronSchedule(expression string, policy int, first, now time.Time) (time.Time, time.Time, error) {
 	if policy != 0 && policy != 1 {
-		return time.Time{}, time.Time{}, fmt.Errorf("执行策略无效")
+		return time.Time{}, time.Time{}, inputerror.Invalid("cron.misfire_policy_invalid")
 	}
 	schedule, err := cronScheduleParser.Parse(strings.TrimSpace(expression))
 	if err != nil {
-		return time.Time{}, time.Time{}, fmt.Errorf("Cron 表达式无效")
+		return time.Time{}, time.Time{}, inputerror.Invalid("cron.expression_invalid")
 	}
 	if first.After(now) {
 		return time.Time{}, first, nil
@@ -87,7 +87,7 @@ func planCronSchedule(expression string, policy int, first, now time.Time) (time
 	// 表达式按系统时区解释（time.Local 随 system.timezone 更新），不受数据库会话时区影响，与编辑时的预览一致。
 	next := schedule.Next(now.In(time.Local))
 	if next.IsZero() {
-		return time.Time{}, time.Time{}, fmt.Errorf("Cron 表达式没有下一次执行时间")
+		return time.Time{}, time.Time{}, inputerror.Invalid("cron.expression_no_next_run")
 	}
 	if first.IsZero() || (policy == 0 && now.Sub(first) > 2*time.Second) {
 		return time.Time{}, next, nil
@@ -140,7 +140,7 @@ func insertCronExecutionTx(ctx context.Context, tx gdb.TX, tenant string, task c
 		return err
 	}
 	if existing.TaskId != task.Id || existing.TriggerKind != kind || existing.RetryOf != retryOf {
-		return inputerror.Invalid("请求标识已用于其他任务")
+		return inputerror.Invalid("cron.request_id_used")
 	}
 	return nil
 }

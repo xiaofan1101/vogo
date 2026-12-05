@@ -3,15 +3,12 @@ package menuaccess
 import (
 	"net/url"
 	"strings"
-
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
-
-	"vogo/internal/consts"
+	"vogo/internal/inputerror"
 )
 
-func MemberOperationInputError(message string) error {
-	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
+// MemberOperationInputError 创建会员运营功能的参数报错；key 是翻译表里的编码。
+func MemberOperationInputError(key string) error {
+	return inputerror.Invalid(key)
 }
 
 func ValidateMemberMenuPath(path string, external bool) error {
@@ -19,12 +16,12 @@ func ValidateMemberMenuPath(path string, external bool) error {
 	if external {
 		parsed, err := url.Parse(path)
 		if err != nil || parsed.Scheme != "https" || parsed.Hostname() == "" || parsed.User != nil {
-			return MemberOperationInputError("外部会员菜单仅允许 HTTPS 地址")
+			return MemberOperationInputError("member.menu_external_https_only")
 		}
 		return nil
 	}
 	if !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") || strings.ContainsAny(path, "\r\n") {
-		return MemberOperationInputError("内部会员菜单路径格式无效")
+		return MemberOperationInputError("member.menu_internal_path_invalid")
 	}
 	return nil
 }

@@ -1,0 +1,18 @@
+{
+  "notice.channels_invalid": "通知渠道最多8项，渠道编码不能超过16个字符",
+  "notice.content_required": "内容不能为空",
+  "notice.content_too_long": "内容不能超过 20000 个字符",
+  "notice.delete_required": "请选择要删除的通知公告",
+  "notice.id_required": "通知公告ID不能为空",
+  "notice.items_required": "请选择通知",
+  "notice.keyword_too_long": "搜索关键字不能超过 128 个字符",
+  "notice.message_id_required": "消息ID不能为空",
+  "notice.sms_template_invalid": "短信模板无效",
+  "notice.sms_variables_too_many": "短信变量最多 20 个",
+  "notice.source_kind_invalid": "消息来源无效",
+  "notice.target_type_invalid": "接收范围无效",
+  "notice.target_users_too_many": "指定接收用户最多 500 人，人数更多时请选择全部用户",
+  "notice.title_required": "标题不能为空",
+  "notice.title_too_long": "标题不能超过 128 个字符",
+  "notice.type_invalid": "类型值无效"
+}

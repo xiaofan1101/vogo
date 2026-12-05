@@ -3,18 +3,16 @@ package config
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"strings"
 	"unicode/utf8"
 
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	configv1 "vogo/api/api/config/v1"
 	"vogo/internal/bizctx"
-	"vogo/internal/consts"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	configService "vogo/internal/service/configcenter"
 	systemservice "vogo/internal/service/system"
@@ -124,17 +122,17 @@ func parseClientLabels(value string) (map[string]string, error) {
 		return labels, nil
 	}
 	if err := json.Unmarshal([]byte(value), &labels); err != nil {
-		return nil, gerror.WrapCode(gcode.New(consts.CodeParamInvalid, "", nil), err, "labels 必须是 JSON 对象")
+		return nil, clientParamError("config_center.client_labels_invalid")
 	}
 	if len(labels) > maxClientLabels {
-		return nil, clientParamError(fmt.Sprintf("labels 最多 %d 个键", maxClientLabels))
+		return nil, clientParamError("config_center.client_labels_limit", i18n.Params{"max": maxClientLabels})
 	}
 	for key, label := range labels {
 		if utf8.RuneCountInString(key) > maxClientLabelKeyLength {
-			return nil, clientParamError(fmt.Sprintf("labels 的键不能超过 %d 个字符", maxClientLabelKeyLength))
+			return nil, clientParamError("config_center.client_label_key_too_long", i18n.Params{"max": maxClientLabelKeyLength})
 		}
 		if utf8.RuneCountInString(label) > maxClientLabelValueLength {
-			return nil, clientParamError(fmt.Sprintf("labels 的值不能超过 %d 个字符", maxClientLabelValueLength))
+			return nil, clientParamError("config_center.client_label_value_too_long", i18n.Params{"max": maxClientLabelValueLength})
 		}
 	}
 	return labels, nil
@@ -144,7 +142,7 @@ func parseClientLabels(value string) (map[string]string, error) {
 func parseClientNotifications(value string) ([]configv1.ClientNotification, error) {
 	var notifications []configv1.ClientNotification
 	if err := json.Unmarshal([]byte(value), &notifications); err != nil {
-		return nil, gerror.WrapCode(gcode.New(consts.CodeParamInvalid, "", nil), err, "notifications 格式无效")
+		return nil, clientParamError("config_center.client_notifications_invalid")
 	}
 	positions := make(map[string]int, len(notifications))
 	unique := make([]configv1.ClientNotification, 0, min(len(notifications), maxClientNotifications+1))
@@ -152,7 +150,7 @@ func parseClientNotifications(value string) ([]configv1.ClientNotification, erro
 		position, seen := positions[item.NamespaceName]
 		if !seen {
 			if len(unique) == maxClientNotifications {
-				return nil, clientParamError(fmt.Sprintf("notifications 最多订阅 %d 个命名空间", maxClientNotifications))
+				return nil, clientParamError("config_center.client_notifications_limit", i18n.Params{"max": maxClientNotifications})
 			}
 			positions[item.NamespaceName] = len(unique)
 			unique = append(unique, item)
@@ -165,8 +163,9 @@ func parseClientNotifications(value string) ([]configv1.ClientNotification, erro
 	return unique, nil
 }
 
-func clientParamError(message string) error {
-	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
+// clientParamError 创建客户端参数无效的报错；key 是翻译表里的编码（config_center.*），按请求语言返回。
+func clientParamError(key string, params ...i18n.Params) error {
+	return inputerror.Invalid(key, params...)
 }
 
 func setClientCacheHeaders(r *ghttp.Request, releaseKey string) {

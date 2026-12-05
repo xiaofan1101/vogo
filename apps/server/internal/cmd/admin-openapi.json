@@ -2165,6 +2165,9 @@
           "payMethod": {
             "type": "string"
           },
+          "payMethodTypeName": {
+            "type": "string"
+          },
           "status": {
             "format": "int32",
             "type": "integer"
@@ -2481,6 +2484,9 @@
           "providerTradeNo": {
             "type": "string"
           },
+          "providerTypeName": {
+            "type": "string"
+          },
           "remark": {
             "type": "string"
           },
@@ -2590,6 +2596,9 @@
           },
           "privateKeyConfigured": {
             "type": "boolean"
+          },
+          "typeName": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -2658,6 +2667,9 @@
             "type": "string"
           },
           "providerRefundNo": {
+            "type": "string"
+          },
+          "providerTypeName": {
             "type": "string"
           },
           "reason": {
@@ -6711,6 +6723,8 @@
           "pageSize": {
             "default": 20,
             "format": "int32",
+            "maximum": 100,
+            "minimum": 1,
             "type": "integer"
           },
           "priority": {
@@ -6879,6 +6893,8 @@
           "pageSize": {
             "default": 20,
             "format": "int32",
+            "maximum": 100,
+            "minimum": 1,
             "type": "integer"
           },
           "priority": {
@@ -6953,6 +6969,8 @@
           "pageSize": {
             "default": 20,
             "format": "int32",
+            "maximum": 100,
+            "minimum": 1,
             "type": "integer"
           },
           "priority": {
@@ -7284,6 +7302,8 @@
           "pageSize": {
             "default": 20,
             "format": "int32",
+            "maximum": 100,
+            "minimum": 1,
             "type": "integer"
           },
           "priority": {
@@ -14116,6 +14136,28 @@
         },
         "type": "object"
       },
+      "admin.system.ConfigGroup": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.ConfigOption": {
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "admin.system.ConfigSaveReq": {
         "properties": {
           "reset": {
@@ -14175,7 +14217,7 @@
           },
           "options": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/admin.system.ConfigOption"
             },
             "type": "array"
           },
@@ -14205,6 +14247,12 @@
         "properties": {
           "clientIp": {
             "type": "string"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/admin.system.ConfigGroup"
+            },
+            "type": "array"
           },
           "items": {
             "items": {
@@ -15683,9 +15731,6 @@
           "name": {
             "type": "string"
           },
-          "nameEn": {
-            "type": "string"
-          },
           "sensitive": {
             "type": "boolean"
           },
@@ -15713,9 +15758,6 @@
             "type": "string"
           },
           "name": {
-            "type": "string"
-          },
-          "nameEn": {
             "type": "string"
           },
           "permissions": {
@@ -18362,6 +18404,8 @@
           "pageSize": {
             "default": 20,
             "format": "int32",
+            "maximum": 100,
+            "minimum": 1,
             "type": "integer"
           },
           "status": {
@@ -18545,6 +18589,8 @@
           "pageSize": {
             "default": 20,
             "format": "int32",
+            "maximum": 100,
+            "minimum": 1,
             "type": "integer"
           },
           "status": {
@@ -18868,9 +18914,6 @@
           "name": {
             "type": "string"
           },
-          "nameEn": {
-            "type": "string"
-          },
           "path": {
             "type": "string"
           },
@@ -18881,9 +18924,6 @@
             "type": "string"
           },
           "serviceName": {
-            "type": "string"
-          },
-          "serviceNameEn": {
             "type": "string"
           }
         },
@@ -18927,6 +18967,9 @@
           "nameEn": {
             "type": "string"
           },
+          "nameZh": {
+            "type": "string"
+          },
           "namespaceScopes": {
             "items": {
               "type": "string"
@@ -18949,9 +18992,6 @@
             "type": "string"
           },
           "serviceName": {
-            "type": "string"
-          },
-          "serviceNameEn": {
             "type": "string"
           },
           "status": {
@@ -21494,6 +21534,9 @@
             "type": "string"
           },
           "payMethod": {
+            "type": "string"
+          },
+          "payMethodTypeName": {
             "type": "string"
           },
           "status": {
@@ -39203,6 +39246,8 @@
             "schema": {
               "default": 20,
               "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
               "type": "integer"
             }
           },
@@ -39858,6 +39903,8 @@
             "schema": {
               "default": 20,
               "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
               "type": "integer"
             }
           },
@@ -40060,6 +40107,8 @@
             "schema": {
               "default": 20,
               "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
               "type": "integer"
             }
           },
@@ -54035,6 +54084,8 @@
             "schema": {
               "default": 20,
               "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
               "type": "integer"
             }
           },
@@ -54415,6 +54466,8 @@
             "schema": {
               "default": 20,
               "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
               "type": "integer"
             }
           }

@@ -1,0 +1,5 @@
+{
+  "observability.metrics_listen_failed": "The metrics endpoint could not listen on {address}: {error}",
+  "observability.metrics_start_failed": "The metrics endpoint could not start: {error}",
+  "observability.tracing_start_failed": "Tracing could not start: {error}"
+}

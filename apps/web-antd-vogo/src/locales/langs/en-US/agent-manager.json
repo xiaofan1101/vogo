@@ -352,16 +352,6 @@
     "unavailableMetrics": "Unavailable Metrics",
     "viewDetails": "View Details"
   },
-  "errors": {
-    "configuration_not_found": "The Agent configuration does not exist or was deleted. Refresh the page and try again.",
-    "kms_authentication_failed": "Cloud KMS authentication failed. Check the Server-side authentication method and credentials.",
-    "kms_decryption_failed": "Cloud KMS decryption failed. Check the ciphertext, key, region, and algorithm configuration.",
-    "kms_provider_unavailable": "The selected cloud KMS is not enabled or could not be initialized on this Server. Check the cloud SDK and Server configuration.",
-    "secret_not_found": "The saved sensitive setting was not found. Save the Agent configuration before trying again.",
-    "template_invalid": "The base Agent template is invalid. Rebuild and publish the affected platform template.",
-    "template_missing": "The base Agent template is missing. Run a production build or configure the Server template directory.",
-    "unknown": "The operation failed. Check the input and try again; if it persists, ask a platform administrator to inspect the Server logs."
-  },
   "status": {
     "disabled": "Disabled",
     "draining": "Draining",

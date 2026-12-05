@@ -102,7 +102,7 @@ func (s *sPost) Edit(ctx context.Context, req *model.PostEditInput) error {
 				return err
 			}
 			if affected, _ := result.RowsAffected(); affected != 1 {
-				return inputerror.Invalid("岗位不存在")
+				return inputerror.Invalid("post.not_found")
 			}
 			return nil
 		}
@@ -113,7 +113,7 @@ func (s *sPost) Edit(ctx context.Context, req *model.PostEditInput) error {
 		return err
 	})
 	if isPostCodeConflict(err) {
-		return inputerror.Invalid("岗位编码已存在")
+		return inputerror.Invalid("post.code_exists")
 	}
 	return err
 }
@@ -161,6 +161,6 @@ func (s *sPost) SetStatus(ctx context.Context, ids []int64, status int) error {
 			WhereIn("id", ids).
 			Data(do.AdminPost{Status: status, UpdatedBy: bizctx.UserID(ctx)}).
 			Update()
-		return requireAllRowsAffected(result, err, len(ids), "部分岗位不存在或已删除，请刷新后重试")
+		return requireAllRowsAffected(result, err, len(ids), "post.some_not_found")
 	})
 }

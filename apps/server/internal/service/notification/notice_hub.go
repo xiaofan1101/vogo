@@ -46,13 +46,13 @@ func (h *noticeHub) subscribe(tenantId string, userId int64) (<-chan struct{}, f
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if len(h.subscribers[key]) >= h.maxPerUser {
-		return nil, nil, inputerror.Invalid("收件箱推送连接过多，请关闭多余的页面后重试")
+		return nil, nil, inputerror.Invalid("notification.stream_user_limit")
 	}
 	if h.tenants[tenantId] >= h.maxPerTenant {
-		return nil, nil, inputerror.Invalid("本租户推送连接过多，请稍后重试")
+		return nil, nil, inputerror.Invalid("notification.stream_tenant_limit")
 	}
 	if h.total >= h.maxTotal {
-		return nil, nil, inputerror.Invalid("当前推送连接较多，请稍后重试")
+		return nil, nil, inputerror.Invalid("notification.stream_global_limit")
 	}
 	channel := make(chan struct{}, 1)
 	if h.subscribers[key] == nil {

@@ -34,7 +34,7 @@ var noticeService = &sNotice{}
 const noticeSourceAnnouncement = "announcement"
 
 func noticeNotFoundError() error {
-	return inputerror.Invalid("公告不存在")
+	return inputerror.Invalid("notification.notice_not_found")
 }
 
 func Notice() *sNotice {
@@ -246,7 +246,7 @@ func ensureNoticeStatusChangeAllowedTx(ctx context.Context, tx gdb.TX, tenantId 
 	if status == current && current != noticeActive {
 		return nil
 	}
-	return systemservice.RequireAccessCode(ctx, "system:notice:status", "启用、停用或修改已启用的通知公告需要“启停通知公告”权限")
+	return systemservice.RequireAccessCode(ctx, "system:notice:status", "notification.notice_status_forbidden")
 }
 
 func (s *sNotice) SetStatus(ctx context.Context, id int64, status int) error {
@@ -411,7 +411,7 @@ func (s *sNotice) InboxDetail(ctx context.Context, id int64) (*model.NoticeInbox
 		return nil, err
 	}
 	if item.Id == 0 {
-		return nil, inputerror.Invalid("通知不存在或已移除")
+		return nil, inputerror.Invalid("notification.inbox_item_not_found")
 	}
 	return &item, nil
 }
@@ -427,7 +427,7 @@ func (s *sNotice) MarkInboxReadBatch(ctx context.Context, ids []int64) error {
 			return err
 		}
 		if len(records) != len(ids) {
-			return inputerror.Invalid("部分通知不存在或不属于当前收件箱")
+			return inputerror.Invalid("notification.inbox_items_invalid")
 		}
 		_, err = dao.AdminNoticeRecipient.Ctx(ctx).TX(tx).Where(do.AdminNoticeRecipient{TenantId: tenant, UserId: user}).WhereIn("id", ids).Data(do.AdminNoticeRecipient{IsRead: true, ReadAt: gtime.Now()}).Update()
 		return err

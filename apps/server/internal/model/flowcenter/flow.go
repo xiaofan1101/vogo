@@ -133,8 +133,8 @@ type Event struct {
 	CreatedAt string `json:"createdAt"`
 }
 type DetailPages struct {
-	TaskPage  int `json:"taskPage" d:"1" v:"between:1,1000000"`
-	EventPage int `json:"eventPage" d:"1" v:"between:1,1000000"`
+	TaskPage  int `json:"taskPage" d:"1" v:"between:1,1000000#flow.page_out_of_range"`
+	EventPage int `json:"eventPage" d:"1" v:"between:1,1000000#flow.page_out_of_range"`
 }
 type Detail struct {
 	PendingTasks []Task         `json:"pendingTasks"`

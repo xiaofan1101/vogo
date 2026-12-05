@@ -115,7 +115,7 @@ func (s *Service) CertificateAuthoritySave(ctx context.Context, input agentmodel
 		return 0, err
 	}
 	if input.RuntimeEnvironmentId <= 0 || strings.TrimSpace(input.Name) == "" || len([]rune(strings.TrimSpace(input.Name))) > 128 {
-		return 0, adminInputError("CA 运行环境或名称无效")
+		return 0, adminInputError("agent.ca_environment_or_name_invalid")
 	}
 	certificate, certificatePEM, err := parseCACertificate(input.CertificatePem)
 	if err != nil {
@@ -128,7 +128,7 @@ func (s *Service) CertificateAuthoritySave(ctx context.Context, input agentmodel
 			return 0, err
 		}
 		if !publicKeysEqual(certificate.PublicKey, signer.Public()) {
-			return 0, adminInputError("CA 私钥与证书公钥不匹配")
+			return 0, adminInputError("agent.ca_private_key_mismatch")
 		}
 	}
 	keyring, err := s.encryptionKeyring(ctx)
@@ -143,7 +143,7 @@ func (s *Service) CertificateAuthoritySave(ctx context.Context, input agentmodel
 	}
 	if input.Id == 0 {
 		if signer == nil {
-			return 0, adminInputError("新建 CA 时必须提供私钥")
+			return 0, adminInputError("agent.ca_private_key_required")
 		}
 		input.Id = utility.GenID()
 	}
@@ -162,7 +162,7 @@ func (s *Service) CertificateAuthoritySave(ctx context.Context, input agentmodel
 			return err
 		}
 		if environment.Id == 0 {
-			return adminBusinessError("运行环境不存在")
+			return adminBusinessError("agent.environment_not_found")
 		}
 		var existing entity.AgentCertificateAuthority
 		if err := normalizeOptionalScan(tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
@@ -180,7 +180,7 @@ func (s *Service) CertificateAuthoritySave(ctx context.Context, input agentmodel
 			return err
 		}
 		if existing.RuntimeEnvironmentId != input.RuntimeEnvironmentId {
-			return adminBusinessError("CA 创建后不能更换运行环境")
+			return adminBusinessError("agent.ca_environment_immutable")
 		}
 		if existing.Status == "enabled" && status == "disabled" {
 			if err := ensureCertificateAuthorityCanDeactivate(txCtx, tx, tenantID, existing.Id); err != nil {
@@ -195,10 +195,10 @@ func (s *Service) CertificateAuthoritySave(ctx context.Context, input agentmodel
 				return err
 			}
 			if count > 0 {
-				return adminBusinessError("CA 仍有有效 Agent 证书，不能更换证书")
+				return adminBusinessError("agent.ca_has_active_certificates")
 			}
 			if signer == nil {
-				return adminInputError("更换 CA 证书时必须同时提供匹配私钥")
+				return adminInputError("agent.ca_replace_requires_private_key")
 			}
 		}
 		data := do.AgentCertificateAuthority{
@@ -238,7 +238,7 @@ func (s *Service) CertificateAuthorityStatus(ctx context.Context, input agentmod
 				return err
 			}
 			if row.Id == 0 || row.Status == "revoked" {
-				return adminBusinessError("CA 不存在或已撤销")
+				return adminBusinessError("agent.ca_not_found_or_revoked")
 			}
 			if row.Status == "enabled" && status == "disabled" {
 				if err := ensureCertificateAuthorityCanDeactivate(txCtx, tx, tenantID, row.Id); err != nil {
@@ -272,7 +272,7 @@ func (s *Service) CertificateAuthorityDelete(ctx context.Context, ids []int64) e
 				return err
 			}
 			if row.Id == 0 {
-				return adminBusinessError("CA 不存在")
+				return adminBusinessError("agent.ca_not_found")
 			}
 			if err := ensureCertificateAuthorityCanDeactivate(txCtx, tx, tenantID, row.Id); err != nil {
 				return err
@@ -316,11 +316,11 @@ func ensureCertificateAuthorityCanDeactivate(ctx context.Context, tx gdb.TX, ten
 func certificateAuthorityReferenceError(enabledConfigurations, enabledCertificates int) error {
 	switch {
 	case enabledConfigurations > 0 && enabledCertificates > 0:
-		return adminBusinessError("CA 仍被启用的 Agent 配置引用且存在有效 Agent 节点证书，请先将相关配置切换到其他 CA 或停用配置，并吊销相关节点证书")
+		return adminBusinessError("agent.ca_in_use_with_node_certificates")
 	case enabledConfigurations > 0:
-		return adminBusinessError("CA 仍被启用的 Agent 配置引用，请先将相关配置切换到其他 CA 或停用配置")
+		return adminBusinessError("agent.ca_in_use")
 	case enabledCertificates > 0:
-		return adminBusinessError("CA 仍存在有效 Agent 节点证书，请先吊销相关节点证书")
+		return adminBusinessError("agent.ca_has_node_certificates")
 	default:
 		return nil
 	}
@@ -329,14 +329,14 @@ func certificateAuthorityReferenceError(enabledConfigurations, enabledCertificat
 func parseCACertificate(value string) (*x509.Certificate, string, error) {
 	block, rest := pem.Decode([]byte(strings.TrimSpace(value)))
 	if block == nil || block.Type != "CERTIFICATE" || len(bytes.TrimSpace(rest)) != 0 {
-		return nil, "", adminInputError("CA 证书必须是单个 PEM 证书")
+		return nil, "", adminInputError("agent.ca_certificate_single_pem")
 	}
 	certificate, err := x509.ParseCertificate(block.Bytes)
 	if err != nil || !certificate.IsCA || certificate.KeyUsage&x509.KeyUsageCertSign == 0 {
-		return nil, "", adminInputError("CA 证书无效或不具备签发权限")
+		return nil, "", adminInputError("agent.ca_certificate_invalid")
 	}
 	if !certificate.NotAfter.After(time.Now()) {
-		return nil, "", adminInputError("CA 证书已过期")
+		return nil, "", adminInputError("agent.ca_certificate_expired")
 	}
 	canonical := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: certificate.Raw}))
 	return certificate, strings.TrimSpace(canonical), nil
@@ -345,7 +345,7 @@ func parseCACertificate(value string) (*x509.Certificate, string, error) {
 func parsePrivateKey(value string) (crypto.Signer, error) {
 	block, rest := pem.Decode([]byte(strings.TrimSpace(value)))
 	if block == nil || len(bytes.TrimSpace(rest)) != 0 {
-		return nil, adminInputError("CA 私钥必须是单个 PEM 私钥")
+		return nil, adminInputError("agent.ca_private_key_single_pem")
 	}
 	if key, err := x509.ParsePKCS8PrivateKey(block.Bytes); err == nil {
 		if signer, ok := key.(crypto.Signer); ok {
@@ -358,7 +358,7 @@ func parsePrivateKey(value string) (crypto.Signer, error) {
 	if key, err := x509.ParsePKCS1PrivateKey(block.Bytes); err == nil {
 		return key, nil
 	}
-	return nil, adminInputError("CA 私钥格式无效，仅支持 PKCS#8、EC 或 RSA PEM")
+	return nil, adminInputError("agent.ca_private_key_format_invalid")
 }
 
 func publicKeysEqual(left, right any) bool {
@@ -375,7 +375,7 @@ func x509Fingerprint(certificate *x509.Certificate) string {
 func decodeSecretEnvelope(value *gjson.Json) (agentsecret.Envelope, error) {
 	var envelope agentsecret.Envelope
 	if value == nil || json.Unmarshal([]byte(value.String()), &envelope) != nil {
-		return envelope, adminBusinessError("CA 私钥密文无效")
+		return envelope, adminBusinessError("agent.ca_private_key_ciphertext_invalid")
 	}
 	return envelope, nil
 }
@@ -390,7 +390,7 @@ type issuedCertificate struct {
 
 func issueNodeCertificateForPublicKey(ca *x509.Certificate, signer crypto.Signer, publicKey any, tenantID, environment, machineID, agentType, agentID string, validityDays int) (*issuedCertificate, error) {
 	if ca == nil || signer == nil || publicKey == nil || validityDays < 1 || validityDays > maxCertificateValidityDays {
-		return nil, adminInputError("Agent 证书签发参数无效")
+		return nil, adminInputError("agent.certificate_issue_params_invalid")
 	}
 	serialLimit := new(big.Int).Lsh(big.NewInt(1), 128)
 	serial, err := rand.Int(rand.Reader, serialLimit)
@@ -406,7 +406,7 @@ func issueNodeCertificateForPublicKey(ca *x509.Certificate, signer crypto.Signer
 		notAfter = ca.NotAfter.UTC()
 	}
 	if !notAfter.After(notBefore) {
-		return nil, adminBusinessError("CA 剩余有效期不足")
+		return nil, adminBusinessError("agent.ca_validity_insufficient")
 	}
 	identityURI := &url.URL{Scheme: "spiffe", Host: "vogo", Path: "/tenant/" + tenantID + "/environment/" + environment + "/machine/" + machineID + "/agent/" + agentType + "/" + agentID}
 	template := &x509.Certificate{

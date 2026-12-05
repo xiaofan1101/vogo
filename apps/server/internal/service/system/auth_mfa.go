@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
@@ -20,6 +19,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
@@ -35,10 +35,10 @@ const (
 	loginMfaTicketBytes     = 32
 	loginMfaTicketKeyPrefix = "vogo:admin:mfa:ticket:"
 
-	// 登录日志里的说明。二次验证码错误计入登录失败锁定（见 credentialFailureMessages）。
-	loginMfaPendingMessage  = "密码正确，待二次验证"
-	loginMfaFailureMessage  = "二次验证码错误"
-	loginMfaRecoveryMessage = "登录成功（使用恢复码）"
+	// 登录日志里的说明。二次验证码错误计入登录失败锁定（见 credentialFailureKeys）。
+	loginMfaPendingKey  = "auth.login_mfa_pending"
+	loginMfaFailureKey  = "auth.login_mfa_code_wrong"
+	loginMfaRecoveryKey = "auth.login_succeeded_recovery_code"
 )
 
 // loginMfaIssueScript 保存票据：只存票据的哈希作为键，值是票据绑定的租户、账号和已尝试次数。
@@ -57,11 +57,11 @@ type loginMfaClaim struct {
 }
 
 func loginMfaTicketInvalidError() error {
-	return gerror.NewCode(gcode.New(consts.CodeMfaTicketInvalid, "", nil), "二次验证已失效，请重新输入密码登录")
+	return inputerror.New(consts.CodeMfaTicketInvalid, "auth.mfa_ticket_expired")
 }
 
 func loginMfaCodeError() error {
-	return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), loginMfaFailureMessage)
+	return inputerror.New(consts.CodePasswordWrong, loginMfaFailureKey)
 }
 
 func loginMfaTicketKey(ticket string) string {
@@ -79,7 +79,7 @@ func startLoginMfa(ctx context.Context, user adminLoginAccount) (*model.LoginOut
 	if _, err := g.Redis().Do(ctx, "EVAL", loginMfaIssueScript, 1, loginMfaTicketKey(ticket),
 		user.TenantId, strconv.FormatInt(user.Id, 10), user.Username, int(LoginMfaTicketTTL/time.Second)); err != nil {
 		g.Log().Warningf(ctx, "保存二次验证票据失败 error=%s", safelog.DiagnosticError(err))
-		return nil, identityError("登录服务暂不可用，请稍后重试")
+		return nil, identityError("auth.login_unavailable")
 	}
 	return &model.LoginOutput{TenantID: user.TenantId, Username: user.Username, UserID: user.Id, MfaRequired: true, MfaTicket: ticket}, nil
 }
@@ -94,7 +94,7 @@ func claimLoginMfaTicket(ctx context.Context, ticket string) (loginMfaClaim, err
 	value, err := g.Redis().Do(ctx, "EVAL", loginMfaClaimScript, 1, key, LoginMfaMaxAttempts)
 	if err != nil {
 		g.Log().Warningf(ctx, "读取二次验证票据失败 error=%s", safelog.DiagnosticError(err))
-		return loginMfaClaim{}, identityError("登录服务暂不可用，请稍后重试")
+		return loginMfaClaim{}, identityError("auth.login_unavailable")
 	}
 	fields := value.Strings()
 	if value.IsNil() || len(fields) != 4 {
@@ -127,11 +127,11 @@ func (s *sAuth) VerifyLoginMfa(ctx context.Context, in model.LoginMfaInput) (res
 		if auditRecorded {
 			return
 		}
-		msg := "登录成功"
+		msg := "auth.login_succeeded"
 		if err != nil {
-			msg = adminLoginAuditMessage(err)
+			msg = adminLoginAuditKey(err)
 		} else if usedRecovery {
-			msg = loginMfaRecoveryMessage
+			msg = loginMfaRecoveryKey
 		}
 		if logErr := LoginLog().Record(ctx, claim.tenantId, claim.userId, claim.username, err == nil, msg); logErr != nil {
 			g.Log().Warningf(ctx, "写入登录日志失败 error=%s", safelog.DiagnosticError(logErr))
@@ -148,7 +148,7 @@ func (s *sAuth) VerifyLoginMfa(ctx context.Context, in model.LoginMfaInput) (res
 			return err
 		}
 		if failureLocked {
-			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "登录失败次数过多，请稍后再试")
+			return inputerror.New(consts.CodeNoPermission, "auth.too_many_failures")
 		}
 		// 第一步之后账号可能被停用、锁定或改为企业登录，签发令牌前重新检查。
 		if err := checkAdminLoginAccountTx(ctx, tx, claim.tenantId, user, 0); err != nil {
@@ -167,7 +167,7 @@ func (s *sAuth) VerifyLoginMfa(ctx context.Context, in model.LoginMfaInput) (res
 		deleted, err := g.Redis().Do(ctx, "DEL", claim.key)
 		if err != nil {
 			g.Log().Warningf(ctx, "作废二次验证票据失败 error=%s", safelog.DiagnosticError(err))
-			return identityError("登录服务暂不可用，请稍后重试")
+			return identityError("auth.login_unavailable")
 		}
 		if deleted.Int() != 1 {
 			return loginMfaTicketInvalidError()
@@ -195,7 +195,7 @@ func (s *sAuth) VerifyLoginMfa(ctx context.Context, in model.LoginMfaInput) (res
 // 这张票据的次数用完时立即作废，前端回到输入密码。
 func recordLoginMfaFailure(ctx context.Context, claim loginMfaClaim) error {
 	g.Log().Warningf(ctx, "后台登录二次验证失败 tenant=%s user=%d ip=%s attempt=%d", claim.tenantId, claim.userId, bizctx.ClientIP(ctx), claim.attempts)
-	if err := LoginLog().Record(ctx, claim.tenantId, claim.userId, claim.username, false, loginMfaFailureMessage); err != nil {
+	if err := LoginLog().Record(ctx, claim.tenantId, claim.userId, claim.username, false, loginMfaFailureKey); err != nil {
 		return gerror.Wrap(err, "记录登录失败失败")
 	}
 	if claim.attempts < LoginMfaMaxAttempts {
@@ -204,7 +204,7 @@ func recordLoginMfaFailure(ctx context.Context, claim loginMfaClaim) error {
 	if _, err := g.Redis().Do(ctx, "DEL", claim.key); err != nil {
 		g.Log().Warningf(ctx, "作废二次验证票据失败 error=%s", safelog.DiagnosticError(err))
 	}
-	return gerror.NewCode(gcode.New(consts.CodeMfaTicketInvalid, "", nil), "二次验证码错误次数过多，请重新输入密码登录")
+	return inputerror.New(consts.CodeMfaTicketInvalid, "auth.mfa_too_many_failures")
 }
 
 // loadLoginMfaAccountTx 锁定票据绑定的账号；账号已删除、改名或二次验证已被关闭、重置时票据失效。

@@ -1,0 +1,11 @@
+{
+  "upload.content_mismatch": "The file content does not match its extension.",
+  "upload.file_required": "Choose a file to upload.",
+  "upload.infected": "The file contains a virus or malicious content and was rejected.",
+  "upload.reclaimed": "The upload took too long and was interrupted. Upload the file again.",
+  "upload.scan_too_large": "The file exceeds the size limit for security scanning.",
+  "upload.scan_unavailable": "File security scanning is temporarily unavailable. Try again later.",
+  "upload.size_mismatch": "The size of the uploaded file does not match.",
+  "upload.too_large": "The file size exceeds the limit.",
+  "upload.type_not_allowed": "This file type is not allowed."
+}

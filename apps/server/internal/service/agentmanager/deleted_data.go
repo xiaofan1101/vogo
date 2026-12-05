@@ -22,11 +22,11 @@ func restoreAgentConfigurationTx(ctx context.Context, tx gdb.TX, record gdb.Reco
 	}
 	settings, err := jsonObject(row.Settings)
 	if err != nil {
-		return adminInputError("原 Agent 配置无效")
+		return adminInputError("agent.deleted_configuration_invalid")
 	}
 	_, authorityID, _, err := splitEnrollmentSettings(settings)
 	if err != nil {
-		return adminInputError("原证书配置无效")
+		return adminInputError("agent.deleted_certificate_invalid")
 	}
 	if authorityID > 0 {
 		authority, err := dao.AgentCertificateAuthority.Ctx(ctx).TX(tx).Where(do.AgentCertificateAuthority{TenantId: tenantIDFromContext(ctx), Id: authorityID, RuntimeEnvironmentId: row.RuntimeEnvironmentId, Status: "enabled"}).Fields("id").LockUpdate().One()
@@ -34,11 +34,11 @@ func restoreAgentConfigurationTx(ctx context.Context, tx gdb.TX, record gdb.Reco
 			return err
 		}
 		if authority.IsEmpty() {
-			return adminBusinessError("原证书 CA 不存在或已停用，请先处理")
+			return adminBusinessError("agent.deleted_ca_unavailable")
 		}
 	}
 	if _, err := parseStoredSecretSettings(settings); err != nil {
-		return adminInputError("原密钥配置无效")
+		return adminInputError("agent.deleted_key_invalid")
 	}
 	// Revoke any outstanding tickets before restoring a configuration so
 	// restoration cannot reactivate previously issued enrollment credentials.

@@ -2,11 +2,11 @@ package system
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/gogf/gf/v2/database/gdb"
 
 	"vogo/internal/dao"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 )
@@ -28,7 +28,7 @@ func EnsureDeptCapacityTx(ctx context.Context, tx gdb.TX, tenantID string) error
 		return err
 	}
 	if count > MaxTenantDepts {
-		return inputerror.Invalid(fmt.Sprintf("租户部门数已达上限 %d 个，请删除不再使用的部门后再试", MaxTenantDepts))
+		return inputerror.Invalid("dept.capacity_reached", i18n.Params{"max": MaxTenantDepts})
 	}
 	return nil
 }

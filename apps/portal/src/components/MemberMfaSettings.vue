@@ -5,6 +5,7 @@ import { computed, onMounted, ref } from 'vue';
 
 import QRCode from 'qrcode';
 
+import { ApiError } from '../api';
 import { authError, authCopy as t } from '../auth-copy';
 import { interpolate } from '../copy';
 import {
@@ -31,9 +32,9 @@ const QR_SIZE = 200;
 const SECRET_GROUP = /.{1,4}/g;
 /** 这些错误说明页面上的状态已过时（如在别处开启或关闭过）：重新读取状态，回到对应入口。 */
 const STALE_STATE_ERRORS = new Set([
-  'mfa_already_enabled',
-  'mfa_not_enabled',
-  'mfa_setup_required',
+  'member_auth.mfa_already_enabled',
+  'member_auth.mfa_not_enabled',
+  'member_auth.mfa_setup_required',
 ]);
 
 type MfaAction = 'disable' | 'regenerate';
@@ -62,7 +63,7 @@ function resetForms() {
 
 async function recover(error: unknown) {
   message.value = authError(error);
-  if (!(error instanceof Error && STALE_STATE_ERRORS.has(error.message))) return;
+  if (!(error instanceof ApiError && STALE_STATE_ERRORS.has(error.reason ?? ''))) return;
   resetForms();
   try {
     await loadStatus();

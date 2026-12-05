@@ -17,19 +17,20 @@ import (
 // configSecretHoldingPath 在发布快照中查找任一 secret 为 true 的配置项。
 const configSecretHoldingPath = `$.* ? (@.secret == true)`
 
+// 缺少“下发加密配置”时的提示编码。
 const (
-	syncSecretDeniedMessage    = "所选配置包含敏感配置，同步到其他环境需要「下发加密配置」权限"
-	publishSecretDeniedMessage = "命名空间包含敏感配置，设为公开需要「下发加密配置」权限"
-	linkSecretDeniedMessage    = "共享命名空间包含敏感配置，关联需要「下发加密配置」权限"
+	syncSecretDeniedKey    = "config_center.sync_secret_denied"
+	publishSecretDeniedKey = "config_center.publish_secret_denied"
+	linkSecretDeniedKey    = "config_center.link_secret_denied"
 )
 
-func requireConfigSecretRead(ctx context.Context, message string) error {
+func requireConfigSecretRead(ctx context.Context, key string) error {
 	allowed, err := systemservice.Menu().HasAnyAccessCode(ctx, userIDFromContext(ctx), []string{systemservice.ConfigSecretReadPermission})
 	if err != nil {
 		return err
 	}
 	if !allowed {
-		return configCenterPermissionError(message)
+		return configCenterPermissionError(key)
 	}
 	return nil
 }
@@ -56,7 +57,7 @@ func namespaceHoldsSecretTx(ctx context.Context, tx gdb.TX, tenantID string, nam
 
 // requireSecretReadToShareTx 命名空间从其他应用不可读变为可读（设为公开、建立或重新启用关联）且含加密配置时，
 // 要求操作人持有“下发加密配置”；已共享状态下的其他修改和取消共享不受限制。
-func requireSecretReadToShareTx(ctx context.Context, tx gdb.TX, tenantID string, namespaceID int64, wasShared, shared bool, message string) error {
+func requireSecretReadToShareTx(ctx context.Context, tx gdb.TX, tenantID string, namespaceID int64, wasShared, shared bool, key string) error {
 	if !shared || wasShared {
 		return nil
 	}
@@ -64,7 +65,7 @@ func requireSecretReadToShareTx(ctx context.Context, tx gdb.TX, tenantID string,
 	if err != nil || !holds {
 		return err
 	}
-	return requireConfigSecretRead(ctx, message)
+	return requireConfigSecretRead(ctx, key)
 }
 
 // namespaceSharedVisible 公开且启用的命名空间才能被其他应用关联和读取。

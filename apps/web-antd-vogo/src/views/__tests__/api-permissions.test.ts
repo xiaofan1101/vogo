@@ -34,7 +34,6 @@ const api = (
   service,
   serviceName,
   name: code,
-  nameEn: code,
   method: 'GET',
   path: `/api/v1/${code}`,
   kind: 'read',

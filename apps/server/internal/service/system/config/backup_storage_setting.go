@@ -65,7 +65,7 @@ func parseBackupStorageId(value string) (int64, error) {
 	}
 	id, err := strconv.ParseInt(value, 10, 64)
 	if err != nil || id <= 0 {
-		return 0, inputerror.Invalid("租户备份存放位置配置无效，请在系统配置里重新选择")
+		return 0, inputerror.Invalid("config.backup_storage_invalid")
 	}
 	return id, nil
 }
@@ -78,10 +78,10 @@ func (s *sConfig) prepareBackupStorageSetting(ctx context.Context, tenant string
 	}
 	id, err := strconv.ParseInt(value, 10, 64)
 	if err != nil || id <= 0 {
-		return nil, inputerror.Invalid("租户备份和数据导出存放位置必须选择一个存储配置")
+		return nil, inputerror.Invalid("config.backup_storage_required")
 	}
 	if backupStorageGuard == nil {
-		return nil, inputerror.Invalid("暂时不能选择存储配置作为备份存放位置")
+		return nil, inputerror.Invalid("config.backup_storage_unavailable")
 	}
 	fingerprint, err := backupStorageGuard.Probe(ctx, id)
 	if err != nil {

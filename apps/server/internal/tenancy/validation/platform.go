@@ -17,10 +17,11 @@ func IsPlatformTenant(tenantId string) bool {
 	return tenantId == consts.DefaultTenantId
 }
 
-// RejectPlatformTenant 在租户是平台租户时返回错误，action 描述被拒绝的操作。
-func RejectPlatformTenant(tenantId, action string) error {
+// RejectPlatformTenant 在租户是平台租户时返回错误；key 是整句提示的编码（tenant.platform_tenant_cannot_*），
+// 说明被拒绝的操作。
+func RejectPlatformTenant(tenantId, key string) error {
 	if IsPlatformTenant(tenantId) {
-		return inputerror.Invalid("平台租户不能" + action)
+		return inputerror.Invalid(key)
 	}
 	return nil
 }
@@ -28,7 +29,7 @@ func RejectPlatformTenant(tenantId, action string) error {
 // ValidateGraceDays 校验宽限天数在 0 到 MaxGraceDays 之间。
 func ValidateGraceDays(days int) error {
 	if days < 0 || days > MaxGraceDays {
-		return inputerror.Invalid("宽限天数必须在 0 到 365 之间")
+		return inputerror.Invalid("tenant.grace_days_out_of_range")
 	}
 	return nil
 }

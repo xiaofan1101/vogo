@@ -61,10 +61,10 @@ func (h *executionLogHub) subscribe(tenantId string, userId, executionId int64) 
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.perUser[userKey] >= maxPerUser {
-		return nil, nil, inputError("执行日志推送连接过多，请关闭多余的页面后重试")
+		return nil, nil, inputError("job.log_stream_too_many")
 	}
 	if h.perTenant[tenantId] >= maxPerTenant || h.total >= maxTotal {
-		return nil, nil, inputError("当前执行日志推送连接较多，请稍后重试")
+		return nil, nil, inputError("job.log_stream_busy")
 	}
 	if h.subscribers == nil {
 		h.subscribers = make(map[executionLogSubscriptionKey]map[chan struct{}]struct{})
@@ -125,7 +125,7 @@ func (s *Service) notifyExecutionLogs(tenantId string, executionId int64) {
 // number of streams is limited per account, per tenant and per process.
 func (s *Service) SubscribeExecutionLogs(ctx context.Context, executionId int64) (<-chan struct{}, func(), error) {
 	if executionId <= 0 {
-		return nil, nil, inputError("执行记录 ID 不能为空")
+		return nil, nil, inputError("job.execution_id_required")
 	}
 	tenantId := tenantIdFromContext(ctx)
 	userId := userIdFromContext(ctx)
@@ -139,7 +139,7 @@ func (s *Service) SubscribeExecutionLogs(ctx context.Context, executionId int64)
 			return permissionErr
 		}
 		if !allowed {
-			return permissionError("无执行记录查看权限")
+			return permissionError("job.execution_view_forbidden")
 		}
 		_, accessErr := s.executionWithAccess(txCtx, executionId)
 		return accessErr

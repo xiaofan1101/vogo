@@ -3,7 +3,7 @@ package monitor
 import "github.com/gogf/gf/v2/frame/g"
 
 type MonitorRangeReq struct {
-	Range string `json:"range" d:"24h" v:"in:1h,24h,7d,30d#时间范围仅支持 1h、24h、7d、30d"`
+	Range string `json:"range" d:"24h" v:"in:1h,24h,7d,30d#monitor.range_invalid"`
 }
 
 type OverviewReq struct {
@@ -113,11 +113,11 @@ type MonitorHostTrendItem struct {
 
 type AlertRuleListReq struct {
 	g.Meta   `path:"/alert-rules/list" method:"get" tags:"系统告警" summary:"获取告警规则"`
-	Page     int    `json:"page" d:"1" v:"min:1"`
-	PageSize int    `json:"pageSize" d:"20" v:"min:1|max:100"`
+	Page     int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize int    `json:"pageSize" d:"20" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
 	Status   int    `json:"status"`
-	Metric   string `json:"metric" v:"max-length:64#告警指标不支持"`
-	Name     string `json:"name" v:"max-length:128#规则名称不能超过128个字符"`
+	Metric   string `json:"metric" v:"max-length:64#monitor.metric_unsupported"`
+	Name     string `json:"name" v:"max-length:128#monitor.rule_name_too_long"`
 }
 
 type AlertRuleListRes struct {
@@ -128,19 +128,19 @@ type AlertRuleListRes struct {
 type AlertRuleSaveReq struct {
 	g.Meta          `path:"/alert-rules/save" method:"post" tags:"系统告警" summary:"保存告警规则"`
 	Id              int64    `json:"id"`
-	Name            string   `json:"name" v:"required|max-length:128#规则名称不能为空|规则名称过长"`
-	Metric          string   `json:"metric" v:"required|max-length:64#指标不能为空|告警指标不支持"`
-	Comparator      string   `json:"comparator" v:"required|max-length:8#比较符不能为空|比较符不支持"`
+	Name            string   `json:"name" v:"required|max-length:128#monitor.rule_name_required|monitor.rule_name_too_long"`
+	Metric          string   `json:"metric" v:"required|max-length:64#monitor.metric_required|monitor.metric_unsupported"`
+	Comparator      string   `json:"comparator" v:"required|max-length:8#monitor.comparator_required|monitor.comparator_unsupported"`
 	Threshold       float64  `json:"threshold"`
-	WindowMinutes   int      `json:"windowMinutes" v:"min:1|max:1440"`
-	ConsecutiveHits int      `json:"consecutiveHits" v:"min:1|max:60"`
-	CooldownSeconds int      `json:"cooldownSeconds" v:"min:60|max:604800#冷却时间不能少于60秒|冷却时间不能超过7天"`
-	Channels        []string `json:"channels" v:"required|max-length:3|foreach|length:0,16#告警渠道不能为空|告警渠道最多选择3个||告警渠道不支持"`
-	Receivers       []string `json:"receivers" v:"required|max-length:20|foreach|length:0,2048#告警接收人不能为空|每条告警规则最多20个接收人||告警接收人不能超过2048个字符"`
-	SilencedUntil   string   `json:"silencedUntil" v:"max-length:40#静默时间格式无效"`
-	Status          int      `json:"status" v:"in:1,2"`
+	WindowMinutes   int      `json:"windowMinutes" v:"min:1|max:1440#monitor.window_minutes_invalid|monitor.window_minutes_invalid"`
+	ConsecutiveHits int      `json:"consecutiveHits" v:"min:1|max:60#monitor.consecutive_hits_invalid|monitor.consecutive_hits_invalid"`
+	CooldownSeconds int      `json:"cooldownSeconds" v:"min:60|max:604800#monitor.cooldown_too_short|monitor.cooldown_too_long"`
+	Channels        []string `json:"channels" v:"required|max-length:3|foreach|length:0,16#monitor.channel_empty|monitor.channels_too_many||monitor.channel_unsupported"`
+	Receivers       []string `json:"receivers" v:"required|max-length:20|foreach|length:0,2048#monitor.receiver_required|monitor.receivers_too_many||monitor.receiver_too_long"`
+	SilencedUntil   string   `json:"silencedUntil" v:"max-length:40#monitor.silenced_until_invalid"`
+	Status          int      `json:"status" v:"in:1,2#common.status_invalid"`
 	Sort            int      `json:"sort"`
-	Remark          string   `json:"remark" v:"max-length:1000"`
+	Remark          string   `json:"remark" v:"max-length:1000#monitor.rule_remark_too_long"`
 }
 
 type AlertRuleSaveRes struct {
@@ -149,31 +149,31 @@ type AlertRuleSaveRes struct {
 
 type AlertRuleDeleteReq struct {
 	g.Meta `path:"/alert-rules/delete" method:"post" tags:"系统告警" summary:"删除告警规则"`
-	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择告警规则|单次批量操作最多支持100项"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#monitor.rule_ids_required|common.batch_limit"`
 }
 
 type AlertRuleDeleteRes struct{}
 
 type AlertRuleStatusReq struct {
 	g.Meta `path:"/alert-rules/status" method:"post" tags:"系统告警" summary:"修改告警规则状态"`
-	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择告警规则|单次批量操作最多支持100项"`
-	Status int     `json:"status" v:"in:1,2#状态无效"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#monitor.rule_ids_required|common.batch_limit"`
+	Status int     `json:"status" v:"in:1,2#common.status_invalid"`
 }
 
 type AlertRuleStatusRes struct{}
 
 type AlertRuleSilenceReq struct {
 	g.Meta `path:"/alert-rules/silence" method:"post" tags:"系统告警" summary:"静默告警规则"`
-	Id     int64  `json:"id" v:"required#规则 ID 不能为空"`
-	Until  string `json:"until" v:"max-length:40#静默时间格式无效"`
+	Id     int64  `json:"id" v:"required#monitor.rule_id_required"`
+	Until  string `json:"until" v:"max-length:40#monitor.silenced_until_invalid"`
 }
 
 type AlertRuleSilenceRes struct{}
 
 type AlertChannelTestReq struct {
 	g.Meta   `path:"/alert-rules/test-channel" method:"post" tags:"系统告警" summary:"测试告警通知渠道"`
-	Channel  string `json:"channel" v:"required|in:inbox,email,webhook#告警渠道不能为空|告警渠道不支持"`
-	Receiver string `json:"receiver" v:"required|max-length:2048#告警接收人不能为空|告警接收人不能超过2048个字符"`
+	Channel  string `json:"channel" v:"required|in:inbox,email,webhook#monitor.channel_empty|monitor.channel_unsupported"`
+	Receiver string `json:"receiver" v:"required|max-length:2048#monitor.receiver_required|monitor.receiver_too_long"`
 }
 
 type AlertChannelTestRes struct {
@@ -200,10 +200,10 @@ type MonitorAlertRuleItem struct {
 
 type AlertIncidentListReq struct {
 	g.Meta   `path:"/alert-incidents/list" method:"get" tags:"系统告警" summary:"获取告警事件"`
-	Page     int    `json:"page" d:"1" v:"min:1"`
-	PageSize int    `json:"pageSize" d:"20" v:"min:1|max:100"`
-	Status   string `json:"status" v:"max-length:24#告警事件状态无效"`
-	Metric   string `json:"metric" v:"max-length:64#告警指标不支持"`
+	Page     int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize int    `json:"pageSize" d:"20" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
+	Status   string `json:"status" v:"max-length:24#monitor.incident_status_invalid"`
+	Metric   string `json:"metric" v:"max-length:64#monitor.metric_unsupported"`
 	RuleId   int64  `json:"ruleId"`
 }
 
@@ -214,7 +214,7 @@ type AlertIncidentListRes struct {
 
 type AlertIncidentDetailReq struct {
 	g.Meta `path:"/alert-incidents/detail" method:"get" tags:"系统告警" summary:"获取告警事件详情"`
-	Id     int64 `json:"id" v:"required#事件 ID 不能为空"`
+	Id     int64 `json:"id" v:"required#monitor.incident_id_required"`
 }
 
 type AlertIncidentDetailRes struct {
@@ -222,7 +222,7 @@ type AlertIncidentDetailRes struct {
 }
 
 type AlertIncidentActionReq struct {
-	Id int64 `json:"id" v:"required#事件 ID 不能为空"`
+	Id int64 `json:"id" v:"required#monitor.incident_id_required"`
 }
 
 type AlertIncidentAcknowledgeReq struct {

@@ -7,8 +7,6 @@ import (
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/util/gconv"
 
@@ -332,7 +330,7 @@ func CheckCreatorDataScopeAccess(ctx context.Context, tableName, recordAlias str
 		return err
 	}
 	if value.Int() == 0 {
-		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "无数据权限")
+		return inputerror.New(consts.CodeNoPermission, "data_scope.denied")
 	}
 	return nil
 }
@@ -351,7 +349,7 @@ func CheckCreatorDataScopeAccessTx(ctx context.Context, tx gdb.TX, tableName, re
 		return err
 	}
 	if value.Int() == 0 {
-		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "无数据权限")
+		return inputerror.New(consts.CodeNoPermission, "data_scope.denied")
 	}
 	return nil
 }
@@ -385,7 +383,7 @@ func checkDeptDataScopeAccess(ctx context.Context, deptId int64) error {
 	if dataScopeAllowsDept(scope, deptId) {
 		return nil
 	}
-	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "无数据权限")
+	return inputerror.New(consts.CodeNoPermission, "data_scope.denied")
 }
 
 func checkUserDataScopeAccess(ctx context.Context, targetUserId int64) error {
@@ -426,7 +424,7 @@ func checkUserDataScopeAccessWithScope(
 		return err
 	}
 	if count == 0 {
-		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "无数据权限")
+		return inputerror.New(consts.CodeNoPermission, "data_scope.denied")
 	}
 	return nil
 }
@@ -621,7 +619,7 @@ func ensureTenantDeptIdsAssignableModel(deptModel *gdb.Model, tenantId string, d
 		return err
 	}
 	if len(rows) != len(deptIds) {
-		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "无部门数据权限")
+		return inputerror.New(consts.CodeNoPermission, "data_scope.dept_denied")
 	}
 	return nil
 }
@@ -653,10 +651,10 @@ func EnsureRoleDataScopeAssignable(ctx context.Context, dataScope int, deptIds [
 		return nil
 	}
 	if dataScope == DataScopeAll {
-		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "无权授予全部数据权限")
+		return inputerror.New(consts.CodeNoPermission, "data_scope.grant_all_denied")
 	}
 	if dataScopeRank(dataScope) > dataScopeRank(currentScope.Scope) {
-		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "无权授予超出自己范围的数据权限")
+		return inputerror.New(consts.CodeNoPermission, "data_scope.grant_beyond_own")
 	}
 	return ensureDeptTreesInScope(ctx, currentScope, batchids.UniqueInt64s(deptIds))
 }
@@ -687,7 +685,7 @@ func ensureDeptTreesInScope(ctx context.Context, scope DataScopeContext, deptIds
 	allowed := dataScopeDeptSet(scope)
 	for _, deptId := range expanded {
 		if !allowed[deptId] {
-			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "无部门数据权限")
+			return inputerror.New(consts.CodeNoPermission, "data_scope.dept_denied")
 		}
 	}
 	return nil
@@ -709,7 +707,7 @@ func dataScopeDeptSet(scope DataScopeContext) map[int64]bool {
 // ensureRoleDeptIdsWithinLimit 角色自定义部门和范围预览的部门数不能超过上限，在查库前拒绝。
 func ensureRoleDeptIdsWithinLimit(deptIds []int64) error {
 	if len(deptIds) > maxRoleDeptIds {
-		return inputerror.Invalid(fmt.Sprintf("自定义部门最多选择 %d 个，请改选上级部门", maxRoleDeptIds))
+		return inputerror.Invalid("role.custom_depts_too_many")
 	}
 	return nil
 }

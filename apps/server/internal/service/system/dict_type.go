@@ -149,7 +149,7 @@ func editDictTypeTx(ctx context.Context, tx gdb.TX, req *model.DictTypeEditInput
 		return err
 	}
 	if duplicate > 0 {
-		return inputerror.Invalid("字典类型编码已存在")
+		return inputerror.Invalid("dict.type_code_exists")
 	}
 	if req.Id > 0 {
 		row, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: bizctx.TenantIDOrDefault(ctx), Id: req.Id}).Fields("id,type,is_builtin").LockUpdate().One()
@@ -157,10 +157,10 @@ func editDictTypeTx(ctx context.Context, tx gdb.TX, req *model.DictTypeEditInput
 			return err
 		}
 		if row.IsEmpty() {
-			return inputerror.Invalid("字典类型不存在")
+			return inputerror.Invalid("dict.type_not_found")
 		}
 		if row["is_builtin"].Bool() && (row["type"].String() != req.Type || req.Status != consts.StatusEnabled) {
-			return inputerror.Invalid("系统内置字典不能修改编码或停用")
+			return inputerror.Invalid("dict.builtin_code_locked")
 		}
 		if row["type"].String() != req.Type {
 			if err := relations.ValidateNaturalKeyReferences(ctx, tx, "sys_dict_type", req.Id); err != nil {
@@ -210,10 +210,10 @@ func (s *sDictType) Delete(ctx context.Context, ids []int64) error {
 				return err
 			}
 			if row.IsEmpty() {
-				return inputerror.Invalid("字典类型不存在")
+				return inputerror.Invalid("dict.type_not_found")
 			}
 			if row["is_builtin"].Bool() {
-				return inputerror.Invalid("系统内置字典不能删除")
+				return inputerror.Invalid("dict.builtin_cannot_delete")
 			}
 			if err := relations.ValidateDeletedDataReferences(ctx, tx, "sys_dict_type", id, true); err != nil {
 				return err
@@ -242,7 +242,7 @@ func (s *sDictType) SetStatus(ctx context.Context, ids []int64, status int) erro
 				return err
 			}
 			if builtin > 0 {
-				return inputerror.Invalid("系统内置字典不能停用")
+				return inputerror.Invalid("dict.builtin_cannot_disable")
 			}
 		}
 		result, err := dao.SysDictType.Ctx(ctx).TX(tx).
@@ -250,6 +250,6 @@ func (s *sDictType) SetStatus(ctx context.Context, ids []int64, status int) erro
 			WhereIn("id", ids).
 			Data(do.SysDictType{Status: status, UpdatedBy: bizctx.UserID(ctx)}).
 			Update()
-		return requireAllRowsAffected(result, err, len(ids), "字典不存在或已删除")
+		return requireAllRowsAffected(result, err, len(ids), "dict.not_found")
 	}))
 }

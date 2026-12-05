@@ -25,12 +25,12 @@ import (
 // 请求自身的 Host 由客户端控制，不参与判断；按 Host 解析租户时“找不到域名回退平台租户”的结果也不用来判断归属。
 // 平台租户既没有登记域名、也没有配置前端 Origin 时，所有回调地址都被拒绝。
 // errIdentityCallbackRejected 是回调地址不属于租户时的配置错误；保存身份源时原样返回给管理员，
-// 登录入口改为 identityCallbackUntrustedMessage，见 identitySourceCallbacksTrusted。
-var errIdentityCallbackRejected = identityError("授权回调必须使用当前租户登记的域名，或平台部署配置中允许的前端地址")
+// 登录入口改为 identityCallbackUntrustedKey，见 identitySourceCallbacksTrusted。
+var errIdentityCallbackRejected = identityError("identity.callback_untrusted")
 
-// identityCallbackUntrustedMessage 是登录入口（发起登录、SAML 跳转、兑换登录结果）在回调地址失效时给登录用户的提示：
+// identityCallbackUntrustedKey 是登录入口（发起登录、SAML 跳转、兑换登录结果）在回调地址失效时给登录用户的提示编码：
 // 登录用户无法修正配置，也不需要知道回调归属的判断规则。具体原因写入服务端日志。
-const identityCallbackUntrustedMessage = "企业登录配置已失效，请联系管理员"
+const identityCallbackUntrustedKey = "identity.login_config_invalid"
 
 func identityCallbackTrustedTx(ctx context.Context, tx gdb.TX, tenant, target string) error {
 	callback, err := url.Parse(target)
@@ -87,7 +87,7 @@ func identitySourceCallbacksTrusted(ctx context.Context, tenant string, sourceID
 	})
 	if errors.Is(err, errIdentityCallbackRejected) {
 		g.Log().Warningf(ctx, "企业登录已拒绝：身份源的回调地址已不属于租户登记的域名或部署配置的前端地址 tenant=%s source=%d", tenant, sourceID)
-		return identityError(identityCallbackUntrustedMessage)
+		return identityError(identityCallbackUntrustedKey)
 	}
 	return err
 }

@@ -101,7 +101,7 @@ func TestAgentEnrollmentUsesOneTimeTicketsAndExplicitApproval(t *testing.T) {
 	for _, required := range []string{
 		"ConfigurationPackageReq",
 		`POST /admin/agent-manager/configurations/package`,
-		`v:"in:pending,ticket#激活方式无效"`,
+		`v:"in:pending,ticket#agent.activation_invalid"`,
 		"ValidityMinutes",
 		"NodeApproveReq",
 		`POST /admin/agent-manager/nodes/approve`,

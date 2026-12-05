@@ -9,8 +9,6 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/grand"
@@ -110,7 +108,7 @@ func (s *sTenant) Detail(ctx context.Context, id string) (*model.TenantDetailOut
 		return nil, err
 	}
 	if result.Id == "" {
-		return nil, inputerror.Invalid("租户不存在")
+		return nil, inputerror.Invalid("tenant.not_found")
 	}
 
 	// 查询配额信息
@@ -139,7 +137,7 @@ func parseTenantGTime(value string) (*gtime.Time, error) {
 func ensureTenantPackageAssignable(ctx context.Context, packageId string, newlyAssigned bool) error {
 	packageId = strings.TrimSpace(packageId)
 	if packageId == "" {
-		return inputerror.Invalid("请选择套餐")
+		return inputerror.Invalid("tenant.package_required")
 	}
 	var row struct {
 		Id     string `json:"id"`
@@ -150,10 +148,10 @@ func ensureTenantPackageAssignable(ctx context.Context, packageId string, newlyA
 		return err
 	}
 	if row.Id == "" {
-		return inputerror.Invalid("套餐不存在或已删除")
+		return inputerror.Invalid("tenant.package_not_found_or_deleted")
 	}
 	if newlyAssigned && row.Status != consts.StatusEnabled {
-		return inputerror.Invalid("套餐已停用，不能分配给租户")
+		return inputerror.Invalid("tenant.package_disabled")
 	}
 	return nil
 }
@@ -167,7 +165,7 @@ func ensureNoPendingOrders(ctx context.Context, tenantId string) error {
 		return err
 	}
 	if pending > 0 {
-		return inputerror.Invalid("租户还有待支付的订单，请先关闭订单再删除租户")
+		return inputerror.Invalid("tenant.pending_orders_block_delete")
 	}
 	return nil
 }
@@ -188,7 +186,7 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 	userId := bizctx.UserID(ctx)
 	expireAt, err := parseTenantGTime(req.ExpireAt)
 	if err != nil {
-		return nil, gerror.WrapCode(gcode.New(consts.CodeParamInvalid, "", nil), err, "租户到期时间格式无效")
+		return nil, inputerror.Invalid("tenant.expire_at_format_invalid")
 	}
 
 	if err := tenantvalidation.ValidateGraceDays(req.GraceDays); err != nil {
@@ -217,7 +215,7 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 			UpdatedBy: userId,
 		}
 		if tenantvalidation.IsPlatformTenant(req.Id) && strings.TrimSpace(req.PackageId) != "" {
-			return nil, tenantvalidation.RejectPlatformTenant(req.Id, "绑定套餐")
+			return nil, tenantvalidation.RejectPlatformTenant(req.Id, "tenant.platform_tenant_cannot_bind_package")
 		}
 		if err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 			if !tenantvalidation.IsPlatformTenant(req.Id) {
@@ -245,14 +243,14 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 	if err := tenantvalidation.ValidateTenantId(tenantId); err != nil {
 		return nil, err
 	}
-	if err := tenantvalidation.RejectPlatformTenant(tenantId, "重新创建"); err != nil {
+	if err := tenantvalidation.RejectPlatformTenant(tenantId, "tenant.platform_tenant_cannot_recreate"); err != nil {
 		return nil, err
 	}
 	if strings.TrimSpace(req.PackageId) == "" {
-		return nil, inputerror.Invalid("请选择套餐")
+		return nil, inputerror.Invalid("tenant.package_required")
 	}
 	if expireAt == nil {
-		return nil, inputerror.Invalid("到期时间不能为空")
+		return nil, inputerror.Invalid("tenant.expire_at_required")
 	}
 	packageMenuIds, err := s.getPackageMenuIds(ctx, req.PackageId)
 	if err != nil {
@@ -454,7 +452,7 @@ func (s *sTenant) Delete(ctx context.Context, ids []string) error {
 
 	// 先整体校验：批量里有平台租户或待支付订单时一条都不删，避免前面的租户已经归档删除。
 	for _, id := range ids {
-		if err := tenantvalidation.RejectPlatformTenant(id, "删除"); err != nil {
+		if err := tenantvalidation.RejectPlatformTenant(id, "tenant.platform_tenant_cannot_delete"); err != nil {
 			return err
 		}
 		if err := ensureNoPendingOrders(ctx, id); err != nil {
@@ -485,7 +483,7 @@ func (s *sTenant) Delete(ctx context.Context, ids []string) error {
 				return err
 			}
 			if rowsAffected != 1 {
-				return inputerror.Invalid("租户不存在或已删除")
+				return inputerror.Invalid("tenant.not_found_or_deleted")
 			}
 			result, err = tenantModel.Delete()
 			if err != nil {
@@ -496,7 +494,7 @@ func (s *sTenant) Delete(ctx context.Context, ids []string) error {
 				return err
 			}
 			if rowsAffected != 1 {
-				return inputerror.Invalid("租户删除状态已变化")
+				return inputerror.Invalid("tenant.delete_state_changed")
 			}
 			return nil
 		})
@@ -513,7 +511,7 @@ func (s *sTenant) Delete(ctx context.Context, ids []string) error {
 
 // SetStatus 修改租户状态
 func (s *sTenant) SetStatus(ctx context.Context, id string, status int) error {
-	if err := tenantvalidation.RejectPlatformTenant(id, "修改状态"); err != nil {
+	if err := tenantvalidation.RejectPlatformTenant(id, "tenant.platform_tenant_cannot_change_status"); err != nil {
 		return err
 	}
 	userId := bizctx.UserID(ctx)
@@ -531,7 +529,7 @@ func (s *sTenant) SetStatus(ctx context.Context, id string, status int) error {
 // Renew 租户续费，并把已过期/停用租户恢复为启用。到期时间在事务内加行锁读取后计算，与支付续期（同样加锁）串行，
 // 不会用旧值覆盖对方刚续上的时长。租户的套餐必须仍然存在，否则配额无法计算。
 func (s *sTenant) Renew(ctx context.Context, req *model.TenantRenewInput) (*model.TenantRenewOutput, error) {
-	if err := tenantvalidation.RejectPlatformTenant(req.Id, "续费"); err != nil {
+	if err := tenantvalidation.RejectPlatformTenant(req.Id, "tenant.platform_tenant_cannot_renew"); err != nil {
 		return nil, err
 	}
 
@@ -550,7 +548,7 @@ func (s *sTenant) Renew(ctx context.Context, req *model.TenantRenewInput) (*mode
 			return err
 		}
 		if row.Id == "" {
-			return inputerror.Invalid("租户不存在")
+			return inputerror.Invalid("tenant.not_found")
 		}
 		if err := ensureTenantPackageAssignable(ctx, row.PackageId, false); err != nil {
 			return err

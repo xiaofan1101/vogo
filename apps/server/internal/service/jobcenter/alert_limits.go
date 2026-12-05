@@ -8,6 +8,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/dao"
+	"vogo/internal/i18n"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/jobpayload"
@@ -39,7 +40,7 @@ func ensureTenantAlertRuleCapacityTx(ctx context.Context, tx gdb.TX, tenantID st
 		return err
 	}
 	if count >= maxTenantAlertRules {
-		return businessErrorf("租户告警规则已达上限 %d 条，请删除不再使用的规则或改用全局规则", maxTenantAlertRules)
+		return businessError("job.tenant_alert_rule_limit", i18n.Params{"max": maxTenantAlertRules})
 	}
 	return nil
 }

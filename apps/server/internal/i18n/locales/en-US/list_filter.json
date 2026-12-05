@@ -1,0 +1,6 @@
+{
+  "list_filter.field_forbidden": "Your role cannot filter by this field.",
+  "list_filter.invalid": "The filter field or condition format is invalid.",
+  "list_filter.time_invalid": "The filter time format is invalid.",
+  "list_filter.time_range_invalid": "The filter end time must be later than the start time."
+}

@@ -4,11 +4,18 @@ import { createApp, h, nextTick } from 'vue';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ApiError } from '../api';
 import { authCopy, authError } from '../auth-copy';
 import MemberPasswordForgot from './MemberPasswordForgot.vue';
 
+/** 接口返回的会员认证报错：提示是服务端翻译好的文字，编码在 reason 里。 */
+function serverError(code: string) {
+  return new ApiError(`server:${code}`, 400, 20002, `member_auth.${code}`);
+}
+
 const api = vi.hoisted(() => ({ captcha: vi.fn(), reset: vi.fn(), send: vi.fn() }));
-vi.mock('../api', () => ({
+vi.mock('../api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api')>()),
   getCaptchaApi: api.captcha,
   resetForgottenPasswordApi: api.reset,
   sendPasswordForgotCodeApi: api.send,
@@ -113,9 +120,9 @@ describe('member forgot password', () => {
 
   it('uses the member account for email and shows throttling and wrong-code errors', async () => {
     api.send
-      .mockRejectedValueOnce(new Error('auth_rate_limited'))
+      .mockRejectedValueOnce(serverError('auth_rate_limited'))
       .mockResolvedValueOnce({ message: 'sent', retryAfterSeconds: 0 });
-    api.reset.mockRejectedValue(new Error('password_reset_code_invalid'));
+    api.reset.mockRejectedValue(serverError('password_reset_code_invalid'));
     const { host, onReset } = await mountForgot({ email: true, sms: false });
 
     expect(host.querySelector('input[type="radio"]')).toBeNull();
@@ -125,7 +132,7 @@ describe('member forgot password', () => {
     host.querySelector<HTMLButtonElement>('.forgot-send')!.click();
     await flush();
     expect(host.querySelector('[role="alert"]')!.textContent).toBe(
-      authError(new Error('auth_rate_limited')),
+      authError(serverError('auth_rate_limited')),
     );
     expect(host.querySelector('form')).toBeNull();
     // 提交过的图形验证码已作废：换一张新图、清空答案，填好后才能再发送。
@@ -159,7 +166,7 @@ describe('member forgot password', () => {
       username: 'alice',
     });
     expect(host.querySelector('[role="alert"]')!.textContent).toBe(
-      authError(new Error('password_reset_code_invalid')),
+      authError(serverError('password_reset_code_invalid')),
     );
     expect(onReset).not.toHaveBeenCalled();
     // 失败后新密码不留在页面上，验证码保留便于核对。

@@ -7,14 +7,14 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/gconv"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/identityaccess"
@@ -85,7 +85,7 @@ func ensureRoleMembersWithinActorScopeTx(ctx context.Context, tx gdb.TX, tenantI
 			return err
 		}
 		if visible < existing {
-			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "该角色有成员不在你的数据范围内，不能调整这个角色")
+			return inputerror.New(consts.CodeNoPermission, "role.members_outside_scope")
 		}
 	}
 	return nil
@@ -126,18 +126,18 @@ func snapshotAccountFieldsTx(ctx context.Context, tx gdb.TX, tenantId string, us
 	return &memberFieldSnapshot{ceiling: ceiling, members: members}, nil
 }
 
-// revivedFieldMessage 改动后剩下的已停用、已过期角色重新生效时放宽的提示，不区分发生的时刻。
-const revivedFieldMessage = "这次改动会让成员已停用、已过期的角色重新生效后，字段权限超出你自己的字段权限："
+// revivedFieldMessage 改动后剩下的已停用、已过期角色重新生效时放宽的提示编码，不区分发生的时刻。
+const revivedFieldMessage = "role.field_excess_on_revival"
 
-// dormantWiderFieldMessage 账号持有的已停用、已过期角色按整个角色宽于上限的提示。
-const dormantWiderFieldMessage = "已停用、已过期的角色重新生效后，账号的字段权限会超出自己的字段权限："
+// dormantWiderFieldMessage 账号持有的已停用、已过期角色按整个角色宽于上限的提示编码。
+const dormantWiderFieldMessage = "role.field_excess_dormant"
 
-// 放宽检查和授予、管理检查的提示。
+// 放宽检查和授予、管理检查的提示编码。
 var (
 	loosenedFieldMessages = fieldExcessMessages{
-		now:         "这次改动会让成员的字段权限超出你自己的字段权限：",
-		afterExpiry: "这次改动会让成员在有期限的角色到期后，字段权限超出你自己的字段权限：",
-		afterStart:  "这次改动会让成员在待生效的角色生效后，字段权限超出你自己的字段权限：",
+		now:         "role.field_excess_loosened_now",
+		afterExpiry: "role.field_excess_loosened_after_expiry",
+		afterStart:  "role.field_excess_loosened_after_start",
 	}
 	revivedFieldMessages = fieldExcessMessages{
 		now:         revivedFieldMessage,
@@ -145,9 +145,9 @@ var (
 		afterStart:  revivedFieldMessage,
 	}
 	widerFieldMessages = fieldExcessMessages{
-		now:         "账号的字段权限超出自己的字段权限：",
-		afterExpiry: "有期限的角色到期后，账号的字段权限会超出自己的字段权限：",
-		afterStart:  "待生效的角色生效后，账号的字段权限会超出自己的字段权限：",
+		now:         "role.field_excess_account_now",
+		afterExpiry: "role.field_excess_account_after_expiry",
+		afterStart:  "role.field_excess_account_after_start",
 	}
 )
 
@@ -230,7 +230,7 @@ func ensureManagedAccountFieldsWithinCeilingTx(ctx context.Context, tx gdb.TX, t
 	for _, userId := range userIds {
 		for _, role := range dormant[userId] {
 			if field := ceiling.widerField(mergeMemberRoleFields(tenantId, []memberRoleFields{role})); field != "" {
-				return fieldPermissionInputError(dormantWiderFieldMessage + field)
+				return fieldPermissionInputError(dormantWiderFieldMessage, i18n.Params{"field": field})
 			}
 		}
 	}

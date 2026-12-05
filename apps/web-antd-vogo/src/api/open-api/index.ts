@@ -8,6 +8,9 @@ export interface APIScope {
   jobId: string;
 }
 export interface APIRegistration extends APIScope, RoleApi.OpenAPI {
+  /** 登记的中英文名称原文（没有登记时是内置默认名称），编辑时用；列表显示用服务端按界面语言选好的 name。 */
+  nameZh: string;
+  nameEn: string;
   id: string;
   status: number;
   authMode: '' | 'public' | 'token';

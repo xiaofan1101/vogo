@@ -20,12 +20,6 @@ const activeCode = ref('alipay');
 const configs = ref<CommerceApi.PaymentConfig[]>([]);
 const forms = reactive<Record<string, PaymentConfigForm>>({});
 
-const providerTabs = computed(() =>
-  configs.value.filter((item) =>
-    ['alipay', 'generic_hmac', 'offline', 'wechat_pay'].includes(item.code),
-  ),
-);
-
 const currentConfig = computed(() => configs.value.find((item) => item.code === activeCode.value));
 const currentForm = computed(() => forms[activeCode.value]);
 
@@ -111,7 +105,7 @@ onMounted(() => {
 
     <a-spin :spinning="loading">
       <a-tabs v-model:active-key="activeCode">
-        <a-tab-pane v-for="provider in providerTabs" :key="provider.code" :tab="provider.name" />
+        <a-tab-pane v-for="provider in configs" :key="provider.code" :tab="provider.typeName" />
       </a-tabs>
 
       <a-form

@@ -5,9 +5,9 @@ import "github.com/gogf/gf/v2/frame/g"
 // LockScreenSettings 一套锁屏背景设置。
 // mode：theme 跟随主题色、color 使用 color、gallery 播放图库；playMode：fixed 固定 imageId、sequential 按顺序、random 随机。
 type LockScreenSettings struct {
-	Mode            string `json:"mode" v:"max-length:16"`
-	Color           string `json:"color" v:"max-length:7" dc:"#RRGGBB，空表示跟随主题色"`
-	PlayMode        string `json:"playMode" v:"max-length:16"`
+	Mode            string `json:"mode" v:"max-length:16#lock_screen.mode_invalid"`
+	Color           string `json:"color" v:"max-length:7#lock_screen.color_invalid" dc:"#RRGGBB，空表示跟随主题色"`
+	PlayMode        string `json:"playMode" v:"max-length:16#lock_screen.play_mode_invalid"`
 	ImageId         int64  `json:"imageId,string" dc:"固定显示的图片，0 表示未指定"`
 	IntervalSeconds int    `json:"intervalSeconds" dc:"10、30、60 或 300"`
 }

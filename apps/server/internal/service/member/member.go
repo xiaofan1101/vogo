@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
-	"fmt"
 	"io"
 	"math/big"
 	"mime/multipart"
@@ -15,7 +14,6 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
@@ -27,6 +25,8 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -86,23 +86,23 @@ func isValidMemberIdentity(identity string) bool {
 
 func validateMemberStoredValues(gender, status int) error {
 	if gender < 0 || gender > 2 {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员性别无效")
+		return inputerror.New(consts.CodeParamInvalid, "member.gender_invalid")
 	}
 	if status != consts.StatusEnabled && status != consts.StatusDisabled {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员状态无效")
+		return inputerror.New(consts.CodeParamInvalid, "member.status_invalid")
 	}
 	return nil
 }
 
 func validateMemberLevelValues(pointsMin int64, discount float64, status int) error {
 	if pointsMin < 0 {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "等级最低积分不能小于0")
+		return inputerror.New(consts.CodeParamInvalid, "member.level_points_min_negative")
 	}
 	if discount < 0 || discount > 1 {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "等级折扣必须在0到1之间")
+		return inputerror.New(consts.CodeParamInvalid, "member.level_discount_invalid")
 	}
 	if status != consts.StatusEnabled && status != consts.StatusDisabled {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员等级状态无效")
+		return inputerror.New(consts.CodeParamInvalid, "member.level_status_invalid")
 	}
 	return nil
 }
@@ -139,7 +139,7 @@ func insertMemberWithGeneratedUserID(generate func() (string, error), insert fun
 			return "", err
 		}
 	}
-	return "", gerror.NewCode(gcode.New(consts.CodeUserExists, "", nil), "系统生成用户ID冲突，请重试")
+	return "", inputerror.New(consts.CodeUserExists, "member.user_id_conflict")
 }
 
 func insertMemberInNestedTransaction(ctx context.Context, tx gdb.TX, data do.TenantMember) error {
@@ -177,7 +177,7 @@ func parseMemberBirthday(value string) (*gtime.Time, error) {
 	}
 	parsed, err := time.Parse("2006-01-02", value)
 	if err != nil {
-		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "出生日期格式必须为 YYYY-MM-DD")
+		return nil, inputerror.New(consts.CodeParamInvalid, "member.birthday_format_invalid")
 	}
 	return gtime.NewFromTime(parsed), nil
 }
@@ -198,17 +198,17 @@ func isMemberUserIDConflict(err error) bool {
 
 func validateMemberAvatarUpload(file *multipart.FileHeader) error {
 	if file == nil {
-		return gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "请选择头像图片")
+		return inputerror.New(consts.CodeParamMissing, "member.avatar_required")
 	}
 	if file.Size <= 0 {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "头像图片不能为空")
+		return inputerror.New(consts.CodeParamInvalid, "member.avatar_empty")
 	}
 	if file.Size > memberAvatarMaxBytes {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "头像图片不能超过 2MB")
+		return inputerror.New(consts.CodeParamInvalid, "member.avatar_too_large")
 	}
 	expectedMIME, ok := memberAvatarMIMEByExtension[strings.ToLower(filepath.Ext(file.Filename))]
 	if !ok {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "头像仅支持 JPG、PNG、WEBP 格式")
+		return inputerror.New(consts.CodeParamInvalid, "member.avatar_format_unsupported")
 	}
 	opened, err := file.Open()
 	if err != nil {
@@ -221,7 +221,7 @@ func validateMemberAvatarUpload(file *multipart.FileHeader) error {
 	}
 	detectedMIME := http.DetectContentType(header)
 	if detectedMIME != expectedMIME {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "头像文件内容与图片格式不匹配")
+		return inputerror.New(consts.CodeParamInvalid, "member.avatar_content_mismatch")
 	}
 	file.Header.Set("Content-Type", detectedMIME)
 	return nil
@@ -263,7 +263,7 @@ func validateMemberAvatarAttachment(ctx context.Context, tx gdb.TX, tenantId str
 	permitted := uploaderId > 0 && attachment.CreatedBy == uploaderId
 	// 无权引用与不存在使用同一提示，不暴露其他附件是否存在。
 	if attachment.Id == 0 || !permitted || attachment.Status != consts.StatusEnabled || attachment.Size <= 0 || attachment.Size > memberAvatarMaxBytes || !supported || actualMIME != expectedMIME {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "头像附件不存在或格式无效")
+		return inputerror.New(consts.CodeParamInvalid, "member.avatar_attachment_invalid")
 	}
 	return nil
 }
@@ -535,27 +535,27 @@ func (s *sMember) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImp
 		username := strings.TrimSpace(record["username"])
 		password := record["password"]
 		if username == "" || password == "" {
-			systemservice.AppendCSVImportFailure(&result, line, fmt.Errorf("username 和 password 不能为空"))
+			systemservice.AppendCSVImportFailure(ctx, &result, line, inputerror.Invalid("member.import_username_password_required"))
 			continue
 		}
 		normalizedUsername := normalizeMemberIdentity(username)
 		if _, exists := seenUsernames[normalizedUsername]; exists {
-			systemservice.AppendCSVImportFailure(&result, line, fmt.Errorf("username 在文件中重复"))
+			systemservice.AppendCSVImportFailure(ctx, &result, line, inputerror.Invalid("member.import_username_duplicate"))
 			continue
 		}
 		seenUsernames[normalizedUsername] = struct{}{}
 		if _, taken := existing[normalizedUsername]; taken {
-			systemservice.AppendCSVImportFailure(&result, line, fmt.Errorf("会员账号已存在"))
+			systemservice.AppendCSVImportFailure(ctx, &result, line, inputerror.Invalid("member.import_username_exists"))
 			continue
 		}
 		gender, genderErr := systemservice.ParseCSVInt(record["gender"], 0)
 		if genderErr == nil && (gender < 0 || gender > 2) {
-			genderErr = fmt.Errorf("gender 只能是 0、1 或 2")
+			genderErr = inputerror.Invalid("member.import_gender_invalid")
 		}
 		levelId, levelErr := systemservice.ParseCSVInt64(record["level_id"], 0)
 		status, statusErr := systemservice.ParseCSVStatus(record["status"], consts.StatusEnabled)
 		if genderErr != nil || levelErr != nil || statusErr != nil {
-			systemservice.AppendCSVImportFailure(&result, line, systemservice.FirstCSVImportError(genderErr, levelErr, statusErr))
+			systemservice.AppendCSVImportFailure(ctx, &result, line, systemservice.FirstCSVImportError(genderErr, levelErr, statusErr))
 			continue
 		}
 
@@ -566,7 +566,7 @@ func (s *sMember) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImp
 			Status: status, Remark: record["remark"],
 		})
 		if err != nil {
-			systemservice.AppendCSVImportFailure(&result, line, systemservice.SafeCSVWriteError(ctx, err))
+			systemservice.AppendCSVImportFailure(ctx, &result, line, systemservice.SafeCSVWriteError(ctx, err))
 			continue
 		}
 		result.Imported++
@@ -578,7 +578,7 @@ func (s *sMember) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImp
 func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 	// 新建只认 id=0：负数会走到新建分支，却跳过只对 id=0 做的字段权限和密码必填检查。
 	if req.Id < 0 {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员 ID 无效")
+		return inputerror.New(consts.CodeParamInvalid, "member.id_invalid")
 	}
 	if err := systemservice.ValidateAccountRemark(req.Remark); err != nil {
 		return err
@@ -604,7 +604,7 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 		}
 	}
 	if !isValidMemberIdentity(req.Username) {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员账号不能为空")
+		return inputerror.New(consts.CodeParamInvalid, "member.username_required")
 	}
 	if err := validateMemberStoredValues(req.Gender, req.Status); err != nil {
 		return err
@@ -625,11 +625,11 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 		phone    = strings.TrimSpace(req.Phone)
 	)
 	if req.Id == 0 && req.Password == "" {
-		return gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "创建会员时密码不能为空")
+		return inputerror.New(consts.CodeParamMissing, "member.password_required_on_create")
 	}
 	// 修改已有会员的密码有单独的「重置密码」权限，编辑接口不处理。
 	if req.Id > 0 && req.Password != "" {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "修改已有会员的密码请使用「重置密码」")
+		return inputerror.New(consts.CodeParamInvalid, "member.password_change_use_reset")
 	}
 	// 新建会员的密码在开事务之前、在本租户的管理名额内哈希（与后台管理员为他人设密码共用按租户计数的池，不占登录的名额）：
 	// 名额只包住 bcrypt，各项检查和写入不占名额，也不在事务里做 bcrypt。
@@ -669,7 +669,7 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 				Where(do.TenantMember{Id: req.Id, TenantId: tenantId}).
 				Scan(&current); err != nil {
 				if dbmodel.IsNoRows(err) {
-					return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "会员不存在")
+					return inputerror.New(consts.CodeUserNotFound, "member.not_found")
 				}
 				return err
 			}
@@ -797,7 +797,7 @@ func validateMemberLevel(ctx context.Context, tx gdb.TX, tenantId string, levelI
 		return err
 	}
 	if level.Id == 0 {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员等级不存在或已停用")
+		return inputerror.New(consts.CodeParamInvalid, "member.level_unavailable")
 	}
 	return nil
 }
@@ -822,7 +822,7 @@ func validateMemberGroup(ctx context.Context, tx gdb.TX, tenantId string, groupI
 		return err
 	}
 	if group.Id == 0 {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员分组不存在或已停用")
+		return inputerror.New(consts.CodeParamInvalid, "member.group_unavailable")
 	}
 	return nil
 }
@@ -877,7 +877,7 @@ func (s *sMember) Delete(ctx context.Context, ids []int64) error {
 
 func (s *sMember) SetStatus(ctx context.Context, ids []int64, status int) error {
 	if status != consts.StatusEnabled && status != consts.StatusDisabled {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员状态无效")
+		return inputerror.New(consts.CodeParamInvalid, "member.status_invalid")
 	}
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
@@ -897,7 +897,7 @@ func (s *sMember) SetStatus(ctx context.Context, ids []int64, status int) error 
 				return updateErr
 			}
 			if affected, _ := result.RowsAffected(); affected != 1 {
-				return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员不存在")
+				return inputerror.New(consts.CodeParamInvalid, "member.not_found")
 			}
 			if err := systemservice.BumpMemberSessionVersionTx(ctx, tx, tenantId, id); err != nil {
 				return err
@@ -940,7 +940,7 @@ func (s *sMember) ResetPassword(ctx context.Context, id int64, password string) 
 			return err
 		}
 		if target.Int64() == 0 {
-			return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "会员不存在")
+			return inputerror.New(consts.CodeUserNotFound, "member.not_found")
 		}
 		return nil
 	}
@@ -1078,7 +1078,7 @@ func (s *sMember) LevelDelete(ctx context.Context, ids []int64) error {
 				return err
 			}
 			if members > 0 {
-				return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员等级仍有会员占用，不能删除")
+				return inputerror.New(consts.CodeParamInvalid, "member.level_in_use")
 			}
 			if _, err = dao.TenantMemberLevel.Ctx(ctx).TX(tx).
 				Where(do.TenantMemberLevel{Id: id, TenantId: tenantId}).
@@ -1096,7 +1096,7 @@ func (s *sMember) LevelDelete(ctx context.Context, ids []int64) error {
 
 func (s *sMember) LevelStatus(ctx context.Context, ids []int64, status int) error {
 	if status != consts.StatusEnabled && status != consts.StatusDisabled {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员等级状态无效")
+		return inputerror.New(consts.CodeParamInvalid, "member.level_status_invalid")
 	}
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
@@ -1110,7 +1110,7 @@ func (s *sMember) LevelStatus(ctx context.Context, ids []int64, status int) erro
 		return err
 	}
 	if affected, _ := result.RowsAffected(); affected != int64(len(ids)) {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "部分会员等级不存在")
+		return inputerror.New(consts.CodeParamInvalid, "member.levels_partially_missing")
 	}
 	return nil
 }
@@ -1222,10 +1222,7 @@ func (s *sMember) LoginLogList(ctx context.Context, req *model.MemberLoginLogLis
 		Scan(&items); err != nil {
 		return nil, err
 	}
-	if items == nil {
-		items = []model.MemberLoginLogItem{}
-	}
-	return &model.MemberLoginLogListOutput{Items: items, Total: total}, nil
+	return &model.MemberLoginLogListOutput{Items: localizeMemberLoginLogItems(ctx, items), Total: total}, nil
 }
 
 // portalRegisterIPLimit 会员门户注册按 IP 限流：同一 IP 每分钟允许的注册请求次数。注册不需要登录，每次都要做 bcrypt。
@@ -1245,7 +1242,7 @@ func (s *sMember) PortalRegister(ctx context.Context, input *model.MemberPortalR
 	}
 	username := normalizeMemberIdentity(input.Username)
 	if !isValidMemberIdentity(username) {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "账号不能为空")
+		return inputerror.New(consts.CodeParamInvalid, "member.account_required")
 	}
 	if err := systemservice.Auth().ValidatePassword(ctx, input.Password); err != nil {
 		return err
@@ -1329,7 +1326,7 @@ func (s *sMember) PortalLogin(ctx context.Context, input *model.MemberPortalLogi
 		if err == nil {
 			return
 		}
-		if logErr := recordMemberLogin(ctx, site.TenantId, member.Id, username, false, false, portalLoginAuditMessage(err)); logErr != nil {
+		if logErr := recordMemberLogin(ctx, site.TenantId, member.Id, username, false, false, portalLoginAuditKey(err)); logErr != nil {
 			g.Log().Warningf(ctx, "写入会员登录日志失败: %s", safelog.DiagnosticError(logErr))
 		}
 	}()
@@ -1349,7 +1346,7 @@ func (s *sMember) PortalLogin(ctx context.Context, input *model.MemberPortalLogi
 			return lockErr
 		}
 		if failureLocked {
-			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), portalLoginLockedMessage)
+			return inputerror.New(consts.CodeNoPermission, portalLoginLockedKey)
 		}
 		// 失败较多时先校验图形验证码再核对密码；不存在的账号同样要求，提示不能用来判断账号是否存在。
 		if err := checkPortalLoginCaptchaTx(ctx, tx, site.TenantId, username, bizctx.ClientIP(ctx), input.CaptchaId, input.CaptchaAnswer); err != nil {
@@ -1358,14 +1355,14 @@ func (s *sMember) PortalLogin(ctx context.Context, input *model.MemberPortalLogi
 		// 账号不存在时 Password 为空，Matches 仍执行一次 bcrypt，避免响应时间暴露账号是否存在。
 		matched := passwordcheck.Matches(member.Password, input.Password)
 		if member.Id == 0 || !member.LocalLoginEnabled || !matched {
-			return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), portalLoginFailureMessage)
+			return inputerror.New(consts.CodePasswordWrong, portalLoginFailureKey)
 		}
 		// 密码核对通过后才区分删除状态，不能用来判断账号是否存在。
 		if member.DeletedAt != nil && !memberSelfDeletedRestorable(member) {
-			return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "账号不可用，请联系商家")
+			return inputerror.New(consts.CodeUserNotFound, "member.account_unavailable")
 		}
 		if member.Status != consts.StatusEnabled {
-			return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "会员已禁用")
+			return inputerror.New(consts.CodeUserNotFound, "member.disabled")
 		}
 		if member.DeletedAt != nil {
 			if err := restoreSelfDeletedMemberTx(ctx, tx, site.TenantId, member.Id); err != nil {
@@ -1407,7 +1404,7 @@ func (s *sMember) PortalLogin(ctx context.Context, input *model.MemberPortalLogi
 
 func (s *sMember) PortalProfile(ctx context.Context, input *model.MemberPortalProfileInput) (*model.MemberPortalProfileOutput, error) {
 	if input == nil || !s.matchPortalMemberSession(ctx, input.TenantId, input.MemberId, input.SessionId) {
-		return nil, gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "会员会话已失效，请重新登录")
+		return nil, inputerror.New(consts.CodeNotLoggedIn, "member.session_expired")
 	}
 	var profile model.MemberPortalProfileOutput
 	err := tenancy.Service().WithTenantContext(ctx, input.TenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -1424,7 +1421,7 @@ func (s *sMember) PortalProfile(ctx context.Context, input *model.MemberPortalPr
 	}
 	if profile.Id == 0 || profile.Status != consts.StatusEnabled || profile.Username != input.Username ||
 		!systemservice.SessionVersionsMatch(profile.SessionVersion, input.SessionVersion) {
-		return nil, gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "会员会话已失效，请重新登录")
+		return nil, inputerror.New(consts.CodeNotLoggedIn, "member.session_expired")
 	}
 	profile.AvatarUrl = memberAvatarURL(ctx, input.TenantId, profile.AvatarAttachmentId)
 	profile.EmailChangeAvailable = memberEmailReady(ctx)
@@ -1433,17 +1430,18 @@ func (s *sMember) PortalProfile(ctx context.Context, input *model.MemberPortalPr
 	return &profile, nil
 }
 
-func portalLoginAuditMessage(err error) string {
+// portalLoginAuditKey 返回会员登录日志里的说明编码：成功为登录成功；凭据、验证码类的失败记具体原因，其余记登录失败。
+func portalLoginAuditKey(err error) string {
 	if err == nil {
-		return "登录成功"
+		return "member.login_succeeded"
 	}
 	switch gerror.Code(err).Code() {
 	case consts.CodePasswordWrong, consts.CodeUserNotFound, consts.CodeCaptchaRequired, consts.CodeCaptchaInvalid:
-		if current := gerror.Current(err); current != nil && strings.TrimSpace(current.Error()) != "" {
-			return current.Error()
+		if message, ok := inputerror.Message(err); ok && len(message.Params) == 0 {
+			return message.Key
 		}
 	}
-	return "登录失败"
+	return "member.login_failed"
 }
 
 func nilMemberId(memberId int64) interface{} {
@@ -1451,4 +1449,14 @@ func nilMemberId(memberId int64) interface{} {
 		return gdb.Raw("NULL")
 	}
 	return memberId
+}
+
+// localizeMemberLoginLogItems 按查看人的语言翻译会员登录日志里的说明；旧记录里的文字原样显示。
+func localizeMemberLoginLogItems(ctx context.Context, items []model.MemberLoginLogItem) []model.MemberLoginLogItem {
+	localized := make([]model.MemberLoginLogItem, 0, len(items))
+	for _, item := range items {
+		item.Message = i18n.T(ctx, item.Message, nil)
+		localized = append(localized, item)
+	}
+	return localized
 }

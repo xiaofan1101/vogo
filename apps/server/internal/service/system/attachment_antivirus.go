@@ -19,9 +19,9 @@ import (
 type attachmentUploadScannerFactory func(ctx context.Context) (antivirus.Scanner, error)
 
 var (
-	errUploadInfected        = inputerror.Invalid("文件包含病毒或恶意内容，已拒绝上传")
-	errUploadScanTooLarge    = inputerror.Invalid("文件超过安全扫描大小上限")
-	errUploadScanUnavailable = gerror.NewCode(gcode.CodeServerBusy, "文件安全扫描暂不可用，请稍后重试")
+	errUploadInfected        = inputerror.Invalid("upload.infected")
+	errUploadScanTooLarge    = inputerror.Invalid("upload.scan_too_large")
+	errUploadScanUnavailable = inputerror.New(gcode.CodeServerBusy.Code(), "upload.scan_unavailable")
 )
 
 // configuredUploadScanner 按系统配置里的病毒扫描设置（平台级）创建 clamd 扫描器；每次上传时读取，改了立即生效。

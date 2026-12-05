@@ -36,8 +36,7 @@ const visibleGroups = computed(() =>
           resource.code,
           name(resource),
           resource.name,
-          resource.nameEn,
-          ...resource.fields.flatMap((field) => [field.name, field.nameEn, field.code]),
+          ...resource.fields.flatMap((field) => [field.name, field.code]),
         ]
           .join(' ')
           .toLowerCase()

@@ -28,7 +28,7 @@ func lockDeletedMemberTx(ctx context.Context, tx gdb.TX, row gdb.Record) (entity
 		return member, err
 	}
 	if member.Id == 0 {
-		return member, inputerror.Invalid("记录状态已变化，请刷新")
+		return member, inputerror.Invalid("member.record_changed")
 	}
 	return member, nil
 }
@@ -41,7 +41,7 @@ func checkDeletedMemberRestorableTx(ctx context.Context, tx gdb.TX, row gdb.Reco
 		return err
 	}
 	if member.AnonymizedAt != nil {
-		return inputerror.Invalid("这个会员删除已满保留年数，个人数据已清除，不能恢复")
+		return inputerror.Invalid("member.restore_anonymized")
 	}
 	return nil
 }

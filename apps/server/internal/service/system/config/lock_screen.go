@@ -2,8 +2,8 @@ package config
 
 import (
 	"context"
-	"fmt"
 	"strconv"
+	"vogo/internal/i18n"
 )
 
 // 锁屏设置：租户管理员在系统配置页统一设定，平台的设置是租户的默认值。
@@ -75,14 +75,14 @@ func AutoLockMinutesAllowed(tenantMinutes, minutes int) bool {
 	return tenantMinutes == 0 || (minutes > 0 && minutes <= tenantMinutes)
 }
 
-// AutoLockDurationText 把自动锁屏分钟数写成提示文字，与前端选项的写法一致：
-// 2 小时及以上的整小时写成小时（如 480 分钟写成 8 小时），更短的写成分钟。
-func AutoLockDurationText(minutes int) string {
+// AutoLockDuration 把自动锁屏分钟数写成待翻译的时长，与配置选项的写法一致：
+// 2 小时及以上的整小时写成小时（如 480 分钟写成 8 小时），更短的写成分钟。用作提示参数，按请求语言翻译。
+func AutoLockDuration(minutes int) i18n.Message {
 	const minutesPerHour = 60
 	if minutes >= 2*minutesPerHour && minutes%minutesPerHour == 0 {
-		return fmt.Sprintf("%d 小时", minutes/minutesPerHour)
+		return i18n.M("config.duration_hours", i18n.Params{"value": minutes / minutesPerHour})
 	}
-	return fmt.Sprintf("%d 分钟", minutes)
+	return i18n.M("config.duration_minutes", i18n.Params{"value": minutes})
 }
 
 // ValidateLockScreenSettings 用系统配置页的同一套规则校验用户自己的锁屏背景设置。

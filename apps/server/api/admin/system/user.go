@@ -28,18 +28,18 @@ type GetUserInfoRes struct {
 
 // UserListReq 用户列表请求
 type UserListReq struct {
-	Filters     string `json:"filters" v:"max-length:8192" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
-	Phone       string `json:"phone" v:"max-length:200"`
-	Email       string `json:"email" v:"max-length:200"`
-	RoleId      int64  `json:"roleId" v:"min:0"`
-	LockedState string `json:"lockedState" v:"in:locked,unlocked"`
-	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
-	CreatedTo   string `json:"createdTo" v:"max-length:40"`
+	Filters     string `json:"filters" v:"max-length:8192#common.filters_too_long" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
+	Phone       string `json:"phone" v:"max-length:200#user.phone_filter_too_long"`
+	Email       string `json:"email" v:"max-length:200#user.email_filter_too_long"`
+	RoleId      int64  `json:"roleId" v:"min:0#user.role_filter_invalid"`
+	LockedState string `json:"lockedState" v:"in:locked,unlocked#user.locked_state_invalid"`
+	CreatedFrom string `json:"createdFrom" v:"max-length:40#common.created_from_invalid"`
+	CreatedTo   string `json:"createdTo" v:"max-length:40#common.created_to_invalid"`
 	g.Meta      `path:"/list" method:"get" tags:"用户管理" summary:"获取用户列表"`
-	Page        int    `json:"page" d:"1" v:"min:1"`
-	PageSize    int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	Username    string `json:"username" v:"max-length:64#用户名不能超过64个字符"`
-	RealName    string `json:"realName" v:"max-length:64#姓名不能超过64个字符"`
+	Page        int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize    int    `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
+	Username    string `json:"username" v:"max-length:64#auth.username_too_long"`
+	RealName    string `json:"realName" v:"max-length:64#user.real_name_too_long"`
 	DeptId      int64  `json:"deptId"`
 	Status      int    `json:"status"`
 }
@@ -88,22 +88,22 @@ type UserItem struct {
 type UserEditReq struct {
 	g.Meta       `path:"/edit" method:"post" tags:"用户管理" summary:"创建或更新用户" transaction:"service"`
 	Id           int64       `json:"id"`
-	Username     string      `json:"username" v:"required|max-length:64#用户名不能为空|用户名不能超过64个字符"`
-	Password     string      `json:"password" v:"max-length:128#密码不能超过128个字符"`
-	RealName     string      `json:"realName" v:"max-length:64#姓名不能超过64个字符"`
-	Avatar       string      `json:"avatar" v:"max-length:255#头像地址不能超过255个字符"`
-	Email        string      `json:"email" v:"email|max-length:128#邮箱格式不正确|邮箱不能超过128个字符"`
-	Phone        string      `json:"phone" v:"regex:^[0-9+() -]*$|max-length:20#手机号格式不正确|手机号不能超过20个字符"`
-	Gender       int         `json:"gender" d:"0" v:"in:0,1,2#性别值无效"`
-	DeptId       int64       `json:"deptId" v:"min:0#部门无效"`
-	PostIds      string      `json:"postIds" v:"max-length:255#选择的岗位过多，岗位编号合计不能超过255个字符"`
-	RoleIds      []int64     `json:"roleIds" v:"max-length:1000#角色最多选择1000个"`
-	DeptScopeIds []int64     `json:"deptScopeIds" v:"max-length:1000#数据范围部门最多选择1000个，请改选上级部门"`
+	Username     string      `json:"username" v:"required|max-length:64#auth.username_empty|auth.username_too_long"`
+	Password     string      `json:"password" v:"max-length:128#auth.password_input_too_long"`
+	RealName     string      `json:"realName" v:"max-length:64#user.real_name_too_long"`
+	Avatar       string      `json:"avatar" v:"max-length:255#user.avatar_too_long"`
+	Email        string      `json:"email" v:"email|max-length:128#common.email_invalid|user.email_too_long"`
+	Phone        string      `json:"phone" v:"regex:^[0-9+() -]*$|max-length:20#common.phone_invalid|user.phone_too_long"`
+	Gender       int         `json:"gender" d:"0" v:"in:0,1,2#user.gender_invalid"`
+	DeptId       int64       `json:"deptId" v:"min:0#user.dept_invalid"`
+	PostIds      string      `json:"postIds" v:"max-length:255#user.post_ids_too_long"`
+	RoleIds      []int64     `json:"roleIds" v:"max-length:1000#user.roles_too_many"`
+	DeptScopeIds []int64     `json:"deptScopeIds" v:"max-length:1000#user.scope_depts_too_many"`
 	ValidFrom    *gtime.Time `json:"validFrom"`
 	ValidUntil   *gtime.Time `json:"validUntil"`
-	Status       int         `json:"status" d:"1" v:"in:1,2#状态值无效"`
+	Status       int         `json:"status" d:"1" v:"in:1,2#common.status_invalid"`
 	Sort         int         `json:"sort" d:"0"`
-	Remark       string      `json:"remark" v:"max-length:500#备注不能超过500个字符"`
+	Remark       string      `json:"remark" v:"max-length:500#common.remark_too_long"`
 }
 
 // UserEditRes 用户编辑响应
@@ -112,7 +112,7 @@ type UserEditRes struct{}
 // UserDeleteReq 用户删除请求
 type UserDeleteReq struct {
 	g.Meta `path:"/delete" method:"post" tags:"用户管理" summary:"删除用户" transaction:"service"`
-	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择要删除的用户|单次批量操作最多支持 100 项"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#user.delete_ids_required|common.batch_limit"`
 }
 
 // UserDeleteRes 用户删除响应
@@ -121,8 +121,8 @@ type UserDeleteRes struct{}
 // UserStatusReq 用户状态修改请求
 type UserStatusReq struct {
 	g.Meta `path:"/status" method:"post" tags:"用户管理" summary:"修改用户状态" transaction:"service"`
-	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择用户|单次批量操作最多支持 100 项"`
-	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#user.ids_required|common.batch_limit"`
+	Status int     `json:"status" v:"required|in:1,2#common.status_required|common.status_invalid"`
 }
 
 // UserStatusRes 用户状态修改响应
@@ -131,8 +131,8 @@ type UserStatusRes struct{}
 // UserResetPasswordReq 重置密码请求
 type UserResetPasswordReq struct {
 	g.Meta   `path:"/reset-password" method:"post" tags:"用户管理" summary:"重置用户密码" transaction:"service"`
-	Ids      []int64 `json:"ids" v:"required|max-length:20#请选择用户|一次最多重置 20 个账号的密码"`
-	Password string  `json:"password" v:"required|max-length:128#新密码不能为空|新密码不能超过128个字符"`
+	Ids      []int64 `json:"ids" v:"required|max-length:20#user.ids_required|user.reset_password_too_many"`
+	Password string  `json:"password" v:"required|max-length:128#user.new_password_required|user.new_password_too_long"`
 }
 
 // UserResetPasswordRes 重置密码响应
@@ -141,8 +141,8 @@ type UserResetPasswordRes struct{}
 // UserDeptReq 批量调整用户部门请求
 type UserDeptReq struct {
 	g.Meta `path:"/dept" method:"post" tags:"用户管理" summary:"批量调整用户部门" transaction:"service"`
-	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择用户|单次批量操作最多支持 100 项"`
-	DeptId int64   `json:"deptId" v:"min:0#部门无效"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#user.ids_required|common.batch_limit"`
+	DeptId int64   `json:"deptId" v:"min:0#user.dept_invalid"`
 }
 
 // UserDeptRes 批量调整用户部门响应
@@ -151,8 +151,8 @@ type UserDeptRes struct{}
 // UserLockReq 手动锁定用户请求
 type UserLockReq struct {
 	g.Meta      `path:"/lock" method:"post" tags:"用户管理" summary:"手动锁定用户"`
-	Id          int64       `json:"id" v:"required#用户ID不能为空"`
-	LockedUntil *gtime.Time `json:"lockedUntil" v:"required#锁定截止时间不能为空"`
+	Id          int64       `json:"id" v:"required#user.id_required"`
+	LockedUntil *gtime.Time `json:"lockedUntil" v:"required#user.locked_until_required"`
 }
 
 // UserLockRes 手动锁定用户响应
@@ -161,7 +161,7 @@ type UserLockRes struct{}
 // UserUnlockReq 解除用户登录锁定请求
 type UserUnlockReq struct {
 	g.Meta `path:"/unlock" method:"post" tags:"用户管理" summary:"解除用户登录锁定"`
-	Id     int64 `json:"id" v:"required#用户ID不能为空"`
+	Id     int64 `json:"id" v:"required#user.id_required"`
 }
 
 // UserUnlockRes 解除用户登录锁定响应
@@ -169,7 +169,7 @@ type UserUnlockRes struct{}
 
 type UserCSVImportReq struct {
 	g.Meta `path:"/import" method:"post" tags:"用户管理" summary:"导入用户 CSV" mime:"multipart/form-data" transaction:"service"`
-	File   *ghttp.UploadFile `json:"file" type:"file" v:"required#请选择 CSV 文件"`
+	File   *ghttp.UploadFile `json:"file" type:"file" v:"required#user.import_file_required"`
 }
 
 type UserCSVImportRes struct {
@@ -181,8 +181,8 @@ type UserCSVImportRes struct {
 // UserChangePasswordReq 修改当前用户密码请求
 type UserChangePasswordReq struct {
 	g.Meta      `path:"/change-password" method:"post" tags:"用户" summary:"修改当前用户密码" transaction:"service"`
-	OldPassword string `json:"oldPassword" v:"required|max-length:128#旧密码不能为空|旧密码不能超过128个字符"`
-	NewPassword string `json:"newPassword" v:"required|length:8,64#新密码不能为空|新密码长度必须为8到64位"`
+	OldPassword string `json:"oldPassword" v:"required|max-length:128#user.old_password_required|user.old_password_too_long"`
+	NewPassword string `json:"newPassword" v:"required|length:8,64#user.new_password_required|user.new_password_length"`
 }
 
 // UserChangePasswordRes 修改当前用户密码响应
@@ -205,11 +205,11 @@ type UserProfileRes struct {
 
 type UserProfileUpdateReq struct {
 	g.Meta   `path:"/profile" method:"post" tags:"用户" summary:"更新当前用户资料"`
-	RealName string `json:"realName" v:"max-length:64#姓名不能超过64个字符"`
-	Avatar   string `json:"avatar" v:"max-length:255#头像地址不能超过255个字符"`
-	Email    string `json:"email" v:"email|max-length:128#邮箱格式不正确|邮箱不能超过128个字符"`
-	Phone    string `json:"phone" v:"regex:^[0-9+() -]*$|max-length:20#手机号格式不正确|手机号不能超过20个字符"`
-	Gender   int    `json:"gender" v:"in:0,1,2#性别值无效"`
+	RealName string `json:"realName" v:"max-length:64#user.real_name_too_long"`
+	Avatar   string `json:"avatar" v:"max-length:255#user.avatar_too_long"`
+	Email    string `json:"email" v:"email|max-length:128#common.email_invalid|user.email_too_long"`
+	Phone    string `json:"phone" v:"regex:^[0-9+() -]*$|max-length:20#common.phone_invalid|user.phone_too_long"`
+	Gender   int    `json:"gender" v:"in:0,1,2#user.gender_invalid"`
 }
 
 type UserProfileUpdateRes struct{}

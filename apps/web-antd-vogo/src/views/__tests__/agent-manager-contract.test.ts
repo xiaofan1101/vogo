@@ -341,30 +341,24 @@ describe('agent manager architecture contract', () => {
     expect(editor).toContain('agent-manager.secret.testAuthenticationAndDecryption');
     expect(configuration).toContain('testAgentSecretApi');
     expect(configuration).toContain('if (!result.success)');
-    expect(configuration).toContain('result.code');
+    // 失败提示由服务端按界面语言翻译（只说明失败类别），前端直接显示并附带诊断参考号。
+    expect(configuration).toContain('result.message');
+    expect(configuration).toContain('agent-manager.common.errorWithReference');
     expect(configuration).toContain('agent-manager.secret.testSucceeded');
-    expect(configuration).not.toContain('result.message');
     expect(configuration).not.toContain('result.plaintext');
   });
 
-  it('maps Agent package and KMS errors to safe actionable English messages', () => {
+  it('shows Agent Manager errors translated by the server with a diagnostic reference', () => {
     const request = source('src/api/request.ts');
+    const configuration = configurationSource();
     const zh = JSON.parse(source('src/locales/langs/zh-CN/agent-manager.json'));
     const en = JSON.parse(source('src/locales/langs/en-US/agent-manager.json'));
 
-    expect(request).toContain('agent-manager.errors');
-    for (const code of [
-      'kms_authentication_failed',
-      'kms_decryption_failed',
-      'kms_provider_unavailable',
-      'secret_not_found',
-      'template_invalid',
-      'template_missing',
-    ]) {
-      expect(zh.errors[code]).toBeTruthy();
-      expect(en.errors[code]).toBeTruthy();
-    }
-    expect(JSON.stringify(en.errors)).not.toMatch(/[\u3400-\u9fff]/);
+    expect(request).toContain('agent-manager.common.errorWithReference');
+    expect(request).not.toContain('agent-manager.errors');
+    expect(configuration).not.toContain('agent-manager.errors');
+    expect(zh.errors).toBeUndefined();
+    expect(en.errors).toBeUndefined();
   });
 
   it('loads configuration and CA tabs only for authorized consumers', () => {

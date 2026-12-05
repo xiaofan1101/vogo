@@ -121,7 +121,7 @@ func (s *Service) TaskAgentConfigurationSave(ctx context.Context, input jobmodel
 			return err
 		}
 		if !allowed {
-			return permissionError("启用可信执行需要脚本任务管理权限")
+			return permissionError("job.trusted_execution_requires_script_permission")
 		}
 	}
 	tenantID, userID := tenantIdFromContext(ctx), userIdFromContext(ctx)
@@ -133,7 +133,7 @@ func (s *Service) TaskAgentConfigurationSave(ctx context.Context, input jobmodel
 			return err
 		}
 		if existing.Id == 0 {
-			return businessError("Task Agent 配置不存在")
+			return businessError("job.agent_config_not_found")
 		}
 		if existing.TrustedExecution && !input.TrustedExecution {
 			count, err := tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).
@@ -144,7 +144,7 @@ func (s *Service) TaskAgentConfigurationSave(ctx context.Context, input jobmodel
 				return err
 			}
 			if count > 0 {
-				return businessError("运行环境仍有脚本或命令任务，不能关闭可信执行")
+				return businessError("job.trusted_execution_has_script_jobs")
 			}
 			// 任务改了处理器类型或运行环境后，旧快照的脚本执行仍可能在排队或重试。拒绝关闭而不是静默取消：
 			// 运行中的脚本需要 Agent 配合终止，由管理员显式取消更可控；派发时还会按当前配置再复核一次。
@@ -157,7 +157,7 @@ func (s *Service) TaskAgentConfigurationSave(ctx context.Context, input jobmodel
 				return err
 			}
 			if activeScripts > 0 {
-				return businessError("运行环境仍有未结束的脚本或命令执行，请先取消或等待结束后再关闭可信执行")
+				return businessError("job.trusted_execution_has_active_script_executions")
 			}
 		}
 		existingSettings, err := taskSettingsObject(existing.Settings)
@@ -179,7 +179,7 @@ func (s *Service) TaskAgentConfigurationSave(ctx context.Context, input jobmodel
 			return err
 		}
 		if affected, _ := result.RowsAffected(); affected == 0 {
-			return businessError("Task Agent 配置不存在")
+			return businessError("job.agent_config_not_found")
 		}
 		return nil
 	})
@@ -203,7 +203,7 @@ func (s *Service) TaskAgentConfigurationStatus(ctx context.Context, ids []int64,
 				return err
 			}
 			if existing.Id == 0 {
-				return businessError("Task Agent 配置不存在")
+				return businessError("job.agent_config_not_found")
 			}
 			status := "disabled"
 			if enabled {
@@ -217,7 +217,7 @@ func (s *Service) TaskAgentConfigurationStatus(ctx context.Context, ids []int64,
 					return err
 				}
 				if count > 0 {
-					return businessError("运行环境仍有进行中任务，请先终止或排空")
+					return businessError("job.environment_has_active_tasks")
 				}
 			}
 			if existing.Status == status {
@@ -230,7 +230,7 @@ func (s *Service) TaskAgentConfigurationStatus(ctx context.Context, ids []int64,
 				return err
 			}
 			if affected, _ := result.RowsAffected(); affected != 1 {
-				return businessError("Task Agent 配置已被并发修改")
+				return businessError("job.agent_config_concurrent_update")
 			}
 		}
 		return nil
@@ -239,10 +239,10 @@ func (s *Service) TaskAgentConfigurationStatus(ctx context.Context, ids []int64,
 
 func validateTaskAgentConfiguration(input jobmodel.TaskAgentConfigurationSaveInput) error {
 	if input.Id <= 0 || !validTaskRouteStrategy(input.RouteStrategy) || !validTaskBlockStrategy(input.BlockStrategy) {
-		return inputError("Task Agent 路由或阻塞策略无效")
+		return inputError("job.agent_strategy_invalid")
 	}
 	if input.MaxConcurrency < 1 || input.MaxConcurrency > 100000 {
-		return inputError("Task Agent 最大并发必须在 1 到 100000 之间")
+		return inputError("job.agent_max_concurrency_out_of_range")
 	}
 	if input.Settings == nil {
 		input.Settings = map[string]any{}
@@ -252,18 +252,18 @@ func validateTaskAgentConfiguration(input jobmodel.TaskAgentConfigurationSaveInp
 		case "diagnosticIntervalSeconds", "diagnosticRetentionDays", "handlers", "http", "runtime":
 			continue
 		default:
-			return inputError("Task Agent 远程配置包含 Server 保留字段")
+			return inputError("job.agent_remote_config_reserved_field")
 		}
 	}
 	raw, err := json.Marshal(input.Settings)
 	if err != nil || len(raw) > 64*1024 {
-		return inputError("Task Agent 远程配置必须是不超过 64 KiB 的 JSON 对象")
+		return inputError("job.agent_remote_config_invalid")
 	}
 	if value, ok := taskIntegerSetting(input.Settings, "diagnosticIntervalSeconds"); ok && (value < 5 || value > 3600) {
-		return inputError("诊断上报间隔必须在 5 到 3600 秒之间")
+		return inputError("job.diagnostic_interval_out_of_range")
 	}
 	if value, ok := taskIntegerSetting(input.Settings, "diagnosticRetentionDays"); ok && (value < 1 || value > 365) {
-		return inputError("诊断数据保留天数必须在 1 到 365 之间")
+		return inputError("job.diagnostic_retention_out_of_range")
 	}
 	return validateTaskAgentHotSettings(input.Settings)
 }
@@ -272,7 +272,7 @@ func validateTaskAgentHotSettings(settings map[string]any) error {
 	if raw, exists := settings["handlers"]; exists {
 		handlers, ok := raw.(map[string]any)
 		if !ok || !taskKeysAllowed(handlers, "enabled", "allowedCommands", "maxOutputBytes", "killGraceSeconds") {
-			return inputError("Task Agent handlers 配置包含不支持的字段")
+			return inputError("job.agent_handlers_unsupported_field")
 		}
 		var enabled []string
 		hasEnabled := false
@@ -281,42 +281,42 @@ func validateTaskAgentHotSettings(settings map[string]any) error {
 			enabled, valid = taskStringSlice(rawEnabled)
 			hasEnabled = true
 			if !valid || len(enabled) == 0 || !taskHandlerNamesAllowed(enabled) {
-				return inputError("Task Agent handlers.enabled 必须是至少包含一个受支持处理器名称的数组")
+				return inputError("job.agent_handlers_enabled_invalid")
 			}
 		}
 		if rawCommands, exists := handlers["allowedCommands"]; exists {
 			commands, valid := taskStringSlice(rawCommands)
 			if !valid || len(commands) > 256 {
-				return inputError("Task Agent handlers.allowedCommands 必须是不超过 256 项的字符串数组，数组项不能为空")
+				return inputError("job.agent_allowed_commands_invalid")
 			}
 			if len(commands) == 0 && (!hasEnabled || taskStringSliceContains(enabled, "command")) {
-				return inputError("Task Agent command 处理器启用或继承时，handlers.allowedCommands 不能为空")
+				return inputError("job.agent_allowed_commands_required")
 			}
 		}
 		for _, key := range []string{"maxOutputBytes", "killGraceSeconds"} {
 			if value, exists := handlers[key]; exists && !taskPositiveInteger(value) {
-				return inputError("Task Agent handlers 数值限制必须是正整数")
+				return inputError("job.agent_handlers_limit_invalid")
 			}
 		}
 	}
 	if raw, exists := settings["http"]; exists {
 		httpSettings, ok := raw.(map[string]any)
 		if !ok || !taskKeysAllowed(httpSettings, "timeoutSeconds", "maxResponseBytes", "allowedCidrs") {
-			return inputError("Task Agent http 配置包含不支持的字段")
+			return inputError("job.agent_http_unsupported_field")
 		}
 		for _, key := range []string{"timeoutSeconds", "maxResponseBytes"} {
 			if value, exists := httpSettings[key]; exists && !taskPositiveInteger(value) {
-				return inputError("Task Agent http 数值限制必须是正整数")
+				return inputError("job.agent_http_limit_invalid")
 			}
 		}
 		if rawCIDRs, exists := httpSettings["allowedCidrs"]; exists {
 			cidrs, valid := taskStringSlice(rawCIDRs)
 			if !valid || len(cidrs) > 256 {
-				return inputError("Task Agent http.allowedCidrs 必须是不超过 256 项的 CIDR 数组")
+				return inputError("job.agent_allowed_cidrs_invalid")
 			}
 			for _, cidr := range cidrs {
 				if _, _, err := net.ParseCIDR(cidr); err != nil {
-					return inputError("Task Agent http.allowedCidrs 包含无效 CIDR")
+					return inputError("job.agent_allowed_cidrs_bad_entry")
 				}
 			}
 		}
@@ -324,11 +324,11 @@ func validateTaskAgentHotSettings(settings map[string]any) error {
 	if raw, exists := settings["runtime"]; exists {
 		runtimeSettings, ok := raw.(map[string]any)
 		if !ok || !taskKeysAllowed(runtimeSettings, "maxExecutionSeconds", "maxPayloadBytes", "maxArguments", "maxEnvironmentVariables") {
-			return inputError("Task Agent runtime 配置包含不支持的字段")
+			return inputError("job.agent_runtime_unsupported_field")
 		}
 		for _, key := range []string{"maxExecutionSeconds", "maxPayloadBytes", "maxArguments", "maxEnvironmentVariables"} {
 			if value, exists := runtimeSettings[key]; exists && !taskPositiveInteger(value) {
-				return inputError("Task Agent runtime 数值限制必须是正整数")
+				return inputError("job.agent_runtime_limit_invalid")
 			}
 		}
 	}
@@ -456,11 +456,11 @@ func validateTaskSecretCollisions(public, stored map[string]any) error {
 	}
 	raw, err := json.Marshal(value)
 	if err != nil || json.Unmarshal(raw, &envelope) != nil {
-		return businessError("Agent 敏感配置存储格式无效")
+		return businessError("job.agent_secret_config_corrupted")
 	}
 	for _, item := range envelope.Items {
 		if _, collision := public[item.Key]; collision {
-			return inputError("Task Agent 远程配置与敏感配置不能使用相同的键")
+			return inputError("job.agent_config_key_conflict")
 		}
 	}
 	return nil

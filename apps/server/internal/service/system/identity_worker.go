@@ -128,10 +128,10 @@ func (s *sIdentitySource) processIdentitySyncWithReader(ctx context.Context, sou
 			return err
 		}
 		if active != 1 {
-			return identityError("同步执行租约已失效")
+			return identityError("identity.sync_lease_expired")
 		}
 		if current.Version != run.SourceVersion {
-			readErr = identityError("配置已变化，请重新预览")
+			readErr = identityError("identity.config_changed_preview")
 		}
 		if readErr != nil {
 			if _, err = dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: tenant, Id: source.Id}).Data(do.AdminIdentitySource{LastError: "目录读取失败，请检查连接、应用权限或配置版本"}).Update(); err != nil {

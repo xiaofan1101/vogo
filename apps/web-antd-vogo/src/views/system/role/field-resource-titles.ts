@@ -1,8 +1,6 @@
 import type { RoleApi } from '#/api/system/role';
 import type navigation from '#/locales/langs/en-US/navigation.json';
 
-import { preferences } from '@vben/preferences';
-
 import { localizeBuiltInMenuTitle } from '#/utils/navigation';
 
 // A resource can be used by several pages, so operation permissions alone do not
@@ -71,16 +69,12 @@ const resourcePages: Record<string, [keyof typeof navigation, subresource?: true
   'tenant:refund': ['TenantCommerce', true],
 };
 
-export function fieldItemName(item: { name: string; nameEn?: string }) {
-  return preferences.app.locale === 'en-US' && item.nameEn ? item.nameEn : item.name;
-}
-
 export function fieldResourceTitle(
   resource: RoleApi.FieldPermissionResource,
   menus: RoleApi.PermissionMenu[] = [],
 ) {
   const binding = resourcePages[resource.code];
-  const name = fieldItemName(resource);
+  const name = resource.name;
   if (!binding) return name;
   const [menuName, subresource] = binding;
   const menu = menus.find((item) => item.type === 2 && item.name === menuName);
@@ -95,6 +89,6 @@ export function fieldChangeTitle(
 ) {
   for (const resource of resources) {
     const field = resource.fields.find((item) => `${resource.code}.${item.code}` === key);
-    if (field) return `${fieldResourceTitle(resource, menus)} · ${fieldItemName(field)}`;
+    if (field) return `${fieldResourceTitle(resource, menus)} · ${field.name}`;
   }
 }

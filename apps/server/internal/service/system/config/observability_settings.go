@@ -8,6 +8,7 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/observability"
@@ -48,7 +49,7 @@ func checkMetricsAddress(value string) error {
 
 func checkMetricsToken(value string) error {
 	if len(value) < observability.MinMetricsTokenLength {
-		return inputerror.Invalid("指标访问令牌至少 " + strconv.Itoa(observability.MinMetricsTokenLength) + " 个字符")
+		return inputerror.Invalid("config.metrics_token_too_short", i18n.Params{"min": observability.MinMetricsTokenLength})
 	}
 	return nil
 }
@@ -88,7 +89,7 @@ func observabilitySettingsFrom(ctx context.Context, values map[string]string) (o
 	}
 	percent, err := strconv.Atoi(value(TracingSamplePercentKey))
 	if err != nil {
-		return observability.Settings{}, inputerror.Invalid("链路采样百分比无效")
+		return observability.Settings{}, inputerror.Invalid("config.tracing_sample_percent_invalid")
 	}
 	return observability.Settings{
 		Metrics: observability.MetricsSettings{Enabled: value(MetricsEnabledKey) == "true", Address: value(MetricsAddressKey), Token: token},

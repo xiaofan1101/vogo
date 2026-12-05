@@ -8,6 +8,7 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/i18n"
 )
 
 // maxUserAgentChars 是业务上下文保留的 User-Agent 字符数，与 sys_log.user_agent 的 varchar(512) 一致；
@@ -28,6 +29,7 @@ func businessContextValues(r *ghttp.Request) bizctx.Values {
 		UserAgent: truncateUserAgent(strings.TrimSpace(r.UserAgent())),
 		Host:      strings.TrimSpace(r.Host),
 		DeviceID:  deviceIDFromHeader(r.Header.Get(deviceIDHeader)),
+		Language:  string(i18n.ParseAcceptLanguage(r.Header.Get("Accept-Language"))),
 	}
 }
 

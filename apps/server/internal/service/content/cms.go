@@ -6,8 +6,6 @@ import (
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/lib/pq"
 
@@ -16,6 +14,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/inputerror"
 	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -42,7 +41,7 @@ func validateCmsStatus(status int, allowed ...int) error {
 			return nil
 		}
 	}
-	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "内容状态无效")
+	return inputerror.New(consts.CodeParamInvalid, "content.status_invalid")
 }
 
 func normalizeCmsSlug(slug string) string {
@@ -105,7 +104,7 @@ func (s *sCms) ArticleEdit(ctx context.Context, req *model.CmsArticleEditInput) 
 				return err
 			}
 			if current.Id == 0 {
-				return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "文章不存在")
+				return inputerror.New(consts.CodeParamInvalid, "content.article_not_found")
 			}
 			if req.Status == consts.StatusEnabled && current.PublishedAt == nil {
 				data.PublishedAt = gtime.Now()
@@ -113,14 +112,14 @@ func (s *sCms) ArticleEdit(ctx context.Context, req *model.CmsArticleEditInput) 
 			result, err := dao.CmsArticle.Ctx(ctx).TX(tx).
 				Where(do.CmsArticle{Id: req.Id, TenantId: tenantId, Type: contentschema.ArticleType}).Data(data).Update()
 			if err != nil {
-				return slugConflictError(err, "文章别名已被占用")
+				return slugConflictError(err, "content.article_slug_taken")
 			}
 			affected, err := result.RowsAffected()
 			if err != nil {
 				return err
 			}
 			if affected != 1 {
-				return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "文章不存在")
+				return inputerror.New(consts.CodeParamInvalid, "content.article_not_found")
 			}
 			return nil
 		}
@@ -129,7 +128,7 @@ func (s *sCms) ArticleEdit(ctx context.Context, req *model.CmsArticleEditInput) 
 			data.PublishedAt = gtime.Now()
 		}
 		_, err := dao.CmsArticle.Ctx(ctx).TX(tx).Data(data).Insert()
-		return slugConflictError(err, "文章别名已被占用")
+		return slugConflictError(err, "content.article_slug_taken")
 	})
 }
 
@@ -247,7 +246,7 @@ func (s *sCms) PortalArticleDetail(ctx context.Context, input *model.CmsPortalAr
 		} else if input.Slug != "" {
 			model = model.Where("a.slug", normalizeCmsSlug(input.Slug))
 		} else {
-			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "文章不存在")
+			return inputerror.New(consts.CodeParamInvalid, "content.article_not_found")
 		}
 		if err := model.
 			Fields(cmsArticleListFields(true)).
@@ -260,7 +259,7 @@ func (s *sCms) PortalArticleDetail(ctx context.Context, input *model.CmsPortalAr
 		return nil, err
 	}
 	if item.Id == 0 {
-		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "文章不存在")
+		return nil, inputerror.New(consts.CodeParamInvalid, "content.article_not_found")
 	}
 	return &item, nil
 }
@@ -387,10 +386,10 @@ func softDeleteCmsArticleTx(ctx context.Context, tx gdb.TX, tenantId string, use
 
 // slugConflictError 把别名唯一索引冲突转成参数错误。别名在文章、文档各自类型内唯一（uk_cms_article_slug 含 type），
 // 冲突是可预期的输入问题，不按内部错误返回。
-func slugConflictError(err error, message string) error {
+func slugConflictError(err error, key string) error {
 	var pqErr *pq.Error
 	if errors.As(err, &pqErr) && pqErr.Code == "23505" && pqErr.Constraint == "uk_cms_article_slug" {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
+		return inputerror.Invalid(key)
 	}
 	return err
 }

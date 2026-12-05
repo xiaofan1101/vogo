@@ -17,8 +17,6 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gfile"
 
@@ -26,6 +24,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/inputerror"
 	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -129,7 +128,7 @@ func tenantBackupFileName(tenantId, backupId string, now time.Time) (string, err
 		return "", err
 	}
 	if parsed, err := strconv.ParseInt(strings.TrimSpace(backupId), 10, 64); err != nil || parsed <= 0 {
-		return "", gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份任务ID无效")
+		return "", inputerror.New(consts.CodeParamInvalid, "backup.job_id_invalid")
 	}
 	return fmt.Sprintf("%s-%s-%s.json", tenantId, now.UTC().Format("20060102150405"), backupId), nil
 }
@@ -148,7 +147,7 @@ func tenantBackupObjectKey(tenantId, localPath string) (string, error) {
 	}
 	name := strings.TrimSpace(filepath.Base(localPath))
 	if name == "" || name == "." || name == string(filepath.Separator) {
-		return "", gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份文件名无效")
+		return "", inputerror.New(consts.CodeParamInvalid, "backup.file_name_invalid")
 	}
 	return "tenant-backups/" + tenantId + "/" + name, nil
 }
@@ -157,7 +156,7 @@ func validateTenantBackupDownloadPath(root, path string) (string, error) {
 	root = strings.TrimSpace(root)
 	path = strings.TrimSpace(path)
 	if root == "" || path == "" {
-		return "", gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份文件路径无效")
+		return "", inputerror.New(consts.CodeParamInvalid, "backup.file_path_invalid")
 	}
 	absRoot, err := filepath.Abs(root)
 	if err != nil {
@@ -172,7 +171,7 @@ func validateTenantBackupDownloadPath(root, path string) (string, error) {
 		return "", err
 	}
 	if rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
-		return "", gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "无权下载该备份文件")
+		return "", inputerror.New(consts.CodeNoPermission, "backup.download_forbidden")
 	}
 	return absPath, nil
 }
@@ -311,7 +310,7 @@ func (s *sTenantBackup) createExportJob(ctx context.Context, options tenantBacku
 		return tenantBackupExportJob{}, err
 	}
 	// 平台租户的备份里有全部平台管理员的密码哈希，恢复会回滚平台账号、角色和菜单：平台租户用数据库级备份保护。
-	if err := tenantvalidation.RejectPlatformTenant(options.tenantId, "导出备份"); err != nil {
+	if err := tenantvalidation.RejectPlatformTenant(options.tenantId, "tenant.platform_tenant_cannot_export_backup"); err != nil {
 		return tenantBackupExportJob{}, err
 	}
 	now := time.Now().UTC()
@@ -340,7 +339,7 @@ func (s *sTenantBackup) Restore(ctx context.Context, req *model.TenantBackupRest
 		return nil, err
 	}
 	if record.Path == "" || record.Status != "success" {
-		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份不存在或未成功完成")
+		return nil, inputerror.New(consts.CodeParamInvalid, "backup.not_found_or_unfinished")
 	}
 	targetTenantId := strings.TrimSpace(req.TenantId)
 	if targetTenantId == "" {
@@ -350,7 +349,7 @@ func (s *sTenantBackup) Restore(ctx context.Context, req *model.TenantBackupRest
 		return nil, err
 	}
 	for _, tenantId := range []string{record.TenantId, targetTenantId} {
-		if err := tenantvalidation.RejectPlatformTenant(tenantId, "恢复备份"); err != nil {
+		if err := tenantvalidation.RejectPlatformTenant(tenantId, "tenant.platform_tenant_cannot_restore_backup"); err != nil {
 			return nil, err
 		}
 	}
@@ -373,10 +372,10 @@ func (s *sTenantBackup) Download(ctx context.Context, id string) (model.TenantBa
 		return model.TenantBackupDownloadOutput{}, err
 	}
 	if record.Path == "" {
-		return model.TenantBackupDownloadOutput{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份不存在")
+		return model.TenantBackupDownloadOutput{}, inputerror.New(consts.CodeParamInvalid, "backup.not_found")
 	}
 	if record.Status != "success" {
-		return model.TenantBackupDownloadOutput{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份未成功完成，不能下载")
+		return model.TenantBackupDownloadOutput{}, inputerror.New(consts.CodeParamInvalid, "backup.download_unfinished")
 	}
 	output, err := resolveTenantBackupTransfer(ctx, record, filepath.Base(record.Path))
 	if err != nil {
@@ -397,7 +396,7 @@ func resolveTenantBackupTransfer(ctx context.Context, record tenantBackupTransfe
 		signed, err := systemservice.PresignObjectDownloadURL(target.Driver, strings.TrimRight(target.Endpoint, "/"), target.Bucket, record.ObjectKey,
 			target.Region, target.AccessKey, target.SecretKey, fileName, tenantBackupDownloadURLSeconds, time.Now().UTC())
 		if err != nil {
-			return model.TenantBackupDownloadOutput{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份对象存储配置不完整，无法生成下载地址")
+			return model.TenantBackupDownloadOutput{}, inputerror.New(consts.CodeParamInvalid, "backup.storage_incomplete_download")
 		}
 		return model.TenantBackupDownloadOutput{Url: signed, FileName: fileName}, nil
 	}
@@ -407,7 +406,7 @@ func resolveTenantBackupTransfer(ctx context.Context, record tenantBackupTransfe
 		return model.TenantBackupDownloadOutput{}, err
 	}
 	if !gfile.Exists(path) {
-		return model.TenantBackupDownloadOutput{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份文件不存在")
+		return model.TenantBackupDownloadOutput{}, inputerror.New(consts.CodeParamInvalid, "backup.file_not_found")
 	}
 	return model.TenantBackupDownloadOutput{Path: path, FileName: fileName}, nil
 }
@@ -452,7 +451,7 @@ func readTenantBackupSnapshot(ctx context.Context, tenantId string, now time.Tim
 			return err
 		}
 		if scope.Id == "" {
-			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "租户不存在")
+			return inputerror.New(consts.CodeParamInvalid, "tenant.not_found")
 		}
 		if err := tenancy.SetTenantScopeTx(ctx, tx, tenantId); err != nil {
 			return err
@@ -480,7 +479,7 @@ func collectTenantBackupSnapshot(tx gdb.TX, tenantId string, now time.Time) (ten
 		return snapshot, err
 	}
 	if tenantJSON == "{}" {
-		return snapshot, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "租户不存在")
+		return snapshot, inputerror.New(consts.CodeParamInvalid, "tenant.not_found")
 	}
 	snapshot.PublicTables["tenant"] = json.RawMessage(tenantJSON)
 
@@ -528,7 +527,7 @@ func syncTenantBackupObject(ctx context.Context, tenantId, localPath string, sto
 	case "oss":
 		return putTenantBackupOssObject(ctx, target, tenantId, localPath)
 	default:
-		return tenantBackupStorageResult{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份存放位置不是对象存储")
+		return tenantBackupStorageResult{}, inputerror.New(consts.CodeParamInvalid, "backup.storage_not_object")
 	}
 }
 
@@ -589,7 +588,7 @@ func putTenantBackupS3Object(ctx context.Context, target systemservice.BackupSto
 	endpoint, bucket, region := strings.TrimRight(target.Endpoint, "/"), target.Bucket, target.Region
 	accessKey, secretKey := target.AccessKey, target.SecretKey
 	if endpoint == "" || bucket == "" || accessKey == "" || secretKey == "" {
-		return tenantBackupStorageResult{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份存放位置的对象存储配置不完整（需要 Endpoint、Bucket、AccessKey 和 SecretKey）")
+		return tenantBackupStorageResult{}, inputerror.New(consts.CodeParamInvalid, "backup.storage_s3_incomplete")
 	}
 	targetURL := fmt.Sprintf("%s/%s/%s", endpoint, bucket, systemservice.EscapeObjectKey(key))
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPut, targetURL, body)
@@ -627,7 +626,7 @@ func putTenantBackupOssObject(ctx context.Context, target systemservice.BackupSt
 	endpoint, bucket := strings.TrimRight(target.Endpoint, "/"), target.Bucket
 	accessKey, secretKey := target.AccessKey, target.SecretKey
 	if endpoint == "" || bucket == "" || accessKey == "" || secretKey == "" {
-		return tenantBackupStorageResult{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份存放位置的 OSS 配置不完整（需要 Endpoint、Bucket、AccessKey 和 SecretKey）")
+		return tenantBackupStorageResult{}, inputerror.New(consts.CodeParamInvalid, "backup.storage_oss_incomplete")
 	}
 	targetURL := fmt.Sprintf("%s/%s/%s", endpoint, bucket, systemservice.EscapeObjectKey(key))
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPut, targetURL, body)
@@ -664,7 +663,7 @@ func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantI
 		return err
 	}
 	if snapshot.TenantId != sourceTenantId {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份租户与来源租户不一致")
+		return inputerror.New(consts.CodeParamInvalid, "backup.tenant_mismatch")
 	}
 	if err = validateEmployeeRestoreLinks(snapshot.TenantTables); err != nil {
 		return err
@@ -719,7 +718,7 @@ func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantI
 	// 菜单和授权恢复后按租户的套餐重新同步（同租户按当前套餐，恢复成新租户按备份里的套餐），不能超出套餐；套餐缺失时拒绝恢复。
 	sameTenant := sourceTenantId == targetTenantId
 	if restoredMenuSync == nil {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "租户菜单同步处理器尚未加载")
+		return inputerror.New(consts.CodeParamInvalid, "backup.menu_sync_unavailable")
 	}
 	packageId := metadata.PackageId
 	if sameTenant {
@@ -863,7 +862,7 @@ func validateTenantRestoreNaturalReferences(tables map[string]json.RawMessage) e
 
 func restoreTenantMetadataTx(ctx context.Context, tx gdb.TX, sourceTenantId, targetTenantId string, rawTenant json.RawMessage) error {
 	if len(rawTenant) == 0 || string(rawTenant) == "{}" {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份缺少租户元数据")
+		return inputerror.New(consts.CodeParamInvalid, "backup.tenant_metadata_missing")
 	}
 	var existing struct {
 		Id            string `json:"id"`
@@ -875,7 +874,7 @@ func restoreTenantMetadataTx(ctx context.Context, tx gdb.TX, sourceTenantId, tar
 		return err
 	}
 	if sourceTenantId != targetTenantId && existing.Id != "" {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "目标租户已存在")
+		return inputerror.New(consts.CodeParamInvalid, "backup.target_tenant_exists")
 	}
 	if existing.Id == "" {
 		_, err := tx.ExecContext(ctx, `
@@ -885,7 +884,7 @@ func restoreTenantMetadataTx(ctx context.Context, tx gdb.TX, sourceTenantId, tar
 		return err
 	}
 	if existing.ArchiveStatus == "purging" {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "租户正在执行到期清理，不能并发恢复")
+		return inputerror.New(consts.CodeParamInvalid, "backup.tenant_purging")
 	}
 	_, err := tx.ExecContext(ctx, `
 		UPDATE public.tenant
@@ -902,7 +901,7 @@ func restoreTenantMetadataTx(ctx context.Context, tx gdb.TX, sourceTenantId, tar
 
 func buildRestoredTenantMetadata(sourceTenantId, targetTenantId, targetName string, rawTenant json.RawMessage) (restoredTenantMetadata, error) {
 	if len(rawTenant) == 0 || string(rawTenant) == "{}" {
-		return restoredTenantMetadata{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份缺少租户元数据")
+		return restoredTenantMetadata{}, inputerror.New(consts.CodeParamInvalid, "backup.tenant_metadata_missing")
 	}
 	var row map[string]interface{}
 	if err := json.Unmarshal(rawTenant, &row); err != nil {

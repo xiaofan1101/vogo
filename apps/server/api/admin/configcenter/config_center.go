@@ -20,9 +20,9 @@ type AppItem struct {
 
 type AppListReq struct {
 	g.Meta   `path:"/apps" method:"get" tags:"配置中心" summary:"配置应用列表"`
-	Page     int    `json:"page" d:"1" v:"min:1"`
-	PageSize int    `json:"pageSize" d:"20" v:"min:1|max:200"`
-	Keyword  string `json:"keyword" v:"max-length:100#搜索关键字不能超过100个字符"`
+	Page     int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize int    `json:"pageSize" d:"20" v:"min:1|max:200#common.page_size_too_small|common.page_size_max_200"`
+	Keyword  string `json:"keyword" v:"max-length:100#common.keyword_too_long"`
 	Status   *int   `json:"status"`
 }
 
@@ -34,10 +34,10 @@ type AppListRes struct {
 type AppSaveReq struct {
 	g.Meta      `path:"/apps/save" method:"post" tags:"配置中心" summary:"保存配置应用"`
 	Id          int64  `json:"id"`
-	AppId       string `json:"appId" v:"required|max-length:64#应用编码不能为空|应用编码不能超过64个字符"`
-	Name        string `json:"name" v:"required|max-length:128#应用名称不能为空|应用名称不能超过128个字符"`
-	Owner       string `json:"owner" v:"max-length:128#负责人不能超过128个字符"`
-	Description string `json:"description" v:"max-length:2000#应用描述不能超过2000个字符"`
+	AppId       string `json:"appId" v:"required|max-length:64#config_center.app_code_required|config_center.app_code_too_long"`
+	Name        string `json:"name" v:"required|max-length:128#config_center.app_name_required|config_center.app_name_too_long"`
+	Owner       string `json:"owner" v:"max-length:128#config_center.app_owner_too_long"`
+	Description string `json:"description" v:"max-length:2000#config_center.app_description_too_long"`
 	Status      int    `json:"status" d:"1"`
 }
 
@@ -45,15 +45,15 @@ type AppSaveRes = IdRes
 
 type AppDeleteReq struct {
 	g.Meta `path:"/apps/delete" method:"post" tags:"配置中心" summary:"删除配置应用"`
-	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择配置应用|单次批量操作最多支持100项"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#config_center.app_select_required|common.batch_limit"`
 }
 
 type AppDeleteRes = EmptyRes
 
 type AppStatusReq struct {
 	g.Meta `path:"/apps/status" method:"post" tags:"配置中心" summary:"修改配置应用状态"`
-	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择配置应用|单次批量操作最多支持100项"`
-	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#config_center.app_select_required|common.batch_limit"`
+	Status int     `json:"status" v:"required|in:1,2#common.status_required|common.status_invalid"`
 }
 
 type AppStatusRes = EmptyRes
@@ -70,7 +70,7 @@ type EnvironmentItem struct {
 
 type EnvironmentListReq struct {
 	g.Meta `path:"/environments" method:"get" tags:"配置中心" summary:"应用环境列表"`
-	AppId  int64 `json:"appId" v:"required#应用 ID 不能为空"`
+	AppId  int64 `json:"appId" v:"required#config_center.app_id_required"`
 }
 
 type EnvironmentListRes struct {
@@ -80,9 +80,9 @@ type EnvironmentListRes struct {
 type EnvironmentSaveReq struct {
 	g.Meta          `path:"/environments/save" method:"post" tags:"配置中心" summary:"保存应用环境"`
 	Id              int64  `json:"id"`
-	AppId           int64  `json:"appId" v:"required#应用 ID 不能为空"`
-	Code            string `json:"code" v:"required|max-length:32#环境编码不能为空|环境编码不能超过32个字符"`
-	Name            string `json:"name" v:"required|max-length:64#环境名称不能为空|环境名称不能超过64个字符"`
+	AppId           int64  `json:"appId" v:"required#config_center.app_id_required"`
+	Code            string `json:"code" v:"required|max-length:32#config_center.environment_code_required|config_center.environment_code_too_long"`
+	Name            string `json:"name" v:"required|max-length:64#config_center.environment_name_required|config_center.environment_name_too_long"`
 	RequireApproval bool   `json:"requireApproval"`
 	Status          int    `json:"status" d:"1"`
 	Sort            int    `json:"sort"`
@@ -92,7 +92,7 @@ type EnvironmentSaveRes = IdRes
 
 type EnvironmentDeleteReq struct {
 	g.Meta `path:"/environments/delete" method:"post" tags:"配置中心" summary:"删除应用环境"`
-	Id     int64 `json:"id" v:"required#环境 ID 不能为空"`
+	Id     int64 `json:"id" v:"required#config_center.environment_id_required"`
 }
 
 type EnvironmentDeleteRes = EmptyRes
@@ -109,7 +109,7 @@ type ClusterItem struct {
 
 type ClusterListReq struct {
 	g.Meta        `path:"/clusters" method:"get" tags:"配置中心" summary:"环境集群列表"`
-	EnvironmentId int64 `json:"environmentId" v:"required#环境 ID 不能为空"`
+	EnvironmentId int64 `json:"environmentId" v:"required#config_center.environment_id_required"`
 }
 
 type ClusterListRes struct {
@@ -119,10 +119,10 @@ type ClusterListRes struct {
 type ClusterSaveReq struct {
 	g.Meta        `path:"/clusters/save" method:"post" tags:"配置中心" summary:"保存环境集群"`
 	Id            int64  `json:"id"`
-	EnvironmentId int64  `json:"environmentId" v:"required#环境 ID 不能为空"`
-	Code          string `json:"code" v:"required|max-length:64#集群编码不能为空|集群编码不能超过64个字符"`
-	Name          string `json:"name" v:"required|max-length:128#集群名称不能为空|集群名称不能超过128个字符"`
-	DataCenter    string `json:"dataCenter" v:"max-length:64#数据中心不能超过64个字符"`
+	EnvironmentId int64  `json:"environmentId" v:"required#config_center.environment_id_required"`
+	Code          string `json:"code" v:"required|max-length:64#config_center.cluster_code_required|config_center.cluster_code_too_long"`
+	Name          string `json:"name" v:"required|max-length:128#config_center.cluster_name_required|config_center.cluster_name_too_long"`
+	DataCenter    string `json:"dataCenter" v:"max-length:64#config_center.data_center_too_long"`
 	Status        int    `json:"status" d:"1"`
 	Sort          int    `json:"sort"`
 }
@@ -131,7 +131,7 @@ type ClusterSaveRes = IdRes
 
 type ClusterDeleteReq struct {
 	g.Meta `path:"/clusters/delete" method:"post" tags:"配置中心" summary:"删除环境集群"`
-	Id     int64 `json:"id" v:"required#集群 ID 不能为空"`
+	Id     int64 `json:"id" v:"required#config_center.cluster_id_required"`
 }
 
 type ClusterDeleteRes = EmptyRes
@@ -155,7 +155,7 @@ type NamespaceItem struct {
 
 type NamespaceListReq struct {
 	g.Meta    `path:"/namespaces" method:"get" tags:"配置中心" summary:"集群命名空间列表"`
-	ClusterId int64 `json:"clusterId" v:"required#集群 ID 不能为空"`
+	ClusterId int64 `json:"clusterId" v:"required#config_center.cluster_id_required"`
 }
 
 type NamespaceListRes struct {
@@ -165,19 +165,19 @@ type NamespaceListRes struct {
 type NamespaceSaveReq struct {
 	g.Meta    `path:"/namespaces/save" method:"post" tags:"配置中心" summary:"保存命名空间"`
 	Id        int64  `json:"id"`
-	ClusterId int64  `json:"clusterId" v:"required#集群 ID 不能为空"`
-	Name      string `json:"name" v:"required|max-length:128#命名空间不能为空|命名空间不能超过128个字符"`
-	Format    string `json:"format" d:"properties" v:"max-length:16#命名空间格式无效"`
+	ClusterId int64  `json:"clusterId" v:"required#config_center.cluster_id_required"`
+	Name      string `json:"name" v:"required|max-length:128#config_center.namespace_name_required|config_center.namespace_name_too_long"`
+	Format    string `json:"format" d:"properties" v:"max-length:16#config_center.namespace_format_invalid"`
 	IsPublic  bool   `json:"isPublic"`
 	Status    int    `json:"status" d:"1"`
-	Remark    string `json:"remark" v:"max-length:500#命名空间备注不能超过500个字符"`
+	Remark    string `json:"remark" v:"max-length:500#config_center.namespace_remark_too_long"`
 }
 
 type NamespaceSaveRes = IdRes
 
 type NamespaceDeleteReq struct {
 	g.Meta `path:"/namespaces/delete" method:"post" tags:"配置中心" summary:"删除命名空间"`
-	Id     int64 `json:"id" v:"required#命名空间 ID 不能为空"`
+	Id     int64 `json:"id" v:"required#config_center.namespace_id_required"`
 }
 
 type NamespaceDeleteRes = EmptyRes
@@ -195,7 +195,7 @@ type NamespaceLinkItem struct {
 
 type NamespaceLinkListReq struct {
 	g.Meta          `path:"/namespace-links" method:"get" tags:"配置中心" summary:"共享命名空间关联列表"`
-	TargetClusterId int64 `json:"targetClusterId" v:"required#目标集群 ID 不能为空"`
+	TargetClusterId int64 `json:"targetClusterId" v:"required#config_center.target_cluster_id_required"`
 }
 
 type NamespaceLinkListRes struct {
@@ -204,7 +204,7 @@ type NamespaceLinkListRes struct {
 
 type PublicNamespaceListReq struct {
 	g.Meta          `path:"/public-namespaces" method:"get" tags:"配置中心" summary:"可关联的公共命名空间"`
-	TargetClusterId int64 `json:"targetClusterId" v:"required#目标集群 ID 不能为空"`
+	TargetClusterId int64 `json:"targetClusterId" v:"required#config_center.target_cluster_id_required"`
 }
 
 type PublicNamespaceListRes struct {
@@ -214,9 +214,9 @@ type PublicNamespaceListRes struct {
 type NamespaceLinkSaveReq struct {
 	g.Meta            `path:"/namespace-links/save" method:"post" tags:"配置中心" summary:"保存共享命名空间关联"`
 	Id                int64  `json:"id"`
-	TargetClusterId   int64  `json:"targetClusterId" v:"required#目标集群 ID 不能为空"`
-	SourceNamespaceId int64  `json:"sourceNamespaceId" v:"required#源命名空间 ID 不能为空"`
-	NamespaceName     string `json:"namespaceName" v:"required|max-length:128#命名空间别名不能为空|命名空间别名不能超过128个字符"`
+	TargetClusterId   int64  `json:"targetClusterId" v:"required#config_center.target_cluster_id_required"`
+	SourceNamespaceId int64  `json:"sourceNamespaceId" v:"required#config_center.source_namespace_id_required"`
+	NamespaceName     string `json:"namespaceName" v:"required|max-length:128#config_center.namespace_alias_required|config_center.namespace_alias_too_long"`
 	Status            int    `json:"status" d:"1"`
 }
 
@@ -224,7 +224,7 @@ type NamespaceLinkSaveRes = IdRes
 
 type NamespaceLinkDeleteReq struct {
 	g.Meta `path:"/namespace-links/delete" method:"post" tags:"配置中心" summary:"删除共享命名空间关联"`
-	Id     int64 `json:"id" v:"required#关联 ID 不能为空"`
+	Id     int64 `json:"id" v:"required#config_center.link_id_required"`
 }
 
 type NamespaceLinkDeleteRes = EmptyRes
@@ -245,9 +245,9 @@ type ConfigItem struct {
 
 type ItemListReq struct {
 	g.Meta      `path:"/items" method:"get" tags:"配置中心" summary:"命名空间配置项列表"`
-	NamespaceId int64 `json:"namespaceId" v:"required#命名空间 ID 不能为空"`
-	Page        int   `json:"page" d:"1" v:"min:1"`
-	PageSize    int   `json:"pageSize" d:"20" v:"min:1|max:200"`
+	NamespaceId int64 `json:"namespaceId" v:"required#config_center.namespace_id_required"`
+	Page        int   `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize    int   `json:"pageSize" d:"20" v:"min:1|max:200#common.page_size_too_small|common.page_size_max_200"`
 }
 
 type ItemListRes struct {
@@ -258,31 +258,31 @@ type ItemListRes struct {
 type ItemSaveReq struct {
 	g.Meta      `path:"/items/save" method:"post" tags:"配置中心" summary:"保存配置项"`
 	Id          int64  `json:"id"`
-	NamespaceId int64  `json:"namespaceId" v:"required#命名空间 ID 不能为空"`
-	Key         string `json:"key" v:"required|max-length:256#配置键不能为空|配置键不能超过256个字符"`
-	Value       string `json:"value" v:"max-length:65536#配置值不能超过 64 KiB"`
-	ValueType   string `json:"valueType" d:"string" v:"max-length:16#配置值类型无效"`
+	NamespaceId int64  `json:"namespaceId" v:"required#config_center.namespace_id_required"`
+	Key         string `json:"key" v:"required|max-length:256#config_center.item_key_required|config_center.item_key_too_long"`
+	Value       string `json:"value" v:"max-length:65536#config_center.item_value_too_long"`
+	ValueType   string `json:"valueType" d:"string" v:"max-length:16#config_center.item_value_type_invalid"`
 	IsSecret    bool   `json:"isSecret"`
 	KeepSecret  bool   `json:"keepSecret"`
 	Status      int    `json:"status" d:"1"`
 	Sort        int    `json:"sort"`
-	Remark      string `json:"remark" v:"max-length:500#配置备注不能超过 500 个字符"`
+	Remark      string `json:"remark" v:"max-length:500#config_center.item_remark_too_long"`
 }
 
 type ItemSaveRes = IdRes
 
 type ItemDeleteReq struct {
 	g.Meta      `path:"/items/delete" method:"post" tags:"配置中心" summary:"删除配置项"`
-	NamespaceId int64   `json:"namespaceId" v:"required#命名空间 ID 不能为空"`
-	Ids         []int64 `json:"ids" v:"required|max-length:100#请选择要删除的配置项|单次批量操作最多支持100项"`
+	NamespaceId int64   `json:"namespaceId" v:"required#config_center.namespace_id_required"`
+	Ids         []int64 `json:"ids" v:"required|max-length:100#config_center.item_delete_select_required|common.batch_limit"`
 }
 
 type ItemDeleteRes = EmptyRes
 
 type ItemStatusReq struct {
 	g.Meta `path:"/items/status" method:"post" tags:"配置中心" summary:"修改配置项状态"`
-	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择配置项|单次批量操作最多支持100项"`
-	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#config_center.item_select_required|common.batch_limit"`
+	Status int     `json:"status" v:"required|in:1,2#common.status_required|common.status_invalid"`
 }
 
 type ItemStatusRes = EmptyRes
@@ -303,7 +303,7 @@ type ItemSyncTarget struct {
 
 type ItemSyncTargetListReq struct {
 	g.Meta            `path:"/items/sync-targets" method:"get" tags:"配置中心" summary:"配置项同步目标环境列表"`
-	SourceNamespaceId int64 `json:"sourceNamespaceId" v:"required#源命名空间 ID 不能为空"`
+	SourceNamespaceId int64 `json:"sourceNamespaceId" v:"required#config_center.source_namespace_id_required"`
 }
 
 type ItemSyncTargetListRes struct {
@@ -312,10 +312,10 @@ type ItemSyncTargetListRes struct {
 
 type ItemSyncReq struct {
 	g.Meta            `path:"/items/sync" method:"post" tags:"配置中心" summary:"同步配置项到其他环境草稿"`
-	SourceNamespaceId int64   `json:"sourceNamespaceId" v:"required#源命名空间 ID 不能为空"`
-	TargetClusterIds  []int64 `json:"targetClusterIds" v:"required|max-length:100#请选择目标环境|单次最多同步到100个目标环境"`
-	ItemIds           []int64 `json:"itemIds" v:"max-length:5000#单次最多同步5000个配置项" dc:"为空表示同步全部配置项；一个命名空间最多 5000 个配置项"`
-	Strategy          string  `json:"strategy" d:"cover" v:"in:cover,ignore#同步策略仅支持 cover 或 ignore"`
+	SourceNamespaceId int64   `json:"sourceNamespaceId" v:"required#config_center.source_namespace_id_required"`
+	TargetClusterIds  []int64 `json:"targetClusterIds" v:"required|max-length:100#config_center.sync_target_required|config_center.sync_target_limit"`
+	ItemIds           []int64 `json:"itemIds" v:"max-length:5000#config_center.sync_item_limit" dc:"为空表示同步全部配置项；一个命名空间最多 5000 个配置项"`
+	Strategy          string  `json:"strategy" d:"cover" v:"in:cover,ignore#config_center.sync_strategy_invalid"`
 }
 
 type ItemSyncRes struct {
@@ -324,17 +324,17 @@ type ItemSyncRes struct {
 }
 
 type ImportItem struct {
-	Key       string `json:"key" v:"max-length:256#配置键不能超过256个字符"`
-	Value     string `json:"value" v:"max-length:65536#配置值不能超过 64 KiB"`
-	ValueType string `json:"valueType" v:"max-length:16#配置值类型无效"`
+	Key       string `json:"key" v:"max-length:256#config_center.item_key_too_long"`
+	Value     string `json:"value" v:"max-length:65536#config_center.item_value_too_long"`
+	ValueType string `json:"valueType" v:"max-length:16#config_center.item_value_type_invalid"`
 	IsSecret  bool   `json:"isSecret"`
-	Remark    string `json:"remark" v:"max-length:500#配置备注不能超过 500 个字符"`
+	Remark    string `json:"remark" v:"max-length:500#config_center.item_remark_too_long"`
 }
 
 type ItemImportReq struct {
 	g.Meta      `path:"/items/import" method:"post" tags:"配置中心" summary:"导入配置项"`
-	NamespaceId int64        `json:"namespaceId" v:"required#命名空间 ID 不能为空"`
-	Items       []ImportItem `json:"items" v:"required|max-length:2000#导入内容不能为空|单次最多导入2000个配置项，请分批导入"`
+	NamespaceId int64        `json:"namespaceId" v:"required#config_center.namespace_id_required"`
+	Items       []ImportItem `json:"items" v:"required|max-length:2000#config_center.import_items_required|config_center.import_limit"`
 	Replace     bool         `json:"replace"`
 }
 
@@ -344,7 +344,7 @@ type ItemImportRes struct {
 
 type ItemExportReq struct {
 	g.Meta      `path:"/items/export" method:"get" tags:"配置中心" summary:"导出配置项"`
-	NamespaceId int64 `json:"namespaceId" v:"required#命名空间 ID 不能为空"`
+	NamespaceId int64 `json:"namespaceId" v:"required#config_center.namespace_id_required"`
 }
 
 type ItemExportRes struct {
@@ -367,9 +367,9 @@ type SearchItem struct {
 
 type SearchReq struct {
 	g.Meta   `path:"/search" method:"get" tags:"配置中心" summary:"跨命名空间搜索配置"`
-	Page     int    `json:"page" d:"1" v:"min:1"`
-	PageSize int    `json:"pageSize" d:"20" v:"min:1|max:200"`
-	Keyword  string `json:"keyword" v:"required|max-length:100#搜索关键字不能为空|搜索关键字不能超过100个字符"`
+	Page     int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize int    `json:"pageSize" d:"20" v:"min:1|max:200#common.page_size_too_small|common.page_size_max_200"`
+	Keyword  string `json:"keyword" v:"required|max-length:100#config_center.search_keyword_required|common.keyword_too_long"`
 	AppId    int64  `json:"appId"`
 }
 
@@ -379,7 +379,7 @@ type SearchRes struct {
 }
 
 type GrayRule struct {
-	IPs    []string            `json:"ips" v:"max-length:200|foreach|length:0,64#灰度 IP 最多200个||灰度 IP 不能超过64个字符"`
+	IPs    []string            `json:"ips" v:"max-length:200|foreach|length:0,64#config_center.gray_ip_limit||config_center.gray_ip_too_long"`
 	Labels map[string][]string `json:"labels"`
 }
 
@@ -410,13 +410,13 @@ type ReleaseItem struct {
 
 type ReleaseListReq struct {
 	g.Meta        `path:"/releases" method:"get" tags:"配置中心" summary:"发布记录列表"`
-	Page          int    `json:"page" d:"1" v:"min:1"`
-	PageSize      int    `json:"pageSize" d:"20" v:"min:1|max:200"`
+	Page          int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize      int    `json:"pageSize" d:"20" v:"min:1|max:200#common.page_size_too_small|common.page_size_max_200"`
 	AppId         int64  `json:"appId"`
 	EnvironmentId int64  `json:"environmentId"`
 	NamespaceId   int64  `json:"namespaceId"`
-	Status        string `json:"status" v:"max-length:16#发布状态无效"`
-	ReleaseType   string `json:"releaseType" v:"max-length:16#发布类型无效"`
+	Status        string `json:"status" v:"max-length:16#config_center.release_status_invalid"`
+	ReleaseType   string `json:"releaseType" v:"max-length:16#config_center.release_type_invalid"`
 }
 
 type ReleaseListRes struct {
@@ -427,7 +427,7 @@ type ReleaseListRes struct {
 
 type ReleaseDetailReq struct {
 	g.Meta `path:"/releases/detail" method:"get" tags:"配置中心" summary:"发布详情与差异"`
-	Id     int64 `json:"id" v:"required#发布 ID 不能为空"`
+	Id     int64 `json:"id" v:"required#config_center.release_id_required"`
 }
 
 type ReleaseDiffItem struct {
@@ -446,11 +446,11 @@ type ReleaseDetailRes struct {
 
 type PublishReq struct {
 	g.Meta               `path:"/releases/publish" method:"post" tags:"配置中心" summary:"提交发布"`
-	NamespaceId          int64    `json:"namespaceId" v:"required#命名空间 ID 不能为空"`
+	NamespaceId          int64    `json:"namespaceId" v:"required#config_center.namespace_id_required"`
 	ExpectedDraftVersion int64    `json:"expectedDraftVersion"`
-	Title                string   `json:"title" v:"required|max-length:128#发布标题不能为空|发布标题不能超过 128 个字符"`
-	Comment              string   `json:"comment" v:"max-length:1000#发布说明不能超过 1000 个字符"`
-	ReleaseType          string   `json:"releaseType" d:"normal" v:"max-length:16#发布类型仅支持 normal 或 gray"`
+	Title                string   `json:"title" v:"required|max-length:128#config_center.release_title_required|config_center.release_title_too_long"`
+	Comment              string   `json:"comment" v:"max-length:1000#config_center.release_comment_too_long"`
+	ReleaseType          string   `json:"releaseType" d:"normal" v:"max-length:16#config_center.release_type_unsupported"`
 	GrayRule             GrayRule `json:"grayRule"`
 }
 
@@ -461,25 +461,25 @@ type PublishRes struct {
 
 type ReviewReq struct {
 	g.Meta    `path:"/releases/review" method:"post" tags:"配置中心" summary:"审批发布"`
-	ReleaseId int64  `json:"releaseId" v:"required#发布 ID 不能为空"`
+	ReleaseId int64  `json:"releaseId" v:"required#config_center.release_id_required"`
 	Approve   bool   `json:"approve"`
-	Comment   string `json:"comment" v:"max-length:1000#审批意见不能超过 1000 个字符"`
+	Comment   string `json:"comment" v:"max-length:1000#config_center.review_comment_too_long"`
 }
 
 type ReviewRes = EmptyRes
 
 type RollbackReq struct {
 	g.Meta    `path:"/releases/rollback" method:"post" tags:"配置中心" summary:"回滚发布版本"`
-	ReleaseId int64  `json:"releaseId" v:"required#发布 ID 不能为空"`
-	Title     string `json:"title" v:"max-length:128#发布标题不能超过 128 个字符"`
-	Comment   string `json:"comment" v:"max-length:1000#发布说明不能超过 1000 个字符"`
+	ReleaseId int64  `json:"releaseId" v:"required#config_center.release_id_required"`
+	Title     string `json:"title" v:"max-length:128#config_center.release_title_too_long"`
+	Comment   string `json:"comment" v:"max-length:1000#config_center.release_comment_too_long"`
 }
 
 type RollbackRes = PublishRes
 
 type StopGrayReq struct {
 	g.Meta    `path:"/releases/gray/stop" method:"post" tags:"配置中心" summary:"停止灰度发布"`
-	ReleaseId int64 `json:"releaseId" v:"required#发布 ID 不能为空"`
+	ReleaseId int64 `json:"releaseId" v:"required#config_center.release_id_required"`
 }
 
 type StopGrayRes = EmptyRes
@@ -501,11 +501,11 @@ type InstanceItem struct {
 
 type InstanceListReq struct {
 	g.Meta        `path:"/instances" method:"get" tags:"配置中心" summary:"客户端实例列表"`
-	Page          int    `json:"page" d:"1" v:"min:1"`
-	PageSize      int    `json:"pageSize" d:"20" v:"min:1|max:200"`
+	Page          int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize      int    `json:"pageSize" d:"20" v:"min:1|max:200#common.page_size_too_small|common.page_size_max_200"`
 	AppId         int64  `json:"appId"`
 	EnvironmentId int64  `json:"environmentId"`
-	Keyword       string `json:"keyword" v:"max-length:100#搜索关键字不能超过100个字符"`
+	Keyword       string `json:"keyword" v:"max-length:100#common.keyword_too_long"`
 }
 
 type InstanceListRes struct {

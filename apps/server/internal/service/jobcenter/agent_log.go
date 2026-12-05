@@ -10,6 +10,7 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 
 	"vogo/internal/dao"
+	"vogo/internal/i18n"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
@@ -79,7 +80,7 @@ func appendAgentLogChunkTx(
 ) (bool, error) {
 	loggedAt, err := protocolTime(chunk.CreatedAt)
 	if err != nil {
-		return false, inputError("日志时间无效")
+		return false, inputError("job.log_time_invalid")
 	}
 	count, err := tx.Model(dao.JobExecution.Table()).Ctx(ctx).
 		Where(do.JobExecution{Id: chunk.ExecutionId, TenantId: identity.TenantId, JobId: chunk.JobId}).Count()
@@ -87,7 +88,7 @@ func appendAgentLogChunkTx(
 		return false, err
 	}
 	if count == 0 {
-		return false, businessError("日志关联的执行记录不存在")
+		return false, businessError("job.log_execution_not_found")
 	}
 	charge := attemptLogChargeBytes(chunk.Content)
 	attempt, err := chargeAttemptLogBytesTx(ctx, tx, identity, chunk, charge)
@@ -140,7 +141,7 @@ func appendUnchargedAttemptLogTx(
 		return false, err
 	}
 	if attempt.Id == 0 {
-		return false, businessErrorf("执行尝试 %d 的租约已失效", chunk.AttemptId)
+		return false, businessError("job.attempt_lease_invalid", i18n.Params{"attemptId": chunk.AttemptId})
 	}
 	if err := checkAttemptLogAppendable(attempt, chunk.AttemptId, terminalGrace); err != nil {
 		return false, err
@@ -155,7 +156,7 @@ func appendUnchargedAttemptLogTx(
 
 func checkAttemptLogAppendable(attempt entity.JobExecutionAttempt, attemptId int64, terminalGrace time.Duration) error {
 	if !canAppendAttemptLog(attempt, time.Now().UTC(), terminalGrace) {
-		return businessErrorf("执行尝试 %d 的租约已失效或状态不允许追加日志", attemptId)
+		return businessError("job.attempt_log_append_rejected", i18n.Params{"attemptId": attemptId})
 	}
 	return nil
 }

@@ -18,13 +18,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gorilla/websocket"
 	"golang.org/x/net/netutil"
 
 	"vogo/internal/consts"
+	"vogo/internal/inputerror"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/security/agentsecret"
 	"vogo/internal/security/safelog"
@@ -282,7 +282,7 @@ func (s *Service) ConnectionSnapshots(ctx context.Context, tenantID string) ([]a
 		return nil, err
 	}
 	if scope.Scope != systemservice.DataScopeAll {
-		return nil, gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "该操作仅允许全数据范围用户执行")
+		return nil, inputerror.New(consts.CodeNoPermission, "agent.all_data_scope_required")
 	}
 	return s.Snapshots(tenantID), nil
 }
@@ -492,7 +492,7 @@ func (s *Service) readLoop(ctx context.Context, current *connection, provider Pr
 			return
 		}
 		if messageType != websocket.TextMessage {
-			protocolErr := publicInputError("只支持文本 JSON 消息")
+			protocolErr := publicInputError("agent.message_text_json_only")
 			logAgentConnectionFailure(ctx, current, "protocol_rejected", "binary", protocolErr, false)
 			if enqueueErr := current.enqueue(agentmodel.Envelope{
 				ID: randomID(), Type: "protocol.error", Error: safeWireError(protocolErr),
@@ -611,7 +611,7 @@ func (s *Service) reauthenticate(ctx context.Context, provider Provider, identit
 		return err
 	}
 	if s.certificateStateVerifier == nil {
-		return publicAuthError("Agent 客户端证书校验器未配置")
+		return publicAuthError("agent.certificate_verifier_missing")
 	}
 	return s.certificateStateVerifier(ctx, identity)
 }
@@ -652,13 +652,13 @@ func decodeEnvelope(raw []byte) (agentmodel.Envelope, error, error) {
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&envelope); err != nil {
-		return envelope, err, publicInputError("消息 Envelope 格式无效")
+		return envelope, err, publicInputError("agent.envelope_invalid")
 	}
 	if err := decoder.Decode(&struct{}{}); err != io.EOF {
 		if err == nil {
 			err = errors.New("multiple JSON objects")
 		}
-		return envelope, err, publicInputError("消息 Envelope 只能包含一个 JSON 对象")
+		return envelope, err, publicInputError("agent.envelope_multiple_objects")
 	}
 	return envelope, nil, nil
 }

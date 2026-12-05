@@ -63,7 +63,7 @@ func EnsureTenantUserEmailsTx(ctx context.Context, tx gdb.TX, tenantID string, r
 	}
 	for _, receiver := range receivers {
 		if _, ok := enabled[Normalize(receiver)]; !ok {
-			return inputerror.Invalid("邮件接收人必须是本租户启用用户的邮箱")
+			return inputerror.Invalid("notification.alert_email_receiver_invalid")
 		}
 	}
 	return nil

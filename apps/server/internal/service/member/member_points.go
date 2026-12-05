@@ -27,7 +27,7 @@ var memberPointsRequestID = regexp.MustCompile(`^[A-Za-z0-9_-]{16,64}$`)
 // The request key is tenant-wide, including requests targeting different members.
 func (s *sMember) AdjustPoints(ctx context.Context, req *model.MemberPointsAdjustInput) (*model.MemberPointsAdjustOutput, error) {
 	if req == nil || !memberPointsRequestID.MatchString(req.RequestID) || req.MemberId <= 0 || req.Points == 0 || strings.TrimSpace(req.Reason) == "" || utf8.RuneCountInString(req.Reason) > 255 {
-		return nil, membermenu.MemberOperationInputError("请填写有效的积分调整参数和请求标识")
+		return nil, membermenu.MemberOperationInputError("member.points_adjust_invalid")
 	}
 	tenantID, actor := bizctx.TenantIDOrDefault(ctx), bizctx.UserID(ctx)
 	var output model.MemberPointsAdjustOutput
@@ -54,7 +54,7 @@ func (s *sMember) AdjustPoints(ctx context.Context, req *model.MemberPointsAdjus
 		}
 		if previous.Id != 0 {
 			if previous.MemberId != req.MemberId || previous.Points != req.Points || previous.Reason != req.Reason || previous.CreatedBy != actor || previous.ChangeType != "adjust" {
-				return membermenu.MemberOperationInputError("请求标识已用于其他积分调整，请核对原请求")
+				return membermenu.MemberOperationInputError("member.points_request_reused")
 			}
 			output = model.MemberPointsAdjustOutput{LogID: previous.Id, Balance: previous.Balance}
 			return nil
@@ -64,11 +64,11 @@ func (s *sMember) AdjustPoints(ctx context.Context, req *model.MemberPointsAdjus
 			return err
 		}
 		if current.IsEmpty() {
-			return membermenu.MemberOperationInputError("会员不存在")
+			return membermenu.MemberOperationInputError("member.not_found")
 		}
 		balance := current["points"].Int64()
 		if (req.Points < 0 && req.Points < -balance) || (req.Points > 0 && balance > math.MaxInt64-req.Points) {
-			return membermenu.MemberOperationInputError("积分余额不足或超过允许范围")
+			return membermenu.MemberOperationInputError("member.points_adjust_out_of_range")
 		}
 		result, err := tx.ExecContext(ctx, memberAdjustPointsUpdateSQL(), req.Points, actor, nowString(), req.MemberId, tenantID)
 		if err != nil {
@@ -79,7 +79,7 @@ func (s *sMember) AdjustPoints(ctx context.Context, req *model.MemberPointsAdjus
 			return err
 		}
 		if affected != 1 {
-			return membermenu.MemberOperationInputError("会员积分已变化，请重试")
+			return membermenu.MemberOperationInputError("member.points_changed")
 		}
 		output = model.MemberPointsAdjustOutput{LogID: utility.GenID(), Balance: balance + req.Points}
 		_, err = dao.TenantMemberPointsLog.Ctx(ctx).TX(tx).Data(do.TenantMemberPointsLog{

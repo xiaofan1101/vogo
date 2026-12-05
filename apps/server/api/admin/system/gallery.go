@@ -8,11 +8,11 @@ import (
 // GalleryListReq 图库图片列表；source 为 platform 时列出平台内置图片，租户只能查看
 type GalleryListReq struct {
 	g.Meta   `path:"/list" method:"get" tags:"图库管理" summary:"获取图库图片列表" transaction:"service"`
-	Source   string `json:"source" v:"in:tenant,platform#图片来源无效"`
-	Name     string `json:"name" v:"max-length:64#图片名称不能超过64个字符"`
-	Status   int    `json:"status" v:"in:0,1,2#状态值无效"`
-	Page     int    `json:"page" d:"1" v:"min:1"`
-	PageSize int    `json:"pageSize" d:"20" v:"min:1|max:100"`
+	Source   string `json:"source" v:"in:tenant,platform#gallery.source_invalid"`
+	Name     string `json:"name" v:"max-length:64#gallery.name_too_long"`
+	Status   int    `json:"status" v:"in:0,1,2#common.status_invalid"`
+	Page     int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize int    `json:"pageSize" d:"20" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
 }
 
 // GalleryItem 图库图片；url 是临时访问地址，expiresAt 是它的失效时间（秒级时间戳）
@@ -37,10 +37,10 @@ type GalleryListRes struct {
 // GalleryCreateReq 上传一张图库图片：jpg、png、webp、gif，不超过 50 MB
 type GalleryCreateReq struct {
 	g.Meta `path:"/create" method:"post" tags:"图库管理" summary:"上传图库图片" transaction:"service"`
-	File   *ghttp.UploadFile `json:"file" type:"file" v:"required#请选择要上传的图片" dc:"jpg、png、webp、gif 图片，不超过 50 MB"`
-	Name   string            `json:"name" v:"required|max-length:64#图片名称不能为空|图片名称不能超过64个字符"`
-	Sort   int               `json:"sort" d:"0" v:"between:0,9999#排序必须在 0 到 9999 之间"`
-	Status int               `json:"status" d:"1" v:"in:1,2#状态值无效"`
+	File   *ghttp.UploadFile `json:"file" type:"file" v:"required#gallery.upload_required" dc:"jpg、png、webp、gif 图片，不超过 50 MB"`
+	Name   string            `json:"name" v:"required|max-length:64#gallery.name_required|gallery.name_too_long"`
+	Sort   int               `json:"sort" d:"0" v:"between:0,9999#gallery.sort_out_of_range"`
+	Status int               `json:"status" d:"1" v:"in:1,2#common.status_invalid"`
 }
 
 // GalleryCreateRes 上传图库图片响应
@@ -51,10 +51,10 @@ type GalleryCreateRes struct {
 // GalleryUpdateReq 修改本租户图片的名称、排序和状态
 type GalleryUpdateReq struct {
 	g.Meta `path:"/update" method:"post" tags:"图库管理" summary:"修改图库图片" transaction:"service"`
-	Id     int64  `json:"id" v:"required|min:1#请选择图片|请选择图片"`
-	Name   string `json:"name" v:"required|max-length:64#图片名称不能为空|图片名称不能超过64个字符"`
-	Sort   int    `json:"sort" d:"0" v:"between:0,9999#排序必须在 0 到 9999 之间"`
-	Status int    `json:"status" d:"1" v:"in:1,2#状态值无效"`
+	Id     int64  `json:"id" v:"required|min:1#gallery.image_required|gallery.image_required"`
+	Name   string `json:"name" v:"required|max-length:64#gallery.name_required|gallery.name_too_long"`
+	Sort   int    `json:"sort" d:"0" v:"between:0,9999#gallery.sort_out_of_range"`
+	Status int    `json:"status" d:"1" v:"in:1,2#common.status_invalid"`
 }
 
 // GalleryUpdateRes 修改图库图片响应
@@ -63,7 +63,7 @@ type GalleryUpdateRes struct{}
 // GalleryDeleteReq 从图库移除本租户的图片，图片文件仍保留在文件管理中
 type GalleryDeleteReq struct {
 	g.Meta `path:"/delete" method:"post" tags:"图库管理" summary:"删除图库图片" transaction:"service"`
-	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择要删除的图片|单次批量操作最多支持 100 项"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#gallery.delete_required|common.batch_limit"`
 }
 
 // GalleryDeleteRes 删除图库图片响应

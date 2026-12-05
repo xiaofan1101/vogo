@@ -7,7 +7,6 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/consts"
@@ -46,7 +45,7 @@ func (s *sCms) PortalSiteForHost(ctx context.Context, host string) (*model.Tenan
 		return site, nil
 	}
 	if _, ok := inputerror.ClientMessage(err); ok {
-		return nil, gerror.WrapCode(gcode.CodeNotFound, err, "门户站点不存在")
+		return nil, inputerror.New(gcode.CodeNotFound.Code(), "content.portal_site_not_found")
 	}
 	return nil, err
 }

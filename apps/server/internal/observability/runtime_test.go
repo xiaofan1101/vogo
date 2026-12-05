@@ -6,9 +6,11 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
+	"vogo/internal/i18n"
 
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/trace"
@@ -80,7 +82,7 @@ func TestApplySwapsTheMetricsTokenWithoutRebinding(t *testing.T) {
 		t.Fatalf("带正确令牌 GET /metrics = %d, want 200", got)
 	}
 	status := r.status()
-	if !status.Metrics.Running || status.Metrics.Address != address || !status.Metrics.TokenRequired || status.Metrics.Error != "" {
+	if !status.Metrics.Running || status.Metrics.Address != address || !status.Metrics.TokenRequired || status.Metrics.Error.Key != "" {
 		t.Fatalf("status = %+v", status.Metrics)
 	}
 }
@@ -105,9 +107,12 @@ func TestApplyMovesTheEndpointAndKeepsTheOldOneWhenTheNewAddressIsTaken(t *testi
 	if got := metricsStatus(t, first, ""); got != http.StatusOK {
 		t.Fatalf("新地址失败后原端点 GET /metrics = %d, want 200", got)
 	}
+	// 状态里的原因是待翻译的编码，带着失败的地址；英文界面看到的是英文。
 	status := r.status()
-	if status.Metrics.Address != first || !strings.Contains(status.Metrics.Error, "监听") {
-		t.Fatalf("status = %+v, want the old address and the listen error", status.Metrics)
+	english := i18n.Text(i18n.EnUS, status.Metrics.Error.Key, status.Metrics.Error.Params)
+	if status.Metrics.Address != first || status.Metrics.Error.Key != "observability.metrics_listen_failed" ||
+		!strings.Contains(english, occupied.Addr().String()) || regexp.MustCompile(`\p{Han}`).MatchString(english) {
+		t.Fatalf("status = %+v, want the old address and the raw listen error", status.Metrics)
 	}
 
 	second := freeAddress(t)
@@ -120,7 +125,7 @@ func TestApplyMovesTheEndpointAndKeepsTheOldOneWhenTheNewAddressIsTaken(t *testi
 	if got := metricsStatus(t, first, ""); got != 0 {
 		t.Fatalf("换地址后旧地址仍有响应 %d", got)
 	}
-	if status := r.status(); status.Metrics.Address != second || status.Metrics.Error != "" {
+	if status := r.status(); status.Metrics.Address != second || status.Metrics.Error.Key != "" {
 		t.Fatalf("status = %+v", status.Metrics)
 	}
 }

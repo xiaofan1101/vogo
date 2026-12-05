@@ -8,6 +8,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	v1 "vogo/api/admin/system"
+	"vogo/internal/inputerror"
 )
 
 // 接口允许的长度不能超过数据库字段，否则超长输入会变成数据库错误而不是明确的提示。
@@ -41,8 +42,14 @@ func TestRequestLengthsMatchTheDatabaseColumns(t *testing.T) {
 		"post code":         &v1.PostEditReq{Status: 1, Name: "a", Code: long(65)},
 		"dept name":         &v1.DeptEditReq{Status: 1, Name: long(65)},
 	} {
-		if err := g.Validator().Data(req).Run(context.Background()); err == nil || !strings.Contains(err.Error(), "不能超过") {
-			t.Errorf("%s longer than the database column must be rejected with a length message, got %v", name, err)
+		// 校验标签写的是编码，按返回给调用方的方式渲染成默认语言的提示再判断。
+		err := g.Validator().Data(req).Run(context.Background())
+		if err == nil {
+			t.Errorf("%s longer than the database column must be rejected", name)
+			continue
+		}
+		if _, message, _ := inputerror.ClientText(context.Background(), err); !strings.Contains(message, "不能超过") {
+			t.Errorf("%s longer than the database column must be rejected with a length message, got %q", name, message)
 		}
 	}
 }

@@ -61,7 +61,7 @@ func TestMemberSMSRulesConfigurationPostgres(t *testing.T) {
 			return err
 		}
 		for _, limits := range [][3]int{{0, 5, 60}, {31, 5, 60}, {5, 0, 60}, {5, 11, 60}, {5, 5, 29}, {5, 5, 301}} {
-			if err = MemberAuth().SMSSave(ctx, memberSMSRulesInput(t, limits[0], limits[1], limits[2])); err == nil || err.Error() != "invalid_sms_config" {
+			if err = MemberAuth().SMSSave(ctx, memberSMSRulesInput(t, limits[0], limits[1], limits[2])); err == nil || !hasErrorKey(err, "member_auth.invalid_sms_config") {
 				return fmt.Errorf("out-of-range SMS rules accepted: %v, %v", limits, err)
 			}
 		}
@@ -76,7 +76,7 @@ func TestMemberSMSRulesConfigurationPostgres(t *testing.T) {
 		if err = assertMemberSMSRules(t, config, 2, 7, 90); err != nil {
 			return err
 		}
-		if err = MemberAuth().SMSSave(ctx, input); err == nil || err.Error() != "config_changed" {
+		if err = MemberAuth().SMSSave(ctx, input); err == nil || !hasErrorKey(err, "member_auth.config_changed") {
 			return fmt.Errorf("stale configuration overwrote the saved SMS rules")
 		}
 		input.Version = config.Version
@@ -174,7 +174,7 @@ func TestMemberSMSRulesControlSendVerifyAndExpiryPostgres(t *testing.T) {
 			return fmt.Errorf("idempotent send did not keep the remaining configured cooldown")
 		}
 		input.RequestID, _ = memberoauth.Random()
-		if _, err = MemberAuth().smsSend(ctx, input, send); err == nil || err.Error() != "sms_rate_limited" {
+		if _, err = MemberAuth().smsSend(ctx, input, send); err == nil || !hasErrorKey(err, "member_auth.sms_rate_limited") {
 			return fmt.Errorf("configured 90-second cooldown allowed a send after 70 seconds")
 		}
 		if err = age(result.ChallengeID, 95); err != nil {

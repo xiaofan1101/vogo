@@ -67,7 +67,7 @@ func (s *Service) ExecutionShardAttempts(ctx context.Context, input jobmodel.Exe
 		return nil, err
 	}
 	if shards == 0 {
-		return nil, permissionError("执行分片不存在或无权访问")
+		return nil, permissionError("job.shard_not_found_or_forbidden")
 	}
 	page, pageSize := executionShardAttemptPage(input.PageInput)
 	model := dao.JobExecutionAttempt.Ctx(ctx).As("a").Where("a.tenant_id", tenantId).Where("a.execution_id", input.ExecutionId).

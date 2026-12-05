@@ -14,6 +14,7 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
+	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -106,10 +107,10 @@ func (s *Service) Publish(ctx context.Context, in model.ConfigCenterPublishInput
 		releaseType = "normal"
 	}
 	if releaseType != "normal" && releaseType != "gray" {
-		return 0, "", configCenterError("发布类型仅支持 normal 或 gray")
+		return 0, "", configCenterError("config_center.release_type_unsupported")
 	}
 	if strings.TrimSpace(in.Title) == "" {
-		return 0, "", configCenterError("发布标题不能为空")
+		return 0, "", configCenterError("config_center.release_title_required")
 	}
 	if err := validateConfigCenterReleaseText(strings.TrimSpace(in.Title), strings.TrimSpace(in.Comment)); err != nil {
 		return 0, "", err
@@ -119,7 +120,7 @@ func (s *Service) Publish(ctx context.Context, in model.ConfigCenterPublishInput
 		return 0, "", err
 	}
 	if releaseType == "gray" && len(grayRule.IPs) == 0 && len(grayRule.Labels) == 0 {
-		return 0, "", configCenterError("灰度发布必须配置 IP 或标签规则")
+		return 0, "", configCenterError("config_center.gray_rule_required")
 	}
 
 	var releaseID int64
@@ -132,10 +133,10 @@ func (s *Service) Publish(ctx context.Context, in model.ConfigCenterPublishInput
 			return scopeErr
 		}
 		if scope.DraftVersion != in.ExpectedDraftVersion {
-			return configCenterError("草稿已被其他用户修改，请刷新后重新发布")
+			return configCenterError("config_center.draft_changed")
 		}
 		if releaseType == "gray" && scope.CurrentReleaseId == 0 {
-			return configCenterError("首次发布必须使用全量发布")
+			return configCenterError("config_center.first_release_must_be_normal")
 		}
 		if err := ensureNoPendingReleaseTx(ctx, tx, tenantID, in.NamespaceId); err != nil {
 			return err
@@ -150,7 +151,7 @@ func (s *Service) Publish(ctx context.Context, in model.ConfigCenterPublishInput
 		}
 		baseReleaseID := scope.CurrentReleaseId
 		if baseReleaseID == 0 && len(snapshot) == 0 {
-			return configCenterError("当前没有可发布的配置")
+			return configCenterError("config_center.nothing_to_publish")
 		}
 		if err := ensureReleaseChangesContentTx(ctx, tx, tenantID, scope, releaseType, checksum, grayRule); err != nil {
 			return err
@@ -183,7 +184,7 @@ func (s *Service) Publish(ctx context.Context, in model.ConfigCenterPublishInput
 }
 
 func (s *Service) Review(ctx context.Context, in model.ConfigCenterReviewInput) error {
-	if err := validateConfigCenterTextLength("审批意见", strings.TrimSpace(in.Comment), configReleaseCommentMaxChars); err != nil {
+	if err := validateConfigCenterTextLength("config_center.review_comment_too_long", strings.TrimSpace(in.Comment), configReleaseCommentMaxChars); err != nil {
 		return err
 	}
 	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
@@ -194,10 +195,10 @@ func (s *Service) Review(ctx context.Context, in model.ConfigCenterReviewInput) 
 			return err
 		}
 		if release.Status != "pending" {
-			return configCenterError("该发布申请已处理")
+			return configCenterError("config_center.release_already_reviewed")
 		}
 		if release.RequestedBy == reviewerID {
-			return configCenterPermissionError("发布申请人不能审批自己的申请")
+			return configCenterPermissionError("config_center.release_self_review")
 		}
 		now := gtime.Now()
 		if !in.Approve {
@@ -233,10 +234,10 @@ func (s *Service) Rollback(ctx context.Context, in model.ConfigCenterRollbackInp
 			return err
 		}
 		if target.Status != "published" && target.Status != "stopped" {
-			return configCenterError("只能回滚到已发布的版本")
+			return configCenterError("config_center.rollback_target_not_published")
 		}
 		if target.ReleaseType == "gray" {
-			return configCenterError("灰度版本不能作为回滚目标")
+			return configCenterError("config_center.rollback_target_gray")
 		}
 		scope, err := loadConfigCenterReleaseScopeTx(ctx, tx, tenantID, target.NamespaceId, true)
 		if err != nil {
@@ -295,7 +296,7 @@ func (s *Service) StopGrayRelease(ctx context.Context, releaseID int64) error {
 			return err
 		}
 		if release.ReleaseType != "gray" || release.Status != "published" {
-			return configCenterError("该发布不是生效中的灰度版本")
+			return configCenterError("config_center.gray_release_not_active")
 		}
 		scope, err := loadConfigCenterReleaseScopeTx(ctx, tx, tenantID, release.NamespaceId, true)
 		if err != nil {
@@ -360,7 +361,7 @@ func loadConfigCenterReleaseRow(ctx context.Context, tenantID string, releaseID 
 		return row, err
 	}
 	if row.Id == 0 {
-		return row, configCenterError("发布记录不存在")
+		return row, configCenterError("config_center.release_not_found")
 	}
 	return row, nil
 }
@@ -375,7 +376,7 @@ func loadConfigCenterReleaseScopeTx(ctx context.Context, tx gdb.TX, tenantID str
 		return configCenterReleaseScope{}, err
 	}
 	if namespace.Id == 0 {
-		return configCenterReleaseScope{}, configCenterError("命名空间不存在")
+		return configCenterReleaseScope{}, configCenterError("config_center.namespace_not_found")
 	}
 	var scope configCenterReleaseScope
 	err := tx.Model(dao.ConfigNamespace.Table()).As("n").
@@ -387,7 +388,7 @@ func loadConfigCenterReleaseScopeTx(ctx context.Context, tx gdb.TX, tenantID str
 		return scope, err
 	}
 	if scope.NamespaceId == 0 {
-		return scope, configCenterError("命名空间所属环境不存在")
+		return scope, configCenterError("config_center.namespace_environment_not_found")
 	}
 	return scope, nil
 }
@@ -402,7 +403,7 @@ func loadReleaseTx(ctx context.Context, tx gdb.TX, tenantID string, releaseID in
 		return release, err
 	}
 	if release.Id == 0 {
-		return release, configCenterError("发布记录不存在")
+		return release, configCenterError("config_center.release_not_found")
 	}
 	return release, nil
 }
@@ -413,7 +414,7 @@ func ensureNoPendingReleaseTx(ctx context.Context, tx gdb.TX, tenantID string, n
 		return err
 	}
 	if count > 0 {
-		return configCenterError("该命名空间已有待审批的发布申请")
+		return configCenterError("config_center.release_pending_exists")
 	}
 	return nil
 }
@@ -465,7 +466,7 @@ func activateReleaseTx(ctx context.Context, tx gdb.TX, tenantID string, release 
 		return err
 	}
 	if affected, _ := result.RowsAffected(); affected == 0 {
-		return configCenterError("发布状态已变化，请刷新后重试")
+		return configCenterError("config_center.release_status_changed")
 	}
 
 	namespaceUpdate := do.ConfigNamespace{UpdatedBy: actorID}
@@ -597,7 +598,7 @@ func normalizeGrayRule(rule model.ConfigCenterGrayRule) (configCenterGrayRule, e
 	for key, values := range rule.Labels {
 		key = strings.TrimSpace(key)
 		if key == "" {
-			return normalized, configCenterError("灰度标签名不能为空")
+			return normalized, configCenterError("config_center.gray_label_required")
 		}
 		merged[key] = append(merged[key], values...)
 	}
@@ -611,7 +612,7 @@ func normalizeGrayRule(rule model.ConfigCenterGrayRule) (configCenterGrayRule, e
 		return normalized, err
 	}
 	if len(raw) > configGrayRuleMaxBytes {
-		return normalized, configCenterError(fmt.Sprintf("灰度规则不能超过 %d KiB，当前 %d 字节", configGrayRuleMaxBytes>>10, len(raw)))
+		return normalized, configCenterError("config_center.gray_rule_too_large", i18n.Params{"max": configGrayRuleMaxBytes >> 10, "size": len(raw)})
 	}
 	return normalized, nil
 }
@@ -661,9 +662,9 @@ func ensureReleaseChangesContentTx(ctx context.Context, tx gdb.TX, tenantID stri
 	endsActiveGray := releaseType != "gray" && scope.CurrentGrayId > 0
 	if current.Id > 0 && current.Checksum == checksum && !endsActiveGray {
 		if releaseType == "rollback" {
-			return configCenterError("目标版本的内容与当前生效版本相同")
+			return configCenterError("config_center.rollback_unchanged")
 		}
-		return configCenterError("当前没有待发布的配置变更")
+		return configCenterError("config_center.no_draft_changes")
 	}
 	if releaseType != "gray" || scope.CurrentGrayId == 0 {
 		return nil
@@ -680,7 +681,7 @@ func ensureReleaseChangesContentTx(ctx context.Context, tx gdb.TX, tenantID stri
 		return err
 	}
 	if slices.Equal(currentRule.IPs, grayRule.IPs) && maps.EqualFunc(currentRule.Labels, grayRule.Labels, slices.Equal) {
-		return configCenterError("灰度内容和规则与当前灰度版本相同")
+		return configCenterError("config_center.gray_unchanged")
 	}
 	return nil
 }

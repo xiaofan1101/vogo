@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
@@ -18,6 +17,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -196,7 +196,7 @@ func (s *sIdentitySource) PasswordLogin(ctx context.Context, id int64, username,
 	if errors.As(err, &unavailable) {
 		// 目录不可用、超时只留记录，不计入失败锁定，不能让输对密码的人被锁。
 		g.Log().Warningf(ctx, "企业目录密码登录时目录不可用 source=%d error=%s", id, safelog.DiagnosticError(unavailable.cause))
-		if recordErr := LoginLog().Record(ctx, source.TenantId, UnresolvedLoginUserId, name, false, identityUnavailableMessage); recordErr != nil {
+		if recordErr := LoginLog().Record(ctx, source.TenantId, UnresolvedLoginUserId, name, false, identityUnavailableKey); recordErr != nil {
 			g.Log().Warningf(ctx, "写入登录日志失败 source=%d error=%s", id, safelog.DiagnosticError(recordErr))
 		}
 		return nil, directory.ErrUnavailable
@@ -208,11 +208,11 @@ func (s *sIdentitySource) PasswordLogin(ctx context.Context, id int64, username,
 	return completeIdentityLogin(ctx, source, cfg, user)
 }
 
-// identityLoginFailureMessage 企业身份验证失败时写入登录日志的说明。
-const identityLoginFailureMessage = "企业身份验证失败"
+// identityLoginFailureKey 企业身份验证失败时写入登录日志的说明。
+const identityLoginFailureKey = "auth.identity_login_failed"
 
-// identityUnavailableMessage 企业目录不可用导致登录失败时写入登录日志的说明，不计入失败锁定。
-const identityUnavailableMessage = "企业身份源暂时不可用"
+// identityUnavailableKey 企业目录不可用导致登录失败时写入登录日志的说明，不计入失败锁定。
+const identityUnavailableKey = "auth.identity_unavailable"
 
 // identityDirectoryUnavailableError 询问企业目录时的非凭据错误（连接失败、超时等），不计入失败锁定。
 type identityDirectoryUnavailableError struct{ cause error }
@@ -249,7 +249,7 @@ func identityPasswordAuthenticate(ctx context.Context, source entity.AdminIdenti
 	if !errors.Is(err, directory.ErrCredentials) {
 		return directory.User{}, recordName, &identityDirectoryUnavailableError{cause: err}
 	}
-	if recordErr := LoginLog().Record(ctx, source.TenantId, UnresolvedLoginUserId, recordName, false, identityLoginFailureMessage); recordErr != nil {
+	if recordErr := LoginLog().Record(ctx, source.TenantId, UnresolvedLoginUserId, recordName, false, identityLoginFailureKey); recordErr != nil {
 		return directory.User{}, recordName, gerror.Wrap(recordErr, "记录登录失败失败")
 	}
 	return directory.User{}, recordName, directory.ErrCredentials
@@ -291,7 +291,7 @@ func identityFailureLockCheck(ctx context.Context, name string) error {
 			return err
 		}
 		if locked {
-			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "登录失败次数过多，请稍后再试")
+			return inputerror.New(consts.CodeNoPermission, "auth.too_many_failures")
 		}
 		return nil
 	})
@@ -419,20 +419,20 @@ func (s *sIdentitySource) Bind(ctx context.Context, identityID, userID int64) er
 			return err
 		}
 		if row.Id == 0 {
-			return identityError("身份记录不存在")
+			return identityError("identity.record_not_found")
 		}
 		source, err := sourceTx(ctx, tx, row.SourceId, true)
 		if err != nil {
 			return err
 		}
 		if (directory.Config{Kind: source.Kind}).DataOnly() {
-			return identityError("人事数据源仅同步员工记录，不能绑定后台登录账号")
+			return identityError("identity.hr_source_cannot_bind")
 		}
 		if source.Status != 1 {
-			return identityError("身份源未启用")
+			return identityError("identity.source_disabled")
 		}
 		if row.UserId > 0 && row.UserId != userID {
-			return identityError("该身份已关联账号，只能重新授权原账号；如需更换账号请先处理原账号")
+			return identityError("identity.already_linked")
 		}
 		if row.EmployeeId > 0 {
 			n, err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, EmployeeId: row.EmployeeId}).WhereNotNull("user_id").WhereNot("user_id", userID).Count()
@@ -440,7 +440,7 @@ func (s *sIdentitySource) Bind(ctx context.Context, identityID, userID int64) er
 				return err
 			}
 			if n > 0 {
-				return identityError("该员工已有其他后台账号，请先处理原账号绑定")
+				return identityError("identity.employee_has_account")
 			}
 		}
 		var user entity.AdminUser
@@ -448,7 +448,7 @@ func (s *sIdentitySource) Bind(ctx context.Context, identityID, userID int64) er
 			return err
 		}
 		if user.Id == 0 || user.IdentitySourceId != 0 && user.IdentitySourceId != row.SourceId {
-			return identityError("账号不存在或已绑定其他身份源")
+			return identityError("identity.account_unavailable")
 		}
 		if err := checkUserDataScopeAccess(ctx, userID); err != nil {
 			return err
@@ -466,7 +466,7 @@ func (s *sIdentitySource) Bind(ctx context.Context, identityID, userID int64) er
 			return err
 		}
 		if protected > 0 {
-			return identityError("内置管理员账号必须保留本地登录，不能接管")
+			return identityError("identity.builtin_admin_local_only")
 		}
 		if err := bindEmployeeAccountTx(ctx, tx, row.EmployeeId, userID, false); err != nil {
 			return err
@@ -491,14 +491,14 @@ func (s *sIdentitySource) Revoke(ctx context.Context, id int64) error {
 			return err
 		}
 		if row.Id == 0 {
-			return identityError("身份记录不存在")
+			return identityError("identity.record_not_found")
 		}
 		source, err := sourceTx(ctx, tx, row.SourceId, true)
 		if err != nil {
 			return err
 		}
 		if (directory.Config{Kind: source.Kind}).DataOnly() {
-			return identityError("人事数据源不提供后台登录授权，员工状态由人事同步更新")
+			return identityError("identity.hr_source_no_login")
 		}
 		// 和绑定一样，只能撤销自己可以管理的账号的绑定：账号在数据范围内，且权限不超出操作人。
 		// 加锁顺序与绑定一致：身份记录、身份源、平台超级管理员角色。
@@ -643,10 +643,10 @@ func loginRate(ctx context.Context, tenant, kind, account string, ipLimit, accou
 		key := "vogo:identity:rate:" + identityHash(entry.key)
 		value, err := g.Redis().Do(ctx, "EVAL", `local n=redis.call('INCR',KEYS[1]);if n==1 then redis.call('EXPIRE',KEYS[1],ARGV[1]) end;return n`, 1, key, entry.ttl)
 		if err != nil {
-			return identityError("登录服务暂不可用，请稍后重试")
+			return identityError("auth.login_unavailable")
 		}
 		if value.Int() > entry.limit {
-			return identityError("登录尝试过于频繁，请稍后重试")
+			return identityError("auth.login_too_frequent")
 		}
 	}
 	return nil

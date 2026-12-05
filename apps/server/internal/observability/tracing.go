@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"sync/atomic"
 
-	"github.com/gogf/gf/v2/errors/gerror"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/sdk/resource"
@@ -20,7 +19,7 @@ func newTracerProvider(ctx context.Context, settings TracingSettings, res *resou
 	// 不传鉴权请求头：上报给本机的 OpenTelemetry Collector 或 Jaeger。
 	exporter, err := otlptracehttp.New(ctx, otlptracehttp.WithEndpointURL(settings.Endpoint))
 	if err != nil {
-		return nil, nil, gerror.Wrap(err, "创建 OTLP 链路导出器失败")
+		return nil, nil, err
 	}
 	provider, sampler := newSampledProvider(redactingExporter{next: exporter}, settings.SamplePercent, res)
 	return provider, sampler, nil

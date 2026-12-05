@@ -9,6 +9,7 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 )
 
@@ -49,14 +50,14 @@ func ambiguousRequestParams(r *ghttp.Request) error {
 	for key := range merged {
 		canonical := fieldpolicy.CanonicalParamKey(key)
 		if other, exists := seen[canonical]; exists {
-			return inputerror.Invalid("参数 " + other + " 与 " + key + " 重复")
+			return inputerror.Invalid("validation.param_duplicate", i18n.Params{"first": other, "second": key})
 		}
 		seen[canonical] = key
 	}
 	// 同名键同时出现在查询参数和请求体时，GetRequestMap 只保留请求体的值，按值是否被覆盖识别。
 	for key, value := range r.GetQueryMap() {
 		if !reflect.DeepEqual(merged[key], value) {
-			return inputerror.Invalid("参数 " + key + " 不能同时出现在查询参数和请求体中")
+			return inputerror.Invalid("validation.param_in_query_and_body", i18n.Params{"name": key})
 		}
 	}
 	return nil
@@ -77,12 +78,12 @@ func ambiguousQueryKeys(method, rawQuery string) error {
 			_, err = url.QueryUnescape(rawValue)
 		}
 		if err != nil {
-			return inputerror.Invalid("查询参数格式无效")
+			return inputerror.Invalid("validation.query_invalid")
 		}
 		name, isArray := key, false
 		if open := bracketStart(key); open >= 0 {
 			if !allowArray || key[open:] != "[]" {
-				return inputerror.Invalid("查询参数 " + key + " 写法无效，数组参数请放在 JSON 请求体中")
+				return inputerror.Invalid("validation.query_param_invalid", i18n.Params{"name": key})
 			}
 			name, isArray = key[:open], true
 		}
@@ -90,7 +91,7 @@ func ambiguousQueryKeys(method, rawQuery string) error {
 		previous, exists := seen[canonical]
 		// 同一个 name[] 可以重复，组成数组；其余任何重复（包括 name[] 与 name、写法不同的别名）都拒绝。
 		if exists && !(isArray && previous == key) {
-			return inputerror.Invalid("查询参数 " + name + " 重复，数组参数请放在 JSON 请求体中")
+			return inputerror.Invalid("validation.query_param_duplicate", i18n.Params{"name": name})
 		}
 		seen[canonical] = key
 	}
@@ -101,7 +102,7 @@ func ambiguousQueryKeys(method, rawQuery string) error {
 func ambiguousFormKeys(form url.Values) error {
 	for key, values := range form {
 		if len(values) > 1 || bracketStart(key) >= 0 {
-			return inputerror.Invalid("表单参数 " + key + " 写法无效，数组参数请放在 JSON 请求体中")
+			return inputerror.Invalid("validation.form_param_invalid", i18n.Params{"name": key})
 		}
 	}
 	return nil

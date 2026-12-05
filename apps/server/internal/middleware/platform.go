@@ -1,17 +1,16 @@
 package middleware
 
 import (
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	"vogo/internal/consts"
+	"vogo/internal/inputerror"
 )
 
 func PlatformOnly(r *ghttp.Request) {
 	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
 	if !canAccessPlatformOnly(tenantId) {
-		r.SetError(gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "仅平台租户可访问"))
+		r.SetError(inputerror.New(consts.CodeNoPermission, "tenancy.platform_only"))
 		return
 	}
 	r.Middleware.Next()

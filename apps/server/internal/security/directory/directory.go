@@ -11,15 +11,15 @@ import (
 	"strings"
 
 	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 
 	"vogo/internal/consts"
+	"vogo/internal/inputerror"
 )
 
 // 这些错误的说明直接展示给用户，带客户端错误码，避免被统一换成“系统内部错误”。
-var ErrCredentials = gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "企业账号验证失败")
-var ErrUnavailable = gerror.NewCode(gcode.CodeInvalidOperation, "企业身份源暂时不可用，请联系管理员")
-var ErrIncomplete = gerror.NewCode(gcode.CodeInvalidOperation, "组织目录读取不完整，未应用本次同步")
+var ErrCredentials = inputerror.New(consts.CodePasswordWrong, "directory.credentials_invalid")
+var ErrUnavailable = inputerror.New(gcode.CodeInvalidOperation.Code(), "directory.unavailable")
+var ErrIncomplete = inputerror.New(gcode.CodeInvalidOperation.Code(), "directory.incomplete")
 
 const MaxObjects = 20000
 

@@ -1,0 +1,13 @@
+{
+  "validation.body_too_large": "The request body exceeds the {max} MB limit.",
+  "validation.form_param_invalid": "Form parameter {name} is not written correctly. Put array parameters in the JSON request body.",
+  "validation.param_duplicate": "Parameters {first} and {second} are duplicates.",
+  "validation.param_in_query_and_body": "Parameter {name} cannot appear in both the query string and the request body.",
+  "validation.phone_length": "The phone number must be 6 to 32 characters long.",
+  "validation.query_invalid": "The query string format is invalid.",
+  "validation.query_param_duplicate": "Query parameter {name} is duplicated. Put array parameters in the JSON request body.",
+  "validation.query_param_invalid": "Query parameter {name} is not written correctly. Put array parameters in the JSON request body.",
+  "validation.role_permissions_incomplete": "Submit all four types of permission settings.",
+  "validation.role_versions_required": "Load the role and catalog versions first.",
+  "validation.url_path_header_unsupported": "The X-Url-Path header is not supported."
+}

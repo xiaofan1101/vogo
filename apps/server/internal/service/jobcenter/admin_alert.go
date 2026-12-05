@@ -140,7 +140,7 @@ func ensureAlertRuleAccess(ctx context.Context, id int64) (*entity.JobAlertRule,
 		return nil, err
 	}
 	if row.Id == 0 {
-		return nil, permissionError("告警规则不存在或无权访问")
+		return nil, permissionError("job.alert_rule_not_found_or_forbidden")
 	}
 	return &row, nil
 }
@@ -183,7 +183,7 @@ func requireAllDataScope(ctx context.Context) error {
 		return err
 	}
 	if scope.Scope != 1 {
-		return permissionError("该操作仅允许全数据范围用户执行")
+		return permissionError("job.all_data_scope_required")
 	}
 	return nil
 }
@@ -202,7 +202,7 @@ func ensureAlertRuleWritableTx(ctx context.Context, tx gdb.TX, tenantID string, 
 			return err
 		}
 		if row.IsEmpty() {
-			return permissionError("任务不存在、已删除或无权访问")
+			return permissionError("job.job_unavailable_or_forbidden")
 		}
 	} else if err := requireAllDataScope(ctx); err != nil {
 		return err
@@ -215,10 +215,10 @@ func ensureAlertRuleWritableTx(ctx context.Context, tx gdb.TX, tenantID string, 
 
 func (s *Service) AlertRuleSave(ctx context.Context, input jobmodel.AlertRuleSaveInput) (int64, error) {
 	if strings.TrimSpace(input.Name) == "" || len(input.EventTypes) == 0 || strings.TrimSpace(input.Channel) == "" || len(input.Receivers) == 0 {
-		return 0, inputError("告警规则参数不完整")
+		return 0, inputError("job.alert_rule_incomplete")
 	}
 	if input.CooldownSeconds < minAlertCooldownSeconds {
-		return 0, inputErrorf("告警静默时间不能小于 %d 秒", minAlertCooldownSeconds)
+		return 0, inputError("job.alert_cooldown_too_short")
 	}
 	eventTypes, err := normalizeAlertEventTypes(input.EventTypes)
 	if err != nil {
@@ -278,7 +278,7 @@ func (s *Service) AlertRuleSave(ctx context.Context, input jobmodel.AlertRuleSav
 				return err
 			}
 			if len(rows) != len(ids) {
-				return inputError("接收用户不存在或已停用")
+				return inputError("job.alert_receiver_user_unavailable")
 			}
 		}
 		if channel == alertChannelEmail {
@@ -298,7 +298,7 @@ func (s *Service) AlertRuleSave(ctx context.Context, input jobmodel.AlertRuleSav
 				return err
 			}
 			if affected, _ := result.RowsAffected(); affected == 0 {
-				return businessError("告警规则不存在")
+				return businessError("job.alert_rule_not_found")
 			}
 			if !input.Enabled {
 				return cancelAlertRuleEventsTx(ctx, tx, tenantId, []int64{input.Id}, nil, "告警规则已停用")
@@ -336,7 +336,7 @@ func (s *Service) AlertRuleDelete(ctx context.Context, ids []int64) error {
 				return err
 			}
 			if affected, _ := result.RowsAffected(); affected == 0 {
-				return businessError("告警规则不存在")
+				return businessError("job.alert_rule_not_found")
 			}
 			if _, err = model.Delete(); err != nil {
 				return err
@@ -367,7 +367,7 @@ func (s *Service) AlertRuleStatus(ctx context.Context, ids []int64, enabled bool
 			return err
 		}
 		if affected, _ := result.RowsAffected(); affected != int64(len(ids)) {
-			return businessError("部分告警规则不存在")
+			return businessError("job.alert_rules_partially_missing")
 		}
 		if enabled {
 			return nil

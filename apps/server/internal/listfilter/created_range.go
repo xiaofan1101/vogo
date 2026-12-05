@@ -5,10 +5,9 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 
 	"vogo/internal/consts"
+	"vogo/internal/inputerror"
 )
 
 type ListCreatedRange struct{ from, to *time.Time }
@@ -26,12 +25,12 @@ func ParseListCreatedRange(from, to string) (ListCreatedRange, error) {
 		}
 		parsed, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(bound.value))
 		if err != nil {
-			return result, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "筛选时间格式无效")
+			return result, inputerror.New(consts.CodeParamInvalid, "list_filter.time_invalid")
 		}
 		*bound.target = &parsed
 	}
 	if result.from != nil && result.to != nil && !result.to.After(*result.from) {
-		return result, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "筛选结束时间必须晚于开始时间")
+		return result, inputerror.New(consts.CodeParamInvalid, "list_filter.time_range_invalid")
 	}
 	return result, nil
 }

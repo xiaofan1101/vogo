@@ -10,6 +10,7 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
+	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/service/audituser"
@@ -99,7 +100,7 @@ func (s *sConfig) Changes(ctx context.Context, in model.ConfigChangeListInput) (
 			def, _ := DefinitionFor(row.ConfigKey)
 			output.Items = append(output.Items, model.ConfigChangeItem{
 				AuditInfo: model.AuditInfo{CreatedBy: row.CreatedBy, CreatedAt: row.CreatedAt},
-				Id:        row.Id, Key: row.ConfigKey, Name: def.Name, OldValue: row.OldValue, NewValue: row.NewValue,
+				Id:        row.Id, Key: row.ConfigKey, Name: i18n.T(ctx, NameKey(def.Key), nil), OldValue: row.OldValue, NewValue: row.NewValue,
 				Secret: def.Kind == KindSecret,
 			})
 		}

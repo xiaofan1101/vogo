@@ -4,8 +4,6 @@ import (
 	"context"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/consts"
@@ -29,7 +27,7 @@ func IsProtectedPlatformMenuRow(authCode, path string) bool {
 }
 
 func NewProtectedPlatformPermissionError() error {
-	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "租户无权管理平台权限")
+	return inputerror.New(consts.CodeNoPermission, "menu.platform_permission_denied")
 }
 
 func ensureTenantMenuIdsAssignable(ctx context.Context, tenantId string, menuIds []int64) error {
@@ -59,7 +57,7 @@ func ensureTenantMenuIdsAssignableModel(menuModel *gdb.Model, tenantId string, m
 	}
 	if len(rows) != len(menuIds) {
 		if tenantId == consts.DefaultTenantId {
-			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "菜单不存在或已删除")
+			return inputerror.New(consts.CodeParamInvalid, "menu.not_found")
 		}
 		return NewProtectedPlatformPermissionError()
 	}
@@ -111,7 +109,7 @@ func ensurePackageMenusAssignable(rows []platformMenuRow, menuIds []int64) error
 	protected := platformmenu.ProtectedSet(nodes)
 	for _, id := range batchids.UniqueInt64s(menuIds) {
 		if !exists[id] {
-			return inputerror.Invalid("套餐包含不存在或已删除的菜单")
+			return inputerror.Invalid("menu.plan_menu_missing")
 		}
 		if protected[id] {
 			return NewProtectedPlatformPermissionError()

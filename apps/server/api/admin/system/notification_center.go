@@ -29,40 +29,40 @@ type NotificationChannelsRes struct {
 	Items []NotificationChannelItem `json:"items"`
 }
 type NotificationChannelSaveReq struct {
-	Secret      string `json:"secret" v:"max-length:4000" dc:"加签密钥，留空保留"`
+	Secret      string `json:"secret" v:"max-length:4000#notification.secret_too_long" dc:"加签密钥，留空保留"`
 	ClearSecret bool   `json:"clearSecret" dc:"明确清除可选加签密钥"`
-	ChatID      string `json:"chatId" v:"max-length:100"`
-	TargetName  string `json:"targetName" v:"max-length:100" dc:"共享目标的可读名称"`
+	ChatID      string `json:"chatId" v:"max-length:100#notification.chat_id_too_long"`
+	TargetName  string `json:"targetName" v:"max-length:100#notification.target_name_too_long" dc:"共享目标的可读名称"`
 	g.Meta      `path:"/channels/save" method:"post" tags:"通知中心" summary:"加密保存通知渠道配置"`
-	Channel     string `json:"channel" v:"required|in:email,sms,telegram,lark,wecom,dingtalk,webhook"`
-	Status      int    `json:"status" v:"required|in:1,2"`
-	Host        string `json:"host" v:"max-length:255"`
-	Port        int    `json:"port" v:"between:0,65535"`
-	Username    string `json:"username" v:"max-length:200"`
-	Password    string `json:"password" v:"max-length:2000" dc:"留空保留现有密码，不回显"`
-	From        string `json:"from" v:"max-length:200"`
-	TLSMode     string `json:"tlsMode" v:"max-length:20"`
-	Endpoint    string `json:"endpoint" v:"max-length:2000"`
-	Token       string `json:"token" v:"max-length:4000" dc:"留空保留现有网关密钥，不回显"`
+	Channel     string `json:"channel" v:"required|in:email,sms,telegram,lark,wecom,dingtalk,webhook#notification.channel_required|notification.channel_unsupported"`
+	Status      int    `json:"status" v:"required|in:1,2#common.status_required|common.status_invalid"`
+	Host        string `json:"host" v:"max-length:255#notification.host_too_long"`
+	Port        int    `json:"port" v:"between:0,65535#notification.port_invalid"`
+	Username    string `json:"username" v:"max-length:200#notification.username_too_long"`
+	Password    string `json:"password" v:"max-length:2000#notification.password_too_long" dc:"留空保留现有密码，不回显"`
+	From        string `json:"from" v:"max-length:200#notification.from_too_long"`
+	TLSMode     string `json:"tlsMode" v:"max-length:20#notification.tls_mode_invalid"`
+	Endpoint    string `json:"endpoint" v:"max-length:2000#notification.endpoint_too_long"`
+	Token       string `json:"token" v:"max-length:4000#notification.token_too_long" dc:"留空保留现有网关密钥，不回显"`
 	// 以下仅短信渠道使用，按服务商填写；切换服务商后须重新填写全部凭据。
-	Provider        string `json:"provider" v:"in:http,aliyun,tencent" dc:"短信服务商：http 通用 HTTP 网关、aliyun 阿里云、tencent 腾讯云"`
-	AccessKeyId     string `json:"accessKeyId" v:"max-length:128" dc:"阿里云 AccessKey ID 或腾讯云 SecretId"`
-	AccessKeySecret string `json:"accessKeySecret" v:"max-length:256" dc:"阿里云 AccessKey Secret 或腾讯云 SecretKey；留空保留现有密钥，不回显"`
-	ApiHost         string `json:"apiHost" v:"max-length:255" dc:"阿里云短信接入地址，留空使用 dysmsapi.aliyuncs.com"`
-	SdkAppId        string `json:"sdkAppId" v:"max-length:32" dc:"腾讯云短信应用 SdkAppId"`
-	Region          string `json:"region" v:"max-length:32" dc:"腾讯云地域，留空使用 ap-guangzhou"`
+	Provider        string `json:"provider" v:"in:http,aliyun,tencent#notification.sms_provider_invalid" dc:"短信服务商：http 通用 HTTP 网关、aliyun 阿里云、tencent 腾讯云"`
+	AccessKeyId     string `json:"accessKeyId" v:"max-length:128#notification.access_key_id_too_long" dc:"阿里云 AccessKey ID 或腾讯云 SecretId"`
+	AccessKeySecret string `json:"accessKeySecret" v:"max-length:256#notification.access_key_secret_too_long" dc:"阿里云 AccessKey Secret 或腾讯云 SecretKey；留空保留现有密钥，不回显"`
+	ApiHost         string `json:"apiHost" v:"max-length:255#notification.api_host_too_long" dc:"阿里云短信接入地址，留空使用 dysmsapi.aliyuncs.com"`
+	SdkAppId        string `json:"sdkAppId" v:"max-length:32#notification.sdk_app_id_too_long" dc:"腾讯云短信应用 SdkAppId"`
+	Region          string `json:"region" v:"max-length:32#notification.region_too_long" dc:"腾讯云地域，留空使用 ap-guangzhou"`
 }
 type NotificationChannelSaveRes struct{}
 type NotificationDeliveriesReq struct {
 	g.Meta      `path:"/deliveries" method:"get" tags:"通知中心" summary:"分页查询本租户通知投递记录"`
-	Page        int    `json:"page" d:"1" v:"min:1"`
-	PageSize    int    `json:"pageSize" d:"20" v:"between:1,100"`
-	Keyword     string `json:"keyword" v:"max-length:128"`
-	Channel     string `json:"channel" v:"in:email,sms,telegram,lark,wecom,dingtalk,webhook"`
-	Status      string `json:"status" v:"in:queued,sending,sent,failed,unknown,cancelled"`
-	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
-	CreatedTo   string `json:"createdTo" v:"max-length:40"`
-	NoticeId    int64  `json:"noticeId" v:"min:0"`
+	Page        int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize    int    `json:"pageSize" d:"20" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
+	Keyword     string `json:"keyword" v:"max-length:128#notification.keyword_too_long"`
+	Channel     string `json:"channel" v:"in:email,sms,telegram,lark,wecom,dingtalk,webhook#notification.channel_unsupported"`
+	Status      string `json:"status" v:"in:queued,sending,sent,failed,unknown,cancelled#notification.delivery_status_invalid"`
+	CreatedFrom string `json:"createdFrom" v:"max-length:40#common.created_from_invalid"`
+	CreatedTo   string `json:"createdTo" v:"max-length:40#common.created_to_invalid"`
+	NoticeId    int64  `json:"noticeId" v:"min:0#notification.notice_id_invalid"`
 }
 type NotificationDeliveryItem struct {
 	Id             int64  `json:"id,string"`
@@ -83,12 +83,12 @@ type NotificationDeliveriesRes struct {
 }
 type NotificationRetryReq struct {
 	g.Meta `path:"/deliveries/retry" method:"post" tags:"通知中心" summary:"重试明确失败的通知投递"`
-	Id     int64 `json:"id" v:"required|min:1"`
+	Id     int64 `json:"id" v:"required|min:1#notification.delivery_id_required|notification.delivery_id_invalid"`
 }
 type NotificationRetryRes struct{}
 type NotificationTemplatesReq struct {
 	g.Meta  `path:"/sms-templates" method:"get" tags:"通知中心" summary:"选择可用短信模板"`
-	Keyword string `json:"keyword" v:"max-length:128"`
+	Keyword string `json:"keyword" v:"max-length:128#notification.keyword_too_long"`
 }
 type NotificationTemplateItem struct {
 	Id        int64    `json:"id,string"`
@@ -103,10 +103,10 @@ type NotificationTemplatesRes struct {
 // Simulation never performs network I/O or writes a delivery record.
 type NotificationSimulateReq struct {
 	g.Meta  `path:"/channels/simulate" method:"post" tags:"通知中心" summary:"模拟通知协议和回执，不对外发送"`
-	Channel string `json:"channel" v:"required|in:inbox,email,sms,telegram,lark,wecom,dingtalk,webhook"`
-	Title   string `json:"title" v:"required|max-length:128"`
-	Content string `json:"content" v:"required|max-length:20000"`
-	Outcome string `json:"outcome" v:"required|in:accepted,rejected,timeout"`
+	Channel string `json:"channel" v:"required|in:inbox,email,sms,telegram,lark,wecom,dingtalk,webhook#notification.channel_required|notification.channel_unsupported"`
+	Title   string `json:"title" v:"required|max-length:128#notification.title_required|notification.title_too_long"`
+	Content string `json:"content" v:"required|max-length:20000#notification.content_required|notification.content_max"`
+	Outcome string `json:"outcome" v:"required|in:accepted,rejected,timeout#notification.outcome_required|notification.outcome_invalid"`
 }
 type NotificationSimulateRes struct {
 	Mode    string `json:"mode"`
@@ -116,10 +116,10 @@ type NotificationSimulateRes struct {
 
 type NotificationMessageTemplatesReq struct {
 	g.Meta   `path:"/templates" method:"get" tags:"通知中心" summary:"分页查询消息模板"`
-	Keyword  string `json:"keyword" v:"max-length:128"`
-	Status   int    `json:"status" v:"in:0,1,2"`
-	Page     int    `json:"page" d:"1" v:"min:1"`
-	PageSize int    `json:"pageSize" d:"20" v:"between:1,100"`
+	Keyword  string `json:"keyword" v:"max-length:128#notification.keyword_too_long"`
+	Status   int    `json:"status" v:"in:0,1,2#common.status_invalid"`
+	Page     int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize int    `json:"pageSize" d:"20" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
 }
 type NotificationMessageTemplate struct {
 	Id        int64    `json:"id,string"`
@@ -139,21 +139,21 @@ type NotificationMessageTemplatesRes struct {
 }
 type NotificationMessageTemplateSaveReq struct {
 	g.Meta   `path:"/templates/save" method:"post" tags:"通知中心" summary:"创建或更新消息模板"`
-	Id       int64    `json:"id" v:"min:0"`
-	Code     string   `json:"code" v:"required|max-length:80"`
-	Name     string   `json:"name" v:"required|max-length:100"`
-	Title    string   `json:"title" v:"required|max-length:128"`
-	Content  string   `json:"content" v:"required|max-length:20000"`
-	Channels []string `json:"channels" v:"max-length:8|foreach|max-length:16#通知渠道最多8项，渠道编码不能超过16个字符"`
-	Status   int      `json:"status" v:"required|in:1,2"`
-	Remark   string   `json:"remark" v:"max-length:500"`
+	Id       int64    `json:"id" v:"min:0#notification.template_id_invalid"`
+	Code     string   `json:"code" v:"required|max-length:80#notification.template_code_required|notification.template_code_too_long"`
+	Name     string   `json:"name" v:"required|max-length:100#notification.template_name_required|notification.template_name_too_long"`
+	Title    string   `json:"title" v:"required|max-length:128#notification.title_required|notification.title_too_long"`
+	Content  string   `json:"content" v:"required|max-length:20000#notification.content_required|notification.content_max"`
+	Channels []string `json:"channels" v:"max-length:8|foreach|max-length:16#notification.template_channels_too_many||notification.template_channel_code_too_long"`
+	Status   int      `json:"status" v:"required|in:1,2#common.status_required|common.status_invalid"`
+	Remark   string   `json:"remark" v:"max-length:500#common.remark_too_long"`
 }
 type NotificationMessageTemplateSaveRes struct{}
 type NotificationTemplatePreviewReq struct {
 	g.Meta    `path:"/templates/preview" method:"post" tags:"通知中心" summary:"预览文本变量替换，不发送通知"`
-	Title     string            `json:"title" v:"required|max-length:128"`
-	Content   string            `json:"content" v:"required|max-length:20000"`
-	Variables map[string]string `json:"variables" v:"max-length:30#模板最多30个变量"`
+	Title     string            `json:"title" v:"required|max-length:128#notification.title_required|notification.title_too_long"`
+	Content   string            `json:"content" v:"required|max-length:20000#notification.content_required|notification.content_max"`
+	Variables map[string]string `json:"variables" v:"max-length:30#notification.template_variables_too_many"`
 }
 type NotificationTemplatePreviewRes struct {
 	Title   string `json:"title"`

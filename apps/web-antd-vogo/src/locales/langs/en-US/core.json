@@ -55,9 +55,7 @@
   },
   "errors": {
     "apiNotFound": "The endpoint does not exist or the request method is not supported",
-    "incorrectPassword": "Incorrect password",
-    "requestFailed": "The request failed. Check the input and try again.",
-    "tokenInvalid": "The token is expired or invalid"
+    "requestFailed": "The request failed. Check the input and try again."
   },
   "inbox": {
     "all": "All",

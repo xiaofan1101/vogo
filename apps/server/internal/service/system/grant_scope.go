@@ -12,6 +12,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/utility/batchids"
@@ -31,7 +32,7 @@ func ensureRolesGrantableTx(ctx context.Context, tx gdb.TX, tenantId string, rol
 	if err := ensureRoleAccessGrantableTx(ctx, tx, tenantId, roleIds); err != nil {
 		return err
 	}
-	return ensureWholeRoleFieldsGrantableTx(ctx, tx, tenantId, roleIds, "字段权限超出自己的字段权限：")
+	return ensureWholeRoleFieldsGrantableTx(ctx, tx, tenantId, roleIds, "role.field_beyond_own")
 }
 
 // ensureAddedRolesGrantableTx 给已知账号新增角色（新建、编辑账号，加入角色成员）：菜单和数据范围按整个角色检查；
@@ -50,11 +51,12 @@ func ensureAddedRolesGrantableTx(ctx context.Context, tx gdb.TX, tenantId string
 		_, ok := live[id]
 		return ok
 	})
-	return ensureWholeRoleFieldsGrantableTx(ctx, tx, tenantId, dormant, "角色重新生效后，账号的字段权限会超出自己的字段权限：")
+	return ensureWholeRoleFieldsGrantableTx(ctx, tx, tenantId, dormant, "role.field_beyond_own_after_revival")
 }
 
 // ensureWholeRoleFieldsGrantableTx 角色按整个角色授出：每个字段的有效模式（没写规则的取字段默认模式）都不能宽于操作人。
-func ensureWholeRoleFieldsGrantableTx(ctx context.Context, tx gdb.TX, tenantId string, roleIds []int64, message string) error {
+// key 是超出时的提示编码，第一个超出的字段编码作为参数 {field} 代入。
+func ensureWholeRoleFieldsGrantableTx(ctx context.Context, tx gdb.TX, tenantId string, roleIds []int64, key string) error {
 	if len(roleIds) == 0 {
 		return nil
 	}
@@ -71,7 +73,7 @@ func ensureWholeRoleFieldsGrantableTx(ctx context.Context, tx gdb.TX, tenantId s
 	}
 	for _, role := range roles {
 		if field := ceiling.widerField(newFieldPermissionSet(role.FieldPermissions)); field != "" {
-			return fieldPermissionInputError(message + field)
+			return fieldPermissionInputError(key, i18n.Params{"field": field})
 		}
 	}
 	return nil
@@ -307,7 +309,7 @@ func (c fieldCeiling) loosenedField(previous, next fieldPermissionSet) string {
 // ensureRoleFields 整个角色授出时，角色每个字段的有效模式（没写规则的取字段默认模式）都不能宽于上限。
 func (c fieldCeiling) ensureRoleFields(fields []string) error {
 	if field := c.widerField(newFieldPermissionSet(fields)); field != "" {
-		return fieldPermissionInputError("字段权限超出自己的字段权限：" + field)
+		return fieldPermissionInputError("role.field_beyond_own", i18n.Params{"field": field})
 	}
 	return nil
 }
@@ -345,7 +347,7 @@ func ensureRoleFieldEditWithinActorTx(ctx context.Context, tx gdb.TX, tenantId s
 		return err
 	}
 	if field := ceiling.loosenedField(newFieldPermissionSet(before), newFieldPermissionSet(after)); field != "" {
-		return fieldPermissionInputError("字段权限超出自己的字段权限：" + field)
+		return fieldPermissionInputError("role.field_beyond_own", i18n.Params{"field": field})
 	}
 	return nil
 }

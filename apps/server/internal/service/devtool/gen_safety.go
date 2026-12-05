@@ -16,6 +16,7 @@ import (
 
 	"vogo/hack/cli/generator"
 	"vogo/hack/cli/parser"
+	"vogo/internal/i18n"
 )
 
 // 代码生成把模块名、表名拼进输出路径和源码，把字段说明、表注释、菜单名原样拼进 Go 与 Vue 源码（text/template 不转义），
@@ -42,18 +43,19 @@ const (
 
 func validateGenNames(moduleName, tableName string) error {
 	if !genModulePattern.MatchString(moduleName) {
-		return newGenParamErrorf("模块名只能使用小写字母和数字，以字母开头，最多 32 个字符")
+		return newGenParamError("devtool.module_name_invalid")
 	}
 	if !genTablePattern.MatchString(tableName) {
-		return newGenParamErrorf("表名只能使用小写字母、数字和下划线，以字母开头，最多 63 个字符")
+		return newGenParamError("devtool.table_name_rule")
 	}
 	return nil
 }
 
-func validateGenDisplayText(label, value string) error {
+// validateGenDisplayText 校验会原样写进源码的显示文字；labelKey 是字段名称的编码（如 devtool.label_table_comment）。
+func validateGenDisplayText(labelKey, value string) error {
 	for _, char := range value {
 		if unicode.IsControl(char) || unicode.Is(unicode.Cf, char) || strings.ContainsRune(genDisplayTextForbidden, char) {
-			return newGenParamErrorf("%s不能包含换行、控制字符或 %s 这些字符", label, "` ' \" \\ < > { } $")
+			return newGenParamError("devtool.display_text_invalid", i18n.Params{"label": i18n.M(labelKey), "chars": "` ' \" \\ < > { } $"})
 		}
 	}
 	return nil
@@ -71,11 +73,11 @@ func sanitizeGenDisplayText(value string) string {
 
 // validateGenOptionsText 校验生成选项里会写进菜单和源码的文字：菜单名按显示文字校验，图标名只允许图标标识符的字符。
 func validateGenOptionsText(options *gjson.Json) error {
-	if err := validateGenDisplayText("菜单名称", options.Get("menu.name").String()); err != nil {
+	if err := validateGenDisplayText("devtool.label_menu_name", options.Get("menu.name").String()); err != nil {
 		return err
 	}
 	if !genMenuIconPattern.MatchString(options.Get("menu.icon").String()) {
-		return newGenParamErrorf("菜单图标只能使用字母、数字、冒号、下划线和短横线，最多 64 个字符")
+		return newGenParamError("devtool.menu_icon_invalid")
 	}
 	return nil
 }
@@ -83,11 +85,11 @@ func validateGenOptionsText(options *gjson.Json) error {
 // validateGenColumnsText 在保存时检查字段配置里由用户填写、会原样进入源码的值；标识符和类型在生成时按表结构重算。
 func validateGenColumnsText(columns []generator.GenColumn) error {
 	for _, column := range columns {
-		if err := validateGenDisplayText("字段说明", column.Dc); err != nil {
+		if err := validateGenDisplayText("devtool.label_column_comment", column.Dc); err != nil {
 			return err
 		}
 		if !genColumnAlignValues[column.Align] {
-			return newGenParamErrorf("字段对齐方式无效：%s", column.Name)
+			return newGenParamError("devtool.column_align_invalid", i18n.Params{"name": column.Name})
 		}
 	}
 	return nil
@@ -99,7 +101,7 @@ func parseGenColumns(raw string) ([]generator.GenColumn, error) {
 		return columns, nil
 	}
 	if err := json.Unmarshal([]byte(raw), &columns); err != nil {
-		return nil, newGenParamErrorf("字段配置必须是 JSON 数组")
+		return nil, newGenParamError("devtool.columns_not_array")
 	}
 	return columns, nil
 }
@@ -110,7 +112,7 @@ func reconcileGenColumns(configured []generator.GenColumn, actual []parser.Colum
 	structure := make(map[string]parser.Column, len(actual))
 	for _, column := range actual {
 		if !genColumnPattern.MatchString(column.Name) {
-			return nil, newGenParamErrorf("表结构里的字段名 %s 不是小写标识符，不能生成代码", column.Name)
+			return nil, newGenParamError("devtool.column_name_not_lowercase", i18n.Params{"name": column.Name})
 		}
 		structure[column.Name] = column
 	}
@@ -121,7 +123,7 @@ func reconcileGenColumns(configured []generator.GenColumn, actual []parser.Colum
 	for _, column := range configured {
 		source, ok := structure[column.Name]
 		if !ok {
-			return nil, newGenParamErrorf("字段 %s 不在表结构中，请先同步字段", column.Name)
+			return nil, newGenParamError("devtool.column_not_in_table", i18n.Params{"name": column.Name})
 		}
 		column.GoName = generator.SnakeToPascal(source.Name)
 		column.TsName = generator.PascalToCamel(column.GoName)
@@ -163,7 +165,7 @@ func validateArtifactPaths(artifacts []generationArtifact) error {
 			}
 		}
 		if !contained {
-			return newGenParamErrorf("生成文件 %s 不在生成目录内", artifact.DisplayPath)
+			return newGenParamError("devtool.file_outside_output", i18n.Params{"path": artifact.DisplayPath})
 		}
 	}
 	return nil
@@ -182,15 +184,15 @@ func ensureGeneratedFileOverwritable(path, displayPath string) error {
 		return err
 	}
 	if !strings.Contains(string(head[:n]), generatedFileMarker) {
-		return newGenParamErrorf("目标文件 %s 不是代码生成写出的文件，不能覆盖", displayPath)
+		return newGenParamError("devtool.target_not_generated", i18n.Params{"path": displayPath})
 	}
 	return nil
 }
 
 // missingDAOError 提示缺少表的 DAO，只带仓库内的相对路径，不带服务端源码的绝对路径。
 func missingDAOError(tableName string) error {
-	return newGenParamErrorf("缺少生成 DAO %s，请勾选“生成前运行 gf gen dao”或手动执行 gf gen dao",
-		filepath.Join("apps", "server", "internal", "dao", tableName+".go"))
+	return newGenParamError("devtool.dao_missing",
+		i18n.Params{"path": filepath.Join("apps", "server", "internal", "dao", tableName+".go")})
 }
 
 // ensureVisualTableNameAvailable 拒绝与 public、pg_catalog 中任何关系同名的可视化建表：请求事务的 search_path 是
@@ -203,7 +205,7 @@ func ensureVisualTableNameAvailable(ctx context.Context, tableName string) error
 		return gerror.Wrap(err, "检查可视化建表表名失败")
 	}
 	if value.Int() > 0 {
-		return newGenParamErrorf("表名 %s 与平台表重名，请换一个表名", tableName)
+		return newGenParamError("devtool.table_name_reserved", i18n.Params{"table": tableName})
 	}
 	return nil
 }

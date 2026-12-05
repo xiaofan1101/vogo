@@ -4,8 +4,8 @@ import "github.com/gogf/gf/v2/frame/g"
 
 type ExportTaskCreateReq struct {
 	g.Meta     `path:"/create" method:"post" tags:"导出任务" summary:"创建异步导出任务"`
-	ExportType string         `json:"exportType" v:"required|in:user,member,oper_log,login_log"`
-	Query      map[string]any `json:"query" v:"max-length:20#导出查询条件过多"`
+	ExportType string         `json:"exportType" v:"required|in:user,member,oper_log,login_log#export.type_required|export.type_unsupported"`
+	Query      map[string]any `json:"query" v:"max-length:20#export.query_too_many"`
 }
 
 type ExportTaskCreateRes struct {
@@ -14,10 +14,10 @@ type ExportTaskCreateRes struct {
 
 type ExportTaskListReq struct {
 	g.Meta     `path:"/list" method:"get" tags:"导出任务" summary:"获取异步导出任务列表"`
-	Page       int    `json:"page" d:"1" v:"min:1"`
-	PageSize   int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	ExportType string `json:"exportType" v:"max-length:64#导出类型不能超过64个字符"`
-	Status     string `json:"status" v:"max-length:16#任务状态不能超过16个字符"`
+	Page       int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize   int    `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
+	ExportType string `json:"exportType" v:"max-length:64#export.type_too_long"`
+	Status     string `json:"status" v:"max-length:16#export.status_too_long"`
 	// All 为 true 时列出全部用户的导出任务，需要 system:export:audit 权限。
 	All bool `json:"all"`
 }
@@ -49,7 +49,7 @@ type ExportTaskListRes struct {
 
 type ExportTaskDetailReq struct {
 	g.Meta `path:"/detail" method:"get" tags:"导出任务" summary:"获取异步导出任务详情"`
-	Id     int64 `json:"id" v:"required"`
+	Id     int64 `json:"id" v:"required#export.task_id_required"`
 }
 
 type ExportTaskDetailRes struct {
@@ -58,21 +58,21 @@ type ExportTaskDetailRes struct {
 
 type ExportTaskCancelReq struct {
 	g.Meta `path:"/cancel" method:"post" tags:"导出任务" summary:"取消异步导出任务"`
-	Id     int64 `json:"id" v:"required"`
+	Id     int64 `json:"id" v:"required#export.task_id_required"`
 }
 
 type ExportTaskCancelRes struct{}
 
 type ExportTaskRetryReq struct {
 	g.Meta `path:"/retry" method:"post" tags:"导出任务" summary:"重试异步导出任务"`
-	Id     int64 `json:"id" v:"required"`
+	Id     int64 `json:"id" v:"required#export.task_id_required"`
 }
 
 type ExportTaskRetryRes struct{}
 
 type ExportTaskDownloadReq struct {
 	g.Meta `path:"/download" method:"get" tags:"导出任务" summary:"下载异步导出文件" transaction:"service"`
-	Id     int64 `json:"id" v:"required"`
+	Id     int64 `json:"id" v:"required#export.task_id_required"`
 }
 
 type ExportTaskDownloadRes struct{}

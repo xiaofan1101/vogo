@@ -25,10 +25,10 @@ type ExecutionListReq struct {
 	g.Meta `path:"/executions" method:"get" tags:"任务中心" summary:"执行记录列表"`
 	PageReq
 	JobId       int64  `json:"jobId,string"`
-	Status      string `json:"status" v:"in:queued,dispatching,running,succeeded,failed,timed_out,cancelling,cancelled,skipped"`
-	TriggerType string `json:"triggerType" v:"in:cron,fixed_interval,fixed_delay,manual,api,parent,retry"`
-	StartedFrom string `json:"startedFrom" v:"max-length:40#开始时间格式无效"`
-	StartedTo   string `json:"startedTo" v:"max-length:40#结束时间格式无效"`
+	Status      string `json:"status" v:"in:queued,dispatching,running,succeeded,failed,timed_out,cancelling,cancelled,skipped#common.status_invalid"`
+	TriggerType string `json:"triggerType" v:"in:cron,fixed_interval,fixed_delay,manual,api,parent,retry#job.trigger_type_invalid"`
+	StartedFrom string `json:"startedFrom" v:"max-length:40#common.created_from_invalid"`
+	StartedTo   string `json:"startedTo" v:"max-length:40#common.created_to_invalid"`
 }
 
 type ExecutionListRes struct {
@@ -38,7 +38,7 @@ type ExecutionListRes struct {
 
 type ExecutionDetailReq struct {
 	g.Meta `path:"/executions/detail" method:"get" tags:"任务中心" summary:"执行记录详情"`
-	Id     int64 `json:"id,string" v:"required#执行记录 ID 不能为空"`
+	Id     int64 `json:"id,string" v:"required#job.execution_id_required"`
 }
 
 type ExecutionShardItem struct {
@@ -81,8 +81,8 @@ type ExecutionDetailRes struct {
 type ExecutionShardAttemptsReq struct {
 	g.Meta `path:"/executions/shard-attempts" method:"get" tags:"任务中心" summary:"分页读取分片的全部执行尝试"`
 	PageReq
-	ExecutionId int64 `json:"executionId,string" v:"required#执行记录 ID 不能为空"`
-	ShardId     int64 `json:"shardId,string" v:"required#分片 ID 不能为空"`
+	ExecutionId int64 `json:"executionId,string" v:"required#job.execution_id_required"`
+	ShardId     int64 `json:"shardId,string" v:"required#job.shard_id_required"`
 }
 
 type ExecutionShardAttemptsRes struct {
@@ -92,8 +92,8 @@ type ExecutionShardAttemptsRes struct {
 
 type ExecutionShardResultReq struct {
 	g.Meta      `path:"/executions/shard-result" method:"get" tags:"任务中心" summary:"执行分片完整结果"`
-	ExecutionId int64 `json:"executionId,string" v:"required#执行记录 ID 不能为空"`
-	ShardId     int64 `json:"shardId,string" v:"required#分片 ID 不能为空"`
+	ExecutionId int64 `json:"executionId,string" v:"required#job.execution_id_required"`
+	ShardId     int64 `json:"shardId,string" v:"required#job.shard_id_required"`
 }
 
 type ExecutionShardResultRes struct {
@@ -105,16 +105,16 @@ type ExecutionShardResultRes struct {
 
 type ExecutionCancelReq struct {
 	g.Meta `path:"/executions/cancel" method:"post" tags:"任务中心" summary:"取消执行"`
-	Id     int64  `json:"id,string" v:"required#执行记录 ID 不能为空"`
-	Reason string `json:"reason" v:"max-length:500#取消原因不能超过500个字符" dc:"写入执行及其未结束的分片、尝试的错误信息"`
+	Id     int64  `json:"id,string" v:"required#job.execution_id_required"`
+	Reason string `json:"reason" v:"max-length:500#job.cancel_reason_too_long" dc:"写入执行及其未结束的分片、尝试的错误信息"`
 }
 
 type ExecutionCancelRes = EmptyRes
 
 type ExecutionRetryReq struct {
 	g.Meta `path:"/executions/retry" method:"post" tags:"任务中心" summary:"重试执行"`
-	Id     int64  `json:"id,string" v:"required#执行记录 ID 不能为空"`
-	Reason string `json:"reason" v:"max-length:500#重试原因不能超过500个字符" dc:"写入新执行的触发参数"`
+	Id     int64  `json:"id,string" v:"required#job.execution_id_required"`
+	Reason string `json:"reason" v:"max-length:500#job.retry_reason_too_long" dc:"写入新执行的触发参数"`
 }
 
 type ExecutionRetryRes struct {
@@ -123,9 +123,9 @@ type ExecutionRetryRes struct {
 
 type ExecutionLogsReq struct {
 	g.Meta      `path:"/executions/logs" method:"get" tags:"任务中心" summary:"增量读取执行日志"`
-	ExecutionId int64  `json:"executionId,string" v:"required#执行记录 ID 不能为空"`
-	Cursor      string `json:"cursor" v:"max-length:64#日志游标无效"`
-	Limit       int    `json:"limit" d:"200" v:"min:1|max:1000" dc:"本页最多条数；本页日志内容累计超过 1 MiB 时提前结束并返回 hasMore"`
+	ExecutionId int64  `json:"executionId,string" v:"required#job.execution_id_required"`
+	Cursor      string `json:"cursor" v:"max-length:64#job.log_cursor_invalid"`
+	Limit       int    `json:"limit" d:"200" v:"min:1|max:1000#common.page_size_too_small|common.page_size_max_1000" dc:"本页最多条数；本页日志内容累计超过 1 MiB 时提前结束并返回 hasMore"`
 }
 
 type ExecutionLogItem struct {
@@ -147,7 +147,7 @@ type ExecutionLogsRes struct {
 
 type ExecutionLogStreamReq struct {
 	g.Meta      `path:"/executions/logs/stream" method:"get" tags:"任务中心" summary:"订阅执行日志和状态变化" transaction:"service"`
-	ExecutionId int64 `json:"executionId,string" v:"required#执行记录 ID 不能为空"`
+	ExecutionId int64 `json:"executionId,string" v:"required#job.execution_id_required"`
 }
 
 type ExecutionLogStreamRes struct{}

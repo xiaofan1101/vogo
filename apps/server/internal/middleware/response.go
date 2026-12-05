@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"context"
 	"mime"
 	"net/http"
 	"time"
@@ -12,15 +13,19 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/security/safelog"
 )
 
-const internalErrorMessage = "系统内部错误，请稍后重试"
+// internalErrorKey 是内部错误给调用方的通用提示；原始错误只写服务器日志。
+const internalErrorKey = "common.internal_error"
 
-// JsonResponse 统一响应结构
+// JsonResponse 统一响应结构。出错时 Message 是按请求语言渲染的提示，Reason 是提示的编码（见 internal/i18n），
+// 调用方需要按错误分支处理时认 Reason；还没改成编码的报错 Reason 为空。
 type JsonResponse struct {
 	Code      int         `json:"code"`
+	Reason    string      `json:"reason,omitempty"`
 	Data      interface{} `json:"data"`
 	Message   string      `json:"message"`
 	Timestamp int64       `json:"timestamp"`
@@ -33,7 +38,7 @@ func ResponseHandler(r *ghttp.Request) {
 	r.Middleware.Next()
 
 	if err := r.GetError(); err != nil {
-		code, msg, status := secureErrorResponse(err)
+		code, reason, msg, status := secureErrorResponse(r.GetCtx(), err)
 		logRequestError(r, err, status)
 		// A flushed response cannot be replaced safely. Buffered content has not
 		// reached the client yet, so discard it before writing the safe envelope.
@@ -44,6 +49,7 @@ func ResponseHandler(r *ghttp.Request) {
 		r.Response.Status = status
 		r.Response.WriteJson(JsonResponse{
 			Code:      code,
+			Reason:    reason,
 			Message:   msg,
 			Data:      nil,
 			Timestamp: time.Now().UnixMilli(),
@@ -142,15 +148,16 @@ func logRequestError(r *ghttp.Request, err error, status int) {
 	g.Log().Warningf(r.GetCtx(), format, args...)
 }
 
-func secureErrorResponse(err error) (code int, message string, status int) {
+// secureErrorResponse 决定返回给调用方的报错：客户端错误按请求语言返回提示和编码；内部错误只返回通用提示。
+func secureErrorResponse(ctx context.Context, err error) (code int, reason, message string, status int) {
 	if err == nil {
-		return consts.CodeSuccess, "success", http.StatusOK
+		return consts.CodeSuccess, "", "success", http.StatusOK
 	}
-	if message, ok := inputerror.ClientMessage(err); ok {
+	if reason, message, ok := inputerror.ClientText(ctx, err); ok {
 		errorCode := gerror.Code(err).Code()
-		return errorCode, message, clientErrorHTTPStatus(errorCode)
+		return errorCode, reason, message, clientErrorHTTPStatus(errorCode)
 	}
-	return consts.CodeError, internalErrorMessage, http.StatusInternalServerError
+	return consts.CodeError, internalErrorKey, i18n.T(ctx, internalErrorKey, nil), http.StatusInternalServerError
 }
 
 func clientErrorHTTPStatus(code int) int {

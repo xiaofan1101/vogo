@@ -36,17 +36,17 @@ type StorageConfigListRes struct {
 type StorageConfigEditReq struct {
 	g.Meta        `path:"/edit" method:"post" tags:"存储配置" summary:"新建或修改存储配置" transaction:"service"`
 	Id            int64  `json:"id"`
-	Name          string `json:"name" v:"required|max-length:64#请填写配置名称|配置名称不能超过64个字符"`
-	Driver        string `json:"driver" v:"required|in:local,s3,minio,oss#请选择存储驱动|存储驱动无效"`
-	LocalPath     string `json:"localPath" v:"max-length:255#本地路径不能超过255个字符"`
-	Endpoint      string `json:"endpoint" v:"max-length:255#服务地址不能超过255个字符"`
-	Bucket        string `json:"bucket" v:"max-length:128#存储桶不能超过128个字符"`
-	Region        string `json:"region" v:"max-length:64#区域不能超过64个字符"`
-	PublicBaseUrl string `json:"publicBaseUrl" v:"max-length:255#公开访问地址不能超过255个字符"`
-	AccessKey     string `json:"accessKey" v:"max-length:255#AccessKey 不能超过255个字符"`
-	SecretKey     string `json:"secretKey" v:"max-length:255#SecretKey 不能超过255个字符"`
-	Status        int    `json:"status" d:"1" v:"in:1,2#状态值无效"`
-	Remark        string `json:"remark" v:"max-length:255#备注不能超过255个字符"`
+	Name          string `json:"name" v:"required|max-length:64#storage.name_required|storage.name_too_long"`
+	Driver        string `json:"driver" v:"required|in:local,s3,minio,oss#storage.driver_required|storage.driver_invalid"`
+	LocalPath     string `json:"localPath" v:"max-length:255#storage.local_path_too_long"`
+	Endpoint      string `json:"endpoint" v:"max-length:255#storage.endpoint_too_long"`
+	Bucket        string `json:"bucket" v:"max-length:128#storage.bucket_too_long"`
+	Region        string `json:"region" v:"max-length:64#storage.region_too_long"`
+	PublicBaseUrl string `json:"publicBaseUrl" v:"max-length:255#storage.public_base_url_too_long"`
+	AccessKey     string `json:"accessKey" v:"max-length:255#storage.access_key_too_long"`
+	SecretKey     string `json:"secretKey" v:"max-length:255#storage.secret_key_too_long"`
+	Status        int    `json:"status" d:"1" v:"in:1,2#common.status_invalid"`
+	Remark        string `json:"remark" v:"max-length:255#storage.remark_too_long"`
 }
 
 // StorageConfigEditRes 新建或修改存储配置响应
@@ -57,7 +57,7 @@ type StorageConfigEditRes struct {
 // StorageConfigDefaultReq 指定新上传使用的存储配置
 type StorageConfigDefaultReq struct {
 	g.Meta `path:"/default" method:"post" tags:"存储配置" summary:"设为默认存储配置" transaction:"service"`
-	Id     int64 `json:"id" v:"required#请选择存储配置"`
+	Id     int64 `json:"id" v:"required#storage.config_required"`
 }
 
 // StorageConfigDefaultRes 设为默认存储配置响应
@@ -66,7 +66,7 @@ type StorageConfigDefaultRes struct{}
 // StorageConfigDeleteReq 删除从未被附件使用的存储配置
 type StorageConfigDeleteReq struct {
 	g.Meta `path:"/delete" method:"post" tags:"存储配置" summary:"删除存储配置"`
-	Id     int64 `json:"id" v:"required#请选择存储配置"`
+	Id     int64 `json:"id" v:"required#storage.config_required"`
 }
 
 // StorageConfigDeleteRes 删除存储配置响应
@@ -75,7 +75,7 @@ type StorageConfigDeleteRes struct{}
 // StorageConfigTestReq 写入并删除探测文件，检查存储是否可用
 type StorageConfigTestReq struct {
 	g.Meta `path:"/test" method:"post" tags:"存储配置" summary:"测试存储连通性" transaction:"service"`
-	Id     int64 `json:"id" v:"required#请选择存储配置"`
+	Id     int64 `json:"id" v:"required#storage.config_required"`
 }
 
 // StorageConfigUsageReq 各存储配置保存的文件数与大小
@@ -98,8 +98,8 @@ type StorageConfigUsageRes struct {
 // StorageConfigMigrateReq 把源配置下的全部文件迁到目标配置
 type StorageConfigMigrateReq struct {
 	g.Meta   `path:"/migrate" method:"post" tags:"存储配置" summary:"开始存储迁移" transaction:"service"`
-	SourceId int64 `json:"sourceId" v:"required#请选择迁出的存储配置"`
-	TargetId int64 `json:"targetId" v:"required#请选择迁移目标"`
+	SourceId int64 `json:"sourceId" v:"required#storage.migration_source_required"`
+	TargetId int64 `json:"targetId" v:"required#storage.migration_target_required"`
 }
 
 // StorageConfigMigrateRes 开始存储迁移响应
@@ -110,7 +110,7 @@ type StorageConfigMigrateRes struct {
 // StorageMigrationStopReq 停止进行中的存储迁移；已迁移的文件保持在目标存储
 type StorageMigrationStopReq struct {
 	g.Meta `path:"/migrations/stop" method:"post" tags:"存储配置" summary:"停止存储迁移"`
-	Id     int64 `json:"id" v:"required#请选择要停止的迁移"`
+	Id     int64 `json:"id" v:"required#storage.migration_required"`
 }
 
 // StorageMigrationStopRes 停止存储迁移响应

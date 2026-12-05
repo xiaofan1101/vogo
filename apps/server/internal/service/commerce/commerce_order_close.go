@@ -3,7 +3,6 @@ package commerce
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -11,14 +10,14 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
@@ -81,9 +80,9 @@ func (s *sCommerce) closeOrder(ctx context.Context, orderId string, configs []pa
 	}
 	switch {
 	case order.Id == "":
-		return nil, commerceInputError("订单不存在")
+		return nil, commerceInputError("commerce.order_not_found")
 	case order.Status == commerceOrderStatusPaid:
-		return nil, commerceInputError("订单已支付，不能关闭")
+		return nil, commerceInputError("commerce.order_paid_cannot_close")
 	case order.Status == commerceOrderStatusClosed:
 		return &model.CommerceOrderPayOutput{OrderId: order.Id, Status: commerceOrderStatusClosed}, nil
 	}
@@ -94,14 +93,14 @@ func (s *sCommerce) closeOrder(ctx context.Context, orderId string, configs []pa
 		trade, err := closeAndConfirmRemoteTrade(ctx, cfg, order.OrderNo)
 		if err != nil {
 			g.Log().Warningf(ctx, "关闭渠道订单失败 provider=%s order=%s error=%s", cfg.Code, order.Id, safelog.DiagnosticError(err))
-			return nil, gerror.NewCode(gcode.New(consts.CodeError, "", nil), "关闭渠道订单失败，请稍后重试；渠道交易已退款等情况请人工核对")
+			return nil, inputerror.New(consts.CodeError, "commerce.order_close_remote_failed")
 		}
 		switch trade.State {
 		case remoteTradeOpen:
-			return nil, gerror.NewCode(gcode.New(consts.CodeError, "", nil), "渠道订单尚未关闭，请稍后重试")
+			return nil, inputerror.New(consts.CodeError, "commerce.order_close_remote_open")
 		case remoteTradePaid:
 			if trade.AmountCents != order.AmountCents {
-				return nil, gerror.NewCode(gcode.New(consts.CodeError, "", nil), "渠道已付款但金额与订单不一致，请人工核对")
+				return nil, inputerror.New(consts.CodeError, "commerce.order_close_amount_mismatch")
 			}
 			tradeNo := strings.TrimSpace(trade.ProviderTradeNo)
 			if tradeNo == "" {
@@ -135,8 +134,9 @@ func (s *sCommerce) closeOrder(ctx context.Context, orderId string, configs []pa
 	return &model.CommerceOrderPayOutput{OrderId: order.Id, Status: status}, nil
 }
 
-func commerceInputError(message string) error {
-	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
+// commerceInputError 创建参数或业务校验不通过的报错；key 是翻译表里的编码（commerce.*）。
+func commerceInputError(key string) error {
+	return inputerror.Invalid(key)
 }
 
 // paymentProviderMayHoldTrade 判断渠道上可能有这笔订单的交易：渠道启用，或停用后仍保留着商户号。
@@ -179,7 +179,7 @@ func closeRemoteTrade(ctx context.Context, cfg paymentProviderConfig, orderNo st
 			return err
 		}
 		if resp.StatusCode >= http.StatusInternalServerError {
-			return paymentProviderRemoteError(fmt.Sprintf("支付宝关单返回异常状态: %d", resp.StatusCode))
+			return paymentProviderRemoteError("commerce.alipay_close_http_status", i18n.Params{"status": resp.StatusCode})
 		}
 		var res struct {
 			Response struct {
@@ -195,7 +195,7 @@ func closeRemoteTrade(ctx context.Context, cfg paymentProviderConfig, orderNo st
 		case res.Response.Code == "10000", res.Response.SubCode == "ACQ.TRADE_NOT_EXIST", res.Response.SubCode == "ACQ.TRADE_STATUS_ERROR":
 			return nil
 		default:
-			return paymentProviderRemoteError("支付宝关单失败: " + res.Response.SubCode)
+			return paymentProviderRemoteError("commerce.alipay_close_failed", i18n.Params{"code": res.Response.SubCode})
 		}
 	case "wechat_pay":
 		baseURL, err := wechatPayBaseURL(cfg)
@@ -217,7 +217,7 @@ func closeRemoteTrade(ctx context.Context, cfg paymentProviderConfig, orderNo st
 		}
 		// 204 表示已关单；4xx 是订单不存在、已支付等业务结果，交给随后的查单判断；5xx 稍后重试。
 		if resp.StatusCode >= http.StatusInternalServerError {
-			return paymentProviderRemoteError(fmt.Sprintf("微信支付关单返回异常状态: %d", resp.StatusCode))
+			return paymentProviderRemoteError("commerce.wechat_pay_close_http_status", i18n.Params{"status": resp.StatusCode})
 		}
 		return nil
 	default:
@@ -250,7 +250,7 @@ func queryRemoteTrade(ctx context.Context, cfg paymentProviderConfig, orderNo st
 			return remoteTrade{}, err
 		}
 		if resp.StatusCode >= http.StatusInternalServerError {
-			return remoteTrade{}, paymentProviderRemoteError(fmt.Sprintf("微信支付查单返回异常状态: %d", resp.StatusCode))
+			return remoteTrade{}, paymentProviderRemoteError("commerce.wechat_pay_query_http_status", i18n.Params{"status": resp.StatusCode})
 		}
 		if err := verifyWechatPayResponse(cfg, resp); err != nil {
 			return remoteTrade{}, err
@@ -278,7 +278,7 @@ func parseAlipayRemoteTrade(body []byte) (remoteTrade, error) {
 		if res.Response.SubCode == "ACQ.TRADE_NOT_EXIST" {
 			return remoteTrade{State: remoteTradeNotFound}, nil
 		}
-		return remoteTrade{}, paymentProviderRemoteError("支付宝查单失败: " + res.Response.SubCode)
+		return remoteTrade{}, paymentProviderRemoteError("commerce.alipay_query_failed", i18n.Params{"code": res.Response.SubCode})
 	}
 	amountCents, err := yuanToCents(res.Response.TotalAmount)
 	if err != nil {
@@ -294,7 +294,7 @@ func parseAlipayRemoteTrade(body []byte) (remoteTrade, error) {
 	case "TRADE_SUCCESS", "TRADE_FINISHED":
 		trade.State = remoteTradePaid
 	default:
-		return remoteTrade{}, paymentProviderRemoteError("支付宝交易状态未知: " + res.Response.TradeStatus)
+		return remoteTrade{}, paymentProviderRemoteError("commerce.alipay_trade_status_unknown", i18n.Params{"status": res.Response.TradeStatus})
 	}
 	return trade, nil
 }
@@ -309,7 +309,7 @@ func parseWechatPayRemoteTrade(statusCode int, body []byte) (remoteTrade, error)
 		}
 	}
 	if statusCode != http.StatusOK {
-		return remoteTrade{}, paymentProviderRemoteError(fmt.Sprintf("微信支付查单返回异常状态: %d", statusCode))
+		return remoteTrade{}, paymentProviderRemoteError("commerce.wechat_pay_query_http_status", i18n.Params{"status": statusCode})
 	}
 	var res struct {
 		TransactionId string `json:"transaction_id"`
@@ -331,7 +331,7 @@ func parseWechatPayRemoteTrade(statusCode int, body []byte) (remoteTrade, error)
 		trade.State = remoteTradePaid
 	default:
 		// REFUND（转入退款）等状态说明付过款又退了，需要人工核对。
-		return remoteTrade{}, paymentProviderRemoteError("微信支付交易状态需人工核对: " + res.TradeState)
+		return remoteTrade{}, paymentProviderRemoteError("commerce.wechat_pay_trade_status_review", i18n.Params{"status": res.TradeState})
 	}
 	return trade, nil
 }

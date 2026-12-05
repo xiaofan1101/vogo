@@ -14,6 +14,7 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/security/safelog"
 )
@@ -42,10 +43,10 @@ func probeStorage(ctx context.Context, config storageConfig) error {
 	}
 	object := &storedAttachmentObject{Name: source.name, Size: source.size, MimeType: source.mimeType, Driver: config.Driver, Path: key}
 	if err := driver.Save(ctx, object, locator, source); err != nil {
-		return storageProbeError("写入探测文件失败", err)
+		return storageProbeError("storage.probe_write_failed", err)
 	}
 	if err := deleteProbeObject(ctx, config, locator.Path); err != nil {
-		return storageProbeError("删除探测文件失败", err)
+		return storageProbeError("storage.probe_delete_failed", err)
 	}
 	return nil
 }
@@ -62,17 +63,23 @@ func deleteProbeObject(ctx context.Context, config storageConfig, key string) er
 	return executeS3Delete(ctx, config.Endpoint, config.Bucket, config.Region, key, creds)
 }
 
-// storageConnectivityError 把探测失败整理成「连通性测试未通过：原因」。
+// storageConnectivityError 把探测失败整理成「连通性测试未通过：原因」。原因是按编码创建的报错时按请求语言翻译，
+// 内部错误只写服务端日志，提示改为「无法访问存储」。
 func storageConnectivityError(ctx context.Context, err error) error {
-	message, ok := inputerror.ClientMessage(err)
+	text, ok := inputerror.ClientMessage(err)
 	if !ok {
 		g.Log().Warningf(ctx, "存储连通性测试失败 error=%s", safelog.DiagnosticError(err))
-		message = "无法访问存储"
+		return inputerror.Invalid("storage.connectivity_failed", i18n.Params{"reason": i18n.M("storage.unreachable")})
 	}
-	return inputerror.Invalid("连通性测试未通过：" + message)
+	var reason any = text
+	if message, keyed := inputerror.Message(err); keyed {
+		reason = message
+	}
+	return inputerror.Invalid("storage.connectivity_failed", i18n.Params{"reason": reason})
 }
 
-const storageProbeErrorMaxRunes = 200
+// storageProbeReasonMaxRunes 是探测失败时存储服务原因的最大长度。
+const storageProbeReasonMaxRunes = 180
 
 var (
 	storageErrorCodePattern    = regexp.MustCompile(`<Code>([^<]*)</Code>`)
@@ -80,9 +87,9 @@ var (
 	storageErrorXMLPattern     = regexp.MustCompile(`(?s)<\?xml.*`)
 )
 
-// storageProbeError 把存储服务返回的 XML 错误整理成一行「错误码: 说明」，
-// 多行或过长的信息会被响应层替换成通用提示，连通性测试就看不到失败原因。
-func storageProbeError(action string, err error) error {
+// storageProbeError 把存储服务返回的 XML 错误整理成一行「错误码: 说明」，前面加上失败的步骤（stepKey 是步骤的编码）；
+// 原因保持单行并截断，避免把存储服务的长篇响应原样返回。
+func storageProbeError(stepKey string, err error) error {
 	reason := err.Error()
 	if code := storageErrorCodePattern.FindStringSubmatch(reason); code != nil {
 		detail := code[1]
@@ -92,11 +99,10 @@ func storageProbeError(action string, err error) error {
 		reason = storageErrorXMLPattern.ReplaceAllString(reason, detail)
 	}
 	reason = strings.Join(strings.Fields(reason), " ")
-	message := []rune(action + "：" + reason)
-	if len(message) > storageProbeErrorMaxRunes {
-		message = message[:storageProbeErrorMaxRunes]
+	if runes := []rune(reason); len(runes) > storageProbeReasonMaxRunes {
+		reason = string(runes[:storageProbeReasonMaxRunes])
 	}
-	return inputerror.Invalid(string(message))
+	return inputerror.Invalid("storage.probe_step_failed", i18n.Params{"step": i18n.M(stepKey), "reason": reason})
 }
 
 func probeLocalStorage(config storageConfig, key string, source attachmentUploadSource) error {
@@ -105,18 +111,18 @@ func probeLocalStorage(config storageConfig, key string, source attachmentUpload
 		return err
 	}
 	if filepath.Dir(root) == root {
-		return inputerror.Invalid("本地附件存储目录不能是文件系统根目录")
+		return inputerror.Invalid("storage.local_root_forbidden")
 	}
 	dir := filepath.Join(root, storageProbeDir)
 	if err := os.MkdirAll(dir, 0o750); err != nil {
-		return inputerror.Invalid("存储目录不可用：" + err.Error())
+		return storageProbeError("storage.probe_directory_unavailable", err)
 	}
 	file := filepath.Join(root, filepath.FromSlash(key))
 	if err := saveAttachmentSource(source, file); err != nil {
-		return inputerror.Invalid("写入探测文件失败：" + err.Error())
+		return storageProbeError("storage.probe_write_failed", err)
 	}
 	if err := os.Remove(file); err != nil {
-		return inputerror.Invalid("删除探测文件失败：" + err.Error())
+		return storageProbeError("storage.probe_delete_failed", err)
 	}
 	// 探测目录为空时一并删除；目录里还有其他探测文件时保留。
 	_ = os.Remove(dir)

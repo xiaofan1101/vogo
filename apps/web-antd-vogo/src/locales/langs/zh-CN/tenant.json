@@ -185,12 +185,6 @@
     "validateVoucherNo": "请填写收款凭证号",
     "confirmedBy": "确认人",
     "confirmedAt": "确认时间",
-    "providerNames": {
-      "alipay": "支付宝",
-      "genericHmac": "通用 HMAC 支付",
-      "offline": "线下收款确认",
-      "wechatPay": "微信支付"
-    },
     "offlineRefundHint": "线下收款的订单不会原路退回。请先通过线下方式把款项退给客户，再在此登记；提交后直接记为已退款，转账单号可写在退款原因中。",
     "offlineRefundRecorded": "线下退款已登记"
   },

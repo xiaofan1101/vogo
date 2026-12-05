@@ -12,14 +12,14 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/util/gmode"
 	"github.com/lib/pq"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	"vogo/internal/runmode"
 )
 
@@ -48,15 +48,17 @@ func userIDFromContext(ctx context.Context) int64 {
 	return bizctx.UserID(ctx)
 }
 
-func configCenterError(message string) error {
-	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
+// configCenterError 创建参数或业务校验不通过的报错；key 是翻译表里的编码（config_center.*）。
+func configCenterError(key string, params ...i18n.Params) error {
+	return inputerror.Invalid(key, params...)
 }
 
 // configReleaseReviewPermission 是审批配置发布的按钮权限，关闭环境审批同样要求它。
 const configReleaseReviewPermission = "config-center:release:review"
 
-func configCenterPermissionError(message string) error {
-	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), message)
+// configCenterPermissionError 创建缺少权限的报错；key 是翻译表里的编码（config_center.*）。
+func configCenterPermissionError(key string) error {
+	return inputerror.New(consts.CodeNoPermission, key)
 }
 
 func isUniqueViolation(err error) bool {
@@ -89,10 +91,10 @@ func configCenterKeyForMode(mode, key string) ([]byte, error) {
 	switch len(key) {
 	case 16, 24, 32:
 	default:
-		return nil, configCenterError("配置中心 AES Key 必须配置为 16、24 或 32 字节")
+		return nil, configCenterError("config_center.aes_key_length_invalid")
 	}
 	if runmode.IsProduct(mode) && key == repositoryDefaultAESKey {
-		return nil, configCenterError("生产环境必须替换仓库默认的配置中心 AES Key")
+		return nil, configCenterError("config_center.aes_key_default_in_production")
 	}
 	return []byte(key), nil
 }
@@ -139,11 +141,11 @@ func sealConfigCenterValue(key []byte, tenantID, itemKey, plain string) (string,
 
 func openConfigCenterValue(key []byte, tenantID, itemKey, encrypted string) (string, error) {
 	if !strings.HasPrefix(encrypted, encryptedValuePrefix) {
-		return "", configCenterError("密文配置格式无效")
+		return "", configCenterError("config_center.ciphertext_invalid")
 	}
 	payload, err := base64.RawStdEncoding.DecodeString(strings.TrimPrefix(encrypted, encryptedValuePrefix))
 	if err != nil {
-		return "", configCenterError("密文配置格式无效")
+		return "", configCenterError("config_center.ciphertext_invalid")
 	}
 	block, err := aes.NewCipher(key)
 	if err != nil {
@@ -154,7 +156,7 @@ func openConfigCenterValue(key []byte, tenantID, itemKey, encrypted string) (str
 		return "", err
 	}
 	if len(payload) <= aead.NonceSize() {
-		return "", configCenterError("密文配置格式无效")
+		return "", configCenterError("config_center.ciphertext_invalid")
 	}
 	plain, err := aead.Open(nil, payload[:aead.NonceSize()], payload[aead.NonceSize():], configCenterValueAAD(tenantID, itemKey))
 	if err != nil {

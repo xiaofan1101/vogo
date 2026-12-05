@@ -95,7 +95,7 @@ func (backupStorageGuard) CheckTx(ctx context.Context, tx gdb.TX, id int64, fing
 		return err
 	}
 	if backupStorageFingerprint(config) != fingerprint {
-		return inputerror.Invalid("所选的存储配置在测试期间被修改，请重新保存")
+		return inputerror.Invalid("storage.backup_changed_during_test")
 	}
 	return nil
 }
@@ -104,11 +104,11 @@ func (backupStorageGuard) CheckTx(ctx context.Context, tx gdb.TX, id int64, fing
 func checkBackupStorageCandidate(row storageConfigRow) error {
 	switch {
 	case row.Id == 0:
-		return inputerror.Invalid("所选的存储配置不存在，请重新选择")
+		return inputerror.Invalid("storage.backup_not_found")
 	case row.Status != consts.StatusEnabled:
-		return inputerror.Invalid("所选的存储配置已停用，请先在存储配置里启用或另选一个")
+		return inputerror.Invalid("storage.backup_disabled")
 	case !slices.Contains(backupObjectStorageDrivers, row.Driver):
-		return inputerror.Invalid("备份存放位置只能选对象存储（S3、MinIO、OSS）；只存服务器本地时选「本地目录」")
+		return inputerror.Invalid("storage.backup_object_only")
 	}
 	return nil
 }
@@ -123,13 +123,14 @@ func backupStorageFingerprint(config storageConfig) string {
 
 // rejectBackupStorageInUseTx 在停用、删除存储配置的事务里（已锁住配置行）拒绝正被选为租户备份存放位置的配置。
 // 选存放位置的保存事务也锁这一行再核对，两边谁后执行谁看到对方已提交的结果。
-func rejectBackupStorageInUseTx(ctx context.Context, tx gdb.TX, id int64, action string) error {
+// key 是拒绝时的提示编码（停用、删除各一条）。
+func rejectBackupStorageInUseTx(ctx context.Context, tx gdb.TX, id int64, key string) error {
 	selected, err := systemconfig.Config().TenantBackupStorageConfigIdTx(ctx, tx)
 	if err != nil {
 		return err
 	}
 	if selected == id {
-		return inputerror.Invalid("该存储配置是租户备份和数据导出的存放位置，不能" + action + "；请先在系统配置 → 导出配置里改选")
+		return inputerror.Invalid(key)
 	}
 	return nil
 }

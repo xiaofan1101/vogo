@@ -1,0 +1,4 @@
+{
+  "docs.slug_required": "The document identifier is required.",
+  "docs.slug_too_long": "The document identifier cannot exceed 200 characters."
+}

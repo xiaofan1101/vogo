@@ -1,0 +1,9 @@
+{
+  "queue_ops.attachment_out_of_scope": "The attachment is outside your data scope, so you cannot withdraw or retry its permanent deletion.",
+  "queue_ops.attachment_subject": "Attachment {id}",
+  "queue_ops.incident_subject": "Incident {id} / {channel} / {receiver}",
+  "queue_ops.item_changed": "The queue item does not exist or its status has changed.",
+  "queue_ops.orphan_cleanup_not_cancellable": "Cleanup of orphaned files cannot be cancelled. Only permanent deletion requests can be withdrawn.",
+  "queue_ops.queue_unsupported": "The queue type is not supported.",
+  "queue_ops.system_file_cleanup_not_cancellable": "Expiry cleanup of system-generated files cannot be withdrawn."
+}

@@ -70,7 +70,7 @@ func TestIdentityPasswordLoginRejectsInvisibleCharactersPostgres(t *testing.T) {
 				return fmt.Errorf("username %q must be rejected before asking the directory, got %v", username, err)
 			}
 		}
-		outages, err := dao.SysLoginLog.Ctx(ctx).TX(tx).Where(do.SysLoginLog{TenantId: consts.DefaultTenantId, Ip: ip, Msg: identityUnavailableMessage}).Count()
+		outages, err := dao.SysLoginLog.Ctx(ctx).TX(tx).Where(do.SysLoginLog{TenantId: consts.DefaultTenantId, Ip: ip, Msg: identityUnavailableKey}).Count()
 		if err != nil {
 			return err
 		}
@@ -108,7 +108,7 @@ func TestIdentityEntryGateCountsByDirectoryEntryPostgres(t *testing.T) {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: ip})
 		canonical := fmt.Sprintf("entry_%d", id)
 		for range 5 {
-			if _, err := dao.SysLoginLog.Ctx(ctx).TX(tx).Data(do.SysLoginLog{Id: utility.GenID(), TenantId: consts.DefaultTenantId, Username: canonical, Ip: ip, Status: 2, Msg: identityLoginFailureMessage, LoginTime: gtime.Now()}).Insert(); err != nil {
+			if _, err := dao.SysLoginLog.Ctx(ctx).TX(tx).Data(do.SysLoginLog{Id: utility.GenID(), TenantId: consts.DefaultTenantId, Username: canonical, Ip: ip, Status: 2, Msg: identityLoginFailureKey, LoginTime: gtime.Now()}).Insert(); err != nil {
 				return err
 			}
 		}

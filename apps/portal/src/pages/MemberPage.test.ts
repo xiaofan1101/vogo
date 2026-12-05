@@ -12,6 +12,7 @@ const mocked = vi.hoisted(() => ({
       message: string,
       readonly status: number,
       readonly code?: number,
+      readonly reason?: string,
     ) {
       super(message);
     }
@@ -466,7 +467,14 @@ describe('portal member page session state', () => {
 
   it('goes back to the first step when the second-step ticket is no longer valid', async () => {
     mocked.loginApi.mockResolvedValue({ accessToken: '', mfaRequired: true, mfaTicket: 't-pwd' });
-    mocked.verifyMfaApi.mockRejectedValue(new Error('mfa_ticket_invalid'));
+    mocked.verifyMfaApi.mockRejectedValue(
+      new mocked.ApiError(
+        'server:mfa_ticket_invalid',
+        400,
+        20002,
+        'member_auth.mfa_ticket_invalid',
+      ),
+    );
     const { host } = await mountAt('/member');
     host.querySelector<HTMLButtonElement>('.auth-box .primary-btn')!.click();
     await vi.waitFor(() => expect(host.querySelector('.mfa-verify')).not.toBeNull());

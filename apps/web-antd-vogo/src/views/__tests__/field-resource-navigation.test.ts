@@ -29,7 +29,7 @@ const resource = (code: string, name: string, module = code.split(':')[0]) =>
     code,
     name,
     module,
-    fields: [{ code: 'email', name: '邮箱', nameEn: 'Email', defaultMode: 'hidden' }],
+    fields: [{ code: 'email', name: '邮箱', defaultMode: 'hidden' }],
   }) as RoleApi.FieldPermissionResource;
 const resources = [
   resource('system:user', '后台用户'),

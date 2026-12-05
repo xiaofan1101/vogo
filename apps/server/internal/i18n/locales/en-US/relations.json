@@ -1,0 +1,11 @@
+{
+  "relations.changed": "The relationship has changed. Refresh and try again.",
+  "relations.dependents_exist": "Other data still depends on this record. Handle the related records first.",
+  "relations.dict_type_missing": "The dictionary type does not exist or has been deleted.",
+  "relations.natural_key_unconfigured": "The natural key relationship is not configured.",
+  "relations.parent_missing": "The original parent record does not exist, so the restorable relationship cannot be saved.",
+  "relations.post_in_use": "The post is still assigned to users. Change the users' posts first.",
+  "relations.record_changed": "The record status has changed.",
+  "relations.record_missing": "The record does not exist or has been deleted.",
+  "relations.resource_invalid": "The deleted resource is invalid."
+}

@@ -21,6 +21,7 @@ import (
 
 	agentbundle "vogo-agent-bundle"
 	"vogo/internal/dao"
+	"vogo/internal/i18n"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -90,7 +91,7 @@ func (s *Service) ConfigurationPackage(ctx context.Context, input agentmodel.Con
 		return nil, err
 	}
 	if input.ConfigurationId <= 0 {
-		return nil, adminInputError("Agent 配置 ID 无效")
+		return nil, adminInputError("agent.configuration_id_invalid")
 	}
 	templateName, err := agentTemplateFileName(agentmodel.AgentTypeTask, input.OS, input.Arch)
 	if err != nil {
@@ -100,7 +101,7 @@ func (s *Service) ConfigurationPackage(ctx context.Context, input agentmodel.Con
 	case agentPackageBuildSlots <- struct{}{}:
 		defer func() { <-agentPackageBuildSlots }()
 	default:
-		return nil, adminBusinessError("Agent 安装包生成繁忙，请稍后重试")
+		return nil, adminBusinessError("agent.package_busy")
 	}
 	tenantID := tenantIDFromContext(ctx)
 	var configuration struct {
@@ -118,7 +119,7 @@ func (s *Service) ConfigurationPackage(ctx context.Context, input agentmodel.Con
 		return nil, err
 	}
 	if configuration.Id == 0 || configuration.AgentType != agentmodel.AgentTypeTask || strings.TrimSpace(configuration.EnvironmentCode) == "" {
-		return nil, adminBusinessError("Agent 配置或运行环境不存在、未启用")
+		return nil, adminBusinessError("agent.configuration_or_environment_unavailable")
 	}
 	readiness, err := s.ConfigurationPackageReadiness(ctx, configuration.Id)
 	if err != nil {
@@ -135,12 +136,12 @@ func (s *Service) ConfigurationPackage(ctx context.Context, input agentmodel.Con
 		}
 	}
 	if selected == nil || !selected.Available {
-		return nil, adminBusinessError(fmt.Sprintf("%s/%s 的 Agent 模板尚未部署或不可用，请先构建并上传该目标模板", input.OS, input.Arch))
+		return nil, adminBusinessError("agent.template_target_unavailable", packageTargetParams(input.OS, input.Arch))
 	}
 	template, err := readAgentTemplate(ctx, templateName)
 	if err != nil {
 		g.Log().Errorf(ctx, "读取 Agent 下载模板失败 target=%s/%s error=%s", input.OS, input.Arch, agentManagerLogDetail(err))
-		return nil, adminBusinessError(fmt.Sprintf("%s/%s 的 Agent 模板读取失败，请检查服务端模板目录、文件权限和模板完整性", input.OS, input.Arch))
+		return nil, adminBusinessError("agent.template_target_read_failed", packageTargetParams(input.OS, input.Arch))
 	}
 
 	packageInput := agentPackageInput{
@@ -168,7 +169,7 @@ func (s *Service) ConfigurationPackageReadiness(ctx context.Context, configurati
 		return nil, err
 	}
 	if configurationID <= 0 {
-		return nil, adminInputError("Agent 配置 ID 无效")
+		return nil, adminInputError("agent.configuration_id_invalid")
 	}
 	state, err := s.loadAgentPackageReadinessState(ctx, tenantIDFromContext(ctx), configurationID)
 	if err != nil {
@@ -331,23 +332,29 @@ func buildAgentPackageReadiness(ctx context.Context, state agentPackageReadiness
 	return result
 }
 
+// packageReadinessErrorKeys 是安装包未就绪原因对应的提示编码。
+var packageReadinessErrorKeys = map[string]string{
+	packageReasonConfigurationNotFound:            "agent.package_configuration_not_found",
+	packageReasonConfigurationDisabled:            "agent.package_configuration_disabled",
+	packageReasonEnvironmentUnavailable:           "agent.package_environment_unavailable",
+	packageReasonCertificateAuthorityMissing:      "agent.package_ca_missing",
+	packageReasonCertificateAuthorityUnavailable:  "agent.package_ca_unavailable",
+	packageReasonCertificatePrivateKeyUnavailable: "agent.package_ca_private_key_unavailable",
+	packageReasonNoAvailableTarget:                "agent.package_no_available_target",
+}
+
 func packageReadinessError(reasons []string) error {
-	if len(reasons) == 0 {
-		return adminBusinessError("Agent 安装包尚未就绪，请检查服务端配置")
+	if len(reasons) > 0 {
+		if key := packageReadinessErrorKeys[reasons[0]]; key != "" {
+			return adminBusinessError(key)
+		}
 	}
-	messages := map[string]string{
-		packageReasonConfigurationNotFound:            "Agent 配置不存在",
-		packageReasonConfigurationDisabled:            "Agent 配置未启用",
-		packageReasonEnvironmentUnavailable:           "Agent 运行环境不存在或未启用",
-		packageReasonCertificateAuthorityMissing:      "Agent 配置尚未选择客户端证书 CA",
-		packageReasonCertificateAuthorityUnavailable:  "客户端证书 CA 不存在、未启用、已过期或证书无效",
-		packageReasonCertificatePrivateKeyUnavailable: "客户端证书 CA 私钥缺失、无法解密或与证书不匹配",
-		packageReasonNoAvailableTarget:                "服务端未部署任何可用 Agent 模板",
-	}
-	if message := messages[reasons[0]]; message != "" {
-		return adminBusinessError(message + "，请修复后重试")
-	}
-	return adminBusinessError("Agent 安装包尚未就绪，请检查服务端配置")
+	return adminBusinessError("agent.package_not_ready")
+}
+
+// packageTargetParams 是提示里的目标平台（操作系统/架构）参数。
+func packageTargetParams(targetOS, targetArch string) i18n.Params {
+	return i18n.Params{"target": targetOS + "/" + targetArch}
 }
 
 func agentPackageVersion(ctx context.Context) string {
@@ -385,7 +392,7 @@ func buildConfigurationPackage(
 ) (output *agentmodel.ConfigurationPackageOutput, resultErr error) {
 	activation = strings.TrimSpace(activation)
 	if activation != "" && activation != "pending" && activation != "ticket" {
-		return nil, adminInputError("Agent 激活方式无效")
+		return nil, adminInputError("agent.activation_invalid")
 	}
 
 	input.EnrollmentToken = ""
@@ -481,13 +488,13 @@ func agentTemplateFileName(agentType, targetOS, targetArch string) (string, erro
 	targetOS = strings.TrimSpace(targetOS)
 	targetArch = strings.TrimSpace(targetArch)
 	if agentType != agentmodel.AgentTypeTask {
-		return "", adminInputError("暂不支持该 Agent 类型")
+		return "", adminInputError("agent.agent_type_unsupported")
 	}
 	if targetOS != "linux" && targetOS != "windows" && targetOS != "darwin" {
-		return "", adminInputError("Agent 操作系统无效")
+		return "", adminInputError("agent.os_invalid")
 	}
 	if targetArch != "amd64" && targetArch != "arm64" {
-		return "", adminInputError("Agent 架构无效")
+		return "", adminInputError("agent.arch_invalid")
 	}
 	suffix := ""
 	if targetOS == "windows" {
@@ -508,7 +515,7 @@ func requireAgentPackageTemplate(ctx context.Context, targetOS, targetArch strin
 	}
 	content, _, err := inspectAgentTemplate(ctx, name)
 	if err != nil {
-		return nil, adminBusinessError(fmt.Sprintf("%s/%s 的 Agent 模板尚未部署或不可读，请检查服务端模板目录、文件权限和模板完整性", targetOS, targetArch))
+		return nil, adminBusinessError("agent.template_target_unreadable", packageTargetParams(targetOS, targetArch))
 	}
 	return content, nil
 }

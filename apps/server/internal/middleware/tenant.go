@@ -8,8 +8,6 @@ import (
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 
@@ -17,6 +15,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/inputerror"
 	"vogo/internal/security/safelog"
 	"vogo/internal/tenancy"
 )
@@ -46,7 +45,7 @@ func TenantResolver(r *ghttp.Request) {
 		var err error
 		tenantId, err = resolveRequestTenantId(tenantMode.String(), tokenTenantId, r.GetHeader("X-Tenant-Id"))
 		if err != nil {
-			r.SetError(gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "租户标识与登录凭证不一致"))
+			r.SetError(inputerror.New(consts.CodeNoPermission, "tenancy.tenant_mismatch"))
 			return
 		}
 	}
@@ -69,7 +68,7 @@ func TenantResolver(r *ghttp.Request) {
 		return
 	}
 	if tenant.Id == "" {
-		r.SetError(tenantAccessError("租户不存在"))
+		r.SetError(tenantAccessError("tenant.not_found"))
 		return
 	}
 
@@ -80,17 +79,17 @@ func TenantResolver(r *ghttp.Request) {
 		// 正常通过
 	case consts.TenantStatusExpired: // 已过期（只读模式）
 		if r.Method != "GET" && tenantId != "default" && !allowedWhileReadOnly(r.Method, r.URL.Path) {
-			r.SetError(tenantAccessError("租户已过期，请续费后操作"))
+			r.SetError(tenantAccessError("tenancy.tenant_expired"))
 			return
 		}
 	case consts.TenantStatusGrace: // 宽限期（同已过期，只读）
 		if r.Method != "GET" && tenantId != "default" && !allowedWhileReadOnly(r.Method, r.URL.Path) {
-			r.SetError(tenantAccessError("租户处于宽限期，请尽快续费"))
+			r.SetError(tenantAccessError("tenancy.tenant_grace"))
 			return
 		}
 	default: // 停用
 		if tenantId != "default" {
-			r.SetError(tenantAccessError("租户已禁用"))
+			r.SetError(tenantAccessError("tenancy.tenant_disabled"))
 			return
 		}
 	}
@@ -134,13 +133,14 @@ func allowedWhileReadOnly(method, path string) bool {
 	return readOnlyAllowedRoutes[strings.ToUpper(method)+" "+normalizePermissionPath(path)]
 }
 
-func tenantAccessError(message string) error {
-	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), message)
+// tenantAccessError 创建租户不可访问的报错；key 是翻译表里的编码。
+func tenantAccessError(key string) error {
+	return inputerror.New(consts.CodeNoPermission, key)
 }
 
 func tenantResolverInternalError(ctx context.Context, operation string, cause error) error {
 	g.Log().Errorf(ctx, "%s error=%s", operation, safelog.DiagnosticError(cause))
-	return gerror.NewCode(gcode.New(consts.CodeDbError, "", nil), "租户解析失败")
+	return inputerror.New(consts.CodeDbError, "tenancy.resolve_failed")
 }
 
 // tenantRequestTransaction reads the ownership declared on the bound API.

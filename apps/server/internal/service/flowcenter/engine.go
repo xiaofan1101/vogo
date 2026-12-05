@@ -26,10 +26,10 @@ func (s *Service) StartInstance(ctx context.Context, in fm.StartInput) (id int64
 		return
 	}
 	if !requestPattern.MatchString(in.RequestKey) || strings.TrimSpace(in.Title) == "" || len([]rune(in.Title)) > 128 || len([]rune(in.BusinessKey)) > 128 {
-		return 0, invalid("申请标题、业务编号或请求标识无效")
+		return 0, invalid("flow.start_input_invalid")
 	}
 	if in.Priority != "normal" && in.Priority != "urgent" && in.Priority != "critical" {
-		return 0, invalid("紧急程度无效")
+		return 0, invalid("flow.priority_invalid")
 	}
 	hash := fingerprint(in)
 	err = transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
@@ -44,7 +44,7 @@ func (s *Service) StartInstance(ctx context.Context, in fm.StartInput) (id int64
 		}
 		if old.Id > 0 {
 			if old.InitiatorId != actor || old.RequestHash != hash {
-				return invalid("请求标识已被其他申请使用")
+				return invalid("flow.request_key_used_by_other")
 			}
 			id = old.Id
 			return nil
@@ -66,14 +66,14 @@ func (s *Service) StartInstance(ctx context.Context, in fm.StartInput) (id int64
 			return e
 		}
 		if !runtime.Enabled {
-			return invalid("当前暂停发起新流程")
+			return invalid("flow.start_paused")
 		}
 		active, e := dao.FlowInstance.Ctx(ctx).TX(tx).Where(do.FlowInstance{TenantId: tenant, InitiatorId: actor}).WhereIn("status", []string{"running", "returned", "blocked"}).Count()
 		if e != nil {
 			return e
 		}
 		if active >= runtime.MaxActive {
-			return invalid("活动流程数量已达到上限")
+			return invalid("flow.active_limit_reached")
 		}
 		if in.BusinessKey != "" {
 			count, e := dao.FlowInstance.Ctx(ctx).TX(tx).Where(do.FlowInstance{TenantId: tenant, DefinitionId: in.DefinitionID, BusinessKey: in.BusinessKey}).WhereIn("status", []string{"running", "returned", "blocked"}).Count()
@@ -81,7 +81,7 @@ func (s *Service) StartInstance(ctx context.Context, in fm.StartInput) (id int64
 				return e
 			}
 			if count > 0 {
-				return invalid("该业务编号已有进行中的流程")
+				return invalid("flow.business_key_in_progress")
 			}
 		}
 		var v entity.FlowVersion
@@ -89,7 +89,7 @@ func (s *Service) StartInstance(ctx context.Context, in fm.StartInput) (id int64
 			return e
 		}
 		if v.Id == 0 {
-			return invalid("发布版本缺失")
+			return invalid("flow.published_version_missing")
 		}
 		c, e := parseConfig(v.Config)
 		if e != nil {
@@ -149,7 +149,7 @@ func recipientsTx(ctx context.Context, tx gdb.TX, step fm.Step, initiator int64)
 		return nil, nil
 	}
 	if len(ids) > 100 {
-		return nil, invalid("节点有效处理人超过100人，请缩小角色范围")
+		return nil, invalid("flow.step_assignees_too_many")
 	}
 	var users []entity.AdminUser
 	if e := userQuery(ctx, tx).WhereIn("id", ids).Fields("id,username,real_name,dept_id").Order("id").Lock(gdb.LockForShare).Scan(&users); e != nil {

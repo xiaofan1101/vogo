@@ -3,10 +3,8 @@ package exporttask
 import (
 	"context"
 
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
-
 	"vogo/internal/consts"
+	"vogo/internal/inputerror"
 	systemservice "vogo/internal/service/system"
 )
 
@@ -20,14 +18,14 @@ var exportDataScopeColumns = map[string]systemservice.DataScopeColumns{
 }
 
 func exportDataScopeChangedError() error {
-	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "数据范围已变化，请重新导出")
+	return inputerror.New(consts.CodeNoPermission, "export.data_scope_changed")
 }
 
 // currentExportDataScope 计算操作人此刻在该导出类型上实际可见的数据范围；加入调用方的租户事务，没有时开启一个。
 func currentExportDataScope(ctx context.Context, exportType string) (systemservice.DataScopeCoverage, error) {
 	columns, ok := exportDataScopeColumns[exportType]
 	if !ok {
-		return systemservice.DataScopeCoverage{}, exportTaskInputError("导出任务类型无效")
+		return systemservice.DataScopeCoverage{}, exportTaskInputError("export.task_type_invalid")
 	}
 	scope, err := systemservice.Role().CurrentDataScope(ctx)
 	if err != nil {

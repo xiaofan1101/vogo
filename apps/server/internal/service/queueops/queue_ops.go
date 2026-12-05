@@ -3,19 +3,18 @@ package queueops
 import (
 	"context"
 	"database/sql"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
@@ -43,8 +42,9 @@ func QueueOps() *Service {
 	return service
 }
 
-func inputError(message string) error {
-	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
+// inputError 创建队列运维的输入报错；key 是翻译表里的编码（queue_ops.*）。
+func inputError(key string) error {
+	return inputerror.Invalid(key)
 }
 
 // queueStats 是单个队列的概览统计。
@@ -104,7 +104,7 @@ func (s *Service) queueStats(ctx context.Context, queue string) (queueStats, err
 				COALESCE((SELECT error FROM monitor_alert_delivery f WHERE f.tenant_id=$1 AND f.status='failed' ORDER BY f.created_at DESC,f.id DESC LIMIT 1),'') AS latest_error
 			 FROM monitor_alert_delivery WHERE tenant_id=$1`
 		default:
-			return inputError("不支持的队列类型")
+			return inputError("queue_ops.queue_unsupported")
 		}
 		return tx.Ctx(ctx).Raw(query, tenantID).Scan(&stats)
 	})
@@ -113,7 +113,7 @@ func (s *Service) queueStats(ctx context.Context, queue string) (queueStats, err
 
 func (s *Service) List(ctx context.Context, input *model.QueueListInput) (*model.QueueListOutput, error) {
 	if !slices.Contains(businessQueues, input.Queue) {
-		return nil, inputError("不支持的队列类型")
+		return nil, inputError("queue_ops.queue_unsupported")
 	}
 	return s.listCoreQueue(ctx, input)
 }
@@ -162,7 +162,7 @@ func (s *Service) listCoreQueue(ctx context.Context, input *model.QueueListInput
 				return err
 			}
 			for _, row := range rows {
-				item := queueItem(input.Queue, row.Id, fmt.Sprintf("附件 %d", row.AttachmentId), row.Status,
+				item := queueItem(input.Queue, row.Id, i18n.T(ctx, "queue_ops.attachment_subject", i18n.Params{"id": row.AttachmentId}), row.Status,
 					row.RetryCount, row.Error, formatTime(row.CreatedAt), formatTime(row.ProcessedAt))
 				canRetry, cancelErr := attachmentQueueActions(row.PurgeRequested, accesses[row.AttachmentId])
 				item.CanCancel = item.CanCancel && cancelErr == nil
@@ -233,7 +233,7 @@ func (s *Service) listCoreQueue(ctx context.Context, input *model.QueueListInput
 				return err
 			}
 			for _, row := range rows {
-				subject := fmt.Sprintf("事件 %d / %s / %s", row.IncidentId, row.Channel, row.ReceiverMasked)
+				subject := i18n.T(ctx, "queue_ops.incident_subject", i18n.Params{"id": row.IncidentId, "channel": row.Channel, "receiver": row.ReceiverMasked})
 				output.Items = append(output.Items, queueItem(input.Queue, row.Id, subject, row.Status, row.RetryCount, row.Error,
 					formatTime(row.CreatedAt), formatTime(row.UpdatedAt)))
 			}
@@ -280,7 +280,7 @@ func (s *Service) retryOne(ctx context.Context, queue string, id, sessionVersion
 	case QueueMonitorDelivery:
 		return s.updateCoreStatus(ctx, queue, id, []string{"failed"}, do.MonitorAlertDelivery{Status: "queued", RetryCount: 0, Error: "", ScheduledAt: gtime.Now()})
 	default:
-		return inputError("不支持的队列类型")
+		return inputError("queue_ops.queue_unsupported")
 	}
 }
 
@@ -293,7 +293,7 @@ func (s *Service) Cancel(ctx context.Context, queue string, id int64) error {
 	case QueueMonitorDelivery:
 		return s.updateCoreStatus(ctx, queue, id, cancellableQueueStatuses(queue), do.MonitorAlertDelivery{Status: "cancelled", Error: "已由管理员取消"})
 	default:
-		return inputError("不支持的队列类型")
+		return inputError("queue_ops.queue_unsupported")
 	}
 }
 
@@ -338,7 +338,7 @@ func lockAttachmentQueueItemTx(ctx context.Context, tx gdb.TX, tenantID string, 
 		return false, nil, err
 	}
 	if row.IsEmpty() {
-		return false, nil, inputError("队列项不存在或状态已变化")
+		return false, nil, inputError("queue_ops.item_changed")
 	}
 	attachmentID, purgeRequested := row["attachment_id"].Int64(), row["purge_requested"].Bool()
 	var access systemservice.AttachmentPurgeAccess
@@ -362,9 +362,9 @@ func lockAttachmentQueueItemTx(ctx context.Context, tx gdb.TX, tenantID string, 
 func attachmentQueueActions(purgeRequested bool, access systemservice.AttachmentPurgeAccess) (canRetry bool, cancelErr error) {
 	switch {
 	case !purgeRequested:
-		return true, inputError("无主文件的清理不能撤销，只有永久删除申请可以撤回")
+		return true, inputError("queue_ops.orphan_cleanup_not_cancellable")
 	case access.SystemGenerated:
-		return true, inputError("系统生成的文件到期清理不能撤回")
+		return true, inputError("queue_ops.system_file_cleanup_not_cancellable")
 	case !access.WithinDataScope:
 		return false, attachmentOutOfScopeError()
 	default:
@@ -373,7 +373,7 @@ func attachmentQueueActions(purgeRequested bool, access systemservice.Attachment
 }
 
 func attachmentOutOfScopeError() error {
-	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "附件不在你的数据权限范围内，不能撤回或重试它的永久删除")
+	return inputerror.New(consts.CodeNoPermission, "queue_ops.attachment_out_of_scope")
 }
 
 func (s *Service) updateCoreStatus(ctx context.Context, queue string, id int64, from []string, data any) error {
@@ -387,14 +387,14 @@ func (s *Service) updateCoreStatus(ctx context.Context, queue string, id int64, 
 		case QueueMonitorDelivery:
 			result, err = dao.MonitorAlertDelivery.Ctx(ctx).TX(tx).Where(do.MonitorAlertDelivery{Id: id, TenantId: tenantID}).WhereIn("status", from).Data(data).Update()
 		default:
-			return inputError("不支持的队列类型")
+			return inputError("queue_ops.queue_unsupported")
 		}
 		if err != nil {
 			return err
 		}
 		affected, _ := result.RowsAffected()
 		if affected != 1 {
-			return inputError("队列项不存在或状态已变化")
+			return inputError("queue_ops.item_changed")
 		}
 		return nil
 	})

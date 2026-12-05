@@ -18,6 +18,8 @@ type Values struct {
 	Host      string
 	// DeviceID 是浏览器首次登录时生成并保存在本地的随机设备标识（X-Device-Id），只用于识别新设备登录。
 	DeviceID string
+	// Language 是按 Accept-Language 判定的界面语言（zh-CN 或 en-US），后端产生的文字按它翻译；为空时用默认语言。
+	Language string
 }
 
 func WithValues(ctx context.Context, values Values) context.Context {
@@ -46,6 +48,9 @@ func WithValues(ctx context.Context, values Values) context.Context {
 	if values.DeviceID != "" {
 		current.DeviceID = values.DeviceID
 	}
+	if values.Language != "" {
+		current.Language = values.Language
+	}
 	return context.WithValue(ctx, contextKey{}, current)
 }
 
@@ -71,3 +76,5 @@ func UserAgent(ctx context.Context) string { return Current(ctx).UserAgent }
 func Host(ctx context.Context) string { return Current(ctx).Host }
 
 func DeviceID(ctx context.Context) string { return Current(ctx).DeviceID }
+
+func Language(ctx context.Context) string { return Current(ctx).Language }

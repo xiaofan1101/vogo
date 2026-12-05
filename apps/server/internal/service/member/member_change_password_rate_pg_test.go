@@ -54,7 +54,7 @@ func TestPortalChangePasswordLimitsOldPasswordGuessesPostgres(t *testing.T) {
 		}
 	}
 	guess.OldPassword = password
-	if err := Member().PortalChangePassword(ctx, guess); err == nil || !strings.Contains(err.Error(), "auth_rate_limited") {
+	if err := Member().PortalChangePassword(ctx, guess); err == nil || !hasErrorKey(err, "member_auth.auth_rate_limited") {
 		t.Fatalf("guesses beyond the limit must be throttled even with the right password, got %v", err)
 	}
 }

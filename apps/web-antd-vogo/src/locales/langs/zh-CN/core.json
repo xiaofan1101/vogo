@@ -55,9 +55,7 @@
   },
   "errors": {
     "apiNotFound": "接口不存在或请求方法错误",
-    "incorrectPassword": "密码错误",
-    "requestFailed": "请求失败，请检查输入后重试",
-    "tokenInvalid": "Token 已过期或无效"
+    "requestFailed": "请求失败，请检查输入后重试"
   },
   "inbox": {
     "all": "全部",

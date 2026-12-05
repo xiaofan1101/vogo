@@ -139,10 +139,10 @@ func TestMemberAuthRegistrationIsExplicitPasswordlessAndOneTimePostgres(t *testi
 		}
 		current := model.MemberAuthCompleteInput{Confirm: true, TermsVersion: docs.UserAgreement.Version, PrivacyVersion: docs.PrivacyPolicy.Version}
 		for code, in := range map[string]model.MemberAuthCompleteInput{
-			"legal_consent_required": {Confirm: true, TermsVersion: current.TermsVersion},
-			"legal_version_outdated": {Confirm: true, TermsVersion: current.TermsVersion, PrivacyVersion: "2000-01-01T00:00:00Z"},
+			"member_auth.legal_consent_required": {Confirm: true, TermsVersion: current.TermsVersion},
+			"member_auth.legal_version_outdated": {Confirm: true, TermsVersion: current.TermsVersion, PrivacyVersion: "2000-01-01T00:00:00Z"},
 		} {
-			if _, err = MemberAuth().completeExternalTx(ctx, tx, f, in); err == nil || !strings.Contains(err.Error(), code) {
+			if _, err = MemberAuth().completeExternalTx(ctx, tx, f, in); !hasErrorKey(err, code) {
 				t.Fatalf("registration without the current agreement and policy was not rejected with %s: %v", code, err)
 			}
 		}
@@ -358,7 +358,7 @@ func TestMemberSMSSendIsIdempotentRedactedAndRegistersVerifiedPhonePostgres(t *t
 			return err
 		}
 		smsRegister := model.MemberSMSConfirmInput{ChallengeID: challenge.Id, Grant: verified.Grant, Verifier: verifier, Confirm: true, TermsVersion: docs.UserAgreement.Version}
-		if _, err = MemberAuth().SMSRegister(ctx, smsRegister); err == nil || !strings.Contains(err.Error(), "legal_consent_required") {
+		if _, err = MemberAuth().SMSRegister(ctx, smsRegister); err == nil || !hasErrorKey(err, "member_auth.legal_consent_required") {
 			t.Fatalf("SMS registration without the privacy policy version was accepted: %v", err)
 		}
 		smsRegister.PrivacyVersion = docs.PrivacyPolicy.Version

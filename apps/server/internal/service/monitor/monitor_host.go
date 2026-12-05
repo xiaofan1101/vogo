@@ -17,6 +17,7 @@ import (
 	"github.com/shirou/gopsutil/v4/process"
 
 	"vogo/internal/dao"
+	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
@@ -55,14 +56,14 @@ func collectMonitorHostSnapshot(ctx context.Context, includeDependencies bool) m
 	if percentages, err := cpu.PercentWithContext(ctx, 0, false); err == nil && len(percentages) > 0 {
 		snapshot.Host.CpuPercent = percentages[0]
 	} else if err != nil {
-		hostErrors = append(hostErrors, "CPU 信息不可用")
+		hostErrors = append(hostErrors, i18n.T(ctx, "monitor.cpu_unavailable", nil))
 	}
 	if memory, err := mem.VirtualMemoryWithContext(ctx); err == nil {
 		snapshot.Host.MemoryTotal = memory.Total
 		snapshot.Host.MemoryUsed = memory.Used
 		snapshot.Host.MemoryPercent = memory.UsedPercent
 	} else {
-		hostErrors = append(hostErrors, "内存信息不可用")
+		hostErrors = append(hostErrors, i18n.T(ctx, "monitor.memory_unavailable", nil))
 	}
 	if usage, err := disk.UsageWithContext(ctx, "."); err == nil {
 		snapshot.Host.DiskTotal = usage.Total
@@ -70,13 +71,13 @@ func collectMonitorHostSnapshot(ctx context.Context, includeDependencies bool) m
 		snapshot.Host.DiskFree = usage.Free
 		snapshot.Host.DiskPercent = usage.UsedPercent
 	} else {
-		hostErrors = append(hostErrors, "磁盘信息不可用")
+		hostErrors = append(hostErrors, i18n.T(ctx, "monitor.disk_unavailable", nil))
 	}
 	if counters, err := gnet.IOCountersWithContext(ctx, false); err == nil && len(counters) > 0 {
 		snapshot.Host.NetworkReceivedBytes = counters[0].BytesRecv
 		snapshot.Host.NetworkSentBytes = counters[0].BytesSent
 	} else if err != nil {
-		hostErrors = append(hostErrors, "网络信息不可用")
+		hostErrors = append(hostErrors, i18n.T(ctx, "monitor.network_unavailable", nil))
 	}
 	if uptime, err := host.UptimeWithContext(ctx); err == nil {
 		snapshot.Host.Uptime = uptime
@@ -97,16 +98,16 @@ func collectMonitorHostSnapshot(ctx context.Context, includeDependencies bool) m
 		if percent, err := current.PercentWithContext(ctx, 0); err == nil {
 			snapshot.Process.CpuPercent = percent
 		} else {
-			processErrors = append(processErrors, "进程 CPU 信息不可用")
+			processErrors = append(processErrors, i18n.T(ctx, "monitor.process_cpu_unavailable", nil))
 		}
 		if info, err := current.MemoryInfoWithContext(ctx); err == nil {
 			snapshot.Process.MemoryBytes = info.RSS
 		} else {
-			processErrors = append(processErrors, "进程内存信息不可用")
+			processErrors = append(processErrors, i18n.T(ctx, "monitor.process_memory_unavailable", nil))
 		}
 		snapshot.Process.Available, snapshot.Process.Message = monitorAvailability(processErrors)
 	} else {
-		snapshot.Process.Message = "进程信息不可用"
+		snapshot.Process.Message = i18n.T(ctx, "monitor.process_unavailable", nil)
 	}
 
 	if includeDependencies {
@@ -122,6 +123,7 @@ func collectMonitorHostSnapshot(ctx context.Context, includeDependencies bool) m
 
 // CollectHostSamples collects and stores one global sample for this Server instance.
 func (s *sMonitor) CollectHostSamples(ctx context.Context) error {
+	// 定时采集没有请求语言，样本里的说明按默认语言（中文）写入。
 	snapshot := collectMonitorHostSnapshot(ctx, true)
 	message := strings.TrimSpace(strings.Join([]string{snapshot.Host.Message, snapshot.Process.Message}, "；"))
 	_, err := g.DB().Ctx(ctx).Model("public." + dao.MonitorHostSample.Table()).Data(do.MonitorHostSample{

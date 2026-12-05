@@ -3,6 +3,7 @@ package jobcenter
 import (
 	"strings"
 	"time"
+	"vogo/internal/i18n"
 
 	"github.com/robfig/cron/v3"
 )
@@ -33,18 +34,18 @@ func ValidateSchedule(spec ScheduleSpec) error {
 			return err
 		}
 		if _, err := cronParser.Parse(strings.TrimSpace(spec.CronExpression)); err != nil {
-			return inputError("Cron 表达式无效")
+			return inputError("job.cron_expression_invalid")
 		}
 		return nil
 	case "fixed_interval", "fixed_delay":
 		if spec.IntervalSeconds < 1 {
-			return inputError("调度间隔必须大于 0 秒")
+			return inputError("job.interval_must_be_positive")
 		}
 		return nil
 	case "none":
 		return nil
 	default:
-		return inputErrorf("不支持的调度类型: %s", spec.Type)
+		return inputError("job.schedule_type_unsupported", i18n.Params{"type": spec.Type})
 	}
 }
 
@@ -55,15 +56,15 @@ func validateScheduleMinInterval(spec ScheduleSpec) error {
 	switch strings.TrimSpace(spec.Type) {
 	case "fixed_interval", "fixed_delay":
 		if time.Duration(spec.IntervalSeconds)*time.Second < minimum {
-			return inputErrorf("调度间隔不能小于 %d 秒", minScheduleIntervalSeconds)
+			return inputError("job.interval_too_short", i18n.Params{"min": minScheduleIntervalSeconds})
 		}
 	case "cron":
 		schedule, err := cronParser.Parse(strings.TrimSpace(spec.CronExpression))
 		if err != nil {
-			return inputError("Cron 表达式无效")
+			return inputError("job.cron_expression_invalid")
 		}
 		if cronMinimumInterval(schedule) < minimum {
-			return inputErrorf("Cron 表达式两次触发的间隔不能小于 %d 秒", minScheduleIntervalSeconds)
+			return inputError("job.cron_interval_too_short", i18n.Params{"min": minScheduleIntervalSeconds})
 		}
 	}
 	return nil
@@ -107,7 +108,7 @@ func NextScheduledAt(spec ScheduleSpec, after time.Time) (time.Time, error) {
 		}
 		schedule, err := cronParser.Parse(strings.TrimSpace(spec.CronExpression))
 		if err != nil {
-			return time.Time{}, inputError("Cron 表达式无效")
+			return time.Time{}, inputError("job.cron_expression_invalid")
 		}
 		return schedule.Next(after.In(location)), nil
 	case "fixed_interval", "fixed_delay":
@@ -115,13 +116,13 @@ func NextScheduledAt(spec ScheduleSpec, after time.Time) (time.Time, error) {
 	case "none":
 		return time.Time{}, nil
 	default:
-		return time.Time{}, inputErrorf("不支持的调度类型: %s", spec.Type)
+		return time.Time{}, inputError("job.schedule_type_unsupported", i18n.Params{"type": spec.Type})
 	}
 }
 
 func NextAfterCompletion(spec ScheduleSpec, completedAt time.Time) (time.Time, error) {
 	if strings.TrimSpace(spec.Type) != "fixed_delay" {
-		return time.Time{}, inputError("仅固定延时调度按完成时间计算")
+		return time.Time{}, inputError("job.completion_schedule_fixed_delay_only")
 	}
 	return NextScheduledAt(spec, completedAt)
 }
@@ -144,7 +145,7 @@ func PlanMisfire(spec ScheduleSpec, policy string, first, now time.Time, catchUp
 	case "ignore":
 	case "catch_up":
 	default:
-		return nil, time.Time{}, inputErrorf("不支持的过期策略: %s", policy)
+		return nil, time.Time{}, inputError("job.misfire_policy_unsupported", i18n.Params{"policy": policy})
 	}
 
 	next := first
@@ -187,7 +188,7 @@ func PlanScheduledTick(spec ScheduleSpec, policy string, first, now time.Time, g
 		policy = "fire_once"
 	}
 	if policy != "ignore" && policy != "fire_once" && policy != "catch_up" {
-		return nil, time.Time{}, inputErrorf("不支持的过期策略: %s", policy)
+		return nil, time.Time{}, inputError("job.misfire_policy_unsupported", i18n.Params{"policy": policy})
 	}
 	if catchUpLimit < 1 {
 		catchUpLimit = 1
@@ -196,7 +197,7 @@ func PlanScheduledTick(spec ScheduleSpec, policy string, first, now time.Time, g
 	next := first
 	for advanced := 0; !next.After(now); advanced++ {
 		if advanced >= maxMisfireAdvance {
-			return nil, time.Time{}, businessError("过期调度次数过多，无法在安全上限内推进")
+			return nil, time.Time{}, businessError("job.misfire_too_many")
 		}
 		var err error
 		next, err = NextScheduledAt(spec, next)
@@ -217,7 +218,7 @@ func scheduleLocation(name string) (*time.Location, error) {
 	}
 	location, err := time.LoadLocation(name)
 	if err != nil {
-		return nil, inputErrorf("无效时区: %s", name)
+		return nil, inputError("job.timezone_invalid", i18n.Params{"timezone": name})
 	}
 	return location, nil
 }

@@ -13,8 +13,8 @@ import (
 	systemservice "vogo/internal/service/system"
 )
 
-// portalLoginFailureMessage 是会员密码登录失败的提示，也是会员登录日志里计入验证码统计的失败原因。
-const portalLoginFailureMessage = "账号或密码错误"
+// portalLoginFailureKey 是会员密码登录失败的提示，也是会员登录日志里计入验证码统计的失败原因。
+const portalLoginFailureKey = "member.credentials_invalid"
 
 // verifyPortalLoginCaptcha 校验图形验证码，测试可替换。
 var verifyPortalLoginCaptcha = captcha.Verify
@@ -28,7 +28,7 @@ func portalLoginCaptchaRequiredTx(ctx context.Context, tx gdb.TX, tenantId, user
 		query := dao.TenantMemberLoginLog.Ctx(ctx).TX(tx).Where(where).WhereGTE(dao.TenantMemberLoginLog.Columns().CreatedAt, windowStart)
 		return systemservice.WhereSameLoginSource(query, ip).Count()
 	}
-	accountFailures, err := failures(do.TenantMemberLoginLog{TenantId: tenantId, Username: username, Success: false, Message: portalLoginFailureMessage})
+	accountFailures, err := failures(do.TenantMemberLoginLog{TenantId: tenantId, Username: username, Success: false, Message: portalLoginFailureKey})
 	if err != nil {
 		return false, err
 	}
@@ -38,15 +38,15 @@ func portalLoginCaptchaRequiredTx(ctx context.Context, tx gdb.TX, tenantId, user
 	if strings.TrimSpace(ip) == "" {
 		return false, nil
 	}
-	ipFailures, err := failures(do.TenantMemberLoginLog{TenantId: tenantId, Success: false, Message: portalLoginFailureMessage})
+	ipFailures, err := failures(do.TenantMemberLoginLog{TenantId: tenantId, Success: false, Message: portalLoginFailureKey})
 	if err != nil {
 		return false, err
 	}
 	return ipFailures >= systemservice.LoginCaptchaFailureThreshold, nil
 }
 
-// portalLoginLockedMessage 是失败锁定期间的提示，不计入失败次数（只有账号或密码错误、二次验证码错误计入），否则锁会被一直续上。
-const portalLoginLockedMessage = "登录失败次数过多，请稍后再试"
+// portalLoginLockedKey 是失败锁定期间的提示，不计入失败次数（只有账号或密码错误、二次验证码错误计入），否则锁会被一直续上。
+const portalLoginLockedKey = "member.too_many_failures"
 
 // portalLoginFailureLockedTx 与后台登录相同的失败锁定规则（security.login.maxFailedAttempts、security.login.lockMinutes）：
 // 锁定时长内同一 IP 对同一账号的账号或密码错误达到次数后，暂停这个 IP 登录这个账号；其他 IP 不受影响，匿名请求锁不住别人的账号。
@@ -58,7 +58,7 @@ func portalLoginFailureLockedTx(ctx context.Context, tx gdb.TX, tenantId, userna
 	}
 	query := dao.TenantMemberLoginLog.Ctx(ctx).TX(tx).
 		Where(do.TenantMemberLoginLog{TenantId: tenantId, Username: username, Success: false}).
-		WhereIn(dao.TenantMemberLoginLog.Columns().Message, []string{portalLoginFailureMessage, memberMfaFailureMessage}).
+		WhereIn(dao.TenantMemberLoginLog.Columns().Message, []string{portalLoginFailureKey, memberMfaFailureKey}).
 		WhereGTE(dao.TenantMemberLoginLog.Columns().CreatedAt, systemservice.LoginFailureCountingStartTx(ctx, tx, tenantId, resetAt))
 	failures, err := systemservice.WhereSameLoginSource(query, ip).Count()
 	if err != nil {

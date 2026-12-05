@@ -15,6 +15,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -36,7 +37,7 @@ func callbackRejected(err error) bool {
 
 // loginCallbackRejected 登录入口（发起、SAML 跳转、兑换）因回调地址失效被拒绝：登录用户只看到通用提示，不暴露归属规则。
 func loginCallbackRejected(err error) bool {
-	return err != nil && err.Error() == identityCallbackUntrustedMessage
+	return err != nil && err.Error() == i18n.Text(i18n.Default, identityCallbackUntrustedKey, nil)
 }
 
 func callbackOIDCSource(name, redirect string) model.IdentitySourceInput {

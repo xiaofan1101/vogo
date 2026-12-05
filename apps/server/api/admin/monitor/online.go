@@ -26,7 +26,7 @@ type OnlineItem struct {
 // OnlineKickReq 踢出在线用户请求
 type OnlineKickReq struct {
 	g.Meta `path:"/kick" method:"post" tags:"在线用户" summary:"踢出在线用户" transaction:"service"`
-	UserId int64 `json:"userId" v:"required#用户ID不能为空"`
+	UserId int64 `json:"userId" v:"required#monitor.user_id_required"`
 }
 
 // OnlineKickRes 踢出在线用户响应

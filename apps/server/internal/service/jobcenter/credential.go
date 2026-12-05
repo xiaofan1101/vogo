@@ -21,7 +21,7 @@ type Credential struct {
 
 func GenerateCredential(prefix string) (Credential, error) {
 	if prefix != AgentTokenPrefix {
-		return Credential{}, inputError("不支持的凭证类型")
+		return Credential{}, inputError("job.credential_type_unsupported")
 	}
 	idBytes := make([]byte, 12)
 	secretBytes := make([]byte, 32)
@@ -40,20 +40,20 @@ func GenerateCredential(prefix string) (Credential, error) {
 func ParseCredentialID(token, prefix string) (string, error) {
 	token = strings.TrimSpace(token)
 	if prefix != AgentTokenPrefix {
-		return "", credentialError("不支持的凭证类型")
+		return "", credentialError("job.credential_type_unsupported")
 	}
 	if !strings.HasPrefix(token, prefix) {
-		return "", credentialError("凭证类型无效")
+		return "", credentialError("job.credential_type_invalid")
 	}
 	parts := strings.Split(strings.TrimPrefix(token, prefix), ".")
 	if len(parts) != 2 || len(parts[0]) != 24 || parts[1] == "" {
-		return "", credentialError("凭证格式无效")
+		return "", credentialError("job.credential_format_invalid")
 	}
 	if _, err := hex.DecodeString(parts[0]); err != nil {
-		return "", credentialError("凭证格式无效")
+		return "", credentialError("job.credential_format_invalid")
 	}
 	if _, err := base64.RawURLEncoding.DecodeString(parts[1]); err != nil {
-		return "", credentialError("凭证格式无效")
+		return "", credentialError("job.credential_format_invalid")
 	}
 	return parts[0], nil
 }

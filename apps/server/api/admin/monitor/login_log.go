@@ -5,13 +5,13 @@ import "github.com/gogf/gf/v2/frame/g"
 // LoginLogListReq 登录日志列表请求
 type LoginLogListReq struct {
 	g.Meta    `path:"/list" method:"get" tags:"登录日志管理" summary:"获取登录日志列表"`
-	Page      int    `json:"page" d:"1" v:"min:1"`
-	PageSize  int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	Username  string `json:"username" v:"max-length:64#用户名不能超过64个字符"`
-	Ip        string `json:"ip" v:"max-length:64#IP 不能超过64个字符"`
+	Page      int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize  int    `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
+	Username  string `json:"username" v:"max-length:64#auth.username_too_long"`
+	Ip        string `json:"ip" v:"max-length:64#monitor.ip_too_long"`
 	Status    int    `json:"status"`
-	BeginTime string `json:"beginTime" v:"max-length:40#开始时间格式无效"`
-	EndTime   string `json:"endTime" v:"max-length:40#结束时间格式无效"`
+	BeginTime string `json:"beginTime" v:"max-length:40#common.created_from_invalid"`
+	EndTime   string `json:"endTime" v:"max-length:40#common.created_to_invalid"`
 }
 
 // LoginLogListRes 登录日志列表响应
@@ -36,7 +36,7 @@ type LoginLogItem struct {
 // LoginLogDeleteReq 登录日志删除请求
 type LoginLogDeleteReq struct {
 	g.Meta `path:"/delete" method:"post" tags:"登录日志管理" summary:"删除登录日志"`
-	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择要删除的日志|单次批量操作最多支持100项"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#monitor.log_delete_ids_required|common.batch_limit"`
 }
 
 // LoginLogDeleteRes 登录日志删除响应

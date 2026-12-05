@@ -185,12 +185,6 @@
     "validateVoucherNo": "Enter the receipt voucher number",
     "confirmedBy": "Confirmed By",
     "confirmedAt": "Confirmed At",
-    "providerNames": {
-      "alipay": "Alipay",
-      "genericHmac": "Generic HMAC payment",
-      "offline": "Offline payment",
-      "wechatPay": "WeChat Pay"
-    },
     "offlineRefundHint": "Offline payments are not refunded through a payment channel. Return the funds to the customer offline first, then register the refund here. It is recorded as refunded when submitted; put the transfer reference in the refund reason.",
     "offlineRefundRecorded": "Offline refund registered"
   },

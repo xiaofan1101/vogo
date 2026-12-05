@@ -38,17 +38,17 @@ func TestLoginLogDeleteKeepsLockCountingFailuresPostgres(t *testing.T) {
 		}
 		counting := make([]int64, 0, maxAttempts)
 		for range maxAttempts {
-			id, err := insert(2, loginCredentialFailureMessage, gtime.Now())
+			id, err := insert(2, loginCredentialFailureKey, gtime.Now())
 			if err != nil {
 				return err
 			}
 			counting = append(counting, id)
 		}
-		expired, err := insert(2, loginCredentialFailureMessage, gtime.Now().Add(-time.Duration(lockMinutes)*time.Minute-time.Hour))
+		expired, err := insert(2, loginCredentialFailureKey, gtime.Now().Add(-time.Duration(lockMinutes)*time.Minute-time.Hour))
 		if err != nil {
 			return err
 		}
-		succeeded, err := insert(1, "登录成功", gtime.Now())
+		succeeded, err := insert(1, "auth.login_succeeded", gtime.Now())
 		if err != nil {
 			return err
 		}
@@ -87,7 +87,7 @@ func TestLoginLogDeleteKeepsLockCountingFailuresPostgres(t *testing.T) {
 			return err
 		}
 
-		outsideWindow, err := insert(2, loginCredentialFailureMessage, gtime.Now().Add(-time.Duration(lockMinutes)*time.Minute-time.Hour))
+		outsideWindow, err := insert(2, loginCredentialFailureKey, gtime.Now().Add(-time.Duration(lockMinutes)*time.Minute-time.Hour))
 		if err != nil {
 			return err
 		}

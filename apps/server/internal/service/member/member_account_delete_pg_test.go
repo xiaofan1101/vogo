@@ -211,7 +211,7 @@ func TestMemberSelfDeleteOnlyMarksTheAccountPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := MemberAuth().DeleteAccount(ctx, model.MemberAccountDeleteInput{Auth: fx.auth, Grant: otherGrant, Username: member.Username}); err == nil || !strings.Contains(err.Error(), "reauthentication_required") {
+		if err := MemberAuth().DeleteAccount(ctx, model.MemberAccountDeleteInput{Auth: fx.auth, Grant: otherGrant, Username: member.Username}); err == nil || !hasErrorKey(err, "member_auth.reauthentication_required") {
 			return fmt.Errorf("a grant for another action must not delete the account, got %v", err)
 		}
 		grant, err := memberIssueOperationTx(ctx, tx, fx.auth, "delete_account", "password", 0, "")
@@ -353,7 +353,7 @@ func TestAdminDeletedMemberCannotRestoreItselfPostgres(t *testing.T) {
 		if active, err := memberRowCount(ctx, dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberPhoneIdentity{TenantId: tenant, MemberId: fx.member.Id, Status: "active"})); err != nil || active != 1 {
 			return fmt.Errorf("an admin deletion must keep the sign-in phone, got %d (%v)", active, err)
 		}
-		if _, _, err := memberLoginMemberTx(ctx, tx, tenant, fx.member.Id); err == nil || !strings.Contains(err.Error(), "member_unavailable") {
+		if _, _, err := memberLoginMemberTx(ctx, tx, tenant, fx.member.Id); err == nil || !hasErrorKey(err, "member_auth.member_unavailable") {
 			return fmt.Errorf("signing in must not undo an admin deletion, got %v", err)
 		}
 		if _, err := Member().PortalLogin(ctx, &model.MemberPortalLoginInput{TenantId: tenant, Username: fx.member.Username, Password: memberAccountPassword}); err == nil || !strings.Contains(err.Error(), "联系商家") {

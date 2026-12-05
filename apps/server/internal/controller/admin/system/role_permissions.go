@@ -3,12 +3,11 @@ package system
 import (
 	"context"
 
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/util/gconv"
 
 	v1 "vogo/api/admin/system"
 	"vogo/internal/consts"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	systemservice "vogo/internal/service/system"
 )
@@ -51,10 +50,10 @@ func roleWorkspaceResponse(output *model.RolePermissionWorkspace) (*v1.RoleWorks
 
 func (c *cRole) SavePermissions(ctx context.Context, req *v1.RolePermissionSaveReq) (*v1.RolePermissionSaveRes, error) {
 	if req.MenuIds == nil || req.DeptIds == nil || req.FieldPermissions == nil || req.APIPermissions == nil {
-		return nil, gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "请提交完整的四类权限配置")
+		return nil, inputerror.New(consts.CodeParamMissing, "validation.role_permissions_incomplete")
 	}
 	if req.CatalogVersion == "" || (req.Id > 0 && req.Version == "") {
-		return nil, gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "请先读取角色及目录版本")
+		return nil, inputerror.New(consts.CodeParamMissing, "validation.role_versions_required")
 	}
 	if err := systemservice.Role().Edit(ctx, mapRoleEditInput(&req.RoleProfile)); err != nil {
 		return nil, err

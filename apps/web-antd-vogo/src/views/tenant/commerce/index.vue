@@ -141,13 +141,6 @@ const manualPaymentChannels = computed(() =>
   paymentChannels.value.filter((channel) => channel.manualConfirm),
 );
 
-const paymentProviderLabels = computed<Record<string, string>>(() => ({
-  alipay: $t('tenant.commerce.providerNames.alipay'),
-  generic_hmac: $t('tenant.commerce.providerNames.genericHmac'),
-  offline: $t('tenant.commerce.providerNames.offline'),
-  wechat_pay: $t('tenant.commerce.providerNames.wechatPay'),
-}));
-
 const orderColumns = computed(() => [
   { dataIndex: 'orderNo', title: $t('tenant.commerce.orderNo'), width: 190 },
   { dataIndex: 'orderType', title: $t('tenant.commerce.orderType'), width: 120 },
@@ -207,10 +200,6 @@ const refundColumns = computed(() => [
   { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
   { key: 'action', title: $t('tenant.common.actions'), width: 100 },
 ]);
-
-function paymentProviderLabel(code: string): string {
-  return paymentProviderLabels.value[code] || code;
-}
 
 function refundStatusHint(refund: CommerceApi.Refund): string {
   if (refund.lastErrorCode) return $t('tenant.commerce.refundQueryFailed');
@@ -700,7 +689,7 @@ useFieldAccess('tenant:order');
                   {{ money(record.amountCents) }}
                 </template>
                 <template v-if="column.dataIndex === 'provider'">
-                  {{ paymentProviderLabel(record.provider) }}
+                  {{ record.providerTypeName }}
                 </template>
                 <template
                   v-if="

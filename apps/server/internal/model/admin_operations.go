@@ -233,15 +233,16 @@ const (
 
 // ConfigSetting 是系统配置页的一项配置及其当前生效值。
 type ConfigSetting struct {
-	Key          string
-	Group        string
+	Key   string
+	Group string
+	// Name、Remark 是按请求语言翻译好的名称和说明。
 	Name         string
 	Remark       string
 	Kind         string
 	Value        string
 	DefaultValue string
 	Min, Max     int64
-	Options      []string
+	Options      []ConfigOption
 	Inherit      bool
 	Source       string
 	// Limit 是平台对租户值的约束（max/min/subset），没有实际约束时为空；PlatformValue 是约束依据的平台值。
@@ -251,6 +252,18 @@ type ConfigSetting struct {
 	Locked bool
 	// SecretSet 表示密文配置已经设置；密文配置的 Value 总是空，不返回内容。
 	SecretSet bool
+}
+
+// ConfigOption 是下拉、多选配置的一个选项：取值和按请求语言翻译好的名称。
+type ConfigOption struct {
+	Value string
+	Label string
+}
+
+// ConfigGroup 是系统配置页的一个分组：分组标识和按请求语言翻译好的标题。
+type ConfigGroup struct {
+	Key   string
+	Title string
 }
 
 // ConfigSaveInput 一次保存整页配置；Reset 中的配置删除租户自己的值，恢复继承或默认值。

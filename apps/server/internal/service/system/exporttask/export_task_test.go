@@ -48,7 +48,7 @@ func TestExportTaskReadPathsAreOwnerScopedAndRecheckSourcePermission(t *testing.
 	if ownerGuards < 3 {
 		t.Fatalf("export task list, detail and download must be owner-scoped, found %d guards", ownerGuards)
 	}
-	if !strings.Contains(source, "exportTypePermission[exportType]") || !strings.Contains(source, "导出数据权限已失效") {
+	if !strings.Contains(source, "exportTypePermission[exportType]") || !strings.Contains(source, "export.data_permission_revoked") {
 		t.Fatal("export download must recheck the source data permission")
 	}
 }

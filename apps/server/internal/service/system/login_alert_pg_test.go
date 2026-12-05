@@ -18,7 +18,7 @@ func TestAdminLoginAlertsOnNewDeviceOrLocationPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		login := func(device, ip string) error {
 			at := bizctx.WithValues(ctx, bizctx.Values{ClientIP: ip, DeviceID: device, UserAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X) Chrome/120.0"})
-			return LoginLog().Record(at, consts.DefaultTenantId, f.Actor, "alert-test", true, "登录成功")
+			return LoginLog().Record(at, consts.DefaultTenantId, f.Actor, "alert-test", true, "auth.login_succeeded")
 		}
 		alerts := func() ([]string, error) {
 			rows, err := tx.GetAll(`SELECT n.title FROM admin_notice n JOIN admin_notice_recipient r ON r.tenant_id=n.tenant_id AND r.notice_id=n.id

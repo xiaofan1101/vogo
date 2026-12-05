@@ -1,0 +1,9 @@
+{
+  "queue_ops.attachment_out_of_scope": "附件不在你的数据权限范围内，不能撤回或重试它的永久删除",
+  "queue_ops.attachment_subject": "附件 {id}",
+  "queue_ops.incident_subject": "事件 {id} / {channel} / {receiver}",
+  "queue_ops.item_changed": "队列项不存在或状态已变化",
+  "queue_ops.orphan_cleanup_not_cancellable": "无主文件的清理不能撤销，只有永久删除申请可以撤回",
+  "queue_ops.queue_unsupported": "不支持的队列类型",
+  "queue_ops.system_file_cleanup_not_cancellable": "系统生成的文件到期清理不能撤回"
+}

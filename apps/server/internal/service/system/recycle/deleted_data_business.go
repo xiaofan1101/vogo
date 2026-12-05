@@ -84,26 +84,27 @@ func deletedDataBlockedReason(resource recyclecatalog.DeletedDataResource, actio
 	return resource.PurgeReason
 }
 
+// deletedDataReasonMessage 返回不能恢复或永久删除的业务原因对应的提示编码。
 func deletedDataReasonMessage(reason string) string {
 	switch reason {
 	case "history":
-		return "历史记录保留原状态，请使用该模块的历史保留和维护流程"
+		return "recycle.blocked_history"
 	case "credential":
-		return "凭证撤销不可逆，请通过原模块重新签发或注册；身份记录保留追溯"
+		return "recycle.blocked_credential"
 	case "identity":
-		return "会员身份永久保留，不能物理删除或复用 user_id"
+		return "recycle.blocked_identity"
 	case "export":
-		return "导出文件受有效期和清理任务管理，请重新生成导出"
+		return "recycle.blocked_export"
 	case "archive":
-		return "请通过租户备份恢复或归档清理流程处理"
+		return "recycle.blocked_archive"
 	default:
-		return "该记录不能执行此操作"
+		return "recycle.blocked_other"
 	}
 }
 
 func clearDeletedBusinessRow(ctx context.Context, tx gdb.TX, resource recyclecatalog.DeletedDataResource, id int64) error {
 	if resource.NoTenant {
-		return inputerror.Invalid("全局资源不能使用租户恢复入口")
+		return inputerror.Invalid("recycle.global_resource_tenant_entry")
 	}
 	return clearDeletedDataRow(ctx, tx, resource.Query, resource.ClearAudit(ctx), id)
 }
@@ -115,7 +116,7 @@ func validateDeletedNaturalParentsTx(ctx context.Context, tx gdb.TX, table strin
 		}
 		parentID := row["delete_parent_id"].Int64()
 		if parentID <= 0 {
-			return inputerror.Invalid("历史记录缺少原父记录 ID，无法确认恢复归属，请从备份恢复或重新配置")
+			return inputerror.Invalid("recycle.parent_id_missing")
 		}
 		parent, err := tx.Model(relation.ParentTable).Where("tenant_id", bizctx.TenantID(ctx)).
 			Where("id", parentID).Fields("id," + relation.ParentColumn).LockUpdate().One()
@@ -123,7 +124,7 @@ func validateDeletedNaturalParentsTx(ctx context.Context, tx gdb.TX, table strin
 			return err
 		}
 		if parent.IsEmpty() {
-			return inputerror.Invalid("原字典类型或所属页面不存在，请先恢复依赖")
+			return inputerror.Invalid("recycle.parent_missing")
 		}
 		// The original parent may have been renamed. Use its current natural
 		// key, never a replacement parent's reused name.
@@ -134,7 +135,7 @@ func validateDeletedNaturalParentsTx(ctx context.Context, tx gdb.TX, table strin
 			query = dao.SysDictData.Ctx(ctx)
 			data = do.SysDictData{DictType: parent[relation.ParentColumn].String()}
 		default:
-			return inputerror.Invalid("未配置的自然键关联")
+			return inputerror.Invalid("recycle.natural_key_unconfigured")
 		}
 		if _, err := query.TX(tx).Unscoped().Where("tenant_id", bizctx.TenantID(ctx)).Where("id", row["id"].Int64()).WhereNotNull("deleted_at").Data(data).Update(); err != nil {
 			return err
@@ -159,7 +160,7 @@ func prepareDeletedBusinessRestorationTx(ctx context.Context, tx gdb.TX, resourc
 		if hook := deletedRestoreHooks[resource.Table]; hook != nil {
 			return hook(ctx, tx, row)
 		}
-		return inputerror.Invalid("所属业务模块的恢复处理器尚未加载")
+		return inputerror.Invalid("recycle.module_handler_missing")
 	case "sys_attachment":
 		return restoreDeletedAttachmentTx(ctx, tx, row)
 	}

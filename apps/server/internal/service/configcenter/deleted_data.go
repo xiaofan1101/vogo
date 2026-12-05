@@ -25,7 +25,7 @@ func lockConfigParentTx(ctx context.Context, tx gdb.TX, query *gdb.Model, id int
 		return err
 	}
 	if row.IsEmpty() {
-		return configCenterError("配置父记录不存在或已删除")
+		return configCenterError("config_center.restore_parent_missing")
 	}
 	return nil
 }
@@ -41,13 +41,13 @@ func prepareConfigRestorationTx(ctx context.Context, tx gdb.TX, table string, ro
 			return err
 		}
 		if parent.IsEmpty() {
-			return configCenterError("命名空间不存在或已删除")
+			return configCenterError("config_center.restore_namespace_missing")
 		}
 		value := row["value"].String()
 		if row["is_secret"].Bool() {
 			value, err = decryptConfigCenterValue(ctx, tenantID, row["key"].String(), value)
 			if err != nil {
-				return configCenterError("敏感配置已无法解密，不能恢复")
+				return configCenterError("config_center.restore_secret_undecryptable")
 			}
 		}
 		if err := validateItemForNamespace(parent["format"].String(), row["key"].String(), row["value_type"].String(), value, row["is_secret"].Bool(), false); err != nil {
@@ -72,14 +72,14 @@ func prepareConfigRestorationTx(ctx context.Context, tx gdb.TX, table string, ro
 			return err
 		}
 		if scope.IsEmpty() || scope["app_id"].Int64() != row["app_id"].Int64() {
-			return configCenterError("命名空间所属应用与集群不一致")
+			return configCenterError("config_center.restore_namespace_scope_mismatch")
 		}
 		count, err := dao.ConfigNamespaceLink.Ctx(ctx).TX(tx).Where(do.ConfigNamespaceLink{TenantId: tenantID, TargetClusterId: row["cluster_id"].Int64(), NamespaceName: row["name"].String()}).Count()
 		if err != nil {
 			return err
 		}
 		if count > 0 {
-			return configCenterError("命名空间名称已被关联命名空间占用")
+			return configCenterError("config_center.restore_namespace_name_taken")
 		}
 	case "config_namespace_link":
 		source, err := dao.ConfigNamespace.Ctx(ctx).TX(tx).Where(do.ConfigNamespace{TenantId: tenantID, Id: row["source_namespace_id"].Int64()}).Fields("id,name,is_public,cluster_id,app_id,status").LockUpdate().One()
@@ -87,7 +87,7 @@ func prepareConfigRestorationTx(ctx context.Context, tx gdb.TX, table string, ro
 			return err
 		}
 		if source.IsEmpty() || !source["is_public"].Bool() || source["status"].Int() != 1 {
-			return configCenterError("原公共命名空间不存在或已取消公开")
+			return configCenterError("config_center.restore_shared_source_unavailable")
 		}
 		target, err := loadConfigCenterClusterScope(ctx, tenantID, row["target_cluster_id"].Int64())
 		if err != nil {
@@ -98,20 +98,20 @@ func prepareConfigRestorationTx(ctx context.Context, tx gdb.TX, table string, ro
 			return err
 		}
 		if source["app_id"].Int64() != origin.AppId || origin.AppId == target.AppId {
-			return configCenterError("不能关联当前应用自己的命名空间")
+			return configCenterError("config_center.link_own_namespace")
 		}
 		if origin.EnvironmentCode != target.EnvironmentCode || origin.ClusterCode != target.ClusterCode || origin.DataCenter != target.DataCenter {
-			return configCenterError("共享命名空间必须与目标使用相同的环境、集群和数据中心")
+			return configCenterError("config_center.link_scope_mismatch")
 		}
 		count, err := dao.ConfigNamespace.Ctx(ctx).TX(tx).Where(do.ConfigNamespace{TenantId: tenantID, ClusterId: row["target_cluster_id"].Int64(), Name: row["namespace_name"].String()}).Count()
 		if err != nil {
 			return err
 		}
 		if count > 0 {
-			return configCenterError("目标集群已有同名命名空间")
+			return configCenterError("config_center.target_cluster_namespace_exists")
 		}
 		// 恢复关联与新建关联一样，会把源命名空间的加密配置交给目标应用的 Token。
-		return requireSecretReadToShareTx(ctx, tx, tenantID, row["source_namespace_id"].Int64(), false, row["status"].Int() == 1, linkSecretDeniedMessage)
+		return requireSecretReadToShareTx(ctx, tx, tenantID, row["source_namespace_id"].Int64(), false, row["status"].Int() == 1, linkSecretDeniedKey)
 	}
 	return nil
 }
@@ -125,7 +125,7 @@ func deleteNamespaceInstancesTx(ctx context.Context, tx gdb.TX, tenantID string,
 		return err
 	}
 	if scope.IsEmpty() {
-		return configCenterError("命名空间归属无效")
+		return configCenterError("config_center.restore_namespace_owner_invalid")
 	}
 	_, err = dao.ConfigInstance.Ctx(ctx).TX(tx).Where(do.ConfigInstance{TenantId: tenantID, AppId: scope["app_id"].Int64(), EnvironmentId: scope["environment_id"].Int64(), ClusterName: scope["code"].String(), DataCenter: scope["data_center"].String(), NamespaceName: scope["name"].String()}).Delete()
 	return err

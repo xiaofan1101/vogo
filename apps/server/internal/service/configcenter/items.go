@@ -3,12 +3,12 @@ package configcenter
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"maps"
 	"slices"
 	"sort"
 	"strings"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/i18n"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -45,7 +45,7 @@ func ensureNamespaceItemCapacityTx(ctx context.Context, tx gdb.TX, tenantID stri
 		return err
 	}
 	if current+added > configItemNamespaceLimit {
-		return configCenterError(fmt.Sprintf("每个命名空间最多 %d 个配置项，当前已有 %d 个，本次新增 %d 个", configItemNamespaceLimit, current, added))
+		return configCenterError("config_center.namespace_item_limit", i18n.Params{"max": configItemNamespaceLimit, "current": current, "added": added})
 	}
 	return nil
 }
@@ -125,7 +125,7 @@ func (s *Service) ItemSave(ctx context.Context, in model.ConfigCenterItemSaveInp
 	}
 	// 配置值只读时字段守卫把请求改成“保留原密文、值为空”；此时取消敏感标记会把密文覆盖成明文空值，等于改了只读的配置值。
 	if in.KeepSecret && value == "" && !in.IsSecret {
-		return 0, configCenterError("保留原密文时不能取消敏感标记，改为普通配置需要填写新值")
+		return 0, configCenterError("config_center.keep_secret_unmark")
 	}
 	keepExistingSecret := in.IsSecret && in.KeepSecret && in.Id > 0 && value == ""
 	if keepExistingSecret {
@@ -134,20 +134,20 @@ func (s *Service) ItemSave(ctx context.Context, in model.ConfigCenterItemSaveInp
 			return 0, err
 		}
 		if current.Id == 0 || !current.IsSecret || !strings.HasPrefix(current.Value, encryptedValuePrefix) {
-			return 0, configCenterError("仅已有敏感配置可以保留原密文")
+			return 0, configCenterError("config_center.keep_secret_not_secret")
 		}
 		if current.ValueType != valueType {
-			return 0, configCenterError("保留原密文时不能修改值类型")
+			return 0, configCenterError("config_center.keep_secret_type_changed")
 		}
 		// 密文绑定配置键，改键名后原密文无法解密。
 		if current.Key != key {
-			return 0, configCenterError("保留原密文时不能修改配置键")
+			return 0, configCenterError("config_center.keep_secret_key_changed")
 		}
 	}
 	if err = validateItemForNamespace(format, key, valueType, value, in.IsSecret, keepExistingSecret); err != nil {
 		return 0, err
 	}
-	if err = validateConfigCenterTextLength("配置备注", strings.TrimSpace(in.Remark), configItemRemarkMaxChars); err != nil {
+	if err = validateConfigCenterTextLength("config_center.item_remark_too_long", strings.TrimSpace(in.Remark), configItemRemarkMaxChars); err != nil {
 		return 0, err
 	}
 	if in.Status == 0 {
@@ -178,12 +178,12 @@ func (s *Service) ItemSave(ctx context.Context, in model.ConfigCenterItemSaveInp
 				Data(data).Update()
 			if updateErr != nil {
 				if isUniqueViolation(updateErr) {
-					return configCenterError("配置键已存在")
+					return configCenterError("config_center.item_key_exists")
 				}
 				return updateErr
 			}
 			if affected, _ := result.RowsAffected(); affected == 0 {
-				return configCenterError("配置项不存在")
+				return configCenterError("config_center.item_not_found")
 			}
 		} else {
 			if err := ensureNamespaceItemCapacityTx(ctx, tx, tenantID, in.NamespaceId, 1); err != nil {
@@ -196,7 +196,7 @@ func (s *Service) ItemSave(ctx context.Context, in model.ConfigCenterItemSaveInp
 			data.CreatedBy = userID
 			if _, insertErr := tx.Model(dao.ConfigItem.Table()).Data(data).Insert(); insertErr != nil {
 				if isUniqueViolation(insertErr) {
-					return configCenterError("配置键已存在")
+					return configCenterError("config_center.item_key_exists")
 				}
 				return insertErr
 			}
@@ -225,7 +225,7 @@ func (s *Service) ItemDelete(ctx context.Context, namespaceID int64, ids []int64
 			return err
 		}
 		if affected, _ := result.RowsAffected(); affected == 0 {
-			return configCenterError("配置项不存在")
+			return configCenterError("config_center.item_not_found")
 		}
 		if _, err := tx.Model(dao.ConfigItem.Table()).Where(do.ConfigItem{TenantId: tenantID, NamespaceId: namespaceID}).WhereIn("id", ids).Delete(); err != nil {
 			return err
@@ -236,7 +236,7 @@ func (s *Service) ItemDelete(ctx context.Context, namespaceID int64, ids []int64
 
 func (s *Service) ItemStatus(ctx context.Context, ids []int64, status int) error {
 	if status != 1 && status != 2 {
-		return configCenterError("配置项状态无效")
+		return configCenterError("config_center.item_status_invalid")
 	}
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
@@ -256,7 +256,7 @@ func (s *Service) ItemStatus(ctx context.Context, ids []int64, status int) error
 			return err
 		}
 		if len(current) != len(ids) {
-			return configCenterError("部分配置项不存在")
+			return configCenterError("config_center.items_partially_not_found")
 		}
 		result, err := tx.Model(dao.ConfigItem.Table()).Ctx(ctx).
 			Where(do.ConfigItem{TenantId: tenantID}).WhereIn("id", ids).
@@ -265,7 +265,7 @@ func (s *Service) ItemStatus(ctx context.Context, ids []int64, status int) error
 			return err
 		}
 		if affected, _ := result.RowsAffected(); affected != int64(len(ids)) {
-			return configCenterError("部分配置项不存在")
+			return configCenterError("config_center.items_partially_not_found")
 		}
 		namespaceIDs := make([]int64, 0, len(current))
 		for _, item := range current {
@@ -286,10 +286,10 @@ func (s *Service) ItemStatus(ctx context.Context, ids []int64, status int) error
 
 func (s *Service) ItemImport(ctx context.Context, namespaceID int64, strategy string, items []model.ConfigCenterImportItem) (int, error) {
 	if strategy != "ignore" && strategy != "cover" {
-		return 0, configCenterError("导入策略仅支持 ignore 或 cover")
+		return 0, configCenterError("config_center.import_strategy_invalid")
 	}
 	if len(items) > configItemImportLimit {
-		return 0, configCenterError(fmt.Sprintf("单次最多导入 %d 个配置项，请分批导入", configItemImportLimit))
+		return 0, configCenterError("config_center.import_limit")
 	}
 	var (
 		tenantID = tenantIDFromContext(ctx)
@@ -303,7 +303,7 @@ func (s *Service) ItemImport(ctx context.Context, namespaceID int64, strategy st
 		if err = validateItemForNamespace(format, strings.TrimSpace(item.Key), item.ValueType, item.Value, item.IsSecret, false); err != nil {
 			return 0, err
 		}
-		if err = validateConfigCenterTextLength("配置备注", strings.TrimSpace(item.Remark), configItemRemarkMaxChars); err != nil {
+		if err = validateConfigCenterTextLength("config_center.item_remark_too_long", strings.TrimSpace(item.Remark), configItemRemarkMaxChars); err != nil {
 			return 0, err
 		}
 	}
@@ -457,7 +457,7 @@ func (s *Service) namespaceFormat(ctx context.Context, tenantID string, namespac
 		return "", err
 	}
 	if namespace.Format == "" {
-		return "", configCenterError("命名空间不存在")
+		return "", configCenterError("config_center.namespace_not_found")
 	}
 	return namespace.Format, nil
 }
@@ -465,16 +465,16 @@ func (s *Service) namespaceFormat(ctx context.Context, tenantID string, namespac
 func validateItemForNamespace(format, key, valueType, value string, secret, keepSecret bool) error {
 	if format == "properties" {
 		if !itemKeyPattern.MatchString(key) {
-			return configCenterError("配置键格式无效")
+			return configCenterError("config_center.item_key_invalid")
 		}
 	} else if key != "content" {
-		return configCenterError("非 properties 命名空间的配置键固定为 content")
+		return configCenterError("config_center.item_key_must_be_content")
 	}
 	if keepSecret {
 		return nil
 	}
 	if secret && value == "" {
-		return configCenterError("敏感配置值不能为空")
+		return configCenterError("config_center.secret_value_required")
 	}
 	if err := validateConfigItemValueSize(value); err != nil {
 		return err
@@ -485,12 +485,12 @@ func validateItemForNamespace(format, key, valueType, value string, secret, keep
 	switch format {
 	case "json":
 		if !json.Valid([]byte(value)) {
-			return configCenterError("命名空间内容不是有效 JSON")
+			return configCenterError("config_center.namespace_content_not_json")
 		}
 	case "yaml", "yml":
 		var target any
 		if err := yaml.Unmarshal([]byte(value), &target); err != nil {
-			return configCenterError("命名空间内容不是有效 YAML")
+			return configCenterError("config_center.namespace_content_not_yaml")
 		}
 	}
 	return nil
@@ -504,7 +504,7 @@ func bumpNamespaceDraftVersion(tx gdb.TX, tenantID string, namespaceID, userID i
 		return err
 	}
 	if affected, _ := result.RowsAffected(); affected == 0 {
-		return configCenterError("命名空间不存在")
+		return configCenterError("config_center.namespace_not_found")
 	}
 	return nil
 }
@@ -518,7 +518,7 @@ func namespaceCurrentReleaseID(ctx context.Context, tenantID string, namespaceID
 		return 0, err
 	}
 	if namespace.Id == 0 {
-		return 0, configCenterError("命名空间不存在")
+		return 0, configCenterError("config_center.namespace_not_found")
 	}
 	return namespace.CurrentReleaseId, nil
 }

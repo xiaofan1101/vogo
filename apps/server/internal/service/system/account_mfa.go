@@ -5,8 +5,6 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
@@ -61,7 +59,7 @@ func loadAccountMfaStateTx(ctx context.Context, tx gdb.TX, tenantId string, user
 		return state, err
 	}
 	if state.Id == 0 {
-		return state, gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
+		return state, inputerror.New(consts.CodeUserNotFound, "user.not_found")
 	}
 	return state, nil
 }
@@ -77,7 +75,7 @@ func accountMfaKeyring(ctx context.Context) (accountmfa.Keyring, error) {
 }
 
 func accountMfaUnavailableError() error {
-	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "二次验证服务暂不可用，请联系管理员")
+	return inputerror.New(consts.CodeParamInvalid, "auth.mfa_unavailable")
 }
 
 // subject 返回后台账号的二次验证主体：密文绑定租户和账号 ID。
@@ -167,5 +165,5 @@ func accountMfaRate(ctx context.Context, tenantId string, userId int64) error {
 }
 
 func accountMfaCodeError() error {
-	return inputerror.Invalid("动态码不正确，请确认手机时间准确后重试")
+	return inputerror.Invalid("auth.mfa_code_incorrect")
 }

@@ -1,0 +1,9 @@
+{
+  "lock_screen.auto_lock_exceeds_limit": "The auto-lock time cannot exceed the {duration} set by your administrator, and auto-lock cannot be turned off.",
+  "lock_screen.auto_lock_invalid": "The auto-lock time is invalid.",
+  "lock_screen.background_override_disabled": "Your administrator has not allowed personal lock screen backgrounds. The background is set by the system configuration.",
+  "lock_screen.color_invalid": "The lock screen background color is invalid.",
+  "lock_screen.image_unavailable": "The selected image does not exist or has been disabled. Choose another one.",
+  "lock_screen.mode_invalid": "The lock screen background mode is invalid.",
+  "lock_screen.play_mode_invalid": "The image playback mode is invalid."
+}

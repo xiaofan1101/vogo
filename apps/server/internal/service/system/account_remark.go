@@ -1,7 +1,6 @@
 package system
 
 import (
-	"fmt"
 	"unicode/utf8"
 
 	"vogo/internal/inputerror"
@@ -14,7 +13,7 @@ const AccountRemarkMaxRunes = 500
 // ValidateAccountRemark 检查后台账号或会员备注的长度。
 func ValidateAccountRemark(remark string) error {
 	if utf8.RuneCountInString(remark) > AccountRemarkMaxRunes {
-		return inputerror.Invalid(fmt.Sprintf("备注不能超过%d个字符", AccountRemarkMaxRunes))
+		return inputerror.Invalid("common.remark_too_long")
 	}
 	return nil
 }

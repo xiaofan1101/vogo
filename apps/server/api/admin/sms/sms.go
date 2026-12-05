@@ -3,16 +3,16 @@ package sms
 import "github.com/gogf/gf/v2/frame/g"
 
 type TemplateListReq struct {
-	Filters            string `json:"filters" v:"max-length:8192" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
-	Signature          string `json:"signature" v:"max-length:200"`
-	ProviderTemplateId string `json:"providerTemplateId" v:"max-length:200"`
-	CreatedFrom        string `json:"createdFrom" v:"max-length:40"`
-	CreatedTo          string `json:"createdTo" v:"max-length:40"`
+	Filters            string `json:"filters" v:"max-length:8192#common.filters_too_long" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
+	Signature          string `json:"signature" v:"max-length:200#sms.signature_filter_too_long"`
+	ProviderTemplateId string `json:"providerTemplateId" v:"max-length:200#sms.provider_template_id_filter_too_long"`
+	CreatedFrom        string `json:"createdFrom" v:"max-length:40#common.created_from_invalid"`
+	CreatedTo          string `json:"createdTo" v:"max-length:40#common.created_to_invalid"`
 
 	g.Meta   `path:"/template/list" method:"get" tags:"通知中心-短信" summary:"获取短信模板列表"`
-	Page     int    `json:"page" d:"1" v:"min:1"`
-	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	Keyword  string `json:"keyword" v:"max-length:100#关键字不能超过100个字符"`
+	Page     int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
+	Keyword  string `json:"keyword" v:"max-length:100#common.keyword_too_long"`
 	Status   int    `json:"status"`
 }
 
@@ -35,14 +35,14 @@ type TemplateListRes struct {
 
 type TemplateSaveReq struct {
 	g.Meta             `path:"/template/save" method:"post" tags:"通知中心-短信" summary:"创建或更新短信模板"`
-	Id                 int64  `json:"id" v:"min:0#ID 无效"`
-	Code               string `json:"code" v:"required|max-length:64#短信模板编码不能为空|短信模板编码不能超过64个字符"`
-	Name               string `json:"name" v:"required|max-length:128#短信模板名称不能为空|短信模板名称不能超过128个字符"`
-	Content            string `json:"content" v:"required|max-length:1000#短信模板内容不能为空|短信模板内容不能超过1000个字符"`
-	ProviderTemplateId string `json:"providerTemplateId" v:"max-length:128#供应商模板ID不能超过128个字符"`
-	Signature          string `json:"signature" v:"max-length:64#短信签名不能超过64个字符"`
-	Status             int    `json:"status" d:"1" v:"in:1,2"`
-	Remark             string `json:"remark" v:"max-length:500#备注不能超过500个字符"`
+	Id                 int64  `json:"id" v:"min:0#sms.template_id_invalid"`
+	Code               string `json:"code" v:"required|max-length:64#sms.template_code_required|sms.template_code_too_long"`
+	Name               string `json:"name" v:"required|max-length:128#sms.template_name_required|sms.template_name_too_long"`
+	Content            string `json:"content" v:"required|max-length:1000#sms.template_content_required|sms.template_content_too_long"`
+	ProviderTemplateId string `json:"providerTemplateId" v:"max-length:128#sms.provider_template_id_too_long"`
+	Signature          string `json:"signature" v:"max-length:64#sms.signature_too_long"`
+	Status             int    `json:"status" d:"1" v:"in:1,2#sms.template_status_invalid"`
+	Remark             string `json:"remark" v:"max-length:500#common.remark_too_long"`
 }
 
 type TemplateSaveRes struct {
@@ -51,23 +51,23 @@ type TemplateSaveRes struct {
 
 type TemplateDeleteReq struct {
 	g.Meta `path:"/template/delete" method:"post" tags:"通知中心-短信" summary:"删除短信模板"`
-	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择要删除的短信模板|单次批量操作最多支持100项"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#sms.delete_ids_required|common.batch_limit"`
 }
 
 type TemplateDeleteRes struct{}
 
 type TemplateStatusReq struct {
 	g.Meta `path:"/template/status" method:"post" tags:"通知中心-短信" summary:"修改短信模板状态"`
-	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择短信模板|单次批量操作最多支持100项"`
-	Status int     `json:"status" v:"required|in:1,2"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#sms.template_ids_required|common.batch_limit"`
+	Status int     `json:"status" v:"required|in:1,2#common.status_required|common.status_invalid"`
 }
 
 type TemplateStatusRes struct{}
 
 type PreviewReq struct {
 	g.Meta     `path:"/preview" method:"post" tags:"通知中心-短信" summary:"预览短信模板"`
-	TemplateId int64             `json:"templateId" v:"required"`
-	Variables  map[string]string `json:"variables" v:"max-length:20#短信模板变量不能超过20个"`
+	TemplateId int64             `json:"templateId" v:"required#sms.template_required"`
+	Variables  map[string]string `json:"variables" v:"max-length:20#sms.variables_too_many"`
 }
 
 type PreviewRes struct {
@@ -77,10 +77,10 @@ type PreviewRes struct {
 
 type SendReq struct {
 	g.Meta     `path:"/send" method:"post" tags:"通知中心-短信" summary:"发送短信" transaction:"service"`
-	TemplateId int64             `json:"templateId" v:"required"`
-	RequestId  string            `json:"requestId" v:"required|max-length:64|regex:^[A-Za-z0-9_-]{16,64}$#短信发送幂等键不能为空|短信发送幂等键格式无效|短信发送幂等键格式无效"`
-	Phone      string            `json:"phone" v:"required|max-length:32#手机号不能为空|手机号不能超过32个字符"`
-	Variables  map[string]string `json:"variables" v:"max-length:20#短信模板变量不能超过20个"`
+	TemplateId int64             `json:"templateId" v:"required#sms.template_required"`
+	RequestId  string            `json:"requestId" v:"required|max-length:64|regex:^[A-Za-z0-9_-]{16,64}$#sms.request_id_required|sms.request_id_invalid|sms.request_id_invalid"`
+	Phone      string            `json:"phone" v:"required|max-length:32#sms.phone_required|sms.phone_too_long"`
+	Variables  map[string]string `json:"variables" v:"max-length:20#sms.variables_too_many"`
 }
 
 type SendRes struct {
@@ -89,17 +89,17 @@ type SendRes struct {
 }
 
 type LogListReq struct {
-	Filters     string `json:"filters" v:"max-length:8192" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
-	RequestId   string `json:"requestId" v:"max-length:200"`
-	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
-	CreatedTo   string `json:"createdTo" v:"max-length:40"`
+	Filters     string `json:"filters" v:"max-length:8192#common.filters_too_long" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
+	RequestId   string `json:"requestId" v:"max-length:200#sms.request_id_filter_too_long"`
+	CreatedFrom string `json:"createdFrom" v:"max-length:40#common.created_from_invalid"`
+	CreatedTo   string `json:"createdTo" v:"max-length:40#common.created_to_invalid"`
 
 	g.Meta       `path:"/log/list" method:"get" tags:"通知中心-短信" summary:"获取短信发送日志"`
-	Page         int    `json:"page" d:"1" v:"min:1"`
-	PageSize     int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	TemplateCode string `json:"templateCode" v:"max-length:64#模板编码不能超过64个字符"`
-	Status       string `json:"status" v:"max-length:16#发送状态不能超过16个字符"`
-	Phone        string `json:"phone" v:"max-length:32#手机号不能超过32个字符"`
+	Page         int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize     int    `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
+	TemplateCode string `json:"templateCode" v:"max-length:64#sms.template_code_too_long"`
+	Status       string `json:"status" v:"max-length:16#sms.log_status_too_long"`
+	Phone        string `json:"phone" v:"max-length:32#sms.phone_too_long"`
 }
 
 type LogItem struct {

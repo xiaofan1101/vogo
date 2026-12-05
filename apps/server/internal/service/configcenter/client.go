@@ -13,6 +13,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/dao"
+	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -37,7 +38,7 @@ func (s *Service) ClientConfig(ctx context.Context, identity model.ConfigCenterC
 			code = systemservice.OpenAPIConfigRead
 		}
 		if code != systemservice.OpenAPIConfigRead && code != systemservice.OpenAPIConfigRaw {
-			return configCenterPermissionError("开放 API 能力无效")
+			return configCenterPermissionError("config_center.open_api_capability_invalid")
 		}
 		identity, err = s.refreshClientPermissionTx(ctx, tx, identity, code)
 		if err != nil {
@@ -51,7 +52,7 @@ func (s *Service) ClientConfig(ctx context.Context, identity model.ConfigCenterC
 
 func (s *Service) ClientNotifications(ctx context.Context, identity model.ConfigCenterClientIdentity, appCode, cluster, dataCenter string, notifications []model.ConfigCenterClientNotification) ([]model.ConfigCenterClientNotification, bool, error) {
 	if len(notifications) == 0 {
-		return nil, false, configCenterError("notifications 不能为空")
+		return nil, false, configCenterError("config_center.client_notifications_required")
 	}
 	// 并发名额在查库之前领取，超出上限立即拒绝；断开、超时、出错等任何返回路径都会归还名额。
 	lease, err := clientLongPolls.acquire(ctx, identity)
@@ -124,7 +125,7 @@ func awaitClientNotifications(ctx context.Context, lease *clientLongPollLease, i
 // recheckClientSubscription 复核等待中的长轮询：凭据仍有订阅权限，绑定的应用和环境未变，且仍允许订阅这些命名空间。
 func recheckClientSubscription(ctx context.Context, lease *clientLongPollLease, identity model.ConfigCenterClientIdentity, notifications []model.ConfigCenterClientNotification) (model.ConfigCenterClientIdentity, error) {
 	if identity.ManagedAccess == nil {
-		return identity, configCenterPermissionError("缺少 API 管理授权")
+		return identity, configCenterPermissionError("config_center.managed_access_missing")
 	}
 	access, err := lease.recheckPermission(ctx, *identity.ManagedAccess, systemservice.OpenAPIConfigSubscribe)
 	if err != nil {
@@ -135,7 +136,7 @@ func recheckClientSubscription(ctx context.Context, lease *clientLongPollLease, 
 	}
 	for _, notification := range notifications {
 		if !namespaceAllowed(identity.Scopes, notification.NamespaceName) {
-			return identity, configCenterPermissionError("令牌无权订阅该命名空间")
+			return identity, configCenterPermissionError("config_center.token_cannot_subscribe_namespace")
 		}
 	}
 	return identity, nil
@@ -143,7 +144,7 @@ func recheckClientSubscription(ctx context.Context, lease *clientLongPollLease, 
 
 func (s *Service) clientConfigInTenant(ctx context.Context, tx gdb.TX, identity model.ConfigCenterClientIdentity, in model.ConfigCenterClientConfigInput) (*model.ConfigCenterClientConfigOutput, error) {
 	if in.AppCode != identity.AppCode {
-		return nil, configCenterPermissionError("令牌与请求应用不匹配")
+		return nil, configCenterPermissionError("config_center.token_app_mismatch")
 	}
 	clusterCode := strings.TrimSpace(in.Cluster)
 	if clusterCode == "" {
@@ -151,7 +152,7 @@ func (s *Service) clientConfigInTenant(ctx context.Context, tx gdb.TX, identity 
 	}
 	namespaceName := strings.TrimSpace(in.Namespace)
 	if !namespaceAllowed(identity.Scopes, namespaceName) {
-		return nil, configCenterPermissionError("令牌无权读取该命名空间")
+		return nil, configCenterPermissionError("config_center.token_cannot_read_namespace")
 	}
 	cluster, err := loadClientCluster(ctx, tx, identity, clusterCode, strings.TrimSpace(in.DataCenter))
 	if err != nil {
@@ -167,7 +168,7 @@ func (s *Service) clientConfigInTenant(ctx context.Context, tx gdb.TX, identity 
 		return nil, err
 	}
 	if local.Id == 0 && shared.Id == 0 {
-		return nil, configCenterError("命名空间不存在")
+		return nil, configCenterError("config_center.namespace_not_found")
 	}
 
 	releases := make([]clientRelease, 0, 2)
@@ -187,7 +188,7 @@ func (s *Service) clientConfigInTenant(ctx context.Context, tx gdb.TX, identity 
 		}
 	}
 	if len(releases) == 0 {
-		return nil, configCenterError("命名空间尚未发布")
+		return nil, configCenterError("config_center.namespace_not_released")
 	}
 	releaseKey := combinedClientReleaseKey(releases)
 	// 客户端已有当前版本时只比较版本，不读取、解码快照，也不解密配置；controller 只按 NotModified 返回 304。
@@ -240,7 +241,7 @@ func loadClientCluster(ctx context.Context, tx gdb.TX, identity model.ConfigCent
 			return cluster, nil
 		}
 	}
-	return configCenterClientCluster{}, configCenterError("集群不存在")
+	return configCenterClientCluster{}, configCenterError("config_center.cluster_not_found")
 }
 
 func clientDataCenterCandidates(dataCenter string) []string {
@@ -351,7 +352,7 @@ func loadClientReleaseSnapshot(ctx context.Context, tx gdb.TX, tenantID string, 
 		}
 		if value.IsNil() {
 			// 比较版本之后发布记录被删除或下线：让客户端重试，不能把空快照当作这个版本返回。
-			return nil, 0, configCenterError("配置版本已变化，请重试")
+			return nil, 0, configCenterError("config_center.release_version_changed")
 		}
 		// jsonb 列按原文读出，直接解码成快照，不经过通用 JSON 对象再转换一次。
 		raw := value.Bytes()
@@ -395,7 +396,7 @@ func combinedClientReleaseKey(releases []clientRelease) string {
 // 查询次数不随订阅的命名空间数增长。返回的命名空间 ID 供等待期间与变更观察者的结果比较。
 func clientNotificationState(ctx context.Context, tx gdb.TX, identity model.ConfigCenterClientIdentity, appCode, clusterCode, dataCenter string, notifications []model.ConfigCenterClientNotification) ([]model.ConfigCenterClientNotification, map[string][]int64, error) {
 	if appCode != identity.AppCode {
-		return nil, nil, configCenterPermissionError("令牌与请求应用不匹配")
+		return nil, nil, configCenterPermissionError("config_center.token_app_mismatch")
 	}
 	if clusterCode == "" {
 		clusterCode = "default"
@@ -407,7 +408,7 @@ func clientNotificationState(ctx context.Context, tx gdb.TX, identity model.Conf
 	names := make([]string, 0, len(notifications))
 	for _, notification := range notifications {
 		if !namespaceAllowed(identity.Scopes, notification.NamespaceName) {
-			return nil, nil, configCenterPermissionError("令牌无权订阅该命名空间")
+			return nil, nil, configCenterPermissionError("config_center.token_cannot_subscribe_namespace")
 		}
 		names = append(names, notification.NamespaceName)
 	}
@@ -419,7 +420,7 @@ func clientNotificationState(ctx context.Context, tx gdb.TX, identity model.Conf
 	for _, notification := range notifications {
 		ids := namespaceIDs[notification.NamespaceName]
 		if len(ids) == 0 {
-			return nil, nil, configCenterError("命名空间不存在: " + notification.NamespaceName)
+			return nil, nil, configCenterError("config_center.client_namespace_not_found", i18n.Params{"namespace": notification.NamespaceName})
 		}
 		allIDs = append(allIDs, ids...)
 	}
@@ -509,7 +510,7 @@ func RenderClientRawConfig(output *model.ConfigCenterClientConfigOutput, request
 		format = output.Format
 	}
 	if format != output.Format && !(format == "properties" && output.Format == "properties") {
-		return "", "", configCenterError("请求格式与命名空间格式不一致")
+		return "", "", configCenterError("config_center.raw_format_mismatch")
 	}
 	if format != "properties" {
 		return output.Configurations["content"], rawContentType(format), nil

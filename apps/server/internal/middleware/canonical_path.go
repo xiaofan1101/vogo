@@ -8,6 +8,7 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	"vogo/internal/consts"
+	"vogo/internal/i18n"
 )
 
 // RejectNonCanonicalPath 拒绝不规范的请求路径（HTTP 400）：连续斜杠（含开头的 //）、. 或 .. 段（含编码形式 %2e）、
@@ -30,7 +31,8 @@ func RejectNonCanonicalPath(r *ghttp.Request) {
 	r.Response.Status = http.StatusBadRequest
 	r.Response.WriteJson(JsonResponse{
 		Code:      consts.CodeParamInvalid,
-		Message:   "请求路径不规范",
+		Reason:    "common.non_canonical_path",
+		Message:   i18n.T(r.GetCtx(), "common.non_canonical_path", nil),
 		Timestamp: time.Now().UnixMilli(),
 		TraceId:   responseTraceId(r),
 	})

@@ -27,7 +27,7 @@ func memberActiveTx(ctx context.Context, tx gdb.TX, tenant string, id int64) (en
 		return m, err
 	}
 	if m.Id == 0 || m.Status != 1 {
-		return m, memberAuthError("member_unavailable")
+		return m, memberAuthError("member_auth.member_unavailable")
 	}
 	return m, nil
 }
@@ -41,7 +41,7 @@ func memberLoginMemberTx(ctx context.Context, tx gdb.TX, tenant string, id int64
 		return m, false, err
 	}
 	if m.Id == 0 || m.Status != 1 || (m.DeletedAt != nil && !memberSelfDeletedRestorable(m)) {
-		return m, false, memberAuthError("member_unavailable")
+		return m, false, memberAuthError("member_auth.member_unavailable")
 	}
 	if m.DeletedAt == nil {
 		return m, false, nil
@@ -60,7 +60,7 @@ func memberExternalIdentityTx(ctx context.Context, tx gdb.TX, tenant string, p m
 		return identity, err
 	}
 	if identity.Id > 0 && identity.Status != "active" {
-		return identity, memberAuthError("identity_unavailable")
+		return identity, memberAuthError("member_auth.identity_unavailable")
 	}
 	return identity, nil
 }
@@ -126,7 +126,7 @@ func memberUpstreamGrantTx(ctx context.Context, tx gdb.TX, p memberResolvedProvi
 		return grant, err
 	}
 	if grant.Status == "revoking" {
-		return grant, memberAuthError("authorization_revoking")
+		return grant, memberAuthError("member_auth.authorization_revoking")
 	}
 	if grant.Id == 0 {
 		grant = entity.PlatformMemberOauthGrant{Id: utility.GenID(), AppId: p.App.Id, Status: "active", Generation: 1, ActiveReferenceCount: 0}
@@ -170,7 +170,7 @@ func (s *sMemberAuth) Complete(ctx context.Context, in model.MemberAuthCompleteI
 	}
 	tenant, err := memberPublicTenant(ctx)
 	if err != nil || tenant != loc.Tenant {
-		return nil, memberAuthError("invalid_member_origin")
+		return nil, memberAuthError("member_auth.invalid_member_origin")
 	}
 	if err = memberValidateOrigin(ctx, in.Origin, tenant); err != nil {
 		return nil, err
@@ -182,7 +182,7 @@ func (s *sMemberAuth) Complete(ctx context.Context, in model.MemberAuthCompleteI
 			return err
 		}
 		if f.QrSessionId != 0 || f.Origin != in.Origin || !memberoauth.ValidChallenge(in.Verifier) || !memberoauth.Equal(f.CompletionChallenge, memberoauth.Hash(in.Verifier)) || !memberoauth.Equal(f.ResultHash, memberoauth.Hash(in.Ticket)) || f.ResultExpiresAt == nil || f.ResultExpiresAt.Before(gtime.Now()) {
-			return memberAuthError("authorization_expired")
+			return memberAuthError("member_auth.authorization_expired")
 		}
 		output, err = s.completeExternalTx(ctx, tx, f, in)
 		return err
@@ -204,7 +204,7 @@ func (s *sMemberAuth) Complete(ctx context.Context, in model.MemberAuthCompleteI
 func (s *sMemberAuth) completeExternalTx(ctx context.Context, tx gdb.TX, f entity.TenantMemberOauthFlow, in model.MemberAuthCompleteInput) (memberCompletion, error) {
 	var out memberCompletion
 	if f.Status != "verified" && f.Status != "awaiting_registration_confirmation" {
-		return out, memberAuthError("authorization_expired")
+		return out, memberAuthError("member_auth.authorization_expired")
 	}
 	p, err := memberProviderTx(ctx, tx, f.TenantId, f.ProviderId, true, true)
 	if err != nil {
@@ -250,11 +250,11 @@ func (s *sMemberAuth) completeExternalTx(ctx context.Context, tx gdb.TX, f entit
 		return out, s.finishFlowTx(ctx, tx, f)
 	}
 	if f.Purpose != "login" {
-		return out, memberAuthError("invalid_auth_request")
+		return out, memberAuthError("member_auth.invalid_auth_request")
 	}
 	if identity.Id == 0 {
 		if !p.Row.AllowRegistration {
-			return out, memberAuthError("registration_disabled")
+			return out, memberAuthError("member_auth.registration_disabled")
 		}
 		if !in.Confirm {
 			grant, err := memberoauth.Random()
@@ -268,7 +268,7 @@ func (s *sMemberAuth) completeExternalTx(ctx context.Context, tx gdb.TX, f entit
 			return out, nil
 		}
 		if f.Status != "awaiting_registration_confirmation" {
-			return out, memberAuthError("registration_confirmation_required")
+			return out, memberAuthError("member_auth.registration_confirmation_required")
 		}
 		var legal memberLegalAcceptance
 		legal, err = memberLegalAcceptanceTx(ctx, tx, f.TenantId, memberLegalConsent{Agreed: in.Confirm, TermsVersion: in.TermsVersion, PrivacyVersion: in.PrivacyVersion})

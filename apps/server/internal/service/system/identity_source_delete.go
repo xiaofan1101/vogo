@@ -33,7 +33,7 @@ func (s *sIdentitySource) Delete(ctx context.Context, id int64) error {
 			return err
 		}
 		if source.Status == 1 {
-			return identityError("请先停用身份源再删除")
+			return identityError("identity.disable_before_delete")
 		}
 		for _, ref := range identitySourceSyncedData {
 			// 回收站里的账号和部门同样属于该身份源，一并计入。
@@ -42,7 +42,7 @@ func (s *sIdentitySource) Delete(ctx context.Context, id int64) error {
 				return err
 			}
 			if count > 0 {
-				return identityError("身份源已同步或绑定过账号、部门，不能删除，请保持停用")
+				return identityError("identity.used_source_cannot_delete")
 			}
 		}
 		return deleteIdentitySourceTx(ctx, tx, tenant, id)

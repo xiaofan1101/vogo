@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
@@ -17,6 +16,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/passwordcheck"
@@ -35,7 +35,7 @@ func Auth() *sAuth {
 }
 
 func AuthSessionExpiredError() error {
-	return gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "会话已过期，请重新登录")
+	return inputerror.New(consts.CodeNotLoggedIn, "auth.session_expired")
 }
 
 func accountLoginUnavailableError(status string) error {
@@ -43,11 +43,11 @@ func accountLoginUnavailableError(status string) error {
 	if status == AccountEffectiveStatusDisabled {
 		code = consts.CodeUserNotFound
 	}
-	return gerror.NewCode(gcode.New(code, "", nil), AccountEffectiveStatusMessage(status))
+	return inputerror.New(code, AccountEffectiveStatusKey(status))
 }
 
 func accountSessionUnavailableError(status string) error {
-	return gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), AccountEffectiveStatusMessage(status))
+	return inputerror.New(consts.CodeNotLoggedIn, AccountEffectiveStatusKey(status))
 }
 
 // adminLoginAccount 是登录时读取并加锁的后台账号；登录日志归属到查到的账号，用户名不存在时 Id 保持 0（UnresolvedLoginUserId）。
@@ -97,11 +97,11 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 			return
 		}
 		success := err == nil
-		msg := "登录成功"
+		msg := "auth.login_succeeded"
 		if !success {
-			msg = adminLoginAuditMessage(err)
+			msg = adminLoginAuditKey(err)
 		} else if res != nil && res.MfaRequired {
-			msg = loginMfaPendingMessage
+			msg = loginMfaPendingKey
 		}
 		if res != nil && res.TenantID != "" {
 			tenantId = res.TenantID
@@ -133,7 +133,7 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 			return err
 		}
 		if failureLocked {
-			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "登录失败次数过多，请稍后再试")
+			return inputerror.New(consts.CodeNoPermission, "auth.too_many_failures")
 		}
 		if in.ExternalIdentityID == 0 {
 			// 失败较多时先校验图形验证码再核对密码，不存在的账号同样要求，提示不能用来判断账号是否存在。
@@ -145,12 +145,12 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 			if in.ExternalIdentityID == 0 {
 				passwordcheck.Matches("", in.Password)
 			}
-			return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), loginCredentialFailureMessage)
+			return inputerror.New(consts.CodePasswordWrong, loginCredentialFailureKey)
 		}
 		// 本地登录先核对密码：停用、锁定、只能企业登录等状态只在密码正确后提示，不能用来判断账号是否存在。
 		if in.ExternalIdentityID == 0 && !passwordcheck.Matches(user.Password, in.Password) {
 			passwordFailed = true
-			return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), loginCredentialFailureMessage)
+			return inputerror.New(consts.CodePasswordWrong, loginCredentialFailureKey)
 		}
 		if err := checkAdminLoginAccountTx(ctx, tx, tenantId, user, in.ExternalIdentityID); err != nil {
 			return err
@@ -166,7 +166,7 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 	})
 	if passwordFailed {
 		// 失败记录是登录失败锁定的计数依据，写入失败时不能当作普通的密码错误返回。
-		if recordErr := LoginLog().Record(ctx, tenantId, user.Id, in.Username, false, loginCredentialFailureMessage); recordErr != nil {
+		if recordErr := LoginLog().Record(ctx, tenantId, user.Id, in.Username, false, loginCredentialFailureKey); recordErr != nil {
 			return nil, gerror.Wrap(recordErr, "记录登录失败失败")
 		}
 		loginAuditRecorded = true
@@ -178,7 +178,7 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 		return startLoginMfa(ctx, user)
 	}
 	if res == nil {
-		return nil, gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "用户名或密码错误")
+		return nil, inputerror.New(consts.CodePasswordWrong, "auth.credentials_invalid")
 	}
 	if err = saveAdminLoginSession(ctx, res); err != nil {
 		return nil, err
@@ -193,7 +193,7 @@ func checkAdminLoginAccountTx(ctx context.Context, tx gdb.TX, tenantId string, u
 		return accountLoginUnavailableError(accountStatus)
 	}
 	if adminUserLockedAt(time.Now(), user.LockedUntil) {
-		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "账号已被锁定，请联系管理员")
+		return inputerror.New(consts.CodeNoPermission, "auth.account_locked")
 	}
 	if externalIdentityID > 0 {
 		count, err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenantId, Id: externalIdentityID, UserId: user.Id, SourceId: user.IdentitySourceId, Status: "active"}).Count()
@@ -204,7 +204,7 @@ func checkAdminLoginAccountTx(ctx context.Context, tx gdb.TX, tenantId string, u
 			return AuthSessionExpiredError()
 		}
 	} else if !user.LocalLoginEnabled || user.IdentitySourceId != 0 {
-		return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "请使用账号所属的企业身份源登录")
+		return inputerror.New(consts.CodePasswordWrong, "auth.use_identity_source")
 	}
 	return ValidateAdminIdentityTx(ctx, tx, tenantId, user.Id, user.IdentitySourceId)
 }
@@ -270,17 +270,18 @@ func saveAdminLoginSession(ctx context.Context, res *model.LoginOutput) error {
 	return nil
 }
 
-func adminLoginAuditMessage(err error) string {
+// adminLoginAuditKey 返回登录日志里的说明编码：成功为登录成功；凭据、权限、验证码、二次验证类的失败记具体原因，其余记登录失败。
+func adminLoginAuditKey(err error) string {
 	if err == nil {
-		return "登录成功"
+		return "auth.login_succeeded"
 	}
 	switch gerror.Code(err).Code() {
 	case consts.CodePasswordWrong, consts.CodeNoPermission, consts.CodeUserNotFound, consts.CodeCaptchaRequired, consts.CodeCaptchaInvalid, consts.CodeMfaTicketInvalid:
-		if current := gerror.Current(err); current != nil {
-			return current.Error()
+		if message, ok := inputerror.Message(err); ok && len(message.Params) == 0 {
+			return message.Key
 		}
 	}
-	return "登录失败"
+	return "auth.login_failed"
 }
 
 // generateAccessToken 生成访问令牌并返回它的有效秒数（不超过账号有效期），在线会话按同一时长保存。
@@ -322,7 +323,7 @@ func (s *sAuth) HashPassword(password string) (string, error) {
 // VerifyPassword 校验明文密码与 bcrypt 哈希是否匹配。
 func (s *sAuth) VerifyPassword(hash, password string) error {
 	if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)); err != nil {
-		return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "旧密码不正确")
+		return inputerror.New(consts.CodePasswordWrong, "auth.old_password_incorrect")
 	}
 	return nil
 }

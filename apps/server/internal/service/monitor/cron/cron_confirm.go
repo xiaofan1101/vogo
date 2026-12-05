@@ -58,7 +58,7 @@ func (s *sCron) Preview(expression string) (times []string, valid bool) {
 func previewCronSchedule(expression string, now time.Time, count int) ([]string, error) {
 	schedule, err := cronScheduleParser.Parse(strings.TrimSpace(expression))
 	if err != nil {
-		return nil, inputerror.Invalid("Cron 表达式无效")
+		return nil, inputerror.Invalid("cron.expression_invalid")
 	}
 	times := make([]string, 0, count)
 	next := now.In(time.Local)
@@ -70,7 +70,7 @@ func previewCronSchedule(expression string, now time.Time, count int) ([]string,
 		times = append(times, next.Format(cronPreviewTimeLayout))
 	}
 	if len(times) == 0 {
-		return nil, inputerror.Invalid("Cron 表达式没有下一次执行时间")
+		return nil, inputerror.Invalid("cron.expression_no_next_run")
 	}
 	return times, nil
 }
@@ -79,7 +79,7 @@ func previewCronSchedule(expression string, now time.Time, count int) ([]string,
 func (s *sCron) ConfirmLog(ctx context.Context, id int64, succeeded bool, remark string) error {
 	remark = strings.TrimSpace(remark)
 	if remark == "" || len([]rune(remark)) > maxCronConfirmRemarkCh {
-		return inputerror.Invalid("请填写 255 字以内的核对说明")
+		return inputerror.Invalid("cron.confirm_remark_invalid")
 	}
 	tenant := bizctx.TenantIDOrDefault(ctx)
 	status := cronFailed
@@ -95,10 +95,10 @@ func (s *sCron) ConfirmLog(ctx context.Context, id int64, succeeded bool, remark
 			return err
 		}
 		if row.Id == 0 {
-			return inputerror.Invalid("任务日志不存在")
+			return inputerror.Invalid("cron.log_not_found")
 		}
 		if row.Status != cronUnknown {
-			return inputerror.Invalid("只能确认结果未知的执行")
+			return inputerror.Invalid("cron.confirm_only_unknown")
 		}
 		_, err := dao.SysCronLog.Ctx(ctx).TX(tx).Where(do.SysCronLog{TenantId: tenant, Id: id, Status: cronUnknown}).Data(do.SysCronLog{
 			Status: status, ConfirmedBy: bizctx.UserID(ctx), ConfirmedAt: gtime.Now(), ConfirmRemark: remark,

@@ -3,7 +3,6 @@ package system
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"strconv"
 	"strings"
@@ -14,6 +13,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -38,9 +38,9 @@ func acquireUserImportSlot(tenantId string) (func(), error) {
 	release, err := userImportSlots.Acquire(tenantId, "")
 	switch {
 	case errors.Is(err, tenantslots.ErrTenantBusy):
-		return nil, inputerror.Invalid("本租户已有导入任务正在进行，请等它完成后再试")
+		return nil, inputerror.Invalid("user.import_tenant_busy")
 	case errors.Is(err, tenantslots.ErrGlobalBusy):
-		return nil, inputerror.Invalid("全站导入任务较多，请稍后再试")
+		return nil, inputerror.Invalid("user.import_global_busy")
 	case err != nil:
 		return nil, err
 	}
@@ -207,7 +207,7 @@ func (l *userImportLookup) dept(value string) (int64, error) {
 		return 0, nil
 	}
 	if _, ambiguous := l.ambiguousPaths[value]; ambiguous {
-		return 0, fmt.Errorf("部门路径 %s 不唯一，请先区分同级同名部门", value)
+		return 0, inputerror.Invalid("user.import_dept_path_ambiguous", i18n.Params{"path": value})
 	}
 	if id, ok := l.deptByPath[value]; ok {
 		return id, nil
@@ -218,22 +218,23 @@ func (l *userImportLookup) dept(value string) (int64, error) {
 			return ids[0], nil
 		case 0:
 		default:
-			return 0, fmt.Errorf("部门 %s 不唯一，请填写完整路径", value)
+			return 0, inputerror.Invalid("user.import_dept_name_ambiguous", i18n.Params{"name": value})
 		}
 	}
-	return 0, fmt.Errorf("部门 %s 不存在或不在你的数据范围内", value)
+	return 0, inputerror.Invalid("user.import_dept_not_found", i18n.Params{"name": value})
 }
 
 // validateUserImportProfile 与用户编辑表单使用相同的格式和长度规则，长度与数据库字段一致。
 func validateUserImportProfile(ctx context.Context, username, realName, email, phone string) error {
 	profile := struct {
-		Username string `v:"max-length:64#用户名不能超过64个字符"`
-		RealName string `v:"max-length:64#姓名不能超过64个字符"`
-		Email    string `v:"email|max-length:128#邮箱格式不正确|邮箱不能超过128个字符"`
-		Phone    string `v:"regex:^[0-9+() -]*$|max-length:20#手机号格式不正确|手机号不能超过20个字符"`
+		Username string `v:"max-length:64#auth.username_too_long"`
+		RealName string `v:"max-length:64#user.real_name_too_long"`
+		Email    string `v:"email|max-length:128#common.email_invalid|user.email_too_long"`
+		Phone    string `v:"regex:^[0-9+() -]*$|max-length:20#common.phone_invalid|user.phone_too_long"`
 	}{Username: username, RealName: realName, Email: email, Phone: phone}
+	// 校验标签里写的是提示编码，转成按编码翻译的报错；导入报告里显示的是 err.Error() 的中文文案。
 	if err := g.Validator().Data(profile).Run(ctx); err != nil {
-		return err.FirstError()
+		return inputerror.Invalid(err.FirstError().Error())
 	}
 	return nil
 }
@@ -256,7 +257,7 @@ func (l *userImportLookup) roles(value string) ([]int64, error) {
 	for _, code := range codes {
 		id, ok := l.roleByCode[code]
 		if !ok {
-			return nil, fmt.Errorf("角色编码 %s 不存在", code)
+			return nil, inputerror.Invalid("user.import_role_not_found", i18n.Params{"code": code})
 		}
 		ids = append(ids, id)
 	}
@@ -269,7 +270,7 @@ func (l *userImportLookup) posts(value string) (string, error) {
 	for _, code := range codes {
 		id, ok := l.postByCode[code]
 		if !ok {
-			return "", fmt.Errorf("岗位编码 %s 不存在", code)
+			return "", inputerror.Invalid("user.import_post_not_found", i18n.Params{"code": code})
 		}
 		ids = append(ids, strconv.FormatInt(id, 10))
 	}
@@ -302,23 +303,23 @@ func (s *sUser) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImpor
 		username := strings.TrimSpace(record["username"])
 		password := record["password"]
 		if username == "" || password == "" {
-			AppendCSVImportFailure(&result, line, fmt.Errorf("username 和 password 不能为空"))
+			AppendCSVImportFailure(ctx, &result, line, inputerror.Invalid("user.import_credentials_required"))
 			continue
 		}
 		normalizedUsername := strings.ToLower(username)
 		if _, exists := seen[normalizedUsername]; exists {
-			AppendCSVImportFailure(&result, line, fmt.Errorf("username 在文件中重复"))
+			AppendCSVImportFailure(ctx, &result, line, inputerror.Invalid("user.import_username_duplicate"))
 			continue
 		}
 		seen[normalizedUsername] = struct{}{}
 		if _, taken := existing[username]; taken {
-			AppendCSVImportFailure(&result, line, fmt.Errorf("用户名已存在"))
+			AppendCSVImportFailure(ctx, &result, line, inputerror.Invalid("user.username_exists"))
 			continue
 		}
 
 		gender, parseErr := ParseCSVInt(record["gender"], 0)
 		if parseErr == nil && (gender < 0 || gender > 2) {
-			parseErr = fmt.Errorf("gender 只能是 0、1 或 2")
+			parseErr = inputerror.Invalid("user.import_gender_invalid")
 		}
 		deptId, deptErr := lookup.dept(record["dept"])
 		roleIds, roleErr := lookup.roles(record["role_codes"])
@@ -330,7 +331,7 @@ func (s *sUser) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImpor
 		validityErr := validateAccountValidityWindow(validFrom, validUntil)
 		contactErr := validateUserImportProfile(ctx, username, record["real_name"], record["email"], record["phone"])
 		if failure := FirstCSVImportError(parseErr, contactErr, deptErr, roleErr, postErr, validFromErr, validUntilErr, validityErr, statusErr, sortErr); failure != nil {
-			AppendCSVImportFailure(&result, line, failure)
+			AppendCSVImportFailure(ctx, &result, line, failure)
 			continue
 		}
 
@@ -342,7 +343,7 @@ func (s *sUser) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImpor
 			Remark: record["remark"],
 		})
 		if err != nil {
-			AppendCSVImportFailure(&result, line, SafeCSVWriteError(ctx, err))
+			AppendCSVImportFailure(ctx, &result, line, SafeCSVWriteError(ctx, err))
 			continue
 		}
 		result.Imported++

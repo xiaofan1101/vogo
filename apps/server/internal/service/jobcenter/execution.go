@@ -54,7 +54,7 @@ func loadTaskConfigurationTx(
 		return nil, err
 	}
 	if environment.Id == 0 {
-		return nil, businessErrorWrap(errRuntimeEnvironmentUnavailable, "运行环境不存在或未启用")
+		return nil, businessErrorWrap(errRuntimeEnvironmentUnavailable, "job.environment_unavailable")
 	}
 	configurationQuery := tx.Model(dao.AgentConfiguration.Table()).Ctx(ctx).
 		Where(do.AgentConfiguration{
@@ -69,7 +69,7 @@ func loadTaskConfigurationTx(
 		return nil, err
 	}
 	if configuration.Id == 0 {
-		return nil, businessErrorWrap(errRuntimeEnvironmentUnavailable, "运行环境未启用 Task Agent 配置")
+		return nil, businessErrorWrap(errRuntimeEnvironmentUnavailable, "job.environment_agent_config_disabled")
 	}
 	return &configuration, nil
 }
@@ -149,7 +149,7 @@ func (s *Service) triggerJob(
 				return scanErr
 			}
 			if job.Id == 0 {
-				return permissionError("任务不存在或无权访问")
+				return permissionError("job.job_not_found_or_forbidden")
 			}
 			if permissionErr := ensureScriptJobPermission(txCtx, job.HandlerType); permissionErr != nil {
 				return permissionErr
@@ -185,12 +185,12 @@ func (s *Service) triggerJobTx(
 	}
 	if err := model.Scan(&job); err != nil {
 		if isNoAssignmentError(err) {
-			return nil, businessErrorWrap(errJobUnavailable, "任务不存在或未启用")
+			return nil, businessErrorWrap(errJobUnavailable, "job.job_unavailable")
 		}
 		return nil, err
 	}
 	if job.Id == 0 {
-		return nil, businessErrorWrap(errJobUnavailable, "任务不存在或未启用")
+		return nil, businessErrorWrap(errJobUnavailable, "job.job_unavailable")
 	}
 	configuration, err := loadTaskConfigurationTx(ctx, tx, tenantId, job.RuntimeEnvironmentId, false)
 	if err != nil {
@@ -204,7 +204,7 @@ func (s *Service) triggerJobTx(
 		return nil, err
 	}
 	if triggerType == "parent" && requiresTrustedExecution(job.HandlerType) && !scriptDependentsAllowed {
-		return nil, businessErrorWrap(errScriptDependentNotAllowed, "依赖链的触发来源没有脚本任务权限，已跳过脚本或命令类子任务")
+		return nil, businessErrorWrap(errScriptDependentNotAllowed, "job.dependency_script_skipped")
 	}
 	blockStrategy := job.BlockStrategy
 	if blockStrategy == "" || blockStrategy == "inherit" {

@@ -1,0 +1,15 @@
+{
+  "access.account_inactive": "账号或身份源状态失效，请重新登录",
+  "access.audit_unavailable": "审计服务暂不可用，请稍后重试",
+  "access.auth_origin_untrusted": "认证请求来源不受信任",
+  "access.config_unavailable": "系统配置暂时不可用，请稍后重试",
+  "access.forbidden": "无操作权限",
+  "access.initial_password_change_required": "请先修改初始密码",
+  "access.mfa_setup_required": "请先开启二次验证",
+  "access.open_api_forbidden": "API 未开放或当前调用未获授权",
+  "access.password_expired": "密码已超过有效期，请先修改密码",
+  "access.permission_check_failed": "权限校验失败",
+  "access.platform_admin_required": "无平台管理权限",
+  "access.route_permission_missing": "接口未配置权限规则",
+  "access.too_many_requests": "请求过于频繁，请稍后再试"
+}

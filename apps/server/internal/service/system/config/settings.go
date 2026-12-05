@@ -10,6 +10,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -52,9 +53,9 @@ func (s *sConfig) Settings(ctx context.Context) ([]model.ConfigSetting, error) {
 	settings := make([]model.ConfigSetting, 0, len(defs))
 	for _, def := range defs {
 		setting := model.ConfigSetting{
-			Key: def.Key, Group: def.Group, Name: def.Name, Remark: def.Remark, Kind: string(def.Kind),
-			Value: def.Default, DefaultValue: def.Default, Min: def.Min, Max: def.Max,
-			Options: slices.Clone(def.Options), Inherit: def.Inherit && tenant != consts.DefaultTenantId,
+			Key: def.Key, Group: def.Group, Name: i18n.T(ctx, NameKey(def.Key), nil), Remark: i18n.T(ctx, RemarkKey(def.Key), nil),
+			Kind: string(def.Kind), Value: def.Default, DefaultValue: def.Default, Min: def.Min, Max: def.Max,
+			Options: localizedOptions(ctx, def), Inherit: def.Inherit && tenant != consts.DefaultTenantId,
 			Source: model.ConfigSourceDefault,
 		}
 		if brandLocked && def.Group == BrandGroup {
@@ -99,7 +100,7 @@ func (s *sConfig) SaveSettings(ctx context.Context, in model.ConfigSaveInput) er
 			return err
 		}
 		if _, ok := in.Values[key]; ok {
-			return inputerror.Invalid("同一配置不能同时保存和恢复")
+			return inputerror.Invalid("config.save_and_reset_conflict")
 		}
 		changed = append(changed, key)
 	}
@@ -142,8 +143,8 @@ func (s *sConfig) SaveSettings(ctx context.Context, in model.ConfigSaveInput) er
 		for key, value := range stored {
 			def, _ := DefinitionFor(key)
 			if err := s.UpsertForTenantTx(ctx, tx, UpsertRuntimeValueInput{
-				TenantId: tenant, Key: key, Value: value, Name: def.Name, Group: def.Group,
-				Remark: def.Remark, Type: string(def.Kind), Sort: definitionSort(key), UserId: userId,
+				TenantId: tenant, Key: key, Value: value, Name: i18n.Text(i18n.Default, NameKey(key), nil), Group: def.Group,
+				Type: string(def.Kind), Sort: definitionSort(key), UserId: userId,
 			}); err != nil {
 				return err
 			}
@@ -208,7 +209,7 @@ func visibleDefinitions(tenant string) []Definition {
 func writableDefinition(tenant, key string) (Definition, error) {
 	def, ok := DefinitionFor(key)
 	if !ok {
-		return Definition{}, inputerror.Invalid("配置项不存在：" + key)
+		return Definition{}, inputerror.Invalid("config.item_not_found", i18n.Params{"key": key})
 	}
 	if def.Platform && tenant != consts.DefaultTenantId {
 		return Definition{}, newPlatformConfigError()
@@ -267,4 +268,28 @@ func configValuesTx(ctx context.Context, tx gdb.TX, tenant string, keys []string
 		values[row["key"].String()] = row["value"].String()
 	}
 	return values, nil
+}
+
+// localizedOptions 返回下拉、多选配置的选项和按请求语言翻译好的名称。
+func localizedOptions(ctx context.Context, def Definition) []model.ConfigOption {
+	options := make([]model.ConfigOption, 0, len(def.Options))
+	for _, value := range def.Options {
+		options = append(options, model.ConfigOption{Value: value, Label: i18n.T(ctx, OptionKey(def.Key, value), nil)})
+	}
+	return options
+}
+
+// Groups 返回出现在这些配置里的分组，按配置页的分组顺序，标题按请求语言翻译。
+func (s *sConfig) Groups(ctx context.Context, settings []model.ConfigSetting) []model.ConfigGroup {
+	present := make(map[string]bool, len(ConfigGroups))
+	for _, setting := range settings {
+		present[setting.Group] = true
+	}
+	groups := make([]model.ConfigGroup, 0, len(present))
+	for _, group := range ConfigGroups {
+		if present[group] {
+			groups = append(groups, model.ConfigGroup{Key: group, Title: i18n.T(ctx, GroupKey(group), nil)})
+		}
+	}
+	return groups
 }

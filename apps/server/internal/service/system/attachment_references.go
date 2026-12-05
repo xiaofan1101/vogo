@@ -67,7 +67,7 @@ func (s *sAttachment) References(ctx context.Context, id int64) ([]model.Attachm
 			return err
 		}
 		if exists == 0 {
-			return inputerror.Invalid("附件不存在")
+			return inputerror.Invalid("attachment.not_found")
 		}
 		for _, column := range columns {
 			query := tx.Model(column.Table).Where(column.Column, id)

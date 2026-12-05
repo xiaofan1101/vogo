@@ -29,9 +29,9 @@ func acquireMemberImportSlot(tenantId string) (func(), error) {
 	release, err := memberImportSlots.Acquire(tenantId, "")
 	switch {
 	case errors.Is(err, tenantslots.ErrTenantBusy):
-		return nil, inputerror.Invalid("本租户已有会员导入正在进行，请等它完成后再试")
+		return nil, inputerror.Invalid("member.import_tenant_busy")
 	case errors.Is(err, tenantslots.ErrGlobalBusy):
-		return nil, inputerror.Invalid("全站导入任务较多，请稍后再试")
+		return nil, inputerror.Invalid("member.import_global_busy")
 	case err != nil:
 		return nil, err
 	}

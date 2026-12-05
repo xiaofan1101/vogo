@@ -1,0 +1,9 @@
+{
+  "tenancy.platform_only": "Only the platform tenant can access this.",
+  "tenancy.resolve_failed": "The tenant could not be resolved.",
+  "tenancy.tenant_disabled": "Your tenant is disabled.",
+  "tenancy.tenant_expired": "Your tenant has expired. Renew it before continuing.",
+  "tenancy.tenant_grace": "Your tenant is in the grace period. Renew it soon.",
+  "tenancy.tenant_id_invalid": "The tenant ID can only contain lowercase letters, digits, and underscores, with 1 to 32 characters.",
+  "tenancy.tenant_mismatch": "The tenant ID does not match your sign-in credentials."
+}

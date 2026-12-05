@@ -14,6 +14,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -52,7 +53,7 @@ func apiAffected(result sql.Result, err error) error {
 		return err
 	}
 	if n != 1 {
-		return managedAPIInvalid("记录不存在或已被修改")
+		return managedAPIInvalid("openapi.record_changed")
 	}
 	return nil
 }
@@ -95,10 +96,13 @@ func registeredAPIsTx(ctx context.Context, tx gdb.TX, tenant string) ([]model.Op
 		item.Registered = row.Id > 0
 		item.Enabled = row.Status == 1
 		item.Credential = "api"
+		item.ServiceName = i18n.T(ctx, openAPIServiceNameKey(spec.Service), nil)
+		nameKey := openAPIDefaultNameKey(spec.Code)
+		item.NameZh, item.NameEn = i18n.Text(i18n.ZhCN, nameKey, nil), i18n.Text(i18n.EnUS, nameKey, nil)
 		if row.Id > 0 {
-			item.Name = row.Name
-			item.NameEn = row.NameEn
+			item.NameZh, item.NameEn = row.Name, row.NameEn
 		}
+		item.Name = i18n.Pick(ctx, item.NameZh, item.NameEn)
 		out = append(out, item)
 	}
 	return out, nil
@@ -121,10 +125,10 @@ func (s *sOpenAPIManagement) SaveAPI(ctx context.Context, in model.OpenAPIRegist
 		return 0, err
 	}
 	if in.AuthMode != "token" && in.AuthMode != "public" {
-		return 0, managedAPIInvalid("授权方式无效")
+		return 0, managedAPIInvalid("openapi.auth_mode_invalid")
 	}
 	if in.Status != 1 && in.Status != 2 || strings.TrimSpace(in.Name) == "" {
-		return 0, managedAPIInvalid("接口名称或状态无效")
+		return 0, managedAPIInvalid("openapi.name_or_status_invalid")
 	}
 	if in.AuthMode == "public" {
 		if err := requireManagedAPIPermission(ctx, "open-api:api:publish"); err != nil {
@@ -146,7 +150,7 @@ func (s *sOpenAPIManagement) SaveAPI(ctx context.Context, in model.OpenAPIRegist
 				return err
 			}
 			if existing.Id == 0 || existing.Code != in.Code {
-				return managedAPIInvalid("注册记录不存在或接口代码已变更")
+				return managedAPIInvalid("openapi.registration_changed")
 			}
 			// Editing an existing public publication also requires the publication permission.
 			if existing.AuthMode == "public" {
@@ -262,7 +266,7 @@ func apiTokenExpiry(value string) (*gtime.Time, error) {
 	}
 	t, err := time.Parse(time.RFC3339, value)
 	if err != nil {
-		return nil, managedAPIInvalid("有效期必须包含日期、时间和时区")
+		return nil, managedAPIInvalid("openapi.expires_at_format")
 	}
 	return gtime.NewFromTime(t), nil
 }
@@ -280,7 +284,7 @@ func (s *sOpenAPIManagement) SaveToken(ctx context.Context, in model.OpenAPIToke
 		return 0, "", err
 	}
 	if strings.TrimSpace(in.Name) == "" || in.RoleId <= 0 || (in.Status != 1 && in.Status != 2) {
-		return 0, "", managedAPIInvalid("Token 名称、角色或状态无效")
+		return 0, "", managedAPIInvalid("openapi.token_fields_invalid")
 	}
 	expiry, err := apiTokenExpiry(in.ExpiresAt)
 	if err != nil {
@@ -296,11 +300,11 @@ func (s *sOpenAPIManagement) SaveToken(ctx context.Context, in model.OpenAPIToke
 				return err
 			}
 			if existing.Id == 0 {
-				return managedAPIInvalid("Token 不存在或不属于当前租户")
+				return managedAPIInvalid("openapi.token_not_found")
 			}
 		}
 		if expiry != nil && !expiry.After(gtime.Now()) && (id == 0 || !sameTokenExpiry(existing.ExpiresAt, expiry)) {
-			return managedAPIInvalid("过期时间必须晚于当前时间")
+			return managedAPIInvalid("openapi.expires_at_past")
 		}
 		unchangedRevocation := id > 0 && in.Status == 2 && in.RoleId == existing.RoleId && sameAPIScope(in.OpenAPIScope, apiScope(existing.ConfigAppId, existing.ConfigEnvironmentId, existing.JobId, existing.NamespaceScopes))
 		var role openAPIRoleState
@@ -308,7 +312,7 @@ func (s *sOpenAPIManagement) SaveToken(ctx context.Context, in model.OpenAPIToke
 			return err
 		}
 		if !unchangedRevocation && (role.Id == 0 || RoleEffectiveStatusAt(time.Now(), role.Status, role.ValidFrom, role.ValidUntil) != AccountEffectiveStatusActive) {
-			return managedAPIInvalid("请选择本租户的有效角色")
+			return managedAPIInvalid("openapi.role_required")
 		}
 		// 需要按操作人的业务权限检查的情形：保存后仍启用（等同于交出 Token 的能力）；新建（明文会交给操作人，
 		// 别人启用后就能用）；改了角色或范围（启用的人看到的是改过的授权）。只停用或改名称、备注不检查，权限不够的人也能撤销。
@@ -384,7 +388,7 @@ func (s *sOpenAPIManagement) RotateToken(ctx context.Context, id int64) (string,
 			return err
 		}
 		if existing.Id == 0 {
-			return managedAPIInvalid("Token 不存在或不属于当前租户")
+			return managedAPIInvalid("openapi.token_not_found")
 		}
 		var role openAPIRoleState
 		if err := dao.AdminRole.Ctx(ctx).TX(tx).Fields("id,status,valid_from,valid_until,api_permissions").Where(do.AdminRole{TenantId: tenant, Id: existing.RoleId}).Scan(&role); err != nil && !dbmodel.IsNoRows(err) {
@@ -443,7 +447,7 @@ func (s *sOpenAPIManagement) Options(ctx context.Context, kind, keyword string, 
 		case "job":
 			// 只列出操作人能触发的任务，过滤规则由任务中心提供。
 			if openAPIJobAuthorizer == nil {
-				return managedAPIInvalid("任务中心未就绪，不能选择任务")
+				return managedAPIInvalid("openapi.job_center_not_ready_choose")
 			}
 			var err error
 			out, err = openAPIJobAuthorizer.JobTriggerOptionsTx(ctx, tx, tenant, keyword, 100)
@@ -455,7 +459,7 @@ func (s *sOpenAPIManagement) Options(ctx context.Context, kind, keyword string, 
 			}
 			return q.Fields("n.name AS id,n.name").Group("n.name").Order("n.name").Limit(100).Scan(&out)
 		default:
-			return managedAPIInvalid("选项类型无效")
+			return managedAPIInvalid("openapi.option_kind_invalid")
 		}
 		if keyword != "" {
 			q = q.WhereLike("name", "%"+keyword+"%")
@@ -469,11 +473,11 @@ func validateAPIScopeTx(ctx context.Context, tx gdb.TX, tenant string, scope mod
 	needConfig := strings.HasPrefix(code, "openapi:config:")
 	needJob := code == OpenAPIJobTrigger
 	if needConfig && scope.ConfigAppId <= 0 || needJob && scope.JobId <= 0 {
-		return managedAPIInvalid("请指定接口允许访问的业务范围")
+		return managedAPIInvalid("openapi.scope_required")
 	}
 	if scope.ConfigAppId > 0 || scope.ConfigEnvironmentId > 0 {
 		if scope.ConfigAppId <= 0 || scope.ConfigEnvironmentId <= 0 || len(scope.NamespaceScopes) == 0 || len(scope.NamespaceScopes) > 100 {
-			return managedAPIInvalid("请完整选择配置应用、环境和命名空间")
+			return managedAPIInvalid("openapi.config_scope_incomplete")
 		}
 		var app, env struct{ Id int64 }
 		aq := dao.ConfigApp.Ctx(ctx).TX(tx).Fields("id").Where(do.ConfigApp{TenantId: tenant, Id: scope.ConfigAppId, Status: 1})
@@ -489,16 +493,16 @@ func validateAPIScopeTx(ctx context.Context, tx gdb.TX, tenant string, scope mod
 			return err
 		}
 		if app.Id == 0 || env.Id == 0 {
-			return managedAPIInvalid("配置应用或环境不存在、已停用或不属于当前租户")
+			return managedAPIInvalid("openapi.config_scope_unavailable")
 		}
 		for _, name := range scope.NamespaceScopes {
 			if name == "" || len(name) > 128 || strings.TrimSpace(name) != name || public && name == "*" {
-				return managedAPIInvalid("命名空间范围无效；公开接口必须明确指定命名空间")
+				return managedAPIInvalid("openapi.namespace_scope_invalid")
 			}
 		}
 		// Existing namespace/link resolution enforces its state and ownership at call time.
 	} else if len(scope.NamespaceScopes) > 0 {
-		return managedAPIInvalid("命名空间必须绑定应用和环境")
+		return managedAPIInvalid("openapi.namespace_needs_app")
 	}
 	if scope.JobId > 0 {
 		var job struct{ Id int64 }
@@ -510,7 +514,7 @@ func validateAPIScopeTx(ctx context.Context, tx gdb.TX, tenant string, scope mod
 			return err
 		}
 		if job.Id == 0 {
-			return managedAPIInvalid("任务不存在、已停用或不属于当前租户")
+			return managedAPIInvalid("openapi.job_unavailable")
 		}
 	}
 	return nil
@@ -545,7 +549,7 @@ func validateNewManagedAPIGrants(ctx context.Context, tx gdb.TX, before *model.R
 			continue
 		}
 		if !slices.ContainsFunc(rows, func(r model.OpenAPIPermission) bool { return r.Code == code && r.Enabled }) {
-			return managedAPIInvalid("请先在 API 管理中注册、分组并启用接口，再授予调用权限")
+			return managedAPIInvalid("openapi.register_before_grant")
 		}
 		added = append(added, code)
 	}

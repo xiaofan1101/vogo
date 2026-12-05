@@ -33,7 +33,7 @@ func (s *Service) ManagedClient(ctx context.Context) (model.ConfigCenterClientId
 
 func (s *Service) refreshClientPermissionTx(ctx context.Context, tx gdb.TX, identity model.ConfigCenterClientIdentity, code string) (model.ConfigCenterClientIdentity, error) {
 	if identity.ManagedAccess == nil {
-		return identity, configCenterPermissionError("缺少 API 管理授权")
+		return identity, configCenterPermissionError("config_center.managed_access_missing")
 	}
 	access, err := systemservice.RefreshManagedOpenAPIAccessTx(ctx, tx, *identity.ManagedAccess, code)
 	if err != nil {
@@ -45,7 +45,7 @@ func (s *Service) refreshClientPermissionTx(ctx context.Context, tx gdb.TX, iden
 // applyRefreshedClientAccess 用复核后的授权更新客户端身份；租户、应用或环境变化时要求客户端重新发起请求。
 func applyRefreshedClientAccess(identity model.ConfigCenterClientIdentity, access model.OpenAPIAccess) (model.ConfigCenterClientIdentity, error) {
 	if access.TenantId != identity.TenantId || access.ConfigAppId != identity.AppId || access.ConfigEnvironmentId != identity.EnvironmentId {
-		return identity, configCenterPermissionError("配置授权范围已变化，请重新发起请求")
+		return identity, configCenterPermissionError("config_center.access_scope_changed")
 	}
 	identity.ManagedAccess = &access
 	identity.Scopes = access.NamespaceScopes

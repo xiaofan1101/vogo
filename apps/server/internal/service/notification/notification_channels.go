@@ -6,8 +6,6 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/util/gconv"
 
 	"vogo/internal/bizctx"
@@ -37,7 +35,7 @@ func requireNotificationPermission(ctx context.Context, code string) error {
 		return err
 	}
 	if !ok {
-		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "没有通知管理权限")
+		return inputerror.New(consts.CodeNoPermission, "notification.permission_denied")
 	}
 	return nil
 }
@@ -109,10 +107,10 @@ func (s *sNotificationCenter) SaveChannel(ctx context.Context, input model.Notif
 			return err
 		}
 		if input.Status == 1 && ((input.Channel == "email" && (input.Username == "") != (input.Password == "")) || (input.Channel == "sms" && !notificationchannel.SMSCredentialsComplete(input))) {
-			return inputerror.Invalid("渠道认证信息不完整")
+			return inputerror.Invalid("notification.channel_credentials_incomplete")
 		}
 		if strings.ContainsAny(input.Token, "\r\n") {
-			return inputerror.Invalid("网关 Token 格式无效")
+			return inputerror.Invalid("notification.gateway_token_invalid")
 		}
 		key, err := jobpayload.Key(ctx)
 		if err != nil {
@@ -183,7 +181,7 @@ func inheritNotificationChannelSecrets(input, previous model.NotificationChannel
 	}
 	if input.AccessKeySecret == "" && previous.AccessKeySecret != "" {
 		if input.AccessKeyId != previous.AccessKeyId || input.ApiHost != previous.ApiHost {
-			return input, inputerror.Invalid("修改 AccessKey ID（SecretId）或接入地址后请重新填写密钥")
+			return input, inputerror.Invalid("notification.sms_secret_reenter")
 		}
 		input.AccessKeySecret = previous.AccessKeySecret
 	}
@@ -196,12 +194,12 @@ func inheritNotificationChannelSecrets(input, previous model.NotificationChannel
 		input.Password = ""
 	} else if input.Password == "" && previous.Password != "" {
 		if mailServerChanged {
-			return input, inputerror.Invalid("修改邮件服务器后请重新填写密码")
+			return input, inputerror.Invalid("notification.smtp_password_reenter")
 		}
 		input.Password = previous.Password
 	}
 	if endpointChanged && ((input.Token == "" && previous.Token != "") || (input.Secret == "" && previous.Secret != "" && !input.ClearSecret)) {
-		return input, inputerror.Invalid("修改发送地址后请重新填写令牌和签名密钥")
+		return input, inputerror.Invalid("notification.endpoint_secret_reenter")
 	}
 	if input.ClearSecret {
 		input.Secret = ""

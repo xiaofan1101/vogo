@@ -30,7 +30,7 @@ func (s *sMemberAuth) DeleteAccount(ctx context.Context, in model.MemberAccountD
 			return err
 		}
 		if normalizeMemberIdentity(in.Username) != normalizeMemberIdentity(member.Username) {
-			return inputerror.Invalid("输入的账号与当前登录的账号不一致")
+			return inputerror.Invalid("member.delete_account_mismatch")
 		}
 		grant, err := memberCheckOperationTx(ctx, tx, a, in.Grant, "delete_account")
 		if err != nil {
@@ -38,7 +38,7 @@ func (s *sMemberAuth) DeleteAccount(ctx context.Context, in model.MemberAccountD
 		}
 		// 许可核对通过后，在已加锁的会员行上复核余额：有余额时拒绝，许可不消费，结清后可以直接再提交。
 		if member.Balance > 0 {
-			return inputerror.Invalid("账户还有余额未结清，不能注销。请先联系商家结清余额后再注销账号")
+			return inputerror.Invalid("member.delete_balance_outstanding")
 		}
 		if err := memberMarkOperationConsumedTx(ctx, tx, a.TenantId, grant.Id); err != nil {
 			return err

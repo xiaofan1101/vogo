@@ -8,10 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
-
-	"vogo/internal/consts"
+	"vogo/internal/i18n"
 	"vogo/internal/model"
 )
 
@@ -40,24 +37,20 @@ func validateConfigCenterValue(valueType, value string) error {
 		return nil
 	case "number":
 		if _, err := strconv.ParseFloat(strings.TrimSpace(value), 64); err != nil {
-			return newConfigCenterParamErrorf("配置值不是有效数字")
+			return configCenterError("config_center.value_not_number")
 		}
 	case "boolean":
 		if value != "true" && value != "false" {
-			return newConfigCenterParamErrorf("布尔配置值只能是 true 或 false")
+			return configCenterError("config_center.value_not_boolean")
 		}
 	case "json":
 		if !json.Valid([]byte(value)) {
-			return newConfigCenterParamErrorf("配置值不是有效 JSON")
+			return configCenterError("config_center.value_not_json")
 		}
 	default:
-		return newConfigCenterParamErrorf("不支持的配置值类型: %s", valueType)
+		return configCenterError("config_center.value_type_unsupported", i18n.Params{"type": valueType})
 	}
 	return nil
-}
-
-func newConfigCenterParamErrorf(format string, args ...interface{}) error {
-	return gerror.NewCodef(gcode.New(consts.CodeParamInvalid, "", nil), format, args...)
 }
 
 func matchConfigCenterGrayRule(rule configCenterGrayRule, ip string, labels map[string]string) bool {
@@ -160,8 +153,4 @@ func diffConfigCenterSnapshots(oldSnapshot, newSnapshot configCenterSnapshot) []
 		diff = append(diff, item)
 	}
 	return diff
-}
-
-func newConfigCenterInvalidTokenError() error {
-	return gerror.NewCode(gcode.New(consts.CodeInvalidToken, "", nil), "无效的配置中心接入令牌")
 }

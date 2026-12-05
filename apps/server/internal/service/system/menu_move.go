@@ -10,6 +10,7 @@ import (
 	"github.com/gogf/gf/v2/util/gconv"
 
 	"vogo/internal/dao"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/utility"
@@ -67,7 +68,7 @@ func grantMovedMenuParentsTx(ctx context.Context, tx gdb.TX, tenantId string, me
 				continue
 			}
 			if parent.Type != menuTypeDirectory || parent.AuthCode != "" {
-				return inputerror.Invalid(fmt.Sprintf("新上级「%s」是页面或带权限标识，持有该菜单的角色没有它的权限，请先给这些角色授权", parent.Title))
+				return inputerror.Invalid("menu.move_parent_not_held", i18n.Params{"parent": parent.Title})
 			}
 			if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{
 				Id: utility.GenID(), TenantId: tenantId, RoleId: roleId, MenuId: parent.Id,

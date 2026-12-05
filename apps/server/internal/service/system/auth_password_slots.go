@@ -108,5 +108,5 @@ func (s *tenantPasswordSlots) acquire(ctx context.Context, tenantId string) (fun
 }
 
 func passwordSlotsBusyError() error {
-	return identityError("请求较多，请稍后再试")
+	return identityError("auth.too_many_requests")
 }

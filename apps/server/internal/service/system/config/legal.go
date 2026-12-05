@@ -12,6 +12,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/i18n"
 	"vogo/internal/model/do"
 	"vogo/internal/tenancy"
 )
@@ -31,8 +32,6 @@ const (
 	LegalServiceEmailPlaceholder = "{{serviceEmail}}"
 	// legalEpochVersion 用于修改时间缺失的记录（只可能来自手工写库），保证版本仍然固定。
 	legalEpochVersion = "1970-01-01T00:00:00Z"
-	legalRemarkSuffix = "Markdown 格式。可用占位符 {{systemName}}（系统名称）和 {{serviceEmail}}（客服邮箱，未设置客服邮箱时，" +
-		"含该占位符的整行不显示）。修改后只对之后注册的会员生效，已注册会员不需要重新同意。默认文本是通用模板，上线前请由法务审核修改。"
 )
 
 //go:embed legal/user-agreement.md
@@ -128,10 +127,10 @@ func effectiveLegalDocument(key string, own, platform map[string]legalRow) Legal
 	def, _ := DefinitionFor(key)
 	for _, rows := range []map[string]legalRow{own, platform} {
 		if row, ok := rows[key]; ok && def.Validate(row.Value) == nil {
-			return LegalDocument{Name: def.Name, Content: strings.TrimSpace(row.Value), Version: legalVersion(row.UpdatedAt)}
+			return LegalDocument{Name: i18n.Text(i18n.Default, NameKey(def.Key), nil), Content: strings.TrimSpace(row.Value), Version: legalVersion(row.UpdatedAt)}
 		}
 	}
-	return LegalDocument{Name: def.Name, Content: strings.TrimSpace(def.Default), Version: DefaultLegalVersion}
+	return LegalDocument{Name: i18n.Text(i18n.Default, NameKey(def.Key), nil), Content: strings.TrimSpace(def.Default), Version: DefaultLegalVersion}
 }
 
 func legalVersion(updatedAt *gtime.Time) string {

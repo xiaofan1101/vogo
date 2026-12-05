@@ -100,7 +100,7 @@ func TestPortalRegisterIsRateLimitedAndWaitsForASlotPostgres(t *testing.T) {
 			t.Fatalf("attempt %d within the IP limit must reach input validation, got %v", attempt, err)
 		}
 	}
-	if err := Member().PortalRegister(ctx, invalid); err == nil || !strings.Contains(err.Error(), "auth_rate_limited") {
+	if err := Member().PortalRegister(ctx, invalid); err == nil || !hasErrorKey(err, "member_auth.auth_rate_limited") {
 		t.Fatalf("registrations beyond the IP limit must be throttled before hashing, got %v", err)
 	}
 }

@@ -152,7 +152,7 @@ func editDictDataTx(ctx context.Context, tx gdb.TX, req *model.DictDataEditInput
 				UpdatedBy: bizctx.UserID(ctx),
 			}).
 			Update()
-		return requireAllRowsAffected(result, err, 1, "字典项不存在或已删除")
+		return requireAllRowsAffected(result, err, 1, "dict.item_not_found")
 	}
 
 	_, err := dao.SysDictData.Ctx(ctx).TX(tx).Data(do.SysDictData{
@@ -183,7 +183,7 @@ func ensureDictValueUniqueTx(ctx context.Context, tx gdb.TX, req *model.DictData
 		return err
 	}
 	if count > 0 {
-		return inputerror.Invalid("字典值已存在")
+		return inputerror.Invalid("dict.value_exists")
 	}
 	return nil
 }
@@ -224,6 +224,6 @@ func (s *sDictData) SetStatus(ctx context.Context, ids []int64, status int) erro
 			WhereIn("id", ids).
 			Data(do.SysDictData{Status: status, UpdatedBy: bizctx.UserID(ctx)}).
 			Update()
-		return requireAllRowsAffected(result, err, len(ids), "字典项不存在或已删除")
+		return requireAllRowsAffected(result, err, len(ids), "dict.item_not_found")
 	}))
 }

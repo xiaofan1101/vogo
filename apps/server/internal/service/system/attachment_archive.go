@@ -18,6 +18,7 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/tenancy"
@@ -47,11 +48,11 @@ func acquireAttachmentArchiveSlot(tenantId string, userId int64) (func(), error)
 	release, err := attachmentArchiveSlots.Acquire(tenantId, attachmentArchiveOwner(tenantId, userId))
 	switch {
 	case errors.Is(err, tenantslots.ErrOwnerBusy):
-		return nil, inputerror.Invalid("已有打包下载正在进行，请等它完成后再试")
+		return nil, inputerror.Invalid("attachment.archive_in_progress")
 	case errors.Is(err, tenantslots.ErrTenantBusy):
-		return nil, inputerror.Invalid(fmt.Sprintf("本租户已有 %d 个打包下载正在进行，请稍后重试", maxTenantAttachmentArchives))
+		return nil, inputerror.Invalid("attachment.archive_tenant_busy", i18n.Params{"count": maxTenantAttachmentArchives})
 	case errors.Is(err, tenantslots.ErrGlobalBusy):
-		return nil, inputerror.Invalid("全站打包下载较多，请稍后重试")
+		return nil, inputerror.Invalid("attachment.archive_site_busy")
 	case err != nil:
 		return nil, err
 	}
@@ -78,10 +79,10 @@ func (s *sAttachment) Rename(ctx context.Context, id int64, name string) error {
 			return err
 		}
 		if current.IsEmpty() {
-			return inputerror.Invalid("文件不存在或已删除")
+			return inputerror.Invalid("attachment.file_not_found")
 		}
 		if !strings.EqualFold(strings.TrimPrefix(filepath.Ext(name), "."), strings.TrimPrefix(current["ext"].String(), ".")) {
-			return inputerror.Invalid("文件后缀不能修改")
+			return inputerror.Invalid("attachment.ext_locked")
 		}
 		_, err = dao.SysAttachment.Ctx(ctx).TX(tx).Where(do.SysAttachment{TenantId: tenantId, Id: id}).
 			Data(do.SysAttachment{Name: name, UpdatedBy: bizctx.UserID(ctx)}).Update()
@@ -91,13 +92,13 @@ func (s *sAttachment) Rename(ctx context.Context, id int64, name string) error {
 
 func validateAttachmentName(name string) error {
 	if name == "" || name == "." || name == ".." {
-		return inputerror.Invalid("文件名不能为空")
+		return inputerror.Invalid("attachment.name_required")
 	}
 	if len([]rune(name)) > attachmentNameMaxLength {
-		return inputerror.Invalid("文件名最长 255 个字符")
+		return inputerror.Invalid("attachment.name_too_long")
 	}
 	if strings.ContainsAny(name, `/\`) || strings.IndexFunc(name, unicode.IsControl) >= 0 {
-		return inputerror.Invalid("文件名不能包含目录分隔符或控制字符")
+		return inputerror.Invalid("attachment.name_invalid_chars")
 	}
 	return nil
 }
@@ -107,7 +108,7 @@ func validateAttachmentName(name string) error {
 // 写响应头）输出，中途读不到文件时整个下载失败，不会发出残缺的 zip。open 返回错误时不写出任何内容。
 func (s *sAttachment) DownloadArchive(ctx context.Context, ids []int64, open func(size int64, deadline time.Time) (io.Writer, error)) error {
 	if len(ids) > attachmentArchiveMaxFiles {
-		return inputerror.Invalid(fmt.Sprintf("一次最多打包下载 %d 个文件", attachmentArchiveMaxFiles))
+		return inputerror.Invalid("attachment.archive_too_many_files", i18n.Params{"max": attachmentArchiveMaxFiles})
 	}
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
@@ -126,7 +127,7 @@ func (s *sAttachment) DownloadArchive(ctx context.Context, ids []int64, open fun
 			targets = append(targets, target)
 		}
 		if total > attachmentArchiveMaxBytes {
-			return inputerror.Invalid("打包文件总大小不能超过 500 MB")
+			return inputerror.Invalid("attachment.archive_too_large")
 		}
 		return nil
 	})

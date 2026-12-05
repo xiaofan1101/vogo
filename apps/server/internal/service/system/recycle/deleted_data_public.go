@@ -21,7 +21,7 @@ import (
 
 func (s *sDeletedData) mutatePublic(ctx context.Context, input *model.DeletedDataMutationInput, action string, preview bool) (*model.DeletedDataPreviewOutput, error) {
 	if len(input.Ids) > 0 {
-		return nil, inputerror.Invalid("平台资源需要字符串标识")
+		return nil, inputerror.Invalid("recycle.platform_string_id_required")
 	}
 	keys, err := batchids.NormalizeStrings(input.Keys)
 	if err != nil {
@@ -29,7 +29,7 @@ func (s *sDeletedData) mutatePublic(ctx context.Context, input *model.DeletedDat
 	}
 	for _, key := range keys {
 		if len(key) > 32 {
-			return nil, inputerror.Invalid("记录标识无效")
+			return nil, inputerror.Invalid("recycle.record_id_invalid")
 		}
 	}
 	sort.Strings(keys)
@@ -57,7 +57,7 @@ func (s *sDeletedData) mutatePublic(ctx context.Context, input *model.DeletedDat
 				return err
 			}
 			if len(rows) != len(keys) {
-				return inputerror.Invalid("部分记录不存在、未删除或不在授权范围内")
+				return inputerror.Invalid("recycle.records_unavailable")
 			}
 			for _, row := range rows {
 				if action == "restore" {
@@ -76,7 +76,7 @@ func (s *sDeletedData) mutatePublic(ctx context.Context, input *model.DeletedDat
 								return err
 							}
 							if !found.IsEmpty() {
-								return inputerror.Invalid("套餐仍被租户或历史记录引用")
+								return inputerror.Invalid("recycle.plan_in_use")
 							}
 						}
 					}
@@ -93,7 +93,7 @@ func (s *sDeletedData) mutatePublic(ctx context.Context, input *model.DeletedDat
 						return err
 					}
 					if n != 1 {
-						return inputerror.Invalid("记录状态已变化")
+						return inputerror.Invalid("recycle.record_changed")
 					}
 				}
 				output.Records++
@@ -127,7 +127,7 @@ func restorePublicDeletedRowTx(ctx context.Context, tx gdb.TX, table string, row
 	case "tenant_package":
 		query = `UPDATE public.tenant_package SET deleted_at=NULL, deleted_by=NULL, updated_by=$1, updated_at=now(), status=2 WHERE id=$2 AND deleted_at IS NOT NULL`
 	default:
-		return inputerror.Invalid("该平台资源不允许通用恢复")
+		return inputerror.Invalid("recycle.platform_restore_unsupported")
 	}
 	result, err := tx.Ctx(ctx).Exec(query, args...)
 	if err != nil {
@@ -138,7 +138,7 @@ func restorePublicDeletedRowTx(ctx context.Context, tx gdb.TX, table string, row
 		return err
 	}
 	if n != 1 {
-		return inputerror.Invalid("记录状态已变化")
+		return inputerror.Invalid("recycle.record_changed")
 	}
 	return nil
 }
@@ -146,12 +146,12 @@ func restorePublicDeletedRowTx(ctx context.Context, tx gdb.TX, table string, row
 func validatePublicDeletedRestorationTx(ctx context.Context, tx gdb.TX, table string, row gdb.Record) error {
 	if table == "tenant_package" {
 		if row["max_users"].Int64() < 0 || row["max_storage"].Int64() < 0 || row["monthly_price_cents"].Int64() < 0 {
-			return inputerror.Invalid("套餐额度或价格无效")
+			return inputerror.Invalid("recycle.plan_quota_invalid")
 		}
 		var ids []int64
 		if !row["menu_ids"].IsNil() {
 			if err := json.Unmarshal([]byte(row["menu_ids"].String()), &ids); err != nil {
-				return inputerror.Invalid("套餐菜单配置无效")
+				return inputerror.Invalid("recycle.plan_menus_invalid")
 			}
 		}
 		ids = batchids.UniqueInt64s(ids)
@@ -161,7 +161,7 @@ func validatePublicDeletedRestorationTx(ctx context.Context, tx gdb.TX, table st
 				return err
 			}
 			if len(menus) != len(ids) {
-				return inputerror.Invalid("套餐包含不存在或已删除的菜单，请先恢复菜单")
+				return inputerror.Invalid("recycle.plan_menus_deleted")
 			}
 			// 与保存套餐同一个判断：菜单本身或任一上级平台专属都不能恢复进套餐。
 			if err := systemservice.EnsurePackageMenuIdsAssignableTx(ctx, tx, ids); err != nil {
@@ -170,5 +170,5 @@ func validatePublicDeletedRestorationTx(ctx context.Context, tx gdb.TX, table st
 		}
 		return nil
 	}
-	return inputerror.Invalid("该平台资源不允许通用恢复")
+	return inputerror.Invalid("recycle.platform_restore_unsupported")
 }

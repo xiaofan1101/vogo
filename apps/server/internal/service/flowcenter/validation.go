@@ -11,10 +11,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
-
 	"vogo/internal/consts"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	fm "vogo/internal/model/flowcenter"
 )
 
@@ -30,24 +29,25 @@ func formDataTooLarge(data map[string]any) bool {
 	return len(raw) > maxFormDataBytes
 }
 
-func invalid(message string) error {
-	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
+// invalid 创建流程中心的输入报错；key 是翻译表里的编码（flow.*）。
+func invalid(key string, params ...i18n.Params) error {
+	return inputerror.Invalid(key, params...)
 }
 func forbidden() error {
-	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "流程不存在或无权执行此操作")
+	return inputerror.New(consts.CodeNoPermission, "flow.not_found_or_forbidden")
 }
-func conflict() error          { return invalid("流程已发生变化，请刷新后重试") }
+func conflict() error          { return invalid("flow.changed") }
 func fingerprint(v any) string { b, _ := json.Marshal(v); return fmt.Sprintf("%x", sha256.Sum256(b)) }
 func positiveIDs(values []string) ([]int64, error) {
 	if len(values) > 100 {
-		return nil, invalid("最多选择100个对象")
+		return nil, invalid("flow.too_many_targets")
 	}
 	seen := map[int64]bool{}
 	out := []int64{}
 	for _, s := range values {
 		id, e := strconv.ParseInt(s, 10, 64)
 		if e != nil || id <= 0 || seen[id] {
-			return nil, invalid("用户或角色标识无效或重复")
+			return nil, invalid("flow.target_ids_invalid")
 		}
 		seen[id] = true
 		out = append(out, id)
@@ -57,50 +57,50 @@ func positiveIDs(values []string) ([]int64, error) {
 func validateConfig(c fm.Config) error {
 	raw, _ := json.Marshal(c)
 	if len(raw) > 128*1024 || len(c.Fields) > 50 || len(c.Steps) < 1 || len(c.Steps) > 50 {
-		return invalid("最多50个字段和50个节点，至少一个审批节点")
+		return invalid("flow.config_size_invalid")
 	}
 	fields := map[string]fm.Field{}
 	steps := map[string]bool{}
 	approval := false
 	for _, f := range c.Fields {
 		if !keyPattern.MatchString(f.Key) || strings.TrimSpace(f.Label) == "" || utf8.RuneCountInString(f.Label) > 80 {
-			return invalid("表单字段名称或标识无效")
+			return invalid("flow.field_invalid")
 		}
 		if _, ok := fields[f.Key]; ok {
-			return invalid("字段标识重复")
+			return invalid("flow.field_key_duplicate")
 		}
 		fields[f.Key] = f
 		switch f.Type {
 		case "text", "textarea", "integer", "datetime", "boolean":
 		case "select":
 			if len(f.Options) < 1 || len(f.Options) > 50 {
-				return invalid("需要1至50个选项")
+				return invalid("flow.options_count_invalid")
 			}
 			seen := map[string]bool{}
 			for _, o := range f.Options {
 				if strings.TrimSpace(o) == "" || utf8.RuneCountInString(o) > 100 || seen[o] {
-					return invalid("选项无效或重复")
+					return invalid("flow.option_invalid")
 				}
 				seen[o] = true
 			}
 		default:
-			return invalid("不支持的字段类型")
+			return invalid("flow.field_type_unsupported")
 		}
 	}
 	for _, s := range c.Steps {
 		if !keyPattern.MatchString(s.Key) || steps[s.Key] || strings.TrimSpace(s.Name) == "" || utf8.RuneCountInString(s.Name) > 80 {
-			return invalid("节点名称或标识无效或重复")
+			return invalid("flow.step_invalid")
 		}
 		steps[s.Key] = true
 		if s.Kind != "approval" && s.Kind != "cc" {
-			return invalid("不支持的节点类型")
+			return invalid("flow.step_kind_unsupported")
 		}
 		approval = approval || s.Kind == "approval"
 		if s.Mode != "all" && s.Mode != "any" {
-			return invalid("请选择会签或或签")
+			return invalid("flow.step_mode_required")
 		}
 		if s.DueHours < 0 || s.DueHours > 8760 {
-			return invalid("处理时限应在0至8760小时之间")
+			return invalid("flow.due_hours_invalid")
 		}
 		users, e := positiveIDs(s.UserIDs)
 		if e != nil {
@@ -113,42 +113,42 @@ func validateConfig(c fm.Config) error {
 		switch s.AssigneeType {
 		case "users":
 			if len(users) == 0 {
-				return invalid("请指定处理人")
+				return invalid("flow.assignee_users_required")
 			}
 		case "roles":
 			if len(roles) == 0 {
-				return invalid("请指定处理角色")
+				return invalid("flow.assignee_roles_required")
 			}
 		case "initiator":
 		default:
-			return invalid("不支持的处理人类型")
+			return invalid("flow.assignee_type_unsupported")
 		}
 		if p := s.Condition; p != nil {
 			f, ok := fields[p.Field]
 			if !ok {
-				return invalid("条件字段不存在")
+				return invalid("flow.condition_field_missing")
 			}
 			switch p.Operator {
 			case "eq", "neq":
 			case "gt", "gte", "lt", "lte":
 				if f.Type != "integer" {
-					return invalid("大小比较仅支持整数")
+					return invalid("flow.condition_compare_integer_only")
 				}
 			default:
-				return invalid("不支持的条件")
+				return invalid("flow.condition_unsupported")
 			}
 			if f.Type == "integer" {
 				if _, e := strconv.ParseInt(p.Value, 10, 64); e != nil {
-					return invalid("整数比较值无效")
+					return invalid("flow.condition_integer_invalid")
 				}
 			}
 			if len(p.Value) > 500 {
-				return invalid("条件值过长")
+				return invalid("flow.condition_value_too_long")
 			}
 		}
 	}
 	if !approval {
-		return invalid("至少需要一个审批节点")
+		return invalid("flow.approval_step_required")
 	}
 	return nil
 }
@@ -168,10 +168,10 @@ func integer(v any) (int64, bool) {
 }
 func validateForm(c fm.Config, data map[string]any) error {
 	if data == nil {
-		return invalid("请填写申请表单")
+		return invalid("flow.form_required")
 	}
 	if formDataTooLarge(data) {
-		return invalid("表单内容过长")
+		return invalid("flow.form_too_large")
 	}
 	known := map[string]bool{}
 	for _, f := range c.Fields {
@@ -179,27 +179,27 @@ func validateForm(c fm.Config, data map[string]any) error {
 		v, ok := data[f.Key]
 		if !ok || v == nil || v == "" {
 			if f.Required {
-				return invalid("请填写：" + f.Label)
+				return invalid("flow.form_field_required", i18n.Params{"field": f.Label})
 			}
 			continue
 		}
 		switch f.Type {
 		case "integer":
 			if _, ok := integer(v); !ok {
-				return invalid(f.Label + "必须是安全范围内的整数")
+				return invalid("flow.form_field_integer", i18n.Params{"field": f.Label})
 			}
 		case "boolean":
 			if _, ok := v.(bool); !ok {
-				return invalid(f.Label + "必须是开关值")
+				return invalid("flow.form_field_boolean", i18n.Params{"field": f.Label})
 			}
 		default:
 			s, ok := v.(string)
 			if !ok || utf8.RuneCountInString(s) > 4000 {
-				return invalid(f.Label + "格式无效或过长")
+				return invalid("flow.form_field_invalid", i18n.Params{"field": f.Label})
 			}
 			if f.Type == "datetime" {
 				if _, e := time.Parse(time.RFC3339, s); e != nil {
-					return invalid(f.Label + "需要包含时区的完整日期时间")
+					return invalid("flow.form_field_datetime", i18n.Params{"field": f.Label})
 				}
 			}
 			if f.Type == "select" {
@@ -208,14 +208,14 @@ func validateForm(c fm.Config, data map[string]any) error {
 					found = found || o == s
 				}
 				if !found {
-					return invalid(f.Label + "选项无效")
+					return invalid("flow.form_field_option_invalid", i18n.Params{"field": f.Label})
 				}
 			}
 		}
 	}
 	for k := range data {
 		if !known[k] {
-			return invalid("表单包含未定义字段")
+			return invalid("flow.form_unknown_field")
 		}
 	}
 	return nil

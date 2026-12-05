@@ -4,12 +4,11 @@ import (
 	"context"
 	"strings"
 
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	v1 "vogo/api/api/job/v1"
 	"vogo/internal/consts"
+	"vogo/internal/inputerror"
 	jobcenterService "vogo/internal/service/jobcenter"
 )
 
@@ -48,11 +47,12 @@ func parseBearerToken(authorization string) string {
 func requiredBearerToken(r *ghttp.Request) (string, error) {
 	token := bearerToken(r)
 	if token == "" {
-		return "", publicAuthError("Authorization Bearer 凭证缺失或格式错误")
+		return "", publicAuthError("job.bearer_token_invalid")
 	}
 	return token, nil
 }
 
-func publicAuthError(message string) error {
-	return gerror.NewCode(gcode.New(consts.CodeInvalidToken, "", nil), message)
+// publicAuthError 创建开放接口凭证报错；key 是翻译表里的编码。
+func publicAuthError(key string) error {
+	return inputerror.New(consts.CodeInvalidToken, key)
 }

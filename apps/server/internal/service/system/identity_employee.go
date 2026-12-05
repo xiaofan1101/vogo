@@ -26,7 +26,7 @@ func LockEmployeeDirectoryTx(ctx context.Context, tx gdb.TX) error {
 func persistDirectoryEmployeeTx(ctx context.Context, tx gdb.TX, source entity.AdminIdentitySource, row *entity.AdminExternalIdentity, u directory.User, orgMap map[string]int64) error {
 	tenant := source.TenantId
 	if row.Id > 0 && row.EmployeeId <= 0 {
-		return identityError("目录身份缺少员工关联，无法继续同步")
+		return identityError("identity.employee_link_missing_sync")
 	}
 	validMap := map[string]int64{}
 	ids := []int64{}
@@ -42,7 +42,7 @@ func persistDirectoryEmployeeTx(ctx context.Context, tx gdb.TX, source entity.Ad
 			return err
 		}
 		if len(depts) != len(batchids.UniqueInt64s(ids)) {
-			return identityError("员工部门映射失效，请重新预览组织同步")
+			return identityError("identity.employee_dept_mapping_stale")
 		}
 		active := map[int64]bool{}
 		for _, d := range depts {
@@ -73,7 +73,7 @@ func persistDirectoryEmployeeTx(ctx context.Context, tx gdb.TX, source entity.Ad
 			return err
 		}
 		if employee.Id == 0 {
-			return identityError("员工关联记录缺失，请检查目录数据")
+			return identityError("identity.employee_record_missing")
 		}
 	}
 	payload, err := identityJSON(ctx, tenant, row.Id, IdentityEmployeePurpose, u)
@@ -156,7 +156,7 @@ func persistDirectoryEmployeeTx(ctx context.Context, tx gdb.TX, source entity.Ad
 func markEmployeeMissingTx(ctx context.Context, tx gdb.TX, row entity.AdminExternalIdentity) error {
 	tenant := bizctx.TenantID(ctx)
 	if row.EmployeeId <= 0 {
-		return identityError("目录身份缺少员工关联，无法更新员工状态")
+		return identityError("identity.employee_link_missing_status")
 	}
 	if _, err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, Id: row.Id}).Data(do.AdminExternalIdentity{EmploymentStatus: "missing"}).Update(); err != nil {
 		return err
@@ -169,7 +169,7 @@ func markEmployeeMissingTx(ctx context.Context, tx gdb.TX, row entity.AdminExter
 		return err
 	}
 	if employee.Id == 0 {
-		return identityError("员工关联记录缺失，无法更新员工状态")
+		return identityError("identity.employee_record_missing_status")
 	}
 	clear := employee.PrimaryIdentityId == row.Id
 	if employee.PrimaryMode == "manual" {

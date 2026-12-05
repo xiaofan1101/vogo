@@ -3,7 +3,6 @@ package system
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 
@@ -12,6 +11,7 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/tenancy"
 )
@@ -43,12 +43,12 @@ func prepareFieldParams(ctx context.Context, route fieldpolicy.Route, rawParams 
 	if err != nil {
 		var duplicate fieldpolicy.DuplicateParamKeyError
 		if errors.As(err, &duplicate) {
-			return nil, inputerror.Invalid(duplicate.Error())
+			return nil, inputerror.Invalid("field_permission.param_key_duplicate", i18n.Params{"key": duplicate.Key})
 		}
 		return nil, err
 	}
 	if key, aliased := fieldpolicy.NonCanonicalParamKey(route, params); aliased {
-		return nil, inputerror.Invalid(fmt.Sprintf("参数名 %s 写法无效", key))
+		return nil, inputerror.Invalid("field_permission.param_name_invalid", i18n.Params{"name": key})
 	}
 	policy, _, ok := fieldpolicy.Current(ctx)
 	if !ok {

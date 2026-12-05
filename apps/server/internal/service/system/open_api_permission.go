@@ -3,15 +3,16 @@ package system
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 )
 
@@ -23,10 +24,20 @@ const (
 )
 
 var openAPICatalog = []model.OpenAPIPermission{
-	{Code: OpenAPIConfigRead, Service: "config", Name: "读取发布配置", NameEn: "Read published configuration", Method: "GET", Path: "/api/v1/configs/{appId}/{cluster}/{namespace}", Kind: "read", Credential: "config"},
-	{Code: OpenAPIConfigRaw, Service: "config", Name: "读取原始格式配置", NameEn: "Read raw configuration", Method: "GET", Path: "/api/v1/configfiles/{format}/{appId}/{cluster}/{namespace}", Kind: "read", Credential: "config"},
-	{Code: OpenAPIConfigSubscribe, Service: "config", Name: "订阅配置变更", NameEn: "Subscribe to configuration changes", Method: "GET", Path: "/api/v1/notifications/v2", Kind: "subscribe", Credential: "config"},
-	{Code: OpenAPIJobTrigger, Service: "job", Name: "外部触发任务", NameEn: "Trigger a job", Method: "POST", Path: "/api/v1/job/trigger", Kind: "execute", Credential: "job"},
+	{Code: OpenAPIConfigRead, Service: "config", Method: "GET", Path: "/api/v1/configs/{appId}/{cluster}/{namespace}", Kind: "read", Credential: "config"},
+	{Code: OpenAPIConfigRaw, Service: "config", Method: "GET", Path: "/api/v1/configfiles/{format}/{appId}/{cluster}/{namespace}", Kind: "read", Credential: "config"},
+	{Code: OpenAPIConfigSubscribe, Service: "config", Method: "GET", Path: "/api/v1/notifications/v2", Kind: "subscribe", Credential: "config"},
+	{Code: OpenAPIJobTrigger, Service: "job", Method: "POST", Path: "/api/v1/job/trigger", Kind: "execute", Credential: "job"},
+}
+
+// openAPIDefaultNameKey 是内置开放 API 默认名称的编码，如 openapi:config:read → openapi.apis.config_read。
+func openAPIDefaultNameKey(code string) string {
+	return "openapi.apis." + strings.ReplaceAll(strings.TrimPrefix(code, "openapi:"), ":", "_")
+}
+
+// openAPIServiceNameKey 是开放 API 所属服务名称的编码。
+func openAPIServiceNameKey(service string) string {
+	return "openapi.services." + service
 }
 
 type openAPIRoleState struct {
@@ -40,7 +51,7 @@ type openAPIRoleState struct {
 func validateOpenAPIPermissions(values []string) error {
 	for _, code := range values {
 		if !slices.ContainsFunc(openAPICatalog, func(item model.OpenAPIPermission) bool { return item.Code == code }) {
-			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "开放 API 权限未登记或不允许通配授权")
+			return inputerror.New(consts.CodeParamInvalid, "openapi.permission_unregistered")
 		}
 	}
 	return nil
@@ -112,7 +123,7 @@ func authorizeOpenAPIJobScopeTx(ctx context.Context, tx gdb.TX, tenant string, s
 		return nil
 	}
 	if openAPIJobAuthorizer == nil {
-		return managedAPIInvalid("任务中心未就绪，不能绑定任务")
+		return managedAPIInvalid("openapi.job_center_not_ready_bind")
 	}
 	return openAPIJobAuthorizer.AuthorizeJobBindingTx(ctx, tx, tenant, scope.JobId, public)
 }
@@ -132,7 +143,7 @@ func ensureOpenAPIBusinessPermissionsHeld(ctx context.Context, codes []string, b
 	for _, code := range codes {
 		business, ok := businessPermissions[code]
 		if !ok {
-			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "开放 API 权限未登记或不允许通配授权")
+			return inputerror.New(consts.CodeParamInvalid, "openapi.permission_unregistered")
 		}
 		if !slices.Contains(required, business) {
 			required = append(required, business)
@@ -144,7 +155,7 @@ func ensureOpenAPIBusinessPermissionsHeld(ctx context.Context, codes []string, b
 			return err
 		}
 		if !allowed {
-			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "不能授出自己没有的开放 API 能力：需要「"+business+"」权限")
+			return inputerror.New(consts.CodeNoPermission, "openapi.grant_requires_permission", i18n.Params{"permission": business})
 		}
 	}
 	return nil

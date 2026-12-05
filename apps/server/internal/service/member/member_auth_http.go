@@ -15,7 +15,7 @@ func (s *sMemberAuth) ValidateHTTPBoundary(ctx context.Context, origin string, c
 		}
 		u, _ := url.Parse(expected)
 		if !strings.EqualFold(memberRequestHost(ctx), u.Host) || (write && origin != expected) {
-			return memberAuthError("invalid_member_origin")
+			return memberAuthError("member_auth.invalid_member_origin")
 		}
 		return nil
 	}
@@ -48,7 +48,7 @@ func (s *sMemberAuth) ValidateMemberSite(ctx context.Context, tenant string) err
 		return err
 	}
 	if current != tenant {
-		return memberAuthError("invalid_member_origin")
+		return memberAuthError("member_auth.invalid_member_origin")
 	}
 	return nil
 }

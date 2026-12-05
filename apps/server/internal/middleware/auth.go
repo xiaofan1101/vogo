@@ -3,12 +3,11 @@ package middleware
 import (
 	"strings"
 
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/inputerror"
 	systemservice "vogo/internal/service/system"
 	"vogo/utility"
 )
@@ -19,19 +18,19 @@ func AdminAuth(r *ghttp.Request) {
 
 	authHeader := r.GetHeader("Authorization")
 	if authHeader == "" {
-		r.SetError(gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "未登录"))
+		r.SetError(inputerror.New(consts.CodeNotLoggedIn, "auth.not_logged_in"))
 		return
 	}
 
 	parts := strings.SplitN(authHeader, " ", 2)
 	if len(parts) != 2 || parts[0] != "Bearer" {
-		r.SetError(gerror.NewCode(gcode.New(consts.CodeInvalidToken, "", nil), "无效的 Token 格式"))
+		r.SetError(inputerror.New(consts.CodeInvalidToken, "auth.token_malformed"))
 		return
 	}
 
 	claims, err := utility.ParseAccessToken(ctx, parts[1])
 	if err != nil {
-		r.SetError(gerror.NewCode(gcode.New(consts.CodeTokenExpired, "", nil), "Token 已过期或无效"))
+		r.SetError(inputerror.New(consts.CodeTokenExpired, "auth.token_invalid"))
 		return
 	}
 
@@ -49,7 +48,7 @@ func AdminAuth(r *ghttp.Request) {
 
 	// 检查 token 绑定的会话是否仍然有效。
 	if !systemservice.Online().MatchSession(ctx, claims.TenantId, claims.UserId, claims.SessionId) {
-		r.SetError(gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "会话已过期，请重新登录"))
+		r.SetError(inputerror.New(consts.CodeNotLoggedIn, "auth.session_expired"))
 		return
 	}
 

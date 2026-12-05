@@ -24,7 +24,7 @@ func TestMemberTenantForHostMatchesTenantDomain(t *testing.T) {
 	if err != nil || got != tenantID {
 		t.Fatalf("memberTenantForHost(domain) = %q, %v; want tenant %q", got, err, tenantID)
 	}
-	if _, err = memberTenantForHost(ctx, "other-"+domain); err == nil || !strings.Contains(err.Error(), "unknown_member_site") {
+	if _, err = memberTenantForHost(ctx, "other-"+domain); err == nil || !hasErrorKey(err, "member_auth.unknown_member_site") {
 		t.Fatalf("memberTenantForHost(unknown domain) error = %v; want unknown_member_site", err)
 	}
 }

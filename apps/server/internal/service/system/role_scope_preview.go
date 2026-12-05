@@ -23,7 +23,7 @@ func (s *sRole) ScopePreview(ctx context.Context, input model.RoleScopePreviewIn
 		input.UserId = bizctx.UserID(ctx)
 	}
 	if input.DataScope < DataScopeAll || input.DataScope > DataScopeSelf {
-		return nil, fieldPermissionInputError("数据范围无效")
+		return nil, fieldPermissionInputError("role.data_scope_invalid")
 	}
 	if err := ensureRoleDeptIdsWithinLimit(input.DeptIds); err != nil {
 		return nil, err
@@ -48,7 +48,7 @@ func (s *sRole) ScopePreview(ctx context.Context, input model.RoleScopePreviewIn
 			return err
 		}
 		if user.Id == 0 {
-			return fieldPermissionInputError("预览账号不存在或无权访问")
+			return fieldPermissionInputError("role.preview_user_unavailable")
 		}
 		// 账号名、所属部门与用户列表一样受操作人对账号字段的权限控制：部门隐藏时不返回账号部门，也不按它展开「本部门」；
 		// 账号当前的部门范围由所属部门和补充部门算出，两者都能看时才返回。

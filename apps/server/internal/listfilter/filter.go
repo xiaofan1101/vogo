@@ -15,10 +15,9 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 
 	"vogo/internal/consts"
+	"vogo/internal/inputerror"
 )
 
 type Kind string
@@ -53,7 +52,7 @@ type Filter []predicate
 var decimalPattern = regexp.MustCompile(`^[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)$`)
 
 func invalid() error {
-	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "筛选字段或条件格式无效")
+	return inputerror.New(consts.CodeParamInvalid, "list_filter.invalid")
 }
 
 // Compile never accepts client-supplied column names, SQL or operators.
@@ -85,7 +84,7 @@ func Compile(raw string, schema Schema, canView func(string) bool) (Filter, erro
 		}
 		for _, permission := range rule.Permissions {
 			if canView == nil || !canView(permission) {
-				return nil, gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "当前角色无权按此字段筛选")
+				return nil, inputerror.New(consts.CodeNoPermission, "list_filter.field_forbidden")
 			}
 		}
 		if rule.Kind == Integer || rule.Kind == Decimal || rule.Kind == Timestamp || rule.Kind == Date {

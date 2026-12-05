@@ -27,8 +27,27 @@ vi.mock('#/components/business-data-view.vue', () => ({
   }),
 }));
 vi.mock('#/api/core/lock-screen', () => ({ getLockScreenImagesApi: vi.fn(async () => []) }));
+// 服务端返回按界面语言翻译好的分组标题和选项名称；测试数据里只写取值，这里按服务端的格式补上。
+const server = vi.hoisted(() => ({
+  response(data: { items: Record<string, unknown>[] }) {
+    const titles: Record<string, string> = { auth: '登录授权', monitor: '监控配置' };
+    const items = data.items.map((item): Record<string, unknown> => ({
+      remark: '',
+      ...item,
+      options: ((item.options ?? []) as (string | { label: string; value: string })[]).map(
+        (option) =>
+          typeof option === 'string' ? { label: `label:${option}`, value: option } : option,
+      ),
+    }));
+    const groups = [...new Set(items.map((item) => item.group as string))].map((key) => ({
+      key,
+      title: titles[key] ?? key,
+    }));
+    return { ...data, groups, items };
+  },
+}));
 vi.mock('#/api/system/config', () => ({
-  getConfigSettingsApi: api.settings,
+  getConfigSettingsApi: async () => server.response(await api.settings()),
   saveConfigSettingsApi: api.save,
 }));
 const storageApi = vi.hoisted(() => ({ list: vi.fn() }));
@@ -45,7 +64,6 @@ const settings = [
     min: 0,
     name: '系统名称',
     options: [],
-    remark: '',
     source: 'platform',
     value: 'Vogo SaaS 平台',
   },
@@ -59,7 +77,6 @@ const settings = [
     min: 5,
     name: '访问令牌有效分钟数',
     options: [],
-    remark: '',
     source: 'custom',
     value: '90',
   },
@@ -73,7 +90,6 @@ const settings = [
     min: 0,
     name: '单账号仅保留一个会话',
     options: [],
-    remark: '',
     source: 'platform',
     value: 'true',
   },
@@ -135,7 +151,7 @@ describe('system config settings', () => {
   it('shows where each value comes from', async () => {
     api.settings.mockResolvedValue({ items: settings });
     await mountPage();
-    openGroup('system.texts.loginAuthorization');
+    openGroup('登录授权');
     await flush();
     const text = document.body.textContent ?? '';
     expect(text).toContain('system.texts.customized');
@@ -197,7 +213,7 @@ describe('system config settings', () => {
     api.settings.mockResolvedValue({ items: settings });
     api.save.mockResolvedValue({});
     await mountPage();
-    openGroup('system.texts.loginAuthorization');
+    openGroup('登录授权');
     await flush();
     document.querySelector<HTMLButtonElement>('.ant-switch')!.click();
     await flush();
@@ -218,7 +234,7 @@ describe('system config settings', () => {
       .spyOn(Modal, 'confirm')
       .mockReturnValue({ destroy: vi.fn(), update: vi.fn() });
     await mountPage();
-    openGroup('system.texts.loginAuthorization');
+    openGroup('登录授权');
     await flush();
     document.querySelector<HTMLButtonElement>('.ant-switch')!.click();
     await flush();
@@ -250,7 +266,7 @@ describe('system config settings', () => {
     api.save.mockResolvedValue({});
     autoConfirm();
     await mountPage();
-    openGroup('system.texts.loginAuthorization');
+    openGroup('登录授权');
     await flush();
     document.querySelector<HTMLButtonElement>('[data-test="restore-setting"]')!.click();
     await flush();
@@ -261,7 +277,7 @@ describe('system config settings', () => {
     api.settings.mockResolvedValue({ items: settings });
     const confirm = vi.spyOn(Modal, 'confirm');
     await mountPage();
-    openGroup('system.texts.loginAuthorization');
+    openGroup('登录授权');
     await flush();
     const restore = document.querySelector<HTMLButtonElement>('[data-test="restore-setting"]')!;
     // 恢复按钮放在表单项标题（label）里，点标题文字时浏览器会把点击转给它。
@@ -275,7 +291,7 @@ describe('system config settings', () => {
   it('shows unsaved changes in the toolbar without pushing the form down', async () => {
     api.settings.mockResolvedValue({ items: settings });
     await mountPage();
-    openGroup('system.texts.loginAuthorization');
+    openGroup('登录授权');
     await flush();
     const toolbar = document.querySelector('.system-config-toolbar')!;
     expect(toolbar.textContent).not.toContain('system.texts.thereAreUnsavedChanges');
@@ -297,7 +313,7 @@ describe('system config settings', () => {
     api.save.mockResolvedValue({});
     autoConfirm();
     await mountPage();
-    openGroup('system.texts.loginAuthorization');
+    openGroup('登录授权');
     await flush();
     document.querySelector<HTMLButtonElement>('.ant-switch')!.click();
     await flush();
@@ -371,7 +387,7 @@ describe('system config settings', () => {
     await mountPage();
     expect(document.querySelector('[data-test="observability-status"]')).toBeNull();
 
-    openGroup('system.texts.monitoringConfiguration');
+    openGroup('监控配置');
     await flush();
     const status = document.querySelector('[data-test="observability-status"]')!;
     expect(status.textContent).toContain('127.0.0.1:9464');
@@ -616,9 +632,7 @@ describe('system config settings', () => {
     const boxes = () => [
       ...document.querySelectorAll<HTMLInputElement>('.config-checklist input[type="checkbox"]'),
     ];
-    expect(document.querySelector('.config-checklist')!.textContent).toContain(
-      'system.logModules.role',
-    );
+    expect(document.querySelector('.config-checklist')!.textContent).toContain('label:role');
     expect(boxes().map((box) => box.checked)).toEqual([true, false, true]);
 
     boxes()[1]!.click();

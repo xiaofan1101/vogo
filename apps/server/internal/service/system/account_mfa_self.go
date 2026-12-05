@@ -5,8 +5,6 @@ import (
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
@@ -75,7 +73,7 @@ func (s *sAccountMfa) Setup(ctx context.Context) (*model.AccountMfaSetup, error)
 			return err
 		}
 		if state.enabled() {
-			return inputerror.Invalid("二次验证已开启；如需更换验证器，请先关闭后重新绑定")
+			return inputerror.Invalid("auth.mfa_already_enabled_rebind")
 		}
 		secret, err := accountmfa.GenerateSecret()
 		if err != nil {
@@ -129,10 +127,10 @@ func (s *sAccountMfa) Enable(ctx context.Context, code string) ([]string, error)
 			return err
 		}
 		if state.enabled() {
-			return inputerror.Invalid("二次验证已开启")
+			return inputerror.Invalid("auth.mfa_already_enabled")
 		}
 		if state.MfaSecret == "" {
-			return inputerror.Invalid("请先获取二次验证密钥并添加到验证器")
+			return inputerror.Invalid("auth.mfa_setup_first")
 		}
 		data, ok, err := matchAccountTotp(ctx, keyring, state, strings.TrimSpace(code))
 		if err != nil {
@@ -183,17 +181,17 @@ func (s *sAccountMfa) Disable(ctx context.Context, in model.AccountMfaDisableInp
 			return err
 		}
 		if !state.enabled() {
-			return inputerror.Invalid("二次验证未开启")
+			return inputerror.Invalid("auth.mfa_not_enabled")
 		}
 		if !passwordcheck.Matches(state.Password, in.Password) {
-			return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "当前密码不正确")
+			return inputerror.New(consts.CodePasswordWrong, "auth.current_password_incorrect")
 		}
 		_, ok, err := verifyAccountMfaCodeTx(ctx, tx, keyring, state, in.Code, true)
 		if err != nil {
 			return err
 		}
 		if !ok {
-			return inputerror.Invalid("动态码或恢复码不正确")
+			return inputerror.Invalid("auth.mfa_code_or_recovery_incorrect")
 		}
 		return updateAccountMfaTx(ctx, tx, state, clearedAccountMfaColumns())
 	})
@@ -221,7 +219,7 @@ func (s *sAccountMfa) RegenerateRecoveryCodes(ctx context.Context, code string) 
 			return err
 		}
 		if !state.enabled() {
-			return inputerror.Invalid("二次验证未开启")
+			return inputerror.Invalid("auth.mfa_not_enabled")
 		}
 		data, ok, err := matchAccountTotp(ctx, keyring, state, strings.TrimSpace(code))
 		if err != nil {
@@ -251,7 +249,7 @@ func (s *sAccountMfa) RegenerateRecoveryCodes(ctx context.Context, code string) 
 // ensureAccountMfaManageable 企业身份源账号的登录安全由身份源负责，不能在本系统绑定二次验证。
 func ensureAccountMfaManageable(state accountMfaState) error {
 	if !state.localAccount() {
-		return inputerror.Invalid("企业身份源账号的登录安全由身份源管理，不能在这里开启二次验证")
+		return inputerror.Invalid("auth.mfa_managed_by_identity_source")
 	}
 	return nil
 }

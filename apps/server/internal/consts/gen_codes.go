@@ -6,9 +6,9 @@ const (
 	GenTypeTree = 11 // 关系树列表
 )
 
-// 生成类型名称映射
+// 生成类型名称的翻译编码（按请求语言翻译后作为选项名称）
 var GenTypeNameMap = map[int]string{
-	GenTypeCrud: "增删改查列表",
+	GenTypeCrud: "devtool.gen_types.crud",
 }
 
 // 生成模板
@@ -39,29 +39,29 @@ const (
 	FormModePidTreeSelect  = "PidTreeSelect"
 )
 
-// 表单组件名称映射
+// 表单组件名称的翻译编码
 var FormModeMap = map[string]string{
-	FormModeInput:          "文本输入",
-	FormModeInputNumber:    "数字输入",
-	FormModeInputTextarea:  "文本域",
-	FormModeInputEditor:    "富文本",
-	FormModeDate:           "日期选择(Y-M-D)",
-	FormModeDateRange:      "日期范围选择",
-	FormModeTime:           "时间选择(Y-M-D H:i:s)",
-	FormModeTimeRange:      "时间范围选择",
-	FormModeRadio:          "单选按钮",
-	FormModeCheckbox:       "复选按钮",
-	FormModeSelect:         "单选下拉框",
-	FormModeSelectMultiple: "多选下拉框",
-	FormModeTreeSelect:     "树型选择",
-	FormModeCascader:       "级联选择",
-	FormModeUploadImage:    "单图上传",
-	FormModeUploadImages:   "多图上传",
-	FormModeUploadFile:     "单文件上传",
-	FormModeUploadFiles:    "多文件上传",
-	FormModeSwitch:         "开关",
-	FormModeRate:           "评分",
-	FormModePidTreeSelect:  "树型上级选择",
+	FormModeInput:          "devtool.form_modes.input",
+	FormModeInputNumber:    "devtool.form_modes.input_number",
+	FormModeInputTextarea:  "devtool.form_modes.textarea",
+	FormModeInputEditor:    "devtool.form_modes.editor",
+	FormModeDate:           "devtool.form_modes.date",
+	FormModeDateRange:      "devtool.form_modes.date_range",
+	FormModeTime:           "devtool.form_modes.time",
+	FormModeTimeRange:      "devtool.form_modes.time_range",
+	FormModeRadio:          "devtool.form_modes.radio",
+	FormModeCheckbox:       "devtool.form_modes.checkbox",
+	FormModeSelect:         "devtool.form_modes.select",
+	FormModeSelectMultiple: "devtool.form_modes.select_multiple",
+	FormModeTreeSelect:     "devtool.form_modes.tree_select",
+	FormModeCascader:       "devtool.form_modes.cascader",
+	FormModeUploadImage:    "devtool.form_modes.upload_image",
+	FormModeUploadImages:   "devtool.form_modes.upload_images",
+	FormModeUploadFile:     "devtool.form_modes.upload_file",
+	FormModeUploadFiles:    "devtool.form_modes.upload_files",
+	FormModeSwitch:         "devtool.form_modes.switch",
+	FormModeRate:           "devtool.form_modes.rate",
+	FormModePidTreeSelect:  "devtool.form_modes.parent_tree_select",
 }
 
 // 表单验证
@@ -78,14 +78,14 @@ const (
 
 // 表单验证名称映射
 var FormRoleMap = map[string]string{
-	FormRoleNone:     "不验证",
-	FormRolePhone:    "手机号",
-	FormRoleEmail:    "邮箱",
-	FormRoleIp:       "IP地址",
-	FormRoleIdCard:   "身份证",
-	FormRoleNum:      "非零正整数",
-	FormRoleAmount:   "金额",
-	FormRolePassword: "密码",
+	FormRoleNone:     "devtool.form_roles.none",
+	FormRolePhone:    "devtool.form_roles.phone",
+	FormRoleEmail:    "devtool.form_roles.email",
+	FormRoleIp:       "devtool.form_roles.ip",
+	FormRoleIdCard:   "devtool.form_roles.id_card",
+	FormRoleNum:      "devtool.form_roles.positive_integer",
+	FormRoleAmount:   "devtool.form_roles.amount",
+	FormRolePassword: "devtool.form_roles.password",
 }
 
 // 查询方式
@@ -120,7 +120,7 @@ var WhereModeMap = map[string]string{
 
 // 表格对齐方式
 var TableAlignMap = map[string]string{
-	"left":   "居左",
-	"center": "居中",
-	"right":  "居右",
+	"left":   "devtool.table_aligns.left",
+	"center": "devtool.table_aligns.center",
+	"right":  "devtool.table_aligns.right",
 }

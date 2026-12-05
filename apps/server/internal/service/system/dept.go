@@ -6,8 +6,6 @@ import (
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
@@ -162,7 +160,7 @@ func ensureTopLevelDeptManageableTx(ctx context.Context, tx gdb.TX, tenantId str
 	if scope.Scope == DataScopeAll {
 		return nil
 	}
-	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "只有全部数据权限可以新建顶级部门或把部门移到顶级")
+	return inputerror.New(consts.CodeNoPermission, "dept.top_level_requires_all")
 }
 
 // ensureDeptSubtreeManageable 移动部门会带上全部下级，下级都要在操作人范围内；
@@ -179,7 +177,7 @@ func ensureDeptSubtreeManageable(ctx context.Context, deptId int64) error {
 func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 	// 只有 0 表示顶级；负数会同时跳过顶级部门和上级部门的权限检查。
 	if req.Pid < 0 {
-		return inputerror.Invalid("上级部门无效")
+		return inputerror.Invalid("dept.parent_invalid")
 	}
 	return tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		requestContext := bizctx.Current(ctx)
@@ -197,7 +195,7 @@ func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 			}
 		}
 		if req.Id > 0 && req.Id == req.Pid {
-			return identityError("不能将部门移到自身或下级部门")
+			return identityError("dept.move_into_self")
 		}
 		// 上级没变时只是修改部门信息，不需要上级部门的数据权限。
 		moved := true
@@ -234,12 +232,12 @@ func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 				Where(do.AdminDept{Id: req.Pid, TenantId: tenantId}).
 				Scan(&parent); err != nil {
 				if dbmodel.IsNoRows(err) {
-					return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "上级部门不存在")
+					return inputerror.New(consts.CodeParamInvalid, "dept.parent_not_found")
 				}
 				return err
 			}
 			if req.Id > 0 && strings.Contains(parent.TreePath, fmt.Sprintf("/%d/", req.Id)) {
-				return identityError("不能将部门移到自身或下级部门")
+				return identityError("dept.move_into_self")
 			}
 			level = parent.Level + 1
 			treePath = fmt.Sprintf("%s%d/", parent.TreePath, req.Pid)
@@ -319,7 +317,7 @@ func ensureDeptLeaderTx(ctx context.Context, tx gdb.TX, tenantId string, deptId,
 		return err
 	}
 	if leader.Int64() == 0 {
-		return inputerror.Invalid("负责人不存在或已删除")
+		return inputerror.Invalid("dept.leader_not_found")
 	}
 	if deptId > 0 {
 		current, err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{Id: deptId, TenantId: tenantId}).Fields("leader_user_id").Value()
@@ -340,7 +338,7 @@ func ensureNotDeptLeaderTx(ctx context.Context, tx gdb.TX, tenantId string, user
 		return err
 	}
 	if count > 0 {
-		return inputerror.Invalid("用户仍是部门负责人，请先更换部门负责人")
+		return inputerror.Invalid("dept.user_is_leader")
 	}
 	return nil
 }
@@ -366,7 +364,7 @@ func (s *sDept) Delete(ctx context.Context, ids []int64) error {
 				return err
 			}
 			if row.IsEmpty() {
-				return inputerror.Invalid("部门不存在或已删除")
+				return inputerror.Invalid("dept.not_found_or_deleted")
 			}
 			if err := relations.ValidateDeletedDataReferences(ctx, tx, "admin_dept", id, true); err != nil {
 				return err
@@ -376,7 +374,7 @@ func (s *sDept) Delete(ctx context.Context, ids []int64) error {
 				return err
 			}
 			if count > 0 {
-				return identityError("部门仍有本地人员，请先调整人员归属")
+				return identityError("dept.has_local_people")
 			}
 			for _, table := range []string{"admin_identity_org_unit", "admin_employee_department"} {
 				n, err := tx.Model(table).Where("tenant_id", tenantID).Where("dept_id", id).Where("status", "active").Count()
@@ -384,7 +382,7 @@ func (s *sDept) Delete(ctx context.Context, ids []int64) error {
 					return err
 				}
 				if n > 0 {
-					return identityError("部门仍有来源映射或有效任职，请先调整归属后再删除")
+					return identityError("dept.has_source_links")
 				}
 			}
 			batchID := utility.GenID()
@@ -401,7 +399,7 @@ func (s *sDept) Delete(ctx context.Context, ids []int64) error {
 			if n, err := result.RowsAffected(); err != nil {
 				return err
 			} else if n != 1 {
-				return inputerror.Invalid("部门状态已变化")
+				return inputerror.Invalid("dept.status_changed")
 			}
 		}
 		return nil
@@ -411,7 +409,7 @@ func (s *sDept) Delete(ctx context.Context, ids []int64) error {
 // SetStatus 修改部门状态
 func (s *sDept) SetStatus(ctx context.Context, ids []int64, status int) error {
 	if status != consts.StatusEnabled && status != consts.StatusDisabled {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "部门状态无效")
+		return inputerror.New(consts.CodeParamInvalid, "dept.status_invalid")
 	}
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
@@ -435,7 +433,7 @@ func (s *sDept) SetStatus(ctx context.Context, ids []int64, status int) error {
 			return err
 		}
 		if n != int64(len(ids)) {
-			return identityError("部分部门不存在")
+			return identityError("dept.some_not_found")
 		}
 		return nil
 	})
@@ -466,10 +464,10 @@ func ensureManualDeptTx(ctx context.Context, tx gdb.TX, tenant string, id int64)
 		return err
 	}
 	if row.Id == 0 {
-		return identityError("部门不存在")
+		return identityError("dept.not_found")
 	}
 	if row.IdentitySourceId != 0 {
-		return identityError("此部门由身份源同步，请在来源系统维护组织结构")
+		return identityError("dept.synced_from_identity_source")
 	}
 	return nil
 }

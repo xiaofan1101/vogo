@@ -1,0 +1,5 @@
+{
+  "directory.credentials_invalid": "企业账号验证失败",
+  "directory.incomplete": "组织目录读取不完整，未应用本次同步",
+  "directory.unavailable": "企业身份源暂时不可用，请联系管理员"
+}

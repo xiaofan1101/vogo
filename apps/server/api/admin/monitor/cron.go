@@ -4,15 +4,15 @@ import "github.com/gogf/gf/v2/frame/g"
 
 // CronListReq 定时任务列表请求
 type CronListReq struct {
-	Filters      string `json:"filters" v:"max-length:8192" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
-	InvokeTarget string `json:"invokeTarget" v:"max-length:200"`
-	CreatedFrom  string `json:"createdFrom" v:"max-length:40"`
-	CreatedTo    string `json:"createdTo" v:"max-length:40"`
+	Filters      string `json:"filters" v:"max-length:8192#common.filters_too_long" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
+	InvokeTarget string `json:"invokeTarget" v:"max-length:200#cron.invoke_target_filter_too_long"`
+	CreatedFrom  string `json:"createdFrom" v:"max-length:40#common.created_from_invalid"`
+	CreatedTo    string `json:"createdTo" v:"max-length:40#common.created_to_invalid"`
 	g.Meta       `path:"/list" method:"get" tags:"定时任务管理" summary:"获取定时任务列表"`
-	Page         int    `json:"page" d:"1" v:"min:1"`
-	PageSize     int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	Name         string `json:"name" v:"max-length:128#任务名称最长 128 个字符"`
-	GroupName    string `json:"groupName" v:"max-length:64#任务分组最长 64 个字符"`
+	Page         int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize     int    `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
+	Name         string `json:"name" v:"max-length:128#cron.name_too_long"`
+	GroupName    string `json:"groupName" v:"max-length:64#cron.group_too_long"`
 	Status       int    `json:"status"`
 }
 
@@ -56,7 +56,7 @@ type CronHandlersRes struct {
 // CronPreviewReq 预览 Cron 表达式接下来的触发时间
 type CronPreviewReq struct {
 	g.Meta     `path:"/preview" method:"get" tags:"定时任务管理" summary:"预览触发时间"`
-	Expression string `json:"expression" v:"required|max-length:64#Cron表达式不能为空|Cron表达式最长 64 个字符"`
+	Expression string `json:"expression" v:"required|max-length:64#cron.expression_required|cron.expression_too_long"`
 }
 
 // CronPreviewRes 接下来的触发时间
@@ -69,15 +69,15 @@ type CronPreviewRes struct {
 type CronEditReq struct {
 	g.Meta         `path:"/edit" method:"post" tags:"定时任务管理" summary:"创建或更新定时任务"`
 	Id             int64  `json:"id"`
-	Name           string `json:"name" v:"required|max-length:128#任务名称不能为空|任务名称最长 128 个字符"`
-	GroupName      string `json:"groupName" d:"default" v:"max-length:64#任务分组最长 64 个字符"`
-	InvokeTarget   string `json:"invokeTarget" v:"required|max-length:512#调用目标不能为空|调用目标最长 512 个字符"`
-	CronExpression string `json:"cronExpression" v:"required|max-length:64#Cron表达式不能为空|Cron表达式最长 64 个字符"`
-	MisfirePolicy  int    `json:"misfirePolicy" d:"1" v:"in:0,1"`
+	Name           string `json:"name" v:"required|max-length:128#cron.name_required|cron.name_too_long"`
+	GroupName      string `json:"groupName" d:"default" v:"max-length:64#cron.group_too_long"`
+	InvokeTarget   string `json:"invokeTarget" v:"required|max-length:512#cron.invoke_target_required|cron.invoke_target_too_long"`
+	CronExpression string `json:"cronExpression" v:"required|max-length:64#cron.expression_required|cron.expression_too_long"`
+	MisfirePolicy  int    `json:"misfirePolicy" d:"1" v:"in:0,1#cron.misfire_policy_invalid"`
 	Concurrent     bool   `json:"concurrent"`
-	Status         int    `json:"status" d:"1" v:"in:1,2#状态值无效"`
+	Status         int    `json:"status" d:"1" v:"in:1,2#common.status_invalid"`
 	Sort           int    `json:"sort" d:"0"`
-	Remark         string `json:"remark" v:"max-length:500#备注最长 500 个字符"`
+	Remark         string `json:"remark" v:"max-length:500#common.remark_too_long"`
 }
 
 // CronEditRes 定时任务编辑响应
@@ -86,7 +86,7 @@ type CronEditRes struct{}
 // CronDeleteReq 定时任务删除请求
 type CronDeleteReq struct {
 	g.Meta `path:"/delete" method:"post" tags:"定时任务管理" summary:"删除定时任务"`
-	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择要删除的定时任务|单次批量操作最多支持100项"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#cron.delete_ids_required|common.batch_limit"`
 }
 
 // CronDeleteRes 定时任务删除响应
@@ -95,29 +95,29 @@ type CronDeleteRes struct{}
 // CronStatusReq 定时任务状态修改请求
 type CronStatusReq struct {
 	g.Meta `path:"/status" method:"post" tags:"定时任务管理" summary:"修改定时任务状态"`
-	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择定时任务|单次批量操作最多支持100项"`
-	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#cron.ids_required|common.batch_limit"`
+	Status int     `json:"status" v:"required|in:1,2#common.status_required|common.status_invalid"`
 }
 
 // CronStatusRes 定时任务状态修改响应
 type CronStatusRes struct{}
 
 type CronRunReq struct {
-	RequestId string `json:"requestId" v:"required|max-length:80"`
+	RequestId string `json:"requestId" v:"required|max-length:80#cron.request_id_required|cron.request_id_invalid"`
 	g.Meta    `path:"/run" method:"post" tags:"定时任务管理" summary:"立即执行定时任务" transaction:"service"`
-	Id        int64 `json:"id" v:"required#任务ID不能为空"`
+	Id        int64 `json:"id" v:"required#cron.task_id_required"`
 }
 
 type CronRunRes struct{}
 
 type CronLogListReq struct {
-	TaskId       int64 `json:"taskId" v:"min:0"`
+	TaskId       int64 `json:"taskId" v:"min:0#cron.task_id_invalid"`
 	g.Meta       `path:"/log/list" method:"get" tags:"定时任务管理" summary:"获取定时任务日志"`
-	Page         int    `json:"page" d:"1" v:"min:1"`
-	PageSize     int    `json:"pageSize" d:"10" v:"min:1|max:100"`
+	Page         int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize     int    `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
 	Status       int    `json:"status" d:"-1"`
-	TaskName     string `json:"taskName" v:"max-length:128#任务名称最长 128 个字符"`
-	InvokeTarget string `json:"invokeTarget" v:"max-length:512#调用目标最长 512 个字符"`
+	TaskName     string `json:"taskName" v:"max-length:128#cron.name_too_long"`
+	InvokeTarget string `json:"invokeTarget" v:"max-length:512#cron.invoke_target_too_long"`
 }
 
 type CronLogListRes struct {
@@ -148,9 +148,9 @@ type CronLogItem struct {
 // CronLogConfirmReq 人工确认结果未知的执行
 type CronLogConfirmReq struct {
 	g.Meta `path:"/log/confirm" method:"post" tags:"定时任务管理" summary:"人工确认结果未知的执行"`
-	Id     int64  `json:"id" v:"required#日志ID不能为空"`
-	Result string `json:"result" v:"required|in:succeeded,failed#请选择核对结果|核对结果无效"`
-	Remark string `json:"remark" v:"required|max-length:255#请填写核对说明|核对说明不能超过255个字符"`
+	Id     int64  `json:"id" v:"required#cron.log_id_required"`
+	Result string `json:"result" v:"required|in:succeeded,failed#cron.confirm_result_required|cron.confirm_result_invalid"`
+	Remark string `json:"remark" v:"required|max-length:255#cron.confirm_remark_required|cron.confirm_remark_too_long"`
 }
 
 // CronLogConfirmRes 人工确认结果响应
@@ -158,7 +158,7 @@ type CronLogConfirmRes struct{}
 
 type CronLogDetailReq struct {
 	g.Meta `path:"/log/detail" method:"get" tags:"定时任务管理" summary:"获取定时任务日志详情"`
-	Id     int64 `json:"id" v:"required#日志ID不能为空"`
+	Id     int64 `json:"id" v:"required#cron.log_id_required"`
 }
 
 type CronLogDetailRes struct {
@@ -167,14 +167,14 @@ type CronLogDetailRes struct {
 
 type CronLogRetryReq struct {
 	g.Meta `path:"/log/retry" method:"post" tags:"定时任务管理" summary:"重试失败的定时任务" transaction:"service"`
-	Id     int64 `json:"id" v:"required#日志ID不能为空"`
+	Id     int64 `json:"id" v:"required#cron.log_id_required"`
 }
 
 type CronLogRetryRes struct{}
 
 type CronLogClearReq struct {
 	g.Meta `path:"/log/clear" method:"post" tags:"定时任务管理" summary:"清理定时任务日志"`
-	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择要删除的任务日志|单次批量操作最多支持100项"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#cron.log_delete_ids_required|common.batch_limit"`
 }
 
 type CronLogClearRes struct{}

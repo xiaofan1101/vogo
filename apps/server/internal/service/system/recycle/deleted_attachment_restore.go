@@ -44,7 +44,7 @@ func verifyDeletedAttachments(ctx context.Context, ids []int64) (context.Context
 			return err
 		}
 		if len(rows) != len(ids) {
-			return inputerror.Invalid("附件不存在、未删除或无权访问")
+			return inputerror.Invalid("recycle.attachment_unavailable")
 		}
 		for _, row := range rows {
 			proof, err := deletedAttachmentProofTx(ctx, tx, row)
@@ -60,7 +60,7 @@ func verifyDeletedAttachments(ctx context.Context, ids []int64) (context.Context
 	}
 	for _, proof := range proofs {
 		if err := verifyDeletedAttachmentObject(ctx, bizctx.TenantID(ctx), proof); err != nil {
-			return ctx, inputerror.Invalid("原文件不存在、内容大小已变化或无法验证，不能恢复")
+			return ctx, inputerror.Invalid("recycle.attachment_original_missing")
 		}
 	}
 	return context.WithValue(ctx, deletedAttachmentProofKey{}, proofs), nil
@@ -72,7 +72,7 @@ func deletedAttachmentProofTx(ctx context.Context, tx gdb.TX, row gdb.Record) (d
 		return deletedAttachmentProof{}, err
 	}
 	if generated {
-		return deletedAttachmentProof{}, inputerror.Invalid("系统生成的文件不进回收站，不能恢复")
+		return deletedAttachmentProof{}, inputerror.Invalid("recycle.attachment_generated")
 	}
 	root := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{TenantId: bizctx.TenantID(ctx), AttachmentId: row["id"].Int64()})
 	blocked, err := root.Where("status <> ? OR purge_requested = TRUE", systemservice.AttachmentQueueStatusDone).Fields("id").Limit(1).LockUpdate().One()
@@ -80,7 +80,7 @@ func deletedAttachmentProofTx(ctx context.Context, tx gdb.TX, row gdb.Record) (d
 		return deletedAttachmentProof{}, err
 	}
 	if !blocked.IsEmpty() {
-		return deletedAttachmentProof{}, inputerror.Invalid("文件正在清理或已请求永久删除，不能恢复")
+		return deletedAttachmentProof{}, inputerror.Invalid("recycle.attachment_purging")
 	}
 	queue, err := root.Fields("url").Order("id DESC").Limit(1).LockUpdate().One()
 	if err != nil {
@@ -88,7 +88,7 @@ func deletedAttachmentProofTx(ctx context.Context, tx gdb.TX, row gdb.Record) (d
 	}
 	locator, err := systemservice.AttachmentLocatorFromSnapshot(queue["url"].String(), row["driver"].String(), row["path"].String())
 	if err != nil {
-		return deletedAttachmentProof{}, inputerror.Invalid("原文件定位信息不完整，不能保证恢复")
+		return deletedAttachmentProof{}, inputerror.Invalid("recycle.attachment_locator_incomplete")
 	}
 	return deletedAttachmentProof{path: row["path"].String(), driver: row["driver"].String(), size: row["size"].Int64(), locator: locator}, nil
 }
@@ -157,14 +157,14 @@ func restoreDeletedAttachmentTx(ctx context.Context, tx gdb.TX, row gdb.Record) 
 	proofs, _ := ctx.Value(deletedAttachmentProofKey{}).(map[int64]deletedAttachmentProof)
 	proof, ok := proofs[row["id"].Int64()]
 	if !ok {
-		return inputerror.Invalid("附件尚未完成原文件验证")
+		return inputerror.Invalid("recycle.attachment_not_verified")
 	}
 	current, err := deletedAttachmentProofTx(ctx, tx, row)
 	if err != nil {
 		return err
 	}
 	if current != proof {
-		return inputerror.Invalid("文件定位已变化，请重新验证")
+		return inputerror.Invalid("recycle.attachment_locator_changed")
 	}
 	// 回收站里的文件已计入存储用量，恢复不增加用量，不再按配额检查。
 	return nil

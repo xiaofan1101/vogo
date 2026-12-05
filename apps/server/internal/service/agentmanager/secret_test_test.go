@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"vogo/internal/i18n"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/security/agentsecret"
 )
@@ -35,8 +36,13 @@ func TestSavedSecretTestNeverReturnsPlaintextAndClassifiesKMSError(t *testing.T)
 	_, err = testStoredSecret(context.Background(), keyringSecretCryptor(keyring), "tenant-a", 42, item,
 		func(context.Context, agentsecret.KMSConfig, []byte) ([]byte, error) { return nil, rawCause })
 	code, message, cause := classifySecretTestError(err)
-	if code != secretTestCodeKMSDecryptionFailed || !errors.Is(cause, rawCause) || strings.Contains(message, "AccessDeniedException") {
-		t.Fatalf("unsafe KMS failure classification: code=%q message=%q cause=%v", code, message, cause)
+	if code != secretTestCodeKMSDecryptionFailed || message.Key != "agent.secret_test_kms_decrypt_failed" || !errors.Is(cause, rawCause) {
+		t.Fatalf("unsafe KMS failure classification: code=%q message=%v cause=%v", code, message, cause)
+	}
+	for _, lang := range i18n.Languages {
+		if text := i18n.Text(lang, message.Key, message.Params); strings.Contains(text, "AccessDeniedException") {
+			t.Fatalf("KMS failure message leaked the SDK error in %s: %q", lang, text)
+		}
 	}
 	if detail := agentManagerLogDetail(err); !strings.Contains(detail, "AccessDeniedException") || strings.Contains(detail, "must-not-log") {
 		t.Fatalf("server diagnostic did not preserve a safely redacted SDK cause: %s", detail)

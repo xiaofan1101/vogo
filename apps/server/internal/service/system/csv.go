@@ -18,6 +18,7 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/consts"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/security/safelog"
@@ -95,11 +96,7 @@ type boundedCSVExportWriter struct {
 
 func (w *boundedCSVExportWriter) Write(content []byte) (int, error) {
 	if int64(len(content)) > MaxCSVExportBytes-w.written {
-		return 0, gerror.NewCodef(
-			gcode.New(consts.CodeParamInvalid, "", nil),
-			"CSV 导出文件不能超过 %d MB，请缩小导出范围",
-			MaxCSVExportBytes>>20,
-		)
+		return 0, inputerror.Invalid("export.csv_too_large", i18n.Params{"max": MaxCSVExportBytes >> 20})
 	}
 	written, err := w.output.Write(content)
 	w.written += int64(written)
@@ -246,7 +243,7 @@ func ParseCSVInt64(value string, fallback int64) (int64, error) {
 	}
 	parsed, err := strconv.ParseInt(value, 10, 64)
 	if err != nil {
-		return 0, fmt.Errorf("无效的 ID: %s", value)
+		return 0, inputerror.Invalid("export.csv_id_invalid", i18n.Params{"value": value})
 	}
 	return parsed, nil
 }
@@ -258,7 +255,7 @@ func ParseCSVInt(value string, fallback int) (int, error) {
 	}
 	parsed, err := strconv.Atoi(value)
 	if err != nil {
-		return 0, fmt.Errorf("无效的整数: %s", value)
+		return 0, inputerror.Invalid("export.csv_integer_invalid", i18n.Params{"value": value})
 	}
 	return parsed, nil
 }
@@ -269,7 +266,7 @@ func ParseCSVStatus(value string, fallback int) (int, error) {
 		return 0, err
 	}
 	if status != 1 && status != 2 {
-		return 0, fmt.Errorf("状态只能是 1 或 2")
+		return 0, inputerror.Invalid("export.csv_status_invalid")
 	}
 	return status, nil
 }
@@ -281,7 +278,7 @@ func parseCSVOptionalTime(value string) (*gtime.Time, error) {
 	}
 	parsed, err := gtime.StrToTime(value)
 	if err != nil {
-		return nil, fmt.Errorf("无效的时间: %s", value)
+		return nil, inputerror.Invalid("export.csv_time_invalid", i18n.Params{"value": value})
 	}
 	return parsed, nil
 }
@@ -295,26 +292,40 @@ func FirstCSVImportError(errors ...error) error {
 	return nil
 }
 
-func AppendCSVImportFailure(result *model.CSVImportResult, line int, err error) {
+// AppendCSVImportFailure 把一行导入失败写进导入报告，按请求语言显示「第 N 行: 原因」。
+// 原因是客户端错误时按请求语言翻译；其余错误原样显示（调用方只传解析错误或经 SafeCSVWriteError 处理过的错误）。
+func AppendCSVImportFailure(ctx context.Context, result *model.CSVImportResult, line int, err error) {
+	reason := err.Error()
+	if _, message, ok := inputerror.ClientText(ctx, err); ok {
+		reason = message
+	}
 	result.Failed++
-	result.Errors = append(result.Errors, fmt.Sprintf("第 %d 行: %v", line, err))
+	result.Errors = append(result.Errors, i18n.T(ctx, "export.csv_row_failed", i18n.Params{"line": line, "reason": reason}))
 }
 
-// SafeCSVWriteError 只把客户端错误的提示写进导入报告；数据库等内部错误可能带完整 SQL 和参数，只记日志。
+// SafeCSVWriteError 只把客户端错误的提示写进导入报告，不带内层错误的细节；按编码创建的报错保留编码，
+// 写进报告时按请求语言翻译。数据库等内部错误可能带完整 SQL 和参数，只记日志。
 func SafeCSVWriteError(ctx context.Context, err error) error {
 	if err == nil {
 		return nil
 	}
 	if message, ok := inputerror.ClientMessage(err); ok {
+		if keyed, isKeyed := inputerror.Message(err); isKeyed {
+			return inputerror.New(gerror.Code(err).Code(), keyed.Key, keyed.Params)
+		}
 		return errors.New(message)
 	}
 	g.Log().Warningf(ctx, "导入写入失败 error=%s", safelog.DiagnosticError(err))
-	return errors.New("写入失败")
+	return inputerror.Invalid("export.csv_write_failed")
 }
 
+// CsvImportClientError 把解析 CSV 的错误包装成给调用方看的「CSV 文件格式无效」；具体原因保留在错误链里供服务端日志使用。
 func CsvImportClientError(err error) error {
-	return gerror.WrapCode(gcode.New(consts.CodeParamInvalid, "", nil), err, "CSV 文件格式无效")
+	return gerror.WrapCode(gcode.New(consts.CodeParamInvalid, csvFormatInvalidKey, nil), err, i18n.Text(i18n.Default, csvFormatInvalidKey, nil))
 }
+
+// csvFormatInvalidKey 是 CSV 文件无法解析时给调用方的提示编码。
+const csvFormatInvalidKey = "export.csv_format_invalid"
 
 func neutralizeCSVFormula(value string) string {
 	trimmed := strings.TrimLeft(value, " \t\r\n")

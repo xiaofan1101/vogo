@@ -12,6 +12,7 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/i18n"
 	"vogo/internal/listfilter"
 	coreModel "vogo/internal/model"
 	"vogo/internal/model/do"
@@ -108,7 +109,7 @@ func ensureJobAccess(ctx context.Context, tenantId string, jobId int64) (*entity
 		return nil, err
 	}
 	if row.Id == 0 {
-		return nil, permissionError("任务不存在或无权访问")
+		return nil, permissionError("job.job_not_found_or_forbidden")
 	}
 	return &row, nil
 }
@@ -149,7 +150,7 @@ func authorizeJobDependenciesTx(ctx context.Context, tx gdb.TX, tenantID string,
 	}
 	for _, parentID := range parentIDs {
 		if parentID == child.Id {
-			return inputError("任务不能依赖自身")
+			return inputError("job.dependency_self")
 		}
 		lockIDs = append(lockIDs, parentID)
 	}
@@ -165,7 +166,7 @@ func authorizeJobDependenciesTx(ctx context.Context, tx gdb.TX, tenantID string,
 			return err
 		}
 		if row.IsEmpty() {
-			return permissionError("任务或依赖任务不存在、已删除或无权访问")
+			return permissionError("job.dependency_unavailable_or_forbidden")
 		}
 	}
 	if err := ensureScriptJobPermission(ctx, child.HandlerType); err != nil {
@@ -179,7 +180,7 @@ func authorizeJobDependenciesTx(ctx context.Context, tx gdb.TX, tenantID string,
 			return err
 		}
 		if children >= maxJobChildDependencies {
-			return inputErrorf("父任务的子任务不能超过 %d 个，请拆分为中间任务", maxJobChildDependencies)
+			return inputError("job.child_dependencies_too_many", i18n.Params{"max": maxJobChildDependencies})
 		}
 	}
 	for _, parentID := range parentIDs {
@@ -191,7 +192,7 @@ func authorizeJobDependenciesTx(ctx context.Context, tx gdb.TX, tenantID string,
 			return err
 		}
 		if createsCycle.Bool() {
-			return inputError("任务依赖会形成环")
+			return inputError("job.dependency_cycle")
 		}
 	}
 	return nil
@@ -218,14 +219,14 @@ func resolveJobDeptWriteAccess(ctx context.Context, tenantId string, deptId int6
 			deptId = scope.DeptId
 		}
 		if deptId <= 0 {
-			return 0, permissionError("当前用户没有可用于任务归属的部门")
+			return 0, permissionError("job.no_owner_department")
 		}
 		allowed := deptId == scope.DeptId
 		for _, id := range scope.DeptTreeIds {
 			allowed = allowed || id == deptId
 		}
 		if !allowed {
-			return 0, permissionError("无权将任务保存到该部门")
+			return 0, permissionError("job.department_forbidden")
 		}
 	}
 	if deptId == 0 {
@@ -236,7 +237,7 @@ func resolveJobDeptWriteAccess(ctx context.Context, tenantId string, deptId int6
 		return 0, err
 	}
 	if count == 0 {
-		return 0, inputError("任务所属部门不存在")
+		return 0, inputError("job.department_not_found")
 	}
 	return deptId, nil
 }
@@ -370,10 +371,10 @@ func (s *Service) JobSave(ctx context.Context, input jobmodel.JobSaveInput) (int
 	}
 	for _, dependency := range input.Dependencies {
 		if dependency.JobId == input.Id && input.Id > 0 {
-			return 0, inputError("任务不能依赖自身")
+			return 0, inputError("job.dependency_self")
 		}
 		if _, err := ensureJobAccess(ctx, tenantId, dependency.JobId); err != nil {
-			return 0, permissionError("依赖任务不存在或无权访问")
+			return 0, permissionError("job.dependency_job_not_found_or_forbidden")
 		}
 	}
 	if input.Id == 0 {
@@ -483,14 +484,14 @@ func (s *Service) JobDelete(ctx context.Context, ids []int64) error {
 				return err
 			}
 			if row.Id == 0 {
-				return permissionError("任务不存在或无权访问")
+				return permissionError("job.job_not_found_or_forbidden")
 			}
 			active, err := tx.Model(dao.JobExecution.Table()).Ctx(txCtx).Where(do.JobExecution{TenantId: tenantId, JobId: id}).WhereIn("status", []string{"queued", "dispatching", "running", "cancelling"}).Count()
 			if err != nil {
 				return err
 			}
 			if active > 0 {
-				return businessError("任务仍有未结束执行，不能删除")
+				return businessError("job.job_has_active_executions")
 			}
 			if err = relations.RestrictDeletedDataChildrenTx(txCtx, tx, "job_definition", id); err != nil {
 				return err
@@ -531,7 +532,7 @@ func (s *Service) JobStatus(ctx context.Context, ids []int64, enabled bool) erro
 				return err
 			}
 			if row.Id == 0 {
-				return permissionError("任务不存在或无权访问")
+				return permissionError("job.job_not_found_or_forbidden")
 			}
 			if enabled && row.ScheduleType != "none" && row.Status != jobmodel.StatusEnabled {
 				if err := ensureScriptDescendantPermissionTx(txCtx, tx, tenantId, userId, row.Id); err != nil {
@@ -573,7 +574,7 @@ func (s *Service) JobStatus(ctx context.Context, ids []int64, enabled bool) erro
 				return err
 			}
 			if affected, _ := result.RowsAffected(); affected != 1 {
-				return permissionError("任务不存在或无权访问")
+				return permissionError("job.job_not_found_or_forbidden")
 			}
 		}
 		return nil
@@ -623,7 +624,7 @@ func ensureScriptDescendantPermissionTx(ctx context.Context, tx gdb.TX, tenantID
 		return err
 	}
 	if hasScriptDescendant.Bool() {
-		return permissionError("该任务的下游有脚本或命令类任务，设置调度或启用调度需要脚本任务权限")
+		return permissionError("job.downstream_script_requires_permission")
 	}
 	return nil
 }

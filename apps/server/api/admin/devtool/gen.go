@@ -10,7 +10,7 @@ import (
 // GenTableListReq 获取数据库表列表（未导入的）
 type GenTableListReq struct {
 	g.Meta    `path:"/table/list" method:"get" tags:"代码生成" summary:"获取数据库表列表"`
-	TableName string `json:"tableName" v:"max-length:255#表名不能超过255个字符"`
+	TableName string `json:"tableName" v:"max-length:255#devtool.table_name_too_long"`
 }
 
 type GenTableListRes []GenTableItem
@@ -23,8 +23,8 @@ type GenTableItem struct {
 // GenColumnListReq 获取表的列信息
 type GenColumnListReq struct {
 	g.Meta    `path:"/column/list" method:"get" tags:"代码生成" summary:"获取表列信息"`
-	TableName string `json:"tableName" v:"required|max-length:255#表名不能为空|表名不能超过255个字符"`
-	Schema    string `json:"schema" v:"max-length:64#Schema 不能超过64个字符" d:"shared"`
+	TableName string `json:"tableName" v:"required|max-length:255#devtool.table_name_required|devtool.table_name_too_long"`
+	Schema    string `json:"schema" v:"max-length:64#devtool.schema_too_long" d:"shared"`
 }
 
 type GenColumnListRes []GenColumnItem
@@ -45,18 +45,18 @@ type GenColumnItem struct {
 // GenCreateTableReq 可视化建表
 type GenCreateTableReq struct {
 	g.Meta       `path:"/create-table" method:"post" tags:"代码生成" summary:"可视化建表"`
-	TableName    string                 `json:"tableName" v:"required|max-length:63#表名不能为空|表名不能超过63个字符"`
-	TableComment string                 `json:"tableComment" v:"max-length:4096#表注释不能超过4096个字符"`
-	Columns      []GenCreateTableColumn `json:"columns" v:"required|max-length:128#字段不能为空|字段不能超过128个"`
+	TableName    string                 `json:"tableName" v:"required|max-length:63#devtool.table_name_required|devtool.table_name_max_63"`
+	TableComment string                 `json:"tableComment" v:"max-length:4096#devtool.table_comment_max_4096"`
+	Columns      []GenCreateTableColumn `json:"columns" v:"required|max-length:128#devtool.columns_required|devtool.columns_too_many"`
 }
 
 type GenCreateTableColumn struct {
-	Name         string `json:"name" v:"required|max-length:63#字段名不能为空|字段名不能超过63个字符"`
-	SqlType      string `json:"sqlType" v:"required|max-length:64#字段类型不能为空|字段类型不能超过64个字符"`
-	Comment      string `json:"comment" v:"max-length:1024#字段注释不能超过1024个字符"`
+	Name         string `json:"name" v:"required|max-length:63#devtool.column_name_required|devtool.column_name_too_long"`
+	SqlType      string `json:"sqlType" v:"required|max-length:64#devtool.column_type_required|devtool.column_type_too_long"`
+	Comment      string `json:"comment" v:"max-length:1024#devtool.column_comment_max"`
 	IsPrimary    bool   `json:"isPrimary"`
 	Nullable     bool   `json:"nullable"`
-	DefaultValue string `json:"defaultValue" v:"max-length:1024#默认值不能超过1024个字符"`
+	DefaultValue string `json:"defaultValue" v:"max-length:1024#devtool.default_value_too_long"`
 }
 
 type GenCreateTableRes struct {
@@ -68,10 +68,10 @@ type GenCreateTableRes struct {
 // GenCodesListReq 获取已保存的生成配置列表
 type GenCodesListReq struct {
 	g.Meta    `path:"/list" method:"get" tags:"代码生成" summary:"生成配置列表"`
-	Page      int    `json:"page" d:"1" v:"min:1"`
-	PageSize  int    `json:"pageSize" d:"10" v:"min:1|max:100"`
+	Page      int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize  int    `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
 	GenType   int    `json:"genType"`
-	VarName   string `json:"varName" v:"max-length:255#实体名称不能超过255个字符"`
+	VarName   string `json:"varName" v:"max-length:255#devtool.var_name_too_long"`
 	GenStatus int    `json:"genStatus" d:"-1"`
 }
 
@@ -97,7 +97,7 @@ type GenCodesItem struct {
 // GenDetailReq 获取生成配置详情
 type GenDetailReq struct {
 	g.Meta `path:"/detail" method:"get" tags:"代码生成" summary:"获取生成配置详情"`
-	Id     int64 `json:"id" v:"required#ID不能为空"`
+	Id     int64 `json:"id" v:"required#devtool.id_required"`
 }
 
 type GenDetailRes struct {
@@ -121,18 +121,18 @@ type GenDetailRes struct {
 type GenCodesEditReq struct {
 	g.Meta        `path:"/edit" method:"post" tags:"代码生成" summary:"保存生成配置"`
 	Id            int64  `json:"id"`
-	GenType       int    `json:"genType" v:"required#生成类型不能为空"`
+	GenType       int    `json:"genType" v:"required#devtool.gen_type_required"`
 	GenTemplate   int    `json:"genTemplate"`
-	VarName       string `json:"varName" v:"max-length:255#实体名称不能超过255个字符"`
-	DbName        string `json:"dbName" v:"max-length:128#数据库连接名不能超过128个字符" d:"default"`
-	TableName     string `json:"tableName" v:"required|max-length:255#表名不能为空|表名不能超过255个字符"`
-	TableComment  string `json:"tableComment" v:"max-length:255#表注释不能超过255个字符"`
-	ModuleName    string `json:"moduleName" v:"required|max-length:64#模块名不能为空|模块名不能超过64个字符"`
-	BusinessName  string `json:"businessName" v:"required|max-length:64#业务名称不能为空|业务名称不能超过64个字符"`
-	SchemaName    string `json:"schemaName" v:"max-length:64#Schema 不能超过64个字符" d:"shared"`
-	Options       string `json:"options" v:"required|max-length:524288#生成选项不能为空|生成选项不能超过524288个字符"`
-	MasterColumns string `json:"masterColumns" v:"max-length:524288#字段配置不能超过524288个字符"`
-	Remark        string `json:"remark" v:"max-length:500#备注不能超过500个字符"`
+	VarName       string `json:"varName" v:"max-length:255#devtool.var_name_too_long"`
+	DbName        string `json:"dbName" v:"max-length:128#devtool.db_name_too_long" d:"default"`
+	TableName     string `json:"tableName" v:"required|max-length:255#devtool.table_name_required|devtool.table_name_too_long"`
+	TableComment  string `json:"tableComment" v:"max-length:255#devtool.table_comment_max_255"`
+	ModuleName    string `json:"moduleName" v:"required|max-length:64#devtool.module_name_required|devtool.module_name_too_long"`
+	BusinessName  string `json:"businessName" v:"required|max-length:64#devtool.business_name_required|devtool.business_name_too_long"`
+	SchemaName    string `json:"schemaName" v:"max-length:64#devtool.schema_too_long" d:"shared"`
+	Options       string `json:"options" v:"required|max-length:524288#devtool.options_required|devtool.options_too_long"`
+	MasterColumns string `json:"masterColumns" v:"max-length:524288#devtool.columns_config_too_long"`
+	Remark        string `json:"remark" v:"max-length:500#common.remark_too_long"`
 }
 
 // GenCodesEditRes 返回记录ID
@@ -143,7 +143,7 @@ type GenCodesEditRes struct {
 // GenCodesDeleteReq 删除生成配置
 type GenCodesDeleteReq struct {
 	g.Meta `path:"/delete" method:"post" tags:"代码生成" summary:"删除生成配置"`
-	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择要删除的配置|单次批量操作最多支持100项"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#devtool.delete_ids_required|common.batch_limit"`
 }
 
 type GenCodesDeleteRes struct{}
@@ -153,7 +153,7 @@ type GenCodesDeleteRes struct{}
 // GenSyncColumnsReq 同步表字段
 type GenSyncColumnsReq struct {
 	g.Meta `path:"/sync-columns" method:"post" tags:"代码生成" summary:"同步表字段"`
-	Id     int64 `json:"id" v:"required#ID不能为空"`
+	Id     int64 `json:"id" v:"required#devtool.id_required"`
 	Reset  bool  `json:"reset"` // true=重置为默认推断值，false=合并同步
 }
 
@@ -164,7 +164,7 @@ type GenSyncColumnsRes struct{}
 // GenPreviewReq 预览生成代码（基于配置ID）
 type GenPreviewReq struct {
 	g.Meta `path:"/preview" method:"get" tags:"代码生成" summary:"预览生成代码"`
-	Id     int64 `json:"id" v:"required#ID不能为空"`
+	Id     int64 `json:"id" v:"required#devtool.id_required"`
 }
 
 type GenPreviewRes struct {
@@ -180,7 +180,7 @@ type GenPreviewFile struct {
 // GenExecuteReq 执行代码生成（基于配置ID）
 type GenExecuteReq struct {
 	g.Meta `path:"/execute" method:"post" tags:"代码生成" summary:"执行代码生成" transaction:"service"`
-	Id     int64 `json:"id" v:"required#ID不能为空"`
+	Id     int64 `json:"id" v:"required#devtool.id_required"`
 }
 
 type GenExecuteRes struct {

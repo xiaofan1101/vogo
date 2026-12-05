@@ -32,10 +32,10 @@ type NodeItem struct {
 type NodeListReq struct {
 	g.Meta `path:"/nodes" method:"get" tags:"Agent 管理" summary:"Agent 节点列表"`
 	PageReq
-	Keyword       string `json:"keyword" v:"max-length:100#搜索关键字不能超过100个字符"`
+	Keyword       string `json:"keyword" v:"max-length:100#common.keyword_too_long"`
 	EnvironmentId int64  `json:"environmentId,string"`
-	AgentType     string `json:"agentType" v:"in:task"`
-	Status        string `json:"status" v:"in:pending,online,offline,draining,disabled,revoked"`
+	AgentType     string `json:"agentType" v:"in:task#agent.agent_type_invalid"`
+	Status        string `json:"status" v:"in:pending,online,offline,draining,disabled,revoked#common.status_invalid"`
 }
 type NodeListRes struct {
 	Items []NodeItem `json:"items"`
@@ -44,23 +44,23 @@ type NodeListRes struct {
 
 type NodeStatusReq struct {
 	g.Meta  `path:"/nodes/status" method:"post" tags:"Agent 管理" summary:"启停 Agent 节点" transaction:"service"`
-	Ids     []int64 `json:"ids" v:"required|max-length:100#请选择 Agent 节点|单次批量操作最多支持100项"`
+	Ids     []int64 `json:"ids" v:"required|max-length:100#agent.node_required|common.batch_limit"`
 	Enabled bool    `json:"enabled"`
 }
 type NodeStatusRes struct{}
 type NodeApproveReq struct {
 	g.Meta `path:"/nodes/approve" method:"post" tags:"Agent 管理" summary:"批准待审核 Agent 节点"`
-	Id     int64 `json:"id,string" v:"required#Agent 节点 ID 不能为空"`
+	Id     int64 `json:"id,string" v:"required#agent.node_id_required"`
 }
 type NodeApproveRes struct{}
 type NodeDrainReq struct {
 	g.Meta   `path:"/nodes/drain" method:"post" tags:"Agent 管理" summary:"排空或恢复 Agent 节点"`
-	Id       int64 `json:"id,string" v:"required#Agent 节点 ID 不能为空"`
+	Id       int64 `json:"id,string" v:"required#agent.node_id_required"`
 	Draining bool  `json:"draining"`
 }
 type NodeDrainRes struct{}
 type NodeDeleteReq struct {
 	g.Meta `path:"/nodes/delete" method:"post" tags:"Agent 管理" summary:"删除 Agent 节点" transaction:"service"`
-	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择 Agent 节点|单次批量操作最多支持100项"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#agent.node_required|common.batch_limit"`
 }
 type NodeDeleteRes struct{}

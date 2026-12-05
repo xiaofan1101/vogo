@@ -62,13 +62,13 @@ func (s *Service) ConfigurationEnrollmentTicket(ctx context.Context, configurati
 		return nil, err
 	}
 	if configurationID <= 0 {
-		return nil, adminInputError("Agent 配置 ID 无效")
+		return nil, adminInputError("agent.configuration_id_invalid")
 	}
 	if validityMinutes == 0 {
 		validityMinutes = defaultEnrollmentTicketMinutes
 	}
 	if validityMinutes < 1 || validityMinutes > maxEnrollmentTicketMinutes {
-		return nil, adminInputError("Agent 接入票据有效期必须为 1 到 43200 分钟")
+		return nil, adminInputError("agent.ticket_validity_out_of_range")
 	}
 	tenantID := tenantIDFromContext(ctx)
 	ticketID := utility.GenID()
@@ -85,7 +85,7 @@ func (s *Service) ConfigurationEnrollmentTicket(ctx context.Context, configurati
 			return scanErr
 		}
 		if configuration.Id == 0 {
-			return adminBusinessError("Agent 配置不存在或未启用")
+			return adminBusinessError("agent.configuration_unavailable")
 		}
 		if permissionErr := validateTrustedCredentialPermission(ctx, configuration.TrustedExecution); permissionErr != nil {
 			return permissionErr
@@ -101,7 +101,7 @@ func (s *Service) ConfigurationEnrollmentTicket(ctx context.Context, configurati
 			return scanErr
 		}
 		if environment.Id == 0 {
-			return adminBusinessError("Agent 运行环境不存在或未启用")
+			return adminBusinessError("agent.environment_unavailable")
 		}
 		settings, parseErr := jsonObject(configuration.Settings)
 		if parseErr != nil {
@@ -112,7 +112,7 @@ func (s *Service) ConfigurationEnrollmentTicket(ctx context.Context, configurati
 			return parseErr
 		}
 		if authorityID <= 0 {
-			return adminBusinessError("请先为 Agent 配置选择客户端证书 CA")
+			return adminBusinessError("agent.configuration_ca_missing")
 		}
 		var authority entity.AgentCertificateAuthority
 		if scanErr := normalizeOptionalScan(tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
@@ -122,7 +122,7 @@ func (s *Service) ConfigurationEnrollmentTicket(ctx context.Context, configurati
 			return scanErr
 		}
 		if authority.Id == 0 {
-			return adminBusinessError("客户端证书 CA 不存在或未启用")
+			return adminBusinessError("agent.client_ca_unavailable")
 		}
 		_, insertErr := tx.Model(dao.AgentEnrollmentTicket.Table()).Ctx(txCtx).Data(do.AgentEnrollmentTicket{
 			Id: ticketID, TenantId: tenantID, RuntimeEnvironmentId: configuration.RuntimeEnvironmentId,
@@ -144,7 +144,7 @@ func (s *Service) handleEnrollment(response http.ResponseWriter, request *http.R
 		return
 	}
 	if request.Header.Get("Origin") != "" {
-		writeEnrollmentError(response, publicAuthError("浏览器请求不允许接入 Agent"))
+		writeEnrollmentError(response, publicAuthError("agent.enrollment_browser_rejected"))
 		return
 	}
 	agentType := strings.TrimSpace(request.Header.Get("X-Agent-Type"))
@@ -153,12 +153,12 @@ func (s *Service) handleEnrollment(response http.ResponseWriter, request *http.R
 	tenantID := strings.TrimSpace(request.Header.Get("X-Agent-Tenant-ID"))
 	environment := strings.TrimSpace(request.Header.Get("X-Agent-Environment"))
 	if request.Header.Get("X-Agent-Protocol-Version") != agentmodel.ProtocolVersion {
-		writeEnrollmentError(response, publicInputError("Agent 协议版本不兼容，请升级 Agent"))
+		writeEnrollmentError(response, publicInputError("agent.protocol_incompatible"))
 		return
 	}
 	if agentType != agentmodel.AgentTypeTask || !safeEnvelopeIDPattern.MatchString(agentID) ||
 		!safeEnvelopeIDPattern.MatchString(machineID) || !safeEnvelopeIDPattern.MatchString(environment) || tenantID == "" {
-		writeEnrollmentError(response, publicInputError("Agent 接入身份无效"))
+		writeEnrollmentError(response, publicInputError("agent.enrollment_identity_invalid"))
 		return
 	}
 	bearer := parseBearerToken(request.Header.Get("Authorization"))
@@ -167,13 +167,13 @@ func (s *Service) handleEnrollment(response http.ResponseWriter, request *http.R
 	if !s.enrollmentLimiter.Allow(rateLimitSource(sourceIP), time.Now()) {
 		response.Header().Set("Retry-After", "60")
 		g.Log().Warningf(request.Context(), "Agent 接入触发来源限流 remote=%s", safeLogValue(sourceIP))
-		writeEnrollmentError(response, publicAdmissionError("Agent 接入请求过于频繁，请稍后重试"))
+		writeEnrollmentError(response, publicAdmissionError("agent.enrollment_too_frequent"))
 		return
 	}
 	// 网关为长连接不设整体 ReadTimeout，接入请求体必须在时限内读完，慢速发送的请求不能长期占用连接和处理协程。
 	if err := http.NewResponseController(response).SetReadDeadline(time.Now().Add(enrollmentBodyReadTimeout)); err != nil {
 		g.Log().Errorf(request.Context(), "Agent 接入请求无法设置读取时限 remote=%s error=%s", safeLogValue(sourceIP), agentManagerLogDetail(err))
-		writeEnrollmentError(response, publicAdmissionError("Agent 接入服务暂不可用，请稍后重试"))
+		writeEnrollmentError(response, publicAdmissionError("agent.enrollment_unavailable"))
 		return
 	}
 	request.Body = http.MaxBytesReader(response, request.Body, maxEnrollmentBodyBytes)
@@ -181,7 +181,7 @@ func (s *Service) handleEnrollment(response http.ResponseWriter, request *http.R
 	decoder.DisallowUnknownFields()
 	var input agentEnrollmentRequest
 	if err := decoder.Decode(&input); err != nil || ensureJSONEOF(decoder) != nil {
-		writeEnrollmentError(response, publicInputError("Agent 接入请求格式无效"))
+		writeEnrollmentError(response, publicInputError("agent.enrollment_request_invalid"))
 		return
 	}
 	input.SourceIP = sourceIP
@@ -199,7 +199,7 @@ func (s *Service) handleEnrollment(response http.ResponseWriter, request *http.R
 func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentCode, machineID, agentType, agentID string, input agentEnrollmentRequest) (*agentEnrollmentResult, error) {
 	if agentType != agentmodel.AgentTypeTask || !safeEnvelopeIDPattern.MatchString(agentID) ||
 		!safeEnvelopeIDPattern.MatchString(machineID) || !safeEnvironmentCodePattern.MatchString(environmentCode) || strings.TrimSpace(tenantID) == "" {
-		return nil, publicInputError("Agent 接入身份无效")
+		return nil, publicInputError("agent.enrollment_identity_invalid")
 	}
 	auth, err := s.resolveEnrollmentAuth(ctx, token, tenantID, environmentCode, machineID, agentType, agentID)
 	if err != nil {
@@ -207,7 +207,7 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 	}
 	input.Name = strings.TrimSpace(input.Name)
 	if len(input.Name) > 128 || len(input.CSRPEM) == 0 || len(input.CSRPEM) > maxCSRPEMBytes {
-		return nil, publicInputError("Agent 名称或 CSR 无效")
+		return nil, publicInputError("agent.enrollment_name_or_csr_invalid")
 	}
 	publicKey, err := parseEnrollmentCSR(input.CSRPEM, agentID)
 	if err != nil {
@@ -221,7 +221,7 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 		return nil, err
 	}
 	if tenant.Status != 1 {
-		return nil, publicAuthError("Agent 所属租户不存在或未启用")
+		return nil, publicAuthError("agent.enrollment_tenant_unavailable")
 	}
 	credential, err := jobcenter.GenerateCredential(jobcenter.AgentTokenPrefix)
 	if err != nil {
@@ -241,7 +241,7 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 			return scanErr
 		}
 		if environment.Id == 0 {
-			return publicAuthError("Agent 运行环境不存在或未启用")
+			return publicAuthError("agent.environment_unavailable")
 		}
 		var configuration entity.AgentConfiguration
 		configurationQuery := tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).
@@ -254,7 +254,7 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 			return scanErr
 		}
 		if configuration.Id == 0 {
-			return publicAuthError("Agent 配置不存在或未启用")
+			return publicAuthError("agent.configuration_unavailable")
 		}
 		settings, parseErr := jsonObject(configuration.Settings)
 		if parseErr != nil {
@@ -277,7 +277,7 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 			if ticket.Id == 0 || (!idempotent && ticket.Status != "issued") || ticket.ExpiresAt == nil ||
 				!ticket.ExpiresAt.After(gtime.Now()) || ticket.ExpiresAt.Unix() != auth.Ticket.ExpiresAt ||
 				!verifyEnrollmentTicketToken(token, ticket.TokenHash) {
-				return publicAuthError("Agent 接入票据无效、已过期或已被使用")
+				return publicAuthError("agent.ticket_unusable")
 			}
 			ticketAccepted = true
 		}
@@ -289,7 +289,7 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 		}
 		// 用过的票据只允许原节点重试接入（随后还要校验公钥一致）；原节点已删除时不能拿它新建节点。
 		if ticketAccepted && ticket.Status == "consumed" && node.Id == 0 {
-			return publicAuthError("Agent 接入票据无效、已过期或已被使用")
+			return publicAuthError("agent.ticket_unusable")
 		}
 		if !ticketAccepted && node.Id == 0 {
 			if _, lockErr := tx.ExecContext(txCtx, "SELECT pg_advisory_xact_lock(hashtext($1))", buildEnrollmentAdmissionLockKey(auth.TenantID)); lockErr != nil {
@@ -303,7 +303,7 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 				return scanErr
 			}
 			if len(pending) >= limit {
-				return publicAdmissionError("待审批 Agent 节点数量已达上限，请联系管理员处理后重试")
+				return publicAdmissionError("agent.pending_nodes_limit_reached")
 			}
 		}
 		var authority entity.AgentCertificateAuthority
@@ -313,7 +313,7 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 			return scanErr
 		}
 		if authority.Id == 0 {
-			return publicAuthError("客户端证书 CA 不存在或未启用")
+			return publicAuthError("agent.client_ca_unavailable")
 		}
 		caCertificate, _, parseErr := parseCACertificate(authority.CertificatePem)
 		if parseErr != nil {
@@ -368,13 +368,13 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 			}
 		} else {
 			if node.Status == "disabled" || node.Status == "revoked" {
-				return publicAuthError("Agent 节点已停用或撤销")
+				return publicAuthError("agent.node_disabled_or_revoked")
 			}
 			if node.MachineId != machineID {
-				return publicAuthError("Agent ID 已绑定到其他机器")
+				return publicAuthError("agent.agent_id_bound_elsewhere")
 			}
 			if auth.NodeID > 0 && auth.NodeID != node.Id {
-				return publicAuthError("Agent 节点凭证与接入身份不匹配")
+				return publicAuthError("agent.node_credential_mismatch")
 			}
 			if matchErr := ensureEnrollmentPublicKeyMatches(txCtx, tx, auth.TenantID, node.Id, publicKey); matchErr != nil {
 				return matchErr
@@ -481,7 +481,7 @@ func (s *Service) resolveEnrollmentAuth(ctx context.Context, token, tenantID, en
 			return enrollmentAuth{}, err
 		}
 		if claims.TenantID != result.TenantID {
-			return enrollmentAuth{}, publicAuthError("Agent 接入票据与租户不匹配")
+			return enrollmentAuth{}, publicAuthError("agent.ticket_tenant_mismatch")
 		}
 		result.ConfigurationID = claims.ConfigurationID
 		result.Ticket = &claims
@@ -493,7 +493,7 @@ func (s *Service) resolveEnrollmentAuth(ctx context.Context, token, tenantID, en
 	}
 	if identity.TenantId != result.TenantID || identity.EnvironmentCode != environmentCode ||
 		identity.MachineId != machineID || identity.AgentId != agentID || agentType != agentmodel.AgentTypeTask {
-		return enrollmentAuth{}, publicAuthError("Agent 节点凭证与接入身份不匹配")
+		return enrollmentAuth{}, publicAuthError("agent.node_credential_mismatch")
 	}
 	result.NodeID = identity.AgentRecordId
 	return result, nil
@@ -509,15 +509,15 @@ func initialEnrollmentStatus(ticketAccepted bool) (string, string) {
 func parseEnrollmentCSR(value, agentID string) (*ecdsa.PublicKey, error) {
 	block, rest := pem.Decode([]byte(strings.TrimSpace(value)))
 	if block == nil || block.Type != "CERTIFICATE REQUEST" || len(bytes.TrimSpace(rest)) != 0 {
-		return nil, publicInputError("Agent CSR 必须是单个 PEM 证书请求")
+		return nil, publicInputError("agent.csr_single_pem")
 	}
 	request, err := x509.ParseCertificateRequest(block.Bytes)
 	if err != nil || request.CheckSignature() != nil || strings.TrimSpace(request.Subject.CommonName) != agentID {
-		return nil, publicInputError("Agent CSR 无效或身份不匹配")
+		return nil, publicInputError("agent.csr_invalid")
 	}
 	publicKey, ok := request.PublicKey.(*ecdsa.PublicKey)
 	if !ok || publicKey.Curve != elliptic.P256() {
-		return nil, publicInputError("Agent CSR 仅支持 ECDSA P-256 公钥")
+		return nil, publicInputError("agent.csr_key_unsupported")
 	}
 	return publicKey, nil
 }
@@ -530,11 +530,11 @@ func ensureEnrollmentPublicKeyMatches(ctx context.Context, tx gdb.TX, tenantID s
 		return err
 	}
 	if certificate.Id == 0 {
-		return publicAuthError("Agent 节点证书状态无效，请删除节点后重新接入")
+		return publicAuthError("agent.node_certificate_state_invalid")
 	}
 	existing, err := parseSingleCertificate(certificate.CertificatePem)
 	if err != nil || !publicKeysEqual(existing.PublicKey, publicKey) {
-		return publicAuthError("Agent ID 已存在且客户端私钥不匹配")
+		return publicAuthError("agent.agent_id_key_mismatch")
 	}
 	return nil
 }

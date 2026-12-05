@@ -24,6 +24,8 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/outboundhttp"
@@ -68,7 +70,7 @@ type AttachmentObjectLocator struct {
 
 func encodeLocalAttachmentDownloadToken(key []byte, tenantID string, attachmentID, expiresAt int64, disposition string) (string, error) {
 	if len(key) == 0 || validateAttachmentTenantSegment(tenantID) != nil || attachmentID <= 0 || expiresAt <= 0 {
-		return "", gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "附件下载凭证参数无效")
+		return "", inputerror.New(consts.CodeParamInvalid, "attachment.download_token_params_invalid")
 	}
 	payload, err := json.Marshal(localAttachmentDownloadTokenPayload{
 		Version:      localAttachmentDownloadTokenVersion,
@@ -122,7 +124,7 @@ func decodeLocalAttachmentDownloadToken(key []byte, token string, now time.Time)
 }
 
 func attachmentDownloadDeniedError() error {
-	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "附件下载凭证无效或已过期")
+	return inputerror.New(consts.CodeNoPermission, "attachment.download_token_expired")
 }
 
 func buildLocalAttachmentDownloadURL(ctx context.Context, tenantID string, attachmentID, expiresAt int64, disposition string) (string, error) {
@@ -224,7 +226,7 @@ func ResolveLocalAttachmentDownloadPath(path, uploadRoot, tenantID string) (stri
 		return "", err
 	}
 	if filepath.Dir(rootPath) == rootPath {
-		return "", gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "本地附件存储目录不能是文件系统根目录")
+		return "", inputerror.New(consts.CodeParamInvalid, "storage.local_root_forbidden")
 	}
 	tenantRoot, err := canonicalAttachmentPath(filepath.Join(rootPath, tenantID))
 	if err != nil {
@@ -245,7 +247,7 @@ func ResolveLocalAttachmentDownloadPath(path, uploadRoot, tenantID string) (stri
 		return "", err
 	}
 	if !info.Mode().IsRegular() {
-		return "", gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "附件不是普通文件")
+		return "", inputerror.New(consts.CodeParamInvalid, "attachment.not_regular_file")
 	}
 	return targetPath, nil
 }
@@ -256,7 +258,7 @@ func ensureAttachmentPathInsideRoot(targetPath, rootPath string) error {
 		return err
 	}
 	if relativePath == "." || relativePath == ".." || strings.HasPrefix(relativePath, ".."+string(filepath.Separator)) {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "本地附件路径超出租户存储目录")
+		return inputerror.New(consts.CodeParamInvalid, "attachment.local_path_outside_tenant")
 	}
 	return nil
 }
@@ -273,7 +275,7 @@ func encodeAttachmentObjectLocator(locator AttachmentObjectLocator) (string, err
 		return "", err
 	}
 	if len(encoded) > attachmentLocatorMaxBytes {
-		return "", gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "附件存储定位快照过大")
+		return "", inputerror.New(consts.CodeParamInvalid, "attachment.locator_too_large")
 	}
 	return string(encoded), nil
 }
@@ -300,19 +302,19 @@ func decodeAttachmentObjectLocator(raw string) (AttachmentObjectLocator, error) 
 func validateAttachmentObjectLocator(locator AttachmentObjectLocator) error {
 	driver := strings.ToLower(strings.TrimSpace(locator.Driver))
 	if locator.Version != attachmentLocatorVersion || strings.TrimSpace(locator.Path) == "" {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "附件存储定位快照无效")
+		return inputerror.New(consts.CodeParamInvalid, "attachment.locator_invalid")
 	}
 	switch driver {
 	case "local":
 		if strings.TrimSpace(locator.LocalRoot) == "" {
-			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "本地附件定位快照无效")
+			return inputerror.New(consts.CodeParamInvalid, "attachment.local_locator_invalid")
 		}
 	case "s3", "minio", "oss":
 		if strings.TrimSpace(locator.Endpoint) == "" || strings.TrimSpace(locator.Bucket) == "" || strings.TrimSpace(locator.CredentialRef) == "" {
-			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "对象存储定位快照无效")
+			return inputerror.New(consts.CodeParamInvalid, "attachment.object_locator_invalid")
 		}
 	default:
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "未知的存储驱动")
+		return inputerror.New(consts.CodeParamInvalid, "storage.driver_unknown")
 	}
 	return nil
 }
@@ -324,10 +326,11 @@ func attachmentLocatorMatchesObject(locator AttachmentObjectLocator, driver, pat
 func AttachmentLocatorFromSnapshot(rawLocator, driver, path string) (AttachmentObjectLocator, error) {
 	locator, err := decodeAttachmentObjectLocator(strings.TrimSpace(rawLocator))
 	if err != nil {
-		return AttachmentObjectLocator{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", err), "附件存储定位快照损坏")
+		return AttachmentObjectLocator{}, gerror.WrapCode(gcode.New(consts.CodeParamInvalid, "attachment.locator_corrupted", nil), err,
+			i18n.Text(i18n.Default, "attachment.locator_corrupted", nil))
 	}
 	if !attachmentLocatorMatchesObject(locator, driver, path) {
-		return AttachmentObjectLocator{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "附件存储定位快照与元数据不一致")
+		return AttachmentObjectLocator{}, inputerror.New(consts.CodeParamInvalid, "attachment.locator_mismatch")
 	}
 	return locator, nil
 }
@@ -342,7 +345,7 @@ func buildAttachmentPresignedURLFromLocator(locator AttachmentObjectLocator, cre
 	case "oss":
 		return buildOssPresignedGetURLWithResponse(locator.Endpoint, locator.Bucket, locator.Path, creds.AccessKey, creds.SecretKey, response, expires, now)
 	default:
-		return "", gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "本地附件必须使用服务端短期下载凭证")
+		return "", inputerror.New(consts.CodeParamInvalid, "attachment.local_requires_token")
 	}
 }
 
@@ -357,7 +360,7 @@ func ResolveStorageCredentials(ctx context.Context, locator AttachmentObjectLoca
 func resolveStorageCredentials(ctx context.Context, locator AttachmentObjectLocator) (s3Credentials, error) {
 	id, ok := storageConfigIdFromRef(locator.CredentialRef)
 	if !ok {
-		return s3Credentials{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "附件存储配置无效")
+		return s3Credentials{}, inputerror.New(consts.CodeParamInvalid, "attachment.storage_config_invalid")
 	}
 	config, err := loadStorageConfig(ctx, id)
 	if err != nil {
@@ -373,7 +376,7 @@ func credentialsForStorage(ctx context.Context, config storageConfig) (s3Credent
 		return resolveS3CredentialsFallback(ctx, config.Id, s3Credentials{AccessKey: config.AccessKey, SecretKey: config.SecretKey})
 	case "oss":
 		if config.AccessKey == "" || config.SecretKey == "" {
-			return s3Credentials{}, gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "OSS 凭证配置不完整")
+			return s3Credentials{}, inputerror.New(consts.CodeParamMissing, "storage.oss_credentials_incomplete")
 		}
 		return s3Credentials{AccessKey: config.AccessKey, SecretKey: config.SecretKey}, nil
 	default:
@@ -396,7 +399,7 @@ func ensureTenantObjectKey(key, tenantID string) error {
 	if tenantID == "" || len(segments) < 2 || segments[0] != tenantID || slices.ContainsFunc(segments, func(segment string) bool {
 		return segment == "" || segment == "." || segment == ".."
 	}) {
-		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "附件对象不属于当前租户，拒绝删除")
+		return inputerror.New(consts.CodeNoPermission, "attachment.object_not_owned")
 	}
 	return nil
 }
@@ -430,7 +433,7 @@ func deleteAttachmentObjectByLocatorOutsideTransaction(ctx context.Context, tena
 		}
 		return executeOssDelete(ctx, locator.Endpoint, locator.Bucket, locator.Path, creds.AccessKey, creds.SecretKey)
 	default:
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "未知的存储驱动")
+		return inputerror.New(consts.CodeParamInvalid, "storage.driver_unknown")
 	}
 }
 

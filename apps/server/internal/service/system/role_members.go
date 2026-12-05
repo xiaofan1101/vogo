@@ -167,7 +167,7 @@ func ensureRoleNoLongerEffectiveTx(ctx context.Context, tx gdb.TX, tenantId stri
 		return err
 	}
 	if count > 0 {
-		return inputerror.Invalid("该用户的角色由身份源映射授予，请在身份源映射中调整")
+		return inputerror.Invalid("role.member_from_identity_mapping")
 	}
 	return nil
 }

@@ -7,10 +7,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
-
 	"vogo/internal/consts"
+	"vogo/internal/inputerror"
 )
 
 // 后台手工确认收款登记的凭证：凭证号写入支付流水的渠道交易号（provider_trade_no，varchar(128)），
@@ -33,14 +31,14 @@ type manualPaymentConfirmation struct {
 func normalizeManualPaymentVoucher(voucherNo, remark string) (string, string, error) {
 	voucherNo = strings.TrimSpace(voucherNo)
 	if voucherNo == "" {
-		return "", "", gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "收款凭证号不能为空")
+		return "", "", inputerror.New(consts.CodeParamMissing, "commerce.voucher_no_required")
 	}
 	if utf8.RuneCountInString(voucherNo) > paymentVoucherMaxRunes {
-		return "", "", commerceInputError("收款凭证号不能超过128个字符")
+		return "", "", commerceInputError("commerce.voucher_no_too_long")
 	}
 	remark = strings.TrimSpace(remark)
 	if utf8.RuneCountInString(remark) > paymentRemarkMaxRunes {
-		return "", "", commerceInputError("收款备注不能超过500个字符")
+		return "", "", commerceInputError("commerce.payment_remark_too_long")
 	}
 	return voucherNo, remark, nil
 }

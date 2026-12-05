@@ -1,0 +1,14 @@
+{
+  "gallery.content_mismatch": "图片内容与扩展名不符，请上传真实的 jpg、png、webp 或 gif 图片",
+  "gallery.delete_required": "请选择要删除的图片",
+  "gallery.image_required": "请选择图片",
+  "gallery.name_required": "图片名称不能为空",
+  "gallery.name_too_long": "图片名称不能超过64个字符",
+  "gallery.not_editable": "图片不存在或是平台内置图片，不能修改",
+  "gallery.some_not_editable": "部分图片不存在或是平台内置图片，请刷新后重试",
+  "gallery.sort_out_of_range": "排序必须在 0 到 9999 之间",
+  "gallery.source_invalid": "图片来源无效",
+  "gallery.too_large": "图库图片不能超过 50 MB",
+  "gallery.type_unsupported": "图库只支持 jpg、png、webp、gif 图片",
+  "gallery.upload_required": "请选择要上传的图片"
+}

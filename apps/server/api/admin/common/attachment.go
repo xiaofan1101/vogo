@@ -8,15 +8,15 @@ import (
 // AttachmentListReq 附件列表请求
 type AttachmentListReq struct {
 	g.Meta   `path:"/list" method:"get" tags:"文件管理" summary:"获取附件列表" transaction:"service"`
-	Page     int    `json:"page" d:"1" v:"min:1"`
-	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	Name     string `json:"name" v:"max-length:255#文件名不能超过255个字符"`
-	Ext      string `json:"ext" v:"max-length:32#文件后缀不能超过32个字符"`
-	Driver   string `json:"driver" v:"max-length:32#存储驱动不能超过32个字符"`
+	Page     int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
+	Name     string `json:"name" v:"max-length:255#attachment.name_too_long"`
+	Ext      string `json:"ext" v:"max-length:32#attachment.ext_too_long"`
+	Driver   string `json:"driver" v:"max-length:32#attachment.driver_too_long"`
 	// Uploader 按上传人用户名或姓名筛选；CreatedFrom、CreatedTo 按上传时间筛选。
-	Uploader    string `json:"uploader" v:"max-length:64#上传人不能超过64个字符"`
-	CreatedFrom string `json:"createdFrom" v:"max-length:40#上传开始时间格式无效"`
-	CreatedTo   string `json:"createdTo" v:"max-length:40#上传结束时间格式无效"`
+	Uploader    string `json:"uploader" v:"max-length:64#attachment.uploader_too_long"`
+	CreatedFrom string `json:"createdFrom" v:"max-length:40#common.created_from_invalid"`
+	CreatedTo   string `json:"createdTo" v:"max-length:40#common.created_to_invalid"`
 }
 
 // AttachmentListRes 附件列表响应
@@ -43,9 +43,9 @@ type AttachmentUsageRes struct {
 // AttachmentSignUrlReq 附件临时访问地址请求
 type AttachmentSignUrlReq struct {
 	g.Meta `path:"/sign-url" method:"get" tags:"文件管理" summary:"获取附件临时访问地址" transaction:"service"`
-	Id     int64 `json:"id" v:"required#附件ID不能为空"`
+	Id     int64 `json:"id" v:"required#attachment.id_required"`
 	// Disposition 为 inline 时预览图片和 PDF，其余类型及 attachment 下载并保留原文件名。
-	Disposition string `json:"disposition" d:"attachment" v:"in:inline,attachment#打开方式无效"`
+	Disposition string `json:"disposition" d:"attachment" v:"in:inline,attachment#attachment.disposition_invalid"`
 }
 
 // AttachmentSignUrlRes 附件临时访问地址响应
@@ -75,7 +75,7 @@ type AttachmentItem struct {
 // AttachmentReferencesReq 查看附件被哪些业务记录引用
 type AttachmentReferencesReq struct {
 	g.Meta `path:"/references" method:"get" tags:"文件管理" summary:"查看附件引用"`
-	Id     int64 `json:"id" v:"required#附件ID不能为空"`
+	Id     int64 `json:"id" v:"required#attachment.id_required"`
 }
 
 // AttachmentReference 一类引用附件的业务记录，recordIds 最多列出前 20 条
@@ -94,7 +94,7 @@ type AttachmentReferencesRes struct {
 // AttachmentDeleteReq 附件删除请求
 type AttachmentDeleteReq struct {
 	g.Meta `path:"/delete" method:"post" tags:"文件管理" summary:"删除附件"`
-	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择要删除的附件|单次批量操作最多支持 100 项"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#attachment.delete_required|common.batch_limit"`
 }
 
 // AttachmentDeleteRes 附件删除响应
@@ -103,8 +103,8 @@ type AttachmentDeleteRes struct{}
 // AttachmentRenameReq 重命名附件请求；只改下载时使用的文件名，后缀不能改
 type AttachmentRenameReq struct {
 	g.Meta `path:"/rename" method:"post" tags:"文件管理" summary:"重命名附件"`
-	Id     int64  `json:"id" v:"required#附件ID不能为空"`
-	Name   string `json:"name" v:"required|max-length:255#文件名不能为空|文件名最长 255 个字符"`
+	Id     int64  `json:"id" v:"required#attachment.id_required"`
+	Name   string `json:"name" v:"required|max-length:255#attachment.name_required|attachment.name_too_long"`
 }
 
 // AttachmentRenameRes 重命名附件响应
@@ -113,7 +113,7 @@ type AttachmentRenameRes struct{}
 // AttachmentDownloadReq 打包下载附件请求，响应为 zip 文件
 type AttachmentDownloadReq struct {
 	g.Meta `path:"/download" method:"get" tags:"文件管理" summary:"打包下载附件" transaction:"service"`
-	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择要下载的文件|单次批量操作最多支持 100 项"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#attachment.download_required|common.batch_limit"`
 }
 
 // AttachmentDownloadRes 打包下载附件响应
@@ -122,7 +122,7 @@ type AttachmentDownloadRes struct{}
 // AttachmentUploadReq 附件上传请求
 type AttachmentUploadReq struct {
 	g.Meta `path:"/upload" method:"post" tags:"文件管理" summary:"上传附件" transaction:"service"`
-	File   *ghttp.UploadFile `json:"file" type:"file" v:"required#请选择要上传的文件" dc:"上传文件；存储驱动和对象路径由服务端配置生成"`
+	File   *ghttp.UploadFile `json:"file" type:"file" v:"required#upload.file_required" dc:"上传文件；存储驱动和对象路径由服务端配置生成"`
 }
 
 // AttachmentUploadRes 附件上传响应

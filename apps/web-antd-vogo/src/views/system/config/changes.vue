@@ -5,7 +5,6 @@ import { type ConfigApi, getConfigChangesApi } from '#/api/system/config';
 import { $t } from '#/locales';
 
 import { configChangeValue } from './config-change-value';
-import { configLabel } from './config-labels';
 
 defineOptions({ name: 'ConfigChanges' });
 
@@ -19,7 +18,7 @@ const key = ref<string>();
 const pagination = reactive({ current: 1, pageSize: PAGE_SIZE, total: 0 });
 
 const keyOptions = computed(() =>
-  props.settings.map((item) => ({ label: configLabel(item.key, item.name), value: item.key })),
+  props.settings.map((item) => ({ label: item.name, value: item.key })),
 );
 const columns = computed(() => [
   { key: 'name', title: $t('system.texts.configItem'), width: 200 },
@@ -89,7 +88,7 @@ watch(open, (value) => {
       @change="handleTableChange"
     >
       <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'name'">{{ configLabel(record.key, record.name) }}</template>
+        <template v-if="column.key === 'name'">{{ record.name }}</template>
         <template v-else-if="column.key === 'oldValue' || column.key === 'newValue'">
           <!-- 协议正文可能有几万字，表格里只显示开头几行。 -->
           <span class="config-change-value">

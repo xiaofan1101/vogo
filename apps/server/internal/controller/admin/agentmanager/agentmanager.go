@@ -5,12 +5,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
 	adminapi "vogo/api/admin/agentmanager"
 	"vogo/internal/consts"
+	"vogo/internal/inputerror"
 	agentmodel "vogo/internal/model/agentmanager"
 	agentmanagerService "vogo/internal/service/agentmanager"
 )
@@ -65,5 +64,5 @@ func formatTime(value time.Time) string {
 }
 
 func missingTenantContextError() error {
-	return gerror.NewCode(gcode.New(consts.CodeInvalidToken, "", nil), "租户上下文缺失")
+	return inputerror.New(consts.CodeInvalidToken, "agent.tenant_context_missing")
 }

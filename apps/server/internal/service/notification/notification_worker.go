@@ -135,7 +135,7 @@ func claimNotificationDeliveryTx(ctx context.Context, tx gdb.TX, tenant string) 
 		if updateErr != nil {
 			return row, updateErr
 		}
-		if err := dbmodel.RequireSingleRow(result, "通知领取状态已变化"); err != nil {
+		if err := dbmodel.RequireSingleRow(result, "notification.claim_changed"); err != nil {
 			return row, err
 		}
 		row.Id = 0
@@ -146,7 +146,7 @@ func claimNotificationDeliveryTx(ctx context.Context, tx gdb.TX, tenant string) 
 	if err != nil {
 		return row, err
 	}
-	return row, dbmodel.RequireSingleRow(result, "通知领取状态已变化")
+	return row, dbmodel.RequireSingleRow(result, "notification.claim_changed")
 }
 func (s *sNotificationCenter) processOne(ctx context.Context, tenant string, sender notificationDeliverySender) (bool, error) {
 	if gdb.TXFromCtx(ctx, g.DB().GetGroup()) != nil {
@@ -201,7 +201,7 @@ func (s *sNotificationCenter) processOne(ctx context.Context, tenant string, sen
 		if err != nil {
 			return err
 		}
-		return dbmodel.RequireSingleRow(result, "投递已超时，结果需人工核对")
+		return dbmodel.RequireSingleRow(result, "notification.delivery_timed_out")
 	})
 	return true, err
 }

@@ -1,7 +1,6 @@
 package member
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/gogf/gf/v2/os/gtime"
@@ -20,12 +19,12 @@ func TestAcceptMemberLegalConsentRequiresTheCurrentVersions(t *testing.T) {
 		consent memberLegalConsent
 		code    string
 	}{
-		{name: "not agreed", consent: memberLegalConsent{TermsVersion: docs.UserAgreement.Version, PrivacyVersion: docs.PrivacyPolicy.Version}, code: "legal_consent_required"},
-		{name: "missing privacy version", consent: memberLegalConsent{Agreed: true, TermsVersion: docs.UserAgreement.Version}, code: "legal_consent_required"},
-		{name: "outdated agreement", consent: memberLegalConsent{Agreed: true, TermsVersion: "2026-12-03T07:59:59Z", PrivacyVersion: docs.PrivacyPolicy.Version}, code: "legal_version_outdated"},
-		{name: "outdated policy", consent: memberLegalConsent{Agreed: true, TermsVersion: docs.UserAgreement.Version, PrivacyVersion: "2026-11-30T00:00:00Z"}, code: "legal_version_outdated"},
+		{name: "not agreed", consent: memberLegalConsent{TermsVersion: docs.UserAgreement.Version, PrivacyVersion: docs.PrivacyPolicy.Version}, code: "member_auth.legal_consent_required"},
+		{name: "missing privacy version", consent: memberLegalConsent{Agreed: true, TermsVersion: docs.UserAgreement.Version}, code: "member_auth.legal_consent_required"},
+		{name: "outdated agreement", consent: memberLegalConsent{Agreed: true, TermsVersion: "2026-12-03T07:59:59Z", PrivacyVersion: docs.PrivacyPolicy.Version}, code: "member_auth.legal_version_outdated"},
+		{name: "outdated policy", consent: memberLegalConsent{Agreed: true, TermsVersion: docs.UserAgreement.Version, PrivacyVersion: "2026-11-30T00:00:00Z"}, code: "member_auth.legal_version_outdated"},
 	} {
-		if got, err := acceptMemberLegalConsent(tc.consent, docs, now); err == nil || !strings.Contains(err.Error(), tc.code) || got != (memberLegalAcceptance{}) {
+		if got, err := acceptMemberLegalConsent(tc.consent, docs, now); !hasErrorKey(err, tc.code) || got != (memberLegalAcceptance{}) {
 			t.Fatalf("%s: want %s without an acceptance, got %+v %v", tc.name, tc.code, got, err)
 		}
 	}

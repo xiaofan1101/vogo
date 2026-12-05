@@ -2,10 +2,8 @@ package system
 
 import (
 	"context"
-	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/util/gconv"
 
@@ -49,6 +47,9 @@ func intersectsInt64s(values, targets []int64) bool {
 	return false
 }
 
+// builtinAdminManageOnlyKey 是只有内置管理员能管理管理员账号或角色的提示编码，ensureAccountWithinActorScopeTx 据此原样返回。
+const builtinAdminManageOnlyKey = "role.builtin_admin_manage_only"
+
 // ensureBuiltinAdminRolesManageableTx 涉及平台管理员或租户管理员角色时，操作人必须持有生效的内置管理员角色。
 func ensureBuiltinAdminRolesManageableTx(ctx context.Context, tx gdb.TX, tenantId string, actorId int64, roleIds []int64) error {
 	if len(roleIds) == 0 {
@@ -72,7 +73,7 @@ func ensureBuiltinAdminRolesManageableTx(ctx context.Context, tx gdb.TX, tenantI
 	if intersectsInt64s(actorRoles, adminRoles) {
 		return nil
 	}
-	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "只有内置管理员可以管理管理员账号或管理员角色")
+	return inputerror.New(consts.CodeNoPermission, builtinAdminManageOnlyKey)
 }
 
 // ensureOwnAdminRoleKeptTx 不能移除自己最后一个内置管理员角色：租户里没有平台超级管理员兜底，
@@ -86,7 +87,7 @@ func ensureOwnAdminRoleKeptTx(ctx context.Context, tx gdb.TX, tenantId string, t
 		return err
 	}
 	if intersectsInt64s(current, adminRoles) && !intersectsInt64s(next, adminRoles) {
-		return inputerror.Invalid("不能移除自己的管理员角色")
+		return inputerror.Invalid("role.own_admin_role_removal_denied")
 	}
 	return nil
 }
@@ -139,7 +140,7 @@ func (g tenantAdminGuard) ensureRemainTx(ctx context.Context, tx gdb.TX) error {
 		return err
 	}
 	if (g.before.effective > 0 && after.effective == 0) || (g.before.lasting > 0 && after.lasting == 0) {
-		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "租户必须至少保留一个有效的管理员账号")
+		return inputerror.New(consts.CodeNoPermission, "user.tenant_admin_keep_one")
 	}
 	return nil
 }
@@ -177,7 +178,7 @@ func ensureOwnDeptChangeAllowedTx(ctx context.Context, tx gdb.TX, targetId int64
 	if err != nil || scope.Scope == DataScopeAll {
 		return err
 	}
-	return inputerror.Invalid("数据范围不是全部数据时不能修改自己的部门")
+	return inputerror.Invalid("user.own_dept_change_denied")
 }
 
 // ensureAccountManageableTx 管理已有账号前检查目标不是操作人无权管理的内置管理员；数据范围由调用方检查。
@@ -222,10 +223,10 @@ func ensureAccountWithinActorScopeTx(ctx context.Context, tx gdb.TX, tenantId st
 	if err == nil || gerror.Code(err).Code() != consts.CodeNoPermission {
 		return err
 	}
-	if strings.Contains(err.Error(), "管理员") {
+	if message, ok := inputerror.Message(err); ok && message.Key == builtinAdminManageOnlyKey {
 		return err
 	}
-	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "该账号的权限超出你的权限范围，不能管理")
+	return inputerror.New(consts.CodeNoPermission, "user.beyond_actor_scope")
 }
 
 // ensureUserExistsTx 只确认账号在当前租户存在，不暴露其他信息。
@@ -235,7 +236,7 @@ func ensureUserExistsTx(ctx context.Context, tx gdb.TX, tenantId string, userId 
 		return err
 	}
 	if value.Int64() == 0 {
-		return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
+		return inputerror.New(consts.CodeUserNotFound, "user.not_found")
 	}
 	return nil
 }
@@ -264,7 +265,7 @@ func ensureMenusGrantableTx(ctx context.Context, tx gdb.TX, tenantId string, men
 	if err != nil || len(missing) == 0 {
 		return err
 	}
-	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "不能授予自己没有的菜单或按钮权限")
+	return inputerror.New(consts.CodeNoPermission, "menu.grant_beyond_own")
 }
 
 // ensureMenusManageableTx 删除、启停、移动、改类型或改标识会改变所有持有这些菜单的角色：持有者失去菜单后可能落进操作人的
@@ -282,7 +283,7 @@ func ensureMenusManageableTx(ctx context.Context, tx gdb.TX, tenantId string, me
 	}
 	for _, menuId := range missing {
 		if !exempt[menuId] {
-			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "不能删除、启停或修改自己没有的菜单或按钮")
+			return inputerror.New(consts.CodeNoPermission, "menu.change_beyond_own")
 		}
 	}
 	return nil
@@ -335,7 +336,7 @@ func ensureAuthCodeGrantableTx(ctx context.Context, tx gdb.TX, tenantId, authCod
 	if err != nil || allowed {
 		return err
 	}
-	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "不能把权限标识改成自己没有的权限")
+	return inputerror.New(consts.CodeNoPermission, "menu.auth_code_beyond_own")
 }
 
 // roleMenuIdsTx 读取角色当前的菜单。

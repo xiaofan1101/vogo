@@ -5,7 +5,7 @@ import "github.com/gogf/gf/v2/frame/g"
 // TenantAdminListReq 列出平台可以为其重置密码的租户管理员。
 type TenantAdminListReq struct {
 	g.Meta   `path:"/admins" method:"get" tags:"租户管理" summary:"列出租户管理员" transaction:"service"`
-	TenantId string `json:"tenantId" v:"required|max-length:32#租户ID不能为空|租户ID不能超过32个字符"`
+	TenantId string `json:"tenantId" v:"required|max-length:32#common.tenant_id_required|common.tenant_id_too_long"`
 }
 
 // TenantAdminItem 是一个可重置密码的租户用户。
@@ -26,8 +26,8 @@ type TenantAdminListRes struct {
 // TenantAdminPasswordResetReq 为租户管理员生成临时密码。
 type TenantAdminPasswordResetReq struct {
 	g.Meta   `path:"/admin-password/reset" method:"post" tags:"租户管理" summary:"重置租户管理员密码" transaction:"service"`
-	TenantId string `json:"tenantId" v:"required|max-length:32#租户ID不能为空|租户ID不能超过32个字符"`
-	UserId   int64  `json:"userId,string" v:"required|min:1#请选择用户|请选择用户"`
+	TenantId string `json:"tenantId" v:"required|max-length:32#common.tenant_id_required|common.tenant_id_too_long"`
+	UserId   int64  `json:"userId,string" v:"required|min:1#tenant.user_required|tenant.user_required"`
 	// ClearIpAllowlist 同时清空租户的后台登录 IP 白名单：租户名单设错、管理员换了网络进不了后台时用。
 	ClearIpAllowlist bool `json:"clearIpAllowlist" dc:"同时清空租户的后台登录 IP 白名单"`
 }

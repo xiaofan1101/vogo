@@ -151,14 +151,14 @@ func galleryAttachmentIDs(rows []galleryRow) []int64 {
 // validateGalleryImageFile 只接受 50 MB 以内的 jpg、png、webp、gif，扩展名与文件内容必须一致；动态 webp、gif 会在锁屏上播放。
 func validateGalleryImageFile(file *multipart.FileHeader) error {
 	if file == nil {
-		return inputerror.Invalid("请选择要上传的图片")
+		return inputerror.Invalid("gallery.upload_required")
 	}
 	want, ok := galleryImageTypes[strings.ToLower(filepath.Ext(file.Filename))]
 	if !ok {
-		return inputerror.Invalid("图库只支持 jpg、png、webp、gif 图片")
+		return inputerror.Invalid("gallery.type_unsupported")
 	}
 	if file.Size <= 0 || file.Size > galleryImageMaxBytes {
-		return inputerror.Invalid("图库图片不能超过 50 MB")
+		return inputerror.Invalid("gallery.too_large")
 	}
 	reader, err := file.Open()
 	if err != nil {
@@ -171,7 +171,7 @@ func validateGalleryImageFile(file *multipart.FileHeader) error {
 		return err
 	}
 	if http.DetectContentType(head[:n]) != want {
-		return inputerror.Invalid("图片内容与扩展名不符，请上传真实的 jpg、png、webp 或 gif 图片")
+		return inputerror.Invalid("gallery.content_mismatch")
 	}
 	return nil
 }
@@ -205,7 +205,7 @@ func (s *sGallery) Update(ctx context.Context, in *model.GalleryUpdateInput) err
 			Where(do.SysGalleryImage{Id: in.Id, TenantId: tenant}).
 			Data(do.SysGalleryImage{Name: strings.TrimSpace(in.Name), Sort: in.Sort, Status: in.Status, UpdatedBy: bizctx.UserID(ctx)}).
 			Update()
-		return requireAllRowsAffected(result, err, 1, "图片不存在或是平台内置图片，不能修改")
+		return requireAllRowsAffected(result, err, 1, "gallery.not_editable")
 	})
 }
 
@@ -218,7 +218,7 @@ func (s *sGallery) Delete(ctx context.Context, ids []int64) error {
 	tenant := bizctx.TenantIDOrDefault(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		result, err := dao.SysGalleryImage.Ctx(ctx).TX(tx).Where(do.SysGalleryImage{TenantId: tenant}).WhereIn("id", ids).Delete()
-		return requireAllRowsAffected(result, err, len(ids), "部分图片不存在或是平台内置图片，请刷新后重试")
+		return requireAllRowsAffected(result, err, len(ids), "gallery.some_not_editable")
 	})
 }
 

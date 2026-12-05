@@ -15,6 +15,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/listfilter"
 	"vogo/internal/model"
@@ -37,7 +38,7 @@ func lockNotificationTenantTx(ctx context.Context, tx gdb.TX, tenant string) err
 		return err
 	}
 	if row.IsEmpty() {
-		return inputerror.Invalid("租户不存在")
+		return inputerror.Invalid("tenant.not_found")
 	}
 	return nil
 }
@@ -93,7 +94,7 @@ func validateNoticeExternalSettingsTx(ctx context.Context, tx gdb.TX, tenant str
 			return err
 		}
 		if row.Id == 0 || row.Status != 1 {
-			return inputerror.Invalid("请先配置并启用通知渠道：" + channel)
+			return inputerror.Invalid("notification.channel_setup_required", i18n.Params{"channel": channel})
 		}
 		if channel == "sms" {
 			var template entity.SmsTemplate
@@ -101,7 +102,7 @@ func validateNoticeExternalSettingsTx(ctx context.Context, tx gdb.TX, tenant str
 				return err
 			}
 			if template.Id == 0 {
-				return inputerror.Invalid("请选择当前租户有效的短信模板")
+				return inputerror.Invalid("notification.sms_template_required")
 			}
 			if _, _, err := smsservice.RenderSmsTemplate(template.Content, settings.SMSVariables); err != nil {
 				return err
@@ -143,7 +144,7 @@ func enqueueNoticeDeliveriesTx(ctx context.Context, tx gdb.TX, tenant string, no
 			return err
 		}
 		if err := notification.ValidateBotContent(channel, notice.Title, notice.Content); err != nil {
-			return inputerror.Invalid(err.Error())
+			return err
 		}
 		id := utility.GenID()
 		// Pin the destination and credentials to the publication; later configuration
@@ -164,7 +165,7 @@ func enqueueNoticeDeliveriesTx(ctx context.Context, tx gdb.TX, tenant string, no
 			return err
 		}
 		if user.Id == 0 {
-			return inputerror.Invalid("收件用户已失效")
+			return inputerror.Invalid("notification.recipient_inactive")
 		}
 		for _, channel := range settings.Channels {
 			if channel == "inbox" || notification.IsSharedChannel(channel) {
@@ -264,7 +265,7 @@ func (s *sNotificationCenter) Retry(ctx context.Context, id int64) error {
 			return err
 		}
 		if row.Id == 0 || !notificationRetryAllowed(row.Status) {
-			return inputerror.Invalid("只允许重试明确失败的投递；结果待确认不能重复发送")
+			return inputerror.Invalid("notification.retry_only_failed")
 		}
 		if err := validateNotificationDeliveryParentTx(ctx, tx, row); err != nil {
 			return err
@@ -274,7 +275,7 @@ func (s *sNotificationCenter) Retry(ctx context.Context, id int64) error {
 			if err != nil {
 				return err
 			}
-			return dbmodel.RequireSingleRow(result, "投递状态已变化")
+			return dbmodel.RequireSingleRow(result, "notification.delivery_changed")
 		}
 		user, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: row.UserId, Status: 1}).Fields("email,phone").One()
 		if err != nil {
@@ -293,7 +294,7 @@ func (s *sNotificationCenter) Retry(ctx context.Context, id int64) error {
 			receiver = user["phone"].String()
 		}
 		if receiver == "" {
-			return inputerror.Invalid("请先补齐接收用户的邮箱或手机号")
+			return inputerror.Invalid("notification.recipient_address_missing")
 		}
 		// Correct a missing/invalid address before an attempt. Already attempted deliveries
 		// keep their original payload to preserve provider idempotency.
@@ -312,20 +313,20 @@ func (s *sNotificationCenter) Retry(ctx context.Context, id int64) error {
 		if err != nil {
 			return err
 		}
-		return dbmodel.RequireSingleRow(result, "投递状态已变化")
+		return dbmodel.RequireSingleRow(result, "notification.delivery_changed")
 	})
 }
 func validateNotificationDeliveryParentTx(ctx context.Context, tx gdb.TX, row entity.NotificationDelivery) error {
 	if err := systemservice.ActiveManagedAPITenantTx(ctx, tx, row.TenantId); err != nil {
 		if gerror.Code(err).Code() == consts.CodeNoPermission {
-			return inputerror.Invalid("租户当前不可投递")
+			return inputerror.Invalid("notification.tenant_unavailable")
 		}
 		return err
 	}
 	parents := []*gdb.Model{dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{TenantId: row.TenantId, Id: row.NoticeId, Status: 1})}
 	if notification.IsSharedChannel(row.Channel) {
 		if row.UserId != 0 {
-			return inputerror.Invalid("共享渠道接收目标无效")
+			return inputerror.Invalid("notification.shared_target_invalid")
 		}
 	} else {
 		parents = append(parents, dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: row.TenantId, Id: row.UserId, Status: 1}), dao.AdminNoticeRecipient.Ctx(ctx).TX(tx).Where(do.AdminNoticeRecipient{TenantId: row.TenantId, NoticeId: row.NoticeId, UserId: row.UserId}))
@@ -336,7 +337,7 @@ func validateNotificationDeliveryParentTx(ctx context.Context, tx gdb.TX, row en
 			return err
 		}
 		if count == 0 {
-			return inputerror.Invalid("消息或接收用户已失效")
+			return inputerror.Invalid("notification.message_or_recipient_inactive")
 		}
 	}
 	channel, _, err := notificationchannel.NotificationChannelTx(ctx, tx, row.TenantId, row.Channel)
@@ -344,7 +345,7 @@ func validateNotificationDeliveryParentTx(ctx context.Context, tx gdb.TX, row en
 		return err
 	}
 	if channel.Id == 0 || channel.Status != 1 {
-		return inputerror.Invalid("通知渠道未启用")
+		return inputerror.Invalid("notification.channel_not_enabled")
 	}
 	return nil
 }

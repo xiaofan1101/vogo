@@ -60,7 +60,7 @@ func ValidateDeletedDataReferences(ctx context.Context, tx gdb.TX, table string,
 			return err
 		}
 		if !found.IsEmpty() {
-			return inputerror.Invalid("仍有依赖该记录的数据，请先处理关联记录")
+			return inputerror.Invalid("relations.dependents_exist")
 		}
 	}
 	if table == "admin_post" {
@@ -74,7 +74,7 @@ func ValidateDeletedDataReferences(ctx context.Context, tx gdb.TX, table string,
 			return err
 		}
 		if !found.IsEmpty() {
-			return inputerror.Invalid("岗位仍被用户使用，请先调整用户岗位")
+			return inputerror.Invalid("relations.post_in_use")
 		}
 	}
 	return nil
@@ -89,7 +89,7 @@ func LockDictionaryTypeTx(ctx context.Context, tx gdb.TX, dictType string) error
 		return err
 	}
 	if row.IsEmpty() {
-		return inputerror.Invalid("字典类型不存在或已删除")
+		return inputerror.Invalid("relations.dict_type_missing")
 	}
 	return nil
 }
@@ -106,14 +106,14 @@ func RestrictDeletedDataChildrenTx(ctx context.Context, tx gdb.TX, table string,
 		}
 	}
 	if !registered || id <= 0 || bizctx.TenantID(ctx) == "" {
-		return inputerror.Invalid("删除资源无效")
+		return inputerror.Invalid("relations.resource_invalid")
 	}
 	row, err := tx.Model(table).Where("tenant_id", bizctx.TenantID(ctx)).Where("id", id).Fields("id").LockUpdate().One()
 	if err != nil {
 		return err
 	}
 	if row.IsEmpty() {
-		return inputerror.Invalid("记录不存在或已删除")
+		return inputerror.Invalid("relations.record_missing")
 	}
 	return ValidateDeletedDataReferences(ctx, tx, table, id, true)
 }
@@ -137,7 +137,7 @@ func ValidateNaturalKeyReferences(ctx context.Context, tx gdb.TX, table string, 
 			return err
 		}
 		if !found.IsEmpty() {
-			return inputerror.Invalid("仍有依赖该记录的数据，请先处理关联记录")
+			return inputerror.Invalid("relations.dependents_exist")
 		}
 	}
 	return nil

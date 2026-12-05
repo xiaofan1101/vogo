@@ -4,13 +4,12 @@ import (
 	"context"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/tenancy"
@@ -39,13 +38,13 @@ func (s *sAuth) UnlockScreen(ctx context.Context, password string) error {
 			return err
 		}
 		if user.Id == 0 {
-			return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
+			return inputerror.New(consts.CodeUserNotFound, "user.not_found")
 		}
 		if user.IdentitySourceId != 0 || !user.LocalLoginEnabled {
-			return identityError("企业账号没有本地密码，请返回登录页重新登录")
+			return identityError("auth.unlock_no_local_password")
 		}
 		if err := s.VerifyPassword(user.Password, password); err != nil {
-			return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "登录密码不正确")
+			return inputerror.New(consts.CodePasswordWrong, "auth.password_incorrect")
 		}
 		return nil
 	})

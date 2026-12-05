@@ -58,7 +58,7 @@ func TestPortalLoginIPLimitCountsAnIPv6SubnetAsOneSourcePostgres(t *testing.T) {
 			t.Fatalf("attempt %d within the IP limit must fail as a wrong password, got %v", n+1, err)
 		}
 	}
-	if err := attempt(portalLoginIPLimit); err == nil || !strings.Contains(err.Error(), "auth_rate_limited") {
+	if err := attempt(portalLoginIPLimit); err == nil || !hasErrorKey(err, "member_auth.auth_rate_limited") {
 		t.Fatalf("a new address in the same /64 must share the exhausted IP limit, got %v", err)
 	}
 }

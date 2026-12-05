@@ -1,0 +1,15 @@
+{
+  "access.account_inactive": "Your account or identity source is no longer valid. Sign in again.",
+  "access.audit_unavailable": "The audit service is temporarily unavailable. Try again later.",
+  "access.auth_origin_untrusted": "The sign-in request origin is not trusted.",
+  "access.config_unavailable": "The system configuration is temporarily unavailable. Try again later.",
+  "access.forbidden": "You do not have permission to perform this action.",
+  "access.initial_password_change_required": "Change your initial password first.",
+  "access.mfa_setup_required": "Turn on two-factor verification first.",
+  "access.open_api_forbidden": "The API is not available or this call is not authorized.",
+  "access.password_expired": "Your password has expired. Change it first.",
+  "access.permission_check_failed": "The permission check failed.",
+  "access.platform_admin_required": "You do not have platform management permission.",
+  "access.route_permission_missing": "No permission rule is configured for this API.",
+  "access.too_many_requests": "Too many requests. Try again later."
+}

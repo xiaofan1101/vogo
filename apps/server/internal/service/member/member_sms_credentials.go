@@ -27,21 +27,21 @@ func memberVerifiedSMSTx(ctx context.Context, tx gdb.TX, tenant string, id int64
 		return c, private, err
 	}
 	if c.Status != "verified" || !memberoauth.ValidChallenge(grant) || !memberoauth.Equal(c.OperationHash, memberoauth.Hash(grant)) {
-		return c, private, memberAuthError("sms_code_invalid_or_expired")
+		return c, private, memberAuthError("member_auth.sms_code_invalid_or_expired")
 	}
 	cfg, err := memberSMSConfigTx(ctx, tx, tenant)
 	if err != nil {
 		return c, private, err
 	}
 	if !cfg.Enabled || cfg.ConfigVersion != c.ConfigVersion {
-		return c, private, memberAuthError("sms_login_disabled")
+		return c, private, memberAuthError("member_auth.sms_login_disabled")
 	}
 	key, err := memberIdentityHashKey()
 	if err != nil {
 		return c, private, err
 	}
 	if c.KeyVersion != memberoauth.Hash(string(key)) {
-		return c, private, memberAuthError("sms_code_invalid_or_expired")
+		return c, private, memberAuthError("member_auth.sms_code_invalid_or_expired")
 	}
 	err = memberOpen(ctx, tenant, c.Id, "sms-phone", c.PhoneCipher, &private)
 	return c, private, err
@@ -66,7 +66,7 @@ func memberContactConflictTx(ctx context.Context, tx gdb.TX, tenant, phone strin
 		return err
 	}
 	if len(existing) > 0 {
-		return memberAuthError("existing_account_verification_required")
+		return memberAuthError("member_auth.existing_account_verification_required")
 	}
 	return nil
 }
@@ -87,11 +87,11 @@ func (s *sMemberAuth) SMSRegister(ctx context.Context, in model.MemberSMSConfirm
 		return nil, err
 	}
 	if !memberoauth.ValidChallenge(in.Verifier) {
-		return nil, memberAuthError("registration_confirmation_required")
+		return nil, memberAuthError("member_auth.registration_confirmation_required")
 	}
 	consent := memberLegalConsent{Agreed: in.Confirm, TermsVersion: in.TermsVersion, PrivacyVersion: in.PrivacyVersion}
 	if !consent.given() {
-		return nil, memberAuthError("legal_consent_required")
+		return nil, memberAuthError("member_auth.legal_consent_required")
 	}
 	var member entity.TenantMember
 	var restored bool
@@ -103,14 +103,14 @@ func (s *sMemberAuth) SMSRegister(ctx context.Context, in model.MemberSMSConfirm
 			return err
 		}
 		if !cfg.Enabled || !cfg.AllowRegistration {
-			return memberAuthError("registration_disabled")
+			return memberAuthError("member_auth.registration_disabled")
 		}
 		c, private, err := memberVerifiedSMSTx(ctx, tx, tenant, in.ChallengeID, in.Grant)
 		if err != nil {
 			return err
 		}
 		if c.Purpose != "login" || !memberoauth.Equal(c.BrowserChallenge, memberoauth.Hash(in.Verifier)) {
-			return memberAuthError("sms_code_invalid_or_expired")
+			return memberAuthError("member_auth.sms_code_invalid_or_expired")
 		}
 		var identity entity.TenantMemberPhoneIdentity
 		if err := dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberPhoneIdentity{TenantId: tenant, PhoneHash: c.PhoneHash}).WhereNot("status", "unlinked").Fields("id,member_id,status,security_version").Scan(&identity); err != nil && !dbmodel.IsNoRows(err) {
@@ -118,7 +118,7 @@ func (s *sMemberAuth) SMSRegister(ctx context.Context, in model.MemberSMSConfirm
 		}
 		if identity.Id > 0 {
 			if identity.Status != "active" {
-				return memberAuthError("identity_unavailable")
+				return memberAuthError("member_auth.identity_unavailable")
 			}
 			member, restored, err = memberLoginMemberTx(ctx, tx, tenant, identity.MemberId)
 			if err != nil {
@@ -164,7 +164,7 @@ func (s *sMemberAuth) PhoneChange(ctx context.Context, in model.MemberCredential
 		return memberSessionExpiredError()
 	}
 	if in.Action != "bind_phone" && in.Action != "change_phone" && in.Action != "unbind_phone" {
-		return memberAuthError("invalid_auth_action")
+		return memberAuthError("member_auth.invalid_auth_action")
 	}
 	err := withMemberAuthTenant(ctx, a.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		// Shared ordering with SMS send/verification: configuration, challenge, member, identity.
@@ -180,7 +180,7 @@ func (s *sMemberAuth) PhoneChange(ctx context.Context, in model.MemberCredential
 				return err
 			}
 			if challenge.Purpose != in.Action || challenge.MemberId != a.MemberId || challenge.SessionVersion != a.SessionVersion || !memberoauth.Equal(challenge.SessionHash, memberoauth.Hash(a.SessionId)) {
-				return memberAuthError("sms_code_invalid_or_expired")
+				return memberAuthError("member_auth.sms_code_invalid_or_expired")
 			}
 		}
 		if _, err := validatePortalMemberTx(ctx, tx, a, true); err != nil {
@@ -195,17 +195,17 @@ func (s *sMemberAuth) PhoneChange(ctx context.Context, in model.MemberCredential
 			return err
 		}
 		if in.Action == "bind_phone" && old.Id > 0 {
-			return memberAuthError("phone_already_bound")
+			return memberAuthError("member_auth.phone_already_bound")
 		}
 		if in.Action != "bind_phone" && old.Id == 0 {
-			return memberAuthError("phone_not_bound")
+			return memberAuthError("member_auth.phone_not_bound")
 		}
 		if in.Action == "unbind_phone" && grant.SourceKind == "sms" && grant.SourceId == old.Id {
-			return memberAuthError("last_login_method")
+			return memberAuthError("member_auth.last_login_method")
 		}
 		if in.Action != "unbind_phone" {
 			if old.Id > 0 && old.PhoneHash == challenge.PhoneHash {
-				return memberAuthError("phone_already_bound")
+				return memberAuthError("member_auth.phone_already_bound")
 			}
 			if err := memberContactConflictTx(ctx, tx, a.TenantId, private.Phone, a.MemberId); err != nil {
 				return err

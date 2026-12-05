@@ -296,6 +296,9 @@ for owner,info in RESOURCES.items():
   if key in {'createdByName','updatedByName','deletedByName'}:sources += ['system:user.realName','system:user.username']
   if owner=='system:attachment' and key=='uploader':sources += ['system:user.realName','system:user.username']
   if key == 'deptName':sources.append('system:dept.name')
+  # 收款渠道类型名由渠道编码按请求语言翻译而来，看不到渠道编码的角色也看不到它。
+  if key == 'providerTypeName':sources.append(owner+'.provider')
+  if key == 'payMethodTypeName':sources.append(owner+'.payMethod')
   if key in {'jobName','jobCode'}:sources.append('job-center:job.'+('name' if key=='jobName' else 'code'))
   if key in {'environmentName','environmentCode'}:
    source='config-center:environment' if owner.startswith('config-center:') else 'agent-manager:environment'

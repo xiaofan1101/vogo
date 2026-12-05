@@ -5,8 +5,8 @@ import "github.com/gogf/gf/v2/frame/g"
 // TenantPublicConfigReq 租户公开配置请求
 type TenantPublicConfigReq struct {
 	g.Meta   `path:"/config" method:"get" tags:"租户公开配置" summary:"获取租户公开配置"`
-	TenantId string `json:"tenantId" v:"max-length:32#租户ID不能超过32个字符"`
-	Host     string `json:"host" v:"max-length:255#域名不能超过255个字符"`
+	TenantId string `json:"tenantId" v:"max-length:32#common.tenant_id_too_long"`
+	Host     string `json:"host" v:"max-length:255#tenant.host_too_long"`
 }
 
 // TenantPublicConfigRes 租户公开配置响应

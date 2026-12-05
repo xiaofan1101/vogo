@@ -3,7 +3,6 @@ package member
 import (
 	"context"
 	"fmt"
-	"strings"
 	"testing"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -231,7 +230,7 @@ func TestMemberPasswordResetByCodePostgres(t *testing.T) {
 			}
 			const newPassword = "Member-New-Pass-7395!"
 			reset := model.MemberPasswordResetInput{TenantID: consts.DefaultTenantId, Channel: channel, Phone: phone, Username: username, Code: wrong, NewPassword: newPassword}
-			if err := Member().ResetPasswordByCode(ctx, reset); err == nil || !strings.Contains(err.Error(), "password_reset_code_invalid") {
+			if err := Member().ResetPasswordByCode(ctx, reset); err == nil || !hasErrorKey(err, "member_auth.password_reset_code_invalid") {
 				return fmt.Errorf("%s: a wrong code must be rejected, got %v", channel, err)
 			}
 			reset.Code = code
@@ -251,7 +250,7 @@ func TestMemberPasswordResetByCodePostgres(t *testing.T) {
 				return fmt.Errorf("%s: reset must be audited once, got %d (%v)", channel, events, err)
 			}
 			reset.NewPassword = "Member-Another-Pass-4826!"
-			if err := Member().ResetPasswordByCode(ctx, reset); err == nil || !strings.Contains(err.Error(), "password_reset_code_invalid") {
+			if err := Member().ResetPasswordByCode(ctx, reset); err == nil || !hasErrorKey(err, "member_auth.password_reset_code_invalid") {
 				return fmt.Errorf("%s: a used code must not reset again, got %v", channel, err)
 			}
 		}

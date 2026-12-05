@@ -1,7 +1,6 @@
 package content
 
 import (
-	"fmt"
 	"net/url"
 	"slices"
 	"strings"
@@ -9,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"vogo/internal/consts"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 )
@@ -51,25 +51,25 @@ var siteExtraNormalizers = map[string]siteExtraNormalizer{
 // NormalizeSiteSection 校验并清洗官网板块，返回新对象；未知 extra 字段被丢弃。
 func NormalizeSiteSection(in *model.CmsSiteSectionInput) (*model.CmsSiteSectionInput, error) {
 	if in == nil {
-		return nil, inputerror.Invalid("官网板块不能为空")
+		return nil, inputerror.Invalid("content.site_section_required")
 	}
 	code := strings.TrimSpace(in.Code)
 	normalizeExtra, ok := siteExtraNormalizers[code]
 	if !ok {
-		return nil, inputerror.Invalid("官网板块类型无效")
+		return nil, inputerror.Invalid("content.site_section_type_invalid")
 	}
 	if in.Status != consts.StatusEnabled && in.Status != consts.StatusDisabled {
-		return nil, inputerror.Invalid("官网板块状态无效")
+		return nil, inputerror.Invalid("content.site_section_status_invalid")
 	}
 	r := &siteReader{}
 	out := &model.CmsSiteSectionInput{
 		Code:     code,
 		Status:   in.Status,
-		Title:    r.text(in.Title, siteTitleMax, "标题"),
-		Subtitle: r.text(in.Subtitle, siteSubtitleMax, "副标题"),
-		Content:  r.text(in.Content, siteContentMax, "正文"),
-		Image:    r.image(in.Image, "图片"),
-		LinkUrl:  r.link(in.LinkUrl, "链接"),
+		Title:    r.text(in.Title, siteTitleMax, siteField("content.site_field_title")),
+		Subtitle: r.text(in.Subtitle, siteSubtitleMax, siteField("content.site_field_subtitle")),
+		Content:  r.text(in.Content, siteContentMax, siteField("content.site_field_content")),
+		Image:    r.image(in.Image, siteField("content.site_field_image")),
+		LinkUrl:  r.link(in.LinkUrl, siteField("content.site_field_link")),
 	}
 	out.Extra = normalizeExtra(r, in.Extra)
 	if r.err != nil {
@@ -109,25 +109,25 @@ func filterPortalSiteBlocks(byCode map[string]model.CmsBlockItem) []model.CmsBlo
 
 func normalizeHeroExtra(r *siteReader, extra map[string]interface{}) map[string]interface{} {
 	return siteCompact(map[string]interface{}{
-		"badge":           r.text(extra["badge"], siteBadgeMax, "角标"),
-		"primaryAction":   r.action(extra["primaryAction"], "主按钮"),
-		"secondaryAction": r.action(extra["secondaryAction"], "次按钮"),
-		"highlights":      r.texts(extra["highlights"], 3, siteTextMax, "亮点"),
+		"badge":           r.text(extra["badge"], siteBadgeMax, siteField("content.site_field_badge")),
+		"primaryAction":   r.action(extra["primaryAction"], siteField("content.site_field_primary_action")),
+		"secondaryAction": r.action(extra["secondaryAction"], siteField("content.site_field_secondary_action")),
+		"highlights":      r.texts(extra["highlights"], 3, siteTextMax, siteField("content.site_field_highlights")),
 	})
 }
 
 func normalizeFeaturesExtra(r *siteReader, extra map[string]interface{}) map[string]interface{} {
 	items := []interface{}{}
-	for _, item := range r.objects(extra["items"], 12, "功能项") {
-		icon := r.text(item["icon"], siteTextMax, "图标")
+	for _, item := range r.objects(extra["items"], 12, siteField("content.site_field_feature_items")) {
+		icon := r.text(item["icon"], siteTextMax, siteField("content.site_field_feature_icon"))
 		if r.err == nil && !slices.Contains(SiteIcons, icon) {
-			r.fail("功能项图标无效")
+			r.fail("content.site_feature_icon_invalid")
 		}
 		items = append(items, siteCompact(map[string]interface{}{
 			"icon":        icon,
-			"title":       r.required(item["title"], siteTitleMax, "功能项标题"),
-			"description": r.text(item["description"], 120, "功能项说明"),
-			"points":      r.texts(item["points"], 6, siteTextMax, "功能要点"),
+			"title":       r.required(item["title"], siteTitleMax, siteField("content.site_field_feature_title")),
+			"description": r.text(item["description"], 120, siteField("content.site_field_feature_description")),
+			"points":      r.texts(item["points"], 6, siteTextMax, siteField("content.site_field_feature_points")),
 		}))
 	}
 	return map[string]interface{}{"items": items}
@@ -135,21 +135,21 @@ func normalizeFeaturesExtra(r *siteReader, extra map[string]interface{}) map[str
 
 func normalizeShowcaseExtra(r *siteReader, extra map[string]interface{}) map[string]interface{} {
 	items := []interface{}{}
-	for _, item := range r.objects(extra["items"], 6, "亮点项") {
+	for _, item := range r.objects(extra["items"], 6, siteField("content.site_field_showcase_items")) {
 		points := []interface{}{}
-		for _, point := range r.objects(item["points"], 4, "亮点要点") {
+		for _, point := range r.objects(item["points"], 4, siteField("content.site_field_showcase_points")) {
 			points = append(points, map[string]interface{}{
-				"title": r.required(point["title"], siteTextMax, "亮点要点标题"),
-				"text":  r.text(point["text"], 120, "亮点要点说明"),
+				"title": r.required(point["title"], siteTextMax, siteField("content.site_field_showcase_point_title")),
+				"text":  r.text(point["text"], 120, siteField("content.site_field_showcase_point_text")),
 			})
 		}
 		items = append(items, siteCompact(map[string]interface{}{
-			"kicker":      r.text(item["kicker"], siteKickerMax, "亮点标签"),
-			"title":       r.required(item["title"], siteTitleMax, "亮点标题"),
-			"description": r.text(item["description"], siteDescriptionMax, "亮点说明"),
-			"image":       r.image(item["image"], "亮点图片"),
+			"kicker":      r.text(item["kicker"], siteKickerMax, siteField("content.site_field_showcase_kicker")),
+			"title":       r.required(item["title"], siteTitleMax, siteField("content.site_field_showcase_title")),
+			"description": r.text(item["description"], siteDescriptionMax, siteField("content.site_field_showcase_description")),
+			"image":       r.image(item["image"], siteField("content.site_field_showcase_image")),
 			"points":      points,
-			"link":        r.action(item["link"], "亮点链接"),
+			"link":        r.action(item["link"], siteField("content.site_field_showcase_link")),
 		}))
 	}
 	return map[string]interface{}{"items": items}
@@ -157,25 +157,25 @@ func normalizeShowcaseExtra(r *siteReader, extra map[string]interface{}) map[str
 
 func normalizePricingExtra(r *siteReader, extra map[string]interface{}) map[string]interface{} {
 	plans := []interface{}{}
-	for _, plan := range r.objects(extra["plans"], 4, "版本") {
+	for _, plan := range r.objects(extra["plans"], 4, siteField("content.site_field_plans")) {
 		highlighted, ok := plan["highlighted"].(bool)
 		if plan["highlighted"] != nil && !ok {
-			r.fail("版本推荐标记格式无效")
+			r.fail("content.site_plan_highlight_invalid")
 		}
 		plans = append(plans, map[string]interface{}{
-			"name":        r.required(plan["name"], siteActionTextMax, "版本名称"),
-			"note":        r.text(plan["note"], siteTextMax, "版本说明"),
+			"name":        r.required(plan["name"], siteActionTextMax, siteField("content.site_field_plan_name")),
+			"note":        r.text(plan["note"], siteTextMax, siteField("content.site_field_plan_note")),
 			"highlighted": highlighted,
 		})
 	}
 	rows := []interface{}{}
-	for _, row := range r.objects(extra["rows"], 20, "对比行") {
-		values := r.texts(row["values"], len(plans), siteCellMax, "对比值")
+	for _, row := range r.objects(extra["rows"], 20, siteField("content.site_field_rows")) {
+		values := r.texts(row["values"], len(plans), siteCellMax, siteField("content.site_field_row_values"))
 		if r.err == nil && len(values) != len(plans) {
-			r.fail("对比行的取值数量必须与版本数量一致")
+			r.fail("content.site_row_values_mismatch")
 		}
 		rows = append(rows, map[string]interface{}{
-			"label":  r.required(row["label"], siteTextMax, "对比项"),
+			"label":  r.required(row["label"], siteTextMax, siteField("content.site_field_row_label")),
 			"values": values,
 		})
 	}
@@ -184,11 +184,11 @@ func normalizePricingExtra(r *siteReader, extra map[string]interface{}) map[stri
 
 func normalizeCasesExtra(r *siteReader, extra map[string]interface{}) map[string]interface{} {
 	items := []interface{}{}
-	for _, item := range r.objects(extra["items"], 12, "案例") {
+	for _, item := range r.objects(extra["items"], 12, siteField("content.site_field_cases")) {
 		items = append(items, siteCompact(map[string]interface{}{
-			"name":    r.required(item["name"], siteTextMax, "案例名称"),
-			"logo":    r.image(item["logo"], "案例标志"),
-			"summary": r.text(item["summary"], siteSubtitleMax, "案例简介"),
+			"name":    r.required(item["name"], siteTextMax, siteField("content.site_field_case_name")),
+			"logo":    r.image(item["logo"], siteField("content.site_field_case_logo")),
+			"summary": r.text(item["summary"], siteSubtitleMax, siteField("content.site_field_case_summary")),
 		}))
 	}
 	return map[string]interface{}{"items": items}
@@ -196,22 +196,22 @@ func normalizeCasesExtra(r *siteReader, extra map[string]interface{}) map[string
 
 func normalizeCtaExtra(r *siteReader, extra map[string]interface{}) map[string]interface{} {
 	return siteCompact(map[string]interface{}{
-		"primaryAction":   r.action(extra["primaryAction"], "主按钮"),
-		"secondaryAction": r.action(extra["secondaryAction"], "次按钮"),
+		"primaryAction":   r.action(extra["primaryAction"], siteField("content.site_field_primary_action")),
+		"secondaryAction": r.action(extra["secondaryAction"], siteField("content.site_field_secondary_action")),
 	})
 }
 
 func normalizeFooterExtra(r *siteReader, extra map[string]interface{}) map[string]interface{} {
 	columns := []interface{}{}
-	for _, column := range r.objects(extra["columns"], 4, "页脚栏目") {
+	for _, column := range r.objects(extra["columns"], 4, siteField("content.site_field_footer_columns")) {
 		links := []interface{}{}
-		for _, link := range r.objects(column["links"], 8, "页脚链接") {
-			if action := r.action(link, "页脚链接"); action != nil {
+		for _, link := range r.objects(column["links"], 8, siteField("content.site_field_footer_links")) {
+			if action := r.action(link, siteField("content.site_field_footer_links")); action != nil {
 				links = append(links, action)
 			}
 		}
 		columns = append(columns, map[string]interface{}{
-			"title": r.required(column["title"], siteActionTextMax, "页脚栏目标题"),
+			"title": r.required(column["title"], siteActionTextMax, siteField("content.site_field_footer_column_title")),
 			"links": links,
 		})
 	}
@@ -225,37 +225,47 @@ type siteReader struct {
 	err error
 }
 
-func (r *siteReader) fail(message string) {
+// siteField 是官网板块字段名的编码，作为校验提示里的 {field} 参数，按请求语言翻译。
+func siteField(key string) i18n.Message {
+	return i18n.M(key)
+}
+
+func (r *siteReader) fail(key string, params ...i18n.Params) {
 	if r.err == nil {
-		r.err = inputerror.Invalid(message)
+		r.err = inputerror.Invalid(key, params...)
 	}
 }
 
-func (r *siteReader) text(value interface{}, max int, field string) string {
+// failField 记录与某个字段有关的报错；params 是 {field} 以外的参数。
+func (r *siteReader) failField(key string, field i18n.Message, params ...i18n.Params) {
+	r.fail(key, append([]i18n.Params{{"field": field}}, params...)...)
+}
+
+func (r *siteReader) text(value interface{}, max int, field i18n.Message) string {
 	if value == nil {
 		return ""
 	}
 	text, ok := value.(string)
 	if !ok {
-		r.fail(field + "格式无效")
+		r.failField("content.site_field_format_invalid", field)
 		return ""
 	}
 	text = strings.TrimSpace(text)
 	if utf8.RuneCountInString(text) > max {
-		r.fail(fmt.Sprintf("%s不能超过 %d 个字符", field, max))
+		r.failField("content.site_field_too_long", field, i18n.Params{"max": max})
 	}
 	return text
 }
 
-func (r *siteReader) required(value interface{}, max int, field string) string {
+func (r *siteReader) required(value interface{}, max int, field i18n.Message) string {
 	text := r.text(value, max, field)
 	if text == "" {
-		r.fail(field + "不能为空")
+		r.failField("content.site_field_required", field)
 	}
 	return text
 }
 
-func (r *siteReader) texts(value interface{}, maxItems, maxLen int, field string) []interface{} {
+func (r *siteReader) texts(value interface{}, maxItems, maxLen int, field i18n.Message) []interface{} {
 	result := []interface{}{}
 	for _, item := range r.list(value, maxItems, field) {
 		if text := r.text(item, maxLen, field); text != "" {
@@ -265,28 +275,28 @@ func (r *siteReader) texts(value interface{}, maxItems, maxLen int, field string
 	return result
 }
 
-func (r *siteReader) list(value interface{}, maxItems int, field string) []interface{} {
+func (r *siteReader) list(value interface{}, maxItems int, field i18n.Message) []interface{} {
 	if value == nil {
 		return nil
 	}
 	items, ok := value.([]interface{})
 	if !ok {
-		r.fail(field + "格式无效")
+		r.failField("content.site_field_format_invalid", field)
 		return nil
 	}
 	if len(items) > maxItems {
-		r.fail(fmt.Sprintf("%s不能超过 %d 个", field, maxItems))
+		r.failField("content.site_field_too_many", field, i18n.Params{"max": maxItems})
 		return nil
 	}
 	return items
 }
 
-func (r *siteReader) objects(value interface{}, maxItems int, field string) []map[string]interface{} {
+func (r *siteReader) objects(value interface{}, maxItems int, field i18n.Message) []map[string]interface{} {
 	result := []map[string]interface{}{}
 	for _, item := range r.list(value, maxItems, field) {
 		object, ok := item.(map[string]interface{})
 		if !ok {
-			r.fail(field + "格式无效")
+			r.failField("content.site_field_format_invalid", field)
 			return result
 		}
 		result = append(result, object)
@@ -295,38 +305,38 @@ func (r *siteReader) objects(value interface{}, maxItems int, field string) []ma
 }
 
 // action 读取 {text,url}；两者都为空时视为未设置。
-func (r *siteReader) action(value interface{}, field string) map[string]interface{} {
+func (r *siteReader) action(value interface{}, field i18n.Message) map[string]interface{} {
 	if value == nil {
 		return nil
 	}
 	object, ok := value.(map[string]interface{})
 	if !ok {
-		r.fail(field + "格式无效")
+		r.failField("content.site_field_format_invalid", field)
 		return nil
 	}
-	text := r.text(object["text"], siteActionTextMax, field+"文字")
-	link := r.link(object["url"], field+"地址")
+	text := r.text(object["text"], siteActionTextMax, i18n.M("content.site_action_text", i18n.Params{"field": field}))
+	link := r.link(object["url"], i18n.M("content.site_action_url", i18n.Params{"field": field}))
 	if text == "" && link == "" {
 		return nil
 	}
 	if text == "" || link == "" {
-		r.fail(field + "需要同时填写文字和地址")
+		r.failField("content.site_action_incomplete", field)
 	}
 	return map[string]interface{}{"text": text, "url": link}
 }
 
-func (r *siteReader) link(value interface{}, field string) string {
+func (r *siteReader) link(value interface{}, field i18n.Message) string {
 	link := r.text(value, siteURLMax, field)
 	if link != "" && !isSiteRelativePath(link) && !isSiteAbsoluteURL(link, "http", "https") {
-		r.fail(field + "只能是 http(s) 地址或以 / 开头的站内路径")
+		r.failField("content.site_link_invalid", field)
 	}
 	return link
 }
 
-func (r *siteReader) image(value interface{}, field string) string {
+func (r *siteReader) image(value interface{}, field i18n.Message) string {
 	image := r.text(value, siteURLMax, field)
 	if image != "" && !isSiteRelativePath(image) && !isSiteAbsoluteURL(image, "https") {
-		r.fail(field + "只能是 https 地址或以 / 开头的站内路径")
+		r.failField("content.site_image_invalid", field)
 	}
 	return image
 }

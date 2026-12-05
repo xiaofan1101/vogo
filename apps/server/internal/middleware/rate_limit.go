@@ -5,12 +5,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/inputerror"
 	"vogo/internal/security/ratelimit"
 	systemservice "vogo/internal/service/system"
 	tenantruntime "vogo/internal/service/tenant/runtime"
@@ -71,7 +70,7 @@ func enforceRateLimit(r *ghttp.Request, class ratelimit.Class, subject ratelimit
 	}
 	seconds := int(math.Ceil(decision.RetryAfter.Seconds()))
 	r.Response.Header().Set("Retry-After", strconv.Itoa(max(1, seconds)))
-	r.SetError(gerror.NewCode(gcode.New(consts.CodeTooManyRequests, "", nil), "请求过于频繁，请稍后再试"))
+	r.SetError(inputerror.New(consts.CodeTooManyRequests, "access.too_many_requests"))
 }
 
 // boundAPIRoute 返回本次请求匹配到的 /api 路由注册的方法和模板（如 GET /api/v1/configs/{appId}/{cluster}/{namespace}）。

@@ -27145,6 +27145,21 @@
           "writable": false
         },
         {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "payMethodTypeName",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "支付渠道类型",
+          "nameEn": "Pay method type name",
+          "output": true,
+          "sensitive": false,
+          "sources": ["tenant:order.payMethod"],
+          "writable": false
+        },
+        {
           "allowedModes": ["hidden", "readonly", "editable"],
           "code": "provider",
           "column": "",
@@ -27867,6 +27882,21 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
+          "code": "providerTypeName",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "支付渠道类型",
+          "nameEn": "Provider type name",
+          "output": true,
+          "sensitive": false,
+          "sources": ["tenant:payment.provider"],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
           "code": "remark",
           "column": "",
           "columnPath": [],
@@ -28065,6 +28095,21 @@
           "output": true,
           "sensitive": false,
           "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "providerTypeName",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "支付渠道类型",
+          "nameEn": "Provider type name",
+          "output": true,
+          "sensitive": false,
+          "sources": ["tenant:refund.provider"],
           "writable": false
         },
         {
@@ -30432,6 +30477,7 @@
         "items[].packageName": "tenant:order.packageName",
         "items[].paidAt": "tenant:order.paidAt",
         "items[].payMethod": "tenant:order.payMethod",
+        "items[].payMethodTypeName": "tenant:order.payMethodTypeName",
         "items[].status": "tenant:order.status",
         "items[].subject": "tenant:order.subject",
         "items[].tenantName": "tenant:order.tenantName"
@@ -30456,6 +30502,7 @@
         "items[].paidAt": "tenant:payment.paidAt",
         "items[].provider": "tenant:payment.provider",
         "items[].providerTradeNo": "tenant:payment.providerTradeNo",
+        "items[].providerTypeName": "tenant:payment.providerTypeName",
         "items[].remark": "tenant:payment.remark",
         "items[].status": "tenant:payment.status"
       },
@@ -30477,6 +30524,7 @@
         "items[].orderNo": "tenant:refund.orderNo",
         "items[].provider": "tenant:refund.provider",
         "items[].providerRefundNo": "tenant:refund.providerRefundNo",
+        "items[].providerTypeName": "tenant:refund.providerTypeName",
         "items[].reason": "tenant:refund.reason",
         "items[].refundedAt": "tenant:refund.refundedAt",
         "items[].status": "tenant:refund.status"

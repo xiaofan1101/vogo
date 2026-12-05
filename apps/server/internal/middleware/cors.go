@@ -8,6 +8,7 @@ import (
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/net/ghttp"
 
+	"vogo/internal/i18n"
 	"vogo/internal/security/directory"
 	"vogo/internal/security/requestorigin"
 	systemservice "vogo/internal/service/system"
@@ -63,7 +64,8 @@ func CORS(r *ghttp.Request) {
 		r.Response.Status = http.StatusForbidden
 		r.Response.WriteJson(JsonResponse{
 			Code:      gcode.CodeSecurityReason.Code(),
-			Message:   "跨域来源不受信任",
+			Reason:    "common.untrusted_origin",
+			Message:   i18n.T(r.GetCtx(), "common.untrusted_origin", nil),
 			Timestamp: time.Now().UnixMilli(),
 			TraceId:   responseTraceId(r),
 		})

@@ -72,7 +72,7 @@ func memberMfaEnabled(ctx context.Context, tenant string, memberID int64) (bool,
 func startMemberMfa(ctx context.Context, pending memberMfaPending) (string, error) {
 	raw := make([]byte, memberMfaTicketBytes)
 	if _, err := rand.Read(raw); err != nil {
-		return "", memberAuthError("member_auth_unavailable")
+		return "", memberAuthError("member_auth.member_auth_unavailable")
 	}
 	payload, err := json.Marshal(pending)
 	if err != nil {
@@ -81,7 +81,7 @@ func startMemberMfa(ctx context.Context, pending memberMfaPending) (string, erro
 	ticket := base64.RawURLEncoding.EncodeToString(raw)
 	if _, err := g.Redis().Do(ctx, "EVAL", memberMfaIssueScript, 1, memberMfaTicketKey(ticket), string(payload), int(memberMfaTicketTTL/time.Second)); err != nil {
 		g.Log().Warningf(ctx, "保存会员二次验证票据失败 error=%s", safelog.DiagnosticError(err))
-		return "", memberAuthError("member_auth_unavailable")
+		return "", memberAuthError("member_auth.member_auth_unavailable")
 	}
 	return ticket, nil
 }
@@ -90,17 +90,17 @@ func startMemberMfa(ctx context.Context, pending memberMfaPending) (string, erro
 func claimMemberMfaTicket(ctx context.Context, ticket string) (string, memberMfaPending, error) {
 	ticket = strings.TrimSpace(ticket)
 	if decoded, err := base64.RawURLEncoding.DecodeString(ticket); err != nil || len(decoded) != memberMfaTicketBytes {
-		return "", memberMfaPending{}, memberAuthError("mfa_ticket_invalid")
+		return "", memberMfaPending{}, memberAuthError("member_auth.mfa_ticket_invalid")
 	}
 	key := memberMfaTicketKey(ticket)
 	value, err := g.Redis().Do(ctx, "EVAL", memberMfaClaimScript, 1, key, memberMfaMaxAttempts)
 	if err != nil {
 		g.Log().Warningf(ctx, "读取会员二次验证票据失败 error=%s", safelog.DiagnosticError(err))
-		return "", memberMfaPending{}, memberAuthError("member_auth_unavailable")
+		return "", memberMfaPending{}, memberAuthError("member_auth.member_auth_unavailable")
 	}
 	var pending memberMfaPending
 	if value.IsNil() || json.Unmarshal([]byte(value.String()), &pending) != nil || pending.Tenant == "" || pending.MemberID <= 0 {
-		return "", memberMfaPending{}, memberAuthError("mfa_ticket_invalid")
+		return "", memberMfaPending{}, memberAuthError("member_auth.mfa_ticket_invalid")
 	}
 	return key, pending, nil
 }
@@ -117,7 +117,7 @@ func beginMemberLogin(ctx context.Context, tenant string, member entity.TenantMe
 		if err != nil {
 			return nil, err
 		}
-		if err := recordMemberLogin(ctx, tenant, member.Id, member.Username, true, false, memberMfaPendingMessage); err != nil {
+		if err := recordMemberLogin(ctx, tenant, member.Id, member.Username, true, false, memberMfaPendingKey); err != nil {
 			g.Log().Warningf(ctx, "写入会员登录日志失败: %s", safelog.DiagnosticError(err))
 		}
 		return &model.MemberAuthResult{Status: "mfa_required", TenantID: tenant, MfaTicket: ticket}, nil
@@ -131,7 +131,7 @@ func finishMemberLogin(ctx context.Context, tenant string, member entity.TenantM
 	if err != nil {
 		return nil, err
 	}
-	if err := recordMemberLogin(ctx, tenant, member.Id, member.Username, true, true, memberLoginSuccessMessage(source.Method)); err != nil {
+	if err := recordMemberLogin(ctx, tenant, member.Id, member.Username, true, true, memberLoginSuccessKey(source.Method)); err != nil {
 		g.Log().Warningf(ctx, "写入会员登录日志失败: %s", safelog.DiagnosticError(err))
 	}
 	return result, nil
@@ -158,14 +158,14 @@ func (s *sMemberAuth) VerifyMfaLogin(ctx context.Context, in model.MemberMfaVeri
 			return err
 		}
 		if member.Id == 0 || member.Status != consts.StatusEnabled {
-			return memberAuthError("mfa_ticket_invalid")
+			return memberAuthError("member_auth.mfa_ticket_invalid")
 		}
 		version, err := systemservice.CurrentSessionVersionTx(ctx, tx, pending.Tenant, systemservice.SessionPrincipalMember, member.Id)
 		if err != nil && !dbmodel.IsNoRows(err) {
 			return err
 		}
 		if !systemservice.SessionVersionsMatch(version, pending.Version) {
-			return memberAuthError("mfa_ticket_invalid")
+			return memberAuthError("member_auth.mfa_ticket_invalid")
 		}
 		data, _, ok, err := systemservice.MatchMfaCode(ctx, keyring, memberMfaSubject(member), in.Code, true)
 		if err != nil {
@@ -173,7 +173,7 @@ func (s *sMemberAuth) VerifyMfaLogin(ctx context.Context, in model.MemberMfaVeri
 		}
 		if !ok {
 			codeFailed = true
-			return memberAuthError("mfa_code_invalid")
+			return memberAuthError("member_auth.mfa_code_invalid")
 		}
 		if err := updateMemberMfaTx(ctx, tx, pending.Tenant, member.Id, data); err != nil {
 			return err
@@ -181,15 +181,15 @@ func (s *sMemberAuth) VerifyMfaLogin(ctx context.Context, in model.MemberMfaVeri
 		// 票据在提交前删除，删除失败（并发请求已用掉）时回滚，同一张票据只能换一次会话。
 		deleted, err := g.Redis().Do(ctx, "DEL", key)
 		if err != nil {
-			return memberAuthError("member_auth_unavailable")
+			return memberAuthError("member_auth.member_auth_unavailable")
 		}
 		if deleted.Int() != 1 {
-			return memberAuthError("mfa_ticket_invalid")
+			return memberAuthError("member_auth.mfa_ticket_invalid")
 		}
 		return nil
 	})
 	if codeFailed {
-		if logErr := recordMemberLogin(ctx, pending.Tenant, pending.MemberID, pending.Username, false, false, memberMfaFailureMessage); logErr != nil {
+		if logErr := recordMemberLogin(ctx, pending.Tenant, pending.MemberID, pending.Username, false, false, memberMfaFailureKey); logErr != nil {
 			g.Log().Warningf(ctx, "写入会员登录日志失败: %s", safelog.DiagnosticError(logErr))
 		}
 	}

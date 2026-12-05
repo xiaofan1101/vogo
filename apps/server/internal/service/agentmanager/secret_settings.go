@@ -58,7 +58,7 @@ func prepareSecretSettingsWithKeyring(keyring agentsecret.Keyring, tenantID stri
 
 func prepareSecretSettingsWithCryptor(cryptor secretCryptor, tenantID string, configurationID int64, inputs []agentmodel.SecretSettingSaveInput, existing *storedSecretSettings) (*storedSecretSettings, error) {
 	if len(inputs) > maxSecretSettings {
-		return nil, adminInputError("Agent 敏感配置不能超过 64 项")
+		return nil, adminInputError("agent.secret_too_many")
 	}
 	existingByKey := make(map[string]storedSecretSetting)
 	if existing != nil {
@@ -76,10 +76,10 @@ func prepareSecretSettingsWithCryptor(cryptor secretCryptor, tenantID string, co
 			input.AuthMethod = "default"
 		}
 		if !secretSettingKeyPattern.MatchString(input.Key) || input.Key == secretSettingsStorageKey {
-			return nil, adminInputError("Agent 敏感配置键必须以字母开头，且只能包含字母、数字、点、下划线和连字符")
+			return nil, adminInputError("agent.secret_key_format")
 		}
 		if _, duplicated := seen[input.Key]; duplicated {
-			return nil, adminInputError("Agent 敏感配置键不能重复")
+			return nil, adminInputError("agent.secret_key_duplicate")
 		}
 		seen[input.Key] = struct{}{}
 		previous, hasPrevious := existingByKey[input.Key]
@@ -106,26 +106,26 @@ func prepareSecretSettingsWithCryptor(cryptor secretCryptor, tenantID string, co
 			} else if sameSource && previous.ValueEnvelope != nil {
 				stored.ValueEnvelope = previous.ValueEnvelope
 			} else {
-				return nil, adminInputError("新增 plaintext 敏感配置时必须填写明文值")
+				return nil, adminInputError("agent.secret_plaintext_required")
 			}
 		case "aws", "gcp", "azure", "alibaba", "tencent", "huawei":
 			if stored.Ciphertext == "" && sameSource {
 				stored.Ciphertext = previous.Ciphertext
 			}
 			if stored.Ciphertext == "" {
-				return nil, adminInputError("云 KMS 敏感配置必须填写 Base64 密文")
+				return nil, adminInputError("agent.kms_ciphertext_required")
 			}
 			if _, err := base64.StdEncoding.DecodeString(stored.Ciphertext); err != nil {
-				return nil, adminInputError("云 KMS 密文必须使用 Base64 编码")
+				return nil, adminInputError("agent.kms_ciphertext_not_base64")
 			}
 			auth := trimmedStringMap(input.AuthConfig)
 			if len(auth) > 64 {
-				return nil, adminInputError("云认证配置不能超过 64 个字段")
+				return nil, adminInputError("agent.cloud_auth_too_many_fields")
 			}
 			if len(auth) > 0 {
 				raw, err := json.Marshal(auth)
 				if err != nil || len(raw) > 64*1024 {
-					return nil, adminInputError("云认证配置不能超过 64 KiB")
+					return nil, adminInputError("agent.cloud_auth_too_large")
 				}
 				envelope, err := cryptor.encrypt(tenantID, configurationID, secretAuthPurpose(input.Key), raw)
 				if err != nil {
@@ -140,16 +140,16 @@ func prepareSecretSettingsWithCryptor(cryptor secretCryptor, tenantID string, co
 				return nil, err
 			}
 			if err = agentsecret.ValidateKMSConfig(stored.kmsConfig(resolvedAuth)); err != nil {
-				return nil, adminInputWrap("云 KMS 认证配置无效", err)
+				return nil, adminInputWrap("agent.kms_auth_invalid", err)
 			}
 		default:
-			return nil, adminInputError("Agent 敏感配置来源不受支持")
+			return nil, adminInputError("agent.secret_provider_unsupported")
 		}
 		result.Items = append(result.Items, stored)
 	}
 	sort.SliceStable(result.Items, func(i, j int) bool { return result.Items[i].Key < result.Items[j].Key })
 	if raw, err := json.Marshal(result); err != nil || len(raw) > maxStoredSecretBytes {
-		return nil, adminInputError("Agent 敏感配置加密后不能超过 1 MiB")
+		return nil, adminInputError("agent.secret_encrypted_too_large")
 	}
 	return result, nil
 }
@@ -247,14 +247,14 @@ func storeSecretSettings(settings map[string]any, stored *storedSecretSettings) 
 
 func validateSecretSettingCollisions(settings map[string]any, secrets []agentmodel.SecretSettingItem) error {
 	if _, exists := settings[secretSettingsStorageKey]; exists {
-		return adminInputError("远程配置包含保留键")
+		return adminInputError("agent.remote_config_reserved_key")
 	}
 	if _, exists := settings[runtimeSecretsKey]; exists {
-		return adminInputError("远程配置包含保留键")
+		return adminInputError("agent.remote_config_reserved_key")
 	}
 	for _, secret := range secrets {
 		if _, exists := settings[secret.Key]; exists {
-			return adminInputError("远程配置与敏感配置不能使用相同的键")
+			return adminInputError("agent.remote_config_key_conflict")
 		}
 	}
 	return nil
@@ -285,10 +285,10 @@ func (item storedSecretSetting) kmsConfig(auth map[string]string) agentsecret.KM
 
 func validateResolvedSecret(value []byte) error {
 	if len(value) == 0 || len(value) > maxResolvedSecretBytes {
-		return adminInputError("Agent 敏感配置明文必须在 1 字节到 64 KiB 之间")
+		return adminInputError("agent.secret_value_size_invalid")
 	}
 	if !utf8.Valid(value) || strings.ContainsRune(string(value), '\x00') {
-		return adminInputError("Agent 敏感配置明文必须是有效 UTF-8 且不能包含 NUL")
+		return adminInputError("agent.secret_value_encoding_invalid")
 	}
 	return nil
 }
@@ -352,7 +352,7 @@ func validateStoredKMSSettingsWithCryptor(cryptor secretCryptor, tenantID string
 			return fmt.Errorf("Agent sensitive setting %q authentication cannot be opened: %w", item.Key, err)
 		}
 		if err = agentsecret.ValidateKMSConfig(item.kmsConfig(auth)); err != nil {
-			return adminInputWrap("云 KMS 认证配置无效", err)
+			return adminInputWrap("agent.kms_auth_invalid", err)
 		}
 	}
 	return nil
@@ -362,21 +362,21 @@ func applySecretSettingsModeWithCryptor(cryptor secretCryptor, tenantID string, 
 	switch strings.ToLower(strings.TrimSpace(mode)) {
 	case "", "preserve":
 		if len(inputs) != 0 {
-			return nil, adminInputError("保留 Agent 敏感配置时不能同时提交配置项；如需替换请使用 replace 模式")
+			return nil, adminInputError("agent.secret_preserve_with_items")
 		}
 		return existing, nil
 	case "replace":
 		if len(inputs) == 0 {
-			return nil, adminInputError("替换 Agent 敏感配置时至少需要一项；如需清空请使用 clear 模式")
+			return nil, adminInputError("agent.secret_replace_empty")
 		}
 		return prepareSecretSettingsWithCryptor(cryptor, tenantID, configurationID, inputs, existing)
 	case "clear":
 		if len(inputs) != 0 {
-			return nil, adminInputError("清空 Agent 敏感配置时不能同时提交配置项")
+			return nil, adminInputError("agent.secret_clear_with_items")
 		}
 		return nil, nil
 	default:
-		return nil, adminInputError("Agent 敏感配置保存模式无效")
+		return nil, adminInputError("agent.secret_mode_invalid")
 	}
 }
 

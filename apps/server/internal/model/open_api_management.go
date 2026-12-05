@@ -23,6 +23,9 @@ type OpenAPITokenInput struct {
 
 type OpenAPIRegistrationItem struct {
 	OpenAPIPermission
+	// NameZh、NameEn 是登记的中英文名称原文（没有登记时是内置的默认名称），编辑时用；列表显示用按请求语言选好的 Name。
+	NameZh    string `json:"nameZh"`
+	NameEn    string `json:"nameEn"`
 	Id        int64  `json:"id,string"`
 	Status    int    `json:"status"`
 	AuthMode  string `json:"authMode"`

@@ -23,7 +23,7 @@ func (s *sNotice) RecordSystemInbox(ctx context.Context, tenant, category, sourc
 // 调用方据此只在事件第一次出现时做邮件、短信等站外投递，重试不重复发送。
 func (s *sNotice) RecordSystemInboxOnce(ctx context.Context, tenant, category, sourceKey string, userID int64, title, content string) (bool, error) {
 	if category != "system" && category != "task" {
-		return false, inputerror.Invalid("通知来源无效")
+		return false, inputerror.Invalid("notification.source_invalid")
 	}
 	created := false
 	err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
@@ -32,7 +32,7 @@ func (s *sNotice) RecordSystemInboxOnce(ctx context.Context, tenant, category, s
 			return err
 		}
 		if user.IsEmpty() {
-			return inputerror.Invalid("接收用户不存在或已停用")
+			return inputerror.Invalid("notification.recipient_not_found")
 		}
 		added, err := notificationinbox.RecordSystemOnceTx(ctx, tx, tenant, category, sourceKey, userID, title, content)
 		created = added

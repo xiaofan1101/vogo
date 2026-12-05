@@ -5,8 +5,6 @@ import (
 	"strconv"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/bizctx"
@@ -43,7 +41,7 @@ func (s *sUser) ResetMfa(ctx context.Context, id int64) error {
 	requestContext := bizctx.Current(ctx)
 	tenantId, actorId := requestContext.TenantID, requestContext.UserID
 	if id == actorId {
-		return inputerror.Invalid("不能重置自己的二次验证，请在个人中心关闭后重新绑定")
+		return inputerror.Invalid("auth.mfa_reset_self")
 	}
 	reset := false
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -62,7 +60,7 @@ func (s *sUser) ResetMfa(ctx context.Context, id int64) error {
 			return err
 		}
 		if !reset {
-			return inputerror.Invalid("该账号没有开启二次验证，无需重置")
+			return inputerror.Invalid("auth.mfa_reset_not_enabled")
 		}
 		return nil
 	})
@@ -109,7 +107,7 @@ func ResetUserMfaTx(ctx context.Context, tx gdb.TX, tenantId string, userId int6
 		if err != nil {
 			return false, err
 		}
-		return false, gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
+		return false, inputerror.New(consts.CodeUserNotFound, "user.not_found")
 	}
 	return true, BumpAdminSessionVersionTx(ctx, tx, tenantId, userId)
 }

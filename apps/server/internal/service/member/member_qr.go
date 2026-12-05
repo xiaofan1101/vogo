@@ -31,7 +31,7 @@ func memberQRTx(ctx context.Context, tx gdb.TX, tenant string, id int64, lock bo
 		return qr, err
 	}
 	if qr.Id == 0 || qr.ExpiresAt == nil || qr.ExpiresAt.Before(gtime.Now()) {
-		return qr, memberAuthError("qr_expired")
+		return qr, memberAuthError("member_auth.qr_expired")
 	}
 	return qr, nil
 }
@@ -48,7 +48,7 @@ func (s *sMemberAuth) QRStart(ctx context.Context, in model.MemberQRStartInput) 
 		return nil, err
 	}
 	if !memberoauth.ValidChallenge(in.PollChallenge) || !memberoauth.ValidChallenge(in.CompletionChallenge) || len([]rune(in.DeviceHint)) > 200 {
-		return nil, memberAuthError("invalid_auth_request")
+		return nil, memberAuthError("member_auth.invalid_auth_request")
 	}
 	if err = memberAuthIPRate(ctx, tenant, "qr-start", 10, 60); err != nil {
 		return nil, err
@@ -72,7 +72,7 @@ func (s *sMemberAuth) QRStart(ctx context.Context, in model.MemberQRStartInput) 
 			return err
 		}
 		if !memberoauth.Supports(p.Row.Provider, "broker_qr") {
-			return memberAuthError("scenario_unsupported")
+			return memberAuthError("member_auth.scenario_unsupported")
 		}
 		return dbmodel.RequireOne(dao.TenantMemberQrSession.Ctx(ctx).TX(tx).Data(do.TenantMemberQrSession{Id: qr.Id, TenantId: tenant, ProviderId: p.Row.Id, ConfigVersion: p.Row.Version, ScanTicketHash: memberoauth.Hash(proof), PollProofHash: in.PollChallenge, CompletionChallenge: in.CompletionChallenge, Origin: in.Origin, DeviceHint: in.DeviceHint, DisplayCode: display, ExpiresAt: qr.ExpiresAt}).Insert())
 	})
@@ -98,7 +98,7 @@ func (s *sMemberAuth) QRScan(ctx context.Context, ticket string) (*model.MemberQ
 			return err
 		}
 		if qr.Status != "pending" || !memberoauth.Equal(qr.ScanTicketHash, memberoauth.Hash(ticket)) {
-			return memberAuthError("qr_expired")
+			return memberAuthError("member_auth.qr_expired")
 		}
 		out = memberQROutput(qr)
 		return nil
@@ -111,7 +111,7 @@ func (s *sMemberAuth) QRMobileStart(ctx context.Context, ticket, challenge strin
 		return nil, err
 	}
 	if !memberoauth.ValidChallenge(challenge) {
-		return nil, memberAuthError("invalid_auth_request")
+		return nil, memberAuthError("member_auth.invalid_auth_request")
 	}
 	if err = memberAuthRate(ctx, loc.Tenant, "qr-mobile", ticket, 5, 120); err != nil {
 		return nil, err
@@ -124,7 +124,7 @@ func (s *sMemberAuth) QRMobileStart(ctx context.Context, ticket, challenge strin
 			return err
 		}
 		if qr.Status != "pending" || !memberoauth.Equal(qr.ScanTicketHash, memberoauth.Hash(ticket)) {
-			return memberAuthError("qr_expired")
+			return memberAuthError("member_auth.qr_expired")
 		}
 		return nil
 	})
@@ -146,14 +146,14 @@ func (s *sMemberAuth) QRConfirmation(ctx context.Context, ticket, browser, verif
 			return err
 		}
 		if f.QrSessionId == 0 || f.Status != "verified" || !memberoauth.ValidChallenge(browser) || !memberoauth.Equal(f.BrowserHash, memberoauth.Hash(browser)) || !memberoauth.Equal(f.ResultHash, memberoauth.Hash(ticket)) || f.ResultExpiresAt == nil || f.ResultExpiresAt.Before(gtime.Now()) {
-			return memberAuthError("authorization_expired")
+			return memberAuthError("member_auth.authorization_expired")
 		}
 		qr, err := memberQRTx(ctx, tx, loc.Tenant, f.QrSessionId, approve)
 		if err != nil {
 			return err
 		}
 		if qr.Status != "pending" {
-			return memberAuthError("qr_already_used")
+			return memberAuthError("member_auth.qr_already_used")
 		}
 		p, err := memberProviderTx(ctx, tx, loc.Tenant, f.ProviderId, true, approve)
 		if err != nil {
@@ -163,11 +163,11 @@ func (s *sMemberAuth) QRConfirmation(ctx context.Context, ticket, browser, verif
 			return err
 		}
 		if qr.ConfigVersion != p.Row.Version {
-			return memberAuthError("config_changed")
+			return memberAuthError("member_auth.config_changed")
 		}
 		if approve {
 			if !memberoauth.ValidChallenge(verifier) || !memberoauth.Equal(f.CompletionChallenge, memberoauth.Hash(verifier)) {
-				return memberAuthError("browser_mismatch")
+				return memberAuthError("member_auth.browser_mismatch")
 			}
 			if err = dbmodel.RequireOne(dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthFlow{TenantId: loc.Tenant, Id: f.Id, Status: "verified", ResultHash: memberoauth.Hash(ticket)}).Data(do.TenantMemberOauthFlow{ResultHash: ""}).Update()); err != nil {
 				return err
@@ -189,7 +189,7 @@ func (s *sMemberAuth) QRStatus(ctx context.Context, id int64, proof string, canc
 		return nil, err
 	}
 	if !memberoauth.ValidChallenge(proof) {
-		return nil, memberAuthError("qr_expired")
+		return nil, memberAuthError("member_auth.qr_expired")
 	}
 	if err = memberAuthRate(ctx, tenant, "qr-poll", strconv.FormatInt(id, 10), 80, 120); err != nil {
 		return nil, err
@@ -201,7 +201,7 @@ func (s *sMemberAuth) QRStatus(ctx context.Context, id int64, proof string, canc
 			return err
 		}
 		if !memberoauth.Equal(qr.PollProofHash, memberoauth.Hash(proof)) {
-			return memberAuthError("qr_expired")
+			return memberAuthError("member_auth.qr_expired")
 		}
 		if cancel && qr.Status != "completed" && qr.Status != "cancelled" {
 			if err = dbmodel.RequireOne(dao.TenantMemberQrSession.Ctx(ctx).TX(tx).Where(do.TenantMemberQrSession{TenantId: tenant, Id: id, Status: qr.Status}).Data(do.TenantMemberQrSession{Status: "cancelled"}).Update()); err != nil {
@@ -224,7 +224,7 @@ func (s *sMemberAuth) QRComplete(ctx context.Context, id int64, in model.MemberA
 		return nil, err
 	}
 	if !memberoauth.ValidChallenge(in.Verifier) {
-		return nil, memberAuthError("qr_expired")
+		return nil, memberAuthError("member_auth.qr_expired")
 	}
 	var out memberCompletion
 	err = withMemberAuthTenant(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
@@ -233,17 +233,17 @@ func (s *sMemberAuth) QRComplete(ctx context.Context, id int64, in model.MemberA
 			return err
 		}
 		if (qr.Status != "approved" && qr.Status != "registering") || qr.Origin != in.Origin || !memberoauth.Equal(qr.CompletionChallenge, memberoauth.Hash(in.Verifier)) {
-			return memberAuthError("qr_already_used")
+			return memberAuthError("member_auth.qr_already_used")
 		}
 		f, err := memberFlowTx(ctx, tx, tenant, qr.ApprovedFlowId, true)
 		if err != nil {
 			return err
 		}
 		if f.QrSessionId != qr.Id {
-			return memberAuthError("qr_expired")
+			return memberAuthError("member_auth.qr_expired")
 		}
 		if qr.Status == "registering" && (!memberoauth.Equal(f.ResultHash, memberoauth.Hash(in.Ticket)) || f.ResultExpiresAt == nil || f.ResultExpiresAt.Before(gtime.Now())) {
-			return memberAuthError("authorization_expired")
+			return memberAuthError("member_auth.authorization_expired")
 		}
 		out, err = s.completeExternalTx(ctx, tx, f, in)
 		if err != nil {
@@ -278,14 +278,14 @@ func (s *sMemberAuth) JSAPIEntry(ctx context.Context, ticket, browser string) (m
 			return err
 		}
 		if f.Status != "started" || !memberoauth.Equal(f.EntryHash, memberoauth.Hash(ticket)) || !memberoauth.ValidChallenge(browser) || !memberoauth.Equal(f.BrowserHash, memberoauth.Hash(browser)) {
-			return memberAuthError("authorization_expired")
+			return memberAuthError("member_auth.authorization_expired")
 		}
 		p, err := memberProviderTx(ctx, tx, loc.Tenant, f.ProviderId, true, false)
 		if err != nil {
 			return err
 		}
 		if p.Row.Provider != "alipay" || f.Scene != "in_app" {
-			return memberAuthError("scenario_unsupported")
+			return memberAuthError("member_auth.scenario_unsupported")
 		}
 		if err = memberCheckFlowProvider(f, p); err != nil {
 			return err

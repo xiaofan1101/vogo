@@ -45,7 +45,7 @@ func memberRouteKey(kind, proof string) string {
 func memberPutRoute(ctx context.Context, kind, proof, tenant string, id int64, ttl int) error {
 	key, err := jobpayload.Key(ctx)
 	if err != nil {
-		return memberAuthError("member_auth_unavailable")
+		return memberAuthError("member_auth.member_auth_unavailable")
 	}
 	locator := memberFlowLocator{Tenant: tenant, ID: id, Proof: memberoauth.MAC(key, "route", kind, proof, tenant, strconv.FormatInt(id, 10))}
 	raw, err := json.Marshal(locator)
@@ -53,28 +53,28 @@ func memberPutRoute(ctx context.Context, kind, proof, tenant string, id int64, t
 		return err
 	}
 	if err = g.Redis().SetEX(ctx, memberRouteKey(kind, proof), string(raw), int64(ttl)); err != nil {
-		return memberAuthError("member_auth_unavailable")
+		return memberAuthError("member_auth.member_auth_unavailable")
 	}
 	return nil
 }
 func memberGetRoute(ctx context.Context, kind, proof string) (memberFlowLocator, error) {
 	var out memberFlowLocator
 	if !memberoauth.ValidChallenge(proof) {
-		return out, memberAuthError("authorization_expired")
+		return out, memberAuthError("member_auth.authorization_expired")
 	}
 	value, err := g.Redis().Get(ctx, memberRouteKey(kind, proof))
 	if err != nil {
-		return out, memberAuthError("member_auth_unavailable")
+		return out, memberAuthError("member_auth.member_auth_unavailable")
 	}
 	if json.Unmarshal([]byte(value.String()), &out) != nil || out.Tenant == "" || out.ID <= 0 {
-		return out, memberAuthError("authorization_expired")
+		return out, memberAuthError("member_auth.authorization_expired")
 	}
 	key, err := jobpayload.Key(ctx)
 	if err != nil {
-		return out, memberAuthError("member_auth_unavailable")
+		return out, memberAuthError("member_auth.member_auth_unavailable")
 	}
 	if !memberoauth.Equal(out.Proof, memberoauth.MAC(key, "route", kind, proof, out.Tenant, strconv.FormatInt(out.ID, 10))) {
-		return out, memberAuthError("authorization_expired")
+		return out, memberAuthError("member_auth.authorization_expired")
 	}
 	return out, nil
 }
@@ -90,10 +90,10 @@ func memberAuthRate(ctx context.Context, tenant, kind, identity string, limit, s
 	key := "vogo:member:rate:" + memberoauth.Hash(tenant+"\x00"+kind+"\x00"+identity)
 	value, err := g.Redis().Do(ctx, "EVAL", `local n=redis.call('INCR',KEYS[1]);if n==1 then redis.call('EXPIRE',KEYS[1],ARGV[1]) end;return n`, 1, key, seconds)
 	if err != nil {
-		return memberAuthError("member_auth_unavailable")
+		return memberAuthError("member_auth.member_auth_unavailable")
 	}
 	if value.Int() > limit {
-		return memberAuthError("auth_rate_limited")
+		return memberAuthError("member_auth.auth_rate_limited")
 	}
 	return nil
 }
@@ -107,13 +107,13 @@ func memberFlowTx(ctx context.Context, tx gdb.TX, tenant string, id int64, lock 
 		return f, err
 	}
 	if f.Id == 0 || f.ExpiresAt == nil || !f.ExpiresAt.After(gtime.Now()) {
-		return f, memberAuthError("authorization_expired")
+		return f, memberAuthError("member_auth.authorization_expired")
 	}
 	return f, nil
 }
 func memberCheckFlowProvider(f entity.TenantMemberOauthFlow, p memberResolvedProvider) error {
 	if f.ProviderId != p.Row.Id || f.ConfigVersion != p.Row.Version || f.PlatformAppVersion != p.App.Version {
-		return memberAuthError("config_changed")
+		return memberAuthError("member_auth.config_changed")
 	}
 	return nil
 }
@@ -127,7 +127,7 @@ func (s *sMemberAuth) Start(ctx context.Context, in model.MemberAuthStartInput) 
 		return nil, err
 	}
 	if !memberoauth.ValidChallenge(in.Challenge) || (in.Purpose != "login" && in.Purpose != "bind" && in.Purpose != "reauth" && in.Purpose != "test") {
-		return nil, memberAuthError("invalid_auth_request")
+		return nil, memberAuthError("member_auth.invalid_auth_request")
 	}
 	if err = memberAuthIPRate(ctx, tenant, "oauth-start", 30, 60); err != nil {
 		return nil, err
@@ -138,7 +138,7 @@ func (s *sMemberAuth) Start(ctx context.Context, in model.MemberAuthStartInput) 
 		}
 	}
 	if in.Purpose == "test" {
-		return nil, memberAuthError("invalid_auth_request")
+		return nil, memberAuthError("member_auth.invalid_auth_request")
 	}
 	return s.startFlow(ctx, tenant, in)
 }
@@ -174,7 +174,7 @@ func (s *sMemberAuth) startFlow(ctx context.Context, tenant string, in model.Mem
 			return err
 		}
 		if !memberoauth.Supports(p.Row.Provider, in.Scene) {
-			return memberAuthError("scenario_unsupported")
+			return memberAuthError("member_auth.scenario_unsupported")
 		}
 		if in.Purpose == "bind" || in.Purpose == "reauth" {
 			if _, err := validatePortalMemberTx(ctx, tx, in.Auth, true); err != nil {
@@ -188,7 +188,7 @@ func (s *sMemberAuth) startFlow(ctx context.Context, tenant string, in model.Mem
 				return err
 			}
 			if qr.Status != "pending" || qr.ProviderId != p.Row.Id {
-				return memberAuthError("qr_expired")
+				return memberAuthError("member_auth.qr_expired")
 			}
 			expires = qr.ExpiresAt
 		}
@@ -225,7 +225,7 @@ func (s *sMemberAuth) Entry(ctx context.Context, ticket, browser string) (string
 			return err
 		}
 		if f.Status != "created" || !memberoauth.Equal(f.EntryHash, memberoauth.Hash(ticket)) {
-			return memberAuthError("authorization_expired")
+			return memberAuthError("member_auth.authorization_expired")
 		}
 		p, err := memberProviderTx(ctx, tx, loc.Tenant, f.ProviderId, true, true)
 		if err != nil {
@@ -258,7 +258,7 @@ func (s *sMemberAuth) AppleReceive(ctx context.Context, state, code string, appI
 		return "", err
 	}
 	if code == "" || len(code) > 8192 {
-		return "", memberAuthError("authorization_failed")
+		return "", memberAuthError("member_auth.authorization_failed")
 	}
 	resume, err := memberoauth.Random()
 	if err != nil {
@@ -270,14 +270,14 @@ func (s *sMemberAuth) AppleReceive(ctx context.Context, state, code string, appI
 			return err
 		}
 		if f.Status != "started" || !memberoauth.Equal(f.StateHash, memberoauth.Hash(state)) {
-			return memberAuthError("authorization_expired")
+			return memberAuthError("member_auth.authorization_expired")
 		}
 		p, err := memberProviderTx(ctx, tx, loc.Tenant, f.ProviderId, true, true)
 		if err != nil {
 			return err
 		}
 		if p.Row.Provider != "apple" || memberAppRef(p) != appID {
-			return memberAuthError("authorization_failed")
+			return memberAuthError("member_auth.authorization_failed")
 		}
 		if err = memberCheckFlowProvider(f, p); err != nil {
 			return err
@@ -325,7 +325,7 @@ func (s *sMemberAuth) Resume(ctx context.Context, ticket, browser string) (strin
 }
 func (s *sMemberAuth) exchangeFlow(ctx context.Context, loc memberFlowLocator, provider string, appID int64, expected, proof, code, browser string) (string, error) {
 	if !memberoauth.ValidChallenge(browser) {
-		return "", memberAuthError("browser_mismatch")
+		return "", memberAuthError("member_auth.browser_mismatch")
 	}
 	var f entity.TenantMemberOauthFlow
 	var p memberResolvedProvider
@@ -337,21 +337,21 @@ func (s *sMemberAuth) exchangeFlow(ctx context.Context, loc memberFlowLocator, p
 			return err
 		}
 		if f.Status != expected || !memberoauth.Equal(f.BrowserHash, memberoauth.Hash(browser)) {
-			return memberAuthError("authorization_expired")
+			return memberAuthError("member_auth.authorization_expired")
 		}
 		stored := f.StateHash
 		if expected == "callback_received" {
 			stored = f.ResultHash
 		}
 		if !memberoauth.Equal(stored, memberoauth.Hash(proof)) {
-			return memberAuthError("authorization_expired")
+			return memberAuthError("member_auth.authorization_expired")
 		}
 		p, err = memberProviderTx(ctx, tx, loc.Tenant, f.ProviderId, true, true)
 		if err != nil {
 			return err
 		}
 		if p.Row.Provider != provider || (appID > 0 && memberAppRef(p) != appID) {
-			return memberAuthError("authorization_failed")
+			return memberAuthError("member_auth.authorization_failed")
 		}
 		if err = memberCheckFlowProvider(f, p); err != nil {
 			return err
@@ -363,7 +363,7 @@ func (s *sMemberAuth) exchangeFlow(ctx context.Context, loc memberFlowLocator, p
 			code = private.Code
 		}
 		if code == "" || len(code) > 8192 {
-			return memberAuthError("authorization_failed")
+			return memberAuthError("member_auth.authorization_failed")
 		}
 		return dbmodel.RequireOne(dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthFlow{TenantId: loc.Tenant, Id: f.Id, Status: expected}).Data(do.TenantMemberOauthFlow{Status: "exchanging", ResultHash: "", PrivateCipher: ""}).Update())
 	})
@@ -378,7 +378,7 @@ func (s *sMemberAuth) exchangeFlow(ctx context.Context, loc memberFlowLocator, p
 			}
 			return dbmodel.RequireOne(dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthFlow{TenantId: loc.Tenant, Id: f.Id, Status: "exchanging"}).Data(do.TenantMemberOauthFlow{Status: "failed", PrivateCipher: ""}).Update())
 		})
-		return "", memberAuthError("authorization_failed")
+		return "", memberAuthError("member_auth.authorization_failed")
 	}
 	result, err := memberoauth.Random()
 	if err != nil {

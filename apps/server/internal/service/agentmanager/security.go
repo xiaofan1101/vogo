@@ -13,6 +13,8 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 
 	"vogo/internal/consts"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	agentmodel "vogo/internal/model/agentmanager"
 )
 
@@ -51,13 +53,13 @@ func certificateFingerprint(certificate *x509.Certificate) string {
 
 func validateInboundEnvelope(envelope agentmodel.Envelope, channel agentmodel.Channel) error {
 	if !safeEnvelopeIDPattern.MatchString(envelope.ID) {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "消息 ID 无效")
+		return inputerror.New(consts.CodeParamInvalid, "agent.message_id_invalid")
 	}
 	if envelope.Error != nil {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "请求消息不能携带 error")
+		return inputerror.New(consts.CodeParamInvalid, "agent.message_error_not_allowed")
 	}
 	if !messageAllowed(channel, envelope.Type) {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "消息类型与通道不匹配")
+		return inputerror.New(consts.CodeParamInvalid, "agent.message_channel_mismatch")
 	}
 	return nil
 }
@@ -107,23 +109,22 @@ func safeClientCode(code int) bool {
 		code == gcode.CodeBusinessValidationFailed.Code() || code == gcode.CodeServerBusy.Code()
 }
 
-func publicInputError(message string) error {
-	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
+// 以下 Agent 接入和通道报错辅助函数的 key 是翻译表 agent.json 里的编码；Agent 通道上返回默认语言（中文）的提示。
+
+func publicInputError(key string, params ...i18n.Params) error {
+	return inputerror.New(consts.CodeParamInvalid, key, params...)
 }
 
-func publicInputWrap(message string, cause error) error {
-	if cause == nil {
-		return publicInputError(message)
-	}
-	return gerror.WrapCode(gcode.New(consts.CodeParamInvalid, "", nil), cause, message)
+func publicInputWrap(key string, cause error, params ...i18n.Params) error {
+	return keyedWrap(consts.CodeParamInvalid, key, cause, params)
 }
 
-func publicAuthError(message string) error {
-	return gerror.NewCode(gcode.New(consts.CodeInvalidToken, "", nil), message)
+func publicAuthError(key string, params ...i18n.Params) error {
+	return inputerror.New(consts.CodeInvalidToken, key, params...)
 }
 
-func publicAdmissionError(message string) error {
-	return gerror.NewCode(gcode.CodeServerBusy, message)
+func publicAdmissionError(key string, params ...i18n.Params) error {
+	return inputerror.New(gcode.CodeServerBusy.Code(), key, params...)
 }
 
 func responseEnvelope(request agentmodel.Envelope, payload any, responseError error) (agentmodel.Envelope, error) {

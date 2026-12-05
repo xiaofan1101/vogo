@@ -21,7 +21,7 @@ func CreateLocalEmployeeTx(ctx context.Context, tx gdb.TX, tenant string, userID
 		return err
 	}
 	if account.IsEmpty() {
-		return identityError("人员关联的账号不存在")
+		return identityError("employee.account_not_found")
 	}
 	deptID := account["dept_id"].Int64()
 	if err := ensureLocalEmployeeDeptTx(ctx, tx, tenant, deptID); err != nil {
@@ -59,7 +59,7 @@ func ensureLocalEmployeeDeptTx(ctx context.Context, tx gdb.TX, tenant string, de
 		return err
 	}
 	if dept.Id == 0 || dept.Status != 1 || dept.IdentitySourceId != 0 {
-		return identityError("本地人员请选择有效的本地部门")
+		return identityError("employee.local_dept_required")
 	}
 	return nil
 }
@@ -105,10 +105,10 @@ func bindEmployeeAccountTx(ctx context.Context, tx gdb.TX, employeeID, userID in
 		return err
 	}
 	if target.Id == 0 || target.PrimaryIdentityId == 0 {
-		return identityError("目录人员关联无效")
+		return identityError("employee.directory_link_invalid")
 	}
 	if target.UserId > 0 && target.UserId != userID {
-		return identityError("该人员已关联其他后台账号")
+		return identityError("employee.linked_other_account")
 	}
 	if target.UserId == userID {
 		return nil
@@ -122,10 +122,10 @@ func bindEmployeeAccountTx(ctx context.Context, tx gdb.TX, employeeID, userID in
 			return err
 		}
 		if local.Id == 0 {
-			return identityError("账号缺少人员记录，无法建立关联")
+			return identityError("employee.account_missing_person")
 		}
 		if local.PrimaryIdentityId > 0 {
-			return identityError("账号已关联其他目录人员，请先确认人员关联")
+			return identityError("employee.account_linked_other")
 		}
 		if err := dbmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: local.Id, Version: local.Version}).Data(do.AdminEmployee{UserId: gdb.Raw("NULL"), MergedIntoId: target.Id, Version: local.Version + 1, UpdatedBy: bizctx.UserID(ctx)}).Update()); err != nil {
 			return err
@@ -148,7 +148,7 @@ func ValidateEmployeeAccountRestoreTx(ctx context.Context, tx gdb.TX, userID int
 		return err
 	}
 	if dept.IsEmpty() {
-		return identityError("人员所属部门已删除或停用，请先恢复部门")
+		return identityError("employee.dept_unavailable")
 	}
 	return nil
 }

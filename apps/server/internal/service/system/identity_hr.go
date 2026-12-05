@@ -23,7 +23,7 @@ func employeeFields(ctx context.Context, row entity.AdminExternalIdentity, out *
 	}
 	data, _, err := jobpayload.DecryptJSONObject(key, bizctx.TenantID(ctx), row.Id, IdentityEmployeePurpose, row.Snapshot.Map())
 	if err != nil {
-		return identityError("员工记录解密失败")
+		return identityError("identity.employee_decrypt_failed")
 	}
 	raw, err := json.Marshal(data)
 	if err != nil {

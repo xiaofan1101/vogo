@@ -4,13 +4,13 @@ import (
 	"context"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/util/gvalid"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -51,7 +51,7 @@ func (s *sDictType) Export(ctx context.Context, ids []int64) (*model.DictTransfe
 			return err
 		}
 		if len(types) == 0 {
-			return inputerror.Invalid("请选择本租户的字典")
+			return inputerror.Invalid("dict.tenant_dict_required")
 		}
 		codes := make([]string, 0, len(types))
 		for _, item := range types {
@@ -121,43 +121,53 @@ func loadDictImportEditAccess(ctx context.Context) (dictImportEditAccess, error)
 	return dictImportEditAccess{canEditTypes: canEditTypes, canEditItems: canEditItems}, nil
 }
 
-func dictImportNoPermission(message string) error {
-	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), message)
+// dictImportNoPermission 创建导入时缺少编辑权限的报错；key 是翻译表里的编码。
+func dictImportNoPermission(key string, params i18n.Params) error {
+	return inputerror.New(consts.CodeNoPermission, key, params)
+}
+
+// dictImportFieldError 把导入文件里某个字典的校验报错加上字典编码；校验提示是编码时按请求语言翻译。
+func dictImportFieldError(dictType string, err gvalid.Error) error {
+	reason := any(err.FirstError().Error())
+	if key := err.FirstError().Error(); i18n.Has(key) {
+		reason = i18n.M(key)
+	}
+	return inputerror.Invalid("dict.import_field_invalid", i18n.Params{"type": dictType, "reason": reason})
 }
 
 func validateDictTransfer(ctx context.Context, data *model.DictTransfer) error {
 	if data == nil || len(data.Dictionaries) == 0 {
-		return inputerror.Invalid("导入文件里没有字典")
+		return inputerror.Invalid("dict.import_empty")
 	}
 	if len(data.Dictionaries) > dictImportMaxTypes {
-		return inputerror.Invalid("单次最多导入 100 个字典")
+		return inputerror.Invalid("dict.import_types_too_many")
 	}
 	total := 0
 	for _, dictionary := range data.Dictionaries {
 		total += len(dictionary.Items)
 	}
 	if total > dictImportMaxTotalItems {
-		return inputerror.Invalid("单次最多导入 2000 个字典项，请分批导入")
+		return inputerror.Invalid("dict.import_total_items_too_many")
 	}
 	seenTypes := make(map[string]struct{}, len(data.Dictionaries))
 	for _, dictionary := range data.Dictionaries {
 		if err := g.Validator().Data(dictionary).Run(ctx); err != nil {
-			return inputerror.Invalid(dictionary.Type + "：" + err.FirstError().Error())
+			return dictImportFieldError(dictionary.Type, err)
 		}
 		if _, ok := seenTypes[dictionary.Type]; ok {
-			return inputerror.Invalid("导入文件里字典编码重复：" + dictionary.Type)
+			return inputerror.Invalid("dict.import_duplicate_type", i18n.Params{"type": dictionary.Type})
 		}
 		seenTypes[dictionary.Type] = struct{}{}
 		if len(dictionary.Items) > dictImportMaxItems {
-			return inputerror.Invalid(dictionary.Type + "：单个字典最多导入 1000 个字典项")
+			return inputerror.Invalid("dict.import_type_items_too_many", i18n.Params{"type": dictionary.Type})
 		}
 		seenValues := make(map[string]struct{}, len(dictionary.Items))
 		for _, item := range dictionary.Items {
 			if err := g.Validator().Data(item).Run(ctx); err != nil {
-				return inputerror.Invalid(dictionary.Type + "：" + err.FirstError().Error())
+				return dictImportFieldError(dictionary.Type, err)
 			}
 			if _, ok := seenValues[item.Value]; ok {
-				return inputerror.Invalid(dictionary.Type + "：字典值重复：" + item.Value)
+				return inputerror.Invalid("dict.import_duplicate_value", i18n.Params{"type": dictionary.Type, "value": item.Value})
 			}
 			seenValues[item.Value] = struct{}{}
 		}
@@ -172,7 +182,7 @@ func importDictTypeTx(ctx context.Context, tx gdb.TX, dictionary model.DictTrans
 		return err
 	}
 	if typeID.Int64() > 0 && !access.canEditTypes {
-		return dictImportNoPermission(dictionary.Type + "：字典已存在，更新已有字典需要字典编辑权限")
+		return dictImportNoPermission("dict.import_type_edit_forbidden", i18n.Params{"type": dictionary.Type})
 	}
 	if err := editDictTypeTx(ctx, tx, &model.DictTypeEditInput{
 		Id: typeID.Int64(), Name: dictionary.Name, Type: dictionary.Type,
@@ -186,7 +196,7 @@ func importDictTypeTx(ctx context.Context, tx gdb.TX, dictionary model.DictTrans
 			return err
 		}
 		if itemID.Int64() > 0 && !access.canEditItems {
-			return dictImportNoPermission(dictionary.Type + "：字典项 " + item.Value + " 已存在，更新已有字典项需要字典项编辑权限")
+			return dictImportNoPermission("dict.import_item_edit_forbidden", i18n.Params{"type": dictionary.Type, "value": item.Value})
 		}
 		if err := editDictDataTx(ctx, tx, &model.DictDataEditInput{
 			Id: itemID.Int64(), DictType: dictionary.Type, Label: item.Label, Value: item.Value,

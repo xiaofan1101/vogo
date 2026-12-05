@@ -1,0 +1,6 @@
+{
+  "data_scope.denied": "无数据权限",
+  "data_scope.dept_denied": "无部门数据权限",
+  "data_scope.grant_all_denied": "无权授予全部数据权限",
+  "data_scope.grant_beyond_own": "无权授予超出自己范围的数据权限"
+}

@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"vogo/internal/consts"
-	"vogo/internal/inputerror"
+	"vogo/internal/i18n"
 	"vogo/internal/model"
 )
 
@@ -53,17 +53,17 @@ func (d Definition) checkTenantLimit(tenantValue, platformValue string) error {
 			return nil
 		}
 		if d.rank(tenantValue) == math.MaxInt64 {
-			return inputerror.Invalid(d.Name + "不能设为 0（不限制），平台要求不超过 " + platformValue)
+			return d.invalid("config.limit_unlimited_not_allowed", i18n.Params{"value": platformValue})
 		}
-		return inputerror.Invalid(d.Name + "不能超过平台的设置 " + platformValue)
+		return d.invalid("config.limit_at_most_platform", i18n.Params{"value": platformValue})
 	case LimitAtLeastPlatform:
 		if d.rank(tenantValue) >= d.rank(platformValue) {
 			return nil
 		}
 		if d.Kind == KindBool {
-			return inputerror.Invalid("平台要求开启「" + d.Name + "」，不能关闭")
+			return d.invalid("config.limit_platform_requires_on")
 		}
-		return inputerror.Invalid(d.Name + "不能低于平台的设置 " + platformValue)
+		return d.invalid("config.limit_at_least_platform", i18n.Params{"value": platformValue})
 	case LimitSubsetOfPlatform:
 		allowed := normalizeExtensions(platformValue)
 		if len(allowed) == 0 {
@@ -73,7 +73,7 @@ func (d Definition) checkTenantLimit(tenantValue, platformValue string) error {
 		if len(chosen) > 0 && !slices.ContainsFunc(chosen, func(ext string) bool { return !slices.Contains(allowed, ext) }) {
 			return nil
 		}
-		return inputerror.Invalid(d.Name + "只能从平台允许的后缀中选择：" + strings.Join(allowed, ","))
+		return d.invalid("config.limit_extensions_subset", i18n.Params{"value": strings.Join(allowed, ",")})
 	}
 	return nil
 }

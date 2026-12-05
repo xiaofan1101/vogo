@@ -29,7 +29,7 @@ func (c *cTenantSubscription) OrderList(ctx context.Context, req *v1.Subscriptio
 	if err != nil {
 		return nil, err
 	}
-	return subscriptionOrderListResponse(output), nil
+	return subscriptionOrderListResponse(ctx, output), nil
 }
 
 // Renew 申请续费
@@ -78,13 +78,15 @@ func subscriptionOverviewResponse(output *model.TenantSubscriptionOverview) *v1.
 	return res
 }
 
-func subscriptionOrderListResponse(output *model.CommerceOrderListOutput) *v1.SubscriptionOrderListRes {
+// subscriptionOrderListResponse 组装本租户订单列表；支付渠道类型名按请求语言翻译。
+func subscriptionOrderListResponse(ctx context.Context, output *model.CommerceOrderListOutput) *v1.SubscriptionOrderListRes {
 	items := make([]v1.SubscriptionOrderItem, 0, len(output.Items))
 	for _, item := range output.Items {
 		items = append(items, v1.SubscriptionOrderItem{
 			Id: item.Id, OrderNo: item.OrderNo, OrderType: item.OrderType, PackageName: item.PackageName,
 			Subject: item.Subject, AmountCents: item.AmountCents, Currency: item.Currency, Months: item.Months,
-			Status: item.Status, PayMethod: item.PayMethod, PaidAt: item.PaidAt, CreatedAt: item.CreatedAt,
+			Status: item.Status, PayMethod: item.PayMethod, PayMethodTypeName: commerceservice.PaymentProviderTypeName(ctx, item.PayMethod),
+			PaidAt: item.PaidAt, CreatedAt: item.CreatedAt,
 		})
 	}
 	return &v1.SubscriptionOrderListRes{Items: items, Total: output.Total}

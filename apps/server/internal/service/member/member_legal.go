@@ -32,10 +32,10 @@ func (c memberLegalConsent) given() bool {
 // 由会员刷新页面重新阅读后再注册；协议修改不影响已注册会员，登录不经过这里。
 func acceptMemberLegalConsent(consent memberLegalConsent, docs systemconfig.LegalDocuments, now *gtime.Time) (memberLegalAcceptance, error) {
 	if !consent.given() {
-		return memberLegalAcceptance{}, memberAuthError("legal_consent_required")
+		return memberLegalAcceptance{}, memberAuthError("member_auth.legal_consent_required")
 	}
 	if consent.TermsVersion != docs.UserAgreement.Version || consent.PrivacyVersion != docs.PrivacyPolicy.Version {
-		return memberLegalAcceptance{}, memberAuthError("legal_version_outdated")
+		return memberLegalAcceptance{}, memberAuthError("member_auth.legal_version_outdated")
 	}
 	return memberLegalAcceptance{TermsVersion: consent.TermsVersion, PrivacyVersion: consent.PrivacyVersion, AcceptedAt: now}, nil
 }
@@ -43,7 +43,7 @@ func acceptMemberLegalConsent(consent memberLegalConsent, docs systemconfig.Lega
 // memberLegalAcceptanceTx 在注册事务里校验同意。没有勾选同意时不读取协议。
 func memberLegalAcceptanceTx(ctx context.Context, tx gdb.TX, tenant string, consent memberLegalConsent) (memberLegalAcceptance, error) {
 	if !consent.given() {
-		return memberLegalAcceptance{}, memberAuthError("legal_consent_required")
+		return memberLegalAcceptance{}, memberAuthError("member_auth.legal_consent_required")
 	}
 	docs, err := systemconfig.Config().LegalDocumentsForTenantTx(ctx, tx, tenant)
 	if err != nil {
@@ -55,7 +55,7 @@ func memberLegalAcceptanceTx(ctx context.Context, tx gdb.TX, tenant string, cons
 // memberLegalAcceptanceFor 在独立的租户事务里校验同意，用于在密码哈希之前拒绝没有同意或同意了旧版本的注册。
 func memberLegalAcceptanceFor(ctx context.Context, tenant string, consent memberLegalConsent) (memberLegalAcceptance, error) {
 	if !consent.given() {
-		return memberLegalAcceptance{}, memberAuthError("legal_consent_required")
+		return memberLegalAcceptance{}, memberAuthError("member_auth.legal_consent_required")
 	}
 	docs, err := systemconfig.Config().LegalDocumentsForTenant(ctx, tenant)
 	if err != nil {

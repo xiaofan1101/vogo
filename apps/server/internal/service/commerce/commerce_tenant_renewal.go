@@ -16,6 +16,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -53,13 +54,13 @@ func RenewalOptions(monthlyPriceCents int64) []model.TenantRenewalOption {
 	return options
 }
 
-// currentRenewalTenant 返回当前登录租户；平台租户和缺少租户上下文时拒绝。
-func currentRenewalTenant(ctx context.Context, action string) (string, error) {
+// currentRenewalTenant 返回当前登录租户；平台租户和缺少租户上下文时拒绝。platformKey 是平台租户被拒绝时的提示编码。
+func currentRenewalTenant(ctx context.Context, platformKey string) (string, error) {
 	tenantId := bizctx.TenantID(ctx)
 	if tenantId == "" {
-		return "", inputerror.Invalid("缺少租户上下文")
+		return "", inputerror.Invalid("tenant.context_missing")
 	}
-	if err := tenantvalidation.RejectPlatformTenant(tenantId, action); err != nil {
+	if err := tenantvalidation.RejectPlatformTenant(tenantId, platformKey); err != nil {
 		return "", err
 	}
 	return tenantId, nil
@@ -67,7 +68,7 @@ func currentRenewalTenant(ctx context.Context, action string) (string, error) {
 
 // TenantOrderList 返回当前租户自己的订单。
 func (s *sCommerce) TenantOrderList(ctx context.Context, req *model.TenantOwnOrderListInput) (*model.CommerceOrderListOutput, error) {
-	tenantId, err := currentRenewalTenant(ctx, "查看套餐订单")
+	tenantId, err := currentRenewalTenant(ctx, "tenant.platform_tenant_cannot_view_orders")
 	if err != nil {
 		return nil, err
 	}
@@ -93,12 +94,12 @@ func (s *sCommerce) TenantPendingRenewal(ctx context.Context, tenantId string) (
 
 // TenantRenewalCreate 为当前租户创建待支付的续费申请，金额按当前套餐单月价格乘月数计算。
 func (s *sCommerce) TenantRenewalCreate(ctx context.Context, months int) (*model.TenantRenewalCreateOutput, error) {
-	tenantId, err := currentRenewalTenant(ctx, "申请续费")
+	tenantId, err := currentRenewalTenant(ctx, "tenant.platform_tenant_cannot_request_renewal")
 	if err != nil {
 		return nil, err
 	}
 	if !slices.Contains(RenewalMonthOptions, months) {
-		return nil, inputerror.Invalid("续费时长只能选择 1、3、6 或 12 个月")
+		return nil, inputerror.Invalid("commerce.renewal_months_invalid")
 	}
 	now := time.Now().UTC()
 	output := &model.TenantRenewalCreateOutput{
@@ -119,10 +120,10 @@ func (s *sCommerce) TenantRenewalCreate(ctx context.Context, months int) (*model
 			return err
 		}
 		if tenant.Id == "" {
-			return inputerror.Invalid("租户不存在")
+			return inputerror.Invalid("tenant.not_found")
 		}
 		if tenant.PackageId == "" {
-			return inputerror.Invalid("当前租户没有套餐，请联系平台开通")
+			return inputerror.Invalid("commerce.renewal_no_package")
 		}
 		var tenantPackage struct {
 			Id                string `json:"id"`
@@ -134,7 +135,7 @@ func (s *sCommerce) TenantRenewalCreate(ctx context.Context, months int) (*model
 			return err
 		}
 		if tenantPackage.Id == "" {
-			return inputerror.Invalid("当前套餐已不存在，请联系平台续费")
+			return inputerror.Invalid("commerce.renewal_package_missing")
 		}
 		existing, err := dbmodel.PublicTX(ctx, tx, dao.TenantOrder).Fields("order_no").
 			Where(do.TenantOrder{TenantId: tenantId, OrderType: consts.TenantOrderTypeRenewal, Status: commerceOrderStatusPending}).
@@ -173,7 +174,7 @@ func (s *sCommerce) TenantRenewalCreate(ctx context.Context, months int) (*model
 
 // TenantRenewalCancel 取消当前租户自己待支付的续费申请；其他租户的订单和平台建的订单一律按不存在处理。
 func (s *sCommerce) TenantRenewalCancel(ctx context.Context, orderId string) (*model.CommerceOrderPayOutput, error) {
-	tenantId, err := currentRenewalTenant(ctx, "取消续费订单")
+	tenantId, err := currentRenewalTenant(ctx, "tenant.platform_tenant_cannot_cancel_renewal")
 	if err != nil {
 		return nil, err
 	}
@@ -189,9 +190,9 @@ func (s *sCommerce) TenantRenewalCancel(ctx context.Context, orderId string) (*m
 	}
 	switch {
 	case order.Id == "" || order.OrderType != consts.TenantOrderTypeRenewal:
-		return nil, inputerror.Invalid("续费订单不存在")
+		return nil, inputerror.Invalid("commerce.renewal_order_not_found")
 	case order.Status != commerceOrderStatusPending:
-		return nil, inputerror.Invalid("只能取消待支付的续费订单")
+		return nil, inputerror.Invalid("commerce.renewal_cancel_pending_only")
 	}
 	// 与平台关单相同：官方渠道上可能已有这笔订单的交易，先关闭并确认渠道状态，渠道已付款时按付款确认。
 	configs := make([]paymentProviderConfig, 0, len(officialPaymentProviderCodes))
@@ -207,9 +208,9 @@ func (s *sCommerce) TenantRenewalCancel(ctx context.Context, orderId string) (*m
 
 func pendingRenewalExistsError(orderNo string) error {
 	if orderNo == "" {
-		return inputerror.Invalid("已有一笔待支付的续费申请，请先完成付款或取消后再申请")
+		return inputerror.Invalid("commerce.renewal_pending_exists")
 	}
-	return inputerror.Invalid(fmt.Sprintf("已有一笔待支付的续费申请（订单号 %s），请先完成付款或取消后再申请", orderNo))
+	return inputerror.Invalid("commerce.renewal_pending_exists_with_order", i18n.Params{"orderNo": orderNo})
 }
 
 func isPendingRenewalConflict(err error) bool {

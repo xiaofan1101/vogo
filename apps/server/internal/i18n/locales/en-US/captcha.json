@@ -1,0 +1,8 @@
+{
+  "captcha.answer_too_long": "The captcha cannot exceed 16 characters.",
+  "captcha.id_invalid": "The captcha ID is invalid.",
+  "captcha.invalid": "The captcha is wrong or has expired. Enter it again.",
+  "captcha.required": "Enter the image captcha.",
+  "captcha.too_frequent": "Captchas are being requested too often. Try again later.",
+  "captcha.unavailable": "The captcha service is unavailable. Try again later."
+}

@@ -67,9 +67,9 @@ type PendingRenewal struct {
 // SubscriptionOrderListReq 本租户订单列表请求
 type SubscriptionOrderListReq struct {
 	g.Meta   `path:"/order/list" method:"get" tags:"我的套餐" summary:"查看本租户的订单"`
-	Page     int `json:"page" d:"1" v:"min:1"`
-	PageSize int `json:"pageSize" d:"10" v:"min:1|max:100"`
-	Status   int `json:"status" v:"in:0,1,2,3#订单状态无效" dc:"0 全部、1 待支付、2 已支付、3 已关闭"`
+	Page     int `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize int `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
+	Status   int `json:"status" v:"in:0,1,2,3#commerce.order_status_invalid" dc:"0 全部、1 待支付、2 已支付、3 已关闭"`
 }
 
 // SubscriptionOrderListRes 本租户订单列表响应
@@ -90,14 +90,16 @@ type SubscriptionOrderItem struct {
 	Months      int    `json:"months"`
 	Status      int    `json:"status" dc:"1 待支付、2 已支付、3 已关闭"`
 	PayMethod   string `json:"payMethod"`
-	PaidAt      string `json:"paidAt"`
-	CreatedAt   string `json:"createdAt"`
+	// PayMethodTypeName 是支付渠道的类型名，按请求语言翻译；未支付的订单为空。
+	PayMethodTypeName string `json:"payMethodTypeName"`
+	PaidAt            string `json:"paidAt"`
+	CreatedAt         string `json:"createdAt"`
 }
 
 // SubscriptionRenewReq 申请续费请求：只传时长，金额由服务端按套餐单月价格计算
 type SubscriptionRenewReq struct {
 	g.Meta `path:"/renew" method:"post" tags:"我的套餐" summary:"申请续费（创建待支付的线下收款订单）"`
-	Months int `json:"months" v:"required|in:1,3,6,12#请选择续费时长|续费时长只能选择 1、3、6 或 12 个月"`
+	Months int `json:"months" v:"required|in:1,3,6,12#commerce.renewal_months_required|commerce.renewal_months_invalid"`
 }
 
 // SubscriptionRenewRes 申请续费响应
@@ -112,7 +114,7 @@ type SubscriptionRenewRes struct {
 // 与平台关单相同，官方支付渠道上可能已有交易时先关闭渠道交易，所以由服务自己管理事务。
 type SubscriptionOrderCancelReq struct {
 	g.Meta  `path:"/order/cancel" method:"post" tags:"我的套餐" summary:"取消待支付的续费申请" transaction:"service"`
-	OrderId string `json:"orderId" v:"required|max-length:32#订单ID不能为空|订单ID不能超过32个字符"`
+	OrderId string `json:"orderId" v:"required|max-length:32#commerce.order_id_required|commerce.order_id_too_long"`
 }
 
 // SubscriptionOrderCancelRes 取消续费申请响应：status 为 3 表示已关闭，为 2 表示渠道已付款、已按付款确认

@@ -9,6 +9,7 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 
 	"vogo/internal/consts"
+	"vogo/internal/inputerror"
 )
 
 type affectedResult struct {
@@ -38,19 +39,21 @@ func TestRequireOnePreservesDatabaseFailureAndRejectsLostUpdates(t *testing.T) {
 	}
 }
 
-func TestRequireSingleRowRetainsDomainMessage(t *testing.T) {
-	const message = "发送记录状态已变化"
+// 调用方传入业务自己的提示编码，报错带上这个编码，服务器日志里是对应的中文。
+func TestRequireSingleRowRetainsDomainKey(t *testing.T) {
+	const key = "notification.delivery_changed"
 	for _, rows := range []int64{0, 2} {
-		err := RequireSingleRow(affectedResult{rows: rows}, message)
-		if gerror.Code(err).Code() != consts.CodeParamInvalid || err.Error() != message {
+		err := RequireSingleRow(affectedResult{rows: rows}, key)
+		message, keyed := inputerror.Message(err)
+		if gerror.Code(err).Code() != consts.CodeParamInvalid || !keyed || message.Key != key || err.Error() != "投递状态已变化" {
 			t.Fatalf("rows=%d: %v", rows, err)
 		}
 	}
-	if err := RequireSingleRow(affectedResult{rows: 1}, message); err != nil {
+	if err := RequireSingleRow(affectedResult{rows: 1}, key); err != nil {
 		t.Fatal(err)
 	}
 	sentinel := errors.New("rows affected unavailable")
-	if err := RequireSingleRow(affectedResult{err: sentinel}, message); err != sentinel {
+	if err := RequireSingleRow(affectedResult{err: sentinel}, key); err != sentinel {
 		t.Fatalf("rows error lost: %v", err)
 	}
 }

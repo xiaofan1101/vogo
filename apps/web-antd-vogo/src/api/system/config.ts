@@ -22,7 +22,19 @@ export namespace ConfigApi {
     | 'textarea'
     | 'timezone';
 
-  /** 一项配置；名称、类型与取值范围由服务端定义。 */
+  /** 下拉、多选配置的一个选项；名称由服务端按界面语言翻译。 */
+  export interface Option {
+    value: string;
+    label: string;
+  }
+
+  /** 配置页的一个分组；标题由服务端按界面语言翻译，按显示顺序返回。 */
+  export interface Group {
+    key: string;
+    title: string;
+  }
+
+  /** 一项配置；类型与取值范围由服务端定义，名称、说明和选项名称由服务端按界面语言翻译。 */
   export interface Setting {
     key: string;
     group: string;
@@ -33,7 +45,7 @@ export namespace ConfigApi {
     defaultValue: string;
     min: number;
     max: number;
-    options: string[];
+    options: Option[];
     /** 为 true 时租户没有设置会使用平台的值。 */
     inherit: boolean;
     source: Source;
@@ -74,6 +86,7 @@ export namespace ConfigApi {
 
   export interface SettingsResult {
     items: Setting[];
+    groups: Group[];
     observability: null | ObservabilityStatus;
     /** 服务端识别到的本次请求的客户端 IP，与保存后台登录 IP 白名单时检查的是同一个地址；取不到时为空。 */
     clientIp: string;

@@ -1,0 +1,6 @@
+{
+  "platform.audit_action_too_long": "操作不能超过64个字符",
+  "platform.audit_module_too_long": "模块不能超过64个字符",
+  "platform.audit_target_id_too_long": "目标标识不能超过128个字符",
+  "platform.audit_trace_id_too_long": "追踪 ID 不能超过128个字符"
+}

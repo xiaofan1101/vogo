@@ -11,10 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
-
 	"vogo/internal/consts"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/utility"
 )
@@ -37,11 +35,12 @@ func (g managedAPIGate) allows(now time.Time) bool {
 }
 
 func managedAPIDenied() error {
-	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "API 未开放或当前调用未获授权")
+	return inputerror.New(consts.CodeNoPermission, "openapi.not_open")
 }
 
-func managedAPIInvalid(message string) error {
-	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
+// managedAPIInvalid 创建开放 API 管理的参数报错；key 是翻译表里的编码。
+func managedAPIInvalid(key string) error {
+	return inputerror.Invalid(key)
 }
 
 // 开放接口凭据带服务端签名：Token 为 vogo_api_<Key ID>_<密钥>_<签名>，publicKey 为 pub_<随机标识>_<签名>，

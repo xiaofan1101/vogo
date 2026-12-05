@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -17,8 +18,28 @@ import (
 	"github.com/gogf/gf/v2/test/gtest"
 	"github.com/gogf/gf/v2/util/guid"
 
+	"vogo/internal/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 )
+
+// internalErrorMessage 是默认语言下内部错误给调用方的通用提示。
+var internalErrorMessage = i18n.Text(i18n.ZhCN, internalErrorKey, nil)
+
+// 按编码创建的报错按请求语言返回提示，并带上编码；内部错误的通用提示也按请求语言返回。
+func TestErrorResponsesFollowTheRequestLanguage(t *testing.T) {
+	english := bizctx.WithValues(context.Background(), bizctx.Values{Language: string(i18n.EnUS)})
+	code, reason, message, status := secureErrorResponse(english, inputerror.Invalid(inputerror.RequestFailedKey))
+	if code != consts.CodeParamInvalid || reason != inputerror.RequestFailedKey || status != http.StatusBadRequest ||
+		message != i18n.Text(i18n.EnUS, inputerror.RequestFailedKey, nil) {
+		t.Fatalf("keyed error: code=%d reason=%q message=%q status=%d", code, reason, message, status)
+	}
+	_, reason, message, _ = secureErrorResponse(english, errors.New("pq: secret"))
+	if reason != internalErrorKey || message != i18n.Text(i18n.EnUS, internalErrorKey, nil) {
+		t.Fatalf("internal error: reason=%q message=%q", reason, message)
+	}
+}
 
 func TestUnhandledHttpStatusUsesErrorResponse(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
@@ -39,7 +60,7 @@ func TestGlobalInternalErrorsUseGenericClientMessage(t *testing.T) {
 		"framework internal": gerror.NewCode(gcode.CodeInternalError, `SELECT * FROM agent_node WHERE secret_hash='secret'`),
 	} {
 		t.Run(name, func(t *testing.T) {
-			code, message, status := secureErrorResponse(err)
+			code, _, message, status := secureErrorResponse(context.Background(), err)
 			if code != consts.CodeError || message != internalErrorMessage || status != http.StatusInternalServerError {
 				t.Fatalf("unexpected response: code=%d message=%q status=%d", code, message, status)
 			}
@@ -54,7 +75,7 @@ func TestGlobalInternalErrorsUseGenericClientMessage(t *testing.T) {
 
 func TestAgentManagerErrorsUseGlobalSafetyBoundary(t *testing.T) {
 	err := errors.New(`pq: invalid input syntax containing private_key_ciphertext`)
-	code, message, status := secureErrorResponse(err)
+	code, _, message, status := secureErrorResponse(context.Background(), err)
 	if code != consts.CodeError || status != http.StatusInternalServerError || message != internalErrorMessage {
 		t.Fatalf("Agent Manager internal error was not hidden: code=%d message=%q status=%d", code, message, status)
 	}
@@ -105,7 +126,7 @@ func TestCodedBusinessAndValidationErrorsStayVisible(t *testing.T) {
 			wantCode: gcode.CodeServerBusy.Code(), wantStatus: http.StatusServiceUnavailable, wantText: "服务暂不可用",
 		},
 	} {
-		code, message, status := secureErrorResponse(testCase.err)
+		code, _, message, status := secureErrorResponse(context.Background(), testCase.err)
 		if code != testCase.wantCode || message != testCase.wantText || status != testCase.wantStatus {
 			t.Fatalf("unexpected response: code=%d message=%q status=%d", code, message, status)
 		}
@@ -115,7 +136,7 @@ func TestCodedBusinessAndValidationErrorsStayVisible(t *testing.T) {
 func TestWrappedInputErrorLogsCauseWithoutReturningIt(t *testing.T) {
 	cause := errors.New("json decoder failed near secret_hash='must-not-log'")
 	err := gerror.WrapCode(gcode.New(consts.CodeParamInvalid, "", nil), cause, "消息格式无效")
-	_, message, status := secureErrorResponse(err)
+	_, _, message, status := secureErrorResponse(context.Background(), err)
 	if status != http.StatusBadRequest || message != "消息格式无效" {
 		t.Fatalf("wrapped client error response changed: status=%d message=%q", status, message)
 	}
@@ -131,7 +152,7 @@ func TestInternalCodeIsNotTrustedAsClientSafe(t *testing.T) {
 		consts.CodeDbError, consts.CodeRedisError,
 	} {
 		err := gerror.NewCode(gcode.New(code, "", nil), "password=secret SQLSTATE 23505")
-		gotCode, message, status := secureErrorResponse(err)
+		gotCode, _, message, status := secureErrorResponse(context.Background(), err)
 		if gotCode != consts.CodeError || status != http.StatusInternalServerError || message != internalErrorMessage {
 			t.Fatalf("internal code %d leaked: code=%d message=%q status=%d", code, gotCode, message, status)
 		}
@@ -141,7 +162,7 @@ func TestInternalCodeIsNotTrustedAsClientSafe(t *testing.T) {
 func TestCodedClientErrorCannotInjectLogsOrUnboundedResponse(t *testing.T) {
 	for _, message := range []string{"bad\r\nX-Fake: injected", strings.Repeat("x", 513), "\x00secret"} {
 		err := gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
-		_, got, status := secureErrorResponse(err)
+		_, _, got, status := secureErrorResponse(context.Background(), err)
 		if got != "请求处理失败" || status != http.StatusBadRequest {
 			t.Fatalf("unsafe coded message was returned: %q", got)
 		}
@@ -154,7 +175,7 @@ func TestGlobalErrorPolicyHidesInternalErrorsOnEveryRoute(t *testing.T) {
 		"/api/v1/admin/platform/agent-manager/gateway-certificate/save",
 		"/api/v1/admin/agent-manager/configurations/save",
 	} {
-		code, message, status := secureErrorResponse(errors.New("database password=secret SQLSTATE 23505"))
+		code, _, message, status := secureErrorResponse(context.Background(), errors.New("database password=secret SQLSTATE 23505"))
 		if code != consts.CodeError || message != internalErrorMessage || status != http.StatusInternalServerError {
 			t.Fatalf("internal error leaked on %s: code=%d message=%q status=%d", path, code, message, status)
 		}
@@ -163,7 +184,7 @@ func TestGlobalErrorPolicyHidesInternalErrorsOnEveryRoute(t *testing.T) {
 
 func TestGlobalErrorPolicyKeepsCodedClientErrorsVisible(t *testing.T) {
 	err := gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "参数无效")
-	code, message, status := secureErrorResponse(err)
+	code, _, message, status := secureErrorResponse(context.Background(), err)
 	if code != consts.CodeParamInvalid || message != "参数无效" || status != http.StatusBadRequest {
 		t.Fatalf("safe business error changed: code=%d message=%q status=%d", code, message, status)
 	}

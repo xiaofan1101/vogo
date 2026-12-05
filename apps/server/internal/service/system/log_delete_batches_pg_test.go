@@ -43,13 +43,13 @@ func TestLoginLogCleanDeletesInBoundedBatchesPostgres(t *testing.T) {
 		old := gtime.Now().Add(-48 * time.Hour)
 		rows := make([]do.SysLoginLog, 0, logDeleteBatchSize+1)
 		for range logDeleteBatchSize + 1 {
-			rows = append(rows, do.SysLoginLog{Id: utility.GenID(), TenantId: tenantId, Username: f.Username, Status: 1, Msg: "登录成功", LoginTime: old})
+			rows = append(rows, do.SysLoginLog{Id: utility.GenID(), TenantId: tenantId, Username: f.Username, Status: 1, Msg: "auth.login_succeeded", LoginTime: old})
 		}
 		// 计入锁定的失败记录分别放在第一批和最后一批里。
 		counting := []int64{rows[0].Id.(int64), rows[len(rows)-1].Id.(int64)}
 		for i := range rows {
 			if rows[i].Id == counting[0] || rows[i].Id == counting[1] {
-				rows[i].Status, rows[i].Msg, rows[i].LoginTime = 2, loginCredentialFailureMessage, gtime.Now()
+				rows[i].Status, rows[i].Msg, rows[i].LoginTime = 2, loginCredentialFailureKey, gtime.Now()
 			}
 		}
 		if _, err := dao.SysLoginLog.Ctx(ctx).TX(tx).Data(rows).Batch(1000).Insert(); err != nil {

@@ -82,7 +82,7 @@ func (s *Service) executionWithAccess(ctx context.Context, id int64) (*jobmodel.
 		return nil, err
 	}
 	if item.Id == 0 {
-		return nil, permissionError("执行记录不存在或无权访问")
+		return nil, permissionError("job.execution_not_found_or_forbidden")
 	}
 	return &item, nil
 }
@@ -140,7 +140,7 @@ func (s *Service) ExecutionShardResult(ctx context.Context, executionId, shardId
 		return nil, err
 	}
 	if row.Id == 0 {
-		return nil, permissionError("执行分片不存在或无权访问")
+		return nil, permissionError("job.shard_not_found_or_forbidden")
 	}
 	output := &jobmodel.ExecutionShardResultOutput{ShardId: row.Id, ShardIndex: row.ShardIndex, Status: row.Status, Result: json.RawMessage(`{}`)}
 	if row.Result != nil {
@@ -158,7 +158,7 @@ func (s *Service) ExecutionCancel(ctx context.Context, input jobmodel.ExecutionA
 		return err
 	}
 	if item.Status == jobmodel.ExecutionStatusSucceeded || item.Status == jobmodel.ExecutionStatusFailed || item.Status == jobmodel.ExecutionStatusTimedOut || item.Status == jobmodel.ExecutionStatusCancelled || item.Status == jobmodel.ExecutionStatusSkipped {
-		return businessError("执行已结束，不能取消")
+		return businessError("job.execution_finished_cannot_cancel")
 	}
 	tenantId := tenantIdFromContext(ctx)
 	return s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
@@ -217,7 +217,7 @@ func (s *Service) ExecutionRetry(ctx context.Context, input jobmodel.ExecutionAc
 		return nil, err
 	}
 	if item.Status != jobmodel.ExecutionStatusFailed && item.Status != jobmodel.ExecutionStatusTimedOut && item.Status != jobmodel.ExecutionStatusCancelled {
-		return nil, businessError("只有失败、超时或已取消的执行可以手动重试")
+		return nil, businessError("job.execution_retry_not_allowed")
 	}
 	tenantId := tenantIdFromContext(ctx)
 	if _, err = authorizeJobTrigger(ctx, tenantId, item.JobId); err != nil {
@@ -241,11 +241,11 @@ func decodeLogCursor(cursor string) (int64, error) {
 	}
 	raw, err := base64.RawURLEncoding.DecodeString(cursor)
 	if err != nil {
-		return 0, inputError("日志游标无效")
+		return 0, inputError("job.log_cursor_invalid")
 	}
 	id, err := strconv.ParseInt(string(raw), 10, 64)
 	if err != nil || id < 0 {
-		return 0, inputError("日志游标无效")
+		return 0, inputError("job.log_cursor_invalid")
 	}
 	return id, nil
 }

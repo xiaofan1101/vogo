@@ -4,11 +4,10 @@ import (
 	"context"
 	"strings"
 
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
-
 	"vogo/internal/consts"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 )
 
@@ -86,15 +85,32 @@ func EnsureFieldWritable(permissions fieldPermissionSet, resource, field string,
 	if !changed || permissions.CanEdit(resource, field) {
 		return nil
 	}
-	return fieldPermissionInputError("当前角色无权修改字段：" + resource + "." + field)
+	return fieldPermissionInputError("field_permission.field_not_writable", i18n.Params{"field": resource + "." + field})
 }
 
-func fieldPermissionInputError(message string) error {
-	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), message)
+// fieldPermissionInputError 创建权限、字段授权类的报错（CodeNoPermission）；key 是翻译表里的编码。
+func fieldPermissionInputError(key string, params ...i18n.Params) error {
+	return inputerror.New(consts.CodeNoPermission, key, params...)
 }
 
 // CurrentFieldPolicy resolves effective roles again for every request/background
 // export. It never trusts client supplied field modes or stale frontend state.
 func (s *sRole) CurrentFieldPolicy(ctx context.Context) (fieldpolicy.Policy, error) {
 	return currentFieldPolicyInTenant(ctx)
+}
+
+// localizeFieldResources 按请求语言选字段权限目录里资源和字段的名称（目录里存了中英文两份），返回新的列表。
+func localizeFieldResources(ctx context.Context, resources []model.FieldPermissionResource) []model.FieldPermissionResource {
+	localized := make([]model.FieldPermissionResource, 0, len(resources))
+	for _, resource := range resources {
+		fields := make([]model.FieldPermissionField, 0, len(resource.Fields))
+		for _, field := range resource.Fields {
+			field.Name = i18n.Pick(ctx, field.Name, field.NameEn)
+			fields = append(fields, field)
+		}
+		resource.Name = i18n.Pick(ctx, resource.Name, resource.NameEn)
+		resource.Fields = fields
+		localized = append(localized, resource)
+	}
+	return localized
 }

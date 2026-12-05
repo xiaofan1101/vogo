@@ -117,7 +117,7 @@ func TestReauthenticationFailurePreservesRetryability(t *testing.T) {
 	if internal.Error == nil || !internal.Error.Retryable || internal.Error.Message != internalWireErrorMessage {
 		t.Fatalf("transient reauthentication failure must remain retryable and sanitized: %#v", internal.Error)
 	}
-	invalidCredential, diagnosticErr := responseEnvelope(request, nil, publicAuthError("Agent 凭证已失效"))
+	invalidCredential, diagnosticErr := responseEnvelope(request, nil, publicAuthError("agent.credential_invalidated"))
 	if diagnosticErr != nil {
 		t.Fatalf("credential response should not create a second diagnostic error: %v", diagnosticErr)
 	}
@@ -139,7 +139,7 @@ func TestResponseEncodingFailureIsReturnedForServerLogging(t *testing.T) {
 
 func TestWrappedProtocolInputErrorKeepsCauseOnlyInDiagnosticLog(t *testing.T) {
 	cause := errors.New("json decoder offset 42 token=must-not-log")
-	err := gerror.WrapCode(gcode.New(consts.CodeParamInvalid, "", nil), cause, "消息 payload 格式无效")
+	err := publicInputWrap("agent.payload_invalid", cause)
 	wire := safeWireError(err)
 	if wire.Message != "消息 payload 格式无效" || wire.Retryable {
 		t.Fatalf("wrapped protocol error leaked cause to Agent: %#v", wire)

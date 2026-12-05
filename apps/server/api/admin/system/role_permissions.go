@@ -4,7 +4,7 @@ import "github.com/gogf/gf/v2/frame/g"
 
 type RoleWorkspaceReq struct {
 	g.Meta `path:"/workspace" method:"get" tags:"角色管理" summary:"读取角色权限工作区和真实授权目录"`
-	Id     int64 `json:"id" v:"min:0"`
+	Id     int64 `json:"id" v:"min:0#role_permission.id_invalid"`
 }
 
 type RoleWorkspaceRes struct {
@@ -27,18 +27,16 @@ type RolePermissionSaveReq struct {
 type RolePermissionSaveRes struct{}
 
 type OpenAPIPermission struct {
-	ServiceName   string `json:"serviceName"`
-	ServiceNameEn string `json:"serviceNameEn"`
-	Registered    bool   `json:"registered"`
-	Enabled       bool   `json:"enabled"`
-	Code          string `json:"code"`
-	Service       string `json:"service"`
-	Name          string `json:"name"`
-	NameEn        string `json:"nameEn"`
-	Method        string `json:"method"`
-	Path          string `json:"path"`
-	Kind          string `json:"kind"`
-	Credential    string `json:"credential"`
+	ServiceName string `json:"serviceName"`
+	Registered  bool   `json:"registered"`
+	Enabled     bool   `json:"enabled"`
+	Code        string `json:"code"`
+	Service     string `json:"service"`
+	Name        string `json:"name"`
+	Method      string `json:"method"`
+	Path        string `json:"path"`
+	Kind        string `json:"kind"`
+	Credential  string `json:"credential"`
 }
 
 type RolePermissionMenu struct {
@@ -64,9 +62,9 @@ type RolePermissionDept struct {
 
 type RoleScopePreviewReq struct {
 	g.Meta    `path:"/scope-preview" method:"post" tags:"角色管理" summary:"预览角色数据范围与当前账号真实有效范围，不返回范围外记录"`
-	UserId    int64   `json:"userId" v:"min:0"`
-	DataScope int     `json:"dataScope" v:"required|in:1,2,3,4"`
-	DeptIds   []int64 `json:"deptIds" v:"max-length:1000#自定义部门最多选择1000个，请改选上级部门"`
+	UserId    int64   `json:"userId" v:"min:0#role_permission.preview_user_invalid"`
+	DataScope int     `json:"dataScope" v:"required|in:1,2,3,4#role_permission.data_scope_required|role_permission.data_scope_invalid"`
+	DeptIds   []int64 `json:"deptIds" v:"max-length:1000#role_permission.too_many_departments"`
 }
 type RoleScopePreviewRes struct {
 	UserId          string   `json:"userId"`

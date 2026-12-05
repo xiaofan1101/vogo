@@ -2,8 +2,14 @@ import { createApp, h, nextTick } from 'vue';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ApiError } from '../api';
 import { authCopy, authError } from '../auth-copy';
 import { interpolate } from '../copy';
+
+/** 接口返回的会员认证报错：提示是服务端翻译好的文字，编码在 reason 里。 */
+function serverError(code: string) {
+  return new ApiError(`server:${code}`, 400, 20002, `member_auth.${code}`);
+}
 
 const RECOVERY_CODES = Array.from(
   { length: 10 },
@@ -126,7 +132,7 @@ describe('member two-step verification settings', () => {
   it('keeps the setup open and says why when the code is wrong', async () => {
     mocked.status.mockResolvedValue({ enabled: false, recoveryCodesLeft: 0 });
     mocked.setup.mockResolvedValue(SETUP);
-    mocked.enable.mockRejectedValue(new Error('mfa_code_invalid'));
+    mocked.enable.mockRejectedValue(serverError('mfa_code_invalid'));
     const { app, host } = await mountSettings();
     button(host, authCopy.mfaStart).click();
     await vi.waitFor(() => expect(host.querySelector('.mfa-setup')).not.toBeNull());
@@ -135,7 +141,7 @@ describe('member two-step verification settings', () => {
 
     await vi.waitFor(() =>
       expect(host.querySelector('[role="status"]')?.textContent).toBe(
-        authError(new Error('mfa_code_invalid')),
+        authError(serverError('mfa_code_invalid')),
       ),
     );
     expect(host.querySelector('.mfa-setup')).not.toBeNull();
@@ -178,7 +184,7 @@ describe('member two-step verification settings', () => {
     mocked.status
       .mockResolvedValueOnce({ enabled: false, recoveryCodesLeft: 0 })
       .mockResolvedValueOnce({ enabled: true, recoveryCodesLeft: 10 });
-    mocked.setup.mockRejectedValue(new Error('mfa_already_enabled'));
+    mocked.setup.mockRejectedValue(serverError('mfa_already_enabled'));
     const { app, host } = await mountSettings();
 
     button(host, authCopy.mfaStart).click();
@@ -187,7 +193,7 @@ describe('member two-step verification settings', () => {
       expect(host.querySelector('.mfa-tag')!.textContent?.trim()).toBe(authCopy.mfaOn),
     );
     expect(host.querySelector('[role="status"]')!.textContent).toBe(
-      authError(new Error('mfa_already_enabled')),
+      authError(serverError('mfa_already_enabled')),
     );
     app.unmount();
   });

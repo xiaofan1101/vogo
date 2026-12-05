@@ -4,11 +4,10 @@ import (
 	"context"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/consts"
+	"vogo/internal/inputerror"
 	"vogo/internal/security/ipallowlist"
 	"vogo/internal/security/safelog"
 	systemconfig "vogo/internal/service/system/config"
@@ -28,8 +27,8 @@ func AdminIPAllowedTx(ctx context.Context, tx gdb.TX, tenantId, ip string) bool 
 
 // adminIPNotAllowedLoginError 是名单外的 IP 登录后台时的错误，在核对密码之前返回，不能用来试密码。
 func adminIPNotAllowedLoginError() error {
-	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), AdminIPNotAllowedMessage)
+	return inputerror.New(consts.CodeNoPermission, AdminIPNotAllowedKey)
 }
 
-// AdminIPNotAllowedMessage 是名单外的 IP 登录或使用后台时的提示；登录日志也记这句话，不计入登录失败次数。
-const AdminIPNotAllowedMessage = "当前 IP 不在后台登录 IP 白名单内，请在允许的网络下登录"
+// AdminIPNotAllowedKey 是名单外的 IP 登录或使用后台时的提示；登录日志也记这句话，不计入登录失败次数。
+const AdminIPNotAllowedKey = "auth.ip_not_allowed"

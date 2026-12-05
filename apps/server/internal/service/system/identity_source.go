@@ -11,14 +11,14 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -38,19 +38,20 @@ func IdentitySource() *sIdentitySource { return identitySourceService }
 const IdentityConfigPurpose = "identity_source.settings"
 const IdentitySnapshotPurpose = "identity_source.snapshot"
 
-func identityError(message string) error {
-	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
+// identityError 创建身份源相关的参数报错；key 是翻译表里的编码。
+func identityError(key string) error {
+	return inputerror.Invalid(key)
 }
 func identityPermission(ctx context.Context, code string) error {
 	if bizctx.TenantID(ctx) == "" || bizctx.UserID(ctx) <= 0 {
-		return identityError("没有身份源管理权限")
+		return identityError("identity.manage_forbidden")
 	}
 	allowed, err := Menu().HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{"system:identity-source:" + code})
 	if err != nil {
 		return err
 	}
 	if !allowed {
-		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "没有身份源管理权限")
+		return inputerror.New(consts.CodeNoPermission, "identity.manage_forbidden")
 	}
 	return nil
 }
@@ -69,14 +70,14 @@ func sourceTx(ctx context.Context, tx gdb.TX, id int64, lock bool) (entity.Admin
 	}
 	err := identityOptional(q.Fields("id,tenant_id,name,kind,status,version,settings,auto_create,sync_interval,stale_seconds,max_revoke_percent,root_dept_id,last_sync_at,last_error,next_sync_at").Scan(&s))
 	if err == nil && s.Id == 0 {
-		err = identityError("身份源不存在")
+		err = identityError("identity.source_not_found")
 	}
 	return s, err
 }
 func sourceConfig(ctx context.Context, s entity.AdminIdentitySource) (directory.Config, error) {
 	var cfg directory.Config
 	if s.Settings == nil {
-		return cfg, identityError("身份源配置缺失")
+		return cfg, identityError("identity.config_missing")
 	}
 	key, err := jobpayload.Key(ctx)
 	if err != nil {
@@ -84,7 +85,7 @@ func sourceConfig(ctx context.Context, s entity.AdminIdentitySource) (directory.
 	}
 	raw, _, err := jobpayload.DecryptJSONObject(key, s.TenantId, s.Id, IdentityConfigPurpose, s.Settings.Map())
 	if err != nil {
-		return cfg, identityError("身份源配置解密失败")
+		return cfg, identityError("identity.config_decrypt_failed")
 	}
 	bytes, err := json.Marshal(raw)
 	if err == nil {
@@ -122,13 +123,13 @@ func inheritIdentitySecrets(kind string, old, next directory.Config) (directory.
 	authorityChanged := identitySecretAuthorityChanged(old, next)
 	if next.Secret == "" && !(next.Federation != nil && next.Federation.TokenAuthMethod == "none" && kind != "saml") && old.Secret != "" {
 		if authorityChanged {
-			return next, identityError("修改服务地址后请重新填写应用密钥或绑定密码")
+			return next, identityError("identity.secret_reentry_required")
 		}
 		next.Secret = old.Secret
 	}
 	if next.DirectorySecret == "" && old.DirectorySecret != "" {
 		if authorityChanged {
-			return next, identityError("修改服务地址后请重新填写目录密钥")
+			return next, identityError("identity.directory_secret_reentry_required")
 		}
 		next.DirectorySecret = old.DirectorySecret
 	}
@@ -159,7 +160,7 @@ func ensureIdentityMappingRolesGrantableTx(ctx context.Context, tx gdb.TX, tenan
 		return err
 	}
 	if scope.Scope != DataScopeAll {
-		return identityError("角色映射会授予该身份源所有匹配的账号，新增映射或重新授出角色需要全部数据范围")
+		return identityError("identity.mapping_requires_full_scope")
 	}
 	return ensureRolesGrantableTx(ctx, tx, tenant, roles)
 }
@@ -176,7 +177,7 @@ func ensureMappedSourceSaveScopeTx(ctx context.Context, tx gdb.TX, mappings []mo
 		return err
 	}
 	if scope.Scope != DataScopeAll {
-		return identityError("身份源配置了角色映射，会把角色授予所有匹配的账号，保存启用中的身份源需要全部数据范围")
+		return identityError("identity.enabled_mapping_requires_full_scope")
 	}
 	return nil
 }
@@ -335,13 +336,13 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 		return 0, err
 	}
 	if strings.TrimSpace(in.Name) == "" || len([]rune(in.Name)) > 64 || len(in.Mappings) > 2000 {
-		return 0, identityError("身份源名称或映射数量无效")
+		return 0, identityError("identity.name_or_mappings_invalid")
 	}
 	if in.Status != 1 && in.Status != 2 {
-		return 0, identityError("身份源状态无效")
+		return 0, identityError("identity.source_status_invalid")
 	}
 	if in.SyncInterval < 300 || in.SyncInterval > 86400 || in.StaleSeconds < 60 || in.StaleSeconds > 3600 || in.MaxRevokePercent < 0 || in.MaxRevokePercent > 100 {
-		return 0, identityError("同步间隔、状态有效期或撤销阈值无效")
+		return 0, identityError("identity.sync_settings_invalid")
 	}
 	tenant := bizctx.TenantID(ctx)
 	id := in.Id
@@ -359,7 +360,7 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 				return err
 			}
 			if previous.Version != in.Version || previous.Kind != in.Kind {
-				return identityError("身份源版本已变化，类型不能直接修改")
+				return identityError("identity.kind_change_conflict")
 			}
 			old, err := sourceConfig(ctx, previous)
 			if err != nil {
@@ -386,7 +387,7 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 					return err
 				}
 				if n > 0 && authorityChanged {
-					return identityError("已有身份绑定，变更目录或企业应用请创建新的身份源")
+					return identityError("identity.bound_change_requires_new_source")
 				}
 				// IdP 证书是 SAML 断言的信任根：换成自己的证书就能伪造任意已绑定账号的登录。
 				// 证书到期轮换是正常运维，已有绑定时只允许内置管理员更换。
@@ -396,7 +397,7 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 						return err
 					}
 					if !admin {
-						return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "已有身份绑定时，只有内置管理员可以更换 IdP 签名证书")
+						return inputerror.New(consts.CodeNoPermission, "identity.idp_cert_change_forbidden")
 					}
 				}
 			}
@@ -428,17 +429,17 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 			}
 		}
 		if in.AutoCreate && (len(in.Config.AllowedGroups) == 0 || len(in.Mappings) == 0) {
-			return identityError("首次登录建号必须配置准入组或部门以及角色映射")
+			return identityError("identity.auto_create_requires_scope")
 		}
 		if in.Config.DataOnly() && (in.AutoCreate || len(in.Mappings) > 0 || len(in.Config.AllowedGroups) > 0) {
-			return identityError("人事数据源仅同步组织和员工记录，不创建或授权后台账号")
+			return identityError("identity.hr_source_no_accounts")
 		}
 		roles := []int64{}
 		seen := map[string]bool{}
 		for _, mapping := range in.Mappings {
 			key := mapping.ExternalGroup + ":" + StrconvIdentity(mapping.RoleId)
 			if mapping.ExternalGroup == "" || mapping.RoleId <= 0 || seen[key] {
-				return identityError("角色映射不能为空或重复")
+				return identityError("identity.role_mappings_invalid")
 			}
 			seen[key] = true
 			roles = append(roles, mapping.RoleId)
@@ -457,7 +458,7 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 				return err
 			}
 			if protected > 0 {
-				return identityError("身份源不能自动授予内置管理员角色")
+				return identityError("identity.builtin_admin_role_forbidden")
 			}
 		}
 		if err := ensureMappedSourceSaveScopeTx(ctx, tx, in.Mappings, in.Status); err != nil {
@@ -530,7 +531,7 @@ func (s *sIdentitySource) SetStatus(ctx context.Context, id, version int64, stat
 		return err
 	}
 	if status != consts.StatusEnabled && status != consts.StatusDisabled {
-		return identityError("身份源状态无效")
+		return identityError("identity.source_status_invalid")
 	}
 	tenant := bizctx.TenantID(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
@@ -539,7 +540,7 @@ func (s *sIdentitySource) SetStatus(ctx context.Context, id, version int64, stat
 			return err
 		}
 		if source.Version != version {
-			return identityError("身份源已被修改，请刷新后重试")
+			return identityError("identity.source_changed")
 		}
 		if source.Status == status {
 			return nil
@@ -590,20 +591,20 @@ func (s *sIdentitySource) Test(ctx context.Context, id int64, username, password
 			return "", identityError(err.Error())
 		}
 		if cfg.Kind == "oidc" {
-			return "协议配置与发现文档验证通过；请通过实际登录验证授权及字段映射", nil
+			return i18n.T(ctx, "identity.test_oidc_passed", nil), nil
 		}
-		return "协议配置校验通过；请通过实际登录验证授权及字段映射", nil
+		return i18n.T(ctx, "identity.test_federation_passed", nil), nil
 	}
 	if username != "" || password != "" {
 		if err := identityTestAuthenticate(ctx, source, provider, username, password); err != nil {
 			return "", err
 		}
-		return "连接与读取验证通过", nil
+		return i18n.T(ctx, "identity.test_directory_passed", nil), nil
 	}
 	if _, err = provider.Snapshot(bounded); err != nil {
 		return "", identityError(err.Error())
 	}
-	return "连接与读取验证通过", nil
+	return i18n.T(ctx, "identity.test_directory_passed", nil), nil
 }
 
 // identityTestAuthenticate 带账号密码的测试同样在核对目录密码：与企业密码登录共用限流、失败锁定和失败记录
@@ -643,7 +644,7 @@ func ensureLocalCredentialTx(ctx context.Context, tx gdb.TX, tenant string, id i
 		return err
 	}
 	if row.Id == 0 || row.IdentitySourceId != 0 || !row.LocalLoginEnabled {
-		return identityError("企业账号密码由身份源管理")
+		return identityError("identity.password_managed_by_source")
 	}
 	return nil
 }
@@ -655,7 +656,7 @@ func ensureDirectoryProfileTx(ctx context.Context, tx gdb.TX, tenant string, use
 		return err
 	}
 	if row.IdentitySourceId != 0 && (row.RealName != name || row.Email != email || row.Phone != phone || dept != nil && row.DeptId != *dept) {
-		return identityError("姓名、邮箱、手机号和部门由企业身份源维护，请在来源平台修改后同步")
+		return identityError("identity.profile_managed_by_source")
 	}
 	return nil
 }
@@ -677,7 +678,7 @@ func ensureDirectoryRolesTx(ctx context.Context, tx gdb.TX, tenant string, userI
 		return err
 	}
 	if count > 0 {
-		return identityError("企业账号不能授予内置管理员角色，请使用本地管理员账号")
+		return identityError("identity.enterprise_admin_role_forbidden")
 	}
 	return nil
 }

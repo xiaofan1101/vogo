@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { ref } from 'vue';
 
+import { ApiError } from '../api';
 import { authError, authCopy as t } from '../auth-copy';
 import { MFA_TICKET_INVALID, verifyMfaApi } from '../member-auth';
 
@@ -25,7 +26,7 @@ const busy = ref(false);
 const message = ref('');
 
 function isTicketInvalid(error: unknown): boolean {
-  return error instanceof Error && error.message === MFA_TICKET_INVALID;
+  return error instanceof ApiError && error.reason === MFA_TICKET_INVALID;
 }
 
 async function submit() {

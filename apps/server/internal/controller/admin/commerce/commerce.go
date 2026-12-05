@@ -24,7 +24,7 @@ func (c *cCommerce) OrderList(ctx context.Context, req *v1.CommerceOrderListReq)
 	if err != nil {
 		return nil, err
 	}
-	return orderListResponse(output), nil
+	return orderListResponse(ctx, output), nil
 }
 
 func (c *cCommerce) OrderCreate(ctx context.Context, req *v1.CommerceOrderCreateReq) (res *v1.CommerceOrderCreateRes, err error) {
@@ -63,7 +63,7 @@ func (c *cCommerce) PaymentList(ctx context.Context, req *v1.CommercePaymentList
 	if err != nil {
 		return nil, err
 	}
-	return paymentListResponse(output), nil
+	return paymentListResponse(ctx, output), nil
 }
 
 func (c *cCommerce) PaymentChannelList(ctx context.Context, req *v1.CommercePaymentChannelListReq) (res *v1.CommercePaymentChannelListRes, err error) {
@@ -79,7 +79,7 @@ func (c *cCommerce) PaymentConfig(ctx context.Context, req *v1.CommercePaymentCo
 	if err != nil {
 		return nil, err
 	}
-	return paymentConfigResponse(output), nil
+	return paymentConfigResponse(ctx, output), nil
 }
 
 func (c *cCommerce) PaymentConfigSave(ctx context.Context, req *v1.CommercePaymentConfigSaveReq) (res *v1.CommercePaymentConfigSaveRes, err error) {
@@ -144,7 +144,7 @@ func (c *cCommerce) RefundList(ctx context.Context, req *v1.CommerceRefundListRe
 	if err != nil {
 		return nil, err
 	}
-	return refundListResponse(output), nil
+	return refundListResponse(ctx, output), nil
 }
 
 func (c *cCommerce) RefundCreate(ctx context.Context, req *v1.CommerceRefundCreateReq) (res *v1.CommerceRefundCreateRes, err error) {
@@ -219,14 +219,16 @@ func (c *cCommerce) ContractStatus(ctx context.Context, req *v1.CommerceContract
 	return &v1.CommerceContractStatusRes{Id: output.Id, Status: output.Status}, nil
 }
 
-func orderListResponse(output *model.CommerceOrderListOutput) *v1.CommerceOrderListRes {
+// orderListResponse 组装订单列表；支付渠道类型名按请求语言翻译。
+func orderListResponse(ctx context.Context, output *model.CommerceOrderListOutput) *v1.CommerceOrderListRes {
 	items := make([]v1.CommerceOrderItem, 0, len(output.Items))
 	for _, item := range output.Items {
 		items = append(items, v1.CommerceOrderItem{
 			Id: item.Id, OrderNo: item.OrderNo, TenantId: item.TenantId, TenantName: item.TenantName,
 			PackageId: item.PackageId, PackageName: item.PackageName, Subject: item.Subject,
 			AmountCents: item.AmountCents, Currency: item.Currency, Months: item.Months, Status: item.Status,
-			PayMethod: item.PayMethod, OrderType: item.OrderType, PaidAt: item.PaidAt, CreatedAt: item.CreatedAt,
+			PayMethod: item.PayMethod, PayMethodTypeName: commerceservice.PaymentProviderTypeName(ctx, item.PayMethod),
+			OrderType: item.OrderType, PaidAt: item.PaidAt, CreatedAt: item.CreatedAt,
 		})
 	}
 	return &v1.CommerceOrderListRes{Items: items, Total: output.Total}
@@ -236,12 +238,14 @@ func orderPayResponse(output *model.CommerceOrderPayOutput) *v1.CommerceOrderPay
 	return &v1.CommerceOrderPayRes{OrderId: output.OrderId, Status: output.Status, ExpireAt: output.ExpireAt}
 }
 
-func paymentListResponse(output *model.CommercePaymentListOutput) *v1.CommercePaymentListRes {
+// paymentListResponse 组装支付流水列表；支付渠道类型名按请求语言翻译。
+func paymentListResponse(ctx context.Context, output *model.CommercePaymentListOutput) *v1.CommercePaymentListRes {
 	items := make([]v1.CommercePaymentItem, 0, len(output.Items))
 	for _, item := range output.Items {
 		items = append(items, v1.CommercePaymentItem{
 			Id: item.Id, TenantId: item.TenantId, OrderId: item.OrderId, OrderNo: item.OrderNo,
-			Provider: item.Provider, ProviderTradeNo: item.ProviderTradeNo, AmountCents: item.AmountCents,
+			Provider: item.Provider, ProviderTypeName: commerceservice.PaymentProviderTypeName(ctx, item.Provider),
+			ProviderTradeNo: item.ProviderTradeNo, AmountCents: item.AmountCents,
 			Status: item.Status, PaidAt: item.PaidAt, CreatedAt: item.CreatedAt,
 			Remark: item.Remark, ConfirmedByName: item.ConfirmedByName, ConfirmedAt: item.ConfirmedAt,
 		})
@@ -259,11 +263,13 @@ func paymentChannelListResponse(output *model.CommercePaymentChannelListOutput) 
 	return &v1.CommercePaymentChannelListRes{Items: items}
 }
 
-func paymentConfigResponse(output *model.CommercePaymentConfigOutput) *v1.CommercePaymentConfigRes {
+// paymentConfigResponse 组装收款配置；渠道类型名按请求语言翻译，「渠道名称」是平台填写的数据，原样返回。
+func paymentConfigResponse(ctx context.Context, output *model.CommercePaymentConfigOutput) *v1.CommercePaymentConfigRes {
 	items := make([]v1.CommercePaymentProviderConfigItem, 0, len(output.Items))
 	for _, item := range output.Items {
 		items = append(items, v1.CommercePaymentProviderConfigItem{
-			Code: item.Code, Name: item.Name, Enabled: item.Enabled, ManualConfirm: item.ManualConfirm,
+			Code: item.Code, TypeName: commerceservice.PaymentProviderTypeName(ctx, item.Code), Name: item.Name,
+			Enabled: item.Enabled, ManualConfirm: item.ManualConfirm,
 			AppId: item.AppId, NotifyUrl: item.NotifyUrl, GatewayUrl: item.GatewayUrl,
 			BaseUrl: item.BaseUrl, MchId: item.MchId, MerchantSerialNo: item.MerchantSerialNo,
 			CallbackSecretConfigured:     item.CallbackSecretConfigured,
@@ -278,13 +284,16 @@ func paymentConfigResponse(output *model.CommercePaymentConfigOutput) *v1.Commer
 	return &v1.CommercePaymentConfigRes{Items: items}
 }
 
-func refundListResponse(output *model.CommerceRefundListOutput) *v1.CommerceRefundListRes {
+// refundListResponse 组装退款列表；原支付渠道类型名按请求语言翻译。
+func refundListResponse(ctx context.Context, output *model.CommerceRefundListOutput) *v1.CommerceRefundListRes {
 	items := make([]v1.CommerceRefundItem, 0, len(output.Items))
 	for _, item := range output.Items {
 		items = append(items, v1.CommerceRefundItem{
 			Id: item.Id, TenantId: item.TenantId, OrderId: item.OrderId, OrderNo: item.OrderNo,
 			AmountCents: item.AmountCents, Status: item.Status, Reason: item.Reason,
-			RefundedAt: item.RefundedAt, CreatedAt: item.CreatedAt, Provider: item.Provider, ProviderRefundNo: item.ProviderRefundNo, LastErrorCode: item.LastErrorCode,
+			RefundedAt: item.RefundedAt, CreatedAt: item.CreatedAt, Provider: item.Provider,
+			ProviderTypeName: commerceservice.PaymentProviderTypeName(ctx, item.Provider),
+			ProviderRefundNo: item.ProviderRefundNo, LastErrorCode: item.LastErrorCode,
 		})
 	}
 	return &v1.CommerceRefundListRes{Items: items, Total: output.Total}

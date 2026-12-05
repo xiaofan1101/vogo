@@ -78,7 +78,7 @@ func restoreJobDefinitionTx(ctx context.Context, tx gdb.TX, record gdb.Record) e
 		return err
 	}
 	if deptID != row.DeptId {
-		return permissionError("无权恢复未归属部门的任务")
+		return permissionError("job.restore_unassigned_forbidden")
 	}
 	if err := ensureScriptJobPermission(ctx, row.HandlerType); err != nil {
 		return err
@@ -91,7 +91,7 @@ func restoreJobDefinitionTx(ctx context.Context, tx gdb.TX, record gdb.Record) e
 	if row.HandlerParams != nil {
 		params, _, err = jobpayload.DecryptJSONObject(key, tenantIdFromContext(ctx), row.Id, jobpayload.PurposeJobHandlerParams, row.HandlerParams.Map())
 		if err != nil {
-			return businessError("任务参数无法解密，不能恢复")
+			return businessError("job.restore_decrypt_failed")
 		}
 	}
 	input := jobmodel.JobSaveInput{Id: row.Id, EnvironmentId: row.RuntimeEnvironmentId, DeptId: row.DeptId, Code: row.Code, Name: row.Name, ScheduleType: row.ScheduleType, CronExpression: row.CronExpression, Timezone: row.Timezone, IntervalSeconds: row.IntervalSeconds, MisfirePolicy: row.MisfirePolicy, HandlerType: row.HandlerType, HandlerParams: params, RouteStrategy: row.RouteStrategy, BlockStrategy: row.BlockStrategy, TimeoutSeconds: row.TimeoutSeconds, RetryCount: row.RetryCount, RetryIntervalSeconds: row.RetryIntervalSeconds, ShardCount: row.ShardCount, MaxConcurrency: row.MaxConcurrency, Enabled: false}
@@ -118,7 +118,7 @@ func restoreJobDependencyTx(ctx context.Context, tx gdb.TX, row gdb.Record) erro
 		return err
 	}
 	if handlerType.IsEmpty() {
-		return permissionError("任务或依赖任务不存在、已删除或无权访问")
+		return permissionError("job.dependency_unavailable_or_forbidden")
 	}
 	return authorizeJobDependenciesTx(ctx, tx, tenantID,
 		jobDependencyChild{Id: childID, HandlerType: handlerType.String(), Persisted: true},

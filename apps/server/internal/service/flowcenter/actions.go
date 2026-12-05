@@ -33,14 +33,14 @@ func (s *Service) Act(ctx context.Context, in fm.ActionInput) error {
 		return e
 	}
 	if !requestPattern.MatchString(in.RequestKey) || len([]rune(in.Comment)) > maxActionCommentChars {
-		return invalid("请求标识或审批意见无效")
+		return invalid("flow.action_input_invalid")
 	}
 	// 只有 resubmit 会逐字段校验并保存表单，其他动作同样先限制字节数，避免超大表单进入事务和幂等指纹计算。
 	if formDataTooLarge(in.FormData) {
-		return invalid("表单内容过长")
+		return invalid("flow.form_too_large")
 	}
 	if (in.Action == "reject" || in.Action == "return" || in.Action == "terminate" || in.Action == "transfer") && strings.TrimSpace(in.Comment) == "" {
-		return invalid("请填写操作原因")
+		return invalid("flow.reason_required")
 	}
 	return transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		tenant, user := bizctx.TenantID(ctx), bizctx.UserID(ctx)
@@ -66,7 +66,7 @@ func (s *Service) Act(ctx context.Context, in fm.ActionInput) error {
 		}
 		if previous.RequestHash != "" {
 			if previous.ActorId != user || previous.RequestHash != hash {
-				return invalid("请求标识已使用")
+				return invalid("flow.request_key_used")
 			}
 			return nil
 		}
@@ -113,11 +113,11 @@ func (s *Service) Act(ctx context.Context, in fm.ActionInput) error {
 			}
 			if in.Action == "transfer" {
 				if in.TargetUserID == user {
-					return invalid("不能转交给自己")
+					return invalid("flow.transfer_self")
 				}
 				// 发起人不能审批自己的申请，委托分配时同样排除发起人。
 				if in.TargetUserID == i.InitiatorId {
-					return invalid("不能转交给流程发起人")
+					return invalid("flow.transfer_initiator")
 				}
 				target, x := userTx(ctx, tx, in.TargetUserID, true)
 				if x != nil {
@@ -126,14 +126,14 @@ func (s *Service) Act(ctx context.Context, in fm.ActionInput) error {
 				// 操作记录里的意见会追加接收人姓名，按拼接后的完整意见校验长度。
 				comment := in.Comment + " → " + userName(target)
 				if len([]rune(comment)) > maxActionCommentChars {
-					return invalid("处理意见过长")
+					return invalid("flow.comment_too_long")
 				}
 				count, x := dao.FlowTask.Ctx(ctx).TX(tx).Where(do.FlowTask{TenantId: tenant, InstanceId: i.Id, Round: i.Round, StepIndex: i.StepIndex, AssigneeId: target.Id, Kind: "approval"}).Count()
 				if x != nil {
 					return x
 				}
 				if count > 0 {
-					return invalid("该用户已经参与当前节点")
+					return invalid("flow.user_already_in_step")
 				}
 				e = one(dao.FlowTask.Ctx(ctx).TX(tx).Where(do.FlowTask{TenantId: tenant, Id: task.Id, Status: "pending"}).Data(do.FlowTask{AssigneeId: target.Id, AssigneeName: userName(target)}).Update())
 				if e == nil {
@@ -205,7 +205,7 @@ func (s *Service) Act(ctx context.Context, in fm.ActionInput) error {
 			}
 			e = remindInstanceTx(ctx, tx, i, runtime, false)
 		default:
-			return invalid("不支持的流程操作")
+			return invalid("flow.action_unsupported")
 		}
 		if e != nil {
 			return e
@@ -237,7 +237,7 @@ func remindInstanceTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, run
 		sent++
 	}
 	if sent == 0 && !overdue {
-		return invalid("暂无可催办任务，或尚未达到催办间隔")
+		return invalid("flow.remind_unavailable")
 	}
 	return nil
 }

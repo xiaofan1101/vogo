@@ -38,8 +38,8 @@ func TestTenantResolverErrorsUseSafeCodesAndMessages(t *testing.T) {
 		wantCode    int
 		wantMessage string
 	}{
-		{name: "missing", err: tenantAccessError("租户不存在"), wantCode: consts.CodeNoPermission, wantMessage: "租户不存在"},
-		{name: "expired", err: tenantAccessError("租户已过期，请续费后操作"), wantCode: consts.CodeNoPermission, wantMessage: "租户已过期，请续费后操作"},
+		{name: "missing", err: tenantAccessError("tenant.not_found"), wantCode: consts.CodeNoPermission, wantMessage: "租户不存在"},
+		{name: "expired", err: tenantAccessError("tenancy.tenant_expired"), wantCode: consts.CodeNoPermission, wantMessage: "租户已过期，请续费后操作"},
 		{name: "database", err: tenantResolverInternalError(context.Background(), "查询租户信息失败", internalCause), wantCode: consts.CodeDbError, wantMessage: "租户解析失败"},
 	}
 	for _, test := range tests {

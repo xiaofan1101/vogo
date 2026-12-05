@@ -51,7 +51,6 @@ export namespace RoleApi {
     code: string;
     name: string;
     sensitive: boolean;
-    nameEn?: string;
     group?: string;
     allowedModes?: ('editable' | 'hidden' | 'readonly')[];
     fixedReason?: string;
@@ -62,7 +61,6 @@ export namespace RoleApi {
     code: string;
     name: string;
     fields: FieldPermissionField[];
-    nameEn?: string;
     module?: string;
     permissions?: string[];
   }
@@ -85,15 +83,14 @@ export namespace RoleApi {
     name: string;
     assignable: boolean;
   }
+  /** 开放 API；serviceName、name 由服务端按界面语言翻译或选好。 */
   export interface OpenAPI {
     serviceName?: string;
-    serviceNameEn?: string;
     registered?: boolean;
     enabled?: boolean;
     code: string;
     service: string;
     name: string;
-    nameEn: string;
     method: string;
     path: string;
     kind: string;

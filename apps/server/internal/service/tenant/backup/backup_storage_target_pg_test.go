@@ -20,6 +20,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -100,7 +101,7 @@ func chooseBackupStorage(t *testing.T, ctx context.Context, id int64) {
 	err := tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		def, _ := systemconfig.DefinitionFor(systemconfig.TenantBackupStorageKey)
 		return systemconfig.Config().UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{
-			TenantId: consts.DefaultTenantId, Key: def.Key, Value: strconv.FormatInt(id, 10), Name: def.Name, Group: def.Group, Type: string(def.Kind),
+			TenantId: consts.DefaultTenantId, Key: def.Key, Value: strconv.FormatInt(id, 10), Name: i18n.Text(i18n.Default, systemconfig.NameKey(def.Key), nil), Group: def.Group, Type: string(def.Kind),
 		})
 	})
 	if err != nil {

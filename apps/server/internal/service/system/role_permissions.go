@@ -11,13 +11,13 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -26,7 +26,7 @@ import (
 )
 
 func permissionConflict() error {
-	return gerror.NewCode(gcode.New(consts.CodePermissionConflict, "", nil), "角色配置或授权目录已更新，请重新载入后合并修改；当前草稿已保留")
+	return inputerror.New(consts.CodePermissionConflict, "role_permission.conflict")
 }
 
 func permissionHash(value any) string {
@@ -55,7 +55,7 @@ func loadRolePermissionSnapshotTx(ctx context.Context, tx gdb.TX, tenantID strin
 		return nil, err
 	}
 	if output.Role.Id == 0 {
-		return nil, gerror.NewCode(gcode.CodeNotFound, "角色不存在或无权访问")
+		return nil, inputerror.New(gcode.CodeNotFound.Code(), "role_permission.role_unavailable")
 	}
 	if err := fieldpolicy.Validate(output.Role.FieldPermissions); err != nil {
 		return nil, err
@@ -195,7 +195,7 @@ var roleReadActions = map[string]bool{
 }
 
 func rolePermissionCatalogTx(ctx context.Context, tx gdb.TX, tenantID string) (*model.RolePermissionWorkspace, error) {
-	output := &model.RolePermissionWorkspace{Menus: []model.RolePermissionMenu{}, Departments: []model.RolePermissionDept{}, Fields: Role().FieldPermissionCatalog().Resources, APIs: []model.OpenAPIPermission{}}
+	output := &model.RolePermissionWorkspace{Menus: []model.RolePermissionMenu{}, Departments: []model.RolePermissionDept{}, Fields: localizeFieldResources(ctx, Role().FieldPermissionCatalog().Resources), APIs: []model.OpenAPIPermission{}}
 	apis, apiErr := managedRoleAPIsTx(ctx, tx, tenantID)
 	if apiErr != nil {
 		return nil, apiErr
@@ -328,7 +328,7 @@ func normalizeRoleMenuIds(ids []int64, parents map[int64]int64) ([]int64, error)
 		for id != 0 {
 			parent, ok := parents[id]
 			if !ok || visited[id] {
-				return nil, fieldPermissionInputError("菜单不存在或层级关系无效")
+				return nil, fieldPermissionInputError("role_permission.menu_invalid")
 			}
 			visited[id], all[id] = true, true
 			id = parent
@@ -367,7 +367,7 @@ func validateWorkspaceGrants(catalog *model.RolePermissionWorkspace, before *mod
 	for _, code := range input.FieldPermissions {
 		// 已有的规则可能由更大权限的管理员配置、不在操作人目录里，原样保留；只校验新增的规则。
 		if code != "*" && !allowedFields[code] && (before == nil || !slices.Contains(before.Role.FieldPermissions, code)) {
-			return fieldPermissionInputError("字段不在当前租户可授权范围")
+			return fieldPermissionInputError("role_permission.field_not_grantable")
 		}
 	}
 	allowedAPIs := map[string]bool{}
@@ -376,7 +376,7 @@ func validateWorkspaceGrants(catalog *model.RolePermissionWorkspace, before *mod
 	}
 	for _, code := range input.APIPermissions {
 		if !allowedAPIs[code] && (before == nil || !slices.Contains(before.Role.APIPermissions, code)) {
-			return fieldPermissionInputError("开放 API 不在当前租户可授权范围")
+			return fieldPermissionInputError("role_permission.api_not_grantable")
 		}
 	}
 	previous := map[string]bool{}
@@ -388,7 +388,7 @@ func validateWorkspaceGrants(catalog *model.RolePermissionWorkspace, before *mod
 	for _, id := range input.MenuIds {
 		for _, menu := range catalog.Menus {
 			if menu.Id == strconv.FormatInt(id, 10) && !menu.Assignable && !previous[menu.Id] {
-				return fieldPermissionInputError("菜单已停用或不允许授权")
+				return fieldPermissionInputError("role_permission.menu_not_grantable")
 			}
 		}
 	}

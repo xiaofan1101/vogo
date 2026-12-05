@@ -13,6 +13,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/iplocation"
@@ -57,9 +58,9 @@ func (s *sLoginLog) Record(ctx context.Context, tenantId string, userId int64, u
 
 func (s *sLoginLog) recordTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64, username string, success bool, msg string) error {
 	if msg == "" {
-		msg = "登录失败"
+		msg = "auth.login_failed"
 		if success {
-			msg = "登录成功"
+			msg = "auth.login_succeeded"
 		}
 	}
 
@@ -69,7 +70,7 @@ func (s *sLoginLog) recordTx(ctx context.Context, tx gdb.TX, tenantId string, us
 	location := iplocation.Lookup(ip)
 	now := time.Now()
 	// 只有真正完成的登录（不含密码正确、还差二次验证的那一步）记设备并判断是否异常，否则同一次登录会提醒两次。
-	completed := success && userId != UnresolvedLoginUserId && msg != loginMfaPendingMessage
+	completed := success && userId != UnresolvedLoginUserId && msg != loginMfaPendingKey
 	deviceHash := ""
 	var previous []LoginSighting
 	if completed {
@@ -203,11 +204,18 @@ func (s *sLoginLog) ListTx(ctx context.Context, tx gdb.TX, tenantId string, req 
 		Scan(&result); err != nil {
 		return nil, err
 	}
-	if result == nil {
-		result = []model.LoginLogItem{}
-	}
+	return &model.LoginLogListOutput{Items: localizeLoginLogItems(ctx, result), Total: total}, nil
+}
 
-	return &model.LoginLogListOutput{Items: result, Total: total}, nil
+// localizeLoginLogItems 按查看人的语言翻译登录日志里的说明和「内网」标记；地名和旧记录里的文字原样显示。
+func localizeLoginLogItems(ctx context.Context, items []model.LoginLogItem) []model.LoginLogItem {
+	localized := make([]model.LoginLogItem, 0, len(items))
+	for _, item := range items {
+		item.Msg = i18n.T(ctx, item.Msg, nil)
+		item.Location = i18n.T(ctx, item.Location, nil)
+		localized = append(localized, item)
+	}
+	return localized
 }
 
 // Delete 删除登录日志；只删除操作人数据范围内的记录，与列表可见范围一致。

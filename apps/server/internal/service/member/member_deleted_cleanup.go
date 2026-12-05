@@ -188,7 +188,7 @@ func memberSmsPhoneHashesTx(ctx context.Context, tx gdb.TX, member entity.Tenant
 	}
 	key, err := jobpayload.Key(ctx)
 	if err != nil {
-		return nil, memberAuthError("member_auth_unavailable")
+		return nil, memberAuthError("member_auth.member_auth_unavailable")
 	}
 	seen := map[string]bool{}
 	var hashes []string

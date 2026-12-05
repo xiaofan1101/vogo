@@ -2,26 +2,32 @@ package config
 
 import (
 	"os"
-	"regexp"
 	"strings"
 	"testing"
 
+	"vogo/internal/i18n"
 	"vogo/internal/testutil/sourcecheck"
 )
 
-// 配置页的多语言名称表必须覆盖后端定义的每一项配置。
-func TestConfigPageLabelsCoverDefinitions(t *testing.T) {
-	source, err := os.ReadFile("../../../../../web-antd-vogo/src/views/system/config/config-labels.ts")
-	if err != nil {
-		t.Fatal(err)
-	}
-	labels := map[string]bool{}
-	for _, match := range regexp.MustCompile(`'([a-zA-Z0-9.]+)':\s*'system\.texts\.`).FindAllStringSubmatch(string(source), -1) {
-		labels[match[1]] = true
-	}
+// 每项配置的名称、说明，每个分组的标题，每个下拉、多选选项的名称都登记在翻译表里（中英文由 i18n 包的测试保证一致）。
+func TestConfigTextsAreRegistered(t *testing.T) {
 	for _, def := range Definitions() {
-		if !labels[def.Key] {
-			t.Fatalf("config page has no label for %s", def.Key)
+		for _, key := range []string{NameKey(def.Key), RemarkKey(def.Key)} {
+			if !i18n.Has(key) {
+				t.Errorf("translation catalog has no %s", key)
+			}
+		}
+		if def.Kind == KindSelect || def.Kind == KindMultiSelect {
+			for _, option := range def.Options {
+				if key := OptionKey(def.Key, option); !i18n.Has(key) {
+					t.Errorf("translation catalog has no %s", key)
+				}
+			}
+		}
+	}
+	for _, group := range ConfigGroups {
+		if !i18n.Has(GroupKey(group)) {
+			t.Errorf("translation catalog has no %s", GroupKey(group))
 		}
 	}
 }

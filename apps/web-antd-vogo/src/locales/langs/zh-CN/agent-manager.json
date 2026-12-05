@@ -352,16 +352,6 @@
     "unavailableMetrics": "不可用指标",
     "viewDetails": "查看明细"
   },
-  "errors": {
-    "configuration_not_found": "Agent 配置不存在或已删除，请刷新页面后重试。",
-    "kms_authentication_failed": "云 KMS 认证失败，请检查 Server 侧认证方式和凭据配置。",
-    "kms_decryption_failed": "云 KMS 解密失败，请检查密文、密钥、区域和算法配置。",
-    "kms_provider_unavailable": "当前 Server 未启用或无法初始化所选云 KMS，请检查云 SDK 与服务端配置。",
-    "secret_not_found": "找不到已保存的敏感配置，请先保存 Agent 配置后重试。",
-    "template_invalid": "Agent 基础模板无效，请重新构建并发布对应平台模板。",
-    "template_missing": "Agent 基础模板不存在，请先运行生产构建或配置 Server 模板目录。",
-    "unknown": "操作失败，请检查输入后重试；若持续失败，请联系平台管理员查看 Server 日志。"
-  },
   "status": {
     "disabled": "已停用",
     "draining": "排空中",

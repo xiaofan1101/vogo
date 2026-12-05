@@ -2,7 +2,6 @@ package system
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -11,6 +10,7 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	systemconfig "vogo/internal/service/system/config"
@@ -62,9 +62,9 @@ func CheckPasswordNotReused(newPassword, currentHash string, history []string, c
 
 func passwordReusedError(count int) error {
 	if count == 1 {
-		return inputerror.Invalid("新密码不能与当前密码相同")
+		return inputerror.Invalid("user.password_same_as_current")
 	}
-	return inputerror.Invalid(fmt.Sprintf("新密码不能与最近 %d 次用过的密码相同（含当前密码）", count))
+	return inputerror.Invalid("user.password_reused", i18n.Params{"count": count})
 }
 
 // NextPasswordHistory 返回换密码后要保存的历史：当前密码放到最前面，只保留检查需要的 count-1 个；不修改传入的历史。

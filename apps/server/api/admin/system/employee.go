@@ -13,29 +13,29 @@ type DeptMembersRes struct {
 }
 type DeptMemberPrimaryReq struct {
 	g.Meta  `path:"/dept/member-primary" method:"post" tags:"部门管理" summary:"设置人员组织归属，不改变账号授权"`
-	Id      int64 `json:"id" v:"required|min:1"`
-	Version int64 `json:"version" v:"required|min:1"`
-	DeptId  int64 `json:"deptId" v:"min:0"`
+	Id      int64 `json:"id" v:"required|min:1#identity.employee_required|identity.employee_required"`
+	Version int64 `json:"version" v:"required|min:1#identity.version_required|identity.version_invalid"`
+	DeptId  int64 `json:"deptId" v:"min:0#identity.dept_invalid"`
 }
 type DeptMemberPrimaryRes struct{}
 type DeptMemberAssociateReq struct {
 	g.Meta      `path:"/dept/member-associate" method:"post" tags:"部门管理" summary:"显式关联跨来源员工，不变更登录绑定"`
-	FromId      int64 `json:"fromId" v:"required|min:1"`
-	ToId        int64 `json:"toId" v:"required|min:1"`
-	FromVersion int64 `json:"fromVersion" v:"required|min:1"`
-	ToVersion   int64 `json:"toVersion" v:"required|min:1"`
+	FromId      int64 `json:"fromId" v:"required|min:1#identity.employee_required|identity.employee_required"`
+	ToId        int64 `json:"toId" v:"required|min:1#identity.employee_required|identity.employee_required"`
+	FromVersion int64 `json:"fromVersion" v:"required|min:1#identity.version_required|identity.version_invalid"`
+	ToVersion   int64 `json:"toVersion" v:"required|min:1#identity.version_required|identity.version_invalid"`
 }
 type DeptMemberAssociateRes struct{}
 
 type EmployeeQuery struct {
-	DeptId     int64  `json:"deptId,string" v:"min:0"`
+	DeptId     int64  `json:"deptId,string" v:"min:0#identity.dept_invalid"`
 	Unassigned bool   `json:"unassigned"`
 	Pending    bool   `json:"pending"`
-	Page       int    `json:"page" v:"min:0"`
-	PageSize   int    `json:"pageSize" v:"min:0|max:100"`
-	Keyword    string `json:"keyword" v:"length:0,128"`
-	SourceId   int64  `json:"sourceId,string" v:"min:0"`
-	Status     string `json:"status" v:"in:,active,disabled,missing"`
+	Page       int    `json:"page" v:"min:0#identity.page_invalid"`
+	PageSize   int    `json:"pageSize" v:"min:0|max:100#identity.page_size_invalid|common.page_size_max_100"`
+	Keyword    string `json:"keyword" v:"length:0,128#identity.keyword_too_long"`
+	SourceId   int64  `json:"sourceId,string" v:"min:0#identity.source_invalid"`
+	Status     string `json:"status" v:"in:,active,disabled,missing#identity.employee_status_invalid"`
 }
 
 type EmployeeDepartment struct {

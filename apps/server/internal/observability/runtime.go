@@ -18,6 +18,7 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 
 	"vogo/internal/buildinfo"
+	"vogo/internal/i18n"
 	"vogo/internal/security/safelog"
 )
 
@@ -33,8 +34,8 @@ type MetricsStatus struct {
 	// Address 是实际监听的地址，没有运行时为空。
 	Address       string
 	TokenRequired bool
-	// Error 是最近一次按设置开启或换地址失败的原因；失败时保留原来的端点。
-	Error string
+	// Error 是最近一次按设置开启或换地址失败的原因（待按请求语言翻译，编码为空表示没有失败）；失败时保留原来的端点。
+	Error i18n.Message
 }
 
 // TracingStatus 是链路追踪的实际状态。
@@ -43,8 +44,8 @@ type TracingStatus struct {
 	// Collector 是上报地址的协议和主机，不含路径。
 	Collector     string
 	SamplePercent int
-	// Error 是最近一次按设置开启失败的原因。
-	Error string
+	// Error 是最近一次按设置开启失败的原因（待按请求语言翻译，编码为空表示没有失败）。
+	Error i18n.Message
 	// LastExportError 是开启后最近一次发送失败的原因（例如本机没有运行 Collector），LastExportErrorAt 是失败时间。
 	LastExportError   string
 	LastExportErrorAt time.Time
@@ -72,7 +73,7 @@ type metricsRuntime struct {
 	configured string
 	listening  string
 	token      atomic.Pointer[[sha256.Size]byte]
-	err        string
+	err        i18n.Message
 }
 
 type tracingRuntime struct {
@@ -82,7 +83,7 @@ type tracingRuntime struct {
 	endpoint    string
 	serviceName string
 	percent     int
-	err         string
+	err         i18n.Message
 }
 
 func newRuntime() *runtime {
@@ -126,7 +127,7 @@ func (r *runtime) applyMetrics(ctx context.Context, settings MetricsSettings, se
 	m := &r.metrics
 	m.token.Store(tokenDigest(settings.Token))
 	if !settings.Enabled {
-		m.err = ""
+		m.err = i18n.Message{}
 		m.closeServer(ctx)
 		return nil
 	}
@@ -136,24 +137,24 @@ func (r *runtime) applyMetrics(ctx context.Context, settings MetricsSettings, se
 			err = provider.install()
 		}
 		if err != nil {
-			m.err = err.Error()
+			m.err = i18n.M("observability.metrics_start_failed", i18n.Params{"error": err.Error()})
 			return err
 		}
 		m.registry, m.provider = registry, provider
 	}
 	if m.server != nil && m.configured == settings.Address {
-		m.err = ""
+		m.err = i18n.Message{}
 		return nil
 	}
 	listener, err := net.Listen("tcp", settings.Address)
 	if err != nil {
-		err = gerror.Wrapf(err, "指标端点监听 %s 失败", settings.Address)
-		m.err = err.Error()
-		return err
+		// 状态里放待翻译的原因（带着地址和系统报错），接口按请求语言渲染；返回和写日志的错误带中文说明。
+		m.err = i18n.M("observability.metrics_listen_failed", i18n.Params{"address": settings.Address, "error": err.Error()})
+		return gerror.Wrapf(err, "指标端点监听 %s 失败", settings.Address)
 	}
 	m.closeServer(ctx)
 	m.server = serveMetrics(ctx, listener, m.token.Load, m.registry)
-	m.configured, m.listening, m.err = settings.Address, listener.Addr().String(), ""
+	m.configured, m.listening, m.err = settings.Address, listener.Addr().String(), i18n.Message{}
 	g.Log().Infof(ctx, "Prometheus 指标端点已启动 address=%s path=%s bearerToken=%t", m.listening, metricsPath, settings.Token != "")
 	return nil
 }
@@ -175,25 +176,26 @@ func (m *metricsRuntime) closeServer(ctx context.Context) {
 func (r *runtime) applyTracing(ctx context.Context, settings TracingSettings) error {
 	t := &r.tracing
 	if !settings.Enabled {
-		t.err = ""
+		t.err = i18n.Message{}
 		r.clearExportError()
 		t.close(ctx)
 		return nil
 	}
 	if t.provider != nil && t.endpoint == settings.Endpoint && t.serviceName == settings.ServiceName {
 		t.sampler.setPercent(settings.SamplePercent)
-		t.percent, t.err = settings.SamplePercent, ""
+		t.percent, t.err = settings.SamplePercent, i18n.Message{}
 		return nil
 	}
 	provider, sampler, err := newTracerProvider(ctx, settings, newResource(settings.ServiceName))
 	if err != nil {
-		t.err = err.Error()
-		return err
+		// 与指标端点一样，状态里放待翻译的原因，返回的错误带中文说明。
+		t.err = i18n.M("observability.tracing_start_failed", i18n.Params{"error": err.Error()})
+		return gerror.Wrap(err, "创建 OTLP 链路导出器失败")
 	}
 	t.close(ctx)
 	t.global.current.Store(provider)
 	t.provider, t.sampler = provider, sampler
-	t.endpoint, t.serviceName, t.percent, t.err = settings.Endpoint, settings.ServiceName, settings.SamplePercent, ""
+	t.endpoint, t.serviceName, t.percent, t.err = settings.Endpoint, settings.ServiceName, settings.SamplePercent, i18n.Message{}
 	r.clearExportError()
 	g.Log().Infof(ctx, "OpenTelemetry 链路追踪已开启 collector=%s samplePercent=%d", endpointHost(settings.Endpoint), settings.SamplePercent)
 	return nil

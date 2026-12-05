@@ -6,8 +6,6 @@ import (
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
@@ -15,6 +13,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -122,7 +121,7 @@ func ValidateQuotaKey(key string) error {
 	case "max_users", "max_storage", RateLimitScaleQuotaKey:
 		return nil
 	default:
-		return inputerror.Invalid("配额类型无效")
+		return inputerror.Invalid("tenant.quota_key_invalid")
 	}
 }
 
@@ -134,12 +133,13 @@ func ValidateQuotaValue(key string, value int64) error {
 	}
 	if key == RateLimitScaleQuotaKey {
 		if value < ratelimit.MinTenantScale || value > ratelimit.MaxTenantScale {
-			return inputerror.Invalid(fmt.Sprintf("后台限流倍率必须在 %d 到 %d 之间", ratelimit.MinTenantScale, ratelimit.MaxTenantScale))
+			return inputerror.Invalid("tenant.rate_limit_scale_out_of_range",
+				i18n.Params{"min": ratelimit.MinTenantScale, "max": ratelimit.MaxTenantScale})
 		}
 		return nil
 	}
 	if value < 0 {
-		return inputerror.Invalid("配额不能为负数")
+		return inputerror.Invalid("tenant.quota_negative")
 	}
 	return nil
 }
@@ -165,7 +165,7 @@ func QuotaOverrideData(key string, value *int64) (do.Tenant, error) {
 	case RateLimitScaleQuotaKey:
 		return do.Tenant{QuotaRateLimitScale: stored}, nil
 	}
-	return do.Tenant{}, inputerror.Invalid("配额类型无效")
+	return do.Tenant{}, inputerror.Invalid("tenant.quota_key_invalid")
 }
 
 // LoadQuotaOverrides 读租户的配额覆盖值，只返回设置了覆盖的配额项。tenants 是 tenant 表的查询（可带事务和行锁）。
@@ -191,7 +191,7 @@ func QuotaColumn(key string) (string, error) {
 	case "max_storage":
 		return "max_storage", nil
 	default:
-		return "", gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "无效的配额项")
+		return "", inputerror.New(consts.CodeParamInvalid, "tenant.quota_item_invalid")
 	}
 }
 
@@ -241,7 +241,7 @@ func (s *sTenantRuntime) getEffectiveQuotaLimit(ctx context.Context, tenantId, k
 	}
 	// 套餐缺失时 0 不能当作“不限”：按拒绝处理，等平台为租户重新指定套餐。
 	if !row.HasPackage {
-		return 0, gerror.NewCode(gcode.New(consts.CodeQuotaExceeded, "", nil), "租户套餐不存在或已删除，请联系平台管理员")
+		return 0, inputerror.New(consts.CodeQuotaExceeded, "tenant.package_missing_contact_admin")
 	}
 	return row.Limit, nil
 }
@@ -276,7 +276,7 @@ func (s *sTenantRuntime) getQuotaUsage(ctx context.Context, tenantId, key string
 		}
 		return val.Int64(), nil
 	default:
-		return 0, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "无效的配额项")
+		return 0, inputerror.New(consts.CodeParamInvalid, "tenant.quota_item_invalid")
 	}
 }
 
@@ -295,7 +295,7 @@ func (s *sTenantRuntime) EnsureQuotaAvailable(ctx context.Context, tenantId, key
 		return err
 	}
 	if quotaExceeded(limit, usage, delta) {
-		return gerror.NewCode(gcode.New(consts.CodeQuotaExceeded, "", nil), "租户配额已达上限")
+		return inputerror.New(consts.CodeQuotaExceeded, "tenant.quota_exceeded")
 	}
 	return nil
 }
@@ -334,11 +334,11 @@ func (s *sTenantRuntime) PublicConfig(ctx context.Context, req *model.TenantPubl
 	}
 	result := row.TenantPublicConfigOutput
 	if result.TenantId == "" {
-		return nil, inputerror.Invalid("未找到租户公开配置")
+		return nil, inputerror.Invalid("tenant.public_config_not_found")
 	}
 	// 过期和宽限期的租户仍可只读登录，登录页要能识别；只拒绝停用的租户。
 	if row.Status == consts.TenantStatusDisabled && result.TenantId != consts.DefaultTenantId {
-		return nil, inputerror.Invalid("租户未启用")
+		return nil, inputerror.Invalid("tenant.disabled")
 	}
 	if err := Service().applyPublicSystemConfig(ctx, &result); err != nil {
 		g.Log().Warningf(ctx, "加载租户公开系统配置失败 error=%s", safelog.DiagnosticError(err))

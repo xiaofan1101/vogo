@@ -104,7 +104,7 @@ func (s *sConfig) checkCustomBrandAllowed(ctx context.Context, tenant string, va
 			return err
 		}
 		if !allowed {
-			return inputerror.Invalid("当前套餐不支持自定义品牌")
+			return inputerror.Invalid("config.brand_not_in_plan")
 		}
 		return nil
 	}

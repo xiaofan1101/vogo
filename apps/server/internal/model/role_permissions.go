@@ -1,18 +1,17 @@
 package model
 
+// OpenAPIPermission 是一个开放 API；ServiceName、Name 是按请求语言翻译或选好的名称。
 type OpenAPIPermission struct {
-	ServiceName   string `json:"serviceName"`
-	ServiceNameEn string `json:"serviceNameEn"`
-	Registered    bool   `json:"registered"`
-	Enabled       bool   `json:"enabled"`
-	Code          string `json:"code"`
-	Service       string `json:"service"`
-	Name          string `json:"name"`
-	NameEn        string `json:"nameEn"`
-	Method        string `json:"method"`
-	Path          string `json:"path"`
-	Kind          string `json:"kind"`
-	Credential    string `json:"credential"`
+	ServiceName string `json:"serviceName"`
+	Registered  bool   `json:"registered"`
+	Enabled     bool   `json:"enabled"`
+	Code        string `json:"code"`
+	Service     string `json:"service"`
+	Name        string `json:"name"`
+	Method      string `json:"method"`
+	Path        string `json:"path"`
+	Kind        string `json:"kind"`
+	Credential  string `json:"credential"`
 }
 
 type RolePermissionMenu struct {

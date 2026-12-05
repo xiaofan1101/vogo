@@ -8,6 +8,7 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 
 	"vogo/internal/dao"
+	"vogo/internal/i18n"
 	"vogo/internal/model/do"
 )
 
@@ -40,25 +41,26 @@ const configItemStoredBytesSQL = "octet_length(key)+octet_length(value)+octet_le
 // validateConfigItemValueSize 按 UTF-8 字节检查单个配置值；导入、保存和回收站恢复都经过这里。
 func validateConfigItemValueSize(value string) error {
 	if len(value) > configItemValueMaxBytes {
-		return configCenterError(fmt.Sprintf("配置值不能超过 %d KiB（按 UTF-8 字节计），当前 %d 字节", configItemValueMaxBytes>>10, len(value)))
+		return configCenterError("config_center.item_value_too_large", i18n.Params{"max": configItemValueMaxBytes >> 10, "size": len(value)})
 	}
 	return nil
 }
 
-// validateConfigCenterTextLength 按字符数检查备注、标题和说明这类给人看的文本。
-func validateConfigCenterTextLength(field, value string, maxChars int) error {
+// validateConfigCenterTextLength 按字符数检查备注、标题和说明这类给人看的文本；key 是超长时的提示编码，
+// 与接口校验标签共用，文案里的上限须与 maxChars 一致。
+func validateConfigCenterTextLength(key, value string, maxChars int) error {
 	if utf8.RuneCountInString(value) > maxChars {
-		return configCenterError(fmt.Sprintf("%s不能超过 %d 个字符", field, maxChars))
+		return configCenterError(key)
 	}
 	return nil
 }
 
 // validateConfigCenterReleaseText 检查发布、回滚的标题和说明。
 func validateConfigCenterReleaseText(title, comment string) error {
-	if err := validateConfigCenterTextLength("发布标题", title, configReleaseTitleMaxChars); err != nil {
+	if err := validateConfigCenterTextLength("config_center.release_title_too_long", title, configReleaseTitleMaxChars); err != nil {
 		return err
 	}
-	return validateConfigCenterTextLength("发布说明", comment, configReleaseCommentMaxChars)
+	return validateConfigCenterTextLength("config_center.release_comment_too_long", comment, configReleaseCommentMaxChars)
 }
 
 // ensureNamespaceItemBytesTx 检查命名空间未删除配置项的字节总数加上 extra 后不超过上限。调用方须已在同一事务里锁定该命名空间，
@@ -70,8 +72,9 @@ func ensureNamespaceItemBytesTx(ctx context.Context, tx gdb.TX, tenantID string,
 		return err
 	}
 	if total := value.Int64() + extra; total > configNamespaceMaxBytes {
-		return configCenterError(fmt.Sprintf("每个命名空间的配置内容最多 %d MiB（键、值和备注按 UTF-8 字节计，加密配置按密文计），写入后将达到 %.2f MiB",
-			configNamespaceMaxBytes>>20, float64(total)/(1<<20)))
+		return configCenterError("config_center.namespace_bytes_exceeded", i18n.Params{
+			"max": configNamespaceMaxBytes >> 20, "size": fmt.Sprintf("%.2f", float64(total)/(1<<20)),
+		})
 	}
 	return nil
 }

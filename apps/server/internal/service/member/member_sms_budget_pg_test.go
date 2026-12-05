@@ -103,11 +103,11 @@ func TestMemberSMSSendBudgetCountsAuthSendLogsPostgres(t *testing.T) {
 			return err
 		}
 		// 每号码每小时上限 1：过去 1 小时已发过 1 条，拒绝。
-		if err := sendTo(hourly); err == nil || err.Error() != "sms_rate_limited" {
+		if err := sendTo(hourly); err == nil || !hasErrorKey(err, "member_auth.sms_rate_limited") {
 			return fmt.Errorf("hourly SMS budget not enforced: %v", err)
 		}
 		// 每号码每天上限 2：过去 1 小时没有发过，但过去 24 小时已发过 2 条，拒绝。
-		if err := sendTo(daily); err == nil || err.Error() != "sms_rate_limited" {
+		if err := sendTo(daily); err == nil || !hasErrorKey(err, "member_auth.sms_rate_limited") {
 			return fmt.Errorf("daily SMS budget not enforced: %v", err)
 		}
 		if calls != 0 {
@@ -134,7 +134,7 @@ func TestMemberSMSSendBudgetCountsAuthSendLogsPostgres(t *testing.T) {
 		if err := MemberAuth().SMSSave(ctx, config); err != nil {
 			return err
 		}
-		if err := sendTo("+8613800006794"); err == nil || err.Error() != "sms_rate_limited" {
+		if err := sendTo("+8613800006794"); err == nil || !hasErrorKey(err, "member_auth.sms_rate_limited") {
 			return fmt.Errorf("tenant daily SMS budget not enforced: %v", err)
 		}
 		if calls != 1 {

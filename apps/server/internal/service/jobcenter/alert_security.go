@@ -57,38 +57,38 @@ type webhookEndpoint struct {
 
 func normalizeAlertEventTypes(values []string) ([]string, error) {
 	allowed := map[string]struct{}{"failed": {}, "timed_out": {}}
-	return normalizeAllowedAlertValues(values, allowed, "告警事件类型")
+	return normalizeAllowedAlertValues(values, allowed)
 }
 
 func normalizeAlertTargets(channel string, receivers []string) (string, []string, error) {
 	channel = strings.ToLower(strings.TrimSpace(channel))
 	if channel != alertChannelEmail && channel != alertChannelWebhook && channel != alertChannelInbox {
-		return "", nil, inputError("告警渠道不支持")
+		return "", nil, inputError("job.alert_channel_unsupported")
 	}
 	if len(receivers) == 0 {
-		return "", nil, inputError("告警接收人不能为空")
+		return "", nil, inputError("job.alert_receivers_required")
 	}
 	if len(receivers) > maxAlertReceiversPerRule {
-		return "", nil, inputErrorf("每条告警规则最多 %d 个接收人", maxAlertReceiversPerRule)
+		return "", nil, inputError("job.alert_receivers_too_many")
 	}
 	seen := make(map[string]struct{}, len(receivers))
 	normalizedReceivers := make([]string, 0, len(receivers))
 	for _, receiver := range receivers {
 		receiver = strings.TrimSpace(receiver)
 		if receiver == "" || strings.ContainsAny(receiver, "\r\n") {
-			return "", nil, inputError("告警接收人格式无效")
+			return "", nil, inputError("job.alert_receiver_invalid")
 		}
 		switch channel {
 		case alertChannelInbox:
 			id, err := strconv.ParseInt(receiver, 10, 64)
 			if err != nil || id <= 0 {
-				return "", nil, inputError("站内接收人必须是后台用户 ID")
+				return "", nil, inputError("job.inbox_receiver_invalid")
 			}
 			receiver = strconv.FormatInt(id, 10)
 		case alertChannelEmail:
 			address, parseErr := mail.ParseAddress(receiver)
 			if parseErr != nil || address.Name != "" || address.Address != receiver || !strings.Contains(address.Address, "@") {
-				return "", nil, inputError("邮件接收人必须是规范邮箱地址")
+				return "", nil, inputError("job.email_receiver_invalid")
 			}
 		case alertChannelWebhook:
 			parsed, parseErr := parseWebhookURL(receiver)
@@ -108,21 +108,21 @@ func normalizeAlertTargets(channel string, receivers []string) (string, []string
 		normalizedReceivers = append(normalizedReceivers, receiver)
 	}
 	if len(normalizedReceivers) == 0 {
-		return "", nil, inputError("告警接收人不能为空")
+		return "", nil, inputError("job.alert_receivers_required")
 	}
 	return channel, normalizedReceivers, nil
 }
 
-func normalizeAllowedAlertValues(values []string, allowed map[string]struct{}, name string) ([]string, error) {
+func normalizeAllowedAlertValues(values []string, allowed map[string]struct{}) ([]string, error) {
 	if len(values) == 0 {
-		return nil, inputErrorf("%s不能为空", name)
+		return nil, inputError("job.alert_events_required")
 	}
 	seen := make(map[string]struct{}, len(values))
 	result := make([]string, 0, len(values))
 	for _, value := range values {
 		value = strings.ToLower(strings.TrimSpace(value))
 		if _, ok := allowed[value]; !ok {
-			return nil, inputErrorf("%s不支持", name)
+			return nil, inputError("job.alert_event_type_unsupported")
 		}
 		if _, ok := seen[value]; ok {
 			continue
@@ -153,19 +153,19 @@ func validateAlertTargetsNetwork(ctx context.Context, channel string, receivers 
 func parseWebhookURL(rawURL string) (*url.URL, error) {
 	parsed, err := url.Parse(strings.TrimSpace(rawURL))
 	if err != nil || parsed.Scheme != "https" || parsed.Hostname() == "" || parsed.User != nil || parsed.Fragment != "" {
-		return nil, inputError("Webhook 接收地址必须是无用户信息和片段的 HTTPS URL")
+		return nil, inputError("job.webhook_url_must_be_https")
 	}
 	if strings.Contains(parsed.Hostname(), "%") {
-		return nil, inputError("Webhook 接收地址无效")
+		return nil, inputError("job.webhook_url_invalid")
 	}
 	if port := parsed.Port(); port != "" {
 		parsedPort, parseErr := strconv.Atoi(port)
 		if parseErr != nil || parsedPort < 1 || parsedPort > 65535 {
-			return nil, inputError("Webhook 端口无效")
+			return nil, inputError("job.webhook_port_invalid")
 		}
 	}
 	if ip := net.ParseIP(parsed.Hostname()); ip != nil && isForbiddenAlertIP(ip) {
-		return nil, inputError("Webhook 接收地址禁止访问内网或保留地址")
+		return nil, inputError("job.webhook_private_address")
 	}
 	return parsed, nil
 }
@@ -182,12 +182,12 @@ func validateWebhookEndpoint(ctx context.Context, rawURL string, resolver alertI
 	} else {
 		ips, err = resolver.LookupIP(ctx, "ip", hostname)
 		if err != nil || len(ips) == 0 {
-			return nil, inputError("Webhook 域名解析失败")
+			return nil, inputError("job.webhook_dns_failed")
 		}
 	}
 	for _, ip := range ips {
 		if isForbiddenAlertIP(ip) {
-			return nil, inputError("Webhook 域名解析到内网或保留地址")
+			return nil, inputError("job.webhook_dns_private")
 		}
 	}
 	port := parsed.Port()

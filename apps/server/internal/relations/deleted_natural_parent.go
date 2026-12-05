@@ -21,7 +21,7 @@ func SoftDeleteNaturalChildTx(ctx context.Context, tx gdb.TX, table string, id i
 		child, parent = dao.SysDictData.Ctx(ctx), dao.SysDictType.Ctx(ctx)
 		childColumn, parentColumn = "dict_type", "type"
 	default:
-		return inputerror.Invalid("未配置的自然键关联")
+		return inputerror.Invalid("relations.natural_key_unconfigured")
 	}
 	tenantID := bizctx.TenantID(ctx)
 	child = child.TX(tx).Where("tenant_id", tenantID).Where("id", id)
@@ -30,21 +30,21 @@ func SoftDeleteNaturalChildTx(ctx context.Context, tx gdb.TX, table string, id i
 		return err
 	}
 	if before.IsEmpty() {
-		return inputerror.Invalid("记录不存在或已删除")
+		return inputerror.Invalid("relations.record_missing")
 	}
 	owner, err := parent.TX(tx).Where("tenant_id", tenantID).Where(parentColumn, before[childColumn].String()).Fields("id").LockUpdate().One()
 	if err != nil {
 		return err
 	}
 	if owner.IsEmpty() {
-		return inputerror.Invalid("原父记录不存在，不能保存可恢复关联")
+		return inputerror.Invalid("relations.parent_missing")
 	}
 	locked, err := child.Where(childColumn, before[childColumn].String()).Fields("id").LockUpdate().One()
 	if err != nil {
 		return err
 	}
 	if locked.IsEmpty() {
-		return inputerror.Invalid("关联已变化，请刷新后重试")
+		return inputerror.Invalid("relations.changed")
 	}
 	data := do.SysDictData{DeletedBy: bizctx.UserID(ctx), DeleteParentId: owner["id"].Int64()}
 	if _, err := child.Data(data).Update(); err != nil {
@@ -59,7 +59,7 @@ func SoftDeleteNaturalChildTx(ctx context.Context, tx gdb.TX, table string, id i
 		return err
 	}
 	if n != 1 {
-		return inputerror.Invalid("记录状态已变化")
+		return inputerror.Invalid("relations.record_changed")
 	}
 	return nil
 }

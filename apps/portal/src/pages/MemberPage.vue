@@ -18,7 +18,6 @@ import ImageCaptchaField from '../components/ImageCaptchaField.vue';
 import LegalConsent from '../components/LegalConsent.vue';
 import MemberMfaVerify from '../components/MemberMfaVerify.vue';
 import { copy, interpolate } from '../copy';
-import { MFA_TICKET_INVALID } from '../member-auth';
 import { useLoginCaptcha } from '../member/use-login-captcha';
 import { MEMBER_TOKEN_KEY, useMember } from '../member/use-member';
 import MemberAuthPanel from '../MemberAuthPanel.vue';
@@ -223,7 +222,7 @@ async function mfaVerified(accessToken: string, restored: boolean) {
 // 票据失效：回到第一步，告诉会员要重新登录。
 function mfaExpired() {
   mfaTicket.value = '';
-  setFeedback(authError(new Error(MFA_TICKET_INVALID)), true);
+  setFeedback(authError(new Error('mfa_ticket_invalid')), true);
 }
 
 function doCheckin() {

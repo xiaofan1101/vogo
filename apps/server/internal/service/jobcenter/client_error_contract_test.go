@@ -12,9 +12,8 @@ import (
 
 func TestClientSafeHelpersNeverExposeRawErrorMessages(t *testing.T) {
 	safeHelpers := map[string]struct{}{
-		"inputError": {}, "inputErrorf": {}, "permissionError": {},
-		"credentialError": {}, "credentialErrorf": {},
-		"businessError": {}, "businessErrorf": {}, "businessErrorWrap": {},
+		"inputError": {}, "permissionError": {}, "credentialError": {},
+		"businessError": {}, "businessErrorWrap": {},
 	}
 	err := filepath.WalkDir(".", func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {

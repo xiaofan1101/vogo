@@ -15,6 +15,8 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/notification"
@@ -316,7 +318,7 @@ func reserveMonitorTestEmail(ctx context.Context, tenantId, receiver string) (in
 			return err
 		}
 		if used >= alertmail.MaxTenantEmailsPerHour {
-			return monitorAlertInputError(fmt.Sprintf("本租户本小时的告警邮件已达上限 %d 封，请稍后再试", alertmail.MaxTenantEmailsPerHour))
+			return inputerror.Invalid("monitor.email_hourly_limit", i18n.Params{"max": alertmail.MaxTenantEmailsPerHour})
 		}
 		_, err = dao.MonitorAlertDelivery.Ctx(ctx).TX(tx).Data(do.MonitorAlertDelivery{Id: deliveryId, TenantId: tenantId,
 			IncidentId: monitorAlertTestIncidentID, Channel: "email", ReceiverCiphertext: ciphertext,

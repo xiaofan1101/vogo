@@ -1,0 +1,21 @@
+{
+  "dept.capacity_reached": "The tenant has reached the limit of {max} departments. Delete departments you no longer use and try again.",
+  "dept.delete_ids_required": "Choose the departments to delete.",
+  "dept.has_local_people": "The department still has local people. Move them to another department first.",
+  "dept.has_source_links": "The department still has source mappings or active assignments. Reassign them before deleting it.",
+  "dept.ids_required": "Choose departments.",
+  "dept.leader_not_found": "The department head does not exist or has been deleted.",
+  "dept.move_into_self": "You cannot move a department into itself or one of its subdepartments.",
+  "dept.name_required": "Enter a department name.",
+  "dept.name_too_long": "The department name cannot exceed 64 characters.",
+  "dept.not_found": "The department does not exist.",
+  "dept.not_found_or_deleted": "The department does not exist or has been deleted.",
+  "dept.parent_invalid": "The parent department is invalid.",
+  "dept.parent_not_found": "The parent department does not exist.",
+  "dept.some_not_found": "Some departments do not exist.",
+  "dept.status_changed": "The department status has changed.",
+  "dept.status_invalid": "The department status is invalid.",
+  "dept.synced_from_identity_source": "This department is synced from an identity source. Maintain the organization structure in the source system.",
+  "dept.top_level_requires_all": "Only users with the all-data scope can create top-level departments or move departments to the top level.",
+  "dept.user_is_leader": "This user is still a department head. Change the department head first."
+}

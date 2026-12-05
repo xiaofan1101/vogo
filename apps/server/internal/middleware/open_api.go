@@ -4,11 +4,10 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	"vogo/internal/consts"
+	"vogo/internal/inputerror"
 	systemservice "vogo/internal/service/system"
 )
 
@@ -105,7 +104,7 @@ func OpenAPIGuard(r *ghttp.Request) {
 	}
 	code := systemservice.OpenAPICodeForURL(r.Method, route)
 	denied := func() {
-		r.SetError(gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "API 未开放或当前调用未获授权"))
+		r.SetError(inputerror.New(consts.CodeNoPermission, "access.open_api_forbidden"))
 	}
 	if code == "" {
 		denied()

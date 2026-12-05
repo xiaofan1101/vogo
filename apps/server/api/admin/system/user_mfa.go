@@ -35,7 +35,7 @@ type UserMfaSetupRes struct {
 // UserMfaEnableReq 确认动态码并开启二次验证。
 type UserMfaEnableReq struct {
 	g.Meta `path:"/mfa/enable" method:"post" tags:"用户" summary:"开启二次验证" transaction:"service"`
-	Code   string `json:"code" v:"required|max-length:16#请输入验证器上的动态码|动态码格式不正确"`
+	Code   string `json:"code" v:"required|max-length:16#user.mfa_code_required|user.mfa_code_format_invalid"`
 }
 
 // UserMfaEnableRes 开启后的恢复码，只在这次响应中显示。
@@ -46,8 +46,8 @@ type UserMfaEnableRes struct {
 // UserMfaDisableReq 关闭二次验证：当前密码加上动态码或恢复码。
 type UserMfaDisableReq struct {
 	g.Meta   `path:"/mfa/disable" method:"post" tags:"用户" summary:"关闭二次验证" transaction:"service"`
-	Password string `json:"password" v:"required|max-length:128#请输入当前密码|密码不能超过128个字符"`
-	Code     string `json:"code" v:"required|max-length:16#请输入动态码或恢复码|动态码或恢复码格式不正确"`
+	Password string `json:"password" v:"required|max-length:128#user.current_password_required|auth.password_input_too_long"`
+	Code     string `json:"code" v:"required|max-length:16#auth.mfa_code_required|auth.mfa_code_format_invalid"`
 }
 
 // UserMfaDisableRes 关闭二次验证响应。
@@ -56,7 +56,7 @@ type UserMfaDisableRes struct{}
 // UserMfaRecoveryCodesReq 用动态码确认后重新生成恢复码，旧恢复码全部作废。
 type UserMfaRecoveryCodesReq struct {
 	g.Meta `path:"/mfa/recovery-codes" method:"post" tags:"用户" summary:"重新生成二次验证恢复码" transaction:"service"`
-	Code   string `json:"code" v:"required|max-length:16#请输入验证器上的动态码|动态码格式不正确"`
+	Code   string `json:"code" v:"required|max-length:16#user.mfa_code_required|user.mfa_code_format_invalid"`
 }
 
 // UserMfaRecoveryCodesRes 新的恢复码，只在这次响应中显示。
@@ -67,7 +67,7 @@ type UserMfaRecoveryCodesRes struct {
 // UserMfaResetReq 管理员重置其他账号的二次验证。
 type UserMfaResetReq struct {
 	g.Meta `path:"/mfa/reset" method:"post" tags:"用户管理" summary:"重置用户的二次验证" transaction:"service"`
-	Id     int64 `json:"id" v:"required|min:1#用户ID不能为空|用户ID不能为空"`
+	Id     int64 `json:"id" v:"required|min:1#user.id_required|user.id_required"`
 }
 
 // UserMfaResetRes 重置二次验证响应。

@@ -13,6 +13,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemconfig "vogo/internal/service/system/config"
@@ -59,7 +60,7 @@ func TestExpiredManualLockDoesNotResetLoginFailuresPostgres(t *testing.T) {
 		}
 		failedAt := gtime.Now().Add(-10 * time.Minute)
 		for range attempts {
-			if _, err := dao.SysLoginLog.Ctx(ctx).TX(tx).Data(do.SysLoginLog{Id: utility.GenID(), TenantId: tenant, Username: f.Username, Ip: ip, Status: 2, Msg: loginCredentialFailureMessage, LoginTime: failedAt}).Insert(); err != nil {
+			if _, err := dao.SysLoginLog.Ctx(ctx).TX(tx).Data(do.SysLoginLog{Id: utility.GenID(), TenantId: tenant, Username: f.Username, Ip: ip, Status: 2, Msg: loginCredentialFailureKey, LoginTime: failedAt}).Insert(); err != nil {
 				return err
 			}
 		}
@@ -74,7 +75,7 @@ func TestExpiredManualLockDoesNotResetLoginFailuresPostgres(t *testing.T) {
 		if err := User().Unlock(ctx, f.User); err != nil {
 			return err
 		}
-		if _, err := Auth().Login(login, model.LoginInput{TenantID: tenant, Username: f.Username, Password: "Wrong-Guess-9274!"}); err == nil || !strings.Contains(err.Error(), loginCredentialFailureMessage) {
+		if _, err := Auth().Login(login, model.LoginInput{TenantID: tenant, Username: f.Username, Password: "Wrong-Guess-9274!"}); !hasLoginFailureKey(err, loginCredentialFailureKey) {
 			return fmt.Errorf("unlocking must restart the failure count, got %v", err)
 		}
 		return nil
@@ -186,4 +187,10 @@ func TestResetPasswordRejectsTheOperatorsOwnAccountPostgres(t *testing.T) {
 		}
 		return nil
 	})
+}
+
+// hasLoginFailureKey 判断报错是否是按指定编码创建的。
+func hasLoginFailureKey(err error, key string) bool {
+	message, ok := inputerror.Message(err)
+	return ok && message.Key == key
 }

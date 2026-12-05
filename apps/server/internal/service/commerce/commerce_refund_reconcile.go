@@ -42,7 +42,7 @@ func applyCommerceRefundResult(ctx context.Context, plan commerceRefundPlan, rem
 			return err
 		}
 		if row.Id == "" || row.OrderId != plan.OrderId || row.AmountCents != plan.AmountCents || row.Provider != plan.Provider || row.ProviderTradeNo != remote.ProviderTradeNo || (row.ProviderRefundNo != "" && row.ProviderRefundNo != remote.ProviderRefundNo) {
-			return paymentProviderRemoteError("退款记录与渠道响应不匹配")
+			return paymentProviderRemoteError("commerce.refund_record_mismatch")
 		}
 		var err error
 		status, err = nextCommerceRefundStatus(row.Status, remote.Status)
@@ -81,7 +81,7 @@ func loadCommerceRefundPlan(ctx context.Context, tx gdb.TX, tenantID, refundID s
 		return plan, err
 	}
 	if plan.Id == "" {
-		return plan, paymentProviderRemoteError("退款或原订单不存在")
+		return plan, paymentProviderRemoteError("commerce.refund_or_order_not_found")
 	}
 	return plan, nil
 }
@@ -100,7 +100,7 @@ func acceptWechatRefundNotification(ctx context.Context, remote paymentProviderR
 		return err
 	}
 	if locator.TenantId == "" {
-		return paymentProviderRemoteError("微信退款通知与本地退款不匹配")
+		return paymentProviderRemoteError("commerce.wechat_refund_notify_local_mismatch")
 	}
 	plan, err := loadCommerceRefundPlan(ctx, nil, locator.TenantId, remote.RefundNo)
 	if err != nil {

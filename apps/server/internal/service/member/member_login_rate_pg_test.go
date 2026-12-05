@@ -32,7 +32,7 @@ func TestPortalPasswordLoginIsRateLimitedPerAccountPostgres(t *testing.T) {
 			t.Fatalf("attempt %d must fail as a wrong password, got %v", attempt, err)
 		}
 	}
-	if _, err := Member().PortalLogin(clientFor(), input); err == nil || !strings.Contains(err.Error(), "auth_rate_limited") {
+	if _, err := Member().PortalLogin(clientFor(), input); err == nil || !hasErrorKey(err, "member_auth.auth_rate_limited") {
 		t.Fatalf("attempts beyond the account limit must be throttled, got %v", err)
 	}
 }

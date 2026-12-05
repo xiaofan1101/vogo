@@ -1,0 +1,11 @@
+{
+  "upload.content_mismatch": "文件内容与扩展名不符",
+  "upload.file_required": "请选择要上传的文件",
+  "upload.infected": "文件包含病毒或恶意内容，已拒绝上传",
+  "upload.reclaimed": "上传耗时过长已被中断，请重新上传",
+  "upload.scan_too_large": "文件超过安全扫描大小上限",
+  "upload.scan_unavailable": "文件安全扫描暂不可用，请稍后重试",
+  "upload.size_mismatch": "上传文件大小不一致",
+  "upload.too_large": "文件大小超过限制",
+  "upload.type_not_allowed": "文件类型不允许上传"
+}

@@ -127,7 +127,7 @@ func (s *sCms) SiteSeoSave(ctx context.Context, in *model.CmsSiteSeoInput) error
 		SeoDescription: strings.TrimSpace(in.SeoDescription),
 	}
 	if utf8.RuneCountInString(seo.SeoTitle) > 200 || utf8.RuneCountInString(seo.SeoKeywords) > 255 || utf8.RuneCountInString(seo.SeoDescription) > 500 {
-		return inputerror.Invalid("SEO 信息超过长度限制")
+		return inputerror.Invalid("content.seo_too_long")
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {

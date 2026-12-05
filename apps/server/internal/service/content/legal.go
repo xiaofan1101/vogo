@@ -29,7 +29,7 @@ func (s *sCms) PortalLegal(ctx context.Context, input *model.PortalLegalInput) (
 	case LegalKindPrivacy:
 		doc = docs.PrivacyPolicy
 	default:
-		return nil, inputerror.Invalid("协议类型无效")
+		return nil, inputerror.Invalid("content.legal_kind_invalid")
 	}
 	return &model.PortalLegalOutput{
 		Kind: input.Kind, Title: doc.Name, Version: doc.Version,

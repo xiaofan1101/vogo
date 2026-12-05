@@ -1,0 +1,13 @@
+{
+  "role_permission.api_not_grantable": "The open API cannot be granted in this tenant.",
+  "role_permission.conflict": "The role settings or permission catalog have changed. Reload and merge your changes; your draft has been kept.",
+  "role_permission.data_scope_invalid": "The data scope is invalid.",
+  "role_permission.data_scope_required": "Choose a data scope.",
+  "role_permission.field_not_grantable": "The field cannot be granted in this tenant.",
+  "role_permission.id_invalid": "The role ID is invalid.",
+  "role_permission.menu_invalid": "The menu does not exist or its hierarchy is invalid.",
+  "role_permission.menu_not_grantable": "The menu is disabled or cannot be granted.",
+  "role_permission.preview_user_invalid": "The preview user ID is invalid.",
+  "role_permission.role_unavailable": "The role does not exist or you cannot access it.",
+  "role_permission.too_many_departments": "You can choose at most 1000 custom departments. Choose parent departments instead."
+}

@@ -180,7 +180,7 @@ func (s *Service) withTenantRoute(ctx context.Context, tenantId string, includeD
 
 func validateActiveTenantStatus(status int) error {
 	if status != consts.TenantStatusEnabled {
-		return credentialError("凭证所属租户不可用")
+		return credentialError("job.credential_tenant_unavailable")
 	}
 	return nil
 }
@@ -207,18 +207,11 @@ func optionalScanError(err error) error {
 	return err
 }
 
-func parsePositiveInt64(value, name string) (int64, error) {
+// parsePositiveInt64 解析正整数；不是正整数时返回 key 对应的报错。
+func parsePositiveInt64(value, key string) (int64, error) {
 	parsed, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
 	if err != nil || parsed <= 0 {
-		return 0, inputErrorf("%s 无效", name)
-	}
-	return parsed, nil
-}
-
-func parseNonNegativeInt64(value, name string) (int64, error) {
-	parsed, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
-	if err != nil || parsed < 0 {
-		return 0, inputErrorf("%s 无效", name)
+		return 0, inputError(key)
 	}
 	return parsed, nil
 }

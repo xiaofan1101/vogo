@@ -9,6 +9,7 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 
 	"vogo/internal/dao"
+	"vogo/internal/i18n"
 	jobmodel "vogo/internal/model/jobcenter"
 )
 
@@ -67,7 +68,7 @@ func lockTenantJobQuotaTx(ctx context.Context, tx gdb.TX, tenantID string) error
 // 父任务依赖触发发生在 Agent 完成事务内，不持有配额锁，此时检查是尽力而为的软上限。
 func ensureTenantJobQuotaTx(ctx context.Context, tx gdb.TX, tenantID string, newShards int) error {
 	if newShards > maxJobShardCount {
-		return businessErrorWrap(errJobQuotaExceeded, fmt.Sprintf("单次执行的分片数不能超过 %d", maxJobShardCount))
+		return businessErrorWrap(errJobQuotaExceeded, "job.execution_shard_limit", i18n.Params{"max": maxJobShardCount})
 	}
 	activeExecutions, err := tx.Model(dao.JobExecution.Table()).Ctx(ctx).
 		Where("tenant_id", tenantID).WhereIn("status", activeExecutionStatuses).Count()
@@ -75,7 +76,7 @@ func ensureTenantJobQuotaTx(ctx context.Context, tx gdb.TX, tenantID string, new
 		return err
 	}
 	if activeExecutions+1 > maxTenantActiveExecutions {
-		return businessErrorWrap(errJobQuotaExceeded, fmt.Sprintf("租户未结束的执行数已达上限 %d，请等待执行结束或取消后再触发", maxTenantActiveExecutions))
+		return businessErrorWrap(errJobQuotaExceeded, "job.tenant_active_execution_limit", i18n.Params{"max": maxTenantActiveExecutions})
 	}
 	activeShards, err := tx.Model(dao.JobExecutionShard.Table()).Ctx(ctx).
 		Where("tenant_id", tenantID).WhereIn("status", activeExecutionStatuses).Count()
@@ -83,7 +84,7 @@ func ensureTenantJobQuotaTx(ctx context.Context, tx gdb.TX, tenantID string, new
 		return err
 	}
 	if activeShards+newShards > maxTenantActiveShards {
-		return businessErrorWrap(errJobQuotaExceeded, fmt.Sprintf("租户未结束的分片数将超过上限 %d，请等待执行结束或取消后再触发", maxTenantActiveShards))
+		return businessErrorWrap(errJobQuotaExceeded, "job.tenant_active_shard_limit", i18n.Params{"max": maxTenantActiveShards})
 	}
 	return nil
 }
@@ -104,10 +105,10 @@ func ensureTenantExecutionRateTx(ctx context.Context, tx gdb.TX, tenantID string
 		return err
 	}
 	if created.Executions+1 > maxTenantExecutionsPerWindow {
-		return businessErrorWrap(errJobQuotaExceeded, fmt.Sprintf("租户每分钟新建的执行数已达上限 %d，请稍后再触发", maxTenantExecutionsPerWindow))
+		return businessErrorWrap(errJobQuotaExceeded, "job.tenant_execution_rate_limit", i18n.Params{"max": maxTenantExecutionsPerWindow})
 	}
 	if created.Shards+newShards > maxTenantShardsPerWindow {
-		return businessErrorWrap(errJobQuotaExceeded, fmt.Sprintf("租户每分钟新建的分片数将超过上限 %d，请稍后再触发", maxTenantShardsPerWindow))
+		return businessErrorWrap(errJobQuotaExceeded, "job.tenant_shard_rate_limit", i18n.Params{"max": maxTenantShardsPerWindow})
 	}
 	return nil
 }

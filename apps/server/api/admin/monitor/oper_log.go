@@ -5,13 +5,13 @@ import "github.com/gogf/gf/v2/frame/g"
 // OperLogListReq 操作日志列表请求
 type OperLogListReq struct {
 	g.Meta    `path:"/list" method:"get" tags:"操作日志管理" summary:"获取操作日志列表"`
-	Page      int    `json:"page" d:"1" v:"min:1"`
-	PageSize  int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	Title     string `json:"title" v:"max-length:128#操作标题不能超过128个字符"`
-	Username  string `json:"username" v:"max-length:64#用户名不能超过64个字符"`
-	Status    int    `json:"status" v:"in:0,1,2,3" dc:"0不限，1成功，2失败，3结果待确认"`
-	BeginTime string `json:"beginTime" v:"max-length:40#开始时间格式无效"`
-	EndTime   string `json:"endTime" v:"max-length:40#结束时间格式无效"`
+	Page      int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize  int    `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
+	Title     string `json:"title" v:"max-length:128#monitor.oper_title_too_long"`
+	Username  string `json:"username" v:"max-length:64#auth.username_too_long"`
+	Status    int    `json:"status" v:"in:0,1,2,3#common.status_invalid" dc:"0不限，1成功，2失败，3结果待确认"`
+	BeginTime string `json:"beginTime" v:"max-length:40#common.created_from_invalid"`
+	EndTime   string `json:"endTime" v:"max-length:40#common.created_to_invalid"`
 }
 
 // OperLogListRes 操作日志列表响应
@@ -40,7 +40,7 @@ type OperLogItem struct {
 // OperLogDeleteReq 操作日志删除请求
 type OperLogDeleteReq struct {
 	g.Meta `path:"/delete" method:"post" tags:"操作日志管理" summary:"删除操作日志"`
-	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择要删除的日志|单次批量操作最多支持100项"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#monitor.log_delete_ids_required|common.batch_limit"`
 }
 
 // OperLogDeleteRes 操作日志删除响应

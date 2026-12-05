@@ -8,8 +8,6 @@ import (
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
@@ -86,7 +84,7 @@ func (s *sCron) LogDetail(ctx context.Context, id int64) (*model.CronLogItem, er
 		return nil, err
 	}
 	if item.Id == 0 {
-		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "任务日志不存在")
+		return nil, inputerror.New(consts.CodeParamInvalid, "cron.log_not_found")
 	}
 	return item, nil
 }
@@ -106,11 +104,11 @@ func (s *sCron) ClearLogs(ctx context.Context, ids []int64) error {
 			return err
 		}
 		if len(rows) != len(ids) {
-			return inputerror.Invalid("部分任务日志不存在")
+			return inputerror.Invalid("cron.logs_partially_missing")
 		}
 		for _, row := range rows {
 			if row.Status == cronQueued || row.Status == cronRunning {
-				return inputerror.Invalid("不能清理排队中或运行中的任务")
+				return inputerror.Invalid("cron.log_clear_active")
 			}
 		}
 		_, err := query.Delete()
@@ -224,10 +222,10 @@ func (s *sCron) Edit(ctx context.Context, req *model.CronEditInput) error {
 		return err
 	}
 	if req.Status != consts.StatusEnabled && req.Status != consts.StatusDisabled {
-		return inputerror.Invalid("定时任务状态无效")
+		return inputerror.Invalid("cron.task_status_invalid")
 	}
 	if req.MisfirePolicy != 0 && req.MisfirePolicy != 1 {
-		return inputerror.Invalid("执行策略无效")
+		return inputerror.Invalid("cron.misfire_policy_invalid")
 	}
 	if err := CronEngine().ValidateTask(ctx, req.InvokeTarget, req.CronExpression); err != nil {
 		return err
@@ -242,7 +240,7 @@ func (s *sCron) Edit(ctx context.Context, req *model.CronEditInput) error {
 				return err
 			}
 			if task.Id == 0 {
-				return inputerror.Invalid("定时任务不存在")
+				return inputerror.Invalid("cron.task_not_found")
 			}
 			// 只改名称、分组、排序、备注时不影响调度，不打断排队或运行中的执行。
 			if !cronScheduleChanged(task, req) {
@@ -278,7 +276,7 @@ func (s *sCron) Delete(ctx context.Context, ids []int64) error {
 				return err
 			}
 			if task.Id == 0 {
-				return inputerror.Invalid("部分定时任务不存在")
+				return inputerror.Invalid("cron.tasks_partially_missing")
 			}
 			if err := cancelCronExecutionsTx(ctx, tx, tenant, id); err != nil {
 				return err
@@ -297,7 +295,7 @@ func (s *sCron) Delete(ctx context.Context, ids []int64) error {
 
 func (s *sCron) SetStatus(ctx context.Context, ids []int64, status int) error {
 	if status != consts.StatusEnabled && status != consts.StatusDisabled {
-		return inputerror.Invalid("定时任务状态无效")
+		return inputerror.Invalid("cron.task_status_invalid")
 	}
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
@@ -312,7 +310,7 @@ func (s *sCron) SetStatus(ctx context.Context, ids []int64, status int) error {
 				return err
 			}
 			if task.Id == 0 {
-				return inputerror.Invalid("部分定时任务不存在")
+				return inputerror.Invalid("cron.tasks_partially_missing")
 			}
 			if err := validateCronInvocationScope(tenant, task.InvokeTarget); err != nil {
 				return err

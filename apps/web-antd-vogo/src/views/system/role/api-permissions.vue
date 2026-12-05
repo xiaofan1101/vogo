@@ -4,9 +4,9 @@ import type { RoleApi } from '#/api/system/role';
 import { computed, ref, watch } from 'vue';
 
 import { IconifyIcon } from '@vben/icons';
-import { preferences } from '@vben/preferences';
 
 import { $t } from '#/locales';
+
 defineOptions({ name: 'RoleAPIPermissions' });
 const props = defineProps<{ apis: RoleApi.OpenAPI[]; disabled?: boolean; value: string[] }>();
 const emit = defineEmits<{ change: [string[]] }>();
@@ -16,8 +16,7 @@ const selected = ref<string[]>([]);
 const service = ref('all');
 const detail = ref<RoleApi.OpenAPI>();
 const text = (key: string) => $t(`role-permissions.${key}`);
-const name = (api: RoleApi.OpenAPI) =>
-  preferences.app.locale === 'en-US' ? api.nameEn || api.name : api.name;
+const name = (api: RoleApi.OpenAPI) => api.name;
 const services = computed(() => [
   'all',
   ...new Set(props.apis.map((api) => api.service).filter(Boolean)),
@@ -25,9 +24,7 @@ const services = computed(() => [
 function serviceName(code: string) {
   if (code === 'all') return text('services.all');
   const api = props.apis.find((api) => api.service === code);
-  return preferences.app.locale === 'en-US'
-    ? api?.serviceNameEn || api?.serviceName || code
-    : api?.serviceName || code;
+  return api?.serviceName || code;
 }
 const staleGrants = computed(() =>
   props.value.filter((code) => !props.apis.some((api) => api.code === code)),

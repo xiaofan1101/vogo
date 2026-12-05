@@ -114,7 +114,7 @@ func bounds(q fm.Query) (int, int) {
 func parseConfig(raw *gjson.Json) (fm.Config, error) {
 	var c fm.Config
 	if raw == nil {
-		return c, invalid("流程配置缺失")
+		return c, invalid("flow.config_missing")
 	}
 	err := raw.Scan(&c)
 	return c, err
@@ -229,7 +229,7 @@ func (s *Service) Definition(ctx context.Context, id int64, launch bool) (out fm
 			}
 		}
 		if launch && len(vv) != 1 {
-			return invalid("发布版本缺失，请联系流程管理员")
+			return invalid("flow.published_version_missing_contact")
 		}
 		return nil
 	})
@@ -278,7 +278,7 @@ func validateReferences(ctx context.Context, tx gdb.TX, c fm.Config, grants []in
 			return e
 		}
 		if len(rows) != len(ids) {
-			return invalid("所选用户或角色已失效")
+			return invalid("flow.targets_inactive")
 		}
 	}
 	return nil
@@ -288,11 +288,11 @@ func (s *Service) SaveDefinition(ctx context.Context, in fm.DefinitionInput) (id
 		return
 	}
 	if !keyPattern.MatchString(in.Code) || strings.TrimSpace(in.Name) == "" || len([]rune(in.Name)) > 128 || len([]rune(in.Description)) > 1000 || len([]rune(in.Category)) > 80 {
-		return 0, invalid("流程基本信息无效")
+		return 0, invalid("flow.definition_invalid")
 	}
 	raw := gjson.New(in.Config)
 	if len(raw.MustToJson()) > 128*1024 || len(in.Config.Fields) > 50 || len(in.Config.Steps) > 50 {
-		return 0, invalid("草稿超过容量限制")
+		return 0, invalid("flow.draft_too_large")
 	}
 	roles, e := positiveIDs(in.RoleIDs)
 	if e != nil {

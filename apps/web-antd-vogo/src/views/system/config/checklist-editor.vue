@@ -1,13 +1,14 @@
 <script lang="ts" setup>
+import type { ConfigApi } from '#/api/system/config';
+
 import { computed } from 'vue';
 
 import { $t } from '#/locales';
 
 interface Props {
   disabled?: boolean;
-  /** 选项的显示名称。 */
-  label: (option: string) => string;
-  options: string[];
+  /** 选项的取值和服务端翻译好的名称。 */
+  options: ConfigApi.Option[];
   value?: string;
 }
 
@@ -19,12 +20,13 @@ const props = defineProps<Props>();
 const emit = defineEmits<{ 'update:value': [value: string] }>();
 
 const selected = computed(() => new Set((props.value ?? '').split(',').map((item) => item.trim())));
+const values = computed(() => props.options.map((option) => option.value));
 const selectedCount = computed(
-  () => props.options.filter((option) => selected.value.has(option)).length,
+  () => values.value.filter((option) => selected.value.has(option)).length,
 );
 
 function emitSelection(chosen: Set<string>) {
-  emit('update:value', props.options.filter((option) => chosen.has(option)).join(','));
+  emit('update:value', values.value.filter((option) => chosen.has(option)).join(','));
 }
 
 function toggle(option: string, checked: boolean) {
@@ -46,7 +48,7 @@ function toggle(option: string, checked: boolean) {
         :disabled="props.disabled"
         size="small"
         type="link"
-        @click="emitSelection(new Set(props.options))"
+        @click="emitSelection(new Set(values))"
       >
         {{ $t('system.texts.checklistAll') }}
       </a-button>
@@ -68,13 +70,15 @@ function toggle(option: string, checked: boolean) {
     <div class="config-checklist-grid">
       <a-checkbox
         v-for="option in props.options"
-        :key="option"
-        :checked="selected.has(option)"
+        :key="option.value"
+        :checked="selected.has(option.value)"
         :disabled="props.disabled"
-        @change="(event: { target: { checked: boolean } }) => toggle(option, event.target.checked)"
+        @change="
+          (event: { target: { checked: boolean } }) => toggle(option.value, event.target.checked)
+        "
       >
-        <span>{{ props.label(option) }}</span>
-        <span class="config-checklist-code">{{ option }}</span>
+        <span>{{ option.label }}</span>
+        <span class="config-checklist-code">{{ option.value }}</span>
       </a-checkbox>
     </div>
   </div>

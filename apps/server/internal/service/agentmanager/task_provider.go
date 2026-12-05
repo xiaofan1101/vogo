@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"vogo/internal/i18n"
 	agentmodel "vogo/internal/model/agentmanager"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/service/jobcenter"
@@ -29,7 +30,7 @@ func (p *TaskProvider) AgentType() string {
 
 func (p *TaskProvider) Reauthenticate(ctx context.Context, identity agentmodel.Identity) error {
 	if p == nil || p.service == nil || strings.TrimSpace(identity.BearerToken) == "" {
-		return publicAuthError("Agent 凭证已失效")
+		return publicAuthError("agent.credential_invalidated")
 	}
 	current, err := p.service.AuthenticateAgent(ctx, identity.BearerToken)
 	if err != nil {
@@ -37,7 +38,7 @@ func (p *TaskProvider) Reauthenticate(ctx context.Context, identity agentmodel.I
 	}
 	if current.TenantId != identity.TenantId || current.RuntimeEnvironmentId != identity.RuntimeEnvironmentId ||
 		current.AgentRecordId != identity.AgentRecordId || current.MachineId != identity.MachineId || current.AgentId != identity.AgentId {
-		return publicAuthError("Agent 凭证已失效")
+		return publicAuthError("agent.credential_invalidated")
 	}
 	return nil
 }
@@ -51,7 +52,7 @@ func (p *TaskProvider) Authenticate(ctx context.Context, bearer, claimedAgentID 
 		return agentmodel.Identity{}, err
 	}
 	if identity.AgentId != strings.TrimSpace(claimedAgentID) {
-		return agentmodel.Identity{}, publicAuthError("Agent 凭证与 Agent ID 不匹配")
+		return agentmodel.Identity{}, publicAuthError("agent.credential_agent_id_mismatch")
 	}
 	return agentmodel.Identity{
 		TenantId: identity.TenantId, AgentType: agentmodel.AgentTypeTask, MachineId: identity.MachineId, AgentId: identity.AgentId,
@@ -97,7 +98,7 @@ func (p *TaskProvider) Handle(ctx context.Context, identity agentmodel.Identity,
 	case agentmodel.MessageDiagnosticReport:
 		return p.diagnostic(ctx, identity, message)
 	default:
-		return nil, nil, publicInputError("不支持的任务 Agent 消息类型")
+		return nil, nil, publicInputError("agent.task_message_type_unsupported")
 	}
 }
 
@@ -147,23 +148,23 @@ func (p *TaskProvider) heartbeat(ctx context.Context, identity agentmodel.Identi
 	}
 	running := make([]jobmodel.AgentRunningAttempt, 0, len(request.Running))
 	for _, item := range request.Running {
-		executionID, err := parsePositiveID(item.ExecutionId, "执行记录 ID")
+		executionID, err := parsePositiveID(item.ExecutionId, "agent.name_execution_id")
 		if err != nil {
 			return nil, nil, err
 		}
-		jobID, err := parsePositiveID(item.JobId, "任务 ID")
+		jobID, err := parsePositiveID(item.JobId, "agent.name_job_id")
 		if err != nil {
 			return nil, nil, err
 		}
-		shardID, err := parseOptionalID(item.ShardId, "分片 ID")
+		shardID, err := parseOptionalID(item.ShardId, "agent.name_shard_id")
 		if err != nil {
 			return nil, nil, err
 		}
-		attemptID, err := parsePositiveID(item.AttemptId, "执行尝试 ID")
+		attemptID, err := parsePositiveID(item.AttemptId, "agent.name_attempt_id")
 		if err != nil {
 			return nil, nil, err
 		}
-		leaseToken, err := parsePositiveID(item.LeaseToken, "租约令牌")
+		leaseToken, err := parsePositiveID(item.LeaseToken, "agent.name_lease_token")
 		if err != nil {
 			return nil, nil, err
 		}
@@ -235,11 +236,11 @@ func (p *TaskProvider) renew(ctx context.Context, identity agentmodel.Identity, 
 	}
 	items := make([]jobmodel.AgentLeaseRef, 0, len(request.Items))
 	for _, item := range request.Items {
-		attemptID, err := parsePositiveID(item.AttemptId, "执行尝试 ID")
+		attemptID, err := parsePositiveID(item.AttemptId, "agent.name_attempt_id")
 		if err != nil {
 			return nil, nil, err
 		}
-		leaseToken, err := parsePositiveID(item.LeaseToken, "租约令牌")
+		leaseToken, err := parsePositiveID(item.LeaseToken, "agent.name_lease_token")
 		if err != nil {
 			return nil, nil, err
 		}
@@ -308,18 +309,18 @@ func (p *TaskProvider) commandAck(ctx context.Context, identity agentmodel.Ident
 
 func decodePayload(payload json.RawMessage, target any) error {
 	if len(bytes.TrimSpace(payload)) == 0 {
-		return publicInputError("消息 payload 不能为空")
+		return publicInputError("agent.payload_required")
 	}
 	decoder := json.NewDecoder(bytes.NewReader(payload))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(target); err != nil {
-		return publicInputWrap("消息 payload 格式无效", err)
+		return publicInputWrap("agent.payload_invalid", err)
 	}
 	if err := decoder.Decode(&struct{}{}); err != io.EOF {
 		if err == nil {
 			err = errors.New("multiple JSON objects")
 		}
-		return publicInputWrap("消息 payload 只能包含一个 JSON 对象", err)
+		return publicInputWrap("agent.payload_multiple_objects", err)
 	}
 	return nil
 }
@@ -336,22 +337,24 @@ func taskIdentity(identity agentmodel.Identity) jobmodel.AgentIdentity {
 	}
 }
 
-func parsePositiveID(value, name string) (int64, error) {
+// parsePositiveID 解析正整数 ID；nameKey 是 ID 名称的编码（如 agent.name_execution_id）。
+func parsePositiveID(value, nameKey string) (int64, error) {
+	params := i18n.Params{"name": i18n.M(nameKey)}
 	parsed, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
 	if err != nil {
-		return 0, publicInputWrap(name+" 无效", err)
+		return 0, publicInputWrap("agent.id_invalid", err, params)
 	}
 	if parsed <= 0 {
-		return 0, publicInputError(name + " 无效")
+		return 0, publicInputError("agent.id_invalid", params)
 	}
 	return parsed, nil
 }
 
-func parseOptionalID(value, name string) (int64, error) {
+func parseOptionalID(value, nameKey string) (int64, error) {
 	if strings.TrimSpace(value) == "" {
 		return 0, nil
 	}
-	return parsePositiveID(value, name)
+	return parsePositiveID(value, nameKey)
 }
 
 func optionalID(value int64) string {
@@ -362,23 +365,23 @@ func optionalID(value int64) string {
 }
 
 func toStartInput(request agentmodel.TaskStartRequest) (jobmodel.AgentStartInput, error) {
-	executionID, err := parsePositiveID(request.ExecutionId, "执行记录 ID")
+	executionID, err := parsePositiveID(request.ExecutionId, "agent.name_execution_id")
 	if err != nil {
 		return jobmodel.AgentStartInput{}, err
 	}
-	jobID, err := parsePositiveID(request.JobId, "任务 ID")
+	jobID, err := parsePositiveID(request.JobId, "agent.name_job_id")
 	if err != nil {
 		return jobmodel.AgentStartInput{}, err
 	}
-	shardID, err := parseOptionalID(request.ShardId, "分片 ID")
+	shardID, err := parseOptionalID(request.ShardId, "agent.name_shard_id")
 	if err != nil {
 		return jobmodel.AgentStartInput{}, err
 	}
-	attemptID, err := parsePositiveID(request.AttemptId, "执行尝试 ID")
+	attemptID, err := parsePositiveID(request.AttemptId, "agent.name_attempt_id")
 	if err != nil {
 		return jobmodel.AgentStartInput{}, err
 	}
-	leaseToken, err := parsePositiveID(request.LeaseToken, "租约令牌")
+	leaseToken, err := parsePositiveID(request.LeaseToken, "agent.name_lease_token")
 	if err != nil {
 		return jobmodel.AgentStartInput{}, err
 	}
@@ -390,25 +393,25 @@ func toStartInput(request agentmodel.TaskStartRequest) (jobmodel.AgentStartInput
 
 func toLogChunk(request agentmodel.TaskLogChunk) (jobmodel.AgentLogChunk, error) {
 	if request.Seq <= 0 {
-		return jobmodel.AgentLogChunk{}, publicInputError("日志序号无效")
+		return jobmodel.AgentLogChunk{}, publicInputError("agent.log_sequence_invalid")
 	}
-	executionID, err := parsePositiveID(request.ExecutionId, "执行记录 ID")
+	executionID, err := parsePositiveID(request.ExecutionId, "agent.name_execution_id")
 	if err != nil {
 		return jobmodel.AgentLogChunk{}, err
 	}
-	jobID, err := parsePositiveID(request.JobId, "任务 ID")
+	jobID, err := parsePositiveID(request.JobId, "agent.name_job_id")
 	if err != nil {
 		return jobmodel.AgentLogChunk{}, err
 	}
-	shardID, err := parseOptionalID(request.ShardId, "分片 ID")
+	shardID, err := parseOptionalID(request.ShardId, "agent.name_shard_id")
 	if err != nil {
 		return jobmodel.AgentLogChunk{}, err
 	}
-	attemptID, err := parsePositiveID(request.AttemptId, "执行尝试 ID")
+	attemptID, err := parsePositiveID(request.AttemptId, "agent.name_attempt_id")
 	if err != nil {
 		return jobmodel.AgentLogChunk{}, err
 	}
-	leaseToken, err := parsePositiveID(request.LeaseToken, "租约令牌")
+	leaseToken, err := parsePositiveID(request.LeaseToken, "agent.name_lease_token")
 	if err != nil {
 		return jobmodel.AgentLogChunk{}, err
 	}
@@ -419,23 +422,23 @@ func toLogChunk(request agentmodel.TaskLogChunk) (jobmodel.AgentLogChunk, error)
 }
 
 func toCompleteInput(request agentmodel.TaskCompleteRequest) (jobmodel.AgentCompleteInput, error) {
-	executionID, err := parsePositiveID(request.ExecutionId, "执行记录 ID")
+	executionID, err := parsePositiveID(request.ExecutionId, "agent.name_execution_id")
 	if err != nil {
 		return jobmodel.AgentCompleteInput{}, err
 	}
-	jobID, err := parsePositiveID(request.JobId, "任务 ID")
+	jobID, err := parsePositiveID(request.JobId, "agent.name_job_id")
 	if err != nil {
 		return jobmodel.AgentCompleteInput{}, err
 	}
-	shardID, err := parseOptionalID(request.ShardId, "分片 ID")
+	shardID, err := parseOptionalID(request.ShardId, "agent.name_shard_id")
 	if err != nil {
 		return jobmodel.AgentCompleteInput{}, err
 	}
-	attemptID, err := parsePositiveID(request.AttemptId, "执行尝试 ID")
+	attemptID, err := parsePositiveID(request.AttemptId, "agent.name_attempt_id")
 	if err != nil {
 		return jobmodel.AgentCompleteInput{}, err
 	}
-	leaseToken, err := parsePositiveID(request.LeaseToken, "租约令牌")
+	leaseToken, err := parsePositiveID(request.LeaseToken, "agent.name_lease_token")
 	if err != nil {
 		return jobmodel.AgentCompleteInput{}, err
 	}

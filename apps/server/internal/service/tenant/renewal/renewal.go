@@ -29,7 +29,7 @@ func ParseTenantTime(value string) (time.Time, error) {
 
 func CalculateRenewExpireAt(currentExpireAt string, months int, now time.Time) (time.Time, error) {
 	if months <= 0 {
-		return time.Time{}, inputerror.Invalid("续费月数必须大于0")
+		return time.Time{}, inputerror.Invalid("tenant.renew_months_not_positive")
 	}
 	base := now
 	current, err := ParseTenantTime(currentExpireAt)

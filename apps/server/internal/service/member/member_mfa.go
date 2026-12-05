@@ -77,7 +77,7 @@ func (s *sMemberAuth) MfaSetup(ctx context.Context, auth model.MemberPortalAuthe
 	var out model.MemberMfaSetup
 	err = withPortalMemberMfa(ctx, auth, func(ctx context.Context, tx gdb.TX, member entity.TenantMember) error {
 		if memberMfaSubject(member).Enabled() {
-			return memberAuthError("mfa_already_enabled")
+			return memberAuthError("member_auth.mfa_already_enabled")
 		}
 		secret, sealed, err := systemservice.NewMfaSecret(keyring, systemservice.MemberMfaTenant(member.TenantId), member.Id)
 		if err != nil {
@@ -115,17 +115,17 @@ func (s *sMemberAuth) MfaEnable(ctx context.Context, auth model.MemberPortalAuth
 	err = withPortalMemberMfa(ctx, auth, func(ctx context.Context, tx gdb.TX, member entity.TenantMember) error {
 		subject := memberMfaSubject(member)
 		if subject.Enabled() {
-			return memberAuthError("mfa_already_enabled")
+			return memberAuthError("member_auth.mfa_already_enabled")
 		}
 		if subject.MfaSecret == "" {
-			return memberAuthError("mfa_setup_required")
+			return memberAuthError("member_auth.mfa_setup_required")
 		}
 		data, ok, err := systemservice.MatchMfaTotp(ctx, keyring, subject, strings.TrimSpace(code))
 		if err != nil {
 			return err
 		}
 		if !ok {
-			return memberAuthError("mfa_code_invalid")
+			return memberAuthError("member_auth.mfa_code_invalid")
 		}
 		plain, hashes, err := systemservice.NewMfaRecoveryCodes(keyring, subject.AADTenant, member.Id)
 		if err != nil {
@@ -155,14 +155,14 @@ func (s *sMemberAuth) MfaDisable(ctx context.Context, auth model.MemberPortalAut
 	err = withPortalMemberMfa(ctx, auth, func(ctx context.Context, tx gdb.TX, member entity.TenantMember) error {
 		subject := memberMfaSubject(member)
 		if !subject.Enabled() {
-			return memberAuthError("mfa_not_enabled")
+			return memberAuthError("member_auth.mfa_not_enabled")
 		}
 		_, _, ok, err := systemservice.MatchMfaCode(ctx, keyring, subject, code, true)
 		if err != nil {
 			return err
 		}
 		if !ok {
-			return memberAuthError("mfa_code_invalid")
+			return memberAuthError("member_auth.mfa_code_invalid")
 		}
 		if err := updateMemberMfaTx(ctx, tx, member.TenantId, member.Id, systemservice.ClearedMfaColumns()); err != nil {
 			return err
@@ -191,14 +191,14 @@ func (s *sMemberAuth) MfaRegenerateRecoveryCodes(ctx context.Context, auth model
 	err = withPortalMemberMfa(ctx, auth, func(ctx context.Context, tx gdb.TX, member entity.TenantMember) error {
 		subject := memberMfaSubject(member)
 		if !subject.Enabled() {
-			return memberAuthError("mfa_not_enabled")
+			return memberAuthError("member_auth.mfa_not_enabled")
 		}
 		data, ok, err := systemservice.MatchMfaTotp(ctx, keyring, subject, strings.TrimSpace(code))
 		if err != nil {
 			return err
 		}
 		if !ok {
-			return memberAuthError("mfa_code_invalid")
+			return memberAuthError("member_auth.mfa_code_invalid")
 		}
 		plain, hashes, err := systemservice.NewMfaRecoveryCodes(keyring, subject.AADTenant, member.Id)
 		if err != nil {
@@ -219,7 +219,7 @@ func (s *sMemberAuth) MfaRegenerateRecoveryCodes(ctx context.Context, auth model
 func (s *sMember) ResetMfa(ctx context.Context, id int64) error {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	if id <= 0 {
-		return inputerror.Invalid("请选择会员")
+		return inputerror.Invalid("member.member_required")
 	}
 	cleared := false
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -231,7 +231,7 @@ func (s *sMember) ResetMfa(ctx context.Context, id int64) error {
 			return err
 		}
 		if member.Id == 0 {
-			return inputerror.Invalid("会员不存在")
+			return inputerror.Invalid("member.not_found")
 		}
 		subject := memberMfaSubject(member)
 		if subject.MfaSecret == "" && subject.MfaEnabledAt == nil && len(subject.RecoveryHashes()) == 0 {

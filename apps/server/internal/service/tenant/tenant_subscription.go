@@ -52,9 +52,9 @@ type subscriptionPackageRow struct {
 func (s *sTenantSubscription) Overview(ctx context.Context) (*model.TenantSubscriptionOverview, error) {
 	tenantId := bizctx.TenantID(ctx)
 	if tenantId == "" {
-		return nil, inputerror.Invalid("缺少租户上下文")
+		return nil, inputerror.Invalid("tenant.context_missing")
 	}
-	if err := tenantvalidation.RejectPlatformTenant(tenantId, "查看我的套餐"); err != nil {
+	if err := tenantvalidation.RejectPlatformTenant(tenantId, "tenant.platform_tenant_cannot_view_subscription"); err != nil {
 		return nil, err
 	}
 	var tenant subscriptionTenantRow
@@ -64,7 +64,7 @@ func (s *sTenantSubscription) Overview(ctx context.Context) (*model.TenantSubscr
 		return nil, err
 	}
 	if tenant.Id == "" {
-		return nil, inputerror.Invalid("租户不存在")
+		return nil, inputerror.Invalid("tenant.not_found")
 	}
 	var pkg subscriptionPackageRow
 	if tenant.PackageId != "" {

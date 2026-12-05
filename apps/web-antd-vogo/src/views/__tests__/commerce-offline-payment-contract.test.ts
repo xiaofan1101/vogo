@@ -25,14 +25,16 @@ describe('commerce offline payment contract', () => {
     expect(payModal).toContain(':confirm-loading="paying"');
   });
 
-  it('offers the offline channel instead of a simulated one', () => {
-    const config = source('src/views/tenant/payment-config/index.vue');
+  // 渠道类型名由后端按界面语言翻译后返回，前端不再按渠道编码维护名称对照。
+  it('shows the channel type names translated by the server', () => {
+    const api = source('src/api/platform/commerce.ts');
+    const page = source('src/views/tenant/commerce/index.vue');
     const zhLocale = JSON.parse(source('src/locales/langs/zh-CN/tenant.json'));
-    const enLocale = JSON.parse(source('src/locales/langs/en-US/tenant.json'));
 
-    expect(config).not.toContain('mockpay');
-    expect(config).toContain("'offline'");
-    expect(zhLocale.commerce.providerNames.offline).toBe('线下收款确认');
-    expect(enLocale.commerce.providerNames.offline).toBe('Offline payment');
+    expect(api).toContain('providerTypeName: string');
+    expect(api).toContain('typeName: string');
+    expect(page).toContain('{{ record.providerTypeName }}');
+    expect(page).not.toContain('mockpay');
+    expect(zhLocale.commerce.providerNames).toBeUndefined();
   });
 });

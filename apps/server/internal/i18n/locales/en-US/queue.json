@@ -1,0 +1,7 @@
+{
+  "queue.item_id_required": "The queue item ID is required.",
+  "queue.name_invalid": "The queue is invalid.",
+  "queue.name_required": "Choose a queue.",
+  "queue.retry_required": "Choose the queue items to retry.",
+  "queue.status_too_long": "The queue status cannot exceed 16 characters."
+}

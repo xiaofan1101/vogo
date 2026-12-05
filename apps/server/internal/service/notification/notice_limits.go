@@ -1,11 +1,11 @@
 package notification
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 	"unicode/utf8"
 
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	smsservice "vogo/internal/service/sms"
@@ -33,14 +33,14 @@ func normalizeNoticeTargets(targetType string, targetIds []int64) (string, []int
 		return noticeTargetAll, []int64{}, nil
 	case noticeTargetUsers:
 	default:
-		return "", nil, inputerror.Invalid("接收范围无效")
+		return "", nil, inputerror.Invalid("notification.target_type_invalid")
 	}
 	if len(targetIds) > noticeMaxTargetUsers {
-		return "", nil, inputerror.Invalid(fmt.Sprintf("指定接收用户最多 %d 人，人数更多时请选择全部用户", noticeMaxTargetUsers))
+		return "", nil, inputerror.Invalid("notification.target_users_too_many", i18n.Params{"max": noticeMaxTargetUsers})
 	}
 	targetIds = batchids.UniqueInt64s(targetIds)
 	if len(targetIds) == 0 {
-		return "", nil, inputerror.Invalid("请选择接收用户")
+		return "", nil, inputerror.Invalid("notification.target_users_required")
 	}
 	return noticeTargetUsers, targetIds, nil
 }
@@ -54,15 +54,15 @@ func normalizeNoticeSMSSettings(input *model.NoticeDeliverySettings) (*model.Not
 		return &model.NoticeDeliverySettings{Channels: input.Channels, SMSVariables: map[string]string{}}, nil
 	}
 	if len(input.SMSVariables) > noticeSMSVariablesMaxKeys {
-		return nil, inputerror.Invalid(fmt.Sprintf("短信变量最多 %d 个", noticeSMSVariablesMaxKeys))
+		return nil, inputerror.Invalid("notification.sms_variables_too_many", i18n.Params{"max": noticeSMSVariablesMaxKeys})
 	}
 	variables := make(map[string]string, len(input.SMSVariables))
 	for key, value := range input.SMSVariables {
 		if utf8.RuneCountInString(key) > noticeSMSVariableKeyMaxLength {
-			return nil, inputerror.Invalid(fmt.Sprintf("短信变量名不能超过 %d 个字符", noticeSMSVariableKeyMaxLength))
+			return nil, inputerror.Invalid("notification.sms_variable_name_too_long", i18n.Params{"max": noticeSMSVariableKeyMaxLength})
 		}
 		if utf8.RuneCountInString(value) > noticeSMSVariableValueMaxLength {
-			return nil, inputerror.Invalid(fmt.Sprintf("短信变量值不能超过 %d 个字符：%s", noticeSMSVariableValueMaxLength, key))
+			return nil, inputerror.Invalid("notification.sms_variable_value_too_long", i18n.Params{"max": noticeSMSVariableValueMaxLength, "name": key})
 		}
 		// 与发送时的校验一致，保存时就拒绝换行、控制字符和链接。
 		if err := smsservice.ValidateSmsVariableValue(key, value); err != nil {

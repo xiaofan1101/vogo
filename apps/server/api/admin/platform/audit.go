@@ -5,14 +5,14 @@ import "github.com/gogf/gf/v2/frame/g"
 // PlatformAuditListReq 平台审计日志列表请求
 type PlatformAuditListReq struct {
 	g.Meta    `path:"/list" method:"get" tags:"平台审计" summary:"获取平台审计日志"`
-	Page      int    `json:"page" d:"1" v:"min:1"`
-	PageSize  int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	Module    string `json:"module" v:"max-length:64#模块不能超过64个字符"`
-	Action    string `json:"action" v:"max-length:64#操作不能超过64个字符"`
-	TargetId  string `json:"targetId" v:"max-length:128#目标标识不能超过128个字符"`
-	TraceId   string `json:"traceId" v:"max-length:128#追踪 ID 不能超过128个字符"`
-	BeginTime string `json:"beginTime" v:"max-length:40#开始时间格式无效"`
-	EndTime   string `json:"endTime" v:"max-length:40#结束时间格式无效"`
+	Page      int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize  int    `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
+	Module    string `json:"module" v:"max-length:64#platform.audit_module_too_long"`
+	Action    string `json:"action" v:"max-length:64#platform.audit_action_too_long"`
+	TargetId  string `json:"targetId" v:"max-length:128#platform.audit_target_id_too_long"`
+	TraceId   string `json:"traceId" v:"max-length:128#platform.audit_trace_id_too_long"`
+	BeginTime string `json:"beginTime" v:"max-length:40#common.created_from_invalid"`
+	EndTime   string `json:"endTime" v:"max-length:40#common.created_to_invalid"`
 }
 
 // PlatformAuditListRes 平台审计日志列表响应

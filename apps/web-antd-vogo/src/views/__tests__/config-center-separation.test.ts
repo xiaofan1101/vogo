@@ -16,14 +16,8 @@ describe('config menu separation', () => {
     const systemRoute = readSource('../../router/routes/modules/system.ts');
     const systemConfigPage = readSource('../system/config/index.vue');
     const systemConfigApi = readSource('../../api/system/config.ts');
-    const systemConfigLabels = readSource('../system/config/config-labels.ts');
 
     expect(systemRoute).toContain("title: 'navigation.ConfigManagement'");
-    expect(systemConfigLabels).toContain("'system.texts.basicConfiguration'");
-    expect(systemConfigLabels).toContain("'system.texts.securityPolicy'");
-    expect(systemConfigLabels).toContain("'system.texts.loginAuthorization'");
-    expect(systemConfigLabels).toContain("'system.texts.uploadConfiguration'");
-    expect(systemConfigLabels).toContain("'system.texts.auditConfiguration'");
     expect(systemConfigPage).toContain('configGroups');
     expect(systemConfigPage).toContain(
       "'system.texts.systemConfigurationAffectsPlatformBehaviorConfirmEachSettingBeforeSaving'",

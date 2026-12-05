@@ -34,9 +34,9 @@ type DiagnosticListReq struct {
 	PageReq
 	EnvironmentId int64  `json:"environmentId,string"`
 	NodeId        int64  `json:"nodeId,string"`
-	AgentType     string `json:"agentType" v:"in:task"`
-	CollectedFrom string `json:"collectedFrom" v:"max-length:40#采集开始时间格式无效"`
-	CollectedTo   string `json:"collectedTo" v:"max-length:40#采集结束时间格式无效"`
+	AgentType     string `json:"agentType" v:"in:task#agent.agent_type_invalid"`
+	CollectedFrom string `json:"collectedFrom" v:"max-length:40#agent.collected_from_invalid"`
+	CollectedTo   string `json:"collectedTo" v:"max-length:40#agent.collected_to_invalid"`
 }
 type DiagnosticListRes struct {
 	Items []DiagnosticItem `json:"items"`

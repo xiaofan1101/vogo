@@ -21,9 +21,6 @@ func TestConfigDefinitionsAreConsistent(t *testing.T) {
 		if !slices.Contains(ConfigGroups, def.Group) {
 			t.Fatalf("%s uses unknown group %s", def.Key, def.Group)
 		}
-		if def.Name == "" {
-			t.Fatalf("%s must have a server-defined name", def.Key)
-		}
 		if def.Platform != IsPlatformConfigKey(def.Key) {
 			t.Fatalf("%s platform flag disagrees with IsPlatformConfigKey", def.Key)
 		}

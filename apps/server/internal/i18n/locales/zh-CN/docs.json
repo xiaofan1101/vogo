@@ -1,0 +1,4 @@
+{
+  "docs.slug_required": "文档标识不能为空",
+  "docs.slug_too_long": "文档标识不能超过200个字符"
+}

@@ -3,7 +3,6 @@ package member
 import (
 	"context"
 	"fmt"
-	"strings"
 	"testing"
 	"time"
 
@@ -91,7 +90,7 @@ func TestPortalRegisterRequiresAndRecordsTheCurrentLegalVersionsPostgres(t *test
 		{name: "outdated agreement", agreed: true, terms: "2000-01-01T00:00:00Z", privacy: privacy, code: "legal_version_outdated"},
 		{name: "outdated policy", agreed: true, terms: terms, privacy: "2000-01-01T00:00:00Z", code: "legal_version_outdated"},
 	} {
-		if err := register(rejected, tc.agreed, tc.terms, tc.privacy); err == nil || !strings.Contains(err.Error(), tc.code) {
+		if err := register(rejected, tc.agreed, tc.terms, tc.privacy); !hasErrorKey(err, "member_auth."+tc.code) {
 			t.Fatalf("%s: registration must be rejected with %s, got %v", tc.name, tc.code, err)
 		}
 	}
@@ -121,7 +120,7 @@ func TestPortalRegisterRequiresAndRecordsTheCurrentLegalVersionsPostgres(t *test
 		t.Fatalf("changing the tenant agreement must change only its version, got %+v", docs)
 	}
 	second := fmt.Sprintf("legal_second_%d", id)
-	if err = register(second, true, terms, privacy); err == nil || !strings.Contains(err.Error(), "legal_version_outdated") {
+	if err = register(second, true, terms, privacy); err == nil || !hasErrorKey(err, "member_auth.legal_version_outdated") {
 		t.Fatalf("a registration that agreed to the old agreement must be rejected, got %v", err)
 	}
 	if err = register(second, true, docs.UserAgreement.Version, privacy); err != nil {

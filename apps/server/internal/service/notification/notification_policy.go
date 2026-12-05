@@ -9,7 +9,7 @@ func normalizeNotificationChannels(channels []string) ([]string, error) {
 	seen := map[string]bool{}
 	for _, channel := range channels {
 		if (channel != "inbox" && channel != "email" && channel != "sms" && !notification.IsSharedChannel(channel)) || seen[channel] {
-			return nil, inputerror.Invalid("通知渠道无效或重复")
+			return nil, inputerror.Invalid("notification.channels_invalid")
 		}
 		seen[channel] = true
 	}

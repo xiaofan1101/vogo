@@ -118,13 +118,13 @@ func (s *Service) AppSave(ctx context.Context, in model.ConfigCenterAppSaveInput
 		name     = strings.TrimSpace(in.Name)
 	)
 	if tenantID == "" {
-		return 0, configCenterError("租户上下文不能为空")
+		return 0, configCenterError("config_center.tenant_context_required")
 	}
 	if !appCodePattern.MatchString(appCode) {
-		return 0, configCenterError("应用编码需为 2-64 位字母、数字、点、下划线或连字符")
+		return 0, configCenterError("config_center.app_code_invalid")
 	}
 	if name == "" {
-		return 0, configCenterError("应用名称不能为空")
+		return 0, configCenterError("config_center.app_name_required")
 	}
 	if in.Status == 0 {
 		in.Status = 1
@@ -141,10 +141,10 @@ func (s *Service) AppSave(ctx context.Context, in model.ConfigCenterAppSaveInput
 			return 0, err
 		}
 		if current.AppId == "" {
-			return 0, configCenterError("配置应用不存在")
+			return 0, configCenterError("config_center.app_not_found")
 		}
 		if current.AppId != appCode {
-			return 0, configCenterError("应用编码创建后不能修改")
+			return 0, configCenterError("config_center.app_code_immutable")
 		}
 		_, err := dao.ConfigApp.Ctx(ctx).
 			Where(do.ConfigApp{Id: in.Id, TenantId: tenantID}).
@@ -172,7 +172,7 @@ func (s *Service) AppSave(ctx context.Context, in model.ConfigCenterAppSaveInput
 			UpdatedBy:   userID,
 		}).Insert(); err != nil {
 			if isUniqueViolation(err) {
-				return configCenterError("应用编码已存在")
+				return configCenterError("config_center.app_code_exists")
 			}
 			return err
 		}
@@ -243,7 +243,7 @@ func (s *Service) AppDelete(ctx context.Context, ids []int64) error {
 
 func (s *Service) AppStatus(ctx context.Context, ids []int64, status int) error {
 	if status != 1 && status != 2 {
-		return configCenterError("配置应用状态无效")
+		return configCenterError("config_center.app_status_invalid")
 	}
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
@@ -256,7 +256,7 @@ func (s *Service) AppStatus(ctx context.Context, ids []int64, status int) error 
 		return err
 	}
 	if affected, _ := result.RowsAffected(); affected != int64(len(ids)) {
-		return configCenterError("部分配置应用不存在")
+		return configCenterError("config_center.apps_partially_not_found")
 	}
 	return nil
 }
@@ -290,17 +290,17 @@ func (s *Service) environmentSaveLocked(ctx context.Context, tx gdb.TX, in model
 		code     = strings.ToUpper(strings.TrimSpace(in.Code))
 	)
 	if !environmentPattern.MatchString(code) {
-		return 0, configCenterError("环境编码需为 2-32 位大写字母、数字、下划线或连字符")
+		return 0, configCenterError("config_center.environment_code_invalid")
 	}
 	if strings.TrimSpace(in.Name) == "" {
-		return 0, configCenterError("环境名称不能为空")
+		return 0, configCenterError("config_center.environment_name_required")
 	}
 	appCount, err := dao.ConfigApp.Ctx(ctx).TX(tx).Where(do.ConfigApp{TenantId: tenantID, Id: in.AppId}).Count()
 	if err != nil {
 		return 0, err
 	}
 	if appCount == 0 {
-		return 0, configCenterError("配置应用不存在")
+		return 0, configCenterError("config_center.app_not_found")
 	}
 	if in.Status == 0 {
 		in.Status = 1
@@ -315,10 +315,10 @@ func (s *Service) environmentSaveLocked(ctx context.Context, tx gdb.TX, in model
 			return 0, err
 		}
 		if current.AppId == 0 {
-			return 0, configCenterError("应用环境不存在")
+			return 0, configCenterError("config_center.environment_not_found")
 		}
 		if current.AppId != in.AppId || current.Code != code {
-			return 0, configCenterError("环境所属应用和环境编码创建后不能修改")
+			return 0, configCenterError("config_center.environment_immutable")
 		}
 		// 关闭审批后发布直接生效：有发布权限的人能先关掉审批、发布、再打开，绕过双人审批，因此关闭审批要求审批权限。
 		if current.RequireApproval && !in.RequireApproval {
@@ -327,14 +327,14 @@ func (s *Service) environmentSaveLocked(ctx context.Context, tx gdb.TX, in model
 				return 0, accessErr
 			}
 			if !allowed {
-				return 0, configCenterPermissionError("关闭环境的发布审批需要“审批配置发布”权限")
+				return 0, configCenterPermissionError("config_center.environment_approval_disable_denied")
 			}
 		}
 		_, err = dao.ConfigEnvironment.Ctx(ctx).TX(tx).
 			Where(do.ConfigEnvironment{TenantId: tenantID, Id: in.Id}).
 			Data(do.ConfigEnvironment{Code: code, Name: strings.TrimSpace(in.Name), RequireApproval: in.RequireApproval, Status: in.Status, Sort: in.Sort, UpdatedBy: userID}).Update()
 		if isUniqueViolation(err) {
-			return 0, configCenterError("环境编码已存在")
+			return 0, configCenterError("config_center.environment_code_exists")
 		}
 		return in.Id, err
 	}
@@ -348,7 +348,7 @@ func (s *Service) environmentSaveLocked(ctx context.Context, tx gdb.TX, in model
 			Status: in.Status, Sort: in.Sort, CreatedBy: userID, UpdatedBy: userID,
 		}).Insert(); err != nil {
 			if isUniqueViolation(err) {
-				return configCenterError("环境编码已存在")
+				return configCenterError("config_center.environment_code_exists")
 			}
 			return err
 		}
@@ -418,10 +418,10 @@ func (s *Service) clusterSaveLocked(ctx context.Context, tx gdb.TX, in model.Con
 		code     = strings.TrimSpace(in.Code)
 	)
 	if !clusterPattern.MatchString(code) {
-		return 0, configCenterError("集群编码格式无效")
+		return 0, configCenterError("config_center.cluster_code_invalid")
 	}
 	if strings.TrimSpace(in.Name) == "" {
-		return 0, configCenterError("集群名称不能为空")
+		return 0, configCenterError("config_center.cluster_name_required")
 	}
 	var environment struct {
 		AppId int64 `json:"app_id"`
@@ -433,7 +433,7 @@ func (s *Service) clusterSaveLocked(ctx context.Context, tx gdb.TX, in model.Con
 		return 0, err
 	}
 	if environment.AppId == 0 {
-		return 0, configCenterError("应用环境不存在")
+		return 0, configCenterError("config_center.environment_not_found")
 	}
 	if in.Status == 0 {
 		in.Status = 1
@@ -457,14 +457,14 @@ func (s *Service) clusterSaveLocked(ctx context.Context, tx gdb.TX, in model.Con
 			return 0, err
 		}
 		if current.EnvironmentId == 0 {
-			return 0, configCenterError("环境集群不存在")
+			return 0, configCenterError("config_center.environment_cluster_not_found")
 		}
 		if current.EnvironmentId != in.EnvironmentId || current.Code != code || current.DataCenter != strings.TrimSpace(in.DataCenter) {
-			return 0, configCenterError("集群所属环境、集群编码和数据中心创建后不能修改")
+			return 0, configCenterError("config_center.cluster_immutable")
 		}
 		_, err := dao.ConfigCluster.Ctx(ctx).TX(tx).Where(do.ConfigCluster{TenantId: tenantID, Id: in.Id}).Data(data).Update()
 		if isUniqueViolation(err) {
-			return 0, configCenterError("同环境和数据中心下的集群编码已存在")
+			return 0, configCenterError("config_center.cluster_code_exists")
 		}
 		return in.Id, err
 	}
@@ -479,7 +479,7 @@ func (s *Service) clusterSaveLocked(ctx context.Context, tx gdb.TX, in model.Con
 		return insertDefaultConfigNamespaceTx(tx, tenantID, environment.AppId, id, userID)
 	})
 	if isUniqueViolation(err) {
-		return 0, configCenterError("同环境和数据中心下的集群编码已存在")
+		return 0, configCenterError("config_center.cluster_code_exists")
 	}
 	return id, err
 }
@@ -528,7 +528,7 @@ func (s *Service) NamespaceSave(ctx context.Context, in model.ConfigCenterNamesp
 			return err
 		}
 		if !found.IsEmpty() {
-			return configCenterError("同名共享命名空间已存在")
+			return configCenterError("config_center.shared_namespace_name_exists")
 		}
 		var saveErr error
 		id, saveErr = s.namespaceSaveLocked(ctx, tx, in)
@@ -545,12 +545,12 @@ func (s *Service) namespaceSaveLocked(ctx context.Context, tx gdb.TX, in model.C
 		format   = strings.ToLower(strings.TrimSpace(in.Format))
 	)
 	if !namespaceNamePattern.MatchString(name) {
-		return 0, configCenterError("命名空间格式无效")
+		return 0, configCenterError("config_center.namespace_name_invalid")
 	}
 	switch format {
 	case "properties", "json", "yaml", "yml", "text":
 	default:
-		return 0, configCenterError("命名空间格式仅支持 properties、json、yaml、yml、text")
+		return 0, configCenterError("config_center.namespace_format_unsupported")
 	}
 	clusterScope, err := loadConfigCenterClusterScope(ctx, tenantID, in.ClusterId)
 	if err != nil {
@@ -576,18 +576,18 @@ func (s *Service) namespaceSaveLocked(ctx context.Context, tx gdb.TX, in model.C
 			return 0, err
 		}
 		if current.AppId == 0 {
-			return 0, configCenterError("命名空间不存在")
+			return 0, configCenterError("config_center.namespace_not_found")
 		}
 		if current.AppId != clusterScope.AppId || current.ClusterId != in.ClusterId || current.Name != name || current.Format != format {
-			return 0, configCenterError("命名空间所属应用、集群、名称和格式创建后不能修改")
+			return 0, configCenterError("config_center.namespace_immutable")
 		}
 		if err = requireSecretReadToShareTx(ctx, tx, tenantID, in.Id, namespaceSharedVisible(current.IsPublic, current.Status),
-			namespaceSharedVisible(in.IsPublic, in.Status), publishSecretDeniedMessage); err != nil {
+			namespaceSharedVisible(in.IsPublic, in.Status), publishSecretDeniedKey); err != nil {
 			return 0, err
 		}
 		_, err = dao.ConfigNamespace.Ctx(ctx).TX(tx).Where(do.ConfigNamespace{TenantId: tenantID, Id: in.Id}).Data(data).Update()
 		if isUniqueViolation(err) {
-			return 0, configCenterError("该集群下命名空间已存在")
+			return 0, configCenterError("config_center.namespace_exists")
 		}
 		return in.Id, err
 	}
@@ -598,7 +598,7 @@ func (s *Service) namespaceSaveLocked(ctx context.Context, tx gdb.TX, in model.C
 	data.CreatedBy = userID
 	_, err = dao.ConfigNamespace.Ctx(ctx).TX(tx).Data(data).Insert()
 	if isUniqueViolation(err) {
-		return 0, configCenterError("该集群下命名空间已存在")
+		return 0, configCenterError("config_center.namespace_exists")
 	}
 	return id, err
 }
@@ -677,7 +677,7 @@ func (s *Service) NamespaceLinkSave(ctx context.Context, in model.ConfigCenterNa
 			return err
 		}
 		if !found.IsEmpty() {
-			return configCenterError("同名命名空间已存在")
+			return configCenterError("config_center.namespace_name_exists")
 		}
 		var saveErr error
 		id, saveErr = s.namespaceLinkSaveLocked(ctx, tx, in)
@@ -693,7 +693,7 @@ func (s *Service) namespaceLinkSaveLocked(ctx context.Context, tx gdb.TX, in mod
 		alias    = strings.TrimSpace(in.NamespaceName)
 	)
 	if !namespaceNamePattern.MatchString(alias) {
-		return 0, configCenterError("共享命名空间别名格式无效")
+		return 0, configCenterError("config_center.namespace_alias_invalid")
 	}
 	target, err := loadConfigCenterClusterScope(ctx, tenantID, in.TargetClusterId)
 	if err != nil {
@@ -714,13 +714,13 @@ func (s *Service) namespaceLinkSaveLocked(ctx context.Context, tx gdb.TX, in mod
 		return 0, err
 	}
 	if source.AppId == 0 {
-		return 0, configCenterError("共享命名空间不存在或未公开")
+		return 0, configCenterError("config_center.shared_namespace_unavailable")
 	}
 	if source.AppId == target.AppId {
-		return 0, configCenterError("不能关联当前应用自己的命名空间")
+		return 0, configCenterError("config_center.link_own_namespace")
 	}
 	if source.EnvironmentCode != target.EnvironmentCode || source.ClusterCode != target.ClusterCode || source.DataCenter != target.DataCenter {
-		return 0, configCenterError("共享命名空间必须与目标使用相同的环境、集群和数据中心")
+		return 0, configCenterError("config_center.link_scope_mismatch")
 	}
 	if in.Status == 0 {
 		in.Status = 1
@@ -740,21 +740,21 @@ func (s *Service) namespaceLinkSaveLocked(ctx context.Context, tx gdb.TX, in mod
 			return 0, err
 		}
 		if current.TargetClusterId == 0 {
-			return 0, configCenterError("共享命名空间关联不存在")
+			return 0, configCenterError("config_center.link_not_found")
 		}
 		if current.TargetClusterId != in.TargetClusterId || current.SourceNamespaceId != in.SourceNamespaceId || current.NamespaceName != alias {
-			return 0, configCenterError("共享命名空间关联标识创建后不能修改")
+			return 0, configCenterError("config_center.link_immutable")
 		}
-		if err = requireSecretReadToShareTx(ctx, tx, tenantID, in.SourceNamespaceId, current.Status == 1, in.Status == 1, linkSecretDeniedMessage); err != nil {
+		if err = requireSecretReadToShareTx(ctx, tx, tenantID, in.SourceNamespaceId, current.Status == 1, in.Status == 1, linkSecretDeniedKey); err != nil {
 			return 0, err
 		}
 		_, err = dao.ConfigNamespaceLink.Ctx(ctx).TX(tx).Where(do.ConfigNamespaceLink{TenantId: tenantID, Id: in.Id}).Data(data).Update()
 		if isUniqueViolation(err) {
-			return 0, configCenterError("该集群已关联同名共享命名空间")
+			return 0, configCenterError("config_center.link_name_exists")
 		}
 		return in.Id, err
 	}
-	if err = requireSecretReadToShareTx(ctx, tx, tenantID, in.SourceNamespaceId, false, in.Status == 1, linkSecretDeniedMessage); err != nil {
+	if err = requireSecretReadToShareTx(ctx, tx, tenantID, in.SourceNamespaceId, false, in.Status == 1, linkSecretDeniedKey); err != nil {
 		return 0, err
 	}
 	id := utility.GenID()
@@ -763,7 +763,7 @@ func (s *Service) namespaceLinkSaveLocked(ctx context.Context, tx gdb.TX, in mod
 	data.CreatedBy = userID
 	_, err = dao.ConfigNamespaceLink.Ctx(ctx).TX(tx).Data(data).Insert()
 	if isUniqueViolation(err) {
-		return 0, configCenterError("该集群已关联同名共享命名空间")
+		return 0, configCenterError("config_center.link_name_exists")
 	}
 	return id, err
 }
@@ -785,7 +785,7 @@ func loadConfigCenterClusterScope(ctx context.Context, tenantID string, clusterI
 		return scope, err
 	}
 	if scope.AppId == 0 {
-		return scope, configCenterError("目标集群不存在")
+		return scope, configCenterError("config_center.target_cluster_not_found")
 	}
 	return scope, nil
 }
@@ -801,7 +801,7 @@ func (s *Service) NamespaceLinkDelete(ctx context.Context, id int64) error {
 			return err
 		}
 		if count == 0 {
-			return configCenterError("共享命名空间关联不存在")
+			return configCenterError("config_center.link_not_found")
 		}
 		if err = deleteLinkedNamespaceInstancesTx(ctx, tx, tenantID, "l.id = ?", id); err != nil {
 			return err

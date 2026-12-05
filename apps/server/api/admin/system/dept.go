@@ -31,12 +31,12 @@ type DeptEditReq struct {
 	g.Meta `path:"/edit" method:"post" tags:"部门管理" summary:"创建或更新部门"`
 	Id     int64  `json:"id"`
 	Pid    int64  `json:"pid" d:"0"`
-	Name   string `json:"name" v:"required|max-length:64#部门名称不能为空|部门名称不能超过64个字符"`
+	Name   string `json:"name" v:"required|max-length:64#dept.name_required|dept.name_too_long"`
 	// LeaderUserId 为 0 表示不指定负责人，否则必须是本租户的用户。
 	LeaderUserId int64  `json:"leaderUserId" d:"0"`
-	Status       int    `json:"status" d:"1" v:"in:1,2#状态值无效"`
+	Status       int    `json:"status" d:"1" v:"in:1,2#common.status_invalid"`
 	Sort         int    `json:"sort" d:"0"`
-	Remark       string `json:"remark" v:"max-length:500#备注不能超过500个字符"`
+	Remark       string `json:"remark" v:"max-length:500#common.remark_too_long"`
 }
 
 // DeptEditRes 部门编辑响应
@@ -45,7 +45,7 @@ type DeptEditRes struct{}
 // DeptDeleteReq 部门删除请求
 type DeptDeleteReq struct {
 	g.Meta `path:"/delete" method:"post" tags:"部门管理" summary:"删除部门"`
-	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择要删除的部门|单次批量操作最多支持 100 项"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#dept.delete_ids_required|common.batch_limit"`
 }
 
 // DeptDeleteRes 部门删除响应
@@ -54,8 +54,8 @@ type DeptDeleteRes struct{}
 // DeptStatusReq 部门状态修改请求
 type DeptStatusReq struct {
 	g.Meta `path:"/status" method:"post" tags:"部门管理" summary:"修改部门状态"`
-	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择部门|单次批量操作最多支持 100 项"`
-	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#dept.ids_required|common.batch_limit"`
+	Status int     `json:"status" v:"required|in:1,2#common.status_required|common.status_invalid"`
 }
 
 // DeptStatusRes 部门状态修改响应

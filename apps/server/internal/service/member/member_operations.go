@@ -11,8 +11,6 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/lib/pq"
 	"golang.org/x/crypto/bcrypt"
@@ -42,15 +40,29 @@ import (
 
 var memberOperationCodePattern = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,63}$`)
 
-func addNonnegativeMemberAmount(current, change int64, name string) (int64, error) {
+// memberAmountKeys 是会员余额、积分变动时三种报错的编码。
+type memberAmountKeys struct {
+	stateInvalid, outOfRange, insufficient string
+}
+
+var (
+	memberBalanceKeys = memberAmountKeys{
+		stateInvalid: "member.balance_state_invalid", outOfRange: "member.balance_out_of_range", insufficient: "member.balance_insufficient",
+	}
+	memberPointsKeys = memberAmountKeys{
+		stateInvalid: "member.points_state_invalid", outOfRange: "member.points_out_of_range", insufficient: "member.points_insufficient",
+	}
+)
+
+func addNonnegativeMemberAmount(current, change int64, keys memberAmountKeys) (int64, error) {
 	if current < 0 {
-		return 0, membermenu.MemberOperationInputError(name + "状态无效")
+		return 0, membermenu.MemberOperationInputError(keys.stateInvalid)
 	}
 	if change > 0 && current > math.MaxInt64-change {
-		return 0, membermenu.MemberOperationInputError(name + "超过允许范围")
+		return 0, membermenu.MemberOperationInputError(keys.outOfRange)
 	}
 	if change < 0 && change < -current {
-		return 0, membermenu.MemberOperationInputError(name + "不足")
+		return 0, membermenu.MemberOperationInputError(keys.insufficient)
 	}
 	return current + change, nil
 }
@@ -116,15 +128,15 @@ func (s *sMember) GroupList(ctx context.Context, input *model.MemberGroupListInp
 func (s *sMember) GroupSave(ctx context.Context, input *model.MemberGroupSaveInput) (int64, error) {
 	// 新建只认 id=0：负数会走到新建分支直接插入，之后删除和启停都因 ID 无效被拒绝，记录无法清理。
 	if input.Id < 0 {
-		return 0, membermenu.MemberOperationInputError("会员分组 ID 无效")
+		return 0, membermenu.MemberOperationInputError("member.group_id_invalid")
 	}
 	input.Name = strings.TrimSpace(input.Name)
 	input.Code = strings.ToLower(strings.TrimSpace(input.Code))
 	if input.Name == "" || !memberOperationCodePattern.MatchString(input.Code) {
-		return 0, membermenu.MemberOperationInputError("分组名称或编码格式无效")
+		return 0, membermenu.MemberOperationInputError("member.group_name_or_code_invalid")
 	}
 	if input.Status != 1 && input.Status != 2 {
-		return 0, membermenu.MemberOperationInputError("分组状态无效")
+		return 0, membermenu.MemberOperationInputError("member.group_status_invalid")
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	groupId := input.Id
@@ -142,7 +154,7 @@ func (s *sMember) GroupSave(ctx context.Context, input *model.MemberGroupSaveInp
 				return err
 			}
 			if len(menus) != len(menuIds) {
-				return membermenu.MemberOperationInputError("会员菜单不存在")
+				return membermenu.MemberOperationInputError("member.menu_not_found")
 			}
 		}
 		data := do.TenantMemberGroup{Name: input.Name, Code: input.Code, Status: input.Status, Sort: input.Sort,
@@ -154,7 +166,7 @@ func (s *sMember) GroupSave(ctx context.Context, input *model.MemberGroupSaveInp
 			}
 			affected, _ := result.RowsAffected()
 			if affected == 0 {
-				return membermenu.MemberOperationInputError("会员分组不存在")
+				return membermenu.MemberOperationInputError("member.group_not_found")
 			}
 		} else {
 			data.Id, data.TenantId, data.CreatedBy = groupId, tenantId, bizctx.UserID(ctx)
@@ -199,7 +211,7 @@ func (s *sMember) GroupDelete(ctx context.Context, ids []int64) error {
 				return err
 			}
 			if count > 0 {
-				return membermenu.MemberOperationInputError("分组仍有会员占用，不能删除")
+				return membermenu.MemberOperationInputError("member.group_in_use")
 			}
 			grants, err := dao.TenantMemberGroupMenu.Ctx(ctx).TX(tx).Where(do.TenantMemberGroupMenu{TenantId: tenantId, GroupId: id}).Count()
 			if err != nil {
@@ -208,7 +220,7 @@ func (s *sMember) GroupDelete(ctx context.Context, ids []int64) error {
 			// An unassigned portal menu is public. Removing the last group here
 			// would silently expand visibility; grants must be edited explicitly.
 			if grants > 0 {
-				return membermenu.MemberOperationInputError("分组仍有菜单授权，请先明确调整菜单权限后再删除")
+				return membermenu.MemberOperationInputError("member.group_has_menus")
 			}
 			if _, err = dao.TenantMemberGroup.Ctx(ctx).TX(tx).Where(do.TenantMemberGroup{Id: id, TenantId: tenantId}).
 				Data(do.TenantMemberGroup{DeletedBy: bizctx.UserID(ctx)}).Update(); err != nil {
@@ -224,7 +236,7 @@ func (s *sMember) GroupDelete(ctx context.Context, ids []int64) error {
 
 func (s *sMember) GroupStatus(ctx context.Context, ids []int64, status int) error {
 	if status != consts.StatusEnabled && status != consts.StatusDisabled {
-		return membermenu.MemberOperationInputError("会员分组状态无效")
+		return membermenu.MemberOperationInputError("member.member_group_status_invalid")
 	}
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
@@ -238,7 +250,7 @@ func (s *sMember) GroupStatus(ctx context.Context, ids []int64, status int) erro
 		return err
 	}
 	if affected, _ := result.RowsAffected(); affected != int64(len(ids)) {
-		return membermenu.MemberOperationInputError("部分会员分组不存在")
+		return membermenu.MemberOperationInputError("member.groups_partially_missing")
 	}
 	return nil
 }
@@ -297,16 +309,16 @@ func (s *sMember) MenuList(ctx context.Context) ([]model.MemberMenuItem, error) 
 func (s *sMember) MenuSave(ctx context.Context, input *model.MemberMenuSaveInput) (int64, error) {
 	// 新建只认 id=0：负数会走到新建分支直接插入，之后删除和启停都因 ID 无效被拒绝，记录无法清理。
 	if input.Id < 0 {
-		return 0, membermenu.MemberOperationInputError("会员菜单 ID 无效")
+		return 0, membermenu.MemberOperationInputError("member.menu_id_invalid")
 	}
 	if strings.TrimSpace(input.Name) == "" || (input.MenuType != "menu" && input.MenuType != "link") {
-		return 0, membermenu.MemberOperationInputError("菜单名称或类型无效")
+		return 0, membermenu.MemberOperationInputError("member.menu_name_or_type_invalid")
 	}
 	if err := membermenu.ValidateMemberMenuPath(input.Path, input.External); err != nil {
 		return 0, err
 	}
 	if input.Status != 1 && input.Status != 2 {
-		return 0, membermenu.MemberOperationInputError("菜单状态无效")
+		return 0, membermenu.MemberOperationInputError("member.menu_status_invalid")
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	menuId := input.Id
@@ -315,7 +327,7 @@ func (s *sMember) MenuSave(ctx context.Context, input *model.MemberMenuSaveInput
 	}
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if input.Pid == input.Id && input.Id > 0 {
-			return membermenu.MemberOperationInputError("菜单不能以自身为父级")
+			return membermenu.MemberOperationInputError("member.menu_self_parent")
 		}
 		if input.Id > 0 {
 			var current struct {
@@ -326,7 +338,7 @@ func (s *sMember) MenuSave(ctx context.Context, input *model.MemberMenuSaveInput
 				return err
 			}
 			if current.Id == 0 {
-				return membermenu.MemberOperationInputError("会员菜单不存在")
+				return membermenu.MemberOperationInputError("member.menu_not_found")
 			}
 		}
 		if input.Pid > 0 {
@@ -341,10 +353,10 @@ func (s *sMember) MenuSave(ctx context.Context, input *model.MemberMenuSaveInput
 					return err
 				}
 				if parent.Id == 0 {
-					return membermenu.MemberOperationInputError("父级会员菜单不存在")
+					return membermenu.MemberOperationInputError("member.menu_parent_not_found")
 				}
 				if parent.Id == input.Id && input.Id > 0 {
-					return membermenu.MemberOperationInputError("会员菜单不能形成循环")
+					return membermenu.MemberOperationInputError("member.menu_cycle")
 				}
 				if parent.Pid == 0 {
 					break
@@ -362,7 +374,7 @@ func (s *sMember) MenuSave(ctx context.Context, input *model.MemberMenuSaveInput
 			}
 			affected, _ := result.RowsAffected()
 			if affected == 0 {
-				return membermenu.MemberOperationInputError("会员菜单不存在")
+				return membermenu.MemberOperationInputError("member.menu_not_found")
 			}
 			return nil
 		}
@@ -396,7 +408,7 @@ func (s *sMember) MenuDelete(ctx context.Context, ids []int64) error {
 				return err
 			}
 			if children > 0 {
-				return membermenu.MemberOperationInputError("请先删除子菜单")
+				return membermenu.MemberOperationInputError("member.menu_has_children")
 			}
 			batch := utility.GenID()
 			if err = relations.SoftDeletePermissionRelationsTx(ctx, tx, tenantId, "tenant_member_menu", id, bizctx.UserID(ctx), batch); err != nil {
@@ -416,7 +428,7 @@ func (s *sMember) MenuDelete(ctx context.Context, ids []int64) error {
 
 func (s *sMember) MenuStatus(ctx context.Context, ids []int64, status int) error {
 	if status != consts.StatusEnabled && status != consts.StatusDisabled {
-		return membermenu.MemberOperationInputError("会员菜单状态无效")
+		return membermenu.MemberOperationInputError("member.member_menu_status_invalid")
 	}
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
@@ -430,17 +442,17 @@ func (s *sMember) MenuStatus(ctx context.Context, ids []int64, status int) error
 		return err
 	}
 	if affected, _ := result.RowsAffected(); affected != int64(len(ids)) {
-		return membermenu.MemberOperationInputError("部分会员菜单不存在")
+		return membermenu.MemberOperationInputError("member.menus_partially_missing")
 	}
 	return nil
 }
 
 func (s *sMember) AdjustBalance(ctx context.Context, input *model.MemberBalanceAdjustInput) error {
 	if input.Amount == 0 || strings.TrimSpace(input.BizNo) == "" || strings.TrimSpace(input.Reason) == "" {
-		return membermenu.MemberOperationInputError("资金变更额、业务号和原因不能为空")
+		return membermenu.MemberOperationInputError("member.balance_adjust_fields_required")
 	}
 	if len(input.BizNo) > 128 {
-		return membermenu.MemberOperationInputError("业务号过长")
+		return membermenu.MemberOperationInputError("member.biz_no_too_long")
 	}
 	permissions, err := systemservice.Role().CurrentFieldPermissions(ctx)
 	if err != nil {
@@ -462,9 +474,9 @@ func (s *sMember) AdjustBalance(ctx context.Context, input *model.MemberBalanceA
 			return err
 		}
 		if member.Id == 0 {
-			return membermenu.MemberOperationInputError("会员不存在")
+			return membermenu.MemberOperationInputError("member.not_found")
 		}
-		after, err := addNonnegativeMemberAmount(member.Balance, input.Amount, "会员余额")
+		after, err := addNonnegativeMemberAmount(member.Balance, input.Amount, memberBalanceKeys)
 		if err != nil {
 			return err
 		}
@@ -473,7 +485,7 @@ func (s *sMember) AdjustBalance(ctx context.Context, input *model.MemberBalanceA
 			BeforeBalance: member.Balance, AfterBalance: after, BizNo: strings.TrimSpace(input.BizNo), Reason: strings.TrimSpace(input.Reason),
 			CreatedBy: bizctx.UserID(ctx)}).Insert(); err != nil {
 			if isUniqueConstraint(err, "uk_tenant_member_balance_biz_no") {
-				return membermenu.MemberOperationInputError("该业务号已处理")
+				return membermenu.MemberOperationInputError("member.biz_no_processed")
 			}
 			return err
 		}
@@ -649,14 +661,14 @@ func ensureMemberNoticeStatusChangeAllowedTx(ctx context.Context, tx gdb.TX, ten
 			return err
 		}
 		if value.IsEmpty() {
-			return membermenu.MemberOperationInputError("会员通知不存在")
+			return membermenu.MemberOperationInputError("member.notice_not_found")
 		}
 		current = value.Int()
 	}
 	if status == current && current != memberNoticePublished {
 		return nil
 	}
-	return systemservice.RequireAccessCode(ctx, "member:notice:publish", "发布、撤回或修改已发布的会员通知需要“发布会员通知”权限")
+	return systemservice.RequireAccessCode(ctx, "member:notice:publish", "member.notice_publish_forbidden")
 }
 
 func normalizeMemberNoticeTarget(targetType string, targetIds []int64) (string, []int64, error) {
@@ -667,29 +679,29 @@ func normalizeMemberNoticeTarget(targetType string, targetIds []int64) (string, 
 		return targetType, []int64{}, nil
 	case "groups", "members":
 		if len(targetIds) == 0 {
-			return "", nil, membermenu.MemberOperationInputError("指定范围的会员通知必须选择目标")
+			return "", nil, membermenu.MemberOperationInputError("member.notice_targets_required")
 		}
 		return targetType, targetIds, nil
 	default:
-		return "", nil, membermenu.MemberOperationInputError("会员通知目标类型无效")
+		return "", nil, membermenu.MemberOperationInputError("member.notice_target_type_invalid")
 	}
 }
 
 func (s *sMember) NoticeSave(ctx context.Context, input *model.MemberNoticeSaveInput) (int64, error) {
 	// 新建只认 id=0：负数会走到新建分支直接插入，之后删除和启停都因 ID 无效被拒绝，记录无法清理。
 	if input.Id < 0 {
-		return 0, membermenu.MemberOperationInputError("会员通知 ID 无效")
+		return 0, membermenu.MemberOperationInputError("member.notice_id_invalid")
 	}
 	input.Title = strings.TrimSpace(input.Title)
 	if input.Title == "" || strings.TrimSpace(input.Content) == "" {
-		return 0, membermenu.MemberOperationInputError("通知标题和内容不能为空")
+		return 0, membermenu.MemberOperationInputError("member.notice_title_content_required")
 	}
 	targetType, targetIds, err := normalizeMemberNoticeTarget(input.TargetType, input.TargetIds)
 	if err != nil {
 		return 0, err
 	}
 	if input.Status != 1 && input.Status != 2 {
-		return 0, membermenu.MemberOperationInputError("通知状态无效")
+		return 0, membermenu.MemberOperationInputError("member.notice_status_invalid")
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	noticeId := input.Id
@@ -712,7 +724,7 @@ func (s *sMember) NoticeSave(ctx context.Context, input *model.MemberNoticeSaveI
 			}
 			affected, _ := result.RowsAffected()
 			if affected == 0 {
-				return membermenu.MemberOperationInputError("会员通知不存在")
+				return membermenu.MemberOperationInputError("member.notice_not_found")
 			}
 		} else {
 			data.Id, data.TenantId, data.CreatedBy = noticeId, tenantId, bizctx.UserID(ctx)
@@ -741,7 +753,7 @@ func validateMemberNoticeTargetsTx(ctx context.Context, tx gdb.TX, tenantId, tar
 		return err
 	}
 	if targetType != "members" && dataScope.Scope != systemservice.DataScopeAll {
-		return membermenu.MemberOperationInputError("发给全部会员或按分组发送的通知需要全部数据范围")
+		return membermenu.MemberOperationInputError("member.notice_all_scope_required")
 	}
 	if targetType == "all" {
 		return nil
@@ -757,7 +769,7 @@ func validateMemberNoticeTargetsTx(ctx context.Context, tx gdb.TX, tenantId, tar
 		return err
 	}
 	if count != len(targetIds) {
-		return membermenu.MemberOperationInputError("会员通知目标不存在或已停用")
+		return membermenu.MemberOperationInputError("member.notice_targets_unavailable")
 	}
 	return nil
 }
@@ -827,7 +839,7 @@ func (s *sMember) NoticeDelete(ctx context.Context, ids []int64) error {
 				return err
 			}
 			if root.IsEmpty() {
-				return inputerror.Invalid("通知不存在")
+				return inputerror.Invalid("member.portal_notice_not_found")
 			}
 			batch := utility.GenID()
 			if err := relations.SoftDeletePermissionRelationsTx(ctx, tx, tenantId, "tenant_member_notice", id, bizctx.UserID(ctx), batch); err != nil {
@@ -847,7 +859,7 @@ func (s *sMember) NoticeDelete(ctx context.Context, ids []int64) error {
 
 func (s *sMember) NoticeStatus(ctx context.Context, id int64, status int) error {
 	if status != 1 && status != 2 {
-		return membermenu.MemberOperationInputError("通知状态无效")
+		return membermenu.MemberOperationInputError("member.notice_status_invalid")
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -856,7 +868,7 @@ func (s *sMember) NoticeStatus(ctx context.Context, id int64, status int) error 
 			return err
 		}
 		if notice.Id == 0 {
-			return membermenu.MemberOperationInputError("会员通知不存在")
+			return membermenu.MemberOperationInputError("member.notice_not_found")
 		}
 		if status == 1 {
 			targetIds := notificationinbox.Int64sFromJSON(notice.TargetIds)
@@ -934,7 +946,7 @@ func validatePortalMemberTx(ctx context.Context, tx gdb.TX, auth model.MemberPor
 }
 
 func memberSessionExpiredError() error {
-	return gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "会员会话已失效，请重新登录")
+	return inputerror.New(consts.CodeNotLoggedIn, "member.session_expired")
 }
 
 func (s *sMember) PortalUpdateProfile(ctx context.Context, input *model.MemberPortalUpdateProfileInput) error {
@@ -997,7 +1009,7 @@ func (s *sMember) PortalChangePassword(ctx context.Context, input *model.MemberP
 			return err
 		}
 		if bcrypt.CompareHashAndPassword([]byte(member.Password), []byte(input.OldPassword)) != nil {
-			return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "原密码错误")
+			return inputerror.New(consts.CodePasswordWrong, "member.old_password_incorrect")
 		}
 		hash, err := systemservice.Auth().HashPassword(input.NewPassword)
 		if err != nil {
@@ -1044,11 +1056,11 @@ func (s *sMember) PortalCheckin(ctx context.Context, auth model.MemberPortalAuth
 		if _, err = dao.TenantMemberCheckin.Ctx(ctx).TX(tx).Data(do.TenantMemberCheckin{Id: utility.GenID(), TenantId: auth.TenantId,
 			MemberId: member.Id, CheckinDate: gtime.NewFromTime(date), RewardPoints: reward}).Insert(); err != nil {
 			if isUniqueConstraint(err, "uk_tenant_member_checkin_day") {
-				return membermenu.MemberOperationInputError("今天已经签到")
+				return membermenu.MemberOperationInputError("member.already_checked_in")
 			}
 			return err
 		}
-		after, err := addNonnegativeMemberAmount(member.Points, reward, "会员积分")
+		after, err := addNonnegativeMemberAmount(member.Points, reward, memberPointsKeys)
 		if err != nil {
 			return err
 		}
@@ -1210,15 +1222,17 @@ func (s *sMember) PortalMenus(ctx context.Context, auth model.MemberPortalAuthen
 // memberUniqueConflictError 把账号名、联系电话的唯一冲突换成提示。已删除的会员保留期内也占用账号名和联系电话；
 // 后台提示里说明这一点，方便到回收站查找，会员端只提示被占用。
 func memberUniqueConflictError(err error, admin bool) error {
-	hint := ""
-	if admin {
-		hint = "（含回收站里已删除的会员）"
-	}
 	switch {
 	case isUniqueConstraint(err, "uk_tenant_member_username"):
-		return inputerror.Invalid("账号名已被占用" + hint)
+		if admin {
+			return inputerror.Invalid("member.username_taken_admin")
+		}
+		return inputerror.Invalid("member.username_taken")
 	case isUniqueConstraint(err, "uk_tenant_member_phone"):
-		return inputerror.Invalid("联系电话已被其他会员使用" + hint)
+		if admin {
+			return inputerror.Invalid("member.phone_taken_admin")
+		}
+		return inputerror.Invalid("member.phone_taken")
 	}
 	return err
 }

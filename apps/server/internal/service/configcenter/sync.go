@@ -11,6 +11,7 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -46,7 +47,7 @@ type configCenterSyncItem struct {
 func (s *Service) ItemSyncTargetList(ctx context.Context, sourceNamespaceID int64) ([]model.ConfigCenterItemSyncTarget, error) {
 	tenantID := tenantIDFromContext(ctx)
 	if tenantID == "" {
-		return nil, configCenterError("租户上下文不能为空")
+		return nil, configCenterError("config_center.tenant_context_required")
 	}
 	source, err := loadConfigCenterNamespaceSyncScope(dao.ConfigNamespace.Ctx(ctx), tenantID, sourceNamespaceID)
 	if err != nil {
@@ -77,7 +78,7 @@ func (s *Service) ItemSyncTargetList(ctx context.Context, sourceNamespaceID int6
 			return nil, err
 		}
 		if cluster.Id == 0 {
-			target.UnavailableReason = "目标环境缺少相同编码和数据中心的集群"
+			target.UnavailableReason = i18n.T(ctx, "config_center.sync_target_cluster_missing", nil)
 			targets = append(targets, target)
 			continue
 		}
@@ -94,7 +95,7 @@ func (s *Service) ItemSyncTargetList(ctx context.Context, sourceNamespaceID int6
 			target.NamespaceId = namespace.Id
 			target.NamespaceExists = true
 			if namespace.Format != source.NamespaceFormat {
-				target.UnavailableReason = "目标环境同名命名空间的格式不一致"
+				target.UnavailableReason = i18n.T(ctx, "config_center.sync_target_format_mismatch", nil)
 				targets = append(targets, target)
 				continue
 			}
@@ -115,7 +116,7 @@ func (s *Service) ItemSync(ctx context.Context, in model.ConfigCenterItemSyncInp
 		return nil, err
 	}
 	if len(targetClusterIDs) == 0 {
-		return nil, configCenterError("请选择目标环境")
+		return nil, configCenterError("config_center.sync_target_required")
 	}
 	itemIDs, err := normalizeConfigCenterSyncIDs(in.ItemIds)
 	if err != nil {
@@ -128,7 +129,7 @@ func (s *Service) ItemSync(ctx context.Context, in model.ConfigCenterItemSyncInp
 		output   = &model.ConfigCenterItemSyncOutput{}
 	)
 	if tenantID == "" {
-		return nil, configCenterError("租户上下文不能为空")
+		return nil, configCenterError("config_center.tenant_context_required")
 	}
 	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		ctx, err = configFieldContext(ctx)
@@ -147,13 +148,13 @@ func (s *Service) ItemSync(ctx context.Context, in model.ConfigCenterItemSyncInp
 			return loadErr
 		}
 		if len(sourceItems) == 0 {
-			return configCenterError("源命名空间没有可同步的配置项")
+			return configCenterError("config_center.sync_no_items")
 		}
 		if len(itemIDs) > 0 && len(sourceItems) != len(itemIDs) {
-			return configCenterError("部分源配置项不存在")
+			return configCenterError("config_center.sync_items_partially_not_found")
 		}
 		if configCenterSyncItemsHoldSecret(sourceItems) {
-			if err := requireConfigSecretRead(ctx, syncSecretDeniedMessage); err != nil {
+			if err := requireConfigSecretRead(ctx, syncSecretDeniedKey); err != nil {
 				return err
 			}
 		}
@@ -199,7 +200,7 @@ func loadConfigCenterNamespaceSyncScope(query *gdb.Model, tenantID string, names
 		return scope, err
 	}
 	if scope.NamespaceId == 0 {
-		return scope, configCenterError("源命名空间不存在")
+		return scope, configCenterError("config_center.source_namespace_not_found")
 	}
 	return scope, nil
 }
@@ -215,7 +216,7 @@ func loadConfigCenterClusterSyncScope(query *gdb.Model, tenantID string, cluster
 		return scope, err
 	}
 	if scope.ClusterId == 0 {
-		return scope, configCenterError("目标集群不存在")
+		return scope, configCenterError("config_center.target_cluster_not_found")
 	}
 	return scope, nil
 }
@@ -241,7 +242,7 @@ func ensureConfigCenterSyncNamespace(ctx context.Context, tx gdb.TX, tenantID st
 	}
 	if namespace.Id > 0 {
 		if namespace.Format != source.NamespaceFormat {
-			return 0, configCenterError("目标环境同名命名空间的格式不一致")
+			return 0, configCenterError("config_center.sync_target_format_mismatch")
 		}
 		return namespace.Id, nil
 	}
@@ -259,7 +260,7 @@ func ensureConfigCenterSyncNamespace(ctx context.Context, tx gdb.TX, tenantID st
 		CreatedBy: userID, UpdatedBy: userID,
 	}).Insert()
 	if isUniqueViolation(err) {
-		return 0, configCenterError("目标环境同名命名空间已存在")
+		return 0, configCenterError("config_center.sync_target_namespace_exists")
 	}
 	return namespaceID, err
 }
@@ -316,7 +317,7 @@ func syncConfigCenterItemsToNamespace(ctx context.Context, tx gdb.TX, tenantID s
 			data.CreatedBy = userID
 			if _, err = tx.Model(dao.ConfigItem.Table()).Data(data).Insert(); err != nil {
 				if isUniqueViolation(err) {
-					return 0, configCenterError("目标环境配置键已存在")
+					return 0, configCenterError("config_center.sync_target_key_exists")
 				}
 				return 0, err
 			}
@@ -336,7 +337,7 @@ func normalizeConfigCenterSyncIDs(ids []int64) ([]int64, error) {
 	seen := make(map[int64]struct{}, len(ids))
 	for _, id := range ids {
 		if id <= 0 {
-			return nil, configCenterError("同步目标或配置项 ID 无效")
+			return nil, configCenterError("config_center.sync_ids_invalid")
 		}
 		if _, exists := seen[id]; exists {
 			continue
@@ -350,11 +351,11 @@ func normalizeConfigCenterSyncIDs(ids []int64) ([]int64, error) {
 func validateConfigCenterSyncTarget(source, target configCenterNamespaceSyncScope) error {
 	switch {
 	case source.AppId != target.AppId:
-		return configCenterError("只能同步到同一个应用的环境")
+		return configCenterError("config_center.sync_cross_app")
 	case source.EnvironmentId == target.EnvironmentId:
-		return configCenterError("不能同步到源环境")
+		return configCenterError("config_center.sync_to_source")
 	case source.ClusterCode != target.ClusterCode || source.DataCenter != target.DataCenter:
-		return configCenterError("目标环境必须存在相同编码和数据中心的集群")
+		return configCenterError("config_center.sync_target_cluster_required")
 	default:
 		return nil
 	}
@@ -369,7 +370,7 @@ func configCenterSyncItemNeedsUpdate(source, target configCenterSyncItem) bool {
 func validateConfigCenterSyncStrategy(strategy string) error {
 	strategy = strings.ToLower(strings.TrimSpace(strategy))
 	if strategy != "cover" && strategy != "ignore" {
-		return configCenterError("同步策略仅支持 cover 或 ignore")
+		return configCenterError("config_center.sync_strategy_invalid")
 	}
 	return nil
 }

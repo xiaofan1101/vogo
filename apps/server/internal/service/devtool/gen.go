@@ -22,6 +22,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/tenancy"
@@ -191,10 +192,10 @@ func (s *sGen) Detail(ctx context.Context, id int64) (*model.GenDetailOutput, er
 		return nil, err
 	}
 	if result.Id == 0 {
-		return nil, newGenParamErrorf("生成配置不存在")
+		return nil, newGenParamError("devtool.config_not_found")
 	}
 	if result.Options == nil {
-		return nil, newGenParamErrorf("生成选项不完整")
+		return nil, newGenParamError("devtool.options_incomplete")
 	}
 	if _, err = parseGenOptions(result.Options.String()); err != nil {
 		return nil, err
@@ -211,7 +212,7 @@ func (s *sGen) Edit(ctx context.Context, in model.GenCodesEditInput) (*model.Gen
 	if err := validateGenNames(in.ModuleName, in.TableName); err != nil {
 		return nil, err
 	}
-	if err := validateGenDisplayText("表注释", in.TableComment); err != nil {
+	if err := validateGenDisplayText("devtool.label_table_comment", in.TableComment); err != nil {
 		return nil, err
 	}
 	// 新建时如果没有提供字段配置，自动推断
@@ -340,7 +341,7 @@ func (s *sGen) SyncColumns(ctx context.Context, in model.GenSyncColumnsInput) er
 		return err
 	}
 	if cfg.TableName == "" {
-		return newGenParamErrorf("配置记录不存在")
+		return newGenParamError("devtool.record_not_found")
 	}
 
 	// 解析数据库表结构
@@ -421,7 +422,7 @@ func (s *sGen) loadGenerationData(ctx context.Context, id int64) (genConfigRow, 
 		return cfg, generator.TplDataV2{}, err
 	}
 	if cfg.Options == nil {
-		return cfg, generator.TplDataV2{}, newGenParamErrorf("生成选项不完整")
+		return cfg, generator.TplDataV2{}, newGenParamError("devtool.options_incomplete")
 	}
 	parsedOptions, err := parseGenOptions(cfg.Options.String())
 	if err != nil {
@@ -431,7 +432,7 @@ func (s *sGen) loadGenerationData(ctx context.Context, id int64) (genConfigRow, 
 	if err := validateGenNames(cfg.ModuleName, cfg.TableName); err != nil {
 		return cfg, generator.TplDataV2{}, err
 	}
-	if err := validateGenDisplayText("表注释", cfg.TableComment); err != nil {
+	if err := validateGenDisplayText("devtool.label_table_comment", cfg.TableComment); err != nil {
 		return cfg, generator.TplDataV2{}, err
 	}
 	if err := validateGenOptionsText(parsedOptions); err != nil {
@@ -472,33 +473,33 @@ func (s *sGen) loadGenerationData(ctx context.Context, id int64) (genConfigRow, 
 func parseGenOptions(raw string) (*gjson.Json, error) {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal([]byte(strings.TrimSpace(raw)), &fields); err != nil || fields == nil {
-		return nil, newGenParamErrorf("生成选项必须是 JSON 对象")
+		return nil, newGenParamError("devtool.options_not_object")
 	}
 	var tree genTreeOptions
 	if value, ok := fields["tree"]; !ok || json.Unmarshal(value, &tree) != nil || tree.TitleColumn == nil || tree.StyleType == nil || (*tree.StyleType != 1 && *tree.StyleType != 2) {
-		return nil, newGenParamErrorf("生成选项 tree 不完整")
+		return nil, newGenParamError("devtool.options_tree_incomplete")
 	}
 	for _, name := range []string{"headOps", "columnOps", "autoOps"} {
 		value, ok := fields[name]
 		var items []string
 		if !ok || json.Unmarshal(value, &items) != nil || items == nil {
-			return nil, newGenParamErrorf("生成选项 %s 必须是字符串数组", name)
+			return nil, newGenParamError("devtool.option_string_array", i18n.Params{"name": name})
 		}
 	}
 	var menu genMenuOptions
 	if value, ok := fields["menu"]; !ok || json.Unmarshal(value, &menu) != nil || menu.Pid == nil || menu.Icon == nil || menu.Name == nil || menu.Sort == nil {
-		return nil, newGenParamErrorf("生成选项 menu 不完整")
+		return nil, newGenParamError("devtool.options_menu_incomplete")
 	}
 	var preset genPresetStepOptions
 	if value, ok := fields["presetStep"]; !ok || json.Unmarshal(value, &preset) != nil || preset.FormGridCols == nil || *preset.FormGridCols < 1 || *preset.FormGridCols > 4 {
-		return nil, newGenParamErrorf("生成选项 presetStep 不完整")
+		return nil, newGenParamError("devtool.options_preset_step_incomplete")
 	}
 	return gjson.New(raw), nil
 }
 
 func validateGenerationType(genType int) error {
 	if genType != consts.GenTypeCrud {
-		return newGenParamErrorf("当前仅支持增删改查列表代码生成")
+		return newGenParamError("devtool.only_crud_supported")
 	}
 	return nil
 }
@@ -580,7 +581,7 @@ func (s *sGen) Execute(ctx context.Context, id int64) (*model.GenExecuteOutput, 
 	for _, artifact := range artifacts {
 		if _, err := os.Stat(artifact.spec.OutputPath); err == nil {
 			if !forcedCover {
-				return nil, newGenParamErrorf("目标文件已存在: %s；勾选强制覆盖后重试", artifact.spec.DisplayPath)
+				return nil, newGenParamError("devtool.target_exists", i18n.Params{"path": artifact.spec.DisplayPath})
 			}
 			if err := ensureGeneratedFileOverwritable(artifact.spec.OutputPath, artifact.spec.DisplayPath); err != nil {
 				return nil, err
@@ -705,13 +706,13 @@ func ensureGeneratedMenuTx(ctx context.Context, tx gdb.TX, tenantId string, user
 			return 0, err
 		}
 		if parent.Id == 0 {
-			return 0, newGenParamErrorf("生成菜单的上级菜单不存在")
+			return 0, newGenParamError("devtool.parent_menu_not_found")
 		}
 		if parent.Type == generatedMenuTypeButton {
-			return 0, newGenParamErrorf("生成菜单的上级菜单不能是按钮")
+			return 0, newGenParamError("devtool.parent_menu_is_button")
 		}
 		if menuId > 0 && (pid == menuId || strings.Contains("/"+parent.TreePath, fmt.Sprintf("/%d/", menuId))) {
-			return 0, newGenParamErrorf("生成菜单不能挂在它自己或它的下级菜单下")
+			return 0, newGenParamError("devtool.parent_menu_cycle")
 		}
 		level = parent.Level + 1
 		treePath = fmt.Sprintf("%s%d/", parent.TreePath, pid)
@@ -727,7 +728,7 @@ func ensureGeneratedMenuTx(ctx context.Context, tx gdb.TX, tenantId string, user
 		return 0, err
 	}
 	if conflict.Int64() > 0 {
-		return 0, newGenParamErrorf("菜单名称 %s 或路由 %s 已被其他菜单使用", name, path)
+		return 0, newGenParamError("devtool.menu_conflict", i18n.Params{"name": name, "path": path})
 	}
 	permissions := []struct {
 		Name  string
@@ -763,7 +764,7 @@ func ensureGeneratedMenuTx(ctx context.Context, tx gdb.TX, tenantId string, user
 			return 0, err
 		}
 		if existing.Id > 0 && (menuId == 0 || existing.Pid != menuId) {
-			return 0, newGenParamErrorf("权限码 %s 已被其他菜单使用", permission.Code)
+			return 0, newGenParamError("devtool.permission_conflict", i18n.Params{"code": permission.Code})
 		}
 		existingButtons[permission.Code] = existing.Id
 	}
@@ -842,17 +843,17 @@ func (s *sGen) Selects(ctx context.Context) (*model.GenSelectsOutput, error) {
 
 	// 生成类型
 	for k, v := range consts.GenTypeNameMap {
-		res.GenTypes = append(res.GenTypes, model.GenSelectOption{Value: k, Label: v})
+		res.GenTypes = append(res.GenTypes, model.GenSelectOption{Value: k, Label: i18n.T(ctx, v, nil)})
 	}
 
 	// 表单组件
 	for k, v := range consts.FormModeMap {
-		res.FormModes = append(res.FormModes, model.GenSelectOption{Value: k, Label: v})
+		res.FormModes = append(res.FormModes, model.GenSelectOption{Value: k, Label: i18n.T(ctx, v, nil)})
 	}
 
 	// 表单验证
 	for k, v := range consts.FormRoleMap {
-		res.FormRoles = append(res.FormRoles, model.GenSelectOption{Value: k, Label: v})
+		res.FormRoles = append(res.FormRoles, model.GenSelectOption{Value: k, Label: i18n.T(ctx, v, nil)})
 	}
 
 	// 查询方式
@@ -862,7 +863,7 @@ func (s *sGen) Selects(ctx context.Context) (*model.GenSelectsOutput, error) {
 
 	// 表格对齐
 	for k, v := range consts.TableAlignMap {
-		res.TableAligns = append(res.TableAligns, model.GenSelectOption{Value: k, Label: v})
+		res.TableAligns = append(res.TableAligns, model.GenSelectOption{Value: k, Label: i18n.T(ctx, v, nil)})
 	}
 
 	// 字典类型（从数据库查询）

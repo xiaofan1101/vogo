@@ -5,10 +5,10 @@ import (
 	"strings"
 
 	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	v1 "vogo/api/admin/common"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/security/requestorigin"
 	systemservice "vogo/internal/service/system"
@@ -107,7 +107,7 @@ func logoutSessionIdentity(ctx context.Context, authHeader string) (identity log
 // validateIdentityRequestOrigin 企业身份登录的浏览器入口只接受服务端信任的请求来源。
 func validateIdentityRequestOrigin(ctx context.Context, request *ghttp.Request) error {
 	if request == nil || !requestorigin.IsTrustedRequest(ctx, request.Request) {
-		return gerror.NewCode(gcode.CodeSecurityReason, "认证请求来源不受信任")
+		return inputerror.New(gcode.CodeSecurityReason.Code(), "access.auth_origin_untrusted")
 	}
 	return nil
 }

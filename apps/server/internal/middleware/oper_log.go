@@ -12,7 +12,6 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/os/gctx"
@@ -20,6 +19,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
 	systemconfig "vogo/internal/service/system/config"
@@ -110,7 +110,7 @@ func OperLog(r *ghttp.Request) {
 	if critical {
 		if err := persistOperationLog(audit.entry, false); err != nil {
 			logOperationAuditError(audit.entry, err)
-			r.SetError(gerror.NewCode(gcode.CodeServerBusy, "审计服务暂不可用，请稍后重试"))
+			r.SetError(inputerror.New(gcode.CodeServerBusy.Code(), "access.audit_unavailable"))
 			return
 		}
 	}

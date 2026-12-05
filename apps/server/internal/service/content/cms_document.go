@@ -5,8 +5,6 @@ import (
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/bizctx"
@@ -14,6 +12,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/inputerror"
 	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -26,8 +25,8 @@ import (
 	"vogo/utility"
 )
 
-func cmsDocumentParamError(message string) error {
-	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
+func cmsDocumentParamError(key string) error {
+	return inputerror.Invalid(key)
 }
 
 func (s *sCms) DocumentCategoryList(ctx context.Context, input *model.CmsCategoryListInput) (*model.CmsCategoryListOutput, error) {
@@ -73,7 +72,7 @@ func (s *sCms) DocumentCategorySave(ctx context.Context, input *model.CmsCategor
 	userID := bizctx.UserID(ctx)
 	slug := cmsSlugOrTitle(input.Slug, input.Name)
 	if slug == "" {
-		return cmsDocumentParamError("文档分类标识不能为空")
+		return cmsDocumentParamError("content.category_slug_required")
 	}
 	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		if input.Id > 0 {
@@ -83,7 +82,7 @@ func (s *sCms) DocumentCategorySave(ctx context.Context, input *model.CmsCategor
 		}
 		if input.Pid > 0 {
 			if input.Pid == input.Id {
-				return cmsDocumentParamError("文档分类不能以自身为上级")
+				return cmsDocumentParamError("content.category_self_parent")
 			}
 			if err := ValidateDocumentCategoryTx(ctx, tx, tenantID, input.Pid, true); err != nil {
 				return err
@@ -94,7 +93,7 @@ func (s *sCms) DocumentCategorySave(ctx context.Context, input *model.CmsCategor
 					return err
 				}
 				if cyclic {
-					return cmsDocumentParamError("文档分类不能移动到自己的下级")
+					return cmsDocumentParamError("content.category_move_to_descendant")
 				}
 			}
 		}
@@ -109,7 +108,7 @@ func (s *sCms) DocumentCategorySave(ctx context.Context, input *model.CmsCategor
 			}
 			affected, _ := result.RowsAffected()
 			if affected != 1 {
-				return cmsDocumentParamError("文档分类不存在")
+				return cmsDocumentParamError("content.category_not_found")
 			}
 			return nil
 		}
@@ -135,7 +134,7 @@ func (s *sCms) DocumentCategoryDelete(ctx context.Context, ids []int64) error {
 				return err
 			}
 			if !exists {
-				return cmsDocumentParamError("文档分类不存在")
+				return cmsDocumentParamError("content.category_not_found")
 			}
 			if err := checkCategoryDataScopeTx(ctx, tx, id); err != nil {
 				return err
@@ -151,7 +150,7 @@ func (s *sCms) DocumentCategoryDelete(ctx context.Context, ids []int64) error {
 				return err
 			}
 			if children > 0 || documents > 0 {
-				return cmsDocumentParamError("文档分类下仍有子分类或文档，不能删除")
+				return cmsDocumentParamError("content.category_not_empty")
 			}
 			if _, err := dao.CmsCategory.Ctx(ctx).TX(tx).
 				Where(do.CmsCategory{Id: id, TenantId: tenantID, Type: contentschema.DocumentType}).
@@ -189,7 +188,7 @@ func (s *sCms) DocumentCategoryStatus(ctx context.Context, ids []int64, status i
 				return err
 			}
 			if affected, _ := result.RowsAffected(); affected != 1 {
-				return cmsDocumentParamError("文档分类不存在")
+				return cmsDocumentParamError("content.category_not_found")
 			}
 		}
 		return nil
@@ -216,7 +215,7 @@ func (s *sCms) DocumentSave(ctx context.Context, input *model.CmsArticleEditInpu
 	userID := bizctx.UserID(ctx)
 	slug := cmsSlugOrTitle(input.Slug, input.Title)
 	if slug == "" {
-		return cmsDocumentParamError("文档标识不能为空")
+		return cmsDocumentParamError("content.document_slug_required")
 	}
 	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		if err := ValidateDocumentCategoryTx(ctx, tx, tenantID, input.CategoryId, true); err != nil {
@@ -234,7 +233,7 @@ func (s *sCms) DocumentSave(ctx context.Context, input *model.CmsArticleEditInpu
 		// 发布、下线和改已发布的文档都要求“发布文档”权限，与状态接口一致：已发布文档的改动会立即公开。
 		// 只有新增或编辑权限时，新建只能存草稿，修改只能改草稿和已下线的文档且保持原状态。
 		if input.Status != current.Status || current.Status == consts.StatusEnabled {
-			if err := systemservice.RequireAccessCode(ctx, documentPublishPermission, "发布、下线或修改已发布的文档需要“发布文档”权限"); err != nil {
+			if err := systemservice.RequireAccessCode(ctx, documentPublishPermission, "content.document_publish_forbidden"); err != nil {
 				return err
 			}
 		}
@@ -251,11 +250,11 @@ func (s *sCms) DocumentSave(ctx context.Context, input *model.CmsArticleEditInpu
 			result, err := dao.CmsArticle.Ctx(ctx).TX(tx).
 				Where(do.CmsArticle{Id: input.Id, TenantId: tenantID, Type: contentschema.DocumentType}).Data(data).Update()
 			if err != nil {
-				return slugConflictError(err, "文档别名已被占用")
+				return slugConflictError(err, "content.document_slug_taken")
 			}
 			affected, _ := result.RowsAffected()
 			if affected != 1 {
-				return cmsDocumentParamError("文档不存在")
+				return cmsDocumentParamError("content.document_not_found")
 			}
 			return nil
 		}
@@ -266,7 +265,7 @@ func (s *sCms) DocumentSave(ctx context.Context, input *model.CmsArticleEditInpu
 			data.PublishedAt = gtime.Now()
 		}
 		_, err = dao.CmsArticle.Ctx(ctx).TX(tx).Data(data).Insert()
-		return slugConflictError(err, "文档别名已被占用")
+		return slugConflictError(err, "content.document_slug_taken")
 	})
 }
 
@@ -310,7 +309,7 @@ func (s *sCms) DocumentStatus(ctx context.Context, id int64, status int) error {
 			if err := dao.CmsArticle.Ctx(ctx).TX(tx).Fields("published_at").
 				Where(do.CmsArticle{Id: id, TenantId: tenantID, Type: contentschema.DocumentType}).Scan(&current); err != nil {
 				if dbmodel.IsNoRows(err) {
-					return cmsDocumentParamError("文档不存在")
+					return cmsDocumentParamError("content.document_not_found")
 				}
 				return err
 			}
@@ -325,7 +324,7 @@ func (s *sCms) DocumentStatus(ctx context.Context, id int64, status int) error {
 		}
 		affected, _ := result.RowsAffected()
 		if affected != 1 {
-			return cmsDocumentParamError("文档不存在")
+			return cmsDocumentParamError("content.document_not_found")
 		}
 		return nil
 	})
@@ -373,7 +372,7 @@ func (s *sCms) PublicDocumentSearch(ctx context.Context, input *model.CmsDocumen
 	}
 	keyword := strings.TrimSpace(input.Keyword)
 	if len([]rune(keyword)) > 100 {
-		return nil, cmsDocumentParamError("搜索关键词不能超过100个字符")
+		return nil, cmsDocumentParamError("content.keyword_too_long")
 	}
 	var output model.CmsArticleListOutput
 	err = tenancy.Service().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -416,7 +415,7 @@ func (s *sCms) PublicDocumentDetail(ctx context.Context, input *model.CmsDocumen
 	}
 	slug := normalizeCmsSlug(input.Slug)
 	if slug == "" {
-		return nil, cmsDocumentParamError("文档不存在")
+		return nil, cmsDocumentParamError("content.document_not_found")
 	}
 	var item model.CmsArticleItem
 	err = tenancy.Service().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -435,7 +434,7 @@ func (s *sCms) PublicDocumentDetail(ctx context.Context, input *model.CmsDocumen
 		return nil, err
 	}
 	if item.Id == 0 {
-		return nil, cmsDocumentParamError("文档不存在")
+		return nil, cmsDocumentParamError("content.document_not_found")
 	}
 	return &item, nil
 }
@@ -491,14 +490,14 @@ func cmsDocumentFields(includeContent bool) string {
 
 func ValidateDocumentCategoryTx(ctx context.Context, tx gdb.TX, tenantID string, id int64, checkDataScope bool) error {
 	if id <= 0 {
-		return cmsDocumentParamError("文档分类不存在")
+		return cmsDocumentParamError("content.category_not_found")
 	}
 	exists, err := lockDocumentCategoryTx(ctx, tx, tenantID, id, false)
 	if err != nil {
 		return err
 	}
 	if !exists {
-		return cmsDocumentParamError("文档分类不存在")
+		return cmsDocumentParamError("content.category_not_found")
 	}
 	if checkDataScope {
 		return checkCategoryDataScopeTx(ctx, tx, id)
@@ -540,7 +539,7 @@ func currentDocumentStateTx(ctx context.Context, tx gdb.TX, tenantID string, id 
 	if err := dao.CmsArticle.Ctx(ctx).TX(tx).Fields("status,published_at").
 		Where(do.CmsArticle{Id: id, TenantId: tenantID, Type: contentschema.DocumentType}).LockUpdate().Scan(&state); err != nil {
 		if dbmodel.IsNoRows(err) {
-			return state, cmsDocumentParamError("文档不存在")
+			return state, cmsDocumentParamError("content.document_not_found")
 		}
 		return state, err
 	}
@@ -554,7 +553,7 @@ func validateDocumentArticleTx(ctx context.Context, tx gdb.TX, tenantID string, 
 		return err
 	}
 	if count != 1 {
-		return cmsDocumentParamError("文档不存在")
+		return cmsDocumentParamError("content.document_not_found")
 	}
 	return checkArticleDataScopeTx(ctx, tx, id)
 }
@@ -575,7 +574,7 @@ func documentCategoryCreatesCycleTx(ctx context.Context, tx gdb.TX, tenantID str
 		if err := dao.CmsCategory.Ctx(ctx).TX(tx).Fields("pid").
 			Where(do.CmsCategory{Id: parentID, TenantId: tenantID, Type: contentschema.DocumentType}).Scan(&row); err != nil {
 			if dbmodel.IsNoRows(err) {
-				return false, cmsDocumentParamError("文档分类不存在")
+				return false, cmsDocumentParamError("content.category_not_found")
 			}
 			return false, err
 		}

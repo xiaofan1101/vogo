@@ -81,8 +81,8 @@ export function authPost<T>(path: string, body: Record<string, unknown>, headers
 export const getAuthOptionsApi = () => request<AuthOptions>('/member/auth/options');
 export const getSecurityApi = () => request<SecurityInfo>('/member/security');
 export const logoutApi = () => authPost('logout', {});
-/** 二次验证票据失效（超过 5 分钟、试错 5 次或账号状态变了）：要回到第一步重新登录。 */
-export const MFA_TICKET_INVALID = 'mfa_ticket_invalid';
+/** 二次验证票据失效（超过 5 分钟、试错 5 次或账号状态变了）的报错编码：要回到第一步重新登录。 */
+export const MFA_TICKET_INVALID = 'member_auth.mfa_ticket_invalid';
 /** 登录第二步：第一步返回的票据，加验证器里的 6 位动态码或一个恢复码。 */
 export const verifyMfaApi = (ticket: string, code: string) =>
   authPost<AuthResult>('mfa/verify', { ticket, code });

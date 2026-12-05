@@ -17,6 +17,7 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/i18n"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -35,7 +36,7 @@ func (s *Service) AuthenticateAgent(ctx context.Context, bearer string) (jobmode
 	var identity jobmodel.AgentIdentity
 	tokenID, err := ParseCredentialID(bearer, AgentTokenPrefix)
 	if err != nil {
-		return identity, credentialError("Agent 凭证无效")
+		return identity, credentialError("job.agent_credential_invalid")
 	}
 	var locator struct {
 		TenantId             string `json:"tenant_id"`
@@ -52,7 +53,7 @@ func (s *Service) AuthenticateAgent(ctx context.Context, bearer string) (jobmode
 		return identity, err
 	}
 	if locator.TenantId == "" || locator.RuntimeEnvironmentId <= 0 || locator.NodeId <= 0 || locator.AgentType != "task" || locator.Status != "active" {
-		return identity, credentialError("Agent 凭证无效")
+		return identity, credentialError("job.agent_credential_invalid")
 	}
 	if err = ensureActiveTenant(ctx, locator.TenantId); err != nil {
 		return identity, err
@@ -67,7 +68,7 @@ func (s *Service) AuthenticateAgent(ctx context.Context, bearer string) (jobmode
 		if agent.Id == 0 || agent.Status == "pending" || agent.Status == "revoked" || agent.Status == "disabled" ||
 			(agent.CredentialExpiresAt != nil && !agent.CredentialExpiresAt.After(gtime.Now())) ||
 			!VerifyCredential(bearer, agent.SecretHash) {
-			return credentialError("Agent 凭证无效")
+			return credentialError("job.agent_credential_invalid")
 		}
 		var environment entity.AgentRuntimeEnvironment
 		if scanErr := optionalScanError(tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(txCtx).
@@ -76,7 +77,7 @@ func (s *Service) AuthenticateAgent(ctx context.Context, bearer string) (jobmode
 			return scanErr
 		}
 		if environment.Id == 0 {
-			return credentialError("Agent 运行环境不存在或未启用")
+			return credentialError("job.agent_environment_unavailable")
 		}
 		var configuration entity.AgentConfiguration
 		if scanErr := optionalScanError(tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).
@@ -85,7 +86,7 @@ func (s *Service) AuthenticateAgent(ctx context.Context, bearer string) (jobmode
 			return scanErr
 		}
 		if configuration.Id == 0 {
-			return credentialError("Task Agent 配置不存在或未启用")
+			return credentialError("job.agent_config_unavailable")
 		}
 		identity = jobmodel.AgentIdentity{
 			TenantId: locator.TenantId, AgentRecordId: agent.Id, MachineId: agent.MachineId, AgentId: agent.AgentId,
@@ -125,7 +126,7 @@ func (s *Service) AgentRegister(ctx context.Context, identity jobmodel.AgentIden
 			return scanErr
 		}
 		if agent.Id == 0 || agent.Status == "pending" || agent.Status == "disabled" || agent.Status == "revoked" {
-			return credentialError("Agent 已停用或不存在")
+			return credentialError("job.agent_unavailable")
 		}
 		activeAttempts, countErr := countAgentActiveAttempts(txCtx, tx, identity.TenantId, identity.AgentRecordId)
 		if countErr != nil {
@@ -167,7 +168,7 @@ func (s *Service) AgentHeartbeat(ctx context.Context, identity jobmodel.AgentIde
 			return scanErr
 		}
 		if agent.Id == 0 || agent.Status == "pending" || agent.Status == "disabled" || agent.Status == "revoked" {
-			return credentialError("Agent 已停用或不存在")
+			return credentialError("job.agent_unavailable")
 		}
 		activeAttempts, countErr := countAgentActiveAttempts(txCtx, tx, identity.TenantId, identity.AgentRecordId)
 		if countErr != nil {
@@ -193,7 +194,7 @@ func (s *Service) AgentHeartbeat(ctx context.Context, identity jobmodel.AgentIde
 				return updateErr
 			}
 			if affected, _ := result.RowsAffected(); affected == 0 {
-				return businessErrorf("执行尝试 %d 的租约已失效", running.AttemptId)
+				return businessError("job.attempt_lease_invalid", i18n.Params{"attemptId": running.AttemptId})
 			}
 		}
 		return nil
@@ -213,7 +214,7 @@ func (s *Service) AgentCommands(ctx context.Context, identity jobmodel.AgentIden
 			return scanErr
 		}
 		if agent.Id == 0 || agent.Status == "disabled" || agent.Status == "revoked" {
-			return credentialError("Agent 已停用或不存在")
+			return credentialError("job.agent_unavailable")
 		}
 		var cancelling []struct {
 			Id         int64 `json:"id"`
@@ -308,11 +309,11 @@ func (s *Service) AgentStart(ctx context.Context, identity jobmodel.AgentIdentit
 	}
 	startedAt, err := protocolTime(input.StartedAt)
 	if err != nil {
-		return inputError("任务开始时间无效")
+		return inputError("job.start_time_invalid")
 	}
 	serverStartedAt := time.Now().UTC()
 	if !protocolTimeWithinDeviation(startedAt, serverStartedAt, maxAgentClockDeviation) {
-		return inputError("Agent 开始时间与服务端时钟偏差过大")
+		return inputError("job.start_time_clock_skew")
 	}
 	return s.withTenant(ctx, identity.TenantId, func(txCtx context.Context, tx gdb.TX) error {
 		var attempt entity.JobExecutionAttempt
@@ -322,16 +323,16 @@ func (s *Service) AgentStart(ctx context.Context, identity jobmodel.AgentIdentit
 			return scanErr
 		}
 		if !attemptIdentityMatches(attempt, identity, input.ExecutionId, input.ShardId, input.LeaseToken) {
-			return businessError("任务租约已失效")
+			return businessError("job.lease_invalid")
 		}
 		if attempt.LeaseExpiresAt == nil || !attempt.LeaseExpiresAt.After(gtime.Now()) {
-			return businessError("任务租约已过期")
+			return businessError("job.lease_expired")
 		}
 		if attempt.Status == jobmodel.ExecutionStatusRunning {
 			return nil
 		}
 		if attempt.Status != jobmodel.ExecutionStatusDispatching {
-			return businessError("任务不处于可启动状态")
+			return businessError("job.not_startable")
 		}
 		var execution entity.JobExecution
 		if scanErr := optionalScanError(tx.Model(dao.JobExecution.Table()).Ctx(txCtx).
@@ -340,7 +341,7 @@ func (s *Service) AgentStart(ctx context.Context, identity jobmodel.AgentIdentit
 			return scanErr
 		}
 		if execution.Id == 0 {
-			return businessError("执行记录不存在")
+			return businessError("job.execution_not_found")
 		}
 		now := gtime.New(serverStartedAt)
 		result, updateErr := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(txCtx).
@@ -351,7 +352,7 @@ func (s *Service) AgentStart(ctx context.Context, identity jobmodel.AgentIdentit
 			return updateErr
 		}
 		if affected, _ := result.RowsAffected(); affected == 0 {
-			return businessError("任务租约已失效")
+			return businessError("job.lease_invalid")
 		}
 		if _, updateErr = tx.Model(dao.JobExecutionShard.Table()).Ctx(txCtx).
 			Where(do.JobExecutionShard{Id: input.ShardId, TenantId: identity.TenantId, ExecutionId: input.ExecutionId}).
@@ -456,15 +457,15 @@ func (s *Service) AgentComplete(ctx context.Context, identity jobmodel.AgentIden
 		return err
 	}
 	if !isAgentTerminalStatus(input.Status) {
-		return inputError("任务完成状态无效")
+		return inputError("job.completion_status_invalid")
 	}
 	finishedAt, err := protocolTime(input.FinishedAt)
 	if err != nil {
-		return inputError("任务完成时间无效")
+		return inputError("job.finish_time_invalid")
 	}
 	serverFinishedAt := time.Now().UTC()
 	if !protocolTimeWithinDeviation(finishedAt, serverFinishedAt, maxAgentClockDeviation) {
-		return inputError("Agent 完成时间与服务端时钟偏差过大")
+		return inputError("job.finish_time_clock_skew")
 	}
 	return s.withTenant(ctx, identity.TenantId, func(txCtx context.Context, tx gdb.TX) error {
 		return s.completeAgentAttempt(txCtx, tx, identity, input, serverFinishedAt)
@@ -506,7 +507,7 @@ func (s *Service) AgentCommandAck(ctx context.Context, identity jobmodel.AgentId
 			return countErr
 		}
 		if count == 0 {
-			return credentialError("命令与当前 Agent 不匹配")
+			return credentialError("job.command_agent_mismatch")
 		}
 		return nil
 	})
@@ -514,7 +515,7 @@ func (s *Service) AgentCommandAck(ctx context.Context, identity jobmodel.AgentId
 
 func (s *Service) TriggerAPI(ctx context.Context, identity jobmodel.TriggerIdentity, requestID string, params map[string]any) (*jobmodel.JobTriggerOutput, error) {
 	if identity.ManagedAccess == nil || identity.TenantId == "" || identity.JobId <= 0 || identity.Status != jobmodel.StatusEnabled {
-		return nil, credentialError("任务触发身份无效")
+		return nil, credentialError("job.trigger_identity_invalid")
 	}
 	if params == nil {
 		params = map[string]any{}
@@ -540,11 +541,11 @@ func (s *Service) TriggerAPI(ctx context.Context, identity jobmodel.TriggerIdent
 			return err
 		}
 		if access.TenantId != identity.TenantId || access.JobId != job.Id || !job.ApiTriggerEnabled || job.Status != jobmodel.StatusEnabled {
-			return credentialError("任务已停用或授权范围已变化")
+			return credentialError("job.trigger_job_unavailable")
 		}
 		// 公开接口不带调用方身份，签发时禁止绑定脚本类任务；任务事后改成脚本类型时在这里复核。
 		if access.Public && requiresTrustedExecution(job.HandlerType) {
-			return credentialError("脚本或命令任务不能通过公开接口触发")
+			return credentialError("job.script_open_api_trigger_forbidden")
 		}
 
 		var triggerErr error
@@ -751,22 +752,22 @@ func (s *Service) completeAgentAttempt(ctx context.Context, tx gdb.TX, identity 
 		return err
 	}
 	if !attemptIdentityMatches(attempt, identity, input.ExecutionId, input.ShardId, input.LeaseToken) {
-		return businessError("任务租约已失效")
+		return businessError("job.lease_invalid")
 	}
 	if isAgentTerminalStatus(attempt.Status) {
 		if agentCompletionMatchesTerminal(attempt, input.Status) {
 			return nil
 		}
-		return businessError("任务已由其他结果完成")
+		return businessError("job.already_completed")
 	}
 	if attempt.LeaseExpiresAt == nil || !attempt.LeaseExpiresAt.After(gtime.Now()) {
-		return businessError("任务租约已过期")
+		return businessError("job.lease_expired")
 	}
 	if attempt.Status != jobmodel.ExecutionStatusRunning && attempt.Status != jobmodel.ExecutionStatusCancelling {
-		return businessError("任务不处于可完成状态")
+		return businessError("job.not_completable")
 	}
 	if attempt.StartedAt != nil && finishedAt.Before(attempt.StartedAt.Time) {
-		return inputError("任务完成时间早于开始时间")
+		return inputError("job.finish_before_start")
 	}
 	var execution entity.JobExecution
 	if err := optionalScanError(tx.Model(dao.JobExecution.Table()).Ctx(ctx).
@@ -775,7 +776,7 @@ func (s *Service) completeAgentAttempt(ctx context.Context, tx gdb.TX, identity 
 		return err
 	}
 	if execution.Id == 0 {
-		return businessError("执行记录不存在")
+		return businessError("job.execution_not_found")
 	}
 	retryCount := snapshotInt(execution.DefinitionSnapshot, "retryCount", 0)
 	retryIntervalSeconds := snapshotInt(execution.DefinitionSnapshot, "retryIntervalSeconds", 0)
@@ -1075,13 +1076,13 @@ func alertReceiverFingerprint(key []byte, tenantID string, ruleID int64, channel
 
 func validateAgentRequest(identity jobmodel.AgentIdentity, agentID, environment string) error {
 	if identity.TenantId == "" || identity.AgentRecordId <= 0 || identity.AgentId == "" || identity.RuntimeEnvironmentId <= 0 {
-		return credentialError("Agent 身份无效")
+		return credentialError("job.agent_identity_invalid")
 	}
 	if strings.TrimSpace(agentID) != identity.AgentId {
-		return credentialError("Agent ID 与凭证不匹配")
+		return credentialError("job.agent_id_mismatch")
 	}
 	if strings.TrimSpace(environment) != "" && strings.TrimSpace(environment) != identity.EnvironmentCode {
-		return credentialError("运行环境与凭证不匹配")
+		return credentialError("job.environment_credential_mismatch")
 	}
 	return nil
 }
@@ -1233,13 +1234,13 @@ func resumeCommandID(agentRecordID int64) string {
 func parseCancelCommandID(commandID string) (int64, int64, error) {
 	parts := strings.Split(strings.TrimSpace(commandID), ":")
 	if len(parts) != 3 || parts[0] != "cancel" {
-		return 0, 0, inputError("命令 ID 无效")
+		return 0, 0, inputError("job.command_id_invalid")
 	}
-	attemptID, err := parsePositiveInt64(parts[1], "命令执行尝试 ID")
+	attemptID, err := parsePositiveInt64(parts[1], "job.command_attempt_id_invalid")
 	if err != nil {
 		return 0, 0, err
 	}
-	leaseToken, err := parsePositiveInt64(parts[2], "命令租约令牌")
+	leaseToken, err := parsePositiveInt64(parts[2], "job.command_lease_token_invalid")
 	if err != nil {
 		return 0, 0, err
 	}

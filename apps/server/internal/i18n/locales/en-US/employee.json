@@ -1,0 +1,22 @@
+{
+  "employee.account_deleted": "The account has been deleted, so its department cannot be changed.",
+  "employee.account_linked_other": "The account is already linked to another directory person. Confirm the person link first.",
+  "employee.account_missing_person": "The account has no person record, so it cannot be linked.",
+  "employee.account_not_found": "The account linked to this person does not exist.",
+  "employee.accounts_conflict": "These two employees are linked to different admin accounts. Resolve the account binding manually first.",
+  "employee.context_missing": "The people management context is missing.",
+  "employee.dept_unavailable": "This person's department has been deleted or disabled. Restore the department first.",
+  "employee.directory_link_invalid": "The directory person link is invalid.",
+  "employee.link_same_record": "Choose two different employee records.",
+  "employee.link_unavailable": "The employee does not exist, is already linked, or does not belong to the current tenant.",
+  "employee.linked_other_account": "This person is already linked to another admin account.",
+  "employee.local_dept_required": "Choose a valid local department for local people.",
+  "employee.local_use_binding": "Link local people through identity source account binding.",
+  "employee.manage_denied": "You do not have permission to manage department people.",
+  "employee.params_invalid": "The person or department parameter is invalid.",
+  "employee.primary_dept_invalid": "The primary department must be one of the employee's current assignments.",
+  "employee.reassign_requires_all": "Moving people between departments requires a data scope that covers all departments.",
+  "employee.record_changed": "The employee record has changed. Refresh and try again.",
+  "employee.same_source_link": "Two identities from the same source cannot be linked as the same employee.",
+  "employee.unassigned_with_dept": "You cannot choose Unassigned and a department at the same time."
+}

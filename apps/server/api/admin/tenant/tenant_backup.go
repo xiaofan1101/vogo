@@ -4,13 +4,13 @@ import "github.com/gogf/gf/v2/frame/g"
 
 // TenantBackupListReq 租户备份列表请求
 type TenantBackupListReq struct {
-	Filters  string `json:"filters" v:"max-length:8192" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
+	Filters  string `json:"filters" v:"max-length:8192#common.filters_too_long" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
 	g.Meta   `path:"/list" method:"get" tags:"租户备份" summary:"获取租户备份列表"`
-	Page     int    `json:"page" d:"1" v:"min:1"`
-	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	TenantId string `json:"tenantId" v:"max-length:32#租户ID不能超过32个字符"`
-	Status   string `json:"status" v:"max-length:16#备份状态不能超过16个字符"`
-	Type     string `json:"type" v:"max-length:16#备份类型不能超过16个字符"`
+	Page     int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
+	TenantId string `json:"tenantId" v:"max-length:32#common.tenant_id_too_long"`
+	Status   string `json:"status" v:"max-length:16#backup.status_too_long"`
+	Type     string `json:"type" v:"max-length:16#backup.type_too_long"`
 }
 
 // TenantBackupListRes 租户备份列表响应
@@ -42,8 +42,8 @@ type TenantBackupItem struct {
 // TenantBackupExportReq 导出租户备份请求
 type TenantBackupExportReq struct {
 	g.Meta   `path:"/export" method:"post" tags:"租户备份" summary:"导出租户备份" transaction:"service"`
-	TenantId string `json:"tenantId" v:"required|max-length:32#租户ID不能为空|租户ID不能超过32个字符"`
-	Remark   string `json:"remark" v:"max-length:500#备注不能超过500个字符"`
+	TenantId string `json:"tenantId" v:"required|max-length:32#common.tenant_id_required|common.tenant_id_too_long"`
+	Remark   string `json:"remark" v:"max-length:500#common.remark_too_long"`
 }
 
 // TenantBackupExportRes 导出租户备份响应
@@ -56,9 +56,9 @@ type TenantBackupExportRes struct {
 // TenantBackupRestoreReq 恢复租户备份请求
 type TenantBackupRestoreReq struct {
 	g.Meta   `path:"/restore" method:"post" tags:"租户备份" summary:"恢复租户备份" transaction:"service"`
-	Id       string `json:"id" v:"required|max-length:32#备份ID不能为空|备份ID不能超过32个字符"`
-	TenantId string `json:"tenantId" v:"max-length:32#租户ID不能超过32个字符"`
-	Name     string `json:"name" v:"max-length:100#租户名称不能超过100个字符"`
+	Id       string `json:"id" v:"required|max-length:32#backup.id_required|backup.id_too_long"`
+	TenantId string `json:"tenantId" v:"max-length:32#common.tenant_id_too_long"`
+	Name     string `json:"name" v:"max-length:100#tenant.name_too_long"`
 }
 
 // TenantBackupRestoreRes 恢复租户备份响应
@@ -69,7 +69,7 @@ type TenantBackupRestoreRes struct {
 // TenantBackupDownloadReq 下载租户备份请求
 type TenantBackupDownloadReq struct {
 	g.Meta `path:"/download" method:"get" tags:"租户备份" summary:"下载租户备份文件" transaction:"service"`
-	Id     string `json:"id" v:"required|max-length:32#备份ID不能为空|备份ID不能超过32个字符"`
+	Id     string `json:"id" v:"required|max-length:32#backup.id_required|backup.id_too_long"`
 }
 
 // TenantBackupDownloadRes 下载租户备份响应：文件在本地时直接返回文件内容（没有这个 JSON）；

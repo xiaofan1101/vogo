@@ -1,0 +1,11 @@
+{
+  "relations.changed": "关联已变化，请刷新后重试",
+  "relations.dependents_exist": "仍有依赖该记录的数据，请先处理关联记录",
+  "relations.dict_type_missing": "字典类型不存在或已删除",
+  "relations.natural_key_unconfigured": "未配置的自然键关联",
+  "relations.parent_missing": "原父记录不存在，不能保存可恢复关联",
+  "relations.post_in_use": "岗位仍被用户使用，请先调整用户岗位",
+  "relations.record_changed": "记录状态已变化",
+  "relations.record_missing": "记录不存在或已删除",
+  "relations.resource_invalid": "删除资源无效"
+}

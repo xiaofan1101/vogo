@@ -217,13 +217,13 @@ func (s *Service) runtimeEnvironmentSave(ctx context.Context, tenantID string, i
 	input.Name = strings.TrimSpace(input.Name)
 	input.Description = strings.TrimSpace(input.Description)
 	if !safeEnvironmentCodePattern.MatchString(input.Code) {
-		return 0, adminInputError("运行环境编码不合法")
+		return 0, adminInputError("agent.environment_code_invalid")
 	}
 	if input.Name == "" || len([]rune(input.Name)) > 128 {
-		return 0, adminInputError("运行环境名称不合法")
+		return 0, adminInputError("agent.environment_name_invalid")
 	}
 	if len([]rune(input.Description)) > 2000 {
-		return 0, adminInputError("运行环境描述不能超过 2000 个字符")
+		return 0, adminInputError("agent.environment_description_too_long")
 	}
 	userID := userIDFromContext(ctx)
 	status := "disabled"
@@ -258,10 +258,10 @@ func (s *Service) runtimeEnvironmentSave(ctx context.Context, tenantID string, i
 			return err
 		}
 		if row.Id == 0 {
-			return adminBusinessError("运行环境不存在")
+			return adminBusinessError("agent.environment_not_found")
 		}
 		if row.Code != input.Code {
-			return adminBusinessError("运行环境编码用于 Agent 证书身份，创建后不能修改")
+			return adminBusinessError("agent.environment_code_immutable")
 		}
 		if row.Status == "enabled" && status == "disabled" {
 			if err := ensureNoActiveEnvironmentExecutions(txCtx, tx, tenantID, row.Id); err != nil {
@@ -313,7 +313,7 @@ func (s *Service) runtimeEnvironmentStatus(ctx context.Context, tenantID string,
 				return err
 			}
 			if row.Id == 0 {
-				return adminBusinessError("运行环境不存在")
+				return adminBusinessError("agent.environment_not_found")
 			}
 			status := "disabled"
 			if input.Enabled {
@@ -373,15 +373,15 @@ func (s *Service) runtimeEnvironmentDelete(ctx context.Context, tenantID string,
 					return err
 				}
 				if row.Id == 0 {
-					return adminBusinessError("运行环境不存在")
+					return adminBusinessError("agent.environment_not_found")
 				}
 				if row.IsDefault {
-					return adminBusinessError("默认运行环境不能删除")
+					return adminBusinessError("agent.environment_default_undeletable")
 				}
-				for table, message := range map[string]string{
-					dao.AgentNode.Table():                 "运行环境仍有 Agent 节点",
-					dao.AgentCertificateAuthority.Table(): "运行环境仍有 mTLS CA",
-					dao.JobDefinition.Table():             "运行环境仍有关联任务",
+				for table, key := range map[string]string{
+					dao.AgentNode.Table():                 "agent.environment_has_nodes",
+					dao.AgentCertificateAuthority.Table(): "agent.environment_has_cas",
+					dao.JobDefinition.Table():             "agent.environment_has_jobs",
 				} {
 					count, err := tx.Model(table).Ctx(txCtx).Where("tenant_id", tenantID).
 						Where("runtime_environment_id", id).Count()
@@ -389,7 +389,7 @@ func (s *Service) runtimeEnvironmentDelete(ctx context.Context, tenantID string,
 						return err
 					}
 					if count > 0 {
-						return adminBusinessError(message)
+						return adminBusinessError(key)
 					}
 				}
 				userID := userIDFromContext(ctx)
@@ -406,7 +406,7 @@ func (s *Service) runtimeEnvironmentDelete(ctx context.Context, tenantID string,
 					return err
 				}
 				if !ticket.IsEmpty() {
-					return adminBusinessError("运行环境仍有有效注册票据，不能删除")
+					return adminBusinessError("agent.environment_has_tickets")
 				}
 
 				environmentModel := tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(txCtx).
@@ -431,7 +431,7 @@ func ensureNoActiveEnvironmentExecutions(ctx context.Context, tx gdb.TX, tenantI
 		return err
 	}
 	if count > 0 {
-		return adminBusinessError("运行环境仍有进行中任务，请先终止或排空")
+		return adminBusinessError("agent.environment_has_active_executions")
 	}
 	return nil
 }
@@ -525,7 +525,7 @@ func (s *Service) ConfigurationSave(ctx context.Context, input agentmodel.Config
 			return err
 		}
 		if environment.Id == 0 {
-			return adminBusinessError("运行环境不存在")
+			return adminBusinessError("agent.environment_not_found")
 		}
 		var authority entity.AgentCertificateAuthority
 		if err := normalizeOptionalScan(tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
@@ -535,7 +535,7 @@ func (s *Service) ConfigurationSave(ctx context.Context, input agentmodel.Config
 			return err
 		}
 		if authority.Id == 0 {
-			return adminBusinessError("客户端证书 CA 不存在、未启用或不属于该运行环境")
+			return adminBusinessError("agent.client_ca_unavailable_for_environment")
 		}
 		var existing entity.AgentConfiguration
 		query := tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).Where(do.AgentConfiguration{TenantId: tenantID})
@@ -548,7 +548,7 @@ func (s *Service) ConfigurationSave(ctx context.Context, input agentmodel.Config
 			return err
 		}
 		if existing.Id > 0 && (existing.RuntimeEnvironmentId != input.RuntimeEnvironmentId || existing.AgentType != input.AgentType) {
-			return adminBusinessError("已有 Agent 配置的运行环境和类型不能修改")
+			return adminBusinessError("agent.configuration_target_immutable")
 		}
 		if existing.Id > 0 && existing.Status == "enabled" && status == "disabled" {
 			if err := ensureNoActiveEnvironmentExecutions(txCtx, tx, tenantID, input.RuntimeEnvironmentId); err != nil {
@@ -617,10 +617,10 @@ func (s *Service) ConfigurationStatus(ctx context.Context, ids []int64, enabled 
 
 func validateConfigurationInput(input agentmodel.ConfigurationSaveInput) error {
 	if input.RuntimeEnvironmentId <= 0 || input.AgentType != agentmodel.AgentTypeTask {
-		return adminInputError("Agent 配置的运行环境或类型无效")
+		return adminInputError("agent.configuration_target_invalid")
 	}
 	if input.CertificateAuthorityId <= 0 || input.CertificateValidityDays < 1 || input.CertificateValidityDays > maxCertificateValidityDays {
-		return adminInputError("客户端证书 CA 或证书有效期无效")
+		return adminInputError("agent.client_ca_or_validity_invalid")
 	}
 	return nil
 }

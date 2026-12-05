@@ -13,13 +13,11 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/util/gmode"
 
 	"vogo/internal/bizctx"
-	"vogo/internal/consts"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/runmode"
 	"vogo/internal/security/safelog"
@@ -225,10 +223,10 @@ func paymentConfigKey(ctx context.Context) (string, error) {
 func paymentConfigKeyForMode(mode, key string) (string, error) {
 	key = strings.TrimSpace(key)
 	if key == "" {
-		return "", paymentConfigError("支付配置 AES Key 未配置")
+		return "", paymentConfigError("commerce.config_aes_key_missing")
 	}
 	if runmode.IsProduct(mode) && key == repositoryDefaultAESKey {
-		return "", paymentConfigError("生产环境必须替换仓库默认的支付配置 AES Key")
+		return "", paymentConfigError("commerce.config_aes_key_default")
 	}
 	return key, nil
 }
@@ -259,15 +257,15 @@ func decryptPaymentConfigValue(value, key, configKey string) (string, error) {
 	}
 	parts := strings.Split(strings.TrimPrefix(value, paymentConfigEncryptedPrefix), ":")
 	if len(parts) != 2 {
-		return "", paymentConfigError("支付配置密文格式无效")
+		return "", paymentConfigError("commerce.config_ciphertext_invalid")
 	}
 	nonce, err := base64.StdEncoding.DecodeString(parts[0])
 	if err != nil {
-		return "", paymentConfigError("支付配置 nonce 格式无效")
+		return "", paymentConfigError("commerce.config_nonce_invalid")
 	}
 	cipherText, err := base64.StdEncoding.DecodeString(parts[1])
 	if err != nil {
-		return "", paymentConfigError("支付配置密文格式无效")
+		return "", paymentConfigError("commerce.config_ciphertext_invalid")
 	}
 	block, err := paymentConfigAesBlock(key)
 	if err != nil {
@@ -279,7 +277,7 @@ func decryptPaymentConfigValue(value, key, configKey string) (string, error) {
 	}
 	plain, err := aesGCM.Open(nil, nonce, cipherText, paymentConfigAAD(configKey))
 	if err != nil {
-		return "", paymentConfigError("支付配置解密失败")
+		return "", paymentConfigError("commerce.config_decrypt_failed")
 	}
 	return string(plain), nil
 }
@@ -290,12 +288,13 @@ func paymentConfigAesBlock(key string) (cipher.Block, error) {
 	case 16, 24, 32:
 		return aes.NewCipher([]byte(key))
 	default:
-		return nil, paymentConfigError("支付配置 AES Key 长度必须为16、24或32字节")
+		return nil, paymentConfigError("commerce.config_aes_key_length")
 	}
 }
 
-func paymentConfigError(message string) error {
-	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
+// paymentConfigError 创建支付配置不对的报错；key 是翻译表里的编码（commerce.*）。
+func paymentConfigError(key string) error {
+	return inputerror.Invalid(key)
 }
 
 func paymentConfigFieldFromKey(configKey string) (string, bool) {

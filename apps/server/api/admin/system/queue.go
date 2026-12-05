@@ -22,12 +22,12 @@ type QueueOverviewRes struct {
 
 type QueueListReq struct {
 	g.Meta   `path:"/list" method:"get" tags:"业务队列" summary:"获取业务队列明细"`
-	Page     int    `json:"page" d:"1" v:"min:1"`
-	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	Queue    string `json:"queue" v:"required|in:attachment_delete,export_task,monitor_alert_delivery"`
-	Status   string `json:"status" v:"max-length:16#队列状态不能超过16个字符"`
+	Page     int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
+	Queue    string `json:"queue" v:"required|in:attachment_delete,export_task,monitor_alert_delivery#queue.name_required|queue.name_invalid"`
+	Status   string `json:"status" v:"max-length:16#queue.status_too_long"`
 	// Keyword 匹配对象编号或名称；错误信息不参与搜索
-	Keyword string `json:"keyword" v:"max-length:100"`
+	Keyword string `json:"keyword" v:"max-length:100#common.keyword_too_long"`
 }
 
 type QueueItem struct {
@@ -51,16 +51,16 @@ type QueueListRes struct {
 // QueueRetryReq 把选中的失败项重新排队；任一项状态已变化时整批不生效
 type QueueRetryReq struct {
 	g.Meta `path:"/retry" method:"post" tags:"业务队列" summary:"重试业务队列项"`
-	Queue  string  `json:"queue" v:"required|in:attachment_delete,export_task,monitor_alert_delivery"`
-	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择要重试的队列项|单次批量操作最多支持 100 项"`
+	Queue  string  `json:"queue" v:"required|in:attachment_delete,export_task,monitor_alert_delivery#queue.name_required|queue.name_invalid"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#queue.retry_required|common.batch_limit"`
 }
 
 type QueueRetryRes struct{}
 
 type QueueCancelReq struct {
 	g.Meta `path:"/cancel" method:"post" tags:"业务队列" summary:"取消业务队列项"`
-	Queue  string `json:"queue" v:"required|in:attachment_delete,export_task,monitor_alert_delivery"`
-	Id     int64  `json:"id" v:"required"`
+	Queue  string `json:"queue" v:"required|in:attachment_delete,export_task,monitor_alert_delivery#queue.name_required|queue.name_invalid"`
+	Id     int64  `json:"id" v:"required#queue.item_id_required"`
 }
 
 type QueueCancelRes struct{}

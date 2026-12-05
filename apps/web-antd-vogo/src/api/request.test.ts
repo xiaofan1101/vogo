@@ -18,12 +18,8 @@ describe('createRateLimitNoticeFilter', () => {
 
 const messages = {
   'agent-manager.common.errorWithReference': '{message} Diagnostic reference: {reference}',
-  'agent-manager.errors.kms_decryption_failed': 'Check the saved KMS ciphertext and key.',
-  'agent-manager.errors.unknown': 'Check the input or ask an administrator to inspect Server logs.',
   'core.errors.apiNotFound': '接口不存在或请求方法错误',
-  'core.errors.incorrectPassword': 'Incorrect password',
   'core.errors.requestFailed': 'Request failed. Please try again later.',
-  'core.errors.tokenInvalid': 'The token is invalid or has expired',
 };
 
 const translate = (key: string, ...args: unknown[]) => {
@@ -84,12 +80,16 @@ describe('resolveResponseErrorMessage', () => {
     expect(message).toBe('Token 已过期或无效');
   });
 
-  it('translates known Chinese backend messages in English mode', () => {
+  it('shows the message the server translated for the request language', () => {
     const message = resolveResponseErrorMessage(
       'Request failed',
       {
         response: {
-          data: { code: 30_003, message: '密码错误' },
+          data: {
+            code: 30_003,
+            message: 'Incorrect username or password.',
+            reason: 'auth.credentials_invalid',
+          },
           status: 400,
         },
       },
@@ -97,7 +97,7 @@ describe('resolveResponseErrorMessage', () => {
       translate,
     );
 
-    expect(message).toBe('Incorrect password');
+    expect(message).toBe('Incorrect username or password.');
   });
 
   it('uses a localized safe fallback for unknown Chinese backend messages', () => {
@@ -116,16 +116,17 @@ describe('resolveResponseErrorMessage', () => {
     expect(message).toBe('Request failed. Please try again later.');
   });
 
-  it('maps stable Agent Manager error codes without exposing raw provider errors', () => {
+  it('shows the translated Agent Manager message with its diagnostic reference', () => {
     const message = resolveResponseErrorMessage(
       'Request failed',
       {
-        config: { url: '/admin/agent-manager/configurations/secrets/test' },
+        config: { url: '/admin/agent-manager/configurations/package' },
         response: {
           data: {
-            code: 50_000,
-            data: { code: 'kms_decryption_failed', traceId: 'trace-safe' },
-            message: 'provider SDK error containing internal details',
+            code: 30_005,
+            message: 'The Agent package is not ready. Check the server configuration.',
+            reason: 'agent.package_not_ready',
+            traceId: 'trace-safe',
           },
           status: 400,
         },
@@ -135,24 +136,63 @@ describe('resolveResponseErrorMessage', () => {
     );
 
     expect(message).toBe(
-      'Check the saved KMS ciphertext and key. Diagnostic reference: trace-safe',
+      'The Agent package is not ready. Check the server configuration. Diagnostic reference: trace-safe',
     );
   });
 
-  it('uses an actionable safe fallback for unknown Agent Manager errors', () => {
-    const message = resolveResponseErrorMessage(
+  it('falls back to the X-Request-Id header and drops unsafe references', () => {
+    const fromHeader = resolveResponseErrorMessage(
       'Request failed',
       {
-        config: { url: '/admin/agent-manager/configurations/package' },
+        config: { url: '/admin/agent-manager/environments/save' },
         response: {
-          data: { code: 50_000, message: 'raw template loader internals' },
-          status: 500,
+          data: { code: 30_005, message: 'The runtime environment does not exist.' },
+          headers: { 'x-request-id': 'request-1' },
+          status: 400,
+        },
+      },
+      'en-US',
+      translate,
+    );
+    const unsafe = resolveResponseErrorMessage(
+      'Request failed',
+      {
+        config: { url: '/admin/agent-manager/environments/save' },
+        response: {
+          data: {
+            code: 30_005,
+            message: 'The runtime environment does not exist.',
+            traceId: '<script>',
+          },
+          status: 400,
         },
       },
       'en-US',
       translate,
     );
 
-    expect(message).toBe('Check the input or ask an administrator to inspect Server logs.');
+    expect(fromHeader).toBe(
+      'The runtime environment does not exist. Diagnostic reference: request-1',
+    );
+    expect(unsafe).toBe('The runtime environment does not exist.');
+  });
+
+  it('uses the localized fallback for untranslated Agent Manager messages', () => {
+    const message = resolveResponseErrorMessage(
+      'Request failed',
+      {
+        config: { url: '/admin/agent-manager/configurations/package' },
+        response: {
+          data: { code: 30_005, message: '尚未改成编码的提示', traceId: 'trace-safe' },
+          status: 400,
+        },
+      },
+      'en-US',
+      translate,
+    );
+
+    expect(message).toBe(
+      'Request failed. Please try again later. Diagnostic reference: trace-safe',
+    );
   });
 });

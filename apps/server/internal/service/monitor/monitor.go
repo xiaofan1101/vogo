@@ -16,6 +16,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/buildinfo"
 	"vogo/internal/dao"
+	"vogo/internal/i18n"
 	"vogo/internal/model"
 	systemservice "vogo/internal/service/system"
 	systemconfig "vogo/internal/service/system/config"
@@ -74,20 +75,20 @@ func (s *sMonitor) GetServerInfo(ctx context.Context) (*model.ServerInfoOutput, 
 		},
 		Memory:       buildMemoryInfo(mem),
 		Cpu:          s.buildCPUInfo(),
-		Disk:         buildDiskInfo(),
-		Network:      buildNetworkInfo(),
+		Disk:         buildDiskInfo(ctx),
+		Network:      buildNetworkInfo(ctx),
 		Host:         snapshot.Host,
 		Process:      snapshot.Process,
-		Database:     mergeDatabaseHealth(databaseInfo, databaseHealthy),
+		Database:     mergeDatabaseHealth(ctx, databaseInfo, databaseHealthy),
 		Redis:        redisInfo,
 		SlowRequests: slowRequests,
 	}, nil
 }
 
-func mergeDatabaseHealth(info model.DatabaseInfo, monitoringQueryHealthy bool) model.DatabaseInfo {
+func mergeDatabaseHealth(ctx context.Context, info model.DatabaseInfo, monitoringQueryHealthy bool) model.DatabaseInfo {
 	if !monitoringQueryHealthy {
 		info.Available = false
-		info.Message = "数据库监控查询失败"
+		info.Message = i18n.T(ctx, "monitor.database_query_failed", nil)
 	}
 	return info
 }
@@ -141,10 +142,10 @@ func calculateCPUUsagePercent(cpuTime, wallTime time.Duration, cpuCount int) flo
 	return usage
 }
 
-func buildDiskInfo() model.DiskInfo {
+func buildDiskInfo(ctx context.Context) model.DiskInfo {
 	var stats syscall.Statfs_t
 	if err := syscall.Statfs(".", &stats); err != nil {
-		return model.DiskInfo{Message: "磁盘信息不可用"}
+		return model.DiskInfo{Message: i18n.T(ctx, "monitor.disk_unavailable", nil)}
 	}
 	blockSize := uint64(stats.Bsize)
 	total := stats.Blocks * blockSize
@@ -153,13 +154,13 @@ func buildDiskInfo() model.DiskInfo {
 	return model.DiskInfo{Available: true, Total: total, Used: used, Free: free}
 }
 
-func buildNetworkInfo() model.NetworkInfo {
+func buildNetworkInfo(ctx context.Context) model.NetworkInfo {
 	if runtime.GOOS != "linux" {
-		return model.NetworkInfo{Message: "当前操作系统不提供标准网络统计"}
+		return model.NetworkInfo{Message: i18n.T(ctx, "monitor.network_stats_unsupported", nil)}
 	}
 	content, err := os.ReadFile("/proc/net/dev")
 	if err != nil {
-		return model.NetworkInfo{Message: "网络信息不可用"}
+		return model.NetworkInfo{Message: i18n.T(ctx, "monitor.network_unavailable", nil)}
 	}
 	var received, sent uint64
 	for _, line := range strings.Split(string(content), "\n") {
@@ -186,7 +187,7 @@ func buildNetworkInfo() model.NetworkInfo {
 func buildDatabaseInfo(ctx context.Context, healthy bool) model.DatabaseInfo {
 	info := model.DatabaseInfo{Available: healthy}
 	if !healthy {
-		info.Message = "数据库监控查询失败"
+		info.Message = i18n.T(ctx, "monitor.database_query_failed", nil)
 	}
 	for _, item := range g.DB().Stats(ctx) {
 		stats := item.Stats()
@@ -205,7 +206,7 @@ func buildRedisInfo(ctx context.Context) model.RedisInfo {
 	value, err := g.Redis().Do(ctx, "PING")
 	latency := time.Since(startedAt).Milliseconds()
 	if err != nil || !strings.EqualFold(value.String(), "PONG") {
-		return model.RedisInfo{LatencyMs: latency, Message: "Redis 连接失败"}
+		return model.RedisInfo{LatencyMs: latency, Message: i18n.T(ctx, "monitor.redis_unavailable", nil)}
 	}
 	return model.RedisInfo{Available: true, LatencyMs: latency}
 }
@@ -216,7 +217,7 @@ func buildSlowRequestInfoTx(ctx context.Context, tx gdb.TX, tenantId string, thr
 	info := model.SlowRequestInfo{ThresholdMs: threshold, Items: []model.SlowRequestItem{}}
 	dataScope, err := systemservice.Role().CurrentDataScopeTx(ctx, tx)
 	if err != nil {
-		info.Message = "慢请求统计不可用"
+		info.Message = i18n.T(ctx, "monitor.slow_request_stats_unavailable", nil)
 		return info, false
 	}
 	query := func() *gdb.Model {
@@ -226,14 +227,14 @@ func buildSlowRequestInfoTx(ctx context.Context, tx gdb.TX, tenantId string, thr
 	}
 	count, err := query().Count()
 	if err != nil {
-		info.Message = "慢请求统计不可用"
+		info.Message = i18n.T(ctx, "monitor.slow_request_stats_unavailable", nil)
 		return info, false
 	}
 	if err := query().Fields("l.method, l.url, l.status, l.duration, l.username, l.created_at").
 		Order("l.created_at DESC").
 		Limit(5).
 		Scan(&info.Items); err != nil {
-		info.Message = "慢请求明细不可用"
+		info.Message = i18n.T(ctx, "monitor.slow_request_details_unavailable", nil)
 		return info, false
 	}
 	info.Available = true

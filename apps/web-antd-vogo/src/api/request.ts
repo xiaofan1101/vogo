@@ -29,19 +29,17 @@ const { apiURL } = useAppConfig(
 );
 export const apiBaseURL = apiURL;
 
-const agentManagerErrorCodes = new Set([
-  'configuration_not_found',
-  'kms_authentication_failed',
-  'kms_decryption_failed',
-  'kms_provider_unavailable',
-  'secret_not_found',
-  'template_invalid',
-  'template_missing',
-]);
-
 function safeDiagnosticReference(value: unknown) {
   if (typeof value !== 'string' || value.length > 128) return '';
   return /^[a-zA-Z0-9._:-]+$/.test(value) ? value : '';
+}
+
+/** 代理管理报错附带的诊断参考号：响应里的追踪编号（traceId），没有时取响应头 X-Request-Id（服务端写入的同一个值）。 */
+function agentManagerDiagnosticReference(error: any, responseData: any) {
+  const headers = error?.response?.headers;
+  return safeDiagnosticReference(
+    responseData?.traceId ?? headers?.get?.('x-request-id') ?? headers?.['x-request-id'],
+  );
 }
 
 export function resolveResponseErrorMessage(
@@ -62,46 +60,21 @@ export function resolveResponseErrorMessage(
   if (status >= 400 && bodyMessage === 'success') {
     return error?.response?.statusText || msg;
   }
+  // 服务端按请求语言（Accept-Language）翻译好提示；英文界面仍收到中文时（还没改成编码的提示）改用通用提示。
+  const resolved = bodyMessage || msg;
+  const message =
+    locale === 'en-US' && /[\u3400-\u9fff]/u.test(resolved)
+      ? translate('core.errors.requestFailed')
+      : resolved;
+  // 代理管理的报错附带诊断参考号，便于管理员按追踪编号查服务端日志。
   const requestUrl = error?.config?.url ?? error?.response?.config?.url ?? '';
   if (typeof requestUrl === 'string' && requestUrl.includes('/agent-manager/')) {
-    const detail =
-      responseData?.data && typeof responseData.data === 'object'
-        ? responseData.data
-        : responseData;
-    const errorCode =
-      detail?.errorCode ?? detail?.error_code ?? detail?.reason ?? detail?.code ?? 'unknown';
-    const translationKey = agentManagerErrorCodes.has(errorCode)
-      ? `agent-manager.errors.${errorCode}`
-      : 'agent-manager.errors.unknown';
-    const translated = translate(translationKey);
-    const reference = safeDiagnosticReference(
-      detail?.traceId ??
-        detail?.trace_id ??
-        detail?.requestId ??
-        detail?.request_id ??
-        responseData?.traceId ??
-        responseData?.requestId ??
-        error?.response?.headers?.get?.('x-trace-id') ??
-        error?.response?.headers?.['x-trace-id'] ??
-        error?.response?.headers?.get?.('x-request-id') ??
-        error?.response?.headers?.['x-request-id'],
-    );
+    const reference = agentManagerDiagnosticReference(error, responseData);
     return reference
-      ? translate('agent-manager.common.errorWithReference', {
-          message: translated,
-          reference,
-        })
-      : translated;
+      ? translate('agent-manager.common.errorWithReference', { message, reference })
+      : message;
   }
-  const resolved = bodyMessage || msg;
-  if (locale === 'en-US' && /[\u3400-\u9fff]/u.test(resolved)) {
-    const knownMessages: Record<string, string> = {
-      'Token 已过期或无效': 'core.errors.tokenInvalid',
-      密码错误: 'core.errors.incorrectPassword',
-    };
-    return translate(knownMessages[resolved] ?? 'core.errors.requestFailed');
-  }
-  return resolved;
+  return message;
 }
 
 /**

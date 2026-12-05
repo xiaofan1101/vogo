@@ -14,7 +14,7 @@ type FlowDefinitionsRes struct {
 }
 type FlowDefinitionReq struct {
 	g.Meta `path:"/definitions/detail" method:"get" tags:"流程中心" summary:"查看草稿或不可变发布版本"`
-	ID     int64 `json:"id" v:"required|min:1"`
+	ID     int64 `json:"id" v:"required|min:1#flow.id_required|flow.id_invalid"`
 	Launch bool  `json:"launch"`
 }
 type FlowDefinitionRes struct {
@@ -30,14 +30,14 @@ type FlowSaveDefinitionRes struct {
 }
 type FlowPublishReq struct {
 	g.Meta   `path:"/definitions/publish" method:"post" tags:"流程中心" summary:"校验并发布新的不可变流程版本"`
-	ID       int64 `json:"id" v:"required|min:1"`
-	Revision int   `json:"revision" v:"required|min:1"`
+	ID       int64 `json:"id" v:"required|min:1#flow.id_required|flow.id_invalid"`
+	Revision int   `json:"revision" v:"required|min:1#flow.revision_required|flow.revision_invalid"`
 }
 type FlowPublishRes struct{}
 type FlowOptionsReq struct {
 	g.Meta  `path:"/options" method:"get" tags:"流程中心" summary:"分页上限100的流程用户或角色选择器"`
-	Kind    string `json:"kind" v:"in:users,roles"`
-	Keyword string `json:"keyword" v:"max-length:128"`
+	Kind    string `json:"kind" v:"in:users,roles#flow.option_kind_invalid"`
+	Keyword string `json:"keyword" v:"max-length:128#flow.option_keyword_too_long"`
 }
 type FlowOptionsRes struct {
 	Items []Option `json:"items"`
@@ -53,7 +53,7 @@ type FlowInstancesRes struct {
 type FlowDetailReq struct {
 	DetailPages
 	g.Meta `path:"/instances/detail" method:"get" tags:"流程中心" summary:"查询实例表单快照和处理记录"`
-	ID     int64 `json:"id" v:"required|min:1"`
+	ID     int64 `json:"id" v:"required|min:1#flow.id_required|flow.id_invalid"`
 }
 type FlowDetailRes struct{ Detail }
 type FlowStartReq struct {

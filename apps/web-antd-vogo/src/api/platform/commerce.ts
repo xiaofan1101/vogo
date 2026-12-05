@@ -14,6 +14,8 @@ export namespace CommerceApi {
     months: number;
     status: number;
     payMethod: string;
+    /** 支付渠道类型名，后端按界面语言翻译；未支付的订单为空 */
+    payMethodTypeName: string;
     /** platform 平台建单，renewal 租户在「我的套餐」申请的续费 */
     orderType: 'platform' | 'renewal';
     paidAt: string;
@@ -26,6 +28,8 @@ export namespace CommerceApi {
     orderId: string;
     orderNo: string;
     provider: string;
+    /** 支付渠道类型名，后端按界面语言翻译 */
+    providerTypeName: string;
     /** 渠道交易号；后台手工确认的收款为登记的收款凭证号 */
     providerTradeNo: string;
     amountCents: number;
@@ -70,6 +74,8 @@ export namespace CommerceApi {
     notifyUrl: string;
     platformPublicKeyConfigured: boolean;
     privateKeyConfigured: boolean;
+    /** 渠道类型名，后端按界面语言翻译；name 是平台填写、给客户看的渠道名称 */
+    typeName: string;
   }
 
   export interface PaymentConfigSaveParams {
@@ -96,6 +102,8 @@ export namespace CommerceApi {
 
   export interface Refund {
     provider: string;
+    /** 原支付渠道类型名，后端按界面语言翻译 */
+    providerTypeName: string;
     providerRefundNo: string;
     lastErrorCode: string;
     id: string;

@@ -1,0 +1,6 @@
+{
+  "data_scope.denied": "You do not have access to this data.",
+  "data_scope.dept_denied": "You do not have access to this department's data.",
+  "data_scope.grant_all_denied": "You cannot grant the all-data scope.",
+  "data_scope.grant_beyond_own": "You cannot grant a data scope wider than your own."
+}

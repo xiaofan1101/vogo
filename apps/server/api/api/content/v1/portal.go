@@ -4,8 +4,8 @@ import "github.com/gogf/gf/v2/frame/g"
 
 type PortalSiteConfigReq struct {
 	g.Meta   `path:"/site/config" method:"get" tags:"官网" summary:"获取官网站点配置"`
-	TenantId string `json:"tenantId" v:"max-length:32#租户 ID 不能超过32个字符"`
-	Host     string `json:"host" v:"max-length:255#站点域名不能超过255个字符"`
+	TenantId string `json:"tenantId" v:"max-length:32#common.tenant_id_too_long"`
+	Host     string `json:"host" v:"max-length:255#content.host_too_long"`
 }
 
 type PortalSiteConfigRes struct {
@@ -30,9 +30,9 @@ type PortalSiteConfigRes struct {
 
 type PortalLegalReq struct {
 	g.Meta   `path:"/site/legal" method:"get" tags:"官网" summary:"获取用户协议或隐私政策"`
-	TenantId string `json:"tenantId" v:"max-length:32#租户 ID 不能超过32个字符"`
-	Host     string `json:"host" v:"max-length:255#站点域名不能超过255个字符"`
-	Kind     string `json:"kind" v:"required|in:terms,privacy#协议类型不能为空|协议类型只能是 terms 或 privacy" dc:"terms 为用户协议，privacy 为隐私政策"`
+	TenantId string `json:"tenantId" v:"max-length:32#common.tenant_id_too_long"`
+	Host     string `json:"host" v:"max-length:255#content.host_too_long"`
+	Kind     string `json:"kind" v:"required|in:terms,privacy#content.legal_kind_required|content.legal_kind_terms_or_privacy" dc:"terms 为用户协议，privacy 为隐私政策"`
 }
 
 type PortalLegalRes struct {
@@ -44,8 +44,8 @@ type PortalLegalRes struct {
 
 type PortalLegalVersionsReq struct {
 	g.Meta   `path:"/site/legal/versions" method:"get" tags:"官网" summary:"获取当前协议版本"`
-	TenantId string `json:"tenantId" v:"max-length:32#租户 ID 不能超过32个字符"`
-	Host     string `json:"host" v:"max-length:255#站点域名不能超过255个字符"`
+	TenantId string `json:"tenantId" v:"max-length:32#common.tenant_id_too_long"`
+	Host     string `json:"host" v:"max-length:255#content.host_too_long"`
 }
 
 // PortalLegalVersionsRes 是注册页展示同意选项时读取的协议版本，随注册请求原样提交。
@@ -56,8 +56,8 @@ type PortalLegalVersionsRes struct {
 
 type PortalHomeReq struct {
 	g.Meta   `path:"/cms/home" method:"get" tags:"官网" summary:"获取官网首页内容"`
-	TenantId string `json:"tenantId" v:"max-length:32#租户 ID 不能超过32个字符"`
-	Host     string `json:"host" v:"max-length:255#站点域名不能超过255个字符"`
+	TenantId string `json:"tenantId" v:"max-length:32#common.tenant_id_too_long"`
+	Host     string `json:"host" v:"max-length:255#content.host_too_long"`
 }
 
 type PortalHomeRes struct {
@@ -69,11 +69,11 @@ type PortalHomeRes struct {
 
 type PortalArticleListReq struct {
 	g.Meta   `path:"/cms/articles" method:"get" tags:"官网" summary:"获取官网文章列表"`
-	TenantId string `json:"tenantId" v:"max-length:32#租户 ID 不能超过32个字符"`
-	Host     string `json:"host" v:"max-length:255#站点域名不能超过255个字符"`
-	Page     int    `json:"page" d:"1" v:"min:1"`
-	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:50"`
-	Keyword  string `json:"keyword" v:"max-length:100#搜索关键字不能超过100个字符"`
+	TenantId string `json:"tenantId" v:"max-length:32#common.tenant_id_too_long"`
+	Host     string `json:"host" v:"max-length:255#content.host_too_long"`
+	Page     int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:50#common.page_size_too_small|common.page_size_max_50"`
+	Keyword  string `json:"keyword" v:"max-length:100#common.keyword_too_long"`
 }
 
 type PortalArticleListRes struct {
@@ -83,10 +83,10 @@ type PortalArticleListRes struct {
 
 type PortalArticleDetailReq struct {
 	g.Meta   `path:"/cms/article/detail" method:"get" tags:"官网" summary:"获取官网文章详情"`
-	TenantId string `json:"tenantId" v:"max-length:32#租户 ID 不能超过32个字符"`
-	Host     string `json:"host" v:"max-length:255#站点域名不能超过255个字符"`
+	TenantId string `json:"tenantId" v:"max-length:32#common.tenant_id_too_long"`
+	Host     string `json:"host" v:"max-length:255#content.host_too_long"`
 	Id       int64  `json:"id"`
-	Slug     string `json:"slug" v:"max-length:220#文章标识不能超过220个字符"`
+	Slug     string `json:"slug" v:"max-length:220#content.article_identifier_too_long"`
 }
 
 type PortalArticleDetailRes struct {

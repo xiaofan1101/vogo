@@ -2,13 +2,13 @@ package config
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -31,9 +31,9 @@ func checkIPAllowlistSetting(ctx context.Context, in model.ConfigSaveInput) erro
 		return nil
 	}
 	if clientIP == "" {
-		return inputerror.Invalid("取不到你当前的 IP，不能设置后台登录 IP 白名单")
+		return inputerror.Invalid("config.ip_allowlist_client_ip_unknown")
 	}
-	return inputerror.Invalid(fmt.Sprintf("后台登录 IP 白名单里没有你当前的 IP（%s），保存后你将无法使用后台，请先把它加进名单", clientIP))
+	return inputerror.Invalid("config.ip_allowlist_missing_current", i18n.Params{"ip": clientIP})
 }
 
 // ClearAdminIPAllowlistTx 清空租户的后台登录 IP 白名单（恢复默认，不限制），返回原来是否设了名单。

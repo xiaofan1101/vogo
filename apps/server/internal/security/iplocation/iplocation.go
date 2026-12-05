@@ -16,8 +16,8 @@ var v4Data []byte
 //go:embed data/ip2region_v6.xdb
 var v6Data []byte
 
-// Internal 是内网、本机和保留地址的归属地。
-const Internal = "内网"
+// Internal 是内网、本机和保留地址的归属地：写进日志的是翻译编码，显示时按查看人的语言翻译（i18n.T）。
+const Internal = "iplocation.internal"
 
 // Region 是 IP 的归属地：国家、省、市，查不到的部分为空；Internal 表示内网、本机或保留地址。
 type Region struct {
@@ -27,7 +27,7 @@ type Region struct {
 	Internal bool
 }
 
-// Lookup 返回 IP 的归属地文字，如“中国 江苏省 南京市”；内网和保留地址返回“内网”，格式错误或查不到时返回空串。
+// Lookup 返回 IP 的归属地文字，如“中国 江苏省 南京市”；内网和保留地址返回 Internal（翻译编码），格式错误或查不到时返回空串。
 func Lookup(ip string) string {
 	return LookupRegion(ip).String()
 }

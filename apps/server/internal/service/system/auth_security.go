@@ -6,12 +6,12 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/consts"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	systemconfig "vogo/internal/service/system/config"
 )
 
@@ -48,10 +48,10 @@ func validatePasswordPolicy(password string, policy passwordPolicy) error {
 		policy.MinLength = 8
 	}
 	if len([]rune(password)) < policy.MinLength {
-		return passwordPolicyError("密码长度不能少于 %d 位", policy.MinLength)
+		return passwordPolicyError("auth.password_too_short", i18n.Params{"min": policy.MinLength})
 	}
 	if len(password) > maxPasswordBytes {
-		return passwordPolicyError("密码不能超过 %d 个字节（一个汉字占 3 个字节）", maxPasswordBytes)
+		return passwordPolicyError("auth.password_too_many_bytes", i18n.Params{"max": maxPasswordBytes})
 	}
 
 	var hasUpper, hasLower, hasNumber, hasSpecial bool
@@ -68,22 +68,22 @@ func validatePasswordPolicy(password string, policy passwordPolicy) error {
 		}
 	}
 	if policy.RequireUppercase && !hasUpper {
-		return passwordPolicyError("密码必须包含大写字母")
+		return passwordPolicyError("auth.password_needs_uppercase")
 	}
 	if policy.RequireLowercase && !hasLower {
-		return passwordPolicyError("密码必须包含小写字母")
+		return passwordPolicyError("auth.password_needs_lowercase")
 	}
 	if policy.RequireNumber && !hasNumber {
-		return passwordPolicyError("密码必须包含数字")
+		return passwordPolicyError("auth.password_needs_digit")
 	}
 	if policy.RequireSpecial && !hasSpecial {
-		return passwordPolicyError("密码必须包含特殊字符")
+		return passwordPolicyError("auth.password_needs_special")
 	}
 	return nil
 }
 
-func passwordPolicyError(format string, args ...interface{}) error {
-	return gerror.NewCodef(gcode.New(consts.CodeParamInvalid, "", nil), format, args...)
+func passwordPolicyError(key string, params ...i18n.Params) error {
+	return inputerror.Invalid(key, params...)
 }
 
 func (s *sAuth) ValidatePassword(ctx context.Context, password string) error {
@@ -97,7 +97,7 @@ func roleValidAt(now time.Time, validFrom, validUntil *time.Time) bool {
 
 func ValidateRoleValidityWindow(validFrom, validUntil *time.Time) error {
 	if validFrom != nil && validUntil != nil && validUntil.Before(*validFrom) {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "角色失效时间不能早于生效时间")
+		return inputerror.New(consts.CodeParamInvalid, "role.valid_until_before_from")
 	}
 	return nil
 }
@@ -128,22 +128,22 @@ func effectiveStatusAt(now time.Time, status int, validFrom, validUntil *gtime.T
 	return AccountEffectiveStatusActive
 }
 
-func AccountEffectiveStatusMessage(status string) string {
+func AccountEffectiveStatusKey(status string) string {
 	switch status {
 	case AccountEffectiveStatusNotStarted:
-		return "账号尚未生效"
+		return "auth.account_not_started"
 	case AccountEffectiveStatusExpired:
-		return "账号已过期，请联系管理员"
+		return "auth.account_expired"
 	case AccountEffectiveStatusDisabled:
-		return "用户已被禁用"
+		return "auth.account_disabled"
 	default:
-		return "会话已过期，请重新登录"
+		return "auth.session_expired"
 	}
 }
 
 func validateAccountValidityWindow(validFrom, validUntil *gtime.Time) error {
 	if validFrom != nil && validUntil != nil && validUntil.Time.Before(validFrom.Time) {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "账号失效时间不能早于生效时间")
+		return inputerror.New(consts.CodeParamInvalid, "user.valid_until_before_from")
 	}
 	return nil
 }

@@ -162,7 +162,7 @@ func newClientLongPollHub(limits clientLongPollLimits, scanInterval, recheckInte
 // acquire 领取一个长轮询名额；凭据、租户或本进程的名额用完时立即返回“请求过多”，不排队等待。
 func (h *clientLongPollHub) acquire(ctx context.Context, identity model.ConfigCenterClientIdentity) (*clientLongPollLease, error) {
 	if identity.ManagedAccess == nil {
-		return nil, configCenterPermissionError("缺少 API 管理授权")
+		return nil, configCenterPermissionError("config_center.managed_access_missing")
 	}
 	credential := clientCredentialKey{tenantID: identity.TenantId, public: identity.ManagedAccess.Public, key: identity.ManagedAccess.Key}
 	// 同一 /64 内的 IPv6 地址可以随意更换，“同一 IP”上限按 clientip.Bucket 计数，否则换地址就能绕过；
@@ -200,7 +200,7 @@ func (h *clientLongPollHub) acquire(ctx context.Context, identity model.ConfigCe
 	if exceeded != "" {
 		h.mu.Unlock()
 		g.Log().Warningf(ctx, "配置长轮询超过并发上限 limit=%s tenant=%s public=%t ip=%s", exceeded, credential.tenantID, credential.public, bizctx.ClientIP(ctx))
-		return nil, configCenterError("配置变更订阅连接过多，请稍后重试")
+		return nil, configCenterError("config_center.longpoll_too_many")
 	}
 	if tenant == nil {
 		tenant = &clientTenantPolls{publicSources: make(map[string]int), publicNetworks: make(map[string]int)}

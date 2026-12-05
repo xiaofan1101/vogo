@@ -109,16 +109,16 @@ func (s *Service) NodeStatus(ctx context.Context, input agentmodel.NodeStatusInp
 				return err
 			}
 			if node.Id == 0 {
-				return adminBusinessError("Agent 节点不存在")
+				return adminBusinessError("agent.node_not_found")
 			}
 			// 待审核节点只能经“批准”或“删除”离开审核：先停用再启用不能代替批准。
 			if node.Status == "pending" {
-				return adminBusinessError("待审核 Agent 必须通过批准操作启用，不审核的节点请删除")
+				return adminBusinessError("agent.node_pending_requires_approval")
 			}
 			status, locatorStatus := "disabled", "disabled"
 			if input.Enabled {
 				if node.Status == "revoked" {
-					return adminBusinessError("已撤销的 Agent 节点不能重新启用，请重新创建凭证")
+					return adminBusinessError("agent.node_revoked_cannot_enable")
 				}
 				status, locatorStatus = "offline", "active"
 			} else if err := ensureNoActiveNodeAttempts(txCtx, tx, tenantID, node.Id); err != nil {
@@ -152,7 +152,7 @@ func (s *Service) NodeApprove(ctx context.Context, input agentmodel.NodeApproveI
 	if err := requireAllDataScope(ctx); err != nil {
 		return err
 	}
-	if err := ensurePositiveID(input.Id, "Agent 节点 ID"); err != nil {
+	if err := ensurePositiveID(input.Id, "agent.name_node_id"); err != nil {
 		return err
 	}
 	tenantID := tenantIDFromContext(ctx)
@@ -163,13 +163,13 @@ func (s *Service) NodeApprove(ctx context.Context, input agentmodel.NodeApproveI
 			return err
 		}
 		if node.Id == 0 {
-			return adminBusinessError("Agent 节点不存在")
+			return adminBusinessError("agent.node_not_found")
 		}
 		if node.Status != "pending" {
-			return adminBusinessError("只有待审核 Agent 节点可以批准")
+			return adminBusinessError("agent.node_not_pending")
 		}
 		if node.CredentialExpiresAt == nil || !node.CredentialExpiresAt.After(gtime.Now()) {
-			return adminBusinessError("Agent 节点凭证已过期，请让 Agent 重新接入")
+			return adminBusinessError("agent.node_credential_expired")
 		}
 		var trust struct {
 			Count int `json:"count"`
@@ -189,7 +189,7 @@ func (s *Service) NodeApprove(ctx context.Context, input agentmodel.NodeApproveI
 			return err
 		}
 		if trust.Count != 1 {
-			return adminBusinessError("Agent 证书、CA 或配置已失效，请让 Agent 重新接入")
+			return adminBusinessError("agent.node_certificate_invalidated")
 		}
 		if _, err := tx.Model(dao.AgentNode.Table()).Ctx(txCtx).
 			Where(do.AgentNode{Id: node.Id, TenantId: tenantID, Status: "pending"}).
@@ -203,7 +203,7 @@ func (s *Service) NodeApprove(ctx context.Context, input agentmodel.NodeApproveI
 			return err
 		}
 		if affected, _ := result.RowsAffected(); affected != 1 {
-			return adminBusinessError("Agent 身份定位记录无效，请让 Agent 重新接入")
+			return adminBusinessError("agent.node_locator_invalid")
 		}
 		return nil
 	})
@@ -213,7 +213,7 @@ func (s *Service) NodeDrain(ctx context.Context, input agentmodel.NodeDrainInput
 	if err := requireAllDataScope(ctx); err != nil {
 		return err
 	}
-	if err := ensurePositiveID(input.Id, "Agent 节点 ID"); err != nil {
+	if err := ensurePositiveID(input.Id, "agent.name_node_id"); err != nil {
 		return err
 	}
 	tenantID := tenantIDFromContext(ctx)
@@ -224,10 +224,10 @@ func (s *Service) NodeDrain(ctx context.Context, input agentmodel.NodeDrainInput
 			return err
 		}
 		if node.Id == 0 {
-			return adminBusinessError("Agent 节点不存在")
+			return adminBusinessError("agent.node_not_found")
 		}
 		if node.Status == "disabled" || node.Status == "revoked" || node.Status == "pending" {
-			return adminBusinessError("当前 Agent 状态不允许排空或恢复")
+			return adminBusinessError("agent.node_drain_not_allowed")
 		}
 		status := "offline"
 		if input.Draining {
@@ -257,7 +257,7 @@ func (s *Service) NodeDelete(ctx context.Context, ids []int64) error {
 				return err
 			}
 			if node.Id == 0 {
-				return adminBusinessError("Agent 节点不存在")
+				return adminBusinessError("agent.node_not_found")
 			}
 			if err := ensureNoActiveNodeAttempts(txCtx, tx, tenantID, node.Id); err != nil {
 				return err
@@ -312,7 +312,7 @@ func requireNodeApprovalPermission(ctx context.Context) error {
 		return err
 	}
 	if !allowed {
-		return adminPermissionError("签发免审批的接入票据需要“批准 Agent 节点接入”权限")
+		return adminPermissionError("agent.ticket_approval_permission_required")
 	}
 	return nil
 }
@@ -326,7 +326,7 @@ func validateTrustedCredentialPermission(ctx context.Context, trusted bool) erro
 		return err
 	}
 	if !allowed {
-		return adminPermissionError("为可信运行环境签发 Agent 凭证需要脚本任务管理权限")
+		return adminPermissionError("agent.trusted_environment_permission_required")
 	}
 	return nil
 }
@@ -339,7 +339,7 @@ func ensureNoActiveNodeAttempts(ctx context.Context, tx gdb.TX, tenantID string,
 		return err
 	}
 	if count > 0 {
-		return adminBusinessError("Agent 仍有运行中任务，请先排空")
+		return adminBusinessError("agent.node_has_running_tasks")
 	}
 	return nil
 }

@@ -1,0 +1,9 @@
+{
+  "tenancy.platform_only": "仅平台租户可访问",
+  "tenancy.resolve_failed": "租户解析失败",
+  "tenancy.tenant_disabled": "租户已禁用",
+  "tenancy.tenant_expired": "租户已过期，请续费后操作",
+  "tenancy.tenant_grace": "租户处于宽限期，请尽快续费",
+  "tenancy.tenant_id_invalid": "租户ID只能包含小写字母、数字和下划线，长度 1-32 位",
+  "tenancy.tenant_mismatch": "租户标识与登录凭证不一致"
+}

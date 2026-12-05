@@ -29,7 +29,7 @@ func validateDeletedMenuPackageTx(ctx context.Context, tx gdb.TX, row gdb.Record
 		return err
 	}
 	if tenant.IsEmpty() {
-		return inputerror.Invalid("当前租户不可用")
+		return inputerror.Invalid("recycle.tenant_unavailable")
 	}
 	var packageIDs []int64
 	if id := tenant["package_id"].String(); id != "" {
@@ -38,10 +38,10 @@ func validateDeletedMenuPackageTx(ctx context.Context, tx gdb.TX, row gdb.Record
 			return err
 		}
 		if pkg.IsEmpty() {
-			return inputerror.Invalid("当前套餐不可用，不能恢复菜单")
+			return inputerror.Invalid("recycle.plan_unavailable")
 		}
 		if err := json.Unmarshal([]byte(pkg["menu_ids"].String()), &packageIDs); err != nil {
-			return inputerror.Invalid("当前套餐菜单配置无效")
+			return inputerror.Invalid("recycle.current_plan_menus_invalid")
 		}
 	}
 	var templates []menuseed.TenantMenuSeedRow
@@ -66,7 +66,7 @@ func validateDeletedMenuPackageTx(ctx context.Context, tx gdb.TX, row gdb.Record
 	key := menuseed.TenantMenuBusinessKey(menuseed.TenantMenuSeedRow{Name: row["name"].String(), Path: row["path"].String(), AuthCode: row["auth_code"].String()})
 	for _, template := range templates {
 		if menuseed.TenantMenuBusinessKey(template) == key && !allowed[template.Id] {
-			return inputerror.Invalid("该菜单已不在当前套餐授权范围内，不能恢复")
+			return inputerror.Invalid("recycle.menu_outside_plan")
 		}
 	}
 	return nil

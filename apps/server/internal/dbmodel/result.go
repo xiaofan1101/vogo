@@ -4,20 +4,18 @@ import (
 	"database/sql"
 	"errors"
 
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
-
-	"vogo/internal/consts"
+	"vogo/internal/inputerror"
 )
 
 // RequireSingleRow checks a conditional write while keeping its domain message.
-func RequireSingleRow(result sql.Result, message string) error {
+// key 是没有恰好改到一行时的提示编码，由调用方按业务登记（如 notification.delivery_changed）。
+func RequireSingleRow(result sql.Result, key string) error {
 	affected, err := result.RowsAffected()
 	if err != nil {
 		return err
 	}
 	if affected != 1 {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
+		return inputerror.Invalid(key)
 	}
 	return nil
 }
@@ -32,7 +30,7 @@ func RequireOne(result sql.Result, err error) error {
 		return err
 	}
 	if n != 1 {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "数据已变化，请刷新后重试")
+		return inputerror.Invalid("data.changed")
 	}
 	return nil
 }

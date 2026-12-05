@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 )
 
@@ -163,6 +165,37 @@ func TestSiteSectionVisible(t *testing.T) {
 	for _, item := range cases {
 		if got := SiteSectionVisible(item.code, item.status, item.title, item.extra); got != item.visible {
 			t.Fatalf("%s: visible = %v, want %v", item.name, got, item.visible)
+		}
+	}
+}
+
+// 板块字段报错的字段名也是编码：按语言翻译后代入提示，按钮的「文字」「地址」子字段套一层编码。
+func TestNormalizeSiteSectionErrorsTranslateFieldNames(t *testing.T) {
+	incomplete := validSiteSection("cta")
+	incomplete.Extra = siteObject{"primaryAction": siteObject{"text": "开始"}}
+	longText := validSiteSection("cta")
+	longText.Extra = siteObject{"primaryAction": siteObject{"text": strings.Repeat("长", 21), "url": "/member"}}
+	tooMany := validSiteSection("hero")
+	tooMany.Extra = siteObject{"highlights": siteList{"a", "b", "c", "d"}}
+
+	for name, item := range map[string]struct {
+		in     *model.CmsSiteSectionInput
+		zh, en string
+	}{
+		"incomplete action": {incomplete, "主按钮需要同时填写文字和地址", "Enter both the text and the URL for the primary button."},
+		"long action text":  {longText, "主按钮文字不能超过 20 个字符", "The primary button text cannot exceed 20 characters."},
+		"too many items":    {tooMany, "亮点不能超过 3 个", "You can add at most 3 highlights."},
+	} {
+		_, err := NormalizeSiteSection(item.in)
+		message, ok := inputerror.Message(err)
+		if !ok {
+			t.Fatalf("%s: want a keyed error, got %v", name, err)
+		}
+		if got := i18n.Text(i18n.ZhCN, message.Key, message.Params); got != item.zh || err.Error() != item.zh {
+			t.Fatalf("%s: zh = %q (err %q), want %q", name, got, err.Error(), item.zh)
+		}
+		if got := i18n.Text(i18n.EnUS, message.Key, message.Params); got != item.en {
+			t.Fatalf("%s: en = %q, want %q", name, got, item.en)
 		}
 	}
 }

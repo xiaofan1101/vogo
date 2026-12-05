@@ -6,8 +6,6 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
@@ -35,7 +33,7 @@ func (s *sUser) GetPreferences(ctx context.Context) (map[string]any, error) {
 			Scan(&row)
 	}); err != nil {
 		if dbmodel.IsNoRows(err) {
-			return nil, gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
+			return nil, inputerror.New(consts.CodeUserNotFound, "user.not_found")
 		}
 		return nil, err
 	}
@@ -52,10 +50,10 @@ func (s *sUser) SavePreferences(ctx context.Context, preferences map[string]any)
 	if len(preferences) > 0 {
 		encoded, err := json.Marshal(preferences)
 		if err != nil {
-			return inputerror.Invalid("偏好设置格式无效")
+			return inputerror.Invalid("user.preferences_invalid")
 		}
 		if len(encoded) > UserPreferencesMaxBytes {
-			return inputerror.Invalid("偏好设置内容过多，无法保存")
+			return inputerror.Invalid("user.preferences_too_large")
 		}
 		value = string(encoded)
 	}

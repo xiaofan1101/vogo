@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/gconv"
@@ -58,7 +57,7 @@ func IsReservedRoleCode(code string) bool {
 
 func validateRoleCreate(code string) error {
 	if IsReservedRoleCode(code) {
-		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "系统内置角色编码不能手动创建")
+		return inputerror.New(consts.CodeNoPermission, "role.builtin_code_create_denied")
 	}
 	return nil
 }
@@ -66,25 +65,25 @@ func validateRoleCreate(code string) error {
 func validateRoleUpdate(current roleProtectionState, code string, dataScope, status int, validFrom, validUntil *gtime.Time) error {
 	code = strings.TrimSpace(code)
 	if current.IsBuiltin && code != current.Code {
-		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "系统内置角色编码不能修改")
+		return inputerror.New(consts.CodeNoPermission, "role.builtin_code_change_denied")
 	}
 	if !current.IsBuiltin && IsReservedRoleCode(code) {
-		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "角色编码为系统保留编码")
+		return inputerror.New(consts.CodeNoPermission, "role.code_reserved")
 	}
 	// 内置角色停用或过期会让管理员失去登录管理的能力。
 	if current.IsBuiltin && (status != consts.StatusEnabled || validFrom != nil || validUntil != nil) {
-		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "系统内置角色必须永久启用")
+		return inputerror.New(consts.CodeNoPermission, "role.builtin_must_stay_enabled")
 	}
 	// 租户里没有平台超级管理员兜底，租户管理员角色缩小数据范围后就没人能再放宽。
 	if current.IsBuiltin && current.Code == consts.RoleCodeTenantAdmin && dataScope != DataScopeAll {
-		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "租户管理员角色必须拥有全部数据权限")
+		return inputerror.New(consts.CodeNoPermission, "role.tenant_admin_all_data")
 	}
 	if current.Code == consts.RoleCodePlatformSuperAdmin {
 		if current.TenantId != consts.DefaultTenantId {
-			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "平台超级管理员角色只能属于 default 租户")
+			return inputerror.New(consts.CodeNoPermission, "role.super_admin_default_tenant")
 		}
 		if dataScope != DataScopeAll || status != consts.StatusEnabled || validFrom != nil || validUntil != nil {
-			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "平台超级管理员角色必须拥有全部数据权限并永久启用")
+			return inputerror.New(consts.CodeNoPermission, "role.super_admin_all_data")
 		}
 	}
 	return nil
@@ -92,7 +91,7 @@ func validateRoleUpdate(current roleProtectionState, code string, dataScope, sta
 
 func validateRoleDelete(current roleProtectionState) error {
 	if current.IsBuiltin {
-		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "系统内置角色不能删除")
+		return inputerror.New(consts.CodeNoPermission, "role.builtin_delete_denied")
 	}
 	return nil
 }
@@ -107,7 +106,7 @@ func loadRoleProtectionStateTx(ctx context.Context, tx gdb.TX, tenantId string, 
 		return roleProtectionState{}, err
 	}
 	if state.Id == 0 {
-		return roleProtectionState{}, gerror.NewCode(gcode.New(consts.CodeError, "", nil), "角色不存在")
+		return roleProtectionState{}, inputerror.New(consts.CodeError, "role.not_found")
 	}
 	return state, nil
 }
@@ -210,7 +209,7 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 			return err
 		}
 		if HasFieldPermissionWildcard(req.FieldPermissions) {
-			return fieldPermissionInputError("通配字段权限仅允许平台超级管理员角色")
+			return fieldPermissionInputError("role.wildcard_field_super_admin_only")
 		}
 	}
 
@@ -247,7 +246,7 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 			return err
 		}
 		if duplicate > 0 {
-			return inputerror.Invalid("角色编码已存在")
+			return inputerror.Invalid("role.code_exists")
 		}
 		if req.APIPermissions != nil {
 			if err := validateNewManagedAPIGrants(ctx, tx, before, req.APIPermissions); err != nil {
@@ -269,7 +268,7 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 			}
 			// 租户管理员角色的菜单随套餐同步；移除后租户里没人能再加回来。
 			if before != nil && before.Role.IsBuiltin && before.Role.Code == consts.RoleCodeTenantAdmin && len(addedInt64s(currentMenuIds, req.MenuIds)) > 0 {
-				return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "租户管理员角色的菜单由套餐决定，不能移除")
+				return inputerror.New(consts.CodeNoPermission, "role.tenant_admin_menus_fixed")
 			}
 		}
 		if req.CatalogVersion != "" || req.FieldPermissions != nil || req.APIPermissions != nil || req.MenuIds != nil {
@@ -348,7 +347,7 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 					return err
 				}
 				if !hasPlatformSuperRoleCode(tenantId, codes) {
-					return fieldPermissionInputError("只有平台超级管理员可以配置该角色")
+					return fieldPermissionInputError("role.super_admin_configure_only")
 				}
 			}
 			if err = validateRoleUpdate(current, req.Code, req.DataScope, req.Status, req.ValidFrom, req.ValidUntil); err != nil {
@@ -356,7 +355,7 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 			}
 			if HasFieldPermissionWildcard(req.FieldPermissions) &&
 				!(current.TenantId == consts.DefaultTenantId && current.Code == consts.RoleCodePlatformSuperAdmin) {
-				return fieldPermissionInputError("通配字段权限仅允许平台超级管理员角色")
+				return fieldPermissionInputError("role.wildcard_field_super_admin_only")
 			}
 			// 任何改动都可能是先剥权再接管的第一步：改动前的角色和成员都要在操作人范围内。
 			if err = ensureRoleManageableTx(ctx, tx, tenantId, req.Id, actorScope); err != nil {
@@ -565,7 +564,7 @@ func (s *sRole) Delete(ctx context.Context, ids []int64) error {
 // SetStatus 修改角色状态
 func (s *sRole) SetStatus(ctx context.Context, ids []int64, status int) error {
 	if status != consts.StatusEnabled && status != consts.StatusDisabled {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "角色状态无效")
+		return inputerror.New(consts.CodeParamInvalid, "role.status_invalid")
 	}
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
@@ -602,7 +601,7 @@ func (s *sRole) SetStatus(ctx context.Context, ids []int64, status int) error {
 					return err
 				}
 				if !hasPlatformSuperRoleCode(tenantId, codes) {
-					return fieldPermissionInputError("只有平台超级管理员可以配置该角色")
+					return fieldPermissionInputError("role.super_admin_configure_only")
 				}
 			}
 			if err = ensureBuiltinAdminRolesManageableTx(ctx, tx, tenantId, userId, []int64{id}); err != nil {

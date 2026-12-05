@@ -9,11 +9,10 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	monitorservice "vogo/internal/service/monitor"
 	systemservice "vogo/internal/service/system"
@@ -91,10 +90,11 @@ func cleanupOperationsRetention(ctx context.Context) error {
 // ValidateTask 表达式和调用目标都是使用者能改正的输入，返回明确提示而不是内部错误。
 func (s *sCronEngine) ValidateTask(_ context.Context, invokeTarget, expression string) error {
 	if _, ok := s.handler(strings.TrimSpace(invokeTarget)); !ok {
-		return inputerror.Invalid(fmt.Sprintf("未注册的任务函数: %s", invokeTarget))
+		return inputerror.Invalid("cron.handler_not_registered", i18n.Params{"target": invokeTarget})
 	}
+	// planCronSchedule 的报错已是按编码创建的输入错误，原样返回。
 	if _, _, err := planCronSchedule(expression, 0, time.Time{}, time.Now()); err != nil {
-		return inputerror.Invalid(err.Error())
+		return err
 	}
 	return nil
 }
@@ -110,7 +110,7 @@ func isGlobalCronFunc(invokeTarget string) bool {
 
 func validateCronInvocationScope(tenantId, invokeTarget string) error {
 	if bizctx.NormalizeTenantID(tenantId) != "default" && isGlobalCronFunc(strings.TrimSpace(invokeTarget)) {
-		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "当前租户无权执行平台级定时任务")
+		return inputerror.New(consts.CodeNoPermission, "cron.platform_task_forbidden")
 	}
 	return nil
 }

@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 	"math"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
+	"vogo/internal/i18n"
 	jobmodel "vogo/internal/model/jobcenter"
 )
 
@@ -94,24 +96,24 @@ func validateTrustedJobExecution(handlerType string, trustedExecution, hasScript
 		return nil
 	}
 	if !trustedExecution {
-		return businessErrorWrap(errRuntimeEnvironmentUnavailable, "脚本或命令任务只能使用已启用受信执行的运行环境")
+		return businessErrorWrap(errRuntimeEnvironmentUnavailable, "job.script_requires_trusted_environment")
 	}
 	if requireScriptPermission && !hasScriptPermission {
-		return permissionError("无脚本任务权限")
+		return permissionError("job.script_permission_required")
 	}
 	return nil
 }
 
 func validateScriptJobPermission(handlerType string, hasScriptPermission bool) error {
 	if requiresTrustedExecution(handlerType) && !hasScriptPermission {
-		return permissionError("无脚本任务权限")
+		return permissionError("job.script_permission_required")
 	}
 	return nil
 }
 
 func validateJobSave(input jobmodel.JobSaveInput) error {
 	if input.EnvironmentId <= 0 || strings.TrimSpace(input.Code) == "" || strings.TrimSpace(input.Name) == "" {
-		return inputError("运行环境、任务编码和任务名称不能为空")
+		return inputError("job.job_basic_fields_required")
 	}
 	if err := validateJobDefinitionText(input); err != nil {
 		return err
@@ -120,7 +122,7 @@ func validateJobSave(input jobmodel.JobSaveInput) error {
 		return err
 	}
 	if len(input.Dependencies) > maxJobDependencies {
-		return inputErrorf("父任务依赖不能超过 %d 个", maxJobDependencies)
+		return inputError("job.dependencies_too_many")
 	}
 	if err := ValidateSchedule(ScheduleSpec{
 		Type: input.ScheduleType, CronExpression: input.CronExpression,
@@ -134,21 +136,21 @@ func validateJobSave(input jobmodel.JobSaveInput) error {
 		return err
 	}
 	if _, ok := supportedHandlers[strings.TrimSpace(input.HandlerType)]; !ok {
-		return inputError("处理器类型不受 Agent 支持")
+		return inputError("job.handler_type_unsupported")
 	}
 	if err := validateHandlerParams(input.HandlerType, input.HandlerParams); err != nil {
 		return err
 	}
 	if input.TimeoutSeconds < 0 || input.RetryCount < 0 || input.RetryIntervalSeconds < 0 || input.ShardCount < 1 || input.MaxConcurrency < 1 {
-		return inputError("任务执行参数超出允许范围")
+		return inputError("job.execution_params_out_of_range")
 	}
 	if input.ShardCount > maxJobShardCount {
-		return inputErrorf("分片数不能超过 %d", maxJobShardCount)
+		return inputError("job.shard_count_too_large")
 	}
 	switch input.MisfirePolicy {
 	case "ignore", "fire_once", "catch_up":
 	default:
-		return inputError("调度过期策略不合法")
+		return inputError("job.misfire_policy_invalid")
 	}
 	if input.Timezone == "" {
 		input.Timezone = "Asia/Shanghai"
@@ -156,10 +158,10 @@ func validateJobSave(input jobmodel.JobSaveInput) error {
 	seenDependencies := make(map[int64]struct{}, len(input.Dependencies))
 	for _, dependency := range input.Dependencies {
 		if dependency.JobId <= 0 {
-			return inputError("依赖任务 ID 无效")
+			return inputError("job.dependency_job_id_invalid")
 		}
 		if _, exists := seenDependencies[dependency.JobId]; exists {
-			return inputError("依赖任务不能重复")
+			return inputError("job.dependency_duplicate")
 		}
 		seenDependencies[dependency.JobId] = struct{}{}
 	}
@@ -168,19 +170,20 @@ func validateJobSave(input jobmodel.JobSaveInput) error {
 
 // validateJobDefinitionText 按字符数校验任务定义的文本字段，与 api 层 length/max-length 规则一致；服务内部调用方也经过这里。
 func validateJobDefinitionText(input jobmodel.JobSaveInput) error {
+	// 提示编码与 api 层校验标签共用，文案里的上限与这里的常量一致。
 	for _, field := range []struct {
-		label    string
+		key      string
 		value    string
 		maxRunes int
 	}{
-		{"任务编码", input.Code, maxJobCodeRunes},
-		{"任务名称", input.Name, maxJobNameRunes},
-		{"任务描述", input.Description, maxJobDescriptionRunes},
-		{"Cron 表达式", input.CronExpression, maxJobCronExpressionRunes},
-		{"时区", input.Timezone, maxJobTimezoneRunes},
+		{"job.code_too_long", input.Code, maxJobCodeRunes},
+		{"job.name_too_long", input.Name, maxJobNameRunes},
+		{"job.description_too_long", input.Description, maxJobDescriptionRunes},
+		{"job.cron_expression_too_long", input.CronExpression, maxJobCronExpressionRunes},
+		{"job.timezone_too_long", input.Timezone, maxJobTimezoneRunes},
 	} {
 		if utf8.RuneCountInString(field.value) > field.maxRunes {
-			return inputErrorf("%s不能超过 %d 个字符", field.label, field.maxRunes)
+			return inputError(field.key)
 		}
 	}
 	return nil
@@ -189,11 +192,11 @@ func validateJobDefinitionText(input jobmodel.JobSaveInput) error {
 // validateJobAgentSelector 限制选择器的键值对数量和键值长度；键值长度与 Agent 注册标签相同。
 func validateJobAgentSelector(selector map[string]string) error {
 	if len(selector) > maxJobAgentSelectorPairs {
-		return inputErrorf("Agent 标签选择器不能超过 %d 个键值对", maxJobAgentSelectorPairs)
+		return inputError("job.agent_selector_too_many")
 	}
 	for key, value := range selector {
 		if strings.TrimSpace(key) == "" || len(key) > maxAgentLabelKeyBytes || len(value) > maxAgentLabelValueBytes {
-			return inputErrorf("Agent 标签选择器的键不能为空且不超过 %d 字节，值不超过 %d 字节", maxAgentLabelKeyBytes, maxAgentLabelValueBytes)
+			return inputError("job.agent_selector_entry_invalid", i18n.Params{"keyMax": maxAgentLabelKeyBytes, "valueMax": maxAgentLabelValueBytes})
 		}
 	}
 	return nil
@@ -202,10 +205,10 @@ func validateJobAgentSelector(selector map[string]string) error {
 // validateExecutionActionReason 校验取消、重试原因。原因会写进执行的全部未结束分片和尝试，后台接口和内部调用方都经过这里。
 func validateExecutionActionReason(reason string) error {
 	if utf8.RuneCountInString(reason) > maxExecutionActionReasonRunes {
-		return inputErrorf("操作原因不能超过 %d 个字符", maxExecutionActionReasonRunes)
+		return inputError("job.action_reason_too_long", i18n.Params{"max": maxExecutionActionReasonRunes})
 	}
 	if strings.ContainsRune(reason, '\x00') {
-		return inputError("操作原因包含不支持的空字符")
+		return inputError("job.action_reason_null_char")
 	}
 	return nil
 }
@@ -213,7 +216,7 @@ func validateExecutionActionReason(reason string) error {
 // validateTriggerRequestId 校验后台手动触发和开放接口触发的幂等键长度，避免拼出的 trigger_key 超过列宽。
 func validateTriggerRequestId(requestId string) error {
 	if utf8.RuneCountInString(requestId) > maxTriggerRequestIdRunes {
-		return inputErrorf("请求幂等键不能超过 %d 个字符", maxTriggerRequestIdRunes)
+		return inputError("job.request_id_too_long")
 	}
 	return nil
 }
@@ -224,7 +227,7 @@ func validateHandlerParams(handlerType string, params map[string]any) error {
 	}
 	raw, err := json.Marshal(params)
 	if err != nil || len(raw) > maxHandlerParamsBytes {
-		return inputError("处理器参数无法序列化或超过大小限制")
+		return inputError("job.handler_params_too_large")
 	}
 	switch strings.TrimSpace(handlerType) {
 	case "http":
@@ -238,10 +241,10 @@ func validateHandlerParams(handlerType string, params map[string]any) error {
 			return err
 		}
 		if strings.TrimSpace(payload.URL) == "" {
-			return inputError("HTTP 任务 URL 不能为空")
+			return inputError("job.http_url_required")
 		}
 		if len(payload.URL) > maxHTTPURLBytes {
-			return inputErrorf("HTTP 任务 URL 不能超过 %d 字节", maxHTTPURLBytes)
+			return inputError("job.http_url_too_long", i18n.Params{"max": maxHTTPURLBytes})
 		}
 		method := strings.ToUpper(strings.TrimSpace(payload.Method))
 		if method == "" {
@@ -249,19 +252,19 @@ func validateHandlerParams(handlerType string, params map[string]any) error {
 		}
 		allowedMethods := map[string]struct{}{"GET": {}, "POST": {}, "PUT": {}, "PATCH": {}, "DELETE": {}, "HEAD": {}}
 		if _, ok := allowedMethods[method]; !ok {
-			return inputError("HTTP 请求方法不受支持")
+			return inputError("job.http_method_unsupported")
 		}
 		if len(payload.Headers) > maxHTTPHeaders || len([]byte(payload.Body)) > maxHTTPBodyBytes {
-			return inputError("HTTP headers 或 body 超过大小限制")
+			return inputError("job.http_payload_too_large")
 		}
 		for key, value := range payload.Headers {
 			lower := strings.ToLower(strings.TrimSpace(key))
 			if lower == "host" || lower == "connection" || lower == "proxy-authorization" ||
 				lower == "x-vogo-shard-index" || lower == "x-vogo-shard-total" {
-				return inputErrorf("HTTP header %q 不允许设置", key)
+				return inputError("job.http_header_forbidden", i18n.Params{"header": strconv.Quote(key)})
 			}
 			if key == "" || len(key) > 128 || len(value) > 8192 || strings.ContainsAny(key+value, "\r\n") {
-				return inputError("HTTP header 格式或大小无效")
+				return inputError("job.http_header_invalid")
 			}
 		}
 		return nil
@@ -276,10 +279,10 @@ func validateHandlerParams(handlerType string, params map[string]any) error {
 			return err
 		}
 		if strings.TrimSpace(payload.Command) == "" {
-			return inputError("命令任务 command 不能为空")
+			return inputError("job.command_required")
 		}
 		if len(payload.Command) > maxCommandBytes {
-			return inputErrorf("命令任务 command 不能超过 %d 字节", maxCommandBytes)
+			return inputError("job.command_too_long", i18n.Params{"max": maxCommandBytes})
 		}
 		return validateProcessFields(payload.Args, payload.Env, payload.Dir)
 	case "shell", "python", "nodejs", "php", "powershell":
@@ -293,7 +296,7 @@ func validateHandlerParams(handlerType string, params map[string]any) error {
 			return err
 		}
 		if payload.Script == "" || len([]byte(payload.Script)) > maxScriptBytes {
-			return inputError("脚本内容不能为空且不能超过大小限制")
+			return inputError("job.script_invalid")
 		}
 		return validateProcessFields(payload.Args, payload.Env, payload.Dir)
 	default:
@@ -304,45 +307,45 @@ func validateHandlerParams(handlerType string, params map[string]any) error {
 func validateTriggerParams(params map[string]any) error {
 	raw, err := json.Marshal(normalizedJSONObject(params))
 	if err != nil || len(raw) > maxTriggerParamsBytes {
-		return inputError("触发参数无法序列化或超过大小限制")
+		return inputError("job.trigger_params_too_large")
 	}
 	return nil
 }
 
 func validateAgentCompletionPayload(output, errorMessage string) error {
 	if strings.ContainsRune(output, '\x00') || strings.ContainsRune(errorMessage, '\x00') {
-		return inputError("任务完成结果包含不支持的空字符")
+		return inputError("job.completion_null_char")
 	}
 	if len([]byte(output)) > maxCompletionOutputBytes {
-		return inputError("任务输出超过大小限制")
+		return inputError("job.completion_output_too_large")
 	}
 	if len([]byte(errorMessage)) > maxCompletionErrorBytes {
-		return inputError("任务错误信息超过大小限制")
+		return inputError("job.completion_error_too_large")
 	}
 	raw, err := json.Marshal([]string{output, errorMessage})
 	if err != nil || len(raw) > maxCompletionSerializedBytes {
-		return inputError("任务完成结果无法序列化或超过大小限制")
+		return inputError("job.completion_too_large")
 	}
 	return nil
 }
 
 func validateAgentRegisterPayload(input jobmodel.AgentRegisterInput) ([]string, error) {
 	if input.TotalSlots <= 0 || input.TotalSlots > maxAgentSlots {
-		return nil, inputError("Agent 总槽位必须在 1 到 1000 之间")
+		return nil, inputError("job.agent_total_slots_out_of_range")
 	}
 	if strings.TrimSpace(input.Hostname) == "" || len([]byte(input.Hostname)) > 255 {
-		return nil, inputError("Agent 主机名无效或超过255字节")
+		return nil, inputError("job.agent_hostname_invalid")
 	}
 	if strings.TrimSpace(input.Version) == "" || len([]byte(input.Version)) > 32 ||
 		len([]byte(input.Os)) > 32 || len([]byte(input.Arch)) > 32 {
-		return nil, inputError("Agent 版本、操作系统或架构字段无效")
+		return nil, inputError("job.agent_platform_invalid")
 	}
 	if len(input.Labels) > maxAgentLabels {
-		return nil, inputError("Agent 标签不能超过64个")
+		return nil, inputError("job.agent_labels_too_many")
 	}
 	for key, value := range input.Labels {
 		if strings.TrimSpace(key) == "" || len(key) > maxAgentLabelKeyBytes || len(value) > maxAgentLabelValueBytes {
-			return nil, inputError("Agent 标签键值无效或超过长度限制")
+			return nil, inputError("job.agent_label_invalid")
 		}
 	}
 	return validateAgentCapabilities(input.Capabilities)
@@ -350,23 +353,23 @@ func validateAgentRegisterPayload(input jobmodel.AgentRegisterInput) ([]string, 
 
 func validateAgentHeartbeatPayload(input jobmodel.AgentHeartbeatInput) error {
 	if input.TotalSlots <= 0 || input.TotalSlots > maxAgentSlots || input.AvailableSlots < 0 || input.AvailableSlots > input.TotalSlots {
-		return inputError("Agent 槽位信息无效")
+		return inputError("job.agent_slots_invalid")
 	}
 	if len(input.Running) > maxAgentRunningAttempts || len(input.Running) > input.TotalSlots {
-		return inputError("Agent 运行中任务数量超出限制")
+		return inputError("job.agent_running_too_many")
 	}
 	seen := make(map[int64]struct{}, len(input.Running))
 	for _, running := range input.Running {
 		if running.ExecutionId <= 0 || running.JobId <= 0 || running.ShardId < 0 || running.AttemptId <= 0 || running.LeaseToken <= 0 ||
 			strings.TrimSpace(running.HandlerName) == "" || len([]byte(running.HandlerName)) > 128 ||
 			len([]byte(running.StartedAt)) > 64 || running.LastLogSeq > uint64(math.MaxInt64) {
-			return inputError("Agent 运行中任务字段无效或超过长度限制")
+			return inputError("job.agent_running_invalid")
 		}
 		if _, err := protocolTime(running.StartedAt); err != nil {
-			return inputError("Agent 运行中任务开始时间无效")
+			return inputError("job.agent_running_start_invalid")
 		}
 		if _, exists := seen[running.AttemptId]; exists {
-			return inputError("Agent 运行中任务不能重复")
+			return inputError("job.agent_running_duplicate")
 		}
 		seen[running.AttemptId] = struct{}{}
 	}
@@ -379,18 +382,18 @@ func validateAgentPollCapabilities(items []string) ([]string, error) {
 
 func validateAgentPollSlots(availableSlots int) error {
 	if availableSlots < 0 || availableSlots > maxAgentSlots {
-		return inputError("Agent 可用槽位必须在 0 到 1000 之间")
+		return inputError("job.agent_available_slots_out_of_range")
 	}
 	return nil
 }
 
 func validateAgentRenewItems(items []jobmodel.AgentLeaseRef) error {
 	if len(items) == 0 || len(items) > maxAgentLeaseRenewals {
-		return inputError("Agent 续租数量无效")
+		return inputError("job.agent_renew_count_invalid")
 	}
 	for _, item := range items {
 		if item.AttemptId <= 0 || item.LeaseToken <= 0 {
-			return inputError("Agent 续租标识无效")
+			return inputError("job.agent_renew_ref_invalid")
 		}
 	}
 	return nil
@@ -398,12 +401,12 @@ func validateAgentRenewItems(items []jobmodel.AgentLeaseRef) error {
 
 func validateAgentCapabilities(items []string) ([]string, error) {
 	if len(items) == 0 || len(items) > maxAgentCapabilities {
-		return nil, inputError("Agent 执行能力数量无效")
+		return nil, inputError("job.agent_capabilities_count_invalid")
 	}
 	for _, item := range items {
 		capability := strings.ToLower(strings.TrimSpace(item))
 		if _, supported := supportedHandlers[capability]; !supported {
-			return nil, inputErrorf("Agent 执行能力 %q 不受支持", item)
+			return nil, inputError("job.agent_capability_unsupported", i18n.Params{"capability": strconv.Quote(item)})
 		}
 	}
 	return normalizeCapabilities(items), nil
@@ -411,37 +414,37 @@ func validateAgentCapabilities(items []string) ([]string, error) {
 
 func validateAgentCommandAckPayload(input jobmodel.AgentCommandAckInput) error {
 	if strings.TrimSpace(input.CommandId) == "" || len([]byte(input.CommandId)) > 128 || len([]byte(input.Message)) > maxAgentCommandMessageBytes {
-		return inputError("Agent 命令回执字段无效或超过长度限制")
+		return inputError("job.agent_command_ack_invalid")
 	}
 	if input.Status != "accepted" && input.Status != "completed" && input.Status != "failed" {
-		return inputError("命令回执状态无效")
+		return inputError("job.command_ack_status_invalid")
 	}
 	return nil
 }
 
 func validateAgentLogChunks(chunks []jobmodel.AgentLogChunk, maxContentBytes int) error {
 	if len(chunks) == 0 || len(chunks) > 200 {
-		return inputError("Agent 日志块数量无效")
+		return inputError("job.agent_log_chunk_count_invalid")
 	}
 	for _, chunk := range chunks {
 		if chunk.ExecutionId <= 0 || chunk.JobId <= 0 || chunk.ShardId < 0 || chunk.AttemptId <= 0 || chunk.LeaseToken <= 0 ||
 			chunk.Seq == 0 || chunk.Seq > uint64(math.MaxInt64) {
-			return inputError("Agent 日志标识或序号无效")
+			return inputError("job.agent_log_ref_invalid")
 		}
 		if len([]byte(chunk.Content)) == 0 || len([]byte(chunk.Content)) > maxContentBytes {
-			return inputError("单个日志分片超过服务端限制")
+			return inputError("job.log_chunk_too_large")
 		}
 		if strings.ContainsRune(chunk.Content, '\x00') {
-			return inputError("日志分片包含不支持的空字符")
+			return inputError("job.log_chunk_null_char")
 		}
 		if chunk.Stream != "stdout" && chunk.Stream != "stderr" {
-			return inputError("日志流类型无效")
+			return inputError("job.log_stream_type_invalid")
 		}
 		if len([]byte(chunk.CreatedAt)) > 64 {
-			return inputError("日志时间无效")
+			return inputError("job.log_time_invalid")
 		}
 		if _, err := protocolTime(chunk.CreatedAt); err != nil {
-			return inputError("日志时间无效")
+			return inputError("job.log_time_invalid")
 		}
 	}
 	return nil
@@ -451,34 +454,34 @@ func decodeHandlerParams(raw []byte, target any) error {
 	decoder := json.NewDecoder(strings.NewReader(string(raw)))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(target); err != nil {
-		return inputError("处理器参数结构无效")
+		return inputError("job.handler_params_invalid")
 	}
 	return nil
 }
 
 func validateProcessFields(args []string, env map[string]string, dir string) error {
 	if len(args) > maxProcessArgs || len(env) > maxProcessEnv || len(dir) > 4096 {
-		return inputError("进程参数、环境变量或工作目录超过限制")
+		return inputError("job.process_fields_too_large")
 	}
 	dir = strings.TrimSpace(dir)
 	if dir != "" {
 		clean := filepath.Clean(dir)
 		if filepath.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
-			return inputError("工作目录必须是 Agent 工作区内的相对路径")
+			return inputError("job.work_dir_invalid")
 		}
 	}
 	for _, arg := range args {
 		if len(arg) > 8192 {
-			return inputError("单个命令参数超过长度限制")
+			return inputError("job.command_arg_too_long")
 		}
 	}
 	for key, value := range env {
 		if key == "" || len(key) > 256 || len(value) > 8192 || strings.ContainsAny(key, "=\x00") || strings.ContainsRune(value, '\x00') {
-			return inputErrorf("环境变量 %q 格式或大小无效", key)
+			return inputError("job.env_var_invalid", i18n.Params{"name": strconv.Quote(key)})
 		}
 		upper := strings.ToUpper(key)
 		if strings.HasPrefix(upper, "VOGO_AGENT_") || strings.HasPrefix(upper, "VOGO_TASK_") {
-			return inputErrorf("环境变量 %q 为 Agent 保留变量", key)
+			return inputError("job.env_var_reserved", i18n.Params{"name": strconv.Quote(key)})
 		}
 	}
 	return nil

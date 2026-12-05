@@ -14,6 +14,7 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -39,7 +40,7 @@ func normalizeMemberPhone(raw string) (string, error) {
 	// The caller supplies an explicit country calling code. Do not guess from a tenant's locale.
 	phone = strings.NewReplacer(" ", "", "-", "", "(", "", ")", "").Replace(phone)
 	if !memberPhonePattern.MatchString(phone) {
-		return "", memberAuthError("invalid_phone_number")
+		return "", memberAuthError("member_auth.invalid_phone_number")
 	}
 	return phone, nil
 }
@@ -94,16 +95,16 @@ func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, 
 		return nil, err
 	}
 	if !memberoauth.ValidChallenge(in.Challenge) || smsservice.ValidateSmsRequestID(in.RequestID) != nil {
-		return nil, memberAuthError("invalid_auth_request")
+		return nil, memberAuthError("member_auth.invalid_auth_request")
 	}
 	if in.Purpose != "login" && in.Purpose != "bind_phone" && in.Purpose != "change_phone" && in.Purpose != "reauth" {
-		return nil, memberAuthError("invalid_auth_request")
+		return nil, memberAuthError("member_auth.invalid_auth_request")
 	}
 	if in.Purpose != "login" && (in.Auth.TenantId != tenant || !Member().matchPortalMemberSession(ctx, tenant, in.Auth.MemberId, in.Auth.SessionId)) {
 		return nil, memberSessionExpiredError()
 	}
 	if in.Purpose == "reauth" && !memberOperationAction(in.Action) {
-		return nil, memberAuthError("invalid_auth_action")
+		return nil, memberAuthError("member_auth.invalid_auth_action")
 	}
 	if err = memberAuthIPRate(ctx, tenant, "sms-send-ip", 10, 600); err != nil {
 		return nil, err
@@ -113,7 +114,7 @@ func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, 
 	}
 	key, err := jobpayload.Key(ctx)
 	if err != nil {
-		return nil, memberAuthError("member_auth_unavailable")
+		return nil, memberAuthError("member_auth.member_auth_unavailable")
 	}
 	lookupKey, err := memberIdentityHashKey()
 	if err != nil {
@@ -137,7 +138,7 @@ func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, 
 			return err
 		}
 		if !cfg.Enabled {
-			return memberAuthError("sms_login_disabled")
+			return memberAuthError("member_auth.sms_login_disabled")
 		}
 		resendIntervalSeconds = cfg.ResendIntervalSeconds
 		allowed := false
@@ -150,14 +151,14 @@ func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, 
 			}
 		}
 		if !allowed {
-			return memberAuthError("phone_region_unavailable")
+			return memberAuthError("member_auth.phone_region_unavailable")
 		}
 		if err = dao.TenantMemberSmsChallenge.Ctx(ctx).TX(tx).Where(do.TenantMemberSmsChallenge{TenantId: tenant, RequestId: in.RequestID}).Fields(memberSMSFields).LockUpdate().Scan(&challenge); err != nil && !dbmodel.IsNoRows(err) {
 			return err
 		}
 		if challenge.Id > 0 {
 			if challenge.PhoneHash != phoneHash || challenge.Purpose != in.Purpose || challenge.BrowserChallenge != in.Challenge || challenge.MemberId != in.Auth.MemberId {
-				return memberAuthError("sms_request_conflict")
+				return memberAuthError("member_auth.sms_request_conflict")
 			}
 			skip = true
 			return nil
@@ -173,7 +174,7 @@ func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, 
 				return err
 			}
 			if identity.Id == 0 {
-				return memberAuthError("reauthentication_failed")
+				return memberAuthError("member_auth.reauthentication_failed")
 			}
 		}
 		var template entity.SmsTemplate
@@ -181,18 +182,18 @@ func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, 
 			return err
 		}
 		if template.Id == 0 || !memberSMSTemplate(template.Content) {
-			return memberAuthError("invalid_sms_template")
+			return memberAuthError("member_auth.invalid_sms_template")
 		}
 		_, channel, err = notificationchannel.NotificationChannelTx(ctx, tx, tenant, "sms")
 		if err != nil {
 			return err
 		}
 		if channel.Status != 1 || notificationchannel.ValidateNotificationChannel(channel) != nil {
-			return memberAuthError("sms_channel_unavailable")
+			return memberAuthError("member_auth.sms_channel_unavailable")
 		}
 		// 会员号码已是 E.164 格式，这里不通过只会是模板缺少服务商要求的模板编号或签名。
 		if smsservice.ValidateSmsProviderSend(channel.Provider, template.ProviderTemplateId, template.Signature, phone) != nil {
-			return memberAuthError("invalid_sms_template")
+			return memberAuthError("member_auth.invalid_sms_template")
 		}
 		now := time.Now().UTC()
 		var latest entity.TenantMemberSmsChallenge
@@ -200,7 +201,7 @@ func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, 
 			return err
 		}
 		if latest.Id > 0 && latest.CreatedAt != nil && now.Sub(latest.CreatedAt.Time) < time.Duration(cfg.ResendIntervalSeconds)*time.Second {
-			return memberAuthError("sms_rate_limited")
+			return memberAuthError("member_auth.sms_rate_limited")
 		}
 		// 发送额度按过去 1 小时、过去 24 小时的发送记录统计；发送失败或结果未知的也计入，不退还。
 		smsPhoneHash := smsservice.HashSMSPhone(key, phone)
@@ -214,7 +215,7 @@ func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, 
 				return err
 			}
 			if sent >= budget.limit {
-				return memberAuthError("sms_rate_limited")
+				return memberAuthError("member_auth.sms_rate_limited")
 			}
 		}
 		// 事务开头已持有租户的会员认证锁，同一租户的发送按顺序推进 generation。
@@ -240,11 +241,11 @@ func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, 
 		// Never pass the code through generic notification persistence or audit snapshots.
 		rendered, _, err := smsservice.RenderSmsTemplate(template.Content, map[string]string{"code": code})
 		if err != nil {
-			return memberAuthError("invalid_sms_template")
+			return memberAuthError("member_auth.invalid_sms_template")
 		}
 		redacted, _, err := smsservice.RenderSmsTemplate(template.Content, map[string]string{"code": "[REDACTED]"})
 		if err != nil {
-			return memberAuthError("invalid_sms_template")
+			return memberAuthError("member_auth.invalid_sms_template")
 		}
 		prepared = smsservice.SmsPreparedSend{LogID: logID, RequestID: in.RequestID, Provider: channel.Provider, TemplateCode: template.Code, ProviderTemplateID: template.ProviderTemplateId, Signature: template.Signature, Content: rendered, Variables: map[string]string{"code": code}, VariableOrder: smsservice.SmsTemplateVariablesInOrder(template.Content)}
 		return dbmodel.RequireOne(dao.SmsSendLog.Ctx(ctx).TX(tx).Data(do.SmsSendLog{Id: logID, TenantId: tenant, RequestId: smsservice.SystemSmsRequestID("auth", id), TemplateId: template.Id, TemplateCode: template.Code, PhoneMasked: smsservice.MaskSMSPhone(phone), PhoneHash: smsservice.HashSMSPhone(key, phone), TemplateSnapshot: redacted, Variables: gjson.New(map[string]string{"code": "[REDACTED]"}), Provider: channel.Provider, Status: "sending"}).Insert())
@@ -290,7 +291,7 @@ func memberSMSChallengeTx(ctx context.Context, tx gdb.TX, tenant string, id int6
 		return c, err
 	}
 	if c.Id == 0 || c.ExpiresAt == nil || c.ExpiresAt.Before(gtime.Now()) {
-		return c, memberAuthError("sms_code_invalid_or_expired")
+		return c, memberAuthError("member_auth.sms_code_invalid_or_expired")
 	}
 	return c, nil
 }
@@ -301,14 +302,14 @@ func (s *sMemberAuth) SMSVerify(ctx context.Context, in model.MemberSMSVerifyInp
 		return nil, err
 	}
 	if !memberoauth.ValidChallenge(in.Verifier) || len(in.Code) != 6 || strings.Trim(in.Code, "0123456789") != "" {
-		return nil, memberAuthError("sms_code_invalid_or_expired")
+		return nil, memberAuthError("member_auth.sms_code_invalid_or_expired")
 	}
 	if err = memberAuthIPRate(ctx, tenant, "sms-verify-ip", 30, 300); err != nil {
 		return nil, err
 	}
 	key, err := jobpayload.Key(ctx)
 	if err != nil {
-		return nil, memberAuthError("member_auth_unavailable")
+		return nil, memberAuthError("member_auth.member_auth_unavailable")
 	}
 	lookupKey, err := memberIdentityHashKey()
 	if err != nil {
@@ -326,14 +327,14 @@ func (s *sMemberAuth) SMSVerify(ctx context.Context, in model.MemberSMSVerifyInp
 			return err
 		}
 		if !cfg.Enabled {
-			return memberAuthError("sms_login_disabled")
+			return memberAuthError("member_auth.sms_login_disabled")
 		}
 		c, err := memberSMSChallengeTx(ctx, tx, tenant, in.ChallengeID)
 		if err != nil {
 			return err
 		}
 		if c.Status != "active" || c.Attempts >= cfg.MaxAttempts || c.DeliveryStatus == "failed" || c.ConfigVersion != cfg.ConfigVersion || c.KeyVersion != memberoauth.Hash(string(lookupKey)) || !memberoauth.Equal(c.BrowserChallenge, memberoauth.Hash(in.Verifier)) {
-			return memberAuthError("sms_code_invalid_or_expired")
+			return memberAuthError("member_auth.sms_code_invalid_or_expired")
 		}
 		if c.Purpose != "login" {
 			if !Member().matchPortalMemberSession(ctx, tenant, in.Auth.MemberId, in.Auth.SessionId) {
@@ -349,10 +350,10 @@ func (s *sMemberAuth) SMSVerify(ctx context.Context, in model.MemberSMSVerifyInp
 		if !memberoauth.Equal(c.CodeMac, memberSMSMAC(key, c, in.Code)) {
 			// 同一号码每小时输错的次数记在 Redis；Redis 重启清零也无妨，每个验证码本身最多只能输错 MaxAttempts 次。
 			if rateErr := memberAuthRate(ctx, tenant, "sms-verify-failure", c.PhoneHash, memberSMSVerifyFailureLimit, 3600); rateErr != nil {
-				if rateErr.Error() != "auth_rate_limited" {
+				if message, ok := inputerror.Message(rateErr); !ok || message.Key != "member_auth.auth_rate_limited" {
 					return rateErr
 				}
-				failure = memberAuthError("sms_rate_limited")
+				failure = memberAuthError("member_auth.sms_rate_limited")
 				return nil
 			}
 			data := do.TenantMemberSmsChallenge{Attempts: c.Attempts + 1}
@@ -363,7 +364,7 @@ func (s *sMemberAuth) SMSVerify(ctx context.Context, in model.MemberSMSVerifyInp
 			if err := dbmodel.RequireOne(dao.TenantMemberSmsChallenge.Ctx(ctx).TX(tx).Where(do.TenantMemberSmsChallenge{TenantId: tenant, Id: c.Id, Status: "active", Attempts: c.Attempts}).Data(data).Update()); err != nil {
 				return err
 			}
-			failure = memberAuthError("sms_code_invalid_or_expired")
+			failure = memberAuthError("member_auth.sms_code_invalid_or_expired")
 			return nil
 		}
 		var private memberSMSPrivate
@@ -375,11 +376,11 @@ func (s *sMemberAuth) SMSVerify(ctx context.Context, in model.MemberSMSVerifyInp
 			return err
 		}
 		if identity.Id > 0 && identity.Status != "active" {
-			failure = memberAuthError("identity_unavailable")
+			failure = memberAuthError("member_auth.identity_unavailable")
 		} else if c.Purpose == "login" && identity.Id > 0 {
 			member, restored, err = memberLoginMemberTx(ctx, tx, tenant, identity.MemberId)
 			if err != nil {
-				failure = memberAuthError("member_unavailable")
+				failure = memberAuthError("member_auth.member_unavailable")
 			} else {
 				version, err = systemservice.EnsureMemberSessionVersionTx(ctx, tx, tenant, member.Id)
 				if err != nil {
@@ -395,7 +396,7 @@ func (s *sMemberAuth) SMSVerify(ctx context.Context, in model.MemberSMSVerifyInp
 			}
 		} else if c.Purpose == "reauth" {
 			if identity.Id == 0 || identity.MemberId != in.Auth.MemberId {
-				failure = memberAuthError("reauthentication_failed")
+				failure = memberAuthError("member_auth.reauthentication_failed")
 			} else {
 				grant, err := memberIssueOperationTx(ctx, tx, in.Auth, private.Action, "sms", identity.Id, "")
 				if err != nil {
@@ -405,7 +406,7 @@ func (s *sMemberAuth) SMSVerify(ctx context.Context, in model.MemberSMSVerifyInp
 			}
 		} else {
 			if c.Purpose == "login" && !cfg.AllowRegistration {
-				failure = memberAuthError("registration_disabled")
+				failure = memberAuthError("member_auth.registration_disabled")
 			} else {
 				grant, err := memberoauth.Random()
 				if err != nil {

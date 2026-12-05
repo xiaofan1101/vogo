@@ -14,12 +14,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/inputerror"
 	"vogo/internal/security/clientip"
 	"vogo/internal/security/safelog"
 )
@@ -53,12 +52,12 @@ const rateScript = `local n=redis.call('INCR',KEYS[1]);if n==1 then redis.call('
 
 // RequiredError 是“需要验证码但没有提交”的错误（错误码 captcha_required）。
 func RequiredError() error {
-	return gerror.NewCode(gcode.New(consts.CodeCaptchaRequired, "captcha_required", nil), "请输入图形验证码")
+	return inputerror.New(consts.CodeCaptchaRequired, "captcha.required")
 }
 
 // InvalidError 是“验证码错误或已失效”的错误（错误码 captcha_invalid）。
 func InvalidError() error {
-	return gerror.NewCode(gcode.New(consts.CodeCaptchaInvalid, "captcha_invalid", nil), "图形验证码错误或已失效，请重新输入")
+	return inputerror.New(consts.CodeCaptchaInvalid, "captcha.invalid")
 }
 
 // Issue 生成一张验证码。同一 IP 每分钟最多 IssueLimitPerMinute 张，超过时返回限流错误。
@@ -129,13 +128,13 @@ func issueRate(ctx context.Context) error {
 		return unavailableError()
 	}
 	if value.Int() > IssueLimitPerMinute {
-		return gerror.NewCode(gcode.New(consts.CodeTooManyRequests, "", nil), "获取验证码过于频繁，请稍后再试")
+		return inputerror.New(consts.CodeTooManyRequests, "captcha.too_frequent")
 	}
 	return nil
 }
 
 func unavailableError() error {
-	return gerror.NewCode(gcode.New(consts.CodeRedisError, "", nil), "验证码服务暂不可用，请稍后重试")
+	return inputerror.New(consts.CodeRedisError, "captcha.unavailable")
 }
 
 func randomAnswer() (string, error) {

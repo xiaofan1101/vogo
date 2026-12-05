@@ -12,6 +12,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/i18n"
 	"vogo/internal/model/do"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/tenancy"
@@ -53,7 +54,7 @@ func TestOrderPaymentRefreshesTheTenantBrandPostgres(t *testing.T) {
 	// 租户此前保存过的 Logo；当前没有套餐，不生效。
 	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		def, _ := systemconfig.DefinitionFor(systemconfig.BrandLogoKey)
-		return systemconfig.Config().UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{TenantId: tenantID, Key: def.Key, Value: tenantLogo, Name: def.Name, Group: def.Group, Type: string(def.Kind)})
+		return systemconfig.Config().UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{TenantId: tenantID, Key: def.Key, Value: tenantLogo, Name: i18n.Text(i18n.Default, systemconfig.NameKey(def.Key), nil), Group: def.Group, Type: string(def.Kind)})
 	})
 	if err != nil {
 		t.Fatal(err)

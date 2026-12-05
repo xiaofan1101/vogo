@@ -28,7 +28,7 @@ func TestMemberLoginAlertsOnNewDeviceOrLocationPostgres(t *testing.T) {
 		}
 		login := func(device, ip string) error {
 			at := bizctx.WithValues(ctx, bizctx.Values{ClientIP: ip, DeviceID: device})
-			return recordMemberLogin(at, consts.DefaultTenantId, memberID.Int64(), username, true, true, "登录成功")
+			return recordMemberLogin(at, consts.DefaultTenantId, memberID.Int64(), username, true, true, "member.login_succeeded")
 		}
 		alerts := func() (int, error) {
 			return dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{TenantId: consts.DefaultTenantId, Remark: memberSecurityNoticeRemark}).

@@ -69,6 +69,8 @@ export namespace SubscriptionApi {
     packageName: string;
     paidAt: string;
     payMethod: string;
+    /** 支付渠道类型名，后端按界面语言翻译；未支付的订单为空 */
+    payMethodTypeName: string;
     /** 1 待支付、2 已支付、3 已关闭 */
     status: number;
     subject: string;

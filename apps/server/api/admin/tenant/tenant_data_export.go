@@ -5,8 +5,8 @@ import "github.com/gogf/gf/v2/frame/g"
 // TenantDataExportListReq 本租户数据导出记录列表请求
 type TenantDataExportListReq struct {
 	g.Meta   `path:"/list" method:"get" tags:"数据导出" summary:"获取本租户的数据导出记录"`
-	Page     int `json:"page" d:"1" v:"min:1"`
-	PageSize int `json:"pageSize" d:"10" v:"min:1|max:50"`
+	Page     int `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize int `json:"pageSize" d:"10" v:"min:1|max:50#common.page_size_too_small|common.page_size_max_50"`
 }
 
 // TenantDataExportListRes 本租户数据导出记录列表响应
@@ -47,7 +47,7 @@ type TenantDataExportCreateRes struct {
 // TenantDataExportDownloadReq 下载本租户数据导出文件请求
 type TenantDataExportDownloadReq struct {
 	g.Meta `path:"/download" method:"get" tags:"数据导出" summary:"下载本租户数据导出文件" transaction:"service"`
-	Id     string `json:"id" v:"required|max-length:32#导出记录ID不能为空|导出记录ID不能超过32个字符"`
+	Id     string `json:"id" v:"required|max-length:32#backup.export_id_required|backup.export_id_too_long"`
 }
 
 // TenantDataExportDownloadRes 下载本租户数据导出文件响应：文件在本地时直接返回文件内容（没有这个 JSON）；

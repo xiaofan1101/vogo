@@ -4,19 +4,19 @@ import "github.com/gogf/gf/v2/frame/g"
 
 type UpdateProfileReq struct {
 	g.Meta             `path:"/member/profile/update" method:"post" tags:"会员中心" summary:"更新会员资料（邮箱在账号安全里用验证码更换）"`
-	Nickname           string `json:"nickname" v:"max-length:100"`
-	RealName           string `json:"realName" v:"max-length:100"`
+	Nickname           string `json:"nickname" v:"max-length:100#member.nickname_too_long"`
+	RealName           string `json:"realName" v:"max-length:100#member.name_too_long"`
 	AvatarAttachmentId int64  `json:"avatarAttachmentId"`
-	Gender             int    `json:"gender" v:"in:0,1,2"`
-	Birthday           string `json:"birthday" v:"length:0,10"`
+	Gender             int    `json:"gender" v:"in:0,1,2#member.gender_value_invalid"`
+	Birthday           string `json:"birthday" v:"length:0,10#member.birthday_invalid"`
 }
 
 type UpdateProfileRes struct{}
 
 type ChangePasswordReq struct {
 	g.Meta      `path:"/member/password/change" method:"post" tags:"会员中心" summary:"修改会员密码"`
-	OldPassword string `json:"oldPassword" v:"required|max-length:128#原密码不能为空|原密码不能超过128个字符"`
-	NewPassword string `json:"newPassword" v:"required|max-length:128#新密码不能为空|新密码不能超过128个字符"`
+	OldPassword string `json:"oldPassword" v:"required|max-length:128#member.old_password_required|member.old_password_too_long"`
+	NewPassword string `json:"newPassword" v:"required|max-length:128#member.new_password_required|member.new_password_too_long"`
 }
 
 type ChangePasswordRes struct{}
@@ -39,8 +39,8 @@ type CheckinStatusReq struct {
 type CheckinStatusRes = CheckinRes
 
 type PageReq struct {
-	Page     int `json:"page" d:"1" v:"min:1"`
-	PageSize int `json:"pageSize" d:"20" v:"min:1|max:100"`
+	Page     int `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize int `json:"pageSize" d:"20" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
 }
 
 type PointsLogsReq struct {
@@ -105,7 +105,7 @@ type NoticeItem struct {
 
 type NoticeReadReq struct {
 	g.Meta `path:"/member/notices/read" method:"post" tags:"会员中心" summary:"标记会员通知已读"`
-	Ids    []int64 `json:"ids" v:"max-length:100#单次最多标记100条通知" dc:"为空表示全部标记已读"`
+	Ids    []int64 `json:"ids" v:"max-length:100#member.notice_mark_limit" dc:"为空表示全部标记已读"`
 }
 
 type NoticeReadRes struct{}

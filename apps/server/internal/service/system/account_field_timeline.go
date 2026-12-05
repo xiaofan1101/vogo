@@ -3,6 +3,8 @@ package system
 import (
 	"slices"
 	"time"
+
+	"vogo/internal/i18n"
 )
 
 // 账号的字段权限按某一时刻生效的所有角色中最严格的取值合并。有期限的角色到期后退出合并，待生效的角色到点后加入，
@@ -103,7 +105,7 @@ type fieldExcess struct {
 	at    fieldInstant
 }
 
-// fieldExcessMessages 按超出发生的时刻选择提示：此刻、有期限的角色到期后、待生效的角色生效后。
+// fieldExcessMessages 按超出发生的时刻选择提示编码：此刻、有期限的角色到期后、待生效的角色生效后。字段编码作为参数 {field} 代入。
 type fieldExcessMessages struct {
 	now, afterExpiry, afterStart string
 }
@@ -114,11 +116,11 @@ func (e fieldExcess) asError(messages fieldExcessMessages) error {
 	case e.field == "":
 		return nil
 	case e.at.now:
-		return fieldPermissionInputError(messages.now + e.field)
+		return fieldPermissionInputError(messages.now, i18n.Params{"field": e.field})
 	case e.at.justAfter:
-		return fieldPermissionInputError(messages.afterExpiry + e.field)
+		return fieldPermissionInputError(messages.afterExpiry, i18n.Params{"field": e.field})
 	default:
-		return fieldPermissionInputError(messages.afterStart + e.field)
+		return fieldPermissionInputError(messages.afterStart, i18n.Params{"field": e.field})
 	}
 }
 

@@ -1,0 +1,22 @@
+{
+  "employee.account_deleted": "账号已删除，不能调整人员归属",
+  "employee.account_linked_other": "账号已关联其他目录人员，请先确认人员关联",
+  "employee.account_missing_person": "账号缺少人员记录，无法建立关联",
+  "employee.account_not_found": "人员关联的账号不存在",
+  "employee.accounts_conflict": "这两个员工已关联不同的后台账号，请先人工处理账号绑定",
+  "employee.context_missing": "缺少人员管理上下文",
+  "employee.dept_unavailable": "人员所属部门已删除或停用，请先恢复部门",
+  "employee.directory_link_invalid": "目录人员关联无效",
+  "employee.link_same_record": "请选择两个不同的员工记录",
+  "employee.link_unavailable": "员工不存在、已关联或不属于当前租户",
+  "employee.linked_other_account": "该人员已关联其他后台账号",
+  "employee.local_dept_required": "本地人员请选择有效的本地部门",
+  "employee.local_use_binding": "本地人员请通过身份源的账号绑定建立关联",
+  "employee.manage_denied": "没有部门人员管理权限",
+  "employee.params_invalid": "人员或部门参数无效",
+  "employee.primary_dept_invalid": "主部门必须来自员工当前有效的任职关系",
+  "employee.reassign_requires_all": "调整人员归属需要全部部门的数据范围",
+  "employee.record_changed": "员工记录已变化，请刷新后重试",
+  "employee.same_source_link": "同一来源的两个身份不能关联为同一员工",
+  "employee.unassigned_with_dept": "未分配部门不能同时指定部门"
+}

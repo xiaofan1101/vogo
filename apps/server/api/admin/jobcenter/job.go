@@ -3,8 +3,8 @@ package jobcenter
 import "github.com/gogf/gf/v2/frame/g"
 
 type JobDependencyInput struct {
-	JobId     int64  `json:"jobId,string" v:"required#依赖任务 ID 不能为空"`
-	Condition string `json:"condition" v:"required|in:success,failure,completed#依赖条件不能为空|依赖条件不合法"`
+	JobId     int64  `json:"jobId,string" v:"required#job.dependency_job_id_required"`
+	Condition string `json:"condition" v:"required|in:success,failure,completed#job.dependency_condition_required|job.dependency_condition_invalid"`
 }
 
 type JobItem struct {
@@ -28,13 +28,13 @@ type JobItem struct {
 }
 
 type JobListReq struct {
-	Filters string `json:"filters" v:"max-length:8192" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
+	Filters string `json:"filters" v:"max-length:8192#common.filters_too_long" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
 	g.Meta  `path:"/jobs" method:"get" tags:"任务中心" summary:"任务列表"`
 	PageReq
-	Keyword       string `json:"keyword" v:"max-length:100#搜索关键字不能超过100个字符"`
+	Keyword       string `json:"keyword" v:"max-length:100#common.keyword_too_long"`
 	EnvironmentId int64  `json:"environmentId,string"`
-	Status        string `json:"status" v:"in:disabled,enabled"`
-	TriggerType   string `json:"triggerType" v:"in:cron,fixed_interval,fixed_delay,none"`
+	Status        string `json:"status" v:"in:disabled,enabled#common.status_invalid"`
+	TriggerType   string `json:"triggerType" v:"in:cron,fixed_interval,fixed_delay,none#job.schedule_type_invalid"`
 }
 
 type JobListRes struct {
@@ -58,7 +58,7 @@ type JobOptionsRes struct {
 
 type JobDetailReq struct {
 	g.Meta `path:"/jobs/detail" method:"get" tags:"任务中心" summary:"任务详情"`
-	Id     int64 `json:"id,string" v:"required#任务 ID 不能为空"`
+	Id     int64 `json:"id,string" v:"required#job.job_id_required"`
 }
 
 type JobDetailRes struct {
@@ -93,27 +93,27 @@ type JobDetailRes struct {
 type JobSaveReq struct {
 	g.Meta               `path:"/jobs/save" method:"post" tags:"任务中心" summary:"保存任务"`
 	Id                   int64                `json:"id,string"`
-	EnvironmentId        int64                `json:"environmentId,string" v:"required#运行环境 ID 不能为空"`
-	AgentSelector        map[string]string    `json:"agentSelector" v:"max-length:20#Agent 标签选择器不能超过20个键值对" dc:"标签键不能为空且不超过128字节，值不超过512字节"`
+	EnvironmentId        int64                `json:"environmentId,string" v:"required#job.environment_id_required"`
+	AgentSelector        map[string]string    `json:"agentSelector" v:"max-length:20#job.agent_selector_too_many" dc:"标签键不能为空且不超过128字节，值不超过512字节"`
 	DeptId               int64                `json:"deptId,string"`
-	Code                 string               `json:"code" v:"required|length:1,64#任务编码不能为空|任务编码不能超过64个字符"`
-	Name                 string               `json:"name" v:"required|length:1,128#任务名称不能为空|任务名称不能超过128个字符"`
-	Description          string               `json:"description" v:"max-length:2000#任务描述不能超过2000个字符"`
-	TriggerType          string               `json:"triggerType" v:"required|in:cron,fixed_interval,fixed_delay,none#调度类型不能为空|调度类型不合法"`
-	CronExpression       string               `json:"cronExpression" v:"max-length:128#Cron 表达式不能超过128个字符"`
-	Timezone             string               `json:"timezone" d:"Asia/Shanghai" v:"max-length:64#时区不能超过64个字符"`
-	IntervalSeconds      int                  `json:"intervalSeconds" v:"min:0"`
-	MisfirePolicy        string               `json:"misfirePolicy" d:"ignore" v:"in:ignore,fire_once,catch_up"`
-	HandlerType          string               `json:"handlerType" v:"required|in:http,command,shell,python,nodejs,php,powershell#处理器类型不能为空|处理器类型不合法"`
+	Code                 string               `json:"code" v:"required|length:1,64#job.code_required|job.code_too_long"`
+	Name                 string               `json:"name" v:"required|length:1,128#job.name_required|job.name_too_long"`
+	Description          string               `json:"description" v:"max-length:2000#job.description_too_long"`
+	TriggerType          string               `json:"triggerType" v:"required|in:cron,fixed_interval,fixed_delay,none#job.schedule_type_required|job.schedule_type_invalid"`
+	CronExpression       string               `json:"cronExpression" v:"max-length:128#job.cron_expression_too_long"`
+	Timezone             string               `json:"timezone" d:"Asia/Shanghai" v:"max-length:64#job.timezone_too_long"`
+	IntervalSeconds      int                  `json:"intervalSeconds" v:"min:0#job.interval_seconds_negative"`
+	MisfirePolicy        string               `json:"misfirePolicy" d:"ignore" v:"in:ignore,fire_once,catch_up#job.misfire_policy_invalid"`
+	HandlerType          string               `json:"handlerType" v:"required|in:http,command,shell,python,nodejs,php,powershell#job.handler_type_required|job.handler_type_invalid"`
 	HandlerParams        map[string]any       `json:"handlerParams"`
-	RouteStrategy        string               `json:"routeStrategy" d:"inherit" v:"in:inherit,first,last,round_robin,random,consistent_hash,lfu,lru,failover,busyover,sharding_broadcast"`
-	BlockStrategy        string               `json:"blockStrategy" d:"inherit" v:"in:inherit,serial,discard_later,cover_early"`
-	TimeoutSeconds       int                  `json:"timeoutSeconds" v:"min:0|max:604800"`
-	RetryCount           int                  `json:"retryCount" v:"min:0|max:100"`
-	RetryIntervalSeconds int                  `json:"retryIntervalSeconds" v:"min:0|max:86400"`
-	ShardCount           int                  `json:"shardCount" d:"1" v:"min:1|max:1000#分片数不能小于 1|分片数不能超过 1000"`
-	MaxConcurrency       int                  `json:"maxConcurrency" d:"1" v:"min:1|max:100000"`
-	Dependencies         []JobDependencyInput `json:"dependencies" v:"max-length:20#父任务依赖不能超过20个"`
+	RouteStrategy        string               `json:"routeStrategy" d:"inherit" v:"in:inherit,first,last,round_robin,random,consistent_hash,lfu,lru,failover,busyover,sharding_broadcast#job.route_strategy_invalid"`
+	BlockStrategy        string               `json:"blockStrategy" d:"inherit" v:"in:inherit,serial,discard_later,cover_early#job.block_strategy_invalid"`
+	TimeoutSeconds       int                  `json:"timeoutSeconds" v:"min:0|max:604800#job.timeout_seconds_out_of_range|job.timeout_seconds_out_of_range"`
+	RetryCount           int                  `json:"retryCount" v:"min:0|max:100#job.retry_count_out_of_range|job.retry_count_out_of_range"`
+	RetryIntervalSeconds int                  `json:"retryIntervalSeconds" v:"min:0|max:86400#job.retry_interval_out_of_range|job.retry_interval_out_of_range"`
+	ShardCount           int                  `json:"shardCount" d:"1" v:"min:1|max:1000#job.shard_count_too_small|job.shard_count_too_large"`
+	MaxConcurrency       int                  `json:"maxConcurrency" d:"1" v:"min:1|max:100000#job.max_concurrency_out_of_range|job.max_concurrency_out_of_range"`
+	Dependencies         []JobDependencyInput `json:"dependencies" v:"max-length:20#job.dependencies_too_many"`
 	ApiTriggerEnabled    bool                 `json:"apiTriggerEnabled"`
 	Enabled              bool                 `json:"enabled"`
 }
@@ -122,14 +122,14 @@ type JobSaveRes = IdRes
 
 type JobDeleteReq struct {
 	g.Meta `path:"/jobs/delete" method:"post" tags:"任务中心" summary:"删除任务"`
-	Ids    []int64 `json:"ids" v:"required|max-length:100#请选择任务|单次批量操作最多支持100项"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#job.job_select_required|common.batch_limit"`
 }
 
 type JobDeleteRes = EmptyRes
 
 type JobStatusReq struct {
 	g.Meta  `path:"/jobs/status" method:"post" tags:"任务中心" summary:"启停任务"`
-	Ids     []int64 `json:"ids" v:"required|max-length:100#请选择任务|单次批量操作最多支持100项"`
+	Ids     []int64 `json:"ids" v:"required|max-length:100#job.job_select_required|common.batch_limit"`
 	Enabled bool    `json:"enabled"`
 }
 
@@ -137,8 +137,8 @@ type JobStatusRes = EmptyRes
 
 type JobTriggerReq struct {
 	g.Meta    `path:"/jobs/trigger" method:"post" tags:"任务中心" summary:"手动触发任务"`
-	Id        int64          `json:"id,string" v:"required#任务 ID 不能为空"`
-	RequestId string         `json:"requestId" v:"max-length:64#请求幂等键不能超过64个字符"`
+	Id        int64          `json:"id,string" v:"required#job.job_id_required"`
+	RequestId string         `json:"requestId" v:"max-length:64#job.request_id_too_long"`
 	Params    map[string]any `json:"params"`
 }
 

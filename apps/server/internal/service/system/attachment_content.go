@@ -47,7 +47,7 @@ func detectAttachmentContent(name string, head []byte) (string, error) {
 	}
 	mediaType, _, err := mime.ParseMediaType(detected)
 	if err != nil || !slices.Contains(families, mediaType) {
-		return "", inputerror.Invalid("文件内容与扩展名不符")
+		return "", inputerror.Invalid("upload.content_mismatch")
 	}
 	return detected, nil
 }

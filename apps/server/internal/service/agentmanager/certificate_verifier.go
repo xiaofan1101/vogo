@@ -19,7 +19,7 @@ type trustedCertificateRow struct {
 
 func (s *Service) verifyClientCertificate(ctx context.Context, identity agentmodel.Identity, certificate *x509.Certificate) error {
 	if certificate == nil {
-		return publicAuthError("Agent 客户端证书缺失")
+		return publicAuthError("agent.client_certificate_missing")
 	}
 	fingerprint := certificateFingerprint(certificate)
 	row, err := s.loadTrustedCertificate(ctx, identity, fingerprint)
@@ -28,21 +28,21 @@ func (s *Service) verifyClientCertificate(ctx context.Context, identity agentmod
 	}
 	root, _, err := parseCACertificate(row.CertificatePem)
 	if err != nil {
-		return publicAuthError("Agent CA 证书无效")
+		return publicAuthError("agent.agent_ca_invalid")
 	}
 	roots := x509.NewCertPool()
 	roots.AddCert(root)
 	if _, err = certificate.Verify(x509.VerifyOptions{
 		Roots: roots, CurrentTime: time.Now(), KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
 	}); err != nil {
-		return publicAuthError("Agent 客户端证书信任链无效")
+		return publicAuthError("agent.client_certificate_chain_invalid")
 	}
 	return nil
 }
 
 func (s *Service) verifyClientCertificateState(ctx context.Context, identity agentmodel.Identity) error {
 	if strings.TrimSpace(identity.CertificateFingerprint) == "" {
-		return publicAuthError("Agent 客户端证书状态无效")
+		return publicAuthError("agent.client_certificate_status_invalid")
 	}
 	_, err := s.loadTrustedCertificate(ctx, identity, identity.CertificateFingerprint)
 	return err
@@ -74,7 +74,7 @@ func (s *Service) loadTrustedCertificate(ctx context.Context, identity agentmode
 		return row, err
 	}
 	if strings.TrimSpace(row.CertificatePem) == "" {
-		return row, publicAuthError("Agent 客户端证书不存在、已吊销或已过期")
+		return row, publicAuthError("agent.client_certificate_unavailable")
 	}
 	return row, nil
 }

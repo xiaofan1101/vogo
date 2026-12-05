@@ -40,7 +40,7 @@ func (s *sIdentitySource) Preview(ctx context.Context, id int64) (int64, error) 
 }
 func enqueueIdentitySyncTx(ctx context.Context, tx gdb.TX, source entity.AdminIdentitySource, mode string) (int64, error) {
 	if (directory.Config{Kind: source.Kind}).LoginOnly() {
-		return 0, identityError("该协议仅用于登录，不支持组织同步")
+		return 0, identityError("identity.login_only_no_sync")
 	}
 	q := dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: source.TenantId, SourceId: source.Id}).WhereIn("status", []string{"queued", "running"})
 	count, err := q.Count()
@@ -48,7 +48,7 @@ func enqueueIdentitySyncTx(ctx context.Context, tx gdb.TX, source entity.AdminId
 		return 0, err
 	}
 	if count > 0 {
-		return 0, identityError("已有同步任务正在执行")
+		return 0, identityError("identity.sync_running")
 	}
 	id := utility.GenID()
 	err = dbmodel.RequireOne(dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Data(do.AdminIdentitySyncRun{Id: id, TenantId: source.TenantId, SourceId: source.Id, SourceVersion: source.Version, Mode: mode, Status: "queued", ActorId: bizctx.UserID(ctx)}).Insert())
@@ -224,14 +224,14 @@ func applyIdentityRunTx(ctx context.Context, tx gdb.TX, runID int64, scheduled b
 		return err
 	}
 	if run.Id == 0 {
-		return identityError("同步预览不存在或已处理")
+		return identityError("identity.preview_not_found")
 	}
 	source, err := sourceTx(ctx, tx, run.SourceId, true)
 	if err != nil {
 		return err
 	}
 	if source.Status != 1 || source.Version != run.SourceVersion {
-		return identityError("请启用身份源并按最新配置重新预览")
+		return identityError("identity.preview_requires_enabled")
 	}
 	if scheduled {
 		count, err := dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, SourceId: source.Id, SourceVersion: source.Version, Status: "applied"}).Count()
@@ -239,11 +239,11 @@ func applyIdentityRunTx(ctx context.Context, tx gdb.TX, runID int64, scheduled b
 			return err
 		}
 		if count == 0 {
-			return identityError("首次同步或配置变更后，请先人工确认变更预览")
+			return identityError("identity.preview_confirm_required")
 		}
 	}
 	if run.CreatedAt == nil || time.Since(run.CreatedAt.Time) > 10*time.Minute {
-		return identityError("同步预览已过期，请重新生成")
+		return identityError("identity.preview_expired")
 	}
 	// 之后生成的预览已经应用时，这份预览读到的是更早的目录，应用会覆盖较新的结果。
 	newer, err := dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, SourceId: source.Id, Status: "applied"}).
@@ -252,7 +252,7 @@ func applyIdentityRunTx(ctx context.Context, tx gdb.TX, runID int64, scheduled b
 		return err
 	}
 	if newer > 0 {
-		return identityError("已有更新的同步被应用，请重新生成预览")
+		return identityError("identity.preview_superseded")
 	}
 	cfg, err := sourceConfig(ctx, source)
 	if err != nil {
@@ -268,7 +268,7 @@ func applyIdentityRunTx(ctx context.Context, tx gdb.TX, runID int64, scheduled b
 	}
 	_, revoked, active := buildIdentityPlan(snap, users, orgs, cfg)
 	if scheduled && (len(snap.Users) == 0 || active > 0 && revoked*100 > active*source.MaxRevokePercent) {
-		return identityError("撤销数量超过阈值，请检查目录权限后人工确认同步预览")
+		return identityError("identity.revoke_threshold_exceeded")
 	}
 	var orgMap map[string]int64
 	if cfg.Organization.Mapped() {
@@ -335,7 +335,7 @@ func applyIdentityDepartmentsTx(ctx context.Context, tx gdb.TX, source *entity.A
 		return nil, err
 	}
 	if rootCount != 1 {
-		return nil, identityError("身份源根部门已删除，请先恢复")
+		return nil, identityError("identity.root_dept_deleted")
 	}
 	if err := dbmodel.RequireOne(dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: tenant, Id: source.RootDeptId, IdentitySourceId: source.Id}).Data(do.AdminDept{Name: source.Name, UpdatedBy: actor}).Update()); err != nil {
 		return nil, err

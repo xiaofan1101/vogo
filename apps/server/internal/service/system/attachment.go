@@ -22,7 +22,6 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gfile"
@@ -461,7 +460,7 @@ func (s *sAttachment) Delete(ctx context.Context, ids []int64) error {
 // DeleteGeneratedForTenant 幂等删除系统生成附件，供已完成租户校验的内部任务清理使用。
 func (s *sAttachment) DeleteGeneratedForTenant(ctx context.Context, tenantId string, ids []int64) error {
 	if strings.TrimSpace(tenantId) == "" {
-		return gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "租户上下文不能为空")
+		return inputerror.New(consts.CodeParamMissing, "attachment.tenant_context_required")
 	}
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		return deleteAttachmentsTx(ctx, tx, tenantId, systemAttachmentDeleterID, ids)
@@ -473,7 +472,7 @@ func (s *sAttachment) DeleteGeneratedForTenant(ctx context.Context, tenantId str
 // 仍有记录引用（其他会员头像、图库、合同、发票等）或附件已不存在时返回错误、不删除。
 func (s *sAttachment) SoftDeleteUnreferencedForTenant(ctx context.Context, tenantId string, id int64) error {
 	if strings.TrimSpace(tenantId) == "" {
-		return gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "租户上下文不能为空")
+		return inputerror.New(consts.CodeParamMissing, "attachment.tenant_context_required")
 	}
 	ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: tenantId})
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -614,7 +613,7 @@ func (s *sAttachment) Upload(ctx context.Context, input *model.AttachmentUploadI
 // StoreGeneratedCSV 将服务端生成的 CSV 保存到统一附件存储，避免把大文件写进业务表。
 func (s *sAttachment) StoreGeneratedCSV(ctx context.Context, download *CSVDownload, size int64, fileName string) (int64, error) {
 	if download == nil || size < 0 || strings.TrimSpace(fileName) == "" {
-		return 0, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "导出文件无效")
+		return 0, inputerror.New(consts.CodeParamInvalid, "export.file_invalid")
 	}
 	source := attachmentUploadSource{
 		name: fileName, size: size, mimeType: "text/csv; charset=utf-8", generatedByServer: true,
@@ -630,7 +629,7 @@ func (s *sAttachment) storeAttachmentSource(ctx context.Context, source attachme
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
 	if strings.TrimSpace(tenantId) == "" || source.open == nil || source.size < 0 {
-		return 0, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "附件存储参数无效")
+		return 0, inputerror.New(consts.CodeParamInvalid, "attachment.storage_params_invalid")
 	}
 	if err := tenantruntime.Service().EnsureQuotaAvailable(ctx, tenantId, "max_storage", bytesToMegabytes(source.size)); err != nil {
 		return 0, err
@@ -728,7 +727,7 @@ func newStoredAttachmentRow(tenantId string, id, userId, storageConfigId int64, 
 }
 
 // errAttachmentUploadReclaimed 表示上传耗时过长，上传中的记录已被清理任务当作中断领走（对象可能已删除）。
-var errAttachmentUploadReclaimed = inputerror.Invalid("上传耗时过长已被中断，请重新上传")
+var errAttachmentUploadReclaimed = inputerror.Invalid("upload.reclaimed")
 
 // finalizeAttachmentUploadTx 登记上传完成的附件，并把上传中的记录标为完成。先锁住并核对记录仍是上传中，
 // 已被清理任务领走时本次上传作废，不登记指向已删除对象的附件。
@@ -772,7 +771,7 @@ func markAttachmentCompensationPending(ctx context.Context, tenantId string, que
 
 func validateAttachmentUploadRequest(input *model.AttachmentUploadInput) error {
 	if input == nil || input.File == nil {
-		return gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "请选择要上传的文件")
+		return inputerror.New(consts.CodeParamMissing, "upload.file_required")
 	}
 	return nil
 }
@@ -781,7 +780,7 @@ func validateAttachmentUploadRequest(input *model.AttachmentUploadInput) error {
 func (s *sAttachment) SignUrl(ctx context.Context, id int64, disposition string) (*model.AttachmentSignURLOutput, error) {
 	tenantId := bizctx.TenantID(ctx)
 	if tenantId == "" {
-		return nil, gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "租户上下文不能为空")
+		return nil, inputerror.New(consts.CodeParamMissing, "attachment.tenant_context_required")
 	}
 	var target attachmentSignTarget
 	if err := withAttachmentTenantTransaction(ctx, tenantId, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
@@ -798,7 +797,7 @@ func (s *sAttachment) SignUrl(ctx context.Context, id int64, disposition string)
 // SignUrlForTenant 获取指定租户附件的临时访问地址，供已完成租户校验的内部服务使用。
 func (s *sAttachment) SignUrlForTenant(ctx context.Context, tenantId string, id int64) (*model.AttachmentSignURLOutput, error) {
 	if strings.TrimSpace(tenantId) == "" {
-		return nil, gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "租户上下文不能为空")
+		return nil, inputerror.New(consts.CodeParamMissing, "attachment.tenant_context_required")
 	}
 	var target attachmentSignTarget
 	if err := withAttachmentTenantTransaction(ctx, tenantId, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
@@ -814,7 +813,7 @@ func (s *sAttachment) SignUrlForTenant(ctx context.Context, tenantId string, id 
 // OpenForTenant 打开指定租户附件内容，供已完成业务授权校验的内部下载接口流式返回。
 func (s *sAttachment) OpenForTenant(ctx context.Context, tenantId string, id int64) (*attachmentReadStream, error) {
 	if strings.TrimSpace(tenantId) == "" || id <= 0 {
-		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "附件参数无效")
+		return nil, inputerror.New(consts.CodeParamInvalid, "attachment.params_invalid")
 	}
 	var target attachmentSignTarget
 	if err := withAttachmentTenantTransaction(ctx, tenantId, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
@@ -880,7 +879,7 @@ func (s *sAttachment) openAttachmentTarget(ctx context.Context, tenantId string,
 // 附件与 locator 在同一个短事务内加载，云凭据在事务提交后按驱动解析一次。
 func (s *sAttachment) SignURLsForTenant(ctx context.Context, tenantId string, ids []int64) (map[int64]*model.AttachmentSignURLOutput, error) {
 	if strings.TrimSpace(tenantId) == "" {
-		return nil, gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "租户上下文不能为空")
+		return nil, inputerror.New(consts.CodeParamMissing, "attachment.tenant_context_required")
 	}
 	ids = positiveUniqueAttachmentIDs(ids)
 	if len(ids) == 0 {
@@ -925,7 +924,7 @@ func (s *sAttachment) loadAttachmentSignTargetTx(ctx context.Context, tx gdb.TX,
 		return attachmentSignTarget{}, err
 	}
 	if len(targets) == 0 {
-		return attachmentSignTarget{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "附件不存在")
+		return attachmentSignTarget{}, inputerror.New(consts.CodeParamInvalid, "attachment.not_found")
 	}
 	return targets[0], nil
 }
@@ -1036,7 +1035,7 @@ func signAttachmentSignTargets(ctx context.Context, tenantId string, targets []a
 				signedURL, err = buildAttachmentPresignedURLFromLocator(target.Locator, resolution.Credentials, attachmentResponseQuery(target), expires, now)
 			}
 		default:
-			err = gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "未知的存储驱动")
+			err = inputerror.New(consts.CodeParamInvalid, "storage.driver_unknown")
 		}
 		if err != nil {
 			if firstErr == nil {
@@ -1075,7 +1074,7 @@ func attachmentDriverFor(config storageConfig) (attachmentStorageDriver, error) 
 	case "oss":
 		return ossAttachmentStorage{config: config}, nil
 	default:
-		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "未知的存储驱动")
+		return nil, inputerror.New(consts.CodeParamInvalid, "storage.driver_unknown")
 	}
 }
 
@@ -1136,7 +1135,7 @@ func (s localAttachmentStorage) Plan(ctx context.Context, tenantId string, attac
 		return nil, AttachmentObjectLocator{}, err
 	}
 	if filepath.Dir(canonicalRoot) == canonicalRoot {
-		return nil, AttachmentObjectLocator{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "本地附件存储目录不能是文件系统根目录")
+		return nil, AttachmentObjectLocator{}, inputerror.New(consts.CodeParamInvalid, "storage.local_root_forbidden")
 	}
 	dateDir := time.Now().Format("20060102")
 	dstDir := gfile.Join(canonicalRoot, tenantId, dateDir)
@@ -1214,7 +1213,7 @@ func saveAttachmentSource(source attachmentUploadSource, destinationPath string)
 		return gerror.Wrap(err, "保存本地附件失败")
 	}
 	if written != source.size {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "上传文件大小不一致")
+		return inputerror.New(consts.CodeParamInvalid, "upload.size_mismatch")
 	}
 	if err = destination.Close(); err != nil {
 		return gerror.Wrap(err, "关闭本地附件失败")
@@ -1235,7 +1234,7 @@ func (s s3AttachmentStorage) Plan(ctx context.Context, tenantId string, attachme
 	}
 	endpoint, bucket, region := s.config.Endpoint, s.config.Bucket, s.config.Region
 	if endpoint == "" || bucket == "" {
-		return nil, AttachmentObjectLocator{}, gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "对象存储配置不完整")
+		return nil, AttachmentObjectLocator{}, inputerror.New(consts.CodeParamMissing, "storage.object_config_incomplete")
 	}
 	if _, err := credentialsForStorage(ctx, s.config); err != nil {
 		return nil, AttachmentObjectLocator{}, err
@@ -1294,7 +1293,7 @@ func (s ossAttachmentStorage) Plan(ctx context.Context, tenantId string, attachm
 	}
 	endpoint, bucket := s.config.Endpoint, s.config.Bucket
 	if endpoint == "" || bucket == "" {
-		return nil, AttachmentObjectLocator{}, gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "OSS 配置不完整")
+		return nil, AttachmentObjectLocator{}, inputerror.New(consts.CodeParamMissing, "storage.oss_config_incomplete")
 	}
 	if _, err := credentialsForStorage(ctx, s.config); err != nil {
 		return nil, AttachmentObjectLocator{}, err
@@ -1366,7 +1365,7 @@ func newAttachmentObjectPutRequest(ctx context.Context, locator AttachmentObject
 // maxSingleObjectPutBytes 是 S3、OSS 单次 PUT 允许的最大对象，这里不做分片上传。
 const maxSingleObjectPutBytes int64 = 5 << 30
 
-var errObjectExceedsSinglePut = gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "对象存储单个文件最大 5 GB")
+var errObjectExceedsSinglePut = inputerror.New(consts.CodeParamInvalid, "storage.object_too_large")
 
 func planRemoteUploadObject(ctx context.Context, tenantId string, attachmentId int64, source attachmentUploadSource, driver string) (*storedAttachmentObject, error) {
 	if err := validateAttachmentTenantSegment(tenantId); err != nil {
@@ -1430,7 +1429,7 @@ func stageAttachmentUpload(source attachmentUploadSource) (*os.File, string, fun
 	}
 	if written != source.size {
 		cleanupOnError()
-		return nil, "", nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "上传文件大小不一致")
+		return nil, "", nil, inputerror.New(consts.CodeParamInvalid, "upload.size_mismatch")
 	}
 	if _, err := staged.Seek(0, io.SeekStart); err != nil {
 		cleanupOnError()
@@ -1446,7 +1445,7 @@ func stageAttachmentUpload(source attachmentUploadSource) (*os.File, string, fun
 func validateAttachmentTenantSegment(tenantId string) error {
 	tenantId = strings.TrimSpace(tenantId)
 	if tenantId == "" || tenantId == "." || tenantId == ".." || filepath.IsAbs(tenantId) || !attachmentTenantSegmentPattern.MatchString(tenantId) {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "租户标识不能用于附件存储路径")
+		return inputerror.New(consts.CodeParamInvalid, "attachment.tenant_path_invalid")
 	}
 	return nil
 }
@@ -1496,7 +1495,7 @@ func buildS3PresignedGetURLWithResponse(endpoint, bucket, key, region, accessKey
 	sessionToken = strings.TrimSpace(sessionToken)
 	key = strings.TrimLeft(strings.TrimSpace(key), "/")
 	if endpoint == "" || bucket == "" || key == "" || region == "" || accessKey == "" || secretKey == "" {
-		return "", gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "对象存储签名配置不完整")
+		return "", inputerror.New(consts.CodeParamMissing, "storage.object_sign_config_incomplete")
 	}
 	expires = normalizeAttachmentSignExpires(expires)
 	targetURL := fmt.Sprintf("%s/%s/%s", endpoint, bucket, EscapeObjectKey(key))
@@ -1556,7 +1555,7 @@ func buildOssPresignedGetURLWithResponse(endpoint, bucket, key, accessKey, secre
 	secretKey = strings.TrimSpace(secretKey)
 	key = strings.TrimLeft(strings.TrimSpace(key), "/")
 	if endpoint == "" || bucket == "" || key == "" || accessKey == "" || secretKey == "" {
-		return "", gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "OSS 签名配置不完整")
+		return "", inputerror.New(consts.CodeParamMissing, "storage.oss_sign_config_incomplete")
 	}
 	expiresAt := now.UTC().Unix() + normalizeAttachmentSignExpires(expires)
 	resource := fmt.Sprintf("/%s/%s", bucket, key)
@@ -1692,14 +1691,14 @@ var attachmentStorageStatusPattern = regexp.MustCompile(`删除失败: (\d{3})\b
 
 func deleteLocalAttachmentObject(path, uploadRoot string) error {
 	if strings.TrimSpace(uploadRoot) == "" {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "本地附件存储目录不能为空")
+		return inputerror.New(consts.CodeParamInvalid, "storage.local_path_required")
 	}
 	rootPath, err := canonicalAttachmentPath(uploadRoot)
 	if err != nil {
 		return gerror.Wrap(err, "解析本地附件存储目录失败")
 	}
 	if filepath.Dir(rootPath) == rootPath {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "本地附件存储目录不能是文件系统根目录")
+		return inputerror.New(consts.CodeParamInvalid, "storage.local_root_forbidden")
 	}
 	targetPath, err := canonicalAttachmentPath(path)
 	if err != nil {
@@ -1710,7 +1709,7 @@ func deleteLocalAttachmentObject(path, uploadRoot string) error {
 		return gerror.Wrap(err, "校验本地附件路径失败")
 	}
 	if relativePath == "." || relativePath == ".." || strings.HasPrefix(relativePath, ".."+string(filepath.Separator)) {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "本地附件路径超出存储目录")
+		return inputerror.New(consts.CodeParamInvalid, "attachment.local_path_outside_root")
 	}
 	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 		return gerror.Wrap(err, "删除本地附件失败")
@@ -1724,7 +1723,7 @@ func deleteLocalAttachmentObject(path, uploadRoot string) error {
 func canonicalAttachmentPath(path string) (string, error) {
 	trimmedPath := strings.TrimSpace(path)
 	if trimmedPath == "" {
-		return "", gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "本地附件路径不能为空")
+		return "", inputerror.New(consts.CodeParamInvalid, "attachment.local_path_required")
 	}
 	absolutePath, err := filepath.Abs(filepath.Clean(trimmedPath))
 	if err != nil {
@@ -1802,7 +1801,7 @@ func executeOssDelete(ctx context.Context, endpoint, bucket, key, accessKey, sec
 
 func ValidateRemoteDeleteTarget(endpoint, bucket, key string) error {
 	if strings.TrimSpace(endpoint) == "" || strings.TrimSpace(bucket) == "" || strings.TrimSpace(key) == "" {
-		return gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "对象存储删除配置不完整")
+		return inputerror.New(consts.CodeParamMissing, "storage.object_delete_config_incomplete")
 	}
 	return nil
 }
@@ -1850,7 +1849,7 @@ func validateUploadSize(size, maxSizeMb int64) error {
 	if maxSizeMb <= 0 || size <= maxSizeMb*1048576 {
 		return nil
 	}
-	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "文件大小超过限制")
+	return inputerror.New(consts.CodeParamInvalid, "upload.too_large")
 }
 
 func validateUploadExtension(filename string, allowed []string) error {
@@ -1863,7 +1862,7 @@ func validateUploadExtension(filename string, allowed []string) error {
 			return nil
 		}
 	}
-	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "文件类型不允许上传")
+	return inputerror.New(consts.CodeParamInvalid, "upload.type_not_allowed")
 }
 
 // checkPlannedUploadSize 按租户的上传大小上限检查文件；迁移已有附件沿用原文件，系统生成的文件（例如导出）

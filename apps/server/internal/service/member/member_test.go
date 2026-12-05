@@ -14,6 +14,7 @@ import (
 	"github.com/lib/pq"
 
 	"vogo/internal/consts"
+	"vogo/internal/inputerror"
 	membermenu "vogo/internal/service/member/menuaccess"
 	"vogo/internal/testutil/sourcecheck"
 	"vogo/internal/testutil/uploadtest"
@@ -221,29 +222,34 @@ func TestPortalLoginAuditMessageOnlyKeepsSafeBusinessErrors(t *testing.T) {
 	}{
 		{
 			name: "safe password error",
-			err:  gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "账号或密码错误"),
-			want: "账号或密码错误",
+			err:  inputerror.New(consts.CodePasswordWrong, portalLoginFailureKey),
+			want: portalLoginFailureKey,
+		},
+		{
+			name: "uncoded password error",
+			err:  gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "password=database-secret"),
+			want: "member.login_failed",
 		},
 		{
 			name: "internal database error",
 			err:  errors.New("dial database.internal password=database-secret"),
-			want: "登录失败",
+			want: "member.login_failed",
 		},
 		{
 			name: "coded database error",
 			err:  gerror.NewCode(gcode.New(consts.CodeDbError, "", nil), "password=database-secret"),
-			want: "登录失败",
+			want: "member.login_failed",
 		},
 		{
 			name: "unrelated parameter error",
 			err:  gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "password=database-secret"),
-			want: "登录失败",
+			want: "member.login_failed",
 		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			if got := portalLoginAuditMessage(test.err); got != test.want {
-				t.Fatalf("portalLoginAuditMessage() = %q, want %q", got, test.want)
+			if got := portalLoginAuditKey(test.err); got != test.want {
+				t.Fatalf("portalLoginAuditKey() = %q, want %q", got, test.want)
 			}
 		})
 	}
@@ -292,16 +298,22 @@ func TestNormalizeMemberNoticeTarget(t *testing.T) {
 }
 
 func TestAddNonnegativeMemberAmountRejectsUnderflowAndOverflow(t *testing.T) {
-	if got, err := addNonnegativeMemberAmount(100, -40, "会员余额"); err != nil || got != 60 {
+	if got, err := addNonnegativeMemberAmount(100, -40, memberBalanceKeys); err != nil || got != 60 {
 		t.Fatalf("valid member amount change=(%d,%v)", got, err)
 	}
-	if _, err := addNonnegativeMemberAmount(10, -11, "会员余额"); err == nil {
+	if _, err := addNonnegativeMemberAmount(10, -11, memberBalanceKeys); err == nil {
 		t.Fatal("member amount must not become negative")
 	}
-	if _, err := addNonnegativeMemberAmount(math.MaxInt64, 1, "会员余额"); err == nil {
+	if _, err := addNonnegativeMemberAmount(math.MaxInt64, 1, memberBalanceKeys); err == nil {
 		t.Fatal("member amount overflow must be rejected")
 	}
-	if _, err := addNonnegativeMemberAmount(0, math.MinInt64, "会员余额"); err == nil {
+	if _, err := addNonnegativeMemberAmount(0, math.MinInt64, memberBalanceKeys); err == nil {
 		t.Fatal("minimum int64 debit must be rejected without wrapping")
 	}
+}
+
+// hasErrorKey 判断报错是否是按指定编码创建的。
+func hasErrorKey(err error, key string) bool {
+	message, ok := inputerror.Message(err)
+	return ok && message.Key == key
 }

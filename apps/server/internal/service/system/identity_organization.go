@@ -27,7 +27,7 @@ func requireOrganizationManager(ctx context.Context, tx gdb.TX) error {
 		return err
 	}
 	if scope.Scope != DataScopeAll {
-		return identityError("组织映射需要全部部门的数据范围")
+		return identityError("identity.org_mapping_requires_full_scope")
 	}
 	return nil
 }
@@ -58,16 +58,16 @@ func validateOrganizationTx(ctx context.Context, tx gdb.TX, sourceID int64, cfg 
 	}
 	root, ok := byID[cfg.Organization.RootDeptID]
 	if !ok || root.Status != 1 {
-		return identityError("目标组织根部门不存在或已停用")
+		return identityError("identity.target_root_unavailable")
 	}
 	if root.IdentitySourceId == sourceID {
-		return identityError("辅助来源不能映射到自己维护的组织，请选择其他主来源或本地组织")
+		return identityError("identity.secondary_maps_to_self")
 	}
 	prefix := fmt.Sprintf("%s%d/", root.TreePath, root.Id)
 	for _, id := range ids {
 		d, ok := byID[id]
 		if !ok || d.Status != 1 || d.IdentitySourceId != root.IdentitySourceId || (id != root.Id && !strings.HasPrefix(d.TreePath, prefix)) {
-			return identityError("映射部门必须属于同一有效目标组织及其主来源")
+			return identityError("identity.mapped_dept_outside_target")
 		}
 	}
 	return nil
@@ -84,7 +84,7 @@ func applyMappedOrganizationTx(ctx context.Context, tx gdb.TX, source *entity.Ad
 			return nil, err
 		}
 		if n > 0 {
-			return nil, identityError("原组织仍被其他来源映射，请先调整依赖后再切换")
+			return nil, identityError("identity.org_still_mapped")
 		}
 	}
 	configured := map[string]int64{}

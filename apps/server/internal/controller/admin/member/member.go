@@ -3,11 +3,9 @@ package member
 import (
 	"context"
 
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
-
 	v1 "vogo/api/admin/member"
 	"vogo/internal/consts"
+	"vogo/internal/inputerror"
 	memberservice "vogo/internal/service/member"
 )
 
@@ -57,7 +55,7 @@ func (c *cMember) ResetMfa(ctx context.Context, req *v1.TenantMemberResetMfaReq)
 
 func (c *cMember) ImportCSV(ctx context.Context, req *v1.TenantMemberCSVImportReq) (*v1.TenantMemberCSVImportRes, error) {
 	if req.File == nil {
-		return nil, gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "请选择 CSV 文件")
+		return nil, inputerror.New(consts.CodeParamMissing, "member.csv_file_required")
 	}
 	file, err := req.File.Open()
 	if err != nil {

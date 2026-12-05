@@ -2,8 +2,8 @@ package flowcenter
 
 import (
 	"context"
-	"fmt"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -14,6 +14,8 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	fm "vogo/internal/model/flowcenter"
@@ -144,14 +146,14 @@ func (s *Service) Health(ctx context.Context, q fm.Query) (issues []fm.Issue, to
 					e = validateConfig(c)
 				}
 				if e != nil {
-					issues = append(issues, fm.Issue{ID: strconv.FormatInt(d.Id, 10), Name: d.Name, Kind: "definition", Message: e.Error()})
+					issues = append(issues, fm.Issue{ID: strconv.FormatInt(d.Id, 10), Name: d.Name, Kind: "definition", Message: issueMessage(ctx, e)})
 					continue
 				}
 				if d.Enabled && d.PublishedVersionId == 0 {
-					issues = append(issues, fm.Issue{ID: strconv.FormatInt(d.Id, 10), Name: d.Name, Kind: "unpublished", Message: "启用的流程尚未发布"})
+					issues = append(issues, fm.Issue{ID: strconv.FormatInt(d.Id, 10), Name: d.Name, Kind: "unpublished", Message: i18n.T(ctx, "flow.issue_unpublished", nil)})
 				}
 				if e := validateReferences(ctx, tx, c, nil); e != nil {
-					issues = append(issues, fm.Issue{ID: strconv.FormatInt(d.Id, 10), Name: d.Name, Kind: "assignee", Message: "配置引用了已失效的用户或角色"})
+					issues = append(issues, fm.Issue{ID: strconv.FormatInt(d.Id, 10), Name: d.Name, Kind: "assignee", Message: i18n.T(ctx, "flow.issue_assignee_reference_invalid", nil)})
 				}
 			}
 			return nil
@@ -179,31 +181,40 @@ func (s *Service) Health(ctx context.Context, q fm.Query) (issues []fm.Issue, to
 			if e != nil {
 				return e
 			}
-			reason := ""
+			var reasons []string
 			if i.Status == "blocked" {
-				reason = "节点没有有效处理人，修正配置中的账号状态后重试或终止"
+				reasons = append(reasons, i18n.T(ctx, "flow.issue_blocked", nil))
 			} else if pending == 0 {
-				reason = "运行中的流程没有待办任务"
+				reasons = append(reasons, i18n.T(ctx, "flow.issue_no_pending", nil))
 			}
 			late, e := dao.FlowTask.Ctx(ctx).TX(tx).Where(do.FlowTask{TenantId: tenant, InstanceId: i.Id, Status: "pending", Kind: "approval"}).WhereLT("due_at", gtime.Now()).Count()
 			if e != nil {
 				return e
 			}
 			if late > 0 {
-				reason += fmt.Sprintf("；%d个任务已超时", late)
+				reasons = append(reasons, i18n.T(ctx, "flow.issue_overdue", i18n.Params{"count": late}))
 			}
 			invalidUsers, e := dao.FlowTask.Ctx(ctx).TX(tx).As("t").Where("t.tenant_id", tenant).Where("t.instance_id", i.Id).Where("t.status", "pending").Where(`NOT EXISTS(SELECT 1 FROM admin_user u WHERE u.tenant_id=t.tenant_id AND u.id=t.assignee_id AND u.deleted_at IS NULL AND u.status=1 AND (u.valid_from IS NULL OR u.valid_from<=NOW()) AND (u.valid_until IS NULL OR u.valid_until>=NOW()))`).Count()
 			if e != nil {
 				return e
 			}
 			if invalidUsers > 0 {
-				reason += "；处理人账号已失效，可转交前联系管理员恢复账号或终止流程"
+				reasons = append(reasons, i18n.T(ctx, "flow.issue_assignee_inactive", nil))
 			}
-			if reason != "" {
-				issues = append(issues, fm.Issue{ID: strconv.FormatInt(i.Id, 10), Name: i.Title, Kind: "runtime", Message: reason})
+			if len(reasons) > 0 {
+				issues = append(issues, fm.Issue{ID: strconv.FormatInt(i.Id, 10), Name: i.Title, Kind: "runtime",
+					Message: strings.Join(reasons, i18n.T(ctx, "flow.issue_separator", nil))})
 			}
 		}
 		return nil
 	})
 	return
+}
+
+// issueMessage 是健康检查里定义问题的说明：按编码创建的校验报错按请求语言渲染，其余（配置解析失败）原样显示。
+func issueMessage(ctx context.Context, err error) string {
+	if message, ok := inputerror.Message(err); ok {
+		return i18n.Render(ctx, message)
+	}
+	return err.Error()
 }

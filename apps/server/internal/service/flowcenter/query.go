@@ -116,7 +116,7 @@ func (s *Service) Instances(ctx context.Context, q fm.Query) (items []fm.Instanc
 			if p.value != "" {
 				t := gtime.New(p.value)
 				if t == nil || t.IsZero() {
-					return invalid("日期时间格式无效")
+					return invalid("flow.datetime_invalid")
 				}
 				m = m.Where("i.created_at "+p.op+" ?", t)
 			}
@@ -193,7 +193,7 @@ func (s *Service) Detail(ctx context.Context, id int64, pages ...fm.DetailPages)
 			eventPage = 1
 		}
 		if taskPage > 1000000 || eventPage > 1000000 {
-			return invalid("分页范围无效")
+			return invalid("flow.page_out_of_range")
 		}
 		taskQuery := dao.FlowTask.Ctx(ctx).TX(tx).Where(do.FlowTask{TenantId: bizctx.TenantID(ctx), InstanceId: id})
 		out.TaskTotal, e = taskQuery.Count()
@@ -262,10 +262,10 @@ func (s *Service) SaveDelegation(ctx context.Context, in fm.Delegation) error {
 	start, e1 := time.Parse(time.RFC3339, in.StartsAt)
 	end, e2 := time.Parse(time.RFC3339, in.EndsAt)
 	if e1 != nil || e2 != nil || !end.After(start) || end.Sub(start) > 366*24*time.Hour {
-		return invalid("委托时间范围无效或超过一年")
+		return invalid("flow.delegation_range_invalid")
 	}
 	if in.DelegateID == bizctx.UserID(ctx) {
-		return invalid("不能委托给自己")
+		return invalid("flow.delegate_self")
 	}
 	return transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		if _, e := userTx(ctx, tx, in.DelegateID, true); e != nil {

@@ -1,10 +1,11 @@
 package channel
 
 import (
-	"errors"
 	"regexp"
 	"strings"
 
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/notification"
 )
@@ -71,33 +72,33 @@ func SMSCredentialsComplete(in model.NotificationChannelInput) bool {
 	return false
 }
 
-// validateSMSChannel 校验短信渠道配置；发送前也会对已保存的配置再校验一次。
+// validateSMSChannel 校验短信渠道配置；发送前也会对已保存的配置再校验一次。报错是按编码创建的输入错误，可原样返回。
 func validateSMSChannel(in model.NotificationChannelInput) error {
 	if strings.ContainsAny(in.AccessKeySecret, "\r\n\t ") {
-		return errors.New("短信服务商密钥格式无效")
+		return inputerror.Invalid("notification.sms_secret_invalid")
 	}
 	switch in.Provider {
 	case SMSProviderHTTP:
 		return notification.ValidateHTTPSAddress(in.Endpoint)
 	case SMSProviderAliyun:
 		if !cloudAccessKeyIDPattern.MatchString(in.AccessKeyId) {
-			return errors.New("请填写有效的阿里云 AccessKey ID")
+			return inputerror.Invalid("notification.aliyun_access_key_invalid")
 		}
 		if len(in.ApiHost) > 255 || !aliyunSMSHostPattern.MatchString(in.ApiHost) {
-			return errors.New("阿里云短信接入地址必须是 aliyuncs.com 下的域名，例如 " + AliyunSMSDefaultHost)
+			return inputerror.Invalid("notification.aliyun_host_invalid", i18n.Params{"example": AliyunSMSDefaultHost})
 		}
 	case SMSProviderTencent:
 		if !cloudAccessKeyIDPattern.MatchString(in.AccessKeyId) {
-			return errors.New("请填写有效的腾讯云 SecretId")
+			return inputerror.Invalid("notification.tencent_secret_id_invalid")
 		}
 		if !tencentSDKAppIDPattern.MatchString(in.SdkAppId) {
-			return errors.New("请填写有效的腾讯云短信应用 SdkAppId")
+			return inputerror.Invalid("notification.tencent_sdk_app_id_invalid")
 		}
 		if !tencentRegionPattern.MatchString(in.Region) {
-			return errors.New("请填写有效的腾讯云地域，例如 " + TencentSMSDefaultRegion)
+			return inputerror.Invalid("notification.tencent_region_invalid", i18n.Params{"example": TencentSMSDefaultRegion})
 		}
 	default:
-		return errors.New("请选择短信服务商")
+		return inputerror.Invalid("notification.sms_provider_required")
 	}
 	return nil
 }

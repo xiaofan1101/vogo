@@ -1,0 +1,13 @@
+{
+  "validation.body_too_large": "请求内容超过 {max} MB 上限",
+  "validation.form_param_invalid": "表单参数 {name} 写法无效，数组参数请放在 JSON 请求体中",
+  "validation.param_duplicate": "参数 {first} 与 {second} 重复",
+  "validation.param_in_query_and_body": "参数 {name} 不能同时出现在查询参数和请求体中",
+  "validation.phone_length": "手机号长度必须为6到32位",
+  "validation.query_invalid": "查询参数格式无效",
+  "validation.query_param_duplicate": "查询参数 {name} 重复，数组参数请放在 JSON 请求体中",
+  "validation.query_param_invalid": "查询参数 {name} 写法无效，数组参数请放在 JSON 请求体中",
+  "validation.role_permissions_incomplete": "请提交完整的四类权限配置",
+  "validation.role_versions_required": "请先读取角色及目录版本",
+  "validation.url_path_header_unsupported": "不支持 X-Url-Path 请求头"
+}

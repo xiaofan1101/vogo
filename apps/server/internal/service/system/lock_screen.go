@@ -2,18 +2,16 @@ package system
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -64,7 +62,7 @@ func (s *sLockScreen) storedPreferences(ctx context.Context) (lockScreenStored, 
 			Scan(&row)
 	}); err != nil {
 		if dbmodel.IsNoRows(err) {
-			return lockScreenStored{}, gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
+			return lockScreenStored{}, inputerror.New(consts.CodeUserNotFound, "user.not_found")
 		}
 		return lockScreenStored{}, err
 	}
@@ -171,9 +169,9 @@ func (s *sLockScreen) SavePreferences(ctx context.Context, input model.LockScree
 	}
 	if minutes := input.AutoLockMinutes; minutes != nil && !systemconfig.AutoLockMinutesAllowed(tenantSettings.AutoLockMinutes, *minutes) {
 		if tenantSettings.AutoLockMinutes > 0 {
-			return inputerror.Invalid(fmt.Sprintf("自动锁屏时间不能超过管理员设置的 %s，也不能关闭", systemconfig.AutoLockDurationText(tenantSettings.AutoLockMinutes)))
+			return inputerror.Invalid("lock_screen.auto_lock_exceeds_limit", i18n.Params{"duration": systemconfig.AutoLockDuration(tenantSettings.AutoLockMinutes)})
 		}
-		return inputerror.Invalid("自动锁屏时间的取值无效")
+		return inputerror.Invalid("lock_screen.auto_lock_invalid")
 	}
 	tenant := bizctx.TenantIDOrDefault(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
@@ -205,7 +203,7 @@ func (s *sLockScreen) validateBackground(ctx context.Context, allowed bool, back
 		return nil
 	}
 	if !allowed {
-		return inputerror.Invalid("管理员没有开启个人锁屏背景设置，锁屏背景统一由系统配置决定")
+		return inputerror.Invalid("lock_screen.background_override_disabled")
 	}
 	if err := systemconfig.ValidateLockScreenSettings(lockScreenSettingsToConfig(*background)); err != nil {
 		return err
@@ -218,7 +216,7 @@ func (s *sLockScreen) validateBackground(ctx context.Context, allowed bool, back
 		return err
 	}
 	if _, ok := findImage(images, background.ImageId); !ok {
-		return inputerror.Invalid("所选图片不存在或已停用，请重新选择")
+		return inputerror.Invalid("lock_screen.image_unavailable")
 	}
 	return nil
 }

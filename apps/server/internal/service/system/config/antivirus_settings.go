@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"vogo/internal/consts"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/security/antivirus"
@@ -103,7 +104,7 @@ func pingClamd(ctx context.Context, config antivirus.Config) error {
 		err = client.Ping(ctx)
 	}
 	if err != nil {
-		return inputerror.Invalid("连不上 clamd（" + config.Address + "），没有保存：请先确认服务器上的 clamd 已运行、地址填写正确。原因：" + safelog.DiagnosticError(err))
+		return inputerror.Invalid("config.clamd_unreachable", i18n.Params{"address": config.Address, "error": safelog.DiagnosticError(err)})
 	}
 	return nil
 }

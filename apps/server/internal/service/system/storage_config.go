@@ -117,7 +117,7 @@ func loadStorageConfigTx(ctx context.Context, tx gdb.TX, id int64) (storageConfi
 		return storageConfig{}, err
 	}
 	if row.Id == 0 {
-		return storageConfig{}, inputerror.Invalid("存储配置不存在")
+		return storageConfig{}, inputerror.Invalid("storage.not_found")
 	}
 	return decodeStorageConfig(ctx, row)
 }
@@ -129,7 +129,7 @@ func loadStorageConfig(ctx context.Context, id int64) (storageConfig, error) {
 		return storageConfig{}, err
 	}
 	if row.Id == 0 {
-		return storageConfig{}, inputerror.Invalid("附件的存储配置不存在")
+		return storageConfig{}, inputerror.Invalid("storage.attachment_config_not_found")
 	}
 	return decodeStorageConfig(ctx, row)
 }
@@ -141,7 +141,7 @@ func defaultStorageConfig(ctx context.Context) (storageConfig, error) {
 		return storageConfig{}, err
 	}
 	if row.Id == 0 {
-		return storageConfig{}, inputerror.Invalid("没有可用的默认存储配置，请联系平台管理员")
+		return storageConfig{}, inputerror.Invalid("storage.default_missing")
 	}
 	return decodeStorageConfig(ctx, row)
 }
@@ -154,7 +154,7 @@ func markStorageConfigInUseTx(ctx context.Context, tx gdb.TX, used storageConfig
 		return err
 	}
 	if row.Id == 0 || !sameStorageLocation(row.Driver, row.LocalPath, row.Endpoint, row.Bucket, row.Region, used) {
-		return inputerror.Invalid("存储配置在上传期间被修改，请重新上传")
+		return inputerror.Invalid("storage.changed_during_upload")
 	}
 	if row.InUse {
 		return nil
@@ -233,10 +233,10 @@ func (s *sStorageConfig) Edit(ctx context.Context, in model.StorageConfigEditInp
 				return err
 			}
 			if current.IsDefault && !probedDefault {
-				return inputerror.Invalid("该存储配置刚被设为默认，请重新保存")
+				return inputerror.Invalid("storage.just_set_default")
 			}
 			if in.Status != consts.StatusEnabled {
-				if err := rejectBackupStorageInUseTx(ctx, tx, id, "停用"); err != nil {
+				if err := rejectBackupStorageInUseTx(ctx, tx, id, "storage.backup_target_cannot_disable"); err != nil {
 					return err
 				}
 			}
@@ -250,7 +250,7 @@ func (s *sStorageConfig) Edit(ctx context.Context, in model.StorageConfigEditInp
 			id = utility.GenID()
 		}
 		if in.Driver == "oss" && (in.AccessKey == "" || secretKey == "") {
-			return inputerror.Invalid("OSS 必须填写 AccessKey 和 SecretKey")
+			return inputerror.Invalid("storage.oss_keys_required")
 		}
 		cipher, err := encryptStorageSecret(ctx, id, secretKey)
 		if err != nil {
@@ -281,7 +281,7 @@ func (s *sStorageConfig) SetDefault(ctx context.Context, id int64) error {
 		return err
 	}
 	if probed.Status != consts.StatusEnabled {
-		return inputerror.Invalid("停用的存储配置不能设为默认")
+		return inputerror.Invalid("storage.disabled_cannot_be_default")
 	}
 	if err := probeStorage(ctx, probed); err != nil {
 		return storageConnectivityError(ctx, err)
@@ -292,7 +292,7 @@ func (s *sStorageConfig) SetDefault(ctx context.Context, id int64) error {
 			return err
 		}
 		if config.Status != consts.StatusEnabled {
-			return inputerror.Invalid("停用的存储配置不能设为默认")
+			return inputerror.Invalid("storage.disabled_cannot_be_default")
 		}
 		migrating, err := dbmodel.PublicTX(ctx, tx, dao.SysStorageMigration).
 			Where(do.SysStorageMigration{SourceConfigId: id, Status: storageMigrationRunning}).Count()
@@ -300,11 +300,11 @@ func (s *sStorageConfig) SetDefault(ctx context.Context, id int64) error {
 			return err
 		}
 		if migrating > 0 {
-			return inputerror.Invalid("该配置的文件正在迁出，迁移结束前不能设为默认")
+			return inputerror.Invalid("storage.migrating_cannot_be_default")
 		}
 		if !sameStorageLocation(config.Driver, config.LocalPath, config.Endpoint, config.Bucket, config.Region, probed) ||
 			config.AccessKey != probed.AccessKey || config.SecretKey != probed.SecretKey {
-			return inputerror.Invalid("存储配置在测试期间被修改，请重新设为默认")
+			return inputerror.Invalid("storage.changed_during_default_test")
 		}
 		if _, err := dbmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{IsDefault: true}).Data(do.SysStorageConfig{IsDefault: false}).Update(); err != nil {
 			return err
@@ -324,12 +324,12 @@ func (s *sStorageConfig) Delete(ctx context.Context, id int64) error {
 			return err
 		}
 		if config.IsDefault {
-			return inputerror.Invalid("默认存储配置不能删除，请先指定其他默认配置")
+			return inputerror.Invalid("storage.default_cannot_delete")
 		}
 		if config.InUse {
-			return inputerror.Invalid("已有附件或备份使用该存储配置，只能停用不能删除")
+			return inputerror.Invalid("storage.in_use_cannot_delete")
 		}
-		if err := rejectBackupStorageInUseTx(ctx, tx, id, "删除"); err != nil {
+		if err := rejectBackupStorageInUseTx(ctx, tx, id, "storage.backup_target_cannot_delete"); err != nil {
 			return err
 		}
 		return dbmodel.RequireOne(dbmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: id}).Delete())
@@ -377,40 +377,40 @@ func normalizeStorageConfigInput(in model.StorageConfigEditInput) model.StorageC
 
 func validateStorageConfigInput(in model.StorageConfigEditInput) error {
 	if in.Name == "" || len([]rune(in.Name)) > 64 {
-		return inputerror.Invalid("存储配置名称不能为空且不超过 64 个字符")
+		return inputerror.Invalid("storage.name_invalid")
 	}
 	if in.Status != consts.StatusEnabled && in.Status != 2 {
-		return inputerror.Invalid("存储配置状态无效")
+		return inputerror.Invalid("storage.status_invalid")
 	}
 	switch in.Driver {
 	case "local":
 		if in.LocalPath == "" {
-			return inputerror.Invalid("本地存储必须填写存储目录")
+			return inputerror.Invalid("storage.local_path_missing")
 		}
 		return nil
 	case "s3", "minio", "oss":
 		if !isWebAddress(in.Endpoint) {
-			return inputerror.Invalid("Endpoint 必须是 http 或 https 开头的完整地址")
+			return inputerror.Invalid("storage.endpoint_invalid")
 		}
 		if in.Bucket == "" {
-			return inputerror.Invalid("必须填写 Bucket")
+			return inputerror.Invalid("storage.bucket_required")
 		}
 		if in.PublicBaseUrl != "" && !isWebAddress(in.PublicBaseUrl) {
-			return inputerror.Invalid("公开访问域名必须是 http 或 https 开头的完整地址")
+			return inputerror.Invalid("storage.public_base_url_invalid")
 		}
 		return nil
 	default:
-		return inputerror.Invalid("存储驱动无效")
+		return inputerror.Invalid("storage.driver_invalid")
 	}
 }
 
 // validateStorageConfigChange 已有附件的配置只能改名称、状态、凭据和公开域名，存储位置不能变。
 func validateStorageConfigChange(current storageConfig, in model.StorageConfigEditInput) error {
 	if current.IsDefault && in.Status != consts.StatusEnabled {
-		return inputerror.Invalid("默认存储配置不能停用，请先指定其他默认配置")
+		return inputerror.Invalid("storage.default_cannot_disable")
 	}
 	if current.InUse && !sameStorageLocation(in.Driver, in.LocalPath, in.Endpoint, in.Bucket, in.Region, current) {
-		return inputerror.Invalid("已有附件使用的存储配置不能修改存储位置，请新建配置后设为默认")
+		return inputerror.Invalid("storage.location_locked")
 	}
 	return nil
 }

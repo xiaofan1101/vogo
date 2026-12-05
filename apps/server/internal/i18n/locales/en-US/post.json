@@ -1,0 +1,13 @@
+{
+  "post.code_exists": "The position code already exists.",
+  "post.code_filter_too_long": "The position code filter cannot exceed 200 characters.",
+  "post.code_required": "Enter a position code.",
+  "post.code_too_long": "The position code cannot exceed 64 characters.",
+  "post.delete_ids_required": "Choose the positions to delete.",
+  "post.ids_required": "Choose positions.",
+  "post.name_required": "Enter a position name.",
+  "post.name_too_long": "The position name cannot exceed 64 characters.",
+  "post.not_found": "The position does not exist.",
+  "post.not_found_or_deleted": "The position does not exist or has been deleted.",
+  "post.some_not_found": "Some positions do not exist or have been deleted. Refresh and try again."
+}

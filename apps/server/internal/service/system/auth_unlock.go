@@ -21,9 +21,11 @@ import (
 func (s *sAuth) UnlockScreen(ctx context.Context, password string) error {
 	requestContext := bizctx.Current(ctx)
 	tenantId, userId := requestContext.TenantID, requestContext.UserID
-	if err := currentPasswordRate(ctx, tenantId, userId); err != nil {
+	attempt, err := currentPasswordRate(ctx, tenantId, userId)
+	if err != nil {
 		return err
 	}
+	defer attempt.settle()
 	release, err := loginPasswordSlots.acquire(ctx)
 	if err != nil {
 		return err
@@ -44,6 +46,7 @@ func (s *sAuth) UnlockScreen(ctx context.Context, password string) error {
 			return identityError("auth.unlock_no_local_password")
 		}
 		if err := s.VerifyPassword(user.Password, password); err != nil {
+			attempt.fail()
 			return inputerror.New(consts.CodePasswordWrong, "auth.password_incorrect")
 		}
 		return nil

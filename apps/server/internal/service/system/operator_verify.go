@@ -17,9 +17,11 @@ import (
 // 与修改密码共用核对当前密码的限流和校验名额。
 func VerifyCurrentAdmin(ctx context.Context, password, code string) error {
 	tenantId, userId := bizctx.TenantID(ctx), bizctx.UserID(ctx)
-	if err := currentPasswordRate(ctx, tenantId, userId); err != nil {
+	attempt, err := currentPasswordRate(ctx, tenantId, userId)
+	if err != nil {
 		return err
 	}
+	defer attempt.settle()
 	release, err := loginPasswordSlots.acquire(ctx)
 	if err != nil {
 		return err
@@ -31,6 +33,7 @@ func VerifyCurrentAdmin(ctx context.Context, password, code string) error {
 			return err
 		}
 		if !passwordcheck.Matches(state.Password, password) {
+			attempt.fail()
 			return inputerror.New(consts.CodePasswordWrong, "auth.current_password_incorrect")
 		}
 		if !state.enabled() {
@@ -44,6 +47,7 @@ func VerifyCurrentAdmin(ctx context.Context, password, code string) error {
 			return err
 		}
 		if !ok {
+			attempt.fail()
 			return inputerror.Invalid("auth.reverify_mfa_code_incorrect")
 		}
 		return nil

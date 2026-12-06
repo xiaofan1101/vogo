@@ -135,9 +135,10 @@ func accountMfaSetupRequired(identitySourceId int64, mfaEnabledAt *gtime.Time, t
 	return tenantRequires()
 }
 
-// accountMfaRate 限制绑定、关闭和重新生成恢复码时的动态码尝试，按账号计数，持有会话的人也不能借此爆破动态码。
-func accountMfaRate(ctx context.Context, tenantId string, userId int64) error {
-	return loginRate(ctx, tenantId, "account-mfa", StrconvIdentity(userId), currentPasswordIPLimit, currentPasswordAccountLimit)
+// accountMfaRate 限制绑定和重新生成恢复码时的动态码尝试，按账号计数，持有会话的人也不能借此爆破动态码。
+// 和核对当前密码一样，只有动态码错了才占次数（见 verifyAttempt）。
+func accountMfaRate(ctx context.Context, tenantId string, userId int64) (*verifyAttempt, error) {
+	return startVerifyAttempt(ctx, tenantId, "account-mfa", userId)
 }
 
 func accountMfaCodeError() error {

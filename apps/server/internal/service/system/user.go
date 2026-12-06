@@ -1646,10 +1646,12 @@ func (s *sUser) ChangePassword(ctx context.Context, oldPassword, newPassword str
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
 
-	// 限流在 bcrypt 之前：被拒绝的尝试不再消耗 CPU，也不能用来爆破旧密码。
-	if err := currentPasswordRate(ctx, tenantId, userId); err != nil {
+	// 限流在 bcrypt 之前：被拒绝的尝试不再消耗 CPU，也不能用来爆破旧密码。只有旧密码输错才占次数。
+	attempt, err := currentPasswordRate(ctx, tenantId, userId)
+	if err != nil {
 		return err
 	}
+	defer attempt.settle()
 	// 与登录共用密码校验名额：bcrypt 哈希新密码、在持锁事务里核对旧密码，都在领取名额之后进行。
 	release, err := loginPasswordSlots.acquire(ctx)
 	if err != nil {
@@ -1682,6 +1684,7 @@ func (s *sUser) ChangePassword(ctx context.Context, oldPassword, newPassword str
 			return inputerror.New(consts.CodeUserNotFound, "user.not_found")
 		}
 		if err := Auth().VerifyPassword(user.Password, oldPassword); err != nil {
+			attempt.fail()
 			return err
 		}
 		if oldPassword == newPassword {

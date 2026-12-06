@@ -102,11 +102,13 @@ func (s *sAccountMfa) Setup(ctx context.Context) (*model.AccountMfaSetup, error)
 // Enable 用一次动态码确认待绑定的密钥并开启二次验证，返回 10 个恢复码（只显示这一次，服务端只存哈希）。
 func (s *sAccountMfa) Enable(ctx context.Context, code string) ([]string, error) {
 	tenantId, userId := bizctx.TenantID(ctx), bizctx.UserID(ctx)
-	if err := accountMfaRate(ctx, tenantId, userId); err != nil {
+	attempt, err := accountMfaRate(ctx, tenantId, userId)
+	if err != nil {
 		return nil, err
 	}
+	defer attempt.settle()
 	var codes []string
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		state, err := loadAccountMfaStateTx(ctx, tx, tenantId, userId)
 		if err != nil {
 			return err
@@ -125,6 +127,7 @@ func (s *sAccountMfa) Enable(ctx context.Context, code string) ([]string, error)
 			return err
 		}
 		if !ok {
+			attempt.fail()
 			return accountMfaCodeError()
 		}
 		plain, hashes, err := hashRecoveryCodes(ctx, state)
@@ -150,10 +153,12 @@ func (s *sAccountMfa) Enable(ctx context.Context, code string) ([]string, error)
 // Disable 关闭二次验证：需要当前密码，加上动态码或一个恢复码。租户要求开启时，关闭后下次操作会要求重新绑定。
 func (s *sAccountMfa) Disable(ctx context.Context, in model.AccountMfaDisableInput) error {
 	tenantId, userId := bizctx.TenantID(ctx), bizctx.UserID(ctx)
-	// 与修改密码共用核对当前密码的限流和校验名额。
-	if err := currentPasswordRate(ctx, tenantId, userId); err != nil {
+	// 与修改密码共用核对当前密码的限流和校验名额；只有密码、动态码或恢复码输错才占次数。
+	attempt, err := currentPasswordRate(ctx, tenantId, userId)
+	if err != nil {
 		return err
 	}
+	defer attempt.settle()
 	release, err := loginPasswordSlots.acquire(ctx)
 	if err != nil {
 		return err
@@ -168,6 +173,7 @@ func (s *sAccountMfa) Disable(ctx context.Context, in model.AccountMfaDisableInp
 			return inputerror.Invalid("auth.mfa_not_enabled")
 		}
 		if !passwordcheck.Matches(state.Password, in.Password) {
+			attempt.fail()
 			return inputerror.New(consts.CodePasswordWrong, "auth.current_password_incorrect")
 		}
 		_, ok, err := verifyAccountMfaCodeTx(ctx, tx, state, in.Code, true)
@@ -175,6 +181,7 @@ func (s *sAccountMfa) Disable(ctx context.Context, in model.AccountMfaDisableInp
 			return err
 		}
 		if !ok {
+			attempt.fail()
 			return inputerror.Invalid("auth.mfa_code_or_recovery_incorrect")
 		}
 		return updateAccountMfaTx(ctx, tx, state, clearedAccountMfaColumns())
@@ -189,11 +196,13 @@ func (s *sAccountMfa) Disable(ctx context.Context, in model.AccountMfaDisableInp
 // RegenerateRecoveryCodes 用动态码确认后作废全部旧恢复码，返回新的 10 个（只显示这一次）。
 func (s *sAccountMfa) RegenerateRecoveryCodes(ctx context.Context, code string) ([]string, error) {
 	tenantId, userId := bizctx.TenantID(ctx), bizctx.UserID(ctx)
-	if err := accountMfaRate(ctx, tenantId, userId); err != nil {
+	attempt, err := accountMfaRate(ctx, tenantId, userId)
+	if err != nil {
 		return nil, err
 	}
+	defer attempt.settle()
 	var codes []string
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		state, err := loadAccountMfaStateTx(ctx, tx, tenantId, userId)
 		if err != nil {
 			return err
@@ -206,6 +215,7 @@ func (s *sAccountMfa) RegenerateRecoveryCodes(ctx context.Context, code string) 
 			return err
 		}
 		if !ok {
+			attempt.fail()
 			return accountMfaCodeError()
 		}
 		plain, hashes, err := hashRecoveryCodes(ctx, state)

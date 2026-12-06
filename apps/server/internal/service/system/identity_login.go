@@ -629,20 +629,25 @@ func identityRedirectRate(ctx context.Context) error {
 	return loginRate(ctx, bizctx.TenantID(ctx), "identity-redirect", "", identityLoginIPLimit, 0)
 }
 
-// currentPasswordRate 修改密码和锁屏解锁都要核对当前登录密码，两者共用一份计数，与登录一样限流，
-// 持有会话的人不能借此爆破原密码。只有登录后才能触发，按账号计数不会被匿名请求利用，换 IP 也绕不过去。
-func currentPasswordRate(ctx context.Context, tenant string, userId int64) error {
-	return loginRate(ctx, tenant, "current-password", StrconvIdentity(userId), currentPasswordIPLimit, currentPasswordAccountLimit)
-}
-
 // loginRate 限制同一 IP 和同一账号的尝试；account 为空时只按 IP 限制，ipLimit 不大于 0 时只按账号限制。
 // Redis 计数在多个服务实例间共享，键里只保存哈希。IP 额度不分租户，换一个租户域名拿不到新的额度；IPv6 按 /64 计为一个 IP。
 // 账号属于租户，账号计数仍按租户区分。
 func loginRate(ctx context.Context, tenant, kind, account string, ipLimit, accountLimit int) error {
-	type rateEntry struct {
-		key        string
-		limit, ttl int
-	}
+	return countAttempt(ctx, rateEntries(ctx, tenant, kind, account, ipLimit, accountLimit), "auth.login_too_frequent")
+}
+
+// rateEntry 是一个限流计数：Redis 键（哈希前的原文）、上限和计数窗口（秒）。
+type rateEntry struct {
+	key        string
+	limit, ttl int
+}
+
+func (e rateEntry) redisKey() string {
+	return "vogo:identity:rate:" + identityHash(e.key)
+}
+
+// rateEntries 列出一次尝试要计的数：同一 IP（每分钟）和同一账号（每 5 分钟）。
+func rateEntries(ctx context.Context, tenant, kind, account string, ipLimit, accountLimit int) []rateEntry {
 	entries := []rateEntry{}
 	if ipLimit > 0 {
 		entries = append(entries, rateEntry{"ip:" + kind + ":" + clientip.Bucket(bizctx.ClientIP(ctx)), ipLimit, 60})
@@ -650,14 +655,18 @@ func loginRate(ctx context.Context, tenant, kind, account string, ipLimit, accou
 	if account != "" {
 		entries = append(entries, rateEntry{tenant + ":account:" + kind + ":" + account, accountLimit, 300})
 	}
+	return entries
+}
+
+// countAttempt 给每个计数加一，任一超过上限时返回 tooFrequentKey 对应的提示。
+func countAttempt(ctx context.Context, entries []rateEntry, tooFrequentKey string) error {
 	for _, entry := range entries {
-		key := "vogo:identity:rate:" + identityHash(entry.key)
-		value, err := g.Redis().Do(ctx, "EVAL", `local n=redis.call('INCR',KEYS[1]);if n==1 then redis.call('EXPIRE',KEYS[1],ARGV[1]) end;return n`, 1, key, entry.ttl)
+		value, err := g.Redis().Do(ctx, "EVAL", `local n=redis.call('INCR',KEYS[1]);if n==1 then redis.call('EXPIRE',KEYS[1],ARGV[1]) end;return n`, 1, entry.redisKey(), entry.ttl)
 		if err != nil {
 			return identityError("auth.login_unavailable")
 		}
 		if value.Int() > entry.limit {
-			return identityError("auth.login_too_frequent")
+			return identityError(tooFrequentKey)
 		}
 	}
 	return nil

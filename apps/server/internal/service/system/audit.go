@@ -117,6 +117,31 @@ func (s *sAudit) List(ctx context.Context, req *model.PlatformAuditListInput) (*
 	return &model.PlatformAuditListOutput{Items: items, Total: total}, nil
 }
 
+// tenantActivityModules 是以租户编号为审计目标的模块：租户本身的维护和租户备份。
+// 订单、合同等记录的目标是单据编号，不在租户的「最近操作」里。
+var tenantActivityModules = []string{"tenant", "tenant_backup"}
+
+// tenantActivityLimit 是租户详情里「最近操作」的条数，完整记录在平台审计页查看。
+const tenantActivityLimit = 10
+
+// TenantActivities 返回平台对这个租户最近做过的操作，最新的在前。目标编号精确匹配。
+func (s *sAudit) TenantActivities(ctx context.Context, tenantId string) ([]model.PlatformAuditActivityItem, error) {
+	columns := dao.PlatformAuditLog.Columns()
+	items := make([]model.PlatformAuditActivityItem, 0, tenantActivityLimit)
+	err := dbmodel.Public(ctx, dao.PlatformAuditLog).
+		Fields(columns.Id, columns.Module, columns.Action, columns.ActorName, columns.CreatedAt).
+		Where(do.PlatformAuditLog{TargetId: tenantId}).
+		WhereIn(columns.Module, tenantActivityModules).
+		OrderDesc(columns.CreatedAt).
+		OrderDesc(columns.Id).
+		Limit(tenantActivityLimit).
+		Scan(&items)
+	if err != nil && !dbmodel.IsNoRows(err) {
+		return nil, err
+	}
+	return items, nil
+}
+
 func (s *sAudit) CleanBefore(ctx context.Context, before time.Time) error {
 	columns := dao.PlatformAuditLog.Columns()
 	for range DatabaseMaintenanceMaxBatches {

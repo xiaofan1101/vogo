@@ -416,6 +416,8 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/platform/tenant/admin-password/reset": {codes: []string{"tenant:admin-password:reset"}},
 
 	"GET /admin/platform/audit/list": {codes: []string{"platform:audit:list"}},
+	// 租户详情里的「最近操作」就是这个租户的审计记录，与审计列表同一个权限。
+	"GET /admin/platform/audit/tenant-activities": {codes: []string{"platform:audit:list"}},
 
 	"GET /admin/platform/commerce/subscription/list":    {codes: []string{"tenant:commerce:list"}},
 	"GET /admin/platform/commerce/order/list":           {codes: []string{"tenant:commerce:list"}},

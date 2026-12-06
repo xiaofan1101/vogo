@@ -27,3 +27,16 @@ func (c *cPlatformAudit) List(ctx context.Context, req *v1.PlatformAuditListReq)
 	}
 	return &v1.PlatformAuditListRes{Items: items, Total: output.Total}, nil
 }
+
+// TenantActivities 获取租户最近操作
+func (c *cPlatformAudit) TenantActivities(ctx context.Context, req *v1.PlatformAuditTenantActivitiesReq) (res *v1.PlatformAuditTenantActivitiesRes, err error) {
+	output, err := systemservice.Audit().TenantActivities(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]v1.PlatformAuditActivityItem, 0, len(output))
+	for _, item := range output {
+		items = append(items, v1.PlatformAuditActivityItem{Id: item.Id, Module: item.Module, Action: item.Action, ActorName: item.ActorName, CreatedAt: item.CreatedAt})
+	}
+	return &v1.PlatformAuditTenantActivitiesRes{Items: items}, nil
+}

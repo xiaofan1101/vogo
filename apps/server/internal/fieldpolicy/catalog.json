@@ -30604,6 +30604,18 @@
       "recordKey": "",
       "resource": "platform:audit"
     },
+    "GET /admin/platform/audit/tenant-activities": {
+      "inputs": {},
+      "operation": "PlatformAuditTenantActivities",
+      "outputs": {
+        "items[].actorName": "platform:audit.actorName",
+        "items[].createdAt": "platform:audit.createdAt",
+        "items[].module": "platform:audit.module"
+      },
+      "queries": {},
+      "recordKey": "",
+      "resource": "platform:audit"
+    },
     "GET /admin/platform/backup/list": {
       "inputs": {},
       "operation": "TenantBackupList",

@@ -727,6 +727,7 @@ var (
 							})
 							group.Group("/audit", func(group *ghttp.RouterGroup) {
 								group.Bind(admin.PlatformAudit.List)
+								group.Bind(admin.PlatformAudit.TenantActivities)
 							})
 							group.Group("/commerce", func(group *ghttp.RouterGroup) {
 								group.Bind(admin.Commerce.OrderList)

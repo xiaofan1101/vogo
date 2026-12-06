@@ -187,11 +187,26 @@
     "offlineRefundRecorded": "线下退款已登记"
   },
   "detail": {
+    "activityActions": {
+      "create": "创建租户",
+      "edit": "修改租户资料",
+      "delete": "删除租户",
+      "status": "启用或停用",
+      "renew": "续期",
+      "quota": "调整配额",
+      "resetAdminPassword": "重置管理员密码",
+      "backupExport": "导出备份",
+      "backupArchive": "归档备份",
+      "backupRestore": "恢复备份",
+      "backupDownload": "下载备份"
+    },
     "contact": "联系人",
     "daysExpired": "已过期 {days} 天",
     "daysRemaining": "剩余 {days} 天",
     "domain": "域名",
     "noActivity": "暂无操作记录",
+    "noExpiry": "长期有效",
+    "operator": "操作人",
     "quotaReached": "达到 {percent}%",
     "rateLimitScale": "后台限流倍率",
     "rateLimitScaleValue": "{scale} 倍",

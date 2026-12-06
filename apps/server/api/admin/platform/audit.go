@@ -34,3 +34,23 @@ type PlatformAuditItem struct {
 	AfterData  string `json:"afterData"`
 	CreatedAt  string `json:"createdAt"`
 }
+
+// PlatformAuditTenantActivitiesReq 租户最近操作请求
+type PlatformAuditTenantActivitiesReq struct {
+	g.Meta   `path:"/tenant-activities" method:"get" tags:"平台审计" summary:"获取租户最近操作"`
+	TenantId string `json:"tenantId" v:"required|max-length:32#common.tenant_id_required|common.tenant_id_too_long"`
+}
+
+// PlatformAuditTenantActivitiesRes 租户最近操作响应
+type PlatformAuditTenantActivitiesRes struct {
+	Items []PlatformAuditActivityItem `json:"items"`
+}
+
+// PlatformAuditActivityItem 租户最近操作的一条记录
+type PlatformAuditActivityItem struct {
+	Id        string `json:"id"`
+	Module    string `json:"module"`
+	Action    string `json:"action"`
+	ActorName string `json:"actorName"`
+	CreatedAt string `json:"createdAt"`
+}

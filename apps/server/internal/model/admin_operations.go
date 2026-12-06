@@ -805,3 +805,12 @@ type PlatformAuditListOutput struct {
 	Items []PlatformAuditItem
 	Total int
 }
+
+// PlatformAuditActivityItem 是租户详情「最近操作」里的一条：做了什么、谁做的、什么时候。不带变更前后的数据。
+type PlatformAuditActivityItem struct {
+	Id        string
+	Module    string
+	Action    string
+	ActorName string
+	CreatedAt string
+}

@@ -1,8 +1,11 @@
 <script lang="ts" setup>
 import { computed, ref, watch } from 'vue';
 
+import { useAccess } from '@vben/access';
+
 import { message } from 'ant-design-vue';
 
+import { getTenantActivitiesApi, type PlatformAuditApi } from '#/api/platform/audit';
 import {
   getTenantDetailApi,
   setTenantStatusApi,
@@ -26,6 +29,32 @@ const open = defineModel<boolean>('open', { default: false });
 
 const loading = ref(false);
 const detail = ref<TenantApi.Detail>();
+const activitiesLoading = ref(false);
+const activities = ref<PlatformAuditApi.Activity[]>([]);
+
+const { hasAccessByCodes } = useAccess();
+/** 最近操作取自平台审计日志，与平台审计页同一个权限。 */
+const canViewActivities = computed(() => hasAccessByCodes(['platform:audit:list']));
+
+/** 审计记录的模块和动作 → 文字键；新出现、还没有文字的动作原样显示编码。 */
+const ACTIVITY_LABEL_KEYS: Record<string, string> = {
+  'tenant:create': 'create',
+  'tenant:delete': 'delete',
+  'tenant:edit': 'edit',
+  'tenant:quota': 'quota',
+  'tenant:renew': 'renew',
+  'tenant:reset-admin-password': 'resetAdminPassword',
+  'tenant:status': 'status',
+  'tenant_backup:archive': 'backupArchive',
+  'tenant_backup:download': 'backupDownload',
+  'tenant_backup:export': 'backupExport',
+  'tenant_backup:restore': 'backupRestore',
+};
+
+function activityLabel(item: PlatformAuditApi.Activity) {
+  const key = ACTIVITY_LABEL_KEYS[`${item.module}:${item.action}`];
+  return key ? $t(`tenant.detail.activityActions.${key}`) : `${item.module}.${item.action}`;
+}
 
 const statusMap = computed<Record<number, { color: string; text: string }>>(() => ({
   1: { color: 'green', text: $t('tenant.common.enabled') },
@@ -34,10 +63,57 @@ const statusMap = computed<Record<number, { color: string; text: string }>>(() =
   4: { color: 'gold', text: $t('tenant.status.grace') },
 }));
 
-/** Calculate the number of remaining days. */
+const EMPTY = '\u2014';
+
+/** Remaining days until expiry; undefined when the tenant never expires. */
 const remainingDays = computed(() => {
-  if (!detail.value?.expireAt) return 0;
+  if (!detail.value?.expireAt) return undefined;
   return Math.ceil((new Date(detail.value.expireAt).getTime() - Date.now()) / 86_400_000);
+});
+
+function expiryHint(days: number | undefined) {
+  if (days === undefined) return { hint: '', hintClass: '' };
+  if (days < 0) {
+    return {
+      hint: $t('tenant.detail.daysExpired', { days: Math.abs(days) }),
+      hintClass: 'text-red-500',
+    };
+  }
+  return {
+    hint: $t('tenant.detail.daysRemaining', { days }),
+    hintClass: days <= 7 ? 'text-orange-500' : 'text-green-600',
+  };
+}
+
+interface BasicItem {
+  hint?: string;
+  hintClass?: string;
+  key: string;
+  label: string;
+  value: string;
+}
+
+/** First-row cards. Empty values show a dash so every card keeps the same layout. */
+const basicItems = computed<BasicItem[]>(() => {
+  const value = detail.value;
+  if (!value) return [];
+  return [
+    { key: 'package', label: $t('tenant.common.package'), value: value.packageName || EMPTY },
+    {
+      key: 'expireAt',
+      label: $t('tenant.list.expireAt'),
+      value: value.expireAt || $t('tenant.detail.noExpiry'),
+      ...expiryHint(remainingDays.value),
+    },
+    {
+      key: 'contact',
+      label: $t('tenant.detail.contact'),
+      value: value.contactName || EMPTY,
+      hint: value.contactPhone,
+      hintClass: 'text-gray-500',
+    },
+    { key: 'domain', label: $t('tenant.detail.domain'), value: value.domain || EMPTY },
+  ];
 });
 
 /** Map quota keys to localized labels. */
@@ -85,6 +161,19 @@ async function loadDetail() {
   }
 }
 
+// 最近操作单独加载：取不到时只是这一块为空，不影响详情；失败原因由请求层提示。
+async function loadActivities() {
+  if (!props.tenantId || !canViewActivities.value) return;
+  activitiesLoading.value = true;
+  try {
+    activities.value = (await getTenantActivitiesApi(props.tenantId)).items;
+  } catch {
+    activities.value = [];
+  } finally {
+    activitiesLoading.value = false;
+  }
+}
+
 function handleEdit() {
   if (detail.value) {
     open.value = false;
@@ -101,6 +190,8 @@ async function handleToggleStatus() {
     detail.value.status = newStatus;
     message.success($t('tenant.common.statusChangeSuccess', { status: label }));
     emit('statusChange');
+    // 启停会记一条审计，刷新后马上能在最近操作里看到。
+    void loadActivities();
   } catch {
     // Keep the current state when the request fails.
   }
@@ -108,7 +199,9 @@ async function handleToggleStatus() {
 
 watch(open, (val) => {
   if (val) {
+    activities.value = [];
     loadDetail();
+    loadActivities();
   }
 });
 </script>
@@ -118,15 +211,20 @@ watch(open, (val) => {
     <a-spin :spinning="loading">
       <template v-if="detail">
         <!-- Header information -->
-        <div class="mb-4 flex items-center justify-between">
-          <div class="flex items-center gap-3">
-            <span class="text-xl font-medium">{{ detail.name }}</span>
-            <span class="font-mono text-sm text-gray-400">{{ detail.id }}</span>
-            <a-tag :color="statusMap[detail.status]?.color">
-              {{ statusMap[detail.status]?.text }}
-            </a-tag>
+        <div class="mb-4 flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="text-xl font-medium">{{ detail.name }}</span>
+              <span class="font-mono text-sm text-gray-400">{{ detail.id }}</span>
+              <a-tag :color="statusMap[detail.status]?.color">
+                {{ statusMap[detail.status]?.text }}
+              </a-tag>
+            </div>
+            <div class="mt-1 text-xs text-gray-500">
+              {{ $t('tenant.common.createdAt') }}：{{ detail.createdAt || EMPTY }}
+            </div>
           </div>
-          <div class="flex gap-2">
+          <div class="flex flex-none gap-2">
             <a-button v-access:code="'tenant:edit'" size="small" type="primary" @click="handleEdit">
               {{ $t('tenant.common.edit') }}
             </a-button>
@@ -141,51 +239,23 @@ watch(open, (val) => {
           </div>
         </div>
 
-        <!-- Basic information cards -->
-        <a-row :gutter="16" class="mb-4">
-          <a-col :sm="6" :xs="12">
-            <a-card size="small">
-              <div class="text-xs text-gray-400">{{ $t('tenant.common.package') }}</div>
-              <div class="mt-1 font-medium">{{ detail.packageName }}</div>
-            </a-card>
-          </a-col>
-          <a-col :sm="6" :xs="12">
-            <a-card size="small">
-              <div class="text-xs text-gray-400">{{ $t('tenant.list.expireAt') }}</div>
-              <div class="mt-1 font-medium">{{ detail.expireAt }}</div>
-              <div class="mt-1 text-xs">
-                <span v-if="remainingDays < 0" class="text-red-500">
-                  {{ $t('tenant.detail.daysExpired', { days: Math.abs(remainingDays) }) }}
-                </span>
-                <span v-else-if="remainingDays <= 7" class="text-orange-500">
-                  {{ $t('tenant.detail.daysRemaining', { days: remainingDays }) }}
-                </span>
-                <span v-else class="text-green-600">{{
-                  $t('tenant.detail.daysRemaining', { days: remainingDays })
-                }}</span>
+        <!-- Basic information cards: same height, one value line each, optional hint line below. -->
+        <a-row :gutter="[16, 16]" class="mb-4">
+          <a-col v-for="item in basicItems" :key="item.key" :sm="6" :xs="12">
+            <a-card class="h-full" size="small">
+              <div class="text-xs text-gray-400">{{ item.label }}</div>
+              <div class="mt-1 truncate font-medium" :title="item.value">{{ item.value }}</div>
+              <div v-if="item.hint" class="mt-1 text-xs" :class="item.hintClass">
+                {{ item.hint }}
               </div>
-            </a-card>
-          </a-col>
-          <a-col :sm="6" :xs="12">
-            <a-card size="small">
-              <div class="text-xs text-gray-400">{{ $t('tenant.detail.contact') }}</div>
-              <div class="mt-1 font-medium">{{ detail.contactName }}</div>
-              <div class="mt-1 text-xs text-gray-500">{{ detail.contactPhone || '\u2014' }}</div>
-            </a-card>
-          </a-col>
-          <a-col :sm="6" :xs="12">
-            <a-card size="small">
-              <div class="text-xs text-gray-400">{{ $t('tenant.detail.domain') }}</div>
-              <div class="mt-1 font-medium">{{ detail.domain || '\u2014' }}</div>
-              <div class="mt-1 text-xs text-gray-500">{{ detail.createdAt }}</div>
             </a-card>
           </a-col>
         </a-row>
 
         <!-- Quota progress -->
-        <a-row v-if="detail.quotas?.length" :gutter="16" class="mb-4">
+        <a-row v-if="detail.quotas?.length" :gutter="[16, 16]" class="mb-4">
           <a-col v-for="quota in detail.quotas" :key="quota.key" :sm="8" :xs="24">
-            <a-card size="small">
+            <a-card class="h-full" size="small">
               <div class="flex items-center justify-between">
                 <div class="text-xs text-gray-400">{{ quotaLabelMap[quota.key] || quota.key }}</div>
                 <a-tag v-if="quota.warnLevel" color="orange">
@@ -218,15 +288,41 @@ watch(open, (val) => {
           </a-col>
         </a-row>
 
-        <!-- Lower two-column section -->
-        <a-row :gutter="16">
-          <a-col :span="24">
-            <a-card size="small" :title="$t('tenant.detail.recentActivity')">
-              <a-empty :description="$t('tenant.detail.noActivity')" />
-            </a-card>
-          </a-col>
-        </a-row>
+        <!-- Recent platform activity on this tenant: audit records, shown only to audit viewers. -->
+        <a-card v-if="canViewActivities" size="small" :title="$t('tenant.detail.recentActivity')">
+          <a-spin :spinning="activitiesLoading">
+            <a-timeline v-if="activities.length > 0" class="tenant-activities">
+              <a-timeline-item v-for="item in activities" :key="item.id">
+                <div data-test="tenant-activity">
+                  <div class="flex flex-wrap items-baseline justify-between gap-x-4">
+                    <span class="font-medium">{{ activityLabel(item) }}</span>
+                    <span class="text-xs text-gray-500">{{ item.createdAt }}</span>
+                  </div>
+                  <div class="mt-0.5 text-xs text-gray-500">
+                    {{ $t('tenant.detail.operator') }}：{{ item.actorName || EMPTY }}
+                  </div>
+                </div>
+              </a-timeline-item>
+            </a-timeline>
+            <a-empty v-else :description="$t('tenant.detail.noActivity')" />
+          </a-spin>
+        </a-card>
       </template>
     </a-spin>
   </a-modal>
 </template>
+
+<style scoped>
+/* 时间线最后一条不再留出连线的位置，卡片底部和其他卡片一样只留内边距。 */
+.tenant-activities {
+  margin-bottom: 0;
+}
+
+.tenant-activities :deep(.ant-timeline-item-last) {
+  padding-bottom: 0;
+}
+
+.tenant-activities :deep(.ant-timeline-item-last > .ant-timeline-item-content) {
+  min-height: 0;
+}
+</style>

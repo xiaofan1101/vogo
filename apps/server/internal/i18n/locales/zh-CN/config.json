@@ -170,7 +170,7 @@
   "config.items.site.adminEntryEnabled.name": "显示后台入口",
   "config.items.site.adminEntryEnabled.remark": "官网是否展示后台入口",
   "config.items.sys.log.module.name": "操作日志模块",
-  "config.items.sys.log.module.remark": "勾选的模块连查看操作也记操作日志；所有模块的新增、修改、删除和文件下载，以及已删除数据、通知中心的全部操作始终记录",
+  "config.items.sys.log.module.remark": "勾选的模块连查看操作也记操作日志；所有模块的新增、修改、删除和文件下载，以及已删除数据、通知中心的全部操作始终记录；查看本人收件箱不记",
   "config.items.system.maintenance.enabled.name": "维护模式",
   "config.items.system.maintenance.enabled.remark": "开启后只有本租户进入维护，管理员仍可进入系统参数关闭",
   "config.items.system.maintenance.message.name": "维护提示文案",

@@ -220,7 +220,7 @@ var definitions = []Definition{
 	{Key: LockScreenIntervalSecondsKey, Group: LockScreenGroup, Kind: KindSelect, Default: "30", Options: []string{"10", "30", "60", "300"}, Inherit: true},
 	{Key: LockScreenAllowUserOverrideKey, Group: LockScreenGroup, Kind: KindBool, Default: "false", Inherit: true},
 
-	{Key: OperationLogModuleKey, Group: "audit", Kind: KindMultiSelect, Options: OperationLogModules, Default: "auth,user,role,menu,dept,post,dict-type,dict-data,config,config-center,job-center,agent-manager,attachment,cron,notice,member,cms,monitor,sms,export-task,queue,storage-config,identity-source", Platform: true},
+	{Key: OperationLogModuleKey, Group: "audit", Kind: KindMultiSelect, Options: OperationLogModules, Default: "auth,user,role,menu,dept,post,dict-type,dict-data,config,config-center,job-center,agent-manager,attachment,cron,notice,member,cms,monitor,online,login-log,platform,sms,export-task,queue,storage-config,identity-source", Platform: true},
 	retention("audit.loginLog.retentionDays", "180"),
 	retention("audit.operLog.retentionDays", "180"),
 	retention("audit.cronLog.retentionDays", "180"),

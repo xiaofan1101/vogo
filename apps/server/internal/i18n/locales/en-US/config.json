@@ -170,7 +170,7 @@
   "config.items.site.adminEntryEnabled.name": "Show admin portal entry",
   "config.items.site.adminEntryEnabled.remark": "Whether the website shows the admin console entry",
   "config.items.sys.log.module.name": "Operation log modules",
-  "config.items.sys.log.module.remark": "Checked modules also log view operations; creating, editing, deleting and file downloads in every module, plus all operations on deleted data and the notification center, are always logged",
+  "config.items.sys.log.module.remark": "Checked modules also log view operations; creating, editing, deleting and file downloads in every module, plus all operations on deleted data and the notification center, are always logged; reading one's own inbox is not logged",
   "config.items.system.maintenance.enabled.name": "Maintenance mode",
   "config.items.system.maintenance.enabled.remark": "When on, only this tenant enters maintenance; administrators can still open system settings to turn it off",
   "config.items.system.maintenance.message.name": "Maintenance message",

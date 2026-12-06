@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"context"
 	"strings"
 	"testing"
 	systemconfig "vogo/internal/service/system/config"
@@ -26,7 +27,8 @@ func TestDefaultAuditModulesMatchAdminRoutes(t *testing.T) {
 	for _, module := range strings.Split(def.Default, ",") {
 		modules[strings.TrimSpace(module)] = true
 	}
-	for _, required := range []string{"config-center", "job-center", "agent-manager", "attachment", "dict-type", "dict-data", "export-task", "storage-config", "identity-source"} {
+	// 平台管理（跨租户的租户资料、订单、支付）、登录日志和在线用户（登录 IP、设备）看到的是敏感数据，查看量小，默认也记查看。
+	for _, required := range []string{"config-center", "job-center", "agent-manager", "attachment", "dict-type", "dict-data", "export-task", "storage-config", "identity-source", "platform", "login-log", "online"} {
 		if !modules[required] {
 			t.Fatalf("default audit modules must include %s", required)
 		}
@@ -285,5 +287,23 @@ func TestSanitizeOperationBodyRedactsWebhookReceiversOnEveryPath(t *testing.T) {
 		if !strings.Contains(got, `"webhook"`) {
 			t.Fatalf("%s operation log must keep the channel name: %s", tt.path, got)
 		}
+	}
+}
+
+// 本人收件箱的查看（列表、详情、实时订阅）不记操作日志：页面每 30 秒自动刷新，记下来全是无用记录；
+// 消息通知模块的其他查看照常按模块配置，收件箱里的已读、移除、清空等修改照常记录。
+func TestPersonalInboxReadsAreNotAudited(t *testing.T) {
+	for _, path := range []string{"/api/v1/admin/notice/inbox", "/api/v1/admin/notice/inbox/detail", "/api/v1/admin/notice/inbox/stream/"} {
+		if !skipsOperationLog(context.Background(), false, path, "notice") {
+			t.Errorf("reading %s must not be audited", path)
+		}
+	}
+	for _, path := range []string{"/api/v1/admin/notice/list", "/api/v1/admin/notice/inbox/read"} {
+		if isPersonalInboxRead(path) {
+			t.Errorf("%s is not a personal inbox read", path)
+		}
+	}
+	if skipsOperationLog(context.Background(), true, "/api/v1/admin/notice/inbox/read", "notice") {
+		t.Error("marking inbox messages as read is a change and must be audited")
 	}
 }

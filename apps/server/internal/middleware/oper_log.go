@@ -91,7 +91,7 @@ func OperLog(r *ghttp.Request) {
 	write := r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions
 	// 下载可能带走业务数据，与修改一样先占位：记不下来就不执行。
 	critical := write || alwaysAuditedRead(path)
-	if !critical && !isOperationLogModuleEnabled(r.GetCtx(), parts[0]) {
+	if skipsOperationLog(r.GetCtx(), critical, path, parts[0]) {
 		r.Middleware.Next()
 		return
 	}
@@ -354,6 +354,29 @@ func operationLogChangeColumns(changes []operlog.Change) (*gjson.Json, string, *
 func logOperationAuditError(entry operationLogEntry, err error) {
 	ctx := bizctx.WithValues(gctx.New(), bizctx.Values{TraceID: entry.TraceId, TenantID: entry.TenantId})
 	g.Log().Errorf(ctx, "操作审计持久化失败 auditId=%d error=%s", entry.Id, safelog.DiagnosticError(err))
+}
+
+// skipsOperationLog 判断这次请求不记操作日志：修改和下载一律记；查看只在模块勾选时记，本人收件箱的查看不记。
+func skipsOperationLog(ctx context.Context, critical bool, path, module string) bool {
+	if critical {
+		return false
+	}
+	if isPersonalInboxRead(path) {
+		return true
+	}
+	return !isOperationLogModuleEnabled(ctx, module)
+}
+
+// personalInboxReads 是本人收件箱的查看：页面每 30 秒自动刷新、实时订阅断线也会重连，只读本人的消息，
+// 记下来全是无用记录。收件箱里的已读、移除、清空等修改照常记录。
+var personalInboxReads = map[string]bool{
+	"/admin/notice/inbox":        true,
+	"/admin/notice/inbox/detail": true,
+	"/admin/notice/inbox/stream": true,
+}
+
+func isPersonalInboxRead(path string) bool {
+	return personalInboxReads[normalizePermissionPath(path)]
 }
 
 // alwaysAuditedRead 下载文件可能带走业务数据，不受操作日志模块配置影响。

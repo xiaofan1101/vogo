@@ -194,7 +194,9 @@
     },
     "timezone": {
       "setTimezone": "设置时区",
-      "setSuccess": "时区设置成功"
+      "setSuccess": "时区设置成功",
+      "search": "搜索时区名或偏移，如 Shanghai、+08",
+      "noMatch": "没有匹配的时区"
     }
   }
 }

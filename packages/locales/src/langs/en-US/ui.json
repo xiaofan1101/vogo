@@ -194,7 +194,9 @@
     },
     "timezone": {
       "setTimezone": "Set Timezone",
-      "setSuccess": "Timezone set successfully"
+      "setSuccess": "Timezone set successfully",
+      "search": "Search by timezone or offset, e.g. Shanghai or +08",
+      "noMatch": "No matching timezone"
     }
   }
 }

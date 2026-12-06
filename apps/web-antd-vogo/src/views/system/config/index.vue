@@ -9,6 +9,7 @@ import { getStorageConfigListApi, type StorageConfigApi } from '#/api/system/sto
 import BusinessDataView from '#/components/business-data-view.vue';
 import LockScreenImagePicker from '#/components/lock-screen-image-picker.vue';
 import { $t } from '#/locales';
+import { matchesTimezone, timezoneOptions, withTimezone } from '#/utils/timezone-options';
 
 import { isPreviewableImage } from '../../cms/site/section-schema';
 import ConfigChanges from './changes.vue';
@@ -18,7 +19,6 @@ import ExtensionsEditor from './extensions-editor.vue';
 import IpAllowlistEditor from './ip-allowlist-editor.vue';
 import MarkdownSettingEditor from './markdown-setting-editor.vue';
 import ObservabilityStatus from './observability-status.vue';
-import { matchesTimezone, timezoneOptions, withTimezone } from './timezone-options';
 
 defineOptions({ name: 'ConfigManagement' });
 

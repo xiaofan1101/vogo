@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { matchesTimezone, timezoneOptions, withTimezone } from '../system/config/timezone-options';
+import { matchesTimezone, timezoneOptions, withTimezone } from '#/utils/timezone-options';
 
 // 固定时刻，避免夏令时让偏移随测试日期变化。
 const WINTER = new Date('2026-01-15T00:00:00Z');

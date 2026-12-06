@@ -3,7 +3,7 @@ import { createApp, watchEffect } from 'vue';
 import { registerAccessDirective } from '@vben/access';
 import { registerLoadingDirective } from '@vben/common-ui/es/loading';
 import { preferences } from '@vben/preferences';
-import { initStores } from '@vben/stores';
+import { initStores, setTimezoneHandler } from '@vben/stores';
 import '@vben/styles';
 import '@vben/styles/antd';
 
@@ -11,6 +11,7 @@ import { useTitle } from '@vueuse/core';
 import Antd from 'ant-design-vue';
 
 import { $t, setupI18n } from '#/locales';
+import { timezoneOptions } from '#/utils/timezone-options';
 
 import { initComponentAdapter } from './adapter/component';
 import { initSetupVbenForm } from './adapter/form';
@@ -52,6 +53,8 @@ async function bootstrap(namespace: string) {
 
   // 配置 pinia-tore
   await initStores(app, { namespace });
+  // 页头「设置时区」弹窗列出浏览器支持的全部时区，与系统设置里的时区下拉框用同一份列表。
+  setTimezoneHandler({ getTimezoneOptions: async () => timezoneOptions() });
   // 其他标签页退出、换账号或锁屏时本页跟随。
   syncAccessAcrossTabs(namespace);
 

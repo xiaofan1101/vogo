@@ -2,6 +2,7 @@ package system
 
 import (
 	"context"
+	"encoding/json"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -83,6 +84,39 @@ func TestEveryOperationLogTargetTypeHasAName(t *testing.T) {
 	for targetType := range types {
 		if !i18n.Has(operationLogTargetPrefix + targetType) {
 			t.Errorf("operation log target type %q has no name (%s%s)", targetType, operationLogTargetPrefix, targetType)
+		}
+	}
+}
+
+// 操作日志标题里的动作取接口路径的最后一段：每个后台接口的动作都要有中英文名称，不能显示成路由原文。
+func TestEveryAdminRouteActionHasAName(t *testing.T) {
+	raw, err := os.ReadFile("../../cmd/admin-openapi.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var spec struct {
+		Paths map[string]any `json:"paths"`
+	}
+	if err := json.Unmarshal(raw, &spec); err != nil {
+		t.Fatal(err)
+	}
+	actions := map[string]bool{}
+	for path := range spec.Paths {
+		_, route, ok := strings.Cut(path, "/admin/")
+		if !ok {
+			continue
+		}
+		segments := strings.Split(strings.Trim(route, "/"), "/")
+		actions[segments[len(segments)-1]] = true
+	}
+	if len(actions) < 100 {
+		t.Fatalf("found only %d actions, the route scan is broken", len(actions))
+	}
+	for action := range actions {
+		for _, lang := range i18n.Languages {
+			if label := i18n.Text(lang, operationLogActionPrefix+action, nil); label == operationLogActionPrefix+action || label == "" {
+				t.Errorf("route action %q has no %s name", action, lang)
+			}
 		}
 	}
 }

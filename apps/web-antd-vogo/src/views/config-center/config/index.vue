@@ -273,41 +273,32 @@ async function appSaved(id: string, creating: boolean) {
     @restored="refreshAll"
     @change="handleDataViewChange"
   >
-    <div class="config-workbench px-5 py-4">
+    <template v-if="!selectedApp" #search>
+      <span class="inline-flex h-8 items-center text-sm">
+        {{ $t('config-center.config.applicationTotal', { total: apps.length }) }}
+      </span>
+    </template>
+    <template v-if="!selectedApp" #actions>
+      <TableBatchActions
+        allow-delete
+        allow-status
+        delete-access-code="config-center:app:manage"
+        :loading-action="appBatchLoadingAction"
+        :selected-count="appBatchSelectedRowKeys.length"
+        status-access-code="config-center:app:manage"
+        @clear="clearAppBatchSelection"
+        @delete="handleAppBatchDelete"
+        @disable="handleAppBatchStatus(false)"
+        @enable="handleAppBatchStatus(true)"
+      />
+      <a-button :loading="loading" @click="refreshAll">{{ $t('common.refresh') }}</a-button>
+      <a-button type="primary" @click="appEditor?.open()">
+        <template #icon><IconifyIcon icon="lucide:plus" /></template>
+        {{ $t('config-center.config.createApplication') }}
+      </a-button>
+    </template>
+    <div class="config-workbench">
       <section v-if="!selectedApp" class="app-catalog">
-        <ListPageToolbar class="mb-4">
-          <template #search>
-            <div>
-              <span>{{ $t('config-center.config.applicationTotal', { total: apps.length }) }}</span>
-            </div>
-          </template>
-          <template #actions>
-            <TableBatchActions
-              allow-delete
-              allow-status
-              delete-access-code="config-center:app:manage"
-              :loading-action="appBatchLoadingAction"
-              :selected-count="appBatchSelectedRowKeys.length"
-              status-access-code="config-center:app:manage"
-              @clear="clearAppBatchSelection"
-              @delete="handleAppBatchDelete"
-              @disable="handleAppBatchStatus(false)"
-              @enable="handleAppBatchStatus(true)"
-            />
-            <div class="catalog-actions">
-              <a-button
-                :loading="loading"
-                :title="$t('config-center.config.refreshApplications')"
-                @click="refreshAll"
-              >
-                <template #icon><IconifyIcon icon="lucide:refresh-cw" /></template>
-</a-button><a-button type="primary" @click="appEditor?.open()">
-                <template #icon><IconifyIcon icon="lucide:plus" /></template>{{ $t('config-center.config.createApplication') }}
-              </a-button>
-            </div>
-          </template>
-        </ListPageToolbar>
-
         <a-table
           v-if="apps.length > 0 || loading"
           :columns="appColumns"

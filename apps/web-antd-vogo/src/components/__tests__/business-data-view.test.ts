@@ -57,7 +57,9 @@ const Table = defineComponent({
 const cleanups: (() => void)[] = [];
 const restored = vi.fn();
 
-function createView(overrides: Record<string, unknown> = {}) {
+type SlotOverrides = Record<string, (() => ReturnType<typeof h>) | undefined>;
+
+function createView(overrides: Record<string, unknown> = {}, slotOverrides?: () => SlotOverrides) {
   const element = document.createElement('div');
   document.body.append(element);
   const app = createApp({
@@ -71,12 +73,15 @@ function createView(overrides: Record<string, unknown> = {}) {
           onRestored: restored,
           ...overrides,
         },
-        {
-          default: () => h('div', { class: 'normal-records' }, 'normal'),
-          search: () => h('input', { 'aria-label': 'normal-search' }),
-          summary: () => h('div', { class: 'normal-summary' }, 'summary'),
-          actions: () => h('button', { class: 'create-record' }, 'Create'),
-        },
+        Object.fromEntries(
+          Object.entries({
+            default: () => h('div', { class: 'normal-records' }, 'normal'),
+            search: () => h('input', { 'aria-label': 'normal-search' }),
+            summary: () => h('div', { class: 'normal-summary' }, 'summary'),
+            actions: () => h('button', { class: 'create-record' }, 'Create'),
+            ...slotOverrides?.(),
+          }).filter(([, slot]) => slot),
+        ),
       ),
   });
   for (const [name, tag] of [
@@ -174,6 +179,49 @@ describe('business deleted-data view', () => {
 
     await showDeleted(wrapper);
     expect(wrapper.querySelector('.normal-summary')).toBeNull();
+  });
+
+  it('pads the content area itself and places it right after the search bar', async () => {
+    const wrapper = createView();
+    await flushPromises();
+    const body = wrapper.querySelector('.normal-records')!.parentElement!;
+    expect(body.classList.contains('business-data-view__body')).toBe(true);
+    expect([...body.classList]).toEqual(expect.arrayContaining(['px-5', 'pb-5']));
+    // 筛选栏自带上下间距，内容区不再加顶部间距。
+    expect(body.classList.contains('pt-4')).toBe(false);
+  });
+
+  it('adds top spacing to the content area when the search bar disappears', async () => {
+    const showSearch = ref(true);
+    const wrapper = createView({}, () => ({
+      search: showSearch.value ? () => h('input', { 'aria-label': 'normal-search' }) : undefined,
+      actions: undefined,
+    }));
+    await flushPromises();
+    expect(wrapper.querySelector('[aria-label="normal-search"]')).not.toBeNull();
+    expect(wrapper.querySelector('.business-data-view__body')!.classList.contains('pt-4')).toBe(
+      false,
+    );
+
+    showSearch.value = false;
+    await flushPromises();
+    expect(wrapper.querySelector('[aria-label="normal-search"]')).toBeNull();
+    expect(wrapper.querySelector('.business-data-view__body')!.classList.contains('pt-4')).toBe(
+      true,
+    );
+  });
+
+  it('shows page-level buttons in the title bar and hides them with the deleted view', async () => {
+    granted.value = ['system:user:deleted:list'];
+    const wrapper = createView({}, () => ({
+      extra: () => h('button', { class: 'page-refresh' }, 'Refresh'),
+    }));
+    await flushPromises();
+    expect(wrapper.querySelector('header .page-refresh')).not.toBeNull();
+    expect(wrapper.querySelector('header [aria-label="deleted-data.open"]')).not.toBeNull();
+
+    await showDeleted(wrapper);
+    expect(wrapper.querySelector('.page-refresh')).toBeNull();
   });
 
   it('keeps authorized bulk actions visible and disabled until rows are selected', async () => {

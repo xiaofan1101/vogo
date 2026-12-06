@@ -276,88 +276,86 @@ useFieldAccess('system:role');
         {{ $t('system.texts.addRole') }}
       </a-button>
     </template>
-    <div class="px-5 pb-5">
-      <a-table
-        :scroll="{ x: 'max-content' }"
-        :columns="columns"
-        :data-source="dataSource"
-        :loading="loading"
-        :pagination="{
-          current: pagination.current,
-          pageSize: pagination.pageSize,
-          total: pagination.total,
-          showSizeChanger: true,
-          showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
-        }"
-        :row-selection="batchRowSelection"
-        row-key="id"
-        size="middle"
-        @change="handleTableChange"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'status'">
-            <TableStatusSwitch
-              v-access:code="'system:role:edit'"
-              :checked="record.status === 1"
-              :disabled="record.isBuiltin"
-              :request="(checked: boolean) => handleStatusChange(record, checked)"
-            />
-          </template>
-          <template v-if="column.dataIndex === 'name'">
-            <a-space>
-              <span>{{ record.name }}</span>
-              <a-tag v-if="record.isBuiltin" color="blue">
-                {{ $t('system.texts.builtInRole') }}
-              </a-tag>
-            </a-space>
-          </template>
-          <template v-if="column.dataIndex === 'dataScope'">
-            <a-tag>{{ dataScopeLabel(record.dataScope) }}</a-tag>
-          </template>
-          <template v-if="column.key === 'validity'">
-            <span>{{ formatValidity(record) }}</span>
-          </template>
-          <template v-if="column.key === 'action'">
-            <a-button
-              v-access:code="'system:user:list'"
-              size="small"
-              type="link"
-              @click="handleMembers(record)"
-            >
-              {{ $t('system.texts.members') }}
-            </a-button>
-            <a-button
-              v-access:code="'system:role:edit'"
-              size="small"
-              type="link"
-              @click="handleEdit(record)"
-            >
-              {{ $t('system.texts.edit') }}
-            </a-button>
-            <!-- 超级管理员的权限来自全部菜单而非勾选，复制出来没有意义。 -->
-            <a-button
-              v-access:code="'system:role:add'"
-              v-if="record.code !== 'superadmin'"
-              size="small"
-              type="link"
-              @click="handleCopy(record)"
-            >
-              {{ $t('system.texts.copy') }}
-            </a-button>
-            <a-button
-              v-access:code="'system:role:delete'"
-              v-if="!record.isBuiltin"
-              danger
-              size="small"
-              type="link"
-              @click="handleDelete(record)"
-            >
-              {{ $t('system.texts.delete') }}
-            </a-button>
-          </template>
+    <a-table
+      :scroll="{ x: 'max-content' }"
+      :columns="columns"
+      :data-source="dataSource"
+      :loading="loading"
+      :pagination="{
+        current: pagination.current,
+        pageSize: pagination.pageSize,
+        total: pagination.total,
+        showSizeChanger: true,
+        showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
+      }"
+      :row-selection="batchRowSelection"
+      row-key="id"
+      size="middle"
+      @change="handleTableChange"
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.dataIndex === 'status'">
+          <TableStatusSwitch
+            v-access:code="'system:role:edit'"
+            :checked="record.status === 1"
+            :disabled="record.isBuiltin"
+            :request="(checked: boolean) => handleStatusChange(record, checked)"
+          />
         </template>
-      </a-table>
-    </div>
+        <template v-if="column.dataIndex === 'name'">
+          <a-space>
+            <span>{{ record.name }}</span>
+            <a-tag v-if="record.isBuiltin" color="blue">
+              {{ $t('system.texts.builtInRole') }}
+            </a-tag>
+          </a-space>
+        </template>
+        <template v-if="column.dataIndex === 'dataScope'">
+          <a-tag>{{ dataScopeLabel(record.dataScope) }}</a-tag>
+        </template>
+        <template v-if="column.key === 'validity'">
+          <span>{{ formatValidity(record) }}</span>
+        </template>
+        <template v-if="column.key === 'action'">
+          <a-button
+            v-access:code="'system:user:list'"
+            size="small"
+            type="link"
+            @click="handleMembers(record)"
+          >
+            {{ $t('system.texts.members') }}
+          </a-button>
+          <a-button
+            v-access:code="'system:role:edit'"
+            size="small"
+            type="link"
+            @click="handleEdit(record)"
+          >
+            {{ $t('system.texts.edit') }}
+          </a-button>
+          <!-- 超级管理员的权限来自全部菜单而非勾选，复制出来没有意义。 -->
+          <a-button
+            v-access:code="'system:role:add'"
+            v-if="record.code !== 'superadmin'"
+            size="small"
+            type="link"
+            @click="handleCopy(record)"
+          >
+            {{ $t('system.texts.copy') }}
+          </a-button>
+          <a-button
+            v-access:code="'system:role:delete'"
+            v-if="!record.isBuiltin"
+            danger
+            size="small"
+            type="link"
+            @click="handleDelete(record)"
+          >
+            {{ $t('system.texts.delete') }}
+          </a-button>
+        </template>
+      </template>
+    </a-table>
     <RoleMembers v-model:open="membersOpen" :role="membersRole" />
   </BusinessDataView>
 </template>

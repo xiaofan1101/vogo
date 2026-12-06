@@ -16,8 +16,8 @@ import {
   notificationChannels,
   retryNotificationDeliveryApi,
 } from '#/api/notification-center';
+import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
-import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import { $t } from '#/locales';
 defineOptions({ name: 'NotificationDeliveries' });
 const t = (key: string) => $t(`notification-center.${key}`);
@@ -85,103 +85,96 @@ function retry(record: DeliveryRecord) {
 onMounted(load);
 </script>
 <template>
-  <section class="m-4 rounded-lg border bg-card">
-    <header class="flex items-center justify-between border-b px-5 py-4">
-      <h1 class="m-0 text-lg font-semibold">{{ t('deliveryTitle') }}</h1>
-    </header>
-    <div class="px-5 pb-5">
-      <ListPageToolbar class="py-4">
-        <template #search>
-          <a-form layout="inline" @submit.prevent="search">
-            <a-form-item :label="t('keyword')">
-              <a-input
-                v-model:value="filters.keyword"
-                allow-clear
-                :placeholder="t('searchDeliveries')"
-              />
-            </a-form-item>
-            <a-form-item :label="t('channel')">
-              <a-select
-                v-model:value="filters.channel"
-                allow-clear
-                :placeholder="t('channel')"
-                :style="{ width: '130px' }"
-                :options="
-                  notificationChannels
-                    .filter((channel) => channel !== 'inbox')
-                    .map((value) => ({ value, label: t(value) }))
-                "
-              />
-            </a-form-item>
-            <a-form-item :label="t('status')">
-              <a-select
-                v-model:value="filters.status"
-                allow-clear
-                :placeholder="t('status')"
-                :style="{ width: '140px' }"
-                :options="statuses.map((value) => ({ value, label: t(value) }))"
-              />
-            </a-form-item>
-            <a-form-item :label="t('createdAt')">
-              <HistoryRangePicker v-model:value="range" />
-            </a-form-item>
-            <a-form-item>
-              <a-space>
-                <a-button type="primary" html-type="submit">{{ t('search') }}</a-button><a-button @click="reset">{{ t('reset') }}</a-button>
-              </a-space>
-            </a-form-item>
-          </a-form>
-</template><template #actions>
-          <a-button :loading="loading" @click="load">{{ t('refresh') }}</a-button>
+  <BusinessDataView :title="t('deliveryTitle')">
+    <template #search>
+      <a-form layout="inline" @submit.prevent="search">
+        <a-form-item :label="t('keyword')">
+          <a-input
+            v-model:value="filters.keyword"
+            allow-clear
+            :placeholder="t('searchDeliveries')"
+          />
+        </a-form-item>
+        <a-form-item :label="t('channel')">
+          <a-select
+            v-model:value="filters.channel"
+            allow-clear
+            :placeholder="t('channel')"
+            :style="{ width: '130px' }"
+            :options="
+              notificationChannels
+                .filter((channel) => channel !== 'inbox')
+                .map((value) => ({ value, label: t(value) }))
+            "
+          />
+        </a-form-item>
+        <a-form-item :label="t('status')">
+          <a-select
+            v-model:value="filters.status"
+            allow-clear
+            :placeholder="t('status')"
+            :style="{ width: '140px' }"
+            :options="statuses.map((value) => ({ value, label: t(value) }))"
+          />
+        </a-form-item>
+        <a-form-item :label="t('createdAt')">
+          <HistoryRangePicker v-model:value="range" />
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
+          <a-button class="ml-2" @click="reset">{{ $t('common.reset') }}</a-button>
+        </a-form-item>
+      </a-form>
+    </template>
+    <template #actions>
+      <a-button :loading="loading" @click="load">{{ $t('common.refresh') }}</a-button>
+    </template>
+    <a-alert class="mb-4" type="info" show-icon :message="t('deliveryHint')" />
+    <a-table
+      size="middle"
+      :columns="columns"
+      :data-source="items"
+      :loading="loading"
+      :pagination="pagination"
+      :scroll="{ x: 1590 }"
+      row-key="id"
+      @change="
+        (page: any) => {
+          pagination.current = page.current;
+          pagination.pageSize = page.pageSize;
+          load();
+        }
+      "
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.key === 'channel'">{{ t(record.channel) }}</template>
+        <template v-else-if="column.key === 'status'">
+          <a-tag
+            :color="
+              record.status === 'sent'
+                ? 'green'
+                : record.status === 'failed'
+                  ? 'red'
+                  : record.status === 'unknown'
+                    ? 'orange'
+                    : 'default'
+            "
+          >
+            {{ t(record.status) }}
+          </a-tag>
         </template>
-      </ListPageToolbar>
-      <a-alert class="mb-4" type="info" show-icon :message="t('deliveryHint')" />
-      <a-table
-        size="middle"
-        :columns="columns"
-        :data-source="items"
-        :loading="loading"
-        :pagination="pagination"
-        :scroll="{ x: 1590 }"
-        row-key="id"
-        @change="
-          (page: any) => {
-            pagination.current = page.current;
-            pagination.pageSize = page.pageSize;
-            load();
-          }
-        "
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'channel'">{{ t(record.channel) }}</template>
-          <template v-else-if="column.key === 'status'">
-            <a-tag
-              :color="
-                record.status === 'sent'
-                  ? 'green'
-                  : record.status === 'failed'
-                    ? 'red'
-                    : record.status === 'unknown'
-                      ? 'orange'
-                      : 'default'
-              "
-            >
-              {{ t(record.status) }}
-            </a-tag>
-          </template>
-          <template v-else-if="column.key === 'action'">
-            <a-button
-              v-if="hasAccessByCodes(['notification:delivery:retry'])"
-              type="link"
-              size="small"
-              :disabled="record.status !== 'failed'"
-              @click="retry(record)"
-            >
-              {{ t('retry') }}
-            </a-button>
-          </template>
+        <template v-else-if="column.key === 'action'">
+          <a-button
+            v-if="hasAccessByCodes(['notification:delivery:retry'])"
+            type="link"
+            size="small"
+            :disabled="record.status !== 'failed'"
+            @click="retry(record)"
+          >
+            {{ t('retry') }}
+          </a-button>
         </template>
-      </a-table>
-    </div>
-  </section>
+      </template>
+    </a-table>
+  </BusinessDataView>
 </template>

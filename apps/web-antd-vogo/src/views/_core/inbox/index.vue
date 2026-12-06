@@ -25,8 +25,8 @@ import {
   markInboxReadBatchApi,
   notifyInboxChanged,
 } from '#/api/notification-center/notice';
+import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
-import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import { $t } from '#/locales';
 defineOptions({ name: 'Inbox' });
 const t = (key: string) => $t(`notification-center.${key}`);
@@ -160,103 +160,101 @@ onBeforeUnmount(() => {
 });
 </script>
 <template>
-  <section class="m-4 rounded-lg border bg-card">
-    <header class="flex items-center gap-3 border-b px-5 py-4">
-      <h1 class="m-0 text-lg font-semibold">{{ t('inboxTitle') }}</h1>
-      <a-tag v-if="unreadCount > 0" color="blue">
-        {{ $t('core.inbox.unreadCount', { count: unreadCount }) }}
-      </a-tag>
-    </header>
-    <div class="px-5 pb-5">
-      <ListPageToolbar class="py-4">
-        <template #search>
-          <a-form layout="inline" @submit.prevent="search">
-            <a-form-item :label="t('keyword')">
-              <a-input v-model:value="filter.keyword" allow-clear :placeholder="t('searchInbox')" />
-            </a-form-item>
-            <a-form-item :label="t('category')">
-              <a-select
-                v-model:value="filter.sourceKind"
-                allow-clear
-                :placeholder="t('category')"
-                :style="{ width: '150px' }"
-                :options="
-                  ['announcement', 'system', 'task'].map((value) => ({ value, label: t(value) }))
-                "
-              />
-            </a-form-item>
-            <a-form-item :label="t('createdAt')">
-              <HistoryRangePicker v-model:value="range" />
-            </a-form-item>
-            <a-form-item>
-              <a-checkbox v-model:checked="filter.unreadOnly" @change="search">
-                {{ t('unreadOnly') }}
-              </a-checkbox>
-            </a-form-item>
-            <a-form-item>
-              <a-space>
-                <a-button type="primary" html-type="submit">{{ t('search') }}</a-button><a-button @click="reset">{{ t('reset') }}</a-button>
-              </a-space>
-            </a-form-item>
-          </a-form>
-</template><template #actions>
-          <span class="text-xs text-muted-foreground">{{
-            $t('notification-center.selected', { count: selected.length })
-          }}</span>
-          <a-button :disabled="selected.length === 0" @click="markSelected">
-            {{ t('markSelected') }}
-</a-button><a-button :disabled="unreadCount === 0" @click="markAll">{{ t('markAll') }}</a-button><a-button :disabled="pagination.total === 0" @click="clearAll">
-            {{ $t('core.inbox.clear') }}
-</a-button><a-button :loading="loading" @click="loadData">{{ t('refresh') }}</a-button>
+  <BusinessDataView
+    :title="t('inboxTitle')"
+    :description="$t('core.inbox.unreadCount', { count: unreadCount })"
+  >
+    <!-- 未读数放在标题下的说明里：一直显示（含 0 条），标题区高度不随未读数变化。 -->
+    <template #search>
+      <a-form layout="inline" @submit.prevent="search">
+        <a-form-item :label="t('keyword')">
+          <a-input v-model:value="filter.keyword" allow-clear :placeholder="t('searchInbox')" />
+        </a-form-item>
+        <a-form-item :label="t('category')">
+          <a-select
+            v-model:value="filter.sourceKind"
+            allow-clear
+            :placeholder="t('category')"
+            :style="{ width: '150px' }"
+            :options="
+              ['announcement', 'system', 'task'].map((value) => ({ value, label: t(value) }))
+            "
+          />
+        </a-form-item>
+        <a-form-item :label="t('createdAt')">
+          <HistoryRangePicker v-model:value="range" />
+        </a-form-item>
+        <a-form-item>
+          <a-checkbox v-model:checked="filter.unreadOnly" @change="search">
+            {{ t('unreadOnly') }}
+          </a-checkbox>
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
+          <a-button class="ml-2" @click="reset">{{ $t('common.reset') }}</a-button>
+        </a-form-item>
+      </a-form>
+    </template>
+    <template #actions>
+      <span class="text-xs text-muted-foreground">
+        {{ $t('notification-center.selected', { count: selected.length }) }}
+      </span>
+      <a-button :disabled="selected.length === 0" @click="markSelected">
+        {{ t('markSelected') }}
+      </a-button>
+      <a-button :disabled="unreadCount === 0" @click="markAll">{{ t('markAll') }}</a-button>
+      <a-button :disabled="pagination.total === 0" @click="clearAll">
+        {{ $t('core.inbox.clear') }}
+      </a-button>
+      <a-button :loading="loading" @click="loadData">{{ $t('common.refresh') }}</a-button>
+    </template>
+    <a-table
+      size="middle"
+      :columns="columns"
+      :data-source="items"
+      :loading="loading"
+      :pagination="pagination"
+      :scroll="{ x: 930 }"
+      row-key="id"
+      :row-selection="{ selectedRowKeys: selected, onChange: (keys: any) => (selected = keys) }"
+      @change="
+        (page: any) => {
+          pagination.current = page.current;
+          pagination.pageSize = page.pageSize;
+          loadData();
+        }
+      "
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.key === 'title'">
+          <a-button
+            type="link"
+            class="!h-auto max-w-full !whitespace-normal !px-0 !text-left"
+            @click="openDetail(record.id)"
+          >
+            <span :class="{ 'font-semibold': !record.isRead }">{{ record.title }}</span>
+          </a-button>
         </template>
-      </ListPageToolbar>
-      <a-table
-        size="middle"
-        :columns="columns"
-        :data-source="items"
-        :loading="loading"
-        :pagination="pagination"
-        :scroll="{ x: 930 }"
-        row-key="id"
-        :row-selection="{ selectedRowKeys: selected, onChange: (keys: any) => (selected = keys) }"
-        @change="
-          (page: any) => {
-            pagination.current = page.current;
-            pagination.pageSize = page.pageSize;
-            loadData();
-          }
-        "
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'title'">
-            <a-button
-              type="link"
-              class="!h-auto max-w-full !whitespace-normal !px-0 !text-left"
-              @click="openDetail(record.id)"
-            >
-              <span :class="{ 'font-semibold': !record.isRead }">{{ record.title }}</span>
+        <template v-else-if="column.key === 'sourceKind'">
+          {{ t(record.sourceKind || 'announcement') }}
+        </template>
+        <template v-else-if="column.key === 'status'">
+          <a-tag :color="record.isRead ? 'default' : 'blue'">
+            {{ t(record.isRead ? 'read' : 'unread') }}
+          </a-tag>
+        </template>
+        <template v-else-if="column.key === 'action'">
+          <a-space>
+            <a-button type="link" size="small" @click="openDetail(record.id)">
+              {{ t('detail') }}
             </a-button>
-          </template>
-          <template v-else-if="column.key === 'sourceKind'">
-            {{ t(record.sourceKind || 'announcement') }}
-          </template>
-          <template v-else-if="column.key === 'status'">
-            <a-tag :color="record.isRead ? 'default' : 'blue'">
-              {{ t(record.isRead ? 'read' : 'unread') }}
-            </a-tag>
-          </template>
-          <template v-else-if="column.key === 'action'">
-            <a-space>
-              <a-button type="link" size="small" @click="openDetail(record.id)">
-                {{ t('detail') }}
-</a-button><a-button type="link" danger size="small" @click="remove(record)">
-                {{ $t('core.inbox.remove') }}
-              </a-button>
-            </a-space>
-          </template>
+            <a-button type="link" danger size="small" @click="remove(record)">
+              {{ $t('core.inbox.remove') }}
+            </a-button>
+          </a-space>
         </template>
-      </a-table>
-    </div>
+      </template>
+    </a-table>
     <a-drawer
       v-model:open="detailOpen"
       :width="600"
@@ -269,12 +267,13 @@ onBeforeUnmount(() => {
     >
       <template v-if="detail">
         <div class="mb-5 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-          <a-tag>{{ t(detail.sourceKind || 'announcement') }}</a-tag><span>{{ detail.createdAt }}</span>
+          <a-tag>{{ t(detail.sourceKind || 'announcement') }}</a-tag>
+          <span>{{ detail.createdAt }}</span>
         </div>
         <p class="whitespace-pre-wrap break-words text-sm leading-7">
           {{ detail.content }}
         </p>
       </template>
     </a-drawer>
-  </section>
+  </BusinessDataView>
 </template>

@@ -18,6 +18,7 @@ import {
   simulateNotificationApi,
   smsProviders,
 } from '#/api/notification-center';
+import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 defineOptions({ name: 'NotificationChannels' });
 const t = (key: string) => $t(`notification-center.${key}`);
@@ -102,6 +103,11 @@ async function load() {
     loading.value = false;
   }
 }
+function reset() {
+  keyword.value = '';
+  status.value = undefined;
+  void load();
+}
 function edit(item: ChannelConfiguration) {
   saved.value = item;
   form.value = {
@@ -174,83 +180,87 @@ onDeactivated(() => {
 onMounted(load);
 </script>
 <template>
-  <section class="m-4 rounded-lg border bg-card">
-    <header class="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
-      <div>
-        <h1 class="text-base font-semibold">{{ t('channelsTitle') }}</h1>
-        <p class="mb-0 mt-1 text-sm text-muted-foreground">{{ t('channelsHint') }}</p>
-      </div>
-      <a-button :loading="loading" @click="load">{{ t('refresh') }}</a-button>
-    </header>
-    <div class="p-5">
-      <div class="mb-5 flex flex-wrap items-center gap-3">
-        <a-input
-          v-model:value="keyword"
-          allow-clear
-          :placeholder="t('searchChannels')"
-          class="!w-64"
-        />
-        <a-select
-          v-model:value="status"
-          allow-clear
-          :placeholder="t('status')"
-          class="!w-36"
-          :options="[
-            { label: t('enabled'), value: 1 },
-            { label: t('disabled'), value: 2 },
-          ]"
-        />
-        <span class="text-sm text-muted-foreground">{{
+  <BusinessDataView :title="t('channelsTitle')" :description="t('channelsHint')">
+    <!-- 渠道列表一次取全，筛选在前端随输入即时生效；「搜索」重新取一次渠道配置。 -->
+    <template #search>
+      <a-form layout="inline" @submit.prevent="load">
+        <a-form-item :label="t('keyword')">
+          <a-input v-model:value="keyword" allow-clear :placeholder="t('searchChannels')" />
+        </a-form-item>
+        <a-form-item :label="t('status')">
+          <a-select
+            v-model:value="status"
+            allow-clear
+            :placeholder="t('status')"
+            style="width: 120px"
+            :options="[
+              { label: t('enabled'), value: 1 },
+              { label: t('disabled'), value: 2 },
+            ]"
+          />
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
+          <a-button class="ml-2" @click="reset">{{ $t('common.reset') }}</a-button>
+        </a-form-item>
+      </a-form>
+    </template>
+    <template #actions>
+      <span class="text-sm text-muted-foreground">
+        {{
           $t('notification-center.channelCount', {
             total: items.length,
             enabled: items.filter((item) => item.status === 1).length,
           })
-        }}</span>
-      </div>
-      <a-spin :spinning="loading">
-        <div class="grid gap-4 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-          <article
-            v-for="item in visible"
-            :key="item.channel"
-            class="flex flex-col rounded-lg border p-5"
-          >
-            <div class="flex items-center gap-3">
-              <span
-                class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
-                ><IconifyIcon :icon="icons[item.channel]" class="size-5" /></span>
-              <div class="min-w-0 flex-1">
-                <h2 class="mb-1 text-base font-semibold">{{ t(item.channel) }}</h2>
-                <span class="text-xs text-muted-foreground">{{
-                  t(
-                    item.channel === 'inbox'
-                      ? 'builtIn'
-                      : shared(item.channel)
-                        ? 'sharedDestination'
-                        : 'personalDestination',
-                  )
-                }}</span>
-              </div>
-              <a-tag :color="item.status === 1 ? 'green' : 'default'" class="!mr-0">
-                {{ t(item.status === 1 ? 'enabled' : 'disabled') }}
-              </a-tag>
+        }}
+      </span>
+      <a-button :loading="loading" @click="load">{{ $t('common.refresh') }}</a-button>
+    </template>
+    <a-spin :spinning="loading">
+      <div class="grid gap-4 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        <article
+          v-for="item in visible"
+          :key="item.channel"
+          class="flex flex-col rounded-lg border p-5"
+        >
+          <div class="flex items-center gap-3">
+            <span
+              class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
+            >
+              <IconifyIcon :icon="icons[item.channel]" class="size-5" />
+            </span>
+            <div class="min-w-0 flex-1">
+              <h2 class="mb-1 text-base font-semibold">{{ t(item.channel) }}</h2>
+              <span class="text-xs text-muted-foreground">{{
+                t(
+                  item.channel === 'inbox'
+                    ? 'builtIn'
+                    : shared(item.channel)
+                      ? 'sharedDestination'
+                      : 'personalDestination',
+                )
+              }}</span>
             </div>
-            <p class="mb-3 mt-4 min-h-10 text-sm text-muted-foreground">
-              {{ t(`${item.channel}Description`) }}
-            </p>
-            <p class="mb-4 truncate text-sm" :title="item.targetName || item.from">
-              {{ channelSummary(item) }}
-            </p>
-            <a-space v-if="canManage" class="mt-auto">
-              <a-button v-if="item.channel !== 'inbox'" @click="edit(item)">
-                {{ t('configure') }}
-              </a-button>
-              <a-button @click="simulate(item.channel)">{{ t('simulate') }}</a-button>
-            </a-space>
-          </article>
-        </div>
-        <a-empty v-if="!loading && !visible.length" />
-      </a-spin>
-    </div>
+            <a-tag :color="item.status === 1 ? 'green' : 'default'" class="!mr-0">
+              {{ t(item.status === 1 ? 'enabled' : 'disabled') }}
+            </a-tag>
+          </div>
+          <p class="mb-3 mt-4 min-h-10 text-sm text-muted-foreground">
+            {{ t(`${item.channel}Description`) }}
+          </p>
+          <p class="mb-4 truncate text-sm" :title="item.targetName || item.from">
+            {{ channelSummary(item) }}
+          </p>
+          <a-space v-if="canManage" class="mt-auto">
+            <a-button v-if="item.channel !== 'inbox'" @click="edit(item)">
+              {{ t('configure') }}
+            </a-button>
+            <a-button @click="simulate(item.channel)">{{ t('simulate') }}</a-button>
+          </a-space>
+        </article>
+      </div>
+      <a-empty v-if="!loading && !visible.length" />
+    </a-spin>
     <a-modal
       v-model:open="open"
       :title="form ? t(form.channel) : t('configure')"
@@ -265,7 +275,8 @@ onMounted(load);
       <a-form v-if="form" layout="vertical" :model="form" class="mt-5">
         <a-form-item :label="t('status')">
           <a-radio-group v-model:value="form.status">
-            <a-radio :value="2">{{ t('disabled') }}</a-radio><a-radio :value="1">{{ t('enabled') }}</a-radio>
+            <a-radio :value="2">{{ t('disabled') }}</a-radio>
+            <a-radio :value="1">{{ t('enabled') }}</a-radio>
           </a-radio-group>
         </a-form-item>
         <template v-if="form.channel === 'email'">
@@ -464,5 +475,5 @@ onMounted(load);
         }}</pre>
       </div>
     </a-modal>
-  </section>
+  </BusinessDataView>
 </template>

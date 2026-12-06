@@ -30,11 +30,9 @@
     "operationSuccess": "操作成功",
     "preview": "预览",
     "reason": "原因",
-    "refresh": "刷新",
     "remark": "备注",
     "retry": "重试",
     "retryCount": "重试次数",
-    "search": "查询",
     "selectedCount": "已选择 {count} 项",
     "sort": "排序",
     "status": "状态",
@@ -240,6 +238,7 @@
     "title": "导出任务",
     "type": "导出类型",
     "submittedBy": "提交人",
+    "scope": "范围",
     "scopeMine": "我的导出",
     "scopeAll": "全部导出",
     "types": {
@@ -279,6 +278,7 @@
     "processing": "处理中",
     "subject": "任务摘要",
     "title": "业务队列",
+    "queue": "队列",
     "total": "总数",
     "names": {
       "attachment_delete": "附件删除",

@@ -220,6 +220,18 @@ function statusLabel(status: number) {
       : $t('operations.docs.draft');
 }
 
+function handleDocumentSearch() {
+  pagination.current = 1;
+  void loadData();
+}
+
+function handleDocumentReset() {
+  search.categoryId = undefined;
+  search.keyword = '';
+  search.status = undefined;
+  handleDocumentSearch();
+}
+
 onMounted(loadData);
 
 function handleDataViewChange() {
@@ -240,190 +252,194 @@ useFieldAccess('cms:doc');
     @restored="loadData"
     @change="handleDataViewChange"
   >
-    <div v-access:code="'cms:doc:list'" class="px-5 py-4">
-      <a-row :gutter="[16, 16]">
-        <a-col :xs="24" :xl="8">
-          <a-card :title="$t('operations.docs.categories')">
-            <ListPageToolbar class="mb-4">
-              <template #actions>
-                <TableBatchActions
-                  allow-delete
-                  allow-status
-                  delete-access-code="cms:doc:delete"
-                  :loading-action="categoryBatchLoadingAction"
-                  :selected-count="categoryBatchSelectedRowKeys.length"
-                  status-access-code="cms:doc:edit"
-                  @clear="clearCategoryBatchSelection"
-                  @delete="handleCategoryBatchDelete"
-                  @disable="handleCategoryBatchStatus(false)"
-                  @enable="handleCategoryBatchStatus(true)"
+    <div v-access:code="'cms:doc:list'">
+      <div class="docs-layout">
+        <aside class="docs-categories">
+          <!-- 左栏窄，标题和新增放一行，批量操作单独一行，避免按钮折行后顺序错乱。 -->
+          <div class="mb-3 flex h-8 items-center justify-between gap-2">
+            <strong>{{ $t('operations.docs.categories') }}</strong>
+            <a-button v-access:code="'cms:doc:add'" type="primary" @click="editCategory()">
+              {{ $t('operations.common.add') }}
+            </a-button>
+          </div>
+          <div class="mb-4 flex flex-wrap items-center gap-2">
+            <TableBatchActions
+              allow-delete
+              allow-status
+              delete-access-code="cms:doc:delete"
+              :loading-action="categoryBatchLoadingAction"
+              :selected-count="categoryBatchSelectedRowKeys.length"
+              status-access-code="cms:doc:edit"
+              @clear="clearCategoryBatchSelection"
+              @delete="handleCategoryBatchDelete"
+              @disable="handleCategoryBatchStatus(false)"
+              @enable="handleCategoryBatchStatus(true)"
+            />
+          </div>
+          <a-table
+            :scroll="{ x: 'max-content' }"
+            :columns="categoryColumns"
+            :data-source="categories"
+            :loading="loading"
+            :pagination="false"
+            :row-selection="categoryBatchRowSelection"
+            row-key="id"
+          >
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.dataIndex === 'status'">
+                <TableStatusSwitch
+                  v-access:code="'cms:doc:edit'"
+                  :checked="record.status === 1"
+                  :request="(checked: boolean) => changeCategoryStatus(record, checked)"
                 />
-                <a-button
-                  v-access:code="'cms:doc:add'"
-                  size="small"
-                  type="primary"
-                  @click="editCategory()"
-                >
-                  {{ $t('operations.common.add') }}
-                </a-button>
               </template>
-            </ListPageToolbar>
-            <a-table
-              :scroll="{ x: 'max-content' }"
-              :columns="categoryColumns"
-              :data-source="categories"
-              :loading="loading"
-              :pagination="false"
-              :row-selection="categoryBatchRowSelection"
-              row-key="id"
-            >
-              <template #bodyCell="{ column, record }">
-                <template v-if="column.dataIndex === 'status'">
-                  <TableStatusSwitch
+              <template v-else-if="column.key === 'action'">
+                <a-space>
+                  <a-button
                     v-access:code="'cms:doc:edit'"
-                    :checked="record.status === 1"
-                    :request="(checked: boolean) => changeCategoryStatus(record, checked)"
-                  />
-                </template>
-                <template v-else-if="column.key === 'action'">
-                  <a-space>
-                    <a-button
-                      v-access:code="'cms:doc:edit'"
-                      size="small"
-                      type="link"
-                      @click="editCategory(record)"
-                    >
-                      {{ $t('operations.common.edit') }}
-</a-button><a-button
-                      v-access:code="'cms:doc:delete'"
-                      danger
-                      size="small"
-                      type="link"
-                      @click="removeCategory(record)"
-                    >
-                      {{ $t('operations.common.delete') }}
-                    </a-button>
-                  </a-space>
-                </template>
+                    size="small"
+                    type="link"
+                    @click="editCategory(record)"
+                  >
+                    {{ $t('operations.common.edit') }}
+                  </a-button>
+                  <a-button
+                    v-access:code="'cms:doc:delete'"
+                    danger
+                    size="small"
+                    type="link"
+                    @click="removeCategory(record)"
+                  >
+                    {{ $t('operations.common.delete') }}
+                  </a-button>
+                </a-space>
               </template>
-            </a-table>
-          </a-card>
-        </a-col>
-        <a-col :xs="24" :xl="16">
-          <a-card :title="$t('operations.docs.title')">
-            <ListPageToolbar class="mb-4">
-              <template #search>
-                <a-space wrap>
-                  <a-input
-                    v-model:value="search.keyword"
-                    :placeholder="$t('operations.common.keyword')"
-                    allow-clear
-                  /><a-select
+            </template>
+          </a-table>
+        </aside>
+        <section class="docs-documents">
+          <ListPageToolbar class="mb-4">
+            <template #search>
+              <a-form layout="inline" @submit.prevent="handleDocumentSearch">
+                <a-form-item :label="$t('listFilter.keyword')">
+                  <a-input v-model:value="search.keyword" allow-clear />
+                </a-form-item>
+                <a-form-item :label="$t('operations.docs.category')">
+                  <a-select
                     v-model:value="search.categoryId"
-                    :placeholder="$t('operations.docs.category')"
                     allow-clear
+                    :placeholder="$t('listFilter.all')"
                     style="width: 160px"
                   >
                     <a-select-option v-for="item in categories" :key="item.id" :value="item.id">
                       {{ item.name }}
                     </a-select-option>
-</a-select><a-select
+                  </a-select>
+                </a-form-item>
+                <a-form-item :label="$t('listFilter.status')">
+                  <a-select
                     v-model:value="search.status"
-                    :placeholder="$t('operations.common.status')"
                     allow-clear
+                    :placeholder="$t('listFilter.all')"
                     style="width: 130px"
                   >
-                    <a-select-option :value="0">{{ $t('operations.docs.draft') }}</a-select-option><a-select-option :value="1">
+                    <a-select-option :value="0">{{ $t('operations.docs.draft') }}</a-select-option>
+                    <a-select-option :value="1">
                       {{ $t('operations.docs.published') }}
-</a-select-option><a-select-option :value="2">
+                    </a-select-option>
+                    <a-select-option :value="2">
                       {{ $t('operations.common.disabled') }}
                     </a-select-option>
-</a-select><a-button
-                    @click="
-                      pagination.current = 1;
-                      loadData();
-                    "
+                  </a-select>
+                </a-form-item>
+                <a-form-item>
+                  <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
+                  <a-button class="ml-2" @click="handleDocumentReset">
+                    {{ $t('common.reset') }}
+                  </a-button>
+                </a-form-item>
+              </a-form>
+            </template>
+            <template #actions>
+              <TableBatchActions
+                allow-delete
+                delete-access-code="cms:doc:delete"
+                :loading-action="documentBatchLoadingAction"
+                :selected-count="documentBatchSelectedRowKeys.length"
+                @clear="clearDocumentBatchSelection"
+                @delete="handleDocumentBatchDelete"
+              />
+              <a-button v-access:code="'cms:doc:add'" type="primary" @click="editDocument()">
+                {{ $t('operations.docs.addDocument') }}
+              </a-button>
+            </template>
+          </ListPageToolbar>
+
+          <a-table
+            :scroll="{ x: 'max-content' }"
+            :columns="documentColumns"
+            :data-source="documents"
+            :loading="loading"
+            :pagination="pagination"
+            :row-selection="documentBatchRowSelection"
+            row-key="id"
+            @change="
+              (page: any) => {
+                pagination.current = page.current || 1;
+                loadData();
+              }
+            "
+          >
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.dataIndex === 'status'">
+                <a-tag :color="record.status === 1 ? 'green' : 'default'">
+                  {{ statusLabel(record.status) }}
+                </a-tag>
+              </template>
+              <template v-else-if="column.key === 'action'">
+                <a-space wrap>
+                  <a-button
+                    v-if="record.status !== 1 || canPublish"
+                    v-access:code="'cms:doc:edit'"
+                    size="small"
+                    type="link"
+                    @click="editDocument(record)"
                   >
-                    {{ $t('operations.common.search') }}
+                    {{ $t('operations.common.edit') }}
+                  </a-button>
+                  <a-dropdown v-access:code="'cms:doc:publish'">
+                    <a-button size="small" type="link">
+                      {{ $t('operations.docs.changeStatus') }}
+                    </a-button>
+                    <template #overlay>
+                      <a-menu>
+                        <a-menu-item @click="changeStatus(record, 0)">
+                          {{ $t('operations.docs.draft') }}
+                        </a-menu-item>
+                        <a-menu-item @click="changeStatus(record, 1)">
+                          {{ $t('operations.docs.published') }}
+                        </a-menu-item>
+                        <a-menu-item @click="changeStatus(record, 2)">
+                          {{ $t('operations.common.disabled') }}
+                        </a-menu-item>
+                      </a-menu>
+                    </template>
+                  </a-dropdown>
+                  <a-button
+                    v-access:code="'cms:doc:delete'"
+                    danger
+                    size="small"
+                    type="link"
+                    @click="removeDocument(record)"
+                  >
+                    {{ $t('operations.common.delete') }}
                   </a-button>
                 </a-space>
               </template>
-              <template #actions>
-                <TableBatchActions
-                  allow-delete
-                  delete-access-code="cms:doc:delete"
-                  :loading-action="documentBatchLoadingAction"
-                  :selected-count="documentBatchSelectedRowKeys.length"
-                  @clear="clearDocumentBatchSelection"
-                  @delete="handleDocumentBatchDelete"
-                />
-                <a-button v-access:code="'cms:doc:add'" type="primary" @click="editDocument()">
-                  {{ $t('operations.docs.addDocument') }}
-                </a-button>
-              </template>
-            </ListPageToolbar>
-
-            <a-table
-              :scroll="{ x: 'max-content' }"
-              :columns="documentColumns"
-              :data-source="documents"
-              :loading="loading"
-              :pagination="pagination"
-              :row-selection="documentBatchRowSelection"
-              row-key="id"
-              @change="
-                (page: any) => {
-                  pagination.current = page.current || 1;
-                  loadData();
-                }
-              "
-            >
-              <template #bodyCell="{ column, record }">
-                <template v-if="column.dataIndex === 'status'">
-                  <a-tag :color="record.status === 1 ? 'green' : 'default'">
-                    {{ statusLabel(record.status) }}
-                  </a-tag>
-                </template>
-                <template v-else-if="column.key === 'action'">
-                  <a-space wrap>
-                    <a-button
-                      v-if="record.status !== 1 || canPublish"
-                      v-access:code="'cms:doc:edit'"
-                      size="small"
-                      type="link"
-                      @click="editDocument(record)"
-                    >
-                      {{ $t('operations.common.edit') }}
-</a-button><a-dropdown v-access:code="'cms:doc:publish'">
-                      <a-button size="small" type="link">
-                        {{ $t('operations.docs.changeStatus') }}
-</a-button><template #overlay>
-                        <a-menu>
-                          <a-menu-item @click="changeStatus(record, 0)">
-                            {{ $t('operations.docs.draft') }}
-</a-menu-item><a-menu-item @click="changeStatus(record, 1)">
-                            {{ $t('operations.docs.published') }}
-</a-menu-item><a-menu-item @click="changeStatus(record, 2)">
-                            {{ $t('operations.common.disabled') }}
-                          </a-menu-item>
-                        </a-menu>
-                      </template>
-</a-dropdown><a-button
-                      v-access:code="'cms:doc:delete'"
-                      danger
-                      size="small"
-                      type="link"
-                      @click="removeDocument(record)"
-                    >
-                      {{ $t('operations.common.delete') }}
-                    </a-button>
-                  </a-space>
-                </template>
-              </template>
-            </a-table>
-          </a-card>
-        </a-col>
-      </a-row>
+            </template>
+          </a-table>
+        </section>
+      </div>
       <a-modal
         v-model:open="categoryOpen"
         :confirm-loading="saving"
@@ -435,7 +451,8 @@ useFieldAccess('cms:doc');
         <a-form :label-col="{ span: 6 }">
           <a-form-item :label="$t('operations.docs.parentCategory')">
             <a-select v-model:value="categoryForm.pid">
-              <a-select-option value="0">{{ $t('operations.docs.rootCategory') }}</a-select-option><a-select-option
+              <a-select-option value="0">{{ $t('operations.docs.rootCategory') }}</a-select-option>
+              <a-select-option
                 v-for="item in categories.filter((candidate) => candidate.id !== categoryForm.id)"
                 :key="item.id"
                 :value="item.id"
@@ -443,19 +460,25 @@ useFieldAccess('cms:doc');
                 {{ item.name }}
               </a-select-option>
             </a-select>
-</a-form-item><a-form-item :label="$t('operations.docs.categoryName')" required>
+          </a-form-item>
+          <a-form-item :label="$t('operations.docs.categoryName')" required>
             <a-input v-model:value="categoryForm.name" />
-</a-form-item><a-form-item :label="$t('operations.docs.slug')">
+          </a-form-item>
+          <a-form-item :label="$t('operations.docs.slug')">
             <a-input v-model:value="categoryForm.slug" />
-</a-form-item><a-form-item :label="$t('operations.common.sort')">
+          </a-form-item>
+          <a-form-item :label="$t('operations.common.sort')">
             <a-input-number v-model:value="categoryForm.sort" />
-</a-form-item><a-form-item :label="$t('operations.common.status')">
+          </a-form-item>
+          <a-form-item :label="$t('operations.common.status')">
             <a-select v-model:value="categoryForm.status">
-              <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option><a-select-option :value="2">
+              <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option>
+              <a-select-option :value="2">
                 {{ $t('operations.common.disabled') }}
               </a-select-option>
             </a-select>
-</a-form-item><a-form-item :label="$t('operations.common.remark')">
+          </a-form-item>
+          <a-form-item :label="$t('operations.common.remark')">
             <a-textarea v-model:value="categoryForm.remark" />
           </a-form-item>
         </a-form>
@@ -475,7 +498,8 @@ useFieldAccess('cms:doc');
               <a-form-item :label="$t('operations.docs.documentTitle')" required>
                 <a-input v-model:value="documentForm.title" />
               </a-form-item>
-</a-col><a-col :sm="6" :xs="12">
+            </a-col>
+            <a-col :sm="6" :xs="12">
               <a-form-item :label="$t('operations.docs.category')" required>
                 <a-select v-model:value="documentForm.categoryId">
                   <a-select-option
@@ -487,27 +511,34 @@ useFieldAccess('cms:doc');
                   </a-select-option>
                 </a-select>
               </a-form-item>
-</a-col><a-col :sm="6" :xs="12">
+            </a-col>
+            <a-col :sm="6" :xs="12">
               <a-form-item :label="$t('operations.common.status')">
                 <a-select v-model:value="documentForm.status" :disabled="!canPublish">
-                  <a-select-option :value="0">{{ $t('operations.docs.draft') }}</a-select-option><a-select-option :value="1">
+                  <a-select-option :value="0">{{ $t('operations.docs.draft') }}</a-select-option>
+                  <a-select-option :value="1">
                     {{ $t('operations.docs.published') }}
-</a-select-option><a-select-option :value="2">
+                  </a-select-option>
+                  <a-select-option :value="2">
                     {{ $t('operations.common.disabled') }}
                   </a-select-option>
                 </a-select>
               </a-form-item>
             </a-col>
-</a-row><a-form-item :label="$t('operations.docs.slug')">
+          </a-row>
+          <a-form-item :label="$t('operations.docs.slug')">
             <a-input v-model:value="documentForm.slug" />
-</a-form-item><a-form-item :label="$t('operations.docs.summary')">
+          </a-form-item>
+          <a-form-item :label="$t('operations.docs.summary')">
             <a-textarea v-model:value="documentForm.summary" :rows="2" />
-</a-form-item><a-row :gutter="16">
+          </a-form-item>
+          <a-row :gutter="16">
             <a-col :sm="12" :xs="24">
               <a-form-item :label="$t('operations.docs.markdown')">
                 <a-textarea v-model:value="documentForm.content" :rows="20" />
               </a-form-item>
-</a-col><a-col :sm="12" :xs="24">
+            </a-col>
+            <a-col :sm="12" :xs="24">
               <a-form-item :label="$t('operations.common.preview')">
                 <article
                   class="prose h-[480px] max-w-none overflow-auto rounded border p-4"
@@ -515,13 +546,16 @@ useFieldAccess('cms:doc');
                 ></article>
               </a-form-item>
             </a-col>
-</a-row><a-collapse>
+          </a-row>
+          <a-collapse>
             <a-collapse-panel key="seo" :header="$t('operations.docs.seo')">
               <a-form-item :label="$t('operations.docs.seoTitle')">
                 <a-input v-model:value="documentForm.seoTitle" />
-</a-form-item><a-form-item :label="$t('operations.docs.seoKeywords')">
+              </a-form-item>
+              <a-form-item :label="$t('operations.docs.seoKeywords')">
                 <a-input v-model:value="documentForm.seoKeywords" />
-</a-form-item><a-form-item :label="$t('operations.docs.seoDescription')">
+              </a-form-item>
+              <a-form-item :label="$t('operations.docs.seoDescription')">
                 <a-textarea v-model:value="documentForm.seoDescription" />
               </a-form-item>
             </a-collapse-panel>
@@ -531,3 +565,34 @@ useFieldAccess('cms:doc');
     </div>
   </BusinessDataView>
 </template>
+
+<style scoped>
+.docs-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 24px;
+}
+
+.docs-categories {
+  min-width: 0;
+  padding-right: 24px;
+  border-right: 1px solid var(--ant-color-border-secondary);
+}
+
+.docs-documents {
+  min-width: 0;
+}
+
+@media (max-width: 1200px) {
+  .docs-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .docs-categories {
+    padding-right: 0;
+    padding-bottom: 24px;
+    border-right: 0;
+    border-bottom: 1px solid var(--ant-color-border-secondary);
+  }
+}
+</style>

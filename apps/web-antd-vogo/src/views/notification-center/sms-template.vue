@@ -221,29 +221,37 @@ useFieldAccess('sms:template');
     @change="handleDataViewChange"
   >
     <template #search>
-      <div v-access:code="'sms:template:list'" class="flex flex-wrap items-center gap-2">
-        <a-space>
-          <a-input
-            @press-enter="handleListSearch"
-            v-model:value="search.keyword"
-            :placeholder="$t('operations.common.keyword')"
-            allow-clear
-          /><a-select
+      <a-form
+        v-access:code="'sms:template:list'"
+        layout="inline"
+        @submit.prevent="handleListSearch"
+      >
+        <a-form-item :label="$t('listFilter.keyword')">
+          <a-input v-model:value="search.keyword" allow-clear />
+        </a-form-item>
+        <a-form-item :label="$t('listFilter.status')">
+          <a-select
             v-model:value="search.status"
-            :placeholder="$t('operations.common.status')"
             allow-clear
+            :placeholder="$t('listFilter.all')"
             style="width: 120px"
           >
-            <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option><a-select-option :value="2">
-              {{ $t('operations.common.disabled') }}
-            </a-select-option>
-</a-select><ListMoreFilters
+            <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option>
+            <a-select-option :value="2">{{ $t('operations.common.disabled') }}</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item>
+          <ListMoreFilters
             v-model="extraFilters"
             :fields="completeFilterFields"
             @search="handleListSearch"
-          /><a-button @click="handleListSearch"> {{ $t('operations.common.search') }} </a-button><a-button class="ml-2" @click="handleListReset">{{ $t('listFilter.reset') }}</a-button>
-        </a-space>
-      </div>
+          />
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
+          <a-button class="ml-2" @click="handleListReset">{{ $t('common.reset') }}</a-button>
+        </a-form-item>
+      </a-form>
     </template>
     <template #actions>
       <div v-access:code="'sms:template:list'" class="flex flex-wrap items-center gap-2">
@@ -264,7 +272,7 @@ useFieldAccess('sms:template');
         </a-button>
       </div>
     </template>
-    <div v-access:code="'sms:template:list'" class="px-5 pb-5">
+    <div v-access:code="'sms:template:list'">
       <a-table
         :scroll="{ x: 'max-content' }"
         :columns="columns"
@@ -297,14 +305,16 @@ useFieldAccess('sms:template');
                 @click="prepareSend(record)"
               >
                 {{ $t('operations.sms.previewSend') }}
-</a-button><a-button
+              </a-button>
+              <a-button
                 v-access:code="'sms:template:manage'"
                 size="small"
                 type="link"
                 @click="edit(record)"
               >
                 {{ $t('operations.common.edit') }}
-</a-button><a-button
+              </a-button>
+              <a-button
                 v-access:code="'sms:template:manage'"
                 danger
                 size="small"
@@ -328,9 +338,11 @@ useFieldAccess('sms:template');
         <a-form :label-col="{ span: 6 }">
           <a-form-item :label="$t('operations.common.code')" required>
             <a-input v-model:value="form.code" />
-</a-form-item><a-form-item :label="$t('operations.sms.templateName')" required>
+          </a-form-item>
+          <a-form-item :label="$t('operations.sms.templateName')" required>
             <a-input v-model:value="form.name" />
-</a-form-item><a-form-item
+          </a-form-item>
+          <a-form-item
             :extra="$t('operations.sms.contentProviderHint')"
             :label="$t('operations.sms.content')"
             required
@@ -340,23 +352,28 @@ useFieldAccess('sms:template');
               :placeholder="$t('operations.sms.placeholderHint')"
               :rows="6"
             />
-</a-form-item><a-form-item
+          </a-form-item>
+          <a-form-item
             :extra="$t('operations.sms.providerTemplateIdHint')"
             :label="$t('operations.sms.providerTemplateId')"
           >
             <a-input v-model:value="form.providerTemplateId" />
-</a-form-item><a-form-item
+          </a-form-item>
+          <a-form-item
             :extra="$t('operations.sms.signatureHint')"
             :label="$t('operations.sms.signature')"
           >
             <a-input v-model:value="form.signature" />
-</a-form-item><a-form-item :label="$t('operations.common.status')">
+          </a-form-item>
+          <a-form-item :label="$t('operations.common.status')">
             <a-select v-model:value="form.status">
-              <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option><a-select-option :value="2">
+              <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option>
+              <a-select-option :value="2">
                 {{ $t('operations.common.disabled') }}
               </a-select-option>
             </a-select>
-</a-form-item><a-form-item :label="$t('operations.common.remark')" data-field="remark">
+          </a-form-item>
+          <a-form-item :label="$t('operations.common.remark')" data-field="remark">
             <a-textarea v-model:value="form.remark" />
           </a-form-item>
         </a-form>
@@ -365,11 +382,14 @@ useFieldAccess('sms:template');
         <a-form layout="vertical">
           <a-form-item :label="$t('operations.sms.phone')" required>
             <a-input v-model:value="sendForm.phone" />
-</a-form-item><a-form-item :label="$t('operations.sms.variablesJson')">
+          </a-form-item>
+          <a-form-item :label="$t('operations.sms.variablesJson')">
             <a-textarea v-model:value="sendForm.variablesText" :rows="6" />
-</a-form-item><a-button class="mb-3" @click="previewMessage">
+          </a-form-item>
+          <a-button class="mb-3" @click="previewMessage">
             {{ $t('operations.common.preview') }}
-</a-button><a-alert v-if="preview" :message="preview" type="info" />
+          </a-button>
+          <a-alert v-if="preview" :message="preview" type="info" />
         </a-form>
       </a-modal>
     </div>

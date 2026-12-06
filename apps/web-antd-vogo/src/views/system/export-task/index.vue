@@ -142,6 +142,17 @@ function handleScopeChange() {
   void loadData();
 }
 
+function handleSearch() {
+  pagination.current = 1;
+  void loadData();
+}
+
+function handleReset() {
+  search.exportType = undefined;
+  search.status = undefined;
+  handleSearch();
+}
+
 async function showDetail(record: SystemOperationsApi.ExportTaskItem) {
   detail.value = (await getExportTaskDetailApi(record.id)).item;
   detailOpen.value = true;
@@ -184,11 +195,19 @@ useFieldAccess('system:export-task');
 <template>
   <BusinessDataView :title="$t('operations.export.title')" @change="handleDataViewChange">
     <template #search>
-      <div v-access:code="'system:export:list'" class="flex flex-wrap items-center gap-2">
-        <a-space wrap>
+      <a-form v-access:code="'system:export:list'" layout="inline" @submit.prevent="handleSearch">
+        <a-form-item v-if="canAudit" :label="$t('operations.export.scope')">
+          <a-radio-group v-model:value="scope" button-style="solid" @change="handleScopeChange">
+            <a-radio-button value="mine">{{ $t('operations.export.scopeMine') }}</a-radio-button>
+            <a-radio-button data-test="export-scope-all" value="all">
+              {{ $t('operations.export.scopeAll') }}
+            </a-radio-button>
+          </a-radio-group>
+        </a-form-item>
+        <a-form-item :label="$t('operations.export.type')">
           <a-select
             v-model:value="search.exportType"
-            :placeholder="$t('operations.export.type')"
+            :placeholder="$t('system.texts.select')"
             allow-clear
             style="width: 150px"
           >
@@ -196,9 +215,11 @@ useFieldAccess('system:export-task');
               {{ typeLabel(item) }}
             </a-select-option>
           </a-select>
+        </a-form-item>
+        <a-form-item :label="$t('operations.common.status')">
           <a-select
             v-model:value="search.status"
-            :placeholder="$t('operations.common.status')"
+            :placeholder="$t('system.texts.select')"
             allow-clear
             style="width: 140px"
           >
@@ -210,32 +231,19 @@ useFieldAccess('system:export-task');
               {{ statusLabel(item) }}
             </a-select-option>
           </a-select>
-          <a-button
-            @click="
-              pagination.current = 1;
-              loadData();
-            "
-          >
-            {{ $t('operations.common.search') }}
-          </a-button>
-          <a-button :loading="loading" @click="loadData()">
-            {{ $t('operations.common.refresh') }}
-          </a-button>
-          <a-radio-group
-            v-if="canAudit"
-            v-model:value="scope"
-            button-style="solid"
-            @change="handleScopeChange"
-          >
-            <a-radio-button value="mine">{{ $t('operations.export.scopeMine') }}</a-radio-button>
-            <a-radio-button data-test="export-scope-all" value="all">
-              {{ $t('operations.export.scopeAll') }}
-            </a-radio-button>
-          </a-radio-group>
-        </a-space>
-      </div>
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
+          <a-button class="ml-2" @click="handleReset">{{ $t('common.reset') }}</a-button>
+        </a-form-item>
+      </a-form>
     </template>
-    <div v-access:code="'system:export:list'" class="px-5 pb-5">
+    <template #actions>
+      <a-button v-access:code="'system:export:list'" :loading="loading" @click="loadData()">
+        {{ $t('common.refresh') }}
+      </a-button>
+    </template>
+    <div v-access:code="'system:export:list'">
       <a-table
         :scroll="{ x: 'max-content' }"
         :columns="columns"

@@ -11,6 +11,7 @@ import {
   type TenantBackupApi,
 } from '#/api/platform/backup';
 import { getTenantListApi, type TenantApi } from '#/api/tenant/tenant';
+import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import { $t } from '#/locales';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
@@ -178,8 +179,8 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="p-4">
-    <a-card class="mb-4">
+  <BusinessDataView :title="$t('tenant.backup.title')">
+    <template #search>
       <a-form layout="inline" @submit.prevent="handleSearch">
         <a-form-item :label="$t('tenant.common.tenant')">
           <a-select
@@ -214,105 +215,101 @@ onMounted(async () => {
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleSearch">{{ $t('tenant.common.query') }}</a-button>
-          <a-button class="ml-2" @click="handleReset">{{ $t('tenant.common.reset') }}</a-button>
+          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
+          <a-button class="ml-2" @click="handleReset">{{ $t('common.reset') }}</a-button>
         </a-form-item>
       </a-form>
-    </a-card>
-
-    <a-card>
-      <div class="mb-4 flex items-center justify-between">
-        <span class="text-lg font-medium">{{ $t('tenant.backup.title') }}</span>
-        <a-button v-access:code="'tenant:backup:export'" type="primary" @click="exportOpen = true">
-          {{ $t('tenant.backup.export') }}
-        </a-button>
-      </div>
-      <a-table
-        :columns="columns"
-        :data-source="items"
-        :loading="loading"
-        :pagination="{
-          current: pagination.current,
-          pageSize: pagination.pageSize,
-          total: pagination.total,
-          showSizeChanger: true,
-        }"
-        :scroll="{ x: 1430 }"
-        row-key="id"
-        @change="
-          (p: any) => {
-            pagination.current = p.current || 1;
-            pagination.pageSize = p.pageSize || 10;
-            loadData();
-          }
-        "
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'tenantInfo'">
-            <div>{{ tenantNameMap.get(record.tenantId) || record.tenantId }}</div>
-            <div v-if="tenantNameMap.has(record.tenantId)" class="font-mono text-xs text-gray-500">
-              {{ record.tenantId }}
-            </div>
-          </template>
-          <template v-else-if="column.key === 'fileName'">
-            <span class="font-mono text-xs">{{ record.fileName || '—' }}</span>
-          </template>
-          <template v-else-if="column.dataIndex === 'status'">
-            <a-tag :color="statusMap[record.status as string]?.color || 'default'">
-              {{ statusMap[record.status as string]?.text || record.status }}
-            </a-tag>
-            <div
-              v-if="record.error"
-              class="text-xs"
-              :class="record.status === 'failed' ? 'text-red-500' : 'text-amber-600'"
-            >
-              {{ record.error }}
-            </div>
-          </template>
-          <template v-else-if="column.key === 'attempt'">
-            <div>{{ record.attempts }}</div>
-            <div v-if="record.finishedAt" class="text-xs text-muted-foreground">
-              {{ $t('tenant.backup.finishedAt') }} {{ record.finishedAt }}
-            </div>
-            <div
-              v-else-if="record.status === 'queued' && record.attempts > 0"
-              class="text-xs text-muted-foreground"
-            >
-              {{ $t('tenant.backup.nextAttemptAt') }} {{ record.nextAttemptAt }}
-            </div>
-            <div v-else-if="record.startedAt" class="text-xs text-muted-foreground">
-              {{ $t('tenant.backup.startedAt') }} {{ record.startedAt }}
-            </div>
-          </template>
-          <template v-else-if="column.dataIndex === 'driver'">
-            <a-tag>{{ record.driver || 'local' }}</a-tag>
-          </template>
-          <template v-else-if="column.dataIndex === 'size'">
-            {{ formatSize(record.size) }}
-          </template>
-          <template v-else-if="column.key === 'action'">
-            <a-button
-              v-access:code="'tenant:backup:download'"
-              :disabled="record.status !== 'success'"
-              size="small"
-              type="link"
-              @click="handleDownload(record)"
-            >
-              {{ $t('tenant.backup.download') }}
-            </a-button>
-            <a-button
-              v-access:code="'tenant:backup:restore'"
-              :disabled="record.status !== 'success'"
-              size="small"
-              type="link"
-              @click="handleRestore(record)"
-            >
-              {{ $t('tenant.backup.restore') }}
-            </a-button>
-          </template>
+    </template>
+    <template #actions>
+      <a-button v-access:code="'tenant:backup:export'" type="primary" @click="exportOpen = true">
+        {{ $t('tenant.backup.export') }}
+      </a-button>
+    </template>
+    <a-table
+      :columns="columns"
+      :data-source="items"
+      :loading="loading"
+      :pagination="{
+        current: pagination.current,
+        pageSize: pagination.pageSize,
+        total: pagination.total,
+        showSizeChanger: true,
+      }"
+      :scroll="{ x: 1430 }"
+      row-key="id"
+      @change="
+        (p: any) => {
+          pagination.current = p.current || 1;
+          pagination.pageSize = p.pageSize || 10;
+          loadData();
+        }
+      "
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.key === 'tenantInfo'">
+          <div>{{ tenantNameMap.get(record.tenantId) || record.tenantId }}</div>
+          <div v-if="tenantNameMap.has(record.tenantId)" class="font-mono text-xs text-gray-500">
+            {{ record.tenantId }}
+          </div>
         </template>
-      </a-table>
-    </a-card>
+        <template v-else-if="column.key === 'fileName'">
+          <span class="font-mono text-xs">{{ record.fileName || '—' }}</span>
+        </template>
+        <template v-else-if="column.dataIndex === 'status'">
+          <a-tag :color="statusMap[record.status as string]?.color || 'default'">
+            {{ statusMap[record.status as string]?.text || record.status }}
+          </a-tag>
+          <div
+            v-if="record.error"
+            class="text-xs"
+            :class="record.status === 'failed' ? 'text-red-500' : 'text-amber-600'"
+          >
+            {{ record.error }}
+          </div>
+        </template>
+        <template v-else-if="column.key === 'attempt'">
+          <div>{{ record.attempts }}</div>
+          <div v-if="record.finishedAt" class="text-xs text-muted-foreground">
+            {{ $t('tenant.backup.finishedAt') }} {{ record.finishedAt }}
+          </div>
+          <div
+            v-else-if="record.status === 'queued' && record.attempts > 0"
+            class="text-xs text-muted-foreground"
+          >
+            {{ $t('tenant.backup.nextAttemptAt') }} {{ record.nextAttemptAt }}
+          </div>
+          <div v-else-if="record.startedAt" class="text-xs text-muted-foreground">
+            {{ $t('tenant.backup.startedAt') }} {{ record.startedAt }}
+          </div>
+        </template>
+        <template v-else-if="column.dataIndex === 'driver'">
+          <a-tag>{{ record.driver || 'local' }}</a-tag>
+        </template>
+        <template v-else-if="column.dataIndex === 'size'">
+          {{ formatSize(record.size) }}
+        </template>
+        <template v-else-if="column.key === 'action'">
+          <a-button
+            v-access:code="'tenant:backup:download'"
+            :disabled="record.status !== 'success'"
+            size="small"
+            type="link"
+            @click="handleDownload(record)"
+          >
+            {{ $t('tenant.backup.download') }}
+          </a-button>
+          <a-button
+            v-access:code="'tenant:backup:restore'"
+            :disabled="record.status !== 'success'"
+            size="small"
+            type="link"
+            @click="handleRestore(record)"
+          >
+            {{ $t('tenant.backup.restore') }}
+          </a-button>
+        </template>
+      </template>
+    </a-table>
 
     <a-modal v-model:open="exportOpen" :title="$t('tenant.backup.exportTitle')" @ok="handleExport">
       <a-form :label-col="{ span: 5 }">
@@ -363,5 +360,5 @@ onMounted(async () => {
         </a-form-item>
       </a-form>
     </a-modal>
-  </div>
+  </BusinessDataView>
 </template>

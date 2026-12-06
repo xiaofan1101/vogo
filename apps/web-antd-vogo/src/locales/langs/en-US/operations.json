@@ -30,11 +30,9 @@
     "operationSuccess": "Operation completed",
     "preview": "Preview",
     "reason": "Reason",
-    "refresh": "Refresh",
     "remark": "Remarks",
     "retry": "Retry",
     "retryCount": "Retries",
-    "search": "Search",
     "selectedCount": "{count} items selected",
     "sort": "Sort",
     "status": "Status",
@@ -240,6 +238,7 @@
     "title": "Export Tasks",
     "type": "Export type",
     "submittedBy": "Submitted by",
+    "scope": "Scope",
     "scopeMine": "My exports",
     "scopeAll": "All exports",
     "types": {
@@ -279,6 +278,7 @@
     "processing": "Processing",
     "subject": "Task summary",
     "title": "Business queues",
+    "queue": "Queue",
     "total": "Total",
     "names": {
       "attachment_delete": "Attachment deletion",

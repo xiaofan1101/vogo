@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { getMemberBalanceLogApi, type MemberApi } from '#/api/member/member';
+import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import { $t } from '#/locales';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
@@ -74,30 +75,40 @@ function handleListReset() {
 </script>
 
 <template>
-  <div v-access:code="'member:balance:list'" class="p-4">
-    <a-card :title="$t('operations.member.balanceLogTitle')">
-      <a-space class="mb-4" wrap>
-        <a-input
-          @press-enter="handleListSearch"
-          v-model:value="search.memberId"
-          :placeholder="$t('operations.member.memberId')"
-          allow-clear
-        />
-        <a-input
-          @press-enter="handleListSearch"
-          v-model:value="search.changeType"
-          :placeholder="$t('operations.member.changeType')"
-          allow-clear
-        />
-        <ListMoreFilters
-          v-model="extraFilters"
-          :fields="completeFilterFields"
-          @search="handleListSearch"
-        /><a-button @click="handleListSearch"> {{ $t('operations.common.search') }} </a-button><a-button class="ml-2" @click="handleListReset">{{ $t('listFilter.reset') }}</a-button>
-        <a-button :loading="loading" @click="loadData">
-          {{ $t('operations.common.refresh') }}
-        </a-button>
-      </a-space>
+  <div v-access:code="'member:balance:list'">
+    <BusinessDataView :title="$t('operations.member.balanceLogTitle')">
+      <template #search>
+        <a-form layout="inline" @submit.prevent="handleListSearch">
+          <a-form-item :label="$t('operations.member.memberId')">
+            <a-input
+              v-model:value="search.memberId"
+              :placeholder="$t('operations.member.memberId')"
+              allow-clear
+            />
+          </a-form-item>
+          <a-form-item :label="$t('operations.member.changeType')">
+            <a-input
+              v-model:value="search.changeType"
+              :placeholder="$t('operations.member.changeType')"
+              allow-clear
+            />
+          </a-form-item>
+          <a-form-item>
+            <ListMoreFilters
+              v-model="extraFilters"
+              :fields="completeFilterFields"
+              @search="handleListSearch"
+            />
+          </a-form-item>
+          <a-form-item>
+            <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
+            <a-button class="ml-2" @click="handleListReset">{{ $t('common.reset') }}</a-button>
+          </a-form-item>
+        </a-form>
+      </template>
+      <template #actions>
+        <a-button :loading="loading" @click="loadData">{{ $t('common.refresh') }}</a-button>
+      </template>
       <a-table
         :scroll="{ x: 'max-content' }"
         :columns="columns"
@@ -127,6 +138,6 @@ function handleListReset() {
           </template>
         </template>
       </a-table>
-    </a-card>
+    </BusinessDataView>
   </div>
 </template>

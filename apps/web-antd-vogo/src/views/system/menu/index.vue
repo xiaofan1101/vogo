@@ -271,71 +271,73 @@ function handleListReset() {
         {{ $t('system.texts.addMenu') }}
       </a-button>
     </template>
-    <div class="px-5 pb-5">
-      <p v-if="canSort" class="mb-2 text-sm text-muted-foreground">
-        {{ $t('system.texts.dragMenuToSort') }}
-      </p>
-      <a-table
-        :key="JSON.stringify(appliedListSearch)"
-        :columns="columns"
-        :custom-row="menuRowProps"
-        :data-source="filteredList"
-        :loading="loading"
-        :pagination="false"
-        :row-selection="batchRowSelection"
-        :scroll="{ x: 'max-content' }"
-        children-column-name="children"
-        default-expand-all-rows
-        row-key="id"
-        size="middle"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'title'">
-            {{ record.title }}
-          </template>
-          <template v-else-if="column.dataIndex === 'type'">
-            <a-tag
-              :color="
-                record.type === MENU_TYPE.directory
-                  ? 'blue'
-                  : record.type === MENU_TYPE.menu
-                    ? 'green'
-                    : 'orange'
-              "
-            >
-              {{ menuTypeMap[record.type as number] }}
-            </a-tag>
-          </template>
-          <template v-else-if="column.dataIndex === 'status'">
-            <TableStatusSwitch
-              v-access:code="'system:menu:edit'"
-              :checked="record.status === 1"
-              :request="(checked: boolean) => handleStatusChange(record, checked)"
-            />
-          </template>
-          <template v-else-if="column.key === 'action'">
-            <a-button
-              v-access:code="'system:menu:edit'"
-              size="small"
-              type="link"
-              @click="handleEdit(record)"
-            >
-              {{ $t('system.texts.edit') }}
-            </a-button>
-            <a-button
-              v-access:code="'system:menu:delete'"
-              danger
-              size="small"
-              type="link"
-              @click="handleDelete(record)"
-            >
-              {{ $t('system.texts.delete') }}
-            </a-button>
-          </template>
+    <a-alert
+      v-if="canSort"
+      class="mb-4"
+      :message="$t('system.texts.dragMenuToSort')"
+      show-icon
+      type="info"
+    />
+    <a-table
+      :key="JSON.stringify(appliedListSearch)"
+      :columns="columns"
+      :custom-row="menuRowProps"
+      :data-source="filteredList"
+      :loading="loading"
+      :pagination="false"
+      :row-selection="batchRowSelection"
+      :scroll="{ x: 'max-content' }"
+      children-column-name="children"
+      default-expand-all-rows
+      row-key="id"
+      size="middle"
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.dataIndex === 'title'">
+          {{ record.title }}
         </template>
-      </a-table>
+        <template v-else-if="column.dataIndex === 'type'">
+          <a-tag
+            :color="
+              record.type === MENU_TYPE.directory
+                ? 'blue'
+                : record.type === MENU_TYPE.menu
+                  ? 'green'
+                  : 'orange'
+            "
+          >
+            {{ menuTypeMap[record.type as number] }}
+          </a-tag>
+        </template>
+        <template v-else-if="column.dataIndex === 'status'">
+          <TableStatusSwitch
+            v-access:code="'system:menu:edit'"
+            :checked="record.status === 1"
+            :request="(checked: boolean) => handleStatusChange(record, checked)"
+          />
+        </template>
+        <template v-else-if="column.key === 'action'">
+          <a-button
+            v-access:code="'system:menu:edit'"
+            size="small"
+            type="link"
+            @click="handleEdit(record)"
+          >
+            {{ $t('system.texts.edit') }}
+          </a-button>
+          <a-button
+            v-access:code="'system:menu:delete'"
+            danger
+            size="small"
+            type="link"
+            @click="handleDelete(record)"
+          >
+            {{ $t('system.texts.delete') }}
+          </a-button>
+        </template>
+      </template>
+    </a-table>
 
-      <MenuEdit v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
-    </div>
+    <MenuEdit v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
   </BusinessDataView>
 </template>

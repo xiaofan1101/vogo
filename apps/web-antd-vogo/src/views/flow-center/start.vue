@@ -6,7 +6,8 @@ import { onMounted, reactive, ref } from 'vue';
 import { message } from 'ant-design-vue';
 
 import { getFlowDefinitionApi, getFlowDefinitionsApi, startFlowApi } from '#/api/flow-center';
-import ListPageToolbar from '#/components/list-page-toolbar.vue';
+import BusinessDataView from '#/components/business-data-view.vue';
+import { $t } from '#/locales';
 
 import FlowForm from './components/flow-form.vue';
 import Detail from './components/instance-detail.vue';
@@ -42,6 +43,11 @@ async function load() {
 function search() {
   pagination.current = 1;
   void load();
+}
+function reset() {
+  filters.keyword = '';
+  filters.category = '';
+  search();
 }
 async function launch(id: string) {
   loading.value = true;
@@ -81,70 +87,54 @@ async function submit() {
 onMounted(load);
 </script>
 <template>
-  <section class="m-4 rounded-lg border bg-card">
-    <header class="border-b px-5 py-4">
-      <h1 class="m-0 text-lg font-semibold">{{ t('launch') }}</h1>
-      <p class="mt-1 text-muted-foreground">{{ t('launchHint') }}</p>
-    </header>
-    <div class="px-5 pb-5">
-      <ListPageToolbar class="py-4">
-        <template #search>
-          <a-form layout="inline" @submit.prevent="search">
-            <a-form-item :label="t('keyword')">
-              <a-input
-                v-model:value="filters.keyword"
-                :placeholder="t('searchDefinitions')"
-                allow-clear
-              />
-</a-form-item><a-form-item :label="t('category')">
-              <a-input
-                v-model:value="filters.category"
-                :placeholder="t('category')"
-                allow-clear
-              />
-</a-form-item><a-form-item>
-              <a-space>
-                <a-button type="primary" html-type="submit">{{ t('search') }}</a-button><a-button
-                  @click="
-                    filters.keyword = '';
-                    filters.category = '';
-                    search();
-                  "
-                >
-                  {{ t('reset') }}
-                </a-button>
-              </a-space>
-            </a-form-item>
-          </a-form>
-</template><template #actions>
-          <a-button :loading="loading" @click="load">{{ t('refresh') }}</a-button>
-        </template>
-      </ListPageToolbar>
-      <a-spin :spinning="loading">
-        <a-empty v-if="items.length === 0" :description="t('noLaunchable')" />
-        <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          <article v-for="item in items" :key="item.id" class="flex flex-col rounded-lg border p-5">
-            <div class="mb-3 flex items-center justify-between">
-              <h2 class="text-base font-semibold">{{ item.name }}</h2>
-              <a-tag color="blue">{{ item.category || t('uncategorized') }}</a-tag>
-            </div>
-            <p class="min-h-12 flex-1 text-muted-foreground">
-              {{ item.description || t('noDescription') }}
-            </p>
-            <div class="mt-5 flex items-center justify-between">
-              <span class="text-xs text-muted-foreground">{{ item.code }}</span><a-button type="primary" @click="launch(item.id)">{{ t('launch') }}</a-button>
-            </div>
-          </article>
-        </div>
-</a-spin><a-pagination
-        v-if="pagination.total > pagination.pageSize"
-        v-model:current="pagination.current"
-        :page-size="pagination.pageSize"
-        :total="pagination.total"
-        class="mt-5 text-right"
-        @change="load"
-      />
-    </div>
+  <BusinessDataView :title="t('launch')" :description="t('launchHint')">
+    <template #search>
+      <a-form layout="inline" @submit.prevent="search">
+        <a-form-item :label="t('keyword')">
+          <a-input
+            v-model:value="filters.keyword"
+            :placeholder="t('searchDefinitions')"
+            allow-clear
+          />
+        </a-form-item>
+        <a-form-item :label="t('category')">
+          <a-input v-model:value="filters.category" :placeholder="t('category')" allow-clear />
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
+          <a-button class="ml-2" @click="reset">{{ $t('common.reset') }}</a-button>
+        </a-form-item>
+      </a-form>
+    </template>
+    <template #actions>
+      <a-button :loading="loading" @click="load">{{ $t('common.refresh') }}</a-button>
+    </template>
+    <a-spin :spinning="loading">
+      <a-empty v-if="items.length === 0" :description="t('noLaunchable')" />
+      <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <article v-for="item in items" :key="item.id" class="flex flex-col rounded-lg border p-5">
+          <div class="mb-3 flex items-center justify-between">
+            <h2 class="text-base font-semibold">{{ item.name }}</h2>
+            <a-tag color="blue">{{ item.category || t('uncategorized') }}</a-tag>
+          </div>
+          <p class="min-h-12 flex-1 text-muted-foreground">
+            {{ item.description || t('noDescription') }}
+          </p>
+          <div class="mt-5 flex items-center justify-between">
+            <span class="text-xs text-muted-foreground">{{ item.code }}</span>
+            <a-button type="primary" @click="launch(item.id)">{{ t('launch') }}</a-button>
+          </div>
+        </article>
+      </div>
+    </a-spin>
+    <a-pagination
+      v-if="pagination.total > pagination.pageSize"
+      v-model:current="pagination.current"
+      :page-size="pagination.pageSize"
+      :total="pagination.total"
+      class="mt-5 text-right"
+      @change="load"
+    />
     <a-modal
       v-model:open="open"
       :title="selected?.name"
@@ -161,7 +151,8 @@ onMounted(load);
         <div class="grid gap-x-4 sm:grid-cols-2">
           <a-form-item :label="t('businessKey')">
             <a-input v-model:value="info.businessKey" :maxlength="128" />
-</a-form-item><a-form-item :label="t('priority')">
+          </a-form-item>
+          <a-form-item :label="t('priority')">
             <a-select
               v-model:value="info.priority"
               :options="
@@ -170,7 +161,9 @@ onMounted(load);
             />
           </a-form-item>
         </div>
-</a-form><FlowForm v-if="selected" v-model:value="form" :fields="selected.config.fields" />
-</a-modal><Detail v-model:open="detailOpen" :id="detailID" />
-  </section>
+      </a-form>
+      <FlowForm v-if="selected" v-model:value="form" :fields="selected.config.fields" />
+    </a-modal>
+    <Detail v-model:open="detailOpen" :id="detailID" />
+  </BusinessDataView>
 </template>

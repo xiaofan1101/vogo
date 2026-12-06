@@ -10,6 +10,7 @@ import {
   renewSubscriptionApi,
   type SubscriptionApi,
 } from '#/api/system/subscription';
+import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'MySubscription' });
@@ -124,7 +125,13 @@ async function reload() {
   await Promise.all([loadOverview(), loadOrders()]);
 }
 
-function handleStatusChange() {
+function handleSearch() {
+  pagination.current = 1;
+  loadOrders();
+}
+
+function handleReset() {
+  orderStatus.value = 0;
   pagination.current = 1;
   loadOrders();
 }
@@ -181,14 +188,12 @@ onMounted(reload);
 </script>
 
 <template>
-  <div v-access:code="'system:subscription:view'" class="p-4">
-    <div class="mb-4 flex items-center justify-between">
-      <div>
-        <h1 class="text-xl font-semibold">{{ $t('system.subscription.title') }}</h1>
-        <p class="text-muted-foreground mt-1 text-sm">
-          {{ $t('system.subscription.description') }}
-        </p>
-      </div>
+  <BusinessDataView
+    v-access:code="'system:subscription:view'"
+    :description="$t('system.subscription.description')"
+    :title="$t('system.subscription.title')"
+  >
+    <template #extra>
       <a-button
         v-access:code="'system:subscription:renew'"
         :disabled="!canRequestRenewal"
@@ -198,191 +203,197 @@ onMounted(reload);
       >
         {{ $t('system.subscription.renew') }}
       </a-button>
-    </div>
-
-    <a-spin :spinning="overviewLoading">
-      <template v-if="overview">
-        <a-alert
-          v-if="overview.readOnly"
-          class="mb-4"
-          :message="$t('system.subscription.readOnlyHint')"
-          show-icon
-          type="warning"
-        />
-        <a-alert v-if="overview.pendingRenewal" class="mb-4" show-icon type="info">
-          <template #message>{{ $t('system.subscription.pendingRenewal') }}</template>
-          <template #description>
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <span>
-                {{
-                  $t('system.subscription.pendingRenewalHint', {
-                    amount: money(overview.pendingRenewal.amountCents),
-                    months: overview.pendingRenewal.months,
-                    orderNo: overview.pendingRenewal.orderNo,
-                  })
-                }}
-              </span>
-              <a-button
-                v-access:code="'system:subscription:cancel'"
-                danger
-                :loading="cancelling"
-                size="small"
-                @click="confirmCancel(overview.pendingRenewal.id, overview.pendingRenewal.orderNo)"
-              >
-                {{ $t('system.subscription.cancelRenewal') }}
-              </a-button>
-            </div>
-          </template>
-        </a-alert>
-
-        <a-row :gutter="16" class="mb-4">
-          <a-col :lg="8" :span="24">
-            <a-card class="h-full" size="small">
-              <div class="text-xs text-gray-400">{{ $t('system.subscription.package') }}</div>
-              <div class="mt-1 text-lg font-medium">
-                {{ overview.packageName || $t('system.subscription.noPackage') }}
+    </template>
+    <template #summary>
+      <a-spin :spinning="overviewLoading">
+        <div v-if="overview" class="flex flex-col gap-4">
+          <a-alert
+            v-if="overview.readOnly"
+            :message="$t('system.subscription.readOnlyHint')"
+            show-icon
+            type="warning"
+          />
+          <a-alert v-if="overview.pendingRenewal" show-icon type="info">
+            <template #message>{{ $t('system.subscription.pendingRenewal') }}</template>
+            <template #description>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  {{
+                    $t('system.subscription.pendingRenewalHint', {
+                      amount: money(overview.pendingRenewal.amountCents),
+                      months: overview.pendingRenewal.months,
+                      orderNo: overview.pendingRenewal.orderNo,
+                    })
+                  }}
+                </span>
+                <a-button
+                  v-access:code="'system:subscription:cancel'"
+                  danger
+                  :loading="cancelling"
+                  size="small"
+                  @click="
+                    confirmCancel(overview.pendingRenewal.id, overview.pendingRenewal.orderNo)
+                  "
+                >
+                  {{ $t('system.subscription.cancelRenewal') }}
+                </a-button>
               </div>
-              <div class="mt-2 text-xs text-gray-400">{{ $t('system.subscription.modules') }}</div>
-              <div class="mt-1 flex flex-wrap gap-1">
-                <a-tag v-for="module in overview.modules" :key="module.name">
-                  {{ module.title }}
+            </template>
+          </a-alert>
+
+          <a-row :gutter="[16, 16]">
+            <a-col :lg="8" :span="24">
+              <a-card class="h-full" size="small">
+                <div class="text-xs text-gray-400">{{ $t('system.subscription.package') }}</div>
+                <div class="mt-1 text-lg font-medium">
+                  {{ overview.packageName || $t('system.subscription.noPackage') }}
+                </div>
+                <div class="mt-2 text-xs text-gray-400">
+                  {{ $t('system.subscription.modules') }}
+                </div>
+                <div class="mt-1 flex flex-wrap gap-1">
+                  <a-tag v-for="module in overview.modules" :key="module.name">
+                    {{ module.title }}
+                  </a-tag>
+                  <span v-if="!overview.modules.length" class="text-xs text-gray-400">
+                    {{ $t('system.subscription.noModules') }}
+                  </span>
+                </div>
+                <div v-if="!overview.renewalOptions.length" class="mt-2 text-xs text-orange-500">
+                  {{ $t('system.subscription.noRenewalOptions') }}
+                </div>
+              </a-card>
+            </a-col>
+            <a-col :lg="8" :span="24">
+              <a-card class="h-full" size="small">
+                <div class="text-xs text-gray-400">{{ $t('system.subscription.status') }}</div>
+                <a-tag class="mt-1" :color="lifecycleColors[overview.lifecycle]">
+                  {{ $t(`system.subscription.lifecycle.${overview.lifecycle}`) }}
                 </a-tag>
-                <span v-if="!overview.modules.length" class="text-xs text-gray-400">
-                  {{ $t('system.subscription.noModules') }}
-                </span>
-              </div>
-              <div v-if="!overview.renewalOptions.length" class="mt-2 text-xs text-orange-500">
-                {{ $t('system.subscription.noRenewalOptions') }}
-              </div>
-            </a-card>
-          </a-col>
-          <a-col :lg="8" :span="24">
-            <a-card class="h-full" size="small">
-              <div class="text-xs text-gray-400">{{ $t('system.subscription.status') }}</div>
-              <a-tag class="mt-1" :color="lifecycleColors[overview.lifecycle]">
-                {{ $t(`system.subscription.lifecycle.${overview.lifecycle}`) }}
-              </a-tag>
-              <div v-if="overview.graceEndsAt" class="mt-2 text-xs text-gray-500">
-                {{ $t('system.subscription.graceEndsAt') }}：{{ formatTime(overview.graceEndsAt) }}
-              </div>
-            </a-card>
-          </a-col>
-          <a-col :lg="8" :span="24">
-            <a-card class="h-full" size="small">
-              <div class="text-xs text-gray-400">{{ $t('system.subscription.expireAt') }}</div>
-              <div class="mt-1 text-lg font-medium">
-                {{
-                  overview.expireAt
-                    ? formatTime(overview.expireAt)
-                    : $t('system.subscription.permanent')
-                }}
-              </div>
-              <div v-if="overview.remainingDays !== null" class="mt-1 text-xs">
-                {{ $t('system.subscription.remainingDays') }}：
-                <span :class="overview.remainingDays <= 7 ? 'text-orange-500' : 'text-green-600'">
-                  {{ $t('system.subscription.daysValue', { days: overview.remainingDays }) }}
-                </span>
-              </div>
-            </a-card>
-          </a-col>
-        </a-row>
-
-        <a-card class="mb-4" size="small" :title="$t('system.subscription.quotas')">
-          <a-row :gutter="16">
-            <a-col v-for="quota in overview.quotas" :key="quota.key" :lg="8" :span="24">
-              <div class="text-xs text-gray-400">{{ quotaLabels[quota.key] || quota.key }}</div>
-              <div class="mt-1 font-medium">{{ quotaValue(quota) }}</div>
-              <a-progress
-                v-if="quota.key !== 'rate_limit_scale' && quota.limit > 0"
-                :percent="quota.percent"
-                size="small"
-                :stroke-color="quotaColor(quota)"
-              />
+                <div v-if="overview.graceEndsAt" class="mt-2 text-xs text-gray-500">
+                  {{ $t('system.subscription.graceEndsAt') }}：{{
+                    formatTime(overview.graceEndsAt)
+                  }}
+                </div>
+              </a-card>
+            </a-col>
+            <a-col :lg="8" :span="24">
+              <a-card class="h-full" size="small">
+                <div class="text-xs text-gray-400">{{ $t('system.subscription.expireAt') }}</div>
+                <div class="mt-1 text-lg font-medium">
+                  {{
+                    overview.expireAt
+                      ? formatTime(overview.expireAt)
+                      : $t('system.subscription.permanent')
+                  }}
+                </div>
+                <div v-if="overview.remainingDays !== null" class="mt-1 text-xs">
+                  {{ $t('system.subscription.remainingDays') }}：
+                  <span :class="overview.remainingDays <= 7 ? 'text-orange-500' : 'text-green-600'">
+                    {{ $t('system.subscription.daysValue', { days: overview.remainingDays }) }}
+                  </span>
+                </div>
+              </a-card>
             </a-col>
           </a-row>
-        </a-card>
 
-        <a-card class="mb-4" size="small" :title="$t('system.subscription.offlinePayment')">
-          <div v-if="overview.offlinePaymentInstruction" class="whitespace-pre-wrap text-sm">
-            {{ overview.offlinePaymentInstruction }}
-          </div>
-          <div v-else class="text-sm text-gray-400">
-            {{ $t('system.subscription.offlinePaymentEmpty') }}
-          </div>
-        </a-card>
-      </template>
-    </a-spin>
+          <a-card size="small" :title="$t('system.subscription.quotas')">
+            <a-row :gutter="16">
+              <a-col v-for="quota in overview.quotas" :key="quota.key" :lg="8" :span="24">
+                <div class="text-xs text-gray-400">{{ quotaLabels[quota.key] || quota.key }}</div>
+                <div class="mt-1 font-medium">{{ quotaValue(quota) }}</div>
+                <a-progress
+                  v-if="quota.key !== 'rate_limit_scale' && quota.limit > 0"
+                  :percent="quota.percent"
+                  size="small"
+                  :stroke-color="quotaColor(quota)"
+                />
+              </a-col>
+            </a-row>
+          </a-card>
 
-    <a-card size="small" :title="$t('system.subscription.orders')">
-      <template #extra>
-        <a-select
-          v-model:value="orderStatus"
-          :style="{ width: '140px' }"
-          size="small"
-          @change="handleStatusChange"
-        >
-          <a-select-option :value="0">{{ $t('system.subscription.allStatus') }}</a-select-option>
-          <a-select-option :value="1">
-            {{ $t('system.subscription.orderStatusPending') }}
-          </a-select-option>
-          <a-select-option :value="2">
-            {{ $t('system.subscription.orderStatusPaid') }}
-          </a-select-option>
-          <a-select-option :value="3">
-            {{ $t('system.subscription.orderStatusClosed') }}
-          </a-select-option>
-        </a-select>
-      </template>
-      <a-table
-        :columns="orderColumns"
-        :data-source="orders"
-        :loading="ordersLoading"
-        :pagination="{
-          current: pagination.current,
-          pageSize: pagination.pageSize,
-          total: pagination.total,
-          showSizeChanger: true,
-        }"
-        :scroll="{ x: 'max-content' }"
-        row-key="id"
-        size="middle"
-        @change="handleTableChange"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'orderType'">
-            <a-tag :color="orderTypeMap[record.orderType as string]?.color">
-              {{ orderTypeMap[record.orderType as string]?.text ?? record.orderType }}
-            </a-tag>
-          </template>
-          <template v-else-if="column.dataIndex === 'amountCents'">
-            {{ money(record.amountCents) }}
-          </template>
-          <template v-else-if="column.dataIndex === 'months'">
-            {{ $t('system.subscription.monthsValue', { months: record.months }) }}
-          </template>
-          <template v-else-if="column.dataIndex === 'status'">
-            <a-tag :color="orderStatusMap[record.status as number]?.color">
-              {{ orderStatusMap[record.status as number]?.text }}
-            </a-tag>
-          </template>
-          <template v-else-if="column.dataIndex === 'createdAt' || column.dataIndex === 'paidAt'">
-            {{ formatTime(record[column.dataIndex as string]) }}
-          </template>
-          <template v-else-if="column.key === 'action'">
-            <a-button
-              v-if="record.orderType === 'renewal' && record.status === ORDER_STATUS_PENDING"
-              v-access:code="'system:subscription:cancel'"
-              danger
-              size="small"
-              type="link"
-              @click="confirmCancel(record.id, record.orderNo)"
-            >
-              {{ $t('system.subscription.cancelRenewal') }}
-            </a-button>
-          </template>
+          <a-card size="small" :title="$t('system.subscription.offlinePayment')">
+            <div v-if="overview.offlinePaymentInstruction" class="whitespace-pre-wrap text-sm">
+              {{ overview.offlinePaymentInstruction }}
+            </div>
+            <div v-else class="text-sm text-gray-400">
+              {{ $t('system.subscription.offlinePaymentEmpty') }}
+            </div>
+          </a-card>
+        </div>
+      </a-spin>
+    </template>
+    <template #search>
+      <a-form layout="inline" @submit.prevent="handleSearch">
+        <a-form-item :label="$t('system.subscription.orderStatus')">
+          <a-select v-model:value="orderStatus" :style="{ width: '140px' }">
+            <a-select-option :value="0">{{ $t('system.subscription.allStatus') }}</a-select-option>
+            <a-select-option :value="1">
+              {{ $t('system.subscription.orderStatusPending') }}
+            </a-select-option>
+            <a-select-option :value="2">
+              {{ $t('system.subscription.orderStatusPaid') }}
+            </a-select-option>
+            <a-select-option :value="3">
+              {{ $t('system.subscription.orderStatusClosed') }}
+            </a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
+          <a-button class="ml-2" @click="handleReset">{{ $t('common.reset') }}</a-button>
+        </a-form-item>
+      </a-form>
+    </template>
+    <a-table
+      :columns="orderColumns"
+      :data-source="orders"
+      :loading="ordersLoading"
+      :pagination="{
+        current: pagination.current,
+        pageSize: pagination.pageSize,
+        total: pagination.total,
+        showSizeChanger: true,
+      }"
+      :scroll="{ x: 'max-content' }"
+      row-key="id"
+      size="middle"
+      @change="handleTableChange"
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.dataIndex === 'orderType'">
+          <a-tag :color="orderTypeMap[record.orderType as string]?.color">
+            {{ orderTypeMap[record.orderType as string]?.text ?? record.orderType }}
+          </a-tag>
         </template>
-      </a-table>
-    </a-card>
+        <template v-else-if="column.dataIndex === 'amountCents'">
+          {{ money(record.amountCents) }}
+        </template>
+        <template v-else-if="column.dataIndex === 'months'">
+          {{ $t('system.subscription.monthsValue', { months: record.months }) }}
+        </template>
+        <template v-else-if="column.dataIndex === 'status'">
+          <a-tag :color="orderStatusMap[record.status as number]?.color">
+            {{ orderStatusMap[record.status as number]?.text }}
+          </a-tag>
+        </template>
+        <template v-else-if="column.dataIndex === 'createdAt' || column.dataIndex === 'paidAt'">
+          {{ formatTime(record[column.dataIndex as string]) }}
+        </template>
+        <template v-else-if="column.key === 'action'">
+          <a-button
+            v-if="record.orderType === 'renewal' && record.status === ORDER_STATUS_PENDING"
+            v-access:code="'system:subscription:cancel'"
+            danger
+            size="small"
+            type="link"
+            @click="confirmCancel(record.id, record.orderNo)"
+          >
+            {{ $t('system.subscription.cancelRenewal') }}
+          </a-button>
+        </template>
+      </template>
+    </a-table>
 
     <a-modal
       v-model:open="renewOpen"
@@ -422,5 +433,5 @@ onMounted(reload);
         </a-form-item>
       </a-form>
     </a-modal>
-  </div>
+  </BusinessDataView>
 </template>

@@ -1,3 +1,5 @@
+import type { Slots } from 'vue';
+
 import { createApp, h, nextTick } from 'vue';
 
 import Antd, { Modal } from 'ant-design-vue';
@@ -16,6 +18,13 @@ const api = vi.hoisted(() => ({
   usage: vi.fn(),
 }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
+vi.mock('#/components/business-data-view.vue', () => ({
+  default: {
+    setup(_: unknown, { slots }: { slots: Slots }) {
+      return () => h('main', [slots.extra?.(), slots.default?.()]);
+    },
+  },
+}));
 vi.mock('#/api/system/storage-config', () => ({
   deleteStorageConfigApi: api.delete,
   editStorageConfigApi: api.edit,

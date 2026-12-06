@@ -176,31 +176,37 @@ useFieldAccess('member:group');
     @restored="loadData"
   >
     <template #search>
-      <div v-access:code="'member:group:list'" class="flex flex-wrap items-center gap-2">
-        <a-space wrap>
-          <a-input
-            @press-enter="handleListSearch"
-            v-model:value="search.keyword"
-            :placeholder="$t('operations.common.keyword')"
-            allow-clear
-          />
+      <a-form
+        v-access:code="'member:group:list'"
+        layout="inline"
+        @submit.prevent="handleListSearch"
+      >
+        <a-form-item :label="$t('listFilter.keyword')">
+          <a-input v-model:value="search.keyword" allow-clear />
+        </a-form-item>
+        <a-form-item :label="$t('listFilter.status')">
           <a-select
             v-model:value="search.status"
-            :placeholder="$t('operations.common.status')"
             allow-clear
+            :placeholder="$t('listFilter.all')"
             style="width: 120px"
           >
-            <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option><a-select-option :value="2">
-              {{ $t('operations.common.disabled') }}
-            </a-select-option>
+            <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option>
+            <a-select-option :value="2">{{ $t('operations.common.disabled') }}</a-select-option>
           </a-select>
+        </a-form-item>
+        <a-form-item>
           <ListMoreFilters
             v-model="extraFilters"
             :fields="completeFilterFields"
             @search="handleListSearch"
-          /><a-button @click="handleListSearch"> {{ $t('operations.common.search') }} </a-button><a-button class="ml-2" @click="handleListReset">{{ $t('listFilter.reset') }}</a-button>
-        </a-space>
-      </div>
+          />
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
+          <a-button class="ml-2" @click="handleListReset">{{ $t('common.reset') }}</a-button>
+        </a-form-item>
+      </a-form>
     </template>
     <template #actions>
       <div v-access:code="'member:group:list'" class="flex flex-wrap items-center gap-2">
@@ -221,7 +227,7 @@ useFieldAccess('member:group');
         </a-button>
       </div>
     </template>
-    <div v-access:code="'member:group:list'" class="px-5 pb-5">
+    <div v-access:code="'member:group:list'">
       <a-table
         :scroll="{ x: 'max-content' }"
         :columns="columns"
@@ -255,7 +261,8 @@ useFieldAccess('member:group');
                 @click="edit(record)"
               >
                 {{ $t('operations.common.edit') }}
-</a-button><a-button
+              </a-button>
+              <a-button
                 v-access:code="'member:group:delete'"
                 danger
                 size="small"
@@ -299,7 +306,8 @@ useFieldAccess('member:group');
           </a-form-item>
           <a-form-item :label="$t('operations.common.status')" data-field="status">
             <a-select v-model:value="form.status">
-              <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option><a-select-option :value="2">
+              <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option>
+              <a-select-option :value="2">
                 {{ $t('operations.common.disabled') }}
               </a-select-option>
             </a-select>

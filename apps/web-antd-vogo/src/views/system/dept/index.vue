@@ -305,7 +305,6 @@ useFieldAccess('system:dept');
   grid-template-columns: clamp(220px, 20vw, 300px) minmax(0, 1fr);
   gap: 24px;
   min-height: 65vh;
-  padding: 0 20px 20px;
 }
 
 .organization-tree {

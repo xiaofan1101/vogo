@@ -250,53 +250,51 @@ useFieldAccess('system:notice');
         {{ $t('system.texts.addAnnouncement') }}
       </a-button>
     </template>
-    <div class="px-5 pb-5">
-      <a-table
-        :scroll="{ x: 'max-content' }"
-        :columns="columns"
-        :data-source="dataSource"
-        :loading="loading"
-        :pagination="{
-          current: pagination.current,
-          pageSize: pagination.pageSize,
-          total: pagination.total,
-          showSizeChanger: true,
-          showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
-        }"
-        :row-selection="batchRowSelection"
-        row-key="id"
-        size="middle"
-        @change="handleTableChange"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'type'">
-            <a-tag :color="typeMap[record.type]?.color ?? 'default'">
-              {{ typeMap[record.type]?.label ?? $t('system.texts.unknown') }}
-            </a-tag>
-          </template>
-          <template v-if="column.dataIndex === 'status'">
-            <TableStatusSwitch
-              :checked="record.status === 1"
-              :request="(checked: boolean) => handleStatusChange(record, checked)"
-            />
-          </template>
-          <template v-if="column.key === 'action'">
-            <a-button
-              v-if="record.status !== 1 || canChangeStatus"
-              size="small"
-              type="link"
-              @click="handleEdit(record)"
-            >
-              {{ $t('system.texts.edit') }}
-            </a-button>
-            <a-button danger size="small" type="link" @click="handleDelete(record)">
-              {{ $t('system.texts.delete') }}
-            </a-button>
-          </template>
+    <a-table
+      :scroll="{ x: 'max-content' }"
+      :columns="columns"
+      :data-source="dataSource"
+      :loading="loading"
+      :pagination="{
+        current: pagination.current,
+        pageSize: pagination.pageSize,
+        total: pagination.total,
+        showSizeChanger: true,
+        showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
+      }"
+      :row-selection="batchRowSelection"
+      row-key="id"
+      size="middle"
+      @change="handleTableChange"
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.dataIndex === 'type'">
+          <a-tag :color="typeMap[record.type]?.color ?? 'default'">
+            {{ typeMap[record.type]?.label ?? $t('system.texts.unknown') }}
+          </a-tag>
         </template>
-      </a-table>
+        <template v-if="column.dataIndex === 'status'">
+          <TableStatusSwitch
+            :checked="record.status === 1"
+            :request="(checked: boolean) => handleStatusChange(record, checked)"
+          />
+        </template>
+        <template v-if="column.key === 'action'">
+          <a-button
+            v-if="record.status !== 1 || canChangeStatus"
+            size="small"
+            type="link"
+            @click="handleEdit(record)"
+          >
+            {{ $t('system.texts.edit') }}
+          </a-button>
+          <a-button danger size="small" type="link" @click="handleDelete(record)">
+            {{ $t('system.texts.delete') }}
+          </a-button>
+        </template>
+      </template>
+    </a-table>
 
-      <NoticeEdit v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
-    </div>
+    <NoticeEdit v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
   </BusinessDataView>
 </template>

@@ -19,6 +19,7 @@ import {
   previewGenCodeApi,
 } from '#/api/dev/gen';
 import { getMenuListApi, type MenuApi } from '#/api/system/menu';
+import BusinessDataView from '#/components/business-data-view.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 
@@ -567,11 +568,15 @@ useFieldAccess('dev:gen');
 </script>
 
 <template>
-  <div class="visual-page">
-    <a-card class="visual-shell" :body-style="{ padding: 0 }" :loading="loading">
-      <div class="visual-steps">
-        <a-steps :current="currentStep" :items="stepItems" label-placement="vertical" />
-      </div>
+  <BusinessDataView fill :title="$t('navigation.VisualCodeGenerator')">
+    <a-skeleton v-if="loading" active />
+    <div v-else class="visual-shell">
+      <a-steps
+        class="visual-steps"
+        :current="currentStep"
+        :items="stepItems"
+        label-placement="vertical"
+      />
 
       <div class="visual-body">
         <section
@@ -635,100 +640,116 @@ useFieldAccess('dev:gen');
 
         <section v-show="currentStep === 1" class="visual-step-content">
           <a-form :label-col="{ flex: '90px' }" label-align="left" layout="horizontal">
-            <a-divider orientation="left">{{ $t('dev.texts.basicConfiguration') }}</a-divider>
-            <div class="grid grid-cols-1 gap-x-6 md:grid-cols-2 xl:grid-cols-4">
-              <a-form-item :label="$t('dev.texts.generationType')" required data-field="genType">
-                <a-select v-model:value="formData.genType" :options="selects.genTypes" />
-              </a-form-item>
-              <a-form-item :label="$t('dev.texts.entityName')" required data-field="varName">
-                <a-input
-                  v-model:value="formData.varName"
-                  :placeholder="$t('dev.texts.forExampleCmsarticle')"
-                />
-              </a-form-item>
-              <a-form-item :label="$t('dev.texts.database')">
-                <a-input value="default" disabled />
-              </a-form-item>
-              <a-form-item :label="$t('dev.texts.databaseTable2')" data-field="tableName">
-                <a-input v-model:value="formData.tableName" disabled />
-              </a-form-item>
-              <a-form-item label="Schema" data-field="schemaName">
-                <a-input v-model:value="formData.schemaName" disabled />
-              </a-form-item>
-              <a-form-item :label="$t('dev.texts.tableDescription')" data-field="tableComment">
-                <a-input
-                  v-model:value="formData.tableComment"
-                  :placeholder="$t('dev.texts.forExampleArticle')"
-                />
-              </a-form-item>
-              <a-form-item :label="$t('dev.texts.moduleName')" required data-field="moduleName">
-                <a-input
-                  v-model:value="formData.moduleName"
-                  :placeholder="$t('dev.texts.forExampleCms')"
-                />
-              </a-form-item>
-              <a-form-item :label="$t('dev.texts.businessName')" required data-field="businessName">
-                <a-input
-                  v-model:value="formData.businessName"
-                  :placeholder="$t('dev.texts.forExampleArticle')"
-                />
-              </a-form-item>
-            </div>
+            <section>
+              <h2 class="mb-3 text-base font-semibold">
+                {{ $t('dev.texts.basicConfiguration') }}
+              </h2>
+              <div class="grid grid-cols-1 gap-x-6 md:grid-cols-2 xl:grid-cols-4">
+                <a-form-item :label="$t('dev.texts.generationType')" required data-field="genType">
+                  <a-select v-model:value="formData.genType" :options="selects.genTypes" />
+                </a-form-item>
+                <a-form-item :label="$t('dev.texts.entityName')" required data-field="varName">
+                  <a-input
+                    v-model:value="formData.varName"
+                    :placeholder="$t('dev.texts.forExampleCmsarticle')"
+                  />
+                </a-form-item>
+                <a-form-item :label="$t('dev.texts.database')">
+                  <a-input value="default" disabled />
+                </a-form-item>
+                <a-form-item :label="$t('dev.texts.databaseTable2')" data-field="tableName">
+                  <a-input v-model:value="formData.tableName" disabled />
+                </a-form-item>
+                <a-form-item label="Schema" data-field="schemaName">
+                  <a-input v-model:value="formData.schemaName" disabled />
+                </a-form-item>
+                <a-form-item :label="$t('dev.texts.tableDescription')" data-field="tableComment">
+                  <a-input
+                    v-model:value="formData.tableComment"
+                    :placeholder="$t('dev.texts.forExampleArticle')"
+                  />
+                </a-form-item>
+                <a-form-item :label="$t('dev.texts.moduleName')" required data-field="moduleName">
+                  <a-input
+                    v-model:value="formData.moduleName"
+                    :placeholder="$t('dev.texts.forExampleCms')"
+                  />
+                </a-form-item>
+                <a-form-item
+                  :label="$t('dev.texts.businessName')"
+                  required
+                  data-field="businessName"
+                >
+                  <a-input
+                    v-model:value="formData.businessName"
+                    :placeholder="$t('dev.texts.forExampleArticle')"
+                  />
+                </a-form-item>
+              </div>
+            </section>
 
-            <a-divider orientation="left">{{ $t('dev.texts.advancedSettings') }}</a-divider>
-            <a-checkbox-group v-model:value="options.autoOps" :options="autoOpsOptions" />
+            <section class="mt-6">
+              <h2 class="mb-3 text-base font-semibold">{{ $t('dev.texts.advancedSettings') }}</h2>
+              <a-checkbox-group v-model:value="options.autoOps" :options="autoOpsOptions" />
+            </section>
 
-            <a-divider orientation="left">{{ $t('dev.texts.menuConfiguration') }}</a-divider>
-            <div class="grid grid-cols-1 gap-x-6 md:grid-cols-2 xl:grid-cols-4">
-              <a-form-item :label="$t('dev.texts.parentMenu')">
-                <a-tree-select
-                  v-model:value="options.menu.pid"
-                  :tree-data="menuTree"
-                  allow-clear
-                  :placeholder="$t('dev.texts.selectAParentMenu')"
-                  show-search
-                  tree-node-filter-prop="title"
-                />
-              </a-form-item>
-              <a-form-item :label="$t('dev.texts.menuName')">
-                <a-input
-                  v-model:value="options.menu.name"
-                  :placeholder="$t('dev.texts.defaultsToTheBusinessName')"
-                />
-              </a-form-item>
-              <a-form-item :label="$t('dev.texts.menuIcon')">
-                <IconPicker v-model="options.menu.icon" :page-size="48" prefix="lucide" />
-              </a-form-item>
-              <a-form-item :label="$t('dev.texts.menuOrder')">
-                <a-input-number v-model:value="options.menu.sort" class="w-full" :min="0" />
-              </a-form-item>
-            </div>
+            <section class="mt-6">
+              <h2 class="mb-3 text-base font-semibold">
+                {{ $t('dev.texts.menuConfiguration') }}
+              </h2>
+              <div class="grid grid-cols-1 gap-x-6 md:grid-cols-2 xl:grid-cols-4">
+                <a-form-item :label="$t('dev.texts.parentMenu')">
+                  <a-tree-select
+                    v-model:value="options.menu.pid"
+                    :tree-data="menuTree"
+                    allow-clear
+                    :placeholder="$t('dev.texts.selectAParentMenu')"
+                    show-search
+                    tree-node-filter-prop="title"
+                  />
+                </a-form-item>
+                <a-form-item :label="$t('dev.texts.menuName')">
+                  <a-input
+                    v-model:value="options.menu.name"
+                    :placeholder="$t('dev.texts.defaultsToTheBusinessName')"
+                  />
+                </a-form-item>
+                <a-form-item :label="$t('dev.texts.menuIcon')">
+                  <IconPicker v-model="options.menu.icon" :page-size="48" prefix="lucide" />
+                </a-form-item>
+                <a-form-item :label="$t('dev.texts.menuOrder')">
+                  <a-input-number v-model:value="options.menu.sort" class="w-full" :min="0" />
+                </a-form-item>
+              </div>
+            </section>
 
-            <a-divider orientation="left">{{ $t('dev.texts.pageSettings') }}</a-divider>
-            <div class="grid grid-cols-1 gap-x-6 md:grid-cols-2 xl:grid-cols-4">
-              <a-form-item :label="$t('dev.texts.formGrid')">
-                <a-select
-                  v-model:value="options.presetStep.formGridCols"
-                  :options="gridColsOptions"
-                />
-              </a-form-item>
-              <a-form-item :label="$t('dev.texts.treeTitleField')">
-                <a-select
-                  v-model:value="options.tree.titleColumn"
-                  :options="fieldNameOptions"
-                  allow-clear
-                  show-search
-                />
-              </a-form-item>
-              <a-form-item :label="$t('dev.texts.treeParentField')">
-                <a-select
-                  v-model:value="options.tree.pidColumn"
-                  :options="fieldNameOptions"
-                  allow-clear
-                  show-search
-                />
-              </a-form-item>
-            </div>
+            <section class="mt-6">
+              <h2 class="mb-3 text-base font-semibold">{{ $t('dev.texts.pageSettings') }}</h2>
+              <div class="grid grid-cols-1 gap-x-6 md:grid-cols-2 xl:grid-cols-4">
+                <a-form-item :label="$t('dev.texts.formGrid')">
+                  <a-select
+                    v-model:value="options.presetStep.formGridCols"
+                    :options="gridColsOptions"
+                  />
+                </a-form-item>
+                <a-form-item :label="$t('dev.texts.treeTitleField')">
+                  <a-select
+                    v-model:value="options.tree.titleColumn"
+                    :options="fieldNameOptions"
+                    allow-clear
+                    show-search
+                  />
+                </a-form-item>
+                <a-form-item :label="$t('dev.texts.treeParentField')">
+                  <a-select
+                    v-model:value="options.tree.pidColumn"
+                    :options="fieldNameOptions"
+                    allow-clear
+                    show-search
+                  />
+                </a-form-item>
+              </div>
+            </section>
           </a-form>
         </section>
 
@@ -793,27 +814,20 @@ useFieldAccess('dev:gen');
           </a-button>
         </a-space>
       </div>
-    </a-card>
-  </div>
+    </div>
+  </BusinessDataView>
 </template>
 
 <style scoped>
-.visual-page {
-  padding: 12px;
-}
-
+/* The page frame fills the content height; the step body takes the remaining space so the footer stays at the bottom. */
 .visual-shell {
-  min-height: calc(100vh - 108px);
-}
-
-.visual-shell :deep(.ant-card-body) {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  min-height: calc(100vh - 108px);
 }
 
 .visual-steps {
-  padding: 20px 12% 12px;
+  padding: 0 12% 16px;
   border-bottom: 1px solid hsl(var(--border));
 }
 
@@ -827,7 +841,7 @@ useFieldAccess('dev:gen');
 
 .visual-body {
   flex: 1;
-  padding: 26px 32px;
+  padding-top: 24px;
 }
 
 .visual-step-content {
@@ -867,8 +881,8 @@ useFieldAccess('dev:gen');
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 58px;
-  padding: 12px 22px;
+  padding-top: 16px;
+  margin-top: 24px;
   border-top: 1px solid hsl(var(--border));
 }
 
@@ -945,11 +959,7 @@ useFieldAccess('dev:gen');
 
 @media (max-width: 960px) {
   .visual-steps {
-    padding-inline: 18px;
-  }
-
-  .visual-body {
-    padding: 20px 16px;
+    padding-inline: 0;
   }
 
   .source-grid {

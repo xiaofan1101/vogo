@@ -1,5 +1,4 @@
 {
-  "title": "API 管理",
   "apis": "接口注册",
   "tokens": "API Token",
   "apisDescription": "登记已开发的开放接口，设置授权方式和发布状态。",
@@ -36,7 +35,6 @@
   "enabled": "已启用",
   "disabled": "已停用",
   "unregistered": "未注册",
-  "refresh": "刷新",
   "registerAPI": "注册接口",
   "newToken": "创建 Token",
   "public": "公开访问",

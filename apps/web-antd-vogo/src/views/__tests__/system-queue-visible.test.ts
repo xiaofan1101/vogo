@@ -116,7 +116,7 @@ describe('system queue page', () => {
     options.find((option) => option.textContent?.includes('statuses.failed'))!.click();
     await flush();
     [...document.querySelectorAll<HTMLButtonElement>('button')]
-      .find((button) => button.textContent?.includes('operations.common.search'))!
+      .find((button) => button.textContent?.includes('common.search'))!
       .click();
     await flush();
     expect(api.list).toHaveBeenLastCalledWith(
@@ -195,7 +195,7 @@ describe('system queue page', () => {
     keyword.value = 'disk';
     keyword.dispatchEvent(new Event('input', { bubbles: true }));
     [...document.querySelectorAll<HTMLButtonElement>('button')]
-      .find((button) => button.textContent?.includes('operations.common.search'))!
+      .find((button) => button.textContent?.includes('common.search'))!
       .click();
     await flush();
     expect(api.list).toHaveBeenLastCalledWith(expect.objectContaining({ keyword: 'disk' }));

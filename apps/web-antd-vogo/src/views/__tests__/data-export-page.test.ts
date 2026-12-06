@@ -1,4 +1,4 @@
-import type { DirectiveBinding } from 'vue';
+import type { DirectiveBinding, Slots } from 'vue';
 
 import { createApp, h, nextTick } from 'vue';
 
@@ -19,6 +19,13 @@ vi.mock('#/locales', () => ({
     params ? `${key}:${JSON.stringify(params)}` : key,
 }));
 vi.mock('@vben/utils', () => ({ downloadFileFromBlob: api.saveBlob }));
+vi.mock('#/components/business-data-view.vue', () => ({
+  default: {
+    setup(_: unknown, { slots }: { slots: Slots }) {
+      return () => h('main', [slots.extra?.(), slots.default?.()]);
+    },
+  },
+}));
 vi.mock('#/api/system/data-export', () => ({
   createDataExportApi: api.create,
   downloadDataExportApi: api.download,

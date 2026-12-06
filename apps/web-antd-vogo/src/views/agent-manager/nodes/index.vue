@@ -223,56 +223,48 @@ useFieldAccess('agent-manager:node');
     @change="handleDataViewChange"
   >
     <template #search>
-      <div v-access:code="'agent-manager:node:list'" class="flex flex-wrap items-center gap-2">
-        <a-form layout="inline">
-          <a-form-item
-            :label="$t('agent-manager.common.keyword')"
-            data-field="keyword"
-            data-field-query
-          >
-            <a-input v-model:value="filters.keyword" allow-clear @press-enter="search" />
-          </a-form-item>
-          <a-form-item
-            :label="$t('agent-manager.common.environment')"
-            data-field="environmentId"
-            data-field-query
-          >
-            <a-select
-              v-model:value="filters.environmentId"
-              :options="environmentOptions"
-              allow-clear
-              style="width: 230px"
-            />
-          </a-form-item>
-          <a-form-item
-            :label="$t('agent-manager.common.status')"
-            data-field="status"
-            data-field-query
-          >
-            <a-select
-              v-model:value="filters.status"
-              :options="
-                ['pending', 'online', 'offline', 'draining', 'disabled', 'revoked'].map(
-                  (value) => ({
-                    label: $t(`agent-manager.status.${value}`),
-                    value,
-                  }),
-                )
-              "
-              allow-clear
-              style="width: 150px"
-            />
-          </a-form-item>
-          <a-form-item>
-            <a-space>
-              <a-button type="primary" @click="search">
-                {{ $t('agent-manager.common.search') }}
-              </a-button>
-              <a-button @click="reset">{{ $t('agent-manager.common.reset') }}</a-button>
-            </a-space>
-          </a-form-item>
-        </a-form>
-      </div>
+      <a-form v-access:code="'agent-manager:node:list'" layout="inline" @submit.prevent="search">
+        <a-form-item
+          :label="$t('agent-manager.common.keyword')"
+          data-field="keyword"
+          data-field-query
+        >
+          <a-input v-model:value="filters.keyword" allow-clear />
+        </a-form-item>
+        <a-form-item
+          :label="$t('agent-manager.common.environment')"
+          data-field="environmentId"
+          data-field-query
+        >
+          <a-select
+            v-model:value="filters.environmentId"
+            :options="environmentOptions"
+            allow-clear
+            style="width: 230px"
+          />
+        </a-form-item>
+        <a-form-item
+          :label="$t('agent-manager.common.status')"
+          data-field="status"
+          data-field-query
+        >
+          <a-select
+            v-model:value="filters.status"
+            :options="
+              ['pending', 'online', 'offline', 'draining', 'disabled', 'revoked'].map((value) => ({
+                label: $t(`agent-manager.status.${value}`),
+                value,
+              }))
+            "
+            allow-clear
+            style="width: 150px"
+          />
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
+          <a-button class="ml-2" @click="reset">{{ $t('common.reset') }}</a-button>
+        </a-form-item>
+      </a-form>
     </template>
     <template #actions>
       <div v-access:code="'agent-manager:node:list'" class="flex flex-wrap items-center gap-2">
@@ -295,14 +287,12 @@ useFieldAccess('agent-manager:node');
           @disable="handleBatchStatus(false)"
           @enable="handleBatchStatus(true)"
         />
-        <a-space>
-          <a-button :loading="loading" @click="loadData">
-            {{ $t('agent-manager.common.refresh') }}
-          </a-button>
-        </a-space>
+        <a-button :loading="loading" @click="loadData">
+          {{ $t('common.refresh') }}
+        </a-button>
       </div>
     </template>
-    <div v-access:code="'agent-manager:node:list'" class="px-5 pb-5">
+    <div v-access:code="'agent-manager:node:list'">
       <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
 
       <a-table

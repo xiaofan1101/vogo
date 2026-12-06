@@ -9,6 +9,7 @@ import {
   getAllAgentNodesApi,
   getRuntimeEnvironmentOptionsApi,
 } from '#/api/agent-manager';
+import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 
 import {
@@ -301,21 +302,16 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div v-access:code="'agent-manager:diagnostic:list'" class="p-4">
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 class="text-xl font-semibold">{{ $t('agent-manager.diagnostics.title') }}</h1>
-        <p class="mt-1 text-sm text-muted-foreground">
-          {{ $t('agent-manager.diagnostics.description') }}
-        </p>
-      </div>
-      <a-button :loading="loading" @click="loadData">
-        {{ $t('agent-manager.common.refresh') }}
-      </a-button>
-    </div>
-
-    <a-card class="mb-4">
-      <a-form layout="inline">
+  <BusinessDataView
+    v-access:code="'agent-manager:diagnostic:list'"
+    :description="$t('agent-manager.diagnostics.description')"
+    :title="$t('agent-manager.diagnostics.title')"
+  >
+    <template #extra>
+      <a-button :loading="loading" @click="loadData">{{ $t('common.refresh') }}</a-button>
+    </template>
+    <template #search>
+      <a-form layout="inline" @submit.prevent="search">
         <a-form-item :label="$t('agent-manager.common.environment')">
           <a-select
             v-model:value="filters.environmentId"
@@ -341,16 +337,13 @@ onMounted(async () => {
           <a-input v-model:value="filters.collectedTo" type="datetime-local" />
         </a-form-item>
         <a-form-item>
-          <a-space>
-            <a-button type="primary" @click="search">
-              {{ $t('agent-manager.common.search') }}
-            </a-button>
-            <a-button @click="reset">{{ $t('agent-manager.common.reset') }}</a-button>
-          </a-space>
+          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
+          <a-button class="ml-2" @click="reset">{{ $t('common.reset') }}</a-button>
         </a-form-item>
       </a-form>
-    </a-card>
+    </template>
 
+    <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
     <a-alert
       class="mb-4"
       :description="
@@ -396,7 +389,7 @@ onMounted(async () => {
           </a-tag>
         </div>
       </a-card>
-      <a-row class="mb-4" :gutter="[12, 12]">
+      <a-row class="mb-4" :gutter="[16, 16]">
         <a-col :lg="4" :md="8" :xs="12">
           <a-card size="small">
             <a-statistic
@@ -449,7 +442,7 @@ onMounted(async () => {
         </a-col>
       </a-row>
 
-      <a-row class="mb-4" :gutter="[12, 12]">
+      <a-row class="mb-4" :gutter="[16, 16]">
         <a-col :lg="16" :xs="24">
           <a-card :title="$t('agent-manager.diagnostics.trendTitle')">
             <template #extra>
@@ -525,7 +518,10 @@ onMounted(async () => {
       type="warning"
     />
 
-    <a-card class="mb-4" :title="$t('agent-manager.diagnostics.comparisonTitle')">
+    <section class="mt-6">
+      <h2 class="mb-3 text-base font-semibold">
+        {{ $t('agent-manager.diagnostics.comparisonTitle') }}
+      </h2>
       <a-alert
         class="mb-4"
         :message="
@@ -609,10 +605,12 @@ onMounted(async () => {
           </template>
         </template>
       </a-table>
-    </a-card>
+    </section>
 
-    <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
-    <a-card :title="$t('agent-manager.diagnostics.samplesTitle')">
+    <section class="mt-6">
+      <h2 class="mb-3 text-base font-semibold">
+        {{ $t('agent-manager.diagnostics.samplesTitle') }}
+      </h2>
       <a-table
         :columns="columns"
         :data-source="items"
@@ -674,6 +672,6 @@ onMounted(async () => {
           <a-empty :description="$t('agent-manager.diagnostics.empty')" />
         </template>
       </a-table>
-    </a-card>
-  </div>
+    </section>
+  </BusinessDataView>
 </template>

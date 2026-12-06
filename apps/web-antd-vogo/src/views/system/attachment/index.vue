@@ -316,6 +316,22 @@ useFieldAccess('system:attachment');
     @restored="loadData"
     @change="handleDataViewChange"
   >
+    <template #summary>
+      <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm" data-attachment-usage>
+        <span>{{ $t('system.texts.storageUsed') }}：{{ usageText }}</span>
+        <a-progress
+          v-if="usage.quotaMb > 0"
+          class="!m-0 w-48"
+          :percent="usagePercent"
+          size="small"
+          :status="usagePercent >= 90 ? 'exception' : 'normal'"
+        />
+        <span v-else class="text-muted-foreground">
+          {{ $t('system.texts.storageQuota') }}：{{ $t('system.texts.storageUnlimited') }}
+        </span>
+        <span>{{ $t('system.texts.fileCount') }}：{{ usage.fileCount }}</span>
+      </div>
+    </template>
     <template #search>
       <a-form layout="inline">
         <a-form-item :label="$t('system.texts.fileName')" data-field="name" data-field-query>
@@ -387,100 +403,84 @@ useFieldAccess('system:attachment');
         </a-button>
       </a-upload>
     </template>
-    <div class="px-5 pb-5">
-      <div class="mb-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm" data-attachment-usage>
-        <span>{{ $t('system.texts.storageUsed') }}：{{ usageText }}</span>
-        <a-progress
-          v-if="usage.quotaMb > 0"
-          class="!m-0 w-48"
-          :percent="usagePercent"
-          size="small"
-          :status="usagePercent >= 90 ? 'exception' : 'normal'"
-        />
-        <span v-else class="text-muted-foreground">
-          {{ $t('system.texts.storageQuota') }}：{{ $t('system.texts.storageUnlimited') }}
-        </span>
-        <span>{{ $t('system.texts.fileCount') }}：{{ usage.fileCount }}</span>
-      </div>
-      <a-table
-        :scroll="{ x: 'max-content' }"
-        :columns="columns"
-        :data-source="dataSource"
-        :loading="loading"
-        :pagination="{
-          current: pagination.current,
-          pageSize: pagination.pageSize,
-          total: pagination.total,
-          showSizeChanger: true,
-          showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
-        }"
-        :row-selection="batchRowSelection"
-        row-key="id"
-        size="middle"
-        @change="handleTableChange"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'preview'">
-            <a-image
-              v-if="record.thumbnailUrl"
-              :alt="record.name"
-              :src="record.thumbnailUrl"
-              :height="40"
-              :width="40"
-              class="attachment-thumbnail"
-            />
-            <span v-else class="attachment-ext">{{ (record.ext || '?').toUpperCase() }}</span>
-          </template>
-          <template v-if="column.dataIndex === 'size'">
-            {{ formatFileSize(record.size) }}
-          </template>
-          <template v-if="column.key === 'action'">
-            <a-button
-              v-if="canPreview(record as AttachmentApi.Item)"
-              v-access:code="'system:attachment:list'"
-              size="small"
-              type="link"
-              @click="openFile(record as AttachmentApi.Item, 'inline')"
-            >
-              {{ $t('system.texts.preview') }}
-            </a-button>
-            <a-button
-              v-access:code="'system:attachment:list'"
-              size="small"
-              type="link"
-              @click="openFile(record as AttachmentApi.Item, 'attachment')"
-            >
-              {{ $t('system.texts.download') }}
-            </a-button>
-            <a-button
-              v-access:code="'system:attachment:list'"
-              size="small"
-              type="link"
-              @click="handleReferences(record as AttachmentApi.Item)"
-            >
-              {{ $t('system.texts.references') }}
-            </a-button>
-            <a-button
-              v-access:code="'system:attachment:rename'"
-              size="small"
-              type="link"
-              @click="handleRename(record as AttachmentApi.Item)"
-            >
-              {{ $t('system.texts.rename') }}
-            </a-button>
-            <a-button
-              v-access:code="'system:attachment:delete'"
-              danger
-              size="small"
-              type="link"
-              @click="handleDelete(record)"
-            >
-              {{ $t('system.texts.delete') }}
-            </a-button>
-          </template>
+    <a-table
+      :scroll="{ x: 'max-content' }"
+      :columns="columns"
+      :data-source="dataSource"
+      :loading="loading"
+      :pagination="{
+        current: pagination.current,
+        pageSize: pagination.pageSize,
+        total: pagination.total,
+        showSizeChanger: true,
+        showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
+      }"
+      :row-selection="batchRowSelection"
+      row-key="id"
+      size="middle"
+      @change="handleTableChange"
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.key === 'preview'">
+          <a-image
+            v-if="record.thumbnailUrl"
+            :alt="record.name"
+            :src="record.thumbnailUrl"
+            :height="40"
+            :width="40"
+            class="attachment-thumbnail"
+          />
+          <span v-else class="attachment-ext">{{ (record.ext || '?').toUpperCase() }}</span>
         </template>
-      </a-table>
-    </div>
+        <template v-if="column.dataIndex === 'size'">
+          {{ formatFileSize(record.size) }}
+        </template>
+        <template v-if="column.key === 'action'">
+          <a-button
+            v-if="canPreview(record as AttachmentApi.Item)"
+            v-access:code="'system:attachment:list'"
+            size="small"
+            type="link"
+            @click="openFile(record as AttachmentApi.Item, 'inline')"
+          >
+            {{ $t('system.texts.preview') }}
+          </a-button>
+          <a-button
+            v-access:code="'system:attachment:list'"
+            size="small"
+            type="link"
+            @click="openFile(record as AttachmentApi.Item, 'attachment')"
+          >
+            {{ $t('system.texts.download') }}
+          </a-button>
+          <a-button
+            v-access:code="'system:attachment:list'"
+            size="small"
+            type="link"
+            @click="handleReferences(record as AttachmentApi.Item)"
+          >
+            {{ $t('system.texts.references') }}
+          </a-button>
+          <a-button
+            v-access:code="'system:attachment:rename'"
+            size="small"
+            type="link"
+            @click="handleRename(record as AttachmentApi.Item)"
+          >
+            {{ $t('system.texts.rename') }}
+          </a-button>
+          <a-button
+            v-access:code="'system:attachment:delete'"
+            danger
+            size="small"
+            type="link"
+            @click="handleDelete(record)"
+          >
+            {{ $t('system.texts.delete') }}
+          </a-button>
+        </template>
+      </template>
+    </a-table>
     <a-modal
       v-model:open="renameOpen"
       :confirm-loading="renaming"

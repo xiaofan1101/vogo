@@ -251,7 +251,7 @@ useFieldAccess('member:menu');
         </div>
       </div>
     </template>
-    <div v-access:code="'member:menu:list'" class="px-5 pb-5">
+    <div v-access:code="'member:menu:list'">
       <a-table
         :scroll="{ x: 'max-content' }"
         :columns="columns"

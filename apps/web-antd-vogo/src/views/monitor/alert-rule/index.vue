@@ -198,6 +198,18 @@ async function testChannel() {
   testOpen.value = false;
 }
 
+function handleSearch() {
+  pagination.current = 1;
+  void loadData();
+}
+
+function handleReset() {
+  search.metric = undefined;
+  search.name = '';
+  search.status = undefined;
+  handleSearch();
+}
+
 onMounted(loadData);
 
 function handleDataViewChange() {
@@ -217,42 +229,42 @@ const fieldAccess = useFieldAccess('monitor:alert-rule');
     @change="handleDataViewChange"
   >
     <template #search>
-      <div v-access:code="'monitor:alert-rule:list'" class="flex flex-wrap items-center gap-2">
-        <a-space wrap>
-          <a-input
-            v-model:value="search.name"
-            :placeholder="$t('operations.alert.name')"
-            allow-clear
-          />
+      <a-form
+        v-access:code="'monitor:alert-rule:list'"
+        layout="inline"
+        @submit.prevent="handleSearch"
+      >
+        <a-form-item :label="$t('operations.alert.name')">
+          <a-input v-model:value="search.name" allow-clear />
+        </a-form-item>
+        <a-form-item :label="$t('operations.alert.metric')">
           <a-select
             v-model:value="search.metric"
-            :placeholder="$t('operations.alert.metric')"
             allow-clear
+            :placeholder="$t('listFilter.all')"
             style="width: 220px"
           >
             <a-select-option v-for="metric in ALERT_METRICS" :key="metric" :value="metric">
               {{ alertMetricLabel(metric) }}
             </a-select-option>
           </a-select>
+        </a-form-item>
+        <a-form-item :label="$t('listFilter.status')">
           <a-select
             v-model:value="search.status"
-            :placeholder="$t('operations.common.status')"
             allow-clear
+            :placeholder="$t('listFilter.all')"
             style="width: 120px"
           >
             <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option>
             <a-select-option :value="2">{{ $t('operations.common.disabled') }}</a-select-option>
           </a-select>
-          <a-button
-            @click="
-              pagination.current = 1;
-              loadData();
-            "
-          >
-            {{ $t('operations.common.search') }}
-          </a-button>
-        </a-space>
-      </div>
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
+          <a-button class="ml-2" @click="handleReset">{{ $t('common.reset') }}</a-button>
+        </a-form-item>
+      </a-form>
     </template>
     <template #actions>
       <div v-access:code="'monitor:alert-rule:list'" class="flex flex-wrap items-center gap-2">
@@ -268,17 +280,15 @@ const fieldAccess = useFieldAccess('monitor:alert-rule');
           @disable="handleBatchStatus(false)"
           @enable="handleBatchStatus(true)"
         />
-        <a-space>
-          <a-button v-access:code="'monitor:alert-rule:manage'" @click="testOpen = true">
-            {{ $t('operations.alert.testChannel') }}
-          </a-button>
-          <a-button v-access:code="'monitor:alert-rule:manage'" type="primary" @click="addRule">
-            {{ $t('operations.common.add') }}
-          </a-button>
-        </a-space>
+        <a-button v-access:code="'monitor:alert-rule:manage'" @click="testOpen = true">
+          {{ $t('operations.alert.testChannel') }}
+        </a-button>
+        <a-button v-access:code="'monitor:alert-rule:manage'" type="primary" @click="addRule">
+          {{ $t('operations.common.add') }}
+        </a-button>
       </div>
     </template>
-    <div v-access:code="'monitor:alert-rule:list'" class="px-5 pb-5">
+    <div v-access:code="'monitor:alert-rule:list'">
       <a-table
         :scroll="{ x: 'max-content' }"
         :columns="columns"
@@ -436,7 +446,8 @@ const fieldAccess = useFieldAccess('monitor:alert-rule');
           </a-form-item>
           <a-form-item :label="$t('operations.common.status')" data-field="status">
             <a-select v-model:value="form.status">
-              <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option><a-select-option :value="2">
+              <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option>
+              <a-select-option :value="2">
                 {{ $t('operations.common.disabled') }}
               </a-select-option>
             </a-select>
@@ -455,7 +466,9 @@ const fieldAccess = useFieldAccess('monitor:alert-rule');
         <a-form :label-col="{ span: 6 }">
           <a-form-item :label="$t('operations.alert.channel')">
             <a-select v-model:value="testForm.channel">
-              <a-select-option value="inbox">inbox</a-select-option><a-select-option value="email">email</a-select-option><a-select-option value="webhook">webhook</a-select-option>
+              <a-select-option value="inbox">inbox</a-select-option>
+              <a-select-option value="email">email</a-select-option>
+              <a-select-option value="webhook">webhook</a-select-option>
             </a-select>
           </a-form-item>
           <a-form-item :label="$t('operations.alert.receiver')">

@@ -1,10 +1,9 @@
 <script lang="ts" setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 
-import { IconifyIcon } from '@vben/icons';
-
 import { getHostTrendApi, type MonitorOperationsApi } from '#/api/monitor/operations';
 import { getServerInfoApi, type ServerApi } from '#/api/monitor/server';
+import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'ServerMonitor' });
@@ -93,34 +92,16 @@ onUnmounted(() => timer && clearInterval(timer));
 </script>
 
 <template>
-  <div class="p-4">
-    <div class="mb-4 flex items-center justify-between">
-      <div>
-        <h1 class="text-xl font-semibold">{{ $t('monitor.server.title') }}</h1>
-        <p class="mt-1 text-sm text-muted-foreground">{{ serverInfo?.os.hostname || '-' }}</p>
-      </div>
-      <a-space>
-        <a-tooltip :title="$t('common.refresh')">
-          <a-button :loading="loading" shape="circle" @click="loadData">
-            <IconifyIcon icon="lucide:refresh-cw" />
-          </a-button>
-        </a-tooltip>
-        <a-tooltip
-          :title="
-            autoRefresh ? $t('monitor.server.stopAutoRefresh') : $t('monitor.server.autoRefresh')
-          "
-        >
-          <a-button
-            :type="autoRefresh ? 'primary' : 'default'"
-            shape="circle"
-            @click="toggleAutoRefresh"
-          >
-            <IconifyIcon :icon="autoRefresh ? 'lucide:pause' : 'lucide:play'" />
-          </a-button>
-        </a-tooltip>
-      </a-space>
-    </div>
-
+  <BusinessDataView
+    :description="serverInfo?.os.hostname || '-'"
+    :title="$t('monitor.server.title')"
+  >
+    <template #extra>
+      <a-button :loading="loading" @click="loadData">{{ $t('common.refresh') }}</a-button>
+      <a-button :type="autoRefresh ? 'primary' : 'default'" @click="toggleAutoRefresh">
+        {{ autoRefresh ? $t('monitor.server.stopAutoRefresh') : $t('monitor.server.autoRefresh') }}
+      </a-button>
+    </template>
     <a-spin :spinning="loading">
       <a-row :gutter="[16, 16]">
         <a-col :xs="24" :md="12" :xl="8">
@@ -343,5 +324,5 @@ onUnmounted(() => timer && clearInterval(timer));
         </a-col>
       </a-row>
     </a-spin>
-  </div>
+  </BusinessDataView>
 </template>

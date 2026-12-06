@@ -13,8 +13,8 @@ import {
   type OperLogApi,
 } from '#/api/system/oper-log';
 import { createExportTaskApi } from '#/api/system/operations';
+import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
-import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
@@ -164,123 +164,106 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="p-4">
-    <div class="mb-4">
-      <h1 class="text-lg font-medium">{{ $t('system.texts.operationLogs') }}</h1>
-    </div>
-    <a-card class="mb-4">
-      <ListPageToolbar class="mb-4">
-        <template #search>
-          <a-form layout="inline">
-            <a-form-item :label="$t('system.texts.operationModule')">
-              <a-input
-                v-model:value="searchForm.title"
-                allow-clear
-                :placeholder="$t('system.texts.enterAnOperationModule')"
-              />
-            </a-form-item>
-            <a-form-item :label="$t('system.texts.operator')">
-              <a-input
-                v-model:value="searchForm.username"
-                allow-clear
-                :placeholder="$t('system.texts.enterAnOperator')"
-              />
-            </a-form-item>
-            <a-form-item :label="$t('system.texts.status')">
-              <a-select
-                v-model:value="searchForm.status"
-                :style="{ width: '120px' }"
-                allow-clear
-                :placeholder="$t('system.texts.select')"
-              >
-                <a-select-option :value="1">{{ $t('system.texts.succeeded') }}</a-select-option>
-                <a-select-option :value="2">{{ $t('system.texts.failed') }}</a-select-option>
-                <a-select-option :value="3">{{ $t('system.texts.auditPending') }}</a-select-option>
-              </a-select>
-            </a-form-item>
-            <a-form-item :label="$t('system.texts.operationTime')">
-              <HistoryRangePicker v-model:value="searchForm.dateRange" />
-            </a-form-item>
-            <a-form-item>
-              <a-button type="primary" @click="handleSearch">
-                {{ $t('system.texts.search2') }}
-              </a-button>
-              <a-button class="ml-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
-            </a-form-item>
-          </a-form>
-        </template>
-        <template #actions>
-          <TableBatchActions
-            allow-delete
-            delete-access-code="monitor:oper-log:delete"
-            :loading-action="batchLoadingAction"
-            :selected-count="batchSelectedRowKeys.length"
-            @clear="clearBatchSelection"
-            @delete="handleBatchDelete"
+  <BusinessDataView :title="$t('system.texts.operationLogs')">
+    <template #search>
+      <a-form layout="inline" @submit.prevent="handleSearch">
+        <a-form-item :label="$t('system.texts.operationModule')">
+          <a-input
+            v-model:value="searchForm.title"
+            allow-clear
+            :placeholder="$t('system.texts.enterAnOperationModule')"
           />
-          <a-button v-if="canExport" :loading="exporting" @click="handleExport">
-            {{ $t('operations.common.export') }}
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.operator')">
+          <a-input
+            v-model:value="searchForm.username"
+            allow-clear
+            :placeholder="$t('system.texts.enterAnOperator')"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.status')">
+          <a-select
+            v-model:value="searchForm.status"
+            :style="{ width: '120px' }"
+            allow-clear
+            :placeholder="$t('system.texts.select')"
+          >
+            <a-select-option :value="1">{{ $t('system.texts.succeeded') }}</a-select-option>
+            <a-select-option :value="2">{{ $t('system.texts.failed') }}</a-select-option>
+            <a-select-option :value="3">{{ $t('system.texts.auditPending') }}</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.operationTime')">
+          <HistoryRangePicker v-model:value="searchForm.dateRange" />
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
+          <a-button class="ml-2" @click="handleReset">{{ $t('common.reset') }}</a-button>
+        </a-form-item>
+      </a-form>
+    </template>
+    <template #actions>
+      <TableBatchActions
+        allow-delete
+        delete-access-code="monitor:oper-log:delete"
+        :loading-action="batchLoadingAction"
+        :selected-count="batchSelectedRowKeys.length"
+        @clear="clearBatchSelection"
+        @delete="handleBatchDelete"
+      />
+      <a-button v-if="canExport" :loading="exporting" @click="handleExport">
+        {{ $t('operations.common.export') }}
+      </a-button>
+      <a-button v-access:code="'monitor:oper-log:clean'" danger type="primary" @click="handleClean">
+        {{ $t('system.texts.clearLogs') }}
+      </a-button>
+    </template>
+    <a-table
+      :scroll="{ x: 'max-content' }"
+      :columns="columns"
+      :data-source="dataSource"
+      :loading="loading"
+      :pagination="{
+        current: pagination.current,
+        pageSize: pagination.pageSize,
+        total: pagination.total,
+        showSizeChanger: true,
+        showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
+      }"
+      :row-selection="batchRowSelection"
+      row-key="id"
+      size="middle"
+      @change="handleTableChange"
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.dataIndex === 'status'">
+          <a-tag :color="record.status === 3 ? 'orange' : record.status === 1 ? 'green' : 'red'">
+            {{
+              record.status === 3
+                ? $t('system.texts.auditPending')
+                : record.status === 1
+                  ? $t('system.texts.succeeded')
+                  : $t('system.texts.failed')
+            }}
+          </a-tag>
+        </template>
+        <template v-if="column.key === 'action'">
+          <a-button size="small" type="link" @click="handleDetail(record)">
+            {{ $t('system.texts.details') }}
           </a-button>
           <a-button
-            v-access:code="'monitor:oper-log:clean'"
+            v-access:code="'monitor:oper-log:delete'"
             danger
-            type="primary"
-            @click="handleClean"
+            size="small"
+            type="link"
+            :disabled="record.status === 3"
+            @click="handleDelete(record)"
           >
-            {{ $t('system.texts.clearLogs') }}
+            {{ $t('system.texts.delete') }}
           </a-button>
         </template>
-      </ListPageToolbar>
-    </a-card>
-
-    <a-card>
-      <a-table
-        :scroll="{ x: 'max-content' }"
-        :columns="columns"
-        :data-source="dataSource"
-        :loading="loading"
-        :pagination="{
-          current: pagination.current,
-          pageSize: pagination.pageSize,
-          total: pagination.total,
-          showSizeChanger: true,
-          showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
-        }"
-        :row-selection="batchRowSelection"
-        row-key="id"
-        size="middle"
-        @change="handleTableChange"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'status'">
-            <a-tag :color="record.status === 3 ? 'orange' : record.status === 1 ? 'green' : 'red'">
-              {{
-                record.status === 3
-                  ? $t('system.texts.auditPending')
-                  : record.status === 1
-                    ? $t('system.texts.succeeded')
-                    : $t('system.texts.failed')
-              }}
-            </a-tag>
-          </template>
-          <template v-if="column.key === 'action'">
-            <a-button size="small" type="link" @click="handleDetail(record)">
-              {{ $t('system.texts.details') }}
-            </a-button>
-            <a-button
-              v-access:code="'monitor:oper-log:delete'"
-              danger
-              size="small"
-              type="link"
-              :disabled="record.status === 3"
-              @click="handleDelete(record)"
-            >
-              {{ $t('system.texts.delete') }}
-            </a-button>
-          </template>
-        </template>
-      </a-table>
-    </a-card>
+      </template>
+    </a-table>
 
     <a-modal
       v-model:open="detailOpen"
@@ -344,5 +327,5 @@ onMounted(() => {
         </a-descriptions-item>
       </a-descriptions>
     </a-modal>
-  </div>
+  </BusinessDataView>
 </template>

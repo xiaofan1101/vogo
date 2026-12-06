@@ -1,3 +1,5 @@
+import type { Slots } from 'vue';
+
 import { createApp, h, nextTick } from 'vue';
 
 import Antd from 'ant-design-vue';
@@ -24,6 +26,20 @@ vi.mock('#/locales', () => ({
       /\{(\w+)\}/g,
       (_, name) => String(values[name]),
     ),
+}));
+vi.mock('#/components/business-data-view.vue', () => ({
+  default: {
+    setup(_: unknown, { slots }: { slots: Slots }) {
+      return () =>
+        h('main', [
+          slots.extra?.(),
+          slots.summary?.(),
+          slots.search?.(),
+          slots.actions?.(),
+          slots.default?.(),
+        ]);
+    },
+  },
 }));
 vi.mock('#/api/member/auth', () => ({
   getMemberSMSConfigApi: api.config,

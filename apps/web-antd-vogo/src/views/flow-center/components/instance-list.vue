@@ -6,8 +6,9 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { useAccess } from '@vben/access';
 
 import { getFlowInstancesApi } from '#/api/flow-center';
+import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
-import ListPageToolbar from '#/components/list-page-toolbar.vue';
+import { $t } from '#/locales';
 
 import { statusColor, t, timeText } from '../helpers';
 import Delegation from './delegation.vue';
@@ -96,123 +97,113 @@ const columns = computed(() => [
 ]);
 </script>
 <template>
-  <section class="m-4 rounded-lg border bg-card">
-    <header class="flex items-center justify-between border-b px-5 py-4">
-      <h1 class="m-0 text-lg font-semibold">{{ t(tasks ? 'todoTitle' : 'instances') }}</h1>
-    </header>
-    <div class="px-5">
-      <a-tabs v-model:active-key="view" @change="search">
-        <a-tab-pane v-for="item in tabs" :key="item" :tab="t(item)" />
-      </a-tabs>
-    </div>
-    <div class="px-5 pb-5">
-      <ListPageToolbar class="py-4">
-        <template #search>
-          <a-form layout="inline" @submit.prevent="search">
-            <a-form-item :label="t('keyword')">
-              <a-input
-                v-model:value="filters.keyword"
-                :placeholder="t('searchInstances')"
-                allow-clear
-              />
-</a-form-item><a-form-item :label="t('status')">
-              <a-select
-                v-model:value="filters.status"
-                :placeholder="t('status')"
-                allow-clear
-                style="width: 130px"
-                :options="
-                  ['running', 'returned', 'blocked', 'approved', 'rejected', 'cancelled'].map(
-                    (value) => ({ value, label: t(value) }),
-                  )
-                "
-              />
-</a-form-item><a-form-item :label="t('priority')">
-              <a-select
-                v-model:value="filters.priority"
-                :placeholder="t('priority')"
-                allow-clear
-                style="width: 130px"
-                :options="
-                  ['normal', 'urgent', 'critical'].map((value) => ({ value, label: t(value) }))
-                "
-              />
-            </a-form-item>
-            <a-form-item>
-              <a-popover trigger="click" placement="bottomLeft">
-                <template #content>
-                  <div class="grid w-[420px] max-w-[calc(100vw-64px)] gap-3">
-                    <a-input
-                      v-model:value="filters.definitionId"
-                      :placeholder="t('definitionId')"
-                    /><a-input
-                      v-model:value="filters.initiatorId"
-                      :placeholder="t('initiatorId')"
-                    /><a-input v-model:value="filters.deptId" :placeholder="t('deptId')" /><label>{{
-                      t('createdAt')
-                    }}</label><HistoryRangePicker v-model:value="range" /><a-checkbox
-                      v-model:checked="filters.overdue"
-                    >
-                      {{ t('overdueOnly') }}
-</a-checkbox><a-button type="primary" @click="search">{{ t('search') }}</a-button>
-                  </div>
-</template><a-button>{{ t('moreFilters') }}</a-button>
-              </a-popover>
-</a-form-item><a-form-item>
-              <a-space>
-                <a-button type="primary" html-type="submit">{{ t('search') }}</a-button><a-button @click="reset">{{ t('reset') }}</a-button>
-              </a-space>
-            </a-form-item>
-          </a-form>
-</template><template #actions>
-          <a-button
-            v-if="tasks && hasAccessByCodes(['flow:task:handle'])"
-            @click="delegationOpen = true"
-          >
-            {{ t('delegation') }}
-          </a-button>
-          <a-button :loading="loading" @click="load">{{ t('refresh') }}</a-button>
-        </template>
-      </ListPageToolbar>
-      <a-table
-        size="middle"
-        :columns="columns"
-        :data-source="items"
-        :loading="loading"
-        :pagination="pagination"
-        row-key="id"
-        :scroll="{ x: 1320 }"
-        @change="
-          (p: any) => {
-            pagination.current = p.current;
-            pagination.pageSize = p.pageSize;
-            load();
-          }
-        "
+  <BusinessDataView :title="t(tasks ? 'todoTitle' : 'instances')">
+    <template #search>
+      <a-form layout="inline" @submit.prevent="search">
+        <a-form-item :label="t('keyword')">
+          <a-input
+            v-model:value="filters.keyword"
+            :placeholder="t('searchInstances')"
+            allow-clear
+          />
+        </a-form-item>
+        <a-form-item :label="t('status')">
+          <a-select
+            v-model:value="filters.status"
+            :placeholder="t('status')"
+            allow-clear
+            style="width: 130px"
+            :options="
+              ['running', 'returned', 'blocked', 'approved', 'rejected', 'cancelled'].map(
+                (value) => ({ value, label: t(value) }),
+              )
+            "
+          />
+        </a-form-item>
+        <a-form-item :label="t('priority')">
+          <a-select
+            v-model:value="filters.priority"
+            :placeholder="t('priority')"
+            allow-clear
+            style="width: 130px"
+            :options="['normal', 'urgent', 'critical'].map((value) => ({ value, label: t(value) }))"
+          />
+        </a-form-item>
+        <a-form-item>
+          <a-popover trigger="click" placement="bottomLeft">
+            <template #content>
+              <div class="grid w-[420px] max-w-[calc(100vw-64px)] gap-3">
+                <a-input v-model:value="filters.definitionId" :placeholder="t('definitionId')" />
+                <a-input v-model:value="filters.initiatorId" :placeholder="t('initiatorId')" />
+                <a-input v-model:value="filters.deptId" :placeholder="t('deptId')" />
+                <label>{{ t('createdAt') }}</label>
+                <HistoryRangePicker v-model:value="range" />
+                <a-checkbox v-model:checked="filters.overdue">
+                  {{ t('overdueOnly') }}
+                </a-checkbox>
+                <a-button type="primary" @click="search">{{ $t('common.search') }}</a-button>
+              </div>
+            </template>
+            <a-button>{{ t('moreFilters') }}</a-button>
+          </a-popover>
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
+          <a-button class="ml-2" @click="reset">{{ $t('common.reset') }}</a-button>
+        </a-form-item>
+      </a-form>
+    </template>
+    <template #actions>
+      <a-button
+        v-if="tasks && hasAccessByCodes(['flow:task:handle'])"
+        @click="delegationOpen = true"
       >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'title'">
-            <a-button type="link" class="!p-0" @click="show(record)">{{ record.title }}</a-button>
-            <div class="text-xs text-muted-foreground">{{ record.number }}</div>
-          </template>
-          <template v-else-if="column.key === 'flowVersion'">
-            {{ record.flowName }} · v{{ record.version }}
-          </template>
-          <template v-else-if="column.key === 'status'">
-            <a-tag :color="statusColor(record.status)">{{ t(record.status) }}</a-tag><a-tag v-if="record.overdue" color="red">{{ t('overdue') }}</a-tag>
-          </template>
-          <template v-else-if="column.key === 'priority'">{{ t(record.priority) }}</template>
-          <template v-else-if="column.key === 'createdAt' || column.key === 'endedAt'">
-            {{ timeText(record[column.key]) }}
-          </template>
-          <template v-else-if="column.key === 'action'">
-            <a-button type="link" @click="show(record)">{{ t('detail') }}</a-button>
-          </template>
+        {{ t('delegation') }}
+      </a-button>
+      <a-button :loading="loading" @click="load">{{ $t('common.refresh') }}</a-button>
+    </template>
+    <a-tabs v-model:active-key="view" @change="search">
+      <a-tab-pane v-for="item in tabs" :key="item" :tab="t(item)" />
+    </a-tabs>
+    <a-table
+      size="middle"
+      :columns="columns"
+      :data-source="items"
+      :loading="loading"
+      :pagination="pagination"
+      row-key="id"
+      :scroll="{ x: 1320 }"
+      @change="
+        (p: any) => {
+          pagination.current = p.current;
+          pagination.pageSize = p.pageSize;
+          load();
+        }
+      "
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.key === 'title'">
+          <a-button type="link" class="!p-0" @click="show(record)">{{ record.title }}</a-button>
+          <div class="text-xs text-muted-foreground">{{ record.number }}</div>
         </template>
-      </a-table>
-    </div>
+        <template v-else-if="column.key === 'flowVersion'">
+          {{ record.flowName }} · v{{ record.version }}
+        </template>
+        <template v-else-if="column.key === 'status'">
+          <a-tag :color="statusColor(record.status)">{{ t(record.status) }}</a-tag>
+          <a-tag v-if="record.overdue" color="red">{{ t('overdue') }}</a-tag>
+        </template>
+        <template v-else-if="column.key === 'priority'">{{ t(record.priority) }}</template>
+        <template v-else-if="column.key === 'createdAt' || column.key === 'endedAt'">
+          {{ timeText(record[column.key]) }}
+        </template>
+        <template v-else-if="column.key === 'action'">
+          <a-button type="link" @click="show(record)">{{ t('detail') }}</a-button>
+        </template>
+      </template>
+    </a-table>
     <Detail v-model:open="detailOpen" :id="selected" @changed="load" /><Delegation
       v-model:open="delegationOpen"
     />
-  </section>
+  </BusinessDataView>
 </template>

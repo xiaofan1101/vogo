@@ -15,6 +15,7 @@ import {
   rollbackConfigReleaseApi,
   stopGrayReleaseApi,
 } from '#/api/config-center';
+import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'ConfigCenterRelease' });
@@ -173,6 +174,11 @@ function stopGray(record: ConfigCenterApi.Release) {
   });
 }
 
+function search() {
+  filters.page = 1;
+  loadData();
+}
+
 function resetFilters() {
   Object.assign(filters, {
     appId: undefined,
@@ -205,150 +211,146 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="release-page p-4">
-    <div class="page-band">
-      <div class="filters">
-        <a-select
-          v-model:value="filters.appId"
-          allow-clear
-          class="filter-control wide"
-          :placeholder="$t('config-center.common.allApplications')"
-          :options="apps.map((item) => ({ label: `${item.name} · ${item.appId}`, value: item.id }))"
-        />
-        <a-select
-          v-model:value="filters.environmentId"
-          allow-clear
-          class="filter-control"
-          :placeholder="$t('config-center.common.allEnvironments')"
-          :options="environments.map((item) => ({ label: item.code, value: item.id }))"
-          @change="
-            () => {
-              filters.page = 1;
-              loadData();
-            }
-          "
-        />
-        <a-select
-          v-model:value="filters.status"
-          allow-clear
-          class="filter-control"
-          :placeholder="$t('config-center.common.allStatuses')"
-          :options="
-            Object.entries(statusMeta).map(([value, item]) => ({ label: item.label, value }))
-          "
-          @change="
-            () => {
-              filters.page = 1;
-              loadData();
-            }
-          "
-        />
-        <a-select
-          v-model:value="filters.releaseType"
-          allow-clear
-          class="filter-control"
-          :placeholder="$t('config-center.common.allTypes')"
-          :options="Object.entries(typeMeta).map(([value, item]) => ({ label: item.label, value }))"
-          @change="
-            () => {
-              filters.page = 1;
-              loadData();
-            }
-          "
-        />
-        <a-button :title="$t('config-center.common.resetFilters')" @click="resetFilters">
-          <template #icon><IconifyIcon icon="lucide:rotate-ccw" /></template>
-        </a-button>
-      </div>
-      <a-button :loading="loading" :title="$t('config-center.common.refresh')" @click="loadData">
-        <template #icon><IconifyIcon icon="lucide:refresh-cw" /></template>
-      </a-button>
-    </div>
-
-    <div class="release-table">
-      <div class="table-heading">
-        <div>
-          <strong>{{ $t('config-center.releases.records') }}</strong>
-          <span v-if="retainedPerNamespace">{{
-            $t('config-center.releases.recordsDescription', { count: retainedPerNamespace })
-          }}</span>
-        </div>
-        <a-badge
-          :count="releases.filter((item) => item.status === 'pending').length"
-          :number-style="{ backgroundColor: '#fa8c16' }"
-        >
-          <span class="pending-label">{{ $t('config-center.releases.status.pending') }}</span>
-        </a-badge>
-      </div>
-      <a-table
-        :columns="columns"
-        :data-source="releases"
-        :loading="loading"
-        :pagination="{
-          current: filters.page,
-          pageSize: filters.pageSize,
-          showSizeChanger: true,
-          showTotal: (value: number) => $t('config-center.common.totalRecords', { total: value }),
-          total,
-        }"
-        row-key="id"
-        size="small"
-        :scroll="{ x: 1400 }"
-        @change="tableChange"
+  <BusinessDataView
+    :description="
+      retainedPerNamespace
+        ? $t('config-center.releases.recordsDescription', { count: retainedPerNamespace })
+        : undefined
+    "
+    :title="$t('navigation.ConfigCenterRelease')"
+  >
+    <template #extra>
+      <a-badge
+        :count="releases.filter((item) => item.status === 'pending').length"
+        :number-style="{ backgroundColor: '#fa8c16' }"
       >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'appName'">
-            <div class="cell-main">{{ record.appName }}</div>
-            <div class="cell-sub">{{ record.appId }}</div>
-          </template>
-          <template v-else-if="column.dataIndex === 'version'">
-            <span class="font-mono">v{{ record.version }}</span>
-          </template>
-          <template v-else-if="column.dataIndex === 'releaseType'">
-            <a-tag :color="typeMeta[record.releaseType]?.color">
-              {{ typeMeta[record.releaseType]?.label }}
-            </a-tag>
-          </template>
-          <template v-else-if="column.dataIndex === 'status'">
-            <a-tag :color="statusMeta[record.status]?.color">
-              {{ statusMeta[record.status]?.label }}
-            </a-tag>
-          </template>
-          <template v-else-if="column.key === 'action'">
-            <a-button size="small" type="link" @click="showDetail(record)">
-              {{ $t('config-center.releases.diff') }}
-            </a-button>
-            <template v-if="record.status === 'pending'">
-              <a-button size="small" type="link" @click="openReview(record, true)">
-                {{ $t('config-center.releases.approve') }}
-              </a-button>
-              <a-button danger size="small" type="link" @click="openReview(record, false)">
-                {{ $t('config-center.releases.reject') }}
-              </a-button>
-            </template>
-            <a-button
-              v-else-if="record.releaseType === 'gray' && record.status === 'published'"
-              danger
-              size="small"
-              type="link"
-              @click="stopGray(record)"
-            >
-              {{ $t('config-center.releases.stopGray') }}
-            </a-button>
-            <a-button
-              v-else-if="
-                record.releaseType !== 'gray' && ['published', 'stopped'].includes(record.status)
-              "
-              size="small"
-              type="link"
-              @click="rollback(record)"
-            >
-              {{ $t('config-center.releases.rollbackHere') }}
-            </a-button>
-          </template>
+        <span class="pending-label">{{ $t('config-center.releases.status.pending') }}</span>
+      </a-badge>
+    </template>
+    <template #search>
+      <a-form layout="inline" @submit.prevent="search">
+        <a-form-item :label="$t('config-center.common.application')">
+          <a-select
+            v-model:value="filters.appId"
+            allow-clear
+            :placeholder="$t('config-center.common.allApplications')"
+            style="width: 230px"
+            :options="
+              apps.map((item) => ({ label: `${item.name} · ${item.appId}`, value: item.id }))
+            "
+          />
+        </a-form-item>
+        <a-form-item :label="$t('config-center.common.environment')">
+          <a-select
+            v-model:value="filters.environmentId"
+            allow-clear
+            :placeholder="$t('config-center.common.allEnvironments')"
+            style="width: 140px"
+            :options="environments.map((item) => ({ label: item.code, value: item.id }))"
+            @change="search"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('config-center.common.status')">
+          <a-select
+            v-model:value="filters.status"
+            allow-clear
+            :placeholder="$t('config-center.common.allStatuses')"
+            style="width: 140px"
+            :options="
+              Object.entries(statusMeta).map(([value, item]) => ({ label: item.label, value }))
+            "
+            @change="search"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('config-center.common.type')">
+          <a-select
+            v-model:value="filters.releaseType"
+            allow-clear
+            :placeholder="$t('config-center.common.allTypes')"
+            style="width: 140px"
+            :options="
+              Object.entries(typeMeta).map(([value, item]) => ({ label: item.label, value }))
+            "
+            @change="search"
+          />
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
+          <a-button class="ml-2" @click="resetFilters">{{ $t('common.reset') }}</a-button>
+        </a-form-item>
+      </a-form>
+    </template>
+    <template #actions>
+      <a-button :loading="loading" @click="loadData">{{ $t('common.refresh') }}</a-button>
+    </template>
+    <a-table
+      :columns="columns"
+      :data-source="releases"
+      :loading="loading"
+      :pagination="{
+        current: filters.page,
+        pageSize: filters.pageSize,
+        showSizeChanger: true,
+        showTotal: (value: number) => $t('config-center.common.totalRecords', { total: value }),
+        total,
+      }"
+      row-key="id"
+      size="small"
+      :scroll="{ x: 1400 }"
+      @change="tableChange"
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.dataIndex === 'appName'">
+          <div class="cell-main">{{ record.appName }}</div>
+          <div class="cell-sub">{{ record.appId }}</div>
         </template>
-      </a-table>
-    </div>
+        <template v-else-if="column.dataIndex === 'version'">
+          <span class="font-mono">v{{ record.version }}</span>
+        </template>
+        <template v-else-if="column.dataIndex === 'releaseType'">
+          <a-tag :color="typeMeta[record.releaseType]?.color">
+            {{ typeMeta[record.releaseType]?.label }}
+          </a-tag>
+        </template>
+        <template v-else-if="column.dataIndex === 'status'">
+          <a-tag :color="statusMeta[record.status]?.color">
+            {{ statusMeta[record.status]?.label }}
+          </a-tag>
+        </template>
+        <template v-else-if="column.key === 'action'">
+          <a-button size="small" type="link" @click="showDetail(record)">
+            {{ $t('config-center.releases.diff') }}
+          </a-button>
+          <template v-if="record.status === 'pending'">
+            <a-button size="small" type="link" @click="openReview(record, true)">
+              {{ $t('config-center.releases.approve') }}
+            </a-button>
+            <a-button danger size="small" type="link" @click="openReview(record, false)">
+              {{ $t('config-center.releases.reject') }}
+            </a-button>
+          </template>
+          <a-button
+            v-else-if="record.releaseType === 'gray' && record.status === 'published'"
+            danger
+            size="small"
+            type="link"
+            @click="stopGray(record)"
+          >
+            {{ $t('config-center.releases.stopGray') }}
+          </a-button>
+          <a-button
+            v-else-if="
+              record.releaseType !== 'gray' && ['published', 'stopped'].includes(record.status)
+            "
+            size="small"
+            type="link"
+            @click="rollback(record)"
+          >
+            {{ $t('config-center.releases.rollbackHere') }}
+          </a-button>
+        </template>
+      </template>
+    </a-table>
 
     <a-drawer
       v-model:open="detailOpen"
@@ -473,57 +475,10 @@ onMounted(async () => {
         </a-form-item>
       </a-form>
     </a-modal>
-  </div>
+  </BusinessDataView>
 </template>
 
 <style scoped>
-.page-band {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 58px;
-  padding: 10px 12px;
-  background: hsl(var(--card));
-  border: 1px solid hsl(var(--border));
-  border-radius: 6px 6px 0 0;
-}
-
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.filter-control {
-  width: 140px;
-}
-
-.filter-control.wide {
-  width: 230px;
-}
-
-.release-table {
-  min-height: calc(100vh - 170px);
-  background: hsl(var(--card));
-  border: 1px solid hsl(var(--border));
-  border-top: 0;
-}
-
-.table-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 56px;
-  padding: 10px 14px;
-  border-bottom: 1px solid hsl(var(--border));
-}
-
-.table-heading strong {
-  display: block;
-  font-size: 16px;
-}
-
-.table-heading span,
 .cell-sub {
   font-size: 12px;
   color: hsl(var(--muted-foreground));
@@ -532,7 +487,6 @@ onMounted(async () => {
 .pending-label {
   display: inline-block;
   padding-right: 8px;
-  color: hsl(var(--foreground)) !important;
 }
 
 .cell-main {
@@ -566,17 +520,5 @@ onMounted(async () => {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-}
-
-@media (max-width: 720px) {
-  .page-band {
-    align-items: flex-end;
-  }
-
-  .filter-control,
-  .filter-control.wide {
-    flex: 1 1 150px;
-    width: auto;
-  }
 }
 </style>

@@ -24,6 +24,7 @@ import {
 } from '#/api/member/auth';
 import { getSmsTemplateListApi } from '#/api/notification-center/sms';
 import { getTenantListApi } from '#/api/tenant/tenant';
+import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'MemberLoginConfiguration' });
@@ -195,81 +196,81 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="member-auth-page">
-    <a-card :title="platform ? t('platformTitle') : t('title')" :loading="busy">
-      <template #extra>
-        <a-popover :title="t('setupHelp')" trigger="click" placement="bottomRight">
-          <template #content>
-            <div class="auth-help">
-              <p>
-                {{ t(platform ? 'platformPurpose' : 'tenantPurpose') }}
-              </p>
-              <ol>
-                <li>
-                  {{ t('setupPrepare') }}
-                </li>
-                <li>
-                  {{ t('setupCallback') }}
-                </li>
-                <li>
-                  {{ t(platform ? 'setupGrant' : 'setupEnable') }}
-                </li>
-              </ol>
-            </div>
-          </template>
-          <a-button type="link" size="small">
-            {{ t('setupHelp') }}
-          </a-button>
-        </a-popover>
-      </template>
-      <div v-if="can('manage')" class="auth-toolbar">
-        <a-button type="primary" @click="edit()">
-          {{ t('add') }}
-        </a-button>
-      </div>
-      <a-table
-        :data-source="rows"
-        :columns="columns"
-        row-key="id"
-        :pagination="false"
-        :scroll="{ x: 1310 }"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'provider'">
-            {{ t(record.provider) }}
-            <div>
-              {{ record.name }}
-            </div>
-            <a-tag v-if="!record.primary">
-              {{ t(record.migrationUntil ? 'migration' : 'draft') }}
-            </a-tag>
-          </template>
-          <template v-else-if="column.key === 'mode'">
-            {{ t(record.mode) }}
-          </template>
-          <template v-else-if="column.key === 'status'">
-            <a-tag :color="record.status === 1 ? 'green' : 'default'">
-              {{ t(record.status === 1 ? 'enabled' : 'disabled') }}
-            </a-tag>
-          </template>
-          <template v-else-if="column.key === 'scenes'">
-            {{ record.scenes.map((s: string) => t(s)).join(' / ') }}
-          </template>
-          <template v-else-if="column.key === 'action'">
-            <a-space>
-              <a-button v-if="can('manage')" @click="edit(record)">
-                {{ t('edit') }}
-              </a-button>
-              <a-button v-if="platform && can('grant')" @click="grants(record)">
-                {{ t('grant') }}
-              </a-button>
-            </a-space>
-          </template>
+  <BusinessDataView :title="platform ? t('platformTitle') : t('title')">
+    <template #extra>
+      <a-popover :title="t('setupHelp')" trigger="click" placement="bottomRight">
+        <template #content>
+          <div class="auth-help">
+            <p>
+              {{ t(platform ? 'platformPurpose' : 'tenantPurpose') }}
+            </p>
+            <ol>
+              <li>
+                {{ t('setupPrepare') }}
+              </li>
+              <li>
+                {{ t('setupCallback') }}
+              </li>
+              <li>
+                {{ t(platform ? 'setupGrant' : 'setupEnable') }}
+              </li>
+            </ol>
+          </div>
         </template>
-      </a-table>
-    </a-card>
-    <a-card v-if="!platform && sms && smsCan('view')" :title="t('smsTitle')">
-      <template #extra>
+        <a-button type="link" size="small">
+          {{ t('setupHelp') }}
+        </a-button>
+      </a-popover>
+    </template>
+    <template v-if="can('manage')" #actions>
+      <a-button type="primary" @click="edit()">
+        {{ t('add') }}
+      </a-button>
+    </template>
+    <a-table
+      :data-source="rows"
+      :columns="columns"
+      :loading="busy"
+      row-key="id"
+      :pagination="false"
+      :scroll="{ x: 1310 }"
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.key === 'provider'">
+          {{ t(record.provider) }}
+          <div>
+            {{ record.name }}
+          </div>
+          <a-tag v-if="!record.primary">
+            {{ t(record.migrationUntil ? 'migration' : 'draft') }}
+          </a-tag>
+        </template>
+        <template v-else-if="column.key === 'mode'">
+          {{ t(record.mode) }}
+        </template>
+        <template v-else-if="column.key === 'status'">
+          <a-tag :color="record.status === 1 ? 'green' : 'default'">
+            {{ t(record.status === 1 ? 'enabled' : 'disabled') }}
+          </a-tag>
+        </template>
+        <template v-else-if="column.key === 'scenes'">
+          {{ record.scenes.map((s: string) => t(s)).join(' / ') }}
+        </template>
+        <template v-else-if="column.key === 'action'">
+          <a-space>
+            <a-button v-if="can('manage')" @click="edit(record)">
+              {{ t('edit') }}
+            </a-button>
+            <a-button v-if="platform && can('grant')" @click="grants(record)">
+              {{ t('grant') }}
+            </a-button>
+          </a-space>
+        </template>
+      </template>
+    </a-table>
+    <section v-if="!platform && sms && smsCan('view')" class="mt-6">
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 class="m-0 text-base font-semibold">{{ t('smsTitle') }}</h2>
         <a-popover :title="t('smsHelp')" trigger="click" placement="bottomRight">
           <template #content>
             <ul class="auth-help auth-help-list">
@@ -293,7 +294,7 @@ onMounted(() => {
             {{ t('smsHelp') }}
           </a-button>
         </a-popover>
-      </template>
+      </div>
       <a-form layout="vertical" :disabled="!smsCan('manage')" class="sms-form">
         <div class="sms-fields">
           <a-form-item :label="t('enabled')">
@@ -354,14 +355,13 @@ onMounted(() => {
           </a-button>
         </div>
       </a-form>
-    </a-card>
-    <a-card
-      v-if="!platform && health"
-      :title="t('health')"
-      class="auth-health"
-      :body-style="hasHealthIssues ? {} : { padding: 0 }"
-    >
-      <template #extra>
+    </section>
+    <section v-if="!platform && health" class="mt-6">
+      <div
+        class="flex flex-wrap items-center justify-between gap-2"
+        :class="{ 'mb-3': hasHealthIssues }"
+      >
+        <h2 class="m-0 text-base font-semibold">{{ t('health') }}</h2>
         <div class="health-actions">
           <span v-if="!hasHealthIssues" class="health-ok">
             {{ t('healthOk') }}
@@ -377,7 +377,7 @@ onMounted(() => {
             </a-button>
           </a-popover>
         </div>
-      </template>
+      </div>
       <a-alert
         v-if="health.orphanCredentials > 0"
         type="warning"
@@ -395,7 +395,7 @@ onMounted(() => {
           </a-button>
         </div>
       </div>
-    </a-card>
+    </section>
     <a-drawer
       v-model:open="open"
       :title="t('edit')"
@@ -535,21 +535,9 @@ onMounted(() => {
         </a-form-item>
       </a-form>
     </a-modal>
-  </div>
+  </BusinessDataView>
 </template>
 <style scoped>
-.member-auth-page {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  min-width: 0;
-  padding: 20px;
-}
-
-.auth-toolbar {
-  margin-bottom: 20px;
-}
-
 .auth-help {
   width: min(340px, calc(100vw - 64px));
   margin: 0;
@@ -617,7 +605,7 @@ onMounted(() => {
   color: hsl(var(--muted-foreground));
 }
 
-.revoke-tasks:not(:first-child) {
+.ant-alert + .revoke-tasks {
   margin-top: 20px;
 }
 
@@ -640,25 +628,9 @@ onMounted(() => {
 }
 
 @media (max-width: 640px) {
-  .member-auth-page {
-    gap: 16px;
-    padding: 16px;
-  }
-
   .sms-fields,
   .sms-limits {
     grid-template-columns: 1fr;
-  }
-
-  .auth-health :deep(.ant-card-head-wrapper) {
-    flex-direction: column;
-    gap: 8px;
-    align-items: flex-start;
-    padding: 12px 0;
-  }
-
-  .auth-health :deep(.ant-card-extra) {
-    margin-inline-start: 0;
   }
 }
 </style>

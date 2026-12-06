@@ -273,83 +273,81 @@ useFieldAccess('system:cron');
         {{ $t('system.texts.addScheduledTask') }}
       </a-button>
     </template>
-    <div class="px-5 pb-5">
-      <a-table
-        :scroll="{ x: 'max-content' }"
-        :columns="columns"
-        :data-source="dataSource"
-        :loading="loading"
-        :pagination="{
-          current: pagination.current,
-          pageSize: pagination.pageSize,
-          total: pagination.total,
-          showSizeChanger: true,
-          showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
-        }"
-        :row-selection="batchRowSelection"
-        row-key="id"
-        size="middle"
-        @change="handleTableChange"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'status'">
-            <TableStatusSwitch
-              v-access:code="'system:cron:status'"
-              :checked="record.status === 1"
-              :request="(checked: boolean) => handleStatusChange(record, checked)"
-            />
-          </template>
-          <template v-if="column.key === 'lastRun'">
-            <span v-if="record.lastRunStatus === null || record.lastRunStatus === undefined">
-              {{ $t('system.texts.neverRun') }}
-            </span>
-            <a-tooltip v-else :title="record.lastRunError || undefined">
-              <a-tag :color="cronExecutionStatus(record.lastRunStatus).color">
-                {{ $t(cronExecutionStatus(record.lastRunStatus).labelKey) }}
-              </a-tag>
-              <span class="text-muted-foreground text-xs">{{ record.lastRunAt }}</span>
-            </a-tooltip>
-          </template>
-          <template v-if="column.key === 'action'">
-            <a-button
-              v-access:code="'system:cron:log-list'"
-              size="small"
-              type="link"
-              @click="handleLogs(record)"
-            >
-              {{ $t('system.texts.logs') }}
-            </a-button>
-            <a-button
-              v-access:code="'system:cron:run'"
-              size="small"
-              type="link"
-              @click="handleRun(record)"
-            >
-              {{ $t('system.texts.execute') }}
-            </a-button>
-            <a-button
-              v-access:code="'system:cron:edit'"
-              size="small"
-              type="link"
-              @click="handleEdit(record)"
-            >
-              {{ $t('system.texts.edit') }}
-            </a-button>
-            <a-button
-              v-access:code="'system:cron:delete'"
-              danger
-              size="small"
-              type="link"
-              @click="handleDelete(record)"
-            >
-              {{ $t('system.texts.delete') }}
-            </a-button>
-          </template>
+    <a-table
+      :scroll="{ x: 'max-content' }"
+      :columns="columns"
+      :data-source="dataSource"
+      :loading="loading"
+      :pagination="{
+        current: pagination.current,
+        pageSize: pagination.pageSize,
+        total: pagination.total,
+        showSizeChanger: true,
+        showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
+      }"
+      :row-selection="batchRowSelection"
+      row-key="id"
+      size="middle"
+      @change="handleTableChange"
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.dataIndex === 'status'">
+          <TableStatusSwitch
+            v-access:code="'system:cron:status'"
+            :checked="record.status === 1"
+            :request="(checked: boolean) => handleStatusChange(record, checked)"
+          />
         </template>
-      </a-table>
+        <template v-if="column.key === 'lastRun'">
+          <span v-if="record.lastRunStatus === null || record.lastRunStatus === undefined">
+            {{ $t('system.texts.neverRun') }}
+          </span>
+          <a-tooltip v-else :title="record.lastRunError || undefined">
+            <a-tag :color="cronExecutionStatus(record.lastRunStatus).color">
+              {{ $t(cronExecutionStatus(record.lastRunStatus).labelKey) }}
+            </a-tag>
+            <span class="text-muted-foreground text-xs">{{ record.lastRunAt }}</span>
+          </a-tooltip>
+        </template>
+        <template v-if="column.key === 'action'">
+          <a-button
+            v-access:code="'system:cron:log-list'"
+            size="small"
+            type="link"
+            @click="handleLogs(record)"
+          >
+            {{ $t('system.texts.logs') }}
+          </a-button>
+          <a-button
+            v-access:code="'system:cron:run'"
+            size="small"
+            type="link"
+            @click="handleRun(record)"
+          >
+            {{ $t('system.texts.execute') }}
+          </a-button>
+          <a-button
+            v-access:code="'system:cron:edit'"
+            size="small"
+            type="link"
+            @click="handleEdit(record)"
+          >
+            {{ $t('system.texts.edit') }}
+          </a-button>
+          <a-button
+            v-access:code="'system:cron:delete'"
+            danger
+            size="small"
+            type="link"
+            @click="handleDelete(record)"
+          >
+            {{ $t('system.texts.delete') }}
+          </a-button>
+        </template>
+      </template>
+    </a-table>
 
-      <CronEdit v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
-      <CronLogDrawer v-model:open="logOpen" :task="logTask" />
-    </div>
+    <CronEdit v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
+    <CronLogDrawer v-model:open="logOpen" :task="logTask" />
   </BusinessDataView>
 </template>

@@ -1,4 +1,4 @@
-import type { Component } from 'vue';
+import type { Component, Slots } from 'vue';
 
 import { createApp, h, nextTick } from 'vue';
 
@@ -16,6 +16,22 @@ const api = vi.hoisted(() => ({
   start: vi.fn(),
   detail: vi.fn(),
   manage: false,
+}));
+// 外框只负责标题和布局，这里换成只渲染标题、说明和各插槽的替身，不拉起回收站接口和路由。
+vi.mock('#/components/business-data-view.vue', () => ({
+  default: {
+    props: ['description', 'title'],
+    setup(props: { description?: string; title?: string }, { slots }: { slots: Slots }) {
+      return () =>
+        h('main', [
+          h('h1', props.title),
+          props.description ? h('p', props.description) : null,
+          slots.search?.(),
+          slots.actions?.(),
+          slots.default?.(),
+        ]);
+    },
+  },
 }));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => api.manage }) }));
 vi.mock('@vben/stores', () => ({
@@ -93,7 +109,7 @@ describe('Flow center', () => {
     input.value = 'FLOW-precise';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     await flush();
-    button(host, '搜索').click();
+    button(host, 'common.search').click();
     await flush();
     expect(api.list).toHaveBeenLastCalledWith(
       expect.objectContaining({ view: 'related', keyword: 'FLOW-precise', page: 1 }),

@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 
-import { IconifyIcon } from '@vben/icons';
-
 import dayjs from 'dayjs';
 
 import {
@@ -12,7 +10,6 @@ import {
   getConfigInstancesApi,
 } from '#/api/config-center';
 import BusinessDataView from '#/components/business-data-view.vue';
-import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 
@@ -64,6 +61,20 @@ watch(
     loadInstances();
   },
 );
+function handleSearch() {
+  instanceFilters.page = 1;
+  loadInstances();
+}
+// 清空应用会连带清空环境并触发重新加载；应用本来就是空的，就在这里直接加载。
+function handleReset() {
+  instanceFilters.keyword = '';
+  if (filters.appId) {
+    filters.appId = undefined;
+    return;
+  }
+  filters.environmentId = undefined;
+  handleSearch();
+}
 function instanceTableChange(pagination: { current: number; pageSize: number }) {
   instanceFilters.page = pagination.current;
   instanceFilters.pageSize = pagination.pageSize;
@@ -84,86 +95,86 @@ useFieldAccess('config-center:instance');
     :title="$t('navigation.ConfigCenterInstances')"
     resource="config-center:instance"
   >
-    <div class="px-5 py-4">
-      <ListPageToolbar class="mb-4">
-        <template #search>
-          <div class="flex flex-wrap items-center gap-3">
-            <a-select
-              v-model:value="filters.appId"
-              allow-clear
-              class="w-60"
-              :placeholder="$t('config-center.common.allApplications')"
-              :options="
-                apps.map((item) => ({ label: `${item.name} · ${item.appId}`, value: item.id }))
-              "
-            />
-            <a-select
-              v-model:value="filters.environmentId"
-              allow-clear
-              class="w-36"
-              :placeholder="$t('config-center.common.allEnvironments')"
-              :options="environments.map((item) => ({ label: item.code, value: item.id }))"
-            />
-            <a-input-search
-              v-model:value="instanceFilters.keyword"
-              style="width: 256px; max-width: 100%"
-              :placeholder="$t('config-center.instances.searchPlaceholder')"
-              @search="
-                instanceFilters.page = 1;
-                loadInstances();
-              "
-            />
-          </div>
+    <template #search>
+      <a-form layout="inline" @submit.prevent="handleSearch">
+        <a-form-item :label="$t('config-center.common.application')">
+          <a-select
+            v-model:value="filters.appId"
+            allow-clear
+            class="w-60"
+            :placeholder="$t('config-center.common.allApplications')"
+            :options="
+              apps.map((item) => ({ label: `${item.name} · ${item.appId}`, value: item.id }))
+            "
+          />
+        </a-form-item>
+        <a-form-item :label="$t('config-center.common.environment')">
+          <a-select
+            v-model:value="filters.environmentId"
+            allow-clear
+            class="w-36"
+            :placeholder="$t('config-center.common.allEnvironments')"
+            :options="environments.map((item) => ({ label: item.code, value: item.id }))"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('listFilter.keyword')">
+          <a-input
+            v-model:value="instanceFilters.keyword"
+            allow-clear
+            style="width: 256px; max-width: 100%"
+            :placeholder="$t('config-center.instances.searchPlaceholder')"
+          />
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
+          <a-button class="ml-2" @click="handleReset">{{ $t('common.reset') }}</a-button>
+        </a-form-item>
+      </a-form>
+    </template>
+    <template #actions>
+      <a-button @click="loadInstances">{{ $t('common.refresh') }}</a-button>
+    </template>
+    <a-table
+      :columns="instanceColumns"
+      :data-source="instances"
+      :loading="loading"
+      :pagination="{
+        current: instanceFilters.page,
+        pageSize: instanceFilters.pageSize,
+        showSizeChanger: true,
+        showTotal: (value: number) => $t('config-center.instances.instanceTotal', { total: value }),
+        total: instanceTotal,
+      }"
+      row-key="id"
+      size="small"
+      :scroll="{ x: 1200 }"
+      @change="instanceTableChange"
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.dataIndex === 'appCode'">
+          <span class="font-mono">
+            {{ record.appCode }}
+          </span>
         </template>
-        <template #actions>
-          <a-button @click="loadInstances">
-            <IconifyIcon icon="lucide:refresh-cw" />
-          </a-button>
+        <template v-else-if="column.dataIndex === 'dataCenter'">
+          {{ record.dataCenter || $t('config-center.common.default') }}
         </template>
-      </ListPageToolbar>
-      <a-table
-        :columns="instanceColumns"
-        :data-source="instances"
-        :loading="loading"
-        :pagination="{
-          current: instanceFilters.page,
-          pageSize: instanceFilters.pageSize,
-          showSizeChanger: true,
-          showTotal: (value: number) =>
-            $t('config-center.instances.instanceTotal', { total: value }),
-          total: instanceTotal,
-        }"
-        row-key="id"
-        size="small"
-        :scroll="{ x: 1200 }"
-        @change="instanceTableChange"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'appCode'">
-            <span class="font-mono">
-              {{ record.appCode }}
-            </span>
-          </template>
-          <template v-else-if="column.dataIndex === 'dataCenter'">
-            {{ record.dataCenter || $t('config-center.common.default') }}
-          </template>
-          <template v-else-if="column.dataIndex === 'clientIp'">
-            <a-badge :status="isOnline(record.lastSeenAt) ? 'success' : 'default'" />
-            <span class="font-mono ml-2">
-              {{ record.clientIp || '-' }}
-            </span>
-          </template>
-          <template v-else-if="column.dataIndex === 'labels'">
-            <a-tag v-for="(value, key) in record.labels" :key="key"> {{ key }}={{ value }} </a-tag>
-            <span v-if="Object.keys(record.labels).length === 0">-</span>
-          </template>
-          <template v-else-if="column.dataIndex === 'releaseKey'">
-            <span class="font-mono">
-              {{ record.releaseKey }}
-            </span>
-          </template>
+        <template v-else-if="column.dataIndex === 'clientIp'">
+          <a-badge :status="isOnline(record.lastSeenAt) ? 'success' : 'default'" />
+          <span class="font-mono ml-2">
+            {{ record.clientIp || '-' }}
+          </span>
         </template>
-      </a-table>
-    </div>
+        <template v-else-if="column.dataIndex === 'labels'">
+          <a-tag v-for="(value, key) in record.labels" :key="key"> {{ key }}={{ value }} </a-tag>
+          <span v-if="Object.keys(record.labels).length === 0">-</span>
+        </template>
+        <template v-else-if="column.dataIndex === 'releaseKey'">
+          <span class="font-mono">
+            {{ record.releaseKey }}
+          </span>
+        </template>
+      </template>
+    </a-table>
   </BusinessDataView>
 </template>

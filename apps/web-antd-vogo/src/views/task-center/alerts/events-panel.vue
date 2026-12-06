@@ -139,18 +139,18 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div>
-    <div>
-      <h2 class="text-base font-semibold">{{ $t('task-center.alertEvents.title') }}</h2>
-      <p class="mt-1 text-sm text-muted-foreground">
-        {{ $t('task-center.alertEvents.description') }}
-      </p>
-    </div>
-
+  <section>
+    <h2 class="mb-3 text-base font-semibold">{{ $t('task-center.alertEvents.title') }}</h2>
+    <a-alert
+      class="mb-4"
+      :message="$t('task-center.alertEvents.description')"
+      show-icon
+      type="info"
+    />
     <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
     <ListPageToolbar class="mb-4">
       <template #search>
-        <a-form layout="inline">
+        <a-form layout="inline" @submit.prevent="search">
           <a-form-item :label="$t('task-center.alertEvents.rule')">
             <a-select
               v-model:value="filters.ruleId"
@@ -170,12 +170,7 @@ onMounted(async () => {
             />
           </a-form-item>
           <a-form-item :label="$t('task-center.alertEvents.execution')">
-            <a-input
-              v-model:value="filters.executionId"
-              allow-clear
-              style="width: 190px"
-              @press-enter="search"
-            />
+            <a-input v-model:value="filters.executionId" allow-clear style="width: 190px" />
           </a-form-item>
           <a-form-item :label="$t('task-center.alertEvents.channel')">
             <a-select
@@ -202,18 +197,14 @@ onMounted(async () => {
             />
           </a-form-item>
           <a-form-item>
-            <a-space>
-              <a-button type="primary" @click="search">
-                {{ $t('task-center.common.search') }}
-              </a-button>
-              <a-button @click="reset">{{ $t('task-center.common.reset') }}</a-button>
-            </a-space>
+            <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
+            <a-button class="ml-2" @click="reset">{{ $t('common.reset') }}</a-button>
           </a-form-item>
         </a-form>
       </template>
       <template #actions>
         <a-button :loading="loading" @click="loadData">
-          {{ $t('task-center.common.refresh') }}
+          {{ $t('common.refresh') }}
         </a-button>
       </template>
     </ListPageToolbar>
@@ -267,5 +258,5 @@ onMounted(async () => {
         </template>
       </template>
     </a-table>
-  </div>
+  </section>
 </template>

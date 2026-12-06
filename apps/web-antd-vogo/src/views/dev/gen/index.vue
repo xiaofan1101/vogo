@@ -286,7 +286,7 @@ useFieldAccess('dev:gen');
           </a-select>
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleSearch">{{ $t('dev.texts.search') }}</a-button>
+          <a-button type="primary" @click="handleSearch">{{ $t('common.search') }}</a-button>
           <a-button class="ml-2" @click="handleReset">{{ $t('dev.texts.reset') }}</a-button>
         </a-form-item>
       </a-form>
@@ -309,100 +309,96 @@ useFieldAccess('dev:gen');
         </a-button>
       </a-space>
     </template>
-    <div class="px-5 pb-5">
-      <!-- Search filters -->
+    <!-- Search filters -->
 
-      <!-- Actions and generator records -->
+    <!-- Actions and generator records -->
 
-      <a-table
-        :columns="columns"
-        :data-source="dataSource"
-        :loading="loading"
-        :pagination="{
-          current: pagination.current,
-          pageSize: pagination.pageSize,
-          total: pagination.total,
-          showSizeChanger: true,
-          showTotal: (total: number) => $t('dev.texts.arg0Items', { arg0: total }),
-        }"
-        :row-selection="batchRowSelection"
-        :scroll="{ x: 1100 }"
-        row-key="id"
-        size="middle"
-        @change="handleTableChange"
-      >
-        <template #bodyCell="{ column, record }">
-          <!-- Generation type -->
-          <template v-if="column.dataIndex === 'genType'">
-            <a-tag color="blue">{{ getGenTypeLabel(record.genType) }}</a-tag>
-          </template>
-          <!-- Generation status -->
-          <template v-else-if="column.dataIndex === 'genStatus'">
-            <a-tag :color="record.genStatus === 1 ? 'green' : 'default'">
-              {{
-                record.genStatus === 1 ? $t('dev.texts.generated') : $t('dev.texts.notGenerated')
-              }}
-            </a-tag>
-          </template>
-          <!-- Row actions -->
-          <template v-else-if="column.key === 'action'">
-            <a-button size="small" type="link" @click="router.push(`/dev/gen/config/${record.id}`)">
-              {{ $t('dev.texts.generationConfiguration') }}
-            </a-button>
-            <a-button danger size="small" type="link" @click="handleDelete(record)">
-              {{ $t('dev.texts.delete') }}
-            </a-button>
-          </template>
+    <a-table
+      :columns="columns"
+      :data-source="dataSource"
+      :loading="loading"
+      :pagination="{
+        current: pagination.current,
+        pageSize: pagination.pageSize,
+        total: pagination.total,
+        showSizeChanger: true,
+        showTotal: (total: number) => $t('dev.texts.arg0Items', { arg0: total }),
+      }"
+      :row-selection="batchRowSelection"
+      :scroll="{ x: 1100 }"
+      row-key="id"
+      size="middle"
+      @change="handleTableChange"
+    >
+      <template #bodyCell="{ column, record }">
+        <!-- Generation type -->
+        <template v-if="column.dataIndex === 'genType'">
+          <a-tag color="blue">{{ getGenTypeLabel(record.genType) }}</a-tag>
         </template>
-      </a-table>
+        <!-- Generation status -->
+        <template v-else-if="column.dataIndex === 'genStatus'">
+          <a-tag :color="record.genStatus === 1 ? 'green' : 'default'">
+            {{ record.genStatus === 1 ? $t('dev.texts.generated') : $t('dev.texts.notGenerated') }}
+          </a-tag>
+        </template>
+        <!-- Row actions -->
+        <template v-else-if="column.key === 'action'">
+          <a-button size="small" type="link" @click="router.push(`/dev/gen/config/${record.id}`)">
+            {{ $t('dev.texts.generationConfiguration') }}
+          </a-button>
+          <a-button danger size="small" type="link" @click="handleDelete(record)">
+            {{ $t('dev.texts.delete') }}
+          </a-button>
+        </template>
+      </template>
+    </a-table>
 
-      <!-- Generate-now modal -->
-      <a-modal
-        v-model:open="createOpen"
-        :confirm-loading="createLoading"
-        :title="$t('dev.texts.generateNow')"
-        @ok="handleCreateSubmit"
-      >
-        <a-form :label-col="{ span: 5 }">
-          <a-form-item :label="$t('dev.texts.generationType')" required>
-            <a-select
-              v-model:value="createForm.genType"
-              :options="selects.genTypes"
-              :placeholder="$t('dev.texts.selectAGenerationType')"
-            />
-          </a-form-item>
-          <a-form-item :label="$t('dev.texts.databaseTable2')" required>
-            <a-select
-              v-model:value="createForm.tableName"
-              :placeholder="$t('dev.texts.selectADatabaseTable')"
-              show-search
-              @change="handleTableSelect"
-            >
-              <a-select-option v-for="t in dbTables" :key="t.tableName" :value="t.tableName">
-                {{ t.tableName }} ({{ t.tableComment }})
-              </a-select-option>
-            </a-select>
-          </a-form-item>
-          <a-form-item :label="$t('dev.texts.moduleName')" required>
-            <a-input
-              v-model:value="createForm.moduleName"
-              :placeholder="$t('dev.texts.enterAModuleNameSuchAsSystem')"
-            />
-          </a-form-item>
-          <a-form-item :label="$t('dev.texts.businessName')">
-            <a-input
-              v-model:value="createForm.businessName"
-              :placeholder="$t('dev.texts.enterABusinessName')"
-            />
-          </a-form-item>
-          <a-form-item :label="$t('dev.texts.entityName')" required>
-            <a-input
-              v-model:value="createForm.varName"
-              :placeholder="$t('dev.texts.enterAnEntityNameSuchAsSysuser')"
-            />
-          </a-form-item>
-        </a-form>
-      </a-modal>
-    </div>
+    <!-- Generate-now modal -->
+    <a-modal
+      v-model:open="createOpen"
+      :confirm-loading="createLoading"
+      :title="$t('dev.texts.generateNow')"
+      @ok="handleCreateSubmit"
+    >
+      <a-form :label-col="{ span: 5 }">
+        <a-form-item :label="$t('dev.texts.generationType')" required>
+          <a-select
+            v-model:value="createForm.genType"
+            :options="selects.genTypes"
+            :placeholder="$t('dev.texts.selectAGenerationType')"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('dev.texts.databaseTable2')" required>
+          <a-select
+            v-model:value="createForm.tableName"
+            :placeholder="$t('dev.texts.selectADatabaseTable')"
+            show-search
+            @change="handleTableSelect"
+          >
+            <a-select-option v-for="t in dbTables" :key="t.tableName" :value="t.tableName">
+              {{ t.tableName }} ({{ t.tableComment }})
+            </a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item :label="$t('dev.texts.moduleName')" required>
+          <a-input
+            v-model:value="createForm.moduleName"
+            :placeholder="$t('dev.texts.enterAModuleNameSuchAsSystem')"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('dev.texts.businessName')">
+          <a-input
+            v-model:value="createForm.businessName"
+            :placeholder="$t('dev.texts.enterABusinessName')"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('dev.texts.entityName')" required>
+          <a-input
+            v-model:value="createForm.varName"
+            :placeholder="$t('dev.texts.enterAnEntityNameSuchAsSysuser')"
+          />
+        </a-form-item>
+      </a-form>
+    </a-modal>
   </BusinessDataView>
 </template>

@@ -14,6 +14,7 @@ import { useIntervalFn, useNow } from '@vueuse/core';
 import { message } from 'ant-design-vue';
 
 import { acknowledgeAlertIncidentApi, getAlertIncidentDetailApi } from '#/api/monitor/operations';
+import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 
 import { canAcknowledgeAlertIncident } from '../alert-incident/status';
@@ -352,376 +353,383 @@ onMounted(refresh);
 </script>
 
 <template>
-  <div v-if="canView" class="monitor-dashboard">
-    <div class="monitor-body">
-      <header class="monitor-heading">
-        <div>
-          <h1>{{ $t('operations.monitor.overviewTitle') }}</h1>
-          <p class="monitor-subtitle">{{ t('subtitle') }}</p>
-        </div>
-        <div class="monitor-controls">
-          <a-select
-            v-model:value="range"
-            :aria-label="t('rangeLabel')"
-            class="monitor-range"
-            :options="ranges.map((value) => ({ value, label: t(`range${value}`) }))"
-          />
-          <a-button :loading="loading" @click="refresh()">
-            <template #icon><IconifyIcon icon="lucide:refresh-cw" /></template>{{ $t('operations.common.refresh') }}
-          </a-button>
-        </div>
-      </header>
-      <div class="monitor-statebar" role="status">
-        <span class="monitor-state-title"><IconifyIcon
-            :icon="hosts.loading ? 'lucide:loader-circle' : healthIcon"
-            :class="`state-${health}`"
-          />{{ hosts.loading ? t('loading') : healthTitle }}</span>
-        <span v-if="instances.length" class="monitor-state-note">{{
-          t('healthNote', { count: instances.length })
-        }}</span>
-        <component
-          :is="canAlerts ? 'button' : 'span'"
-          type="button"
-          class="monitor-alert-badge"
-          :class="{ 'has-alerts': (summary?.firingAlertCount ?? 0) > 0 }"
-          @click="canAlerts && router.push({ name: 'MonitorAlertIncident' })"
-        >
-          <IconifyIcon
-            :icon="(summary?.firingAlertCount ?? 0) > 0 ? 'lucide:triangle-alert' : 'lucide:bell'"
-          />
-          {{
-            isMetric(summary?.firingAlertCount)
-              ? summary.firingAlertCount > 0
-                ? t('activeAlerts', { count: summary.firingAlertCount })
-                : t('noActiveAlerts')
-              : t('alertCountUnknown')
-          }}
-          <IconifyIcon v-if="canAlerts" icon="lucide:chevron-right" />
-        </component>
-      </div>
-      <section
-        v-if="detail"
-        ref="detailElement"
-        class="monitor-detail"
-        tabindex="-1"
-        :aria-label="detailTitle"
-      >
-        <div class="monitor-detail-head">
-          <h2>{{ detailTitle }}</h2>
-          <button
+  <BusinessDataView
+    v-if="canView"
+    :description="t('subtitle')"
+    :title="$t('operations.monitor.overviewTitle')"
+  >
+    <template #extra>
+      <a-select
+        v-model:value="range"
+        :aria-label="t('rangeLabel')"
+        class="monitor-range"
+        :options="ranges.map((value) => ({ value, label: t(`range${value}`) }))"
+      />
+      <a-button :loading="loading" @click="refresh()">{{ $t('common.refresh') }}</a-button>
+    </template>
+    <div class="monitor-dashboard">
+      <div class="monitor-body">
+        <div class="monitor-statebar" role="status">
+          <span class="monitor-state-title"><IconifyIcon
+              :icon="hosts.loading ? 'lucide:loader-circle' : healthIcon"
+              :class="`state-${health}`"
+            />{{ hosts.loading ? t('loading') : healthTitle }}</span>
+          <span v-if="instances.length" class="monitor-state-note">{{
+            t('healthNote', { count: instances.length })
+          }}</span>
+          <component
+            :is="canAlerts ? 'button' : 'span'"
             type="button"
-            class="monitor-icon-button"
-            :aria-label="t('closeDetail')"
-            @click="closeDetail"
+            class="monitor-alert-badge"
+            :class="{ 'has-alerts': (summary?.firingAlertCount ?? 0) > 0 }"
+            @click="canAlerts && router.push({ name: 'MonitorAlertIncident' })"
           >
-            <IconifyIcon icon="lucide:x" />
-          </button>
+            <IconifyIcon
+              :icon="(summary?.firingAlertCount ?? 0) > 0 ? 'lucide:triangle-alert' : 'lucide:bell'"
+            />
+            {{
+              isMetric(summary?.firingAlertCount)
+                ? summary.firingAlertCount > 0
+                  ? t('activeAlerts', { count: summary.firingAlertCount })
+                  : t('noActiveAlerts')
+                : t('alertCountUnknown')
+            }}
+            <IconifyIcon v-if="canAlerts" icon="lucide:chevron-right" />
+          </component>
         </div>
-        <PanelMessage
-          v-if="detail.kind === 'incident' && (incident.loading || incident.failed)"
-          :loading="incident.loading"
-          :failed="incident.failed"
-          @retry="showIncident(detail.id)"
-        />
-        <template v-else>
-          <p v-if="detail.kind === 'incident' && incident.data" class="monitor-detail-summary">
-            {{ incident.data.ruleName || t('eventFallback')
-            }}<span v-if="incident.data.summary"> · {{ incident.data.summary }}</span>
-          </p>
-          <dl class="monitor-detail-grid">
-            <div v-for="(field, index) in detailFields" :key="index">
-              <dt>{{ field[0] }}</dt>
-              <dd>{{ field[1] }}</dd>
-            </div>
-          </dl>
-          <div
-            v-if="
-              detail.kind === 'module' ||
-              (detail.kind === 'host' && canServer) ||
-              (detail.kind === 'incident' &&
-                canAcknowledge &&
-                canAcknowledgeAlertIncident(incident.data?.status ?? ''))
-            "
-            class="monitor-detail-actions"
-          >
-            <a-button
-              v-if="detail.kind === 'incident'"
-              type="primary"
-              size="small"
-              :loading="acknowledging"
-              @click="acknowledge"
-            >
-              {{ t('acknowledge') }}
-            </a-button>
+        <section
+          v-if="detail"
+          ref="detailElement"
+          class="monitor-detail"
+          tabindex="-1"
+          :aria-label="detailTitle"
+        >
+          <div class="monitor-detail-head">
+            <h2>{{ detailTitle }}</h2>
             <button
-              v-else
               type="button"
-              class="monitor-link"
-              @click="
-                router.push({ name: detail.kind === 'host' ? 'ServerMonitor' : 'MonitorRequest' })
-              "
+              class="monitor-icon-button"
+              :aria-label="t('closeDetail')"
+              @click="closeDetail"
             >
-              {{ t(detail.kind === 'host' ? 'serverMonitor' : 'requestAnalysis')
-              }}<IconifyIcon icon="lucide:arrow-up-right" />
+              <IconifyIcon icon="lucide:x" />
             </button>
           </div>
-        </template>
-      </section>
-      <div v-if="overview.failed" class="monitor-overview-error" role="alert">
-        <IconifyIcon icon="lucide:cloud-off" />{{ t('overviewFailed')
-        }}<button type="button" class="monitor-link" @click="refresh()">{{ t('retry') }}</button>
-      </div>
-      <section
-        class="monitor-metrics"
-        :aria-label="t('metricsLabel')"
-        :aria-busy="overview.loading"
-      >
-        <article
-          v-for="card in cards"
-          :key="card.key"
-          class="monitor-metric"
-          :data-metric="card.key"
-        >
-          <div class="monitor-metric-label">
-            {{ card.label }}<IconifyIcon :icon="card.icon" aria-hidden="true" />
-          </div>
-          <div class="monitor-value" :class="{ 'is-loading': overview.loading }">
-            {{ card.value }}<span v-if="card.unit" class="monitor-unit">{{ card.unit }}</span>
-          </div>
-          <p class="monitor-metric-foot">{{ card.note || '\u00a0' }}</p>
-          <TrendChart
-            v-if="card.key === 'requests' && points.length"
-            :points="points"
-            :range="range"
-            compact
-            class="monitor-spark"
-          />
-        </article>
-      </section>
-      <div class="monitor-grid">
-        <section class="monitor-panel">
-          <div class="monitor-panel-head">
-            <div>
-              <h2>{{ t('trendTitle') }}</h2>
-              <p class="monitor-caption">{{ t('trendCaption', { bucket }) }}</p>
-            </div>
-            <div class="monitor-legend">
-              <span><i class="monitor-dot request-dot"></i>{{ t('requestLegend') }}</span><span><i class="monitor-dot latency-dot"></i>{{ t('latencyLegend') }}</span>
-            </div>
-          </div>
           <PanelMessage
-            v-if="!canRequests || trend.loading || trend.failed || !points.length"
-            :denied="!canRequests"
-            :loading="trend.loading"
-            :failed="trend.failed"
-            @retry="refresh()"
-          />
-          <TrendChart v-else :points="points" :range="range" class="monitor-chart" />
-          <div class="monitor-chart-footer">
-            <span>{{ t('trendHint') }}</span><span v-if="refreshedAt">{{ t('updatedAt', { time: time(refreshedAt, true) }) }}</span>
-          </div>
-        </section>
-        <section class="monitor-panel">
-          <div class="monitor-panel-head">
-            <div>
-              <h2>{{ t('hostTitle') }}</h2>
-              <p class="monitor-caption">{{ t('hostCaption') }}</p>
-            </div>
-            <a-tooltip :title="t('hostFreshness')">
-              <button type="button" class="monitor-icon-button" :aria-label="t('hostFreshness')">
-                <IconifyIcon icon="lucide:info" />
-              </button>
-            </a-tooltip>
-          </div>
-          <PanelMessage
-            v-if="hosts.loading || hosts.failed || !host"
-            :loading="hosts.loading"
-            :failed="hosts.failed"
-            @retry="refresh()"
+            v-if="detail.kind === 'incident' && (incident.loading || incident.failed)"
+            :loading="incident.loading"
+            :failed="incident.failed"
+            @retry="showIncident(detail.id)"
           />
           <template v-else>
-            <div class="monitor-health-body">
-              <div class="monitor-host">
-                <span class="monitor-host-label"><IconifyIcon icon="lucide:server" /><a-select
-                    v-if="instances.length > 1"
-                    :value="host.instanceId"
-                    :aria-label="t('instance')"
-                    size="small"
-                    :options="
-                      instances.map((item) => ({ value: item.instanceId, label: item.instanceId }))
-                    "
-                    @change="(value: string) => (selectedInstance = value)"
-                  /><span v-else class="monitor-host-name" :title="host.instanceId">{{
-                    host.instanceId
-                  }}</span></span><span class="monitor-status" :class="`state-${hostState}`"><i class="monitor-dot"></i>{{ t(hostState) }}</span>
+            <p v-if="detail.kind === 'incident' && incident.data" class="monitor-detail-summary">
+              {{ incident.data.ruleName || t('eventFallback')
+              }}<span v-if="incident.data.summary"> · {{ incident.data.summary }}</span>
+            </p>
+            <dl class="monitor-detail-grid">
+              <div v-for="(field, index) in detailFields" :key="index">
+                <dt>{{ field[0] }}</dt>
+                <dd>{{ field[1] }}</dd>
               </div>
-              <div v-for="resource in resources" :key="resource.label" class="monitor-resource">
-                <span>{{ resource.label }}</span>
-                <div class="monitor-track" aria-hidden="true">
-                  <span
-                    :style="{
-                      width: `${isMetric(resource.value) ? Math.min(100, resource.value) : 0}%`,
-                    }"
-                  ></span>
+            </dl>
+            <div
+              v-if="
+                detail.kind === 'module' ||
+                (detail.kind === 'host' && canServer) ||
+                (detail.kind === 'incident' &&
+                  canAcknowledge &&
+                  canAcknowledgeAlertIncident(incident.data?.status ?? ''))
+              "
+              class="monitor-detail-actions"
+            >
+              <a-button
+                v-if="detail.kind === 'incident'"
+                type="primary"
+                size="small"
+                :loading="acknowledging"
+                @click="acknowledge"
+              >
+                {{ t('acknowledge') }}
+              </a-button>
+              <button
+                v-else
+                type="button"
+                class="monitor-link"
+                @click="
+                  router.push({ name: detail.kind === 'host' ? 'ServerMonitor' : 'MonitorRequest' })
+                "
+              >
+                {{ t(detail.kind === 'host' ? 'serverMonitor' : 'requestAnalysis')
+                }}<IconifyIcon icon="lucide:arrow-up-right" />
+              </button>
+            </div>
+          </template>
+        </section>
+        <div v-if="overview.failed" class="monitor-overview-error" role="alert">
+          <IconifyIcon icon="lucide:cloud-off" />{{ t('overviewFailed')
+          }}<button type="button" class="monitor-link" @click="refresh()">{{ t('retry') }}</button>
+        </div>
+        <section
+          class="monitor-metrics"
+          :aria-label="t('metricsLabel')"
+          :aria-busy="overview.loading"
+        >
+          <article
+            v-for="card in cards"
+            :key="card.key"
+            class="monitor-metric"
+            :data-metric="card.key"
+          >
+            <div class="monitor-metric-label">
+              {{ card.label }}<IconifyIcon :icon="card.icon" aria-hidden="true" />
+            </div>
+            <div class="monitor-value" :class="{ 'is-loading': overview.loading }">
+              {{ card.value }}<span v-if="card.unit" class="monitor-unit">{{ card.unit }}</span>
+            </div>
+            <p class="monitor-metric-foot">{{ card.note || '\u00a0' }}</p>
+            <TrendChart
+              v-if="card.key === 'requests' && points.length"
+              :points="points"
+              :range="range"
+              compact
+              class="monitor-spark"
+            />
+          </article>
+        </section>
+        <div class="monitor-grid">
+          <section class="monitor-panel">
+            <div class="monitor-panel-head">
+              <div>
+                <h2>{{ t('trendTitle') }}</h2>
+                <p class="monitor-caption">{{ t('trendCaption', { bucket }) }}</p>
+              </div>
+              <div class="monitor-legend">
+                <span><i class="monitor-dot request-dot"></i>{{ t('requestLegend') }}</span><span><i class="monitor-dot latency-dot"></i>{{ t('latencyLegend') }}</span>
+              </div>
+            </div>
+            <PanelMessage
+              v-if="!canRequests || trend.loading || trend.failed || !points.length"
+              :denied="!canRequests"
+              :loading="trend.loading"
+              :failed="trend.failed"
+              @retry="refresh()"
+            />
+            <TrendChart v-else :points="points" :range="range" class="monitor-chart" />
+            <div class="monitor-chart-footer">
+              <span>{{ t('trendHint') }}</span><span v-if="refreshedAt">{{
+                t('updatedAt', { time: time(refreshedAt, true) })
+              }}</span>
+            </div>
+          </section>
+          <section class="monitor-panel">
+            <div class="monitor-panel-head">
+              <div>
+                <h2>{{ t('hostTitle') }}</h2>
+                <p class="monitor-caption">{{ t('hostCaption') }}</p>
+              </div>
+              <a-tooltip :title="t('hostFreshness')">
+                <button type="button" class="monitor-icon-button" :aria-label="t('hostFreshness')">
+                  <IconifyIcon icon="lucide:info" />
+                </button>
+              </a-tooltip>
+            </div>
+            <PanelMessage
+              v-if="hosts.loading || hosts.failed || !host"
+              :loading="hosts.loading"
+              :failed="hosts.failed"
+              @retry="refresh()"
+            />
+            <template v-else>
+              <div class="monitor-health-body">
+                <div class="monitor-host">
+                  <span class="monitor-host-label"><IconifyIcon icon="lucide:server" /><a-select
+                      v-if="instances.length > 1"
+                      :value="host.instanceId"
+                      :aria-label="t('instance')"
+                      size="small"
+                      :options="
+                        instances.map((item) => ({
+                          value: item.instanceId,
+                          label: item.instanceId,
+                        }))
+                      "
+                      @change="(value: string) => (selectedInstance = value)"
+                    /><span v-else class="monitor-host-name" :title="host.instanceId">{{
+                      host.instanceId
+                    }}</span></span><span class="monitor-status" :class="`state-${hostState}`"><i class="monitor-dot"></i>{{ t(hostState) }}</span>
                 </div>
-                <span>{{
-                  isMetric(resource.value) ? `${formatMetric(resource.value, 1)}%` : '—'
-                }}</span>
-              </div>
-              <div class="monitor-dependencies">
-                <div v-for="item in dependencies" :key="item.name" class="monitor-dependency">
-                  <IconifyIcon :icon="item.icon" />
-                  <div>
-                    <p>{{ item.name }}</p>
-                    <span class="monitor-status" :class="`state-${item.status}`"><i class="monitor-dot"></i>{{ t(item.status) }}</span>
+                <div v-for="resource in resources" :key="resource.label" class="monitor-resource">
+                  <span>{{ resource.label }}</span>
+                  <div class="monitor-track" aria-hidden="true">
+                    <span
+                      :style="{
+                        width: `${isMetric(resource.value) ? Math.min(100, resource.value) : 0}%`,
+                      }"
+                    ></span>
+                  </div>
+                  <span>{{
+                    isMetric(resource.value) ? `${formatMetric(resource.value, 1)}%` : '—'
+                  }}</span>
+                </div>
+                <div class="monitor-dependencies">
+                  <div v-for="item in dependencies" :key="item.name" class="monitor-dependency">
+                    <IconifyIcon :icon="item.icon" />
+                    <div>
+                      <p>{{ item.name }}</p>
+                      <span class="monitor-status" :class="`state-${item.status}`"><i class="monitor-dot"></i>{{ t(item.status) }}</span>
+                    </div>
                   </div>
                 </div>
               </div>
+              <div class="monitor-panel-foot">
+                <span :title="time(host.at)">{{ time(host.at, true) }}</span><button type="button" class="monitor-link" @click="showHost">
+                  {{ t('viewResources') }}<IconifyIcon icon="lucide:arrow-up-right" />
+                </button>
+              </div>
+            </template>
+          </section>
+        </div>
+        <div class="monitor-grid">
+          <section class="monitor-panel">
+            <div class="monitor-panel-head">
+              <div>
+                <h2>{{ t('modulesTitle') }}</h2>
+                <p class="monitor-caption">{{ t('modulesCaption') }}</p>
+              </div>
+              <a-select
+                v-if="canRequests"
+                v-model:value="sort"
+                :aria-label="t('sortLabel')"
+                class="monitor-sort"
+                :options="[
+                  { value: 'requestCount', label: t('sortRequests') },
+                  { value: 'p95Ms', label: t('sortLatency') },
+                  { value: 'errorRate', label: t('sortErrors') },
+                ]"
+              />
             </div>
-            <div class="monitor-panel-foot">
-              <span :title="time(host.at)">{{ time(host.at, true) }}</span><button type="button" class="monitor-link" @click="showHost">
-                {{ t('viewResources') }}<IconifyIcon icon="lucide:arrow-up-right" />
-              </button>
-            </div>
-          </template>
-        </section>
-      </div>
-      <div class="monitor-grid">
-        <section class="monitor-panel">
-          <div class="monitor-panel-head">
-            <div>
-              <h2>{{ t('modulesTitle') }}</h2>
-              <p class="monitor-caption">{{ t('modulesCaption') }}</p>
-            </div>
-            <a-select
-              v-if="canRequests"
-              v-model:value="sort"
-              :aria-label="t('sortLabel')"
-              class="monitor-sort"
-              :options="[
-                { value: 'requestCount', label: t('sortRequests') },
-                { value: 'p95Ms', label: t('sortLatency') },
-                { value: 'errorRate', label: t('sortErrors') },
-              ]"
+            <PanelMessage
+              v-if="!canRequests || modules.loading || modules.failed || !sortedModules.length"
+              :denied="!canRequests"
+              :loading="modules.loading"
+              :failed="modules.failed"
+              :empty-text="t('noRequests')"
+              @retry="refresh()"
             />
-          </div>
-          <PanelMessage
-            v-if="!canRequests || modules.loading || modules.failed || !sortedModules.length"
-            :denied="!canRequests"
-            :loading="modules.loading"
-            :failed="modules.failed"
-            :empty-text="t('noRequests')"
-            @retry="refresh()"
-          />
-          <template v-else>
-            <div class="monitor-table-wrap">
-              <table class="monitor-table">
-                <thead>
-                  <tr>
-                    <th scope="col">{{ t('module') }}</th>
-                    <th scope="col">{{ t('requestLegend') }}</th>
-                    <th scope="col">{{ $t('operations.monitor.errorRate') }}</th>
-                    <th scope="col">{{ t('latencyLegend') }}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="item in visibleModules" :key="item.module">
-                    <td>
-                      <button type="button" class="monitor-module-button" @click="showModule(item)">
-                        <span class="monitor-module-icon"><IconifyIcon
-                            :icon="`lucide:${moduleIcons[item.module] ?? 'box'}`"
+            <template v-else>
+              <div class="monitor-table-wrap">
+                <table class="monitor-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">{{ t('module') }}</th>
+                      <th scope="col">{{ t('requestLegend') }}</th>
+                      <th scope="col">{{ $t('operations.monitor.errorRate') }}</th>
+                      <th scope="col">{{ t('latencyLegend') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="item in visibleModules" :key="item.module">
+                      <td>
+                        <button
+                          type="button"
+                          class="monitor-module-button"
+                          @click="showModule(item)"
+                        >
+                          <span class="monitor-module-icon"><IconifyIcon
+                              :icon="`lucide:${moduleIcons[item.module] ?? 'box'}`"
 /></span><span>{{ moduleName(item.module)
-                          }}<small v-if="moduleName(item.module) !== item.module">{{
-                            item.module
-                          }}</small></span>
-                      </button>
-                    </td>
-                    <td>
-                      <div class="monitor-volume">
-                        <span>{{ formatMetric(item.requestCount) }}</span><span class="monitor-volume-bar" aria-hidden="true"><i
-                            :style="{
-                              width: `${isMetric(item.requestCount) ? (item.requestCount / maximumVolume) * 100 : 0}%`,
-                            }"
-                          ></i></span>
-                      </div>
-                    </td>
-                    <td>{{ formatPercent(item.errorRate) }}</td>
-                    <td>
-                      {{ formatMetric(item.requestCount > 0 ? item.p95Ms : undefined, 1) }}
-                      <span class="monitor-ms">ms</span>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            <div class="monitor-panel-foot">
-              <span>{{
-                t('moduleScope', { visible: visibleModules.length, total: sortedModules.length })
-              }}</span><button
-                v-if="sortedModules.length > 5"
+                            }}<small v-if="moduleName(item.module) !== item.module">{{
+                              item.module
+                            }}</small></span>
+                        </button>
+                      </td>
+                      <td>
+                        <div class="monitor-volume">
+                          <span>{{ formatMetric(item.requestCount) }}</span><span class="monitor-volume-bar" aria-hidden="true"><i
+                              :style="{
+                                width: `${isMetric(item.requestCount) ? (item.requestCount / maximumVolume) * 100 : 0}%`,
+                              }"
+                            ></i></span>
+                        </div>
+                      </td>
+                      <td>{{ formatPercent(item.errorRate) }}</td>
+                      <td>
+                        {{ formatMetric(item.requestCount > 0 ? item.p95Ms : undefined, 1) }}
+                        <span class="monitor-ms">ms</span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="monitor-panel-foot">
+                <span>{{
+                  t('moduleScope', { visible: visibleModules.length, total: sortedModules.length })
+                }}</span><button
+                  v-if="sortedModules.length > 5"
+                  type="button"
+                  class="monitor-link"
+                  :aria-expanded="expanded"
+                  @click="expanded = !expanded"
+                >
+                  {{ t(expanded ? 'collapse' : 'expand')
+                  }}<IconifyIcon :icon="expanded ? 'lucide:chevron-up' : 'lucide:chevron-down'" />
+                </button>
+              </div>
+            </template>
+          </section>
+          <section class="monitor-panel">
+            <div class="monitor-panel-head">
+              <div>
+                <h2>{{ t('eventsTitle') }}</h2>
+                <p class="monitor-caption">{{ t('eventsCaption') }}</p>
+              </div>
+              <button
+                v-if="canAlerts"
                 type="button"
                 class="monitor-link"
-                :aria-expanded="expanded"
-                @click="expanded = !expanded"
+                @click="router.push({ name: 'MonitorAlertIncident' })"
               >
-                {{ t(expanded ? 'collapse' : 'expand')
-                }}<IconifyIcon :icon="expanded ? 'lucide:chevron-up' : 'lucide:chevron-down'" />
+                {{ t('allEvents') }}<IconifyIcon icon="lucide:arrow-up-right" />
               </button>
             </div>
-          </template>
-        </section>
-        <section class="monitor-panel">
-          <div class="monitor-panel-head">
-            <div>
-              <h2>{{ t('eventsTitle') }}</h2>
-              <p class="monitor-caption">{{ t('eventsCaption') }}</p>
-            </div>
-            <button
-              v-if="canAlerts"
-              type="button"
-              class="monitor-link"
-              @click="router.push({ name: 'MonitorAlertIncident' })"
-            >
-              {{ t('allEvents') }}<IconifyIcon icon="lucide:arrow-up-right" />
-            </button>
-          </div>
-          <PanelMessage
-            v-if="!canAlerts || alerts.loading || alerts.failed || !alerts.data?.length"
-            :denied="!canAlerts"
-            :loading="alerts.loading"
-            :failed="alerts.failed"
-            :empty-text="t('noEvents')"
-            @retry="refresh()"
-          />
-          <div v-else class="monitor-events">
-            <article v-for="item in alerts.data" :key="item.id" class="monitor-event">
-              <span class="monitor-event-symbol" :class="`event-${item.status}`"><IconifyIcon
-                  :icon="item.status === 'resolved' ? 'lucide:check' : 'lucide:triangle-alert'"
-              /></span>
-              <div class="monitor-event-body">
-                <button type="button" class="monitor-event-title" @click="showIncident(item.id)">
-                  {{ item.ruleName || t('eventFallback') }}
-                </button>
-                <p v-if="item.summary" class="monitor-event-note" :title="item.summary">
-                  {{ item.summary }}
-                </p>
-                <div class="monitor-event-bottom">
-                  <span>{{ time(item.lastSeenAt || item.createdAt) }}</span><span class="monitor-tag" :class="`event-${item.status}`">{{
-                    incidentStatus(item.status)
-                  }}</span>
+            <PanelMessage
+              v-if="!canAlerts || alerts.loading || alerts.failed || !alerts.data?.length"
+              :denied="!canAlerts"
+              :loading="alerts.loading"
+              :failed="alerts.failed"
+              :empty-text="t('noEvents')"
+              @retry="refresh()"
+            />
+            <div v-else class="monitor-events">
+              <article v-for="item in alerts.data" :key="item.id" class="monitor-event">
+                <span class="monitor-event-symbol" :class="`event-${item.status}`"><IconifyIcon
+                    :icon="item.status === 'resolved' ? 'lucide:check' : 'lucide:triangle-alert'"
+                /></span>
+                <div class="monitor-event-body">
+                  <button type="button" class="monitor-event-title" @click="showIncident(item.id)">
+                    {{ item.ruleName || t('eventFallback') }}
+                  </button>
+                  <p v-if="item.summary" class="monitor-event-note" :title="item.summary">
+                    {{ item.summary }}
+                  </p>
+                  <div class="monitor-event-bottom">
+                    <span>{{ time(item.lastSeenAt || item.createdAt) }}</span><span class="monitor-tag" :class="`event-${item.status}`">{{
+                      incidentStatus(item.status)
+                    }}</span>
+                  </div>
                 </div>
-              </div>
-            </article>
+              </article>
+            </div>
+          </section>
+        </div>
+        <section class="monitor-activity" :aria-label="t('summaryLabel')">
+          <div v-for="item in activities" :key="item.label" class="monitor-activity-item">
+            <IconifyIcon :icon="item.icon" aria-hidden="true" /><span>{{ item.label }}</span><strong>{{ formatMetric(item.value) }}</strong>
           </div>
         </section>
       </div>
-      <section class="monitor-activity" :aria-label="t('summaryLabel')">
-        <div v-for="item in activities" :key="item.label" class="monitor-activity-item">
-          <IconifyIcon :icon="item.icon" aria-hidden="true" /><span>{{ item.label }}</span><strong>{{ formatMetric(item.value) }}</strong>
-        </div>
-      </section>
     </div>
-  </div>
+  </BusinessDataView>
 </template>
 
 <style scoped src="./overview.css"></style>

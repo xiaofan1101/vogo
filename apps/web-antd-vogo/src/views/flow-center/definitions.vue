@@ -6,7 +6,8 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { useAccess } from '@vben/access';
 
 import { getFlowDefinitionsApi } from '#/api/flow-center';
-import ListPageToolbar from '#/components/list-page-toolbar.vue';
+import BusinessDataView from '#/components/business-data-view.vue';
+import { $t } from '#/locales';
 
 import Designer from './components/designer.vue';
 import { t, timeText } from './helpers';
@@ -64,87 +65,77 @@ const columns = computed(() => [
 ]);
 </script>
 <template>
-  <section class="m-4 rounded-lg border bg-card">
-    <header class="border-b px-5 py-4">
-      <h1 class="m-0 text-lg font-semibold">{{ t('definitions') }}</h1>
-    </header>
-    <div class="px-5 pb-5">
-      <ListPageToolbar class="py-4">
-        <template #search>
-          <a-form layout="inline" @submit.prevent="search">
-            <a-form-item :label="t('keyword')">
-              <a-input
-                v-model:value="filters.keyword"
-                :placeholder="t('searchDefinitions')"
-                allow-clear
-              />
-</a-form-item><a-form-item :label="t('category')">
-              <a-input
-                v-model:value="filters.category"
-                :placeholder="t('category')"
-                allow-clear
-              />
-</a-form-item><a-form-item :label="t('status')">
-              <a-select
-                v-model:value="filters.status"
-                :placeholder="t('status')"
-                allow-clear
-                style="width: 120px"
-                :options="['enabled', 'disabled'].map((value) => ({ value, label: t(value) }))"
-              />
-</a-form-item><a-form-item>
-              <a-space>
-                <a-button type="primary" html-type="submit">{{ t('search') }}</a-button><a-button @click="reset">{{ t('reset') }}</a-button>
-              </a-space>
-            </a-form-item>
-          </a-form>
-</template><template #actions>
-          <a-button @click="load">{{ t('refresh') }}</a-button><a-button
-            v-if="hasAccessByCodes(['flow:definition:manage'])"
-            type="primary"
-            @click="edit()"
-          >
-            + {{ t('newDefinition') }}
-          </a-button>
+  <BusinessDataView :title="t('definitions')">
+    <template #search>
+      <a-form layout="inline" @submit.prevent="search">
+        <a-form-item :label="t('keyword')">
+          <a-input
+            v-model:value="filters.keyword"
+            :placeholder="t('searchDefinitions')"
+            allow-clear
+          />
+        </a-form-item>
+        <a-form-item :label="t('category')">
+          <a-input v-model:value="filters.category" :placeholder="t('category')" allow-clear />
+        </a-form-item>
+        <a-form-item :label="t('status')">
+          <a-select
+            v-model:value="filters.status"
+            :placeholder="t('status')"
+            allow-clear
+            style="width: 120px"
+            :options="['enabled', 'disabled'].map((value) => ({ value, label: t(value) }))"
+          />
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
+          <a-button class="ml-2" @click="reset">{{ $t('common.reset') }}</a-button>
+        </a-form-item>
+      </a-form>
+    </template>
+    <template #actions>
+      <a-button @click="load">{{ $t('common.refresh') }}</a-button>
+      <a-button v-if="hasAccessByCodes(['flow:definition:manage'])" type="primary" @click="edit()">
+        + {{ t('newDefinition') }}
+      </a-button>
+    </template>
+    <a-table
+      size="middle"
+      :columns="columns"
+      :data-source="items"
+      :loading="loading"
+      :pagination="pagination"
+      row-key="id"
+      :scroll="{ x: 1190 }"
+      @change="
+        (p: any) => {
+          pagination.current = p.current;
+          pagination.pageSize = p.pageSize;
+          load();
+        }
+      "
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.key === 'name'">
+          <strong>{{ record.name }}</strong>
+          <div class="text-xs text-muted-foreground">{{ record.code }}</div>
         </template>
-      </ListPageToolbar>
-      <a-table
-        size="middle"
-        :columns="columns"
-        :data-source="items"
-        :loading="loading"
-        :pagination="pagination"
-        row-key="id"
-        :scroll="{ x: 1190 }"
-        @change="
-          (p: any) => {
-            pagination.current = p.current;
-            pagination.pageSize = p.pageSize;
-            load();
-          }
-        "
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'name'">
-            <strong>{{ record.name }}</strong>
-            <div class="text-xs text-muted-foreground">{{ record.code }}</div>
-          </template>
-          <template v-else-if="column.key === 'status'">
-            <a-tag :color="record.enabled ? 'green' : 'default'">
-              {{ t(record.enabled ? 'enabled' : 'disabled') }}
-</a-tag><a-tag v-if="record.publishedVersionId === '0'">
-              {{ t('unpublished') }}
-            </a-tag>
-          </template>
-          <template v-else-if="column.key === 'updatedAt'">
-            {{ timeText(record.updatedAt) }}
-          </template>
-          <template v-else-if="column.key === 'action'">
-            <a-button type="link" @click="edit(record.id)">{{ t('design') }}</a-button>
-          </template>
+        <template v-else-if="column.key === 'status'">
+          <a-tag :color="record.enabled ? 'green' : 'default'">
+            {{ t(record.enabled ? 'enabled' : 'disabled') }}
+          </a-tag>
+          <a-tag v-if="record.publishedVersionId === '0'">
+            {{ t('unpublished') }}
+          </a-tag>
         </template>
-      </a-table>
-    </div>
+        <template v-else-if="column.key === 'updatedAt'">
+          {{ timeText(record.updatedAt) }}
+        </template>
+        <template v-else-if="column.key === 'action'">
+          <a-button type="link" @click="edit(record.id)">{{ t('design') }}</a-button>
+        </template>
+      </template>
+    </a-table>
     <Designer v-model:open="open" :id="selected" @saved="load" />
-  </section>
+  </BusinessDataView>
 </template>

@@ -1,5 +1,4 @@
 {
-  "title": "API management",
   "apis": "API registry",
   "tokens": "API tokens",
   "apisDescription": "Register implemented APIs and control access and publication.",
@@ -36,7 +35,6 @@
   "enabled": "Enabled",
   "disabled": "Disabled",
   "unregistered": "Not registered",
-  "refresh": "Refresh",
   "registerAPI": "Register API",
   "newToken": "Create token",
   "public": "Public access",

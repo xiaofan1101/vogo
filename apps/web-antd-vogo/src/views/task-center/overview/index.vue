@@ -1,9 +1,8 @@
 <script lang="ts" setup>
 import { computed, onMounted, ref } from 'vue';
 
-import { IconifyIcon } from '@vben/icons';
-
 import { getJobCenterOverviewApi, type JobCenterApi } from '#/api/job-center';
+import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'TaskCenterOverview' });
@@ -42,16 +41,12 @@ onMounted(loadData);
 </script>
 
 <template>
-  <div class="p-4">
-    <div class="mb-4 flex items-center justify-between">
-      <div>
-        <h1 class="text-xl font-semibold">{{ $t('task-center.overview.title') }}</h1>
-      </div>
+  <BusinessDataView :title="$t('task-center.overview.title')">
+    <template #extra>
       <a-button :loading="loading" @click="loadData">
-        <template #icon><IconifyIcon icon="lucide:refresh-cw" /></template>
-        {{ $t('task-center.common.refresh') }}
+        {{ $t('common.refresh') }}
       </a-button>
-    </div>
+    </template>
 
     <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
 
@@ -133,5 +128,5 @@ onMounted(loadData);
       />
     </template>
     <a-empty v-else :description="$t('task-center.common.empty')" />
-  </div>
+  </BusinessDataView>
 </template>

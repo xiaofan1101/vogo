@@ -7,6 +7,7 @@ import {
   getSlowRoutesApi,
   type MonitorOperationsApi,
 } from '#/api/monitor/operations';
+import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'MonitorRequestAnalysis' });
@@ -62,56 +63,57 @@ onMounted(loadData);
 </script>
 
 <template>
-  <div v-access:code="'monitor:request:view'" class="p-4">
-    <div class="mb-4 flex items-center justify-between">
-      <div>
-        <h1 class="text-xl font-semibold">{{ $t('operations.monitor.requestTitle') }}</h1>
-        <p class="text-sm text-muted-foreground">{{ $t('operations.monitor.requestHint') }}</p>
-      </div>
-      <a-space>
-        <a-select v-model:value="range" style="width: 110px" @change="loadData">
-          <a-select-option value="1h">1h</a-select-option><a-select-option value="24h">24h</a-select-option>
-          <a-select-option value="7d">7d</a-select-option><a-select-option value="30d">30d</a-select-option>
-        </a-select>
-        <a-button :loading="loading" @click="loadData">
-          {{ $t('operations.common.refresh') }}
-        </a-button>
-      </a-space>
-    </div>
-    <a-space direction="vertical" class="w-full" :size="16">
-      <a-card :title="$t('operations.monitor.requestTrend')">
-        <a-table
-          :scroll="{ x: 'max-content' }"
-          :columns="trendColumns"
-          :data-source="trend"
-          :loading="loading"
-          :pagination="false"
-          row-key="at"
-          size="small"
-        />
-      </a-card>
-      <a-card :title="$t('operations.monitor.slowRoutes')">
-        <a-table
-          :scroll="{ x: 'max-content' }"
-          :columns="slowColumns"
-          :data-source="slowRoutes"
-          :loading="loading"
-          :pagination="false"
-          row-key="route"
-          size="small"
-        />
-      </a-card>
-      <a-card :title="$t('operations.monitor.moduleRanking')">
-        <a-table
-          :scroll="{ x: 'max-content' }"
-          :columns="moduleColumns"
-          :data-source="modules"
-          :loading="loading"
-          :pagination="false"
-          row-key="module"
-          size="small"
-        />
-      </a-card>
-    </a-space>
-  </div>
+  <BusinessDataView
+    v-access:code="'monitor:request:view'"
+    :description="$t('operations.monitor.requestHint')"
+    :title="$t('operations.monitor.requestTitle')"
+  >
+    <template #extra>
+      <a-select v-model:value="range" style="width: 110px" @change="loadData">
+        <a-select-option value="1h">1h</a-select-option>
+        <a-select-option value="24h">24h</a-select-option>
+        <a-select-option value="7d">7d</a-select-option>
+        <a-select-option value="30d">30d</a-select-option>
+      </a-select>
+      <a-button :loading="loading" @click="loadData">
+        {{ $t('common.refresh') }}
+      </a-button>
+    </template>
+    <section>
+      <h2 class="mb-3 text-base font-semibold">{{ $t('operations.monitor.requestTrend') }}</h2>
+      <a-table
+        :scroll="{ x: 'max-content' }"
+        :columns="trendColumns"
+        :data-source="trend"
+        :loading="loading"
+        :pagination="false"
+        row-key="at"
+        size="small"
+      />
+    </section>
+    <section class="mt-6">
+      <h2 class="mb-3 text-base font-semibold">{{ $t('operations.monitor.slowRoutes') }}</h2>
+      <a-table
+        :scroll="{ x: 'max-content' }"
+        :columns="slowColumns"
+        :data-source="slowRoutes"
+        :loading="loading"
+        :pagination="false"
+        row-key="route"
+        size="small"
+      />
+    </section>
+    <section class="mt-6">
+      <h2 class="mb-3 text-base font-semibold">{{ $t('operations.monitor.moduleRanking') }}</h2>
+      <a-table
+        :scroll="{ x: 'max-content' }"
+        :columns="moduleColumns"
+        :data-source="modules"
+        :loading="loading"
+        :pagination="false"
+        row-key="module"
+        size="small"
+      />
+    </section>
+  </BusinessDataView>
 </template>

@@ -34,6 +34,10 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ change: []; restored: [] }>();
 const slots = useSlots();
+// 插槽可能随页面状态出现或消失（如 <template v-if #search>），每次渲染时现查，不能缓存。
+function hasToolbar() {
+  return Boolean(slots.search || slots.actions);
+}
 const pageTitle = computed(
   () => props.title ?? (props.resource ? $t(`deleted-data.resources.${props.resource}`) : ''),
 );
@@ -254,7 +258,8 @@ watch([deleted, canView, resource, () => props.targetTenantId], () => {
   <div class="p-4" :class="{ 'business-data-view--fill flex min-h-full flex-col': props.fill }">
     <section class="rounded-lg border bg-card" :class="{ 'flex flex-1 flex-col': props.fill }">
       <header class="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
-        <div class="flex min-w-0 items-center gap-3">
+        <!-- 标题行最低按按钮高度（32px）：右侧有没有按钮，标题区都一样高，下面的筛选栏和表格位置不变。 -->
+        <div class="flex min-h-8 min-w-0 items-center gap-3">
           <a-button
             v-if="deleted && canView"
             class="business-data-view__navigation"
@@ -279,16 +284,23 @@ watch([deleted, canView, resource, () => props.targetTenantId], () => {
             </p>
           </div>
         </div>
-        <a-button
-          v-if="canView && !deleted"
-          class="business-data-view__navigation"
-          :aria-label="$t('deleted-data.open')"
-          :disabled="busy"
-          @click="deleted = true"
+        <div
+          v-if="!deleted && (slots.extra || canView)"
+          class="flex flex-wrap items-center justify-end gap-2"
         >
-          <template #icon><IconifyIcon icon="lucide:trash-2" /></template>
-          {{ $t('deleted-data.open') }}
-        </a-button>
+          <!-- 页面级按钮（刷新、时间范围、预览、保存等），不属于筛选栏的操作放这里。 -->
+          <slot name="extra"></slot>
+          <a-button
+            v-if="canView"
+            class="business-data-view__navigation"
+            :aria-label="$t('deleted-data.open')"
+            :disabled="busy"
+            @click="deleted = true"
+          >
+            <template #icon><IconifyIcon icon="lucide:trash-2" /></template>
+            {{ $t('deleted-data.open') }}
+          </a-button>
+        </div>
       </header>
       <div v-if="deleted && canView" class="p-5">
         <ListPageToolbar class="mb-4">
@@ -415,11 +427,21 @@ watch([deleted, canView, resource, () => props.targetTenantId], () => {
         <div v-if="slots.summary" class="px-5 pt-4">
           <slot name="summary"></slot>
         </div>
-        <ListPageToolbar v-if="slots.search || slots.actions" class="px-5 py-4">
+        <ListPageToolbar v-if="hasToolbar()" class="px-5 py-4">
           <template v-if="slots.search" #search><slot name="search"></slot></template>
           <template v-if="slots.actions" #actions><slot name="actions"></slot></template>
         </ListPageToolbar>
-        <slot></slot>
+        <!--
+          内容区的内边距由外框统一给：左右、底部 20px；有筛选栏时紧接筛选栏（筛选栏自带上下 16px），
+          没有筛选栏时离标题区 16px。页面里不再自己包一层带内边距的容器。
+        -->
+        <div
+          v-if="slots.default"
+          class="business-data-view__body px-5 pb-5"
+          :class="{ 'pt-4': !hasToolbar(), 'flex flex-1 flex-col': props.fill }"
+        >
+          <slot></slot>
+        </div>
       </template>
     </section>
   </div>

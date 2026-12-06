@@ -322,125 +322,123 @@ useFieldAccess('job-center:job');
         </a-button>
       </a-space>
     </template>
-    <div class="px-5 pb-5">
-      <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
+    <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
 
-      <a-table
-        :columns="columns"
-        :data-source="jobs"
-        :loading="loading"
-        :pagination="{
-          current: pagination.current,
-          pageSize: pagination.pageSize,
-          showSizeChanger: true,
-          showTotal: (total: number) => $t('task-center.common.total', { total }),
-          total: pagination.total,
-        }"
-        :scroll="{ x: 'max-content' }"
-        :row-selection="batchRowSelection"
-        row-key="id"
-        size="middle"
-        @change="tableChange"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'name'">
-            <div class="font-medium">{{ record.name }}</div>
-            <div class="font-mono text-xs text-muted-foreground">{{ record.code }}</div>
-          </template>
-          <template v-else-if="column.dataIndex === 'triggerType'">
-            {{ $t(`task-center.options.schedule.${record.triggerType}`) }}
-          </template>
-          <template v-else-if="column.dataIndex === 'schedule'">
-            <span class="font-mono text-xs">{{ scheduleText(record) }}</span>
-          </template>
-          <template v-else-if="column.dataIndex === 'handlerType'">
-            <a-tag>{{ $t(`task-center.options.handler.${record.handlerType}`) }}</a-tag>
-          </template>
-          <template v-else-if="column.dataIndex === 'status'">
-            <TableStatusSwitch
-              v-if="record.status === 'enabled' || !isScriptJob(record) || canManageScripts"
-              v-access:code="'job-center:job:status'"
-              :checked="record.status === 'enabled'"
-              :request="(checked: boolean) => changeStatus(record, checked)"
-            />
-            <a-tag v-else :color="statusColor(record.status)">
-              {{ statusText(record.status) }}
-            </a-tag>
-          </template>
-          <template v-else-if="column.dataIndex === 'nextTriggerAt'">
-            {{ record.nextTriggerAt || '-' }}
-          </template>
-          <template v-else-if="column.key === 'action'">
-            <a-space :size="2">
-              <a-button
-                v-if="!isScriptJob(record) || canManageScripts"
-                v-access:code="'job-center:job:trigger'"
-                size="small"
-                type="link"
-                @click="trigger(record)"
-              >
-                {{ $t('task-center.jobs.trigger') }}
-              </a-button>
-              <a-button
-                v-if="!isScriptJob(record) || canManageScripts"
-                v-access:code="'job-center:job:edit'"
-                size="small"
-                type="link"
-                @click="edit(record)"
-              >
-                {{ $t('task-center.jobs.edit') }}
-              </a-button>
-              <a-button
-                v-if="record.apiTriggerEnabled && (!isScriptJob(record) || canManageScripts)"
-                v-access:code="'open-api:token:list'"
-                size="small"
-                type="link"
-                @click="showApiCredential()"
-              >
-                {{ $t('api-management.openManagement') }}
-              </a-button>
-              <a-button
-                v-access:code="'job-center:job:delete'"
-                danger
-                size="small"
-                type="link"
-                @click="remove(record)"
-              >
-                {{ $t('task-center.jobs.delete') }}
-              </a-button>
-            </a-space>
-          </template>
+    <a-table
+      :columns="columns"
+      :data-source="jobs"
+      :loading="loading"
+      :pagination="{
+        current: pagination.current,
+        pageSize: pagination.pageSize,
+        showSizeChanger: true,
+        showTotal: (total: number) => $t('task-center.common.total', { total }),
+        total: pagination.total,
+      }"
+      :scroll="{ x: 'max-content' }"
+      :row-selection="batchRowSelection"
+      row-key="id"
+      size="middle"
+      @change="tableChange"
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.dataIndex === 'name'">
+          <div class="font-medium">{{ record.name }}</div>
+          <div class="font-mono text-xs text-muted-foreground">{{ record.code }}</div>
         </template>
-        <template #emptyText>
-          <a-empty :description="$t('task-center.common.empty')" />
+        <template v-else-if="column.dataIndex === 'triggerType'">
+          {{ $t(`task-center.options.schedule.${record.triggerType}`) }}
         </template>
-      </a-table>
+        <template v-else-if="column.dataIndex === 'schedule'">
+          <span class="font-mono text-xs">{{ scheduleText(record) }}</span>
+        </template>
+        <template v-else-if="column.dataIndex === 'handlerType'">
+          <a-tag>{{ $t(`task-center.options.handler.${record.handlerType}`) }}</a-tag>
+        </template>
+        <template v-else-if="column.dataIndex === 'status'">
+          <TableStatusSwitch
+            v-if="record.status === 'enabled' || !isScriptJob(record) || canManageScripts"
+            v-access:code="'job-center:job:status'"
+            :checked="record.status === 'enabled'"
+            :request="(checked: boolean) => changeStatus(record, checked)"
+          />
+          <a-tag v-else :color="statusColor(record.status)">
+            {{ statusText(record.status) }}
+          </a-tag>
+        </template>
+        <template v-else-if="column.dataIndex === 'nextTriggerAt'">
+          {{ record.nextTriggerAt || '-' }}
+        </template>
+        <template v-else-if="column.key === 'action'">
+          <a-space :size="2">
+            <a-button
+              v-if="!isScriptJob(record) || canManageScripts"
+              v-access:code="'job-center:job:trigger'"
+              size="small"
+              type="link"
+              @click="trigger(record)"
+            >
+              {{ $t('task-center.jobs.trigger') }}
+            </a-button>
+            <a-button
+              v-if="!isScriptJob(record) || canManageScripts"
+              v-access:code="'job-center:job:edit'"
+              size="small"
+              type="link"
+              @click="edit(record)"
+            >
+              {{ $t('task-center.jobs.edit') }}
+            </a-button>
+            <a-button
+              v-if="record.apiTriggerEnabled && (!isScriptJob(record) || canManageScripts)"
+              v-access:code="'open-api:token:list'"
+              size="small"
+              type="link"
+              @click="showApiCredential()"
+            >
+              {{ $t('api-management.openManagement') }}
+            </a-button>
+            <a-button
+              v-access:code="'job-center:job:delete'"
+              danger
+              size="small"
+              type="link"
+              @click="remove(record)"
+            >
+              {{ $t('task-center.jobs.delete') }}
+            </a-button>
+          </a-space>
+        </template>
+      </template>
+      <template #emptyText>
+        <a-empty :description="$t('task-center.common.empty')" />
+      </template>
+    </a-table>
 
-      <JobEditorDrawer
-        v-model:open="editorOpen"
-        :environments="environments"
-        :job="currentJob"
-        :jobs="referenceJobs"
-        @success="jobSaved"
+    <JobEditorDrawer
+      v-model:open="editorOpen"
+      :environments="environments"
+      :job="currentJob"
+      :jobs="referenceJobs"
+      @success="jobSaved"
+    />
+    <AlertRuleDrawer v-model:open="alertRuleOpen" :jobs="referenceJobs" />
+
+    <a-modal
+      v-model:open="triggerOpen"
+      :confirm-loading="triggering"
+      :title="$t('task-center.jobs.trigger')"
+      @ok="confirmTrigger"
+    >
+      <a-alert
+        class="mb-4"
+        :message="$t('task-center.jobs.triggerConfirm', { name: triggeringJob?.name })"
+        show-icon
+        type="info"
       />
-      <AlertRuleDrawer v-model:open="alertRuleOpen" :jobs="referenceJobs" />
-
-      <a-modal
-        v-model:open="triggerOpen"
-        :confirm-loading="triggering"
-        :title="$t('task-center.jobs.trigger')"
-        @ok="confirmTrigger"
-      >
-        <a-alert
-          class="mb-4"
-          :message="$t('task-center.jobs.triggerConfirm', { name: triggeringJob?.name })"
-          show-icon
-          type="info"
-        />
-        <a-form-item :label="$t('task-center.jobs.triggerParams')">
-          <a-textarea v-model:value="triggerParamsText" :rows="8" class="font-mono" />
-        </a-form-item>
-      </a-modal>
-    </div>
+      <a-form-item :label="$t('task-center.jobs.triggerParams')">
+        <a-textarea v-model:value="triggerParamsText" :rows="8" class="font-mono" />
+      </a-form-item>
+    </a-modal>
   </BusinessDataView>
 </template>

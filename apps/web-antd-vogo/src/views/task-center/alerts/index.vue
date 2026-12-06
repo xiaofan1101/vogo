@@ -11,19 +11,15 @@ import AlertRulesPanel from './rules-panel.vue';
 
 defineOptions({ name: 'TaskCenterAlerts' });
 
-const loading = ref(false);
 const errorMessage = ref('');
 const jobs = ref<JobCenterApi.JobOption[]>([]);
 
 async function loadJobs() {
-  loading.value = true;
   errorMessage.value = '';
   try {
     jobs.value = (await getJobOptionsApi()).items;
   } catch {
     errorMessage.value = $t('task-center.common.loadFailed');
-  } finally {
-    loading.value = false;
   }
 }
 
@@ -39,14 +35,8 @@ useFieldAccess('job-center:alert');
     :resources="['job-center:alert', 'job-center:alert-event']"
     @restored="loadJobs"
   >
-    <div class="px-5 py-4">
-      <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
-      <a-card :loading="loading" class="mb-4">
-        <AlertRulesPanel :jobs="jobs" />
-      </a-card>
-      <a-card :loading="loading">
-        <AlertEventsPanel :jobs="jobs" />
-      </a-card>
-    </div>
+    <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
+    <AlertRulesPanel :jobs="jobs" />
+    <AlertEventsPanel class="mt-6" :jobs="jobs" />
   </BusinessDataView>
 </template>

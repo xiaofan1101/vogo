@@ -4,6 +4,7 @@ import { computed, onMounted, ref } from 'vue';
 import { message, Modal } from 'ant-design-vue';
 
 import { getOnlineListApi, kickOnlineUserApi, type OnlineApi } from '#/api/monitor/online';
+import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'OnlineUser' });
@@ -51,29 +52,26 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="p-4">
-    <a-card>
-      <div class="mb-4 flex items-center justify-between">
-        <span class="text-lg font-medium">{{ $t('monitor.online.title') }}</span>
-        <a-button @click="loadData">{{ $t('common.refresh') }}</a-button>
-      </div>
-      <a-table
-        :scroll="{ x: 'max-content' }"
-        :columns="columns"
-        :data-source="dataSource"
-        :loading="loading"
-        :pagination="false"
-        :row-key="onlineRowKey"
-        size="middle"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'action'">
-            <a-button danger size="small" type="link" @click="handleKick(record)">
-              {{ $t('monitor.online.kick') }}
-            </a-button>
-          </template>
+  <BusinessDataView :title="$t('monitor.online.title')">
+    <template #extra>
+      <a-button @click="loadData">{{ $t('common.refresh') }}</a-button>
+    </template>
+    <a-table
+      :scroll="{ x: 'max-content' }"
+      :columns="columns"
+      :data-source="dataSource"
+      :loading="loading"
+      :pagination="false"
+      :row-key="onlineRowKey"
+      size="middle"
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.key === 'action'">
+          <a-button danger size="small" type="link" @click="handleKick(record)">
+            {{ $t('monitor.online.kick') }}
+          </a-button>
         </template>
-      </a-table>
-    </a-card>
-  </div>
+      </template>
+    </a-table>
+  </BusinessDataView>
 </template>

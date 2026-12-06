@@ -81,6 +81,18 @@ function selectQueue(queue: string) {
   loadData();
 }
 
+function handleSearch() {
+  pagination.current = 1;
+  loadData();
+}
+
+// 重置只清状态和关键字，仍看当前队列。
+function handleReset() {
+  search.status = undefined;
+  search.keyword = '';
+  handleSearch();
+}
+
 async function loadData() {
   loading.value = true;
   try {
@@ -190,51 +202,49 @@ onMounted(loadData);
       </a-row>
     </template>
     <template #search>
-      <a-space v-access:code="'system:queue:list'" wrap>
-        <a-select
-          :value="search.queue"
-          style="width: 220px"
-          @change="(queue: any) => selectQueue(String(queue))"
-        >
-          <a-select-option v-for="item in overview" :key="item.queue" :value="item.queue">
-            {{ queueName(item.queue) }}
-          </a-select-option>
-        </a-select>
-        <a-select
-          v-model:value="search.status"
-          :placeholder="$t('operations.common.status')"
-          allow-clear
-          data-test="queue-status-filter"
-          style="width: 140px"
-        >
-          <a-select-option v-for="item in statusOptions" :key="item" :value="item">
-            {{ statusName(item) }}
-          </a-select-option>
-        </a-select>
-        <a-input
-          v-model:value="search.keyword"
-          allow-clear
-          data-test="queue-keyword"
-          :placeholder="$t('operations.queue.keywordPlaceholder')"
-          style="width: 220px"
-          @press-enter="
-            pagination.current = 1;
-            loadData();
-          "
-        />
-        <a-button
-          @click="
-            pagination.current = 1;
-            loadData();
-          "
-        >
-          {{ $t('operations.common.search') }}
-        </a-button>
-      </a-space>
+      <a-form v-access:code="'system:queue:list'" layout="inline" @submit.prevent="handleSearch">
+        <a-form-item :label="$t('operations.queue.queue')">
+          <a-select
+            :value="search.queue"
+            style="width: 220px"
+            @change="(queue: any) => selectQueue(String(queue))"
+          >
+            <a-select-option v-for="item in overview" :key="item.queue" :value="item.queue">
+              {{ queueName(item.queue) }}
+            </a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item :label="$t('operations.common.status')">
+          <a-select
+            v-model:value="search.status"
+            :placeholder="$t('system.texts.select')"
+            allow-clear
+            data-test="queue-status-filter"
+            style="width: 140px"
+          >
+            <a-select-option v-for="item in statusOptions" :key="item" :value="item">
+              {{ statusName(item) }}
+            </a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item :label="$t('operations.common.keyword')">
+          <a-input
+            v-model:value="search.keyword"
+            allow-clear
+            data-test="queue-keyword"
+            :placeholder="$t('operations.queue.keywordPlaceholder')"
+            style="width: 220px"
+          />
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
+          <a-button class="ml-2" @click="handleReset">{{ $t('common.reset') }}</a-button>
+        </a-form-item>
+      </a-form>
     </template>
     <template #actions>
       <a-button v-access:code="'system:queue:list'" :loading="loading" @click="loadData">
-        {{ $t('operations.common.refresh') }}
+        {{ $t('common.refresh') }}
       </a-button>
       <a-button
         v-access:code="'system:queue:retry'"
@@ -244,7 +254,7 @@ onMounted(loadData);
         {{ $t('operations.queue.batchRetry') }}
       </a-button>
     </template>
-    <div v-access:code="'system:queue:list'" class="px-5 pb-5">
+    <div v-access:code="'system:queue:list'">
       <a-table
         :scroll="{ x: 'max-content' }"
         :columns="columns"

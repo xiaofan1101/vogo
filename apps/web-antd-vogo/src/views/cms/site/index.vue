@@ -8,6 +8,7 @@ import { IconifyIcon } from '@vben/icons';
 import { openWindow } from '@vben/utils';
 
 import { getCmsSiteApi, saveCmsSiteSectionApi } from '#/api/cms/site';
+import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 
 import AppearancePanel from './appearance-panel.vue';
@@ -59,37 +60,31 @@ onMounted(load);
 </script>
 
 <template>
-  <div class="p-4">
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <div class="text-lg font-medium">{{ $t('cms.site.title') }}</div>
-        <div class="mt-1 text-sm text-muted-foreground">{{ $t('cms.site.description') }}</div>
-      </div>
+  <BusinessDataView :description="$t('cms.site.description')" fill :title="$t('cms.site.title')">
+    <template #extra>
       <a-button @click="previewSite">
         <template #icon><IconifyIcon class="mr-1" icon="lucide:external-link" /></template>
         {{ $t('cms.site.previewSite') }}
       </a-button>
-    </div>
+    </template>
     <a-spin :spinning="loading">
-      <a-card>
-        <a-tabs v-model:active-key="activeTab">
-          <a-tab-pane key="sections" :tab="$t('cms.site.sections')">
-            <SectionsPanel
-              :can-edit="canEdit"
-              :sections="settings.sections"
-              @edit="editSection"
-              @toggle="toggleSection"
-            />
-          </a-tab-pane>
-          <a-tab-pane key="appearance" :tab="$t('cms.site.appearance')">
-            <AppearancePanel :can-edit="canEdit" :template="settings.template" />
-          </a-tab-pane>
-          <a-tab-pane key="seo" :tab="$t('cms.site.seo')">
-            <SeoPanel :can-edit="canEdit" :seo="settings.seo" />
-          </a-tab-pane>
-        </a-tabs>
-      </a-card>
+      <a-tabs v-model:active-key="activeTab">
+        <a-tab-pane key="sections" :tab="$t('cms.site.sections')">
+          <SectionsPanel
+            :can-edit="canEdit"
+            :sections="settings.sections"
+            @edit="editSection"
+            @toggle="toggleSection"
+          />
+        </a-tab-pane>
+        <a-tab-pane key="appearance" :tab="$t('cms.site.appearance')">
+          <AppearancePanel :can-edit="canEdit" :template="settings.template" />
+        </a-tab-pane>
+        <a-tab-pane key="seo" :tab="$t('cms.site.seo')">
+          <SeoPanel :can-edit="canEdit" :seo="settings.seo" />
+        </a-tab-pane>
+      </a-tabs>
     </a-spin>
     <SectionEditor v-model:open="editorOpen" :section="editing" @saved="load" />
-  </div>
+  </BusinessDataView>
 </template>

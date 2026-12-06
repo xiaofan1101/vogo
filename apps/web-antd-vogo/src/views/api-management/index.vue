@@ -5,7 +5,6 @@ import { computed, onDeactivated, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
 import { useAccess } from '@vben/access';
-import { IconifyIcon } from '@vben/icons';
 
 import { message, Modal } from 'ant-design-vue';
 import dayjs from 'dayjs';
@@ -20,6 +19,7 @@ import {
   saveAPITokenApi,
   saveManagedAPIApi,
 } from '#/api/open-api';
+import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';
 
@@ -260,6 +260,11 @@ function search() {
   pagination.current = 1;
   if (mode.value === 'tokens') void load();
 }
+function reset() {
+  keyword.value = '';
+  statusFilter.value = undefined;
+  search();
+}
 watch(mode, () => {
   keyword.value = '';
   statusFilter.value = undefined;
@@ -273,48 +278,51 @@ onDeactivated(() => {
 onMounted(load);
 </script>
 <template>
-  <section class="api-management">
-    <header class="api-management-head">
-      <div>
-        <div class="api-eyebrow"><IconifyIcon icon="lucide:plug-zap" />{{ t('title') }}</div>
-        <h1>{{ t(mode) }}</h1>
-        <p>{{ t(`${mode}Description`) }}</p>
-      </div>
+  <BusinessDataView :description="t(`${mode}Description`)" :title="t(mode)">
+    <template #extra>
       <a-tag>{{ t('currentTenant') }}</a-tag>
-    </header>
-    <div v-if="mode === 'apis'" class="api-policy-note">
-      <IconifyIcon icon="lucide:shield-check" /><span>{{ t('defaultDeny') }}</span>
-    </div>
-    <div v-if="mode === 'tokens'" class="api-policy-note">
-      <IconifyIcon icon="lucide:key-round" /><span>{{ t('tokenRule') }}</span>
-    </div>
-    <div class="api-management-toolbar">
-      <div class="api-search">
-        <a-input-search
-          v-model:value="keyword"
-          allow-clear
-          :placeholder="t('search')"
-          @search="search"
-        /><a-select
-          v-if="mode === 'apis'"
-          v-model:value="statusFilter"
-          allow-clear
-          :placeholder="t('allStatus')"
-          :options="[
-            { label: t('enabled'), value: 1 },
-            { label: t('disabled'), value: 2 },
-            { label: t('unregistered'), value: 0 },
-          ]"
-        />
-      </div>
-      <div class="api-actions">
-        <a-button :loading="loading" @click="load">
-          <IconifyIcon icon="lucide:refresh-cw" />{{ t('refresh') }}
-</a-button><a-button v-if="canManage" type="primary" @click="edit()">
-          <IconifyIcon icon="lucide:plus" />{{ t(mode === 'apis' ? 'registerAPI' : 'newToken') }}
-        </a-button>
-      </div>
-    </div>
+    </template>
+    <template #search>
+      <a-form layout="inline" @submit.prevent="search">
+        <a-form-item :label="$t('listFilter.keyword')">
+          <a-input
+            v-model:value="keyword"
+            allow-clear
+            :placeholder="t('search')"
+            style="width: 260px"
+          />
+        </a-form-item>
+        <a-form-item v-if="mode === 'apis'" :label="t('status')">
+          <a-select
+            v-model:value="statusFilter"
+            allow-clear
+            :placeholder="t('allStatus')"
+            style="width: 150px"
+            :options="[
+              { label: t('enabled'), value: 1 },
+              { label: t('disabled'), value: 2 },
+              { label: t('unregistered'), value: 0 },
+            ]"
+          />
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
+          <a-button class="ml-2" @click="reset">{{ $t('common.reset') }}</a-button>
+        </a-form-item>
+      </a-form>
+    </template>
+    <template #actions>
+      <a-button :loading="loading" @click="load">{{ $t('common.refresh') }}</a-button>
+      <a-button v-if="canManage" type="primary" @click="edit()">
+        {{ t(mode === 'apis' ? 'registerAPI' : 'newToken') }}
+      </a-button>
+    </template>
+    <a-alert
+      class="mb-4"
+      type="info"
+      show-icon
+      :message="t(mode === 'apis' ? 'defaultDeny' : 'tokenRule')"
+    />
     <a-table
       :loading="loading"
       :columns="columns"
@@ -558,94 +566,13 @@ onMounted(load);
         </template>
       </template>
     </a-drawer>
-  </section>
+  </BusinessDataView>
 </template>
 <style scoped>
-.api-management {
-  min-width: 0;
-  margin: 16px;
-  overflow: hidden;
-  background: hsl(var(--card));
-  border: 1px solid hsl(var(--border));
-  border-radius: 10px;
-}
-
-.api-management-head {
-  display: flex;
-  gap: 16px;
-  align-items: flex-start;
-  justify-content: space-between;
-  padding: 24px;
-  border-bottom: 1px solid hsl(var(--border));
-}
-
-.api-eyebrow {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  font-size: 12px;
-  color: hsl(var(--muted-foreground));
-}
-
-.api-management-head h1 {
-  margin: 6px 0;
-  font-size: 22px;
-  font-weight: 600;
-}
-
-.api-management-head p {
-  margin: 0;
-  font-size: 13px;
-  color: hsl(var(--muted-foreground));
-}
-
-.api-policy-note {
-  display: flex;
-  gap: 9px;
-  align-items: center;
-  padding: 13px 24px;
-  font-size: 13px;
-  color: hsl(var(--muted-foreground));
-  background: hsl(var(--muted) / 45%);
-}
-
-.api-policy-note svg {
-  flex-shrink: 0;
-}
-
-.api-management-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 20px 24px;
-}
-
-.api-search,
-.api-actions,
 .api-row-actions,
 .api-drawer-footer {
   display: flex;
   gap: 8px;
-  align-items: center;
-}
-
-.api-search {
-  flex-wrap: wrap;
-}
-
-.api-search :deep(.ant-input-search) {
-  width: 260px;
-}
-
-.api-search :deep(.ant-select) {
-  width: 150px;
-}
-
-.api-actions :deep(.ant-btn) {
-  display: inline-flex;
-  gap: 6px;
   align-items: center;
 }
 
@@ -654,10 +581,6 @@ onMounted(load);
   margin-top: 5px;
   font-size: 12px;
   color: hsl(var(--muted-foreground));
-}
-
-.api-management :deep(.ant-table-wrapper) {
-  padding: 0 24px 16px;
 }
 
 .api-row-actions {
@@ -686,43 +609,5 @@ onMounted(load);
 .api-detail-heading {
   margin: 20px 0 10px;
   font-weight: 600;
-}
-
-@media (max-width: 700px) {
-  .api-management {
-    margin: 8px;
-  }
-
-  .api-management-head {
-    padding: 16px;
-  }
-
-  .api-management-toolbar {
-    padding: 16px;
-  }
-
-  .api-search {
-    width: 100%;
-  }
-
-  .api-search :deep(.ant-input-search) {
-    width: 100%;
-  }
-
-  .api-actions {
-    margin-left: auto;
-  }
-
-  .api-management :deep(.ant-table-wrapper) {
-    padding: 0 16px 12px;
-  }
-
-  .api-policy-note {
-    padding: 12px 16px;
-  }
-
-  .api-management-head h1 {
-    font-size: 19px;
-  }
 }
 </style>

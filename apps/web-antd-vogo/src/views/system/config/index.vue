@@ -286,7 +286,7 @@ onBeforeRouteLeave((_to, _from, next) => {
 
 <template>
   <BusinessDataView :description="$t(USAGE_NOTICE)" fill :title="$t('navigation.ConfigManagement')">
-    <div class="system-config-page px-5 py-4">
+    <div class="system-config-page">
       <div class="system-config-layout">
         <div class="system-config-panel">
           <nav class="system-config-tabs">

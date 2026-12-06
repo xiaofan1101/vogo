@@ -228,82 +228,80 @@ useFieldAccess('job-center:execution');
         {{ $t('task-center.common.refresh') }}
       </a-button>
     </template>
-    <div class="px-5 pb-5">
-      <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
+    <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
 
-      <a-table
-        :columns="columns"
-        :data-source="executions"
-        :loading="loading"
-        :pagination="{
-          current: pagination.current,
-          pageSize: pagination.pageSize,
-          showSizeChanger: true,
-          showTotal: (total: number) => $t('task-center.common.total', { total }),
-          total: pagination.total,
-        }"
-        :scroll="{ x: 1350 }"
-        row-key="id"
-        size="middle"
-        @change="tableChange"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'jobName'">
-            <div class="font-medium">{{ record.jobName }}</div>
-            <div class="font-mono text-xs text-muted-foreground">{{ record.jobCode }}</div>
-          </template>
-          <template v-else-if="column.dataIndex === 'triggerType'">
-            {{ $t(`task-center.options.trigger.${record.triggerType}`) }}
-          </template>
-          <template v-else-if="column.dataIndex === 'status'">
-            <a-tag :color="statusColor(record.status)">{{ statusText(record.status) }}</a-tag>
-          </template>
-          <template v-else-if="column.dataIndex === 'progress'">
-            <a-progress :percent="record.progress" size="small" />
-            <div class="text-xs text-muted-foreground">
-              {{ record.successShards + record.failedShards }} / {{ record.totalShards }}
-            </div>
-          </template>
-          <template v-else-if="column.dataIndex === 'durationMs'">
-            {{ formatDuration(record.durationMs) }}
-          </template>
-          <template v-else-if="column.dataIndex === 'startedAt'">
-            {{ record.startedAt || record.scheduledAt || '-' }}
-          </template>
-          <template v-else-if="column.dataIndex === 'error'">
-            <span class="text-red-500">{{ record.error || '-' }}</span>
-          </template>
-          <template v-else-if="column.key === 'action'">
-            <a-button size="small" type="link" @click="showDetail(record)">
-              {{ $t('task-center.common.detail') }}
-            </a-button>
-            <a-button
-              v-if="['dispatching', 'queued', 'running'].includes(record.status)"
-              v-access:code="'job-center:execution:cancel'"
-              danger
-              size="small"
-              type="link"
-              @click="cancel(record)"
-            >
-              {{ $t('task-center.executions.cancel') }}
-            </a-button>
-            <a-button
-              v-if="canRetry(record)"
-              v-access:code="'job-center:execution:retry'"
-              size="small"
-              type="link"
-              @click="retry(record)"
-            >
-              {{ $t('task-center.executions.retry') }}
-            </a-button>
-          </template>
+    <a-table
+      :columns="columns"
+      :data-source="executions"
+      :loading="loading"
+      :pagination="{
+        current: pagination.current,
+        pageSize: pagination.pageSize,
+        showSizeChanger: true,
+        showTotal: (total: number) => $t('task-center.common.total', { total }),
+        total: pagination.total,
+      }"
+      :scroll="{ x: 1350 }"
+      row-key="id"
+      size="middle"
+      @change="tableChange"
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.dataIndex === 'jobName'">
+          <div class="font-medium">{{ record.jobName }}</div>
+          <div class="font-mono text-xs text-muted-foreground">{{ record.jobCode }}</div>
         </template>
-        <template #emptyText>
-          <a-empty :description="$t('task-center.common.empty')" />
+        <template v-else-if="column.dataIndex === 'triggerType'">
+          {{ $t(`task-center.options.trigger.${record.triggerType}`) }}
         </template>
-      </a-table>
+        <template v-else-if="column.dataIndex === 'status'">
+          <a-tag :color="statusColor(record.status)">{{ statusText(record.status) }}</a-tag>
+        </template>
+        <template v-else-if="column.dataIndex === 'progress'">
+          <a-progress :percent="record.progress" size="small" />
+          <div class="text-xs text-muted-foreground">
+            {{ record.successShards + record.failedShards }} / {{ record.totalShards }}
+          </div>
+        </template>
+        <template v-else-if="column.dataIndex === 'durationMs'">
+          {{ formatDuration(record.durationMs) }}
+        </template>
+        <template v-else-if="column.dataIndex === 'startedAt'">
+          {{ record.startedAt || record.scheduledAt || '-' }}
+        </template>
+        <template v-else-if="column.dataIndex === 'error'">
+          <span class="text-red-500">{{ record.error || '-' }}</span>
+        </template>
+        <template v-else-if="column.key === 'action'">
+          <a-button size="small" type="link" @click="showDetail(record)">
+            {{ $t('task-center.common.detail') }}
+          </a-button>
+          <a-button
+            v-if="['dispatching', 'queued', 'running'].includes(record.status)"
+            v-access:code="'job-center:execution:cancel'"
+            danger
+            size="small"
+            type="link"
+            @click="cancel(record)"
+          >
+            {{ $t('task-center.executions.cancel') }}
+          </a-button>
+          <a-button
+            v-if="canRetry(record)"
+            v-access:code="'job-center:execution:retry'"
+            size="small"
+            type="link"
+            @click="retry(record)"
+          >
+            {{ $t('task-center.executions.retry') }}
+          </a-button>
+        </template>
+      </template>
+      <template #emptyText>
+        <a-empty :description="$t('task-center.common.empty')" />
+      </template>
+    </a-table>
 
-      <ExecutionDetailDrawer v-model:open="detailOpen" :execution="currentExecution" />
-    </div>
+    <ExecutionDetailDrawer v-model:open="detailOpen" :execution="currentExecution" />
   </BusinessDataView>
 </template>

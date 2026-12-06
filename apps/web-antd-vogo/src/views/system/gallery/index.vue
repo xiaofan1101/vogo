@@ -135,7 +135,7 @@ useFieldAccess('system:gallery');
   >
     <template #search>
       <a-form layout="inline" @submit.prevent="reloadFromFirstPage">
-        <a-form-item v-if="!isPlatformTenant">
+        <a-form-item v-if="!isPlatformTenant" :label="$t('gallery.source')">
           <a-segmented
             v-model:value="source"
             :options="sourceOptions"
@@ -177,50 +177,48 @@ useFieldAccess('system:gallery');
         {{ $t('gallery.upload') }}
       </a-button>
     </template>
-    <div class="px-5 pb-5">
-      <a-alert
-        v-if="isBuiltInView"
-        class="mb-4"
-        :message="$t('gallery.builtInHint')"
-        show-icon
-        type="info"
-      />
-      <a-spin :spinning="loading">
-        <div v-if="items.length > 0" class="gallery-grid">
-          <GalleryImageCard
-            v-for="item in items"
-            :key="item.id"
-            :item="item"
-            @delete="handleDelete"
-            @edit="handleEdit"
-            @preview="handlePreview"
-          />
-        </div>
-        <a-empty v-else class="py-10" :description="$t('gallery.empty')" />
-      </a-spin>
-      <div v-if="pagination.total > 0" class="mt-4 flex justify-end">
-        <a-pagination
-          :current="pagination.current"
-          :page-size="pagination.pageSize"
-          :page-size-options="PAGE_SIZE_OPTIONS"
-          show-size-changer
-          :show-total="(total: number) => $t('system.texts.arg0Items', { arg0: total })"
-          :total="pagination.total"
-          @change="handlePageChange"
+    <a-alert
+      v-if="isBuiltInView"
+      class="mb-4"
+      :message="$t('gallery.builtInHint')"
+      show-icon
+      type="info"
+    />
+    <a-spin :spinning="loading">
+      <div v-if="items.length > 0" class="gallery-grid">
+        <GalleryImageCard
+          v-for="item in items"
+          :key="item.id"
+          :item="item"
+          @delete="handleDelete"
+          @edit="handleEdit"
+          @preview="handlePreview"
         />
       </div>
-      <GalleryImageEdit v-model:open="editOpen" :record="editRecord" @success="loadData" />
-      <a-image
-        v-if="preview.src"
-        :preview="{
-          onVisibleChange: handlePreviewVisibleChange,
-          src: preview.src,
-          visible: preview.open,
-        }"
-        :src="preview.src"
-        :wrapper-style="{ display: 'none' }"
+      <a-empty v-else class="py-10" :description="$t('gallery.empty')" />
+    </a-spin>
+    <div v-if="pagination.total > 0" class="mt-4 flex justify-end">
+      <a-pagination
+        :current="pagination.current"
+        :page-size="pagination.pageSize"
+        :page-size-options="PAGE_SIZE_OPTIONS"
+        show-size-changer
+        :show-total="(total: number) => $t('system.texts.arg0Items', { arg0: total })"
+        :total="pagination.total"
+        @change="handlePageChange"
       />
     </div>
+    <GalleryImageEdit v-model:open="editOpen" :record="editRecord" @success="loadData" />
+    <a-image
+      v-if="preview.src"
+      :preview="{
+        onVisibleChange: handlePreviewVisibleChange,
+        src: preview.src,
+        visible: preview.open,
+      }"
+      :src="preview.src"
+      :wrapper-style="{ display: 'none' }"
+    />
   </BusinessDataView>
 </template>
 

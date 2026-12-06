@@ -613,7 +613,6 @@
     "cancelPaid": "该订单已付款，已按付款确认",
     "offlinePayment": "线下收款说明",
     "offlinePaymentEmpty": "平台尚未填写收款说明，请联系平台管理员确认付款方式。",
-    "orders": "订单记录",
     "orderNo": "订单号",
     "orderType": "类型",
     "orderTypePlatform": "平台建单",

@@ -246,43 +246,53 @@ useFieldAccess('member:notice');
     @change="handleDataViewChange"
   >
     <template #search>
-      <div v-access:code="'member:notice:list'" class="flex flex-wrap items-center gap-2">
-        <a-space wrap>
-          <a-input
-            @press-enter="handleListSearch"
-            v-model:value="search.keyword"
-            :placeholder="$t('operations.common.keyword')"
-            allow-clear
-          />
+      <a-form
+        v-access:code="'member:notice:list'"
+        layout="inline"
+        @submit.prevent="handleListSearch"
+      >
+        <a-form-item :label="$t('listFilter.keyword')">
+          <a-input v-model:value="search.keyword" allow-clear />
+        </a-form-item>
+        <a-form-item :label="$t('operations.member.targetType')">
           <a-select
             v-model:value="search.targetType"
-            :placeholder="$t('operations.member.targetType')"
             allow-clear
+            :placeholder="$t('listFilter.all')"
             style="width: 140px"
           >
-            <a-select-option value="all">{{ $t('operations.member.targetAll') }}</a-select-option><a-select-option value="groups">
+            <a-select-option value="all">{{ $t('operations.member.targetAll') }}</a-select-option>
+            <a-select-option value="groups">
               {{ $t('operations.member.targetGroups') }}
-</a-select-option><a-select-option value="members">
+            </a-select-option>
+            <a-select-option value="members">
               {{ $t('operations.member.targetMembers') }}
             </a-select-option>
           </a-select>
+        </a-form-item>
+        <a-form-item :label="$t('listFilter.status')">
           <a-select
             v-model:value="search.status"
-            :placeholder="$t('operations.common.status')"
             allow-clear
+            :placeholder="$t('listFilter.all')"
             style="width: 120px"
           >
-            <a-select-option :value="1">{{ $t('operations.member.published') }}</a-select-option><a-select-option :value="2">
-              {{ $t('operations.member.draft') }}
-            </a-select-option>
+            <a-select-option :value="1">{{ $t('operations.member.published') }}</a-select-option>
+            <a-select-option :value="2">{{ $t('operations.member.draft') }}</a-select-option>
           </a-select>
+        </a-form-item>
+        <a-form-item>
           <ListMoreFilters
             v-model="extraFilters"
             :fields="completeFilterFields"
             @search="handleListSearch"
-          /><a-button @click="handleListSearch"> {{ $t('operations.common.search') }} </a-button><a-button class="ml-2" @click="handleListReset">{{ $t('listFilter.reset') }}</a-button>
-        </a-space>
-      </div>
+          />
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
+          <a-button class="ml-2" @click="handleListReset">{{ $t('common.reset') }}</a-button>
+        </a-form-item>
+      </a-form>
     </template>
     <template #actions>
       <div v-access:code="'member:notice:list'" class="flex flex-wrap items-center gap-2">
@@ -299,7 +309,7 @@ useFieldAccess('member:notice');
         </a-button>
       </div>
     </template>
-    <div v-access:code="'member:notice:list'" class="px-5 pb-5">
+    <div v-access:code="'member:notice:list'">
       <a-table
         :scroll="{ x: 'max-content' }"
         :columns="columns"
@@ -388,7 +398,9 @@ useFieldAccess('member:notice');
           </a-form-item>
           <a-form-item :label="$t('operations.member.targetType')" required data-field="targetType">
             <a-radio-group v-model:value="form.targetType" @change="form.targetIds = []">
-              <a-radio value="all">{{ $t('operations.member.targetAll') }}</a-radio><a-radio value="groups">{{ $t('operations.member.targetGroups') }}</a-radio><a-radio value="members">
+              <a-radio value="all">{{ $t('operations.member.targetAll') }}</a-radio>
+              <a-radio value="groups">{{ $t('operations.member.targetGroups') }}</a-radio>
+              <a-radio value="members">
                 {{ $t('operations.member.targetMembers') }}
               </a-radio>
             </a-radio-group>
@@ -415,7 +427,8 @@ useFieldAccess('member:notice');
           </a-form-item>
           <a-form-item :label="$t('operations.common.status')" data-field="status">
             <a-select v-model:value="form.status" :disabled="!canPublish">
-              <a-select-option :value="2">{{ $t('operations.member.draft') }}</a-select-option><a-select-option :value="1">
+              <a-select-option :value="2">{{ $t('operations.member.draft') }}</a-select-option>
+              <a-select-option :value="1">
                 {{ $t('operations.member.published') }}
               </a-select-option>
             </a-select>

@@ -55,6 +55,14 @@ async function mountPage(path: string) {
   return { errors, host };
 }
 
+// 「注册接口」「创建 Token」在外框筛选栏右侧的列表操作里，按按钮文字找。
+function createButton(host: HTMLElement, mode: 'apis' | 'tokens') {
+  const label = mode === 'apis' ? labels.registerAPI : labels.newToken;
+  return [...host.querySelectorAll<HTMLButtonElement>('button')].find((button) =>
+    button.textContent?.includes(label),
+  )!;
+}
+
 describe('empty API management pages', () => {
   it.each(['apis', 'tokens'] as const)(
     'keeps the %s page and creation drawer usable with the current empty array response',
@@ -63,7 +71,7 @@ describe('empty API management pages', () => {
       expect(errors).toEqual([]);
       expect(host.querySelector('h1')?.textContent).toBe(labels[mode]);
       expect(host.querySelector('.ant-empty')).not.toBeNull();
-      host.querySelector<HTMLButtonElement>('.api-actions .ant-btn-primary')!.click();
+      createButton(host, mode).click();
       await flush();
       expect(errors).toEqual([]);
       expect(document.querySelector('.ant-drawer-body form')).not.toBeNull();
@@ -132,7 +140,7 @@ describe('API registrations', () => {
 describe('token expiry', () => {
   async function openTokenDrawer() {
     const { host } = await mountPage('/api-management/tokens');
-    host.querySelector<HTMLButtonElement>('.api-actions .ant-btn-primary')!.click();
+    createButton(host, 'tokens').click();
     await flush();
   }
   const expiryField = () =>

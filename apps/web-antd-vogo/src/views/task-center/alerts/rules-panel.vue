@@ -196,13 +196,15 @@ useFieldAccess('job-center:alert');
 </script>
 
 <template>
-  <div>
+  <!-- 不再写「告警规则」小标题：所在页面和抽屉的标题已经是它。 -->
+  <section>
+    <a-alert
+      class="mb-4"
+      :message="$t('task-center.alertRules.description')"
+      show-icon
+      type="info"
+    />
     <ListPageToolbar class="mb-4">
-      <template #search>
-        <span class="text-sm text-muted-foreground">
-          {{ $t('task-center.alertRules.description') }}
-        </span>
-      </template>
       <template #actions>
         <TableBatchActions
           allow-delete
@@ -215,14 +217,13 @@ useFieldAccess('job-center:alert');
           @delete="handleBatchDelete"
           @disable="handleBatchStatus(false)"
           @enable="handleBatchStatus(true)"
-        /><a-space>
-          <a-button :loading="loading" @click="loadData">
-            {{ $t('task-center.common.refresh') }}
-          </a-button>
-          <a-button v-access:code="'job-center:alert:manage'" type="primary" @click="edit()">
-            {{ $t('task-center.alertRules.add') }}
-          </a-button>
-        </a-space>
+        />
+        <a-button :loading="loading" @click="loadData">
+          {{ $t('common.refresh') }}
+        </a-button>
+        <a-button v-access:code="'job-center:alert:manage'" type="primary" @click="edit()">
+          {{ $t('task-center.alertRules.add') }}
+        </a-button>
       </template>
     </ListPageToolbar>
     <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
@@ -385,5 +386,5 @@ useFieldAccess('job-center:alert');
         </a-form-item>
       </a-form>
     </a-modal>
-  </div>
+  </section>
 </template>

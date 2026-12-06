@@ -13,6 +13,7 @@ import {
   type StorageConfigApi,
   testStorageConfigApi,
 } from '#/api/system/storage-config';
+import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 import { formatFileSize } from '#/utils/format-file-size';
 
@@ -198,16 +199,16 @@ onMounted(loadData);
 </script>
 
 <template>
-  <div v-access:code="'system:storage-config:list'" class="p-4">
-    <div class="mb-4 flex items-center justify-between">
-      <div>
-        <h1 class="text-xl font-semibold">{{ $t('navigation.StorageConfigManagement') }}</h1>
-        <p class="text-muted-foreground mt-1 text-sm">{{ $t('system.texts.storageConfigHint') }}</p>
-      </div>
+  <BusinessDataView
+    v-access:code="'system:storage-config:list'"
+    :description="$t('system.texts.storageConfigHint')"
+    :title="$t('navigation.StorageConfigManagement')"
+  >
+    <template #extra>
       <a-button v-access:code="'system:storage-config:edit'" type="primary" @click="openEdit()">
         {{ $t('system.texts.addStorageConfig') }}
       </a-button>
-    </div>
+    </template>
     <a-table
       :columns="columns"
       :data-source="items"
@@ -398,5 +399,5 @@ onMounted(loadData);
         </a-form-item>
       </a-form>
     </a-modal>
-  </div>
+  </BusinessDataView>
 </template>

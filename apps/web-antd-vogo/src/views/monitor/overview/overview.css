@@ -22,7 +22,6 @@
   --monitor-red: #ff9494;
 }
 
-.monitor-dashboard h1,
 .monitor-dashboard h2,
 .monitor-dashboard p,
 .monitor-dashboard dl {
@@ -45,58 +44,15 @@
   outline-offset: 3px;
 }
 
+/* 外框已给内容区留了内边距，这里只负责各块之间的间距。 */
 .monitor-body {
   display: grid;
   gap: 16px;
-  padding: 24px;
 }
 
-.monitor-heading {
-  display: flex;
-  gap: 14px;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.monitor-heading h1 {
-  font-size: 1.5rem;
-  font-weight: 650;
-  line-height: 1.3;
-  letter-spacing: -0.7px;
-}
-
-.monitor-subtitle {
-  margin-top: 5px !important;
-  font-size: 0.875rem;
-  color: var(--monitor-muted);
-}
-
-.monitor-controls {
-  display: flex;
-  flex-shrink: 0;
-  gap: 8px;
-  align-items: center;
-}
-
-.monitor-controls :deep(.ant-btn) {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  font-size: 0.875rem;
-  border-radius: 7px;
-}
-
-.monitor-controls :deep(.ant-btn > span) {
-  margin-inline-start: 0 !important;
-}
-
+/* 时间范围在外框标题区右侧，不在 .monitor-dashboard 里。 */
 .monitor-range {
   width: 144px;
-}
-
-.monitor-range :deep(.ant-select-selector) {
-  font-size: 0.875rem;
-  border-radius: 7px;
 }
 
 .monitor-statebar {
@@ -778,10 +734,6 @@
 }
 
 @container (width < 820px) {
-  .monitor-body {
-    padding: 18px;
-  }
-
   .monitor-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -810,20 +762,6 @@
 @container (width < 480px) {
   .monitor-body {
     gap: 12px;
-    padding: 12px;
-  }
-
-  .monitor-heading {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .monitor-controls {
-    width: 100%;
-  }
-
-  .monitor-range {
-    flex: 1;
   }
 
   .monitor-state-note {

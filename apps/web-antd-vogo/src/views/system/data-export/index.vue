@@ -9,6 +9,7 @@ import {
   downloadDataExportApi,
   getDataExportListApi,
 } from '#/api/system/data-export';
+import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 import { saveStoredFileDownload } from '#/utils/stored-file-download';
 
@@ -153,30 +154,26 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div v-access:code="'system:data-export:list'" class="p-4">
-    <div class="mb-4 flex items-center justify-between">
-      <div>
-        <h1 class="text-xl font-semibold">{{ $t('system.dataExport.title') }}</h1>
-        <p class="text-muted-foreground mt-1 text-sm">
-          {{ $t('system.dataExport.description') }}
-        </p>
-      </div>
-      <a-space>
-        <a-button :loading="loading" @click="loadData()">
-          {{ $t('system.texts.refresh') }}
-        </a-button>
-        <a-button
-          v-access:code="'system:data-export:create'"
-          data-test="data-export-create"
-          :disabled="hasActiveExport"
-          :title="hasActiveExport ? $t('system.dataExport.activeHint') : ''"
-          type="primary"
-          @click="handleCreate"
-        >
-          {{ $t('system.dataExport.create') }}
-        </a-button>
-      </a-space>
-    </div>
+  <BusinessDataView
+    v-access:code="'system:data-export:list'"
+    :description="$t('system.dataExport.description')"
+    :title="$t('system.dataExport.title')"
+  >
+    <template #extra>
+      <a-button :loading="loading" @click="loadData()">
+        {{ $t('common.refresh') }}
+      </a-button>
+      <a-button
+        v-access:code="'system:data-export:create'"
+        data-test="data-export-create"
+        :disabled="hasActiveExport"
+        :title="hasActiveExport ? $t('system.dataExport.activeHint') : ''"
+        type="primary"
+        @click="handleCreate"
+      >
+        {{ $t('system.dataExport.create') }}
+      </a-button>
+    </template>
 
     <a-alert class="mb-4" show-icon type="info">
       <template #message>{{ $t('system.dataExport.noticeTitle') }}</template>
@@ -246,5 +243,5 @@ onBeforeUnmount(() => {
     >
       <p>{{ $t('system.dataExport.confirmContent') }}</p>
     </a-modal>
-  </div>
+  </BusinessDataView>
 </template>

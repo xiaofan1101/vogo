@@ -1,3 +1,5 @@
+import type { Slots } from 'vue';
+
 import type { MonitorOperationsApi } from '../../api/monitor/operations';
 
 import { createApp, effectScope, h, nextTick } from 'vue';
@@ -44,6 +46,13 @@ vi.mock('@vben/preferences', async () => {
   };
 });
 vi.mock('@vben/icons', () => ({ IconifyIcon: { template: '<i />' } }));
+vi.mock('#/components/business-data-view.vue', () => ({
+  default: {
+    setup(_: unknown, { slots }: { slots: Slots }) {
+      return () => h('main', [slots.extra?.(), slots.default?.()]);
+    },
+  },
+}));
 vi.mock('../monitor/overview/trend-chart.vue', () => ({
   default: { template: '<div data-testid="trend-chart" />' },
 }));

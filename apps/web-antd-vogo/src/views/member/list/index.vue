@@ -334,124 +334,117 @@ async function reloadAfterGroup() {
         </a-button>
       </div>
     </template>
-    <div class="px-5 pb-5">
-      <a-table
-        :columns="columns"
-        :data-source="dataSource"
-        :loading="loading"
-        :pagination="{
-          current: pagination.current,
-          pageSize: pagination.pageSize,
-          total: pagination.total,
-          showSizeChanger: true,
-        }"
-        :row-selection="batchRowSelection"
-        :scroll="{ x: 'max-content' }"
-        row-key="id"
-        size="middle"
-        @change="handleTableChange"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'memberInfo'">
-            <div class="font-medium">{{ record.username }}</div>
-            <div class="text-xs text-gray-500">
-              {{ [record.nickname, record.realName].filter(Boolean).join(' · ') || '—' }}
-            </div>
-            <div class="font-mono text-xs text-gray-400">{{ record.userId }}</div>
-          </template>
-          <template v-else-if="column.key === 'contactInfo'">
-            <div>{{ record.phone || '—' }}</div>
-            <div class="text-xs text-gray-500">
-              {{ record.email || '—' }}
-              <a-tag
-                v-if="record.email"
-                :color="record.emailVerified ? 'green' : 'default'"
-                class="ml-1"
-              >
-                {{
-                  record.emailVerified
-                    ? $t('member.list.emailVerified')
-                    : $t('member.list.emailUnverified')
-                }}
-              </a-tag>
-            </div>
-          </template>
-          <template v-else-if="column.dataIndex === 'status'">
-            <TableStatusSwitch
-              v-access:code="'member:tenant-member:status'"
-              :checked="record.status === 1"
-              :request="(checked: boolean) => handleStatus(record, checked)"
-            />
-          </template>
-          <template v-else-if="column.key === 'action'">
-            <a-button
-              v-access:code="'member:tenant-member:edit'"
-              size="small"
-              type="link"
-              @click="editor?.open(record)"
-            >
-              {{ $t('member.common.edit') }}
-            </a-button>
-            <a-button
-              v-access:code="'member:tenant-member:points'"
-              size="small"
-              type="link"
-              @click="pointsDialog?.open(record)"
-            >
-              {{ $t('member.list.addPoints') }}
-            </a-button>
-            <a-button
-              v-access:code="'member:balance:adjust'"
-              size="small"
-              type="link"
-              @click="balanceDialog?.open(record)"
-            >
-              {{ $t('operations.member.adjustBalance') }}
-            </a-button>
-            <a-button
-              v-access:code="'member:tenant-member:reset-password'"
-              size="small"
-              type="link"
-              @click="passwordDialog?.open(record)"
-            >
-              {{ $t('member.list.resetPassword') }}
-            </a-button>
-            <a-button
-              v-access:code="'member:tenant-member:reset-mfa'"
-              size="small"
-              type="link"
-              @click="handleResetMfa(record)"
-            >
-              {{ $t('member.list.resetMfa') }}
-            </a-button>
-            <a-button
-              v-access:code="'member:tenant-member:delete'"
-              danger
-              size="small"
-              type="link"
-              @click="handleDelete(record)"
-            >
-              {{ $t('member.common.delete') }}
-            </a-button>
-          </template>
+    <a-table
+      :columns="columns"
+      :data-source="dataSource"
+      :loading="loading"
+      :pagination="{
+        current: pagination.current,
+        pageSize: pagination.pageSize,
+        total: pagination.total,
+        showSizeChanger: true,
+      }"
+      :row-selection="batchRowSelection"
+      :scroll="{ x: 'max-content' }"
+      row-key="id"
+      size="middle"
+      @change="handleTableChange"
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.key === 'memberInfo'">
+          <div class="font-medium">{{ record.username }}</div>
+          <div class="text-xs text-gray-500">
+            {{ [record.nickname, record.realName].filter(Boolean).join(' · ') || '—' }}
+          </div>
+          <div class="font-mono text-xs text-gray-400">{{ record.userId }}</div>
         </template>
-      </a-table>
+        <template v-else-if="column.key === 'contactInfo'">
+          <div>{{ record.phone || '—' }}</div>
+          <div class="text-xs text-gray-500">
+            {{ record.email || '—' }}
+            <a-tag
+              v-if="record.email"
+              :color="record.emailVerified ? 'green' : 'default'"
+              class="ml-1"
+            >
+              {{
+                record.emailVerified
+                  ? $t('member.list.emailVerified')
+                  : $t('member.list.emailUnverified')
+              }}
+            </a-tag>
+          </div>
+        </template>
+        <template v-else-if="column.dataIndex === 'status'">
+          <TableStatusSwitch
+            v-access:code="'member:tenant-member:status'"
+            :checked="record.status === 1"
+            :request="(checked: boolean) => handleStatus(record, checked)"
+          />
+        </template>
+        <template v-else-if="column.key === 'action'">
+          <a-button
+            v-access:code="'member:tenant-member:edit'"
+            size="small"
+            type="link"
+            @click="editor?.open(record)"
+          >
+            {{ $t('member.common.edit') }}
+          </a-button>
+          <a-button
+            v-access:code="'member:tenant-member:points'"
+            size="small"
+            type="link"
+            @click="pointsDialog?.open(record)"
+          >
+            {{ $t('member.list.addPoints') }}
+          </a-button>
+          <a-button
+            v-access:code="'member:balance:adjust'"
+            size="small"
+            type="link"
+            @click="balanceDialog?.open(record)"
+          >
+            {{ $t('operations.member.adjustBalance') }}
+          </a-button>
+          <a-button
+            v-access:code="'member:tenant-member:reset-password'"
+            size="small"
+            type="link"
+            @click="passwordDialog?.open(record)"
+          >
+            {{ $t('member.list.resetPassword') }}
+          </a-button>
+          <a-button
+            v-access:code="'member:tenant-member:reset-mfa'"
+            size="small"
+            type="link"
+            @click="handleResetMfa(record)"
+          >
+            {{ $t('member.list.resetMfa') }}
+          </a-button>
+          <a-button
+            v-access:code="'member:tenant-member:delete'"
+            danger
+            size="small"
+            type="link"
+            @click="handleDelete(record)"
+          >
+            {{ $t('member.common.delete') }}
+          </a-button>
+        </template>
+      </template>
+    </a-table>
 
-      <MemberEditor
-        ref="editor"
-        :level-list="levelList"
-        :group-list="groupList"
-        :reload="loadData"
-      />
-      <PointsDialog ref="pointsDialog" :reload="loadData" />
-      <PasswordDialog ref="passwordDialog" />
-      <GroupDialog
-        ref="groupDialog"
-        :group-list="groupList"
-        :selected-ids="selectedIds"
-        :reload="reloadAfterGroup"
-      />
-      <BalanceDialog ref="balanceDialog" :reload="loadData" />
-    </div>
+    <MemberEditor ref="editor" :level-list="levelList" :group-list="groupList" :reload="loadData" />
+    <PointsDialog ref="pointsDialog" :reload="loadData" />
+    <PasswordDialog ref="passwordDialog" />
+    <GroupDialog
+      ref="groupDialog"
+      :group-list="groupList"
+      :selected-ids="selectedIds"
+      :reload="reloadAfterGroup"
+    />
+    <BalanceDialog ref="balanceDialog" :reload="loadData" />
   </BusinessDataView>
 </template>

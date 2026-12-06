@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { getMemberPointsLogApi, type MemberApi } from '#/api/member/member';
+import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import { $t } from '#/locales';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
@@ -79,8 +80,8 @@ function handleListReset() {
 </script>
 
 <template>
-  <div class="p-4">
-    <a-card class="mb-4">
+  <BusinessDataView :title="$t('member.pointsLog.title')">
+    <template #search>
       <a-form layout="inline" @submit.prevent="handleListSearch">
         <a-form-item :label="$t('member.pointsLog.memberId')">
           <a-input
@@ -96,27 +97,24 @@ function handleListReset() {
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleListSearch">
-            {{ $t('member.common.search') }}
-</a-button><a-button class="ml-2" @click="handleListReset">{{ $t('listFilter.reset') }}</a-button>
+          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
+          <a-button class="ml-2" @click="handleListReset">{{ $t('common.reset') }}</a-button>
         </a-form-item>
       </a-form>
-    </a-card>
-    <a-card :title="$t('member.pointsLog.title')">
-      <a-table
-        :scroll="{ x: 'max-content' }"
-        :columns="columns"
-        :data-source="dataSource"
-        :loading="loading"
-        :pagination="{
-          current: pagination.current,
-          pageSize: pagination.pageSize,
-          total: pagination.total,
-        }"
-        row-key="id"
-        size="middle"
-        @change="handleTableChange"
-      />
-    </a-card>
-  </div>
+    </template>
+    <a-table
+      :scroll="{ x: 'max-content' }"
+      :columns="columns"
+      :data-source="dataSource"
+      :loading="loading"
+      :pagination="{
+        current: pagination.current,
+        pageSize: pagination.pageSize,
+        total: pagination.total,
+      }"
+      row-key="id"
+      size="middle"
+      @change="handleTableChange"
+    />
+  </BusinessDataView>
 </template>

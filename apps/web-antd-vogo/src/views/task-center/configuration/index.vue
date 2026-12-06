@@ -12,8 +12,8 @@ import {
   saveTaskAgentConfigurationApi,
   setTaskAgentConfigurationStatusApi,
 } from '#/api/job-center';
+import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
-import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
@@ -194,111 +194,95 @@ useFieldAccess('agent-manager:configuration');
 </script>
 
 <template>
-  <div class="p-4">
-    <div class="mb-4">
-      <h1 class="text-xl font-semibold">{{ $t('task-center.configuration.title') }}</h1>
-      <p class="mt-1 text-sm text-muted-foreground">
-        {{ $t('task-center.configuration.description') }}
-      </p>
-    </div>
-
-    <a-card class="mb-4">
-      <ListPageToolbar class="mb-4">
-        <template #search>
-          <a-form layout="inline" @submit.prevent="search">
-            <a-form-item :label="$t('task-center.configuration.environment')">
-              <a-select
-                v-model:value="filters.environmentId"
-                :options="environmentOptions"
-                allow-clear
-                style="width: 260px"
-              />
-            </a-form-item>
-            <a-form-item>
-              <ListMoreFilters
-                v-model="extraFilters"
-                :fields="completeFilterFields"
-                @search="search"
-              />
-            </a-form-item>
-            <a-form-item>
-              <a-button type="primary" @click="search">
-                {{ $t('task-center.common.search') }}
-</a-button><a-button class="ml-2" @click="reset">{{ $t('listFilter.reset') }}</a-button>
-            </a-form-item>
-          </a-form>
+  <BusinessDataView
+    :description="$t('task-center.configuration.description')"
+    :title="$t('task-center.configuration.title')"
+  >
+    <template #search>
+      <a-form layout="inline" @submit.prevent="search">
+        <a-form-item :label="$t('task-center.configuration.environment')">
+          <a-select
+            v-model:value="filters.environmentId"
+            :options="environmentOptions"
+            allow-clear
+            style="width: 260px"
+          />
+        </a-form-item>
+        <a-form-item>
+          <ListMoreFilters v-model="extraFilters" :fields="completeFilterFields" @search="search" />
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
+          <a-button class="ml-2" @click="reset">{{ $t('common.reset') }}</a-button>
+        </a-form-item>
+      </a-form>
+    </template>
+    <template #actions>
+      <TableBatchActions
+        allow-status
+        :loading-action="batchLoadingAction"
+        :selected-count="batchSelectedRowKeys.length"
+        status-access-code="job-center:configuration:manage"
+        @clear="clearBatchSelection"
+        @disable="handleBatchStatus(false)"
+        @enable="handleBatchStatus(true)"
+      />
+    </template>
+    <a-table
+      :columns="columns"
+      :data-source="configurations"
+      :loading="loading"
+      :pagination="{
+        current: pagination.current,
+        pageSize: pagination.pageSize,
+        showSizeChanger: true,
+        showTotal: (total: number) => $t('task-center.common.total', { total }),
+        total: pagination.total,
+      }"
+      :scroll="{ x: 'max-content' }"
+      :row-selection="batchRowSelection"
+      row-key="id"
+      @change="tableChange"
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.dataIndex === 'environmentName'">
+          <div class="font-medium">{{ record.environmentName }}</div>
+          <div class="font-mono text-xs text-muted-foreground">{{ record.environmentCode }}</div>
         </template>
-        <template #actions>
-          <TableBatchActions
-            allow-status
-            :loading-action="batchLoadingAction"
-            :selected-count="batchSelectedRowKeys.length"
-            status-access-code="job-center:configuration:manage"
-            @clear="clearBatchSelection"
-            @disable="handleBatchStatus(false)"
-            @enable="handleBatchStatus(true)"
+        <template v-else-if="column.dataIndex === 'routeStrategy'">
+          {{ $t(`task-center.options.route.${record.routeStrategy}`) }}
+        </template>
+        <template v-else-if="column.dataIndex === 'blockStrategy'">
+          {{ $t(`task-center.options.block.${record.blockStrategy}`) }}
+        </template>
+        <template v-else-if="column.dataIndex === 'trustedExecution'">
+          <a-tag :color="record.trustedExecution ? 'orange' : 'default'">
+            {{
+              record.trustedExecution
+                ? $t('task-center.configuration.yes')
+                : $t('task-center.configuration.no')
+            }}
+          </a-tag>
+        </template>
+        <template v-else-if="column.dataIndex === 'status'">
+          <TableStatusSwitch
+            v-access:code="'job-center:configuration:manage'"
+            :checked="record.status === 'enabled'"
+            :request="(checked: boolean) => changeStatus(record, checked)"
           />
         </template>
-      </ListPageToolbar>
-    </a-card>
-
-    <a-card>
-      <a-table
-        :columns="columns"
-        :data-source="configurations"
-        :loading="loading"
-        :pagination="{
-          current: pagination.current,
-          pageSize: pagination.pageSize,
-          showSizeChanger: true,
-          showTotal: (total: number) => $t('task-center.common.total', { total }),
-          total: pagination.total,
-        }"
-        :scroll="{ x: 'max-content' }"
-        :row-selection="batchRowSelection"
-        row-key="id"
-        @change="tableChange"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'environmentName'">
-            <div class="font-medium">{{ record.environmentName }}</div>
-            <div class="font-mono text-xs text-muted-foreground">{{ record.environmentCode }}</div>
-          </template>
-          <template v-else-if="column.dataIndex === 'routeStrategy'">
-            {{ $t(`task-center.options.route.${record.routeStrategy}`) }}
-          </template>
-          <template v-else-if="column.dataIndex === 'blockStrategy'">
-            {{ $t(`task-center.options.block.${record.blockStrategy}`) }}
-          </template>
-          <template v-else-if="column.dataIndex === 'trustedExecution'">
-            <a-tag :color="record.trustedExecution ? 'orange' : 'default'">
-              {{
-                record.trustedExecution
-                  ? $t('task-center.configuration.yes')
-                  : $t('task-center.configuration.no')
-              }}
-            </a-tag>
-          </template>
-          <template v-else-if="column.dataIndex === 'status'">
-            <TableStatusSwitch
-              v-access:code="'job-center:configuration:manage'"
-              :checked="record.status === 'enabled'"
-              :request="(checked: boolean) => changeStatus(record, checked)"
-            />
-          </template>
-          <template v-else-if="column.key === 'action'">
-            <a-button
-              v-access:code="'job-center:configuration:manage'"
-              size="small"
-              type="link"
-              @click="editConfiguration(record)"
-            >
-              {{ $t('task-center.configuration.edit') }}
-            </a-button>
-          </template>
+        <template v-else-if="column.key === 'action'">
+          <a-button
+            v-access:code="'job-center:configuration:manage'"
+            size="small"
+            type="link"
+            @click="editConfiguration(record)"
+          >
+            {{ $t('task-center.configuration.edit') }}
+          </a-button>
         </template>
-      </a-table>
-    </a-card>
+      </template>
+    </a-table>
 
     <a-modal
       v-model:open="editorOpen"
@@ -367,5 +351,5 @@ useFieldAccess('agent-manager:configuration');
         </a-form-item>
       </a-form>
     </a-modal>
-  </div>
+  </BusinessDataView>
 </template>

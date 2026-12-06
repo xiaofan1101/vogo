@@ -233,58 +233,53 @@ useFieldAccess('agent-manager:environment');
     @change="handleDataViewChange"
   >
     <template #search>
-      <div
+      <a-form
         v-access:code="'agent-manager:environment:list'"
-        class="flex flex-wrap items-center gap-2"
+        layout="inline"
+        @submit.prevent="search"
       >
-        <a-form layout="inline">
-          <a-form-item v-if="isPlatformTenant" :label="$t('agent-manager.common.tenant')">
-            <a-select
-              v-model:value="selectedTenantId"
-              :options="
-                tenantOptions.map((item) => ({
-                  label: `${item.name} (${item.id})`,
-                  value: item.id,
-                }))
-              "
-              :placeholder="$t('agent-manager.environments.selectTenant')"
-              show-search
-              style="width: 260px"
-              @change="changeTenant"
-            />
-          </a-form-item>
-          <a-form-item
-            :label="$t('agent-manager.common.keyword')"
-            data-field="keyword"
-            data-field-query
-          >
-            <a-input v-model:value="filters.keyword" allow-clear @press-enter="search" />
-          </a-form-item>
-          <a-form-item
-            :label="$t('agent-manager.common.status')"
-            data-field="status"
-            data-field-query
-          >
-            <a-select
-              v-model:value="filters.status"
-              :options="[
-                { label: $t('agent-manager.status.enabled'), value: 'enabled' },
-                { label: $t('agent-manager.status.disabled'), value: 'disabled' },
-              ]"
-              allow-clear
-              style="width: 140px"
-            />
-          </a-form-item>
-          <a-form-item>
-            <a-space>
-              <a-button type="primary" @click="search">
-                {{ $t('agent-manager.common.search') }}
-              </a-button>
-              <a-button @click="reset">{{ $t('agent-manager.common.reset') }}</a-button>
-            </a-space>
-          </a-form-item>
-        </a-form>
-      </div>
+        <a-form-item v-if="isPlatformTenant" :label="$t('agent-manager.common.tenant')">
+          <a-select
+            v-model:value="selectedTenantId"
+            :options="
+              tenantOptions.map((item) => ({
+                label: `${item.name} (${item.id})`,
+                value: item.id,
+              }))
+            "
+            :placeholder="$t('agent-manager.environments.selectTenant')"
+            show-search
+            style="width: 260px"
+            @change="changeTenant"
+          />
+        </a-form-item>
+        <a-form-item
+          :label="$t('agent-manager.common.keyword')"
+          data-field="keyword"
+          data-field-query
+        >
+          <a-input v-model:value="filters.keyword" allow-clear />
+        </a-form-item>
+        <a-form-item
+          :label="$t('agent-manager.common.status')"
+          data-field="status"
+          data-field-query
+        >
+          <a-select
+            v-model:value="filters.status"
+            :options="[
+              { label: $t('agent-manager.status.enabled'), value: 'enabled' },
+              { label: $t('agent-manager.status.disabled'), value: 'disabled' },
+            ]"
+            allow-clear
+            style="width: 140px"
+          />
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
+          <a-button class="ml-2" @click="reset">{{ $t('common.reset') }}</a-button>
+        </a-form-item>
+      </a-form>
     </template>
     <template #actions>
       <div
@@ -314,7 +309,7 @@ useFieldAccess('agent-manager:environment');
         </a-button>
       </div>
     </template>
-    <div v-access:code="'agent-manager:environment:list'" class="px-5 pb-5">
+    <div v-access:code="'agent-manager:environment:list'">
       <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
 
       <a-table

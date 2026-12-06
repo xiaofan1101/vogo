@@ -1,5 +1,6 @@
 {
   "description": "Upload images that can be used as lock screen backgrounds. Built-in images are available to every tenant and are read-only.",
+  "source": "Source",
   "tenantImages": "Tenant images",
   "platformImages": "Built-in images",
   "builtIn": "Built-in",

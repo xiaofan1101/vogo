@@ -13,7 +13,7 @@ vi.mock('#/composables/use-field-access', () => ({ useFieldAccess: vi.fn() }));
 vi.mock('#/components/business-data-view.vue', () => ({
   default: {
     setup(_: unknown, { slots }: { slots: Slots }) {
-      return () => h('main', [slots.search?.(), slots.default?.()]);
+      return () => h('main', [slots.summary?.(), slots.search?.(), slots.default?.()]);
     },
   },
 }));

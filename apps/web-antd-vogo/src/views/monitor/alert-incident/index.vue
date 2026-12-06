@@ -81,6 +81,17 @@ async function resolve(record: MonitorOperationsApi.AlertIncidentItem) {
   if (detail.value?.id === record.id) await showDetail(record);
 }
 
+function handleSearch() {
+  pagination.current = 1;
+  void loadData();
+}
+
+function handleReset() {
+  search.metric = undefined;
+  search.status = undefined;
+  handleSearch();
+}
+
 onMounted(loadData);
 
 function handleDataViewChange() {
@@ -99,22 +110,24 @@ useFieldAccess('monitor:alert-incident');
     @change="handleDataViewChange"
   >
     <template #search>
-      <div v-access:code="'monitor:alert:list'" class="flex flex-wrap items-center gap-2">
-        <a-space class="mb-4" wrap>
+      <a-form v-access:code="'monitor:alert:list'" layout="inline" @submit.prevent="handleSearch">
+        <a-form-item :label="$t('operations.alert.metric')">
           <a-select
             v-model:value="search.metric"
-            :placeholder="$t('operations.alert.metric')"
             allow-clear
+            :placeholder="$t('listFilter.all')"
             style="width: 220px"
           >
             <a-select-option v-for="metric in ALERT_METRICS" :key="metric" :value="metric">
               {{ alertMetricLabel(metric) }}
             </a-select-option>
           </a-select>
+        </a-form-item>
+        <a-form-item :label="$t('listFilter.status')">
           <a-select
             v-model:value="search.status"
-            :placeholder="$t('operations.common.status')"
             allow-clear
+            :placeholder="$t('listFilter.all')"
             style="width: 150px"
           >
             <a-select-option value="firing">{{ $t('operations.alert.firing') }}</a-select-option>
@@ -125,25 +138,19 @@ useFieldAccess('monitor:alert-incident');
               {{ $t('operations.alert.resolved') }}
             </a-select-option>
           </a-select>
-          <a-button
-            @click="
-              pagination.current = 1;
-              loadData();
-            "
-          >
-            {{ $t('operations.common.search') }}
-          </a-button>
-        </a-space>
-      </div>
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
+          <a-button class="ml-2" @click="handleReset">{{ $t('common.reset') }}</a-button>
+        </a-form-item>
+      </a-form>
     </template>
     <template #actions>
-      <div v-access:code="'monitor:alert:list'" class="flex flex-wrap items-center gap-2">
-        <a-button :loading="loading" @click="loadData">
-          {{ $t('operations.common.refresh') }}
-        </a-button>
-      </div>
+      <a-button v-access:code="'monitor:alert:list'" :loading="loading" @click="loadData">
+        {{ $t('common.refresh') }}
+      </a-button>
     </template>
-    <div v-access:code="'monitor:alert:list'" class="px-5 pb-5">
+    <div v-access:code="'monitor:alert:list'">
       <a-table
         :scroll="{ x: 'max-content' }"
         :columns="columns"

@@ -164,14 +164,24 @@ function authorityTableChange(page: { current: number; pageSize: number }) {
   loadAuthorities();
 }
 
-function configurationEnvironmentChanged() {
+function searchConfigurations() {
   configurationPagination.current = 1;
   loadConfigurations();
 }
 
-function authorityEnvironmentChanged() {
+function resetConfigurationFilter() {
+  configurationFilter.environmentId = undefined;
+  searchConfigurations();
+}
+
+function searchAuthorities() {
   authorityPagination.current = 1;
   loadAuthorities();
+}
+
+function resetAuthorityFilter() {
+  authorityFilter.environmentId = undefined;
+  searchAuthorities();
 }
 
 async function changeAuthorityStatus(item: AgentManagerApi.CertificateAuthority, enabled: boolean) {
@@ -240,6 +250,7 @@ async function reloadConfiguration() {
   <BusinessDataView
     :title="$t('agent-manager.configuration.title')"
     :description="$t('agent-manager.configuration.description')"
+    fill
     resource="agent-manager:configuration"
     :resources="[
       'agent-manager:configuration',
@@ -253,240 +264,254 @@ async function reloadConfiguration() {
     "
     @change="handleDataViewChange"
   >
-    <div v-if="canViewPage" class="px-5 py-4">
-      <a-card>
-        <a-tabs v-model:active-key="activeTab">
-          <a-tab-pane
-            v-if="canViewConfigurations"
-            key="configuration"
-            :tab="$t('agent-manager.configuration.tab')"
-          >
-            <ListPageToolbar class="mb-4">
-              <template #search>
-                <a-select
-                  v-model:value="configurationFilter.environmentId"
-                  :options="environmentOptions"
-                  :placeholder="$t('agent-manager.common.allEnvironments')"
-                  allow-clear
-                  style="width: 260px"
-                  @change="configurationEnvironmentChanged"
-                />
-              </template>
-              <template #actions>
-                <TableBatchActions
-                  allow-status
-                  :loading-action="configurationBatchLoadingAction"
-                  :selected-count="configurationBatchSelectedRowKeys.length"
-                  status-access-code="agent-manager:configuration:manage"
-                  @clear="clearConfigurationBatchSelection"
-                  @disable="handleConfigurationBatchStatus(false)"
-                  @enable="handleConfigurationBatchStatus(true)"
-                />
-              </template>
-            </ListPageToolbar>
+    <div v-if="canViewPage">
+      <a-tabs v-model:active-key="activeTab">
+        <a-tab-pane
+          v-if="canViewConfigurations"
+          key="configuration"
+          :tab="$t('agent-manager.configuration.tab')"
+        >
+          <ListPageToolbar class="mb-4">
+            <template #search>
+              <a-form layout="inline" @submit.prevent="searchConfigurations">
+                <a-form-item :label="$t('agent-manager.common.environment')">
+                  <a-select
+                    v-model:value="configurationFilter.environmentId"
+                    :options="environmentOptions"
+                    :placeholder="$t('agent-manager.common.allEnvironments')"
+                    allow-clear
+                    style="width: 260px"
+                  />
+                </a-form-item>
+                <a-form-item>
+                  <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
+                  <a-button class="ml-2" @click="resetConfigurationFilter">
+                    {{ $t('common.reset') }}
+                  </a-button>
+                </a-form-item>
+              </a-form>
+            </template>
+            <template #actions>
+              <TableBatchActions
+                allow-status
+                :loading-action="configurationBatchLoadingAction"
+                :selected-count="configurationBatchSelectedRowKeys.length"
+                status-access-code="agent-manager:configuration:manage"
+                @clear="clearConfigurationBatchSelection"
+                @disable="handleConfigurationBatchStatus(false)"
+                @enable="handleConfigurationBatchStatus(true)"
+              />
+            </template>
+          </ListPageToolbar>
 
-            <a-table
-              :columns="configurationColumns"
-              :data-source="configurations"
-              :loading="loading"
-              :pagination="configurationPagination"
-              :scroll="{ x: 'max-content' }"
-              :row-selection="configurationBatchRowSelection"
-              row-key="id"
-              @change="configurationTableChange"
-            >
-              <template #bodyCell="{ column, record }">
-                <template v-if="column.dataIndex === 'environmentName'">
-                  <div class="font-medium">{{ record.environmentName }}</div>
-                  <div class="font-mono text-xs text-muted-foreground">
-                    {{ record.environmentCode }}
-                  </div>
-                </template>
-                <template v-else-if="column.dataIndex === 'agentType'">
-                  <a-tag>{{ record.agentType }}</a-tag>
-                </template>
-                <template v-else-if="column.dataIndex === 'certificateValidityDays'">
-                  {{
-                    $t('agent-manager.configuration.validityDaysValue', {
-                      days: record.certificateValidityDays,
-                    })
-                  }}
-                </template>
-                <template v-else-if="column.dataIndex === 'status'">
-                  <TableStatusSwitch
+          <a-table
+            :columns="configurationColumns"
+            :data-source="configurations"
+            :loading="loading"
+            :pagination="configurationPagination"
+            :scroll="{ x: 'max-content' }"
+            :row-selection="configurationBatchRowSelection"
+            row-key="id"
+            @change="configurationTableChange"
+          >
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.dataIndex === 'environmentName'">
+                <div class="font-medium">{{ record.environmentName }}</div>
+                <div class="font-mono text-xs text-muted-foreground">
+                  {{ record.environmentCode }}
+                </div>
+              </template>
+              <template v-else-if="column.dataIndex === 'agentType'">
+                <a-tag>{{ record.agentType }}</a-tag>
+              </template>
+              <template v-else-if="column.dataIndex === 'certificateValidityDays'">
+                {{
+                  $t('agent-manager.configuration.validityDaysValue', {
+                    days: record.certificateValidityDays,
+                  })
+                }}
+              </template>
+              <template v-else-if="column.dataIndex === 'status'">
+                <TableStatusSwitch
+                  v-access:code="'agent-manager:configuration:manage'"
+                  :checked="record.status === 'enabled'"
+                  :request="(checked: boolean) => changeConfigurationStatus(record, checked)"
+                />
+              </template>
+              <template v-else-if="column.key === 'action'">
+                <a-space :size="2">
+                  <a-button
                     v-access:code="'agent-manager:configuration:manage'"
-                    :checked="record.status === 'enabled'"
-                    :request="(checked: boolean) => changeConfigurationStatus(record, checked)"
-                  />
-                </template>
-                <template v-else-if="column.key === 'action'">
-                  <a-space :size="2">
-                    <a-button
-                      v-access:code="'agent-manager:configuration:manage'"
-                      size="small"
-                      type="link"
-                      @click="configurationEditor?.open(record)"
-                    >
-                      {{ $t('agent-manager.common.edit') }}
-                    </a-button>
-                    <a-tooltip
-                      :title="
-                        record.status !== 'enabled'
+                    size="small"
+                    type="link"
+                    @click="configurationEditor?.open(record)"
+                  >
+                    {{ $t('agent-manager.common.edit') }}
+                  </a-button>
+                  <a-tooltip
+                    :title="
+                      record.status !== 'enabled'
+                        ? $t('agent-manager.configuration.readinessReasons.configuration_disabled')
+                        : !record.certificateAuthorityId
                           ? $t(
-                              'agent-manager.configuration.readinessReasons.configuration_disabled',
+                              'agent-manager.configuration.readinessReasons.certificate_authority_missing',
                             )
-                          : !record.certificateAuthorityId
-                            ? $t(
-                                'agent-manager.configuration.readinessReasons.certificate_authority_missing',
-                              )
-                            : undefined
-                      "
-                    >
-                      <span>
-                        <a-button
-                          v-access:code="'agent-manager:configuration:package'"
-                          :disabled="record.status !== 'enabled' || !record.certificateAuthorityId"
-                          size="small"
-                          type="link"
-                          @click="packageDialog?.open(record)"
-                        >
-                          {{ $t('agent-manager.configuration.downloadPackage') }}
-                        </a-button>
-                      </span>
-                    </a-tooltip>
-                  </a-space>
-                </template>
+                          : undefined
+                    "
+                  >
+                    <span>
+                      <a-button
+                        v-access:code="'agent-manager:configuration:package'"
+                        :disabled="record.status !== 'enabled' || !record.certificateAuthorityId"
+                        size="small"
+                        type="link"
+                        @click="packageDialog?.open(record)"
+                      >
+                        {{ $t('agent-manager.configuration.downloadPackage') }}
+                      </a-button>
+                    </span>
+                  </a-tooltip>
+                </a-space>
               </template>
-            </a-table>
-          </a-tab-pane>
+            </template>
+          </a-table>
+        </a-tab-pane>
 
-          <a-tab-pane v-if="canViewAuthorities" key="ca" :tab="$t('agent-manager.ca.tab')">
-            <a-alert
-              class="mb-4"
-              :message="$t('agent-manager.ca.securityWarning')"
-              show-icon
-              type="warning"
-            />
-            <ListPageToolbar class="mb-4">
-              <template #search>
-                <a-select
-                  v-model:value="authorityFilter.environmentId"
-                  :options="environmentOptions"
-                  :placeholder="$t('agent-manager.common.allEnvironments')"
-                  allow-clear
-                  style="width: 260px"
-                  @change="authorityEnvironmentChanged"
-                />
-              </template>
-              <template #actions>
-                <TableBatchActions
-                  allow-delete
-                  allow-disable
-                  :disable-disabled="
-                    !authorityBatchSelectedRows.every((record) => record.status !== 'revoked')
-                  "
-                  allow-enable
-                  :enable-disabled="
-                    !authorityBatchSelectedRows.every((record) => record.status !== 'revoked')
-                  "
-                  delete-access-code="agent-manager:ca:manage"
-                  :loading-action="authorityBatchLoadingAction"
-                  :selected-count="authorityBatchSelectedRowKeys.length"
-                  status-access-code="agent-manager:ca:manage"
-                  @clear="clearAuthorityBatchSelection"
-                  @delete="handleAuthorityBatchDelete"
-                  @disable="handleAuthorityBatchStatus(false)"
-                  @enable="handleAuthorityBatchStatus(true)"
-                />
-                <a-button
-                  v-access:code="'agent-manager:ca:manage'"
-                  type="primary"
-                  @click="authorityEditor?.open()"
-                >
-                  {{ $t('agent-manager.ca.add') }}
-                </a-button>
-              </template>
-            </ListPageToolbar>
-
-            <a-table
-              :columns="authorityColumns"
-              data-field-resource="agent-manager:ca"
-              :data-source="authorities"
-              :loading="loading"
-              :pagination="authorityPagination"
-              :scroll="{ x: 'max-content' }"
-              :row-selection="authorityBatchRowSelection"
-              row-key="id"
-              @change="authorityTableChange"
-            >
-              <template #bodyCell="{ column, record }">
-                <template v-if="column.dataIndex === 'name'">
-                  <div class="font-medium">{{ record.name }}</div>
-                  <div class="font-mono text-xs text-muted-foreground">
-                    {{ record.serialNumber }}
-                  </div>
-                </template>
-                <template v-else-if="column.dataIndex === 'fingerprint'">
-                  <span class="font-mono text-xs">{{ record.fingerprint }}</span>
-                </template>
-                <template v-else-if="column.dataIndex === 'validity'">
-                  <div>{{ record.notBefore }}</div>
-                  <div>{{ record.notAfter }}</div>
-                </template>
-                <template v-else-if="column.dataIndex === 'privateKeyConfigured'">
-                  <a-tag :color="record.privateKeyConfigured ? 'green' : 'red'">
-                    {{
-                      record.privateKeyConfigured
-                        ? $t('agent-manager.common.yes')
-                        : $t('agent-manager.common.no')
-                    }}
-                  </a-tag>
-                </template>
-                <template v-else-if="column.dataIndex === 'status'">
-                  <TableStatusSwitch
-                    v-if="record.status !== 'revoked'"
-                    v-access:code="'agent-manager:ca:manage'"
-                    :checked="record.status === 'enabled'"
-                    :request="(checked: boolean) => changeAuthorityStatus(record, checked)"
+        <a-tab-pane v-if="canViewAuthorities" key="ca" :tab="$t('agent-manager.ca.tab')">
+          <a-alert
+            class="mb-4"
+            :message="$t('agent-manager.ca.securityWarning')"
+            show-icon
+            type="warning"
+          />
+          <ListPageToolbar class="mb-4">
+            <template #search>
+              <a-form layout="inline" @submit.prevent="searchAuthorities">
+                <a-form-item :label="$t('agent-manager.common.environment')">
+                  <a-select
+                    v-model:value="authorityFilter.environmentId"
+                    :options="environmentOptions"
+                    :placeholder="$t('agent-manager.common.allEnvironments')"
+                    allow-clear
+                    style="width: 260px"
                   />
-                  <a-tag v-else color="red">
-                    {{ $t(`agent-manager.status.${record.status}`) }}
-                  </a-tag>
-                </template>
-                <template v-else-if="column.key === 'action'">
-                  <a-space :size="2">
-                    <a-button
-                      v-access:code="'agent-manager:ca:manage'"
-                      size="small"
-                      type="link"
-                      @click="authorityEditor?.open(record)"
-                    >
-                      {{ $t('agent-manager.common.edit') }}
-                    </a-button>
-                    <a-button
-                      v-access:code="'agent-manager:ca:manage'"
-                      danger
-                      size="small"
-                      type="link"
-                      @click="removeAuthority(record)"
-                    >
-                      {{ $t('agent-manager.common.delete') }}
-                    </a-button>
-                  </a-space>
-                </template>
-              </template>
-            </a-table>
-          </a-tab-pane>
+                </a-form-item>
+                <a-form-item>
+                  <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
+                  <a-button class="ml-2" @click="resetAuthorityFilter">
+                    {{ $t('common.reset') }}
+                  </a-button>
+                </a-form-item>
+              </a-form>
+            </template>
+            <template #actions>
+              <TableBatchActions
+                allow-delete
+                allow-disable
+                :disable-disabled="
+                  !authorityBatchSelectedRows.every((record) => record.status !== 'revoked')
+                "
+                allow-enable
+                :enable-disabled="
+                  !authorityBatchSelectedRows.every((record) => record.status !== 'revoked')
+                "
+                delete-access-code="agent-manager:ca:manage"
+                :loading-action="authorityBatchLoadingAction"
+                :selected-count="authorityBatchSelectedRowKeys.length"
+                status-access-code="agent-manager:ca:manage"
+                @clear="clearAuthorityBatchSelection"
+                @delete="handleAuthorityBatchDelete"
+                @disable="handleAuthorityBatchStatus(false)"
+                @enable="handleAuthorityBatchStatus(true)"
+              />
+              <a-button
+                v-access:code="'agent-manager:ca:manage'"
+                type="primary"
+                @click="authorityEditor?.open()"
+              >
+                {{ $t('agent-manager.ca.add') }}
+              </a-button>
+            </template>
+          </ListPageToolbar>
 
-          <a-tab-pane
-            v-if="canManageGatewayCertificate"
-            key="gateway-certificate"
-            :tab="$t('agent-manager.gatewayCertificate.tab')"
+          <a-table
+            :columns="authorityColumns"
+            data-field-resource="agent-manager:ca"
+            :data-source="authorities"
+            :loading="loading"
+            :pagination="authorityPagination"
+            :scroll="{ x: 'max-content' }"
+            :row-selection="authorityBatchRowSelection"
+            row-key="id"
+            @change="authorityTableChange"
           >
-            <GatewayCertificatePanel />
-          </a-tab-pane>
-        </a-tabs>
-      </a-card>
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.dataIndex === 'name'">
+                <div class="font-medium">{{ record.name }}</div>
+                <div class="font-mono text-xs text-muted-foreground">
+                  {{ record.serialNumber }}
+                </div>
+              </template>
+              <template v-else-if="column.dataIndex === 'fingerprint'">
+                <span class="font-mono text-xs">{{ record.fingerprint }}</span>
+              </template>
+              <template v-else-if="column.dataIndex === 'validity'">
+                <div>{{ record.notBefore }}</div>
+                <div>{{ record.notAfter }}</div>
+              </template>
+              <template v-else-if="column.dataIndex === 'privateKeyConfigured'">
+                <a-tag :color="record.privateKeyConfigured ? 'green' : 'red'">
+                  {{
+                    record.privateKeyConfigured
+                      ? $t('agent-manager.common.yes')
+                      : $t('agent-manager.common.no')
+                  }}
+                </a-tag>
+              </template>
+              <template v-else-if="column.dataIndex === 'status'">
+                <TableStatusSwitch
+                  v-if="record.status !== 'revoked'"
+                  v-access:code="'agent-manager:ca:manage'"
+                  :checked="record.status === 'enabled'"
+                  :request="(checked: boolean) => changeAuthorityStatus(record, checked)"
+                />
+                <a-tag v-else color="red">
+                  {{ $t(`agent-manager.status.${record.status}`) }}
+                </a-tag>
+              </template>
+              <template v-else-if="column.key === 'action'">
+                <a-space :size="2">
+                  <a-button
+                    v-access:code="'agent-manager:ca:manage'"
+                    size="small"
+                    type="link"
+                    @click="authorityEditor?.open(record)"
+                  >
+                    {{ $t('agent-manager.common.edit') }}
+                  </a-button>
+                  <a-button
+                    v-access:code="'agent-manager:ca:manage'"
+                    danger
+                    size="small"
+                    type="link"
+                    @click="removeAuthority(record)"
+                  >
+                    {{ $t('agent-manager.common.delete') }}
+                  </a-button>
+                </a-space>
+              </template>
+            </template>
+          </a-table>
+        </a-tab-pane>
+
+        <a-tab-pane
+          v-if="canManageGatewayCertificate"
+          key="gateway-certificate"
+          :tab="$t('agent-manager.gatewayCertificate.tab')"
+        >
+          <GatewayCertificatePanel />
+        </a-tab-pane>
+      </a-tabs>
 
       <ConfigurationEditor
         ref="configurationEditor"

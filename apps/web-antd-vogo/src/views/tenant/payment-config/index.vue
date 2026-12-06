@@ -8,6 +8,7 @@ import {
   getCommercePaymentConfigApi,
   saveCommercePaymentConfigApi,
 } from '#/api/platform/commerce';
+import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'TenantPaymentConfig' });
@@ -90,9 +91,8 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="p-4">
-    <div class="mb-4 flex items-center justify-between">
-      <div class="text-lg font-medium">{{ $t('tenant.paymentConfig.title') }}</div>
+  <BusinessDataView :title="$t('tenant.paymentConfig.title')" fill>
+    <template #extra>
       <a-button
         v-access:code="'tenant:commerce:config'"
         :loading="saving"
@@ -101,7 +101,7 @@ onMounted(() => {
       >
         {{ $t('tenant.paymentConfig.save') }}
       </a-button>
-    </div>
+    </template>
 
     <a-spin :spinning="loading">
       <a-tabs v-model:active-key="activeCode">
@@ -265,5 +265,5 @@ onMounted(() => {
         </template>
       </a-form>
     </a-spin>
-  </div>
+  </BusinessDataView>
 </template>

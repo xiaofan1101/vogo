@@ -613,7 +613,6 @@
     "cancelPaid": "This order has already been paid and was confirmed",
     "offlinePayment": "Offline payment instructions",
     "offlinePaymentEmpty": "The platform has not provided payment instructions yet. Please contact the platform administrator.",
-    "orders": "Orders",
     "orderNo": "Order No.",
     "orderType": "Type",
     "orderTypePlatform": "Created by platform",

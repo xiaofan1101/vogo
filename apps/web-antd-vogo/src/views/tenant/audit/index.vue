@@ -1,11 +1,8 @@
 <script lang="ts" setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 
-import { Page } from '@vben/common-ui';
-
-import { Button, Card, Form, Input, Space, Table, Tag } from 'ant-design-vue';
-
 import { getPlatformAuditListApi, type PlatformAuditApi } from '#/api/platform/audit';
+import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
 import { $t } from '#/locales';
 import { getInclusiveFilterRange } from '#/utils/list-filters';
@@ -88,73 +85,68 @@ onMounted(loadList);
 </script>
 
 <template>
-  <Page auto-content-height :title="$t('tenant.audit.title')">
-    <Card :bordered="false" class="mb-4" size="small">
-      <Form layout="inline">
-        <Form.Item :label="$t('tenant.audit.module')">
-          <Input v-model:value="filters.module" allow-clear placeholder="tenant" />
-        </Form.Item>
-        <Form.Item :label="$t('tenant.audit.action')">
-          <Input v-model:value="filters.action" allow-clear placeholder="edit" />
-        </Form.Item>
-        <Form.Item :label="$t('tenant.audit.target')">
-          <Input
+  <BusinessDataView :title="$t('tenant.audit.title')">
+    <template #search>
+      <a-form layout="inline" @submit.prevent="handleSearch">
+        <a-form-item :label="$t('tenant.audit.module')">
+          <a-input v-model:value="filters.module" allow-clear placeholder="tenant" />
+        </a-form-item>
+        <a-form-item :label="$t('tenant.audit.action')">
+          <a-input v-model:value="filters.action" allow-clear placeholder="edit" />
+        </a-form-item>
+        <a-form-item :label="$t('tenant.audit.target')">
+          <a-input
             v-model:value="filters.targetId"
             allow-clear
             :placeholder="$t('tenant.audit.targetPlaceholder')"
           />
-        </Form.Item>
-        <Form.Item label="TraceId">
-          <Input v-model:value="filters.traceId" allow-clear placeholder="traceId" />
-        </Form.Item>
-        <Form.Item :label="$t('tenant.common.time')">
+        </a-form-item>
+        <a-form-item label="TraceId">
+          <a-input v-model:value="filters.traceId" allow-clear placeholder="traceId" />
+        </a-form-item>
+        <a-form-item :label="$t('tenant.common.time')">
           <HistoryRangePicker v-model:value="range" />
-        </Form.Item>
-        <Form.Item>
-          <Space>
-            <Button type="primary" @click="handleSearch">{{ $t('tenant.common.query') }}</Button>
-            <Button @click="handleReset">{{ $t('tenant.common.reset') }}</Button>
-          </Space>
-        </Form.Item>
-      </Form>
-    </Card>
-
-    <Card :bordered="false" size="small">
-      <Table
-        :scroll="{ x: 'max-content' }"
-        :columns="columns"
-        :data-source="items"
-        :loading="loading"
-        :pagination="{
-          current: pagination.current,
-          pageSize: pagination.pageSize,
-          total,
-          showSizeChanger: true,
-        }"
-        row-key="id"
-        @change="
-          (p: any) => {
-            pagination.current = p.current || 1;
-            pagination.pageSize = p.pageSize || 10;
-            loadList();
-          }
-        "
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'action'">
-            <Tag color="blue">{{ record.action }}</Tag>
-          </template>
-          <template v-if="column.dataIndex === 'traceId'">
-            <span class="font-mono text-xs">{{ record.traceId || '-' }}</span>
-          </template>
-          <template v-if="column.key === 'action'">
-            <Button size="small" type="link" @click="handleDetail(record)">
-              {{ $t('tenant.audit.detail') }}
-            </Button>
-          </template>
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
+          <a-button class="ml-2" @click="handleReset">{{ $t('common.reset') }}</a-button>
+        </a-form-item>
+      </a-form>
+    </template>
+    <a-table
+      :scroll="{ x: 'max-content' }"
+      :columns="columns"
+      :data-source="items"
+      :loading="loading"
+      :pagination="{
+        current: pagination.current,
+        pageSize: pagination.pageSize,
+        total,
+        showSizeChanger: true,
+      }"
+      row-key="id"
+      @change="
+        (p: any) => {
+          pagination.current = p.current || 1;
+          pagination.pageSize = p.pageSize || 10;
+          loadList();
+        }
+      "
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.dataIndex === 'action'">
+          <a-tag color="blue">{{ record.action }}</a-tag>
         </template>
-      </Table>
-    </Card>
+        <template v-if="column.dataIndex === 'traceId'">
+          <span class="font-mono text-xs">{{ record.traceId || '-' }}</span>
+        </template>
+        <template v-if="column.key === 'action'">
+          <a-button size="small" type="link" @click="handleDetail(record)">
+            {{ $t('tenant.audit.detail') }}
+          </a-button>
+        </template>
+      </template>
+    </a-table>
 
     <a-modal
       v-model:open="detailOpen"
@@ -194,5 +186,5 @@ onMounted(loadList);
         </div>
       </div>
     </a-modal>
-  </Page>
+  </BusinessDataView>
 </template>

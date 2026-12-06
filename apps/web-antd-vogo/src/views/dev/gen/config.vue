@@ -16,6 +16,7 @@ import {
   syncGenColumnsApi,
 } from '#/api/dev/gen';
 import { getMenuListApi, type MenuApi } from '#/api/system/menu';
+import BusinessDataView from '#/components/business-data-view.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 
@@ -243,28 +244,21 @@ useFieldAccess('dev:gen');
 </script>
 
 <template>
-  <div class="p-4">
-    <!-- Top action bar -->
-    <a-card class="mb-4">
-      <div class="flex items-center justify-between">
-        <a-button @click="router.push('/dev/gen')">{{ $t('dev.texts.backToList') }}</a-button>
-        <a-space>
-          <a-button @click="handlePreview">{{ $t('dev.texts.previewCode') }}</a-button>
-          <a-button type="primary" @click="handleExecute">{{ $t('dev.texts.generate') }}</a-button>
-          <a-button @click="handleSave">{{ $t('dev.texts.saveConfigurationOnly') }}</a-button>
-        </a-space>
-      </div>
-    </a-card>
-
-    <!-- Tabs -->
-    <a-card>
-      <a-spin :spinning="loading">
-        <a-tabs v-model:active-key="activeTab">
-          <!-- Basic information -->
-          <a-tab-pane key="basic" :tab="$t('dev.texts.basicInformation')">
-            <a-form label-align="left" :label-col="{ flex: '92px' }" :wrapper-col="{ flex: '1' }">
-              <!-- Basic settings -->
-              <a-divider orientation="left">{{ $t('dev.texts.basicSettings') }}</a-divider>
+  <BusinessDataView fill :title="$t('navigation.GenConfig')">
+    <template #extra>
+      <a-button @click="router.push('/dev/gen')">{{ $t('dev.texts.backToList') }}</a-button>
+      <a-button @click="handlePreview">{{ $t('dev.texts.previewCode') }}</a-button>
+      <a-button @click="handleSave">{{ $t('dev.texts.saveConfigurationOnly') }}</a-button>
+      <a-button type="primary" @click="handleExecute">{{ $t('dev.texts.generate') }}</a-button>
+    </template>
+    <a-spin :spinning="loading">
+      <a-tabs v-model:active-key="activeTab">
+        <!-- Basic information -->
+        <a-tab-pane key="basic" :tab="$t('dev.texts.basicInformation')">
+          <a-form label-align="left" :label-col="{ flex: '92px' }" :wrapper-col="{ flex: '1' }">
+            <!-- Basic settings -->
+            <section>
+              <h2 class="mb-3 text-base font-semibold">{{ $t('dev.texts.basicSettings') }}</h2>
               <a-row :gutter="16">
                 <a-col :sm="6" :xs="12">
                   <a-form-item :label="$t('dev.texts.generationType')" data-field="genType">
@@ -287,42 +281,46 @@ useFieldAccess('dev:gen');
                   </a-form-item>
                 </a-col>
               </a-row>
+            </section>
 
-              <!-- Tree-table configuration, shown only for tree tables -->
-              <template v-if="formData.genType === 11">
-                <a-divider orientation="left">
-                  {{ $t('dev.texts.treeTableConfiguration') }}
-                </a-divider>
-                <a-row :gutter="16">
-                  <a-col :sm="6" :xs="12">
-                    <a-form-item :label="$t('dev.texts.treeTitleField')">
-                      <a-select
-                        v-model:value="formData.options.tree.titleColumn"
-                        :options="columnNameOptions"
-                        :placeholder="$t('dev.texts.select')"
-                      />
-                    </a-form-item>
-                  </a-col>
-                  <a-col :sm="6" :xs="12">
-                    <a-form-item :label="$t('dev.texts.treeTableStyle')">
-                      <a-radio-group v-model:value="formData.options.tree.styleType">
-                        <a-radio :value="1">{{ $t('dev.texts.standardTreeTable') }}</a-radio>
-                        <a-radio :value="2">{{ $t('dev.texts.optionStyleTreeTable') }}</a-radio>
-                      </a-radio-group>
-                    </a-form-item>
-                  </a-col>
-                </a-row>
-              </template>
+            <!-- Tree-table configuration, shown only for tree tables -->
+            <section v-if="formData.genType === 11" class="mt-6">
+              <h2 class="mb-3 text-base font-semibold">
+                {{ $t('dev.texts.treeTableConfiguration') }}
+              </h2>
+              <a-row :gutter="16">
+                <a-col :sm="6" :xs="12">
+                  <a-form-item :label="$t('dev.texts.treeTitleField')">
+                    <a-select
+                      v-model:value="formData.options.tree.titleColumn"
+                      :options="columnNameOptions"
+                      :placeholder="$t('dev.texts.select')"
+                    />
+                  </a-form-item>
+                </a-col>
+                <a-col :sm="6" :xs="12">
+                  <a-form-item :label="$t('dev.texts.treeTableStyle')">
+                    <a-radio-group v-model:value="formData.options.tree.styleType">
+                      <a-radio :value="1">{{ $t('dev.texts.standardTreeTable') }}</a-radio>
+                      <a-radio :value="2">{{ $t('dev.texts.optionStyleTreeTable') }}</a-radio>
+                    </a-radio-group>
+                  </a-form-item>
+                </a-col>
+              </a-row>
+            </section>
 
-              <!-- Advanced settings -->
-              <a-divider orientation="left">{{ $t('dev.texts.advancedSettings') }}</a-divider>
+            <!-- Advanced settings -->
+            <section class="mt-6">
+              <h2 class="mb-3 text-base font-semibold">{{ $t('dev.texts.advancedSettings') }}</h2>
               <a-checkbox-group
                 v-model:value="formData.options.autoOps"
                 :options="autoOpsOptions"
               />
+            </section>
 
-              <!-- Menu configuration -->
-              <a-divider orientation="left">{{ $t('dev.texts.menuConfiguration') }}</a-divider>
+            <!-- Menu configuration -->
+            <section class="mt-6">
+              <h2 class="mb-3 text-base font-semibold">{{ $t('dev.texts.menuConfiguration') }}</h2>
               <a-row :gutter="16">
                 <a-col :sm="6" :xs="12">
                   <a-form-item :label="$t('dev.texts.parentMenu')">
@@ -362,156 +360,156 @@ useFieldAccess('dev:gen');
                   </a-form-item>
                 </a-col>
               </a-row>
-            </a-form>
-          </a-tab-pane>
+            </section>
+          </a-form>
+        </a-tab-pane>
 
-          <!-- Main-table fields -->
-          <a-tab-pane key="columns" :tab="$t('dev.texts.mainTableFields')">
-            <div class="mb-4">
-              <a-space>
-                <a-button danger @click="handleSync(true)">
-                  {{ $t('dev.texts.resetFields') }}
-                </a-button>
-                <a-button @click="handleSync(false)">
-                  {{ $t('dev.texts.synchronizeFields') }}
-                </a-button>
-              </a-space>
-            </div>
-            <a-table
-              :columns="masterColumns"
-              :data-source="formData.masterColumns"
-              :pagination="false"
-              :scroll="{ x: 1800 }"
-              row-key="id"
-              size="small"
-            >
-              <!-- Custom grid-column header -->
-              <template #headerCell="{ column }">
-                <template v-if="column.key === 'formGridSpan'">
-                  <div style="display: flex; gap: 4px; align-items: center">
-                    <span>{{ $t('dev.texts.grid') }}</span>
-                    <a-select
-                      v-model:value="formData.options.presetStep.formGridCols"
-                      :options="gridColsOptions"
-                      size="small"
-                      style="width: 110px"
-                      @click.stop
-                    />
-                  </div>
-                </template>
+        <!-- Main-table fields -->
+        <a-tab-pane key="columns" :tab="$t('dev.texts.mainTableFields')">
+          <div class="mb-4">
+            <a-space>
+              <a-button danger @click="handleSync(true)">
+                {{ $t('dev.texts.resetFields') }}
+              </a-button>
+              <a-button @click="handleSync(false)">
+                {{ $t('dev.texts.synchronizeFields') }}
+              </a-button>
+            </a-space>
+          </div>
+          <a-table
+            :columns="masterColumns"
+            :data-source="formData.masterColumns"
+            :pagination="false"
+            :scroll="{ x: 1800 }"
+            row-key="id"
+            size="small"
+          >
+            <!-- Custom grid-column header -->
+            <template #headerCell="{ column }">
+              <template v-if="column.key === 'formGridSpan'">
+                <div style="display: flex; gap: 4px; align-items: center">
+                  <span>{{ $t('dev.texts.grid') }}</span>
+                  <a-select
+                    v-model:value="formData.options.presetStep.formGridCols"
+                    :options="gridColsOptions"
+                    size="small"
+                    style="width: 110px"
+                    @click.stop
+                  />
+                </div>
               </template>
-              <template #bodyCell="{ column, record }">
-                <!-- Read-only field name -->
-                <template v-if="column.dataIndex === 'name'">
-                  {{ record.name }}
-                </template>
-                <!-- Field description -->
-                <template v-else-if="column.dataIndex === 'dc'">
-                  <a-input v-model:value="record.dc" size="small" />
-                </template>
-                <!-- Editable -->
-                <template v-else-if="column.dataIndex === 'isEdit'">
-                  <a-checkbox v-model:checked="record.isEdit" />
-                </template>
-                <!-- Required -->
-                <template v-else-if="column.dataIndex === 'required'">
-                  <a-checkbox v-model:checked="record.required" />
-                </template>
-                <!-- Unique -->
-                <template v-else-if="column.dataIndex === 'unique'">
-                  <a-checkbox v-model:checked="record.unique" />
-                </template>
-                <!-- Form component -->
-                <template v-else-if="column.dataIndex === 'formMode'">
-                  <a-select
-                    v-model:value="record.formMode"
-                    :options="selects.formModes"
-                    size="small"
-                    style="width: 100%"
-                  />
-                </template>
-                <!-- Bound dictionary -->
-                <template v-else-if="column.dataIndex === 'dictType'">
-                  <a-select
-                    :value="
-                      record.dictType === 0 || record.dictType === '0' ? undefined : record.dictType
-                    "
-                    :options="dictTypeOptions"
-                    allow-clear
-                    placeholder=""
-                    size="small"
-                    style="width: 100%"
-                    @update:value="(val: any) => (record.dictType = val || '')"
-                  />
-                </template>
-                <!-- Validation rule -->
-                <template v-else-if="column.dataIndex === 'formRole'">
-                  <a-select
-                    v-model:value="record.formRole"
-                    :options="selects.formRoles"
-                    size="small"
-                    style="width: 100%"
-                  />
-                </template>
-                <!-- Form grid span -->
-                <template v-else-if="column.dataIndex === 'formGridSpan'">
-                  <a-select
-                    v-model:value="record.formGridSpan"
-                    :options="formGridSpanOptions"
-                    size="small"
-                    style="width: 100%"
-                  />
-                </template>
-                <!-- List visibility -->
-                <template v-else-if="column.dataIndex === 'isList'">
-                  <a-checkbox v-model:checked="record.isList" />
-                </template>
-                <!-- Export inclusion -->
-                <template v-else-if="column.dataIndex === 'isExport'">
-                  <a-checkbox v-model:checked="record.isExport" />
-                </template>
-                <!-- Sortable -->
-                <template v-else-if="column.dataIndex === 'isSort'">
-                  <a-checkbox v-model:checked="record.isSort" />
-                </template>
-                <!-- Query field -->
-                <template v-else-if="column.dataIndex === 'isQuery'">
-                  <a-checkbox v-model:checked="record.isQuery" />
-                </template>
-                <!-- Query condition -->
-                <template v-else-if="column.dataIndex === 'queryWhere'">
-                  <a-select
-                    v-model:value="record.queryWhere"
-                    :options="selects.queryWheres"
-                    size="small"
-                    style="width: 100%"
-                  />
-                </template>
-                <!-- Column alignment -->
-                <template v-else-if="column.dataIndex === 'align'">
-                  <a-select
-                    v-model:value="record.align"
-                    :options="selects.tableAligns"
-                    size="small"
-                    style="width: 100%"
-                  />
-                </template>
-                <!-- Column width -->
-                <template v-else-if="column.dataIndex === 'width'">
-                  <a-input-number
-                    v-model:value="record.width"
-                    :max="2000"
-                    :min="0"
-                    size="small"
-                    style="width: 100%"
-                  />
-                </template>
+            </template>
+            <template #bodyCell="{ column, record }">
+              <!-- Read-only field name -->
+              <template v-if="column.dataIndex === 'name'">
+                {{ record.name }}
               </template>
-            </a-table>
-          </a-tab-pane>
-        </a-tabs>
-      </a-spin>
-    </a-card>
+              <!-- Field description -->
+              <template v-else-if="column.dataIndex === 'dc'">
+                <a-input v-model:value="record.dc" size="small" />
+              </template>
+              <!-- Editable -->
+              <template v-else-if="column.dataIndex === 'isEdit'">
+                <a-checkbox v-model:checked="record.isEdit" />
+              </template>
+              <!-- Required -->
+              <template v-else-if="column.dataIndex === 'required'">
+                <a-checkbox v-model:checked="record.required" />
+              </template>
+              <!-- Unique -->
+              <template v-else-if="column.dataIndex === 'unique'">
+                <a-checkbox v-model:checked="record.unique" />
+              </template>
+              <!-- Form component -->
+              <template v-else-if="column.dataIndex === 'formMode'">
+                <a-select
+                  v-model:value="record.formMode"
+                  :options="selects.formModes"
+                  size="small"
+                  style="width: 100%"
+                />
+              </template>
+              <!-- Bound dictionary -->
+              <template v-else-if="column.dataIndex === 'dictType'">
+                <a-select
+                  :value="
+                    record.dictType === 0 || record.dictType === '0' ? undefined : record.dictType
+                  "
+                  :options="dictTypeOptions"
+                  allow-clear
+                  placeholder=""
+                  size="small"
+                  style="width: 100%"
+                  @update:value="(val: any) => (record.dictType = val || '')"
+                />
+              </template>
+              <!-- Validation rule -->
+              <template v-else-if="column.dataIndex === 'formRole'">
+                <a-select
+                  v-model:value="record.formRole"
+                  :options="selects.formRoles"
+                  size="small"
+                  style="width: 100%"
+                />
+              </template>
+              <!-- Form grid span -->
+              <template v-else-if="column.dataIndex === 'formGridSpan'">
+                <a-select
+                  v-model:value="record.formGridSpan"
+                  :options="formGridSpanOptions"
+                  size="small"
+                  style="width: 100%"
+                />
+              </template>
+              <!-- List visibility -->
+              <template v-else-if="column.dataIndex === 'isList'">
+                <a-checkbox v-model:checked="record.isList" />
+              </template>
+              <!-- Export inclusion -->
+              <template v-else-if="column.dataIndex === 'isExport'">
+                <a-checkbox v-model:checked="record.isExport" />
+              </template>
+              <!-- Sortable -->
+              <template v-else-if="column.dataIndex === 'isSort'">
+                <a-checkbox v-model:checked="record.isSort" />
+              </template>
+              <!-- Query field -->
+              <template v-else-if="column.dataIndex === 'isQuery'">
+                <a-checkbox v-model:checked="record.isQuery" />
+              </template>
+              <!-- Query condition -->
+              <template v-else-if="column.dataIndex === 'queryWhere'">
+                <a-select
+                  v-model:value="record.queryWhere"
+                  :options="selects.queryWheres"
+                  size="small"
+                  style="width: 100%"
+                />
+              </template>
+              <!-- Column alignment -->
+              <template v-else-if="column.dataIndex === 'align'">
+                <a-select
+                  v-model:value="record.align"
+                  :options="selects.tableAligns"
+                  size="small"
+                  style="width: 100%"
+                />
+              </template>
+              <!-- Column width -->
+              <template v-else-if="column.dataIndex === 'width'">
+                <a-input-number
+                  v-model:value="record.width"
+                  :max="2000"
+                  :min="0"
+                  size="small"
+                  style="width: 100%"
+                />
+              </template>
+            </template>
+          </a-table>
+        </a-tab-pane>
+      </a-tabs>
+    </a-spin>
 
     <!-- Code preview modal -->
     <a-modal
@@ -529,5 +527,5 @@ useFieldAccess('dev:gen');
         </a-tab-pane>
       </a-tabs>
     </a-modal>
-  </div>
+  </BusinessDataView>
 </template>

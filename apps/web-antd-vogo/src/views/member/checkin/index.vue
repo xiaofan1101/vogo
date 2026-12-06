@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { getMemberCheckinListApi, type MemberApi } from '#/api/member/member';
+import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import { $t } from '#/locales';
@@ -52,53 +53,55 @@ async function loadData() {
   }
 }
 
+function handleSearch() {
+  pagination.current = 1;
+  void loadData();
+}
+
+function handleReset() {
+  search.memberId = '';
+  dateRange.value = undefined;
+  resetListFilters(extraFilters);
+  handleSearch();
+}
+
 onMounted(loadData);
 </script>
 
 <template>
-  <div v-access:code="'member:checkin:list'" class="p-4">
-    <a-card :title="$t('operations.member.checkinTitle')">
-      <a-space class="mb-4" wrap>
-        <a-input
-          v-model:value="search.memberId"
-          :placeholder="$t('operations.member.memberId')"
-          allow-clear
-        />
-        <HistoryRangePicker
-          v-model:value="dateRange"
-          :aria-label="$t('operations.member.checkinAt')"
-        />
-        <ListMoreFilters
-          v-model="extraFilters"
-          :fields="completeFilterFields"
-          @search="
-            pagination.current = 1;
-            loadData();
-          "
-        />
-        <a-button
-          @click="
-            search.memberId = '';
-            dateRange = undefined;
-            resetListFilters(extraFilters);
-            pagination.current = 1;
-            loadData();
-          "
-        >
-          {{ $t('common.reset') }}
-        </a-button>
-        <a-button
-          @click="
-            pagination.current = 1;
-            loadData();
-          "
-        >
-          {{ $t('operations.common.search') }}
-        </a-button>
-        <a-button :loading="loading" @click="loadData">
-          {{ $t('operations.common.refresh') }}
-        </a-button>
-      </a-space>
+  <div v-access:code="'member:checkin:list'">
+    <BusinessDataView :title="$t('operations.member.checkinTitle')">
+      <template #search>
+        <a-form layout="inline" @submit.prevent="handleSearch">
+          <a-form-item :label="$t('operations.member.memberId')">
+            <a-input
+              v-model:value="search.memberId"
+              :placeholder="$t('operations.member.memberId')"
+              allow-clear
+            />
+          </a-form-item>
+          <a-form-item :label="$t('operations.member.checkinAt')">
+            <HistoryRangePicker
+              v-model:value="dateRange"
+              :aria-label="$t('operations.member.checkinAt')"
+            />
+          </a-form-item>
+          <a-form-item>
+            <ListMoreFilters
+              v-model="extraFilters"
+              :fields="completeFilterFields"
+              @search="handleSearch"
+            />
+          </a-form-item>
+          <a-form-item>
+            <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
+            <a-button class="ml-2" @click="handleReset">{{ $t('common.reset') }}</a-button>
+          </a-form-item>
+        </a-form>
+      </template>
+      <template #actions>
+        <a-button :loading="loading" @click="loadData">{{ $t('common.refresh') }}</a-button>
+      </template>
       <a-table
         :scroll="{ x: 'max-content' }"
         :columns="columns"
@@ -120,6 +123,6 @@ onMounted(loadData);
           </template>
         </template>
       </a-table>
-    </a-card>
+    </BusinessDataView>
   </div>
 </template>

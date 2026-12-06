@@ -32,6 +32,7 @@ const state = vi.hoisted(() => ({
       this.userInfo = info;
     },
   },
+  events: [] as string[],
   loadCodes: vi.fn(),
   menus: [] as MenuRecordRaw[],
   routes: [] as RouteRecordRaw[],
@@ -48,7 +49,12 @@ vi.mock('@vben/stores', () => ({
   useUserStore: () => state.user,
 }));
 vi.mock('@vben/utils', () => ({ startProgress: vi.fn(), stopProgress: vi.fn() }));
-vi.mock('#/composables/account-preferences', () => ({ loadAccountPreferences: vi.fn() }));
+vi.mock('#/composables/account-preferences', () => ({
+  loadAccountPreferences: async () => {
+    await Promise.resolve();
+    state.events.push('account preferences');
+  },
+}));
 vi.mock('#/router/routes', () => ({
   accessRoutes: [],
   coreRouteNames: ['Root', 'Login'],
@@ -59,6 +65,7 @@ vi.mock('#/store', () => ({
 }));
 vi.mock('../access', () => ({
   generateAccess: async ({ router }: { router: ReturnType<typeof createRouter> }) => {
+    state.events.push('menus');
     state.routes.forEach((route) => router.addRoute('Root', route));
     return { accessibleMenus: state.menus, accessibleRoutes: state.routes };
   },
@@ -88,6 +95,7 @@ function routerForLogin() {
 }
 
 beforeEach(() => {
+  state.events = [];
   state.access.accessToken = '';
   state.access.accessCodes = [];
   state.loadCodes.mockReset().mockResolvedValue(['notification:template:manage']);
@@ -118,6 +126,15 @@ beforeEach(() => {
 });
 
 describe('login landing with backend menu permissions', () => {
+  it("applies the account's preferences, language included, before fetching the menus", async () => {
+    const router = routerForLogin();
+    await router.push('/auth/login');
+    state.access.accessToken = 'fixture';
+    await router.push('/analytics');
+
+    expect(state.events).toEqual(['account preferences', 'menus']);
+  });
+
   it('lands a flow-only account on its first authorized page instead of analytics 404', async () => {
     const router = routerForLogin();
     await router.push('/auth/login');

@@ -26,14 +26,14 @@ const menuTitles: Record<string, string> = JSON.parse(
   readFileSync('apps/server/internal/i18n/locales/zh-CN/menu.json', 'utf8'),
 );
 const menus = Object.entries(menuTitles)
-  .filter(([key]) => key.startsWith('menu.titles.'))
+  .filter(([key]) => key.startsWith('menu.seed.'))
   .map(
     ([key, title], index) =>
       ({
         assignable: true,
         authCode: '',
         id: String(index + 1),
-        name: key.slice('menu.titles.'.length),
+        name: key.slice('menu.seed.'.length),
         path: '',
         pid: '0',
         readOnly: false,

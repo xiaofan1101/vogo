@@ -4,6 +4,8 @@ import type { App } from 'vue';
 
 import type { LocaleSetupOptions } from '@vben/locales';
 
+import type { MenuTitleSource } from '#/router/menu-titles';
+
 import {
   $t,
   $te,
@@ -18,15 +20,29 @@ import { preferences, preferencesManager, updatePreferences } from '@vben/prefer
 
 import dayjs from 'dayjs';
 
+import { createMenuTitleAdapter } from './menu-title-adapter';
+
 const { adapter: ui, locale: antdLocale } = createUiLocale<Locale>();
 
+let menuTitleSource: MenuTitleSource | undefined;
+
+/** 登录后才有菜单；路由建好后由 bootstrap 登记，切换语言时用它按新语言取内置菜单标题。 */
+export function registerMenuTitleSource(source: MenuTitleSource): void {
+  menuTitleSource = source;
+}
+
+const menuTitleAdapter = createMenuTitleAdapter(() => menuTitleSource);
+/** 菜单标题不是静态资源，各语言共用一个占位加载函数，实际按语言取在 menuTitleAdapter 里。 */
+const noMenuTitleResource = async () => null;
+
 /**
- * 应用语言包与第三方组件库（antd、dayjs、vxe-table）的语言资源。
+ * 应用语言包、第三方组件库（antd、dayjs、vxe-table）的语言资源和后端返回的内置菜单标题。
  * 切换语言时由 @vben/locales 统一加载、整体生效，失败时整体回滚。
  */
 const localeConfig = defineLocaleConfig({
   adapters: {
     dayjs: createDayjsLocale(dayjs.locale),
+    menuTitles: menuTitleAdapter,
     ui,
     vxe: vxeLocaleAdapter,
   },
@@ -35,6 +51,7 @@ const localeConfig = defineLocaleConfig({
       label: '简体中文',
       resources: {
         dayjs: () => import('dayjs/locale/zh-cn'),
+        menuTitles: noMenuTitleResource,
         ui: () => import('ant-design-vue/es/locale/zh_CN'),
         vxe: vxeLocales['zh-CN'],
       },
@@ -43,6 +60,7 @@ const localeConfig = defineLocaleConfig({
       label: 'English',
       resources: {
         dayjs: () => import('dayjs/locale/en'),
+        menuTitles: noMenuTitleResource,
         ui: () => import('ant-design-vue/es/locale/en_US'),
         vxe: vxeLocales['en-US'],
       },

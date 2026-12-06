@@ -53,6 +53,17 @@ export function timezoneOptions(at: Date = new Date()): TimezoneOption[] {
     .map(({ label, value }) => ({ label, value }));
 }
 
+/** 浏览器能否按这个 IANA 时区名计算时间；不认识的名字（拼错、已废弃）返回 false。 */
+export function isSupportedTimezone(value: string): boolean {
+  if (!value) return false;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** 已保存的时区不在列表里（如旧别名）时补到末尾，避免下拉框只显示空白；在列表里时原样返回。 */
 export function withTimezone(
   options: TimezoneOption[],

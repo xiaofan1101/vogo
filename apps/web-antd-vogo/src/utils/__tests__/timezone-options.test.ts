@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { matchesTimezone, timezoneOptions, withTimezone } from '#/utils/timezone-options';
+import {
+  isSupportedTimezone,
+  matchesTimezone,
+  timezoneOptions,
+  withTimezone,
+} from '#/utils/timezone-options';
 
 // 固定时刻，避免夏令时让偏移随测试日期变化。
 const WINTER = new Date('2026-01-15T00:00:00Z');
@@ -43,5 +48,12 @@ describe('system timezone options', () => {
     expect(matchesTimezone('+08', shanghai)).toBe(true);
     expect(matchesTimezone('tokyo', shanghai)).toBe(false);
     expect(matchesTimezone('tokyo')).toBe(false);
+  });
+
+  it('accepts only timezones the browser can compute', () => {
+    expect(isSupportedTimezone('Asia/Shanghai')).toBe(true);
+    expect(isSupportedTimezone('UTC')).toBe(true);
+    expect(isSupportedTimezone('Mars/Olympus')).toBe(false);
+    expect(isSupportedTimezone('')).toBe(false);
   });
 });

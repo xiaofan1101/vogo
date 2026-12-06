@@ -3,21 +3,22 @@ import { createApp, watchEffect } from 'vue';
 import { registerAccessDirective } from '@vben/access';
 import { registerLoadingDirective } from '@vben/common-ui/es/loading';
 import { preferences } from '@vben/preferences';
-import { initStores, setTimezoneHandler } from '@vben/stores';
+import { initStores } from '@vben/stores';
 import '@vben/styles';
 import '@vben/styles/antd';
 
 import { useTitle } from '@vueuse/core';
 import Antd from 'ant-design-vue';
 
-import { $t, setupI18n } from '#/locales';
-import { timezoneOptions } from '#/utils/timezone-options';
+import { $t, registerMenuTitleSource, setupI18n } from '#/locales';
 
 import { initComponentAdapter } from './adapter/component';
 import { initSetupVbenForm } from './adapter/form';
 import App from './app.vue';
 import { registerFieldAwareControls } from './components/field-aware-controls';
+import { setupAccountTimezone } from './composables/account-timezone';
 import { router } from './router';
+import { createMenuTitleSource } from './router/menu-titles';
 import { syncAccessAcrossTabs } from './store/cross-tab-session';
 
 async function bootstrap(namespace: string) {
@@ -53,8 +54,8 @@ async function bootstrap(namespace: string) {
 
   // 配置 pinia-tore
   await initStores(app, { namespace });
-  // 页头「设置时区」弹窗列出浏览器支持的全部时区，与系统设置里的时区下拉框用同一份列表。
-  setTimezoneHandler({ getTimezoneOptions: async () => timezoneOptions() });
+  // 时区随偏好设置保存到账号，选项为浏览器支持的全部时区。
+  setupAccountTimezone();
   // 其他标签页退出、换账号或锁屏时本页跟随。
   syncAccessAcrossTabs(namespace);
 
@@ -67,6 +68,8 @@ async function bootstrap(namespace: string) {
 
   // 配置路由及路由守卫
   app.use(router);
+  // 切换语言时，内置菜单标题按新语言重新取。
+  registerMenuTitleSource(createMenuTitleSource(router));
 
   // 配置Motion插件
   const { MotionPlugin } = await import('@vben/plugins/motion');

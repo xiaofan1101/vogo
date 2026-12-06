@@ -11,6 +11,8 @@ export const overridesPreferences = defineOverridesPreferences({
     // 默认头像和 logo 用本地资源（public 目录，随部署路径前缀），不从第三方 CDN 加载。
     defaultAvatar: `${import.meta.env.BASE_URL}avatar.svg`,
     name: import.meta.env.VITE_APP_TITLE,
+    // 账号没选过时区时跟随本机时区；选过的时区随偏好设置保存到账号（见 composables/account-timezone.ts）。
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   },
   // 登录页版权栏的内置值；读到租户品牌后由 applyTenantBrand 换成租户的版权所有方和备案号。
   copyright: {

@@ -141,8 +141,9 @@ function setupAccessGuard(router: Router) {
       getAccessCodesApi(),
     ]);
     accessStore.setAccessCodes(accessCodes);
-    // 按用户所在租户应用品牌，再应用账号的偏好设置，不阻塞进入页面。
-    void loadAccountPreferences(userInfo.tenantId);
+    // 按用户所在租户应用品牌，再应用账号的偏好设置。要等它完成再取菜单：
+    // 内置菜单标题由后端按请求语言返回，账号存的语言与登录页不同时，菜单要按账号的语言取。
+    await loadAccountPreferences(userInfo.tenantId);
     const userRoles = userInfo.roles ?? [];
 
     // 生成菜单和路由

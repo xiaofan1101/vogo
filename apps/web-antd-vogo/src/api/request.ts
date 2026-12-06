@@ -116,7 +116,8 @@ function createRequestClient(baseURL: string, options?: RequestClientOptions) {
       const accessStore = useAccessStore();
 
       config.headers.Authorization = formatToken(accessStore.accessToken);
-      config.headers['Accept-Language'] = preferences.app.locale;
+      // 调用方指定了语言（如切换语言时按目标语言取菜单）就用指定的。
+      config.headers['Accept-Language'] ||= preferences.app.locale;
       // 设备标识只用于识别新设备登录（异常登录提醒）。
       const deviceId = getDeviceId();
       if (deviceId) config.headers['X-Device-Id'] = deviceId;

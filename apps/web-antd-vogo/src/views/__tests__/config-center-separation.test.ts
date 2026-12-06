@@ -65,7 +65,7 @@ describe('config menu separation', () => {
     expect(sharedSql).toContain('tenant_isolation_config_app');
     expect(sharedSql).not.toContain("'/system/app-config'");
     expect(sharedSql).not.toContain("'system:app-config:list'");
-    expect(sharedSql).toContain("'ConfigCenter', '配置中心', '/config-center'");
+    expect(sharedSql).toContain("'ConfigCenter', 'menu.seed.ConfigCenter', '/config-center'");
     expect(sharedSql).toContain("'/config-center/config'");
     expect(sharedSql).toContain("'config-center:app:list'");
     expect(sharedSql).not.toContain('病毒扫描');

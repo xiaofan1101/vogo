@@ -86,6 +86,16 @@ describe('account preferences', () => {
     expect(mocks.save).toHaveBeenCalledWith({ tabbar: { enable: false, showIcon: false } });
   });
 
+  it('saves the chosen timezone to the account with the other preferences', async () => {
+    accountHas(null);
+    await loadAccountPreferences('nova');
+
+    updatePreferences({ app: { timezone: 'Asia/Tokyo' } });
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS);
+
+    expect(mocks.save).toHaveBeenCalledWith({ app: { timezone: 'Asia/Tokyo' } });
+  });
+
   it("uses the tenant's default appearance until the account picks its own", async () => {
     mocks.appearance = 'dark';
     accountHas(null);

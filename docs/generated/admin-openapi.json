@@ -12519,6 +12519,372 @@
         },
         "type": "object"
       },
+      "admin.monitor.LogForwardBacklogItem": {
+        "properties": {
+          "capped": {
+            "description": "超过统计上限（1 万条）",
+            "type": "boolean"
+          },
+          "count": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "logType": {
+            "type": "string"
+          },
+          "tenantId": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.monitor.LogForwardBacklogReq": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "admin.monitor.LogForwardBacklogRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/admin.monitor.LogForwardBacklogItem"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "admin.monitor.LogForwardDeleteReq": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "admin.monitor.LogForwardDeleteRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.monitor.LogForwardListReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.monitor.LogForwardListRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/admin.monitor.LogForwardTargetItem"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "admin.monitor.LogForwardNoticeItem": {
+        "properties": {
+          "kind": {
+            "description": "通知事件：started 开始外发、disabled 停用、deleted 删除",
+            "type": "string"
+          },
+          "sentAt": {
+            "type": "string"
+          },
+          "tenantId": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.monitor.LogForwardNoticesReq": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "admin.monitor.LogForwardNoticesRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/admin.monitor.LogForwardNoticeItem"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "admin.monitor.LogForwardResendReq": {
+        "properties": {
+          "from": {
+            "description": "开始时间，RFC3339（带时区）",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "logTypes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 32,
+            "type": "array"
+          }
+        },
+        "required": [
+          "from",
+          "id"
+        ],
+        "type": "object"
+      },
+      "admin.monitor.LogForwardResendRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.monitor.LogForwardSaveReq": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "includeBodies": {
+            "type": "boolean"
+          },
+          "keepSecret": {
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "kafka",
+              "elasticsearch",
+              "splunk",
+              "http"
+            ],
+            "type": "string"
+          },
+          "logTypes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 32,
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "scopeTenantIds": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 32,
+            "type": "array"
+          },
+          "secret": {
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/admin.monitor.LogForwardSettings"
+          },
+          "tenantScope": {
+            "description": "平台目标的租户范围：platform、all、include、exclude；租户目标忽略",
+            "maxLength": 16,
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "logTypes",
+          "name"
+        ],
+        "type": "object"
+      },
+      "admin.monitor.LogForwardSaveRes": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.monitor.LogForwardSettings": {
+        "properties": {
+          "authMode": {
+            "description": "Elasticsearch 认证方式：none、apikey、basic",
+            "maxLength": 16,
+            "type": "string"
+          },
+          "brokers": {
+            "description": "Kafka 地址（host:port）",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 255,
+            "type": "array"
+          },
+          "headerName": {
+            "description": "通用 HTTP 带认证值的请求头名",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "index": {
+            "description": "Elasticsearch 索引名（可含 {yyyy.MM.dd}）或 Splunk index",
+            "maxLength": 128,
+            "type": "string"
+          },
+          "saslMechanism": {
+            "description": "Kafka 认证方式：空、PLAIN、SCRAM-SHA-256、SCRAM-SHA-512",
+            "maxLength": 16,
+            "type": "string"
+          },
+          "sourceType": {
+            "description": "Splunk sourcetype",
+            "maxLength": 128,
+            "type": "string"
+          },
+          "tls": {
+            "description": "Kafka 是否用 TLS",
+            "type": "boolean"
+          },
+          "topic": {
+            "description": "Kafka topic",
+            "maxLength": 249,
+            "type": "string"
+          },
+          "url": {
+            "description": "Elasticsearch、Splunk HEC 或通用 HTTP 的地址",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "username": {
+            "description": "Kafka SASL 或 Elasticsearch basic 认证的用户名",
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.monitor.LogForwardStatusReq": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "admin.monitor.LogForwardStatusRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.monitor.LogForwardTargetItem": {
+        "properties": {
+          "createdAt": {
+            "type": "string"
+          },
+          "effectiveFrom": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "includeBodies": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "lastError": {
+            "type": "string"
+          },
+          "lastErrorAt": {
+            "type": "string"
+          },
+          "lastSuccessAt": {
+            "type": "string"
+          },
+          "logTypes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "revision": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "runtimeDropped": {
+            "description": "各节点无法补发而丢弃的服务运行日志行数",
+            "format": "int64",
+            "type": "integer"
+          },
+          "scopeTenantIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "secretSet": {
+            "type": "boolean"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/admin.monitor.LogForwardSettings"
+          },
+          "tenantScope": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.monitor.LogForwardTestReq": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "admin.monitor.LogForwardTestRes": {
+        "properties": {},
+        "type": "object"
+      },
       "admin.monitor.LoginLogCleanReq": {
         "properties": {},
         "type": "object"
@@ -45834,6 +46200,724 @@
         "x-permission": "exempt",
         "x-request-type": "LockScreenPreferencesSaveReq",
         "x-response-type": "LockScreenPreferencesSaveRes"
+      }
+    },
+    "/api/v1/admin/log-forward/backlog": {
+      "get": {
+        "operationId": "LogForwardBacklog",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.monitor.LogForwardBacklogRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "获取日志外发积压",
+        "tags": [
+          "日志外发"
+        ],
+        "x-permission": "monitor:log-forward:list",
+        "x-request-type": "LogForwardBacklogReq",
+        "x-response-type": "LogForwardBacklogRes"
+      }
+    },
+    "/api/v1/admin/log-forward/delete": {
+      "post": {
+        "operationId": "LogForwardDelete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.monitor.LogForwardDeleteReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.monitor.LogForwardDeleteRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "删除日志外发目标",
+        "tags": [
+          "日志外发"
+        ],
+        "x-permission": "monitor:log-forward:manage",
+        "x-request-type": "LogForwardDeleteReq",
+        "x-response-type": "LogForwardDeleteRes"
+      }
+    },
+    "/api/v1/admin/log-forward/list": {
+      "get": {
+        "operationId": "LogForwardList",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.monitor.LogForwardListRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "获取日志外发目标列表",
+        "tags": [
+          "日志外发"
+        ],
+        "x-permission": "monitor:log-forward:list",
+        "x-request-type": "LogForwardListReq",
+        "x-response-type": "LogForwardListRes"
+      }
+    },
+    "/api/v1/admin/log-forward/notices": {
+      "get": {
+        "operationId": "LogForwardNotices",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.monitor.LogForwardNoticesRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "获取已通知的租户",
+        "tags": [
+          "日志外发"
+        ],
+        "x-permission": "monitor:log-forward:list",
+        "x-request-type": "LogForwardNoticesReq",
+        "x-response-type": "LogForwardNoticesRes"
+      }
+    },
+    "/api/v1/admin/log-forward/resend": {
+      "post": {
+        "operationId": "LogForwardResend",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.monitor.LogForwardResendReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.monitor.LogForwardResendRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "从指定时间重新发送日志",
+        "tags": [
+          "日志外发"
+        ],
+        "x-permission": "monitor:log-forward:manage",
+        "x-request-type": "LogForwardResendReq",
+        "x-response-type": "LogForwardResendRes"
+      }
+    },
+    "/api/v1/admin/log-forward/save": {
+      "post": {
+        "operationId": "LogForwardSave",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.monitor.LogForwardSaveReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.monitor.LogForwardSaveRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "保存日志外发目标",
+        "tags": [
+          "日志外发"
+        ],
+        "x-permission": "monitor:log-forward:manage",
+        "x-request-type": "LogForwardSaveReq",
+        "x-response-type": "LogForwardSaveRes"
+      }
+    },
+    "/api/v1/admin/log-forward/status": {
+      "post": {
+        "operationId": "LogForwardStatus",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.monitor.LogForwardStatusReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.monitor.LogForwardStatusRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "启用或停用日志外发目标",
+        "tags": [
+          "日志外发"
+        ],
+        "x-permission": "monitor:log-forward:manage",
+        "x-request-type": "LogForwardStatusReq",
+        "x-response-type": "LogForwardStatusRes"
+      }
+    },
+    "/api/v1/admin/log-forward/test": {
+      "post": {
+        "operationId": "LogForwardTest",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.monitor.LogForwardTestReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.monitor.LogForwardTestRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "测试日志外发目标",
+        "tags": [
+          "日志外发"
+        ],
+        "x-permission": "monitor:log-forward:manage",
+        "x-request-type": "LogForwardTestReq",
+        "x-response-type": "LogForwardTestRes"
       }
     },
     "/api/v1/admin/login-log/clean": {

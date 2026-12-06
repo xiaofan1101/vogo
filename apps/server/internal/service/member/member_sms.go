@@ -16,6 +16,7 @@ import (
 	"vogo/internal/dbmodel"
 	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
+	"vogo/internal/logforward"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -268,9 +269,10 @@ func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, 
 	}
 	publicError := smsservice.SmsPublicMessage(sendErr)
 	finishErr := withMemberAuthTenant(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
-		if err := dbmodel.RequireOne(dao.SmsSendLog.Ctx(ctx).TX(tx).Where(do.SmsSendLog{TenantId: tenant, Id: logID, Status: "sending"}).Data(do.SmsSendLog{Status: status, ProviderMessageId: messageID, Error: publicError.Key, TextParams: i18n.ParamsJSON(publicError.Params)}).Update()); err != nil {
+		if err := dbmodel.RequireOne(dao.SmsSendLog.Ctx(ctx).TX(tx).Where(do.SmsSendLog{TenantId: tenant, Id: logID, Status: "sending"}).Data(do.SmsSendLog{Status: status, ProviderMessageId: messageID, Error: publicError.Key, TextParams: i18n.ParamsJSON(publicError.Params), FinishedAt: gtime.Now()}).Update()); err != nil {
 			return err
 		}
+		logforward.MarkNew(ctx, tenant, logforward.SMS)
 		data := do.TenantMemberSmsChallenge{DeliveryStatus: status}
 		if status == "failed" {
 			data.Status = "failed"

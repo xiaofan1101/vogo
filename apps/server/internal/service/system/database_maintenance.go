@@ -360,7 +360,7 @@ func buildSmsRecoverySQL() string {
 			 LIMIT $3
 		)
 		UPDATE sms_send_log target
-		   SET status='unknown',error=$4,text_params='{}'
+		   SET status='unknown',error=$4,text_params='{}',finished_at=NOW()
 		  FROM victims
 		 WHERE target.tenant_id=$1 AND target.id=victims.id AND target.status='sending'
 	`

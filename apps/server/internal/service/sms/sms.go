@@ -27,6 +27,7 @@ import (
 	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/listfilter"
+	"vogo/internal/logforward"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -384,7 +385,7 @@ func (s *sSMS) SendForNotification(ctx context.Context, input *model.SmsSendInpu
 				existing.CreatedAt.Before(gtime.New(time.Now().Add(-SmsSendingRecoveryAge))) {
 				result, updateErr := dao.SmsSendLog.Ctx(ctx).TX(tx).
 					Where(do.SmsSendLog{Id: existing.Id, TenantId: tenantID, RequestId: requestID, Status: "sending"}).
-					Data(do.SmsSendLog{Status: "unknown", Error: "sms.send_result_timeout_unconfirmed", TextParams: i18n.ParamsJSON(nil)}).Update()
+					Data(do.SmsSendLog{Status: "unknown", Error: "sms.send_result_timeout_unconfirmed", TextParams: i18n.ParamsJSON(nil), FinishedAt: gtime.Now()}).Update()
 				if updateErr != nil {
 					return updateErr
 				}
@@ -491,7 +492,7 @@ func (s *sSMS) SendForNotification(ctx context.Context, input *model.SmsSendInpu
 	finishCtx, cancelFinish := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancelFinish()
 	finishErr := tenancy.Service().WithTenantContext(finishCtx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		data := do.SmsSendLog{Status: status, ProviderMessageId: messageID, Error: publicError.Key, TextParams: i18n.ParamsJSON(publicError.Params)}
+		data := do.SmsSendLog{Status: status, ProviderMessageId: messageID, Error: publicError.Key, TextParams: i18n.ParamsJSON(publicError.Params), FinishedAt: gtime.Now()}
 		if status == "sent" {
 			data.SentAt = gtime.Now()
 		}
@@ -501,7 +502,11 @@ func (s *sSMS) SendForNotification(ctx context.Context, input *model.SmsSendInpu
 		if err != nil {
 			return err
 		}
-		return dbmodel.RequireSingleRow(result, "sms.send_status_changed")
+		if err := dbmodel.RequireSingleRow(result, "sms.send_status_changed"); err != nil {
+			return err
+		}
+		logforward.MarkNew(ctx, tenantID, logforward.SMS)
+		return nil
 	})
 	if finishErr != nil {
 		return nil, finishErr

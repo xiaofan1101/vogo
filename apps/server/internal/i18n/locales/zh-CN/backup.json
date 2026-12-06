@@ -128,5 +128,6 @@
   "backup.tenant_metadata_missing": "备份缺少租户元数据",
   "backup.tenant_mismatch": "备份租户与来源租户不一致",
   "backup.tenant_purging": "租户正在执行到期清理，不能并发恢复",
-  "backup.type_too_long": "备份类型不能超过16个字符"
+  "backup.type_too_long": "备份类型不能超过16个字符",
+  "backup.export_stripped_log_forward_secret": "日志外发目标的密码、令牌或 API Key"
 }

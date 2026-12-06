@@ -33,6 +33,9 @@
     "GET /admin/lock-screen/background": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/lock-screen/images": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/lock-screen/preferences": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/log-forward/backlog": "dedicated infrastructure or aggregate endpoint",
+    "GET /admin/log-forward/list": "dedicated infrastructure or aggregate endpoint",
+    "GET /admin/log-forward/notices": "dedicated infrastructure or aggregate endpoint",
     "GET /admin/member/oauth/health": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/member/oauth/platform/apps": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/member/oauth/platform/available": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -100,6 +103,11 @@
     "POST /admin/identity-source/status": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/identity-source/test": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/lock-screen/preferences": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/log-forward/delete": "dedicated infrastructure or aggregate endpoint",
+    "POST /admin/log-forward/resend": "dedicated infrastructure or aggregate endpoint",
+    "POST /admin/log-forward/save": "dedicated infrastructure or aggregate endpoint",
+    "POST /admin/log-forward/status": "dedicated infrastructure or aggregate endpoint",
+    "POST /admin/log-forward/test": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/member/oauth/platform/apps/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/member/oauth/platform/grant": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/member/oauth/providers/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -1359,6 +1367,40 @@
       "table": "job_log_chunk"
     },
     {
+      "classification": "internal",
+      "columns": ["target_id", "tenant_id", "log_type", "last_time", "last_id", "updated_at"],
+      "owner": "",
+      "table": "log_forward_cursor"
+    },
+    {
+      "classification": "internal",
+      "columns": [
+        "id",
+        "tenant_id",
+        "name",
+        "kind",
+        "enabled",
+        "log_types",
+        "tenant_scope",
+        "scope_tenant_ids",
+        "include_bodies",
+        "settings",
+        "secret_ciphertext",
+        "revision",
+        "effective_from",
+        "last_success_at",
+        "last_error",
+        "last_error_params",
+        "last_error_at",
+        "created_by",
+        "updated_by",
+        "created_at",
+        "updated_at"
+      ],
+      "owner": "",
+      "table": "log_forward_target"
+    },
+    {
       "classification": "resource",
       "columns": [
         "id",
@@ -1652,6 +1694,7 @@
         "error",
         "text_params",
         "sent_at",
+        "finished_at",
         "created_by",
         "created_at"
       ],
@@ -1927,6 +1970,7 @@
         "target_type",
         "target_ids",
         "trace_id",
+        "finished_at",
         "status",
         "duration",
         "user_id",
@@ -21356,6 +21400,20 @@
         },
         {
           "allowedModes": [],
+          "code": "finishedAt",
+          "column": "finished_at",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "完成时间",
+          "nameEn": "Finished at",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": [],
           "code": "id",
           "column": "id",
           "columnPath": [],
@@ -24667,6 +24725,20 @@
           "output": false,
           "sensitive": false,
           "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": [],
+          "code": "finishedAt",
+          "column": "finished_at",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "完成时间",
+          "nameEn": "Finished at",
+          "output": false,
+          "sensitive": false,
           "writable": false
         },
         {

@@ -26,6 +26,7 @@ type SmsSendLog struct {
 	Error             string      `json:"error"               orm:"error"               description:""`
 	TextParams        *gjson.Json `json:"text_params"         orm:"text_params"         description:"error 的参数：失败原因存翻译编码，读出时按查看人的语言渲染"`
 	SentAt            *gtime.Time `json:"sent_at"             orm:"sent_at"             description:""`
+	FinishedAt        *gtime.Time `json:"finished_at"         orm:"finished_at"         description:""`
 	CreatedBy         int64       `json:"created_by"          orm:"created_by"          description:""`
 	CreatedAt         *gtime.Time `json:"created_at"          orm:"created_at"          description:""`
 }

@@ -36,6 +36,7 @@ type SmsSendLogColumns struct {
 	Error             string //
 	TextParams        string // error 的参数：失败原因存翻译编码，读出时按查看人的语言渲染
 	SentAt            string //
+	FinishedAt        string //
 	CreatedBy         string //
 	CreatedAt         string //
 }
@@ -57,6 +58,7 @@ var smsSendLogColumns = SmsSendLogColumns{
 	Error:             "error",
 	TextParams:        "text_params",
 	SentAt:            "sent_at",
+	FinishedAt:        "finished_at",
 	CreatedBy:         "created_by",
 	CreatedAt:         "created_at",
 }

@@ -17,12 +17,14 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/os/gctx"
+	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
 	"vogo/internal/fieldpolicy"
 	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
+	"vogo/internal/logforward"
 	"vogo/internal/model/do"
 	"vogo/internal/operlog"
 	"vogo/internal/security/safelog"
@@ -314,7 +316,7 @@ func persistOperationLog(entry operationLogEntry, finalize bool) error {
 	defer cancel()
 	return tenancy.Service().WithTenantContext(asyncCtx, entry.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		if finalize {
-			data := do.SysLog{Status: entry.Status, ResponseBody: entry.ResponseBody, Duration: entry.Duration}
+			data := do.SysLog{Status: entry.Status, ResponseBody: entry.ResponseBody, Duration: entry.Duration, FinishedAt: gtime.Now()}
 			if len(entry.Changes) > 0 {
 				data.TextParams = gjson.New(i18n.EncodeParams(entry.TextParams))
 				data.ChangeDetail, data.TargetType, data.TargetIds = operationLogChangeColumns(entry.Changes)
@@ -330,6 +332,7 @@ func persistOperationLog(entry operationLogEntry, finalize bool) error {
 			if count != 1 {
 				return fmt.Errorf("audit finalization affected %d rows", count)
 			}
+			logforward.MarkNew(ctx, entry.TenantId, logforward.Operation)
 			return nil
 		}
 		data := do.SysLog{
@@ -341,8 +344,17 @@ func persistOperationLog(entry operationLogEntry, finalize bool) error {
 		if len(entry.Changes) > 0 {
 			data.ChangeDetail, data.TargetType, data.TargetIds = operationLogChangeColumns(entry.Changes)
 		}
-		_, err := dao.SysLog.Ctx(ctx).TX(tx).Data(data).Insert()
-		return err
+		// 先占位的修改请求此时还没有结果；读取请求在结束时才写，写入即完整。
+		if entry.Status != 3 {
+			data.FinishedAt = gtime.Now()
+		}
+		if _, err := dao.SysLog.Ctx(ctx).TX(tx).Data(data).Insert(); err != nil {
+			return err
+		}
+		if entry.Status != 3 {
+			logforward.MarkNew(ctx, entry.TenantId, logforward.Operation)
+		}
+		return nil
 	})
 }
 

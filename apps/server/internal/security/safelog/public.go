@@ -77,7 +77,8 @@ func publicParamValue(value any, limit int) any {
 }
 
 var (
-	publicURLPattern        = regexp.MustCompile(`https?://[^\s]+`)
+	// 地址到空白或引号为止：Go 的 HTTP 客户端报错把地址放在双引号里。
+	publicURLPattern        = regexp.MustCompile(`https?://[^\s"'<>]+`)
 	publicWhitespacePattern = regexp.MustCompile(`\s+`)
 )
 

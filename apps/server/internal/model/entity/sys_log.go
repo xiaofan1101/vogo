@@ -25,6 +25,7 @@ type SysLog struct {
 	TargetType   string      `json:"target_type"   orm:"target_type"   description:"操作对象类型：第一条变更的对象类型（如 tenant、role），没有变更时为空"`
 	TargetIds    *gjson.Json `json:"target_ids"    orm:"target_ids"    description:"操作对象编号列表：本次请求变更的全部对象编号，按操作对象查询用；空数组表示没有"`
 	TraceId      string      `json:"trace_id"      orm:"trace_id"      description:"请求的链路编号，与服务器日志对照用"`
+	FinishedAt   *gtime.Time `json:"finished_at"   orm:"finished_at"   description:"请求结束、结果写好的时间；为空表示结果待确认。日志外发按它推进进度"`
 	Status       int         `json:"status"        orm:"status"        description:""`
 	Duration     int         `json:"duration"      orm:"duration"      description:""`
 	UserId       int64       `json:"user_id"       orm:"user_id"       description:""`

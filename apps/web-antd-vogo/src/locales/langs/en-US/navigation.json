@@ -55,6 +55,7 @@
   "MonitorRequest": "Request Analysis",
   "MonitorAlertRule": "Alert Rules",
   "MonitorAlertIncident": "Alert Incidents",
+  "LogForward": "Log Forwarding",
   "TenantMemberGroup": "Member Groups",
   "TenantMemberBalanceLog": "Balance History",
   "TenantMemberCheckin": "Check-in History",

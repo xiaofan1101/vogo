@@ -11,6 +11,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/logforward"
 	"vogo/internal/model/do"
 	"vogo/internal/security/iplocation"
 	"vogo/internal/service/notification/inbox"
@@ -70,6 +71,7 @@ func recordMemberLogin(ctx context.Context, tenantId string, memberId int64, use
 		}).Insert(); err != nil {
 			return err
 		}
+		logforward.MarkNew(ctx, tenantId, logforward.MemberLogin)
 		if !completed {
 			return nil
 		}

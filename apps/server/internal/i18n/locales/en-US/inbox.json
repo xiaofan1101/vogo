@@ -1,6 +1,12 @@
 {
   "inbox.account_mfa_reset_content": "An administrator reset your two-factor verification. Your previous authenticator and recovery codes no longer work, and all sessions were signed out. After you sign in again, set it up again under Profile > Account security as soon as possible. If you didn't expect this, contact your administrator right away.",
   "inbox.account_mfa_reset_title": "Your two-factor verification was reset",
+  "inbox.log_forward_deleted_content": "The platform deleted the destination \"{name}\" ({kind}) and no longer forwards this tenant's logs.",
+  "inbox.log_forward_deleted_title": "Log forwarding stopped",
+  "inbox.log_forward_disabled_content": "The platform disabled the destination \"{name}\" ({kind}) and no longer forwards this tenant's logs.",
+  "inbox.log_forward_disabled_title": "Log forwarding stopped",
+  "inbox.log_forward_started_content": "The platform started forwarding this tenant's {types} to \"{name}\" ({kind}).",
+  "inbox.log_forward_started_title": "Log forwarding started",
   "inbox.login_alert_content": "Your account was just signed in from {reason}: time {time}, IP {ip}, location {location}, browser {browser}, OS {os}. If this was you, you can ignore this alert. If not, change your password right away and sign out of your other sessions.",
   "inbox.login_alert_location_unknown": "Unknown",
   "inbox.login_alert_new_device": "a new device",

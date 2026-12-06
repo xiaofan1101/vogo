@@ -14,6 +14,7 @@ import (
 	"vogo/internal/dbmodel"
 	"vogo/internal/fieldpolicy"
 	"vogo/internal/i18n"
+	"vogo/internal/logforward"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/iplocation"
@@ -99,6 +100,7 @@ func (s *sLoginLog) recordTx(ctx context.Context, tx gdb.TX, tenantId string, us
 	}).Insert(); err != nil {
 		return err
 	}
+	logforward.MarkNew(ctx, tenantId, logforward.AdminLogin)
 	if !completed {
 		return nil
 	}

@@ -128,5 +128,6 @@
   "backup.tenant_metadata_missing": "The backup has no tenant metadata.",
   "backup.tenant_mismatch": "The backup tenant does not match the source tenant.",
   "backup.tenant_purging": "The tenant is being purged after expiration and cannot be restored at the same time.",
-  "backup.type_too_long": "The backup type cannot exceed 16 characters."
+  "backup.type_too_long": "The backup type cannot exceed 16 characters.",
+  "backup.export_stripped_log_forward_secret": "Log forwarding target passwords, tokens or API keys"
 }

@@ -69,7 +69,8 @@ var tenantDataExportStrippedColumns = map[string]map[string]string{
 		"session_hash":      "backup.export_stripped_sms_challenge_session_hash",
 		"code_mac":          "backup.export_stripped_sms_challenge_code_mac",
 	},
-	"shared.sms_send_log": {"phone_hash": "backup.export_stripped_sms_log_phone_hash"},
+	"shared.sms_send_log":       {"phone_hash": "backup.export_stripped_sms_log_phone_hash"},
+	"shared.log_forward_target": {"secret_ciphertext": "backup.export_stripped_log_forward_secret"},
 }
 
 // tenantDataExportAllowedColumns 是名字命中上面的规则、但内容不是秘密的列（表 → 列 → 保留原因），导出时原样保留。
@@ -87,6 +88,7 @@ var tenantDataExportAllowedColumns = map[string]map[string]string{
 	"shared.job_alert_event":                 {"dedupe_key": "告警去重键"},
 	"shared.job_execution":                   {"trigger_key": "任务触发去重键"},
 	"shared.job_execution_attempt":           {"lease_token": "已结束执行的租约编号，不能用于访问"},
+	"shared.log_forward_target":              {"settings": "外发目标的地址、topic、索引和用户名，密钥另存在 secret_ciphertext"},
 	"shared.monitor_alert_incident":          {"dedupe_key": "告警去重键"},
 	"shared.open_api_registration":           {"public_key": "开放接口的公开访问编号"},
 	"shared.open_api_token":                  {"token_key": "令牌的公开编号，不含密钥"},

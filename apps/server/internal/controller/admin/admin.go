@@ -72,6 +72,7 @@ var (
 	Notice             = systemController.Notice
 	Online             = monitorController.Online
 	OperLog            = monitorController.OperLog
+	LogForward         = monitorController.LogForward
 	Post               = systemController.Post
 	Queue              = systemController.Queue
 	Role               = systemController.Role

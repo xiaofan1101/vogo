@@ -7,10 +7,12 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/i18n"
+	"vogo/internal/logforward"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -122,8 +124,11 @@ func SendVerificationCode(ctx context.Context, tenant, kind, templateCode, phone
 	publicError := SmsPublicMessage(sendErr)
 	finishErr := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		return dbmodel.RequireOne(dao.SmsSendLog.Ctx(ctx).TX(tx).Where(do.SmsSendLog{TenantId: tenant, Id: logID, Status: "sending"}).
-			Data(do.SmsSendLog{Status: status, ProviderMessageId: messageID, Error: publicError.Key, TextParams: i18n.ParamsJSON(publicError.Params)}).Update())
+			Data(do.SmsSendLog{Status: status, ProviderMessageId: messageID, Error: publicError.Key, TextParams: i18n.ParamsJSON(publicError.Params), FinishedAt: gtime.Now()}).Update())
 	})
+	if finishErr == nil {
+		logforward.MarkNew(ctx, tenant, logforward.SMS)
+	}
 	if sendErr != nil {
 		return fmt.Errorf("验证码短信发送失败: %w", sendErr)
 	}

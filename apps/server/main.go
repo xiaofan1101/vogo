@@ -12,11 +12,12 @@ import (
 
 	"vogo/internal/cmd"
 	"vogo/internal/configenv"
+	logforwardservice "vogo/internal/service/logforward"
 )
 
 func main() {
-	// 设置日志输出为 JSON 格式
-	glog.SetDefaultHandler(glog.HandlerJson)
+	// 运行日志按 JSON 写文件和标准输出，同时交给日志外发（启用了运行日志外发目标时才放进外发队列）。
+	glog.SetDefaultHandler(logforwardservice.LogHandler)
 
 	ctx := gctx.GetInitCtx()
 	// 环境变量提供的密钥要在任何配置读取（数据库、Redis 连接）之前叠加上去。

@@ -64,3 +64,12 @@ func TestPublicTextIsSingleLineAndTruncatedByRune(t *testing.T) {
 		t.Fatal("empty input must stay empty")
 	}
 }
+
+// Go 的 HTTP 客户端报错把地址放在引号里（Post "https://…": …），引号不能算进地址，否则会被编码成 %22。
+func TestPublicTextKeepsTheQuotesAroundAnAddress(t *testing.T) {
+	got := PublicText(`Post "http://127.0.0.1:18999/ingest?token=abc": dial tcp 127.0.0.1:18999: connect: connection refused`, 0)
+	want := `Post "http://127.0.0.1:18999/ingest": dial tcp 127.0.0.1:18999: connect: connection refused`
+	if got != want {
+		t.Fatalf("PublicText = %q, want %q", got, want)
+	}
+}

@@ -385,3 +385,26 @@ func ValidateRoleGrantRestoreTx(ctx context.Context, tx gdb.TX, userId, roleId i
 func ValidateMenuGrantRestoreTx(ctx context.Context, tx gdb.TX, menuIds []int64) error {
 	return ensureMenusGrantableTx(ctx, tx, bizctx.TenantID(ctx), menuIds)
 }
+
+// TenantAdminUserIdsTx 返回租户里持有内置管理员角色、启用且在有效期内的账号，用于给租户管理员发系统通知。
+func TenantAdminUserIdsTx(ctx context.Context, tx gdb.TX, tenantId string) ([]int64, error) {
+	adminRoles, err := builtinRoleIdsByCodeTx(ctx, tx, tenantId, builtinAdminRoleCodes)
+	if err != nil || len(adminRoles) == 0 {
+		return nil, err
+	}
+	holders := dao.AdminUserRole.Ctx(ctx).TX(tx).Fields("user_id").Where(do.AdminUserRole{TenantId: tenantId}).WhereIn("role_id", adminRoles)
+	values, err := dao.AdminUser.Ctx(ctx).TX(tx).Fields("id").
+		Where(do.AdminUser{TenantId: tenantId, Status: consts.StatusEnabled}).
+		WhereIn("id", holders).
+		Where("(valid_from IS NULL OR valid_from <= NOW())").
+		Where("(valid_until IS NULL OR valid_until >= NOW())").
+		OrderAsc("id").Array()
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]int64, 0, len(values))
+	for _, value := range values {
+		ids = append(ids, value.Int64())
+	}
+	return ids, nil
+}

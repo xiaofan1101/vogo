@@ -722,6 +722,45 @@ CREATE TABLE shared.sys_dict_type (
     deleted_at timestamp with time zone,
     CONSTRAINT sys_dict_type_pkey PRIMARY KEY (id)
 );
+-- shared.log_forward_target
+CREATE TABLE shared.log_forward_target (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    name character varying(64) NOT NULL,
+    kind character varying(16) NOT NULL,
+    enabled boolean DEFAULT false NOT NULL,
+    log_types jsonb DEFAULT '[]'::jsonb NOT NULL,
+    tenant_scope character varying(16) DEFAULT 'own'::character varying NOT NULL,
+    scope_tenant_ids jsonb DEFAULT '[]'::jsonb NOT NULL,
+    include_bodies boolean DEFAULT true NOT NULL,
+    settings jsonb DEFAULT '{}'::jsonb NOT NULL,
+    secret_ciphertext text DEFAULT ''::text NOT NULL,
+    revision integer DEFAULT 1 NOT NULL,
+    effective_from timestamp with time zone DEFAULT now() NOT NULL,
+    last_success_at timestamp with time zone,
+    last_error text DEFAULT ''::text NOT NULL,
+    last_error_params jsonb DEFAULT '{}'::jsonb NOT NULL,
+    last_error_at timestamp with time zone,
+    created_by bigint,
+    updated_by bigint,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT log_forward_target_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_log_forward_target_kind CHECK (kind IN ('kafka', 'elasticsearch', 'splunk', 'http')),
+    CONSTRAINT chk_log_forward_target_scope CHECK (tenant_scope IN ('own', 'platform', 'all', 'include', 'exclude')),
+    CONSTRAINT chk_log_forward_target_json CHECK (jsonb_typeof(log_types) = 'array' AND jsonb_typeof(scope_tenant_ids) = 'array' AND jsonb_typeof(settings) = 'object' AND jsonb_typeof(last_error_params) = 'object')
+);
+-- shared.log_forward_cursor
+CREATE TABLE shared.log_forward_cursor (
+    target_id bigint NOT NULL,
+    tenant_id character varying(32) NOT NULL,
+    log_type character varying(32) NOT NULL,
+    last_time timestamp with time zone NOT NULL,
+    last_id bigint DEFAULT 0 NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT log_forward_cursor_pkey PRIMARY KEY (target_id, tenant_id, log_type),
+    CONSTRAINT chk_log_forward_cursor_type CHECK (log_type IN ('operation', 'admin_login', 'member_login', 'cron', 'sms', 'job'))
+);
 -- shared.sys_log
 CREATE TABLE shared.sys_log (
     id bigint NOT NULL,
@@ -738,6 +777,7 @@ CREATE TABLE shared.sys_log (
     target_type character varying(64) DEFAULT ''::character varying NOT NULL,
     target_ids jsonb DEFAULT '[]'::jsonb NOT NULL,
     trace_id character varying(128) DEFAULT ''::character varying NOT NULL,
+    finished_at timestamp with time zone,
     status smallint DEFAULT 1,
     duration integer DEFAULT 0,
     user_id bigint DEFAULT 0,
@@ -1134,6 +1174,7 @@ CREATE TABLE shared.sms_send_log (
     error text DEFAULT ''::text NOT NULL,
     text_params jsonb DEFAULT '{}'::jsonb NOT NULL,
     sent_at timestamp with time zone,
+    finished_at timestamp with time zone,
     created_by bigint,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT sms_send_log_pkey PRIMARY KEY (id),
@@ -1782,6 +1823,7 @@ CREATE INDEX idx_sys_cron_log_queue ON shared.sys_cron_log (tenant_id, status, c
 CREATE INDEX idx_sys_cron_log_task_status ON shared.sys_cron_log (tenant_id, task_id, status);
 CREATE INDEX idx_sys_cron_log_lease ON shared.sys_cron_log (tenant_id, lease_until, id) WHERE status = 0;
 CREATE INDEX idx_sys_cron_log_tenant_created ON shared.sys_cron_log USING btree (tenant_id, created_at);
+CREATE INDEX idx_sys_cron_log_finished ON shared.sys_cron_log USING btree (tenant_id, finished_at, id) WHERE (finished_at IS NOT NULL);
 CREATE INDEX idx_sys_cron_log_retry_of ON shared.sys_cron_log USING btree (retry_of);
 -- shared.sys_dict_data indexes
 CREATE INDEX idx_sys_dict_data_dict_type ON shared.sys_dict_data USING btree (dict_type);
@@ -1790,10 +1832,15 @@ CREATE UNIQUE INDEX uk_sys_dict_data_value ON shared.sys_dict_data USING btree (
 -- shared.sys_dict_type indexes
 CREATE INDEX idx_sys_dict_type_tenant_id ON shared.sys_dict_type USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_sys_dict_type ON shared.sys_dict_type USING btree (tenant_id, type) WHERE (deleted_at IS NULL);
+-- shared.log_forward_target indexes
+CREATE UNIQUE INDEX uk_log_forward_target_name ON shared.log_forward_target USING btree (tenant_id, name);
+-- shared.log_forward_cursor indexes
+CREATE INDEX idx_log_forward_cursor_tenant ON shared.log_forward_cursor USING btree (tenant_id, target_id);
 -- shared.sys_log indexes
 CREATE INDEX idx_sys_log_tenant_created ON shared.sys_log USING btree (tenant_id, created_at);
 CREATE INDEX idx_sys_log_tenant_user_created ON shared.sys_log USING btree (tenant_id, user_id, created_at DESC);
 CREATE INDEX idx_sys_log_target_ids ON shared.sys_log USING gin (target_ids);
+CREATE INDEX idx_sys_log_finished ON shared.sys_log USING btree (tenant_id, finished_at, id) WHERE (finished_at IS NOT NULL);
 -- shared.sys_login_log indexes
 CREATE INDEX idx_sys_login_log_tenant_login_time ON shared.sys_login_log USING btree (tenant_id, login_time);
 CREATE INDEX idx_sys_login_log_failure_window ON shared.sys_login_log USING btree (tenant_id, username, login_time DESC) WHERE (status = 2);
@@ -1845,6 +1892,7 @@ CREATE INDEX idx_sms_template_status ON shared.sms_template USING btree (tenant_
 -- shared.sms_send_log indexes
 CREATE UNIQUE INDEX uk_sms_send_log_request ON shared.sms_send_log USING btree (tenant_id, request_id);
 CREATE INDEX idx_sms_send_log_created ON shared.sms_send_log USING btree (tenant_id, created_at DESC);
+CREATE INDEX idx_sms_send_log_finished ON shared.sms_send_log USING btree (tenant_id, finished_at, id) WHERE (finished_at IS NOT NULL);
 CREATE INDEX idx_sms_send_log_status ON shared.sms_send_log USING btree (tenant_id, status, created_at DESC);
 CREATE INDEX idx_sms_send_log_phone ON shared.sms_send_log USING btree (tenant_id, phone_hash, created_at DESC);
 CREATE INDEX idx_sms_send_log_phone_masked ON shared.sms_send_log USING btree (tenant_id, phone_masked, created_at DESC);
@@ -1984,6 +2032,12 @@ ALTER TABLE shared.sys_dict_data FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.sys_dict_type ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_sys_dict_type ON shared.sys_dict_type USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.sys_dict_type FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.log_forward_target ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_log_forward_target ON shared.log_forward_target USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.log_forward_target FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.log_forward_cursor ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_log_forward_cursor ON shared.log_forward_cursor USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.log_forward_cursor FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.sys_log ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_sys_log ON shared.sys_log USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.sys_log FORCE ROW LEVEL SECURITY;
@@ -2204,6 +2258,19 @@ COMMENT ON TABLE shared.sys_dict_type IS '字典类型表';
 COMMENT ON COLUMN shared.sys_dict_type.name IS '字典名称';
 COMMENT ON COLUMN shared.sys_dict_type.type IS '字典类型编码';
 COMMENT ON COLUMN shared.sys_dict_type.is_builtin IS '系统内置字典：页面按固定值使用，不能删除、改编码或停用，字典项只能改显示';
+COMMENT ON TABLE shared.log_forward_target IS '日志外发目标：平台目标属于默认租户，可按租户范围外发；租户目标只外发本租户日志';
+COMMENT ON COLUMN shared.log_forward_target.kind IS '目标类型：kafka、elasticsearch（含 OpenSearch）、splunk（HEC）、http（NDJSON）';
+COMMENT ON COLUMN shared.log_forward_target.log_types IS '外发的日志种类：operation、admin_login、member_login、cron、sms、job、runtime（运行日志只限平台目标）';
+COMMENT ON COLUMN shared.log_forward_target.tenant_scope IS '租户范围：own 本租户（租户目标）；platform 只发平台租户；all 全部租户；include 只发指定租户；exclude 全部租户但排除指定租户';
+COMMENT ON COLUMN shared.log_forward_target.scope_tenant_ids IS 'include、exclude 时的租户编号列表';
+COMMENT ON COLUMN shared.log_forward_target.include_bodies IS '是否带请求参数、响应和变更前后';
+COMMENT ON COLUMN shared.log_forward_target.settings IS '连接设置（不含密钥）：地址、topic、索引、认证方式等';
+COMMENT ON COLUMN shared.log_forward_target.secret_ciphertext IS '密码、令牌、API Key 的密文，用任务中心配置根密钥加密，绑定租户和目标编号';
+COMMENT ON COLUMN shared.log_forward_target.revision IS '外发设置版本：日志种类、租户范围、类型、名称、启停变化时加 1，用于给租户管理员发通知';
+COMMENT ON COLUMN shared.log_forward_target.effective_from IS '从这个时间之后的日志开始外发；启用、重新发送时更新';
+COMMENT ON COLUMN shared.log_forward_target.last_error IS '最近一次发送失败的原因（翻译编码），与 last_error_params 一起按查看人语言显示';
+COMMENT ON COLUMN shared.sms_send_log.finished_at IS '发送有结果（成功、失败或结果未知）的时间；为空表示还在排队或发送中。日志外发按它推进进度';
+COMMENT ON TABLE shared.log_forward_cursor IS '日志外发进度：每个目标、日志所属租户、日志种类各一行，记已发到的完成时间和日志编号';
 COMMENT ON TABLE shared.sys_log IS '操作日志表';
 COMMENT ON COLUMN shared.sys_log.title IS '操作标题的翻译编码，读出时按查看人的语言渲染';
 COMMENT ON COLUMN shared.sys_log.text_params IS '标题的参数（模块、操作），与标题编码一起渲染';
@@ -2211,6 +2278,7 @@ COMMENT ON COLUMN shared.sys_log.change_detail IS '变更前后：业务交给�
 COMMENT ON COLUMN shared.sys_log.target_type IS '操作对象类型：第一条变更的对象类型（如 tenant、role），没有变更时为空';
 COMMENT ON COLUMN shared.sys_log.target_ids IS '操作对象编号列表：本次请求变更的全部对象编号，按操作对象查询用；空数组表示没有';
 COMMENT ON COLUMN shared.sys_log.trace_id IS '请求的链路编号，与服务器日志对照用';
+COMMENT ON COLUMN shared.sys_log.finished_at IS '请求结束、结果写好的时间；为空表示结果待确认。日志外发按它推进进度';
 COMMENT ON TABLE shared.sys_login_log IS '登录日志表';
 COMMENT ON COLUMN shared.sys_login_log.user_id IS '登录账号 ID：登录时对应到本地账号才写入，否则为 0；弱关系，账号删除后日志保留。“仅本人”数据范围按它过滤，不按会被修改的用户名';
 COMMENT ON COLUMN shared.sys_login_log.device_hash IS '登录设备标识的哈希（浏览器首次登录时生成的随机标识），只在登录成功时写入，用于识别新设备登录；空表示没有设备标识';
@@ -2340,6 +2408,7 @@ VALUES
   (306, 'default', 300, 2, '0/300/', 'MonitorRequest', 'menu.seed.MonitorRequest', '/monitor/request', '#/views/monitor/request/index.vue', 'lucide:chart-no-axes-combined', 2, '', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (307, 'default', 300, 2, '0/300/', 'MonitorAlertRule', 'menu.seed.MonitorAlertRule', '/monitor/alert-rule', '#/views/monitor/alert-rule/index.vue', 'lucide:bell-ring', 2, '', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (308, 'default', 300, 2, '0/300/', 'MonitorAlertIncident', 'menu.seed.MonitorAlertIncident', '/monitor/alert-incident', '#/views/monitor/alert-incident/index.vue', 'lucide:triangle-alert', 2, '', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (309, 'default', 300, 2, '0/300/', 'LogForward', 'menu.seed.LogForward', '/monitor/log-forward', '#/views/monitor/log-forward/index.vue', 'lucide:send', 2, '', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (400, 'default', 0, 1, '0/', 'Tenant', 'menu.seed.Tenant', '/tenant', '', 'lucide:building-2', 1, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (401, 'default', 400, 2, '0/400/', 'TenantPackage', 'menu.seed.TenantPackage', '/tenant/package', '#/views/tenant/package/index.vue', 'lucide:package', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (402, 'default', 400, 2, '0/400/', 'TenantList', 'menu.seed.TenantList', '/tenant/list', '#/views/tenant/list/index.vue', 'lucide:list', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2559,6 +2628,8 @@ VALUES
   (3081, 'default', 308, 3, '0/300/308/', 'MonitorAlertAcknowledge', 'menu.seed.MonitorAlertAcknowledge', '', '', '', 3, 'monitor:alert:acknowledge', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3082, 'default', 308, 3, '0/300/308/', 'MonitorAlertResolve', 'menu.seed.MonitorAlertResolve', '', '', '', 3, 'monitor:alert:resolve', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3083, 'default', 308, 3, '0/300/308/', 'MonitorAlertSilence', 'menu.seed.MonitorAlertSilence', '', '', '', 3, 'monitor:alert:silence', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (3090, 'default', 309, 3, '0/300/309/', 'LogForwardList', 'menu.seed.LogForwardList', '', '', '', 3, 'monitor:log-forward:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (3091, 'default', 309, 3, '0/300/309/', 'LogForwardManage', 'menu.seed.LogForwardManage', '', '', '', 3, 'monitor:log-forward:manage', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (6050, 'default', 605, 3, '0/600/605/', 'TenantMemberGroupList', 'menu.seed.TenantMemberGroupList', '', '', '', 3, 'member:group:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (6051, 'default', 605, 3, '0/600/605/', 'TenantMemberGroupAdd', 'menu.seed.TenantMemberGroupAdd', '', '', '', 3, 'member:group:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (6052, 'default', 605, 3, '0/600/605/', 'TenantMemberGroupEdit', 'menu.seed.TenantMemberGroupEdit', '', '', '', 3, 'member:group:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2837,10 +2908,10 @@ SELECT id + 2000000, tenant_id, 1, id, NOW()
 FROM shared.admin_menu
 WHERE tenant_id = 'default'
   AND id IN (
-    213, 214, 215, 305, 306, 307, 308, 605, 606, 607, 608, 609, 704, 706,
+    213, 214, 215, 305, 306, 307, 308, 309, 605, 606, 607, 608, 609, 704, 706,
     1601, 1603,
     2130, 2131, 2132, 2133, 2134, 2135, 2140, 2141, 2142, 2150, 2151, 2152, 2153,
-    3050, 3060, 3070, 3071, 3080, 3081, 3082, 3083,
+    3050, 3060, 3070, 3071, 3080, 3081, 3082, 3083, 3090, 3091,
     6050, 6051, 6052, 6053, 6060, 6061, 6070,
     6080, 6081, 6082, 6083, 6084, 6090, 6091,
     7040, 7041, 7042, 7043, 7044, 7060, 7061,

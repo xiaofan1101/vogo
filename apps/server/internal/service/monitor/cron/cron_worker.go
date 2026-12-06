@@ -13,6 +13,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
+	"vogo/internal/logforward"
 	"vogo/internal/security/safelog"
 	"vogo/internal/tenancy"
 )
@@ -191,6 +192,9 @@ func finishCronExecution(ctx context.Context, run cronExecution, status int, rea
 		}
 		changed, err := result.RowsAffected()
 		if err != nil || changed == 1 {
+			if changed == 1 {
+				logforward.MarkNew(ctx, run.TenantId, logforward.Cron)
+			}
 			return err
 		}
 		// The callback may have finished after its lease, deadline or definition

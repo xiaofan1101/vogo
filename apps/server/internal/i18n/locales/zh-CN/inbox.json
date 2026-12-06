@@ -1,6 +1,12 @@
 {
   "inbox.account_mfa_reset_content": "管理员重置了你的二次验证，原验证器和恢复码已失效，所有登录会话已退出。重新登录后请尽快在「个人中心 - 账号安全」重新绑定；如非本人知情，请立即联系管理员。",
   "inbox.account_mfa_reset_title": "你的二次验证已被重置",
+  "inbox.log_forward_deleted_content": "平台已删除外发目标「{name}」（{kind}），不再外发本租户的日志。",
+  "inbox.log_forward_deleted_title": "本租户日志已停止外发",
+  "inbox.log_forward_disabled_content": "平台已停用外发目标「{name}」（{kind}），不再外发本租户的日志。",
+  "inbox.log_forward_disabled_title": "本租户日志已停止外发",
+  "inbox.log_forward_started_content": "平台开始把本租户的 {types} 外发到「{name}」（{kind}）。",
+  "inbox.log_forward_started_title": "本租户日志开始外发",
   "inbox.login_alert_content": "您的账号刚刚在{reason}登录：时间 {time}，IP {ip}，地点 {location}，浏览器 {browser}，系统 {os}。如果是您本人操作，可以忽略这条提醒；如果不是，请立即修改密码，并退出其他已登录的会话。",
   "inbox.login_alert_location_unknown": "未知",
   "inbox.login_alert_new_device": "新设备",

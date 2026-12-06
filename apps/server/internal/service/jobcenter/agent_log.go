@@ -10,6 +10,7 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/i18n"
+	"vogo/internal/logforward"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
@@ -191,5 +192,8 @@ func insertAttemptLogChunkTx(
 		return false, err
 	}
 	affected, err := result.RowsAffected()
+	if affected > 0 {
+		logforward.MarkNew(ctx, tenantId, logforward.Job)
+	}
 	return affected > 0, err
 }

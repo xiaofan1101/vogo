@@ -24,6 +24,7 @@ import (
 	commerceservice "vogo/internal/service/commerce"
 	flowService "vogo/internal/service/flowcenter"
 	jobcenterService "vogo/internal/service/jobcenter"
+	logforwardservice "vogo/internal/service/logforward"
 	memberservice "vogo/internal/service/member"
 	monitorservice "vogo/internal/service/monitor"
 	cronservice "vogo/internal/service/monitor/cron"
@@ -448,6 +449,17 @@ var (
 							group.Bind(admin.Queue.Retry)
 							group.Bind(admin.Queue.Cancel)
 						})
+						// 日志外发
+						group.Group("/log-forward", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.LogForward.List)
+							group.Bind(admin.LogForward.Save)
+							group.Bind(admin.LogForward.Status)
+							group.Bind(admin.LogForward.Delete)
+							group.Bind(admin.LogForward.Test)
+							group.Bind(admin.LogForward.Resend)
+							group.Bind(admin.LogForward.Backlog)
+							group.Bind(admin.LogForward.Notices)
+						})
 						// 操作日志
 						group.Group("/oper-log", func(group *ghttp.RouterGroup) {
 							group.Bind(admin.OperLog.List)
@@ -773,6 +785,7 @@ var (
 			commerceservice.Commerce().StartRefundReconciler(ctx)
 			tenantbackup.TenantBackup().Start(ctx)
 			flowService.FlowCenter().Start(ctx)
+			logforwardservice.Start(ctx)
 
 			// 启动定时任务引擎
 			if err := cronservice.CronEngine().Start(ctx); err != nil {

@@ -58,6 +58,12 @@ const routes: RouteRecordRaw[] = [
         component: () => import('#/views/monitor/alert-incident/index.vue'),
         meta: { icon: 'lucide:triangle-alert', title: 'navigation.MonitorAlertIncident' },
       },
+      {
+        name: 'LogForward',
+        path: '/monitor/log-forward',
+        component: () => import('#/views/monitor/log-forward/index.vue'),
+        meta: { icon: 'lucide:send', title: 'navigation.LogForward' },
+      },
     ],
   },
 ];

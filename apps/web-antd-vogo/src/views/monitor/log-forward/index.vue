@@ -1,0 +1,265 @@
+<script lang="ts" setup>
+import { computed, onMounted, ref } from 'vue';
+
+import { useAccess } from '@vben/access';
+import { useUserStore } from '@vben/stores';
+
+import { message, Modal } from 'ant-design-vue';
+
+import {
+  deleteLogForwardApi,
+  getLogForwardListApi,
+  type LogForwardApi,
+  setLogForwardStatusApi,
+  testLogForwardApi,
+} from '#/api/monitor/log-forward';
+import BusinessDataView from '#/components/business-data-view.vue';
+import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { $t } from '#/locales';
+import { joinList } from '#/utils/list-text';
+
+import BacklogDialog from './components/backlog-dialog.vue';
+import NoticesDialog from './components/notices-dialog.vue';
+import ResendDialog from './components/resend-dialog.vue';
+import TargetEditor from './components/target-editor.vue';
+import {
+  formatForwardTime,
+  kindLabel,
+  logTypeLabel,
+  PLATFORM_TENANT_ID,
+  scopeLabel,
+} from './options';
+
+defineOptions({ name: 'LogForward' });
+
+const MANAGE_CODE = 'monitor:log-forward:manage';
+
+const t = (key: string, params?: Record<string, unknown>) =>
+  params ? $t(`operations.logForward.${key}`, params) : $t(`operations.logForward.${key}`);
+
+const userStore = useUserStore();
+const isPlatformTenant = computed(() => userStore.userInfo?.tenantId === PLATFORM_TENANT_ID);
+const { hasAccessByCodes } = useAccess();
+const canManage = computed(() => hasAccessByCodes([MANAGE_CODE]));
+
+const loading = ref(false);
+const testingId = ref('');
+const rows = ref<LogForwardApi.Target[]>([]);
+const editor = ref<InstanceType<typeof TargetEditor>>();
+const resendDialog = ref<InstanceType<typeof ResendDialog>>();
+const backlogDialog = ref<InstanceType<typeof BacklogDialog>>();
+const noticesDialog = ref<InstanceType<typeof NoticesDialog>>();
+
+const columns = computed(() => [
+  { dataIndex: 'name', title: t('name'), width: 150 },
+  { dataIndex: 'kind', title: t('kind'), width: 130 },
+  { dataIndex: 'logTypes', title: t('logTypesLabel'), width: 250 },
+  ...(isPlatformTenant.value
+    ? [{ dataIndex: 'tenantScope', title: t('tenantScope'), width: 170 }]
+    : []),
+  { key: 'delivery', title: t('delivery'), width: 280 },
+  { key: 'status', title: $t('operations.common.status'), width: 90 },
+  { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 240 },
+]);
+
+async function loadData() {
+  loading.value = true;
+  try {
+    const data = await getLogForwardListApi();
+    rows.value = data.items;
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function changeStatus(record: LogForwardApi.Target, enabled: boolean) {
+  await setLogForwardStatusApi(record.id, enabled);
+  message.success($t('operations.common.operationSuccess'));
+  await loadData();
+}
+
+async function testTarget(record: LogForwardApi.Target) {
+  testingId.value = record.id;
+  try {
+    await testLogForwardApi(record.id);
+    message.success(t('testSuccess', { name: record.name }));
+    await loadData();
+  } finally {
+    testingId.value = '';
+  }
+}
+
+function removeTarget(record: LogForwardApi.Target) {
+  Modal.confirm({
+    content: t('deleteConfirm', { name: record.name }),
+    okButtonProps: { danger: true },
+    title: $t('operations.common.confirm'),
+    async onOk() {
+      await deleteLogForwardApi(record.id);
+      message.success($t('operations.common.operationSuccess'));
+      await loadData();
+    },
+  });
+}
+
+// 失败之后又发成功过，说明已经恢复：报错留作参考，不再标红。
+function isRecovered(record: LogForwardApi.Target) {
+  return (
+    Boolean(record.lastSuccessAt) &&
+    Date.parse(record.lastSuccessAt) > Date.parse(record.lastErrorAt)
+  );
+}
+
+function scopeTenantsText(record: LogForwardApi.Target) {
+  return ['exclude', 'include'].includes(record.tenantScope) ? joinList(record.scopeTenantIds) : '';
+}
+
+onMounted(loadData);
+</script>
+
+<template>
+  <BusinessDataView :description="t('description')" :title="t('title')">
+    <template #actions>
+      <div v-access:code="'monitor:log-forward:list'" class="flex flex-wrap items-center gap-2">
+        <a-button :loading="loading" @click="loadData">{{ $t('common.refresh') }}</a-button>
+        <a-button
+          v-access:code="'monitor:log-forward:manage'"
+          type="primary"
+          @click="editor?.open()"
+        >
+          {{ t('add') }}
+        </a-button>
+      </div>
+    </template>
+    <div v-access:code="'monitor:log-forward:list'">
+      <a-table
+        :columns="columns"
+        :data-source="rows"
+        :loading="loading"
+        :pagination="false"
+        row-key="id"
+        :scroll="{ x: 'max-content' }"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.dataIndex === 'kind'">
+            {{ kindLabel(record.kind) }}
+          </template>
+          <template v-else-if="column.dataIndex === 'logTypes'">
+            <a-tag v-for="logType in record.logTypes" :key="logType" class="mb-1">
+              {{ logTypeLabel(logType) }}
+            </a-tag>
+          </template>
+          <template v-else-if="column.dataIndex === 'tenantScope'">
+            <div>{{ scopeLabel(record.tenantScope) }}</div>
+            <a-tooltip v-if="scopeTenantsText(record)" :title="scopeTenantsText(record)">
+              <div class="max-w-[220px] truncate text-xs text-muted-foreground">
+                {{ scopeTenantsText(record) }}
+              </div>
+            </a-tooltip>
+          </template>
+          <template v-else-if="column.key === 'delivery'">
+            <div data-test="log-forward-success">
+              {{ t('successLine', { time: formatForwardTime(record.lastSuccessAt) }) }}
+            </div>
+            <template v-if="record.lastErrorAt">
+              <div>
+                {{ t('failureLine', { time: formatForwardTime(record.lastErrorAt) }) }}
+                <a-tag
+                  v-if="isRecovered(record)"
+                  class="ml-1"
+                  color="success"
+                  data-test="log-forward-recovered"
+                >
+                  {{ t('recovered') }}
+                </a-tag>
+              </div>
+              <a-tooltip :title="record.lastError">
+                <div
+                  class="max-w-[260px] truncate"
+                  :class="isRecovered(record) ? 'text-muted-foreground' : 'text-destructive'"
+                  data-test="log-forward-error"
+                >
+                  {{ record.lastError }}
+                </div>
+              </a-tooltip>
+            </template>
+            <a-tooltip v-if="record.runtimeDropped > 0" :title="t('runtimeDroppedHint')">
+              <a-tag class="mt-1" color="warning" data-test="log-forward-runtime-dropped">
+                {{ t('runtimeDropped', { count: record.runtimeDropped }) }}
+              </a-tag>
+            </a-tooltip>
+          </template>
+          <template v-else-if="column.key === 'status'">
+            <TableStatusSwitch
+              v-if="canManage"
+              :checked="record.enabled"
+              :request="(checked: boolean) => changeStatus(record as LogForwardApi.Target, checked)"
+            />
+            <a-tag v-else :color="record.enabled ? 'green' : 'default'">
+              {{
+                record.enabled ? $t('operations.common.enabled') : $t('operations.common.disabled')
+              }}
+            </a-tag>
+          </template>
+          <template v-else-if="column.key === 'action'">
+            <a-space :size="0" wrap>
+              <a-button
+                v-access:code="'monitor:log-forward:manage'"
+                size="small"
+                type="link"
+                @click="editor?.open(record as LogForwardApi.Target)"
+              >
+                {{ $t('operations.common.edit') }}
+              </a-button>
+              <a-button
+                v-access:code="'monitor:log-forward:manage'"
+                :loading="testingId === record.id"
+                size="small"
+                type="link"
+                @click="testTarget(record as LogForwardApi.Target)"
+              >
+                {{ t('test') }}
+              </a-button>
+              <a-button
+                v-access:code="'monitor:log-forward:manage'"
+                size="small"
+                type="link"
+                @click="resendDialog?.open(record as LogForwardApi.Target)"
+              >
+                {{ t('resend') }}
+              </a-button>
+              <a-button
+                size="small"
+                type="link"
+                @click="backlogDialog?.open(record as LogForwardApi.Target)"
+              >
+                {{ t('backlog') }}
+              </a-button>
+              <a-button
+                v-if="isPlatformTenant"
+                size="small"
+                type="link"
+                @click="noticesDialog?.open(record as LogForwardApi.Target)"
+              >
+                {{ t('notices') }}
+              </a-button>
+              <a-button
+                v-access:code="'monitor:log-forward:manage'"
+                danger
+                size="small"
+                type="link"
+                @click="removeTarget(record as LogForwardApi.Target)"
+              >
+                {{ $t('operations.common.delete') }}
+              </a-button>
+            </a-space>
+          </template>
+        </template>
+      </a-table>
+    </div>
+    <TargetEditor ref="editor" :is-platform="isPlatformTenant" @saved="loadData" />
+    <ResendDialog ref="resendDialog" />
+    <BacklogDialog ref="backlogDialog" :is-platform="isPlatformTenant" />
+    <NoticesDialog v-if="isPlatformTenant" ref="noticesDialog" />
+  </BusinessDataView>
+</template>

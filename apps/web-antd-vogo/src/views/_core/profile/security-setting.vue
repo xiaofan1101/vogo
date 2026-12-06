@@ -116,7 +116,8 @@ onMounted(loadStatus);
       data-testid="mfa-required-notice"
       :message="$t('core.mfa.requiredNotice')"
     />
-    <a-card :title="$t('core.mfa.title')">
+    <section>
+      <h2 class="mb-1 text-base font-semibold">{{ $t('core.mfa.title') }}</h2>
       <p class="text-muted-foreground mb-4">{{ $t('core.mfa.description') }}</p>
       <template v-if="status">
         <a-alert v-if="!status.available" type="info" :message="$t('core.mfa.unavailable')" />
@@ -153,7 +154,7 @@ onMounted(loadStatus);
         </template>
         <MfaSetupFlow v-else @done="finishRecoveryCodes" @enabled="onMfaEnabled" />
       </template>
-    </a-card>
+    </section>
 
     <a-modal
       v-model:open="disableOpen"

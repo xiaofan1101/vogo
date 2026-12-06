@@ -84,6 +84,7 @@ onMounted(loadProfile);
 </script>
 
 <template>
+  <!-- 两张卡片撑满内容区高度：切换页签时卡片大小不变，底边不跟着内容上下跳。 -->
   <div class="profile-page p-4">
     <aside class="profile-page__aside rounded-lg border bg-card">
       <ProfileSummary :profile="profile" />
@@ -103,12 +104,12 @@ onMounted(loadProfile);
         </button>
       </nav>
     </aside>
-    <section class="min-w-0 rounded-lg border bg-card">
+    <section class="flex min-w-0 flex-col rounded-lg border bg-card">
       <header class="border-b px-6 py-4">
         <h1 class="m-0 text-lg font-semibold">{{ activeTab.label }}</h1>
         <p class="mb-0 mt-1 text-sm text-muted-foreground">{{ activeTab.description }}</p>
       </header>
-      <div class="px-6 py-5">
+      <div class="flex-1 px-6 py-5">
         <ProfileBase v-if="tabsValue === 'basic'" :profile="profile" @saved="loadProfile" />
         <ProfilePasswordSetting v-if="tabsValue === 'password'" />
         <ProfileSecuritySetting v-if="tabsValue === 'security'" />
@@ -127,14 +128,12 @@ onMounted(loadProfile);
   align-items: start;
 }
 
+/* 宽屏左右并排时，两张卡片一样高并撑满内容区；窄屏上下排列时各自按内容高度。 */
 @media (min-width: 1024px) {
   .profile-page {
     grid-template-columns: 320px minmax(0, 1fr);
-  }
-
-  .profile-page__aside {
-    position: sticky;
-    top: 16px;
+    align-items: stretch;
+    min-height: 100%;
   }
 }
 
@@ -167,5 +166,15 @@ onMounted(loadProfile);
 .profile-page__nav-item--active:hover {
   color: hsl(var(--primary));
   background: hsl(var(--primary) / 12%);
+}
+</style>
+
+<style>
+/*
+ * 页签内容高矮不一：滚动条一出一收，内容区就窄一截又宽回来。个人中心打开时给布局的滚动容器固定留出滚动条的位置，
+ * 与撑满高度的列表页（BusinessDataView fill）同一种做法。
+ */
+[data-layout-region='scroll']:has(.profile-page) {
+  scrollbar-gutter: stable;
 }
 </style>

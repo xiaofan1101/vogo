@@ -23,7 +23,7 @@ func TestSeededRecycleBinButtonsMatchTheCatalog(t *testing.T) {
 		t.Fatal(err)
 	}
 	sql := string(raw)
-	start := strings.Index(sql, "WITH resources(prefix, seed_code, label, base_id) AS (")
+	start := strings.Index(sql, "WITH resources(prefix, seed_code, base_id) AS (")
 	if start < 0 {
 		t.Fatal("recycle bin button seed not found")
 	}

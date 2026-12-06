@@ -156,7 +156,7 @@ func subscriptionModules(ctx context.Context, tenantId string) ([]model.TenantSu
 		if platformmenu.IsTenantBaselineRow(row.AuthCode, row.Path) {
 			continue
 		}
-		modules = append(modules, model.TenantSubscriptionModule{Name: row.Name, Title: platformmenu.Title(ctx, row.Name, row.Title), Icon: row.Icon})
+		modules = append(modules, model.TenantSubscriptionModule{Name: row.Name, Title: row.Title, Icon: row.Icon})
 	}
 	return modules, nil
 }

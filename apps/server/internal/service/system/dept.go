@@ -11,6 +11,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -255,8 +256,9 @@ func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 			var before struct {
 				TreePath string `json:"tree_path"`
 				Level    int    `json:"level"`
+				Name     string `json:"name"`
 			}
-			if err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{Id: req.Id, TenantId: tenantId}).Fields("tree_path,level").LockUpdate().Scan(&before); err != nil {
+			if err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{Id: req.Id, TenantId: tenantId}).Fields("tree_path,level,name").LockUpdate().Scan(&before); err != nil {
 				return err
 			}
 			oldPrefix := fmt.Sprintf("%s%d/", before.TreePath, req.Id)
@@ -272,7 +274,7 @@ func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 					Pid:          req.Pid,
 					Level:        level,
 					TreePath:     treePath,
-					Name:         req.Name,
+					Name:         i18n.KeepSeedKey(before.Name, req.Name),
 					LeaderUserId: req.LeaderUserId,
 					Status:       req.Status,
 					Sort:         req.Sort,

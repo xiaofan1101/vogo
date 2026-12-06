@@ -31,9 +31,9 @@ var keyFamilies = []string{
 	"operlog.modules.", "operlog.actions.",
 	// 内置开放 API 的默认名称和所属服务名：按接口编码、服务拼编码，由 service/system 的测试检查每个都登记了。
 	"openapi.apis.", "openapi.services.",
-	// 初始化 SQL 写入的内置菜单标题（按菜单名）和内置数据（角色、部门、岗位、定时任务、字典）的名称和说明，
+	// 初始化 SQL 写入的内置数据（菜单、角色、部门、岗位、定时任务、字典）的标题、名称和说明，
 	// 由 service/system 的测试对照初始化数据检查。
-	"menu.titles.", "dict.seed.", "role.seed.", "dept.seed.", "post.seed.", "cron.seed.",
+	"menu.seed.", "dict.seed.", "role.seed.", "dept.seed.", "post.seed.", "cron.seed.",
 }
 
 // messageCall 描述一个把提示当参数的函数：参数位置。

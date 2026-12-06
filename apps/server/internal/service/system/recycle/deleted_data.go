@@ -141,19 +141,6 @@ func (s *sDeletedData) List(ctx context.Context, input *model.DeletedDataListInp
 		if keyword := strings.TrimSpace(input.Keyword); keyword != "" {
 			parts, args := []string{}, []any{}
 			for _, field := range resource.Fields {
-				if named, ok := resource.NamedTitles[field]; ok {
-					names := []string{}
-					for _, key := range i18n.MatchingKeys(i18n.FromContext(ctx), i18n.KeysWithPrefix(named.KeyPrefix), keyword) {
-						names = append(names, strings.TrimPrefix(key, named.KeyPrefix))
-					}
-					condition, conditionArgs := "d."+field+" ILIKE ?", []any{"%" + keyword + "%"}
-					if len(names) > 0 {
-						condition, conditionArgs = "(d."+field+" ILIKE ? OR d."+named.NameColumn+" IN (?))", append(conditionArgs, names)
-					}
-					parts = append(parts, condition)
-					args = append(args, conditionArgs...)
-					continue
-				}
 				if paramsColumn, translated := resource.TextParams[field]; translated {
 					if paramsColumn != "" {
 						paramsColumn = "d." + paramsColumn
@@ -188,9 +175,6 @@ func (s *sDeletedData) List(ctx context.Context, input *model.DeletedDataListInp
 		}
 		for _, field := range resource.Fields {
 			fields = append(fields, "d."+field)
-			if named, ok := resource.NamedTitles[field]; ok {
-				fields = append(fields, "d."+named.NameColumn+" AS "+field+"_title_name")
-			}
 			if paramsColumn := resource.TextParams[field]; paramsColumn != "" {
 				fields = append(fields, "d."+paramsColumn+" AS "+field+"_text_params")
 			}
@@ -246,11 +230,6 @@ func (s *sDeletedData) List(ctx context.Context, input *model.DeletedDataListInp
 				item.Values[field] = row[field].String()
 				if _, translated := resource.TextParams[field]; translated {
 					item.Values[field] = i18n.Stored(ctx, row[field].String(), row[field+"_text_params"].String())
-				}
-				if named, ok := resource.NamedTitles[field]; ok {
-					if key := named.KeyPrefix + row[field+"_title_name"].String(); i18n.Has(key) {
-						item.Values[field] = i18n.T(ctx, key, nil)
-					}
 				}
 			}
 			output.Items = append(output.Items, item)

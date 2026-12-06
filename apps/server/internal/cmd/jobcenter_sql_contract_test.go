@@ -85,8 +85,8 @@ func TestAgentManagerAndJobCenterMenusAreSeeded(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		sharedSQL := readInitSQL(t, "../../manifest/sql/shared.sql")
 		for _, required := range []string{
-			"'AgentManager', 'Agent中心', '/agent-manager'",
-			"'AgentNodes', 'Agent管理', '/agent-manager/nodes'",
+			"'AgentManager', 'menu.seed.AgentManager', '/agent-manager'",
+			"'AgentNodes', 'menu.seed.AgentNodes', '/agent-manager/nodes'",
 			"#/views/agent-manager/environments/index.vue",
 			"#/views/agent-manager/nodes/index.vue",
 			"#/views/agent-manager/configuration/index.vue",
@@ -95,8 +95,8 @@ func TestAgentManagerAndJobCenterMenusAreSeeded(t *testing.T) {
 			"'agent-manager:configuration:manage'", "'agent-manager:ca:manage'",
 			"'agent-manager:configuration:package'", "'AgentConfigurationPackage'",
 			"'agent-manager:diagnostic:list'", "'job-center:job:script'",
-			"'JobCenterAlertList', '查看告警规则与投递记录'",
-			"'JobCenterConfiguration', 'Task Agent 配置', '/task-center/configuration'",
+			"'JobCenterAlertList', 'menu.seed.JobCenterAlertList'",
+			"'JobCenterConfiguration', 'menu.seed.JobCenterConfiguration', '/task-center/configuration'",
 			"#/views/task-center/configuration/index.vue",
 			"'job-center:configuration:list'", "'job-center:configuration:manage'",
 		} {

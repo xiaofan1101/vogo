@@ -21,7 +21,6 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/service/system/platformmenu"
 	"vogo/internal/tenancy"
 	"vogo/utility"
 )
@@ -222,7 +221,7 @@ func rolePermissionCatalogTx(ctx context.Context, tx gdb.TX, tenantID string) (*
 		if row.Status != 1 {
 			allowed, reason = false, "disabledMenu"
 		}
-		output.Menus = append(output.Menus, model.RolePermissionMenu{Id: strconv.FormatInt(row.Id, 10), Pid: strconv.FormatInt(row.Pid, 10), Title: platformmenu.Title(ctx, row.Name, row.Title), Name: row.Name, Path: row.Path, AuthCode: row.AuthCode, Type: row.Type, Status: row.Status, Assignable: allowed, Reason: reason, ReadOnly: isRegisteredReadAction(row.AuthCode)})
+		output.Menus = append(output.Menus, model.RolePermissionMenu{Id: strconv.FormatInt(row.Id, 10), Pid: strconv.FormatInt(row.Pid, 10), Title: row.Title, Name: row.Name, Path: row.Path, AuthCode: row.AuthCode, Type: row.Type, Status: row.Status, Assignable: allowed, Reason: reason, ReadOnly: isRegisteredReadAction(row.AuthCode)})
 	}
 	allowedResource := func(resource model.FieldPermissionResource) bool {
 		for _, permission := range resource.Permissions {

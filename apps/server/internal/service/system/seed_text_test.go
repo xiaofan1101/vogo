@@ -15,8 +15,9 @@ var seedKeysWrittenByCode = map[string]bool{
 	"role.seed.tenant_admin_remark": true,
 }
 
-// 初始化 SQL 里的内置数据编码（内置角色、部门、岗位、定时任务、字典的名称和说明）都已登记中英文，
-// 登记的编码也都在初始化 SQL 或代码里用到。
+// 初始化 SQL 里的内置数据编码（内置菜单的标题，内置角色、部门、岗位、定时任务、字典的名称和说明）都已登记中英文，
+// 登记的编码也都在初始化 SQL 或代码里用到。内置菜单的回收站按钮标题由 SQL 拼出来，菜单编码的反向检查在
+// TestBuiltInMenuTitlesCoverTheSeededMenusPostgres。
 func TestSeedTextsCoverTheInitialData(t *testing.T) {
 	raw, err := os.ReadFile("../../../manifest/sql/shared.sql")
 	if err != nil {

@@ -34,14 +34,6 @@ type DeletedDataResource struct {
 	// TextParams 是存翻译编码的展示列及其参数列（同一行的 text_params，没有参数列时为空串）：列表按查看人的语言渲染，
 	// 关键字按页面上看到的文字搜索。用户填写的内容不是编码，原样显示。
 	TextParams map[string]string
-	// NamedTitles 是按另一列查翻译的展示列：内置菜单的标题按 menu.titles.<菜单名> 显示，管理员自己建的菜单用存的标题。
-	NamedTitles map[string]NamedTitle
-}
-
-// NamedTitle 描述按名称列查翻译的展示列：编码是 KeyPrefix 加 NameColumn 的值。
-type NamedTitle struct {
-	NameColumn string
-	KeyPrefix  string
 }
 
 // Registration is deliberately explicit: an existing deleted_at column alone
@@ -61,7 +53,7 @@ var DeletedDataResources = map[string]DeletedDataResource{
 		},
 	},
 	"system:menu": {
-		Table: "admin_menu", Fields: []string{"title", "name", "path", "auth_code"}, NamedTitles: map[string]NamedTitle{"title": {NameColumn: "name", KeyPrefix: "menu.titles."}}, Query: dao.AdminMenu.Ctx, Batch: true,
+		Table: "admin_menu", Fields: []string{"title", "name", "path", "auth_code"}, TextParams: map[string]string{"title": ""}, Query: dao.AdminMenu.Ctx, Batch: true,
 		ClearAudit: func(ctx context.Context) any {
 			return do.AdminMenu{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL"), DeleteBatchId: gdb.Raw("NULL")}
 		},

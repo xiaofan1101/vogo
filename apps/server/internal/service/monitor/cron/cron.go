@@ -261,6 +261,12 @@ func (s *sCron) Edit(ctx context.Context, req *model.CronEditInput) error {
 			if task.Id == 0 {
 				return inputerror.Invalid("cron.task_not_found")
 			}
+			current, err := dao.SysCron.Ctx(ctx).TX(tx).Where(do.SysCron{TenantId: tenant, Id: req.Id}).Fields("name,remark").One()
+			if err != nil {
+				return err
+			}
+			data.Name = i18n.KeepSeedKey(current["name"].String(), req.Name)
+			data.Remark = i18n.KeepSeedKey(current["remark"].String(), req.Remark)
 			// 只改名称、分组、排序、备注时不影响调度，不打断排队或运行中的执行。
 			if !cronScheduleChanged(task, req) {
 				return cronRequireOne(dao.SysCron.Ctx(ctx).TX(tx).Where(do.SysCron{TenantId: tenant, Id: req.Id}).Data(data).Update())

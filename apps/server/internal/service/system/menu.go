@@ -14,6 +14,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -70,12 +71,14 @@ type menuMutationState struct {
 	Path     string `json:"path"`
 	Type     int    `json:"type"`
 	Status   int    `json:"status"`
+	Title    string `json:"title"`
+	Remark   string `json:"remark"`
 }
 
 func loadMenuMutationStateTx(ctx context.Context, tx gdb.TX, tenantId string, id int64) (menuMutationState, error) {
 	var state menuMutationState
 	if err := dao.AdminMenu.Ctx(ctx).TX(tx).
-		Fields("id, pid, level, tree_path, auth_code, path, type, status").
+		Fields("id, pid, level, tree_path, auth_code, path, type, status, title, remark").
 		Where(do.AdminMenu{Id: id, TenantId: tenantId}).
 		LockUpdate().
 		Scan(&state); err != nil && !dbmodel.IsNoRows(err) {
@@ -164,7 +167,7 @@ func (s *sMenu) GetAllMenus(ctx context.Context, userId int64) (model.MenuTreeOu
 			Scan(&rows); err != nil {
 			return nil, err
 		}
-		return buildFrontendMenuTree(ctx, menusVisibleForTenant(menusVisibleInMode(rows, gmode.Mode()), tenantId)), nil
+		return buildFrontendMenuTree(menusVisibleForTenant(menusVisibleInMode(rows, gmode.Mode()), tenantId)), nil
 	}
 
 	// 2. 获取角色关联的菜单ID
@@ -196,7 +199,7 @@ func (s *sMenu) GetAllMenus(ctx context.Context, userId int64) (model.MenuTreeOu
 		return nil, err
 	}
 
-	return buildFrontendMenuTree(ctx, menusVisibleForTenant(menusVisibleInMode(rows, gmode.Mode()), tenantId)), nil
+	return buildFrontendMenuTree(menusVisibleForTenant(menusVisibleInMode(rows, gmode.Mode()), tenantId)), nil
 }
 
 // devToolMenuPath 是开发工具目录的路由路径，代码生成相关页面都在它下面。
@@ -235,7 +238,7 @@ func menusVisibleForTenant(rows []menuRow, tenantId string) []menuRow {
 // iframeViewComponent 是前端承载外链和内嵌页面的布局组件名。
 const iframeViewComponent = "IFrameView"
 
-func buildFrontendMenuTree(ctx context.Context, rows []menuRow) model.MenuTreeOutput {
+func buildFrontendMenuTree(rows []menuRow) model.MenuTreeOutput {
 	items := make([]model.MenuItem, 0, len(rows))
 	for _, row := range rows {
 		component := row.Component
@@ -250,7 +253,7 @@ func buildFrontendMenuTree(ctx context.Context, rows []menuRow) model.MenuTreeOu
 			Component: component,
 			Redirect:  row.Redirect,
 			Meta: model.MenuMeta{
-				Title:      platformmenu.Title(ctx, row.Name, row.Title),
+				Title:      row.Title,
 				Icon:       row.Icon,
 				HideInMenu: row.HideInMenu,
 				AffixTab:   row.AffixTab,
@@ -285,7 +288,7 @@ func (s *sMenu) List(ctx context.Context) (model.MenuListOutput, error) {
 			Id:         row.Id,
 			Pid:        row.Pid,
 			Name:       row.Name,
-			Title:      platformmenu.Title(ctx, row.Name, row.Title),
+			Title:      row.Title,
 			Path:       row.Path,
 			Component:  row.Component,
 			Icon:       row.Icon,
@@ -463,7 +466,7 @@ func (s *sMenu) Edit(ctx context.Context, input *model.MenuEditInput) error {
 					Level:      level,
 					TreePath:   treePath,
 					Name:       req.Name,
-					Title:      req.Title,
+					Title:      i18n.KeepSeedKey(current.Title, req.Title),
 					Path:       req.Path,
 					Component:  req.Component,
 					Icon:       req.Icon,
@@ -477,7 +480,7 @@ func (s *sMenu) Edit(ctx context.Context, input *model.MenuEditInput) error {
 					IframeSrc:  strings.TrimSpace(req.IframeSrc),
 					Status:     req.Status,
 					Sort:       req.Sort,
-					Remark:     req.Remark,
+					Remark:     i18n.KeepSeedKey(current.Remark, req.Remark),
 					UpdatedBy:  userId,
 				}).
 				Update()

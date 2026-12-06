@@ -10,6 +10,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/listfilter"
 	"vogo/internal/model"
@@ -134,12 +135,17 @@ func editDictDataTx(ctx context.Context, tx gdb.TX, req *model.DictDataEditInput
 		return err
 	}
 	if req.Id > 0 {
+		current, err := dao.SysDictData.Ctx(ctx).TX(tx).
+			Where(do.SysDictData{TenantId: bizctx.TenantIDOrDefault(ctx), Id: req.Id}).Fields("label").One()
+		if err != nil {
+			return err
+		}
 		result, err := dao.SysDictData.Ctx(ctx).TX(tx).
 			Where(do.SysDictData{TenantId: bizctx.TenantIDOrDefault(ctx)}).
 			Where("id", req.Id).
 			Data(do.SysDictData{
 				DictType:  req.DictType,
-				Label:     req.Label,
+				Label:     i18n.KeepSeedKey(current["label"].String(), req.Label),
 				Value:     req.Value,
 				CssClass:  req.CssClass,
 				ListClass: req.ListClass,

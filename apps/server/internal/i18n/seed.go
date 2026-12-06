@@ -26,6 +26,20 @@ func SeedText(lang Lang, value string) string {
 	return value
 }
 
+// KeepSeedKey 返回编辑内置数据时要存的文字。编辑表单显示的是译文，原样提交回来（等于编码本身或它在任一语言下的译文）
+// 说明没改，保留编码，之后照旧按查看人语言显示；改过的按提交的文字存，之后当数据原样显示。
+func KeepSeedKey(stored, submitted string) string {
+	if !IsSeedKey(stored) || submitted == stored {
+		return submitted
+	}
+	for _, lang := range Languages {
+		if submitted == Text(lang, stored, nil) {
+			return stored
+		}
+	}
+	return submitted
+}
+
 // SeedKeys 返回某个领域的内置数据编码，用作按译文搜索的候选编码。
 func SeedKeys(domain string) []string {
 	return KeysWithPrefix(domain + seedSegment)

@@ -27,18 +27,18 @@ function served(lang: string): RoleApi.FieldPermissionResource[] {
     name: pick({ name: item.name, nameEn: _resourceEn }),
   }));
 }
-/** 服务端按界面语言翻译好内置菜单标题后返回（翻译表 menu.titles.<菜单名>）。 */
+/** 服务端按界面语言翻译好内置菜单标题后返回（翻译表 menu.seed.<菜单名>）。 */
 function menuTitles(lang: string): Record<string, string> {
   return JSON.parse(readFileSync(`apps/server/internal/i18n/locales/${lang}/menu.json`, 'utf8'));
 }
 function servedMenus(lang: string): RoleApi.PermissionMenu[] {
   return Object.entries(menuTitles(lang))
-    .filter(([key]) => key.startsWith('menu.titles.'))
+    .filter(([key]) => key.startsWith('menu.seed.'))
     .map(([key, title], index) => ({
       assignable: true,
       authCode: '',
       id: String(index + 1),
-      name: key.slice('menu.titles.'.length),
+      name: key.slice('menu.seed.'.length),
       path: '',
       pid: '0',
       readOnly: false,
@@ -48,7 +48,7 @@ function servedMenus(lang: string): RoleApi.PermissionMenu[] {
       type: 2,
     }));
 }
-const enTitle = (name: string) => menuTitles('en-US')[`menu.titles.${name}`];
+const enTitle = (name: string) => menuTitles('en-US')[`menu.seed.${name}`];
 let resources = served('zh-CN');
 let menus = servedMenus('zh-CN');
 const resource = (code: string) => resources.find((item) => item.code === code)!;

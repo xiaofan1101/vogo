@@ -45,6 +45,8 @@ type roleProtectionState struct {
 	Status     int         `json:"status"`
 	ValidFrom  *gtime.Time `json:"valid_from"`
 	ValidUntil *gtime.Time `json:"valid_until"`
+	Name       string      `json:"name"`
+	Remark     string      `json:"remark"`
 }
 
 func IsReservedRoleCode(code string) bool {
@@ -100,7 +102,7 @@ func validateRoleDelete(current roleProtectionState) error {
 func loadRoleProtectionStateTx(ctx context.Context, tx gdb.TX, tenantId string, roleId int64) (roleProtectionState, error) {
 	var state roleProtectionState
 	model := dao.AdminRole.Ctx(ctx).TX(tx).
-		Fields("id, tenant_id, code, is_builtin, data_scope, status, valid_from, valid_until").
+		Fields("id, tenant_id, code, is_builtin, data_scope, status, valid_from, valid_until, name, remark").
 		Where(do.AdminRole{Id: roleId, TenantId: tenantId}).
 		LockUpdate()
 	if err := model.Scan(&state); err != nil && !dbmodel.IsNoRows(err) {
@@ -366,14 +368,14 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 			result, err := dao.AdminRole.Ctx(ctx).TX(tx).
 				Where(do.AdminRole{Id: req.Id, TenantId: tenantId}).
 				Data(do.AdminRole{
-					Name:             req.Name,
+					Name:             i18n.KeepSeedKey(current.Name, req.Name),
 					Code:             req.Code,
 					DataScope:        req.DataScope,
 					FieldPermissions: optionalPermissionJSON(req.FieldPermissions),
 					ApiPermissions:   optionalPermissionJSON(req.APIPermissions),
 					Status:           req.Status,
 					Sort:             req.Sort,
-					Remark:           req.Remark,
+					Remark:           i18n.KeepSeedKey(current.Remark, req.Remark),
 					UpdatedBy:        userId,
 				}).
 				Update()

@@ -96,9 +96,13 @@ func (s *sPost) Edit(ctx context.Context, req *model.PostEditInput) error {
 	userID := bizctx.UserID(ctx)
 	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		if req.Id > 0 {
+			current, err := dao.AdminPost.Ctx(ctx).TX(tx).Where(do.AdminPost{Id: req.Id, TenantId: tenantID}).Fields("name").One()
+			if err != nil {
+				return err
+			}
 			result, err := dao.AdminPost.Ctx(ctx).TX(tx).
 				Where(do.AdminPost{Id: req.Id, TenantId: tenantID}).
-				Data(do.AdminPost{Name: req.Name, Code: req.Code, Status: req.Status, Sort: req.Sort, Remark: req.Remark, UpdatedBy: userID}).
+				Data(do.AdminPost{Name: i18n.KeepSeedKey(current["name"].String(), req.Name), Code: req.Code, Status: req.Status, Sort: req.Sort, Remark: req.Remark, UpdatedBy: userID}).
 				Update()
 			if err != nil {
 				return err

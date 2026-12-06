@@ -11,6 +11,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/listfilter"
 	"vogo/internal/model"
@@ -150,7 +151,7 @@ func editDictTypeTx(ctx context.Context, tx gdb.TX, req *model.DictTypeEditInput
 		return inputerror.Invalid("dict.type_code_exists")
 	}
 	if req.Id > 0 {
-		row, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: bizctx.TenantIDOrDefault(ctx), Id: req.Id}).Fields("id,type,is_builtin").LockUpdate().One()
+		row, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: bizctx.TenantIDOrDefault(ctx), Id: req.Id}).Fields("id,type,is_builtin,name,remark").LockUpdate().One()
 		if err != nil {
 			return err
 		}
@@ -170,11 +171,11 @@ func editDictTypeTx(ctx context.Context, tx gdb.TX, req *model.DictTypeEditInput
 			Where(do.SysDictType{TenantId: bizctx.TenantIDOrDefault(ctx)}).
 			Where("id", req.Id).
 			Data(do.SysDictType{
-				Name:      req.Name,
+				Name:      i18n.KeepSeedKey(row["name"].String(), req.Name),
 				Type:      req.Type,
 				Status:    req.Status,
 				Sort:      req.Sort,
-				Remark:    req.Remark,
+				Remark:    i18n.KeepSeedKey(row["remark"].String(), req.Remark),
 				UpdatedBy: bizctx.UserID(ctx),
 			}).
 			Update()

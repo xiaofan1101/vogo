@@ -154,3 +154,27 @@ func TestSeedKeysAreLocalizedInJSONAndParams(t *testing.T) {
 		t.Fatalf("SeedKeys = %v", SeedKeys("role"))
 	}
 }
+
+// 编辑表单显示译文：原样提交回来（任一语言的译文或编码本身）时保留编码，改过的按提交的文字存。
+func TestKeepSeedKeyOnlyWhenTheTextIsUnchanged(t *testing.T) {
+	restore := useCatalog(t, map[Lang]map[string]string{
+		ZhCN: {"role.seed.admin": "管理员"},
+		EnUS: {"role.seed.admin": "Administrator"},
+	})
+	defer restore()
+
+	cases := []struct{ stored, submitted, want string }{
+		{"role.seed.admin", "管理员", "role.seed.admin"},
+		{"role.seed.admin", "Administrator", "role.seed.admin"},
+		{"role.seed.admin", "role.seed.admin", "role.seed.admin"},
+		{"role.seed.admin", "系统管理员", "系统管理员"},
+		{"role.seed.admin", "", ""},
+		{"自定义角色", "管理员", "管理员"},
+		{"role.seed.unknown", "管理员", "管理员"},
+	}
+	for _, c := range cases {
+		if got := KeepSeedKey(c.stored, c.submitted); got != c.want {
+			t.Errorf("KeepSeedKey(%q, %q) = %q, want %q", c.stored, c.submitted, got, c.want)
+		}
+	}
+}

@@ -202,15 +202,15 @@ func TestSharedInitSQLContainsP0P2GapCompletionSchema(t *testing.T) {
 			"CONSTRAINT chk_sys_export_task_attachment CHECK (attachment_id >= 0)",
 			"CREATE UNIQUE INDEX uk_tenant_member_notice_recipient ON shared.tenant_member_notice_recipient USING btree (tenant_id, notice_id, member_id) WHERE (deleted_at IS NULL);",
 			"CREATE INDEX idx_tenant_member_notice_recipient_inbox ON shared.tenant_member_notice_recipient USING btree (tenant_id, member_id, is_read, created_at DESC) WHERE (deleted_at IS NULL);",
-			"'MonitorOverview', '监控大盘'",
-			"'MonitorAlertRule', '告警规则'",
-			"'TenantMemberGroup', '会员分组'",
-			"'TenantMemberBalanceLog', '资金流水'",
-			"'ExportTaskManagement', '导出任务'",
-			"'QueueManagement', '业务队列'",
-			"'NotificationTemplateCenter','消息模板'",
-			"'NotificationDeliveryCenter','投递记录'",
-			"'CmsDocument', '文档中心'",
+			"'MonitorOverview', 'menu.seed.MonitorOverview'",
+			"'MonitorAlertRule', 'menu.seed.MonitorAlertRule'",
+			"'TenantMemberGroup', 'menu.seed.TenantMemberGroup'",
+			"'TenantMemberBalanceLog', 'menu.seed.TenantMemberBalanceLog'",
+			"'ExportTaskManagement', 'menu.seed.ExportTaskManagement'",
+			"'QueueManagement', 'menu.seed.QueueManagement'",
+			"'NotificationTemplateCenter','menu.seed.NotificationTemplateCenter'",
+			"'NotificationDeliveryCenter','menu.seed.NotificationDeliveryCenter'",
+			"'CmsDocument', 'menu.seed.CmsDocument'",
 			"'monitor:overview:view'",
 			"'monitor:alert:acknowledge'",
 			"'member:balance:adjust'",
@@ -470,11 +470,11 @@ func TestSharedInitSQLRemovesRetiredMenusAndKeepsRequiredManagementEntries(t *te
 		t.AssertNil(err)
 		source := string(content)
 
-		t.Assert(strings.Contains(source, "'Workspace', '工作台'"), false)
-		t.Assert(strings.Contains(source, "'About', '关于'"), false)
-		t.Assert(strings.Contains(source, "'AppManagement', '应用管理'"), false)
-		t.Assert(strings.Contains(source, "'TenantPaymentConfig', '支付配置'"), true)
-		t.Assert(strings.Contains(source, "'AccountLockManagement', '账号锁定'"), false)
+		t.Assert(strings.Contains(source, "'Workspace', 'menu.seed.Workspace'"), false)
+		t.Assert(strings.Contains(source, "'About', 'menu.seed.About'"), false)
+		t.Assert(strings.Contains(source, "'AppManagement', 'menu.seed.AppManagement'"), false)
+		t.Assert(strings.Contains(source, "'TenantPaymentConfig', 'menu.seed.TenantPaymentConfig'"), true)
+		t.Assert(strings.Contains(source, "'AccountLockManagement', 'menu.seed.AccountLockManagement'"), false)
 		t.Assert(strings.Contains(source, "CREATE TABLE shared.sys_security_account_lock"), false)
 		t.Assert(strings.Contains(source, "system:account-lock:"), false)
 		for _, permission := range []string{

@@ -83,12 +83,12 @@ func TestGatewayCertificateAdminIOFollowsIndependentDatabaseTransactions(t *test
 	}
 }
 
-func TestGatewayCertificateSaveWritesOnlyNonSensitivePlatformAuditSummary(t *testing.T) {
+func TestGatewayCertificateSaveHandsOnlyNonSensitiveSummaryToTheOperationLog(t *testing.T) {
 	source := readAgentManagerSource(t, "gateway_certificate.go")
 	save := agentManagerMethodBody(t, source, "PlatformGatewayCertificateSave")
-	for _, expected := range []string{"systemservice.Audit().RecordPlatform", "gatewayCertificateAuditSummary(record)", "agentManagerLogDetail(auditErr)"} {
+	for _, expected := range []string{"operlog.Require(ctx)", "operlog.Record(ctx, \"agent_gateway_certificate\"", "gatewayCertificateAuditSummary(record)"} {
 		if !strings.Contains(save, expected) {
-			t.Fatalf("gateway certificate save must write and diagnose platform audit records, missing %s", expected)
+			t.Fatalf("gateway certificate save must hand its summary to the operation log, missing %s", expected)
 		}
 	}
 
@@ -137,15 +137,15 @@ func TestPlatformRuntimeEnvironmentMutationsWriteMetadataOnlyAudit(t *testing.T)
 		"PlatformRuntimeEnvironmentDelete",
 	} {
 		body := agentManagerMethodBody(t, source, methodName)
-		if !strings.Contains(body, "recordPlatformRuntimeEnvironmentAudit") {
-			t.Fatalf("%s must write a platform audit after a successful mutation", methodName)
+		if !strings.Contains(body, "operlog.Require(ctx)") || !strings.Contains(body, "recordPlatformRuntimeEnvironmentAudit") {
+			t.Fatalf("%s must check the operation log first and hand over the change after a successful mutation", methodName)
 		}
 	}
 
 	audit := agentManagerFunctionBody(t, source, "recordPlatformRuntimeEnvironmentAudit")
-	for _, expected := range []string{"systemservice.Audit().RecordPlatform", "tenantId", "environmentId", "environmentCode", "status", "agentManagerLogDetail"} {
+	for _, expected := range []string{"operlog.Record(ctx, \"agent_runtime_environment\"", "tenantId", "environmentId", "environmentCode", "status"} {
 		if !strings.Contains(audit, expected) {
-			t.Fatalf("runtime environment platform audit is missing %s", expected)
+			t.Fatalf("runtime environment operation log change is missing %s", expected)
 		}
 	}
 	for _, forbidden := range []string{"Description", "Settings", "Credential", "Secret", "PrivateKey", "RemoteConfig"} {

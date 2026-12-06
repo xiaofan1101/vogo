@@ -118,7 +118,7 @@ describe('field resource navigation', () => {
       ['agent-manager', 7],
       ['notification-center', 3],
       ['monitor', 9],
-      ['tools', 4],
+      ['tools', 3],
     ]);
     const codes = groups.flatMap((group) => group.resources.map((item) => item.code));
     expect(new Set(codes).size).toBe(catalog.resources.length);

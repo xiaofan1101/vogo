@@ -5,7 +5,7 @@ import { useAccess } from '@vben/access';
 
 import { message } from 'ant-design-vue';
 
-import { getTenantActivitiesApi, type PlatformAuditApi } from '#/api/platform/audit';
+import { getTenantActivitiesApi, type OperLogApi } from '#/api/system/oper-log';
 import {
   getTenantDetailApi,
   setTenantStatusApi,
@@ -30,30 +30,29 @@ const open = defineModel<boolean>('open', { default: false });
 const loading = ref(false);
 const detail = ref<TenantApi.Detail>();
 const activitiesLoading = ref(false);
-const activities = ref<PlatformAuditApi.Activity[]>([]);
+const activities = ref<OperLogApi.TenantActivity[]>([]);
 
 const { hasAccessByCodes } = useAccess();
-/** 最近操作取自平台审计日志，与平台审计页同一个权限。 */
-const canViewActivities = computed(() => hasAccessByCodes(['platform:audit:list']));
+/** 最近操作取自操作日志，与操作日志页同一个权限。 */
+const canViewActivities = computed(() => hasAccessByCodes(['monitor:oper-log:list']));
 
-/** 审计记录的模块和动作 → 文字键；新出现、还没有文字的动作原样显示编码。 */
+/** 操作对象类型和动作 → 文字键；新出现、还没有文字的动作原样显示编码。 */
 const ACTIVITY_LABEL_KEYS: Record<string, string> = {
   'tenant:create': 'create',
   'tenant:delete': 'delete',
-  'tenant:edit': 'edit',
+  'tenant:update': 'update',
   'tenant:quota': 'quota',
   'tenant:renew': 'renew',
   'tenant:reset-admin-password': 'resetAdminPassword',
   'tenant:status': 'status',
-  'tenant_backup:archive': 'backupArchive',
   'tenant_backup:download': 'backupDownload',
   'tenant_backup:export': 'backupExport',
   'tenant_backup:restore': 'backupRestore',
 };
 
-function activityLabel(item: PlatformAuditApi.Activity) {
-  const key = ACTIVITY_LABEL_KEYS[`${item.module}:${item.action}`];
-  return key ? $t(`tenant.detail.activityActions.${key}`) : `${item.module}.${item.action}`;
+function activityLabel(item: OperLogApi.TenantActivity) {
+  const key = ACTIVITY_LABEL_KEYS[`${item.targetType}:${item.action}`];
+  return key ? $t(`tenant.detail.activityActions.${key}`) : `${item.targetType}.${item.action}`;
 }
 
 const statusMap = computed<Record<number, { color: string; text: string }>>(() => ({
@@ -288,7 +287,7 @@ watch(open, (val) => {
           </a-col>
         </a-row>
 
-        <!-- Recent platform activity on this tenant: audit records, shown only to audit viewers. -->
+        <!-- Recent platform activity on this tenant: operation logs that changed it, shown only to log viewers. -->
         <a-card v-if="canViewActivities" size="small" :title="$t('tenant.detail.recentActivity')">
           <a-spin :spinning="activitiesLoading">
             <a-timeline v-if="activities.length > 0" class="tenant-activities">
@@ -299,7 +298,7 @@ watch(open, (val) => {
                     <span class="text-xs text-gray-500">{{ item.createdAt }}</span>
                   </div>
                   <div class="mt-0.5 text-xs text-gray-500">
-                    {{ $t('tenant.detail.operator') }}：{{ item.actorName || EMPTY }}
+                    {{ $t('tenant.detail.operator') }}：{{ item.username || EMPTY }}
                   </div>
                 </div>
               </a-timeline-item>

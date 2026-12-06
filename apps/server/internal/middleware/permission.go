@@ -339,8 +339,10 @@ var permissionRules = map[string]permissionRule{
 	"GET /admin/cron/preview":      {codes: []string{"system:cron:list"}},
 	"POST /admin/cron/log/clear":   {codes: []string{"system:cron:log-clear"}},
 
-	"GET /admin/oper-log/list":                        {codes: []string{"monitor:oper-log:list"}},
-	"GET /admin/oper-log/modules":                     {codes: []string{"monitor:oper-log:list"}},
+	"GET /admin/oper-log/list":    {codes: []string{"monitor:oper-log:list"}},
+	"GET /admin/oper-log/modules": {codes: []string{"monitor:oper-log:list"}},
+	// 租户详情的「最近操作」是操作日志里操作对象含这个租户的记录。
+	"GET /admin/oper-log/tenant-activities":           {codes: []string{"monitor:oper-log:list"}},
 	"POST /admin/oper-log/delete":                     {codes: []string{"monitor:oper-log:delete"}},
 	"POST /admin/oper-log/clean":                      {codes: []string{"monitor:oper-log:clean"}},
 	"GET /admin/login-log/list":                       {codes: []string{"monitor:login-log:list"}},
@@ -415,10 +417,6 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/platform/tenant/renew":                {codes: []string{"tenant:renew"}},
 	"GET /admin/platform/tenant/admins":                {codes: []string{"tenant:admin-password:reset"}},
 	"POST /admin/platform/tenant/admin-password/reset": {codes: []string{"tenant:admin-password:reset"}},
-
-	"GET /admin/platform/audit/list": {codes: []string{"platform:audit:list"}},
-	// 租户详情里的「最近操作」就是这个租户的审计记录，与审计列表同一个权限。
-	"GET /admin/platform/audit/tenant-activities": {codes: []string{"platform:audit:list"}},
 
 	"GET /admin/platform/commerce/subscription/list":    {codes: []string{"tenant:commerce:list"}},
 	"GET /admin/platform/commerce/order/list":           {codes: []string{"tenant:commerce:list"}},

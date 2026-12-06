@@ -1,5 +1,6 @@
 {
   "operlog.actions.clean": "Clear",
+  "operlog.actions.create": "Create",
   "operlog.actions.delete": "Delete",
   "operlog.actions.edit": "Create/Edit",
   "operlog.actions.forgot-password": "Password recovery",
@@ -13,6 +14,7 @@
   "operlog.actions.refresh": "Refresh token",
   "operlog.actions.restore": "Restore deleted data",
   "operlog.actions.status": "Change status",
+  "operlog.actions.update": "Update",
   "operlog.actions.upload": "Upload",
   "operlog.modules.agent-manager": "Agent manager",
   "operlog.modules.attachment": "Files",
@@ -50,5 +52,17 @@
   "operlog.modules.storage-config": "Storage",
   "operlog.modules.subscription": "My plan",
   "operlog.modules.user": "Users",
+  "operlog.targets.agent_gateway_certificate": "Agent gateway certificate",
+  "operlog.targets.agent_runtime_environment": "Agent runtime environment",
+  "operlog.targets.commerce_contract": "Contract",
+  "operlog.targets.commerce_invoice": "Invoice",
+  "operlog.targets.commerce_order": "Order",
+  "operlog.targets.commerce_payment_config": "Payment configuration",
+  "operlog.targets.commerce_refund": "Refund",
+  "operlog.targets.deleted_data": "Deleted data",
+  "operlog.targets.role": "Role",
+  "operlog.targets.tenant": "Tenant",
+  "operlog.targets.tenant_backup": "Tenant backup",
+  "operlog.targets.tenant_package": "Package",
   "operlog.title": "{module} - {action}"
 }

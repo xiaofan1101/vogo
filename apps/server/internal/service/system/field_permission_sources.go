@@ -140,8 +140,6 @@ func fieldRecordModel(ctx context.Context, tx gdb.TX, resource string) *gdb.Mode
 		query = dao.SmsTemplate.Ctx(ctx).TX(tx)
 	case "sms:log":
 		query = dao.SmsSendLog.Ctx(ctx).TX(tx)
-	case "platform:audit":
-		query = dbmodel.PublicTX(ctx, tx, dao.PlatformAuditLog)
 	case "dev:gen":
 		query = dao.GenCodes.Ctx(ctx).TX(tx)
 	case "tenant":

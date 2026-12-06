@@ -13,6 +13,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/model"
+	"vogo/internal/operlog"
 	"vogo/internal/testutil/pgtest"
 )
 
@@ -20,7 +21,7 @@ import (
 func commercePaidOrderFixture(t *testing.T) (context.Context, string, string, string) {
 	t.Helper()
 	tenant := pgtest.NewTenant(t)
-	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1})
+	ctx := withOperationLog(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1}))
 	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
 	pkg, order := "p"+suffix, "o"+suffix
 	for _, query := range []struct {
@@ -174,4 +175,10 @@ func TestClosingAnOrderKeepsItPendingWhenTheChannelFailsPostgres(t *testing.T) {
 	if orderStatus(t, order) != commerceOrderStatusPending {
 		t.Fatal("the local order must not be closed")
 	}
+}
+
+// withOperationLog 模拟经过操作日志中间件的请求：交给操作日志的变更有地方收。
+func withOperationLog(ctx context.Context) context.Context {
+	ctx, _ = operlog.WithRecorder(ctx)
+	return ctx
 }

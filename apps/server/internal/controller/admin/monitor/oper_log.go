@@ -30,6 +30,19 @@ func (c *cOperLog) Modules(ctx context.Context, req *v1.OperLogModulesReq) (res 
 	return &v1.OperLogModulesRes{Items: items}, nil
 }
 
+// TenantActivities 获取租户最近操作
+func (c *cOperLog) TenantActivities(ctx context.Context, req *v1.OperLogTenantActivitiesReq) (res *v1.OperLogTenantActivitiesRes, err error) {
+	activities, err := systemservice.OperLog().TenantActivities(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]v1.OperLogTenantActivityItem, 0, len(activities))
+	for _, item := range activities {
+		items = append(items, v1.OperLogTenantActivityItem{Id: item.Id, TargetType: item.TargetType, Action: item.Action, Username: item.Username, CreatedAt: item.CreatedAt})
+	}
+	return &v1.OperLogTenantActivitiesRes{Items: items}, nil
+}
+
 // Delete 删除操作日志
 func (c *cOperLog) Delete(ctx context.Context, req *v1.OperLogDeleteReq) (res *v1.OperLogDeleteRes, err error) {
 	err = systemservice.OperLog().Delete(ctx, req.Ids)

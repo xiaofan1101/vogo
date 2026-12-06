@@ -734,7 +734,10 @@ CREATE TABLE shared.sys_log (
     user_agent character varying(512) DEFAULT ''::character varying,
     request_body text DEFAULT ''::text,
     response_body text DEFAULT ''::text,
-    change_detail text DEFAULT ''::text NOT NULL,
+    change_detail jsonb DEFAULT '[]'::jsonb NOT NULL,
+    target_type character varying(64) DEFAULT ''::character varying NOT NULL,
+    target_ids jsonb DEFAULT '[]'::jsonb NOT NULL,
+    trace_id character varying(128) DEFAULT ''::character varying NOT NULL,
     status smallint DEFAULT 1,
     duration integer DEFAULT 0,
     user_id bigint DEFAULT 0,
@@ -1790,6 +1793,7 @@ CREATE UNIQUE INDEX uk_sys_dict_type ON shared.sys_dict_type USING btree (tenant
 -- shared.sys_log indexes
 CREATE INDEX idx_sys_log_tenant_created ON shared.sys_log USING btree (tenant_id, created_at);
 CREATE INDEX idx_sys_log_tenant_user_created ON shared.sys_log USING btree (tenant_id, user_id, created_at DESC);
+CREATE INDEX idx_sys_log_target_ids ON shared.sys_log USING gin (target_ids);
 -- shared.sys_login_log indexes
 CREATE INDEX idx_sys_login_log_tenant_login_time ON shared.sys_login_log USING btree (tenant_id, login_time);
 CREATE INDEX idx_sys_login_log_failure_window ON shared.sys_login_log USING btree (tenant_id, username, login_time DESC) WHERE (status = 2);
@@ -2203,7 +2207,10 @@ COMMENT ON COLUMN shared.sys_dict_type.is_builtin IS '系统内置字典：页�
 COMMENT ON TABLE shared.sys_log IS '操作日志表';
 COMMENT ON COLUMN shared.sys_log.title IS '操作标题的翻译编码，读出时按查看人的语言渲染';
 COMMENT ON COLUMN shared.sys_log.text_params IS '标题的参数（模块、操作），与标题编码一起渲染';
-COMMENT ON COLUMN shared.sys_log.change_detail IS '变更前后：业务在修改的同一事务里写入的改前、改后状态（JSON），目前用于角色权限；空表示没有';
+COMMENT ON COLUMN shared.sys_log.change_detail IS '变更前后：业务交给本次请求的变更列表（对象类型、编号、动作、改前、改后），请求成功时由操作日志中间件写入；空数组表示没有';
+COMMENT ON COLUMN shared.sys_log.target_type IS '操作对象类型：第一条变更的对象类型（如 tenant、role），没有变更时为空';
+COMMENT ON COLUMN shared.sys_log.target_ids IS '操作对象编号列表：本次请求变更的全部对象编号，按操作对象查询用；空数组表示没有';
+COMMENT ON COLUMN shared.sys_log.trace_id IS '请求的链路编号，与服务器日志对照用';
 COMMENT ON TABLE shared.sys_login_log IS '登录日志表';
 COMMENT ON COLUMN shared.sys_login_log.user_id IS '登录账号 ID：登录时对应到本地账号才写入，否则为 0；弱关系，账号删除后日志保留。“仅本人”数据范围按它过滤，不按会被修改的用户名';
 COMMENT ON COLUMN shared.sys_login_log.device_hash IS '登录设备标识的哈希（浏览器首次登录时生成的随机标识），只在登录成功时写入，用于识别新设备登录；空表示没有设备标识';
@@ -2337,7 +2344,6 @@ VALUES
   (401, 'default', 400, 2, '0/400/', 'TenantPackage', 'menu.seed.TenantPackage', '/tenant/package', '#/views/tenant/package/index.vue', 'lucide:package', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (402, 'default', 400, 2, '0/400/', 'TenantList', 'menu.seed.TenantList', '/tenant/list', '#/views/tenant/list/index.vue', 'lucide:list', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (403, 'default', 400, 2, '0/400/', 'TenantDetail', 'menu.seed.TenantDetail', '/tenant/detail/:id', '#/views/tenant/detail/index.vue', '', 2, '', '', TRUE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (404, 'default', 400, 2, '0/400/', 'PlatformAudit', 'menu.seed.PlatformAudit', '/tenant/audit', '#/views/tenant/audit/index.vue', 'lucide:shield-check', 2, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (405, 'default', 400, 2, '0/400/', 'TenantCommerce', 'menu.seed.TenantCommerce', '/tenant/commerce', '#/views/tenant/commerce/index.vue', 'lucide:credit-card', 2, '', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (407, 'default', 400, 2, '0/400/', 'TenantPaymentConfig', 'menu.seed.TenantPaymentConfig', '/tenant/payment-config', '#/views/tenant/payment-config/index.vue', 'lucide:settings-2', 2, '', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (406, 'default', 400, 2, '0/400/', 'TenantBackup', 'menu.seed.TenantBackup', '/tenant/backup', '#/views/tenant/backup/index.vue', 'lucide:archive-restore', 2, '', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2460,7 +2466,6 @@ VALUES
   (4027, 'default', 402, 3, '0/400/402/', 'TenantRenew', 'menu.seed.TenantRenew', '', '', '', 3, 'tenant:renew', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (4028, 'default', 402, 3, '0/400/402/', 'TenantRenewRecordView', 'menu.seed.TenantRenewRecordView', '', '', '', 3, 'tenant:renew-record:list', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (4029, 'default', 402, 3, '0/400/402/', 'TenantAdminPasswordReset', 'menu.seed.TenantAdminPasswordReset', '', '', '', 3, 'tenant:admin-password:reset', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (4041, 'default', 404, 3, '0/400/404/', 'PlatformAuditList', 'menu.seed.PlatformAuditList', '', '', '', 3, 'platform:audit:list', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (4051, 'default', 405, 3, '0/400/405/', 'TenantCommerceList', 'menu.seed.TenantCommerceList', '', '', '', 3, 'tenant:commerce:list', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (4052, 'default', 405, 3, '0/400/405/', 'TenantCommerceOrder', 'menu.seed.TenantCommerceOrder', '', '', '', 3, 'tenant:commerce:order', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (4053, 'default', 405, 3, '0/400/405/', 'TenantCommercePay', 'menu.seed.TenantCommercePay', '', '', '', 3, 'tenant:commerce:pay', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2648,10 +2653,8 @@ VALUES
   (10108, 'default', 1, 4023, NOW()),
   (10109, 'default', 1, 4024, NOW()),
   (10110, 'default', 1, 403, NOW()),
-  (10404, 'default', 1, 404, NOW()),
   (10415, 'default', 1, 4015, NOW()),
   (10416, 'default', 1, 4016, NOW()),
-  (10441, 'default', 1, 4041, NOW()),
   (10500, 'default', 1, 405, NOW()),
   (10501, 'default', 1, 4051, NOW()),
   (10502, 'default', 1, 4052, NOW()),

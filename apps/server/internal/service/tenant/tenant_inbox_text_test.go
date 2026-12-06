@@ -2,12 +2,8 @@ package tenant
 
 import (
 	"context"
-	"errors"
 	"regexp"
 	"testing"
-
-	"github.com/gogf/gf/v2/errors/gcode"
-	"github.com/gogf/gf/v2/errors/gerror"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/i18n"
@@ -71,27 +67,6 @@ func TestExpiryReminderNoticeAndEmail(t *testing.T) {
 	}
 	if message.emailSubject() != "租户即将到期提醒" || message.emailBody() != "您的租户「星河教育」将于 2026-12-12 08:00 UTC 到期，请及时续费以免影响正常使用。" {
 		t.Fatalf("邮件 = %q / %q", message.emailSubject(), message.emailBody())
-	}
-}
-
-// 同步套餐菜单失败写进平台审计的是编码和参数：数据库错误不带原文，按编码创建的报错保留编码。
-func TestAuditErrorPayloadNeverKeepsRawDatabaseErrors(t *testing.T) {
-	dbErr := gerror.WrapCode(gcode.CodeDbOperationError, errors.New(`pq: duplicate key value violates unique constraint "uk_admin_menu"`), "SELECT * FROM admin_menu WHERE tenant_id='t1'")
-	payload := auditErrorPayload(dbErr)
-	if payload["key"] != "common.database_error" || payload["params"] != nil {
-		t.Fatalf("数据库错误 = %v", payload)
-	}
-	coded := auditErrorPayload(inputerror.New(gcode.CodeInvalidParameter.Code(), "tenant.package_not_found"))
-	if coded["key"] != "tenant.package_not_found" {
-		t.Fatalf("按编码创建的报错 = %v", coded)
-	}
-	wrapped := auditErrorPayload(inputerror.Wrap(dbErr, "tenant.expiring_query_failed"))
-	params, _ := wrapped["params"].(map[string]any)
-	if wrapped["key"] != "tenant.expiring_query_failed" || params == nil {
-		t.Fatalf("包装的报错 = %v", wrapped)
-	}
-	if inner, _ := params["error"].(map[string]any); inner["key"] != "common.database_error" {
-		t.Fatalf("包装里的数据库错误 = %v", params)
 	}
 }
 

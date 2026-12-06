@@ -229,7 +229,7 @@ flowchart LR
 - 附件下载：新增附件临时访问地址接口，local 返回受租户权限保护的访问地址，S3/MinIO/OSS 返回带过期时间的预签名下载 URL。
 - 删除归档：删除租户前会先生成自动归档备份，避免软删除后缺少可恢复快照。
 - 文件存储：附件存储 driver 扩展为 `local`、`s3`、`minio`、`oss`，远端删除改为软删除记录 + `sys_attachment_delete_queue` 延迟处理。
-- 前端运营台：新增订阅订单、备份恢复入口；租户列表补续费弹窗和续费记录；套餐页补同步预览和同步操作；平台审计补 before/after 详情查看。
+- 前端运营台：新增订阅订单、备份恢复入口；租户列表补续费弹窗和续费记录；套餐页补同步预览和同步操作；操作日志补变更前后详情查看（平台审计已并入操作日志）。
 - CI：新增当前项目可执行的前端 typecheck、后端 Go 测试、PostgreSQL RLS 集成测试、权限矩阵一致性检查和接口契约生成文件一致性检查。
 - API 文档：新增 `docs/generated/admin-api-contract.md` 和 `docs/generated/admin-openapi.json`，由 `apps/server/hack/gen_api_contract.go` 从 GoFrame 元数据、controller 绑定、路由分组和权限规则生成。
 - 初始密码：新增 `must_change_password` 标记和强制改密中间件，租户初始管理员、新建用户、后台重置密码后必须先改密；自助改密后清理在线会话并重新登录。

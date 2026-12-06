@@ -35,6 +35,7 @@ const pagination = reactive({
 const moduleOptions = ref<OperLogApi.ModuleOption[]>([]);
 const searchForm = reactive({
   module: undefined as string | undefined,
+  target: '',
   username: '',
   status: undefined as number | undefined,
   dateRange: undefined as [string, string] | undefined,
@@ -78,6 +79,7 @@ async function handleExport() {
       beginTime,
       endTime,
       module: searchForm.module,
+      target: searchForm.target.trim() || undefined,
       status: searchForm.status,
       username: searchForm.username || undefined,
     });
@@ -97,6 +99,7 @@ async function loadData() {
       endTime,
       page: pagination.current,
       module: searchForm.module,
+      target: searchForm.target.trim() || undefined,
       pageSize: pagination.pageSize,
       status: searchForm.status,
       username: searchForm.username || undefined,
@@ -121,6 +124,7 @@ function handleSearch() {
 
 function handleReset() {
   searchForm.module = undefined;
+  searchForm.target = '';
   searchForm.username = '';
   searchForm.status = undefined;
   searchForm.dateRange = undefined;
@@ -198,6 +202,14 @@ onMounted(() => {
             option-filter-prop="label"
             :placeholder="$t('system.texts.select')"
             show-search
+          />
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.operationTarget')">
+          <a-input
+            v-model:value="searchForm.target"
+            allow-clear
+            data-test="oper-log-target-filter"
+            :placeholder="$t('system.texts.enterAnOperationTarget')"
           />
         </a-form-item>
         <a-form-item :label="$t('system.texts.operator')">
@@ -333,6 +345,18 @@ onMounted(() => {
         </a-descriptions-item>
         <a-descriptions-item :label="$t('system.texts.operationTime')" :span="2">
           {{ detailRecord.createdAt }}
+        </a-descriptions-item>
+        <a-descriptions-item
+          v-if="detailRecord.targetIds.length > 0"
+          :label="$t('system.texts.operationTarget')"
+          :span="2"
+        >
+          <span data-test="oper-log-target">
+            {{ detailRecord.targetType }}：{{ detailRecord.targetIds.join(', ') }}
+          </span>
+        </a-descriptions-item>
+        <a-descriptions-item :label="$t('system.texts.traceId')" :span="2">
+          {{ detailRecord.traceId || '\u2014' }}
         </a-descriptions-item>
         <a-descriptions-item label="User-Agent" :span="2">
           {{ detailRecord.userAgent }}

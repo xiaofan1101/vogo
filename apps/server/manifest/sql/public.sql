@@ -56,20 +56,6 @@ CREATE TABLE public.server_node_lease (
     CONSTRAINT server_node_lease_node_id_check CHECK (node_id >= 0 AND node_id <= 1023)
 );
 
--- public.platform_audit_log
-CREATE TABLE public.platform_audit_log (
-    id character varying(32) NOT NULL,
-    module character varying(64) NOT NULL,
-    action character varying(64) NOT NULL,
-    target_id character varying(128) DEFAULT ''::character varying NOT NULL,
-    actor_id bigint,
-    actor_name character varying(64) DEFAULT ''::character varying NOT NULL,
-    trace_id character varying(128) DEFAULT ''::character varying NOT NULL,
-    before_data jsonb DEFAULT '{}'::jsonb NOT NULL,
-    after_data jsonb DEFAULT '{}'::jsonb NOT NULL,
-    created_at timestamp with time zone DEFAULT now(),
-    CONSTRAINT platform_audit_log_pkey PRIMARY KEY (id)
-);
 -- public.monitor_host_sample
 CREATE TABLE public.monitor_host_sample (
     id bigint NOT NULL,
@@ -339,11 +325,6 @@ CREATE TABLE public.tenant_renewal_record (
     created_at timestamp with time zone DEFAULT now(),
     CONSTRAINT tenant_renewal_record_pkey PRIMARY KEY (id)
 );
--- public.platform_audit_log indexes
-CREATE INDEX idx_platform_audit_created ON public.platform_audit_log USING btree (created_at);
-CREATE INDEX idx_platform_audit_module ON public.platform_audit_log USING btree (module, action);
-CREATE INDEX idx_platform_audit_target ON public.platform_audit_log USING btree (target_id);
-CREATE INDEX idx_platform_audit_trace ON public.platform_audit_log USING btree (trace_id);
 -- public.monitor_host_sample indexes
 CREATE UNIQUE INDEX uk_monitor_host_sample_instance_time ON public.monitor_host_sample USING btree (instance_id, sampled_at);
 CREATE INDEX idx_monitor_host_sample_range ON public.monitor_host_sample USING btree (sampled_at DESC);
@@ -391,7 +372,6 @@ CREATE INDEX idx_tenant_refund_tenant ON public.tenant_refund USING btree (tenan
 CREATE INDEX idx_tenant_renewal_created_at ON public.tenant_renewal_record USING btree (created_at);
 CREATE INDEX idx_tenant_renewal_tenant ON public.tenant_renewal_record USING btree (tenant_id);
 COMMENT ON TABLE public.server_node_lease IS 'Server 分布式 Snowflake 节点租约表';
-COMMENT ON TABLE public.platform_audit_log IS '平台控制面审计日志';
 COMMENT ON TABLE public.monitor_host_sample IS 'Server 宿主机、进程与依赖健康全局历史采样';
 COMMENT ON COLUMN public.monitor_host_sample.text_params IS 'message 的参数：采集说明存翻译编码，读出时按查看人的语言渲染';
 COMMENT ON COLUMN public.tenant.status IS '状态: 1启用 2停用 3已过期 4宽限期';

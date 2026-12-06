@@ -17,9 +17,9 @@ import (
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
+	"vogo/internal/operlog"
 	"vogo/internal/service/audituser"
 	jobcenterService "vogo/internal/service/jobcenter"
-	systemservice "vogo/internal/service/system"
 	recycleservice "vogo/internal/service/system/recycle"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
@@ -32,12 +32,7 @@ func recordPlatformRuntimeEnvironmentAudit(ctx context.Context, action, tenantID
 		"environmentCode": environmentCode,
 		"status":          status,
 	}
-	if err := systemservice.Audit().RecordPlatform(
-		ctx, "agent_runtime_environment", action, strconv.FormatInt(environmentID, 10), nil, metadata,
-	); err != nil {
-		g.Log().Errorf(ctx, "记录跨租户 Agent 运行环境平台审计失败 tenant=%s environment=%d action=%s error=%s",
-			safeLogValue(tenantID), environmentID, safeLogValue(action), agentManagerLogDetail(err))
-	}
+	operlog.Record(ctx, "agent_runtime_environment", action, strconv.FormatInt(environmentID, 10), nil, metadata)
 }
 
 func runtimeEnvironmentAuditStatus(enabled bool) string {
@@ -197,6 +192,9 @@ func (s *Service) RuntimeEnvironmentSave(ctx context.Context, input agentmodel.R
 }
 
 func (s *Service) PlatformRuntimeEnvironmentSave(ctx context.Context, input agentmodel.PlatformRuntimeEnvironmentSaveInput) (int64, error) {
+	if err := operlog.Require(ctx); err != nil {
+		return 0, err
+	}
 	tenantID, err := platformRuntimeTenantFromContext(ctx, input.TenantId)
 	if err != nil {
 		return 0, err
@@ -284,6 +282,9 @@ func (s *Service) RuntimeEnvironmentStatus(ctx context.Context, input agentmodel
 }
 
 func (s *Service) PlatformRuntimeEnvironmentStatus(ctx context.Context, input agentmodel.PlatformRuntimeEnvironmentStatusInput) error {
+	if err := operlog.Require(ctx); err != nil {
+		return err
+	}
 	tenantID, err := platformRuntimeTenantFromContext(ctx, input.TenantId)
 	if err != nil {
 		return err
@@ -339,6 +340,9 @@ func (s *Service) RuntimeEnvironmentDelete(ctx context.Context, ids []int64) err
 }
 
 func (s *Service) PlatformRuntimeEnvironmentDelete(ctx context.Context, tenantID string, ids []int64) error {
+	if err := operlog.Require(ctx); err != nil {
+		return err
+	}
 	resolvedTenantID, err := platformRuntimeTenantFromContext(ctx, tenantID)
 	if err != nil {
 		return err

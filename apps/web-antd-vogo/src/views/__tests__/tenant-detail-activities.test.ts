@@ -22,7 +22,7 @@ vi.mock('#/api/tenant/tenant', () => ({
   setTenantStatusApi: api.status,
   TENANT_RATE_LIMIT_SCALE: { key: 'admin_rate_limit_scale' },
 }));
-vi.mock('#/api/platform/audit', () => ({ getTenantActivitiesApi: api.activities }));
+vi.mock('#/api/system/oper-log', () => ({ getTenantActivitiesApi: api.activities }));
 
 const cleanup: (() => void)[] = [];
 
@@ -86,23 +86,23 @@ beforeEach(() => {
     items: [
       {
         id: '3',
-        module: 'tenant_backup',
+        targetType: 'tenant_backup',
         action: 'export',
-        actorName: 'ops',
+        username: 'ops',
         createdAt: '2026-12-06 10:00:00',
       },
       {
         id: '2',
-        module: 'tenant',
+        targetType: 'tenant',
         action: 'reset-admin-password',
-        actorName: 'admin',
+        username: 'admin',
         createdAt: '2026-12-05 10:00:00',
       },
       {
         id: '1',
-        module: 'tenant',
+        targetType: 'tenant',
         action: 'merge',
-        actorName: '',
+        username: '',
         createdAt: '2026-12-04 10:00:00',
       },
     ],
@@ -114,8 +114,8 @@ afterEach(() => {
 });
 
 describe('tenant detail recent activities', () => {
-  it('lists what the platform did to the tenant, newest first, for audit viewers', async () => {
-    granted.value = ['platform:audit:list'];
+  it('lists what the platform did to the tenant, newest first, for operation log viewers', async () => {
+    granted.value = ['monitor:oper-log:list'];
     await openDetail();
 
     expect(api.activities).toHaveBeenCalledWith('acme');
@@ -128,14 +128,14 @@ describe('tenant detail recent activities', () => {
   });
 
   it('says so when the tenant has no recorded activity', async () => {
-    granted.value = ['platform:audit:list'];
+    granted.value = ['monitor:oper-log:list'];
     api.activities.mockResolvedValue({ items: [] });
     await openDetail();
 
     expect(document.body.textContent).toContain('tenant.detail.noActivity');
   });
 
-  it('hides the section and does not request audit records without the audit permission', async () => {
+  it('hides the section and does not request operation logs without the operation log permission', async () => {
     await openDetail();
 
     expect(api.activities).not.toHaveBeenCalled();

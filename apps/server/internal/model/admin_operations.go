@@ -37,9 +37,11 @@ type LoginLogDeleteOutput struct {
 }
 
 type OperLogListInput struct {
-	Page      int
-	PageSize  int
-	Module    string
+	Page     int
+	PageSize int
+	Module   string
+	// Target 是操作对象编号，按变更涉及的对象精确匹配。
+	Target    string
 	Username  string
 	Status    int
 	BeginTime string
@@ -63,13 +65,17 @@ type OperLogItem struct {
 	UserAgent    string
 	RequestBody  string
 	ResponseBody string
-	// ChangeDetail 是业务在修改的同一事务里记下的改前、改后状态（JSON），没有时为空。
+	// ChangeDetail 是请求成功时业务交来的变更列表（JSON），没有时为空。
 	ChangeDetail string
-	Status       int
-	Duration     int
-	UserId       int64
-	Username     string
-	CreatedAt    string
+	// TargetType 是操作对象类型，TargetIds 是变更涉及的对象编号；TraceId 是请求的链路编号。
+	TargetType string
+	TargetIds  []string
+	TraceId    string
+	Status     int
+	Duration   int
+	UserId     int64
+	Username   string
+	CreatedAt  string
 }
 
 type OperLogListOutput struct {
@@ -785,40 +791,11 @@ type CronLogListOutput struct {
 	Total int
 }
 
-type PlatformAuditListInput struct {
-	Page      int
-	PageSize  int
-	Module    string
-	Action    string
-	TargetId  string
-	TraceId   string
-	BeginTime string
-	EndTime   string
-}
-
-type PlatformAuditItem struct {
-	Id         string
-	Module     string
+// TenantActivityItem 是租户详情「最近操作」里的一条：对这个租户做了什么、谁做的、什么时候。不带变更前后的数据。
+type TenantActivityItem struct {
+	Id         int64
+	TargetType string
 	Action     string
-	TargetId   string
-	ActorId    int64
-	ActorName  string
-	TraceId    string
-	BeforeData string
-	AfterData  string
+	Username   string
 	CreatedAt  string
-}
-
-type PlatformAuditListOutput struct {
-	Items []PlatformAuditItem
-	Total int
-}
-
-// PlatformAuditActivityItem 是租户详情「最近操作」里的一条：做了什么、谁做的、什么时候。不带变更前后的数据。
-type PlatformAuditActivityItem struct {
-	Id        string
-	Module    string
-	Action    string
-	ActorName string
-	CreatedAt string
 }

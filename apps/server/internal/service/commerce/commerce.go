@@ -28,8 +28,8 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
+	"vogo/internal/operlog"
 	"vogo/internal/security/safelog"
-	systemservice "vogo/internal/service/system"
 	systemconfig "vogo/internal/service/system/config"
 	tenantrenewal "vogo/internal/service/tenant/renewal"
 	"vogo/internal/tenancy"
@@ -317,6 +317,9 @@ func (s *sCommerce) OrderList(ctx context.Context, req *model.CommerceOrderListI
 }
 
 func (s *sCommerce) OrderCreate(ctx context.Context, req *model.CommerceOrderCreateInput) (*model.CommerceOrderCreateOutput, error) {
+	if err := operlog.Require(ctx); err != nil {
+		return nil, err
+	}
 	if err := tenantvalidation.RejectPlatformTenant(req.TenantId, "tenant.platform_tenant_cannot_order"); err != nil {
 		return nil, err
 	}
@@ -379,12 +382,15 @@ func (s *sCommerce) OrderCreate(ctx context.Context, req *model.CommerceOrderCre
 	if err != nil {
 		return nil, err
 	}
-	_ = systemservice.Audit().RecordPlatform(ctx, "commerce_order", "create", id, nil, req)
+	operlog.Record(ctx, "commerce_order", "create", id, nil, req)
 	return &model.CommerceOrderCreateOutput{Id: id, OrderNo: orderNo, AmountCents: amount}, nil
 }
 
 // OrderPay 后台确认订单收款：核实款项到账后登记收款凭证，订单按已支付开通。不向任何第三方发起请求。
 func (s *sCommerce) OrderPay(ctx context.Context, req *model.CommerceOrderPayInput) (*model.CommerceOrderPayOutput, error) {
+	if err := operlog.Require(ctx); err != nil {
+		return nil, err
+	}
 	voucherNo, remark, err := normalizeManualPaymentVoucher(req.VoucherNo, req.Remark)
 	if err != nil {
 		return nil, err
@@ -404,7 +410,7 @@ func (s *sCommerce) OrderPay(ctx context.Context, req *model.CommerceOrderPayInp
 	if err != nil {
 		return nil, err
 	}
-	_ = systemservice.Audit().RecordPlatform(ctx, "commerce_order", "pay", req.OrderId, nil, map[string]interface{}{
+	operlog.Record(ctx, "commerce_order", "pay", req.OrderId, nil, map[string]interface{}{
 		"provider":  providerCfg.Code,
 		"voucherNo": voucherNo,
 		"remark":    remark,
@@ -672,6 +678,9 @@ func (p commerceRefundPlan) providerRequest() paymentProviderRefundRequest {
 }
 
 func (s *sCommerce) RefundCreate(ctx context.Context, req *model.CommerceRefundCreateInput) (*model.CommerceRefundCreateOutput, error) {
+	if err := operlog.Require(ctx); err != nil {
+		return nil, err
+	}
 	if err := validateRefundRequestID(req.RequestId); err != nil {
 		return nil, err
 	}
@@ -706,7 +715,7 @@ func (s *sCommerce) RefundCreate(ctx context.Context, req *model.CommerceRefundC
 	if err != nil {
 		return nil, err
 	}
-	_ = systemservice.Audit().RecordPlatform(ctx, "commerce_refund", "create", plan.Id, nil, req)
+	operlog.Record(ctx, "commerce_refund", "create", plan.Id, nil, req)
 	return &model.CommerceRefundCreateOutput{Id: plan.Id, Status: status}, nil
 }
 
@@ -850,6 +859,9 @@ func (s *sCommerce) InvoiceList(ctx context.Context, req *model.CommerceInvoiceL
 }
 
 func (s *sCommerce) InvoiceApply(ctx context.Context, req *model.CommerceInvoiceApplyInput) (*model.CommerceInvoiceApplyOutput, error) {
+	if err := operlog.Require(ctx); err != nil {
+		return nil, err
+	}
 	id := fmt.Sprintf("%d", utility.GenID())
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		var order struct {
@@ -894,11 +906,14 @@ func (s *sCommerce) InvoiceApply(ctx context.Context, req *model.CommerceInvoice
 	if err != nil {
 		return nil, err
 	}
-	_ = systemservice.Audit().RecordPlatform(ctx, "commerce_invoice", "apply", id, nil, req)
+	operlog.Record(ctx, "commerce_invoice", "apply", id, nil, req)
 	return &model.CommerceInvoiceApplyOutput{Id: id}, nil
 }
 
 func (s *sCommerce) InvoiceStatus(ctx context.Context, req *model.CommerceInvoiceStatusInput) (*model.CommerceInvoiceStatusOutput, error) {
+	if err := operlog.Require(ctx); err != nil {
+		return nil, err
+	}
 	status, err := normalizeCommerceInvoiceStatus(req.Status)
 	if err != nil {
 		return nil, err
@@ -961,7 +976,7 @@ func (s *sCommerce) InvoiceStatus(ctx context.Context, req *model.CommerceInvoic
 	if err != nil {
 		return nil, err
 	}
-	_ = systemservice.Audit().RecordPlatform(ctx, "commerce_invoice", "status", req.Id, nil, req)
+	operlog.Record(ctx, "commerce_invoice", "status", req.Id, nil, req)
 	return &result, nil
 }
 
@@ -1000,6 +1015,9 @@ func (s *sCommerce) ContractList(ctx context.Context, req *model.CommerceContrac
 }
 
 func (s *sCommerce) ContractSave(ctx context.Context, req *model.CommerceContractSaveInput) (*model.CommerceContractSaveOutput, error) {
+	if err := operlog.Require(ctx); err != nil {
+		return nil, err
+	}
 	id := req.Id
 	status := strings.TrimSpace(req.Status)
 	if status == "" {
@@ -1073,11 +1091,14 @@ func (s *sCommerce) ContractSave(ctx context.Context, req *model.CommerceContrac
 	if err != nil {
 		return nil, err
 	}
-	_ = systemservice.Audit().RecordPlatform(ctx, "commerce_contract", "save", id, nil, req)
+	operlog.Record(ctx, "commerce_contract", "save", id, nil, req)
 	return &model.CommerceContractSaveOutput{Id: id}, nil
 }
 
 func (s *sCommerce) ContractStatus(ctx context.Context, req *model.CommerceContractStatusInput) (*model.CommerceContractStatusOutput, error) {
+	if err := operlog.Require(ctx); err != nil {
+		return nil, err
+	}
 	status, err := normalizeCommerceContractStatus(req.Status)
 	if err != nil {
 		return nil, err
@@ -1139,6 +1160,6 @@ func (s *sCommerce) ContractStatus(ctx context.Context, req *model.CommerceContr
 	if err != nil {
 		return nil, err
 	}
-	_ = systemservice.Audit().RecordPlatform(ctx, "commerce_contract", "status", req.Id, nil, req)
+	operlog.Record(ctx, "commerce_contract", "status", req.Id, nil, req)
 	return &result, nil
 }

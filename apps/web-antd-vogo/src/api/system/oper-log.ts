@@ -10,11 +10,24 @@ export namespace OperLogApi {
     userAgent: string;
     requestBody: string;
     responseBody: string;
-    /** 改前、改后状态（JSON），业务在修改的同一事务里写入；没有时为空 */
+    /** 变更列表（JSON）：请求成功时业务交来的对象类型、编号、动作和改前改后；没有时为空 */
     changeDetail: string;
+    /** 操作对象类型（按当前语言显示）和编号；没有时为空 */
+    targetType: string;
+    targetIds: string[];
+    /** 请求的链路编号 */
+    traceId: string;
     status: 1 | 2 | 3;
     duration: number;
     userId: string;
+    username: string;
+    createdAt: string;
+  }
+  /** 租户详情「最近操作」的一条：操作对象类型和动作编码、操作人、时间 */
+  export interface TenantActivity {
+    id: string;
+    targetType: string;
+    action: string;
     username: string;
     createdAt: string;
   }
@@ -28,6 +41,8 @@ export namespace OperLogApi {
     pageSize?: number;
     /** 模块编码，取值见 getOperLogModulesApi */
     module?: string;
+    /** 操作对象编号，按变更涉及的对象精确匹配 */
+    target?: string;
     username?: string;
     status?: number;
     beginTime?: string;
@@ -45,6 +60,14 @@ export async function getOperLogListApi(params: OperLogApi.ListParams) {
 /** 获取操作日志的全部模块，供按模块筛选 */
 export async function getOperLogModulesApi() {
   return requestClient.get<{ items: OperLogApi.ModuleOption[] }>('/admin/oper-log/modules');
+}
+
+/** 获取平台对一个租户做过的最近操作（操作日志里操作对象含这个租户的记录，最新的在前，最多 10 条） */
+export async function getTenantActivitiesApi(tenantId: string) {
+  return requestClient.get<{ items: OperLogApi.TenantActivity[] }>(
+    '/admin/oper-log/tenant-activities',
+    { params: { tenantId } },
+  );
 }
 
 /** 删除操作日志 */

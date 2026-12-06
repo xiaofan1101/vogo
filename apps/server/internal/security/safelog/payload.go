@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// RedactedPayloadValue 是操作日志、平台审计里被脱敏的值。
+// RedactedPayloadValue 是操作日志（请求参数、变更前后）里被脱敏的值。
 const RedactedPayloadValue = "***"
 
 // RedactPayload 返回脱敏后的 JSON 值副本，不修改入参：命中敏感键名的值、带签名或令牌参数的链接

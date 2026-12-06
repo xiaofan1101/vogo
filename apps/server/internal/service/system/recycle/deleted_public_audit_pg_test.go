@@ -15,9 +15,9 @@ import (
 	"vogo/utility"
 )
 
-// 修复前回收站恢复或清除套餐、配额、订阅不写平台审计，只留下可被清空的操作日志；
-// 在租户管理里直接改同样的数据会写平台审计。现在回收站对平台资源的恢复和清除在同一事务里写平台审计。
-func TestDeletedPublicResourceChangesArePlatformAuditedPostgres(t *testing.T) {
+// 回收站恢复或清除套餐、配额、订阅，与在租户管理里直接修改一样把操作对象交给操作日志：每条数据一个操作对象，
+// 请求成功时写进本次请求的日志，这类日志不能手动删除。
+func TestDeletedPublicResourceChangesAreHandedToTheOperationLogPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		id := fmt.Sprintf("pkg_%d", utility.GenID())
 		if _, err := dao.TenantPackage.Ctx(ctx).TX(tx).Data(do.TenantPackage{Id: id, Name: "audited package", Code: id, Status: 1, CreatedBy: f.Actor, DeletedAt: gtime.Now()}).Insert(); err != nil {
@@ -33,13 +33,13 @@ func TestDeletedPublicResourceChangesArePlatformAuditedPostgres(t *testing.T) {
 		if err := DeletedData().Purge(ctx, input); err != nil {
 			return err
 		}
-		for _, action := range []string{"restore", "purge"} {
-			count, err := dao.PlatformAuditLog.Ctx(ctx).TX(tx).Where(do.PlatformAuditLog{Module: "deleted_data", Action: action, TargetId: "tenant_package:" + id}).Count()
-			if err != nil {
-				return err
-			}
-			if count != 1 {
-				return fmt.Errorf("the %s of a platform resource must write one platform audit record, got %d", action, count)
+		changes := f.OperationLog.Changes()
+		if len(changes) != 2 {
+			return fmt.Errorf("changes = %+v, want the restore and the purge", changes)
+		}
+		for index, action := range []string{"restore", "purge"} {
+			if change := changes[index]; change.Type != "deleted_data" || change.Action != action || change.Id != "tenant_package:"+id {
+				return fmt.Errorf("the %s of a platform resource = %+v, want it handed to the operation log", action, change)
 			}
 		}
 		return nil

@@ -18,6 +18,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/i18n"
 	"vogo/internal/model/do"
+	"vogo/internal/operlog"
 	systemservice "vogo/internal/service/system"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/tenancy"
@@ -54,7 +55,7 @@ func resetTargetTenant(ctx context.Context, tx gdb.TX, withAdmin bool) (string, 
 }
 
 // 平台管理员为租户管理员生成临时密码：只显示一次、满足密码规则；账号要求下次改密、解除锁定、旧会话失效，
-// 写平台审计（不含密码）并给该用户发站内信。普通用户不在候选范围内，不能被重置。
+// 把重置交给操作日志（不含密码）并给该用户发站内信。普通用户不在候选范围内，不能被重置。
 func TestPlatformResetsTenantAdminPasswordPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenantID, users, err := resetTargetTenant(ctx, tx, true)
@@ -89,7 +90,7 @@ func TestPlatformResetsTenantAdminPasswordPostgres(t *testing.T) {
 			return fmt.Errorf("temporary password must satisfy the policy: %w", err)
 		}
 		return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-			return assertTenantAdminReset(ctx, tx, tenantID, users[0], versionBefore, out.TemporaryPassword)
+			return assertTenantAdminReset(ctx, tx, tenantID, users[0], versionBefore, out.TemporaryPassword, f.OperationLog.Changes())
 		})
 	})
 }
@@ -165,7 +166,7 @@ func TestPlatformResetTenantAdminPasswordClearsMfaPostgres(t *testing.T) {
 	})
 }
 
-func assertTenantAdminReset(ctx context.Context, tx gdb.TX, tenantID string, userID, versionBefore int64, password string) error {
+func assertTenantAdminReset(ctx context.Context, tx gdb.TX, tenantID string, userID, versionBefore int64, password string, changes []operlog.Change) error {
 	row, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenantID, Id: userID}).Fields("password,must_change_password,locked_until,login_failure_reset_at").One()
 	if err != nil {
 		return err
@@ -180,12 +181,11 @@ func assertTenantAdminReset(ctx context.Context, tx gdb.TX, tenantID string, use
 	if err != nil || version.Int64() <= versionBefore {
 		return fmt.Errorf("reset must revoke existing sessions: %d -> %v (%v)", versionBefore, version, err)
 	}
-	audit, err := tx.GetValue("SELECT after_data::text FROM public.platform_audit_log WHERE module='tenant' AND action='reset-admin-password' AND target_id=$1", tenantID)
-	if err != nil || audit.IsEmpty() {
-		return fmt.Errorf("reset must write a platform audit: %v", err)
+	if len(changes) != 1 || changes[0].Type != "tenant" || changes[0].Action != "reset-admin-password" || changes[0].Id != tenantID {
+		return fmt.Errorf("reset must hand one change to the operation log, got %+v", changes)
 	}
-	if strings.Contains(audit.String(), password) || !strings.Contains(audit.String(), fmt.Sprint(userID)) {
-		return fmt.Errorf("the audit must name the user and must not contain the password: %s", audit.String())
+	if after := string(changes[0].After); strings.Contains(after, password) || !strings.Contains(after, fmt.Sprint(userID)) {
+		return fmt.Errorf("the operation log must name the user and must not contain the password: %s", after)
 	}
 	notices, err := dao.AdminNoticeRecipient.Ctx(ctx).TX(tx).Where(do.AdminNoticeRecipient{TenantId: tenantID, UserId: userID}).Count()
 	if err != nil || notices != 1 {

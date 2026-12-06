@@ -25,6 +25,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
+	"vogo/internal/operlog"
 	"vogo/internal/service/audituser"
 	systemservice "vogo/internal/service/system"
 	systemconfig "vogo/internal/service/system/config"
@@ -185,6 +186,9 @@ func tenantArchivePurgeAfter(now time.Time) time.Time {
 
 // Edit 创建或更新租户
 func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.TenantEditOutput, error) {
+	if err := operlog.Require(ctx); err != nil {
+		return nil, err
+	}
 	userId := bizctx.UserID(ctx)
 	expireAt, err := parseTenantGTime(req.ExpireAt)
 	if err != nil {
@@ -238,7 +242,7 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 		}); err != nil {
 			return nil, err
 		}
-		_ = systemservice.Audit().RecordPlatform(ctx, "tenant", "edit", req.Id, nil, req)
+		operlog.Record(ctx, "tenant", "update", req.Id, nil, req)
 		// 套餐可能变了，能否自定义品牌随之变化；提交后再清缓存，避免并发读取把旧值写回。
 		tenancy.AfterCommit(ctx, func(ctx context.Context) { systemconfig.Config().InvalidatePublicProfile(ctx, req.Id) })
 		return &model.TenantEditOutput{}, nil
@@ -319,7 +323,7 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 	if err != nil {
 		return nil, err
 	}
-	_ = systemservice.Audit().RecordPlatform(ctx, "tenant", "create", tenantId, nil, req)
+	operlog.Record(ctx, "tenant", "create", tenantId, nil, req)
 
 	return &model.TenantEditOutput{Id: tenantId, AdminPassword: adminPassword}, nil
 }
@@ -470,6 +474,9 @@ func (s *sTenant) initTenantAccess(ctx context.Context, tx gdb.TX, tenantId stri
 
 // Delete 删除租户（软删除）
 func (s *sTenant) Delete(ctx context.Context, ids []string) error {
+	if err := operlog.Require(ctx); err != nil {
+		return err
+	}
 	userId := bizctx.UserID(ctx)
 	now := time.Now()
 	purgeAfter := tenantArchivePurgeAfter(now)
@@ -485,10 +492,11 @@ func (s *sTenant) Delete(ctx context.Context, ids []string) error {
 	}
 	for _, id := range ids {
 		// 归档记录的备注存编码，备份列表按查看人的语言渲染。
-		if _, err := tenantbackup.TenantBackup().ExportArchive(ctx, id, "backup.archive_remark_before_delete"); err != nil {
+		archive, err := tenantbackup.TenantBackup().ExportArchive(ctx, id, "backup.archive_remark_before_delete")
+		if err != nil {
 			return fmt.Errorf("删除前归档失败: %w", err)
 		}
-		err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 			// 锁住租户行后再查一次：下单对租户行加共享锁，删除会等进行中的下单提交，看得到它创建的订单。
 			if _, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Fields("id").Where(do.Tenant{Id: id}).LockUpdate().Value(); err != nil && !dbmodel.IsNoRows(err) {
 				return err
@@ -526,9 +534,11 @@ func (s *sTenant) Delete(ctx context.Context, ids []string) error {
 		if err != nil {
 			return err
 		}
-		_ = systemservice.Audit().RecordPlatform(ctx, "tenant", "delete", id, nil, map[string]interface{}{
+		// 删除前自动归档的备份记在删除这一条里。
+		operlog.Record(ctx, "tenant", "delete", id, nil, map[string]interface{}{
 			"archiveStatus": "archived",
 			"purgeAfter":    purgeAfter,
+			"backupId":      archive.Id,
 		})
 	}
 	return nil
@@ -536,6 +546,9 @@ func (s *sTenant) Delete(ctx context.Context, ids []string) error {
 
 // SetStatus 修改租户状态
 func (s *sTenant) SetStatus(ctx context.Context, id string, status int) error {
+	if err := operlog.Require(ctx); err != nil {
+		return err
+	}
 	if err := tenantvalidation.RejectPlatformTenant(id, "tenant.platform_tenant_cannot_change_status"); err != nil {
 		return err
 	}
@@ -546,7 +559,7 @@ func (s *sTenant) SetStatus(ctx context.Context, id string, status int) error {
 		Data(do.Tenant{Status: status, UpdatedBy: userId}).
 		Update()
 	if err == nil {
-		_ = systemservice.Audit().RecordPlatform(ctx, "tenant", "status", id, nil, map[string]interface{}{"status": status})
+		operlog.Record(ctx, "tenant", "status", id, nil, map[string]interface{}{"status": status})
 	}
 	return err
 }
@@ -554,6 +567,9 @@ func (s *sTenant) SetStatus(ctx context.Context, id string, status int) error {
 // Renew 租户续费，并把已过期/停用租户恢复为启用。到期时间在事务内加行锁读取后计算，与支付续期（同样加锁）串行，
 // 不会用旧值覆盖对方刚续上的时长。租户的套餐必须仍然存在，否则配额无法计算。
 func (s *sTenant) Renew(ctx context.Context, req *model.TenantRenewInput) (*model.TenantRenewOutput, error) {
+	if err := operlog.Require(ctx); err != nil {
+		return nil, err
+	}
 	if err := tenantvalidation.RejectPlatformTenant(req.Id, "tenant.platform_tenant_cannot_renew"); err != nil {
 		return nil, err
 	}
@@ -608,7 +624,7 @@ func (s *sTenant) Renew(ctx context.Context, req *model.TenantRenewInput) (*mode
 	if err != nil {
 		return nil, err
 	}
-	_ = systemservice.Audit().RecordPlatform(ctx, "tenant", "renew", req.Id, map[string]interface{}{"expireAt": oldExpireAtText}, map[string]interface{}{
+	operlog.Record(ctx, "tenant", "renew", req.Id, map[string]interface{}{"expireAt": oldExpireAtText}, map[string]interface{}{
 		"expireAt": newExpireAt.Format(time.RFC3339),
 		"months":   req.Months,
 	})
@@ -643,6 +659,9 @@ func (s *sTenant) RenewRecords(ctx context.Context, req *model.TenantRenewRecord
 
 // QuotaEdit 更新租户配额覆盖
 func (s *sTenant) QuotaEdit(ctx context.Context, req *model.TenantQuotaEditInput) error {
+	if err := operlog.Require(ctx); err != nil {
+		return err
+	}
 	// 清除覆盖值（Value 为空）只要求配额项有效。
 	for _, quota := range req.Quotas {
 		err := tenantruntime.ValidateQuotaKey(quota.Key)
@@ -682,7 +701,8 @@ func (s *sTenant) QuotaEdit(ctx context.Context, req *model.TenantQuotaEditInput
 				return err
 			}
 		}
-		return systemservice.Audit().RecordPlatform(ctx, "tenant", "quota", req.TenantId, nil, req.Quotas)
+		operlog.Record(ctx, "tenant", "quota", req.TenantId, nil, req.Quotas)
+		return nil
 	})
 	if err != nil {
 		return err

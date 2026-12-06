@@ -124,7 +124,6 @@ describe('date picker presets', () => {
       'views/system/login-log/index.vue',
       'views/system/oper-log/index.vue',
       'views/task-center/executions/index.vue',
-      'views/tenant/audit/index.vue',
     ]) {
       expect(readSource(path), path).toContain('<HistoryRangePicker');
       expect(readSource(path), path).not.toContain('createDatePickerPresets');

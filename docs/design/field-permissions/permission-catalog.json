@@ -1892,21 +1892,6 @@
       "platformOnly": true
     },
     {
-      "id": "404",
-      "name": "平台审计",
-      "module": "租户管理",
-      "path": "/tenant/audit",
-      "actions": [
-        {
-          "code": "platform:audit:list",
-          "name": "查看平台审计",
-          "read": true,
-          "sensitive": false
-        }
-      ],
-      "platformOnly": true
-    },
-    {
       "id": "405",
       "name": "订阅订单",
       "module": "租户管理",

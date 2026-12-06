@@ -54,7 +54,6 @@ const resourcePages: Record<string, [menuName: string, subresource?: true]> = {
   'monitor:alert-incident': ['MonitorAlertIncident'],
   'sms:template': ['SmsTemplate'],
   'sms:log': ['SmsLog'],
-  'platform:audit': ['PlatformAudit'],
   'dev:gen': ['CodeGenerator'],
   tenant: ['TenantList'],
   'tenant:backup': ['TenantBackup'],

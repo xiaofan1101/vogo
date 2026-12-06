@@ -1,5 +1,6 @@
 {
   "operlog.actions.clean": "清空",
+  "operlog.actions.create": "新增",
   "operlog.actions.delete": "删除",
   "operlog.actions.edit": "新增/编辑",
   "operlog.actions.forgot-password": "找回密码",
@@ -13,6 +14,7 @@
   "operlog.actions.refresh": "刷新 Token",
   "operlog.actions.restore": "恢复已删除数据",
   "operlog.actions.status": "状态变更",
+  "operlog.actions.update": "修改",
   "operlog.actions.upload": "上传",
   "operlog.modules.agent-manager": "Agent 管理",
   "operlog.modules.attachment": "文件管理",
@@ -50,5 +52,17 @@
   "operlog.modules.storage-config": "存储配置",
   "operlog.modules.subscription": "我的套餐",
   "operlog.modules.user": "用户管理",
+  "operlog.targets.agent_gateway_certificate": "Agent 网关证书",
+  "operlog.targets.agent_runtime_environment": "Agent 运行环境",
+  "operlog.targets.commerce_contract": "合同",
+  "operlog.targets.commerce_invoice": "发票",
+  "operlog.targets.commerce_order": "订单",
+  "operlog.targets.commerce_payment_config": "支付配置",
+  "operlog.targets.commerce_refund": "退款",
+  "operlog.targets.deleted_data": "已删除数据",
+  "operlog.targets.role": "角色",
+  "operlog.targets.tenant": "租户",
+  "operlog.targets.tenant_backup": "租户备份",
+  "operlog.targets.tenant_package": "套餐",
   "operlog.title": "{module} - {action}"
 }

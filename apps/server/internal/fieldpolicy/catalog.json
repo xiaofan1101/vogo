@@ -149,7 +149,6 @@
   },
   "filterOwners": {
     "attachment": "system:attachment",
-    "audit": "platform:audit",
     "cmsArticle": "cms:article",
     "configApp": "config-center:app",
     "configCluster": "config-center:cluster",
@@ -1601,23 +1600,6 @@
       "table": "open_api_token"
     },
     {
-      "classification": "resource",
-      "columns": [
-        "id",
-        "module",
-        "action",
-        "target_id",
-        "actor_id",
-        "actor_name",
-        "trace_id",
-        "before_data",
-        "after_data",
-        "created_at"
-      ],
-      "owner": "platform:audit",
-      "table": "platform_audit_log"
-    },
-    {
       "classification": "internal",
       "columns": [],
       "owner": "",
@@ -1942,6 +1924,9 @@
         "request_body",
         "response_body",
         "change_detail",
+        "target_type",
+        "target_ids",
+        "trace_id",
         "status",
         "duration",
         "user_id",
@@ -21236,6 +21221,36 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
+          "code": "targetIds",
+          "column": "target_ids",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "操作对象编号",
+          "nameEn": "Target IDs",
+          "output": true,
+          "sensitive": false,
+          "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "targetType",
+          "column": "target_type",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "操作对象类型",
+          "nameEn": "Target type",
+          "output": true,
+          "sensitive": false,
+          "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
           "code": "title",
           "column": "title",
           "columnPath": [],
@@ -21244,6 +21259,21 @@
           "group": "business",
           "name": "标题",
           "nameEn": "Title",
+          "output": true,
+          "sensitive": false,
+          "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "traceId",
+          "column": "trace_id",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "链路编号",
+          "nameEn": "Trace ID",
           "output": true,
           "sensitive": false,
           "sources": [],
@@ -24718,181 +24748,6 @@
       "readOnly": true,
       "schema": "shared",
       "table": "sms_send_log"
-    },
-    {
-      "code": "platform:audit",
-      "fields": [
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "actorId",
-          "column": "actor_id",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "business",
-          "name": "操作人 ID",
-          "nameEn": "Actor id",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "actorName",
-          "column": "actor_name",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "business",
-          "name": "操作人名称",
-          "nameEn": "Actor name",
-          "output": true,
-          "sensitive": false,
-          "sources": ["platform:audit.actorId"],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "afterData",
-          "column": "after_data",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "business",
-          "name": "修改后数据",
-          "nameEn": "After data",
-          "output": true,
-          "sensitive": true,
-          "sources": [
-            "platform:audit.actorId",
-            "platform:audit.actorName",
-            "platform:audit.createdAt",
-            "platform:audit.module",
-            "platform:audit.targetId",
-            "platform:audit.traceId"
-          ],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "beforeData",
-          "column": "before_data",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "business",
-          "name": "修改前数据",
-          "nameEn": "Before data",
-          "output": true,
-          "sensitive": true,
-          "sources": [
-            "platform:audit.actorId",
-            "platform:audit.actorName",
-            "platform:audit.createdAt",
-            "platform:audit.module",
-            "platform:audit.targetId",
-            "platform:audit.traceId"
-          ],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "module",
-          "column": "module",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "business",
-          "name": "模块",
-          "nameEn": "Module",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "targetId",
-          "column": "target_id",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "business",
-          "name": "目标对象",
-          "nameEn": "Target id",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "traceId",
-          "column": "trace_id",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "business",
-          "name": "追踪 ID",
-          "nameEn": "Trace id",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "createdAt",
-          "column": "created_at",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "创建时间",
-          "nameEn": "Created at",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "action",
-          "column": "action",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "操作",
-          "nameEn": "Action",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "id",
-          "column": "id",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "记录 ID",
-          "nameEn": "Id",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        }
-      ],
-      "hasTenant": false,
-      "module": "platform",
-      "name": "平台审计",
-      "nameEn": "Platform audit",
-      "permissions": ["platform:audit:list"],
-      "readOnly": true,
-      "schema": "public",
-      "table": "platform_audit_log"
     },
     {
       "code": "dev:gen",
@@ -30548,7 +30403,10 @@
         "items[].requestBody": "monitor:oper-log.requestBody",
         "items[].responseBody": "monitor:oper-log.responseBody",
         "items[].status": "monitor:oper-log.status",
+        "items[].targetIds": "monitor:oper-log.targetIds",
+        "items[].targetType": "monitor:oper-log.targetType",
         "items[].title": "monitor:oper-log.title",
+        "items[].traceId": "monitor:oper-log.traceId",
         "items[].url": "monitor:oper-log.url",
         "items[].userAgent": "monitor:oper-log.userAgent",
         "items[].userId": "monitor:oper-log.userId",
@@ -30559,8 +30417,22 @@
         "endTime": "monitor:oper-log.createdAt",
         "module": "monitor:oper-log.title",
         "status": "monitor:oper-log.status",
+        "target": "monitor:oper-log.targetIds",
         "username": "monitor:oper-log.username"
       },
+      "recordKey": "",
+      "resource": "monitor:oper-log"
+    },
+    "GET /admin/oper-log/tenant-activities": {
+      "inputs": {},
+      "operation": "OperLogTenantActivities",
+      "outputs": {
+        "items[].action": "monitor:oper-log.changeDetail",
+        "items[].createdAt": "monitor:oper-log.createdAt",
+        "items[].targetType": "monitor:oper-log.targetType",
+        "items[].username": "monitor:oper-log.username"
+      },
+      "queries": {},
       "recordKey": "",
       "resource": "monitor:oper-log"
     },
@@ -30598,41 +30470,6 @@
       "queries": {},
       "recordKey": "",
       "resource": "tenant"
-    },
-    "GET /admin/platform/audit/list": {
-      "inputs": {},
-      "operation": "PlatformAuditList",
-      "outputs": {
-        "items[].actorId": "platform:audit.actorId",
-        "items[].actorName": "platform:audit.actorName",
-        "items[].afterData": "platform:audit.afterData",
-        "items[].beforeData": "platform:audit.beforeData",
-        "items[].createdAt": "platform:audit.createdAt",
-        "items[].module": "platform:audit.module",
-        "items[].targetId": "platform:audit.targetId",
-        "items[].traceId": "platform:audit.traceId"
-      },
-      "queries": {
-        "beginTime": "platform:audit.createdAt",
-        "endTime": "platform:audit.createdAt",
-        "module": "platform:audit.module",
-        "targetId": "platform:audit.targetId",
-        "traceId": "platform:audit.traceId"
-      },
-      "recordKey": "",
-      "resource": "platform:audit"
-    },
-    "GET /admin/platform/audit/tenant-activities": {
-      "inputs": {},
-      "operation": "PlatformAuditTenantActivities",
-      "outputs": {
-        "items[].actorName": "platform:audit.actorName",
-        "items[].createdAt": "platform:audit.createdAt",
-        "items[].module": "platform:audit.module"
-      },
-      "queries": {},
-      "recordKey": "",
-      "resource": "platform:audit"
     },
     "GET /admin/platform/backup/list": {
       "inputs": {},

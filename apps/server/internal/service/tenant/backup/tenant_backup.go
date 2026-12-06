@@ -29,6 +29,7 @@ import (
 	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/operlog"
 	"vogo/internal/relations"
 	"vogo/internal/security/agentsecret"
 	"vogo/internal/security/jobpayload"
@@ -281,6 +282,9 @@ func localizeTenantBackupItem(ctx context.Context, item *model.TenantBackupItem)
 }
 
 func (s *sTenantBackup) Export(ctx context.Context, req *model.TenantBackupExportInput) (*model.TenantBackupExportOutput, error) {
+	if err := operlog.Require(ctx); err != nil {
+		return nil, err
+	}
 	if err := ensureBackupOutsideTransaction(ctx); err != nil {
 		return nil, err
 	}
@@ -294,7 +298,7 @@ func (s *sTenantBackup) Export(ctx context.Context, req *model.TenantBackupExpor
 		return nil, err
 	}
 
-	_ = systemservice.Audit().RecordPlatform(ctx, "tenant_backup", "export", req.TenantId, nil, map[string]interface{}{"backupId": job.id, "path": job.path})
+	operlog.Record(ctx, "tenant_backup", "export", req.TenantId, nil, map[string]interface{}{"backupId": job.id, "path": job.path})
 	return &model.TenantBackupExportOutput{Id: job.id, Size: 0, Status: "queued"}, nil
 }
 
@@ -316,7 +320,6 @@ func (s *sTenantBackup) ExportArchive(ctx context.Context, tenantId, remark stri
 	if err != nil {
 		return nil, err
 	}
-	_ = systemservice.Audit().RecordPlatform(ctx, "tenant_backup", "archive", tenantId, nil, map[string]interface{}{"backupId": job.id, "path": job.path})
 	return &model.TenantBackupExportOutput{Id: job.id, Size: size, Status: "success"}, nil
 }
 
@@ -346,6 +349,9 @@ func (s *sTenantBackup) createExportJob(ctx context.Context, options tenantBacku
 }
 
 func (s *sTenantBackup) Restore(ctx context.Context, req *model.TenantBackupRestoreInput) (*model.TenantBackupRestoreOutput, error) {
+	if err := operlog.Require(ctx); err != nil {
+		return nil, err
+	}
 	if err := ensureBackupFieldAccess(ctx, true); err != nil {
 		return nil, err
 	}
@@ -371,7 +377,7 @@ func (s *sTenantBackup) Restore(ctx context.Context, req *model.TenantBackupRest
 	if err := s.restoreFromPath(ctx, record.Path, record.TenantId, targetTenantId, req.Name); err != nil {
 		return nil, err
 	}
-	_ = systemservice.Audit().RecordPlatform(ctx, "tenant_backup", "restore", targetTenantId, nil, map[string]interface{}{"backupId": req.Id})
+	operlog.Record(ctx, "tenant_backup", "restore", targetTenantId, nil, map[string]interface{}{"backupId": req.Id})
 	// 恢复会覆盖租户的系统参数、字典和所属套餐，相关缓存要重新读取。
 	systemconfig.Config().InvalidatePublicProfile(ctx, targetTenantId)
 	systemservice.InvalidateDictOptions(ctx, targetTenantId)
@@ -379,6 +385,9 @@ func (s *sTenantBackup) Restore(ctx context.Context, req *model.TenantBackupRest
 }
 
 func (s *sTenantBackup) Download(ctx context.Context, id string) (model.TenantBackupDownloadOutput, error) {
+	if err := operlog.Require(ctx); err != nil {
+		return model.TenantBackupDownloadOutput{}, err
+	}
 	if err := ensureBackupFieldAccess(ctx, false); err != nil {
 		return model.TenantBackupDownloadOutput{}, err
 	}
@@ -396,7 +405,7 @@ func (s *sTenantBackup) Download(ctx context.Context, id string) (model.TenantBa
 	if err != nil {
 		return model.TenantBackupDownloadOutput{}, err
 	}
-	_ = systemservice.Audit().RecordPlatform(ctx, "tenant_backup", "download", record.TenantId, nil, map[string]interface{}{"backupId": id})
+	operlog.Record(ctx, "tenant_backup", "download", record.TenantId, nil, map[string]interface{}{"backupId": id})
 	return output, nil
 }
 

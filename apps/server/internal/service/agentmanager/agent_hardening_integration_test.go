@@ -24,6 +24,7 @@ import (
 	"vogo/internal/dao"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
+	"vogo/internal/operlog"
 	"vogo/internal/security/agentsecret"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
@@ -143,7 +144,9 @@ func newAgentKey(t *testing.T) *ecdsa.PrivateKey {
 
 // platformAdmin 是初始化数据里的平台超级管理员（全部数据范围、全部权限）。
 func platformAdmin() context.Context {
-	return bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1, Username: "admin"})
+	// 与真实请求一样经过操作日志中间件。
+	ctx, _ := operlog.WithRecorder(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1, Username: "admin"}))
+	return ctx
 }
 
 // 修复前只有“启停节点”权限的账号，能把匿名接入的待审核节点先停用、再启用，节点就变成在线，绕过“批准节点”。

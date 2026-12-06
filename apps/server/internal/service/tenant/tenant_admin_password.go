@@ -16,7 +16,7 @@ import (
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/security/safelog"
+	"vogo/internal/operlog"
 	"vogo/internal/service/notification/inbox"
 	systemservice "vogo/internal/service/system"
 	systemconfig "vogo/internal/service/system/config"
@@ -117,6 +117,9 @@ func (s *sTenant) AdminCandidates(ctx context.Context, tenantID string) (*model.
 // 一并清除二次验证：来找平台重置密码的管理员常常连验证器也丢了，只换密码仍然登录不了；平台本来就能接管租户，
 // 清除不扩大平台的权限。账号原来开启了二次验证时，返回值和站内信都会说明，提醒本人登录后重新开启。
 func (s *sTenant) ResetAdminPassword(ctx context.Context, tenantID string, userID int64, clearIPAllowlist bool) (*model.TenantAdminPasswordResetOutput, error) {
+	if err := operlog.Require(ctx); err != nil {
+		return nil, err
+	}
 	if err := ensureTenantAdminPasswordPermission(ctx); err != nil {
 		return nil, err
 	}
@@ -180,9 +183,7 @@ func (s *sTenant) ResetAdminPassword(ctx context.Context, tenantID string, userI
 		g.Log().Infof(ctx, "平台重置租户管理员密码时清除了二次验证 tenant=%s user=%d operator=%d", tenantID, target.Id, bizctx.UserID(ctx))
 	}
 	audit := map[string]any{"tenantId": tenantID, "userId": strconv.FormatInt(target.Id, 10), "username": target.Username, "mfaCleared": mfaCleared, "ipAllowlistCleared": ipAllowlistCleared}
-	if err := systemservice.Audit().RecordPlatform(ctx, "tenant", "reset-admin-password", tenantID, nil, audit); err != nil {
-		g.Log().Errorf(ctx, "写入重置租户管理员密码审计失败 tenant=%s userId=%d error=%s", tenantID, target.Id, safelog.DiagnosticError(err))
-	}
+	operlog.Record(ctx, "tenant", "reset-admin-password", tenantID, nil, audit)
 	return &model.TenantAdminPasswordResetOutput{UserID: target.Id, Username: target.Username, TemporaryPassword: password, MfaCleared: mfaCleared, IPAllowlistCleared: ipAllowlistCleared}, nil
 }
 

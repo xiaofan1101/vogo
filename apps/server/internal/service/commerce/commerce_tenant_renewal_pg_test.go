@@ -237,7 +237,7 @@ func TestTenantRenewalPaymentExtendsExpiryPostgres(t *testing.T) {
 		t.Fatal("platform administrators must receive an inbox notice for the renewal request")
 	}
 
-	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1, Username: "finance"})
+	platformCtx := withOperationLog(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1, Username: "finance"}))
 	result, err := Commerce().OrderPay(platformCtx, &model.CommerceOrderPayInput{OrderId: order.OrderId, VoucherNo: "BANK-" + order.OrderId})
 	if err != nil {
 		t.Fatal(err)

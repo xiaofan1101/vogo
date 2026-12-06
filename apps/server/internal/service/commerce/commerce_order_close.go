@@ -20,8 +20,8 @@ import (
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/operlog"
 	"vogo/internal/security/safelog"
-	systemservice "vogo/internal/service/system"
 )
 
 // 关闭订单：待支付订单可能已经把付款信息（订单号）交给了客户。只把本地订单标为关闭不够，客户仍能在渠道付款，
@@ -51,6 +51,9 @@ type remoteTrade struct {
 
 // OrderClose 关闭待支付订单；渠道已付款时按付款确认，返回已支付状态。
 func (s *sCommerce) OrderClose(ctx context.Context, req *model.CommerceOrderCloseInput) (*model.CommerceOrderPayOutput, error) {
+	if err := operlog.Require(ctx); err != nil {
+		return nil, err
+	}
 	configs := make([]paymentProviderConfig, 0, len(officialPaymentProviderCodes))
 	for _, code := range officialPaymentProviderCodes {
 		cfg, err := paymentProviderConfigFromCtx(ctx, code)
@@ -63,7 +66,7 @@ func (s *sCommerce) OrderClose(ctx context.Context, req *model.CommerceOrderClos
 	if err != nil {
 		return nil, err
 	}
-	_ = systemservice.Audit().RecordPlatform(ctx, "commerce_order", "close", req.OrderId, nil, map[string]any{"status": result.Status})
+	operlog.Record(ctx, "commerce_order", "close", req.OrderId, nil, map[string]any{"status": result.Status})
 	return result, nil
 }
 

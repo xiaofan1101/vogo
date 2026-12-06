@@ -10,7 +10,6 @@ import (
 	"vogo/api/admin/content"
 	"vogo/api/admin/member"
 	"vogo/api/admin/monitor"
-	"vogo/api/admin/platform"
 	"vogo/api/admin/system"
 	"vogo/api/admin/tenant"
 )
@@ -68,7 +67,7 @@ func TestAdminApiResponseIDsDoNotSerializeAsJSONNumbers(t *testing.T) {
 		{monitor.CronLogItem{}, []string{"Id"}},
 		{monitor.OnlineItem{}, []string{"UserId"}},
 		{tenant.TenantBackupItem{}, []string{"CreatedBy"}},
-		{platform.PlatformAuditItem{}, []string{"ActorId"}},
+		{monitor.OperLogTenantActivityItem{}, []string{"Id"}},
 		{tenant.TenantRenewRecordItem{}, []string{"OperatorId"}},
 		{commerce.CommerceInvoiceItem{}, []string{"AttachmentId"}},
 		{commerce.CommerceContractItem{}, []string{"AttachmentId"}},

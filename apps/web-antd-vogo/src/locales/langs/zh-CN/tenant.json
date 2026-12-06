@@ -29,18 +29,6 @@
     "expired": "已过期",
     "grace": "宽限期"
   },
-  "audit": {
-    "action": "动作",
-    "actor": "操作人",
-    "after": "变更后",
-    "before": "变更前",
-    "detail": "详情",
-    "detailTitle": "审计详情",
-    "module": "模块",
-    "target": "对象",
-    "targetPlaceholder": "租户/套餐ID",
-    "title": "平台审计"
-  },
   "backup": {
     "attempts": "执行次数",
     "finishedAt": "完成于",
@@ -189,16 +177,15 @@
   "detail": {
     "activityActions": {
       "create": "创建租户",
-      "edit": "修改租户资料",
       "delete": "删除租户",
       "status": "启用或停用",
       "renew": "续期",
       "quota": "调整配额",
       "resetAdminPassword": "重置管理员密码",
       "backupExport": "导出备份",
-      "backupArchive": "归档备份",
       "backupRestore": "恢复备份",
-      "backupDownload": "下载备份"
+      "backupDownload": "下载备份",
+      "update": "修改租户资料"
     },
     "contact": "联系人",
     "daysExpired": "已过期 {days} 天",

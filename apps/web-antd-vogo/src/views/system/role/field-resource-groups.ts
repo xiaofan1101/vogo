@@ -107,7 +107,7 @@ const resourceGroups = [
       'monitor:alert-delivery',
     ],
   ],
-  ['tools', ['platform:audit', 'dev:gen', 'system:attachment', 'system:export-task']],
+  ['tools', ['dev:gen', 'system:attachment', 'system:export-task']],
 ] as const;
 
 export function groupFieldResources(resources: RoleApi.FieldPermissionResource[]) {

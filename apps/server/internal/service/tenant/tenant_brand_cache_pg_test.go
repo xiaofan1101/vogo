@@ -32,7 +32,7 @@ func TestPackageChangesRefreshTenantBrandPostgres(t *testing.T) {
 		t.Fatalf("logo = %q, want the tenant logo", got)
 	}
 
-	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: utility.GenID()})
+	platformCtx := withOperationLog(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: utility.GenID()}))
 	if err := TenantPackage().Edit(platformCtx, &model.TenantPackageEditInput{Id: packageID, Name: "custom brand regression", Code: packageID, AllowCustomBrand: false, Status: 1}); err != nil {
 		t.Fatal(err)
 	}

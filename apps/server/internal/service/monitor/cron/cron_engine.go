@@ -149,10 +149,6 @@ func cleanExpiredLogs(ctx context.Context) error {
 		}
 	}
 
-	if err := systemservice.Audit().CleanBefore(ctx, time.Now().AddDate(0, 0, -180)); err != nil {
-		return inputerror.Wrap(err, "cron.clean_platform_audit_log_failed")
-	}
-
 	return nil
 }
 

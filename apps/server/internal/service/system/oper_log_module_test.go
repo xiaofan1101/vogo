@@ -2,6 +2,11 @@ package system
 
 import (
 	"context"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
 	"testing"
 
 	"vogo/internal/bizctx"
@@ -49,5 +54,35 @@ func TestOperationLogListRejectsUnknownModule(t *testing.T) {
 	message, ok := inputerror.Message(err)
 	if !ok || message.Key != "monitor.oper_module_invalid" {
 		t.Fatalf("err = %v, want monitor.oper_module_invalid", err)
+	}
+}
+
+// 业务交给操作日志的每种操作对象类型都要有名称：日志列表按查看人的语言显示类型名，没有登记时只能显示编码。
+func TestEveryOperationLogTargetTypeHasAName(t *testing.T) {
+	pattern := regexp.MustCompile(`operlog\.Record\(ctx, "([a-z_]+)"`)
+	types := map[string]bool{}
+	err := filepath.WalkDir("../..", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		source, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		for _, match := range pattern.FindAllStringSubmatch(string(source), -1) {
+			types[match[1]] = true
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(types) < 10 {
+		t.Fatalf("found only %d target types, the source scan is broken: %v", len(types), types)
+	}
+	for targetType := range types {
+		if !i18n.Has(operationLogTargetPrefix + targetType) {
+			t.Errorf("operation log target type %q has no name (%s%s)", targetType, operationLogTargetPrefix, targetType)
+		}
 	}
 }

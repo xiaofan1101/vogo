@@ -9,24 +9,27 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/model"
+	"vogo/internal/operlog"
 	tenantrenewal "vogo/internal/service/tenant/renewal"
 	tenantvalidation "vogo/internal/tenancy/validation"
 )
 
 func TestTenantUserFacingValidationErrorsKeepBusinessCode(t *testing.T) {
+	// 与真实请求一样经过操作日志中间件，校验错误才会原样返回。
+	request, _ := operlog.WithRecorder(context.Background())
 	tests := []struct {
 		name string
 		err  func() error
 	}{
 		{name: "invalid tenant id", err: func() error { return tenantvalidation.ValidateTenantId("bad-tenant") }},
 		{name: "delete default tenant", err: func() error {
-			return Tenant().Delete(context.Background(), []string{"default"})
+			return Tenant().Delete(request, []string{"default"})
 		}},
 		{name: "change default tenant status", err: func() error {
-			return Tenant().SetStatus(context.Background(), "default", consts.TenantStatusEnabled)
+			return Tenant().SetStatus(request, "default", consts.TenantStatusEnabled)
 		}},
 		{name: "renew default tenant", err: func() error {
-			_, err := Tenant().Renew(context.Background(), &model.TenantRenewInput{Id: "default", Months: 1})
+			_, err := Tenant().Renew(request, &model.TenantRenewInput{Id: "default", Months: 1})
 			return err
 		}},
 		{name: "invalid renew months", err: func() error {
@@ -34,7 +37,7 @@ func TestTenantUserFacingValidationErrorsKeepBusinessCode(t *testing.T) {
 			return err
 		}},
 		{name: "invalid tenant expiry", err: func() error {
-			_, err := Tenant().Edit(context.Background(), &model.TenantEditInput{ExpireAt: "not-a-time"})
+			_, err := Tenant().Edit(request, &model.TenantEditInput{ExpireAt: "not-a-time"})
 			return err
 		}},
 	}

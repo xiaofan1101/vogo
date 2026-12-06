@@ -21,12 +21,12 @@ TABLES = {
  'agent-manager:environment':'agent_runtime_environment','agent-manager:configuration':'agent_configuration','agent-manager:enrollment':'agent_enrollment_ticket','agent-manager:node':'agent_node','agent-manager:ca':'agent_certificate_authority','agent-manager:certificate':'agent_node_certificate','agent-manager:diagnostic':'agent_diagnostic_sample',
  'job-center:job':'job_definition','job-center:execution':'job_execution','job-center:shard':'job_execution_shard','job-center:attempt':'job_execution_attempt','job-center:log':'job_log_chunk','job-center:alert':'job_alert_rule','job-center:alert-event':'job_alert_event',
  'monitor:oper-log':'sys_log','monitor:login-log':'sys_login_log','monitor:server':'monitor_host_sample','monitor:request':'monitor_request_bucket','monitor:alert-rule':'monitor_alert_rule','monitor:alert-incident':'monitor_alert_incident','monitor:alert-delivery':'monitor_alert_delivery',
- 'sms:template':'sms_template','sms:log':'sms_send_log','platform:audit':'platform_audit_log','dev:gen':'gen_codes',
+ 'sms:template':'sms_template','sms:log':'sms_send_log','dev:gen':'gen_codes',
  'tenant':'tenant','tenant:backup':'tenant_backup_record','tenant:contract':'tenant_contract','tenant:invoice':'tenant_invoice','tenant:order':'tenant_order','tenant:package':'tenant_package','tenant:payment':'tenant_payment','tenant:refund':'tenant_refund','tenant:renew-record':'tenant_renewal_record',
 }
 ASSOCIATIONS = {'admin_role_menu':'system:role','admin_role_dept':'system:role','admin_user_role':'system:user','admin_user_data_scope':'system:user','tenant_member_group_menu':'member:group','job_dependency':'job-center:job','admin_notice_recipient':'system:notice','tenant_member_notice_recipient':'member:notice'}
 INTERNAL = {'sys_storage_config','sys_storage_migration','sys_config','sys_config_change','admin_employee','admin_employee_department','platform_member_oauth_app','platform_member_oauth_app_tenant','platform_member_oauth_grant','tenant_member_oauth_provider','tenant_member_identity','tenant_member_oauth_flow','tenant_member_identity_event','tenant_member_oauth_revoke_task','tenant_member_qr_session','tenant_member_phone_identity','tenant_member_sms_challenge','tenant_member_operation_grant','admin_identity_source','admin_external_identity','admin_identity_org_unit','admin_identity_mapping','admin_identity_role_grant','admin_identity_sync_run','admin_identity_sync_item','admin_identity_ticket','flow_definition','flow_version','flow_definition_role','flow_instance','flow_task','flow_event','flow_delegation','notification_channel','notification_message_template','notification_delivery','open_api_access_locator','open_api_registration','open_api_token','server_node_lease','agent_identity_locator','auth_session_version','sys_attachment_delete_queue'}
-READONLY_TABLES = {'sys_cron_log','sys_log','sys_login_log','platform_audit_log','monitor_host_sample','monitor_request_bucket','monitor_alert_delivery','tenant_member_login_log','tenant_member_points_log','tenant_member_balance_log','tenant_member_checkin','config_release','config_instance','agent_diagnostic_sample','job_execution','job_execution_shard','job_execution_attempt','job_log_chunk','job_alert_event','tenant_payment','sms_send_log','tenant_renewal_record'}
+READONLY_TABLES = {'sys_cron_log','sys_log','sys_login_log','monitor_host_sample','monitor_request_bucket','monitor_alert_delivery','tenant_member_login_log','tenant_member_points_log','tenant_member_balance_log','tenant_member_checkin','config_release','config_instance','agent_diagnostic_sample','job_execution','job_execution_shard','job_execution_attempt','job_log_chunk','job_alert_event','tenant_payment','sms_send_log','tenant_renewal_record'}
 # Route owners that differ from their operation permission family.
 OVERRIDES = {
  '/admin/agent-manager/nodes':'agent-manager:node','/admin/agent-manager/environments':'agent-manager:environment','/admin/agent-manager/certificate-authorities':'agent-manager:ca',
@@ -138,7 +138,7 @@ RESOURCE_LABELS = {
  'monitor:alert-incident': ('监控告警事件', 'Monitoring incidents'),
  'monitor:alert-delivery': ('告警投递记录', 'Alert deliveries'),
  'sms:template': ('短信模板', 'SMS templates'),
- 'sms:log': ('短信明细', 'SMS delivery details'), 'platform:audit': ('平台审计', 'Platform audit'),
+ 'sms:log': ('短信明细', 'SMS delivery details'),
  'dev:gen': ('代码生成', 'Code generation'), 'tenant': ('租户', 'Tenants'),
  'tenant:backup': ('租户备份', 'Tenant backups'), 'tenant:contract': ('合同', 'Contracts'),
  'tenant:invoice': ('发票', 'Invoices'), 'tenant:order': ('订单', 'Orders'),
@@ -153,6 +153,9 @@ for code in ('system:notice','sms:template','sms:log'):
  RESOURCES[code]['module']='notification-center'
 ROUTES={}; EXCLUSIONS={}
 
+# Column names shared with other tables (e.g. notice target_ids) carry a different meaning in the operation log.
+FIELD_NAMES={('monitor:oper-log','targetIds'):('操作对象编号','Target IDs'),('monitor:oper-log','targetType'):('操作对象类型','Target type'),('monitor:oper-log','traceId'):('链路编号','Trace ID')}
+
 def add_field(resource,key,output=False,writable=False):
  info=RESOURCES[resource]; cols=TABLEINFO[info['table']]['columns']; col=snake(key)
  column_path=[]
@@ -166,6 +169,7 @@ def add_field(resource,key,output=False,writable=False):
  if key in AUTHORITY:fixed='authority'
  if any(part in SECRET for part in key.split('.')) or re.search(r'(?:Hash|Ciphertext|PrivateKey)$',key):fixed='credential'
  field=info['fields'].setdefault(key,{'code':key,'name':LABELS.get(snake(key.split('.')[-1])) or cols.get(col,{}).get('name','').split('；')[0].split('，')[0] or english(key),'nameEn':english(key),'column':col,'columnPath':column_path,'group':'audit' if key in AUDIT else 'fixed' if fixed else 'business','sensitive':any(part in SENSITIVE for part in key.split('.')),'defaultMode':FIELD_DEFAULTS.get((resource,key),'readonly'),'allowedModes':[] if fixed else ['hidden','readonly'],'fixedReason':fixed,'output':False,'writable':False})
+ if (resource,key) in FIELD_NAMES:field['name'],field['nameEn']=FIELD_NAMES[(resource,key)]
  field['output'] |= output
  if writable and not fixed and not info['readOnly']:
   field['writable']=True;field['allowedModes']=['hidden','readonly','editable'];field['defaultMode']=FIELD_DEFAULTS.get((resource,key),'editable')
@@ -204,6 +208,8 @@ for path, methods in SPEC['paths'].items():
    # A root array is transport structure, not an empty business-field segment.
    field='.'.join(part for part in parts if part)
    if key == 'POST /admin/member/points/adjust' and prop == 'balance':field='points'
+   # A tenant activity's action is read from the change detail of the operation log.
+   if key == 'GET /admin/oper-log/tenant-activities' and field == 'action':field='changeDetail'
    if not field or field in STRUCTURAL or field in CONTROL:continue
    outputs[prop]=add_field(owner,field,output=True)
   inputs={};queries={}
@@ -211,8 +217,9 @@ for path, methods in SPEC['paths'].items():
    if prop in STRUCTURAL or prop in CONTROL:continue
    if method=='get' or path.endswith(('/list','/search','/options')):
     field={'createdFrom':'createdAt','createdTo':'createdAt','beginTime':'createdAt','endTime':'createdAt','lockedState':'lockedUntil','roleId':'roleIds','deptScopeId':'deptScopeIds'}.get(prop,prop)
-    # The operation-log module filter narrows the title column (module - action).
+    # The operation-log module filter narrows the title column (module - action); the target filter matches target ids.
     if key=='GET /admin/oper-log/list' and prop=='module':field='title'
+    if key=='GET /admin/oper-log/list' and prop=='target':field='targetIds'
     queries[prop]=add_field(owner,field)
    else:
     children=walk(spec,prop) if resolve(spec).get('properties') else [(prop,spec)]
@@ -226,7 +233,7 @@ FILTER_OWNERS = {
  'member':'member:tenant-member','memberGroup':'member:group','memberMenu':'member:menu','memberLevel':'member:level','memberNotice':'member:notice','memberCheckin':'member:checkin','memberPointsLog':'member:points-log','memberBalanceLog':'member:balance-log','memberLoginLog':'member:login-log',
  'cmsArticle':'cms:article','configApp':'config-center:app','configEnvironment':'config-center:environment','configCluster':'config-center:cluster','configNamespace':'config-center:namespace','configLink':'config-center:link','configItem':'config-center:item','configRelease':'config-center:release','configInstance':'config-center:instance',
  'taskEnvironment':'agent-manager:environment','taskConfiguration':'agent-manager:configuration','taskNode':'agent-manager:node','taskCA':'agent-manager:ca','taskEnrollment':'agent-manager:enrollment','taskCertificate':'agent-manager:certificate','taskDiagnostic':'agent-manager:diagnostic','job':'job-center:job','jobExecution':'job-center:execution','jobAlert':'job-center:alert','jobAlertEvent':'job-center:alert-event',
- 'monitorAlert':'monitor:alert-rule','monitorIncident':'monitor:alert-incident','smsTemplate':'sms:template','smsLog':'sms:log','tenant':'tenant','tenantPackage':'tenant:package','tenantBackup':'tenant:backup','tenantOrder':'tenant:order','tenantPayment':'tenant:payment','tenantRefund':'tenant:refund','tenantInvoice':'tenant:invoice','tenantContract':'tenant:contract','gen':'dev:gen','audit':'platform:audit',
+ 'monitorAlert':'monitor:alert-rule','monitorIncident':'monitor:alert-incident','smsTemplate':'sms:template','smsLog':'sms:log','tenant':'tenant','tenantPackage':'tenant:package','tenantBackup':'tenant:backup','tenantOrder':'tenant:order','tenantPayment':'tenant:payment','tenantRefund':'tenant:refund','tenantInvoice':'tenant:invoice','tenantContract':'tenant:contract','gen':'dev:gen',
 }
 filter_catalog=json.loads((SERVER/'internal/listfilter/catalog.json').read_text())
 for alias,config in filter_catalog.items():

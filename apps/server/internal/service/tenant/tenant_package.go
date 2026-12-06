@@ -14,11 +14,10 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/fieldpolicy"
-	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/security/safelog"
+	"vogo/internal/operlog"
 	"vogo/internal/service/audituser"
 	systemservice "vogo/internal/service/system"
 	systemconfig "vogo/internal/service/system/config"
@@ -135,6 +134,9 @@ func (s *sTenantPackage) Detail(ctx context.Context, id string) (*model.TenantPa
 
 // Edit 创建或更新套餐
 func (s *sTenantPackage) Edit(ctx context.Context, req *model.TenantPackageEditInput) error {
+	if err := operlog.Require(ctx); err != nil {
+		return err
+	}
 	userId := bizctx.UserID(ctx)
 
 	if err := systemservice.EnsurePackageMenuIdsAssignable(ctx, req.MenuIds); err != nil {
@@ -160,7 +162,7 @@ func (s *sTenantPackage) Edit(ctx context.Context, req *model.TenantPackageEditI
 			}).
 			Update()
 		if err == nil {
-			_ = systemservice.Audit().RecordPlatform(ctx, "tenant_package", "edit", req.Id, nil, req)
+			operlog.Record(ctx, "tenant_package", "update", req.Id, nil, req)
 			// 「允许自定义品牌」可能变了，使用这个套餐的租户都要重新读取品牌；提交后再清缓存。
 			tenancy.AfterCommit(ctx, func(ctx context.Context) {
 				systemconfig.Config().InvalidatePublicProfile(ctx, consts.DefaultTenantId)
@@ -186,13 +188,16 @@ func (s *sTenantPackage) Edit(ctx context.Context, req *model.TenantPackageEditI
 		CreatedBy:         userId,
 	}).Insert()
 	if err == nil {
-		_ = systemservice.Audit().RecordPlatform(ctx, "tenant_package", "create", id, nil, req)
+		operlog.Record(ctx, "tenant_package", "create", id, nil, req)
 	}
 	return err
 }
 
 // Delete 删除套餐
 func (s *sTenantPackage) Delete(ctx context.Context, ids []string) error {
+	if err := operlog.Require(ctx); err != nil {
+		return err
+	}
 	ids, err := batchids.NormalizeStrings(ids)
 	if err != nil {
 		return err
@@ -203,7 +208,7 @@ func (s *sTenantPackage) Delete(ctx context.Context, ids []string) error {
 		if err := deleteTenantPackage(ctx, id, userId); err != nil {
 			return err
 		}
-		_ = systemservice.Audit().RecordPlatform(ctx, "tenant_package", "delete", id, nil, map[string]interface{}{"deletedBy": userId})
+		operlog.Record(ctx, "tenant_package", "delete", id, nil, map[string]interface{}{"deletedBy": userId})
 	}
 	return nil
 }
@@ -247,6 +252,9 @@ func deleteTenantPackage(ctx context.Context, id string, userId int64) error {
 
 // SetStatus 修改套餐状态
 func (s *sTenantPackage) SetStatus(ctx context.Context, ids []string, status int) error {
+	if err := operlog.Require(ctx); err != nil {
+		return err
+	}
 	if status != consts.StatusEnabled && status != consts.StatusDisabled {
 		return inputerror.Invalid("tenant.package_status_invalid")
 	}
@@ -280,7 +288,7 @@ func (s *sTenantPackage) SetStatus(ctx context.Context, ids []string, status int
 		return inputerror.Invalid("tenant.packages_partially_missing")
 	}
 	for _, id := range ids {
-		_ = systemservice.Audit().RecordPlatform(ctx, "tenant_package", "status", id, nil, map[string]interface{}{"status": status})
+		operlog.Record(ctx, "tenant_package", "status", id, nil, map[string]interface{}{"status": status})
 	}
 	return nil
 }
@@ -306,6 +314,9 @@ func (s *sTenantPackage) SyncPreview(ctx context.Context, id string) (*model.Ten
 
 // Sync 将套餐菜单同步到已关联租户，默认只新增缺失菜单。
 func (s *sTenantPackage) Sync(ctx context.Context, req *model.TenantPackageSyncInput) (*model.TenantPackageSyncOutput, error) {
+	if err := operlog.Require(ctx); err != nil {
+		return nil, err
+	}
 	userId := bizctx.UserID(ctx)
 
 	detail, err := s.Detail(ctx, req.Id)
@@ -329,7 +340,7 @@ func (s *sTenantPackage) Sync(ctx context.Context, req *model.TenantPackageSyncI
 		return nil, err
 	}
 
-	// 同步结果只记平台审计：成功和失败各一条，失败带上出错的租户和原因。
+	// 同步成功时把汇总交给操作日志；失败时请求记为失败，出错原因在响应里。
 	summary := map[string]interface{}{
 		"tenantCount":   len(tenants),
 		"removeMissing": req.RemoveMissing,
@@ -337,28 +348,11 @@ func (s *sTenantPackage) Sync(ctx context.Context, req *model.TenantPackageSyncI
 	}
 	for _, scope := range tenants {
 		if err := s.syncTenantMenus(ctx, scope, detail.MenuIds, defaultMenus, req.RemoveMissing, userId); err != nil {
-			summary["tenantId"] = scope.Id
-			summary["error"] = auditErrorPayload(err)
-			_ = systemservice.Audit().RecordPlatform(ctx, "tenant_package", "sync_failed", req.Id, nil, summary)
 			return nil, err
 		}
 	}
-	_ = systemservice.Audit().RecordPlatform(ctx, "tenant_package", "sync", req.Id, nil, summary)
+	operlog.Record(ctx, "tenant_package", "sync", req.Id, nil, summary)
 	return &model.TenantPackageSyncOutput{TenantCount: len(tenants)}, nil
-}
-
-// tenantPackageAuditErrorLimit 是审计里失败原因的原文（第三方返回的文字）最多保留的字符数。
-const tenantPackageAuditErrorLimit = 500
-
-// auditErrorPayload 把失败原因转成写进平台审计的编码和参数（{"key": 编码, "params": 参数}）：审计快照按原样显示给
-// 平台管理员，不能带数据库错误原文（SQL、参数），也不存中文成句，查看时按编码对照译文；完整报错只写服务端日志。
-func auditErrorPayload(err error) map[string]any {
-	message := safelog.PublicMessage(err, tenantPackageAuditErrorLimit)
-	payload := map[string]any{"key": message.Key}
-	if len(message.Params) > 0 {
-		payload["params"] = i18n.EncodeParams(message.Params)
-	}
-	return payload
 }
 
 func (s *sTenantPackage) syncTenantMenus(ctx context.Context, scope tenancy.ScopeInfo, packageMenuIds []int64, defaultMenus []menuseed.TenantMenuSeedRow, removeMissing bool, actorUserId int64) error {

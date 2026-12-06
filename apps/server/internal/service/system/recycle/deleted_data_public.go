@@ -14,12 +14,18 @@ import (
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/operlog"
 	systemservice "vogo/internal/service/system"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
 )
 
 func (s *sDeletedData) mutatePublic(ctx context.Context, input *model.DeletedDataMutationInput, action string, preview bool) (*model.DeletedDataPreviewOutput, error) {
+	if !preview {
+		if err := operlog.Require(ctx); err != nil {
+			return nil, err
+		}
+	}
 	if len(input.Ids) > 0 {
 		return nil, inputerror.Invalid("recycle.platform_string_id_required")
 	}
@@ -101,13 +107,11 @@ func (s *sDeletedData) mutatePublic(ctx context.Context, input *model.DeletedDat
 			if preview {
 				return errDeletedDataPreview
 			}
-			// 平台资源（套餐、配额、订阅）的恢复和清除与在租户管理里直接修改一样写平台审计，与数据变更在同一事务里提交。
+			// 平台资源（套餐、配额、订阅）的恢复和清除与在租户管理里直接修改一样交给操作日志，每条数据一个操作对象。
 			for _, row := range rows {
-				if err := systemservice.Audit().RecordPlatform(ctx, "deleted_data", action, resource.Table+":"+row["id"].String(), nil, map[string]any{
+				operlog.Record(ctx, "deleted_data", action, resource.Table+":"+row["id"].String(), nil, map[string]any{
 					"resource": input.Resource, "table": resource.Table, "id": row["id"].String(), "tenantId": row["tenant_id"].String(),
-				}); err != nil {
-					return err
-				}
+				})
 			}
 			return nil
 		})

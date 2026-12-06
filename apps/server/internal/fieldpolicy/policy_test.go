@@ -130,3 +130,31 @@ func TestFieldCodesRejectRetiredArrayProjections(t *testing.T) {
 		t.Fatal("current field restriction ignored")
 	}
 }
+
+// 看日志的人只要有任何隐藏字段，操作日志里的请求参数、响应和变更前后都不返回：这些内容可能带着他看不到的字段。
+func TestOperationLogDropsBodiesAndChangesForRestrictedViewers(t *testing.T) {
+	route := Route{Resource: "monitor:oper-log", Outputs: map[string]string{}}
+	row := func() map[string]any {
+		return map[string]any{"items": []any{map[string]any{"title": "角色管理 - 权限变更", "requestBody": "{}", "responseBody": "{}", "changeDetail": `[{"after":{"realName":"private"}}]`}}}
+	}
+	restricted, err := Redact(New([]string{"system:user.realName:hidden"}), route, row())
+	if err != nil {
+		t.Fatal(err)
+	}
+	item := restricted.(map[string]any)["items"].([]any)[0].(map[string]any)
+	for _, key := range []string{"requestBody", "responseBody", "changeDetail"} {
+		if _, ok := item[key]; ok {
+			t.Errorf("%s must be dropped for a viewer with hidden fields: %v", key, item)
+		}
+	}
+	if item["title"] != "角色管理 - 权限变更" {
+		t.Errorf("other fields must stay: %v", item)
+	}
+	full, err := Redact(New([]string{"*"}), route, row())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := full.(map[string]any)["items"].([]any)[0].(map[string]any)["changeDetail"]; !ok {
+		t.Error("viewers without hidden fields keep the change detail")
+	}
+}

@@ -14,7 +14,6 @@ import (
 	jobCenterController "vogo/internal/controller/admin/jobcenter"
 	memberController "vogo/internal/controller/admin/member"
 	monitorController "vogo/internal/controller/admin/monitor"
-	platformController "vogo/internal/controller/admin/platform"
 	smsController "vogo/internal/controller/admin/sms"
 	systemController "vogo/internal/controller/admin/system"
 	tenantController "vogo/internal/controller/admin/tenant"
@@ -73,7 +72,6 @@ var (
 	Notice             = systemController.Notice
 	Online             = monitorController.Online
 	OperLog            = monitorController.OperLog
-	PlatformAudit      = platformController.PlatformAudit
 	Post               = systemController.Post
 	Queue              = systemController.Queue
 	Role               = systemController.Role

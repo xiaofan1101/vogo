@@ -264,8 +264,6 @@
   "menu.seed.OperLogDelete": "Delete Operation Logs",
   "menu.seed.OperLogList": "View Operation Logs",
   "menu.seed.OperLogManagement": "Operation Logs",
-  "menu.seed.PlatformAudit": "Platform Audit",
-  "menu.seed.PlatformAuditList": "View Platform Audit",
   "menu.seed.PlatformMemberOAuthApps": "Login Apps",
   "menu.seed.PostAdd": "Add Position",
   "menu.seed.PostDelete": "Delete Position",

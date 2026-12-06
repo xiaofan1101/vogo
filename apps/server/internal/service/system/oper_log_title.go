@@ -21,6 +21,7 @@ const (
 	operationLogTitleKey     = "operlog.title"
 	operationLogModulePrefix = "operlog.modules."
 	operationLogActionPrefix = "operlog.actions."
+	operationLogTargetPrefix = "operlog.targets."
 )
 
 // OperationLogTitle 返回操作日志标题的编码和参数。
@@ -43,12 +44,44 @@ func operationLogTitleParams(params i18n.Params) *gjson.Json {
 	return gjson.New(i18n.EncodeParams(params))
 }
 
-// localizeOperationLogItems 按查看人的语言渲染标题。
+// localizeOperationLogItems 按查看人的语言渲染标题和操作对象类型；没有变更时变更前后返回空。
 func localizeOperationLogItems(ctx context.Context, items []model.OperLogItem) {
 	for index := range items {
-		items[index].Title = i18n.Stored(ctx, items[index].Title, items[index].TextParams)
-		items[index].TextParams = ""
+		item := &items[index]
+		item.Title = i18n.Stored(ctx, item.Title, item.TextParams)
+		item.TextParams = ""
+		item.TargetType = operationLogTargetLabel(ctx, item.TargetType)
+		if item.ChangeDetail == "[]" {
+			item.ChangeDetail = ""
+		}
+		if item.TargetIds == nil {
+			item.TargetIds = []string{}
+		}
 	}
+}
+
+// operationLogTargetLabel 按查看人的语言返回操作对象类型的名称（operlog.targets.<类型>），没有翻译时返回类型编码。
+func operationLogTargetLabel(ctx context.Context, targetType string) string {
+	if targetType == "" || !i18n.Has(operationLogTargetPrefix+targetType) {
+		return targetType
+	}
+	return i18n.T(ctx, operationLogTargetPrefix+targetType, nil)
+}
+
+// applyOperationLogTargetFilter 按操作对象编号精确筛选：变更涉及的任一对象编号相同即命中。
+func applyOperationLogTargetFilter(query *gdb.Model, target string) *gdb.Model {
+	if target == "" {
+		return query
+	}
+	return query.Where("l.target_ids @> ?::jsonb", gjson.New([]string{target}).MustToJsonString())
+}
+
+// OperationLogReportedAction 返回标题里显示的动作：业务交来的动作有翻译时用它，否则用路由的最后一段。
+func OperationLogReportedAction(routeAction, reported string) string {
+	if reported != "" && i18n.Has(operationLogActionPrefix+reported) {
+		return reported
+	}
+	return routeAction
 }
 
 // OperationLogModuleOptions 按查看人的语言列出操作日志的全部模块，供页面按模块筛选：

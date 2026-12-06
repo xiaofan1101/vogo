@@ -15,6 +15,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
+	"vogo/internal/operlog"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
@@ -23,6 +24,8 @@ import (
 type Fixture struct {
 	Actor, User, Role, OldRole int64
 	Username                   string
+	// OperationLog 收集业务交给操作日志的变更：夹具模拟经过操作日志中间件的请求。
+	OperationLog *operlog.Recorder
 }
 
 func With(t *testing.T, test func(context.Context, gdb.TX, Fixture) error) {
@@ -68,6 +71,7 @@ func With(t *testing.T, test func(context.Context, gdb.TX, Fixture) error) {
 			}
 		}
 		ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.Actor})
+		ctx, f.OperationLog = operlog.WithRecorder(ctx)
 		if err := test(ctx, tx, f); err != nil {
 			return err
 		}

@@ -1,6 +1,1 @@
-{
-  "platform.audit_action_too_long": "The action cannot exceed 64 characters.",
-  "platform.audit_module_too_long": "The module cannot exceed 64 characters.",
-  "platform.audit_target_id_too_long": "The target ID cannot exceed 128 characters.",
-  "platform.audit_trace_id_too_long": "The trace ID cannot exceed 128 characters."
-}
+{}

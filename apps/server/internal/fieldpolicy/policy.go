@@ -332,7 +332,7 @@ func Redact(p Policy, route Route, value any) (any, error) {
 			removePath(result, strings.Split(path, "."))
 		}
 	}
-	if strings.HasPrefix(route.Resource, "monitor:") || route.Resource == "platform:audit" {
+	if strings.HasPrefix(route.Resource, "monitor:") {
 		pruneAuditBodies(result, p.AnyHiddenData())
 	}
 	if route.Resource == "system:export-task" {
@@ -417,7 +417,8 @@ func pruneAuditBodies(value any, restricted bool) {
 	case map[string]any:
 		for key, child := range v {
 			switch key {
-			case "requestBody", "responseBody", "beforeData", "afterData":
+			// 变更前后记着对象的完整改前改后状态，可能带着查看人看不到的字段，与请求、响应一样整段不返回。
+			case "requestBody", "responseBody", "changeDetail":
 				delete(v, key)
 			default:
 				pruneAuditBodies(child, true)

@@ -151,7 +151,6 @@ var roleReadActions = map[string]bool{
 	"monitor:login-log:list":                   true,
 	"monitor:online:list":                      true,
 	"monitor:oper-log:list":                    true,
-	"platform:audit:list":                      true,
 	"sms:log:list":                             true,
 	"sms:template:deleted:list":                true,
 	"sms:template:list":                        true,

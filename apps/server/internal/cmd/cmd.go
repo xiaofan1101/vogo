@@ -452,6 +452,7 @@ var (
 						group.Group("/oper-log", func(group *ghttp.RouterGroup) {
 							group.Bind(admin.OperLog.List)
 							group.Bind(admin.OperLog.Modules)
+							group.Bind(admin.OperLog.TenantActivities)
 							group.Bind(admin.OperLog.Delete)
 							group.Bind(admin.OperLog.Clean)
 						})
@@ -725,10 +726,6 @@ var (
 								group.Bind(admin.Tenant.RenewRecords)
 								group.Bind(admin.Tenant.Admins)
 								group.Bind(admin.Tenant.ResetAdminPassword)
-							})
-							group.Group("/audit", func(group *ghttp.RouterGroup) {
-								group.Bind(admin.PlatformAudit.List)
-								group.Bind(admin.PlatformAudit.TenantActivities)
 							})
 							group.Group("/commerce", func(group *ghttp.RouterGroup) {
 								group.Bind(admin.Commerce.OrderList)

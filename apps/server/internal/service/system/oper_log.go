@@ -50,6 +50,7 @@ func (s *sOperLog) ListTx(ctx context.Context, tx gdb.TX, tenantId string, req *
 	buildModel := func() *gdb.Model {
 		model := dao.SysLog.Ctx(ctx).TX(tx).As("l").Where("l.tenant_id", tenantId)
 		model = applyOperationLogModuleFilter(ctx, model, req.Module)
+		model = applyOperationLogTargetFilter(model, req.Target)
 		if req.Username != "" {
 			model = model.Where(fieldpolicy.KeywordSQL(ctx, "l.username ILIKE ?"), "%"+req.Username+"%")
 		}
@@ -76,7 +77,7 @@ func (s *sOperLog) ListTx(ctx context.Context, tx gdb.TX, tenantId string, req *
 	offset := (req.Page - 1) * req.PageSize
 	var result []model.OperLogItem
 	if err := buildModel().
-		Fields("l.id, l.title, l.text_params, l.method, l.url, l.ip, l.user_agent, l.request_body, l.response_body, l.change_detail, l.status, l.duration, l.user_id, l.username, l.created_at").
+		Fields("l.id, l.title, l.text_params, l.method, l.url, l.ip, l.user_agent, l.request_body, l.response_body, l.change_detail, l.target_type, l.target_ids, l.trace_id, l.status, l.duration, l.user_id, l.username, l.created_at").
 		Order("l.created_at DESC, l.id DESC").
 		Limit(offset, req.PageSize).
 		Scan(&result); err != nil {
@@ -90,7 +91,8 @@ func (s *sOperLog) ListTx(ctx context.Context, tx gdb.TX, tenantId string, req *
 	return &model.OperLogListOutput{Items: result, Total: total}, nil
 }
 
-// Delete 删除操作日志；只删除操作人数据范围内、已结束的记录，与列表可见范围一致。
+// Delete 删除操作日志；只删除操作人数据范围内、已结束、没有变更记录的日志，与列表可见范围一致。
+// 记着操作对象和变更前后的日志（平台操作、角色权限等）不能手动删除，只按保留天数自动清理。
 func (s *sOperLog) Delete(ctx context.Context, ids []int64) error {
 	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
@@ -99,7 +101,7 @@ func (s *sOperLog) Delete(ctx context.Context, ids []int64) error {
 	return s.deleteInScope(ctx, ids)
 }
 
-// Clean 清空操作人数据范围内已结束的操作日志。
+// Clean 清空操作人数据范围内已结束、没有变更记录的操作日志。
 func (s *sOperLog) Clean(ctx context.Context) error {
 	return s.deleteInScope(ctx, nil)
 }
@@ -114,7 +116,8 @@ func (s *sOperLog) deleteInScope(ctx context.Context, ids []int64) error {
 		}
 		visible := func() *gdb.Model {
 			model := dao.SysLog.Ctx(ctx).TX(tx).As("l").Fields("l.id").
-				Where("l.tenant_id", tenantId).WhereIn("l.status", []int{1, 2})
+				Where("l.tenant_id", tenantId).WhereIn("l.status", []int{1, 2}).
+				Where("l.change_detail = '[]'::jsonb")
 			if ids != nil {
 				model = model.WhereIn("l.id", ids)
 			}

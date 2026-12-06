@@ -264,8 +264,6 @@
   "menu.seed.OperLogDelete": "删除操作日志",
   "menu.seed.OperLogList": "查看操作日志",
   "menu.seed.OperLogManagement": "操作日志",
-  "menu.seed.PlatformAudit": "平台审计",
-  "menu.seed.PlatformAuditList": "查看平台审计",
   "menu.seed.PlatformMemberOAuthApps": "登录应用",
   "menu.seed.PostAdd": "新增岗位",
   "menu.seed.PostDelete": "删除岗位",

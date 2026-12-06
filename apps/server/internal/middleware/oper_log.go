@@ -24,6 +24,7 @@ import (
 	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
+	"vogo/internal/operlog"
 	"vogo/internal/security/safelog"
 	systemservice "vogo/internal/service/system"
 	systemconfig "vogo/internal/service/system/config"
@@ -58,6 +59,11 @@ type operationLogEntry struct {
 	UserId       int64
 	Username     string
 	TraceId      string
+	// Module、RouteAction 是标题里的模块和路由动作；业务交来的动作有翻译时，标题改用业务的动作。
+	Module      string
+	RouteAction string
+	// Changes 是业务交给本次请求的变更，只在请求成功时写入。
+	Changes []operlog.Change
 }
 
 var (
@@ -71,39 +77,54 @@ type operationAudit struct {
 	entry    operationLogEntry
 	started  time.Time
 	critical bool
+	recorder *operlog.Recorder
 }
 
 // OperLog runs after authentication and before the business transaction and
-// permission guards. Mutations reserve a durable audit row before any effects.
+// permission guards. Mutations and downloads reserve a durable audit row before any effects.
+// 操作日志只由这里写：业务通过 operlog.Record 交来改了哪些对象，请求成功结束时与结果一起写进这一行。
 func OperLog(r *ghttp.Request) {
 	values := bizctx.Current(r.GetCtx())
 	path := r.URL.Path
 	parts := strings.Split(strings.TrimPrefix(normalizePermissionPath(path), "/admin/"), "/")
 	action := parts[len(parts)-1]
-	critical := r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions
-	if !critical && !alwaysAuditedRead(path) && !isOperationLogModuleEnabled(r.GetCtx(), parts[0]) {
+	write := r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions
+	// 下载可能带走业务数据，与修改一样先占位：记不下来就不执行。
+	critical := write || alwaysAuditedRead(path)
+	if !critical && !isOperationLogModuleEnabled(r.GetCtx(), parts[0]) {
 		r.Middleware.Next()
 		return
 	}
 	title, titleParams := systemservice.OperationLogTitle(parts[0], action)
-	audit := &operationAudit{started: time.Now(), critical: critical, entry: operationLogEntry{
+	ctx, recorder := operlog.WithRecorder(r.GetCtx())
+	audit := &operationAudit{started: time.Now(), critical: critical, recorder: recorder, entry: operationLogEntry{
 		Id: utility.GenID(), TenantId: values.TenantID, UserId: values.UserID, Username: values.Username,
 		Ip: values.ClientIP, UserAgent: values.UserAgent, TraceId: responseTraceId(r),
 		Title: title, TextParams: titleParams, Method: r.Method, Url: path, Status: 3,
-		RequestBody: operationLogRequestBody(r, path),
+		RequestBody: operationLogRequestBody(r, path), Module: parts[0], RouteAction: action,
 	}}
-	ctx := r.GetCtx()
 	if critical {
 		if err := persistOperationLog(audit.entry, false); err != nil {
 			logOperationAuditError(audit.entry, err)
 			r.SetError(inputerror.New(gcode.CodeServerBusy.Code(), "access.audit_unavailable"))
 			return
 		}
-		// 业务要记改前、改后状态时写进这一行（systemservice.RecordOperationLogChangeTx），一次请求只留一条日志。
-		ctx = bizctx.WithValues(ctx, bizctx.Values{OperationLogID: audit.entry.Id})
 	}
 	r.SetCtx(context.WithValue(ctx, operationAuditKey{}, audit))
 	r.Middleware.Next()
+}
+
+// withChanges 把业务交来的变更放进日志：只在请求成功时调用，失败的请求没有生效的变更。
+// 业务交来的动作有翻译时，标题改用它（同一个接口既能新建又能修改时，写成实际做的那个）。
+func (entry operationLogEntry) withChanges(changes []operlog.Change) operationLogEntry {
+	if len(changes) == 0 {
+		return entry
+	}
+	entry.Changes = changes
+	if action := systemservice.OperationLogReportedAction(entry.RouteAction, changes[0].Action); action != entry.RouteAction {
+		entry.Title, entry.TextParams = systemservice.OperationLogTitle(entry.Module, action)
+	}
+	return entry
 }
 
 // Called after ResponseHandler has observed the final transaction outcome and
@@ -119,6 +140,9 @@ func finishOperationLog(r *ghttp.Request) {
 		entry.Status = 2
 	}
 	entry.Duration = int(time.Since(audit.started).Milliseconds())
+	if entry.Status == 1 {
+		entry = entry.withChanges(audit.recorder.Changes())
+	}
 	// 读取请求的响应只给有权查看的人（他人收件箱、个人资料等），看日志的人不一定有对应模块和字段权限，只记状态和耗时。
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		entry.ResponseBody = "***"
@@ -290,7 +314,12 @@ func persistOperationLog(entry operationLogEntry, finalize bool) error {
 	defer cancel()
 	return tenancy.Service().WithTenantContext(asyncCtx, entry.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		if finalize {
-			result, err := dao.SysLog.Ctx(ctx).TX(tx).Where(do.SysLog{Id: entry.Id, TenantId: entry.TenantId, Status: 3}).Data(do.SysLog{Status: entry.Status, ResponseBody: entry.ResponseBody, Duration: entry.Duration}).Update()
+			data := do.SysLog{Status: entry.Status, ResponseBody: entry.ResponseBody, Duration: entry.Duration}
+			if len(entry.Changes) > 0 {
+				data.TextParams = gjson.New(i18n.EncodeParams(entry.TextParams))
+				data.ChangeDetail, data.TargetType, data.TargetIds = operationLogChangeColumns(entry.Changes)
+			}
+			result, err := dao.SysLog.Ctx(ctx).TX(tx).Where(do.SysLog{Id: entry.Id, TenantId: entry.TenantId, Status: 3}).Data(data).Update()
 			if err != nil {
 				return err
 			}
@@ -303,14 +332,23 @@ func persistOperationLog(entry operationLogEntry, finalize bool) error {
 			}
 			return nil
 		}
-		_, err := dao.SysLog.Ctx(ctx).TX(tx).Data(do.SysLog{
+		data := do.SysLog{
 			Id: entry.Id, TenantId: entry.TenantId, Title: entry.Title, TextParams: gjson.New(i18n.EncodeParams(entry.TextParams)), Method: entry.Method,
-			Url: entry.Url, Ip: entry.Ip, UserAgent: entry.UserAgent,
+			Url: entry.Url, Ip: entry.Ip, UserAgent: entry.UserAgent, TraceId: entry.TraceId,
 			RequestBody: entry.RequestBody, ResponseBody: entry.ResponseBody,
 			Status: entry.Status, Duration: entry.Duration, UserId: entry.UserId, Username: entry.Username,
-		}).Insert()
+		}
+		if len(entry.Changes) > 0 {
+			data.ChangeDetail, data.TargetType, data.TargetIds = operationLogChangeColumns(entry.Changes)
+		}
+		_, err := dao.SysLog.Ctx(ctx).TX(tx).Data(data).Insert()
 		return err
 	})
+}
+
+// operationLogChangeColumns 返回变更前后、操作对象类型（第一条变更的类型）和操作对象编号三列的值。
+func operationLogChangeColumns(changes []operlog.Change) (*gjson.Json, string, *gjson.Json) {
+	return gjson.New(changes), changes[0].Type, gjson.New(operlog.TargetIds(changes))
 }
 
 func logOperationAuditError(entry operationLogEntry, err error) {

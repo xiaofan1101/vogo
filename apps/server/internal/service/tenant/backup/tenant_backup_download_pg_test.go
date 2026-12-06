@@ -14,6 +14,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/model"
+	"vogo/internal/operlog"
 	systemservice "vogo/internal/service/system"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
@@ -32,7 +33,8 @@ func TestObjectStorageBackupDownloadUsesAShortLivedSignedURLPostgres(t *testing.
 	previous := g.Cfg().GetAdapter()
 	g.Cfg().SetAdapter(adapter)
 	t.Cleanup(func() { g.Cfg().SetAdapter(previous) })
-	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1})
+	// 与真实请求一样经过操作日志中间件。
+	ctx, _ := operlog.WithRecorder(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1}))
 	storageId, err := systemservice.StorageConfig().Edit(ctx, model.StorageConfigEditInput{
 		Name: "备份下载测试", Driver: "s3", Endpoint: "https://s3.example.com", Bucket: "backups", Region: "us-east-1",
 		AccessKey: "AKID", SecretKey: "SECRET", PublicBaseUrl: "https://public.example.com", Status: consts.StatusEnabled,

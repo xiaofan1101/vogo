@@ -31,7 +31,10 @@ type SysLogColumns struct {
 	UserAgent    string //
 	RequestBody  string //
 	ResponseBody string //
-	ChangeDetail string // 变更前后：业务在修改的同一事务里写入的改前、改后状态（JSON），目前用于角色权限；空表示没有
+	ChangeDetail string // 变更前后：业务交给本次请求的变更列表（对象类型、编号、动作、改前、改后），请求成功时由操作日志中间件写入；空数组表示没有
+	TargetType   string // 操作对象类型：第一条变更的对象类型（如 tenant、role），没有变更时为空
+	TargetIds    string // 操作对象编号列表：本次请求变更的全部对象编号，按操作对象查询用；空数组表示没有
+	TraceId      string // 请求的链路编号，与服务器日志对照用
 	Status       string //
 	Duration     string //
 	UserId       string //
@@ -52,6 +55,9 @@ var sysLogColumns = SysLogColumns{
 	RequestBody:  "request_body",
 	ResponseBody: "response_body",
 	ChangeDetail: "change_detail",
+	TargetType:   "target_type",
+	TargetIds:    "target_ids",
+	TraceId:      "trace_id",
 	Status:       "status",
 	Duration:     "duration",
 	UserId:       "user_id",

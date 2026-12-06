@@ -69,7 +69,7 @@ func TestGeneratedMenuNeverRewritesOtherMenusPostgres(t *testing.T) {
 // 可视化建表不能和 public、pg_catalog 里的关系同名：请求事务的 search_path 是“shared, public”，同名表会遮蔽平台表。
 func TestVisualTableNamesCannotShadowPlatformTablesPostgres(t *testing.T) {
 	pgtest.NewTenant(t)
-	for _, name := range []string{"platform_audit_log", "tenant", "pg_class"} {
+	for _, name := range []string{"tenant_package", "tenant", "pg_class"} {
 		if err := ensureVisualTableNameAvailable(context.Background(), name); err == nil {
 			t.Errorf("visual table name %q shadows a platform relation but was accepted", name)
 		}

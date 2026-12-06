@@ -175,7 +175,7 @@ func TestMissingPackageQuotaFailsClosedPostgres(t *testing.T) {
 // 修复前续费在事务外读到期时间、不加锁：与支付续期并发时，按旧值计算并覆盖，已付费的时长丢失。
 func TestRenewComputesFromTheLockedExpiryPostgres(t *testing.T) {
 	tenant := pgtest.NewTenant(t)
-	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1})
+	ctx := withOperationLog(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1}))
 	start := time.Now().UTC().Add(24 * time.Hour).Truncate(time.Second)
 	pkg := fmt.Sprint(utility.GenID())
 	if _, err := g.DB().Exec(ctx, "INSERT INTO public.tenant_package (id,name,code,status) VALUES ($1,$1,$1,1)", pkg); err != nil {
@@ -221,7 +221,7 @@ func TestRenewComputesFromTheLockedExpiryPostgres(t *testing.T) {
 	}
 }
 
-// 修复前平台专属判断只看勾选的菜单本身：“查看平台审计”按钮（platform:audit:list，path 为空）能放进套餐，
+// 修复前平台专属判断只看勾选的菜单本身：“续费”按钮（tenant:renew，path 为空）能放进套餐，
 // 下发时会把上级的平台菜单一起带给租户；套餐也能保存不存在或已删除的菜单 ID。
 func TestPackageMenusExcludePlatformSubtreesPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
@@ -229,8 +229,8 @@ func TestPackageMenusExcludePlatformSubtreesPostgres(t *testing.T) {
 		save := func(menuIds []int64) error {
 			return TenantPackage().Edit(ctx, &model.TenantPackageEditInput{Name: fmt.Sprintf("平台菜单%d", utility.GenID()), Code: fmt.Sprintf("pm_%d", utility.GenID()), MenuIds: menuIds, Status: 1})
 		}
-		if err := save([]int64{4041}); err == nil {
-			return errors.New("the platform audit button must not be assignable to a package")
+		if err := save([]int64{4027}); err == nil {
+			return errors.New("the platform renew button must not be assignable to a package")
 		}
 		if err := save([]int64{999999999999}); err == nil {
 			return errors.New("a missing menu id must not be saved into a package")

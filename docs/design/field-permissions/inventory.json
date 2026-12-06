@@ -97,67 +97,6 @@
       ]
     },
     {
-      "table": "public.platform_audit_log",
-      "module": "公共与开发工具",
-      "name": "平台审计",
-      "classification": "只读业务记录",
-      "note": "覆盖读取、搜索、排序、导出、详情及历史快照；变更仅经现有业务动作，不能开启任意编辑。",
-      "source": "apps/server/manifest/sql/public.sql",
-      "line": 69,
-      "fields": [
-        {
-          "column": "id",
-          "type": "character varying(32)",
-          "comment": ""
-        },
-        {
-          "column": "module",
-          "type": "character varying(64)",
-          "comment": ""
-        },
-        {
-          "column": "action",
-          "type": "character varying(64)",
-          "comment": ""
-        },
-        {
-          "column": "target_id",
-          "type": "character varying(128)",
-          "comment": ""
-        },
-        {
-          "column": "actor_id",
-          "type": "bigint",
-          "comment": ""
-        },
-        {
-          "column": "actor_name",
-          "type": "character varying(64)",
-          "comment": ""
-        },
-        {
-          "column": "trace_id",
-          "type": "character varying(128)",
-          "comment": ""
-        },
-        {
-          "column": "before_data",
-          "type": "jsonb",
-          "comment": ""
-        },
-        {
-          "column": "after_data",
-          "type": "jsonb",
-          "comment": ""
-        },
-        {
-          "column": "created_at",
-          "type": "timestamp with time zone",
-          "comment": ""
-        }
-      ]
-    },
-    {
       "table": "public.monitor_host_sample",
       "module": "系统监控",
       "name": "主机监控",

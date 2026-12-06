@@ -29,18 +29,6 @@
     "expired": "Expired",
     "grace": "Grace Period"
   },
-  "audit": {
-    "action": "Action",
-    "actor": "Operator",
-    "after": "After",
-    "before": "Before",
-    "detail": "Details",
-    "detailTitle": "Audit Details",
-    "module": "Module",
-    "target": "Target",
-    "targetPlaceholder": "Tenant/Package ID",
-    "title": "Platform Audit"
-  },
   "backup": {
     "attempts": "Attempts",
     "finishedAt": "Finished at",
@@ -189,16 +177,15 @@
   "detail": {
     "activityActions": {
       "create": "Created tenant",
-      "edit": "Edited tenant details",
       "delete": "Deleted tenant",
       "status": "Enabled or disabled",
       "renew": "Renewed",
       "quota": "Adjusted quotas",
       "resetAdminPassword": "Reset administrator password",
       "backupExport": "Exported backup",
-      "backupArchive": "Archived backup",
       "backupRestore": "Restored backup",
-      "backupDownload": "Downloaded backup"
+      "backupDownload": "Downloaded backup",
+      "update": "Edited tenant details"
     },
     "contact": "Contact",
     "daysExpired": "Expired {days} days ago",

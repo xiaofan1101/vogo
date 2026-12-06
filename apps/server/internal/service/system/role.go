@@ -2,6 +2,7 @@ package system
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"time"
 
@@ -21,6 +22,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
+	"vogo/internal/operlog"
 	"vogo/internal/relations"
 	"vogo/internal/service/audituser"
 	"vogo/internal/tenancy"
@@ -183,6 +185,11 @@ func (s *sRole) List(ctx context.Context, req *model.RoleListInput) (*model.Role
 
 // Edit 创建或更新角色
 func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
+	if req.CatalogVersion != "" {
+		if err := operlog.Require(ctx); err != nil {
+			return err
+		}
+	}
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
@@ -445,8 +452,13 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 			if err != nil {
 				return err
 			}
-			// 改前、改后的完整权限写进本次请求的操作日志，与修改同一事务。
-			return RecordOperationLogChangeTx(ctx, tx, before, after)
+			// 改前、改后的完整权限交给本次请求的操作日志，请求成功时写入；新建角色时动作记为「新增」。
+			action := "permissions"
+			if req.Id == 0 {
+				action = "create"
+			}
+			operlog.Record(ctx, "role", action, strconv.FormatInt(roleId, 10), before, after)
+			return nil
 		}
 		return nil
 	})

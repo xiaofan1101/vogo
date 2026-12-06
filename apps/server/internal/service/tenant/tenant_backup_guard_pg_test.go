@@ -14,6 +14,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/model"
+	"vogo/internal/operlog"
 	systemconfig "vogo/internal/service/system/config"
 	tenantbackup "vogo/internal/service/tenant/backup"
 	"vogo/internal/tenancy"
@@ -21,9 +22,15 @@ import (
 	"vogo/utility"
 )
 
-// platformAdminContext 是平台超级管理员（初始化数据里的 admin，ID 1）的操作上下文。
+// platformAdminContext 是平台超级管理员（初始化数据里的 admin，ID 1）经过操作日志中间件的请求上下文。
 func platformAdminContext() context.Context {
-	return bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1, Username: "admin"})
+	return withOperationLog(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1, Username: "admin"}))
+}
+
+// withOperationLog 模拟经过操作日志中间件的请求：交给操作日志的变更有地方收。
+func withOperationLog(ctx context.Context) context.Context {
+	ctx, _ = operlog.WithRecorder(ctx)
+	return ctx
 }
 
 // useLocalBackupDirectory 把备份写到临时目录，测试结束后恢复原配置。

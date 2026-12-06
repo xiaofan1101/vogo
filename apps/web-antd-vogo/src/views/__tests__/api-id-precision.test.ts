@@ -14,7 +14,6 @@ describe('admin api id precision', () => {
       '../../api/job-center/index.ts',
       '../../api/member/member.ts',
       '../../api/monitor/online.ts',
-      '../../api/platform/audit.ts',
       '../../api/platform/commerce.ts',
       '../../api/system/attachment.ts',
       '../../api/system/config.ts',

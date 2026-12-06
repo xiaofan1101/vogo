@@ -120,6 +120,20 @@ describe('operation log module filter', () => {
     expect(visibleOptions()).toEqual(['角色管理']);
   });
 
+  it('searches by the object a request changed', async () => {
+    await mountPage();
+    const input = document.querySelector<HTMLInputElement>(
+      '[data-test="oper-log-target-filter"] input, input[data-test="oper-log-target-filter"]',
+    )!;
+    input.value = ' acme ';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
+
+    await clickButton('common.search');
+
+    expect(api.list).toHaveBeenLastCalledWith(expect.objectContaining({ target: 'acme' }));
+  });
+
   it('searches and exports by the chosen module, and reset clears it', async () => {
     await mountPage();
     await openModules();
@@ -153,6 +167,9 @@ describe('operation log module filter', () => {
 function logItem(overrides: Record<string, unknown>) {
   return {
     changeDetail: '',
+    targetIds: [],
+    targetType: '',
+    traceId: 'trace-1',
     createdAt: '2026-12-06 17:16:33',
     duration: 123,
     id: '1',
@@ -191,6 +208,21 @@ describe('operation log details', () => {
     expect(modal.querySelector('[data-test="oper-log-change-detail"]')?.textContent).toBe(
       JSON.stringify({ before: { grants: ['a'] }, after: { grants: ['a', 'b'] } }, null, 2),
     );
+  });
+
+  it('names the objects the request changed and its trace id', async () => {
+    api.list.mockResolvedValue({
+      items: [logItem({ targetIds: ['acme', 'globex'], targetType: '租户' })],
+      total: 1,
+    });
+    await mountPage();
+
+    const modal = await openDetail();
+
+    expect(modal.querySelector('[data-test="oper-log-target"]')?.textContent?.trim()).toBe(
+      '租户：acme, globex',
+    );
+    expect(modal.textContent).toContain('trace-1');
   });
 
   it('leaves the section out when the request recorded no change', async () => {

@@ -38,7 +38,6 @@ func TestInitSQLMatchesCurrentRuntimeSchema(t *testing.T) {
 			"CREATE TABLE public.tenant_payment",
 			"CREATE TABLE public.tenant_refund",
 			"CREATE TABLE public.tenant_backup_record",
-			"CREATE TABLE public.platform_audit_log",
 			"CREATE TABLE public.monitor_host_sample",
 			"INSERT INTO public.tenant",
 		}

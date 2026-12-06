@@ -24,13 +24,13 @@ func mapLoginLogDeleteResult(output *model.LoginLogDeleteOutput) v1.LoginLogDele
 }
 
 func mapOperLogListInput(req *v1.OperLogListReq) *model.OperLogListInput {
-	return &model.OperLogListInput{Page: req.Page, PageSize: req.PageSize, Module: req.Module, Username: req.Username, Status: req.Status, BeginTime: req.BeginTime, EndTime: req.EndTime}
+	return &model.OperLogListInput{Page: req.Page, PageSize: req.PageSize, Module: req.Module, Target: req.Target, Username: req.Username, Status: req.Status, BeginTime: req.BeginTime, EndTime: req.EndTime}
 }
 
 func mapOperLogListOutput(output *model.OperLogListOutput) *v1.OperLogListRes {
 	items := make([]v1.OperLogItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.OperLogItem{Id: item.Id, Title: item.Title, Method: item.Method, Url: item.Url, Ip: item.Ip, UserAgent: item.UserAgent, RequestBody: item.RequestBody, ResponseBody: item.ResponseBody, ChangeDetail: item.ChangeDetail, Status: item.Status, Duration: item.Duration, UserId: item.UserId, Username: item.Username, CreatedAt: item.CreatedAt})
+		items = append(items, v1.OperLogItem{Id: item.Id, Title: item.Title, Method: item.Method, Url: item.Url, Ip: item.Ip, UserAgent: item.UserAgent, RequestBody: item.RequestBody, ResponseBody: item.ResponseBody, ChangeDetail: item.ChangeDetail, TargetType: item.TargetType, TargetIds: item.TargetIds, TraceId: item.TraceId, Status: item.Status, Duration: item.Duration, UserId: item.UserId, Username: item.Username, CreatedAt: item.CreatedAt})
 	}
 	return &v1.OperLogListRes{Items: items, Total: output.Total}
 }

@@ -19,9 +19,8 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
+	"vogo/internal/operlog"
 	"vogo/internal/runmode"
-	"vogo/internal/security/safelog"
-	systemservice "vogo/internal/service/system"
 	"vogo/utility"
 )
 
@@ -40,7 +39,7 @@ var paymentConfigSecretFields = map[string]bool{
 	"privateKey":         true,
 }
 
-// paymentConfigAuditFields 是写进平台审计的支付配置：只含非密钥字段，网关和接口地址、商户标识的变化都能追溯。
+// paymentConfigAuditFields 是交给操作日志的支付配置：只含非密钥字段，网关和接口地址、商户标识的变化都能追溯。
 func paymentConfigAuditFields(cfg paymentProviderConfig) map[string]any {
 	return map[string]any{
 		"name": cfg.Name, "enabled": cfg.Enabled, "manualConfirm": cfg.ManualConfirm,
@@ -80,6 +79,9 @@ func (s *sCommerce) PaymentConfig(ctx context.Context, req *model.CommercePaymen
 }
 
 func (s *sCommerce) PaymentConfigSave(ctx context.Context, req *model.CommercePaymentConfigSaveInput) (*model.CommercePaymentConfigSaveOutput, error) {
+	if err := operlog.Require(ctx); err != nil {
+		return nil, err
+	}
 	cfg, err := defaultPaymentProviderConfig(req.Code)
 	if err != nil {
 		return nil, err
@@ -124,11 +126,7 @@ func (s *sCommerce) PaymentConfigSave(ctx context.Context, req *model.CommercePa
 	}
 	afterAudit := paymentConfigAuditFields(after)
 	afterAudit["replacedFields"] = paymentConfigReplacedSecrets(values)
-	if auditErr := systemservice.Audit().RecordPlatform(
-		ctx, "commerce_payment_config", "save", code, paymentConfigAuditFields(before), afterAudit,
-	); auditErr != nil {
-		g.Log().Errorf(ctx, "记录支付配置平台审计失败 provider=%s error=%s", code, safelog.DiagnosticError(auditErr))
-	}
+	operlog.Record(ctx, "commerce_payment_config", "save", code, paymentConfigAuditFields(before), afterAudit)
 	return &model.CommercePaymentConfigSaveOutput{}, nil
 }
 

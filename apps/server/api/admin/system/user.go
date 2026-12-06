@@ -17,7 +17,8 @@ type GetUserInfoRes struct {
 	TenantId           string   `json:"tenantId"`
 	Username           string   `json:"username"`
 	RealName           string   `json:"realName"`
-	Avatar             string   `json:"avatar"`
+	Avatar             string   `json:"avatar" dc:"头像的签名访问地址，没有头像时为空"`
+	AvatarExpiresAt    int64    `json:"avatarExpiresAt" dc:"头像访问地址的过期时间（Unix 秒），前端在此之前重新读取"`
 	Roles              []string `json:"roles"`
 	HomePath           string   `json:"homePath"`
 	Desc               string   `json:"desc"`
@@ -54,18 +55,19 @@ type UserListRes struct {
 // UserItem 用户项
 type UserItem struct {
 	AuditInfo
-	IdentitySourceId int64    `json:"identitySourceId,string"`
-	Id               int64    `json:"id,string"`
-	Username         string   `json:"username"`
-	RealName         string   `json:"realName"`
-	Avatar           string   `json:"avatar"`
-	Email            string   `json:"email"`
-	Phone            string   `json:"phone"`
-	Gender           int      `json:"gender"`
-	DeptId           int64    `json:"deptId,string"`
-	DeptName         string   `json:"deptName"`
-	PostIds          string   `json:"postIds"`
-	RoleIds          []string `json:"roleIds"`
+	IdentitySourceId   int64    `json:"identitySourceId,string"`
+	Id                 int64    `json:"id,string"`
+	Username           string   `json:"username"`
+	RealName           string   `json:"realName"`
+	Avatar             string   `json:"avatar" dc:"头像的签名访问地址"`
+	AvatarAttachmentId int64    `json:"avatarAttachmentId,string" dc:"头像附件，编辑时原样提交表示不换头像"`
+	Email              string   `json:"email"`
+	Phone              string   `json:"phone"`
+	Gender             int      `json:"gender"`
+	DeptId             int64    `json:"deptId,string"`
+	DeptName           string   `json:"deptName"`
+	PostIds            string   `json:"postIds"`
+	RoleIds            []string `json:"roleIds"`
 	// RoleNames 是生效的角色（含身份源授予）名称；PostNames 是岗位名称。
 	RoleNames []string `json:"roleNames"`
 	PostNames []string `json:"postNames"`
@@ -86,24 +88,24 @@ type UserItem struct {
 
 // UserEditReq 用户编辑请求（创建/更新）
 type UserEditReq struct {
-	g.Meta       `path:"/edit" method:"post" tags:"用户管理" summary:"创建或更新用户" transaction:"service"`
-	Id           int64       `json:"id"`
-	Username     string      `json:"username" v:"required|max-length:64#auth.username_empty|auth.username_too_long"`
-	Password     string      `json:"password" v:"max-length:128#auth.password_input_too_long"`
-	RealName     string      `json:"realName" v:"max-length:64#user.real_name_too_long"`
-	Avatar       string      `json:"avatar" v:"max-length:255#user.avatar_too_long"`
-	Email        string      `json:"email" v:"email|max-length:128#common.email_invalid|user.email_too_long"`
-	Phone        string      `json:"phone" v:"regex:^[0-9+() -]*$|max-length:20#common.phone_invalid|user.phone_too_long"`
-	Gender       int         `json:"gender" d:"0" v:"in:0,1,2#user.gender_invalid"`
-	DeptId       int64       `json:"deptId" v:"min:0#user.dept_invalid"`
-	PostIds      string      `json:"postIds" v:"max-length:255#user.post_ids_too_long"`
-	RoleIds      []int64     `json:"roleIds" v:"max-length:1000#user.roles_too_many"`
-	DeptScopeIds []int64     `json:"deptScopeIds" v:"max-length:1000#user.scope_depts_too_many"`
-	ValidFrom    *gtime.Time `json:"validFrom"`
-	ValidUntil   *gtime.Time `json:"validUntil"`
-	Status       int         `json:"status" d:"1" v:"in:1,2#common.status_invalid"`
-	Sort         int         `json:"sort" d:"0"`
-	Remark       string      `json:"remark" v:"max-length:500#common.remark_too_long"`
+	g.Meta             `path:"/edit" method:"post" tags:"用户管理" summary:"创建或更新用户" transaction:"service"`
+	Id                 int64       `json:"id"`
+	Username           string      `json:"username" v:"required|max-length:64#auth.username_empty|auth.username_too_long"`
+	Password           string      `json:"password" v:"max-length:128#auth.password_input_too_long"`
+	RealName           string      `json:"realName" v:"max-length:64#user.real_name_too_long"`
+	AvatarAttachmentId int64       `json:"avatarAttachmentId,string" v:"min:0#user.avatar_attachment_invalid" dc:"头像附件：0 表示没有头像；换头像时先调用上传头像接口"`
+	Email              string      `json:"email" v:"email|max-length:128#common.email_invalid|user.email_too_long"`
+	Phone              string      `json:"phone" v:"regex:^[0-9+() -]*$|max-length:20#common.phone_invalid|user.phone_too_long"`
+	Gender             int         `json:"gender" d:"0" v:"in:0,1,2#user.gender_invalid"`
+	DeptId             int64       `json:"deptId" v:"min:0#user.dept_invalid"`
+	PostIds            string      `json:"postIds" v:"max-length:255#user.post_ids_too_long"`
+	RoleIds            []int64     `json:"roleIds" v:"max-length:1000#user.roles_too_many"`
+	DeptScopeIds       []int64     `json:"deptScopeIds" v:"max-length:1000#user.scope_depts_too_many"`
+	ValidFrom          *gtime.Time `json:"validFrom"`
+	ValidUntil         *gtime.Time `json:"validUntil"`
+	Status             int         `json:"status" d:"1" v:"in:1,2#common.status_invalid"`
+	Sort               int         `json:"sort" d:"0"`
+	Remark             string      `json:"remark" v:"max-length:500#common.remark_too_long"`
 }
 
 // UserEditRes 用户编辑响应
@@ -193,20 +195,43 @@ type UserProfileReq struct {
 }
 
 type UserProfileRes struct {
-	IdentitySourceId int64  `json:"identitySourceId,string"`
-	UserId           int64  `json:"userId,string"`
-	Username         string `json:"username"`
-	RealName         string `json:"realName"`
-	Avatar           string `json:"avatar"`
-	Email            string `json:"email"`
-	Phone            string `json:"phone"`
-	Gender           int    `json:"gender"`
+	IdentitySourceId int64       `json:"identitySourceId,string"`
+	UserId           int64       `json:"userId,string"`
+	Username         string      `json:"username"`
+	RealName         string      `json:"realName"`
+	Email            string      `json:"email"`
+	Phone            string      `json:"phone"`
+	Gender           int         `json:"gender"`
+	DeptName         string      `json:"deptName" dc:"所属部门，只读"`
+	PostNames        []string    `json:"postNames" dc:"岗位名称，只读"`
+	RoleNames        []string    `json:"roleNames" dc:"角色名称，只读"`
+	LastLoginAt      *gtime.Time `json:"lastLoginAt" dc:"最近一次登录成功的时间"`
+	CreatedAt        *gtime.Time `json:"createdAt" dc:"账号创建时间"`
 }
+
+// UserAvatarUploadReq 上传头像图片：只保存图片，不改任何账号的头像。
+type UserAvatarUploadReq struct {
+	g.Meta `path:"/avatar/upload" method:"post" tags:"用户" summary:"上传头像图片" mime:"multipart/form-data" transaction:"service"`
+	File   *ghttp.UploadFile `json:"file" type:"file" v:"required#user.avatar_required"`
+}
+
+type UserAvatarUploadRes struct {
+	AttachmentId int64  `json:"attachmentId,string"`
+	Url          string `json:"url"`
+	ExpiresAt    int64  `json:"expiresAt" dc:"访问地址的过期时间（Unix 秒）"`
+}
+
+// UserProfileAvatarReq 设置当前账号的头像。
+type UserProfileAvatarReq struct {
+	g.Meta             `path:"/profile/avatar" method:"post" tags:"用户" summary:"设置当前用户头像"`
+	AvatarAttachmentId int64 `json:"avatarAttachmentId,string" v:"min:0#user.avatar_attachment_invalid" dc:"刚上传的头像附件；0 表示移除头像"`
+}
+
+type UserProfileAvatarRes struct{}
 
 type UserProfileUpdateReq struct {
 	g.Meta   `path:"/profile" method:"post" tags:"用户" summary:"更新当前用户资料"`
 	RealName string `json:"realName" v:"max-length:64#user.real_name_too_long"`
-	Avatar   string `json:"avatar" v:"max-length:255#user.avatar_too_long"`
 	Email    string `json:"email" v:"email|max-length:128#common.email_invalid|user.email_too_long"`
 	Phone    string `json:"phone" v:"regex:^[0-9+() -]*$|max-length:20#common.phone_invalid|user.phone_too_long"`
 	Gender   int    `json:"gender" v:"in:0,1,2#user.gender_invalid"`

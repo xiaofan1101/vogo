@@ -20,7 +20,7 @@ type AdminUser struct {
 	LocalLoginEnabled       any         // 本地密码登录开关；目录账号默认关闭，不允许普通资料编辑修改
 	IdentitySourceId        any         // 后台账号身份源；0 为本地账号；会员账号不使用该字段
 	RealName                any         // 真实姓名
-	Avatar                  any         // 头像
+	AvatarAttachmentId      any         // 头像附件ID；NULL 表示没有设置头像，接口按附件签名下发访问地址
 	Email                   any         // 邮箱
 	Phone                   any         // 手机号
 	NotificationPreferences *gjson.Json // 站内消息推送偏好

@@ -3233,9 +3233,6 @@
           "accessToken": {
             "type": "string"
           },
-          "avatar": {
-            "type": "string"
-          },
           "mfaRequired": {
             "description": "密码正确但账号开启了二次验证，需要再提交动态码或恢复码",
             "type": "boolean"
@@ -15993,7 +15990,13 @@
       "admin.system.GetUserInfoRes": {
         "properties": {
           "avatar": {
+            "description": "头像的签名访问地址，没有头像时为空",
             "type": "string"
+          },
+          "avatarExpiresAt": {
+            "description": "头像访问地址的过期时间（Unix 秒），前端在此之前重新读取",
+            "format": "int64",
+            "type": "integer"
           },
           "desc": {
             "type": "string"
@@ -20680,6 +20683,34 @@
         },
         "type": "object"
       },
+      "admin.system.UserAvatarUploadReq": {
+        "properties": {
+          "file": {
+            "format": "binary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "type": "object"
+      },
+      "admin.system.UserAvatarUploadRes": {
+        "properties": {
+          "attachmentId": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "description": "访问地址的过期时间（Unix 秒）",
+            "format": "int64",
+            "type": "integer"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "admin.system.UserCSVImportReq": {
         "properties": {
           "file": {
@@ -20780,8 +20811,9 @@
       },
       "admin.system.UserEditReq": {
         "properties": {
-          "avatar": {
-            "maxLength": 255,
+          "avatarAttachmentId": {
+            "description": "头像附件：0 表示没有头像；换头像时先调用上传头像接口",
+            "minimum": 0,
             "type": "string"
           },
           "deptId": {
@@ -20886,6 +20918,11 @@
       "admin.system.UserItem": {
         "properties": {
           "avatar": {
+            "description": "头像的签名访问地址",
+            "type": "string"
+          },
+          "avatarAttachmentId": {
+            "description": "头像附件，编辑时原样提交表示不换头像",
             "type": "string"
           },
           "createdAt": {
@@ -21288,13 +21325,34 @@
         "properties": {},
         "type": "object"
       },
+      "admin.system.UserProfileAvatarReq": {
+        "properties": {
+          "avatarAttachmentId": {
+            "description": "刚上传的头像附件；0 表示移除头像",
+            "minimum": 0,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.UserProfileAvatarRes": {
+        "properties": {},
+        "type": "object"
+      },
       "admin.system.UserProfileReq": {
         "properties": {},
         "type": "object"
       },
       "admin.system.UserProfileRes": {
         "properties": {
-          "avatar": {
+          "createdAt": {
+            "description": "账号创建时间",
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "deptName": {
+            "description": "所属部门，只读",
             "type": "string"
           },
           "email": {
@@ -21307,11 +21365,31 @@
           "identitySourceId": {
             "type": "string"
           },
+          "lastLoginAt": {
+            "description": "最近一次登录成功的时间",
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
           "phone": {
             "type": "string"
           },
+          "postNames": {
+            "description": "岗位名称，只读",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "realName": {
             "type": "string"
+          },
+          "roleNames": {
+            "description": "角色名称，只读",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "userId": {
             "type": "string"
@@ -21324,10 +21402,6 @@
       },
       "admin.system.UserProfileUpdateReq": {
         "properties": {
-          "avatar": {
-            "maxLength": 255,
-            "type": "string"
-          },
           "email": {
             "format": "email",
             "maxLength": 128,
@@ -65301,6 +65375,97 @@
         "x-response-type": "SubscriptionRenewRes"
       }
     },
+    "/api/v1/admin/user/avatar/upload": {
+      "post": {
+        "operationId": "UserAvatarUpload",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.UserAvatarUploadReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.UserAvatarUploadRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "上传头像图片",
+        "tags": [
+          "用户"
+        ],
+        "x-permission": "exempt",
+        "x-request-type": "UserAvatarUploadReq",
+        "x-response-type": "UserAvatarUploadRes"
+      }
+    },
     "/api/v1/admin/user/change-password": {
       "post": {
         "operationId": "UserChangePassword",
@@ -67169,6 +67334,96 @@
         "x-permission": "exempt",
         "x-request-type": "UserProfileUpdateReq",
         "x-response-type": "UserProfileUpdateRes"
+      }
+    },
+    "/api/v1/admin/user/profile/avatar": {
+      "post": {
+        "operationId": "UserProfileAvatar",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.UserProfileAvatarReq"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.UserProfileAvatarRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "设置当前用户头像",
+        "tags": [
+          "用户"
+        ],
+        "x-permission": "exempt",
+        "x-request-type": "UserProfileAvatarReq",
+        "x-response-type": "UserProfileAvatarRes"
       }
     },
     "/api/v1/admin/user/reset-password": {

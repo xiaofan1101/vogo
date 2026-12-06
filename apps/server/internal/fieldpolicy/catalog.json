@@ -135,6 +135,7 @@
     "POST /admin/storage-config/test": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/subscription/order/cancel": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/subscription/renew": "dedicated infrastructure or aggregate endpoint",
+    "POST /admin/user/avatar/upload": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/user/change-password": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/user/mfa/disable": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/user/mfa/enable": "dedicated infrastructure or aggregate endpoint",
@@ -142,7 +143,8 @@
     "POST /admin/user/mfa/setup": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/user/notification-preferences": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/user/preferences": "dedicated authority, personal identity, infrastructure or dynamic resource",
-    "POST /admin/user/profile": "dedicated infrastructure or aggregate endpoint"
+    "POST /admin/user/profile": "dedicated infrastructure or aggregate endpoint",
+    "POST /admin/user/profile/avatar": "dedicated infrastructure or aggregate endpoint"
   },
   "filterOwners": {
     "attachment": "system:attachment",
@@ -457,7 +459,7 @@
         "local_login_enabled",
         "identity_source_id",
         "real_name",
-        "avatar",
+        "avatar_attachment_id",
         "email",
         "phone",
         "notification_preferences",
@@ -2486,18 +2488,32 @@
       "code": "system:user",
       "fields": [
         {
-          "allowedModes": ["hidden", "readonly", "editable"],
+          "allowedModes": ["hidden", "readonly"],
           "code": "avatar",
-          "column": "avatar",
+          "column": "",
           "columnPath": [],
-          "defaultMode": "editable",
+          "defaultMode": "readonly",
           "fixedReason": "",
           "group": "business",
           "name": "头像地址",
           "nameEn": "Avatar",
           "output": true,
           "sensitive": false,
-          "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly", "editable"],
+          "code": "avatarAttachmentId",
+          "column": "avatar_attachment_id",
+          "columnPath": [],
+          "defaultMode": "editable",
+          "fixedReason": "",
+          "group": "business",
+          "name": "头像附件",
+          "nameEn": "Avatar attachment id",
+          "output": true,
+          "sensitive": false,
+          "sources": ["system:user.avatar"],
           "writable": true
         },
         {
@@ -31137,6 +31153,7 @@
       "operation": "UserList",
       "outputs": {
         "items[].avatar": "system:user.avatar",
+        "items[].avatarAttachmentId": "system:user.avatarAttachmentId",
         "items[].createdAt": "system:user.createdAt",
         "items[].createdBy": "system:user.createdBy",
         "items[].createdByName": "system:user.createdByName",
@@ -33050,7 +33067,7 @@
     },
     "POST /admin/user/edit": {
       "inputs": {
-        "avatar": "system:user.avatar",
+        "avatarAttachmentId": "system:user.avatarAttachmentId",
         "deptId": "system:user.deptId",
         "deptScopeIds": "system:user.deptScopeIds",
         "email": "system:user.email",

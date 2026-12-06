@@ -18,7 +18,6 @@ type LoginOutput struct {
 	TenantID           string
 	Username           string
 	RealName           string
-	Avatar             string
 	Roles              []string
 	AccessToken        string
 	SessionMaxAge      int // 访问令牌与服务端在线会话共用的有效秒数

@@ -501,6 +501,8 @@ func isPermissionExemptRoute(method, path string) bool {
 		"GET /admin/user/info",
 		"GET /admin/user/profile",
 		"POST /admin/user/profile",
+		"POST /admin/user/profile/avatar",
+		"POST /admin/user/avatar/upload",
 		"GET /admin/user/notification-preferences",
 		"POST /admin/user/notification-preferences",
 		"GET /admin/user/preferences",

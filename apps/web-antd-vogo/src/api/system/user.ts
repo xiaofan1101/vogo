@@ -8,7 +8,10 @@ export namespace UserApi {
     id: string;
     username: string;
     realName: string;
+    /** 头像的签名访问地址，有效期有限，没有头像时为空 */
     avatar: string;
+    /** 头像附件，编辑时原样提交表示不换头像；'0' 表示没有头像 */
+    avatarAttachmentId: string;
     email: string;
     phone: string;
     gender: number;
@@ -55,7 +58,8 @@ export namespace UserApi {
     username: string;
     password?: string;
     realName?: string;
-    avatar?: string;
+    /** 头像附件：'0' 表示没有头像；换头像时先用 uploadUserAvatarApi 上传 */
+    avatarAttachmentId?: string;
     email?: string;
     phone?: string;
     gender?: number;
@@ -74,10 +78,27 @@ export namespace UserApi {
     userId: string;
     username: string;
     realName: string;
-    avatar: string;
     email: string;
     phone: string;
     gender: number;
+    /** 以下只读：所属部门、岗位、角色，最近登录和创建时间 */
+    deptName: string;
+    postNames: string[];
+    roleNames: string[];
+    lastLoginAt?: string;
+    createdAt?: string;
+  }
+  export interface ProfileUpdateParams {
+    realName: string;
+    email: string;
+    phone: string;
+    gender: number;
+  }
+  export interface AvatarUploadResult {
+    attachmentId: string;
+    /** 签名访问地址，在 expiresAt（Unix 秒）之前有效 */
+    url: string;
+    expiresAt: number;
   }
   export interface NotificationPreferences {
     accountSecurity: boolean;
@@ -156,10 +177,22 @@ export async function getCurrentUserProfileApi() {
   return requestClient.get<UserApi.Profile>('/admin/user/profile');
 }
 
-export async function updateCurrentUserProfileApi(
-  data: Omit<UserApi.Profile, 'userId' | 'username'>,
-) {
+export async function updateCurrentUserProfileApi(data: UserApi.ProfileUpdateParams) {
   return requestClient.post('/admin/user/profile', data);
+}
+
+/** 上传头像图片：只保存图片，个人中心再用 setCurrentUserAvatarApi 设置，用户管理在保存账号时引用 */
+export async function uploadUserAvatarApi(file: File) {
+  const formData = new FormData();
+  formData.append('file', file);
+  return requestClient.post<UserApi.AvatarUploadResult>('/admin/user/avatar/upload', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+}
+
+/** 设置当前账号的头像；'0' 表示移除头像 */
+export async function setCurrentUserAvatarApi(avatarAttachmentId: string) {
+  return requestClient.post('/admin/user/profile/avatar', { avatarAttachmentId });
 }
 
 export async function getNotificationPreferencesApi() {

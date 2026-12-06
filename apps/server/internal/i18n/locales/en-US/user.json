@@ -1,6 +1,11 @@
 {
   "user.account_dept_invalid": "The account's department is invalid.",
-  "user.avatar_too_long": "The avatar URL cannot exceed 255 characters.",
+  "user.avatar_attachment_invalid": "The avatar attachment does not exist or has an invalid format.",
+  "user.avatar_content_mismatch": "The avatar file content does not match its image format.",
+  "user.avatar_empty": "The avatar image is empty.",
+  "user.avatar_format_unsupported": "Avatars must be JPG, PNG, or WEBP images.",
+  "user.avatar_required": "Choose an avatar image.",
+  "user.avatar_too_large": "The avatar image cannot exceed 2 MB.",
   "user.beyond_actor_scope": "This account has permissions beyond yours, so you cannot manage it.",
   "user.current_password_required": "Enter your current password.",
   "user.delete_ids_required": "Choose the users to delete.",

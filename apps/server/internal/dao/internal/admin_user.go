@@ -28,7 +28,7 @@ type AdminUserColumns struct {
 	LocalLoginEnabled       string // 本地密码登录开关；目录账号默认关闭，不允许普通资料编辑修改
 	IdentitySourceId        string // 后台账号身份源；0 为本地账号；会员账号不使用该字段
 	RealName                string // 真实姓名
-	Avatar                  string // 头像
+	AvatarAttachmentId      string // 头像附件ID；NULL 表示没有设置头像，接口按附件签名下发访问地址
 	Email                   string // 邮箱
 	Phone                   string // 手机号
 	NotificationPreferences string // 站内消息推送偏好
@@ -70,7 +70,7 @@ var adminUserColumns = AdminUserColumns{
 	LocalLoginEnabled:       "local_login_enabled",
 	IdentitySourceId:        "identity_source_id",
 	RealName:                "real_name",
-	Avatar:                  "avatar",
+	AvatarAttachmentId:      "avatar_attachment_id",
 	Email:                   "email",
 	Phone:                   "phone",
 	NotificationPreferences: "notification_preferences",

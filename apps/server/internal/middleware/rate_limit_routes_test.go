@@ -110,6 +110,7 @@ func TestHighCostAdminRoutesAreClassifiedByCostAndFrequency(t *testing.T) {
 		ratelimit.ClassAdminUpload: {
 			"POST /api/v1/admin/attachment/upload",
 			"POST /api/v1/admin/member/avatar/upload",
+			"POST /api/v1/admin/user/avatar/upload",
 		},
 	} {
 		for _, key := range keys {

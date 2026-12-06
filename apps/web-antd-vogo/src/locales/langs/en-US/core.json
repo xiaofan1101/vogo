@@ -94,8 +94,6 @@
   "profile": {
     "accountSecurity": "Account Security",
     "accountSecurityDescription": "Alerts for password changes and unusual sign-ins",
-    "avatar": "Avatar",
-    "avatarPlaceholder": "Enter the avatar URL",
     "basic": "Basic Settings",
     "confirmPassword": "Confirm Password",
     "confirmPasswordPlaceholder": "Enter the new password again",
@@ -132,8 +130,22 @@
     "title": "Profile",
     "todo": "Tasks",
     "todoDescription": "Notifications when pending task statuses change",
-    "username": "Username",
-    "securityTab": "Account Security"
+    "securityTab": "Account Security",
+    "avatarHint": "Click the avatar to upload a photo",
+    "avatarRemoved": "Avatar removed",
+    "avatarUpdated": "Avatar updated",
+    "basicDescription": "Your name and contact details, as your colleagues see them in the system.",
+    "createdAt": "Joined",
+    "dept": "Department",
+    "emailInvalid": "Enter a valid email address",
+    "lastLogin": "Last sign-in",
+    "lockScreenDescription": "The background shown while the screen is locked, and how long before it locks automatically.",
+    "noticeDescription": "Choose which messages you want to be notified about.",
+    "passwordDescription": "Change your sign-in password. You will need to sign in again afterwards.",
+    "posts": "Positions",
+    "removeAvatar": "Remove avatar",
+    "saveProfile": "Save profile",
+    "securityDescription": "With two-step verification on, you enter a one-time code in addition to your password when signing in."
   },
   "forgetPassword": {
     "title": "Reset password",
@@ -209,5 +221,13 @@
   },
   "list": {
     "separator": ", "
+  },
+  "avatarUpload": {
+    "change": "Change avatar",
+    "cropFailed": "The image could not be cropped. Try another image.",
+    "cropTitle": "Crop avatar",
+    "formats": "JPG, PNG, or WEBP, up to 2 MB. The image is saved as a square after cropping.",
+    "sizeInvalid": "The avatar image cannot exceed 2 MB.",
+    "typeInvalid": "Avatars must be JPG, PNG, or WEBP images."
   }
 }

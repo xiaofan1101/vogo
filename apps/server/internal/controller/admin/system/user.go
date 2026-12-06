@@ -2,6 +2,7 @@ package system
 
 import (
 	"context"
+	"mime/multipart"
 
 	"github.com/gogf/gf/v2/net/ghttp"
 
@@ -110,17 +111,38 @@ func (c *cUser) GetProfile(ctx context.Context, req *v1.UserProfileReq) (*v1.Use
 		UserId:           profile.UserId,
 		Username:         profile.Username,
 		RealName:         profile.RealName,
-		Avatar:           profile.Avatar,
 		Email:            profile.Email,
 		Phone:            profile.Phone,
 		Gender:           profile.Gender,
+		DeptName:         profile.DeptName,
+		PostNames:        profile.PostNames,
+		RoleNames:        profile.RoleNames,
+		LastLoginAt:      profile.LastLoginAt,
+		CreatedAt:        profile.CreatedAt,
 	}, nil
+}
+
+// UploadAvatar 上传头像图片；个人中心和用户管理都先上传，再分别设置或保存。
+func (c *cUser) UploadAvatar(ctx context.Context, req *v1.UserAvatarUploadReq) (*v1.UserAvatarUploadRes, error) {
+	var file *multipart.FileHeader
+	if req.File != nil {
+		file = req.File.FileHeader
+	}
+	output, err := systemservice.User().UploadAvatar(ctx, file)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.UserAvatarUploadRes{AttachmentId: output.AttachmentId, Url: output.URL, ExpiresAt: output.ExpiresAt}, nil
+}
+
+// SetProfileAvatar 设置当前账号的头像。
+func (c *cUser) SetProfileAvatar(ctx context.Context, req *v1.UserProfileAvatarReq) (*v1.UserProfileAvatarRes, error) {
+	return &v1.UserProfileAvatarRes{}, systemservice.User().SetCurrentAvatar(ctx, req.AvatarAttachmentId)
 }
 
 func (c *cUser) UpdateProfile(ctx context.Context, req *v1.UserProfileUpdateReq) (*v1.UserProfileUpdateRes, error) {
 	err := systemservice.User().UpdateCurrentProfile(ctx, model.UpdateCurrentUserProfileInput{
 		RealName: req.RealName,
-		Avatar:   req.Avatar,
 		Email:    req.Email,
 		Phone:    req.Phone,
 		Gender:   req.Gender,

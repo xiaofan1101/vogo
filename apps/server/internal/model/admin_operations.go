@@ -523,11 +523,13 @@ type MenuEditInput struct {
 }
 
 type UserInfoOutput struct {
-	UserId             int64
-	TenantId           string
-	Username           string
-	RealName           string
+	UserId   int64
+	TenantId string
+	Username string
+	RealName string
+	// Avatar 是头像的签名访问地址，AvatarExpiresAt 是它的过期时间（Unix 秒）；没有头像时都为空。
 	Avatar             string
+	AvatarExpiresAt    int64
 	Roles              []string
 	HomePath           string
 	Desc               string
@@ -560,14 +562,16 @@ type UserItem struct {
 	Id               int64
 	Username         string
 	RealName         string
-	Avatar           string
-	Email            string
-	Phone            string
-	Gender           int
-	DeptId           int64
-	DeptName         string
-	PostIds          string
-	RoleIds          []string
+	// Avatar 是头像的签名访问地址；AvatarAttachmentId 是头像附件，编辑时原样提交表示不换头像。
+	Avatar             string
+	AvatarAttachmentId int64
+	Email              string
+	Phone              string
+	Gender             int
+	DeptId             int64
+	DeptName           string
+	PostIds            string
+	RoleIds            []string
 	// RoleNames 是生效的角色（含身份源授予）名称；PostNames 是岗位名称，受岗位字段权限控制。
 	RoleNames []string
 	PostNames []string
@@ -593,23 +597,24 @@ type UserListOutput struct {
 }
 
 type UserEditInput struct {
-	Id           int64
-	Username     string
-	Password     string
-	RealName     string
-	Avatar       string
-	Email        string
-	Phone        string
-	Gender       int
-	DeptId       int64
-	PostIds      string
-	RoleIds      []int64
-	DeptScopeIds []int64
-	ValidFrom    *gtime.Time
-	ValidUntil   *gtime.Time
-	Status       int
-	Sort         int
-	Remark       string
+	Id       int64
+	Username string
+	Password string
+	RealName string
+	// AvatarAttachmentId 是头像附件：0 表示没有头像；换头像时是操作人刚上传的图片。
+	AvatarAttachmentId int64
+	Email              string
+	Phone              string
+	Gender             int
+	DeptId             int64
+	PostIds            string
+	RoleIds            []int64
+	DeptScopeIds       []int64
+	ValidFrom          *gtime.Time
+	ValidUntil         *gtime.Time
+	Status             int
+	Sort               int
+	Remark             string
 }
 
 type OnlineItem struct {

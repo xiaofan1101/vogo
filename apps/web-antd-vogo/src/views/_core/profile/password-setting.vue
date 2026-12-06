@@ -90,7 +90,7 @@ async function handleSubmit(values: Recordable<any>) {
   <a-alert v-if="directoryManaged" type="info" :message="$t('identity.managedPassword')" />
   <ProfilePasswordSetting
     v-else-if="loaded"
-    class="w-1/3"
+    class="w-full max-w-md"
     :form-schema="formSchema"
     @submit="handleSubmit"
   />

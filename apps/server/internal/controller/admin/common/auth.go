@@ -54,7 +54,7 @@ func mapLoginOutput(output *model.LoginOutput) *v1.LoginRes {
 	}
 	return &v1.LoginRes{
 		UserId: output.UserID, TenantId: output.TenantID, Username: output.Username, RealName: output.RealName,
-		Avatar: output.Avatar, Roles: output.Roles, AccessToken: output.AccessToken,
+		Roles: output.Roles, AccessToken: output.AccessToken,
 		MustChangePassword: output.MustChangePassword, PasswordExpired: output.PasswordExpired, MfaSetupRequired: output.MfaSetupRequired, SessionId: output.SessionID,
 	}
 }

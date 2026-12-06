@@ -1,113 +1,140 @@
 <script setup lang="ts">
-import type { Recordable } from '@vben/types';
+import type { UserApi } from '#/api/system/user';
 
-import type { VbenFormSchema } from '#/adapter/form';
+import { computed, reactive, ref, watch } from 'vue';
 
-import { computed, onMounted, ref } from 'vue';
-
-import { ProfileBaseSetting } from '@vben/common-ui';
 import { useUserStore } from '@vben/stores';
 
 import { message } from 'ant-design-vue';
 
 import { getUserInfoApi } from '#/api';
-import { getCurrentUserProfileApi, updateCurrentUserProfileApi } from '#/api/system/user';
+import { updateCurrentUserProfileApi } from '#/api/system/user';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'ProfileBase' });
 
-const profileBaseSettingRef = ref();
-const userStore = useUserStore();
-const directoryManaged = ref(false);
+const props = defineProps<{ profile?: UserApi.Profile }>();
+const emit = defineEmits<{ saved: [] }>();
 
-const formSchema = computed((): VbenFormSchema[] => [
-  {
-    fieldName: 'username',
-    component: 'Input',
-    componentProps: { disabled: true },
-    label: $t('core.profile.username'),
-  },
-  {
-    fieldName: 'realName',
-    component: 'Input',
-    componentProps: {
-      maxlength: 100,
-      disabled: directoryManaged.value,
-      placeholder: $t('core.profile.namePlaceholder'),
-    },
-    label: $t('core.profile.name'),
-  },
-  {
-    fieldName: 'avatar',
-    component: 'Input',
-    componentProps: { maxlength: 500, placeholder: $t('core.profile.avatarPlaceholder') },
-    label: $t('core.profile.avatar'),
-  },
-  {
-    fieldName: 'email',
-    component: 'Input',
-    componentProps: {
-      disabled: directoryManaged.value,
-      placeholder: $t('core.profile.emailPlaceholder'),
-    },
-    label: $t('core.profile.email'),
-  },
-  {
-    fieldName: 'phone',
-    component: 'Input',
-    componentProps: {
-      maxlength: 32,
-      disabled: directoryManaged.value,
-      placeholder: $t('core.profile.phonePlaceholder'),
-    },
-    label: $t('core.profile.phone'),
-  },
-  {
-    fieldName: 'gender',
-    component: 'RadioGroup',
-    componentProps: {
-      options: [
-        { label: $t('core.profile.private'), value: 0 },
-        { label: $t('core.profile.male'), value: 1 },
-        { label: $t('core.profile.female'), value: 2 },
-      ],
-    },
-    label: $t('core.profile.gender'),
-  },
+const userStore = useUserStore();
+const formRef = ref();
+const saving = ref(false);
+const form = reactive<UserApi.ProfileUpdateParams>({
+  email: '',
+  gender: 0,
+  phone: '',
+  realName: '',
+});
+
+/** 身份源同步的账号：姓名和联系方式以目录为准，不能在这里修改。 */
+const directoryManaged = computed(() =>
+  Boolean(props.profile?.identitySourceId && props.profile.identitySourceId !== '0'),
+);
+
+const genderOptions = computed(() => [
+  { label: $t('core.profile.private'), value: 0 },
+  { label: $t('core.profile.male'), value: 1 },
+  { label: $t('core.profile.female'), value: 2 },
 ]);
 
-async function loadProfile() {
-  const profile = await getCurrentUserProfileApi();
-  directoryManaged.value = Boolean(profile.identitySourceId && profile.identitySourceId !== '0');
-  await profileBaseSettingRef.value?.getFormApi().setValues(profile);
-}
+const rules = computed(() => ({
+  email: [{ message: $t('core.profile.emailInvalid'), trigger: 'blur', type: 'email' as const }],
+}));
 
-async function handleSubmit(values: Recordable<any>) {
-  await updateCurrentUserProfileApi({
-    avatar: values.avatar || '',
-    email: values.email || '',
-    gender: values.gender ?? 0,
-    phone: values.phone || '',
-    realName: values.realName || '',
-  });
-  userStore.setUserInfo(await getUserInfoApi());
-  message.success($t('core.profile.profileUpdated'));
-}
+watch(
+  () => props.profile,
+  (profile) => {
+    if (!profile) return;
+    Object.assign(form, {
+      email: profile.email,
+      gender: profile.gender,
+      phone: profile.phone,
+      realName: profile.realName,
+    });
+  },
+  { immediate: true },
+);
 
-onMounted(loadProfile);
+async function handleSubmit() {
+  await formRef.value?.validate();
+  saving.value = true;
+  try {
+    await updateCurrentUserProfileApi({
+      email: form.email.trim(),
+      gender: form.gender,
+      phone: form.phone.trim(),
+      realName: form.realName.trim(),
+    });
+    userStore.setUserInfo(await getUserInfoApi());
+    message.success($t('core.profile.profileUpdated'));
+    emit('saved');
+  } finally {
+    saving.value = false;
+  }
+}
 </script>
 
 <template>
   <a-alert
     v-if="directoryManaged"
-    class="mb-4"
+    class="mb-5"
+    show-icon
     type="info"
     :message="$t('identity.managedProfile')"
   />
-  <ProfileBaseSetting
-    ref="profileBaseSettingRef"
-    class="w-full max-w-xl"
-    :form-schema="formSchema"
-    @submit="handleSubmit"
-  />
+  <a-form
+    ref="formRef"
+    class="profile-base-form"
+    layout="vertical"
+    :model="form"
+    :rules="rules"
+    @finish="handleSubmit"
+  >
+    <a-row :gutter="24">
+      <a-col :xs="24" :xl="12">
+        <a-form-item :label="$t('core.profile.name')" name="realName">
+          <a-input
+            v-model:value="form.realName"
+            :disabled="directoryManaged"
+            :maxlength="64"
+            :placeholder="$t('core.profile.namePlaceholder')"
+          />
+        </a-form-item>
+      </a-col>
+      <a-col :xs="24" :xl="12">
+        <a-form-item :label="$t('core.profile.gender')" name="gender">
+          <a-radio-group v-model:value="form.gender" :options="genderOptions" />
+        </a-form-item>
+      </a-col>
+      <a-col :xs="24" :xl="12">
+        <a-form-item :label="$t('core.profile.email')" name="email">
+          <a-input
+            v-model:value="form.email"
+            :disabled="directoryManaged"
+            :maxlength="128"
+            :placeholder="$t('core.profile.emailPlaceholder')"
+          />
+        </a-form-item>
+      </a-col>
+      <a-col :xs="24" :xl="12">
+        <a-form-item :label="$t('core.profile.phone')" name="phone">
+          <a-input
+            v-model:value="form.phone"
+            :disabled="directoryManaged"
+            :maxlength="20"
+            :placeholder="$t('core.profile.phonePlaceholder')"
+          />
+        </a-form-item>
+      </a-col>
+    </a-row>
+    <a-button html-type="submit" type="primary" :loading="saving">
+      {{ $t('core.profile.saveProfile') }}
+    </a-button>
+  </a-form>
 </template>
+
+<style scoped>
+.profile-base-form {
+  max-width: 880px;
+}
+</style>

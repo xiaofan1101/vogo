@@ -18,7 +18,7 @@ type AdminUser struct {
 	LocalLoginEnabled       bool        `json:"local_login_enabled"      orm:"local_login_enabled"      description:"本地密码登录开关；目录账号默认关闭，不允许普通资料编辑修改"`
 	IdentitySourceId        int64       `json:"identity_source_id"       orm:"identity_source_id"       description:"后台账号身份源；0 为本地账号；会员账号不使用该字段"`
 	RealName                string      `json:"real_name"                orm:"real_name"                description:"真实姓名"`
-	Avatar                  string      `json:"avatar"                   orm:"avatar"                   description:"头像"`
+	AvatarAttachmentId      int64       `json:"avatar_attachment_id"     orm:"avatar_attachment_id"     description:"头像附件ID；NULL 表示没有设置头像，接口按附件签名下发访问地址"`
 	Email                   string      `json:"email"                    orm:"email"                    description:"邮箱"`
 	Phone                   string      `json:"phone"                    orm:"phone"                    description:"手机号"`
 	NotificationPreferences *gjson.Json `json:"notification_preferences" orm:"notification_preferences" description:"站内消息推送偏好"`

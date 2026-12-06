@@ -23,6 +23,7 @@ var uploadRoutes = map[string]bool{
 	"POST /admin/gallery/create":       true,
 	"POST /admin/user/import":          true,
 	"POST /admin/member/avatar/upload": true,
+	"POST /admin/user/avatar/upload":   true,
 	"POST /admin/member/import":        true,
 }
 

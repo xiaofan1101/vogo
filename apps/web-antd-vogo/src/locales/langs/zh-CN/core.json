@@ -94,8 +94,6 @@
   "profile": {
     "accountSecurity": "账户安全",
     "accountSecurityDescription": "密码修改、登录异常等账户安全消息提醒",
-    "avatar": "头像",
-    "avatarPlaceholder": "请输入头像地址",
     "basic": "基本设置",
     "confirmPassword": "确认密码",
     "confirmPasswordPlaceholder": "请再次输入新密码",
@@ -132,8 +130,22 @@
     "title": "个人中心",
     "todo": "待办任务",
     "todoDescription": "待处理任务状态变更提醒",
-    "username": "用户名",
-    "securityTab": "账号安全"
+    "securityTab": "账号安全",
+    "avatarHint": "点击头像上传照片",
+    "avatarRemoved": "头像已移除",
+    "avatarUpdated": "头像已更新",
+    "basicDescription": "你的姓名和联系方式，同事在系统里看到的就是这些信息。",
+    "createdAt": "加入时间",
+    "dept": "部门",
+    "emailInvalid": "邮箱格式不正确",
+    "lastLogin": "上次登录",
+    "lockScreenDescription": "锁屏时显示的背景，以及无操作多久后自动锁屏。",
+    "noticeDescription": "选择哪些消息需要提醒你。",
+    "passwordDescription": "修改登录密码，修改后需要重新登录。",
+    "posts": "岗位",
+    "removeAvatar": "移除头像",
+    "saveProfile": "保存资料",
+    "securityDescription": "开启二次验证后，登录时除了密码还要输入动态验证码。"
   },
   "forgetPassword": {
     "title": "找回密码",
@@ -209,5 +221,13 @@
   },
   "list": {
     "separator": "、"
+  },
+  "avatarUpload": {
+    "change": "更换头像",
+    "cropFailed": "图片裁剪失败，请换一张图片再试",
+    "cropTitle": "裁剪头像",
+    "formats": "支持 JPG、PNG、WEBP 格式，不超过 2MB，裁剪后保存为正方形。",
+    "sizeInvalid": "头像图片不能超过 2MB",
+    "typeInvalid": "头像仅支持 JPG、PNG、WEBP 格式"
   }
 }

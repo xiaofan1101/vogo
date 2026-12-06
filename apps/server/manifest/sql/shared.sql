@@ -196,7 +196,7 @@ CREATE TABLE shared.admin_user (
     local_login_enabled boolean NOT NULL DEFAULT true,
     identity_source_id bigint NOT NULL DEFAULT 0,
     real_name character varying(64) DEFAULT ''::character varying,
-    avatar character varying(255) DEFAULT ''::character varying,
+    avatar_attachment_id bigint,
     email character varying(128) DEFAULT ''::character varying,
     phone character varying(20) DEFAULT ''::character varying,
     notification_preferences jsonb DEFAULT '{"systemMessage": true, "announcement": true}'::jsonb NOT NULL,
@@ -233,7 +233,8 @@ CREATE TABLE shared.admin_user (
     CONSTRAINT chk_admin_user_mfa_enabled CHECK (mfa_enabled_at IS NULL OR mfa_secret IS NOT NULL),
     CONSTRAINT chk_admin_user_mfa_last_used_step CHECK (mfa_last_used_step >= 0),
     CONSTRAINT chk_admin_user_mfa_recovery_codes CHECK (jsonb_typeof(mfa_recovery_codes) = 'array'),
-    CONSTRAINT chk_admin_user_password_history CHECK (jsonb_typeof(password_history) = 'array')
+    CONSTRAINT chk_admin_user_password_history CHECK (jsonb_typeof(password_history) = 'array'),
+    CONSTRAINT chk_admin_user_avatar CHECK (avatar_attachment_id IS NULL OR avatar_attachment_id > 0)
 );
 -- shared.auth_session_version
 CREATE TABLE shared.auth_session_version (
@@ -2109,7 +2110,7 @@ COMMENT ON TABLE shared.admin_user IS '用户表';
 COMMENT ON COLUMN shared.admin_user.username IS '用户名';
 COMMENT ON COLUMN shared.admin_user.password IS '密码';
 COMMENT ON COLUMN shared.admin_user.real_name IS '真实姓名';
-COMMENT ON COLUMN shared.admin_user.avatar IS '头像';
+COMMENT ON COLUMN shared.admin_user.avatar_attachment_id IS '头像附件ID；NULL 表示没有设置头像，接口按附件签名下发访问地址';
 COMMENT ON COLUMN shared.admin_user.email IS '邮箱';
 COMMENT ON COLUMN shared.admin_user.phone IS '手机号';
 COMMENT ON COLUMN shared.admin_user.notification_preferences IS '站内消息推送偏好';
@@ -2847,9 +2848,9 @@ SELECT id + 1000000, tenant_id, 2, menu_id, created_at
 FROM shared.admin_role_menu
 WHERE tenant_id = 'default' AND role_id = 1;
 -- seed: shared.admin_user
-INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, avatar, email, phone, notification_preferences, gender, dept_id, post_ids, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at, must_change_password)
+INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, email, phone, notification_preferences, gender, dept_id, post_ids, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at, must_change_password)
 VALUES
-  (1, 'default', 'admin', '$2a$10$Tj1PGFFcD5uYjHV2K58BsOSYqXuE9pRUGr6su28VfQAlWVMvkuhHC', 'Admin', '', '', '', '{"systemMessage": true, "announcement": true}', 0, 1, '', 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL, TRUE);
+  (1, 'default', 'admin', '$2a$10$Tj1PGFFcD5uYjHV2K58BsOSYqXuE9pRUGr6su28VfQAlWVMvkuhHC', 'Admin', '', '', '{"systemMessage": true, "announcement": true}', 0, 1, '', 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL, TRUE);
 -- seed: shared.admin_user_role
 INSERT INTO shared.admin_user_role (id, tenant_id, user_id, role_id, created_at)
 VALUES

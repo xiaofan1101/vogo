@@ -313,6 +313,8 @@ var (
 							group.Bind(admin.User.GetNotificationPreferences)
 							group.Bind(admin.User.UpdateNotificationPreferences)
 							group.Bind(admin.User.GetPreferences)
+							group.Bind(admin.User.UploadAvatar)
+							group.Bind(admin.User.SetProfileAvatar)
 							group.Bind(admin.User.SavePreferences)
 						})
 

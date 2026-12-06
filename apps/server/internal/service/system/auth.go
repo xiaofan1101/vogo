@@ -56,7 +56,6 @@ type adminLoginAccount struct {
 	Username           string      `json:"username"`
 	Password           string      `json:"password"`
 	RealName           string      `json:"real_name"`
-	Avatar             string      `json:"avatar"`
 	Status             int         `json:"status"`
 	TenantId           string      `json:"tenant_id"`
 	MustChangePassword bool        `json:"must_change_password"`
@@ -71,7 +70,7 @@ type adminLoginAccount struct {
 }
 
 // adminLoginAccountFields 是 adminLoginAccount 对应的列。
-const adminLoginAccountFields = "id, username, password, real_name, avatar, status, tenant_id, local_login_enabled, identity_source_id, must_change_password, valid_from, valid_until, locked_until, login_failure_reset_at, mfa_enabled_at, password_changed_at"
+const adminLoginAccountFields = "id, username, password, real_name, status, tenant_id, local_login_enabled, identity_source_id, must_change_password, valid_from, valid_until, locked_until, login_failure_reset_at, mfa_enabled_at, password_changed_at"
 
 // Login 用户登录
 func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.LoginOutput, err error) {
@@ -245,7 +244,6 @@ func (s *sAuth) issueAdminLoginTx(ctx context.Context, tx gdb.TX, user adminLogi
 		TenantID:           user.TenantId,
 		Username:           user.Username,
 		RealName:           user.RealName,
-		Avatar:             user.Avatar,
 		Roles:              roleCodes,
 		AccessToken:        accessToken,
 		SessionMaxAge:      sessionMaxAge,

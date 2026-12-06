@@ -125,6 +125,7 @@ func TestExternalSideEffectAPIsDeclareServiceTransactions(t *testing.T) {
 		{"POST /admin/member/reset-password", memberAPI.TenantMemberResetPasswordReq{}},
 		{"POST /admin/member/import", memberAPI.TenantMemberCSVImportReq{}},
 		{"POST /admin/member/avatar/upload", memberAPI.TenantMemberAvatarUploadReq{}},
+		{"POST /admin/user/avatar/upload", systemAPI.UserAvatarUploadReq{}},
 		{"POST /admin/attachment/upload", commonAPI.AttachmentUploadReq{}},
 		{"POST /admin/agent-manager/configurations/package", agentmanagerAPI.ConfigurationPackageReq{}},
 		{"GET /admin/agent-manager/configurations/package-readiness", agentmanagerAPI.ConfigurationPackageReadinessReq{}},

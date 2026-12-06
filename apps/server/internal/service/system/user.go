@@ -41,18 +41,38 @@ func User() *sUser {
 	return userService
 }
 
+// GetCurrentProfile 返回个人中心显示的当前账号资料，含所属部门、岗位、角色和登录时间。
 func (s *sUser) GetCurrentProfile(ctx context.Context) (*model.CurrentUserProfile, error) {
-	profile := &model.CurrentUserProfile{}
-	if err := dao.AdminUser.Ctx(ctx).
-		Fields("id AS user_id, username, real_name, avatar, email, phone, gender, identity_source_id").
-		Where(do.AdminUser{Id: bizctx.UserID(ctx), TenantId: bizctx.TenantIDOrDefault(ctx)}).
-		Scan(profile); err != nil && !dbmodel.IsNoRows(err) {
+	tenantId := bizctx.TenantIDOrDefault(ctx)
+	var row struct {
+		model.CurrentUserProfile
+		PostIds string `json:"post_ids"`
+	}
+	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := dao.AdminUser.Ctx(ctx).TX(tx).As("u").
+			LeftJoin("admin_dept d", "d.id = u.dept_id AND d.tenant_id = u.tenant_id AND d.deleted_at IS NULL").
+			Fields("u.id AS user_id, u.username, u.real_name, u.email, u.phone, u.gender, u.identity_source_id, "+
+				"u.post_ids, u.last_login_at, u.created_at, COALESCE(d.name, '') AS dept_name").
+			Where("u.id", bizctx.UserID(ctx)).Where("u.tenant_id", tenantId).
+			Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+			return err
+		}
+		if row.UserId == 0 {
+			return inputerror.New(consts.CodeUserNotFound, "user.not_found")
+		}
+		// 角色、岗位名称与用户管理列表同一种取法；本人看自己的资料，不受字段权限限制。
+		names := []model.UserItem{{Id: row.UserId, PostIds: row.PostIds}}
+		if err := fillUserRoleAndPostNamesTx(ctx, tx, tenantId, names, true); err != nil {
+			return err
+		}
+		row.RoleNames, row.PostNames = names[0].RoleNames, names[0].PostNames
+		return nil
+	})
+	if err != nil {
 		return nil, err
 	}
-	if profile.UserId == 0 {
-		return nil, inputerror.New(consts.CodeUserNotFound, "user.not_found")
-	}
-	return profile, nil
+	profile := row.CurrentUserProfile
+	return &profile, nil
 }
 
 func (s *sUser) UpdateCurrentProfile(ctx context.Context, input model.UpdateCurrentUserProfileInput) error {
@@ -67,7 +87,6 @@ func (s *sUser) UpdateCurrentProfile(ctx context.Context, input model.UpdateCurr
 			Where(do.AdminUser{Id: bizctx.UserID(ctx), TenantId: bizctx.TenantIDOrDefault(ctx)}).
 			Data(do.AdminUser{
 				RealName:  strings.TrimSpace(input.RealName),
-				Avatar:    strings.TrimSpace(input.Avatar),
 				Email:     strings.TrimSpace(input.Email),
 				Phone:     strings.TrimSpace(input.Phone),
 				Gender:    input.Gender,
@@ -123,7 +142,7 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *model.UserI
 		Id                 int64       `json:"id"`
 		Username           string      `json:"username"`
 		RealName           string      `json:"real_name"`
-		Avatar             string      `json:"avatar"`
+		AvatarAttachmentId int64       `json:"avatar_attachment_id"`
 		MustChangePassword bool        `json:"must_change_password"`
 		IdentitySourceId   int64       `json:"identity_source_id"`
 		LocalLoginEnabled  bool        `json:"local_login_enabled"`
@@ -132,7 +151,7 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *model.UserI
 	}
 
 	err = dao.AdminUser.Ctx(ctx).
-		Fields("id, username, real_name, avatar, must_change_password, identity_source_id, local_login_enabled, mfa_enabled_at, password_changed_at").
+		Fields("id, username, real_name, COALESCE(avatar_attachment_id, 0) AS avatar_attachment_id, must_change_password, identity_source_id, local_login_enabled, mfa_enabled_at, password_changed_at").
 		Where(do.AdminUser{Id: userId, TenantId: tenantId}).
 		Scan(&user)
 	if err != nil && !dbmodel.IsNoRows(err) {
@@ -161,6 +180,7 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *model.UserI
 		}
 	}
 
+	avatar, avatarExpiresAt := signUserAvatar(ctx, tenantId, user.AvatarAttachmentId)
 	passwordExpired := AdminPasswordExpired(user.PasswordChangedAt, user.LocalLoginEnabled, user.IdentitySourceId,
 		systemconfig.Config().RuntimeIntForTenant(ctx, tenantId, systemconfig.PasswordMaxAgeDaysKey, 0), time.Now())
 	return &model.UserInfoOutput{
@@ -168,7 +188,8 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *model.UserI
 		TenantId:           tenantId,
 		Username:           user.Username,
 		RealName:           user.RealName,
-		Avatar:             user.Avatar,
+		Avatar:             avatar,
+		AvatarExpiresAt:    avatarExpiresAt,
 		Roles:              roleCodes,
 		HomePath:           systemconfig.Config().RuntimeString(ctx, "tenant.defaultHomePath", "/analytics"),
 		Desc:               "",
@@ -270,29 +291,29 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 	offset := (req.Page - 1) * req.PageSize
 	type userRow struct {
 		model.AuditInfo
-		Id               int64       `json:"id"`
-		Username         string      `json:"username"`
-		RealName         string      `json:"real_name"`
-		Avatar           string      `json:"avatar"`
-		Email            string      `json:"email"`
-		Phone            string      `json:"phone"`
-		Gender           int         `json:"gender"`
-		IdentitySourceId int64       `json:"identity_source_id"`
-		DeptId           int64       `json:"dept_id"`
-		DeptName         string      `json:"dept_name"`
-		PostIds          string      `json:"post_ids"`
-		ValidFrom        *gtime.Time `json:"valid_from"`
-		ValidUntil       *gtime.Time `json:"valid_until"`
-		LockedUntil      *gtime.Time `json:"locked_until"`
-		MfaEnabled       bool        `json:"mfa_enabled"`
-		LastLoginAt      *gtime.Time `json:"last_login_at"`
-		Status           int         `json:"status"`
-		Sort             int         `json:"sort"`
-		Remark           string      `json:"remark"`
+		Id                 int64       `json:"id"`
+		Username           string      `json:"username"`
+		RealName           string      `json:"real_name"`
+		AvatarAttachmentId int64       `json:"avatar_attachment_id"`
+		Email              string      `json:"email"`
+		Phone              string      `json:"phone"`
+		Gender             int         `json:"gender"`
+		IdentitySourceId   int64       `json:"identity_source_id"`
+		DeptId             int64       `json:"dept_id"`
+		DeptName           string      `json:"dept_name"`
+		PostIds            string      `json:"post_ids"`
+		ValidFrom          *gtime.Time `json:"valid_from"`
+		ValidUntil         *gtime.Time `json:"valid_until"`
+		LockedUntil        *gtime.Time `json:"locked_until"`
+		MfaEnabled         bool        `json:"mfa_enabled"`
+		LastLoginAt        *gtime.Time `json:"last_login_at"`
+		Status             int         `json:"status"`
+		Sort               int         `json:"sort"`
+		Remark             string      `json:"remark"`
 	}
 	var items []userRow
 	if err := buildModel().
-		Fields("u.id, u.username, u.real_name, u.avatar, u.email, u.phone, u.gender, u.identity_source_id, u.dept_id, u.post_ids, u.valid_from, u.valid_until, u.locked_until, u.last_login_at, u.status, u.sort, u.remark, u.created_by, u.updated_by, u.created_at, u.updated_at, COALESCE(d.name, '') as dept_name, u.mfa_enabled_at IS NOT NULL AS mfa_enabled").
+		Fields("u.id, u.username, u.real_name, COALESCE(u.avatar_attachment_id, 0) AS avatar_attachment_id, u.email, u.phone, u.gender, u.identity_source_id, u.dept_id, u.post_ids, u.valid_from, u.valid_until, u.locked_until, u.last_login_at, u.status, u.sort, u.remark, u.created_by, u.updated_by, u.created_at, u.updated_at, COALESCE(d.name, '') as dept_name, u.mfa_enabled_at IS NOT NULL AS mfa_enabled").
 		Order("u.sort ASC, u.id ASC").
 		Limit(offset, req.PageSize).
 		Scan(&items); err != nil {
@@ -343,7 +364,7 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 			IdentitySourceId:         item.IdentitySourceId,
 			Username:                 item.Username,
 			RealName:                 item.RealName,
-			Avatar:                   item.Avatar,
+			AvatarAttachmentId:       item.AvatarAttachmentId,
 			Email:                    item.Email,
 			Phone:                    item.Phone,
 			Gender:                   item.Gender,
@@ -373,6 +394,7 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 	if err := fillUserRoleAndPostNamesTx(ctx, tx, tenantId, result, fieldPermissions.CanView("system:user", "postIds")); err != nil {
 		return nil, err
 	}
+	signUserAvatars(ctx, tenantId, result)
 
 	return &model.UserListOutput{SearchableFields: userSearchableFields(fieldPermissions), Items: result, Total: total}, nil
 }
@@ -669,24 +691,28 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 				return err
 			}
 			var currentAccess struct {
-				DeptId     int64       `json:"dept_id"`
-				Id         int64       `json:"id"`
-				Username   string      `json:"username"`
-				RealName   string      `json:"real_name"`
-				Email      string      `json:"email"`
-				Phone      string      `json:"phone"`
-				Status     int         `json:"status"`
-				ValidFrom  *gtime.Time `json:"valid_from"`
-				ValidUntil *gtime.Time `json:"valid_until"`
+				DeptId             int64       `json:"dept_id"`
+				Id                 int64       `json:"id"`
+				AvatarAttachmentId int64       `json:"avatar_attachment_id"`
+				Username           string      `json:"username"`
+				RealName           string      `json:"real_name"`
+				Email              string      `json:"email"`
+				Phone              string      `json:"phone"`
+				Status             int         `json:"status"`
+				ValidFrom          *gtime.Time `json:"valid_from"`
+				ValidUntil         *gtime.Time `json:"valid_until"`
 			}
 			if err := dao.AdminUser.Ctx(ctx).TX(tx).
-				Fields("id, dept_id, username, real_name, email, phone, status, valid_from, valid_until").
+				Fields("id, dept_id, COALESCE(avatar_attachment_id, 0) AS avatar_attachment_id, username, real_name, email, phone, status, valid_from, valid_until").
 				Where(do.AdminUser{Id: req.Id, TenantId: tenantId}).
 				Scan(&currentAccess); err != nil && !dbmodel.IsNoRows(err) {
 				return err
 			}
 			if currentAccess.Id == 0 {
 				return inputerror.New(consts.CodeUserNotFound, "user.not_found")
+			}
+			if err := validateUserAvatarAttachmentTx(ctx, tx, tenantId, req.AvatarAttachmentId, userId, currentAccess.AvatarAttachmentId); err != nil {
+				return err
 			}
 			// 缩短有效期会把自己锁在外面，延长等于给自己续期，自己的有效期只能由别人修改。
 			if req.Id == userId && (!sameOptionalGTime(currentAccess.ValidFrom, req.ValidFrom) || !sameOptionalGTime(currentAccess.ValidUntil, req.ValidUntil)) {
@@ -769,18 +795,18 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			if _, err = dao.AdminUser.Ctx(ctx).TX(tx).
 				Where(do.AdminUser{Id: req.Id, TenantId: tenantId}).
 				Data(do.AdminUser{
-					Username:  req.Username,
-					RealName:  req.RealName,
-					Avatar:    req.Avatar,
-					Email:     req.Email,
-					Phone:     req.Phone,
-					Gender:    req.Gender,
-					DeptId:    req.DeptId,
-					PostIds:   req.PostIds,
-					Status:    req.Status,
-					Sort:      req.Sort,
-					Remark:    req.Remark,
-					UpdatedBy: userId,
+					Username:           req.Username,
+					RealName:           req.RealName,
+					AvatarAttachmentId: userAvatarAttachmentValue(req.AvatarAttachmentId),
+					Email:              req.Email,
+					Phone:              req.Phone,
+					Gender:             req.Gender,
+					DeptId:             req.DeptId,
+					PostIds:            req.PostIds,
+					Status:             req.Status,
+					Sort:               req.Sort,
+					Remark:             req.Remark,
+					UpdatedBy:          userId,
 				}).
 				Update(); err != nil {
 				return err
@@ -813,6 +839,9 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			if err := EnsureUserQuotaAvailableTx(ctx, tx, tenantId, 1); err != nil {
 				return err
 			}
+			if err := validateUserAvatarAttachmentTx(ctx, tx, tenantId, req.AvatarAttachmentId, userId, 0); err != nil {
+				return err
+			}
 
 			targetUserId = utility.GenID()
 			mustChangePassword := systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, tenantId, "security.password.forceChangeOnReset", false)
@@ -822,7 +851,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 				Username:           req.Username,
 				Password:           passwordHash,
 				RealName:           req.RealName,
-				Avatar:             req.Avatar,
+				AvatarAttachmentId: newUserAvatarAttachmentId(req.AvatarAttachmentId),
 				Email:              req.Email,
 				Phone:              req.Phone,
 				Gender:             req.Gender,

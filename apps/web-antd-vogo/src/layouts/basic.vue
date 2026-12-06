@@ -26,6 +26,7 @@ import { useAuthStore } from '#/store';
 import LoginForm from '#/views/_core/authentication/login.vue';
 
 import { autoLockMinutes, useAutoLock } from './auto-lock';
+import { useAvatarRefresh } from './avatar-refresh';
 import { useLockScreenBackground } from './lock-screen-background';
 
 defineOptions({ name: 'BasicLayout' });
@@ -38,6 +39,7 @@ const authStore = useAuthStore();
 const accessStore = useAccessStore();
 const { destroyWatermark, updateWatermark } = useWatermark();
 const lockScreenBackground = useLockScreenBackground(() => accessStore.isLockScreen);
+useAvatarRefresh();
 useAutoLock({
   // 关闭了锁屏功能时不自动锁屏。
   minutes: computed(() => (preferences.widget.lockScreen ? autoLockMinutes.value : 0)),

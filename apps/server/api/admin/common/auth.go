@@ -19,7 +19,6 @@ type LoginRes struct {
 	TenantId           string   `json:"tenantId"`
 	Username           string   `json:"username"`
 	RealName           string   `json:"realName"`
-	Avatar             string   `json:"avatar"`
 	Roles              []string `json:"roles"`
 	AccessToken        string   `json:"accessToken"`
 	MustChangePassword bool     `json:"mustChangePassword"`

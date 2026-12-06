@@ -1,6 +1,11 @@
 {
   "user.account_dept_invalid": "所属部门无效",
-  "user.avatar_too_long": "头像地址不能超过255个字符",
+  "user.avatar_attachment_invalid": "头像附件不存在或格式无效",
+  "user.avatar_content_mismatch": "头像文件内容与图片格式不匹配",
+  "user.avatar_empty": "头像图片不能为空",
+  "user.avatar_format_unsupported": "头像仅支持 JPG、PNG、WEBP 格式",
+  "user.avatar_required": "请选择头像图片",
+  "user.avatar_too_large": "头像图片不能超过 2MB",
   "user.beyond_actor_scope": "该账号的权限超出你的权限范围，不能管理",
   "user.current_password_required": "请输入当前密码",
   "user.delete_ids_required": "请选择要删除的用户",

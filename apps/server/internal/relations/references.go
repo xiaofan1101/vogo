@@ -46,8 +46,9 @@ var TenantRestoreReferenceColumns = map[string]map[string]string{
 	"open_api_token":            {"role_id": "admin_role", "config_app_id": "config_app", "config_environment_id": "config_environment", "job_id": "job_definition"},
 	"sys_dict_data":             {"delete_parent_id": "sys_dict_type"},
 	"admin_user": {
-		"identity_source_id": "admin_identity_source",
-		"dept_id":            "admin_dept",
+		"identity_source_id":   "admin_identity_source",
+		"dept_id":              "admin_dept",
+		"avatar_attachment_id": "sys_attachment",
 	},
 	"admin_user_role": {
 		"role_id": "admin_role",

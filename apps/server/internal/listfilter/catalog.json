@@ -4,10 +4,6 @@
     "audit": true,
     "fields": [
       {
-        "key": "avatar",
-        "kind": "text"
-      },
-      {
         "key": "remark",
         "kind": "text"
       },

@@ -39,7 +39,7 @@ const directoryManaged = computed(() =>
 );
 const validityMode = ref<ValidityMode>('permanent');
 const formState = ref<UserApi.EditParams>({
-  avatar: '',
+  avatarAttachmentId: '0',
   deptId: undefined,
   deptScopeIds: [],
   email: '',
@@ -136,7 +136,8 @@ function resetForm() {
     props.record?.validFrom || props.record?.validUntil ? 'limited' : 'permanent';
   formState.value = props.record
     ? {
-        avatar: props.record.avatar,
+        // 用户管理不换头像，原样带回；头像由本人在个人中心设置。
+        avatarAttachmentId: props.record.avatarAttachmentId || '0',
         // The API returns "0" for users without a department; leave the picker empty instead.
         deptId:
           props.record.deptId && props.record.deptId !== '0' ? props.record.deptId : undefined,
@@ -156,7 +157,7 @@ function resetForm() {
         validUntil: props.record.validUntil,
       }
     : {
-        avatar: '',
+        avatarAttachmentId: '0',
         deptId: undefined,
         deptScopeIds: [],
         email: '',

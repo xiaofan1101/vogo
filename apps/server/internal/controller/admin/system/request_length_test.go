@@ -29,12 +29,10 @@ func TestRequestLengthsMatchTheDatabaseColumns(t *testing.T) {
 	for name, req := range map[string]any{
 		"user username":     &v1.UserEditReq{Status: 1, Username: long(65)},
 		"user real name":    &v1.UserEditReq{Status: 1, Username: "a", RealName: long(65)},
-		"user avatar":       &v1.UserEditReq{Status: 1, Username: "a", Avatar: long(256)},
 		"user email":        &v1.UserEditReq{Status: 1, Username: "a", Email: long(117) + "@example.com"},
 		"user phone":        &v1.UserEditReq{Status: 1, Username: "a", Phone: strings.Repeat("1", 21)},
 		"user posts":        &v1.UserEditReq{Status: 1, Username: "a", PostIds: long(256)},
 		"profile real name": &v1.UserProfileUpdateReq{RealName: long(65)},
-		"profile avatar":    &v1.UserProfileUpdateReq{Avatar: long(256)},
 		"profile phone":     &v1.UserProfileUpdateReq{Phone: strings.Repeat("1", 21)},
 		"role name":         &v1.RolePermissionSaveReq{RoleProfile: v1.RoleProfile{Name: long(65), Code: "a", DataScope: 3, Status: 1}},
 		"role code":         &v1.RolePermissionSaveReq{RoleProfile: v1.RoleProfile{Name: "a", Code: long(65), DataScope: 3, Status: 1}},

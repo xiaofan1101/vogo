@@ -15,5 +15,10 @@
     "types": ["vite/client"],
     "useDefineForClassFields": true
   },
-  "include": ["src/**/*.ts", "src/**/*.vue", "../../packages/utils/src/safe-markdown.ts"]
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.vue",
+    "../../packages/utils/src/safe-markdown.ts",
+    "../../packages/utils/src/selectable-labels.ts"
+  ]
 }

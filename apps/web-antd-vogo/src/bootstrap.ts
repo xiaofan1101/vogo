@@ -6,6 +6,7 @@ import { preferences } from '@vben/preferences';
 import { initStores } from '@vben/stores';
 import '@vben/styles';
 import '@vben/styles/antd';
+import { setupSelectableLabels } from '@vben/utils';
 
 import { useTitle } from '@vueuse/core';
 import Antd from 'ant-design-vue';
@@ -20,7 +21,6 @@ import { setupAccountTimezone } from './composables/account-timezone';
 import { router } from './router';
 import { createMenuTitleSource } from './router/menu-titles';
 import { syncAccessAcrossTabs } from './store/cross-tab-session';
-import { setupSelectableLabels } from './utils/selectable-labels';
 
 async function bootstrap(namespace: string) {
   // 初始化组件适配器

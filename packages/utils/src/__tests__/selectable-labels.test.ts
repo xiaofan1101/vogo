@@ -17,6 +17,20 @@ function selectTextOf(element: Element) {
   selection.addRange(range);
 }
 
+/** 浏览器双击中文时只选中一个词，例如「入口」。 */
+function selectWord(text: Node, start: number, end: number) {
+  const range = document.createRange();
+  range.setStart(text, start);
+  range.setEnd(text, end);
+  const selection = window.getSelection()!;
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
+function doubleClick(element: Element) {
+  element.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+}
+
 function click(element: Element) {
   const event = new MouseEvent('click', { bubbles: true, cancelable: true });
   element.dispatchEvent(event);
@@ -74,6 +88,58 @@ describe('selectable form labels', () => {
     expect(window.getSelection()?.toString()).toBe('二次验证动态码');
   });
 
+  it('keeps the selection in a label that wraps its input, as the member portal writes them', () => {
+    render('<label>昵称<input /></label>');
+    const label = document.querySelector('label')!;
+    selectTextOf(label);
+
+    expect(click(label).defaultPrevented).toBe(true);
+  });
+
+  it('selects the whole name on double click in a label that wraps its input', () => {
+    render('<label>昵称<input /></label>');
+    const label = document.querySelector('label')!;
+    selectWord(label.firstChild!, 0, 1);
+
+    doubleClick(label);
+
+    expect(window.getSelection()?.toString()).toBe('昵称');
+  });
+
+  it('selects the whole name on double click in a label that is not linked to an input', () => {
+    render('<label>显示后台入口<span>默认值</span></label>');
+    const label = document.querySelector('label')!;
+    selectWord(label.firstChild!, 4, 6);
+
+    doubleClick(label);
+
+    expect(window.getSelection()?.toString()).toBe('显示后台入口');
+  });
+
+  it('leaves clicks inside the wrapped input alone', () => {
+    render('<label>昵称<input /></label>');
+    selectTextOf(document.querySelector('label')!);
+
+    expect(click(document.querySelector('input')!).defaultPrevented).toBe(false);
+  });
+
+  it('keeps label components from blocking the double-click selection', () => {
+    render('<label for="code">旧密码</label><input id="code" />');
+    const label = document.querySelector('label')!;
+    // reka-ui 的 Label（Vben 表单的名称）在双击的第二次按下时取消默认行为，浏览器就不会选中文字。
+    label.addEventListener('mousedown', (event) => {
+      if (event.detail > 1) event.preventDefault();
+    });
+
+    const secondPress = new MouseEvent('mousedown', { bubbles: true, cancelable: true, detail: 2 });
+    label.dispatchEvent(secondPress);
+    const firstPress = new MouseEvent('mousedown', { bubbles: true, cancelable: true, detail: 1 });
+    label.dispatchEvent(firstPress);
+
+    expect(secondPress.defaultPrevented).toBe(false);
+    expect(firstPress.defaultPrevented).toBe(false);
+  });
+
   it('still focuses the input on a plain click without a selection', () => {
     render('<label for="code">二次验证动态码</label><input id="code" />');
 
@@ -81,9 +147,11 @@ describe('selectable form labels', () => {
   });
 
   it('leaves checkbox labels alone so a click still toggles them', () => {
-    render('<label><input type="checkbox" /><span>记住账号</span></label>');
+    render(
+      '<label class="ant-checkbox-wrapper"><span><input type="checkbox" /></span><span>记住账号</span></label>',
+    );
     const label = document.querySelector('label')!;
-    selectTextOf(label.querySelector('span')!);
+    selectTextOf(label.querySelectorAll('span')[1]!);
 
     expect(click(label).defaultPrevented).toBe(false);
   });

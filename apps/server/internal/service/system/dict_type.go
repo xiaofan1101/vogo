@@ -83,7 +83,6 @@ func (s *sDictType) List(ctx context.Context, req *model.DictTypeListInput) (*mo
 	if err != nil {
 		return nil, err
 	}
-	localizeDictTypeItems(ctx, output.Items)
 	return output, nil
 }
 

@@ -114,7 +114,7 @@ func TestSeedAdminBelongsToHeadOfficePostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if row.IsEmpty() || row["name"].String() != "总部" || row["primary_dept_id"].Int64() != row["dept_id"].Int64() || row["primary_mode"].String() != "manual" {
+	if row.IsEmpty() || row["name"].String() != "dept.seed.headquarters" || row["primary_dept_id"].Int64() != row["dept_id"].Int64() || row["primary_mode"].String() != "manual" {
 		t.Fatalf("seed admin must belong to 总部 in both user and department management, got %v", row)
 	}
 }

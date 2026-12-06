@@ -9,5 +9,8 @@
   "post.name_too_long": "岗位名称不能超过64个字符",
   "post.not_found": "岗位不存在",
   "post.not_found_or_deleted": "岗位不存在或已删除",
+  "post.seed.ceo": "总经理",
+  "post.seed.cto": "技术总监",
+  "post.seed.dev": "开发工程师",
   "post.some_not_found": "部分岗位不存在或已删除，请刷新后重试"
 }

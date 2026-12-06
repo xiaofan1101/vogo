@@ -9,5 +9,8 @@
   "post.name_too_long": "The position name cannot exceed 64 characters.",
   "post.not_found": "The position does not exist.",
   "post.not_found_or_deleted": "The position does not exist or has been deleted.",
+  "post.seed.ceo": "General manager",
+  "post.seed.cto": "Technical director",
+  "post.seed.dev": "Developer",
   "post.some_not_found": "Some positions do not exist or have been deleted. Refresh and try again."
 }

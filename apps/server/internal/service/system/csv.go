@@ -108,16 +108,18 @@ type CsvDownloadWriter struct {
 	validateFields func() error
 	output         io.Writer
 	writer         *csv.Writer
+	// lang 是导出文件的语言：内置数据编码（内置角色、部门名等）按它换成译文。
+	lang i18n.Lang
 }
 
-func newCSVDownloadWriter(output io.Writer) (*CsvDownloadWriter, error) {
+func newCSVDownloadWriter(output io.Writer, lang i18n.Lang) (*CsvDownloadWriter, error) {
 	if output == nil {
 		return nil, fmt.Errorf("CSV 输出不能为空")
 	}
 	if _, err := output.Write([]byte{0xEF, 0xBB, 0xBF}); err != nil {
 		return nil, err
 	}
-	return &CsvDownloadWriter{output: output, writer: csv.NewWriter(output)}, nil
+	return &CsvDownloadWriter{output: output, writer: csv.NewWriter(output), lang: lang}, nil
 }
 
 func (w *CsvDownloadWriter) Write(row []string) error {
@@ -130,7 +132,7 @@ func (w *CsvDownloadWriter) Write(row []string) error {
 	}
 	safeRow := make([]string, len(row))
 	for index, value := range row {
-		safeRow[index] = neutralizeCSVFormula(value)
+		safeRow[index] = neutralizeCSVFormula(i18n.SeedText(w.lang, value))
 	}
 	return w.writer.Write(safeRow)
 }
@@ -198,7 +200,7 @@ func prepareCSVDownload(ctx context.Context, build func(*CsvDownloadWriter) erro
 	if err := file.Chmod(0o600); err != nil {
 		return fail(gerror.Wrap(err, "设置 CSV 导出临时文件权限失败"))
 	}
-	writer, err := newCSVDownloadWriter(&boundedCSVExportWriter{output: file})
+	writer, err := newCSVDownloadWriter(&boundedCSVExportWriter{output: file}, i18n.FromContext(ctx))
 	if err != nil {
 		return fail(err)
 	}
@@ -221,7 +223,7 @@ func prepareCSVDownload(ctx context.Context, build func(*CsvDownloadWriter) erro
 
 func encodeCSVForDownload(rows [][]string) ([]byte, error) {
 	var buffer bytes.Buffer
-	writer, err := newCSVDownloadWriter(&buffer)
+	writer, err := newCSVDownloadWriter(&buffer, i18n.Default)
 	if err != nil {
 		return nil, err
 	}

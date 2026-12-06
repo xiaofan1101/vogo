@@ -21,7 +21,6 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/fieldpolicy"
-	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -402,14 +401,14 @@ func (s *sTenant) getDefaultMenuSeedRows(ctx context.Context) ([]menuseed.Tenant
 // 管理员没有隐藏字段，开箱就能导出全部数据，不依赖套餐里有没有角色管理菜单。
 var tenantAdminFieldPermissions = []string{"system:user.email:editable", "system:user.phone:editable"}
 
-// initTenantAccess 创建新租户的内置管理员角色并授予套餐菜单。角色名称和备注是替租户填的默认内容（之后可以改），
-// 按创建租户的平台管理员的界面语言写入，读出不翻译。
+// initTenantAccess 创建新租户的内置管理员角色并授予套餐菜单。角色名称和备注存内置数据编码（role.seed.*），
+// 接口按查看人的语言返回；租户改过之后是数据，原样显示。
 func (s *sTenant) initTenantAccess(ctx context.Context, tx gdb.TX, tenantId string, packageMenuIds []int64, defaultMenus []menuseed.TenantMenuSeedRow, adminUserId, actorUserId int64) error {
 	roleId := utility.GenID()
 	if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{
-		Id: roleId, TenantId: tenantId, Name: i18n.T(ctx, "tenant.admin_role_name", nil), Code: consts.RoleCodeTenantAdmin,
+		Id: roleId, TenantId: tenantId, Name: "role.seed.tenant_admin", Code: consts.RoleCodeTenantAdmin,
 		IsBuiltin: true, DataScope: 1, FieldPermissions: gjson.New(tenantAdminFieldPermissions), Status: 1, Sort: 1,
-		Remark: i18n.T(ctx, "tenant.admin_role_remark", nil), CreatedBy: actorUserId,
+		Remark: "role.seed.tenant_admin_remark", CreatedBy: actorUserId,
 	}).Insert(); err != nil {
 		return fmt.Errorf("创建租户管理员角色失败: %w", err)
 	}

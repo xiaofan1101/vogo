@@ -136,6 +136,9 @@ func renderValue(lang Lang, value any) string {
 			}
 		}
 		return strings.Join(parts, listSeparators[lang])
+	case string:
+		// 参数是内置数据的名称（如角色名）时，按同一语言换成译文。
+		return SeedText(lang, typed)
 	default:
 		return fmt.Sprint(value)
 	}

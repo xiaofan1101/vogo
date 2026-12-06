@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"vogo/internal/consts"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 
 	"github.com/gogf/gf/v2/util/gconv"
@@ -450,4 +451,20 @@ func DeletedRoute(resource string) Route {
 		}
 	}
 	return result
+}
+
+// TranslatedKeywordSQL 生成按页面上看到的文字搜索「可能存编码的列」的条件：原文 ILIKE 和查看人语言下文案匹配的
+// 候选编码取或（见 i18n.SearchCondition）。这一列被字段权限隐藏时返回恒假条件，与 KeywordSQL 的规则一致；关键字为空时返回空串。
+func TranslatedKeywordSQL(ctx context.Context, column string, candidates []string, keyword string) (string, []any) {
+	if strings.TrimSpace(keyword) == "" {
+		return "", nil
+	}
+	name := column
+	if dot := strings.LastIndex(column, "."); dot >= 0 {
+		name = column[dot+1:]
+	}
+	if !KeywordColumnVisible(ctx, name) {
+		return "1 = 0", nil
+	}
+	return i18n.SearchCondition(ctx, column, "", candidates, keyword)
 }

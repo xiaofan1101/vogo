@@ -58,7 +58,7 @@ func TestEncodeCSVForDownload(t *testing.T) {
 
 func TestCSVDownloadWriterFlushesBoundedOutput(t *testing.T) {
 	output := &flushingCSVBuffer{}
-	writer, err := newCSVDownloadWriter(output)
+	writer, err := newCSVDownloadWriter(output, i18n.Default)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -383,5 +383,24 @@ func TestSafeCSVWriteErrorShowsOnlyClientMessages(t *testing.T) {
 	}
 	if got := SafeCSVWriteError(ctx, errors.New("plain failure")).Error(); got != "写入失败" {
 		t.Fatalf("uncoded errors must stay hidden, got %q", got)
+	}
+}
+
+// 导出文件里的内置数据编码（如内置角色名）按导出语言换成译文，用户填写的内容原样写出。
+func TestCSVDownloadWriterLocalizesSeedKeys(t *testing.T) {
+	var buffer bytes.Buffer
+	writer, err := newCSVDownloadWriter(&buffer, i18n.EnUS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Write([]string{"role.seed.superadmin", "财务"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	want := "\ufeff" + i18n.Text(i18n.EnUS, "role.seed.superadmin", nil) + ",财务\n"
+	if buffer.String() != want {
+		t.Fatalf("csv = %q, want %q", buffer.String(), want)
 	}
 }

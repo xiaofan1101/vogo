@@ -1,6 +1,4 @@
 {
-  "tenant.admin_role_name": "Tenant administrator",
-  "tenant.admin_role_remark": "Default administrator role created with the tenant",
   "tenant.contact_email_too_long": "The contact email cannot exceed 100 characters.",
   "tenant.contact_name_required": "Enter the contact name.",
   "tenant.contact_name_too_long": "The contact name cannot exceed 50 characters.",

@@ -127,3 +127,30 @@ func TestSearchConditionMatchesTranslatedTextRawTextAndParams(t *testing.T) {
 		t.Fatalf("blank keyword = %q", sql)
 	}
 }
+
+func TestSeedKeysAreLocalizedInJSONAndParams(t *testing.T) {
+	restore := useCatalog(t, map[Lang]map[string]string{
+		ZhCN: {"role.seed.admin": "管理员", "role.disabled": "角色「{name}」已停用"},
+		EnUS: {"role.seed.admin": "Administrator", "role.disabled": "The role {name} is disabled"},
+	})
+	defer restore()
+
+	raw := []byte(`{"items":[{"name":"role.seed.admin","remark":"role.seed.unknown"},{"name":"自定义角色"}],"note":"see role.seed.admin"}`)
+	got := string(LocalizeSeedJSON(EnUS, raw))
+	want := `{"items":[{"name":"Administrator","remark":"role.seed.unknown"},{"name":"自定义角色"}],"note":"see role.seed.admin"}`
+	if got != want {
+		t.Fatalf("LocalizeSeedJSON = %s", got)
+	}
+	if same := []byte(`{"name":"x"}`); string(LocalizeSeedJSON(EnUS, same)) != string(same) {
+		t.Fatal("JSON without seed keys must stay unchanged")
+	}
+	if got := Text(EnUS, "role.disabled", Params{"name": "role.seed.admin"}); got != "The role Administrator is disabled" {
+		t.Fatalf("seed param = %q", got)
+	}
+	if got := SeedText(ZhCN, "role.seed.admin"); got != "管理员" {
+		t.Fatalf("SeedText = %q", got)
+	}
+	if !reflect.DeepEqual(SeedKeys("role"), []string{"role.seed.admin"}) {
+		t.Fatalf("SeedKeys = %v", SeedKeys("role"))
+	}
+}

@@ -65,7 +65,8 @@ func (s *sCron) LogList(ctx context.Context, req *model.CronLogListInput) (*mode
 			model = model.Where(do.SysCronLog{InvokeTarget: invokeTarget})
 		}
 		if taskName := strings.TrimSpace(req.TaskName); taskName != "" {
-			model = model.Where(fieldpolicy.KeywordSQL(ctx, "task_name ILIKE ?"), "%"+taskName+"%")
+			condition, args := fieldpolicy.TranslatedKeywordSQL(ctx, "task_name", i18n.SeedKeys("cron"), taskName)
+			model = model.Where(condition, args...)
 		}
 		return model
 	}
@@ -145,7 +146,8 @@ func (s *sCron) List(ctx context.Context, req *model.CronListInput) (*model.Cron
 	baseModel := func() *gdb.Model {
 		model := dao.SysCron.Ctx(ctx).Where(do.SysCron{TenantId: bizctx.TenantIDOrDefault(ctx)})
 		if req.Name != "" {
-			model = model.Where(fieldpolicy.KeywordSQL(ctx, "name ILIKE ?"), "%"+req.Name+"%")
+			condition, args := fieldpolicy.TranslatedKeywordSQL(ctx, "name", i18n.SeedKeys("cron"), req.Name)
+			model = model.Where(condition, args...)
 		}
 		if req.GroupName != "" {
 			model = model.Where("group_name", req.GroupName)

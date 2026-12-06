@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -97,29 +98,43 @@ func newUserImportLookup() *userImportLookup {
 	}
 }
 
-// addDepts 按部门树算出每个部门的名称路径。
-func (l *userImportLookup) addDepts(depts []userImportDept) {
+// addDepts 按部门树算出每个部门的名称路径。内置部门的名称存内置数据编码：导出用 lang 语言的译文，
+// 导入时中英文的写法都认（同一部门的几种写法不算同名冲突）。
+func (l *userImportLookup) addDepts(depts []userImportDept, lang i18n.Lang) {
 	byID := make(map[int64]int, len(depts))
 	for index, dept := range depts {
 		byID[dept.Id] = index
 	}
+	languages := append([]i18n.Lang{lang}, i18n.Languages...)
 	for _, dept := range depts {
-		names := []string{dept.Name}
-		for parent, depth := dept.Pid, 0; parent > 0 && depth < maxDeptDepth; depth++ {
-			index, ok := byID[parent]
-			if !ok {
-				break
+		seen := map[string]bool{}
+		for _, language := range languages {
+			names := []string{i18n.SeedText(language, dept.Name)}
+			for parent, depth := dept.Pid, 0; parent > 0 && depth < maxDeptDepth; depth++ {
+				index, ok := byID[parent]
+				if !ok {
+					break
+				}
+				names = append([]string{i18n.SeedText(language, depts[index].Name)}, names...)
+				parent = depts[index].Pid
 			}
-			names = append([]string{depts[index].Name}, names...)
-			parent = depts[index].Pid
+			path := strings.Join(names, "/")
+			if _, exported := l.pathByID[dept.Id]; !exported {
+				l.pathByID[dept.Id] = path
+			}
+			if seen[path] {
+				continue
+			}
+			seen[path] = true
+			if existing, exists := l.deptByPath[path]; exists && existing != dept.Id {
+				l.ambiguousPaths[path] = struct{}{}
+			}
+			l.deptByPath[path] = dept.Id
+			name := names[len(names)-1]
+			if !slices.Contains(l.deptByName[name], dept.Id) {
+				l.deptByName[name] = append(l.deptByName[name], dept.Id)
+			}
 		}
-		path := strings.Join(names, "/")
-		if _, exists := l.deptByPath[path]; exists {
-			l.ambiguousPaths[path] = struct{}{}
-		}
-		l.deptByPath[path] = dept.Id
-		l.pathByID[dept.Id] = path
-		l.deptByName[dept.Name] = append(l.deptByName[dept.Name], dept.Id)
 	}
 }
 
@@ -145,7 +160,7 @@ func loadUserImportLookup(ctx context.Context, tenantId string) (*userImportLook
 		if err := query.Scan(&depts); err != nil {
 			return err
 		}
-		lookup.addDepts(depts)
+		lookup.addDepts(depts, i18n.FromContext(ctx))
 		var codes []struct {
 			Id   int64  `json:"id"`
 			Code string `json:"code"`

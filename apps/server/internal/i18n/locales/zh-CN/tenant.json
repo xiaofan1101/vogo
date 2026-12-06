@@ -1,6 +1,4 @@
 {
-  "tenant.admin_role_name": "租户管理员",
-  "tenant.admin_role_remark": "租户初始化默认管理员角色",
   "tenant.contact_email_too_long": "联系邮箱不能超过100个字符",
   "tenant.contact_name_required": "联系人姓名不能为空",
   "tenant.contact_name_too_long": "联系人姓名不能超过50个字符",

@@ -19,7 +19,7 @@
 - 文案登记在 `internal/i18n/locales/<语言>/<领域>.json`，中英文都写；编码形如 `<领域>.<名称>`。
 - 报错用 `inputerror.New/Invalid`；校验标签每条规则都写编码（`v:"required#user.username_required"`）。不要把 `err.Error()` 当编码，底层包直接返回按编码创建的报错。
 - 写进表、之后再显示的系统文字存编码，参数存同一行的 `text_params`，读出用 `i18n.Stored`；报错写库用 `safelog.PublicMessage`，会写进表的内部报错用 `inputerror.Internal/Wrap`；系统站内信用 `inbox.SystemText`。存编码的列按页面文字搜索用 `i18n.SearchCondition`。
-- 初始化 SQL 写入的内置菜单标题按菜单名登记 `menu.titles.<菜单名>`（`platformmenu.Title`），内置字典的名称、备注和标签写 `dict.seed.*` 编码；接口按请求语言返回，新增内置菜单或字典要同步登记中英文。
+- 初始化 SQL 写入的内置菜单标题按菜单名登记 `menu.titles.<菜单名>`（`platformmenu.Title`）；内置角色、部门、岗位、定时任务、字典的名称和备注写内置数据编码 `<领域>.seed.<名称>`，统一响应、报错参数和 CSV 导出按语言换成译文，按名称搜索用 `fieldpolicy.TranslatedKeywordSQL`。新增内置数据要同步登记中英文。
 - 系统替用户填进数据列的默认内容按写入人的请求语言生成；发到系统外的文字收件人是请求人时用请求语言，否则用默认语言。服务器日志照旧写中文。
 - `internal/i18n` 的覆盖测试检查编码都已登记、都被用到，以及上面几条写法。
 

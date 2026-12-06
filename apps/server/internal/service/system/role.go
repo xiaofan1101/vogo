@@ -15,6 +15,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/listfilter"
 	"vogo/internal/model"
@@ -128,7 +129,8 @@ func (s *sRole) List(ctx context.Context, req *model.RoleListInput) (*model.Role
 			As("r").
 			Where("r.tenant_id", tenantId)
 		if req.Name != "" {
-			model = model.Where(fieldpolicy.KeywordSQL(ctx, "r.name ILIKE ?"), "%"+req.Name+"%")
+			condition, args := fieldpolicy.TranslatedKeywordSQL(ctx, "r.name", i18n.SeedKeys("role"), req.Name)
+			model = model.Where(condition, args...)
 		}
 		if req.Status > 0 {
 			model = model.Where("r.status", req.Status)

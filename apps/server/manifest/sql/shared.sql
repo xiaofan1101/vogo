@@ -2248,9 +2248,9 @@ COMMENT ON COLUMN shared.sms_send_log.text_params IS 'error 的参数：失败�
 -- seed: shared.admin_dept
 INSERT INTO shared.admin_dept (id, tenant_id, pid, level, tree_path, name, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
-  (1, 'default', 0, 1, '0/', '总部', 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2, 'default', 1, 2, '0/1/', '技术部', 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (3, 'default', 1, 2, '0/1/', '市场部', 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
+  (1, 'default', 0, 1, '0/', 'dept.seed.headquarters', 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2, 'default', 1, 2, '0/1/', 'dept.seed.technology', 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (3, 'default', 1, 2, '0/1/', 'dept.seed.marketing', 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.sys_dict_type
 -- 平台内置字典对所有租户可见，租户建立同编码字典即可覆盖；内置字典的名称、备注和标签存翻译编码（dict.seed.*），接口按请求语言返回。
 INSERT INTO shared.sys_dict_type (id, tenant_id, name, type, status, sort, remark, is_builtin, created_at, updated_at)
@@ -2579,15 +2579,15 @@ VALUES
 -- seed: shared.admin_post
 INSERT INTO shared.admin_post (id, tenant_id, name, code, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
-  (1, 'default', '总经理', 'ceo', 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2, 'default', '技术总监', 'cto', 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (3, 'default', '开发工程师', 'dev', 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
+  (1, 'default', 'post.seed.ceo', 'ceo', 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2, 'default', 'post.seed.cto', 'cto', 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (3, 'default', 'post.seed.dev', 'dev', 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.admin_role
 INSERT INTO shared.admin_role (id, tenant_id, name, code, is_builtin, data_scope, field_permissions, valid_from, valid_until, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
-  (1, 'default', '超级管理员', 'superadmin', TRUE, 1, '["*"]', NULL, NULL, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2, 'default', '管理员', 'admin', TRUE, 1, '["system:user.email:editable"]', NULL, NULL, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (3, 'default', '普通用户', 'user', FALSE, 4, '[]', NULL, NULL, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
+  (1, 'default', 'role.seed.superadmin', 'superadmin', TRUE, 1, '["*"]', NULL, NULL, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2, 'default', 'role.seed.admin', 'admin', TRUE, 1, '["system:user.email:editable"]', NULL, NULL, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (3, 'default', 'role.seed.user', 'user', FALSE, 4, '[]', NULL, NULL, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
 COMMENT ON COLUMN shared.admin_user_role.delete_batch_id IS '当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示活动记录或独立解绑';
 COMMENT ON COLUMN shared.admin_user_role.deleted_at IS '软删除时间；NULL 表示有效关联';
 COMMENT ON COLUMN shared.admin_user_role.deleted_by IS '执行删除的后台用户 ID';
@@ -2858,18 +2858,18 @@ VALUES
 -- seed: shared.sys_cron
 INSERT INTO shared.sys_cron (id, tenant_id, name, group_name, invoke_target, cron_expression, misfire_policy, concurrent, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
-  (801, 'default', '租户到期检查', 'tenant', 'tenant_expire_check', '0 0 0 * * *', 1, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (802, 'default', '租户到期通知', 'tenant', 'tenant_expire_notify', '0 0 9 * * *', 1, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (803, 'default', '附件远端对象延迟删除', 'system', 'attachment_delete_queue', '0 */10 * * * *', 1, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (804, 'default', '监控宿主机采样', 'monitor', 'monitor_collect', '0 * * * * *', 1, FALSE, 1, 1, '全局保存一分钟宿主机和依赖健康样本', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (805, 'default', '系统告警评估', 'monitor', 'monitor_alert_evaluate', '5 * * * * *', 1, FALSE, 1, 2, '评估遥测与宿主机规则并推进告警生命周期', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (806, 'default', '异步导出任务处理', 'system', 'export_task_process', '*/5 * * * * *', 1, FALSE, 1, 3, '领取并处理待执行的租户导出任务', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (807, 'default', '运维历史数据清理', 'system', 'ops_retention_cleanup', '0 15 * * * *', 1, FALSE, 1, 4, '清理到期遥测、监控样本、终态队列、系统任务日志、离线实例、导出文件、到期的租户数据导出文件，以及超出保留数的配置发布记录', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (808, 'default', '系统日志保留清理', 'system', 'cleanExpiredLogs', '0 30 2 * * *', 1, FALSE, 1, 5, '按租户配置分批清理后台、会员、短信日志与平台审计记录', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (809, 'default', '短信发送结果恢复', 'system', 'sms_send_recovery', '0 */5 * * * *', 1, FALSE, 1, 6, '将长时间未确认的发送中记录标记为未知，禁止自动重发', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (810, 'default', '租户归档到期清理', 'tenant', 'tenant_archive_purge', '0 0 3 * * *', 1, FALSE, 1, 7, '仅清理已成功归档且超过保留期的租户数据', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (811, 'default', '数据完整性巡检', 'system', 'orphan_integrity_scan', '0 0 4 * * *', 1, FALSE, 1, 8, '只读检查孤儿关系并记录失败日志，不自动删除数据', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (812, 'default', '附件存储迁移', 'system', 'storage_migration_process', '*/10 * * * * *', 1, FALSE, 1, 9, '继续正在进行的存储迁移，每次复制一批文件', NULL, NULL, NULL, NOW(), NOW(), NULL);
+  (801, 'default', 'cron.seed.tenant_expire_check', 'tenant', 'tenant_expire_check', '0 0 0 * * *', 1, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (802, 'default', 'cron.seed.tenant_expire_notify', 'tenant', 'tenant_expire_notify', '0 0 9 * * *', 1, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (803, 'default', 'cron.seed.attachment_delete_queue', 'system', 'attachment_delete_queue', '0 */10 * * * *', 1, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (804, 'default', 'cron.seed.monitor_collect', 'monitor', 'monitor_collect', '0 * * * * *', 1, FALSE, 1, 1, 'cron.seed.monitor_collect_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (805, 'default', 'cron.seed.monitor_alert_evaluate', 'monitor', 'monitor_alert_evaluate', '5 * * * * *', 1, FALSE, 1, 2, 'cron.seed.monitor_alert_evaluate_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (806, 'default', 'cron.seed.export_task_process', 'system', 'export_task_process', '*/5 * * * * *', 1, FALSE, 1, 3, 'cron.seed.export_task_process_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (807, 'default', 'cron.seed.ops_retention_cleanup', 'system', 'ops_retention_cleanup', '0 15 * * * *', 1, FALSE, 1, 4, 'cron.seed.ops_retention_cleanup_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (808, 'default', 'cron.seed.cleanExpiredLogs', 'system', 'cleanExpiredLogs', '0 30 2 * * *', 1, FALSE, 1, 5, 'cron.seed.cleanExpiredLogs_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (809, 'default', 'cron.seed.sms_send_recovery', 'system', 'sms_send_recovery', '0 */5 * * * *', 1, FALSE, 1, 6, 'cron.seed.sms_send_recovery_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (810, 'default', 'cron.seed.tenant_archive_purge', 'tenant', 'tenant_archive_purge', '0 0 3 * * *', 1, FALSE, 1, 7, 'cron.seed.tenant_archive_purge_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (811, 'default', 'cron.seed.orphan_integrity_scan', 'system', 'orphan_integrity_scan', '0 0 4 * * *', 1, FALSE, 1, 8, 'cron.seed.orphan_integrity_scan_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (812, 'default', 'cron.seed.storage_migration_process', 'system', 'storage_migration_process', '*/10 * * * * *', 1, FALSE, 1, 9, 'cron.seed.storage_migration_process_remark', NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.tenant_member_level
 INSERT INTO shared.tenant_member_level (id, tenant_id, name, code, points_min, discount, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES

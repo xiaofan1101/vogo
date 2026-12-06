@@ -164,6 +164,8 @@ func SchemaFor(ctx context.Context, tx gdb.TX, tenantID, resource string) (Schem
 		})
 		if resource == "user" {
 			setColumn("deptName", "d.name")
+			// 内置部门的名称存内置数据编码，按查看人语言下的文字搜索。
+			setTranslated("deptName", "", func() []string { return i18n.SeedKeys("dept") })
 			setApply("postId", func(query *gdb.Model, value any) *gdb.Model {
 				return query.Where("(',' || COALESCE(u.post_ids,'') || ',') LIKE ?", "%,"+strconv.FormatInt(value.(int64), 10)+",%")
 			})
@@ -184,6 +186,8 @@ func SchemaFor(ctx context.Context, tx gdb.TX, tenantID, resource string) (Schem
 				return query.WhereNotIn("u.id", sub)
 			})
 		} else {
+			// 内置角色（含新租户的管理员角色）的备注存内置数据编码，按查看人语言下的文字搜索。
+			setTranslated("remark", "", func() []string { return i18n.SeedKeys("role") })
 			setApply("deptScopeId", func(query *gdb.Model, value any) *gdb.Model {
 				return query.WhereIn("r.id", bind(dao.AdminRoleDept.Ctx(ctx)).As("scope_filter").Fields("scope_filter.role_id").
 					InnerJoin("admin_dept scope_dept", "scope_dept.id=scope_filter.dept_id AND scope_dept.tenant_id=scope_filter.tenant_id AND scope_dept.deleted_at IS NULL").
@@ -217,9 +221,13 @@ func SchemaFor(ctx context.Context, tx gdb.TX, tenantID, resource string) (Schem
 		setColumn("variables", "variables::text")
 		// 失败原因存编码和参数（短信服务商返回的原文放在参数里）。
 		setTranslated("error", "text_params", nil)
+	case "dept":
+		setTranslated("name", "", func() []string { return i18n.SeedKeys("dept") })
+	case "cron":
+		setTranslated("remark", "", func() []string { return i18n.SeedKeys("cron") })
 	case "dictType":
 		// 内置字典的备注存翻译编码，按查看人语言下的文字搜索。
-		setTranslated("remark", "", func() []string { return i18n.KeysWithPrefix("dict.seed.") })
+		setTranslated("remark", "", func() []string { return i18n.SeedKeys("dict") })
 	case "tenantBackup":
 		// 失败原因和自动归档的备注存编码；人工备份的备注是用户填写的内容，按原文匹配。
 		setTranslated("error", "", nil)

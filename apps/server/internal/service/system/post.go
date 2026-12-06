@@ -11,6 +11,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
 	"vogo/internal/fieldpolicy"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/listfilter"
 	"vogo/internal/model"
@@ -43,7 +44,8 @@ func (s *sPost) List(ctx context.Context, req *model.PostListInput) (*model.Post
 	baseModel := func() *gdb.Model {
 		model := dao.AdminPost.Ctx(ctx).Where(do.AdminPost{TenantId: bizctx.TenantIDOrDefault(ctx)})
 		if req.Name != "" {
-			model = model.Where(fieldpolicy.KeywordSQL(ctx, "name ILIKE ?"), "%"+req.Name+"%")
+			condition, args := fieldpolicy.TranslatedKeywordSQL(ctx, "name", i18n.SeedKeys("post"), req.Name)
+			model = model.Where(condition, args...)
 		}
 		if req.Status > 0 {
 			model = model.Where("status", req.Status)

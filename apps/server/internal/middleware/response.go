@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"encoding/json"
 	"mime"
 	"net/http"
 	"time"
@@ -104,10 +105,23 @@ func ResponseHandler(r *ghttp.Request) {
 	r.Response.WriteJson(JsonResponse{
 		Code:      code,
 		Message:   msg,
-		Data:      data,
+		Data:      localizeSeedData(r.GetCtx(), data),
 		Timestamp: time.Now().UnixMilli(),
 		TraceId:   traceId,
 	})
+}
+
+// localizeSeedData 把返回数据里正好是内置数据编码（内置角色、部门、岗位、定时任务、字典等，<领域>.seed.<名称>）的字符串
+// 换成按请求语言的译文；其余数据原样返回。序列化失败时交回原数据，由 WriteJson 照常处理。
+func localizeSeedData(ctx context.Context, data any) any {
+	if data == nil {
+		return nil
+	}
+	raw, err := json.Marshal(data)
+	if err != nil {
+		return data
+	}
+	return json.RawMessage(i18n.LocalizeSeedJSON(i18n.FromContext(ctx), raw))
 }
 
 func resetBufferedErrorResponse(r *ghttp.Request) {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"vogo/internal/i18n"
 )
 
 // CSV 导入和编辑表单一样，超过数据库字段长度的值在导入时逐行提示，不写库。
@@ -28,7 +29,7 @@ func TestUserImportRejectsValuesLongerThanTheColumns(t *testing.T) {
 // 不能有一个部门的用户部门列为空、导入后悄悄变成未分配。
 func TestUserExportWritesThePathOfSameNamedSiblings(t *testing.T) {
 	lookup := newUserImportLookup()
-	lookup.addDepts([]userImportDept{{Id: 1, Name: "总部"}, {Id: 2, Pid: 1, Name: "研发"}, {Id: 3, Pid: 1, Name: "研发"}})
+	lookup.addDepts([]userImportDept{{Id: 1, Name: "总部"}, {Id: 2, Pid: 1, Name: "研发"}, {Id: 3, Pid: 1, Name: "研发"}}, i18n.ZhCN)
 	for _, id := range []int64{2, 3} {
 		if got := lookup.pathByID[id]; got != "总部/研发" {
 			t.Fatalf("department %d must export its name path, got %q", id, got)
@@ -36,5 +37,23 @@ func TestUserExportWritesThePathOfSameNamedSiblings(t *testing.T) {
 	}
 	if _, err := lookup.dept("总部/研发"); err == nil {
 		t.Fatal("importing a path shared by two departments must be rejected")
+	}
+}
+
+// 内置部门的名称存内置数据编码：导出写查看人语言的译文，导入时中英文的写法都能找到同一个部门。
+func TestUserImportResolvesBuiltInDepartmentsInEitherLanguage(t *testing.T) {
+	lookup := newUserImportLookup()
+	lookup.addDepts([]userImportDept{{Id: 1, Name: "dept.seed.headquarters"}, {Id: 2, Pid: 1, Name: "dept.seed.technology"}, {Id: 3, Pid: 1, Name: "前端组"}}, i18n.EnUS)
+	headquarters, technology := i18n.Text(i18n.EnUS, "dept.seed.headquarters", nil), i18n.Text(i18n.EnUS, "dept.seed.technology", nil)
+	if got := lookup.pathByID[2]; got != headquarters+"/"+technology {
+		t.Fatalf("export path = %q", got)
+	}
+	for _, value := range []string{headquarters + "/" + technology, "总部/技术部", "技术部", technology, "总部/前端组", headquarters + "/前端组"} {
+		if _, err := lookup.dept(value); err != nil {
+			t.Fatalf("%q must resolve: %v", value, err)
+		}
+	}
+	if id, err := lookup.dept("总部/技术部"); err != nil || id != 2 {
+		t.Fatalf("chinese path resolved to %d, %v", id, err)
 	}
 }

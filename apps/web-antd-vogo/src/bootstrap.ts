@@ -20,6 +20,7 @@ import { setupAccountTimezone } from './composables/account-timezone';
 import { router } from './router';
 import { createMenuTitleSource } from './router/menu-titles';
 import { syncAccessAcrossTabs } from './store/cross-tab-session';
+import { setupSelectableLabels } from './utils/selectable-labels';
 
 async function bootstrap(namespace: string) {
   // 初始化组件适配器
@@ -58,6 +59,8 @@ async function bootstrap(namespace: string) {
   setupAccountTimezone();
   // 其他标签页退出、换账号或锁屏时本页跟随。
   syncAccessAcrossTabs(namespace);
+  // 表单项名称可以双击或拖选后复制，不会被点击跳到输入框而取消选中。
+  setupSelectableLabels();
 
   // 安装权限指令
   registerAccessDirective(app);

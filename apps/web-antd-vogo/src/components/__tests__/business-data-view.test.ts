@@ -74,6 +74,7 @@ function createView(overrides: Record<string, unknown> = {}) {
         {
           default: () => h('div', { class: 'normal-records' }, 'normal'),
           search: () => h('input', { 'aria-label': 'normal-search' }),
+          summary: () => h('div', { class: 'normal-summary' }, 'summary'),
           actions: () => h('button', { class: 'create-record' }, 'Create'),
         },
       ),
@@ -159,6 +160,20 @@ describe('business deleted-data view', () => {
     await showDeleted(wrapper, false);
     expect(wrapper.querySelector('.normal-records')).not.toBeNull();
     expect(wrapper.querySelector('.records')).toBeNull();
+  });
+
+  it('shows the summary between the title and the search, and hides it with the deleted view', async () => {
+    granted.value = ['system:user:deleted:list'];
+    const wrapper = createView();
+    await flushPromises();
+    const title = wrapper.querySelector('h1')!;
+    const summary = wrapper.querySelector('.normal-summary')!;
+    const search = wrapper.querySelector('[aria-label="normal-search"]')!;
+    expect(title.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(summary.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    await showDeleted(wrapper);
+    expect(wrapper.querySelector('.normal-summary')).toBeNull();
   });
 
   it('keeps authorized bulk actions visible and disabled until rows are selected', async () => {

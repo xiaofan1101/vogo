@@ -10,6 +10,7 @@ import {
   retryQueueItemsApi,
   type SystemOperationsApi,
 } from '#/api/system/operations';
+import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 
 import { queueItemActions, queueStatusOptions } from '../operation-actions';
@@ -149,39 +150,47 @@ onMounted(loadData);
 </script>
 
 <template>
-  <div v-access:code="'system:queue:list'" class="p-4">
-    <h1 class="mb-4 text-xl font-semibold">{{ $t('operations.queue.title') }}</h1>
-    <a-row class="mb-4" :gutter="[16, 16]">
-      <a-col v-for="item in overview" :key="item.queue" :xs="24" :md="12" :xl="8">
-        <a-card
-          class="cursor-pointer"
-          :title="queueName(item.queue)"
-          size="small"
-          @click="selectQueue(item.queue)"
-        >
-          <a-row :gutter="8">
-            <a-col :sm="6" :xs="12">
-              <a-statistic :title="$t('operations.queue.total')" :value="item.total" />
-</a-col><a-col :sm="6" :xs="12">
-              <a-statistic :title="$t('operations.queue.pending')" :value="item.pending" />
-</a-col><a-col :sm="6" :xs="12">
-              <a-statistic
-                :title="$t('operations.queue.processing')"
-                :value="item.processing"
-              />
-</a-col><a-col :sm="6" :xs="12">
-              <a-statistic :title="$t('operations.queue.failed')" :value="item.failed" />
-            </a-col>
-          </a-row>
-          <div v-if="item.oldestPendingSeconds > 0" class="mt-3 text-sm text-orange-600">
-            {{ $t('operations.queue.oldestBacklog') }}：{{ backlogText(item.oldestPendingSeconds) }}
-          </div>
-          <a-alert v-if="item.latestError" class="mt-3" :message="item.latestError" type="error" />
-        </a-card>
-      </a-col>
-    </a-row>
-    <a-card>
-      <a-space class="mb-4" wrap>
+  <BusinessDataView :title="$t('operations.queue.title')">
+    <template #summary>
+      <a-row v-access:code="'system:queue:list'" :gutter="[16, 16]">
+        <a-col v-for="item in overview" :key="item.queue" :xs="24" :md="12" :xl="8">
+          <a-card
+            class="cursor-pointer"
+            :title="queueName(item.queue)"
+            size="small"
+            @click="selectQueue(item.queue)"
+          >
+            <a-row :gutter="8">
+              <a-col :sm="6" :xs="12">
+                <a-statistic :title="$t('operations.queue.total')" :value="item.total" />
+              </a-col>
+              <a-col :sm="6" :xs="12">
+                <a-statistic :title="$t('operations.queue.pending')" :value="item.pending" />
+              </a-col>
+              <a-col :sm="6" :xs="12">
+                <a-statistic :title="$t('operations.queue.processing')" :value="item.processing" />
+              </a-col>
+              <a-col :sm="6" :xs="12">
+                <a-statistic :title="$t('operations.queue.failed')" :value="item.failed" />
+              </a-col>
+            </a-row>
+            <div v-if="item.oldestPendingSeconds > 0" class="mt-3 text-sm text-orange-600">
+              {{ $t('operations.queue.oldestBacklog') }}：{{
+                backlogText(item.oldestPendingSeconds)
+              }}
+            </div>
+            <a-alert
+              v-if="item.latestError"
+              class="mt-3"
+              :message="item.latestError"
+              type="error"
+            />
+          </a-card>
+        </a-col>
+      </a-row>
+    </template>
+    <template #search>
+      <a-space v-access:code="'system:queue:list'" wrap>
         <a-select
           :value="search.queue"
           style="width: 220px"
@@ -220,17 +229,22 @@ onMounted(loadData);
           "
         >
           {{ $t('operations.common.search') }}
-</a-button><a-button :loading="loading" @click="loadData">
-          {{ $t('operations.common.refresh') }}
-        </a-button>
-        <a-button
-          v-access:code="'system:queue:retry'"
-          :disabled="selectedIds.length === 0"
-          @click="retrySelected"
-        >
-          {{ $t('operations.queue.batchRetry') }}
         </a-button>
       </a-space>
+    </template>
+    <template #actions>
+      <a-button v-access:code="'system:queue:list'" :loading="loading" @click="loadData">
+        {{ $t('operations.common.refresh') }}
+      </a-button>
+      <a-button
+        v-access:code="'system:queue:retry'"
+        :disabled="selectedIds.length === 0"
+        @click="retrySelected"
+      >
+        {{ $t('operations.queue.batchRetry') }}
+      </a-button>
+    </template>
+    <div v-access:code="'system:queue:list'" class="px-5 pb-5">
       <a-table
         :scroll="{ x: 'max-content' }"
         :columns="columns"
@@ -274,6 +288,6 @@ onMounted(loadData);
           </template>
         </template>
       </a-table>
-    </a-card>
-  </div>
+    </div>
+  </BusinessDataView>
 </template>

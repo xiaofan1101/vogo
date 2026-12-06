@@ -411,6 +411,10 @@ watch([deleted, canView, resource, () => props.targetTenantId], () => {
         </a-table>
       </div>
       <template v-else>
+        <!-- 概览（如各队列的统计卡片）放在标题和筛选栏之间，筛选栏紧挨着它筛选的列表。 -->
+        <div v-if="slots.summary" class="px-5 pt-4">
+          <slot name="summary"></slot>
+        </div>
         <ListPageToolbar v-if="slots.search || slots.actions" class="px-5 py-4">
           <template v-if="slots.search" #search><slot name="search"></slot></template>
           <template v-if="slots.actions" #actions><slot name="actions"></slot></template>

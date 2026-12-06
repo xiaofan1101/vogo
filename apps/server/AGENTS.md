@@ -38,3 +38,4 @@
 - 局部代码改动先运行受影响包的 `go test`；根据回归范围选择包路径或 `-run`，不要把示例占位符当作命令执行。
 - 跨模块、公共基础设施、认证授权、租户隔离、依赖或构建配置改动，运行 `go test ./...`；无法确定影响范围时也运行全量测试。CI 保留后端全量检查。
 - 数据库隔离、并发或结构变化还需按数据库细则运行真实 PostgreSQL 集成测试；环境缺失时说明未验证项。CI 的重置测试库配置仅用于专用测试库，不能套用到开发或生产数据。
+- 连库的测试只能连 `VOGO_PG_INTEGRATION_DSN` 指定的测试库：不经 `bizfixture` 或 `pgtest.NewTenant`、直接连库的测试开头先调用 `pgtest.RequireDB(t)`；能连 PostgreSQL 的测试包在 `TestMain` 里调用 `pgtest.Main`（契约测试会检查），没开 `VOGO_RUN_DB_TESTS` 时它把配置文件里的数据库换成连不上的地址。

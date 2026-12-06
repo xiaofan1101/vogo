@@ -10,11 +10,13 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/model"
+	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
 )
 
 // 自己开事务的接口（transaction:"service"）在进入事务前读取操作人权限，此时没有请求事务。
 func TestCurrentPermissionsAreReadOutsideATransactionPostgres(t *testing.T) {
+	pgtest.RequireDB(t)
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1, Username: "admin"})
 	fields, err := Role().CurrentFieldPermissions(ctx)
 	if err != nil || !fields.CanView("system:user", "email") {
@@ -28,6 +30,7 @@ func TestCurrentPermissionsAreReadOutsideATransactionPostgres(t *testing.T) {
 
 // 新建用户的接口没有请求事务，必须能正常保存。
 func TestUserEditWorksWithoutARequestTransactionPostgres(t *testing.T) {
+	pgtest.RequireDB(t)
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1, Username: "admin"})
 	username := fmt.Sprintf("no_tx_%d", utility.GenID())
 	t.Cleanup(func() {

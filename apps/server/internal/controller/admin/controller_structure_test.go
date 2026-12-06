@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -14,11 +15,11 @@ func TestMigratedControllersUseModuleDirectories(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, entry := range entries {
-		if entry.IsDir() || filepath.Ext(entry.Name()) != ".go" {
+		if entry.IsDir() || filepath.Ext(entry.Name()) != ".go" || strings.HasSuffix(entry.Name(), "_test.go") {
 			continue
 		}
 		switch entry.Name() {
-		case "admin.go", "controller_structure_test.go":
+		case "admin.go":
 			continue
 		default:
 			t.Fatalf("admin controller 根目录只保留聚合导出和测试文件，业务 controller 必须放模块目录: %s", entry.Name())

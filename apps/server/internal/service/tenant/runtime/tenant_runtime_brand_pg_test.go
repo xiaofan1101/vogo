@@ -54,6 +54,7 @@ func publicSystemName(t *testing.T, tenantID string) string {
 
 // 平台把系统名称恢复默认后，登录页和官网显示定义的默认名称，不能变成空白。
 func TestPublicConfigSystemNameFallsBackToDefaultPostgres(t *testing.T) {
+	pgtest.RequireDB(t)
 	def, _ := systemconfig.DefinitionFor(systemconfig.BrandSystemNameKey)
 	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: utility.GenID()})
 	t.Cleanup(func() {
@@ -154,6 +155,7 @@ func TestPublicConfigReturnsFooterPostgres(t *testing.T) {
 // 备案号跟着域名走：没有绑定自有域名的租户在平台域名下访问，未填写时显示平台的备案号；
 // 绑定了自有域名的租户不显示平台的备案号，需要填写自己域名的备案号。
 func TestPublicConfigICPFollowsTheDomainPostgres(t *testing.T) {
+	pgtest.RequireDB(t)
 	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: utility.GenID()})
 	t.Cleanup(func() {
 		if err := systemconfig.Config().SaveSettings(platformCtx, model.ConfigSaveInput{Values: map[string]string{systemconfig.FooterICPKey: ""}}); err != nil {
